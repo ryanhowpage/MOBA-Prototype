@@ -23,14 +23,14 @@ const TEAM_H := 26.0
 const FOOT_H := 34.0
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 ## The ACE badge: the best player on a losing team (silver, next to gold MVP).
 const COL_ACE := Color(0.78, 0.84, 0.95)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_WIN := Color(0.6, 0.85, 1.0)
 const COL_LOSS := Color(1.0, 0.55, 0.5)
 ## Damage type colors for the split bar: kinetic, energy, true.
-const DMG_COLORS := [Color(1.0, 0.62, 0.3), Color(0.72, 0.55, 1.0), Color(0.92, 0.92, 0.92)]
+const DMG_COLORS := [DarkRelay.KINETIC_TEXT, DarkRelay.ENERGY_TEXT, DarkRelay.TRUE_TEXT]
 
 ## Columns: header, x, width, key used to find the column's best value.
 const COLUMNS := [
@@ -120,7 +120,7 @@ func _button(row: HBoxContainer, text: String, node_name: String, tip: String) -
 	b.name = node_name
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	b.custom_minimum_size = Vector2(140, 0)
 	row.add_child(b)
 	return b
@@ -220,7 +220,7 @@ static func clock(seconds: float) -> String:
 
 func _draw() -> void:
 	_row_rects.clear()
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 2, 14)
+	var box := DarkRelay.window_style()
 	box.bg_color.a = 0.96
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
@@ -232,11 +232,11 @@ func _draw() -> void:
 		# A spectator has no side: name the winner instead.
 		title = "%s wins" % team_name(winner_team)
 		won = true
-	draw_string(font, Vector2(0, 46), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, COL_WIN if won else COL_LOSS)
+	draw_string(DarkRelay.display_font(true), Vector2(0, 48), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, DarkRelay.FS_HERO, COL_WIN if won else COL_LOSS)
 	var sub := "%s   %s" % [map_name, clock(match_seconds)]
 	if winner_team >= 0:
 		sub += "   %s wins" % team_name(winner_team)
-	draw_string(font, Vector2(16, 26), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, DarkRelay.UI_LINE)
+	draw_string(font, Vector2(16, 26), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, DarkRelay.TEXT_2)
 	var y := TITLE_H
 	_draw_mvp(font, y)
 	y += MVP_H
@@ -279,9 +279,9 @@ func _draw_mvp(font: Font, y: float) -> void:
 	var tcol := team_color(int(r.team))
 	draw_string(font, card.position + Vector2(18, 26), "MVP", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COL_GOLD)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
-	draw_circle(card.position + Vector2(26, 54), 8.0, tcol)
-	draw_string(font, card.position + Vector2(42, 62), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1))
-	var nx := card.position.x + 42 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 12
+	_draw_portrait(r, Rect2(card.position + Vector2(18, 32), Vector2(40, 40)), tcol)
+	draw_string(font, card.position + Vector2(68, 62), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1))
+	var nx := card.position.x + 68 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 12
 	draw_string(font, Vector2(nx, card.position.y + 62), "%s   %s" % [r.get("class", ""), team_name(int(r.team))], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	# Line: K/D/A, score, then the top reasons.
 	var right := card.position.x + 470.0
@@ -336,6 +336,18 @@ func _is_me(r: Dictionary) -> bool:
 	return int(r.id) == me_id
 
 
+## Row `r`'s Voyager portrait (AbilityIcons.portrait, from the row's
+## "champion" resource path) with a 3 px team edge on its left.
+func _draw_portrait(r: Dictionary, rect: Rect2, col: Color) -> void:
+	draw_rect(rect, DarkRelay.HULL)
+	var path: String = r.get("champion", "")
+	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
+	if d is ChampionData:
+		draw_texture_rect(AbilityIcons.portrait(d), rect, false)
+	draw_rect(rect, Color(DarkRelay.UI_LINE, 0.35), false, 1.0)
+	draw_rect(Rect2(rect.position, Vector2(3, rect.size.y)), col)
+
+
 func _draw_row(font: Font, r: Dictionary, y: float, col: Color) -> void:
 	var rect := Rect2(6, y, size.x - 12, ROW_H)
 	_row_rects.append([rect, r])
@@ -345,14 +357,14 @@ func _draw_row(font: Font, r: Dictionary, y: float, col: Color) -> void:
 		draw_rect(rect, Color(COL_GOLD, 0.08))
 	var base := y + 21
 	var c0: Array = COLUMNS[0]
-	draw_circle(Vector2(c0[1] + 7, y + ROW_H / 2.0), 6.0, col)
+	_draw_portrait(r, Rect2(c0[1] - 4, y + 3, ROW_H - 6, ROW_H - 6), col)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
-	draw_string(font, Vector2(c0[1] + 20, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, c0[2] - 20, 15, Color(1, 1, 1))
+	draw_string(font, Vector2(c0[1] + 28, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, c0[2] - 28, 15, Color(1, 1, 1))
 	if r.get("mvp", false) or r.get("ace", false):
-		var nw := minf(font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, c0[2] - 60)
+		var nw := minf(font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, c0[2] - 68)
 		var badge := "MVP" if r.get("mvp", false) else "ACE"
 		var bcol := COL_GOLD if r.get("mvp", false) else COL_ACE
-		draw_string(font, Vector2(c0[1] + 26 + nw, base), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, bcol)
+		draw_string(font, Vector2(c0[1] + 34 + nw, base), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, bcol)
 	_cell(font, 1, base, str(r.level), "level", r)
 	_cell(font, 2, base, "%d / %d / %d" % [r.kills, r.deaths, r.assists], "", r)
 	_cell(font, 3, base, "%.1f" % column_value(r, "kda"), "kda", r)

@@ -28,15 +28,24 @@ var _stripe_mat: StandardMaterial3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
-	var suit := DarkRelay.hull_mat(Color(0.08, 0.05, 0.07))
+	var suit := mat_hull
 	suit.roughness = 0.4
 	suit.metallic = 0.35
-	DarkRelay.add_rim(suit, team_color, 0.035, 2.0)
-	mat_hull = suit
 	humanoid({"hip": 1.0, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.34, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "thighs", "shins"])
 	lean = 0.34
 	stride = 0.75
 	arm_swing = 0.55
+	# Never still: quick shallow breaths, an impatient foot tap, a low sprinter's
+	# run with the shoulders driving, and spells that snap in and out fast.
+	motion_style({
+		"breath_rate": 3.2, "breath": 0.8, "sway_rate": 1.7, "sway": 0.6,
+		"fidget": "tap", "fidget_every": 5.0, "fidget_len": 1.0,
+		"bounce": 0.25, "hip_roll": 0.4, "swagger": 1.6, "nod": -0.3, "crouch": 0.4,
+		"atk_lean": 0.7, "atk_twist": 0.9, "atk_follow": 6.5,
+		"cast_snap": 3.8, "cast_accent": "lean", "cast_amp": 0.9,
+	})
 	_stripe_mat = DarkRelay.glow_mat(tint, 1.6)
 	# Suit stripes down the torso and legs.
 	for s in [-1.0, 1.0]:
@@ -65,7 +74,10 @@ func _build() -> void:
 		parent = link
 	# The blade of light along the right forearm.
 	_blade_mat = DarkRelay.glow_mat(tint, 2.2)
-	part(prism(0.04, 0.5, 0.02), _blade_mat, Vector3(0, -0.05, 0.24), Vector3(90, 0, 0), Vector3.ONE, hand_r)
+	part(box(0.11, 0.024, 0.56), _blade_mat, Vector3(0, -0.05, 0.36), Vector3.ZERO, Vector3.ONE, hand_r)
+	part(prism(0.11, 0.22, 0.024), _blade_mat, Vector3(0, -0.05, 0.75), Vector3(90, 0, 0), Vector3.ONE, hand_r)
+	part(cyl(0.035, 0.035, 0.12, 8), mat_trim, Vector3(0, -0.05, 0.05), Vector3(90, 0, 0), Vector3.ONE, hand_r)
+	part(box(0.22, 0.05, 0.05), mat_trim, Vector3(0, -0.05, 0.08), Vector3(0, 0, 0), Vector3.ONE, hand_r)
 	part(sphere(0.06, 8), mat_trim, Vector3(0, -0.03, 0), Vector3.ZERO, Vector3.ONE, hand_r)
 	part(sphere(0.06, 8), mat_trim, Vector3(0, -0.03, 0), Vector3.ZERO, Vector3.ONE, hand_l)
 	# Two fading afterimages that trail behind.

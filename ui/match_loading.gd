@@ -47,6 +47,9 @@ const MAT_MIXES := [
 	{"alpha": true, "cull": BaseMaterial3D.CULL_DISABLED, "emission": true},
 	{"cull": BaseMaterial3D.CULL_DISABLED},
 ]
+const XRAY_SHADER := preload("res://visuals/shaders/xray_silhouette.gdshader")
+## Where the warm-up models stand in the match world: far above every map.
+const WARM_SPOT := Vector3(0, 600, 0)
 var bar := ProgressBar.new()
 var stage := Label.new()
 var title := Label.new()
@@ -87,11 +90,11 @@ func _ready() -> void:
 	col.custom_minimum_size.x = 500
 	col.add_theme_constant_override("separation", 12)
 	center.add_child(col)
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_DISPLAY)
 	title.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
 	stage.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
 	tip.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
-	tip.add_theme_font_size_override("font_size", 14)
+	tip.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	# A slim bar in the Voyager select's colors, no percent text.
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 8
@@ -99,10 +102,12 @@ func _ready() -> void:
 	track.bg_color = VoyagerSelectLayout.SEAT
 	track.border_color = VoyagerSelectLayout.BORDER
 	track.set_border_width_all(1)
-	track.set_corner_radius_all(4)
+	track.set_corner_radius_all(DarkRelay.R_CHIP)
+	track.corner_detail = 1
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = VoyagerSelectLayout.TITLE
-	fill.set_corner_radius_all(4)
+	fill.set_corner_radius_all(DarkRelay.R_CHIP)
+	fill.corner_detail = 1
 	bar.add_theme_stylebox_override("background", track)
 	bar.add_theme_stylebox_override("fill", fill)
 	for control in [title, stage, bar, tip]:
@@ -201,20 +206,37 @@ func warm(rows: Array) -> bool:
 	ShaderKeep.watch(get_tree())
 	var vp := SubViewport.new()
 	vp.size = Vector2i(64, 64)
-	vp.own_world_3d = true
+	# Draw in the match's own world (its environment, lights and shadows), so
+	# the pipelines compiled here are the ones the match uses. A private world
+	# has no environment or shadows, and the same materials compiled again on
+	# the first match frame (about 1 s on a fast PC).
+	vp.world_3d = get_viewport().find_world_3d()
 	# Match the game view's render settings so the warmed shaders are the
 	# same variants the match draws.
 	vp.msaa_3d = get_viewport().msaa_3d
 	vp.screen_space_aa = get_viewport().screen_space_aa
 	vp.use_hdr_2d = get_viewport().use_hdr_2d
 	add_child(vp)
+	# High above the map with a short view, so this camera draws only the
+	# warm-up models and the main camera never sees them.
+	var stage := Node3D.new()
+	stage.position = WARM_SPOT
+	vp.add_child(stage)
 	var cam := Camera3D.new()
-	vp.add_child(cam)
+	cam.far = 20.0
+	stage.add_child(cam)
 	cam.position = Vector3(0, 2, 5)
-	cam.look_at(Vector3.UP)
+	cam.look_at(WARM_SPOT + Vector3.UP)
 	var seen := {}
 	var looks := {}
 	var sounds := ResourceLoader.list_directory(Audio.SFX_DIR + "champions")
+	# The Voyagers already in the world get their see-through-walls look now
+	# (Champion._apply_xray), not on the first match frame: it gives every
+	# body a new material variant, so the main view behind this screen
+	# compiles them here.
+	for u in Game.units:
+		if u is Champion and is_instance_valid(u) and not u._xray_checked:
+			u._apply_xray()
 	# Present the interface before constructing the first model and its effects.
 	if not await step(75, "Preparing Voyager Models"):
 		return false
@@ -225,26 +247,37 @@ func warm(rows: Array) -> bool:
 			if data is ChampionData and not seen.has(data):
 				seen[data] = true
 				var batch := Node3D.new()
-				vp.add_child(batch)
+				stage.add_child(batch)
 				var model := ChampionModel.create(data, Color.WHITE)
 				if model:
 					batch.add_child(model)
+					_warm_xray(model)
 				_warm_voyager(batch, data, looks, sounds)
+				_warm_channel(batch, data)
 				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 				if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
 					return false
 				batch.free()
+	# Minions and jungle monsters (their sculpted bodies) and the base
+	# teleport landing marker the bots open the match with.
+	var npcs := Node3D.new()
+	stage.add_child(npcs)
+	_warm_npcs(npcs)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if not await step(92, "Preparing Minions"):
+		return false
+	npcs.free()
 	for shader in FX:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		_warm_mesh(vp, mat)
+		_warm_mesh(stage, mat)
 	for mix in MAT_MIXES:
-		_warm_mesh(vp, mix_material(mix))
+		_warm_mesh(stage, mix_material(mix))
 	# Shaders built in code rather than loaded from visuals/shaders/.
 	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		_warm_mesh(vp, mat)
+		_warm_mesh(stage, mat)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not await step(95, "Preparing Effects"):
 		return false
@@ -283,6 +316,71 @@ static func _warm_voyager(root: Node3D, data: ChampionData, seen: Dictionary, so
 			field.process_mode = Node.PROCESS_MODE_DISABLED
 			root.add_child(field)
 		_warm_statuses(root, a, seen)
+
+## Gives a warm-up Voyager model the materials a match Voyager wears: the
+## stencil write and the allied see-through-walls overlay (Champion._apply_xray).
+static func _warm_xray(model: Node3D) -> void:
+	Unit.mark_xray_blocker(model)
+	var xray := ShaderMaterial.new()
+	xray.shader = XRAY_SHADER
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.layers != 0:
+			mi.material_overlay = xray
+
+## The recall and teleport channel of this Voyager (RecallFx: its pad, ring,
+## beam or own rite, and motes), shown charging as the bots' opening base
+## teleports draw it on the first match frame. Needs the Voyager's unit in
+## the match (offline and practice have it here); online it is skipped.
+static func _warm_channel(root: Node3D, data: ChampionData) -> void:
+	var champ: Champion = null
+	for u in Game.units:
+		if u is Champion and is_instance_valid(u) and u.data == data and u.alive:
+			champ = u
+			break
+	if champ == null:
+		return
+	var r := RecallFx.for_champion(champ)
+	root.add_child(r)
+	# A long base teleport already under way: RecallFx keeps it showing
+	# without starting its sound.
+	r.kind = "base"
+	r._tele = "base"
+	r._chan_time = 600.0
+	r._chan_left = 600.0
+	r._on = true
+	r._fade = 1.0
+	r._build()
+
+## Lane minions of every kind for each team in play, the jungle monsters of
+## this map's camps (built once here, so their first spawn reuses them) and
+## a base teleport marker, all with their match materials.
+static func _warm_npcs(root: Node3D) -> void:
+	for team in Game.teams():
+		var col := Game.team_color(team)
+		for kind in ["melee", "caster", "cannon"]:
+			var creep := NpcModels.lane_creep(kind, col)
+			creep.add_child(NpcLook.minion_ring(team, col))
+			root.add_child(creep)
+	var camps := {}
+	var world = Game.world
+	var spots: Array = world.find_children("*", "JungleCamp", true, false) if world is Node and is_instance_valid(world) else []
+	for camp in spots:
+		var id: String = camp.model_id if camp.model_id != "" else camp.kind_id
+		if id == "":
+			continue
+		camps[[id, false]] = true
+		if id != "major":
+			camps[[id, true]] = true
+	for key in camps:
+		root.add_child(NpcModels.jungle(key[0], key[1]))
+	Unit.mark_xray_blocker(root)
+	var marker := TeleportMarker.new()
+	marker.name = "TeleportMarker"
+	marker.kind = "base"
+	marker.duration = 600.0
+	marker.rec = FxCatalog.recipe("")
+	marker.team_color = Game.team_color(Game.TEAM_BLUE)
+	root.add_child(marker)
 
 static func _warm_signature(root: Node3D, id: String) -> void:
 	var rec := FxCatalog.recipe(id + ":Q")
@@ -374,7 +472,7 @@ static func mix_material(mix: Dictionary) -> StandardMaterial3D:
 	return m
 
 
-static func _warm_mesh(vp: SubViewport, mat: Material) -> void:
+static func _warm_mesh(root: Node3D, mat: Material) -> void:
 	var fx := MeshInstance3D.new()
 	# A sphere shows front and back faces, so CULL_FRONT mixes draw too.
 	var sphere := SphereMesh.new()
@@ -382,7 +480,7 @@ static func _warm_mesh(vp: SubViewport, mat: Material) -> void:
 	sphere.rings = 4
 	fx.mesh = sphere
 	fx.material_override = mat
-	vp.add_child(fx)
+	root.add_child(fx)
 	ShaderKeep.hold(mat)
 
 

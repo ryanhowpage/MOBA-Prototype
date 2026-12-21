@@ -30,6 +30,18 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.98, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.32, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.62})
+	# Motion: a hull guard's heavy, planted tread, deep slow breath; now and
+	# then she sinks into her guard and brings the shield up. The crystal fist
+	# drives through and follows long; every spell drives her forward.
+	motion_style({
+		"breath_rate": 1.5, "breath": 1.4, "sway_rate": 0.6, "sway": 0.9,
+		"fidget": "settle", "fidget_every": 12.0, "fidget_len": 2.0,
+		"bounce": 0.4, "hip_roll": 0.1, "swagger": 0.6, "nod": 0.3, "crouch": 0.2, "tilt": 0.2,
+		"atk_lean": 0.7, "atk_twist": 0.5, "atk_follow": 2.9,
+		"cast_snap": 1.9, "cast_accent": "lean", "cast_amp": 1.2,
+	})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["shoulders", "shins", "bands"])
 	stride = 0.45
 	# Square helmet with a visor line.
 	part(box(0.3, 0.32, 0.3), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head)
@@ -138,6 +150,12 @@ func _pose(_delta: float) -> void:
 		_plant_feet()
 	if not (cast_key == "R" and cast_pulse > 0.0):
 		arm_r.scale = Vector3.ONE
+	# Idle flourish (settle): sinking into her guard she brings the shield up
+	# a hand's width and the cracks smolder (not over her own fist flex).
+	var fw := flourish() * (1.0 - flex)
+	_shield.position.y += 0.06 * fw
+	_shield.rotation.y -= 0.25 * fw
+	cracks += 0.8 * fw
 	_crystal_mat.emission_energy_multiplier = glow
 	_crack_mat.emission_energy_multiplier = glow + cracks
 

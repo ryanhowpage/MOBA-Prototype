@@ -15,7 +15,8 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 # Approved Zerus design v2 gives this Mage/Assassin hybrid Assassin resist growth.
-const VOYAGER_RESIST := {"Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25]}
+## Klaxon (Engage/Tank) keeps the approved design PDF's 33 +2.0 (between the two classes).
+const VOYAGER_RESIST := {"Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25], "Klaxon": [33.0, 2.0]}
 const CLASS_RESIST := {
 	"Tank": [32.0, 2.0], "Engage": [32.0, 1.75], "Fighter": [32.0, 1.5],
 	"Warden": [30.0, 1.75], "Assassin": [30.0, 1.25], "Mage": [30.0, 1.0],
@@ -191,6 +192,11 @@ func _check_match() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames()
+	# These checks use exact base numbers: no Reactor page.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 
 	print("\n== Voyager stats")
 	var tank = _champ(Game.TEAM_BLUE, "ballast.tres")

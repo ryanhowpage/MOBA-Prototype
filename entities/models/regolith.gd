@@ -10,6 +10,7 @@ var _leg_l: Node3D
 var _leg_r: Node3D
 var _drill_arm: Node3D
 var _drill: Node3D
+var _rev := 0.0
 var _clamp_arm: Node3D
 var _jaw_a: Node3D
 var _jaw_b: Node3D
@@ -34,6 +35,16 @@ func _build() -> void:
 			_leg_r = leg
 
 	_body = pivot(Vector3(0, 0.62, 0))
+	# Motion: a slow engine breath and a wide side-to-side rock as it walks;
+	# now and then the hull wobbles while the drill revs up. Rams lean in
+	# and follow through; every spell braces it low and wide.
+	motion_body = _body
+	motion_style({
+		"breath_rate": 1.3, "breath": 0.8, "sway_rate": 0.9, "sway": 1.6,
+		"fidget": "wobble", "fidget_every": 8.0, "fidget_len": 2.0, "bounce": 0.35,
+		"hip_roll": 0.9, "swagger": 0.5, "tilt": 0.6, "atk_lean": 0.6, "atk_twist": 0.3,
+		"atk_follow": 3.0, "cast_snap": 2.0, "cast_accent": "brace", "cast_amp": 1.4,
+	})
 	part(box(1.25, 0.72, 0.92), mat_hull, Vector3(0, 0.4, 0), Vector3.ZERO, Vector3.ONE, _body)
 	part(box(1.05, 0.14, 0.8), mat_trim, Vector3(0, 0.82, -0.03), Vector3.ZERO, Vector3.ONE, _body)
 	# Team stripes down both flanks, so the wide body reads at a glance.
@@ -88,6 +99,11 @@ func _pose(delta: float) -> void:
 
 	# Drill idles slowly, screams during the wind-up.
 	_drill.rotation.z += delta * (3.0 + windup_blend * 30.0 + attack_kick * 20.0)
+	# The drill surges with the wobble flourish: an offset added and taken
+	# back, so the spin comes back to where it was.
+	var rev := 1.5 * flourish()
+	_drill.rotation.z += rev - _rev
+	_rev = rev
 	_drill_arm.position.z = 0.05 + windup_blend * -0.1 + attack_kick * 0.45
 	_drill_arm.rotation.y = attack_kick * 0.25
 	# Clamp opens while winding up and snaps shut on release.

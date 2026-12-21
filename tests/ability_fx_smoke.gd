@@ -23,6 +23,8 @@ extends Node
 var _status_koi: PrismKoiCamp
 
 const PET_STATUSES := ["frenzied", "enlarged"]
+## Minion-only statuses (Drone Druid's brood buffs) show on a minion.
+const MINION_STATUSES := ["brood"]
 
 var _failures := 0
 ## Effect events seen this test, from FxDirector.describe().
@@ -224,7 +226,7 @@ func _test_champion(d: ChampionData) -> void:
 		var me := Vector3(-6, 0, 0)
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
-		_place(enemy, me + Vector3(4, 0, 0))
+		_place(enemy, me + Vector3(1.5 if a.kind == "lug_wrench" else 4.0, 0, 0))
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
 		p.mana = p.max_mana
@@ -245,9 +247,24 @@ func _test_champion(d: ChampionData) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		var stow_minion: Minion = null
+		if a.kind in ["gut_hook", "jump_ship"]:
+			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			_place(enemy, me + Vector3(1.6, 0, 0))
+			await get_tree().create_timer(0.3).timeout
+		if a.kind == "stow":
+			# Stow rides a lane minion: give her one to dive into.
+			stow_minion = Minion.new()
+			stow_minion.configure("melee", p.team)
+			stow_minion.acquire_range = 0.0
+			p.get_parent().add_child(stow_minion)
+			stow_minion.global_position = me + Vector3(-1.5, 0, 0)
+			stow_minion.set_process(false)
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm", "homing_beacon"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
+		if stow_minion != null:
+			aim = stow_minion.global_position
 		if a.kind == "drawbar":
 			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
@@ -257,6 +274,9 @@ func _test_champion(d: ChampionData) -> void:
 		if a.kind == "phase_change":
 			await _wait(a.delay + 0.1)
 		await _frames(3)
+		if stow_minion != null:
+			StowawayKit.leave(p, false)
+			stow_minion.queue_free()
 		var cast_ev := _event("cast", p)
 		_check(ok and cast_ev.get("st", "") == "%s:%s%s" % [id, k, str(a.brood_slot) if a.brood_slot > 0 else ""], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
 		if a.projectile_windup > 0.0:
@@ -628,15 +648,26 @@ func _test_statuses() -> void:
 	var had_koi := Game.map_info.has("koi")
 	var original_koi: Array = Game.map_info.get("koi", [])
 	Game.map_info["koi"] = original_koi + [_status_koi]
+	var minion := Minion.new()
+	minion.configure("melee", u.team)
+	u.get_parent().add_child(minion)
+	minion.global_position = Vector3(-4, 0, 4)
+	minion.set_process(false)
+	await _wait(0.6)
+	var minion_sfx: StatusFx = minion.get_node_or_null("StatusFx")
+	_check(minion_sfx != null, "minions get their status effects")
 	for id in StatusFx.IDS:
-		var who = pet if id in PET_STATUSES else u
-		var fx: StatusFx = pet_sfx if id in PET_STATUSES else sfx
+		var who = pet if id in PET_STATUSES else (minion if id in MINION_STATUSES else u)
+		var fx: StatusFx = pet_sfx if id in PET_STATUSES else (minion_sfx if id in MINION_STATUSES else sfx)
 		if fx == null:
 			continue
 		_clear(who)
 		await _frames(2)
 		_set_status(who, id, true)
-		await _frames(2)
+		if who == minion:
+			await _wait(0.3)
+		else:
+			await _frames(2)
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
@@ -646,8 +677,25 @@ func _test_statuses() -> void:
 		_check(n != null and n.get_meta("on", false) and n.get_child_count() > 0 and others.is_empty(),
 			"%s shows its own effect%s" % [id, (" (also showing %s)" % [others]) if not others.is_empty() else ""])
 		_set_status(who, id, false)
-		await _frames(2)
+		if who == minion:
+			await _wait(0.3)
+		else:
+			await _frames(2)
 		_check(n != null and not n.get_meta("on", true), "%s hides when it ends" % id)
+		if id == "brood" and n != null:
+			# One icon per buff, side by side.
+			_set_status(minion, "brood", true)
+			minion.druid_focus_until = Game.match_time + 3.0
+			minion.druid_trample = true
+			await _wait(0.3)
+			var shown := []
+			for ic in n.find_children("*", "MeshInstance3D", true, false):
+				if ic.get_parent() is StatusFx.BroodIcons and ic.is_visible_in_tree():
+					shown.append(str(ic.name))
+			_check(shown.size() == 2 and "rally" in shown and "trample" in shown, "brood buffs show one icon each (%s)" % [shown])
+			_set_status(minion, "brood", false)
+			minion.druid_focus_until = 0.0
+			minion.druid_trample = false
 	_clear(u)
 	if had_koi:
 		Game.map_info["koi"] = original_koi
@@ -656,11 +704,12 @@ func _test_statuses() -> void:
 	_status_koi.free()
 	_status_koi = null
 	pet.queue_free()
+	minion.queue_free()
 
 
 func _clear(u) -> void:
 	for id in StatusFx.IDS:
-		if (u is Pet) == (id in PET_STATUSES):
+		if (u is Pet) == (id in PET_STATUSES) and (u is Minion) == (id in MINION_STATUSES):
 			_set_status(u, id, false)
 
 
@@ -739,6 +788,16 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.shred_pct_per = 0.05
 		"marked":
 			u.mark_time = t
+		"fortified":
+			u.damage_cut_time = t
+		"reinforced":
+			u.resist_bonus_time = t
+		"surging":
+			u.surge_time = t
+		"brood":
+			u.druid_buff_until = Game.match_time + t
+		"brood_prey":
+			u.set_meta("druid_focus_end", Game.match_time + t)
 		"branded":
 			u.brand_time = t
 		"hunted":

@@ -2,15 +2,20 @@ class_name TrussFx
 extends RefCounted
 ## Looks for Truss's constructs (abilities/truss_kit.gd): the Arc Turret
 ## tripod, the Keystone pylon and its field ring, the Tripwire puck, and the
-## bolt, pulse and blast effects. Girder green steel with hazard amber, in
-## the "Ryan's Relay" style (DarkRelay materials). Visual only: the server
-## never builds any of this (Game.presentation is off there).
+## bolt, pulse and blast effects. Lit Hull look (core/art_direction.gd):
+## Truss's own Kestrel paint leaning girder green, dark trim, an ink outline,
+## hazard amber light strips, and team color only as the lit ground ring.
+## Ground reach shows as NpcCue markers (dashed edge, inward ticks, motes),
+## not bare circles. Visual only: the server never builds any of this
+## (Game.presentation is off there).
 
-const GREEN := Color("3E7C59")
+const GREEN := Color("3E7C68")
 const AMBER := Color("FFB000")
-const ARC := Color("8CFFC0")
+const ARC := Color("8CFFDB")
 ## The white-hot heart of an Arc Turret bolt.
 const BOLT_CORE := Color("EAFFF4")
+## The turret coil's resting glow (it flares on each bolt).
+const COIL_GLOW := 1.8
 ## How long a turret keeps tracking its last bolt target with no new shot.
 const AIM_HOLD_MS := 2500
 
@@ -38,11 +43,30 @@ static func _cyl(parent: Node3D, top: float, bottom: float, h: float, pos: Vecto
 	return _mesh(parent, cm, pos, mat)
 
 
-static func _ring(parent: Node3D, r: float, w: float, y: float, mat: Material) -> MeshInstance3D:
-	var tm := TorusMesh.new()
-	tm.inner_radius = maxf(0.01, r - w)
-	tm.outer_radius = r + w
-	return _mesh(parent, tm, Vector3(0, y, 0), mat)
+## Truss's painted construct steel (shared), and its dark trim.
+static var _paint: StandardMaterial3D
+static var _trim: StandardMaterial3D
+
+
+static func paint() -> StandardMaterial3D:
+	if _paint == null:
+		_paint = ArtDirection.paint_mat(ArtDirection.paint("truss", GREEN))
+		ArtDirection.add_ink(_paint, 0.03)
+	return _paint
+
+
+static func trim() -> StandardMaterial3D:
+	if _trim == null:
+		_trim = ArtDirection.trim_mat(ArtDirection.trim("truss"))
+		ArtDirection.add_ink(_trim, 0.03)
+	return _trim
+
+
+## Soft-rounds the box parts under `root` (Truss's faction roundness).
+static func _round(root: Node3D) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh is BoxMesh:
+			ArtDirection._soften(mi, maxf(ArtDirection.roundness("truss"), 0.3))
 
 
 ## Builds the look of a turret or pylon as a child of `u` and returns it.
@@ -50,8 +74,9 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TrussLook"
 	u.add_child(root)
-	var team_col: Color = Game.team_color(u.get("team") if u.get("team") != null else 0)
-	var hull := DarkRelay.hull_mat(GREEN.darkened(0.35))
+	var team := int(u.get("team")) if u.get("team") != null else 0
+	var team_col: Color = Game.team_color(team)
+	var hull := paint()
 	if role == "turret":
 		# A folding tripod with a stubby arc emitter on a swivel head.
 		for k in 3:
@@ -63,12 +88,12 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 		head.position.y = 0.95
 		root.add_child(head)
 		_box(head, Vector3(0.5, 0.32, 0.5), Vector3.ZERO, hull)
-		_box(head, Vector3(0.12, 0.12, 0.55), Vector3(0, 0.02, 0.45), DarkRelay.hull_mat(DarkRelay.HULL_EDGE))
-		var coil := _cyl(head, 0.1, 0.1, 0.18, Vector3(0, 0.02, 0.78), DarkRelay.glow_mat(ARC, 3.0))
+		_box(head, Vector3(0.12, 0.12, 0.55), Vector3(0, 0.02, 0.45), trim())
+		var coil := _cyl(head, 0.1, 0.1, 0.18, Vector3(0, 0.02, 0.78), DarkRelay.glow_mat(ARC, COIL_GLOW))
 		coil.rotation.x = PI / 2.0
 		coil.name = "Coil"
-		_box(head, Vector3(0.52, 0.06, 0.06), Vector3(0, 0.12, -0.2), DarkRelay.glow_mat(AMBER, 1.8))
-		_ring(root, 0.5, 0.03, 0.05, DarkRelay.glow_mat(team_col, 1.6))
+		_box(head, Vector3(0.52, 0.06, 0.06), Vector3(0, 0.12, -0.2), DarkRelay.glow_mat(AMBER, 1.4))
+		root.add_child(ArtDirection.team_ring(team, team_col, 0.45))
 	else:
 		# A tall capstone pylon on a heavy foot, a power core, and the field ring.
 		_cyl(root, 0.55, 0.75, 0.4, Vector3(0, 0.2, 0), hull)
@@ -77,14 +102,14 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 		cap.top_radius = 0.0
 		cap.bottom_radius = 0.6
 		cap.height = 0.7
-		_mesh(root, cap, Vector3(0, 2.95, 0), DarkRelay.hull_mat(GREEN))
+		_mesh(root, cap, Vector3(0, 2.95, 0), trim())
 		var core := SphereMesh.new()
 		core.radius = 0.22
 		core.height = 0.44
-		var c := _mesh(root, core, Vector3(0, 1.6, 0.36), DarkRelay.glow_mat(AMBER, 3.5))
+		var c := _mesh(root, core, Vector3(0, 1.6, 0.36), DarkRelay.glow_mat(AMBER, 1.8))
 		c.name = "Core"
 		for k in 4:
-			var stripe := _box(root, Vector3(0.1, 0.5, 0.02), Vector3(sin(k * TAU / 4.0) * 0.4, 1.0, cos(k * TAU / 4.0) * 0.4), DarkRelay.glow_mat(AMBER, 1.6))
+			var stripe := _box(root, Vector3(0.1, 0.5, 0.02), Vector3(sin(k * TAU / 4.0) * 0.4, 1.0, cos(k * TAU / 4.0) * 0.4), DarkRelay.glow_mat(AMBER, 1.3))
 			stripe.rotation.y = k * TAU / 4.0
 		var field_r := 7.0
 		var a = u.get("ability")
@@ -93,11 +118,13 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 		var spin := Node3D.new()
 		spin.name = "Field"
 		root.add_child(spin)
-		_ring(spin, field_r, 0.06, 0.08, DarkRelay.glow_mat(AMBER, 2.0))
-		_ring(spin, field_r - 0.35, 0.025, 0.08, DarkRelay.glow_mat(team_col, 1.4))
-		for k in 12:
-			var tick := _box(spin, Vector3(0.12, 0.04, 0.5), Vector3(sin(k * TAU / 12.0) * (field_r - 0.2), 0.09, cos(k * TAU / 12.0) * (field_r - 0.2)), DarkRelay.glow_mat(AMBER, 1.6))
-			tick.rotation.y = k * TAU / 12.0
+		# The field's reach: an amber marker (dashed edge crawling, inward
+		# ticks, motes circling) with the team's lit ring just inside it.
+		NpcCue.marker(spin, field_r, Color(AMBER, 0.8), 10, 0.08, 0.1)
+		var band := ArtDirection.team_ring(team, team_col, field_r - 0.45)
+		band.position.y = 0.07
+		spin.add_child(band)
+	_round(root)
 	return root
 
 
@@ -124,7 +151,7 @@ static func animate_build(root: Node3D, role: String, delta: float, built: bool)
 			head.position = Vector3(0, 0.95, 0) - head.basis.z * kick
 			var coil := head.get_node_or_null("Coil") as MeshInstance3D
 			if coil != null and coil.material_override is StandardMaterial3D:
-				(coil.material_override as StandardMaterial3D).emission_energy_multiplier = 3.0 + 7.0 * clampf(1.0 - since / 0.2, 0.0, 1.0)
+				(coil.material_override as StandardMaterial3D).emission_energy_multiplier = COIL_GLOW + 3.0 * clampf(1.0 - since / 0.2, 0.0, 1.0)
 		root.scale = root.scale.lerp(Vector3.ONE if built else Vector3(1, 0.55, 1), minf(1.0, delta * 8.0))
 	else:
 		var f := root.get_node_or_null("Field")
@@ -133,7 +160,7 @@ static func animate_build(root: Node3D, role: String, delta: float, built: bool)
 		var core := root.get_node_or_null("Core") as MeshInstance3D
 		if core != null and core.material_override is StandardMaterial3D:
 			var t := Time.get_ticks_msec() / 1000.0
-			(core.material_override as StandardMaterial3D).emission_energy_multiplier = 2.5 + 1.5 * sin(t * 4.0)
+			(core.material_override as StandardMaterial3D).emission_energy_multiplier = 1.6 + 0.4 * sin(t * 4.0)
 
 
 ## The unit turret `u` is tracking: its last bolt target while that is
@@ -161,20 +188,17 @@ static func dress_mine(u: Node3D) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TripwireLook"
 	u.add_child(root)
-	_cyl(root, 0.26, 0.3, 0.1, Vector3(0, 0.05, 0), DarkRelay.hull_mat(GREEN.darkened(0.3)))
+	_cyl(root, 0.26, 0.3, 0.1, Vector3(0, 0.05, 0), paint())
 	var eye := SphereMesh.new()
 	eye.radius = 0.06
 	eye.height = 0.12
-	_mesh(root, eye, Vector3(0, 0.12, 0), DarkRelay.glow_mat(AMBER, 3.0))
+	_mesh(root, eye, Vector3(0, 0.12, 0), DarkRelay.glow_mat(AMBER, 2.0))
 	var p = Game.player
 	var team = u.get("team")
 	if p != null and is_instance_valid(p) and team != null and p.team == team:
 		var a = u.get("ability")
 		var reach: float = a.trigger_radius if a != null else 1.2
-		var m := DarkRelay.glow_mat(AMBER, 1.2)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color.a = 0.45
-		_ring(root, reach, 0.02, 0.04, m)
+		NpcCue.marker(root, reach, Color(AMBER, 0.45), 0, 0.04, 0.08)
 	return root
 
 
@@ -230,7 +254,7 @@ static func bolt(turret, target, to: Vector3) -> void:
 	core.height = 0.28
 	var core_mi := MeshInstance3D.new()
 	core_mi.mesh = core
-	core_mi.material_override = DarkRelay.glow_mat(BOLT_CORE, 8.0)
+	core_mi.material_override = DarkRelay.glow_mat(BOLT_CORE, 3.5)
 	core_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pk.add_child(core_mi)
 	var frame := AbilityFx.particles(pk, {"tex": "frame", "col": ARC, "amount": 2, "life": 0.1, "speed": 0.0,

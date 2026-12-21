@@ -40,12 +40,15 @@ var _saved := {}
 ## on it. `exclude` (the player's own Voyager) is never picked. Enemies win
 ## over allies; after that the unit whose body edge is nearest the cursor
 ## wins, so a big unit (tower, core) isn't lost to a minion beside it.
-static func pick(units: Array, team: int, p: Vector3, exclude = null, lean := Vector3.ZERO):
+static func pick(units: Array, team: int, p: Vector3, exclude = null, lean := Vector3.ZERO, only_champs := false):
 	var best = null
 	var best_score := INF
 	var best_enemy := false
 	for u in units:
 		if not outlinable(u, team) or u == exclude:
+			continue
+		# The Voyagers-only key (core/player_controller.gd): other enemies are skipped.
+		if only_champs and u.team != team and not (u.is_champion or u is Decoy):
 			continue
 		var d := pick_distance(u, p, lean)
 		if not within_pick_radius(u, d):
@@ -107,7 +110,8 @@ static func outlinable(u, team: int) -> bool:
 static func body_meshes(u) -> Array:
 	var out := []
 	for mi in u.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or not mi.is_visible_in_tree():
+		# layers == 0: a part a blended body stands in for (never drawn).
+		if mi.mesh == null or not mi.is_visible_in_tree() or mi.layers == 0:
 			continue
 		var mat = mi.material_override
 		if mat == null and mi.mesh.get_surface_count() > 0:
@@ -159,11 +163,11 @@ func _clear() -> void:
 
 ## Called each frame by PlayerController with the mouse's ground point, or
 ## null when the mouse is over the HUD (no outline then).
-func update(p, lean := Vector3.ZERO) -> void:
+func update(p, lean := Vector3.ZERO, only_champs := false) -> void:
 	if viewer == null or not is_instance_valid(viewer) or p == null or Game.game_over:
 		set_target(null)
 		return
-	set_target(pick(Game.units, viewer.team, p, viewer, lean))
+	set_target(pick(Game.units, viewer.team, p, viewer, lean, only_champs))
 
 
 func _exit_tree() -> void:

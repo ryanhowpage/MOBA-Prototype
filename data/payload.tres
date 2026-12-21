@@ -160,7 +160,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.54, 0.6, 0.36, 1)
+color_tint = Color(0.562, 0.600, 0.360, 1)
 display_name = "Payload"
 title = "The Orbital Spotter"
 champion_class = "Marksman"

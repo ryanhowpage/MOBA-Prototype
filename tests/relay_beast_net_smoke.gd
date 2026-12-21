@@ -83,7 +83,7 @@ func _run() -> void:
 	var ev := {"e": "beast_slam_windup", "x": 12.0, "z": 9.0, "r": TEAM_RULES.beast_slam_radius, "dur": 0.3}
 	FxDirector.play(ev)
 	var rings := get_tree().get_nodes_in_group("beast_slam_ring")
-	_check(rings.size() == 1 and rings[0] is MeshInstance3D and is_equal_approx((rings[0] as MeshInstance3D).mesh.top_radius, TEAM_RULES.beast_slam_radius),
+	_check(rings.size() == 1 and rings[0] is MeshInstance3D and absf((rings[0] as MeshInstance3D).mesh.get_aabb().size.x * 0.5 - TEAM_RULES.beast_slam_radius) < 0.01,
 		"an online client draws the slam ring from the event (%d rings)" % rings.size())
 	await get_tree().create_timer(0.6).timeout
 	await get_tree().process_frame

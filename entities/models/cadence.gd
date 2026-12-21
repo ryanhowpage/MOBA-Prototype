@@ -31,6 +31,17 @@ func _build() -> void:
 	humanoid({"hip": 1.0, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.52, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.085, "arm_len": 0.6})
 	stride = 0.45
 	arm_swing = 0.25
+	# Motion: she moves to a beat only she hears: quick light breaths, hips
+	# rolling and shoulders swinging as she walks, head nodding in time; at
+	# rest she sways and strums a few bars on the lyre. Every spell lifts her
+	# up onto the note.
+	motion_style({
+		"breath_rate": 2.6, "breath": 0.9, "sway_rate": 1.8, "sway": 1.6,
+		"fidget": "sway", "fidget_every": 6.0, "fidget_len": 2.0,
+		"bounce": 0.15, "hip_roll": 0.7, "swagger": 1.5, "nod": 0.5, "tilt": 0.2,
+		"atk_lean": 0.2, "atk_twist": 0.5, "atk_follow": 4.5,
+		"cast_snap": 2.8, "cast_accent": "rise", "cast_amp": 0.9,
+	})
 	var sky := DarkRelay.glow_mat(tint, 1.4)
 	# A flared skirt of tuning fins around the hips.
 	for i in 8:
@@ -136,6 +147,11 @@ func _pose(_delta: float) -> void:
 				leg_r.rotation.x = 0.12 * lift * env
 				glow += 4.0 * env
 				tremble += 2.0 * env
+	# Swaying at rest: she strums a few bars to herself, the strings humming.
+	var hum := _flourish()
+	if hum > 0.0:
+		arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.05, 0.0, 0.3 + 0.3 * sin(TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0))), hum)
+		tremble += 2.0 * hum
 	for i in _strings.size():
 		_strings[i].position.z = sin(time * 40.0 + i * 1.7) * 0.008 * tremble
 		_strings[i].scale = Vector3.ONE
@@ -159,3 +175,14 @@ func _death_extra(d: float) -> void:
 		s.scale = Vector3(1, maxf(0.2, 1.0 - d), 1)
 	for w in _waves:
 		w.visible = false
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

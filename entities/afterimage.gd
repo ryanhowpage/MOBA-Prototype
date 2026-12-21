@@ -100,7 +100,7 @@ static func swap(owner) -> bool:
 	var there: Vector3 = img.global_position
 	Game.emit_fx("passive", owner, null, {"target": img, "effect": "image_swap"})
 	owner.dashing = false
-	owner.teleport_to(Vector3(there.x, here.y, there.z))
+	ReactorPage.move_self(owner, Vector3(there.x, here.y, there.z))
 	owner._last_pos = owner.global_position
 	owner.move_target = null
 	img.global_position = Vector3(here.x, 0.0, here.z)
@@ -146,6 +146,8 @@ func _build_visual() -> void:
 		model = ChampionModel.create(_data, team_color)
 	if model != null:
 		add_child(model)
+		# Same lit team ring as the real Voyager, so the ring never gives a copy away.
+		add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
 	else:
 		super._build_visual()
 

@@ -12,6 +12,9 @@ extends MonsterAnim
 ## comes from the slam's "npc_impact" event (visuals/npc_move_fx.gd).
 
 
+var _eye: Node3D
+
+
 func _init() -> void:
 	super()
 	model_id = "salvage_hauler"
@@ -30,9 +33,10 @@ func _pose(c: float, k: float, w: float) -> void:
 		# Rig sways rotation.x a little; open outward on z, swing forward on x.
 		arm.rotation.z = s * (0.55 * k - 0.15 * c)
 		arm.rotation.x += -0.5 * k + 1.1 * c
-	var eye = _rig.find_child("Eye", true, false)
-	if eye != null:
-		eye.scale *= 1.0 + 0.3 * k
+	if not is_instance_valid(_eye):
+		_eye = _rig.find_child("Eye", true, false) as Node3D
+	if _eye != null:
+		_eye.scale *= 1.0 + 0.3 * k
 
 
 func _death_pose(e: float, _p: float) -> void:

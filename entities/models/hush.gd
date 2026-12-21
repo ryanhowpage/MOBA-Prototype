@@ -27,7 +27,20 @@ func _build() -> void:
 	death_style = "crumple"
 	death_side = -1.0
 	humanoid({"hip": 0.82, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.44, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.08, "arm_len": 0.5})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["shoulders", "shins", "bands"])
 	lean = 0.3
+	# Motion: wired and jumpy: fast shallow breaths, a low crouching creep
+	# with the head held still, and at rest quick jittery twitches as the
+	# headset spits static. She darts into each stab and snaps back; every
+	# spell snaps her head and shoulders forward.
+	motion_style({
+		"breath_rate": 3.4, "breath": 0.7, "sway_rate": 2.0, "sway": 0.6,
+		"fidget": "twitch", "fidget_every": 5.0, "fidget_len": 1.2,
+		"bounce": 0.1, "hip_roll": 0.2, "swagger": 0.8, "nod": -0.3, "crouch": 0.7,
+		"atk_lean": 0.8, "atk_twist": 0.4, "atk_follow": 6.5,
+		"cast_snap": 3.8, "cast_accent": "snap", "cast_amp": 0.8,
+	})
 	# Oversized headset: a band and two big cracked earcups.
 	part(torus(0.15, 0.18, 16), mat_trim, Vector3(0, 0.04, 0), Vector3(0, 0, 90), Vector3(1, 1, 0.4), head)
 	# (The earcups are pivots so they can snap open: _cups[0] right, [1] left.)
@@ -42,7 +55,11 @@ func _build() -> void:
 	_blade_mat = DarkRelay.glow_mat(tint, 2.0)
 	for hand in [hand_l, hand_r]:
 		var b := pivot(Vector3.ZERO, hand)
-		part(box(0.03, 0.04, 0.38), _blade_mat, Vector3(0, -0.02, 0.18), Vector3.ZERO, Vector3.ONE, b)
+		part(cyl(0.022, 0.022, 0.14, 8), mat_trim, Vector3(0, -0.02, -0.01), Vector3(90, 0, 0), Vector3.ONE, b)
+		part(sphere(0.032, 8), mat_trim, Vector3(0, -0.02, -0.09), Vector3.ZERO, Vector3.ONE, b)
+		part(box(0.15, 0.035, 0.035), mat_trim, Vector3(0, -0.02, 0.07), Vector3.ZERO, Vector3.ONE, b)
+		part(box(0.02, 0.06, 0.3), _blade_mat, Vector3(0, -0.02, 0.24), Vector3.ZERO, Vector3.ONE, b)
+		part(prism(0.06, 0.12, 0.02), _blade_mat, Vector3(0, -0.02, 0.45), Vector3(0, 90, 90), Vector3.ONE, b)
 		_blades.append(b)
 	# Static dashes that flicker over the body.
 	var st_mat := DarkRelay.glow_mat(DarkRelay.NEBULA.lightened(0.35), 2.2)
@@ -150,6 +167,8 @@ func _pose(_delta: float) -> void:
 				_ghosts[i].rotation.x = 0.6 * k
 			reach = -0.25 * k
 			flicker = 14.0
+	# Twitching at rest: the static spits harder with each jerk of her head.
+	flicker += 10.0 * _flourish()
 	for i in _static.size():
 		var on := fmod(time * flicker + i * 0.37, 1.0) < 0.45
 		_static[i].visible = on
@@ -207,3 +226,14 @@ func _death_extra(d: float) -> void:
 		_static[i].visible = d < 0.6 and fmod(d * (10.0 + 50.0 * d) + i * 0.37, 1.0) < 0.4
 	for g in _ghosts:
 		g.visible = false
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

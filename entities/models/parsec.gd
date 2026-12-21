@@ -1,5 +1,6 @@
 extends ChampionModel
-## Parsec, Engage: a long-jump trooper. A big twin-thruster jump pack with
+## Parsec, Engage: a long-jump trooper in a Corsa racing livery (bone-white
+## suit, magenta armor, graphite frames, gold trim, carbon-weave surface). A big twin-thruster jump pack with
 ## swept stabilizer wings, a ram-prow helmet, a riot shield on the left arm
 ## and shock-absorber shins. The thrusters burn while he runs, flare on every
 ## cast and roar at full length during Parsec Jump; the shield locks forward
@@ -21,29 +22,53 @@ func _build() -> void:
 	death_style = "forward"
 	humanoid({"hip": 0.96, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.48, "torso_h": 0.56, "torso_d": 0.3, "head_r": 0.15, "arm_w": 0.12})
 	lean = 0.3
-	# Ram-prow helmet and visor slit.
-	part(cyl(0.0, 0.16, 0.3, 4), mat_tint, Vector3(0, 0.03, 0.2), Vector3(90, 0, 0), Vector3(1, 1, 0.8), head)
-	part(box(0.22, 0.04, 0.05), mat_core, Vector3(0, -0.02, 0.14), Vector3.ZERO, Vector3.ONE, head)
+	# A jump trooper who can't stand still: springs on his knees between fights,
+	# a punchy jogging bounce, and a thruster hop into every spell.
+	motion_style({
+		"breath_rate": 2.6, "breath": 1.1, "sway_rate": 1.4, "sway": 0.7,
+		"fidget": "bounce", "fidget_every": 5.5, "fidget_len": 1.5,
+		"bounce": 0.9, "hip_roll": 0.2, "swagger": 1.1, "nod": 0.4, "crouch": 0.3, "tilt": 0.1,
+		"atk_lean": 0.6, "atk_twist": 0.4, "atk_recoil": 0.3, "atk_follow": 4.5,
+		"cast_snap": 2.8, "cast_accent": "hop", "cast_amp": 1.5,
+	})
+	# Corsa racing livery (ArtDirection.OWN): bone-white suit, magenta armor,
+	# graphite frames and gold trim, on a carbon-weave surface.
+	var armor := paint2()
+	var gold := accent_mat()
+	var gold_glow := DarkRelay.glow_mat(ArtDirection.accent(voyager_id), 1.6)
+	# Ram-prow helmet with a gold visor slit and a racing stripe.
+	part(cyl(0.0, 0.16, 0.3, 4), armor, Vector3(0, 0.03, 0.2), Vector3(90, 0, 0), Vector3(1, 1, 0.8), head)
+	part(box(0.22, 0.04, 0.05), gold_glow, Vector3(0, -0.02, 0.14), Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.05, 0.03, 0.3), mat_trim, Vector3(0, 0.15, -0.01), Vector3.ZERO, Vector3.ONE, head)
+	# Chest plate and shoulder pads.
+	part(box(0.42, 0.3, 0.07), armor, Vector3(0, 0.56, 0.15), Vector3(-6, 0, 0), Vector3.ONE, torso)
+	part(box(0.06, 0.3, 0.075), mat_trim, Vector3(0, 0.56, 0.16), Vector3(-6, 0, 0), Vector3.ONE, torso)
+	for s in [-1.0, 1.0]:
+		part(box(0.18, 0.08, 0.22), armor, Vector3(0.3 * s, 0.72, 0), Vector3(0, 0, -14 * s), Vector3.ONE, torso)
+	# Thigh plates.
+	for leg in [leg_l, leg_r]:
+		part(box(0.18, 0.22, 0.06), armor, Vector3(0, -0.25, 0.09), Vector3.ZERO, Vector3.ONE, leg)
 	# Jump pack: twin thrusters and swept wings.
-	_jet_mat = DarkRelay.glow_mat(tint, 3.2)
+	_jet_mat = DarkRelay.glow_mat(ArtDirection.accent(voyager_id).lerp(Color(1.0, 0.55, 0.25), 0.35), 3.2)
 	_pack = pivot(Vector3(0, 0.5, -0.24), torso)
 	part(box(0.5, 0.46, 0.2), mat_trim, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _pack)
 	part(box(0.52, 0.05, 0.21), mat_team, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, _pack)
 	for s in [-1.0, 1.0]:
-		part(cyl(0.11, 0.13, 0.56, 10), mat_hull, Vector3(0.2 * s, 0.02, -0.12), Vector3.ZERO, Vector3.ONE, _pack)
-		part(cyl(0.09, 0.13, 0.1, 10), mat_tint, Vector3(0.2 * s, -0.3, -0.12), Vector3.ZERO, Vector3.ONE, _pack)
+		part(cyl(0.11, 0.13, 0.56, 10), armor, Vector3(0.2 * s, 0.02, -0.12), Vector3.ZERO, Vector3.ONE, _pack)
+		part(cyl(0.09, 0.13, 0.1, 10), gold, Vector3(0.2 * s, -0.3, -0.12), Vector3.ZERO, Vector3.ONE, _pack)
 		part(prism(0.5, 0.26, 0.03), mat_hull, Vector3(0.52 * s, 0.14, -0.1), Vector3(0, 0, -72 * s), Vector3.ONE, _pack)
+		part(prism(0.26, 0.12, 0.035), armor, Vector3(0.6 * s, 0.17, -0.1), Vector3(0, 0, -72 * s), Vector3.ONE, _pack)
 		_jets.append(part(cyl(0.09, 0.0, 0.6, 8), _jet_mat, Vector3(0.2 * s, -0.66, -0.12), Vector3.ZERO, Vector3.ONE, _pack))
-	# Riot shield on the left forearm.
+	# Riot shield on the left forearm: magenta with a white racing stripe.
 	_shield = pivot(Vector3(0.06, -0.05, 0.08), hand_l)
-	part(box(0.05, 0.5, 0.36), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _shield)
-	part(box(0.055, 0.42, 0.04), mat_team, Vector3(0, 0, 0.1), Vector3.ZERO, Vector3.ONE, _shield)
-	part(box(0.055, 0.04, 0.3), mat_tint, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, _shield)
-	# Shock-absorber shins.
+	part(box(0.05, 0.5, 0.36), armor, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _shield)
+	part(box(0.055, 0.5, 0.08), mat_hull, Vector3(0, 0, -0.05), Vector3.ZERO, Vector3.ONE, _shield)
+	part(box(0.058, 0.42, 0.04), mat_team, Vector3(0, 0, 0.1), Vector3.ZERO, Vector3.ONE, _shield)
+	part(box(0.058, 0.04, 0.3), gold, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, _shield)
+	# Shock-absorber shins: graphite with gold collars.
 	for leg in [leg_l, leg_r]:
 		part(cyl(0.11, 0.11, 0.26, 8), mat_trim, Vector3(0, -0.66, 0), Vector3.ZERO, Vector3.ONE, leg)
-		part(cyl(0.115, 0.115, 0.04, 8), mat_tint, Vector3(0, -0.6, 0), Vector3.ZERO, Vector3.ONE, leg)
-
+		part(cyl(0.115, 0.115, 0.04, 8), gold, Vector3(0, -0.6, 0), Vector3.ZERO, Vector3.ONE, leg)
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
@@ -58,6 +83,9 @@ func _pose(_delta: float) -> void:
 	_pack.rotation = Vector3.ZERO
 	if cast_pulse > 0.0:
 		f = maxf(f, _cast_pose())
+	# Idle flourish: the thrusters puff with each knee spring.
+	var fw := flourish()
+	f = maxf(f, 0.5 * absf(sin(TAU * 3.0 * flourish_t())) * fw)
 	f *= 0.85 + sin(time * 31.0) * 0.15
 	if jumping:
 		f = 1.6 + sin(time * 40.0) * 0.2
@@ -144,3 +172,4 @@ func _death_extra(d: float) -> void:
 	var slide := ease01((d - 0.2) / 0.5)
 	_shield.position = Vector3(0.06 + 0.2 * slide, -0.05 - 0.15 * slide, 0.08 + 0.1 * slide)
 	_shield.rotation = Vector3(0.6 * slide, 0.0, -1.0 * slide)
+

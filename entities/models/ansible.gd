@@ -29,6 +29,16 @@ func _build() -> void:
 	humanoid({"hip": 0.98, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.54, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1, "arm_len": 0.6})
 	stride = 0.48
 	arm_swing = 0.3
+	# Light and quick on her feet, listening more than looking: short
+	# breaths, a loose easy sway, head cocked now and then as the dish tunes
+	# in. The ping hand flicks out and back; every spell snaps her forward.
+	motion_style({
+		"breath_rate": 2.6, "breath": 0.8, "sway_rate": 1.3, "sway": 0.6,
+		"fidget": "tilt", "fidget_every": 6.0, "fidget_len": 1.4,
+		"bounce": 0.2, "hip_roll": 0.3, "swagger": 0.6, "nod": -0.2, "tilt": 0.15,
+		"atk_lean": 0.15, "atk_twist": 0.25, "atk_recoil": 0.2, "atk_follow": 4.5,
+		"cast_snap": 3.2, "cast_accent": "snap", "cast_amp": 0.9,
+	})
 	var violet := DarkRelay.glow_mat(tint, 1.6)
 	# Ribbed collar and a visor slit across the face.
 	for i in 3:
@@ -112,6 +122,11 @@ func _pose(delta: float) -> void:
 	_orbs.position.y = 0.62 + sin(time * 1.6) * 0.04
 	_dish.rotation.x = -dish_tilt + sin(time * 0.7) * 0.05
 	_dish.rotation.y = sin(time * 0.4) * 0.4
+	# Tilt flourish: as she cocks her head to listen, the dish swings round
+	# with it, tuning in, and the visor brightens.
+	var tune := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	_dish.rotation.y += 0.7 * tune
+	glow += 1.5 * tune
 	_visor_mat.emission_energy_multiplier = glow + sin(time * 3.0) * 0.4
 	_dish_mat.emission_energy_multiplier = 1.0 + glow * 0.3
 	if stunned:

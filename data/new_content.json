@@ -2,11 +2,16 @@
 	"_readme": [
 		"NEW badges on tooltips (core/new_content.gd).",
 		"Each entry stays NEW for 'days' days after its 'added' date (YYYY-MM-DD), by the player's clock.",
-		"kind: voyager or item (name = display name, any case) or feature (name = a key the UI passes: discord, practice_range, spectate, record_replays, patch_notes, items_and_builds, voyager_backstories, brightness, antialiasing, camera_<option key>, camera_portrait_place).",
+		"kind: voyager or item (name = display name, any case) or feature (name = a key the UI passes: discord, practice_range, spectate, record_replays, patch_notes, items_and_builds, draft_tool, voyager_backstories, brightness, antialiasing, camera_<option key>, camera_portrait_place).",
 		"To mark something new add a line; to end it early delete the line."
 	],
 	"days": 14,
 	"entries": [
+		{"kind": "feature", "name": "draft_tool", "added": "2026-12-20"},
+		{"kind": "feature", "name": "custom_cursor", "added": "2026-12-20"},
+		{"kind": "voyager", "name": "Stowaway", "added": "2026-12-17"},
+		{"kind": "voyager", "name": "Torque", "added": "2026-12-17"},
+		{"kind": "voyager", "name": "Klaxon", "added": "2026-12-17"},
 		{"kind": "voyager", "name": "Sharkbite", "added": "2026-12-16"},
 		{"kind": "item", "name": "Galvanic Shard", "added": "2026-12-15"},
 		{"kind": "item", "name": "Surge Bracer", "added": "2026-12-15"},
@@ -19,7 +24,7 @@
 		{"kind": "voyager", "name": "Umbra", "added": "2026-12-06"},
 		{"kind": "voyager", "name": "Kessler", "added": "2026-12-06"},
 		{"kind": "voyager", "name": "Payload", "added": "2026-12-06"},
-		{"kind": "voyager", "name": "The Drone Druid", "added": "2026-12-07"},
+		{"kind": "voyager", "name": "Thrum", "added": "2026-12-07"},
 		{"kind": "voyager", "name": "Drogue", "added": "2026-12-06"},
 		{"kind": "voyager", "name": "Zerus", "added": "2026-12-02"},
 		{"kind": "voyager", "name": "Epoch", "added": "2026-12-02"},
@@ -295,6 +300,36 @@
 			"kind": "feature",
 			"name": "website",
 			"added": "2026-11-30"
+		},
+		{
+			"kind": "feature",
+			"name": "cast_modes",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "attack_move_on_press",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "edge_pan_speed",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "minimap_size",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "minimap_side",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "minimap_portraits",
+			"added": "2026-12-20"
 		}
 	]
 }

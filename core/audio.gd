@@ -112,6 +112,14 @@ const MIX := {
 	"ping_alert": [-7.0, 0.0, 2], "ping_danger": [-6.0, 0.0, 2],
 	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
 	"ping_assist": [-7.0, 0.0, 2], "ping_objective": [-7.0, 0.0, 2],
+	# World and menu sounds (tools/sfx_gen/world.py): each map's quiet ambient
+	# loop (play_loop), structure rubble, the 3D menu's gate hum and Voyager
+	# swap, and Voyager select's pedestal reveal.
+	"world/atmo_prime": [-19.0, 0.0, 1], "world/atmo_delta": [-19.0, 0.0, 1],
+	"world/atmo_spire": [-19.0, 0.0, 1],
+	"world/rubble_crumble": [-4.0, 0.05, 3], "world/rubble_settle": [-8.0, 0.06, 3],
+	"world/menu_gate_hum": [-27.0, 0.0, 1], "world/menu_swap": [-14.0, 0.02, 1],
+	"world/pedestal_reveal": [-13.0, 0.03, 2],
 }
 ## Mix rows for the Relay Prime jungle monsters' own sounds
 ## (audio/sfx/monsters/<model>_<event>.wav, play_monster): one row per
@@ -123,6 +131,11 @@ const MONSTER_MIX := {
 	"monster_scatter": [-6.0, 0.06, 2], "monster_overclock": [-3.0, 0.0, 1],
 	"monster_frenzy": [-6.0, 0.04, 2],
 }
+## Mix rows for the Voyager moment sounds (tools/sfx_gen/moments.py) that
+## don't borrow an older row: a ranged basic attack's head landing, and beat
+## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
+## every key is a file.
+const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.0, 3]}
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
 	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
@@ -175,7 +188,11 @@ const SPELL_SOUNDS := {
 	"clear_orbit": "cast_ally_shield", "kessler_syndrome": "cast_skillshot",
 	# Payload and Drogue (their own <id>_q/w/e/r files play first).
 	"paint": "cast_area", "overwatch": "cast_haste", "evac": "cast_dash",
+	"spanner_swing": "cast_area", "clutch": "cast_shield", "lug_wrench": "cast_hook", "redline": "cast_empower",
+	"siren_pulse": "cast_skillshot", "red_light": "cast_shield", "all_hands": "cast_dash", "red_alert": "cast_area",
 	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
+	# Stowaway (her own <id>_q/w/e/r files play first).
+	"gut_hook": "cast_skillshot", "stow": "cast_blink", "jump_ship": "cast_engage_dash", "breakout": "cast_engage_dash",
 	# Hawser (her own <id>_q/w/e/r files play first).
 	"whipcrack": "cast_area", "snag": "cast_hook", "belay": "cast_shield", "hard_over": "cast_area",
 	"hitch_chain": "cast_hook", "buffer": "cast_shield", "drawbar": "cast_dash", "runaway_train": "cast_dash",
@@ -202,6 +219,8 @@ var music_track := ""
 var _streams := {}
 var _intro_streams: Array[AudioStream] = []
 var _missing := {}
+## Reactor Module stings: last time per "<unit id>:<module id>" (play_reactor).
+var _reactor_last := {}
 var _playing := {}  # sound name -> count
 var _voices := 0
 var _listener: AudioListener3D
@@ -371,12 +390,12 @@ func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
 func _can_start(sound: String) -> bool:
 	if not enabled or _voices >= MAX_VOICES:
 		return false
-	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, MOMENT_MIX.get(sound, [0.0, 0.0, 3])))
 	return _playing.get(sound, 0) < int(m[2])
 
 
 func _configure(p, sound: String, volume_db: float) -> void:
-	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, MOMENT_MIX.get(sound, [0.0, 0.0, 3])))
 	p.volume_db = float(m[0]) + volume_db
 	p.pitch_scale = 1.0 + randf_range(-m[1], m[1])
 	_playing[sound] = _playing.get(sound, 0) + 1
@@ -613,6 +632,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_status(kind, unit, pos)
 		"relic":
 			play_relic(str(info.get("cue", "")), unit, pos)
+		"reactor":
+			play_reactor(str(info.get("id", "")), unit, pos)
 		"parried", "landed":
 			play_duel_event(kind, unit, pos)
 		"buffed", "healed", "shielded":
@@ -655,7 +676,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"recall_start", "channel_start":
 			if _heard(unit) and unit != null:
 				_stop_channel(unit)
-				var p := play_at("recall_start", pos)
+				var p := play_recall(unit, "chan", pos, "recall_start")
 				if p != null:
 					var id: int = unit.get_instance_id()
 					_channel_players[id] = p
@@ -679,7 +700,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if unit != null:
 				_stop_channel(unit)
 			if _heard(unit):
-				play_at("recall_depart", pos)
+				play_recall(unit, "out", pos, "recall_depart")
 		"recall_done":
 			if unit != null:
 				_stop_channel(unit)
@@ -888,6 +909,28 @@ func play_relic(cue: String, unit, pos: Vector3) -> void:
 			play_at("passive_proc", pos)
 
 
+## A Reactor page Module's trigger (visuals/reactor_fx.gd): each Module has
+## its own sting in audio/sfx/reactor/<id>.wav (tools/sfx_gen/reactor.py).
+## Modules that fire often are quieter and share ReactorFx's repeat gap.
+func play_reactor(id: String, unit, pos: Vector3) -> void:
+	if id == "" or not _heard(unit):
+		return
+	var key := "reactor/" + id
+	var vol := -5.0 if id in ReactorFx.FREQUENT else 0.0
+	if id in ReactorFx.FREQUENT and is_instance_valid(unit):
+		var gate := "%d:%s" % [unit.get_instance_id(), id]
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - float(_reactor_last.get(gate, -100.0)) < ReactorFx.REPEAT_GAP:
+			return
+		if _reactor_last.size() >= 256:
+			_reactor_last.clear()
+		_reactor_last[gate] = now
+	if _sfx(key) != null:
+		play_at(key, pos, vol, key)
+	else:
+		play_at("passive_proc", pos)
+
+
 func play_status(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
@@ -933,6 +976,9 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		var hand := {"L": "attack_left", "both": "attack_both"}.get(gun, "") as String
 		if hand != "" and champion_sound(unit, hand) != "":
 			own = champion_sound(unit, hand)
+		var look := voyager_attack_sound(unit)
+		if look != "":
+			own = look
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
 
 
@@ -1024,6 +1070,10 @@ func play_net_event(ev: Dictionary) -> void:
 	if ev.get("e") == "relic":
 		if _heard_at(ev.get("unit"), event_pos):
 			play_relic(str(ev.get("rk", "")), ev.get("unit"), event_pos)
+		return
+	if ev.get("e") == "reactor":
+		if _heard_at(ev.get("unit"), event_pos):
+			play_reactor(str(ev.get("mid", "")), ev.get("unit"), event_pos)
 		return
 	if ev.get("e") in ["truss_bolt", "truss_mine_blast"]:
 		play_truss(str(ev.e), ev.get("unit"), event_pos)
@@ -1212,7 +1262,7 @@ func _on_unit_died(u, killer) -> void:
 	var mine := _is_me(killer)
 	if u.is_champion:
 		var own := champion_sound(u, "death")
-		if _heard(u):
+		if _heard(u) and not play_death_moment(u, pos):
 			play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
 		play_voice_for(u, "death")
 		if killer != null and is_instance_valid(killer) and killer.is_champion:
@@ -1481,3 +1531,169 @@ func play_announcer(line: String) -> void:
 		add_child(_announcer)
 	_announcer.stream = load(path)
 	_announcer.play()
+
+
+# ------------------------------------------ Voyager moments (moments.py)
+# Basic attacks, recall and deaths that match the Lit Hull visuals
+# (visuals/attack_fx.gd, visuals/voyager_moments.gd). Picked on the client
+# from the Voyager's data file, so they work the same online with no new
+# messages. Each falls back to the older sound when its file is missing.
+
+## Attack sounds a Voyager may switch between (forms, guns): such Voyagers
+## keep their own champions/ files so every shot of theirs still matches.
+const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left"]
+
+
+## `unit`'s basic attack sound from its attack look (attacks/<id>), or "".
+func voyager_attack_sound(unit) -> String:
+	var id := voice_id(unit)
+	if id == "" or not unit.get("is_champion"):
+		return ""
+	for v in ATTACK_VARIANTS:
+		if champion_sound(unit, v) != "":
+			return ""
+	var name := "attacks/" + id
+	return name if _sfx(name) != null else ""
+
+
+## A Voyager's ranged attack head landing on `target` (Projectile, with the
+## look `rec` from AttackFx.look): a small spark in the head's shape.
+func play_attack_hit(target, rec: Dictionary) -> void:
+	if not enabled or rec.is_empty() or target == null or not is_instance_valid(target) or not _heard(target):
+		return
+	var p := play_at("attacks/hit_" + str(rec.get("shape", "")), target.global_position, 0.0, "attack_spark")
+	if p != null:
+		p.pitch_scale *= _moment_pitch(str(rec.get("key", "")))
+
+
+## The sound for `part` of `unit`'s recall in its own style
+## (VoyagerMoments.of): "chan" (its channel) or "out" (its departure), or "".
+func recall_moment(unit, part: String) -> String:
+	if unit == null or not is_instance_valid(unit) or not unit.get("is_champion") or voice_id(unit) == "":
+		return ""
+	var st := VoyagerMoments.of(unit)
+	var name := "moments/%s_%s" % [part, st.chan if part == "chan" else st.out]
+	return name if _sfx(name) != null else ""
+
+
+## Plays `part` of `unit`'s recall at `pos` (RecallFx calls this online),
+## or `fallback` (recall_start, recall_depart) when it has none. `fallback`
+## is also its MIX row.
+func play_recall(unit, part: String, pos: Vector3, fallback: String) -> AudioStreamPlayer3D:
+	var own := recall_moment(unit, part)
+	if own == "":
+		return play_at(fallback, pos)
+	var p := play_at(own, pos, 0.0, fallback)
+	if p != null:
+		p.pitch_scale *= _moment_pitch(voice_id(unit))
+	return p
+
+
+## Champion `u`'s own two-beat death (VoyagerMoments): beat one now, beat
+## two as its body vanishes (VoyagerMoments.BODY_GONE). False when its files
+## are missing, so the caller plays the older death sound.
+func play_death_moment(u, pos: Vector3) -> bool:
+	if voice_id(u) == "":
+		return false
+	var form: String = VoyagerMoments.of(u).death
+	var fall := "moments/death_%s_fall" % form
+	var gone := "moments/death_%s_gone" % form
+	if _sfx(fall) == null or _sfx(gone) == null:
+		return false
+	var pitch := _moment_pitch(voice_id(u))
+	var p := play_at(fall, pos, 0.0, "champion_death")
+	if p != null:
+		p.pitch_scale *= pitch
+	# Skipped if the match was left or reloaded before the body vanished.
+	var world = Game.world
+	get_tree().create_timer(VoyagerMoments.BODY_GONE, false).timeout.connect(func() -> void:
+		if Game.world != world or (world != null and not is_instance_valid(world)):
+			return
+		var p2 := play_at(gone, pos, 0.0, "death_vanish")
+		if p2 != null:
+			p2.pitch_scale *= pitch)
+	return true
+
+
+## A small stable pitch offset per Voyager (within about 7%), so Voyagers
+## that share a recall or death form still sound like themselves.
+static func _moment_pitch(id: String) -> float:
+	if id == "":
+		return 1.0
+	return 1.0 + float(absi(hash(id)) % 11 - 5) * 0.014
+
+
+# ------------------------------------------------------------ looping beds
+
+## Looping beds without a position (a map's ambience, the menu's gate hum),
+## one player per slot name. They stay out of the voice count and the MIX
+## polyphony: one slot holds one bed.
+var _loops := {}
+
+
+## Starts `sound` (a looping file: its .wav.import has loop_mode=2) in
+## `slot` on `bus`, fading in over `fade` seconds at its MIX volume, for
+## `owner` (the node that asked; stop_loop with the same owner stops it). A
+## slot already playing `sound` keeps going and passes to the new owner; one
+## playing something else fades out first. Returns the player, or null with
+## no sound (headless, missing file).
+func play_loop(slot: String, sound: String, bus := "SFX", fade := 1.5, owner: Object = null) -> AudioStreamPlayer:
+	if not enabled:
+		return null
+	var cur = _loops.get(slot)
+	if is_instance_valid(cur) and cur.get_meta("loop_sound", "") == sound and not cur.has_meta("stopping"):
+		cur.set_meta("loop_owner", owner.get_instance_id() if owner != null else 0)
+		return cur
+	stop_loop(slot, fade * 0.5)
+	var stream := _sfx(sound)
+	if stream == null:
+		return null
+	var target := float(MIX.get(sound, [0.0])[0])
+	var p := AudioStreamPlayer.new()
+	p.name = "Loop_" + slot
+	p.stream = stream
+	p.bus = bus
+	p.set_meta("loop_sound", sound)
+	p.set_meta("loop_owner", owner.get_instance_id() if owner != null else 0)
+	p.volume_db = -60.0 if fade > 0.0 else target
+	add_child(p)
+	p.play()
+	if fade > 0.0:
+		# On the player, so freeing it ends the fade (stop_loop kills it first).
+		var tw := p.create_tween()
+		tw.tween_property(p, "volume_db", target, fade)
+		p.set_meta("fade_tween", tw)
+	_loops[slot] = p
+	played.emit(sound)
+	return p
+
+
+## Fades out and frees whatever `slot` is looping. With `owner`, stops it
+## only while `owner` still owns the slot (a map or menu leaving after the
+## next one took over the same bed must not stop it).
+func stop_loop(slot: String, fade := 0.8, owner: Object = null) -> void:
+	var p = _loops.get(slot)
+	if not is_instance_valid(p):
+		_loops.erase(slot)
+		return
+	if owner != null and p.get_meta("loop_owner", 0) != owner.get_instance_id():
+		return
+	_loops.erase(slot)
+	if p.has_meta("stopping"):
+		return
+	p.set_meta("stopping", true)
+	var old = p.get_meta("fade_tween", null)
+	if old is Tween and old.is_valid():
+		old.kill()
+	if fade <= 0.0 or not p.is_inside_tree():
+		p.queue_free()
+		return
+	var tw: Tween = p.create_tween()
+	tw.tween_property(p, "volume_db", -60.0, fade)
+	tw.tween_callback(p.queue_free)
+
+
+## The sound `slot` is looping, or "" (tests).
+func loop_sound(slot: String) -> String:
+	var p = _loops.get(slot)
+	return p.get_meta("loop_sound", "") if is_instance_valid(p) else ""

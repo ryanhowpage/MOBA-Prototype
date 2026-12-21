@@ -18,7 +18,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
 	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
-	"npc_move", "npc_impact", "relic", "bond"]
+	"npc_move", "npc_impact", "relic", "bond", "reactor"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -32,7 +32,7 @@ const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start
 ## The camp monsters' own moves go the same way: the Raider pack's frenzy,
 ## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
-	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed"]
+	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed", "red_alert_result"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -60,6 +60,14 @@ static func attach(world: Node, is_online := false) -> FxDirector:
 func _ready() -> void:
 	if not online:
 		Game.fx.connect(_on_fx)
+	# Destroyed towers, gates and cores crumble into rubble that stays. Online
+	# clients get Game.unit_died from the server's death message too.
+	Game.unit_died.connect(_on_unit_died)
+
+
+func _on_unit_died(u, _killer) -> void:
+	if Game.presentation and is_instance_valid(u) and u.is_structure:
+		StructureDebris.crumble(get_parent(), u)
 
 
 func _process(delta: float) -> void:
@@ -80,6 +88,8 @@ static func dress_unit(u, is_online := false) -> void:
 	u.add_child(StatusFx.for_unit(u))
 	if u.is_champion:
 		u.add_child(RecallFx.for_champion(u, is_online))
+		# Level up, ranks, death, respawn, purchases (visuals/moment_fx.gd).
+		u.add_child(MomentFx.for_champion(u))
 	if u.is_champion and ChargeFx.wanted(u):
 		u.add_child(ChargeFx.for_champion(u))
 	if u.is_champion and u.get("data") != null and u.data.passive != null and u.data.passive.trigger == "always":
@@ -94,6 +104,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			owner = unit.team
 		if not Game.viewer_sees_landing(owner, pos) and not (is_instance_valid(unit) and Game.can_see(viewer, unit)):
 			return
+	# A Voyager's melee swing (visuals/attack_fx.gd). Online, puppets draw it
+	# from the server's event (play) and our own from the predicted swing.
+	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) \
+			and unit.get("is_champion") == true and not unit.puppet and Game.presentation:
+		AttackFx.swing(unit, info.get("target"))
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
 	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
@@ -136,7 +151,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
-	if kind in FxCatalog.CALLDOWNS:
+	if kind == "red_alert_result" or kind in FxCatalog.CALLDOWNS:
 		ev.merge(info)
 		return ev
 	if kind == "bond":
@@ -158,6 +173,15 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["tgt"] = info.get("target")
 		ev["r"] = float(info.get("r", 0.0))
 		ev["d"] = float(info.get("d", 0.0))
+	if kind == "reactor":
+		# Reactor page Module triggers (visuals/reactor_fx.gd): option id,
+		# other unit, radius, duration.
+		ev["mid"] = str(info.get("id", ""))
+		ev["tgt"] = info.get("target")
+		if info.has("r"):
+			ev["r"] = float(info.r)
+		if info.has("d"):
+			ev["d"] = float(info.d)
 	if kind == "npc_move" or kind == "npc_impact":
 		# The Leviathan's and Haulers' moves (visuals/npc_move_fx.gd): which
 		# move, its wind-up, and its warning shape's size and facing.
@@ -218,6 +242,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
+		if kind == "ability_hit" and a.damage_type_id() == Unit.DMG_KINETIC and a.deals_damage():
+			# Kinetic hits throw white spark streaks (AbilityFx.kinetic_streaks).
+			# Additive: an older client ignores it.
+			ev["kin"] = true
 		if kind == "ability_hit" and ev["st"] == "summit:Q":
 			ev["dur"] = a.slow_duration if a.slow_pct > 0.0 else 0.0
 		if a.kind == "seep":
@@ -295,6 +323,11 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
+	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) and unit.get("is_champion") == true:
+		# A Voyager's melee swing and who it hit, for its swing arc online.
+		# Additive: an older client ignores it.
+		ev["ml"] = true
+		ev["tgt"] = info.get("target")
 	if kind == "attack" and info.has("gun"):
 		# Which gun fired (Strafe's Twin Rhythm: "R", "L" or "both"), for
 		# its tracer colors and sound, and who it was fired at. Additive: an
@@ -304,6 +337,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "creep_died":
 		# Enough to draw the wreck even if the puppet is already gone.
 		ev["mk"] = str(info.get("kind", "melee"))
+		# A Siege Walker is a cannon minion underneath; its wreck is its own.
+		if unit is SiegeWalker:
+			ev["mk"] = "walker"
 		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
 		ev["r"] = float(info.get("radius", 0.45))
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
@@ -380,6 +416,9 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
 		"relic":
 			RelicFx.play(ev)
+		"reactor":
+			Game.reactor_cue.emit(ev.get("unit"), str(ev.get("mid", "")))
+			ReactorFx.play(ev)
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
@@ -399,6 +438,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				au.play_strike()
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, ev.get("tgt"), str(ev["gun"]))
+			elif ev.get("ml", false) and au != null and is_instance_valid(au) and au.puppet:
+				AttackFx.swing(au, ev.get("tgt"))
 		"shelter_end":
 			var id := int(ev.get("sid", 0))
 			if id > 0 and Game.world != null:
@@ -630,22 +671,9 @@ static func _beast_slam_ring(ev: Dictionary) -> void:
 	if not Game.presentation or Game.world == null:
 		return
 	var r := float(ev.get("r", 5.0))
-	var ring := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = r
-	disc.bottom_radius = r
-	disc.height = 0.04
-	ring.mesh = disc
-	ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
-	ring.add_to_group("beast_slam_ring")
-	Game.world.add_child(ring)
-	ring.global_position = Vector3(float(ev.get("x", 0.0)), 0.06, float(ev.get("z", 0.0)))
-	# A weakref, so leaving the match before the timer ends frees cleanly.
-	var ring_ref: WeakRef = weakref(ring)
-	Game.world.get_tree().create_timer(maxf(float(ev.get("dur", 1.4)), 0.1), false).timeout.connect(func() -> void:
-		var n = ring_ref.get_ref()
-		if n != null and is_instance_valid(n):
-			n.queue_free())
+	# Fills over the wind-up, then frees itself (NpcCue).
+	NpcCue.warning_disc(Game.world, Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), r,
+		DarkRelay.NEBULA.lightened(0.2), maxf(float(ev.get("dur", 1.4)), 0.1), "beast_slam_ring")
 
 
 ## A spectator watching one team's fog only sees the slam where that team
@@ -673,6 +701,16 @@ static func _creep_died(ev: Dictionary) -> void:
 	var tc := Game.team_color(int(ev.get("tm", 0)))
 	var r := float(ev.get("r", 0.45))
 	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	if kind == "walker":
+		# Online the puppet is usually gone before this event arrives
+		# (_gone is sent before _effects): draw the walker's own fall.
+		NpcFx.death(world, pos, "cannon", tc, r)
+		var wreck := CalldownFx.walker_model(tc)
+		world.add_child(wreck)
+		wreck.global_position = pos
+		wreck.rotation.y = float(ev.get("ry", 0.0))
+		CalldownFx.walker_death(wreck, world)
+		return
 	NpcFx.death(world, pos, kind, tc, r)
 	var model := NpcModels.lane_creep(kind, tc)
 	model.scale = Vector3.ONE * r

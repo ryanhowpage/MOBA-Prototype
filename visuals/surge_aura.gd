@@ -1,7 +1,7 @@
 class_name SurgeAura
 extends Node3D
-## Breach Surge's lasting look on Shear (AbilityFx.surge_aura): one ember
-## pip per stack circling the waist and rising sparks at the feet that grow
+## Breach Surge's lasting look on Shear (AbilityFx.surge_aura): one shard
+## pip per stack (an angular sprite, Kinetic shape language) circling the waist and rising sparks at the feet that grow
 ## with the stacks. Presentation only; it lasts `secs` and fades out over
 ## the last second. Each new stack replaces it with the new count.
 
@@ -11,7 +11,6 @@ var _secs := 5.0
 var _sc := 1.0
 var _t := 0.0
 var _pips: Array[MeshInstance3D] = []
-var _mat: StandardMaterial3D
 var _sparks: CPUParticles3D
 
 
@@ -28,15 +27,9 @@ func pip_count() -> int:
 
 
 func _ready() -> void:
-	_mat = DarkRelay.glow_mat(_rec.get("color", Color(1, 0.75, 0.15)), 3.0)
+	var col: Color = _rec.get("color", Color(1, 0.75, 0.15))
 	for i in mini(_stacks, 8):
-		var m := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.07 * _sc
-		sm.height = 0.14 * _sc
-		m.mesh = sm
-		m.material_override = _mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := AbilityFx.sprite(col, 0.2 * _sc, "tri", Vector3.ZERO)
 		add_child(m)
 		_pips.append(m)
 	var s := AbilityFx.motif_spec(_rec, "aura", _sc)
@@ -61,5 +54,7 @@ func _process(delta: float) -> void:
 		var ang := _t * 3.2 + TAU * float(i) / float(n)
 		_pips[i].position = Vector3(cos(ang) * 0.55 * _sc, (0.95 + 0.06 * sin(_t * 6.0 + i)) * _sc, sin(ang) * 0.55 * _sc)
 		_pips[i].scale = Vector3.ONE * maxf(fade, 0.05)
-	_mat.emission_energy_multiplier = (2.5 + 0.8 * sin(_t * 9.0)) * fade
+	var pulse := 0.8 + 0.2 * sin(_t * 9.0)
+	for m in _pips:
+		(m.material_override as StandardMaterial3D).albedo_color.a = 0.8 * pulse * fade
 	_sparks.emitting = fade > 0.3

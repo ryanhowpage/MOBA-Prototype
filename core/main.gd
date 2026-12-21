@@ -7,11 +7,10 @@ extends Node3D
 ## Esc goes back to the main menu (menu.tscn).
 
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
-## The three-lane map (Relay Prime). Single player uses it for 5v5 (see
-## FIVE_V_FIVE_SIZE) and the single lane for smaller matches; online, the
-## server's map choice decides (see _build_map).
+## The three-lane map (Relay Prime). Single player uses it for 5v5
+## and the single lane for smaller matches. Online, the server chooses
+## the map (see _build_map).
 const THREE_LANE: MapLayout = preload("res://data/map/three_lane.tres")
-const FIVE_V_FIVE_SIZE := 5
 ## The 3v3v3 triangle map. Used when data/match_setup.tres sets mode to
 ## THREE_TEAMS: three teams of MatchSetup.THREE_TEAM_SIZE.
 const TRIANGLE: TriangleLayout = preload("res://data/map/triangle.tres")
@@ -41,6 +40,8 @@ var _map_size := 0
 var _started := false
 var _leave: LeavePrompt = null
 var _env: Environment = null
+## The post-processing outline and vignette pass (PostFx.outline_pass).
+var _post_outline: MeshInstance3D = null
 var _match_hud: Hud = null
 ## Offline surrender (core/surrender_vote.gd): the player is the only voter,
 ## so a vote passes as soon as the rules allow one.
@@ -78,6 +79,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	var spell_ids = select.get("spell_ids")
 	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array else []
+	var reactor = select.get("reactor_page")
+	Game.picked_reactor_page = reactor.duplicate(true) if reactor is Dictionary else {}
 	Game.picked_enemy_cooldowns = select.get("show_enemy_cooldowns") == true
 	select.queue_free()
 	_start_match()
@@ -144,6 +147,9 @@ func _start_match() -> void:
 		for c in team_list:
 			give_spells(c)
 	give_spells(player, Game.picked_spells)
+	ReactorPage.assign(player, Game.picked_reactor_page)
+	player.hp = player.max_hp
+	player.mana = player.max_mana
 
 	for team_list in rosters:
 		for i in team_list.size():
@@ -346,12 +352,13 @@ func _build_map(size: int, systems := true, map := "") -> void:
 		map = MatchSetup.MAP_DELTA
 	Game.map_id = MatchSetup.checked_map(map, size)
 	Game.team_count = MatchSetup.teams_on(Game.map_id)
+	if _env != null and Game.presentation:
+		PostFx.apply_grade(_env, Game.map_id)
 	if Game.map_id != MatchSetup.MAP_SPIRE:
 		if Game.map_id == MatchSetup.MAP_DELTA:
 			map_info = TriangleMap.build(self, TRIANGLE)
 		else:
 			map_info = ThreeLaneMap.build(self, THREE_LANE)
-			_apply_map_palette(THREE_LANE)
 		Game.rules = TEAM_RULES
 		Game.pool = TeamPool.new(TEAM_RULES)
 		if systems:
@@ -363,16 +370,10 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			Game.team_systems = ts
 	else:
 		map_info = LaneMap.build(self)
-
-
-## The lighter map palette (MapLayout.light_palette) also lifts the space
-## background and the ambient light, so the pale deck isn't lit like the dark one.
-func _apply_map_palette(layout: MapLayout) -> void:
-	if _env == null or not layout.light_palette:
-		return
-	_env.background_color = DarkRelay.LIGHT_SPACE
-	_env.ambient_light_color = DarkRelay.LIGHT_AMBIENT
-	_env.ambient_light_energy = DarkRelay.LIGHT_AMBIENT_ENERGY
+	# Dust, light shafts, ripples and creatures (presentation only; skipped
+	# on a headless server).
+	MapAtmosphere.attach(self, Game.map_id, map_info,
+		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
 
 
 func _team_size() -> int:
@@ -461,6 +462,9 @@ func _spawn_team(team: int, list: Array) -> Array:
 func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Champion:
 	var c := Champion.new()
 	c.apply_data(d, team)
+	ReactorPage.assign(c, {})
+	c.hp = c.max_hp
+	c.mana = c.max_mana
 	var spawn: Vector3 = map_info[team]["fountain"] + offset
 	c.spawn_point = spawn
 	add_child(c)
@@ -535,12 +539,13 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	m.global_position = spawn + lane.normal_at(lane.progress(spawn)) * m.lane_z
 
 
-## Ryan's Relay lighting: near-black space, a cool key light and glow, so
-## anything self-lit (team edges, reactors, shots) blooms. The key and ambient
-## light were raised a little (key 0.85 to 1.05, ambient 0.6 to 0.8) so the
-## lit hulls and floors read brighter on every map while self-lit effects and
-## team colors keep the same glow. The player's Brightness setting (Display,
-## Settings > Brightness) scales the whole picture on top.
+## Lit Hull lighting (map/map_look.gd): near-black space, a warm key light
+## with a faint cool fill, AgX tone mapping, ambient occlusion and glow, so
+## anything self-lit (team edges, reactors, shots) blooms. Post-processing
+## (visuals/post_fx.gd) adds the map's color grade and, at Settings >
+## Post-Processing Low or High, ambient occlusion and the ink outline pass.
+## The player's Brightness setting (Display, Settings > Brightness) scales
+## the whole picture on top.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
@@ -568,7 +573,23 @@ func _build_environment() -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.adjustment_enabled = true
 	env.adjustment_brightness = Display.brightness
+	MapLook.apply_environment(env, sun)
+	add_child(MapLook.fill_light())
 	_env = env
+	# Post-processing (visuals/post_fx.gd): ambient occlusion and the ink
+	# outline pass at the player's Post-Processing level, and the map's color
+	# grade (set in _build_map once the map is known; the practice range,
+	# which builds no map, gets its grade here). A headless server builds none
+	# of it.
+	if Game.presentation:
+		if Game.practice == self:
+			PostFx.apply_grade(env, "")
+		_post_outline = PostFx.outline_pass(self)
+		PostFx.sync(env, _post_outline, Display.post_quality)
+		if not Display.post_quality_changed.is_connected(_on_post_quality_changed):
+			Display.post_quality_changed.connect(_on_post_quality_changed)
+	else:
+		env.ssao_enabled = false
 	if not Display.brightness_changed.is_connected(_on_brightness_changed):
 		Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
@@ -579,3 +600,16 @@ func _build_environment() -> void:
 func _on_brightness_changed(v: float) -> void:
 	if _env:
 		_env.adjustment_brightness = v
+
+
+func _on_post_quality_changed(level: int) -> void:
+	PostFx.sync(_env, _post_outline, level)
+
+
+## Leaving the match: stop following the Display settings at once, so a
+## change in the frame before this node is freed doesn't reach it.
+func _exit_tree() -> void:
+	if Display.post_quality_changed.is_connected(_on_post_quality_changed):
+		Display.post_quality_changed.disconnect(_on_post_quality_changed)
+	if Display.brightness_changed.is_connected(_on_brightness_changed):
+		Display.brightness_changed.disconnect(_on_brightness_changed)

@@ -109,6 +109,7 @@ ONLINE: dict[str, list[dict]] = {
 	"leave_match_online": [srv(SERVER), run(t("leave_match_smoke"))],
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
+	"chat_online": [srv(SERVER, "--team-size=2"), run(t("chat_smoke"))],
 	"restart_smoke": [srv(QUICK_END, "--end-after=12"), run(t("restart_smoke"))],
 	"spectator_delay_online": [
 		srv(SERVER, "--admin-password=ref"),
@@ -188,6 +189,7 @@ ONLINE: dict[str, list[dict]] = {
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
 	"loading_progress_online": [run(t("loading_progress_online"))],
 	"lore_bonds_online": [run(t("lore_bonds_online"))],
+	"reactor_page_online": [srv(SERVER), run(t("reactor_page_online"))],
 	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
@@ -208,6 +210,7 @@ TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
 	"lore_bonds_online": 420,  # hosts a server and two clients in one process
 	"lore_bonds_sweep": 420,  # all 55 bonds
+	"sculpted_body_smoke": 900,  # every pose of all 78 sculpted Voyager meshes
 	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online

@@ -25,7 +25,6 @@ var _glove_mat: StandardMaterial3D
 var _vent_mat: StandardMaterial3D
 var _spool: Node3D
 var _vents: Array = []
-var _glove: MeshInstance3D
 var _antenna: Node3D
 
 
@@ -37,13 +36,23 @@ func _build() -> void:
 	humanoid({"hip": 0.92, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.5, "torso_h": 0.55, "torso_d": 0.34, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})
 	stride = 0.45
 	arm_swing = 0.3
+	# Motion: heavy-booted and deliberate, breathing slow and deep in the
+	# suit, helmet held level; looks round the field now and then. The glove
+	# shot kicks him back; every spell sets his boots wide.
+	motion_style({
+		"breath_rate": 1.6, "breath": 1.5, "sway_rate": 0.8, "sway": 0.8,
+		"fidget": "look", "fidget_every": 7.0, "fidget_len": 2.2,
+		"bounce": 0.7, "swagger": 0.7, "nod": -0.4,
+		"atk_lean": 0.2, "atk_recoil": 0.7, "atk_follow": 3.5,
+		"cast_snap": 2.0, "cast_accent": "brace",
+	})
 	# Chunky boots with a cream cuff, and gloves.
 	for leg in [leg_l, leg_r]:
 		part(box(0.21, 0.14, 0.3), mat_trim, Vector3(0, -0.85, 0.05), Vector3.ZERO, Vector3.ONE, leg)
 		part(box(0.19, 0.03, 0.2), mat_tint, Vector3(0, -0.76, 0.02), Vector3.ZERO, Vector3.ONE, leg)
 	part(sphere(0.09, 8), mat_trim, Vector3(0, -0.04, 0), Vector3.ZERO, Vector3.ONE, hand_l)
 	_glove_mat = DarkRelay.glow_mat(tint, 1.0)
-	_glove = part(sphere(0.1, 8), _glove_mat, Vector3(0, -0.04, 0), Vector3.ZERO, Vector3.ONE, hand_r)
+	part(sphere(0.1, 8), _glove_mat, Vector3(0, -0.04, 0), Vector3.ZERO, Vector3.ONE, hand_r)
 	# Cream suit seams down the arms and legs.
 	for arm in [arm_l, arm_r]:
 		part(box(0.135, 0.03, 0.135), mat_tint, Vector3(0, -0.3, 0), Vector3.ZERO, Vector3.ONE, arm)

@@ -9,6 +9,16 @@ var _torso: Node3D
 var _leg_l: Node3D
 var _leg_r: Node3D
 var _gun: Node3D
+var _arm_r: Node3D
+var _arm_l: Node3D
+const ARM_R_AT := Vector3(-0.25, 0.58, -0.04)
+const ARM_L_AT := Vector3(0.28, 0.56, -0.04)
+const ARM_R_LEN := 0.46
+const ARM_L_LEN := 0.62
+## Where each hand holds the gun at rest, in the gun's space; when a pose
+## brings the gun closer, the hand slides forward along it (grip_on).
+const GRIP_R := Vector3(0, -0.13, -0.08)
+const GRIP_L := Vector3(0, -0.07, 0.14)
 var _flame_l: MeshInstance3D
 var _flame_r: MeshInstance3D
 var _rail_mat: StandardMaterial3D
@@ -20,11 +30,14 @@ func _build() -> void:
 	# Each ability has its own pose at the end of _pose().
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "topple"
+	# Own palette (ArtDirection.OWN): white flight suit with teal panels.
+	var panel := paint2()
 	_hips = pivot(Vector3(0, 0.95, 0))
 	for side in [-1.0, 1.0]:
 		var leg := pivot(Vector3(0.13 * side, 0, 0), _hips)
 		part(box(0.15, 0.5, 0.17), mat_hull, Vector3(0, -0.24, 0), Vector3.ZERO, Vector3.ONE, leg)
 		part(box(0.12, 0.46, 0.14), mat_hull, Vector3(0, -0.68, 0.02), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.13, 0.24, 0.07), panel, Vector3(0, -0.7, 0.07), Vector3.ZERO, Vector3.ONE, leg)
 		part(box(0.14, 0.07, 0.26), mat_trim, Vector3(0, -0.92, 0.06), Vector3.ZERO, Vector3.ONE, leg)
 		if side > 0.0:
 			_leg_l = leg
@@ -37,6 +50,7 @@ func _build() -> void:
 	_torso = pivot(Vector3(0, 0.0, 0), _hips)
 	part(box(0.42, 0.18, 0.24), mat_trim, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3.ONE, _torso)
 	part(box(0.46, 0.52, 0.28), mat_hull, Vector3(0, 0.42, 0), Vector3.ZERO, Vector3.ONE, _torso)
+	part(box(0.36, 0.22, 0.05), panel, Vector3(0, 0.52, 0.145), Vector3.ZERO, Vector3.ONE, _torso)
 	part(box(0.47, 0.05, 0.29), mat_team, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3.ONE, _torso)
 	# Head with a narrow visor slit.
 	part(sphere(0.16), mat_hull, Vector3(0, 0.84, 0.0), Vector3.ZERO, Vector3.ONE, _torso)
@@ -46,7 +60,7 @@ func _build() -> void:
 	for side in [-1.0, 1.0]:
 		var pack := pivot(Vector3(0.15 * side, 0.46, -0.2), _torso)
 		_packs.append(pack)
-		part(cyl(0.08, 0.1, 0.44, 8), mat_hull, Vector3.ZERO, Vector3(-12, 0, 0), Vector3.ONE, pack)
+		part(cyl(0.08, 0.1, 0.44, 8), panel, Vector3.ZERO, Vector3(-12, 0, 0), Vector3.ONE, pack)
 		part(cyl(0.085, 0.085, 0.04, 8), mat_tint, Vector3(0, -0.2, 0.04), Vector3(-12, 0, 0), Vector3.ONE, pack)
 		var flame := part(cyl(0.07, 0.0, 0.35, 8), null, Vector3(0, -0.38, 0.0), Vector3(-12, 0, 0), Vector3.ONE, pack)
 		if side > 0.0:
@@ -60,14 +74,50 @@ func _build() -> void:
 	# Railgun held low across the body, muzzle forward-left of center.
 	_gun = pivot(Vector3(-0.12, 0.3, 0.2), _torso)
 	_gun.rotation_degrees = Vector3(0, 12, 0)
-	part(box(0.1, 0.12, 1.75), mat_hull, Vector3(0, 0, 0.35), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.1, 0.12, 1.75), panel, Vector3(0, 0, 0.35), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.16, 0.16, 0.3), mat_trim, Vector3(0, -0.02, -0.25), Vector3.ZERO, Vector3.ONE, _gun)
 	_rail_mat = DarkRelay.glow_mat(tint, 1.0)
 	part(box(0.035, 0.035, 1.5), _rail_mat, Vector3(0, 0.08, 0.42), Vector3.ZERO, Vector3.ONE, _gun)
 	part(sphere(0.045, 8), mat_core, Vector3(0, 0.0, 1.24), Vector3.ZERO, Vector3.ONE, _gun)
-	# Arms reaching to the gun.
-	part(box(0.1, 0.1, 0.42), mat_hull, Vector3(-0.22, 0.48, 0.12), Vector3(30, 8, 0), Vector3.ONE, _torso)
-	part(box(0.1, 0.1, 0.5), mat_hull, Vector3(0.18, 0.44, 0.16), Vector3(28, -38, 0), Vector3.ONE, _torso)
+	# Twin rails along the sides, three charge coils, a muzzle block, a
+	# shoulder stock, pistol grip and a short scope.
+	for s in [-1.0, 1.0]:
+		part(box(0.03, 0.07, 1.3), mat_trim, Vector3(0.065 * s, 0.0, 0.55), Vector3.ZERO, Vector3.ONE, _gun)
+	for z in [0.3, 0.55, 0.8]:
+		part(torus(0.075, 0.1, 12), mat_trim, Vector3(0, 0, z), Vector3(90, 0, 0), Vector3.ONE, _gun)
+	part(box(0.18, 0.18, 0.1), mat_trim, Vector3(0, 0, 1.2), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.08, 0.15, 0.28), panel, Vector3(0, -0.04, -0.52), Vector3(8, 0, 0), Vector3.ONE, _gun)
+	part(box(0.06, 0.14, 0.06), mat_trim, Vector3(0, -0.13, -0.08), Vector3(-15, 0, 0), Vector3.ONE, _gun)
+	part(cyl(0.035, 0.035, 0.24, 8), mat_trim, Vector3(0, 0.13, -0.02), Vector3(90, 0, 0), Vector3.ONE, _gun)
+	# Arms from the shoulders to the gun: the right hand on the pistol grip,
+	# the left on the barrel just ahead of the coils. _hold_gun() aims them
+	# every frame so the hands stay on the gun through every pose.
+	_arm_r = pivot(ARM_R_AT, _torso)
+	part(box(0.1, ARM_R_LEN, 0.1), mat_hull, Vector3(0, -ARM_R_LEN * 0.5, 0), Vector3.ZERO, Vector3.ONE, _arm_r)
+	part(box(0.12, 0.09, 0.12), mat_trim, Vector3(0, -ARM_R_LEN, 0), Vector3.ZERO, Vector3.ONE, _arm_r)
+	_arm_l = pivot(ARM_L_AT, _torso)
+	part(box(0.1, ARM_L_LEN, 0.1), mat_hull, Vector3(0, -ARM_L_LEN * 0.5, 0), Vector3.ZERO, Vector3.ONE, _arm_l)
+	part(box(0.12, 0.09, 0.12), mat_trim, Vector3(0, -ARM_L_LEN, 0), Vector3.ZERO, Vector3.ONE, _arm_l)
+	# A courier sniper: small quick breaths, the torso leaning into the run
+	# and swinging a little against the long gun, rocking on her heels when
+	# she waits. The railgun shove knocks her well back; spells kick too.
+	# Her own rig (no humanoid()), so the style moves the torso and leaves
+	# the legs planted.
+	motion_body = _torso
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.7, "sway_rate": 1.0, "sway": 0.5,
+		"fidget": "rock", "fidget_every": 7.5, "fidget_len": 1.2,
+		"bounce": 0.3, "swagger": 1.2, "crouch": 0.3, "tilt": 0.1,
+		"atk_recoil": 0.9, "atk_follow": 3.0,
+		"cast_snap": 2.6, "cast_accent": "recoil", "cast_amp": 1.0,
+	})
+	_hold_gun()
+
+
+## Aims both arms at their grips on the railgun, wherever the pose put it.
+func _hold_gun() -> void:
+	reach_for(_arm_r, grip_on(_gun, ARM_R_AT, ARM_R_LEN, GRIP_R.y, GRIP_R.z, 0.5))
+	reach_for(_arm_l, grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95))
 
 
 func _pose(_delta: float) -> void:
@@ -178,7 +228,7 @@ func _pose(_delta: float) -> void:
 			_gun.position.y += 0.36 * go * env
 			_gun.position.x -= 0.06 * go * env
 			_gun.rotation.y -= 0.05 * go * env
-			_gun.position.z -= 0.22 * kick
+			_gun.position.z -= 0.12 * kick
 			_gun.rotation.x -= 0.28 * kick
 			_packs[0].rotation.z -= 0.7 * go * env
 			_packs[1].rotation.z += 0.7 * go * env
@@ -189,6 +239,12 @@ func _pose(_delta: float) -> void:
 		var need := maxf(_leg_drop(_leg_l), _leg_drop(_leg_r))
 		if _hips.position.y < need:
 			_hips.position.y = lerpf(_hips.position.y, need, env)
+	# Rock flourish: rocking on her heels she checks the charge, the muzzle
+	# tipping up to sight along the rail as it pulses twice.
+	var check := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	_gun.rotation.x -= 0.18 * check
+	_rail_mat.emission_energy_multiplier += 2.5 * absf(sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * check
+	_hold_gun()
 
 
 ## Blends the walk's leg swing and foot lift out by `k`, so a cast pose

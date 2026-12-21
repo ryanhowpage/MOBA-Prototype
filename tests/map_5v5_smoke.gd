@@ -93,7 +93,9 @@ func _run() -> void:
 	Engine.time_scale = SPEED
 	print("\n== Waves and bots")
 	await _wait(38.0)
-	_check(Game.team_systems.teleports_done > 0, "bots use the opening base teleport to reach far lanes (%d teleports)" % Game.team_systems.teleports_done)
+	# Base teleport lands only on planted Signal Cell beacons, and there are
+	# none this early, so bots walk to their lanes.
+	_check(Game.team_systems.teleports_done == 0, "no beacons yet: bots walk to their lanes instead of teleporting (%d teleports)" % Game.team_systems.teleports_done)
 	for l in Game.lanes:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			var furthest := 0.0
@@ -158,9 +160,13 @@ func _run() -> void:
 	for m in camp.monsters:
 		if is_instance_valid(m) and m.alive:
 			m.take_damage(99999.0, player)
+	# Bot routes can leave different minor camps untouched. Scrap scouts have
+	# a shorter respawn. Check the exact delay before the next frame ticks it.
+	var delay := camp.time_to_spawn()
+	_check(not camp.is_alive() and delay > 0.0 and is_equal_approx(delay, camp.data.respawn_seconds),
+			"%s respawn in %.1f s (expected %.1f s)" % [camp.data.display_name, delay, camp.data.respawn_seconds])
 	await get_tree().process_frame
 	_check(player.gold > gold_before, "killing the camp pays gold (%d -> %d)" % [gold_before, player.gold])
-	_check(not camp.is_alive() and camp.time_to_spawn() > 100.0, "the camp waits about 2 minutes to respawn (%.0f s)" % camp.time_to_spawn())
 
 	print("\n== Structure gating")
 	var top: Lane = Game.lanes[0]

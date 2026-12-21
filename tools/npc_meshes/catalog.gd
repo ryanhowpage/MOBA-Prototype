@@ -1,0 +1,71 @@
+extends RefCounted
+## Every model tools/npc_meshes sculpts, by mesh set id (NpcSculpt), and how
+## to build it the way the game does (painted by NpcLook, before NpcSculpt
+## swaps its parts), for the export, import, render and test tools.
+
+const IDS := [
+	"minion_melee", "minion_caster", "minion_cannon",
+	"minor_a", "minor_a_leader", "minor_b", "minor_b_leader", "minor_c", "minor_c_leader",
+	"major", "raider", "raider_leader", "sentinel", "scrap_scout", "scrap_scout_leader", "prism_koi",
+	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
+	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
+]
+const BLUE := Color(0.3, 0.55, 1.0)
+
+
+## [model, NpcLook look] for `id`, built in blue. `sculpted` false gives the
+## old parts (what export_rig reads); true what the game draws now (before
+## StaticBatch merges its parts).
+static func build(id: String, sculpted := false) -> Array:
+	var was := NpcSculpt.enabled
+	NpcSculpt.enabled = sculpted
+	NpcModels.batching = false
+	NpcModels._models.clear()
+	var out := _build(id)
+	NpcSculpt.enabled = was
+	NpcModels.batching = true
+	NpcModels._models.clear()
+	return out
+
+
+static func _build(id: String) -> Array:
+	match id:
+		"minion_melee", "minion_caster", "minion_cannon":
+			return [NpcModels.lane_creep(id.substr(7), BLUE), NpcLook.MINION]
+		"salvage_hauler":
+			return [NpcModels.salvage_hauler(NpcModels.LOOT), NpcLook.SALVAGE]
+		"salvage_drone", "salvage_drone_last":
+			return [NpcModels.salvage_drone(id == "salvage_drone_last"), NpcLook.SALVAGE]
+		"relay_beast":
+			return [NpcModels.relay_beast(), NpcLook.wild("relay_beast")]
+		"relay_gate":
+			return [NpcModels.relay_gate(), NpcLook.RELAY_GATE]
+		"ruin_destroyed":
+			return [NpcModels.tower_ruin("destroyed"), NpcLook.RUIN]
+		"ruin_recaptured":
+			return [NpcModels.tower_ruin("recaptured", BLUE), NpcLook.STRUCTURE]
+		"tower", "lane_gate", "core", "fountain_turret":
+			var m: Node3D
+			match id:
+				"tower":
+					m = StructureModels.tower(BLUE)
+				"lane_gate":
+					m = StructureModels.lane_gate(BLUE, LaneGate.PYLON_SIZE, LaneGate.PYLON_OFFSET)
+				"core":
+					m = StructureModels.core(BLUE)
+				_:
+					m = StructureModels.fountain_turret(BLUE)
+			StructureModels.finish(m, id, BLUE)
+			return [m, NpcLook.STRUCTURE]
+		"jammer":
+			# The capture ring is built after the sculpt (its size follows
+			# the rules), so it isn't part of the sculpted model. It is only
+			# taken out of the tree: the model still animates it.
+			var jm := JammerModel.build(BLUE, Jammer.RULES.ring_radius)
+			var ring := jm.get_node_or_null("CaptureRing")
+			if ring != null:
+				jm.remove_child(ring)
+			return [jm, NpcLook.STRUCTURE]
+	var leader := id.ends_with("_leader")
+	var mid := id.trim_suffix("_leader")
+	return [NpcModels.jungle(mid, leader), NpcLook.wild(mid)]

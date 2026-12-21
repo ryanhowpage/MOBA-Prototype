@@ -103,7 +103,8 @@ static func record_damage(src, target, amount: float, mitigated: float, kind: in
 	if amount <= 0.0 and mitigated <= 0.0:
 		return
 	if Game.practice != null:
-		Game.practice.meter.note_damage(src, target, amount)
+		Game.practice.meter.note_damage(src, target, amount, kind)
+		Game.practice.meter.note_taken(src, target, amount, kind)
 	# A pet's damage counts for its owner, and a Mirage decoy's for Mirage.
 	if src != null and src.is_pet and src.owner_champ != null and is_instance_valid(src.owner_champ):
 		src = src.owner_champ

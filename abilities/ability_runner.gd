@@ -1,6 +1,9 @@
 class_name AbilityRunner
 extends RefCounted
+
 ## Turns an AbilityData into something happening in the world.
+
+const DASH_UNIT_GAP := 0.3
 
 
 ## Kinds that already shield (or give their self_shield their own way), so
@@ -85,7 +88,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
-	if control_leap and parry_before > 0.0 and target.parry_time == 0.0:
+	if (control_leap or (a != null and a.kind == "gut_hook")) and parry_before > 0.0 and target.parry_time == 0.0:
 		return
 	if not is_instance_valid(target) or not target.is_proc_target(true):
 		return
@@ -100,10 +103,13 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	apply_on_hit(target, a, src)
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
+		if parry_before <= 0.0 and target.cc_immune_time <= 0.0 and not target.in_stasis():
+			LoreBondsA.core_drill_stun(src, target)
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
 		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a, dealt)
+	ReactorPage.on_ability_hit(src, target, a, dealt)
 	if a != null and target != null and is_instance_valid(target):
 		if a.dash_punish_stun > 0.0 and target.dashed_within(a.dash_punish_window):
 			if target.alive and not target.in_stasis() and target.cc_immune_time <= 0.0:
@@ -114,6 +120,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 			target.mark_cc(src, a.slow_duration, false)
 		elif a.root_duration > 0.0 and a.kind != "shield":
 			target.mark_cc(src, a.root_duration, false)
+		elif a.kind == "jump_ship" and a.silence_duration > 0.0:
+			target.mark_cc(src, a.silence_duration, false)
 	if a != null and a.clock_extend > 0.0 and src is Champion and not src.puppet and target.alive and (target.is_champion or target.is_monster or target is Minion):
 		if src.data.passive != null and src.data.passive.effect == "clock":
 			if src.clocks == null:
@@ -367,6 +375,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 			return reason
 	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
 		return "%s offline" % caster.pet_name()
+	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
+		return "No enemy in range"
 	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
@@ -409,12 +419,15 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	why = EclipseKits.why_no_target(caster, a, point)
 	if why != "":
 		return why
+	why = StowawayKit.why_no_target(caster, a, point)
+	if why != "":
+		return why
 	return DuelKits.why_no_target(caster, a, point)
 
 
 ## pet_leap: the enemy nearest `point` within `max_range` of the caster (and
 ## within 3 m of `point`), champions first. Null if there is none.
-static func pet_leap_target(caster, point: Vector3, max_range: float):
+static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_champions := true):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(caster.team):
@@ -425,7 +438,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 		var d: float = Game.flat_dist(e.global_position, point)
 		if d > 3.0 + e.radius:
 			continue
-		var score := d - (2.0 if e.is_champion else 0.0)
+		var score := d - (2.0 if prefer_champions and e.is_champion else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e
@@ -435,10 +448,24 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
-	if a.kind == "javelin_of_jarvis":
-		return caster.shark.pull(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
+	if a.kind == "stow":
+		return StowawayKit.recast(caster, a, point)
+	if a.kind == "breakout":
+		return StowawayKit.burst(caster, a)
+	if a.kind == "reform":
+		# Second Pass: a different marked target.
+		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
+		if t == null:
+			return false
+		ReactorPage.on_ability_cast(caster, a)
+		reform_onto(caster, t, a)
+		return true
+	# The remaining recasts cannot fail. Kits above dispatch after their own validation.
+	ReactorPage.on_ability_cast(caster, a)
+	if a.kind == "javelin_of_jarvis":
+		return caster.shark.pull(caster, a)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -449,13 +476,6 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "beacon":
 		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
 		return true
-	if a.kind == "reform":
-		# Second Pass: a different marked target.
-		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
-		if t == null:
-			return false
-		reform_onto(caster, t, a)
-		return true
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
 		return true
@@ -463,7 +483,7 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
 		caster.note_dash()
-		caster.teleport_to(Vector3(pet.global_position.x, here.y, pet.global_position.z))
+		ReactorPage.move_self(caster, Vector3(pet.global_position.x, here.y, pet.global_position.z))
 		caster._last_pos = caster.global_position
 		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))
 		pet.knocked = false
@@ -476,7 +496,7 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	if to.length() < 0.05:
 		to = Vector3(1, 0, 0)
-	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + 0.3)
+	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
 	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
 
 
@@ -751,6 +771,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"siren_pulse", "red_light", "all_hands", "red_alert":
+			KlaxonKit.execute(caster, a, point, dir)
 		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
 			caster.shark.cast(caster, a, point)
 		"whipcrack", "snag", "belay", "hard_over":
@@ -1272,7 +1294,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var dest: Vector3 = Game.clamp_near(origin, m.ground())
 				if caster.has_method("note_dash"):
 					caster.note_dash()
-				caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+				ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
 				caster._last_pos = caster.global_position
 				caster.move_target = null
 				m.refresh()
@@ -1370,7 +1392,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
-			caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z), a is SpellData)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			if a.display_name == "Blink":
@@ -1487,10 +1509,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			VelaKit.execute(caster, a, point, dir)
 		_ when PayloadKit.handles(a.kind):
 			PayloadKit.execute(caster, a, point, dir)
+		"spanner_swing", "clutch", "lug_wrench", "redline":
+			TorqueKit.execute(caster, a, point, dir)
 		_ when a.brood_slot > 0 or a.kind == "brood_shift":
 			DroneDruidKit.execute(caster, a, point)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
+		_ when StowawayKit.handles(a.kind):
+			StowawayKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 		_ when TrussKit.handles(a.kind):
@@ -1589,7 +1615,7 @@ static func reform_onto(caster, t, a: AbilityData) -> void:
 	dest = Game.clamp_near(caster.global_position, dest)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
@@ -1778,7 +1804,7 @@ static func jump_to_waypoint(caster, a: AbilityData) -> void:
 	wp.queue_free()
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -2056,7 +2082,7 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
-	caster.teleport_to(Vector3(there.x, here.y, there.z))
+	ReactorPage.move_self(caster, Vector3(there.x, here.y, there.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	if t.has_method("cancel_dash"):
@@ -2251,7 +2277,7 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	caster.dashing = false
-	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)

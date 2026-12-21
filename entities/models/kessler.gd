@@ -24,6 +24,18 @@ func _build() -> void:
 	death_style = "side"
 	death_side = 1.0
 	humanoid({"hip": 0.88, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.46, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.08, "arm_len": 0.52})
+	# Motion: lean and light, a loose shoulder swing on the walk; idle, she
+	# cocks her head at the scrap ring. The glove shot knocks her back and
+	# lingers; every spell kicks her back off the burst.
+	motion_style({
+		"breath_rate": 2.2, "breath": 0.8, "sway_rate": 1.2, "sway": 1.1,
+		"fidget": "tilt", "fidget_every": 6.5, "fidget_len": 1.5, "bounce": 0.2,
+		"hip_roll": 0.3, "swagger": 1.5, "nod": 0.1, "crouch": 0.05, "atk_lean": 0.1,
+		"atk_twist": 0.4, "atk_recoil": 0.9, "atk_follow": 5.5, "cast_snap": 3.2,
+		"cast_accent": "recoil", "cast_amp": 1.0,
+	})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["shoulders", "thighs", "bands"])
 	# Helmet with a cyan visor slit and scorched foil patches on the suit.
 	part(sphere(0.165, 12), mat_trim, Vector3(0, 0.01, 0), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.2, 0.04, 0.05), mat_core, Vector3(0, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)
@@ -61,6 +73,11 @@ func _pose(delta: float) -> void:
 	arm_r.rotation = Vector3(-0.6 - windup_blend * 0.8 - attack_kick * 0.6, 0, -0.25)
 	if cast_pulse > 0.0:
 		_cast_pose()
+	# Cocking her head, the scrap ring tips with it.
+	var f := flourish()
+	if f > 0.0:
+		_ring.rotation.z += 0.3 * f
+		_ring.position.y += 0.04 * f
 
 
 ## The ability poses, over the walk and idle. The ring hangs off the model

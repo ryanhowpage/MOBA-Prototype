@@ -35,37 +35,12 @@ func configure(t: int) -> void:
 
 
 func _build_visual() -> void:
-	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.2
-	cyl.bottom_radius = 2.0
-	cyl.height = 3.0
-	mi.mesh = cyl
-	mi.position.y = 1.5
-	var cage := DarkRelay.hull_mat()
-	DarkRelay.add_rim(cage, team_color, 0.07, 1.8)
-	mi.material_override = cage
-	add_child(mi)
-
-	# The light column inside the cage.
-	var column := MeshInstance3D.new()
-	var col_mesh := CylinderMesh.new()
-	col_mesh.top_radius = 0.35
-	col_mesh.bottom_radius = 0.35
-	col_mesh.height = 3.6
-	column.mesh = col_mesh
-	column.position.y = 1.9
-	column.material_override = DarkRelay.glow_mat(team_color.lightened(0.3), 3.0)
-	add_child(column)
-
-	var crystal := MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(1.2, 1.6, 1.2)
-	crystal.mesh = prism
-	crystal.position.y = 3.8
-	_crystal_mat = DarkRelay.glow_mat(team_color, 2.0)
-	crystal.material_override = _crystal_mat
-	add_child(crystal)
+	# A painted cage around a light column, the crystal on top and a lit
+	# collar at its base (visuals/structure_models.gd).
+	var model := StructureModels.core(team_color)
+	add_child(model)
+	_crystal_mat = (model.get_node("Crystal") as MeshInstance3D).material_override as StandardMaterial3D
+	StructureModels.finish(model, "core", team_color)
 	_build_shield()
 
 
@@ -92,16 +67,10 @@ func _build_shield() -> void:
 	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shield)
 
-	_shield_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 3.15
-	ring.outer_radius = 3.45
-	ring.rings = 6
-	_shield_ring.mesh = ring
-	_shield_ring.position.y = 0.04
-	_shield_ring.scale.y = 0.05
-	_shield_ring.material_override = DarkRelay.glow_mat(team_color.lightened(0.2), 2.2)
-	add_child(_shield_ring)
+	# Lit Hull cue: a dashed team edge with inward ticks and motes, like
+	# the other ground markers, instead of a bare glowing ring.
+	_shield_ring = NpcCue.marker(self, 3.3, Color(team_color.lightened(0.2), 0.8), 8, 0.04, 0.1)
+	_shield_ring.name = "ShieldEdge"
 	_update_shield(0.0)
 
 

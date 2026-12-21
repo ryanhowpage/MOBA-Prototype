@@ -159,7 +159,7 @@ func _rim_nodes() -> void:
 	for c in rim.get_children():
 		if c.name.begins_with("Wall"):
 			walls += 1
-			var box := (c as MeshInstance3D).mesh as BoxMesh
+			var box := (c as MeshInstance3D).mesh.get_aabb()
 			var p := Vector2(c.position.x, c.position.z)
 			# Its center stands half its thickness outside one edge of the
 			# bounds, and it runs that edge's full length so the corners close.

@@ -38,6 +38,17 @@ func _build() -> void:
 	humanoid({"hip": 0.96, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.54, "torso_d": 0.26, "head_r": 0.16, "arm_w": 0.1, "arm_len": 0.6})
 	stride = 0.5
 	arm_swing = 0.45
+	# Motion: brisk and light, head dipping to the tablet as she walks; at
+	# rest she nods along to the chatter in her headset. Her shots are crisp
+	# with a small kick, and every call snaps her head and shoulders forward
+	# like she's keying the mic.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.3, "sway": 0.8,
+		"fidget": "nod", "fidget_every": 6.5, "fidget_len": 1.4,
+		"bounce": 0.15, "hip_roll": 0.2, "swagger": 1.1, "nod": 0.35,
+		"atk_lean": 0.25, "atk_recoil": 0.2, "atk_follow": 5.0,
+		"cast_snap": 3.2, "cast_accent": "snap",
+	})
 	var vest := DarkRelay.hull_mat(tint.lerp(Color(0.85, 0.83, 0.76), 0.6))
 	DarkRelay.add_rim(vest, team_color, 0.04, 2.0)
 	# Vest over the suit, with pockets, a team stripe and a mission patch.

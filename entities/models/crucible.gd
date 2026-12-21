@@ -33,6 +33,16 @@ func _build() -> void:
 	death_side = -1.0
 	humanoid({"hip": 0.95, "hip_w": 0.17, "leg_w": 0.21, "torso_w": 0.66, "torso_h": 0.62, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.17, "arm_len": 0.6})
 	stride = 0.4
+	# Motion: a foundry hand, slow and steady, hips rolling under the weight
+	# of the plate; idle, she shifts onto one hip. The ladle swing coils
+	# through the shoulders and holds; every spell braces her wide.
+	motion_style({
+		"breath_rate": 1.4, "breath": 1.4, "sway_rate": 0.7, "sway": 1.6,
+		"fidget": "shift", "fidget_every": 9.5, "fidget_len": 2.2, "bounce": 0.5,
+		"hip_roll": 0.9, "swagger": 0.8, "crouch": 0.1, "tilt": 0.3, "atk_lean": 0.6,
+		"atk_twist": 0.8, "atk_follow": 2.4, "cast_snap": 2.1,
+		"cast_accent": "brace", "cast_amp": 1.1,
+	})
 	# Small helmet with a slit.
 	part(box(0.26, 0.3, 0.26), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.18, 0.03, 0.03), mat_core, Vector3(0, 0.02, 0.14), Vector3.ZERO, Vector3.ONE, head)
@@ -132,6 +142,11 @@ func _pose(delta: float) -> void:
 			_ring.position.y = lerpf(_ring.position.y, 0.16, drop * w)
 			_ring.scale = Vector3(1.0 + 0.9 * drop * w, 1.0, 1.0 + 0.9 * drop * w)
 			_grill_mat.emission_energy_multiplier += 3.0 * slam * w
+	# Shifting onto one hip, the shard ring tips the same way and drops a touch.
+	var f := flourish()
+	if f > 0.0:
+		_ring.rotation.z -= 0.14 * f
+		_ring.position.y -= 0.04 * f
 	if cast_pulse > 0.0:
 		_feet_on_floor()
 

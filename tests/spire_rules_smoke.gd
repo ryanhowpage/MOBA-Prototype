@@ -62,6 +62,11 @@ func _load_match(size: int) -> void:
 		if n is BotAI or n is JungleAI:
 			n.queue_free()
 	await _frames(1)
+	# Check the map respawn timer without Second Wind.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 
 
 ## Clears the lane, sends one wave and returns blue's new minions.

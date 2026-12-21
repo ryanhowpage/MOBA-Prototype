@@ -69,6 +69,12 @@ func _ready() -> void:
 	c.inventory.add(Shop.get_item("primer_gauntlet"))
 	var spot := t.position
 	check(c.cast("Q", spot), "Paint casts")
+	var prior_page := c.reactor_page
+	c.reactor_page = ReactorPage.empty_page()
+	var remaining := []
+	ReactorPage.hook_observer = func(hook, who):
+		if hook == &"on_ability_cast" and who == c:
+			remaining.append(c.payload_paint_left)
 	for i in 2:
 		c.inventory._primed_until = 0.0
 		c.recall_left = 1.0
@@ -76,6 +82,10 @@ func _ready() -> void:
 		check(c.inventory._primed_until > Game.match_time, "Paint recast primes the gauntlet")
 	check(strikes().size() == 3, "three spots are placed")
 	check(not c.cast("Q", spot), "a fourth spot is refused (cooldown)")
+	check(not AbilityRunner.recast(c, c.abilities.Q, spot), "exhausted Paint recast rejected")
+	ReactorPage.hook_observer = Callable()
+	c.reactor_page = prior_page
+	check(remaining == [2, 1], "each accepted recast triggers once before spending its charge")
 	# Overlap: all three resolve at once on the same unit, only one hits.
 	var hp0 := t.hp
 	var first_hit := 0.0

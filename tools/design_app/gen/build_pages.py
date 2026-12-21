@@ -73,25 +73,100 @@ def merge_voyager(card, row):
         card["ab"].append(merged)
 
 
-def art_uri(*names):
-    """First existing PNG under art/ as a data URI (new Voyagers have no template art)."""
+# Embedded art sizes (px). Pages ship every picture inline, so keep them small.
+PORTRAIT_SIZE = {"voyager-codex": 128, "build-creator": 72}
+ABILITY_SIZE = 64
+ITEM_SIZE = 80
+
+
+def encode_png(path, size):
+    """PNG as a data URI, shrunk to size px WebP when Pillow is installed (raw PNG otherwise)."""
+    raw = path.read_bytes()
+    try:
+        from PIL import Image
+        import io
+        image = Image.open(io.BytesIO(raw))
+        image = image.convert("RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB")
+        image.thumbnail((size, size), Image.LANCZOS)
+        buffer = io.BytesIO()
+        image.save(buffer, "WEBP", quality=82, method=6)
+        return "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
+    except ImportError:
+        return "data:image/png;base64," + base64.b64encode(raw).decode()
+
+
+def art_uri(*names, size=128):
+    """First existing PNG under art/ as a data URI, or "" when none exists."""
     for name in names:
         path = ROOT / "art" / f"{name}.png"
         if path.is_file():
-            return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
+            return encode_png(path, size)
     return ""
 
 
-def fill_voyager_art(card):
+def fill_voyager_art(card, portrait_size=128, replace=True):
+    """Portrait, passive and ability icons from the DEV art folders.
+
+    replace=True swaps in DEV's file even over an embedded copy, so redrawn art
+    (the Lit Hull portraits and icons) reaches the DEV pages; replace=False only
+    fills pictures a card lacks (LIVE codex copies keep their own art). A picture
+    with no DEV file keeps its embedded copy either way."""
     ident = card["id"]
-    if not card.get("por"):
-        card["por"] = art_uri(f"portraits/{ident}", f"portraits_broadcast/{ident}")
-    if card.get("pas") and not card["pas"].get("icon"):
-        card["pas"]["icon"] = art_uri(f"abilities/{ident}_passive")
+
+    def pick(old, *names, size):
+        return old if old and not replace else (art_uri(*names, size=size) or old or "")
+
+    card["por"] = pick(card.get("por"), f"portraits/{ident}", f"portraits_broadcast/{ident}", size=portrait_size)
+    if card.get("pas"):
+        card["pas"]["icon"] = pick(card["pas"].get("icon"), f"abilities/{ident}_passive", size=ABILITY_SIZE)
     for ability in card.get("ab", []):
         key = str(ability.get("key", "")).lower()
-        if key and not ability.get("icon"):
-            ability["icon"] = art_uri(f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1")
+        if key:
+            ability["icon"] = pick(ability.get("icon"), f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1",
+                                   size=ABILITY_SIZE)
+
+
+def page_data(path):
+    source = path.read_text(encoding="utf-8")
+    marker = '<script id="data" type="application/json">'
+    start = source.index(marker) + len(marker)
+    end = source.index("</script>", start)
+    return source, start, end, json.loads(source[start:end])
+
+
+def save_page_data(path, source, start, end, page):
+    data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    path.write_text(source[:start] + data + source[end:], encoding="utf-8")
+
+
+def refresh_art(out):
+    """Voyager Codex, Item Codex and Build Creator: swap in the current DEV portraits and icons.
+
+    Runs on every build (with or without game-data snapshots). The LIVE codex copies under
+    live/ keep their own art."""
+    for page, key in (("voyager-codex", "v"), ("build-creator", "voy")):
+        path = out / page / "index.html"
+        source, start, end, data = page_data(path)
+        for card in data[key]:
+            fill_voyager_art(card, PORTRAIT_SIZE[page])
+        if "icons" in data:
+            refresh_item_icons(data["icons"], data.get("items", []))
+        save_page_data(path, source, start, end, data)
+    path = out / "item-codex" / "index.html"
+    source, start, end, data = page_data(path)
+    refresh_item_icons(data["icons"], data.get("items", []))
+    save_page_data(path, source, start, end, data)
+
+
+def refresh_item_icons(icons, items=(), replace=True):
+    """Item icons from DEV art/items/ for every icon key and every listed item
+    (items added from a snapshot get one too). replace=False only fills gaps."""
+    for ident in dict.fromkeys([*icons, *(item["id"] for item in items)]):
+        if icons.get(ident) and not replace:
+            continue
+        uri = art_uri(f"items/{ident}", size=ITEM_SIZE)
+        if uri:
+            icons[ident] = uri
 
 
 def refresh_item_voyagers(items, voyagers):
@@ -131,7 +206,7 @@ def refresh_codex(path, group, dev, live):
                 merge_voyager(card, row)
                 if not card.get("bl") and row.get("bl"):
                     card["bl"] = row["bl"]
-                fill_voyager_art(card)
+                fill_voyager_art(card, replace=False)
             else:
                 card.update(row)
                 card.setdefault("c", card.pop("category"))
@@ -142,6 +217,7 @@ def refresh_codex(path, group, dev, live):
                     card["st"].append([value, label, colors.get(label, "u")])
         page["dev"] = dev["commit"]
         if group == "items":
+            refresh_item_icons(page.setdefault("icons", {}), cards, replace=False)
             refresh_item_voyagers(cards, dev["voyagers"])
             page["dev_count"] = len(rows)
             by_id = {card["id"]: card for card in cards}
@@ -191,7 +267,6 @@ def refresh_build_creator(path, dev):
                     ab=[{k: a[k] for k in ("key", "name", "text", "cd", "mana", "dtype")} for a in row["ab"]],
                     b=row["b"], bl=[dict(name=b["name"], tag=b["tag"], items=[i[:2] for i in b["items"]])
                                     for b in row.get("bl", [])])
-        fill_voyager_art(card)
         page["voy"].append(card)
     page["voy"].sort(key=lambda card: card["n"].lower())
     data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
@@ -256,6 +331,7 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
                 refresh_codex(out / "live" / directory / "index.html", group, live, live)
         if dev is not None:
             refresh_build_creator(out / "build-creator" / "index.html", dev)
+    refresh_art(out)
     # Rework sheets: after the codex refresh, so they pick up the fresh ability text and item icons.
     subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
                     out / "rework/voyagers.json", "--codex", out / "voyager-codex/index.html"], check=True)

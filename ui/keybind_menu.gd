@@ -29,8 +29,8 @@ static func open(tree: SceneTree) -> KeybindMenu:
 
 signal closed
 
-const COL_DIM := Color(0.62, 0.66, 0.74)
-const COL_CHANGED := Color(1.0, 0.82, 0.35)
+const COL_DIM := DarkRelay.TEXT_2
+const COL_CHANGED := DarkRelay.GOLD
 const COL_UNBOUND := Color(1.0, 0.42, 0.38)
 const CAPTURE_TEXT := "Press A Key..."
 
@@ -57,7 +57,7 @@ func _ready() -> void:
 	add_child(center)
 
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 1, 10))
+	_panel.add_theme_stylebox_override("panel", DarkRelay.window_style())
 	center.add_child(_panel)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -69,8 +69,8 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "Key Bindings"
-	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_override("font", DarkRelay.display_font())
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE)
 	box.add_child(title)
 	var hint := _small("Click a binding, then press a key (Ctrl / Shift / Alt combos work) or a spare mouse button. "
 			+ "Esc cancels. Right-click a binding to clear it. Changes save straight away.", COL_DIM)
@@ -299,7 +299,7 @@ func _heading(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", Color(DarkRelay.UI_LINE, 0.85))
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	return l
 
 
@@ -307,5 +307,5 @@ func _small(text: String, col: Color) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", col)
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	return l

@@ -6,6 +6,13 @@ extends Resource
 ## Inventory runs, tuned by `effect_params`.
 ##
 ## Effects:
+##   dense_matter: raises total NRG by ability_power_pct.
+##   fusion_output: adds mana_ratio of final max mana as NRG.
+##   seam_finder: bonus kinetic damage against healthier enemy Voyagers (max HP).
+##   punch_through: extra pen on attack crits.
+##   half_phased: extra pen after each group of `attacks` basic hits on enemy Voyagers.
+##   piercing_beat: bonus energy damage against shields only.
+##   split_plating: attack crits remove armor per stack for duration, up to max_stacks.
 ##   utility_quest: earns gold from hitting enemy champions and from enemy
 ##                  minions that die near you without your last hit; at
 ##                  `gold_to_upgrade` it pays `completion_gold` and turns into
@@ -22,6 +29,13 @@ extends Resource
 ##                  as kinetic damage and is wounded (heal_reduction for
 ##                  duration). Stunning an enemy Voyager wounds them
 ##                  stun_heal_reduction for stun_duration.
+##   wind_back:     ultimate casts shorten new basic cooldowns for a time.
+##   spare_cells:   ultimate casts restore health over time.
+##   drink_deep:    drain and lifesteal heal more against low-health enemies.
+##   swarm_reserve: excess lifesteal builds a capped shield.
+##   backscatter:   spell drain restores mana based on actual healing.
+##   overdraw:      spell drain heals more at low health.
+##   cell_reserve:  low health grants a shield based on max mana.
 ##   last_stand:    dropping below a health share grants a shield.
 ##                  Params: hp_threshold (0-1), shield, shield_per_level,
 ##                  duration, cooldown.
@@ -45,6 +59,14 @@ extends Resource
 ##   energy_shred:  your energy damage to an enemy champion lowers their
 ##                  energy resist (does not stack; a new hit refreshes it).
 ##                  Params: amount, duration.
+##   capacitor_tap: first Voyager hit per cast adds kinetic damage from max mana.
+##   chill_vent:    ability hits slow attack speed with a cooldown per Voyager.
+##   fault_line:    distinct casts in a window deal max-health energy damage.
+##   ravenous:      ability hits stack temporary attack damage.
+##   surge_guard:   close ability hits grant temporary damage reduction.
+##   nova_burst:    spell crits splash same-type damage around a Voyager.
+##   peak_output:   spell crits refund the casting ability once per cast.
+##   void_hunger:   amplify ability damage and spell drain against Voyagers.
 ##   energy_burst:  your first energy hit on an enemy champion every
 ##                  `cooldown` seconds deals extra energy damage.
 ##                  Params: damage, ap_ratio, cooldown.
@@ -55,6 +77,13 @@ extends Resource
 ##                  speeds you up, at most once every `cooldown` seconds.
 ##                  Params: slow_pct (0-1), duration, move_speed (m/s),
 ##                  haste_duration, cooldown.
+##   recharge_loop: attacks on Voyagers refund a share of Q/W/E once per cooldown.
+##   hot_barrel:    every 'hits' attacks deal bonus energy damage.
+##   thermal_bite:  consecutive hits burn for max_hp_pct over duration.
+##   target_overlay: attack crits mark for duration, giving allies amp damage.
+##   riot_control:  being attacked primes kinetic damage and a slow.
+##   reverse_polarity: ability damage primes energy damage and a heal.
+##   scatter_field: cut incoming ability damage and prime the next ability hit.
 ##   starless:      Nebula-Touched items (unique_group "starless", one per
 ##                  Voyager). After `shroud_time` seconds unseen by every enemy
 ##                  team, your next hit on an enemy Voyager while still unseen
@@ -219,7 +248,7 @@ const STAT_FIELDS := [
 	"energy_resist", "max_mana",
 	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
 	"crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage",
-	"tenacity", "spell_drain", "max_hp_pct",
+	"tenacity", "spell_drain", "max_hp_pct", "ability_power_pct",
 ]
 const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 
@@ -305,9 +334,12 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var spell_drain := 0.0
 ## Max health raised by this share: 0.06 means 6% more (Colossus Frame).
 @export var max_hp_pct := 0.0
+var ability_power_pct: float:
+	get:
+		return param("ability_power_pct", 0.0)
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating", "capacitor_tap", "chill_vent", "fault_line", "ravenous", "surge_guard", "nova_burst", "peak_output", "void_hunger", "recharge_loop", "hot_barrel", "thermal_bite", "target_overlay", "riot_control", "reverse_polarity", "scatter_field", "wind_back", "spare_cells", "drink_deep", "swarm_reserve", "backscatter", "overdraw", "cell_reserve") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
@@ -384,5 +416,6 @@ func stat_text() -> String:
 			"spell_crit_damage": parts.append("+%d%% spell crit damage" % roundi(v * 100.0))
 			"tenacity": parts.append("+%d%% tenacity" % roundi(v * 100.0))
 			"spell_drain": parts.append("+%d%% spell drain" % roundi(v * 100.0))
+			"ability_power_pct": parts.append("+%d%% NRG" % roundi(v * 100.0))
 			"max_hp_pct": parts.append("+%d%% max health" % roundi(v * 100.0))
 	return ", ".join(parts)

@@ -21,17 +21,36 @@ func _build() -> void:
 	death_style = "spin"
 	death_side = -1.0
 	humanoid({"hip": 0.72, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.34, "torso_h": 0.48, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.09, "arm_len": 0.55})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["thighs", "shins", "back"])
 	lean = 0.3
 	stride = 0.65
 	head.scale = Vector3(1, 1.1, 1.1)
+	# A coiled stalker: shallow quick breaths, almost no sway, sinking low as it
+	# moves, and it hunches in to peer at prey. Strikes whip hard and snap back.
+	motion_style({
+		"breath_rate": 2.9, "breath": 0.6, "sway_rate": 0.6, "sway": 0.4,
+		"fidget": "hunch", "fidget_every": 6.0, "fidget_len": 1.4,
+		"bounce": 0.1, "hip_roll": 0.1, "swagger": 0.5, "nod": -0.6, "crouch": 0.6,
+		"atk_lean": 0.8, "atk_twist": 0.7, "atk_follow": 6.2,
+		"cast_snap": 3.6, "cast_accent": "lean", "cast_amp": 1.2,
+	})
 	# The slit is dark until it attacks.
 	_slit_mat = DarkRelay.glow_mat(tint, 0.0)
 	part(box(0.16, 0.025, 0.04), _slit_mat, Vector3(0, 0.0, 0.14), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.35, 0.04, 0.23), mat_team, Vector3(0, 0.26, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Long blade along the right forearm, reaching past the hand.
 	_blade = pivot(Vector3(-0.06, 0.1, 0), hand_r)
-	part(box(0.02, 0.85, 0.08), mat_tint, Vector3(0, 0.05, 0.02), Vector3.ZERO, Vector3.ONE, _blade)
-	part(prism(0.08, 0.14, 0.02), mat_tint, Vector3(0, -0.44, 0.02), Vector3(0, 90, 180), Vector3.ONE, _blade)
+	part(box(0.024, 0.85, 0.15), mat_tint, Vector3(0, 0.05, 0.055), Vector3.ZERO, Vector3.ONE, _blade)
+	part(prism(0.15, 0.24, 0.024), mat_tint, Vector3(0, -0.49, 0.055), Vector3(0, 90, 180), Vector3.ONE, _blade)
+	# Spine along the back, a glowing cutting edge, and two clamps on the forearm.
+	part(box(0.032, 0.8, 0.022), mat_trim, Vector3(0, 0.08, -0.03), Vector3.ZERO, Vector3.ONE, _blade)
+	part(box(0.012, 0.78, 0.016), mat_core, Vector3(0, 0.04, 0.135), Vector3.ZERO, Vector3.ONE, _blade)
+	part(prism(0.07, 0.16, 0.014), mat_core, Vector3(0, -0.47, 0.1), Vector3(0, 90, 180), Vector3.ONE, _blade)
+	for y in [0.1, -0.15]:
+		part(prism(0.04, 0.12, 0.08), mat_tint, Vector3(0, y, -0.06), Vector3(-90, 0, 0), Vector3.ONE, _blade)
+	for y in [0.34, 0.16]:
+		part(box(0.08, 0.045, 0.13), mat_trim, Vector3(0.03, y, 0.0), Vector3.ZERO, Vector3.ONE, _blade)
 	# Trailing wisps.
 	_wisp_mat = glass_mat(tint, 0.55)
 	for i in 5:

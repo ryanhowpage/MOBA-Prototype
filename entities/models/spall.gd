@@ -21,6 +21,12 @@ extends ChampionModel
 ## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
 const FOOT_LEG_W := 0.12
 
+## Where each hand holds the rifle, in the rifle's space.
+## Both sit one arm length from the shoulders at rest (the arms are straight).
+const GRIP_R := Vector3(0, -0.1, 0.4)
+const GRIP_L := Vector3(0, -0.06, 0.29)
+## Arm length from humanoid() below.
+const ARM := 0.62
 var _gun: Node3D
 var _crystal_mat: StandardMaterial3D
 var _dust: Array[MeshInstance3D] = []
@@ -36,7 +42,19 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 1.02, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.24, "head_r": 0.17, "arm_w": 0.09, "arm_len": 0.62})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["shoulders", "thighs", "bands"])
 	stride = 0.6
+	# Motion: a slow miner's breath and a long, loping walk, head bobbing;
+	# now and then he glances back over his shoulder, muzzle dipping. The
+	# rifle kicks him back hard; every spell sways him
+	# off to the side.
+	motion_style({
+		"breath_rate": 1.8, "breath": 1.0, "sway_rate": 0.7, "sway": 1.1,
+		"fidget": "glance", "fidget_every": 10.0, "fidget_len": 2.2, "bounce": 0.3,
+		"hip_roll": 0.4, "swagger": 0.9, "nod": 0.3, "tilt": 0.4, "atk_recoil": 0.9,
+		"atk_follow": 3.4, "cast_snap": 2.3, "cast_accent": "sway", "cast_amp": 1.0,
+	})
 	# Helmet visor fogged violet.
 	part(sphere(0.12, 10), glass_mat(DarkRelay.NEBULA, 0.75, 1.3), Vector3(0, 0, 0.09), Vector3.ZERO, Vector3(1.1, 0.8, 0.6), head)
 	# Hazard chevrons across the chest.
@@ -48,6 +66,12 @@ func _build() -> void:
 	part(box(0.09, 0.1, 1.9), mat_hull, Vector3(0, 0, 0.6), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.14, 0.16, 0.38), mat_trim, Vector3(0, -0.04, -0.2), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.025, 0.025, 1.6), mat_team, Vector3(0.05, 0.03, 0.6), Vector3.ZERO, Vector3.ONE, _gun)
+	# Muzzle brake, shoulder stock, pistol grip, magazine and scope.
+	part(box(0.19, 0.17, 0.18), mat_trim, Vector3(0, 0, 1.45), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.1, 0.24, 0.36), mat_trim, Vector3(0, -0.06, -0.54), Vector3(8, 0, 0), Vector3.ONE, _gun)
+	part(box(0.06, 0.15, 0.06), mat_hull, Vector3(0, -0.15, 0.34), Vector3(-15, 0, 0), Vector3.ONE, _gun)
+	part(box(0.08, 0.24, 0.12), mat_trim, Vector3(0, -0.17, 0.18), Vector3(10, 0, 0), Vector3.ONE, _gun)
+	part(cyl(0.05, 0.05, 0.34, 10), mat_trim, Vector3(0, 0.13, 0.18), Vector3(90, 0, 0), Vector3.ONE, _gun)
 	_crystal_mat = glass_mat(DarkRelay.NEBULA.lightened(0.3), 0.9, 2.0)
 	_crystal = part(prism(0.1, 0.16, 0.1), _crystal_mat, Vector3(0, 0, 1.6), Vector3(90, 0, 0), Vector3.ONE, _gun)
 	# Dust at the joints.
@@ -58,10 +82,15 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	arm_r.rotation = Vector3(-1.35, 0, -0.25)
-	arm_l.rotation = Vector3(-1.45, 0, 0.55)
 	_gun.position = GUN_REST + Vector3(0, 0, -attack_kick * 0.12)
 	_gun.rotation = Vector3(-attack_kick * 0.15, 0, 0)
+	# The muzzle dips while he glances back (his idle flourish).
+	_gun.rotation.x += 0.1 * flourish()
+	# Right hand on the pistol grip, left hand under the barrel.
+	arm_r.rotation = Vector3.ZERO
+	arm_l.rotation = Vector3.ZERO
+	reach_for(arm_r, grip_on(_gun, arm_r.position, ARM, GRIP_R.y, GRIP_R.z, 0.9))
+	reach_for(arm_l, grip_on(_gun, arm_l.position, ARM, GRIP_L.y, GRIP_L.z, 1.0))
 	_crystal.visible = true
 	var glow := 2.0 + windup_blend * 2.0 + attack_kick * 3.0
 	var puff := 1.0
@@ -143,6 +172,11 @@ func _pose(_delta: float) -> void:
 				head.rotation.x -= 0.5 * k
 				glow += 8.0 * kick * w + 2.0 * w
 				puff = 1.0 + 2.5 * kick * w
+		# Whatever the pose did with the rifle, the hands stay on it (the
+		# left one runs free in Hot Seam).
+		reach_for(arm_r, grip_on(_gun, arm_r.position, ARM, GRIP_R.y, GRIP_R.z, 0.9))
+		if cast_key != "E":
+			reach_for(arm_l, grip_on(_gun, arm_l.position, ARM, GRIP_L.y if cast_key != "R" else 0.0, GRIP_L.z, 1.2))
 		_plant_feet()
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _dust.size():

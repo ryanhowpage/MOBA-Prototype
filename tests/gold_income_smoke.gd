@@ -70,6 +70,10 @@ func _run(size: int) -> void:
 	var blue := _champs(Game.TEAM_BLUE)
 	var red := _champs(Game.TEAM_RED)
 	var all := blue + red
+	# Test the base assist split without bonuses such as Escort Link.
+	for c in all:
+		c.reactor_page = {}
+		c.recalculate_stats()
 	_check(blue.size() == size and red.size() == size, "%d Voyagers per team" % size)
 
 	print("\n== Passive gold")

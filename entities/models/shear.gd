@@ -38,7 +38,18 @@ func _build() -> void:
 	death_style = "side"
 	death_side = -1.0
 	humanoid({"hip": 0.95, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.6})
+	livery(["shoulders", "shins"])
 	lean = 0.25
+	# Motion: quick, shallow breaths and a low, prowling crouch with the head
+	# held level; now and then she hunches and flips the mask up to peer
+	# ahead. Slashes whip through fast; every spell knocks her back a touch.
+	motion_style({
+		"breath_rate": 2.8, "breath": 0.8, "sway_rate": 1.5, "sway": 0.6,
+		"fidget": "hunch", "fidget_every": 7.0, "fidget_len": 1.8, "bounce": 0.1,
+		"hip_roll": 0.2, "swagger": 1.2, "nod": -0.3, "crouch": 0.5, "atk_lean": 0.4,
+		"atk_twist": 0.9, "atk_follow": 6.0, "cast_snap": 3.2, "cast_accent": "recoil",
+		"cast_amp": 0.9,
+	})
 	# Welding mask with a narrow slit.
 	part(box(0.26, 0.3, 0.26), mat_hull, Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, head)
 	# The mask plate hangs from a hinge at the brow so it can flip up.
@@ -49,8 +60,14 @@ func _build() -> void:
 	# Saw housing on the forearm and the long plasma blade.
 	part(box(0.16, 0.3, 0.16), mat_trim, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, hand_r)
 	_blade_mat = DarkRelay.glow_mat(tint, 2.0)
-	part(box(0.03, 0.95, 0.1), mat_hull, Vector3(-0.07, -0.2, 0.0), Vector3.ZERO, Vector3.ONE, hand_r)
+	part(box(0.03, 0.95, 0.2), mat_hull, Vector3(-0.07, -0.2, -0.04), Vector3.ZERO, Vector3.ONE, hand_r)
 	_edge = part(box(0.035, 0.95, 0.025), _blade_mat, Vector3(-0.07, -0.2, 0.06), Vector3.ZERO, Vector3.ONE, hand_r)
+	# A clipped point, saw teeth along the back edge and a cooling collar at the housing.
+	part(prism(0.2, 0.24, 0.03), mat_hull, Vector3(-0.07, -0.79, -0.04), Vector3(0, 90, 180), Vector3.ONE, hand_r)
+	part(prism(0.04, 0.16, 0.035), _blade_mat, Vector3(-0.07, -0.75, 0.04), Vector3(0, 90, 180), Vector3.ONE, hand_r)
+	for i in 6:
+		part(prism(0.04, 0.09, 0.07), mat_trim, Vector3(-0.07, -0.55 + i * 0.12, -0.17), Vector3(-90, 0, 0), Vector3.ONE, hand_r)
+	part(cyl(0.15, 0.15, 0.04, 16), mat_trim, Vector3(-0.07, 0.22, -0.04), Vector3(0, 0, 90), Vector3.ONE, hand_r)
 	var spark_mat := DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.5), 3.0)
 	for i in 5:
 		_sparks.append(part(box(0.03, 0.03, 0.03), spark_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self))
@@ -59,7 +76,8 @@ func _build() -> void:
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	_track_breach(delta)
-	_mask.rotation = Vector3.ZERO
+	# Her hunch flourish flips the welding mask up to peer ahead.
+	_mask.rotation = Vector3(-0.9 * ease01(flourish() * 2.0), 0.0, 0.0)
 	_edge.visible = true
 	var own := cast_pulse > 0.0 and (cast_key == "Q" or cast_key == "W" or cast_key == "E")
 	var lunge := 0.0 if own else ease01(cast_pulse * 1.5) * (1.0 - _ram)

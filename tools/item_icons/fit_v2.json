@@ -1,0 +1,777 @@
+{
+"amplifier_array": [
+-3.2,
+1.0,
+0.906
+],
+"amplifying_shard": [
+0.5,
+3.7,
+1.079
+],
+"anchor_bond": [
+0.5,
+-6.4,
+0.99
+],
+"apprentice_tome": [
+0.5,
+-0.4,
+0.932
+],
+"arc_cartridge": [
+4.9,
+-1.2,
+1.091
+],
+"arc_driver": [
+3.7,
+3.1,
+1.055
+],
+"armor_breaker": [
+3.2,
+-4.3,
+1.067
+],
+"autoloader": [
+4.8,
+-3.2,
+1.2
+],
+"bailout_harness": [
+0.4,
+-5.0,
+0.857
+],
+"blazing_codex": [
+0.5,
+0.0,
+0.99
+],
+"bloodglass_edge": [
+-3.7,
+-6.9,
+1.055
+],
+"breach_knife": [
+3.7,
+-2.2,
+1.067
+],
+"bulwark_plate": [
+0.5,
+-4.3,
+1.067
+],
+"burst_capacitor": [
+0.5,
+3.5,
+0.99
+],
+"care_matrix": [
+0.5,
+0.1,
+0.906
+],
+"charge_beacon": [
+0.4,
+1.0,
+0.873
+],
+"charged_edge": [
+2.2,
+-1.2,
+1.091
+],
+"charged_rounds": [
+0.6,
+1.6,
+1.185
+],
+"chrono_charm": [
+0.4,
+-0.3,
+0.897
+],
+"clarity_relay": [
+0.5,
+0.0,
+0.98
+],
+"cloth_vest": [
+0.5,
+-0.6,
+1.055
+],
+"codito_cloak": [
+0.5,
+2.5,
+0.97
+],
+"colossus_frame": [
+0.4,
+-1.1,
+0.85
+],
+"coolant_halo": [
+0.5,
+6.2,
+0.95
+],
+"coolant_loop": [
+0.5,
+0.0,
+0.98
+],
+"coup_blade": [
+-2.4,
+2.9,
+0.96
+],
+"couriers_halo": [
+0.4,
+9.1,
+0.85
+],
+"crimson_reaver": [
+1.0,
+2.9,
+0.96
+],
+"crimson_scope": [
+-1.5,
+-9.9,
+0.99
+],
+"cutthroat_edge": [
+-2.4,
+-1.4,
+0.97
+],
+"cycle_edge": [
+3.6,
+-1.6,
+1.032
+],
+"deadeye_scope": [
+5.0,
+4.2,
+0.914
+],
+"dielectric_scope": [
+-1.5,
+-4.4,
+0.99
+],
+"drain_filament": [
+-1.3,
+-0.8,
+0.889
+],
+"drain_prism": [
+0.4,
+-4.3,
+0.821
+],
+"faraday_shroud": [
+0.5,
+2.5,
+0.97
+],
+"faraday_weave": [
+0.6,
+-1.8,
+1.103
+],
+"fixation_brand": [
+-6.7,
+-1.6,
+1.032
+],
+"fleet_greaves": [
+5.1,
+-2.3,
+0.932
+],
+"flux_battery": [
+-0.6,
+1.6,
+1.129
+],
+"focus_crystal": [
+0.5,
+-0.1,
+1.091
+],
+"focus_greaves": [
+-5.3,
+-4.3,
+0.97
+],
+"focus_matrix": [
+0.4,
+0.6,
+0.768
+],
+"forge_core": [
+0.5,
+1.5,
+1.055
+],
+"fracture_emitter": [
+0.4,
+0.1,
+0.873
+],
+"frostbound_hull": [
+0.5,
+0.1,
+0.941
+],
+"galvanic_shard": [
+0.5,
+1.5,
+0.932
+],
+"ghost_vane": [
+0.5,
+-1.9,
+0.97
+],
+"grapnel_launcher": [
+0.4,
+8.9,
+0.873
+],
+"gravlock_bulwark": [
+0.5,
+2.5,
+1.032
+],
+"grinder_rounds": [
+-10.5,
+-3.7,
+1.055
+],
+"hairtrigger_carbine": [
+8.4,
+2.8,
+1.2
+],
+"hardlight_cocoon": [
+0.4,
+0.2,
+0.842
+],
+"harmonic_conduit": [
+0.4,
+-0.3,
+0.897
+],
+"hollow_signal": [
+-0.5,
+-3.5,
+0.99
+],
+"hull_mesh": [
+0.5,
+0.1,
+0.941
+],
+"hullbreaker_lance": [
+7.5,
+-0.7,
+1.157
+],
+"igniter_cell": [
+0.4,
+-0.3,
+0.835
+],
+"inertia_plating": [
+0.4,
+0.1,
+0.873
+],
+"insulated_greaves": [
+-5.1,
+-2.3,
+0.932
+],
+"insulated_liner": [
+0.5,
+-2.5,
+1.011
+],
+"interceptor_harness": [
+0.5,
+-7.8,
+1.032
+],
+"ion_lance": [
+-2.1,
+-1.7,
+1.067
+],
+"ion_mesh": [
+0.5,
+0.1,
+0.941
+],
+"iron_buckler": [
+0.5,
+-0.6,
+1.055
+],
+"iron_edge": [
+3.8,
+-1.2,
+1.091
+],
+"last_stand_aegis": [
+0.4,
+0.1,
+0.873
+],
+"lattice_bastion": [
+0.5,
+2.5,
+1.032
+],
+"leech_coil": [
+-4.5,
+-0.1,
+1.116
+],
+"leech_core": [
+0.6,
+-8.8,
+1.157
+],
+"leech_fang": [
+1.1,
+0.5,
+1.055
+],
+"leech_furnace": [
+0.5,
+2.5,
+1.032
+],
+"lifeline_rig": [
+0.5,
+1.0,
+0.98
+],
+"lifeline_tracer": [
+5.9,
+-8.8,
+0.98
+],
+"mask_of_marples": [
+0.5,
+0.1,
+0.906
+],
+"medic_satchel": [
+0.5,
+2.0,
+0.96
+],
+"mender_pylon": [
+0.5,
+-0.4,
+0.932
+],
+"mending_prism": [
+0.5,
+5.7,
+1.055
+],
+"nanogel_injector": [
+0.4,
+1.0,
+0.857
+],
+"nebula_veil": [
+0.5,
+0.1,
+0.941
+],
+"nightfall_shard": [
+-6.5,
+0.1,
+0.923
+],
+"nova_lattice": [
+0.5,
+0.5,
+0.914
+],
+"null_buoy": [
+0.4,
+3.5,
+0.842
+],
+"overcharge_greaves": [
+-5.1,
+-2.3,
+0.932
+],
+"overclock_rail": [
+3.0,
+1.0,
+1.0
+],
+"overflow_vessel": [
+0.5,
+4.6,
+0.906
+],
+"overload_coil": [
+-2.0,
+2.0,
+1.0
+],
+"pathfinders_pouch": [
+0.5,
+2.0,
+0.96
+],
+"phase_blinker": [
+0.4,
+-1.1,
+0.85
+],
+"phase_lens": [
+3.3,
+3.8,
+1.116
+],
+"plated_greaves": [
+-5.1,
+-2.3,
+0.932
+],
+"polarity_edge": [
+-0.0,
+-1.1,
+1.067
+],
+"primer_gauntlet": [
+-3.5,
+-3.5,
+0.99
+],
+"pulsar_focus": [
+0.6,
+-0.1,
+1.103
+],
+"pursuit_servos": [
+-2.1,
+-0.1,
+1.067
+],
+"pyre_matrix": [
+0.4,
+1.4,
+0.865
+],
+"quantum_shiv": [
+1.5,
+-2.6,
+1.032
+],
+"quarantine_field": [
+0.5,
+-1.0,
+1.021
+],
+"quench_anchor": [
+0.4,
+1.9,
+0.857
+],
+"quick_gloves": [
+-3.5,
+-3.5,
+0.99
+],
+"ravager_gauntlet": [
+-2.9,
+5.1,
+0.828
+],
+"razorwire_plating": [
+0.5,
+0.1,
+0.941
+],
+"reactive_ablative": [
+0.5,
+-2.5,
+1.011
+],
+"reactor_loop": [
+0.5,
+0.0,
+0.95
+],
+"reaper_coil": [
+17.9,
+-1.8,
+0.941
+],
+"recon_sidearm": [
+-3.9,
+-6.2,
+1.103
+],
+"recovery_matrix": [
+0.6,
+-0.2,
+1.2
+],
+"rending_edge": [
+-1.6,
+-1.1,
+1.067
+],
+"reservoir_plating": [
+0.5,
+-2.5,
+1.011
+],
+"resonant_chime": [
+0.4,
+1.4,
+0.897
+],
+"ricochet_coilgun": [
+-7.4,
+12.9,
+0.99
+],
+"riot_gauntlet": [
+-3.5,
+-3.5,
+0.99
+],
+"roaming_greaves": [
+4.2,
+-2.3,
+0.932
+],
+"ruby_shard": [
+0.5,
+3.7,
+1.079
+],
+"rustbloom_plating": [
+0.4,
+1.0,
+0.814
+],
+"sabot_greaves": [
+1.3,
+1.0,
+0.873
+],
+"sanctum_lens": [
+0.5,
+-1.4,
+0.95
+],
+"sapphire_shard": [
+-3.5,
+0.0,
+0.99
+],
+"scorch_mantle": [
+0.4,
+-3.8,
+0.881
+],
+"scout_fins": [
+0.5,
+-1.6,
+1.032
+],
+"scout_ward": [
+0.4,
+2.3,
+0.865
+],
+"scouts_lantern": [
+0.4,
+5.0,
+0.897
+],
+"shardglass_repeater": [
+7.2,
+-13.4,
+1.2
+],
+"sight_rail": [
+-1.5,
+4.5,
+0.99
+],
+"signal_jammer": [
+0.5,
+7.9,
+0.914
+],
+"slipstream_mantle": [
+-2.7,
+2.4,
+0.906
+],
+"snare_dynamo": [
+-1.8,
+-6.4,
+0.923
+],
+"spin_up_barrel": [
+1.0,
+2.4,
+0.96
+],
+"starlight_censer": [
+0.5,
+4.6,
+0.906
+],
+"stasis_projector": [
+0.5,
+0.1,
+0.923
+],
+"static_primer": [
+0.5,
+3.5,
+1.011
+],
+"staticbloom_mantle": [
+0.4,
+1.0,
+0.814
+],
+"storm_bow": [
+0.6,
+2.1,
+1.129
+],
+"strider_optics": [
+0.4,
+3.2,
+0.881
+],
+"surge_bracer": [
+0.5,
+-0.6,
+1.079
+],
+"survey_drone": [
+0.5,
+-14.2,
+1.011
+],
+"sweep_flare": [
+0.4,
+7.6,
+0.881
+],
+"sweeper_lens": [
+2.5,
+-0.5,
+1.011
+],
+"swift_boots": [
+-5.3,
+-4.8,
+0.96
+],
+"sword_of_snow": [
+1.6,
+-1.1,
+1.067
+],
+"targeting_lens": [
+0.6,
+-0.7,
+1.157
+],
+"tempo_knife": [
+4.4,
+-2.8,
+1.091
+],
+"thermal_cutter": [
+4.5,
+-4.3,
+0.821
+],
+"thermite_codex": [
+3.9,
+2.0,
+0.98
+],
+"trigger_assembly": [
+0.5,
+-1.2,
+1.079
+],
+"trim_fins": [
+-3.5,
+-1.5,
+0.99
+],
+"tungsten_slug": [
+2.8,
+-1.8,
+1.103
+],
+"ultralight_thrusters": [
+7.4,
+7.1,
+0.865
+],
+"umbral_lens": [
+0.6,
+3.9,
+1.157
+],
+"unyielding_core": [
+0.6,
+0.4,
+1.129
+],
+"void_siphon": [
+0.5,
+-0.4,
+0.932
+],
+"wake_coil": [
+0.5,
+-2.8,
+1.079
+],
+"wellspring_orb": [
+0.6,
+-0.2,
+1.2
+],
+"zenith_orb": [
+0.5,
+1.0,
+0.906
+],
+"zerus_blade": [
+7.5,
+-1.1,
+1.067
+]
+}

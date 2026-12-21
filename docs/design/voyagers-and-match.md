@@ -2,11 +2,15 @@
 
 _The Voyager roster table, units, objectives and match flow. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Before the match
+
+Choose a [Reactor page](reactor-pages.md) in Voyager Select or the online draft. Recommended follows your Voyager's class. A saved page can change starting stats and add a Module that triggers during play.
+
 ## What's in the match
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
-**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 75 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so it is always complete; the table below is the short hand-kept summary (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV.
+**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 78 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so it is always complete; the table below is the short hand-kept summary (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV. Stowaway, Torque and Klaxon are on DEV and reach LIVE on Jan 4, 2027.
 
 When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
 
@@ -25,7 +29,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Truss | Mage | Halcyon | Arc Turret: build a turret that pulses, then zaps nearby enemies until destroyed (up to 2) | Blast Wall: a wall that blocks walking, dashes and blinks for everyone and stops the first skillshot | Tripwire: throw a hidden mine (2 charges) that slows. R Keystone: a pylon whose field slows enemies and powers up his constructs; passive Dug In: bonus health and NRG near his constructs, and 25% cheaper and faster paid ruin rebuilds |
 | Epoch | Mage | Home | Second Hand: sets a clock on the first hit | Wind Up: adds time and a chime | Leap Second: blinks clear. Midnight strikes nearby clocks |
 | Payload | Marksman | Kestrel | Paint: up to three delayed ground strikes (every 3rd attack also paints a target) | Overwatch: attack speed, and every strike lands sooner | Evac: dash away behind a slow zone. Danger Close drops a beam from orbit after a 1.5 s warning |
-| The Drone Druid | Enchanter / Mage | Drifter | Spawn a melee, caster or cannon minion anywhere | Strengthen nearby minions or claim allied cannons | Focus a Voyager with nearby minions. Brood Shift cycles the three broods. |
+| Thrum | Enchanter / Mage | Drifter | Spawn a melee, caster or cannon minion anywhere | Strengthen nearby minions or claim allied cannons | Focus a Voyager with nearby minions. Brood Shift cycles the three broods. |
 | Drogue | Assassin (melee) | Drifter | Pod Spike: short line strike that hits again from behind | Radar Blackout: unseen, next attack slows | Ripcord: shake off slows and dash. Drop lands on one enemy Voyager from out of sight |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
@@ -52,6 +56,9 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 | Roche | Enchanter | Halcyon | Fracture Line: skillshot that wounds; double damage into shields | Turn the Tide: cleanse an ally and shield them with your Tidal Mass | Tidebind: tether an enemy Voyager and drain its shield into yours |
 | Vela | Marksman | Halcyon | Sail Shot: skillshot through every enemy in the line, 15% less per extra enemy (down to 55%) | Unfurl: fading speed boost that readies Full Sail | Tack: short dash that cuts Sail Shot's cooldown by 2 s |
+| Klaxon | Engage / Tank (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts on impact. Parry blocks its taunt and Drawn Fire mark. Red Alert taunts nearby Voyagers and grants resists. |
+| Torque | Fighter / Tank (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him and stuns it on arrival. Parry blocks both effects. Redline releases spin with each attack. |
+| Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion within reach of both Stowaway and her target |
 | Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked enemies toward each other. Runaway Train drags a chain of Voyagers behind him. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
@@ -87,6 +94,15 @@ You can carry one (`unique_group = "starless"`). The Voyager panel shows STARLES
 
 **Lodestar, Corvid and Drydock** (DEV only) bring built things and new tricks. **Lodestar** (Enchanter): **True North** speeds allies who move toward her; Q **Starline** shields the first ally it passes through, then hits an enemy; W **Guiding Link** tethers an ally for damage reduction (recast to reel them in); E **Polaris Ward** shields an ally and clears slows; R **North Star** plants a beacon that rushes allies toward it, shields them on arrival, and stuns enemies near it when it ends. **Corvid** (Assassin): **Flock Mark** stacks drones on enemies she hits and pops at three for missing-health damage and a reveal; Q **Peck Swarm** fires a fan of three drones; W **Scatter** breaks her into an untargetable drone cloud; E **Reform** blinks onto a marked enemy; R **Flock Strike** makes three passes through a marked enemy Voyager. **Drydock** (Tank): **Running Repairs** regenerates him and nearby allies after 4 s out of damage; Q **Bolt Gun** adds 4% of his max health as damage; W **Scaffold Wall** builds a wall that stops enemy shots (not tower shots) and heals allies behind it; E **Tow Clamp** dashes in and shields him; R **Dry Dock** raises a ring that pushes enemies out and heals allies inside. Walls, rings and beacons show online for both teams (protocol 31).
 
+**Reading Comet's casts.** Two shards orbit a floating nucleus of rock and ice. Watch the tail and shards to tell the casts apart.
+
+| Cast | What to watch for |
+| --- | --- |
+| Q, Ice Shard | The front shard shoots ahead as the tail whips back. |
+| W, Coma Shell | The tail folds over the nucleus and the shards tuck in. |
+| E, Tail Spin | The tail swings flat in a wide circle. |
+| R, Long Burn | The nucleus pitches forward, its cracks brighten and the tail stretches out behind it. |
+
 **Comet, Magnetar and Meridian** (DEV only) draw lines on the map. **Comet** (Engage): **Coma** builds frost while he moves 3 s in a straight line, so his next ability slows 25% more; Q **Ice Shard** chills a line; W **Coma Shell** shields him and pulses a chill when it ends; E **Tail Spin** throws nearby enemies back; R **Long Burn** charges across the fight, stuns the first enemy Voyager and freezes the path behind him. **Magnetar** (Mage): **Flux** stacks on enemy Voyager hits and at four yanks the next target toward her for bonus damage; Q **Field Line** leaves a slowing line; W **Repulse** pushes divers off; E **Attract** drags a group together; R **Neutron Core** pulls a fight inward before it detonates. **Meridian** (Warden, scales with **Pace**, his bonus move speed): **Mapped** speeds allies on Meridian's routes, and its Toll damages enemy Voyagers standing on any of his lines once a second; Q **Draw Route** cuts damage taken by allies on it; W **Waypoint** drops a marker to jump back to, and the jump leaves a marker behind, shockwaves both ends and joins them with a route; E **Fence** stops enemy dashes; R **Prime Meridian** cleanses and shields allies who cross it, slows enemies on it and hits them with a burst. Prime Meridian has 130 base damage and 80% NRG scaling. **Mirage** (Enchanter): Heat Haze has a base shield of 100. If an ally takes lethal damage within 3 s of receiving a shield from Mirage, Shimmer saves them at 1 health and hides them for 2 s, once per ally every 60 s. Double's decoys, and the one Shimmer leaves behind, taunt nearby enemy Voyagers, attack enemies in range and deal Feedback to anything that hits them. Lines, fences and markers show online for both teams.
 
 **Oort, Gyre and Cinder** (DEV only) guard and burn. **Oort** (Warden): **Belt** keeps three ice shards circling Oort, and each one stops an enemy skillshot before regrowing; Q **Fling Shard** is a slowing shot; W **Lend Belt** moves the belt onto an ally for 4 s; E **Glide** leaves a frost trail that slows; R **Heliopause** swells the belt to eight shards in a wide ring around the team. **Gyre** (Warden): **Pressure Front** slows enemies who dash near an ally Gyre has buffed; Q **Squall** knocks enemies back in a cone; W **Storm Wall** wraps an ally in a storm that shoves enemies out; E **Eye of the Storm** dashes to an ally and shields both; R **Great Red Spot** puts a big storm on an ally that hits and shoves enemies inside every second. **Cinder** (Assassin, scales with bonus Kinetic): **Afterburn** turns every dash into a burning trail, and Re-entry recharges faster while Cinder stands in it; Q **Ember Slash** burns a cone; W **Flashover** ignites every trail at once; E **Re-entry** is a two-charge dash; R **Burnout** dashes through up to three enemy Voyagers and leaves a long trail. Belts, storms and trails show online for both teams.
@@ -97,11 +113,13 @@ You can carry one (`unique_group = "starless"`). The Voyager panel shows STARLES
 
 Ally abilities go to the allied Voyager nearest your cursor (within range), or to you if no ally is in range. Stunned Voyagers show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
-**Voyager models.** Every Voyager has its own low-poly body in the Ryan's Relay style, built in code in `entities/models/<name>.gd` from the Voyager dossier: a dark hull with a glowing team-colored edge and the Voyager's signature color on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A Voyager without a model file falls back to the plain capsule.
+**Voyager models.** Lit Hull uses faction or individual paint, panel seams and a dark outline. Look for the lit strips and the ring underfoot to identify a team. Blue has a solid ring, red a notched ring and green a dashed ring. All 78 Voyagers have sculpted meshes in `art/voyager_meshes/`. The scripts in `entities/models/` attach each mesh to its animation rig. If a mesh cannot attach, the scripts try a blended body from `art/bodies/`. Weapons and tools follow the hands as elbows bend, and coat hems swing with the legs. Sculpted models can bend at the knees and relax their elbows while keeping team lights and animated effects. The scripts animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A Voyager without a model file falls back to the plain capsule.
 
 **Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each Voyager has a home (Halcyon, Kestrel, Drifter for corridor freelancers, or Home for Astronaut, who came through the relay from the home side), a title and a line of lore, shown on the Voyager select screen. Home is story only: clone printing lets any Voyager play for either team. The story is told by Astronaut (the narrator, through his field log) and follows five main characters: Cordon, Flashpoint, Beepis, Lumen and Null. The main menu's Voyagers screen shows each Voyager's full backstory under its talents, and Narrator or Main character next to its faction (`backstory` and `story_role` in `data/<voyager>.tres`, written from `docs/lore/src/` with `python3 -I docs/lore/src/build.py . --sync-data`). The full setting (world bible, a backstory for every Voyager, a lore consistency review and a glossary) lives in `docs/lore/`; `python3 -I docs/lore/src/build.py . world-bible.pdf` rebuilds the PDF.
 
 **Bots** play on both teams. They focus the closest, most hurt enemy Voyager they can see, trade when the fight odds around that enemy look good for their side (their allies and towers count, see [Bots as a team](maps-and-modes.md#5v5-mode-map-and-team-systems)), go all in on a kill they expect to land, heal and shield hurt allies, and back off when the odds turn. Bots prefer a safe basic attack for a last hit. If they would miss it, they can finish a minion with a damaging basic ability while saving enough mana for a full rotation. They never spend an ultimate on a last hit. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those), unless that ally holds a Kit too, so a shared lane still gets farmed.
+
+**Team communication.** A ping started on a visible enemy follows the target while your team has vision. The feed identifies the target and shows health. A quick tap calls Focus. Smart pings on HUD slots report current availability, cooldowns or missing mana. Objective rows share their timers. These share the normal ping limit. Each player's minimap drawings use a distinct color and a separate rate limit. See [Controls](../guides/controls.md) for chat, muting and drawing.
 
 **Pings:** tap V (or Alt + left-click) to ping "Look here" under the cursor, on the ground or on the minimap. Hold V (or hold Alt + left-click) and a wheel opens: move toward Need help, On my way, Objective, Danger or Enemy missing and let go. Only your team sees and hears your pings: a beam with the ping's word on the ground, a pulsing mark on the minimap, a line in the feed ("Beepis  Danger: Regolith" when it lands on a unit) and a sound for each kind. You get 4 quick pings, then one more every 1.6 s (data/ping_rules.tres). Bots listen: the two nearest healthy bots answer Need help and Objective with On my way and go fight there, bots near a Danger ping back off unless they are clearly winning, and Enemy missing makes nearby bots play safe for a few seconds. Online the server checks the spam limit too and passes pings to your team only. (Test: `godot --headless --path . res://tests/ping_smoke.tscn`; online add `-- --port=N` with a 2v2 server running.)
 
@@ -111,13 +129,17 @@ Ally abilities go to the allied Voyager nearest your cursor (within range), or t
 
 **Static clouds (brush):** the teal patches of haze at lane entryways, river mouths and corridor pockets (12 on Relay Prime, `MapLayout.clouds`). Anyone standing in one is hidden from enemies outside it, unless they come within touching distance (2.5 m), stand in the same cloud, or have true sight. From inside you see out normally. Attacking or casting from a cloud gives you away for 1 s.
 
+**Reading vision.** A pale line with a dark outline marks the edge of team sight against the gray fog. The ward preview marks the landing spot and traces the visible area with a moving dashed line. Only your team sees the legs unfold and the sight boundary expand when the ward lands.
+
 **Wards:** everyone starts with a free Sensor Buoy in the ward slot. Hold 7 to see what a ward would see at the cursor (its sight cut by walls and blocks, at the spot it would land up to 6 m away), and let go to place it; right-click cancels. It reveals the fog around it, following the terrain like any sight, and a ward inside a static cloud sees that cloud. Your ward's ring traces exactly what it sees. Enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it, and the ward's team sees the breaker for 1.5 s); minions, towers and abilities ignore wards. Bots ward the side of the lane ahead that sees the most ground, or a static cloud close by.
 
 **Null Buoy (75 gold, consumable):** press its item key to plant a visible counter-ward at the cursor. It reveals enemy wards and anyone hiding in a static cloud within 8 m (walls and blocks still block it), and enemy wards it can see go blind until it falls. It stands until destroyed (4 hits, 25 gold). One of yours stands at a time; carry up to 2. Bots pick one up after 6 minutes and plant it on enemy wards they spot.
 
-**Last seen:** an enemy Voyager who drops out of sight leaves a fading ring for 3 s where they were, with an arrow pointing the way they were heading, on the ground and on the minimap.
+**Last seen:** an enemy Voyager who drops out of sight leaves a fading dashed ring in their team color for 3 s where they were, with an arrow pointing the way they were heading, on the ground and on the minimap.
 
 Null rework tests: `godot --headless --path . res://tests/null_rework_smoke.tscn`. For online prediction and Void Cut visuals, run `charge_online_server.tscn` with `--quick-draft`, then `charge_online_client.tscn` with `--voyager=null` on the same port.
+
+Sight checks and the fog mask share a simplified outline around each jungle block. At rounded corners, sight can stop slightly outside the visible edge. When bots compare ward spots, the visibility calculation checks nearby grid cells for corners instead of scanning the whole map.
 
 Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of sight, clouds, and how long a vision update takes) and `res://tests/null_buoy_smoke.tscn` (Null Buoy, ward preview, ward rings, last-seen ghosts). Screenshot the fog with `res://tests/fog_screenshot.tscn` (needs a display; see the file).
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave.
@@ -131,6 +153,22 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - Both Voyagers start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
 
 Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
+
+## Recognizing Voyager weapons
+
+- **Blades.** Null wears a broad forearm blade with hooks along the back. Shear's plasma blade has a sawtooth spine, while Redshift carries a wide light blade with a hilt. Hush fights with two guarded daggers. Equinox carries pointed swords with pommels.
+- **Firearms.** Look for the rails and charge coils on Beepis's railgun, the scope and heavy barrel on Photon's rifle, and the slides and trigger guards on Tachyon's pistols. Spall and Vesper carry rifles with muzzle brakes and magazines.
+- **Grip animations.** Beepis keeps one hand on the grip and the other ahead of the coils as the railgun moves. Spall keeps both hands on his rifle throughout each pose.
+
+## Finding a Voyager
+
+Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
+
+Select a portrait to see the model and base stats. **Splash Art** hides the model. In **Abilities**, click an icon or press Left or Right to compare costs, scaling, rank values and related talents. **Talents** pairs the choices at each level. **Bonds** shows partners and effects. The Lore tab is hidden until the stories are complete.
+
+## Sharkbite in the Voyager browser
+
+Sharkbite’s base abilities use the usual key labels. Jarvis abilities add the form name before the key, as in **Jarvis W** for Thrash. Both forms show cooldowns without a mana cost.
 
 ## Parrying Voyager abilities
 
@@ -149,3 +187,20 @@ Each Voyager's card lists their bonds. Allied pairs trigger effects through spec
 Four rival pairs form bonds across opposing teams. Taking down your rival awards bonus gold and a temporary buff. Crossed swords mark rivals on nameplates and scoreboards.
 
 Three or more Star Command allies form Wayfinder Crew, marked with a star. When a crew member heals or shields another crew member below 40% health, the heal or shield is 20% stronger.
+
+## Recognizing Voyagers
+
+Astronaut wears a gold visor and a padded suit with joint bellows. Keel carries a curved anchor and wears a greatcoat that swings as he walks. Chorus floats in a pod with a telescoping mast and three dishes.
+
+Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather apron, Drydock's olive and cream paint, Regolith's rust-colored ore and Breach's yellow on charcoal. Bulkhead has a concrete finish, Ballast combines bronze and iron, Salvor has copper and green patina, and Truss wears white and steel.
+
+**Team markers.** Check the ring underfoot for team affiliation. Body colors and surface finishes identify individual Voyagers. Equinox, Umbra and Tachyon have broader limbs, so look for their contrasting plating and trim.
+
+| Voyager | Distinguishing details |
+| --- | --- |
+| Glass, Hush, Null | Glass has teal facets on charcoal, Hush wears gray wraps with bone bands, and Null has silver plates over slate. |
+| Sable, Spall, Vigil, Wane | Look for Sable's brown leather, Spall's brushed metal over tan, Vigil's ivory panels over teal and Wane's navy vest over lavender. |
+| Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
+| Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
+| Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
+| Klaxon, Hawser, Sharkbite | Klaxon has amber trim on charcoal, Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |

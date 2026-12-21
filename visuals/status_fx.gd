@@ -30,7 +30,15 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
 	"river_current", "overclocked",
-	"eclipsed", "shield_locked", "drop_marked", "steam_mantle"]
+	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey", "fortified", "reinforced", "surging",
+	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle"]
+
+## Buff bits the server sends per Voyager in "status_buffs" (DedicatedServer._status_buff_state),
+## kept on the puppet as meta "sx": damage cut (Tow Cable, Grit and the
+## like), bonus resists (Halo Field) and a lifesteal surge.
+const SX_FORTIFIED := 1
+const SX_REINFORCED := 2
+const SX_SURGING := 4
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -66,6 +74,8 @@ const KNOCKED_BIT := 1 << 2
 const PRESSURIZED_BIT := 1 << 1
 const FLAGS2 := {
 	# Comet's Coma: frost built, his next ability slows more.
+	"red_light": [8, "red_light_time"],
+	"drawn_fire": [9, "drawn_fire_time"],
 	"frosted": [0, "coma_frost"],
 	# Photon, Albedo, Mirage (bits 12-15).
 	"focused": [12, "mirror_focus_time"],
@@ -100,7 +110,13 @@ const FLAGS2 := {
 	"eclipsed": [22, "heal_block_time"],
 	"shield_locked": [23, "shield_lock_time"],
 	# Drogue's Drop coming down on this unit (its warning ring follows it).
+	"clutch": [10, "clutch_time"],
+	"redline": [21, "redline_time"],
 	"drop_marked": [20, "drop_marked_until"],
+	# Stowaway riding inside a minion (on her), and the minion carrying her
+	# (bits 6-7 of the Sable/Ferrite/Redshift block, which they left unused).
+	"stowed": [6, "stow_left"],
+	"stow_carrying": [7, "stow_carry_left"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -120,43 +136,48 @@ const FLAG_SCATTERED := 1 << 31
 ## team colors.
 const COLORS := {
 	"stun": Color("FFE04A"), "slow": Color("3FD6E8"), "silence": Color("B07CFF"), "stasis": Color("FFD873"),
-	"steam_mantle": Color("8FE9FF"),
-	"shield": Color("DDF3FF"), "burn": Color("FF6A1F"), "wounds": Color("B3122E"), "jammed": Color("FF3FD0"),
-	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
-	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
+	"steam_mantle": Color("8FF0FF"),
+	"shield": Color("DDF3FF"), "burn": Color("FF9E1F"), "wounds": Color("B3125B"), "jammed": Color("FF3FD0"),
+	"haste": Color("6CFFD0"), "revealed": Color("FFBE3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
+	"guarded": Color("6FFFF5"), "immune": Color("FFFFFF"), "regen": Color("5CFFD6"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
-	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
-	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
+	"sight_capped": Color("5B3FD0"), "grounded": Color("FFDB3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
+	"frenzied": Color("FFC93C"), "hunted": Color("FF4F9F"), "enlarged": Color("FFD13A"),
 	"branded": Color("B8FF3C"),
 	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
 	"dissonant": Color("FF73B3"),
 	"rooted": Color("D9C27A"),
-	"airborne": Color("9FE8FF"),
+	"airborne": Color("9FF9FF"),
 	"spellblade": Color("B39CFF"),
-	"rhythm": Color("6AD6FF"),
+	"rhythm": Color("6AFDFF"),
 	"charged": Color("E9B8FF"),
 	"frosted": Color("CFF6FF"),
 	"focused": Color("FFF3A8"),
 	"reflecting": Color("D6F0FF"),
 	"ghosted": Color("D9A6FF"),
 	"veiled": Color("F2E2FF"),
-	"looping": Color("FFA94D"),
-	"fed": Color("9C8CFF"),
-	"night": Color("5F7BFF"),
+	"looping": Color("FFCD4D"),
+	"fed": Color("9D8CFF"),
+	"night": Color("775FFF"),
 	"dual": Color("FFE6A0"),
-	"drop_marked": Color("FF8A3D"),
-	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
+	"clutch": Color("FFB000"), "redline": Color("FF9D00"),
+	"drop_marked": Color("FFBE3D"),
+	"stowed": Color("E07BFF"), "stow_carrying": Color("C45BE6"),
+	"red_light": Color("C62970"), "drawn_fire": Color("FF58A4"),
+	"taunted": Color("FFAC3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FFFEC"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
-	"harmony": Color("7FE3FF"),
+	"brood": Color("A6E83A"), "brood_prey": Color("E6EE5A"),
+	"fortified": Color("E8C27A"), "reinforced": Color("B8A0FF"), "surging": Color("FF5FC8"),
+	"harmony": Color("7FFFE1"),
 	"broadcasting": Color("A8EEFF"),
 	"orbit_spin": Color("D9B36A"),
 	# Sable's Mark and Ferrite's magnetize ride on passive effect events
 	# online (StackMarks / Magnetize note_shown), not snapshot bits.
-	"nightmarked": Color("6F8DFF"), "magnetized": Color("E07A3A"),
+	"nightmarked": Color("856FFF"), "magnetized": Color("E0D23A"),
 	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
 	"river_current": Color("aa88ff"),
-	"overclocked": Color("FFA238"),
-	"eclipsed": Color("FFC857"), "shield_locked": Color("39D0FF"),
+	"overclocked": Color("FFE438"),
+	"eclipsed": Color("FFC857"), "shield_locked": Color("39EBFF"),
 }
 
 var unit: Node3D
@@ -216,12 +237,10 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	if Game.is_team(u.team) and PrismKoiCamp.current_at(u.team, u.global_position):
 		on["river_current"] = true
 	if u is Minion:
-		if u.druid_buff_until > Game.match_time:
-			on["guarded" if u.kind == "melee" else "frenzied"] = true
-		if u.druid_claim_until > Game.match_time:
-			on["linked"] = true
+		if not BroodIcons.shown(u).is_empty():
+			on["brood"] = true
 	elif u.is_champion and u.get_meta("druid_focus_end", 0.0) > Game.match_time:
-		on["marked"] = true
+		on["brood_prey"] = true
 	if u.is_stunned():
 		on["stun"] = true
 	if u.is_slowed():
@@ -254,6 +273,14 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 		on["rhythm"] = true
 	if u is Champion and u.amplify_time > 0.0:
 		on["amplified"] = true
+	# Online these come from the server's buff bits (DedicatedServer._status_buff_state).
+	var sx: int = int(u.get_meta("sx", 0)) if u.puppet else 0
+	if u.damage_cut_time > 0.0 or sx & SX_FORTIFIED:
+		on["fortified"] = true
+	if u.resist_bonus_time > 0.0 or sx & SX_REINFORCED:
+		on["reinforced"] = true
+	if (u is Champion and u.surge_time > 0.0) or sx & SX_SURGING:
+		on["surging"] = true
 	if u.guard_time > 0.0:
 		on["guarded"] = true
 	if u.cc_immune_time > 0.0:
@@ -309,7 +336,32 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")
+	if on.has("stow_carrying") and u is Minion and not sees_stow(u):
+		on.erase("stow_carrying")
 	return on
+
+
+## Stowaway's carrier shimmer shows to her team (and spectators), and to an
+## enemy only when its own Voyager stands within STOW_SHIMMER_RANGE.
+const STOW_SHIMMER_RANGE := 6.0
+static func sees_stow(m) -> bool:
+	var viewer := Game.viewer_team()
+	if viewer < 0:
+		return true
+	var rider = m.get("stow_rider")
+	if rider != null and is_instance_valid(rider):
+		if rider.team == viewer:
+			return true
+	else:
+		# A puppet minion doesn't know its rider: an allied Voyager shown as
+		# stowed right on top of it is hers.
+		for c in Game.units:
+			if is_instance_valid(c) and c.is_champion and c.team == viewer and c.get("stow_left") != null \
+					and c.stow_left > 0.0 and Game.flat_dist(c.global_position, m.global_position) <= 1.0:
+				return true
+	var me = Game.player
+	return me != null and is_instance_valid(me) and me.alive \
+		and Game.flat_dist(me.global_position, m.global_position) <= STOW_SHIMMER_RANGE + m.radius
 
 
 ## How many attack stacks fill `u`'s passive (Coil's Polarity: 5). Units
@@ -601,7 +653,7 @@ func _build(id: String) -> Node3D:
 				em.radius = 0.03
 				em.height = 0.06
 				eye.mesh = em
-				eye.material_override = DarkRelay.glow_mat(Color(1.0, 0.3, 0.35), 3.0)
+				eye.material_override = DarkRelay.glow_mat(Color(1.0, 0.3, 0.62), 2.0)
 				eye.position = Vector3(0, 0, 0.1)
 				dr.add_child(eye)
 		"scattered":
@@ -648,6 +700,59 @@ func _build(id: String) -> Node3D:
 			# Crystal flakes chipping off the body: armor is cracked.
 			_emit(n, {"tex": "flake", "col": c, "box": Vector3(0.35, 0.5, 0.35) * sc, "pos": chest, "amount": 10,
 				"life": 0.8, "speed": 0.6, "dir": Vector3.DOWN, "gravity": Vector3(0, -3.0, 0), "size": 0.2, "spin": true})
+		"brood":
+			# Drone Druid's brood buffs: one leaf-green aura (leaves drifting up
+			# from a ring at the feet) and a small icon over the head for each
+			# buff it carries (BroodIcons).
+			_emit(n, {"tex": "petal", "col": c, "ring": [0.4 * sc, 0.5 * sc], "pos": Vector3(0, 0.15, 0), "amount": 8,
+				"life": 1.1, "speed": 0.5, "dir": Vector3.UP, "spread": 15.0, "size": 0.2, "spin": true})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.55), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.2 * sc, "grow_out": true})
+			var icons := BroodIcons.new()
+			# Above the health bar, not beside it.
+			icons.position = head + Vector3(0, 0.85, 0)
+			n.add_child(icons)
+		"brood_prey":
+			# Drone Druid's Swarm Focus: his brood is hunting you. A leaf-green
+			# eye over the head and leaves circling in.
+			n.add_child(AbilityFx.sprite(c, 0.6, "eye", head + Vector3(0, 0.45, 0)))
+			n.add_child(Pulse.new())
+			var p := _emit(n, {"tex": "petal", "col": COLORS["brood"], "ring": [0.6 * sc, 0.7 * sc], "pos": chest, "amount": 8,
+				"life": 0.8, "speed": 0.0, "size": 0.18, "spin": true, "radial": -1.5})
+			p.tangential_accel_min = 4.0
+			p.tangential_accel_max = 4.0
+		"fortified":
+			# Takes less damage: four amber armor plates hang round the chest,
+			# turning slowly, with a glint running over them.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 1.2
+			spin.position = chest
+			n.add_child(spin)
+			for i in 4:
+				var a := i * TAU / 4.0
+				var plate := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.26, 0.34, 0.03) * sc
+				plate.mesh = bm
+				plate.material_override = DarkRelay.glow_mat(c, 1.2)
+				plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				plate.position = Vector3(sin(a), 0.0, cos(a)) * (unit.radius + 0.28)
+				plate.rotation.y = a
+				spin.add_child(plate)
+			_emit(n, {"tex": "spark", "col": c.lightened(0.4), "ring": [unit.radius + 0.25, unit.radius + 0.3], "pos": chest,
+				"amount": 4, "life": 0.5, "speed": 0.0, "size": 0.16})
+		"reinforced":
+			# Bonus resists: violet square plates rise from a square at the feet.
+			_emit(n, {"tex": "square", "col": c, "ring": [0.45 * sc, 0.5 * sc], "pos": Vector3(0, 0.1, 0), "amount": 8,
+				"life": 1.0, "speed": 0.9, "dir": Vector3.UP, "spread": 4.0, "size": 0.2})
+			_emit(n, {"tex": "frame", "col": Color(c, 0.6), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.1 * sc, "grow_out": true})
+		"surging":
+			# Lifesteal surge: magenta drops are drawn into the body from round it.
+			_emit(n, {"tex": "dot", "col": c, "sphere": 1.1 * sc, "pos": chest, "amount": 14, "life": 0.6,
+				"speed": 0.0, "radial": -2.5, "size": 0.14})
+			_emit(n, {"tex": "petal", "col": c.lightened(0.25), "ring": [0.3 * sc, 0.35 * sc], "pos": chest, "amount": 4,
+				"life": 0.7, "speed": 0.3, "dir": Vector3.UP, "size": 0.18})
 		"marked":
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
@@ -850,6 +955,8 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "spark", "col": Color(0.15, 0.1, 0.25, 0.8), "box": Vector3(0.4, 0.05, 0.4) * sc,
 				"pos": chest + Vector3(0, 0.5 * sc, 0), "amount": 8, "life": 0.7, "speed": 0.8, "dir": Vector3.DOWN,
 				"spread": 10.0, "size": 0.08})
+		"red_light", "drawn_fire":
+			_emit(n, {"tex": "ring" if id == "red_light" else "spark", "col": c, "pos": head, "amount": 4, "life": 0.45, "speed": 0.0, "size": 0.8})
 		"shield_locked":
 			# Kessler Syndrome: cracked cyan shards circling the chest (no
 			# shield can form).
@@ -919,6 +1026,19 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
 			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
 				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
+		"stowed":
+			# Stowaway inside a minion (her allies see it): a faint magenta
+			# ring where she hides.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.45), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 0.9,
+				"speed": 0.0, "size": 1.2 * sc})
+		"stow_carrying":
+			# The minion carrying Stowaway: a faint magenta shimmer rising off
+			# it and a small hatch glint over its head (readable combat).
+			_emit(n, {"tex": "petal", "col": Color(c, 0.5), "sphere": 0.45 * sc, "pos": chest * 0.6, "amount": 8,
+				"life": 0.8, "speed": 0.35, "dir": Vector3.UP, "spread": 25.0, "size": 0.12})
+			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.32, "shard", head + Vector3(0, 0.3, 0)))
+		"clutch", "redline":
+			_emit(n, {"tex": "ring" if id == "clutch" else "slash", "col": c, "pos": head, "amount": 4, "life": 0.5, "speed": 0.0, "size": 0.8})
 		"drop_marked":
 			# Drogue's Drop is coming down here: a wide ember warning ring that
 			# keeps closing in at the feet and a falling streak overhead.
@@ -1038,6 +1158,55 @@ class Pulse extends Node:
 		for c in get_parent().get_children():
 			if c is MeshInstance3D:
 				c.scale = Vector3.ONE * k
+
+
+## Drone Druid's brood buffs on a minion, one small icon each over its head,
+## side by side: Brood Shift's guard (hex), Swarm Rally (chevron), Iron Herd
+## (square), Hornet Sting (bolt), a claimed minion (link), Swarm Focus (cross)
+## and Trample (triangle). Presentation only.
+class BroodIcons extends Node3D:
+	const ICONS := {"guard": ["hex", "C9EE7A"], "rally": ["chevron", "D7F26A"], "iron": ["square", "C3D49A"],
+		"sting": ["bolt", "EEE43A"], "claim": ["link", "B9F07A"], "focus": ["cross", "E6EE5A"], "trample": ["tri", "F2E86A"]}
+	const GAP := 0.34
+	var _icons := {}
+
+	## The buffs minion `m` shows now, in display order.
+	static func shown(m) -> Array:
+		var out := []
+		var now := Game.match_time
+		if m.druid_guard_until > now and (m.druid_guard_pct > 0.0 or m.puppet):
+			out.append("guard")
+		if m.druid_buff_until > now:
+			out.append("iron" if m.druid_iron_herd else ("sting" if m.druid_hornet_sting else "rally"))
+		if m.druid_claim_until > now:
+			out.append("claim")
+		if m.druid_focus_until > now:
+			out.append("trample" if m.druid_trample else "focus")
+		return out
+
+	func _ready() -> void:
+		for id in ICONS:
+			var spec: Array = ICONS[id]
+			var sp := AbilityFx.sprite(Color(spec[1]), 0.34, spec[0], Vector3.ZERO)
+			sp.name = id
+			sp.visible = false
+			add_child(sp)
+			_icons[id] = sp
+
+	func _process(_delta: float) -> void:
+		var sfx: Node = get_parent().get_parent() if get_parent() != null else null
+		var u = sfx.get("unit") if sfx != null else null
+		if u == null or not is_instance_valid(u) or not (u is Minion):
+			return
+		var list := shown(u)
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var right := cam.global_basis.x if cam != null else Vector3.RIGHT
+		for id in _icons:
+			var sp: Node3D = _icons[id]
+			var i := list.find(id)
+			sp.visible = i >= 0 and get_parent().get_meta("on", false)
+			if i >= 0:
+				sp.global_position = global_position + right * (float(i) - float(list.size() - 1) * 0.5) * GAP
 
 
 ## Sable's Mark: lights one blade per mark on the unit (StackMarks), and

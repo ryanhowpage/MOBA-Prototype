@@ -46,7 +46,6 @@ const DESIGN_SIZE := Vector2(1600, 900)
 const MIN_SCALE := 0.8
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_GOOD := Color(0.55, 0.95, 0.6)
-const COL_WARN := Color(1.0, 0.8, 0.6)
 const TEAM_NAMES := ["Blue", "Red", "Green"]
 
 var net: DedicatedServer
@@ -128,8 +127,14 @@ var _scroll: ScrollContainer
 ## card beside it.
 var _hover := ""
 var _hover_card: ChampionHoverCard
-var _loadout_summary := DarkRelay.label("", 14)
+var _loadout_summary := DarkRelay.label("", DarkRelay.FS_BODY)
 var _spell_picker: SpellPicker
+## Reactor tile in the bottom bar (opens ui/reactor_panel.gd) and the open
+## panel, or null. The server keeps each seat's page (net/draft.gd).
+var _reactor_tile: Button
+var _reactor_panel: ReactorPanel = null
+## Voyager whose remembered page we last sent (so a new pick sends its own).
+var _reactor_sent_for := ""
 ## The broadcast draft board laid over the lobby for spectators during a
 ## draft (ui/broadcast_draft.gd). The spectate_broadcast key (B) switches it
 ## off and on; it starts on, except for referees, who need the lobby buttons.
@@ -180,6 +185,9 @@ func _fit_window() -> void:
 	scale = Vector2(k, k)
 	position = Vector2.ZERO
 	size = win / k
+	if _reactor_panel != null:
+		_reactor_panel.position = Vector2.ZERO
+		_reactor_panel.size = size
 
 
 func _process(delta: float) -> void:
@@ -205,7 +213,7 @@ func _process(delta: float) -> void:
 ## Mouse wheel over a champion card steps through its passive and abilities
 ## (instead of scrolling the grid).
 func _input(event: InputEvent) -> void:
-	if _hover == "" or not (event is InputEventMouseButton and event.pressed):
+	if _reactor_panel != null or _hover == "" or not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		_hover_card.cycle(1)
@@ -220,7 +228,8 @@ func _input(event: InputEvent) -> void:
 func _update_hover() -> void:
 	var at := ""
 	var mouse := get_viewport().get_mouse_position()
-	var board_up := _broadcast != null and _broadcast.visible
+	# The Reactor editor covers the grid: no hover card over it.
+	var board_up := (_broadcast != null and _broadcast.visible) or _reactor_panel != null
 	if not board_up and _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
 		for path in _cards:
 			var card: PanelContainer = _cards[path]
@@ -238,6 +247,8 @@ func _update_hover() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _reactor_panel != null:
+		return
 	if net != null and net.spectating and _phase() == DedicatedServer.PHASE_DRAFT \
 			and not (get_viewport().gui_get_focus_owner() is LineEdit) \
 			and Keybinds.pressed(event, "spectate_broadcast") and BroadcastDraft.can_show(net.draft_state):
@@ -305,7 +316,7 @@ func _build() -> void:
 	_turn_banner.name = "TurnBanner"
 	_turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_turn_banner.visible = false
-	_turn_label = DarkRelay.label("", 15)
+	_turn_label = DarkRelay.label("", DarkRelay.FS_BODY)
 	_turn_label.name = "TurnLabel"
 	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_turn_banner.add_child(_turn_label)
@@ -317,7 +328,7 @@ func _build() -> void:
 	_reserve_line = _rich_line(13)
 	_reserve_line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	banner_box.add_child(_reserve_line)
-	_watchers = DarkRelay.label("", 13)
+	_watchers = DarkRelay.label("", DarkRelay.FS_SMALL)
 	_watchers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_watchers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_watchers.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
@@ -328,7 +339,7 @@ func _build() -> void:
 	_settings_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_settings_row.add_theme_constant_override("separation", 10)
 	col.add_child(_settings_row)
-	_settings_row.add_child(DarkRelay.label("Map", 14, VoyagerSelectLayout.DIM))
+	_settings_row.add_child(DarkRelay.label("Map", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	_map_pick = _dropdown(190.0)
 	for id in MatchSetup.MAPS:
 		_map_pick.add_item(MatchSetup.map_title(id))
@@ -340,11 +351,11 @@ func _build() -> void:
 	_next_map_btn.text = "Next Map  (M)"
 	_next_map_btn.focus_mode = Control.FOCUS_NONE
 	VoyagerSelectLayout.style_button(_next_map_btn, false)
-	_next_map_btn.add_theme_font_size_override("font_size", 13)
+	_next_map_btn.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_next_map_btn.custom_minimum_size.y = 32
 	_next_map_btn.pressed.connect(_cycle_map)
 	_settings_row.add_child(_next_map_btn)
-	_settings_row.add_child(DarkRelay.label("   Team Size", 14, VoyagerSelectLayout.DIM))
+	_settings_row.add_child(DarkRelay.label("   Team Size", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	_size_pick = _dropdown(90.0)
 	for n in range(1, DedicatedServer.MAX_TEAM_SIZE + 1):
 		_size_pick.add_item("%dv%d" % [n, n])
@@ -359,8 +370,8 @@ func _build() -> void:
 	_bans.bbcode_enabled = true
 	_bans.fit_content = true
 	_bans.scroll_active = false
-	_bans.add_theme_font_size_override("normal_font_size", 14)
-	_bans.add_theme_font_size_override("bold_font_size", 14)
+	_bans.add_theme_font_size_override("normal_font_size", DarkRelay.FS_BODY)
+	_bans.add_theme_font_size_override("bold_font_size", DarkRelay.FS_BODY)
 	_bans.add_theme_color_override("default_color", VoyagerSelectLayout.SOFT)
 	col.add_child(_bans)
 
@@ -420,17 +431,29 @@ func _build() -> void:
 	_spell_picker.button_width = 140.0
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_spell_picker.changed.connect(func(ids: Array) -> void: net.send_spells(ids))
-	var spells_label := DarkRelay.label("Spells", 14, VoyagerSelectLayout.DIM)
+	var spells_label := DarkRelay.label("Spells", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
 	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_spell_picker.visibility_changed.connect(func(): spells_label.visible = _spell_picker.visible)
 	buttons.add_child(spells_label)
 	buttons.add_child(_spell_picker)
+	_reactor_tile = Button.new()
+	_reactor_tile.name = "ReactorTile"
+	_reactor_tile.focus_mode = Control.FOCUS_NONE
+	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_reactor_tile.custom_minimum_size = Vector2(190, 0)
+	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_reactor_tile.clip_text = true
+	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	_reactor_tile.add_theme_constant_override("icon_max_width", 28)
+	_reactor_tile.pressed.connect(_open_reactor)
+	_spell_picker.visibility_changed.connect(func(): _reactor_tile.visible = _spell_picker.visible)
+	buttons.add_child(_reactor_tile)
 	_loadout_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loadout_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loadout_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_loadout_summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_loadout_summary.add_theme_font_size_override("font_size", 13)
-	_loadout_summary.add_theme_color_override("font_color", Color("FFD54F"))
+	_loadout_summary.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	_loadout_summary.add_theme_color_override("font_color", DarkRelay.GOLD)
 	buttons.add_child(_loadout_summary)
 	var filler := Control.new()
 	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -465,14 +488,15 @@ func _dropdown(width: float) -> OptionButton:
 	o.custom_minimum_size = Vector2(width, 32)
 	o.focus_mode = Control.FOCUS_NONE
 	o.clip_text = true
-	o.add_theme_font_size_override("font_size", 13)
+	o.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = VoyagerSelectLayout.SEAT
 		sb.draw_center = state != "focus"
 		sb.border_color = VoyagerSelectLayout.TITLE if state == "hover" else VoyagerSelectLayout.BORDER
 		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(5)
+		sb.set_corner_radius_all(DarkRelay.R_CTL)
+		sb.corner_detail = 1
 		sb.content_margin_left = 10
 		sb.content_margin_right = 8
 		o.add_theme_stylebox_override(state, sb)
@@ -496,21 +520,21 @@ func _build_waiting(mid: VBoxContainer) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	panel.add_child(col)
-	var head := DarkRelay.label("Waiting For The Draft", 24, VoyagerSelectLayout.TITLE)
+	var head := DarkRelay.title_label("Waiting For The Draft", 24, VoyagerSelectLayout.TITLE)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(head)
-	_waiting_count = DarkRelay.label("", 40, VoyagerSelectLayout.TEXT)
+	_waiting_count = DarkRelay.title_label("", 40, VoyagerSelectLayout.TEXT)
 	_waiting_count.name = "ReadyCount"
 	_waiting_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_waiting_count)
-	_waiting_mode = DarkRelay.label("", 15, VoyagerSelectLayout.SOFT)
+	_waiting_mode = DarkRelay.label("", DarkRelay.FS_BODY, VoyagerSelectLayout.SOFT)
 	_waiting_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_waiting_mode)
 	var line := ColorRect.new()
 	line.color = VoyagerSelectLayout.BORDER
 	line.custom_minimum_size = Vector2(0, 1)
 	col.add_child(line)
-	_waiting_hint = DarkRelay.label("", 14, VoyagerSelectLayout.DIM)
+	_waiting_hint = DarkRelay.label("", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
 	_waiting_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_waiting_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_waiting_hint)
@@ -551,7 +575,7 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_comp_row.alignment = FlowContainer.ALIGNMENT_CENTER
 	_comp_row.add_theme_constant_override("separation", 10)
 	col.add_child(_comp_row)
-	_comp_row.add_child(DarkRelay.label("Draft", 14, VoyagerSelectLayout.DIM))
+	_comp_row.add_child(DarkRelay.label("Draft", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	_draft_pick = _dropdown(140.0)
 	_draft_pick.add_item("Standard")
 	_draft_pick.set_item_metadata(0, Competition.FORMAT_STANDARD)
@@ -565,7 +589,7 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_draft_pick.item_selected.connect(func(i: int) -> void:
 		net.send_lobby_rules({"draft": _draft_pick.get_item_metadata(i)}))
 	_comp_row.add_child(_draft_pick)
-	_comp_row.add_child(DarkRelay.label("  Series", 14, VoyagerSelectLayout.DIM))
+	_comp_row.add_child(DarkRelay.label("  Series", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	_series_pick = _dropdown(80.0)
 	for n in Competition.SERIES_LENGTHS:
 		_series_pick.add_item("Bo%d" % n)
@@ -573,11 +597,11 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_series_pick.item_selected.connect(func(i: int) -> void:
 		net.send_lobby_rules({"series": _series_pick.get_item_metadata(i)}))
 	_comp_row.add_child(_series_pick)
-	_comp_row.add_child(DarkRelay.label("  Team names", 14, VoyagerSelectLayout.DIM))
+	_comp_row.add_child(DarkRelay.label("  Team names", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for t in 3:
 		var e := LineEdit.new()
 		e.custom_minimum_size = Vector2(130, 32)
-		e.add_theme_font_size_override("font_size", 13)
+		e.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		e.max_length = Competition.MAX_NAME_LENGTH
 		e.placeholder_text = Game.TEAM_NAMES[t]
 		e.tooltip_text = "Name for the %s team (Enter to set)" % Game.TEAM_NAMES[t].to_lower()
@@ -590,7 +614,7 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_reset_series_btn.text = "Reset Series"
 	_reset_series_btn.focus_mode = Control.FOCUS_NONE
 	VoyagerSelectLayout.style_button(_reset_series_btn, false)
-	_reset_series_btn.add_theme_font_size_override("font_size", 13)
+	_reset_series_btn.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_reset_series_btn.custom_minimum_size.y = 32
 	_reset_series_btn.pressed.connect(func() -> void: net.send_series_reset())
 	_comp_row.add_child(_reset_series_btn)
@@ -600,7 +624,8 @@ func _build_comp_row(col: VBoxContainer) -> void:
 		box.bg_color = VoyagerSelectLayout.SEAT
 		box.border_color = VoyagerSelectLayout.BORDER
 		box.set_border_width_all(1)
-		box.set_corner_radius_all(6)
+		box.set_corner_radius_all(DarkRelay.R_CTL)
+		box.corner_detail = 1
 		box.content_margin_left = 10
 		box.content_margin_right = 8
 		e.add_theme_stylebox_override("normal", box)
@@ -719,8 +744,8 @@ func _team_box(team: int) -> Dictionary:
 	jam.add_theme_constant_override("separation", 2)
 	jam.hide()
 	jam.add_child(HSeparator.new())
-	jam.add_child(DarkRelay.label("", 13, VoyagerSelectLayout.DIM))
-	jam.add_child(DarkRelay.label("", 15, VoyagerSelectLayout.TEXT))
+	jam.add_child(DarkRelay.label("", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM))
+	jam.add_child(DarkRelay.label("", DarkRelay.FS_BODY, VoyagerSelectLayout.TEXT))
 	box.box.add_child(jam)
 	box["jammer"] = jam
 	return box
@@ -977,6 +1002,13 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 		net.send_seat(team, seat)
 
 
+func _close_reactor() -> void:
+	if is_instance_valid(_reactor_panel):
+		_reactor_panel.hide()
+		_reactor_panel.queue_free()
+	_reactor_panel = null
+
+
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
 	# The Jammer pick has its own clock (it can outlast the final phase's).
@@ -984,6 +1016,7 @@ func _on_draft(state: Dictionary) -> void:
 	_reserve_left = state.get("reserve", []).duplicate()
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
+		_close_reactor()
 		# A Voyager chosen to ban must not carry over as the pick choice.
 		if _last_draft_phase == "ban":
 			_selected = ""
@@ -1071,6 +1104,10 @@ func _refresh() -> void:
 	var phase := _phase()
 	var l := net.lobby
 	var drafting := phase == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
+	if not drafting:
+		_reactor_sent_for = ""
+		_last_draft_phase = ""
+		_close_reactor()
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
 	_title.text = ("Voyager Select  ·  %s  ·  %s" if drafting else "Lobby  ·  %s  ·  %s") % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
@@ -1465,6 +1502,55 @@ func _draw_spells() -> void:
 	var d = _by_path.get(path)
 	_spell_picker.set_class(d.champion_class if d != null else "")
 	_spell_picker.show_ids(seat.get("spells", []))
+	_draw_reactor(seat, d, path)
+
+
+## The Reactor tile shows our seat's page as the server has it. When our
+## Voyager changes, send the page we last used on it (Recommended needs no
+## message: the server's default).
+func _draw_reactor(seat: Dictionary, d, path: String) -> void:
+	if _reactor_tile == null:
+		return
+	var page = seat.get("reactor_page", {})
+	if not (page is Dictionary) or page.is_empty():
+		page = ReactorPage.recommended(d.champion_class if d != null else "")
+	if d != null and path != _reactor_sent_for:
+		_reactor_sent_for = path
+		var pages := PlayerProfile.reactor_pages()
+		var s := PlayerProfile.reactor_page_for(ReactorPanel.voyager_id(d))
+		if s >= 0 and s < pages.size() and ReactorPage.problem(pages[s].get("page", {}), d) == "":
+			_net_call("send_reactor_page", ReactorPage.normalized(pages[s].page))
+		else:
+			# Recommended for this Voyager: the server's default ({}).
+			_net_call("send_reactor_page", {})
+	var m := ReactorPage.rules().find(String(page.get("module", "")))
+	_reactor_tile.icon = AbilityIcons.reactor(m) if m != null else null
+	var trees := PackedStringArray()
+	for t in ReactorPageRules.TREES:
+		trees.append(str(ReactorPage.tree_points(page, t)))
+	_reactor_tile.text = "Reactor  ·  %s" % "/".join(trees)
+	_reactor_tile.tooltip_text = "Reactor: %s\nClick to edit your page." % ReactorPage.summary(page)
+
+
+func _open_reactor() -> void:
+	if _reactor_panel != null:
+		return
+	var st := net.draft_state
+	var t: int = net.lobby.get("team", -1)
+	var s: int = net.lobby.get("seat", -1)
+	if t < 0 or s < 0 or t >= st.get("teams", []).size() or s >= st.teams[t].size():
+		return
+	var seat: Dictionary = st.teams[t][s]
+	var path: String = seat.pick if seat.pick != "" else (seat.hover if seat.hover != "" else _selected)
+	var panel := ReactorPanel.new()
+	panel.name = "ReactorPanel"
+	panel.voyager = _by_path.get(path)
+	panel.changed.connect(func(page: Dictionary, slot: int) -> void: _net_call("send_reactor_page", {} if slot < 0 else page))
+	panel.done.connect(func(_p: Dictionary, _s: int) -> void: _reactor_panel = null)
+	_reactor_panel = panel
+	add_child(panel)
+	panel.position = Vector2.ZERO
+	panel.size = size
 
 
 ## The server assigns the standard relic loadout online. Show it alongside confirmed team bonds.

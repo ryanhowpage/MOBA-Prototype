@@ -336,8 +336,10 @@ func _after_ram(t, dealt: float, is_attack: bool, ability: AbilityData = null) -
 	if is_attack and not t.is_structure:
 		Relics.on_attack(o, t)
 		Relics.on_attack_landed(o, t, dealt)
+		ReactorPage.on_attack_landed(o, t, dealt)
 	elif not is_attack:
 		Relics.on_ability_hit(o, t, ability, dealt)
+		ReactorPage.on_ability_hit(o, t, ability, dealt)
 	if not t.alive or t.team == team:
 		return
 	if frenzy_time > 0.0 and frenzy_ability != null and not t.is_structure:

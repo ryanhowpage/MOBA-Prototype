@@ -23,7 +23,13 @@ static func bar_size() -> Vector2:
 	return BAR_SIZE_3 if Game.team_count > 2 else BAR_SIZE
 
 
+var _panel: StyleBoxFlat
+
+
 func _ready() -> void:
+	_panel = DarkRelay.panel_style(DarkRelay.HULL_EDGE, 1, DarkRelay.R_PANEL)
+	_panel.corner_radius_top_left = 0
+	_panel.corner_radius_top_right = 0
 	custom_minimum_size = bar_size()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -32,19 +38,25 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _clock_text() -> String:
+	if is_instance_valid(Game.practice):
+		return Game.practice.clock_text()
+	var t := int(Game.match_time)
+	return "%02d:%02d" % [floori(t / 60.0), t % 60]
+
+
 func _draw() -> void:
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.55), 1, 12)
-	box.corner_radius_top_left = 0
-	box.corner_radius_top_right = 0
-	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var kills := [0, 0, 0]
 	var towers := [0, 0, 0]
+	var gold := [0, 0, 0]
 	for u in Game.units:
 		if not is_instance_valid(u):
 			continue
 		if u.is_champion:
 			kills[u.team] += u.kills
+			gold[u.team] += Scoreboard.net_worth(u)
 		elif u is Tower and not u.is_recaptured:
 			towers[u.team] += 1
 	# Destroyed towers are freed, so remember the most each team has had.
@@ -52,15 +64,16 @@ func _draw() -> void:
 		_tower_peak[team] = maxi(_tower_peak[team], towers[team])
 	_draw_team_names(font)
 	if Game.team_count > 2:
-		_draw_three(font, kills, towers)
+		_draw_three(font, kills, towers, gold)
 		return
 
-	var t := int(Game.match_time)
-	var clock := "%02d:%02d" % [floori(t / 60.0), t % 60]
+	var clock := _clock_text()
 	var cx := size.x / 2.0
-	_outlined(font, Vector2(cx - 60, 30), clock, 24, Color(1, 1, 1), 120, HORIZONTAL_ALIGNMENT_CENTER)
-	_outlined(font, Vector2(14, 32), str(kills[0]), 28, COL_BLUE.lightened(0.2), 70, HORIZONTAL_ALIGNMENT_LEFT)
-	_outlined(font, Vector2(size.x - 84, 32), str(kills[1]), 28, COL_RED.lightened(0.2), 70, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Clock and kill counts in the display font (design system: glance numbers).
+	var dfont := DarkRelay.display_font(true)
+	_outlined(dfont, Vector2(cx - 60, 30), clock, 26, Color(1, 1, 1), 120, HORIZONTAL_ALIGNMENT_CENTER)
+	_outlined(dfont, Vector2(14, 33), str(kills[0]), 30, COL_BLUE.lightened(0.2), 70, HORIZONTAL_ALIGNMENT_LEFT)
+	_outlined(dfont, Vector2(size.x - 84, 33), str(kills[1]), 30, COL_RED.lightened(0.2), 70, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	# Tower pips: filled while standing, hollow once destroyed. Smaller when
 	# there are many (the 5v5 map has 11 per team).
@@ -75,15 +88,15 @@ func _draw() -> void:
 			if i < towers[team]:
 				draw_rect(r, col)
 			draw_rect(r, col, false, 1.0)
-	_draw_gold_lead(font, cx)
+	_draw_gold_lead(font, cx, gold)
 
 
 ## "+1.2k gold" in the leading team's color, with an arrow toward their side,
 ## or "gold even" when the totals are close.
-func _draw_gold_lead(font: Font, cx: float) -> void:
-	var lead := Scoreboard.team_gold(Game.TEAM_BLUE) - Scoreboard.team_gold(Game.TEAM_RED)
+func _draw_gold_lead(font: Font, cx: float, gold: Array) -> void:
+	var lead := int(gold[Game.TEAM_BLUE]) - int(gold[Game.TEAM_RED])
 	if absi(lead) < Scoreboard.EVEN_GOLD:
-		_outlined(font, Vector2(cx - 60, 51), "gold even", 12, Color(0.75, 0.77, 0.82), 120, HORIZONTAL_ALIGNMENT_CENTER)
+		_outlined(font, Vector2(cx - 60, 51), "gold even", 12, DarkRelay.TEXT_2, 120, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var blue_leads := lead > 0
 	var col := (COL_BLUE if blue_leads else COL_RED).lightened(0.3)
@@ -100,14 +113,10 @@ func _draw_gold_lead(font: Font, cx: float) -> void:
 ## 3v3v3 layout: clock and the gold lead ("Green +1.2k gold", over the
 ## next-richest team) on the top row, then one column per team with its kill
 ## count and tower pips: blue left, green middle, red right.
-func _draw_three(font: Font, kills: Array, towers: Array) -> void:
-	var t := int(Game.match_time)
-	var clock := "%02d:%02d" % [floori(t / 60.0), t % 60]
+func _draw_three(font: Font, kills: Array, towers: Array, gold: Array) -> void:
+	var clock := _clock_text()
 	var cx := size.x / 2.0
-	_outlined(font, Vector2(cx - 60, 24), clock, 20, Color(1, 1, 1), 120, HORIZONTAL_ALIGNMENT_CENTER)
-	var gold := [0, 0, 0]
-	for team in Game.teams():
-		gold[team] = Scoreboard.team_gold(team)
+	_outlined(DarkRelay.display_font(true), Vector2(cx - 60, 24), clock, 22, Color(1, 1, 1), 120, HORIZONTAL_ALIGNMENT_CENTER)
 	var lead := Scoreboard.gold_leader(gold)
 	if lead[0] < 0:
 		_outlined(font, Vector2(14, 22), "gold even", 12, Color(0.75, 0.77, 0.82), 140, HORIZONTAL_ALIGNMENT_LEFT)

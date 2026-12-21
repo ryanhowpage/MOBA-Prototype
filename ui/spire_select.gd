@@ -21,7 +21,7 @@ func _ready() -> void:
 	# Spacers center the pool in the column and push the detail strip down.
 	add_child(_spacer())
 	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_heading.add_theme_font_size_override("font_size", 14)
+	_heading.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_heading.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
 	add_child(_heading)
 	_choices.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -91,7 +91,8 @@ func _pool_card(voyager: ChampionData, picked: bool) -> Button:
 		sb.draw_center = state != "focus"
 		sb.border_color = VoyagerSelectLayout.GOLD if state in ["hover", "pressed", "hover_pressed"] else ring
 		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
+		sb.set_corner_radius_all(DarkRelay.R_CTL)
+		sb.corner_detail = 1
 		button.add_theme_stylebox_override(state, sb)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
@@ -119,7 +120,7 @@ func _pool_card(voyager: ChampionData, picked: bool) -> Button:
 	text.add_theme_constant_override("separation", 0)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.add_child(text)
-	var name_label := DarkRelay.label(voyager.display_name, 18, VoyagerSelectLayout.TEXT)
+	var name_label := DarkRelay.label(voyager.display_name, DarkRelay.FS_SUB, VoyagerSelectLayout.TEXT)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(name_label)
 	var tag := DarkRelay.label("%s · %s" % [voyager.champion_class, voyager.attack_style()], 12, VoyagerSelectLayout.DIM)

@@ -73,9 +73,14 @@ func _voyager(d: ChampionData, id: String) -> void:
 	_events.clear()
 	p.order_attack(enemy)
 	await _wait(2.0)
-	_check(_heard.has("champions/%s_attack" % id), "%s's basic attack plays its own sound" % d.display_name)
+	# Its attack-look sound (tools/sfx_gen/moments.py), or its older own
+	# sound for Voyagers whose attacks switch with a form or gun.
+	var own_attack := Audio.voyager_attack_sound(p)
+	if own_attack == "":
+		own_attack = "champions/%s_attack" % id
+	_check(_heard.has(own_attack), "%s's basic attack plays its own sound (%s)" % [d.display_name, own_attack])
 	_check("attack" in FxDirector.SOUND_KINDS, "the server sends Voyager attacks to clients for their sound")
-	var attack_sounds := ["champions/%s_attack" % id]
+	var attack_sounds := [own_attack]
 	if id == "strafe":
 		attack_sounds.append_array(["champions/strafe_attack_left", "champions/strafe_attack_both"])
 	_check(await _online_plays("attack", attack_sounds), "online, %s's basic attack plays its own sound" % d.display_name)
@@ -96,6 +101,8 @@ func _voyager(d: ChampionData, id: String) -> void:
 		p.cooldowns[k] = 0.0
 		p.mana = p.max_mana
 		var a: AbilityData = p.abilities[k]
+		if a.kind == "lug_wrench":
+			_put(enemy, at + Vector3.RIGHT * 1.5)
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
 		_heard.clear()
 		_events.clear()
@@ -111,6 +118,21 @@ func _voyager(d: ChampionData, id: String) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		var stow_minion: Minion = null
+		if a.kind in ["gut_hook", "jump_ship"]:
+			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			_put(enemy, at + Vector3(1.6, 0, 0))
+			aim = enemy.global_position
+			await _wait(0.3)
+		if a.kind == "stow":
+			# Stow rides a lane minion: give her one to dive into.
+			stow_minion = Minion.new()
+			stow_minion.configure("melee", p.team)
+			stow_minion.acquire_range = 0.0
+			p.get_parent().add_child(stow_minion)
+			stow_minion.global_position = at + Vector3(-1.5, 0, 0)
+			stow_minion.set_process(false)
+			aim = stow_minion.global_position
 		if a.kind == "drawbar":
 			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
@@ -118,6 +140,9 @@ func _voyager(d: ChampionData, id: String) -> void:
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
 			p.release_charge(aim)
 		await _frames(3)
+		if stow_minion != null:
+			StowawayKit.leave(p, false)
+			stow_minion.queue_free()
 		if a.kind == "phase_change":
 			await _wait(a.delay + 0.1)
 		var want := "champions/%s_%s" % [id, Audio.form_slot(p, k.to_lower())]

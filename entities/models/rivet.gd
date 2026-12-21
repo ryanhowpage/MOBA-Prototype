@@ -18,7 +18,19 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.85, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.62, "torso_h": 0.58, "torso_d": 0.36, "head_r": 0.14, "arm_w": 0.16, "arm_len": 0.56})
+	livery(["shoulders", "shins"])
 	stride = 0.45
+	# Motion: a big, slow dockworker's breath and a swaggering, rolling walk,
+	# head nodding with each step; now and then he nods to himself and the
+	# driver's piston light pulses. Swings lean in and follow through long;
+	# every spell he throws his weight into.
+	motion_style({
+		"breath_rate": 1.9, "breath": 1.4, "sway_rate": 0.9, "sway": 1.4,
+		"fidget": "nod", "fidget_every": 6.5, "fidget_len": 1.6, "bounce": 0.5,
+		"hip_roll": 0.6, "swagger": 1.5, "nod": 0.4, "tilt": 0.3, "atk_lean": 0.8,
+		"atk_twist": 0.5, "atk_follow": 3.2, "cast_snap": 2.1, "cast_accent": "lean",
+		"cast_amp": 1.1,
+	})
 	head.position += Vector3(0, -0.03, 0.04)
 	# Big forearms.
 	for hand in [hand_l, hand_r]:
@@ -48,6 +60,8 @@ func _pose(_delta: float) -> void:
 	_driver.position = Vector3(0, -0.08, 0)
 	torso.rotation.x += attack_kick * 0.12
 	var piston := 1.2 + windup_blend * 2.5
+	# The piston light pulses with each nod of his idle flourish.
+	piston += 2.0 * maxf(0.0, sin(TAU * 2.0 * flourish_t())) * flourish()
 	# Idle: every 5.5 s he bounces the driver on his shoulder and pushes the
 	# hard hat back with his free hand.
 	var still := idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0))

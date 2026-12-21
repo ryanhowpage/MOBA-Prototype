@@ -29,14 +29,21 @@ var _window: MeshInstance3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
-	var frame := DarkRelay.hull_mat(Color(0.3, 0.3, 0.32))
-	frame.roughness = 0.7
-	frame.metallic = 0.4
-	DarkRelay.add_rim(frame, team_color, 0.04, 2.0)
-	mat_hull = frame
+	var frame := mat_hull
 	humanoid({"hip": 0.85, "hip_w": 0.2, "leg_w": 0.24, "torso_w": 0.74, "torso_h": 0.62, "torso_d": 0.5, "head_r": 0.0, "arm_w": 0.18, "arm_len": 0.62})
+	livery(["shoulders", "shins"])
 	stride = 0.38
 	arm_swing = 0.18
+	# Motion: a machine, so barely any breath; big stomping steps that rock
+	# the cockpit side to side, which stays level against them; idle, it
+	# rocks on its feet. The bolt gun kicks it back; every spell hops it.
+	motion_style({
+		"breath_rate": 1.0, "breath": 0.4, "sway_rate": 0.55, "sway": 0.4,
+		"fidget": "rock", "fidget_every": 12.0, "fidget_len": 2.0, "bounce": 0.7,
+		"swagger": 0.3, "nod": -0.8, "tilt": 0.8, "atk_lean": 0.2, "atk_twist": 0.2,
+		"atk_recoil": 0.6, "atk_follow": 3.0, "cast_snap": 1.8, "cast_accent": "hop",
+		"cast_amp": 0.6,
+	})
 	var yellow := DarkRelay.hull_mat(Color(0.95, 0.78, 0.2))
 	yellow.roughness = 0.6
 	# Hazard stripes across the gantry beams.
@@ -150,6 +157,10 @@ func _pose(delta: float) -> void:
 				spool_spin = 30.0 * w
 				glare += 3.0 * crash * w
 		_plant_feet()
+	# Rocking on its feet, the cockpit light pulses with each rock.
+	var f := flourish()
+	if f > 0.0:
+		glare += 0.9 * maxf(0.0, sin(TAU * 2.0 * flourish_t())) * f
 	for sp in _spools:
 		sp.rotation.x += delta * spool_spin
 	_cockpit_mat.emission_energy_multiplier = 1.6 + glare

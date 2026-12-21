@@ -28,10 +28,22 @@ const YOKE_REST := Vector3(0, 0.74, -0.16)
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
-	humanoid({"hip": 0.98, "hip_w": 0.13, "leg_w": 0.14, "torso_w": 0.46, "torso_h": 0.54, "torso_d": 0.27, "head_r": 0.15, "arm_w": 0.11})
+	humanoid({"hip": 0.98, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.48, "torso_h": 0.54, "torso_d": 0.28, "head_r": 0.15, "arm_w": 0.13})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "shoulders", "shins"])
 	lean = 0.24
-	var dark := DarkRelay.hull_mat(Color(0.03, 0.04, 0.1))
-	DarkRelay.add_rim(dark, team_color, 0.06, 3.0)
+	# Motion: a fencer in perfect balance: even breaths, a level gait low
+	# in the knees, shoulders square to the hips; at rest he shifts his
+	# weight from one hip to the other and the yoke tips after it. The blades
+	# whip through fast; every spell coils and unwinds him through the hips.
+	motion_style({
+		"breath_rate": 2.0, "breath": 1.0, "sway_rate": 1.0, "sway": 1.0,
+		"fidget": "shift", "fidget_every": 7.5, "fidget_len": 2.0,
+		"bounce": 0.25, "hip_roll": 0.4, "swagger": 1.0, "nod": -0.2, "crouch": 0.3,
+		"atk_lean": 0.4, "atk_twist": 0.9, "atk_follow": 5.5,
+		"cast_snap": 3.2, "cast_accent": "twist",
+	})
+	var dark := paint2()
 	_bright = DarkRelay.glow_mat(tint.lerp(Color.WHITE, 0.5), 2.6)
 	_dark_glow = DarkRelay.glow_mat(Color("2A2F55"), 1.6)
 	# Half-light, half-dark mask.
@@ -51,11 +63,23 @@ func _build() -> void:
 	_blade_r = pivot(Vector3.ZERO, hand_r)
 	part(box(0.04, 0.9, 0.09), _bright, Vector3(0, -0.02, 0.5), Vector3(90, 0, 0), Vector3.ONE, _blade_r)
 	part(box(0.16, 0.04, 0.04), mat_trim, Vector3(0, -0.02, 0.06), Vector3.ZERO, Vector3.ONE, _blade_r)
+	_sword_fittings(_blade_r, _bright)
 	_blade_l = pivot(Vector3.ZERO, hand_l)
 	part(box(0.04, 0.9, 0.09), dark, Vector3(0, -0.02, 0.5), Vector3(90, 0, 0), Vector3.ONE, _blade_l)
 	part(box(0.03, 0.8, 0.02), _dark_glow, Vector3(0, -0.02, 0.5), Vector3(90, 0, 0), Vector3.ONE, _blade_l)
 	part(box(0.16, 0.04, 0.04), mat_trim, Vector3(0, -0.02, 0.06), Vector3.ZERO, Vector3.ONE, _blade_l)
+	_sword_fittings(_blade_l, dark)
 
+
+
+## Point, grip, pommel and guard tips for a blade built along the pivot's +Z.
+func _sword_fittings(b: Node3D, blade: Material) -> void:
+	part(prism(0.09, 0.18, 0.04), blade, Vector3(0, -0.02, 1.04), Vector3(0, 90, 90), Vector3.ONE, b)
+	part(box(0.046, 0.6, 0.02), mat_trim, Vector3(0, -0.02, 0.42), Vector3(90, 0, 0), Vector3.ONE, b)
+	part(cyl(0.028, 0.028, 0.16, 8), mat_trim, Vector3(0, -0.02, -0.03), Vector3(90, 0, 0), Vector3.ONE, b)
+	part(sphere(0.045, 8), mat_team, Vector3(0, -0.02, -0.12), Vector3.ZERO, Vector3.ONE, b)
+	for s in [-1.0, 1.0]:
+		part(box(0.04, 0.04, 0.08), mat_trim, Vector3(0.09 * s, -0.02, 0.09), Vector3(0, -25 * s, 0), Vector3.ONE, b)
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
@@ -68,6 +92,8 @@ func _pose(_delta: float) -> void:
 	# strongest), sways at rest and kicks with each swing.
 	_yoke.position = YOKE_REST
 	_yoke.rotation = Vector3(0.0, 0.0, (1.0 - share) * 0.35 + sin(time * 1.1) * 0.08 + attack_kick * 0.3)
+	# Weight shift at rest: the yoke tips after the hip, then settles level.
+	_yoke.rotation.z += 0.16 * ease01(_flourish() * 2.0)
 	_blade_r.rotation = Vector3.ZERO
 	_blade_l.rotation = Vector3.ZERO
 	# Basic attack: alternate blades, bright on the wind-up, dark on the follow-through.
@@ -165,3 +191,14 @@ func _death_extra(d: float) -> void:
 	var tip := ease01((d - 0.05) / 0.5)
 	_yoke.rotation.z = lerpf(_yoke.rotation.z, 1.1, tip)
 	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, -0.05 * tip)
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm
