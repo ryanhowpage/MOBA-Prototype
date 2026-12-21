@@ -16,7 +16,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="Ryan's Relay"
 config/name.dev="Ryan's Relay BETA"
-config/version="0.16"
+config/version="0.17"
 config/description="Positionless 5v5 MOBA prototype: offline testing with bots, and online matches on a dedicated server."
 run/main_scene="res://menu.tscn"
 config/icon="res://icon.png"
