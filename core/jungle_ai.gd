@@ -739,7 +739,7 @@ func _try_gank(hp_ratio: float) -> bool:
 		var ratio: float = e.hp / e.max_hp
 		var foes := 0
 		for o in _visible_enemies():
-			if o.is_champion and Game.flat_dist(o.global_position, e.global_position) <= 10.0:
+			if o.is_champion and o.team == e.team and Game.flat_dist(o.global_position, e.global_position) <= 10.0:
 				foes += 1
 		var allies_there := _allies_near(e.global_position, 10.0) - (1 if d > 10.0 else 0)
 		# Worth it if an ally is already on them, or they are hurt and it

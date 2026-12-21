@@ -1328,16 +1328,18 @@ func _enemy_champions_within(r: float) -> int:
 
 
 func _numbers_advantage() -> int:
-	var n := 0
+	var allies := 0
+	var foes := {}
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.is_champion) or u == champ:
 			continue
-		if u.team == champ.team and Game.flat_dist(u.global_position, champ.global_position) <= 10.0:
-			n += 1
-		elif u.team != champ.team and u != enemy and _enemy_valid() and Game.can_see(champ.team, u) \
+		if u.team == champ.team:
+			if Game.flat_dist(u.global_position, champ.global_position) <= 10.0:
+				allies += 1
+		elif u != enemy and _enemy_valid() and Game.can_see(champ.team, u) \
 				and Game.flat_dist(u.global_position, enemy.global_position) <= 10.0:
-			n -= 1
-	return n
+			foes[u.team] = int(foes.get(u.team, 0)) + 1
+	return allies - (foes.values().max() if not foes.is_empty() else 0)
 
 
 ## Nearest living allied champion other than itself, within `max_dist`.
@@ -4961,13 +4963,16 @@ func _ally_in_trouble_anywhere(min_dist: float, hp_frac := 0.5):
 ## Lagrange: allied Voyagers minus enemy Voyagers within 10 m of `p`, with
 ## itself counted as arriving.
 func _numbers_advantage_at(p: Vector3) -> int:
-	var n := 1
+	var allies := 1
+	var foes := {}
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion and u != champ \
-				and Game.flat_dist(u.global_position, p) <= 10.0 \
-				and (u.team == champ.team or Game.can_see(champ.team, u)):
-			n += 1 if u.team == champ.team else -1
-	return n
+				and Game.flat_dist(u.global_position, p) <= 10.0:
+			if u.team == champ.team:
+				allies += 1
+			elif Game.can_see(champ.team, u):
+				foes[u.team] = int(foes.get(u.team, 0)) + 1
+	return allies - (foes.values().max() if not foes.is_empty() else 0)
 
 
 func _threatened_ally(max_range: float):
