@@ -52,6 +52,13 @@ func _run() -> void:
 	_check(Display.vsync and Display.render_scale == 100 and Display.minimap_scale == 130, "invalid settings fall back individually")
 	Display.settings_path = original_path
 	Display.load_settings()
+	hud._shop.show()
+	hud._shop._search.grab_focus()
+	Input.action_press("scoreboard")
+	hud._process(0.0)
+	_check(hud._shop._search.has_focus() and not hud._scores.visible, "typing in shop search suppresses the scoreboard")
+	Input.action_release("scoreboard")
+	hud._shop.hide()
 	# Run checks before ending the match.
 	print("UI regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)

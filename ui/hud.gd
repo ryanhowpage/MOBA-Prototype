@@ -787,7 +787,8 @@ func _process(_delta: float) -> void:
 		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
-	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open()
+	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open() \
+			and not (get_viewport().gui_get_focus_owner() is LineEdit)
 	# The talent and stat pickers share the chat's corner: the closed log waits.
 	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:
