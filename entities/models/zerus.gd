@@ -47,6 +47,8 @@ var _burst_in := true
 var _s_roots: Array[Node3D] = []
 var _c_roots: Array[Node3D] = []
 var _coat: Node3D
+## The scarf tails hang from this at the back of his neck: turn it to stream them.
+var _scarf: Node3D
 var _burst: Node3D
 var _burst_mesh: MeshInstance3D
 var _bolt: MeshInstance3D
@@ -117,6 +119,7 @@ func _build() -> void:
 	# Burst ring for the form change, on the floor around him.
 	_burst = pivot(Vector3(0, 0.9, 0))
 	_burst_mesh = part(torus(0.5, 0.6, 28), _burst_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.4, 1), _burst)
+	_scarf = pivot(Vector3(-0.08, 0.66, -0.1), torso)
 	_burst_mesh.visible = false
 	# Haze puffs that drift round him in Shroud Form.
 	for i in HAZE_PUFFS:

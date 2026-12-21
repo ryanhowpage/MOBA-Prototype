@@ -21,6 +21,8 @@ const TAIL_SEGS := 9
 var _core: Node3D
 var _spin: Node3D
 var _tail: Node3D
+## The old tow chain frozen into his left side: turn it to swing it.
+var _tow: Node3D
 var _tail_bits: Array[Node3D] = []
 var _streamers: Array[MeshInstance3D] = []
 var _coma: MeshInstance3D
@@ -67,6 +69,7 @@ func _build() -> void:
 	part(box(0.03, 0.2, 0.04), _crack_mat, Vector3(0.3, 0.06, 0.12), Vector3(0, 70, -10), Vector3.ONE, _spin)
 	# Team-lit band round the nucleus.
 	part(torus(0.39, 0.42, 32), mat_team, Vector3(0, -0.04, 0), Vector3(8, 0, -6), Vector3(1, 0.6, 1), _spin)
+	_tow = pivot(Vector3(0.29, -0.2, 0.02), _spin)
 	# The coma: a glowing haze cone pouring back off the nucleus, under the
 	# ice tail.
 	_coma_mat = ShaderMaterial.new()
