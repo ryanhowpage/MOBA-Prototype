@@ -192,13 +192,20 @@ except FileNotFoundError:
     FIT = {}
 
 
-_lit = {}
-exec(open(os.path.join(_d, "lit_hull.py")).read(), _lit)
-exec(open(os.path.join(_d, "glyphs_v3.py")).read(), _lit)
-for _key, _body in _lit["V3"].items():
-    # Retain the existing tier and category, with coordinates in frame space.
-    GLYPHS[_key] = (*GLYPHS[_key][:2], _body)
-    NUDGE[_key] = (0, 0, 1.0)
+# Redrawn items: one glyphs_v3*.py per batch, each with its own V3 dict. Batches never share names.
+_lit = open(os.path.join(_d, "lit_hull.py")).read()
+_new = {}
+for _f in sorted(os.listdir(_d)):
+    if _f.startswith("glyphs_v3") and _f.endswith(".py"):
+        _batch = {}
+        exec(_lit + "\n" + open(os.path.join(_d, _f)).read(), _batch)
+        for _key, _body in _batch["V3"].items():
+            if _key in _new:
+                sys.exit(f"{_key} is drawn in both {_new[_key]} and {_f}")
+            _new[_key] = _f
+            # Retain the existing tier and category, with coordinates in frame space.
+            GLYPHS[_key] = (*GLYPHS[_key][:2], _body)
+            NUDGE[_key] = (0, 0, 1.0)
 
 
 def svg(k):
