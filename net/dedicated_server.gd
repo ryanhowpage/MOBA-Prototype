@@ -2177,6 +2177,11 @@ func _on_team_eliminated(team: int, _by_team: int) -> void:
 	_eliminated_at[team] = Game.match_time
 
 
+func _drafted_setup() -> Dictionary:
+	# Keep the draft's choices intact for a referee remake.
+	return {"jammer_spot": _match_jammers.duplicate()}
+
+
 func _begin_drafted_match() -> void:
 	_eliminated_at.clear()
 	_structure_damage = [{}, {}, {}]
@@ -2192,8 +2197,7 @@ func _begin_drafted_match() -> void:
 	phase = PHASE_MATCH
 	_broadcast_lobby()
 	var built_at := Time.get_ticks_msec()
-	Game.picked_match_setup = {"jammer_spot": _match_jammers.duplicate()}
-	_match_jammers.clear()
+	Game.picked_match_setup = _drafted_setup()
 	_load_left = draft_rules.load_timeout if _human_count() > 0 else -1.0
 	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map(), _match_reactor_pages)
 	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))

@@ -24,6 +24,7 @@ func _ready() -> void:
 	_pool = ChampionSelect.find_champions()
 	_test_disconnect_resume()
 	_test_abandoned_tournament()
+	_test_jammer_remake()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -395,4 +396,13 @@ func _test_abandoned_tournament() -> void:
 	server._spectators.clear()
 	server._peers[12] = {}
 	_check(not server._abandoned_tournament(end), "A player keeps the tournament alive")
+	server.free()
+
+
+func _test_jammer_remake() -> void:
+	var server := DedicatedServer.new()
+	server._match_jammers = {0: 1, 1: 3}
+	var first := server._drafted_setup()
+	first.jammer_spot.clear()
+	_check(server._drafted_setup().jammer_spot == {0: 1, 1: 3}, "Remake keeps both Jammer placements")
 	server.free()
