@@ -1522,8 +1522,13 @@ func current_move_speed() -> float:
 	return s
 
 
+## On the fountain pad: it heals here and the shop is open. Measured from the
+## pad's center, since Voyagers spawn a little to one side of it.
 func at_fountain() -> bool:
-	return Game.flat_dist(global_position, spawn_point) <= FOUNTAIN_RADIUS
+	var center: Vector3 = Game.map_info.get(team, {}).get("fountain", spawn_point)
+	if Game.flat_dist(center, spawn_point) > FOUNTAIN_RADIUS:
+		center = spawn_point  # a practice dummy, or any unit with its own home
+	return Game.flat_dist(global_position, center) <= FOUNTAIN_RADIUS
 
 
 ## How far around each base center counts as base (not jungle) on maps

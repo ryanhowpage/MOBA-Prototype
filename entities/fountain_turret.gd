@@ -19,9 +19,11 @@ var _spin := 0.0
 const SPAWN_CLEAR := 1.8
 
 
-## Where a Voyager stands on the pad around `fountain`, `z` along the line.
-static func spawn_offset(fountain: Vector3, z: float) -> Vector3:
-	return Vector3(-SPAWN_CLEAR if fountain.x > 0.0 else SPAWN_CLEAR, 0.0, z)
+## Where a Voyager stands on the pad around `fountain`, `along` meters down a
+## line that faces the middle of the map. The same shape for every team.
+static func spawn_offset(fountain: Vector3, along: float) -> Vector3:
+	var toward := Vector3(-fountain.x, 0.0, -fountain.z).normalized()
+	return toward * SPAWN_CLEAR + Vector3(-toward.z, 0.0, toward.x) * along
 
 
 func configure(t: int) -> void:

@@ -313,7 +313,14 @@ func _run() -> void:
 	var jcamp := JungleCamp.new()
 	jcamp.setup(load("res://data/map/spire_camp.tres"), false)
 	Game.world.add_child(jcamp)
-	jcamp.global_position = me.global_position + Vector3(3, 0, 0)
+	# The player stands wherever the lane fight is, so put the camp on a side a
+	# wall doesn't hide: sounds only play for spots the team can see.
+	for i in 8:
+		var side := Vector3(3, 0, 0).rotated(Vector3.UP, TAU * i / 8.0)
+		jcamp.global_position = me.global_position + side
+		var lead := jcamp.global_position + Vector3(1.3, 0, 0)
+		if Game.vision == null or Game.vision.point_seen(me.team, Vector2(lead.x, lead.z)):
+			break
 	heard = await _listen(func():
 		jcamp._spawn())
 	_check(heard.has("jelly_spawn"), "drift jellies spawning play jelly_spawn %s" % [heard])
