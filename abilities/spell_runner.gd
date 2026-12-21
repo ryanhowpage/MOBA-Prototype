@@ -98,24 +98,13 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 	var dest = transit_destination(caster, point)
 	if dest == null:
 		return "No allied tower, minion or ward to transit to"
-	# Held weakly: a ward can expire during the channel, and a lambda that
-	# captured it directly logs an engine error when it runs.
-	var dest_ref: WeakRef = weakref(dest)
+	# The marker, preview and fog all use the original landing position.
 	var landing: Vector3 = arrival_spot(caster, dest)
 	var arrive := func() -> void:
 		if not is_instance_valid(caster) or not caster.alive:
 			return
-		# The destination may have fallen during the channel: pick again.
-		var held = dest_ref.get_ref()
-		var d = held if (held != null and held.alive) else transit_destination(caster, point)
-		if d == null:
-			return
-		# A minion walks on during the channel: land where the marker showed
-		# (both teams saw it, and the camera preview and fog used it), as long
-		# as that minion still stands.
-		var spot: Vector3 = landing if (d == held and d is Minion) else arrival_spot(caster, d)
 		Game.emit_fx("recall_depart", caster)
-		ReactorPage.move_self(caster, Vector3(spot.x, caster.global_position.y, spot.z))
+		ReactorPage.move_self(caster, Vector3(landing.x, caster.global_position.y, landing.z))
 		caster._last_pos = caster.global_position
 		caster.move_target = null
 		Game.emit_fx("recall_done", caster)
@@ -123,6 +112,9 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 			on_done.call()
 	if not caster.start_channel(s.delay, "Relay Transit", arrive, "transit", landing):
 		return "Busy"
+	# Champion checks this weak anchor before each channel tick, including
+	# completion. Losing it cancels the marker and skips the cooldown callback.
+	caster.base_teleport_anchor = weakref(dest)
 	return ""
 
 
