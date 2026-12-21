@@ -2,6 +2,10 @@
 
 _How to open, run and test the project, and every optional check. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Sound
+
+Any scene or script started from `tests/` or `tools/` is silent, even with a window (`core/audio.gd`). The game itself plays sound as usual. For any other automated run, add `--audio-driver Dummy`.
+
 ## Lane self-play checks
 
 Run `tests/rl_lane_farming_smoke.tscn` headlessly to check last-hit decisions. The [lane evaluator guide](../../tools/rl/README.md) explains the farming report. Run `python -m unittest test_eval_lane` from `tools/rl` for the report calculations.
