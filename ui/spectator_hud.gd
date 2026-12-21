@@ -581,8 +581,6 @@ func _on_match_ended(winner_team: int) -> void:
 	results_layer.layer = layer + 1
 	add_child(results_layer)
 	results_layer.add_child(_post_game)
-	var h := _post_game.height()
-	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
 
 
 # --------------------------------------------------------------- helpers

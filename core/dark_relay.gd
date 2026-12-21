@@ -369,13 +369,24 @@ static func ui_theme() -> Theme:
 	tab_on.border_width_bottom = 2
 	var tab_hover := tab_off.duplicate()
 	tab_hover.bg_color = Color(BUTTON_HOVER, 0.5)
+	# Keyboard focus: a quiet outline (the engine default is a white box).
+	var tab_focus := StyleBoxFlat.new()
+	tab_focus.draw_center = false
+	tab_focus.border_color = Color(UI_LINE, 0.45)
+	tab_focus.set_border_width_all(1)
+	tab_focus.set_corner_radius_all(R_CHIP)
+	tab_focus.corner_detail = 1
 	for type in ["TabContainer", "TabBar"]:
 		t.set_stylebox("tab_unselected", type, tab_off)
 		t.set_stylebox("tab_hovered", type, tab_hover)
 		t.set_stylebox("tab_selected", type, tab_on)
+		t.set_stylebox("tab_focus", type, tab_focus)
 		t.set_color("font_unselected_color", type, TEXT_2)
 		t.set_color("font_hovered_color", type, Color.WHITE)
 		t.set_color("font_selected_color", type, UI_LINE)
+	var rule := StyleBoxLine.new()
+	rule.color = HULL_EDGE
+	t.set_stylebox("separator", "HSeparator", rule)
 	var tab_panel := StyleBoxFlat.new()
 	tab_panel.bg_color = Color(0, 0, 0, 0)
 	tab_panel.border_color = HULL_EDGE
@@ -397,6 +408,7 @@ static func ui_theme() -> Theme:
 		t.set_color("font_hover_pressed_color", type, UI_LINE)
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(SIGNAL, 0.4))
+	t.set_constant("arrow_margin", "OptionButton", SP_3)
 	# Check boxes: the engine's unchecked box is nearly invisible on the dark
 	# panels, so both states get an outlined box in the HUD line color.
 	for type in ["CheckBox"]:
@@ -448,5 +460,8 @@ static func _button_box(fill: Color, border: Color) -> StyleBoxFlat:
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(6)
 	box.corner_detail = 1
-	box.set_content_margin_all(4)
+	# Room at the sides, so a label never touches the button's edge.
+	box.set_content_margin_all(SP_1)
+	box.content_margin_left = SP_3
+	box.content_margin_right = SP_3
 	return box
