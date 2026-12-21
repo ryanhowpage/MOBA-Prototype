@@ -2,9 +2,9 @@
 
 Made by Opus 5.6 (Dec 2026): everything that faces forward has been bleached
 white by forty close passes, and everything behind it is still copper and
-char. A flight helmet with a white crest over a glowing visor; one lens is
-broken and an amber eye looks out through the hole, above a bare, freckled
-jaw. Shoulders of real heat-shield tiles, white in front and black behind; a
+char. A sealed flight helmet: a white crest, a glowing visor with a crack
+running out from one hard knock, and an iron breathing mask with two filters.
+Shoulders of real heat-shield tiles, white in front and black behind; a
 harness round the glowing diamond core; gold foil heat blanket at the hips;
 boxing gauntlets with white-hot studs, forty tally marks scratched into the
 left one. Three louvered back plates vent heat over a radiator, and the
@@ -65,29 +65,6 @@ def tile(corners, n, lift, inset):
 
 # ------------------------------------------------------------------ head
 
-SIZE = 1.2
-
-
-def _hair(q):
-    """Cropped sideburns, burnt pale."""
-    return k.step(.052, .062, q[:, 0]) * k.step(-.035, -.022, q[:, 1]) * k.step(-.062, -.045, q[:, 2]) * k.step(.03, .01, q[:, 1])
-
-
-def _lip(d, q):
-    """A short nose: the hollow under it is filled toward the lip."""
-    d = k.su(d, k.cap(q, (0, -.103, -.043), (0, -.0925, -.066), .0095, .0085), .016)
-    return k.su(d, k.ell(q, (.016, -.092, -.052), (.012, .012, .014)), .016)
-
-
-def _skin(c, q, p):
-    x, y, z = q.T
-    # Freckles over nose and cheeks, and a pale burn along one side of the jaw.
-    f = np.sin(p[:, 0] * 610 + 3 * np.sin(z * 330)) * np.sin(z * 560 + 2 * np.sin(p[:, 0] * 290))
-    c = k.mix(c, k.srgb("7A4527"), .55 * k.step(.45, .8, f) * k.step(.052, .02, np.abs(z + .022)) * (y < -.045))
-    burn = np.exp(-((p[:, 0] + .046) ** 2 / .0004 + (z + .062) ** 2 / .0009)) * (y < .0)
-    return k.mix(c, k.srgb("EBC7A6"), .8 * k.step(.35, .6, burn + .12 * np.sin(z * 300 + x * 200)))
-
-
 def visor(deg, v, lift=0.0):
     """A point on the visor: angle from the front, v from -1 (low) to 1."""
     a = math.radians(deg)
@@ -106,13 +83,23 @@ def helmet_point(yaw, h, lift=0.0):
     return Vector((rx * math.sin(y) * math.cos(p), ry * math.sin(p) + .004, rz * math.cos(y) * math.cos(p) - .006))
 
 
+def jaw_point(yaw, v, lift=0.0):
+    """The closed lower face, from under the visor (0) to under the chin (1)."""
+    a = math.radians(yaw)
+    rx = float(np.interp(v, [0, .14, .45, .75, 1], [.126, .139, .137, .118, .086])) + lift
+    rz = float(np.interp(v, [0, .14, .45, .75, 1], [.134, .149, .151, .134, .100])) + lift
+    return Vector((rx * math.sin(a), lerp(-.012, -.146, v), rz * math.cos(a) - .002))
+
+
 def head(b):
     h = b.bone("head")
-    face = k.Face(size=SIZE, skin="C0835A", warm="CF7450", lip="A4513F", dark="6B3F2B", hair_dark="CDB98F", hair_light="F4E8CC", iris="F0A020",
-                  jaw=.90, nose=.86, brow=.75, hair=_hair, extra=_lip, tint=_skin)
-    face.add(b, h, front=28, back=8, ears=False, pitches=[-72, -58, -49, -44, -40, -36.5, -33, -30, -27, -24, -21, -18, -15, -12, -9, -6, -2, 3, 9, 20])
-    skin = k.srgb("A9704B")
-    b.add(vm.loft([(-.21, .072, .070, 2), (-.13, .060, .062, 2), (-.06, .060, .062, 2)], 14, cap0=None, cap1=None), PAINT, h, at="head", color=lambda co: tuple(skin))
+    # Neck bellows, sealed to the collar and to the helmet's lining.
+    neck = [(-.215, .078, .076, 2)]
+    for i in range(3):
+        y = -.200 + i * .024
+        neck += [(y, .086, .084, 2), (y + .012, .076, .074, 2)]
+    b.add(vm.loft(neck, 14, cap0=None, cap1=None), CHAR, h, at="head")
+    b.add(vm.loft([(-.146, .080, .086, 2), (-.10, .108, .116, 2), (-.05, .126, .134, 2), (.0, .130, .138, 2), (.05, .120, .130, 2)], 20, cap0=0, cap1=0), CHAR_INK, h, at="head")
 
     # The shell, its rolled edge and a bolted seam.
     yaws = [360 * i / 36 for i in range(37)]
@@ -136,50 +123,49 @@ def head(b):
         b.add(vm.torus(.030, .006, 14, 5), GOLD, h, at="head", local=pod @ tr(0, .029, 0))
         b.add(vm.ellipsoid(.018, .007, .018, 10, 5), HOT, h, at="head", local=pod @ tr(0, .029, 0), ao=False)
         b.add(vm.tube([(.158 * s, -.018, -.030), (.156 * s, .010, -.080), (.140 * s, .050, -.125)], .012, 6, [.013, .012, .010]), STEEL, h, at="head")
-        # Chin strap.
-        strap = [face.on(s * y, p, .004) for y, p in ((74, -34), (58, -45), (34, -54), (0, -60))]
-        b.add(vm.ribbon([q for q, _ in strap], [n for _, n in strap], .020, .006), CHAR, h, at="head")
-        q, n = face.on(s * 62, -42, .008)
-        b.add(k.block(.022, .026, .008, .002), GOLD, h, at="head", local=k.place(q, n), flat=True)
+    faceplate(b, h)
 
-    # Visor: a dark frame, glowing glass, a hole over her left eye.
+    # Visor: a dark frame round one whole sheet of glowing glass, cracked.
     ring = [visor(d, 1.12, .004) for d in range(-72, 73, 9)] + [visor(d, -1.12, .004) for d in range(72, -73, -9)]
     b.add(k.sweep(ring, (0, 0, 1), k.ring_pts(.010, .0075, 5), close=True), IRON, h, at="head")
-    rng = random.Random(7)
-    hole = (17.5, -.22)  # degrees, height
-    edge = [rng.uniform(.80, 1.28) for _ in range(11)]
     bm = bmesh.new()
-    cols, rows = 40, 7
-    grid = [[(lerp(-70, 70, i / cols), lerp(-1, 1, j / rows)) for j in range(rows + 1)] for i in range(cols + 1)]
-    vs = [[bm.verts.new(visor(d, v)) for d, v in col] for col in grid]
-
-    def spread(d, v):
-        """How far out from the hole's middle a point is; 1 is the broken edge."""
-        x, y = (d - hole[0]) / 11.0, (v - hole[1]) / .66
-        t = (math.atan2(y, x) / (2 * math.pi) % 1.0) * 11
-        return math.hypot(x, y) / lerp(edge[int(t) % 11], edge[(int(t) + 1) % 11], t % 1.0)
-    for i in range(cols):
-        for j in range(rows):
-            q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])) if (i + j) % 2 else ((q[0], q[1], q[3]), (q[1], q[2], q[3])):
-                if spread(sum(grid[a][c][0] for a, c in t) / 3, sum(grid[a][c][1] for a, c in t) / 3) > 1.0:
-                    bm.faces.new([vs[a][c] for a, c in t])
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    # Snap the glass round the hole to one jagged edge.
-    for i, col in enumerate(vs):
-        for j, vert in enumerate(col):
-            if 0 < i < cols and 0 < j < rows and vert.is_valid and vert.is_boundary:
-                d, v = grid[i][j]
-                f = max(.75, min(1.3, 1 / max(spread(d, v), .01)))
-                vert.co = visor(hole[0] + (d - hole[0]) * f, hole[1] + (v - hole[1]) * f)
+    vs = [[bm.verts.new(visor(lerp(-70, 70, i / 24), lerp(-1, 1, j / 4))) for j in range(5)] for i in range(25)]
+    for i in range(24):
+        for j in range(4):
+            bm.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
     b.add(bm, "core", h, at="head", ao=False)
-    # The iris behind it burns, so the eye still reads in the visor's glare.
-    b.add(vm.ellipsoid(.0095, .0095, .005, 10, 4), HOT, h, at="head", local=tr(*face.at(.0335, -.0845, .0005)) @ rot(y=5), ao=False)
-    b.add(vm.ellipsoid(.0038, .0046, .003, 6, 4), CHAR, h, at="head", local=tr(*face.at(.0338, -.0878, .0005)), ao=False)
-    for line in (((7.5, .05), (0, .1), (-7, .45), (-13, .3), (-19, .95)), ((8, -.5), (2, -.55), (-3, -.98)), ((27, .15), (35, .1), (42, .5), (50, .4)),
-                 ((28, -.5), (35, -.6), (39, -1.0)), ((35, .1), (45, -.25), (54, -.2))):
+    # The crack: jagged arms from where something hit it, and two chords between.
+    for line in (((18, .05), (9, .22), (1, .02), (-7, .40), (-14, .26), (-20, .98)), ((18, .05), (11, -.38), (4, -.42), (-1, -.99)), ((18, .05), (21, .50), (17, .98)),
+                 ((18, .05), (27, .22), (35, .06), (43, .48), (52, .36)), ((35, .06), (45, -.28), (55, -.20)), ((18, .05), (24, -.42), (32, -.52), (36, -.99)),
+                 ((9, .22), (14, .42), (21, .50)), ((11, -.38), (17, -.52), (24, -.42))):
         pts = [visor(d, v, .0008) for d, v in line]
-        b.add(vm.tube(pts, .0022, 4, [.0030 - .0018 * i / (len(pts) - 1) for i in range(len(pts))]), CHAR, h, at="head", ao=False)
+        b.add(vm.tube(pts, .003, 4, [.0042 - .0024 * i / (len(pts) - 1) for i in range(len(pts))]), CHAR, h, at="head", ao=False)
+    p = visor(18, .05, .0006)
+    b.add(vm.ellipsoid(.0085, .0075, .003, 7, 4), CHAR, h, at="head", local=k.place(p, (p.x, 0, p.z)), ao=False)
+
+
+def faceplate(b, h):
+    """Everything under the visor: jaw plates, a breathing mask, two filters."""
+    for s in (-1, 1):
+        # Copper jaw shell, and a bleached cheek plate on it.
+        jaw, _ = k.shell([[jaw_point(s * lerp(8, 98, i / 8), j / 5) for j in range(6)] for i in range(9)], .010)
+        b.add(jaw, SUIT, h, at="head")
+        cheek, _ = k.shell([[jaw_point(s * lerp(25, 72, i / 5), lerp(.13, .80 - .30 * i / 5, j / 3), .009) for j in range(4)] for i in range(6)], .012)
+        b.add(cheek, PAINT, h, at="head", color=lambda co: heat(lerp(.55, 1.0, smoothstep(.04, .12, co.z))))
+        # Filter: an iron can with a gold ring and three slots.
+        q = jaw_point(s * 40, .74, .004)
+        f = k.place(q, (q.x, -.045, q.z)) @ rot(x=90)
+        b.add(vm.cylinder(.031, .029, .036, 14, .005), GUN, h, at="head", local=f)
+        b.add(vm.torus(.0245, .0050, 14, 5), GOLD, h, at="head", local=f @ tr(0, .036, 0))
+        for i in range(3):
+            b.add(k.bar(.032 if i == 1 else .024, .006, .005), CHAR, h, at="head", local=f @ tr(0, .036, -.010 + i * .010), flat=True)
+    # The mask itself: a cut iron snout with a steel grille over a dark mouth.
+    outline = [(-.030, -.020), (.030, -.020), (.047, -.062), (.040, -.112), (.022, -.136), (-.022, -.136), (-.040, -.112), (-.047, -.062)]
+    b.add(k.shard(k.slate(outline, .176, .115, None, .74), .005), GUN, h, at="head", flat=True)
+    b.add(k.plate([(-.026, -.050), (.026, -.050), (.029, -.078), (.020, -.108), (-.020, -.108), (-.029, -.078)], .008, .001), CHAR, h, at="head", local=tr(0, 0, .174), flat=True)
+    for i, w in enumerate((.052, .058, .052, .042)):
+        b.add(k.block(w, .0065, .010, .0015), STEEL, h, at="head", local=tr(0, -.056 - i * .0145, .179), flat=True)
+    b.add(k.block(.020, .013, .012, .003), GOLD, h, at="head", local=tr(0, -.034, .170) @ rot(x=-12), flat=True)
 
 
 # ------------------------------------------------------------------ body
