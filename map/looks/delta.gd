@@ -407,7 +407,7 @@ void fragment() {
 		float row = floor(q.y / size.y);
 		vec2 g = vec2(q.x / size.x + mod(row, 2.0) * 0.5, q.y / size.y);
 		vec2 edge = plate_edge(fract(g) * size, size, ft, fn, 0.04);
-		col = iron_col * (0.86 + 0.24 * hash(floor(g) + fn * 9.0)) * (0.74 + 0.5 * noise(p * 0.4));
+		col = iron_col * (0.68 + 0.2 * hash(floor(g) + fn * 9.0)) * (0.74 + 0.5 * noise(p * 0.4));
 		col += iron_col * edge.y * 0.5;
 		col = mix(col, seam_col, edge.x * 0.8);
 	} else if (coping > 0.5) {
@@ -563,8 +563,9 @@ void vertex() {
 }
 
 void fragment() {
-	float heat = 1.0 - COLOR.a;
-	vec3 base = pow(COLOR.rgb, vec3(2.2));
+	float heat = clamp(1.0 - COLOR.a, 0.0, 1.0);
+	// Edge samples can push a color a hair below zero, which pow() can't take.
+	vec3 base = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	vec3 dt = ml_detail(world_pos * 1.7, wnormal);
 	vec3 col = base * dt.x * (0.82 + 0.3 * noise(world_pos.xz * 1.3 + world_pos.y));
 	col = mix(col, base * 1.9, dt.y * 0.35);
@@ -609,7 +610,7 @@ static func _machinery(root: Node3D, layout: TriangleLayout, h: float) -> void:
 				continue
 			for t in Game.TEAMS:
 				var mi := MeshInstance3D.new()
-				mi.name = "Roof"
+				mi.name = "Roof%d" % group.get_child_count()
 				mi.mesh = _part_meshes[key]
 				mi.material_override = m
 				# turn() rotates (x, z) by the team angle; about +Y that is the
@@ -637,6 +638,10 @@ static func _vats(k: Kit, h: float) -> void:
 		k.lathe(c, h, [[1.42, 0.2], [1.5, 0.62], [1.5, 0.78], [1.34, 0.86], [1.12, 0.86], [1.06, 0.7]], 22, BONE.lerp(STEEL, 0.45))
 		k.lathe(c, h, [[1.56, 0.42], [1.56, 0.54]], 22, COPPER)
 		k.lathe(c, h, [[1.08, 0.7], [0.0, 0.7]], 22, SOOT, 0.0)
+		for i in 8:
+			var a := TAU * (i + 0.5) / 8.0
+			var o := Vector2(cos(a), sin(a))
+			k.box(c + o * 1.52, o, h + 0.56, Vector3(0.2, 0.34, 0.3), SOOT.lerp(STEEL, 0.35))
 	k.tube([Vector2(-36.7, 31.25), Vector2(-35.1, 31.45)], h + 0.42, 0.24, COPPER)
 	k.tube([Vector2(-32.1, 31.75), Vector2(-30.6, 31.95), Vector2(-29.6, 32.1)], h + 0.42, 0.24, COPPER)
 	var d := Vector2(0.99, 0.13)
@@ -644,7 +649,8 @@ static func _vats(k: Kit, h: float) -> void:
 	for i in 5:
 		k.box(Vector2(-28.2, 32.2) + d * (i - 2) * 0.46, d, h + 0.34, Vector3(0.2, 0.5, 1.9), STEEL)
 	k.box(Vector2(-39.6, 29.0), d, h, Vector3(1.2, 0.42, 0.8), BRASS.lerp(SOOT, 0.35))
-	k.box(Vector2(-35.6, 29.3), d, h, Vector3(2.6, 0.22, 0.7), STEEL.lerp(SOOT, 0.4))
+	k.box(Vector2(-35.4, 29.25), d, h, Vector3(2.4, 0.2, 0.7), STEEL.lerp(SOOT, 0.4))
+	k.wheel(Vector2(-31.4, 29.5), h, 0.52, COPPER)
 
 
 ## Mid lane: three squat stacks on a shared flue, embers in their throats.
@@ -657,7 +663,9 @@ static func _stacks(k: Kit, h: float) -> void:
 		k.lathe(c, h + 0.3, [[0.72, 0.34], [0.68, 0.46]], 18, COPPER)
 		k.lathe(c, h + 0.3, [[0.44, 0.7], [0.0, 0.7]], 18, SOOT, 0.0)
 	k.tube([Vector2(-5.0, 33.6), Vector2(-4.6, 32.8), Vector2(-5.2, 31.6), Vector2(-6.6, 31.0)], h + 0.24, 0.22, COPPER)
-	k.box(Vector2(-7.6, 31.3), Vector2(0.95, 0.3), h, Vector3(1.7, 0.55, 1.2), BRASS.lerp(SOOT, 0.3))
+	k.box(Vector2(-7.6, 31.3), Vector2(0.95, 0.3), h, Vector3(1.7, 0.42, 1.2), SOOT.lerp(STEEL, 0.4))
+	k.box(Vector2(-7.6, 31.3), Vector2(0.95, 0.3), h + 0.42, Vector3(1.2, 0.14, 0.7), BRASS.lerp(SOOT, 0.25))
+	k.wheel(Vector2(-10.0, 32.2), h, 0.42, COPPER)
 
 
 ## By the center: a broad turbine set flat in the roof.
@@ -667,6 +675,7 @@ static func _turbine(k: Kit, h: float) -> void:
 	k.lathe(c, h, [[2.12, 0.1], [0.0, 0.1]], 32, SOOT.darkened(0.35), 0.82)
 	for i in 9:
 		var a := TAU * i / 9.0
+		k.box(c + Vector2(cos(a), sin(a)) * 2.42, Vector2(cos(a), sin(a)), h, Vector3(0.34, 0.5, 0.42), SOOT.lerp(STEEL, 0.3))
 		k.blade(c, Vector2(cos(a), sin(a)), h + 0.16, 0.5, 2.02, 0.62, 0.2, STEEL)
 	k.lathe(c, h, [[0.68, 0.1], [0.62, 0.44], [0.4, 0.56], [0.0, 0.58]], 18, BRASS)
 	k.box(Vector2(-11.7, 19.9), Vector2(0.86, -0.5), h, Vector3(1.8, 0.36, 0.9), SOOT.lerp(STEEL, 0.35))
@@ -686,7 +695,9 @@ static func _yard(k: Kit, h: float) -> void:
 	for i in 4:
 		for j in 2:
 			k.box(rack + d * (i * 0.62) + n * (j * 0.0), d, h + j * 0.3, Vector3(0.46, 0.28, 1.25 - j * 0.35), BRASS.lerp(BONE, 0.2) if j == 1 else COPPER.lerp(SOOT, 0.25))
-	k.lathe(Vector2(-29.8, 21.4), h, [[0.72, 0.0], [0.72, 0.5], [0.58, 0.62], [0.0, 0.66]], 18, BONE.lerp(STEEL, 0.4))
+	var tank := Vector2(-29.8, 21.4)
+	k.lathe(tank, h, [[0.8, 0.0], [0.8, 0.1], [0.7, 0.14], [0.7, 0.5], [0.56, 0.64], [0.2, 0.7], [0.2, 0.8], [0.0, 0.8]], 18, BONE.lerp(STEEL, 0.4))
+	k.lathe(tank, h, [[0.74, 0.26], [0.74, 0.36]], 18, COPPER)
 
 
 ## Builds painted parts into one mesh. Points are on the ground plane in the
@@ -751,6 +762,14 @@ class Kit:
 					var d := Vector3(cos(ang), 0, sin(ang))
 					quad.append([Vector3(q.x, y0, q.y) + d * float(e[1][0]) + Vector3.UP * float(e[1][1]), (d * n2.x + Vector3.UP * n2.y).normalized(), Vector2.ZERO, col])
 				MapSculpt._quad(st, quad)
+
+	## A valve: a post with a spoked hand wheel lying on top.
+	func wheel(c: Vector2, y0: float, r: float, col: Color) -> void:
+		lathe(c, y0, [[r * 0.7, 0.0], [r * 0.7, 0.08], [r * 0.24, 0.14], [r * 0.24, 0.4], [0.0, 0.44]], 12, STEEL.lerp(SOOT, 0.4))
+		lathe(c, y0 + 0.3, [[r, 0.0], [r, 0.1], [r * 0.76, 0.1], [r * 0.76, 0.0]], 18, col)
+		for i in 2:
+			var a := PI * 0.5 * i + 0.4
+			box(c, Vector2(cos(a), sin(a)), y0 + 0.31, Vector3(r * 1.7, 0.07, 0.1), col)
 
 	## A pipe through `pts` at height y, with a flange at each end.
 	func tube(pts: Array, y: float, r: float, col: Color) -> void:
@@ -889,10 +908,10 @@ static func clouds(root: Node3D, polys: Array[PackedVector2Array]) -> void:
 	m.set_shader_parameter("steam_col", STEAM)
 	m.set_shader_parameter("edge_col", STEAM_EDGE)
 	Terrain._register_fog(m)
-	for poly in polys:
+	for i in polys.size():
 		var mi := MeshInstance3D.new()
-		mi.name = "StaticCloud"
-		mi.mesh = Terrain._cloud_mesh(poly)
+		mi.name = "StaticCloud%d" % i
+		mi.mesh = Terrain._cloud_mesh(polys[i])
 		mi.position.y = 0.03
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -973,11 +992,12 @@ void fragment() {
 	float warp = noise(p * 1.3 - t);
 	float smoke = fbm(p * 1.6 + vec2(t, -t * 0.6) + warp * 0.9);
 	float vein = abs(noise(p * 0.9 + warp * 0.7 + 4.0) - 0.5);
-	float river = 1.0 - smoothstep(0.0, 0.05, vein);
+	// Hold the rivers to one width, so they never pool into broad lakes.
+	float river = 1.0 - smoothstep(0.0, 0.7, vein / max(length(vec2(dFdx(vein), dFdy(vein))) / max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 1e-5), 0.12) / 0.09);
 	float bank = 1.0 - smoothstep(0.0, 0.2, vein);
 	float cover = smoothstep(0.34, 0.56, smoke);
 	vec3 col = mix(void_col, haze_col, smoothstep(0.3, 0.8, smoke) * 0.7);
-	col += melt_col * (river * 0.26 + bank * bank * 0.1) * (1.0 - cover * 0.92);
+	col += melt_col * (river * 0.18 + bank * bank * 0.08) * (1.0 - cover * 0.92);
 	ALBEDO = col;
 }
 """
@@ -988,7 +1008,7 @@ static func abyss_material() -> ShaderMaterial:
 	m.shader = _shader(ABYSS_SHADER)
 	m.set_shader_parameter("void_col", SPACE)
 	m.set_shader_parameter("haze_col", Color("3A2C28"))
-	m.set_shader_parameter("melt_col", Color("E0632A"))
+	m.set_shader_parameter("melt_col", Color("D9803A"))
 	return m
 
 

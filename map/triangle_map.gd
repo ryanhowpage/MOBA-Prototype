@@ -250,6 +250,9 @@ static func _rim(root: Node3D, layout: TriangleLayout) -> void:
 		w.name = "DeckRim%d" % i
 		w.mesh = wall_meshes[i]
 		w.material_override = body
+		# Its far LODs hold slivers that the wall shader turns into NaN pixels,
+		# which glow as white blobs. The ring is small, so keep it whole.
+		w.lod_bias = 128.0
 		root.add_child(w)
 		var steps := maxi(1, int(d.length() / 14.0))
 		for k in steps:

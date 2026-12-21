@@ -1,0 +1,128 @@
+extends Node
+## Headless test for The Delta's look (map/looks/delta.gd): the art never
+## gets in the way of play. Run from the project folder:
+##   godot --headless --path . res://tests/delta_look_smoke.tscn
+## Checks: the machinery on the jungle blocks stays on its block and hides no
+## more ground behind it than the block itself does from the game camera; the
+## steam vents are drawn exactly on the brush outlines, low to the ground;
+## everything past the rim stays below the deck; and a server
+## (Game.presentation off) builds none of it. Prints PASS/FAIL lines; exits 1
+## on any failure.
+
+const LAYOUT: TriangleLayout = preload("res://data/map/triangle.tres")
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _start() -> void:
+	var was: bool = Game.presentation
+	Game.presentation = true
+	var world := _build()
+	_roofs(world)
+	_brush(world)
+	_apron(world)
+	world.free()
+	Game.presentation = false
+	world = _build()
+	var left := world.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool:
+		return n.name.begins_with("Block") or n.name.begins_with("Roof") or n.name.begins_with("StaticCloud") or n.name.begins_with("SteamBank") or n.name.begins_with("Apron"))
+	_check(left.is_empty(), "a server builds none of the scenery (%d pieces)" % left.size())
+	world.free()
+	Game.presentation = was
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _build() -> Node3D:
+	Game.reset()
+	Game.team_count = 3
+	Game.map_id = MatchSetup.MAP_DELTA
+	var world := Node3D.new()
+	get_tree().root.add_child(world)
+	Game.world = world
+	TriangleMap.build(world, LAYOUT)
+	return world
+
+
+func _verts(mi: MeshInstance3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for s in mi.mesh.get_surface_count():
+		for v in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			out.append(mi.global_transform * v)
+	return out
+
+
+func _roofs(world: Node3D) -> void:
+	var drawn: Array[PackedVector2Array] = Terrain.drawn_blocks(Game.walls.blocks, Game.walls.half)
+	var roofs := world.find_child("BlockProps", true, false)
+	_check(roofs != null and roofs.get_child_count() == drawn.size(), "every block has its machinery")
+	if roofs == null:
+		return
+	# A point `y` high hides the ground this far behind it, per meter of height.
+	var slope: float = CameraRig.BASE_OFFSET.z / CameraRig.BASE_OFFSET.y
+	var off := 0
+	var hiding := 0
+	for mi in roofs.get_children():
+		for v in _verts(mi):
+			var p := Vector2(v.x, v.z)
+			var home := -1
+			for i in drawn.size():
+				if Geometry2D.is_point_in_polygon(p, drawn[i]):
+					home = i
+					break
+			if home < 0:
+				off += 1
+				continue
+			# From the block's far edge straight up the screen, how much more
+			# ground is hidden than the block's own top edge hides?
+			var hidden := p + Vector2(0.0, -v.y * slope)
+			var shade := Transform2D(0.0, Vector2(0.0, -LAYOUT.block_height * slope)) * drawn[home]
+			if not Geometry2D.is_point_in_polygon(hidden, drawn[home]) and not Geometry2D.is_point_in_polygon(hidden, shade):
+				hiding += 1
+	_check(off == 0, "no machinery hangs over a block's edge (%d vertices)" % off)
+	_check(hiding == 0, "machinery hides no more ground than its block (%d vertices)" % hiding)
+
+
+func _brush(world: Node3D) -> void:
+	var vents := world.find_children("StaticCloud*", "MeshInstance3D", true, false)
+	_check(vents.size() == Game.clouds.size(), "one vent per brush patch (%d of %d)" % [vents.size(), Game.clouds.size()])
+	var bank := world.find_child("SteamBank", true, false) as MeshInstance3D
+	_check(bank != null, "the steam is drawn")
+	if bank == null:
+		return
+	var tall := 0.0
+	var loose := 0
+	for v in _verts(bank):
+		tall = maxf(tall, v.y)
+		var inside := false
+		for poly in Game.clouds:
+			for i in poly.size():
+				if Vector2(v.x, v.z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(v.x, v.z), poly[i], poly[(i + 1) % poly.size()])) < 0.01:
+					inside = true
+			if inside or Geometry2D.is_point_in_polygon(Vector2(v.x, v.z), poly):
+				inside = true
+				break
+		if not inside:
+			loose += 1
+	_check(loose == 0, "no steam drifts past the brush outline (%d vertices)" % loose)
+	_check(tall < 1.0, "steam stays below a Voyager's head (%.2f m)" % tall)
+
+
+func _apron(world: Node3D) -> void:
+	var top := -INF
+	var sides := world.find_children("Apron*", "MeshInstance3D", true, false)
+	for mi in sides:
+		for v in _verts(mi):
+			top = maxf(top, v.y)
+	_check(sides.size() == TriangleMap.deck_outline(LAYOUT).size(), "the apron runs round the whole deck")
+	_check(top <= 0.001, "nothing past the rim rises above the deck (highest %.2f m)" % top)
