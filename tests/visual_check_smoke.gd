@@ -72,5 +72,27 @@ func _run() -> void:
 		_check(ground != null and ground.mesh.orientation == PlaneMesh.FACE_Y and is_equal_approx(ground.mesh.size.x, diameter), id + " warning spans its reach")
 		effect.free()
 	chorus.free()
+	var caster := Actor.new()
+	Game.world.add_child(caster)
+	for spec in [["klaxon", "R", 5.0], ["drydock", "R", 5.0], ["roche", "R", 7.0],
+			["ballast", "W", 3.0], ["breach", "E", 0.0], ["spall", "E", 0.0]]:
+		caster.data = load("res://data/%s.tres" % spec[0])
+		var a: AbilityData
+		for ab in caster.data.abilities:
+			if ab.key == spec[1]:
+				a = ab
+		_check(not CastAim.aims(a, a.cast_range), a.kind + " casts immediately")
+		var preview := AbilityRangePreview.new()
+		preview.setup(caster, a)
+		caster.add_child(preview)
+		var shapes := preview.find_children("*", "MeshInstance3D", true, false)
+		if spec[2] == 0.0:
+			_check(shapes.is_empty(), a.kind + " has no false range circle")
+		else:
+			_check(shapes.size() == 1 and is_equal_approx(shapes[0].material_override.get_shader_parameter("size").x, spec[2]), a.kind + " shows its radius")
+		preview.free()
+	var uplink: AbilityData = load("res://data/chorus.tres").abilities[0]
+	_check(CastAim.aims(uplink, uplink.cast_range), "targeted haste still aims")
+	caster.free()
 	print("Visual regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
