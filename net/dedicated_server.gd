@@ -2197,11 +2197,12 @@ func _tournament() -> bool:
 func _pause_for_disconnect(player_name: String) -> void:
 	var reason := player_name + " disconnected"
 	if not comp.paused:
-		comp.try_pause(-1, reason, true)
+		comp.try_pause(-1, player_name, true)
 	else:
 		comp.paused_team = -1
-		comp.paused_by = reason
+		comp.paused_by = player_name
 		comp.resume_left = -1.0
+	comp.pause_reason = "disconnect"
 	_set_frozen(true)
 	_notice_everyone(reason, DarkRelay.UI_LINE)
 
@@ -3885,6 +3886,7 @@ func _on_match_ended(team: int) -> void:
 	comp.paused = false
 	comp.paused_team = -1
 	comp.paused_by = ""
+	comp.pause_reason = ""
 	comp.resume_left = -1.0
 	Game.paused = false
 	var path := comp.write_result(result)

@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_delayed_results()
 	_test_drain_returns()
 	_test_role_budget()
+	_test_disconnect_banner()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -464,3 +465,17 @@ func _test_role_budget() -> void:
 	var entry := {"tokens": 1.5}
 	_check(DedicatedServer._spend_lobby_token(entry) and entry.tokens == 0.5, "Lobby switches spend one token")
 	_check(not DedicatedServer._spend_lobby_token(entry) and entry.tokens == 0.5, "No switch with less than one token")
+
+
+func _test_disconnect_banner() -> void:
+	var server := DedicatedServer.new()
+	server._pause_for_disconnect("Ana")
+	server.lobby = {"comp": server.comp.state()}
+	var banner := PauseBanner.new()
+	banner.net = server
+	add_child(banner)
+	banner._process(0.0)
+	_check(banner._sub.text.begins_with("Ana Disconnected (") and not banner._sub.text.contains("Referee Ana"), "Disconnect has its own banner line")
+	banner.free()
+	server.free()
+	Game.paused = false
