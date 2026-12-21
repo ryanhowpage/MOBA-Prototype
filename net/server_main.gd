@@ -88,7 +88,7 @@ func _start_server_match(per_team: int, picks: Array = [], spells: Array = [], m
 		var list: Array = picks[team] if team < picks.size() else fallback[team]
 		for i in list.size():
 			var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
-			var c := _spawn_champion(list[i], team, Vector3(0, 0, z))
+			var c := _spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z))
 			c.set_meta("hold_z", BOT_HOLD_Z[i % BOT_HOLD_Z.size()])
 			c.set_meta("bot_slot", i)
 			var row: Array = spells[team] if team < spells.size() else []
