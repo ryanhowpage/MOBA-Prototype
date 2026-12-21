@@ -182,12 +182,13 @@ func snag_recast(c, mode := "") -> bool:
 		mode = "reel" if movement.length() > 0.5 and movement.normalized().dot(toward) > 0.3 else "yank"
 	if mode == used_mode or mode not in ["reel", "yank"]:
 		return false
+	if mode == "reel" and (c.is_grounded() or c.is_rooted()):
+		return false
+	ReactorPage.on_ability_cast(c, c.abilities.W)
 	if mode == "yank":
 		var dest := snagged.global_position.move_toward(c.global_position, c.abilities.W.pull_distance)
 		snagged.knock_to(clear_destination(snagged, dest), c.abilities.W.cable_rules.yank_speed)
 	else:
-		if c.is_grounded() or c.is_rooted():
-			return false
 		var travel := maxf(0.0, Game.flat_dist(c.global_position, snagged.global_position) - float(c.abilities.W.cable_rules.reel_gap))
 		c.start_dash(clear_destination(c, c.global_position + dir * travel), c.abilities.W.cable_rules.reel_speed)
 	Game.emit_fx("passive", c, null, {"effect": mode, "target": snagged})

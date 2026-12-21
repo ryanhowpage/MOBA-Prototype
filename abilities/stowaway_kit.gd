@@ -191,6 +191,7 @@ static func enter(c, a: AbilityData, m) -> void:
 static func recast(c, a: AbilityData, point: Vector3) -> bool:
 	if not stowed(c):
 		return false
+	ReactorPage.on_ability_cast(c, a)
 	# Grounded or rooted, she can only leave the minion in place.
 	if is_instance_valid(c.stow_carrier) and c.stow_hops_left > 0 and not c.is_grounded():
 		var m = carrier_near(c, c.stow_carrier.global_position, point, a.hop_range, c.stow_carrier)
@@ -366,6 +367,7 @@ static func burst(c, a: AbilityData) -> bool:
 	var m = burst_minion(c, a, t)
 	if m == null:
 		return false
+	ReactorPage.on_ability_cast(c, a)
 	c.stow_bursts_left -= 1
 	if stowed(c):
 		leave(c, false)
