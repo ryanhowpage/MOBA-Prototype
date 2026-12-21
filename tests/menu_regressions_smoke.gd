@@ -45,6 +45,7 @@ func _run() -> void:
 	_maps()
 	_titles()
 	_bad_saves()
+	_hud_key()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -205,3 +206,26 @@ func _bad_saves() -> void:
 	store.load_all()
 	_check(store.plans.is_empty() and store.lists.size() == 1, "Load lists with a corrupt plans section")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+class TestHud extends SpectatorHud:
+	var hint := ""
+
+	func notice(text: String, _col := Color.WHITE) -> void:
+		hint = text
+
+
+func _hud_key() -> void:
+	var hud := TestHud.new()
+	var action := "spectate_hide_hud"
+	var old := InputMap.action_get_events(action)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F9
+	InputMap.action_erase_events(action)
+	InputMap.action_add_event(action, key)
+	hud.set_hud_hidden(false)
+	_check(hud.hint.contains("F9"), "Spectator HUD hint follows rebinding")
+	InputMap.action_erase_events(action)
+	for event in old:
+		InputMap.action_add_event(action, event)
+	hud.free()
