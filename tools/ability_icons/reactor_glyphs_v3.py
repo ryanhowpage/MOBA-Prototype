@@ -430,13 +430,13 @@ V3["sweet_spot"] = (
     + disc(64, 108, 11, HOT)
 )
 
-# A pressure door with its wheel locked tight.
+# A round pressure door, its bright wheel locked tight.
 V3["bulkhead_seal"] = (
-    body("M40,10H88L118,40V88L88,118H40L10,88V40Z", LOW)
-    + rivet((40, 22), (88, 22), (106, 40), (106, 88), (88, 106), (40, 106), (22, 88), (22, 40))
-    + white("M64,34V64L90,79M64,64L38,79", 9)
-    + white(arc(64, 64, 31, 0, 180) + arc(64, 64, 31, 180, 360), 10)
-    + disc(64, 64, 11, CORE, 3)
+    disc(64, 64, 54, LOW)
+    + white("M37,37L91,91M37,91L91,37", 12)
+    + white(arc(64, 64, 30, 0, 180) + arc(64, 64, 30, 180, 360), 10)
+    + disc(64, 64, 8, GLASS, 0, 0)
+    + rivet((64, 17), (111, 64), (64, 111), (17, 64))
 )
 
 # Salvaged plates stacking up, one per takedown.
@@ -454,11 +454,13 @@ V3["decoy_beacon"] = (
     + disc(64, 71, 27, "#FFFFFF", 0, 4) + disc(64, 71, 18, GLASS, 0, 0) + disc(64, 71, 10, "#FFFFFF", 0, 0)
 )
 
-# A drop pod burning in behind its heat shield.
+# A shield dropping in point first, flame curling back off its front edge.
 V3["ablative_entry"] = at(
-    body("M-48,14Q-46,-24 -26,-60L-14,-42L0,-66L14,-42L26,-60Q46,-24 48,14Z", LOW)
-    + body("M-13,-34H13L31,14H-31Z", HOT) + disc(0, -8, 9, GLASS, 4, 0)
-    + body("M-52,10H52Q42,46 0,50Q-42,46 -52,10Z", HOT) + groove("M-32,22Q0,38 32,22", 6), 58, 58, -40)
+    body("M0,64C-40,54 -60,28 -56,-2C-54,-22 -44,-32 -48,-56C-34,-50 -28,-40 -26,-28"
+         "C-20,-38 -20,-48 -24,-62C-8,-54 -2,-44 0,-32C2,-44 8,-54 24,-62C20,-48 20,-38 26,-28"
+         "C28,-40 34,-50 48,-56C44,-32 54,-22 56,-2C60,28 40,54 0,64Z", MID)
+    + at(body(SHIELD, HOT, 5, 6) + shine("M-30,-26L-3,-37V-28L-22,-20V0Q-22,14 -14,26Q-30,14 -30,0Z", 0.7), 0, 4, 0, 1.0),
+    60, 60, -40)
 
 # A charge straight at an enemy.
 V3["closing_speed"] = (
@@ -474,11 +476,13 @@ V3["go_signal"] = (
     + chevrons((46, 72), 45, 17, 10)
 )
 
-# Two ships flying in a linked formation.
-V3["escort_link"] = at(
-    at(body("M0,-50L27,32L0,18L-27,32Z", HOT) + shine("M-2,-34V12L-17,20Z", 0.6), -31, -6)
-    + at(body("M0,-50L27,32L0,18L-27,32Z") + shine("M-2,-34V12L-17,20Z", 0.4), 31, 12)
-    + white("M-27,-2L27,16", 6) + disc(-29, -3, 6, "#FFFFFF", 0, 4) + disc(29, 17, 6, "#FFFFFF", 0, 4), 62, 64, 40)
+# You and an ally, joined by one heavy link.
+V3["escort_link"] = (
+    "".join(disc(x, y, 33, MID) + disc(x, y, 25, GLASS, 0, 0)
+            + paint(f"M{x - 17},{y + 18}Q{x - 16},{y + 1} {x},{y + 1}Q{x + 16},{y + 1} {x + 17},{y + 18}Q{x},{y + 31} {x - 17},{y + 18}Z", "#FFFFFF")
+            + disc(x, y - 9, 9, "#FFFFFF", 0, 3) for x, y in ((34, 42), (94, 86)))
+    + at(white("M-13,-10H13A10,10 0 0 1 13,10H-13A10,10 0 0 1 -13,-10Z", 8), 64, 64, 36)
+)
 
 # A guard with a shield, standing in front of an ally.
 V3["bodyguard"] = (
