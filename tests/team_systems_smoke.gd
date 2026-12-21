@@ -83,6 +83,11 @@ func _run() -> void:
 
 	print("\n== Team pool")
 	_check(pool != null and Game.team_systems != null, "5v5 has a team pool and team systems")
+	var clear := true
+	for u in Game.units:
+		if u.is_champion and Game.map_info.has(u.team):
+			clear = clear and Game.flat_dist(u.spawn_point, Game.map_info[u.team]["fountain"]) >= FountainTurret.SPAWN_CLEAR - 0.01
+	_check(clear, "nobody spawns inside the fountain turret")
 	var g0 := me.gold
 	var p0: float = pool.gold[Game.TEAM_BLUE]
 	Game.award_gold(me, 1000.0)

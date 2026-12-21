@@ -455,7 +455,7 @@ func _spawn_team(team: int, list: Array) -> Array:
 	var out := []
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
-		out.append(_spawn_champion(list[i], team, Vector3(0, 0, z)))
+		out.append(_spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z)))
 	return out
 
 
