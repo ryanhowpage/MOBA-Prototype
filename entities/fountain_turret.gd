@@ -14,6 +14,16 @@ var _orb: MeshInstance3D
 var _spin := 0.0
 
 
+## Meters a team's spawn line stands beside the turret, on the side toward the
+## middle of the map, so nobody starts or respawns inside or hidden behind it.
+const SPAWN_CLEAR := 1.8
+
+
+## Where a Voyager stands on the pad around `fountain`, `z` along the line.
+static func spawn_offset(fountain: Vector3, z: float) -> Vector3:
+	return Vector3(-SPAWN_CLEAR if fountain.x > 0.0 else SPAWN_CLEAR, 0.0, z)
+
+
 func configure(t: int) -> void:
 	team = t
 	unit_name = "Fountain turret"
