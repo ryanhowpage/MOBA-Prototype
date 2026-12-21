@@ -6,7 +6,7 @@ Open the Reactor tile in Voyager Select, the online draft or Items And Builds. A
 
 Start with **Recommended** for your class, or copy a page to try a different build. Bots use Recommended. Each Voyager remembers your last selection. You can create, copy, rename and delete up to 10 saved pages. If a page breaks the rules for the selected Voyager, the game uses Recommended.
 
-Left-click to spend a point and right-click to remove one. You have 21 points across Weapons, Hull and Systems. Each tree opens from the top down. Fill a row before investing in the next one. The rows hold 4, 1, 4 and 1 points in order. To change an earlier choice, remove the points that depend on it first.
+Left-click to spend a point and right-click to remove one. You have 21 points across Weapons, Hull and Systems. Each tree opens from the top down. Fill a row before investing in the next one. The rows hold 4, 1, 4 and 1 points in order. Taking points off a row automatically clears the rows under it (and drops the Module if no tree still holds 10 points). Left-click a different node on a pick row to swap it.
 
 Spending 10 points in any tree unlocks a single Module for 1 point. For example, fill Weapons and Hull, then spend the last point on a Module. You can choose across classes. Mana Furnace requires a Voyager who uses mana.
 
