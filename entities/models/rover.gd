@@ -37,7 +37,7 @@ var _armor_mat: StandardMaterial3D
 var _dust: CPUParticles3D
 ## Loose gear on the sculpted model, for the animations: the whip antenna with
 ## its three mission pennants, the radio dish, and a mud flap behind each back
-## wheel ([left, right], like _bogies).
+## wheel ([right, left], like _bogies).
 var _antenna: Node3D
 var _pennants: Node3D
 var _dish: Node3D

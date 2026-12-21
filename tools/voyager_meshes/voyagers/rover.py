@@ -260,11 +260,11 @@ def solar_deck(b):
 
 def mold(y):
     """How far forward the blade's face is at height y."""
-    return .130 + (1.63 if y < -.05 else .75) * (y + .05) ** 2
+    return .130 + (2.60 if y < -.05 else .75) * (y + .05) ** 2
 
 
 BLADE_X = [-.60, -.54, -.47, -.36, 0, .36, .47, .54, .60]
-BLADE_Y = [-.300, -.235, -.165, -.09, -.01, .07, .145, .195]
+BLADE_Y = [-.245, -.195, -.140, -.085, -.01, .07, .145, .195]
 
 
 def wing(x):
@@ -297,7 +297,7 @@ def skin(lift, thick=0.0):
     return backed(bm, thick) if thick else bm
 
 
-def stripe(side, i, low=-.222, high=.158, width=.082, lean=.62):
+def stripe(side, i, low=-.172, high=.158, width=.082, lean=.62):
     """One hazard stripe as a thin skin just off the blade's face."""
     bm = skin(.003)
     x0 = .012 + i * .165 - .115
@@ -318,20 +318,20 @@ def blade(b):
     # a copy of the face so they lie on it exactly.
     p(vm.merge(*[stripe(s, i) for s in (-1, 1) for i in range(4)]), BLACK, None, PLAIN, True, False)
     # The steel cutting edge, bolted on in plates.
-    p(k.bevel(k.sweep([(x, -.268, face(x, -.268) + .012) for x in xs], (0, 1, 0), [(-.060, .020), (-.066, .006), (-.040, -.022), (.030, -.022), (.036, .012), (.020, .020)]), .003), STEEL, None, METAL, True)
+    p(k.bevel(k.sweep([(x, -.213, face(x, -.213) + .012) for x in xs], (0, 1, 0), [(-.060, .020), (-.066, .006), (-.040, -.022), (.030, -.022), (.036, .012), (.020, .020)]), .003), STEEL, None, METAL, True)
     for x in (-.36, -.12, .12, .36):
-        p(k.bar(.010, .098, .012), BLACK, tr(x, -.283, face(x, -.283) + .030) @ rot(x=24), PLAIN, True)
-    p.bolts([(x + d, -.262, face(x + d, -.262) + .030) for x in (-.24, 0, .24) for d in (-.06, .06)] + [(x, -.262, face(x, -.262) + .030) for x in (-.51, -.43, .43, .51)], .013, IRON)
+        p(k.bar(.010, .098, .012), BLACK, tr(x, -.228, face(x, -.228) + .030) @ rot(x=24), PLAIN, True)
+    p.bolts([(x + d, -.207, face(x + d, -.207) + .030) for x in (-.24, 0, .24) for d in (-.06, .06)] + [(x, -.207, face(x, -.207) + .030) for x in (-.51, -.43, .43, .51)], .013, IRON)
     # Team light along a dark crown rail.
     top = [(x, .195, mold(.195) + wing(x)) for x in xs]
     p(k.bevel(k.sweep([(x, y + .006, z - .014) for x, y, z in top], (0, 1, 0), [(-.014, -.040), (.018, -.040), (.018, .034), (-.014, .034)]), .005), DARK, None, INKED, True)
     p.lit(k.sweep([(x * .95, y + .020, z + .012) for x, y, z in top], (0, .7, .7), [(-.017, -.012), (.017, -.012), (.013, .012), (-.013, .012)]), "team")
     # End plates, ribs, push arms and two rams behind it.
     for s in (-1, 1):
-        o = [(mold(y) + wing(.6) + .014, y) for y in ys] + [(mold(.195) - .045 + wing(.6), .205), (mold(-.05) - .062 + wing(.6), .02), (mold(-.05) - .062 + wing(.6), -.12), (mold(-.3) - .062 + wing(.6), -.300)]
+        o = [(mold(y) + wing(.6) + .014, y) for y in ys] + [(mold(.195) - .045 + wing(.6), .205), (mold(-.05) - .062 + wing(.6), .02), (mold(-.05) - .062 + wing(.6), -.12), (mold(-.245) - .062 + wing(.6), -.245)]
         p(vm.slab([(-z, y) for z, y in o], .022, .005, 1), DARK, tr(.606 * s, 0, 0) @ rot(y=90), INKED, True)
         for x in (.12, .36):
-            p(k.sweep([(x * s, y, mold(y) - .050) for y in (-.27, -.15, -.05, .06, .17)], (1, 0, 0), [(-.014, -.022), (.014, -.022), (.014, .022), (-.014, .022)]), DARK, None, PLAIN, True)
+            p(k.sweep([(x * s, y, mold(y) - .050) for y in (-.215, -.13, -.05, .06, .17)], (1, 0, 0), [(-.014, -.022), (.014, -.022), (.014, .022), (-.014, .022)]), DARK, None, PLAIN, True)
         p(k.bevel(k.sweep([(.36 * s, -.10, .10), (.36 * s, -.075, -.06), (.33 * s, -.03, -.20)], (1, 0, 0), k.chamfered(.05, .07, .012)), .003), DARK, None, PLAIN, True)
         p(vm.tube([(.22 * s, .09, .125), (.21 * s, .06, .02)], .015, 8), STEEL, None, METAL)
         p(vm.tube([(.212 * s, .065, .035), (.20 * s, .015, -.12)], .028, 10), YELLOW, None, PLAIN)
