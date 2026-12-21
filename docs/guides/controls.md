@@ -40,7 +40,7 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
 | G / T (5v5) | Interact (ruins, salvage and relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
-| F5 to F8 (5v5) | [Team Ordnance](../design/maps-and-modes.md#5v5-mode-map-and-team-systems): Recon Satellite, Supply Pod, Rail Strike, Siege Walker (after your team captures the enemy Jammer) |
+| Left-click the strip on the left (5v5) | [Team Ordnance](../design/maps-and-modes.md#5v5-mode-map-and-team-systems): Recon Satellite, Supply Pod, Rail Strike, Siege Walker (after your team captures the enemy Jammer); no keys by default, bind Ordnance 1 to 4 in Settings > Controls |
 | F9 | Pause the match (online, where the lobby's rules allow it) |
 | Ctrl + F / Ctrl + Shift + F | Vote yes / no on a surrender |
 | 8 (5v5) | Use your relic's active (Gravity Anchor) |
