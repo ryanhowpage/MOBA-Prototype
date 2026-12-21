@@ -309,8 +309,7 @@ def pack(b, torso):
         add(vm.tube([(.070 * math.sin(a), .024, .070 * math.cos(a)), (0, .078, 0)], .0036, 4), STEEL, d)
     add(vm.ellipsoid(.014, .014, .014, 10, 6), "var:_mast_tip_mat", d @ tr(0, .080, 0), ao=False)
 
-    # The mast: socket and spring, dark outer tube, and a bright inner tube long
-    # enough to fill the gap when it runs up.
+    # The mast: socket and spring, dark outer tube, and a bright inner tube.
     m, t = b.bone("_mast"), b.bone("_mast_top")
     add(vm.cylinder(.036, .028, .046, 12, .006), STEEL, tr(.090, .640, -.240))
     ma = lambda bm, role, local=None, **kw: b.add(bm, role, m, at="_mast", local=local, **kw)
@@ -322,7 +321,9 @@ def pack(b, torso):
     ma(vm.cylinder(.0275, .0275, .030, 12, .006), STEEL, tr(0, .400, 0))
     ma(vm.cylinder(.0290, .0290, .010, 12, .002), "team", tr(0, .388, 0), ao=False)
     top = lambda bm, role, local=None, bone=t, **kw: b.add(bm, role, bone, at="_mast_top", local=local, **kw)
-    top(vm.cylinder(.0125, .0105, .660, 8), SHELL, tr(0, -.300, 0))
+    # Its foot stays in the outer tube, so it stretches when the mast runs up
+    # and never pokes out of the base when the mast folds down in death.
+    top(vm.cylinder(.0125, .0105, .660, 8), SHELL, tr(0, -.300, 0), bone=lambda co: {m: 1 - smoothstep(-.30, 0, co[1]), t: smoothstep(-.30, 0, co[1])})
     top(vm.cylinder(.0165, .0165, .016, 8, .003), DARK_S, tr(0, .165, 0))
     for y, w in ((.262, .066), (.318, .048)):
         top(vm.tube([(-w, y, 0), (w, y, 0)], .0072, 6), DARK_S)

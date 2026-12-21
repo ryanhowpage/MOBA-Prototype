@@ -99,7 +99,7 @@ func _build() -> void:
 	_lens_mat = DarkRelay.glow_mat(RED, 1.2)
 	part(cyl(0.05, 0.05, 0.012, 12), _lens_mat, Vector3(0, -0.415, 0.03), Vector3.ZERO, Vector3.ONE, _rifle)
 	part(box(0.03, 0.08, 0.04), mat_trim, Vector3(0, -0.06, -0.06), Vector3.ZERO, Vector3.ONE, _rifle)
-	_beam = part(cyl(0.006, 0.006, 3.0, 4), DarkRelay.glow_mat(RED, 4.0), Vector3(0, -1.92, 0.03), Vector3.ZERO, Vector3.ONE, _rifle)
+	_beam = part(cyl(0.006, 0.006, 3.0, 4), DarkRelay.glow_mat(RED, 4.0), Vector3(0, -1.92, 0.062), Vector3.ZERO, Vector3.ONE, _rifle)
 	_beam.visible = false
 	_scarf = pivot(Vector3(-0.018, 0.635, 0.13), torso)
 	_braid = pivot(Vector3(-0.085, -0.045, -0.03), head)
