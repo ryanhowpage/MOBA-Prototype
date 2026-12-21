@@ -9,6 +9,16 @@ class Actor extends Node3D:
 	var alive := true
 
 
+class Fog extends RefCounted:
+	var seen := false
+
+	func point_seen(_team, _point) -> bool:
+		return seen
+
+	func is_visible_to(_team, _unit) -> bool:
+		return seen
+
+
 var failures := 0
 
 
@@ -94,5 +104,60 @@ func _run() -> void:
 	var uplink: AbilityData = load("res://data/chorus.tres").abilities[0]
 	_check(CastAim.aims(uplink, uplink.cast_range), "targeted haste still aims")
 	caster.free()
+	var enemy := Actor.new()
+	Game.world.add_child(enemy)
+	Game.spectating = true
+	Game.spectate_team = Game.TEAM_BLUE
+	var fog := Fog.new()
+	Game.vision = fog
+	var cast := {"e": "cast", "unit": enemy, "st": "flashpoint:Q", "ak": "area", "x": 0.0, "z": 0.0}
+	var count := Game.world.get_child_count()
+	FxDirector.play(cast, true)
+	_check(Game.world.get_child_count() == count, "a hidden enemy produces no cast flash")
+	_check(not FxDirector._event_seen({"e": "hit", "unit": enemy, "x": 0.0, "z": 0.0}), "camp hits respect fog")
+	var ally := Actor.new()
+	ally.team = Game.TEAM_BLUE
+	Game.world.add_child(ally)
+	_check(FxDirector._event_seen({"e": "passive", "st": "passive:sharkbite", "pe": "mark", "unit": enemy, "tgt": ally}), "the victim sees the mark")
+	ally.free()
+	var area := AreaEffect.new()
+	area.ability = AbilityData.new()
+	area.team = Game.TEAM_RED
+	area.fx_style = "flashpoint:Q"
+	Game.world.add_child(area)
+	area.set_process(false)
+	var before := Game.world.get_child_count()
+	AbilityFx.area_land(area)
+	_check(Game.world.get_child_count() == before, "an unseen landing produces no burst")
+	area.show_all = true
+	AbilityFx.area_land(area)
+	_check(Game.world.get_child_count() > before, "public landings still appear")
+	var field := FieldEffect.new()
+	field.ability = AbilityData.new()
+	field.ability.duration = 8.0
+	field.team = Game.TEAM_RED
+	field.fx_style = "rime:W"
+	Game.world.add_child(field)
+	field.set_process(false)
+	var shot := Skillshot.new()
+	shot.team = Game.TEAM_RED
+	shot.ability = AbilityData.new()
+	shot.fx_style = "rime:Q"
+	shot.visual_only = true
+	Game.world.add_child(shot)
+	shot.set_process(false)
+	for seen in [false, true, false]:
+		fog.seen = seen
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_check(field.get_child(0).is_visible_in_tree() == seen, "field follows team fog: %s" % seen)
+		_check(shot.get_node("FxHead").is_visible_in_tree() == seen, "shot follows team fog: %s" % seen)
+	Game.vision = null
+	Game.spectating = false
+	Game.spectate_team = -1
+	shot.free()
+	field.free()
+	area.free()
+	enemy.free()
 	print("Visual regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
