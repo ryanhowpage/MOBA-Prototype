@@ -51,5 +51,15 @@ func _run() -> void:
 	_cast(torque, "Q")
 	_advance(torque, 60)
 	_check(is_zero_approx(torque._lever.rotation.x), "interrupting Clutch releases the lever")
+
+	var klaxon = ChampionModel.create(load("res://data/klaxon.tres"), Color.BLUE)
+	add_child(klaxon)
+	_cast(klaxon, "Q")
+	_advance(klaxon, 6)
+	_check(klaxon._horns[0].scale.x > 1.1, "Siren Pulse enlarges the horns")
+	_cast(klaxon, "W")
+	_advance(klaxon, 60)
+	for horn in klaxon._horns:
+		_check(horn.scale.is_equal_approx(Vector3.ONE) and is_zero_approx(horn.rotation.x), "horns reset")
 	print("Model pose regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
