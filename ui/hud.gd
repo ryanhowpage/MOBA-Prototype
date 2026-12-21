@@ -814,8 +814,8 @@ func _process(_delta: float) -> void:
 		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), maxi(0, ceili(cell.time_left)), Keybinds.labels("interact"), action]
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
-		_recall.max_value = Champion.recall_time()
-		_recall.value = Champion.recall_time() - champ.recall_left
+		_recall.max_value = champ.recall_duration()
+		_recall.value = _recall.max_value - champ.recall_left
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left

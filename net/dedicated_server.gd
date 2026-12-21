@@ -299,7 +299,8 @@ signal disconnected
 ## 131: pings tied to an enemy unit, smart-ping announcements (rpc_announce /
 ##      _announce) and minimap strokes (rpc_draw_stroke / _stroke).
 ## 132: draft Reactor pages and public roster pages (field 16).
-const PROTOCOL_VERSION := 132
+## 133: team and spectator Reactor bonuses and the owner's Module deadline.
+const PROTOCOL_VERSION := 133
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2834,6 +2835,7 @@ func _team_kit_state(team: int) -> Dictionary:
 		"sharkbite": _sharkbite_state(team), "coupler": _coupler_state(team),
 		"geyser": _geyser_state(team), "hawser": _hawser_state(team),
 		"breach_surges": _breach_surges(team),
+		"reactor_effects": _reactor_effects(team),
 	}
 
 
@@ -2871,7 +2873,8 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
-		"breach_surges": shared.breach_surges,
+		"breach_surges": shared.breach_surges, "reactor_effects": shared.reactor_effects,
+		"module_ready_at": _module_ready_at(c),
 		"rush": [c.sample_rush_stacks, snappedf(c.sample_rush_left, 0.1)],
 		"chord": c.passive_alternate,
 		"crate": c.supply_next,
@@ -2949,6 +2952,32 @@ static func _jammer_states(viewer: int) -> Array:
 	for j in Game.jammers:
 		if viewer == -1 or viewer == j.team or j.active or j.captured or j.enemy_unlocked:
 			rows.append(j.snapshot())
+	return rows
+
+
+## Send the active Module deadline only to its owner. Modules
+## without cooldowns can store other kinds of state under their IDs.
+static func _module_ready_at(c: Champion) -> float:
+	var m := ReactorPage.module_of(c)
+	if m == null or m.cooldown <= 0.0:
+		return 0.0
+	return float(ReactorPage.state(c).get(m.id, 0.0))
+
+
+## Full replacement per team (or every team for watchers). Copy mutable
+## stacks and aura deadlines so later ticks cannot change a delta baseline.
+static func _reactor_effects(team: int) -> Dictionary:
+	var rows := {}
+	for u in Game.units:
+		if not u is Champion or not u.has_meta("net_id") or (team >= 0 and u.team != team):
+			continue
+		var stats: Dictionary = ReactorPage.state(u).get("stats", {})
+		var timed := {}
+		for key in ReactorPage.TIMED_KEYS:
+			if u.timed_stats.has(key):
+				timed[key] = u.timed_stats[key].duplicate(true)
+		if not stats.is_empty() or not timed.is_empty():
+			rows[u.get_meta("net_id")] = {"stats": stats.duplicate(), "timed": timed}
 	return rows
 
 
@@ -4315,6 +4344,7 @@ func _watch_state() -> Dictionary:
 		if u is Champion and not u.alive:
 			respawns[_id_of(u)] = u.respawn_left
 	return {"caps": _sight_caps(-1), "reveals": reveals, "respawns": respawns,
+		"reactor_effects": _reactor_effects(-1),
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),

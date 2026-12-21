@@ -85,6 +85,11 @@ func _on_reactor_cue(unit, module_id: String) -> void:
 		_module_ready_at = Game.match_time + m.cooldown
 
 
+func _module_time_left() -> float:
+	var deadline: float = champ.module_ready_at if champ is NetChampion else _module_ready_at
+	return maxf(0.0, deadline - Game.match_time)
+
+
 ## The champion's Reactor Module (null if none).
 func _module() -> ReactorPageOption:
 	if not _has_champ():
@@ -561,7 +566,7 @@ func _draw_module() -> void:
 	var icon := AbilityIcons.reactor(m)
 	if icon != null:
 		draw_texture_rect(icon, r, false)
-	var left := _module_ready_at - Game.match_time
+	var left := _module_time_left()
 	if left > 0.0 and m.cooldown > 0.0:
 		_draw_sweep(r, clampf(left / m.cooldown, 0.0, 1.0))
 	draw_rect(r.grow(1.0), Color(ReactorPanel.option_color(m), 0.35 if left > 0.0 else 0.9), false, 1.5)
