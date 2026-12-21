@@ -150,7 +150,7 @@ func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 	for t in team_count:
 		var row: Array = []
 		for s in team_size:
-			row.append({"human": false, "peer": 0, "name": "", "pick": null, "hover": null, "spells": []})
+			row.append({"human": false, "peer": 0, "name": "", "pick": null, "hover": null, "spells": [], "reactor_page": {}})
 		seats.append(row)
 		bans.append([])
 	_build_turns(posmod(first_team, team_count))
@@ -273,6 +273,7 @@ func set_human(team: int, seat: int, human: bool, peer := 0, player_name := "") 
 	if not human:
 		s.hover = null
 		s.spells = []
+		s.reactor_page = {}
 	if phase == PHASE_BAN or phase == PHASE_PICK:
 		_plan_bots(true)
 	changed.emit()
@@ -404,6 +405,47 @@ func set_spells(team: int, seat: int, ids: Array) -> String:
 	return ""
 
 
+## Empty means Recommended. Check wire types before normalizing untrusted picks.
+func set_reactor_page(team: int, seat: int, page: Dictionary) -> String:
+	if not _valid_seat(team, seat):
+		return "No such seat."
+	if phase == PHASE_DONE:
+		return "The draft is over."
+	var entry: Dictionary = seats[team][seat]
+	if page.is_empty():
+		entry.reactor_page = {}
+		changed.emit()
+		return ""
+	if not page.get("nodes") is Dictionary or not page.get("module", "") is String or not page.get("strain", "") is String:
+		return "Invalid Reactor page."
+	if page.nodes.size() > ReactorPage.rules().options.size():
+		return "Too many nodes."
+	for id in page.nodes:
+		if not id is String or not page.nodes[id] is int or page.nodes[id] < 0:
+			return "Invalid Reactor points."
+	var why := ReactorPage.problem(page, entry.pick if entry.pick != null else entry.hover)
+	if why == "":
+		entry.reactor_page = ReactorPage.normalized(page)
+		changed.emit()
+	return why
+
+
+func reactor_page_for(team: int, seat: int) -> Dictionary:
+	var entry: Dictionary = seats[team][seat]
+	var champ = entry.pick if entry.pick != null else entry.hover
+	return ReactorPage.legal_or_recommended(entry.reactor_page if entry.human else {}, champ)
+
+
+func reactor_pages() -> Array:
+	var out := []
+	for t in team_count:
+		var row := []
+		for s in team_size:
+			row.append(reactor_page_for(t, s))
+		out.append(row)
+	return out
+
+
 ## Every seat's utility spells, as [team][seat] = two ids. A seat that never
 ## chose gets its picked champion's class pair.
 func spells() -> Array:
@@ -473,6 +515,7 @@ func state_for(team: int) -> Dictionary:
 				"pick": _path(seat.pick),
 				"hover": _path(seat.hover) if t == team else "",
 				"spells": spells_for(t, s) if t == team else [],
+				"reactor_page": reactor_page_for(t, s) if t == team or phase == PHASE_DONE else {},
 			})
 		rows.append(row)
 	var shown_bans: Array = []

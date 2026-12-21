@@ -15,8 +15,8 @@ func _boot() -> void:
 	super._boot()
 
 
-func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
-	super.start_drafted_match(per_team, picks, spells, map)
+func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "", pages: Array = []) -> void:
+	super.start_drafted_match(per_team, picks, spells, map, pages)
 	get_tree().create_timer(_level_after).timeout.connect(_level_players)
 
 

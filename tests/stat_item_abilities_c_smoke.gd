@@ -11,6 +11,11 @@ func _run() -> void:
 	Game.picked_team_size = 5
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	# Check base stats and kit effects without Reactor bonuses.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	var me: Champion = Game.player
 	var ally: Champion = Game.units.filter(func(u): return u.is_champion and u.team == me.team and u != me)[0]
 	var enemies := Game.units.filter(func(u): return u.is_champion and u.team != me.team)

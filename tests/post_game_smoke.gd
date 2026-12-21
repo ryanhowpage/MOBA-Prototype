@@ -146,7 +146,10 @@ func _run(size: int) -> void:
 	var blue := _champs(Game.TEAM_BLUE)
 	var red := _champs(Game.TEAM_RED)
 	_check(blue.size() == size and red.size() == size, "%d Voyagers per team" % size)
+	# Measure base mitigation, healing and shielding without Reactor modifiers.
 	for c in blue + red:
+		c.reactor_page = {}
+		c.recalculate_stats()
 		c.stats = MatchStats.new()
 		c.global_position = Vector3(0, 0, 0)
 	var me: Champion = Game.player

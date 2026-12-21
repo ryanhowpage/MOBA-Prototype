@@ -86,6 +86,9 @@ func _start_match() -> void:
 	player.player_name = PlayerProfile.player_name()
 	player.relic_loadout = Relics.default_loadout(player.data.champion_class)
 	give_spells(player, Game.picked_spells)
+	ReactorPage.assign(player, {} if self is Tutorial else Game.picked_reactor_page)
+	player.hp = player.max_hp
+	player.mana = player.max_mana
 	Game.player = player
 	meter.tracked = player
 

@@ -74,6 +74,7 @@ func _start() -> void:
 		_check(false, "finished in time")
 		_finish())
 	_net = DedicatedServer.instance(get_tree())
+	_net.draft_received.connect(_pick_test_page)
 	_pilot = DraftAutopilot.new()
 	var pilot := _pilot
 	pilot.net = _net
@@ -90,6 +91,15 @@ func _start() -> void:
 				_teleport_markers += 1)
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
 	_run()
+
+
+## A fallback pick can have Spell Battery on its Recommended page. Draft
+## zero points explicitly so Barrier Pulse always uses its base cooldown.
+func _pick_test_page(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	_net.draft_received.disconnect(_pick_test_page)
+	_net.send_reactor_page(ReactorPage.empty_page())
 
 
 func _check(ok: bool, what: String) -> void:
@@ -126,6 +136,7 @@ func _run() -> void:
 	if me == null:
 		_finish()
 		return
+	_check(me.reactor_page == ReactorPage.empty_page(), "the server kept our zero-point Reactor page")
 	_check(me.data.resource_path == _pilot.locked, "it is the Voyager we picked (%s)" % me.unit_name)
 	_check(Game.player == me and me.puppet, "it is the player and a puppet (the server simulates)")
 	_check(_world._hud != null and Game.camera != null, "HUD and camera are up")

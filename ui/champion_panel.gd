@@ -23,6 +23,8 @@ const LEVEL_CENTER := Vector2(LEFT + 52, 52)
 const SPELL_SIZE := 52.0
 const SPELL_GAP := 6.0
 const SPELL_X := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 4
+## Reactor Module icon (ReactorPage), right of F, with a cooldown sweep.
+const MODULE_RECT := Rect2(SPELL_X + 2 * (SPELL_SIZE + SPELL_GAP), 6, 24, 24)
 ## Left edge of the health and mana bars.
 const BARS_X := LEFT + 98.0
 const BARS_RIGHT := LEFT + 556.0
@@ -62,6 +64,8 @@ var _callout_slot := ""
 var _callout_left := 0.0
 ## The icon shown beside the tooltip text (set by _get_tooltip).
 var _tip_icon: Texture2D = null
+## Match time the Module's cooldown ends (from its "reactor" cue).
+var _module_ready_at := 0.0
 
 
 func _ready() -> void:
@@ -69,6 +73,27 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# A non-empty tooltip turns tooltips on; _get_tooltip picks the text.
 	tooltip_text = " "
+	Game.reactor_cue.connect(_on_reactor_cue)
+
+
+## A Module trigger cue for this champion starts its HUD cooldown sweep.
+func _on_reactor_cue(unit, module_id: String) -> void:
+	if not _has_champ() or unit != champ:
+		return
+	var m := _module()
+	if m != null and module_id == m.id and m.cooldown > 0.0:
+		_module_ready_at = Game.match_time + m.cooldown
+
+
+## The champion's Reactor Module (null if none).
+func _module() -> ReactorPageOption:
+	if not _has_champ():
+		return null
+	var page = champ.get("reactor_page")
+	if not (page is Dictionary) or page.is_empty():
+		return null
+	var m := ReactorPage.rules().find(String(page.get("module", "")))
+	return m if m != null and m.is_module() else null
 
 
 func cue_callout(id: String, actor, partner) -> void:
@@ -103,6 +128,10 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if _ability_rect(i).has_point(at_position):
 			_tip_icon = AbilityIcons.champion(champ.data, champ.abilities[champ.ability_order[i]])
 			return _ability_tooltip(champ.abilities[champ.ability_order[i]])
+	var m := _module()
+	if m != null and MODULE_RECT.grow(2).has_point(at_position):
+		_tip_icon = AbilityIcons.reactor(m)
+		return "%s\nReactor: %s" % [ReactorPanel.describe(m), ReactorPage.summary(champ.reactor_page)]
 	if PASSIVE_RECT.has_point(at_position):
 		_tip_icon = AbilityIcons.champion(champ.data, champ.data.passive)
 		return _passive_tooltip()
@@ -259,6 +288,7 @@ func _draw() -> void:
 			draw_rect(rect.grow(-2.0), Color(BondBar.TEMPLATE_COLORS.callout, _callout_left / BondFx.LIFE), false, 3.0)
 	for i in mini(champ.spells.size(), Spells.KEYS.size()):
 		_draw_spell(font, i)
+	_draw_module()
 	_draw_bars(font)
 	_draw_pet(font)
 	_draw_economy(font)
@@ -519,6 +549,22 @@ func _draw_spell(font: Font, i: int) -> void:
 		border = COL_IDLE
 	draw_rect(r.grow(1.0), border, false, 2.0)
 	_keycap(font, r.position + Vector2(-4, -3), Keybinds.short_label("spell_%d" % (i + 1), Spells.KEYS[i]))
+
+
+## The Reactor Module icon with a sweep while its cooldown runs.
+func _draw_module() -> void:
+	var m := _module()
+	if m == null:
+		return
+	var r := MODULE_RECT
+	draw_rect(r, DarkRelay.INSET)
+	var icon := AbilityIcons.reactor(m)
+	if icon != null:
+		draw_texture_rect(icon, r, false)
+	var left := _module_ready_at - Game.match_time
+	if left > 0.0 and m.cooldown > 0.0:
+		_draw_sweep(r, clampf(left / m.cooldown, 0.0, 1.0))
+	draw_rect(r.grow(1.0), Color(ReactorPanel.option_color(m), 0.35 if left > 0.0 else 0.9), false, 1.5)
 
 
 ## One pip per rank under the box: gold when learned, outlined when the

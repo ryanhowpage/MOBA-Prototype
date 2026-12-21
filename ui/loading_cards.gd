@@ -36,6 +36,8 @@ class Seat extends Control:
 	var slot := -1
 	var spells: PackedStringArray
 	var relics: Array[Texture2D] = []
+	## Reactor Module icon (null if none).
+	var module: Texture2D = null
 	var percent := -1
 	var unit_scale := 1.0
 	var picture := Portrait.new()
@@ -82,6 +84,10 @@ class Seat extends Control:
 			label(Vector2(inset + 4*s, 21*s), tag, 11, Palette.SOFT)
 			label(Vector2(inset, bottom + 18*s), data.display_name, 17, Palette.TEXT, w - 2*inset)
 			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset)
+		if module != null:
+			var mbox := Rect2(inset, 29*s, 22*s, 22*s)
+			draw_rect(mbox, Palette.SEAT)
+			draw_texture_rect(module, mbox.grow(-s), false)
 		for i in relics.size():
 			var box := Rect2(w - inset - 18*s, (8 + i*20)*s, 18*s, 18*s)
 			draw_rect(box, Palette.SEAT)
@@ -160,10 +166,13 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 				card.who = str(draft.get("name", ""))
 			var ids: Array = draft.get("spells", [])
 			var relic_ids: Array = draft.get("relics", [])
+			var reactor = draft.get("reactor_page", {})
 			if entry.size() > 14 and not str(entry[14]).is_empty():
 				card.who = str(entry[14])
 			if entry.size() > 10:
 				ids = entry[10]
+			if entry.size() > 16 and entry[16] is Dictionary and not entry[16].is_empty():
+				reactor = entry[16]
 			if card.mine:
 				if card.who.is_empty():
 					card.who = PlayerProfile.player_name()
@@ -171,6 +180,8 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 					ids = Game.picked_spells
 				if net == null and not Game.picked_relics.is_empty():
 					relic_ids = Game.picked_relics
+				if net == null and not Game.picked_reactor_page.is_empty():
+					reactor = Game.picked_reactor_page
 			if card.who.is_empty():
 				card.who = "Bot"
 			if net == null and d:
@@ -178,6 +189,12 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 					ids = Spells.default_ids(d.champion_class)
 				if relic_ids.is_empty():
 					relic_ids = Relics.default_loadout(d.champion_class).map(func(r): return r.id)
+				if not (reactor is Dictionary) or reactor.is_empty():
+					reactor = ReactorPage.recommended(d.champion_class)
+			if reactor is Dictionary:
+				var m := ReactorPage.rules().find(String(reactor.get("module", "")))
+				if m != null and m.is_module():
+					card.module = AbilityIcons.reactor(m)
 			for id in ids:
 				var spell := Spells.by_id(str(id))
 				if spell:

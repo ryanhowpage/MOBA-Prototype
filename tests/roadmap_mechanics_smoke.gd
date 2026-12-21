@@ -62,7 +62,12 @@ func _match(id: String) -> Array:
 	var ally = null
 	var foes := []
 	for u in Game.units:
-		if not u.is_champion or u == me:
+		if not u.is_champion:
+			continue
+		# Keep exact ability values independent of Recommended pages.
+		u.reactor_page = {}
+		u.recalculate_stats()
+		if u == me:
 			continue
 		if u.team == me.team:
 			ally = u

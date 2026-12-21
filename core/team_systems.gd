@@ -313,7 +313,7 @@ func _on_drop_picked(champ) -> void:
 	var reward := drop_reward()
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
-			Game.award_gold(u, reward[0], false)
+			Game.award_gold(u, reward[0], false, "drone")
 	Game.pool.add(t, reward[1])
 	_count_pack_taken(t)
 	drop = null

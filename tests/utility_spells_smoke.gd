@@ -66,12 +66,19 @@ func _start_match(spells: Array, keep_bots := false) -> void:
 	Game.picked_champion = setup.blue_team[0]
 	Game.picked_team_size = 5
 	Game.picked_spells = spells
+	# Measure the spell alone, without spell drain from the recommended page.
+	Game.picked_reactor_page = ReactorPage.empty_page()
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	if not keep_bots:
 		for n in get_tree().root.find_children("*", "BotAI", true, false):
 			n.queue_free()
 	await _frames(1)
+	# Measure base heals and shields on every recipient, including bots.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 
 
 func _put(c, p: Vector3) -> void:

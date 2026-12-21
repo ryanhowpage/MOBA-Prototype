@@ -248,6 +248,13 @@ func _run_offline() -> void:
 	# 15 m from the first bot, toward the middle of the map.
 	var b_pos: Vector3 = bots[0].champ.global_position
 	var spot: Vector3 = Game.clamp_to_map(b_pos + (Vector3.ZERO - b_pos).normalized() * 15.0)
+	# Exercise the same Assist twice, first from a bot, then from the player.
+	# Process the bot ping before any player jobs can start or finish en route.
+	var bot_ping := pings.place(me.team, Pings.ASSIST, spot, "Bot", true)
+	for b in bots:
+		b._answer_pings(1.0)  # Full health, as set above.
+	_check(bots.all(func(b): return b._ping_seen >= bot_ping.serial and b.ping_job.is_empty()) \
+			and pings._serial == bot_ping.serial, "a bot's ping doesn't send other bots")
 	var serial_before := pings._serial
 	pings.place(me.team, Pings.ASSIST, spot, me.unit_name, false, me)
 	await _wait(0.6)
@@ -261,11 +268,6 @@ func _run_offline() -> void:
 		await _wait(1.5)
 		var d1: float = Game.flat_dist(b0.champ.global_position, spot)
 		_check(d1 < d0 - 1.0 or d1 < 4.5, "an answering bot heads for the spot (%.1f -> %.1f m)" % [d0, d1])
-	# Bot pings never set off other bots.
-	var jobs_before := bots.filter(func(b): return not b.ping_job.is_empty()).size()
-	pings.place(me.team, Pings.ASSIST, spot, "Bot", true)
-	await _wait(0.5)
-	_check(bots.filter(func(b): return not b.ping_job.is_empty()).size() == jobs_before, "a bot's ping doesn't send other bots")
 	# Danger and enemy missing.
 	var near = bots[1]
 	pings.place(me.team, Pings.DANGER, near.champ.global_position, me.unit_name, false, me)
