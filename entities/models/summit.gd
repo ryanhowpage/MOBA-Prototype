@@ -71,6 +71,14 @@ var _charge: Node3D
 var _drop_shell: Node3D
 var _ground_axe: Node3D
 var _ground_rope: Node3D
+## Things that hang and swing, for the animators: the braid over the left
+## shoulder, the breath mask at the throat, the gear on each side of the
+## harness, and the loose rope end on the back of the pack.
+var _braid: Node3D
+var _mask: Node3D
+var _rack_l: Node3D
+var _rack_r: Node3D
+var _rope_end: Node3D
 
 ## Which ability move is playing ("Q", "W", "E" or ""), and for how long.
 var _act := ""
@@ -237,9 +245,15 @@ func _build() -> void:
 	_drop_shell.top_level = true
 	_drop_shell.visible = false
 
+	_braid = pivot(Vector3(0.115, -0.09, -0.02), head)
+	_mask = pivot(Vector3(0, 0.7, 0.12), torso)
+	_rack_l = pivot(Vector3(0.25, 0.1, -0.03), hips)
+	_rack_r = pivot(Vector3(-0.25, 0.1, 0.02), hips)
+	_rope_end = pivot(Vector3(0.075, 0.0, -0.15), _coil)
+
 
 func _build_axe(p: Node3D) -> void:
-	part(cyl(0.022, 0.026, 0.78, 6), _slate, Vector3(0, 0.27, 0), Vector3.ZERO, Vector3.ONE, p)
+	part(cyl(0.022, 0.026, 0.78, 6), _rope_mat, Vector3(0, 0.27, 0), Vector3.ZERO, Vector3.ONE, p)
 	part(cyl(0.028, 0.028, 0.12, 6), _gold, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, p)
 	part(prism(0.03, 0.08, 0.03), _steel, Vector3(0, -0.15, 0), Vector3(180, 0, 0), Vector3.ONE, p)
 	var head_n := pivot(Vector3(0, 0.66, 0), p)
