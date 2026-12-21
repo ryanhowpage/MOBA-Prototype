@@ -192,6 +192,15 @@ except FileNotFoundError:
     FIT = {}
 
 
+_lit = {}
+exec(open(os.path.join(_d, "lit_hull.py")).read(), _lit)
+exec(open(os.path.join(_d, "glyphs_v3.py")).read(), _lit)
+for _key, _body in _lit["V3"].items():
+    # Retain the existing tier and category, with coordinates in frame space.
+    GLYPHS[_key] = (*GLYPHS[_key][:2], _body)
+    NUDGE[_key] = (0, 0, 1.0)
+
+
 def svg(k):
     tier, cat, body = GLYPHS[k]
     a = ACC[cat]
