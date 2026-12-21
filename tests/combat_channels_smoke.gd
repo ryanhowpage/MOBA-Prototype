@@ -46,6 +46,7 @@ func _ready() -> void:
 	_case_39()
 	_case_40()
 	_case_41()
+	_case_37()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -231,3 +232,18 @@ func _case_41() -> void:
 			c.apply_root(1.0)
 		AbilityRunner.light_delay_land(c, foe, a, 20.0, 0)
 		_check((c.position.x > foe.position.x) == (state == "root"), "C41 Landing during " + state)
+
+
+func _case_37() -> void:
+	var c := _hero("astronaut")
+	var lost := _hero("keel", 1, Vector3.RIGHT)
+	c.passive_cooldown_left = 99.0
+	c._release_attack(lost)
+	lost.alive = false
+	var next := _hero("keel", 1, Vector3.RIGHT)
+	c.passive_cooldown_left = 0.0
+	c._release_attack(next)
+	for p in get_children():
+		if p is Projectile and p.source == c:
+			p._process(1.0)
+	_check(next.slow_time > 0.0 and c._charged_bonus == 0.0, "C37 Lost shot cannot delay Charged Glove")

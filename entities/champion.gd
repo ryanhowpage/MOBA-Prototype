@@ -336,8 +336,8 @@ var _sample_next := -1.0
 ## speed from samples, and seconds left before they all wear off.
 var sample_rush_stacks := 0
 var sample_rush_left := 0.0
-## Charged Glove bonuses waiting for the attack that carries them to land.
-var _charged_landing: Array = []
+## Charged Glove payload for an instant hit or the shot being created.
+var _charged_bonus := 0.0
 ## Lifesteal surge (AbilityData.lifesteal_buff_pct): extra lifesteal until
 ## surge_time runs out, then surge_hp_cost of current health is lost.
 var surge_lifesteal := 0.0
@@ -3410,6 +3410,8 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 
 func _setup_projectile(shot) -> void:
+	shot.charged_bonus = _charged_bonus
+	_charged_bonus = 0.0
 	if _empower_shot_pending and not _empower_landing.is_empty():
 		_empower_shot_pending = false
 		shot.empower_ability = _empower_landing.pop_back()
@@ -3490,11 +3492,7 @@ func _release_attack(t) -> void:
 		charged = p.amount_for(self)
 		passive_cooldown_left = p.cooldown
 		Game.emit_fx("passive", self, null, {"target": t})
-	# Every attack queues an entry so the bonus lands with the attack that carried it.
-	if p != null and p.trigger == "charged_attack":
-		_charged_landing.append(charged)
-		if _charged_landing.size() > 4:
-			_charged_landing.pop_front()
+	_charged_bonus = charged
 	if t != null and is_instance_valid(t) and t.team != team:
 		# Binary Lock: the attack on a Hunted target carries the bonus.
 		if p != null and p.trigger == "pack_hunt" and t.hunted_by == self and t.hunted_time > 0.0:
@@ -4024,6 +4022,8 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	var bonus := _charged_bonus
+	_charged_bonus = 0.0
 	Relics.on_attack_landed(self, target, amount)
 	ReactorPage.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
@@ -4063,9 +4063,8 @@ func _on_attack_landed(target, amount: float) -> void:
 		heal(amount * steal * ItemPassivesD.drink_mult(self, target), self, true)
 	if inventory != null:
 		inventory.on_attack_landed(target, amount, crit)
-	if not _charged_landing.is_empty():
-		var bonus: float = _charged_landing.pop_front()
-		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
+	if bonus > 0.0:
+		if target != null and is_instance_valid(target) and target.alive and target.team != team:
 			target.take_damage(bonus, self, p.damage_type_id())
 			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -4605,7 +4604,7 @@ func _on_death(killer) -> void:
 	_empower_shot_pending = false
 	spellblade_time = 0.0
 	double_shot_time = 0.0
-	_charged_landing.clear()
+	_charged_bonus = 0.0
 	if data != null and data.passive != null and data.passive.trigger == "attack_stacks" and passive_stacks >= maxi(data.passive.count, 1):
 		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
 	passive_stacks = 0
