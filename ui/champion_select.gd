@@ -282,19 +282,18 @@ func _build() -> void:
 	mode_box.visible = not online
 	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
-	mode_box.add_child(DarkRelay.label("Mode", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
-	_mode_pick = _dropdown(130.0, "Team size and map")
+	_mode_pick = _dropdown(152.0, "Team size and map")
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
-		_mode_pick.add_item("%dv%d  ·  %s" % [n, n, MatchSetup.map_name(n)])
+		_mode_pick.add_item("%dv%d · %s" % [n, n, MatchSetup.map_name(n)])
 		_mode_pick.set_item_metadata(_mode_pick.item_count - 1, n)
 	# The single lane at 5v5 too.
 	if max_size >= MatchSetup.THREE_LANE_SIZE:
 		var five := MatchSetup.THREE_LANE_SIZE
-		_mode_pick.add_item("%dv%d  ·  %s" % [five, five, MatchSetup.map_title(MatchSetup.MAP_SPIRE)])
+		_mode_pick.add_item("%dv%d · %s" % [five, five, MatchSetup.map_title(MatchSetup.MAP_SPIRE)])
 		_mode_pick.set_item_metadata(_mode_pick.item_count - 1, MODE_SPIRE_FIVE)
 	# Three teams of three on the triangle map.
-	_mode_pick.add_item("3v3v3  ·  %s" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
+	_mode_pick.add_item("3v3v3 · %s" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
 	_mode_pick.set_item_metadata(_mode_pick.item_count - 1, MODE_DELTA)
 	_mode_pick.item_selected.connect(_on_mode_pick)
 	mode_box.add_child(_mode_pick)
@@ -329,9 +328,6 @@ func _build() -> void:
 	_spell_picker.button_width = 124.0
 	_spell_picker.show_suggested = false
 	_spell_picker.show_heading = false
-	var spells_label := DarkRelay.label("Spells", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
-	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	options.add_child(spells_label)
 	_spell_picker.ids = spell_ids.duplicate()
 	_spell_picker.changed.connect(_on_spells_changed)
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -342,7 +338,8 @@ func _build() -> void:
 	options.add_child(_relic_row)
 	_relic_row.add_child(DarkRelay.label("Relics", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for slot in 3:
-		var rp := _dropdown(112.0, "Relic %d of your loadout" % (slot + 1))
+		var rp := _dropdown(104.0, "Relic %d of your loadout" % (slot + 1))
+		rp.clip_text = false  # As wide as the relic's name; see _lineup below.
 		rp.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
@@ -360,7 +357,7 @@ func _build() -> void:
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
 	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_reactor_tile.custom_minimum_size = Vector2(136, 0)
+	_reactor_tile.custom_minimum_size = Vector2(150, 0)
 	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_reactor_tile.clip_text = true
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
@@ -374,8 +371,8 @@ func _build() -> void:
 	_lineup.scroll_active = false
 	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lineup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# Widths in this row (separation 8, mode 130, relics 3x112, Reactor 136,
-	# lineup 90) keep 5v5 with a bond lineup inside DESIGN_SIZE.x (1600).
+	# This row stays inside DESIGN_SIZE.x (1600) at 5v5 with the three longest
+	# relic names. A bond lineup takes that room, so relic names clip while it shows.
 	_lineup.custom_minimum_size = Vector2(90, 0)
 	_lineup.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	options.add_child(_lineup)
@@ -383,7 +380,10 @@ func _build() -> void:
 	filler.name = "Filler"
 	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	options.add_child(filler)
-	_lineup.visibility_changed.connect(func(): filler.visible = not _lineup.visible)
+	_lineup.visibility_changed.connect(func() -> void:
+		filler.visible = not _lineup.visible
+		for rp in _relic_picks:
+			rp.clip_text = _lineup.visible)
 
 	_start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
 	_start.focus_mode = Control.FOCUS_NONE
