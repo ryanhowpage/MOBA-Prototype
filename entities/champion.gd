@@ -252,6 +252,7 @@ var double_shot_time := 0.0
 ## (stun, slow, drain...) land with it; then queued until that attack lands.
 var empower_ability: AbilityData = null
 var _empower_landing: Array = []
+var _instant_parried := false
 ## True between queueing an empowered attack and its shot being made, so a
 ## ranged shot takes its empower with it (see _setup_projectile).
 var _empower_shot_pending := false
@@ -3529,9 +3530,10 @@ func _release_attack(t) -> void:
 		Game.emit_fx("passive", self, null, {"effect": "double_shot_spent"})
 	var instant_gun := strafe_gun if projectile_speed <= 0.0 or instant_attack else ""
 	var true_round := instant_gun != "" and instant_gun != "L" and strafe_tally >= p.tally_unlock
+	_instant_parried = false
 	super._release_attack(t)
 	_empower_shot_pending = false
-	if instant_gun != "":
+	if instant_gun != "" and not _instant_parried:
 		StrafeKit.landed(self, t, instant_gun, true_round)
 	if double_shot:
 		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
@@ -4019,6 +4021,13 @@ func _attack_info(t, info: Dictionary) -> void:
 		info["form"] = shark_form
 	if strafe_gun != "":
 		info["gun"] = strafe_gun
+
+
+func _discard_parried_attack() -> void:
+	_instant_parried = true
+	_charged_bonus = 0.0
+	if _empower_shot_pending and not _empower_landing.is_empty():
+		_empower_landing.pop_back()
 
 
 func _on_attack_landed(target, amount: float) -> void:

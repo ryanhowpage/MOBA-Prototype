@@ -47,6 +47,7 @@ func _ready() -> void:
 	_case_40()
 	_case_41()
 	_case_37()
+	_case_6()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -247,3 +248,21 @@ func _case_37() -> void:
 		if p is Projectile and p.source == c:
 			p._process(1.0)
 	_check(next.slow_time > 0.0 and c._charged_bonus == 0.0, "C37 Lost shot cannot delay Charged Glove")
+
+
+func _case_6() -> void:
+	for id in ["shear", "astronaut"]:
+		var c := _hero(id)
+		var t := _hero("equinox", 1, Vector3.RIGHT)
+		c.inventory.add(load("res://data/items/inertia_plating.tres"))
+		c.inventory.add(load("res://data/items/arc_cartridge.tres"))
+		c.inventory._momentum = 1.0
+		if id == "shear":
+			c.cast("W", t.position)
+		t.parry_time = 1.5
+		t.parry_stun = 0.5
+		c._release_attack(t)
+		for p in get_children():
+			if p is Projectile and p.source == c:
+				p._process(1.0)
+		_check(c.is_stunned() and t.hp == t.max_hp and not t.is_stunned() and t.slow_time <= 0.0 and c._empower_landing.is_empty(), "C6 Block attack payload from " + id)

@@ -783,8 +783,14 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
+		var can_parry: bool = t.can_parry_hit(self)
 		var dealt: float = ItemPassivesA.attack_hit(self, t, dmg, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
+		if can_parry and t.parry_time <= 0.0:
+			Unit.pending_source = was_source
+			if self is Champion:
+				(self as Champion)._discard_parried_attack()
+			return
 		_on_attack_landed(t, dealt)
 		Unit.pending_source = was_source
 		spawn_echoes(t, dmg, echoes)

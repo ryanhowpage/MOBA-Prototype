@@ -237,9 +237,10 @@ func _process(delta: float) -> void:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "double_shot" if follow_up else "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
+		var can_parry: bool = target.can_parry_hit(src)
 		var dealt: float = target.take_damage(damage, src, damage_type) if follow_up else ItemPassivesA.attack_hit(src, target, damage, damage_type)
 		Unit.pending_crit = Crits.NONE
-		if src != null and not follow_up:
+		if src != null and not follow_up and not (can_parry and target.parry_time <= 0.0):
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
 			if charged_bonus > 0.0 and src is Champion:
