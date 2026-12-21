@@ -275,8 +275,8 @@ def head(b):
     # Headset: ear cups inside the shell and a microphone on a boom.
     for s in (-1, 1):
         p(drum(.052, .046, .040, 9, .010), DARK, sit @ tr(.104 * s, -.012, -.010) @ rot(z=-90 * s))
-    p.small(vm.tube([(.148, -.030, .050), (.142, -.085, .120), (.105, -.110, .178), (.055, -.112, .205)], .0065, 5), DARK)
-    p.small(vm.ellipsoid(.021, .014, .014, 8, 6), RUBBER, tr(.050, -.111, .206))
+    p.small(vm.tube([(.128, -.030, .040), (.124, -.074, .092), (.092, -.090, .132), (.050, -.090, .148)], .0065, 5), DARK)
+    p.small(vm.ellipsoid(.021, .014, .014, 8, 6), RUBBER, tr(.045, -.090, .149))
     # Seal: a fat orange collar under the helmet, on a steel ring.
     p(vm.torus(.178, .036, 22, 6, .85), TAPE, tr(0, -.208, 0) @ scl(1.08, 1, .95))
     p.metal(vm.band(-.184, -.158, .186, .172, 2, .022, 20), STEEL)
