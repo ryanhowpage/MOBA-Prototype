@@ -51,10 +51,12 @@ def C(h):
 
 
 class Pen:
-    """Adds painted pieces to one bone in one node's space."""
+    """Adds painted pieces to one bone in one node's space. `ink` off is for
+    nodes the model hides: a hidden node shrinks its piece to a point, but an
+    outline keeps its width and would leave a black dot."""
 
-    def __init__(self, b, bone, at, base=None):
-        self.b, self.bone, self.at, self.base = b, bone, at, base
+    def __init__(self, b, bone, at, base=None, ink=True):
+        self.b, self.bone, self.at, self.base, self.ink = b, bone, at, base, ink
 
     def __call__(self, bm, paint, local=None, role=None, bone=None, **kw):
         m = local if local is not None else tr()
@@ -63,6 +65,8 @@ class Pen:
         if role is None:
             kw["color"] = C(paint) if isinstance(paint, str) else paint
             role = PAINT
+        if not self.ink:
+            role = role.replace("+ink", "")
         self.b.add(bm, role, self.bone if bone is None else bone, at=self.at, local=m, **kw)
 
     def lit(self, bm, role, local=None, **kw):
@@ -367,10 +371,10 @@ def body(b, hips, torso, chest):
 
 
 def ripcord(b):
-    p = Pen(b, b.bone("_ring_chest"), "_ring_chest")
+    p = Pen(b, b.bone("_ring_chest"), "_ring_chest", ink=False)
     p(vm.torus(.046, .0125, 14, 5), RED, tr(0, -.012, .006) @ rot(x=90))
     p(k.block(.050, .026, .028, .006), RED, tr(0, .036, .004), flat=True)
-    p = Pen(b, b.bone("_ring_hand"), "_ring_hand")
+    p = Pen(b, b.bone("_ring_hand"), "_ring_hand", ink=False)
     p(vm.torus(.046, .0125, 14, 5), RED, rot(x=90))
     b.keep_part("_cord")
 
@@ -510,7 +514,7 @@ def rope(b):
 
 def foam_gun(b, name, m):
     """The foam gun, nozzle along +Z and grip along -Y in the space of `m`."""
-    p = Pen(b, b.bone(name), name, m)
+    p = Pen(b, b.bone(name), name, m, ink=name != "_hip_gun")
     p(k.block(.074, .105, .175, .014), "6B6F73", tr(0, .062, .035), flat=True)
     p.small(k.block(.082, .030, .110, .005), TAPE, tr(0, .050, .040), flat=True)
     p(k.block(.044, .130, .056, .010), DARK, tr(0, -.040, 0) @ rot(x=8), flat=True)
@@ -632,5 +636,5 @@ def build(b: vm.Build):
     mallet(b)
     foam_gun(b, "_hand_gun", tr(0, .0, -.010))
     foam_gun(b, "_hip_gun", b.mat("_hip_gun").inverted() @ b.mat("torso") @ tr(-.335, .125, -.110) @ rot(x=80) @ scl(.86, .86, .86))
-    p = Pen(b, b.bone("_hand_panel"), "_hand_panel")
+    p = Pen(b, b.bone("_hand_panel"), "_hand_panel", ink=False)
     patch_panel(p, tr(), True)
