@@ -21,6 +21,9 @@ extends Champion
 
 const MOVE_SEND_RATE := 10.0
 
+## Absolute server match time, restored even if the trigger cue was missed.
+var module_ready_at := 0.0
+
 ## Enemy waves in the local collision neighborhood that can see this Voyager.
 var collision_teams := 0
 

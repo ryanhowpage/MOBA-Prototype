@@ -776,6 +776,7 @@ func _on_watch(state: Dictionary) -> void:
 				torque.spin = float(value)
 				torque.spectator_spin_cap = 0.0
 	_apply_breach_surges(state.get("breach_surges", {}))
+	_apply_reactor_effects(state.get("reactor_effects", {}))
 	var out: Array = state.get("eliminated", [])
 	if out.size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(out)
@@ -812,6 +813,44 @@ func _apply_reactor(rs: Dictionary) -> void:
 	if reactor is CaptureReactor:
 		reactor.visual_only = true
 		reactor.apply_state(rs)
+
+
+## The owner recalculates once after inventory and rank updates. Remote
+## puppets keep authoritative snapshot health, just like roster updates.
+func _apply_reactor_effects(rows: Dictionary) -> bool:
+	var owner_changed := false
+	for id in _units:
+		var c = _units[id]
+		if not c is Champion or (player != null and c.team != player.team):
+			continue
+		var row: Dictionary = rows.get(id, {})
+		var state := ReactorPage.state(c)
+		var stats: Dictionary = row.get("stats", {})
+		var changed: bool = state.get("stats", {}) != stats
+		if changed:
+			state.stats = stats.duplicate()
+		var timed: Dictionary = row.get("timed", {})
+		for key in ReactorPage.TIMED_KEYS:
+			if not timed.has(key):
+				if c.timed_stats.erase(key):
+					changed = true
+			elif c.timed_stats.get(key) != timed[key]:
+				# Aura refreshes often move only the deadline.
+				if c.timed_stats.get(key, {}).get("stats") != timed[key].stats:
+					changed = true
+				c.timed_stats[key] = timed[key].duplicate(true)
+		if not changed:
+			continue
+		if c == player:
+			owner_changed = true
+		else:
+			var health: float = c.hp
+			var maximum: float = c.max_hp
+			c.recalculate_stats()
+			c.max_hp = maximum
+			c.hp = health
+			c.inventory_changed.emit(c)
+	return owner_changed
 
 
 func _apply_breach_surges(state: Dictionary) -> void:
@@ -949,7 +988,7 @@ func _apply_motion_flags(u, flags: int, flags2: int) -> void:
 			if not flags & DedicatedServer.FLAG_RECALLING:
 				u.recall_left = -1.0
 			elif u.recall_left < 0.0:
-				u.recall_left = Champion.recall_time()
+				u.recall_left = u.recall_duration()
 
 
 ## Keeps _clock near the newest server tick and measures the tick rate.
@@ -1121,6 +1160,8 @@ func _apply_private(me: Dictionary) -> void:
 	if Game.vision is ClientVision and Game.is_team(c.team):
 		Game.vision.reveal_all_until[c.team] = float(me.get("sweep_until", 0.0))
 	_apply_breach_surges(me.get("breach_surges", {}))
+	c.module_ready_at = float(me.get("module_ready_at", 0.0))
+	restat = _apply_reactor_effects(me.get("reactor_effects", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
