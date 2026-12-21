@@ -4,6 +4,10 @@
 
 [Reactor pages](reactor-pages.md) apply across modes. Each player can spend points in Weapons, Hull and Systems, equip a Module and accept an optional Strain for more points. The reference lists each effect and the Recommended Module for each class.
 
+## Bot lane coverage
+
+When a standoff at Salvage drones or the gate stalls, bots return to farming before trying again. While the team waits at an uncontested objective, nearby bots can break away to clear unguarded waves. An allied minion walking toward a target no longer causes a bot to skip a last hit. See the objective stall and lane cover settings in `data/bot_tuning.tres`.
+
 ## Relay Prime objectives
 
 In 5v5 Voyager Select, the captain has 15 seconds after picks lock to place the team's Jammer at one of five marked sites. Teammates can see the captain's hover. Bot captains and expired timers choose a random site.

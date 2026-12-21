@@ -12,6 +12,12 @@ Spending 10 points in any tree unlocks a single Module for 1 point. For example,
 
 Look beside your utility spells for the Module icon and cooldown. The loading screen and scoreboard also show your Module. Hover over the scoreboard icon to inspect a page. Each Module has a visual cue and sound when it triggers.
 
+## Draft and Practice
+
+In an online draft, the editor closes when the phase changes. A restarted draft sends your selection again, even for the same Voyager. Reconnecting restores the remaining Module cooldown. Players and spectators see the shorter Fast Recall channel on the recall bar. Spectators using team vision also see Loud Engine reveals on the minimap.
+
+Play This Draft and Practice Range start with the Voyager's Recommended page. Switching Voyagers in Practice loads the new class default. Dummies have no Reactor bonuses of their own, but their attacks can trigger your Decoy Beacon. Reset Cooldowns clears Module timers, including Overload timers for individual targets, while preserving earned stacks. Reset Everything restores the default enemy Fighter for the next dummy.
+
 ## Optional Strain
 
 Take one drawback to gain 2 extra points. To remove a Strain, bring spending back within the normal budget first.
