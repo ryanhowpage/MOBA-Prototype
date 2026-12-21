@@ -125,6 +125,12 @@ func _run() -> void:
 	for b in Audio.BUSES:
 		buses_ok = buses_ok and AudioServer.get_bus_index(b) != -1
 	_check(buses_ok, "Master, SFX, UI, Music and Voice buses exist")
+	var master := AudioServer.get_bus_index("Master")
+	_check(Audio.silent_run and AudioServer.is_bus_mute(master), "a test run is silent")
+	Audio.set_muted(false)
+	_check(AudioServer.is_bus_mute(master), "unmuting doesn't bring sound back in a test run")
+	_check(not Audio.is_silent_run(PackedStringArray(["--path", ".", "--resolution", "1280x720"])), "the game itself is not silent")
+	_check(Audio.is_silent_run(PackedStringArray(["res://tools/champion_portraits/portraits.tscn"])), "renders from tools/ are silent")
 	var before: float = Audio.get_volume("Music")
 	Audio.set_volume("Music", 0.25)
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), linear_to_db(0.25)), "set_volume changes the Music bus")

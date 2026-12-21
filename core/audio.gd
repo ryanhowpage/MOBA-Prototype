@@ -213,6 +213,9 @@ var enabled := true
 var cull_distance := MAX_DISTANCE
 var volumes := DEFAULT_VOLUME.duplicate()
 var muted := false
+## Tests, renders and captures never play through the speakers, whatever the
+## saved volume says. Sounds still start, so tests can check them.
+var silent_run := false
 ## Track names the match asks for; a file must exist in audio/music/ to play.
 var music_track := ""
 
@@ -244,6 +247,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# No speakers on a dedicated server.
 	enabled = not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless"
+	silent_run = is_silent_run(OS.get_cmdline_args())
 	_setup_buses()
 	load_settings()
 	_listener = AudioListener3D.new()
@@ -263,6 +267,19 @@ func _process(_delta: float) -> void:
 	_follow_camera()
 	_watch_team_systems()
 	_update_music()
+
+
+## Whether these launch arguments start a scene or script from tests/ or
+## tools/. Movie recordings keep their sound: Godot writes it to the file and
+## plays nothing.
+static func is_silent_run(args: PackedStringArray) -> bool:
+	if OS.has_feature("movie"):
+		return false
+	for a in args:
+		var path := a.trim_prefix("res://").trim_prefix("./")
+		if path.begins_with("tests/") or path.begins_with("tools/"):
+			return true
+	return false
 
 
 # --------------------------------------------------------------- buses
@@ -304,7 +321,7 @@ func _apply_volumes() -> void:
 			continue
 		var v: float = volumes.get(b, 1.0)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
-		AudioServer.set_bus_mute(i, v <= 0.001 or (b == "Master" and muted))
+		AudioServer.set_bus_mute(i, v <= 0.001 or (b == "Master" and (muted or silent_run)))
 
 
 func load_settings() -> void:
