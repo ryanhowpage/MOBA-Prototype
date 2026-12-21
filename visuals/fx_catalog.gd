@@ -383,11 +383,11 @@ const RECIPES := {
 	"passive:beepis/double_shot": ["6AF9FF", "FFFC6A", "rails", "", "spiral", ""],
 	"passive:beepis/double_shot_fire": ["E8FAFF", "6AF9FF", "rails", "", "burst", "spear"],
 
-	"flashpoint:Q": ["FFC42E", "D3FF8C", "embers", "sigil", "pillar", ""],
-	"flashpoint:W": ["FFCD3A", "FFFCA0", "embers", "", "burst", "star"],
-	"flashpoint:E": ["F0FF20", "D5FF8C", "embers", "hex", "sigil", ""],
-	"flashpoint:R": ["FFB010", "FFF05C", "embers", "waves", "sigil", ""],
-	"passive:flashpoint": ["FFCA40", "FFF4A0", "embers", "", "burst", ""],
+	"flashpoint:Q": ["FFA526", "FFF175", "embers", "flare", "crest", ""],
+	"flashpoint:W": ["FFDC46", "FFF5D9", "embers", "plasma", "crest", "plasmoid"],
+	"flashpoint:E": ["FFC759", "FFA624", "embers", "jacket", "crest", ""],
+	"flashpoint:R": ["FFF152", "E69226", "embers", "meltdown", "crest", ""],
+	"passive:flashpoint": ["FFBA39", "FFEBC3", "embers", "pilot_light", "seal", ""],
 
 	"glass:Q": ["FFE0FA", "FFDF7A", "shards", "", "burst", "knife"],
 	"glass:W": ["FFB0F5", "FFFFFF", "shards", "", "wings", ""],

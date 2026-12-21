@@ -122,6 +122,28 @@ float motif(vec2 p, float r, float a, float t) {
 		}
 		return eye + sweep + line(r - 0.49 - 0.13*cos(5.0*a + t), 0.055);
 	}
+	// Flashpoint: split the furnace into independent, curved vents.
+	if (pattern >= 18 && pattern <= 22) {
+		float core = line(r - 0.22 - 0.025*sin(t*6.0), 0.065);
+		float vane = a + r*1.65 - t*0.85;
+		if (pattern == 18) {
+			return core + line(r - 0.45, 0.07) * smoothstep(-0.4, 0.3, sin(3.0*vane));
+		}
+		if (pattern == 19) {
+			float ports = smoothstep(0.05, 0.55, cos(6.0*vane));
+			return core + ports * (line(r - 0.54, 0.245) + line(r - 0.74, 0.035));
+		}
+		if (pattern == 20) {
+			return core + line(r - 0.53 + 0.18*cos(2.0*a + 4.0*t), 0.065);
+		}
+		if (pattern == 21) {
+			return line(r - 0.62, 0.09) * smoothstep(-0.7, -0.3, cos(a*8.0 - t))
+					+ line(r - 0.44, 0.045) * smoothstep(-0.5, 0.0, sin(a*8.0 + t));
+		}
+		float blades = line(sin(1.5*vane + 0.65*r), 0.68) * smoothstep(0.18, 0.37, r);
+		float gate = smoothstep(-0.9, -0.5, cos(12.0*a - t));
+		return core + blades * (1.0 - smoothstep(0.56, 0.69, r)) + line(r - 0.72, 0.052)*gate;
+	}
 	return 0.0;
 }
 

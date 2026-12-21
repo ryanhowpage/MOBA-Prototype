@@ -148,11 +148,12 @@ const MOTIFS := {
 ## Ground patterns (fx_ground.gdshader `pattern`).
 const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "cracks": 5, "grid": 6,
 	"dots": 7, "petals": 8, "waves": 9, "reticle": 10, "vortex": 11, "chevrons": 12,
-	"escort": 13, "capstan": 14, "bulwark": 15, "anchor": 16, "fleet": 17}
+	"escort": 13, "capstan": 14, "bulwark": 15, "anchor": 16, "fleet": 17,
+	"pilot_light": 18, "flare": 19, "plasma": 20, "jacket": 21, "meltdown": 22}
 ## Cast flashes.
 const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown", "crest", "seal"]
 ## Projectile heads.
-const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
+const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity", "plasmoid"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
 	"link", "cross", "chevron", "slash", "eye", "hand"]
@@ -1381,7 +1382,8 @@ static func area_land(area) -> void:
 	var root := spawn_root(area.global_position, 1.4)
 	if root == null:
 		return
-	shock_ring(root, Vector3.ZERO, rec.color, r if rec.form == "crest" else r * 1.15, 0.45, 0.08)
+	if rec.form != "crest":
+		shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
 	var gm := ground_flash(root, rec, r, rec.accent)
 	mark_zone(gm, area.team, area.ability)
 	if rec.form != "crest":
@@ -3003,6 +3005,22 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 	var hot := DarkRelay.glow_mat(c, 2.2)
 	var core := DarkRelay.glow_mat(rec.accent.lerp(Color.WHITE, 0.3), 2.6)
 	match rec.shape:
+		"plasmoid":
+			# A compressed sun with two off-axis magnetic confinement loops.
+			var sun := SphereMesh.new()
+			sun.radius = w * 0.30
+			sun.height = sun.radius * 2.0
+			sun.radial_segments = 16
+			sun.rings = 8
+			_mesh(head, sun, core, Vector3.ZERO, Vector3.ZERO)
+			var orbit := TorusMesh.new()
+			orbit.inner_radius = w * 0.37
+			orbit.outer_radius = w * 0.47
+			orbit.rings = 24
+			orbit.ring_segments = 6
+			for tilt in [-1.0, 1.0]:
+				var loop := _mesh(head, orbit, hot, Vector3.ZERO, Vector3(0, 0, tilt * 38.0))
+				loop.scale.z = 1.55
 		"lance", "spear":
 			var len := 2.0 if rec.shape == "spear" else 1.4
 			_mesh(head, _cyl(w * (0.1 if rec.shape == "spear" else 0.16), len), hot, Vector3.ZERO, Vector3(90, 0, 0))
