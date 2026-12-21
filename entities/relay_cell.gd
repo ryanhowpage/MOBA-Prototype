@@ -25,7 +25,9 @@ var visual_only := false
 ## Online: carried by a Voyager of this team we can't see (-1: no). It then
 ## sits where the server says the carrier is, drawn only on the minimap.
 var hidden_carrier_team := -1
-var _orb: MeshInstance3D
+var _orb: Node3D
+## Ground marker while it lies on the ground (hidden while carried).
+var _marker: MeshInstance3D
 var _label: Label3D
 var _t := 0.0
 
@@ -35,12 +37,39 @@ func _ready() -> void:
 	if not visual_only:
 		time_left = rules.cell_lifetime
 	var col := color()
-	_orb = MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(0.6, 0.9, 0.6)
-	_orb.mesh = prism
-	_orb.material_override = DarkRelay.glow_mat(col, 3.0)
+	_orb = Node3D.new()
 	add_child(_orb)
+	# Lit Hull look (visuals/prop_look.gd): a painted canister frame (two
+	# caps and three ribs) round a glowing core crystal, slow motes, and a
+	# marker on the ground while it lies there.
+	var look: Array = PropLook.GEAR
+	var trim := PropLook.trim(look[1], 0.025)
+	var paint := PropLook.body(look[0], 0.025)
+	for y in [-0.42, 0.42]:
+		PropLook.part(_orb, PropLook.cyl(0.3, 0.3, 0.1, 6), paint, Vector3(0, y, 0)).set_meta("sharp", true)
+	for i in 3:
+		var a := TAU * i / 3.0 + PI / 6.0
+		PropLook.part(_orb, PropLook.box(Vector3(0.06, 0.78, 0.06)), trim, Vector3(cos(a) * 0.27, 0, sin(a) * 0.27))
+	var crystal := MeshInstance3D.new()
+	var prism := PrismMesh.new()
+	prism.size = Vector3(0.36, 0.34, 0.36)
+	crystal.mesh = prism
+	crystal.position.y = 0.17
+	var tip := MeshInstance3D.new()
+	tip.mesh = prism
+	tip.position.y = -0.34
+	tip.rotation.z = PI
+	var glow := PropLook.light(col, ArtDirection.CORE_ENERGY)
+	crystal.material_override = glow
+	tip.material_override = glow
+	crystal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crystal.add_child(tip)
+	_orb.add_child(crystal)
+	PropLook.soften(_orb, 0.45)
+	if Game.presentation:
+		PropLook.motes(_orb, col, {"sphere": 0.35, "amount": 8, "speed": 0.4, "life": 1.4})
+		_marker = NpcCue.marker(self, 0.9, Color(col, 0.6), 4, 0.04, 0.15)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 36
@@ -76,6 +105,8 @@ func _process(delta: float) -> void:
 	_orb.position.y = (3.4 if carried else 0.9) + 0.15 * sin(_t * 3.0)
 	_orb.rotation.y = _t * 1.5
 	_label.position.y = _orb.position.y + 0.8
+	if _marker != null:
+		_marker.visible = not carried
 	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(maxf(time_left, 0.0))), "" if carried else "  [%s]" % Keybinds.labels("interact")]
 	if Game.game_over:
 		return

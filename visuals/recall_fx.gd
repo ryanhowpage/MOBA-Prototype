@@ -12,12 +12,15 @@ extends Node3D
 ##
 ## While the champion channels, a relay pad glows under it and fills from the
 ## center, a segmented progress ring in its team color lights up clockwise,
-## its champion's particles (the passive recipe in visuals/fx_catalog.gd, so
-## Flashpoint recalls in embers and Bloom in petals) rise around it in rings, and a
-## relay beam comes down from above, brightening as the recall charges. A
-## canceled recall fizzles out. A finished one leaves a departure flash where
-## the champion stood (depart()) and an arrival flash at the fountain
-## (arrive()).
+## and its champion's particles (the passive recipe in visuals/fx_catalog.gd,
+## so Flashpoint recalls in embers and Bloom in petals) rise around it. On
+## top of that each Voyager builds its own channel (VoyagerMoments.STYLES:
+## a relay beam, a helix of its glyphs, glyphs in orbit, a rain, rings
+## stacking up the body, a vortex, sonar pulses, a cage of light, a seal
+## over the head, a shell, a fountain or arcs), which grows as the recall
+## charges. A canceled recall fizzles out. A finished one leaves the
+## Voyager's own departure where it stood (depart()) and an arrival flash at
+## the fountain (arrive()).
 ##
 ## Teleports start from a "teleport_start" event (teleport_begin()) and stop
 ## on "teleport_cancel" or the departure, counting their channel down here,
@@ -53,6 +56,8 @@ var champ
 var online := false
 ## The champion's passive recipe (colors and particle motif).
 var rec: Dictionary
+## Its recall style (VoyagerMoments.style(): chan, out, death, glyph).
+var style: Dictionary
 var team_col := Color.WHITE
 
 var _on := false
@@ -76,6 +81,9 @@ var _core: MeshInstance3D
 var _core_mat: ShaderMaterial
 var _rings: CPUParticles3D
 var _motes: CPUParticles3D
+## The Voyager's own channel layer (null for the relay beam).
+var _rite: VoyagerMoments.Rite
+var _delta := 0.0
 var _sound: Node
 
 
@@ -95,6 +103,7 @@ static func recipe_for(c) -> Dictionary:
 
 func _ready() -> void:
 	rec = recipe_for(champ)
+	style = VoyagerMoments.of(champ)
 	team_col = Game.team_color(champ.team)
 	_sc = AbilityFx._scale(champ)
 
@@ -105,7 +114,7 @@ func progress() -> float:
 		return clampf(1.0 - _chan_left / _chan_time, 0.0, 1.0)
 	if champ == null or not is_instance_valid(champ) or not champ.is_recalling():
 		return 0.0
-	return clampf(1.0 - champ.recall_left / Champion.recall_time(), 0.0, 1.0)
+	return clampf(1.0 - champ.recall_left / maxf(champ.recall_duration(), 0.001), 0.0, 1.0)
 
 
 ## True while a teleport channels (from its start event until it is canceled,
@@ -151,6 +160,8 @@ func _process(delta: float) -> void:
 		_on = false
 		_tele = ""
 		_stop_sound()
+		if _rite != null:
+			_rite.set_running(false)
 		if not _departed:
 			_end_left = GRACE
 	if _end_left >= 0.0:
@@ -161,6 +172,7 @@ func _process(delta: float) -> void:
 		_progress = progress()
 	var target := 1.0 if _on and not _departed else 0.0
 	_fade = move_toward(_fade, target, FADE_RATE * delta)
+	_delta = delta
 	if _built:
 		_draw()
 
@@ -174,10 +186,13 @@ func _start() -> void:
 	if not _built:
 		_build()
 	_pad.set_shader_parameter("pattern", AbilityFx.GROUNDS[PATTERNS[kind]])
-	_rings.emitting = true
+	if _rings != null:
+		_rings.emitting = true
+	if _rite != null:
+		_rite.set_running(true)
 	_motes.emitting = true
 	if online and champ.visible:
-		_sound = Audio.play_at("recall_start", champ.global_position)
+		_sound = Audio.play_recall(champ, "chan", champ.global_position, "recall_start")
 
 
 func _build() -> void:
@@ -202,22 +217,28 @@ func _build() -> void:
 	mi.scale = Vector3(1.6 * sc, 1.0, 1.6 * sc)
 	mi.name = "ProgressRing"
 	add_child(mi)
-	# The relay beam coming down from above, and a tighter bright core.
-	var beam_col: Color = rec.color.lerp(team_col, 0.35)
-	_beam = _column(0.62 * sc, beam_col, 2.5)
-	_beam_mat = _beam.material_override
-	_core = _column(0.22 * sc, rec.accent, 5.0)
-	_core_mat = _core.material_override
-	# Charging rings rising around the body, in the champion's accent color.
-	var s := AbilityFx.motif_spec(rec, "aura", sc, true)
-	s["tex"] = "ring"
-	s["ring"] = [0.75 * sc, 0.8 * sc]
-	s["amount"] = 10
-	s["speed"] = 1.4
-	s["spread"] = 0.0
-	s["life"] = 1.4
-	s["add"] = true
-	_rings = AbilityFx.particles(self, s)
+	if style.chan == "beam":
+		# The relay beam coming down from above, and a tighter bright core.
+		var beam_col: Color = rec.color.lerp(team_col, 0.35)
+		_beam = _column(0.62 * sc, beam_col, 2.5)
+		_beam_mat = _beam.material_override
+		_core = _column(0.22 * sc, rec.accent, 5.0)
+		_core_mat = _core.material_override
+		# Charging rings rising around the body, in the champion's accent color.
+		var s := AbilityFx.motif_spec(rec, "aura", sc, true)
+		s["tex"] = "ring"
+		s["ring"] = [0.75 * sc, 0.8 * sc]
+		s["amount"] = 10
+		s["speed"] = 1.4
+		s["spread"] = 0.0
+		s["life"] = 1.4
+		s["add"] = true
+		_rings = AbilityFx.particles(self, s)
+	else:
+		# The Voyager's own channel (visuals/voyager_moments.gd).
+		_rite = VoyagerMoments.Rite.new()
+		add_child(_rite)
+		_rite.build(style.chan, rec, team_col, sc, style.glyph)
 	# The champion's own particles drifting up (embers, petals, shards...).
 	var m := AbilityFx.motif_spec(rec, "aura", sc)
 	m["pos"] = Vector3(0, 0.15, 0)
@@ -254,12 +275,16 @@ func _draw() -> void:
 	for c in get_children():
 		if c is MeshInstance3D:
 			c.visible = on
+	if _rite != null:
+		_rite.draw(p, _fade, _delta)
 	if not on:
 		return
 	_pad.set_shader_parameter("progress", 0.25 + 0.75 * p)
 	_pad.set_shader_parameter("fade", _fade * 0.8)
 	_ring.set_shader_parameter("progress", p)
 	_ring.set_shader_parameter("alpha", _fade)
+	if _beam == null:
+		return
 	# The beam builds up as the recall charges and pulses near the end.
 	var pulse := 1.0 + (0.25 * sin(Time.get_ticks_msec() * 0.02) if p > 0.8 else 0.0)
 	_beam_mat.set_shader_parameter("alpha", _fade * (0.15 + 0.6 * p * p) * pulse)
@@ -267,6 +292,23 @@ func _draw() -> void:
 	var w := 1.0 - 0.45 * p
 	_beam.scale = Vector3(w, 1.0, w)
 	_rings.speed_scale = 1.0 + 1.5 * p
+
+
+## How strongly the Voyager's own channel shows now (the beam's brightness,
+## or its Rite's level), 0 to 1.
+func channel_level() -> float:
+	if not _built or _fade <= 0.0:
+		return 0.0
+	if _beam != null:
+		return float(_beam_mat.get_shader_parameter("alpha"))
+	return _rite.level
+
+
+## True while the Voyager's own channel layer is drawn.
+func channel_shown() -> bool:
+	if not _built:
+		return false
+	return _beam.visible if _beam != null else _rite.visible
 
 
 func _stop_sound() -> void:
@@ -277,7 +319,10 @@ func _stop_sound() -> void:
 
 func _stop_particles() -> void:
 	if _built:
-		_rings.emitting = false
+		if _rings != null:
+			_rings.emitting = false
+		if _rite != null:
+			_rite.set_running(false)
 		_motes.emitting = false
 
 
@@ -337,9 +382,11 @@ static func teleport_cancel(ev: Dictionary) -> void:
 		r.cancel_teleport()
 
 
-## A finished recall or teleport leaving: a column of light shooting up where the
-## champion stood, a flash, a shell and a ring, and its particles bursting
-## out. `ev` is an FxDirector event (unit, x, z).
+## A finished recall or teleport leaving where the champion stood: its own
+## departure (VoyagerMoments.depart(): a pillar, an implosion, a shatter, a
+## sink into the deck, a launch, a bloom, a fold or a blink), a ring in its
+## team color, and its particles bursting out. `ev` is an FxDirector event
+## (unit, x, z).
 static func depart(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	var r := _of(u)
@@ -356,18 +403,14 @@ static func depart(ev: Dictionary) -> void:
 	if root == null:
 		return
 	root.name = "RecallDepart"
+	var st: Dictionary = r.style if r != null and not r.style.is_empty() else VoyagerMoments.style(FxCatalog.champion_id(u) if AbilityFx._ok(u) else "", rec)
+	root.set_meta("out", st.out)
 	var chest := Vector3(0, 1.0 * sc, 0)
-	AbilityFx.pillar(root, Vector3.ZERO, rec.color.lerp(team_col, 0.35).lightened(0.3), BEAM_HEIGHT + 2.0, 0.9 * sc, 0.55)
-	AbilityFx.flash(root, chest, rec.accent, 2.6 * sc, 0.35)
-	AbilityFx.nova(root, chest, rec.color, 1.6 * sc, 0.4, 1.0)
+	VoyagerMoments.depart(root, st.out, rec, team_col, sc, st.glyph)
 	AbilityFx.shock_ring(root, Vector3.ZERO, team_col, 2.6 * sc, 0.5)
-	AbilityFx.burst(root, chest, rec, 1.2 * sc)
-	# Streaks of light flying up the column.
-	AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "amount": 24, "life": 0.6, "speed": 11.0,
-		"size": 0.12 * sc, "once": true, "ring": [0.2 * sc, 0.6 * sc], "dir": Vector3.UP, "spread": 4.0,
-		"pos": Vector3(0, 0.2, 0)})
+	AbilityFx.burst(root, chest, rec, 1.0 * sc)
 	if is_online:
-		Audio.play_at("recall_depart", pos)
+		Audio.play_recall(u, "out", pos, "recall_depart")
 
 
 ## A recall or teleport landing: a beam slamming down from above,

@@ -37,7 +37,6 @@ var maker = null
 var feedback := 0.0
 var feedback_interval := 0.5
 var _feedback_due := {}
-var _arm_ability: AbilityData = null
 
 
 ## Makes a decoy of `src` (a Voyager) for `team`, `offset` meters from it.
@@ -99,7 +98,6 @@ func arm(by, a: AbilityData) -> void:
 	if a == null or by == null or not is_instance_valid(by):
 		return
 	maker = by
-	_arm_ability = a
 	if a.feedback_damage > 0.0:
 		feedback = a.feedback_damage + a.feedback_ap_ratio * float(by.get("ability_power") if by.get("ability_power") != null else 0.0)
 		feedback_interval = maxf(a.feedback_interval, 0.1)
@@ -186,9 +184,11 @@ func setup_puppet(t: int, d: ChampionData, hp_max: float, level := 1, label := "
 	data = d
 	max_hp = hp_max
 	hp = hp_max
-	radius = 0.5
+	# Same size as a real Voyager (Champion.apply_data), so its team ring and
+	# bar don't give the copy away online.
+	radius = 0.6
 	unit_name = d.display_name if d != null else "Voyager"
-	bar_width = 1.4
+	bar_width = 1.5
 	bar_height_offset = 2.7
 	bar_priority = 10
 	_level = level
@@ -264,6 +264,8 @@ func _build_visual() -> void:
 		model = ChampionModel.create(data, team_color)
 	if model != null:
 		add_child(model)
+		# Same lit team ring as the real Voyager, so the ring never gives a copy away.
+		add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
 		# A faint shimmer only its own team can make out: allies see it is a
 		# copy, enemies see the Voyager.
 		if Game.player != null and is_instance_valid(Game.player) and Game.player.team == team:
@@ -281,12 +283,24 @@ func _build_visual() -> void:
 	add_child(_label)
 
 
+static func _ghostly(mat: BaseMaterial3D) -> BaseMaterial3D:
+	var m: BaseMaterial3D = mat.duplicate()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = 0.45
+	if m.next_pass is BaseMaterial3D:
+		m.next_pass = _ghostly(m.next_pass)
+	return m
+
+
 ## Makes every mesh under `n` see-through (how allies see their decoy).
 func _tint_ghostly(n: Node) -> void:
 	for c in n.get_children():
-		if c is MeshInstance3D and c.material_override is BaseMaterial3D:
-			var m: BaseMaterial3D = c.material_override.duplicate()
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_color.a = 0.45
-			c.material_override = m
+		if c is MeshInstance3D and c.layers != 0 and c.material_override is BaseMaterial3D:
+			c.material_override = _ghostly(c.material_override)
+		elif c is MeshInstance3D and c.layers != 0 and c.mesh != null:
+			# A sculpted Voyager mesh (SculptedBody): one material per surface.
+			for s in c.mesh.get_surface_count():
+				var sm = c.get_surface_override_material(s)
+				if sm is BaseMaterial3D:
+					c.set_surface_override_material(s, _ghostly(sm))
 		_tint_ghostly(c)

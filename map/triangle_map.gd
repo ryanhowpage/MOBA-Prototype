@@ -220,43 +220,46 @@ static func _rim(root: Node3D, layout: TriangleLayout) -> void:
 	var body := DarkRelay.hull_mat(DarkRelay.HULL)
 	DarkRelay.add_rim(body, DarkRelay.NEBULA.darkened(0.2), 0.03, 1.2)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
-	var center := Vector3.ZERO
-	for i in c.size():
+	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
+	# The wall: a sculpted hull ring (MapSculpt) 0.5 m inside the edge, on the deck.
+	var n := c.size()
+	var ins: Array[Vector2] = []
+	for i in n:
+		var d := c[(i + 1) % n] - c[i]
+		var inn := Vector2(-d.z, d.x).normalized()
+		var mid := (c[i] + c[(i + 1) % n]) * 0.5
+		if inn.dot(Vector2(-mid.x, -mid.z)) < 0.0:
+			inn = -inn
+		ins.append(inn)
+	var loop := PackedVector2Array()
+	for i in n:
+		var o := (ins[(i - 1 + n) % n] + ins[i]).normalized()
+		loop.append(Vector2(c[i].x, c[i].z) + o * 0.5 / maxf(o.dot(ins[i]), 0.35))
+	var wall_meshes := MapSculpt.ring_meshes(loop, 0.7, 0.8, [])
+	var pylon := MapSculpt.pylon(0.45, 0.28, 1.4)
+	var tip_mesh := SphereMesh.new()
+	tip_mesh.radius = 0.16
+	tip_mesh.height = 0.32
+	for i in n:
 		var a := c[i]
-		var b := c[(i + 1) % c.size()]
+		var b := c[(i + 1) % n]
 		var d := b - a
-		# Set the wall just inside the edge, on the deck.
-		var mid := (a + b) * 0.5
-		var inward := (center - mid)
-		inward.y = 0.0
-		inward = inward.normalized()
+		var inward := Vector3(ins[i].x, 0.0, ins[i].y)
 		var w := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(d.length(), 0.7, 0.8)
-		w.mesh = box
+		w.name = "DeckRim%d" % i
+		w.mesh = wall_meshes[i]
 		w.material_override = body
-		w.position = mid + inward * 0.5 + Vector3(0, 0.35, 0)
-		w.rotation.y = atan2(-d.z, d.x)
 		root.add_child(w)
 		var steps := maxi(1, int(d.length() / 14.0))
 		for k in steps:
 			var p := a.lerp(b, float(k) / steps) + inward * 0.5
 			var pyl := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.radial_segments = 6
-			cyl.top_radius = 0.28
-			cyl.bottom_radius = 0.45
-			cyl.height = 1.4
-			pyl.mesh = cyl
+			pyl.mesh = pylon
 			pyl.material_override = pylon_mat
 			pyl.position = p + Vector3(0, 0.7, 0)
 			root.add_child(pyl)
 			var tip := MeshInstance3D.new()
-			var tm := SphereMesh.new()
-			tm.radius = 0.16
-			tm.height = 0.32
-			tip.mesh = tm
+			tip.mesh = tip_mesh
 			tip.material_override = tip_mat
 			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			tip.position = p + Vector3(0, 1.5, 0)
@@ -336,8 +339,8 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 static func deck_material(layout: TriangleLayout) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = Terrain._shader(Terrain.DECK_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(DECK_DARKEN))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", MapLook.DECK)
+	m.set_shader_parameter("seam_col", MapLook.DECK_SEAM)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	var cols := ["blue_col", "red_col", "green_col"]
 	var bases := ["blue_base", "red_base", "green_base"]
@@ -353,10 +356,6 @@ static func deck_material(layout: TriangleLayout) -> ShaderMaterial:
 	return m
 
 
-## How much darker than DarkRelay.HULL the deck plating is (Relay Prime's is
-## 0.32; The Delta has no rocks breaking up the floor, so a touch lighter
-## would glare, and the same value keeps the two maps matched).
-const DECK_DARKEN := 0.32
 ## Radius of the lighter plaza round each base, in meters.
 const DECK_PLAZA_RADIUS := 19.2
 
@@ -374,9 +373,9 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 	mi.position.y = 0.01 + 0.002 * index
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
-	mat.shader.code = ShaderAA.code(LANE_SHADER)
-	mat.set_shader_parameter("hull_col", DarkRelay.HULL)
-	mat.set_shader_parameter("seam_col", DarkRelay.VOID)
+	mat.shader.code = MapLook.shader_code(LANE_SHADER)
+	mat.set_shader_parameter("hull_col", MapLook.LANE)
+	mat.set_shader_parameter("seam_col", MapLook.LANE_SEAM)
 	mat.set_shader_parameter("a_col", Game.team_color(lane.team_a))
 	mat.set_shader_parameter("b_col", Game.team_color(lane.team_b))
 	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
@@ -401,11 +400,13 @@ uniform vec3 b_col : source_color;
 uniform vec3 mid_col : source_color;
 uniform vec2 mid_point = vec2(0.0);
 uniform vec2 axis = vec2(1.0, 0.0);
+uniform float edge_glow = 3.0;
 uniform float half_width = 4.5;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 #AA
+#DETAIL
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -420,15 +421,22 @@ void fragment() {
 	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
 	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
 	col = mix(col, seam_col, seam * 0.8);
+	// Lit Hull detail (MapLook): brushed plating and worn scratches.
+	vec3 dt = ml_plane(world_pos.xz * 1.3);
+	col *= dt.x;
+	col = mix(col, hull_col * 1.35, dt.y * 0.35);
 	float edge = abs(l.y);
 	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
+	// A dark curb along each edge: the lane ends crisply against the deck
+	// and the team strip glows over a dark channel on the light plating.
+	col *= 1.0 - 0.72 * aa_smooth(half_width - 0.4, half_width - 0.32, edge);
 	float side = dot(world_pos.xz - mid_point, axis);
 	vec3 team = side < 0.0 ? a_col : b_col;
 	float fade = smoothstep(0.0, 6.0, abs(side));
-	vec3 glow = team * strip * fade * 1.1;
+	vec3 glow = team * strip * fade * edge_glow;
 	glow += mid_col * aa_soft_line(0.06, 0.12, abs(side)) * 0.9;
 	ALBEDO = col;
-	ROUGHNESS = 0.55;
+	ROUGHNESS = 0.55 + dt.z;
 	METALLIC = 0.3;
 	EMISSION = glow;
 }

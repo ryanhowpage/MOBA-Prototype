@@ -85,6 +85,9 @@ straight to Claude for design work.
   - regenerates the Ledger's `const ITEMS=[...]` from `data/items/*.tres` (fields per item:
     `id`, `n` display name, `t` tier, `c` cost, `s` stats dict, `b` boots flag, `a` has ability, `x` ability text; match the current page's values for today's data before you switch it on);
   - On each DEV or main push, Godot exports game data from both branches. The generator refreshes the Voyager and Item Codex cards from DEV and uses main for the comparison counts and new-on-DEV markers. Authored copy and artwork stay in the page templates. Local builds without snapshot flags use the committed pages. Build Creator stays as committed;
+  - re-embeds every Voyager portrait, passive and ability icon (Voyager Codex, Build Creator) and item icon
+    (Item Codex, Build Creator, and through it the Item Rework sheet) from DEV's `art/` folders on every build,
+    shrunk to small WebP with Pillow, so redrawn art reaches the pages; pictures with no DEV file keep the embedded copy;
   - writes `manifest.json` with the DEV commit sha.
 - Also build `RelayDesignTools.exe` in the same workflow and upload it as a run artifact.
 

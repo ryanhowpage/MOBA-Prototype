@@ -97,6 +97,11 @@ func _run() -> void:
 	Game.picked_team_size = 3
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	# Check base stats and kit effects without Reactor bonuses.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	setup.blue_team = old_blue
 	setup.red_team = old_red
 	for n in get_tree().root.find_children("*", "BotAI", true, false):

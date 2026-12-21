@@ -31,16 +31,25 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = 1.0
-	var suit := DarkRelay.hull_mat(tint.darkened(0.35))
-	DarkRelay.add_rim(suit, team_color, 0.04, 2.0)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(Color(0.16, 0.16, 0.14))
+	var suit := mat_hull
 	humanoid({"hip": 0.88, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.48, "torso_d": 0.25, "head_r": 0.14, "arm_w": 0.1, "arm_len": 0.55})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["thighs", "shins"])
 	stride = 0.52
 	arm_swing = 0.18
 	lean = 0.12
-	var pad := DarkRelay.hull_mat(tint.darkened(0.15))
-	DarkRelay.add_rim(pad, team_color, 0.03, 1.4)
+	# Motion: a spotter's quick, shallow breath and a low, careful walk with
+	# her eyes held level on the target; now and then she sweeps the field,
+	# the mast following. The designator kicks her back; every spell snaps
+	# her head and shoulders onto it.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.2, "sway": 0.7,
+		"fidget": "scan", "fidget_every": 7.5, "fidget_len": 2.0, "bounce": 0.2,
+		"hip_roll": 0.1, "swagger": 0.6, "nod": -0.5, "crouch": 0.3, "atk_lean": 0.1,
+		"atk_recoil": 0.6, "atk_follow": 4.8, "cast_snap": 2.6, "cast_accent": "snap",
+		"cast_amp": 1.0,
+	})
+	var pad := paint2()
 	var sand := DarkRelay.hull_mat(Color(0.42, 0.38, 0.28))
 	# Padded vest with quilted ribs and a sand chest panel.
 	part(box(0.41, 0.36, 0.28), pad, Vector3(0, 0.46, 0), Vector3.ZERO, Vector3.ONE, torso)
@@ -133,6 +142,8 @@ func _pose(delta: float) -> void:
 	var cycle := fmod(time, 5.0)
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	var mast_tilt := 0.15 + 0.1 * sin(time * 0.7)
+	# Her scan flourish: the mast leans out over the sweep and back.
+	mast_tilt += 0.18 * sin(PI * flourish_t()) * flourish()
 	if cycle < 1.4:
 		var k := sin(PI * cycle / 1.4) * idle_w
 		_arm(arm_l, Vector3(-1.5, 0.0, 0.9), k)

@@ -32,6 +32,9 @@ func _begin() -> void:
 	var tree := get_tree()
 	get_parent().remove_child(self)
 	tree.root.add_child(self)
+	# This checks the Fight Clips background (tests/menu_scene_3d_screenshot
+	# checks the default live 3D scene).
+	Display.menu_background = Display.MENU_BG_CLIPS
 	tree.change_scene_to_file("res://menu.tscn")
 	await _frames(4)
 	var menu: MainMenu = tree.current_scene

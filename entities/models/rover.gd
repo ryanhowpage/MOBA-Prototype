@@ -46,6 +46,19 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	_body = pivot(Vector3(0, 0.58, 0))
+	# Motion: the chassis only ever turns about its upright axis (its own
+	# pose keeps all six wheels on the deck, and any pitch, roll or dip from
+	# here would sink them): it weaves a little with the drive, parked it
+	# swivels round to look about, its rams twist into the hit, and every
+	# spell winds the hull and lets it spring back.
+	motion_body = _body
+	motion_style({
+		"breath": 0.0, "sway": 0.0,
+		"fidget": "spin", "fidget_every": 7.5, "fidget_len": 2.2,
+		"swagger": 1.6,
+		"atk_twist": 0.45, "atk_follow": 3.5,
+		"cast_snap": 2.2, "cast_accent": "twist",
+	})
 	# Chassis: a dark hull with a team band and a sand-colored deck.
 	part(box(0.92, 0.34, 1.24), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _body)
 	part(box(0.94, 0.05, 1.26), mat_team, Vector3(0, -0.1, 0), Vector3.ZERO, Vector3.ONE, _body)

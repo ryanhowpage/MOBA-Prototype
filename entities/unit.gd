@@ -604,13 +604,13 @@ func attack_reach_bonus() -> float:
 ## Damage `amount` of type `kind` from this unit would deal to `t` after
 ## `t`'s armor (kinetic) or energy resist (energy), minus this unit's
 ## penetration for that type. True damage is not reduced.
-func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
+func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0.0) -> float:
 	match kind:
 		DMG_ENERGY:
 			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), armor_pen, flat_armor_pen)
+	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -624,6 +624,12 @@ func damage_after_armor(amount: float, t) -> float:
 ## below 0, so pen can't make a target take extra damage.
 static func mitigate(amount: float, resist: float, pen: float = 0.0, flat: float = 0.0) -> float:
 	return amount * 100.0 / (100.0 + maxf(0.0, resist * (1.0 - pen) - flat))
+
+
+static func resolve_damage_type(damage_type: String, ad_ratio: float, ap_ratio: float) -> int:
+	if damage_type == "auto":
+		return DMG_ENERGY if ap_ratio > ad_ratio else DMG_KINETIC
+	return damage_type_from(damage_type)
 
 
 ## DMG_KINETIC, DMG_ENERGY or DMG_TRUE for a data name ("kinetic", "energy",
@@ -739,7 +745,7 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
-		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
+		var dealt: float = ItemPassivesA.attack_hit(self, t, dmg, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
 		_on_attack_landed(t, dealt)
 		Unit.pending_source = was_source
@@ -859,6 +865,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if has_meta("riveted_multiplier") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "riveted"):
 		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
+	if not _taking_redirect:
+		amount *= ReactorPage.damage_dealt_mult(src, self, amount, kind, pending_source is AbilityData,
+			pending_source is String and pending_source == "attack")
+	amount *= ReactorPage.damage_taken_mult(self, src, amount, kind)
 	if _guard_active():
 		var moved := amount * guard_share
 		amount -= moved
@@ -874,11 +884,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		split_with._taking_redirect = false
 	var dmg: float
 	if src != null:
-		dmg = src.damage_after_resist(amount, self, kind)
+		dmg = src.damage_after_resist(amount, self, kind, ItemPassivesA.hit_pen(src, self, _taking_redirect))
 	elif kind == DMG_TRUE:
 		dmg = amount
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
+	dmg = ItemPassivesC.incoming(self, src, dmg)
+	if Game.practice != null and self == Game.practice.player and Game.practice.invulnerable: dmg = 0.0
 	var dealt := dmg
 	var typed_before := _kind_shield(kind)
 	var shield_before := shield
@@ -886,6 +898,9 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
 		if is_instance_valid(hitter) and hitter.is_champion:
 			stat_hitters[hitter] = Game.match_time
+	# Spend damage in shield points across all layers, then convert the remainder back for HP.
+	var shield_mult := ItemPassivesA.shield_mult(src, kind) if shield > 0.0 or typed_before > 0.0 or has_meta("oort_shards") else 1.0
+	dmg *= shield_mult
 	var shard_loss := 0.0
 	if has_meta("oort_shards"):
 		var after_shards := LoreBondsB.absorb_shards(self, dmg)
@@ -900,7 +915,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
-		LoreBondsA.blocked(self, src, absorbed, absorbed / mult)
+		LoreBondsA.blocked(self, src, absorbed, absorbed / (mult * shield_mult))
+	dmg /= shield_mult
 	# Report the shield points actually removed and the non-overkill health damage.
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
@@ -967,7 +983,7 @@ func _on_lethal(_killer) -> bool:
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
 func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
 	if mult < 1.0:
 		var cut_amount := amount * mult
@@ -999,7 +1015,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
 	if amount <= 0.0 or not alive:
 		return 0.0
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
 	var room := maxf(0.0, cap - shield)
 	if room <= 0.0:
@@ -1227,6 +1243,7 @@ func apply_knockup(duration: float) -> bool:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
+	duration *= ReactorPage.displacement_mult(self)
 	var was_copying := coupler_copying
 	coupler_copying = true
 	apply_stun(duration)
@@ -1393,7 +1410,7 @@ func current_move_speed() -> float:
 	if not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis():
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
-	var s := move_speed * (1.0 - slow)
+	var s := (move_speed + (ReactorPage.move_speed_bonus(self) if is_champion and not puppet else 0.0)) * (1.0 - slow)
 	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
 		s *= 1.3
 	if haste_time > 0.0:
@@ -1504,6 +1521,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
 	hawser_landing.clear()
+	if hostile:
+		dest = global_position.lerp(dest, ReactorPage.displacement_mult(self))
 	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
@@ -1667,10 +1686,11 @@ func _build_visual() -> void:
 	cap.height = radius * 3.0
 	mi.mesh = cap
 	mi.position.y = cap.height * 0.5
-	var body := DarkRelay.hull_mat()
-	DarkRelay.add_rim(body, team_color)
-	mi.material_override = body
+	# Lit Hull fallback: neutral matte paint with an ink outline; the team
+	# reads from the lit ring on the ground.
+	mi.material_override = PropLook.body(ArtDirection.NEUTRAL[0], ArtDirection.INK_WIDTH)
 	add_child(mi)
+	add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
 
 
 func _build_bar() -> void:
@@ -1702,22 +1722,27 @@ func _build_bar() -> void:
 	_bar_root.add_child(_shield_fill)
 
 
+func _bar_fill_ratio(health_ratio: float) -> float:
+	return health_ratio
+
+
 func _update_bar() -> void:
 	if _bar_root == null:
 		return
 	if Game.camera != null and is_instance_valid(Game.camera):
 		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
-	var r := clampf(hp / max_hp, 0.0, 1.0)
+	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
+	var r := _bar_fill_ratio(health_ratio)
 	_bar_fill.scale.x = maxf(r, 0.001)
 	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
 	if shield > 0.0:
-		var s := clampf(shield / max_hp, 0.0, 1.0 - r)
+		var s := clampf(shield / max_hp, 0.0, 1.0 - health_ratio)
 		_shield_fill.visible = s > 0.0
 		_shield_fill.scale.x = maxf(s, 0.001)
-		_shield_fill.position.x = -bar_width * 0.5 + bar_width * r + bar_width * s * 0.5
+		_shield_fill.position.x = -bar_width * 0.5 + bar_width * health_ratio + bar_width * s * 0.5
 	else:
 		_shield_fill.visible = false
 
@@ -1747,9 +1772,10 @@ func _apply_fog() -> bool:
 	return visible
 
 
-## Whether this unit would be drawn if it were in sight (dead champions aren't).
+## Whether this unit would be drawn if it were in sight (dead champions aren't;
+## a destroyed structure isn't either: its rubble, StructureDebris, stands in).
 func _shown_when_seen() -> bool:
-	return true
+	return alive if is_structure else true
 
 
 static func make_mat(c: Color) -> StandardMaterial3D:
@@ -1788,11 +1814,16 @@ const XRAY_STENCIL := 1
 ## body (or another unit) is in front of its legs and arms.
 static func mark_xray_blocker(root: Node) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m = mi.material_override
-		while m is BaseMaterial3D:
-			if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
-				m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
-				m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
-				m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
-				m.stencil_reference = XRAY_STENCIL
-			m = m.next_pass
+		# A sculpted Voyager mesh (SculptedBody) has a material per surface.
+		var mats := [mi.material_override]
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				mats.append(mi.get_surface_override_material(s))
+		for m in mats:
+			while m is BaseMaterial3D:
+				if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
+					m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+					m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+					m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+					m.stencil_reference = XRAY_STENCIL
+				m = m.next_pass

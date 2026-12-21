@@ -75,7 +75,7 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 | [Strafe](#strafe) | The Double Tap | Marksman | Drifter | Twin Rhythm + Tally | Overclock |
 | [Summit](#summit) | The Highpoint Surveyor | Engage | Home | Second Wind | Peak Drop |
 | [Tachyon](#tachyon) | The Early Shot | Marksman | Kestrel | Pre-Fire | Causality Loop |
-| [The Drone Druid](#drone-druid) | Keeper of the Swarm | Enchanter / Mage | Drifter | Hive Tending | Sprout |
+| [Thrum](#thrum) | Keeper of the Swarm | Enchanter / Mage | Drifter | Hive Tending | Sprout |
 | [Truss](#truss) | Field engineer | Mage | Halcyon | Dug In | Keystone |
 | [Umbra](#umbra) | The Eclipse | Warden | Drifter | Penumbra | Full Eclipse |
 | [Vela](#vela) | Solar-wind Gunner | Marksman | Halcyon | Trade Wind | Solar Sail |
@@ -448,9 +448,9 @@ Level 1 stats: HP 640, Mana 320, KIN 64, Attack speed 0.7, Range 1.4, K.Res 28, 
 | --- | --- | --- | --- | --- |
 | Passive | Polarity | Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage. | | |
 | Q | Magnet Spin | Hits every enemy within 2.5 m of you for 50 / 75 / 100 / 125 (+50% KIN) kinetic damage. Slows by 35% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
-| W | Polar Slam | After 0.25 s, blasts a 2.5 m circle around you for 45 / 60 / 75 / 90 (+40% KIN) kinetic damage. Stuns for 0.75 s. Shields you for 60 / 85 / 110 / 135 (+8% of your bonus health) for 2.5 s. | 45 | 12 / 11.5 / 11 / 10.5 |
+| W | Polar Slam | After 0.25 s, blasts a 2.5 m circle around you for 45 / 60 / 75 / 90 (+40% KIN +30% NRG) kinetic damage. Stuns for 0.75 s. Shields you for 60 / 85 / 110 / 135 (+8% of your bonus health) for 2.5 s. | 45 | 12 / 11.5 / 11 / 10.5 |
 | E | Charged Fist | Dash up to 4 m toward the cursor. Your next attack within 4 s deals 55 / 75 / 95 / 115 (+50% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. | 35 | 9 / 8.5 / 8 / 7.5 |
-| R | Magnetic Collapse | Hits every enemy within 6 m of you for 120 / 180 / 240 (+60% KIN) kinetic damage and pulls them up to 5 m in to you. Stuns for 1 s. | 100 | 90 / 80 / 70 |
+| R | Magnetic Collapse | Hits every enemy within 6 m of you for 120 / 180 / 240 (+60% KIN +35% NRG) kinetic damage and pulls them up to 5 m in to you. Stuns for 1 s. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1198,7 +1198,7 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 | --- | --- | --- | --- | --- |
 | Passive | Reset | Kills and assists on enemy Voyagers take 5 s off your Q, W and E cooldowns. | | |
 | Q | Blink | Teleports you up to 6 m toward the cursor, instantly. The nearest enemy within 1.5 m of where you land (Voyagers first) takes 50 / 70 / 90 / 110 (+50% KIN) kinetic damage. Shields you for 6% of your max health for 2.5 s. | 40 | 10 / 9 / 8 / 7 |
-| W | Void Edge | Your next attack within 4 s deals 80 / 100 / 120 / 140 (+40% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. Deals +15% of the target's missing health. | 30 | 8 / 7.5 / 7 / 6.5 |
+| W | Void Edge | Your next attack within 4 s deals 80 / 100 / 120 / 140 (+40% KIN +20% NRG) bonus kinetic damage and resets your attack timer, so it comes out at once. Deals +15% of the target's missing health. | 30 | 8 / 7.5 / 7 / 6.5 |
 | E | Void Cut | Hits every enemy in a cone spanning 30 degrees and reaching 3 m in front of you for 55 / 85 / 115 / 145 (+50% KIN) kinetic damage. Enemies in the center 0.6 m of the cone also take 25 / 40 / 55 / 70 (+15% KIN) true damage. Slows by 30% for 1.5 s. | 40 | 13 / 12 / 11 / 10 |
 | R | Event Void | Dashes up to 7 m, then hits every enemy within 1.5 m of where you land for 160 / 240 / 320 (+80% KIN) kinetic damage. Holds 1/2/3 charges (ranks 1/2/3, levels 6/12/18). Each cast gives 5 s to cast the next, at least 1 s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together. Deals +25% of the target's missing health. | 100 | 80 / 75 / 70 |
 
@@ -1272,7 +1272,7 @@ Level 1 stats: HP 670, Mana 340, KIN 60, Attack speed 0.64, Range 1.3, K.Res 33,
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Distance | After a dash or jump, Parsec takes up to 30% less damage for 3 s: the full 30% after 6 m or more, less for shorter dashes. | | |
-| Q | Ram | Dashes up to 6 m, then hits every enemy within 1.5 m of where you land for 70 / 100 / 130 / 160 (+50% KIN) kinetic damage. Knocks up for 1 s (they can't move, attack or cast). | 50 | 12 / 11.25 / 10.5 / 9.75 |
+| Q | Ram | Dashes up to 6 m, then hits every enemy within 1.5 m of where you land for 70 / 100 / 130 / 160 (+50% KIN +25% NRG) kinetic damage. Knocks up for 1 s (they can't move, attack or cast). | 50 | 12 / 11.25 / 10.5 / 9.75 |
 | W | Provoke | Hits every enemy within 2.6 m of you. You take 20% less damage for 3 s. Taunts enemies hit for 0.75 s (they must attack you). | 45 | 12 / 11 / 10 / 9 |
 | E | Hop | Dashes up to 3 m toward the cursor. | 25 | 6 / 5.5 / 5 / 4.5 |
 | R | Parsec Jump | Leaps out of sight and lands 1.5 s later on a spot up to 25 m away, marked for everyone to see. Enemies within 5 m of the landing take 150 / 250 / 350 (+50% KIN) kinetic damage. Knocks up for 1.25 s (they can't move, attack or cast). | 100 | 110 / 90 / 70 |
@@ -1422,7 +1422,7 @@ Level 1 stats: HP 550, Mana 290, KIN 63, Attack speed 0.72, Range 1.6, K.Res 25,
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Lag | After a dash, Redshift leaves an afterimage where she started for 1.5 s. It looks just like her; the first enemy attack, shot or ability that lands on it is wasted. | | |
-| Q | Slip | Dashes 4 m toward the cursor, hitting every enemy you pass through for 70 / 105 / 140 / 175 (+90% bonus KIN) kinetic damage. A takedown on an enemy Voyager resets its cooldown. | 35 | 8 / 7.25 / 6.5 / 5.75 |
+| Q | Slip | Dashes 4 m toward the cursor, hitting every enemy you pass through for 70 / 105 / 140 / 175 (+20% NRG +90% bonus KIN) kinetic damage. A takedown on an enemy Voyager resets its cooldown. | 35 | 8 / 7.25 / 6.5 / 5.75 |
 | W | Blur | Gives you +30 / 35 / 40 / 45% move speed for 2 s. | 40 | 12 / 11 / 10 / 9 |
 | E | Recall Image | Swaps places with your afterimage, which then stands its full time again where you were. Needs an afterimage standing. | 30 | 10 / 9 / 8 / 7 |
 | R | Light Delay | Locks onto the enemy Voyager nearest the cursor within 7 m. After 2 s you reappear behind them and hit them for 150 / 250 / 350 (+120% bonus KIN) kinetic damage, +30% for each of your Slip hits on them meanwhile. | 100 | 90 / 75 / 60 |
@@ -1703,7 +1703,7 @@ Level 1 stats: HP 570, Mana 300, KIN 53, Attack speed 0.7, Range 4.2, K.Res 23, 
 | Passive | Twin Rhythm + Tally | Attacks alternate guns, Right then Left. Right shots deal 15% KIN bonus kinetic damage. Left shots reduce the target's Kinetic Resist by 6% for 4 s, stacking up to 5 times (30%). Tally, kept all match: hitting an enemy Voyager within 1 s after Slide Step gives 1 (once every 4 s), knocking an enemy into a wall with E and stunning them gives 1 (once every 8 s) and a Voyager takedown gives 3, up to 120. Each Tally gives +0.6 KIN and +0.4% attack speed. At 60 Tally, Right shots also deal 4% of the target's max health as true damage. | | |
 | Q | Slide Step | Dash 2.8 m, reset your attack, and load both guns. Within 3 s the next attack fires both for an extra 30% KIN without advancing the gun order. | 25 | 5 / 4.5 / 4 / 3.5 |
 | W | Hot Mags | Fire while moving for 5 s with +30 / 40 / 50 / 60% attack speed. Each hit refunds 0.5 s of Slide Step. | 40 | 14 / 13 / 12 / 11 |
-| E | Pin Down | Fire a 5.5 m burst for 70 / 105 / 140 / 175 (+50% bonus KIN) kinetic damage and knock the enemy back 2.5 m. A wall hit stuns for 1.25 s. | 50 | 13 / 12 / 11 / 10 |
+| E | Pin Down | Fire a 5.5 m burst for 70 / 105 / 140 / 175 (+30% NRG +50% bonus KIN) kinetic damage and knock the enemy back 2.5 m. A wall hit stuns for 1.25 s. | 50 | 13 / 12 / 11 / 10 |
 | R | Overclock | Fire both guns for 10 / 12 / 14 s with +35 / 55 / 75 KIN and +20% move speed. Slide Step has 50% cooldown and gives 1 s of camouflage. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
@@ -1751,7 +1751,7 @@ Level 1 stats: HP 590, Mana 320, KIN 55, Attack speed 0.7, Range 5.2, K.Res 23, 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Pre-Fire | Every 4th attack lands instantly, with no projectile to dodge or block. | | |
-| Q | Echo Round | Your next attack within 4 s deals 20 / 45 / 70 / 95 (+25% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. It fires twice: the second hit lands 1 s later for 50% of the first. | 30 | 7 / 6.5 / 6 / 5.5 |
+| Q | Echo Round | Your next attack within 4 s deals 20 / 45 / 70 / 95 (+25% KIN +20% NRG) bonus kinetic damage and resets your attack timer, so it comes out at once. It fires twice: the second hit lands 1 s later for 50% of the first. | 30 | 7 / 6.5 / 6 / 5.5 |
 | W | Lead Shot | Fires at a spot up to 11 m away. The shot arrives 1 s later, hitting every enemy within 1.6 m of it for 90 / 140 / 190 / 240 (+80% KIN) kinetic damage. Enemies it hits are revealed for 2 s. | 50 | 9 / 8.5 / 8 / 7.5 |
 | E | Step Back | Dashes 3 m away from the cursor. Your next attack is a Pre-Fire: it lands at once, with no shot to dodge. | 40 | 12 / 11 / 10 / 9 |
 | R | Causality Loop | For 4 s, every attack you make is replayed 1 s later for 60 / 80 / 100% of its damage. | 100 | 90 / 75 / 60 |
@@ -1763,9 +1763,9 @@ Level 1 stats: HP 590, Mana 320, KIN 55, Attack speed 0.7, Range 5.2, K.Res 23, 
 | 20 | **Long Backstep**: Step Back carries you 2 m farther.<br>**Quick Retreat**: Step Back's cooldown is 3 s shorter. |
 | 25 | **Closed Loop**: Causality Loop lasts 2 s longer.<br>**Perfect Replay**: Causality Loop's replays deal 20% more of each attack's damage. |
 
-<a id="drone-druid"></a>
+<a id="thrum"></a>
 
-## The Drone Druid
+## Thrum
 
 _Keeper of the Swarm._ **Enchanter / Mage**. Faction: Drifter. Data: `data/drone_druid.tres`.
 

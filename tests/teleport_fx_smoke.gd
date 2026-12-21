@@ -108,6 +108,9 @@ func _run() -> void:
 		if u.is_champion and u.is_channeling():
 			u.cancel_recall()
 	ts = Game.team_systems
+	# Only beacons are base-teleport destinations by default; the effects are
+	# the same for every destination, so test them on towers.
+	ts.rules.teleport_to_towers = true
 	me = Game.player
 	for u in Game.units:
 		if u.is_champion and u.team != me.team:

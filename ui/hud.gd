@@ -72,6 +72,8 @@ var _ping_wheel: PingWheel
 var _objectives: ObjectiveTimersPanel
 ## The playtest note box (F3, ui/playtest_note.gd), lower middle.
 var _note: PlaytestNote
+## Text chat (Enter / Shift+Enter, ui/chat_box.gd), bottom left.
+var _chat: ChatBox
 ## Time.get_ticks_msec() of the last note sent (-1: none yet).
 var _last_note_ms := -1
 ## Top-right buttons that replace the old F-key hints: Send Note (DEV
@@ -85,6 +87,8 @@ var _menu_button: Button
 ## Width of the controls reminder box (top right). Long lines wrap inside it,
 ## only between hints, never in the middle of one.
 const HELP_WIDTH := 430.0
+## Longest hint, in letters, that stays on one line of the Controls list.
+const HINT_WHOLE_MAX := 52
 ## Top of the controls reminder box, under the corner buttons.
 const HELP_TOP := 46.0
 ## Remembers whether the controls reminder is open (F2) between matches.
@@ -99,6 +103,8 @@ const SHOP_FLOOR_HEIGHT := 440.0
 var _shop_cols := 0
 var _shop_height := 0.0
 const FEED_WIDTH := 404.0
+## Room the chat box gets (log, quick chat buttons and the text line).
+const CHAT_HEIGHT := 280.0
 ## Narrowest the announcements get to stay clear of the controls reminder.
 const FEED_MIN_WIDTH := 320.0
 ## Where the middle of the announcements sits, as a share of the window's
@@ -121,7 +127,7 @@ func _ready() -> void:
 	_portraits = AllyPortraits.new()
 	add_child(_portraits)
 	Display.portrait_place_changed.connect(func(_p: String) -> void:
-		_place_portraits()
+		_place_minimap()
 		_place_feed())
 
 	_panel = ChampionPanel.new()
@@ -165,18 +171,15 @@ func _ready() -> void:
 	_minimap.champ = champ
 	add_child(_minimap)
 	_minimap.move_ordered.connect(func(p, fresh): minimap_move.emit(p, fresh))
-	# 270 px wide so it clears the champion panel at 1280 x 720.
-	if Game.lanes.size() > 1:
-		# Square map: a square minimap.
-		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
-	else:
-		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
-	_place_portraits()
+	_minimap.draw_refused.connect(func(why: String): notice(why, Color(1.0, 0.8, 0.6)))
+	_place_minimap()
+	Display.minimap_layout_changed.connect(_on_minimap_layout_changed)
+	get_viewport().size_changed.connect(_on_minimap_layout_changed)
 
 	_bond_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bond_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bond_banner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bond_banner.add_theme_font_size_override("font_size", 18)
+	_bond_banner.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	_bond_banner.add_theme_constant_override("outline_size", 5)
 	_bond_banner.hide()
 	add_child(_bond_banner)
@@ -257,7 +260,8 @@ func _ready() -> void:
 	# areas, and its margin keeps the text clear of the scroll bar.
 	var help_box := StyleBoxFlat.new()
 	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
-	help_box.set_corner_radius_all(6)
+	help_box.set_corner_radius_all(DarkRelay.R_CTL)
+	help_box.corner_detail = 1
 	help_box.content_margin_left = 8
 	help_box.content_margin_right = 10
 	help_box.content_margin_top = 4
@@ -299,6 +303,17 @@ func _ready() -> void:
 	_ping_wheel = PingWheel.new()
 	add_child(_ping_wheel)
 	Pings.ensure().shown.connect(_on_ping_shown)
+	Pings.ensure().announced.connect(func(sender: String, text: String):
+		notice(SmartPings.feed_text(sender, text), SmartPings.COLOR))
+
+	# Text chat, bottom left above the quick-buy strip. Before the note box so
+	# the note still gets the keyboard first while it is open.
+	_chat = ChatBox.new()
+	_chat.my_name = _my_chat_name()
+	add_child(_chat)
+	var chat_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 12.0 - QuickBuyBar.HEIGHT
+	_anchor(_chat, 0.0, 1.0, 0.0, 1.0, 16, chat_bottom - CHAT_HEIGHT, 16 + ChatBox.WIDTH, chat_bottom)
+	_chat.send.connect(_on_chat_send)
 
 	# Playtest note box (F3), lower middle above the item bar. Added last so
 	# it gets the keyboard before the rest of the HUD while it is open.
@@ -316,7 +331,7 @@ func _ready() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
 		if BuildChannel.is_dev() and not _playtest_notice_shown:
 			_playtest_notice_shown = true
-			notice("Playtest: click Send Note (top right) to send a note with a screenshot", Color(0.7, 0.72, 0.78))).call_deferred()
+			notice("Playtest: click Send Note (top right) to send a note with a screenshot", DarkRelay.TEXT_2)).call_deferred()
 
 
 ## Keeps the cursor inside the game window for the whole match, windowed or
@@ -365,7 +380,7 @@ func _corner_button(text: String, node_name: String, cb: Callable) -> Button:
 	b.text = text
 	b.name = node_name
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.custom_minimum_size = Vector2(0, 28)
 	b.pressed.connect(cb)
 	_corner.add_child(b)
@@ -421,7 +436,7 @@ func _refresh_help_text() -> void:
 		_help.text = _keep_hints_whole(["%s: Controls" % _k("toggle_controls")])
 		return
 	_help.text = _keep_hints_whole([
-		"Right-Click: Move / Attack   %s + Left-Click: Attack-Move   %s: Stop" % [_k("attack_move"), _k("stop")],
+		"Right-Click: Move / Attack   %s + Left-Click: Attack-Move   %s: Stop   %s (Hold): Voyagers Only" % [_k("attack_move"), _k("stop"), _k("target_champions_only")],
 		"%s: Abilities At Cursor   %s: Learn A Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
 				_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
 		"%s: Use The Item In That Slot (Drag Items To Rearrange)   %s: Ward" % [_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), _k("place_ward")],
@@ -431,12 +446,15 @@ func _refresh_help_text() -> void:
 		"%s: Recapture / Pick Up / Use Cell   %s: Last-Hit Helper" % [_k("interact"), _k("toggle_last_hit_helper")],
 		"Click The Strip To Buy Ordnance From Pool Gold   %s: Relic" % _k("relic_active"),
 		"%s: Shop (At Your Fountain Or While Dead)   %s (Hold): Scoreboard   %s: Attack Range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
-		"%s: Center Camera   %s: Camera Lock   Wheel: Zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
+		"%s: Center Camera   %s: Camera Lock   Wheel: Zoom   %s / %s (Drag): Pan" % [_k("center_camera"), _k("toggle_camera_lock"),
+				_ks(["camera_pan_up", "camera_pan_down", "camera_pan_left", "camera_pan_right"]), _k("camera_drag")],
 		"%s (Hold) Or Ally Portrait: Look At An Ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
 				("   %s (Hold): Newest Alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
 		"Relay Prime 5v5: Hold The Enemy Jammer Ring After 8:30 To Unlock Team Ordnance.",
-		"Minimap: Left-Click / Drag To Look   Right-Click To Move",
-		"%s (Hold) Or Alt + Left-Click (Drag): Ping Wheel   Tap: Quick Ping (Map Or Minimap)" % _k("ping"),
+		"Minimap: Left-Click / Drag To Look   Right-Click To Move   Ctrl + Drag: Draw For Your Team",
+		"%s (Hold) Or Alt + Left-Click (Drag): Ping Wheel   Tap: Quick Ping (Map Or Minimap)   Ping On An Enemy: Track It" % _k("ping"),
+		"Alt + Left-Click An Ability, Spell, Item Or Objective Timer: Tell Your Team Its Cooldown",
+		"%s: Team Chat   %s: All Chat   Click A Name In Chat: Mute" % [_k("chat_team"), _k("chat_all")],
 		"Menu Or %s: Settings And Key Bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],
 		"%s: Surrender Vote / Vote Yes   %s: Vote No" % [_k("surrender"), _k("surrender_no")],
 		"Controls Button: Hide This List",
@@ -451,7 +469,9 @@ static func _keep_hints_whole(lines: Array) -> String:
 	for line in lines:
 		var hints: Array = []
 		for hint in str(line).split("   ", false):
-			hints.append(hint.strip_edges().replace(" ", "\u00a0"))
+			var h := hint.strip_edges()
+			# A hint too long for the box has to wrap at its own spaces.
+			hints.append(h.replace(" ", "\u00a0") if h.length() <= HINT_WHOLE_MAX else h)
 		out.append("   ".join(hints))
 	return "\n".join(out)
 
@@ -525,6 +545,57 @@ static func _join_keys(keys: Array) -> String:
 	return " ".join(keys) if keys.size() > 2 else "/".join(keys)
 
 
+## Default minimap sizes (px at 100%): a square for the three-lane and
+## triangle maps, a wide strip for The Spire (it clears the champion panel at
+## 1280 x 720).
+const MINIMAP_SQUARE := Vector2(230, 230)
+const MINIMAP_STRIP := Vector2(270, 96)
+
+
+## Sizes and places the minimap from Settings > Gameplay > Minimap (size
+## percent and side), never wider than the room beside the item grid and
+## ability panel. Talent and stat pickers move above it when it is on the
+## left.
+func _place_minimap() -> void:
+	if _minimap == null:
+		return
+	var base := MINIMAP_SQUARE if Game.lanes.size() > 1 else MINIMAP_STRIP
+	var want := base * (Display.minimap_scale / 100.0)
+	var screen := get_viewport().get_visible_rect().size
+	var left := Display.minimap_side == "left"
+	# Room between the screen edge and the item grid (left) or the panel (right).
+	var room := screen.x / 2.0 + _items.offset_left - 16.0 - 8.0 if left \
+		else screen.x / 2.0 + _panel.offset_left - 16.0 - 8.0
+	if want.x > room and room > 40.0:
+		want *= room / want.x
+	if left:
+		_anchor(_minimap, 0.0, 1.0, 0.0, 1.0, 16, -16 - want.y, 16 + want.x, -16)
+	else:
+		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -16 - want.x, -16 - want.y, -16, -16)
+	# Pickers sit bottom left above the item bar line; over a left minimap
+	# they go above it instead.
+	var picker_bottom := PICKER_BOTTOM
+	if left:
+		picker_bottom = maxf(PICKER_BOTTOM, 16.0 + want.y + 8.0)
+		# Ally portraits in a row above a left minimap: the pickers go above them.
+		if Display.portrait_place == "minimap" and _portraits != null:
+			picker_bottom = maxf(picker_bottom, 16.0 + want.y + 6.0 + AllyPortraits.SIZE.y + 8.0)
+	if _talents != null:
+		var ts := TalentPicker.SIZE
+		_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ts.y, 16 + ts.x, -picker_bottom)
+	if _stat_points != null:
+		var ss := StatPointPicker.SIZE
+		_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ss.y, 16 + ss.x, -picker_bottom)
+	_place_portraits()
+
+
+func _on_minimap_layout_changed() -> void:
+	_place_minimap()
+	_place_feed()
+	if _shop != null:
+		_fit_shop()
+
+
 ## Puts the ally portraits where Settings > Camera > Portrait Position says:
 ## a row just above the minimap, or a column on the left edge (below the
 ## team buff and relic panels) or the right edge (between the kill feed and
@@ -543,7 +614,10 @@ func _place_portraits() -> void:
 		_:
 			var s := AllyPortraits.SIZE
 			var top := _minimap.offset_top if _minimap != null else -262.0
-			_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
+			if Display.minimap_side == "left":
+				_anchor(_portraits, 0.0, 1.0, 0.0, 1.0, 16, top - 6 - s.y, 16 + s.x, top - 6)
+			else:
+				_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
 
 
 ## Announcements sit centered across the screen in its upper third (their
@@ -576,8 +650,11 @@ func _place_feed() -> void:
 		limit = minf(limit, _relic_picker.position.y)
 	if _recall != null:
 		limit = minf(limit, screen.y + _recall.offset_top - 8.0)
-	if _minimap != null and _minimap.visible and screen.x / 2.0 + half_width > screen.x + _minimap.offset_left:
-		limit = minf(limit, screen.y + _minimap.offset_top - 8.0)
+	if _minimap != null and _minimap.visible:
+		var map_left := _minimap.offset_left + (screen.x if _minimap.anchor_left > 0.5 else 0.0)
+		var map_right := _minimap.offset_right + (screen.x if _minimap.anchor_right > 0.5 else 0.0)
+		if screen.x / 2.0 + half_width > map_left and screen.x / 2.0 - half_width < map_right:
+			limit = minf(limit, screen.y + _minimap.offset_top - 8.0)
 	if bottom > limit:
 		top = maxf(top_limit, limit - (bottom - top))
 		bottom = maxf(top + 1.0, limit)
@@ -710,7 +787,9 @@ func _process(_delta: float) -> void:
 		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
-	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
+	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open()
+	# The talent and stat pickers share the chat's corner: the closed log waits.
+	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:
 		_refresh_help_text()
 	if _post_game != null:
@@ -729,9 +808,9 @@ func _process(_delta: float) -> void:
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:
 		if Game.is_eliminated(champ.team):
-			_respawn.text = "Your team is out. Watch the last two teams fight it out."
+			_respawn.text = KillFeed.title_case("Your team is out. Watch the last two teams fight it out.")
 		else:
-			_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
+			_respawn.text = KillFeed.title_case("Respawning in %d") % int(ceilf(champ.respawn_left))
 	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
 	if is_instance_valid(champ.carried_cell):
 		var cell = champ.carried_cell
@@ -739,8 +818,8 @@ func _process(_delta: float) -> void:
 		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), maxi(0, ceili(cell.time_left)), Keybinds.labels("interact"), action]
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
-		_recall.max_value = Champion.recall_time()
-		_recall.value = Champion.recall_time() - champ.recall_left
+		_recall.max_value = champ.recall_duration()
+		_recall.value = _recall.max_value - champ.recall_left
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left
@@ -804,7 +883,7 @@ func _on_minimap_clicked(p: Vector3) -> void:
 func _on_bond_callout(id: String, kind: String, label: String, unit, partner) -> void:
 	if kind == "callout":
 		_panel.cue_callout(id, unit, partner)
-	_bond_banner.text = label
+	_bond_banner.text = KillFeed.title_case(label)
 	var tint: Color = BondBar.TEMPLATE_COLORS.get(kind, BondBar.GOLD)
 	_bond_banner.add_theme_color_override("font_color", tint)
 	_bond_banner.show()
@@ -875,6 +954,26 @@ func minimap_point(m: Vector2):
 	return _minimap.from_map(m - _minimap.get_global_rect().position)
 
 
+## The HUD box under screen point `m` that a smart ping can announce
+## (SmartPings): {kind, index, label}, or {} for none. Ability and spell
+## boxes, item slots and objective timer rows.
+func announce_under(m: Vector2) -> Dictionary:
+	if _panel != null and _panel.is_visible_in_tree() and _panel.get_global_rect().has_point(m):
+		var hit := _panel.announce_at(m - _panel.get_global_rect().position)
+		if not hit.is_empty():
+			hit["label"] = ""
+			return hit
+	if _items != null and _items.is_visible_in_tree():
+		var slot := _items.slot_at(m)
+		if slot >= 0:
+			return {"kind": SmartPings.ITEM, "index": slot, "label": ""}
+	if _objectives != null and _objectives.is_visible_in_tree():
+		var label := _objectives.label_at(m - _objectives.get_global_rect().position)
+		if label != "":
+			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": label}
+	return {}
+
+
 func _on_ping_shown(ping: Dictionary) -> void:
 	notice(Pings.feed_text(ping), Pings.type_info(ping.type).color)
 
@@ -892,7 +991,7 @@ func _watch_quest() -> void:
 		if w != null and w.id == _quest_item.upgrades_to:
 			var reward := int(_quest_item.param("completion_gold", 0.0))
 			notice("%s complete: %s%s unlocked" % [_quest_item.display_name,
-					("+%d gold, " % reward) if reward > 0 else "", w.display_name], Color(1.0, 0.85, 0.35))
+					("+%d gold, " % reward) if reward > 0 else "", w.display_name], DarkRelay.GOLD)
 	_quest_item = held
 
 
@@ -935,6 +1034,41 @@ func open_playtest_note() -> void:
 
 func playtest_note_open() -> bool:
 	return _note != null and _note.is_open()
+
+
+func chat_open() -> bool:
+	return _chat != null and _chat.is_open()
+
+
+## A chat line from the server (net/client_world.gd), ours included.
+func chat_line(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
+	if _chat != null:
+		_chat.my_name = _my_chat_name()
+		_chat.add_message(scope, team, sender, voyager, text)
+
+
+## The name the server puts on our chat lines (the name we joined with).
+func _my_chat_name() -> String:
+	if champ != null and is_instance_valid(champ) and champ.player_name != "":
+		return champ.player_name
+	return AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
+
+
+## The chat box sent a line (or quick line `quick`). Online it goes to the
+## server, which sends it back to us with everyone else's copy. Offline only
+## bots are here and they can't read, so it just shows in our log.
+func _on_chat_send(scope: int, text: String, quick: int) -> void:
+	if online:
+		var net := DedicatedServer.instance(get_tree())
+		if net.is_client():
+			net.send_chat(scope, text, quick)
+		else:
+			_chat.add_system("Not connected: your message wasn't sent.")
+		return
+	var line := Chat.quick_line(quick) if quick >= 0 else text
+	var team: int = champ.team if champ != null and is_instance_valid(champ) else Game.TEAM_BLUE
+	var voyager: String = champ.data.display_name if champ != null and is_instance_valid(champ) else ""
+	_chat.add_message(scope, team, _chat.my_name, voyager, line)
 
 
 ## Online the note goes to the server, which adds the player, Voyager, map
@@ -1002,6 +1136,9 @@ func mouse_over_ui() -> bool:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
+		return true
+	# The open chat box (closed, its log lets clicks through).
+	if _chat != null and _chat.is_open() and _chat.get_global_rect().has_point(m):
 		return true
 	# The corner buttons (Send Note, Controls, Menu).
 	for c in [_note_button, _controls_button, _menu_button]:
@@ -1108,6 +1245,12 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	# Post-game chat ("gg") stays usable: the chat box, then the note box,
+	# go back on top of the results.
+	if _chat != null:
+		move_child(_chat, get_child_count() - 1)
+	if _note != null:
+		move_child(_note, get_child_count() - 1)
 	var h := _post_game.height()
 	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
 	_post_game.visibility_changed.connect(func() -> void:

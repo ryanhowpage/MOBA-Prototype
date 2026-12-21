@@ -210,6 +210,9 @@ var relic_ready_at := 0.0
 ## True after a first win until the player picks from their loadout.
 var relic_choice_pending := false
 var relic_choice_until := 0.0
+## Reactor page in use (core/reactor_page.gd): {"nodes", "module", "strain"}.
+## Empty = no page (old tests, tutorial). Set it with ReactorPage.assign.
+var reactor_page := {}
 ## Relic bookkeeping: Railcharge's attack count, Momentum Core's stack.
 var relic_counter := 0
 var relic_stack := 0.0
@@ -389,11 +392,22 @@ var bond_badges := 0:
 			bond_badges = value
 			_sync_bond_plates()
 var _name_label: Label3D
+var _plate_player := ""
+var _plate_unit := ""
+var _plate_level := -1
+var _plate_status := ""
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
 var _mana_fill: MeshInstance3D
 var _cd_label: Label3D
+var _cd_names := PackedStringArray()
+var _cd_seconds := PackedFloat64Array()
+var _cd_parts := PackedStringArray()
+var _cd_text := ""
 var _range_ring: MeshInstance3D
+## The lit team ring on the ground (ArtDirection.team_ring); follows the
+## model's visibility (hidden inside a Stow, while dead).
+var _team_ring: MeshInstance3D
 ## Gold shell shown while in stasis.
 var _stasis_shell: MeshInstance3D
 var _body_mat: StandardMaterial3D
@@ -736,6 +750,10 @@ func _build_visual() -> void:
 	model = ChampionModel.create(data, team_color)
 	if model != null:
 		add_child(model)
+		# Lit Hull: the team reads from a lit ring on the ground (solid blue,
+		# notched red, dashed green), not from the body's paint.
+		_team_ring = ArtDirection.team_ring(team, team_color, radius + 0.12)
+		add_child(_team_ring)
 	else:
 		_build_capsule()
 	_build_overlays()
@@ -788,17 +806,11 @@ func _build_overlays() -> void:
 	_cd_label = _make_label(Vector3(0, bar_height_offset - 0.35, 0), 34)
 	_cd_label.modulate = Color(1, 0.85, 0.5)
 
-	_range_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	var reach := attack_range + radius
-	ring.inner_radius = reach - 0.04
-	ring.outer_radius = reach + 0.04
-	_range_ring.mesh = ring
-	_range_ring.position.y = 0.04
-	_range_ring.scale.y = 0.05
-	_range_ring.material_override = make_ground_mat(Color(1, 1, 1, 0.25))
+	# Attack range (hold the range key): the Lit Hull marker style, a dashed
+	# edge with inward ticks like tower reach, not a plain circle.
+	_range_ring = NpcCue.marker(self, attack_range + radius, Color(DarkRelay.SIGNAL, 0.55), 0, 0.04, 0.04)
+	_range_ring.name = "RangeRing"
 	_range_ring.visible = false
-	add_child(_range_ring)
 
 	_stasis_shell = MeshInstance3D.new()
 	var shell := SphereMesh.new()
@@ -1006,7 +1018,7 @@ func _apply_xray() -> void:
 		m.set_shader_parameter("color", col)
 		_xray_mats[col] = m
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell:
+		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell or mi.layers == 0:
 			continue
 		mi.material_overlay = _xray_mats[col]
 
@@ -1038,12 +1050,25 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if _name_label != null:
 		_name_label.visible = alive and not hidden_in_peak_drop()
-		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
+		# Stacking reads label bounds even before the next visibility update.
+		var status := _status_text()
+		if _plate_level != level or _plate_status != status or _plate_player != player_name or _plate_unit != unit_name or _name_label.text.is_empty():
+			_plate_player = player_name
+			_plate_unit = unit_name
+			_plate_level = level
+			_plate_status = status
+			_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, status]
 	if _cd_label != null:
 		_cd_label.visible = alive and not hidden_in_peak_drop()
-		_cd_label.text = _seen_cooldown_text()
+		var line := _seen_cooldown_text()
+		if _cd_label.text != line:
+			_cd_label.text = line
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
+	if _team_ring != null and alive:
+		# Airborne (long jumps, Drop, carried passengers): the ring would sit
+		# on the ground where the Voyager left, so it hides until landing.
+		_team_ring.visible = model.visible and not hidden_in_peak_drop() and jump_time <= 0.0
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
@@ -1183,18 +1208,44 @@ func _seen_cooldown_text() -> String:
 	var p = Game.player
 	if p == null or not is_instance_valid(p) or p.team == team:
 		return ""
-	var parts := PackedStringArray()
+	var count := 0
+	var changed := false
 	for k in ability_order:
 		if not seen_abilities.has(k) or ranks.get(k, 0) <= 0:
 			continue
-		var left: float = cooldowns[k]
-		parts.append("%s %s" % [k, ("ready" if left <= 0.0 else "%.0f" % ceilf(left))])
+		if _update_cd_part(count, k, cooldowns[k]):
+			changed = true
+		count += 1
 	for i in spells.size():
 		if not seen_spells.has(i) or spells[i] == null:
 			continue
-		var cd := spell_cooldown(i)
-		parts.append("%s %s" % [spells[i].short_name, ("ready" if cd <= 0.0 else "%.0f" % ceilf(cd))])
-	return "   ".join(parts)
+		if _update_cd_part(count, spells[i].short_name, spell_cooldown(i)):
+			changed = true
+		count += 1
+	if count != _cd_parts.size():
+		_cd_names.resize(count)
+		_cd_seconds.resize(count)
+		_cd_parts.resize(count)
+		changed = true
+	if changed:
+		_cd_text = "   ".join(_cd_parts)
+	return _cd_text
+
+
+## The displayed order can change as spells are revealed or replaced.
+func _update_cd_part(index: int, key: String, left: float) -> bool:
+	var seconds := 0.0 if left <= 0.0 else ceilf(left)
+	if index == _cd_parts.size():
+		_cd_names.append(key)
+		_cd_seconds.append(seconds)
+		_cd_parts.append("")
+	elif _cd_names[index] == key and _cd_seconds[index] == seconds:
+		return false
+	else:
+		_cd_names[index] = key
+		_cd_seconds[index] = seconds
+	_cd_parts[index] = "%s %s" % [key, ("ready" if seconds == 0.0 else "%.0f" % seconds)]
+	return true
 
 
 ## Base and item income share a remainder. Only whole gold enters the wallet and stats.
@@ -1206,9 +1257,16 @@ func accrue_passive_gold(amount: float) -> void:
 		Game.award_gold(self, whole, false)
 
 
+var _reactor_elapsed := 0.0
+
 func _simulate(delta: float) -> void:
 	if Game.game_over:
 		return
+	if alive and not puppet and not reactor_page.is_empty():
+		_reactor_elapsed += delta
+		while _reactor_elapsed >= 0.25:
+			_reactor_elapsed -= 0.25
+			ReactorPage.tick(self, 0.25)
 	if coupler != null:
 		coupler.tick(self, delta)
 	if geyser != null and not puppet:
@@ -1218,7 +1276,7 @@ func _simulate(delta: float) -> void:
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
 	# Ability cooldowns and charges keep running while dead, like spells and items.
-	for k in cooldowns.keys():
+	for k in cooldowns:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for k in inactive_cooldowns:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
@@ -1383,6 +1441,7 @@ func _simulate(delta: float) -> void:
 			teleport_to(spawn_point)
 			_last_pos = spawn_point
 			Game.emit_fx("recall_done", self)
+			ReactorPage.on_recall_done(self)
 		return
 
 	if channel_left >= 0.0:
@@ -1463,8 +1522,13 @@ func current_move_speed() -> float:
 	return s
 
 
+## On the fountain pad: it heals here and the shop is open. Measured from the
+## pad's center, since Voyagers spawn a little to one side of it.
 func at_fountain() -> bool:
-	return Game.flat_dist(global_position, spawn_point) <= FOUNTAIN_RADIUS
+	var center: Vector3 = Game.map_info.get(team, {}).get("fountain", spawn_point)
+	if Game.flat_dist(center, spawn_point) > FOUNTAIN_RADIUS:
+		center = spawn_point  # a practice dummy, or any unit with its own home
+	return Game.flat_dist(global_position, center) <= FOUNTAIN_RADIUS
 
 
 ## How far around each base center counts as base (not jungle) on maps
@@ -1828,13 +1892,19 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 	probe.global_position = dest
 
 
+## Puppets display the public page without dispatching simulation hooks.
+func recall_duration() -> float:
+	var adjustment := ReactorPageNodes.recall_time_delta(self) if puppet else ReactorPage.recall_time_delta(self)
+	return maxf(0.0, recall_time() + adjustment)
+
+
 func start_recall() -> void:
 	if hard_over_winding():
 		return
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
 	stop_motion()
-	recall_left = recall_time()
+	recall_left = recall_duration()
 	decision_order.emit(&"recall", null)
 	Game.emit_fx("recall_start", self)
 
@@ -1948,7 +2018,7 @@ func _end_burst(key: String, a: AbilityData) -> void:
 	_burst_until.erase(key)
 	_burst_gap_until.erase(key)
 	charges[key] = 0
-	cooldowns[key] = cooldown_after_haste(a)
+	cooldowns[key] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 
 
 func _spend_burst(key: String, a: AbilityData) -> void:
@@ -1973,7 +2043,7 @@ func cooldown_after_haste(a: AbilityData) -> float:
 func _spend_charge(key: String, a: AbilityData) -> void:
 	charges[key] = charges.get(key, 1) - 1
 	if cooldowns[key] <= 0.0:
-		cooldowns[key] = cooldown_after_haste(a)
+		cooldowns[key] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 
 
 ## Charges ready for `key` (abilities with one charge: 1 when off cooldown).
@@ -1988,7 +2058,7 @@ func charges_ready(key: String) -> int:
 ## Abilities with several charges: a finished cooldown adds a charge, and
 ## the next one starts while any are missing.
 func _tick_charges() -> void:
-	for k in charges.keys():
+	for k in charges:
 		var a: AbilityData = abilities.get(k)
 		if a == null or a.charges <= 1:
 			continue
@@ -2004,7 +2074,7 @@ func _tick_charges() -> void:
 		elif cooldowns[k] <= 0.0:
 			charges[k] += 1
 			if charges[k] < a.charges:
-				cooldowns[k] = cooldown_after_haste(a)
+				cooldowns[k] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 
 
 ## refund_on_hit: the first champion hit of a cast gives back that share
@@ -2162,7 +2232,10 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		a = _coma_boost(a)
 	cancel_recall()
 	cancel_attack()
-	mana -= burst_mana_cost(key, a)
+	var paid := burst_mana_cost(key, a)
+	mana -= paid
+	if paid > 0.0 and data.resource_kind in ["", "mana"]:
+		ReactorPage.on_mana_spent(self, paid)
 	if a.is_burst():
 		if is_burst_recast(key) and a.burst_recast_damage_mult > 0.0:
 			a = a.duplicate()
@@ -2175,12 +2248,13 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	elif a.charges > 1:
 		_spend_charge(key, a)
 	else:
-		cooldowns[key] = cooldown_after_haste(a)
+		cooldowns[key] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 	if a.takedown_reset_window > 0.0:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
 	if is_instance_valid(Game.synergies):
 		Game.synergies.on_ability_cast(self, a)
+	ReactorPage.on_ability_cast(self, a)
 	_notify_cast(key, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position
@@ -2188,7 +2262,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	var fed := _spend_feed(a)
 	var was_source = Unit.pending_source
 	Unit.pending_source = a
-	for c in stance_casts(fed):
+	for c in ItemPassivesB.track_cast(inventory, stance_casts(fed), key):
 		AbilityRunner.execute(self, c, target_point)
 	if data != null and data.passive != null and data.passive.effect == "supply_cycle":
 		AbilityRunner.manifest_drop(self, data.passive.bonus_crate_radius)
@@ -2389,6 +2463,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if last_spell_error != "":
 		return false
 	seen_spells[index] = true
+	ReactorPage.on_spell_cast(self, s)
 	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point})
 	expose_from_cloud()
 	if model != null and alive:
@@ -2401,7 +2476,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 func start_spell_cooldown(index: int) -> void:
 	var s := spell(index)
 	if s != null:
-		spell_cooldowns[index] = s.cooldown
+		spell_cooldowns[index] = s.cooldown * ReactorPage.spell_cooldown_mult(self)
 
 
 ## Revive: back to life in the fountain at once.
@@ -2710,6 +2785,10 @@ func on_takedown(victim) -> void:
 	if pet_up():
 		pet.on_owner_takedown()
 	Relics.on_takedown_or_assist(self)
+	ReactorPage.on_takedown(self, victim, false)
+	for ally in Game.units:
+		if ally != self and ally is Champion and ally.team == team and ally.alive:
+			ReactorPage.on_ally_takedown(ally, self, victim)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -2724,6 +2803,7 @@ func on_assist(victim) -> void:
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
 	Relics.on_takedown_or_assist(self)
+	ReactorPage.on_takedown(self, victim, true)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -3055,6 +3135,7 @@ func _tick_long_jump(delta: float) -> void:
 	if geyser == null and (abilities.get("R") == null or abilities.R.warning_lead <= 0.0):
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
+	ReactorPage.on_self_moved(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
 	LoreBondsA.landed(self, _jump_ability)
 	_jump_ability = null
@@ -3212,6 +3293,7 @@ func _tick_dash(delta: float) -> void:
 			_dash_healed_units.clear()
 		dashing = false
 		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
+		ReactorPage.on_self_moved(self, Game.flat_dist(_dash_from, global_position))
 		if _dash_arrive.is_valid():
 			var cb := _dash_arrive
 			_dash_arrive = Callable()
@@ -3502,9 +3584,13 @@ func recalculate_stats() -> void:
 	# bonds, forge, stat points), not timed buffs, so a fight buff such as
 	# Momentum Core's KIN can't flip it mid-fight.
 	var rs := _relic_bonuses(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else {}
+	# Reactor page stats (plain nodes, Strain, Module stacks); adaptive
+	# points follow the lasting build like relics.
+	var reactor_stats := ReactorPage.stat_bonuses(self, _lasting_bonuses(b)) if not reactor_page.is_empty() else {}
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
 	_add_bonuses(b, rs)
+	_add_bonuses(b, reactor_stats)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
@@ -3563,8 +3649,10 @@ func recalculate_stats() -> void:
 	if shark != null:
 		max_mana = 100.0
 		mana_regen = 0.0
+	if not reactor_page.is_empty():
+		mana_regen *= ReactorPageNodes.mana_regen_mult(self)
 	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
-	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
+	ability_power = ItemPassivesA.power(self, ability_power, b, pct)
 	armor *= 1.0 + float(pct.get("armor", 0.0))
 	energy_resist *= 1.0 + float(pct.get("energy_resist", 0.0))
 	move_speed *= 1.0 + float(pct.get("move_speed", 0.0)) + float(b.get("move_speed_pct", 0.0))
@@ -3603,14 +3691,22 @@ func _relic_bonuses(lasting: Dictionary) -> Dictionary:
 	return rs
 
 
-## Include the relic stats gained or lost when a purchase changes the adaptive choice.
+## Relics and Reactor pages both choose their adaptive stat from the same
+## lasting build. Neither source should influence the other's choice.
 func add_relic_preview_change(change: Dictionary) -> void:
-	if relic == null or relic_tier <= 0 or not relic.stats.has(RelicData.ADAPTIVE):
+	if not change.has("attack_damage") and not change.has("ability_power"):
+		return
+	var adaptive_relic: bool = relic != null and relic_tier > 0 and relic.stats.has(RelicData.ADAPTIVE)
+	if not adaptive_relic and reactor_page.is_empty():
 		return
 	var lasting := _lasting_bonuses(_build_bonuses())
-	var before := _relic_bonuses(lasting)
+	var before := ReactorPage.stat_bonuses(self, lasting)
+	if adaptive_relic:
+		_add_bonuses(before, _relic_bonuses(lasting))
 	_add_bonuses(lasting, change)
-	var after := _relic_bonuses(lasting)
+	var after := ReactorPage.stat_bonuses(self, lasting)
+	if adaptive_relic:
+		_add_bonuses(after, _relic_bonuses(lasting))
 	for field in ["attack_damage", "ability_power"]:
 		var delta := float(after.get(field, 0.0)) - float(before.get(field, 0.0))
 		if delta != 0.0:
@@ -3640,15 +3736,25 @@ func adaptive_is_energy(b: Dictionary) -> bool:
 	var kin := float(b.get("attack_damage", 0.0))
 	if not is_equal_approx(nrg, kin):
 		return nrg > kin
-	var ap := 0.0
-	var ad := 0.0
-	for k in abilities:
-		ap += float(abilities[k].get("ap_ratio"))
-		ad += float(abilities[k].get("ad_ratio"))
-	if is_equal_approx(ap, ad):
-		# Kits that scale through other ratios (the Drone Druid's broods).
-		return data != null and data.champion_class in ["Mage", "Enchanter"]
-	return ap > ad
+	return kit_is_energy(abilities, data != null and data.champion_class in ["Mage", "Enchanter"])
+
+
+## A hybrid hit still uses its declared resistance. For automatic and true
+## damage, compare the scaling contributions without assigning a resist.
+static func kit_is_energy(kit: Dictionary, energy_on_tie := false) -> bool:
+	var kin := 0.0
+	var nrg := 0.0
+	for key in kit:
+		var a: AbilityData = kit[key]
+		var attack := a.ad_ratio + a.bonus_ad_ratio
+		if a.damage_type == "kinetic":
+			kin += attack + a.ap_ratio
+		elif a.damage_type == "energy":
+			nrg += attack + a.ap_ratio
+		else:
+			kin += attack
+			nrg += a.ap_ratio
+	return energy_on_tie if is_equal_approx(kin, nrg) else nrg > kin
 
 
 func _add_bonuses(into: Dictionary, extra: Dictionary) -> void:
@@ -3664,10 +3770,10 @@ func _item_bonuses() -> Dictionary:
 ## Restores health, reduced while wounded. Fountain healing bypasses this.
 ## `source`, a champion, gets credit in its post-game healing for what the
 ## health actually went up by (leave it null for regeneration).
-func heal(amount: float, source = null) -> void:
+func heal(amount: float, source = null, from_lifesteal := false) -> void:
 	if not alive or amount <= 0.0:
 		return
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var cut := heal_cut_pct()
 	if cut > 0.0:
 		var cut_amount := amount * (1.0 - minf(cut, 1.0))
@@ -3682,6 +3788,7 @@ func heal(amount: float, source = null) -> void:
 	var excess := hp + amount - max_hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	if from_lifesteal and excess > 0.0: ItemPassivesD.on_excess(self, excess)
 	if excess > 0.0 and source != null and is_instance_valid(source) and source != self \
 			and source.team == team and source.get("inventory") != null:
 		source.inventory.on_overheal(self, excess)
@@ -3826,6 +3933,7 @@ func _attack_info(t, info: Dictionary) -> void:
 
 func _on_attack_landed(target, amount: float) -> void:
 	Relics.on_attack_landed(self, target, amount)
+	ReactorPage.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
 	# Read the crit before any attack proc below deals damage of its own:
@@ -3858,7 +3966,7 @@ func _on_attack_landed(target, amount: float) -> void:
 	if steal > 0.0:
 		if crit and inventory != null:
 			steal *= inventory.crit_lifesteal_mult()
-		heal(amount * steal, self)
+		heal(amount * steal * ItemPassivesD.drink_mult(self, target), self, true)
 	if inventory != null:
 		inventory.on_attack_landed(target, amount, crit)
 	if not _charged_landing.is_empty():
@@ -3938,6 +4046,7 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		if RocheKit.owns(self):
 			roche_combat_at = Game.match_time
 		_spell_drain(target, amount)
+		if inventory != null and inventory.passives_b.splashing: return
 		_censer_heal(target)
 	if inventory != null:
 		inventory.on_damage_dealt(target, amount, kind)
@@ -3955,7 +4064,7 @@ func _spell_drain(target, amount: float) -> void:
 	elif src is String and src == "dot":
 		share = SPELL_DRAIN_AREA_SHARE
 	if share > 0.0:
-		heal(amount * spell_drain * share, self)
+		ItemPassivesD.drain(self, target, amount * spell_drain * share * ItemPassivesB.drain_mult(inventory, target))
 
 
 ## Starlight Censer: hitting an enemy an ally of ours marked heals us once.
@@ -4158,6 +4267,7 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if inventory != null: inventory.passives_c.reset_on_death(self)
 	if geyser != null:
 		geyser.landing = null
 		geyser.mantle_left = 0.0
@@ -4242,6 +4352,7 @@ func _on_damaged(_amount: float, _source) -> void:
 	if _amount > 0.0 and health_damage_taken.has_connections():
 		health_damage_taken.emit(_amount, hitter)
 	Relics.on_damaged(self, _amount, hitter)
+	ReactorPage.on_damaged(self, _amount, hitter)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		if data.passive.effect != "second_wind" or hp + _amount >= max_hp * data.passive.threshold:
@@ -4399,7 +4510,7 @@ func _on_death(killer) -> void:
 	revealed_until = 0.0
 	haste_fade_total = 0.0
 	var mr := Game.mode_rules()
-	respawn_left = mr.respawn_base + mr.respawn_per_level * level
+	respawn_left = (mr.respawn_base + mr.respawn_per_level * level) * ReactorPage.respawn_mult(self)
 	_start_death_anim()
 
 
@@ -4418,6 +4529,7 @@ func _respawn() -> void:
 	_last_pos = spawn_point
 	visible = true
 	Game.emit_fx("respawn", self)
+	ReactorPage.on_respawn(self)
 	if pet != null and is_instance_valid(pet) and not puppet:
 		pet.rebuild(1.0)
 

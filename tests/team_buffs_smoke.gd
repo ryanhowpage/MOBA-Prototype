@@ -105,6 +105,11 @@ func _run() -> void:
 	_check(controller.aimed_calldown == -1 and me.gold == 2000 and not ts.calldown_usage[t].has(pod.id), "cancel targeting preserves gold and use")
 	controller.free()
 	var center := me.global_position + Vector3.RIGHT
+	# Teammates now walk out of the fountain (no early base teleport): keep
+	# them clear of the pod so only we collect it.
+	for a in ts._team_champions(t):
+		if a != me:
+			_put(a, me.global_position + Vector3(30, 0, -30))
 	_check(ts.activate_buff(me, pod, Vector3.INF) != "" and me.gold == 2000, "missing ground target costs nothing")
 	_check(ts.activate_buff(me, pod, center) == "", "place a pod")
 	_check(not ts.calldown_state(foe).events.any(func(row): return row.id == pod.id), "hidden pod warning omitted from enemy state")

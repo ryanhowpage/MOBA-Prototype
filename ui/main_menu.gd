@@ -1,7 +1,7 @@
 class_name MainMenu
 extends Control
 ## Play opens bot matches, Online and Practice Range. Collection opens the
-## Voyager browser and Items And Builds. Patch Notes, Settings, Feedback
+## Voyager browser, Items And Builds and the Draft Tool. Patch Notes, Settings, Feedback
 ## and Quit are available directly. BuildInfo appears in the lower left.
 ##
 ## Play Vs Bots opens the map dropdown and remembers the choice in
@@ -19,8 +19,11 @@ extends Control
 ## floats over your champion in matches and names you in the lobby. It's
 ## checked as you type and saved when valid.
 ##
-## Behind it all, looping teamfight clips (ui/menu_key_art.gd), with the
-## moving space layer over it (ui/menu_space_fx.gd: drifting stars, nebula
+## Behind it all, a live 3D scene (ui/menu_scene_3d.gd): a featured Voyager on
+## a lit pedestal in front of a Relay gate, swapping every few seconds. Settings
+## > Video > Menu Background can swap it for looping teamfight clips
+## (ui/menu_key_art.gd). Over either sits the moving space layer
+## (ui/menu_space_fx.gd: drifting stars, nebula
 ## haze, pulsing relay beacons). On the first menu of a launch the logo fades
 ## in while a relay ring sweeps out from behind it; a light glint crosses the
 ## logo now and then. None of it moves a button or a label: the motion is all
@@ -133,7 +136,9 @@ var _menu_center: ScrollContainer
 ## The Online panel's scroll area (name, match directory, Direct Connect).
 var _join_scroll: ScrollContainer
 var _browser: ChampionBrowser = null
-var _art: MenuKeyArt
+## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
+var _art: Control
+var _column: Control
 var _space: MenuSpaceFX
 var _title: TextureRect
 ## The small "DEV BUILD" tag under the logo (BETA client only), else null.
@@ -141,6 +146,9 @@ var _title: TextureRect
 const DEV_BUILD_TITLE := "Ryan's Relay DEV BUILD"
 var _beta_tag: Label = null
 
+
+## Left margin of the menu column at 100% UI scale.
+const MENU_LEFT := 120
 
 func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args():
@@ -185,9 +193,9 @@ func _setup_net() -> void:
 
 
 func _build() -> void:
-	_art = MenuKeyArt.new()
-	_art.name = "KeyArt"
+	_art = _make_background()
 	add_child(_art)
+	Display.menu_background_changed.connect(_on_menu_background_changed)
 	var first_menu := not MenuSpaceFX.intro_played
 	_space = MenuSpaceFX.new()
 	add_child(_space)
@@ -197,15 +205,26 @@ func _build() -> void:
 	_menu_center.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_menu_center.follow_focus = true
 	add_child(_menu_center)
-	var center := CenterContainer.new()
+	# Left-anchored column (design system): the menu sits on a dark falloff
+	# on the left and the background video keeps the rest of the screen.
+	var center := MarginContainer.new()
+	center.name = "MenuMargin"
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.add_theme_constant_override("margin_left", MENU_LEFT)
+	center.add_theme_constant_override("margin_right", DarkRelay.SP_5)
 	_menu_center.add_child(center)
+	var middle := VBoxContainer.new()
+	middle.alignment = BoxContainer.ALIGNMENT_CENTER
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.add_child(middle)
 	add_child(_version_label())
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
-	center.add_child(col)
-	_art.column = col
+	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	middle.add_child(col)
+	_art.set("column", col)
+	_column = col
 
 	# The logo (RelayLogo, direction C), drawn from SVG at twice its size so
 	# it stays sharp on big windows.
@@ -216,7 +235,7 @@ func _build() -> void:
 	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var logo_size := RelayLogo.lockup_size()
 	title.custom_minimum_size = Vector2(LOGO_HEIGHT * logo_size.x / logo_size.y, LOGO_HEIGHT)
-	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glint := ShaderMaterial.new()
 	glint.shader = Shader.new()
@@ -235,9 +254,10 @@ func _build() -> void:
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
 		_beta_tag.text = "D E V   B U I L D"
-		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_beta_tag.add_theme_font_size_override("font_size", 16)
-		_beta_tag.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_beta_tag.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+		_beta_tag.add_theme_font_override("font", DarkRelay.display_font(true))
+		_beta_tag.add_theme_color_override("font_color", DarkRelay.WARN)
 		_beta_tag.add_theme_color_override("font_outline_color", DarkRelay.VOID)
 		_beta_tag.add_theme_constant_override("outline_size", 6)
 		col.add_child(_beta_tag)
@@ -257,6 +277,11 @@ func _build() -> void:
 		col.add_child(box)
 	col.add_child(_single_map)
 	_play_button = _button("Play", func(): _show_list(_play_box))
+	# Play is the screen's one primary action.
+	DarkRelay.make_primary(_play_button)
+	_play_button.add_theme_font_override("font", DarkRelay.display_font(true))
+	_play_button.add_theme_font_size_override("font_size", 28)
+	_play_button.custom_minimum_size.y = 64
 	_collection_button = _button("Collection", func(): _show_list(_collection_box))
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
@@ -271,12 +296,20 @@ func _build() -> void:
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
-	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
+	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: _cover_with(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
+	var draft_tool := _button("Draft Tool", open_draft_tool)
+	draft_tool.name = "DraftToolButton"
+	_collection_box.add_child(_feature_tip(draft_tool,
+		"Plan Picks And Bans, Make Tier Lists And Run Mock Drafts Against A Draft AI", "draft_tool"))
 	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
-	_main_box.add_child(_button("Settings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
+	# The shortcut lives in the tooltip, not on the button.
+	var settings := _button("Settings", func() -> void: Audio.open_settings())
+	settings.name = "SettingsButton"
+	settings.tooltip_text = "Video, Audio, Gameplay And Controls (Shortcut: %s)" % Keybinds.labels("audio_settings")
+	_main_box.add_child(settings)
 	_main_box.add_child(_button("Feedback", _open_feedback))
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
@@ -284,7 +317,10 @@ func _build() -> void:
 	# The website square on the left balances the Discord square on the right,
 	# so Quit's text sits on the same center line as the buttons above.
 	last_row.add_child(_website_button())
+	# Quit keeps the same filled box as the buttons above so it reads as a
+	# button over the live 3D scene, not loose text.
 	var quit := _button("Quit", func() -> void: get_tree().quit())
+	quit.name = "QuitButton"
 	quit.custom_minimum_size.x = 0
 	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	last_row.add_child(quit)
@@ -315,7 +351,8 @@ func _build() -> void:
 	panel_style.bg_color = Color(VoyagerSelectLayout.BG, 0.92)
 	panel_style.border_color = VoyagerSelectLayout.BORDER
 	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(8)
+	panel_style.set_corner_radius_all(DarkRelay.R_PANEL)
+	panel_style.corner_detail = 1
 	panel_style.set_content_margin_all(14)
 	matches_panel.add_theme_stylebox_override("panel", panel_style)
 	_join_box.add_child(matches_panel)
@@ -355,7 +392,7 @@ func _build() -> void:
 	_host_map = OptionButton.new()
 	_host_map.custom_minimum_size = Vector2(0, 44)
 	_host_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_host_map.add_theme_font_size_override("font_size", 18)
+	_host_map.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	_host_map.tooltip_text = "Map Of The Hosted Match (You Can Change It In The Lobby)"
 	for id in MatchSetup.MAPS:
 		_host_map.add_item(MatchSetup.map_title(id))
@@ -412,7 +449,7 @@ func _build() -> void:
 	_host_record = CheckBox.new()
 	_host_record.text = "Record Replays Of Hosted Games"
 	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Multiplayer > Replays)", "record_replays")
-	_host_record.add_theme_font_size_override("font_size", 16)
+	_host_record.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_direct.add_child(_host_record)
 	_address.text_changed.connect(_directory.set_host)
 	var footer := HBoxContainer.new()
@@ -469,9 +506,9 @@ func _join_list_height() -> float:
 	return clampf(get_viewport().get_visible_rect().size.y - 380.0, 300.0, 620.0)
 
 
-## A soft dark band down the middle of the screen, behind the logo and the
-## menu, so the background video's Voyagers and lights never run through
-## the logo or the button text. Fades out to the sides.
+## A soft dark falloff from the left edge, behind the logo and the menu
+## column, so the background video's Voyagers and lights never run through
+## the logo or the button text. Fades out toward the middle of the screen.
 func _menu_backing() -> ColorRect:
 	var r := ColorRect.new()
 	r.name = "MenuBacking"
@@ -482,9 +519,8 @@ func _menu_backing() -> ColorRect:
 	mat.shader.code = """shader_type canvas_item;
 uniform vec4 tint : source_color = vec4(0.02, 0.03, 0.07, 1.0);
 void fragment() {
-	float x = abs(UV.x - 0.5) * 2.0;
-	float band = 1.0 - smoothstep(0.22, 0.62, x);
-	COLOR = vec4(tint.rgb, 0.72 * band);
+	float band = 1.0 - smoothstep(0.30, 0.62, UV.x);
+	COLOR = vec4(tint.rgb, 0.78 * band);
 }"""
 	r.material = mat
 	return r
@@ -501,7 +537,7 @@ func _version_label() -> Label:
 	var l := Label.new()
 	l.name = "VersionLabel"
 	l.text = BuildInfo.player_label()
-	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8, 0.75))
 	l.add_theme_color_override("font_outline_color", DarkRelay.VOID)
 	l.add_theme_constant_override("outline_size", 4)
@@ -514,8 +550,8 @@ func _version_label() -> Label:
 func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(360, 52)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(400, 52)
+	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(cb)
 	return b
 
@@ -610,7 +646,7 @@ func _single_player_button() -> Button:
 		lines.add_theme_constant_override("separation", 0)
 		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		m.add_child(lines)
-		for part in [[MatchSetup.map_title(id), 22, Color(0.93, 0.95, 1.0)], [SINGLE_MAP_MODES[id], 15, Color(DarkRelay.UI_LINE, 0.9)]]:
+		for part in [[MatchSetup.map_title(id), 22, DarkRelay.TRUE_TEXT], [SINGLE_MAP_MODES[id], 15, Color(DarkRelay.UI_LINE, 0.9)]]:
 			var l := Label.new()
 			l.text = part[0]
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -710,6 +746,10 @@ func _on_three_teams() -> void:
 ## change it.
 func _open_offline(id: String) -> void:
 	Game.picked_spire_lineup = []
+	# Bot seats filled by the Draft Tool's Play This Draft go back to Auto.
+	if Game.has_meta(DraftTool.DRAFT_BOTS_META):
+		Game.remove_meta(DraftTool.DRAFT_BOTS_META)
+		Game.picked_bot_champions = [[], [], []]
 	var setup: MatchSetup = SETUP
 	setup.mode = MatchSetup.Mode.THREE_TEAMS if id == MatchSetup.MAP_DELTA else MatchSetup.Mode.CLASSIC
 	if id == MatchSetup.MAP_PRIME:
@@ -748,6 +788,61 @@ func open_tutorial() -> void:
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
+func _exit_tree() -> void:
+	if Display.menu_background_changed.is_connected(_on_menu_background_changed):
+		Display.menu_background_changed.disconnect(_on_menu_background_changed)
+
+
+## The menu's background for Settings > Video > Menu Background.
+func _make_background() -> Control:
+	if Display.menu_background == Display.MENU_BG_CLIPS:
+		var clips := MenuKeyArt.new()
+		clips.name = "KeyArt"
+		return clips
+	var scene := MenuScene3D.new()
+	scene.name = "MenuScene"
+	return scene
+
+
+## Swaps the background live when the setting changes (Settings opens over the menu).
+func _on_menu_background_changed(_choice: int) -> void:
+	if _art == null or not is_instance_valid(_art):
+		return
+	var at := _art.get_index()
+	var visible_now := _art.visible
+	remove_child(_art)
+	_art.queue_free()
+	_art = _make_background()
+	_art.set("column", _column)
+	_art.visible = visible_now
+	add_child(_art)
+	move_child(_art, at)
+
+
+## Adds an opaque full-window screen (Patch Notes, Items) over the menu and
+## stops drawing the background behind it until it closes.
+func _cover_with(screen: Control) -> void:
+	add_child(screen)
+	_art.visible = false
+	screen.tree_exited.connect(_uncover)
+
+
+## Shows the background again once nothing opaque covers it.
+func _uncover() -> void:
+	if not is_inside_tree() or not is_instance_valid(_art):
+		return
+	if _browser != null and _browser.visible:
+		return
+	for n in ["PatchNotes"]:
+		var other := get_node_or_null(n)
+		if other != null and not other.is_queued_for_deletion():
+			return
+	for c in get_children():
+		if c is ItemsScreen and not c.is_queued_for_deletion():
+			return
+	_art.visible = true
+
+
 func open_champions() -> void:
 	if _browser == null:
 		_browser = ChampionBrowser.new()
@@ -756,12 +851,20 @@ func open_champions() -> void:
 		add_child(_browser)
 	_browser.visible = true
 	_menu_center.visible = false
+	# The browser is opaque: stop drawing the 3D scene behind it.
+	_art.visible = false
+
+
+## Opens the Draft Tool (ui/draft_tool.gd) over the menu.
+func open_draft_tool() -> void:
+	_cover_with(DraftTool.new())
 
 
 ## Closes the champion browser and shows the menu buttons again.
 func close_champions() -> void:
 	if _browser != null:
 		_browser.visible = false
+	_art.visible = true
 	_menu_center.visible = true
 	if _collection_box.visible:
 		_collection_box.get_child(0).grab_focus()
@@ -773,7 +876,7 @@ func open_patch_notes() -> void:
 	if get_node_or_null("PatchNotes") == null:
 		var screen := PatchNotesScreen.new()
 		screen.name = "PatchNotes"
-		add_child(screen)
+		_cover_with(screen)
 
 
 ## The Feedback / Report bug form (ui/feedback_form.gd), on top of the menu.

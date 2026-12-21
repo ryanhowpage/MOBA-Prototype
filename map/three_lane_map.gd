@@ -33,11 +33,12 @@ uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
 uniform vec3 mid_col : source_color;
 uniform float half_width = 4.5;
-uniform float edge_glow = 1.1;
+uniform float edge_glow = 3.0;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 #AA
+#DETAIL
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -68,9 +69,16 @@ void fragment() {
 	float bolt = aa_soft_line(0.05, 0.08, length(fe - vec2(0.28)));
 	col = mix(col, hull_col * 1.8, bolt * (1.0 - aa_step(0.5, fe.x)) * (1.0 - aa_step(0.5, fe.y)));
 	col = mix(col, seam_col, seam * 0.8);
+	// Lit Hull detail (MapLook): brushed plating and worn scratches.
+	vec3 dt = ml_plane(world_pos.xz * 1.3);
+	col *= dt.x;
+	col = mix(col, hull_col * 1.35, dt.y * 0.35);
 	float edge = abs(l.y);
 	col *= 1.0 + 0.35 * aa_smooth(half_width - 0.7, half_width - 0.45, edge) * (1.0 - aa_smooth(half_width - 0.45, half_width - 0.35, edge));
 	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
+	// A dark curb along each edge: the lane ends crisply against the deck
+	// and the team strip glows over a dark channel on the light plating.
+	col *= 1.0 - 0.72 * aa_smooth(half_width - 0.4, half_width - 0.32, edge);
 	float side = (world_pos.x - world_pos.z) * 0.7071;
 	vec3 team = side < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(side));
@@ -78,7 +86,7 @@ void fragment() {
 	float mid = aa_soft_line(0.06, 0.12, abs(side));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;
-	ROUGHNESS = 0.55;
+	ROUGHNESS = 0.55 + dt.z;
 	METALLIC = 0.3;
 	EMISSION = glow;
 }
@@ -152,7 +160,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		centers[t] = layout.world(layout.base_center(), t)
 	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
 	for i in lanes.size():
-		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i), layout.light_palette)
+		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
@@ -280,8 +288,8 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	var neb := ShaderMaterial.new()
 	neb.shader = Shader.new()
 	neb.shader.code = ShaderAA.code(LaneMap.NEBULA_SHADER)
-	neb.set_shader_parameter("void_col", DarkRelay.LIGHT_SPACE if layout.light_palette else DarkRelay.VOID)
-	neb.set_shader_parameter("haze_col", DarkRelay.LIGHT_HAZE if layout.light_palette else DarkRelay.NEBULA.darkened(0.45))
+	neb.set_shader_parameter("void_col", MapLook.SPACE)
+	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
 	# Far below the deck (map/terrain.gd), so the map floats over the nebula.
 	ground.position.y = Terrain.NEBULA_DEPTH
@@ -350,18 +358,16 @@ static func _river_mesh(rlen: float, width: float, bounds: PackedVector2Array) -
 
 ## One unbroken ribbon of plating per lane, with round bends
 ## (map/lane_ribbon.gd), running half a lane width past both ends.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array, light := false) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
 	mi.position.y = 0.01 + 0.002 * index
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
-	mat.shader.code = ShaderAA.code(LANE_SHADER)
-	mat.set_shader_parameter("hull_col", DarkRelay.LIGHT_LANE if light else DarkRelay.HULL)
-	mat.set_shader_parameter("seam_col", DarkRelay.LIGHT_LANE_SEAM if light else DarkRelay.VOID)
-	# Brighter team edge strips on the light palette, so they still read.
-	mat.set_shader_parameter("edge_glow", 2.0 if light else 1.1)
+	mat.shader.code = MapLook.shader_code(LANE_SHADER)
+	mat.set_shader_parameter("hull_col", MapLook.LANE)
+	mat.set_shader_parameter("seam_col", MapLook.LANE_SEAM)
 	mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
 	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
@@ -399,9 +405,19 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	rim.mesh = ring
 	rim.position = pos + Vector3(0, 0.05, 0)
 	rim.scale.y = 0.3
-	rim.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.2)
+	rim.material_override = DarkRelay.glow_mat(PIT_GLOW, 1.6)
 	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(rim)
+	# Slow motes circling the rim (the marker style of visuals/npc_cue.gd).
+	if Game.presentation:
+		var motes := Node3D.new()
+		motes.name = "PitMotes"
+		motes.position = pos
+		parent.add_child(motes)
+		var p := NpcFx._emit(motes, {"pos": Vector3(0, 0.08, 0), "col": Color(PIT_GLOW, 0.7), "amount": 10, "life": 3.0,
+			"ring": [r * 0.9, r], "speed": 0.12, "dir": Vector3.UP, "spread": 10.0, "size": 0.18, "damping": 0.0})
+		p.tangential_accel_min = 0.3
+		p.tangential_accel_max = 0.45
 
 	var l := Label3D.new()
 	l.text = label
@@ -427,7 +443,11 @@ static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
 	lip.mesh = ring
 	lip.position = pos + Vector3(0, 0.02, 0)
 	lip.scale.y = 0.45
-	lip.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	# Lit Hull: the Relay gate's weathered alloy (visuals/npc_look.gd) with
+	# an ink outline, not the old dark hull.
+	var lip_mat := ArtDirection.paint_mat(NpcLook.RELAY_GATE[1].lerp(NpcLook.RELAY_GATE[0], 0.45))
+	ArtDirection.add_ink(lip_mat, 0.03)
+	lip.material_override = lip_mat
 	parent.add_child(lip)
 	var glow := MeshInstance3D.new()
 	var g := TorusMesh.new()
@@ -438,6 +458,6 @@ static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
 	glow.mesh = g
 	glow.position = pos + Vector3(0, 0.13, 0)
 	glow.scale.y = 0.3
-	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.6)
+	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 1.8)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(glow)

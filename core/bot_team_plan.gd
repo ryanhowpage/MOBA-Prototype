@@ -40,6 +40,15 @@ var _push_since := -INF
 var _push_called_at := -INF
 ## Champions sent to the objective.
 var squad: Array = []
+## Covering Voyager -> the actual minions it was sent to farm.
+var wave_covers := {}
+var _from_squad := {}
+var _pack_alive := false
+var _up_since := INF
+var _give_ups := 0
+var stalled_until := {}
+var objective_stalls := 0
+var call_id := 0
 ## Visible enemy champions near the objective at the last update.
 var enemies_there := 0
 ## Until when its side stays away after losing the fight there.
@@ -84,21 +93,104 @@ func update(bots: Array) -> void:
 	_next_update = now + UPDATE_EVERY
 	_remember_visible_economy()
 	var tune := BotTuning.for_team(team)
+	var pack_alive: bool = Game.team_systems != null and Game.team_systems.drones_alive() > 0
+	if _pack_alive and not pack_alive:
+		stalled_until.erase("drones")
+		if objective == "drones":
+			_reset_call()
+	_pack_alive = pack_alive
 	var was := objective
+	_track_stall(tune)
 	_pick_objective(tune)
+	if was != objective:
+		_reset_call()
+		wave_covers.clear()
+		_from_squad.clear()
+	enemies_there = 0
 	if objective == "":
 		squad.clear()
 	else:
-		enemies_there = 0
 		for e in Game.visible_enemies_of(team):
 			if e.is_champion and e.alive and Game.flat_dist(e.global_position, pos) <= 16.0:
 				enemies_there += 1
+		_refresh_covers(tune)
 		if objective != was or now >= _next_select:
 			_next_select = now + RESELECT_EVERY
 			_select_squad(bots, tune)
 		if enemies_there > 0 and not squad.is_empty():
 			_call_help(bots, tune)
+		if _up_since == INF and _is_up() and members_near(16.0) > 0:
+			_up_since = now
 	_pick_split_answer(bots, tune)
+	for c in split_answerers:
+		wave_covers.erase(c)
+		_from_squad.erase(c)
+
+
+func _reset_call() -> void:
+	_up_since = INF
+	_give_ups = 0
+	call_id += 1
+
+
+func _is_up() -> bool:
+	var ts = Game.team_systems
+	return ts != null and ((objective == "drones" and ts.drones_alive() > 0) \
+			or (objective == "gate" and ts.gate_state in ["ready", "fight"]))
+
+
+## Unknown health cannot justify either abandoning or finishing a pack.
+func _pack_health() -> float:
+	var hp := 0.0
+	var total := 0.0
+	for d in Game.team_systems.drones:
+		if is_instance_valid(d) and d.alive and Game.can_see(team, d):
+			hp += d.hp
+			total += d.max_hp
+	return hp / total if total > 0.0 else -1.0
+
+
+func _contest_pack(tune: BotTuning) -> bool:
+	var fraction := _pack_health()
+	if fraction < 0.0:
+		return false
+	if fraction < 0.4:
+		return true
+	for e in Game.visible_enemies_of(team):
+		if not e.is_champion or not e.alive:
+			continue
+		for d in Game.team_systems.drones:
+			if not is_instance_valid(d) or not d.alive or not Game.can_see(team, d):
+				continue
+			if d.attack_target == e or (d.hp < d.max_hp and Game.flat_dist(e.global_position, d.global_position) <= 8.0):
+				if _alive_count(team, tune) >= _alive_count(e.team, tune):
+					return true
+	return false
+
+
+func _stalled(kind: String, tune: BotTuning) -> bool:
+	return tune.objective_stall_release and Game.match_time < stalled_until.get(kind, -INF)
+
+
+func _track_stall(tune: BotTuning) -> void:
+	if not tune.objective_stall_release or objective not in ["drones", "gate"]:
+		return
+	if _stalled(objective, tune):
+		return
+	if _give_ups < tune.objective_give_ups:
+		if objective != "drones" or Game.match_time - _up_since < tune.objective_stall_seconds \
+				or _pack_health() <= tune.objective_stall_hp:
+			return
+	stalled_until[objective] = Game.match_time + tune.objective_stall_cooldown
+	objective_stalls += 1
+	_reset_call()
+	backoff_until = -INF
+	squad.clear()
+	wave_covers.clear()
+	_from_squad.clear()
+	objective = ""
+	_next_update = -INF
+	_next_select = -INF
 
 
 ## A split push: one or two enemy Voyagers at one of its structures (fewer
@@ -222,6 +314,12 @@ func _pick_objective(tune: BotTuning) -> void:
 	var drones_soon: bool = ts.drones_alive() > 0 or (ts.drone_timer > 0.0 and ts.drone_timer <= tune.rally_lead) \
 			or (ts.drop != null and is_instance_valid(ts.drop))
 	var gate: bool = ts.gate_state in ["ready", "fight"] or (ts.gate_state == "closed" and Game.match_time >= TeamSystems.GATE_FIRST_SPAWN - tune.rally_lead)
+	if _stalled("drones", tune):
+		if ts.drones_alive() == 0 and is_instance_valid(ts.drop):
+			stalled_until.erase("drones")
+		else:
+			drones_soon = drones_soon and _contest_pack(tune)
+	gate = gate and not _stalled("gate", tune)
 	# An enemy taking one of its major camps (it can see them there).
 	var camp = _major_under_attack()
 	if camp != null:
@@ -538,13 +636,15 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 	var cands := []
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c):
+		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c) or wave_covers.has(c):
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp or c.carried_cell != null:
 			continue
 		if _jungler_stays(b, tune):
 			continue
 		var score: float = Game.flat_dist(c.global_position, pos)
+		if objective != "push" and not objective.begins_with("defend_") and has_wave(c, 12.0):
+			score += tune.squad_wave_bias
 		# Early on the jungle bot keeps farming unless it is the one closest by far.
 		if b is JungleAI and not late and objective != "push":
 			score += tune.jungler_farm_bias
@@ -554,6 +654,134 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 		if squad.size() >= size:
 			break
 		squad.append(x[1])
+	if _cover_allowed(tune):
+		_pick_covers(bots, tune)
+
+
+## Special vehicles inherit Minion but are not lane farm.
+static func is_lane_minion(u) -> bool:
+	return u is Minion and not (u is AlliedHauler or u is SiegeWalker)
+
+
+func has_wave(c, radius: float) -> bool:
+	var count := 0
+	for m in Game.visible_enemies_of(team):
+		if is_lane_minion(m) and m.alive and Game.flat_dist(c.global_position, m.global_position) <= radius:
+			count += 1
+			if count >= 3:
+				return true
+	return false
+
+
+func _can_farm(c) -> bool:
+	return is_instance_valid(c) and c.alive and c.carried_cell == null and c.hp >= c.max_hp * 0.5
+
+
+func _cover_allowed(tune: BotTuning) -> bool:
+	if not tune.lane_cover or enemies_there > 0 or objective in ["", "defend_major", "defend_structure", "hauler_defend"]:
+		return false
+	if objective == "push":
+		if not tune.push_side_farmer:
+			return false
+		for u in Game.visible_enemies_of(team):
+			if u.is_champion and Game.flat_dist(pos, u.global_position) <= 20.0:
+				return false
+	var ts = Game.team_systems
+	if ts != null:
+		if ts.gate_state == "fight":
+			return false
+		for c in squad:
+			if not is_instance_valid(c) or not c.alive:
+				continue
+			var d = c.attack_target
+			if is_instance_valid(d) and d is SalvageDrone and d.alive and d.hp < d.max_hp:
+				return false
+	return true
+
+
+## A farmer already on the way keeps the last few minions of its wave.
+func _refresh_covers(tune: BotTuning) -> void:
+	if wave_covers.is_empty():
+		return
+	var allowed := _cover_allowed(tune)
+	for c in wave_covers.keys():
+		var wave: Array = wave_covers[c].filter(func(m): return is_instance_valid(m) and m.alive)
+		if allowed and _can_farm(c) and not wave.is_empty():
+			wave_covers[c] = wave
+			continue
+		wave_covers.erase(c)
+		if _from_squad.erase(c) and _can_farm(c) and not squad.has(c):
+			squad.append(c)
+
+
+func _cover_bot(bots: Array, wave: Array, tune: BotTuning):
+	var best = null
+	var closest := INF
+	var spare := alive_members() > maxi(2, tune.start_drones_with)
+	for b in bots:
+		var c = b.champ
+		if not _can_farm(c) or answers_split(c) or wave_covers.has(c) or has_wave(c, 12.0):
+			continue
+		var member := squad.has(c)
+		if member and (not spare or (best != null and not squad.has(best))):
+			continue
+		if _under_tower(c.global_position, c.radius):
+			continue
+		for m in wave:
+			var distance := Game.flat_dist(c.global_position, m.global_position)
+			if distance > tune.lane_cover_range or _under_tower(m.global_position, c.radius):
+				continue
+			if distance < closest or (not member and squad.has(best)):
+				best = c
+				closest = distance
+	return best
+
+
+func _pick_covers(bots: Array, tune: BotTuning) -> void:
+	var waves := {}
+	for u in Game.visible_enemies_of(team):
+		if not is_lane_minion(u) or not u.alive or u.lane == null or not _own_side(u.global_position):
+			continue
+		if objective == "push" and u.lane == push_lane:
+			continue
+		if _under_tower(u.global_position, u.radius):
+			continue
+		if not waves.has(u.lane):
+			waves[u.lane] = []
+		waves[u.lane].append(u)
+	for l in waves:
+		var wave: Array = waves[l]
+		for m in wave:
+			if wave_covers.size() >= tune.lane_cover_max:
+				return
+			var group := wave.filter(func(other): return Game.flat_dist(m.global_position, other.global_position) <= 12.0)
+			if group.size() < 4 or _covered(group):
+				continue
+			var farmer = _cover_bot(bots, group, tune)
+			if farmer != null:
+				wave_covers[farmer] = group
+				if squad.has(farmer):
+					_from_squad[farmer] = true
+					squad.erase(farmer)
+
+
+func _covered(group: Array) -> bool:
+	for m in group:
+		for wave in wave_covers.values():
+			if wave.has(m):
+				return true
+		for c in Game.units:
+			if is_instance_valid(c) and c.is_champion and c.alive and c.team == team \
+					and Game.flat_dist(c.global_position, m.global_position) <= 20.0:
+				return true
+	return false
+
+
+func _under_tower(p: Vector3, radius: float) -> bool:
+	for tower in Game.enemies_of(team):
+		if tower is Tower and Game.flat_dist(p, tower.global_position) <= tower.attack_range + tower.radius + radius:
+			return true
+	return false
 
 
 ## True if bot `b` is the jungle bot and this call is one it sits out to
@@ -582,7 +810,11 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 
 ## Its side lost the fight at the objective: everyone stays away a while.
 func give_up() -> void:
-	backoff_until = Game.match_time + BotTuning.for_team(team).give_up_seconds
+	var tune := BotTuning.for_team(team)
+	backoff_until = Game.match_time + tune.give_up_seconds
+	if tune.objective_stall_release and objective in ["drones", "gate"]:
+		_give_ups += 1
+		_track_stall(tune)
 
 
 ## Members of the squad (alive) within `r` of the objective.

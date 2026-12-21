@@ -36,6 +36,15 @@ func _build() -> void:
 	stride = 0.5
 	arm_swing = 0.3
 	lean = 0.1
+	# A heavy hauler in a thick parka: slow, deep breaths, weight rolling from hip
+	# to hip, a lumbering waddle, and she sinks into every cast like hauling a load.
+	motion_style({
+		"breath_rate": 1.3, "breath": 1.4, "sway_rate": 0.6, "sway": 1.3,
+		"fidget": "shift", "fidget_every": 10.0, "fidget_len": 2.8,
+		"bounce": 0.8, "hip_roll": 0.5, "swagger": 1.2, "nod": 0.3, "tilt": 0.6,
+		"atk_lean": 0.4, "atk_twist": 0.8, "atk_recoil": 0.2, "atk_follow": 2.6,
+		"cast_snap": 1.9, "cast_accent": "dip", "cast_amp": 1.3,
+	})
 	var ice := glass_mat(Color(0.78, 0.93, 1.0), 0.6, 1.0)
 	var frost := DarkRelay.hull_mat(Color(0.82, 0.88, 0.92))
 	frost.roughness = 0.9
@@ -164,8 +173,10 @@ func _pose(_delta: float) -> void:
 	for i in _crest.size():
 		_crest[i].position.y = 0.16 + crest_lift * (1.0 + i * 0.3)
 		_crest[i].rotation = Vector3.ZERO
+	# Idle flourish: the frozen chains swing as she shifts her weight.
+	var fw := flourish()
 	for i in _chains.size():
-		_chains[i].rotation.z = sin(time * 2.0 + i * 1.7) * 0.15 * (0.4 + move_blend)
+		_chains[i].rotation.z = sin(time * 2.0 + i * 1.7) * 0.15 * (0.4 + move_blend) + 0.3 * sin(TAU * 2.0 * flourish_t() + i) * fw
 	_gauntlet_mat.emission_energy_multiplier = glow
 	_visor_mat.emission_energy_multiplier = visor
 	if stunned:
@@ -185,3 +196,4 @@ func _death_extra(d: float) -> void:
 		_crest[i].rotation.z = (0.8 + 0.3 * i) * fall * (1.0 if i % 2 == 0 else -1.0)
 	for i in _chains.size():
 		_chains[i].rotation.z = sin(d * 14.0 + i * 1.7) * 0.5 * (1.0 - d)
+

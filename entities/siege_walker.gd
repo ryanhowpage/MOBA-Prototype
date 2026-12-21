@@ -57,6 +57,24 @@ var step_time := 0.0
 func _build_visual() -> void:
 	walker_model = CalldownFx.walker_model(team_color)
 	add_child(walker_model)
+	# Lit Hull: whose walker it is reads from its lit team ring.
+	walker_model.add_child(ArtDirection.team_ring(team, team_color, 1.25))
+
+
+## Visual only: the cannon kicks and flashes (offline from _release_attack,
+## online from the server's "attack" event).
+func play_strike() -> void:
+	CalldownFx.walker_fire(walker_model)
+
+
+## Visual only: the cannon minion's burst, then the walker buckles and
+## topples where it fell (CalldownFx.walker_death).
+func show_death() -> void:
+	var first := not _death_shown
+	super.show_death()
+	if first and Game.presentation and is_instance_valid(walker_model) and is_visible_in_tree():
+		CalldownFx.walker_death(walker_model, get_parent())
+		walker_model = null
 
 
 func _move_toward(target: Vector3, delta: float) -> void:

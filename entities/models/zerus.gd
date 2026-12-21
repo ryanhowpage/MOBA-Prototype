@@ -1,6 +1,6 @@
 extends ChampionModel
 ## Zerus, Mage / Assassin: a lean Drifter skimmer pilot in a patched pressure
-## suit and a scoop-intake mask, breathing the Shroud's violet dust. One rig
+## suit (own palette: sun-worn khaki canvas, rust patches, black straps) and a scoop-intake mask, breathing the Shroud's violet dust. One rig
 ## with two shapes, swapped on the champion's `zerus_form` ("shroud" or
 ## "condensed") with a 0.25 s blend under a burst ring.
 ##
@@ -69,14 +69,24 @@ var _burst_mat: StandardMaterial3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE"]
 	death_style = "crumple"
-	var suit := DarkRelay.hull_mat(Color(0.16, 0.14, 0.2))
-	DarkRelay.add_rim(suit, team_color, 0.04, 2.2)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(Color(0.1, 0.09, 0.13))
+	# Own palette (ArtDirection.OWN): the pressure suit is sun-worn khaki
+	# canvas (the setup paint) with rust-red patches and near-black frames,
+	# so the violet dust stands out against it.
+	var patch := paint2()
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.52, "torso_d": 0.2, "head_r": 0.13, "arm_w": 0.08, "arm_len": 0.6})
 	stride = 0.6
 	arm_swing = 0.25
 	lean = 0.2
+	# Drifting in his own dust: a wide, slow float side to side, looking about
+	# the haze, a gliding walk with no footfall and the head steady, leaning into
+	# each spell.
+	motion_style({
+		"breath_rate": 2.1, "breath": 1.2, "sway_rate": 1.5, "sway": 1.9,
+		"fidget": "look", "fidget_every": 9.0, "fidget_len": 2.0,
+		"hip_roll": 0.8, "swagger": 0.6, "nod": -0.9, "crouch": 0.1, "tilt": 0.7,
+		"atk_lean": 0.2, "atk_twist": 0.6, "atk_recoil": 0.5, "atk_follow": 4.0,
+		"cast_snap": 2.6, "cast_accent": "lean", "cast_amp": 0.7,
+	})
 	_haze_mat = glass_mat(tint.lightened(0.1), 0.42, 1.4)
 	_haze_soft = glass_mat(tint.lerp(LILAC, 0.35), 0.22, 0.9)
 	_seam_mat = DarkRelay.glow_mat(tint.lerp(LILAC, 0.3), 2.2)
@@ -86,8 +96,15 @@ func _build() -> void:
 	_blade_mat = glass_mat(tint.darkened(0.55), 0.85, 1.6)
 	_burst_mat = glass_mat(tint.lerp(LILAC, 0.5), 0.6, 3.0)
 	# Patched suit and the scoop-intake mask, shared by both forms.
-	part(box(0.1, 0.09, 0.012), mat_trim, Vector3(0.08, 0.5, 0.104), Vector3(0, 0, 12), Vector3.ONE, torso)
-	part(box(0.07, 0.06, 0.012), mat_trim, Vector3(-0.1, 0.33, 0.104), Vector3(0, 0, -8), Vector3.ONE, torso)
+	part(box(0.1, 0.09, 0.02), patch, Vector3(0.08, 0.5, 0.104), Vector3(0, 0, 12), Vector3.ONE, torso)
+	part(box(0.07, 0.06, 0.02), patch, Vector3(-0.1, 0.33, 0.104), Vector3(0, 0, -8), Vector3.ONE, torso)
+	part(box(0.12, 0.1, 0.02), patch, Vector3(-0.06, 0.55, -0.104), Vector3(0, 0, 6), Vector3.ONE, torso)
+	part(box(0.118, 0.09, 0.125), patch, Vector3(0, -0.3, 0), Vector3(0, 0, 10), Vector3.ONE, leg_l)
+	part(box(0.088, 0.08, 0.088), patch, Vector3(0, -0.22, 0), Vector3(0, 0, -6), Vector3.ONE, arm_r)
+	# Harness straps and boots in the near-black frame color.
+	part(box(0.05, 0.5, 0.215), mat_trim, Vector3(-0.07, 0.42, 0), Vector3(0, 0, -18), Vector3.ONE, torso)
+	for leg in [leg_l, leg_r]:
+		part(box(0.12, 0.2, 0.125), mat_trim, Vector3(0, -0.82, 0.005), Vector3.ZERO, Vector3.ONE, leg)
 	part(box(0.35, 0.04, 0.21), mat_team, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(cyl(0.05, 0.065, 0.09, 10), mat_trim, Vector3(0, -0.04, 0.12), Vector3(90, 0, 0), Vector3.ONE, head)
 	part(torus(0.04, 0.058, 14), mat_core, Vector3(0, -0.04, 0.168), Vector3(90, 0, 0), Vector3.ONE, head)

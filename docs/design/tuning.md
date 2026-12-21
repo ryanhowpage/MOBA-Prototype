@@ -2,6 +2,14 @@
 
 _Where balance numbers live and how to change them. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Reactor pages
+
+The [page reference](reactor-pages.md) follows `data/reactor_page.tres` for options, effects and class defaults. `data/reactor_page_rules.gd` defines the budget, row caps, Module gate and saved page limit. `core/reactor_page.gd` checks eligibility and dispatches gameplay events.
+
+## Reading the review sheet
+
+The [Design Tools review sheet](../../tools/design_app/pages/review/index.html) compares simulated win rates. **Today** combines random lineups from several DEV builds. Check its date range before interpreting changes. **Change** compares Today with **Previous Patch** in win-rate points. To compare consecutive GitHub simulation runs, use the earlier GitHub Loops column instead. A difference between runs can reflect several changes, including the addition of Reactor loadouts.
+
 ## Evaluating lane bots
 
 The [lane evaluator](../../tools/rl/README.md#evaluate-a-format-2-export) compares an exported policy against the rule bot and a copy of itself using Payload and Rivet on both sides. It runs separately from training and normal matches.
@@ -29,6 +37,17 @@ Everything balance-related lives in data, not code:
 ### Bot last hits
 
 In `data/bot_tuning.tres`, `ability_last_hits` is on by default. Bots consider damaging skillshots, areas and fields with a cooldown of at most 10 seconds (`ability_last_hit_max_cd`). They wait at least 4 seconds between these casts (`ability_last_hit_gap`). Before casting they need at least 50% mana (`ability_last_hit_mana`), and afterwards they must still have enough for every learned basic ability, including those on cooldown.
+
+### Bot lane presence
+
+The following settings are in `data/bot_tuning.tres`.
+
+- `objective_leave_margin` adds 4 seconds to estimated travel time when deciding when to leave for an uncontested objective. A healthy bot can spend up to 10 seconds finishing a nearby wave (`objective_wave_seconds`).
+- `squad_wave_bias` gives bots already farming a wave a selection penalty of 25 when forming an objective squad. Push and defense calls skip that penalty.
+- `shop_wave_wait` lets a healthy bot farm for up to 15 seconds when minions block a shopping recall and no enemy Voyager is nearby.
+- `push_side_farmer` enables a side-lane farmer during an uncontested group push.
+
+In `tests/bot_sim.gd` reports, compare `lane_minions_unattended` with `lane_minions_died` for the same team and time bucket. The first counts enemy lane minions that died outside XP range of every living allied Voyager. The second counts all enemy lane minion deaths. Both exclude Haulers and Siege Walkers.
 
 ### Match setup
 

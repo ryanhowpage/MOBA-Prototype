@@ -83,4 +83,4 @@ func _draw() -> void:
 		var share: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
 		var bar := Rect2(at + Vector2(-RADIUS, RADIUS + 4.0), Vector2(RADIUS * 2.0, 4.0))
 		draw_rect(bar, Color(0, 0, 0, 0.75))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), Color(1.0, 0.35, 0.3))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), DarkRelay.BAD)

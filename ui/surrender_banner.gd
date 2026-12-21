@@ -51,7 +51,7 @@ func _ready() -> void:
 	_title = DarkRelay.label("Surrender?", 20)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
-	_sub = DarkRelay.label("", 13)
+	_sub = DarkRelay.label("", DarkRelay.FS_SMALL)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_sub)
@@ -79,7 +79,7 @@ func _ready() -> void:
 	_start.text = "Surrender"
 	_start.focus_mode = Control.FOCUS_NONE
 	_start.tooltip_text = "Start a surrender vote for your team (%s)." % Keybinds.label("surrender")
-	_start.add_theme_font_size_override("font_size", 13)
+	_start.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_start.pressed.connect(start_vote)
 	add_child(_start)
 	_start.anchor_left = 1.0
@@ -150,12 +150,12 @@ func _process(delta: float) -> void:
 		_left = maxf(0.0, _left - delta)
 	_title.text = "Surrender?  %d s" % ceili(_left)
 	var mine := str(s.get("mine", ""))
-	var lines := ["%s started a vote" % str(s.get("by", "A teammate")),
-		"%d yes  ·  %d no  ·  %d of %d needed" % [int(s.get("yes", 0)), int(s.get("no", 0)), int(s.get("needed", 0)), int(s.get("voters", 0))]]
+	var lines := [KillFeed.title_case("%s started a vote") % str(s.get("by", "A Teammate")),
+		KillFeed.title_case("%d yes  ·  %d no  ·  %d of %d needed") % [int(s.get("yes", 0)), int(s.get("no", 0)), int(s.get("needed", 0)), int(s.get("voters", 0))]]
 	if mine == "":
-		lines.append("%s: yes   %s: no" % [Keybinds.label("surrender"), Keybinds.label("surrender_no")])
+		lines.append(KillFeed.title_case("%s: yes   %s: no") % [Keybinds.label("surrender"), Keybinds.label("surrender_no")])
 	else:
-		lines.append("You voted %s (you can change it)" % mine)
+		lines.append(KillFeed.title_case("You voted %s (you can change it)" % mine))
 	_sub.text = "\n".join(lines)
 	_yes.disabled = mine == "yes"
 	_no.disabled = mine == "no"

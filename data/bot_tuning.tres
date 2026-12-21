@@ -4,6 +4,24 @@
 
 [resource]
 script = ExtResource("1_tuning")
+objective_stall_release = true
+objective_give_ups = 2
+objective_stall_seconds = 60.0
+objective_stall_hp = 0.5
+objective_stall_cooldown = 75.0
+edge_hold_seconds = 8.0
+lane_cover = true
+lane_cover_max = 2
+lane_cover_range = 60.0
+objective_leave_margin = 4.0
+objective_wave_seconds = 10.0
+squad_wave_bias = 25.0
+push_side_farmer = true
+shop_wave_wait = 15.0
+last_hit_commit = 0.25
+last_hit_window = 1.6
+last_hit_hold_trades = true
+last_hit_tower_prep = true
 ability_last_hits = true
 ability_last_hit_max_cd = 10.0
 ability_last_hit_mana = 0.5

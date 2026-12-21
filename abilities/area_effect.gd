@@ -23,6 +23,8 @@ var follow_time := 0.0
 var follow_offset := Vector3.ZERO
 ## Shown to every team, not only to those who can see the spot.
 var show_all := false
+## The caster resolves Red Alert after its interruptible windup.
+var wait_for_result := false
 ## Waypoint's twin shockwaves share this: an enemy already in it takes
 ## repeat_share of the damage from the next circle that catches it.
 var shared_hits = null
@@ -67,9 +69,8 @@ func _process(delta: float) -> void:
 	if not _fired:
 		if not visual_only and ability != null and ability.drag_speed > 0.0:
 			_drag(delta)
-		if _time >= delay:
-			_fired = true
-			_explode()
+		if _time >= delay and not wait_for_result:
+			land()
 	elif _time >= delay + 0.25:
 		queue_free()
 
@@ -79,6 +80,13 @@ func cancel() -> void:
 	_fired = true
 	visual_only = true
 	queue_free()
+
+
+func land() -> void:
+	if _fired:
+		return
+	_fired = true
+	_explode()
 
 
 func _explode() -> void:

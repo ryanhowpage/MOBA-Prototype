@@ -30,7 +30,6 @@ extends ChampionModel
 ## Cast keys: Q/W/E/R on foot, CQ/CW/CE/CR riding (a plain key cast while
 ## riding plays the riding move too).
 
-const TEAL := Color(0.06, 0.37, 0.45)
 const CHROME := Color(0.52, 0.6, 0.64)
 const GUNMETAL := Color(0.2, 0.22, 0.25)  ## Jarvis armor.
 const STEEL := Color(0.5, 0.54, 0.58)  ## Jarvis collars, pistons, bolts.
@@ -82,10 +81,7 @@ func _build() -> void:
 	stride = 0.7
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]
 	death_style = "kneel"
-	var plate := DarkRelay.hull_mat(TEAL)
-	DarkRelay.add_rim(plate, team_color, 0.04, 2.2)
-	mat_hull = plate
-	mat_trim = DarkRelay.hull_mat(Color(0.05, 0.06, 0.07))
+	var plate := mat_hull
 	_chrome = DarkRelay.hull_mat(CHROME)
 	DarkRelay.add_rim(_chrome, team_color, 0.03, 1.6)
 	_visor_mat = DarkRelay.glow_mat(Color(0.55, 0.95, 1.0), 2.6)
@@ -96,9 +92,20 @@ func _build() -> void:
 	_splash_mat = glass_mat(WAKE.lightened(0.3), 0.6, 2.6)
 	_fin_mat = DarkRelay.glow_mat(BLOOD, 2.2)
 	humanoid({"hip": 0.92, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["shoulders", "thighs"])
 	stride = 0.62
 	arm_swing = 0.3
 	lean = 0.22
+	# A predator robot: shallow mechanical breaths, jittery head twitches like a
+	# shark tasting the water, a low prowling swagger, and casts that coil and unwind.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.5, "sway_rate": 0.8, "sway": 0.5,
+		"fidget": "twitch", "fidget_every": 5.0, "fidget_len": 1.2,
+		"bounce": 0.35, "hip_roll": 0.6, "swagger": 1.8, "nod": -0.5, "crouch": 0.3, "tilt": 0.2,
+		"atk_lean": 0.9, "atk_twist": 0.5, "atk_follow": 5.5,
+		"cast_snap": 3.2, "cast_accent": "twist", "cast_amp": 1.4,
+	})
 	_build_robot()
 	_build_jarvis()
 	# Ground splash for breach and dive.

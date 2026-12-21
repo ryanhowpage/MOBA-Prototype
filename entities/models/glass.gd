@@ -24,6 +24,18 @@ func _build() -> void:
 	death_style = "crumple"
 	death_side = -1.0
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.55, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.62})
+	# Slender and upright: quick, shallow breaths, a gliding catwalk step
+	# with the hips rolling and the head held level, rolling her neck while
+	# she waits. Left-handed throws whip through and snap back at once.
+	motion_style({
+		"breath_rate": 3.0, "breath": 0.6, "sway_rate": 1.7, "sway": 0.5,
+		"fidget": "stretch", "fidget_every": 5.5, "fidget_len": 1.7,
+		"bounce": 0.1, "hip_roll": 0.5, "swagger": 0.8, "nod": -0.8, "crouch": 0.25,
+		"atk_lean": 0.2, "atk_twist": -0.6, "atk_follow": 6.5,
+		"cast_snap": 3.8, "cast_accent": "snap", "cast_amp": 0.8,
+	})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "thighs", "bands"])
 	# Faceted helmet: a low-poly sphere with a hard-edged visor.
 	part(sphere(0.15, 6), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.15, 1), head)
 	part(prism(0.16, 0.07, 0.04), mat_core, Vector3(0, -0.01, 0.13), Vector3(0, 0, 180), Vector3.ONE, head)
@@ -62,6 +74,12 @@ func _pose(delta: float) -> void:
 		h.rotation = Vector3(0.0, _orbit + PI * i, 0.0)
 		h.position = Vector3(0.0, 1.3 + sin(time * 2.0 + i * PI) * 0.08, 0.0)
 		h.scale = Vector3.ONE
+	# Stretch flourish: the fan snaps half shut and open again and the
+	# hovering knives spin up.
+	var idle_f := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	fan_open -= 0.6 * absf(sin(TAU * (motion.fidget_t(time) if motion != null else 0.0))) * idle_f
+	for h in _hover:
+		h.rotation.y += 2.0 * PI * ease01((motion.fidget_t(time) if motion != null else 0.0)) * idle_f
 	if cast_pulse > 0.0:
 		fan_open = _cast_pose()
 	for i in _blades.size():

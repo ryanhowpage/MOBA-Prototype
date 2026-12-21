@@ -7,34 +7,43 @@ extends Control
 ## stats grid, and a pet's health strip under the passive. Abilities, the passive and spells show their icons
 ## (AbilityIcons), or their names when they have none. Hover a spell for its numbers. Hover an ability or the
 ## passive for its numbers. An ability that can take a skill point shows a
-## gold +; clicking it (or Ctrl + its key) learns the next rank through
+## gold notch; clicking it (or Ctrl + its key) learns the next rank through
 ## Champion.order_level_ability. Otherwise it only reads game state.
 
-const PANEL_SIZE := Vector2(700, 122)
+## The stats grid sits left of the level badge (design system, Dec 2026);
+## everything else is laid out from LEFT.
+const LEFT := 142.0
+const PANEL_SIZE := Vector2(LEFT + 564, 122)
 const ABILITY_SIZE := 60.0
 const ABILITY_GAP := 8.0
-const ABILITY_X := 144.0
-const PASSIVE_RECT := Rect2(98, 6, 40, 60)
+const ABILITY_X := LEFT + 144.0
+const PASSIVE_RECT := Rect2(LEFT + 98, 6, 40, 60)
+const LEVEL_CENTER := Vector2(LEFT + 52, 52)
 ## Utility spell boxes (D, F), right of R.
 const SPELL_SIZE := 52.0
 const SPELL_GAP := 6.0
 const SPELL_X := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 4
+## Reactor Module icon (ReactorPage), right of F, with a cooldown sweep.
+const MODULE_RECT := Rect2(SPELL_X + 2 * (SPELL_SIZE + SPELL_GAP), 6, 24, 24)
 ## Left edge of the health and mana bars.
-const BARS_X := 98.0
-const BARS_RIGHT := 548.0
+const BARS_X := LEFT + 98.0
+const BARS_RIGHT := LEFT + 556.0
 ## Reserve the right end of the resource bars while Breach Surge is active.
 const SURGE_RECT := Rect2(SPELL_X, 82, BARS_RIGHT - SPELL_X, 35)
 
 const COL_BG := DarkRelay.UI_BG
-const COL_BORDER := Color(DarkRelay.UI_LINE, 0.7)
-const COL_HP := Color(0.33, 0.8, 0.36)
-const COL_HP_BACK := Color(0.25, 0.08, 0.08)
+const COL_BORDER := DarkRelay.HULL_EDGE
+const COL_HP := Color("4FD67A")
+const COL_HP_TOP := Color("7BEBA0")
+const COL_HP_BACK := Color("2A0F12")
 const COL_SHIELD := Color(0.92, 0.92, 0.92)
-const COL_MANA := Color(0.3, 0.52, 1.0)
-const COL_XP := Color(0.75, 0.45, 1.0)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
-const COL_READY := Color(0.55, 0.8, 1.0)
-const COL_NO_MANA := Color(0.25, 0.35, 0.8)
+const COL_MANA := Color("3FA6E0")
+const COL_MANA_TOP := Color("8FE8FF")
+const COL_XP := Color("C9A7FF")
+const COL_GOLD := DarkRelay.GOLD
+const COL_READY := Color(DarkRelay.UI_LINE, 0.65)
+const COL_NO_MANA := Color(DarkRelay.MANA, 0.7)
+const COL_IDLE := DarkRelay.HULL_EDGE
 const COL_EMPOWER := Color(1.0, 0.8, 0.3)
 const COL_LEARN := Color(1.0, 0.78, 0.2)
 const COL_PASSIVE := Color(0.75, 0.55, 1.0)  ## Lighter than DarkRelay.NEBULA so it reads on the panel.
@@ -44,7 +53,7 @@ const COL_CHORD_ALT := Color(1.0, 0.45, 0.7)
 ## Polarity at full charges: the violet-white of the "charged" status look.
 const COL_STACKS_FULL := Color("E9B8FF")
 const COL_TEXT := Color(1, 1, 1)
-const COL_DIM := Color(0.72, 0.74, 0.8)
+const COL_DIM := DarkRelay.TEXT_2
 
 # Hidden Swarm empowers the brood itself, represented by its spawn ability.
 const CALLOUT_SLOTS := {"trust_your_gut": "W", "remote_drive": "Q", "marching_beat": "E",
@@ -55,6 +64,8 @@ var _callout_slot := ""
 var _callout_left := 0.0
 ## The icon shown beside the tooltip text (set by _get_tooltip).
 var _tip_icon: Texture2D = null
+## Match time the Module's cooldown ends (from its "reactor" cue).
+var _module_ready_at := 0.0
 
 
 func _ready() -> void:
@@ -62,6 +73,32 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# A non-empty tooltip turns tooltips on; _get_tooltip picks the text.
 	tooltip_text = " "
+	Game.reactor_cue.connect(_on_reactor_cue)
+
+
+## A Module trigger cue for this champion starts its HUD cooldown sweep.
+func _on_reactor_cue(unit, module_id: String) -> void:
+	if not _has_champ() or unit != champ:
+		return
+	var m := _module()
+	if m != null and module_id == m.id and m.cooldown > 0.0:
+		_module_ready_at = Game.match_time + m.cooldown
+
+
+func _module_time_left() -> float:
+	var deadline: float = champ.module_ready_at if champ is NetChampion else _module_ready_at
+	return maxf(0.0, deadline - Game.match_time)
+
+
+## The champion's Reactor Module (null if none).
+func _module() -> ReactorPageOption:
+	if not _has_champ():
+		return null
+	var page = champ.get("reactor_page")
+	if not (page is Dictionary) or page.is_empty():
+		return null
+	var m := ReactorPage.rules().find(String(page.get("module", "")))
+	return m if m != null and m.is_module() else null
 
 
 func cue_callout(id: String, actor, partner) -> void:
@@ -96,12 +133,30 @@ func _get_tooltip(at_position: Vector2) -> String:
 		if _ability_rect(i).has_point(at_position):
 			_tip_icon = AbilityIcons.champion(champ.data, champ.abilities[champ.ability_order[i]])
 			return _ability_tooltip(champ.abilities[champ.ability_order[i]])
+	var m := _module()
+	if m != null and MODULE_RECT.grow(2).has_point(at_position):
+		_tip_icon = AbilityIcons.reactor(m)
+		return "%s\nReactor: %s" % [ReactorPanel.describe(m), ReactorPage.summary(champ.reactor_page)]
 	if PASSIVE_RECT.has_point(at_position):
 		_tip_icon = AbilityIcons.champion(champ.data, champ.data.passive)
 		return _passive_tooltip()
-	if Vector2(52, 52).distance_to(at_position) <= 40.0:
+	if LEVEL_CENTER.distance_to(at_position) <= 40.0:
 		return _level_tooltip()
 	return ""
+
+
+## The box under panel point `at` for a smart ping (SmartPings): {kind,
+## index} for an ability or utility spell box, else {}.
+func announce_at(at: Vector2) -> Dictionary:
+	if not _has_champ():
+		return {}
+	for i in champ.spells.size():
+		if _spell_rect(i).has_point(at):
+			return {"kind": SmartPings.SPELL, "index": i}
+	for i in champ.ability_order.size():
+		if _ability_rect(i).grow_individual(0, 6, 0, 0).has_point(at):
+			return {"kind": SmartPings.ABILITY, "index": i}
+	return {}
 
 
 ## The ability whose icon the mouse is over, or null (the HUD draws its
@@ -126,12 +181,13 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	return DarkRelay.tooltip(for_text, _tip_icon)
 
 
-## Left-click an ability with a gold + to learn its next rank.
+## Left-click an ability with a gold notch (or the notch) to learn its next rank.
 func _gui_input(event: InputEvent) -> void:
 	if not _has_champ() or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	for i in champ.ability_order.size():
-		if _ability_rect(i).has_point(event.position):
+		# The hit area reaches up over the gold notch above the slot.
+		if _ability_rect(i).grow_individual(0, 6, 0, 0).has_point(event.position):
 			if champ.order_level_ability(champ.ability_order[i]):
 				accept_event()
 			return
@@ -183,7 +239,7 @@ func _level_tooltip() -> String:
 	if champ.has_leftover_point():
 		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
 	elif champ.skill_points > 0:
-		lines.append("%d skill point%s: %s or click a gold +" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
+		lines.append("%d skill point%s: %s or click a gold notch" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
 	var tier: TalentTier = champ.open_talent_tier()
 	if tier != null:
 		lines.append("Talent open (level %d): %s" % [tier.level, Hud._ks(["talent_1", "talent_2"])])
@@ -218,7 +274,9 @@ func _has_champ() -> bool:
 
 
 func _draw() -> void:
-	draw_style_box(DarkRelay.panel_style(COL_BORDER, 2, 14), Rect2(Vector2.ZERO, size))
+	draw_style_box(DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL), Rect2(Vector2.ZERO, size))
+	# The stats grid's own well, left of the level badge.
+	draw_style_box(DarkRelay.inset_style(DarkRelay.R_CTL), Rect2(6, 6, LEFT - 4, size.y - 12))
 	if not _has_champ():
 		return
 	var font := get_theme_default_font()
@@ -233,6 +291,7 @@ func _draw() -> void:
 			draw_rect(rect.grow(-2.0), Color(BondBar.TEMPLATE_COLORS.callout, _callout_left / BondFx.LIFE), false, 3.0)
 	for i in mini(champ.spells.size(), Spells.KEYS.size()):
 		_draw_spell(font, i)
+	_draw_module()
 	_draw_bars(font)
 	_draw_pet(font)
 	_draw_economy(font)
@@ -246,7 +305,7 @@ func _draw() -> void:
 
 
 func _draw_level(font: Font) -> void:
-	var c := Vector2(52, 52)
+	var c := LEVEL_CENTER
 	draw_circle(c, 36.0, DarkRelay.VOID)
 	draw_arc(c, 36.0, 0.0, TAU, 48, DarkRelay.HULL_EDGE, 5.0, true)
 	var frac := 1.0
@@ -254,26 +313,27 @@ func _draw_level(font: Font) -> void:
 		frac = clampf(champ.xp / maxf(champ.xp_to_next(), 1.0), 0.0, 1.0)
 	if frac > 0.0:
 		draw_arc(c, 36.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, COL_XP, 5.0, true)
-	_text(font, Vector2(c.x - 40, c.y - 12), "LEVEL", 11, COL_DIM, 80, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(font, Vector2(c.x - 40, c.y + 16), str(champ.level), 30, COL_TEXT, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(font, Vector2(c.x - 40, c.y - 12), "LEVEL", DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(DarkRelay.display_font(true), Vector2(c.x - 40, c.y + 16), str(champ.level), 30, COL_TEXT, 80, HORIZONTAL_ALIGNMENT_CENTER)
 	if champ.shark != null:
 		var form_label := "Jarvis" if champ.shark_form == "jarvis" else "On Foot"
-		_text(font, Vector2(4, 101), form_label, 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(font, Vector2(LEFT + 4, 101), form_label, 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	elif champ.zerus != null:
-		_text(font, Vector2(4, 101), champ.zerus_form.capitalize(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(font, Vector2(4, 116), champ.unit_name, 13, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(font, Vector2(LEFT + 4, 101), champ.zerus_form.capitalize(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(font, Vector2(LEFT + 4, 116), champ.unit_name, DarkRelay.FS_SMALL, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	# Unspent skill points: a gold badge on the ring.
 	if champ.skill_points > 0:
 		var b := c + Vector2(28, -28)
 		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
 		draw_circle(b, 12.0, Color(COL_LEARN, pulse))
+		draw_arc(b, 12.0, 0.0, TAU, 24, DarkRelay.VOID, 2.0, true)
 		_text(font, b + Vector2(-12, 6), "+%d" % champ.skill_points, 14, Color(0.1, 0.07, 0), 24, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_passive(font: Font) -> void:
 	var r := PASSIVE_RECT
 	var p: PassiveData = champ.data.passive
-	draw_rect(r, DarkRelay.HULL.lerp(DarkRelay.NEBULA, 0.25))
+	draw_rect(r, DarkRelay.INSET)
 	if p == null:
 		draw_rect(r, Color(0.3, 0.3, 0.35), false, 1.0)
 		return
@@ -290,8 +350,8 @@ func _draw_passive(font: Font) -> void:
 	if left > 0.0 and cooldown > 0.0:
 		var shade_h: float = r.size.y * clampf(left / cooldown, 0.0, 1.0)
 		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.65))
-		_text(font, Vector2(r.position.x, r.position.y + 40), str(int(ceilf(left))), 18, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		border = Color(0.35, 0.37, 0.42)
+		_text(DarkRelay.display_font(true), Vector2(r.position.x, r.position.y + 40), str(int(ceilf(left))), 18, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = COL_IDLE
 	elif p.effect in ["high_orbit", "tidal_tithe"]:
 		var label: String
 		if p.effect == "high_orbit":
@@ -365,9 +425,8 @@ func _draw_passive(font: Font) -> void:
 			_text(font, Vector2(r.end.x - 22, r.position.y + 22), "x%d" % champ.sample_rush_stacks, 11, COL_STACKS_FULL, 20, HORIZONTAL_ALIGNMENT_CENTER)
 			var cap := maxf(p.sample_rush_time_cap, p.sample_rush_duration)
 			draw_rect(Rect2(r.position.x + 4, r.end.y - 4, (r.size.x - 8) * clampf(champ.sample_rush_left / cap, 0.0, 1.0), 2), COL_STACKS_FULL)
-	draw_rect(r, border, false, 2.0)
-	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(14, 14)), Color(0, 0, 0, 0.75))
-	_text(font, r.position + Vector2(2, 14), "P", 12, COL_PASSIVE, 14, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(r.grow(1.0), border, false, 2.0)
+	_keycap(font, r.position + Vector2(-4, -3), "P", COL_PASSIVE)
 
 
 func _draw_ability(font: Font, i: int) -> void:
@@ -384,7 +443,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	var charged: bool = a.charges > 1
 	var ready_charges: int = champ.charges_ready(key) if charged else 0
 
-	draw_rect(r, DarkRelay.HULL if not a.is_ultimate() else DarkRelay.HULL.lerp(COL_PASSIVE, 0.15))
+	draw_rect(r, DarkRelay.INSET if not a.is_ultimate() else DarkRelay.INSET.lerp(COL_PASSIVE, 0.12))
 	var recast_open: bool = champ._recast_until.get(key, 0.0) > Game.match_time
 	var icon := AbilityIcons.champion_recast(champ.data, a) if recast_open else AbilityIcons.champion(champ.data, a)
 	if icon != null:
@@ -404,11 +463,11 @@ func _draw_ability(font: Font, i: int) -> void:
 	var border := COL_READY
 	if rank <= 0 and a.kind != "brood_shift":
 		# Not learned yet: dimmed, with the level it unlocks at.
-		draw_rect(r, Color(0, 0, 0, 0.6))
+		draw_rect(r, Color(0.02, 0.03, 0.06, 0.45 if learnable else 0.7))
 		var need: int = champ.next_rank_level(key)
 		if not learnable and need > 0:
-			_text(font, Vector2(r.position.x, r.position.y + 54), "Lv %d" % need, 12, COL_DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		border = Color(0.3, 0.3, 0.35)
+			_text(font, Vector2(r.position.x, r.position.y + 36), "Lv %d" % need, DarkRelay.FS_SMALL, COL_DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = COL_IDLE
 	elif left > 0.0 and charged and ready_charges > 0:
 		# A charge is coming back: a thin bar fills along the bottom.
 		draw_rect(Rect2(r.position.x, r.end.y - 4, r.size.x * (1.0 - clampf(left / full, 0.0, 1.0)), 4), Color(COL_READY, 0.8))
@@ -416,18 +475,16 @@ func _draw_ability(font: Font, i: int) -> void:
 		# A recast is open (Paint's next spot): ready, with a bar for the window.
 		border = COL_READY
 	elif left > 0.0:
-		# Shade drains from the top as the cooldown runs out.
-		var shade_h: float = r.size.y * clampf(left / full, 0.0, 1.0)
-		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.72))
-		draw_rect(Rect2(r.position + Vector2(0, shade_h), Vector2(r.size.x, r.size.y - shade_h)), Color(0, 0, 0, 0.25))
+		# A dark sweep that unwinds clockwise as the cooldown runs out.
+		_draw_sweep(r, clampf(left / full, 0.0, 1.0))
 		var t := ("%.1f" % maxf(left, 0.1)) if left < 1.0 else str(int(ceilf(left)))
-		_text(font, Vector2(r.position.x, r.position.y + 48), t, 24, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		border = Color(0.35, 0.37, 0.42)
+		_text(DarkRelay.display_font(true), Vector2(r.position.x, r.position.y + 40), t, 24, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = COL_IDLE
 	elif a.kind == "inversion" and champ.zerus.blocked(champ, a, champ.global_position) != "":
 		draw_rect(r, Color(0, 0, 0, 0.6))
 		border = COL_DIM
 	elif no_mana:
-		draw_rect(r, Color(COL_NO_MANA, 0.45))
+		draw_rect(r, Color(0.05, 0.25, 0.45, 0.5))
 		border = COL_NO_MANA
 	if a.blink_land_hit:
 		var flash_left := int(champ.get_meta("signal_jump_flash_until", 0)) - Time.get_ticks_msec()
@@ -440,21 +497,21 @@ func _draw_ability(font: Font, i: int) -> void:
 		draw_arc(r.get_center(), r.size.x * 0.36, -PI / 2, -PI / 2 + arc, 40, COL_READY, 2.0, true)
 	if empowered:
 		border = COL_EMPOWER
+	# The state ring sits just outside the icon art (which has its own frame).
+	draw_rect(r.grow(1.0), border, false, 3.0 if empowered else 2.0)
 	if learnable:
+		# A gold notch above the slot: a rank can be learned (click or Ctrl + key).
 		var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 160.0)
-		border = Color(COL_LEARN, pulse)
-	draw_rect(r, border, false, 3.0 if (empowered or learnable) else 2.0)
-	if learnable:
-		var plus := Rect2(r.end.x - 18, r.position.y + 2, 16, 16)
-		draw_rect(plus, COL_LEARN)
-		_text(font, plus.position + Vector2(0, 14), "+", 16, Color(0.1, 0.07, 0), 16, HORIZONTAL_ALIGNMENT_CENTER)
+		var cx := r.get_center().x
+		var notch := PackedVector2Array([Vector2(cx - 10, r.position.y + 6), Vector2(cx + 10, r.position.y + 6), Vector2(cx, r.position.y - 5)])
+		draw_colored_polygon(notch, Color(COL_LEARN, pulse))
+		draw_rect(r.grow(1.0), Color(COL_LEARN, 0.35 * pulse), false, 2.0)
 
-	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
-	_text(font, r.position + Vector2(2, 15), Keybinds.short_label("ability_" + key.to_lower(), key), 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	_keycap(font, r.position + Vector2(-4, -3), Keybinds.short_label("ability_" + key.to_lower(), key))
 	if charged and rank > 0 and not learnable:
 		# Charges ready, top right (where the learn "+" goes).
 		var badge := Rect2(r.end.x - 18, r.position.y + 2, 16, 16)
-		draw_rect(badge, Color(0, 0, 0, 0.75))
+		draw_rect(badge, Color(DarkRelay.VOID, 0.85))
 		_text(font, badge.position + Vector2(0, 13), str(ready_charges), 13, COL_READY if ready_charges > 0 else COL_DIM, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	if a.mana_cost > 0.0 and rank > 0:
 		# Bottom left over an icon, whose damage badge sits bottom right.
@@ -472,32 +529,45 @@ func _draw_spell(font: Font, i: int) -> void:
 	if s == null:
 		return
 	var left: float = champ.spell_cooldown(i)
-	draw_rect(r, DarkRelay.HULL.lerp(s.color, 0.12))
+	draw_rect(r, DarkRelay.INSET.lerp(s.color, 0.12))
 	var icon := AbilityIcons.spell(s)
 	if icon != null:
 		draw_texture_rect(icon, r, false)
 	else:
 		var name_h := font.get_multiline_string_size(s.short_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, 11).y
 		_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 18), s.short_name, 11, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
-	var border := Color(s.color, 0.9)
+	var border := COL_READY
 	var locked: float = s.usable_from - Game.match_time
 	var unusable: bool = (s.kind == "revive") == champ.alive
 	if left > 0.0:
-		var shade_h: float = r.size.y * clampf(left / maxf(s.cooldown, 0.01), 0.0, 1.0)
-		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.72))
-		draw_rect(Rect2(r.position + Vector2(0, shade_h), Vector2(r.size.x, r.size.y - shade_h)), Color(0, 0, 0, 0.25))
-		_text(font, Vector2(r.position.x, r.position.y + 44), str(int(ceilf(left))), 20, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		border = Color(0.35, 0.37, 0.42)
+		_draw_sweep(r, clampf(left / maxf(s.cooldown, 0.01), 0.0, 1.0))
+		_text(DarkRelay.display_font(true), Vector2(r.position.x, r.position.y + 35), str(int(ceilf(left))), 20, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = COL_IDLE
 	elif locked > 0.0:
 		draw_rect(r, Color(0, 0, 0, 0.6))
 		_text(font, Vector2(r.position.x, r.position.y + 46), "%d:%02d" % [int(s.usable_from) / 60, int(s.usable_from) % 60], 12, COL_DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		border = Color(0.3, 0.3, 0.35)
+		border = COL_IDLE
 	elif unusable:
 		draw_rect(r, Color(0, 0, 0, 0.45))
-		border = Color(0.35, 0.37, 0.42)
-	draw_rect(r, border, false, 2.0)
-	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
-	_text(font, r.position + Vector2(2, 15), Keybinds.short_label("spell_%d" % (i + 1), Spells.KEYS[i]), 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
+		border = COL_IDLE
+	draw_rect(r.grow(1.0), border, false, 2.0)
+	_keycap(font, r.position + Vector2(-4, -3), Keybinds.short_label("spell_%d" % (i + 1), Spells.KEYS[i]))
+
+
+## The Reactor Module icon with a sweep while its cooldown runs.
+func _draw_module() -> void:
+	var m := _module()
+	if m == null:
+		return
+	var r := MODULE_RECT
+	draw_rect(r, DarkRelay.INSET)
+	var icon := AbilityIcons.reactor(m)
+	if icon != null:
+		draw_texture_rect(icon, r, false)
+	var left := _module_time_left()
+	if left > 0.0 and m.cooldown > 0.0:
+		_draw_sweep(r, clampf(left / m.cooldown, 0.0, 1.0))
+	draw_rect(r.grow(1.0), Color(ReactorPanel.option_color(m), 0.35 if left > 0.0 else 0.9), false, 1.5)
 
 
 ## One pip per rank under the box: gold when learned, outlined when the
@@ -515,9 +585,9 @@ func _draw_rank_pips(r: Rect2, key: String, rank: int, learnable: bool) -> void:
 		return
 	var w := (r.size.x - 4) / n
 	for i in n:
-		var pip := Rect2(r.position.x + 2 + i * w, r.end.y + 3, w - 3, 5)
+		var pip := Rect2(r.position.x + 2 + i * w, r.end.y + 4, w - 3, 4)
 		if i < rank:
-			draw_rect(pip, COL_LEARN)
+			draw_rect(pip, DarkRelay.UI_LINE)
 		else:
 			draw_rect(pip, DarkRelay.HULL_EDGE)
 			if i == rank and learnable:
@@ -533,30 +603,34 @@ func _draw_bars(font: Font) -> void:
 		var baseline := SURGE_RECT.get_center().y + (font.get_ascent(11) - font.get_descent(11)) * 0.5
 		_text(font, Vector2(SURGE_RECT.position.x, baseline), "Breach Surge ×%d  %.1f s" % [champ.breach_surge_ends.size(), left], 11, COL_EMPOWER, SURGE_RECT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# Health, with any shield drawn as a white segment after it.
-	var hp_r := Rect2(x0, 82, w, 18)
+	var hp_r := Rect2(x0, 81, w, 20)
 	draw_rect(hp_r, COL_HP_BACK)
 	var shield: float = champ.shield if champ.shield_time > 0.0 else 0.0
 	var total: float = maxf(champ.max_hp, champ.hp + shield)
 	var hp_w: float = w * clampf(champ.hp / total, 0.0, 1.0)
 	draw_rect(Rect2(hp_r.position, Vector2(hp_w, hp_r.size.y)), COL_HP)
+	draw_rect(Rect2(hp_r.position, Vector2(hp_w, hp_r.size.y * 0.4)), Color(COL_HP_TOP, 0.55))
 	if shield > 0.0:
 		var sh_w: float = w * clampf(shield / total, 0.0, 1.0)
 		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(sh_w, hp_r.size.y)), COL_SHIELD)
 	_ticks(hp_r, total)
 	draw_rect(hp_r, Color(0, 0, 0, 0.8), false, 1.0)
-	var hp_text := "%d / %d" % [int(ceilf(champ.hp)), int(champ.max_hp)]
+	var hp_text := "%d / %d" % [int(ceilf(champ.hp)), int(ceilf(champ.max_hp))]
 	if shield > 0.0:
 		hp_text += "  (+%d)" % int(shield)
-	_text(font, Vector2(x0, 97), hp_text, 13, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(DarkRelay.ui_font(700), Vector2(x0, 96), hp_text, DarkRelay.FS_SMALL, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
 	# Resource bar.
 	var mp_r := Rect2(x0, 104, w, 13)
-	draw_rect(mp_r, Color(0.06, 0.08, 0.2))
+	draw_rect(mp_r, Color("0A1426"))
 	if champ.max_mana > 0.0:
-		draw_rect(Rect2(mp_r.position, Vector2(w * clampf(champ.mana / champ.max_mana, 0.0, 1.0), mp_r.size.y)), SharkbiteKit.BAR_COLOR if champ.shark != null else COL_MANA)
+		var mp_w := w * clampf(champ.mana / champ.max_mana, 0.0, 1.0)
+		draw_rect(Rect2(mp_r.position, Vector2(mp_w, mp_r.size.y)), SharkbiteKit.BAR_COLOR if champ.shark != null else COL_MANA)
+		if champ.shark == null:
+			draw_rect(Rect2(mp_r.position, Vector2(mp_w, mp_r.size.y * 0.4)), Color(COL_MANA_TOP, 0.45))
 	draw_rect(mp_r, Color(0, 0, 0, 0.8), false, 1.0)
 	var resource_label := "Shark Bar  " if champ.shark != null else ""
-	_text(font, Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(DarkRelay.ui_font(600), Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A pet (Goobler's Pickler): a thin health strip under the passive, or the
@@ -597,21 +671,29 @@ func _ticks(r: Rect2, total: float) -> void:
 func _draw_economy(font: Font) -> void:
 	var x := SPELL_X
 	var w := BARS_RIGHT - x
-	var gold_text := "%d g" % champ.gold
-	_text(font, Vector2(x, 77), gold_text, 18, COL_GOLD, w, HORIZONTAL_ALIGNMENT_LEFT)
-	var gx := font.get_string_size(gold_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 8.0
+	var gold_text := str(champ.gold)
+	# A coin, then the amount in the display font.
+	draw_circle(Vector2(x + 7, 70), 7.0, Color("E0A920"))
+	draw_circle(Vector2(x + 6, 69), 4.5, Color("FFE27A"))
+	var dfont := DarkRelay.display_font(true)
+	_text(dfont, Vector2(x + 18, 77), gold_text, 20, COL_GOLD, w - 18, HORIZONTAL_ALIGNMENT_LEFT)
+	var gx := 18.0 + dfont.get_string_size(gold_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 8.0
 	# Passive income per interval, base plus items (the utility quest starter).
 	var r := Shop.rules()
 	if r.passive_gold_interval > 0.0:
 		var bonus: float = champ.inventory.item_passive_gold() if champ.inventory != null else 0.0
 		var rate := r.passive_gold + bonus
 		if rate > 0.0:
-			var txt := "+%s / %d s" % [str(int(rate)) if is_equal_approx(rate, roundf(rate)) else "%.1f" % rate, int(r.passive_gold_interval)]
-			_text(font, Vector2(x + gx, 77), txt, 12, COL_GOLD if bonus <= 0.0 else Color(1.0, 0.95, 0.6), maxf(w - gx, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+			var amount: String = str(int(rate)) if is_equal_approx(rate, roundf(rate)) else "%.1f" % rate
+			var txt := "+%s / %d s" % [amount, int(r.passive_gold_interval)]
+			# Five-digit gold leaves less room: keep the amount, drop the interval.
+			if font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > w - gx:
+				txt = "+" + amount
+			_text(font, Vector2(x + gx, 76), txt, 12, DarkRelay.TEXT_2 if bonus <= 0.0 else Color(1.0, 0.95, 0.6), maxf(w - gx, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_stats(font: Font) -> void:
-	var x := BARS_RIGHT + 12
+	var x := 16.0
 	var rows := [
 		["KIN", str(int(champ.attack_damage))], ["NRG", str(int(champ.ability_power))],
 		["K.Res", str(int(champ.armor))], ["E.Res", str(int(champ.energy_resist))],
@@ -621,10 +703,17 @@ func _draw_stats(font: Font) -> void:
 	for i in rows.size():
 		var col := i % 2
 		var row := i / 2
-		var p := Vector2(x + col * 68, 22 + row * 17)
-		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(font, Vector2(x, 92), "CS %d   K/D/A %d/%d/%d" % [champ.cs, champ.kills, champ.deaths, champ.assists], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
+		var p := Vector2(x + col * 64, 48 + row * 17)
+		var vcol := COL_TEXT
+		if i == 0:
+			vcol = DarkRelay.KINETIC_TEXT
+		elif i == 1:
+			vcol = DarkRelay.ENERGY_TEXT
+		_text(font, p, rows[i][0], DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 34, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(DarkRelay.ui_font(600), p, rows[i][1], 12, vcol, 58, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(font, Vector2(x, 25), "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists], DarkRelay.FS_SMALL, COL_TEXT, 70, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(font, Vector2(x, 25), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, LEFT - 24, HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_line(Vector2(x, 31), Vector2(LEFT - 8, 31), DarkRelay.HULL_EDGE, 1.0)
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).
 	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
@@ -650,7 +739,7 @@ func _draw_stats(font: Font) -> void:
 			extra.append("Ten %d%%" % roundi(champ.tenacity * 100.0))
 		if _starless_ready(champ):
 			extra.append("STARLESS")
-		_text(font, Vector2(x, 112), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(font, Vector2(x, 114), "  ".join(extra), 11, COL_DIM, LEFT - 20, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## True when a Nebula-Touched item's Starless hit is ready (offline: the
@@ -677,3 +766,37 @@ func _text(font: Font, pos: Vector2, s: String, font_size: int, col: Color, widt
 		return
 	draw_string_outline(font, pos, s, align, width, font_size, 4, Color(0, 0, 0))
 	draw_string(font, pos, s, align, width, font_size, col)
+
+## A keycap chip (Q, W, D, P...) on the top-left corner of a slot, just
+## outside the icon art.
+func _keycap(font: Font, at: Vector2, key: String, col := COL_TEXT) -> void:
+	var fs := DarkRelay.FS_MICRO
+	var w := maxf(16.0, font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0)
+	var box := Rect2(at, Vector2(w, 16))
+	draw_rect(box, DarkRelay.VOID)
+	draw_rect(box, DarkRelay.HULL_EDGE, false, 1.0)
+	draw_string(DarkRelay.ui_font(700), Vector2(at.x, at.y + 12), key, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
+
+
+## A cooldown sweep over `r`: the `frac` of the box still on cooldown,
+## shaded as a pie that unwinds clockwise from 12 o'clock.
+func _draw_sweep(r: Rect2, frac: float) -> void:
+	draw_rect(r, Color(0, 0, 0, 0.2))
+	if frac <= 0.0:
+		return
+	if frac >= 0.995:
+		draw_rect(r, Color(0.02, 0.04, 0.08, 0.72))
+		return
+	var c := r.get_center()
+	var a0 := -PI / 2.0 + TAU * (1.0 - frac)
+	var a1 := -PI / 2.0 + TAU
+	var pts := PackedVector2Array([c])
+	var steps := maxi(3, int(48 * frac))
+	for k in steps + 1:
+		var a := lerpf(a0, a1, float(k) / steps)
+		var d := Vector2(cos(a), sin(a))
+		# Clip the ray to the box edge.
+		var tx := (r.size.x * 0.5) / maxf(absf(d.x), 0.0001)
+		var ty := (r.size.y * 0.5) / maxf(absf(d.y), 0.0001)
+		pts.append(c + d * minf(tx, ty))
+	draw_colored_polygon(pts, Color(0.02, 0.04, 0.08, 0.72))

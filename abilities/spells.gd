@@ -146,7 +146,7 @@ static func effect(s: SpellData, champion_level := 0) -> String:
 		"salvage_claw":
 			return "%s %s damage to the monster, Salvage drone or enemy minion nearest the cursor within %s m (never a Voyager). Heals you %d%% of your max health." % [amt, s.damage_type_name(), _n(s.cast_range), roundi(s.heal_max_hp_pct * 100.0)]
 		"transit":
-			return "Channel %s s, then arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it." % _n(s.delay)
+			return "Channel %s s, then arrive at the allied tower (recaptured ruins too), minion or ward nearest the cursor (beside a minion where it stood when you started). Taking damage or losing the destination cancels the channel without starting its cooldown." % _n(s.delay)
 		"revive":
 			return "Usable only while dead: respawn at once in your fountain."
 	return s.kind

@@ -33,6 +33,16 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.4, "torso_h": 0.54, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1})
+	# Motion: unhurried as the turning sky, a slow deep breath and an even
+	# step; now and then one long sigh, the sun dipping as the moon lifts. Bolts
+	# turn her shoulders; every spell turns through her like a day turning.
+	motion_style({
+		"breath_rate": 1.4, "breath": 1.6, "sway_rate": 0.8, "sway": 1.0,
+		"fidget": "sigh", "fidget_every": 11.0, "fidget_len": 3.2,
+		"bounce": 0.1, "hip_roll": 0.3, "swagger": 0.9, "nod": 0.1, "tilt": 0.1,
+		"atk_lean": 0.4, "atk_twist": 0.4, "atk_recoil": 0.1, "atk_follow": 3.3,
+		"cast_snap": 2.0, "cast_accent": "twist", "cast_amp": 1.1,
+	})
 	stride = 0.45
 	arm_swing = 0.25
 	var day := DarkRelay.glow_mat(Color(1.0, 0.8, 0.42), 1.1)
@@ -166,6 +176,11 @@ func _pose(delta: float) -> void:
 				moon_scale = lerpf(moon_scale, 1.5, open * w)
 				sun_glow += 5.0 * open * w
 				moon_glow += 5.0 * open * w
+	# Idle flourish (sigh): with her long breath day and night trade a little
+	# height, the sun dipping as the moon lifts.
+	var fw := flourish()
+	sun_pos.y -= 0.12 * fw
+	moon_pos.y += 0.12 * fw
 	_sun.position = sun_pos
 	_moon.position = moon_pos
 	_sun.rotation.z = time * 0.6

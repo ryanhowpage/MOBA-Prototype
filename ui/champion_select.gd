@@ -26,7 +26,7 @@ extends CanvasLayer
 
 signal confirmed(pick: ChampionData, team_size: int)
 
-const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
+const FACTION_COLORS := {"Halcyon": DarkRelay.UI_LINE, "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const DATA_DIR := "res://data/"
 const CARD_SIZE := Vector2(112, 0)
 ## Side of the portrait on each card.
@@ -38,8 +38,6 @@ const MIN_SCALE := 0.8
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
-## Windows shorter than this get tighter gaps between sections.
-const SHORT_WINDOW_H := 800.0
 ## Icon size in the dropdowns and their lists.
 const ICON := 24
 ## Portrait size in the bot Voyager dropdowns.
@@ -49,7 +47,6 @@ const MODE_DELTA := -3
 ## Mode dropdown metadata for 5v5 on The Spire (5v5 is Relay Prime otherwise).
 const MODE_SPIRE_FIVE := -4
 const COL_BG := DarkRelay.VOID
-const COL_CARD := Color(DarkRelay.HULL, 0.95)
 const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
@@ -104,7 +101,7 @@ var bot_lanes: Array = [[], [], []]
 var _your_name: Label
 var _your_portrait: Control
 var _board := preload("res://ui/voyager_select_layout.gd").new()
-var _mode_status := DarkRelay.label("", 16)
+var _mode_status: Label
 var _back := Button.new()
 var _header := preload("res://ui/voyager_select_header.gd").new()
 ## Jammer spots chosen for this match (index into the spots of
@@ -133,6 +130,16 @@ var spell_ids: Array = []
 ## picked champion's class pair).
 var _spells_custom := false
 var _spell_picker: SpellPicker
+## Your Reactor page (core/reactor_page.gd) for the picked Voyager, always
+## legal; main.gd copies it to Game.picked_reactor_page on confirm. Follows
+## the page that Voyager last used (PlayerProfile), else Recommended.
+var reactor_page := {}
+## Its saved page slot (-1 = Recommended).
+var reactor_slot := -1
+## Off in tests: the Reactor reads and writes no saved pages.
+var reactor_saves := true
+var _reactor_tile: Button
+var _reactor_panel: ReactorPanel = null
 ## Card under the mouse (-1 for none) and the floating card beside it.
 var _hover := -1
 var _hover_card: ChampionHoverCard
@@ -269,14 +276,14 @@ func _build() -> void:
 	bar.add_theme_stylebox_override("panel", VoyagerSelectLayout.bar_style())
 	_root.add_child(bar)
 	var options := HBoxContainer.new()
-	options.add_theme_constant_override("separation", 12)
+	options.add_theme_constant_override("separation", 8)
 	bar.add_child(options)
 	var mode_box := HBoxContainer.new()
 	mode_box.visible = not online
 	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
-	mode_box.add_child(DarkRelay.label("Mode", 14, VoyagerSelectLayout.DIM))
-	_mode_pick = _dropdown(150.0, "Team size and map")
+	mode_box.add_child(DarkRelay.label("Mode", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
+	_mode_pick = _dropdown(130.0, "Team size and map")
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
 		_mode_pick.add_item("%dv%d  ·  %s" % [n, n, MatchSetup.map_name(n)])
@@ -295,7 +302,7 @@ func _build() -> void:
 	_enemy_cd_box.text = "Enemy Cooldowns"
 	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
 	_enemy_cd_box.focus_mode = Control.FOCUS_NONE
-	_enemy_cd_box.add_theme_font_size_override("font_size", 13)
+	_enemy_cd_box.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_enemy_cd_box.button_pressed = show_enemy_cooldowns
 	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
 	mode_box.add_child(_enemy_cd_box)
@@ -307,7 +314,7 @@ func _build() -> void:
 			random_bots = settings.get_value("bots", "random_voyagers", random_bots) == true
 		_random_box = CheckBox.new()
 		_random_box.focus_mode = Control.FOCUS_NONE
-		_random_box.add_theme_font_size_override("font_size", 13)
+		_random_box.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		_random_box.text = "Random Bot Voyagers"
 		_random_box.tooltip_text = "Bots play random Voyagers each match."
 		_random_box.button_pressed = random_bots
@@ -322,7 +329,7 @@ func _build() -> void:
 	_spell_picker.button_width = 124.0
 	_spell_picker.show_suggested = false
 	_spell_picker.show_heading = false
-	var spells_label := DarkRelay.label("Spells", 14, VoyagerSelectLayout.DIM)
+	var spells_label := DarkRelay.label("Spells", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
 	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	options.add_child(spells_label)
 	_spell_picker.ids = spell_ids.duplicate()
@@ -333,10 +340,10 @@ func _build() -> void:
 	_relic_row = HBoxContainer.new()
 	_relic_row.add_theme_constant_override("separation", 8)
 	options.add_child(_relic_row)
-	_relic_row.add_child(DarkRelay.label("Relics", 14, VoyagerSelectLayout.DIM))
+	_relic_row.add_child(DarkRelay.label("Relics", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for slot in 3:
-		var rp := _dropdown(132.0, "Relic %d of your loadout" % (slot + 1))
-		rp.add_theme_font_size_override("font_size", 12)
+		var rp := _dropdown(112.0, "Relic %d of your loadout" % (slot + 1))
+		rp.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
 			rp.add_icon_item(AbilityIcons.relic(r), r.display_name)
@@ -347,14 +354,30 @@ func _build() -> void:
 		_relic_row.add_child(rp)
 		_relic_picks.append(rp)
 
+	# Reactor page (every mode): the Module icon, page name and tree points;
+	# click to open the Reactor panel.
+	_reactor_tile = Button.new()
+	_reactor_tile.name = "ReactorTile"
+	_reactor_tile.focus_mode = Control.FOCUS_NONE
+	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_reactor_tile.custom_minimum_size = Vector2(136, 0)
+	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_reactor_tile.clip_text = true
+	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	_reactor_tile.add_theme_constant_override("icon_max_width", ICON + 4)
+	_reactor_tile.pressed.connect(open_reactor)
+	options.add_child(_reactor_tile)
+
 	_lineup = RichTextLabel.new()
 	_lineup.bbcode_enabled = true
 	_lineup.fit_content = true
 	_lineup.scroll_active = false
 	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lineup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_lineup.custom_minimum_size = Vector2(150, 0)
-	_lineup.add_theme_font_size_override("normal_font_size", 13)
+	# Widths in this row (separation 8, mode 130, relics 3x112, Reactor 136,
+	# lineup 90) keep 5v5 with a bond lineup inside DESIGN_SIZE.x (1600).
+	_lineup.custom_minimum_size = Vector2(90, 0)
+	_lineup.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	options.add_child(_lineup)
 	var filler := Control.new()
 	filler.name = "Filler"
@@ -421,6 +444,9 @@ func _fit_root() -> void:
 	if _bot_picker != null:
 		_bot_picker.position = Vector2.ZERO
 		_bot_picker.size = _root.size
+	if _reactor_panel != null:
+		_reactor_panel.position = Vector2.ZERO
+		_reactor_panel.size = _root.size
 	# Anchors don't follow the layer's scale: size the backdrop by hand.
 	_bg.position = Vector2.ZERO
 	_bg.size = _root.size
@@ -468,7 +494,7 @@ func _step_visible(step: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _bot_picker != null:
+	if _bot_picker != null or _reactor_panel != null:
 		return
 	if _spire != null:
 		if event.is_action_pressed("ui_cancel"):
@@ -513,7 +539,7 @@ func _process(delta: float) -> void:
 		return
 	var at := -1
 	var mouse := _local_mouse()
-	var in_window := _bot_picker == null and _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
+	var in_window := _bot_picker == null and _reactor_panel == null and _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
 	for i in _cards.size():
 		if in_window and _cards[i].is_visible_in_tree() and _cards[i].get_global_rect().has_point(mouse):
 			at = i
@@ -559,10 +585,10 @@ func _dropdown(width: float, tip: String) -> OptionButton:
 	b.clip_text = true
 	b.custom_minimum_size = Vector2(width, 0)
 	b.tooltip_text = tip
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.add_theme_constant_override("icon_max_width", ICON)
 	b.get_popup().add_theme_constant_override("icon_max_width", ICON)
-	b.get_popup().add_theme_font_size_override("font_size", 14)
+	b.get_popup().add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(1, 1, 1, 0.05) if state == "hover" else Color(0, 0, 0, 0)
@@ -570,7 +596,8 @@ func _dropdown(width: float, tip: String) -> OptionButton:
 		if state == "focus":
 			sb.border_color = Color(0, 0, 0, 0)
 		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(5)
+		sb.set_corner_radius_all(DarkRelay.R_CTL)
+		sb.corner_detail = 1
 		sb.content_margin_left = 8
 		sb.content_margin_right = 6
 		sb.content_margin_top = 5
@@ -660,7 +687,7 @@ func _build_bots() -> void:
 		var team_box := VoyagerSelectLayout.team_panel(team, "%s Team" % Game.team_name(team))
 		_board.place_team(team_box.panel, team == Game.TEAM_BLUE)
 		if team == Game.TEAM_BLUE and _three():
-			var note := DarkRelay.label("Three teams of three. Last team standing wins.", 12, VoyagerSelectLayout.DIM)
+			var note := DarkRelay.label("Three teams of three. Last team standing wins.", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			team_box.box.add_child(note)
 			team_box.box.move_child(note, 1)
@@ -679,7 +706,7 @@ func _build_bots() -> void:
 			st.name.text = "Bot %d" % (slot + 1)
 			st.sub.hide()
 			var champ_pick := _dropdown(110.0 if lanes else 150.0, "This bot's Voyager")
-			champ_pick.add_theme_font_size_override("font_size", 11)
+			champ_pick.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 			# The button shows the name only; the list shows portraits.
 			champ_pick.add_theme_constant_override("icon_max_width", 16)
 			champ_pick.get_popup().add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
@@ -695,7 +722,7 @@ func _build_bots() -> void:
 			st.controls.show()
 			st.controls.add_child(champ_pick)
 			var lane_pick := _dropdown(92.0, "Where this bot plays")
-			lane_pick.add_theme_font_size_override("font_size", 11)
+			lane_pick.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 			lane_pick.visible = lanes
 			var choices := _lane_choices(team)
 			var keys: Array = choices.keys()
@@ -968,6 +995,7 @@ func _refresh() -> void:
 	_spell_picker.show_ids(spell_ids)
 	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online
 	_sync_relic_picks()
+	_sync_reactor(pick)
 	_detail.display(pick)
 	if is_instance_valid(_your_portrait):
 		_your_portrait.set("voyager", pick)
@@ -1023,8 +1051,64 @@ func _refresh() -> void:
 		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
 		bonds.append("%s (%s)" % [syn.display_name, members])
 	_lineup.visible = not random_bots and not bonds.is_empty()
-	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color("FFD54F").to_html(false), ", ".join(names)]
+	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [DarkRelay.GOLD.to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
+
+
+## Loads the Reactor page `pick` last used (Recommended if none or if it no
+## longer fits the rules) and shows it on the Reactor tile.
+func _sync_reactor(pick: ChampionData) -> void:
+	if _reactor_tile == null or pick == null:
+		return
+	reactor_slot = -1
+	reactor_page = ReactorPage.recommended(pick.champion_class)
+	var name := "Recommended"
+	if reactor_saves:
+		var pages := PlayerProfile.reactor_pages()
+		var s := PlayerProfile.reactor_page_for(ReactorPanel.voyager_id(pick))
+		if s >= 0 and s < pages.size() and ReactorPage.problem(pages[s].get("page", {}), pick) == "":
+			reactor_slot = s
+			reactor_page = ReactorPage.normalized(pages[s].get("page", {}))
+			name = String(pages[s].get("name", "Page %d" % (s + 1)))
+	_show_reactor_tile(name)
+
+
+func _show_reactor_tile(page_name: String) -> void:
+	var m := ReactorPage.rules().find(String(reactor_page.get("module", "")))
+	_reactor_tile.icon = AbilityIcons.reactor(m) if m != null else null
+	var trees := PackedStringArray()
+	for t in ReactorPageRules.TREES:
+		trees.append(str(ReactorPage.tree_points(reactor_page, t)))
+	_reactor_tile.text = "Reactor  %s" % "/".join(trees)
+	_reactor_tile.tooltip_text = "Reactor: %s\n%s\nWeapons / Hull / Systems points. Click to edit." % [page_name, ReactorPage.summary(reactor_page)]
+
+
+## Opens the Reactor panel for the picked Voyager.
+func open_reactor() -> void:
+	if _reactor_panel != null or _champions.is_empty():
+		return
+	_set_hover(-1)
+	var panel := ReactorPanel.new()
+	panel.name = "ReactorPanel"
+	panel.voyager = _champions[_selected]
+	panel.save_enabled = reactor_saves
+	if not reactor_saves:
+		panel.slot = -1
+	panel.changed.connect(_on_reactor_changed)
+	panel.done.connect(func(_p: Dictionary, _s: int) -> void:
+		_reactor_panel = null)
+	_reactor_panel = panel
+	add_child(panel)
+	_fit_root()
+
+
+func _on_reactor_changed(page: Dictionary, slot: int) -> void:
+	reactor_page = page.duplicate(true)
+	reactor_slot = slot
+	var name := "Recommended"
+	if _reactor_panel != null and slot >= 0 and slot < _reactor_panel.pages.size():
+		name = String(_reactor_panel.pages[slot].get("name", "Page %d" % (slot + 1)))
+	_show_reactor_tile(name)
 
 
 ## Shows the loadout in the three relic dropdowns.

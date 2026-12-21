@@ -8,7 +8,7 @@
 script = ExtResource("1_syn")
 bond_id = "one_garden"
 display_name = "One Garden"
-description = "Two gardeners, one garden. The Druid's drones fly through Bloom's Spore Cloud. Each drone hit heals nearby allies."
+description = "Two gardeners, one garden. Thrum's drones fly through Bloom's Spore Cloud. Each drone hit heals nearby allies."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "relay"

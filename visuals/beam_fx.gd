@@ -35,16 +35,21 @@ static func place_segment(mi: MeshInstance3D, a: Vector3, b: Vector3, radius: fl
 	mi.global_transform = Transform3D(AbilityFx._basis_along(b - a) * Basis.from_scale(Vector3(radius, len, radius)), (a + b) * 0.5)
 
 
+static var _unit_box := BoxMesh.new()
+static var _unit_segment: CylinderMesh
+
+
 static func _segment_mesh(parent: Node3D, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.0
-	cyl.bottom_radius = 1.0
-	cyl.height = 1.0
-	cyl.radial_segments = 10
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	mi.mesh = cyl
+	if _unit_segment == null:
+		_unit_segment = CylinderMesh.new()
+		_unit_segment.top_radius = 1.0
+		_unit_segment.bottom_radius = 1.0
+		_unit_segment.height = 1.0
+		_unit_segment.radial_segments = 10
+		_unit_segment.cap_top = false
+		_unit_segment.cap_bottom = false
+	mi.mesh = _unit_segment
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.material_override = mat
 	parent.add_child(mi)
@@ -86,15 +91,13 @@ class BeamDraw extends Node3D:
 		_core_mat = BeamFx._beam_mat(rec.accent.lerp(Color.WHITE, 0.5), 9.0)
 		for i in 2:
 			var aim := MeshInstance3D.new()
-			aim.mesh = BoxMesh.new()
-			aim.mesh.size = Vector3(1, 1, 1)
+			aim.mesh = BeamFx._unit_box
 			aim.material_override = _aim_mat
 			aim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(aim)
 			_aim.append(aim)
 			var band := MeshInstance3D.new()
-			band.mesh = BoxMesh.new()
-			band.mesh.size = Vector3(1, 1, 1)
+			band.mesh = BeamFx._unit_box
 			band.material_override = _band_mat
 			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(band)
@@ -433,7 +436,7 @@ static func feed(u, pe: String, rec: Dictionary, root: Node3D) -> void:
 static func stance(u, pe: String, root: Node3D) -> void:
 	var sc := AbilityFx._scale(u)
 	var sun := Color("FFC860")
-	var moon := Color("6F8BFF")
+	var moon := Color("976FFF")
 	if pe in ["day", "dual"]:
 		AbilityFx.nova(root, Vector3(0, 1.3 * sc, 0), sun, 1.3 * sc, 0.45)
 		AbilityFx.particles(root, {"tex": "star", "col": sun, "pos": Vector3(0, 1.3 * sc, 0), "amount": 14,

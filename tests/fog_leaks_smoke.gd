@@ -183,7 +183,8 @@ func _run() -> void:
 	_heard.clear()
 	Audio._on_unit_died(foe, null)
 	var death_sound := Audio.champion_sound(foe, "death")
-	_check(not _heard.has(death_sound if death_sound != "" else "champion_death"), "unseen death omits its spatial sound")
+	_check(not _heard.has(death_sound if death_sound != "" else "champion_death") and not _heard.has("champion_death") \
+		and not _heard.any(func(x): return String(x).begins_with("moments/death_")), "unseen death omits its spatial sound")
 	_heard.clear()
 	Game.emit_fx("area_land", foe, hidden, {})
 	_check(not _heard.has("area_land"), "an enemy area spell landing in fog is silent %s" % [_heard])

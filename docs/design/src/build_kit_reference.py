@@ -33,6 +33,8 @@ def cell(s):
 
 
 def anchor(r):
+	if r["id"] == "drone_druid":
+		return "thrum"
 	return r["id"].replace("_", "-")
 
 

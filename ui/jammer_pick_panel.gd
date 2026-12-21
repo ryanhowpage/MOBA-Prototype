@@ -39,9 +39,9 @@ const NOTES := {
 	"Mid T1-T2": "On mid lane between your tier 1 and tier 2 towers.",
 	"Bottom Jungle Hollow": "Open hollow beside your bottom lane, far from mid.",
 }
-const GOLD := Color("F5C443")
+const GOLD := DarkRelay.WARN
 const BLUE := Color("3FB8F5")
-const RED := Color("F05A5A")
+const RED := Color("F05A5A")  # red team, not a status color
 const PING_SECONDS := 0.9
 
 var role: int = Role.CAPTAIN
@@ -60,7 +60,7 @@ var fog := -1
 var map := JammerMapView.new()
 var _side := VBoxContainer.new()
 var _timer_bar := ProgressBar.new()
-var _detail := DarkRelay.label("", 15, VoyagerSelectLayout.DIM)
+var _detail := DarkRelay.label("", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
 var _ping_left := [0.0, 0.0]
 var _built_for := -1
 
@@ -89,7 +89,8 @@ func _init() -> void:
 	_timer_bar.step = 0.0
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = VoyagerSelectLayout.CARD
-	bg.set_corner_radius_all(4)
+	bg.set_corner_radius_all(DarkRelay.R_CHIP)
+	bg.corner_detail = 1
 	var fill := bg.duplicate()
 	fill.bg_color = GOLD
 	_timer_bar.add_theme_stylebox_override("background", bg)
@@ -257,7 +258,7 @@ func _build_side() -> void:
 	if role == Role.SPECTATOR:
 		_build_spectator_side()
 		return
-	_side.add_child(DarkRelay.label("Jammer spots on your half", 15, VoyagerSelectLayout.DIM))
+	_side.add_child(DarkRelay.label("Jammer spots on your half", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for i in spot_names.size():
 		var card := Button.new()
 		card.focus_mode = Control.FOCUS_NONE
@@ -293,7 +294,7 @@ func _build_side() -> void:
 func _build_spectator_side() -> void:
 	var fog_row := HBoxContainer.new()
 	fog_row.add_theme_constant_override("separation", 6)
-	fog_row.add_child(DarkRelay.label("Fog Of War", 14, VoyagerSelectLayout.DIM))
+	fog_row.add_child(DarkRelay.label("Fog Of War", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for opt in [[-1, "Off"], [0, "Blue View"], [1, "Red View"]]:
 		var b := Button.new()
 		b.text = opt[1]
@@ -317,8 +318,8 @@ func _build_spectator_side() -> void:
 		cols.add_child(col)
 		var team_col := BLUE if t == 0 else RED
 		var who := ("Blue" if t == 0 else "Red") + (" · " + str(captain_names[t]) if str(captain_names[t]) != "" else "")
-		col.add_child(DarkRelay.label(who, 15, team_col))
-		var status := DarkRelay.label("", 12, VoyagerSelectLayout.DIM)
+		col.add_child(DarkRelay.label(who, DarkRelay.FS_BODY, team_col))
+		var status := DarkRelay.label("", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 		col.add_child(status)
 		_col_status[t] = status
 		if fog >= 0 and fog != t:
@@ -328,7 +329,8 @@ func _build_spectator_side() -> void:
 			sb.bg_color = Color(0, 0, 0, 0)
 			sb.border_color = VoyagerSelectLayout.BORDER
 			sb.set_border_width_all(1)
-			sb.set_corner_radius_all(8)
+			sb.set_corner_radius_all(DarkRelay.R_CTL)
+			sb.corner_detail = 1
 			hidden.add_theme_stylebox_override("panel", sb)
 			var l := DarkRelay.label("Hidden while viewing %s's fog" % ("Blue" if fog == 0 else "Red"), 14, VoyagerSelectLayout.DIM)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -352,7 +354,7 @@ func _build_spectator_side() -> void:
 			h.add_child(name_label)
 			col.add_child(row)
 			_cols[t].append({"row": row, "badge": badge})
-	var note := DarkRelay.label("Players only see their own team's pick until the Jammers turn on at 8:30. Fog Of War shows what one team can see.", 13, VoyagerSelectLayout.DIM)
+	var note := DarkRelay.label("Players only see their own team's pick until the Jammers turn on at 8:30. Fog Of War shows what one team can see.", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_side.add_child(note)
 
@@ -372,7 +374,7 @@ func _update_side() -> void:
 			for i in _cols[t].size():
 				var chosen: bool = picks[t] == i
 				var lit: bool = not chosen and hovers[t] == i
-				_cols[t][i].row.add_theme_stylebox_override("panel", _card_style(team_col if chosen else (Color("4B5D86") if lit else VoyagerSelectLayout.BORDER), Color(team_col, 0.22) if chosen else (Color("1A2440") if lit else VoyagerSelectLayout.SEAT), 7))
+				_cols[t][i].row.add_theme_stylebox_override("panel", _card_style(team_col if chosen else (Color("4B5D86") if lit else VoyagerSelectLayout.BORDER), Color(team_col, 0.22) if chosen else (DarkRelay.HULL if lit else VoyagerSelectLayout.SEAT), 7))
 				_cols[t][i].badge.set_meta("filled", chosen)
 				_cols[t][i].badge.queue_redraw()
 		return
@@ -431,7 +433,7 @@ static func _style_pill(b: Button, on: bool) -> void:
 	var fg := Color("1B1606") if on else VoyagerSelectLayout.TEXT
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(c, fg)
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 
 
 ## A round numbered badge drawn in code (outline, or filled when meta "filled").

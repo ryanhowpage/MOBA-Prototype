@@ -43,6 +43,17 @@ func _build() -> void:
 	arm_swing = 0.22
 	lean = 0.1
 	foot_lift = 0.06
+	# Motion: a freight tug under load: slow chugging engine breaths, a
+	# heavy lumbering waddle that lands hard on each tread; idle, it rocks
+	# on its tracks and the chains swing. The claw slam throws its whole
+	# hull into it; every spell leans it in like a train taking the strain.
+	motion_style({
+		"breath_rate": 1.0, "breath": 1.8, "sway_rate": 0.9, "sway": 1.2,
+		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.2,
+		"bounce": 0.9, "hip_roll": 0.5, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
+		"atk_lean": 0.9, "atk_follow": 2.4,
+		"cast_snap": 1.7, "cast_accent": "lean", "cast_amp": 1.3,
+	})
 	_glow_mat = DarkRelay.glow_mat(LIME, 1.8)
 	_lamp_mat = DarkRelay.glow_mat(Color(1.0, 0.97, 0.82), 2.4)
 	_stack_mat = DarkRelay.glow_mat(LIME.lightened(0.2), 1.2)
@@ -153,6 +164,10 @@ func _pose(delta: float) -> void:
 	# Idle: the hanging chains sway; walking swings them with the stride.
 	for i in _hang.size():
 		_hang[i].rotation = Vector3(0.18 * sin(time * 1.7 + i * 1.3) * still + 0.4 * gait_wave(0.3 + i) * run, 0.0, 0.1 * sin(time * 1.1 + i) * still)
+	# Rocking at rest: the hanging chains swing out with each rock.
+	var rock := _flourish()
+	for i in _hang.size():
+		_hang[i].rotation.x += 0.3 * sin(TAU * 2.0 * (motion.fidget_t(time) if motion else 0.0) - 0.6 - i * 0.4) * rock
 	# Attack: the right claw goes up over the shoulder, then slams down and snaps shut.
 	if windup_blend > 0.0:
 		_arm(arm_r, Vector3(-2.6, 0.0, -0.25), windup_blend)
@@ -225,7 +240,9 @@ func _engine_motion(run: float, still: float) -> void:
 	arm_r.rotation = Vector3(-0.35 + 0.5 * sin(ph) * run, 0.0, -0.2 + 0.3 * cos(ph) * run)
 	var chug := sin(time * 13.0)
 	var piston := sin(time * 3.2)
-	hips.position.y += 0.014 * chug * still
+	# The chug lifts the frame off its feet (never pushes it down through
+	# them), so the sculpted mesh's knees stay straight while it idles.
+	hips.position.y += 0.014 * (0.5 - 0.5 * cos(time * 13.0)) * still
 	torso.rotation.x += 0.05 * sin(time * 6.5) * still
 	torso.rotation.y += 0.07 * piston * still
 	arm_l.rotation.x += 0.2 * piston * still
@@ -301,3 +318,14 @@ func _death_extra(d: float) -> void:
 	_stack_mat.emission_energy_multiplier = 2.5 * fade * sputter
 	_lamp_mat.emission_energy_multiplier = 2.4 * fade * sputter
 	_glow_mat.emission_energy_multiplier = 1.8 * (1.0 - ease01((d - 0.4) / 0.7))
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

@@ -13,7 +13,6 @@ extends RefCounted
 ## "passive" effect with pe "magnetized" for the zap and its sound.
 
 const META := "magnet"
-const SHOWN_META := "magnet_shown"
 
 
 ## Magnetizes `target` for `src` for `duration` seconds.

@@ -55,6 +55,10 @@ var _winner := -1
 var _deaths_by := {"voyager": [0, 0, 0], "tower": [0, 0, 0], "minion": [0, 0, 0], "monster": [0, 0, 0], "other": [0, 0, 0]}
 var _stray_credited := [0, 0, 0]
 var _kills := [0, 0, 0]
+var _cs_near := {}
+# Per observing team, then five-minute bucket. Include teams with zero kills.
+var _lane_minions_died := [[], [], []]
+var _lane_minions_unattended := [[], [], []]
 var _koi_log: Array = []
 var _first_camp := -1.0
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
@@ -62,6 +66,8 @@ var _contested := {}             # objective spawn key -> true
 var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
+var _pack_spawned := -INF
+var _pack_seconds := []
 var _delta := false
 ## --spire: The Spire at _size a side (1 to 5); otherwise 5 a side.
 var _spire := false
@@ -229,6 +235,8 @@ func _start() -> void:
 		Crits.reset(_simulation_seed)
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
+	if Game.team_systems != null:
+		Game.team_systems.drones_spawned.connect(func(_count): _pack_spawned = Game.match_time)
 	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
 		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
@@ -307,7 +315,32 @@ func _log_minute() -> void:
 		str(left), str(alive), str(calls), str(_kills), ts.gate_state if ts != null else "-"])
 
 
+func _record_pack_lifetime() -> void:
+	if _pack_spawned != -INF:
+		_pack_seconds.append(snappedf(Game.match_time - _pack_spawned, 0.01))
+		_pack_spawned = -INF
+
+
 func _on_unit_died(u, killer) -> void:
+	if u is SalvageDrone and Game.team_systems != null and Game.team_systems.drones_alive() == 0:
+		_record_pack_lifetime()
+	if u is Minion:
+		var nearby := {}
+		for c in Game.units:
+			if is_instance_valid(c) and c.is_champion and c.alive and c.team != u.team:
+				if Game.flat_dist(c.global_position, u.global_position) <= Game.XP_SHARE_RADIUS:
+					_cs_near[c] = _cs_near.get(c, 0) + 1
+					nearby[c.team] = true
+		if BotTeamPlan.is_lane_minion(u):
+			var bucket := int(Game.match_time / 300.0)
+			for t in _teams():
+				while _lane_minions_died[t].size() <= bucket:
+					_lane_minions_died[t].append(0)
+					_lane_minions_unattended[t].append(0)
+				if t != u.team:
+					_lane_minions_died[t][bucket] += 1
+					if not nearby.has(t):
+						_lane_minions_unattended[t][bucket] += 1
 	if is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
@@ -628,6 +661,7 @@ func _report(wall_s: float) -> String:
 	for jammer in Game.jammers:
 		if jammer.captured:
 			jammer_capture_seconds[1 - jammer.team] = snappedf(jammer.capture_time, 0.1)
+	_record_pack_lifetime() # Include any pack still alive at the end.
 	var summary := {
 		"bonds": Game.synergies.fire_counts() if is_instance_valid(Game.synergies) else {},
 		"bond_uptime_s": Game.synergies.uptime_seconds() if is_instance_valid(Game.synergies) else {},
@@ -638,6 +672,8 @@ func _report(wall_s: float) -> String:
 		"avg_level": _avg_by_team("level"),
 		"avg_gold_earned": _avg_by_team("gold_earned"),
 		"avg_cs": _avg_by_team("cs"),
+		"lane_minions_died": _lane_minions_died.slice(0, Game.team_count),
+		"lane_minions_unattended": _lane_minions_unattended.slice(0, Game.team_count),
 		"game_minutes": snappedf(minutes, 0.01),
 		"calldowns": Game.team_systems.calldown_usage.slice(0, Game.team_count) if Game.team_systems != null else [],
 		"wall_seconds": snappedf(wall_s, 0.1),
@@ -663,6 +699,8 @@ func _report(wall_s: float) -> String:
 		"jungler_cs": jungler_cs,
 		"major_camps_taken": _major_kills.slice(0, nt),
 		"drone_kills": _drone_kills.slice(0, nt),
+		"drone_pack_seconds": _pack_seconds,
+		"objective_stalls": _teams().map(func(t): return BotTeamPlan.for_team(t).objective_stalls),
 		"drone_packs_taken": ts.packs_taken if ts != null else [],
 		"gate_wins": ts.gate_wins if ts != null else [],
 		"drone_packs_spawned": ts.drone_packs_spawned if ts != null else 0,
@@ -881,7 +919,7 @@ func _inventories() -> Array:
 			for _n in int(held[id]):
 				ids.append(id)
 		var row := {"voyager": u.data.resource_path.get_file().get_basename(), "items": ids,
-			"level": u.level, "kills": u.kills, "deaths": u.deaths, "assists": u.assists, "cs": u.cs}
+			"level": u.level, "kills": u.kills, "deaths": u.deaths, "assists": u.assists, "cs": u.cs, "cs_near": _cs_near.get(u, 0)}
 		var st = u.stats
 		if st != null:
 			row["gold"] = int(st.gold_earned)

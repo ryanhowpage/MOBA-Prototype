@@ -304,6 +304,9 @@ func _build_visual() -> void:
 	# Model per kind (bulwark, lancet, siege crawler): see visuals/npc_models.gd.
 	var model := NpcModels.lane_creep(kind, team_color)
 	model.scale = Vector3.ONE * radius
+	# Lit Hull: minions wear the fleet paint; the team reads from this lit
+	# ground ring (solid blue, notched red, dashed green) and their glow.
+	model.add_child(NpcLook.minion_ring(team, team_color))
 	add_child(model)
 
 

@@ -140,13 +140,8 @@ func _process(delta: float) -> void:
 			tint_team = active_team
 	if Game.match_time < beacon_until:
 		if beacon == null:
-			beacon = MeshInstance3D.new()
-			var ring := TorusMesh.new()
-			ring.inner_radius = 0.6
-			ring.outer_radius = 0.9
-			beacon.mesh = ring
-			add_child(beacon)
-			beacon.material_override = DarkRelay.glow_mat(Game.team_color(owner_team), 2.0)
+			# The death spot marker: dashed edge, chevrons and motes (NpcCue).
+			beacon = NpcCue.marker(self, 0.9, Game.team_color(owner_team), 6, 0.0)
 		beacon.global_position = death_spot + Vector3.UP * 0.15
 	elif beacon != null:
 		beacon.queue_free()

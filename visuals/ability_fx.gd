@@ -29,6 +29,17 @@ const DAMAGE_EDGE := Color(1.0, 0.45, 0.2)
 const SLOW_EDGE := Color("3FD6E8")
 ## Skillshot heads are drawn at least this wide, so thin shots stay visible.
 const MIN_SHOT_WIDTH := 0.75
+## Glow budget (visual overhaul): effect particles are never wider than
+## MAX_MOTE (a flash: MAX_FLASH) and never grow past MAX_GROW, so a cast reads
+## by its shape, not as a blob of light. Columns of light wider than
+## WIDE_PILLAR are dimmed to WIDE_PILLAR_GAIN.
+const MAX_MOTE := 0.45
+const MAX_FLASH := 1.0
+const MAX_GROW := 1.6
+const WIDE_PILLAR := 0.6
+const WIDE_PILLAR_GAIN := 0.3
+## Dashes that draw their own landing, so they leave no ground-pattern wake.
+const OWN_LANDING_DASHES := ["bivouac:E", "summit:E"]
 
 ## Particle families. tex / tex2: main and accent sprite. g: gravity. size,
 ## life, speed: base values. spin: sprites turn. radial: pull in (<0) or push
@@ -469,6 +480,10 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
+	if ev.get("kin", false):
+		var src = ev.get("src")
+		var from: Vector3 = src.global_position if _ok(src) else u.global_position
+		kinetic_streaks(root, Vector3.ZERO, u.global_position - from, sc)
 	if ev.get("st", "") == "summit:Q" and float(ev.get("dur", 0.0)) > 0.0:
 		# Rockfall's rim: snow crusts on the feet of the slowed.
 		summit_snow_crust(u, rec, ev.dur)
@@ -483,6 +498,60 @@ static func impact(ev: Dictionary) -> void:
 		if _ok(src):
 			beam(src.global_position + Vector3(0, 1.1, 0), root.global_position, rec.color, 0.4, 0.1)
 		shock_ring(root, Vector3(0, -1.0 * sc, 0), rec.accent, 1.4 * sc, 0.45)
+
+
+## Kinetic shape language: a spray of thin white-hot spark streaks, each
+## stretched along its flight, thrown mostly along `push` (the way the hit
+## travels; any direction when it is zero) and falling under gravity.
+static func kinetic_streaks(root: Node3D, pos: Vector3, push: Vector3, sc := 1.0, n := 10) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "KineticStreaks"
+	if not _streak_cache.has("mesh"):
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.025, 0.26, 0.025)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.98, 0.92)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.97, 0.88)
+		m.emission_energy_multiplier = 1.6
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		bm.material = m
+		_streak_cache["mesh"] = bm
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 1))
+		fade.set_color(1, Color(1, 1, 1, 0))
+		_streak_cache["fade"] = fade
+	p.mesh = _streak_cache["mesh"]
+	p.color_ramp = _streak_cache["fade"]
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = n
+	p.lifetime = 0.35
+	p.particle_flag_align_y = true
+	var flat := Vector3(push.x, 0.0, push.z)
+	if flat.length_squared() > 0.0001:
+		p.direction = (flat.normalized() + Vector3(0, 0.45, 0)).normalized()
+		p.spread = 50.0
+	else:
+		p.direction = Vector3.UP
+		p.spread = 180.0
+	p.initial_velocity_min = 4.5 * sc
+	p.initial_velocity_max = 8.0 * sc
+	p.gravity = Vector3(0, -14.0, 0)
+	p.damping_min = 4.0
+	p.damping_max = 7.0
+	p.scale_amount_min = 0.7 * sc
+	p.scale_amount_max = 1.2 * sc
+	p.position = pos
+	p.emitting = true
+	root.add_child(p)
+	return p
+
+
+static var _streak_cache := {}
 
 
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
@@ -1359,7 +1428,7 @@ static func dress_field(field) -> void:
 ## Summit's glacier white, rope red and rock gray, drawn beside the gold of
 ## its recipes.
 const SUMMIT_SNOW := Color("E8F4FF")
-const SUMMIT_ROPE := Color("D9443A")
+const SUMMIT_ROPE := Color("D9933A")
 const SUMMIT_ROCK := Color("6E655A")
 ## Rockfall's stun core when neither the zone nor the data says (DEV kit).
 const SUMMIT_Q_CORE := 1.2
@@ -1930,7 +1999,58 @@ static func _still_ring(parent: Node3D, pos: Vector3, col: Color, radius: float,
 	mi.position = pos + Vector3(0, 0.07, 0)
 	mi.scale = Vector3(radius, 1.0, radius)
 	parent.add_child(mi)
+	ring_cue(mi, col, radius, 0, 0.0)
 	return mi
+
+
+## The particle cue every ring carries, so no marker is a bare circle
+## (Ryan, 12/18): `motion` 1 sparks ride out with an expanding ring, -1
+## motes are drawn in with a collapsing one, 0 (a lasting marker) motes orbit
+## the edge and four chevrons on it point in, turning slowly. Parented to the
+## ring (counter-scaled), so hiding or freeing the ring takes the cue with it.
+static func ring_cue(ring: MeshInstance3D, col: Color, radius: float, motion: int, life: float) -> void:
+	if radius < 0.3:
+		return
+	var cue := Node3D.new()
+	cue.name = "RingCue"
+	cue.scale = Vector3(1.0 / radius, 1.0, 1.0 / radius)
+	ring.add_child(cue)
+	var c := Color(col.lightened(0.25), col.a)
+	var s := {"tex": "spark", "col": c, "size": 0.12, "spin": false, "gravity": Vector3.ZERO, "dir": Vector3.UP, "spread": 10.0}
+	match motion:
+		1:
+			s["once"] = true
+			s["ring"] = [radius * 0.15, radius * 0.25]
+			s["amount"] = clampi(int(radius * 6.0), 8, 24)
+			s["speed"] = 0.4
+			s["radial"] = radius * 2.0 / maxf(life * life, 0.04)
+			s["damping"] = radius * 1.2 / maxf(life, 0.2)
+			s["life"] = maxf(life, 0.25)
+		-1:
+			s["once"] = true
+			s["ring"] = [radius * 0.9, radius]
+			s["amount"] = clampi(int(radius * 6.0), 8, 24)
+			s["speed"] = 0.2
+			s["radial"] = -radius * 2.0 / maxf(life * life, 0.04)
+			s["life"] = maxf(life, 0.25)
+		_:
+			s["tex"] = "dot"
+			s["size"] = 0.1
+			s["ring"] = [radius * 0.92, radius]
+			s["amount"] = clampi(int(radius * 5.0), 6, 20)
+			s["speed"] = 0.25
+			s["life"] = 0.9
+			s["world"] = false
+			var spin := Node3D.new()
+			cue.add_child(spin)
+			for k in 4:
+				var a := k * TAU / 4.0
+				var tick := PrismMesh.new()
+				tick.size = Vector3(0.22, 0.18, 0.03)
+				var t := _mesh(spin, tick, DarkRelay.glow_mat(Color(c, 1.0), 1.4), Vector3(sin(a), 0.0, cos(a)) * (radius - 0.12) + Vector3(0, 0.02, 0), Vector3(-90, rad_to_deg(a), 0))
+				t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			spin.create_tween().set_loops().tween_property(spin, "rotation:y", TAU, 6.0).from(0.0)
+	particles(cue, s)
 
 
 static func _summit_rock() -> StandardMaterial3D:
@@ -2404,7 +2524,7 @@ static func burst(root: Node3D, pos: Vector3, rec: Dictionary, sc := 1.0) -> voi
 ## A bright billboard flash that swells and fades.
 static func flash(root: Node3D, pos: Vector3, col: Color, size: float, life := 0.3) -> void:
 	particles(root, {"pos": pos, "col": col.lightened(0.3), "amount": 1, "life": life, "speed": 0.0,
-		"size": size, "grow_out": true, "once": true})
+		"size": size, "grow_out": true, "once": true, "flash": true})
 
 
 ## An expanding shockwave ring on the ground.
@@ -2426,6 +2546,7 @@ static func shock_ring(root: Node3D, pos: Vector3, col: Color, radius: float, li
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.15, 0.95, life) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
+	ring_cue(mi, col, radius, 1, life)
 	return mi
 
 
@@ -2453,6 +2574,7 @@ static func collapse_ring(root: Node3D, pos: Vector3, col: Color, radius: float,
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.95, 0.08, life) \
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.2, life).set_ease(Tween.EASE_IN)
+	ring_cue(mi, col, radius, -1, life)
 	return mi
 
 
@@ -2499,6 +2621,8 @@ static func pillar(root: Node3D, pos: Vector3, col: Color, height: float, radius
 	var m := ShaderMaterial.new()
 	m.shader = BEAM_SHADER
 	m.set_shader_parameter("color", col)
+	if radius > WIDE_PILLAR:
+		m.set_shader_parameter("gain", WIDE_PILLAR_GAIN)
 	mi.material_override = m
 	mi.position = pos + Vector3(0, height * 0.5, 0)
 	root.add_child(mi)
@@ -2601,7 +2725,23 @@ static func dash_trail(u, rec: Dictionary) -> void:
 	var t2 := motif_spec(rec, "trail", 1.0, true)
 	t2["amount"] = 20
 	particles(f, t2)
-	f.add_child(sprite(rec.color, 1.0, "dot", Vector3.ZERO))
+	# What the dash leads with: the recipe's shape, pointed where it goes (a
+	# plain glow when the recipe names none), so two dashes in one hue still
+	# read apart.
+	if rec.shape != "" and rec.shape != "front":
+		var head := Node3D.new()
+		f.add_child(head)
+		_shape(head, rec, 0.55)
+		f.face_motion = true
+	else:
+		f.add_child(sprite(rec.color, 1.0, "dot", Vector3.ZERO))
+	# Its footprint: small stamps of the recipe's ground pattern along the path
+	# (not for leaps that draw their own landing).
+	if rec.ground != "" and not rec.get("key", "") in OWN_LANDING_DASHES:
+		var w := DashWake.new()
+		w.target = u
+		w.rec = rec
+		spawn_into_world(w, Vector3(u.global_position.x, 0.0, u.global_position.z))
 
 
 ## A self-buff aura on `u` for `life` seconds: motes rising in its motif.
@@ -2667,6 +2807,10 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 ## kinds in SPRITES and "spin") under `parent`.
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
+	s = s.duplicate()
+	s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
+	if s.has("grow"):
+		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
 	if kind in SPRITES:
 		var q := p.mesh as QuadMesh
@@ -2936,6 +3080,15 @@ static func _box(size: Vector3) -> BoxMesh:
 	return b
 
 
+static func aim_dir(ev: Dictionary, u) -> Vector3:
+	var o: Vector3 = u.global_position
+	var d := Vector3(float(ev.get("px", o.x)) - o.x, 0.0, float(ev.get("pz", o.z)) - o.z)
+	if d.length() < 0.05:
+		d = -u.global_basis.z
+		d.y = 0.0
+	return d.normalized() if d.length() > 0.001 else Vector3.FORWARD
+
+
 ## A basis whose Y axis points along `dir` (for cylinders drawn as beams).
 static func _basis_along(dir: Vector3) -> Basis:
 	var y := dir.normalized()
@@ -2960,12 +3113,46 @@ static func _ok(u) -> bool:
 ## Keeps its particles on a moving target (a shot or a dashing champion);
 ## when the target is gone, or stops dashing, it stops emitting and frees
 ## itself once the last particles fade.
+## A dash's ground signature: small stamps of its recipe's ground pattern
+## left every STEP meters while the target dashes, each fading out.
+class DashWake extends Node3D:
+	const STEP := 0.8
+	const RADIUS := 0.55
+	var target: Node3D
+	var rec: Dictionary
+	var _last := Vector3.INF
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		var on: bool = target != null and is_instance_valid(target) and target.is_inside_tree() and _t < 1.5 \
+			and (_t < 0.1 or target.get("dashing") == true)
+		if not on:
+			queue_free()
+			return
+		var p := Vector3(target.global_position.x, 0.0, target.global_position.z)
+		if _last != Vector3.INF and Game.flat_dist(p, _last) < STEP:
+			return
+		_last = p
+		# Never stamp the wake where the viewer can't see (fog, stealth).
+		if not AbilityFx.viewer_sees(target) or not Game.viewer_sees_landing(int(target.get("team")), p):
+			return
+		var root := AbilityFx.spawn_root(p, 0.9)
+		if root == null:
+			return
+		var m := AbilityFx.ground_decal(root, Vector3.ZERO, rec, RADIUS, rec.accent, rec.ground)
+		m.set_shader_parameter("spin", 0.0)
+		root.create_tween().tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 0.9, 0.0, 0.8)
+
+
 class Follow extends Node3D:
 	var target: Node3D
 	var offset := Vector3.ZERO
 	var linger := 0.8
 	var until_not_dashing := false
 	var max_time := 0.0
+	## Turn so +Z points the way the target moves (dash heads).
+	var face_motion := false
 	var _t := 0.0
 	var _done := false
 
@@ -2979,13 +3166,19 @@ class Follow extends Node3D:
 		if on and max_time > 0.0 and _t > max_time:
 			on = false
 		if on:
-			global_position = target.global_position + offset
+			var to: Vector3 = target.global_position + offset
+			var step := Vector3(to.x - global_position.x, 0.0, to.z - global_position.z)
+			if face_motion and step.length() > 0.01:
+				basis = Basis.looking_at(-step.normalized(), Vector3.UP)
+			global_position = to
 			return
 		_done = true
 		for c in get_children():
 			if c is CPUParticles3D:
 				c.emitting = false
-			elif c is MeshInstance3D:
+			elif c is Node3D:
+				# Meshes and built heads (a dash's 3D shape) vanish at once
+				# instead of hanging in mid-air while the trail fades.
 				c.visible = false
 		get_tree().create_timer(linger, false).timeout.connect(queue_free)
 
@@ -3264,7 +3457,7 @@ class EventHorizon extends Node3D:
 			_clear()
 			queue_free()
 			return
-		for e in _inside.keys():
+		for e in _inside:
 			_inside[e] += delta
 		_scan -= delta
 		if _scan > 0.0:

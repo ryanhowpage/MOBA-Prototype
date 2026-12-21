@@ -29,11 +29,23 @@ const CORONA_REST := Vector3(0, 0.02, -0.06)
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
-	humanoid({"hip": 0.95, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.5, "torso_h": 0.56, "torso_d": 0.3, "head_r": 0.17, "arm_w": 0.12, "arm_len": 0.6})
+	humanoid({"hip": 0.95, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.52, "torso_h": 0.56, "torso_d": 0.31, "head_r": 0.17, "arm_w": 0.14, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["thighs", "shins", "bands"])
 	# A slow, heavy plod: short stride, little arm swing, upright.
 	stride = 0.42
 	arm_swing = 0.16
 	lean = 0.06
+	# A slow eclipse: the deepest, slowest breath of anyone, chest swelling proud
+	# now and then, a heavy plod with the head held level, and every spell sinks him
+	# into the ground and holds a long time.
+	motion_style({
+		"breath_rate": 1.1, "breath": 1.8, "sway_rate": 0.5, "sway": 1.7,
+		"fidget": "chest", "fidget_every": 11.0, "fidget_len": 3.0,
+		"bounce": 0.7, "hip_roll": 0.2, "swagger": 0.3, "nod": -0.7, "tilt": 0.5,
+		"atk_lean": 0.3, "atk_twist": 0.9, "atk_recoil": 0.3, "atk_follow": 2.2,
+		"cast_snap": 1.6, "cast_accent": "dip", "cast_amp": 1.8,
+	})
 	# Faceted chest plates.
 	for side in [-1.0, 1.0]:
 		part(prism(0.24, 0.3, 0.06), mat_hull, Vector3(0.12 * side, 0.32, 0.16), Vector3(0, 0, 180), Vector3.ONE, torso)

@@ -1,5 +1,6 @@
 extends ChampionModel
-## Bloom, Enchanter: a hooded figure in a respirator carrying a glass
+## Bloom, Enchanter (own palette: linen robe, terracotta work coat, walnut leather,
+## pink blossoms): a hooded figure in a respirator carrying a glass
 ## greenhouse dome on its back, plants glowing inside, with spore puffs
 ## drifting around. The filters and spores flare on a cast. Bloom walks with
 ## a short, careful gardener's step, minding the dome. Each spell has its
@@ -33,10 +34,31 @@ func _build() -> void:
 	foot_lift = 0.05
 	arm_swing = 0.25
 	lean = 0.08
-	# Long coat skirt to the knees.
-	part(cyl(0.24, 0.34, 0.6, 8), mat_hull, Vector3(0, -0.15, 0), Vector3.ZERO, Vector3.ONE, torso)
+	# Motion: a careful gardener, light quick breaths behind the respirator,
+	# small steps with the head bobbing to keep the dome level; idle, it nods
+	# at its plants. Every spell sways the dome off to the side.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.3, "sway": 0.7,
+		"fidget": "nod", "fidget_every": 6.0, "fidget_len": 1.6, "bounce": 0.1,
+		"hip_roll": 0.2, "swagger": 0.5, "nod": 0.3, "crouch": 0.15, "tilt": 0.1,
+		"atk_lean": 0.3, "atk_twist": -0.3, "atk_follow": 3.2, "cast_snap": 2.2,
+		"cast_accent": "sway", "cast_amp": 0.8,
+	})
+	# Own palette (ArtDirection.OWN): a linen robe under a terracotta work
+	# coat, walnut leather straps and pink blossoms, on a linen-weave surface.
+	var coat := paint2()
+	var blossom := DarkRelay.glow_mat(ArtDirection.accent(voyager_id), 1.2)
+	# Long coat skirt to the knees, with a linen apron down the front.
+	part(cyl(0.24, 0.34, 0.6, 8), coat, Vector3(0, -0.15, 0), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.26, 0.62, 0.05), mat_hull, Vector3(0, -0.14, 0.27), Vector3(-9, 0, 0), Vector3.ONE, torso)
+	# Coat body: side panels and shoulders over the linen shirt.
+	for s in [-1.0, 1.0]:
+		part(box(0.13, 0.5, 0.32), coat, Vector3(0.17 * s, 0.44, 0), Vector3.ZERO, Vector3.ONE, torso)
+		part(box(0.04, 0.5, 0.33), mat_trim, Vector3(0.1 * s, 0.44, 0), Vector3.ZERO, Vector3.ONE, torso)
+	# Leather strap across the chest.
+	part(box(0.06, 0.56, 0.33), mat_trim, Vector3(0.02, 0.45, 0), Vector3(0, 0, 32), Vector3.ONE, torso)
 	# Hood and respirator with two filter lights.
-	part(cyl(0.08, 0.21, 0.32, 8), mat_hull, Vector3(0, 0.1, -0.02), Vector3(-10, 0, 0), Vector3.ONE, head)
+	part(cyl(0.08, 0.21, 0.32, 8), coat, Vector3(0, 0.1, -0.02), Vector3(-10, 0, 0), Vector3.ONE, head)
 	part(box(0.16, 0.12, 0.1), mat_trim, Vector3(0, -0.06, 0.15), Vector3.ZERO, Vector3.ONE, head)
 	_filter_mat = DarkRelay.glow_mat(tint, 2.2)
 	for s in [-1.0, 1.0]:
@@ -54,6 +76,8 @@ func _build() -> void:
 		var a := TAU * i / 4.0 + 0.4
 		var sprout := pivot(Vector3(cos(a) * 0.12, -0.21, sin(a) * 0.12), _dome)
 		part(cyl(0.0, 0.06, 0.26 + i * 0.04, 5), _plant_mat, Vector3(0, 0.13 + i * 0.02, 0), Vector3(0, 0, 0), Vector3.ONE, sprout)
+		if i % 2 == 0:
+			part(sphere(0.045, 8), blossom, Vector3(0, 0.27 + i * 0.04, 0), Vector3.ZERO, Vector3.ONE, sprout)
 		_plants.append(sprout)
 	# Drifting spore puffs.
 	var spore_mat := glass_mat(tint, 0.7)
@@ -131,6 +155,10 @@ func _pose(_delta: float) -> void:
 			height = lerpf(height, 0.18, ring * w)
 			bob = lerpf(bob, 0.04, ring * w)
 			grow = 1.0 + 0.8 * ring * w
+	# Nodding at its plants, the spores drift in close round the dome.
+	var f := flourish()
+	height += 0.12 * f
+	spread -= 0.2 * f
 	for i in _spores.size():
 		var a := time * 0.7 + TAU * i / _spores.size()
 		_spores[i].position = Vector3(cos(a) * spread, height + sin(time * 1.3 + i * 1.7) * bob, sin(a) * spread)

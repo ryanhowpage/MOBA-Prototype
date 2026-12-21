@@ -41,6 +41,19 @@ static var _cached: PingRules = null
 @export var missing_radius := 35.0
 @export var missing_seconds := 8.0
 
+@export_group("Minimap drawing")
+## Seconds a stroke drawn on the minimap (Ctrl + left-drag) stays, fading
+## out over the last second.
+@export var stroke_lifetime := 4.0
+## Most points one stroke keeps; drawing on past this ends the stroke.
+@export var stroke_max_points := 48
+## A new point is kept once the cursor has moved this far (meters on the map).
+@export var stroke_min_step := 1.0
+## Strokes have their own spam bucket: `stroke_burst` strokes, one back every
+## `stroke_refill_seconds`.
+@export var stroke_burst := 4
+@export var stroke_refill_seconds := 1.5
+
 
 static func get_rules() -> PingRules:
 	if _cached == null:

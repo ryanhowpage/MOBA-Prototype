@@ -25,7 +25,7 @@ extends RefCounted
 
 const CREAM := Color("FFF1CC")
 const FOAM := Color("FFF8E8")
-const TAPE := Color("FF8A3D")
+const TAPE := Color("FFCA3D")
 const CANVAS := Color("FFE7A0")
 const SOFT := Color("8A7A64")
 ## The rim the enemy side sees around the dome.

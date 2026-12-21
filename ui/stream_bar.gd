@@ -14,9 +14,9 @@ extends Control
 ## lobby's competition state (net/competition.gd state()), `teams` the teams in
 ## play and `match_label` the match name.
 
-const BG := Color(0.055, 0.078, 0.141)
-const MID_BG := Color(0.027, 0.039, 0.071)
-const TXT := Color(0.933, 0.949, 0.976)
+const BG := DarkRelay.INSET
+const MID_BG := DarkRelay.VOID
+const TXT := DarkRelay.TRUE_TEXT
 const MUT := Color(0.604, 0.651, 0.737)
 const GOLD := Color(0.961, 0.722, 0.29)
 const SIZE_2 := Vector2(810, 64)

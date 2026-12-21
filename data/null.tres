@@ -27,6 +27,7 @@ script = ExtResource("2_abil")
 key = "W"
 display_name = "Void Edge"
 kind = "empower"
+ap_ratio = 0.2
 cooldown = 8.0
 mana_cost = 30.0
 damage = 80.0

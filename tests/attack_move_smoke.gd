@@ -85,6 +85,8 @@ func _run() -> void:
 	pc.champ = me
 
 	print("\n== Clicking directly on a unit")
+	# On the fountain's own line, clear of the Core, which would push the enemy aside.
+	_put(me, Vector3(Game.map_info[me.team]["fountain"].x, 0, me.global_position.z))
 	var spot := me.global_position + Vector3(4, 0, 0)
 	_put(foe, spot)
 	var behind := _minion(foe.team, spot + Vector3(0, 0, -1.4))

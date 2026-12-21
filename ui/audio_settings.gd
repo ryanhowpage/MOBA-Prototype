@@ -33,10 +33,17 @@ var _antialiasing: OptionButton
 var _damage_numbers: CheckBox
 var _gold_popups: CheckBox
 var _tabs: TabContainer
+## Calls that put each control back in step with its saved setting when the
+## panel opens. The panel is built before Display loads the saved settings
+## (Audio autoloads first), so controls built from Display must refresh here.
+var _refreshers: Array[Callable] = []
 var _fps: OptionButton
 var _vsync: CheckBox
+var _post_quality: OptionButton
+var _map_atmosphere: CheckBox
 var _render_scale: HSlider
 var _shadows: OptionButton
+var _menu_background: OptionButton
 var _ui_scale: OptionButton
 ## Controls tab: every key binding by group, read-only (Edit Key Bindings
 ## opens ui/keybind_menu.gd to change them).
@@ -73,7 +80,7 @@ func _ready() -> void:
 	_dim.hide()
 	add_child(_dim)
 	_panel = PanelContainer.new()
-	var panel_box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10)
+	var panel_box := DarkRelay.window_style()
 	panel_box.bg_color = Color(DarkRelay.UI_BG, 0.98)
 	_panel.add_theme_stylebox_override("panel", panel_box)
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -94,8 +101,8 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "Settings"
-	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_override("font", DarkRelay.display_font())
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE)
 	box.add_child(title)
 
 	_tabs = TabContainer.new()
@@ -126,6 +133,16 @@ func _ready() -> void:
 	_antialiasing = _picker(video, "Antialiasing", Display.AA_NAMES, Display.antialiasing, Display.set_antialiasing)
 	_antialiasing.tooltip_text = NewContent.tag_feature("Smooths jagged edges on the map, Voyagers and effects.", "antialiasing")
 	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
+	_post_quality = _picker(video, "Post-Processing", Display.POST_NAMES, Display.post_quality, Display.set_post_quality)
+	_post_quality.tooltip_text = "Soft contact shadows (ambient occlusion) where Voyagers, walls and props meet the ground, and a clean dark outline round everything that stands up. Low uses faster shadows; Off turns both off for more frames on slower graphics cards. Each map's color grade stays on at every level."
+	_menu_background = _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
+	_menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
+	_map_atmosphere = CheckBox.new()
+	_map_atmosphere.text = "Map Atmosphere"
+	_map_atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
+	_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+	_map_atmosphere.toggled.connect(Display.set_map_atmosphere)
+	video.add_child(_map_atmosphere)
 	var scale_names := []
 	for value in Display.UI_SCALES:
 		scale_names.append("Auto (%d%%)" % roundi(Display.auto_ui_scale_factor() * 100.0) if value == Display.UI_SCALE_AUTO else "%d%%" % value)
@@ -174,6 +191,7 @@ func _ready() -> void:
 	frame_log.set_pressed_no_signal(FrameLog.active)
 	frame_log.toggled.connect(FrameLog.set_enabled)
 	video.add_child(frame_log)
+	_add_cursor_rows(video)
 
 	gameplay.add_child(_heading("Combat Text"))
 	_damage_numbers = CheckBox.new()
@@ -202,6 +220,7 @@ func _ready() -> void:
 		cb.tooltip_text = NewContent.tag_feature(row[2], "camera_" + key)
 		cb.button_pressed = Display.camera_option(key)
 		cb.toggled.connect(func(on: bool) -> void: Display.set_camera_option(key, on))
+		_refreshers.append(func() -> void: cb.set_pressed_no_signal(Display.camera_option(key)))
 		cam_grid.add_child(cb)
 		_camera_boxes[key] = cb
 	var place_row := HBoxContainer.new()
@@ -219,6 +238,29 @@ func _ready() -> void:
 	_portrait_place.tooltip_text = NewContent.tag_feature("Where the ally portraits sit: in a row above the minimap, or in a column on the left or right edge of the screen.", "camera_portrait_place")
 	_portrait_place.item_selected.connect(func(i: int) -> void: Display.set_portrait_place(Display.PORTRAIT_PLACES[i]))
 	place_row.add_child(_portrait_place)
+	_refreshers.append(func() -> void: _portrait_place.select(maxi(Display.PORTRAIT_PLACES.find(Display.portrait_place), 0)))
+	var pan_speed := _slider_row(gameplay, "Edge Pan Speed", Display.EDGE_PAN_MIN, Display.EDGE_PAN_MAX, 0.1, Display.edge_pan_speed,
+		func(v: float) -> String: return "%d%%" % roundi(v * 100.0), func(v: float) -> void: Display.set_edge_pan_speed(v),
+		NewContent.tag_feature("How fast the unlocked camera pans at the screen edge and with the arrow keys.", "edge_pan_speed"))
+	_refreshers.append(func() -> void: pan_speed.value = Display.edge_pan_speed)
+
+	# Minimap (ui/hud.gd places it, ui/minimap.gd draws it).
+	gameplay.add_child(_heading("Minimap"))
+	var map_size := _slider_row(gameplay, "Minimap Size", Display.MINIMAP_SCALE_MIN, Display.MINIMAP_SCALE_MAX, 5, Display.minimap_scale,
+		func(v: float) -> String: return "%d%%" % roundi(v), func(v: float) -> void: Display.set_minimap_scale(roundi(v)),
+		NewContent.tag_feature("How big the minimap is. It never grows past the item bar.", "minimap_size"))
+	_refreshers.append(func() -> void: map_size.value = Display.minimap_scale)
+	var side := _picker(gameplay, "Minimap Side", Display.MINIMAP_SIDE_NAMES, maxi(Display.MINIMAP_SIDES.find(Display.minimap_side), 0),
+		func(i: int) -> void: Display.set_minimap_side(Display.MINIMAP_SIDES[i]))
+	side.tooltip_text = NewContent.tag_feature("Which bottom corner the minimap sits in.", "minimap_side")
+	_refreshers.append(func() -> void: side.select(maxi(Display.MINIMAP_SIDES.find(Display.minimap_side), 0)))
+	var faces := CheckBox.new()
+	faces.text = "Voyager Portraits On The Minimap"
+	faces.tooltip_text = NewContent.tag_feature("Show each Voyager on the minimap as their portrait in a team-colored ring, instead of a dot with their first letter.", "minimap_portraits")
+	faces.set_pressed_no_signal(Display.minimap_portraits)
+	faces.toggled.connect(Display.set_minimap_portraits)
+	_refreshers.append(func() -> void: faces.set_pressed_no_signal(Display.minimap_portraits))
+	gameplay.add_child(faces)
 
 
 	# Same label column, full-width sliders and percent readouts as the
@@ -248,6 +290,22 @@ func _ready() -> void:
 	_mute.button_pressed = Audio.muted
 	_mute.toggled.connect(func(on): Audio.set_muted(on))
 	audio.add_child(_mute)
+
+	# Casting modes per ability key (core/cast_aim.gd).
+	controls.add_child(_heading("Casting"))
+	for k in Display.CAST_KEYS:
+		var pick := _picker(controls, "Ability %s" % k, Display.CAST_MODE_NAMES, Display.cast_mode(k),
+			func(i: int) -> void: Display.set_cast_mode(k, i))
+		_refreshers.append(func() -> void: pick.select(Display.cast_mode(k)))
+		pick.tooltip_text = NewContent.tag_feature("Quick Cast: casts the moment the key goes down, at the cursor.\nQuick Cast With Indicator: shows the ability's shape at the cursor while the key is held; casts when you let go.\nNormal Cast: shows the shape; left-click to cast (the minimap works too), right-click, Esc or the key again to cancel.", "cast_modes")
+	var am := CheckBox.new()
+	am.text = "Attack-Move On Key Press"
+	am.tooltip_text = NewContent.tag_feature("The attack-move key acts at the cursor at once, without a left-click after it.", "attack_move_on_press")
+	am.set_pressed_no_signal(Display.attack_move_on_press)
+	am.toggled.connect(Display.set_attack_move_on_press)
+	_refreshers.append(func() -> void: am.set_pressed_no_signal(Display.attack_move_on_press))
+	controls.add_child(am)
+	controls.add_child(_heading("Key Bindings"))
 
 	var keys := Button.new()
 	keys.text = "Edit Key Bindings"
@@ -308,6 +366,43 @@ func _page(tab_name: String) -> VBoxContainer:
 	return page
 
 
+## Settings > Video > Custom Cursor and Cursor Size (core/game_cursor.gd).
+## They refresh themselves whenever the panel shows, since GameCursor may load
+## after this panel is built.
+func _add_cursor_rows(video: VBoxContainer) -> void:
+	var on := CheckBox.new()
+	on.text = "Custom Cursor"
+	on.tooltip_text = NewContent.tag_feature("The game's own cursors: a blade on enemies, a shield on allies, a reticle while aiming.\nTurn off to use your system's cursor.", "custom_cursor")
+	on.set_pressed_no_signal(GameCursor.enabled)
+	on.toggled.connect(GameCursor.set_enabled)
+	video.add_child(on)
+	var row := _labeled_row(video, "Cursor Size")
+	var s := HSlider.new()
+	s.min_value = GameCursor.SCALE_MIN
+	s.max_value = GameCursor.SCALE_MAX
+	s.step = 5
+	s.value = GameCursor.scale_pct
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.tooltip_text = NewContent.tag_feature("How big the custom cursor is. 100% is 32 px at 1080p and 64 px at 4K.", "custom_cursor")
+	row.add_child(s)
+	var readout := Label.new()
+	readout.custom_minimum_size.x = 48
+	readout.text = "%d%%" % GameCursor.scale_pct
+	row.add_child(readout)
+	s.value_changed.connect(func(v: float) -> void:
+		readout.text = "%d%%" % roundi(v)
+		GameCursor.set_scale_pct(roundi(v)))
+	var sync := func() -> void:
+		on.set_pressed_no_signal(GameCursor.enabled)
+		s.set_value_no_signal(GameCursor.scale_pct)
+		readout.text = "%d%%" % GameCursor.scale_pct
+		s.editable = GameCursor.enabled
+	on.toggled.connect(func(_on: bool) -> void: sync.call())
+	sync.call()
+	on.visibility_changed.connect(sync)
+
+
 func _labeled_row(parent: VBoxContainer, title: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
@@ -331,11 +426,34 @@ func _picker(parent: VBoxContainer, title: String, names: Array, index: int, sel
 	return pick
 
 
+## A labeled slider with a readout (`fmt` turns the value into its text).
+func _slider_row(parent: VBoxContainer, title: String, lo: float, hi: float, step: float, value: float,
+		fmt: Callable, changed: Callable, tip := "") -> HSlider:
+	var row := _labeled_row(parent, title)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.tooltip_text = tip
+	row.add_child(s)
+	var readout := Label.new()
+	readout.custom_minimum_size.x = 48
+	readout.text = fmt.call(value)
+	row.add_child(readout)
+	s.value_changed.connect(func(v: float) -> void:
+		changed.call(v)
+		readout.text = fmt.call(v))
+	return s
+
+
 func _heading(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", Color(DarkRelay.UI_LINE, 0.8))
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	return l
 
 
@@ -494,6 +612,11 @@ func set_open(open: bool) -> void:
 		_vsync.set_pressed_no_signal(Display.vsync)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_shadows.select(Display.shadow_quality)
+		_menu_background.select(Display.menu_background)
+		_post_quality.select(Display.post_quality)
+		_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+		for refresh in _refreshers:
+			refresh.call()
 		_refresh_auto_scale_label()
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:

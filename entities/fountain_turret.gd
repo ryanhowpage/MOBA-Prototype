@@ -14,6 +14,18 @@ var _orb: MeshInstance3D
 var _spin := 0.0
 
 
+## Meters a team's spawn line stands beside the turret, on the side toward the
+## middle of the map, so nobody starts or respawns inside or hidden behind it.
+const SPAWN_CLEAR := 1.8
+
+
+## Where a Voyager stands on the pad around `fountain`, `along` meters down a
+## line that faces the middle of the map. The same shape for every team.
+static func spawn_offset(fountain: Vector3, along: float) -> Vector3:
+	var toward := Vector3(-fountain.x, 0.0, -fountain.z).normalized()
+	return toward * SPAWN_CLEAR + Vector3(-toward.z, 0.0, toward.x) * along
+
+
 func configure(t: int) -> void:
 	team = t
 	unit_name = "Fountain turret"
@@ -66,33 +78,10 @@ func _build_bar() -> void:
 
 func _build_visual() -> void:
 	# A slim pylon with a ring and a bright orb, in the team's color.
-	var col := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.18
-	cyl.bottom_radius = 0.42
-	cyl.height = 3.2
-	col.mesh = cyl
-	col.position.y = 1.6
-	var hull := DarkRelay.hull_mat()
-	DarkRelay.add_rim(hull, team_color, 0.06, 2.0)
-	col.material_override = hull
-	add_child(col)
-	var ring := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.55
-	t.outer_radius = 0.68
-	ring.mesh = t
-	ring.position.y = 3.0
-	ring.material_override = DarkRelay.glow_mat(team_color, 2.4)
-	add_child(ring)
-	_orb = MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.32
-	sph.height = 0.64
-	_orb.mesh = sph
-	_orb.position.y = 3.6
-	_orb.material_override = DarkRelay.glow_mat(team_color, 3.5)
-	add_child(_orb)
+	var model := StructureModels.fountain_turret(team_color)
+	add_child(model)
+	_orb = model.get_node("Orb")
+	StructureModels.finish(model, "fountain_turret", team_color)
 
 
 func _process(delta: float) -> void:

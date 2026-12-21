@@ -121,6 +121,10 @@ var _build_screen: MatchLoading
 
 
 func _boot() -> void:
+	# A world replaced or freed before this deferred call (a quick leave or a
+	# superseded load under load) has no tree to boot into.
+	if not is_inside_tree():
+		return
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
 	if not net.is_client() or (net.my_champ_id == 0 and not watching):
@@ -179,7 +183,8 @@ func _boot() -> void:
 	net.units_gone.connect(_on_gone)
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
-	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice}
+	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice,
+		&"chat": _on_chat}
 	net.effects_received.connect(_on_effects)
 	if combat_text != null:
 		var show_combat_text := func(data: PackedInt32Array) -> void:
@@ -191,6 +196,13 @@ func _boot() -> void:
 	net.notice_received.connect(_show_notice)
 	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
+	net.announce_received.connect(func(sender: String, text: String):
+		var me = Game.player
+		if me != null and is_instance_valid(me):
+			Pings.ensure().show_announce(me.team, sender, text))
+	net.stroke_received.connect(func(points: PackedVector2Array, sender: String):
+		Pings.ensure().show_remote_stroke(points, sender))
+	net.chat_received.connect(_on_chat)
 	net.match_over.connect(_on_match_over)
 
 	# Catch up on what arrived before this scene started. Our own champion
@@ -246,7 +258,8 @@ func _physics_process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# R restarts an offline match; online the server starts the next one.
-	if Game.game_over and Keybinds.pressed(event, "restart"):
+	# Not while typing (post-game chat): the R must reach the text box.
+	if Game.game_over and Keybinds.pressed(event, "restart") and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		get_viewport().set_input_as_handled()
 
 
@@ -737,6 +750,7 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	_apply_buffs(state.get("status_buffs", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
@@ -751,6 +765,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
+	_apply_reactor_effects(state.get("reactor_effects", {}))
 	var out: Array = state.get("eliminated", [])
 	if out.size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(out)
@@ -787,6 +802,44 @@ func _apply_reactor(rs: Dictionary) -> void:
 	if reactor is CaptureReactor:
 		reactor.visual_only = true
 		reactor.apply_state(rs)
+
+
+## The owner recalculates once after inventory and rank updates. Remote
+## puppets keep authoritative snapshot health, just like roster updates.
+func _apply_reactor_effects(rows: Dictionary) -> bool:
+	var owner_changed := false
+	for id in _units:
+		var c = _units[id]
+		if not c is Champion or (player != null and c.team != player.team):
+			continue
+		var row: Dictionary = rows.get(id, {})
+		var state := ReactorPage.state(c)
+		var stats: Dictionary = row.get("stats", {})
+		var changed: bool = state.get("stats", {}) != stats
+		if changed:
+			state.stats = stats.duplicate()
+		var timed: Dictionary = row.get("timed", {})
+		for key in ReactorPage.TIMED_KEYS:
+			if not timed.has(key):
+				if c.timed_stats.erase(key):
+					changed = true
+			elif c.timed_stats.get(key) != timed[key]:
+				# Aura refreshes often move only the deadline.
+				if c.timed_stats.get(key, {}).get("stats") != timed[key].stats:
+					changed = true
+				c.timed_stats[key] = timed[key].duplicate(true)
+		if not changed:
+			continue
+		if c == player:
+			owner_changed = true
+		else:
+			var health: float = c.hp
+			var maximum: float = c.max_hp
+			c.recalculate_stats()
+			c.max_hp = maximum
+			c.hp = health
+			c.inventory_changed.emit(c)
+	return owner_changed
 
 
 func _apply_breach_surges(state: Dictionary) -> void:
@@ -924,7 +977,7 @@ func _apply_motion_flags(u, flags: int, flags2: int) -> void:
 			if not flags & DedicatedServer.FLAG_RECALLING:
 				u.recall_left = -1.0
 			elif u.recall_left < 0.0:
-				u.recall_left = Champion.recall_time()
+				u.recall_left = u.recall_duration()
 
 
 ## Keeps _clock near the newest server tick and measures the tick rate.
@@ -1096,9 +1149,12 @@ func _apply_private(me: Dictionary) -> void:
 	if Game.vision is ClientVision and Game.is_team(c.team):
 		Game.vision.reveal_all_until[c.team] = float(me.get("sweep_until", 0.0))
 	_apply_breach_surges(me.get("breach_surges", {}))
+	c.module_ready_at = float(me.get("module_ready_at", 0.0))
+	restat = _apply_reactor_effects(me.get("reactor_effects", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	_apply_buffs(me.get("status_buffs", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
@@ -1356,6 +1412,13 @@ func _apply_roster(rows: Array) -> void:
 		if r.size() > 14:
 			c.player_name = str(r[14])
 		c.bond_badges = int(r[15]) if r.size() > 15 else 0
+		if r.size() > 16 and c.reactor_page != r[16]:
+			c.reactor_page = r[16].duplicate(true)
+			var old_hp: float = c.hp
+			var old_max: float = c.max_hp
+			c.recalculate_stats()
+			c.max_hp = old_max
+			c.hp = old_hp
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.
@@ -1776,9 +1839,32 @@ func _on_effects(effects: Array) -> void:
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline
 ## classes. Their logic runs on the server; here they only show where they are.
+## A chat line from the server (core/chat.gd) for the HUD's chat box.
+## Spectators have no chat box and the server sends them none.
+func _on_chat(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
+	if _hud != null:
+		_hud.chat_line(scope, team, sender, voyager, text)
+
+
 ## A teammate's ping from the server (core/pings.gd draws it).
-func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
-	Pings.ensure().show_remote(type, pos, sender, label)
+func _on_ping_received(type: int, pos: Vector3, sender: String, label: String, target_id := 0) -> void:
+	Pings.ensure().show_remote(type, pos, sender, label, target_id)
+
+
+var _buffed := {}
+
+## Lasting buff bits per Voyager (DedicatedServer._status_buff_state), kept on each
+## puppet as meta "sx" for its status looks (StatusFx).
+func _apply_buffs(rows: Dictionary) -> void:
+	for id in _buffed:
+		if not rows.has(id) and is_instance_valid(_units.get(id)):
+			_units[id].set_meta("sx", 0)
+	_buffed.clear()
+	for id in rows:
+		var u = _units.get(id)
+		if is_instance_valid(u):
+			u.set_meta("sx", int(rows[id]))
+			_buffed[id] = true
 
 
 var _brood_minions := {}
@@ -1792,6 +1878,7 @@ func _apply_broods(states: Dictionary) -> void:
 			m.druid_focus_until = 0.0
 			m.druid_focus_target = null
 			m.druid_claim_owner = null
+			m.druid_guard_until = 0.0
 	_brood_minions.clear()
 	for id in states:
 		var u = _units.get(id)
@@ -1807,6 +1894,13 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+			if row.size() > 6:
+				# Brood Shift's guard and the W/E variant, for the buff icons.
+				u.druid_guard_until = float(row[5])
+				var bits := int(row[6])
+				u.druid_iron_herd = bits & 1 != 0
+				u.druid_hornet_sting = bits & 2 != 0
+				u.druid_trample = bits & 4 != 0
 
 
 func _apply_sharkbite(swimmers: Dictionary) -> void:
@@ -1935,6 +2029,8 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
+	var marks = props.get("reactor_marks", [])
+	Game.reactor_minimap_marks = marks if marks is Array else []
 	_sync_repair_nodes(props.get("repair", []), props.get("repair_by_team", []))
 
 
@@ -2091,6 +2187,7 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	# The detached world can outlive its connection for several frames.
 	if is_instance_valid(net):
 		for connection in get_incoming_connections():

@@ -106,26 +106,27 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	# Two strands braided around each other, and four knots riding them.
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.035
+	cm.bottom_radius = 0.035
+	cm.height = 1.0
+	cm.radial_segments = 6
 	for i in 2:
 		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.035
-		cm.bottom_radius = 0.035
-		cm.height = 1.0
-		cm.radial_segments = 6
 		mi.mesh = cm
 		mi.material_override = DarkRelay.glow_mat(_col if i == 0 else _accent, 3.0)
 		mi.top_level = true
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_root.add_child(mi)
 		_strands.append(mi)
+	var sm := SphereMesh.new()
+	sm.radius = 0.09
+	sm.height = 0.18
+	var knot_mat := DarkRelay.glow_mat(Color.WHITE.lerp(_col, 0.4), 4.0)
 	for i in 4:
 		var k := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.09
-		sm.height = 0.18
 		k.mesh = sm
-		k.material_override = DarkRelay.glow_mat(Color.WHITE.lerp(_col, 0.4), 4.0)
+		k.material_override = knot_mat
 		k.top_level = true
 		_root.add_child(k)
 		_knots.append(k)

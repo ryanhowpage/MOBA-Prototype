@@ -21,13 +21,14 @@ var _voyagers: Array = []
 var _taken: Array = []
 var _current := -1
 var _hover := -1
-var _title := DarkRelay.label("", 22, VoyagerSelectLayout.TITLE)
+var _title := DarkRelay.label("", DarkRelay.FS_TITLE, VoyagerSelectLayout.TITLE)
 var _auto := Button.new()
 
 
 ## Builds the window for `voyagers`. `taken[i]` dims card i; `current` is the
 ## bot's pick now (-1 for Auto); `auto_name` names who Auto resolves to.
-func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_name: String) -> void:
+func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_name: String,
+		hint_text := "Click a Voyager to give it to this bot.") -> void:
 	_voyagers = voyagers
 	_taken = taken
 	_current = current
@@ -50,7 +51,8 @@ func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_na
 	sb.bg_color = VoyagerSelectLayout.BG
 	sb.border_color = VoyagerSelectLayout.BORDER
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(DarkRelay.R_PANEL)
+	sb.corner_detail = 1
 	sb.set_content_margin_all(18)
 	sb.shadow_color = Color(0, 0, 0, 0.5)
 	sb.shadow_size = 18
@@ -89,7 +91,7 @@ func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_na
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 10)
 	col.add_child(bar)
-	var hint := DarkRelay.label("Click a Voyager to give it to this bot.", 13, VoyagerSelectLayout.DIM)
+	var hint := DarkRelay.label(hint_text, DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(hint)
@@ -109,6 +111,8 @@ func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_na
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or is_queued_for_deletion():
+		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE):
 		get_viewport().set_input_as_handled()
 		_cancel()

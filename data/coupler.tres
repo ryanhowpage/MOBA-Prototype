@@ -176,7 +176,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.301961, 0.352941, 0.164706, 1)
+color_tint = Color(0.322, 0.353, 0.165, 1)
 display_name = "Coupler"
 title = "The Freight Link"
 champion_class = "Engage"

@@ -35,6 +35,17 @@ func _build() -> void:
 	humanoid({"hip": 1.0, "hip_w": 0.13, "leg_w": 0.15, "torso_w": 0.42, "torso_h": 0.62, "torso_d": 0.28, "head_r": 0.0, "arm_w": 0.12, "arm_len": 0.66})
 	stride = 0.4
 	arm_swing = 0.2
+	# Motion: a calm, tall glide with no bounce, the star held level; deep
+	# slow breaths, and at rest one long sigh as the star brightens and
+	# slows. Her shots push her back a touch; every spell lifts her tall and
+	# she holds it long.
+	motion_style({
+		"breath_rate": 1.8, "breath": 1.4, "sway_rate": 0.65, "sway": 1.1,
+		"fidget": "sigh", "fidget_every": 9.0, "fidget_len": 3.2,
+		"hip_roll": 0.35, "swagger": 0.9, "nod": -0.5,
+		"atk_lean": 0.1, "atk_twist": 0.3, "atk_recoil": 0.3, "atk_follow": 3.8,
+		"cast_snap": 1.6, "cast_accent": "rise", "cast_amp": 1.3,
+	})
 	var gold := DarkRelay.glow_mat(Color(1.0, 0.82, 0.4), 1.2)
 	# Gold trim at the joints and a long tabard front and back.
 	for leg in [leg_l, leg_r]:
@@ -129,9 +140,24 @@ func _pose(delta: float) -> void:
 				_star.scale = Vector3.ONE * (1.0 + 0.7 * push * w)
 				spin = 6.0
 				glow += 5.0 * w
+	# Her sigh at rest: the star swells and brightens on the breath.
+	var sigh := _flourish()
+	_star.scale *= 1.0 + 0.15 * sigh
+	glow += 1.5 * sigh
 	_star.rotation.z += delta * spin
 	_star_mat.emission_energy_multiplier = glow + sin(time * 1.3) * 0.3
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

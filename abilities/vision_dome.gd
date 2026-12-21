@@ -125,11 +125,12 @@ func _tick() -> void:
 ## out of `seen` (per team: instance id -> true) for every enemy team that
 ## has no sight source inside the same dome. `src` is Vision's per-team
 ## packed sight sources ({"pos": PackedVector2Array, ...}).
-static func hidden_discs(team: int) -> PackedVector3Array:
+static func hidden_discs(team: int, sources = null) -> PackedVector3Array:
 	var discs := PackedVector3Array()
 	if concealing.is_empty() or Game.vision == null or team < 0:
 		return discs
-	var sources: Array = Game.vision.sight_sources(team)
+	if sources == null:
+		sources = Game.vision.sight_sources(team)
 	for dome in concealing:
 		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
 			continue

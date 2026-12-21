@@ -29,7 +29,7 @@ const ROW_H_THREE := 44.0
 const MID := 40.0
 const ITEM := 24.0
 const COL_DIM := Color(0.72, 0.74, 0.8)
-const COL_GOLD := Color(1.0, 0.84, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 const COL_HP := Color(0.35, 0.85, 0.4)
 const COL_MANA := Color(0.35, 0.6, 1.0)
 
@@ -43,7 +43,12 @@ var _row_hits: Array = []
 var _item_hits: Array = []
 
 
+var _panel: StyleBoxFlat
+
+
 func _ready() -> void:
+	_panel = DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.55), 1, 10)
+	_panel.bg_color.a = 0.86
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# Item names show on hover (_get_tooltip needs some tooltip text set).
 	tooltip_text = " "
@@ -67,14 +72,23 @@ func _draw() -> void:
 	_row_hits.clear()
 	_item_hits.clear()
 	var teams: Array = Scoreboard.display_teams()
+	var gold := [0, 0, 0]
+	var kills := [0, 0, 0]
+	var towers := [0, 0, 0]
+	for u in Game.units:
+		if not is_instance_valid(u) or not Game.is_team(u.team):
+			continue
+		if u.is_champion:
+			gold[u.team] += Scoreboard.net_worth(u)
+			kills[u.team] += u.kills
+		elif u is Tower and u.alive and not u.is_recaptured:
+			towers[u.team] += 1
 	var font := get_theme_default_font()
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.55), 1, 10)
-	box.bg_color.a = 0.86
-	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	if teams.size() >= 3:
-		_draw_three(font, teams)
+		_draw_three(font, teams, gold, kills, towers)
 	elif teams.size() == 2:
-		_draw_two(font, teams)
+		_draw_two(font, teams, gold, kills, towers)
 
 
 # ------------------------------------------------------------ two teams
@@ -86,8 +100,7 @@ func _x(side: int, d: float, w: float) -> float:
 	return cx - MID / 2.0 - d - w if side == 0 else cx + MID / 2.0 + d
 
 
-func _draw_two(font: Font, teams: Array) -> void:
-	var gold := [Scoreboard.team_gold(teams[0]), Scoreboard.team_gold(teams[1])]
+func _draw_two(font: Font, teams: Array, gold: Array, kills: Array, towers: Array) -> void:
 	var cx := size.x / 2.0
 	draw_line(Vector2(cx, 6), Vector2(cx, size.y - 6), Color(DarkRelay.UI_LINE, 0.25), 1.0)
 	draw_line(Vector2(10, HEADER_H), Vector2(size.x - 10, HEADER_H), Color(DarkRelay.UI_LINE, 0.25), 1.0)
@@ -98,14 +111,14 @@ func _draw_two(font: Font, teams: Array) -> void:
 		var far := HORIZONTAL_ALIGNMENT_LEFT if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 		# Header: kills next to the middle, then gold (and lead), towers, and
 		# the team name at the outer edge.
-		draw_string(font, Vector2(_x(side, 4, 56), 27), str(_team_kills(t)), al, 56, 24, col.lightened(0.25))
-		var lead: int = gold[side] - gold[1 - side]
-		var gold_text := Scoreboard.fmt_gold(gold[side]) + ("  +" + Scoreboard.fmt_gold(lead) if lead > 0 else "")
+		draw_string(font, Vector2(_x(side, 4, 56), 27), str(kills[t]), al, 56, 24, col.lightened(0.25))
+		var lead: int = gold[t] - gold[teams[1 - side]]
+		var gold_text := Scoreboard.fmt_gold(gold[t]) + ("  +" + Scoreboard.fmt_gold(lead) if lead > 0 else "")
 		_coin(Vector2(_x(side, 72, 12) + 6, 18))
 		draw_string(font, Vector2(_x(side, 90, 130), 23), gold_text, al, 130, 15,
 			COL_GOLD if lead <= 0 else COL_GOLD.lightened(0.2))
 		_tower_glyph(Vector2(_x(side, 236, 12) + 6, 18), col)
-		draw_string(font, Vector2(_x(side, 254, 40), 23), str(_towers_left(t)), al, 40, 15, Color(1, 1, 1))
+		draw_string(font, Vector2(_x(side, 254, 40), 23), str(towers[t]), al, 40, 15, Color(1, 1, 1))
 		var name_text: String = Game.team_name(t) + ("  (out)" if Game.eliminated.has(t) else "")
 		draw_string(font, Vector2(_x(side, 310, 210), 23), name_text, far, 210, 16, col.lightened(0.3))
 		var y := HEADER_H + 4.0
@@ -155,7 +168,7 @@ func _draw_row_two(font: Font, c, side: int, y: float, col: Color) -> void:
 
 # ---------------------------------------------------------- three teams
 
-func _draw_three(font: Font, teams: Array) -> void:
+func _draw_three(font: Font, teams: Array, gold: Array, kills: Array, towers: Array) -> void:
 	var gap := 10.0
 	var bw := (size.x - gap * (teams.size() + 1)) / teams.size()
 	for i in teams.size():
@@ -165,7 +178,7 @@ func _draw_three(font: Font, teams: Array) -> void:
 		var out := Game.eliminated.has(t)
 		draw_rect(Rect2(x0, 6, bw, 24), Color(col, 0.14))
 		draw_string(font, Vector2(x0 + 8, 23), Game.team_name(t) + ("  (out)" if out else ""), HORIZONTAL_ALIGNMENT_LEFT, 120, 15, col.lightened(0.3))
-		var facts := "%d kills   %s   %d towers" % [_team_kills(t), Scoreboard.fmt_gold(Scoreboard.team_gold(t)), _towers_left(t)]
+		var facts := "%d kills   %s   %d towers" % [kills[t], Scoreboard.fmt_gold(gold[t]), towers[t]]
 		draw_string(font, Vector2(x0 + 120, 23), facts, HORIZONTAL_ALIGNMENT_RIGHT, bw - 128, 13, Color(1, 1, 1))
 		var y := 34.0
 		for c in order:
@@ -229,7 +242,7 @@ func _portrait(font: Font, c, r: Rect2, col: Color) -> void:
 	draw_string(font, Vector2(lv.position.x, lv.end.y - 2), str(c.level), HORIZONTAL_ALIGNMENT_CENTER, lv.size.x, 10, Color(1, 1, 1))
 
 
-## The two utility spells as small stacked squares; one darkens with its
+## The two utility spells as small stacked icons; one darkens with its
 ## cooldown once it has been seen used.
 func _spells(font: Font, c, at: Vector2) -> void:
 	if not ("spells" in c):
@@ -240,11 +253,15 @@ func _spells(font: Font, c, at: Vector2) -> void:
 			continue
 		var r := Rect2(at.x, at.y + i * 17.0, 16, 16)
 		draw_rect(r, DarkRelay.HULL.lerp(sp.color, 0.35))
+		var icon := AbilityIcons.spell(sp)
+		if icon != null:
+			draw_texture_rect(icon, r, false)
 		var left: float = c.spell_cooldown(i) if c.seen_spells.has(i) else 0.0
 		if left > 0.0:
 			draw_rect(r, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(r.position.x, r.position.y + 12), sp.short_name.left(1), HORIZONTAL_ALIGNMENT_CENTER, 16, 10,
-			sp.color.lightened(0.4) if left <= 0.0 else COL_DIM)
+		if icon == null:
+			draw_string(font, Vector2(r.position.x, r.position.y + 12), sp.short_name.left(1), HORIZONTAL_ALIGNMENT_CENTER, 16, 10,
+				sp.color.lightened(0.4) if left <= 0.0 else COL_DIM)
 		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
 
 
@@ -275,14 +292,6 @@ func _coin(at: Vector2) -> void:
 
 func _tower_glyph(at: Vector2, col: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(6, 6), at + Vector2(-6, 6)]), col.lightened(0.2))
-
-
-static func _team_kills(t: int) -> int:
-	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team == t:
-			n += u.kills
-	return n
 
 
 static func _towers_left(t: int) -> int:

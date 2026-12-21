@@ -24,6 +24,16 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 0.9, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.5, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.55})
+	# Motion: a patient sentry, still as stone behind the cannon, slow shallow
+	# breath, head kept level on the scope; now and then two small nods as she
+	# checks the sight. The cannon slams her back and she holds it there.
+	motion_style({
+		"breath_rate": 1.7, "breath": 0.7, "sway_rate": 0.7, "sway": 0.3,
+		"fidget": "nod", "fidget_every": 8.0, "fidget_len": 1.2,
+		"bounce": 0.2, "swagger": 0.5, "nod": -0.5, "crouch": 0.3,
+		"atk_recoil": 1.0, "atk_follow": 2.6,
+		"cast_snap": 1.8, "cast_accent": "recoil", "cast_amp": 0.8,
+	})
 	stride = 0.45
 	part(box(0.2, 0.035, 0.05), mat_core, Vector3(0, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.41, 0.04, 0.27), mat_team, Vector3(0, 0.28, 0), Vector3.ZERO, Vector3.ONE, torso)
@@ -40,6 +50,14 @@ func _build() -> void:
 	# Scope with a lens.
 	part(cyl(0.04, 0.04, 0.3, 8), mat_trim, Vector3(0, 0.12, 0.05), Vector3(90, 0, 0), Vector3.ONE, _gun)
 	part(cyl(0.035, 0.035, 0.02, 8), mat_core, Vector3(0, 0.12, 0.21), Vector3(90, 0, 0), Vector3.ONE, _gun)
+	# Muzzle brake, shoulder stock with a cheek rest, grip and magazine.
+	part(box(0.2, 0.15, 0.16), mat_trim, Vector3(0, 0, 1.84), Vector3.ZERO, Vector3.ONE, _gun)
+	for s in [-1.0, 1.0]:
+		part(box(0.02, 0.1, 0.1), mat_core, Vector3(0.105 * s, 0, 1.84), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.1, 0.2, 0.34), mat_hull, Vector3(0, -0.05, -0.6), Vector3(6, 0, 0), Vector3.ONE, _gun)
+	part(box(0.08, 0.05, 0.2), mat_trim, Vector3(0, 0.06, -0.55), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.06, 0.16, 0.07), mat_trim, Vector3(0, -0.16, -0.12), Vector3(-15, 0, 0), Vector3.ONE, _gun)
+	part(box(0.07, 0.18, 0.12), mat_hull, Vector3(0, -0.15, 0.2), Vector3(10, 0, 0), Vector3.ONE, _gun)
 	# Bipod near the muzzle.
 	_bipod = pivot(Vector3(0, -0.05, 1.3), _gun)
 	for s in [-1.0, 1.0]:
@@ -67,6 +85,13 @@ func _pose(_delta: float) -> void:
 	_gun.position = Vector3(-0.1, 0.55, 0.2 - attack_kick * 0.2)
 	_bipod.rotation.x = -move_blend * 1.2
 	_charge_mat.emission_energy_multiplier = 0.8 + windup_blend * 4.0 + attack_kick * 3.0
+	# Idle flourish (nod): each nod as she checks the sight ticks the charge
+	# line and dips the cannon a hair.
+	var fw := flourish()
+	if fw > 0.0:
+		var tick := maxf(0.0, sin(TAU * 2.0 * flourish_t())) * fw
+		_charge_mat.emission_energy_multiplier += 2.5 * tick
+		_gun.rotation.x += 0.05 * tick
 	_mine.position = Vector3(0.35, 0.04, 0.3)
 	_mine.rotation = Vector3.ZERO
 	_mine.scale = Vector3.ONE

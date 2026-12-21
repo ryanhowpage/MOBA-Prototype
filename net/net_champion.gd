@@ -21,6 +21,9 @@ extends Champion
 
 const MOVE_SEND_RATE := 10.0
 
+## Absolute server match time, restored even if the trigger cue was missed.
+var module_ready_at := 0.0
+
 ## Enemy waves in the local collision neighborhood that can see this Voyager.
 var collision_teams := 0
 
@@ -162,6 +165,8 @@ func _predict_windup(delta: float) -> void:
 				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
+				if projectile_speed <= 0.0:
+					AttackFx.swing(self, attack_target)
 				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
 		return
 	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \

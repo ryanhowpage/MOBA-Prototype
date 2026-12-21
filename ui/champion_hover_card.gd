@@ -13,7 +13,7 @@ extends PanelContainer
 const WIDTH := 280.0
 const PREVIEW_HEIGHT := 170.0
 const COL_DIM := Color(0.72, 0.74, 0.8)
-const COL_KEY_OFF := Color(0.45, 0.5, 0.6)
+const COL_KEY_OFF := DarkRelay.TEXT_3
 
 var preview: ChampionPreview
 ## How to step through the abilities, shown at the bottom of the card.

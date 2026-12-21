@@ -20,12 +20,16 @@ const TEAM_H := 30.0
 const FOOT_H := 22.0
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 const COL_DIM := Color(0.72, 0.74, 0.8)
 ## Column x positions: champion, level, K/D/A, CS, gold, spells, items.
 ## Level and CS are centered on their x, gold is right-aligned to GOLD_RIGHT.
 const COLS := [16.0, 270.0, 310.0, 410.0, 440.0, 536.0, 650.0]
 const GOLD_RIGHT := 512.0
+## Voyager portrait at the start of each row (AbilityIcons.portrait), and
+## where the name starts after it.
+const PORTRAIT := 30.0
+const NAME_X := 52.0
 ## A lead smaller than this reads as "Even".
 const EVEN_GOLD := 100
 
@@ -34,9 +38,18 @@ var champ = null
 
 ## Item boxes drawn this frame: [Rect2, ItemData, owner], for hover tooltips.
 var _item_boxes: Array = []
+## [Rect2, SpellData, champion] per utility spell icon drawn this frame (tooltips).
+var _spell_boxes: Array = []
+## [Rect2, ReactorPageOption, champion] per Reactor Module icon drawn this frame.
+var _module_boxes: Array = []
+
+
+var _panel: StyleBoxFlat
 
 
 func _ready() -> void:
+	_panel = DarkRelay.window_style()
+	_panel.bg_color.a = 0.94
 	# Passes clicks through, but takes hovers so items (yours and the
 	# enemy's) show what they do.
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -100,31 +113,38 @@ static func display_teams() -> Array:
 	return order.filter(func(t) -> bool: return Game.teams().has(t))
 
 
-func _teams() -> Array:
-	var out := [[], [], []]
+func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
+	var teams := [[], [], []]
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
-			out[u.team].append(u)
-	return out
+		if not is_instance_valid(u) or not Game.is_team(u.team):
+			continue
+		if u.is_champion:
+			teams[u.team].append(u)
+			gold[u.team] += net_worth(u)
+		elif u is Tower and u.alive:
+			towers[u.team] += 1
+	return teams
 
 
 func _height() -> float:
-	var t := _teams()
 	var rows := 0
-	for team in Game.teams():
-		rows += t[team].size()
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
+			rows += 1
 	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 
 func _draw() -> void:
 	_item_boxes.clear()
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 2, 14)
-	box.bg_color.a = 0.94
-	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	_spell_boxes.clear()
+	_module_boxes.clear()
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var teams := _teams()
+	var gold := [0, 0, 0]
+	var towers := [0, 0, 0]
+	var teams := _teams(gold, towers)
 	# Title, and the map in play top right.
-	draw_string(font, Vector2(16, 21), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
+	draw_string(DarkRelay.display_font(), Vector2(16, 22), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1))
 	draw_string(font, Vector2(0, 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
 	if is_instance_valid(Game.player):
 		var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")
@@ -138,9 +158,6 @@ func _draw() -> void:
 				else:
 					draw_string(font, Vector2(x, 21), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
 				x += 21.0
-	var gold := [0, 0, 0]
-	for t in Game.teams():
-		gold[t] = team_gold(t)
 	if Game.team_count > 2:
 		_draw_summary_three(font, TITLE_H, gold)
 	else:
@@ -156,7 +173,7 @@ func _draw() -> void:
 		draw_rect(Rect2(6, y + 2, size.x - 12, TEAM_H - 4), Color(col, 0.22))
 		var title := Game.team_name(t) + " team"
 		draw_string(font, Vector2(16, y + 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col.lightened(0.3))
-		var detail := "%d kills   %d towers left" % [kills, _towers_left(t)]
+		var detail := "%d kills   %d towers left" % [kills, towers[t]]
 		draw_string(font, Vector2(120, y + 21), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 		# The team's total, in the gold column so it lines up with the rows.
 		draw_string(font, Vector2(GOLD_RIGHT - 80, y + 21), fmt_gold(gold[t]), HORIZONTAL_ALIGNMENT_RIGHT, 80, 15, COL_GOLD)
@@ -247,14 +264,6 @@ func _draw_headers(font: Font, y: float) -> void:
 	draw_string(font, Vector2(COLS[6], base), "Items", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 
 
-func _towers_left(t: int) -> int:
-	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u is Tower and u.alive and u.team == t:
-			n += 1
-	return n
-
-
 static func respawn_label(team: int, seconds: float, unit := "") -> String:
 	if Game.is_eliminated(team):
 		return "Eliminated"
@@ -266,17 +275,21 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	if me:
 		draw_rect(Rect2(6, y, size.x - 12, ROW_H), Color(1, 1, 1, 0.07))
 	var base := y + 22
-	draw_circle(Vector2(COLS[0] + 8, y + ROW_H / 2.0), 7.0, col)
+	_draw_portrait(font, c, Rect2(COLS[0] - 4, y + 2, PORTRAIT, PORTRAIT), col)
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
-	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
-	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
-	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
-	if c.bond_badges:
-		sub_x = Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(sub_x, base - 5.0)) + 2
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:
 		sub_end = _draw_bounty(font, bounty, y) - 6.0
+	# A long name next to a bounty badge steps down a size so it never runs under the badge.
+	var name_size := 16
+	if NAME_X + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > sub_end:
+		name_size = 13
+	draw_string(font, Vector2(NAME_X, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color(1, 1, 1) if c.alive else COL_DIM)
+	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	var sub_x: float = NAME_X + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 10
+	if c.bond_badges:
+		sub_x = Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(sub_x, base - 5.0)) + 2
 	# Skip the class (or respawn timer) when the bounty badge leaves no room.
 	if sub_x + font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= sub_end:
 		draw_string(font, Vector2(sub_x, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
@@ -286,6 +299,21 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	draw_string(font, Vector2(GOLD_RIGHT - 80, base), fmt_gold(net_worth(c)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, COL_GOLD)
 	_draw_spells(font, c, Vector2(COLS[5], y + 5))
 	_draw_items(font, c, Vector2(COLS[6], y + 5))
+
+
+## The Voyager's portrait with a 3 px team edge on its left (design system:
+## team color only as an edge). Grayed while dead, with the respawn countdown
+## on it.
+func _draw_portrait(font: Font, c, r: Rect2, col: Color) -> void:
+	draw_rect(r, DarkRelay.HULL)
+	var tex: Texture2D = AbilityIcons.portrait(c.data) if c.data != null else null
+	if tex != null:
+		draw_texture_rect(tex, r, false, Color(1, 1, 1) if c.alive else Color(0.35, 0.35, 0.4))
+	draw_rect(r, Color(DarkRelay.UI_LINE, 0.35), false, 1.0)
+	draw_rect(Rect2(r.position, Vector2(3, r.size.y)), col)
+	if not c.alive and c.respawn_left > 0.0 and not Game.is_eliminated(c.team):
+		draw_string(font, Vector2(r.position.x, r.get_center().y + 6), str(int(ceilf(c.respawn_left))),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color(1, 1, 1))
 
 
 ## A gold badge at the right end of the champion column: the kill streak
@@ -304,21 +332,36 @@ func _draw_bounty(font: Font, bounty: int, y: float) -> float:
 	return r.position.x
 
 
-## The champion's two utility spells. A spell's cooldown shows once it has
-## been used (your own always), as with abilities under the health bar.
+## The champion's two utility spells as their icons. A spell's cooldown shows
+## (dimmed icon and a countdown) once it has been used (your own always), as
+## with abilities under the health bar. Hovering an icon names the spell.
 func _draw_spells(font: Font, c, at: Vector2) -> void:
-	var w := 52.0
+	var side := ROW_H - 10.0
 	for i in c.spells.size():
 		var sp: SpellData = c.spells[i]
-		var r := Rect2(at.x + i * (w + 4), at.y, w, ROW_H - 10)
-		draw_rect(r, DarkRelay.HULL.lerp(sp.color, 0.15))
+		var r := Rect2(at.x + i * (side + 4), at.y, side, side)
+		_spell_boxes.append([r, sp, c])
+		draw_rect(r, DarkRelay.INSET)
+		var icon := AbilityIcons.spell(sp)
+		if icon != null:
+			draw_texture_rect(icon, r.grow(-1.0), false)
+		else:
+			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name.substr(0, 3), HORIZONTAL_ALIGNMENT_CENTER, side, 11, sp.color.lightened(0.3))
 		var left: float = c.spell_cooldown(i) if (c == champ or c.seen_spells.has(i)) else 0.0
 		if left > 0.0:
-			draw_rect(r, Color(0, 0, 0, 0.55))
-			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, w, 13, COL_DIM)
-		else:
-			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name, HORIZONTAL_ALIGNMENT_CENTER, w, 11, sp.color.lightened(0.3))
-		draw_rect(r, Color(sp.color, 0.6), false, 1.0)
+			draw_rect(r, Color(0, 0, 0, 0.6))
+			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, side, 13, DarkRelay.SIGNAL)
+		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
+	# The Reactor Module after the spells; hover for the whole page.
+	var page = c.get("reactor_page")
+	if page is Dictionary and not page.is_empty():
+		var m := ReactorPage.rules().find(String(page.get("module", "")))
+		if m != null and m.is_module():
+			var r := Rect2(at.x + c.spells.size() * (side + 4) + 4, at.y, side, side)
+			_module_boxes.append([r, m, c])
+			draw_rect(r, DarkRelay.INSET)
+			draw_texture_rect(AbilityIcons.reactor(m), r.grow(-1.0), false)
+			draw_rect(r, Color(ReactorPanel.option_color(m), 0.7), false, 1.0)
 
 
 ## One small box per item slot (six, then the ward slot) with a short name.
@@ -356,7 +399,40 @@ func _get_tooltip(at_position: Vector2) -> String:
 			if _is_enemy(b[2]):
 				owner += ", enemy"
 			return NewContent.tag_item(TooltipFormat.item_text(it, owner), it)
+	for b in _spell_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			var sp: SpellData = b[1]
+			var i: int = b[2].spells.find(sp)
+			var seen: bool = b[2] == champ or b[2].seen_spells.has(i)
+			var left: float = b[2].spell_cooldown(i) if seen else 0.0
+			var state := ("Ready in %d s" % int(ceilf(left))) if left > 0.0 else ("Ready" if seen else "Not seen yet")
+			return "%s  (%s)\n%s" % [sp.display_name, b[2].unit_name, state]
+	for b in _module_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			return reactor_text(b[2].reactor_page, b[2].unit_name)
 	return ""
+
+
+## A Reactor page for a tooltip: the Module, then each tree's nodes with
+## points, then the Strain.
+static func reactor_text(page: Dictionary, who: String) -> String:
+	var r := ReactorPage.rules()
+	var m := r.find(String(page.get("module", "")))
+	var lines := ["Reactor  (%s)" % who]
+	if m != null:
+		lines.append("Module: %s. %s" % [m.display_name, m.description])
+	for t in ReactorPageRules.TREES:
+		var parts := PackedStringArray()
+		for o in r.options:
+			if o.is_node() and o.tree == t and int(page.get("nodes", {}).get(o.id, 0)) > 0:
+				var n := int(page.nodes[o.id])
+				parts.append(o.display_name + (" %d" % n if o.max_points > 1 else ""))
+		if not parts.is_empty():
+			lines.append("%s %d: %s" % [ReactorPanel.TREE_TITLES[t], ReactorPage.tree_points(page, t), ", ".join(parts)])
+	var s := r.find(String(page.get("strain", "")))
+	if s != null:
+		lines.append("Strain: %s. %s" % [s.display_name, s.description])
+	return "\n".join(lines)
 
 
 ## True when `c` is on another team than the local player's Voyager.
@@ -374,6 +450,10 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	for b in _item_boxes:
 		if NewContent.strip(for_text).begins_with((b[1] as ItemData).display_name + "  ("):
 			icon = (b[1] as ItemData).icon
+			break
+	for b in _spell_boxes:
+		if icon == null and for_text.begins_with((b[1] as SpellData).display_name + "  ("):
+			icon = AbilityIcons.spell(b[1])
 			break
 	return DarkRelay.tooltip(for_text, icon)
 

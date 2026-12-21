@@ -34,40 +34,38 @@ func configure_mooring(t: int, placer, seconds: float, sight: float, hits: float
 	bar_height_offset = 1.5
 
 
+## Lit Hull look (visuals/prop_look.gd): a trim mast on a weighted foot with
+## a painted amber buoy whose lamp band glows, a painted gimbal ring with two
+## lit pips turning round it, and Lagrange's team ring on the ground (enemies
+## always see it, so whose it is reads from light).
 func _build_visual() -> void:
-	# A short mast with a floating amber buoy and a slowly turning ring.
-	var mast := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.05
-	cyl.bottom_radius = 0.14
-	cyl.height = 0.7
-	mast.mesh = cyl
-	mast.position.y = 0.35
-	mast.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	add_child(mast)
-
-	var orb := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.22
-	sph.height = 0.36
-	orb.mesh = sph
+	var trim := PropLook.trim(PropLook.GEAR[1], 0.025)
+	PropLook.part(self, PropLook.cyl(0.2, 0.26, 0.12, 6), trim, Vector3(0, 0.06, 0)).set_meta("sharp", true)
+	PropLook.part(self, PropLook.cyl(0.05, 0.1, 0.7), trim, Vector3(0, 0.45, 0))
+	var orb := Node3D.new()
 	orb.position.y = 0.95
-	_orb_mat = DarkRelay.glow_mat(AMBER, 2.0)
-	orb.material_override = _orb_mat
 	add_child(orb)
+	PropLook.part(orb, PropLook.ball(0.2), PropLook.body(AMBER.darkened(0.25), 0.025)).scale = Vector3(1.0, 0.85, 1.0)
+	_orb_mat = PropLook.light(AMBER)
+	PropLook.part(orb, PropLook.cyl(0.215, 0.215, 0.07), _orb_mat, Vector3.ZERO, Vector3.ZERO, false)
+	PropLook.part(orb, PropLook.cyl(0.03, 0.06, 0.16), trim, Vector3(0, 0.22, 0))
 
 	_spin = Node3D.new()
 	_spin.position.y = 0.95
 	add_child(_spin)
-	var ring := MeshInstance3D.new()
+	var tilt := Node3D.new()
+	tilt.rotation.x = 1.2
+	_spin.add_child(tilt)
 	var tor := TorusMesh.new()
-	tor.inner_radius = 0.34
-	tor.outer_radius = 0.4
-	ring.mesh = tor
-	ring.rotation.x = 1.2
-	_ring_mat = DarkRelay.glow_mat(team_color.lerp(AMBER, 0.4), 1.6)
-	ring.material_override = _ring_mat
-	_spin.add_child(ring)
+	tor.inner_radius = 0.33
+	tor.outer_radius = 0.39
+	tor.rings = 40
+	tor.ring_segments = 8
+	PropLook.part(tilt, tor, PropLook.body(PropLook.GEAR[0], 0.02))
+	_ring_mat = PropLook.light(AMBER.lightened(0.2))
+	for k in 2:
+		PropLook.part(tilt, PropLook.ball(0.05, 12), _ring_mat, Vector3(0.36 if k == 0 else -0.36, 0, 0), Vector3.ZERO, false)
+	add_child(ArtDirection.team_ring(team, team_color, 0.36))
 
 	var p = Game.player
 	if p != null and is_instance_valid(p) and p.team == team:

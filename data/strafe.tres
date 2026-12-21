@@ -39,6 +39,7 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Pin Down"
 kind = "pin_down"
+ap_ratio = 0.3
 cooldown = 13
 cooldown_per_rank = -1
 mana_cost = 50
@@ -167,7 +168,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.72, 0.31, 0.11, 1)
+color_tint = Color(0.720, 0.532, 0.110, 1)
 display_name = "Strafe"
 title = "The Double Tap"
 champion_class = "Marksman"

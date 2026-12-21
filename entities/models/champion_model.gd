@@ -19,6 +19,9 @@ const MODEL_DIR := "res://entities/models/"
 ## Signature tint from the champion data, and the team color for edges.
 var tint := Color.WHITE
 var team_color := Color.WHITE
+## The Voyager's data file name ("beepis"), set by create(); picks its
+## faction paint (ArtDirection). Empty for models made without data.
+var voyager_id := ""
 
 ## Animation inputs, set by update_state() every frame.
 var time := 0.0
@@ -59,6 +62,23 @@ const HELD_CAST_LEN := {"laser": 1.2, "long_jump": 1.5}
 ## a move from ability_anims. Listed so tests know every key is covered.
 var custom_casts: Array = []
 
+## How this Voyager carries its body: its own breathing, idle flourish,
+## walk, attack follow-through and cast rhythm (see MotionStyle). Set it in
+## _build() with motion_style(); null keeps the old shared motion.
+var motion: MotionStyle
+## For a model without humanoid() joints: the node the motion style moves
+## (a hover mast, a drone hull). Required for such a model: the model's own
+## root is moved by the champion, afterimages and tests, so the style never
+## touches it (no style plays without this).
+var motion_body: Node3D
+## Most the hips sink (m) for a style's walk bounce and crouch.
+const WALK_SINK := 0.006
+## What _motion() last wrote on each node it moved, and what the node held
+## before, so the next frame starts from the model script's own pose.
+var _motion_nodes: Array[Node3D] = []
+var _motion_base: Array[Transform3D] = []
+var _motion_written: Array[Transform3D] = []
+
 ## Death: on_death() starts it, on_revive() puts the body back. It plays for
 ## DEATH_TIME seconds (the champion stays drawn that long, then hides).
 ## `death_style` picks the fall (see _death_pose): "back", "forward",
@@ -74,11 +94,18 @@ var death_side := 1.0
 var _death_glow := {}
 
 ## Shared materials, made in setup() so every part of one model shares them.
-var mat_hull: StandardMaterial3D   ## Dark body with the glowing team edge.
-var mat_trim: StandardMaterial3D   ## Dark body without an edge (inner parts).
+var mat_hull: StandardMaterial3D   ## Faction-painted body with the ink outline.
+var mat_trim: StandardMaterial3D   ## Faction trim without an outline (inner parts).
 var mat_tint: StandardMaterial3D   ## Softly lit signature color.
 var mat_core: StandardMaterial3D   ## Bright core light (eyes, visors, cells).
 var mat_team: StandardMaterial3D   ## Team-colored glow strips.
+## The baked one-piece body that replaces the main parts, if this Voyager has
+## one (art/bodies/<id>.res); null otherwise.
+var blended: BlendedBody
+## The sculpted mesh (art/voyager_meshes/<id>.res, built in Blender) that
+## replaces every part, if this Voyager has one; null otherwise. It wins over
+## a blended body.
+var sculpted: SculptedBody
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -111,9 +138,6 @@ var foot_lift := 0.07
 ## 1 so they take heavy, unhurried steps instead of frantic little ones (the
 ## feet slip a touch, which reads better than a blur of legs).
 var step_scale := 1.0
-## Unused since steps follow the distance walked; kept so older model
-## scripts that still set it keep compiling.
-var step_rate := 11.0
 var arm_swing := 0.4
 var lean := 0.16
 ## Current walk phase, -1..1 scaled by stride_scale (set by pose_humanoid()).
@@ -144,6 +168,7 @@ static func create(data: ChampionData, team_col: Color) -> ChampionModel:
 		return null
 	var script: Script = load(path)
 	var m: ChampionModel = script.new()
+	m.voyager_id = id
 	m.setup(data.color_tint, team_col)
 	return m
 
@@ -151,14 +176,22 @@ static func create(data: ChampionData, team_col: Color) -> ChampionModel:
 func setup(champion_tint: Color, team_col: Color) -> void:
 	tint = champion_tint
 	team_color = team_col
-	mat_hull = DarkRelay.hull_mat(tint.darkened(0.72))
-	DarkRelay.add_rim(mat_hull, team_color, 0.045, 2.4)
-	mat_trim = DarkRelay.hull_mat(tint.darkened(0.55))
-	mat_tint = DarkRelay.glow_mat(tint, 1.0)
-	mat_core = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.7), 3.0)
-	mat_team = DarkRelay.glow_mat(team_color, 2.6)
+	# Lit Hull (ArtDirection): faction paint with a dark ink outline; team
+	# color stays only in the glowing team strips (and the ground ring the
+	# Champion adds), and body glow is kept low so abilities read first.
+	mat_hull = ArtDirection.paint_mat(ArtDirection.paint(voyager_id, tint), ArtDirection.surface(voyager_id))
+	ArtDirection.add_ink(mat_hull)
+	mat_trim = ArtDirection.trim_mat(ArtDirection.trim(voyager_id))
+	mat_tint = DarkRelay.glow_mat(tint, ArtDirection.TINT_ENERGY)
+	mat_core = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.7), ArtDirection.CORE_ENERGY)
+	mat_team = DarkRelay.glow_mat(team_color, ArtDirection.TEAM_ENERGY)
+	var shared := [mat_hull, mat_trim, mat_tint, mat_core, mat_team]
 	_build()
+	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
+	sculpted = SculptedBody.attach(self, voyager_id)
+	if sculpted == null:
+		blended = BlendedBody.attach(self, voyager_id, mat_hull)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -223,6 +256,9 @@ func idle_weight() -> float:
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
+	if sculpted != null:
+		sculpted.unbend()
+	_motion_undo()
 	# Smooth pose amplitude online, but advance the feet only by measured travel.
 	if dying or is_stunned:
 		reset_gait()
@@ -237,7 +273,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 			gait_phase = fmod(gait_phase + PI * speed * delta / step_length(), TAU)
 	winding_up = is_winding and not dying
 	windup_blend = move_toward(windup_blend, 1.0 if is_winding else 0.0, delta * (8.0 if is_winding else 5.0))
-	attack_kick = move_toward(attack_kick, 0.0, delta * 4.0)
+	attack_kick = move_toward(attack_kick, 0.0, delta * (motion.atk_follow if motion != null else 4.0))
 	cast_pulse = move_toward(cast_pulse, 0.0, delta / cast_len)
 	stunned = is_stunned and not dying
 	if dying:
@@ -250,15 +286,23 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		torso.rotation.x += 0.08
 	if not dying and cast_pulse > 0.0 and ability_anims.has(cast_key):
 		_ability_pose(str(ability_anims[cast_key]))
+	if not dying:
+		_motion()
 	if dying:
 		death_t = minf(1.0, death_t + delta / DEATH_TIME)
 		_death_pose(death_t)
 		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
 	fit_robe()
+	if blended != null:
+		blended.sync()
+	if sculpted != null:
+		sculpted.sync()
 
 
 func reset_gait() -> void:
+	if sculpted != null:
+		sculpted.unbend()
 	gait_speed = 0.0
 	move_blend = 0.0
 	stride_scale = 0.0
@@ -308,11 +352,17 @@ func on_revive() -> void:
 	windup_blend = 0.0
 	stunned = false
 	death_t = 0.0
+	_motion_undo()
+	_motion_nodes.clear()
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO
 	scale = Vector3.ONE
 	_death_glow.clear()
 	_pose(0.0)
+	if blended != null:
+		blended.sync()
+	if sculpted != null:
+		sculpted.sync()
 
 
 # ------------------------------------------------------------ for subclasses
@@ -387,6 +437,48 @@ static func prism(w: float, h: float, d: float) -> PrismMesh:
 	return m
 
 
+## Body sizes from the last humanoid() call, for livery().
+var _hum := {}
+
+
+## Two-tone livery over a humanoid() body, in the Voyager's second paint
+## (ArtDirection.OWN) unless `mat` is given: `parts` lists any of "chest"
+## (a plate on the chest), "back", "shoulders" (pads), "bands" (forearm
+## cuffs), "thighs" and "shins" (guards). Lets a flat single-color body read
+## in two tones without a hand-built part list.
+func livery(parts: PackedStringArray, mat: Material = null) -> void:
+	if _hum.is_empty():
+		return
+	if mat == null:
+		mat = paint2()
+	var h: float = _hum.hip
+	var tw: float = _hum.torso_w
+	var th: float = _hum.torso_h
+	var td: float = _hum.torso_d
+	var aw: float = _hum.arm_w
+	var al: float = _hum.arm_len
+	var lw: float = _hum.leg_w
+	var mid := 0.16 + th * 0.5
+	if "chest" in parts:
+		part(box(tw * 0.78, th * 0.46, 0.05), mat, Vector3(0, mid + th * 0.18, td * 0.5 + 0.015), Vector3(-4, 0, 0), Vector3.ONE, torso)
+	if "back" in parts:
+		part(box(tw * 0.7, th * 0.6, 0.05), mat, Vector3(0, mid + th * 0.08, -td * 0.5 - 0.015), Vector3.ZERO, Vector3.ONE, torso)
+	for arm in [arm_l, arm_r]:
+		if arm == null:
+			continue
+		if "shoulders" in parts:
+			part(box(aw * 1.7, 0.07, aw * 1.6), mat, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3.ONE, arm)
+		if "bands" in parts:
+			part(box(aw * 1.2, al * 0.16, aw * 1.2), mat, Vector3(0, -al * 0.76, 0), Vector3.ZERO, Vector3.ONE, arm)
+	for leg in [leg_l, leg_r]:
+		if leg == null:
+			continue
+		if "thighs" in parts:
+			part(box(lw * 1.12, h * 0.2, lw * 0.5), mat, Vector3(0, -h * 0.24, lw * 0.38), Vector3.ZERO, Vector3.ONE, leg)
+		if "shins" in parts:
+			part(box(lw * 1.05, h * 0.26, lw * 0.5), mat, Vector3(0, -h * 0.7, lw * 0.38), Vector3.ZERO, Vector3.ONE, leg)
+
+
 ## Builds a two-legged body with hips, legs, torso, head and arms, sized by
 ## `o` (all optional): hip, hip_w, leg_w, torso_w, torso_h, torso_d, head_r
 ## (0 for no head), arm_w, arm_len. Returns nothing; use the joint fields.
@@ -401,6 +493,7 @@ func humanoid(o := {}) -> void:
 	var arm_w: float = o.get("arm_w", 0.11)
 	var arm_len: float = o.get("arm_len", 0.62)
 	var h := hip_height
+	_hum = {"hip": h, "leg_w": leg_w, "torso_w": torso_w, "torso_h": torso_h, "torso_d": torso_d, "head_r": head_r, "arm_w": arm_w, "arm_len": arm_len}
 	hips = pivot(Vector3(0, h, 0))
 	for side in [-1.0, 1.0]:
 		var leg := pivot(Vector3(hip_w * side, 0, 0), hips)
@@ -436,26 +529,33 @@ func humanoid(o := {}) -> void:
 func pose_humanoid() -> void:
 	step = gait_wave()
 	var still := idle_weight()
-	var breath := sin(time * 2.2) * still
+	var br_rate := 2.2 if motion == null else motion.breath_rate
+	var br := 1.0 if motion == null else motion.breath
+	var sw_rate := 1.1 if motion == null else motion.sway_rate
+	var sw := 1.0 if motion == null else motion.sway
+	var twist := 1.0 if motion == null else motion.swagger
+	var breath := sin(time * br_rate) * still * br
 	var l := leg_pose(0.0)
 	var r := leg_pose(PI)
 	# Feet stay on the ground: the hips ride over the planted foot, lowest
 	# with the legs spread and highest as a leg passes under the body.
-	hips.position.y = gait_hip() + breath * 0.012
+	# A deep breather swells the chest more, but the hips bob no more than
+	# the old breath (a sculpted knee would bend to keep the boots down).
+	hips.position.y = gait_hip() + breath / maxf(br, 1.0) * 0.012
 	# Weight shifts over the planted foot.
 	hips.position.x = cos(gait_phase) * 0.02 * minf(stride_scale, 1.0)
 	hips.position.z = 0.0
-	hips.rotation = Vector3(0.0, step * 0.06, 0.0)
+	hips.rotation = Vector3(0.0, step * 0.06 * twist, 0.0)
 	head.rotation = Vector3.ZERO
 	leg_l.rotation = Vector3(l.x, 0.0, 0.0)
 	leg_r.rotation = Vector3(r.x, 0.0, 0.0)
 	leg_l.position.y = l.y * foot_lift
 	leg_r.position.y = r.y * foot_lift
-	var sway := sin(time * 1.1) * still
+	var sway := sin(time * sw_rate) * still * sw
 	arm_l.rotation = Vector3(-step * arm_swing + breath * 0.03, 0, 0.06 + breath * 0.02)
 	arm_r.rotation = Vector3(step * arm_swing + breath * 0.03, 0, -0.06 - breath * 0.02)
 	# Shoulders turn against the hips; a slow idle weight shift when still.
-	torso.rotation = Vector3(move_blend * lean - attack_kick * 0.06 + breath * 0.015, -step * 0.14, sway * 0.02)
+	torso.rotation = Vector3(move_blend * lean - attack_kick * 0.06 + breath * 0.015, -step * 0.14 * twist, sway * 0.02)
 
 
 ## Keeps the legs inside `robe` (if set): the cloth leans with the thighs
@@ -470,6 +570,24 @@ func fit_robe() -> void:
 	var splay := absf(leg_l.rotation.z) + absf(leg_r.rotation.z)
 	robe.rotation.x += fwd * 0.85
 	robe.scale = Vector3(1.0 + splay * 0.7, 1.0, 1.0 + spread * 1.0)
+
+
+## A painted body material in this Voyager's surface pattern with the ink
+## outline: `c`, or its second paint (ArtDirection.OWN) by default. For the
+## two-tone parts of a Voyager with its own palette.
+func paint2(c := Color(0, 0, 0, 0)) -> StandardMaterial3D:
+	if c.a == 0.0:
+		c = ArtDirection.paint2(voyager_id, tint)
+	var m := ArtDirection.paint_mat(c, ArtDirection.surface(voyager_id))
+	ArtDirection.add_ink(m)
+	return m
+
+
+## Matte (unlit-glow-free) accent paint, for color marks that used to glow.
+func accent_mat(c := Color(0, 0, 0, 0)) -> StandardMaterial3D:
+	if c.a == 0.0:
+		c = ArtDirection.accent(voyager_id)
+	return ArtDirection.trim_mat(c)
 
 
 ## Glowing, see-through material for glass domes and helmets.
@@ -496,7 +614,7 @@ func cast_t() -> float:
 
 ## How much an ability move holds the body: in fast, out as the pulse fades.
 func cast_env() -> float:
-	return ease01(cast_pulse * 2.5)
+	return ease01(cast_pulse * (2.5 if motion == null else motion.cast_snap))
 
 
 ## Plays move `spec` ("name" or "name:l" / "name:r" for the arm) over the
@@ -699,10 +817,313 @@ func _body_move(move: String, t: float, w: float) -> void:
 			rotation.z = 0.15 * w * sin(t * TAU * 2.0)
 
 
+## Turns `arm` so the way its hand points (-Y) runs at `target`, a point in
+## the arm's parent's space, blended in by `w`. Keeps a hand on a held
+## weapon that the pose moves around.
+func reach_for(arm: Node3D, target: Vector3, w := 1.0) -> void:
+	if arm == null or w <= 0.0:
+		return
+	var d := target - arm.position
+	if d.length() < 0.001:
+		return
+	var aim := Quaternion(Vector3.DOWN, d.normalized())
+	if w < 1.0:
+		# Blend along the shortest arc; Euler angles can wrap past PI.
+		aim = Quaternion.from_euler(arm.rotation).slerp(aim, w)
+	arm.rotation = aim.get_euler()
+
+
+## The point on a held gun's underside (gun-local y = `y`, z between `z0`
+## and `z1`) that sits closest to one straight arm's length from `shoulder`,
+## in the gun's parent's space: where a hand on a stiff arm can grab it.
+static func grip_on(gun: Node3D, shoulder: Vector3, length: float, y: float, z0: float, z1: float) -> Vector3:
+	var best := gun.transform * Vector3(0, y, z0)
+	var miss := INF
+	for i in 17:
+		var p := gun.transform * Vector3(0, y, lerpf(z0, z1, i / 16.0))
+		var m := absf((p - shoulder).length() - length)
+		if m < miss:
+			miss = m
+			best = p
+	return best
+
+
 ## Blends arm `arm` toward rotation `to` by `w` (0 keeps the model's pose).
 func _arm(arm: Node3D, to: Vector3, w: float) -> void:
 	if arm != null:
 		arm.rotation = arm.rotation.lerp(to, clampf(w, 0.0, 1.0))
+
+
+# ---------------------------------------------------------- motion style
+
+## Gives this model its own way of moving (see MotionStyle for the fields).
+## Call it in _build().
+func motion_style(o: Dictionary) -> void:
+	motion = MotionStyle.from(o)
+
+
+## 0..1 weight of this Voyager's idle flourish right now (0 while moving,
+## winding up, attacking or casting, and with no style), for a model's own
+## prop or arm touch tied to the flourish in _pose().
+func flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+
+
+## 0..1 progress through the current idle flourish (0 with no style).
+func flourish_t() -> float:
+	return 0.0 if motion == null else motion.fidget_t(time)
+
+
+## Puts every node _motion() moved last frame back where the model script
+## left it, unless the script has set it again since.
+func _motion_undo() -> void:
+	for i in _motion_nodes.size():
+		var n := _motion_nodes[i]
+		if is_instance_valid(n) and n.transform.is_equal_approx(_motion_written[i]):
+			n.transform = _motion_base[i]
+	_motion_nodes.clear()
+
+
+## Plays the motion style over the pose the model script set this frame:
+## walk character, idle flourish, the body behind the attack and the cast
+## beat. Moves the hips, torso, head and legs of a humanoid() body (never
+## the arms, which models pose themselves to hold their props), or
+## `motion_body` for any other body.
+func _motion() -> void:
+	if motion == null:
+		return
+	var nodes: Array[Node3D] = []
+	if hips != null:
+		nodes = [hips, torso, leg_l, leg_r]
+		if head != null:
+			nodes.append(head)
+	elif motion_body != null:
+		nodes = [motion_body]
+	else:
+		return
+	_motion_nodes = nodes
+	_motion_base.resize(nodes.size())
+	_motion_written.resize(nodes.size())
+	for i in nodes.size():
+		_motion_base[i] = nodes[i].transform
+	var s := motion
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	# Flourishes only while standing calm: no walking, wind-up, attack or cast.
+	var fe := flourish()
+	var ft := s.fidget_t(time)
+	var sc := minf(stride_scale, 1.0)
+	# Peaks just after each footfall (the feet land at sin(gait_phase) = +-1).
+	var strike := pow(absf(sin(gait_phase - 0.3)), 6.0) * sc
+	var roll := sin(gait_phase) * sc
+	var kick := attack_kick
+	var wind := windup_blend * (1.0 - kick)
+	var t := cast_t()
+	var e := sin(PI * clampf(t / 0.4, 0.0, 1.0)) * s.cast_amp if cast_pulse > 0.0 else 0.0
+	if hips != null:
+		_motion_rig(s, fe, ft, sc, strike, roll, wind, kick, t, e)
+	else:
+		_motion_whole(nodes[0], s, fe, ft, strike, roll, wind, kick, t, e)
+	for i in nodes.size():
+		_motion_written[i] = nodes[i].transform
+
+
+func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float, roll: float, wind: float, kick: float, t: float, e: float) -> void:
+	# Walk: heel-strike dip, hip roll (the legs kept plumb), waddle, nod, crouch.
+	# The hips may only sink a few millimeters while walking (a sculpted knee
+	# can't fold fast enough between steps to keep the boot above the floor),
+	# so weight and crouch show in the torso: it drops onto each footfall and
+	# hunches forward.
+	hips.position.y -= minf(WALK_SINK * (s.bounce * strike + s.crouch * move_blend), WALK_SINK)
+	torso.rotation.x += s.bounce * 0.07 * strike
+	var r := s.hip_roll * 0.1 * roll
+	hips.rotation.z += r
+	leg_l.rotation.z -= r
+	leg_r.rotation.z -= r
+	torso.rotation.z += -s.hip_roll * 0.08 * roll + s.tilt * 0.12 * roll
+	torso.rotation.x += s.crouch * 0.2 * move_blend
+	if head != null:
+		head.rotation.x += s.nod * (0.07 * strike + 0.15 * move_blend)
+	# Attack: lean in, coil and whip through, recoil.
+	torso.rotation.x += s.atk_lean * (0.12 * wind + 0.14 * kick) - s.atk_recoil * 0.12 * kick
+	torso.rotation.y += s.atk_twist * (-0.3 * wind + 0.4 * kick)
+	hips.position.z -= s.atk_recoil * 0.05 * kick
+	# Cast beat.
+	match s.cast_accent:
+		"dip":
+			hips.position.y -= 0.05 * e
+			torso.rotation.x += 0.08 * e
+		"rise":
+			hips.position.y += 0.03 * e
+			torso.rotation.x -= 0.1 * e
+			if head != null:
+				head.rotation.x -= 0.12 * e
+		"brace":
+			hips.position.y -= 0.04 * e
+			leg_l.rotation.z += 0.12 * e
+			leg_r.rotation.z -= 0.12 * e
+		"hop":
+			var hop := sin(PI * clampf(t / 0.3, 0.0, 1.0)) * s.cast_amp
+			hips.position.y += 0.07 * hop
+			leg_l.rotation.x -= 0.15 * hop
+			leg_r.rotation.x -= 0.15 * hop
+		"snap":
+			var e2 := sin(PI * clampf(t / 0.2, 0.0, 1.0)) * s.cast_amp
+			torso.rotation.x += 0.12 * e2
+			if head != null:
+				head.rotation.x += 0.22 * e2
+		"lean":
+			torso.rotation.x += 0.18 * e
+			hips.position.z += 0.04 * e
+		"recoil":
+			hips.position.z -= 0.06 * e
+			torso.rotation.x -= 0.14 * e
+			if head != null:
+				head.rotation.x -= 0.1 * e
+		"twist":
+			torso.rotation.y += 0.32 * sin(TAU * clampf(t / 0.5, 0.0, 1.0)) * s.cast_amp
+			hips.rotation.y -= 0.1 * sin(TAU * clampf(t / 0.5, 0.0, 1.0)) * s.cast_amp
+		"sway":
+			torso.rotation.z += 0.14 * e
+			hips.position.x += 0.03 * e
+	if fe <= 0.0:
+		return
+	# Idle flourish. `fa` holds full strength through the middle of it.
+	var fa := ease01(fe * 2.0)
+	match s.fidget:
+		"look":
+			if head != null:
+				head.rotation.y += 0.55 * sin(TAU * ft) * fa
+		"scan":
+			torso.rotation.y -= 0.15 * cos(PI * ft) * fa
+			if head != null:
+				head.rotation.y -= 0.4 * cos(PI * ft) * fa
+		"tilt":
+			if head != null:
+				head.rotation.z += 0.28 * fa
+				head.rotation.y += 0.1 * fa
+		"nod":
+			if head != null:
+				head.rotation.x += 0.18 * maxf(0.0, sin(TAU * 2.0 * ft)) * fa
+		"shift":
+			hips.position.x += 0.035 * fa
+			hips.rotation.z += 0.06 * fa
+			leg_l.rotation.z -= 0.06 * fa
+			leg_r.rotation.z -= 0.06 * fa
+			leg_r.rotation.x -= 0.08 * fa
+			hips.position.y -= 0.015 * fa
+			torso.rotation.z -= 0.09 * fa
+		"bounce":
+			hips.position.y -= 0.035 * absf(sin(TAU * 3.0 * ft)) * fa
+			torso.rotation.x += 0.04 * fa
+		"stretch":
+			if head != null:
+				head.rotation.x += 0.25 * sin(TAU * ft) * fa
+				head.rotation.z += 0.25 * cos(TAU * ft) * fa
+		"chest":
+			torso.rotation.x -= 0.14 * fa
+			hips.position.y += 0.01 * fa
+			if head != null:
+				head.rotation.x -= 0.1 * fa
+		"tap":
+			var tap := maxf(0.0, sin(TAU * 3.0 * ft)) * fa
+			leg_l.position.y += 0.045 * tap
+			leg_l.rotation.x -= 0.1 * tap
+		"rock":
+			hips.position.z += 0.03 * sin(TAU * 2.0 * ft) * fa
+			torso.rotation.x += 0.06 * sin(TAU * 2.0 * ft) * fa
+		"glance":
+			torso.rotation.y += 0.4 * fa
+			if head != null:
+				head.rotation.y += 0.7 * fa
+		"hunch":
+			torso.rotation.x += 0.25 * fa
+			hips.position.y -= 0.03 * fa
+			if head != null:
+				head.rotation.x -= 0.2 * fa
+		"sigh":
+			var up := sin(PI * clampf(ft / 0.6, 0.0, 1.0))
+			var down := sin(PI * clampf((ft - 0.55) / 0.45, 0.0, 1.0))
+			torso.rotation.x += (-0.1 * up + 0.08 * down) * fa
+			hips.position.y += (0.012 * up - 0.02 * down) * fa
+			if head != null:
+				head.rotation.x += 0.12 * down * fa
+		"twitch":
+			if head != null:
+				head.rotation.y += 0.15 * roundf(sin(TAU * 4.0 * ft) * 1.5) / 1.5 * fa
+				head.rotation.x += 0.08 * roundf(sin(TAU * 3.0 * ft + 1.0)) * fa
+		"settle":
+			hips.position.y -= 0.06 * fa
+			torso.rotation.x += 0.12 * fa
+			leg_l.rotation.z += 0.06 * fa
+			leg_r.rotation.z -= 0.06 * fa
+		"sway":
+			hips.position.x += 0.035 * sin(TAU * ft) * fa
+			torso.rotation.z -= 0.06 * sin(TAU * ft) * fa
+			if head != null:
+				head.rotation.z += 0.05 * sin(TAU * ft) * fa
+
+
+## The motion style on a body without humanoid joints: `n` bobs, leans,
+## rolls and twists for the walk, attack and cast, and plays the flourish.
+func _motion_whole(n: Node3D, s: MotionStyle, fe: float, ft: float, strike: float, roll: float, wind: float, kick: float, t: float, e: float) -> void:
+	var still := idle_weight()
+	n.position.y += 0.012 * s.breath * sin(time * s.breath_rate) * still
+	n.rotation.z += 0.02 * s.sway * sin(time * s.sway_rate) * still
+	n.position.y -= s.bounce * 0.04 * strike
+	n.rotation.z += (s.hip_roll + s.tilt) * 0.08 * roll
+	n.rotation.y += (s.swagger - 1.0) * 0.08 * gait_wave()
+	n.rotation.x += s.crouch * 0.12 * move_blend + s.nod * 0.05 * strike
+	n.rotation.x += s.atk_lean * (0.1 * wind + 0.12 * kick) - s.atk_recoil * 0.12 * kick
+	n.rotation.y += s.atk_twist * (-0.25 * wind + 0.35 * kick)
+	n.position.z -= s.atk_recoil * 0.05 * kick
+	match s.cast_accent:
+		"dip":
+			n.position.y -= 0.06 * e
+		"rise":
+			n.position.y += 0.08 * e
+		"brace":
+			n.scale *= Vector3(1.0 + 0.06 * e, 1.0 - 0.08 * e, 1.0 + 0.06 * e)
+		"hop":
+			n.position.y += 0.1 * sin(PI * clampf(t / 0.3, 0.0, 1.0)) * s.cast_amp
+		"snap":
+			n.rotation.x += 0.2 * sin(PI * clampf(t / 0.2, 0.0, 1.0)) * s.cast_amp
+		"lean":
+			n.rotation.x += 0.15 * e
+		"recoil":
+			n.rotation.x -= 0.15 * e
+			n.position.z -= 0.05 * e
+		"twist":
+			n.rotation.y += 0.4 * sin(TAU * clampf(t / 0.5, 0.0, 1.0)) * s.cast_amp
+		"sway":
+			n.rotation.z += 0.15 * e
+	if fe > 0.0:
+		_motion_body_fidget(n, s.fidget, ease01(fe * 2.0), ft)
+
+
+## A whole-body flourish (MotionStyle.BODY_FIDGETS) on node `n`.
+func _motion_body_fidget(n: Node3D, f: String, fa: float, ft: float) -> void:
+	match f:
+		"bob":
+			n.position.y += 0.06 * absf(sin(TAU * ft)) * fa
+		"spin":
+			n.rotation.y += 0.9 * sin(TAU * ft) * fa
+		"tilt":
+			n.rotation.z += 0.2 * fa
+		"wobble":
+			n.rotation.z += 0.12 * sin(TAU * 3.0 * ft) * fa
+			n.rotation.x += 0.08 * cos(TAU * 3.0 * ft) * fa
+		"dip":
+			n.position.y -= 0.08 * fa
+			n.rotation.x += 0.12 * fa
+		"scan":
+			n.rotation.y -= 0.6 * cos(PI * ft) * fa
+		"rock":
+			n.rotation.x += 0.12 * sin(TAU * 2.0 * ft) * fa
+		"pulse":
+			n.scale *= 1.0 + 0.08 * sin(TAU * 3.0 * ft) * fa
 
 
 # ------------------------------------------------------------------ death

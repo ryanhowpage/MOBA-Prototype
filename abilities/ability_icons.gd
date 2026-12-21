@@ -13,7 +13,9 @@ extends RefCounted
 const DIR := "res://art/abilities/"
 const PORTRAIT_DIR := "res://art/portraits/"
 const BROADCAST_DIR := "res://art/portraits_broadcast/"
+const SPLASH_DIR := "res://art/splash/"
 const RELIC_DIR := "res://art/relics/"
+const REACTOR_DIR := "res://art/reactor/"
 ## Side of the generated badges, in pixels.
 const BADGE := 48
 
@@ -75,6 +77,21 @@ static func broadcast_portrait(d: ChampionData) -> Texture2D:
 	return _cache[key]
 
 
+## Voyager `d`'s splash art (art/splash/<champion file>.jpg, 1024 x 576, the
+## Voyager lit from the knees up, made by tools/champion_portraits with
+## `-- splash`), for the loading screen cards; the broadcast headshot when
+## there is none.
+static func splash(d: ChampionData) -> Texture2D:
+	if d == null:
+		return null
+	var id := d.resource_path.get_file().get_basename()
+	var key := "splash:" + id
+	if not _cache.has(key):
+		var path := SPLASH_DIR + id + ".jpg"
+		_cache[key] = load(path) if id != "" and ResourceLoader.exists(path) else broadcast_portrait(d)
+	return _cache[key]
+
+
 ## Relic `r`'s icon (art/relics/<id>.png, drawn by tools/ability_icons/relics.py),
 ## or a diamond badge in its color for a relic that has no picture yet.
 static func relic(r: RelicData) -> Texture2D:
@@ -84,6 +101,18 @@ static func relic(r: RelicData) -> Texture2D:
 	if not _cache.has(key):
 		var path := RELIC_DIR + r.id + ".png"
 		_cache[key] = load(path) if r.id != "" and ResourceLoader.exists(path) else _badge(r.color, true)
+	return _cache[key]
+
+
+## Icon of a Reactor page option (core/reactor_page.gd): art/reactor/<id>.png,
+## else a badge in its tree's or class's color (a diamond for Modules).
+static func reactor(o: ReactorPageOption) -> Texture2D:
+	if o == null:
+		return null
+	var key := "reactor:" + o.id
+	if not _cache.has(key):
+		var path := REACTOR_DIR + o.id + ".png"
+		_cache[key] = load(path) if o.id != "" and ResourceLoader.exists(path) else _badge(ReactorPanel.option_color(o), o.is_module())
 	return _cache[key]
 
 
