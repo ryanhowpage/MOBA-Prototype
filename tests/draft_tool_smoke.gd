@@ -116,6 +116,25 @@ func _run() -> void:
 	_check(tool.planner.fill[6] == blue_pick, "with Fearless off it is free again")
 	tool.set_plan_series(5)
 	_check(tool._plan_games.size() == 5, "Bo5 has five games")
+	tool._plan_fearless_box.button_pressed = true
+	tool.set_plan_game(1)
+	_check(tool.planner.fill[6] == "", "enabling Fearless clears later repeats")
+	tool.plan_undo()
+	_check(tool.planner.fill[6] == "", "undo cannot bring back an illegal pick")
+	tool.planner.cursor = 6
+	tool.plan_place(ids[12])
+	tool.set_plan_game(0)
+	tool.planner.cursor = 6
+	tool.plan_place(ids[12])
+	_check(tool.planner.fill[6] == blue_pick, "an earlier edit respects Blue's later picks")
+	tool.planner.cursor = 0
+	tool.plan_place(ids[12])
+	_check(tool.planner.fill[0] == ids[12], "a later pick still permits an earlier ban")
+	tool.save_plan()
+	store.get_plan("Smoke Plan").games[1][6] = blue_pick
+	tool.load_plan("Smoke Plan")
+	tool.set_plan_game(1)
+	_check(tool.planner.fill[6] == "" and tool._plan_games[0][6] == blue_pick, "old saves retain only the earliest duplicate")
 	tool.set_plan_series(1)
 
 	# --- tier lists
@@ -138,6 +157,14 @@ func _run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(tool._unranked.get_child_count() == store.unranked(l).size(), "the Unranked panel lists it")
+	var tall := store.new_list("Long", true)
+	for i in 9:
+		store.add_row(tall.name)
+	store.place(tall.name, mover, 13)
+	var copy := store.import_code(store.share_code(tall.name))
+	_check(store.get_list(copy).rows == tall.rows, "sharing retains all 14 rows and their assignments")
+	store.delete_list(copy)
+	store.delete_list(tall.name)
 	var code := store.share_code(mine)
 	var imported := store.import_code(code)
 	_check(imported != "" and store.get_list(imported).rows == l.rows, "a share code makes an identical copy")
@@ -280,6 +307,11 @@ func _run() -> void:
 	var red_picks := tool.mock.picks_of(1)
 	var m := tool.draft_match()
 	_check(not m.is_empty() and m.map == MatchSetup.MAP_PRIME and m.size == 5 and DraftToolStore.id_of(m.lineups[0][0]) == blue_picks[0], "the match plays on Relay Prime as Blue's first pick")
+	tool.player_team = 1
+	tool._fill_play_as()
+	_check(tool._play_rows[tool._play_as.selected] == [1, tool.mock.picks_of(1)[0]], "Play As defaults to Red's first pick")
+	tool.player_team = -1
+	tool._fill_play_as()
 	var red_row := 7
 	var want: String = tool._play_rows[red_row][1]
 	m = tool.draft_match(red_row)
@@ -310,6 +342,11 @@ func _run() -> void:
 	_check(tool.mock.picks_of(2).size() == 3 and tool.draft_scores().size() == 3, "a 3v3v3 watch draft finishes with three scores")
 	var dm := tool.draft_match()
 	_check(dm.three and dm.map == MatchSetup.MAP_DELTA and dm.lineups.size() == 3 and dm.lineups.all(func(r): return r.size() == 3), "a 3v3v3 draft plays on The Delta")
+	tool.player_team = 2
+	tool._fill_play_as()
+	_check(tool._play_rows[tool._play_as.selected] == [2, tool.mock.picks_of(2)[0]], "Play As defaults to Green's first pick")
+	tool.player_team = -1
+	tool._fill_play_as()
 	_check(tool.play_draft(false) and load("res://data/match_setup.tres").mode == MatchSetup.Mode.THREE_TEAMS, "Play This Draft picks the 3v3v3 mode")
 	load("res://data/match_setup.tres").mode = MatchSetup.Mode.CLASSIC
 	Game.picked_champion = null

@@ -357,12 +357,15 @@ func _series_widgets(bar: Container, on_series: Callable, on_fearless: Callable)
 
 
 ## locks[team] = {id: game} for game `game` of `games` (fills per game):
-## every Voyager that team picked in an earlier game, when fearless.
-static func series_locks(board: DraftBoard, games: Array, game: int, fearless: bool) -> Array:
+## Mock games run in order. The planner can edit any game, so it reserves
+## picks from every other game, even ones later in the series.
+static func series_locks(board: DraftBoard, games: Array, game: int, fearless: bool, planning := false) -> Array:
 	var locks: Array = [{}, {}, {}]
 	if not fearless:
 		return locks
-	for g in mini(game, games.size()):
+	for g in games.size() if planning else mini(game, games.size()):
+		if g == game:
+			continue
 		var f: Array = games[g]
 		for i in mini(f.size(), board.steps.size()):
 			var s: Dictionary = board.steps[i]
@@ -404,6 +407,7 @@ func _build_planner() -> Array:
 	bar.add_child(swap)
 	var sw := _series_widgets(bar, set_plan_series, func(on: bool) -> void:
 		_plan_fearless = on
+		_plan_history.clear()
 		_apply_plan_locks())
 	_plan_series_pick = sw[0]
 	_plan_series_pick.name = "PlanSeries"
@@ -514,7 +518,23 @@ func set_plan_game(g: int) -> void:
 
 func _apply_plan_locks() -> void:
 	_sync_plan_game()
-	planner.locks = series_locks(planner, _plan_games, _plan_game, _plan_fearless and _plan_series > 1)
+	var fearless := _plan_fearless and _plan_series > 1
+	# Old saves and plans made before enabling Fearless can already have
+	# repeats. Keep each team's earliest pick and leave later slots open.
+	if fearless:
+		var removed := false
+		for g in range(1, _plan_games.size()):
+			var prior := series_locks(planner, _plan_games, g, true)
+			for i in planner.steps.size():
+				var step: Dictionary = planner.steps[i]
+				if not step.ban and prior[step.team].has(_plan_games[g][i]):
+					_plan_games[g][i] = ""
+					removed = true
+		if removed:
+			planner.fill = _plan_games[_plan_game].duplicate()
+			planner.cursor = planner.fill.find("")
+			set_status("Fearless cleared repeated picks from later games.")
+	planner.locks = series_locks(planner, _plan_games, _plan_game, fearless, true)
 	planner.refresh()
 
 
@@ -1454,16 +1474,18 @@ func _fill_play_as() -> void:
 	if not done:
 		return
 	var mine := maxi(0, player_team)
+	var first := -1
 	for t in DraftToolStore.format_teams(mock.format):
 		for id in mock.picks_of(t):
 			if not store.by_id.has(id):
 				continue
 			_play_rows.append([t, id])
 			_play_as.add_item("%s · %s" % [DraftBoard.TEAM_NAMES[t], store.by_id[id].display_name])
-			if t == mine and _play_as.selected < 0:
-				_play_as.select(_play_as.item_count - 1)
-	if _play_as.selected < 0 and _play_as.item_count > 0:
-		_play_as.select(0)
+			if t == mine and first < 0:
+				first = _play_rows.size() - 1
+	# OptionButton automatically selects the first item as it is added.
+	if first >= 0:
+		_play_as.select(first)
 
 
 ## The match a finished draft starts: {"lineups": [team][slot] ChampionData,
