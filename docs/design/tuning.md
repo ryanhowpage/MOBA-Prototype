@@ -14,6 +14,8 @@ The [Design Tools review sheet](../../tools/design_app/pages/review/index.html) 
 
 The [lane evaluator](../../tools/rl/README.md#evaluate-a-format-2-export) compares an exported policy against the rule bot and a copy of itself using Payload and Rivet on both sides. It runs separately from training and normal matches.
 
+The farming table pools last hits and elapsed minutes against the rule bot. Compare the overall rate with each Voyager's rate. The minion count at the time limit only includes games that lasted that long. If no game reached the limit, the ceiling is unavailable. The no-effect table separates failed last-hit and ability orders from deliberate waits for a predicted last hit.
+
 Use `eval.md` to compare the same Voyager across sides and opponents. Check the game count before interpreting the timed results. Games that end early appear in the terminal table only. The intervals describe how often the policy had a strict advantage across seeds. Ties do not count as leads, and fewer deaths are better. Use `eval.json` to inspect individual games and the policy hash.
 
 ## Tuning

@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-21","title":"New relic and Team Ordnance icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
+		{"date":"2026-12-21","title":"Patch 0.16 is live. DEV now tracks Patch 0.17. New relic and Team Ordnance icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
+			"Ballast: Second Haul now says that nearby enemies take the full damage of the attack. The damage is unchanged.",
 			"Systems: Voyagers no longer start or respawn inside or hidden behind the fountain turret.",
 			"Systems: The in-match Controls list no longer breaks words across lines, and punctuation keys show their mark (such as `) instead of a name like QuoteLeft.",
 			"Systems: The health bar no longer shows more health than your maximum, such as 708 / 707.",
@@ -9,7 +10,8 @@
 			"Systems: The Core's shield is a clean dome instead of a faceted one, and the Relay portal is a smooth swirl, in matches and behind the main menu.",
 			"Systems: The relic pick window is easier to read, with the icon and name above each relic's text, so text no longer runs into the frame.",
 			"Systems: Mode, relic and Reactor names in Voyager select are no longer cut off.",
-			"Systems: The loading screen of a two-team match no longer lists a Green Team."
+			"Systems: The loading screen of a two-team match no longer lists a Green Team.",
+			"Bot training: Lane self-play now times last hits and can use the selected ability to secure a minion. Evaluation reports track farming rates and unsuccessful orders."
 		]},
 		{"date":"2026-12-20","title":"The Reactor, a pre-match point page with three trees and 24 Modules; map atmosphere: dust, light shafts, ripples and ambient creatures on every map; new ability icons; new models for minions, jungle monsters, objectives and structures; painted minimap; Voyager portraits on the scoreboard; color grades and clean outlines; towers, gates and cores crumble into rubble; every Voyager recalls and dies its own way; new portraits and splash art for every Voyager; 3D Voyager select pedestal and a live 3D main menu; every Voyager moves its own way; sculpted walls, jungle blocks and brush; in-game text chat; smart pings and minimap drawing; custom in-game cursor; cast modes per ability; aim and attack-move through the minimap; minimap size, side and portraits; target Voyagers only; camera panning with the arrow keys and a middle-mouse drag; every ability's sound matches its new look; a redesigned Voyagers screen with splash art, the 3D pedestal, search, filters and a new kit page; a new Draft Tool with a pick/ban planner, tier lists and mock drafts against a Draft AI, with Bo3 and Bo5 fearless series; a League-style Practice Tool in the Practice Range; a new Relay Prime jungle with three routes per quadrant; a restyled Practice Range deck and training dummies; a redesigned Items And Builds screen; base teleport lands only on Signal Cell beacons; Relay Transit can target allied minions","notes":[
 			"Sweet Spot now boosts only basic attacks at the edge of attack range.",
