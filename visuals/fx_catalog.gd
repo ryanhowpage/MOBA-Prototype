@@ -455,11 +455,11 @@ const RECIPES := {
 	"null:R": ["FC2AFF", "A52AFF", "void", "vortex", "nova", ""],
 	"passive:null": ["D56AFF", "FFFFFF", "void", "", "burst", ""],
 
-	"rime:Q": ["8AF3FF", "FFFFFF", "frost", "", "burst", "wave"],
-	"rime:W": ["6AEAFF", "D0F4FF", "frost", "cracks", "sigil", ""],
-	"rime:E": ["B0DDFF", "FFFFFF", "frost", "hex", "nova", ""],
-	"rime:R": ["674AFF", "E0FAFF", "frost", "spokes", "pillar", ""],
-	"passive:rime": ["A0F4FF", "FFFFFF", "frost", "", "burst", ""],
+	"rime:Q": ["43E4F9", "CABEFF", "frost", "ice_lance", "crest", "spindle"],
+	"rime:W": ["86F5EB", "D6C4FF", "frost", "floe", "crest", ""],
+	"rime:E": ["B4A0FF", "86FFF4", "frost", "frost_shell", "crest", ""],
+	"rime:R": ["AC93FF", "C2FAFF", "frost", "whiteout", "crest", ""],
+	"passive:rime": ["76E7F2", "D1FBFF", "frost", "rimebud", "seal", ""],
 
 	"rivet:Q": ["E0D786", "BEFF8C", "steam", "", "ring", ""],
 	"rivet:W": ["D0C77D", "FFF7A0", "steam", "cracks", "burst", "spear"],

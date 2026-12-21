@@ -149,11 +149,12 @@ const MOTIFS := {
 const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "cracks": 5, "grid": 6,
 	"dots": 7, "petals": 8, "waves": 9, "reticle": 10, "vortex": 11, "chevrons": 12,
 	"escort": 13, "capstan": 14, "bulwark": 15, "anchor": 16, "fleet": 17,
-	"pilot_light": 18, "flare": 19, "plasma": 20, "jacket": 21, "meltdown": 22}
+	"pilot_light": 18, "flare": 19, "plasma": 20, "jacket": 21, "meltdown": 22,
+	"rimebud": 23, "ice_lance": 24, "floe": 25, "frost_shell": 26, "whiteout": 27}
 ## Cast flashes.
 const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown", "crest", "seal"]
 ## Projectile heads.
-const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity", "plasmoid"]
+const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity", "plasmoid", "spindle"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
 	"link", "cross", "chevron", "slash", "eye", "hand"]
@@ -3005,6 +3006,20 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 	var hot := DarkRelay.glow_mat(c, 2.2)
 	var core := DarkRelay.glow_mat(rec.accent.lerp(Color.WHITE, 0.3), 2.6)
 	match rec.shape:
+		"spindle":
+			# Three arched ice vanes meet at a long needle of light.
+			var ice := SphereMesh.new()
+			ice.radius = w * 0.09
+			ice.height = ice.radius * 2.0
+			ice.radial_segments = 10
+			ice.rings = 5
+			var needle := _mesh(head, ice, core, Vector3.ZERO, Vector3.ZERO)
+			needle.scale.z = 11.0
+			for i in 3:
+				var axis := Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 3.0)
+				var vane := _mesh(head, ice, hot, axis * w * 0.19 - Vector3.BACK * w * 0.16, Vector3.ZERO)
+				vane.scale.z = 7.5
+				vane.rotate(axis.cross(Vector3.BACK), 0.29)
 		"plasmoid":
 			# A compressed sun with two off-axis magnetic confinement loops.
 			var sun := SphereMesh.new()
