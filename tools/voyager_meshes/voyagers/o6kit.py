@@ -508,3 +508,24 @@ def fade(low, high, z0, z1, axis=2):
     """A per-vertex color going from hex `low` at z0 to `high` at z1."""
     a, b = srgb(low), srgb(high)
     return lambda co: tuple(a + (b - a) * vm.smoothstep(z0, z1, co[axis]))
+
+
+def shard(points, w=.006):
+    """A cut plate: the convex shape round `points`, its edges bevelled."""
+    bm = bmesh.new()
+    for p in points:
+        bm.verts.new(p)
+    r = bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.delete(bm, geom=list({v for v in r['geom_interior'] + r['geom_unused'] if isinstance(v, bmesh.types.BMVert)}), context='VERTS')
+    bmesh.ops.dissolve_limit(bm, angle_limit=.03, verts=bm.verts, edges=bm.edges)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bevel(bm, w) if w else bm
+
+
+def slate(outline, front, back, peak=None, shrink=.72):
+    """A faceted armor plate as points for shard(): an outline [(x, y)] at
+    z = back, a smaller copy at z = front, and an optional ridge peak."""
+    cx = sum(x for x, _ in outline) / len(outline)
+    cy = sum(y for _, y in outline) / len(outline)
+    pts = [(x, y, back) for x, y in outline] + [(cx + (x - cx) * shrink, cy + (y - cy) * shrink, front) for x, y in outline]
+    return pts + ([peak] if peak else [])

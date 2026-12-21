@@ -17,10 +17,10 @@ from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
 
 PAINTED = "rgb:FFFFFF+ink"
-STEEL = "rgb:8D979E+metal+ink"
+STEEL = "rgb:B4BEC4+ink"
 ORANGE = "rgb:E07B2C"
 CRACK = "var:_crack_mat"
-ROCK, ROCK_HI, FROST, FROST_LO, DEEP, CYAN = (k.srgb(c) for c in ("38455A", "5B6B82", "F3FBFF", "A9D3E6", "123A4C", "7FE3F5"))
+ROCK, ROCK_HI, FROST, FROST_LO, DEEP, CYAN = (k.srgb(c) for c in ("3A4860", "66789A", "EAF7FD", "8FC4DC", "123A4C", "7FE3F5"))
 
 _stone = k.cut_stone(7, 30, (.375, .335, .400), .15, .012)
 _knobs = [(k.cut_stone(11, 16, (.20, .17, .21), .14, .010), (.225, .140, -.150)), (k.cut_stone(23, 16, (.19, .165, .20), .14, .010), (-.215, -.130, -.120)),
@@ -35,7 +35,7 @@ def _wave(p):
 
 def _frost(p):
     """Where the frost lies: on top and along the side facing the wind."""
-    up = p[:, 1] * 3.2 + p[:, 2] * .55 + .42 * _wave(p) - .16
+    up = p[:, 1] * 3.2 + p[:, 2] * .55 + .60 * _wave(p) - .52
     return k.step(-.06, .10, up)
 
 
@@ -71,7 +71,7 @@ def _paint(p):
     return k.mix(c, np.tile(DEEP, (len(p), 1)), k.step(.004, -.03, g))
 
 
-def cluster(b, bone, at, spots, role=PAINTED, base="8CCFE6", tip="FFFFFF"):
+def cluster(b, bone, at, spots, role=PAINTED, base="3FA9CF", tip="E4F8FF"):
     """Crystals: (point, direction, length, radius) each."""
     for p, d, ln, r in spots:
         m = tr(*p) @ Vector(d).to_track_quat('Z', 'Y').to_matrix().to_4x4()
@@ -139,7 +139,7 @@ def tail(b):
         off = Vector((.08 * math.sin(i * 2.1), .07 * math.cos(i * 1.7), -.05))
         field = k.cut_stone(100 + i * 7, 13, (r * .86, r * .74, r * 1.12), .2, r * .05)
         b.add(k.sculpt(field, (0, 0, 0), yw, pt, r * 1.8), PAINTED, s, at=name, local=tr(*off) @ rot(y=i * 37.0),
-              color=k.fade("4A5B72" if i < 5 else "7FB4CC", "F3FBFF", -r * .35, r * .30, 1))
+              color=k.fade("4A5B72" if i < 5 else "7FB4CC", "DDF2FB", -r * .10, r * .55, 1))
         spots = []
         for j in range(4 if i < 6 else 3):
             a = j * 1.9 + i * 1.1
@@ -155,7 +155,7 @@ def shards(b):
         yw, pt = k.turn(14, 8, 72)
         cuff = k.cut_stone(200 + int(side), 14, (.098, .088, .092), .16, .007)
         b.add(k.sculpt(cuff, (0, 0, 0), yw, pt, .2), PAINTED, s, at=name, local=m @ tr(0, 0, -.070), color=k.fade("3E4C62", "EAF7FD", -.045, .045, 1))
-        b.add(k.crystal(.33, .066, 6, 0, .12), PAINTED, s, at=name, local=m @ tr(0, 0, -.070), color=k.fade("6CC5DE", "FFFFFF", .05, .28), flat=True)
+        b.add(k.crystal(.33, .066, 6, 0, .12), PAINTED, s, at=name, local=m @ tr(0, 0, -.070), color=k.fade("3FA9CF", "E4F8FF", .02, .28), flat=True)
         claws = []
         for a in (20, 140, 260):
             c, q = math.cos(math.radians(a)), math.sin(math.radians(a))
