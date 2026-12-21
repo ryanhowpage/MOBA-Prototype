@@ -140,16 +140,16 @@ VANE = (
     + light("M16 90H40Q50 90 48 82M80 84H102Q112 84 110 94")
 )
 
-# A forked blade around a silent gap; its signal is cut on both sides.
+# A dagger with an empty ring where its signal should be.
 HOLLOW = (
-    plate("M55 88H73V113H55Z", "ACC")
-    + edge("M58 96H70M58 104H70", INK, 3)
-    + plate("M40 82V38L52 14L57 40V64H71V40L76 14L88 38V82Z", STEEL)
-    + paint("M44 78V39L51 24L53 42V68H84V72H50V78Z", LIGHT)
-    + paint("M75 64V42L78 24L84 39V64Z", DARK)
-    + plate("M32 78H96L88 92H40Z", DARK)
-    + shine(disc(64, 45, 5))
-    + light("M28 26Q16 44 28 62M100 26Q112 44 100 62")
+    plate("M56 90H72V114H56Z", DARK)
+    + edge("M58 99H70M58 107H70", "ACC", 4)
+    + plate("M64 10L88 42L82 80H46L40 42Z", STEEL)
+    + paint("M64 16V77H49L44 43Z", LIGHT)
+    + plate(disc(64, 50, 15), INK)
+    + light(disc(64, 50, 13))
+    + plate("M34 77H94L88 91H40Z", "ACC")
+    + light("M30 30Q18 50 30 70M98 30Q110 50 98 70")
 )
 
 # A crescent moon cut from dark crystal, with a shard in its hollow.
@@ -401,17 +401,16 @@ SNARE = (
     + light("M68 18L58 40H70L60 66")
 )
 
-# An open forearm guard wound with a surge coil.
-BRACER = (
-    turn(24,
-         plate("M30 22H98L88 106H40Z", "ACC")
-         + paint("M36 28H54L56 100H45Z", WHITE)
-         + plate(disc(64, 22, 34, 11), INK)
-         + edge(disc(64, 22, 31, 8), STEEL, 5)
-         + strap("M37 48Q64 60 91 48M39 62Q64 74 89 62M41 76Q64 88 87 76", COPPER, 6)
-         + plate("M38 92Q64 104 90 92L87 110Q64 120 41 110Z", STEEL), .84, 0, 0)
-    + light("M22 34L34 46L22 54L34 68M108 62L98 72L110 82L100 96")
-)
+# A forearm guard, its fist closed and its plate charged.
+BRACER = turn(30,
+    plate("M38 14Q38 4 47 4H82Q91 4 91 14V36L82 46H48L38 36Z", STEEL)
+    + "".join(plate(f"M{x} 10Q{x} 1 {x + 7} 1T{x + 14} 10V24H{x}Z", LIGHT, 3) for x in (37, 51, 65, 79))
+    + plate("M42 26H70Q79 26 79 32T70 39H42Z", DARK)
+    + plate("M46 50H82L98 114H30Z", "ACC")
+    + edge("M49 58L38 102", WHITE, 4)
+    + plate("M42 44H86V55H42Z", COPPER)
+    + plate("M30 106H98L101 119H27Z", STEEL)
+    + plate("M70 58L48 82H61L56 102L80 75H66Z", "#ffffff"), .82, -1, 1)
 
 # An ice blade driven into the snow.
 SNOW = (
@@ -572,15 +571,13 @@ RUSTBLOOM = (
     + shine("M108 78L114 86L106 92L100 84ZM84 90L94 94L90 104L80 100ZM104 102L112 104L108 112L102 110ZM64 106L72 108L69 114L62 113Z", RUST)
 )
 
-# A high-collared mantle that opens like a flower and sheds static.
+# One open bloom with static at its heart.
 STATICBLOOM = (
-    plate("M34 44L64 34L94 44Q114 60 113 88L96 80L80 92L64 82L48 92L32 80L15 88Q14 60 34 44Z", "ACC")
-    + edge("M22 76Q24 58 40 49", WHITE, 4)
-    + edge("M46 56L42 78M82 56L86 78", INK, 3)
-    + "".join(f(plate("M62 58Q22 48 24 14Q54 18 62 58Z", STEEL) + paint("M56 48Q32 38 30 20Q48 26 56 48Z", LIGHT)) for f in (str, flip))
-    + plate("M64 14Q80 38 64 60Q48 38 64 14Z", "ACC")
-    + shine(disc(64, 60, 8)) + paint(disc(64, 60, 5), "#ffffff")
-    + light("M32 90L26 99L35 102L28 113M64 92L58 100L68 104L62 114M96 90L102 99L93 102L100 113")
+    f'<g transform="rotate(30 64 64)">{around(6, plate("M64 56Q42 34 64 14Q86 34 64 56Z", STEEL))}</g>'
+    + around(6, plate("M64 60Q32 38 64 13Q96 38 64 60Z", "ACC") + edge("M58 26Q50 36 55 45", WHITE, 3))
+    + plate(disc(64, 64, 22), DARK)
+    + shine("M70 44L50 67H62L57 85L79 60H66Z")
+    + paint("M68 50L55 65H66L61 78L74 62H63Z", "#ffffff")
 )
 
 # A core that breaks the chain around it.
@@ -677,15 +674,18 @@ LANTERN = (
     + glow("M24 46Q14 64 22 82M104 46Q114 64 106 82", BLUE, 5)
 )
 
-# A cape pulled flat by the wind.
+# A collared cape clasped at the neck, streaming to one side.
 SLIPSTREAM = (
-    plate("M72 18L106 26L113 46Q108 84 94 111Q82 98 70 107Q56 93 42 99Q34 83 15 84Q44 62 52 36Q58 20 72 18Z", "ACC")
-    + paint("M107 50Q102 82 93 102Q86 96 78 98Q92 76 96 50Z", STEEL)
-    + edge("M66 40Q58 66 40 82M80 44Q74 74 66 90", INK, 3.5)
-    + edge("M58 38Q50 58 36 72", "#ffffff", 4)
-    + plate("M70 14L108 22L115 44L92 40L64 38Z", DARK)
-    + plate(disc(92, 30, 6), COPPER, 3)
-    + glow("M14 28H42M18 46H34M14 106H34", BLUE, 5)
+    plate("M32 44H98Q104 66 92 88Q84 84 76 98Q64 92 52 106Q40 98 14 112Q34 90 32 66Z", "ACC")
+    + paint("M84 46H95Q100 66 90 82Q84 80 77 90Q88 68 84 46Z", STEEL)
+    + edge("M52 54Q54 80 34 100M68 56Q70 78 54 98M82 54Q84 72 76 90", INK, 3.5)
+    + edge("M40 58Q42 76 32 90", "#ffffff", 4)
+    + plate("M52 26Q30 26 20 48Q34 56 50 50L60 40ZM76 26Q98 26 108 48Q94 56 78 50L68 40Z", STEEL)
+    + edge("M28 42Q36 32 48 32M80 32Q92 32 99 41", WHITE, 4)
+    + plate("M46 17Q64 9 82 17L78 36Q64 50 50 36Z", DARK)
+    + plate("M52 19Q64 14 76 19Q72 28 64 28T52 19Z", INK, 2)
+    + plate(disc(64, 42, 9), COPPER)
+    + glow("M96 100H114M84 111H106", BLUE, 5)
 )
 
 # A drone lights up what is hidden below it.
