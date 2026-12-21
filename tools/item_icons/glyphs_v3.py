@@ -39,8 +39,20 @@ NOVA = (
     + light("M64 46V82M46 64H82")
 )
 
+# The raised heel exposes a bank of magnetic sole contacts.
+BOOTS = (
+    edge("M19 33H46M25 47H41M17 61H34", "ACC", 5)
+    + plate("M46 22L82 28L68 66L82 77L102 81L110 95L104 106L52 100L22 84L26 69Z", DARK)
+    + plate("M44 20L86 26L79 45L38 39Z", "ACC")
+    + edge("M47 25L80 30", LIGHT, 4)
+    + plate("M38 42L72 48L64 68L78 81L99 82L104 92L66 91L29 73Z", STEEL, 3)
+    + paint("M40 45L54 48L44 68L63 84L33 71Z", LIGHT)
+    + plate("M51 50L70 54L63 69L46 63Z", "ACC", 3)
+    + edge("M35 79L58 91M74 98H99", "ACC", 6)
+    + light("M33 80L40 84M48 88L55 92M79 98H86M94 98H100")
+)
+
 V3 = {
-    "arcguard_blade": BLADE,
-    "bulwark_plate": ARMOR,
-    "nova_lattice": NOVA,
+    "arcguard_blade": BLADE, "bulwark_plate": ARMOR,
+    "nova_lattice": NOVA, "swift_boots": BOOTS,
 }
