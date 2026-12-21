@@ -95,12 +95,22 @@ OVERTIME = (
     + edge("M46 96H82", YELLOW, 5)
 )
 
+# Telescoping pneumatic ram, punching through a spark burst.
+DRIVER = (
+    paint("M86 17L92 31L108 22L101 39L114 47L92 48L93 66L70 38L82 34Z", WHITE)
+    + edge("M52 22L62 34M103 65L111 73M30 49L44 35M78 100L96 81", YELLOW, 4)
+    + plate("M37 65L76 26L102 52L63 91Z", STEEL)
+    + paint("M50 65L79 36L85 42L56 71Z", LIGHT)
+    + paint("M60 75L89 46L96 53L67 82Z", DARK)
+    + plate("M63 34L73 24L104 55L94 65Z", IRON)
+    + light("M74 30L98 54")
+    + plate("M17 74L44 47L81 84L54 111L29 105L22 98Z", YELLOW)
+    + paint("M22 75L44 53L52 61L28 84Z", WHITE)
+    + paint("M31 86L39 78L57 96L70 83L75 88L54 106Z", IRON)
+    + edge("M41 60L68 87", INK, 6)
+)
+
 V3 = {
-    "keel_q": TOW,
-    "keel_w": BRACE,
-    "keel_e": DROP,
-    "keel_r": LAST,
-    "rivet_q": SLAM,
-    "rivet_w": CHECK,
-    "rivet_e": OVERTIME,
+    "keel_q": TOW, "keel_w": BRACE, "keel_e": DROP, "keel_r": LAST,
+    "rivet_q": SLAM, "rivet_w": CHECK, "rivet_e": OVERTIME, "rivet_r": DRIVER,
 }
