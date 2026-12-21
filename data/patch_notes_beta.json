@@ -31,6 +31,7 @@
 			"Leaving an online match during loading no longer causes script errors when the old match tries to start.",
 			"Voyager Select no longer leaves an unused label in memory each time you open it.",
 			"The Relay Prime minimap now shows the new jungle routes and walls.",
+			"Bots no longer skip a last hit because an allied minion is still walking toward its target.",
 			"Systems: Bots last-hit minions far more reliably: they time their attacks against incoming minion and tower damage, switch away from minions that will die first, hold their attack for an upcoming last hit, and set up last hits under their own towers.",
 			"Online match results now record when items enter each player's inventory, gold earned by minute and whether a person controlled the Voyager.",
 			"Systems: Every in-game announcement now uses Title Case: the kill feed, shutdowns, objective and structure callouts, center-screen notices, smart pings, bond banners, chat system lines and the respawn, pause and surrender banners.",
