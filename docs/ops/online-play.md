@@ -4,6 +4,8 @@ _Hosting, joining, the dedicated server, lobbies and online-only rules. Moved ou
 
 ## Online play
 
+The December 21 evening promotion put Patch 0.17 on main with protocol 134. DEV moved to protocol 135 for Patch 0.18. Use the same channel for the client and dedicated server. Stowaway, Torque and Klaxon remain on DEV.
+
 Matches can also run on a dedicated server that friends join. The server runs
 the whole simulation; each game only draws what the server says its team can
 see, and sends orders. Empty seats are bots, and a bot takes over from anyone
