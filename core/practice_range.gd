@@ -25,6 +25,8 @@ const FREE_GOLD := 99999
 ## Settings that outlive a reload (Voyager swap, restart).
 static var no_cooldowns := false
 static var infinite_mana := false
+## Keep the regular H-key preference through range reloads and Reset Everything.
+static var _saved_last_hit_helper = null
 ## Every dummy (not just the fighter) fires Training Bolt at you in range.
 static var dummies_cast := false
 static var free_items := false
@@ -51,6 +53,7 @@ var panel = null
 
 
 func _ready() -> void:
+	Game.use_recommended_reactor_page()
 	Game.reset()
 	LeavePrompt.preload_menu()
 	if Game.picked_champion == null:
@@ -86,6 +89,9 @@ func _start_match() -> void:
 	player.player_name = PlayerProfile.player_name()
 	player.relic_loadout = Relics.default_loadout(player.data.champion_class)
 	give_spells(player, Game.picked_spells)
+	ReactorPage.assign(player, {} if self is Tutorial else Game.picked_reactor_page)
+	player.hp = player.max_hp
+	player.mana = player.max_mana
 	Game.player = player
 	meter.tracked = player
 
@@ -130,6 +136,8 @@ func _prepare_targets() -> void:
 
 
 func _prepare_session(hud: Hud) -> void:
+	if _saved_last_hit_helper == null:
+		_saved_last_hit_helper = Game.last_hit_helper
 	_restore_dummies(hud)
 	last_pick = Game.picked_champion
 	# Put back what the last reload carried.
@@ -233,6 +241,9 @@ func _to_main_menu() -> bool:
 	if not super._to_main_menu():
 		return false
 	_clear_visit()
+	if _saved_last_hit_helper != null:
+		Game.last_hit_helper = _saved_last_hit_helper
+		_saved_last_hit_helper = null
 	return true
 
 
@@ -555,6 +566,7 @@ func load_build(build_name: String) -> bool:
 
 ## Start a clean session with the current Voyager.
 func reset_everything() -> void:
+	Game.last_hit_helper = false
 	_clear_visit()
 	_reload_match()
 
@@ -708,6 +720,8 @@ func _restore_dummies(hud: Hud) -> void:
 
 
 func _clear_dummy_visit() -> void:
+	PracticePanel.place_kind = TrainingDummy.Kind.FIGHTER
+	PracticePanel.place_team = Game.TEAM_RED
 	carried_dummies = []
 	_has_dummy_layout = false
 	dummy_defaults = DUMMY_BASE.duplicate()

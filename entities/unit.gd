@@ -893,6 +893,9 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if has_meta("riveted_multiplier") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "riveted"):
 		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
+	if not _taking_redirect:
+		amount *= ReactorPage.damage_dealt_mult(src, self, amount, kind, pending_source is AbilityData)
+	amount *= ReactorPage.damage_taken_mult(self, src, amount, kind)
 	if _guard_active():
 		var moved := amount * guard_share
 		amount -= moved
@@ -1015,7 +1018,7 @@ func _on_lethal(_killer) -> bool:
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
 func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
 	if mult < 1.0:
 		var cut_amount := amount * mult
@@ -1047,7 +1050,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
 	if amount <= 0.0 or not alive:
 		return 0.0
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
 	var room := maxf(0.0, cap - shield)
 	if room <= 0.0:
@@ -1275,6 +1278,7 @@ func apply_knockup(duration: float) -> bool:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
+	duration *= ReactorPage.displacement_mult(self)
 	var was_copying := coupler_copying
 	coupler_copying = true
 	apply_stun(duration)
@@ -1441,7 +1445,7 @@ func current_move_speed() -> float:
 	if not proximity_slows.is_empty() and redline_time <= 0.0 and cc_immune_time <= 0.0 and not in_stasis():
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
-	var s := move_speed * (1.0 - slow)
+	var s := (move_speed + (ReactorPage.move_speed_bonus(self) if is_champion and not puppet else 0.0)) * (1.0 - slow)
 	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
 		s *= 1.3
 	if haste_time > 0.0:
@@ -1554,6 +1558,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 	wrench_stun = 0.0
 	wrench_source = null
 	hawser_landing.clear()
+	if hostile:
+		dest = global_position.lerp(dest, ReactorPage.displacement_mult(self))
 	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true

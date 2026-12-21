@@ -16,8 +16,8 @@ const STEP := 4.0
 const LEAD := 12.0
 
 
-func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
-	super.start_drafted_match(per_team, picks, spells, map)
+func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "", pages: Array = []) -> void:
+	super.start_drafted_match(per_team, picks, spells, map, pages)
 	_script_cells.call_deferred()
 
 

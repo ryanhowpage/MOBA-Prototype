@@ -93,6 +93,7 @@ func _tick() -> void:
 				AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
 				AbilityRunner.notify_hit(src, e)
 				Relics.on_ability_hit(src, e, ability, dealt)
+				ReactorPage.on_ability_hit(src, e, ability, dealt)
 		if not can_proc:
 			continue
 		if dps <= 0.0 and ability.heal_cut_pct > 0.0 and e.is_champion:

@@ -15,6 +15,11 @@ func _start() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	for i in 5:
 		await get_tree().process_frame
+	# Measure the items without Recommended page bonuses to damage, tenacity or healing.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	_run()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)

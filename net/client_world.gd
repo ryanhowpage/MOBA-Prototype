@@ -1397,6 +1397,13 @@ func _apply_roster(rows: Array) -> void:
 		if r.size() > 14:
 			c.player_name = str(r[14])
 		c.bond_badges = int(r[15]) if r.size() > 15 else 0
+		if r.size() > 16 and c.reactor_page != r[16]:
+			c.reactor_page = r[16].duplicate(true)
+			var old_hp: float = c.hp
+			var old_max: float = c.max_hp
+			c.recalculate_stats()
+			c.max_hp = old_max
+			c.hp = old_hp
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.
@@ -2020,6 +2027,8 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
+	var marks = props.get("reactor_marks", [])
+	Game.reactor_minimap_marks = marks if marks is Array else []
 	_sync_repair_nodes(props.get("repair", []), props.get("repair_by_team", []))
 
 

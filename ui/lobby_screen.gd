@@ -129,6 +129,12 @@ var _hover := ""
 var _hover_card: ChampionHoverCard
 var _loadout_summary := DarkRelay.label("", DarkRelay.FS_BODY)
 var _spell_picker: SpellPicker
+## Reactor tile in the bottom bar (opens ui/reactor_panel.gd) and the open
+## panel, or null. The server keeps each seat's page (net/draft.gd).
+var _reactor_tile: Button
+var _reactor_panel: ReactorPanel = null
+## Voyager whose remembered page we last sent (so a new pick sends its own).
+var _reactor_sent_for := ""
 ## The broadcast draft board laid over the lobby for spectators during a
 ## draft (ui/broadcast_draft.gd). The spectate_broadcast key (B) switches it
 ## off and on; it starts on, except for referees, who need the lobby buttons.
@@ -179,6 +185,9 @@ func _fit_window() -> void:
 	scale = Vector2(k, k)
 	position = Vector2.ZERO
 	size = win / k
+	if _reactor_panel != null:
+		_reactor_panel.position = Vector2.ZERO
+		_reactor_panel.size = size
 
 
 func _process(delta: float) -> void:
@@ -204,7 +213,7 @@ func _process(delta: float) -> void:
 ## Mouse wheel over a champion card steps through its passive and abilities
 ## (instead of scrolling the grid).
 func _input(event: InputEvent) -> void:
-	if _hover == "" or not (event is InputEventMouseButton and event.pressed):
+	if _reactor_panel != null or _hover == "" or not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		_hover_card.cycle(1)
@@ -219,7 +228,8 @@ func _input(event: InputEvent) -> void:
 func _update_hover() -> void:
 	var at := ""
 	var mouse := get_viewport().get_mouse_position()
-	var board_up := _broadcast != null and _broadcast.visible
+	# The Reactor editor covers the grid: no hover card over it.
+	var board_up := (_broadcast != null and _broadcast.visible) or _reactor_panel != null
 	if not board_up and _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
 		for path in _cards:
 			var card: PanelContainer = _cards[path]
@@ -237,6 +247,8 @@ func _update_hover() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _reactor_panel != null:
+		return
 	if net != null and net.spectating and _phase() == DedicatedServer.PHASE_DRAFT \
 			and not (get_viewport().gui_get_focus_owner() is LineEdit) \
 			and Keybinds.pressed(event, "spectate_broadcast") and BroadcastDraft.can_show(net.draft_state):
@@ -424,6 +436,18 @@ func _build() -> void:
 	_spell_picker.visibility_changed.connect(func(): spells_label.visible = _spell_picker.visible)
 	buttons.add_child(spells_label)
 	buttons.add_child(_spell_picker)
+	_reactor_tile = Button.new()
+	_reactor_tile.name = "ReactorTile"
+	_reactor_tile.focus_mode = Control.FOCUS_NONE
+	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_reactor_tile.custom_minimum_size = Vector2(190, 0)
+	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_reactor_tile.clip_text = true
+	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	_reactor_tile.add_theme_constant_override("icon_max_width", 28)
+	_reactor_tile.pressed.connect(_open_reactor)
+	_spell_picker.visibility_changed.connect(func(): _reactor_tile.visible = _spell_picker.visible)
+	buttons.add_child(_reactor_tile)
 	_loadout_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loadout_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loadout_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1072,6 +1096,9 @@ func _refresh() -> void:
 	var phase := _phase()
 	var l := net.lobby
 	var drafting := phase == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
+	if not drafting and _reactor_panel != null:
+		# Leaving the draft (back to the lobby or into the match) closes the editor.
+		_reactor_panel.close()
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
 	_title.text = ("Voyager Select  ·  %s  ·  %s" if drafting else "Lobby  ·  %s  ·  %s") % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
@@ -1466,6 +1493,55 @@ func _draw_spells() -> void:
 	var d = _by_path.get(path)
 	_spell_picker.set_class(d.champion_class if d != null else "")
 	_spell_picker.show_ids(seat.get("spells", []))
+	_draw_reactor(seat, d, path)
+
+
+## The Reactor tile shows our seat's page as the server has it. When our
+## Voyager changes, send the page we last used on it (Recommended needs no
+## message: the server's default).
+func _draw_reactor(seat: Dictionary, d, path: String) -> void:
+	if _reactor_tile == null:
+		return
+	var page = seat.get("reactor_page", {})
+	if not (page is Dictionary) or page.is_empty():
+		page = ReactorPage.recommended(d.champion_class if d != null else "")
+	if d != null and path != _reactor_sent_for:
+		_reactor_sent_for = path
+		var pages := PlayerProfile.reactor_pages()
+		var s := PlayerProfile.reactor_page_for(ReactorPanel.voyager_id(d))
+		if s >= 0 and s < pages.size() and ReactorPage.problem(pages[s].get("page", {}), d) == "":
+			_net_call("send_reactor_page", ReactorPage.normalized(pages[s].page))
+		else:
+			# Recommended for this Voyager: the server's default ({}).
+			_net_call("send_reactor_page", {})
+	var m := ReactorPage.rules().find(String(page.get("module", "")))
+	_reactor_tile.icon = AbilityIcons.reactor(m) if m != null else null
+	var trees := PackedStringArray()
+	for t in ReactorPageRules.TREES:
+		trees.append(str(ReactorPage.tree_points(page, t)))
+	_reactor_tile.text = "Reactor  ·  %s" % "/".join(trees)
+	_reactor_tile.tooltip_text = "Reactor: %s\nClick to edit your page." % ReactorPage.summary(page)
+
+
+func _open_reactor() -> void:
+	if _reactor_panel != null:
+		return
+	var st := net.draft_state
+	var t: int = net.lobby.get("team", -1)
+	var s: int = net.lobby.get("seat", -1)
+	if t < 0 or s < 0 or t >= st.get("teams", []).size() or s >= st.teams[t].size():
+		return
+	var seat: Dictionary = st.teams[t][s]
+	var path: String = seat.pick if seat.pick != "" else (seat.hover if seat.hover != "" else _selected)
+	var panel := ReactorPanel.new()
+	panel.name = "ReactorPanel"
+	panel.voyager = _by_path.get(path)
+	panel.changed.connect(func(page: Dictionary, slot: int) -> void: _net_call("send_reactor_page", {} if slot < 0 else page))
+	panel.done.connect(func(_p: Dictionary, _s: int) -> void: _reactor_panel = null)
+	_reactor_panel = panel
+	add_child(panel)
+	panel.position = Vector2.ZERO
+	panel.size = size
 
 
 ## The server assigns the standard relic loadout online. Show it alongside confirmed team bonds.

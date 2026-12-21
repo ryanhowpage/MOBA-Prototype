@@ -25,6 +25,11 @@ func _run() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	for i in 6:
 		await get_tree().process_frame
+	# Check base stats and kit effects without Reactor bonuses.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	caster = Game.player
 	for unit in Game.units:
 		if unit is Champion and unit.team != caster.team:

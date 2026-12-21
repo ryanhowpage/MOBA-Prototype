@@ -66,6 +66,8 @@ static func make(k: Kind, resist: float, hp_mult := 1.0) -> TrainingDummy:
 static func make_with(settings: Dictionary) -> TrainingDummy:
 	var d := TrainingDummy.new()
 	d.apply_data(dummy_data(Kind.STATIONARY, 0.0), Game.TEAM_RED)
+	# The Practice Tool sets the target stats without a recommended page.
+	d.reactor_page = {}
 	d.ranks[BOLT.key] = 1
 	d._refresh_ability(BOLT.key)
 	d.apply_settings(settings)

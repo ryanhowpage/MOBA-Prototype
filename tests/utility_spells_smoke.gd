@@ -66,12 +66,19 @@ func _start_match(spells: Array, keep_bots := false) -> void:
 	Game.picked_champion = setup.blue_team[0]
 	Game.picked_team_size = 5
 	Game.picked_spells = spells
+	# Measure the spell alone, without spell drain from the recommended page.
+	Game.picked_reactor_page = ReactorPage.empty_page()
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	if not keep_bots:
 		for n in get_tree().root.find_children("*", "BotAI", true, false):
 			n.queue_free()
 	await _frames(1)
+	# Measure base heals and shields on every recipient, including bots.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 
 
 func _put(c, p: Vector3) -> void:
@@ -418,7 +425,7 @@ func _run() -> void:
 	await _frames(2)
 	var ward = SpellRunner.transit_destination(me, base + Vector3(3, 0, 3))
 	_check(ward != null and ward.is_ward, "an allied ward is a destination")
-	# So are allied lane minions; you land beside wherever it walked to.
+	# So are allied lane minions; the marker stays at the starting position.
 	var mpt := base + Vector3(-6, 0, -6)
 	var minion = null
 	for u in Game.units:
@@ -438,6 +445,25 @@ func _run() -> void:
 		if is_instance_valid(minion) and minion.alive:
 			var d_m := Game.flat_dist(me.global_position, marked)
 			_check(d_m < 0.5, "lands at the marker, where the minion stood when it began (%.1f m)" % d_m)
+	# A disappearing target must not redirect the channel to another ally.
+	_fresh(me)
+	_put(me, me.spawn_point)
+	var start: Vector3 = me.global_position
+	var doomed := Minion.new()
+	doomed.configure("caster", blue)
+	Game.world.add_child(doomed)
+	doomed.process_mode = Node.PROCESS_MODE_DISABLED
+	doomed.global_position = mpt
+	_check(SpellRunner.transit_destination(me, mpt) == doomed and me.use_spell(0, mpt), "channel to a specific allied caster")
+	await _frames(2)
+	_check(me.is_channeling(), "channel is active before the target dies")
+	doomed.take_damage(99999.0, null, Unit.DMG_TRUE)
+	_check(SpellRunner.transit_destination(me, mpt) != null, "a fallback destination exists")
+	await _frames(2)
+	_check(not me.is_channeling() and me.channel_teleport == "", "target death cancels the channel immediately")
+	await _seconds(Spells.by_id("relay_transit").delay + 0.3)
+	_check(Game.flat_dist(start, me.global_position) < 0.5 and me.spell_cooldown(0) == 0.0,
+			"losing the target never redirects Transit or starts its cooldown")
 	var enemy_minion = null
 	for u in Game.units:
 		if u is Minion and u.alive and u.team != blue:

@@ -109,6 +109,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a, dealt)
+	ReactorPage.on_ability_hit(src, target, a, dealt)
 	if a != null and target != null and is_instance_valid(target):
 		if a.dash_punish_stun > 0.0 and target.dashed_within(a.dash_punish_window):
 			if target.alive and not target.in_stasis() and target.cc_immune_time <= 0.0:
@@ -479,7 +480,7 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
 		caster.note_dash()
-		caster.teleport_to(Vector3(pet.global_position.x, here.y, pet.global_position.z))
+		ReactorPage.move_self(caster, Vector3(pet.global_position.x, here.y, pet.global_position.z))
 		caster._last_pos = caster.global_position
 		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))
 		pet.knocked = false
@@ -1290,7 +1291,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var dest: Vector3 = Game.clamp_near(origin, m.ground())
 				if caster.has_method("note_dash"):
 					caster.note_dash()
-				caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+				ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
 				caster._last_pos = caster.global_position
 				caster.move_target = null
 				m.refresh()
@@ -1388,7 +1389,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
-			caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			if a.display_name == "Blink":
@@ -1611,7 +1612,7 @@ static func reform_onto(caster, t, a: AbilityData) -> void:
 	dest = Game.clamp_near(caster.global_position, dest)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
@@ -1800,7 +1801,7 @@ static func jump_to_waypoint(caster, a: AbilityData) -> void:
 	wp.queue_free()
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -2078,7 +2079,7 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
-	caster.teleport_to(Vector3(there.x, here.y, there.z))
+	ReactorPage.move_self(caster, Vector3(there.x, here.y, there.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	if t.has_method("cancel_dash"):
@@ -2273,7 +2274,7 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	caster.dashing = false
-	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)

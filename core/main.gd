@@ -79,6 +79,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	var spell_ids = select.get("spell_ids")
 	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array else []
+	var reactor = select.get("reactor_page")
+	Game.picked_reactor_page = reactor.duplicate(true) if reactor is Dictionary else {}
 	Game.picked_enemy_cooldowns = select.get("show_enemy_cooldowns") == true
 	select.queue_free()
 	_start_match()
@@ -145,6 +147,9 @@ func _start_match() -> void:
 		for c in team_list:
 			give_spells(c)
 	give_spells(player, Game.picked_spells)
+	ReactorPage.assign(player, Game.picked_reactor_page)
+	player.hp = player.max_hp
+	player.mana = player.max_mana
 
 	for team_list in rosters:
 		for i in team_list.size():
@@ -457,6 +462,9 @@ func _spawn_team(team: int, list: Array) -> Array:
 func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Champion:
 	var c := Champion.new()
 	c.apply_data(d, team)
+	ReactorPage.assign(c, {})
+	c.hp = c.max_hp
+	c.mana = c.max_mana
 	var spawn: Vector3 = map_info[team]["fountain"] + offset
 	c.spawn_point = spawn
 	add_child(c)

@@ -40,6 +40,8 @@ var champ = null
 var _item_boxes: Array = []
 ## [Rect2, SpellData, champion] per utility spell icon drawn this frame (tooltips).
 var _spell_boxes: Array = []
+## [Rect2, ReactorPageOption, champion] per Reactor Module icon drawn this frame.
+var _module_boxes: Array = []
 
 
 var _panel: StyleBoxFlat
@@ -135,6 +137,7 @@ func _height() -> float:
 func _draw() -> void:
 	_item_boxes.clear()
 	_spell_boxes.clear()
+	_module_boxes.clear()
 	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var gold := [0, 0, 0]
@@ -349,6 +352,16 @@ func _draw_spells(font: Font, c, at: Vector2) -> void:
 			draw_rect(r, Color(0, 0, 0, 0.6))
 			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, side, 13, DarkRelay.SIGNAL)
 		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
+	# The Reactor Module after the spells; hover for the whole page.
+	var page = c.get("reactor_page")
+	if page is Dictionary and not page.is_empty():
+		var m := ReactorPage.rules().find(String(page.get("module", "")))
+		if m != null and m.is_module():
+			var r := Rect2(at.x + c.spells.size() * (side + 4) + 4, at.y, side, side)
+			_module_boxes.append([r, m, c])
+			draw_rect(r, DarkRelay.INSET)
+			draw_texture_rect(AbilityIcons.reactor(m), r.grow(-1.0), false)
+			draw_rect(r, Color(ReactorPanel.option_color(m), 0.7), false, 1.0)
 
 
 ## One small box per item slot (six, then the ward slot) with a short name.
@@ -394,7 +407,32 @@ func _get_tooltip(at_position: Vector2) -> String:
 			var left: float = b[2].spell_cooldown(i) if seen else 0.0
 			var state := ("Ready in %d s" % int(ceilf(left))) if left > 0.0 else ("Ready" if seen else "Not seen yet")
 			return "%s  (%s)\n%s" % [sp.display_name, b[2].unit_name, state]
+	for b in _module_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			return reactor_text(b[2].reactor_page, b[2].unit_name)
 	return ""
+
+
+## A Reactor page for a tooltip: the Module, then each tree's nodes with
+## points, then the Strain.
+static func reactor_text(page: Dictionary, who: String) -> String:
+	var r := ReactorPage.rules()
+	var m := r.find(String(page.get("module", "")))
+	var lines := ["Reactor  (%s)" % who]
+	if m != null:
+		lines.append("Module: %s. %s" % [m.display_name, m.description])
+	for t in ReactorPageRules.TREES:
+		var parts := PackedStringArray()
+		for o in r.options:
+			if o.is_node() and o.tree == t and int(page.get("nodes", {}).get(o.id, 0)) > 0:
+				var n := int(page.nodes[o.id])
+				parts.append(o.display_name + (" %d" % n if o.max_points > 1 else ""))
+		if not parts.is_empty():
+			lines.append("%s %d: %s" % [ReactorPanel.TREE_TITLES[t], ReactorPage.tree_points(page, t), ", ".join(parts)])
+	var s := r.find(String(page.get("strain", "")))
+	if s != null:
+		lines.append("Strain: %s. %s" % [s.display_name, s.description])
+	return "\n".join(lines)
 
 
 ## True when `c` is on another team than the local player's Voyager.

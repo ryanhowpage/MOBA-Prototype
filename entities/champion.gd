@@ -210,6 +210,9 @@ var relic_ready_at := 0.0
 ## True after a first win until the player picks from their loadout.
 var relic_choice_pending := false
 var relic_choice_until := 0.0
+## Reactor page in use (core/reactor_page.gd): {"nodes", "module", "strain"}.
+## Empty = no page (old tests, tutorial). Set it with ReactorPage.assign.
+var reactor_page := {}
 ## Relic bookkeeping: Railcharge's attack count, Momentum Core's stack.
 var relic_counter := 0
 var relic_stack := 0.0
@@ -1285,9 +1288,16 @@ func accrue_passive_gold(amount: float) -> void:
 		Game.award_gold(self, whole, false)
 
 
+var _reactor_elapsed := 0.0
+
 func _simulate(delta: float) -> void:
 	if Game.game_over:
 		return
+	if alive and not puppet and not reactor_page.is_empty():
+		_reactor_elapsed += delta
+		while _reactor_elapsed >= 0.25:
+			_reactor_elapsed -= 0.25
+			ReactorPage.tick(self, 0.25)
 	if coupler != null:
 		coupler.tick(self, delta)
 	if geyser != null and not puppet:
@@ -1474,6 +1484,7 @@ func _simulate(delta: float) -> void:
 			teleport_to(spawn_point)
 			_last_pos = spawn_point
 			Game.emit_fx("recall_done", self)
+			ReactorPage.on_recall_done(self)
 		return
 
 	if channel_left >= 0.0:
@@ -1930,7 +1941,7 @@ func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
 	stop_motion()
-	recall_left = recall_time()
+	recall_left = maxf(0.0, recall_time() + ReactorPage.recall_time_delta(self))
 	decision_order.emit(&"recall", null)
 	Game.emit_fx("recall_start", self)
 
@@ -2137,7 +2148,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if surfacing and a.kind == "last_bite" and SharkbiteKit.bite_target(self, target_point, a.cast_range) == null:
 		return true
 	if key == "W" and hawser != null and hawser.snag_left > 0.0:
-		return hawser.snag_recast(self)
+		var recast_ok: bool = hawser.snag_recast(self)
+		if recast_ok:
+			ReactorPage.on_ability_cast(self, a)
+		return recast_ok
 	# A recast within the window (Orbital Swap) is free.
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
@@ -2148,6 +2162,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
+		else:
+			ReactorPage.on_ability_cast(self, a)
 		_record_cast_order(target_point, a)
 		cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
 		if not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
@@ -2260,7 +2276,10 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		a = _coma_boost(a)
 	cancel_recall()
 	cancel_attack()
-	mana -= burst_mana_cost(key, a)
+	var paid := burst_mana_cost(key, a)
+	mana -= paid
+	if paid > 0.0 and data.resource_kind in ["", "mana"]:
+		ReactorPage.on_mana_spent(self, paid)
 	if a.is_burst():
 		if is_burst_recast(key) and a.burst_recast_damage_mult > 0.0:
 			a = a.duplicate()
@@ -2311,6 +2330,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 
 
 func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
+	ReactorPage.on_ability_cast(self, a)
 	seen_abilities[key] = true
 	cast_counts[key] = int(cast_counts.get(key, 0)) + 1
 	if a.kind != "phase_change":
@@ -2491,6 +2511,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if last_spell_error != "":
 		return false
 	seen_spells[index] = true
+	ReactorPage.on_spell_cast(self, s)
 	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point})
 	expose_from_cloud()
 	if model != null and alive:
@@ -2503,7 +2524,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 func start_spell_cooldown(index: int) -> void:
 	var s := spell(index)
 	if s != null:
-		spell_cooldowns[index] = s.cooldown
+		spell_cooldowns[index] = s.cooldown * ReactorPage.spell_cooldown_mult(self)
 
 
 ## Revive: back to life in the fountain at once.
@@ -2814,6 +2835,10 @@ func on_takedown(victim) -> void:
 	if pet_up():
 		pet.on_owner_takedown()
 	Relics.on_takedown_or_assist(self)
+	ReactorPage.on_takedown(self, victim, false)
+	for ally in Game.units:
+		if ally != self and ally is Champion and ally.team == team and ally.alive:
+			ReactorPage.on_ally_takedown(ally, self, victim)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -2830,6 +2855,7 @@ func on_assist(victim) -> void:
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
 	Relics.on_takedown_or_assist(self)
+	ReactorPage.on_takedown(self, victim, true)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -3166,6 +3192,7 @@ func _tick_long_jump(delta: float) -> void:
 	if geyser == null and (abilities.get("R") == null or abilities.R.warning_lead <= 0.0):
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
+	ReactorPage.on_self_moved(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
 	LoreBondsA.landed(self, _jump_ability)
 	_jump_ability = null
@@ -3332,6 +3359,7 @@ func _tick_dash(delta: float) -> void:
 			_dash_healed_units.clear()
 		dashing = false
 		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
+		ReactorPage.on_self_moved(self, Game.flat_dist(_dash_from, global_position))
 		if _dash_arrive.is_valid():
 			var cb := _dash_arrive
 			_dash_arrive = Callable()
@@ -3629,9 +3657,13 @@ func recalculate_stats() -> void:
 	# bonds, forge, stat points), not timed buffs, so a fight buff such as
 	# Momentum Core's KIN can't flip it mid-fight.
 	var rs := _relic_bonuses(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else {}
+	# Reactor page stats (plain nodes, Strain, Module stacks); adaptive
+	# points follow the lasting build like relics.
+	var reactor_stats := ReactorPage.stat_bonuses(self, _lasting_bonuses(b)) if not reactor_page.is_empty() else {}
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
 	_add_bonuses(b, rs)
+	_add_bonuses(b, reactor_stats)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
@@ -3690,6 +3722,8 @@ func recalculate_stats() -> void:
 	if shark != null:
 		max_mana = 100.0
 		mana_regen = 0.0
+	if not reactor_page.is_empty():
+		mana_regen *= ReactorPageNodes.mana_regen_mult(self)
 	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
 	ability_power = ItemPassivesA.power(self, ability_power, b, pct)
 	armor *= 1.0 + float(pct.get("armor", 0.0))
@@ -3730,14 +3764,22 @@ func _relic_bonuses(lasting: Dictionary) -> Dictionary:
 	return rs
 
 
-## Include the relic stats gained or lost when a purchase changes the adaptive choice.
+## Relics and Reactor pages both choose their adaptive stat from the same
+## lasting build. Neither source should influence the other's choice.
 func add_relic_preview_change(change: Dictionary) -> void:
-	if relic == null or relic_tier <= 0 or not relic.stats.has(RelicData.ADAPTIVE):
+	if not change.has("attack_damage") and not change.has("ability_power"):
+		return
+	var adaptive_relic: bool = relic != null and relic_tier > 0 and relic.stats.has(RelicData.ADAPTIVE)
+	if not adaptive_relic and reactor_page.is_empty():
 		return
 	var lasting := _lasting_bonuses(_build_bonuses())
-	var before := _relic_bonuses(lasting)
+	var before := ReactorPage.stat_bonuses(self, lasting)
+	if adaptive_relic:
+		_add_bonuses(before, _relic_bonuses(lasting))
 	_add_bonuses(lasting, change)
-	var after := _relic_bonuses(lasting)
+	var after := ReactorPage.stat_bonuses(self, lasting)
+	if adaptive_relic:
+		_add_bonuses(after, _relic_bonuses(lasting))
 	for field in ["attack_damage", "ability_power"]:
 		var delta := float(after.get(field, 0.0)) - float(before.get(field, 0.0))
 		if delta != 0.0:
@@ -3804,7 +3846,7 @@ func _item_bonuses() -> Dictionary:
 func heal(amount: float, source = null, from_lifesteal := false) -> void:
 	if not alive or amount <= 0.0:
 		return
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var cut := heal_cut_pct()
 	if cut > 0.0:
 		var cut_amount := amount * (1.0 - minf(cut, 1.0))
@@ -3964,6 +4006,7 @@ func _attack_info(t, info: Dictionary) -> void:
 
 func _on_attack_landed(target, amount: float) -> void:
 	Relics.on_attack_landed(self, target, amount)
+	ReactorPage.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
 	# Read the crit before any attack proc below deals damage of its own:
@@ -4396,6 +4439,7 @@ func _on_damaged(_amount: float, _source) -> void:
 	if _amount > 0.0 and health_damage_taken.has_connections():
 		health_damage_taken.emit(_amount, hitter)
 	Relics.on_damaged(self, _amount, hitter)
+	ReactorPage.on_damaged(self, _amount, hitter)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		if data.passive.effect != "second_wind" or hp + _amount >= max_hp * data.passive.threshold:
@@ -4564,7 +4608,7 @@ func _on_death(killer) -> void:
 	revealed_until = 0.0
 	haste_fade_total = 0.0
 	var mr := Game.mode_rules()
-	respawn_left = mr.respawn_base + mr.respawn_per_level * level
+	respawn_left = (mr.respawn_base + mr.respawn_per_level * level) * ReactorPage.respawn_mult(self)
 	_start_death_anim()
 
 
@@ -4583,6 +4627,7 @@ func _respawn() -> void:
 	_last_pos = spawn_point
 	visible = true
 	Game.emit_fx("respawn", self)
+	ReactorPage.on_respawn(self)
 	if pet != null and is_instance_valid(pet) and not puppet:
 		pet.rebuild(1.0)
 
