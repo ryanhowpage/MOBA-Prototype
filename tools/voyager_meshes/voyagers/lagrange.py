@@ -1,8 +1,8 @@
 """Lagrange, Engage/Tank (Castellan): the station-keeper who tends the relay buoys.
 
 Made by Opus 5.6 (Dec 2026): a broad woman in a buoy tender's hard suit. Olive
-shell plates over a dark ribbed undersuit; a crested helmet with a lit visor
-band across the eyes and her jaw showing under it; a breastplate with the team
+shell plates over a khaki ribbed undersuit; a crested helmet with a lit visor
+band and a closed face mask with a breather grille; a breastplate with the team
 bar and the still-point core, its orbit marked with the five balance points; a
 sand canvas tabard and a coil of mooring rope at the belt. On her back a line
 drum sits over two folded solar wings. Two amber marker buoys with caged lamps
@@ -81,14 +81,6 @@ class Kit:
 
 # ------------------------------------------------------------------ head
 
-def _tint(c, q, p):
-    x, y, z = q.T
-    # Wind-burned cheeks with freckles, and an old scar down the chin.
-    dots = (np.sin(p[:, 0] * 610 + 1.3) * np.sin(z * 540 + p[:, 0] * 90) > .72) & (np.abs(z + .030) < .020) & (y < -.05)
-    c = k.mix(c, k.srgb("6E4430"), .55 * dots)
-    return k.mix(c, k.srgb("D9A98A"), .85 * (np.abs(p[:, 0] + .026 + .3 * (z + .09)) < .0028) * (np.abs(z + .094) < .020) * (y < -.05))
-
-
 def helmet_point(yaw, y):
     """On the helmet shell at height y."""
     cy, ry = .014, .172
@@ -97,12 +89,39 @@ def helmet_point(yaw, y):
     return Vector((.162 * f * math.sin(a), y, -.006 + .176 * f * math.cos(a)))
 
 
+def mask_point(yaw, t):
+    """On the closed face mask: t 0 under the visor, 1 at the chin."""
+    a = math.radians(yaw)
+    prow = math.exp(-(yaw / 17.0) ** 2) * (.010 + .016 * math.sin(math.pi * min(1.0, t * 1.15)))
+    f = 1.0 - .30 * smoothstep(.15, 1.0, t)
+    return Vector((.164 * f * math.sin(a), lerp(-.024, -.146, t) + .034 * smoothstep(25, 66, abs(yaw)) * t, -.004 + (.170 * f + prow) * math.cos(a)))
+
+
+def mask(add):
+    """The mask that closes the helmet: a keeled chin plate with a breather
+    grille and a filter on each cheek."""
+    yaws = [-70, -52, -36, -23, -12, 0, 12, 23, 36, 52, 70]
+    out, _ = k.shell([[tuple(mask_point(y, j / 6)) for j in range(7)] for y in yaws], .016)
+    add(out, HULL)
+    add(vm.tube([mask_point(y, 1.0) for y in yaws], .009, 5), SAND)
+    # Breather: a dark panel over the keel with four sand slats.
+    panel, _ = k.shell([[tuple(mask_point(y, t) * 1.035) for t in (.26, .42, .58, .74, .88)] for y in (-19, -10, 0, 10, 19)], .010)
+    add(panel, DARK)
+    for i in range(4):
+        t = .34 + .145 * i
+        pts = [mask_point(y, t) * 1.05 for y in (-15 + 1.5 * i, -7, 0, 7, 15 - 1.5 * i)]
+        add(k.sweep(pts, (0, 1, 0), [(-.0045, -.004), (.0045, -.004), (.0045, .004), (-.0045, .004)]), SMALL, hexa=CANVAS)
+    for s in (-1, 1):
+        q, n = mask_point(41 * s, .56), Vector((.72 * s, -.22, .66))
+        can = k.place(q - n * .008, n) @ rot(x=90)
+        add(vm.cylinder(.036, .032, .034, 12), DARK, can)
+        add(vm.cylinder(.024, .021, .012, 10), METAL, can @ tr(0, .032, 0), hexa=BRASS)
+
+
 def head(b):
-    add = Kit(b, "head", b.bone("head"), tr(0, .070, 0))
-    face = k.Face(size=1.27, skin="C08762", warm="CC7A5C", lip="9A5048", dark="6B4331", jaw=.96, nose=.85, brow=.8, tint=_tint)
-    add(k.sculpt(face.field, face.center, k.dense_front(34, 5), [-72, -58, -49, -45, -42, -39.5, -37.5, -35.5, -33, -30, -26, -21, -14]),
-        PAINT, tr(0, 0, -.012), color=k.paint(lambda p: face.paint(face.to_sculpt(p))), ao=False)
-    add(vm.loft([(-.24, .112, .100, 2, 0, -.012), (-.17, .088, .078, 2, 0, -.012), (-.09, .078, .070, 2, 0, -.012)], 12, cap0=None, cap1=None), PAINT, hexa="A8714F")
+    add = Kit(b, "head", b.bone("head"), tr(0, .060, 0))
+    add(vm.loft([(-.24, .118, .108, 2, 0, -.012), (-.17, .108, .102, 2, 0, -.008), (-.09, .120, .120, 2, 0, -.006)], 14, cap0=None, cap1=0), DARK)
+    mask(add)
 
     # Dome: a smooth shell down to the visor, and a longer skirt round the back.
     rows = [.034, .066, .098, .128, .154, .172]
@@ -155,7 +174,7 @@ def head(b):
     add.lit(k.sweep(arc, (1, 0, 0), k.chamfered(.022, .014, .003)), "tint", flat=True)
 
     for s in (-1, 1):
-        # Ear pods and the cheek guards that come forward along the jaw.
+        # Ear pods and the cheek guards over the ends of the mask.
         pod = tr(.158 * s, .004, -.010) @ rot(z=-90 * s)
         add(vm.cylinder(.056, .048, .032, 14), DARK, pod)
         add(vm.cylinder(.034, .028, .014, 12), METAL, pod @ tr(0, .030, 0), hexa=BRASS)
@@ -226,7 +245,7 @@ def body(b, hips, torso):
         top.plate(k.block(.072, .036, .016, .005), METAL, k.place(q, m), hexa=STEEL)
 
     # Gorget the helmet turns in.
-    # It dips in front so the jaw shows, and stands up behind the neck.
+    # It dips in front of the mask, and stands up behind the neck.
     ring = []
     for i in range(20):
         a = 2 * math.pi * i / 20
