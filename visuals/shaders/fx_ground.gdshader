@@ -140,9 +140,16 @@ float motif(vec2 p, float r, float a, float t) {
 			return line(r - 0.62, 0.09) * smoothstep(-0.7, -0.3, cos(a*8.0 - t))
 					+ line(r - 0.44, 0.045) * smoothstep(-0.5, 0.0, sin(a*8.0 + t));
 		}
-		float blades = line(sin(1.5*vane + 0.65*r), 0.68) * smoothstep(0.18, 0.37, r);
-		float gate = smoothstep(-0.9, -0.5, cos(12.0*a - t));
-		return core + blades * (1.0 - smoothstep(0.56, 0.69, r)) + line(r - 0.72, 0.052)*gate;
+		// A stationary network of molten seams. The warning fill lights
+		// the fissures from the center out, without moving the stun rim.
+		float bend = 0.085*sin(21.0*r + 3.0*a) + 0.042*sin(48.0*r - 6.0*a);
+		float seam = abs(fract((a + bend)*1.27323954 + 0.5) - 0.5);
+		float trunk = line(seam * max(r, 0.17), 0.034 - 0.019*r);
+		float split = abs(fract(r*3.4 + 0.22*sin(5.0*a) + bend) - 0.5);
+		float branch = line(split - 0.56*seam, 0.055) * (1.0 - smoothstep(0.23, 0.46, seam));
+		float fissure = max(trunk, 0.82*branch);
+		float heat = 1.0 - smoothstep(0.06, 0.24, r);
+		return max(heat, fissure) * (1.0 - smoothstep(0.68, 0.77, r));
 	}
 	// Rime: branches split off a sixfold rosette as the front advances.
 	if (pattern >= 23 && pattern <= 27) {
@@ -202,6 +209,11 @@ void fragment() {
 	// reads on light and dark decks without a glow haze.
 	vec3 col = color.rgb * body;
 	float alpha = body * 0.85;
+	if (pattern == 22) {
+		float heat = 1.0 - smoothstep(0.05, 0.58, r);
+		vec3 lava = mix(vec3(1.65, 0.32, 0.012), vec3(2.5, 1.28, 0.24), heat*heat);
+		col = lava * body * (1.0 + 0.08*sin(5.0*t + r*16.0));
+	}
 	float ink = smoothstep(outer - edge_width - 0.05, outer - edge_width - 0.02, r) * step(r, outer + 0.0) * (1.0 - rim);
 	if (edge_width == 0.0) { ink = 0.0; }
 	col = mix(col, vec3(0.0), ink * 0.8);
