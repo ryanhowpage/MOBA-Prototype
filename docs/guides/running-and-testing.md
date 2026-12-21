@@ -2,6 +2,10 @@
 
 _How to open, run and test the project, and every optional check. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Reactor page checks
+
+Run the headless scenes in `tests/` for `reactor_page_smoke`, `reactor_page_nodes_smoke`, `reactor_page_modules_a_smoke`, `reactor_page_modules_b_smoke`, `reactor_page_modules_c_smoke`, `reactor_page_wiring_smoke`, `reactor_panel_smoke` and `reactor_fx_smoke`. Use the paired `reactor_page_online` check in the CI runner for draft and network coverage.
+
 ## Scheduled bot matches
 
 The [Sim loop workflow](../../.github/workflows/sim-loop.yml) runs every three hours on the latest DEV build. Each batch plays random-roster 5v5 matches twice per seed, switching sides. Look on the `sim-results` branch under `results/` for a JSON file named with the UTC run time and DEV commit. Runs on another ref or with featured Voyagers go under `custom-results/` on the same branch. Each file records the ref, commit and featured Voyagers. All chunks use the commit selected at the start of the run. The collector skips canceled runs and empty batches and rejects chunks from different commits.

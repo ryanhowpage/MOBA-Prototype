@@ -21,6 +21,7 @@ Last sorted 2026-12-15. Project files outside the repo follow the same types; th
 | [Voyagers And The Match](design/voyagers-and-match.md) | Voyager roster table, units, objectives, match flow |
 | [Voyager Kit Reference](design/kit-reference.md) | Every Voyager on DEV: passive, Q/W/E/R, talents, level 1 stats, in tooltip wording (generated) |
 | [Leveling, Ultimates And Passives](design/leveling.md) | Skill points, rank unlocks, ultimates, passives |
+| [Reactor Pages](design/reactor-pages.md) | Point trees, saved pages, Modules, Strains and class defaults |
 | [Utility Spells](design/utility-spells.md) | Utility spells and their numbers |
 | [Items](design/items.md) | Items, shop, builds, item icons |
 | [Item Reference](design/item-reference.md) | Every item and relic on DEV: price, recipe, stats, effect (generated) |

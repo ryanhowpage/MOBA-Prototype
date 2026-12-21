@@ -2,6 +2,10 @@
 
 _The Voyager roster table, units, objectives and match flow. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Before the match
+
+Choose a [Reactor page](reactor-pages.md) in Voyager Select or the online draft. Recommended follows your Voyager's class. A saved page can change starting stats and add a Module that triggers during play.
+
 ## What's in the match
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).

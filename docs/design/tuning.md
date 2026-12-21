@@ -2,6 +2,10 @@
 
 _Where balance numbers live and how to change them. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Reactor pages
+
+The [page reference](reactor-pages.md) follows `data/reactor_page.tres` for options, effects and class defaults. `data/reactor_page_rules.gd` defines the budget, row caps, Module gate and saved page limit. `core/reactor_page.gd` checks eligibility and dispatches gameplay events.
+
 ## Evaluating lane bots
 
 The [lane evaluator](../../tools/rl/README.md#evaluate-a-format-2-export) compares an exported policy against the rule bot and a copy of itself using Payload and Rivet on both sides. It runs separately from training and normal matches.
