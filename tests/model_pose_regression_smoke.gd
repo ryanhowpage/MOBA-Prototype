@@ -23,6 +23,14 @@ func _check(ok: bool, label: String) -> void:
 		failures += 1
 
 
+func _cast(model: ChampionModel, key: String) -> void:
+	for ability in load("res://data/%s.tres" % model.voyager_id).abilities:
+		if ability.key == key:
+			model.cast_key = key
+			model.on_cast(ability.kind)
+			return
+
+
 func _run() -> void:
 	var rider := Rider.new()
 	add_child(rider)
@@ -34,5 +42,14 @@ func _run() -> void:
 	_advance(shark, 60)
 	_check(shark._shark.visible and shark._shark.position.y < 0.0, "Jarvis stays visible as he sinks")
 	_check(not shark._javelin.visible, "the hand javelin stays hidden during the fall")
+
+	var torque = ChampionModel.create(load("res://data/torque.tres"), Color.BLUE)
+	add_child(torque)
+	_cast(torque, "W")
+	_advance(torque, 12)
+	_check(torque._lever.rotation.x < -0.5, "Clutch pulls the lever down")
+	_cast(torque, "Q")
+	_advance(torque, 60)
+	_check(is_zero_approx(torque._lever.rotation.x), "interrupting Clutch releases the lever")
 	print("Model pose regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
