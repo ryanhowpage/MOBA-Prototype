@@ -42,6 +42,7 @@ func _run() -> void:
 	await _rows()
 	_bot_lanes()
 	_notices()
+	_maps()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -146,5 +147,30 @@ func _notices() -> void:
 	_check(lobby._status.text == "Pick refused" and lobby._time_left == 11.0, "Notices survive timer updates")
 	lobby._process(2.1)
 	_check(lobby._status.text != "Pick refused", "Draft hints return after notice")
+	lobby.net.free()
+	lobby.free()
+
+
+class MapLobby extends DraftLobby:
+	var requested := ""
+
+	func _send_settings(map: String, _size: int) -> void:
+		requested = map
+
+
+func _maps() -> void:
+	var lobby := MapLobby.new()
+	add_child(lobby)
+	lobby.net = DedicatedServer.new()
+	var seats := [[], []]
+	for i in 10:
+		seats[i % 2].append({"peer": i + 1})
+	lobby.net.lobby = {"phase": DedicatedServer.PHASE_LOBBY, "admin": true,
+			"map": MatchSetup.MAP_SPIRE, "team_size": 5, "seats": seats}
+	lobby._cycle_map()
+	_check(lobby.requested == MatchSetup.MAP_PRIME, "Ten humans skip The Delta")
+	seats[1][4].peer = 0
+	lobby._cycle_map()
+	_check(lobby.requested == MatchSetup.MAP_DELTA, "Nine humans fit The Delta")
 	lobby.net.free()
 	lobby.free()

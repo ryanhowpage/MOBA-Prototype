@@ -962,10 +962,26 @@ func _send_settings(map: String, size: int) -> void:
 	_refresh.call_deferred()
 
 
-## The leader's M key: the next map in the list, same team size.
+func _human_count() -> int:
+	var humans := 0
+	for row in net.lobby.get("seats", []):
+		for seat in row:
+			if seat.peer != 0:
+				humans += 1
+	return humans
+
+
+## Keep the team size when possible, making room for all seated players.
 func _cycle_map() -> void:
 	if _is_leader() and _phase() == DedicatedServer.PHASE_LOBBY:
-		_send_settings(MatchSetup.next_map(_lobby_map()), _lobby_size())
+		var humans := _human_count()
+		var candidate := MatchSetup.next_map(_lobby_map())
+		for i in MatchSetup.MAPS.size() - 1:
+			var needed := ceili(float(humans) / MatchSetup.teams_on(candidate))
+			if needed <= MatchSetup.max_size_on(candidate):
+				_send_settings(candidate, maxi(_lobby_size(), needed))
+				return
+			candidate = MatchSetup.next_map(candidate)
 
 
 func _draw_settings() -> void:
@@ -979,11 +995,7 @@ func _draw_settings() -> void:
 		if _map_pick.get_item_metadata(i) == map:
 			_map_pick.select(i)
 	var size := _lobby_size()
-	var humans := 0
-	for row in net.lobby.get("seats", []):
-		for seat in row:
-			if seat.peer != 0:
-				humans += 1
+	var humans := _human_count()
 	var teams: int = net.lobby.get("team_count", 2)
 	for i in _size_pick.item_count:
 		var n: int = _size_pick.get_item_metadata(i)
