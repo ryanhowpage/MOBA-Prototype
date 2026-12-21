@@ -4383,7 +4383,7 @@ func _spectator_to_player(peer_id: int, seat: Array) -> void:
 	var sp: Dictionary = _spectators[peer_id]
 	_spectators.erase(peer_id)
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
-		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
+		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": sp.tokens,
 		"joined_at": Time.get_ticks_msec()}
 	if sp.has("account"):
 		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued})
@@ -4472,10 +4472,14 @@ func _lobby_sender() -> int:
 	if not is_server:
 		return 0
 	var peer_id := multiplayer.get_remote_sender_id()
-	if not _peers.has(peer_id) or _peers[peer_id].tokens < 1.0:
-		return 0
-	_peers[peer_id].tokens -= 1.0
-	return peer_id
+	return peer_id if _spend_lobby_token(_peers.get(peer_id, {})) else 0
+
+
+static func _spend_lobby_token(entry: Dictionary) -> bool:
+	if entry.get("tokens", 0.0) < 1.0:
+		return false
+	entry.tokens -= 1.0
+	return true
 
 
 ## Move to a free seat (lobby only).
@@ -4484,6 +4488,8 @@ func rpc_lobby_seat(team: int, seat: int) -> void:
 	if is_server and _spectators.has(multiplayer.get_remote_sender_id()):
 		# A spectator clicking a free seat stops watching and plays.
 		var sid := multiplayer.get_remote_sender_id()
+		if not _spend_lobby_token(_spectators[sid]):
+			return
 		if phase == PHASE_LOBBY and team >= 0 and team < _seats.size() and seat >= 0 \
 				and seat < _seats[team].size() and _seats[team][seat] == 0:
 			_spectator_to_player(sid, [team, seat])
@@ -4506,6 +4512,8 @@ func rpc_lobby_spectate(on: bool) -> void:
 	if not is_server or phase != PHASE_LOBBY:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
+	if not _spend_lobby_token(_peers.get(peer_id, {}) if on else _spectators.get(peer_id, {})):
+		return
 	if on and _peers.has(peer_id):
 		if _spectators.size() >= max_spectators:
 			_notice.rpc_id(peer_id, "No spectator slots left on this server.", DarkRelay.UI_LINE)
@@ -4514,6 +4522,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_peers.erase(peer_id)
 		_free_seat(p.team, p.seat, peer_id)
 		_spectators[peer_id] = _new_spectator(p.name, p.joined_at)
+		_spectators[peer_id].tokens = p.tokens
 		if p.has("account"):
 			_spectators[peer_id].merge({"account": p.account, "issued": p.issued})
 		if peer_id == _leader:

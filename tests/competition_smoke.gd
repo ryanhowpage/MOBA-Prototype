@@ -27,6 +27,7 @@ func _ready() -> void:
 	_test_jammer_remake()
 	_test_delayed_results()
 	_test_drain_returns()
+	_test_role_budget()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -436,3 +437,30 @@ func _test_drain_returns() -> void:
 	server._take_seat(3, 1, 0)
 	_check(server._return_seats.is_empty(), "Reusing a seat cancels its old return")
 	server.free()
+
+
+class QuietLobby extends DedicatedServer:
+	func _broadcast_lobby() -> void:
+		pass
+
+
+func _test_role_budget() -> void:
+	var lobby := QuietLobby.new()
+	add_child(lobby)
+	lobby.is_server = true
+	lobby.phase = DedicatedServer.PHASE_LOBBY
+	lobby._seats = [[0], [0]]
+	# Local RPC calls use sender zero.
+	lobby._spectators[0] = lobby._new_spectator("Viewer", 0.0)
+	lobby._spectators[0].tokens = 2.5
+	lobby.rpc_lobby_seat(0, 0)
+	_check(lobby._peers.get(0, {}).get("tokens") == 1.5, "Taking a seat preserves the remaining budget")
+	lobby.rpc_lobby_spectate(true)
+	_check(lobby._spectators.get(0, {}).get("tokens") == 0.5, "Spectating preserves the remaining budget")
+	lobby.rpc_lobby_spectate(false)
+	_check(lobby._spectators.has(0), "Switching back waits for a token")
+	lobby.is_server = false
+	lobby.free()
+	var entry := {"tokens": 1.5}
+	_check(DedicatedServer._spend_lobby_token(entry) and entry.tokens == 0.5, "Lobby switches spend one token")
+	_check(not DedicatedServer._spend_lobby_token(entry) and entry.tokens == 0.5, "No switch with less than one token")
