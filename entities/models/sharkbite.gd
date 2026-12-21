@@ -409,7 +409,8 @@ func _move_key() -> String:
 
 
 func _pose(delta: float) -> void:
-	_update_form(delta)
+	if not (dying and _death_riding):
+		_update_form(delta)
 	pose_humanoid()
 	var f := ease01(_form)
 	var run := minf(stride_scale, 1.0)
