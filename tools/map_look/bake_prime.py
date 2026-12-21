@@ -131,7 +131,7 @@ def main():
     Image.fromarray(field(d), "RGBA").save(dest + "/prime_field.png")
     Image.fromarray(grain(), "RGBA").save(dest + "/grain.png")
     with open(dest + "/prime_field.json", "w") as f:
-        json.dump({"key": d["key"]}, f)
+        json.dump({"key": d["key"], "half": d["rect"]}, f)
         f.write("\n")
 
 
