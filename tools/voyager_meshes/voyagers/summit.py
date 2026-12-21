@@ -366,6 +366,9 @@ def pack(b):
     for y in (-.16, .22):
         b.add(vm.band(y - .018, y + .018, .162, .096, 3.6, .016, 14, cz=-.108), GOLD, p, at="_pack")
     peak_mark(b, p, "_pack", -.204, .8, -.050)
+    # The lashing block the rope sits round. It also hides the dot of ink the
+    # rope leaves when it slides off in death.
+    b.add(k.block(.090, .080, .070, .010), SLATE, p, at="_pack", local=tr(0, .385, -.110), flat=True)
 
     # Outer shell: a deep cream bag with its lid, straps, pocket and mat.
     q = b.bone("_shell")
@@ -473,11 +476,12 @@ def axe(b):
 
 
 def charge(b):
+    # No ink: this node is hidden until Rockfall, and ink would leave a dot.
     c = b.bone("_charge")
-    b.add(vm.cylinder(.040, .040, .110, 10), RED, c, at="_charge", local=tr(0, -.050, 0))
+    b.add(vm.cylinder(.040, .040, .110, 10), RED[:-4], c, at="_charge", local=tr(0, -.050, 0))
     for y in (-.034, .026):
-        b.add(vm.band(y, y + .014, .044, .044, 2, .008, 10), GOLD, c, at="_charge")
-    b.add(vm.cylinder(.012, .012, .050, 6), STEEL, c, at="_charge", local=tr(0, .058, 0))
+        b.add(vm.band(y, y + .014, .044, .044, 2, .008, 10), GOLD[:-4], c, at="_charge")
+    b.add(vm.cylinder(.012, .012, .050, 6), STEEL[:-4], c, at="_charge", local=tr(0, .058, 0))
     b.add(vm.ellipsoid(.015, .015, .015, 8, 6), "core", c, at="_charge", local=tr(0, .112, 0), ao=False)
 
 
