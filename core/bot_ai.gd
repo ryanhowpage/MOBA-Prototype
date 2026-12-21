@@ -1824,7 +1824,7 @@ func _shot_blocked(m: Minion, a: AbilityData, foes: Array) -> bool:
 	return false
 
 
-func _try_ability_last_hit() -> bool:
+func _try_ability_last_hit(only_key := "") -> bool:
 	if not tune.ability_last_hits or _ability_delay > 0.0 or Game.match_time < _next_ability_last_hit \
 			or champ.mana < champ.max_mana * tune.ability_last_hit_mana or defers_last_hits():
 		return false
@@ -1836,7 +1836,7 @@ func _try_ability_last_hit() -> bool:
 		if a.is_ultimate() or champ.ranks.get(key, 0) <= 0:
 			continue
 		reserve += a.mana_cost
-		if _farm_damage_spell(a) and champ.can_cast(key):
+		if (only_key.is_empty() or key == only_key) and _farm_damage_spell(a) and champ.can_cast(key):
 			options.append(a)
 	if options.is_empty() or champ.mana < reserve or _in_enemy_tower_range(champ.global_position, champ.radius):
 		return false
@@ -1884,6 +1884,7 @@ func _try_ability_last_hit() -> bool:
 
 ## One lane decision shares the forecast between securing, waiting and trading.
 class LastHitPlan:
+	var missed := false
 	var structure = null
 	var outnumbered := false
 	var push_wait: Minion
@@ -1986,6 +1987,7 @@ func _last_hit_target(plan := LastHitPlan.new()) -> Minion:
 	var chosen := best if best != null else prep
 	# Roll once after ranking, never while waiting or continuing an order.
 	if chosen != null and chosen != current and _rng.randf() < miss_last_hit_chance:
+		plan.missed = true
 		return null
 	return chosen
 
