@@ -202,25 +202,23 @@ func _ready() -> void:
 	_toggle_row(video, frame_log)
 
 	gameplay.add_child(_heading("Combat Text"))
+	var text_grid := _check_grid(gameplay)
 	_damage_numbers = CheckBox.new()
 	_damage_numbers.text = "Damage Numbers"
 	_damage_numbers.tooltip_text = "Numbers over what you hit (Kinetic orange, Energy violet, true damage white, crits with \"!\"),\ndamage you take in red, and heals and shields you give or get."
 	_damage_numbers.button_pressed = Display.damage_numbers
 	_damage_numbers.toggled.connect(func(on: bool) -> void: Display.set_damage_numbers(on))
-	_toggle_row(gameplay, _damage_numbers)
+	text_grid.add_child(_damage_numbers)
 	_gold_popups = CheckBox.new()
 	_gold_popups.text = "Gold On Last Hits"
 	_gold_popups.tooltip_text = "\"+N gold\" over anything you last hit. The coin sound plays either way."
 	_gold_popups.button_pressed = Display.gold_popups
 	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
-	_toggle_row(gameplay, _gold_popups)
+	text_grid.add_child(_gold_popups)
 
 	# Camera extras (core/camera_rig.gd), each switchable for testing.
 	gameplay.add_child(_heading("Camera"))
-	var cam_grid := GridContainer.new()
-	cam_grid.columns = 2
-	cam_grid.add_theme_constant_override("h_separation", 14)
-	gameplay.add_child(cam_grid)
+	var cam_grid := _check_grid(gameplay)
 	for row in Display.CAMERA_OPTIONS:
 		var key: String = row[0]
 		var cb := CheckBox.new()
@@ -314,7 +312,7 @@ func _ready() -> void:
 	_key_summary = GridContainer.new()
 	_key_summary.columns = 2
 	_key_summary.add_theme_constant_override("h_separation", 18)
-	_key_summary.add_theme_constant_override("v_separation", 2)
+	_key_summary.add_theme_constant_override("v_separation", DarkRelay.SP_1)
 	controls.add_child(_key_summary)
 	_tabs.tab_changed.connect(func(_i: int) -> void: _fit())
 
@@ -414,6 +412,18 @@ func _labeled_row(parent: VBoxContainer, title: String) -> HBoxContainer:
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
 	return row
+
+
+## Two even columns of check boxes, for groups of on/off options.
+func _check_grid(parent: Control) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", DarkRelay.SP_3)
+	grid.add_theme_constant_override("v_separation", DarkRelay.SP_1)
+	grid.child_entered_tree.connect(func(n: Node) -> void:
+		(n as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL)
+	parent.add_child(grid)
+	return grid
 
 
 ## A check box in the control column, in line with the dropdowns and sliders.

@@ -531,6 +531,10 @@ func _build_details() -> void:
 	_d_empty = _wrapped(14)
 	_d_empty.text = "Click an item to see what it does and its build path."
 	_d_empty.add_theme_color_override("font_color", COL_DIM)
+	_d_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_d_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_d_empty.custom_minimum_size.y = 120
+	_d_empty.add_theme_stylebox_override("normal", DarkRelay.inset_style())
 	_d_box.add_child(_d_empty)
 
 	# Icon beside the name, so the build path fits without scrolling.
@@ -1493,6 +1497,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 	b.custom_minimum_size = Vector2(REC_ICON + 6, REC_ICON + 6)
 	if it.icon != null:
 		b.icon = it.icon
+		b.theme_type_variation = DarkRelay.ICON_BUTTON
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var tip := "%s: %s" % [caption, it.display_name]

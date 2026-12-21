@@ -67,6 +67,7 @@ const R_CTL := 6
 const R_PANEL := 10
 
 ## Control heights.
+const ICON_BUTTON := &"IconButton"
 const H_SM := 28
 const H_MD := 36
 const H_LG := 48
@@ -408,6 +409,14 @@ static func ui_theme() -> Theme:
 		t.set_color("font_hover_pressed_color", type, UI_LINE)
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(SIGNAL, 0.4))
+	# Buttons that hold only a picture: the same box, with no side room, so
+	# the picture fills it (`b.theme_type_variation = DarkRelay.ICON_BUTTON`).
+	t.add_type(ICON_BUTTON)
+	t.set_type_variation(ICON_BUTTON, "Button")
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var tight: StyleBoxFlat = t.get_stylebox(state, "Button").duplicate()
+		tight.set_content_margin_all(SP_1)
+		t.set_stylebox(state, ICON_BUTTON, tight)
 	t.set_constant("arrow_margin", "OptionButton", SP_3)
 	# Check boxes: the engine's unchecked box is nearly invisible on the dark
 	# panels, so both states get an outlined box in the HUD line color.

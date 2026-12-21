@@ -219,7 +219,7 @@ func _ready() -> void:
 		_buffs = TeamBuffBar.new()
 		_buffs.champ = champ
 		add_child(_buffs)
-		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y + 18)
+		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
