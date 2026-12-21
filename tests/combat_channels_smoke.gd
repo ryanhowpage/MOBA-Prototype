@@ -36,6 +36,7 @@ func _ready() -> void:
 	_case_1()
 	_case_2()
 	_case_8()
+	_case_9()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -89,3 +90,15 @@ func _case_8() -> void:
 			c.beam_node = self
 		_step(c, 15)
 		_check(c.shield == 0.0 and c.slow_time <= 0.0 and c.parry_time <= 0.0, "C8 Timers during " + mode)
+
+
+func _case_9() -> void:
+	var c := _hero("shear")
+	var k := _hero("klaxon", 1)
+	c.start_recall()
+	c.apply_taunt(k, 1.0)
+	_check(c.is_taunted() and not c.is_recalling(), "C9 Taunt interrupts Recall")
+	var other := _hero("shear")
+	other.start_channel(1.0, "Salvage", Callable())
+	other.apply_taunt(k, 1.0)
+	_check(not other.is_channeling(), "C9 Taunt interrupts pickup")

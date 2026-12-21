@@ -1108,6 +1108,10 @@ func outgoing_damage_mult(_target) -> float:
 func apply_taunt(src, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
 		return
+	if self is Champion:
+		(self as Champion).cancel_recall()
+		if (self as Champion).is_beam_channeling():
+			(self as Champion).end_beam_channel()
 	taunt_by = src
 	taunt_time = maxf(taunt_time, cc_duration(duration))
 	cancel_attack()
