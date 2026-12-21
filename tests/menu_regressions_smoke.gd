@@ -39,6 +39,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	_spire_page()
 	_spells()
+	await _rows()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -82,3 +83,25 @@ func _spells() -> void:
 		host._on_champion_confirmed(select._champions[0], 5, select)
 		_check(Game.picked_spells == (select.spell_ids if custom else []), "Remember only custom spells")
 	host.queue_free()
+
+
+func _rows() -> void:
+	var tool := DraftTool.new(DraftToolStore.new("user://menu_rows_test.json"))
+	add_child(tool)
+	tool.show_tab(1)
+	for idx in [1, 0]:
+		tool.tier_new()
+		await get_tree().process_frame
+		var edit: LineEdit = tool._rows_box.get_child(1).find_children("*", "LineEdit", true, false)[0]
+		edit.grab_focus()
+		edit.text = "Mid"
+		for button in tool._rows_box.get_child(idx).find_children("*", "Button", true, false):
+			if button.text == "Remove":
+				button.pressed.emit()
+				break
+		await get_tree().process_frame
+		var rows: Array = tool.store.get_list(tool.open_list_name()).rows
+		_check(rows.size() == 4 and rows[1].label == "B" and rows[0].label == ("S" if idx == 1 else "Mid"),
+				"Row edits stay with their original row")
+	tool.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_rows_test.json"))
