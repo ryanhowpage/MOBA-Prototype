@@ -306,7 +306,12 @@ def arm(b, name, side):
     b.add(vm.ellipsoid(.062, .062, .036, 12, 8), IRON, vm.split(up, fore, -.27, .05), at=name, local=tr(.020 * side, -.268, -.078))
     # Silver heat gauntlet: a flared cuff to the elbow, strapped.
     cuff = [(-.300, .122, .122, 2.2), (-.312, .126, .126, 2.2), (-.36, .112, .112, 2.2), (-.44, .094, .094, 2.2), (-.515, .078, .080, 2.2), (-.550, .070, .074, 2.2)]
-    b.add(vm.loft(cuff, 16, cap0=None, cap1=None), CLOTH, fore, at=name)
+    b.add(vm.loft(cuff, 16, cap0=None, cap1=0.0), CLOTH, fore, at=name)
+    # The glove's wrist: from inside the cuff into the palm, so the hand can
+    # tip the ladle (E, W) without coming away from the forearm.
+    hand = b.bone("hand_l" if side > 0 else "hand_r")
+    wrist = [(-.515, .062, .064, 2.2), (-.545, .062, .064, 2.2, 0, -.006), (-.570, .058, .058, 2.2, 0, -.020), (-.592, .056, .052, 2.2, 0, -.036)]
+    b.add(vm.loft(wrist, 12, cap0=.0, cap1=.7), STRAP, vm.split(fore, hand, -.562, .050), at=name)
     b.add(vm.loft([(-.330, .110, .110, 2.2), (-.301, .118, .118, 2.2)], 16, cap0=.0, cap1=None), BLACK, fore, at=name)
     b.add(vm.band(-.328, -.298, .131, .131, 2.2, .012, 16), STRAP, fore, at=name)
     for y, w in ((-.400, .114), (-.466, .101)):
