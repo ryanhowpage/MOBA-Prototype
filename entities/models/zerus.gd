@@ -47,6 +47,8 @@ var _burst_in := true
 var _s_roots: Array[Node3D] = []
 var _c_roots: Array[Node3D] = []
 var _coat: Node3D
+## The scarf tails hang from this at the back of his neck: turn it to stream them.
+var _scarf: Node3D
 var _burst: Node3D
 var _burst_mesh: MeshInstance3D
 var _bolt: MeshInstance3D
@@ -109,6 +111,7 @@ func _build() -> void:
 	part(cyl(0.05, 0.065, 0.09, 10), mat_trim, Vector3(0, -0.04, 0.12), Vector3(90, 0, 0), Vector3.ONE, head)
 	part(torus(0.04, 0.058, 14), mat_core, Vector3(0, -0.04, 0.168), Vector3(90, 0, 0), Vector3.ONE, head)
 	part(box(0.2, 0.045, 0.04), glass_mat(LILAC, 0.7, 1.6), Vector3(0, 0.035, 0.11), Vector3(-6, 0, 0), Vector3.ONE, head)
+	_scarf = pivot(Vector3(-0.08, 0.66, -0.1), torso)
 	for j in [hips, torso, head, arm_l, arm_r, leg_l, leg_r]:
 		_s_roots.append(pivot(Vector3.ZERO, j))
 		_c_roots.append(pivot(Vector3.ZERO, j))
