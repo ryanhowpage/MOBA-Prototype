@@ -226,6 +226,15 @@ static func state(champ) -> Dictionary:
 	return champ.get_meta(STATE_META)
 
 
+## Practice resets timers without deleting permanent stats, marks or active effects.
+static func reset_cooldowns(champ) -> void:
+	var s := state(champ)
+	for id in ["afterburner", "ablative_entry", "bulkhead_seal", "field_welder"]:
+		s.erase(id)
+	for row in s.get("overload", {}).values():
+		row.ready = -INF
+
+
 ## Plain stats from the page's nodes and Strain, plus Module stacks that
 ## give stats (stored in state(champ)["stats"] by effect code). `lasting` is
 ## the Voyager's lasting bonus stats, which decide adaptive NRG or KIN.

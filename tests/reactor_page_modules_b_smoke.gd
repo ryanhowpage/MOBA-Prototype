@@ -55,7 +55,7 @@ func run() -> void:
 	Game.match_time = 0.0
 	Game.fx.connect(_fx)
 	var dummy := TrainingDummy.make_with({"hp": 2400.0})
-	check(dummy.reactor_page.is_empty() and dummy.max_hp == 2400.0, "Practice targets start without Reactor bonuses")
+	check(dummy.reactor_page == ReactorPage.empty_page() and ReactorPage.active(dummy) and dummy.max_hp == 2400.0, "Practice targets start without Reactor bonuses")
 	dummy.reactor_page = ReactorPage.empty_page()
 	dummy.reactor_page.nodes["plating"] = 1
 	dummy.recalculate_stats()

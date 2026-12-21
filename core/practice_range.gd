@@ -581,6 +581,7 @@ func reset_cooldowns() -> void:
 		if a != null and a.charges > 1:
 			player.charges[key] = a.charges
 	player.spell_cooldowns.fill(0.0)
+	ReactorPage.reset_cooldowns(player)
 	if player.inventory != null:
 		player.inventory.active_cooldowns.clear()
 

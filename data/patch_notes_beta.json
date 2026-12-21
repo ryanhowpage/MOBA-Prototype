@@ -21,6 +21,7 @@
 			"Play This Draft now uses your drafted Voyager's Recommended Reactor page instead of the page from the previous match.",
 			"Practice Range now uses the Recommended Reactor page for the Voyager you enter with or switch to.",
 			"Reactor fixes: Module icons in the Reactor editor are square again instead of stretched. In the online draft, the Voyager hover card no longer pops up over the open Reactor editor, the editor resizes with the window and closes when the draft ends. The 5v5 Voyager select bottom bar fits the screen again.",
+			"Practice dummies now trigger opposing Reactor effects, and Reset Cooldowns clears Module timers.",
 			"Reactor Modules now register successful ability recasts before their effects resolve.",
 			"A restarted draft now sends your Reactor page again, and the editor closes when the draft phase changes.",
 			"Frequent Reactor sounds no longer repeat immediately when the sound history fills up.",
