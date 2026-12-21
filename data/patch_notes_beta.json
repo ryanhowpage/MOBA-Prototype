@@ -1,13 +1,19 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for Keel, Rivet, Astronaut, Epoch, Comet, Zerus, two minions and towers; new relic and Team Ordnance icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
+		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for 12 Voyagers, two minions and towers; new relic and Team Ordnance icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Astronaut: New model with a jointed pressure suit, a mirrored visor and orange safety trim.",
 			"Ballast: Second Haul now says that nearby enemies take the full damage of the attack. The damage is unchanged.",
+			"Bloom: New model, a sealed helmet under a leaf-shaped hood, a petal cape and work apron, and a greenhouse full of different plants.",
 			"Comet: New model, a cracked ice boulder with a crystal mane and a broken tow chain.",
 			"Epoch: New model with a toothed clock halo, a clock face and a split robe.",
 			"Keel: New model with a sealed helmet under a white officer's cap, a cut coat and a jointed anchor.",
+			"Lagrange: New model, a buoy tender's sealed hard suit with caged marker buoys, a mooring line drum and folding solar wings.",
+			"Mirage: New model, a sealed helmet with a gold sun visor under the pointed hood, a wrapped desert robe with a lilac veil and sash, a caged heat lantern, and shimmer copies that now look like Mirage.",
+			"Payload: New model, a sealed crew helmet with a smoked visor, a radio pack with a satellite dish, and a pale laser designator with one big red lens.",
 			"Rivet: New model with a sealed work helmet under a hard hat, a leather apron and a larger rivet hammer.",
+			"Thrum: New model, a sealed beekeeper's helmet with a honeycomb visor under his hood, a straw hive on his back, a vine-grown staff, and bee, wasp and beetle drones for his three broods.",
+			"Vesper: New model, a sealed helmet with a lit visor, a rose scarf and a long ivory coil cannon, and she now rests on one knee.",
 			"Zerus: New model, a masked pilot wrapped in torn haze who grows black glass plates in Condensed Form.",
 			"Systems: Melee minions, caster minions and towers have new models that show their team's light from every side.",
 			"Systems: Voyagers no longer start or respawn inside or hidden behind the fountain turret.",
