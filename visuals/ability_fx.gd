@@ -2116,26 +2116,25 @@ static func attach_root(u, life: float) -> Node3D:
 	return n
 
 
-# A broken halo rises from the cast stamp. One strip mesh, no emitters.
-# Taper each end so the gaps stay legible from the overhead camera.
+# One cached strip mesh per cast. Each profile returns the center and
+# half-width of a cross section. Twelve spans cost 24 triangles per strip.
 static func _crest(root: Node3D, rec: Dictionary, sc: float) -> void:
 	var family := int((int(GROUNDS[rec.ground]) - 13) / 5.0)
 	var slot := (int(GROUNDS[rec.ground]) - 13) % 5
 	var reach: float = [1.18, 1.35, 1.50, 1.42, 1.85][slot]
-	var count: int = [2, 3, 6][family]
+	var low := family == 0 and slot in [1, 2]
 	var stamp := ground_flash(root, rec, reach * sc, rec.accent)
 	# A cast stamp is decoration, never a second range indicator.
 	stamp.set_shader_parameter("edge_width", 0.0)
 	var enamel := DarkRelay.glow_mat(rec.color, 1.3).duplicate() as StandardMaterial3D
 	enamel.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var band := _mesh(root, _crest_mesh(family, count, slot == 4), enamel, Vector3.ZERO, Vector3.ZERO)
-	band.rotation.y = slot * 0.7
+	var band := _mesh(root, _crest_mesh(family, slot), enamel, Vector3.ZERO, Vector3.ZERO)
 	var size := reach * sc
 	band.scale = Vector3.ONE * size * 0.58
 	var tw := band.create_tween().set_parallel()
 	tw.tween_property(band, "scale", Vector3.ONE * size, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(band, "rotation:y", [0.55, 1.8, -0.48][family], 0.46)
-	tw.tween_property(band, "position:y", sc * (1.15 if slot == 4 else 0.65), 0.46)
+	tw.tween_property(band, "rotation:y", [0.0, 0.56, -0.22][family], 0.46)
+	tw.tween_property(band, "position:y", sc * (0.05 if low else 0.48), 0.46)
 	tw.chain().tween_property(band, "scale", Vector3.ONE * 0.01, 0.13)
 	tw.chain().tween_callback(band.queue_free)
 
@@ -2143,24 +2142,25 @@ static func _crest(root: Node3D, rec: Dictionary, sc: float) -> void:
 static var _crest_meshes := {}
 
 
-static func _crest_mesh(family: int, count: int, ultimate: bool) -> ArrayMesh:
-	var key := family * 2 + int(ultimate)
+static func _crest_mesh(family: int, slot: int) -> ArrayMesh:
+	var key := family * 5 + slot
 	if _crest_meshes.has(key):
 		return _crest_meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count: int = [2, 3, 6][family]
 	for arc in count:
 		var prev := Vector3.ZERO
 		var rim := Vector3.ZERO
 		for j in 13:
 			var u := j / 12.0
-			var a := TAU * (arc + 0.83 * u) / count
-			var dir := Vector3(cos(a), 0, sin(a))
-			var crest := sin(PI * u)
-			var height := 0.15 + crest * (0.85 if ultimate else 0.45)
-			var radius := 0.82 + (0.14 * u if family == 1 else 0.08 * crest)
-			var v := dir * radius + Vector3.UP * height
-			var w := v + (dir + Vector3.UP) * (0.015 + 0.09 * crest)
+			var section: Array[Vector3]
+			match family:
+				0: section = _cable_section(slot, arc, u)
+				1: section = _flame_section(slot, arc, u)
+				_: section = _ice_section(slot, arc, u)
+			var v := section[0] - section[1]
+			var w := section[0] + section[1]
 			if j > 0:
 				for vertex in [prev, rim, v, v, rim, w]:
 					st.add_vertex(vertex)
@@ -2168,6 +2168,77 @@ static func _crest_mesh(family: int, count: int, ultimate: bool) -> ArrayMesh:
 			rim = w
 	_crest_meshes[key] = st.commit()
 	return _crest_meshes[key]
+
+
+static func _cable_section(slot: int, arc: int, u: float) -> Array[Vector3]:
+	var side := 1.0 if arc == 0 else -1.0
+	var bow := sin(PI * u)
+	var a := TAU * u
+	var normal := Vector3(side * cos(a), 0, sin(a))
+	match slot:
+		1: # Two low oval links alongside the tow line.
+			var eye := Vector3(side * (0.71 + 0.34*cos(a)), 0.13, 0.34 + 0.20*sin(a))
+			return [eye, normal * 0.045]
+		2: # Brace closes two broad hull plates at ankle height.
+			var plate := Vector3(side * (0.49 + 0.36*bow), 0.14, 0.86*u + 0.05)
+			return [plate, Vector3(side, 0.24, 0) * (0.018 + 0.105*bow)]
+		3: # Anchor flukes turn back at their tips.
+			var hook := 2.35*u
+			var arm := Vector3(side * 0.88*sin(hook), 0.16 + u*u*0.48, 0.73*cos(hook))
+			return [arm, Vector3(side*sin(hook), 0, cos(hook)) * (0.035 + 0.09*pow(u, 4))]
+		4: # Two large, interlocking links span the escort.
+			var link := Vector3(side * (0.43 + 0.63*cos(a)), 0.36 + side*0.12*sin(a), 0.42*sin(a))
+			return [link, normal * 0.056]
+	return [Vector3(side * (0.58 + 0.28*cos(a)), 0.22, 0.31*sin(a)), normal * 0.04]
+
+
+static func _flame_section(slot: int, arc: int, u: float) -> Array[Vector3]:
+	var bow := sin(PI*u)
+	var a := TAU * arc / 3.0
+	var radial := Vector3(cos(a), 0, sin(a))
+	var tangent := Vector3(-sin(a), 0, cos(a))
+	var flick := 0.12*sin(TAU*u)
+	match slot:
+		1: # Three vents fan out low across the deck.
+			var jet := radial * (0.32 + 0.8*u) + tangent * (0.24*bow + flick)
+			return [jet + Vector3.UP * (0.12 + 0.29*u), tangent * (0.015 + 0.15*bow)]
+		2: # A compact triple helix squeezes down around the bolt.
+			var angle := a + 2.9*u
+			var coil := Vector3(cos(angle), 0, sin(angle))
+			return [coil*(1.0 - 0.65*u) + Vector3.UP*(0.12 + 0.95*u), (coil + Vector3.UP)*0.054]
+		3: # Broad overlapping ceramic heat shields with open vents.
+			var angle := a + 1.82*u
+			var wall := Vector3(cos(angle), 0, sin(angle))
+			return [wall*0.86 + Vector3.UP*(0.38 + 0.16*bow), (wall*0.32 + Vector3.UP)*(0.05 + 0.22*bow)]
+		4: # A tall, split plume rolls inward above each furnace port.
+			var flame := radial*(0.68 + 0.34*bow - 0.22*u) + tangent*(2.0*flick + 0.22*u)
+			return [flame + Vector3.UP*(0.1 + 1.28*u), (tangent + radial*0.4)*(0.015 + 0.21*bow*(1.4 - u))]
+	return [radial*(0.42 + bow*0.22) + Vector3.UP*(0.2 + 0.64*u), tangent*(0.02 + 0.12*bow)]
+
+
+static func _ice_section(slot: int, arc: int, u: float) -> Array[Vector3]:
+	var bow := sin(PI*u)
+	var a := TAU * arc / 6.0
+	var radial := Vector3(cos(a), 0, sin(a))
+	var tangent := Vector3(-sin(a), 0, cos(a))
+	var long_ray := arc % 2 == 0
+	match slot:
+		1: # A pinched bundle of three swept quills on either side.
+			var side := 1.0 if long_ray else -1.0
+			var row := float(arc / 2)
+			var quill := Vector3(side*(0.4 + 0.56*u + 0.09*bow), 0.22 + 0.38*u, 0.34*row - 0.54*u)
+			return [quill, Vector3.BACK * (0.008 + 0.08*bow)]
+		2: # A flat six-leaf snow lily opens under the field.
+			var leaf := radial*(0.65 + 0.4*cos(TAU*u)) + tangent*0.19*sin(TAU*u)
+			return [leaf + Vector3.UP*0.14, (radial*cos(TAU*u) + tangent*sin(TAU*u))*0.036]
+		3: # Frost Shell bends ribs over the shoulders.
+			var rib := radial*(0.56 + 0.36*bow - 0.35*u) + Vector3.UP*(0.1 + 1.12*u)
+			return [rib, tangent*(0.018 + 0.12*bow)]
+		4: # Alternating broad and narrow crystal spires.
+			var height := 1.35 if long_ray else 0.78
+			var spike := radial*(0.48 + 0.55*u + 0.09*bow) + Vector3.UP*(0.1 + height*u)
+			return [spike, (tangent + radial*0.35)*(0.008 + 0.16*bow*(1.35 - u))]
+	return [radial*(0.28 + 0.54*u) + Vector3.UP*(0.12 + 0.2*bow), tangent*(0.01 + 0.08*bow)]
 
 
 ## The cast flash of `rec.form` under `root` (at the caster's feet).
