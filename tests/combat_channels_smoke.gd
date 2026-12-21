@@ -43,6 +43,7 @@ func _ready() -> void:
 	_case_11()
 	_case_36()
 	_case_38()
+	_case_39()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -184,3 +185,16 @@ func _case_38() -> void:
 	_check(Unit.pending_source == src.abilities["Q"] and Unit.pending_crit == Crits.SPELL, "C38 Restore incoming hit")
 	Unit.pending_source = null
 	Unit.pending_crit = Crits.NONE
+
+
+func _case_39() -> void:
+	var c := _hero("astronaut")
+	c.inventory.add(load("res://data/items/pathfinders_pouch.tres"))
+	var pet := Unit.new()
+	pet.is_pet = true
+	pet.team = 1
+	add_child(pet)
+	var before := c.gold
+	c.inventory.on_unit_died(pet, null)
+	_check(c.gold == before and c.inventory.quest_gold == 0.0, "C39 Pets do not pay minion rewards")
+	pet.free()
