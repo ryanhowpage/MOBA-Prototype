@@ -1,0 +1,43 @@
+extends Node
+## Exercise the real shop, HUD and input controller in a local match.
+
+var failures := 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, message: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + message)
+	if not ok:
+		failures += 1
+
+
+func _run() -> void:
+	reparent(get_tree().root)
+	Game.picked_champion = load("res://data/sharkbite.tres")
+	Game.picked_team_size = 5
+	get_tree().change_scene_to_file("res://main.tscn")
+	for i in 1800:
+		await get_tree().process_frame
+		if get_tree().current_scene != null and get_tree().current_scene.get("_started") == true:
+			break
+	var controllers := get_tree().root.find_children("*", "PlayerController", true, false)
+	if controllers.is_empty() or Game.player == null:
+		_check(false, "match started")
+		get_tree().quit(1)
+		return
+	var pc: PlayerController = controllers[0]
+	var hud := pc.hud
+	var me = Game.player
+	var path := ["amplifying_shard", "thermite_codex", "bulwark_plate"]
+	var saved_slots: Array = me.inventory.slots.duplicate()
+	me.inventory.slots[0] = Shop.get_item("thermite_codex")
+	for custom in [false, true]:
+		var target := Shop.next_in_build(me, path, custom)
+		_check(target != null and target.id == "bulwark_plate", "Buy Next credits the Flux Cell in Thermite Codex")
+	me.inventory.slots.assign(saved_slots)
+	# Run checks before ending the match.
+	print("UI regressions: %d failures" % failures)
+	get_tree().quit(1 if failures else 0)

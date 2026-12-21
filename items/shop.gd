@@ -690,6 +690,17 @@ static func next_build_target(champ) -> ItemData:
 	return next_in_build(champ, recommended_build(champ))
 
 
+## Credit components already consumed by an upgrade, including nested recipes.
+static func _includes_component(item: ItemData, id: String) -> bool:
+	for part in item.recipe:
+		if part == id:
+			return true
+		var child := get_item(part)
+		if child != null and _includes_component(child, id):
+			return true
+	return false
+
+
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
 ## Custom builds can also suggest consumables and stop at inventory capacity.
@@ -698,6 +709,8 @@ static func next_in_build(champ, ids: Array, custom := false) -> ItemData:
 	for id in ids:
 		var item := get_item(id)
 		if item == null or (item.is_consumable() and not custom) or inv.has_item(item.id):
+			continue
+		if inv.slots.any(func(held): return held != null and _includes_component(held, item.id)):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue
