@@ -1176,8 +1176,9 @@ func preview_lines(it: ItemData) -> Array:
 				var add_pct: float = change.get("max_hp_pct", 0.0)
 				if add_hp == 0.0 and add_pct == 0.0:
 					continue
-				# Health is (flat) * (1 + stat-point % + item max health %).
+				# Health uses the combined stat-point, item and Reactor percentage.
 				var mult := 1.0 + float(pct.get("max_hp", 0.0)) + float(champ.inventory.stat_totals().get("max_hp_pct", 0.0))
+				mult += float(ReactorPage.stat_bonuses(champ, {}).get("max_hp_pct", 0.0))
 				after = (before / maxf(mult, 0.01) + add_hp) * (mult + add_pct)
 			_:
 				if not change.has(field):
@@ -1185,6 +1186,7 @@ func preview_lines(it: ItemData) -> Array:
 				# Stat-point % bonuses scale these totals (Champion.recalculate_stats).
 				after = before + float(change[field]) * (1.0 + float(pct.get(field, 0.0)))
 				match field:
+					"mana_regen": after = before + float(change[field]) * ReactorPageNodes.mana_regen_mult(champ)
 					"armor_pen": after = minf(after, Champion.MAX_ARMOR_PEN)
 					"energy_pen": after = minf(after, Champion.MAX_ENERGY_PEN)
 					"tenacity": after = minf(after, Champion.MAX_TENACITY)

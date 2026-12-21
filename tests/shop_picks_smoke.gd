@@ -275,6 +275,9 @@ func _run() -> void:
 	# Health with an item max health % already held: preview matches the real buy.
 	var frame := Shop.get_item("colossus_frame")
 	var ruby := Shop.get_item("ruby_shard")
+	var original_page: Dictionary = me.reactor_page
+	me.reactor_page = {"nodes": {}, "strain": "thin_hull", "module": ""}
+	me.recalculate_stats()
 	if frame != null and ruby != null:
 		_clear(me)
 		me.gold = 9000
@@ -297,6 +300,18 @@ func _run() -> void:
 		await _frames(2)
 		_check(row.ends_with("→ %d" % roundi(me.max_hp)), "health preview with max health %% held matches the buy (%s, real %d)" % [row, roundi(me.max_hp)])
 
+	_clear(me)
+	me.reactor_page = {"nodes": {}, "strain": "leaky_tank", "module": ""}
+	me.recalculate_stats()
+	var tome := Shop.get_item("apprentice_tome")
+	var regen_row := ""
+	for line in shop.preview_lines(tome):
+		if line.begins_with("Mana/s "):
+			regen_row = line
+	me.gold = 9000
+	_check(me.order_buy(tome.id) and regen_row.ends_with(" " + shop._fmt(me.mana_regen, "dec1")), "Leaky Tank mana preview matches purchase")
+	me.reactor_page = original_page
+	me.recalculate_stats()
 	_clear(me)
 	me.gold = 0
 	var cutter := Shop.get_item("duelists_blade")
