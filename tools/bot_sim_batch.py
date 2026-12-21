@@ -114,11 +114,11 @@ def main():
             progress.game(r, line)
 
     decided = [r for r in results if "error" not in r and r.get("winner", -1) >= 0 and r.get("rosters")]
-    side_wins = [0, 0]
+    side_wins = [0, 0, 0]
     stats = {}  # voyager -> {games, wins, minutes}
     for r in decided:
         side_wins[r["winner"]] += 1
-        for team, roster in enumerate(r["rosters"][:2]):
+        for team, roster in enumerate(r["rosters"]):
             for v in roster:
                 s = stats.setdefault(v, {"games": 0, "wins": 0})
                 s["games"] += 1
@@ -129,8 +129,8 @@ def main():
         len(results), n, sum(1 for r in results if "error" in r),
         sum(1 for r in results if "error" not in r and r.get("winner", -1) < 0)))
     if n:
-        print("Side wins: blue %d (%.0f%%), red %d. Each roster plays both sides, so this cancels out below." % (
-            side_wins[0], 100.0 * side_wins[0] / n, side_wins[1]))
+        print("Side wins: blue %d (%.0f%%), red %d, green %d. Each roster plays two sides." % (
+            side_wins[0], 100.0 * side_wins[0] / n, side_wins[1], side_wins[2]))
     totals = {}
     team_games = 0
     for result in results:
@@ -163,7 +163,7 @@ def main():
     items = {}
     slots = 0
     for r in decided:
-        for team, players in enumerate((r.get("inventories") or [])[:2]):
+        for team, players in enumerate(r.get("inventories") or []):
             for pl in players:
                 slots += 1
                 for it in set(pl.get("items", [])):
