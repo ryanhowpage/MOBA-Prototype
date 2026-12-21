@@ -23,6 +23,7 @@ func _ready() -> void:
 	_rules = load("res://data/draft_rules.tres")
 	_pool = ChampionSelect.find_champions()
 	_test_disconnect_resume()
+	_test_abandoned_tournament()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -379,4 +380,19 @@ func _test_disconnect_resume() -> void:
 	_check(server._request_resume(12, 0) != "", "A present referee keeps control")
 	server._referees.clear()
 	_check(server._request_resume(12, 0) == "" and server.comp.resume_left > 0.0, "Leader resumes without a referee")
+	server.free()
+
+
+func _test_abandoned_tournament() -> void:
+	var server := DedicatedServer.new()
+	server._held_seats["Bob"] = [1, 0]
+	server._occupied_ms = 100
+	var end := 100 + DedicatedServer.EMPTY_TOURNAMENT_GRACE_MS
+	_check(not server._abandoned_tournament(end - 1), "Hold seats during reconnect grace")
+	_check(server._abandoned_tournament(end), "Release an abandoned tournament after grace")
+	server._spectators[42] = {}
+	_check(not server._abandoned_tournament(end), "A viewer keeps the tournament alive")
+	server._spectators.clear()
+	server._peers[12] = {}
+	_check(not server._abandoned_tournament(end), "A player keeps the tournament alive")
 	server.free()

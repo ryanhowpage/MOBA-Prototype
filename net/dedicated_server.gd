@@ -542,6 +542,7 @@ var match_name := "Match"
 var autoplay_bots := false
 var idle_timeout := 0
 var _started_at := 0
+const EMPTY_TOURNAMENT_GRACE_MS := 180000
 var _occupied_ms := 0
 var _status_due := 0
 var _reported_phase := ""
@@ -1089,6 +1090,12 @@ func _begin_busy_frame() -> void:
 var _economy := MatchEconomyLog.new()
 
 
+## Held seats protect reconnects, but cannot keep an empty box busy forever.
+func _abandoned_tournament(now: int) -> bool:
+	return not _held_seats.is_empty() and _human_count() == 0 and _spectators.is_empty() \
+		and _referees.is_empty() and now - _occupied_ms >= EMPTY_TOURNAMENT_GRACE_MS
+
+
 func _process(delta: float) -> void:
 	if not is_server:
 		_flush()
@@ -1102,8 +1109,14 @@ func _process(delta: float) -> void:
 	_flush()
 	net_usec = Time.get_ticks_usec() - t0
 	var now := Time.get_ticks_msec()
-	if _human_count() > 0 or not _spectators.is_empty() or not _held_seats.is_empty():
+	if _human_count() > 0 or not _spectators.is_empty() or not _referees.is_empty():
 		_occupied_ms = now
+	elif not _held_seats.is_empty():
+		if _abandoned_tournament(now):
+			_occupied_ms = now
+			draft = null
+			_back_to_lobby()
+			return
 	elif _is_draining():
 		# Empty for a second first, so refusals already sent (and pending
 		# handshakes) reach their clients before the socket closes.
