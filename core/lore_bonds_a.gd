@@ -219,7 +219,9 @@ static func follow_hit(c, target, a: AbilityData) -> Dictionary:
 		if b.b == c and b.get("even_targets", {}).erase(target.get_instance_id()):
 			Game.synergies.bonus_damage(target, c, b.data.params.bonus_true_damage + (c.level - 1) * b.data.params.per_level, Unit.DMG_TRUE)
 		return {}
-	if not b.has("follow_target") or b.follow_target.get_ref() != target or not Game.synergies.consume_armed(c, a.display_name, id):
+	if not b.has("follow_target") or b.follow_target.get_ref() != target:
+		return {}
+	if not Game.synergies.has_mark(target, id + ":" + str(c.get_instance_id())) or not Game.synergies.consume_armed(c, a.display_name, id):
 		return {}
 	b.erase("follow_target")
 	return b.data.params
