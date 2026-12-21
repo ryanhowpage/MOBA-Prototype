@@ -40,6 +40,7 @@ func _run() -> void:
 	_spire_page()
 	_spells()
 	await _rows()
+	_bot_lanes()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -105,3 +106,23 @@ func _rows() -> void:
 				"Row edits stay with their original row")
 	tool.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_rows_test.json"))
+
+
+func _bot_lanes() -> void:
+	var host := SelectionHost.new()
+	add_child(host)
+	var setup: MatchSetup = host.SETUP
+	var previous := setup.mode
+	for size in [5, 3]:
+		var select := ChampionSelect.new()
+		select.setup = host.SETUP
+		add_child(select)
+		select._set_team_size(5)
+		select.bot_lanes[0][1] = MatchSetup.LANE_JUNGLE
+		if size == 3:
+			select._set_three_teams()
+		host._on_champion_confirmed(select._champions[0], size, select)
+		_check(Game.picked_bot_lanes[0].is_empty() if size == 3 else Game.picked_bot_lanes[0][1] == MatchSetup.LANE_JUNGLE,
+				"Only Relay Prime sends bot lanes")
+	setup.mode = previous
+	host.queue_free()
