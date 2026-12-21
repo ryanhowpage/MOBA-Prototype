@@ -51,6 +51,7 @@ var panel = null
 
 
 func _ready() -> void:
+	Game.use_recommended_reactor_page()
 	Game.reset()
 	LeavePrompt.preload_menu()
 	if Game.picked_champion == null:

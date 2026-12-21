@@ -1524,6 +1524,7 @@ func play_draft(start := true) -> bool:
 	# from an earlier match.
 	Game.picked_relics = []
 	Game.picked_spells = []
+	Game.use_recommended_reactor_page()
 	Game.picked_enemy_cooldowns = false
 	# Voyager select clears the drafted bot seats next time (ui/main_menu.gd).
 	Game.set_meta(DRAFT_BOTS_META, true)
