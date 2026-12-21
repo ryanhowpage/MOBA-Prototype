@@ -154,6 +154,11 @@ for _f in sorted(os.listdir(_here)):
             print(f"WARNING: {_f} failed: {_e!r}", file=sys.stderr)
 
 
+_lit = {}
+exec(open(os.path.join(os.path.join(_here, "..", "item_icons"), "lit_hull.py")).read(), _lit)
+exec(open(os.path.join(_here, "glyphs_v3.py")).read(), _lit)
+
+
 def svg(slot, a, glyph, dtype=""):
     body = glyph.replace("FILL", "url(#P)").replace("ACC", a).replace("WHT", "#FFFFFF").replace("VOID", VOID).replace("HULL", HULL)
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
@@ -174,6 +179,7 @@ def svg(slot, a, glyph, dtype=""):
 def all_glyphs():
     g = dict(OLD)
     g.update(V2)
+    g.update(_lit["V3"])
     return g
 
 
