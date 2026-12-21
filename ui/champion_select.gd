@@ -276,14 +276,14 @@ func _build() -> void:
 	bar.add_theme_stylebox_override("panel", VoyagerSelectLayout.bar_style())
 	_root.add_child(bar)
 	var options := HBoxContainer.new()
-	options.add_theme_constant_override("separation", 12)
+	options.add_theme_constant_override("separation", 8)
 	bar.add_child(options)
 	var mode_box := HBoxContainer.new()
 	mode_box.visible = not online
 	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
 	mode_box.add_child(DarkRelay.label("Mode", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
-	_mode_pick = _dropdown(150.0, "Team size and map")
+	_mode_pick = _dropdown(130.0, "Team size and map")
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
 		_mode_pick.add_item("%dv%d  ·  %s" % [n, n, MatchSetup.map_name(n)])
@@ -342,7 +342,7 @@ func _build() -> void:
 	options.add_child(_relic_row)
 	_relic_row.add_child(DarkRelay.label("Relics", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for slot in 3:
-		var rp := _dropdown(132.0, "Relic %d of your loadout" % (slot + 1))
+		var rp := _dropdown(112.0, "Relic %d of your loadout" % (slot + 1))
 		rp.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
@@ -360,7 +360,7 @@ func _build() -> void:
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
 	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_reactor_tile.custom_minimum_size = Vector2(150, 0)
+	_reactor_tile.custom_minimum_size = Vector2(136, 0)
 	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_reactor_tile.clip_text = true
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
@@ -374,7 +374,9 @@ func _build() -> void:
 	_lineup.scroll_active = false
 	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lineup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_lineup.custom_minimum_size = Vector2(150, 0)
+	# Widths in this row (separation 8, mode 130, relics 3x112, Reactor 136,
+	# lineup 90) keep 5v5 with a bond lineup inside DESIGN_SIZE.x (1600).
+	_lineup.custom_minimum_size = Vector2(90, 0)
 	_lineup.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	options.add_child(_lineup)
 	var filler := Control.new()
