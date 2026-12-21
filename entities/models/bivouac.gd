@@ -1,7 +1,7 @@
 extends ChampionModel
 ## Bivouac, Tank: a broad person in a quilted, inflated cream habitat suit
-## held together with orange seal-tape seams. A rounded helmet, its gold visor
-## pushed up, shows the face inside, with a headlamp on the brow. A tall cream
+## held together with orange seal-tape seams. A rounded helmet with a gold
+## visor shows the face behind it, with a headlamp on the brow. A tall cream
 ## dome canister rides on the back with a red ripcord ring on the left strap,
 ## a stubby foam gun with a teal tank hangs on the right hip, hex patch panels
 ## are clipped to the left forearm and a rubber seam mallet sits in the right

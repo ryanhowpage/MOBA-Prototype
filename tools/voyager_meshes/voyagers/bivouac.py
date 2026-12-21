@@ -1,10 +1,10 @@
 """Bivouac, Tank (Home, the Star Command): the shelter specialist.
 
 Made by Opus 5.6 (Dec 2026): a broad, kind-faced camp builder in a cream
-habitat suit blown up into quilted rolls and sealed with orange tape. An open
-helmet with its gold visor pushed up, a teal knit cap and a headset inside; a
-harness with the red ripcord ring; a tool belt of tent pegs, foam cartridges,
-guy line and the foam gun; hex patch panels racked on the left forearm; and on
+habitat suit blown up into quilted rolls and sealed with orange tape. A
+helmet closed by a gold visor, with a face, a teal knit cap and a headset
+behind the glass; a harness with the red ripcord ring; a tool belt of tent pegs,
+foam cartridges, guy line and the foam gun; hex patch panels racked on the left forearm; and on
 the back the folded dome itself: pleated canvas between tent poles under a
 taped lid, with a camp lantern hanging off the side. The right hand carries a
 rubber seam mallet. Chest and shoulders follow the model's pads, so they
@@ -25,7 +25,6 @@ SHELL = "hull+ink"
 PAINT = "rgb:FFFFFF+ink"        # colored per vertex
 SMALL = "rgb:FFFFFF"            # the same without an outline
 METAL = "rgb:FFFFFF+metal+ink"
-TRIM = "rgb:FFFFFF+metal"
 
 TAPE = "E8712A"
 LEATHER = "5B4230"
@@ -163,7 +162,7 @@ def _rim(i, n):
     """Yaw and pitch (radians) of the helmet's opening, a soft square."""
     a = 2 * math.pi * i / n
     c, s = math.cos(a), math.sin(a)
-    return (math.radians(54) * math.copysign(abs(c) ** .74, c), math.radians(-9 + 30 * math.copysign(abs(s) ** .74, s)))
+    return (math.radians(54) * math.copysign(abs(c) ** .74, c), math.radians(-7 + 32 * math.copysign(abs(s) ** .74, s)))
 
 
 def _aim(yaw, pitch):
@@ -200,7 +199,7 @@ def bowl(r, n, steps, center, inside=False):
 def head(b):
     h = b.bone("head")
     p = Pen(b, h, "head")
-    size, sit = 1.46, tr(0, .010, .036)
+    size, sit = 1.32, tr(0, .018, .016)
     face = k.Face(size=size, skin="BC8259", warm="CC7250", lip="A25A48", dark="6B4330", hair_dark="1D5F5E", hair_light="3FA39B", iris="6A4A2C",
                   jaw=1.16, nose=1.12, brow=.9, hair=_cap, hair_deep=.010, extra=_cheeks, tint=_tint, brows=False)
     face.add(NoInk(b), h, front=30, back=7, pitches=[-72, -56, -47, -42, -37, -33, -30, -27, -24, -21, -18, -14, -10, -6, -3, 0, 3, 7, 11, 16, 24], ears=False, local=sit)
@@ -226,7 +225,7 @@ def head(b):
     p.suit(bowl((.226, .218, .224), 20, 3, ctr, True), SUIT)
     rim = [Vector((d.x * .243, d.y * .234, d.z * .243)) + ctr for d in (_aim(*_rim(i, 30)) for i in range(30))]
     p(k.sweep(rim, (0, 0, 1), k.ring_pts(.021, .017, 5), close=True), DARK)
-    # Orange tape from the brow over the back, either side of the visor.
+    # Orange tape from the brow over the back.
     for s in (-1, 1):
         pts, nrm = [], []
         for i in range(9):
@@ -234,31 +233,36 @@ def head(b):
             d = Vector((.52 * s, math.sin(a), math.cos(a))).normalized()
             pts.append(Vector((d.x * .254, d.y * .244, d.z * .249)) + ctr); nrm.append(d)
         p.small(vm.ribbon(pts, nrm, .030, .010), TAPE)
-    # Gold visor pushed up over the crown, with a bright edge and a reflection.
-    def shine(co):
-        d = (co - ctr).normalized()
-        a, e = math.degrees(math.atan2(d.x, d.z)), math.degrees(math.asin(max(-1, min(1, d.y))))
-        if -34 < a + (e - 45) * .4 < -20 or -14 < a + (e - 45) * .4 < -9:
-            return tuple(k.srgb("FFF0BE"))
-        return tuple(k.srgb("8A5716") * (1 - (t := vm.smoothstep(34, 62, e))) + k.srgb("E9B040") * t)
-    g = []
-    for i in range(17):
-        yaw = lerp(-64, 64, i / 16)
-        lo, hi = 37 - 13 * (abs(yaw) / 64) ** 2.4, 78 - 34 * (abs(yaw) / 64) ** 2.2
-        g.append([Vector((d.x * .272, d.y * .264, d.z * .270)) + ctr for d in (_aim(math.radians(yaw), math.radians(lerp(lo, hi, j / 5))) for j in range(6))])
-    out, back = k.shell(g, .012)
-    p.metal(vm.merge(out, back), GOLD, color=shine)
-    loop = [c[0] for c in g] + [c[-1] for c in reversed(g)]
-    p.lit(vm.tube(loop + loop[:1], .0085, 4), TRIM, color=C(GOLD))
+    # The gold visor, closed: tinted glass that swells out of the rim, with the
+    # face behind it and two streaks of light across it.
+    def glass(yaw, pitch, lift=0.0):
+        d = _aim(yaw, pitch)
+        t = math.cos(yaw * 1.5) * math.cos((pitch + math.radians(7)) * 2.2)
+        r = .236 + .042 * max(0.0, t) + lift
+        return Vector((d.x * r, d.y * r * .97, d.z * r)) + ctr
+    bm, n, mid = vm.bmesh.new(), 30, math.radians(-7)
+    rows = [[bm.verts.new(glass(y * f, mid + (e - mid) * f)) for y, e in (_rim(i, n) for i in range(n))] for f in (1, .8, .55, .28)]
+    pole = bm.verts.new(glass(0, mid))
+    for i in range(n):
+        j = (i + 1) % n
+        for u, w in zip(rows, rows[1:]):
+            bm.faces.new((u[i], u[j], w[j], w[i]))
+        bm.faces.new((rows[-1][i], rows[-1][j], pole))
+    bm.normal_update()
+    if list(bm.faces)[0].normal.dot(Vector((0, 0, 1))) < 0:
+        vm.bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    p.lit(bm, "var:_mat_visor")
+    for y0, y1 in ((-37, -29), (-25, -22)):
+        g = [[glass(math.radians(lerp(y0, y1, u) + e * .45), math.radians(e), .003) for e in (-22, -12, -2, 8, 17)] for u in (0, .5, 1)]
+        out, _ = k.shell(g, .002)
+        p.small(out, "FFF0C4", ao=False)
+    # Ear pods either side.
     for s in (-1, 1):
-        # Hinge pods the visor swings on, with its arms.
         pod = tr(.236 * s, .012, -.020) @ rot(z=-90 * s)
         p(drum(.060, .052, .040, 12, .008), LEATHER, pod)
-        p.metal(drum(.034, .030, .020, 10, .005), STEEL, pod @ tr(0, .036, 0))
-        end = g[0 if s < 0 else -1][2]
-        p.metal(vm.tube([(.268 * s, .012, -.020), (.276 * s, .060, .010), tuple(end)], .012, 6), GOLD)
+        p.metal(drum(.034, .030, .020, 10, .005), GOLD, pod @ tr(0, .036, 0))
     # Headlamp on the brow.
-    lamp = tr(0, .126, .222) @ rot(x=-14)
+    lamp = tr(0, .150, .206) @ rot(x=-20)
     p(k.block(.128, .058, .052, .012), LEATHER, lamp, flat=True)
     p.metal(drum(.031, .036, .030, 14, .005), STEEL, lamp @ tr(0, 0, .014) @ rot(x=90))
     p.lit(vm.ellipsoid(.028, .010, .028, 12, 5), "core", lamp @ tr(0, 0, .045) @ rot(x=90))
