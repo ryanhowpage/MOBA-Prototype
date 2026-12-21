@@ -223,13 +223,11 @@ LEECH_COIL = (
 
 # ---- Marksman gear.
 AUTOLOADER = (
-    plate("M72 16H112V48H84Z", DARK)
-    + plate("M84 22H112V34H84Z", COPPER, 3)
-    + disc(56, 72, 42, STEEL)
-    + disc(56, 72, 33, DARK, 3)
-    + "".join(f'<g transform="rotate({a} 56 72)">{disc(56, 50, 9, COPPER, 3)}{dot(56, 50, 3.5, "#ffd9a8")}</g>' for a in range(0, 360, 60))
-    + disc(56, 72, 10, "ACC", 3)
-    + edge("M88 66Q101 86 88 106M80 100L87 108L98 101", INK, 12) + edge("M88 66Q101 86 88 106M80 100L87 108L98 101", "ACC", 6))
+    turn("".join(plate(f"M32 {y}H78Q96 {y + 2} 102 {y + 9}Q96 {y + 16} 78 {y + 18}H32Z", COPPER, 3) + paint(f"M36 {y + 3}H76L84 {y + 7}H36Z", "#ffd9a8")
+                 for y in (14, 36))
+         + plate("M24 58H100L96 114H28Z", STEEL) + paint("M29 62H46L45 110H33Z", LIGHT)
+         + plate("M56 68H90L88 104H57Z", DARK, 3)
+         + edge("M62 88L73 76L84 88M63 100L73 90L83 100", "ACC", 6), 12))
 
 SIGHT_RAIL = (
     plate("M16 86H112V102H104V110H92V102H82V110H70V102H60V110H48V102H38V110H26V102H16Z", DARK)
