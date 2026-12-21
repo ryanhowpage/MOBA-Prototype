@@ -1389,6 +1389,10 @@ static func area_land(area) -> void:
 	mark_zone(gm, area.team, area.ability)
 	if rec.form != "crest":
 		gm.set_shader_parameter("edge_color", rec.accent)
+	elif area.fx_style == "keel:E" and rim_for(area.ability)[1] == 0:
+		# Anchor Drop's outer shockwave only slows.
+		gm.set_shader_parameter("edge_color", SLOW_EDGE)
+		gm.set_shader_parameter("rim_style", 2)
 	var b := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2))
 	b["pos"] = Vector3(0, 0.4, 0)
 	b["amount"] = clampi(int(r * 14.0), 16, 48)
