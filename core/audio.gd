@@ -276,7 +276,8 @@ static func is_silent_run(args: PackedStringArray) -> bool:
 	if OS.has_feature("movie"):
 		return false
 	for a in args:
-		var path := a.trim_prefix("res://").trim_prefix("./")
+		# Windows shells pass backslashes, and some scripts pass full paths.
+		var path := ProjectSettings.localize_path(a.replace("\\", "/")).trim_prefix("res://").trim_prefix("./")
 		if path.begins_with("tests/") or path.begins_with("tools/"):
 			return true
 	return false
