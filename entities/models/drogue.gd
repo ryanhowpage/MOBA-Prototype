@@ -11,6 +11,12 @@ extends ChampionModel
 ## the harness vents smoke and the chute spills out over him.
 
 const EMBER := Color(1.0, 0.54, 0.24)
+## The open canopy: where it flies over the pack, and its size there. Folded
+## away it waits tiny inside the pack, so his mesh is no taller than he is
+## (select screens and portraits frame him by its box).
+const CHUTE_AT := Vector3(0, 0.7, 0)
+const CHUTE_SIZE := Vector3(1.2, 0.45, 1.2)
+const CHUTE_FOLDED := 0.03
 
 var _seam_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
@@ -68,7 +74,7 @@ func _build() -> void:
 	# Folded drogue chute pack on top (white cloth), and the ripcord handle.
 	_chute = pivot(Vector3(0, 0.82, -0.2), torso)
 	part(box(0.26, 0.1, 0.16), DarkRelay.hull_mat(Color(0.82, 0.82, 0.8)), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _chute)
-	_chute_open = part(sphere(0.6, 12), glass_mat(Color(0.95, 0.95, 0.92), 0.85, 0.3), Vector3(0, 0.7, 0), Vector3.ZERO, Vector3(1.2, 0.45, 1.2), _chute)
+	_chute_open = part(sphere(0.6, 12), glass_mat(Color(0.95, 0.95, 0.92), 0.85, 0.3), Vector3.ZERO, Vector3.ZERO, CHUTE_SIZE * CHUTE_FOLDED, _chute)
 	_chute_open.visible = false
 	part(box(0.04, 0.04, 0.03), _seam_mat, Vector3(-0.15, 0.62, 0.14), Vector3.ZERO, Vector3.ONE, torso)
 	# Shoulder plates.
@@ -111,7 +117,6 @@ func on_revive() -> void:
 	_chute_t = 9.0
 	_chaff = 0.0
 	_chute_open.visible = false
-	_chute_open.position = Vector3(0, 0.7, 0)
 	visible = true
 
 
@@ -157,7 +162,8 @@ func _pose(delta: float) -> void:
 	if _chute_open.visible:
 		var pop := ease01(_chute_t / 0.15)
 		# Never quite zero: the sculpted canopy's bone needs a real basis.
-		_chute_open.scale = Vector3(1.2, 0.45, 1.2) * maxf(pop * (1.0 - ease01((_chute_t - 0.9) / 0.3)), 0.001)
+		_chute_open.position = CHUTE_AT
+		_chute_open.scale = CHUTE_SIZE * maxf(pop * (1.0 - ease01((_chute_t - 0.9) / 0.3)), 0.001)
 		hips.position.y -= 0.3 * (1.0 - ease01(_chute_t / 0.4))
 	for can in _canisters:
 		can.visible = _chaff <= 0.0 or _chaff > 0.85

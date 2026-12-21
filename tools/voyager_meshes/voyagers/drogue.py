@@ -387,7 +387,8 @@ def chute(b, torso):
 
 def canopy(b):
     """The open chute: twelve gores cut from banners, a vent, eight cords. Its
-    node is hidden until he lands, and squashes it to under half height. No ink
+    node waits tiny in the pack until he lands (so the mesh's box stays his
+    size), then grows and squashes it to under half height. No ink
     here: the outline keeps its width when a hidden node shrinks its bone."""
     o = b.bone("_chute_open")
     n = 12
