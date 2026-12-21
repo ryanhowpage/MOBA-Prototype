@@ -199,7 +199,7 @@ Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.65, Range 1.3, K.Res 36,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Second Haul | Every 4th auto-attack also hits every enemy within 1.5 m of the target for full attack damage and heals you for 20 (+6 per level after 1) (+1% max health) for each enemy it hits. | | |
+| Passive | Second Haul | Every 4th auto-attack also hits every enemy within 1.5 m of the target for the full damage of the attack and heals you for 20 (+6 per level after 1) (+1% max health) for each enemy it hits. | | |
 | Q | Heave | Dashes up to 6 m, then hits every enemy within 1.8 m of where you land for 75 / 95 / 115 / 135 (+30% NRG +40% bonus K.Res and E.Res) energy damage. Slows by 45% for 2 s. | 50 | 13 / 12.5 / 12 / 11.5 |
 | W | Ballast Plating | Shields you for 170 / 230 / 290 / 350 (+30% NRG +60% bonus K.Res and E.Res) for 3 s. Roots every enemy within 3 m of you for 0.75 s: they can't move or dash, but can still attack and cast. You gain 10 max health for the rest of the match for each enemy Voyager it roots. | 50 | 15 / 14.5 / 14 / 13.5 |
 | E | Dead Weight | Creates a 2.6 m zone around you that lasts 3 s. Enemies inside take 35 / 45 / 55 / 65 (+20% NRG) energy damage per second. Slows enemies inside by 35%. | 45 | 13 / 12.5 / 12 / 11.5 |

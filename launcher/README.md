@@ -24,15 +24,17 @@ re-downloads any that are missing or damaged (it never starts the game).
 
 **Voyager Test** (`vtest` in files and commands) is DEV plus Voyagers that
 aren't released yet, for playing them against bots in practice. It appears in
-the dropdown with DEV once the tester code is entered, installs to
+the dropdown with DEV once a tester has access, installs to
 `games\vtest`, and is published to `channels/vtest-<code>/` by
 `.github/workflows/voyager-test.yml` (which branches go in is
 `.github/voyager-test.cfg`). Its online protocol is ahead of the DEV server's,
 so it is offline only.
 
-**DEV is private.** The dropdown shows only Main until a tester presses
-**Tester Code** and enters the DEV code; the launcher remembers it. DEV is
-published to `channels/beta-<code>/`, the bucket can't be listed, and every
+**DEV is private.** The dropdown shows only Main until someone signs in with
+Discord and has the **DEV Tester** role on the Ryan's Relay server; the account
+service (`tools/accounts`) then hands the launcher the channel code. The code can
+also be typed under **Tester Code**. The DEV game server checks the role too, so
+a code alone installs DEV but can't join it. DEV is published to `channels/beta-<code>/`, the bucket can't be listed, and every
 file is stored under its hash, so without the code there's no way to find it.
 The code is `RELAY_BETA_CODE` in the storage env file (and in
 `.moba-secrets\beta-tester-code.txt` on Ryan's PC). To change it, publish the

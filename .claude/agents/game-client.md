@@ -38,9 +38,9 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
   and team-colored.
 - **Server-ready.** Keep visuals and input separate from simulation logic: the
   dedicated server runs the simulation headless with no client code.
-- Voyager and NPC models are built in code (`entities/models/`) in the "Ryan's
-  Relay" neon nebula style; use the palette and material helpers in
-  `core/dark_relay.gd` and keep new visuals cheap to draw.
+- Voyager rigs are built in code (`entities/models/`) and drawn with sculpted meshes
+  in the Lit Hull look (`CLAUDE.md`, "Look"). After changing a rig, rebuild its mesh
+  (`tools/voyager_meshes/`, `tools/npc_meshes/`) and keep new visuals cheap to draw.
 
 ## When you finish
 

@@ -28,10 +28,10 @@ Everything balance-related lives in data, not code:
 - `data/stat_points.tres`: what a leftover skill point buys (each option's flat `stats` and percent `stats_pct` per point) and an optional cap per option.
 - `data/spells/*.tres` and `data/spell_rules.tres`: utility spells and each class's default pair (see [Utility spells](utility-spells.md#utility-spells)).
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
-- `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
-- `data/items/champion_builds.tres`: recommended build paths per Voyager, shown in the shop (bots use the class builds above).
+- `data/items/shop_rules.tres`: starting gold, passive and kill gold, sell-back share, fallback builds per class.
+- `data/items/champion_builds.tres`: recommended build paths per Voyager, shown in the shop and followed by bots (each path's `bot_weight` sets how often).
 - `entities/minion.gd` (`configure`): minion stats.
-- `entities/tower.gd` (`configure`): tower stats.
+- `data/tower_rules.tres`: tower health, damage and range per tier, the shot ramp, and tower and gate gold.
 - `core/main.gd`: wave timing. `core/bot_ai.gd`: `miss_last_hit_chance` makes the bot easier or harder.
 
 ### Bot last hits

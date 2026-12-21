@@ -295,7 +295,7 @@ func _build() -> void:
 	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
-		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
+		"Every Voyager's Kit, Talents And Bonds", "voyager_backstories"))
 	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: _cover_with(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
 	var draft_tool := _button("Draft Tool", open_draft_tool)
@@ -448,7 +448,7 @@ func _build() -> void:
 	_direct.add_child(_host)
 	_host_record = CheckBox.new()
 	_host_record.text = "Record Replays Of Hosted Games"
-	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Multiplayer > Replays)", "record_replays")
+	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Online > Replays)", "record_replays")
 	_host_record.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_direct.add_child(_host_record)
 	_address.text_changed.connect(_directory.set_host)
