@@ -650,6 +650,8 @@ func _set_team_size(n: int) -> void:
 
 
 func _on_mode_pick(i: int) -> void:
+	if _jammer_on:
+		return
 	var n := int(_mode_pick.get_item_metadata(i))
 	picked_map = MatchSetup.MAP_SPIRE if n == MODE_SPIRE_FIVE else ""
 	if n == MODE_DELTA:
@@ -858,8 +860,19 @@ func _jammer_applies() -> bool:
 		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
 
 
+func _lock_jammer_setup(locked: bool) -> void:
+	_mode_pick.disabled = locked
+	_random_box.disabled = locked
+	for team in _bot_controls:
+		for bot in team:
+			if bot != null:
+				bot.champ.disabled = locked or random_bots
+				bot.lane.disabled = locked
+
+
 func _open_jammer() -> void:
 	_jammer_on = true
+	_lock_jammer_setup(true)
 	_jammer_left = _jammer.pick_seconds
 	jammer_spots = [-1, randi() % _jammer.spot_names.size()]
 	_jammer.set_placed(false)
@@ -874,6 +887,7 @@ func _open_jammer() -> void:
 func _close_jammer() -> void:
 	_jammer_on = false
 	_jammer.hide()
+	_lock_jammer_setup(false)
 	for c: Control in [_filter, _grid_scroll, _detail]:
 		c.show()
 	_header.show_time(0.0, false)
@@ -1012,6 +1026,9 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		_show_lineup(true)
+		return
+	if _jammer_on:
+		_draw_jammer_bar()
 		return
 	var spire_mode := _is_spire_mode()
 	_start.disabled = not spire_mode and _filter.empty.visible
