@@ -922,9 +922,9 @@ func play_reactor(id: String, unit, pos: Vector3) -> void:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - float(_reactor_last.get(gate, -100.0)) < ReactorFx.REPEAT_GAP:
 			return
-		_reactor_last[gate] = now
-		if _reactor_last.size() > 256:
+		if _reactor_last.size() >= 256:
 			_reactor_last.clear()
+		_reactor_last[gate] = now
 	if _sfx(key) != null:
 		play_at(key, pos, vol, key)
 	else:

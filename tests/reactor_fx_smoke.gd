@@ -60,6 +60,12 @@ func _run() -> void:
 	_check(get_tree().get_nodes_in_group("ability_fx").size() > before, "the cues spawned effects")
 	# Frequent Modules hold to one cue per gap.
 	ReactorFx._last.clear()
+	Audio._reactor_last.clear()
+	for i in 256:
+		Audio._reactor_last[str(i)] = -100.0
+	Audio.play_reactor("belt_feed", me, me.global_position)
+	_check(Audio._reactor_last.has("%d:belt_feed" % me.get_instance_id()), "audio throttle retains the newest cue at capacity")
+	Audio._reactor_last.clear()
 	var first := ReactorFx._throttled(me, "belt_feed")
 	var second := ReactorFx._throttled(me, "belt_feed")
 	_check(not first and second, "a frequent Module's repeat inside the gap is skipped")
