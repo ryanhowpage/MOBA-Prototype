@@ -26,6 +26,7 @@ func _ready() -> void:
 	_test_abandoned_tournament()
 	_test_jammer_remake()
 	_test_delayed_results()
+	_test_drain_returns()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -419,4 +420,19 @@ func _test_delayed_results() -> void:
 	_check(server._results_wait(10.0) >= 65.0, "Delayed viewers receive the result before the lobby")
 	server._referees[42] = true
 	_check(server._results_wait(10.0) == 10.0, "Referees watch live")
+	server.free()
+
+
+func _test_drain_returns() -> void:
+	var server := DedicatedServer.new()
+	server.phase = DedicatedServer.PHASE_MATCH
+	server._seats = [[0], [0]]
+	server._remember_departure({"team": 1, "seat": 0, "account": "a", "name": "Ana"}, false)
+	server._remember_departure({"name": "Viewer"}, true)
+	_check(server._return_seat("account:a") == [1, 0], "A returning account gets its old seat")
+	_check(server._return_seat("guest:ana").is_empty(), "A matching name cannot take an account seat")
+	_check(server._return_watchers.has("guest:viewer") and not server._return_watchers.has("guest:new"), "Only previous viewers can return")
+	server._peers[3] = {"team": -1, "seat": -1}
+	server._take_seat(3, 1, 0)
+	_check(server._return_seats.is_empty(), "Reusing a seat cancels its old return")
 	server.free()

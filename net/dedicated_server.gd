@@ -498,6 +498,9 @@ var _selection_bots_only := false
 var accounts: GameAccountService
 var _held_labels := {}
 var _account_replacement := false
+# Only while a game is in progress. Never let a guest claim a signed-in identity.
+var _return_seats := {}
+var _return_watchers := {}
 var _report_accounts := {}
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
@@ -1643,11 +1646,35 @@ func _is_draining() -> bool:
 	return FileAccess.file_exists(marker) and FileAccess.get_modified_time(marker) >= _started_at
 
 
-func _refuse_during_drain(peer_id: int) -> bool:
-	if not _is_draining():
+static func _return_key(account: String, nm: String) -> String:
+	if not account.is_empty():
+		return "account:" + account
+	return "guest:" + PlayerProfile.sanitize(nm).to_lower()
+
+
+func _remember_departure(p: Dictionary, watching: bool) -> void:
+	if _account_replacement or phase not in [PHASE_DRAFT, PHASE_MATCH, PHASE_RESULTS]:
+		return
+	var key := _return_key(p.get("account", ""), p.name)
+	if watching:
+		_return_watchers[key] = true
+	else:
+		_return_seats[key] = [p.team, p.seat]
+
+
+func _return_seat(key: String) -> Array:
+	var seat: Array = _return_seats.get(key, [])
+	if not seat.is_empty() and _seats[seat[0]][seat[1]] == 0:
+		return seat
+	return []
+
+
+func _refuse_during_drain(peer_id: int, returning: bool) -> bool:
+	if not _is_draining() or (returning and phase in [PHASE_DRAFT, PHASE_MATCH, PHASE_RESULTS]):
 		return false
-	# Keeps the process up for the drain grace second after this refusal.
-	_occupied_ms = Time.get_ticks_msec()
+	# A refused newcomer must not extend an abandoned tournament's grace.
+	if _held_seats.is_empty():
+		_occupied_ms = Time.get_ticks_msec()
 	_reject.rpc_id(peer_id, "This Match Is Restarting For An Update. Pick Another Match.")
 	_flush()
 	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -1698,6 +1725,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_pending.erase(peer_id)
 	_referees.erase(peer_id)
 	if _spectators.has(peer_id):
+		_remember_departure(_spectators[peer_id], true)
 		_spectators.erase(peer_id)
 		print("DedicatedServer: spectator %d left" % peer_id)
 		# Held tournament seats keep the match for the players reconnecting.
@@ -1719,6 +1747,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	var champ = p.champ
 	if phase == PHASE_MATCH and _decisions != null and is_instance_valid(champ):
 		_decisions.had_leaver = true
+	_remember_departure(p, false)
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
 	if not _account_replacement and _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
@@ -1878,6 +1907,8 @@ func _free_seat_for_newcomer() -> Array:
 func _take_seat(peer_id: int, team: int, seat: int) -> void:
 	var p: Dictionary = _peers[peer_id]
 	_free_seat(p.team, p.seat, peer_id)
+	if not _return_seats.is_empty():
+		_return_seats.erase(_return_seats.find_key([team, seat]))
 	_seats[team][seat] = peer_id
 	p.team = team
 	p.seat = seat
@@ -1950,6 +1981,8 @@ func _start_draft() -> void:
 	if _tournament() and not bots_only and _human_count() != team_count() * seats_per_team():
 		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		return
+	_return_seats.clear()
+	_return_watchers.clear()
 	comp.on_draft_start()
 	if _needs_selection():
 		_begin_selection(bots_only)
@@ -3933,6 +3966,8 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
+	_return_seats.clear()
+	_return_watchers.clear()
 	_held_seats.clear()
 	_held_labels.clear()
 	_report_accounts.clear()
@@ -4109,8 +4144,6 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if not _pending.has(peer_id):
 		return
 	_pending.erase(peer_id)
-	if _refuse_during_drain(peer_id):
-		return
 	if version != PROTOCOL_VERSION:
 		_reject_version(peer_id, version)
 		return
@@ -4134,6 +4167,12 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 			seat = _held_seats[held_name]
 		elif previous == 0 or phase not in [PHASE_DRAFT, PHASE_MATCH]:
 			seat = []
+	var key := _return_key(account, player_name)
+	var returning := _return_seat(key) if not _tournament() and previous == 0 else []
+	if _refuse_during_drain(peer_id, rejoining or previous != 0 or not returning.is_empty()):
+		return
+	if not returning.is_empty() and _is_draining():
+		seat = returning
 	if seat.is_empty():
 		_reject.rpc_id(peer_id, "The match is full.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
@@ -4179,8 +4218,6 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	if not _pending.has(peer_id):
 		return
 	_pending.erase(peer_id)
-	if _refuse_during_drain(peer_id):
-		return
 	if version != PROTOCOL_VERSION:
 		_reject_version(peer_id, version)
 		return
@@ -4191,13 +4228,19 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 		return
 	if identity.has("name"):
 		player_name = identity.name
-	if _spectators.size() >= max_spectators and _account_peer(_spectators, identity.get("account", "")) == 0:
+	var account: String = identity.get("account", "")
+	var previous := _account_peer(_spectators, account)
+	var key := _return_key(account, player_name)
+	if _refuse_during_drain(peer_id, previous != 0 or _return_watchers.has(key)):
+		return
+	if _spectators.size() >= max_spectators and previous == 0:
 		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
 	_replace_account(identity)
 	_players_joined += 1
 	var nm := _unique_name(player_name, "Spectator %d" % _players_joined)
+	_return_watchers.erase(key)
 	_spectators[peer_id] = _new_spectator(nm, Time.get_ticks_msec())
 	_spectators[peer_id].merge(identity, true)
 	print("DedicatedServer: peer %d (%s) spectates (%s)" % [peer_id, nm, phase])
