@@ -1477,6 +1477,9 @@ func _simulate(delta: float) -> void:
 		return
 
 	if recall_left >= 0.0:
+		_tick_status(delta)
+		if not is_recalling():
+			return
 		recall_left -= delta
 		if recall_left <= 0.0:
 			recall_left = -1.0
@@ -1488,6 +1491,9 @@ func _simulate(delta: float) -> void:
 		return
 
 	if channel_left >= 0.0:
+		_tick_status(delta)
+		if not is_channeling():
+			return
 		if base_teleport_anchor != null:
 			var anchor = base_teleport_anchor.get_ref()
 			if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or not anchor.alive or anchor.team != team:
@@ -1527,6 +1533,7 @@ func _simulate(delta: float) -> void:
 		if is_stunned() or is_silenced() or knocked or in_stasis() or beam_node == null or not is_instance_valid(beam_node):
 			end_beam_channel()
 		elif beam_channel_left > 0.0:
+			_tick_status(delta)
 			return
 		else:
 			beam_channel_left = 0.0

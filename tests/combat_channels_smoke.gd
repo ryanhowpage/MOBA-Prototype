@@ -35,6 +35,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_case_1()
 	_case_2()
+	_case_8()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -71,3 +72,20 @@ func _case_2() -> void:
 	drop._finish(c)
 	_check(c.carried_cell == null and not drop._taken, "C2 No distant pickups")
 	systems.free()
+
+
+func _case_8() -> void:
+	for mode in ["recall", "channel", "beam"]:
+		var c := _hero("quasar")
+		c.grant_shield(100.0, 0.5)
+		c.apply_slow(0.3, 0.5)
+		c.parry_time = 0.5
+		if mode == "recall":
+			c.start_recall()
+		elif mode == "channel":
+			c.start_channel(3.0, "Picking up", Callable())
+		else:
+			c.beam_channel_left = 3.0
+			c.beam_node = self
+		_step(c, 15)
+		_check(c.shield == 0.0 and c.slow_time <= 0.0 and c.parry_time <= 0.0, "C8 Timers during " + mode)
