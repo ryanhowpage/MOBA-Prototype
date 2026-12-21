@@ -1121,15 +1121,20 @@ static func _set_relic(c, r: Dictionary) -> bool:
 			if lr != null:
 				loadout.append(lr)
 		c.relic_loadout = loadout
-	# A nearby ally can grant Bastion Field even before we own a relic.
-	for key in ["bastion_field", "momentum_core"]:
-		var buff: Dictionary = r.get(key, {})
-		if float(buff.get("until", 0.0)) > Game.match_time:
-			if c.timed_stats.get(key, {}).get("stats") != buff.stats:
-				changed = true
-			c.timed_stats[key] = buff
-		elif c.timed_stats.erase(key):
+	return changed
+
+
+## Replace the owner's full set, including removals. Extending only a deadline
+## does not require a stat rebuild or an inventory notification.
+static func _set_timed_stats(c: Champion, timed: Dictionary) -> bool:
+	if c.timed_stats == timed:
+		return false
+	var changed := c.timed_stats.size() != timed.size()
+	for key in timed:
+		if c.timed_stats.get(key, {}).get("stats") != timed[key].stats:
 			changed = true
+			break
+	c.timed_stats = timed.duplicate(true)
 	return changed
 
 
@@ -1204,15 +1209,6 @@ func _apply_private(me: Dictionary) -> void:
 			c._recast_until["Q"] = rc
 		else:
 			c._recast_until.erase("Q")
-		# Overwatch: attack speed on the client's own copy too.
-		var w: AbilityData = c.abilities.get("W")
-		var watch_end := float(me.get("watch_end", 0.0))
-		if w != null and w.kind == "overwatch":
-			if watch_end > Game.match_time:
-				restat = restat or not c.timed_stats.has("overwatch")
-				c.timed_stats["overwatch"] = {"until": watch_end, "stats": {"attack_speed_pct": w.attack_speed_pct}}
-			elif c.timed_stats.erase("overwatch"):
-				restat = true
 	if me.has("stow_rc") and StowawayKit.owns(c):
 		for pair in [["W", "stow_rc"], ["R", "bo_rc"]]:
 			var until := float(me.get(pair[1], 0.0))
@@ -1236,15 +1232,6 @@ func _apply_private(me: Dictionary) -> void:
 		c.strafe_tally = int(me.tally)
 		c.strafe_next_gun = str(me.gun)
 		c.strafe_reload_until = float(me.reload)
-		for key in ["W", "R"]:
-			var a: AbilityData = c.abilities[key]
-			var ends := float(me.mags_end if key == "W" else me.overclock_end)
-			if ends > Game.match_time:
-				var bonus := {"attack_speed_pct": a.attack_speed_pct} if key == "W" else {"attack_damage": a.gun_kin}
-				restat = restat or not c.timed_stats.has(a.kind)
-				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
-			elif c.timed_stats.erase(a.kind):
-				restat = true
 	if me.has("tide_bank") and RocheKit.owns(c):
 		c.roche_bank = float(me.tide_bank)
 	if me.has("sail") and VelaKit.owns(c):
@@ -1252,17 +1239,6 @@ func _apply_private(me: Dictionary) -> void:
 		# the client's range ring and walk prediction read.
 		c.vela_sail_ready = bool(me.sail)
 		c.vela_solar_stacks = int(me.solar)
-		var solar_end := float(me.solar_end)
-		if solar_end > Game.match_time:
-			c.timed_stats[VelaKit.SOLAR_KEY] = {"until": solar_end, "stats": {}}
-		else:
-			c.timed_stats.erase(VelaKit.SOLAR_KEY)
-	var corona = me.get("corona", null)
-	if corona is Dictionary and float(corona.get("until", 0.0)) > Game.match_time:
-		restat = restat or not c.timed_stats.has("solstice_corona")
-		c.timed_stats["solstice_corona"] = {"until": float(corona.until), "stats": corona.get("stats", {})}
-	elif c.timed_stats.erase("solstice_corona"):
-		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
 	var rush: Array = me.get("rush", [0, 0.0])
@@ -1323,6 +1299,8 @@ func _apply_private(me: Dictionary) -> void:
 	inv.remote_undo_label = str(me.get("undo_label", ""))
 	# A new relic or tier brings new stats (DedicatedServer._private_state
 	# doesn't send derived stats).
+	if me.has("timed_stats") and _set_timed_stats(c, me.timed_stats):
+		restat = true
 	if me.has("relic") and _set_relic(c, me["relic"]):
 		restat = true
 	if restat:

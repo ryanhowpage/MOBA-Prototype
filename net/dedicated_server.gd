@@ -2951,20 +2951,15 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
 
-	# Solstice's Corona: NRG and haste for the stance, so the HUD shows them.
-	# Always sent (empty when off, so deltas stay small) so an early clear on
-	# death reaches the client.
-	state["corona"] = c.timed_stats.get("solstice_corona", {})
+	# Mutable dictionaries must not change the previous private delta baseline.
+	state["timed_stats"] = c.timed_stats.duplicate(true)
 	if StrafeKit.owns(c):
 		state["tally"] = c.strafe_tally
 		state["gun"] = c.strafe_next_gun
 		state["reload"] = c.strafe_reload_until
-		state["mags_end"] = c.timed_stats.get("hot_mags", {}).get("until", 0.0)
-		state["overclock_end"] = c.timed_stats.get("twin_overclock", {}).get("until", 0.0)
 	if VelaKit.owns(c):
 		state["sail"] = c.vela_sail_ready
 		state["solar"] = c.vela_solar_stacks
-		state["solar_end"] = c.timed_stats.get(VelaKit.SOLAR_KEY, {}).get("until", 0.0)
 	if RocheKit.owns(c):
 		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
 	if PayloadKit.owns(c):
@@ -2973,7 +2968,6 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		# Paint's recast window and spots left, so the client lets Q recast.
 		state["paint_rc"] = c._recast_until.get("Q", 0.0)
 		state["paint_left"] = c.payload_paint_left
-		state["watch_end"] = c.timed_stats.get("overwatch", {}).get("until", 0.0)
 	if TorqueKit.owns(c):
 		state["spin"] = roundi(c.spin)
 	if KlaxonKit.owns(c):
@@ -3074,9 +3068,7 @@ static func _relic_state(c) -> Dictionary:
 		loadout.append(r.id)
 	return {"id": c.relic.id if c.relic != null else "", "tier": c.relic_tier,
 		"ready": c.relic_ready_at, "pending": c.relic_choice_pending,
-		"until": c.relic_choice_until, "loadout": loadout,
-		"bastion_field": c.timed_stats.get("bastion_field", {}),
-		"momentum_core": c.timed_stats.get("momentum_core", {})}
+		"until": c.relic_choice_until, "loadout": loadout}
 
 
 ## The Ordnance strip state for c's HUD, trimmed for the wire: the pool total
