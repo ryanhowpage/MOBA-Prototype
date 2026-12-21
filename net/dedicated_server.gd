@@ -2953,6 +2953,8 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 
 	# Mutable dictionaries must not change the previous private delta baseline.
 	state["timed_stats"] = c.timed_stats.duplicate(true)
+	if is_instance_valid(c.pet):
+		state["pet_respawn"] = snappedf(c.pet.respawn_left, 0.1)
 	if StrafeKit.owns(c):
 		state["tally"] = c.strafe_tally
 		state["gun"] = c.strafe_next_gun

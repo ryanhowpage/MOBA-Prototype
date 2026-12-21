@@ -135,6 +135,14 @@ func _ready() -> void:
 	check(rider.cast("R", Vector3.ZERO) and client.net.last_cast_key == "R", "Breakout sends its recast to the server")
 	check(rider._predicted_fx.is_empty(), "Breakout waits for the server burst before playing its recast cue")
 	rider.free()
+	me.pet = Pet.new()
+	me.pet.respawn_left = 4.5
+	var reboot := client.net._private_state(me)
+	me.pet.respawn_left = 0.0
+	client._apply_private(reboot)
+	check(is_equal_approx(me.pet.respawn_left, 4.5), "The Pickler's reboot timer reaches its owner")
+	me.pet.free()
+	me.pet = null
 	var original_armor := me.armor
 	var level_row := DedicatedServer._quantize_row(31, me)
 	level_row[8] = me.level + 1

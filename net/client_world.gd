@@ -1158,6 +1158,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.assists = me.get("assists", 0)
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
+	if is_instance_valid(c.pet):
+		c.pet.respawn_left = float(me.get("pet_respawn", 0.0))
 	c.recall_left = me.recall_left
 	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
