@@ -14,6 +14,13 @@ var _rev := 0.0
 var _clamp_arm: Node3D
 var _jaw_a: Node3D
 var _jaw_b: Node3D
+# Loose pieces of the sculpted mesh, for the animators.
+var _ore: Node3D
+var _cap_l: Node3D
+var _cap_r: Node3D
+var _beacon: Node3D
+var _lantern: Node3D
+var _chain: Node3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 
@@ -83,6 +90,16 @@ func _build() -> void:
 	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ring = part(torus(0.9, 1.0, 32), _ring_mat, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
 	_ring.visible = false
+
+	# Pivots of the sculpted mesh's loose pieces, after every older node: the
+	# ore in the bin, the rain caps on the exhausts (hinged at their back
+	# edge), the turning beacon, the lantern on its hook and the tow chain.
+	_ore = pivot(Vector3(0, 0.86, -0.25), _body)
+	_cap_l = pivot(Vector3(0.47, 1.3, -0.36), _body)
+	_cap_r = pivot(Vector3(-0.47, 1.3, -0.36), _body)
+	_beacon = pivot(Vector3(-0.1, 1.3, 0.04), _body)
+	_lantern = pivot(Vector3(0.42, 0.64, 0.53), _body)
+	_chain = pivot(Vector3(0, 0.03, 0.52), _body)
 
 
 func _pose(delta: float) -> void:
