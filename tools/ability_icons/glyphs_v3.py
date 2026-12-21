@@ -70,10 +70,24 @@ SLAM = (
     + paint("M74 94L71 111L64 98ZM68 91L55 96L60 86Z", YELLOW)
 )
 
+# Forward-leaning pauldron and a visor tucked behind it.
+CHECK = (
+    edge("M22 53H49M18 69H37M24 85H44", YELLOW, 5)
+    + plate("M36 46L39 31L55 21L75 25L84 40L77 59L52 65Z", STEEL)
+    + paint("M41 42L81 35L77 53L51 57Z", INK)
+    + light("M55 45L75 42")
+    + plate("M32 95L49 64L78 51L97 53L110 77L97 96L61 103Z", YELLOW)
+    + paint("M40 91L53 68L77 57L89 57L67 67L52 92Z", WHITE)
+    + paint("M54 99L75 65L85 61L65 100ZM70 99L91 61L95 69L81 97Z", IRON)
+    + plate("M86 96L100 63L108 77L98 94Z", DARK, 3)
+    + edge("M96 54L107 43M103 58L114 54", WHITE, 4)
+)
+
 V3 = {
     "keel_q": TOW,
     "keel_w": BRACE,
     "keel_e": DROP,
     "keel_r": LAST,
     "rivet_q": SLAM,
+    "rivet_w": CHECK,
 }
