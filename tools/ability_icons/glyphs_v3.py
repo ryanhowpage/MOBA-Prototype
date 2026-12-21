@@ -18,6 +18,18 @@ TOW = (
     + light("M56 55L68 41")
 )
 
+# Interlocked plates catch a frontal hit.
+BRACE = (
+    plate("M19 36L64 20L109 36L103 72Q97 94 64 109Q31 94 25 72Z", GOLD)
+    + plate("M28 42L64 29L100 42L94 72Q88 88 64 100Q40 88 34 72Z", OLIVE, 3)
+    + paint("M64 31L99 43L93 72Q87 87 64 98Z", "#354432")
+    + edge("M24 38L64 24L92 34", WHITE)
+    + plate("M33 50L55 58L64 47L73 58L95 50L92 65L71 74L64 91L57 74L36 65Z", STEEL, 3)
+    + paint("M36 53L57 61L64 52L64 79L59 70L38 62Z", LIGHT)
+    + light("M43 59L64 68L85 59")
+)
+
 V3 = {
     "keel_q": TOW,
+    "keel_w": BRACE,
 }
