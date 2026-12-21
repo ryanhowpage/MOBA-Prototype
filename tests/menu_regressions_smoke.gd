@@ -38,6 +38,7 @@ func _run() -> void:
 	select.queue_free()
 	await get_tree().process_frame
 	_spire_page()
+	_spells()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -67,3 +68,17 @@ func _spire_page() -> void:
 	_check(not result.is_empty() and result[0][1] == ReactorPage.recommended(result[0][0].champion_class),
 			"Spire confirms the drafted class page")
 	select.queue_free()
+
+
+func _spells() -> void:
+	var host := SelectionHost.new()
+	add_child(host)
+	for custom in [false, true]:
+		var select := ChampionSelect.new()
+		select.setup = load("res://data/match_setup.tres").duplicate()
+		add_child(select)
+		select.spell_ids = Spells.default_ids("Marksman")
+		select._spells_custom = custom
+		host._on_champion_confirmed(select._champions[0], 5, select)
+		_check(Game.picked_spells == (select.spell_ids if custom else []), "Remember only custom spells")
+	host.queue_free()
