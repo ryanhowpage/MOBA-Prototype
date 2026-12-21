@@ -374,7 +374,8 @@ func _build() -> void:
 	_lineup.scroll_active = false
 	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lineup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_lineup.custom_minimum_size = Vector2(150, 0)
+	# 110 keeps the 5v5 row (3 relics + Reactor tile) inside DESIGN_SIZE.x.
+	_lineup.custom_minimum_size = Vector2(110, 0)
 	_lineup.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	options.add_child(_lineup)
 	var filler := Control.new()

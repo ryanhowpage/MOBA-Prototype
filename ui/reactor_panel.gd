@@ -622,6 +622,7 @@ func _show_group(g: String) -> void:
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var b := NodeButton.new(m, MODULE_ICON)
 		b.name = "Module_" + m.id
+		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		b.pressed.connect(_pick_module.bind(m.id))
 		card.add_child(b)
 		var text := VBoxContainer.new()

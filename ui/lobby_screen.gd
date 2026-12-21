@@ -185,6 +185,9 @@ func _fit_window() -> void:
 	scale = Vector2(k, k)
 	position = Vector2.ZERO
 	size = win / k
+	if _reactor_panel != null:
+		_reactor_panel.position = Vector2.ZERO
+		_reactor_panel.size = size
 
 
 func _process(delta: float) -> void:
@@ -210,7 +213,7 @@ func _process(delta: float) -> void:
 ## Mouse wheel over a champion card steps through its passive and abilities
 ## (instead of scrolling the grid).
 func _input(event: InputEvent) -> void:
-	if _hover == "" or not (event is InputEventMouseButton and event.pressed):
+	if _reactor_panel != null or _hover == "" or not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		_hover_card.cycle(1)
@@ -225,7 +228,8 @@ func _input(event: InputEvent) -> void:
 func _update_hover() -> void:
 	var at := ""
 	var mouse := get_viewport().get_mouse_position()
-	var board_up := _broadcast != null and _broadcast.visible
+	# The Reactor editor covers the grid: no hover card over it.
+	var board_up := (_broadcast != null and _broadcast.visible) or _reactor_panel != null
 	if not board_up and _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
 		for path in _cards:
 			var card: PanelContainer = _cards[path]
@@ -1092,6 +1096,9 @@ func _refresh() -> void:
 	var phase := _phase()
 	var l := net.lobby
 	var drafting := phase == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
+	if not drafting and _reactor_panel != null:
+		# Leaving the draft (back to the lobby or into the match) closes the editor.
+		_reactor_panel.close()
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
 	_title.text = ("Voyager Select  ·  %s  ·  %s" if drafting else "Lobby  ·  %s  ·  %s") % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
