@@ -154,8 +154,12 @@ func _lobby_labels() -> void:
 	net.lobby = {"phase": DedicatedServer.PHASE_LOBBY, "map": MatchSetup.MAP_DELTA, "team_size": 3,
 		"team_count": 3, "seats": [[], [], []], "you": 1, "leader": 1}
 	lobby.net = net
+	lobby._reactor_sent_for = "previous_pick"
+	lobby._reactor_panel = ReactorPanel.new()
+	lobby.add_child(lobby._reactor_panel)
 	lobby._refresh()
 	_check("3v3v3" in lobby._title.text and "The Delta" in lobby._title.text, "lobby title says 3v3v3 on The Delta (%s)" % lobby._title.text)
+	_check(lobby._reactor_panel == null and lobby._reactor_sent_for == "", "leaving draft closes Reactor and allows the same pick to resend")
 	var shown := ""
 	for i in lobby._size_pick.item_count:
 		if lobby._size_pick.get_item_metadata(i) == 3:
