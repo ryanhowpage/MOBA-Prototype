@@ -27,6 +27,8 @@ class Bridge:
         if self.rule != -1 and orders[self.rule] != [0]:
             raise AssertionError("Rule bot received policy order")
         teams = [dict.fromkeys(ev.METRICS, x) for x in (10, 8)]
+        for team in teams:
+            team["enemy_minions_10m"] = 100
         reason = {1: "tower", 2: "deaths"}.get(self.seed, "time")
         info = dict(seed=self.seed, reason=reason,
                     seconds=42 if reason != "time" else self.minutes * 60, teams=teams)
@@ -103,6 +105,24 @@ class EvaluationTests(unittest.TestCase):
                 if path == checkpoint:
                     torch.testing.assert_close(target.policy.predict_values(new_obs),
                                                source.policy.predict_values(old_obs))
+
+    def test_farming_rates(self):
+        def row(side, seconds, cs, enemy_cs):
+            return dict(side=side, seconds=seconds, blue="rivet", red="payload", opponent="rule",
+                        policy=dict.fromkeys(ev.METRICS, cs) | {"enemy_minions_10m": 100, "no_effect": {"Q": 2}},
+                        rival=dict.fromkeys(ev.METRICS, enemy_cs))
+
+        rows = [row("blue", 600, 90, 60), row("red", 60, 1, 2)]
+        rates = ev.summarize(rows)["cs_per_min"]
+        self.assertAlmostEqual(rates["policy"], 91 / 11)
+        self.assertAlmostEqual(rates["rival"], 62 / 11)
+        self.assertEqual(rates["leads"], 1)
+        stats = ev.rule_farming(rows + [dict(rows[0], opponent="self")])
+        self.assertEqual(stats["Overall"]["no_effect"]["Q"], 4)
+        self.assertEqual(stats["Overall"]["full_games"], 1)
+        self.assertAlmostEqual(stats["Overall"]["target_share"], 0.85)
+        self.assertEqual(stats["rivet"]["policy"], 9)
+        self.assertIsNone(stats["payload"]["enemy_minions_10m"])
 
     def test_wilson(self):
         lo, hi = ev.wilson(5, 10)
