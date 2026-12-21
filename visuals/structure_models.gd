@@ -48,6 +48,16 @@ static func tower(team_color: Color) -> Node3D:
 	var band := NpcLook.team_band(team_color, 1.16, 3.75, 4)
 	band.rotation_degrees.y = 45.0  # square collar around the square body
 	model.add_child(band)
+	# Pivots for the sculpted model's moving parts: the claws round the orb,
+	# and the broken ring that floats inside them, centered on the orb.
+	var crown := Node3D.new()
+	crown.name = "Crown"
+	crown.position.y = 4.0
+	model.add_child(crown)
+	var crown_ring := Node3D.new()
+	crown_ring.name = "CrownRing"
+	crown_ring.position.y = 0.7
+	crown.add_child(crown_ring)
 	return model
 
 
