@@ -86,7 +86,7 @@ static func sign_in(changes := {}) -> void:
 		"badges": [{"id": "creator", "note": ""}, {"id": "developer", "note": ""}, {"id": "contributor", "note": "Sound"}, {"id": "tester", "note": ""}, {"id": "founder", "note": ""}],
 		"badge": {"id": "creator", "note": ""},
 		"mastery": {"xp": {"photon": 1900.0, "epoch": 420.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0, "rewards": _rules().mastery.rewards},
-		"skins": {"all": VoyagerSkins.catalog().keys(), "season_only": ["rivet_first_light", "cordon_first_light", "vesper_first_light", "corona_first_light"], "owned": Array(VoyagerSkins.of("photon")) + ["rivet_first_light"], "worn": {"photon": VoyagerSkins.of("photon")[0]}, "credits": 500.0},
+		"skins": {"all": VoyagerSkins.catalog().keys(), "season_only": ["rivet_first_light", "cordon_first_light", "vesper_first_light", "corona_first_light"], "owned": Array(VoyagerSkins.of("photon")) + ["rivet_first_light"], "worn": {"photon": VoyagerSkins.of("photon")[0], "rivet": "rivet_first_light"}, "credits": 500.0},
 		"styles": {"title": {"all": Cosmetics.catalog().title.keys(), "owned": ["early_signal", "space_cadet", "night_shift", "loose_cannon", "void_walker", "adept:photon"], "worn": "night_shift"},
 			"banner": {"all": Cosmetics.catalog().banner.keys(), "owned": ["long_haul", "drone_swarm", "comet_run"], "worn": "comet_run"},
 			"ward": {"all": Cosmetics.catalog().ward.keys(), "owned": ["hazard_tape", "rose_gold"], "worn": "hazard_tape"}, "map": {"all": Cosmetics.catalog().map.keys(), "owned": ["sunrise"], "worn": ""}},
