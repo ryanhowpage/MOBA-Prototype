@@ -179,7 +179,7 @@ func _statuses() -> void:
 		"taunted": func(s: float) -> void:
 			foe.taunt_by = Game.player if s > 0.0 else null
 			foe.taunt_time = s,
-		"blinded": func(s: float) -> void: foe.blind_time = s,
+		"sight_capped": func(s: float) -> void: foe.sight_cap_time = s,
 		"grounded": func(s: float) -> void: foe.grounded_time = s,
 	}
 	_check(Audio.STATUS_HITS.keys() == starts.keys(), "every status with a sound is tested")
@@ -203,6 +203,16 @@ func _statuses() -> void:
 	drawn.free()
 	Game.vision = null
 	foe.visible = true  # the fog hid it
+	# A decoy sounds like the Voyager it copies.
+	var decoy := Decoy.spawn(foe, foe.team, 5.0)
+	decoy.add_child(StatusFx.for_unit(decoy))
+	await _frames(3)
+	_heard.clear()
+	decoy.apply_silence(2.0)
+	await _frames(3)
+	_check(_heard.any(func(x) -> bool: return x.begins_with("silence_hit")), "silencing a decoy sounds like silencing a Voyager")
+	decoy.queue_free()
+	await _frames(2)
 
 
 func _bodies() -> void:

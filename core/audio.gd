@@ -1083,7 +1083,7 @@ func play_reactor(id: String, unit, pos: Vector3) -> void:
 
 ## Statuses with a sound of their own when they start on a Voyager. StatusFx
 ## plays them as it draws the status, so they need no network message.
-const STATUS_HITS := {"silence": "silence_hit", "taunted": "taunt_hit", "blinded": "blind_hit", "grounded": "grounded_hit"}
+const STATUS_HITS := {"silence": "silence_hit", "taunted": "taunt_hit", "sight_capped": "blind_hit", "grounded": "grounded_hit"}
 
 
 func play_status(kind: String, unit, pos: Vector3) -> void:
@@ -1097,7 +1097,7 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 		"cooldown_reset":
 			var own := champion_sound(unit, "reset")
 			play_at(own if own != "" else "cooldown_reset", pos, 0.0, "cooldown_reset")
-		"silence", "taunted", "blinded", "grounded":
+		"silence", "taunted", "sight_capped", "grounded":
 			play_at(STATUS_HITS[kind], pos)
 
 
