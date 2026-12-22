@@ -86,7 +86,7 @@ func _build() -> void:
 	_tags = pivot(Vector3(0.27, 0.1, 0.29), torso)
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation = Vector3(-windup_blend * 1.2 - attack_kick * 0.35 + step * 0.2, 0, -0.1)
 	_weld_mat.emission_energy_multiplier = 1.5 + windup_blend * 5.0 + attack_kick * 6.0
@@ -98,69 +98,95 @@ func _pose(delta: float) -> void:
 		_spools[i].position = Vector3(0.2 * (-1.0 if i == 0 else 1.0), 0.5, -0.3)
 		_spools[i].rotation.z = 0.0
 	_window.visible = true
+	if time > 0.0:
+		var run := minf(stride_scale, 1.0)
+		var rock := sin(time * 1.32) * idle_weight() * (1.0 - ease01(death_t / 0.45) if dying else 1.0)
+		var pull := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+		var fire := ease01(attack_kick * 1.6)
+		var recoil := sin(PI * attack_kick)
+		var lag := gait_wave(-1.15)
+		torso.rotation.z -= 0.07 * cos(gait_phase) * run
+		torso.rotation.y += 0.08 * rock + 0.26 * pull + 0.16 * fire
+		torso.rotation.x -= 0.18 * recoil
+		head.rotation.y -= 0.24 * rock + 0.16 * pull
+		_arm(arm_r, Vector3(-1.36, 0.0, -0.08), pull)
+		_arm(arm_r, Vector3(-1.5 - 0.29 * recoil, 0, -0.13), fire)
+		arm_l.rotation.z += 0.18 * run + 0.33 * fire
+		hand_l.rotation.y = 0.24 * rock + (0.0 if dying else 0.46 * flourish())
+		_hook.rotation = Vector3(0.26 * run + 0.35 * lag + 0.4 * recoil, 0, 0.18 * rock - 0.31 * lag)
+		_tags.rotation = Vector3(-0.23 * run - 0.14 * lag, 0, 0.14 * rock + 0.22 * recoil)
 	if cast_pulse > 0.0:
 		var t := cast_t()
 		var w := cast_env()
+		var rise := ease01(t / 0.08)
+		var lag_cast := ease01((t - 0.04) / 0.22) * w
+		_hook.rotation.x += 0.66 * sin(TAU * t - 0.6) * lag_cast
+		_hook.rotation.z += 0.46 * sin(PI * t) * lag_cast
+		_tags.rotation.x -= 0.38 * sin(PI * t) * lag_cast
 		match cast_key:
 			"Q":
 				# Bolt Gun: welder levelled at the target, the claw clamped on
 				# its wrist; the bolt kicks the arm up and rocks the cockpit.
-				var aim := ease01(t / 0.05)
-				var kick := ease01((t - 0.05) / 0.05) * (1.0 - ease01((t - 0.2) / 0.4))
-				_arm(arm_r, Vector3(-1.5 - 0.45 * kick, 0.0, 0.12), aim * w)
-				_arm(arm_l, Vector3(-1.25 - 0.3 * kick, 0.0, -0.55), aim * w)
-				torso.rotation.y += 0.3 * aim * w
-				torso.rotation.x -= 0.14 * kick * w
-				head.rotation.x = -0.25 * kick * w
+				var aim := ease01(t / 0.11)
+				var kick := ease01((t - 0.1) / 0.08) * (1.0 - ease01((t - 0.21) / 0.38))
+				# Bring the wrists together first, then kick both tools up as a pair.
+				_arm(arm_r, Vector3(-1.51 - 0.32 * kick, 0.48, 0.08), aim * w)
+				_arm(arm_l, Vector3(-1.46 - 0.32 * kick, -0.65, -0.24), aim * w)
+				hand_l.rotation.y = -0.52 * aim * w
+				torso.rotation.y -= 0.36 * aim * w
+				torso.rotation.x -= 0.17 * kick * w
+				head.rotation.y += 0.34 * aim * w
+				head.rotation.x = -0.18 * kick * w
 				_weld_mat.emission_energy_multiplier += 7.0 * (1.0 - ease01(t / 0.3)) * w
 			"W":
 				# Scaffold Wall: both arms scoop low, then heave up high as the
 				# scaffold rises; feet braced wide, cockpit tipped back to
 				# watch it, spools paying out cable.
-				var scoop := ease01(t / 0.05)
-				var heave := ease01((t - 0.05) / 0.12)
+				var scoop := rise
+				var heave := ease01((t - 0.06) / 0.13)
 				var x := lerpf(lerpf(-0.2, -0.75, scoop), -2.55, heave)
-				_arm(arm_l, Vector3(x, 0.0, 0.32), w)
-				_arm(arm_r, Vector3(x, 0.0, -0.32), w)
-				hips.position.y -= (0.14 * scoop * (1.0 - heave) + 0.05) * w
+				_arm(arm_l, Vector3(x + 0.32 * t, 0.0, 0.52), rise * w)
+				_arm(arm_r, Vector3(x + 0.32 * t, 0.0, -0.52), rise * w)
+				hips.position.y -= (0.06 * scoop * (1.0 - heave) + 0.02 * rise) * w
 				torso.rotation.x += lerpf(0.3 * scoop, -0.18, heave) * w
 				head.rotation.x = -0.4 * heave * w
-				leg_l.rotation.z = 0.16 * w
-				leg_r.rotation.z = -0.16 * w
-				spool_spin = 24.0 * w
+				leg_l.rotation.z = 0.29 * rise * w
+				leg_r.rotation.z = -0.29 * rise * w
+				spool_spin = TAU * ease01(t / 0.85)
 			"E":
 				# Tow Clamp: hunched low behind the claw, which shoots out and
 				# snaps shut; the welder swept back, the spools reel in.
-				var shoot := ease01(t / 0.08)
+				var shoot := ease01(t / 0.12)
 				var shut := ease01((t - 0.1) / 0.06)
-				_arm(arm_l, Vector3(-1.6, 0.0, -0.08), shoot * w)
+				_arm(arm_l, Vector3(-1.92 + 0.45 * t, 0.0, -0.08), shoot * w)
 				hand_l.rotation.y = 1.4 * shut * w
 				_arm(arm_r, Vector3(0.7, 0.0, -0.3), shoot * w)
 				torso.rotation.x += 0.42 * shoot * w
 				torso.rotation.y -= 0.25 * shoot * w
 				head.rotation.x = 0.2 * shoot * w
-				hips.position.y -= 0.1 * shoot * w
+				hips.position.y -= 0.075 * shoot * w
 				leg_l.rotation.x -= 0.5 * shoot * w
 				leg_r.rotation.x += 0.4 * shoot * w
-				spool_spin = -30.0 * w
+				spool_spin = -TAU * ease01(t / 0.78)
 			"R":
 				# Dry Dock: rears up with both arms spread high, then crashes
 				# them down and out to plant the dock frame wide on both
 				# sides, sinking into a splayed crouch; the cockpit glares.
-				var rear := ease01(t / 0.07)
+				var rear := ease01(t / 0.09)
 				var crash := ease01((t - 0.07) / 0.08)
-				var x := lerpf(lerpf(-0.3, -2.7, rear), -0.35, crash)
-				var z := lerpf(lerpf(0.2, 0.55, rear), 1.15, crash)
-				_arm(arm_l, Vector3(x, 0.0, z), w)
-				_arm(arm_r, Vector3(x, 0.0, -z), w)
-				hips.position.y += (0.08 * rear * (1.0 - crash) - 0.2 * crash) * w
+				var plant := ease01((t - 0.09) / 0.105)
+				var x := lerpf(lerpf(-0.3, -2.7, rear), -0.35, plant)
+				var z := lerpf(lerpf(0.2, 0.55, rear), 1.34, plant)
+				_arm(arm_l, Vector3(x, 0.0, z), rise * w)
+				_arm(arm_r, Vector3(x, 0.0, -z), rise * w)
+				hips.position.y += (0.08 * rear * (1.0 - crash) - 0.075 * plant) * w
 				torso.rotation.x += lerpf(-0.2 * rear, 0.22, crash) * w
 				head.rotation.x = lerpf(-0.3 * rear, 0.1, crash) * w
-				leg_l.rotation.z = 0.38 * crash * w
-				leg_r.rotation.z = -0.38 * crash * w
+				leg_l.rotation.z = 0.52 * plant * w
+				leg_r.rotation.z = -0.52 * plant * w
 				leg_l.rotation.x -= 0.3 * crash * w
 				leg_r.rotation.x += 0.15 * crash * w
-				spool_spin = 30.0 * w
+				spool_spin = 2.0 * TAU * ease01(t / 0.92)
 				glare += 3.0 * crash * w
 		_plant_feet()
 	# Rocking on its feet, the cockpit light pulses with each rock.
@@ -168,7 +194,7 @@ func _pose(delta: float) -> void:
 	if f > 0.0:
 		glare += 0.9 * maxf(0.0, sin(TAU * 2.0 * flourish_t())) * f
 	for sp in _spools:
-		sp.rotation.x += delta * spool_spin
+		sp.rotation.x = spool_spin
 	_cockpit_mat.emission_energy_multiplier = 1.6 + glare
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.1
@@ -179,8 +205,12 @@ func _pose(delta: float) -> void:
 ## Death: the cable spools pop off its back and drop away, and the cockpit
 ## window flickers out as it falls.
 func _death_extra(d: float) -> void:
-	var pop := ease01((d - 0.1) / 0.35)
+	var fall := ease01((d - 0.2) / 0.54)
+	_hook.rotation = _hook.rotation.lerp(Vector3(-0.85, 0, 0.54), fall)
+	_tags.rotation = _tags.rotation.lerp(Vector3(-0.64, 0, -0.26), fall)
 	for i in _spools.size():
+		var pop := ease01((d - 0.1 - i * 0.09) / 0.35)
+		_spools[i].rotation.x = TAU * pop
 		var s := -1.0 if i == 0 else 1.0
 		_spools[i].position = Vector3(0.2 * s + 0.22 * s * pop, 0.5 + 0.25 * pop - 0.55 * pop * pop, -0.3 - 0.35 * pop)
 		_spools[i].rotation.z = 1.5 * pop * s
