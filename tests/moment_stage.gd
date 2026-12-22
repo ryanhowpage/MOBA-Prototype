@@ -5,7 +5,7 @@ extends Node3D
 ##     --fixed-fps 30 res://tests/moment_stage.tscn -- what=death names=rime,bloom out=/tmp/fx
 ## Writes <what>.jpg: a row per Voyager (or Module) and a column per moment.
 ## what= is recall, leave (the last of a recall, then gone), depart, arrive,
-## fizzle, transit, death or reactor.
+## fizzle, transit, death, levelup, rank, respawn or reactor.
 ## names= are Voyager ids; for reactor, Module ids (all of them by default).
 ## names=recall, depart or death picks one Voyager per form.
 ## view=enemy films it as the other team sees it.
@@ -15,7 +15,8 @@ extends Node3D
 
 const MOMENTS := {"recall": [0.05, 0.35, 0.65, 0.97], "transit": [0.05, 0.35, 0.65, 0.97], "leave": [1.0, 2.35, 2.6, 2.9, 3.4],
 	"depart": [0.04, 0.14, 0.27, 0.4, 0.6, 0.85], "arrive": [0.05, 0.15, 0.3, 0.5, 0.75], "fizzle": [0.05, 0.4, 0.55, 0.8],
-	"death": [0.12, 0.5, 1.0, 1.42, 1.55, 1.8, 2.15], "reactor": [0.07, 0.2, 0.4, 0.7]}
+	"death": [0.12, 0.5, 1.0, 1.42, 1.55, 1.8, 2.15], "reactor": [0.07, 0.2, 0.4, 0.7],
+	"levelup": [0.07, 0.2, 0.36, 0.5, 0.75, 1.05], "rank": [0.07, 0.2, 0.36, 0.55, 0.8], "respawn": [0.07, 0.25, 0.5, 0.62, 0.8, 1.15]}
 ## Modules that act on an enemy (the others on an ally), and the reach of some.
 const ON_ENEMY := ["afterburner", "clean_exit", "lone_signal", "grinder", "overload", "long_fuse", "mana_furnace", "sweet_spot", "decoy_beacon", "perimeter"]
 const REACH := {"go_signal": 5.0, "signal_boost": 6.0, "power_share": 6.0}
@@ -185,6 +186,12 @@ func _film(id: String) -> Array:
 			RecallFx.arrive({"unit": c, "x": 0.0, "z": 0.0})
 		"death":
 			c.take_damage(99999.0, others[0], Unit.DMG_TRUE)
+		"levelup":
+			MomentFx.level_up(c)
+		"rank":
+			MomentFx.rank_learned(c, "Q")
+		"respawn":
+			MomentFx.respawn(c)
 		"reactor":
 			ReactorFx._last.clear()
 			Game.emit_fx("reactor", c, null, {"id": id, "target": others[0], "r": REACH.get(id, 0.0), "d": 3.0})
