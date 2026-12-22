@@ -212,7 +212,9 @@ func _death_extra(d: float) -> void:
 		var pop := ease01((d - 0.1 - i * 0.09) / 0.35)
 		_spools[i].rotation.x = TAU * pop
 		var s := -1.0 if i == 0 else 1.0
-		_spools[i].position = Vector3(0.2 * s + 0.22 * s * pop, 0.5 + 0.25 * pop - 0.55 * pop * pop, -0.3 - 0.35 * pop)
+		# The body ends face down, so -Z is up by then: the drums hop off the
+		# back and come to rest on the floor beside the hips.
+		_spools[i].position = Vector3(0.2 * s + 0.5 * s * pop, 0.5 - 0.3 * pop, -0.3 + 0.38 * pop - 1.2 * pop * (1.0 - pop))
 		_spools[i].rotation.z = 1.5 * pop * s
 	_window.visible = d < 0.25 or (d < 0.75 and fmod(d * 11.0, 1.0) < 0.45)
 
