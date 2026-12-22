@@ -149,7 +149,7 @@ func _film_one(id: String) -> void:
 	if _last > 0.0:
 		life = _last
 	await _frames(1)
-	var sheet := Image.create(VIEW.x * _cols, VIEW.y, false, Image.FORMAT_RGB8)
+	var sheet := Image.create(_view.x * _cols, _view.y, false, Image.FORMAT_RGB8)
 	var at := 1
 	for i in _cols:
 		var want := roundi(lerpf(2.0, life * 30.0, pow(float(i) / (_cols - 1), 0.85)))
@@ -162,7 +162,7 @@ func _film_one(id: String) -> void:
 		await RenderingServer.frame_post_draw
 		var shot := get_viewport().get_texture().get_image()
 		shot.convert(Image.FORMAT_RGB8)
-		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, VIEW), Vector2i(i * VIEW.x, 0))
+		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, _view), Vector2i(i * _view.x, 0))
 	sheet.save_png("%s/%s.png" % [_out, id])
 	print("wrote %s/%s.png" % [_out, id])
 	for n in get_tree().get_nodes_in_group("ability_fx"):
