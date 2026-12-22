@@ -74,6 +74,9 @@ var kept_below: PackedByteArray = []
 var kept_base: Array[Transform3D] = []
 var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
+## How straight (0..1) an arm is held whatever its angle: node -> share. GunAim
+## sets it for an arm that aims, so the gun doesn't dip with the elbow.
+var stiff: Dictionary = {}
 ## Rest ankle height (model space) per shin bone: the floor the crouch fit
 ## keeps it above.
 var foot_rest_y: PackedFloat32Array = []
@@ -306,6 +309,17 @@ func unbend() -> void:
 			kept_written[k] = kept_base[k]
 
 
+## Where the mesh draws node `n` (a hand, or what it holds) for the pose set
+## right now, in model space: past a bent elbow that isn't the node's own place.
+func drawn(n: Node3D) -> Transform3D:
+	var at := BlendedBody.model_xform(model, n)
+	var lb := _limb_for(n)
+	if lb[0] < 0 or lb[1] == 0 or kinds[lb[0]] != "fore":
+		return at
+	var arm := BlendedBody.model_xform(model, drivers[lb[0]])
+	return arm * _bend_local(lb[0], _elbow(drivers[lb[0]])) * arm.affine_inverse() * at
+
+
 func _sync_bones() -> void:
 	var xf: Array[Transform3D] = []
 	xf.resize(drivers.size())
@@ -419,4 +433,4 @@ func _elbow(arm: Node3D) -> float:
 	var x := arm.rotation.x
 	var swing := clampf(-x / 0.45, 0.0, 1.0)
 	var raised := smoothstep(0.75, 1.35, absf(x))
-	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised)
+	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised) * (1.0 - float(stiff.get(arm, 0.0)))

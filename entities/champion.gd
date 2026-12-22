@@ -252,6 +252,7 @@ var double_shot_time := 0.0
 ## (stun, slow, drain...) land with it; then queued until that attack lands.
 var empower_ability: AbilityData = null
 var _empower_landing: Array = []
+var _instant_parried := false
 ## True between queueing an empowered attack and its shot being made, so a
 ## ranged shot takes its empower with it (see _setup_projectile).
 var _empower_shot_pending := false
@@ -336,8 +337,8 @@ var _sample_next := -1.0
 ## speed from samples, and seconds left before they all wear off.
 var sample_rush_stacks := 0
 var sample_rush_left := 0.0
-## Charged Glove bonuses waiting for the attack that carries them to land.
-var _charged_landing: Array = []
+## Charged Glove payload for an instant hit or the shot being created.
+var _charged_bonus := 0.0
 ## Lifesteal surge (AbilityData.lifesteal_buff_pct): extra lifesteal until
 ## surge_time runs out, then surge_hp_cost of current health is lost.
 var surge_lifesteal := 0.0
@@ -1477,6 +1478,9 @@ func _simulate(delta: float) -> void:
 		return
 
 	if recall_left >= 0.0:
+		_tick_status(delta)
+		if not is_recalling():
+			return
 		recall_left -= delta
 		if recall_left <= 0.0:
 			recall_left = -1.0
@@ -1488,6 +1492,9 @@ func _simulate(delta: float) -> void:
 		return
 
 	if channel_left >= 0.0:
+		_tick_status(delta)
+		if not is_channeling():
+			return
 		if base_teleport_anchor != null:
 			var anchor = base_teleport_anchor.get_ref()
 			if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or not anchor.alive or anchor.team != team:
@@ -1527,6 +1534,7 @@ func _simulate(delta: float) -> void:
 		if is_stunned() or is_silenced() or knocked or in_stasis() or beam_node == null or not is_instance_valid(beam_node):
 			end_beam_channel()
 		elif beam_channel_left > 0.0:
+			_tick_status(delta)
 			return
 		else:
 			beam_channel_left = 0.0
@@ -1652,7 +1660,7 @@ func order_move(p: Vector3) -> void:
 	if jump_time > 0.0 and DrogueKit.owns(self):
 		return
 	if dashing:
-		_order_after_dash = null  # the newest order wins once the dash ends
+		_order_after_dash = {"kind": "move", "value": p}
 	attack_move_dest = null
 	_attack_move_pick = null
 	if not alive or dashing or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
@@ -1750,6 +1758,8 @@ func _tick_attack_move() -> void:
 		if o.kind == "attack":
 			if is_instance_valid(o.value) and o.value.alive:
 				order_attack(o.value)
+		elif o.kind == "move":
+			order_move(o.value)
 		else:
 			order_attack_move(o.value)
 	if attack_move_dest == null:
@@ -1951,6 +1961,13 @@ func start_recall() -> void:
 		return
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
+	if in_stasis() or is_stunned() or knocked or is_taunted() or is_silenced():
+		return
+	if is_charging() or scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or jump_time > 0.0 \
+			or (zerus != null and zerus.winding_up()):
+		return
+	if is_channeling():
+		cancel_recall()
 	stop_motion()
 	recall_left = recall_duration()
 	decision_order.emit(&"recall", null)
@@ -3397,6 +3414,8 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 
 func _setup_projectile(shot) -> void:
+	shot.charged_bonus = _charged_bonus
+	_charged_bonus = 0.0
 	if _empower_shot_pending and not _empower_landing.is_empty():
 		_empower_shot_pending = false
 		shot.empower_ability = _empower_landing.pop_back()
@@ -3477,11 +3496,7 @@ func _release_attack(t) -> void:
 		charged = p.amount_for(self)
 		passive_cooldown_left = p.cooldown
 		Game.emit_fx("passive", self, null, {"target": t})
-	# Every attack queues an entry so the bonus lands with the attack that carried it.
-	if p != null and p.trigger == "charged_attack":
-		_charged_landing.append(charged)
-		if _charged_landing.size() > 4:
-			_charged_landing.pop_front()
+	_charged_bonus = charged
 	if t != null and is_instance_valid(t) and t.team != team:
 		# Binary Lock: the attack on a Hunted target carries the bonus.
 		if p != null and p.trigger == "pack_hunt" and t.hunted_by == self and t.hunted_time > 0.0:
@@ -3518,18 +3533,21 @@ func _release_attack(t) -> void:
 		Game.emit_fx("passive", self, null, {"effect": "double_shot_spent"})
 	var instant_gun := strafe_gun if projectile_speed <= 0.0 or instant_attack else ""
 	var true_round := instant_gun != "" and instant_gun != "L" and strafe_tally >= p.tally_unlock
+	_instant_parried = false
 	super._release_attack(t)
 	_empower_shot_pending = false
-	if instant_gun != "":
+	if instant_gun != "" and not _instant_parried:
 		StrafeKit.landed(self, t, instant_gun, true_round)
 	if double_shot:
 		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
 	Relics.on_attack(self, t)
 	empower_time = 0.0
-	if fire and p.effect != "bonus_damage":
-		_fire_passive(p, t)
-	if shock:
-		_fire_passive(p, t)
+	# A parried swing never lands, so its passive doesn't either.
+	if not _instant_parried:
+		if fire and p.effect != "bonus_damage":
+			_fire_passive(p, t)
+		if shock:
+			_fire_passive(p, t)
 	if model != null:
 		model.on_attack()
 
@@ -4010,7 +4028,16 @@ func _attack_info(t, info: Dictionary) -> void:
 		info["gun"] = strafe_gun
 
 
+func _discard_parried_attack() -> void:
+	_instant_parried = true
+	_charged_bonus = 0.0
+	if _empower_shot_pending and not _empower_landing.is_empty():
+		_empower_landing.pop_back()
+
+
 func _on_attack_landed(target, amount: float) -> void:
+	var bonus := _charged_bonus
+	_charged_bonus = 0.0
 	Relics.on_attack_landed(self, target, amount)
 	ReactorPage.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
@@ -4050,9 +4077,8 @@ func _on_attack_landed(target, amount: float) -> void:
 		heal(amount * steal * ItemPassivesD.drink_mult(self, target), self, true)
 	if inventory != null:
 		inventory.on_attack_landed(target, amount, crit)
-	if not _charged_landing.is_empty():
-		var bonus: float = _charged_landing.pop_front()
-		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
+	if bonus > 0.0:
+		if target != null and is_instance_valid(target) and target.alive and target.team != team:
 			target.take_damage(bonus, self, p.damage_type_id())
 			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -4592,7 +4618,7 @@ func _on_death(killer) -> void:
 	_empower_shot_pending = false
 	spellblade_time = 0.0
 	double_shot_time = 0.0
-	_charged_landing.clear()
+	_charged_bonus = 0.0
 	if data != null and data.passive != null and data.passive.trigger == "attack_stacks" and passive_stacks >= maxi(data.passive.count, 1):
 		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
 	passive_stacks = 0
@@ -4920,7 +4946,13 @@ func _after_hit(dealt: float, src, kind: int) -> void:
 	if back < 0.5:
 		return
 	Champion._reflecting = true
+	var was_source = Unit.pending_source
+	var was_crit := Unit.pending_crit
+	Unit.pending_source = null
+	Unit.pending_crit = Crits.NONE
 	src.take_damage(back, self, DMG_ENERGY)
+	Unit.pending_source = was_source
+	Unit.pending_crit = was_crit
 	Champion._reflecting = false
 	if passive_cooldown_left <= 0.0:
 		# A flash at most twice a second, so a burn doesn't strobe.

@@ -249,12 +249,12 @@ def body(b, hips, torso, legs):
     for a in (42, 62):
         p, n = BODY.around(a, .110, .052)
         c = k.place(p, n)
-        b.add(vm.cylinder(.027, .027, .096, 10, .006), IVORY, hips, at="torso", local=c @ tr(0, -.052, 0))
-        b.add(vm.cylinder(.029, .029, .020, 10, .004), DARK, hips, at="torso", local=c @ tr(0, -.022, 0))
-        b.add(vm.cylinder(.014, .012, .022, 8, .003), BRASS, hips, at="torso", local=c @ tr(0, .044, 0))
+        b.add(vm.cylinder(.027, .027, .096, 10, .006), IVORY, torso, at="torso", local=c @ tr(0, -.052, 0))
+        b.add(vm.cylinder(.029, .029, .020, 10, .004), DARK, torso, at="torso", local=c @ tr(0, -.022, 0))
+        b.add(vm.cylinder(.014, .012, .022, 8, .003), BRASS, torso, at="torso", local=c @ tr(0, .044, 0))
     p, n = BODY.around(-52, .095, .040)
-    b.add(k.block(.105, .110, .056, .010), STRAP, hips, at="torso", local=k.place(p, n), flat=True)
-    b.add(k.block(.112, .042, .064, .008), DARK, hips, at="torso", local=k.place(p + Vector((0, .036, 0)), n), flat=True)
+    b.add(k.block(.105, .110, .056, .010), STRAP, torso, at="torso", local=k.place(p, n), flat=True)
+    b.add(k.block(.112, .042, .064, .008), DARK, torso, at="torso", local=k.place(p + Vector((0, .036, 0)), n), flat=True)
     skirts(b, hips, legs)
     loose(b)
 

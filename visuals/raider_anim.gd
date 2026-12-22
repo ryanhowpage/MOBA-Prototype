@@ -58,7 +58,7 @@ func _on_strike() -> void:
 	if world == null or arm_r == null or not _rig.is_visible_in_tree():
 		return
 	var s: float = _rig.global_transform.basis.get_scale().x
-	var fwd: Vector3 = -_rig.global_transform.basis.z.normalized()
+	var fwd: Vector3 = _rig.global_transform.basis.z.normalized()
 	NpcFx.muzzle(world, _rig.global_position + fwd * 0.6 * s + Vector3(0, 0.6 * s, 0), RaiderModel.EMBER, s * 0.5, false)
 
 

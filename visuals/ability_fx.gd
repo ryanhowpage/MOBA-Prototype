@@ -1190,12 +1190,16 @@ static func dress_shot(shot) -> void:
 	# Its footprint on the ground: a streak as wide as what it hits.
 	var streak := ShotStreak.new()
 	streak.shot = shot
+	streak.head = head
 	streak.color = tc
 	streak.hostile = hostile
 	spawn_into_world(streak, Vector3(shot.global_position.x, 0.0, shot.global_position.z))
 	# Trail, left in the world so it lingers after the shot ends.
 	var f := Follow.new()
 	f.target = shot
+	f.visible = head.visible
+	if is_instance_valid(streak):
+		streak.trail = f
 	f.linger = 0.9
 	if spawn_into_world(f, shot.global_position) and front:
 		# Static shed all along the front, not from one point.
@@ -1214,13 +1218,14 @@ static func dress_shot(shot) -> void:
 		var t2 := motif_spec(rec, "trail", maxf(w, 0.6) * 0.8, true)
 		t2["amount"] = 12
 		particles(f, t2)
-	var m := spawn_root(shot.global_position, 0.6)
+	var m := spawn_root(shot.global_position, 0.6) if head.visible else null
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
 	if kind in ["hook", "grapple"] or rec.shape in ["claw", "singularity"]:
 		var tether := Tether.new()
 		tether.shot = shot
+		tether.visible = head.visible and viewer_sees(shot.caster)
 		tether.caster = shot.caster
 		# Gravity Hook's line is violet, not its white-hot accent.
 		tether.color = rec.color.lerp(rec.accent, 0.35) if rec.shape == "singularity" else rec.accent
@@ -1345,6 +1350,7 @@ static func dress_area(area) -> void:
 	var stuns: bool = area.ability != null and area.ability.stun_duration > 0.0
 	var tel := Telegraph.new()
 	tel.area = area
+	tel.visible = area.show_all or Game.viewer_sees_landing(area.team, area.global_position)
 	area.add_child(tel)
 	tel.mat = ground_decal(tel, Vector3.ZERO, rec, area.radius, STUN_EDGE if stuns else DAMAGE_EDGE, rec.ground if rec.ground != "" else "rings")
 	mark_zone(tel.mat, area.team, area.ability)
@@ -1371,7 +1377,7 @@ static func dress_area(area) -> void:
 ## shockwave, the ground pattern flashing, the motif bursting up and, for
 ## pillar-form recipes, a column of light.
 static func area_land(area) -> void:
-	if (area.fx_style in ["summit:Q", "summit:E", "summit:R", "bivouac:E", "monolith:Q"] or (area.follow_unit != null and not area.show_all)) and not Game.viewer_sees_landing(area.team, area.global_position):
+	if not area.show_all and not Game.viewer_sees_landing(area.team, area.global_position):
 		return
 	match area.fx_style:
 		"summit:Q":
@@ -1432,6 +1438,7 @@ static func dress_field(field) -> void:
 	var r: float = field.ability.radius
 	var z := FieldGlow.new()
 	z.field = field
+	z.visible = Game.viewer_sees_landing(field.team, field.global_position)
 	field.add_child(z)
 	z.mat = ground_decal(z, Vector3.ZERO, rec, r, Game.team_color(field.team), rec.ground if rec.ground != "" else "dots")
 	mark_zone(z.mat, field.team, field.ability)
@@ -2833,13 +2840,17 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
-	s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
+	if kind != "ring" or not s.get("reach_ring", false):
+		s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
 	if s.has("grow"):
 		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
 	if kind in SPRITES:
 		var q := p.mesh as QuadMesh
 		q.material.albedo_texture = tex(kind)
+		if kind == "ring" and s.get("reach_ring", false):
+			q.orientation = PlaneMesh.FACE_Y
+			q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0
@@ -3256,6 +3267,8 @@ class Spin extends Node3D:
 ## glance. Fades out after the shot ends.
 class ShotStreak extends MeshInstance3D:
 	const LENGTH := 2.6
+	var head: Node3D
+	var trail: Node3D
 	var shot: Node3D
 	var color := Color.WHITE
 	var hostile := false
@@ -3284,6 +3297,15 @@ class ShotStreak extends MeshInstance3D:
 		d.y = 0.0
 		d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
 		var gp := shot.global_position
+		visible = Game.viewer_sees_landing(shot.team, gp)
+		head.visible = visible
+		if is_instance_valid(trail) and trail.visible != visible:
+			trail.visible = visible
+			if visible:
+				# Discard particles left along the hidden part of the path.
+				for child in trail.get_children():
+					if child is CPUParticles3D:
+						child.restart()
 		var len := clampf(float(shot._traveled), 0.3, LENGTH)
 		global_position = Vector3(gp.x, 0.05, gp.z) - d * len * 0.5
 		basis = Basis(d.cross(Vector3.UP).normalized(), Vector3.UP, -d) * Basis.from_scale(Vector3(w, 1, len))
@@ -3319,6 +3341,7 @@ class FieldGlow extends Node3D:
 	func _process(_delta: float) -> void:
 		if mat == null or field == null or not is_instance_valid(field) or field.ability == null:
 			return
+		visible = Game.viewer_sees_landing(field.team, field.global_position)
 		var d: float = field.ability.delay
 		var t: float = field._time
 		var on := t >= d
@@ -3369,6 +3392,9 @@ class Tether extends MeshInstance3D:
 			if not AbilityFx.viewer_sees(caster) or not AbilityFx.viewer_sees(shot):
 				visible = false
 				return
+		elif not AbilityFx.viewer_sees(caster) or not Game.viewer_sees_landing(shot.team, shot.global_position):
+			visible = false
+			return
 		var a: Vector3 = caster.global_position + Vector3(0, 1.0, 0)
 		var b: Vector3 = shot.global_position + (Vector3.UP if held else Vector3.ZERO)
 		var len := a.distance_to(b)

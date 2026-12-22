@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 	_flare = maxf(0.0, _flare - delta * 2.0)
 	_animate()
 	if not visual_only:
-		while _time >= _next_tick:
+		while _time >= _next_tick and _next_tick < duration:
 			_next_tick += TICK
 			_tick()
 	if _time >= duration:

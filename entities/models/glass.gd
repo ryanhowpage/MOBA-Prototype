@@ -59,7 +59,7 @@ func _build() -> void:
 		_hover.append(h)
 	# Loose parts of the sculpted body, free to swing.
 	_drape = pivot(Vector3(-0.09, 0.125, -0.09), hips)
-	_tether = pivot(Vector3(0.175, 0.13, 0.03), hips)
+	_tether = pivot(Vector3(0.175, 0.13, 0.03), torso)
 
 
 ## Fan blade `i`'s spread angle; `open` 0 folds the fan shut, 1 is the rest

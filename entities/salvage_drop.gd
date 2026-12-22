@@ -72,6 +72,8 @@ func start_pickup(champ) -> bool:
 func _finish(champ) -> void:
 	if _taken or not is_instance_valid(champ) or not champ.alive:
 		return
+	if Game.flat_dist(champ.global_position, global_position) > rules.drop_pickup_range + champ.radius:
+		return
 	_taken = true
 	if on_picked.is_valid():
 		on_picked.call(champ)

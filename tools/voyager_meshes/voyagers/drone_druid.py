@@ -455,7 +455,7 @@ def arm(b, name, hand, side):
     else:
         st = b.bone("_staff")
         b.add(vm.ellipsoid(.040, .044, .044, 10, 8), PAINT, h, at=hand, local=tr(0, .004, 0), color=flat(LEATHER))
-        b.add(vm.moved(k.fist(side, .027), vm.scl(1.08, 1.08, 1.08)), PAINT, st, at="_staff", local=rot(x=-90), color=flat(glove))
+        b.add(vm.moved(k.fist(-side, .027), vm.scl(1.08, 1.08, 1.08)), PAINT, st, at="_staff", local=rot(x=-90), color=flat(glove))
 
 
 # ------------------------------------------------------------------ staff and lantern

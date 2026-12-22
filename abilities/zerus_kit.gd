@@ -102,9 +102,10 @@ func cast(c, a: AbilityData, point: Vector3) -> bool:
 					if hits.has(u) or Game.flat_dist(u.global_position, f.pos) > f.a.radius:
 						continue
 					hits[u] = true
-					u.knock_to(u.global_position.move_toward(f.pos, a.pull_distance), a.pull_speed)
-					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-					add_mark(c, u, a.residue_gain)
+					if not u.can_parry_hit(c):
+						u.knock_to(u.global_position.move_toward(f.pos, a.pull_distance), a.pull_speed)
+					if AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a):
+						add_mark(c, u, a.residue_gain)
 				fields.erase(f)
 		"wick":
 			var t = nearest(c, point, a.cast_range)
