@@ -381,6 +381,17 @@ func _test_first_selection() -> void:
 func _test_disconnect_resume() -> void:
 	var server := DedicatedServer.new()
 	server._leader = 12
+	server.comp.draft_format = Competition.FORMAT_TOURNAMENT
+	server.comp.try_pause(1, "Red", false)
+	_check(server._request_resume(12, 0) != "" and server.comp.resume_left < 0.0, "The opposing leader cannot resume an official team pause")
+	server.comp.on_match_start()
+	server.comp.draft_format = Competition.FORMAT_STANDARD
+	server.comp.pauses_always = true
+	server.comp.try_pause(1, "Red", false)
+	_check(server._request_resume(12, 0) != "", "The opposing leader must wait in an unofficial match")
+	server.comp.pause_elapsed = server.comp.pause_min
+	_check(server._request_resume(12, 0) == "", "The opposing leader can resume after the wait")
+	server.comp.on_match_start()
 	server.comp.try_pause(-1, "Disconnected", true)
 	_check(server._request_resume(13, 1) != "", "A teammate cannot lift a disconnect pause")
 	server._referees[15] = true

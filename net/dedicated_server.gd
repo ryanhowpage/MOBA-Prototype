@@ -1359,7 +1359,8 @@ func rpc_pause(on: bool) -> void:
 
 ## Only the lobby leader can stand in for an absent referee on resume.
 func _request_resume(peer_id: int, team: int) -> String:
-	return comp.try_resume(team, _is_admin(peer_id))
+	var admin := _is_admin(peer_id) if comp.paused_team < 0 else _referees.has(peer_id)
+	return comp.try_resume(team, admin)
 
 
 ## Ctrl+F / Ctrl+Shift+F (Settings > Surrender): start a surrender vote for
