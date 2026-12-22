@@ -20,8 +20,11 @@ extends RefCounted
 ##   openings places on the path (gun space) that flare as the light passes:
 ##            coils, vents, windows. At most 8.
 ##   shot     "beam" (fills the gun), "slug" (a short bolt) or "plasma" (a ball)
-##   color, radius, gap, exit (seconds after the release the light leaves the
-##   muzzle; set it to the time the shot itself takes to reach the muzzle)
+##   radius   half the width of the gap the light runs through: one number, or
+##            one per path point where the gap changes. The beam never gets
+##            wider; a stronger shot fills more of the gap and burns brighter.
+##   color, gap, exit (seconds after the release the light leaves the
+##   muzzle; leave it at 0 when the pose kicks the gun at the release)
 ##
 ## Its nodes are made on the first shot, not in _build(), so a sculpted mesh's
 ## fingerprint never sees them. Without a display it does nothing.
@@ -47,7 +50,7 @@ var path := PackedVector3Array()
 var shape := "channel"
 var shot := "beam"
 var color := Color(0.35, 0.95, 1.0)
-var radius := 0.06
+var radii := PackedFloat32Array([0.06])
 var gap := 0.05
 var exit := 0.0
 var openings := PackedVector3Array()
@@ -82,7 +85,8 @@ func _init(owner: Node3D, gun_node: Node3D, options: Dictionary) -> void:
 	shape = options.get("shape", shape)
 	shot = options.get("shot", shot)
 	color = options.get("color", color)
-	radius = options.get("radius", radius)
+	var r = options.get("radius", 0.06)
+	radii = PackedFloat32Array(r if r is Array or r is PackedFloat32Array else [r])
 	gap = options.get("gap", gap)
 	exit = options.get("exit", exit)
 	openings = PackedVector3Array(options.get("openings", []))
@@ -110,8 +114,8 @@ func update(delta: float, winding: bool) -> void:
 	if winding and phase in [IDLE, DRAINING, FIZZLING] and _shown():
 		_start(1.0)
 		phase = CHARGING
-		# The front is a little short of the muzzle at the release and leaves
-		# in `exit`, together with the shot.
+		# The front reaches the muzzle at the release (or `exit` later) and
+		# leaves with the shot.
 		var windup := windup_time(model)
 		_speed = 1.0 / (windup + exit)
 	if phase == IDLE and _flash <= 0.0:
@@ -149,13 +153,19 @@ func update(delta: float, winding: bool) -> void:
 ## The attack was released: the light runs the rest of the way and leaves.
 ## `power` makes it thicker and brighter (1 is a normal attack).
 func fire(power := 1.0) -> void:
-	_run(power, maxf(exit, 0.001) if phase == CHARGING else maxf(exit, 0.05), phase == CHARGING)
+	_run(power, maxf(exit, 0.001) if phase == CHARGING else maxf(exit, 0.04), phase == CHARGING)
 
 
 ## A shot with no wind-up: the light runs the whole gun in `lead` seconds.
 ## Match it to the moment the pose kicks.
-func cast(power := 1.0, lead := 0.05) -> void:
+func cast(power := 1.0, lead := 0.04) -> void:
 	_run(power, lead, false)
+
+
+## True while any light is still in the gun: hold the barrel on the firing
+## line until it has left.
+func busy() -> bool:
+	return phase in [CHARGING, LEAVING, DRAINING]
 
 
 ## Drops the light at once (death, a hidden or replaced gun).
@@ -206,6 +216,22 @@ func point(u: float) -> Vector3:
 	return path[-1]
 
 
+## Half the width of the gap `u` of the way along the path.
+func radius_at(u: float) -> float:
+	if radii.size() < path.size():
+		return radii[0]
+	var d := clampf(u, 0.0, 1.0) * _dists[-1]
+	for i in range(1, path.size()):
+		if d <= _dists[i]:
+			return lerpf(radii[i - 1], radii[i], (d - _dists[i - 1]) / maxf(_dists[i] - _dists[i - 1], 0.0001))
+	return radii[path.size() - 1]
+
+
+## How much of the gap a shot of the current power fills.
+func fill() -> float:
+	return clampf(0.7 + 0.3 * (_power - 1.0), 0.6, 1.0)
+
+
 func _nearest(p: Vector3) -> float:
 	var best := INF
 	var at := 0.0
@@ -227,20 +253,19 @@ func _draw() -> void:
 	_beam_mat.set_shader_parameter("head", head)
 	_beam_mat.set_shader_parameter("tail", tail)
 	_beam_mat.set_shader_parameter("gain", lit)
-	_beam_mat.set_shader_parameter("radius", radius * (0.4 + 0.6 * _power))
-	var width := radius * (0.5 + 0.5 * _power)
+	_beam_mat.set_shader_parameter("fill", fill())
 	var running := phase in [CHARGING, LEAVING, FIZZLING]
 	_front.position = point(head)
-	_flare(_front, lit if running else 0.0, width * (4.2 if shot == "plasma" else 3.0))
-	_flare(_muzzle, _flash * _flash * 1.3, width * (4.0 + 2.5 * (1.0 - _flash)))
+	_flare(_front, lit if running else 0.0, radius_at(head) * fill() * (2.6 if shot == "plasma" else 2.0))
+	_flare(_muzzle, _flash * _flash * 1.3, radii[-1] * fill() * (3.2 + 1.6 * (1.0 - _flash)))
 	for i in _flares.size():
 		# Each coil or vent flares as the front passes and fades behind it.
 		var past := head - _marks[i]
 		var glow := exp(-past * 5.0) if past >= 0.0 else exp(past * 30.0)
 		if phase == DRAINING:
 			glow *= 1.0 - tail
-		_flare(_flares[i], lit * glow * 0.55, width * 2.6)
-	_light.position = point(head) + Vector3.UP * radius * 2.0
+		_flare(_flares[i], lit * glow * 0.55, radius_at(_marks[i]) * fill() * 2.0)
+	_light.position = point(head) + Vector3.UP * radius_at(head) * 2.0
 	_light.light_energy = (lit * 0.9 if running else 0.0) + _flash * 1.8 * _power
 
 
@@ -317,7 +342,7 @@ func _make_sparks() -> CPUParticles3D:
 	p.lifetime = 0.35
 	p.position = path[-1]
 	p.direction = (path[-1] - path[-2]).normalized()
-	p.spread = 28.0
+	p.spread = 10.0
 	p.gravity = Vector3(0, -3.0, 0)
 	p.initial_velocity_min = 1.5
 	p.initial_velocity_max = 4.5
@@ -352,6 +377,7 @@ func _tube(offsets: Array) -> ArrayMesh:
 	var norms := PackedVector3Array()
 	var tans := PackedFloat32Array()
 	var uvs := PackedVector2Array()
+	var widths := PackedVector2Array()
 	var idx := PackedInt32Array()
 	for off: float in offsets:
 		var base := verts.size()
@@ -360,13 +386,15 @@ func _tube(offsets: Array) -> ArrayMesh:
 			var d := (point(minf(u + 0.02, 1.0)) - point(maxf(u - 0.02, 0.0))).normalized()
 			var side := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized()
 			var up := side.cross(d)
+			var wide := radius_at(u)
 			for s in SIDES + 1:
 				var a := TAU * s / SIDES
 				var n := side * cos(a) + up * sin(a)
-				verts.append(point(u) + side * off + n * radius)
+				verts.append(point(u) + side * off + n * wide)
 				norms.append(n)
 				tans.append_array([d.x, d.y, d.z, 1.0])
 				uvs.append(Vector2(u, float(s) / SIDES))
+				widths.append(Vector2(wide, 0.0))
 		for r in RINGS:
 			for s in SIDES:
 				var i := base + r * (SIDES + 1) + s
@@ -378,6 +406,7 @@ func _tube(offsets: Array) -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TANGENT] = tans
 	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = widths
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)

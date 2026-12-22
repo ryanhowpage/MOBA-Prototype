@@ -30,20 +30,34 @@ var _packs: Array[Node3D] = []
 var _satchel: Node3D
 var _tag: Node3D
 var _antenna: Node3D
+## The sculpted arms bend at the elbow (_bend): each sleeve hangs from
+## _reach_*, each forearm from _fore_*, and the gloves sit on the gun
+## (_grip_*), so they stay on the handle and the rail in every pose.
+const UPPER_R := 0.27
+const UPPER_L := 0.33
+const ELBOW_R := Vector3(-1.0, -0.5, -0.8)
+const ELBOW_L := Vector3(0.7, -1.0, -0.1)
+var _reach_r: Node3D
+var _fore_r: Node3D
+var _grip_r: Node3D
+var _reach_l: Node3D
+var _fore_l: Node3D
+var _grip_l: Node3D
 ## The laser's way through the gun: along the open charge rail on top, then
 ## down between the fork's two prongs.
 const LASER_PATH: Array[Vector3] = [
 	Vector3(0, 0.096, 0.14), Vector3(0, 0.096, 1.05), Vector3(0, 0.060, 1.12),
-	Vector3(0, 0.014, 1.19), Vector3(0, 0.010, 1.385)]
+	Vector3(0, 0.010, 1.19), Vector3(0, 0.010, 1.385)]
+## Half the open width there: the channel on top, then the gap in the fork.
+const LASER_WIDTH: Array[float] = [0.030, 0.030, 0.036, 0.046, 0.046]
 const COILS: Array[Vector3] = [Vector3(0, 0.096, 0.30), Vector3(0, 0.096, 0.55), Vector3(0, 0.096, 0.80)]
-## Seconds a shot takes from Beepis's middle to the muzzle: the laser leaves
-## the gun together with the shot.
-const LASER_EXIT := 0.045
 ## How long Charged Slug stays loaded (data/beepis.tres, E duration).
 const SLUG_TIME := 4.0
 var _laser: GunCharge
 ## Seconds a Charged Slug is still loaded: the next attack's laser is bigger.
 var _slug := 0.0
+## How firmly the barrel is held on the firing line (_aim_gun).
+var _aim := 0.0
 
 
 func _build() -> void:
@@ -136,14 +150,47 @@ func _build() -> void:
 	_satchel = pivot(Vector3(0.19, 0.1, 0.0), _hips)
 	_tag = pivot(Vector3(0.0, -0.09, 1.02), _gun)
 	_antenna = pivot(Vector3(0.165, 0.87, -0.03), _torso)
+	_reach_r = pivot(Vector3.ZERO, _arm_r)
+	_fore_r = pivot(Vector3(0, -UPPER_R, 0), _reach_r)
+	_grip_r = pivot(GRIP_R, _gun)
+	_reach_l = pivot(Vector3.ZERO, _arm_l)
+	_fore_l = pivot(Vector3(0, -UPPER_L, 0), _reach_l)
+	_grip_l = pivot(GRIP_L, _gun)
+	_hold_gun()
 	_laser = GunCharge.new(self, _gun, {"path": LASER_PATH, "openings": COILS,
-		"color": Color(0.27, 0.93, 1.0), "radius": 0.075, "exit": LASER_EXIT})
+		"color": Color(0.27, 0.93, 1.0), "radius": LASER_WIDTH})
 
 
 func update_state(delta: float, speed: float, max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	_slug = maxf(_slug - delta, 0.0)
+	_aim = move_toward(_aim, 1.0 if _laser.busy() else 0.0, delta * (30.0 if _laser.busy() else 7.0))
 	super(delta, speed, max_speed, is_winding, is_stunned)
 	_laser.update(delta, winding_up)
+
+
+## The gun points down the firing line while the laser is in it, whatever the
+## pose and the recoil do, so the laser leaves the way the shot flies. The
+## muzzle climbs once the laser is out.
+func _motion() -> void:
+	super()
+	_aim_gun()
+	_hold_gun()
+
+
+func _aim_gun() -> void:
+	var held := _aim
+	var turned := maxf(held, maxf(windup_blend, attack_kick))
+	if cast_pulse > 0.0 and cast_key in ["Q", "R"]:
+		turned = maxf(turned, cast_env())
+	if turned <= 0.0:
+		return
+	var body := _hips.transform * _torso.transform
+	var now := (body.basis * _gun.basis).z.normalized()
+	var yaw := atan2(now.x, now.z) * (1.0 - turned)
+	var pitch := asin(clampf(now.y, -1.0, 1.0)) * (1.0 - held)
+	var want := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var back := body.basis.inverse()
+	_gun.basis = Basis(Quaternion((back * now).normalized(), (back * want).normalized())) * _gun.basis
 
 
 func on_attack() -> void:
@@ -154,26 +201,27 @@ func on_attack() -> void:
 
 ## Courier's Rhythm: the second round, 0.15 s after the attack.
 func on_second_shot() -> void:
-	_laser.cast(0.8, LASER_EXIT)
+	_laser.cast(0.8, 0.04)
 
 
 func on_cast(kind: String) -> void:
 	super(kind)
 	if dying:
 		return
-	# Each laser leaves the muzzle as the pose kicks.
+	# Each laser leaves the muzzle just before the pose kicks the gun up.
 	match cast_key:
 		"Q":
-			_laser.cast(1.5, 0.05)
+			_laser.cast(1.5, 0.04)
 		"E":
 			_slug = SLUG_TIME
 		"R":
-			_laser.cast(2.2, 0.09)
+			_laser.cast(2.2, 0.08)
 
 
 func on_death() -> void:
 	super()
 	_slug = 0.0
+	_aim = 0.0
 	_laser.stop()
 
 
@@ -181,6 +229,39 @@ func on_death() -> void:
 func _hold_gun() -> void:
 	reach_for(_arm_r, grip_on(_gun, ARM_R_AT, ARM_R_LEN, GRIP_R.y, GRIP_R.z, 0.5))
 	reach_for(_arm_l, grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95))
+	if _reach_r == null:
+		return
+	_bend(_arm_r, _reach_r, _fore_r, _grip_r, _gun.transform * GRIP_R, UPPER_R, ELBOW_R)
+	var at := grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95)
+	_bend(_arm_l, _reach_l, _fore_l, _grip_l, at, UPPER_L, ELBOW_L)
+
+
+## Bends one arm so its wrist meets `target` (torso space): both halves are
+## `half` long and the elbow points toward `out`. Past the arm's reach the
+## shoulder gives a little, then the hand lets go of the gun and stays on the
+## arm.
+func _bend(arm: Node3D, reach: Node3D, fore: Node3D, grip: Node3D, target: Vector3, half: float, out: Vector3) -> void:
+	var from := arm.position
+	var full := half * 1.99
+	var d := maxf(from.distance_to(target), 0.05)
+	var dir := (target - from) / d
+	if d > full:
+		from += dir * minf(d - full, 0.05)
+		d = full
+	var wrist := from + dir * d
+	var side := (out - dir * out.dot(dir)).normalized()
+	var elbow := from + dir * d * 0.5 + side * sqrt(half * half - d * d * 0.25)
+	var upper := Transform3D(_limb_basis(from - elbow, side), from)
+	reach.transform = arm.transform.affine_inverse() * upper
+	fore.transform = upper.affine_inverse() * Transform3D(_limb_basis(elbow - wrist, side), elbow)
+	grip.position = _gun.transform.affine_inverse() * wrist
+
+
+## +Y up the limb, +Z toward the side the elbow points to.
+static func _limb_basis(up: Vector3, side: Vector3) -> Basis:
+	var y := up.normalized()
+	var x := y.cross(side).normalized()
+	return Basis(x, y, x.cross(y))
 
 
 func _pose(_delta: float) -> void:
@@ -340,3 +421,4 @@ func _death_extra(d: float) -> void:
 	_flame_l.scale = Vector3(1.0, 0.05 + sputter, 1.0)
 	_flame_r.scale = _flame_l.scale
 	_flame_mat.emission_energy_multiplier = 3.0 * sputter
+	_hold_gun()
