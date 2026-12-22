@@ -108,4 +108,6 @@ def fall(r):
     pop = mix(ignite(r, 0.6, 1.2) * 1.2, smack(r, 0.08, 500, 6000, 0.014), thump(0.4, 150, 45, 0.12))
     suit = mix(valve(r, 240), thump(0.3, 110, 48, 0.08), cloth(r, 0.25, 1.0))
     out = gas(r, 1.0, 1900, 0.7, [(0, 0.8), (1.0, 0)]) * 0.3
-    return room(r, mix(grow, at(pop, d), at(suit, 0.98) * 0.7, at(out, 1.0), at(fire(r, 0.8, 0.7, [(0, 1), (0.8, 0)]), d) * 0.8), "deck")
+    # The two rings that held the ball drop and wobble flat.
+    rings = mix(*[at(strike(r, "steel", 540 * r.uniform(0.98, 1.02), 0.3, 0.7, 0.35), 1.0 + 0.45 * (1 - 0.78 ** i)) * 0.76 ** i for i in range(8)]) * 0.5
+    return room(r, mix(grow, at(pop, d), at(suit, 0.98) * 0.7, at(out, 1.0), rings, at(fire(r, 0.8, 0.7, [(0, 1), (0.8, 0)]), d) * 0.8), "deck")
