@@ -24,6 +24,10 @@ var _weld_mat: StandardMaterial3D
 var _cockpit_mat: StandardMaterial3D
 var _spools: Array[Node3D] = []
 var _window: MeshInstance3D
+## Things that swing: the crane hook and the bundle of tags from ships it
+## has patched.
+var _hook: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -78,6 +82,8 @@ func _build() -> void:
 	part(box(0.44, 0.04, 0.38), yellow, Vector3(0, 0.15, 0), Vector3.ZERO, Vector3.ONE, head)
 	part(cyl(0.01, 0.01, 0.2, 6), mat_trim, Vector3(0.15, 0.25, -0.1), Vector3.ZERO, Vector3.ONE, head)
 	part(sphere(0.025, 6), DarkRelay.glow_mat(Color(1.0, 0.6, 0.2), 3.0), Vector3(0.15, 0.36, -0.1), Vector3.ZERO, Vector3.ONE, head)
+	_hook = pivot(Vector3(0, 1.0, -0.5), torso)
+	_tags = pivot(Vector3(0.27, 0.1, 0.29), torso)
 
 
 func _pose(delta: float) -> void:

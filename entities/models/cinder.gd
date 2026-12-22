@@ -28,6 +28,10 @@ var _heel_mat: StandardMaterial3D
 var _fin: Array[Node3D] = []
 var _blades: Array[Node3D] = []
 var _swing := 0
+## The two scorched tails of her courier's sash, hanging from the back of the
+## belt. Nothing swings them yet: they are there for her animations.
+var _sash_l: Node3D
+var _sash_r: Node3D
 
 
 func _build() -> void:
@@ -83,6 +87,8 @@ func _build() -> void:
 	for leg in [leg_l, leg_r]:
 		part(box(0.14, 0.3, 0.06), mat_trim, Vector3(0, -0.62, 0.08), Vector3.ZERO, Vector3.ONE, leg)
 		part(cyl(0.04, 0.06, 0.1, 8), _heel_mat, Vector3(0, -0.91, -0.1), Vector3(-70, 0, 0), Vector3.ONE, leg)
+	_sash_l = pivot(Vector3(0.065, 0.13, -0.125), hips)
+	_sash_r = pivot(Vector3(-0.065, 0.13, -0.125), hips)
 
 
 func on_attack() -> void:

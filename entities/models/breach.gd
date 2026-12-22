@@ -12,6 +12,11 @@ extends ChampionModel
 var _ram: Node3D
 var _vent_mat: StandardMaterial3D
 var _ring_mat: StandardMaterial3D
+# Hanging gear, for the animators: the plated apron, a bunch of repair tags on
+# the right hip and the tow line on the left.
+var _apron: Node3D
+var _tags: Node3D
+var _tow: Node3D
 
 
 func _build() -> void:
@@ -50,6 +55,9 @@ func _build() -> void:
 	for i in 3:
 		part(torus(0.15, 0.19, 14), _ring_mat, Vector3(0, 0, -0.1 + i * 0.16), Vector3(90, 0, 0), Vector3.ONE, _ram)
 	part(box(0.22, 0.2, 0.24), mat_trim, Vector3(0, -0.05, 0), Vector3.ZERO, Vector3.ONE, hand_r)
+	_apron = pivot(Vector3(0, 0.07, 0.24), hips)
+	_tags = pivot(Vector3(-0.28, 0.07, 0.16), hips)
+	_tow = pivot(Vector3(0.33, 0.07, -0.06), hips)
 
 
 func _pose(_delta: float) -> void:
