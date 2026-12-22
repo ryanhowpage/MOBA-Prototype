@@ -1,0 +1,47 @@
+name: Crash window check (temporary)
+on:
+  push:
+    branches: [claude/crash-window-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: launcher/go.mod}
+      - run: cd launcher && go test . 
+      - name: Build and run
+        run: |
+          mkdir -p out w srv/channels/main srv/objects
+          (cd launcher && go build -ldflags "-H windowsgui" -o ../w/RelayLauncher.exe .)
+          (cd tools/accounts && go build -o ../../acc.exe .)
+          curl -sSLo g.zip https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_win64.exe.zip
+          unzip -qo g.zip
+          cp Godot_v4.7.1-stable_win64.exe tools/_crashcheck/game/TheRelay.exe
+          python - <<'P'
+          import hashlib,json,os,shutil
+          files=[]
+          for f in os.listdir('tools/_crashcheck/game'):
+              p='tools/_crashcheck/game/'+f; h=hashlib.sha256(open(p,'rb').read()).hexdigest()
+              os.makedirs('srv/objects/'+h[:2],exist_ok=True); shutil.copy(p,'srv/objects/'+h[:2]+'/'+h)
+              files.append({"path":f,"size":os.path.getsize(p),"sha256":h})
+          json.dump({"format":1,"channel":"main","version":"0.18","exe":"TheRelay.exe","args":["--headless","--path",".","-s","c.gd"],"notes":[],"files":files},open('srv/channels/main/manifest.json','w'))
+          P
+          (cd srv && python -m http.server 8111 >/dev/null 2>&1) &
+          ACCOUNTS_STATE_DIR="$PWD/state" ACCOUNTS_PUBLIC_URL=http://127.0.0.1:8112 ./acc.exe --http 127.0.0.1:8112 > out/acc.log 2>&1 &
+          export RELAY_LAUNCHER_URL=http://127.0.0.1:8111/ RELAY_ACCOUNTS_URL=http://127.0.0.1:8112
+          export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222 --remote-allow-origins=*"
+          ./w/RelayLauncher.exe -preview &
+          timeout 400 node tools/_crashcheck/drive.mjs | tee out/result.txt; r=${PIPESTATUS[0]}
+          cat w/games/launcher-prefs.json
+          python -c "import sqlite3;print('STORED',sqlite3.connect('state/accounts.db').execute('select cause,place,report from crashes').fetchall())"
+          cat "$APPDATA/Godot/app_userdata/Ryan's Relay/logs/godot.log" > out/godot.log || true
+          echo "== log"; cat out/godot.log
+          exit $r
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: out, path: out}
