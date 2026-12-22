@@ -53,6 +53,9 @@ func _ready() -> void:
 		_accent = rec.accent
 		if delay > 0.0 and not flash_only:
 			_build_telegraph()
+			var kit := FxKit.of(rec.key)
+			if kit != null:
+				kit.dress(self, self, rec)
 
 
 func _process(delta: float) -> void:
@@ -97,6 +100,9 @@ func _fire() -> void:
 		var a := Vector3(start.x, 1.1, start.z)
 		var b := Vector3(end.x, 1.1, end.z)
 		var w := 0.06 if flash_only else width * 0.32
+		var kit := FxKit.of(fx_style)
+		if kit != null and kit.lit(self, a, b, w, FxCatalog.recipe(fx_style, "laser")):
+			return
 		AbilityFx.beam(a, b, _col, FADE, w)
 		if not flash_only:
 			AbilityFx.beam(a, b, Color.WHITE.lerp(_accent, 0.3), FADE * 0.7, w * 0.35)

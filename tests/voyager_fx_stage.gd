@@ -8,7 +8,9 @@ extends Node3D
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
 ## CQ, CW and CE are Zerus's Condensed abilities.
-## view=enemy shows what the other team sees, cols= changes the moments.
+## view=enemy shows what the other team sees, cols= changes the moments and
+## last= films that many seconds of each (for things that stand a while) and
+## again= presses the key a second time after that many seconds.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
@@ -18,6 +20,8 @@ var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
 var _cols := 6
+var _last := 0.0
+var _again := 0.0
 var _enemy_view := false
 var _frames_too := false
 var _main: Node
@@ -33,6 +37,10 @@ func _ready() -> void:
 			_keys = a.substr(5).split(",")
 		elif a.begins_with("cols="):
 			_cols = maxi(a.substr(5).to_int(), 2)
+		elif a.begins_with("last="):
+			_last = a.substr(5).to_float()
+		elif a.begins_with("again="):
+			_again = a.substr(6).to_float()
 		elif a == "view=enemy":
 			_enemy_view = true
 		elif a == "frames=on":
@@ -86,9 +94,12 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	return c
 
 
+## Lets `n` frames pass without drawing them, which is what takes the time.
 func _frames(n: int) -> void:
+	RenderingServer.render_loop_enabled = _frames_too
 	for i in n:
 		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
 
 
 func _film(id: String) -> void:
@@ -145,11 +156,17 @@ func _film(id: String) -> void:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0
 			p.mana = p.max_mana
+			if a.kind in ["mirror_step", "laser"]:
+				# Photon needs a mirror to step to and to split her beam.
+				Mirror.place(p, Vector3(1.0, 0, -1.7), 8.0, 2, id + ":Q")
+				await _frames(10)
 			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
 			life = a.delay + (a.flight_time if a.kind in ["transfer_orbit", "drop"] else 0.0) \
 					+ (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield", "flare_aura", "orbit_lock"] else 1.1)
+		if _last > 0.0:
+			life = _last
 		var row: Array = []
 		var at := 2
 		await _frames(2)
@@ -158,6 +175,8 @@ func _film(id: String) -> void:
 			while at < want:
 				await _frames(1)
 				at += 1
+				if _again > 0.0 and at == roundi(_again * 30.0) and key != "P":
+					p.cast(key, enemy.global_position)
 				if _frames_too:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, row_key, at], 0.92)
@@ -167,6 +186,9 @@ func _film(id: String) -> void:
 		print("%s %s filmed" % [id, row_key])
 		for n in get_tree().get_nodes_in_group("ability_fx"):
 			n.queue_free()
+		for n in get_children():
+			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome:
+				n.queue_free()
 		for c in [p, ally, enemy]:
 			c.queue_free()
 		await _frames(20)

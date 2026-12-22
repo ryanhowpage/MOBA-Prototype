@@ -182,11 +182,11 @@ const RECIPES := {
 	"wane:R": ["401A70", "CA9CFF", "dusk", "spiral", "nova", ""],
 	"passive:wane": ["8C4FD8", "E8ECF4", "dusk", "", "crown", ""],
 	# Lodestar: warm gold starlight on the "stars" motif.
-	"lodestar:Q": ["FFF48A", "FFFFFF", "stars", "", "ring", "lance"],
-	"lodestar:W": ["FFED5A", "FFF4C8", "stars", "", "wings", ""],
-	"lodestar:E": ["FFF0B8", "9FFCFF", "stars", "hex", "crown", ""],
-	"lodestar:R": ["FFE93C", "FFFFFF", "stars", "spokes", "pillar", ""],
-	"passive:lodestar": ["FFF7A0", "FFFFFF", "stars", "", "ring", ""],
+	"lodestar:Q": ["FFF48A", "FFFFFF", "stars", "starline", "kit", "guide_star"],
+	"lodestar:W": ["FFED5A", "FFF4C8", "stars", "guiding", "kit", ""],
+	"lodestar:E": ["FFF0B8", "9FFCFF", "stars", "polaris", "kit", ""],
+	"lodestar:R": ["FFE93C", "FFFFFF", "stars", "north_star", "kit", ""],
+	"passive:lodestar": ["FFF7A0", "FFFFFF", "stars", "heading", "kit", ""],
 	# Corvid: black drones with red eyes ("drones").
 	"corvid:Q": ["3A3F52", "FF4AA8", "drones", "", "burst", "swarm"],
 	"corvid:W": ["231E30", "8A90B8", "drones", "", "implode", ""],
@@ -244,12 +244,12 @@ const RECIPES := {
 	"magnetar:R": ["FFB31E", "D9FF8C", "field", "spiral", "pillar", ""],
 	"passive:magnetar": ["FFDB80", "FFFFFF", "field", "", "crown", ""],
 	# Meridian: pale survey blue, map crosses and grid lines ("survey").
-	"meridian:Q": ["B4CCFF", "FFFFFF", "survey", "", "wings", ""],
-	"meridian:W": ["B29AFF", "E8EEFF", "survey", "reticle", "sigil", ""],
-	"meridian:E": ["C8D8FF", "9B7AFF", "survey", "grid", "burst", ""],
-	"meridian:R": ["A98CFF", "FFFFFF", "survey", "waves", "pillar", ""],
-	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "", "ring", ""],
-	"passive:meridian/route_toll": ["A8C0FF", "F0F4FF", "survey", "grid", "burst", ""],
+	"meridian:Q": ["B4CCFF", "FFFFFF", "survey", "plotted", "kit", ""],
+	"meridian:W": ["B29AFF", "E8EEFF", "survey", "benchmark", "kit", ""],
+	"meridian:E": ["C8D8FF", "9B7AFF", "survey", "boundary", "kit", ""],
+	"meridian:R": ["A98CFF", "FFFFFF", "survey", "longitude", "kit", ""],
+	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "mapped", "kit", ""],
+	"passive:meridian/route_toll": ["A8C0FF", "F0F4FF", "survey", "toll", "kit", ""],
 	# Ansible: violet comms light on the "entangle" motif.
 	"ansible:Q": ["C88CFF", "FFFFFF", "entangle", "", "ring", "orb"],
 	"ansible:W": ["C6A6FF", "8AFEFF", "entangle", "hex", "wings", ""],
@@ -409,11 +409,11 @@ const RECIPES := {
 	"ion:R": ["A56AFF", "866AFF", "arcs", "waves", "pillar", "front"],
 	"passive:ion": ["B0C7FF", "F4FF9A", "arcs", "", "burst", ""],
 
-	"cordon:Q": ["40F0D3", "FFFFFF", "hexes", "", "burst", "disc"],
-	"cordon:W": ["40FFEE", "D0FFF8", "hexes", "hex", "wings", ""],
-	"cordon:E": ["60FFE1", "FFFFFF", "hexes", "hex", "pillar", ""],
-	"cordon:R": ["E0FFFA", "40F6FF", "hexes", "sigil", "nova", ""],
-	"passive:cordon": ["70F0DC", "FFFFFF", "hexes", "", "crown", ""],
+	"cordon:Q": ["40F0D3", "FFFFFF", "hexes", "drag_cuff", "kit", "cuff"],
+	"cordon:W": ["3CF0F2", "D0FFF8", "hexes", "barrier", "kit", ""],
+	"cordon:E": ["60FFE1", "FFFFFF", "hexes", "stand_firm", "kit", ""],
+	"cordon:R": ["E0FFFA", "40F6FF", "hexes", "bastion", "kit", ""],
+	"passive:cordon": ["70F0DC", "FFFFFF", "hexes", "sworn", "kit", ""],
 
 	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
 	# pulls the team's damage onto Keel, Full Escort hands off a wake.
@@ -519,17 +519,17 @@ const RECIPES := {
 	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "afterburn", "kit", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
-	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "hex", "crown", ""],
-	"photon:W": ["FFF56A", "F4F4F4", "prism", "", "ring", ""],
-	"photon:E": ["FFF8D0", "FFED4A", "prism", "rings", "wings", ""],
-	"photon:R": ["FFF680", "FFFFFF", "prism", "spokes", "pillar", ""],
-	"passive:photon": ["FFFAA0", "FFFFFF", "prism", "", "burst", ""],
+	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "set_mirror", "kit", ""],
+	"photon:W": ["FFF56A", "F4F4F4", "prism", "focal", "kit", ""],
+	"photon:E": ["FFF8D0", "FFED4A", "prism", "lightstep", "kit", ""],
+	"photon:R": ["FFF680", "FFFFFF", "prism", "aperture", "kit", ""],
+	"passive:photon": ["FFFAA0", "FFFFFF", "prism", "glance", "kit", ""],
 	# Albedo (BETA): ice-white glare; a flash cone, a mirror plate, a dome.
-	"albedo:Q": ["E6F6FF", "FFF8D0", "glare", "", "burst", ""],
-	"albedo:W": ["CDEBFF", "FFFFFF", "glare", "hex", "ring", ""],
-	"albedo:E": ["B8E2FF", "FFFFFF", "glare", "chevrons", "wings", ""],
-	"albedo:R": ["F2FAFF", "A8DCFF", "glare", "rings", "nova", ""],
-	"passive:albedo": ["D6F0FF", "FFFFFF", "glare", "", "crown", ""],
+	"albedo:Q": ["E6F6FF", "FFF8D0", "glare", "flash_bulb", "kit", ""],
+	"albedo:W": ["CDEBFF", "FFFFFF", "glare", "mirror_plate", "kit", ""],
+	"albedo:E": ["B8E2FF", "FFFFFF", "glare", "step_in", "kit", ""],
+	"albedo:R": ["F2FAFF", "A8DCFF", "glare", "white_out", "kit", ""],
+	"passive:albedo": ["D6F0FF", "FFFFFF", "glare", "glint", "kit", ""],
 	# Mirage (BETA): lilac heat haze with warm sand accents; decoys, an oasis.
 	"mirage:Q": ["D9A6FF", "FFE0B0", "haze", "", "ring", ""],
 	"mirage:W": ["D190FF", "FFFFFF", "haze", "", "spiral", ""],

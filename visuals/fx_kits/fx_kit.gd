@@ -109,7 +109,8 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 
 
 ## Something the ability puts in the world: a Pickup (crates), a Construct
-## (beacons, walls) or a CorridorEffect. Adds the glow, trail or landing under
+## (beacons, walls), a CorridorEffect, a LineHazard, a Mirror, a VisionDome or
+## a LightBeam while it charges. Adds the glow, trail or landing under
 ## `root`. True when the plain floor drawing should stay away.
 func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
@@ -142,6 +143,12 @@ func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
 ## the target's feet. True when this is the whole picture, so the plain flash
 ## and sparks stay away.
 func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
+
+
+## A LightBeam firing from `a` to `b` (Photon's Laser and her bounces), drawn
+## `w` thick. True when this is the whole picture instead of the plain beam.
+func lit(_beam, _a: Vector3, _b: Vector3, _w: float, _rec: Dictionary) -> bool:
 	return false
 
 

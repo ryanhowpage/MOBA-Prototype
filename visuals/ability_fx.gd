@@ -810,6 +810,9 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 						shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
 			return true
 		"shield_allies":
+			if rec.form == "kit":
+				# The Voyager's own cast() is the whole picture.
+				return true
 			# Resonance: a consonant ring rolls out as far as it shields, and a
 			# hex shell closes over Chorus.
 			var r: float = p.radius if p != null and p.radius > 0.0 else 7.0
