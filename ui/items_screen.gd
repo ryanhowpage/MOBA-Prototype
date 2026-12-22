@@ -1,6 +1,6 @@
 class_name ItemsScreen
 extends Control
-## "Items And Builds", opened from the main menu: an item browser and a build
+## The Collection's "Items And Builds" tab: an item browser and a build
 ## creator on one screen, laid out like the Voyagers screen. Fits 1280x720
 ## and up.
 ##
@@ -92,7 +92,6 @@ var _reactor: ReactorPanel = null
 ## Off in tests: the Reactor panel reads and writes no saved pages.
 var reactor_saves := true
 var _left: Control
-var _title: Label
 var _right: Control
 var _v_splash: TextureRect
 var _v_portrait: TextureRect
@@ -151,7 +150,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _reactor != null:
+	if _reactor != null or not is_visible_in_tree():
 		return
 	if event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -212,13 +211,10 @@ func _apply_layout() -> void:
 	var fit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.01, 1.0)
 	margin.scale = Vector2.ONE * fit
 	margin.size = size / fit
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12 if compact else 24)
 	_left.custom_minimum_size.x = 292 if compact else 380
 	_right.custom_minimum_size.x = 372 if compact else 460
 	_details.custom_minimum_size.y = 214 if compact else 262
 	_d_side.custom_minimum_size.x = 210 if compact else 300
-	_title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if compact else DarkRelay.FS_TITLE + 4)
 	_d_icon.custom_minimum_size = Vector2.ONE * (60 if compact else DETAIL_ICON)
 	for b: Button in _class_buttons.values():
 		b.add_theme_font_size_override("font_size", 13 if compact else DarkRelay.FS_BODY)
@@ -241,20 +237,6 @@ func _build_left() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", DarkRelay.SP_3)
 	panel.add_child(col)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", DarkRelay.SP_3)
-	col.add_child(header)
-	var back := _button("Back")
-	back.tooltip_text = "Back to the main menu (Esc)."
-	back.custom_minimum_size = Vector2(72, DarkRelay.H_MD)
-	back.pressed.connect(close)
-	header.add_child(back)
-	_title = DarkRelay.title_label("Items And Builds", DarkRelay.FS_TITLE + 4)
-	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_title.custom_minimum_size.x = 60
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_title)
 
 	# The Voyager card: splash behind, portrait, name, title and chips.
 	var card := PanelContainer.new()

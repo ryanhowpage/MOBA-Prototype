@@ -75,12 +75,16 @@ static func warm(root: Node3D) -> void:
 
 ## The vision ward (Ward): a white sentry eye between two sensor plates on a
 ## folding tripod. "Head" sweeps, "Lens" flashes on each sensor ping, "Tip" is
-## the antenna's light and "Leg0" to "Leg2" fold (rotation.x).
-static func vision_ward(team_color: Color) -> Node3D:
+## the antenna's light and "Leg0" to "Leg2" fold (rotation.x). `look` is the
+## ward look its owner wears (Cosmetics).
+static func vision_ward(team_color: Color, look := "") -> Node3D:
 	var root := _root("vision_ward")
+	var colors := Cosmetics.ward_colors(look)
+	if not colors.is_empty():
+		root.set_meta("look", colors + LOOKS["vision_ward"].slice(2))
 	_sentry(root, team_color)
 	var head := root.get_node("Head") as Node3D
-	_part(head, "Pod", PropLook.box(Vector3(0.3, 0.2, 0.26)), _paint("vision_ward"))
+	_part(head, "Pod", PropLook.box(Vector3(0.3, 0.2, 0.26)), _look_paint(root))
 	return _finish(root)
 
 
@@ -104,9 +108,9 @@ static func null_buoy(team_color: Color) -> Node3D:
 ## What the ward and the buoy share: legs, mast, a head with a lens and an
 ## antenna.
 static func _sentry(root: Node3D, team_color: Color) -> void:
-	var id: String = root.get_meta("gear")
-	var trim := _trim(id)
-	_part(root, "Mast", PropLook.cyl(0.045, 0.075, 0.56, 16), _paint(id), Vector3(0, 0.6, 0))
+	var look := _look(root)
+	var trim := PropLook.trim(look[1], look[3])
+	_part(root, "Mast", PropLook.cyl(0.045, 0.075, 0.56, 16), _look_paint(root), Vector3(0, 0.6, 0))
 	_part(root, "Collar", PropLook.cyl(0.1, 0.12, 0.08, 16), trim, Vector3(0, 0.36, 0))
 	var head := _node(root, "Head", Vector3(0, 0.95, 0))
 	_part(head, "Lens", PropLook.ball(0.055), DarkRelay.glow_mat(team_color, Ward.LENS_REST), Vector3(0, 0, 0.16))
@@ -285,6 +289,34 @@ static func _part(parent: Node3D, called: String, mesh: Mesh, m: Material, at :=
 	return mi
 
 
+## The colors of this one piece: its row in LOOKS unless it wears another look.
+static func _look(root: Node3D) -> Array:
+	return root.get_meta("look", LOOKS[root.get_meta("gear")])
+
+
+## The sculpt paints its body per vertex under a white material, so another
+## look tints that material: light plates take the paint, and the dark legs
+## and mast, `TRIM_LIFT` times brighter, the trim.
+const TRIM_LIFT := 3.2
+
+
+static func _tint(root: Node3D) -> void:
+	var look := _look(root)
+	var paint: Color = look[0]
+	var trim: Color = look[1]
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi.material_override as StandardMaterial3D
+		if mi.mesh == null or m == null or m.emission_enabled or not m.vertex_color_use_as_albedo or not m.albedo_color.is_equal_approx(Color.WHITE):
+			continue
+		m = m.duplicate()
+		m.albedo_color = paint if mi.get_parent().name == "Head" else Color(trim.r * TRIM_LIFT, trim.g * TRIM_LIFT, trim.b * TRIM_LIFT)
+		mi.material_override = m
+
+
+static func _look_paint(root: Node3D) -> StandardMaterial3D:
+	return PropLook.body(_look(root)[0], _look(root)[3])
+
+
 static func _paint(id: String) -> StandardMaterial3D:
 	return PropLook.body(LOOKS[id][0], LOOKS[id][3])
 
@@ -316,8 +348,10 @@ static func _torus(inner: float, outer: float, rings: int, sides: int) -> TorusM
 ## no shadow.
 static func _finish(root: Node3D) -> Node3D:
 	var id: String = root.get_meta("gear")
-	PropLook.soften(root, LOOKS[id][2])
-	NpcSculpt.apply(root, id, LOOKS[id])
+	PropLook.soften(root, _look(root)[2])
+	NpcSculpt.apply(root, id, _look(root))
+	if root.has_meta("look"):
+		_tint(root)
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var m := mi.material_override as StandardMaterial3D
 		if m != null and m.emission_enabled:

@@ -379,16 +379,33 @@ func _draw_xp(font: Font, y: float) -> void:
 	var gain := "+%d XP" % _xp.get("xp", 0)
 	_text(bold, Vector2(x, base), gain, 18, DarkRelay.UI_LINE)
 	x += _text_w(bold, gain, 18) + 14.0
-	_text(font, Vector2(x, base), ProfileScreen.parts_text(_xp), 13, COL_DIM)
 	var won := PackedStringArray()
 	if up:
 		won.append("Level up!")
+	var season: Dictionary = _xp.get("season", {})
+	if season.get("tier", 0) > season.get("tier_before", 0):
+		won.append("Season Tier %d" % season.tier)
 	if _xp.get("keys", 0) > 0:
 		won.append("+" + ProfileChip.keys_text(int(_xp.keys)))
+	var chapters = _xp.get("chapters")
+	if chapters is Array:
+		for chapter: Dictionary in chapters:
+			won.append("Chapter done: %s" % chapter.name)
+	var missions: int = _xp.get("missions", []).size()
+	if missions > 0:
+		won.append("%d Mission%s done" % [missions, "" if missions == 1 else "s"])
+	var mastery: Dictionary = _xp.get("mastery", {})
+	if mastery.get("rank", 0) > mastery.get("rank_before", 0):
+		won.append("Mastery %d" % mastery.rank)
 	if _xp.get("credits", 0) > 0:
 		won.append("+%d Credits" % _xp.credits)
 	var pulse := 0.75 + 0.25 * absf(cos(_xp_time * 2.0)) if _xp_time < 6.0 else 1.0
-	_text(bold, Vector2(20, base), "   ".join(won), 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
+	var won_text := "   ".join(won)
+	# The breakdown gives way when there is a lot to celebrate.
+	var parts := ProfileScreen.parts_text(_xp)
+	if x + _text_w(font, parts, 13) + 20.0 < WIDTH - 20.0 - _text_w(bold, won_text, 16):
+		_text(font, Vector2(x, base), parts, 13, COL_DIM)
+	_text(bold, Vector2(20, base), won_text, 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
 
 
 ## The banner on top: the result and the teams' kills on the left, the MVP
@@ -576,7 +593,7 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	var card: Array = r.get("card", [])
-	var account: String = card[0] if card.size() == 3 and BadgeIcon.known(card[0]) else ""
+	var account: String = card[0] if card.size() >= 3 and BadgeIcon.known(card[0]) else ""
 	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0) - (24.0 if account != "" else 0.0)
 	var name_font := DarkRelay.ui_font(600)
 	# The row is highlighted too, so a long name goes without "(you)".
@@ -651,12 +668,14 @@ func breakdown(r: Dictionary) -> String:
 	var lines := []
 	lines.append("%s (%s)" % [r.name, r.get("class", "")])
 	var card: Array = r.get("card", [])
-	if card.size() == 3:
+	if card.size() >= 3:
 		var title := BadgeIcon.title(card[0], card[1])
 		if card[2] > 0:
 			lines.append("Account level %d" % card[2])
 		if title != "":
 			lines.append(title)
+		if card.size() > 3 and Cosmetics.item_name("title", card[3]) != "":
+			lines.append(Cosmetics.item_name("title", card[3]))
 	lines.append("Damage to Voyagers: %s  (%s kinetic, %s energy, %s true)" % [
 		fmt(column_value(r, "damage")), fmt(r.damage_to_champions[0]), fmt(r.damage_to_champions[1]), fmt(r.damage_to_champions[2])])
 	lines.append("Total damage: %s   To structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])

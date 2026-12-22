@@ -311,8 +311,10 @@ signal disconnected
 ##      rpc_new_ticket, lobby seat cards, roster field 17).
 ## 139: ranked matches: _ranked_over, lobby state "ranked" with each seat's
 ##      "rank" and "step", draft state "held".
-## 142: matches from the unranked queue: lobby state "queue_mode" (141 belongs
-##      to another branch).
+## 142: matches from the unranked queue: lobby state "queue_mode" (140 was
+##      never merged under that number).
+## 143: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title,
+##      banner and Voyager mastery on seat cards, and the owner's look on wards.
 ## 200: Voyager Test only: Sapper, Gemini (the twin unit), Airlock, Launchpad and
 ##      Flyby state and effects. Far above DEV's numbers so the two never look
 ##      compatible; take DEV's next free number when these Voyagers join DEV.
@@ -1005,6 +1007,11 @@ func attach_world(w) -> void:
 		p.private_last = {}
 		p.private_last2 = {}
 		_assign_champion(peer_id)
+	# Looks are final now: someone who takes over a bot later plays it as is,
+	# because everyone's screen has already built it.
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and not u.has_meta("skin"):
+			u.set_meta("skin", "")
 	for peer_id in _spectators.keys():
 		_welcome_spectator(peer_id)
 	if record_replays or _tournament():
@@ -1831,6 +1838,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		champ.player_name = ""
 		champ.remove_meta("human_peer")
 		champ.remove_meta("card")
+		champ.remove_meta("ward_look")
 		world.give_bot(champ)
 		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
@@ -2560,7 +2568,11 @@ func _assign_champion(peer_id: int) -> void:
 	world.take_bot(champ)
 	champ.stop()
 	champ.player_name = p.name
-	champ.set_meta("card", _card_of(p))
+	champ.set_meta("card", _card_of(p, champ.data))
+	champ.set_meta("ward_look", p.get("progress", {}).get("ward", ""))
+	# Set once, at the start: a Voyager never changes looks mid-match.
+	if not champ.has_meta("skin") and champ.data != null:
+		champ.set_meta("skin", p.get("progress", {}).get("skins", {}).get(champ.data.resource_path.get_file().get_basename(), ""))
 	# A person picks their own relic after a Relay gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
 	p.champ = champ
@@ -3134,6 +3146,10 @@ func _describe(u) -> Dictionary:
 	else:
 		d.radius = u.radius
 		d.max_hp = u.max_hp
+	# The skin a Voyager, a copy of one, or a ward wears. Left out for the default look.
+	var skin := VoyagerSkins.worn(u)
+	if skin != "":
+		d.skin = skin
 	return d
 
 
@@ -3855,7 +3871,7 @@ func _roster_rows() -> Array:
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
 				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty,
-				u.player_name, u.bond_badges, u.reactor_page, u.get_meta("card", [])])
+				u.player_name, u.bond_badges, u.reactor_page, u.get_meta("card", []), u.get_meta("skin", "")])
 	return out
 
 
@@ -5214,11 +5230,14 @@ func rpc_new_ticket(ticket: String) -> void:
 	_broadcast_lobby()
 
 
-## What others see of a player's account: [badge id, badge note, level], or []
-## for a guest.
-static func _card_of(p: Dictionary) -> Array:
+## What others see of a player's account: [badge id, badge note, level, title
+## id, banner id, mastery rank with Voyager `d`], or [] for a guest.
+static func _card_of(p: Dictionary, d: ChampionData = null) -> Array:
 	var progress: Dictionary = p.get("progress", {})
-	return [progress.badge, progress.note, progress.level] if not progress.is_empty() else []
+	if progress.is_empty():
+		return []
+	var rank: int = progress.get("mastery", {}).get(d.resource_path.get_file().get_basename(), 0) if d != null else 0
+	return [progress.badge, progress.note, progress.level, progress.get("title", ""), progress.get("banner", ""), rank]
 
 
 ## Tells the draft and the player which Voyagers they still have to unlock.

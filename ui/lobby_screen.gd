@@ -140,6 +140,11 @@ var _spell_picker: SpellPicker
 ## Reactor tile in the bottom bar (opens ui/reactor_panel.gd) and the open
 ## panel, or null. The server keeps each seat's page (net/draft.gd).
 var _reactor_tile: Button
+## The looks our account has for the Voyager we chose.
+var _skin_drop: OptionButton
+var _skin_ids := []
+var _skin_voyager := ""
+var _skin_busy := false
 ## Spells and the Reactor tile, shown together while drafting.
 var _loadout_box: HBoxContainer
 var _reactor_panel: ReactorPanel = null
@@ -476,6 +481,16 @@ func _build() -> void:
 	_reactor_tile.add_theme_constant_override("icon_max_width", 28)
 	_reactor_tile.pressed.connect(_open_reactor)
 	_loadout_box.add_child(_reactor_tile)
+	_skin_drop = _dropdown(150)
+	_skin_drop.name = "SkinDropdown"
+	_skin_drop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_skin_drop.tooltip_text = "The look you wear in this match. You open more in the Collection."
+	_skin_drop.allow_reselect = true
+	_skin_drop.item_selected.connect(_wear_skin)
+	_skin_drop.hide()
+	_loadout_box.add_child(_skin_drop)
+	# Room for the list in a small window.
+	_skin_drop.visibility_changed.connect(func() -> void: spells_label.visible = not _skin_drop.visible)
 	_loadout_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loadout_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loadout_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1473,21 +1488,30 @@ func _draw_teams(drafting: bool) -> void:
 			parts.name.text = who
 			parts.sub.text = line
 			var account: Array = seat.get("card", [])
-			if account.size() == 3 and seat.peer != 0:
+			if account.size() >= 3 and seat.peer != 0:
 				parts.badge.badge = account[0]
 				parts.badge.visible = BadgeIcon.known(account[0])
-				if not drafting and account[2] > 0:
-					parts.sub.text = "Level %d  ·  %s" % [account[2], line]
+				var title: String = Cosmetics.item_name("title", account[3]) if account.size() > 3 else ""
+				if not drafting:
+					var bits := PackedStringArray()
+					if account[2] > 0:
+						bits.append("Level %d" % account[2])
+					if title != "":
+						bits.append(title)
+					bits.append(line)
+					parts.sub.text = "  ·  ".join(bits)
 			if seat.ready and not drafting and seat.peer != 0:
 				parts.sub.add_theme_color_override("font_color", COL_GOOD)
 			var box_seat: PanelContainer = parts.box
 			box_seat.tooltip_text = "%s\n%s%s" % [who, line, ("\nSpells: " + spells) if spells != "" else ""]
-			if account.size() == 3 and seat.peer != 0:
+			if account.size() >= 3 and seat.peer != 0:
 				var badge_title := BadgeIcon.title(account[0], account[1])
 				if account[2] > 0:
 					box_seat.tooltip_text += "\nAccount level %d" % account[2]
 				if badge_title != "":
 					box_seat.tooltip_text += "\n" + badge_title
+				if account.size() > 3 and Cosmetics.item_name("title", account[3]) != "":
+					box_seat.tooltip_text += "\n" + Cosmetics.item_name("title", account[3])
 			var can_move: bool = not drafting and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
 				box_seat.tooltip_text = "Move to this seat"
@@ -1683,7 +1707,8 @@ func _draw_cards() -> void:
 
 
 func _draw_detail() -> void:
-	_detail.display(_by_path.get(_selected), "Click a Voyager to show your team what you want. Lock it in on your turn.")
+	var shown: ChampionData = _by_path.get(_selected)
+	_detail.display(shown, "Click a Voyager to show your team what you want. Lock it in on your turn.", AccountProgress.worn_skin(shown) if shown != null else "")
 
 
 ## Our spells as the server has them, and the class to suggest for: our pick,
@@ -1700,6 +1725,7 @@ func _draw_spells() -> void:
 	_spell_picker.set_class(d.champion_class if d != null else "")
 	_spell_picker.show_ids(seat.get("spells", []))
 	_draw_reactor(seat, d, path)
+	_draw_skins(d)
 
 
 ## The Reactor tile shows our seat's page as the server has it. When our
@@ -1727,6 +1753,48 @@ func _draw_reactor(seat: Dictionary, d, path: String) -> void:
 		trees.append(str(ReactorPage.tree_points(page, t)))
 	_reactor_tile.text = "Reactor  ·  %s" % "/".join(trees)
 	_reactor_tile.tooltip_text = "Reactor: %s\nClick to edit your page." % ReactorPage.summary(page)
+
+
+## The looks our account has for Voyager `d`. Hidden when there is only the
+## default one.
+func _draw_skins(d: ChampionData) -> void:
+	var skins = AccountProgress.current().get("skins")
+	var id := AccountProgress.voyager_id(d) if d != null else ""
+	var mine := []
+	if skins is Dictionary and d != null:
+		mine = AccountProgress.skins_of(AccountProgress.current(), id).filter(func(skin: String) -> bool: return skin in skins.owned)
+	_skin_drop.visible = not mine.is_empty()
+	_skin_drop.disabled = _skin_busy
+	if mine.is_empty() or _skin_busy:
+		return
+	_skin_voyager = id
+	# Filling it again would close the open list.
+	if _skin_ids != [""] + mine:
+		_skin_ids = [""] + mine
+		_skin_drop.clear()
+		for skin: String in _skin_ids:
+			_skin_drop.add_item("Default Look" if skin == "" else VoyagerSkins.skin_name(skin))
+	_skin_drop.select(maxi(0, _skin_ids.find(AccountProgress.worn_skin(d))))
+
+
+## Wears the look and shows the match server a new ticket with it.
+func _wear_skin(index: int) -> void:
+	if _skin_busy:
+		return
+	_skin_busy = true
+	_skin_drop.disabled = true
+	var why := await AccountProgress.wear_skin(self, _skin_voyager, _skin_ids[index])
+	if not is_inside_tree():
+		return
+	var told: bool = why == "" and await net.refresh_ticket()
+	if not is_inside_tree():
+		return
+	_skin_busy = false
+	if why != "":
+		_on_notice(why, DarkRelay.WARN)
+	elif not told:
+		_on_notice("You wear it now, but the match server hasn't heard yet. Pick it again.", DarkRelay.WARN)
+	_refresh()
 
 
 func _open_reactor() -> void:

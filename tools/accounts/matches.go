@@ -19,6 +19,9 @@ type playerResult struct {
 	Human                  *bool  // a person was still playing it at the end
 	Left                   bool   // the person had left by the end
 	CS, Monsters           int
+	Towers, Objectives     int
+	WardsPlaced            int `json:"wards_placed"`
+	WardsDestroyed         int `json:"wards_destroyed"`
 	Healing, Shielding     float64
 	Damage                 []float64 `json:"damage_to_champions"`
 }

@@ -539,13 +539,14 @@ func _make_unit(d: Dictionary):
 	match d.kind:
 		"champion":
 			var spawn: Vector2 = d.get("spawn", Vector2(d.x, d.z))
-			var c = _make_champion(d.id, team, d.get("data", ""), spawn, Vector3(d.x, 0.0, d.z))
+			var c = _make_champion(d.id, team, d.get("data", ""), spawn, Vector3(d.x, 0.0, d.z), str(d.get("skin", "")))
 			if c != null:
 				c.player_name = str(d.get("ign", ""))
 			return c
 		"decoy":
 			u = Decoy.new()
 			u.bond_badges = int(d.get("badges", 0))
+			u.set_meta("skin", str(d.get("skin", "")))
 			u.setup_puppet(team, DedicatedServer.load_champion(str(d.get("data", ""))), d.get("max_hp", 600.0),
 				int(d.get("lv", 1)), str(d.get("label", "")))
 			u.unit_name = d.name
@@ -657,12 +658,14 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Afterimage.new()
 			u.setup_puppet(team, ai_data, str(d.name), float(d.get("life", 1.5)))
+			u.set_meta("skin", str(d.get("skin", "")))
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}
 			u = Ward.new()
 			u.configure(team, null, item)
 			u.life = d.life
+			u.set_meta("skin", str(d.get("skin", "")))
 		_:
 			# A kind this client doesn't know yet: a plain capsule with a bar.
 			u = Unit.new()
@@ -674,13 +677,15 @@ func _make_unit(d: Dictionary):
 	return _add_puppet(u, d.id, Vector3(d.x, 0.0, d.z))
 
 
-func _make_champion(id: int, team: int, path: String, spawn: Vector2, pos: Vector3):
+func _make_champion(id: int, team: int, path: String, spawn: Vector2, pos: Vector3, skin := ""):
 	var data := DedicatedServer.load_champion(path)
 	if data == null:
 		push_warning("ClientWorld: unknown Voyager %s" % path)
 		return null
 	var mine := id == net.my_champ_id
 	var c: Champion = NetChampion.new() if mine else Champion.new()
+	# Before the model is built, so it is built in this look.
+	c.set_meta("skin", skin)
 	c.apply_data(data, team)
 	c.spawn_point = Vector3(spawn.x, 0.0, spawn.y)
 	if mine:
@@ -1489,7 +1494,7 @@ func _apply_roster(rows: Array) -> void:
 		var c = _units.get(id)
 		if c == null or not is_instance_valid(c):
 			var spawn: Vector2 = r[9]
-			c = _make_champion(id, r[1], r[2], spawn, Vector3(spawn.x, 0.0, spawn.y))
+			c = _make_champion(id, r[1], r[2], spawn, Vector3(spawn.x, 0.0, spawn.y), str(r[18]) if r.size() > 18 else "")
 			if c == null:
 				continue
 		c.level = r[3]

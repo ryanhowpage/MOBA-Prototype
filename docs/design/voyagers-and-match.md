@@ -197,9 +197,11 @@ Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyag
 
 ## Finding a Voyager
 
-Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
+Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. **Filters** shows the class, range, damage and faction buttons. Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
 
-Select a portrait to see the model and base stats. **Splash Art** hides the model. In **Abilities**, click an icon or press Left or Right to compare costs, scaling, rank values and related talents. **Talents** pairs the choices at each level. **Bonds** shows partners and effects. The Lore tab is hidden until the stories are complete.
+The Voyagers show as a wall of art cards. While some are locked, the cards are sorted into Owned, Free and Unowned. Click a card (or use the arrow keys) to see that Voyager at the bottom of the screen, with a button that opens them with a Key when they aren't yours.
+
+Click the card again, press Enter or use **Open Full Page** for the Voyager's own page: the model, base stats and mastery, with the other Voyagers in a strip along the bottom. Press Left or Right for the next Voyager, and Up or Down for the next ability. **Abilities** shows costs, scaling, rank values and related talents. **Talents** lists the choices at each level. **Bonds** shows partners and effects. **Skins** puts any look on the model, and wears it or opens it with Credits. **Splash Art** hides the model. Esc or **All Voyagers** goes back to the cards. The Lore tab is hidden until the stories are complete.
 
 ## Voyager skins
 

@@ -340,3 +340,37 @@ func TestFullMatchFromParties(t *testing.T) {
 		t.Fatal("slow or no match", time.Since(began))
 	}
 }
+
+// A match from the queue moves levels, mastery, missions and the season like
+// any other online match, and pays nothing to someone who left.
+func TestQueueMatchEarns(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	f.queueUnranked(0, 1)
+	f.wait(190*time.Second, true)
+	match, _ := f.begin(0, 1)
+	player := func(i int, left bool) map[string]any {
+		return map[string]any{"account": f.id[i], "name": "Vesper", "champion": "res://data/vesper.tres", "human": true, "left": left, "kills": 9, "damage_to_champions": []float64{10, 0, 5}}
+	}
+	f.server("POST", "/v1/matches", map[string]any{"match_id": newUUID(), "instance": "beta", "map": "prime", "build": "x", "finished_at": f.time.UTC().Format(time.RFC3339), "team_size": 5, "duration_seconds": 1800, "winner": 0, "protocol": 1,
+		"teams":  []map[string]any{{"team": 0, "players": []any{player(0, false)}}, {"team": 1, "players": []any{player(1, true)}}},
+		"ranked": map[string]any{"match": match, "away": map[string]float64{f.id[1]: 400}}}, 201)
+	count := func(query string, i int) (n int) {
+		t.Helper()
+		if e := f.s.db.QueryRow(query, f.id[i]).Scan(&n); e != nil {
+			t.Fatal(e)
+		}
+		return n
+	}
+	for i, played := range []bool{true, false} {
+		for what, query := range map[string]string{
+			"xp":       "SELECT COALESCE(SUM(xp),0) FROM progress WHERE account_id=? AND channel='dev'",
+			"mastery":  "SELECT COALESCE(SUM(xp),0) FROM mastery WHERE account_id=? AND channel='dev' AND voyager='vesper'",
+			"season":   "SELECT COALESCE(SUM(xp),0) FROM season_xp WHERE account_id=? AND channel='dev'",
+			"missions": "SELECT COALESCE(SUM(progress),0) FROM missions WHERE account_id=? AND channel='dev'",
+		} {
+			if got := count(query, i); (got > 0) != played {
+				t.Errorf("player %d: %s %d", i, what, got)
+			}
+		}
+	}
+}

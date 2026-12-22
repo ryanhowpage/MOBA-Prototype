@@ -446,13 +446,14 @@ static func _check_icon(on: bool, disabled: bool) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## A 14 px line glyph for small icon buttons: "up", "down" (chevrons) or
-## "close" (a cross), drawn in the button text color. Buttons dim it when disabled.
+## A 14 px line glyph for small icon buttons: "up", "down" (chevrons),
+## "close" (a cross) or "lock" (a padlock), drawn in the button text color. Buttons dim it when disabled.
 static func glyph_icon(kind: String) -> Texture2D:
 	var paths := {
 		"up": "M3 9.5 L7 5 L11 9.5",
 		"down": "M3 4.5 L7 9 L11 4.5",
 		"close": "M3.5 3.5 L10.5 10.5 M10.5 3.5 L3.5 10.5",
+		"lock": "M3 6.5 H11 V12 H3 Z M4.8 6.5 V4.4 A2.2 2.2 0 0 1 9.2 4.4 V6.5",
 	}
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14">'
 	svg += '<path d="%s" fill="none" stroke="#%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' % [paths.get(kind, paths["close"]), SIGNAL.to_html(false)]

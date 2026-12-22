@@ -135,6 +135,7 @@ func _start_match() -> void:
 	var player: Champion = blue[0]
 	player.is_player = true
 	player.player_name = PlayerProfile.player_name()
+	player.set_meta("ward_look", AccountProgress.worn_style("ward"))
 	Game.player = player
 	# Relay gate relic loadouts: yours from champion select, bots by class.
 	for team_list in rosters:
@@ -384,6 +385,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	# on a headless server).
 	MapAtmosphere.attach(self, Game.map_id, map_info,
 		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
+	MapSkin.apply(self, AccountProgress.worn_style("map"))
 
 
 func _team_size() -> int:
@@ -465,12 +467,18 @@ func _spawn_team(team: int, list: Array) -> Array:
 	var out := []
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
-		out.append(_spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z)))
+		var skin := AccountProgress.worn_skin(list[i]) if team == Game.TEAM_BLUE and i == 0 else ""
+		out.append(_spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z), skin))
 	return out
 
 
-func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Champion:
+## `skin` is the look it wears ("" for the default); its model is built in it.
+func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO, skin := "") -> Champion:
 	var c := Champion.new()
+	# Left unset for the default look: the match server gives a player's
+	# Voyager its skin later, once (DedicatedServer._assign_champion).
+	if skin != "":
+		c.set_meta("skin", skin)
 	c.apply_data(d, team)
 	ReactorPage.assign(c, {})
 	c.hp = c.max_hp

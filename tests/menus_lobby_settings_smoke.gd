@@ -208,6 +208,7 @@ func _browser_bonds() -> void:
 		_check(copy != bond.champion_a, "the copy is a different object")
 		browser._champions[i] = copy
 		browser.select(i)
+		browser.show_page()
 		_check(bond.display_name in browser.bonds_text(), "bond '%s' shows for the copy (%s)" % [bond.display_name, browser.bonds_text()])
 	browser.queue_free()
 	await _frames(1)
@@ -320,6 +321,7 @@ func _online_bar_fits() -> void:
 	lobby._spell_picker.show_ids(["jump_drive", "field_medkit"])
 	lobby._reactor_tile.icon = AbilityIcons.reactor(ReactorPage.rules().find("kite_jets"))
 	lobby._reactor_tile.text = "Reactor  ·  2/10/10"
+	lobby._skin_drop.add_item("Five To Midnight")
 	lobby._lock_btn.text = "Lock In Drone Druid  (Enter)"
 	lobby._loadout_summary.text = "Relics: Singularity Lens, Resonance Prism, Gravity Anchor    Bonded: Courier's Rhythm"
 	var leave: Button = lobby.find_children("*", "Button", true, false).filter(func(b): return b.text == "Leave  (Esc)")[0]
@@ -330,6 +332,7 @@ func _online_bar_fits() -> void:
 			for state in ["draft", "paused draft", "paused draft with relics", "lobby"]:
 				var draft: bool = state != "lobby"
 				lobby._loadout_box.visible = draft
+				lobby._skin_drop.visible = draft
 				lobby._lock_btn.visible = draft
 				lobby._resume_draft.visible = "paused" in state
 				lobby._loadout_summary.visible = "relics" in state
@@ -339,7 +342,7 @@ func _online_bar_fits() -> void:
 				var view := get_viewport().get_visible_rect().grow(1.0)
 				var rects: Array[Rect2] = []
 				var outside := PackedStringArray()
-				for c: Control in [lobby._spell_picker, lobby._reactor_tile, lobby._loadout_summary, lobby._ready_btn,
+				for c: Control in [lobby._spell_picker, lobby._reactor_tile, lobby._skin_drop, lobby._loadout_summary, lobby._ready_btn,
 						lobby._start_btn, lobby._lock_btn, lobby._resume_draft, lobby._spectate_btn, lobby._friends_btn, leave]:
 					if c.is_visible_in_tree():
 						var rect := c.get_global_rect()

@@ -1,15 +1,15 @@
 class_name MainMenu
 extends Control
-## Play opens bot matches, Online and Practice Range. Collection opens the
-## Voyager browser, Items And Builds, the Draft Tool and your Profile. Patch Notes, Settings, Feedback
-## and Quit are available directly. BuildInfo appears in the lower left.
+## Play opens bot matches, Online and Practice Range. Collection opens
+## ui/collection_screen.gd over the menu: Voyagers, Skins, Styles, Items And
+## Builds and the Draft Tool. Patch Notes, Settings, Feedback and Quit are
+## available directly. BuildInfo appears in the lower left.
 ##
 ## Play Vs Bots opens the map dropdown and remembers the choice in
 ## user://client.cfg. Online opens the match directory, with direct
 ## connections and hosting below it. The lobby and draft lead to the
 ## online match (net/client.tscn). Joining a match
 ## already in progress skips the lobby: the server hands us a bot's champion.
-## Champions opens the champion browser (ui/champion_browser.gd) over the menu.
 ## Host game starts a dedicated server in the background (a headless copy of
 ## this game) on the map and team size picked beside it, and joins it;
 ## friends join the host's address. In the lobby the host can change both
@@ -99,7 +99,6 @@ static var notice := ""
 var _net: DedicatedServer = null
 var _main_box: VBoxContainer
 var _play_box := VBoxContainer.new()
-var _collection_box := VBoxContainer.new()
 var _play_button: Button
 var _tutorial_button: Button
 var _collection_button: Button
@@ -150,7 +149,7 @@ var _menu_center: ScrollContainer
 var _join_scroll: ScrollContainer
 ## What the Online panel scrolls; the panel is as tall as this needs.
 var _join_body: VBoxContainer
-var _browser: ChampionBrowser = null
+var _collection: CollectionScreen = null
 ## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
 var _art: Control
 var _column: Control
@@ -311,10 +310,9 @@ func _build() -> void:
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
-	for box in [_play_box, _collection_box]:
-		box.add_theme_constant_override("separation", 12)
-		box.hide()
-		col.add_child(box)
+	_play_box.add_theme_constant_override("separation", 12)
+	_play_box.hide()
+	col.add_child(_play_box)
 	col.add_child(_single_map)
 	_play_button = _button("Play", func(): _show_list(_play_box))
 	# Play is the screen's one primary action.
@@ -322,7 +320,8 @@ func _build() -> void:
 	_play_button.add_theme_font_override("font", DarkRelay.display_font(true))
 	_play_button.add_theme_font_size_override("font_size", 28)
 	_play_button.custom_minimum_size.y = 64
-	_collection_button = _button("Collection", func(): _show_list(_collection_box))
+	_collection_button = _button("Collection", open_collection)
+	_feature_tip(_collection_button, "Your Voyagers, Skins And Styles, Item Builds And The Draft Tool", "collection")
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
 	_unranked_button = _button("Unranked", open_unranked)
@@ -347,17 +346,6 @@ func _build() -> void:
 	SettingsSync.applied.connect(_mark_tutorial)
 	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
-	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
-		"Every Voyager's Kit, Talents And Bonds", "voyager_backstories"))
-	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: _cover_with(ItemsScreen.new())),
-		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
-	var draft_tool := _button("Draft Tool", open_draft_tool)
-	draft_tool.name = "DraftToolButton"
-	_collection_box.add_child(_feature_tip(draft_tool,
-		"Plan Picks And Bans, Make Tier Lists And Run Mock Drafts Against A Draft AI", "draft_tool"))
-	_collection_box.add_child(_feature_tip(_button("Profile", open_profile),
-		"Your Account Level, Voyager Keys, Badges And Which Voyagers Are Open To You", "profile"))
-	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
 	# The shortcut lives in the tooltip, not on the button.
@@ -788,7 +776,6 @@ func _map_card(id: String) -> Button:
 func _show_single_maps() -> void:
 	_main_box.hide()
 	_play_box.hide()
-	_collection_box.hide()
 	_single_map.show()
 	var focus := _single_map.get_node_or_null("Map_" + _single_choice) as Button
 	(focus if focus != null else _single_map.get_child(0) as Button).grab_focus()
@@ -848,7 +835,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave_join()
 		elif _single_map.visible:
 			_show_list(_play_box)
-		elif _play_box.visible or _collection_box.visible:
+		elif _play_box.visible:
 			_show_main()
 
 
@@ -956,7 +943,7 @@ func _cover_with(screen: Control) -> void:
 func _uncover() -> void:
 	if not is_inside_tree() or not is_instance_valid(_art):
 		return
-	if _browser != null and _browser.visible:
+	if _collection != null and _collection.visible:
 		return
 	for n in ["PatchNotes"]:
 		var other := get_node_or_null(n)
@@ -975,21 +962,31 @@ func _mark_tutorial() -> void:
 	_tutorial_button.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
 
 
-func open_champions() -> void:
-	if _browser == null:
-		_browser = ChampionBrowser.new()
-		_browser.name = "ChampionBrowser"
-		_browser.closed.connect(close_champions)
-		add_child(_browser)
-	_browser.visible = true
+## Opens the Collection (ui/collection_screen.gd) over the menu at `tab`
+## (CollectionScreen.TABS). It stays built while hidden.
+func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
+	if _collection == null:
+		_collection = CollectionScreen.new()
+		_collection.name = "Collection"
+		_collection.closed.connect(_on_collection_closed)
+		_collection.profile_pressed.connect(open_profile)
+		add_child(_collection)
 	_menu_center.visible = false
-	# The browser is opaque: stop drawing the 3D scene behind it.
+	# The Collection is opaque: stop drawing the 3D scene behind it.
 	_art.visible = false
+	_collection.open(tab)
 
 
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
 func open_profile() -> void:
-	_cover_with(ProfileScreen.new())
+	var profile := ProfileScreen.new()
+	if _collection != null and _collection.visible:
+		# Hidden, so its pages don't take the Profile's keys. Back returns to it.
+		_collection.hide()
+		profile.closed.connect(func() -> void:
+			_collection.show()
+			_collection.refresh())
+	_cover_with(profile)
 
 
 ## Opens the Ranked screen (ui/ranked_screen.gd) over the menu.
@@ -1021,7 +1018,7 @@ func join_ranked(address: String) -> bool:
 	for c in get_children():
 		if c is ItemsScreen or c is ProfileScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
 			c.queue_free()
-	close_champions()
+	close_collection()
 	_show_join()
 	_net.match_name = ""
 	_net.want_spectate = false
@@ -1036,19 +1033,18 @@ func _refresh_chip() -> void:
 		_chip.show_state(AccountProgress.current())
 
 
-## Opens the Draft Tool (ui/draft_tool.gd) over the menu.
-func open_draft_tool() -> void:
-	_cover_with(DraftTool.new())
+## Closes the Collection, which shows the menu buttons again.
+func close_collection() -> void:
+	if _collection != null:
+		_collection.close()
 
 
-## Closes the champion browser and shows the menu buttons again.
-func close_champions() -> void:
-	if _browser != null:
-		_browser.visible = false
+func _on_collection_closed() -> void:
 	_art.visible = true
 	_menu_center.visible = true
-	if _collection_box.visible:
-		_collection_box.get_child(0).grab_focus()
+	_chip.show_state(AccountProgress.current())
+	if _main_box.visible:
+		_collection_button.grab_focus()
 
 
 ## The Patch notes screen (ui/patch_notes_screen.gd) over the menu: every
@@ -1072,7 +1068,6 @@ func _show_list(box: VBoxContainer) -> void:
 	_main_box.hide()
 	_single_map.hide()
 	_play_box.visible = box == _play_box
-	_collection_box.visible = box == _collection_box
 	box.get_child(0).grab_focus()
 
 
@@ -1087,12 +1082,10 @@ func _leave_join() -> void:
 
 func _show_main() -> void:
 	MatchLoading.cancel(self)
-	var opener := _collection_button if _collection_box.visible else _play_button
 	_play_box.hide()
-	_collection_box.hide()
 	_single_map.hide()
 	_main_box.show()
-	opener.grab_focus()
+	_play_button.grab_focus()
 
 
 const REPLAY_DIR := "user://replays"
@@ -1148,7 +1141,6 @@ func _fetch_replays() -> void:
 
 func _show_join() -> void:
 	_play_box.hide()
-	_collection_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
 	# The last visit's match list doesn't count: the new one is on its way.

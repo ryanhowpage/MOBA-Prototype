@@ -43,6 +43,8 @@ func configure(t: int, placer, item: ItemData) -> void:
 	radius = 0.3
 	bar_width = 0.6
 	bar_height_offset = 1.4
+	# The look its owner wears; the lens and ring still show the team.
+	set_meta("skin", placer.get_meta("ward_look", "") if placer != null else "")
 
 
 ## Each hit takes away one point, whatever its damage.
@@ -84,7 +86,7 @@ var _sight_mat: ShaderMaterial
 
 ## The ward's model with its moving nodes (see SharedGear.vision_ward).
 func _gear() -> Node3D:
-	return SharedGear.vision_ward(team_color)
+	return SharedGear.vision_ward(team_color, get_meta("skin", ""))
 
 
 ## The sentry (its lens sweeps and flashes on each sensor ping, a slow signal

@@ -46,6 +46,8 @@ const NOTES := {
 	"no_server": "No match server was free. You are back in the queue.",
 }
 
+## What the queues draw on top of every screen.
+var overlay: RankedOverlay
 var state := {}
 ## Why the last queue change happened (NOTES), or the last action's error.
 var note := ""
@@ -88,7 +90,8 @@ static func instance(tree: SceneTree) -> RankedClient:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_look_in = _pause()
-	add_child(RankedOverlay.new(self))
+	overlay = RankedOverlay.new(self)
+	add_child(overlay)
 
 
 ## True while the player can see this queue at all: signed in, and not switched

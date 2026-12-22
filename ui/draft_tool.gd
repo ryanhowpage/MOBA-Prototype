@@ -144,7 +144,7 @@ func _ready() -> void:
 	_build()
 	show_tab(0)
 	_layout.call_deferred()
-	get_viewport().size_changed.connect(_layout)
+	resized.connect(_layout)
 
 
 ## Esc is caught in _input (before the menu and Settings shortcuts below
@@ -162,7 +162,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and tab == 2 \
+	if is_visible_in_tree() and event is InputEventKey and event.pressed and not event.echo and tab == 2 \
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled()
 		lock_in()
@@ -183,7 +183,7 @@ func _exit_tree() -> void:
 func _layout() -> void:
 	if not is_inside_tree():
 		return
-	var view := get_viewport_rect().size
+	var view := size
 	# Preserve the planner's action rows below the board in small windows.
 	var fit := clampf(minf(view.x / 1280.0, view.y / 720.0), 0.01, 1.0)
 	_margin.scale = Vector2.ONE * fit
@@ -200,8 +200,6 @@ func _build() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var margin := _margin
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_5)
 	add_child(margin)
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", DarkRelay.SP_3)
@@ -210,12 +208,6 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", DarkRelay.SP_4)
 	root.add_child(top)
-	var back := _button("Back", close)
-	back.name = "BackButton"
-	back.tooltip_text = "Back to the main menu (Esc)"
-	back.custom_minimum_size.x = 88
-	top.add_child(back)
-	top.add_child(DarkRelay.title_label("Draft Tool", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL))
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", DarkRelay.SP_1)
 	top.add_child(tabs)
@@ -1619,7 +1611,8 @@ func _think_refresh() -> void:
 
 
 func _process(delta: float) -> void:
-	if mock == null or tab != 2 or mock_step >= mock.steps.size():
+	# The mock draft waits while another tab or the Profile is on top.
+	if not is_visible_in_tree() or mock == null or tab != 2 or mock_step >= mock.steps.size():
 		return
 	var s: Dictionary = mock.steps[mock_step]
 	if s.team != player_team:

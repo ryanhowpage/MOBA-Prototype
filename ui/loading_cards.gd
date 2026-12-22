@@ -38,8 +38,11 @@ class Seat extends Control:
 	var relics: Array[Texture2D] = []
 	## Reactor Module icon (null if none).
 	var module: Texture2D = null
-	## Account badge and level: [badge, note, level], or [] without an account.
+	## [badge, note, level, title, banner, mastery] (DedicatedServer._card_of), or []
+	## without an account.
 	var account: Array = []
+	## Room for the line with player titles, when anyone wears one.
+	var title_h := 0.0
 	## Ranked matches only: the player's rank and step (RankIcon), -1 in placements.
 	var ranked := false
 	var rank := -1
@@ -67,7 +70,7 @@ class Seat extends Control:
 		size = rect.size
 		unit_scale = factor
 		picture.position = Vector2.ONE
-		picture.size = Vector2(size.x - 2, maxf(1, size.y - 88 * factor))
+		picture.size = Vector2(size.x - 2, maxf(1, size.y - (88 + title_h) * factor))
 		picture.queue_redraw()
 		queue_redraw()
 
@@ -82,6 +85,8 @@ class Seat extends Control:
 		var inset := 9 * s
 		var font := get_theme_default_font()
 		draw_rect(Rect2(0, bottom, w, h - bottom), Palette.CARD)
+		if account.size() > 4:
+			Cosmetics.draw_banner(self, account[4], Rect2(0, bottom, w, (53 + title_h) * s), 0.6)
 		draw_rect(Rect2(0, 0, w, 3 * s), Palette.team_color(team))
 		if data != null:
 			var tag := data.champion_class
@@ -89,7 +94,11 @@ class Seat extends Control:
 			draw_rect(Rect2(inset, 8*s, tag_w, 17*s), Color(Palette.BG, 0.86))
 			label(Vector2(inset + 4*s, 21*s), tag, 11, Palette.SOFT)
 			label(Vector2(inset, bottom + 18*s), data.display_name, 17, Palette.TEXT, w - 2*inset)
-			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset - (66*s if ranked else 0.0))
+			# A ranked match shows the rank here instead of mastery.
+			var mastery := "Mastery %d" % account[5] if account.size() > 5 and account[5] > 0 and not ranked else ""
+			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset - (72*s if ranked or mastery != "" else 0.0))
+			if mastery != "":
+				label(Vector2(inset, bottom + 33*s), mastery, 12, Palette.GOLD, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
 		if module != null:
 			var mbox := Rect2(inset, 29*s, 22*s, 22*s)
 			draw_rect(mbox, Palette.SEAT)
@@ -108,20 +117,22 @@ class Seat extends Control:
 		label(baseline + Vector2(s, 2*s), "%d%%" % percent, 26, Color.BLACK, w, HORIZONTAL_ALIGNMENT_CENTER)
 		label(baseline, "%d%%" % percent, 26, pct_color, w, HORIZONTAL_ALIGNMENT_CENTER)
 		var who_x := inset
-		if account.size() == 3 and BadgeIcon.known(account[0]):
+		if account.size() >= 3 and BadgeIcon.known(account[0]):
 			BadgeIcon.draw_on(self, account[0], Rect2(inset - 2*s, bottom + 36*s, 18*s, 18*s))
 			who_x += 18*s
-		var side := "You" if mine else ("Lv %d" % account[2] if account.size() == 3 and account[2] > 0 else "")
+		var side := "You" if mine else ("Lv %d" % account[2] if account.size() >= 3 and account[2] > 0 else "")
 		label(Vector2(who_x, bottom + 50*s), who, 13, Palette.SOFT, w - who_x - (48*s if side != "" else inset))
 		if side != "":
 			label(Vector2(inset, bottom + 50*s), side, 12, Palette.GOLD if mine else Palette.DIM, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
+		if account.size() > 3 and title_h > 0.0:
+			label(Vector2(inset, bottom + 64*s), Cosmetics.item_name("title", account[3]), 12, Palette.GOLD, w - 2*inset)
 		var x := inset
 		for spell in spells:
 			var sw := minf(font.get_string_size(spell, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(11*s)).x + 10*s, (w - 2*inset - 4*s) / 2)
-			var chip := Rect2(x, bottom + 55*s, sw, 16*s)
+			var chip := Rect2(x, bottom + (55 + title_h)*s, sw, 16*s)
 			draw_rect(chip, Palette.SEAT)
 			draw_rect(chip, Palette.BORDER, false, s)
-			label(Vector2(x + 4*s, bottom + 67*s), spell, 11, Palette.TEXT, sw - 7*s)
+			label(Vector2(x + 4*s, bottom + (67 + title_h)*s), spell, 11, Palette.TEXT, sw - 7*s)
 			x += sw + 4*s
 		var track := Rect2(inset, h - 10*s, w - 2*inset, 4*s)
 		draw_rect(track, Palette.BAR)
@@ -162,7 +173,6 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			card.data = d
 			card.team = team
 			card.muted_material = muted
-			card.picture.image = AbilityIcons.splash(d)
 			card.tooltip_text = d.display_name if d else ""
 			var entry: Array = roster.get(team, {}).get(d.resource_path, []) if d else []
 			card.slot = index
@@ -189,6 +199,10 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 				card.who = str(entry[14])
 			if entry.size() > 17 and entry[17] is Array:
 				card.account = entry[17]
+			var skin := str(entry[18]) if entry.size() > 18 else ""
+			if net == null and card.mine:
+				skin = AccountProgress.worn_skin(d)
+			card.picture.image = AbilityIcons.splash(d, skin)
 			card.ranked = human.has("rank")
 			card.rank = int(human.get("rank", -1))
 			card.step = int(human.get("step", 0))
@@ -283,6 +297,7 @@ func _layout() -> void:
 	var visible_rows := seats.filter(func(row): return not row.is_empty())
 	if visible_rows.is_empty():
 		return
+	var titled := visible_rows.any(func(row: Array) -> bool: return row.any(func(card: Seat) -> bool: return card.account.size() > 3 and Cosmetics.item_name("title", card.account[3]) != ""))
 	var row_h := (size.y - 2*margin - 42*s - 46*s - gap*(visible_rows.size()-1)) / visible_rows.size()
 	var y := margin
 	for t in visible_rows.size():
@@ -291,6 +306,7 @@ func _layout() -> void:
 		var width := minf((size.x - 2*margin - gap*(n-1))/n, 340*s)
 		var x := (size.x - n*width - (n-1)*gap) * 0.5
 		for card in row:
+			card.title_h = 14.0 if titled else 0.0
 			card.fit(Rect2(x,y,width,row_h),s)
 			x += width + gap
 		y += row_h + gap + (46*s if t == 0 else 0)

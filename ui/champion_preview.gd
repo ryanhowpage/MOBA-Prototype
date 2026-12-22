@@ -22,6 +22,7 @@ var _cam: Camera3D
 var _pad: MeshInstance3D
 var _model: ChampionModel
 var _data: ChampionData
+var _skin := ""
 var _flourish := 0.0
 var _flourish_count := 0
 
@@ -97,17 +98,18 @@ func _build_stage() -> void:
 
 
 ## Puts `data`'s model on the pad, or clears it when `data` is null or the
-## champion has no model script.
-func show_champion(data: ChampionData) -> void:
-	if data == _data and (data == null or _model != null):
+## champion has no model script. `skin` is the look it wears ("" for the default).
+func show_champion(data: ChampionData, skin := "") -> void:
+	if data == _data and skin == _skin and (data == null or _model != null):
 		return
 	_data = data
+	_skin = skin
 	if _model != null:
 		_model.queue_free()
 		_model = null
 	if data == null:
 		return
-	_model = ChampionModel.create(data, team_color)
+	_model = ChampionModel.create(data, team_color, skin)
 	if _model == null:
 		return
 	_stage.add_child(_model)

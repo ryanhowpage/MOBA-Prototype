@@ -63,6 +63,12 @@ type progression struct {
 	KeysKept        int                  `json:"keys_kept_with_everything"`
 	CreditsPerKey   int                  `json:"credits_per_spare_key"`
 	NewOpenDays     int                  `json:"new_open_days"`
+	Mastery         masteryRules         `json:"mastery"`
+	SkinCredits     int                  `json:"skin_credits"`
+	Skins           []skin               `json:"skins"`
+	Missions        missionRules         `json:"missions"`
+	Styles          map[string][]string  `json:"styles"`
+	Season          seasonRules          `json:"season"`
 	RotationClass   int                  `json:"rotation_per_class"`
 	Starters        []string             `json:"starters"`
 	Voyagers        []progressionVoyager `json:"voyagers"`
@@ -116,6 +122,9 @@ func loadProgression(raw []byte) (*progression, error) {
 		p.rotationByClass[v.Class] = append(p.rotationByClass[v.Class], v.ID)
 	}
 	slices.Sort(p.classes)
+	if e := errors.Join(p.checkRewards(seen), p.checkSeason()); e != nil {
+		return nil, e
+	}
 	// A fixed shuffle, so neighbors in the alphabet don't rotate together.
 	mix := func(id string) uint32 { h := fnv.New32a(); h.Write([]byte("rotation:" + id)); return h.Sum32() }
 	for _, ids := range p.rotationByClass {
@@ -372,12 +381,19 @@ func (s *service) progressReply(q queryAll, a account, channel string) (map[stri
 	if e != nil {
 		return nil, e
 	}
+	rewards, e := s.rewards(q, a, st, channel)
+	if e != nil {
+		return nil, e
+	}
 	level, into, need := s.prog.level(st.XP)
 	out := map[string]any{
 		"channel": channel, "xp": st.XP, "level": level, "into": into, "need": need, "keys": st.Keys, "credits": st.Credits,
 		"unlocks": s.prog.Enforce[channel], "open": s.prog.open(channel, s.now().Unix()), "locked": s.prog.locked(channel, s.now().Unix()),
 		"owned": s.voyagers(a, st, channel), "everything": st.everything(channel), "no_level": st.noLevel(channel),
 		"badges": st.Badges, "badge": st.worn(), "as_new": channel == "dev" && st.AsNew, "last": nil,
+	}
+	for key, value := range rewards {
+		out[key] = value
 	}
 	var detail string
 	e = q.QueryRow("SELECT detail FROM progress_ledger WHERE account_id=? AND channel=? AND kind='match' ORDER BY id DESC LIMIT 1", a.ID, channel).Scan(&detail)
@@ -388,7 +404,7 @@ func (s *service) progressReply(q queryAll, a account, channel string) (map[stri
 	return out, e
 }
 
-// earn adds XP and pays what the new levels give. It returns the change for
+// earn adds XP and pays what the new levels give, plus any other Keys and Credits. It returns the change for
 // the ledger row that caused it.
 type earned struct {
 	XP          int `json:"xp"`
@@ -397,23 +413,34 @@ type earned struct {
 	Level       int `json:"level"`
 	Keys        int `json:"keys"`
 	Credits     int `json:"credits"`
+	// Season is left out while no season runs.
+	Season *seasonEarned `json:"season,omitempty"`
 }
 
-func (s *service) earn(tx *sql.Tx, a account, channel string, xp int) (earned, error) {
+func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys, credits int) (earned, error) {
 	st, e := s.progress(tx, a, channel)
 	if e != nil {
 		return earned{}, e
 	}
-	out := earned{XP: xp, Before: st.XP}
+	out := earned{XP: xp, Before: st.XP, Credits: credits}
 	out.LevelBefore, _, _ = s.prog.level(st.XP)
 	out.Level, _, _ = s.prog.level(st.XP + xp)
-	out.Keys = (out.Level - out.LevelBefore) * s.prog.KeysPerLevel
+	out.Keys = (out.Level-out.LevelBefore)*s.prog.KeysPerLevel + keys
 	// Someone who has every Voyager keeps a few Keys for new ones. The rest
 	// turn into Credits.
 	if out.Keys > 0 && s.ownsAll(a, st, channel) {
 		if spare := min(out.Keys, st.Keys+out.Keys-s.prog.KeysKept); spare > 0 {
 			out.Keys -= spare
-			out.Credits = spare * s.prog.CreditsPerKey
+			out.Credits += spare * s.prog.CreditsPerKey
+		}
+	}
+	if out.Season, e = s.earnSeason(tx, a, channel, xp); e != nil {
+		return earned{}, e
+	}
+	if out.Season != nil {
+		out.Credits += out.Season.Bonus
+		for _, w := range out.Season.Rewards {
+			out.Credits += w.Credits
 		}
 	}
 	_, e = tx.Exec("INSERT INTO progress(account_id,channel,xp,keys,credits) VALUES(?,?,?,?,?) ON CONFLICT(account_id,channel) DO UPDATE SET xp=xp+excluded.xp,keys=keys+excluded.keys,credits=credits+excluded.credits", a.ID, channel, xp, out.Keys, out.Credits)
@@ -498,7 +525,20 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 			total = half
 		}
 	}
-	got, e := s.earn(tx, a, channel, total)
+	// Mastery counts the match itself. Missions pay on top.
+	mastery, e := s.earnMastery(tx, a, channel, voyagerID(p.Champion), total)
+	if e != nil {
+		return e
+	}
+	done, e := s.advanceMissions(tx, a, channel, m.Map, p, won)
+	if e != nil {
+		return e
+	}
+	if done.XP > 0 {
+		parts = append(parts, xpPart{"missions", done.XP})
+		total += done.XP
+	}
+	got, e := s.earn(tx, a, channel, total, done.Keys, done.Credits+mastery.Credits)
 	if e != nil {
 		return e
 	}
@@ -509,8 +549,14 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 		Won      bool     `json:"won"`
 		FirstWin bool     `json:"first_win"`
 		Parts    []xpPart `json:"parts"`
+		// Missions finished by this match. WeeklyKeys of earned.Keys came from
+		// finishing the week's set.
+		Missions   []string        `json:"missions"`
+		WeeklyKeys int             `json:"weekly_keys"`
+		Chapters   []chapterEarned `json:"chapters"`
+		Mastery    masteryEarned   `json:"mastery"`
 		earned
-	}{m.ID, now, voyagerID(p.Champion), won, firstWin, parts, got})
+	}{m.ID, now, voyagerID(p.Champion), won, firstWin, parts, done.Texts, done.Keys, done.Chapters, mastery, got})
 	if e != nil {
 		return e
 	}
@@ -540,7 +586,15 @@ func (s *service) myProgress(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	out, e := s.progressReply(s.db, a, channel)
+	// Opening the screen is what deals the day's missions.
+	var out map[string]any
+	e = s.transact(r.Context(), func(tx *sql.Tx) error {
+		if e := s.dealMissions(tx, a, channel); e != nil {
+			return e
+		}
+		out, e = s.progressReply(tx, a, channel)
+		return e
+	})
 	if e == nil {
 		respond(w, 200, out)
 	}
@@ -631,7 +685,7 @@ func (s *service) testAsNew(w http.ResponseWriter, r *http.Request) error {
 			return fail(403, "forbidden", "Only DEV Testers can do this, and only on DEV.")
 		}
 		if input.Reset {
-			for _, table := range []string{"progress", "progress_ledger", "owned_items"} {
+			for _, table := range []string{"progress", "progress_ledger", "owned_items", "mastery", "missions", "equipped", "season_xp"} {
 				if _, e := tx.Exec("DELETE FROM "+table+" WHERE account_id=? AND channel='dev'", a.ID); e != nil {
 					return e
 				}
@@ -664,6 +718,13 @@ type ticketProgress struct {
 	Owned      []string `json:"voy,omitempty"`
 	Badge      string   `json:"badge,omitempty"`
 	BadgeNote  string   `json:"badge_note,omitempty"`
+	// The skin the player wears on each Voyager that isn't in its default look.
+	Skins  map[string]string `json:"skins,omitempty"`
+	Title  string            `json:"title,omitempty"`
+	Banner string            `json:"banner,omitempty"`
+	Ward   string            `json:"ward,omitempty"`
+	// Mastery ranks by Voyager, left out when no level is shown.
+	Mastery map[string]int `json:"mastery,omitempty"`
 }
 
 func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
@@ -680,9 +741,27 @@ func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
 	out := ticketProgress{Channel: channel, Everything: st.everything(channel)}
 	if !st.noLevel(channel) {
 		out.Level, _, _ = s.prog.level(st.XP)
+		mastery, e := masteryOf(s.db, a, channel)
+		if e != nil {
+			return ticketProgress{}, e
+		}
+		out.Mastery = map[string]int{}
+		for id, xp := range mastery {
+			if rank := s.prog.Mastery.rank(xp); rank > 0 {
+				out.Mastery[id] = rank
+			}
+		}
 	}
 	worn := st.worn()
 	out.Badge, out.BadgeNote = worn.ID, worn.Note
+	if out.Skins, e = s.wornSkins(s.db, a, st, channel); e != nil {
+		return ticketProgress{}, e
+	}
+	styles, e := s.stylesOf(s.db, a, st, channel)
+	if e != nil {
+		return ticketProgress{}, e
+	}
+	out.Title, out.Banner, out.Ward = styles["title"].Worn, styles["banner"].Worn, styles["ward"].Worn
 	if !out.Everything {
 		for _, id := range s.voyagers(a, st, channel) {
 			if !slices.Contains(s.prog.Starters, id) {
@@ -709,7 +788,7 @@ func setBadge(tx *sql.Tx, id, name, note string, give bool, now int64) error {
 }
 
 func (s *service) progressionRoutes(mux *http.ServeMux) {
-	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew} {
+	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/style": s.wearStyle, "POST /v1/me/swap-mission": s.swapMission} {
 		mux.HandleFunc(route, handle(fn))
 	}
 }
@@ -726,7 +805,7 @@ func (s *service) accountLevel(q queryOne, id, channel string) (int, error) {
 }
 
 // Cosmetics an account can own (owned_items.kind).
-var cosmeticKinds = []string{"paint", "skin", "ward", "map", "recall", "banner", "title"}
+var cosmeticKinds = []string{"skin", "ward", "map", "recall", "banner", "title"}
 
 // giveCosmetic adds a cosmetic to an account and notes why in the ledger.
 // source and ref name the reason once, such as "ranked_season" and
