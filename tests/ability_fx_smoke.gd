@@ -233,7 +233,8 @@ class CountingKit extends FxKit:
 func _test_kit_safety() -> void:
 	var plain := FxKit.new()
 	var missing := []
-	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail", "struck"]:
+	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail", "struck",
+			"hit", "tether", "caught", "dash", "idle", "dress"]:
 		if not plain.has_method(hook):
 			missing.append(hook)
 	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
@@ -293,9 +294,17 @@ func _test_kit_safety() -> void:
 	var seen := AbilityFx._struck({}, from, to, passive)
 	_check(seen and not hidden and counting.drawn == 1, "a passive is drawn on its target only while the viewer sees it")
 	FxKit._kits["passive:ballast"] = kept
+	to.visible = true
+	var cord := StrandFx.cord(from, to, 1.0, ["1060C0", "60C0FF", "FFFFFF"], ["403020", "C0A060", "FFFFFF"])
+	cord._process(0.5)
+	var tied: bool = cord.visible and is_equal_approx(cord.global_basis.y.length(), Vector3(3.0, -0.1, 0).length())
+	to.visible = false
+	cord._process(0.01)
+	_check(tied and not cord.visible, "a cord reaches from one unit to the other and hides when either can't be seen")
 	here.remove_child(to)
 	chain._process(0.01)
-	_check(chain.is_queued_for_deletion(), "Keel's chain goes when either end leaves the match")
+	cord._process(0.01)
+	_check(chain.is_queued_for_deletion() and cord.is_queued_for_deletion(), "a chain or cord goes when either end leaves the match")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1
@@ -307,7 +316,7 @@ func _test_kit_safety() -> void:
 ## Whether anything under `root` stands well above the floor.
 func _stands(root: Node3D) -> bool:
 	for n in root.find_children("*", "VisualInstance3D", true, false):
-		if (n is RiseFx.Pieces or n is FlameFx.Fire) and n.tall > 0.4:
+		if (n is RiseFx.Pieces or n is FlameFx.Fire or n is PuffFx.Cloud or n is StrandFx.Strands) and n.tall > 0.4:
 			return true
 		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
 			return true
