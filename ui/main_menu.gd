@@ -135,6 +135,8 @@ var _host_wait_left := -1.0
 var _menu_center: ScrollContainer
 ## The Online panel's scroll area (name, match directory, Direct Connect).
 var _join_scroll: ScrollContainer
+## What the Online panel scrolls; the panel is as tall as this needs.
+var _join_body: VBoxContainer
 var _browser: ChampionBrowser = null
 ## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
 var _art: Control
@@ -149,6 +151,9 @@ var _beta_tag: Label = null
 
 ## Left margin of the menu column at 100% UI scale.
 const MENU_LEFT := 120
+## Width of the Online and Replays panels' lists, and the shortest Online list.
+const PANEL_W := 520.0
+const JOIN_MIN_H := 240.0
 
 func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args():
@@ -358,15 +363,16 @@ func _build() -> void:
 	_join_box.add_child(matches_panel)
 	var scroll_matches := ScrollContainer.new()
 	_join_scroll = scroll_matches
-	scroll_matches.custom_minimum_size = Vector2(520, _join_list_height())
-	get_viewport().size_changed.connect(func() -> void:
-		scroll_matches.custom_minimum_size.y = _join_list_height())
+	scroll_matches.custom_minimum_size = Vector2(PANEL_W, JOIN_MIN_H)
+	get_viewport().size_changed.connect(_fit_join_panel)
 	scroll_matches.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	matches_panel.add_child(scroll_matches)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
 	scroll_matches.add_child(body)
+	_join_body = body
+	body.minimum_size_changed.connect(_fit_join_panel)
 	# Name first, inside the panel, then the match directory.
 	for n: Control in [name_caption, _name, _name_hint]:
 		body.add_child(n)
@@ -414,6 +420,7 @@ func _build() -> void:
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
 	_direct_toggle = CheckButton.new()
 	_direct_toggle.text = "Direct Connect / Host (LAN)"
+	_direct_toggle.custom_minimum_size.y = DarkRelay.H_MD
 	_direct_toggle.toggled.connect(_on_direct_toggled)
 	body.add_child(_direct_toggle)
 	_direct.add_theme_constant_override("separation", 8)
@@ -439,11 +446,17 @@ func _build() -> void:
 	_port.value = DedicatedServer.DEFAULT_PORT
 	_port.custom_minimum_size = Vector2(360, 40)
 	_direct.add_child(_port)
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_direct.add_child(join_row)
 	_connect = _button("Join", _on_connect)
-	_direct.add_child(_connect)
+	DarkRelay.make_primary(_connect)
 	_spectate = _button("Spectate", _on_spectate)
 	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "spectate")
-	_direct.add_child(_spectate)
+	for action: Button in [_connect, _spectate]:
+		action.custom_minimum_size.x = 0
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		join_row.add_child(action)
 	_host = _button("Host Game On This Port", _on_host)
 	_direct.add_child(_host)
 	_host_record = CheckBox.new()
@@ -469,7 +482,7 @@ func _build() -> void:
 	replay_panel.add_theme_stylebox_override("panel", panel_style)
 	_replay_box.add_child(replay_panel)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(460, 260)
+	scroll.custom_minimum_size = Vector2(PANEL_W, 260)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	replay_panel.add_child(scroll)
 	_replay_list = VBoxContainer.new()
@@ -500,8 +513,19 @@ func _build() -> void:
 	col.add_child(_status)
 
 
-## The Online panel's list height: as tall as the window allows (logo,
-## footer and status take the rest), between 300 and 620 pixels.
+## Fits the Online panel to what it holds, up to the height the window
+## allows. While it is open it only grows, so a match leaving the list never
+## moves the Join buttons under the cursor.
+func _fit_join_panel() -> void:
+	if _join_scroll == null or _join_body == null:
+		return
+	var open := _join_scroll.custom_minimum_size.y if _join_box.visible else JOIN_MIN_H
+	var wanted := maxf(open, _join_body.get_combined_minimum_size().y)
+	_join_scroll.custom_minimum_size.y = minf(wanted, _join_list_height())
+
+
+## The most the Online panel's list can take: as tall as the window allows
+## (logo, footer and status take the rest), between 300 and 620 pixels.
 func _join_list_height() -> float:
 	return clampf(get_viewport().get_visible_rect().size.y - 380.0, 300.0, 620.0)
 
@@ -568,6 +592,7 @@ func _feature_tip(b: Control, tip: String, feature: String) -> Control:
 func _discord_button() -> Button:
 	var b := Button.new()
 	b.name = "DiscordButton"
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
 	b.icon = discord_icon(DISCORD_ICON)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -591,6 +616,7 @@ static func discord_icon(px: int) -> Texture2D:
 func _website_button() -> Button:
 	var b := Button.new()
 	b.name = "WebsiteButton"
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
 	# The logo keeps its own colors; hover only brightens it.
 	b.icon = RelayLogo.mark_texture(WEBSITE_ICON)
@@ -627,6 +653,9 @@ const SINGLE_MAPS := [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP
 const SINGLE_MAP_MODES := {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 To 5v5"}
 
 
+const MAP_CARD_H := 88
+
+
 func _single_player_button() -> Button:
 	var b := _button("Play Vs Bots", _show_single_maps)
 	b.tooltip_text = "Play Offline Against Bots: Click, Then Pick A Map"
@@ -636,27 +665,46 @@ func _single_player_button() -> Button:
 	_single_map.add_theme_constant_override("separation", 12)
 	_single_map.hide()
 	for id: String in SINGLE_MAPS:
-		var m := _button("", _on_single_map_picked.bind(id))
-		m.name = "Map_" + id
-		m.custom_minimum_size.y = 64
-		m.tooltip_text = "Play %s (%s) Against Bots" % [MatchSetup.map_title(id), SINGLE_MAP_MODES[id]]
-		var lines := VBoxContainer.new()
-		lines.set_anchors_preset(Control.PRESET_FULL_RECT)
-		lines.alignment = BoxContainer.ALIGNMENT_CENTER
-		lines.add_theme_constant_override("separation", 0)
-		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		m.add_child(lines)
-		for part in [[MatchSetup.map_title(id), 22, DarkRelay.TRUE_TEXT], [SINGLE_MAP_MODES[id], 15, Color(DarkRelay.UI_LINE, 0.9)]]:
-			var l := Label.new()
-			l.text = part[0]
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.add_theme_font_size_override("font_size", part[1])
-			l.add_theme_color_override("font_color", part[2])
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lines.add_child(l)
-		_single_map.add_child(m)
+		_single_map.add_child(_map_card(id))
 	_single_map.add_child(_button("Back", func() -> void: _show_list(_play_box)))
 	return b
+
+
+## One map to play: its name and mode on the left, a line drawing of its
+## lanes and bases (MapGlyph) on the right.
+func _map_card(id: String) -> Button:
+	var m := _button("", _on_single_map_picked.bind(id))
+	m.name = "Map_" + id
+	m.custom_minimum_size.y = MAP_CARD_H
+	m.tooltip_text = "Play %s (%s) Against Bots" % [MatchSetup.map_title(id), SINGLE_MAP_MODES[id]]
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.add_theme_constant_override("margin_left", DarkRelay.SP_5)
+	pad.add_theme_constant_override("margin_right", DarkRelay.SP_2)
+	pad.add_theme_constant_override("margin_top", DarkRelay.SP_1)
+	pad.add_theme_constant_override("margin_bottom", DarkRelay.SP_1)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(pad)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(line)
+	var lines := VBoxContainer.new()
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.add_theme_constant_override("separation", 0)
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(lines)
+	var title := DarkRelay.title_label(MatchSetup.map_title(id), DarkRelay.FS_TITLE)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(title)
+	var mode := DarkRelay.label(SINGLE_MAP_MODES[id], DarkRelay.FS_BODY, DarkRelay.TEXT_2)
+	mode.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(mode)
+	var picture := MapGlyph.new(id)
+	picture.name = "MapGlyph"
+	picture.custom_minimum_size.x = 190
+	line.add_child(picture)
+	return m
 
 
 ## Swaps the Play list for the three map buttons, the last map picked focused.
@@ -928,6 +976,7 @@ func _show_replays() -> void:
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.custom_minimum_size.x = 420
 		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		_replay_list.add_child(empty)
 	for f in files.slice(0, 40):
 		var b := Button.new()
@@ -969,6 +1018,9 @@ func _show_join() -> void:
 	_collection_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
+	# The last visit's match list doesn't count: the new one is on its way.
+	_directory.panel.hide()
+	_fit_join_panel()
 	_join_box.visible = true
 	_refresh_directory_host()
 	_connect.disabled = false

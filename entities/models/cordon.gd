@@ -21,6 +21,27 @@ extends ChampionModel
 var _shield: Node3D
 var _light: Node3D
 var _light_mat: StandardMaterial3D
+## The left arm that carries the shield: a shoulder and an elbow under arm_l
+## that keep the fist on the shield's handle wherever a pose puts it (_hold).
+var _reach_l: Node3D
+var _fore_l: Node3D
+## The left fist, at the end of the forearm: closed round the handle until he
+## falls, then it goes with the arm.
+var _fist_l: Node3D
+## Loose parts, for swinging: the two coat tails behind the legs, the book of
+## the Evacuation Charter on the belt, and the tether's hook under the reel.
+var _tail_l: Node3D
+var _tail_r: Node3D
+var _charter: Node3D
+var _hook: Node3D
+
+## The handle on the back of the shield (in its space), and the lengths of the
+## left upper arm and forearm.
+const GRIP := Vector3(0, 0.3, -0.115)
+const UPPER := 0.3
+const FORE := 0.33
+## How far the shoulder gives to keep the fist on the handle.
+const SHOULDER_GIVE := 0.09
 
 
 func _build() -> void:
@@ -59,6 +80,13 @@ func _build() -> void:
 		part(box(0.7, 0.035, 0.035), _light_mat, Vector3(0, y, 0), Vector3.ZERO, Vector3.ONE, _light)
 	for x in [-0.35, 0.35]:
 		part(box(0.035, 1.66, 0.035), _light_mat, Vector3(x, 0, 0), Vector3.ZERO, Vector3.ONE, _light)
+	_reach_l = pivot(Vector3.ZERO, arm_l)
+	_fore_l = pivot(Vector3(0, -UPPER, 0), _reach_l)
+	_tail_l = pivot(Vector3(0.1, 0.1, -0.15), hips)
+	_tail_r = pivot(Vector3(-0.1, 0.1, -0.15), hips)
+	_charter = pivot(Vector3(-0.15, 0.1, 0.15), hips)
+	_hook = pivot(Vector3(0.4, 0.4, -0.07), _shield)
+	_fist_l = pivot(Vector3(0, -FORE, 0), _fore_l)
 
 
 func _pose(_delta: float) -> void:
@@ -123,7 +151,7 @@ func _pose(_delta: float) -> void:
 			hips.position.y -= 0.06 * heave * w
 			head.rotation.x -= 0.3 * heave * w
 			spos = spos.lerp(Vector3(0.0, 2.38, 0.12), heave * w)
-			srot = srot.lerp(Vector3(1.4, 0.0, 0.0), heave * w)
+			srot = srot.lerp(Vector3(-1.74, 0.0, 0.0), heave * w)  # its face to the sky, the handle under it
 			s += 1.0 * ease01((t - 0.1) / 0.14) * w
 	_shield.position = spos
 	_shield.rotation = srot
@@ -135,6 +163,33 @@ func _pose(_delta: float) -> void:
 	_light.scale = Vector3(s, sy, 1)
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+	_hold()
+
+
+func _motion() -> void:
+	super()
+	_hold()
+
+
+## Bends the left arm so its fist is on the shield's handle, the elbow down
+## and out. When the handle is out of reach the shoulder gives a little.
+func _hold() -> void:
+	var body := hips.transform * torso.transform
+	var arm := (body * arm_l.transform).affine_inverse()
+	var to := arm * (_shield.transform * GRIP)
+	var dir := to.normalized()
+	var give := clampf(to.length() - (UPPER + FORE - 0.004), 0.0, SHOULDER_GIVE)
+	var d := clampf(to.length() - give, 0.1, UPPER + FORE - 0.004)
+	var pole := arm.basis * (body.basis * Vector3(0.6, -0.8, -0.2))
+	var side := dir.cross(pole).normalized()
+	var out := side.cross(dir)
+	var along := (UPPER * UPPER - FORE * FORE + d * d) / (2.0 * d)
+	var elbow := dir * along + out * sqrt(maxf(UPPER * UPPER - along * along, 0.0))
+	var up := -elbow.normalized()
+	var low := (elbow - dir * d).normalized()
+	_reach_l.transform = Transform3D(Basis(side, up, side.cross(up)), dir * give)
+	_fore_l.transform = _reach_l.transform.affine_inverse() * Transform3D(Basis(side, low, side.cross(low)), dir * give + elbow)
+	_fist_l.transform = (arm_l.transform * _reach_l.transform * _fore_l.transform).affine_inverse() * body.affine_inverse() * _shield.transform * Transform3D(Basis.IDENTITY, GRIP)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -166,6 +221,12 @@ func _death_extra(d: float) -> void:
 	var start := body * _shield.transform
 	var rest := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.3, 0.09, 1.05))
 	_shield.transform = body.affine_inverse() * start.interpolate_with(rest, fall)
+	# His left hand lets go, so the arm hangs from the shoulder again instead
+	# of keeping the bend that reached for the handle.
+	var let_go := ease01(d / 0.4)
+	_reach_l.transform = _reach_l.transform.interpolate_with(Transform3D.IDENTITY, let_go)
+	_fore_l.transform = _fore_l.transform.interpolate_with(Transform3D(Basis.IDENTITY, Vector3(0.0, -UPPER, 0.0)), let_go)
+	_fist_l.transform = _fist_l.transform.interpolate_with(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, -FORE, 0.0)), let_go)
 
 
 ## Strength of the idle flourish for this model's own idle touch: the same
