@@ -1,295 +1,524 @@
-"""Meridian, Warden (Halcyon): the chief cartographer, a tall surveyor.
+"""Meridian, Warden (Halcyon): the chief cartographer who walked every safe lane.
 
-Pale enameled plating over a slate undersuit: a sculpted cuirass with a
-raised breastplate, etched grid lines and rivets, plated tassets over the
-hips, domed pauldrons on the shoulders with glowing grid lines, plated
-thighs and greaves with knee cops, and slate boots. A smooth helm with a
-glowing visor slit and a glowing meridian crest running over the crown to
-a compass dial on the brow, its red-and-pale needle hunting. The team belt
-at the waist; a map case slung across the back with glowing end caps and a
-rolled survey sheet hanging below it. The globe-grid turns round her waist
-(an equator ring and two meridian hoops). In her right hand the survey
-staff: a slate pole banded in glow and pale paint, a spiked foot and a
-caged lantern at the head.
+Made by Opus 5.6 (Dec 2026): a tall surveyor in pale enamel plates over a navy
+pressure suit. A sealed helmet under an explorer's brimmed crown, its opaque
+visor lit with a graduated horizon line and a meridian; a brass compass dial on
+the crown with the hunting needle. A roller chart on the chest shows the route
+being walked. A navy star chart hangs from the shoulders as a mantle under the
+leather map case, a brass sextant swings at the left hip, and canvas gaiters
+and hiking boots say how the maps were made. The globe-grid turns round the
+waist: a graduated brass equator and two meridian hoops. In the right hand the
+survey staff, banded like a range pole, with a checkered pennant and a caged
+lantern at its head.
 """
 
 import math
 
 import vm
-from vm import Vector, rot, smoothstep, tr
+from vm import Vector, lerp, rot, smoothstep, tr
+from voyagers import o6kit as k
 
-PLATE = "rgb:C9D2EA+ink"
-PLATE_LIT = "rgb:DCE3F4"
-UNDER = "rgb:4E5D6C"
-BOOT = "rgb:3A4652+ink"
-RED = "rgb:FF5C4D"
+HULL = "hull+ink"
+PAINT = "rgb:FFFFFF+ink"  # colored per vertex, so every paint shares a surface
+SMALL = "rgb:FFFFFF"
+METAL = "rgb:FFFFFF+metal+ink"
+TRIM = "rgb:FFFFFF+metal"  # rims and rings lying on a plate: an outline there would draw black bands
+LAMP = "var:_lamp_mat"
+
+NAVY = "33415F"
+DEEP = "222C44"
+BRASS = "C9984A"
+OLD_BRASS = "8F6A35"
+CHART = "EBDCB2"
+LEATHER = "7D5638"
+DARK_LEATHER = "523A2A"
+CANVAS = "B9A985"
+RED = "E8503F"
+INK = "2A3550"
+PALE = "E4ECF3"
+LINE = "8FB4E6"
+
+BODY = k.Skin([(.775, .105, .088), (.725, .212, .138), (.62, .250, .164), (.50, .246, .166), (.40, .222, .154), (.28, .194, .140),
+               (.16, .190, .138), (.02, .198, .142)], 2.6)
+HEAD = k.Skin([(.09, .148, .156), (.04, .154, .164), (-.02, .156, .166), (-.08, .147, .158), (-.128, .120, .132)], 2.15)
+SHAFT = .05  # the pole stands this far in front of the wrist
 
 
-def torso_section(y):
-    """(rx, rz) of the cuirass at torso height y."""
-    pts = [(0.78, 0.15, 0.11), (0.72, 0.235, 0.15), (0.6, 0.258, 0.162), (0.45, 0.25, 0.158),
-           (0.3, 0.215, 0.145), (0.16, 0.2, 0.14), (0.02, 0.19, 0.135)]
-    for a, b in zip(pts, pts[1:]):
-        if a[0] >= y >= b[0]:
-            t = (a[0] - y) / (a[0] - b[0])
-            return vm.lerp(a[1], b[1], t), vm.lerp(a[2], b[2], t)
-    return (pts[0][1], pts[0][2]) if y > pts[0][0] else (pts[-1][1], pts[-1][2])
+def flat(hexa):
+    c = tuple(k.srgb(hexa))
+    return lambda co: c
 
 
-def on_torso(x, y, n=3.0, lift=0.006, back=False):
-    """A point on the cuirass surface (front, or back) at (x, y), with its normal."""
-    rx, rz = torso_section(y)
-    z = rz * max(0.0, 1.0 - abs(x / rx) ** n) ** (1.0 / n)
-    if back:
-        z = -z
-    nrm = Vector((x / (rx * rx), 0.0, z / (rz * rz))).normalized()
-    return Vector((x, y, z)) + nrm * lift, nrm
+class Kit:
+    """Adds pieces to one node with one weight rule."""
+
+    def __init__(self, b, at, weights, base=None):
+        self.b, self.at, self.w, self.base = b, at, weights, base
+
+    def __call__(self, bm, role, local=None, weights=None, hexa=None, **kw):
+        if hexa:
+            kw["color"] = flat(hexa)
+        if self.base:
+            local = self.base @ local if local else self.base
+        self.b.add(bm, role, self.w if weights is None else weights, at=self.at, local=local, **kw)
+
+    def plate(self, bm, role, local=None, **kw):
+        self(bm, role, local, flat=True, **kw)
+
+    def lit(self, bm, role, local=None, **kw):
+        self(bm, role, local, ao=False, **kw)
 
 
-def face(n):
-    """Rotation turning local +Z to the normal `n`."""
-    return vm.Matrix(n.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+def ring(r, n=36, y=0.0):
+    return [(r * math.cos(2 * math.pi * i / n), y, r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def rod(y0, y1, r, segs=10, r1=None, cuts=0):
+    """A straight round bar along Y with flat ends, without vm.cylinder's many rings."""
+    r1 = r if r1 is None else r1
+    q = [i / (cuts + 1) for i in range(cuts + 2)]
+    return k.sweep([(0, lerp(y0, y1, t), 0) for t in q], (1, 0, 0), [k.ring_pts(lerp(r, r1, t), lerp(r, r1, t), segs) for t in q])
+
+
+# ------------------------------------------------------------------ head
+
+def head(b):
+    add = Kit(b, "head", b.bone("head"))
+    # Neck bellows and the sealed shell.
+    add(vm.loft([(-.215, .098, .094, 2, 0, -.006), (-.185, .108, .104, 2, 0, -.006), (-.165, .096, .092, 2, 0, -.006), (-.140, .108, .106, 2, 0, -.004),
+                 (-.110, .104, .104, 2)], 14, cap0=None, cap1=0), PAINT, hexa=NAVY)
+    add(HEAD.mesh(24, cap0=0, cap1=.15), HULL)
+
+    # The opaque visor in a brass frame, with the horizon scale lit across it.
+    a, top, low = 64, .050, -.064
+    ys = [top, .012, -.026, low]
+    glass, _ = HEAD.sheet([-a, -a, -a, -a + 6], [a, a, a, a - 6], ys, .007, .014, 13)
+    add(glass, TRIM, hexa="17223C")
+    edge = [HEAD.around(d, low, .010)[0] for d in range(-a + 6, a - 5, 12)] + [HEAD.around(a, y, .010)[0] for y in (-.026, .012, top)] + \
+           [HEAD.around(d, top, .010)[0] for d in range(a - 12, -a, -13)] + [HEAD.around(-a, y, .010)[0] for y in (top, .012, -.026)]
+    add(vm.tube(edge + edge[:1], .0085, 5), TRIM, hexa=BRASS)
+    line, _ = HEAD.sheet(-54, 54, [-.002, -.010, -.018], .014, .006, 13)
+    add.lit(line, "core")
+    for d, y0, y1, w in ((0, .028, -.048, 1.7), (-27, .008, -.028, 1.3), (27, .008, -.028, 1.3)):
+        tick, _ = HEAD.sheet(d - w, d + w, [y0, y1], .015, .006, 2)
+        add.lit(tick, "core")
+
+    # Chin guard: a keeled plate with breather slots and two brass filters.
+    grid = []
+    for i in range(11):
+        d = lerp(-74, 74, i / 10)
+        keel = math.exp(-(d / 20) ** 2)
+        grid.append([tuple(HEAD.around(d, y - .008 * keel * t, .012 + keel * .016 * math.sin(math.pi * min(1, .25 + t * .7)))[0])
+                     for t, y in ((0, -.070), (.35, -.092), (.7, -.114), (1, -.130))])
+    guard, _ = k.shell(grid, .016)
+    add(guard, HULL)
+    for i in range(3):
+        y = -.083 - i * .016
+        pts = [HEAD.around(d, y, .027 + .006 * math.cos(math.radians(d * 4)))[0] for d in (-14 + 2 * i, 0, 14 - 2 * i)]
+        add(k.sweep(pts, (0, 1, 0), [(-.004, -.004), (.004, -.004), (.004, .004), (-.004, .004)]), SMALL, hexa=DEEP)
+    for s in (-1, 1):
+        p, n = HEAD.around(43 * s, -.100, .014)
+        can = k.place(p, n + Vector((0, -.25, 0))) @ rot(x=90)
+        add(vm.cylinder(.026, .023, .026, 12), METAL, can, hexa=BRASS)
+        add(vm.cylinder(.015, .013, .006, 10), SMALL, can @ tr(0, .026, 0), hexa=DEEP)
+        # Ear pods.
+        pod = tr(.150 * s, -.012, -.012) @ rot(z=-90 * s)
+        add(rod(0, .030, .050, 14, .043), PAINT, pod, hexa=NAVY)
+        add(vm.torus(.034, .007, 12, 4), TRIM, pod @ tr(0, .030, 0), hexa=BRASS)
+        add.lit(vm.cylinder(.022, .018, .010, 10), "tint", pod @ tr(0, .028, 0))
+
+    # The explorer's crown: brim, hat band, ribs, and the meridian line over it.
+    def droop(v):
+        return Vector((v.x, v.y - (.010 if v.z > 0 else .034) * (v.z / .26) ** 2 + .010 * (v.x / .23) ** 2, v.z))
+    add(vm.deform(vm.loft([(.106, .130, .138, 2.1), (.102, .160, .170, 2.05), (.084, .212, .232, 2), (.074, .232, .256, 2), (.066, .232, .256, 2),
+                           (.070, .210, .230, 2), (.076, .150, .160, 2.1)], 28, cap0=0, cap1=0), droop), HULL)
+    edge = [tuple(droop(Vector((.234 * math.sin(2 * math.pi * i / 28), .070, .258 * math.cos(2 * math.pi * i / 28))))) for i in range(29)]
+    add(vm.tube(edge, .0080, 4), TRIM, hexa=BRASS)
+    crown = k.Skin([(.080, .152, .160), (.130, .150, .158), (.172, .136, .144), (.208, .108, .116), (.232, .070, .076)], 2.05)
+    add(crown.mesh(24, cap0=.42, cap1=None), HULL)
+    fold = [(.098, .158), (.106, .168), (.115, .160), (.124, .167), (.133, .159), (.142, .164), (.150, .152)]  # a folded cloth band
+    add(vm.loft([(y, r * .955, r, 2.05) for y, r in fold], 24, cap0=None, cap1=None), PAINT, hexa=NAVY)
+    arc = [crown.around(180, y, .004)[0] for y in (.156, .178, .208, .232)] + [Vector((0, .262, -.03)), Vector((0, .266, .01)), Vector((0, .252, .052))]
+    add.plate(k.sweep(arc, (1, 0, 0), k.chamfered(.036, .018, .005)), METAL, hexa=BRASS)
+    up = [p + Vector((0, .010 if i > 2 else .003, -.012 if i < 3 else 0)) for i, p in enumerate(arc)]
+    add.lit(k.sweep(up, (1, 0, 0), k.chamfered(.017, .010, .003)), "tint", flat=True)
+    for s in (-1, 1):
+        for d in (58, 122):
+            rib = [crown.around(d * s, y, .002)[0] for y in (.156, .178, .208, .232)]
+            add(vm.tube(rib, .005, 3), SMALL, hexa="B7C6D3")
+
+    # Compass dial on the front of the crown; the needle turns before it.
+    dial = tr(0, .17, .136) @ rot(x=90)
+    add(rod(-.022, .004, .052, 18, .070), METAL, dial, hexa=OLD_BRASS)
+    add(vm.torus(.070, .0095, 20, 5), TRIM, dial @ tr(0, .006, 0), hexa=BRASS)
+    add.lit(rod(.003, .009, .064, 18), SMALL, dial, hexa="F3EDD8")
+    for i in range(8):
+        t = 45 * i
+        long = i % 2 == 0
+        add(k.bar(.008 if long else .005, .018 if long else .010, .004), SMALL, tr(0, .17, .146) @ rot(z=t) @ tr(0, .052, 0), hexa=INK)
+    needle = Kit(b, "_needle", b.bone("_needle"), tr(0, 0, .108))
+    needle.lit(vm.slab([(-.017, 0), (.017, 0), (0, .056)], .010, .002, 1), "rgb:FF5C4D")
+    needle.lit(vm.slab([(-.017, 0), (0, -.056), (.017, 0)], .010, .002, 1), SMALL, hexa=NAVY)
+    needle(vm.ellipsoid(.012, .012, .010, 8, 4), TRIM, tr(0, 0, .006), hexa=BRASS)
+
+
+# ------------------------------------------------------------------ body
+
+def body(b, hips, torso):
+    add = Kit(b, "torso", vm.split(torso, hips, .12, .18))
+    top, low = Kit(b, "torso", torso), Kit(b, "torso", hips)
+    low(vm.loft([(-.150, .130, .100, 2.5), (-.08, .188, .134, 2.6), (.02, .200, .143, 2.6), (.06, .198, .142, 2.6)], 18, cap0=.3, cap1=None), PAINT, hexa=NAVY)
+    add(BODY.mesh(14), PAINT, hexa=NAVY)
+    for i in range(3):  # quilted waist
+        y = .315 - i * .046
+        rx, rz = BODY.section(y)
+        add(vm.loft([(y - .021, rx, rz, 2.6), (y - .008, rx + .013, rz + .013, 2.6), (y + .008, rx + .013, rz + .013, 2.6),
+                                                           (y + .021, rx, rz, 2.6)], 16, cap0=None, cap1=None), PAINT, hexa="3B4A6B")
+
+    # Breastplate and backplate with rolled brass edges.
+    ys = [.712, .66, .59, .51, .44, .385, .345]
+    a = [30, 46, 58, 64, 62, 50, 30]
+    plate, _ = BODY.sheet([-x for x in a], a, ys, .022, .028, 13)
+    top(plate, HULL)
+    rim = [BODY.around(s * x, y, .022)[0] for s, seq in ((-1, list(zip(a, ys))), (1, list(zip(a, ys))[::-1])) for x, y in seq]
+    top(vm.tube(rim, .0085, 4), TRIM, hexa=BRASS)
+    back, _ = BODY.sheet([180 - x for x in a], [180 + x for x in a], ys, .018, .024, 9)
+    top(back, HULL)
+
+    # Team light: a sash line all round, under the plates.
+    rx, rz = BODY.section(.318)
+    top(vm.band(.290, .346, rx + .028, rz + .028, 2.6, .030, 24), PAINT, hexa=DEEP)
+    top.lit(vm.band(.303, .333, rx + .036, rz + .036, 2.6, .020, 24), "team")
+
+    chart(top)
+    for s in (-1, 1):  # grid lines let into the plate, and its bolts
+        for y in (.635, .455):
+            pts = [BODY.around(d * s, y, .025)[0] for d in (36, 45, 54)]
+            top.lit(k.sweep(pts, (0, 1, 0), k.chamfered(.012, .008, .002)), "tint", flat=True)
+        for d, y in ((50, .595), (54, .50)):
+            p, n = BODY.around(d * s, y, .024)
+            top(vm.ellipsoid(.011, .011, .007, 8, 4), "rgb:FFFFFF+metal", k.place(p, n), hexa=BRASS)
+
+    # Gorget: a pale collar ring the helmet turns in.
+    loop = []
+    for i in range(20):
+        t = 2 * math.pi * i / 20
+        rear = .5 - .5 * math.cos(t)
+        loop.append((.142 * math.sin(t), .728 + .030 * rear, -.006 + .124 * math.cos(t)))
+    top(k.sweep(loop, (0, 1, 0), [(-.034, -.030), (-.024, -.030), (.018, .010), (.018, .024), (.006, .028), (-.034, -.004)], close=True), HULL)
+    top(vm.tube([(x, y + .018, z) for x, y, z in loop + loop[:1]], .009, 4), TRIM, hexa=BRASS)
+
+    # Tool belt: buckle, pouch, two chalk tubes and a reel of measuring tape.
+    add(vm.band(.075, .125, .222, .166, 2.6, .024, 20), PAINT, hexa=LEATHER)
+    add.plate(k.block(.090, .068, .026, .009), METAL, tr(0, .100, .170), hexa=BRASS)
+    add.plate(k.block(.050, .032, .012, .004), PAINT, tr(0, .100, .184), hexa=DEEP)
+    p, n = BODY.around(-66, .070, .040)
+    f = k.place(p, n)
+    low.plate(k.block(.105, .110, .052, .010), PAINT, f, hexa=LEATHER)
+    low.plate(k.block(.112, .046, .062, .008), PAINT, f @ tr(0, .036, 0), hexa=DARK_LEATHER)
+    low(vm.cylinder(.010, .010, .010, 8), METAL, f @ tr(0, .022, .030) @ rot(x=90), hexa=BRASS)
+    for i, d in enumerate((-32, -22)):
+        p, n = BODY.around(d, .090, .036)
+        f = k.place(p, n)
+        add(rod(-.036, .038, .014, 8), PAINT, f, hexa=(CHART, RED)[i])
+        add(rod(.030, .050, .016, 8), TRIM, f, hexa=BRASS)
+    p, n = BODY.around(152, .085, .030)
+    f = k.place(p, n) @ rot(x=90)
+    low(rod(0, .036, .052, 14), PAINT, f, hexa=CHART)
+    low(vm.torus(.036, .007, 12, 4), TRIM, f @ tr(0, .036, 0), hexa=BRASS)
+
+
+def chart(add):
+    """The roller chart: a strip of map wound between two brass rollers."""
+    p, _ = BODY.on(0, .545, .030)
+    base = tr(0, p.y, p.z)
+    w, h = .096, .072
+    add.plate(k.block(.214, .190, .030, .010), PAINT, base @ tr(0, 0, -.004), hexa=DEEP)
+    paper = [[(x, h * math.cos(math.pi * j / 6), .016 + .012 * math.sin(math.pi * j / 6)) for j in range(7)] for x in (-.088, 0, .088)]
+    sheet, _ = k.shell(paper, .008)
+    add.lit(sheet, SMALL, base, hexa=CHART)
+
+    def on(x, y, lift):
+        return (x, y, .016 + .012 * math.sqrt(max(0, 1 - (y / h) ** 2)) + lift)
+    for x in (-.052, 0, .052):
+        add(vm.tube([on(x, y, .001) for y in (.058, .02, -.02, -.058)], .0024, 3), SMALL, base, hexa="8AA3B8")
+    for y in (.030, -.030):
+        add(vm.tube([on(x, y, .001) for x in (-.086, 0, .086)], .0024, 3), SMALL, base, hexa="8AA3B8")
+    route = [(-.070, -.046), (-.044, -.022), (-.018, -.030), (.008, .002), (.034, .012), (.060, .042)]
+    add(vm.tube([on(x, y, .003) for x, y in route], .0052, 4), SMALL, base, hexa=RED)
+    for x, y in (route[0], route[3], route[5]):
+        add(vm.ellipsoid(.011, .011, .007, 8, 4), SMALL, base @ tr(*on(x, y, .003)), hexa=INK)
+    for s in (-1, 1):
+        bar = base @ tr(-.116, (h + .012) * s, .018) @ rot(z=-90)
+        add(rod(0, .232, .0145, 8), METAL, bar, hexa=BRASS)
+        add.plate(k.block(.012, .176, .034, .004), TRIM, base @ tr(.104 * s, 0, .012), hexa=OLD_BRASS)
+    add(rod(-.008, .012, .023, 10), METAL, base @ tr(.122, h + .012, .018) @ rot(z=-90), hexa=BRASS)
+
+
+def mantle(b):
+    """The star chart worn as a mantle: navy cloth with a drawn grid and one
+    route, longer on the left. In torso space, moved to its pivot."""
+    o = b.mat("_mantle").translation - b.mat("torso").translation
+    add = Kit(b, "_mantle", b.bone("_mantle"), tr(*(-o)))
+    collar = Vector((0, 0, 0))
+
+    def at(u, t, off=0.0):
+        hem = lerp(-.10, -.34, .5 + .5 * u)
+        y = lerp(.735 - .050 * u * u, hem, t)
+        wide = lerp(.215, .285, smoothstep(0, .8, t))
+        fold = (.016 * t + .004) * math.cos(u * 9.5 + .6)
+        z = -(.180 - .055 * u * u * (1 - t) + .100 * t ** 1.3 + fold + off)
+        return Vector((u * wide + .012 * t, y, z)) + collar
+    us = [lerp(-1, 1, i / 14) for i in range(15)]
+    out, lining = k.shell([[tuple(at(u, j / 8)) for j in range(9)] for u in us], .011)
+    add(out, PAINT, hexa="2C3A5E")
+    add(lining, PAINT, hexa=CHART)
+    add(vm.tube([at(-1, j / 6) for j in range(7)] + [at(u, 1) for u in us[1:-1]] + [at(1, j / 6) for j in range(6, -1, -1)], .0085, 5), PAINT, hexa=CHART)
+    for u in (-.62, -.05, .55):
+        add(vm.tube([at(u, .06 + .90 * j / 8, .005) for j in range(9)], .0052, 3), SMALL, hexa=LINE)
+    for t in (.30, .55, .80):
+        add(vm.tube([at(u, t, .005) for u in us[::2]], .0052, 3), SMALL, hexa=LINE)
+    # The route home: amber dashes from mark to mark.
+    way = [(-.78, .90), (-.50, .70), (-.18, .76), (.20, .62), (.42, .84), (.80, .68)]
+    for (u0, t0), (u1, t1) in zip(way, way[1:]):
+        for q in (.18, .52):
+            add(vm.tube([at(lerp(u0, u1, e), lerp(t0, t1, e), .013) for e in (q, q + .13, q + .26)], .0105, 4), SMALL, hexa="F0B54A")
+    for u, t in way:
+        add(vm.ellipsoid(.023, .023, .010, 8, 4), SMALL, tr(*at(u, t, .012)), hexa="FFF3D0")
+    # Brass clasps at the shoulders.
+    for s in (-1, 1):
+        add(rod(0, .016, .030, 10, .025), METAL, k.place(at(.84 * s, .03, .004), (0, .35, -1)) @ rot(x=90), hexa=BRASS)
+
+
+def case(b, torso):
+    """The map case across the back, a chart sticking out of its open end."""
+    add = Kit(b, "torso", torso, tr(-.020, .500, -.296) @ rot(z=-34))
+    add(rod(-.300, .300, .066, 14, cuts=5), PAINT, hexa=LEATHER)
+    for y in (-.285, .275):
+        add(rod(y - .023, y + .023, .076, 14), METAL, hexa=BRASS)
+    for y in (-.13, .13):
+        add(vm.band(y - .018, y + .018, .073, .073, 2, .014, 14), PAINT, hexa=DARK_LEATHER)
+        add.plate(k.block(.036, .046, .014, .004), METAL, tr(0, y, -.076), hexa=BRASS)
+    add.lit(vm.band(-.022, .022, .073, .073, 2, .014, 14), "team")
+    for x, z, r, h, c in ((.012, .010, .036, .130, CHART), (-.024, -.020, .022, .090, "D9E3EC")):
+        add(rod(.290, .290 + h, r, 12), PAINT, tr(x, 0, z), hexa=c)
+        add(rod(.290 + h, .294 + h, r * .55, 8), SMALL, tr(x, 0, z), hexa="8E7B55")
+    add(vm.band(.355, .372, .040, .040, 2, .010, 12, .012, .010), SMALL, hexa=RED)
+    # Its strap: over the left shoulder and down across the ribs.
+    s = Kit(b, "torso", torso)
+    pts, nrm = [], []
+    for x, y, r in ((.170, .690, True), (.176, .752, None), (.186, .690, False), (.205, .60, False), (.215, .50, False), (.205, .40, False)):
+        if r is None:
+            q, n = Vector((x, y, 0)), Vector((.2, 1, 0))
+        else:
+            q, n = BODY.on(x, y, .032, r)
+        pts.append(q)
+        nrm.append(n)
+    s(vm.ribbon(pts, nrm, .040, .012), PAINT, hexa=LEATHER)
+    q, n = BODY.on(.200, .628, .036)
+    s.plate(k.block(.056, .032, .012, .004), METAL, k.place(q, n), hexa=BRASS)
+
+
+def sextant(b):
+    """A brass sextant on a leather hanger."""
+    add = Kit(b, "_sextant", b.bone("_sextant"), rot(y=72))
+    add(vm.ribbon([(0, .020, .020), (0, -.02, .034), (0, -.060, .036)], [(0, .2, 1), (0, 0, 1), (0, 0, 1)], .034, .010), PAINT, hexa=LEATHER)
+    z, top = .046, -.070
+    arc = [(.150 * math.sin(math.radians(d)), top - .150 * math.cos(math.radians(d)), z) for d in range(-38, 39, 19)]
+    add.plate(k.sweep(arc, (0, 0, 1), k.chamfered(.016, .026, .005)), METAL, hexa=BRASS)
+    for d in (-38, 38):
+        e = (.146 * math.sin(math.radians(d)), top - .146 * math.cos(math.radians(d)), z)
+        add(vm.tube([(0, top, z), e], .0095, 6), METAL, hexa=BRASS)
+    add(vm.tube([(0, top, z + .012), (.030, top - .170, z + .014)], .0075, 5), METAL, hexa="DCE5EC")
+    add(vm.cylinder(.022, .022, .026, 10, .004), METAL, tr(0, top, z - .010) @ rot(x=90), hexa=OLD_BRASS)
+    add(vm.cylinder(.013, .019, .100, 10), METAL, tr(-.060, top - .072, z + .018) @ rot(z=-90), hexa=OLD_BRASS)
+    add.lit(vm.cylinder(.015, .015, .006, 10), "tint", tr(.036, top - .072, z + .018) @ rot(z=-90))
+
+
+# ------------------------------------------------------------------ globe-grid
+
+def globe(b):
+    add = Kit(b, "_grid", b.bone("_grid"))
+    r = .500
+    # Equator: a brass channel, its lit track and the degree marks.
+    add.plate(k.sweep(ring(r), (0, 1, 0), [(-.019, -.012), (.019, -.012), (.019, .008), (-.019, .008)], close=True), METAL, hexa=BRASS)
+    add.lit(k.sweep(ring(r), (0, 1, 0), [(-.014, .004), (.014, .004), (.010, .018), (-.010, .018)], close=True), "tint")
+    # Two meridian hoops: one lit, one drawn in brass.
+    add.lit(vm.torus(r, .0110, 32, 4), "tint", rot(x=90))
+    add(vm.torus(r - .004, .0085, 32, 4), METAL, rot(x=90, y=90), hexa=BRASS)
+    for i in range(4):
+        f = rot(y=90 * i) @ tr(0, 0, r)
+        add.plate(k.block(.044, .066, .040, .008), PAINT, f, hexa=NAVY)
+        add.lit(k.block(.020, .040, .048, .005), "tint", f, flat=True)
+    for s in (-1, 1):  # poles
+        add(vm.cylinder(.030, .020, .028, 10, .004), METAL, tr(0, (r - .010) * s, 0) @ rot(x=0 if s > 0 else 180), hexa=BRASS)
+
+
+# ------------------------------------------------------------------ staff
+
+def staff(b):
+    add = Kit(b, "_staff", b.bone("_staff"), tr(0, 0, SHAFT))
+    add(rod(-.620, 1.120, .0235, 8, cuts=8), PAINT, hexa=NAVY)
+    # Range pole bands, with a team ring at three of the joints.
+    for y0, y1 in ((-.50, -.30), (.16, .36), (.56, .76), (.94, 1.08)):
+        add(rod(y0, y1, .0300, 10), PAINT, hexa=PALE)
+    for y in (-.28, .46, .85):
+        add.lit(rod(y - .022, y + .022, .0335, 10), "team")
+    for y in (-.51, -.215, .145, .375, .545, .775):
+        add(vm.torus(.0290, .0070, 10, 4), TRIM, tr(0, y, 0), hexa=BRASS)
+    add(rod(-.100, .100, .0275, 8), PAINT, hexa=DARK_LEATHER)
+    # Foot: a tread ring and a spike.
+    add(vm.lathe([(.030, -.600), (.042, -.620), (.042, -.640), (.026, -.660), (.020, -.700), (.003, -.790)], 10), METAL, hexa=OLD_BRASS)
+
+    # The neck steps back so the lantern sits over the wrist.
+    head = Kit(b, "_staff", b.bone("_staff"))
+    head(vm.tube([(0, 1.090, SHAFT), (0, 1.130, SHAFT * .9), (0, 1.170, SHAFT * .3), (0, 1.215, 0)], .022, 8, [.026, .024, .022, .024]), METAL, hexa=BRASS)
+    head(vm.lathe([(.030, 1.205), (.054, 1.226), (.096, 1.244), (.100, 1.256), (.070, 1.262)], 16), PAINT, hexa=NAVY)
+    head(vm.torus(.101, .009, 16, 4), TRIM, tr(0, 1.256, 0), hexa=BRASS)
+    for i in range(4):
+        t = math.radians(45 + 90 * i)
+        head(vm.tube([(r * math.sin(t), y, r * math.cos(t)) for r, y in ((.098, 1.255), (.121, 1.300), (.123, 1.370), (.104, 1.432))], .0070, 4), TRIM, hexa=BRASS)
+        head(vm.lathe([(.060, 1.424), (.134, 1.430), (.136, 1.442), (.084, 1.482), (.044, 1.500), (.040, 1.522), (.014, 1.534)], 14), HULL)
+    # A north arrow on a ball finial.
+    head(vm.lathe([(.013, 1.528), (.021, 1.548), (.010, 1.566), (.008, 1.590)], 8), METAL, hexa=BRASS)
+    head.plate(vm.slab([(0, .078), (-.036, -.022), (0, .002), (.036, -.022)], .016, .003, 1), METAL, tr(0, 1.590, 0), hexa=BRASS)
+    lamp = Kit(b, "_lamp", b.bone("_lamp"))
+    lamp.lit(vm.ellipsoid(.084, .078, .084, 14, 8), LAMP)
+
+    # The gripping hand: it stays on the pole, its wrist at the joint.
+    w = Vector((-.34, 0, -.94)).normalized()
+    x = w.cross(Vector((0, 1, 0)))
+    grip = vm.Matrix(((x.x, w.x, 0, 0), (x.y, w.y, 1, 0), (x.z, w.z, 0, 0), (0, 0, 0, 1)))
+    add(k.fist(1, .026), PAINT, grip @ vm.scl(1.12, 1.12, 1.12), hexa=LEATHER)
+
+    pennant(b)
+
+
+def pennant(b):
+    """A survey pennant in two checkered rows, cut to a swallowtail."""
+    add = Kit(b, "_flag", b.bone("_flag"))
+
+    def at(u, v, off=0.0):
+        """u 0 at the pole to 1 at the tail, v 0 at the top to 1."""
+        notch = 1 - .24 * (1 - abs(v * 2 - 1)) * u
+        return Vector((-.012 - .335 * u * notch, -.012 - .240 * v - .050 * u - .02 * u * v, -.020 * u + .026 * math.sin(u * 5.2 + .5) * u + off))
+    cols, rows = 4, 2
+    for c in range(cols):
+        for r in range(rows):
+            g = [[tuple(at((c + i / 2) / cols, (r + j / 2) / rows)) for j in range(3)] for i in range(3)]
+            face, rear = k.shell(g, .008)
+            h = (PALE, NAVY)[(c + r) % 2]
+            add(face, SMALL, hexa=h)
+            add(rear, SMALL, hexa=h)
+    edge = [at(i / 6, 0) for i in range(7)] + [at(1, j / 4) for j in range(1, 4)] + [at(i / 6, 1) for i in range(6, -1, -1)]
+    add(vm.tube([p + Vector((0, 0, -.004)) for p in edge], .0085, 4), PAINT, hexa=BRASS)
+    for y in (-.030, -.232):
+        add(vm.torus(.034, .0065, 10, 4), TRIM, tr(.026, y, 0), hexa=BRASS)
+
+
+# ------------------------------------------------------------------ limbs
+
+def leg(b, name, hips, side):
+    thigh, shin = b.leg(name, -.50, -.90)
+    add = Kit(b, name, vm.split(thigh, shin, -.50, .14))
+    up, low = Kit(b, name, thigh), Kit(b, name, shin)
+    add(vm.loft([(.05, .088, .096, 2.3), (-.08, .096, .104, 2.3), (-.24, .088, .098, 2.3), (-.40, .074, .082, 2.2), (-.455, .072, .080, 2.2), (-.475, .082, .090, 2.2),
+                 (-.50, .072, .080, 2.2), (-.525, .082, .088, 2.2), (-.55, .072, .078, 2.2), (-.66, .070, .078, 2.2)], 11, cap0=.4, cap1=None), PAINT, hexa=NAVY)
+    # Thigh plate, wrapped round the outside, on two straps.
+    sk = k.Skin([(.05, .088, .096), (-.08, .096, .104), (-.24, .088, .098), (-.42, .074, .082)], 2.3)
+    a0, a1 = (-52, 118) if side > 0 else (-118, 52)
+    ys = [-.130, -.20, -.28, -.36, -.405]
+    out, _ = sk.sheet(a0, a1, ys, .018, .018, 10)
+    up(out, HULL)
+    up(vm.tube([sk.around(lerp(a0, a1, i / 9), -.405, .017)[0] for i in range(10)], .007, 4), TRIM, hexa=BRASS)
+    up(vm.band(-.262, -.234, .108, .117, 2.3, .012, 12), PAINT, hexa=LEATHER)
+    # Tasset: a hip plate with a lit grid line, half with the hips.
+    def hang(co):
+        t = .7 * smoothstep(.06, -.10, co[1])
+        return {hips: 1 - t, thigh: t}
+    hp = k.Skin([(.09, .116, .128), (.0, .124, .136), (-.10, .130, .142), (-.19, .128, .140)], 2.4)
+    tl, tr_ = (-26, 100) if side > 0 else (-100, 26)
+    out, _ = hp.sheet([tl, tl, tl + 5, tl + 18], [tr_, tr_, tr_ - 5, tr_ - 22], [.055, -.03, -.11, -.160], .010, .018, 9)
+    t = Kit(b, name, hang)
+    t(out, HULL)
+    mid = (tl + tr_) / 2 - 8 * side
+    t(vm.tube([hp.around(d, y, .011)[0] for d, y in ((tl, .055), (tl, -.03), (tl + 5, -.11), (tl + 18, -.160), ((tl + tr_) / 2, -.163), (tr_ - 22, -.160), (tr_ - 5, -.11),
+                                                     (tr_, -.03), (tr_, .055))], .0075, 4), TRIM, hexa=BRASS)
+    t.lit(k.sweep([hp.around(mid, y, .012)[0] for y in (.030, -.05, -.125)], (1, 0, 0), k.chamfered(.012, .008, .002)), "tint", flat=True)
+    # Knee cup.
+    kn = Kit(b, name, vm.split(thigh, shin, -.50, .05))
+    kn(vm.ellipsoid(.068, .076, .040, 12, 8), HULL, tr(0, -.500, .078))
+    kn(vm.cylinder(.030, .024, .014, 10), TRIM, tr(0, -.500, .110) @ rot(x=90), hexa=BRASS)
+
+    # Canvas gaiter: laced over the boot, two buckled straps and a loose cuff.
+    low(vm.loft([(-.625, .080, .088, 2.2), (-.645, .098, .106, 2.2), (-.685, .092, .100, 2.2), (-.76, .088, .097, 2.2), (-.84, .080, .092, 2.2, 0, .004), (-.90, .088, .106, 2.3, 0, .014),
+                 (-.935, .094, .118, 2.3, 0, .022)], 13, cap0=0, cap1=0), PAINT, hexa=CANVAS)
+    for y, r in ((-.705, .096), (-.835, .088)):
+        low(vm.band(y - .013, y + .013, r, r + .010, 2.2, .012, 13, 0, .003), PAINT, hexa=LEATHER)
+        low.plate(k.block(.012, .036, .034, .004), METAL, tr((r + .002) * side, y, .010), hexa=BRASS)
+    shinp = k.Skin([(-.60, .086, .094), (-.70, .092, .101), (-.82, .084, .096)], 2.2)
+    out, _ = shinp.sheet([-34, -40, -36, -16], [34, 40, 36, 16], [-.585, -.66, -.76, -.815], .018, .016, 7)
+    low(out, HULL)
+    low.lit(k.sweep([shinp.around(0, y, .020)[0] for y in (-.615, -.70, -.785)], (1, 0, 0), k.chamfered(.013, .008, .002)), "tint", flat=True)
+    # Hiking boot: brown leather, pale toe cap, a ridged sole.
+    b.add(vm.loft([(-1.000, .070, .130, 2.8, 0, .040), (-.975, .077, .138, 2.8, 0, .040), (-.935, .074, .120, 2.5, 0, .028), (-.89, .066, .088, 2.3, 0, .010)], 14, cap0=0, cap1=None),
+          PAINT, shin, at=name, color=flat(LEATHER))
+    low(vm.loft([(-1.020, .078, .142, 3, 0, .040), (-.990, .084, .149, 3, 0, .040)], 14, cap0=0, cap1=0), PAINT, hexa="2A2422")
+    low(vm.sphere_patch(.087, -90, 90, 0, 84, 10, 4, ry=.068, rz=.100, center=(0, -.992, .092)), HULL)
+    for i in range(3):
+        low(vm.tube([(-.036, -.930 - .008 * i, .118 + .022 * i), (.036, -.930 - .008 * i, .118 + .022 * i)], .006, 4), SMALL, hexa=CHART)
+
+
+def arm(b, name, side):
+    upper, fore = b.arm(name, -.33)
+    add, up, low = Kit(b, name, vm.split(upper, fore, -.33, .13)), Kit(b, name, upper), Kit(b, name, fore)
+    add(vm.loft([(.045, .062, .066, 2.1), (-.02, .076, .080, 2.1), (-.14, .070, .074, 2.1), (-.27, .062, .066, 2.1), (-.295, .072, .076, 2.1), (-.32, .062, .066, 2.1),
+                 (-.345, .072, .075, 2.1), (-.37, .062, .064, 2.1), (-.50, .054, .057, 2.1), (-.62, .044, .047, 2.1)], 11, cap0=.4, cap1=.5), PAINT, hexa=NAVY)
+    # Pauldron: two lames with brass rims; grid lines and the team bar on top.
+    lames = ((.024, .128, (62, 38, 12, -12)), (-.050, .118, (6, -16, -38)))
+
+    def pt(c, q, y, r, lift=0.0):
+        a, e, r = math.radians(c), math.radians(q), r + lift
+        return (side * (math.cos(a) * r * math.cos(e) - .012), y + r * .80 * math.sin(e), math.sin(a) * r * 1.14 * math.cos(e))
+    for j, (y, r, qs) in enumerate(lames):
+        cs = [lerp(-108, 108, i / 10) for i in range(11)]
+        out, _ = k.shell([[pt(c, q, y, r) for q in qs] for c in cs], .014)
+        up(out, HULL)
+        up(vm.tube([pt(c, qs[-1], y, r) for c in cs], .0085, 4), TRIM, hexa=BRASS)
+    y, r = lames[0][0], lames[0][1]
+    up(vm.ellipsoid(.066, .030, .078, 14, 6), HULL, tr(-.004 * side, .122, 0))
+    for c in (-62, 62):
+        up.lit(k.sweep([pt(c, q, y, r, .004) for q in (50, 24, -4)], (0, 0, 1), k.chamfered(.012, .010, .002)), "tint", flat=True)
+    bar = [pt(c, 34, y, r, .006) for c in (-40, -20, 0, 20, 40)]
+    up.lit(k.sweep(bar, (0, 1, 0), k.chamfered(.034, .014, .004)), "team", flat=True)
+    # Elbow cup and a plated bracer with a leather cuff.
+    low(vm.ellipsoid(.050, .056, .034, 10, 6), HULL, tr(0, -.335, -.058))
+    low(vm.loft([(-.400, .062, .065, 2.4), (-.412, .074, .077, 2.4), (-.50, .068, .071, 2.4), (-.575, .062, .065, 2.4), (-.590, .052, .055, 2.4)], 14, cap0=0, cap1=0), HULL)
+    for y, r in ((-.420, .078), (-.568, .067)):
+        low(vm.band(y - .009, y + .009, r, r + .003, 2.4, .012, 12), TRIM, hexa=BRASS)
+    if side < 0:
+        low(vm.ellipsoid(.043, .046, .043, 10, 7), PAINT, tr(0, -.680, 0), hexa=DARK_LEATHER)
+        low(vm.loft([(-.585, .050, .052, 2), (-.66, .043, .045, 2)], 12, cap0=None, cap1=None), PAINT, hexa=DARK_LEATHER)
+        return
+    # Left: a protractor dial on the bracer, and a bare working hand.
+    f = tr(.068, -.495, .006) @ rot(z=-90)
+    low(rod(0, .018, .046, 14, .042), METAL, f, hexa=OLD_BRASS)
+    low.lit(rod(.017, .022, .034, 12), "tint", f)
+    low.plate(k.bar(.008, .006, .060), SMALL, f @ tr(0, .023, 0) @ rot(y=30), hexa=INK)
+    low(vm.loft([(-.585, .050, .052, 2), (-.66, .034, .042, 2)], 12, cap0=None, cap1=None), PAINT, hexa=DARK_LEATHER)
+    low(k.open_hand(1, 1.0, 1.16), PAINT, tr(0, -.640, 0), hexa=LEATHER)
 
 
 def build(b: vm.Build):
-    hips = b.bone("hips")
-    torso = b.bone("torso")
-    head = b.bone("head")
-    staff = b.bone("_staff")
-    lamp = b.bone("_lamp")
-    grid = b.bone("_grid")
-    needle = b.bone("_needle")
-    waist = vm.split(torso, hips, 0.1, 0.14)
-
-    # --- legs: slate undersuit, plated thighs, knee cops, greaves, boots.
-    for side, name in ((1.0, "leg_l"), (-1.0, "leg_r")):
-        thigh, shin = b.leg(name, -0.5, -0.9)
-        knee = vm.split(thigh, shin, -0.5, 0.14)
-        under = [(0.06, 0.088, 0.09, 2.2), (-0.2, 0.082, 0.086, 2.2), (-0.5, 0.066, 0.07, 2.2),
-                 (-0.75, 0.06, 0.064, 2.2), (-0.86, 0.058, 0.06, 2.2)]
-        b.add(vm.loft(under, 16, cap0=0.5, cap1=None), UNDER + "+ink", knee, at=name)
-        # Thigh plate on the front and sides.
-        thighp = [(-0.04, 0.1, 0.104, 2.8), (-0.2, 0.097, 0.1, 2.8), (-0.38, 0.084, 0.09, 2.8)]
-        b.add(vm.loft(thighp, 18, cap0=0.25, cap1=0.25), PLATE, thigh, at=name)
-        b.add(vm.band(-0.24, -0.215, 0.1, 0.103, 2.8, 0.012), "trim", thigh, at=name)
-        # Knee cop: a rounded shell with a glowing grid dot.
-        b.add(vm.ellipsoid(0.07, 0.075, 0.05, 16, 10), PLATE, shin, at=name, local=tr(0, -0.5, 0.06))
-        b.add(vm.ellipsoid(0.02, 0.02, 0.012, 10, 6), "tint", shin, at=name, local=tr(0, -0.5, 0.108), ao=False)
-        # Greave down the shin.
-        greave = [(-0.58, 0.072, 0.08, 2.8, 0.0, 0.01), (-0.7, 0.074, 0.084, 2.8, 0.0, 0.012),
-                  (-0.82, 0.066, 0.074, 2.8, 0.0, 0.01)]
-        b.add(vm.loft(greave, 18, cap0=0.25, cap1=0.25), PLATE, shin, at=name)
-        b.add(vm.ribbon([(0, -0.6, 0.096), (0, -0.7, 0.1), (0, -0.8, 0.088)],
-                        [(0, 0.05, 1), (0, 0, 1), (0, -0.05, 1)], 0.018, 0.008), "tint", shin, at=name, ao=False)
-        # Boot: slate, a squared toe and a dark sole, a pale cuff strap.
-        boot = [(-1.015, 0.07, 0.13, 3.2, 0.0, 0.045), (-0.985, 0.076, 0.138, 3.2, 0.0, 0.045),
-                (-0.93, 0.07, 0.1, 2.6, 0.0, 0.018), (-0.86, 0.066, 0.072, 2.2)]
-        b.add(vm.loft(boot, 18, cap0=0.0, cap1=None), BOOT, shin, at=name)
-        b.add(vm.loft([(-1.022, 0.074, 0.134, 4.0, 0.0, 0.045), (-1.0, 0.08, 0.142, 4.0, 0.0, 0.045)], 18,
-                      cap0=0.0, cap1=0.0), "rgb:1C2228", shin, at=name)
-        b.add(vm.band(-0.9, -0.87, 0.072, 0.09, 2.6, 0.012, cz=0.008), "trim", shin, at=name)
-
-    # --- pelvis and plated tassets (in the hips, swinging with the thighs).
-    b.add(vm.loft([(-0.14, 0.16, 0.12, 2.8, 0.0, 0.0), (-0.04, 0.2, 0.14, 3.0), (0.1, 0.19, 0.136, 3.0)], 24,
-                  cap0=0.3, cap1=None), UNDER + "+ink", hips, at="hips")
-    for side, leg in ((1.0, "leg_l"), (-1.0, "leg_r")):
-        th = b.bone(leg, "thigh")
-        rule = (lambda th=th: (lambda co: {hips: 1.0 - 0.5 * smoothstep(-0.02, -0.2, co[1]),
-                                          th: 0.5 * smoothstep(-0.02, -0.2, co[1])}))()
-        tasset = vm.slab([(-0.1, 0.0), (0.1, 0.0), (0.09, -0.19), (0.0, -0.22), (-0.09, -0.19)], 0.024, 0.008)
-        b.add(tasset, PLATE, rule, at="hips", local=tr(0.12 * side, -0.02, 0.135) @ rot(x=-10, y=14 * side))
-        b.add(vm.slab([(-0.008, 0.0), (0.008, 0.0), (0.008, -0.17), (-0.008, -0.17)], 0.03, 0.003), "tint", rule,
-              at="hips", local=tr(0.12 * side, -0.035, 0.15) @ rot(x=-10, y=14 * side), ao=False)
-    # Rear tasset.
-    b.add(vm.slab([(-0.15, 0.0), (0.15, 0.0), (0.13, -0.17), (-0.13, -0.17)], 0.024, 0.008), PLATE, hips,
-          at="hips", local=tr(0, -0.03, -0.135) @ rot(x=10))
-
-    # --- cuirass: slate waist, pale plated chest.
-    b.add(vm.loft([(-0.02, 0.19, 0.135, 3.0), (0.2, 0.2, 0.14, 3.0)], 26, cap0=None, cap1=None), UNDER,
-          waist, at="torso")
-    rings = [(0.2, 0.205, 0.142, 3.0), (0.3, 0.215, 0.145, 3.0), (0.45, 0.25, 0.158, 3.2), (0.6, 0.258, 0.162, 3.2),
-             (0.72, 0.235, 0.15, 3.0), (0.78, 0.15, 0.11, 2.4)]
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), PLATE, torso, at="torso")
-    # Raised breastplate down the front, with a lighter face.
-    pts, nrm, widths = [], [], []
-    for k in range(9):
-        y = vm.lerp(0.72, 0.34, k / 8.0)
-        p, n = on_torso(0.0, y, lift=0.012)
-        pts.append(p)
-        nrm.append(n)
-        widths.append(vm.lerp(0.34, 0.22, (k / 8.0) ** 1.3))
-    b.add(vm.ribbon(pts, nrm, 0.3, 0.024, widths), PLATE_LIT + "+ink", torso, at="torso")
-    # Etched grid on the breastplate: two glowing lines across, one down.
-    for y in (0.62, 0.48):
-        row, rn = [], []
-        for k in range(9):
-            x = vm.lerp(-0.13, 0.13, k / 8.0)
-            p, n = on_torso(x, y, lift=0.036 - 0.014 * (abs(x) / 0.13) ** 2)
-            row.append(p)
-            rn.append(n)
-        b.add(vm.ribbon(row, rn, 0.018, 0.008), "tint", torso, at="torso", ao=False)
-    col = [on_torso(0.0, y, lift=0.036)[0] for y in (0.7, 0.58, 0.46, 0.36)]
-    b.add(vm.ribbon(col, [on_torso(0.0, p.y)[1] for p in col], 0.018, 0.008), "tint", torso, at="torso", ao=False)
-    # Rivets round the breastplate edge.
-    for y in (0.68, 0.56, 0.44):
-        for sx in (-1.0, 1.0):
-            x = sx * vm.lerp(0.15, 0.115, (0.68 - y) / 0.24)
-            p, n = on_torso(x, y, lift=0.024)
-            b.add(vm.ellipsoid(0.016, 0.016, 0.01, 10, 6), "accent", torso, at="torso", local=tr(*p) @ face(n))
-    # Side seams.
-    for sx in (-1.0, 1.0):
-        seam, sn = [], []
-        for k in range(6):
-            y = vm.lerp(0.7, 0.24, k / 5.0)
-            rx, rz = torso_section(y)
-            p = Vector((sx * rx * 0.96, y, rz * 0.3))
-            seam.append(p + Vector((sx * 0.006, 0, 0)))
-            sn.append(Vector((sx, 0, 0.3)).normalized())
-        b.add(vm.ribbon(seam, sn, 0.022, 0.008), "trim", torso, at="torso")
-    # Team belt with a pale buckle plate.
-    b.add(vm.band(0.17, 0.235, 0.212, 0.148, 3.0, 0.032), "team", waist, at="torso")
-    p, n = on_torso(0.0, 0.2, lift=0.02)
-    b.add(vm.rbox(0.1, 0.075, 0.026, 0.3), PLATE_LIT + "+ink", torso, at="torso", local=tr(*p))
-    b.add(vm.rbox(0.05, 0.03, 0.012, 0.3), "accent", torso, at="torso", local=tr(p.x, p.y, p.z + 0.016))
-    # Gorget round the neck.
-    b.add(vm.band(0.74, 0.8, 0.13, 0.1, 2.6, 0.03), "trim+ink", torso, at="torso")
-
-    # --- back: the map case slung across and a rolled survey sheet.
-    case_place = tr(0.04, 0.52, -0.22) @ rot(z=70)
-    b.add(vm.cylinder(0.075, 0.075, 0.6, 18, 0.012), "trim+ink", torso, at="torso",
-          local=case_place @ tr(0, -0.3, 0))
-    for y in (-0.3, 0.3):
-        b.add(vm.cylinder(0.082, 0.082, 0.05, 18, 0.01), "tint", torso, at="torso",
-              local=case_place @ tr(0, y - 0.025 if y > 0 else y - 0.025, 0), ao=False)
-    for y in (-0.15, 0.15):
-        b.add(vm.band(y - 0.02, y + 0.02, 0.083, 0.083, 2.0, 0.012), "accent", torso, at="torso", local=case_place)
-    # Strap over the chest from the case: left shoulder to the right hip.
-    strap, sn = [], []
-    for k in range(8):
-        t = k / 7.0
-        y = vm.lerp(0.72, 0.28, t)
-        x = vm.lerp(0.17, -0.2, t)
-        p, n = on_torso(x, y, lift=0.03 if abs(x) < 0.13 and 0.34 < y < 0.72 else 0.01)
-        strap.append(p)
-        sn.append(n)
-    b.add(vm.ribbon(strap, sn, 0.045, 0.012), "rgb:5A4A3A", torso, at="torso")
-    # Rolled survey sheet hanging down the back (the old back panel).
-    sheet = [(0.0, 0.11, 0.0), (-0.11, 0.0, 0.0)]
-    pts = []
-    for k in range(8):
-        y = vm.lerp(0.36, -0.12, k / 7.0)
-        rx, rz = torso_section(max(y, 0.02))
-        pts.append(Vector((0.0, y, -rz - 0.025 - 0.03 * smoothstep(0.2, -0.1, y))))
-    rule = lambda co: {torso: smoothstep(0.0, 0.2, co[1]), hips: 1.0 - smoothstep(0.0, 0.2, co[1])}
-    b.add(vm.ribbon(pts, [Vector((0, 0, -1))] * len(pts), 0.28, 0.016), "rgb:E8DDBF+ink", rule, at="torso")
-    for y in (0.28, 0.08, -0.06):
-        row = [Vector((x, y, pts[0].z - 0.004 - 0.03 * smoothstep(0.2, -0.1, y))) for x in (-0.12, 0.0, 0.12)]
-        b.add(vm.ribbon(row, [Vector((0, 0, -1))] * 3, 0.01, 0.006), "rgb:7FA7B8", rule, at="torso")
-    b.add(vm.cylinder(0.022, 0.022, 0.32, 12, 0.006), "trim", rule, at="torso",
-          local=tr(-0.16, -0.13, pts[-1].z - 0.01) @ rot(z=-90))
-
-    # --- arms: plated upper arm, elbow cop, bracer, slate gloves; domed pauldrons.
-    for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore = b.arm(name, -0.33)
-        elbow = vm.split(upper, fore, -0.33, 0.14)
-        sleeve = [(0.05, 0.068, 0.068, 2.0), (-0.1, 0.07, 0.068, 2.2), (-0.33, 0.06, 0.06, 2.2),
-                  (-0.52, 0.054, 0.054, 2.2), (-0.6, 0.056, 0.056, 2.2)]
-        b.add(vm.loft(sleeve, 16, cap0=0.8, cap1=None), UNDER + "+ink", elbow, at=name)
-        b.add(vm.loft([(-0.06, 0.08, 0.08, 2.6), (-0.18, 0.078, 0.077, 2.6), (-0.27, 0.07, 0.07, 2.6)], 18,
-                      cap0=0.2, cap1=0.2), PLATE, upper, at=name)
-        b.add(vm.ellipsoid(0.058, 0.06, 0.05, 14, 8), PLATE, fore, at=name, local=tr(0, -0.335, -0.035))
-        bracer = [(-0.4, 0.066, 0.066, 2.6), (-0.5, 0.07, 0.07, 2.6), (-0.58, 0.072, 0.072, 2.6)]
-        b.add(vm.loft(bracer, 18, cap0=0.15, cap1=0.15), PLATE, fore, at=name)
-        b.add(vm.band(-0.5, -0.475, 0.071, 0.071, 2.6, 0.01), "tint", fore, at=name, ao=False)
-        # Domed pauldron with two glowing grid lines and a slate rim.
-        pl = tr(0.03 * side, 0.03, 0.0) @ rot(z=-12 * side)
-        b.add(vm.ellipsoid(0.125, 0.08, 0.15, 22, 12), PLATE, upper, at=name, local=pl)
-        b.add(vm.band(-0.02, 0.01, 0.128, 0.153, 2.0, 0.014), "trim", upper, at=name, local=pl)
-        for zz in (-0.055, 0.055):
-            arc = []
-            for k in range(9):
-                a = math.radians(vm.lerp(-70, 70, k / 8.0))
-                rr = math.sqrt(max(0.0, 1.0 - (zz / 0.15) ** 2))
-                arc.append((0.128 * rr * math.sin(a), 0.083 * rr * math.cos(a), zz))
-            b.add(vm.tube(arc, 0.008, 6), "tint", upper, at=name, local=pl, ao=False)
-        # Glove.
-        hy = (b.mat(name).inverted() @ b.mat(hand).translation).y
-        glove = [(hy + 0.06, 0.05, 0.054, 2.2), (hy + 0.02, 0.054, 0.062, 2.6),
-                 (hy - 0.05, 0.05, 0.066, 2.8, 0.0, 0.01), (hy - 0.1, 0.04, 0.056, 2.8, 0.0, 0.012)]
-        b.add(vm.loft(glove, 14, cap0=None, cap1=0.5), "trim+ink", fore, at=name)
-        thumb = vm.loft([(0.0, 0.02, 0.02, 2.0), (-0.055, 0.018, 0.018, 2.0)], 10, cap0=0.5, cap1=0.7)
-        b.add(thumb, "trim", fore, at=name, local=tr(-0.042 * side, hy + 0.0, 0.035) @ rot(z=-28 * side, x=-20))
-
-    # --- head: smooth helm, visor slit, meridian crest and the compass dial.
-    b.add(vm.ellipsoid(0.15, 0.163, 0.158, 26, 16), PLATE, head, at="head", local=tr(0, 0.005, 0))
-    # Face plate below the visor, a little forward and darker.
-    b.add(vm.sphere_patch(0.152, -55, 55, -62, -8, 16, 6, ry=0.165, rz=0.162, center=(0, 0.0, 0.004)),
-          "trim", head, at="head")
-    b.add(vm.sphere_patch(0.166, -60, 60, 0, 13, 18, 3, ry=0.172, rz=0.172, center=(0, 0.0, 0.0)), "core", head,
-          at="head", ao=False)
-    # Ear discs.
-    for sx in (-1.0, 1.0):
-        b.add(vm.cylinder(0.05, 0.046, 0.03, 16, 0.006), "trim+ink", head, at="head",
-              local=tr(0.145 * sx, 0.0, -0.005) @ rot(z=-90 * sx))
-        b.add(vm.cylinder(0.022, 0.022, 0.012, 12, 0.003), "tint", head, at="head",
-              local=tr(0.172 * sx, 0.0, -0.005) @ rot(z=-90 * sx), ao=False)
-    # Meridian crest: a glowing hoop from the brow over the crown to the nape.
-    crest = []
-    for k in range(15):
-        a = math.radians(vm.lerp(-20, 200, k / 14.0))
-        crest.append((0.0, 0.006 + 0.17 * math.sin(a), 0.165 * math.cos(a)))
-    b.add(vm.tube(crest, 0.016, 8), "tint", head, at="head", ao=False)
-    # Compass dial on the brow, the needle turning in front of it.
-    dial = tr(0.0, 0.17, 0.028) @ rot(x=90)
-    b.add(vm.cylinder(0.078, 0.078, 0.022, 24, 0.006), "trim", head, at="head", local=dial @ tr(0, -0.011, 0))
-    b.add(vm.torus(0.078, 0.01, 24, 6), "accent", head, at="head", local=tr(0, 0.17, 0.04) @ rot(x=90))
-    b.add(vm.cylinder(0.066, 0.066, 0.004, 24, 0.0), "rgb:E8EEF8", head, at="head", local=dial @ tr(0, 0.011, 0))
-    for k in range(4):
-        a = math.radians(90 * k)
-        b.add(vm.rbox(0.01, 0.022, 0.006, 0.3), "trim", head, at="head",
-              local=tr(0.054 * math.sin(a), 0.17 + 0.054 * math.cos(a), 0.043) @ rot(z=-90 * k))
-    north = vm.slab([(-0.022, 0.0), (0.022, 0.0), (0.0, 0.075)], 0.012, 0.003)
-    south = vm.slab([(-0.022, 0.0), (0.0, -0.075), (0.022, 0.0)], 0.012, 0.003)
-    b.add(north, RED, needle, at="_needle", local=tr(0, 0, 0.0), ao=False)
-    b.add(south, "tint", needle, at="_needle", ao=False)
-    b.add(vm.ellipsoid(0.012, 0.012, 0.01, 10, 6), "accent", needle, at="_needle", local=tr(0, 0, 0.008))
-
-    # --- the globe-grid round the waist: equator ring and two meridian hoops.
-    b.add(vm.torus(0.5, 0.016, 48, 6), "tint", grid, at="_grid", ao=False)
-    b.add(vm.torus(0.5, 0.013, 48, 6), "tint", grid, at="_grid", local=rot(x=90), ao=False)
-    b.add(vm.torus(0.5, 0.013, 48, 6), "trim", grid, at="_grid", local=rot(x=90, y=90))
-    for k in range(6):
-        a = math.radians(60 * k)
-        b.add(vm.ellipsoid(0.022, 0.022, 0.022, 10, 6), "accent", grid, at="_grid",
-              local=tr(0.5 * math.sin(a), 0.0, 0.5 * math.cos(a)))
-
-    # --- survey staff (in the staff's own space, along +Y).
-    b.add(vm.cylinder(0.028, 0.028, 1.86, 14, 0.006), "trim+ink", staff, at="_staff", local=tr(0, -0.63, 0))
-    for i in range(6):
-        y = -0.4 + i * 0.3
-        role = "tint" if i % 2 == 0 else PLATE_LIT
-        b.add(vm.cylinder(0.036, 0.036, 0.12, 14, 0.006), role, staff, at="_staff", local=tr(0, y - 0.06, 0),
-              ao=role != "tint")
-    # Grip wrap where the hand holds it.
-    b.add(vm.cylinder(0.034, 0.034, 0.16, 14, 0.008), "rgb:5A4A3A", staff, at="_staff", local=tr(0, -0.08, 0))
-    # Spiked foot.
-    b.add(vm.cylinder(0.034, 0.03, 0.05, 12, 0.006), "accent", staff, at="_staff", local=tr(0, -0.68, 0))
-    b.add(vm.loft([(-0.68, 0.028, 0.028, 2.0), (-0.79, 0.004, 0.004, 2.0)], 12, cap0=0.0, cap1=0.0), "trim",
-          staff, at="_staff")
-    # Lantern head: collar, cage struts, cap and finial round the lamp.
-    b.add(vm.cylinder(0.05, 0.06, 0.06, 16, 0.01), "trim+ink", staff, at="_staff", local=tr(0, 1.21, 0))
-    b.add(vm.torus(0.1, 0.016, 24, 8), "accent", staff, at="_staff", local=tr(0, 1.27, 0))
-    for k in range(4):
-        a = math.radians(45 + 90 * k)
-        arc = []
-        for j in range(7):
-            t = j / 6.0
-            r = 0.1 + 0.035 * math.sin(math.pi * t)
-            arc.append((r * math.sin(a), 1.27 + 0.16 * t, r * math.cos(a)))
-        b.add(vm.tube(arc, 0.011, 6), "trim", staff, at="_staff")
-    b.add(vm.torus(0.1, 0.016, 24, 8), "accent", staff, at="_staff", local=tr(0, 1.43, 0))
-    b.add(vm.loft([(1.43, 0.09, 0.09, 2.0), (1.47, 0.06, 0.06, 2.0), (1.52, 0.02, 0.02, 2.0)], 16,
-                  cap0=0.0, cap1=0.3), "trim+ink", staff, at="_staff")
-    b.add(vm.ellipsoid(0.022, 0.03, 0.022, 10, 6), "tint", staff, at="_staff", local=tr(0, 1.55, 0), ao=False)
-    # The lamp itself (it pulses: it rides the lamp's own node).
-    b.add(vm.ellipsoid(0.085, 0.07, 0.085, 18, 10), "var:_lamp_mat", lamp, at="_lamp", ao=False)
+    hips, torso = b.bone("hips"), b.bone("torso")
+    body(b, hips, torso)
+    leg(b, "leg_l", hips, 1)
+    leg(b, "leg_r", hips, -1)
+    arm(b, "arm_l", 1)
+    arm(b, "arm_r", -1)
+    mantle(b)
+    case(b, torso)
+    sextant(b)
+    staff(b)
+    globe(b)
+    head(b)
