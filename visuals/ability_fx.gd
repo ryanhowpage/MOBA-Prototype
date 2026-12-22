@@ -520,7 +520,7 @@ static func caught(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var kit := FxKit.of(rec.key)
-	if kit != null and _ok(u) and _ok(ev.get("src")) and viewer_sees(u):
+	if kit != null and _ok(u) and _ok(ev.get("src")) and viewer_sees(u) and viewer_sees(ev.src):
 		kit.caught(rec, u, ev.src)
 
 
