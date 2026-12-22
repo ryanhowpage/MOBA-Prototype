@@ -567,12 +567,12 @@ const RECIPES := {
 	# on the "scree" motif (rock chunks and snow). Rockfall's rings, Axe
 	# Drop's crack, Bound's chevrons, Peak Drop's beacon reticle; Second
 	# Wind's gold shell with a green-white regen mist (AbilityFx summit_*).
-	"summit:Q": ["F2D844", "E8F4FF", "scree", "rings", "burst", ""],
-	"summit:W": ["FFEC7A", "E8F4FF", "scree", "cracks", "implode", ""],
-	"summit:E": ["E8D76A", "FFFFFF", "scree", "chevrons", "wings", ""],
-	"summit:R": ["FFE85A", "D9933A", "scree", "reticle", "pillar", ""],
-	"passive:summit": ["FFF2A0", "E8F4FF", "scree", "", "crown", ""],
-	"passive:summit/second_wind": ["FFEC7A", "C8FFE0", "scree", "hex", "nova", ""],
+	"summit:Q": ["F2D844", "E8F4FF", "scree", "scarp", "kit", ""],
+	"summit:W": ["FFEC7A", "E8F4FF", "scree", "fissure", "kit", ""],
+	"summit:E": ["E8D76A", "FFFFFF", "scree", "crampon", "kit", ""],
+	"summit:R": ["FFE85A", "D9933A", "scree", "peak", "kit", ""],
+	"passive:summit": ["FFF2A0", "E8F4FF", "scree", "cairn", "kit", ""],
+	"passive:summit/second_wind": ["FFEC7A", "C8FFE0", "scree", "gale", "kit", ""],
 	# Avalanche talent: Peak Drop's landing leaves a snowy slow field.
 	"summit:R/well": ["E0D060", "E8F4FF", "scree", "dots", "sigil", ""],
 	# Strafe (DEV): hot gunmetal orange, twin SMGs. The Right gun's tracers

@@ -1467,6 +1467,8 @@ const SUMMIT_R_WARN := 0.75
 const SUMMIT_SPEED_SECS := 3.0
 const SUMMIT_REGEN_SECS := 5.0
 static var _summit_rock_mat: StandardMaterial3D
+## The solid half of his effects: rock, snow and wind.
+const SummitKit := preload("res://visuals/fx_kits/summit.gd")
 
 
 ## Summit's casts, from the "cast" event (so online clients draw the same):
@@ -1528,7 +1530,7 @@ static func summit_rockfall_mark(area) -> void:
 	var mark := SummitMark.new()
 	mark.area = area
 	area.add_child(mark)
-	var outer := ground_decal(mark, Vector3.ZERO, rec, r, SLOW_EDGE, "rings")
+	var outer := ground_decal(mark, Vector3.ZERO, rec, r, SLOW_EDGE, rec.ground)
 	_summit_rim(outer, area.team, SLOW_EDGE, 2)
 	var inner := ground_decal(mark, Vector3(0, 0.01, 0), rec, core, STUN_EDGE, "spokes")
 	_summit_rim(inner, area.team, STUN_EDGE, 1)
@@ -1555,9 +1557,9 @@ static func summit_rockfall_mark(area) -> void:
 			_summit_boulders(zone.global_position, core, minf(fall, zone.delay)))
 
 
-## Rockfall landing: boulders smash into the core in a gold flash with rock
-## chunks bouncing out, while scree skitters and snow settles over the slow
-## rim, and a shock ring rolls to the edge.
+## Rockfall landing: boulders smash into the core and stand there a moment,
+## with rock chunks bouncing out, while scree skitters and snow settles over
+## the slow rim.
 static func summit_rockfall_land(area) -> void:
 	var rec := FxCatalog.recipe("summit:Q", "area")
 	var r: float = area.radius
@@ -1565,24 +1567,10 @@ static func summit_rockfall_land(area) -> void:
 	var root := spawn_root(area.global_position, 2.2)
 	if root == null:
 		return
-	shock_ring(root, Vector3.ZERO, rec.color, r * 1.08, 0.45, 0.08)
-	shock_ring(root, Vector3(0, 0.02, 0), SUMMIT_SNOW, core * 1.2, 0.3, 0.16)
+	SummitKit.rockfall(root, r, core)
 	var gm := ground_flash(root, rec, r, SLOW_EDGE)
 	_summit_rim(gm, area.team, SLOW_EDGE, 2)
 	flash(root, Vector3(0, 0.4, 0), rec.accent, core * 2.2, 0.22)
-	# The core: heavy rock chunks thrown up and dropping back.
-	var c := motif_spec(rec, "burst", 1.4)
-	c["col"] = SUMMIT_ROCK.lightened(0.15)
-	c["add"] = false
-	c["pos"] = Vector3(0, 0.3, 0)
-	c["sphere"] = core * 0.5
-	c["dir"] = Vector3.UP
-	c["spread"] = 50.0
-	c["amount"] = 18
-	particles(root, c)
-	particles(root, {"tex": "smoke", "col": Color(SUMMIT_SNOW, 0.55), "pos": Vector3(0, 0.3, 0), "amount": 10,
-		"life": 0.9, "speed": 1.6, "spread": 90.0, "dir": Vector3.UP, "size": 0.6, "grow": 2.2, "once": true,
-		"sphere": core * 0.6})
 	# The rim: scree skittering out and snow drifting down.
 	var scree := motif_spec(rec, "burst", 0.8)
 	scree["ring"] = [core, r * 0.95]
@@ -1612,29 +1600,7 @@ static func _summit_boulders(pos: Vector3, core: float, secs: float) -> void:
 	var root := spawn_root(pos, secs + 0.4)
 	if root == null:
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(Vector2i(roundi(pos.x * 10.0), roundi(pos.z * 10.0)))
-	for i in 4:
-		var rock := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		var size := rng.randf_range(0.35, 0.6) * clampf(core / 1.2, 0.8, 1.4)
-		sm.radius = size
-		sm.height = size * 1.6
-		sm.radial_segments = 6
-		sm.rings = 3
-		rock.mesh = sm
-		rock.material_override = _summit_rock()
-		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := TAU * float(i) / 4.0 + rng.randf() * 0.8
-		var land := Vector3(cos(a), 0.0, sin(a)) * (core * rng.randf_range(0.1, 0.65)) + Vector3(0, size * 0.6, 0)
-		var start := land + Vector3(rng.randf_range(-0.5, 0.5), 7.0 + float(i) * 0.6, rng.randf_range(-0.5, 0.5))
-		rock.position = start
-		rock.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, 0.0)
-		root.add_child(rock)
-		var tw := rock.create_tween()
-		tw.tween_property(rock, "position", land, maxf(secs, 0.05)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tw.tween_property(rock, "scale", Vector3(1.2, 0.3, 1.2), 0.08)
-		tw.tween_callback(rock.queue_free)
+	SummitKit.falling(root, core, secs)
 
 
 ## The wind-up glint follows the axe head. Only the strike event draws the crack.
@@ -1679,7 +1645,7 @@ static func _summit_crack(root: Node3D, rec: Dictionary, length: float, width: f
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.albedo_color = Color(rec.color, 0.22)
+	fm.albedo_color = Color(rec.color, 0.1)
 	fill.material_override = fm
 	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fill.position = Vector3(0, 0.05, -length * 0.5)
@@ -1700,7 +1666,7 @@ static func _summit_crack(root: Node3D, rec: Dictionary, length: float, width: f
 				var tip := p + Vector3(side * width * rng.randf_range(0.35, 0.5), 0.0, rng.randf_range(0.2, 0.6))
 				_crack_seg(root, p, tip, rec.color, 0.06, 0.025 * float(i) + 0.04)
 		prev = p
-	shock_ring(root, Vector3(0, 0, -0.5), SUMMIT_SNOW, 1.3 * sc, 0.3, 0.14)
+	SummitKit.ridge(root, length, width)
 	flash(root, Vector3(0, 0.3, -0.5), rec.accent, 1.4 * sc, 0.2)
 	var shards := {"tex": "shard", "col": SUMMIT_SNOW, "pos": Vector3(0, 0.15, -length * 0.5), "amount": 26,
 		"life": 0.7, "speed": 4.0, "dir": Vector3.UP, "spread": 25.0, "size": 0.16, "gravity": Vector3(0, -9, 0),
@@ -1741,10 +1707,7 @@ static func summit_bound_takeoff(u, dest: Vector3, rec: Dictionary, air := 0.4) 
 	var viewer := Game.viewer_team()
 	var root := spawn_root(feet, 1.2) if viewer < 0 or Game.can_see(viewer, u) else null
 	if root != null:
-		shock_ring(root, Vector3.ZERO, rec.color, 1.5 * sc, 0.35, 0.12)
-		particles(root, {"tex": "smoke", "col": Color(SUMMIT_ROCK.lightened(0.35), 0.6), "pos": Vector3(0, 0.15, 0),
-			"amount": 14, "life": 0.6, "speed": 2.2, "dir": Vector3.UP, "spread": 80.0, "size": 0.4, "grow": 1.8,
-			"once": true, "ring": [0.3 * sc, 0.6 * sc]})
+		SummitKit.kick_off(root, sc)
 	var r := _ability_radius(u, "E", 1.8)
 	if r <= 0.0:
 		r = 1.8
@@ -1764,16 +1727,15 @@ static func summit_bound_marker(dest: Vector3, team: int, rec: Dictionary, air: 
 	_still_ring(mark, Vector3(0, 0.03, 0), rec.accent, r, 0.06)
 
 
-## Bound's landing (the AreaEffect its engage_dash lands with): a white
-## shockwave the size of the stun, crampon marks and a puff of snow.
+## Bound's landing (the AreaEffect its engage_dash lands with): a crest of
+## packed snow the size of the stun, and crampon marks.
 static func summit_bound_land(area) -> void:
 	var rec := FxCatalog.recipe("summit:E", "area")
 	var r: float = area.radius if area.radius > 0.0 else 1.8
 	var root := spawn_root(area.global_position, 1.6)
 	if root == null:
 		return
-	shock_ring(root, Vector3.ZERO, SUMMIT_SNOW, r * 1.1, 0.35, 0.16)
-	shock_ring(root, Vector3(0, 0.02, 0), rec.color, r * 0.8, 0.45, 0.08)
+	SummitKit.snow_crest(root, r)
 	var gm := ground_flash(root, rec, r, STUN_EDGE)
 	_summit_rim(gm, area.team, STUN_EDGE, 1)
 	for side in [-1.0, 1.0]:
@@ -1791,9 +1753,9 @@ static func summit_bound_land(area) -> void:
 	flash(root, Vector3(0, 0.4, 0), rec.accent, r, 0.2)
 
 
-## Peak Drop's rise: the grapple line zips straight up in rope red, wind
-## streaks pull upward, and a small gold beacon stays where Summit left
-## for `secs` (the time away).
+## Peak Drop's rise: the grapple line zips straight up in rope red on a gust
+## of wind, and a small gold beacon pouring flare smoke stays where Summit
+## left for `secs` (the time away).
 static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	var sc := _scale(u)
 	var feet := Vector3(u.global_position.x, 0.0, u.global_position.z)
@@ -1802,9 +1764,7 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	var root := spawn_root(feet, secs + 0.8)
 	if root == null:
 		return
-	particles(root, {"tex": "slash", "col": SUMMIT_SNOW, "pos": Vector3(0, 1.0, 0), "amount": 22, "life": 0.45,
-		"speed": 9.0, "dir": Vector3.UP, "spread": 6.0, "size": 0.3, "once": true, "sphere": 0.5 * sc})
-	shock_ring(root, Vector3.ZERO, rec.color, 1.6 * sc, 0.4, 0.1)
+	SummitKit.ride_up(root, sc, secs)
 	# The beacon: a gold light on a short post, pulsing until Summit lands.
 	var beacon := Node3D.new()
 	beacon.name = "SummitBeacon"
@@ -1813,7 +1773,6 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	var light := sprite(rec.color, 0.9, "star", Vector3(0, 0.8, 0))
 	beacon.add_child(light)
 	beacon.add_child(sprite(rec.color, 1.6, "dot", Vector3(0, 0.8, 0)))
-	pillar(beacon, Vector3.ZERO, rec.color, 5.0, 0.12, secs)
 	var tw := light.create_tween().set_loops(maxi(1, int(secs / 0.5)))
 	tw.tween_property(light, "scale", Vector3.ONE * 1.5, 0.25)
 	tw.tween_property(light, "scale", Vector3.ONE, 0.25)
@@ -1855,38 +1814,24 @@ static func summit_peak_mark(area) -> void:
 	mark.own_ring = own
 
 
-## Peak Drop's landing: an axe-first impact in a heavy snow-and-rock burst,
-## a white shock ring matching the knock-up circle, a gold ring and flash.
+## Peak Drop's landing: an axe-first impact that drives a ring of snowcapped
+## peaks up through the deck, the size of the knock-up circle.
 static func summit_peak_land(area) -> void:
 	var rec := FxCatalog.recipe("summit:R", "area")
 	var r: float = area.radius if area.radius > 0.0 else 3.0
 	var root := spawn_root(area.global_position, 2.2)
 	if root == null:
 		return
-	shock_ring(root, Vector3.ZERO, SUMMIT_SNOW, r * 1.05, 0.4, 0.2)
-	shock_ring(root, Vector3(0, 0.02, 0), rec.color, r * 1.4, 0.6, 0.08)
+	SummitKit.summits(root, r)
 	var gm := ground_flash(root, rec, r, STUN_EDGE)
 	_summit_rim(gm, area.team, STUN_EDGE, 1)
 	flash(root, Vector3(0, 0.6, 0), rec.color, r * 1.4, 0.25)
-	pillar(root, Vector3.ZERO, SUMMIT_SNOW, 5.0, r * 0.35, 0.35)
-	var rocks := motif_spec(rec, "burst", 1.8)
-	rocks["col"] = SUMMIT_ROCK.lightened(0.15)
-	rocks["add"] = false
-	rocks["pos"] = Vector3(0, 0.3, 0)
-	rocks["dir"] = Vector3.UP
-	rocks["spread"] = 55.0
-	rocks["amount"] = 30
-	rocks["sphere"] = r * 0.3
-	particles(root, rocks)
 	var snow := motif_spec(rec, "burst", 1.6, true)
 	snow["col"] = SUMMIT_SNOW
 	snow["pos"] = Vector3(0, 0.4, 0)
 	snow["amount"] = 34
 	snow["ring"] = [r * 0.2, r * 0.8]
 	particles(root, snow)
-	particles(root, {"tex": "smoke", "col": Color(SUMMIT_SNOW, 0.5), "pos": Vector3(0, 0.3, 0), "amount": 14,
-		"life": 1.1, "speed": 2.4, "spread": 85.0, "dir": Vector3.UP, "size": 0.8, "grow": 2.4, "once": true,
-		"ring": [0.2, r * 0.7]})
 
 
 ## Second Wind on `u`: the outer pack shell drops off behind and fades, a
@@ -1903,7 +1848,7 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 	if root == null:
 		return
 	root.name = "SummitSecondWind"
-	crown(root, rec, sc)
+	SummitKit.second_wind(root, sc)
 	# Shield shell.
 	var shell := MeshInstance3D.new()
 	var sph := SphereMesh.new()
@@ -1957,20 +1902,16 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 
 
 ## Rockfall's snow crust on the feet of a slowed enemy for `secs`.
-static func summit_snow_crust(u, rec: Dictionary, secs := 1.5) -> void:
+static func summit_snow_crust(u, _rec: Dictionary, secs := 1.5) -> void:
 	var sc := _scale(u)
 	var root := attach_root(u, secs + 0.5)
 	if root == null:
 		return
-	var crust := _still_ring(root, Vector3(0, 0.02, 0), SUMMIT_SNOW, 0.6 * sc, 0.4)
-	var tw := crust.create_tween()
-	tw.tween_interval(maxf(secs - 0.3, 0.0))
-	tw.tween_property(crust, "transparency", 1.0, 0.3)
+	SummitKit.packed(root, sc, secs)
 	var flakes := {"tex": "flake", "col": SUMMIT_SNOW, "pos": Vector3(0, 0.2, 0), "amount": 6, "life": 0.8,
 		"speed": 0.3, "spread": 180.0, "size": 0.12 * sc, "ring": [0.3 * sc, 0.55 * sc], "gravity": Vector3(0, -0.3, 0)}
 	particles(root, flakes)
 	root.add_child(StopAfter.new(secs))
-	shock_ring(root, Vector3.ZERO, rec.accent, 0.8 * sc, 0.3, 0.1)
 
 
 ## Rockfall's stun core for zone `area`: a server-sent "inner_radius" meta
