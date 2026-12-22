@@ -362,7 +362,7 @@ static func cast(ev: Dictionary) -> void:
 			dash_trail(u, rec)
 		"nightfall":
 			# Dead of Night: a dark ring rolls out as far as it reaches.
-			var r := _ability_radius(u, "R", 10.0)
+			var r := float(ev.get("ar", _ability_radius(u, "R", 10.0)))
 			if rec.form == "kit":
 				# The kit draws the dark; this only shows how far it goes.
 				shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r, 0.6, 0.025)
@@ -3181,8 +3181,18 @@ static func _box(size: Vector3) -> BoxMesh:
 	return b
 
 
-## Where a blink cast from `origin` lands, on the deck.
+## True once `u`'s dash, drawn for `t` seconds, has ended. Online the cast
+## arrives before the puppet's dash does (up to 0.25 s for a spectator), so a
+## dash not `seen` yet gets a moment to start.
+static func dash_over(u, t: float, seen: bool) -> bool:
+	return u.get("dashing") != true and (seen or t > 0.3)
+
+
+## Where a blink lands, on the deck. Cast from where the event says: online, a
+## caster stepping out of the fog already stands at the landing spot. `origin`
+## is for events without a place.
 static func blink_dest(ev: Dictionary, origin: Vector3) -> Vector3:
+	origin = Vector3(float(ev.get("x", origin.x)), 0.0, float(ev.get("z", origin.z)))
 	var to := Vector3(ev.get("px", origin.x) - origin.x, 0.0, ev.get("pz", origin.z) - origin.z)
 	return Vector3(origin.x, 0.0, origin.z) + to.limit_length(ev.get("rng", to.length()))
 
@@ -3262,14 +3272,17 @@ class Follow extends Node3D:
 	var face_motion := false
 	var _t := 0.0
 	var _done := false
+	var _dashed := false
 
 	func _process(delta: float) -> void:
 		if _done:
 			return
 		_t += delta
 		var on := target != null and is_instance_valid(target) and target.is_inside_tree()
-		if on and until_not_dashing and _t > 0.1 and target.get("dashing") != true:
-			on = false
+		if on and until_not_dashing:
+			_dashed = _dashed or target.get("dashing") == true
+			if AbilityFx.dash_over(target, _t, _dashed):
+				on = false
 		if on and max_time > 0.0 and _t > max_time:
 			on = false
 		if on:
@@ -3278,6 +3291,9 @@ class Follow extends Node3D:
 			if face_motion and step.length() > 0.01:
 				basis = Basis.looking_at(-step.normalized(), Vector3.UP)
 			global_position = to
+			# What rides a Voyager hides with them in the fog.
+			if target is Unit:
+				visible = AbilityFx.viewer_sees(target)
 			return
 		_done = true
 		for c in get_children():

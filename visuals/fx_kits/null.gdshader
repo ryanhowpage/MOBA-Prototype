@@ -27,7 +27,8 @@ vec3 paint(vec3 col, float body, float r, float a, float t) {
 	if (pattern != 4) {
 		return col;
 	}
-	float swirl = pow(0.5 + 0.5 * cos(3.0 * a + 12.0 * r + t * 5.0), 3.0);
+	float wave = 0.5 + 0.5 * cos(3.0 * a + 12.0 * r + t * 5.0);
+	float swirl = wave * wave * wave;
 	float off = (r - 0.62) / 0.10;
 	float lip = exp(-off * off);
 	return vec3(0.02, 0.004, 0.04) + color.rgb * (swirl * smoothstep(0.1, 0.8, r) * 0.55 + lip * 0.7);

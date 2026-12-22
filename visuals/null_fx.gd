@@ -62,10 +62,12 @@ static func cast_unseen(ev: Dictionary, u, rec: Dictionary) -> void:
 static func _land_later(u, rec: Dictionary, bn: int, bt: int, quick: bool, sc: float) -> void:
 	if not AbilityFx._ok(u):
 		return
+	var who: WeakRef = weakref(u)
 	u.get_tree().create_timer(LAND_DELAY, false).timeout.connect(func() -> void:
-		if not AbilityFx.viewer_sees(u):
+		var n = who.get_ref()
+		if n == null or not AbilityFx.viewer_sees(n):
 			return
-		var p: Vector3 = u.global_position
+		var p: Vector3 = n.global_position
 		var root := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.4)
 		if root == null:
 			return

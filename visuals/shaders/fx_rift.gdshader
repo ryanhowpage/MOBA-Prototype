@@ -87,10 +87,11 @@ void fragment() {
 				+ 0.6 * (noise(vec2(at.y * 9.0 + t * 1.7, seed * 11.0 + step(0.0, p.x) * 3.0)) - 0.5);
 		float inside = clamp(y, 0.0, 1.0);
 		// Widest below the middle, drawn out thin toward the tip.
-		float lens = pow(max(sin(3.14159 * pow(inside, 0.8)), 0.0), 1.25);
+		// Never pow() of zero: some graphics drivers answer with not a number.
+		float lens = pow(max(sin(3.14159 * pow(max(inside, 0.0001), 0.8)), 0.0001), 1.25);
 		if (tongue > 0.5) {
 			at.x -= (sin(inside * 4.2 - t * 3.2 + seed * 19.0) + 0.5 * sin(inside * 8.0 - t * 5.0 + seed * 7.0)) * wide * 0.22 * inside;
-			lens = pow(1.0 - inside, 0.75) * smoothstep(-0.02, 0.16, inside);
+			lens = pow(max(1.0 - inside, 0.0001), 0.75) * smoothstep(-0.02, 0.16, inside);
 		}
 		float half_ = wide * 0.5 * open * lens * (1.0 + 1.5 * rag * n);
 		d = abs(at.x) - half_ + max(max(-y, y - 1.0), 0.0) * tall;
@@ -101,8 +102,8 @@ void fragment() {
 	float lip = clamp(wide * 0.05, 0.014, 0.045) * (0.6 + 0.9 * lick);
 	float in_ = smoothstep(lip, -lip * 1.6, d);
 	float rim = exp(-d * d / (lip * lip)) * (0.10 + 1.25 * lick * lick);
-	float reach = clamp(wide * 0.62 * halo, 0.05, wide * 0.78);
-	float glow = pow(clamp(1.0 - max(d, 0.0) / reach, 0.0, 1.0), 2.6) * (0.15 + 1.15 * lick) * (1.0 - in_);
+	float reach = clamp(wide * 0.62 * halo, 0.05, max(wide * 0.78, 0.05));
+	float glow = pow(clamp(1.0 - max(d, 0.0) / reach, 0.0001, 1.0), 2.6) * (0.15 + 1.15 * lick) * (1.0 - in_);
 	// Light bleeds in over the lip, so the dark has depth.
 	float bleed = exp(min(d, 0.0) / max(wide * 0.10, 0.02)) * in_;
 	// Fades out before the quad ends.

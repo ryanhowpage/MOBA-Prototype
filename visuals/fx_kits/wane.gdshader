@@ -42,7 +42,8 @@ vec3 paint(vec3 col, float body, float r, float a, float t) {
 	}
 	vec2 p = vec2(cos(a), sin(a)) * r;
 	// The arms of a galaxy, slowly turning.
-	float arm = pow(0.5 + 0.5 * cos(2.0 * a + 7.0 * r - t * 0.7), 2.0) * smoothstep(0.9, 0.1, r);
+	float wave = 0.5 + 0.5 * cos(2.0 * a + 7.0 * r - t * 0.7);
+	float arm = wave * wave * smoothstep(0.9, 0.1, r);
 	float cloud = soft(p * 3.0 + t * 0.1) * soft(p * 7.0 - t * 0.15);
 	return vec3(0.03, 0.012, 0.08) + color.rgb * (arm * (0.4 + cloud) + cloud * 0.6) + vec3(0.95, 0.92, 1.0) * (stars(p, 9.0, t) + 0.6 * stars(p + 0.3, 15.0, t)) * 1.3;
 }

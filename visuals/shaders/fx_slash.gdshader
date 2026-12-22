@@ -37,10 +37,11 @@ void vertex() {
 }
 
 void fragment() {
-	// pow() of anything below zero is not a number, and one such pixel fills the
+	// pow() of zero or less may be not a number, and one such pixel fills the
 	// screen through the bloom, so v is clamped and squares are written out.
 	float v = clamp(UV.y, 0.001, 1.0);
-	float front = 1.15 * (1.0 - pow(1.0 - clamp(t / draw, 0.0, 1.0), 2.0));
+	float left = 1.0 - clamp(t / max(draw, 0.001), 0.0, 1.0);
+	float front = 1.15 * (1.0 - left * left);
 	float behind = front - UV.x;
 	float drawn = smoothstep(0.0, 0.05, behind);
 	float gone = smoothstep(draw, 1.0, t);

@@ -27,7 +27,7 @@ void vertex() {
 	seed = INSTANCE_CUSTOM.z;
 	vec3 base = MODEL_MATRIX[3].xyz;
 	vec3 axis = MODEL_MATRIX[1].xyz;
-	wide = length(MODEL_MATRIX[0].xyz);
+	wide = max(length(MODEL_MATRIX[0].xyz), 0.01);
 	float on = u > 0.0 && u < 1.0 ? 1.0 : 0.0;
 	// A meter jumps to its peak, jitters there, and drops.
 	float level = 1.0;
@@ -61,7 +61,7 @@ void fragment() {
 		float body = mix(0.30, 0.19, smoothstep(0.0, 0.45, h));
 		body = mix(body, 0.29, smoothstep(0.45, 0.74, h));
 		body = h > 0.74 ? 0.29 * sqrt(max(1.0 - (h - 0.74) * (h - 0.74) / 0.0081, 0.0)) : body;
-		vec2 c = vec2(x / wide, (h - 0.885) * tall / max(wide, 0.01));
+		vec2 c = vec2(x / wide, (h - 0.885) * tall / wide);
 		float d = min(abs(x / wide) - body, length(c) - 0.13);
 		shape = smoothstep(0.05, -0.05, d) + 0.35 * smoothstep(0.16, 0.0, d);
 	} else {

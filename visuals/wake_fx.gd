@@ -15,6 +15,7 @@ var _team := -1
 var _last := Vector3.INF
 var _n := 0
 var _t := 0.0
+var _dashed := false
 
 
 ## Behind `u` until its dash ends.
@@ -48,7 +49,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if unit != null or _team < 0 and _t > 3.0:
-		if not is_instance_valid(unit) or not unit.is_inside_tree() or _t > 1.5 or (_t > 0.1 and unit.get("dashing") != true):
+		_dashed = _dashed or is_instance_valid(unit) and unit.get("dashing") == true
+		if not is_instance_valid(unit) or not unit.is_inside_tree() or _t > 1.5 or AbilityFx.dash_over(unit, _t, _dashed):
 			queue_free()
 			return
 		global_position = unit.global_position

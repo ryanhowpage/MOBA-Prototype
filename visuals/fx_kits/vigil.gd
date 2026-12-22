@@ -212,7 +212,8 @@ class Lash extends MultiMeshInstance3D:
 		var flying: bool = to != null and is_instance_valid(to) and to.is_inside_tree()
 		if flying:
 			_tip = to.global_position
-			visible = to.is_visible_in_tree()
+			# The spear itself is never hidden, only its head: no chain into the fog.
+			visible = to.is_visible_in_tree() and Game.viewer_sees_landing(int(to.team), _tip)
 		else:
 			_left -= delta
 			_wide = maxf(_left / GONE, 0.0)
