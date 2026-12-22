@@ -581,7 +581,7 @@ class DomeFx extends Node3D:
 		tw.tween_property(_canvas, "scale", Vector3.ONE, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 		var root := AbilityFx.spawn_root(global_position, 1.0)
 		if root != null:
-			Kit.vent(root, 26, radius * 0.8, 1.0, 0.5, 0.7, 0.18)
+			Kit.vent(root, 26, radius * 0.7, 0.8, 0.5, 0.7, 0.18)
 
 	func bind(e: Node) -> void:
 		entity = e
@@ -783,7 +783,7 @@ class DomeFx extends Node3D:
 			root.name = "DomePop"
 			AbilityFx.shock_ring(root, Vector3.ZERO, Color.WHITE, radius / 0.95, 0.55, 0.14)
 			AbilityFx.flash(root, Vector3(0, radius * 0.4, 0), Color.WHITE, radius * 1.1, 0.2)
-			Kit.vent(root, 24, radius * 0.6, 1.5, 6.0, 1.6)
+			Kit.vent(root, 24, radius * 0.48, 1.3, 4.5, 1.6)
 			Kit.vent(root, 14, radius * 0.3, 1.3, 3.0, 2.6)
 			for i in 18:
 				var a := TAU * i / 18.0 + randf_range(-0.1, 0.1)
@@ -818,7 +818,7 @@ class DomeFx extends Node3D:
 		tw.tween_method(func(v: float) -> void: _canvas_mat.set_shader_parameter("fade", v), 1.0, 0.0, 0.9)
 		tw.tween_property(_rim_mat, "albedo_color:a", 0.0, 0.9)
 		tw.chain().tween_callback(queue_free)
-		Kit.vent(self, 22, radius * 0.75, 0.9, 1.6, 0.4)
+		Kit.vent(self, 22, radius * 0.62, 0.8, 1.6, 0.4)
 
 	## Inflated tubes from the base to the crown along `n` meridians, `w` thick.
 	static func _rib_mesh(r: float, n: int, w: float) -> ArrayMesh:
