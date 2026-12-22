@@ -35,7 +35,10 @@ class Blow extends Node:
 static func open(root: Node3D, low: Color, high: Color, vents: Array, secs: float, thick := 0.6, puffs := 6, look := {}) -> PuffFx.Cloud:
 	var set_up := {"drag": 3.2, "grow": 1.7, "rise": 0.5, "dense": 0.3}
 	set_up.merge(look, true)
-	var life := 0.6
+	# A short hiss throws shorter puffs, just as far, so it is over in time.
+	var life := clampf(secs * 0.5, 0.15, 0.6)
+	var drag: float = set_up.drag
+	var reach := drag * (1.0 - exp(-drag * 0.6)) / (1.0 - exp(-drag * life))
 	var beat := life * 1.2
 	var all := []
 	var last := 0.0
@@ -46,7 +49,7 @@ static func open(root: Node3D, low: Color, high: Color, vents: Array, secs: floa
 		for i in puffs:
 			var odd := RiseFx.odd(v * 13 + i)
 			var fan := side.rotated(way.normalized(), TAU * odd) * way.length() * 0.12
-			all.append([vent[0], (way * (0.8 + 0.35 * odd) + fan) * float(set_up.drag),
+			all.append([vent[0], (way * (0.8 + 0.35 * odd) + fan) * reach,
 				float(vent[2]) * (0.75 + 0.5 * RiseFx.odd(v * 7 + i * 3)), float(vent[3]) + beat * i / puffs])
 		last = maxf(last, vent[3])
 	var cloud := PuffFx.burst(root, low, high, all, life, thick, set_up)
@@ -55,7 +58,8 @@ static func open(root: Node3D, low: Color, high: Color, vents: Array, secs: floa
 	blow.beat = beat
 	blow.until = last + secs - life
 	for i in all.size():
-		blow.data.append(Color(all[i][3], life * (0.8 + 0.4 * RiseFx.odd(i * 5 + 3)), RiseFx.odd(i * 3 + 1), thick))
+		var starts: float = all[i][3]
+		blow.data.append(Color(starts, life * (0.8 + 0.4 * RiseFx.odd(i * 5 + 3)), RiseFx.odd(i * 3 + 1), thick if starts <= blow.until else 0.0))
 		cloud.multimesh.set_instance_custom_data(i, blow.data[i])
 	cloud.add_child(blow)
 	return cloud

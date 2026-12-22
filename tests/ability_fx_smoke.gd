@@ -207,6 +207,11 @@ func _test_kits() -> void:
 
 
 ## A shot, and a fog where nothing can be seen, for _test_kit_safety.
+class FakeRunner extends Node3D:
+	var team := 0
+	var dashing := true
+
+
 class FakeShot extends Node3D:
 	var team := 0
 
@@ -283,6 +288,55 @@ func _test_kit_safety() -> void:
 		steam.age = 1.0 + i
 		blow._process(0.0)
 	_check(again > 0.0 and blow.data.all(func(d: Color) -> bool: return d.a == 0.0), "a vent keeps blowing, then stops when its time is up")
+	for secs in [0.2, 0.5, 0.75, 1.5]:
+		var hiss := VentFx.open(here, Color.GRAY, Color.WHITE, [[Vector3.ZERO, Vector3.UP, 0.5, 0.1]], secs, 0.6, 5)
+		var over := 0.0
+		var puffs := 0
+		for d: Color in hiss.get_child(0).data:
+			if d.a > 0.0:
+				puffs += 1
+				over = maxf(over, d.r + d.g)
+		_check(puffs > 0 and over <= 0.1 + secs + 0.13, "a %.2f s hiss is over in time (%d puffs, last gone at %.2f s)" % [secs, puffs, over])
+
+	# What leads a dash hides with the unit, and leaves no sparks on the hidden part.
+	Game.vision = null
+	var runner := FakeRunner.new()
+	runner.visible = false
+	here.add_child(runner)
+	var bow := WakeFx.lead(runner, 1.0)
+	var sparks := CPUParticles3D.new()
+	bow.add_child(sparks)
+	_check(not bow.visible, "a hidden unit's dash shows nothing, not even for one frame")
+	bow._process(0.01)
+	var quiet := not sparks.emitting
+	runner.visible = true
+	bow._process(0.01)
+	_check(quiet and bow.visible and sparks.emitting, "its sparks start only once the unit is seen")
+	runner.visible = false
+	bow._process(0.01)
+	_check(not bow.visible and not sparks.emitting, "and stop when it goes out of sight again")
+
+	# A wall that was already up when a player joined is not welded together again.
+	var welds := {}
+	for wait in [0.4, 0.0]:
+		var wall := Construct.new()
+		wall.kind = "wall"
+		wall.visual_only = true
+		wall.delay = wait
+		wall.duration = 5.0
+		wall.a = Vector3(-2, 0, 0)
+		wall.b = Vector3(2, 0, 0)
+		var crew = FxKit.of("drydock").get_script().Crew.new()
+		crew.kit = FxKit.of("drydock")
+		crew.job = wall
+		here.add_child(wall)
+		wall.set_process(false)
+		wall.add_child(crew)
+		var had := here.get_child_count()
+		wall._time = 0.5
+		crew._process(0.01)
+		welds[wait] = here.get_child_count() - had
+	_check(welds[0.4] > 1 and welds[0.0] == 0, "a wall already standing is not built again for someone who joins (%s)" % [welds])
 
 	Game.vision = null
 	var from := Node3D.new()

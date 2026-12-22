@@ -93,11 +93,26 @@ static func lead(u, height := 0.0) -> Node3D:
 	f.max_time = MAX_TIME
 	f.linger = 0.6
 	f.face_motion = true
+	f.visible = AbilityFx.viewer_sees(u)
 	return f if AbilityFx.spawn_into_world(f, u.global_position + f.offset) else null
 
 
 class Lead extends AbilityFx.Follow:
+	var _seen := true
+
 	func _process(delta: float) -> void:
 		super(delta)
-		if not _done:
-			visible = AbilityFx.viewer_sees(target)
+		if _done:
+			return
+		var seen := AbilityFx.viewer_sees(target)
+		visible = seen
+		if seen == _seen:
+			return
+		_seen = seen
+		# Sparks stay where they were thrown, so none may be thrown while the
+		# viewer can't see: they would show the hidden part of the path later.
+		for p: CPUParticles3D in find_children("*", "CPUParticles3D", true, false):
+			if not p.one_shot:
+				p.emitting = seen
+				if seen:
+					p.restart()

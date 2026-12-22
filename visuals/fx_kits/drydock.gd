@@ -216,8 +216,9 @@ class Crew extends Node3D:
 			for i in 8:
 				var at := TAU * i / 8.0
 				_spots.append(Vector3(cos(at) * job.radius, 0.9, sin(at) * job.radius))
-		# Someone who joins, or sees it, late finds it already standing.
-		if job._time > job.delay + 0.1:
+		# Someone who joins, or sees it, late finds it already standing. The
+		# server sends those with no build time left.
+		if job._time > job.delay + 0.1 or (job.visual_only and job.delay <= 0.0):
 			_done = _spots.size()
 			_up = true
 			_repair()
