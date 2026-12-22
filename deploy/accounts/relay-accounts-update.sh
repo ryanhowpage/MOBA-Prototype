@@ -3,7 +3,11 @@ set -euo pipefail
 umask 077
 exec 9>/run/relay-accounts-update.lock
 flock -n 9 || exit 0
+# The private storage address, once use-storage.sh has set it. Without it the
+# GitHub release is used, which needs a public repository.
+source=/etc/relay-accounts/update-source
 release=https://github.com/ryanhowpage/MOBA-Prototype/releases/download/accounts
+if [[ -s $source ]]; then release=$(head -1 "$source"); fi
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 cd "$stage"
@@ -36,7 +40,7 @@ case "$status" in
     runuser -u relay-accounts -- sh -c 'umask 077; tmp=$(mktemp "$1/.sealed.XXXXXX") && cat > "$tmp" && mv -T "$tmp" "$1/secrets.sealed"' sh "$state" < secrets.sealed
     sealed=true
   fi ;;
-  404) ;;
+  403|404) ;; # the storage answers 403 for a file that isn't there
   *) exit 1 ;;
 esac
 if ! "$changed"; then
