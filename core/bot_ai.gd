@@ -93,6 +93,8 @@ var _squad_call := ""
 var _edge_call := -1
 var _edge_since := INF
 var _edge_held := 0.0
+## Since when every living squad member is near the objective.
+var _edge_all_since := INF
 var _playing_wave := false
 var _recovering := false
 var _outnumbered_until := -INF
@@ -3914,6 +3916,8 @@ const WARD_OVERLAP := 7.0
 ## When Salvage drones spawn within this many seconds (or are up), a bot
 ## near their pit wards it first.
 const OBJECTIVE_WARD_LEAD := 60.0
+## Seconds a squad at the edge of a fight waits after its last member arrives.
+const EDGE_ARRIVAL_SECONDS := 4.0
 
 
 ## Drops a ward where it adds sight: the Salvage pit when drones are about
@@ -5355,9 +5359,18 @@ func _edge_timeout(plan: BotTeamPlan) -> bool:
 		_edge_call = plan.call_id
 		_edge_held = 0.0
 		_edge_since = INF
+		_edge_all_since = INF
 	_end_edge_hold()
 	_edge_since = Game.match_time
-	if _edge_held < tune.edge_hold_seconds or plan.members_near(20.0) < plan.alive_members():
+	if plan.members_near(20.0) < plan.alive_members():
+		_edge_all_since = INF
+		return false
+	if _edge_all_since == INF:
+		_edge_all_since = Game.match_time
+	# The odds reach less far than "near", so the last one to arrive gets a
+	# moment to count before the squad gives up. A limit in time, not range:
+	# holders can stand out of the odds' reach of a foe across the pit.
+	if _edge_held < tune.edge_hold_seconds or Game.match_time - _edge_all_since < EDGE_ARRIVAL_SECONDS:
 		return false
 	_edge_since = INF
 	_edge_held = 0.0
