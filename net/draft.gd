@@ -107,6 +107,9 @@ func _jammer_row(team: int) -> Dictionary:
 var _first_pick_turn := 0
 ## Sequential, visible bans in two phases (see the top of this file).
 var tournament := false
+## Tournament order without a referee (ranked): a pick clock that runs out
+## with nothing hovered takes a random Voyager instead of pausing the draft.
+var random_on_timeout := false
 var fearless := false
 var team_locks: Array = []
 var reserve: Array = []
@@ -756,6 +759,8 @@ func _timeout_act(slot: Dictionary) -> void:
 	if tournament:
 		if hov != null and _in_pool(hov) and is_free(hov) and not _locked(slot.team, hov):
 			_apply(slot, hov)
+		elif random_on_timeout:
+			_apply(slot, _random_free(slot.team, slot.seat))
 		return
 	_apply(slot, hov if hov != null and is_free(hov) else _random_free(slot.team, slot.seat))
 
