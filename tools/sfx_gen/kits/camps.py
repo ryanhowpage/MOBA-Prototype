@@ -129,7 +129,7 @@ def hound_aggro(r):  # a growl, then two barks
 def hound_death(r):  # a yelp that runs down, then tin and chain on the deck
     yelp = throat(r, 0.4, line(0.4, (0, 380), (0.06, 520), (0.4, 110)), [(900, 500, 1.0), (2100, 1000, 0.5)], 0.6, 0.4, [(0, 0), (0.01, 1), (0.2, 0.6), (0.4, 0)])
     drop = mix(thump(0.3, 130, 50, 0.08), scrap_hit(r, 260, 0.4, 0.4), chain(r, 0.4, [(0, 50), (0.4, 8)], 2100) * 0.7)
-    return room(r, mix(yelp * 0.8, at(drop, 0.32), at(fall_apart(r, 0.5, 14, 700), 0.4) * 0.6), "deck")
+    return room(r, mix(yelp * 0.8, at(drop, 0.42), at(fall_apart(r, 0.5, 14, 700), 0.5) * 0.6), "deck")
 
 
 @sound("monsters/minor_c_spawn", "soft")
@@ -174,7 +174,7 @@ def warden_aggro(r):  # the wing cases crack open and it bellows out of the holl
 def warden_death(r):  # it sighs out, tips, and the whole shell lands and splits
     sigh = throat(r, 0.9, glide(0.9, 80, 36), HOLLOW, 1.0, 0.9, [(0, 0), (0.08, 1), (0.9, 0)], 2.4)
     land = mix(boom(r, 1.1, 100, 32, 0.26), shell(r, 0.8, 1.1), at(ice_crack(r, 0.3, 480, 1.6, 8), 0.02) * 0.6)
-    return room(r, mix(sigh * 0.8, at(land, 0.62), at(rubble(r, 0.9, 420), 0.68) * 0.7, at(chain(r, 0.6, [(0, 34), (0.6, 5)], 1500, 1.4), 0.7) * 0.4), "hangar")
+    return room(r, mix(sigh * 0.8, at(land, 0.8), at(rubble(r, 0.9, 420), 0.86) * 0.7, at(chain(r, 0.6, [(0, 34), (0.6, 5)], 1500, 1.4), 0.88) * 0.4), "hangar")
 
 
 @sound("monsters/major_spawn", "cast")

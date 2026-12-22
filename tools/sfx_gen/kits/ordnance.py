@@ -47,7 +47,7 @@ def rail_hit(r):  # a rod from orbit: the crack first, then the ground
 
 
 @sound("calldown_walker_drop", -10.5)
-def walker_drop(r):  # a dropship leans in, the winch screams, four legs hit the lane
+def walker_drop(r):  # a dropship leans in, the winch screams, its feet hit the lane
     ship = motor(r, 2.4, glide(2.4, 22, 34), 2, 0.9, [(0, 0), (1.0, 0.8), (1.9, 0.6), (2.4, 0)]) * 0.5 + fire(r, 2.4, 2.0, [(0, 0), (1.0, 0.8), (1.9, 0.5), (2.4, 0)]) * 0.5
     winch = at(mix(motor(r, 1.05, glide(1.05, 55, 90), 5, 0.6, [(0, 0), (0.2, 1), (1.05, 0.6)]) * 0.25, chain(r, 1.05, 34, 1400, 1.5, [(0, 0.4), (1.05, 1)]) * 0.35), 0.8)
     land = mix(boom(r, 0.9, 105, 32, 0.24), strike(r, "iron", 112, 0.8, 0.9, 0.22) * 0.8, strike(r, "plate", 160, 0.6, 0.9, 0.5) * 0.6)
@@ -55,9 +55,9 @@ def walker_drop(r):  # a dropship leans in, the winch screams, four legs hit the
 
 
 @sound("calldown_walker_step", -14.0, 3)
-def walker_step(r):  # a hydraulic leg lets go and comes down
+def walker_step(r):  # a foot the size of a car door comes down, then the leg lets its air out
     f = r.uniform(0.93, 1.07)
-    return room(r, mix(gas(r, 0.16, 2300 * f, 0.8, [(0, 0.2), (0.1, 1), (0.16, 0)]) * 0.4, at(mix(thump(0.35, 95 * f, 38, 0.1, 2.0), strike(r, "plate", 145 * f, 0.35, 0.8, 0.45) * 0.7, rubble(r, 0.2, 420) * 0.4), 0.12)), "deck")
+    return room(r, mix(at(gas(r, 0.16, 2300 * f, 0.8, [(0, 0.2), (0.04, 1), (0.16, 0)]) * 0.4, 0.13), at(mix(thump(0.35, 95 * f, 38, 0.1, 2.0), strike(r, "plate", 145 * f, 0.35, 0.8, 0.45) * 0.7, rubble(r, 0.2, 420) * 0.4), 0.04)), "deck")
 
 
 @sound("calldowns_unlocked", -13.0)
