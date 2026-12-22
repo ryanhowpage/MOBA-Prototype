@@ -118,7 +118,10 @@ func dress(thing, root: Node3D, _rec: Dictionary) -> bool:
 	# Added on the next frame: the construct is still being set up now.
 	(func() -> void:
 		if held.call() and AbilityFx._ok(thing.caster) and AbilityFx._ok(thing.target):
-			StrandFx.cord(thing.caster, thing.target, 60.0, FLARE, [], 0.55).held = held).call_deferred()
+			var cord := StrandFx.cord(thing.caster, thing.target, 60.0, FLARE, [], 0.55)
+			# No cord if either of them died in the meantime.
+			if cord != null:
+				cord.held = held).call_deferred()
 	var ring := Leash.new()
 	ring.lock = thing
 	root.add_child(ring)
@@ -217,6 +220,8 @@ class Leash extends Node3D:
 			PERIHELION._sun(_spin, Vector3(cos(a + TAU * 0.2) * r, 0.55, sin(a + TAU * 0.2) * r), 0.17)
 		RibbonFx.strands(_spin, FLARE, tails, 0.6, 0.2, 60.0, 0.2)
 		top_level = true
+		# Until it is known where the target is and who may see it.
+		visible = false
 
 	func _process(delta: float) -> void:
 		var t = lock.target if is_instance_valid(lock) else null

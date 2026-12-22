@@ -17,7 +17,7 @@ float motif(vec2 p, float r, float a, float t) {
 	}
 	if (pattern == 2) {
 		// Long uneven rays.
-		float ray = pow(abs(cos(6.0*a + 0.6*sin(3.0*a + t))), 9.0);
+		float ray = pow(max(abs(cos(6.0*a + 0.6*sin(3.0*a + t))), 0.0001), 9.0);
 		return disc + ray * (1.0 - smoothstep(0.35, 0.60 + 0.18*sin(5.0*a - t), r)) * smoothstep(0.2, 0.3, r);
 	}
 	if (pattern == 3) {

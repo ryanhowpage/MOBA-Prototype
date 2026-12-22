@@ -40,7 +40,7 @@ static func burst(root: Node3D, mesh: Mesh, count: int, from: Vector3, r: float,
 	bits.multimesh = mm
 	bits.age = -delay
 	var room := (out + toward.length()) * life + r + 0.5
-	bits.custom_aabb = AABB(from - Vector3(room, from.y + 0.5, room), Vector3(room * 2.0, from.y + up * life + 1.5, room * 2.0))
+	bits.custom_aabb = AABB(from - Vector3(room, from.y + 0.5, room), Vector3(room * 2.0, from.y + (up + maxf(toward.y, 0.0)) * life + 1.5, room * 2.0))
 	bits.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bits.mat = ShaderMaterial.new()
 	bits.mat.shader = SHADER

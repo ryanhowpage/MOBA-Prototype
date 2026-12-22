@@ -213,17 +213,19 @@ class Falling extends Node3D:
 	var _t := 0.0
 	var _up := false
 	var _mark = null
+	## Where it comes down: under the mark, or where he last had track of it.
+	var _spot := Vector3.INF
 	var _pod: Node3D
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if u == null or not is_instance_valid(u) or not u.is_inside_tree() or _t > wait + 1.0:
+		if u == null or not is_instance_valid(u) or not u.is_inside_tree() or not u.alive or _t > wait + 1.0:
 			queue_free()
 			return
 		var flying: bool = u.jump_time > 0.0
 		_up = _up or flying
 		if _up and not flying:
-			if u.alive and Game.viewer_sees_landing(u.team, u.global_position):
+			if Game.viewer_sees_landing(u.team, u.global_position):
 				DROGUE.slam(u.global_position, u.team, u.abilities.R.radius if u.abilities.get("R") != null else 1.5)
 			queue_free()
 			return
@@ -231,7 +233,10 @@ class Falling extends Node3D:
 			return
 		if _mark == null:
 			_mark = _marked()
-		if _mark == null or not AbilityFx.viewer_sees(_mark):
+		var tracked := _is_marked(_mark)
+		if tracked:
+			_spot = _mark.global_position
+		if _spot == Vector3.INF or not (AbilityFx.viewer_sees(_mark) if tracked else Game.viewer_sees_landing(u.team, _spot)):
 			if _pod != null:
 				_pod.visible = false
 			return
@@ -240,20 +245,21 @@ class Falling extends Node3D:
 			add_child(_pod)
 		_pod.visible = true
 		var k := clampf((_t - wait + LEAD) / LEAD, 0.0, 1.0)
-		global_position = _mark.global_position + Vector3(0, lerpf(HIGH, 0.4, pow(k, 1.4)), 0)
+		global_position = _spot + Vector3(0, lerpf(HIGH, 0.4, pow(k, 1.4)), 0)
 
 	## Who he is coming down on: the marked enemy nearest where he aimed.
 	func _marked():
 		var best = null
 		for e in Game.units:
-			if not is_instance_valid(e) or e.team == u.team or not e.alive or not e.is_champion:
-				continue
-			var until: float = e.drop_marked_until
-			if until <= (0.0 if e.puppet else Game.match_time):
+			if not is_instance_valid(e) or e.team == u.team or not e.is_champion or not _is_marked(e):
 				continue
 			if best == null or Game.flat_dist(e.global_position, aim) < Game.flat_dist(best.global_position, aim):
 				best = e
 		return best
+
+	func _is_marked(e) -> bool:
+		return e != null and is_instance_valid(e) and e.is_inside_tree() and e.alive \
+				and e.drop_marked_until > (0.0 if e.puppet else Game.match_time)
 
 
 ## The pod on its way down: heat shield first, wrapped in fire.

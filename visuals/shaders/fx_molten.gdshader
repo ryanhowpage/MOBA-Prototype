@@ -46,7 +46,7 @@ void vertex() {
 	if (ring > 0.5) {
 		float a = UV.x * 6.2831853;
 		float go = clamp(age / max(roll, 0.01), 0.0, 1.0);
-		float r = mix(r_from, r_to, 1.0 - pow(1.0 - go, 2.2));
+		float r = mix(r_from, r_to, 1.0 - pow(max(1.0 - go, 0.0001), 2.2));
 		vec2 way = vec2(cos(a), sin(a));
 		float lumps = 0.55 + 0.55 * noise(way * 3.2 + age * 1.4) + 0.22 * noise(way * 8.0 - age * 2.5);
 		// Swells up as it is thrown, then sinks into the deck.
@@ -55,13 +55,15 @@ void vertex() {
 		h *= 1.0 - 0.35 * max(way.y, 0.0);
 		crest = sin(UV.y * 3.14159);
 		float over = (UV.y - 0.5) * wide + curl * crest * crest * h;
-		VERTEX = vec3(way.x * (r + over), pow(crest, 0.75) * h - 0.02, way.y * (r + over));
+		VERTEX = vec3(way.x * (r + over), pow(max(crest, 0.0001), 0.75) * h - 0.02, way.y * (r + over));
 	}
 	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 n = cross(dFdx(VERTEX), dFdy(VERTEX));
+	float flat_area = length(n);
+	n = flat_area > 0.0000001 ? n / flat_area : vec3(0.0, 0.0, 1.0);
 	NORMAL = n.z < 0.0 ? -n : n;
 	float t = clamp(age / max(life, 0.01), 0.0, 1.0);
 	vec2 p = where.xz * 2.6 + vec2(where.y * 2.0, -where.y * 1.5);

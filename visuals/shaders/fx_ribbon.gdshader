@@ -38,7 +38,9 @@ void vertex() {
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (strand > 0.5) {
 		vec3 along = normalize(mat3(MODEL_MATRIX) * NORMAL);
-		vec3 side = normalize(cross(along, CAMERA_POSITION_WORLD - at));
+		vec3 side = cross(along, CAMERA_POSITION_WORLD - at);
+		// Seen end on it has no side to turn: it keeps the camera's.
+		side = length(side) > 0.001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
 		at += side * (UV.y * 2.0 - 1.0) * COLOR.r;
 	}
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
@@ -68,13 +70,13 @@ void fragment() {
 		// Rises toward the cutting edge, then stops within a hair. The tail
 		// tears into streaks that follow the swing.
 		float streak = noise(vec2(u * 3.0 - t * 0.6, UV.y * 13.0));
-		body = 0.72 * pow(UV.y, 1.5 + streak) * (1.0 - smoothstep(0.90, 1.0, UV.y));
+		body = 0.72 * pow(max(UV.y, 0.0001), 1.5 + streak) * (1.0 - smoothstep(0.90, 1.0, UV.y));
 	}
 	// The head is the hottest part, and both ends are drawn to a point.
 	body *= 1.0 + 0.5 * exp(-since * 12.0);
 	body *= smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.84, u) * power;
 	body *= smoothstep(0.0, 0.14, age / max(sweep, 0.01) - u);
-	float heat = body - (n - 0.34) * 0.62 * (0.5 + gone) - gone * (0.22 + 0.6 * n) - 0.7 * pow(gone, 5.0) - 0.05;
+	float heat = body - (n - 0.34) * 0.62 * (0.5 + gone) - gone * (0.22 + 0.6 * n) - 0.7 * gone * gone * gone * gone * gone - 0.05;
 	if (heat <= 0.0) {
 		discard;
 	}

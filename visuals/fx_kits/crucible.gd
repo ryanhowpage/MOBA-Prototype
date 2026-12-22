@@ -178,11 +178,12 @@ class Bubbles extends Node3D:
 		if left <= 0.0 or _wait > 0.0:
 			return
 		_wait = 0.38
+		if not is_visible_in_tree():
+			return
 		_n += 1
 		var a := _n * 2.4
 		var at := AbilityFx.spawn_root(global_position + Vector3(cos(a), 0, sin(a)) * r, 1.0)
 		if at == null:
 			return
-		at.visible = is_visible_in_tree()
 		MoltenFx.drops(at, 6, Vector3(0, 0.15, 0), 0.08, 0.7, 4.0, 0.11, 0.9)
 		FlameFx.light(at, METAL, [[Vector3.ZERO, 0.6, 0.85, 0.0]], 0.5)

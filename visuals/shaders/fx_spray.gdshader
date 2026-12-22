@@ -51,7 +51,7 @@ void vertex() {
 	float end = life * (0.75 + 0.25 * seed);
 	p *= smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(end * 0.7, end, age));
 	heat = clamp(1.0 - age / max(cool * (0.7 + 0.6 * seed), 0.01), 0.0, 1.0);
-	spark = pow(abs(sin(turn * 1.3 + seed * 9.0)), 12.0);
+	spark = pow(max(abs(sin(turn * 1.3 + seed * 9.0)), 0.0001), 12.0);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at + p, 1.0)).xyz;
 	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * n);
 }

@@ -7,7 +7,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 float motif(vec2 p, float r, float a, float t) {
 	float core = 1.0 - smoothstep(0.10, 0.20, r);
-	float streak = pow(abs(sin(a*7.0 + 4.0*hash(vec2(floor(a*2.2), 1.0)))), 14.0);
+	float streak = pow(max(abs(sin(a*7.0 + 4.0*hash(vec2(floor(a*2.2), 1.0)))), 0.0001), 14.0);
 	if (pattern == 0) {
 		return core + streak * smoothstep(0.75, 0.3, r) * smoothstep(0.15, 0.3, r);
 	}

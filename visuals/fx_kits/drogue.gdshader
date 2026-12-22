@@ -11,7 +11,7 @@ float motif(vec2 p, float r, float a, float t) {
 		return hub + line(length(p * vec2(1.0, 1.7)) - 0.62, 0.05);
 	}
 	if (pattern == 1) {
-		return hub + step(0.22, r) * line(p.x, 0.10 * (0.8 - r)) + line(abs(p.x) - 0.3*p.y - 0.42, 0.05) * step(r, 0.7);
+		return hub + step(0.22, r) * line(p.x, max(0.10 * (0.8 - r), 0.002)) * step(r, 0.78) + line(abs(p.x) - 0.3*p.y - 0.42, 0.05) * step(r, 0.7);
 	}
 	if (pattern == 2) {
 		// A dish that lost its signal.
