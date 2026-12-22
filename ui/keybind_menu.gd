@@ -171,6 +171,7 @@ func _make_row(action: String) -> HBoxContainer:
 	var reset := Button.new()
 	reset.text = "↺"
 	reset.custom_minimum_size = Vector2(32, 30)
+	reset.theme_type_variation = DarkRelay.ICON_BUTTON
 	reset.tooltip_text = "Back to the default key"
 	reset.pressed.connect(func() -> void:
 		_cancel_capture()
