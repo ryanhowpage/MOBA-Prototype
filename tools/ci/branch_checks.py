@@ -25,6 +25,7 @@ MODELS = [
 	"sculpted_body_smoke", "blended_body_smoke", "voyager_colors_smoke",
 	"voyager_anims_smoke", "voyager_motion_smoke", "voyager_moments_smoke",
 	"voyager_cast_overlap_smoke", "light_voyagers_smoke", "portraits_smoke",
+	"voyager_skins_smoke",
 ]
 ALL_SHARDS = 6
 MAX_DESCRIPTION = 140  # GitHub's limit for a commit status

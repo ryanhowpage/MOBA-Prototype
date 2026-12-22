@@ -78,7 +78,8 @@
 			"Systems: In fullscreen matches, the mouse no longer slips onto a second monitor when you pan the camera at the screen edge. Alt+Tab still frees it.",
 			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked.",
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
-			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next."
+			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next.",
+			"Systems: Every Voyager has a first skin: new colors and finish on the same model. You can't pick skins yet. That comes with the skin picker."
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage. New animations: the scrap disk and chains swing with every step, overhead blows land with full weight, and the scrap tumbles apart on death.",
