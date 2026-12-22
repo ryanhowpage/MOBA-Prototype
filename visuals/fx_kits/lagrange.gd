@@ -140,7 +140,8 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	var from: Vector3 = u.global_position
 	var to := Vector3(ev.get("px", from.x) - from.x, 0, ev.get("pz", from.z) - from.z)
 	var far := clampf(to.length(), 1.0, float(ev.get("rng", 7.0)))
-	var dest := Vector3(from.x, 0, from.z) + AbilityFx.aim_dir(ev, u) * far
+	var dest := AbilityFx.cast_landing(ev, Vector3(from.x, 0, from.z) + AbilityFx.aim_dir(ev, u) * far)
+	far = Game.flat_dist(from, dest)
 	if not Game.viewer_sees_landing(u.team, dest):
 		return
 	var spot := AbilityFx.spawn_root(dest, 1.0)

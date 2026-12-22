@@ -50,7 +50,10 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			AbilityFx.spawn_into_world(burn, u.global_position)
 		"aphelion":
 			# The slingshot: one flare throws her out and falls where she lands.
-			var way := AbilityFx.aim_dir(ev, u) * float(ev.get("rng", 5.0))
+			var aim := AbilityFx.aim_dir(ev, u) * float(ev.get("rng", 5.0))
+			var way := AbilityFx.cast_landing(ev, root.global_position + aim) - root.global_position
+			if way.length_squared() < 0.0001:
+				return
 			var side := way.normalized().cross(Vector3.UP) * 0.5
 			RibbonFx.strands(root, FLARE, [RibbonFx.arch(side, way + side * 0.4, 2.1, 0.5), RibbonFx.arch(-side, way - side * 0.4, 1.4, -0.4)],
 					0.8, 0.24, 0.12, 0.45)

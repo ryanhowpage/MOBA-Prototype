@@ -1086,7 +1086,7 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			if air <= 0.01 or air > 1.5:
 				air = BivouacFx.E_AIR
 			var land_r: float = a.radius if a != null and float(a.radius) > 0.0 else BivouacFx.E_LAND
-			BivouacFx.bounce(u, Vector3(origin.x, 0.0, origin.z) + to, rec, air, land_r, a)
+			BivouacFx.bounce(u, cast_landing(ev, Vector3(origin.x, 0.0, origin.z) + to), rec, air, land_r, a)
 		"bivouac:R":
 			BivouacFx.ripcord(u, rec)
 			var r := _ability_radius(u, "R", BivouacFx.R_RADIUS)
@@ -1500,7 +1500,7 @@ static func summit_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 		"summit:W":
 			summit_axe_glint(u, rec, dl if dl > 0.0 else 0.25)
 		"summit:E":
-			summit_bound_takeoff(u, dest, rec, 0.4)
+			summit_bound_takeoff(u, cast_landing(ev, dest), rec, float(ev.get("dur", 0.4)))
 		"summit:R":
 			summit_peak_rise(u, rec, dl if dl > 0.0 else 1.5)
 
@@ -2997,13 +2997,19 @@ static func dash_over(u, t: float, seen: bool) -> bool:
 	return u.get("dashing") != true and (seen or t > 0.3)
 
 
+## New casts include the clear endpoint, which may be beyond nominal range.
+## Keep the local estimate for older events and isolated effect stages.
+static func cast_landing(ev: Dictionary, fallback: Vector3) -> Vector3:
+	return Vector3(ev.land_x, 0.0, ev.land_z) if ev.has("land_x") and ev.has("land_z") else fallback
+
+
 ## Where a blink lands, on the deck. Cast from where the event says: online, a
 ## caster stepping out of the fog already stands at the landing spot. `origin`
 ## is for events without a place.
 static func blink_dest(ev: Dictionary, origin: Vector3) -> Vector3:
 	origin = Vector3(float(ev.get("x", origin.x)), 0.0, float(ev.get("z", origin.z)))
 	var to := Vector3(ev.get("px", origin.x) - origin.x, 0.0, ev.get("pz", origin.z) - origin.z)
-	return Vector3(origin.x, 0.0, origin.z) + to.limit_length(ev.get("rng", to.length()))
+	return cast_landing(ev, origin + to.limit_length(ev.get("rng", to.length())))
 
 
 static func aim_dir(ev: Dictionary, u) -> Vector3:

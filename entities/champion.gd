@@ -3183,10 +3183,7 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 	note_dash()
 	_dash_from = global_position
 	dashing = true
-	# Sharkbite's dashes go over walls (shark_rules.dash_walls).
-	if not Construct.barriers.is_empty() and not (shark != null and shark.dashes_over_walls(self)):
-		dest = Construct.clip_dash(team, global_position, dest)
-	_dash_target = Game.clamp_near(global_position, dest)
+	_dash_target = AbilityRunner.dash_landing(self, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
 	attack_target = null
@@ -3199,7 +3196,7 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null) -> void:
 	_jump_ability = ability
 	note_dash()
-	jump_dest = Game.clamp_near(global_position, dest)
+	jump_dest = Game.push_out_of_rocks(Game.clamp_near(global_position, dest), radius, global_position)
 	jump_time = maxf(seconds, 0.05)
 	enter_stasis(jump_time)
 	attack_target = null
@@ -3221,7 +3218,6 @@ func _tick_long_jump(delta: float) -> void:
 	if jump_time > 0.0:
 		return
 	var from := global_position
-	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
 	# A long jump comes down from the air: it lands past a Blast Wall at any
 	# range (only short blinks stop at one).
 	land_long_jump_at(jump_dest)
@@ -3392,6 +3388,7 @@ func _tick_dash(delta: float) -> void:
 		global_position = _dash_target
 		if _leap_left > 0.00001:
 			return
+		# Contact or a moving target can replace the clear endpoint mid-dash.
 		global_position = Game.push_out_of_rocks(_dash_target, radius, _dash_from)
 		if _dash_heal != null:
 			_heal_on_dash_path(before)

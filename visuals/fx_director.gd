@@ -382,21 +382,50 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# Homing Beacon tags the ally nearest the cursor (or Capcom): aim the
 		# lock-on effect at them, not at the empty ground under the cursor.
 		p = AbilityRunner.ally_target(caster, p, a.cast_range, false, false).global_position
-	if kind == "cast" and a is AbilityData and a.leap_seconds > 0.0 and p is Vector3:
-		var start: Vector3 = unit.global_position
-		var land: Vector3 = start + (p - start).limit_length(a.cast_range)
-		if not Construct.barriers.is_empty():
-			land = Construct.clip_dash(unit.team, start, land)
-		p = Game.clamp_near(start, land)
-		ev["tm"] = unit.team
-		ev["dur"] = a.leap_seconds
-		ev["r"] = a.radius
+	if kind == "cast" and a is AbilityData and p is Vector3 and caster is Champion:
+		var land := _cast_landing(caster, a, p)
+		if land.is_finite():
+			ev["land_x"] = land.x
+			ev["land_z"] = land.z
+			if a.leap_seconds > 0.0:
+				# The server filters and sends marker-only leaps by px/pz.
+				p = land
+				ev["tm"] = unit.team
+				ev["dur"] = a.leap_seconds
+				ev["r"] = a.radius
 	# Peak Drop's cast describes its takeoff. Its separately filtered zone
 	# carries the landing coordinates to viewers who can see them.
 	if p is Vector3 and not (kind == "cast" and ev.get("st") == "summit:R"):
 		ev["px"] = p.x
 		ev["pz"] = p.z
 	return ev
+
+
+## Casts precede movement. Resolve on the simulation side, where walls,
+## targets and talents are known. Keep aim separate for directional hits.
+static func _cast_landing(c: Champion, a: AbilityData, point: Vector3) -> Vector3:
+	if a.leap_seconds > 0.0:
+		return AbilityRunner.dash_landing(c, AbilityRunner.engage_destination(c, a, point, true))
+	match a.kind:
+		"deep_dive":
+			return SharkbiteKit.destination(c, point, a.cast_range)
+		"chomp":
+			var end := c.global_position + AbilityRunner.cast_direction(c, point) * a.cast_range
+			return AbilityRunner.dash_landing(c, SharkbiteKit.destination(c, end, a.cast_range))
+		"mooring_line":
+			var stop := OrbitKit.mooring_stop(c, a, point, AbilityRunner.cast_direction(c, point))
+			return AbilityRunner.dash_landing(c, stop[0])
+		"dash":
+			if a.display_name == "Aphelion":
+				return AbilityRunner.dash_landing(c, AbilityRunner.forward_dash(c, a, point))
+		"blink":
+			if not a.backward and not a is SpellData:
+				var dest := AbilityRunner.blink_destination(c, a, point)
+				if c.alive and not Construct.barriers.is_empty() and Game.flat_dist(c.global_position, dest) <= 12.0:
+					dest = Construct.clip_blink(c.global_position, dest)
+					dest = Game.push_out_of_rocks(dest, c.radius, c.global_position)
+				return dest
+	return Vector3.INF
 
 
 ## Match the server's visibility rules for local games and team-fog spectators.

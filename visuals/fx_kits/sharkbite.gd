@@ -193,10 +193,16 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			# The mouth shuts where the lunge ends.
 			dash(u, rec)
 			var reach := float(ev.get("rng", 3.0))
-			var at := AbilityFx.spawn_root(here + way * (reach + 1.1), 1.3)
+			var origin := Vector3(ev.get("x", here.x), 0, ev.get("z", here.z))
+			var aim := Vector3(ev.get("px", origin.x), 0, ev.get("pz", origin.z)) - origin
+			if aim.length() >= 0.01:
+				way = aim.normalized()
+			var land := AbilityFx.cast_landing(ev, origin + way * reach)
+			reach = Game.flat_dist(origin, land)
+			var at := AbilityFx.spawn_root(land + way * 1.1, 1.3)
 			if at != null and Game.viewer_sees_landing(u.team, at.global_position):
 				var f := PilotFx.aimed(at, way)
-				_jaws(f, float(ev.get("ar", 2.0)) * 0.6, 1.9, 0.5, reach / 16.0 - 0.06)
+				_jaws(f, float(ev.get("ar", 2.0)) * 0.6, 1.9, 0.5, maxf(0.0, reach / 16.0 - 0.06))
 				_splash(at, 0.8, 0.9, 3.0, 1.0, 0.8, 12, reach / 16.0 + 0.08)
 		"thrash":
 			var r := float(ev.get("ar", 2.5))
@@ -210,10 +216,11 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			_circle(root, r * 0.6, 1.0, 3, 0.6, 11.0)
 		"deep_dive":
 			var to := Vector3(float(ev.get("px", here.x)) - here.x, 0, float(ev.get("pz", here.z)) - here.z).limit_length(float(ev.get("rng", 5.0)))
-			if not Game.viewer_sees_landing(u.team, here + to):
+			var land := AbilityFx.cast_landing(ev, here + to)
+			if not Game.viewer_sees_landing(u.team, land):
 				return
 			var wait := float(ev.get("dl", 0.5))
-			var at := AbilityFx.spawn_root(here + to, wait + 1.4)
+			var at := AbilityFx.spawn_root(land, wait + 1.4)
 			if at == null:
 				return
 			PilotFx.mortal(at, u, wait)

@@ -317,7 +317,7 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 	var from: Vector3 = u.global_position
 	var rng: float = float(ev.get("rng", 5.0))
 	var to := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
-	var dest := Vector3(from.x, 0.0, from.z) + to.limit_length(rng)
+	var dest := AbilityFx.cast_landing(ev, Vector3(from.x, 0.0, from.z) + to.limit_length(rng))
 	var sc := AbilityFx._scale(u)
 	var a := AbilityFx.spawn_root(Vector3(from.x, 0.0, from.z), 1.1)
 	if a != null:
