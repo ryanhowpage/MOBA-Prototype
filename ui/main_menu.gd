@@ -68,6 +68,10 @@ const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 const LOGO_FADE := 1.4
 ## Height of the logo on the menu, in pixels at the base 1600 x 900 window.
 const LOGO_HEIGHT := 208.0
+## The smallest the logo gets, in short windows and at large UI scales.
+const LOGO_MIN_HEIGHT := 112.0
+## Height the Online page needs around the logo and its list of matches.
+const JOIN_REST := 268.0
 
 ## A glint of light that crosses the logo every few seconds. Shader only, so
 ## the label itself never moves or resizes.
@@ -235,15 +239,11 @@ func _build() -> void:
 	_art.set("column", col)
 	_column = col
 
-	# The logo (RelayLogo), drawn from SVG at twice its size so it stays
-	# sharp on big windows.
+	# The logo (RelayLogo). _fit_logo sizes and draws it.
 	var title := TextureRect.new()
 	title.name = "Logo"
-	title.texture = RelayLogo.logo_texture(LOGO_HEIGHT * 2.0)
 	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var logo_size := RelayLogo.logo_size()
-	title.custom_minimum_size = Vector2(LOGO_HEIGHT * logo_size.x / logo_size.y, LOGO_HEIGHT)
 	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glint := ShaderMaterial.new()
@@ -253,6 +253,8 @@ func _build() -> void:
 	title.material = glint
 	_title = title
 	title.resized.connect(_on_title_resized)
+	_fit_logo()
+	get_viewport().size_changed.connect(_fit_logo)
 	col.add_child(title)
 	_space.ring_from = title
 	get_window().title = GAME_TITLE
@@ -532,9 +534,29 @@ func _fit_join_panel() -> void:
 
 
 ## The most the Online panel's list can take: as tall as the window allows
-## (logo, footer and status take the rest), between 300 and 620 pixels.
+## (logo, footer and status take the rest), between JOIN_MIN_H and 620 pixels.
 func _join_list_height() -> float:
-	return clampf(get_viewport().get_visible_rect().size.y - 380.0, 300.0, 620.0)
+	var room := get_viewport().get_visible_rect().size.y - JOIN_REST - _logo_height()
+	return clampf(room, JOIN_MIN_H, 620.0)
+
+
+## The logo's height for this window: full size when there is room, smaller in
+## a short view (a small window or a large UI scale) so the buttons under it
+## stay on screen.
+func _logo_height() -> float:
+	var room := get_viewport().get_visible_rect().size.y - JOIN_REST - JOIN_MIN_H
+	return clampf(room, LOGO_MIN_HEIGHT, LOGO_HEIGHT)
+
+
+## Sizes the logo for the window and redraws it from SVG at twice that size,
+## so it stays sharp on big windows.
+func _fit_logo() -> void:
+	var height := roundf(_logo_height())
+	if is_equal_approx(_title.custom_minimum_size.y, height):
+		return
+	var ratio := RelayLogo.logo_size()
+	_title.custom_minimum_size = Vector2(height * ratio.x / ratio.y, height)
+	_title.texture = RelayLogo.logo_texture(height * 2.0)
 
 
 ## A soft dark falloff from the left edge, behind the logo and the menu

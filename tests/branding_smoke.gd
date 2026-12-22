@@ -68,7 +68,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(menu._title is TextureRect and menu._title.texture != null, "the menu shows the logo")
-	_check(menu._title.size.y >= MainMenu.LOGO_HEIGHT - 1.0, "the logo is full height (%.0f)" % menu._title.size.y)
+	await _check_logo_fits(menu)
 	var old_text := false
 	for c in menu._menu_center.find_children("*", "Label", true, false):
 		if (c as Label).text.begins_with("Ryan's Relay"):
@@ -84,6 +84,27 @@ func _run() -> void:
 	await get_tree().create_timer(1.6).timeout
 	await _shot("menu_logo.png")
 	_finish()
+
+
+## The logo shrinks in short views, so the menu's last row stays on screen.
+func _check_logo_fits(menu: MainMenu) -> void:
+	var win := get_window()
+	var size := win.size
+	var factor := win.content_scale_factor
+	for view: Array in [[Vector2i(1600, 900), 1.0], [Vector2i(1280, 720), 1.0], [Vector2i(1600, 900), 1.5]]:
+		win.size = view[0]
+		win.content_scale_factor = view[1]
+		for i in 4:
+			await get_tree().process_frame
+		if view[0] == Vector2i(1600, 900) and view[1] == 1.0:
+			_check(menu._title.size.y >= MainMenu.LOGO_HEIGHT - 1.0, "the logo is full height (%.0f)" % menu._title.size.y)
+		var bottom := menu._column.get_global_rect().end.y
+		var room := get_viewport().get_visible_rect().size.y
+		_check(bottom <= room, "the menu fits %s at %d%% (%.0f of %.0f)" % [view[0], view[1] * 100, bottom, room])
+	win.size = size
+	win.content_scale_factor = factor
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _shot(file: String) -> void:
