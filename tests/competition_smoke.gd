@@ -422,6 +422,15 @@ func _test_delayed_results() -> void:
 	_check(server._results_wait(10.0) >= 65.0, "Delayed viewers receive the result before the lobby")
 	server._referees[42] = true
 	_check(server._results_wait(10.0) == 10.0, "Referees watch live")
+	_check(not server._is_delayed(42) and not server._is_delayed(7), "Only delayed viewers get a shorter countdown")
+	server._referees.clear()
+	server.draft_rules = DraftRules.new()
+	server.is_server = true
+	server.phase = DedicatedServer.PHASE_RESULTS
+	server._restart_left = server._results_wait(server.draft_rules.results_time)
+	server._spectators.clear()
+	server._server_tick(0.1)
+	_check(server._restart_left <= server.draft_rules.results_time, "The countdown shortens when delayed viewers leave")
 	server.free()
 
 
@@ -437,6 +446,16 @@ func _test_drain_returns() -> void:
 	server._peers[3] = {"team": -1, "seat": -1}
 	server._take_seat(3, 1, 0)
 	_check(server._return_seats.is_empty(), "Reusing a seat cancels its old return")
+	server._seats = [[0, 0], [0]]
+	server._remember_departure({"team": 0, "seat": 0, "asked": "Ana", "name": "Ana"}, false)
+	server._remember_departure({"team": 0, "seat": 1, "asked": "Ana", "name": "Ana 2"}, false)
+	_check(server._return_seat("guest:ana") == [0, 0], "The first of two same-named guests gets a seat")
+	server._forget_return_seat([0, 0])
+	_check(server._return_seat("guest:ana") == [0, 1], "A guest whose name got a number can return")
+	server._forget_return_seat([0, 1])
+	_check(server._return_seat("guest:ana").is_empty(), "A returned player leaves no seat for a stranger")
+	server._remember_departure({"team": 0, "seat": 1, "asked": "", "name": "Player 4"}, false)
+	_check(server._return_seat(DedicatedServer._return_key("", "")) == [0, 1], "A guest with no name can return")
 	server.free()
 
 

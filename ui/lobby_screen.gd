@@ -1168,7 +1168,7 @@ func _refresh() -> void:
 	_start_btn.disabled = watch_bots and bool(l.get("watch_bots", false))
 	_start_btn.tooltip_text = ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
 		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
-	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and l.get("referee", false)
+	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and _is_leader()
 	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	var sel: Dictionary = l.get("selection", {})

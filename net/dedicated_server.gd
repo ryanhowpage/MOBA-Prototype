@@ -1189,7 +1189,8 @@ func _server_tick(delta: float) -> void:
 			_selection_process(delta)
 			return
 		PHASE_RESULTS:
-			_restart_left -= delta
+			# Shorter again once no delayed viewer is left to wait for.
+			_restart_left = minf(_restart_left - delta, _results_wait(draft_rules.results_time))
 			if _restart_left < 0.0:
 				_back_to_lobby()
 				return
@@ -1331,8 +1332,8 @@ func rpc_pause(on: bool) -> void:
 		return
 	d.tokens -= 1.0
 	var admin := _referees.has(peer_id)
-	if phase == PHASE_DRAFT and not on and admin and draft != null and draft.resume_pick():
-		_notice_everyone("The referee resumed the draft.", DarkRelay.UI_LINE)
+	if phase == PHASE_DRAFT and not on and _is_admin(peer_id) and draft != null and draft.resume_pick():
+		_notice_everyone("The %s resumed the draft." % ("referee" if admin else "lobby leader"), DarkRelay.UI_LINE)
 		return
 	var team: int = int(d.get("team", -1)) if _peers.has(peer_id) else -1
 	if not admin and team < 0:
@@ -1657,18 +1658,27 @@ static func _return_key(account: String, nm: String) -> String:
 func _remember_departure(p: Dictionary, watching: bool) -> void:
 	if _account_replacement or phase not in [PHASE_DRAFT, PHASE_MATCH, PHASE_RESULTS]:
 		return
-	var key := _return_key(p.get("account", ""), p.name)
+	# The name they connect with, not the one made unique for the match.
+	var key := _return_key(p.get("account", ""), p.get("asked", p.name))
 	if watching:
-		_return_watchers[key] = true
+		_return_watchers[key] = int(_return_watchers.get(key, 0)) + 1
 	else:
-		_return_seats[key] = [p.team, p.seat]
+		_return_seats.get_or_add(key, []).append([p.team, p.seat])
 
 
 func _return_seat(key: String) -> Array:
-	var seat: Array = _return_seats.get(key, [])
-	if not seat.is_empty() and _seats[seat[0]][seat[1]] == 0:
-		return seat
+	for seat in _return_seats.get(key, []):
+		if _seats[seat[0]][seat[1]] == 0:
+			return seat
 	return []
+
+
+## A seat that is taken, or whose player is back, admits nobody else.
+func _forget_return_seat(seat: Array) -> void:
+	for key in _return_seats.keys():
+		_return_seats[key].erase(seat)
+		if _return_seats[key].is_empty():
+			_return_seats.erase(key)
 
 
 func _refuse_during_drain(peer_id: int, returning: bool) -> bool:
@@ -1909,8 +1919,7 @@ func _free_seat_for_newcomer() -> Array:
 func _take_seat(peer_id: int, team: int, seat: int) -> void:
 	var p: Dictionary = _peers[peer_id]
 	_free_seat(p.team, p.seat, peer_id)
-	if not _return_seats.is_empty():
-		_return_seats.erase(_return_seats.find_key([team, seat]))
+	_forget_return_seat([team, seat])
 	_seats[team][seat] = peer_id
 	p.team = team
 	p.seat = seat
@@ -3866,7 +3875,7 @@ func _on_match_ended(team: int) -> void:
 	if not is_server or phase != PHASE_MATCH:
 		return
 	print("DedicatedServer: %s team wins; back to the lobby in %d s"
-		% [Game.team_name(team), int(draft_rules.results_time)])
+		% [Game.team_name(team), int(_results_wait(draft_rules.results_time))])
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
@@ -3874,10 +3883,15 @@ func _on_match_ended(team: int) -> void:
 	if _decisions != null:
 		_decisions.close(team)
 	_last_result = [team, rows, duration]
+	var wait := _results_wait(draft_rules.results_time)
 	for id in _peers:
-		_match_over.rpc_id(id, team, rows, draft_rules.results_time, duration)
+		_match_over.rpc_id(id, team, rows, wait, duration)
 	for id in _watchers():
-		_send(id, &"_match_over", [team, rows, draft_rules.results_time, duration])
+		# A delayed viewer gets this that much later, with that much less left.
+		var left := wait - spectator_delay if _is_delayed(id) else wait
+		if id == RECORDER_ID:
+			left = draft_rules.results_time
+		_send(id, &"_match_over", [team, rows, left, duration])
 	phase = PHASE_RESULTS
 	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
@@ -3909,13 +3923,17 @@ func _on_match_ended(team: int) -> void:
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
 	_broadcast_lobby()
-	_restart_left = _results_wait(draft_rules.results_time)
+	_restart_left = wait
+
+
+func _is_delayed(peer_id: int) -> bool:
+	return spectator_delay > 0.0 and _spectators.has(peer_id) and not _referees.has(peer_id)
 
 
 func _results_wait(normal: float) -> float:
 	# Allow delayed viewers to see the final play and read the result.
 	for id in _spectators:
-		if not _referees.has(id) and spectator_delay > 0.0:
+		if _is_delayed(id):
 			return maxf(normal, spectator_delay + minf(normal, 5.0))
 	return normal
 
@@ -4181,7 +4199,10 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 		_reject.rpc_id(peer_id, "The match is full.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
+	if not returning.is_empty():
+		_forget_return_seat(returning)
 	_replace_account(identity)
+	var asked := player_name
 	if rejoining:
 		player_name = identity.get("name", _held_labels.get(held_name, held_name))
 		_held_labels.erase(held_name)
@@ -4189,7 +4210,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	_players_joined += 1
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
 		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
-		"joined_at": Time.get_ticks_msec()}
+		"asked": asked, "joined_at": Time.get_ticks_msec()}
 	_peers[peer_id].merge(identity, true)
 	if rejoining:
 		_notice_everyone(str(_peers[peer_id].name) + " reconnected", DarkRelay.UI_LINE)
@@ -4244,8 +4265,12 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	_replace_account(identity)
 	_players_joined += 1
 	var nm := _unique_name(player_name, "Spectator %d" % _players_joined)
-	_return_watchers.erase(key)
+	if _return_watchers.has(key):
+		_return_watchers[key] -= 1
+		if _return_watchers[key] <= 0:
+			_return_watchers.erase(key)
 	_spectators[peer_id] = _new_spectator(nm, Time.get_ticks_msec())
+	_spectators[peer_id]["asked"] = player_name
 	_spectators[peer_id].merge(identity, true)
 	print("DedicatedServer: peer %d (%s) spectates (%s)" % [peer_id, nm, phase])
 	var joining_match := (phase == PHASE_MATCH or phase == PHASE_RESULTS) and world != null
@@ -4394,7 +4419,7 @@ func _spectator_to_player(peer_id: int, seat: Array) -> void:
 	_spectators.erase(peer_id)
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
 		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": sp.tokens,
-		"joined_at": Time.get_ticks_msec()}
+		"asked": sp.get("asked", sp.name), "joined_at": Time.get_ticks_msec()}
 	if sp.has("account"):
 		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued})
 	_take_seat(peer_id, seat[0], seat[1])
@@ -4533,6 +4558,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_free_seat(p.team, p.seat, peer_id)
 		_spectators[peer_id] = _new_spectator(p.name, p.joined_at)
 		_spectators[peer_id].tokens = p.tokens
+		_spectators[peer_id]["asked"] = p.get("asked", p.name)
 		if p.has("account"):
 			_spectators[peer_id].merge({"account": p.account, "issued": p.issued})
 		if peer_id == _leader:
