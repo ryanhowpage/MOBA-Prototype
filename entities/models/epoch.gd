@@ -250,13 +250,15 @@ func _pose(delta: float) -> void:
 
 	# Check the watch during the pendulum flourish, then resume tapping.
 	var still := idle_weight()
-	var look := flourish() if time > 0.0 else 0.0
+	var look := ease01(flourish()) if time > 0.0 else 0.0
 	_arm(arm_l, Vector3(-1.86, 0.12, 0.22), look)
 	head.rotation.x = 0.28 * look
 	head.rotation.y = 0.46 * look
 	torso.rotation.y += 0.18 * look
 	var tap := still * (1.0 - look) * 0.6
-	_arm(arm_r, Vector3(-0.85 - 0.12 * pulse, 0, 0.55), tap)
+	# Lead the beat with the hand so contact still coincides with the core flash.
+	var touch := ease01((beat - 0.9) / 0.1) if beat > 0.9 else 1.0 - ease01(beat / 0.3)
+	_arm(arm_r, Vector3(-0.85 - 0.12 * touch, 0, 0.55), tap)
 
 	# Core: one pulse a second, brighter on a cast.
 	_caesium.emission_energy_multiplier = 2.4 + pulse * 2.6 + cast_pulse * 2.0

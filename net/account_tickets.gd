@@ -8,6 +8,8 @@ var used := {}
 var audiences: PackedStringArray
 var port: int
 var require_dev := false
+## "main" or "dev": whose progress counts on this server.
+var channel := "main"
 
 
 func add_keys(document: Dictionary) -> void:
@@ -92,4 +94,22 @@ func verify(ticket: String, now: int) -> Dictionary:
 	if used.has(claims.jti):
 		return invalid
 	used[claims.jti] = expires + 60
-	return {"account": claims.sub, "name": claims.name, "issued": issued}
+	return {"account": claims.sub, "name": claims.name, "issued": issued, "progress": _progress(claims)}
+
+
+## The player's level, unlocked Voyagers and badge (tools/accounts/progression.go).
+## Empty when the ticket carries none, or was made for the other channel.
+func _progress(claims: Dictionary) -> Dictionary:
+	if not claims.get("ch") is String or claims.ch != channel:
+		return {}
+	var owned := {}
+	if claims.get("voy") is Array:
+		for id in claims.voy:
+			if id is String:
+				owned[id] = true
+	var note = claims.get("badge_note", "")
+	# Level 0: this account shows none.
+	return {"level": int(claims.lvl) if _integer(claims.get("lvl")) else 0,
+		"everything": is_same(claims.get("all"), true), "owned": owned,
+		"badge": claims.badge if claims.get("badge") is String else "",
+		"note": note.left(20) if note is String else ""}

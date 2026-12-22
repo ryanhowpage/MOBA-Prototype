@@ -105,7 +105,7 @@ func _pose(_delta: float) -> void:
 	_filter_mat.emission_energy_multiplier = 1.8 + windup_blend * 2.0 + cast_pulse * 4.0
 	_plant_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
 	_dome.rotation = Vector3.ZERO
-	var f := flourish()
+	var f := ease01(flourish())
 	var wind := ease01(windup_blend) * (1.0 - ease01(attack_kick * 3.0))
 	var hit := ease01(attack_kick / 0.78)
 	var follow := sin(PI * attack_kick) * hit
