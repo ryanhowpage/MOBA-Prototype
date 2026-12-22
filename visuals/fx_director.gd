@@ -468,7 +468,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
-			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col)
+			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col, ev.e)
 		"attack":
 			# Online: a minion, monster or tower puppet strikes when the server
 			# says it fired (offline its _release_attack already did).

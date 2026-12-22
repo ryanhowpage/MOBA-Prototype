@@ -11,6 +11,8 @@ extends Node3D
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
 ## again= presses the key a second time after that many seconds.
+## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## ally= picks who stands with them (a bond's own effect can cover theirs).
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
@@ -19,6 +21,8 @@ const TARGET := Vector3(2.2, 0, 0)
 var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
+var _ally := "rivet"
+var _gap := 4.4
 var _cols := 6
 var _last := 0.0
 var _again := 0.0
@@ -41,6 +45,10 @@ func _ready() -> void:
 			_last = a.substr(5).to_float()
 		elif a.begins_with("again="):
 			_again = a.substr(6).to_float()
+		elif a.begins_with("ally="):
+			_ally = a.substr(5)
+		elif a.begins_with("gap="):
+			_gap = a.substr(4).to_float()
 		elif a == "view=enemy":
 			_enemy_view = true
 		elif a == "frames=on":
@@ -107,8 +115,8 @@ func _film(id: String) -> void:
 	for row_key in _keys:
 		var key := row_key
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
-		var ally := _voyager("rivet" if id != "rivet" else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
-		var enemy := _voyager("bloom", Game.TEAM_RED, TARGET)
+		var ally := _voyager(_ally if id != _ally else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
+		var enemy := _voyager("bloom", Game.TEAM_RED, Vector3(_gap - 2.2, 0, 0))
 		Game.player = p
 		AbilityFx.viewer_team = enemy.team if _enemy_view else p.team
 		while p.level < 18:
@@ -163,7 +171,7 @@ func _film(id: String) -> void:
 			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
-			life = a.delay + (a.flight_time if a.kind in ["transfer_orbit", "drop"] else 0.0) \
+			life = a.charge_time + a.delay + (a.flight_time if a.kind in ["transfer_orbit", "drop"] else 0.0) \
 					+ (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield", "flare_aura", "orbit_lock"] else 1.1)
 		if _last > 0.0:
 			life = _last

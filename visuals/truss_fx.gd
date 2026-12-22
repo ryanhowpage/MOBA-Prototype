@@ -146,17 +146,12 @@ static func bolt(turret, target, to: Vector3) -> void:
 	AbilityFx.flash(root, Vector3.ZERO, ARC, 0.6, 0.12)
 	AbilityFx.particles(root, {"tex": "spark", "col": AMBER, "amount": 10, "life": 0.22, "speed": 5.0,
 		"dir": dir + Vector3(0, 0.15, 0), "spread": 30.0, "size": 0.05, "once": true, "damping": 8.0})
-	# The faint arc it rides: two kinked strands that flicker out quickly.
-	var side := dir.cross(Vector3.UP)
-	for strand in 2:
-		var last := muzzle
-		for i in range(1, 4):
-			var k := float(i) / 3.0
-			var p := muzzle.lerp(hit, k)
-			if i < 3:
-				p += side * randf_range(-0.22, 0.22) + Vector3(0, randf_range(-0.12, 0.16), 0)
-			AbilityFx.beam(last, p, ARC if strand == 0 else AMBER, 0.12, 0.022 if strand == 0 else 0.014)
-			last = p
+	# The arc it rides: two strands of lightning that flicker out quickly.
+	var lane := hit - muzzle
+	if lane.length() > 0.1:
+		var turned := Transform3D(Basis(Quaternion(Vector3.UP, lane.normalized())) * Basis.from_scale(Vector3(1, lane.length(), 1)), Vector3.ZERO)
+		StrandFx.up(root, StrandFx.line(), StrandFx.tint(ARC), [[turned, 0.0, 0.20], [turned, 0.04, 0.12]], travel + 0.12,
+			{"wriggle": 0.12, "wriggle_size": 9.0, "draw_time": travel})
 	# The packet: a hot core, a spinning frame and two world-space trails.
 	var pk := Node3D.new()
 	root.add_child(pk)
@@ -194,27 +189,49 @@ static func bolt(turret, target, to: Vector3) -> void:
 	tw.tween_callback(land)
 
 
-## Where a bolt lands: a bright flash, a burst of green and amber sparks
-## a spinning frame, and a small green shock ring on the ground under it.
+## Where a bolt lands: a bright flash, lightning crawling over whatever it
+## hit, and hot metal thrown back the way it came.
 static func _bolt_hit(at: Vector3, dir: Vector3) -> void:
-	var root := AbilityFx.spawn_root(at, 0.6)
+	var root := AbilityFx.spawn_root(at, 0.7)
 	if root == null:
 		return
 	AbilityFx.flash(root, Vector3.ZERO, BOLT_CORE, 1.1, 0.16)
 	AbilityFx.flash(root, Vector3.ZERO, ARC, 1.7, 0.24)
-	AbilityFx.particles(root, {"tex": "spark", "col": ARC, "amount": 22, "life": 0.32, "speed": 4.5,
-		"dir": -dir + Vector3(0, 0.4, 0), "spread": 75.0, "size": 0.05, "once": true, "damping": 6.0})
-	AbilityFx.particles(root, {"tex": "spark", "col": AMBER, "amount": 12, "life": 0.4, "speed": 3.2,
-		"spread": 180.0, "size": 0.06, "once": true, "gravity": Vector3(0, -8, 0)})
-	AbilityFx.particles(root, {"tex": "frame", "col": ARC, "amount": 1, "life": 0.22, "speed": 0.0,
-		"size": 1.3, "grow_out": true, "once": true, "spin": true})
-	AbilityFx.shock_ring(root, Vector3(0, -at.y, 0), ARC, 0.9, 0.3, 0.12)
+	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(ARC), [[Transform3D(Basis(Vector3.RIGHT, 0.5) * Basis.from_scale(Vector3.ONE * 0.7)), 0.0, 0.2],
+		[Transform3D(Basis(Vector3.BACK, 1.0) * Basis.from_scale(Vector3.ONE * 0.6)), 0.03, 0.16]], 0.3, {"wriggle": 0.2, "wriggle_size": 3.5, "spin": 9.0})
+	TossFx.fling(root, TossFx.shard(), AMBER.darkened(0.5), AMBER, 8, Vector3.ZERO, {"out": 3.0, "up": 2.6, "size": 0.11, "life": 0.5, "heat": 1.8, "aim": -dir})
 
 
-## A flat shock ring (turret pulse, mine blast, Keystone landing).
-static func shock(pos: Vector3, r: float, col := ARC) -> void:
+## What a construct does all at once, `r` wide. `cue` is the event: the
+## turret's pulse, the mine's blast or the Keystone landing.
+static func shock(pos: Vector3, r: float, col := ARC, cue := "") -> void:
 	if not AbilityFx.enabled():
 		return
-	var root := AbilityFx.spawn_root(pos, 0.5)
-	if root != null:
-		AbilityFx.nova(root, Vector3(0, 0.15, 0), col, r)
+	var root := AbilityFx.spawn_root(pos, 1.3)
+	if root == null:
+		return
+	var kit = preload("res://visuals/fx_kits/truss.gd")
+	var rings := []
+	for i in 2:
+		rings.append([Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.2 + 0.5 * i, 0)), 0.04 * i, 0.36])
+	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(col), rings, 0.38, {"swell": Vector2(0.15, 1.0), "wriggle": 0.05, "wriggle_size": 3.0})
+	match cue:
+		"truss_mine_blast":
+			# The charge goes: the deck lifts and lightning tears out of it.
+			kit.arcs(root, r * 0.62, 2.0, 9, 0.42)
+			AbilityFx.flash(root, Vector3(0, 0.6, 0), BOLT_CORE, r * 1.3, 0.18)
+			RiseFx.up(root, RiseFx.slab(), kit.DECK, AMBER, RiseFx.ring(8, r * 0.55, Vector3(1.0, 0.95, 1.0), 0.6), 0.75, 0.3, 0.87)
+			kit.weld(root, Vector3(0, 0.3, 0), 18, 4.4, 5.0)
+			kit.dust(root, PuffFx.ring(14, r * 0.5, 1.35, 3.2, 1.0), 0.85)
+		"truss_keystone_land":
+			# Tons of capstone: a ring of buckled deck, dust and a power surge.
+			RayFx.light(root, StrandFx.tint(AMBER), [RayFx.column(Vector3.ZERO, 2.0, 9.0)], 0.4, {"floor": r * 0.7})
+			RiseFx.up(root, RiseFx.slab(), kit.DECK, AMBER, RiseFx.ring(8, r * 0.46, Vector3(1.15, 1.05, 1.1), 0.6), 0.95, 0.3, 0.87)
+			RiseFx.up(root, RiseFx.slab(), kit.DECK, AMBER, RiseFx.ring(12, r * 0.82, Vector3(1.05, 0.65, 1.0), 0.7, 0.06), 0.8, 0.3, 0.87)
+			kit.arcs(root, r * 0.7, 1.8, 10, 0.5)
+			kit.weld(root, Vector3(0, 0.5, 0), 16, 4.6, 5.0)
+			kit.dust(root, PuffFx.ring(18, r * 0.55, 1.7, 4.2, 0.9), 1.0)
+		_:
+			kit.arcs(root, r * 0.72, 1.4, 9, 0.36)
+			kit.weld(root, Vector3(0, 0.7, 0), 10, 3.2, 3.0)
+			kit.dust(root, PuffFx.ring(9, r * 0.45, 1.0, 2.4, 0.4), 0.65)
