@@ -397,7 +397,7 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 		on["airborne"] = true
 	# Coil's Polarity at full charges: every attack shocks the crowd.
 	# Puppets (online): from the shock effect events, see FxDirector.
-	if u is Champion and (u.charged_until > Game.match_time or (u.passive_stacks > 0 and u.passive_stacks >= stack_cap(u))):
+	if u is Champion and (u.charged_until > Game.match_time or _charged_stacks(u)):
 		on["charged"] = true
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:
@@ -438,14 +438,10 @@ static func sees_stow(m) -> bool:
 		and Game.flat_dist(me.global_position, m.global_position) <= STOW_SHIMMER_RANGE + m.radius
 
 
-## How many attack stacks fill `u`'s passive (Coil's Polarity: 5). Units
-## without an attack_stacks passive never build stacks; 5 keeps the look
-## testable on them.
-static func stack_cap(u) -> int:
-	var d = u.get("data")
-	if d != null and d.get("passive") != null and d.passive.trigger in ["attack_stacks", "flux"]:
-		return maxi(d.passive.count, 1)
-	return 5
+## Other counters (such as Accretor's debris) do not charge an attack.
+static func _charged_stacks(u: Champion) -> bool:
+	var p: PassiveData = u.data.passive if u.data != null else null
+	return p != null and p.trigger in ["attack_stacks", "flux"] and u.passive_stacks >= maxi(p.count, 1)
 
 
 ## Snapshot bits for the statuses the server's flags didn't carry before.

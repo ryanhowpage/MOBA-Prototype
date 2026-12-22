@@ -38,6 +38,7 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	AbilityFx.force = true
+	_charged()
 	_marks()
 	_trail()
 	await _shields()
@@ -139,3 +140,17 @@ func _marks() -> void:
 	check(rows.size() == 1 and rows[0][0] == "split" and rows[0][1] == 1, "V44 split plates survive a sale")
 	Game.match_time += 4.1
 	check(MarkFx.rows(victim).is_empty(), "V44 plates go when Kinetic Resist returns")
+
+
+func _charged() -> void:
+	var c := champ("accretor")
+	c.passive_stacks = 5
+	check(not StatusFx.active(c).has("charged"), "V45 debris is not a charged attack")
+	c.passive_stacks = 6
+	check(not StatusFx.active(c).has("charged"), "V45 full debris is still not a charged attack")
+	var coil := champ("coil")
+	coil.passive_stacks = coil.data.passive.count
+	check(StatusFx.active(coil).has("charged"), "V45 full Polarity still charges")
+	coil.passive_stacks = 0
+	coil.charged_until = Game.match_time + 1.0
+	check(StatusFx.active(coil).has("charged"), "V45 online charge event still works")
