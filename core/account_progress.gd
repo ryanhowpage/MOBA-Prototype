@@ -19,6 +19,10 @@ const REPLY_LIMIT := 65536
 static var state := {}
 ## Whose state it is, so another account never sees it.
 static var _owner := ""
+## Calls are numbered so a slow, older answer never replaces a newer one
+## (a refresh that was on its way while a Key was spent).
+static var _sent := 0
+static var _shown := 0
 
 
 ## The last answer for the account that is signed in now, or {}.
@@ -50,10 +54,14 @@ static func _call(parent: Node, method: HTTPClient.Method, path: String, body :=
 	if not AccountSession.signed_in():
 		return "Sign in with Discord in the launcher first."
 	var me := AccountSession.account_id()
+	_sent += 1
+	var number := _sent
 	var reply := await AccountSession.request(parent, method, "/v1/me/%s?channel=%s" % [path, BuildChannel.id()], "" if body.is_empty() else JSON.stringify(body), REPLY_LIMIT)
 	if reply.code == 200 and _valid(reply.data):
-		state = reply.data
-		_owner = me
+		if number > _shown or me != _owner:
+			_shown = number
+			state = reply.data
+			_owner = me
 		return ""
 	if reply.data is Dictionary and reply.data.get("message") is String:
 		return reply.data.message

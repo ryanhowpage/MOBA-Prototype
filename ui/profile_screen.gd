@@ -363,14 +363,14 @@ func _show_badges(state: Dictionary) -> void:
 	var worn: String = state.get("badge", {}).get("id", "")
 	for b: Dictionary in state.get("badges", []):
 		if BadgeIcon.known(b.id):
-			_badges.add_child(_badge_button(b.id, BadgeIcon.title(b.id, b.get("note", "")), b.id == worn))
+			_badges.add_child(_badge_choice(b.id, BadgeIcon.title(b.id, b.get("note", "")), b.id == worn))
 	if _badges.get_child_count() == 0:
 		_badges.add_child(DarkRelay.label("None yet.", DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	else:
-		_badges.add_child(_badge_button("none", "No Badge", worn == ""))
+		_badges.add_child(_badge_choice("none", "No Badge", worn == ""))
 
 
-func _badge_button(id: String, title: String, on: bool) -> Button:
+func _badge_choice(id: String, title: String, on: bool) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(58, 58)
 	b.toggle_mode = true
