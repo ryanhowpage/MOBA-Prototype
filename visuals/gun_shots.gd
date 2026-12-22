@@ -218,11 +218,8 @@ static func bore(u: Variant) -> float:
 	var guns := _guns_of(u)
 	if guns.is_empty():
 		return 0.0
-	if u.model.gun_shots != null:
-		var gun: Dictionary = ROWS[u.model.voyager_id].guns[0]
-		return gun.get("bore", gun.radius)
-	var r: Variant = guns[0].radius
-	return float(r) if r is float else float(r[-1])
+	var out: float = guns[0].radius_at(1.0)
+	return ROWS[u.model.voyager_id].guns[0].get("bore", out) if u.model.gun_shots != null else out
 
 
 ## The Voyager of `style` ("photon:R") on `team` standing at `at`: an online
@@ -328,7 +325,7 @@ class FromMuzzle extends Node:
 		var gone := Game.flat_dist(_from, shot.global_position)
 		var target: Variant = shot.get("target")
 		var whole := SETTLE
-		if target is Node3D and is_instance_valid(target):
+		if is_instance_valid(target) and target is Node3D:
 			whole = gone + Game.flat_dist(shot.global_position, target.global_position)
 		look.position = _rest
 		look.global_position += _off * maxf(1.0 - gone / maxf(whole, 0.01), 0.0)
