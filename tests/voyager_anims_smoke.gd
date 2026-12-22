@@ -41,6 +41,7 @@ func _start() -> void:
 		_check(FxDirector.puppet_cast_key(pair[0]) == pair[1], "a puppet's cast effect %s poses key %s" % [pair[0], pair[1]])
 	for n in ANIMATED:
 		_test_model(n)
+	_test_condensed_shatter()
 	await _test_match()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -59,6 +60,23 @@ func _spawn(n: String) -> ChampionModel:
 	add_child(holder)
 	holder.add_child(m)
 	return m
+
+
+## The sculpt still reads the transforms after the shards have disappeared.
+func _test_condensed_shatter() -> void:
+	var m = _spawn("zerus")
+	m.cast_key = "R"
+	m.on_cast("")
+	for i in 30:
+		m.update_state(DT, 0.0, 3.8, false, false)
+	m.on_death()
+	for i in int(ChampionModel.DEATH_TIME / DT) + 5:
+		m.update_state(DT, 0.0, 3.8, false, false)
+	var intact: bool = m._death_condensed and not m._plates.is_empty()
+	for part in [m._blade_l, m._blade_r] + m._plates:
+		intact = intact and part.basis.determinant() != 0.0 and part.scale.length() < 0.01
+	_check(intact, "Condensed Zerus: shattered blades and plates shrink without singular transforms")
+	m.get_parent().queue_free()
 
 
 ## Every joint's rotation, position and scale, flattened, to compare poses.

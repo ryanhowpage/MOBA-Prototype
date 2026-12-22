@@ -294,7 +294,9 @@ func _death_extra(d: float) -> void:
 	var rest := Transform3D(Basis.from_euler(Vector3(-0.035 * bounce, -0.5, 1.48)),
 			Vector3(-0.36, 0.145 + 0.05 * bounce, -0.74))
 	var target := shoulder.affine_inverse() * ground * rest
-	var roll := _gun.basis.slerp(target.basis, slip)
+	# The inverse shoulder transform carries the inverse model scale.
+	var turn := _gun.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), slip)
+	var roll := Basis(turn.normalized()).scaled(_gun.basis.get_scale().lerp(target.basis.get_scale(), slip))
 	var pivot := anchor.lerp(target * socket, ease01((d - 0.59) / 0.13))
 	_gun.transform = Transform3D(roll, pivot - roll * socket)
 	_bipod.rotation.x = lerpf(_bipod.rotation.x, -1.35, slip)
