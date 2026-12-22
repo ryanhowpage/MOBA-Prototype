@@ -28,6 +28,7 @@ func _ready() -> void:
 	Game.world = self
 	Game.match_time = 30.0
 	_blocked_leaps()
+	_field_parry()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -81,3 +82,23 @@ func _blocked_leaps() -> void:
 		c.free()
 	Construct.barriers.erase(wall)
 	wall.free()
+
+
+func _field_parry() -> void:
+	var ion := unit("ion", Game.TEAM_RED, 1.0)
+	var eq := unit("equinox", Game.TEAM_BLUE)
+	eq.parry_time = 1.0
+	eq.parry_stun = 0.5
+	var field := FieldEffect.new()
+	var a: AbilityData = ion.abilities.W
+	field.setup(ion, a.damage, a)
+	add_child(field)
+	var hp := eq.hp
+	field._tick()
+	check(eq.hp == hp and eq.parry_time == 0.0 and ion.is_stunned()
+			and not eq.is_stunned() and not eq.is_slowed(), "Parry blocks the whole Static Field tick")
+	field._tick()
+	check(eq.hp < hp and eq.is_slowed() and eq.is_stunned(), "next tick can trigger Static Charge")
+	field.free()
+	eq.free()
+	ion.free()
