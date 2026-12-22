@@ -188,7 +188,7 @@ the game and directory policies after a capacity test on a larger host.
 
 
 During an update, existing players and spectators finish on their current build.
-A draining match rejects new connections. The timer checks the default service's
+While a match drains, returning players and spectators can reconnect, but newcomers cannot join. The timer checks the default service's
 new invocation before recording the release as healthy. A pending checksum in
 the instance directory identifies an update still awaiting that check. Extra
 matches stop after draining and use the new executable on their next allocation.

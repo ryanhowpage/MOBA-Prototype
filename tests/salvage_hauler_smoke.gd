@@ -98,6 +98,7 @@ func _run() -> void:
 	var ruin: TowerRuin = ts.ruins.back()
 	foe.gold += ruin.next_cost()
 	var original_towers := SpectatorScoreboard._towers_left(foe.team)
+	foe.global_position = ruin.global_position
 	ruin._finish_recapture(foe)
 	_check(SpectatorScoreboard._towers_left(foe.team) == original_towers, "spectator tower total excludes recaptured ruins")
 	_check(ts.hauler_lane(me.team) == top, "a rebuilt Red tower on a Blue ruin plus one original Red tower sends the Hauler Top")

@@ -651,6 +651,8 @@ func _set_team_size(n: int) -> void:
 
 
 func _on_mode_pick(i: int) -> void:
+	if _jammer_on:
+		return
 	var n := int(_mode_pick.get_item_metadata(i))
 	picked_map = MatchSetup.MAP_SPIRE if n == MODE_SPIRE_FIVE else ""
 	if n == MODE_DELTA:
@@ -859,8 +861,19 @@ func _jammer_applies() -> bool:
 		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
 
 
+func _lock_jammer_setup(locked: bool) -> void:
+	_mode_pick.disabled = locked
+	_random_box.disabled = locked
+	for team in _bot_controls:
+		for bot in team:
+			if bot != null:
+				bot.champ.disabled = locked or random_bots
+				bot.lane.disabled = locked
+
+
 func _open_jammer() -> void:
 	_jammer_on = true
+	_lock_jammer_setup(true)
 	_jammer_left = _jammer.pick_seconds
 	jammer_spots = [-1, randi() % _jammer.spot_names.size()]
 	_jammer.set_placed(false)
@@ -875,6 +888,7 @@ func _open_jammer() -> void:
 func _close_jammer() -> void:
 	_jammer_on = false
 	_jammer.hide()
+	_lock_jammer_setup(false)
 	for c: Control in [_filter, _grid_scroll, _detail]:
 		c.show()
 	_header.show_time(0.0, false)
@@ -932,6 +946,7 @@ func _open_spire() -> void:
 		var chosen: ChampionData = picks[0][0]
 		if not _spells_custom:
 			spell_ids = Spells.default_ids(chosen.champion_class)
+		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
 	# Keep the hidden toggle on the select screen while the draft replaces
 	# the team panels. Cancel reuses it and completing the draft frees it.
@@ -941,6 +956,10 @@ func _open_spire() -> void:
 
 func _display_spire() -> void:
 	var state := _spire.state_for_seat(0, 0)
+	var picked: ChampionData = _spire.seats[0][0].pick
+	_reactor_tile.disabled = picked == null
+	if picked != null:
+		_sync_reactor(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
@@ -964,6 +983,7 @@ func _display_spire() -> void:
 
 func _close_spire() -> void:
 	_spire = null
+	_reactor_tile.disabled = false
 	_spire_panel.queue_free()
 	_spire_panel = null
 	_header.show_time(0, false)
@@ -1013,6 +1033,9 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		_show_lineup(true)
+		return
+	if _jammer_on:
+		_draw_jammer_bar()
 		return
 	var spire_mode := _is_spire_mode()
 	_start.disabled = not spire_mode and _filter.empty.visible
@@ -1094,12 +1117,12 @@ func _show_reactor_tile(page_name: String) -> void:
 
 ## Opens the Reactor panel for the picked Voyager.
 func open_reactor() -> void:
-	if _reactor_panel != null or _champions.is_empty():
+	if _reactor_panel != null or _champions.is_empty() or _reactor_tile.disabled:
 		return
 	_set_hover(-1)
 	var panel := ReactorPanel.new()
 	panel.name = "ReactorPanel"
-	panel.voyager = _champions[_selected]
+	panel.voyager = _spire.seats[0][0].pick if _spire != null else _champions[_selected]
 	panel.save_enabled = reactor_saves
 	if not reactor_saves:
 		panel.slot = -1

@@ -190,8 +190,7 @@ class Cord extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		var on := AbilityFx._ok(from) and AbilityFx._ok(to)
-		if not on or _t > life or (_t > min_life and held.is_valid() and not held.call()):
+		if not _tied(from) or not _tied(to) or _t > life or _let_go():
 			queue_free()
 			return
 		visible = _seen(from) and _seen(to)
@@ -210,13 +209,24 @@ class Cord extends Node3D:
 			l.mat.set_shader_parameter("sag", sag * minf(far / 4.0, 1.0))
 			l.mat.set_shader_parameter("strength", gone)
 
+	## False for an end that has left the match or died.
+	static func _tied(n) -> bool:
+		return AbilityFx._ok(n) and (not n is Unit or n.alive)
+
+	## A `held` whose owner is gone counts as letting go.
+	func _let_go() -> bool:
+		return _t > min_life and not held.is_null() and (not held.is_valid() or not held.call())
+
 	func _seen(n: Node3D) -> bool:
 		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()
 
 
 ## Ties a cord from `from` to `to`. `glow` colors light it like plasma; `rope`
 ## colors make it a braided line, and both together a rope with a live core.
-static func cord(from: Node3D, to: Node3D, life: float, glow: Array, rope := [], width := 0.3) -> Cord:
+## Null when either end is already gone.
+static func cord(from, to, life: float, glow: Array, rope := [], width := 0.3) -> Cord:
+	if not Cord._tied(from) or not Cord._tied(to):
+		return null
 	var c := Cord.new()
 	c.from = from
 	c.to = to

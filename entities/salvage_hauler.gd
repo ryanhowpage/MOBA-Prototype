@@ -45,6 +45,18 @@ func _on_damaged(amount: float, source) -> void:
 		next_slam = last_damage + 4.0
 
 
+func _simulate(delta: float) -> void:
+	if slam_at == null:
+		super(delta)
+		return
+	# Only finish the already announced slam while stunned.
+	if not _tick_status(delta):
+		return
+	if knocked:
+		_tick_knock(delta)
+	_think(delta)
+
+
 func _think(_delta: float) -> void:
 	attack_target = null
 	move_target = null
