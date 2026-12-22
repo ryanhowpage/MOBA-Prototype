@@ -63,17 +63,41 @@ func _process(delta: float) -> void:
 	_pose(_strike_curve())
 
 
-## 0 to 1 and back over a strike: a fast kick (first 20%), a slow settle.
+## Reach maximum recoil in about four frames at 60 Hz. The turntable
+## brakes before the end of the clip, leaving time for a small rebound.
 func _strike_curve() -> float:
-	if _strike <= 0.0:
-		return 0.0
 	var p := 1.0 - _strike
-	if p < 0.2:
-		return smoothstep(0.0, 1.0, p / 0.2)
-	return smoothstep(0.0, 1.0, 1.0 - (p - 0.2) / 0.8)
+	return smoothstep(0.0, 0.14, p) * (1.0 - smoothstep(0.14, 0.72, p))
 
 
-## Moves the pivots; `c` is the strike curve (0 to 1).
 func _pose(c: float) -> void:
-	_ring.rotation.y = _t * 0.4
-	_orb.scale = Vector3.ONE * (1.0 + 0.1 * _wind - 0.1 * c)
+	var p := 1.0 - _strike
+	# strike() clears the wind-up. Carry its pose into the first recoil
+	# frames so the claws never jump through neutral at the release.
+	var load_up := smoothstep(0.0, 1.0, _wind)
+	if _strike > 0.0:
+		load_up = 1.0 - smoothstep(0.0, 0.14, p)
+	var rebound := smoothstep(0.48, 0.71, p) * (1.0 - smoothstep(0.71, 1.0, p))
+	var kick := c - 0.16 * rebound
+	var follow := smoothstep(0.04, 0.23, p) * (1.0 - smoothstep(0.23, 0.95, p))
+
+	# A slow watch from side to side. The core turns against the claws
+	# and rises a little between shots. Let the charge take over its size.
+	var sweep := 0.44 * sin(_t * 0.82)
+	var pulse := (0.5 - 0.5 * cos(_t * 1.85)) * (1.0 - load_up - c)
+
+	# The claws ride one turntable. Wind it back, then drive it down
+	# against the collar and flare the jaws as the shot leaves.
+	var span := 1.0 + 0.09 * load_up + 0.25 * kick
+	var lift := 1.0 + 0.12 * load_up - 0.21 * kick
+	_crown.rotation.y = sweep - 0.46 * load_up + 0.48 * kick
+	_crown.scale = Vector3(span, lift, span)
+	_ring.rotation.y = _t * 0.4 + 0.9 * load_up - 1.45 * follow
+	_ring.rotation.x = 0.08 * sin(_t * 1.55) + 0.14 * follow
+	_ring.position.y = 0.7 + 0.045 * pulse + 0.09 * follow
+
+	# The orb is outside the turntable. Keep it near the muzzle even
+	# while the claws recoil and the broken ring carries on turning.
+	_orb.position.y = 4.7 + 0.065 * pulse + 0.10 * load_up - 0.07 * kick
+	_orb.scale = Vector3.ONE * (1.0 + 0.065 * pulse + 0.31 * load_up - 0.36 * kick)
+	_orb.rotation.y = -_t * 0.58 - 0.65 * load_up + 1.15 * follow
