@@ -313,9 +313,10 @@ signal disconnected
 ##      "rank" and "step", draft state "held".
 ## 142: matches from the unranked queue: lobby state "queue_mode" (141 belongs
 ##      to another branch).
-## 143: Sapper, Gemini (the twin unit), Airlock, Launchpad and Flyby state and
-##      effects (Voyager Test only).
-const PROTOCOL_VERSION := 143
+## 200: Voyager Test only: Sapper, Gemini (the twin unit), Airlock, Launchpad and
+##      Flyby state and effects. Far above DEV's numbers so the two never look
+##      compatible; take DEV's next free number when these Voyagers join DEV.
+const PROTOCOL_VERSION := 200
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
