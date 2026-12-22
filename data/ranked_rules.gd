@@ -1,8 +1,18 @@
 class_name RankedRules
 extends Resource
-## Timers for a ranked match on the server (net/ranked_match.gd). Edit
-## data/ranked_rules.tres to change them. Ratings, ranks, penalties, hours and
+## Rules and timers on the server for a match from a queue
+## (net/ranked_match.gd). Edit data/ranked_rules.tres or
+## data/unranked_rules.tres to change them. Ratings, ranks, penalties, hours and
 ## the queue are the account service's: tools/accounts/ranked.json.
+
+## One ban at a time in tournament order, with the clocks below. Off: the
+## normal online draft with its own clocks (data/draft_rules.tres).
+@export var tournament_draft := true
+## Other players' names stay hidden until the match loads.
+@export var hide_names := true
+## A match is called off when someone doesn't connect, leaves the draft or
+## never loads in. Off: a bot plays for whoever is missing.
+@export var needs_everyone := true
 
 @export_group("Draft")
 ## Seconds for each single ban. The order is the tournament one.
@@ -33,9 +43,11 @@ extends Resource
 ## The draft's numbers with the ranked timers.
 func draft_rules(base: DraftRules) -> DraftRules:
 	var out: DraftRules = base.duplicate()
+	out.load_timeout = load_timeout
+	if not tournament_draft:
+		return out
 	out.tournament_ban_time = ban_time
 	out.tournament_pick_time = pick_time
 	out.tournament_reserve = 0.0
 	out.final_time = minf(final_time, base.final_time)
-	out.load_timeout = load_timeout
 	return out

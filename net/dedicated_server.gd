@@ -311,7 +311,9 @@ signal disconnected
 ##      rpc_new_ticket, lobby seat cards, roster field 17).
 ## 139: ranked matches: _ranked_over, lobby state "ranked" with each seat's
 ##      "rank" and "step", draft state "held".
-const PROTOCOL_VERSION := 139
+## 142: matches from the unranked queue: lobby state "queue_mode" (140 and 141
+##      belong to other branches).
+const PROTOCOL_VERSION := 142
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -505,9 +507,13 @@ var _selected_first := -1
 ## The draft that First Selection paused started as Watch Bots.
 var _selection_bots_only := false
 var accounts: GameAccountService
-## The ranked match this server was started for (--ranked-match=ID), or null.
+## The match from a queue this server plays, ranked (--ranked-match=ID) or
+## unranked (--unranked-queue), or null.
 var ranked: RankedMatch = null
 var _ranked_id := ""
+## --unranked-queue or --unranked-queue=false; without either, the always-on
+## LIVE and DEV servers offer themselves (_takes_queue).
+var _queue_flag := ""
 var _held_labels := {}
 var _account_replacement := false
 # Only while a game is in progress. Never let a guest claim a signed-in identity.
@@ -770,8 +776,10 @@ func start_server() -> Error:
 	if not accounts.configure(port):
 		return ERR_UNCONFIGURED
 	accounts.revocations_changed.connect(_kick_revoked_accounts)
-	if _ranked_id != "" and not _start_ranked():
+	if _ranked_id != "" and not _start_ranked(_ranked_id, RankedMatch.RANKED):
 		return ERR_UNCONFIGURED
+	if _ranked_id == "" and _takes_queue():
+		add_child(QueueHost.new(self))
 	comp.load_bundled_admin_password()
 	Game.team_labels = comp.team_names.duplicate()
 	var peer := ENetMultiplayerPeer.new()
@@ -849,6 +857,8 @@ func _read_args() -> void:
 				match_name = value
 			"ranked-match":
 				_ranked_id = value
+			"unranked-queue":
+				_queue_flag = "false" if value == "false" else "true"
 			"decision-log":
 				record_decisions = value != "false"
 			"replay-dir":
@@ -1032,7 +1042,7 @@ func _start_recording() -> void:
 	if _tournament() or ranked != null:
 		_rec.enable_seeking()
 		_orders = PlayerOrderLog.new()
-		if not _orders.open(_rec.path, header, comp.event_match if ranked == null else "ranked:" + ranked.id):
+		if not _orders.open(_rec.path, header, comp.event_match if ranked == null else ranked.mode + ":" + ranked.id):
 			_orders = null
 	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
 	_rec_effects = []
@@ -1791,7 +1801,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_remember_departure(p, false)
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
-	if ranked != null and phase == PHASE_DRAFT and draft != null:
+	if ranked != null and ranked.rules.needs_everyone and phase == PHASE_DRAFT and draft != null:
 		# The seat stays a player's: they come back or the match is called off.
 		draft.set_human(p.team, p.seat, true, 0, p.name)
 		_broadcast_lobby()
@@ -1879,7 +1889,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"selection_team": _selection_holder() if _tournament() and team_count() == 2 else -1,
 		"selection": _selection_state(), "order_fixed": comp.first_team >= 0,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
-		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots, "ranked": ranked.id if ranked != null else ""}
+		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots, "ranked": ranked.id if ranked != null else "",
+		"queue_mode": ranked.mode if ranked != null else ""}
 
 
 ## True if spectator `peer_id` may start a match of bots only (Watch Bots):
@@ -2024,15 +2035,78 @@ func _lobby_process(delta: float) -> void:
 
 # ------------------------------------------------------------ ranked
 
-## Prepares the server for the ranked match it was started for. Only accounts
-## can play ranked, so it needs them required.
-func _start_ranked() -> bool:
-	if accounts.mode != "required":
-		push_error("DedicatedServer: --ranked-match needs --accounts=required")
+## The queue the match in our lobby came from (RankedMatch.RANKED or UNRANKED),
+## "" for every other match. For clients.
+func queue_mode() -> String:
+	return str(lobby.get("queue_mode", ""))
+
+
+## Only accounts can queue. Extra matches the lobby service starts close by
+## themselves (idle_timeout) and belong to whoever made them.
+func _takes_queue() -> bool:
+	if accounts.mode != "required" or _queue_flag == "false":
 		return false
-	ranked = RankedMatch.new()
+	return _queue_flag == "true" or accounts.instance_name in ["main", "beta"] and idle_timeout == 0
+
+
+## True while this server may play matches from the unranked queue at all.
+func is_open_to_queue() -> bool:
+	return is_server and ranked == null and not _is_draining() and not _tournament() and comp.password == "" \
+		and comp.event_match == "" and not accounts.tickets.audiences.is_empty()
+
+
+## True while nobody uses this server: the queue may have it now.
+func is_free_for_queue() -> bool:
+	return is_open_to_queue() and phase == PHASE_LOBBY and _human_count() == 0 and _spectators.is_empty() \
+		and _referees.is_empty() and is_instance_valid(_scene) and not _seats.is_empty()
+
+
+## True while people sit in the lobby without a draft, and no referee is there.
+func is_lobby_waiting() -> bool:
+	return is_open_to_queue() and phase == PHASE_LOBBY and _referees.is_empty() and _countdown < 0.0 \
+		and (_human_count() > 0 or not _spectators.is_empty())
+
+
+## Where players reach this server.
+func public_address() -> String:
+	var host := str(accounts.tickets.audiences[0])
+	return "%s:%d" % ["[%s]" % host if ":" in host else host, port]
+
+
+func tell_lobby(text: String) -> void:
+	_notice_everyone(text, DarkRelay.UI_LINE)
+
+
+func empty_lobby(why: String) -> void:
+	for id in _peers.keys() + _spectators.keys():
+		_disconnect_account(id, why)
+
+
+## Plays a match from the unranked queue on this running server.
+func take_queue_match(id: String, map: String, size: int) -> void:
+	if ranked != null or phase != PHASE_LOBBY:
+		return  # someone was quicker; the queue gives the match to another server
+	empty_lobby(QueueHost.TAKEN)
+	print("DedicatedServer: unranked match %s from the queue" % id)
+	apply_lobby_settings(map, size)
+	# Nothing the last lobby set up carries over.
+	comp.series_length = 1
+	comp.team_names = ["", "", ""]
+	comp.reset_series()
+	Game.team_labels = comp.team_names.duplicate()
+	_start_ranked(id, RankedMatch.UNRANKED)
+	_update_countdown()
+
+
+## Prepares the server for a match from a queue. Only accounts can queue, so
+## it needs them required.
+func _start_ranked(id: String, mode: String) -> bool:
+	if accounts.mode != "required":
+		push_error("DedicatedServer: matches from a queue need --accounts=required")
+		return false
+	ranked = RankedMatch.new(mode)
 	ranked.name = "RankedMatch"
-	ranked.id = _ranked_id
+	ranked.id = id
 	ranked.accounts = accounts
 	add_child(ranked)
 	comp.draft_format = Competition.FORMAT_STANDARD
@@ -2066,9 +2140,13 @@ func _ranked_process(delta: float) -> void:
 			var missing := ranked.tick_lobby(delta, _accounts_here())
 			if _human_count() == ranked.players.size():
 				_start_draft()
+			elif not missing.is_empty() and not ranked.rules.needs_everyone and _human_count() > 0:
+				_start_draft()
 			elif not missing.is_empty():
 				_call_off("no_show", missing, "The match was called off because a player didn't connect.")
 		PHASE_DRAFT:
+			if not ranked.rules.needs_everyone:
+				return
 			var gone := ranked.tick_draft(delta, _accounts_here())
 			if not gone.is_empty():
 				_call_off("draft", gone, "The match was called off because a player left the draft.")
@@ -2084,7 +2162,7 @@ func _ranked_process(delta: float) -> void:
 
 ## Ends a ranked match without a result.
 func _call_off(reason: String, who: Array, message: String) -> void:
-	print("DedicatedServer: ranked match called off (%s, %d players)" % [reason, who.size()])
+	print("DedicatedServer: %s match called off (%s, %d players)" % [ranked.mode, reason, who.size()])
 	ranked.call_off(reason, who)
 	_end_ranked(message)
 
@@ -2104,7 +2182,7 @@ func _end_ranked(message: String) -> void:
 		_ranked_over.rpc_id(id, message)
 	for id in _spectators:
 		_ranked_over.rpc_id(id, message)
-	print("DedicatedServer: ranked match over, exiting")
+	print("DedicatedServer: %s match over, exiting" % ranked.mode)
 	await get_tree().create_timer(3.0, true, false, true).timeout
 	var waited := 0.0
 	while (accounts.is_sending() or ranked.is_calling_off()) and waited < 50.0:
@@ -2119,7 +2197,8 @@ func _mark_ranked_seat(row: Dictionary, viewer: int, team: int, seat: int) -> vo
 	if p.is_empty():
 		return
 	if phase in [PHASE_MATCH, PHASE_RESULTS]:
-		row.merge({"rank": p.rank, "step": p.step}, true)
+		if ranked.mode == RankedMatch.RANKED:
+			row.merge({"rank": p.rank, "step": p.step}, true)
 	elif row.name != "":
 		var shown := ranked.hidden_name(str(_peers.get(viewer, {}).get("account", "")), team, seat)
 		if shown != p.name:
@@ -2128,6 +2207,8 @@ func _mark_ranked_seat(row: Dictionary, viewer: int, team: int, seat: int) -> vo
 
 
 func _mark_ranked_draft(state: Dictionary, account: String) -> void:
+	if not ranked.rules.hide_names:
+		return
 	for t in state.teams.size():
 		for s in state.teams[t].size():
 			state.teams[t][s].name = ranked.hidden_name(account, t, s)
@@ -2292,7 +2373,7 @@ func rpc_first_selection(choice: String) -> void:
 
 
 func _begin_draft() -> void:
-	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT or ranked != null
+	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT or ranked != null and ranked.rules.tournament_draft
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
 	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
 	draft.jammer_enabled = JammerRules.enabled(current_map(), seats_per_team(), team_count())
@@ -4296,7 +4377,7 @@ func _write_status() -> void:
 		"map": current_map(), "team_size": seats_per_team(), "protocol": PROTOCOL_VERSION,
 		"build": BuildInfo.label(), "pid": OS.get_process_id(), "started_at": _started_at,
 		"updated": int(Time.get_unix_time_from_system())}
-	status.event_match = comp.event_match if ranked == null else "ranked"
+	status.event_match = comp.event_match if ranked == null else ranked.mode
 	var written := file.store_string(JSON.stringify(status))
 	file.close()
 	if not written or DirAccess.rename_absolute(pending, status_file) != OK:
@@ -4437,7 +4518,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if ranked != null:
 		seat = ranked.seat_of(account)
 		if seat.is_empty():
-			_disconnect_account(peer_id, "This ranked match is over." if ranked.over else "This ranked match is for other players.")
+			_disconnect_account(peer_id, "This %s match is over." % ranked.mode if ranked.over else "This %s match is for other players." % ranked.mode)
 			return
 	var key := _return_key(account, player_name)
 	var returning := _return_seat(key) if not _tournament() and ranked == null and previous == 0 else []

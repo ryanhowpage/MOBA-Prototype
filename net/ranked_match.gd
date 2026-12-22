@@ -1,24 +1,29 @@
 class_name RankedMatch
 extends Node
-## One ranked match on the dedicated server (--ranked-match=ID). The account
-## service picked the ten players and their seats; this node fetches that list,
-## says who may join, watches who is missing and tells the service when a match
-## is called off. The server plays exactly one match and then exits.
+## One match from a queue on the dedicated server: ranked (--ranked-match=ID)
+## or unranked (net/queue_host.gd). The account service picked the players and
+## their seats; this node fetches that list, says who may join, watches who is
+## missing and tells the service when a match is called off. The server plays
+## exactly one match and then exits.
 ##
 ## Nobody chooses a seat, readies up or changes a setting: the draft starts
-## when all ten are here. A bot only covers a seat while its player is gone.
-## Other players' names stay hidden until the match loads, so nobody can leave
-## a draft over who is in it.
+## when everyone is here. In ranked a bot only covers a seat while its player
+## is gone, and other players' names stay hidden until the match loads, so
+## nobody can leave a draft over who is in it. In unranked, bots also play the
+## seats the queue left empty and those of players who never come.
 
 signal loaded
 
-const RULES: RankedRules = preload("res://data/ranked_rules.tres")
+const RANKED := "ranked"
+const UNRANKED := "unranked"
+const RULES := {RANKED: preload("res://data/ranked_rules.tres"), UNRANKED: preload("res://data/unranked_rules.tres")}
 ## Tries to fetch the seats, two seconds apart, before the server gives up.
 const FETCH_TRIES := 8
 
 var id := ""
+var mode := RANKED
 var accounts: GameAccountService
-var rules := RULES
+var rules: RankedRules = RULES[RANKED]
 ## Account id -> {team, seat, pair, rank, step, name}.
 var players := {}
 ## Voyager ids too new for ranked, such as "sharkbite".
@@ -36,6 +41,11 @@ var _joining := 0.0
 var _empty := 0.0
 var _heartbeat_left := 0.0
 var _calling_off := false
+
+
+func _init(match_mode := RANKED) -> void:
+	mode = match_mode
+	rules = RULES[mode]
 
 
 func fetch() -> void:
@@ -96,6 +106,8 @@ func held_paths(champions: Array) -> Array:
 func hidden_name(viewer: String, team: int, seat: int) -> String:
 	var p := at(team, seat)
 	var me: Dictionary = players.get(viewer, {})
+	if not rules.hide_names and not p.is_empty():
+		return p.name
 	if not p.is_empty() and not me.is_empty() and p.team == me.team and (p.seat == me.seat or p.pair > 0 and p.pair == me.pair):
 		return p.name
 	return "Player %d" % (seat + 1)
@@ -131,7 +143,7 @@ func tick_match(delta: float, here: Array, match_time: float) -> String:
 	_empty = _empty + delta if here.is_empty() else 0.0
 	if _empty >= rules.empty_time:
 		return "empty"
-	return "no_show" if match_time >= rules.no_show_time and not never_arrived().is_empty() else ""
+	return "no_show" if rules.needs_everyone and match_time >= rules.no_show_time and not never_arrived().is_empty() else ""
 
 
 ## Accounts that never loaded into the match.
