@@ -1,7 +1,7 @@
 {
   "channels": {
-    "dev": {"open": false, "lobby": "", "team_size": 5, "entry_level": 0, "any_hour": true},
-    "main": {"open": false, "lobby": "", "team_size": 5, "entry_level": 15, "any_hour": false}
+    "dev": {"open": false, "lobby": "", "team_size": 5, "entry_level": 0, "any_hour": true, "unranked": true},
+    "main": {"open": false, "lobby": "", "team_size": 5, "entry_level": 15, "any_hour": false, "unranked": false}
   },
   "map": "prime",
   "season": {"number": 1, "name": "Preseason"},
@@ -22,6 +22,13 @@
   "leaver": {"away_seconds": 300, "points": 20, "team_loss_share": 0.5, "bans_minutes": [30, 120, 1440, 10080], "forget_days": 14},
   "draft_leaver": {"points": 15, "wait_minutes": 15},
   "missed_accept": {"wait_minutes": 5, "forget_hours": 24},
+  "unranked": {
+    "party": 5,
+    "spread": 400, "spread_per_minute": 400,
+    "bots_after_seconds": 180, "min_players": 2,
+    "missed_accept": {"wait_minutes": 1, "forget_hours": 2},
+    "leaver": {"waits_minutes": [5, 15, 60, 240], "forget_days": 7}
+  },
   "rewards": {
     "min_matches": 15,
     "by_rank": {

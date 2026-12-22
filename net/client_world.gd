@@ -337,8 +337,9 @@ func quit_to_desktop() -> void:
 func leave_note() -> String:
 	if net.hosted_pid > 0:
 		return "Back to the main menu. This stops the server you are hosting."
-	if _is_ranked() and not Game.game_over:
-		return "Back to the main menu. You can rejoin from there. Being gone more than 5 minutes costs points."
+	if net.queue_mode() != "" and not Game.spectating and not Game.game_over:
+		return "Back to the main menu. You can rejoin from there. Being gone more than 5 minutes %s." % (
+			"costs points" if net.queue_mode() == RankedMatch.RANKED else "means a wait before your next match")
 	return "Back to the main menu. You stop spectating." if Game.spectating \
 		else "Back to the main menu. A bot takes over your Voyager."
 
@@ -351,8 +352,9 @@ func open_leave_prompt() -> void:
 	var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
 		else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
 	_leave.message = "Leave the online match?\n" + why
-	if _is_ranked() and not Game.game_over:
-		_leave.message = "Leave the ranked match?\nYou can rejoin from the main menu. If you're gone more than 5 minutes in all,\nyou lose extra points and wait before you can queue again."
+	if net.queue_mode() != "" and not Game.spectating and not Game.game_over:
+		_leave.message = "Leave the %s match?\nYou can rejoin from the main menu. If you're gone more than 5 minutes in all,\nyou %swait before you can queue again." % [
+			net.queue_mode(), "lose extra points and " if net.queue_mode() == RankedMatch.RANKED else ""]
 	_leave.confirmed.connect(func() -> void:
 		if not _back_to_menu(""):
 			_leave.fail())
@@ -1973,7 +1975,7 @@ func _on_effects(effects: Array) -> void:
 ## A chat line from the server (core/chat.gd) for the HUD's chat box.
 ## Spectators have no chat box and the server sends them none.
 func _on_chat(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
-	if _hud != null:
+	if _hud != null and not Social.is_blocked_name(sender):
 		_hud.chat_line(scope, team, sender, voyager, text)
 
 
@@ -2489,10 +2491,6 @@ func _on_ranked_over(message: String) -> void:
 	_back_to_menu(message)
 
 
-func _is_ranked() -> bool:
-	return net != null and net.lobby.get("ranked", "") != ""
-
-
 ## Leaves the server and goes to the main menu. If the menu can't be loaded
 ## (the game's files were replaced while it ran), stays connected, so the
 ## player can keep playing, shows why with Quit to Desktop, and returns false.
@@ -2510,8 +2508,8 @@ func _back_to_menu(notice: String) -> bool:
 			add_child(_leave)
 		return false
 	if net != null:
-		if _is_ranked():
-			RankedClient.instance(get_tree()).show_result = true
+		if net.queue_mode() != "" and not net.spectating and not net.replaying:
+			RankedClient.instance(get_tree()).open_screen = net.queue_mode()
 		net.leave()
 	MainMenu.notice = notice
 	MatchLoading.leave_match(get_tree(), menu)

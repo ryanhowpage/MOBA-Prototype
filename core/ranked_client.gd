@@ -1,19 +1,21 @@
 class_name RankedClient
 extends Node
-## The player's side of ranked: asks the account service (tools/accounts/
-## ranked.go) how things stand, sends queue, accept and pair actions, and
-## joins the match server when a match is ready. It sits on the tree root, so
-## the queue keeps running through Practice Range and bot matches. The service
-## decides everything; ui/ranked_screen.gd, ui/ranked_overlay.gd and the
-## post-game screen only show `state`.
+## The player's side of the ranked and unranked queues: asks the account
+## service (tools/accounts/ranked.go) how things stand, sends queue, accept and
+## party actions, and joins the match server when a match is ready. It sits on
+## the tree root, so the queue keeps running through Practice Range and bot
+## matches. The service decides everything; ui/queue_screen.gd,
+## ui/ranked_overlay.gd and the post-game screen only show `state`.
 ##
 ## `state` is the last answer, {} until the first one: open, closed ("off",
 ## "hours" or ""), message, change_at, now, hours, season, ranks, you {placed,
 ## matches, wins, placements, placements_left, rank, step, rating, best},
 ## level, entry_level, penalty, penalty_until, last (the newest result), queue
-## {state "idle", "queued", "found", "starting" or "ready", searching, since,
-## until, accepted, count, needed, match, address, note} and pair {friend,
-## leader, invite}.
+## {state "idle", "queued", "found", "starting" or "ready", mode, searching,
+## since, until, accepted, count, needed, bots, match, address, note}, pair
+## (the party: {friend, members, leader, invite}) and unranked {open, message,
+## searching, penalty, penalty_until, party, bots_after, server_free}. Without
+## "unranked" those are about ranked.
 
 signal changed
 
@@ -26,6 +28,8 @@ const LOOK_PAIR := 3.0
 const LOOK_QUEUED := 2.5
 const LOOK_FOUND := 1.0
 const LOOK_READY := 10.0
+## In the main menu, so that friends can invite us.
+const LOOK_MENU := 12.0
 ## Until the first answer: a few more tries, so one lost call doesn't hide
 ## ranked until the menu opens again.
 const LOOK_RETRY := 15.0
@@ -35,23 +39,23 @@ const RESULT_WAITS := [1.0, 2.0, 4.0, 8.0, 15.0, 30.0]
 const NOTES := {
 	"missed": "You left the queue because you didn't accept the match.",
 	"kept": "Someone didn't accept. You keep your place in the queue.",
-	"pair_missed": "You left the queue because your friend didn't accept.",
+	"pair_missed": "You left the queue because someone in your party didn't accept.",
 	"gone": "You left the queue because the game lost contact with the account service.",
-	"closed": "The queue closed because ranked is over for now.",
-	"pair_left": "Your friend left the queue.",
+	"closed": "The queue closed for now.",
+	"pair_left": "Someone in your party left the queue.",
 	"no_server": "No match server was free. You are back in the queue.",
 }
 
 var state := {}
 ## Why the last queue change happened (NOTES), or the last action's error.
 var note := ""
-## True while the Ranked screen is open.
+## True while the Ranked or Unranked screen is open.
 var watching := false:
 	set(value):
 		watching = value
 		_look_in = 0.0
-## Set when a ranked match ends, so the menu opens the Ranked screen.
-var show_result := false
+## The queue whose match just ended: the menu opens its screen.
+var open_screen := ""
 
 var _owner := ""
 var _look_in := INF
@@ -87,14 +91,35 @@ func _ready() -> void:
 	add_child(RankedOverlay.new(self))
 
 
-## True while the player can see ranked at all: signed in, and not switched
+## True while the player can see this queue at all: signed in, and not switched
 ## off on this channel.
-func available() -> bool:
-	return not state.is_empty() and state.closed != "off" and AccountSession.signed_in() and _owner == AccountSession.account_id()
+func available(mode := RankedMatch.RANKED) -> bool:
+	if not _is_ours():
+		return false
+	return unranked().get("open", false) if mode == RankedMatch.UNRANKED else state.closed != "off"
+
+
+## True once the service has answered for the account that is signed in now.
+func _is_ours() -> bool:
+	return not state.is_empty() and AccountSession.signed_in() and _owner == AccountSession.account_id()
+
+
+func unranked() -> Dictionary:
+	return state.get("unranked", {})
 
 
 func queue() -> Dictionary:
-	return state.queue if available() else {"state": "idle", "searching": 0}
+	return state.queue if _is_ours() else {"state": "idle", "searching": 0}
+
+
+## The queue we are in or whose match we play.
+func queue_mode() -> String:
+	return str(queue().get("mode", RankedMatch.RANKED))
+
+
+## Everyone in our party, leader first. Empty without one.
+func party() -> Array:
+	return state.pair.get("members", []) if _is_ours() else []
 
 
 func queue_state() -> String:
@@ -185,7 +210,7 @@ func apply(data: Dictionary) -> void:
 func _pause() -> float:
 	if state.is_empty() and AccountSession.signed_in() and _tries < FIRST_TRIES:
 		return LOOK_RETRY
-	if not available():
+	if not available() and not available(RankedMatch.UNRANKED) and queue_state() == "idle":
 		return LOOK_IDLE if watching else INF
 	match queue_state():
 		"found", "starting":
@@ -194,9 +219,9 @@ func _pause() -> float:
 			return LOOK_QUEUED
 		"ready":
 			return LOOK_READY
-	if str(state.pair.get("friend", "")) != "":
+	if str(state.pair.get("friend", "")) != "" or str(state.pair.get("invite", "")) != "":
 		return LOOK_PAIR
-	return LOOK_IDLE if watching else INF
+	return LOOK_IDLE if watching else LOOK_MENU
 
 
 func _process(delta: float) -> void:

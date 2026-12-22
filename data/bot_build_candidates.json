@@ -92,6 +92,86 @@
       "recommended": false
     }
   ],
+  "airlock": [
+    {
+      "id": "84e6978ecc2fef45",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "quantum_shiv",
+        "cycle_edge",
+        "rending_edge",
+        "arc_driver",
+        "bloodglass_edge"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "88831cd282af7a79",
+      "items": [
+        "scout_fins",
+        "ultralight_thrusters",
+        "arc_driver",
+        "armor_breaker",
+        "bloodglass_edge",
+        "quantum_shiv",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "41e45351ecd7322e",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "quantum_shiv",
+        "cycle_edge",
+        "primer_gauntlet",
+        "arc_driver",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "d3f2eadbb5d840a5",
+      "items": [
+        "scout_fins",
+        "ultralight_thrusters",
+        "arc_driver",
+        "armor_breaker",
+        "deadeye_scope",
+        "quantum_shiv",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "5aa3204d16e37ed3",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "quantum_shiv",
+        "cycle_edge",
+        "storm_bow",
+        "arc_driver",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "ba92a8c343d3aab8",
+      "items": [
+        "scout_fins",
+        "ultralight_thrusters",
+        "arc_driver",
+        "armor_breaker",
+        "slipguard_blade",
+        "quantum_shiv",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    }
+  ],
   "albedo": [
     {
       "id": "57e0423f455b1e11",
@@ -2732,6 +2812,155 @@
       "recommended": false
     }
   ],
+  "flyby": [
+    {
+      "id": "87f34d5644cc8b0a",
+      "items": [
+        "pathfinders_pouch",
+        "plated_greaves",
+        "rending_edge",
+        "bulwark_plate",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "6242d93802e9a12f",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "inertia_plating",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "e28fbbffa69d6219",
+      "items": [
+        "pathfinders_pouch",
+        "plated_greaves",
+        "crimson_scope",
+        "bulwark_plate",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "561dab49be221b20",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "quantum_shiv",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "fd4ca609a1210a5e",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "inertia_plating",
+        "slipguard_blade",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "a0fd992930c4d040",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "deadeye_scope",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    }
+  ],
+  "gemini": [
+    {
+      "id": "8bcf21942863a56b",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "storm_bow",
+        "armor_breaker",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "09ee775b91908402",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "crimson_reaver",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "faraday_shroud"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "32806960221c4ede",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "riot_gauntlet",
+        "armor_breaker",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "0e7f378e375db007",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "slipguard_blade",
+        "armor_breaker",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7a735b067a41a9bb",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "reaper_coil",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "5872df25c148b27c",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "cycle_edge",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    }
+  ],
   "geyser": [
     {
       "id": "5341a4d11cbfc76c",
@@ -3826,6 +4055,84 @@
         "snare_dynamo",
         "pyre_matrix",
         "inertia_plating"
+      ],
+      "recommended": false
+    }
+  ],
+  "launchpad": [
+    {
+      "id": "5f4f02ad23aef114",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "b011cdbafbb261e9",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "unyielding_core",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "55b1a2fe5749e0fc",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "static_primer",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "76a8d6ee3d046af6",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "mask_of_marples",
+        "unyielding_core",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7ca217077b64c43c",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "reservoir_plating",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "6ca16e41c5c130c0",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "surge_bracer",
+        "charge_beacon",
+        "lattice_bastion"
       ],
       "recommended": false
     }
@@ -5981,6 +6288,80 @@
         "signal_jammer",
         "chrono_charm",
         "gravlock_bulwark"
+      ],
+      "recommended": false
+    }
+  ],
+  "sapper": [
+    {
+      "id": "0b761e2cb4f4aaf4",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "crimson_reaver",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "armor_breaker"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "67f740746964f311",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "abcaae4d44f1773a",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "crimson_reaver",
+        "polarity_edge",
+        "primer_gauntlet",
+        "armor_breaker"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "2ecafd481792cb60",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "storm_bow",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "aeb11ee4e289d6f3",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "coup_blade",
+        "crimson_reaver",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "armor_breaker"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "35ef0cf618b5a364",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "slipguard_blade"
       ],
       "recommended": false
     }

@@ -29,7 +29,8 @@ static func answer(changes := {}) -> Dictionary:
 			{"id": "stellar", "name": "Stellar", "from": 1650}, {"id": "galactic", "name": "Galactic", "from": 1950}],
 		"you": {"placed": true, "matches": 41, "wins": 23, "placements": 10, "placements_left": 0, "rank": 2, "step": 2, "rating": 1512, "best": 2},
 		"level": 22, "entry_level": 15, "penalty": "", "penalty_until": 0, "last": null,
-		"queue": {"state": "idle", "searching": 14}, "pair": {"friend": "", "leader": true, "invite": ""},
+		"queue": {"state": "idle", "searching": 14}, "pair": {"friend": "", "members": [], "leader": true, "invite": ""},
+		"unranked": {"open": false, "message": "", "searching": 0, "penalty": "", "penalty_until": 0, "party": 5, "bots_after": 180, "server_free": true},
 	}
 	out.merge(changes, true)
 	return out
@@ -75,12 +76,12 @@ func _run() -> void:
 
 	_give(answer({"you": {"placed": false, "matches": 4, "wins": 3, "placements": 10, "placements_left": 6, "rank": -1, "step": 0, "rating": 0, "best": -1},
 		"last": {"match": "m", "outcome": "win", "placements_left": 6, "rank_before": -1, "rank": -1, "step_before": 0, "step": 0},
-		"pair": {"friend": "", "leader": true, "invite": "Bravo Pilot"}}))
+		"pair": {"friend": "", "members": [], "leader": true, "invite": "Bravo Pilot"}}))
 	_check(screen._rank.text == "Unranked" and screen._pips.visible and not screen._rating.visible, "placements hide the rating")
-	_check(screen._pair_accept.visible and screen._pair_leave.text == "Decline", "an invite can be joined or declined")
+	_check(screen.party._accept.visible and screen.party._leave.text == "Decline", "an invite can be joined or declined")
 	await _shot("placements")
 
-	_give(answer({"pair": {"friend": "Bravo Pilot", "leader": false, "invite": ""}}))
+	_give(answer({"pair": {"friend": "Bravo Pilot", "members": ["Bravo Pilot", "Alpha Pilot"], "leader": false, "invite": ""}}))
 	_check(screen._queue_button.disabled and screen._status.text.contains("starts the queue"), "the invited friend can't start the queue")
 	for closed: Array in [
 		[{"closed": "hours", "open": false}, "Friday, Saturday and Sunday, 7 PM to 11 PM ET"],
@@ -109,7 +110,7 @@ func _run() -> void:
 	await _shot("found")
 	_give(answer({"queue": {"state": "found", "since": 1767200000 - 200, "searching": 4, "until": 1767200000 + 12, "accepted": true, "count": 7, "needed": 10}}))
 	_check(overlay._accept.disabled and not overlay._decline.visible, "once accepted there is nothing left to press")
-	_give(answer({"queue": {"state": "queued", "since": 1767200000 - 200, "searching": 13, "note": "missed"}}))
+	_give(answer({"queue": {"state": "queued", "since": 1767200000 - 200, "searching": 13, "note": "kept"}}))
 	_check(not overlay._found.visible and _client.note.contains("didn't accept"), "a missed accept puts us back in the queue")
 
 	# A match we never expected in this session waits for the Rejoin button.
@@ -154,7 +155,7 @@ func _ranked_net(phase: String) -> DedicatedServer:
 	for t in 2:
 		seats.append(range(5).map(func(i: int) -> Dictionary: return {"name": "Pilot %d" % (t * 5 + i), "peer": t * 5 + i + 1, "ready": true, "held": false, "card": ["founder", "", 22] if i == 1 else [], "rank": t * 5 + i - 2 if t * 5 + i < 7 else 1, "step": 0 if t * 5 + i == 6 else i % 3 + 1}))
 		draft.append(range(5).map(func(i: int) -> Dictionary: return {"pick": "", "hover": "", "spells": [], "human": true, "name": "Player %d" % (i + 1)}))
-	net.lobby = {"ranked": "m", "first_team": 0, "comp": {"draft": "tournament", "series": 1}, "phase": phase, "map": MatchSetup.MAP_PRIME,
+	net.lobby = {"ranked": "m", "queue_mode": "ranked", "first_team": 0, "comp": {"draft": "tournament", "series": 1}, "phase": phase, "map": MatchSetup.MAP_PRIME,
 		"team_size": 5, "team_count": 2, "seats": seats, "you": 1, "leader": 1, "admin": false, "team": 0, "seat": 0}
 	net.draft_state = {"tournament": true, "phase": Draft.PHASE_PICK, "teams": draft, "bans": [[], []], "active": [[0, 0, -1]], "picking_team": 0, "banning_team": -1,
 		"reserve": [0.0, 0.0], "team_locks": [[], []], "turn": 3, "turns": 10, "held": ["res://data/klaxon.tres"]}
@@ -171,12 +172,15 @@ func _check_loading() -> void:
 	var card: LoadingCards.Seat = cards.seats[0][4]
 	_check(card.ranked and card.rank == 2 and card.step == 2 and cards.mode_name.ends_with("Ranked"), "loading cards show each player's rank")
 	await _shot("loading")
-	net.lobby.erase("ranked")
+	net.lobby.queue_mode = "unranked"
 	for row in net.lobby.seats:
 		for seat in row:
 			seat.erase("rank")
 	cards.populate([all.slice(0, 5), all.slice(5, 10)], MatchSetup.MAP_PRIME, net)
-	_check(not cards.seats[0][4].ranked and cards.mode_name.ends_with("Draft"), "and none in a normal match")
+	_check(not cards.seats[0][4].ranked and cards.mode_name.ends_with("Unranked"), "and none in an unranked match")
+	net.lobby.queue_mode = ""
+	cards.populate([all.slice(0, 5), all.slice(5, 10)], MatchSetup.MAP_PRIME, net)
+	_check(cards.mode_name.ends_with("Draft"), "or in a custom one")
 	cards.free()
 
 

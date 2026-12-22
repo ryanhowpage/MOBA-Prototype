@@ -54,6 +54,7 @@ type service struct {
 	roleRefresh    [64]sync.Mutex
 	cup            *cup
 	prog           *progression
+	social         *social
 	rules          *rankedRules
 	ranked         *rankedQueue
 	limits         map[string]bucket
@@ -90,6 +91,10 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
+	if _, e = db.Exec(friendsSchema); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if _, e = db.Exec(cupSchema); e != nil {
 		db.Close()
 		return nil, e
@@ -104,7 +109,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
 		db.Close()
 		return nil, e
@@ -259,6 +264,7 @@ func (s *service) routes() http.Handler {
 		mux.HandleFunc(route, handle(fn))
 	}
 	s.progressionRoutes(mux)
+	s.socialRoutes(mux)
 	s.rankedRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -268,7 +274,10 @@ func (s *service) routes() http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		auth := strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/v1/auth/")
 		allowed := false
-		if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
+		if r.URL.Path == "/v1/social" {
+			// Every open game asks every few seconds, often several in one home.
+			allowed = s.allowAt("social:"+remote(r), 150)
+		} else if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
 			// Clients in the queue ask every few seconds, often two in one home.
 			allowed = s.allowAt("ranked:"+remote(r), 150)
 		} else {

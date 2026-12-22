@@ -21,6 +21,7 @@ var _visor_mat: StandardMaterial3D
 var _rings: Array[Node3D] = []
 var _wings: Array[Node3D] = []
 var _orbit := 0.0
+var _fall_start := Vector3.ZERO
 
 
 func _build() -> void:
@@ -31,6 +32,13 @@ func _build() -> void:
 	stride = 0.58
 	arm_swing = 0.5
 	lean = 0.3
+	motion_style({
+		"breath_rate": 3.1, "breath": 0.78, "sway_rate": 1.8, "sway": 0.72,
+		"fidget": "tilt", "fidget_every": 6.8, "fidget_len": 1.35,
+		"bounce": 0.28, "swagger": 0.85, "nod": -0.18, "crouch": 0.18,
+		"atk_lean": -0.3, "atk_twist": 0.24, "atk_follow": 3.65,
+		"cast_snap": 3.2, "cast_accent": "hop", "cast_amp": 0.48,
+	})
 	_ring_mat = DarkRelay.glow_mat(VIOLET, 1.0)
 	_visor_mat = DarkRelay.glow_mat(VIOLET, VISOR_GLOW)
 	var silver := DarkRelay.hull_mat(SILVER.darkened(0.2))
@@ -72,7 +80,11 @@ func on_revive() -> void:
 
 
 func _pose(delta: float) -> void:
+	# Capture the offset once, before the shared pose resets the hips.
+	if dying and death_t == 0.0:
+		_fall_start = hips.position - Vector3.UP * hip_height
 	pose_humanoid()
+	leg_r.scale.y = 1.0
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
 	# Wings flex at idle and sweep back on the run.
@@ -82,7 +94,7 @@ func _pose(delta: float) -> void:
 	# Idle: she bobs on her toes like she's about to take off, knees flexing
 	# in turn and arms floating out for balance.
 	var bob := sin(time * 2.4)
-	hips.position.y += 0.05 * absf(bob) * still
+	hips.position.y += 0.018 * bob * bob * still
 	head.rotation.y += 0.35 * sin(time * 0.8) * still
 	torso.rotation.z += 0.1 * bob * still
 	# Both arms are held off her sides, clear of the rings.
@@ -98,22 +110,40 @@ func _pose(delta: float) -> void:
 	arm_r.rotation.z -= 0.3 * run
 	var rate := 1.2 + 3.0 * run
 	var glow := 1.8
-	# Attack: a snap kick with the right leg.
-	if windup_blend > 0.0:
-		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.5, windup_blend)
-		torso.rotation.x -= 0.1 * windup_blend
-	if attack_kick > 0.0:
-		var k := sin(PI * minf(attack_kick * 1.4, 1.0))
-		leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.5, k)
-		torso.rotation.x -= 0.25 * k
-		_arm(arm_l, Vector3(-0.8, 0.0, 0.5), k)
-		glow += 1.5 * k
+	# The boot is already at full extension when the bash connects.
+	if time > 0.0 and not dying:
+		var hit := ease01(attack_kick / 0.8)
+		var weight := (1.0 - move_blend) * (1.0 - ease01(cast_t() / 0.16) * cast_env())
+		var snap := hit * weight
+		var draw := windup_blend * (1.0 - hit) * weight
+		var arc := sin(PI * snap)
+		var hover := flourish()
+		# The planted pose takes over faster than the airborne hips can settle.
+		var carry := minf(hit, 1.0 - move_blend * move_blend)
+		carry = minf(carry, 1.0 - ease01(cast_t() / 0.5) * cast_env())
+		hips.position.y += 0.105 * hover + 0.17 * carry + 0.08 * sin(PI * carry)
+		hips.position.z += 1.25 * carry - 0.055 * draw
+		leg_r.scale.y += 0.13 * snap
+		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.52, draw)
+		leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.73, snap)
+		leg_r.rotation.z -= 0.16 * arc
+		leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.56, snap)
+		torso.rotation.x -= 0.52 * snap + 0.12 * arc
+		torso.rotation.y += 0.19 * snap - 0.27 * draw
+		head.rotation.x += 0.36 * snap
+		_arm(arm_l, Vector3(-0.85, 0, 0.76), snap)
+		_arm(arm_r, Vector3(0.85, 0, -0.68), snap)
+		var flick := sin(TAU * flourish_t()) * hover
+		_wing_pose(0.53 * run + 0.24 * snap, 0.15 * snap + 0.51 * flick, 0.12 * step)
+		glow += 1.5 * snap + 0.72 * hover
 	if cast_pulse > 0.0:
 		var c := _cast_pose()
 		rate += c.x
 		glow += c.y
-	if not dying:
-		rotation.x = 0.0
+	if dying:
+		rate *= 1.0 - ease01(death_t / 0.63)
+	else:
+		_visor_mat.emission_energy_multiplier = VISOR_GLOW
 	_orbit += rate * delta
 	_rings[0].rotation.y = _orbit
 	_rings[1].rotation.y = -_orbit * 1.3
@@ -122,77 +152,102 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.1
 
 
-## The ability poses. Returns (extra ring spin, extra glow).
+func _wing_pose(sweep: float, flare: float, bank: float) -> void:
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_wings[i].rotation.y = side * sweep
+		_wings[i].rotation.z += side * flare + bank
+
+
+## Return extra thruster speed and glow. Complete rotations about the hips
+## independently of the envelope so recovery never unwinds a finished turn.
 func _cast_pose() -> Vector2:
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.16) * cast_env()
+	var push := sin(PI * t)
 	match cast_key:
 		"Q":
-			# Close Pass: drops low, leans hard, arms swept back like wings.
-			torso.rotation.x += 0.5 * w
-			hips.position.y -= 0.12 * w
-			_arm(arm_l, Vector3(0.9, 0.0, 0.5), w)
-			_arm(arm_r, Vector3(0.9, 0.0, -0.5), w)
-			for i in _wings.size():
-				_wings[i].rotation.y += (0.5 if i == 0 else -0.5) * w
-			return Vector2(8.0 * w, 2.0 * w)
+			# Slip a wing under the pass, the outside hand high for balance.
+			torso.rotation += Vector3(0.53, -0.18, -0.57 + 0.19 * push) * w
+			head.rotation += Vector3(-0.39, 0.16, 0.33) * w
+			_arm(arm_l, Vector3(0.92, 0, 0.71), w)
+			_arm(arm_r, Vector3(0.49, 0, -1.05), w)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.43, w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.58, w)
+			hips.position.x -= 0.18 * w
+			hips.position.y = lerpf(hips.position.y, 0.94, w)
+			_wing_pose(0.73 * w + _wings[1].rotation.y * (1.0 - w), -0.14 * w, -0.22 * w)
+			return Vector2(7.0, 2.4) * w
 		"W":
-			# Delta-V: a sprinter's burst. She drops into a crouch, leans far
-			# forward with both arms swept back past her hips, chin up, and
-			# the wings flare as the rings blaze.
-			for i in _wings.size():
-				_wings[i].rotation.z += (-0.5 if i == 0 else 0.5) * w
-			var dip := ease01(t / 0.12)
-			_arm(arm_l, Vector3(1.0, 0.3, 0.55), dip * w)
-			_arm(arm_r, Vector3(1.0, -0.3, -0.55), dip * w)
-			torso.rotation.x += 0.55 * dip * w
-			head.rotation.x -= 0.4 * dip * w
-			hips.position.y -= 0.14 * dip * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, dip * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.45, dip * w)
-			return Vector2(10.0 * w, 3.5 * w)
+			# A single hard downbeat, then a sprinter's split stance.
+			_wing_pose(-0.32 * w + _wings[1].rotation.y * (1.0 - w), (0.47 - 0.69 * push) * w, 0)
+			torso.rotation += Vector3(0.42, 0.28, 0.17) * w
+			head.rotation.x -= 0.28 * w
+			_arm(arm_l, Vector3(-1.18, 0.1, 0.44), w)
+			_arm(arm_r, Vector3(1.02, 0, -0.55), w)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.52, w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.69, w)
+			hips.position.y = lerpf(hips.position.y, 0.92 + 0.085 * push, w)
+			return Vector2(10.0, 3.5) * w
 		"E":
-			# Retroburn: a full back-flip over the cast, tucked.
-			var flip := ease01(clampf(t / 0.7, 0.0, 1.0))
-			rotation.x = -TAU * flip * w if w > 0.2 else 0.0
-			position.y = 0.4 * sin(PI * flip) * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.2, w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.2, w)
-			return Vector2(6.0 * w, 2.5 * w)
+			# Rotate the tucked pilot around her belt, not around the floor.
+			var flip := ease01(t / 0.84)
+			var tuck := sin(PI * flip)
+			hips.rotation.x = -TAU * flip
+			hips.position.y += 0.56 * tuck
+			hips.position.z -= 0.23 * tuck
+			torso.rotation.x -= 0.28 * tuck
+			head.rotation.x += 0.35 * tuck
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.13, tuck)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.04, tuck)
+			_arm(arm_l, Vector3(-1.3, 0, 0.66), w)
+			_arm(arm_r, Vector3(-1.3, 0, -0.66), w)
+			_wing_pose(0.94 * w + _wings[1].rotation.y * (1.0 - w), 0.29 * w, 0)
+			return Vector2(6.0, 2.5) * w
 		"R":
-			# Escape Velocity: a spinning loop round the target, then a drop-kick.
-			var loop := ease01(clampf(t / 0.45, 0.0, 1.0))
-			var kick := ease01((t - 0.45) / 0.12)
-			rotation.y = TAU * loop * (1.0 - kick) * w
-			position.y = 0.3 * sin(PI * loop) * w
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.6, kick * w)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.4, kick * w)
-			torso.rotation.x -= 0.4 * kick * w
-			return Vector2(12.0 * w, 4.0 * w)
+			# Bank through a complete circle. Unfold both boots together
+			# as the pilot comes around to face the target again.
+			var phase := minf(t / 0.67, 1.0)
+			var loop := phase - 0.16 * sin(TAU * phase) / TAU
+			var bank := sin(PI * loop)
+			var kick := ease01((t - 0.56) / 0.15) * ease01((1.0 - t) / 0.23)
+			hips.rotation.y += TAU * loop
+			hips.position += Vector3(0.78 * sin(TAU * loop), 0.68 * bank + 0.35 * kick,
+					0.69 * (1.0 - cos(TAU * loop)) + 0.63 * kick)
+			torso.rotation += Vector3(0.28 * bank - 0.88 * kick, 0, -0.74 * bank)
+			head.rotation.x += 0.62 * kick
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.63, bank)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.44, bank)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.54, kick)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.54, kick)
+			_arm(arm_l, Vector3(0.6, 0, 1.19), w)
+			_arm(arm_r, Vector3(0.6, 0, -1.19), w)
+			_wing_pose(_wings[1].rotation.y * (1.0 - w) + 0.61 * bank - 0.29 * kick, 0.34 * w, 0.18 * bank)
+			return Vector2(12.0, 4.0) * w
 	return Vector2.ZERO
 
 
-## Death: the rings slow and stop, the wings fold and the glow fades.
 func _death_extra(d: float) -> void:
-	# Her own fall: knocked out of the air, she spins a half turn and dives
-	# forward flat, arms flung ahead and legs trailing.
-	var a := ease01(d / 0.3)
-	var b := ease01((d - 0.15) / 0.55)
-	rotation = Vector3(1.35 * b, -PI * 0.6 * a * death_side, 0.0)
-	position.y = 0.25 * sin(PI * clampf(d / 0.55, 0.0, 1.0)) - 0.05 * b
-	hips.position = Vector3(0.0, hip_height * (1.0 - 0.15 * a), 0.0)
-	hips.rotation = Vector3.ZERO
-	leg_l.rotation = Vector3(0.55 * a, 0.0, 0.2 * a)
-	leg_r.rotation = Vector3(0.75 * a, 0.0, -0.15 * a)
-	torso.rotation = Vector3(-0.3 * b, 0.0, 0.0)
-	head.rotation = Vector3(-0.5 * b, 0.0, 0.0)
-	_arm(arm_l, Vector3(-2.9, 0.0, 0.35), a)
-	_arm(arm_r, Vector3(-2.9, 0.0, -0.35), a)
+	# Land chest first so the folded wings stay above the deck.
+	var spin := ease01(d / 0.51)
+	var fall := ease01((d - 0.15) / 0.48)
+	var slide := ease01((d - 0.44) / 0.48)
+	var fold := ease01(d / 0.53)
+	var lift := sin(PI * clampf(d / 0.63, 0.0, 1.0))
+	rotation = Vector3.ZERO
+	position.y = 0.0
+	hips.rotation = Vector3(PI * 0.5 * fall, -0.64 * PI * spin * death_side, 0)
+	hips.position = Vector3(0.36 * slide * death_side, lerpf(hip_height, 0.28, fall) + 0.49 * lift, 0.19 * slide)
+	hips.position += _fall_start * (1.0 - ease01(d / 0.12))
+	leg_l.rotation = Vector3(0.45 * lift, 0, 0.19 * fold)
+	leg_r.rotation = Vector3(0.76 * lift, 0, -0.14 * fold)
+	torso.rotation = Vector3.ZERO
+	head.rotation = Vector3(-0.34 * fold, 0.39 * fold * death_side, 0)
+	arm_l.rotation = Vector3(-2.96 * fold, 0, 0.53)
+	arm_r.rotation = Vector3(-2.93 * fold, 0, -0.71)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_wings[i].rotation = Vector3(-0.48 * fold, 0.42 * fold * side, -1.37 * fold * side)
 	var fade := 1.0 - ease01(d / 0.8)
-	_orbit += 0.05 * fade
-	_rings[0].rotation.y = _orbit
-	_rings[1].rotation.y = -_orbit * 1.3
-	for i in _wings.size():
-		_wings[i].rotation.z = lerpf(_wings[i].rotation.z, (0.6 if i == 0 else -0.6), ease01(d / 0.5))
 	_ring_mat.emission_energy_multiplier = 1.8 * fade
 	_visor_mat.emission_energy_multiplier = VISOR_GLOW * (1.0 - ease01((d - 0.3) / 0.6))
