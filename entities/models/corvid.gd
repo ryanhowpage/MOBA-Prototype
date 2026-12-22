@@ -95,6 +95,11 @@ func on_attack() -> void:
 	_next_left = not _next_left
 
 
+## Fade the stepped idle twitch out before it can snap the head mid-stride.
+func flourish() -> float:
+	return super.flourish() * idle_weight()
+
+
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation = Vector3(-windup_blend * 1.2 - attack_kick * 0.5 + step * 0.4, 0, -0.1)

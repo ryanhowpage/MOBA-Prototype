@@ -42,7 +42,7 @@ func _loose_parts() -> void:
 	_tails.rotation = Vector3(-0.3 * sin(gait_phase - 0.6) * walk - 0.4 * flare,
 			0.32 * snap, 0.68 * spin + 0.28 * wave)
 	var orbit := TAU * ease01(t) if cast_pulse > 0.0 else 0.0
-	var rattle := 0.12 * sin(3.0 * gait_phase) * walk + 0.38 * snap + 0.24 * wave
+	var rattle := 0.12 * sin(2.0 * gait_phase) * walk + 0.38 * snap + 0.24 * wave
 	_scrap_l.rotation = Vector3(rattle, orbit, -rattle)
 	_scrap_r.rotation = Vector3(-rattle, -orbit, rattle)
 
