@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -346,5 +347,35 @@ func TestNewVoyager(t *testing.T) {
 	}
 	if !slices.Contains(p.locked("main", late), "nova") {
 		t.Fatal("then it takes a Key")
+	}
+}
+
+func TestCosmeticsAndLevel(t *testing.T) {
+	f := setup(t, true)
+	a := f.player()
+	if l, e := f.s.accountLevel(f.s.db, a.Account.ID, "main"); l != 1 || e != nil {
+		t.Fatal(l, e)
+	}
+	f.play("main", a.Account.ID, 0, 30, nil)
+	if l, e := f.s.accountLevel(f.s.db, a.Account.ID, "main"); l != 3 || e != nil {
+		t.Fatal(l, e)
+	}
+	give := func(kind string) error {
+		return f.s.transact(t.Context(), func(tx *sql.Tx) error {
+			return f.s.giveCosmetic(tx, a.Account.ID, "main", kind, "captain", "ranked_season", "s1:captain-banner")
+		})
+	}
+	for range 2 {
+		if e := give("banner"); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if give("voyager") == nil {
+		t.Fatal("a cosmetic can't be a Voyager")
+	}
+	var owned, noted int
+	f.s.db.QueryRow("SELECT (SELECT COUNT(*) FROM owned_items),(SELECT COUNT(*) FROM progress_ledger WHERE kind='ranked_season')").Scan(&owned, &noted)
+	if owned != 1 || noted != 1 {
+		t.Fatal("given once", owned, noted)
 	}
 }
