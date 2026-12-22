@@ -23,8 +23,8 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 | Bot avatar | `{"op": "set_avatar", "file": "config/avatar.png"}` sets the bot's profile picture from a PNG in the mailbox. |
 | Heartbeat | `status/heartbeat.json` and `status/channels.json` in the mailbox, every 30 minutes. |
 | `/download` | Launcher link and the SmartScreen tip. |
-| `/patchnotes [LIVE/DEV]` | Notes of the current build (DEV for testers only). |
-| `/status` | Current LIVE build (and DEV for testers), launcher date. |
+| `/patchnotes [LIVE/DEV]` | Notes of the current build (DEV for the DEV Tester role only). |
+| `/status` | Current LIVE build (and DEV for the DEV Tester role), launcher date. |
 | `/bot channel`, `/bot health`, `/bot test` | Manage-server only: pick where each kind of post goes, see loop health, post a test. |
 
 The bot never pings anyone except Ryan (the server owner) on update posts, and
