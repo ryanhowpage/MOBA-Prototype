@@ -555,6 +555,9 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 	var account: String = card[0] if card.size() == 3 and BadgeIcon.known(card[0]) else ""
 	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0) - (24.0 if account != "" else 0.0)
 	var name_font := DarkRelay.ui_font(600)
+	# The row is highlighted too, so a long name goes without "(you)".
+	if _text_w(name_font, name_text, 15) > room:
+		name_text = r.name
 	_text(name_font, Vector2(c0[1] + 38, base), name_text, 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, room)
 	var nw := minf(_text_w(name_font, name_text, 15), room)
 	if account != "":
