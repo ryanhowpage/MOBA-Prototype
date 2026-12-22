@@ -27,6 +27,7 @@ func _check(ok: bool, what: String) -> void:
 func _start() -> void:
 	var was: bool = Game.presentation
 	Game.presentation = true
+	var abyss: String = DeltaLook.abyss_material().shader.code
 	var world := _build()
 	_roofs(world)
 	_brush(world)
@@ -34,9 +35,15 @@ func _start() -> void:
 	world.free()
 	Game.presentation = false
 	world = _build()
-	var left := world.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool:
-		return n.name.begins_with("Block") or n.name.begins_with("Roof") or n.name.begins_with("StaticCloud") or n.name.begins_with("SteamBank") or n.name.begins_with("Apron"))
-	_check(left.is_empty(), "a server builds none of the scenery (%d pieces)" % left.size())
+	var left := []
+	for n in world.find_children("*", "MeshInstance3D", true, false):
+		for part in ["Block", "Roof", "StaticCloud", "SteamBank", "Apron", "DeltaDeck", "DeckRim", "LaneStrip"]:
+			if n.name.begins_with(part):
+				left.append(n.name)
+		var mat := (n as MeshInstance3D).material_override as ShaderMaterial
+		if mat != null and mat.shader != null and mat.shader.code == abyss:
+			left.append("abyss")
+	_check(left.is_empty(), "a server builds none of the scenery (%s)" % [left])
 	world.free()
 	Game.presentation = was
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])

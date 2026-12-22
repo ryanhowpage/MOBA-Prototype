@@ -165,7 +165,8 @@ void fragment() {
 		float ring_w = in_plaza ? 3.2 : 3.5;
 		float ri = floor(cr / ring_w);
 		float n = in_plaza ? max(6.0, ri * 6.0) : max(6.0, ri * 9.0);
-		float ang = atan(c.y, c.x) / 6.2831853 + 0.5 + 0.25 / n * mod(ri, 2.0) * 2.0;
+		// atan(0, 0) is undefined, and NaN on some drivers.
+		float ang = (cr > 1e-4 ? atan(c.y, c.x) : 0.0) / 6.2831853 + 0.5 + 0.25 / n * mod(ri, 2.0) * 2.0;
 		float arc = 6.2831853 * max(cr, 0.5) / n;
 		vec2 lp = vec2(fract(ang * n) * arc, mod(cr, ring_w));
 		cell = vec2(floor(ang * n), ri + (in_plaza ? 40.0 : 80.0));
@@ -504,12 +505,13 @@ static func _block_mesh(poly: PackedVector2Array, h: float, bev: float, index: i
 	var uvs: PackedVector2Array = body[Mesh.ARRAY_TEX_UV]
 	for k in cols.size():
 		var c := cols[k]
-		# Rounded edges are plain iron: only the coping uses blue.
+		# Rounded edges (blue, from the sweep) are plain iron, not roof; from
+		# here on only the coping uses blue.
+		if c.b > 0.5:
+			c.r = 0.0
 		c.b = 0.0
 		var id := floori(uvs[k].x / MapSculpt.RIB_EVERY)
 		c.a = 0.0 if c.r < 0.5 and (id * 2 + index) % HOT_EVERY == 0 else 1.0
-		if uvs[k].y > h - bev - 0.02 and c.r > 0.5 and uvs[k].x > 0.0:
-			c.r = 0.0
 		cols[k] = c
 	body[Mesh.ARRAY_COLOR] = cols
 	var st2 := SurfaceTool.new()
@@ -1050,7 +1052,7 @@ static func apron(parent: Node3D, outline: PackedVector3Array) -> void:
 		for k in count:
 			var at := a + d * (len * (k + 0.5) / count)
 			_buttress(kit, at, d, o)
-			if k % 3 == 1:
+			if k % 3 == 1 and k < count - 1:  # Between two buttresses, never on a corner.
 				_vent(kit, at + d * (len / count * 0.5), d, o)
 		var mi := MeshInstance3D.new()
 		mi.name = "Apron%d" % i

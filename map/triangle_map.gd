@@ -218,6 +218,8 @@ static func _terrain(parent: Node3D, layout: TriangleLayout, base_walls := Packe
 ## A low hull wall along the deck's edge with glowing pylons at the corners
 ## and along each side, so the edge of the map reads at a glance.
 static func _rim(root: Node3D, layout: TriangleLayout) -> void:
+	if not Game.presentation:
+		return  # The dedicated server draws nothing.
 	var c := deck_outline(layout)
 	var body := DeltaLook.wall_material(0.7, 0.8)
 	var pylon_mat := DarkRelay.hull_mat(DeltaLook.COPING.darkened(0.2))
@@ -286,6 +288,8 @@ static func deck_outline(layout: TriangleLayout) -> PackedVector3Array:
 ## The nebula far below, and a triangular deck of hull plating to stand on
 ## (deck_material: Relay Prime's plated deck, with a plaza round each base).
 static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
+	if not Game.presentation:
+		return  # The dedicated server draws nothing.
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Game.floor_size
@@ -338,6 +342,8 @@ const DECK_PLAZA_RADIUS := 19.2
 ## bends (map/lane_ribbon.gd). The edge strips take the color of the end of
 ## the lane they are nearer, with the signal-white line at the midpoint.
 static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
+	if not Game.presentation:
+		return  # The dedicated server draws nothing.
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
