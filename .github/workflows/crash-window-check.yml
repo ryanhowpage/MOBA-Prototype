@@ -20,7 +20,7 @@ jobs:
           (cd launcher && go build -ldflags "-H windowsgui" -o ../w/RelayLauncher.exe .)
           (cd tools/accounts && go build -o ../../acc.exe .)
           curl -sSLo g.zip https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_win64.exe.zip
-          unzip -qo g.zip
+          python -m zipfile -e g.zip .
           cp Godot_v4.7.1-stable_win64.exe tools/_crashcheck/game/TheRelay.exe
           python - <<'P'
           import hashlib,json,os,shutil
