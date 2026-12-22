@@ -271,11 +271,19 @@ func _rigging(t: float, w: float, stride: float, drive: float) -> void:
 	var twist := 0.32 * tug if cast_key == "W" else 0.0
 	# Keep the free edge ahead of whichever thigh is leading. Only the
 	# right leg lifts the coil. Let both continue to swing after contact.
-	var lead := maxf(0.0, -minf(leg_l.rotation.x, leg_r.rotation.x))
-	var right := maxf(0.0, -leg_r.rotation.x)
-	_tabard_f.rotation = Vector3(-0.92 * lead - 0.13 * absf(swing) - 0.24 * pull, -twist, 0.08 * swing)
-	_tabard_b.rotation = Vector3(0.25 * stride + 0.16 * absf(trailing) + 0.32 * pull, -twist, -0.15 * trailing)
-	_coil.rotation = Vector3(-right - 0.15 * absf(trailing) - 0.28 * pull, -twist, 0.17 * trailing - 0.18 * right - 0.24 * pull)
+	var right := _thigh_lift(-leg_r.rotation.x, 0.34 * stride_scale)
+	var lead := right + _thigh_lift(-leg_l.rotation.x, 0.34 * stride_scale)
+	_tabard_f.rotation = Vector3(-0.92 * lead - 0.13 * swing * swing - 0.24 * pull, -twist, 0.08 * swing)
+	_tabard_b.rotation = Vector3(0.25 * stride + 0.16 * trailing * trailing + 0.32 * pull, -twist, -0.15 * trailing)
+	_coil.rotation = Vector3(-right - 0.15 * trailing * trailing - 0.28 * pull, -twist, 0.17 * trailing - 0.18 * right - 0.24 * pull)
+
+
+## Round the handoff between thighs as they pass. Outside the crossover
+## the cloth still follows the forward leg exactly.
+func _thigh_lift(angle: float, width: float) -> float:
+	if absf(angle) >= width:
+		return maxf(0.0, angle)
+	return (angle + width) * (angle + width) / (4.0 * width)
 
 
 ## The generator coasts to a stop. The hanging panels flare once as

@@ -235,8 +235,8 @@ func _cloth(t: float, w: float, lag: float, follow: float, sway: float) -> void:
 	_sash.rotation.x += drift + 0.12 * late
 	_sash.rotation.z = 0.25 * lag - 0.32 * sway + drift
 	_robe.rotation.z = 0.07 * lag - 0.08 * turn
-	_tails.rotation = Vector3(-0.32 * absf(lag) - drift, -0.3 * turn, 0.19 * late + 0.18 * sway)
-	_canteen.rotation = Vector3(0.36 * late - drift, 0.0, -0.13 * absf(lag) - drift)
+	_tails.rotation = Vector3(-0.32 * lag * lag - drift, -0.3 * turn, 0.19 * late + 0.18 * sway)
+	_canteen.rotation = Vector3(0.36 * late - drift, 0.0, -0.13 * lag * lag - drift)
 	_hood_tip.rotation = Vector3(0.11 * lag + drift, -0.22 * sway, 0.15 * late - drift)
 
 
