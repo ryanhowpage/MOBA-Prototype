@@ -17,6 +17,7 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
 
 ## You do not own
 
+- Balance is decided only by Ryan and Claude (`CLAUDE.md`, "Who does what").
 - The shop *panel* and inventory display (ui agent). Expose clean functions and
   signals the UI can call and listen to, such as `can_buy(champ, item)`,
   `buy(champ, item)`, `sell(champ, slot)` and an `inventory_changed` signal.
@@ -37,7 +38,7 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
   say what an item is *for* in five words, redesign it.
 - **Positionless.** No item is locked to a role or class. Utility items (wards, the
   utility starter quest item, ward-clearing tools) can be bought by anyone.
-- **Utility starter:** a quest item that earns gold from damaging enemy champions or
+- **Utility starter:** a quest item that earns gold from damaging enemy Voyagers or
   from allied minion kills nearby, then upgrades into a free ward item. It lets a
   player share a lane without starving; nobody is forced to buy it.
 - **No persistent power.** Items exist only for the match.

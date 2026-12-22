@@ -378,6 +378,12 @@ func _run() -> void:
 			vic = p.stream
 	_check(vic is AudioStreamOggVorbis and not vic.loop, "the victory music plays once, not on a loop")
 
+	Game.player = null
+	Audio.play_music("match")
+	Audio._on_match_ended(Game.TEAM_RED)
+	_check(Audio.music_track == "victory", "spectators hear the victory track for either winner")
+	Game.player = me
+
 	print("\n== UI, music and voice")
 	var b := Button.new()
 	get_tree().root.add_child(b)
