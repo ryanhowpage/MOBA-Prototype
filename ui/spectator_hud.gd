@@ -582,7 +582,7 @@ func _on_match_ended(winner_team: int) -> void:
 		sizes[r.team] = sizes.get(r.team, 0) + 1
 	_post_game.map_name = MatchSetup.map_name(sizes.values().max() if not sizes.is_empty() else 1, Game.map_id)
 	if net != null:
-		_post_game.next_draft_in = net.results_time
+		_post_game.follow_results(net)
 	_post_game.set_rows(rows)
 	# Results stay visible when the spectator hides the broadcast HUD.
 	var results_layer := CanvasLayer.new()

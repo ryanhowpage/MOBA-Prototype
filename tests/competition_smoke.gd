@@ -14,6 +14,16 @@ extends Node
 ## holds it next game.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+class ResultsServer extends DedicatedServer:
+	var updates: Array = []
+
+	func _admin_sender() -> int:
+		return 7
+
+	func _broadcast_lobby() -> void:
+		updates.append(_lobby_state(7))
+
+
 var _failures := 0
 var _rules: DraftRules
 var _pool: Array
@@ -426,7 +436,7 @@ func _test_jammer_remake() -> void:
 
 
 func _test_delayed_results() -> void:
-	var server := DedicatedServer.new()
+	var server := ResultsServer.new()
 	server.spectator_delay = 60.0
 	_check(server._results_wait(10.0) == 10.0, "No viewer needs a delay")
 	server._spectators[42] = {}
@@ -440,7 +450,25 @@ func _test_delayed_results() -> void:
 	server.phase = DedicatedServer.PHASE_RESULTS
 	server._restart_left = server._results_wait(server.draft_rules.results_time)
 	server._spectators.clear()
+	server._referees[7] = true
+	server.rpc_lobby_rules({"spectator_delay": 120.0})
+	_check(server.spectator_delay == 60.0, "A referee cannot move queued results past the lobby deadline")
+	server.updates.clear()
 	server._server_tick(0.1)
+	var panel := PostGameScreen.new()
+	var client := DedicatedServer.new()
+	client.results_time = 65.0
+	panel.next_draft_in = client.results_time
+	if panel.has_method("follow_results"):
+		panel.call("follow_results", client)
+	for update in server.updates:
+		client._lobby(update)
+	_check(is_equal_approx(panel.next_draft_in, server._restart_left) and is_equal_approx(client.results_time, server._restart_left), "Open and loading results screens get the shorter wait")
+	panel.free()
+	client.free()
+	server.phase = DedicatedServer.PHASE_LOBBY
+	server.rpc_lobby_rules({"spectator_delay": 120.0})
+	_check(server.spectator_delay == 120.0, "Delay can change again in the lobby")
 	_check(server._restart_left <= server.draft_rules.results_time, "The countdown shortens when delayed viewers leave")
 	server.free()
 

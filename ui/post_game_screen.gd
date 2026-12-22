@@ -158,6 +158,17 @@ func height() -> float:
 	return HERO_H + HEAD_H + teams.size() * TEAM_H + rows.size() * ROW_H + FOOT_H
 
 
+## A delayed viewer leaving can shorten the wait after the screen opens.
+func follow_results(net: DedicatedServer) -> void:
+	next_draft_in = net.results_time
+	net.lobby_received.connect(_sync_results)
+
+
+func _sync_results(info: Dictionary) -> void:
+	if info.get("results_left", -1.0) >= 0.0:
+		next_draft_in = minf(next_draft_in, info.results_left)
+
+
 func _process(delta: float) -> void:
 	if next_draft_in > 0.0:
 		next_draft_in = maxf(0.0, next_draft_in - delta)

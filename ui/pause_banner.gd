@@ -87,7 +87,7 @@ static func make_delay_control(server: DedicatedServer) -> HBoxContainer:
 	row.add_child(seconds)
 	seconds.value_changed.connect(func(value): server.send_lobby_rules({"spectator_delay": value}))
 	var sync := func(info: Dictionary):
-		row.visible = info.get("referee", false)
+		row.visible = info.get("referee", false) and info.get("phase") != DedicatedServer.PHASE_RESULTS
 		seconds.set_value_no_signal(float(info.get("comp", {}).get("spectator_delay", 0.0)))
 	server.lobby_received.connect(sync)
 	row.tree_exiting.connect(func(): server.lobby_received.disconnect(sync), CONNECT_ONE_SHOT)

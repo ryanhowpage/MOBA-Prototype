@@ -1191,7 +1191,11 @@ func _server_tick(delta: float) -> void:
 			return
 		PHASE_RESULTS:
 			# Shorter again once no delayed viewer is left to wait for.
-			_restart_left = minf(_restart_left - delta, _results_wait(draft_rules.results_time))
+			_restart_left -= delta
+			var limit := _results_wait(draft_rules.results_time)
+			if _restart_left > limit:
+				_restart_left = limit
+				_broadcast_lobby()
 			if _restart_left < 0.0:
 				_back_to_lobby()
 				return
@@ -1543,7 +1547,7 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 	if peer_id == 0:
 		return
 	var delay_only := rules.size() == 1 and rules.has("spectator_delay")
-	if phase != PHASE_LOBBY and not delay_only:
+	if phase == PHASE_RESULTS or (phase != PHASE_LOBBY and not delay_only):
 		return
 	if (rules.has("spectator_delay") or rules.has("fearless") or rules.has("official")) and not _referees.has(peer_id):
 		return
@@ -1832,7 +1836,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 	var watchers: Array = []
 	for id in _spectators:
 		watchers.append(_spectators[id].name)
-	return {"phase": phase, "team_size": seats_per_team(), "team_count": team_count(),
+	return {"phase": phase, "results_left": _restart_left if phase == PHASE_RESULTS and peer_id != RECORDER_ID and not _is_delayed(peer_id) else -1.0,
+		"team_size": seats_per_team(), "team_count": team_count(),
 		"spectator": _spectators.has(peer_id) or peer_id == RECORDER_ID, "spectators": watchers,
 		"max_spectators": max_spectators,
 		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
@@ -3966,8 +3971,8 @@ func _on_match_ended(team: int) -> void:
 		accounts.submit(report)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
-	_broadcast_lobby()
 	_restart_left = wait
+	_broadcast_lobby()
 
 
 func _is_delayed(peer_id: int) -> bool:
@@ -5494,6 +5499,8 @@ func rpc_use_spell(index: int, pos: Vector2) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _lobby(info: Dictionary) -> void:
 	lobby = info
+	if info.get("results_left", -1.0) >= 0.0:
+		results_time = info.results_left
 	spectating = info.get("spectator", false)
 	var c: Dictionary = info.get("comp", {})
 	Game.team_labels = c.get("team_names", ["", "", ""]).duplicate()
