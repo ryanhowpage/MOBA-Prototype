@@ -120,6 +120,8 @@ const MOTIFS := {
 	# Strafe: short muzzle streaks with brass casings tumbling out and down.
 	# Payload: designator crosshair glints and red dots.
 	"designator": {"tex": "cross", "tex2": "dot", "g": Vector3(0, -2, 0), "size": 0.12, "life": 0.6, "speed": 2.0, "grow": 1.6},
+	# Thrum: wax flakes off the comb and drops of honey light.
+	"hive": {"tex": "hex", "tex2": "dot", "g": Vector3(0, 0.5, 0), "size": 0.13, "life": 0.9, "speed": 1.7, "spin": true, "damping": 1.4},
 	# Stowaway: crate splinters tumbling out, magenta knife slashes.
 	"cargo": {"tex": "square", "tex2": "slash", "g": Vector3(0, -7, 0), "size": 0.13, "life": 0.7, "speed": 3.2, "spin": true, "damping": 0.8},
 	# Drogue: re-entry embers streaking down, scorched slashes.
@@ -806,9 +808,17 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			root.queue_free()
 			heal_cue(u, rec, t, 0.6)
 			return true
-		"route_toll", "decoy_feedback":
-			# Meridian's Toll and Mirage's Feedback tick on the enemy, not on
-			# the Voyager (who may be far away): a small spark on whoever paid.
+		"decoy_feedback":
+			# Mirage's Feedback ticks on whoever hit the decoy: a lick of glare.
+			root.queue_free()
+			if _ok(t):
+				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.8)
+				if g != null:
+					FxKit.of("mirage").feedback(g, _scale(t))
+			return true
+		"route_toll":
+			# Meridian's Toll ticks on the enemy, not on the Voyager (who may be
+			# far away): a small spark on whoever paid.
 			root.queue_free()
 			if _ok(t):
 				var tsc := _scale(t)
@@ -816,10 +826,9 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				if hit != null:
 					flash(hit, Vector3.ZERO, rec.color, 0.7 * tsc, 0.2)
 					burst(hit, Vector3.ZERO, rec, 0.4)
-				if pe == "route_toll":
-					var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.6)
-					if g != null:
-						shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
+				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.6)
+				if g != null:
+					shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
 			return true
 		"shield_allies":
 			# Resonance: a consonant ring rolls out as far as it shields, and a
@@ -961,19 +970,22 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			shock_ring(root, Vector3.ZERO, rec.accent, 1.1 * sc, 0.35)
 			return true
 		"heal_near_target":
-			# Pollinate: a pollen bloom bursts from whoever Bloom touched and
-			# drifts out as far as it heals (each healed ally gets its own
-			# rising petals from the "healed" event).
+			# Pollinate: a puff of pollen off whoever Bloom touched, its seeds
+			# drifting out as far as it heals (each healed ally gets its own
+			# small flower from the "healed" event).
 			var r: float = p.radius if p != null and p.radius > 0.0 else 5.0
 			var cpos: Vector3 = t.global_position if _ok(t) else u.global_position
 			var g := spawn_root(Vector3(cpos.x, 0.0, cpos.z), 1.4)
 			if g != null:
-				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.8, 0.1)
-				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.5, 0.6, 0.06)
-				var ps := motif_spec(rec, "burst", 1.2)
-				ps["pos"] = Vector3(0, 0.8, 0)
-				particles(g, ps)
-			crown(root, rec, sc)
+				FxKit.of("bloom").pollinate(g, r)
+			return true
+		"lethal_decoy":
+			# Shimmer: a pillar of haze where the saved ally stood, so nobody
+			# sees which way they went.
+			if _ok(t):
+				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 1.4)
+				if g != null:
+					FxKit.of("mirage").save(g, _scale(t))
 			return true
 		"charged_on":
 			# Polarity reaches 5 charges: the coils flare and a spark ring

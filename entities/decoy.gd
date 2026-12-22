@@ -249,8 +249,7 @@ func vanish() -> void:
 	if AbilityFx.enabled() and is_inside_tree():
 		var root := AbilityFx.spawn_root(global_position, 0.7)
 		if root != null:
-			var col := data.color_tint if data != null else Color.WHITE
-			AbilityFx.nova(root, Vector3(0, 1.0, 0), col, 1.4, 0.4)
+			FxKit.of("mirage").vanish(root)
 	queue_free()
 
 
