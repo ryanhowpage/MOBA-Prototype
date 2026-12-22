@@ -103,7 +103,7 @@ GitHub Actions does the normal publishing:
 | What | Workflow | When |
 | --- | --- | --- |
 | Main (LIVE) | `publish-launcher.yml` | Every push to `main` that changes the game (docs, the relay bot and `deploy/` don't count), while `main_auto_publish=true` in `.github/launcher-publish.cfg`. By hand: channel `main` with `PUBLISH MAIN` typed to confirm |
-| DEV BUILD | `dev-daily-publish.yml` | Once a day at 6 AM ET (11:00 UTC) if DEV changed. For an urgent fix, run it with force on, or run `publish-launcher.yml` with channel `beta` and mode `publish` |
+| DEV BUILD | `dev-daily-publish.yml` | After every merge to `beta/nebula-touched` that changes the game, together with the DEV server; merges close together share one update. A daily check at 6 AM ET (11:00 UTC) catches anything missed. By hand: run it with force on, or run `publish-launcher.yml` with channel `beta` and mode `publish` |
 | Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
 | The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
 
