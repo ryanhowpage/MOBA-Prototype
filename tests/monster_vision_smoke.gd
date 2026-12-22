@@ -25,6 +25,7 @@ func _run() -> void:
 	_beacon()
 	Game.presentation = true
 	_ward()
+	_death()
 	print("RESULT: %d failure(s)" % _failures)
 	get_tree().quit(int(_failures > 0))
 
@@ -146,3 +147,17 @@ func _ward() -> void:
 	ward._process(0.016)
 	_check(ward.reveals_fog() and ward._ring.is_visible_in_tree(), "V32 recovered ward shows sight")
 	ward.free()
+
+
+func _death() -> void:
+	for seen in [false, true]:
+		var mon := _sentinel()
+		if seen:
+			mon.position = Game.player.position
+		Game.vision.rebuild()
+		mon._apply_fog()
+		var before := get_child_count()
+		mon.show_death()
+		_check(mon.visible == seen and (get_child_count() > before) == seen,
+				"V33 death effects match camp visibility (%s)" % seen)
+		mon.free()

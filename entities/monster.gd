@@ -126,6 +126,8 @@ func show_death() -> void:
 	if _death_shown or not Game.presentation:
 		return
 	_death_shown = true
+	if camp_data != null and not is_visible_in_tree():
+		return
 	var world := get_parent()
 	NpcFx.death(world, global_position, model_id(), death_color(), radius)
 	var a := MonsterAnim.of(self)
