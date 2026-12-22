@@ -377,6 +377,8 @@ func _process(delta: float) -> void:
 		var u = _units.get(id)
 		if u == null or not is_instance_valid(u) or u == player:
 			continue
+		if u is Champion:
+			u.model_interpolation_delta = render_delta
 		var t: Vector3 = _targets[id]
 		var at = _sample_at(id, render_tick, u if u is Champion and u.alive else null)
 		if at != null:
