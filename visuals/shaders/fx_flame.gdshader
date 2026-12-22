@@ -38,7 +38,7 @@ void vertex() {
 	float t = clamp((age - INSTANCE_CUSTOM.x) / max(INSTANCE_CUSTOM.y, 0.01), 0.0, 1.0);
 	seed = INSTANCE_CUSTOM.z;
 	// Shoots up, holds, then tears off the ground and burns out as it climbs.
-	float shoot = clamp((age - INSTANCE_CUSTOM.x) / min(INSTANCE_CUSTOM.y * 0.28, 0.25), 0.0, 1.0);
+	float shoot = clamp((age - INSTANCE_CUSTOM.x) / clamp(INSTANCE_CUSTOM.y * 0.28, 0.01, 0.25), 0.0, 1.0);
 	float rise = 1.0 - pow(1.0 - shoot, 3.0);
 	gone = smoothstep(0.42, 1.0, t);
 	vec3 base = MODEL_MATRIX[3].xyz;
