@@ -1287,7 +1287,7 @@ func damaging_kind() -> bool:
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
+	return kind in ["light_delay", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
 
 
