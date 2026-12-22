@@ -291,7 +291,7 @@ BURNOUT = (
 # --- Drogue
 
 HIGH_ORBIT = (
-    plate("M-4 120Q20 78 64 78Q108 78 132 120Z", "#31517e") + edge("M12 104Q34 84 64 84Q94 84 116 104", ICE, 5)
+    plate("M8 116Q26 78 64 78Q102 78 120 116Z", "#31517e") + edge("M22 100Q38 84 64 84Q90 84 106 100", ICE, 5)
     + line("M12 60Q30 32 40 34M116 60Q98 32 88 34", "ACC", 6)
     + plate("M64 4Q88 20 88 52V68H40V52Q40 20 64 4Z", STEEL) + paint("M61 12Q45 26 45 52V63H56V26Z", LIGHT)
     + disc(66, 38, 10, NIGHT, 3) + dot(63, 35, 4, ICE) + plate("M36 62H92V74H36Z", AMBER)
@@ -408,3 +408,9 @@ V3 = {
     "crucible_passive": HEAT_SINK, "crucible_q": LADLE, "crucible_w": FORGE_WARD, "crucible_e": QUENCH, "crucible_r": CRUCIBLE,
     "magnetar_passive": FLUX, "magnetar_q": FIELD_LINE, "magnetar_w": REPULSE, "magnetar_e": ATTRACT, "magnetar_r": NEUTRON,
 }
+
+# Size for drawings that would be cut off at the picture's edge.
+FIT = {"crucible_e": (0, 4, 0.92), "perihelion_passive": (3, -2, 0.88), "cinder_passive": (4, -1, 0.92), "flashpoint_r": (0, 0, 0.92),
+       "magnetar_w": (0, 0, 0.92), "rover_e": (3, 0, 0.96)}
+for _key, (_dx, _dy, _size) in FIT.items():
+    V3[_key] = turn(V3[_key], 0, _dx, _dy, _size)

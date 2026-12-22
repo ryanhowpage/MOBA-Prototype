@@ -663,3 +663,9 @@ V3 = {
     "geyser_passive": CRUST, "geyser_q": CRACKLINE, "geyser_w": MANTLE, "geyser_e": BLOWHOLE, "geyser_r": CRYOVOLCANO,
     "coil_passive": POLARITY, "coil_q": SPIN, "coil_w": SLAM, "coil_e": FIST, "coil_r": COLLAPSE,
 }
+
+# Size for drawings that would be cut off at the picture's edge.
+FIT = {"coil_w": (0, -1, 0.88), "bloom_w": (0, 2, 0.92), "oort_r": (0, 0, 0.92), "coil_q": (0, 0, 0.92), "mirage_e": (0, 0, 0.92),
+       "lagrange_e": (0, 0, 0.92), "payload_r": (0, 2, 0.94), "geyser_passive": (0, 1, 0.94), "geyser_q": (0, 0, 0.94), "vesper_q": (0, 0, 0.94)}
+for _key, (_dx, _dy, _size) in FIT.items():
+    V3[_key] = turn(V3[_key], 0, _dx, _dy, _size)
