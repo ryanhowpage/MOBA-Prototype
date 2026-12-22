@@ -362,14 +362,14 @@ const RECIPES := {
 	"passive:chorus/shield_allies": ["7AF1FF", "E8F4FF", "notes", "hex", "ring", ""],
 	"passive:chorus/damage_enemies": ["FF73D5", "CCA0FF", "notes", "cracks", "burst", ""],
 
-	"coil:Q": ["FF3ACE", "775AFF", "magnet", "spiral", "spiral", ""],
-	"coil:W": ["805AFF", "FF3ACE", "magnet", "cracks", "pillar", ""],
+	"coil:Q": ["FF3ACE", "775AFF", "magnet", "winding", "kit", ""],
+	"coil:W": ["805AFF", "FF3ACE", "magnet", "poles", "kit", ""],
 	## Charged Fist also uses this magnetic motif for its dash trail.
-	"coil:E": ["FF6AE7", "9AF9FF", "magnet", "", "spiral", ""],
-	"coil:R": ["E92AFF", "775AFF", "magnet", "vortex", "implode", ""],
-	"passive:coil": ["E07AF0", "A08AFF", "magnet", "", "crown", ""],
+	"coil:E": ["FF6AE7", "9AF9FF", "magnet", "dipole", "kit", ""],
+	"coil:R": ["E92AFF", "775AFF", "magnet", "collapse", "kit", ""],
+	"passive:coil": ["E07AF0", "A08AFF", "magnet", "", "kit", ""],
 	# Polarity at 5 charges: a white-hot discharge arcing through the crowd.
-	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "cracks", "burst", ""],
+	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "discharge", "kit", ""],
 
 	"corona:Q": ["FFE220", "FFBB00", "stars", "spokes", "sigil", ""],
 	"corona:W": ["FFEC40", "BEFF8C", "stars", "rings", "pillar", ""],
@@ -546,11 +546,11 @@ const RECIPES := {
 	"passive:tachyon": ["FFE370", "FFFFFF", "chrono", "", "ring", ""],
 
 	# Quasar: violet jets from a white-hot core.
-	"quasar:Q": ["B178FF", "E6E0FF", "jets", "", "burst", ""],
-	"quasar:W": ["9F5CFF", "C8F0FF", "jets", "rings", "ring", ""],
-	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "vortex", "ring", ""],
-	"quasar:R": ["A86BFF", "F0E8FF", "jets", "spokes", "pillar", ""],
-	"passive:quasar": ["C296FF", "FFFFFF", "jets", "", "crown", ""],
+	"quasar:Q": ["B178FF", "E6E0FF", "jets", "pulse", "kit", ""],
+	"quasar:W": ["9F5CFF", "C8F0FF", "jets", "lens", "kit", ""],
+	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "recoil", "kit", ""],
+	"quasar:R": ["A86BFF", "F0E8FF", "jets", "jets", "kit", ""],
+	"passive:quasar": ["C296FF", "FFFFFF", "jets", "feed", "kit", ""],
 
 	# Solstice: sky blue with sun gold by Day, deep moon blue by Night
 	# ("/night" recipes), both together in her dual stance ("/dual").
@@ -586,11 +586,11 @@ const RECIPES := {
 	"umbra:R": ["FFE857", "18101F", "dusk", "rings", "pillar", ""],
 	"passive:umbra": ["D9C341", "403050", "dusk", "", "ring", ""],
 	# Kessler: orbital debris. Cyan magnetic glow on bare-titanium "debris".
-	"kessler:Q": ["39FAFF", "D8E4EC", "debris", "cracks", "burst", ""],
-	"kessler:W": ["2AD0D8", "9FFCFF", "debris", "spiral", "spiral", ""],
-	"kessler:E": ["7FFEFF", "FFFFFF", "debris", "", "ring", ""],
-	"kessler:R": ["00F8FF", "E6FBFF", "debris", "", "nova", "star"],
-	"passive:kessler": ["4FEBF0", "B8C8D2", "debris", "", "crown", ""],
+	"kessler:Q": ["39FAFF", "D8E4EC", "debris", "crater", "kit", ""],
+	"kessler:W": ["2AD0D8", "9FFCFF", "debris", "debris_belt", "kit", ""],
+	"kessler:E": ["7FFEFF", "FFFFFF", "debris", "clear_orbit", "kit", ""],
+	"kessler:R": ["00F8FF", "E6FBFF", "debris", "chain", "kit", ""],
+	"passive:kessler": ["4FEBF0", "B8C8D2", "debris", "shard_orbit", "kit", ""],
 	"strafe:Q": ["F2B833", "A8ECFF", "tracers", "chevrons", "wings", ""],
 	"strafe:W": ["FFCA3A", "FFF2A0", "tracers", "", "spiral", ""],
 	"strafe:E": ["FFB31A", "FFFFFF", "tracers", "cracks", "burst", "bolt"],
@@ -604,14 +604,14 @@ const RECIPES := {
 	# Roche (DEV): pale moon silver-teal on the "moonchips" motif (chips of
 	# a torn moon ring drawn inward like a tide). Theft streams are silver;
 	# Roche Limit is a wide ring of debris with an inward pull.
-	"roche:Q": ["9FD4CF", "E8F0F2", "moonchips", "cracks", "burst", "knife"],
-	"roche:W": ["B8E6E1", "FFFFFF", "moonchips", "waves", "wings", ""],
-	"roche:E": ["7FC4BC", "E8F0F2", "moonchips", "", "implode", ""],
-	"roche:R": ["9FD4CF", "E8F0F2", "moonchips", "vortex", "nova", ""],
-	"passive:roche": ["9FD4CF", "E8F0F2", "moonchips", "", "ring", ""],
-	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "", "spiral", ""],
-	"passive:roche/shatter": ["FFFFFF", "9FD4CF", "moonchips", "", "burst", "bolt"],
-	"passive:roche/tether": ["7FC4BC", "FFFFFF", "moonchips", "", "sigil", ""],
+	"roche:Q": ["9FD4CF", "E8F0F2", "moonchips", "fracture", "kit", "moonshard"],
+	"roche:W": ["B8E6E1", "FFFFFF", "moonchips", "swell", "kit", ""],
+	"roche:E": ["7FC4BC", "E8F0F2", "moonchips", "bind", "kit", ""],
+	"roche:R": ["9FD4CF", "E8F0F2", "moonchips", "limit", "kit", ""],
+	"passive:roche": ["9FD4CF", "E8F0F2", "moonchips", "tithe", "kit", ""],
+	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "", "kit", ""],
+	"passive:roche/shatter": ["FFFFFF", "9FD4CF", "moonchips", "fracture", "kit", ""],
+	"passive:roche/tether": ["7FC4BC", "FFFFFF", "moonchips", "bind", "kit", ""],
 	# Vela (DEV): pale solar blue with sun-gold seams, on the "sails" motif
 	# (foil scraps streaming off on the solar wind). Sail Shot is a long
 	# pale lance with gold sparks at each unit it pierces; Solar Sail lights
