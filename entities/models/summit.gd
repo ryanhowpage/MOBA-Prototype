@@ -1,8 +1,9 @@
 extends ChampionModel
 ## Summit, Engage: the Highpoint Surveyor, a person from Home in a cream and
-## gold climbing suit. A close helmet with an amber glacier visor folded up
-## over a visible face, a loose breath mask at the neck, gold shoulder panels
-## and a hip harness with carabiners, slate softshell legs and crampon boots.
+## gold climbing suit. A sealed helmet with an amber glacier visor and a
+## breather over the chin (the sculpted mesh; the plain parts below still show
+## the older open one), gold shoulder panels and a hip harness with
+## carabiners, slate softshell legs and crampon boots.
 ## A tall alpine pack carries a red rope coil on top and a grapple launcher on
 ## its right side; an ice axe rides in the right hand and a blasting-charge
 ## pouch sits on the left hip. No thrusters, hull panels or glowing eyes.
@@ -71,6 +72,13 @@ var _charge: Node3D
 var _drop_shell: Node3D
 var _ground_axe: Node3D
 var _ground_rope: Node3D
+## Things that hang and swing, for the animators: the pennant over the beacon,
+## the gear on each side of the harness, and the loose rope end on the back of
+## the pack.
+var _pennant: Node3D
+var _rack_l: Node3D
+var _rack_r: Node3D
+var _rope_end: Node3D
 
 ## Which ability move is playing ("Q", "W", "E" or ""), and for how long.
 var _act := ""
@@ -237,9 +245,14 @@ func _build() -> void:
 	_drop_shell.top_level = true
 	_drop_shell.visible = false
 
+	_pennant = pivot(Vector3(0.222, 0.7, -0.11), _pack)
+	_rack_l = pivot(Vector3(0.25, 0.1, -0.03), hips)
+	_rack_r = pivot(Vector3(-0.25, 0.1, 0.02), hips)
+	_rope_end = pivot(Vector3(0.075, 0.0, -0.15), _coil)
+
 
 func _build_axe(p: Node3D) -> void:
-	part(cyl(0.022, 0.026, 0.78, 6), _slate, Vector3(0, 0.27, 0), Vector3.ZERO, Vector3.ONE, p)
+	part(cyl(0.022, 0.026, 0.78, 6), _rope_mat, Vector3(0, 0.27, 0), Vector3.ZERO, Vector3.ONE, p)
 	part(cyl(0.028, 0.028, 0.12, 6), _gold, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, p)
 	part(prism(0.03, 0.08, 0.03), _steel, Vector3(0, -0.15, 0), Vector3(180, 0, 0), Vector3.ONE, p)
 	var head_n := pivot(Vector3(0, 0.66, 0), p)
@@ -296,13 +309,15 @@ func on_death() -> void:
 func on_revive() -> void:
 	if not dying:
 		return
-	super.on_revive()
+	# Before super, which poses and syncs the body: everything is back at once.
 	_axe.visible = true
 	_ground_axe.visible = false
 	_ground_rope.visible = false
+	_drop_shell.visible = false
 	_coil.visible = true
 	_act = ""
 	_end_peak_drop()
+	super.on_revive()
 
 
 func _end_peak_drop() -> void:

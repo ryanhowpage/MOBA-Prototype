@@ -37,7 +37,7 @@ const WILD := {
 	"minor_c": [Color("8C8576"), Color("37332E"), 0.3, 0.05],       # Scrap hound: weathered scrap
 	"major": [Color("6E6488"), Color("2A2436"), 0.45, 0.035],       # Hollow warden: dusk violet
 	"prism_koi": [Color("D7D3E0"), Color("4A4560"), 0.9, 0.04],
-	"scrap_scout": [Color("8C8576"), Color("37332E"), 0.3, 0.05],
+	"scrap_scout": [Color("8C8576"), Color("37332E"), 0.3, 0.034],
 	"raider": [Color("7A6A5C"), Color("2E2824"), 0.3, 0.045],
 	"sentinel": [Color("8A8F9C"), Color("2F333D"), 0.3, 0.035],
 	"salvage_hauler": SALVAGE,
