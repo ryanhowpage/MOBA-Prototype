@@ -49,6 +49,9 @@ var _crystal_mat: StandardMaterial3D
 var _dust: Array[MeshInstance3D] = []
 var _crystal: MeshInstance3D
 
+## How much the left hand holds the rifle this frame (it wipes his visor).
+var _left := 1.0
+
 const GUN_REST := Vector3(-0.12, 0.55, 0.18)
 ## Where each dust puff starts (suit joints), in model space.
 const DUST_AT: Array[Vector3] = [Vector3(-0.12, 1.0, -0.05), Vector3(0.12, 1.0, -0.05),
@@ -196,14 +199,20 @@ func _pose(_delta: float) -> void:
 		_plant_feet()
 	# Whatever the pose did with the rifle, the hands stay on it (the left one
 	# runs free in Hot Seam), and the stock stays at his shoulder as it kicks.
-	_hold(arm_r, -1.0, _fist_r, GRIP_R, REACH_R)
-	_hold(arm_l, 1.0, _fist_l, GRIP_L, REACH_L, left)
+	_left = left
+	hold_gun()
 	_butt.position.z = clampf(GUN_REST.z - _gun.position.z, 0.0, BUFFER)
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _dust.size():
 		var dt := fmod(time * 0.8 + i * 0.21, 1.0)
 		_dust[i].position = DUST_AT[i] + Vector3(0, dt * 0.4, -dt * 0.2) * puff
 		_dust[i].scale = Vector3.ONE * (1.0 - dt) * 1.4 * puff
+
+
+## Both hands on the rifle wherever it points (GunAim turns it for a shot).
+func hold_gun() -> void:
+	_hold(arm_r, -1.0, _fist_r, GRIP_R, REACH_R)
+	_hold(arm_l, 1.0, _fist_l, GRIP_L, REACH_L, _left)
 
 
 ## Turns `arm` so its hand is on `grip` of the rifle, and its glove so the
