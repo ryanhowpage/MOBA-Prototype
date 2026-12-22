@@ -77,6 +77,8 @@ func (s *service) openRanked() error {
 	s.rules = rules
 	s.ranked = &rankedQueue{waiting: map[string]*rankedEntry{}, seen: map[string]int64{}, pairs: map[string]*rankedPair{}, invites: map[string]rankedInvite{}, notes: map[string]string{}, hold: map[string]int64{}}
 	s.ranked.start = s.startRankedMatch
+	// Match servers get a minute to show up again after this service restarts.
+	s.ranked.sweep = s.now().Unix() + 60
 	if _, e = s.db.Exec(rankedSchema); e != nil {
 		return e
 	}
@@ -319,7 +321,9 @@ func (s *service) rankedTick(ctx context.Context) error {
 		return failed
 	}
 	q.sweep = now + 60
-	_, e := s.db.ExecContext(ctx, "UPDATE ranked_matches SET state='expired',ended_at=? WHERE state='live' AND created_at<?", now, now-s.rules.Queue.ResultMinutes*60)
+	// Too long without a result, or without a word from its server: the match
+	// is gone, so its players may queue again. A late report still counts.
+	_, e := s.db.ExecContext(ctx, "UPDATE ranked_matches SET state='expired',ended_at=? WHERE state='live' AND (created_at<? OR seen_at<?)", now, now-s.rules.Queue.ResultMinutes*60, now-s.rules.Queue.SilentSeconds)
 	return errors.Join(failed, e)
 }
 
@@ -457,7 +461,7 @@ func (s *service) finishStart(o *rankedOffer, id string) {
 	s.ranked.mu.Lock()
 	defer s.ranked.mu.Unlock()
 	if e == nil {
-		_, e = s.db.Exec("UPDATE ranked_matches SET state='live',created_at=?,address=? WHERE id=?", now, address, id)
+		_, e = s.db.Exec("UPDATE ranked_matches SET state='live',created_at=?,seen_at=?,address=? WHERE id=?", now, now, address, id)
 	}
 	if e == nil {
 		for _, entry := range o.entries() {
@@ -857,7 +861,8 @@ func (s *service) rankedTop(w http.ResponseWriter, r *http.Request) error {
 
 // ------------------------------------------------------------ server routes
 
-// rankedRoster tells a match server who plays where.
+// rankedRoster tells a match server who plays where. The server asks again
+// every half minute (data/ranked_rules.tres), which shows it is still running.
 func (s *service) rankedRoster(w http.ResponseWriter, r *http.Request) error {
 	if !s.cfg.servers[remote(r)] {
 		return fail(403, "forbidden", "A registered game server is required.")
@@ -899,6 +904,9 @@ func (s *service) rankedRoster(w http.ResponseWriter, r *http.Request) error {
 		if p.placed() {
 			seats[i].Rank, seats[i].Step = p.Rank, s.rules.step(p.Rank, p.Rating)
 		}
+	}
+	if _, e = s.db.Exec("UPDATE ranked_matches SET seen_at=? WHERE id=?", s.now().Unix(), id); e != nil {
+		return e
 	}
 	respond(w, 200, map[string]any{"match": id, "seats": seats, "held": s.heldVoyagers(channel, s.now().Unix())})
 	return nil

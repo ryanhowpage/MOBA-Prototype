@@ -65,6 +65,7 @@ type rankedRules struct {
 		GoneSeconds     int64   `json:"gone_seconds"`
 		StartSeconds    int64   `json:"start_seconds"`
 		ResultMinutes   int64   `json:"result_minutes"`
+		SilentSeconds   int64   `json:"silent_seconds"`
 		PairRanksApart  int     `json:"pair_ranks_apart"`
 	}
 	Leaver struct {

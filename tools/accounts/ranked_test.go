@@ -394,10 +394,18 @@ func TestRankedCancel(t *testing.T) {
 func TestRankedExpires(t *testing.T) {
 	f := rankedSetup(t, 10)
 	match := f.play()
-	f.time = f.time.Add(181 * time.Minute)
+	for range 5 {
+		f.time = f.time.Add(2 * time.Minute)
+		f.roster(match)
+		f.tick()
+	}
+	if f.me(0).Queue.State != "ready" {
+		t.Fatal("a match whose server keeps asking is still running")
+	}
+	f.time = f.time.Add(4 * time.Minute)
 	f.tick()
 	if f.me(0).Queue.State != "idle" {
-		t.Fatal("a lost match must not hold its players")
+		t.Fatal("a crashed server must not hold its players")
 	}
 	f.report(match, 0, nil) // the server was only slow to reach us
 	if f.player(f.id[0]).Matches != 1 {

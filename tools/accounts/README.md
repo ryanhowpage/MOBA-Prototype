@@ -88,9 +88,9 @@ Ranked ships closed. A channel takes players only when all three are true:
 2. `channels.<name>.lobby` is the lobby service of a match server, such as `http://203.0.113.5:7780`. This service asks it for one match per ten accepted players.
 3. The Actions secret `RANKED_LOBBY_KEY` holds that server's `LOBBY_EVENT_KEY`. It is sealed like `DISCORD_CLIENT_SECRET`.
 
-That server also needs its IP in `ACCOUNTS_SERVER_IPS`, `ACCOUNTS_MODE=required`, and its public address in `ACCOUNTS_AUDIENCE`. Give it a `LOBBY_MAX_MATCHES` that fits its processor.
+That server also needs its IP in `ACCOUNTS_SERVER_IPS`, `ACCOUNTS_MODE=required`, and its public address in `ACCOUNTS_AUDIENCE`. In its `/etc/moba/lobby.env`, `RANKED_HOST=true` lifts the one-match limit of the small LIVE and DEV servers, and `MAX_MATCHES` sets how many matches its processor can carry, plus one for its always-on match.
 
-The queue and pairs live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match whose server never reports back counts for nobody after `result_minutes`, but a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
+The queue and pairs live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
 
 ## Tournament signups
 
