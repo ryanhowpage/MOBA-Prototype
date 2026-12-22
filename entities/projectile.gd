@@ -27,6 +27,7 @@ var strafe_true_shot := false
 ## Handed to the source's on-landing queue only when the shot actually lands,
 ## so a shot that fizzles or hits a barrier takes its on-hit with it.
 var empower_ability: AbilityData = null
+var charged_bonus := 0.0
 var visual_only := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
@@ -236,11 +237,14 @@ func _process(delta: float) -> void:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "double_shot" if follow_up else "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
+		var can_parry: bool = target.can_parry_hit(src)
 		var dealt: float = target.take_damage(damage, src, damage_type) if follow_up else ItemPassivesA.attack_hit(src, target, damage, damage_type)
 		Unit.pending_crit = Crits.NONE
-		if src != null and not follow_up:
+		if src != null and not follow_up and not (can_parry and target.parry_time <= 0.0):
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
+			if charged_bonus > 0.0 and src is Champion:
+				src._charged_bonus = charged_bonus
 			src._on_attack_landed(target, dealt)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)

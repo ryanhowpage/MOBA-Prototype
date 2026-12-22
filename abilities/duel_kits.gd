@@ -158,11 +158,12 @@ static func tick(c, delta: float) -> void:
 		if c.lock_time <= 0.0:
 			c.lock_target = null
 	if c.flare_time > 0.0:
-		c.flare_time = maxf(0.0, c.flare_time - delta)
-		c.flare_tick -= delta
-		if c.flare_tick <= 0.0:
+		# A pulse due exactly at expiration is outside the aura.
+		while c.flare_tick <= delta and c.flare_tick < c.flare_time - 0.000001:
 			c.flare_tick += FLARE_TICK
 			_flare_pulse(c)
+		c.flare_time = maxf(0.0, c.flare_time - delta)
+		c.flare_tick -= delta
 		if c.flare_time <= 0.0:
 			c.flare_ability = null
 

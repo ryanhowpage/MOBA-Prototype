@@ -210,7 +210,10 @@ func _test_match() -> void:
 	await get_tree().create_timer(0.3).timeout
 	_check(me.alive and me.visible and not me.model.dying and me.model.rotation.length() < 0.001, "on respawn it stands up straight")
 
-	# Online: a puppet falls when the death message arrives.
+	# Online: a puppet falls when the death message arrives. The server only
+	# sends events the team can see, so the client's own vision answers here.
+	var local_vision = Game.vision
+	Game.vision = ClientVision.new()
 	foe.puppet = true
 	var ev := {"e": "cast", "unit": foe, "st": "corvid:R", "ak": "dash"}
 	foe.model.cast_key = "R"
@@ -231,6 +234,8 @@ func _test_match() -> void:
 	foe.dashing = false
 	FxDirector.play(ev)
 	_check(foe.model.cast_key == "R" and foe.model.cast_pulse == 1.0, "a remote event still poses the puppet")
+	Game.vision.free()
+	Game.vision = local_vision
 	foe.alive = false
 	Game.unit_died.emit(foe, me)
 	await _frames(3)

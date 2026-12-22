@@ -85,10 +85,10 @@ func _fighters() -> Array:
 func _simulate(delta: float) -> void:
 	if alive and Game.team_systems != null and Game.team_systems.gate_state == "fight":
 		_tick_enrage()
-	if _move != "gust":
+	if _move != "gust" and _slam_windup_left < 0.0:
 		super(delta)
 		return
-	# The committed cone expires on the warning clock even through a stun.
+	# The committed cone or slam expires on the warning clock even through a stun.
 	if not _tick_status(delta):
 		return
 	if knocked:
@@ -109,7 +109,8 @@ func _think(delta: float) -> void:
 		move_target = null
 		attack_target = null
 		_slam_windup_left -= delta
-		if _slam_windup_left < 0.0:
+		if _slam_windup_left <= 0.0:
+			_slam_windup_left = -1.0
 			_land_slam()
 		return
 	if Game.team_systems == null or Game.team_systems.gate_state != "fight":

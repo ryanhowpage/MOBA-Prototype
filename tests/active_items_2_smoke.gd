@@ -233,9 +233,8 @@ func _run() -> void:
 	print("\n== Relay Beacon trickle")
 	_give(me, [])
 	me.inventory.ward = Shop.get_item("scouts_lantern")
-	var minion := Unit.new()
-	minion.team = Game.TEAM_RED
-	minion.unit_name = "Test minion"
+	var minion := Minion.new()
+	minion.configure("melee", Game.TEAM_RED)
 	Game.world.add_child(minion)
 	minion.global_position = me.global_position + Vector3(3, 0, 0)
 	var g: float = me.gold + me.gold_carry
