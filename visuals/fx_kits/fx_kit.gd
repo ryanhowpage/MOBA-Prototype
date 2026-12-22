@@ -143,3 +143,10 @@ func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
 ## and sparks stay away.
 func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
+
+
+## A hold-to-charge ability getting ready. Called once; `root` stays at the
+## Voyager's feet and shows only while it charges. charge.fraction() is how
+## full it is, 0 to 1.
+func charging(_charge: ChargeFx, _root: Node3D, _rec: Dictionary) -> void:
+	pass
