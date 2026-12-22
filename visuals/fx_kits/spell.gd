@@ -48,15 +48,33 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	var sc := AbilityFx._scale(u)
+	if _unseen(u):
+		# Nothing where a hidden caster stands (stealth, a cloud, fog), but a jump
+		# out of the fog still shows where it lands on ground the viewer sees.
+		root.visible = false
+		if id_of(rec) != "jump_drive" or u.get("stealthed") == true or Game.viewer_sees_landing(u.team, JumpTrail.left_from(u, _landing(ev, u))):
+			return
 	match id_of(rec):
 		"jump_drive":
 			_jump(ev, u, rec, sc)
 		"relay_transit":
-			TransitGate.raise(root.get_parent(), u, float(ev.get("dl", 4.0)), rec.color, rec.accent, sc).position = root.position
+			var gate := TransitGate.raise(root.get_parent(), u, float(ev.get("dl", 4.0)), rec.color, rec.accent, sc)
+			gate.position = root.position
+			gate.with_champ = true
 		"sprint_jets":
 			var on := AbilityFx.attach_root(u, clampf(float(ev.get("dur", 3.0)), 0.5, 4.0))
 			if on != null:
 				_jets(on, rec, sc, clampf(float(ev.get("dur", 3.0)), 0.5, 4.0))
+
+
+## Whether `u` is an enemy the viewer's team can't see now.
+static func _unseen(u) -> bool:
+	var vt := Game.viewer_team()
+	return vt >= 0 and not Game.can_see(vt, u)
+
+
+static func _landing(ev: Dictionary, u) -> Vector3:
+	return Vector3(float(ev.get("x", u.global_position.x)), 0, float(ev.get("z", u.global_position.z)))
 
 
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
@@ -204,7 +222,7 @@ func _jam(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 ## Folds shut where the Voyager left, throws a streak across, and snaps open
 ## around them where they land.
 func _jump(ev: Dictionary, u, rec: Dictionary, sc: float) -> void:
-	var to := Vector3(float(ev.get("x", u.global_position.x)), 0, float(ev.get("z", u.global_position.z)))
+	var to := _landing(ev, u)
 	var from := JumpTrail.left_from(u, to)
 	var way := to - from
 	var far := way.length()

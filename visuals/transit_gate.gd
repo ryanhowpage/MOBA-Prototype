@@ -14,6 +14,9 @@ var champ
 var duration := 4.0
 var colors: Array
 var size := 1.0
+## True for the gate the Voyager stands in: it hides while an enemy viewer
+## can't see the Voyager, so it never shows a canceled channel in the fog.
+var with_champ := false
 ## Seconds since the channel stopped, or -1 while it runs.
 var _over := -1.0
 var _t := 0.0
@@ -85,6 +88,11 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _over < 0.0 and (_t > duration + 0.1 or _stopped()):
 		_over = 0.0
+	if with_champ and _over < 0.0:
+		var vt := Game.viewer_team()
+		visible = vt < 0 or Game.can_see(vt, champ)
+	elif with_champ and not is_instance_valid(champ):
+		visible = false
 	if _over >= 0.0:
 		_over += delta
 		if _over > 0.35:

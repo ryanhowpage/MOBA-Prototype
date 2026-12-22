@@ -233,9 +233,16 @@ class AllFog:
 		return false
 
 
+## Every place is seen, but no unit on it: a stealthed enemy.
+class AllStealth extends AllFog:
+	func point_seen(_team: int, _at: Vector2) -> bool:
+		return true
+
+
 ## Stands in for a Voyager that Jump Drive just moved.
 class FakeJumper extends FakeShot:
 	var radius := 0.6
+	var stealthed := false
 
 
 ## Counts the passives it is asked to draw on a target, for _test_kit_safety.
@@ -463,11 +470,27 @@ func _test_kit_safety() -> void:
 		FxKit.of("spell:jump_drive").acted({"x": 5.0, "z": 0.0}, jumper, here, FxCatalog.recipe("spell:jump_drive"))
 		left[team] = here.get_child_count() - was
 	_check(left[Game.TEAM_BLUE] == 2 and left[Game.TEAM_RED] == 1, "Jump Drive draws where it left from, but not to an enemy who can't see there (%s)" % [left])
-	var traveler := FakeShot.new()
+	Game.vision = AllStealth.new()
+	var sneak := FakeJumper.new()
+	sneak.team = Game.TEAM_RED
+	sneak.stealthed = true
+	here.add_child(sneak)
+	var given := here.get_child_count()
+	for id in ["jump_drive", "sprint_jets", "relay_transit"]:
+		var at := Node3D.new()
+		here.add_child(at)
+		given += 1
+		FxKit.of("spell:" + id).acted({"x": 5.0, "z": 0.0}, sneak, at, FxCatalog.recipe("spell:" + id))
+		_check(not at.visible and here.get_child_count() == given, "%s from a stealthed enemy draws nothing" % id)
+	var traveler := FakeJumper.new()
 	here.add_child(traveler)
 	var gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
 	gate._process(0.2)
 	var stood := _stands(gate)
+	traveler.team = Game.TEAM_RED
+	gate.with_champ = true
+	gate._process(0.01)
+	_check(not gate.visible, "a gate hides while its Voyager is out of sight")
 	traveler.free()
 	gate._process(0.2)
 	gate._process(0.5)
