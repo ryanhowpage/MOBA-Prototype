@@ -1,7 +1,7 @@
 extends FxKit
 ## Albedo's effects: polished mirrors that catch the light and throw it back.
 
-const SILVER := ["8CC4CF", "DDF2FA", "FFFFFF"]
+const SILVER := ["93B8C6", "DDF2FA", "FFFFFF"]
 const WARM := Color("FFF8D0")
 const HAZE_LOW := Color("9FB4BC")
 const HAZE := Color("F4FBFF")

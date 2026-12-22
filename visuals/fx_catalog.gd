@@ -182,11 +182,11 @@ const RECIPES := {
 	"wane:R": ["401A70", "CA9CFF", "dusk", "spiral", "nova", ""],
 	"passive:wane": ["8C4FD8", "E8ECF4", "dusk", "", "crown", ""],
 	# Lodestar: warm gold starlight on the "stars" motif.
-	"lodestar:Q": ["FFF48A", "FFFFFF", "stars", "", "ring", "lance"],
-	"lodestar:W": ["FFED5A", "FFF4C8", "stars", "", "wings", ""],
-	"lodestar:E": ["FFF0B8", "9FFCFF", "stars", "hex", "crown", ""],
-	"lodestar:R": ["FFE93C", "FFFFFF", "stars", "spokes", "pillar", ""],
-	"passive:lodestar": ["FFF7A0", "FFFFFF", "stars", "", "ring", ""],
+	"lodestar:Q": ["FFF48A", "FFFFFF", "stars", "starline", "kit", "guide_star"],
+	"lodestar:W": ["FFED5A", "FFF4C8", "stars", "guiding", "kit", ""],
+	"lodestar:E": ["FFF0B8", "9FFCFF", "stars", "polaris", "kit", ""],
+	"lodestar:R": ["FFE93C", "FFFFFF", "stars", "north_star", "kit", ""],
+	"passive:lodestar": ["FFF7A0", "FFFFFF", "stars", "heading", "kit", ""],
 	# Corvid: black drones with red eyes ("drones").
 	"corvid:Q": ["3A3F52", "FF4AA8", "drones", "", "burst", "swarm"],
 	"corvid:W": ["231E30", "8A90B8", "drones", "", "implode", ""],
@@ -519,11 +519,11 @@ const RECIPES := {
 	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "", "spiral", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
-	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "hex", "crown", ""],
-	"photon:W": ["FFF56A", "F4F4F4", "prism", "", "ring", ""],
-	"photon:E": ["FFF8D0", "FFED4A", "prism", "rings", "wings", ""],
-	"photon:R": ["FFF680", "FFFFFF", "prism", "spokes", "pillar", ""],
-	"passive:photon": ["FFFAA0", "FFFFFF", "prism", "", "burst", ""],
+	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "set_mirror", "kit", ""],
+	"photon:W": ["FFF56A", "F4F4F4", "prism", "focal", "kit", ""],
+	"photon:E": ["FFF8D0", "FFED4A", "prism", "lightstep", "kit", ""],
+	"photon:R": ["FFF680", "FFFFFF", "prism", "aperture", "kit", ""],
+	"passive:photon": ["FFFAA0", "FFFFFF", "prism", "glance", "kit", ""],
 	# Albedo (BETA): ice-white glare; a flash cone, a mirror plate, a dome.
 	"albedo:Q": ["E6F6FF", "FFF8D0", "glare", "flash_bulb", "kit", ""],
 	"albedo:W": ["CDEBFF", "FFFFFF", "glare", "mirror_plate", "kit", ""],
