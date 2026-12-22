@@ -67,7 +67,8 @@
 			"Systems: Matches load faster, and big team fights run smoother with the new look.",
 			"Systems: Bots no longer give up on a contested Salvage pit just as their last teammate arrives.",
 			"Systems: Bots can now answer a tower defense call right after calling off a push.",
-			"Systems: Jungle bots now check back on camps they found empty after an enemy cleared them out of sight."
+			"Systems: Jungle bots now check back on camps they found empty after an enemy cleared them out of sight.",
+			"Systems: Voyager footsteps, and the gear that rattles as they walk, are now about half as loud."
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage. New animations: the scrap disk and chains swing with every step, overhead blows land with full weight, and the scrap tumbles apart on death.",
