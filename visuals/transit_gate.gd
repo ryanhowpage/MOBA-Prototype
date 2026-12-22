@@ -88,11 +88,11 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _over < 0.0 and (_t > duration + 0.1 or _stopped()):
 		_over = 0.0
-	if with_champ and _over < 0.0:
+	if with_champ and not is_instance_valid(champ):
+		visible = false
+	elif with_champ and _over < 0.0:
 		var vt := Game.viewer_team()
 		visible = vt < 0 or Game.can_see(vt, champ)
-	elif with_champ and not is_instance_valid(champ):
-		visible = false
 	if _over >= 0.0:
 		_over += delta
 		if _over > 0.35:
@@ -102,9 +102,11 @@ func _process(delta: float) -> void:
 
 
 ## Whether the channel ended early, going by the RecallFx riding on the Voyager.
+## The far gate can't tell when this client doesn't know the Voyager (an enemy
+## channeling in the fog), so it stands for the channel's time.
 func _stopped() -> bool:
 	if not is_instance_valid(champ):
-		return _t > 0.2
+		return with_champ
 	var r = champ.get_node_or_null("RecallFx")
 	return r != null and _t > 0.15 and not r.teleporting()
 

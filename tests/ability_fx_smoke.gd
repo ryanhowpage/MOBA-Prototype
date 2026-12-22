@@ -239,6 +239,17 @@ class AllStealth extends AllFog:
 		return true
 
 
+## Only the ground on one side of x = 2.5 is seen, and no unit.
+class HalfFog extends AllFog:
+	var side := 1.0
+
+	func _init(s: float) -> void:
+		side = s
+
+	func point_seen(_team: int, at: Vector2) -> bool:
+		return (at.x - 2.5) * side > 0.0
+
+
 ## Stands in for a Voyager that Jump Drive just moved.
 class FakeJumper extends FakeShot:
 	var radius := 0.6
@@ -453,23 +464,25 @@ func _test_kit_safety() -> void:
 	far[0] = 7.0
 	winch._process(0.01)
 	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
-	# Jump Drive: an enemy watching the landing isn't shown the spot in the fog
-	# it came from. AllFog hides every place, so only the landing is drawn.
-	var left := {}
-	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		Game.vision = AllFog.new()
-		var jumper := FakeJumper.new()
-		jumper.team = team
-		here.add_child(jumper)
-		var trail := JumpTrail.new()
-		trail.name = "JumpTrail"
-		jumper.add_child(trail)
-		trail._process(0.01)
-		jumper.position.x = 5.0
-		var was := here.get_child_count()
-		FxKit.of("spell:jump_drive").acted({"x": 5.0, "z": 0.0}, jumper, here, FxCatalog.recipe("spell:jump_drive"))
-		left[team] = here.get_child_count() - was
-	_check(left[Game.TEAM_BLUE] == 2 and left[Game.TEAM_RED] == 1, "Jump Drive draws where it left from, but not to an enemy who can't see there (%s)" % [left])
+	# Jump Drive draws each of its two ends only on ground the viewer sees.
+	for way in [["everything in fog", AllFog.new(), 0], ["the landing in sight", HalfFog.new(1.0), 1], ["the start in sight", HalfFog.new(-1.0), 1]]:
+		for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			Game.vision = way[1]
+			var jumper := FakeJumper.new()
+			jumper.team = team
+			here.add_child(jumper)
+			var trail := JumpTrail.new()
+			trail.name = "JumpTrail"
+			jumper.add_child(trail)
+			trail._process(0.01)
+			jumper.position.x = 5.0
+			var was := here.get_child_count()
+			var at := Node3D.new()
+			FxKit.of("spell:jump_drive").acted({"x": 5.0, "z": 0.0}, jumper, at, FxCatalog.recipe("spell:jump_drive"))
+			at.free()
+			var ends := here.get_child_count() - was
+			var due: int = 2 if team == Game.TEAM_BLUE else way[2]
+			_check(ends == due, "Jump Drive with %s draws %d of its ends to %s" % [way[0], due, "its own team" if team == Game.TEAM_BLUE else "an enemy"])
 	Game.vision = AllStealth.new()
 	var sneak := FakeJumper.new()
 	sneak.team = Game.TEAM_RED
@@ -491,7 +504,11 @@ func _test_kit_safety() -> void:
 	gate.with_champ = true
 	gate._process(0.01)
 	_check(not gate.visible, "a gate hides while its Voyager is out of sight")
+	var far_gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
 	traveler.free()
+	far_gate._process(0.1)
+	far_gate._process(1.0)
+	_check(not far_gate.is_queued_for_deletion() and far_gate._over < 0.0, "the far gate stands for the channel's time when its Voyager isn't known here")
 	gate._process(0.2)
 	gate._process(0.5)
 	_check(stood and gate.is_queued_for_deletion(), "a transit gate stands up, and goes when its Voyager does")

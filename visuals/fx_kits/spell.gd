@@ -49,10 +49,10 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	var sc := AbilityFx._scale(u)
 	if _unseen(u):
-		# Nothing where a hidden caster stands (stealth, a cloud, fog), but a jump
-		# out of the fog still shows where it lands on ground the viewer sees.
+		# Nothing where a hidden caster stands (stealth, a cloud, fog). A jump
+		# has two ends, and _jump() looks at each.
 		root.visible = false
-		if id_of(rec) != "jump_drive" or u.get("stealthed") == true or Game.viewer_sees_landing(u.team, JumpTrail.left_from(u, _landing(ev, u))):
+		if id_of(rec) != "jump_drive" or u.get("stealthed") == true:
 			return
 	match id_of(rec):
 		"jump_drive":
@@ -81,11 +81,11 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	match id_of(rec):
 		"barrier_pulse":
 			_barrier(root, rec, sc)
-			if AbilityFx._ok(src) and src != u:
+			if AbilityFx._ok(src) and src != u and AbilityFx.viewer_sees(src) and AbilityFx.viewer_sees(u):
 				StrandFx.cord(src, u, 0.45, StrandFx.tint(rec.color), [], 0.22)
 		"field_medkit":
 			_heal(root, rec, sc)
-			if AbilityFx._ok(src) and src != u:
+			if AbilityFx._ok(src) and src != u and AbilityFx.viewer_sees(src) and AbilityFx.viewer_sees(u):
 				StrandFx.cord(src, u, 0.7, StrandFx.tint(rec.color), [], 0.26)
 	return true
 
@@ -226,17 +226,23 @@ func _jump(ev: Dictionary, u, rec: Dictionary, sc: float) -> void:
 	var from := JumpTrail.left_from(u, to)
 	var way := to - from
 	var far := way.length()
-	way = way / far if far > 0.3 else Vector3.RIGHT
-	var here := AbilityFx.spawn_root(to, 1.1)
-	if here != null:
-		_fold(here, rec, sc, way, true)
-	# Never points an enemy at a spot in the fog.
-	if far < 0.6 or not Game.viewer_sees_landing(u.team, from):
-		return
-	var there := AbilityFx.spawn_root(from, 1.1)
+	# Each end shows only where the viewer sees the ground, and neither points
+	# at the other when that one is in the fog.
+	var sees_to: bool = Game.viewer_sees_landing(u.team, to)
+	var sees_from: bool = far > 0.6 and Game.viewer_sees_landing(u.team, from)
+	if sees_to and sees_from and _unseen(u):
+		return  # both ends in plain sight and still unseen: it is stealthed
+	way = way / far if far > 0.3 and sees_to and sees_from else Vector3.RIGHT
+	if sees_to:
+		var here := AbilityFx.spawn_root(to, 1.1)
+		if here != null:
+			_fold(here, rec, sc, way, true)
+	var there := AbilityFx.spawn_root(from, 1.1) if sees_from else null
 	if there == null:
 		return
 	_fold(there, rec, sc, way, false)
+	if not sees_to:
+		return
 	var up := Vector3(0, 1.0 * sc, 0)
 	RayFx.light(there, StrandFx.tint(rec.color), [[up, way * far, 0.75 * sc, 0.0]], 0.34, {"flow": -14.0, "tip": 0.1, "foot": 0.1})
 	var lines := []

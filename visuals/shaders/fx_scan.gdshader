@@ -28,8 +28,8 @@ void fragment() {
 		float run = fract(y * 1.6 - TIME * (0.6 + 1.1 * hash(vec2(col, 3.0))) + hash(vec2(col, 7.0)));
 		float beam = smoothstep(0.55, 1.0, run) * step(0.45, hash(vec2(col, floor(TIME * 1.5))));
 		float tall = 0.55 + 0.45 * hash(vec2(col, 11.0));
-		float veil = pow(1.0 - y, 1.6);
-		a = veil * 0.42 + beam * 0.55 * smoothstep(tall, tall * 0.4, y);
+		float veil = pow(max(1.0 - y, 0.0001), 1.6);
+		a = veil * 0.42 + beam * 0.55 * (1.0 - smoothstep(tall * 0.4, tall, y));
 		a += grid(x * 0.5, 0.03) * 0.25 * (1.0 - y);
 		a += exp(-y * 26.0) * 2.2;
 	} else if (part == 1) {
