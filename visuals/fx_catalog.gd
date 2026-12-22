@@ -409,11 +409,11 @@ const RECIPES := {
 	"ion:R": ["A56AFF", "866AFF", "arcs", "waves", "pillar", "front"],
 	"passive:ion": ["B0C7FF", "F4FF9A", "arcs", "", "burst", ""],
 
-	"cordon:Q": ["40F0D3", "FFFFFF", "hexes", "", "burst", "disc"],
-	"cordon:W": ["40FFEE", "D0FFF8", "hexes", "hex", "wings", ""],
-	"cordon:E": ["60FFE1", "FFFFFF", "hexes", "hex", "pillar", ""],
-	"cordon:R": ["E0FFFA", "40F6FF", "hexes", "sigil", "nova", ""],
-	"passive:cordon": ["70F0DC", "FFFFFF", "hexes", "", "crown", ""],
+	"cordon:Q": ["40F0D3", "FFFFFF", "hexes", "drag_cuff", "kit", "cuff"],
+	"cordon:W": ["40FFEE", "D0FFF8", "hexes", "barrier", "kit", ""],
+	"cordon:E": ["60FFE1", "FFFFFF", "hexes", "stand_firm", "kit", ""],
+	"cordon:R": ["E0FFFA", "40F6FF", "hexes", "bastion", "kit", ""],
+	"passive:cordon": ["70F0DC", "FFFFFF", "hexes", "sworn", "kit", ""],
 
 	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
 	# pulls the team's damage onto Keel, Full Escort hands off a wake.
@@ -525,11 +525,11 @@ const RECIPES := {
 	"photon:R": ["FFF680", "FFFFFF", "prism", "spokes", "pillar", ""],
 	"passive:photon": ["FFFAA0", "FFFFFF", "prism", "", "burst", ""],
 	# Albedo (BETA): ice-white glare; a flash cone, a mirror plate, a dome.
-	"albedo:Q": ["E6F6FF", "FFF8D0", "glare", "", "burst", ""],
-	"albedo:W": ["CDEBFF", "FFFFFF", "glare", "hex", "ring", ""],
-	"albedo:E": ["B8E2FF", "FFFFFF", "glare", "chevrons", "wings", ""],
-	"albedo:R": ["F2FAFF", "A8DCFF", "glare", "rings", "nova", ""],
-	"passive:albedo": ["D6F0FF", "FFFFFF", "glare", "", "crown", ""],
+	"albedo:Q": ["E6F6FF", "FFF8D0", "glare", "flash_bulb", "kit", ""],
+	"albedo:W": ["CDEBFF", "FFFFFF", "glare", "mirror_plate", "kit", ""],
+	"albedo:E": ["B8E2FF", "FFFFFF", "glare", "step_in", "kit", ""],
+	"albedo:R": ["F2FAFF", "A8DCFF", "glare", "white_out", "kit", ""],
+	"passive:albedo": ["D6F0FF", "FFFFFF", "glare", "glint", "kit", ""],
 	# Mirage (BETA): lilac heat haze with warm sand accents; decoys, an oasis.
 	"mirage:Q": ["D9A6FF", "FFE0B0", "haze", "", "ring", ""],
 	"mirage:W": ["D190FF", "FFFFFF", "haze", "", "spiral", ""],

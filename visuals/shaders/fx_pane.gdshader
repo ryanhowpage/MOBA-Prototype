@@ -96,7 +96,7 @@ void fragment() {
 	// A soft bar of light sliding across.
 	float bar = fract(dot(spot, vec3(0.32, 0.55, 0.18)) - TIME * 0.55 + seed * 0.3);
 	float sheen = smoothstep(0.0, 0.08, bar) * smoothstep(0.22, 0.08, bar);
-	vec3 col = mix(deep.rgb, mid.rgb, 0.35 + 0.4 * graze) * glass;
+	vec3 col = mix(deep.rgb, mid.rgb, 0.45 + 0.4 * graze) * glass * 1.25;
 	float a = glass * 0.75;
 	if (tiles > 0.0) {
 		vec3 h = hex_tile(UV * tiles);
@@ -122,7 +122,7 @@ void fragment() {
 	col += mix(mid.rgb, hot.rgb, rim * 0.65) * line;
 	a = max(a, clamp(line, 0.0, 1.0) * 0.85);
 	// Bright for a moment as it locks into place.
-	col += hot.rgb * fresh * 0.55;
+	col += mix(mid.rgb, hot.rgb, 0.5) * fresh * 0.38;
 	ALBEDO = col * fade * strength;
 	ALPHA = clamp(a * fade * strength, 0.0, 1.0);
 }

@@ -170,8 +170,8 @@ static func _made(key: String, corners: Array, inset: float) -> ArrayMesh:
 	var inner := []
 	for i in n:
 		var here: Vector2 = corners[i]
-		var a := (here - corners[(i + n - 1) % n]).normalized()
-		var b := (corners[(i + 1) % n] - here).normalized()
+		var a: Vector2 = (here - corners[(i + n - 1) % n]).normalized()
+		var b: Vector2 = (corners[(i + 1) % n] - here).normalized()
 		var na := Vector2(-a.y, a.x)
 		var nb := Vector2(-b.y, b.x)
 		inner.append(here + (na + nb) * inset / (1.0 + na.dot(nb)))
