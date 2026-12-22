@@ -284,11 +284,15 @@ static func dress_delayed(strike) -> void:
 	d.strike = strike
 	d.rec = rec
 	strike.add_child(d)
+	var kit := FxKit.of(rec.key) if rec.form == "kit" else null
 	if strike.mode == "point":
 		var edge: Color = AbilityFx.rim_for(strike.ability)[0]
 		d.mat = AbilityFx.ground_decal(d, Vector3.ZERO, rec, strike.radius, edge, rec.ground if rec.ground != "" else "reticle")
 		AbilityFx.mark_zone(d.mat, strike.team, strike.ability)
 		d.mat.set_shader_parameter("progress", 0.0)
+		if kit != null:
+			kit.warn(strike, d, rec)
+			return
 		# A ring that closes on the spot as the shot gets there.
 		d.closer = AbilityFx.collapse_ring(d, Vector3.ZERO, rec.accent, strike.radius * 2.2, 0.0, 0.06)
 		var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
@@ -298,6 +302,8 @@ static func dress_delayed(strike) -> void:
 		s["amount"] = 14
 		AbilityFx.particles(d, s)
 	else:
+		if kit != null:
+			kit.warn(strike, d, rec)
 		# Over the target's head: a small ring of light that winds down.
 		var ring := AbilityFx.sprite(rec.color, 0.7, "ring", Vector3(0, 2.4, 0))
 		d.add_child(ring)
@@ -312,6 +318,17 @@ static func dress_delayed(strike) -> void:
 static func delayed_land(strike) -> void:
 	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot")
 	var at: Vector3 = strike.global_position
+	var kit := FxKit.of(rec.key) if rec.form == "kit" else null
+	if kit != null:
+		# The Voyager's own strike (Payload's comes down from orbit).
+		var spot := AbilityFx.spawn_root(at, 1.4)
+		if spot != null:
+			var flash_mat: ShaderMaterial = null
+			if strike.mode == "point":
+				flash_mat = AbilityFx.ground_flash(spot, rec, strike.radius, rec.accent)
+				AbilityFx.mark_zone(flash_mat, strike.team, strike.ability)
+			kit.land(strike, spot, rec, flash_mat)
+		return
 	var top := at + Vector3(0, 1.0, 0)
 	var from: Vector3 = strike.origin + Vector3(0, 1.3, 0)
 	if strike.caster != null and is_instance_valid(strike.caster) and strike.mode == "unit":
