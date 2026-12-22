@@ -186,7 +186,7 @@ const RECIPES := {
 	"lodestar:W": ["FFED5A", "FFF4C8", "stars", "guiding", "kit", ""],
 	"lodestar:E": ["FFF0B8", "9FFCFF", "stars", "polaris", "kit", ""],
 	"lodestar:R": ["FFE93C", "FFFFFF", "stars", "north_star", "kit", ""],
-	"passive:lodestar": ["FFF7A0", "FFFFFF", "stars", "heading", "kit", ""],
+	"passive:lodestar": ["FFF7A0", "FFFFFF", "stars", "true_heading", "kit", ""],
 	# Corvid: black drones with red eyes ("drones").
 	"corvid:Q": ["3A3F52", "FF4AA8", "drones", "", "burst", "swarm"],
 	"corvid:W": ["231E30", "8A90B8", "drones", "", "implode", ""],
@@ -344,10 +344,10 @@ const RECIPES := {
 	"breach:W": ["FFC055", "FFFFFF", "blast", "ripple", "kit", ""],
 	"breach:E": ["EFE3D2", "FFB444", "blast", "plating", "kit", ""],
 	"breach:R": ["FF2086", "FFCA60", "blast", "torn_hull", "kit", ""],
-	"passive:breach": ["FFC870", "FFFFFF", "blast", "momentum", "kit", ""],
+	"passive:breach": ["FFC870", "FFFFFF", "blast", "run_up", "kit", ""],
 
 	"bulkhead:Q": ["8FB4D9", "FFE940", "panels", "blast_door", "kit", ""],
-	"bulkhead:W": ["6FCEDC", "FFF38A", "panels", "hatch", "kit", ""],
+	"bulkhead:W": ["6FCEDC", "FFF38A", "panels", "hatch_door", "kit", ""],
 	"bulkhead:E": ["FFE940", "8FB4D9", "panels", "leak", "kit", ""],
 	"bulkhead:R": ["DCE8EE", "FFE940", "panels", "decompress", "kit", ""],
 	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "brace", "kit", ""],

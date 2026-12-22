@@ -12,7 +12,7 @@ const DECK := Color("59616F")
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/bulkhead.gdshader")
-	grounds = ["brace", "blast_door", "hatch", "leak", "decompress"]
+	grounds = ["brace", "blast_door", "hatch_door", "leak", "decompress"]
 	motes = false
 
 
@@ -51,7 +51,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"blast_door":
 			_steam(root, PuffFx.ring(6, 0.6 * sc, 0.8, 1.8, 0.8), 0.6)
-		"hatch":
+		"hatch_door":
 			_doors(root, RiseFx.ring(4, 0.85 * sc, Vector3(0.75, 0.9, 0.8) * sc, 0.05, 0.0, 0.0), 0.55)
 			_steam(root, PuffFx.ring(7, 0.7 * sc, 0.7, 1.4, 1.2), 0.7)
 		"leak":
@@ -109,7 +109,7 @@ func _valve(root: Node3D, at: Vector3, r: float, life: float) -> void:
 
 ## Seal Off's hatch closes on the ally; Reinforced is a quick brace of doors.
 func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
-	if rec.ground != "hatch":
+	if rec.ground != "hatch_door":
 		_doors(root, RiseFx.ring(3, 0.85 * sc, Vector3(0.75, 0.65, 0.8) * sc, 0.05, 0.0, 0.0, PI), 0.75)
 		_steam(root, PuffFx.ring(5, 0.7 * sc, 0.6, 1.0, 0.8), 0.6, 0.4)
 		return true

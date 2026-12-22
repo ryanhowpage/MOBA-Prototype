@@ -7,7 +7,7 @@ const WARD := ["1C9FA8", "9FFCFF", "FFFFFF"]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/lodestar.gdshader")
-	grounds = ["heading", "starline", "guiding", "polaris", "north_star"]
+	grounds = ["true_heading", "starline", "guiding", "polaris", "north_star"]
 	shapes = ["guide_star"]
 
 

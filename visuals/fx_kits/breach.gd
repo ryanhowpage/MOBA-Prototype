@@ -14,7 +14,7 @@ const DUST := [Color("56575F"), Color("BDB8AE")]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/breach.gdshader")
-	grounds = ["momentum", "charge_ring", "ripple", "plating", "torn_hull"]
+	grounds = ["run_up", "charge_ring", "ripple", "plating", "torn_hull"]
 	motes = false
 
 
