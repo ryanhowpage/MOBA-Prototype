@@ -52,6 +52,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			var on := AbilityFx.attach_root(u, life + 0.1)
 			if on == null:
 				return
+			GearFx.tie(on)
 			# Two ring gears mesh the other way around and hold.
 			GearFx.turn(on, GearFx.ring_gear(), BRASS, Vector3(0, 0.32 * sc, 0), 1.25 * sc, 5.0, life, 0.06, HOT)
 			GearFx.turn(on, GearFx.ring_gear(), STEEL, Vector3(0, 0.95 * sc, 0), 1.08 * sc, -6.0, life, 0.03, SPARK)
@@ -70,9 +71,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 				for i in 5:
 					pipes.append([Vector3(0.36 * s, 1.4, -0.42) * sc, 0.72 * sc, (1.45 - 0.17 * i) * sc, 0.03 * i, Vector3(0.28 * s, 0.62, -0.72).normalized()])
 			FlameFx.light(on, FIRE, pipes, float(ev.get("dur", 7.0)))
-			var cold := Stall.new()
-			cold.engine = u
-			on.add_child(cold)
+			GearFx.tie(on)
 			GearFx.turn(on, GearFx.ring_gear(), BRASS, Vector3(0, 0.85 * sc, 0), 1.2 * sc, 22.0, 1.3, 1.0, Color("FF4A10"))
 			_sparks(root, Vector3(0, 1.0, 0), 14, 4.4, 4.0)
 
@@ -145,12 +144,3 @@ class Grip extends Node3D:
 		if Vector2(way.x, way.z).length() > 0.1:
 			rotation.y = atan2(way.x, way.z)
 		scale = Vector3.ONE * clampf(minf(_t / 0.07, (LIFE - _t) / 0.1), 0.01, 1.0)
-
-
-## Puts the exhaust out if he goes down before the redline ends.
-class Stall extends Node:
-	var engine
-
-	func _process(_delta: float) -> void:
-		if not AbilityFx._ok(engine) or not engine.alive:
-			get_parent().queue_free()

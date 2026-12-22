@@ -76,6 +76,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 		"red_light":
 			var on := AbilityFx.attach_root(u, float(ev.get("dur", 2.0)) + 0.1)
 			if on != null:
+				GearFx.tie(on)
 				_beacon(on, float(ev.get("dur", 2.0)), AbilityFx._scale(u))
 
 

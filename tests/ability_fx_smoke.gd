@@ -320,6 +320,22 @@ func _test_kit_safety() -> void:
 	dying.alive = false
 	cord._process(0.01)
 	_check(cord.is_queued_for_deletion(), "a cord lets go of a unit that dies")
+	var fallen := Unit.new()
+	fallen.set_process(false)
+	here.add_child(fallen)
+	var gears := AbilityFx.attach_root(fallen, 60.0)
+	GearFx.tie(gears)
+	gears.get_child(0)._process(0.01)
+	var rode: bool = not gears.is_queued_for_deletion()
+	fallen.alive = false
+	gears.get_child(0)._process(0.01)
+	_check(rode and gears.is_queued_for_deletion(), "gears, plates and beacons leave a unit that goes down")
+	var far := [0.2]
+	var winch := GearFx.reel(here, 4, 5.0, Color.GRAY, ["403020", "C0A060", "FFFFFF"], 0.45, 1.0, func() -> float: return far[0])
+	var wound: bool = is_zero_approx(winch.reach)
+	far[0] = 7.0
+	winch._process(0.01)
+	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1

@@ -121,19 +121,20 @@ func _haul(root: Node3D, r: float) -> void:
 
 ## The winch pays its hooks out over the deck as far as the charge reaches.
 func charging(charge: ChargeFx, root: Node3D, _rec: Dictionary) -> void:
-	var r: float = charge._a.radius
-	var winch := GearFx.reel(root, 11, r, STEEL.lightened(0.25), ROPE)
-	winch.paid_out = func() -> float: return clampf(charge.fraction(), 0.04, 1.0)
+	# Read anew each time: a talent can widen the reach mid-match.
+	GearFx.reel(root, 11, charge._a.radius, STEEL.lightened(0.25), ROPE, 0.45, 1.0,
+		func() -> float: return charge._a.radius * clampf(charge.fraction(), 0.04, 1.0))
 	var hum := AbilityFx.Spin.new()
 	hum.rate = -7.0
 	hum.position.y = 1.0
 	root.add_child(hum)
 	StrandFx.up(hum, StrandFx.arc(4.6), StrandFx.tint(MAGNET), [[Transform3D(Basis.from_scale(Vector3(0.95, 1, 0.95))), 0.0, 0.26],
-		[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.75, 1, 0.75)), Vector3(0, 0.35, 0)), 0.0, 0.18]], 600.0, {"wriggle": 0.06})
+		[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.75, 1, 0.75)), Vector3(0, 0.35, 0)), 0.0, 0.18]], GearFx.FOREVER, {"wriggle": 0.06})
 
 
 ## Crooked plates hang on him, their seams still hot.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
+	GearFx.tie(root)
 	RiseFx.up(root, RiseFx.plate(), PATCH, TRIM, RiseFx.ring(5, 1.0 * sc, Vector3(0.9, 0.78, 0.8) * sc, 0.05, 0.0, 0.5), life, 0.25, 0.9)
 	RiseFx.up(root, RiseFx.plate(), STEEL, HOT, RiseFx.ring(5, 1.1 * sc, Vector3(0.75, 0.55, 0.8) * sc, 0.14, 0.08, 0.5, 0.63), life - 0.08, 0.9, 0.93)
 	AbilityFx.particles(root, {"tex": "spark", "col": Color(LAMP.lightened(0.3), 1.0), "size": 0.09, "amount": 18, "life": 0.4,

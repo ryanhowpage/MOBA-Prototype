@@ -83,6 +83,7 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 
 ## Hull plates ride along at his feet while the shield holds.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
+	GearFx.tie(root)
 	RiseFx.up(root, RiseFx.plate(), OLIVE, EDGE, RiseFx.ring(7, 0.95 * sc, Vector3(0.7, 0.68, 0.7) * sc, 0.06, 0.6, 0.0), life - 0.4, 0.3, 0.86)
 
 

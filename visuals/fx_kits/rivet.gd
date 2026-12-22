@@ -46,6 +46,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## Loaded fists (Rivet Slam) or both vents wide open (Overtime).
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
+	GearFx.tie(root)
 	if rec.ground == "overtime":
 		var puffs := []
 		for i in 26:

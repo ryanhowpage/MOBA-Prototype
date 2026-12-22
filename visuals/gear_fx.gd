@@ -5,6 +5,9 @@ extends RefCounted
 ## unless it says otherwise, so RiseFx.up can raise it and TossFx.fling can
 ## throw it. Also the wake a dash leaves, and a winch that reels hooks in.
 
+## A life longer than any match, for lines that stay ready the whole time.
+const FOREVER := 36000.0
+
 static var _meshes := {}
 
 
@@ -202,6 +205,20 @@ static func drive(u, from, size: float, steel: Color, hot: Color, life := 0.45) 
 	tw.tween_property(pin, "scale", Vector3.ONE * 0.01, 0.12)
 
 
+## Ends what rides on a unit (`on`, from AbilityFx.attach_root) the moment that
+## unit goes down, instead of leaving it on the body until its time is up.
+static func tie(on: Node3D) -> void:
+	on.add_child(Tie.new())
+
+
+class Tie extends Node:
+	func _process(_delta: float) -> void:
+		var on := get_parent()
+		var u := on.get_parent()
+		if u is Unit and not u.alive:
+			on.queue_free()
+
+
 ## What a dash of `u` leaves: every `step` meters it calls
 ## drop.call(root, way, n) with a root in the world at that spot, wherever the
 ## viewer can see it. An enemy's path through the fog stays hidden.
@@ -242,8 +259,10 @@ class Wake extends Node3D:
 
 
 ## Hooks on cables lying `r` out all around, that a winch in the middle reels
-## in over `secs`. `up` is how high the winch sits.
-static func reel(root: Node3D, count: int, r: float, steel: Color, rope: Array, secs := 0.45, up := 1.0) -> Reel:
+## in over `secs`. `up` is how high the winch sits. With `paid_out` it pays out
+## instead: that returns how many meters out the hooks lie now, and the reel
+## stays until its parent goes.
+static func reel(root: Node3D, count: int, r: float, steel: Color, rope: Array, secs := 0.45, up := 1.0, paid_out := Callable()) -> Reel:
 	var n := Reel.new()
 	n.count = count
 	n.r = r
@@ -251,6 +270,7 @@ static func reel(root: Node3D, count: int, r: float, steel: Color, rope: Array, 
 	n.up = up
 	n.steel = steel
 	n.rope = rope
+	n.paid_out = paid_out
 	root.add_child(n)
 	return n
 
@@ -262,8 +282,10 @@ class Reel extends Node3D:
 	var up := 1.0
 	var steel := Color.WHITE
 	var rope: Array = []
-	## Optional: how far out the hooks lie (0 to 1) while the winch pays out.
+	## Optional: how many meters out the hooks lie while the winch pays out.
 	var paid_out := Callable()
+	## How many meters out the hooks lie now.
+	var reach := 0.0
 	var _hooks: MultiMeshInstance3D
 	var _lines: StrandFx.Strands
 	var _t := 0.0
@@ -276,19 +298,21 @@ class Reel extends Node3D:
 		_hooks = MultiMeshInstance3D.new()
 		_hooks.multimesh = mm
 		_hooks.material_override = DarkRelay.hull_mat(steel)
-		_hooks.custom_aabb = AABB(Vector3(-r, -1, -r), Vector3(r * 2.0, 4, r * 2.0))
+		# Room for a reach that grows during the match.
+		_hooks.custom_aabb = AABB(Vector3(-r, -1, -r) * 2.0, Vector3(r * 4.0, 6, r * 4.0))
 		add_child(_hooks)
 		var pieces := []
 		for i in count:
 			pieces.append([Transform3D.IDENTITY, 0.0, 0.13])
-		_lines = StrandFx.up(self, StrandFx.line(), rope, pieces, 60.0, {"braid": 30.0})
+		_lines = StrandFx.up(self, StrandFx.line(), rope, pieces, FOREVER, {"braid": 30.0})
 		_lines.custom_aabb = _hooks.custom_aabb
 		_place(0.0 if paid_out.is_valid() else 1.0)
 
 	func _process(delta: float) -> void:
 		if paid_out.is_valid():
-			_t += delta * 0.5
-			_place(paid_out.call())
+			if is_visible_in_tree():
+				_t += delta * 0.5
+				_place(paid_out.call() / r)
 			return
 		_t += delta
 		if _t > secs + 0.12:
@@ -297,6 +321,7 @@ class Reel extends Node3D:
 		_place(1.0 - ease(clampf(_t / secs, 0.0, 1.0), 1.8))
 
 	func _place(far: float) -> void:
+		reach = far * r
 		for i in count:
 			var a := TAU * (i + 0.5 * RiseFx.odd(i + 3)) / count
 			var way := Vector3(sin(a), 0, cos(a))
