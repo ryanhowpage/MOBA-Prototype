@@ -99,6 +99,27 @@ func _pose(delta: float) -> void:
 	arm_r.rotation = Vector3(-1.35 - lunge * 0.2, -0.5 + windup_blend * -0.6 + attack_kick * 1.4, -0.1)
 	if time > 0.0 and not dying:
 		_work_stance()
+		if cast_pulse <= 0.0 and _rev <= 0.0 and _ram <= 0.0 and (attack_kick > 0.0 or windup_blend > 0.0):
+			# The saw runs along local -Y. Line it up on release, before
+			# carrying the teeth across the target in the follow-through.
+			var hit := ease01(attack_kick / 0.86)
+			var wind := windup_blend * (1.0 - attack_kick)
+			var draw := windup_blend * (1.0 - hit)
+			var sweep := sin(PI * hit)
+			_arm(arm_r, Vector3(-0.82, -1.12, -0.42), draw)
+			hips.rotation.y = lerpf(hips.rotation.y, 0.0, hit)
+			torso.rotation.y = lerpf(torso.rotation.y, 0.28 - 0.55 * (0.4 * attack_kick - 0.3 * wind), hit)
+			torso.rotation.x = lerpf(torso.rotation.x, 0.76 - 0.4 * (0.12 * wind + 0.14 * attack_kick), hit)
+			head.rotation.x -= 0.58 * hit
+			_arm(arm_r, Vector3(-PI * 0.5 - 0.71, -0.25, 0.0), hit)
+			arm_r.rotation.y += 0.34 * sweep
+			_arm(arm_l, Vector3(0.68, 0, 0.59), hit)
+			var plant := hit * (1.0 - move_blend)
+			hips.position.z += 0.38 * plant
+			leg_l.rotation.x += asin(0.38 * plant / hip_height)
+			leg_r.rotation.x -= 0.31 * plant
+			var floor_y := maxf(_leg_reach(leg_l), _leg_reach(leg_r))
+			hips.position.y = lerpf(hips.position.y, floor_y, plant)
 	var heat := 0.0
 	var trail := 0.0
 	if own:
