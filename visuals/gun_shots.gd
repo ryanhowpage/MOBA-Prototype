@@ -244,7 +244,8 @@ static func muzzle(u: Variant, which := -1) -> Variant:
 ## stays in the match unseen, where it was last seen: a shot must not come out
 ## of that, nor out of the gun of someone who has fallen.
 static func _in_sight(u: Variant) -> bool:
-	return u.get("alive") != false and not u.model.dying and AbilityFx.viewer_sees(u)
+	var m: Variant = u.get("model")
+	return u.get("alive") != false and m != null and not m.dying and AbilityFx.viewer_sees(u)
 
 
 ## Half the width of what `u`'s gun fires (meters): its barrel's.

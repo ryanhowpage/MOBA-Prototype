@@ -128,11 +128,15 @@ static func dress(shot: Node3D, look: Node3D, shooter: Variant) -> void:
 	var r := Round.new()
 	r.shot = shot
 	r.shooter = shooter
+	r.team = shooter.team if "team" in shooter else -1
+	# The shot knows its gun; the model may be on the next one by now.
+	if "strafe_gun" in shot:
+		r.gun = shot.strafe_gun
 	look.add_child(r)
 
 
-## The shot, built when it leaves the muzzle: by then the model knows which
-## gun fired.
+## The shot, built when it leaves the muzzle, and drawn only where the viewer
+## can see it: one fired out of the fog appears as it comes into sight.
 class Round extends Node3D:
 	## How far the Left gun's arc reaches back from its head (meters), and how
 	## often it jumps (seconds).
@@ -140,17 +144,23 @@ class Round extends Node3D:
 	const JUMP := 0.03
 	var shot: Node3D
 	var shooter: Variant
+	## "R", "L" or "both"; "" until the model tells.
 	var gun := ""
+	var team := -1
+	var _built := false
 	var _arc: Arc = null
 	var _from := Vector3.ZERO
 	var _next := 0.0
 	var _kinks := 0
 
 	func _process(delta: float) -> void:
+		visible = AbilityFx.viewer_sees(shooter) or Game.viewer_sees_landing(team, global_position)
 		if not is_visible_in_tree() or not is_instance_valid(shot):
 			return
-		if gun == "":
-			gun = StrafeGuns.fired(shooter)
+		if not _built:
+			_built = true
+			if gun == "":
+				gun = StrafeGuns.fired(shooter)
 			if gun != "L":
 				_burn()
 			if gun != "R":

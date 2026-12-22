@@ -1516,6 +1516,7 @@ func _on_effects(effects: Array) -> void:
 				p.visual_only = true
 				p.ramp_stage = int(fx.get("rs", -1))
 				p.splash_radius = float(fx.get("spl", 0.0))
+				p.strafe_gun = str(fx.get("sg", ""))
 				add_child(p)
 				p.global_position = Vector3(fx.x, fx.y, fx.z)
 			"shot":

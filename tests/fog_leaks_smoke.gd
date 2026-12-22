@@ -12,6 +12,8 @@ extends Node
 ##    seeing the empty camp does.
 ## 6. Online: a homing hop (Long Haul) fired from fog reaches the target's
 ##    team once the target is seen, not only if the cast spot was seen.
+## 7. Strafe's burning round and electric arc are not drawn in fog, and appear
+##    as the shot flies into sight, built only then.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -102,6 +104,19 @@ func _run() -> void:
 	await _frames(3)
 	Game.vision.rebuild()
 	_check(not Game.can_see(Game.TEAM_BLUE, foe), "the red Voyager is hidden in fog")
+	var flying := Node3D.new()
+	Game.world.add_child(flying)
+	flying.global_position = hidden
+	StrafeGuns.dress(flying, flying, foe)
+	var round: Node3D = flying.get_child(0)
+	round.gun = "both"
+	await _frames(3)
+	_check(not round.visible and round.get_child_count() == 0, "Strafe's shot is not drawn in fog")
+	flying.global_position = near
+	await _frames(3)
+	_check(round.visible and round.get_child_count() > 0, "Strafe's shot is drawn once it is in sight")
+	_check(round._from.distance_to(near) < 3.0, "the Left gun's arc does not point back into the fog")
+	flying.queue_free()
 	var decoy := Decoy.spawn(foe, foe.team, 3.0, near - hidden + Vector3.RIGHT, false)
 	Game.vision.rebuild()
 	var bot := BotAI.new()

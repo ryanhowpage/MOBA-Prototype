@@ -150,4 +150,19 @@ func _test_strafe() -> void:
 			arcs = arcs or part is StrafeGuns.Arc
 		_check(shot.gun == gun and burns == (gun != "L") and arcs == (gun != "R"), "Strafe's %s shot looks like its gun" % gun)
 		look.free()
+	# The gun the shot carries counts, not the one the model has moved on to.
+	w.model._last_both = false
+	w.model._last_right = false
+	var fired := Projectile.new()
+	fired.strafe_gun = "R"
+	var held := Node3D.new()
+	w.add_child(held)
+	StrafeGuns.dress(fired, held, w)
+	held.get_child(0)._process(DT)
+	_check(held.get_child(0).gun == "R", "Strafe's shot keeps its own gun when she fires again")
+	fired.free()
+	# Someone without a model is nobody's shooter, and no crash.
+	var bare := Champion.new()
+	_check(not GunShots._in_sight(bare), "a Voyager without a model has no muzzle")
+	bare.free()
 	w.free()
