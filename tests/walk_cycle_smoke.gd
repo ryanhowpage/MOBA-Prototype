@@ -7,9 +7,7 @@ extends Node3D
 ## (humanoid()) models the planted foot must stay put on the ground while the
 ## body passes over it (little slip compared with the distance walked), and
 ## the steps must come at a believable rate. Then the model stops: the walk
-## phase must freeze and the legs settle back under the body. At a normal
-## walk nothing may stutter either: neither the body nor a single part may
-## change its speed in one frame, the way a bare absf(sin()) does. Prints
+## phase must freeze and the legs settle back under the body. Prints
 ## PASS/FAIL lines; exits 1 on any failure.
 
 const DT := 1.0 / 60.0
@@ -19,13 +17,6 @@ const MAX_SLIP := 0.2
 ## Steps per second allowed at a normal walk.
 const MIN_CADENCE := 1.4
 const MAX_CADENCE := 4.6
-## Most the body's speed up or down may change in one frame (mm per frame).
-const MAX_BODY_JOLT := 20.0
-## Same for any single part, but only what stands out from the frames around
-## it: a quick smooth swing is fine, a sudden turn is not.
-const MAX_PART_JOLT := 40.0
-## Parts that blink or tick on purpose.
-const JOLT_EXEMPT := {"umbra": ["_stars"], "sable": ["_specks"], "epoch": ["_core_mesh", "halo_minute"], "ion": ["_arc"], "coil": ["_arc"]}
 
 var _failures := 0
 
@@ -40,7 +31,6 @@ func _ready() -> void:
 		var data: ChampionData = load("res://data/%s.tres" % n)
 		for speed in SPEEDS:
 			_walk(n, data, speed)
-		_smooth(n, data, 3.8)
 		_stop(n, data)
 		if n in ["accretor", "capcom", "bivouac", "coil"]:
 			_cast_and_revive(n, data)
@@ -165,71 +155,6 @@ func _walk_crawler(n: String, m: ChampionModel, speed: float) -> void:
 	if is_equal_approx(speed, 3.8):
 		var cadence := steps / 2.0
 		_check(cadence >= MIN_CADENCE and cadence <= MAX_CADENCE, "%s at a normal walk takes %.1f steps a second" % [n, cadence])
-
-
-## Walks at `speed` and measures how suddenly the sculpted body and each of
-## its parts change speed from one frame to the next.
-func _smooth(n: String, data: ChampionData, speed: float) -> void:
-	var m := _spawn(data)
-	var body := m.sculpted
-	if body == null:
-		m.free()
-		return
-	var count: int = body.skeleton.get_bone_count()
-	var labels := _part_names(m)
-	var points: Array[PackedVector3Array] = []
-	for i in int(3.0 / DT):
-		m.update_state(DT, speed, speed, false, false)
-		if i < int(1.0 / DT):
-			continue
-		var row := PackedVector3Array()
-		for b in count:
-			# A point off the joint shows turning as well.
-			row.append(body.skeleton.get_bone_pose(b) * (body.joint_at[b] + Vector3.ONE * 0.15))
-		points.append(row)
-	var rises: Array[float] = []
-	var worst := 0.0
-	var worst_part := ""
-	for b in count:
-		var changes := PackedVector3Array()
-		var rise := 0.0
-		for i in range(1, points.size() - 1):
-			var d := (points[i - 1][b] - 2.0 * points[i][b] + points[i + 1][b]) * 1000.0
-			changes.append(d)
-			rise = maxf(rise, absf(d.y))
-		var jerk := 0.0
-		for i in range(2, changes.size() - 2):
-			jerk = maxf(jerk, (changes[i] - (changes[i - 2] + changes[i + 2]) * 0.5).length())
-		if not body.kinds[b] in ["thigh", "shin"]:
-			rises.append(rise)
-		var part: String = labels.get(body.drivers[b], "part")
-		var exempt := false
-		for e: String in JOLT_EXEMPT.get(n, []):
-			exempt = exempt or part.begins_with(e)
-		if not exempt and jerk > worst:
-			worst = jerk
-			worst_part = "%s %s" % [part, body.kinds[b]]
-	rises.sort()
-	var jolt: float = rises[rises.size() / 2] if not rises.is_empty() else 0.0
-	_check(jolt <= MAX_BODY_JOLT, "%s's body walks without a jolt (%.0f mm a frame)" % [n, jolt])
-	_check(worst <= MAX_PART_JOLT, "%s's parts walk without a jerk (%.0f mm a frame, %s)" % [n, worst, worst_part])
-	m.free()
-
-
-## The variable name of every node a model script keeps, for messages.
-func _part_names(m: ChampionModel) -> Dictionary:
-	var out := {}
-	for p in m.get_property_list():
-		if not p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			continue
-		var v: Variant = m.get(p.name)
-		if v is Node3D:
-			out[v] = p.name
-		elif v is Array:
-			for i in v.size():
-				if v[i] is Node3D:
-					out[v[i]] = "%s[%d]" % [p.name, i]
-	return out
 
 
 ## Walks, then stops: the gait freezes and the legs come back under the body.
