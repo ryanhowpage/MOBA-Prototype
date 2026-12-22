@@ -100,16 +100,11 @@ func _pose(_delta: float) -> void:
 	torso.position.z = 0.0
 	arm_l.position.y = 0.65
 	var f := move_blend * 0.7
-	var hit := ease01(attack_kick / 0.82)
-	# Windup saturates before release. Time the last push from the start of
-	# the windup, and let the actual attack kick override it on faster hits.
-	if windup_blend > 0.0 and attack_kick <= 0.0:
-		if not has_meta(&"load_start"):
-			set_meta(&"load_start", time - windup_blend / 8.0)
-		hit = ease01((time - float(get_meta(&"load_start")) - 0.17) / 0.14) * ease01(windup_blend)
-	elif has_meta(&"load_start"):
-		remove_meta(&"load_start")
-	var wind := ease01(windup_blend) * (1.0 - hit)
+	# A cancelled windup only relaxes the guard. Only a released hit
+	# drives the hatch forward, and a cast takes over both arms.
+	var free := 1.0 - cast_env() if cast_pulse > 0.0 else 1.0
+	var hit := ease01(attack_kick / 0.82) * free
+	var wind := ease01(windup_blend) * (1.0 - hit) * free
 	if time > 0.0 and not dying:
 		var spring := flourish() * sin(TAU * 3.0 * flourish_t())
 		var swing := gait_wave(-0.55)
@@ -117,11 +112,11 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation.x += 0.25 * swing - 0.14 * spring
 		_pack.rotation.x = 0.08 * swing - 0.13 * spring
 		f = maxf(f, 0.6 * absf(spring))
-		if cast_pulse > 0.0:
-			f = maxf(f, _cast_pose())
 		if wind > 0.0 or hit > 0.0:
 			_bash(wind, hit)
 			f = maxf(f, 1.25 * hit)
+		if cast_pulse > 0.0:
+			f = maxf(f, _cast_pose())
 		# Both lugs turn about the handle running through the left fist.
 		_shield.position = _shield.basis * Vector3(0.06, -0.05, 0.08)
 		var trail := 0.12 * sin(time * 3.2) + 0.28 * gait_wave(-1.1)
@@ -155,8 +150,8 @@ func _bash(wind: float, hit: float) -> void:
 	# Follow the step with the chest and let the shoulder reach out of the pad.
 	torso.position.z = 0.03 * hit
 	arm_l.position.y += 0.06 * hit
-	torso.rotation = torso.rotation.lerp(Vector3(0.34, 0.25, 0.1), wind)
-	_arm(arm_l, Vector3(-1.63, -0.22, -0.08), wind)
+	torso.rotation = torso.rotation.lerp(Vector3(0.54, 0.16, 0.16), wind)
+	_arm(arm_l, Vector3(-1.97, -0.22, -0.08), wind)
 	_arm(arm_r, Vector3(-0.98, 0.22, -0.45), wind)
 	_shield.rotation.z = -1.12 * wind
 	leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.34, wind + hit)
@@ -251,7 +246,7 @@ func _death_extra(d: float) -> void:
 	_flap_r.rotation.x = 0.22 * cough - 0.56 * slump
 	# Slide off after the arm gives way. Land flat beside the trooper.
 	var slip := ease01((d - 0.31) / 0.43)
-	var hand := Transform3D(Basis(Vector3.RIGHT, rotation.x), Vector3.ZERO) * hips.transform * torso.transform * arm_l.transform * hand_l.transform
+	var hand := Transform3D(Basis(Vector3.RIGHT, rotation.x), Vector3.UP * position.y) * hips.transform * torso.transform * arm_l.transform * hand_l.transform
 	var flat := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.77, 0.09 + 0.08 * bounce, 1.08))
 	var target := hand.affine_inverse() * flat
 	_shield.quaternion = Quaternion.IDENTITY.slerp(target.basis.get_rotation_quaternion(), slip)
