@@ -17,6 +17,11 @@ var _shadow: MeshInstance3D
 var _ring_spin := 0.0
 var _mote_spin := 0.0
 var _fins: Array[Node3D] = []
+# Free to swing: the two small surgical arms, the antenna and the triage tag.
+var _tool_l: Node3D
+var _tool_r: Node3D
+var _antenna: Node3D
+var _tag: Node3D
 
 
 func _build() -> void:
@@ -70,6 +75,12 @@ func _build() -> void:
 		var m := pivot(Vector3.ZERO, _drone)
 		part(sphere(0.045, 8), mat_core, Vector3(0.6, 0, 0), Vector3.ZERO, Vector3.ONE, m)
 		_motes.append(m)
+
+	# Pivots for the sculpted mesh, last so the nodes before keep their numbers.
+	_tool_l = pivot(Vector3(0.26, -0.24, 0.17), _drone)
+	_tool_r = pivot(Vector3(-0.26, -0.24, 0.17), _drone)
+	_antenna = pivot(Vector3(0, 0.39, -0.07), _drone)
+	_tag = pivot(Vector3(-0.31, -0.25, -0.03), _drone)
 
 
 func _pose(delta: float) -> void:
