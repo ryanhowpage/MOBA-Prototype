@@ -38,9 +38,8 @@ static func cast(ev: Dictionary, u, rec: Dictionary, root: Node3D) -> bool:
 	var step := float(bn - 1) / 3.0
 	var col: Color = QUICK if quick else rec.color
 	# The tear at the take-off point: wider and brighter with every charge.
+	RiftFx.open(root, _hole(quick), [[Vector3(0, -0.05, -0.15), (0.95 + 0.6 * step) * sc, Vector3(-0.15, 2.7 + 0.9 * step, 0) * sc, 0.0]], 0.6, {"rag": 0.8, "stars": 0.35})
 	AbilityFx.collapse_ring(root, Vector3(0, 0.05, 0), col, (1.6 + 0.6 * step * 3.0) * sc, 0.32, 0.08 + 0.04 * step)
-	AbilityFx.shock_ring(root, Vector3(0, 0.08, 0), rec.accent, (1.1 + 0.4 * float(bn)) * sc, 0.4, 0.06)
-	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), col, (1.2 + 0.5 * float(bn)) * sc, 0.25)
 	if quick:
 		_quick_sparks(root, sc)
 	charges(u, bt - bn if not final else 0, float(ev.get("bw", 5.0)), rec)
@@ -77,7 +76,12 @@ static func _land_later(u, rec: Dictionary, bn: int, bt: int, quick: bool, sc: f
 static func land(root: Node3D, rec: Dictionary, bn: int, bt: int, quick: bool, sc: float) -> void:
 	var col: Color = QUICK if quick else rec.color
 	var r := (1.5 + 0.25 * float(bn - 1)) * sc
-	AbilityFx.collapse_ring(root, Vector3(0, 0.04, 0), col, r * 1.6, 0.22, 0.1)
+	# A hole opens where Null stops, and light runs around it as it falls in.
+	RiftFx.sun(root, _hole(quick), [[Vector3(0, 1.15 * sc, -0.1), (1.15 + 0.2 * float(bn - 1)) * sc, Vector3.UP, 0.0]], 0.6, {"halo": 1.3, "rag": 0.8, "stars": 0.4})
+	var disc := []
+	for i in 3:
+		disc.append([Transform3D(Basis(Vector3.BACK, 0.32 - 0.1 * i) * Basis.from_scale(Vector3.ONE * r * (1.25 - 0.15 * i)), Vector3(0, 1.1 * sc, 0)), 0.05 * i, 0.2 * sc])
+	StrandFx.up(root, StrandFx.arc(4.6), StrandFx.tint(col), disc, 0.5, {"swell": Vector2(1.15, 0.35), "spin": 13.0})
 	AbilityFx.burst(root, Vector3(0, 0.9 * sc, 0), rec, 0.7 + 0.15 * float(bn))
 	if quick:
 		AbilityFx.shock_ring(root, Vector3(0, 0.1, 0), QUICK_SPARK, r, 0.3, 0.05)
@@ -90,12 +94,9 @@ static func land(root: Node3D, rec: Dictionary, bn: int, bt: int, quick: bool, s
 ## flash, then a wide violet shockwave rolls out. Bigger with more charges.
 static func horizon_close(root: Node3D, rec: Dictionary, bt: int, sc: float) -> void:
 	var w := (2.2 + 0.4 * float(bt)) * sc
-	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), Color.WHITE, 2.4 * sc, 0.18)
 	AbilityFx.collapse_ring(root, Vector3(0, 0.06, 0), HORIZON.lightened(0.3), w, 0.28, 0.16)
-	var core := AbilityFx.sprite(HORIZON, 1.6 * sc, "dot", Vector3(0, 1.0 * sc, 0))
-	root.add_child(core)
-	var tw := core.create_tween()
-	tw.tween_property(core, "scale", Vector3.ONE * 0.1, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	# Slits of void lean in from all around and shut together.
+	RiftFx.open(root, _hole(false), RiftFx.ring(12, w * 0.62, 0.42 * sc, 2.3 * sc, -0.45), 0.55, {"rag": 0.8, "stars": 0.35})
 	# A weak reference: the root can be freed before the timer fires (the
 	# loading screen's warm-up frees it after one frame), and a lambda that
 	# captures a freed node logs an error when called.
@@ -105,6 +106,11 @@ static func horizon_close(root: Node3D, rec: Dictionary, bt: int, sc: float) -> 
 		if r != null and is_instance_valid(r):
 			AbilityFx.shock_ring(r, Vector3(0, 0.08, 0), rec.color, w * 1.4, 0.55, 0.12)
 			AbilityFx.shock_ring(r, Vector3(0, 0.12, 0), rec.accent, w, 0.4, 0.06))
+
+
+## What the void looks like through a tear: white-hot around a Quick Collapse.
+static func _hole(quick: bool) -> Array:
+	return ["12030F", QUICK_SPARK, QUICK] if quick else ["05010C", "A62AE8", "FFD6FF"]
 
 
 ## Quick Collapse: white-hot sparks spraying up and out.
@@ -157,6 +163,9 @@ class ChargeShards extends Node3D:
 		position = Vector3(0, 1.1 * sc, 0)
 		while _shards.size() < n:
 			var m := AbilityFx.sprite(rec.color, 0.45 * sc, "dot", Vector3.ZERO)
+			# A splinter of void inside the glow.
+			var chip := AbilityFx._mesh(m, RiseFx.crystal(), DarkRelay.glow_mat(rec.color, 1.4), Vector3(0, -0.19, 0) * sc, Vector3(0, 0, 0))
+			chip.scale = Vector3(0.13, 0.38, 0.13) * sc
 			add_child(m)
 			_shards.append(m)
 		count = n

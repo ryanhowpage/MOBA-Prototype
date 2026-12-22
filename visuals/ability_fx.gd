@@ -371,10 +371,8 @@ static func cast(ev: Dictionary) -> void:
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 1.0, 0), rec.color, 0.4, 0.05)
 		"blink":
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z)
-			var dest := Vector3(origin.x, 0.0, origin.z) + to.limit_length(ev.get("rng", to.length()))
-			var arrive := spawn_root(dest, 1.2)
+			# A kit draws the arrival itself (FxKit.acted with blink_dest).
+			var arrive := spawn_root(blink_dest(ev, origin), 1.2) if rec.form != "kit" else null
 			if arrive != null:
 				nova(arrive, Vector3(0, 1.0, 0), rec.color, 1.3, 0.4)
 				burst(arrive, Vector3(0, 1.0, 0), rec, 1.0)
@@ -947,8 +945,10 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			return true
 		"spellblade":
 			# Fixation charges: violet glass crawls up the arm in a quick spiral
-			# and flares at the hand (StatusFx "spellblade" holds the glow).
-			spiral(root, rec, sc)
+			# and flares at the hand (StatusFx "spellblade" holds the glow). The
+			# kit grew the glass already.
+			if rec.form != "kit":
+				spiral(root, rec, sc)
 			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.8 * sc, 0.25)
 			return true
 		"double_shot":
@@ -3175,6 +3175,12 @@ static func _box(size: Vector3) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = size
 	return b
+
+
+## Where a blink cast from `origin` lands, on the deck.
+static func blink_dest(ev: Dictionary, origin: Vector3) -> Vector3:
+	var to := Vector3(ev.get("px", origin.x) - origin.x, 0.0, ev.get("pz", origin.z) - origin.z)
+	return Vector3(origin.x, 0.0, origin.z) + to.limit_length(ev.get("rng", to.length()))
 
 
 static func aim_dir(ev: Dictionary, u) -> Vector3:
