@@ -75,6 +75,7 @@ var paused := false
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
+var offline_loading := false
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
@@ -252,13 +253,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not game_over and not paused:
+	if not game_over and not paused and not offline_loading:
 		match_time += delta
 		_tick_passive_gold(delta)
 
 
 ## Release scene-owned objects before the next scene starts using the autoload.
 func clear_world_references() -> void:
+	offline_loading = false
 	CouplerFx.release_world()
 	Minion.release_world()
 	FogOverlay.tinted.clear()
@@ -807,7 +809,8 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		# Its buildings, minions and wards go; so do other teams' minions in the
 		# lanes that lead to it, which have nothing left to push.
-		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy)
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy \
+			or u is TrussBuild or u is Pet or u is Decoy or u is ShelterDome)
 		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:

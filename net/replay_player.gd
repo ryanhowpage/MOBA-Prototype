@@ -73,8 +73,7 @@ func _ready() -> void:
 	_strip.add_theme_constant_override("outline_size", 5)
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_strip)
-	# Everything stamped at the start (the lobby and the welcome), then the match.
-	_feed_until(0.0)
+	_feed_start()
 	MatchLoading.change(self, CLIENT_SCENE, "Loading Replay", _load_failed)
 
 
@@ -142,6 +141,15 @@ func time() -> float:
 
 func is_done() -> bool:
 	return _next >= messages.size()
+
+
+## Recording the initial lobby can take more than one clock tick.
+func _feed_start() -> void:
+	for message in messages:
+		if message[1] == &"_welcome":
+			_feed_until(float(message[0]))
+			return
+	_feed_until(0.0)
 
 
 func _feed_until(t: float) -> void:
