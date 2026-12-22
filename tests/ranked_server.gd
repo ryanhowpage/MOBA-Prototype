@@ -3,7 +3,9 @@ extends ServerMain
 ## service its clients and itself talk to: the same port number, on TCP. It
 ## hands out join tickets, the ranked seats, and prints the reports it gets.
 ## --end-after=SECONDS ends the match (blue wins); without it, a player who
-## leaves the draft gets only two seconds to come back.
+## leaves the draft gets only two seconds to come back. With --unranked-queue
+## it hands itself an unranked match with two players and two bots, once the
+## lobby is empty, and gives a lobby in the way three seconds.
 
 const Signer := preload("res://tests/fixtures/accounts/test_signer.gd")
 const NAMES := {"a_alpha": "Alpha Pilot", "a_bravo": "Bravo Pilot", "a_charlie": "Charlie Pilot"}
@@ -15,6 +17,12 @@ static var _sockets: Array = []
 var _end_after := 0.0
 ## The first cancel gets no answer: the server must stay up to send it again.
 static var _cancel_lost := false
+## Times the server asked for work with people in its lobby.
+static var _asks := 0
+## Tickets given to a_charlie, and when (ms) the second one came: the lobby is
+## held from the first walk-in until just after the next one tried.
+static var _walk_ins := 0
+static var _walked_in_at := 0
 
 
 func smoke_public_keys(port: int) -> Dictionary:
@@ -35,6 +43,9 @@ func _boot() -> void:
 	if net.ranked != null and _end_after <= 0.0:
 		net.ranked.rules = net.ranked.rules.duplicate()
 		net.ranked.rules.draft_grace = 2.0
+	for child in net.get_children():
+		if child is QueueHost:
+			child.lobby_time = 3.0
 
 
 func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "", pages: Array = []) -> void:
@@ -86,7 +97,23 @@ func _answer(method: String, path: String, head: String, body) -> Dictionary:
 	if path == "/v1/ticket":
 		for account in NAMES:
 			if head.contains("Bearer " + session_token(account)):
+				if account == "a_charlie":
+					_walk_ins += 1
+					_walked_in_at = Time.get_ticks_msec()
 				return {"ticket": _signer.make_ticket(_port, {"sub": account, "name": NAMES[account]})}
+	elif path == "/v1/ranked/servers":
+		_asks += 0 if body.idle else 1
+		if _asks == 0 or not body.idle:
+			return {"open": true, "match": "", "wanted": not body.idle}
+		if _walk_ins < 2 or Time.get_ticks_msec() - _walked_in_at < 2000:
+			print("RankedSmoke: holds the server")
+			return {"open": true, "match": "", "wanted": false, "held": true}
+		print("RankedSmoke: gives %s its match" % body.address)
+		return {"open": true, "match": "casual", "wanted": false, "map": "prime", "team_size": 2}
+	elif path == "/v1/ranked/matches/casual":
+		return {"match": "casual", "held": [], "seats": [
+			{"account": "a_alpha", "name": NAMES.a_alpha, "team": 0, "seat": 0, "pair": 0, "rank": -1, "step": 0},
+			{"account": "a_bravo", "name": NAMES.a_bravo, "team": 1, "seat": 0, "pair": 0, "rank": -1, "step": 0}]}
 	elif path == "/v1/ranked/matches/smoke" and method == "GET":
 		return {"match": "smoke", "held": ["flashpoint"], "seats": [
 			{"account": "a_alpha", "name": NAMES.a_alpha, "team": 0, "seat": 0, "pair": 0, "rank": 2, "step": 1},

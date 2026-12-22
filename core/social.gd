@@ -25,7 +25,7 @@ const REPLY_LIMIT := 524288
 const OFFLINE_SCENES := {"res://main.tscn": "bots", "res://practice.tscn": "practice", "res://tutorial.tscn": "tutorial"}
 ## Seconds between looks (the service calls a player offline after a few
 ## missed ones, statusSeconds in friends.go).
-const GAPS := {"menu": 8.0, "lobby": 8.0, "draft": 12.0, "practice": 12.0, "bots": 12.0, "tutorial": 12.0, "watching": 40.0, "match": 40.0}
+const GAPS := {"menu": 8.0, "queue": 8.0, "lobby": 8.0, "draft": 12.0, "practice": 12.0, "bots": 12.0, "tutorial": 12.0, "watching": 40.0, "match": 40.0}
 const PANEL_GAP := 4.0
 ## How often a change of scene or lobby is noticed.
 const CHECK_SECONDS := 0.25
@@ -170,7 +170,42 @@ func doing() -> Dictionary:
 	var scene := get_tree().current_scene
 	if scene != null:
 		out.status = OFFLINE_SCENES.get(scene.scene_file_path, "menu")
+	var queues := _queues()
+	if queues != null and queues.queue_state() in ["queued", "found", "starting"]:
+		out.status = "queue"
 	return out
+
+
+## The ranked and unranked queues, which also hold the party. Null until the
+## main menu was open once.
+func _queues() -> RankedClient:
+	return get_tree().root.get_node_or_null(RankedClient.NODE_NAME) as RankedClient
+
+
+## True when this friend can be asked into the player's party for a queue:
+## both on the main menu, with a seat left in the party.
+func can_party(f: Dictionary) -> bool:
+	var queues := _queues()
+	if queues == null or f.status != "menu" or f.channel != BuildChannel.id() or int(f.get("protocol", 0)) != DedicatedServer.PROTOCOL_VERSION:
+		return false
+	var room := int(queues.unranked().get("party", 5)) if queues.available(RankedMatch.UNRANKED) else 2 if queues.available() else 0
+	var members := queues.party()
+	return maxi(1, members.size()) < room and queues.state.pair.get("leader", true) and not f.name in members and doing().status == "menu"
+
+
+## Asks a friend into the party and shows the player's own Unranked screen.
+## Returns "" or what to tell the player.
+func invite_to_party(f: Dictionary) -> String:
+	var queues := _queues()
+	if queues == null:
+		return NO_ANSWER
+	var why := await queues.act("pair", {"action": "invite", "name": f.name})
+	if why != "":
+		return title_case(why)
+	var scene := get_tree().current_scene
+	if scene is MainMenu and not scene.is_covered() and queues.available(RankedMatch.UNRANKED):
+		scene.open_unranked()
+	return ""
 
 
 ## False for an address that means "this computer".
@@ -464,6 +499,8 @@ static func status_text(f: Dictionary) -> String:
 			return last_seen(int(f.get("seen", 0)))
 		"menu":
 			text = "Online"
+		"queue":
+			text = "In Queue"
 		"lobby":
 			text = "In A Lobby · %s · %d/%d" % [game_name(f), int(f.players), int(f.seats)]
 		"draft":

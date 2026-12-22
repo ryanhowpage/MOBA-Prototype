@@ -1,7 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys and badges; a friends list","notes":[
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys and badges; an unranked 5v5 queue; a friends list","notes":[
+			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
+			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",
+			"Play > Online is now called Custom Match and works as before. If the unranked queue needs the server while people are still in the lobby, they get two minutes to start.",
 			"Accounts: Finished online matches now earn account XP. Each level gives a Voyager Key, and a Key opens any one Voyager for good. New players start with 8 Voyagers, plus 16 more that are free each week. Nothing you earn makes you stronger in a match.",
 			"Accounts: DEV Testers, developers and contributors have badges, shown in the lobby, on loading cards, on the scoreboard and after the match. Developers and DEV Testers have every Voyager, new ones included.",
 			"Accounts: The new Profile screen (Collection, or your name at the top right of the main menu) shows your level, Keys, badges and Voyagers. To try unlocks the way a new player sees them, switch on Play As A New Player there.",
