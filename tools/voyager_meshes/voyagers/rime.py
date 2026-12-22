@@ -510,7 +510,7 @@ def right_arm(b, torso):
     p(bm, paint)
     glove(p, -1)
     p.lit(hoop(-.262, -.238, .106, .110, 2.1, 16), "team")
-    p(k.fist(-1, .017), SLATE, tr(-.004, -.640, 0) @ scl(1.30, 1.30, 1.30))
+    p(k.fist(1, .017), SLATE, tr(-.004, -.640, 0) @ scl(1.30, 1.30, 1.30))
     # Pauldron: two shells of pod hull, orange stripe, a lit edge.
     t = Pen(b, torso, "torso")
     m = tr(-.312, .722, 0) @ rot(z=20)

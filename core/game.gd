@@ -54,6 +54,9 @@ var _mode_rules_key := ""
 const XP_SHARE_RADIUS := 12.0
 
 var units: Array = []
+## The Voyagers in `units`, in the same order. Checks that run every frame for
+## every Voyager loop over these ten instead of every minion and tower.
+var voyagers: Array = []
 ## False on the dedicated server (set by DedicatedServer.start_server), which
 ## has no screen: units skip health bars, name plates and model animation,
 ## and idle particles never start. Only presentation reads it; the
@@ -266,6 +269,7 @@ func clear_world_references() -> void:
 	FogOverlay.tinted.clear()
 	jammers.clear()
 	units.clear()
+	voyagers.clear()
 	player = null
 	camera = null
 	world = null
@@ -320,6 +324,8 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
+		if u is Champion:
+			voyagers.append(u)
 		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
@@ -327,6 +333,7 @@ func register(u) -> void:
 
 func unregister(u) -> void:
 	units.erase(u)
+	voyagers.erase(u)
 	if is_walk_structure(u):
 		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]

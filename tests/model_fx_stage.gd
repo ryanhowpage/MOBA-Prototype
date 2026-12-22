@@ -9,7 +9,7 @@ extends Node3D
 ## fx=off shows the bodies without it; view=game uses the match's camera.
 
 const Smoke := preload("res://tests/model_fx_smoke.gd")
-const VIEW := Vector2i(720, 460)
+const VIEW := Vector2i(960, 540)
 ## When each move starts, in frames, and when its still is taken.
 const MOVES := [["stand", 0, 28], ["walk", 40, 74], ["attack", 88, 98], ["Q", 112, 118], ["R", 140, 152]]
 const LENGTH := 176
@@ -30,6 +30,9 @@ func _ready() -> void:
 			_ids = a.substr(4).split(",")
 		elif a == "frames=on":
 			_frames_too = true
+			# Two moments pass on screen in three drawn frames (front, back, and
+			# the one it skips), so the shaders' clock runs slower to match.
+			Engine.time_scale = 2.0 / 3.0
 		elif a == "view=game":
 			_game_view = true
 		elif a == "fx=off":
