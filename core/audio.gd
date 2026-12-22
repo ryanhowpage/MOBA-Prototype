@@ -1127,6 +1127,12 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		if look != "":
 			own = look
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
+		# An attack charged by W (Null's Void Edge, Vigil's Breakwater) sends no
+		# ability hit of its own, so its impact sounds with the swing.
+		if empowered and not ranged and unit.get("abilities") is Dictionary and unit.abilities.has("W") and unit.abilities["W"].kind == "empower":
+			var hit := champion_sound(unit, "w_impact")
+			if hit != "":
+				play_at(hit, pos, 0.0, "ability_impact")
 
 
 ## A jungle monster's own sound for `event` ("attack", "hit", "aggro",

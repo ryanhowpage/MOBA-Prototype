@@ -234,6 +234,7 @@ func _impacts() -> void:
 	Audio.play_net_event({"e": "band_hit", "unit": foe, "st": "null:E", "x": 0.0, "z": 0.0})
 	_check(_heard.has("champions/null_e_band") and not _heard.has("champions/hush_e_hit"), "Void Cut's strip bites with its own sound %s" % [_heard])
 	_seasons()
+	_charged()
 	Audio.play_stun(foe, "comet:R", foe.global_position)
 	_check(_heard.has("champions/comet_r_stun"), "Long Burn's crash is its stun's sound %s" % [_heard])
 
@@ -253,6 +254,24 @@ func _seasons() -> void:
 	p.night_stance = 0.0
 	p.dual_time = 0.0
 	p.data = was
+
+
+## Void Edge and Breakwater charge an attack; only that attack has their hit.
+func _charged() -> void:
+	var p = Game.player
+	var was = p.data
+	var had = p.abilities
+	for id in ["null", "vigil"]:
+		p.data = load("res://data/%s.tres" % id)
+		p.abilities = {}
+		for a in p.data.abilities:
+			p.abilities[a.key] = a
+		for charged in [true, false]:
+			_heard.clear()
+			Audio.play_attack(p, false, charged, p.global_position)
+			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "plain", _heard])
+	p.data = was
+	p.abilities = had
 
 
 func _falls() -> void:
