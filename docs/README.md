@@ -54,6 +54,7 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 | --- | --- |
 | [Online Play](ops/online-play.md) | Hosting, joining, the dedicated server, lobbies |
 | [Patch Numbers](ops/patch-numbers.md) | Numeric patch labels (0.01, 0.02...) and the promotion bump steps |
+| [Tests On The Second PC](ops/tests-on-pc.md) | Running the GitHub tests on Ryan's second PC once the repository is private |
 | [Dedicated server](../deploy/server/README.md) | LIVE/DEV/event server setup, deploys, playtest notes |
 | [Tournament bracket server](../deploy/events/README-bracket.md) | Delta Cup bracket and admin pages |
 | [Launcher](../launcher/README.md) | Launcher app, update channels, publishing |
