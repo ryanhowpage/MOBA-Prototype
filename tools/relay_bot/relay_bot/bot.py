@@ -528,7 +528,7 @@ def is_tester(member) -> bool:
     perms = getattr(member, "guild_permissions", None)
     if perms and perms.manage_guild:
         return True
-    return any(r.name.lower() in ("tester", "beta tester") for r in getattr(member, "roles", []))
+    return any(r.name.lower() in ("tester", "beta tester", "dev tester") for r in getattr(member, "roles", []))
 
 
 def register_commands(bot: RelayKeeper) -> None:
