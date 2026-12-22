@@ -59,6 +59,8 @@ type engine struct {
 	clipsNote            string
 	buffer               bool
 	leftMatch            time.Time
+	cardsNote            string
+	cardsLive            bool
 	hotkey               bool
 }
 

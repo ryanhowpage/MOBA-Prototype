@@ -68,6 +68,7 @@ func run() error {
 	defer server.Close()
 	e.hotkey = watchHotkey(func() { e.hide() })
 	go e.run()
+	go e.runCards(cardsURL)
 
 	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF0B0F1A")
 	w := webview.NewWithOptions(webview.WebViewOptions{DataPath: filepath.Join(dir, "webview"), AutoFocus: true, WindowOptions: webview.WindowOptions{Title: appName, Width: 1240, Height: 880, IconId: 1, Center: true}})

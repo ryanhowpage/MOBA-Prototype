@@ -136,6 +136,14 @@ ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;paddi
       <p class="hint">Treat an alerts link like a password. It stays on this PC.</p>
     </section>
     <section>
+      <h2>Viewer Cards</h2>
+      <label class="check"><input type="checkbox" data-set="cards"><span>Let viewers hover your items and abilities to read what they do</span></label>
+      <p class="hint" id="cards-note" style="margin:0 0 12px"></p>
+      <div class="field"><label for="cards_client">Extension client ID</label><input id="cards_client" data-set="cards_client" maxlength="40" spellcheck="false" autocomplete="off"></div>
+      <div class="field"><label for="cards_channel">Channel number, from the extension's setup page</label><input id="cards_channel" data-set="cards_channel" maxlength="20" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="cards_secret" id="secret-label"></label><div class="row" style="flex-wrap:nowrap"><input id="cards_secret" type="password" autocomplete="off"><button id="save-secret" style="flex:none">Save</button></div></div>
+    </section>
+    <section>
       <h2>Repair</h2>
       <button id="reset">Put Every Source Back in Place</button>
     </section>
@@ -253,6 +261,10 @@ function draw(s) {
   toggle("mic", s.mic, "Mic", ready && s.has_mic); toggle("game-sound", s.game_sound, "Game Sound", ready); toggle("pc-sound", s.pc_sound, "Everything on PC", ready);
   $("alerts-label").textContent = "Alerts box link from Streamlabs or StreamElements" + (s.alerts_link ? " (saved)" : "");
 
+  $("secret-label").textContent = "Extension secret" + (s.cards_secret ? " (saved)" : "");
+  const keyed = s.cards_secret && set.cards_client && set.cards_channel;
+  $("cards-note").textContent = s.cards_note || (!keyed ? "Needs the Twitch extension's client ID, channel number and secret." : s.cards_live ? "Viewers can hover your items and abilities now." : "Ready. Cards show while you are live and in a match.");
+
   for (const i of document.querySelectorAll("[data-set]")) {
     if (i === document.activeElement || i.dataset.dirty) continue;
     if (i.type === "checkbox") i.checked = set[i.dataset.set]; else i.value = set[i.dataset.set];
@@ -290,6 +302,7 @@ $("shape").onclick = () => act("shape");
 $("reset").onclick = async () => { if (await act("reset")) toast("Every source is back in place", true); };
 $("mic").onclick = () => act("sound", "mic"); $("game-sound").onclick = () => act("sound", "game"); $("pc-sound").onclick = () => act("sound", "pc");
 $("save-alerts").onclick = async () => { if (await save({alerts_url: $("alerts_url").value})) { $("alerts_url").value = ""; toast("Alerts link saved", true); } };
+$("save-secret").onclick = async () => { if (await save({cards_secret: $("cards_secret").value})) { $("cards_secret").value = ""; toast("Extension secret saved", true); } };
 
 async function refresh() {
   try { draw(await (await fetch("/api/state")).json()); } catch (e) { console.error(e); }

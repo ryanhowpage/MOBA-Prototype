@@ -163,6 +163,15 @@ func TestServer(t *testing.T) {
 	if strings.Contains(state, "token=abc") || !strings.Contains(state, `"alerts_link":true`) {
 		t.Fatal("the alerts link must not leave the app")
 	}
+	if got := good(`{"cards_secret":"not base64!"}`); strings.Contains(got, `"ok":true`) {
+		t.Fatal("bad secret accepted")
+	}
+	good(`{"cards_secret":"c2VjcmV0LXNlY3JldA==","cards_client":"abcdefghijklmnopqrstuvwxyz0123","cards_channel":"12345"}`)
+	good(`{"task":"Fixing \u003cb\u003e"}`)
+	state = ask("GET", "/api/state", "", host, "").Body.String()
+	if k, ok := e.cardKeys(); !ok || k.secret != "c2VjcmV0LXNlY3JldA==" || strings.Contains(state, "c2VjcmV0") || !strings.Contains(state, `"cards_secret":true`) {
+		t.Fatal("the extension secret must be kept and never shown")
+	}
 	js := ask("GET", "/settings.js", "", host, "").Body.String()
 	if strings.Contains(js, "<b>") || strings.Contains(js, "token=abc") || !strings.HasPrefix(js, "window.RELAY_SETTINGS = {") {
 		t.Fatal(js)

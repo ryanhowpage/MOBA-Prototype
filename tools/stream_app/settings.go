@@ -41,6 +41,13 @@ type settings struct {
 	ChatURL   string `json:"chat_url"`
 	AlertsURL string `json:"alerts_url"`
 
+	// Viewer cards. The secret is locked to this Windows account (protect)
+	// and, like the links, never goes back to the page.
+	Cards        bool   `json:"cards"`
+	CardsClient  string `json:"cards_client"`
+	CardsSecret  string `json:"cards_secret"`
+	CardsChannel string `json:"cards_channel"`
+
 	FollowMatch bool `json:"follow_match"`
 	AutoClips   bool `json:"auto_clips"`
 	Layout      int  `json:"layout"`
@@ -51,7 +58,7 @@ func defaults() settings {
 		Streamer: "Ryan", Task: "What I'm building today", DemoLabel: "Demo", Steps: []step{},
 		StartTitle: "Starting soon", StartText: "Building and playing The Relay", StartMinutes: 5,
 		BreakText: "Taking a short break", EndText: "Play The Relay at relaymoba.com",
-		FollowMatch: true, AutoClips: true,
+		FollowMatch: true, AutoClips: true, Cards: true,
 	}
 }
 

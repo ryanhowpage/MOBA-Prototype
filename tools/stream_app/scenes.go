@@ -262,7 +262,7 @@ func windowSettings(source, window string) obj {
 	if isBrowser(window) {
 		priority = 1
 	}
-	return obj{kind.windowField: window, "method": 2, "priority": priority, "cursor": true, "client_area": source != srcDemo}
+	return obj{kind.windowField: window, "method": 2, "priority": priority, "cursor": true, "client_area": true}
 }
 
 // applySources brings the sources in line with the settings: which windows,

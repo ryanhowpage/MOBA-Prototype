@@ -16,5 +16,6 @@ func main() {
 		log.Fatal(err)
 	}
 	go e.run()
+	go e.runCards(cardsURL)
 	log.Fatal(http.ListenAndServe(host, e.handler(host)))
 }

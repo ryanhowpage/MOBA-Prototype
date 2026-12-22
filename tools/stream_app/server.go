@@ -32,7 +32,7 @@ func (e *engine) state() obj {
 		clips = []clip{}
 	}
 	shown := s
-	shown.ChatURL, shown.AlertsURL = "", ""
+	shown.ChatURL, shown.AlertsURL, shown.CardsSecret = "", "", ""
 	return obj{
 		"obs": e.obsState, "note": e.obsNote, "obs_version": e.version,
 		"live": e.live, "live_time": e.liveTime, "live_trouble": e.liveTrouble,
@@ -42,6 +42,7 @@ func (e *engine) state() obj {
 		"windows": e.windows, "cameras": e.cameras,
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
 		"settings": shown, "chat_link": s.ChatURL != "", "alerts_link": s.AlertsURL != "",
+		"cards_secret": s.CardsSecret != "", "cards_note": e.cardsNote, "cards_live": e.cardsLive,
 	}
 }
 
@@ -177,7 +178,7 @@ func (e *engine) handler(host string) http.Handler {
 	})
 	mux.HandleFunc("POST /api/settings", func(rw http.ResponseWriter, r *http.Request) {
 		err := e.change(func(s *settings) error {
-			keep := s.Layout
+			keep, secret := s.Layout, s.CardsSecret
 			// Only the fields in the request change.
 			if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 1<<16)).Decode(s); err != nil {
 				return err
@@ -192,6 +193,23 @@ func (e *engine) handler(host string) http.Handler {
 			s.AlertsURL, ok2 = widgetLink(s.AlertsURL)
 			if !ok1 || !ok2 {
 				return errors.New("A widget link starts with https://")
+			}
+			s.CardsClient, s.CardsChannel = strings.TrimSpace(s.CardsClient), strings.TrimSpace(s.CardsChannel)
+			if s.CardsClient != "" && !clientID.MatchString(s.CardsClient) {
+				return errors.New("That is not a Twitch client ID")
+			}
+			if s.CardsChannel != "" && !channelID.MatchString(s.CardsChannel) {
+				return errors.New("The channel number has only digits")
+			}
+			if s.CardsSecret = strings.TrimSpace(s.CardsSecret); s.CardsSecret != "" && s.CardsSecret != secret {
+				if _, err := (cardKeys{secret: s.CardsSecret}).token(time.Now()); err != nil {
+					return err
+				}
+				locked, err := protect(s.CardsSecret)
+				if err != nil {
+					return err
+				}
+				s.CardsSecret = locked
 			}
 			s.StartMinutes = min(max(s.StartMinutes, 0), 120)
 			return nil

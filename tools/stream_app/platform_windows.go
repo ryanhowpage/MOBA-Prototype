@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
@@ -194,4 +195,28 @@ func watchHotkey(f func()) bool {
 		}
 	}()
 	return <-ok
+}
+
+// protect locks a secret to this Windows account before it goes to disk.
+func protect(s string) (string, error) {
+	in := []byte(s)
+	var out windows.DataBlob
+	if err := windows.CryptProtectData(&windows.DataBlob{Size: uint32(len(in)), Data: &in[0]}, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
+		return "", err
+	}
+	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	return base64.StdEncoding.EncodeToString(unsafe.Slice(out.Data, out.Size)), nil
+}
+
+func unprotect(s string) (string, error) {
+	in, err := base64.StdEncoding.DecodeString(s)
+	if err != nil || len(in) == 0 {
+		return "", errors.New("the saved secret can't be read")
+	}
+	var out windows.DataBlob
+	if err = windows.CryptUnprotectData(&windows.DataBlob{Size: uint32(len(in)), Data: &in[0]}, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
+		return "", err
+	}
+	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	return string(unsafe.Slice(out.Data, out.Size)), nil
 }

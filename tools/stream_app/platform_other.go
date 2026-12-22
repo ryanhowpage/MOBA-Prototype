@@ -20,3 +20,6 @@ func startOBS() error                    { return errNoOBS }
 func openTarget(string) error            { return errors.New("only on Windows") }
 func shapeWindow(string, int, int) error { return errors.New("only on Windows") }
 func watchHotkey(func()) bool            { return false }
+
+func protect(s string) (string, error)   { return s, nil }
+func unprotect(s string) (string, error) { return s, nil }

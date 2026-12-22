@@ -3,6 +3,7 @@
 package main
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,6 +108,12 @@ func TestRealOBS(t *testing.T) {
 		os.WriteFile(filepath.Join(pictures, "obs-"+pages[s]+".jpg"), raw, 0o644)
 	}
 	must("back to dev", e.show(sceneBoth))
+	if stills != "" {
+		a, ok := e.gameArea(c)
+		if want := (area{784.0 / 1920, (132 + .25) / 1080, 1112.0 / 1920, 625.5 / 1080}); !ok || math.Abs(a.x-want.x)+math.Abs(a.y-want.y)+math.Abs(a.w-want.w)+math.Abs(a.h-want.h) > .002 {
+			t.Fatalf("the game sits at %+v (%v), want %+v", a, ok, want)
+		}
+	}
 	must("hide", e.hide())
 	wait("hidden", func() bool { return e.scene == sceneHidden })
 	must("unhide", e.hide())
