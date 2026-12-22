@@ -182,7 +182,8 @@ func _pose(delta: float) -> void:
 	var run := minf(stride_scale, 1.0)
 	var breathe := sin(time * 1.7)
 	# Body: rides low, bobs on every step of the skitter, breathes when idle.
-	_body.position = Vector3(0, HIP + absf(gait_wave()) * 0.03 + breathe * 0.012 * still, 0)
+	var wave := sin(gait_phase)
+	_body.position = Vector3(0, HIP + wave * wave * stride_scale * 0.03 + breathe * 0.012 * still, 0)
 	_body.rotation = Vector3(0, 0, gait_wave() * 0.03)
 	head.rotation = Vector3(0, sin(time * 0.6) * 0.15 * still, 0)
 	_vent_motion(run, still)
@@ -190,8 +191,12 @@ func _pose(delta: float) -> void:
 	# Signs (side = -1 left, +1 right): rotation.y * side > 0 swings the foot
 	# back, rotation.z * side > 0 raises the thigh, shin rotation.z * side < 0
 	# folds the foot in under the body.
+	var swing := wave * walk_stride() * minf(stride_scale, 1.3)
 	for i in _legs.size():
-		var lp := leg_pose(0.0 if _tripod[i] == 0 else PI)
+		var first := _tripod[i] == 0
+		var lp := leg_pose(0.0 if first else PI)
+		# Round the tripod's turn without changing its reach at contact.
+		lp.x = lerpf(lp.x, swing if first else -swing, 0.45)
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var row := i / 2
 		_legs[i].rotation = Vector3(0, (-deg_to_rad(22.0 - 22.0 * row) + lp.x * 0.9) * side, lp.y * 0.35 * side)
@@ -327,13 +332,14 @@ func _vent_motion(run: float, still: float) -> void:
 	var shudder := sin(time * 40.0) * 0.03 * vent
 	# On the shell (everything hangs from it), so the model's own root stays
 	# free for the death fall.
+	var bounce := sin(2.0 * ph)
 	_body.rotation += Vector3(
-		(-0.15 * press + 0.1 * vent) * still + 0.07 * sin(2.0 * ph) * run,
+		(-0.15 * press + 0.1 * vent) * still + 0.07 * bounce * run,
 		0.3 * sin(time * 0.35) * still + 0.14 * sin(ph) * run,
 		shudder * still + 0.08 * cos(ph) * run)
 	_body.position += Vector3(
 		0.04 * sin(ph) * run,
-		(0.08 * press - 0.05 * vent) * still + 0.035 * absf(sin(2.0 * ph)) * run,
+		(0.08 * press - 0.05 * vent) * still + 0.035 * bounce * bounce * run,
 		0.0)
 
 
