@@ -489,6 +489,7 @@ func _dropdown(width: float) -> OptionButton:
 	o.focus_mode = Control.FOCUS_NONE
 	o.clip_text = true
 	o.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	o.add_theme_constant_override("arrow_margin", DarkRelay.SP_2)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = VoyagerSelectLayout.SEAT
@@ -1321,15 +1322,24 @@ func _draw_bans() -> void:
 	for t in bans.size():
 		var names := PackedStringArray()
 		for b in bans[t]:
-			names.append("hidden" if b == "?" else ("—" if b == "" else _name_of(b)))
+			names.append("hidden" if b == "?" else ("—" if b == "" else _ban_text(b)))
 		var col := Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
 		col = VoyagerSelectLayout.team_color(t)
 		var now := ""
 		if t in _banning_teams(net.draft_state):
 			now = "  [color=#%s]· banning now[/color]" % VoyagerSelectLayout.GOLD.to_html(false)
 		parts.append("[b][color=#%s]%s bans[/color][/b]  %s%s" % [col.to_html(false), Game.team_name(t),
-			", ".join(names) if not names.is_empty() else "none", now])
+			"   ".join(names) if not names.is_empty() else "none", now])
 	_bans.text = "[center]%s[/center]" % "          ".join(parts)
+
+
+## A banned Voyager: a dimmed portrait, then the name.
+func _ban_text(path: String) -> String:
+	var tex := AbilityIcons.portrait(_by_path.get(path))
+	var pic := ""
+	if tex != null and tex.resource_path != "":
+		pic = "[img width=26 height=26 color=#8f8f96]%s[/img] " % tex.resource_path
+	return pic + _name_of(path)
 
 
 ## Teams whose ban we can see is under way: the tournament's banning team,

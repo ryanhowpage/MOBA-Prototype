@@ -1065,7 +1065,7 @@ func _build_mock() -> Array:
 	_mock_side.name = "MockSide"
 	_mock_side.tooltip_text = "Draft As One Side, Or Watch The Draft AIs Draft Against Each Other"
 	right.add_child(_mock_side)
-	var solo_cap := _caption("Draft AI List")
+	var solo_cap := _caption("AI List")
 	right.add_child(solo_cap)
 	_mock_list = _options([], func(i: int) -> void:
 		store.ai_list = _mock_list.get_item_text(i)
