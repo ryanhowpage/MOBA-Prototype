@@ -247,7 +247,7 @@ class RopeTie extends Rope:
 		_t += delta
 		left -= delta
 		_haul = maxf(_haul - delta * 2.2, 0.0)
-		if left <= 0.0 or not AbilityFx._ok(from) or not AbilityFx._ok(to):
+		if left <= 0.0 or not _held(from) or not _held(to):
 			queue_free()
 			return
 		if not _seen(from) or not _seen(to):
@@ -265,6 +265,10 @@ class RopeTie extends Rope:
 			var hum := sin(u * 22.0 - _t * 60.0) * 0.12 * _haul * sin(PI * u)
 			pts.append(a + way * u + side * hum - Vector3(0, droop * 4.0 * u * (1.0 - u), 0))
 		lay(pts, maxf(_haul, 0.6 * (1.0 - clampf(_t / 0.25, 0.0, 1.0))))
+
+	## A unit that dies lets go of its end.
+	func _held(n) -> bool:
+		return AbilityFx._ok(n) and (not n is Unit or n.alive)
 
 	func _seen(n: Node3D) -> bool:
 		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()

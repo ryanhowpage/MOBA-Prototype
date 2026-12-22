@@ -339,13 +339,17 @@ class SteelChain extends Node3D:
 		if from == null and to == null:
 			return
 		left -= delta
-		if left <= 0.0 or not AbilityFx._ok(from) or not AbilityFx._ok(to):
+		if left <= 0.0 or not _held(from) or not _held(to):
 			queue_free()
 			return
 		if not _seen(from) or not _seen(to):
 			visible = false
 			return
 		lay(from.global_position + Vector3(0, from_up, 0), to.global_position + Vector3(0, to_up, 0), sag, clampf(left / 0.12, 0.0, 1.0), 0.15)
+
+	## A unit that dies lets go of its end.
+	func _held(n) -> bool:
+		return AbilityFx._ok(n) and (not n is Unit or n.alive)
 
 	func _seen(n: Node3D) -> bool:
 		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()
