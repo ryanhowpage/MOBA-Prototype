@@ -27,7 +27,7 @@ func _sparks(root: Node3D, count: int, at: Vector3, dir: Vector3, speed: float, 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"cut_line":
-			# The saw flares up around him before the cut.
+			# The saw flares up all round before the cut.
 			FlameFx.light(root, PLASMA, FlameFx.ring(7, 0.75 * sc, 0.7, 1.5 * sc), 0.55)
 		"saw_ring":
 			FlameFx.light(root, PLASMA, FlameFx.ring(4, 0.5 * sc, 0.6, 0.8 * sc), 0.3)
@@ -80,9 +80,8 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 
 ## The loaded cut: licks of plasma round the feet until it is spent.
-func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	if rec.ground == "cut_line":
-		FlameFx.light(root, PLASMA, FlameFx.ring(7, 0.8 * sc, 0.5, 0.65 * sc, 0.25), life * 1.4)
+func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
+	FlameFx.light(root, PLASMA, FlameFx.ring(7, 0.8 * sc, 0.5, 0.65 * sc, 0.25), life * 1.4)
 
 
 func dash(u, rec: Dictionary) -> bool:

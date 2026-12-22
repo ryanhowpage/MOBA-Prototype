@@ -39,7 +39,7 @@ func _throw(root: Node3D, count: int, at: Vector3, opts := {}) -> void:
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"ram_track":
-			# The boosters light and blow the ground out from under him.
+			# The boosters light and blow the ground out underneath.
 			FlameFx.light(root, JET, FlameFx.ring(5, 0.5 * sc, 0.8, 1.2 * sc), 0.45)
 			_dust(root, PuffFx.ring(12, 0.7 * sc, 1.2, 3.4, 0.9))
 			_throw(root, 6, Vector3(0, 0.2, 0))
@@ -125,20 +125,18 @@ func _bore(root: Node3D, r: float) -> void:
 		"ring": [0.1, r * 0.2], "dir": Vector3.UP, "spread": 55.0, "speed": 7.5, "gravity": Vector3(0, -13, 0), "pos": Vector3(0, 0.3, -r * 0.16), "once": true})
 
 
-## Plating of raw rock and ore turns around him while the shield holds.
-func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
+## Ore Plating: raw rock and ore turns around the body while the shield holds.
+func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	var ring := Node3D.new()
 	root.add_child(ring)
-	var deep: bool = rec.ground == "ore_plate"
 	var rocks := []
 	var ore := []
 	for i in 8:
 		var a := TAU * i / 8.0
 		var at := Vector3(sin(a), 0, cos(a)) * 1.0 * sc + Vector3(0, (0.45 + 0.4 * (i % 2)) * sc, 0)
 		var way := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.25)
-		if i % 2 == 0 or deep:
-			rocks.append([Transform3D(way * Basis.from_scale(Vector3(0.36, 0.42, 0.22) * sc), at), 0.03 * i])
-		if i % 2 == 1 or not deep:
+		rocks.append([Transform3D(way * Basis.from_scale(Vector3(0.36, 0.42, 0.22) * sc), at), 0.03 * i])
+		if i % 2 == 1:
 			ore.append([Transform3D(way * Basis.from_scale(Vector3(0.17, 0.5, 0.17) * sc), at + Vector3(0, 0.1, 0)), 0.03 * i])
 	_rocks(ring, rocks, life)
 	_ore(ring, ore, life)

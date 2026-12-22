@@ -454,11 +454,12 @@ static func buff(ev: Dictionary) -> void:
 				_:
 					if not own:
 						shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
-	var s := motif_spec(rec, "aura", sc)
-	s["pos"] = Vector3(0, 0.15, 0)
-	s["once"] = true
-	s["amount"] = 18
-	particles(root, s)
+	if kit == null or kit.motes:
+		var s := motif_spec(rec, "aura", sc)
+		s["pos"] = Vector3(0, 0.15, 0)
+		s["once"] = true
+		s["amount"] = 18
+		particles(root, s)
 	if ev.get("cl", false):
 		# It cleansed too (Broadcast): white shards break off and a bright
 		# column lifts the crowd control away.

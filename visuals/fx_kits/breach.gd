@@ -119,10 +119,9 @@ func _petals(root: Node3D, pieces: Array, life: float) -> void:
 	RiseFx.up(root, mesh, DECK, Color("FF6A34"), pieces, life, 1.5, 0.68)
 
 
-## Assault Plating: heavy armor stands round him, turning, until it is spent.
-func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	if rec.ground == "plating":
-		_plates(root, 6, 1.1 * sc, Vector3(0.78, 0.95, 0.7) * sc, life, 0.7)
+## Assault Plating: heavy armor stands round the body, turning, until it is spent.
+func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
+	_plates(root, 6, 1.1 * sc, Vector3(0.78, 0.95, 0.7) * sc, life, 0.7)
 
 
 func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:
@@ -167,7 +166,7 @@ func dash(u, rec: Dictionary) -> bool:
 		var ram := _ram((1.35 if deep else 1.05) * sc, Color("FF5A2A") if deep else AMBER)
 		ram.position = Vector3(0, 0, 0.95 * sc)
 		lead.add_child(ram)
-		# Air burning off the face of the ram, and the jets behind him.
+		# Air burning off the face of the ram, and the jets behind.
 		var flames := []
 		for s: float in [-1.0, 1.0]:
 			flames.append([Vector3(s * 0.45, 0, 1.3) * sc, 0.8 * sc, (2.2 if deep else 1.5) * sc, -0.3, Vector3(s * 0.45, 0.25, -1).normalized()])

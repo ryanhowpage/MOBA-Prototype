@@ -65,7 +65,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_grind(root, 0.9 * sc, 10)
 
 
-## Blast Door: a ring of doors slams up at his feet and shoves everyone out.
+## Blast Door: a ring of doors slams up at the feet and shoves everyone out.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	if rec.ground != "blast_door":
 		return

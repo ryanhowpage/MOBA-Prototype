@@ -278,11 +278,11 @@ func _test_kit_safety() -> void:
 	var blow: Node = steam.get_child(0)
 	steam.age = 1.0
 	blow._process(0.0)
-	var again: float = steam.multimesh.get_instance_custom_data(0).r
+	var again: float = blow.data[0].r
 	for i in 9:
 		steam.age = 1.0 + i
 		blow._process(0.0)
-	_check(again > 0.0 and steam.multimesh.get_instance_custom_data(0).r < 3.0, "a vent keeps blowing, then stops when its time is up")
+	_check(again > 0.0 and blow.data.all(func(d: Color) -> bool: return d.a == 0.0), "a vent keeps blowing, then stops when its time is up")
 
 	Game.vision = null
 	var from := Node3D.new()

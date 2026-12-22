@@ -53,7 +53,7 @@ func _claws(root: Node3D, count: int, r: float, size: float, life: float, delay 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"bolt_hole":
-			# The gun kicks: smoke at his feet and a spent casing.
+			# The gun kicks: smoke at the feet and a spent casing.
 			_dust(root, PuffFx.ring(7, 0.5 * sc, 0.8, 2.2, 0.8), 0.6)
 			TossFx.fling(root, TossFx.casing(), Color("B98A2A"), Color("FF9A30"), 1, Vector3(0, 1.0 * sc, 0), {"out": 2.6, "up": 4.0, "size": 0.4, "heat": 0.5})
 		"scaffold":
@@ -84,12 +84,6 @@ func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:
 	_weld(root, Vector3(0.6, 0.65, 0.3) * sc, 0.8, 9)
 	_motes(root, 0.8 * sc, 8)
 	return false
-
-
-## Tow Clamp's shield: plates stand round him until it runs out.
-func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
-	if rec.ground == "tow_clamp":
-		_patch(root, 5, 0.95 * sc, Vector3(0.7, 0.7, 0.65) * sc, life, 0.1)
 
 
 ## A hex bolt the length of an arm, its point still white from the gun.

@@ -12,22 +12,19 @@ class Blow extends Node:
 	var until := 1.0
 	## Seconds from one throw of a puff to its next.
 	var beat := 0.7
-	var _data: Array[Color] = []
-
-	func _ready() -> void:
-		for i in cloud.multimesh.instance_count:
-			_data.append(cloud.multimesh.get_instance_custom_data(i))
+	## Each puff as the shader reads it: red is when it starts, green how long it
+	## lasts, blue its seed, alpha how thick it is (0 once it is spent).
+	var data: Array[Color] = []
 
 	func _process(_delta: float) -> void:
-		for i in _data.size():
-			var d := _data[i]
-			# Red is when it starts, green how long it lasts, alpha how thick it is.
+		for i in data.size():
+			var d := data[i]
 			if d.a <= 0.0 or cloud.age < d.r + d.g:
 				continue
 			d.r += beat
 			if d.r > until:
 				d.a = 0.0
-			_data[i] = d
+			data[i] = d
 			cloud.multimesh.set_instance_custom_data(i, d)
 
 
@@ -57,5 +54,8 @@ static func open(root: Node3D, low: Color, high: Color, vents: Array, secs: floa
 	blow.cloud = cloud
 	blow.beat = beat
 	blow.until = last + secs - life
+	for i in all.size():
+		blow.data.append(Color(all[i][3], life * (0.8 + 0.4 * RiseFx.odd(i * 5 + 3)), RiseFx.odd(i * 3 + 1), thick))
+		cloud.multimesh.set_instance_custom_data(i, blow.data[i])
 	cloud.add_child(blow)
 	return cloud
