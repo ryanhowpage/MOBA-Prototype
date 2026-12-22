@@ -110,7 +110,7 @@ const RECIPES := {
 	# (visuals/hawser_fx.gd draws the bespoke parts).
 	"hawser:Q": ["2CB1B8", "5FF8FF", "cable", "lash", "kit", ""],
 	"hawser:W": ["1D757A", "9FFCFF", "cable", "throw_line", "kit", "grapnel"],
-	"hawser:E": ["248A8F", "E6F7FF", "cable", "mooring", "kit", ""],
+	"hawser:E": ["248A8F", "E6F7FF", "cable", "belay_line", "kit", ""],
 	"hawser:R": ["3ACFD8", "FFFFFF", "cable", "whirled_rope", "kit", ""],
 	"passive:hawser": ["1F8388", "5FF8FF", "cable", "splice", "kit", ""],
 	# Coupler: olive freight tug, lime-lit steel chain ("chain"):

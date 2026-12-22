@@ -12,13 +12,13 @@ static var _meshes := {}
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/hawser.gdshader")
-	grounds = ["lash", "throw_line", "mooring", "whirled_rope", "splice"]
+	grounds = ["lash", "throw_line", "belay_line", "whirled_rope", "splice"]
 	shapes = ["grapnel"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
-		"mooring":
+		"belay_line":
 			HawserFx.spray(root, 11, 0.5 * sc, 0.8 * sc, 2.6, 0.9, 0.8)
 			RiseFx.up(root, RiseFx.slab(), Color("59637A"), CYAN, RiseFx.ring(6, 0.55 * sc, Vector3(0.4, 0.42, 0.36) * sc, 0.6), 0.7, 0.5, 0.86)
 			_coil(root, 0.8 * sc, 1.0 * sc, 1.5, 0.5, rec.accent)
@@ -43,7 +43,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			whip.reach = _reach(ev, u, "Q", 4.5)
 			AbilityFx.spawn_into_world(whip, u.global_position)
 			_lash(root, d, whip.reach)
-		"mooring":
+		"belay_line":
 			var tie := Mooring.new()
 			tie.caster = u
 			tie.bitt = _bitt_mesh()
