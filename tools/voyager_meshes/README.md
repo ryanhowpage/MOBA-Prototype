@@ -67,6 +67,9 @@ Then redraw the Voyager's portraits (tools/champion_portraits).
 Save joins the pieces, bakes ambient occlusion into vertex colors with
 Cycles and writes the JSON the importer reads.
 
+A pet (the Pickler) builds the same way by its model id. List it with its owner in
+`any_model.gd`, since it has no data file of its own.
+
 ## When to rebuild
 
 The mesh stores a fingerprint of the model (every node's path and class,

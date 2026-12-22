@@ -9,7 +9,9 @@ const IDS := [
 	"major", "raider", "raider_leader", "sentinel", "scrap_scout", "scrap_scout_leader", "prism_koi",
 	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
 	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
+	"shark_jarvis", "shark_javelin", "shark_fin",
 ]
+const SharkModel := preload("res://entities/models/sharkbite.gd")
 const BLUE := Color(0.3, 0.55, 1.0)
 
 
@@ -66,6 +68,23 @@ static func _build(id: String) -> Array:
 			if ring != null:
 				jm.remove_child(ring)
 			return [jm, NpcLook.STRUCTURE]
+		"shark_jarvis", "shark_javelin", "shark_fin":
+			# What Sharkbite rides, throws and is circled by: parts of his
+			# model, taken out of it as it rests.
+			var was := [SculptedBody.enabled, BlendedBody.enabled]
+			SculptedBody.enabled = false
+			BlendedBody.enabled = false
+			var sm := ChampionModel.create(load("res://data/sharkbite.tres"), BLUE)
+			SculptedBody.enabled = was[0]
+			BlendedBody.enabled = was[1]
+			var prop: Node3D = sm.get({"shark_jarvis": "_shark", "shark_javelin": "_javelin", "shark_fin": "_fin_ring"}[id])
+			prop.get_parent().remove_child(prop)
+			sm.free()
+			prop.visible = true
+			prop.transform = Transform3D.IDENTITY
+			prop.name = "Prop"
+			NpcSculpt.apply(prop, id, SharkModel.PROP_LOOK)
+			return [prop, SharkModel.PROP_LOOK]
 	var leader := id.ends_with("_leader")
 	var mid := id.trim_suffix("_leader")
 	return [NpcModels.jungle(mid, leader), NpcLook.wild(mid)]
