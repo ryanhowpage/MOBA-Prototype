@@ -245,6 +245,8 @@ static func cord(from, to, life: float, glow: Array, rope := [], width := 0.3) -
 	if not glow.is_empty():
 		c.lines.append(up(c, line(), glow, [[one, 0.0, width]], 600.0,
 			{"taper": 0.0, "beads": 3.0, "bead_speed": 2.2, "wriggle": 0.0 if not rope.is_empty() else 0.05}))
+		# Rope and light share one place; without this either could draw on top.
+		c.lines.back().mat.render_priority = 1
 	for l in c.lines:
 		l.custom_aabb = AABB(Vector3(-1, -0.5, -1), Vector3(2, 2, 2)).grow(1.0)
 	return c

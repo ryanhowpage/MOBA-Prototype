@@ -107,7 +107,9 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 func tether(line, rec: Dictionary) -> bool:
 	if rec.key != "passive:roche/tether":
 		return false
-	var held := func() -> bool: return is_instance_valid(line) and not line.is_queued_for_deletion()
+	# By id: a callback that holds the line itself logs an error once it is gone.
+	var id: int = line.get_instance_id()
+	var held := func() -> bool: return is_instance_id_valid(id) and not instance_from_id(id).is_queued_for_deletion()
 	for i in 2:
 		var c := StrandFx.cord(line.caster, line.shot, line.remaining + 0.2, TIDE, [], 0.55 - 0.2 * i)
 		if c == null:
