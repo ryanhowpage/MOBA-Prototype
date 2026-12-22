@@ -58,9 +58,10 @@ def frost_shell(r):
 
 @sound("champions/rime_r", "ult")
 def deep_freeze(r):
-    # The arm rises and chops down at 0.1 s; needles race round the rim until it lands (0.6 s).
+    # The arm rises for 0.2 s and chops down at 0.3 s; needles race round the rim until it lands (0.6 s).
     d = 0.62
-    chop = mix(whoosh(r, 0.16, 160, 900, 0.6) * 0.8, at(mix(ice_crack(r, 0.05, 560, 1.6, 6), thump(0.35, 135, 48, 0.1)), 0.1))
+    lift = mix(ice_crack(r, 0.05, 900, 1.2, 5) * 0.6, whoosh(r, 0.24, 160, 700, 0.6) * 0.8)
+    chop = mix(lift, at(whoosh(r, 0.12, 1000, 260, 0.6) * 0.7, 0.2), at(mix(ice_crack(r, 0.05, 560, 1.6, 6), thump(0.35, 135, 48, 0.1)), 0.29))
     needles = mix(*[at(spike(r, 1000 + 70 * i, 0.4) * (0.3 + 0.035 * i), 0.08 + 0.0315 * i) for i in range(16)])
     load = groan(r, d, glide(d, 30, 78, 1.5), 0.6, [(0, 0.2), (0.55, 1), (d, 0.6)], HOLLOW) * 0.9
     pull = sweep_filter(white(r, d), glide(d, 500, 2600), 2.4) * line(d, (0, 0.1), (0.58, 0.9), (d, 0)) * 0.7
@@ -83,8 +84,10 @@ def frostbite(r):
 
 @sound("champions/rime_fall", "land")
 def fall(r):
-    # His death: the crystals crack away for 0.8 s, the pod lid slips off and lands at 1.04 s.
-    crack = scatter(r, 0.85, [(0, 5), (0.4, 28), (0.85, 12)], lambda q: ice_crack(q, 0.04, q.uniform(600, 1600), 1.2, 4), [(0, 0.5), (0.85, 1)], 0.5) * 0.7
-    lid = mix(strike(r, "plate", 150, 1.0, 0.7, 0.7), strike(r, "iron", 132, 0.8, 0.6, 0.6) * 0.6, thump(0.4, 125, 45, 0.11))
-    return room(r, mix(groan(r, 0.9, glide(0.9, 60, 28), 0.7, None, HOLLOW) * 0.7, at(crack, 0.15), at(lid, 1.04),
-                       at(strike(r, "plate", 158, 0.6, 0.6, 0.5), 1.2) * 0.35, at(shards(r, 0.9, [(0, 70), (0.9, 5)], 1700), 1.02) * 0.7), "cave", 0.18)
+    # His death: down on his knees at 0.6 s, the pod lid slips off and lands at 1.04 s, and he slumps over it at 1.3 s.
+    crack = scatter(r, 1.2, [(0, 5), (0.4, 28), (1.2, 12)], lambda q: ice_crack(q, 0.04, q.uniform(600, 1600), 1.2, 4), [(0, 0.5), (1.2, 1)], 0.5) * 0.6
+    knees = mix(thump(0.25, 130, 55, 0.07), strike(r, "plate", 210, 0.25, 0.7, 0.4) * 0.5) * 0.6
+    lid = mix(strike(r, "plate", 158, 0.7, 0.7, 0.6), strike(r, "iron", 142, 0.5, 0.6, 0.5) * 0.6) * 0.6
+    body = mix(thump(0.4, 120, 43, 0.11) * 1.2, strike(r, "ice", 240, 0.6, 0.7, 1.6) * 0.7, strike(r, "plate", 150, 0.6, 0.7, 0.6) * 0.6)
+    return room(r, mix(groan(r, 1.2, glide(1.2, 60, 28), 0.7, None, HOLLOW) * 0.6, at(crack, 0.1), at(knees, 0.6), at(lid, 1.04), at(body, 1.3),
+                       at(shards(r, 0.9, [(0, 70), (0.9, 5)], 1700), 1.3) * 0.7), "cave", 0.18)

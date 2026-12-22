@@ -105,7 +105,7 @@ def clock_tick_fast(r):
 
 @sound("champions/epoch_fall", "land")
 def fall(r):
-    # The beat slows and misses, she kneels at 0.5 s and pitches over at 1.1 s with the dial ringing under her.
-    beats = mix(*[at(tick(r, 2100 - 150 * i, 0.8 - 0.1 * i, i % 2 == 1), t) for i, t in enumerate([0, 0.16, 0.36, 0.62, 0.95])])
+    # The beat slows and misses, she kneels at 0.6 s, the ratchet catches once at 0.82 s, and she pitches over at 1.3 s with the dial ringing under her.
+    beats = mix(*[at(tick(r, 2100 - 150 * i, 0.8 - 0.1 * i, i % 2 == 1), t) for i, t in enumerate([0, 0.18, 0.41, 0.82, 1.14])])
     spring = scatter(r, 0.8, [(0, 90), (0.8, 8)], lambda q: strike(q, "steel", 760 * q.uniform(0.9, 1.1), 0.05, 0.9, 0.12), [(0, 1), (0.8, 0.2)], 0.2) * 0.4
-    return room(r, mix(beats, at(mix(thump(0.25, 125, 54, 0.07), strike(r, "plate", 360, 0.25, 0.6, 0.3) * 0.5), 0.5), at(mix(thump(0.4, 115, 44, 0.1) * 1.1, strike(r, "bell", 233, 1.4, 0.8, 0.9), strike(r, "plate", 300, 0.4, 0.8, 0.4) * 0.6), 1.08), at(spring, 1.15)), "deck")
+    return room(r, mix(beats, at(mix(thump(0.25, 125, 54, 0.07), strike(r, "plate", 360, 0.25, 0.6, 0.3) * 0.5), 0.58) * 0.8, at(mix(thump(0.4, 115, 44, 0.1) * 1.1, strike(r, "bell", 233, 1.4, 0.8, 0.9), strike(r, "plate", 300, 0.4, 0.8, 0.4) * 0.6), 1.28), at(spring, 1.36)), "deck")
