@@ -367,6 +367,9 @@ const ROWS := {
 				"power": [0.9, 0.0, 0.2, 0.4, 0.6], "set": {"life": 1.7}},
 			{"kind": "gas", "on": "hand_r", "at": Vector3(0, -0.02, 0), "n": 5, "size": Vector3(0.12, 0.4, 0.34), "up": 0.8, "paint": "_crystal_mat",
 				"power": [0.5, 0.0, 0.1, 0.3, 0.6], "set": {"life": 1.8, "dense": 0.2, "glow": 0.5}},
+			# The watch lamp on her belt burns behind its cage.
+			{"kind": "flame", "on": "_lamp", "at": Vector3(-0.03, -0.142, -0.01), "n": 6, "ring": 0.04, "size": Vector3(0.058, 0.1, 1), "up": 1.0, "trail": 0.0, "col": FIRE, "power": [1.0, 0.0, 0.0, 0.1, 0.2]},
+			{"kind": "orb", "on": "_lamp", "at": Vector3(-0.03, -0.105, -0.01), "size": Vector3(0.12, 0, 0), "extra": 0.6, "col": SUN, "power": [0.6, 0.0, 0.0, 0.1, 0.2]},
 		],
 	},
 
