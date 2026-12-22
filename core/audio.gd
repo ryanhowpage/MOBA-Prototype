@@ -729,7 +729,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_passive(unit, pe, pos, info)
 		"band_hit":
 			if _heard(unit):
-				play_at("champions/hush_e_hit", pos)
+				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -879,6 +879,11 @@ func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> vo
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
+	# Solstice by night: her moon spells have casts of their own.
+	if is_instance_valid(unit) and unit is Champion and unit.stance_name() == "night":
+		var by_night := champion_sound(unit, key.to_lower() + "_night")
+		if by_night != "":
+			own = by_night
 	if own == "champions/null_r" and burst.has("bn"):
 		_play_null_r(unit, burst, pos)
 		play_voice_for(unit, "ultimate")
@@ -1128,6 +1133,18 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		if look != "":
 			own = look
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
+		if empowered and not ranged:
+			play_charged_hit(unit, pos)
+
+
+## The hit of an attack charged by W (Null's Void Edge, Vigil's Breakwater):
+## it sends no ability hit of its own, so its impact sounds with the swing.
+func play_charged_hit(unit, pos: Vector3) -> void:
+	if not _heard(unit) or not unit.get("abilities") is Dictionary or not unit.abilities.has("W") or unit.abilities["W"].kind != "empower":
+		return
+	var hit := champion_sound(unit, "w_impact")
+	if hit != "":
+		play_at(hit, pos, 0.0, "ability_impact")
 
 
 ## A jungle monster's own sound for `event` ("attack", "hit", "aggro",
@@ -1267,7 +1284,7 @@ func play_net_event(ev: Dictionary) -> void:
 			play_status(ev.get("e", ""), u, pos)
 		"band_hit":
 			if _heard(u):
-				play_at("champions/hush_e_hit", pos)
+				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)

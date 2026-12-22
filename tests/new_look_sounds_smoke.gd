@@ -7,9 +7,10 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
-const NEW := ["albedo", "ballast", "breach", "cadence", "cinder", "comet", "cordon", "coupler", "drogue", "drydock", "flashpoint", "geyser",
-			"gyre", "hawser", "keel", "klaxon", "lodestar", "meridian", "mirage", "oort", "payload", "perihelion", "photon", "rime",
-			"rivet", "rover", "salvor", "summit", "torque", "truss", "vela", "vesper"]
+const NEW := ["albedo", "ballast", "breach", "cadence", "cinder", "comet", "cordon", "corona", "coupler", "drogue", "drydock", "equinox",
+			"flashpoint", "geyser", "glass", "gyre", "hawser", "hush", "keel", "klaxon", "lodestar", "meridian", "mirage", "null",
+			"oort", "orrery", "payload", "perihelion", "photon", "rime", "rivet", "rover", "sable", "salvor", "solstice", "spall",
+			"summit", "tachyon", "torque", "truss", "umbra", "vela", "vesper", "vigil", "wane"]
 
 var _failures := 0
 var _heard: Array = []
@@ -63,8 +64,9 @@ func _takes() -> void:
 func _landings() -> void:
 	var p = Game.player
 	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "rivet:W", "rivet:R", "drydock:E", "breach:Q", "breach:R", "ballast:Q", "ballast:R", "salvor:E",
-			"summit:Q", "vesper:W", "cordon:E", "meridian:W"]:
-		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
+			"summit:Q", "vesper:W", "cordon:E", "meridian:W", "solstice:W/night", "solstice:E", "corona:W", "corona:R", "wane:E", "hush:W", "hush:R", "null:R",
+			"glass:E", "vigil:Q", "spall:R"]:
+		var own := "champions/%s_land" % st.replace(":", "_").replace("/", "_").to_lower()
 		# Online: a client's copy of the area.
 		_heard.clear()
 		for ring in 2:
@@ -88,6 +90,22 @@ func _landings() -> void:
 	var drawn := _ring(p, "nobody:Q", true)
 	var real := _ring(p, "nobody:Q", false)
 	_check(not server._zone_effect(drawn).fx.has("lands") and server._zone_effect(real).fx.get("lands") == true, "the server tells clients which circles really land")
+	# A circle with no delay (Twilight, Close the Gap) can fall before the
+	# server's tick; clients are told once that it landed.
+	var fell := _ring(p, "solstice:E", false)
+	var fell_drawn := _ring(p, "solstice:E", true)
+	fell._fired = true
+	fell_drawn._fired = true
+	server._new_effects.append_array([fell, fell_drawn])
+	var told: Array = server._collect_effects().map(func(e: Dictionary) -> Dictionary: return e.fx)
+	_check(told.size() == 1 and told[0].k == "landed" and server._collect_effects().is_empty(), "the server tells clients once about a circle that already fell %s" % [told])
+	_heard.clear()
+	var client = load("res://net/client_world.gd").new()
+	client._on_effects(told)
+	client.free()
+	_check(_heard.count("champions/solstice_e_land") == 1, "online, it sounds its landing %s" % [_heard])
+	fell.free()
+	fell_drawn.free()
 	drawn.queue_free()
 	await _strikes(server)
 	_heard.clear()
@@ -137,7 +155,7 @@ func _landings() -> void:
 ## Drill Anchor as an event of its own, only if Q.U.I.N.N. lives to set it.
 func _strikes(server) -> void:
 	var p = Game.player
-	for st in ["payload:Q", "payload:R"]:
+	for st in ["payload:Q", "payload:R", "tachyon:W"]:
 		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
 		var real := _strike(p, st, false)
 		var copy := _strike(p, st, true)
@@ -223,10 +241,11 @@ func _impacts() -> void:
 	var foe = _enemy()
 	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rivet:Q", "drydock:Q", "salvor:Q", "klaxon:Q", "klaxon:W", "klaxon:E", "torque:Q", "torque:R", "rover:Q",
 			"perihelion:Q", "drogue:Q", "cordon:Q", "photon:R", "lodestar:Q", "cadence:Q", "cadence:E", "vela:Q", "coupler:Q", "coupler:E", "hawser:W", "hawser:R",
-			"oort:Q", "gyre:R"]:
+			"oort:Q", "gyre:R", "solstice:Q", "solstice:Q/night", "solstice:Q/dual", "orrery:W", "wane:Q", "hush:Q", "glass:Q", "glass:R", "sable:W", "vigil:E",
+			"spall:Q"]:
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
-		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
+		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
 		await _wait(Audio.TAIL_AFTER * 0.5)
 	_heard.clear()
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "hush:E", "x": 0.0, "z": 0.0})
@@ -284,6 +303,46 @@ func _sub_events() -> void:
 	p.data = was
 
 
+## Solstice's Q and W by day, by night, and with both at once.
+func _seasons() -> void:
+	var p = Game.player
+	var was = p.data
+	p.data = load("res://data/solstice.tres")
+	for stance in [["day", 0.0, 0.0, "q"], ["night", 1.0, 0.0, "q_night"], ["dual", 1.0, 5.0, "q"], ["night", 1.0, 0.0, "w_night"], ["night", 1.0, 0.0, "e"]]:
+		p.night_stance = stance[1]
+		p.dual_time = stance[2]
+		_heard.clear()
+		# W and E use another cast kind, since only a few casts of one kind play at once.
+		Audio.play_cast(p, stance[3].left(1).to_upper(), "skillshot" if stance[3].begins_with("q") else "ground_area", p.global_position)
+		_check(_heard.filter(func(h: String) -> bool: return h.begins_with("champions/")) == ["champions/solstice_" + stance[3]], "Solstice in %s casts with %s %s" % [stance[0], stance[3], _heard])
+	p.night_stance = 0.0
+	p.dual_time = 0.0
+	p.data = was
+
+
+## Void Edge and Breakwater charge an attack; only that attack has their hit.
+func _charged() -> void:
+	var p = Game.player
+	var was = p.data
+	var had = p.abilities
+	for id in ["null", "vigil"]:
+		await _wait(0.8)  # let the group's voices free up
+		p.data = load("res://data/%s.tres" % id)
+		p.abilities = {}
+		for a in p.data.abilities:
+			p.abilities[a.key] = a
+		for charged in [true, false]:
+			_heard.clear()
+			Audio.play_attack(p, false, charged, p.global_position)
+			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "plain", _heard])
+		# Online your own swing is predicted, and the server's echo adds only this.
+		_heard.clear()
+		Audio.play_charged_hit(p, p.global_position)
+		_check(_heard == ["ability_impact", "champions/%s_w_impact" % id], "%s's own charged hit online %s" % [id, _heard])
+	p.data = was
+	p.abilities = had
+
+
 func _falls() -> void:
 	var foe = _enemy()
 	for id in NEW:
@@ -308,6 +367,11 @@ func _bodies() -> void:
 	for id in BodySounds.BODY:
 		for s in BodySounds.sounds_of(id):
 			_check(Audio._sfx(s) != null, "%s's %s exists" % [id, s])
+	# Footsteps wait while many sounds play, so stop what the checks above started.
+	for c in Audio.get_children():
+		if c.has_meta("mix_key"):
+			c.queue_free()
+	await _frames(2)
 	Audio._listener.global_position = p.global_position
 	Audio.set_process(false)  # keeps the ears on the player
 	var m: ChampionModel = p.model
