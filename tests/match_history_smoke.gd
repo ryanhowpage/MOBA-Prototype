@@ -91,10 +91,25 @@ func _run() -> void:
 	for i in 200:
 		await get_tree().process_frame
 	_check(screen._status.text.begins_with("Couldn't load"), "a scoreboard that didn't load says so")
+	screen._fetch = ReplayFetch.new()
+	screen._fetch.queue_free()
+	screen._on_downloaded(1, "", "replay_other.rrep")
+	_check(screen._status.text.begins_with("Couldn't load"), "another match's replay arriving keeps this match's message")
+	screen._say(MatchHistoryScreen.DOWNLOADING)
+	screen._on_downloaded(0, "Failed.", "replay_other.rrep")
+	_check(not screen._status.visible, "another match's failed replay says nothing here")
+	screen._known.erase("match-3")
+	screen.pick(3)
+	screen._known["match-3"] = {"teams": []}
+	for i in 200:
+		await get_tree().process_frame
+	_check(not screen._status.visible, "an older request failing keeps the scoreboard that loaded")
 	var old := MatchHistory.tidy({"winner": 0.0, "teams": [{"team": 0.0, "players": [{"name": "Kite", "kills": 3.0}]}]})
 	_check(PostGameScreen.breakdown(old.teams[0].players[0]).contains("Kite"), "a report from an older server still shows")
 	_check(MatchHistory.ago(Time.get_unix_time_from_system() - 7300, true) == "2h ago" and MatchHistory.ago(Time.get_unix_time_from_system() - 100000) == "Yesterday", "how long ago")
 	screen.queue_free()
+	screen._on_downloaded(1, "", str(screen._matches[screen._selected].get("replay", "")))
+	_check(not screen._status.visible, "a replay arriving as the screen closes doesn't start")
 	await get_tree().process_frame
 
 	var profile := ProfileScreen.new()

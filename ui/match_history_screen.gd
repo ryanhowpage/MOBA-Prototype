@@ -8,6 +8,7 @@ signal closed
 
 const TIP := "Your online matches: scoreboards, builds, damage and replays"
 const REPLAY_DIR := "user://replays"
+const DOWNLOADING := "Downloading the replay…"
 
 var _margin: MarginContainer
 var _rail: PanelContainer
@@ -152,8 +153,7 @@ func pick(i: int) -> void:
 	var id: String = entry.match_id
 	_details.show_match(entry.merged(_known.get(id, {"teams": []})))
 	_show_replay()
-	if _fetch == null:
-		_say("")
+	_say("" if _fetch == null else DOWNLOADING)
 	if _known.has(id):
 		return
 	var found := await MatchHistory.fetch_match(self, id)
@@ -164,6 +164,9 @@ func pick(i: int) -> void:
 	if _selected != i:
 		return
 	if found.is_empty():
+		# An older request can fail after a newer one brought the scoreboard.
+		if _known.has(id):
+			return
 		_say("Couldn't load this scoreboard. Click the match to try again.")
 	else:
 		_details.show_match(entry.merged(found))
@@ -201,18 +204,37 @@ func _watch() -> void:
 	_fetch = ReplayFetch.new()
 	add_child(_fetch)
 	_fetch.finished.connect(_on_downloaded.bind(file))
-	_say("Downloading the replay…")
+	_say(DOWNLOADING)
 	_show_replay()
 	_fetch.start_one(MainMenu.BETA_SERVER, MainMenu.BETA_SERVER_PORT, file, REPLAY_DIR)
 
 
 func _on_downloaded(_count: int, error: String, file: String) -> void:
 	_fetch = null
-	_say("" if error == "" else "The replay didn't download. Try again in a moment.")
+	# A replay closes any connection first, so one that arrives as this screen
+	# goes away must not start: the player may be joining a match.
+	if _leaving():
+		return
 	_show_replay()
-	# Someone who clicked on to another match meanwhile stays there.
-	if error == "" and _matches[_selected].get("replay", "") == file:
+	# Someone who clicked on to another match meanwhile stays there, and keeps
+	# whatever that match's status line says.
+	if _matches[_selected].get("replay", "") != file:
+		if _status.text == DOWNLOADING:
+			_say("")
+		return
+	_say("" if error == "" else "The replay didn't download. Try again in a moment.")
+	if error == "":
 		_play(file)
+
+
+## Whether this screen, or one it sits in, is closing this frame.
+func _leaving() -> bool:
+	var node: Node = self
+	while node != null:
+		if node.is_queued_for_deletion():
+			return true
+		node = node.get_parent()
+	return false
 
 
 func _play(file: String) -> void:

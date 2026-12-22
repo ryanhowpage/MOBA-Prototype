@@ -59,6 +59,12 @@ func _run() -> void:
 	var gone := await _fetch("replay_gone.rrep")
 	_check(gone[0] == 0 and gone[1] != "" and not FileAccess.file_exists(_into + "/replay_gone.rrep"), "a replay that is gone says so (%s)" % [gone])
 	DirAccess.remove_absolute(_into + "/" + names[0])
+	var closed := ReplayFetch.new()
+	add_child(closed)
+	closed.start_one("127.0.0.1", _port, names[0], _into)
+	FileAccess.open(_into + "/" + names[0] + ".part", FileAccess.WRITE).store_string("half")
+	closed.free()
+	_check(DirAccess.get_files_at(_into).is_empty(), "closing mid-download leaves no half file")
 	var got := await _fetch()
 	_check(got[1] == "" and got[0] == (rows.size() if rows is Array else -1),
 		"ReplayFetch downloads every replay (%d, %s)" % [got[0], got[1]])

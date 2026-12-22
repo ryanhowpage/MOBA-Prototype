@@ -111,7 +111,10 @@ func _on_file(result: int, code: int, _headers: PackedStringArray, _body: Packed
 		DirAccess.remove_absolute(part)
 		_done("Downloading %s Failed." % file_name)
 		return
-	DirAccess.rename_absolute(part, dir + "/" + file_name)
+	if DirAccess.rename_absolute(part, dir + "/" + file_name) != OK:
+		DirAccess.remove_absolute(part)
+		_done("Couldn't Save %s." % file_name)
+		return
 	_got += 1
 	_next()
 
@@ -119,3 +122,12 @@ func _on_file(result: int, code: int, _headers: PackedStringArray, _body: Packed
 func _done(error: String) -> void:
 	finished.emit(_got, error)
 	queue_free()
+
+
+## Closing the screen mid-download leaves no half file behind.
+func _exit_tree() -> void:
+	if _http == null or _http.download_file == "":
+		return
+	_http.cancel_request()
+	if FileAccess.file_exists(_http.download_file):
+		DirAccess.remove_absolute(_http.download_file)
