@@ -182,7 +182,7 @@ class Cord extends Node3D:
 		if not on or _t > life or (held.is_valid() and not held.call()):
 			queue_free()
 			return
-		visible = AbilityFx.viewer_sees(from) and (AbilityFx.viewer_sees(to) if to is Unit else to.is_visible_in_tree())
+		visible = _seen(from) and _seen(to)
 		if not visible:
 			return
 		var a := from.global_position + Vector3(0, from_up, 0)
@@ -197,6 +197,9 @@ class Cord extends Node3D:
 		for l in lines:
 			l.mat.set_shader_parameter("sag", sag * minf(far / 4.0, 1.0))
 			l.mat.set_shader_parameter("strength", gone)
+
+	func _seen(n: Node3D) -> bool:
+		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()
 
 
 ## Ties a cord from `from` to `to`. `glow` colors light it like plasma; `rope`
