@@ -35,6 +35,9 @@ static var _mats := {}
 
 var model: ChampionModel
 var _emitters: Array[Emitter] = []
+## Effects that take the color of one of the model's own materials, which its
+## script changes: [the effect's material, the model's material, color shown].
+var _painted: Array = []
 
 
 ## One thing the body gives off: a row of ModelFxRows on one part.
@@ -53,6 +56,7 @@ class Emitter:
 	var grow := 0.0
 	var trail := 0.0
 	var dies := 0.6
+	var most := 2.6
 	var scaled := false
 	var always := false
 	var power: Array = [1.0, 0.0, 0.0, 0.0, 0.0]
@@ -99,7 +103,7 @@ func _build(row: Dictionary) -> void:
 	# Emitters that share a material and a piece count share a draw.
 	var draws := {}
 	for spec: Dictionary in row.fx:
-		var key := [_material(spec), int(spec.get("n", 1))]
+		var key := [_painted_material(spec) if spec.has("paint") else _material(spec), int(spec.get("n", 1))]
 		# "each" repeats a spec on several nodes.
 		for path: String in spec.get("each", [spec.get("on", "")]):
 			var node := find(model, path)
@@ -111,7 +115,7 @@ func _build(row: Dictionary) -> void:
 			e.node = node
 			e.trail = TRAIL[e.kind]
 			e.seed_ = fposmod(_emitters.size() * 0.37 + 0.13, 1.0)
-			for k in ["at", "dir", "size", "up", "extra", "grow", "trail", "dies", "scaled", "always", "keys", "to_at"]:
+			for k in ["at", "dir", "size", "up", "extra", "grow", "trail", "dies", "most", "scaled", "always", "keys", "to_at"]:
 				if spec.has(k):
 					e.set(k, spec[k])
 			# Tongues, puffs and motes have no use for "extra", so it holds the ring.
@@ -170,6 +174,33 @@ static func _material(spec: Dictionary) -> ShaderMaterial:
 	return _mats[key]
 
 
+## A material of this Voyager's own, colored like the model material that
+## "paint" names (a jet that turns red with an ability, a team's own core).
+func _painted_material(spec: Dictionary) -> ShaderMaterial:
+	var source := model.get(spec.paint) as StandardMaterial3D
+	for p: Array in _painted:
+		if p[1] == source and p[0].shader == SHADERS[spec.kind] and p[3] == spec.get("set", {}):
+			return p[0]
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADERS[spec.kind]
+	var extra: Dictionary = spec.get("set", {})
+	for k: String in extra:
+		mat.set_shader_parameter(k, extra[k])
+	_painted.append([mat, source, Color(0, 0, 0, 0), extra])
+	return mat
+
+
+func _paint() -> void:
+	for p: Array in _painted:
+		var col: Color = p[1].emission if p[1].emission_enabled else p[1].albedo_color
+		if col == p[2]:
+			continue
+		p[2] = col
+		p[0].set_shader_parameter("deep", Color.from_hsv(col.h, minf(col.s * 1.35 + 0.1, 1.0), col.v * 0.8))
+		p[0].set_shader_parameter("mid", col)
+		p[0].set_shader_parameter("hot", col.lerp(Color.WHITE, 0.75))
+
+
 ## `n` quads, each from its root (y 0) to its end (y 1) in five steps so it can
 ## bend. UV2 tells the shader which piece it is.
 static func _pieces(n: int) -> ArrayMesh:
@@ -206,6 +237,7 @@ static func _pieces(n: int) -> ArrayMesh:
 func update(delta: float) -> void:
 	if delta > 0.0 and not is_visible_in_tree():
 		return
+	_paint()
 	var world := model.global_transform if model.is_inside_tree() else Transform3D.IDENTITY
 	var follow := 1.0 - exp(-delta * 9.0)
 	var ease := 1.0 - exp(-delta * 16.0)
@@ -252,7 +284,12 @@ func _place(e: Emitter, part: Transform3D, at: Vector3) -> void:
 	elif e.kind == "orb":
 		basis = Basis.from_scale(Vector3(size.x, size.x, size.x))
 	else:
-		var turn := _across((part.basis * e.dir).normalized())
+		var way := part.basis * e.dir
+		if way.length_squared() < 0.0001:
+			# The script shrank its part away.
+			e.draw.set_instance_transform(e.slot, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), at))
+			return
+		var turn := _across(way.normalized())
 		basis = Basis(turn.x * size.x, turn.y * size.y, turn.z * size.z)
 	var wind := (e.wind * -e.trail).limit_length(MAX_TRAIL)
 	e.draw.set_instance_transform(e.slot, Transform3D(basis, at))
@@ -290,4 +327,4 @@ func _power(e: Emitter) -> float:
 		return 0.0
 	if e.of != null:
 		out *= e.of.scale.y if e.of == e.node or BlendedBody.shown_in_model(model, e.of) else 0.0
-	return out
+	return minf(out, e.most)

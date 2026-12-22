@@ -24,16 +24,21 @@ void fragment() {
 	// Leaves the nozzle at full width, bells out a little, then runs to a point.
 	float wide = 0.50 * (1.0 + 0.5 * y) * pow(max(1.0 - y, 0.0), 0.75) * smoothstep(-0.08, 0.05, y);
 	float heat = wide - abs(x) - (n - 0.35) * (0.10 + 0.65 * y);
-	if (heat <= 0.0) {
-		discard;
-	}
-	float core = smoothstep(0.02, 0.30, heat - 0.16 * y);
+	// The light around it: soft, so the edge never reads as a cut-out.
+	float haze = exp(-max(abs(x) - wide * 0.6, 0.0) * 5.0) * smoothstep(1.0, 0.55, abs(UV.x * 2.0 - 1.0))
+			* smoothstep(1.0, 0.45, y) * smoothstep(-0.02, 0.10, y) * 0.38;
+	float core = smoothstep(0.10, 0.42, heat - 0.12 * y);
 	// Shock diamonds stand still in the stream.
 	float beads = 0.5 + 0.5 * cos(y * 24.0 - 1.0);
 	core *= mix(1.0, 0.45 + 0.9 * beads, smoothstep(0.02, 0.2, y) * (1.0 - y));
-	vec3 col = mix(deep.rgb * 1.1, mid.rgb * 1.6, smoothstep(0.0, 0.22, heat));
+	vec3 col = mix(deep.rgb * 1.2, mid.rgb * 1.6, smoothstep(0.0, 0.28, heat));
 	col = mix(col, hot.rgb * 2.6, clamp(core, 0.0, 1.0));
-	float thick = smoothstep(0.0, 0.16, heat) * (1.0 - 0.55 * y) * min(power * 1.6, 1.0);
-	ALBEDO = col * thick;
+	float lit = min(power * 1.6, 1.0);
+	float thick = smoothstep(0.0, 0.24, heat) * (1.0 - 0.55 * y) * lit;
+	haze *= lit * (1.0 - thick);
+	if (thick + haze <= 0.004) {
+		discard;
+	}
+	ALBEDO = col * thick + mid.rgb * haze;
 	ALPHA = thick * mix(0.25, 0.8, core);
 }

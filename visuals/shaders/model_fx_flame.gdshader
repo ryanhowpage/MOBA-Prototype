@@ -5,11 +5,23 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 #include "res://visuals/shaders/fx_flame_shape.gdshaderinc"
 #include "res://visuals/shaders/model_fx.gdshaderinc"
 
+// A crown of fire: tongues stand out all round a ring that faces forward, over
+// this much of a full turn, starting `fan_from` of a turn clockwise from the top.
+uniform float fan = 0.0;
+uniform float fan_from = 0.0;
+
 void vertex() {
 	// Several tongues on one root are uneven, like a real fire.
 	seed = INSTANCE_CUSTOM.x + UV2.y * 9.7;
 	mat4 m = MODEL_MATRIX;
-	m[3].xyz += on_ring(m, UV2, INSTANCE_CUSTOM.w);
+	if (fan > 0.0) {
+		float a = 6.2832 * (fan_from + fan * UV2.x);
+		vec3 away = normalize(m[0].xyz) * sin(a) + normalize(m[1].xyz) * cos(a);
+		m[3].xyz += away * INSTANCE_CUSTOM.w;
+		m[1].xyz = away * length(m[1].xyz);
+	} else {
+		m[3].xyz += on_ring(m, UV2, INSTANCE_CUSTOM.w);
+	}
 	m[0].xyz *= 0.8 + 0.4 * UV2.y;
 	m[1].xyz *= 1.05 - 0.5 * UV2.x * UV2.y;
 	power = INSTANCE_CUSTOM.y;

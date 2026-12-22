@@ -48,9 +48,9 @@ void fragment() {
 	float r = length(p);
 	float n = 0.55 * noise(p * 1.7 + seed + vec2(0.0, TIME * 0.35)) + 0.30 * noise(p * 3.6 - seed - TIME * 0.4) + 0.15 * noise(p * 8.0 + seed);
 	// A billow, not a disc: the noise eats its edge, more as it ages.
-	float body = 1.0 - r * (0.95 + 0.25 * age) - (n - 0.5) * (0.9 + 0.8 * age);
+	float body = 1.0 - r * (0.95 + 0.25 * age) - (n - 0.5) * (1.5 + 0.4 * age);
 	float thick = smoothstep(0.0, 0.55, body) * smoothstep(1.0, 0.75, r);
-	thick *= smoothstep(0.0, 0.3, age) * pow(1.0 - age, 1.1) * dense * min(power, 1.5);
+	thick *= smoothstep(0.0, 0.12, age) * pow(1.0 - age, 1.1) * dense * min(power, 1.5);
 	if (thick <= 0.004) {
 		discard;
 	}

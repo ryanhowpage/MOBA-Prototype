@@ -351,10 +351,12 @@ func _sync_bones() -> void:
 	for i in xf.size():
 		var t := xf[i]
 		var s := t.basis.get_scale()
+		skeleton.set_bone_pose_position(i, t.origin)
+		# A part shrunk to nothing has no rotation left to read.
+		if s != Vector3.ZERO:
+			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
 		if _off.has(i) or not BlendedBody.shown_in_model(model, drivers[i]):
 			s = Vector3.ONE * 0.001
-		skeleton.set_bone_pose_position(i, t.origin)
-		skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
 		skeleton.set_bone_pose_scale(i, s)
 
 
