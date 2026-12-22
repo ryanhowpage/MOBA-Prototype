@@ -67,6 +67,8 @@ var _units := {}
 ## Server strike id ("sid") -> its DelayedStrike visual, so a resent strike
 ## (Overwatch shortened it) moves the existing warning instead of adding one.
 var _strikes := {}
+## One channel at a time per caster. A team may see the far end first.
+var _beams := {}
 ## Sight caps on our team's units (net id -> meters), from the private state.
 var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
@@ -491,12 +493,27 @@ func _on_spawned(spawns: Array) -> void:
 			_samples_by_id.erase(id)
 			if u is Champion:
 				u.reset_model_motion()
+				_bind_beam(id, u)
 			_apply_recall(u, d)
 			continue
 		u = _make_unit(d)
 		if u != null:
 			u.set_meta("net_seen", true)
+			if u is Champion:
+				_bind_beam(id, u)
 			_apply_recall(u, d)
+
+
+func _bind_beam(id: int, caster) -> void:
+	var beam = _beams.get(id)
+	if not is_instance_valid(beam) or beam.ended:
+		return
+	if not (caster is Champion) or not caster.get_meta("net_seen", true):
+		beam.caster = null
+		return
+	beam.caster = caster
+	if caster != player:
+		caster.beam_channel_left = maxf(0.0, beam.delay + beam.duration - beam._time)
 
 
 ## A champion's recall time from its spawn message (it may come into sight
@@ -882,6 +899,7 @@ func _on_gone(ids: PackedInt32Array) -> void:
 		if u.is_champion:
 			# Out of sight: keep it (hidden) for the scoreboard.
 			u.set_meta("net_seen", false)
+			_bind_beam(id, null)
 			_samples_by_id.erase(id)
 		else:
 			_units.erase(id)
@@ -1630,6 +1648,13 @@ func _on_effects(effects: Array) -> void:
 						if not is_instance_valid(_strikes[k]):
 							_strikes.erase(k)
 					_strikes[sid] = ds
+			"beam_end":
+				var active = _beams.get(fx.src)
+				_beams.erase(fx.src)
+				if is_instance_valid(active):
+					active.interrupt()
+					if is_instance_valid(active.caster) and active.caster is Champion:
+						active.caster.beam_channel_left = 0.0
 			"beam":
 				var bm := BeamEffect.new()
 				bm.team = fx.team
@@ -1649,6 +1674,9 @@ func _on_effects(effects: Array) -> void:
 				if path.size() >= 3:
 					# Bent at a lens (Lensing): that lens is used up.
 					LensEffect.consume_near(get_tree(), fx.team, path[1])
+				if bm.channel:
+					_beams[fx.src] = bm
+					_bind_beam(fx.src, bm.caster)
 				bm.visual_only = true
 				add_child(bm)
 				bm.global_position = Vector3(fx.x, 0.0, fx.z)

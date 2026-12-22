@@ -121,7 +121,9 @@ func _process_channel(delta: float) -> void:
 			queue_free()
 		return
 	if visual_only:
-		if c == null or not c.alive or _time >= delay + duration:
+		# The far end may be visible before the caster. Keep the packet's
+		# position and direction until the caster appears or the server stops it.
+		if (c != null and not c.alive) or _time >= delay + duration:
 			_end()
 		elif _time >= delay:
 			_fired = true

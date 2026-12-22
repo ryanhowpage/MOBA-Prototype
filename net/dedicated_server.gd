@@ -566,7 +566,7 @@ var _new_effects: Array = []
 var _new_fx_events: Array = []
 ## Combat text waiting to be sent: peer id -> PackedInt32Array (CombatText.pack).
 var _combat_text := {}
-## Moving shots and zones still active: {node, sent: {peer_id: true}}.
+## Active effects: {node, sent: {peer_id: revision}}.
 ## One fired from fog is sent to each player the first tick their team sees
 ## it, from where it is then, not dropped because its start was hidden.
 var _live_effects: Array = []
@@ -2493,6 +2493,12 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 	var seen_fx := []
 	for e in effects:
 		var tr = e.get("tracker")
+		# A stop goes only to viewers who received this beam, even if it
+		# has since swept out of sight. The recorder uses the same history.
+		if e.fx.get("k") == "beam_end":
+			if tr.sent.has(peer_id):
+				seen_fx.append(e.fx)
+			continue
 		var revision: int = tr.get("revision", 0) if tr != null else 0
 		if tr != null and tr.sent.get(peer_id, -1) == revision:
 			continue
@@ -3706,6 +3712,8 @@ func _ground_effect(n) -> Dictionary:
 		fx = {"k": "beam", "team": team, "x": pos.x, "z": pos.z, "pts": pts, "w": n.width, "dl": n.time_left(), "st": n.fx_style,
 			"src": _id_of(n.caster), "ch": n.channel, "len": n.length, "dur": n.duration,
 			"dx": n.dir.x, "dz": n.dir.z}
+		if n.channel:
+			fx["dur"] = maxf(0.0, n.duration - maxf(0.0, n._time - n.delay))
 		var last: Vector3 = n.points[n.points.size() - 1] if n.points.size() > 0 else pos
 		return {"team": team, "x": pos.x, "z": pos.z, "x2": last.x, "z2": last.z, "fx": fx}
 	elif n is LensEffect:
@@ -3729,7 +3737,7 @@ func _collect_effects() -> Array:
 	for n in _new_effects:
 		if not is_instance_valid(n) or not n.is_inside_tree():
 			continue
-		if n is Construct or n is Mirror or n is LightBeam or n is ConeEffect or n is BeamEffect:
+		if n is LightBeam or n is ConeEffect or (n is BeamEffect and not n.channel):
 			out.append(_ground_effect(n))
 		elif n is AreaEffect and n._fired and not n.visual_only and not n.wait_for_result:
 			# No delay: it fell before this tick, so clients only hear it land.
@@ -3737,14 +3745,32 @@ func _collect_effects() -> Array:
 			var at: Vector3 = n.global_position
 			out.append({"team": n.team, "x": at.x, "z": at.z, "fx": {"k": "landed", "team": n.team, "x": at.x, "z": at.z, "st": n.fx_style}})
 		else:
-			_live_effects.append({"node": n, "sent": {}})
+			# Mirror.refresh re-enters the world with the same id. Keep one
+			# tracker and send its new lifetime once, including to late peers.
+			if n is Mirror:
+				var refreshed := false
+				for existing in _live_effects:
+					if existing.node == n:
+						existing.revision = int(existing.get("revision", 0)) + 1
+						refreshed = true
+						break
+				if refreshed:
+					continue
+			var tracker := {"node": n, "sent": {}}
+			if n is BeamEffect:
+				tracker["channel_src"] = _id_of(n.caster)
+			_live_effects.append(tracker)
 	_new_effects.clear()
 	# Moving shots and zones are described from their current position each tick;
 	# _send_view sends each to a player once, the first tick it is seen.
 	var live := []
 	for tr in _live_effects:
 		var n = tr.node
-		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion():
+		var gone: bool = not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion()
+		if tr.has("channel_src") and (gone or n.ended):
+			out.append({"tracker": tr, "fx": {"k": "beam_end", "src": tr.channel_src}})
+			continue
+		if gone:
 			continue
 		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):
 			continue
