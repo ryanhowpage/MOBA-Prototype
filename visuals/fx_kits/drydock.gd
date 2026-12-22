@@ -225,7 +225,7 @@ class Crew extends Node3D:
 	func _process(_delta: float) -> void:
 		var wait: float = maxf(job.delay, 0.05)
 		while _done < _spots.size() and job._time >= wait * _done / _spots.size():
-			_strike(_spots[_done], _done)
+			_strike(_spots[_done])
 			_done += 1
 		if not _up and job._time >= job.delay:
 			_up = true
@@ -234,13 +234,18 @@ class Crew extends Node3D:
 		if _motes != null and job.time_left() < 1.0:
 			_motes.emitting = false
 
-	## Each arc cleans up after itself.
-	func _strike(at: Vector3, _i: int) -> void:
-		var spot := AbilityFx.spawn_root(global_position + at * Vector3(1, 0, 1), 1.0)
+	## Each arc cleans up after itself, and none shows through the fog.
+	func _strike(at: Vector3) -> void:
+		var here := global_position + at * Vector3(1, 0, 1)
+		if not Game.viewer_sees_landing(job.team, here):
+			return
+		var spot := AbilityFx.spawn_root(here, 1.0)
 		if spot != null:
 			kit._weld(spot, Vector3(0, at.y, 0), 1.25, 16)
 
 	func _raise() -> void:
+		if not Game.viewer_sees_landing(job.team, global_position):
+			return
 		var root := AbilityFx.spawn_root(global_position, 1.4)
 		if root == null:
 			return

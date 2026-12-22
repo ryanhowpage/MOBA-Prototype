@@ -32,7 +32,7 @@ func _torn(root: Node3D, pieces: Array, life: float, edge := AMBER) -> void:
 
 
 func _scrap(root: Node3D, count: int, at: Vector3, opts := {}) -> void:
-	TossFx.fling(root, RiseFx.slab(), ARMOR, Color("FF8A30"), count, at, {"size": 0.24, "out": 4.0, "up": 5.0, "heat": 1.0, "life": 0.9}.merged(opts, true))
+	TossFx.fling(root, RiseFx.slab(), ARMOR, Color("FF8A30"), count, at, {"size": 0.24, "out": 4.0, "up": 5.0, "heat": 0.55, "life": 0.9}.merged(opts, true))
 
 
 ## A fireball `r` wide: tongues thrown out every way from one point, and soot
