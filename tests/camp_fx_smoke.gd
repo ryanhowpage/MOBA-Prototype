@@ -177,6 +177,11 @@ func _run() -> void:
 		elif u is LaneGate and u.team == me.team:
 			gate = u
 	_check(WorldHums.sound_of(core) != "" and WorldHums.sound_of(gate) != "" and WorldHums.sound_of(me) == "", "the Core and lane gates hum, Voyagers are left to BodySounds")
+	var puppet := Monster.new()
+	puppet.configure(load("res://data/map/minor_camp.tres"), true)
+	puppet.set_model("salvage_hauler", true)
+	_check(WorldHums.sound_of(puppet) == "bodies/npc_salvage_hauler_loop", "the neutral Hauler hums online too, where it is a plain Monster")
+	puppet.free()
 	var hums: WorldHums = Audio.hums
 	Audio._listener.global_position = core.global_position
 	hums._scan()

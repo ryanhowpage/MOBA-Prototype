@@ -24,7 +24,8 @@ var _hum_of: Array = []  # the unit each player follows, or null
 
 ## The loop `u` makes while it stands or flies, or "" (tools/sfx_gen/kits/).
 static func sound_of(u) -> String:
-	if u is SalvageHauler or u is AlliedHauler:
+	# Online, the neutral Hauler is a plain Monster that carries the model id.
+	if u is AlliedHauler or NpcFx.model_of(u) == "salvage_hauler":
 		return "bodies/npc_salvage_hauler_loop"
 	if u is SalvageDrone:
 		return "bodies/npc_salvage_drone_loop"
@@ -73,7 +74,7 @@ func _scan() -> void:
 	var reach := minf(REACH, Audio.cull_distance)
 	var near := []
 	for u in Game.units:
-		if is_instance_valid(u) and sound_of(u) != "" and Game.flat_dist(here, u.global_position) <= reach and _audible(u):
+		if is_instance_valid(u) and sound_of(u) != "" and _audible(u) and Game.flat_dist(here, u.global_position) <= reach:
 			near.append(u)
 	near.sort_custom(func(a, b) -> bool: return Game.flat_dist(here, a.global_position) < Game.flat_dist(here, b.global_position))
 	near.resize(mini(near.size(), HUMS))

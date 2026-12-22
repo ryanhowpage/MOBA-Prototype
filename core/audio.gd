@@ -1173,7 +1173,7 @@ func play_minion_death(kind: String, pos: Vector3) -> void:
 ## like its warning on the ground (FxDirector), so it gives nothing away.
 func play_npc_move(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	var mv := str(info.get("mv", ""))
-	var at_spot: bool = mv == "dive" or (mv == "hauler_slam" and unit is SalvageHauler)
+	var at_spot: bool = mv == "dive" or (mv == "hauler_slam" and NpcFx.model_of(unit) == "salvage_hauler")
 	if not _heard_at(null if at_spot else unit, pos):
 		return
 	var own := "monsters/salvage_hauler_slam" if mv == "hauler_slam" else "monsters/relay_beast_" + mv
