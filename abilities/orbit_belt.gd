@@ -71,7 +71,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	belts.erase(self)
 	if _root != null and is_instance_valid(_root) and _root.get_parent() != self:
-		_root.queue_free()
+		if _root.get_parent() == null:
+			_root.free()
+		else:
+			_root.queue_free()
 		_root = null
 
 
@@ -313,12 +316,18 @@ func _build_visual() -> void:
 	var world = Game.world
 	if world != null and is_instance_valid(world) and world.is_inside_tree():
 		# Deferred: the world may be busy adding Oort right now.
-		world.add_child.call_deferred(_root)
+		_join.call_deferred(world)
 	else:
 		add_child(_root)
 	_add_shards(_shards, count, 1.0)
 	_rebuild_big()
 	_tails = _add_tails(count, 0.8, TAIL)
+
+
+## Puts the shards in the world, unless the belt left before they got there.
+func _join(world: Node) -> void:
+	if _root != null and _root.get_parent() == null:
+		world.add_child(_root)
 
 
 func _rebuild_big() -> void:
@@ -399,7 +408,7 @@ func _tail(tails: StrandFx.Strands, shards: Array, r: float, turn: float, off: f
 ## Heliopause opening: snow rolls out to the new ring and a curtain of cold
 ## light hangs there for as long as the shards do.
 func _bloom(secs: float) -> void:
-	if _root == null or not _root.is_inside_tree():
+	if _root == null:
 		return
 	if _edge != null:
 		_edge.queue_free()
@@ -420,7 +429,9 @@ func _bloom(secs: float) -> void:
 ## A shard breaking where it flies.
 func _shatter(shards: Array, i: int) -> void:
 	if i < shards.size() and AbilityFx.viewer_sees(current_host()):
-		_burst(shards[i].global_position, 7, 0.45)
+		# The shards join the world a frame after the belt does.
+		var s: Node3D = shards[i]
+		_burst(s.global_position if s.is_inside_tree() else center() + Vector3.UP, 7, 0.45)
 
 
 ## An enemy shot bursting on the belt at `at`.

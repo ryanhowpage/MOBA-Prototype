@@ -59,7 +59,7 @@ func _run() -> void:
 	geyser.data = load("res://data/geyser.tres")
 	Game.world.add_child(geyser)
 	geyser.shield = 100.0
-	GeyserFx.steam_mantle(geyser, FxCatalog.recipe("geyser:W"), 3.0)
+	GeyserFx.steam_mantle(geyser, 3.0)
 	var scald: MeshInstance3D
 	for mesh in geyser.find_children("*", "MeshInstance3D", true, false):
 		if mesh.material_override is ShaderMaterial and mesh.material_override.shader == AbilityFx.RING_SHADER and is_equal_approx(mesh.scale.x, 2.0):
@@ -69,6 +69,19 @@ func _run() -> void:
 	await get_tree().create_timer(0.25).timeout
 	_check(not is_instance_valid(scald) or not scald.visible, "breaking Steam Mantle removes the scald ring")
 	geyser.free()
+	var oort := Actor.new()
+	oort.data = load("res://data/oort.tres")
+	Game.world.add_child(oort)
+	var belt := OrbitBelt.new()
+	belt.owner_unit = oort
+	belt.host = oort
+	belt.visual_only = true
+	oort.add_child(belt)
+	belt._set_alive(2)
+	belt.grow(8, 5.0, 3.0)
+	_check(belt._edge != null and not belt._edge.find_children("Veil", "", true, false).is_empty(), "Heliopause on the belt's first frame draws its edge")
+	oort.free()
+	await get_tree().process_frame
 	var chorus := Actor.new()
 	chorus.data = load("res://data/chorus.tres")
 	Game.world.add_child(chorus)
