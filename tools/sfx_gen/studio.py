@@ -230,16 +230,25 @@ def chain(r, d, rate=28, f0=1900, weight=1.0, amp=None, ring=0.6):
     return scatter(r, d, rate, link, amp) * 0.5
 
 
+def ease_out(x, share=0.3):
+    """Fades the end of `x`, for a sound still going when its time is up: a
+    low tone cut short clicks."""
+    f = max(1, int(len(x) * share))
+    x = x.copy()
+    x[-f:] *= (1 + np.cos(np.linspace(0, math.pi, f))) / 2
+    return x
+
+
 def thump(d=0.5, f0=130, f1=42, tau=0.16, push=1.6):
     """The weight under a hit: a fast falling low tone, driven a little."""
     f = f1 + (f0 - f1) * np.exp(-tt(d) / 0.035)
-    return drive(tone(f) * decay(d, tau, 0.002), push)
+    return ease_out(drive(tone(f) * decay(d, tau, 0.002), push))
 
 
 def boom(r, d=1.2, f0=95, f1=30, tau=0.4):
     """An explosion's low body: a thump with a rumbling, dirty tail."""
     rum = lp(pink(r, d), 160, 3) * decay(d, tau * 1.3, 0.004) * slow(r, d, 14, 0.5, 1.2) * 3.0
-    return drive(mix(thump(d, f0, f1, tau, 1.8), rum), 1.5)
+    return ease_out(drive(mix(thump(d, f0, f1, tau, 1.8), rum), 1.5))
 
 
 def smack(r, d=0.12, lo=300, hi=5000, tau=0.02):
