@@ -17,6 +17,11 @@ var _star: Node3D
 var _star_mat: StandardMaterial3D
 var _hand_mat: StandardMaterial3D
 var _halo: MeshInstance3D
+# Loose pieces of the sculpted mesh: the tabard's two halves and the plumb
+# line at her left hip. They hang still until an animation moves them.
+var _tabard_f: Node3D
+var _tabard_b: Node3D
+var _plumb: Node3D
 
 const STAR_REST := Vector3(0, 0.08, 0)
 
@@ -70,6 +75,9 @@ func _build() -> void:
 		ray.position = Vector3(sin(deg_to_rad(90.0 * i)) * -0.14, cos(deg_to_rad(90.0 * i)) * 0.14, 0)
 	part(sphere(0.07, 10), DarkRelay.glow_mat(Color.WHITE, 4.0), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _star)
 	_halo = part(torus(0.24, 0.27, 20), DarkRelay.glow_mat(team_color, 1.4), Vector3(0, 0.08, -0.06), Vector3(90, 0, 0), Vector3.ONE, head)
+	_tabard_f = pivot(Vector3(0, 0.14, 0.14), hips)
+	_tabard_b = pivot(Vector3(0, 0.14, -0.14), hips)
+	_plumb = pivot(Vector3(0.19, 0.1, 0.03), hips)
 
 
 func _pose(delta: float) -> void:
