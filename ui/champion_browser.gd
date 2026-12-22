@@ -1,30 +1,32 @@
 class_name ChampionBrowser
-extends Control
-## The main menu's Voyagers screen: browse every Voyager outside a match.
+extends AccountPage
+## The Collection's Voyagers tab: every Voyager, which ones the player has, and
+## everything about the one picked.
 ##
-## Left rail: a search box, filter chips (class, range, damage, faction, new)
-## and a grid of portrait tiles for every ChampionData in res://data/ (found
-## the same way as Voyager select, so a new Voyager appears as soon as its
-## .tres file exists). Chips in one row are "any of"; rows combine, so
-## Assassin + Mage + Melee lists melee assassins and melee mages. No chip on
-## in a row means that row doesn't filter.
+## Left rail: a search box, filter chips (class, range, damage, faction, new,
+## behind the Filters button in short windows) and a grid of portrait tiles
+## for every ChampionData in res://data/ (found the same way as Voyager select,
+## so a new Voyager appears as soon as its .tres file exists). While some are
+## locked the grid has three parts: Owned, Free and Unowned. Chips in one row
+## are "any of"; rows combine, so Assassin + Mage + Melee lists melee assassins
+## and melee mages. No chip on in a row means that row doesn't filter.
 ##
 ## Right: the Voyager picked. A hero banner shows its splash art
 ## (AbilityIcons.splash) behind the 3D pedestal (VoyagerPedestal, the same
-## stage as Voyager select) with its name, title, tags and base stats; below
+## stage as Voyager select) with its name, title, tags and base stats, whether
+## it is the player's, the Key button that opens it and its mastery; below
 ## it the kit: passive and Q / W / E / R with every rank's numbers
-## (AbilityText, the same text the in-match tooltips use), its talents, bonds,
-## lore and backstory.
+## (AbilityText, the same text the in-match tooltips use), its talents, bonds
+## and skins. A skin picked there shows on the model before it is worn.
 ##
 ## Click a tile or press Up / Down to change Voyager. Left / Right, the
 ## ability keys, or Shift + mouse wheel (as on the Voyager select hover card)
 ## step through the abilities. Ctrl + F (or /) jumps to the search box. Esc
-## clears the search box first, then closes the screen (`closed`).
+## clears the search box first, then closes the Collection.
 ##
 ## Fits a 1280x720 window and grows with larger ones; long text scrolls
-## inside the kit area. Read-only: it only displays Voyager data.
-
-signal closed
+## inside the kit area. What is owned comes from the account service
+## (AccountProgress); without an answer every Voyager shows as open.
 
 const COL_DIM := DarkRelay.TEXT_2
 const COL_KEY_OFF := DarkRelay.TEXT_3
@@ -37,7 +39,14 @@ const RANGES := ["Melee", "Ranged"]
 const DAMAGES := ["Kinetic", "Energy", "Mixed"]
 const FACTIONS := ["Halcyon", "Kestrel", "Drifter", "Home"]
 ## Lore tab left out until every Voyager's lore is fleshed out (Ryan 12/20).
-const TABS := ["Abilities", "Talents", "Bonds"]
+const TABS := ["Abilities", "Talents", "Bonds", "Skins"]
+## The grid's parts, and which part each AccountProgress.access() goes in.
+const PARTS := ["Owned", "Free", "Unowned"]
+const PART_OF := {"owned": "Owned", "rotation": "Free", "new": "Free", "locked": "Unowned"}
+## Windows at least this tall show the filter chips from the start.
+const FILTERS_OPEN_FROM := 900.0
+## And at least this tall, the bigger name and ability icons.
+const ROOMY_FROM := 800.0
 ## Width of the ability key column and the icon size in it.
 const KEY_COL_W := 128.0
 const KEY_ICON := 52
@@ -48,7 +57,11 @@ var _champions: Array = []
 var _shown: Array = []
 ## One tile per Voyager, in _champions order.
 var _rows: Array = []
+## Each Voyager's part of the grid (PARTS), in _champions order.
+var _part: Array = []
 var _selected := 0
+## The player picked it. Until then the first one listed shows.
+var _chosen := false
 ## Index into _entries() of the ability on show. Kept when the Voyager
 ## changes, so you can compare everyone's Q (or passive) quickly.
 var _slot := 0
@@ -61,7 +74,12 @@ var _search: LineEdit
 var _count: Label
 var _clear: Button
 var _grid_scroll: ScrollContainer
-var _grid: GridContainer
+## By part (PARTS): its heading and its tiles.
+var _heads := {}
+var _grids := {}
+var _filters: VBoxContainer
+var _filters_button: Button
+var _own_row: Control
 var _empty: Label
 var _detail_panel: PanelContainer
 var _hero: Control
@@ -89,11 +107,30 @@ var _ability_talents: HFlowContainer
 ## The Talents tab: one row per talent level, its options side by side.
 var _talents: GridContainer
 var _tab := "Abilities"
-## Key column icon size for the window (KEY_ICON, or KEY_ICON_SMALL under 900 px tall).
+## Key column icon size for the window (KEY_ICON, or KEY_ICON_SMALL in a short one).
 var _key_icon := KEY_ICON
+## The window was tall enough for open filters when it was last laid out.
+var _was_tall := false
 var _tab_buttons := {}
 var _tab_pages := {}
-var _back: Button
+## Whether the Voyager is the player's, over the hero's name.
+var _own: VBoxContainer
+var _own_tag: HBoxContainer
+var _open: Button
+## True after the first press on the Key button: the next one spends it.
+var _asked := false
+var _mastery: Label
+var _mastery_bar: XpBar
+## The look on the model, which can be one the player doesn't have.
+var _look := ""
+var _asked_look := false
+## What the player wore on the Voyager on show when it was last drawn.
+var _worn := ""
+var _skins: VBoxContainer
+var _skin_cards: HFlowContainer
+var _skin_line: Label
+var _skin_action: Button
+var _skin_hint: Label
 
 
 func _ready() -> void:
@@ -101,24 +138,16 @@ func _ready() -> void:
 	_champions = ChampionSelect.find_champions()
 	_all_bonds = Synergies.load_all()
 	_build()
-	_apply_filter()
+	_show_state()
 	_layout.call_deferred()
-	get_viewport().size_changed.connect(_layout)
+	resized.connect(_layout)
 
 
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = DarkRelay.VOID
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_5)
-	add_child(margin)
 	var body := HBoxContainer.new()
+	body.set_anchors_preset(Control.PRESET_FULL_RECT)
 	body.add_theme_constant_override("separation", DarkRelay.SP_4)
-	margin.add_child(body)
+	add_child(body)
 	_build_rail(body)
 	_build_detail(body)
 	show_splash(false)
@@ -136,23 +165,9 @@ func _build_rail(parent: Control) -> void:
 	col.add_theme_constant_override("separation", DarkRelay.SP_3)
 	_rail.add_child(col)
 
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", DarkRelay.SP_3)
-	col.add_child(head)
-	_back = Button.new()
-	_back.text = "Back"
-	_back.tooltip_text = "Back to the main menu (Esc)"
-	_back.custom_minimum_size = Vector2(88, DarkRelay.H_MD)
-	_back.focus_mode = Control.FOCUS_NONE
-	_back.pressed.connect(close)
-	head.add_child(_back)
-	var title := DarkRelay.title_label("Voyagers", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	_count = _label("", DarkRelay.FS_SMALL, COL_KEY_OFF)
-	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(_count)
-
+	var find := HBoxContainer.new()
+	find.add_theme_constant_override("separation", DarkRelay.SP_2)
+	col.add_child(find)
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search Voyagers, abilities or factions"
 	_search.clear_button_enabled = true
@@ -160,13 +175,28 @@ func _build_rail(parent: Control) -> void:
 	# Voyagers and abilities, not focus the box.
 	_search.focus_mode = Control.FOCUS_CLICK
 	_search.custom_minimum_size.y = DarkRelay.H_MD
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.tooltip_text = "Ctrl + F or / to type here, Up / Down to change Voyager"
 	_search.text_changed.connect(func(_t: String) -> void: _apply_filter())
-	col.add_child(_search)
+	find.add_child(_search)
+	_filters_button = Button.new()
+	_filters_button.text = "Filters"
+	_filters_button.toggle_mode = true
+	_filters_button.focus_mode = Control.FOCUS_NONE
+	_filters_button.custom_minimum_size = Vector2(76, DarkRelay.H_MD)
+	_filters_button.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	_filters_button.toggled.connect(func(on: bool) -> void: _filters.visible = on)
+	find.add_child(_filters_button)
 
-	_chip_row(col, "Class", "class", _classes())
-	_chip_row(col, "Range", "range", RANGES)
-	_chip_row(col, "Damage", "damage", DAMAGES)
-	var fac_row := _chip_row(col, "Faction", "faction", FACTIONS)
+	_own_row = _chip_row(col, "Show", "own", PARTS).get_parent()
+	_filters = VBoxContainer.new()
+	_filters.add_theme_constant_override("separation", DarkRelay.SP_3)
+	_filters.hide()
+	col.add_child(_filters)
+	_chip_row(_filters, "Class", "class", _classes())
+	_chip_row(_filters, "Range", "range", RANGES)
+	_chip_row(_filters, "Damage", "damage", DAMAGES)
+	var fac_row := _chip_row(_filters, "Faction", "faction", FACTIONS)
 	_new_chip = _chip("New")
 	_new_chip.tooltip_text = "Only Voyagers added recently"
 	fac_row.add_child(_new_chip)
@@ -174,10 +204,11 @@ func _build_rail(parent: Control) -> void:
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(tools)
-	var hint := _label("Up / Down to change Voyager", DarkRelay.FS_SMALL, COL_KEY_OFF)
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.clip_text = true
-	tools.add_child(hint)
+	_count = _label("", DarkRelay.FS_SMALL, COL_DIM)
+	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_count.clip_text = true
+	tools.add_child(_count)
 	_clear = Button.new()
 	_clear.text = "Clear Filters"
 	_clear.focus_mode = Control.FOCUS_NONE
@@ -193,16 +224,22 @@ func _build_rail(parent: Control) -> void:
 	var grid_box := VBoxContainer.new()
 	grid_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid_scroll.add_child(grid_box)
-	_grid = GridContainer.new()
-	_grid.columns = 4
-	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", DarkRelay.SP_2)
-	_grid.add_theme_constant_override("v_separation", DarkRelay.SP_2)
-	grid_box.add_child(_grid)
+	grid_box.add_theme_constant_override("separation", DarkRelay.SP_2)
+	for part: String in PARTS:
+		var head := _heading("")
+		grid_box.add_child(head)
+		_heads[part] = head
+		var grid := GridContainer.new()
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", DarkRelay.SP_2)
+		grid.add_theme_constant_override("v_separation", DarkRelay.SP_2)
+		grid_box.add_child(grid)
+		_grids[part] = grid
 	for i in _champions.size():
 		var tile := _make_tile(i, _champions[i])
-		_grid.add_child(tile)
+		_grids["Owned"].add_child(tile)
 		_rows.append(tile)
+		_part.append("Owned")
 	_empty = _label("No Voyager matches. Clear a filter or the search.", DarkRelay.FS_BODY, COL_DIM)
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -321,6 +358,12 @@ func _make_tile(i: int, d: ChampionData) -> PanelContainer:
 		pill.offset_top = 4
 		pill.offset_bottom = 20
 		art.add_child(pill)
+	var lock := _lock_mark()
+	lock.name = "Lock"
+	lock.offset_left = 7
+	lock.offset_top = 4
+	lock.hide()
+	art.add_child(lock)
 	var name_box := PanelContainer.new()
 	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var nb := StyleBoxFlat.new()
@@ -335,6 +378,14 @@ func _make_tile(i: int, d: ChampionData) -> PanelContainer:
 	nm.clip_text = true
 	name_box.add_child(nm)
 	return tile
+
+
+func _lock_mark() -> TextureRect:
+	var lock := TextureRect.new()
+	lock.texture = DarkRelay.glyph_icon("lock")
+	lock.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lock
 
 
 # ------------------------------------------------------------ detail
@@ -419,7 +470,9 @@ func _build_detail(parent: Control) -> void:
 	_stats.add_theme_constant_override("v_separation", DarkRelay.SP_2)
 	ident.add_child(_stats)
 
-	# Kit: scrolls when lore and ability text outgrow a short window.
+	_build_own()
+
+	# Kit: scrolls when ability text outgrows a short window.
 	_text_scroll = ScrollContainer.new()
 	_text_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -438,7 +491,42 @@ func _build_detail(parent: Control) -> void:
 	_build_kit(text)
 
 
-## The kit area under the hero banner: Abilities, Talents and Bonds
+## The hero's top left: the Voyager's lock or "Owned", the Key button, and how
+## far the player's mastery is.
+func _build_own() -> void:
+	_own = VBoxContainer.new()
+	_own.name = "Own"
+	_own.add_theme_constant_override("separation", DarkRelay.SP_1)
+	_own.offset_left = DarkRelay.SP_6
+	_own.offset_top = DarkRelay.SP_3
+	_own.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(_own)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", DarkRelay.SP_3)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_own.add_child(line)
+	_own_tag = HBoxContainer.new()
+	_own_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_own_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(_own_tag)
+	_open = _button("", _on_open)
+	_open.name = "OpenVoyager"
+	_open.focus_mode = Control.FOCUS_NONE
+	_open.custom_minimum_size.x = 190
+	DarkRelay.make_primary(_open)
+	line.add_child(_open)
+	_mastery = _label("", DarkRelay.FS_SMALL, DarkRelay.CRIT_SPELL)
+	_own.add_child(_mastery)
+	_mastery_bar = XpBar.new()
+	_mastery_bar.custom_minimum_size.x = 320
+	_mastery_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_own.add_child(_mastery_bar)
+	_status = _label("", DarkRelay.FS_SMALL, DarkRelay.WARN)
+	_status.hide()
+	_own.add_child(_status)
+
+
+## The kit area under the hero banner: Abilities, Talents, Bonds and Skins
 ## tabs. Abilities shows one ability at a time, large: the key column on the
 ## left, then its name, cost, text, a table of its numbers by rank and the
 ## talents that change it.
@@ -545,10 +633,37 @@ func _build_kit(text: VBoxContainer) -> void:
 	text.add_child(_bonds)
 	_tab_pages["Bonds"] = _bonds
 
+	# Skins: a card for each look, then what to do with the one on the model.
+	_skins = VBoxContainer.new()
+	_skins.add_theme_constant_override("separation", DarkRelay.SP_3)
+	text.add_child(_skins)
+	_tab_pages["Skins"] = _skins
+	var act := HBoxContainer.new()
+	act.add_theme_constant_override("separation", DarkRelay.SP_4)
+	_skins.add_child(act)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	act.add_child(words)
+	_skin_line = _wrapped(DarkRelay.FS_BODY, DarkRelay.SIGNAL)
+	words.add_child(_skin_line)
+	_skin_hint = _wrapped(DarkRelay.FS_SMALL, COL_DIM)
+	words.add_child(_skin_hint)
+	_skin_action = _button("", _on_skin_action)
+	_skin_action.name = "SkinAction"
+	_skin_action.focus_mode = Control.FOCUS_NONE
+	_skin_action.custom_minimum_size.x = 210
+	_skin_action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	act.add_child(_skin_action)
+	_skin_cards = HFlowContainer.new()
+	_skin_cards.add_theme_constant_override("h_separation", DarkRelay.SP_3)
+	_skin_cards.add_theme_constant_override("v_separation", DarkRelay.SP_3)
+	_skins.add_child(_skin_cards)
+
 	show_tab("Abilities")
 
 
-## Shows one kit tab ("Abilities", "Talents" or "Bonds").
+## Shows one kit tab (TABS).
 func show_tab(tab: String) -> void:
 	if not _tab_pages.has(tab):
 		return
@@ -559,6 +674,8 @@ func show_tab(tab: String) -> void:
 		_tab_buttons[t].set_pressed_no_signal(t == tab)
 	if _text_scroll != null:
 		_text_scroll.scroll_vertical = 0
+	if tab == "Skins":
+		_fill_skins()
 
 
 ## The kit tab on show.
@@ -645,21 +762,26 @@ func show_splash(on: bool) -> void:
 func _layout() -> void:
 	if _rail == null:
 		return
-	var win: Vector2 = get_viewport().get_visible_rect().size
+	var win := size
 	var rail_w := clampf(win.x * 0.22, RAIL_MIN, RAIL_MAX)
 	_rail.custom_minimum_size.x = rail_w
 	var inner := rail_w - 2.0 * DarkRelay.SP_4 - 12.0
 	var cols := maxi(3, int((inner + DarkRelay.SP_2) / (TILE_MIN + DarkRelay.SP_2)))
-	_grid.columns = cols
+	for grid: GridContainer in _grids.values():
+		grid.columns = cols
 	var side := floorf((inner - DarkRelay.SP_2 * (cols - 1)) / cols)
 	for t in _rows:
 		t.get_node("Stack/Art").custom_minimum_size = Vector2(side, side)
-	_hero.custom_minimum_size.y = clampf(win.y * 0.42, 260.0, 520.0)
-	var icon := KEY_ICON if win.y >= 900.0 else KEY_ICON_SMALL
+	_hero.custom_minimum_size.y = clampf(win.y * 0.44, 280.0, 520.0)
+	var tall := win.y >= FILTERS_OPEN_FROM
+	if tall != _was_tall:
+		_was_tall = tall
+		_filters_button.button_pressed = tall
+	var icon := KEY_ICON if win.y >= ROOMY_FROM else KEY_ICON_SMALL
 	if icon != _key_icon:
 		_key_icon = icon
 		_draw_ability()
-	_name.add_theme_font_size_override("font_size", 44 if win.y < 900.0 else 60)
+	_name.add_theme_font_size_override("font_size", 60 if win.y >= ROOMY_FROM else 40)
 	_stats.add_theme_constant_override("h_separation", DarkRelay.SP_4 if win.x < 1600.0 else DarkRelay.SP_5)
 
 
@@ -667,6 +789,8 @@ func _layout() -> void:
 
 ## The Voyager matches every chip row and the search text.
 func matches(d: ChampionData) -> bool:
+	if _own_row.visible and not _row_ok("own", _part[_champions.find(d)]):
+		return false
 	if _any_on("class") and not (_on("class", d.champion_class) or _on("class", d.secondary_class)):
 		return false
 	if not _row_ok("range", d.attack_style()):
@@ -730,35 +854,67 @@ func _apply_filter() -> void:
 	if _new_chip == null:
 		return
 	_shown.clear()
-	for i in _champions.size():
-		var ok := matches(_champions[i])
-		_rows[i].visible = ok
-		if ok:
-			_shown.append(i)
-	_count.text = "%d Shown" % _shown.size() if _shown.size() != _champions.size() else "%d Voyagers" % _champions.size()
-	var filtered := _search.text != "" or _new_chip.button_pressed
+	for part: String in PARTS:
+		var in_part := 0
+		var listed := _shown.size()
+		for i in _champions.size():
+			if _part[i] != part:
+				continue
+			in_part += 1
+			_rows[i].visible = matches(_champions[i])
+			if _rows[i].visible:
+				_shown.append(i)
+		_heads[part].text = "%s  %d" % [part.to_upper(), in_part]
+		_heads[part].visible = _own_row.visible and _shown.size() > listed
+		_grids[part].visible = _shown.size() > listed
+	var open := _part.count("Owned") + _part.count("Free")
+	if _shown.size() != _champions.size():
+		_count.text = "%d Shown" % _shown.size()
+	elif _own_row.visible:
+		_count.text = "%d Of %d Open To You" % [open, _champions.size()]
+	else:
+		_count.text = "%d Voyagers" % _champions.size()
+	var behind := int(_new_chip.button_pressed)
 	for group in _chips:
-		filtered = filtered or _any_on(group)
-	_clear.disabled = not filtered
+		if group != "own":
+			behind += _chips[group].values().filter(func(b: Button) -> bool: return b.button_pressed).size()
+	_filters_button.text = "Filters" if behind == 0 else "Filters (%d)" % behind
+	_clear.disabled = _search.text == "" and behind == 0 and not _any_on("own")
 	_empty.visible = _shown.is_empty()
 	if _shown.is_empty():
 		return
-	select(_selected if _shown.has(_selected) else _shown[0])
+	if not _shown.has(_selected) or not _chosen:
+		_pick(_shown[0])
+	else:
+		_scroll_to_pick()
 
 
 # ------------------------------------------------------------ selection
 
 ## Shows Voyager `i` (an index into champions()).
 func select(i: int) -> void:
+	_chosen = true
+	_pick(i)
+
+
+func _pick(i: int) -> void:
 	if i < 0 or i >= _champions.size():
 		return
+	if _selected != i:
+		_say("")
 	_selected = i
+	_asked = false
+	_asked_look = false
 	for r in _rows.size():
 		_style_row(r, r == i)
 	var d: ChampionData = _champions[i]
 	var cls_col := VoyagerSelectLayout.class_color(d)
-	_preview.show_voyager(d, cls_col)
-	_splash.texture = AbilityIcons.splash(d)
+	_worn = AccountProgress.worn_skin(d)
+	_look = _worn
+	_show_look()
+	_show_own()
+	if _tab == "Skins":
+		_fill_skins()
 	_name.text = d.display_name.to_upper()
 	var sub := PackedStringArray()
 	if d.title != "":
@@ -787,7 +943,16 @@ func select(i: int) -> void:
 	sb.set_content_margin_all(0)
 	_detail_panel.add_theme_stylebox_override("panel", sb)
 	_draw_ability()
-	_grid_scroll.ensure_control_visible.call_deferred(_rows[i])
+	_scroll_to_pick()
+
+
+## Waits for the grid to settle first: its parts may just have changed.
+func _scroll_to_pick() -> void:
+	for f in 2:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	_grid_scroll.ensure_control_visible(_rows[_selected])
 
 
 func _style_row(r: int, on: bool) -> void:
@@ -877,6 +1042,161 @@ func step_champion(step: int) -> void:
 	select(_shown[wrapi(at + step, 0, _shown.size())])
 
 
+# ------------------------------------------------------------ yours
+
+## Draws what the account has: the grid's parts, the locks, the Key button,
+## mastery and the looks.
+func _show_state() -> void:
+	var before := _part.duplicate()
+	for i in _champions.size():
+		_part[i] = PART_OF.get(AccountProgress.access(AccountProgress.voyager_id(_champions[i])), "Owned")
+	_own_row.visible = _part.any(func(part: String) -> bool: return part != "Owned")
+	for i in _rows.size():
+		var shut: bool = _part[i] == "Unowned"
+		var art: Control = _rows[i].get_node("Stack/Art")
+		art.get_child(0).self_modulate = Color(0.42, 0.45, 0.55) if shut else Color.WHITE
+		art.get_node("Lock").visible = shut
+	if before != _part:
+		# Tiles keep the name order inside each part.
+		for i in _rows.size():
+			_rows[i].get_parent().remove_child(_rows[i])
+			_grids[_part[i]].add_child(_rows[i])
+	_apply_filter()
+	# The model follows a change of what is worn, but not while another look is
+	# being tried on.
+	var worn := AccountProgress.worn_skin(champion())
+	if worn != _worn:
+		if _look == _worn:
+			_look = worn
+			_show_look()
+		_worn = worn
+	_show_own()
+	if _tab == "Skins":
+		_fill_skins()
+
+
+func _show_own() -> void:
+	var state := AccountProgress.current()
+	var d := champion()
+	_own.visible = d != null and not state.is_empty()
+	if not _own.visible:
+		return
+	var id := AccountProgress.voyager_id(d)
+	var access := AccountProgress.access(id)
+	_free_children(_own_tag)
+	if access == "locked":
+		_own_tag.add_child(_lock_mark())
+	var words: String = {"rotation": "Free This Week", "new": "New · Free For Now", "locked": "Unowned"}.get(access, "Owned")
+	_own_tag.add_child(_tag(words, {"locked": DarkRelay.WARN, "owned": DarkRelay.GOOD}.get(access, DarkRelay.UI_LINE)))
+	_own_tag.visible = _own_row.visible
+	var keys := int(state.keys)
+	_open.visible = access != "owned"
+	_open.disabled = keys < 1 or _busy
+	_open.text = "Open With 1 Key" if _part[_selected] == "Unowned" else "Keep With 1 Key"
+	if keys < 1:
+		_open.text = "No Voyager Keys"
+	elif _asked:
+		_open.text = "Spend 1 Key On %s?" % d.display_name
+	_open.tooltip_text = "You get a Voyager Key each time your account levels up. A Key opens one Voyager for good."
+	_mastery.text = ProfileScreen.mastery_text(state, id)
+	_mastery.visible = _mastery.text != ""
+	_mastery_bar.visible = _mastery.visible
+	if _mastery.visible:
+		var rank := ProfileScreen.mastery_rank(state, id)
+		var ranks: Array = state.mastery.ranks
+		_mastery_bar.ratio = 1.0 if rank >= ranks.size() else clampf(float(state.mastery.xp.get(id, 0)) / float(ranks[rank]), 0.0, 1.0)
+
+
+## The first press asks, the second spends the Key.
+func _on_open() -> void:
+	if not _asked:
+		_asked = true
+		_show_own()
+		return
+	_asked = false
+	var d := champion()
+	if await _run(AccountProgress.unlock.bind(self, AccountProgress.voyager_id(d))):
+		_say("%s is yours to play." % d.display_name)
+
+
+## Puts a look on the model without wearing it yet.
+func look_at_skin(skin: String) -> void:
+	_look = skin
+	_asked_look = false
+	_show_look()
+	_fill_skins()
+
+
+## Shows Voyager `d` in `skin` on its Skins tab (from the Collection's Skins tab).
+func open_skin(d: ChampionData, skin: String) -> void:
+	clear_filters()
+	select(_champions.find(d))
+	show_tab("Skins")
+	look_at_skin(skin)
+
+
+func _show_look() -> void:
+	var d := champion()
+	_preview.show_voyager(d, VoyagerSelectLayout.class_color(d), _look)
+	_splash.texture = AbilityIcons.splash(d, _look)
+
+
+func _fill_skins() -> void:
+	var state := AccountProgress.current()
+	var d := champion()
+	_free_children(_skin_cards)
+	if d == null:
+		return
+	var signed_in := state.get("skins") is Dictionary
+	var id := AccountProgress.voyager_id(d)
+	for look: String in [""] + (AccountProgress.skins_of(state, id) if signed_in else Array(VoyagerSkins.of(id))):
+		var card := SkinCard.make(d, look, 220.0, false)
+		card.show_art(AbilityIcons.splash(d, look))
+		card.show_picked(look == _look)
+		card.show_state(state)
+		card.picked.connect(look_at_skin.bind(look))
+		_skin_cards.add_child(card)
+	_skin_line.text = "How %s has always looked." % d.display_name if _look == "" else VoyagerSkins.line(_look)
+	_skin_action.visible = signed_in
+	_skin_hint.text = "Skins change how a Voyager looks, never how strong they are."
+	if not signed_in:
+		_skin_hint.text += " Sign in with Discord in the launcher to earn and wear them."
+		return
+	var now := SkinCard.status(state, d, _look)
+	_skin_action.disabled = _busy
+	match now.kind:
+		"worn":
+			_skin_action.text = "Wearing"
+			_skin_action.disabled = true
+		"owned":
+			_skin_action.text = "Wear"
+		"season":
+			_skin_action.text = now.text
+			_skin_action.disabled = true
+			_skin_hint.text = "Only the season gives this skin. " + _skin_hint.text
+		_:
+			var cost := int(state.skins.credits)
+			_skin_action.text = "Spend %d Credits?" % cost if _asked_look else "Open With %d Credits" % cost
+			_skin_action.disabled = _busy or int(state.credits) < cost
+			_skin_hint.text = "Yours for free at Mastery %d with %s. " % [state.mastery.skin_rank, d.display_name] + _skin_hint.text
+
+
+## Wears the look on the model, or opens it with Credits (second press).
+func _on_skin_action() -> void:
+	var d := champion()
+	var skin := _look
+	if SkinCard.status(AccountProgress.current(), d, skin).kind == "owned":
+		await _run(AccountProgress.wear_skin.bind(self, AccountProgress.voyager_id(d), skin))
+		return
+	if not _asked_look:
+		_asked_look = true
+		_fill_skins()
+		return
+	_asked_look = false
+	if await _run(AccountProgress.buy_skin.bind(self, skin)):
+		_say("%s is yours to wear." % VoyagerSkins.skin_name(skin))
+
+
 # ------------------------------------------------------------ abilities
 
 ## The passive (when the Voyager has one) then the abilities in key order.
@@ -905,12 +1225,6 @@ func shown_entry():
 func _show_slot(i: int) -> void:
 	_slot = i
 	_draw_ability()
-
-
-func _free_children(box: Node) -> void:
-	for c in box.get_children():
-		box.remove_child(c)
-		c.queue_free()
 
 
 func _draw_ability() -> void:
@@ -1282,11 +1596,6 @@ func _key_of(e) -> String:
 
 # ------------------------------------------------------------ input
 
-## Closes the screen (the main menu shows its buttons again).
-func close() -> void:
-	closed.emit()
-
-
 func _on_row_input(event: InputEvent, i: int) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_search.release_focus()
@@ -1331,10 +1640,6 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
-		return
-	if event.is_action_pressed("main_menu"):
-		close()
-		get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey and event.pressed):
 		return

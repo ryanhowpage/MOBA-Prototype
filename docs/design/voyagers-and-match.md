@@ -194,9 +194,9 @@ Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyag
 
 ## Finding a Voyager
 
-Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
+Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. **Filters** shows the class, range, damage and faction buttons (open from the start in tall windows). Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
 
-Select a portrait to see the model and base stats. **Splash Art** hides the model. In **Abilities**, click an icon or press Left or Right to compare costs, scaling, rank values and related talents. **Talents** pairs the choices at each level. **Bonds** shows partners and effects. The Lore tab is hidden until the stories are complete.
+Select a portrait to see the model and base stats. **Splash Art** hides the model. In **Abilities**, click an icon or press Left or Right to compare costs, scaling, rank values and related talents. **Talents** pairs the choices at each level. **Bonds** shows partners and effects. **Skins** puts any look on the model, and wears it or opens it with Credits. While some Voyagers are locked, the portraits are sorted into Owned, Free and Unowned, and a Voyager who isn't yours has a button that opens them with a Key. The Lore tab is hidden until the stories are complete.
 
 ## Voyager skins
 

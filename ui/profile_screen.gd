@@ -1,30 +1,18 @@
 class_name ProfileScreen
-extends Control
-## The player's profile, opened from the main menu: account level, Voyager
-## Keys and badges on the left, and every Voyager with whether it is theirs,
-## free this week or still locked on the right. A Key opens a locked one from
-## here. DEV also has a switch to play as a new player would. Shows what the
-## account service answers (AccountProgress); nothing is decided here.
+extends AccountPage
+## The player's profile, opened from the main menu's account chip or the
+## Collection: account level, Voyager Keys and badges on the left, missions and
+## the season on the right. DEV also has a switch to play as a new player
+## would. Voyagers, skins and styles are in the Collection
+## (ui/collection_screen.gd). Shows what the account service answers
+## (AccountProgress); nothing is decided here.
 
 signal closed
 
-const CARD = preload("res://ui/voyager_select_card.gd")
-const CARD_SIZE := Vector2(136, 0)
-const CARD_PORTRAIT := 44
-const FILTERS := ["All", "Playable", "Locked"]
-const TAGS := {"rotation": "Free Now", "new": "New · Free", "locked": "Locked"}
 const PART_NAMES := {"time": "Match time", "win": "Win", "first_win": "First win of the day", "bots_only": "Bots-only match", "missions": "Missions"}
-const PAGES := ["Voyagers", "Missions", "Season", "Style"]
+const PAGES := ["Missions", "Season"]
 ## Season tiers on one page.
 const TIERS_SHOWN := 10
-
-var _champions: Array = []
-var _cards: Array = []
-var _filter := 0
-var _selected := -1
-## True after the first press on the Key button: the next one spends it.
-var _asked := false
-var _busy := false
 
 var _margin: MarginContainer
 var _badge := BadgeIcon.make("", 96)
@@ -41,45 +29,24 @@ var _last: Label
 var _badges: HFlowContainer
 var _dev_box: VBoxContainer
 var _as_new: CheckButton
-var _count: Label
 var _pages: Array[Control] = []
 var _missions: HBoxContainer
-var _mastery: Label
 var _season: VBoxContainer
 ## Which ten tiers show, or -1 until the player's own are known.
 var _tier_page := -1
 ## Which season chapter shows, or -1 until the newest open one is known.
 var _chapter := -1
-## What the season and style pages were built from, so a click elsewhere
-## doesn't build their pictures again.
+## What the season page was built from, so a click elsewhere doesn't build its
+## pictures again.
 var _season_key := ""
-var _styles_key := ""
-var _styles: VBoxContainer
 var _banner: TextureRect
 var _title_line: Label
 var _page_tabs: Array[Button] = []
-## The look on the turning model, which can be one the player doesn't have.
-var _skin := ""
-var _asked_skin := false
-var _side: VBoxContainer
-var _preview: ChampionPreview
-var _skin_name: Label
-var _skin_line: Label
-var _looks: HFlowContainer
-var _skin_action: Button
-var _skin_hint: Label
-var _grid: HFlowContainer
-var _filter_buttons: Array[Button] = []
-var _pick_text: Label
-var _open: Button
-var _status: Label
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_champions = ChampionSelect.find_champions()
-	_champions.sort_custom(func(a: ChampionData, b: ChampionData) -> bool: return a.display_name.naturalnocasecmp_to(b.display_name) < 0)
 	_build()
 	resized.connect(_fit)
 	_fit()
@@ -89,16 +56,16 @@ func _ready() -> void:
 
 func _load() -> void:
 	if not AccountSession.signed_in():
-		_status.text = "Sign in with Discord in the launcher to earn levels and Voyager Keys."
+		_say("Sign in with Discord in the launcher to earn levels and Voyager Keys.")
 		_show_state()
 		return
 	if AccountProgress.current().is_empty():
-		_status.text = "Loading your profile…"
+		_say("Loading your profile…")
 		_show_state()
 	var ok := await AccountProgress.refresh(self)
 	if not is_inside_tree():
 		return
-	_status.text = "" if ok else "The account service didn't answer. Try again in a moment."
+	_say("" if ok else "The account service didn't answer. Try again in a moment.")
 	_show_state()
 
 
@@ -137,29 +104,6 @@ func _fit() -> void:
 	var fit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.01, 1.0)
 	_margin.scale = Vector2.ONE * fit
 	_margin.size = size / fit
-
-
-func _panel() -> PanelContainer:
-	var p := PanelContainer.new()
-	var style := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.35), 1, DarkRelay.R_PANEL)
-	style.set_content_margin_all(DarkRelay.SP_4)
-	p.add_theme_stylebox_override("panel", style)
-	return p
-
-
-func _button(text: String, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size.y = DarkRelay.H_MD
-	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
-	b.pressed.connect(action)
-	return b
-
-
-func _wrapped(font_size: int, color: Color) -> Label:
-	var l := DarkRelay.label("", font_size, color)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return l
 
 
 func _build_account() -> Control:
@@ -272,7 +216,10 @@ func _build_pages() -> Control:
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 		tabs.add_child(b)
 		_page_tabs.append(b)
-	_pages = [_build_voyagers(), _build_missions(), _build_season(), _build_style()]
+	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
+	_status.hide()
+	col.add_child(_status)
+	_pages = [_build_missions(), _build_season()]
 	for page in _pages:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		col.add_child(page)
@@ -296,115 +243,7 @@ func _build_missions() -> Control:
 	return scroll
 
 
-func _build_voyagers() -> Control:
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", DarkRelay.SP_3)
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", DarkRelay.SP_2)
-	col.add_child(header)
-	_count = DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.TEXT_2)
-	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_count)
-	var group := ButtonGroup.new()
-	for i in FILTERS.size():
-		var b := _button(FILTERS[i], _set_filter.bind(i))
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = i == 0
-		header.add_child(b)
-		_filter_buttons.append(b)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var middle := HBoxContainer.new()
-	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle.add_theme_constant_override("separation", DarkRelay.SP_4)
-	middle.add_child(scroll)
-	middle.add_child(_build_looks())
-	col.add_child(middle)
-	_grid = HFlowContainer.new()
-	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", 6)
-	_grid.add_theme_constant_override("v_separation", 6)
-	scroll.add_child(_grid)
-	for i in _champions.size():
-		var card: PanelContainer = CARD.build(_champions[i], CARD_SIZE, CARD_PORTRAIT, false)
-		card.gui_input.connect(_on_card_input.bind(i))
-		_grid.add_child(card)
-		_cards.append(card)
-
-	var foot := HBoxContainer.new()
-	foot.custom_minimum_size.y = DarkRelay.H_LG
-	foot.add_theme_constant_override("separation", DarkRelay.SP_3)
-	col.add_child(foot)
-	var words := VBoxContainer.new()
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.add_theme_constant_override("separation", 0)
-	foot.add_child(words)
-	_pick_text = _wrapped(DarkRelay.FS_BODY, DarkRelay.SIGNAL)
-	words.add_child(_pick_text)
-	_mastery = DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.CRIT_SPELL)
-	words.add_child(_mastery)
-	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
-	words.add_child(_status)
-	_open = _button("", _on_open)
-	_open.name = "OpenVoyager"
-	_open.custom_minimum_size = Vector2(230, DarkRelay.H_LG)
-	DarkRelay.make_primary(_open)
-	_open.hide()
-	foot.add_child(_open)
-	return col
-
-
 # -------------------------------------------------------------- state
-
-func _set_filter(i: int) -> void:
-	_filter = i
-	_show_state()
-
-
-func _on_card_input(event: InputEvent, i: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		select(i)
-
-
-func select(i: int) -> void:
-	_selected = i
-	_asked = false
-	_status.text = ""
-	_look_at(AccountProgress.worn_skin(_champions[i]))
-
-
-func _on_open() -> void:
-	if not _asked:
-		_asked = true
-		_show_state()
-		return
-	_asked = false
-	var d: ChampionData = _champions[_selected]
-	if await _run(AccountProgress.unlock.bind(self, AccountProgress.voyager_id(d))):
-		_status.text = "%s is yours to play." % d.display_name
-		_show_state()
-
-
-## Runs one AccountProgress call and shows how it went. True when it worked.
-func _run(action: Callable) -> bool:
-	if _busy:
-		return false
-	_busy = true
-	_status.text = ""
-	_show_state()
-	var why: String = await action.call()
-	if not is_inside_tree():
-		return false
-	_busy = false
-	_status.text = why
-	_show_state()
-	return why == ""
-
 
 func _show_state() -> void:
 	var state := AccountProgress.current()
@@ -431,14 +270,11 @@ func _show_state() -> void:
 	_last.text = last_match_text(AccountProgress.last_match())
 	_last.visible = _last.text != "" and not hidden
 	_show_badges(state)
-	_status.visible = _status.text != ""
 	_dev_box.visible = BuildChannel.is_dev() and not state.is_empty()
 	_as_new.set_pressed_no_signal(state.get("as_new", false))
 	_as_new.disabled = _busy
-	_show_voyagers(state)
 	_show_missions(state)
 	_show_season(state)
-	_show_styles(state)
 
 
 static func last_match_text(last: Dictionary) -> String:
@@ -485,148 +321,6 @@ func _badge_choice(id: String, title: String, on: bool) -> Button:
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
 		b.add_child(icon)
 	return b
-
-
-func _show_voyagers(state: Dictionary) -> void:
-	var locked := 0
-	for i in _champions.size():
-		var access := AccountProgress.access(AccountProgress.voyager_id(_champions[i]))
-		var shut := access == "locked"
-		locked += int(shut)
-		var card: PanelContainer = _cards[i]
-		card.visible = _filter == 0 or shut == (_filter == 2)
-		card.modulate = Color(0.55, 0.59, 0.7) if shut and i != _selected else Color.WHITE
-		card.add_theme_stylebox_override("panel", CARD.style(i == _selected))
-		CARD.set_tag(card, TAGS.get(access, _champions[i].champion_class))
-	if state.is_empty():
-		_count.text = ""
-	elif locked == 0:
-		_count.text = "All %d are open to you" % _champions.size()
-	else:
-		_count.text = "%d of %d are open to you" % [_champions.size() - locked, _champions.size()]
-	_show_pick(state)
-
-
-func _show_pick(state: Dictionary) -> void:
-	_open.hide()
-	_mastery.text = mastery_text(state, AccountProgress.voyager_id(_champions[_selected])) if _selected >= 0 else ""
-	_mastery.visible = _mastery.text != ""
-	_show_looks(state)
-	if _selected < 0:
-		_pick_text.text = "" if state.is_empty() else ("Pick a locked Voyager to open it with a Key. New free Voyagers every week." if state.unlocks and not state.everything else "Every Voyager is open to you, new ones included." if state.everything else "Every Voyager is open to everyone right now.")
-		return
-	var d: ChampionData = _champions[_selected]
-	var access := AccountProgress.access(AccountProgress.voyager_id(d))
-	match access:
-		"rotation":
-			_pick_text.text = "%s is free to play this week. Open them with a Key to keep them." % d.display_name
-		"new":
-			_pick_text.text = "%s is new, so everyone can play them for now." % d.display_name
-		"locked":
-			_pick_text.text = "%s, %s. Locked." % [d.display_name, d.champion_class]
-		_:
-			_pick_text.text = "%s, %s. Yours to play." % [d.display_name, d.champion_class]
-	if access == "owned" or state.is_empty():
-		return
-	var keys := int(state.keys)
-	_open.show()
-	_open.disabled = keys < 1 or _busy
-	if keys < 1:
-		_open.text = "No Voyager Keys"
-	elif _asked:
-		_open.text = "Spend 1 Key On %s?" % d.display_name
-	else:
-		_open.text = "Open With 1 Key"
-	_open.tooltip_text = "You get a Voyager Key each time your account levels up."
-
-
-## The selected Voyager as a turning model, with a button for each look.
-func _build_looks() -> Control:
-	_side = VBoxContainer.new()
-	_side.custom_minimum_size.x = 250
-	_side.add_theme_constant_override("separation", DarkRelay.SP_2)
-	_side.hide()
-	_preview = ChampionPreview.new()
-	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_side.add_child(_preview)
-	_skin_name = DarkRelay.title_label("", DarkRelay.FS_TITLE)
-	_side.add_child(_skin_name)
-	_skin_line = _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-	_side.add_child(_skin_line)
-	_looks = HFlowContainer.new()
-	_looks.add_theme_constant_override("h_separation", DarkRelay.SP_2)
-	_looks.add_theme_constant_override("v_separation", DarkRelay.SP_2)
-	_side.add_child(_looks)
-	_skin_action = _button("", _on_skin_action)
-	_skin_action.name = "SkinAction"
-	_side.add_child(_skin_action)
-	_skin_hint = _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_3)
-	_side.add_child(_skin_hint)
-	return _side
-
-
-## Puts a look on the model without wearing it yet.
-func _look_at(skin: String) -> void:
-	_skin = skin
-	_asked_skin = false
-	_show_state()
-
-
-func _show_looks(state: Dictionary) -> void:
-	_side.visible = _selected >= 0
-	if _selected < 0:
-		return
-	var d: ChampionData = _champions[_selected]
-	var signed_in := state.get("skins") is Dictionary
-	var ids: Array = AccountProgress.skins_of(state, AccountProgress.voyager_id(d)) if signed_in else Array(VoyagerSkins.of(AccountProgress.voyager_id(d)))
-	if _skin not in ids:
-		_skin = ""
-	_preview.show_champion(d, _skin)
-	_skin_name.text = "Default Look" if _skin == "" else VoyagerSkins.skin_name(_skin)
-	_skin_line.text = VoyagerSkins.line(_skin)
-	for c in _looks.get_children():
-		_looks.remove_child(c)
-		c.queue_free()
-	for id: String in [""] + ids:
-		var b := _button("Default" if id == "" else VoyagerSkins.skin_name(id), _look_at.bind(id))
-		b.toggle_mode = true
-		b.set_pressed_no_signal(id == _skin)
-		_looks.add_child(b)
-	_skin_action.visible = signed_in
-	_skin_hint.text = "" if signed_in else "Sign in with Discord in the launcher to wear skins."
-	if not signed_in:
-		return
-	var worn := AccountProgress.worn_skin(d) == _skin
-	if _skin == "" or _skin in state.skins.owned:
-		_skin_action.text = "Wearing" if worn else "Wear"
-		_skin_action.disabled = worn or _busy
-		return
-	if _skin in state.skins.get("season_only", []):
-		var tier: int = _season_tiers(state).get("skin/" + _skin, 0)
-		_skin_action.text = "Season Tier %d" % tier if tier > 0 else "Season Skin"
-		_skin_action.disabled = true
-		_skin_hint.text = "Only the season pass gives this skin."
-		return
-	var cost := int(state.skins.credits)
-	_skin_action.text = "Spend %d Credits?" % cost if _asked_skin else "Open With %d Credits" % cost
-	_skin_action.disabled = _busy or int(state.credits) < cost
-	_skin_hint.text = "Yours for free at Mastery %d with %s." % [state.mastery.skin_rank, d.display_name]
-
-
-## Wears the look on the model, or opens it with Credits (second press).
-func _on_skin_action() -> void:
-	var d: ChampionData = _champions[_selected]
-	var skin := _skin
-	if skin == "" or skin in AccountProgress.current().skins.owned:
-		await _run(AccountProgress.wear_skin.bind(self, AccountProgress.voyager_id(d), skin))
-		return
-	if not _asked_skin:
-		_asked_skin = true
-		_show_state()
-		return
-	_asked_skin = false
-	if await _run(AccountProgress.buy_skin.bind(self, skin)):
-		_status.text = "%s is yours to wear." % VoyagerSkins.skin_name(skin)
 
 
 ## "Mastery 2 of 5 · 1,900 / 4,000 XP". Mastery grows with the XP earned
@@ -798,7 +492,7 @@ static func time_left(seconds: float) -> String:
 	return "%d minute%s" % [minutes, "" if minutes == 1 else "s"]
 
 
-# ------------------------------------------------------- season and style
+# ----------------------------------------------------------------- season
 
 func _build_season() -> Control:
 	_season = VBoxContainer.new()
@@ -806,29 +500,13 @@ func _build_season() -> Control:
 	return _season
 
 
-func _build_style() -> Control:
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_styles = VBoxContainer.new()
-	_styles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_styles.add_theme_constant_override("separation", DarkRelay.SP_3)
-	scroll.add_child(_styles)
-	return scroll
-
-
-func _banner_art(height: float) -> TextureRect:
+static func _banner_art(height: float) -> TextureRect:
 	var art := TextureRect.new()
 	art.custom_minimum_size.y = height
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return art
-
-
-static func _clear(box: Control) -> void:
-	for c in box.get_children():
-		box.remove_child(c)
-		c.queue_free()
 
 
 ## The pass: how far along it is, then every reward with its tier.
@@ -840,7 +518,7 @@ func _show_season(state: Dictionary) -> void:
 	if key == _season_key:
 		return
 	_season_key = key
-	_clear(_season)
+	_free_children(_season)
 	if not season is Dictionary:
 		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else "Sign in with Discord in the launcher to join the season.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
@@ -918,7 +596,7 @@ func _reward_card(reward: Dictionary, won: bool) -> Control:
 	at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(at)
 	if won:
-		head.add_child(DarkRelay.label("Yours", DarkRelay.FS_SMALL, DarkRelay.GOOD))
+		head.add_child(DarkRelay.label("Owned", DarkRelay.FS_SMALL, DarkRelay.GOOD))
 	col.add_child(head)
 	var id: String = reward.get("id", "")
 	var known := _in_this_build(reward)
@@ -961,91 +639,3 @@ static func _reward_art(kind: String, id: String) -> Texture2D:
 		"skin":
 			return AbilityIcons.splash(_skin_owner(id), id)
 	return Cosmetics.banner(id)
-
-
-## Titles, banners, ward looks and map looks to wear. What the player doesn't have yet
-## says which season tier gives it.
-func _show_styles(state: Dictionary) -> void:
-	var styles = state.get("styles")
-	var key := str([styles, _busy, state.is_empty()])
-	if key == _styles_key:
-		return
-	_styles_key = key
-	_clear(_styles)
-	if not styles is Dictionary:
-		_styles.add_child(DarkRelay.label("Sign in with Discord in the launcher to wear titles, banners, ward looks and map looks.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
-		return
-	var tiers := _season_tiers(state)
-	if state.get("season") is Dictionary:
-		var chapters: Array = state.season.get("chapters", [])
-		for i in chapters.size():
-			tiers["%s/%s" % [chapters[i].reward.kind, chapters[i].reward.get("id", "")]] = -i - 1
-	for kind: String in Cosmetics.KINDS:
-		var mine: Dictionary = styles[kind]
-		var known: Array = mine.all.filter(func(id: String) -> bool: return Cosmetics.item_name(kind, id) != "")
-		var head := HBoxContainer.new()
-		head.add_theme_constant_override("separation", DarkRelay.SP_2)
-		head.add_child(DarkRelay.title_label({"title": "Titles", "banner": "Banners", "ward": "Ward Looks", "map": "Map Looks"}[kind], DarkRelay.FS_SUB))
-		head.add_child(DarkRelay.label("%d of %d" % [known.filter(func(id: String) -> bool: return id in mine.owned).size(), known.size()], DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
-		_styles.add_child(head)
-		var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-		about.text = {"title": "Under your name in the lobby and on the loading screen.", "banner": "Behind your name on the loading screen and here in your Profile.",
-			"ward": "How the wards you place look. Their lens and ring keep your team's color.",
-			"map": "The light on every map, on your screen only. Nobody else sees it."}[kind]
-		_styles.add_child(about)
-		var row := HFlowContainer.new()
-		row.add_theme_constant_override("h_separation", DarkRelay.SP_2)
-		row.add_theme_constant_override("v_separation", DarkRelay.SP_2)
-		_styles.add_child(row)
-		row.add_child(_style_choice(kind, "", mine.worn == "", true, 0))
-		for id: String in known:
-			row.add_child(_style_choice(kind, id, mine.worn == id, id in mine.owned, tiers.get("%s/%s" % [kind, id], 0)))
-		if kind == "title":
-			row.add_child(_voyager_titles(mine))
-
-
-## The titles mastery gives ("Rivet Ace"), in a list of their own because
-## there can be two for each Voyager.
-func _voyager_titles(mine: Dictionary) -> OptionButton:
-	var ids: Array = mine.owned.filter(func(id: String) -> bool: return ":" in id and Cosmetics.item_name("title", id) != "")
-	var drop := OptionButton.new()
-	drop.name = "VoyagerTitles"
-	drop.custom_minimum_size = Vector2(210, DarkRelay.H_MD)
-	drop.fit_to_longest_item = false
-	drop.tooltip_text = "Titles with a Voyager's name in them. Mastery 4 and 5 give one each."
-	drop.add_item("Voyager Titles")
-	for id: String in ids:
-		drop.add_item(Cosmetics.item_name("title", id))
-	drop.set_item_disabled(0, true)
-	drop.select(ids.find(mine.worn) + 1)
-	drop.disabled = _busy or ids.is_empty()
-	drop.item_selected.connect(func(i: int) -> void: _run(AccountProgress.wear_style.bind(self, "title", ids[i - 1])))
-	return drop
-
-
-func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int) -> Button:
-	var title: String = Cosmetics.item_name(kind, id) if id != "" else {"ward": "Default Ward", "map": "Default Light"}.get(kind, "None")
-	var b := _button("", func() -> void: _run(AccountProgress.wear_style.bind(self, kind, id)))
-	b.toggle_mode = true
-	b.set_pressed_no_signal(worn)
-	b.disabled = _busy or not owned
-	if not owned:
-		b.tooltip_text = "Season Tier %d" % tier if tier > 0 else "Season Chapter %d" % -tier if tier < 0 else "Not Yours Yet"
-		b.modulate = Color(0.72, 0.75, 0.84)
-	if kind == "title":
-		b.text = title
-		return b
-	var art: Control = GearView.make(id) if kind == "ward" else _banner_art(0)
-	if kind != "ward":
-		art.texture = _reward_art(kind, id) if kind == "map" or id != "" else null
-	b.custom_minimum_size = Vector2(130, 130) if kind == "ward" else Vector2(190, 86)
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-	art.offset_bottom = -26
-	b.add_child(art)
-	var caption := DarkRelay.label(title, DarkRelay.FS_SMALL, DarkRelay.SIGNAL)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	caption.offset_top = -24
-	caption.offset_bottom = -4
-	b.add_child(caption)
-	return b

@@ -45,10 +45,10 @@ func _run() -> void:
 		DisplayServer.window_set_size(size)
 		await _wait(0.6)
 		var tag := "%dx%d" % [size.x, size.y]
-		menu.close_champions()
+		menu.close_collection()
 		await _shot("browser_%s_menu.png" % tag)
-		menu.open_champions()
-		var br: ChampionBrowser = menu.get_node("ChampionBrowser")
+		menu.open_collection()
+		var br: ChampionBrowser = menu._collection.page(CollectionScreen.VOYAGERS)
 		var picks := [["Beepis", 1], ["Ballast", 0], ["Corona", 5], ["Null", 2]]
 		for p in picks:
 			for i in br.champions().size():

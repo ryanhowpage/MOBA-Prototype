@@ -1,6 +1,7 @@
 extends Node
 ## Pictures of the account screens from a made-up account, no service needed:
-## the main menu's chip, the Profile screen, a locked Voyager in Voyager
+## the main menu's chip, the Profile screen (the Collection has its own,
+## collection_screenshot), a locked Voyager in Voyager
 ## select, the loading cards, the scoreboard row and the post-game XP strip.
 ## Needs a display, not --headless:
 ##   godot --path . --resolution 1600x900 res://tests/voyager_unlock_screenshot.tscn -- /tmp/shots
@@ -115,39 +116,22 @@ func _run() -> void:
 	await _shot("menu_creator")
 	_check(not menu._chip._level.text.contains("Level"), "menu: the Creator's chip shows no level")
 	sign_in()
-	menu._show_list(menu._collection_box)
-	await _shot("menu_collection")
-	_check(bounds.encloses(menu._collection_box.get_child(-1).get_global_rect()), "menu: Collection fits the window")
 	menu.queue_free()
 	await get_tree().process_frame
 
 	var profile := TestProfile.new()
 	add_child(profile)
 	await _shot("profile")
-	profile.select(profile._champions.find_custom(func(c) -> bool: return AccountProgress.voyager_id(c) == "epoch"))
-	await _shot("profile_locked")
-	profile._look_at(VoyagerSkins.of("epoch")[0])
-	await _shot("profile_skin")
-	_check(profile._open.visible and not profile._open.disabled and bounds.encloses(profile._open.get_global_rect()), "profile: a locked Voyager shows the Key button")
-	profile._on_open()
-	_check(profile._asked and profile._open.text == "Spend 1 Key On Epoch?", "profile: the first press asks before it spends")
 	profile.show_page(1)
-	await _shot("profile_missions")
-	profile.show_page(2)
 	await _shot("profile_season")
 	for part in [0, 2, 3]:
 		profile._tier_page = part
 		profile._show_state()
 		await _shot("profile_season_%d" % (part + 1))
 	profile._chapter = 4
-	profile.show_page(1)
+	profile.show_page(0)
 	profile._show_state()
 	await _shot("profile_chapter_shut")
-	profile.show_page(3)
-	await _shot("profile_style")
-	(profile._pages[3] as ScrollContainer).scroll_vertical = 2000
-	await _shot("profile_style_2")
-	profile.show_page(0)
 	profile._dev_box.show()
 	await _shot("profile_dev")
 	_check(bounds.encloses(profile._dev_box.get_global_rect()), "profile: the DEV switch fits with every badge")

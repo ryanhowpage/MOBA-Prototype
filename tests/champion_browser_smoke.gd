@@ -1,13 +1,13 @@
 extends Node
-## Headless test for the main menu's Champions screen (ui/champion_browser.gd):
+## Headless test for the Collection's Voyagers tab (ui/champion_browser.gd):
 ##   godot --headless --path . res://tests/champion_browser_smoke.tscn
-## Opens menu.tscn, checks the Champions button sits after Single player and
-## Multiplayer, opens the browser and checks it lists every champion, shows
+## Opens menu.tscn, opens the Collection, checks its tabs and that the browser it lists every champion, shows
 ## each one's name, class, lore, backstory, story role, stats, model and talents, steps through the passive
 ## and Q / W / E / R with the keys and Shift + wheel, filters by class, fits
 ## inside 1280x720 and 1920x1080, and closes with Esc back to the menu.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Account := preload("res://tests/voyager_unlock_screenshot.gd")
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080)]
 
 var _failures := 0
@@ -94,13 +94,11 @@ func _run() -> void:
 		_finish()
 		return
 	menu._collection_button.pressed.emit()
-	var buttons: Array = menu._collection_box.get_children()
-	_check(menu._collection_box.visible and buttons.map(func(b): return b.text) == ["Voyagers", "Items And Builds", "Draft Tool", "Profile", "Back"],
-		"Collection opens the Voyager and item browsers, the Draft Tool and the Profile")
-	buttons[0].pressed.emit()
 	await _wait(0.2)
-	var br: ChampionBrowser = menu.get_node_or_null("ChampionBrowser")
-	_check(br != null and br.is_visible_in_tree(), "Voyagers opens the Voyager browser")
+	var screen: CollectionScreen = menu._collection
+	_check(screen != null and screen._tab_buttons.map(func(b): return b.text) == ["Voyagers", "Skins", "Styles", "Items And Builds", "Draft Tool"], "Collection opens one screen with a tab for each part")
+	var br: ChampionBrowser = screen.page(CollectionScreen.VOYAGERS)
+	_check(br != null and br.is_visible_in_tree(), "it opens on the Voyager browser")
 	if br == null:
 		_finish()
 		return
@@ -315,7 +313,7 @@ func _run() -> void:
 	if not druid.is_empty():
 		var brood_shift = druid[0].abilities[0]
 		_check(ChampionBrowser.rank_rows(AbilityText.effect(brood_shift), AbilityText.cost_text(brood_shift)).size() > 0, "%s gets a rank table" % brood_shift.display_name)
-	_check(not br._tab_buttons.has("Lore") and br._tab_buttons.size() == 3, "no Lore tab until the lore is fleshed out")
+	_check(not br._tab_buttons.has("Lore") and br._tab_buttons.size() == 4, "no Lore tab until the lore is fleshed out")
 	for t in ChampionBrowser.TABS:
 		br._tab_buttons[t].pressed.emit()
 		await get_tree().process_frame
@@ -324,14 +322,15 @@ func _run() -> void:
 	_check(br.current_tab() == "Abilities", "stepping abilities goes back to the Abilities tab")
 
 	# Fits the window.
+	var back: Button = screen.find_child("BackButton", true, false)
 	for size in SIZES:
 		await _set_window(size)
 		var win := Rect2(Vector2.ZERO, Vector2(size))
 		var tag := "%dx%d" % [size.x, size.y]
 		_check(get_viewport().get_visible_rect().size == Vector2(size), "%s: the window is that size" % tag)
-		_check(br.get_global_rect().is_equal_approx(win), "%s: the browser fills the window (%s)" % [tag, br.get_global_rect()])
+		_check(screen.get_global_rect().is_equal_approx(win), "%s: the Collection fills the window (%s)" % [tag, screen.get_global_rect()])
 		_check(br._detail_panel.get_global_rect().end.x > size.x - 30.0 and br._detail_panel.get_global_rect().end.y > size.y - 30.0, "%s: the detail panel reaches the bottom right corner" % tag)
-		var parts := {"Back": br._back, "search": br._search, "grid": br._grid_scroll, "Clear Filters": br._clear, "detail panel": br._detail_panel,
+		var parts := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "grid": br._grid_scroll, "Clear Filters": br._clear, "detail panel": br._detail_panel,
 			"model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll}
 		var outside := []
 		for k in parts:
@@ -350,9 +349,114 @@ func _run() -> void:
 	# Esc closes.
 	await _key(KEY_ESCAPE)
 	await get_tree().process_frame
-	_check(not br.visible and menu._menu_center.visible, "Esc closes the browser and shows the menu again")
-	menu.open_champions()
-	_check(br.visible, "it opens again")
-	br._back.pressed.emit()
-	_check(not br.visible and menu._menu_center.visible, "Back closes it too")
+	_check(not screen.visible and menu._menu_center.visible, "Esc closes the Collection and shows the menu again")
+	await _tabs(menu, screen, br)
+	await _yours(menu, screen, br)
+	menu.open_collection()
+	_check(br.is_visible_in_tree(), "it opens again")
+	back.pressed.emit()
+	_check(not screen.visible and menu._menu_center.visible, "Back closes it too")
 	_finish()
+
+
+## Every tab opens its page, Esc closes the Collection from each one, and the
+## Profile opened from here comes back to the same tab.
+func _tabs(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> void:
+	for i in CollectionScreen.TABS.size():
+		menu.open_collection()
+		screen._tab_buttons[i].pressed.emit()
+		await _wait(0.1)
+		var shown := screen._pages.values().filter(func(p: Control) -> bool: return p.visible)
+		_check(shown == [screen.page(i)] and screen._tab_buttons.filter(func(b: Button) -> bool: return b.button_pressed) == [screen._tab_buttons[i]], "the %s tab shows only its page" % CollectionScreen.TABS[i])
+		screen.find_child("ProfileButton", true, false).pressed.emit()
+		await get_tree().process_frame
+		_check(not screen.visible, "%s: the Profile covers the Collection" % CollectionScreen.TABS[i])
+		await _key(KEY_ESCAPE)
+		_check(screen.visible and screen.tab == i and not menu._art.visible, "%s: Esc in the Profile comes back to this tab" % CollectionScreen.TABS[i])
+		await _key(KEY_ESCAPE)
+		_check(not screen.visible and menu._menu_center.visible and menu._art.visible, "%s: Esc closes the Collection" % CollectionScreen.TABS[i])
+	_check(get_tree().get_node_count_in_group(SettingsSync.EDITORS) == 0, "a closed Collection leaves no page editing saved builds or plans")
+	# The Skins tab lists every skin, and picking one opens its Voyager in it.
+	menu.open_collection(CollectionScreen.SKINS)
+	var skins: SkinsPage = screen.page(CollectionScreen.SKINS)
+	_check(skins._cards.size() == VoyagerSkins.catalog().size(), "the Skins tab has every skin (%d)" % skins._cards.size())
+	var card: SkinCard = skins._cards[-1]
+	card.picked.emit()
+	await get_tree().process_frame
+	_check(br.is_visible_in_tree() and br.champion() == card.voyager and br.current_tab() == "Skins" and br._preview._skin == card.skin, "picking a skin shows its Voyager wearing it")
+	_check(not br._skin_action.visible and not br._own.visible and not br._own_row.visible, "signed out there is nothing to wear or open")
+	br.show_tab("Abilities")
+	screen.close()
+
+
+## Signed in with some Voyagers locked: the grid's parts, the Key button and
+## the skins, on a made-up account whose service never answers.
+func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> void:
+	var url := OS.get_environment("RELAY_ACCOUNTS_URL")
+	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:1")
+	Account.sign_in()
+	menu.open_collection()
+	await _wait(0.1)
+	var at := func(id: String) -> int: return br.champions().find_custom(func(d) -> bool: return AccountProgress.voyager_id(d) == id)
+	var access := br._shown.map(func(i: int) -> String: return ChampionBrowser.PART_OF[AccountProgress.access(AccountProgress.voyager_id(br.champions()[i]))])
+	var sorted := access.duplicate()
+	sorted.sort_custom(func(a: String, b: String) -> bool: return ChampionBrowser.PARTS.find(a) < ChampionBrowser.PARTS.find(b))
+	_check(access == sorted and access.count("Owned") == 10 and access.count("Free") == 9, "the grid lists yours, then free ones, then locked ones (%d, %d, %d)" % ChampionBrowser.PARTS.map(func(p: String) -> int: return access.count(p)))
+	_check(br._shown.all(func(i: int) -> bool: return br._rows[i].get_parent() == br._grids[br._part[i]]), "each tile sits under its heading")
+	_check(br._count.text == "19 Of 78 Open To You", "the count says how many you can play (%s)" % br._count.text)
+	br.select(br._shown[9])
+	await _key(KEY_DOWN)
+	_check(br.champion() == br.champions()[br._shown[10]] and br._part[br._selected] == "Free", "Down goes from your last Voyager to the first free one")
+	br.set_chip("own", "Unowned", true)
+	await get_tree().process_frame
+	_check(br._shown.size() == access.count("Unowned") and br._part[br._selected] == "Unowned" and br._rows[br._selected].get_node("Stack/Art/Lock").visible, "the Unowned chip shows only locked Voyagers")
+	br.clear_filters()
+	br.select(at.call("rivet"))
+	_check(not br._open.visible and br._look == "rivet_first_light" and br._preview._skin == "rivet_first_light", "a Voyager of yours has no Key button and wears its skin")
+	br.select(at.call("comet"))
+	_check(br._open.text == "Keep With 1 Key", "a free one can be kept with a Key")
+	br.select(at.call("epoch"))
+	_check(br._open.visible and br._open.text == "Open With 1 Key" and br._mastery.text.begins_with("Mastery 1 of 5"), "a locked one shows the Key button and your mastery")
+	br._open.pressed.emit()
+	_check(br._open.text == "Spend 1 Key On Epoch?", "the first press asks before it spends")
+	br.select(at.call("rivet"))
+	br.select(at.call("epoch"))
+	_check(br._open.text == "Open With 1 Key", "changing Voyager forgets the question")
+	# A look being tried on stays on the model when the account answers.
+	br.show_tab("Skins")
+	var look: String = VoyagerSkins.of("epoch")[0]
+	br.look_at_skin(look)
+	screen._show_state()
+	_check(br._look == look and br._preview._skin == look and br._skin_action.disabled and br._skin_action.text == "Open With 500 Credits", "a skin you can't pay for stays on the model, with its price")
+	AccountProgress.state.credits = 900.0
+	screen._show_state()
+	br._skin_action.pressed.emit()
+	_check(br._skin_action.text == "Spend 500 Credits?", "with enough Credits the first press asks")
+	br._skin_action.pressed.emit()
+	await _wait(1.0)
+	_check(not br._busy and br._look == look and br._status.visible, "when the service doesn't answer it says so and keeps the look (%s)" % br._status.text)
+	AccountProgress.state.skins.owned.append(look)
+	AccountProgress.state.skins.worn["epoch"] = look
+	screen._show_state()
+	_check(br._skin_action.text == "Wearing" and br._skin_cards.get_child_count() == 2, "a skin you wear says so")
+	screen.show_tab(CollectionScreen.SKINS)
+	var skins: SkinsPage = screen.page(CollectionScreen.SKINS)
+	screen._show_state()
+	skins.set_filter(1)
+	_check(skins._cards.filter(func(c: SkinCard) -> bool: return c.visible).size() == AccountProgress.state.skins.owned.size(), "the Owned filter shows the skins you have")
+	skins.set_filter(3)
+	_check(skins._cards.filter(func(c: SkinCard) -> bool: return c.visible).size() == 8, "the Season filter shows the eight season skins")
+	# A Key spent: the Voyager moves to Owned and stays picked.
+	AccountProgress.state.owned.append("epoch")
+	AccountProgress.state.locked.erase("epoch")
+	screen.show_tab(CollectionScreen.VOYAGERS)
+	screen._show_state()
+	_check(br._part[at.call("epoch")] == "Owned" and br.champion() == br.champions()[at.call("epoch")] and not br._open.visible, "a Voyager you open moves to Owned and stays picked")
+	screen.close()
+	OS.set_environment("RELAY_SESSION_TOKEN", "")
+	OS.set_environment("RELAY_ACCOUNTS_URL", url)
+	AccountSession._loaded = false
+	AccountSession._claims = {}
+	screen._show_state()
+	_check(br._part.count("Owned") == br.champions().size() and not br._own_row.visible, "signed out every Voyager is open again")
+	br.show_tab("Abilities")

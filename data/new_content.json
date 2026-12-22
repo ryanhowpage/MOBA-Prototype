@@ -2,12 +2,12 @@
 	"_readme": [
 		"NEW badges on tooltips (core/new_content.gd).",
 		"Each entry stays NEW for 'days' days after its 'added' date (YYYY-MM-DD), by the player's clock.",
-		"kind: voyager or item (name = display name, any case) or feature (name = a key the UI passes: discord, practice_range, spectate, record_replays, patch_notes, items_and_builds, draft_tool, voyager_backstories, brightness, antialiasing, camera_<option key>, camera_portrait_place, settings_sync, profile).",
+		"kind: voyager or item (name = display name, any case) or feature (name = a key the UI passes: discord, practice_range, spectate, record_replays, patch_notes, items_and_builds, draft_tool, voyager_backstories, brightness, antialiasing, camera_<option key>, camera_portrait_place, settings_sync, collection).",
 		"To mark something new add a line; to end it early delete the line."
 	],
 	"days": 14,
 	"entries": [
-		{"kind": "feature", "name": "profile", "added": "2026-12-22"},
+		{"kind": "feature", "name": "collection", "added": "2026-12-22"},
 		{"kind": "feature", "name": "settings_sync", "added": "2026-12-22"},
 		{"kind": "feature", "name": "draft_tool", "added": "2026-12-20"},
 		{"kind": "feature", "name": "custom_cursor", "added": "2026-12-20"},
