@@ -17,7 +17,9 @@ import (
 	"time"
 )
 
-const cdn = "https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/design-app-pages/"
+// Where the pages come from. While the repository is private, CI builds the exe
+// with the storage address instead: -ldflags "-X main.cdn=..." (tools/server_publish.py).
+var cdn = "https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/design-app-pages/"
 
 type entry struct {
 	SHA256 string

@@ -76,3 +76,11 @@ jobs:
           if [[ -f dist/secrets.sealed ]]; then files+=(dist/secrets.sealed); fi
           gh release upload accounts "${files[@]}" --clobber
           gh release upload accounts dist/relay-accounts.sha256 --clobber
+      - name: Publish to the servers' storage
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_SERVER_CODE: ${{ secrets.RELAY_SERVER_CODE }}
+        run: python3 tools/server_publish.py accounts --dir dist
