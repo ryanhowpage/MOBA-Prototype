@@ -35,6 +35,8 @@ private and the Actions variable `TESTS_ON_PC` is `true`.
 - One pull request is tested at a time; the others wait. A newer push to a pull
   request replaces its older run, also one that is still waiting.
 - `tools/ci/pc_tests.ps1` keeps the tests to half the processor at low priority,
-  because the Astra lanes work on the same PC. Tests are silent.
+  because the Astra lanes work on the same PC. `RELAY_TEST_THREADS=12` in `.env`
+  gives them 12 of its 16 threads. Tests are silent.
+- On half the processor the whole suite takes about 24 minutes (measured Dec 22).
 - **PC off or busy?** Set `TESTS_ON_PC` to `false`: new runs go back to GitHub's
   machines, which then cost money.
