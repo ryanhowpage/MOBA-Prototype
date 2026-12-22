@@ -41,7 +41,7 @@ func _ready() -> void:
 		FxDirector.play({"e": "monster_died", "unit": p, "mid": p.model_id()})
 		_check(pm.get_parent() == self, "%s: the server's event drops the puppet's model" % called)
 		p.free()
-		# A puppet does not know it is the gold one until the event says so.
+		# The death event can beat the snapshot that turns a puppet gold.
 		var plain := _drone(false)
 		plain.puppet = true
 		FxDirector.play({"e": "monster_died", "unit": plain, "mid": "salvage_last" if last else "salvage"})
@@ -56,8 +56,38 @@ func _ready() -> void:
 	turned.is_last = true
 	_check(MonsterAnim.of(turned) != first and MonsterAnim.of(turned)._enter < 0.0, "the last drone turns gold where it hangs")
 	turned.free()
+	_test_online_gold()
 	print("RESULT: ", "PASS" if _fails == 0 else "FAIL")
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _test_online_gold() -> void:
+	var server := DedicatedServer.new()
+	var source := _drone(false)
+	source.set_meta("net_id", 7)
+	var client := preload("res://tests/client_world_fixture.gd").new()
+	client.net = server
+	add_child(client)
+	var plain := server._describe(source)
+	client._on_spawned([plain])
+	var puppet: SalvageDrone = client._units[7]
+	var before := DedicatedServer._quantize_row(7, source)
+	client._on_snapshot(0, [before], {})
+	_check(not plain.has("last") and not puppet.is_last, "a regular drone needs no extra spawn field")
+	source.is_last = true
+	var gold := DedicatedServer._quantize_row(7, source)
+	client._on_snapshot(0, [gold], {})
+	_check(puppet.is_last and MonsterAnim.of(puppet)._enter < 0.0, "the last drone turns gold in flight on a snapshot")
+	var model := puppet._model
+	client._on_snapshot(0, [gold], {})
+	_check(puppet.is_last and puppet._model == model, "repeated snapshots keep the gold model")
+	client._on_gone(PackedInt32Array([7]))
+	client._on_spawned([server._describe(source)])
+	var late: SalvageDrone = client._units[7]
+	_check(late != puppet and late.is_last and late._model.has_node("Body/Core"), "a new viewer sees gold before the first snapshot")
+	client.free()
+	source.free()
+	server.free()
 
 
 func _wrecks() -> int:
