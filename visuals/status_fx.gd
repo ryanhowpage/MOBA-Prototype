@@ -824,7 +824,7 @@ func _build(id: String) -> Node3D:
 			var d = unit.get("data")
 			if d != null and d.passive != null and d.passive.alternate_radius > 0.0:
 				reach = d.passive.alternate_radius
-			_emit(n, {"tex": "ring", "col": Color(c, 0.45), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.1,
+			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.45), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.1,
 				"speed": 0.0, "size": reach * 2.0})
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
@@ -893,7 +893,7 @@ func _build(id: String) -> Node3D:
 			var reach := 10.0
 			if unit.has_meta("broadcast_radius"):
 				reach = float(unit.get_meta("broadcast_radius"))
-			_emit(n, {"tex": "ring", "col": Color(c, 0.35), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
+			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.35), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
 				"speed": 0.0, "size": reach * 2.0, "grow_out": true})
 			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
 			n.add_child(Pulse.new())
@@ -1042,7 +1042,7 @@ func _build(id: String) -> Node3D:
 		"drop_marked":
 			# Drogue's Drop is coming down here: a wide ember warning ring that
 			# keeps closing in at the feet and a falling streak overhead.
-			_emit(n, {"tex": "ring", "col": Color(c, 0.85), "pos": Vector3(0, 0.07, 0), "amount": 4, "life": 0.6,
+			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.85), "pos": Vector3(0, 0.07, 0), "amount": 4, "life": 0.6,
 				"speed": 0.0, "size": 3.2})
 			_emit(n, {"tex": "slash", "col": c, "box": Vector3(0.2, 0.1, 0.2), "pos": head + Vector3(0, 2.5, 0), "amount": 6,
 				"life": 0.5, "speed": 5.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.3})
@@ -1082,7 +1082,7 @@ func _build(id: String) -> Node3D:
 				for ab in unit.data.abilities:
 					if ab != null and ab.kind == "flare_aura":
 						reach = ab.radius
-			_emit(n, {"tex": "ring", "col": Color(c, 0.65), "pos": Vector3(0, 0.07, 0), "amount": 3, "life": 0.6,
+			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.65), "pos": Vector3(0, 0.07, 0), "amount": 3, "life": 0.6,
 				"speed": 0.0, "size": reach * 2.0})
 			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
 				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})
