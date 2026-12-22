@@ -301,48 +301,19 @@ func _build_visual() -> void:
 	var rec := FxCatalog.recipe(fx_style, "pickup")
 	_col = Pickup.kind_color(kind, rec.color)
 	_accent = rec.accent
-	var tc := Game.team_color(team)
 	_root = Node3D.new()
 	add_child(_root)
 	_body = Node3D.new()
 	_root.add_child(_body)
-	var sc := 1.0 + (power - 1.0) * 0.35
-	if kind.begins_with("crate"):
-		# A drop crate: dark hull box, glowing type-colored bands and a
-		# symbol on top, falling in from above with a little chute.
-		_box(Vector3(0.7, 0.55, 0.7) * sc, Vector3(0, 0.3 * sc, 0), DarkRelay.hull_mat(Color(0.18, 0.17, 0.14)), _body)
-		_box(Vector3(0.74, 0.08, 0.74) * sc, Vector3(0, 0.12 * sc, 0), DarkRelay.glow_mat(_col, 2.2), _body)
-		_box(Vector3(0.74, 0.08, 0.74) * sc, Vector3(0, 0.48 * sc, 0), DarkRelay.glow_mat(_col, 2.2), _body)
-		_box(Vector3(0.72, 0.04, 0.72) * sc, Vector3(0, 0.6 * sc, 0), DarkRelay.glow_mat(tc, 1.6), _body)
-		match kind:
-			"crate_heal":
-				_box(Vector3(0.36, 0.06, 0.1) * sc, Vector3(0, 0.66 * sc, 0), DarkRelay.glow_mat(_col, 3.0), _body)
-				_box(Vector3(0.1, 0.06, 0.36) * sc, Vector3(0, 0.66 * sc, 0), DarkRelay.glow_mat(_col, 3.0), _body)
-			"crate_shield":
-				var hexm := MeshInstance3D.new()
-				var cm := CylinderMesh.new()
-				cm.top_radius = 0.2 * sc
-				cm.bottom_radius = 0.2 * sc
-				cm.height = 0.06
-				cm.radial_segments = 6
-				hexm.mesh = cm
-				hexm.material_override = DarkRelay.glow_mat(_col, 3.0)
-				hexm.position = Vector3(0, 0.66 * sc, 0)
-				_body.add_child(hexm)
-			_:
-				var arrow := _box(Vector3(0.12, 0.06, 0.34) * sc, Vector3(0, 0.66 * sc, 0), DarkRelay.glow_mat(_col, 3.0), _body)
-				arrow.rotation_degrees.y = 35.0
-				var arrow2 := _box(Vector3(0.12, 0.06, 0.34) * sc, Vector3(0, 0.66 * sc, 0), DarkRelay.glow_mat(_col, 3.0), _body)
-				arrow2.rotation_degrees.y = -35.0
-		if delay > 0.0:
-			_body.position.y = 9.0
-	else:
-		# Debris: a few jagged hull fragments in the dropper's color, slowly turning.
-		for i in 3:
-			var shard := _box(Vector3(0.28, 0.16, 0.2) * (1.0 - i * 0.18), Vector3(cos(i * 2.1) * 0.16, 0.12 + i * 0.07, sin(i * 2.1) * 0.16),
-				DarkRelay.hull_mat(_col.darkened(0.55)), _body)
-			shard.rotation_degrees = Vector3(20 * i, 37 * i, 15)
-		_box(Vector3(0.12, 0.12, 0.12), Vector3(0, 0.32, 0), DarkRelay.glow_mat(_col, 3.0), _body)
+	# A crate in Capcom's livery with its kind's lit sign, or a handful of
+	# wreckage Accretor pulled in. The pid picks which wreckage, so everyone
+	# online sees the same piece.
+	var look: String = kind if kind.begins_with("crate") else ["debris_a", "debris_b", "debris_c"][absi(pid) % 3]
+	var model := KitProps.build(look, _col, Game.team_color(team))
+	model.scale = Vector3.ONE * (1.0 + (power - 1.0) * 0.35)
+	_body.add_child(model)
+	if kind.begins_with("crate") and delay > 0.0:
+		_body.position.y = 9.0
 	_halo = MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = pickup_radius * 0.75
@@ -370,13 +341,3 @@ func _animate(delta: float) -> void:
 		# Blinks in its last two seconds so players know it is about to go.
 		_halo.visible = left > 2.0 or fmod(_time, 0.3) < 0.18
 
-
-func _box(size: Vector3, pos: Vector3, mat: Material, parent: Node3D) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
-	return mi

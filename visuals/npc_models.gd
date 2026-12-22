@@ -192,6 +192,13 @@ static func _siege_crawler(tc: Color) -> Node3D:
 	rig.pose_part("barrel", barrel)
 	rig.pose_part("muzzle", muzzle)
 	rig.pose_part("core", core)
+	# Joints of the sculpted model (no part of their own): the knees and the
+	# recoil spade under the tail.
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var leg := "%s%s" % ["r" if sx > 0.0 else "l", "f" if sz > 0.0 else "b"]
+			rig.pose_part("knee_" + leg, _pivot(rig.parts["leg_" + leg], "", Vector3(sx * 0.33, 0.16, sz * 0.14)))
+	rig.pose_part("spade", _pivot(body, "Spade", Vector3(0, -0.12, -0.80)))
 	return rig
 
 
@@ -716,10 +723,19 @@ static func relay_gate() -> Node3D:
 		rig.anim(disc, "spin", 0.0, (0.6 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0))
 	var heart := _mi(field, _sph(0.3), DarkRelay.glow_mat(DarkRelay.SIGNAL, 5.0))
 	rig.anim(heart, "pulse", 0.25, 2.5)
+	# Pivots for the animations: the toothed dial inside the ring (turns on
+	# its own Z) and the two spires hovering over the pylons. Keep them last.
+	rig.parts["dial"] = _pivot(ring, "Dial", Vector3.ZERO)
+	for s in [1.0, -1.0]:
+		var spire := _pivot(body, "SpireL" if s > 0.0 else "SpireR", Vector3(s * 2.36, 3.98, 0))
+		spire.rotation_degrees.z = s * 6.0
+		rig.parts["spire_l" if s > 0.0 else "spire_r"] = spire
 	NpcFx.add_idle(rig, "relay_gate", RELAY)
 	NpcLook.restyle(rig, NpcLook.RELAY_GATE, RELAY)
 	NpcSculpt.apply(rig, "relay_gate", NpcLook.RELAY_GATE)
-	_gate_field(field)
+	# The mesh tools read the plain parts, so the set's fingerprint matches.
+	if NpcSculpt.enabled:
+		_gate_field(field)
 	return rig
 
 
@@ -842,6 +858,9 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 			var lamp := _mi(body, _sph(0.07), DarkRelay.glow_mat(team_color, 3.0), Vector3(cos(a) * 1.3, 1.68, sin(a) * 1.3))
 			if i == 0:
 				lamp.name = "Core"
+		# Joints of the sculpted model: the scaffold's crane hook and pennant.
+		rig.pose_part("hook", _pivot(body, "Hook", Vector3(-1.70, 1.66, 0)))
+		rig.pose_part("pennant", _pivot(body, "Pennant", Vector3(0.65, 1.80, -1.126)))
 		NpcFx.add_idle(rig, "tower_recaptured", team_color)
 		NpcLook.restyle(rig, NpcLook.STRUCTURE, team_color)
 		NpcSculpt.apply(rig, "ruin_recaptured", NpcLook.STRUCTURE)
@@ -870,6 +889,11 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 		_mi(body, _box(0.5 - i * 0.05, 0.12, 0.35), scorched, plates[i], Vector3(5 * i, 50 * i, 10 - 6 * i))
 	for i in 4:
 		_mi(body, _sph(0.05), ember, Vector3(-0.9 + i * 0.6, 0.12, 1.4 - i * 0.7))
+	# Joints of the sculpted model: the door hanging off its hinge, a torn
+	# cable and a loose armor plate.
+	rig.pose_part("door", _pivot(body, "Door", Vector3(-0.22, 0.44, 0.90)))
+	rig.pose_part("cable", _pivot(body, "Cable", Vector3(-0.72, 1.62, 0.30)))
+	rig.pose_part("plate", _pivot(body, "Plate", Vector3(0.70, 1.22, 0.05)))
 	NpcFx.add_idle(rig, "tower", team_color)
 	NpcLook.restyle(rig, NpcLook.RUIN)
 	NpcSculpt.apply(rig, "ruin_destroyed", NpcLook.RUIN)

@@ -338,50 +338,11 @@ static func pod_open(pod_node: Node3D) -> void:
 
 # ------------------------------------------------------------ siege walker
 
-## The walker: a painted armored body with a team-colored visor and stripe,
-## a turret with a siege cannon (named "Cannon", its tip "Muzzle"), vents that
-## puff smoke, and two jointed legs (named "LegL"/"LegR" for walker_step).
-## Team color only as light; the unit adds its team ring.
+## The walker (visuals/siege_walker_model.gd) with smoke puffing from its
+## exhausts. Team color only as light; the unit adds its team ring.
 static func walker_model(team_col := WALKER) -> Node3D:
-	var n := Node3D.new()
-	n.name = "SiegeWalker"
-	n.scale = Vector3.ONE * 1.3
-	var paint := _paint(0.035)
-	var trim := _trim(0.035)
-	var body := Node3D.new()
-	body.name = "Body"
-	n.add_child(body)
-	body.position = Vector3(0, 2.3, 0)
-	AbilityFx._mesh(body, AbilityFx._box(Vector3(1.9, 1.0, 2.2)), paint, Vector3.ZERO, Vector3.ZERO)
-	AbilityFx._mesh(body, AbilityFx._box(Vector3(2.0, 0.22, 2.3)), trim, Vector3(0, -0.42, 0), Vector3.ZERO)
-	AbilityFx._mesh(body, AbilityFx._box(Vector3(1.6, 0.5, 1.6)), paint, Vector3(0, 0.7, -0.1), Vector3.ZERO)
-	AbilityFx._mesh(body, AbilityFx._box(Vector3(1.3, 0.3, 0.2)), trim, Vector3(0, 0.15, 1.1), Vector3.ZERO)
-	AbilityFx._mesh(body, AbilityFx._box(Vector3(1.1, 0.14, 0.08)), PropLook.team_light(team_col), Vector3(0, 0.15, 1.21), Vector3.ZERO).set_meta("sharp", true)
-	AbilityFx._mesh(body, AbilityFx._box(Vector3(2.04, 0.08, 0.5)), PropLook.team_light(team_col), Vector3(0, -0.2, -0.5), Vector3.ZERO).set_meta("sharp", true)
-	# Back vents.
-	for side in [-1.0, 1.0]:
-		AbilityFx._mesh(body, AbilityFx._box(Vector3(0.35, 0.3, 0.25)), trim, Vector3(side * 0.55, 0.3, -1.15), Vector3.ZERO)
-	var gun := Node3D.new()
-	gun.name = "Cannon"
-	body.add_child(gun)
-	gun.position = Vector3(0.6, 0.75, 1.0)
-	AbilityFx._mesh(gun, AbilityFx._cyl(0.18, 1.8), trim, Vector3.ZERO, Vector3(90, 0, 0))
-	AbilityFx._mesh(gun, AbilityFx._cyl(0.24, 0.3), paint, Vector3(0, 0, -0.55), Vector3(90, 0, 0))
-	AbilityFx._mesh(gun, AbilityFx._cyl(0.23, 0.16), trim, Vector3(0, 0, 0.85), Vector3(90, 0, 0))
-	var muzzle := AbilityFx._mesh(gun, AbilityFx._cyl(0.15, 0.04), _glow(WALKER), Vector3(0, 0, 0.94), Vector3(90, 0, 0))
-	muzzle.name = "Muzzle"
-	for side in [-1.0, 1.0]:
-		var hip := Node3D.new()
-		hip.name = "LegL" if side < 0.0 else "LegR"
-		n.add_child(hip)
-		hip.position = Vector3(side * 0.75, 1.9, 0)
-		AbilityFx._mesh(hip, AbilityFx._box(Vector3(0.42, 0.42, 0.5)), trim, Vector3(0, 0, 0), Vector3.ZERO)
-		AbilityFx._mesh(hip, AbilityFx._box(Vector3(0.32, 1.1, 0.4)), paint, Vector3(0, -0.5, 0.15), Vector3(-15, 0, 0))
-		AbilityFx._mesh(hip, SphereMesh.new(), trim, Vector3(0, -1.05, 0.3), Vector3.ZERO).scale = Vector3.ONE * 0.3
-		AbilityFx._mesh(hip, AbilityFx._box(Vector3(0.1, 0.1, 0.06)), PropLook.team_light(team_col), Vector3(0, -1.05, 0.46), Vector3.ZERO)
-		AbilityFx._mesh(hip, AbilityFx._box(Vector3(0.26, 0.95, 0.3)), trim, Vector3(0, -1.5, 0.15), Vector3(20, 0, 0))
-		AbilityFx._mesh(hip, AbilityFx._box(Vector3(0.6, 0.15, 0.9)), trim, Vector3(0, -1.85, 0.1), Vector3.ZERO)
-	PropLook.soften(n, NpcLook.STRUCTURE[2])
+	var n := SiegeWalkerModel.build(team_col, _glow(WALKER))
+	var body := n.get_node("Body")
 	if Game.presentation:
 		for side in [-1.0, 1.0]:
 			var smoke := AbilityFx.particles(body, {"tex": "smoke", "col": Color(0.3, 0.3, 0.32, 0.5), "add": false, "amount": 5,
