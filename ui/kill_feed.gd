@@ -140,9 +140,6 @@ func _on_team_eliminated(t: int, by_team: int) -> void:
 	add_line(text, _team_col(by_team), true)
 
 
-## Every line is an in-game announcement, so it is shown in Title Case
-## (writing-style rule). Pass `cased` when `text` was already cased from its
-## template, so player names put into it keep the case they were typed in.
 ## Empties the feed (a replay jumped to another moment).
 func clear_lines() -> void:
 	for e in _lines:
@@ -150,6 +147,9 @@ func clear_lines() -> void:
 	_lines.clear()
 
 
+## Every line is an in-game announcement, so it is shown in Title Case
+## (writing-style rule). Pass `cased` when `text` was already cased from its
+## template, so player names put into it keep the case they were typed in.
 func add_line(text: String, col: Color, cased := false) -> void:
 	var l := Label.new()
 	l.text = text if cased else title_case(text)

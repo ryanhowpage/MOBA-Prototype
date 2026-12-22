@@ -23,6 +23,8 @@ var time := 0.0
 ## The match clock at `time`.
 var match_seconds := 0.0
 var over := false
+## When each Voyager recalling now started to, in seconds.
+var recalls := {}
 
 
 ## Applies one recorded message, [seconds, method, args].
@@ -39,6 +41,7 @@ func apply(m: Array) -> void:
 			watch = {}
 			tick = 0
 			over = false
+			recalls = {}
 		"_spawn":
 			for d in args[0]:
 				units[d.id] = d
@@ -48,9 +51,14 @@ func apply(m: Array) -> void:
 				units.erase(id)
 				spawned_at.erase(id)
 				rows.erase(id)
+				recalls.erase(id)
 		"_snapshot":
 			tick = args[0]
-			DedicatedServer.unpack_rows(args[1], rows)
+			for r in DedicatedServer.unpack_rows(args[1], rows):
+				if int(r[6]) & DedicatedServer.FLAG_RECALLING == 0:
+					recalls.erase(r[0])
+				elif not recalls.has(r[0]):
+					recalls[r[0]] = time
 		"_roster":
 			roster = DedicatedServer.merge_roster(roster, args[0])
 		"_props":
@@ -76,6 +84,7 @@ func copy() -> ReplayState:
 	s.time = time
 	s.match_seconds = match_seconds
 	s.over = over
+	s.recalls = recalls.duplicate()
 	return s
 
 
@@ -94,6 +103,8 @@ func spawns() -> Array:
 			d.life = maxf(0.1, float(d.life) - age)
 		if float(d.get("rl", -1.0)) >= 0.0:
 			d.rl = float(d.rl) - age if float(d.rl) > age else -1.0
+		if recalls.has(id):
+			d.recalling = time - float(recalls[id])
 		out.append(d)
 	return out
 

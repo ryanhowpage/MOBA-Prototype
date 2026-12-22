@@ -538,6 +538,9 @@ func _bind_beam(id: int, caster) -> void:
 func _apply_recall(u, d: Dictionary) -> void:
 	if u is Champion and u != player and d.has("rl"):
 		u.recall_left = d.rl
+	# Replays know how long it has been going on.
+	if u is Champion and d.has("recalling"):
+		u.recall_left = maxf(0.1, u.recall_duration() - float(d.recalling))
 
 
 func _make_unit(d: Dictionary):
@@ -2306,6 +2309,7 @@ const REWIND_KEEPS := ["champion", "minion", "tower", "core", "gate", "fountain_
 ## flight are dropped. Replays only: nothing here asks the server.
 func rewind_to(state: ReplayState) -> void:
 	Game.game_over = false
+	var ahead := state.match_seconds > Game.match_time
 	Game.match_time = state.match_seconds
 	Game.eliminated = state.watch.get("eliminated", []).duplicate()
 	_calldown_warnings_seen.clear()
@@ -2330,6 +2334,9 @@ func rewind_to(state: ReplayState) -> void:
 		if d.is_empty() or d.kind not in REWIND_KEEPS:
 			_units.erase(id)
 			_targets.erase(id)
+			# It fell on the way here.
+			if ahead and u.is_structure and u.alive:
+				StructureDebris.leave(self, u)
 			remove_child(u)
 			u.queue_free()
 	_clear_effects(state.match_seconds)
@@ -2351,6 +2358,8 @@ func _settle_champion(c: Champion, row: Array) -> void:
 	c.beam_channel_left = 0.0
 	c.respawn_left = 0.0
 	c.remove_meta(MarkFx.META)
+	# The roster names the spells used by then.
+	c.seen_spells.clear()
 	if row.is_empty() or int(row[6]) & DedicatedServer.FLAG_ALIVE == 0:
 		c.alive = false
 		c.hp = 0.0
@@ -2365,6 +2374,8 @@ func _clear_effects(match_seconds: float) -> void:
 	_samples.clear()
 	_drop = null
 	for n in get_children():
+		if n is LastSeen:
+			n.forget()
 		if not n is Node3D or n is Camera3D or n is Unit or n is Jammer or _stage.has(n.get_instance_id()):
 			continue
 		if n is TowerRuin or (n is StructureDebris and n.born <= match_seconds):

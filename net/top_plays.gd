@@ -22,6 +22,8 @@ const CHAIN := MatchStats.MULTI_KILL_WINDOW
 const FIGHT_GAP := 7.0
 ## How far around a kill counts as the same fight, in meters.
 const NEAR := 14.0
+## Seconds a death takes at most to reach the snapshots.
+const JUST_DIED := 0.5
 const LEAD := 5.0
 const TAIL := 2.5
 const MAX_SECONDS := 14.0
@@ -39,6 +41,7 @@ const CLIP_METHODS := ["_spawn", "_gone", "_snapshot", "_roster", "_effects", "_
 ## victim_team, shutdown, hp, allies, enemies, x, z, wiped, units}.
 var kills: Array = []
 var _over_at := -1.0
+var _winner := -1
 var _dead := {}
 
 
@@ -51,6 +54,7 @@ func watch(m: Array, state: ReplayState) -> void:
 			_over_at = -1.0
 		"_match_over":
 			_over_at = float(m[0])
+			_winner = int(m[2][0])
 		"_died":
 			_note_death(float(m[0]), m[2], state)
 
@@ -82,7 +86,8 @@ func _note_death(at: float, args: Array, state: ReplayState) -> void:
 		if d.kind != "champion" or id == by or id == args[0]:
 			continue
 		var r: Array = state.rows.get(id, [])
-		var alive: bool = not r.is_empty() and int(r[6]) & DedicatedServer.FLAG_ALIVE != 0
+		# Someone who just died still counts as alive in the last snapshot.
+		var alive: bool = not r.is_empty() and int(r[6]) & DedicatedServer.FLAG_ALIVE != 0 and at - float(_dead.get(id, -INF)) > JUST_DIED
 		if d.team == victim.team and alive:
 			wiped = false
 		if not alive or Vector2(r[1], r[2]).distance_to(center) > NEAR:
@@ -208,7 +213,7 @@ func _fights() -> Array:
 
 func _play(run: Array, title: String, notes: Array, score: float, star: Dictionary) -> Dictionary:
 	var last: Dictionary = run.back()
-	if _over_at >= 0.0 and _over_at - last.at <= ENDING:
+	if _over_at >= 0.0 and _winner == int(star.team) and _over_at - last.at <= ENDING:
 		score += 12.0
 		notes.append("Won The Match")
 	if star.player != "":

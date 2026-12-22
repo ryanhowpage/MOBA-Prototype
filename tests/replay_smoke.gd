@@ -122,6 +122,9 @@ func _start() -> void:
 	player.set_paused(false)
 	await _until(func(): return player._landing < 0.0, 10.0)
 	_check(not Game.game_over and player.time() < player._start + 5.0, "playing again at the end starts over (%.1f s)" % player.time())
+	# Leaving in the middle of a jump while paused.
+	player.set_paused(true)
+	player.seek(player.length() * 0.6)
 	var world := get_tree().current_scene as ClientWorld
 	if world != null:
 		world.leave_match()
@@ -144,6 +147,10 @@ func _check_jumps(player: ReplayPlayer) -> void:
 	var kept := _puppets().filter(func(u): return u is Champion)
 	for t in [end * 0.8, start + 4.0, end * 0.5, end * 0.5 - 1.0, start - 5.0, end * 0.7]:
 		player.seek(t)
+		var used := {}
+		for r in player._index.state_at(maxf(start, clampf(t, start, end) - ReplayPlayer.PRE_ROLL)).roster:
+			used[r[0]] = r[11].keys()
+		_check(kept.all(func(u): return u.seen_spells.keys() == used.get(u.get_meta("net_id"), [])), "only spells used by then are shown")
 		var goal := clampf(t, start, end)
 		_check(is_equal_approx(player.time(), goal), "a jump to %.1f s aims there (%.1f)" % [t, player.time()])
 		# Paused the moment it lands, so the clock can't run on.
@@ -163,6 +170,14 @@ func _check_jumps(player: ReplayPlayer) -> void:
 	_check(player.is_paused() and Engine.time_scale == 0.0 and absf(player._time - end * 0.3) < 1.5 and AudioServer.is_bus_mute(0) == muted,
 		"a jump while paused stays paused there (%.1f s)" % player._time)
 	_compare(player, "after two jumps in a row")
+	_check(await _until(func(): return player._veil.modulate.a <= 0.0, 2.0), "the picture clears up while paused")
+	var from := player.time()
+	_press(KEY_J)
+	_press(KEY_L)
+	_check(absf(player.time() - clampf(maxf(start, from - ReplayPlayer.STEP) + ReplayPlayer.STEP, start, end)) < 0.01, "J and L in quick succession count from where the jump goes (%.1f, %.1f)" % [player.time(), from])
+	await _until(func(): return player._landing < 0.0, 10.0)
+	player.seek(end * 0.3)
+	await _until(func(): return player._landing < 0.0, 10.0)
 	_press(KEY_L)
 	_check(absf(player.time() - end * 0.3 - ReplayPlayer.STEP) < 1.5 or player.time() == end, "L goes ten seconds ahead")
 	_press(KEY_J)

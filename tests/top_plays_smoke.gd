@@ -76,7 +76,7 @@ func _row(id: int, health: float, t := 0.0) -> PackedByteArray:
 	# V2 and V3 stay far from everyone else.
 	var x := 100.0 if id in [2, 3] else fmod(t, 5.0)
 	return DedicatedServer._pack_row([id, x * DedicatedServer.POS_SCALE, 0.0, 0.0, 1000.0 * health, 1000.0,
-		DedicatedServer.FLAG_ALIVE if health > 0.0 else 0, 0.0, 0, 0, 0, 0], DedicatedServer.ROW_ALL)
+		(DedicatedServer.FLAG_ALIVE | (DedicatedServer.FLAG_RECALLING if id == 2 and t > 60.0 and t < 66.0 else 0)) if health > 0.0 else 0, 0.0, 0, 0, 0, 0], DedicatedServer.ROW_ALL)
 
 
 func _index() -> ReplayIndex:
@@ -109,6 +109,9 @@ func _check_index() -> void:
 	_check(before == after, "jumps leave the saved pictures alone")
 	var ward: Array = ix.state_at(50.3).spawns().filter(func(d: Dictionary) -> bool: return d.id == 40)
 	_check(ward.size() == 1 and absf(ward[0].life - 40.0) < 0.2, "a ward placed 20 s ago has 40 of its 60 s left (%s)" % [ward])
+	var recall := ix.state_at(64.3).spawns().filter(func(d: Dictionary) -> bool: return d.has("recalling"))
+	_check(recall.size() == 1 and recall[0].id == 2 and absf(recall[0].recalling - 4.0) < 0.7, "a recall that began 4 s ago is that far along (%s)" % [recall])
+	_check(ix.state_at(70.0).recalls.is_empty(), "and is over once they stop")
 	_check(not ix.state_at(110.0).units.has(40), "it's gone after it ran out")
 	_check(ReplayIndex.new().state_at(5.0).units.is_empty(), "an empty recording gives an empty match")
 	var early := ReplayIndex.new()
@@ -139,6 +142,9 @@ func _check_plays() -> void:
 			"hp": 1.0, "allies": 0, "enemies": 1, "x": 0.0, "z": 0.0, "wiped": false, "units": [i, 9],
 			"name": "V%d" % i, "player": "Someone" if i == 1 else "", "data": ""})
 	_check(finder.best()[0].champ == 1, "a player's kill beats a bot's equal one")
+	for winner in [1, 0]:
+		finder.watch([65.0, "_match_over", [winner, [], 5.0, 60.0]], ReplayState.new())
+		_check(finder.best()[0].champ == 1 and finder.best()[0].detail == ("Won The Match" if winner == 1 else ""), "only the winners' last kill won the match (team %d)" % winner)
 	_check(TopPlays.new().best().is_empty(), "a match without kills has no plays")
 
 

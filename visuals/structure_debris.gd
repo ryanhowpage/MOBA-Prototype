@@ -102,6 +102,13 @@ static func crumble(world: Node, u) -> StructureDebris:
 	return d
 
 
+## The same rubble with the dust already settled (a replay jumped past the fall).
+static func leave(world: Node, u) -> void:
+	var d := crumble(world, u)
+	if d != null and not d.settled:
+		d._finish()
+
+
 ## True while a structure near `pos` is still crumbling (a TowerRuin waits
 ## for the dust before showing its stump).
 static func busy_near(tree: SceneTree, pos: Vector3, within := 1.0) -> bool:

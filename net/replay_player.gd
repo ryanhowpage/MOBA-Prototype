@@ -30,7 +30,7 @@ const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 ## Seconds J and L jump.
 const STEP := 10.0
 ## Seconds played quickly before the moment a jump lands on, and how quickly.
-const PRE_ROLL := 2.5
+const PRE_ROLL := 4.0
 const PRE_ROLL_SPEED := 8.0
 ## The DedicatedServer client handlers a replay may call.
 const HANDLERS := ["_lobby", "_draft", "_welcome", "_spawn", "_gone", "_snapshot", "_roster",
@@ -57,7 +57,7 @@ var _start := 0.0
 var _open_at := -1.0
 ## The moment a jump is playing up to, or -1.
 var _landing := -1.0
-var _was_muted := false
+var _last_usec := 0
 var _index := ReplayIndex.new()
 var _task := -1
 
@@ -120,8 +120,8 @@ func _load_failed(message: String) -> void:
 
 
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0
 	_set_landing(-1.0)
+	Engine.time_scale = 1.0
 	_index.stop = true
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
@@ -134,7 +134,10 @@ func _process(delta: float) -> void:
 		Engine.time_scale = 1.0
 		queue_free()
 		return
-	_veil.modulate.a = 1.0 if _landing >= 0.0 else move_toward(_veil.modulate.a, 0.0, 6.0 * get_process_delta_time() / maxf(Engine.time_scale, 0.01))
+	# In real time: a paused replay clears up too.
+	var now := Time.get_ticks_usec()
+	_veil.modulate.a = 1.0 if _landing >= 0.0 else move_toward(_veil.modulate.a, 0.0, 6.0 * (now - _last_usec) / 1000000.0)
+	_last_usec = now
 	var world := _world()
 	if world == null:
 		return
@@ -159,9 +162,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_K:
 			set_paused(not _paused)
 		KEY_J:
-			seek(_time - STEP)
+			seek(time() - STEP)
 		KEY_L:
-			seek(_time + STEP)
+			seek(time() + STEP)
 		KEY_BRACKETLEFT:
 			set_speed(_speed_i - 1)
 		KEY_BRACKETRIGHT:
@@ -241,15 +244,11 @@ func show_play(play: Dictionary) -> void:
 
 ## Starts (or ends, -1) the quick, silent run up to where a jump lands.
 func _set_landing(t: float) -> void:
-	if t >= 0.0 and _landing < 0.0:
-		_was_muted = AudioServer.is_bus_mute(0)
-		AudioServer.set_bus_mute(0, true)
-	elif t < 0.0 and _landing >= 0.0:
-		AudioServer.set_bus_mute(0, _was_muted)
-	else:
-		_landing = t
-		return
+	var changed := (t >= 0.0) != (_landing >= 0.0)
 	_landing = t
+	if not changed:
+		return
+	Audio.hushed = t >= 0.0
 	if is_inside_tree() and net != null and net.replaying:
 		_apply_speed()
 
