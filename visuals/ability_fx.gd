@@ -2894,6 +2894,7 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 		if kind == "ring" and s.get("reach_ring", false):
 			q.orientation = PlaneMesh.FACE_Y
 			q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+			q.material.albedo_texture = tex("reach")
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0
@@ -2909,6 +2910,8 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 static func tex(kind: String) -> Texture2D:
 	if kind == "streak":
 		return _streak_tex()
+	if kind == "reach":
+		return _reach_tex()
 	if not kind in SPRITES:
 		return NpcFx._texture(kind)
 	if _tex.has(kind):
@@ -2944,6 +2947,25 @@ static func _streak_tex() -> Texture2D:
 			img.set_pixel(x, y, Color(1, 1, 1, clampf((edge + fill) * along, 0.0, 1.0)))
 	var t := ImageTexture.create_from_image(img)
 	_tex["streak"] = t
+	return t
+
+
+## A ring lying on the deck to show how far something reaches: a thin line just
+## inside the edge and a faint light falling inward. The "ring" sprite is a
+## mote; drawn meters wide it is a blinding band whose glow ends in a square.
+static func _reach_tex() -> Texture2D:
+	if _tex.has("reach"):
+		return _tex["reach"]
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var r := Vector2((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0).length()
+			var rim := 1.0 - smoothstep(0.012, 0.03, absf(r - 0.96))
+			var inside := 0.16 * smoothstep(0.55, 0.96, r) * (1.0 - smoothstep(0.94, 0.98, r))
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(rim, inside), 0.0, 1.0)))
+	var t := ImageTexture.create_from_image(img)
+	_tex["reach"] = t
 	return t
 
 
