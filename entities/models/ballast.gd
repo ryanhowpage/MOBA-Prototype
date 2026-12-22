@@ -90,7 +90,7 @@ func _pose(_delta: float) -> void:
 	# Sigh flourish: as he breathes out under the weight the container sinks
 	# a touch and the load lights dim, then both come back up.
 	var sigh := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
-	var out := sin(PI * clampf(((motion.fidget_t(time) if motion != null else 0.0) - 0.5) / 0.5, 0.0, 1.0))
+	var out := sin(PI * ease01((flourish_t() - 0.5) / 0.5))
 	_crate.position.y -= 0.035 * out * sigh
 	lights -= 0.6 * out * sigh
 	if time > 0.0:

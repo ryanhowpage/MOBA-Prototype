@@ -224,7 +224,7 @@ func _pose(_delta: float) -> void:
 	_coil_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
 	# Bounce flourish: the coil rings jump on the gauntlets and the arc
 	# crackles with every hop.
-	var hop := absf(sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	var hop := pow(sin(TAU * 3.0 * flourish_t()), 2.0) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	for i in _rings.size():
 		_rings[i].position.y += 0.025 * hop * (1.0 + i % 3)
 	_arc_mat.emission_energy_multiplier += 2.5 * hop

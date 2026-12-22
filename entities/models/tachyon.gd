@@ -115,7 +115,7 @@ func _pose(delta: float) -> void:
 	var phase := 0.0
 	# The halo races ahead while she taps her foot (her idle flourish), as
 	# an offset so the spin comes back to where it was.
-	var fw := flourish()
+	var fw := ease01(flourish())
 	_dial.rotation.z = clock * 3.0
 	_ticks.scale = Vector3.ONE
 	_ticks.visible = true
@@ -146,7 +146,7 @@ func _pose(delta: float) -> void:
 		var flick := sin(PI * attack_kick)
 		var wave := sin(time * 2.4) * idle_weight()
 		var trail := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
-		_target.rotation.x = (0.1 * absf(wave) + 0.29 * move_blend + 0.22 * flick + 0.32 * trail) * (1.0 - halt)
+		_target.rotation.x = (0.1 * wave * sin(time * 2.4) + 0.29 * move_blend + 0.22 * flick + 0.32 * trail) * (1.0 - halt)
 		_fob.rotation = Vector3(-0.22 * move_blend - 0.22 * flick, 0, 0.25 * lag + 0.19 * wave - 0.4 * trail) * (1.0 - halt)
 		head.rotation.y += (0.18 * wave + 0.34 * fw) * (1.0 - halt)
 		arm_l.rotation.z += (0.14 * wave + 0.22 * move_blend) * (1.0 - halt) * (1.0 - windup_blend) * (1.0 - attack_kick)

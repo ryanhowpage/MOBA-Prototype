@@ -218,7 +218,7 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation.x -= 0.61 * f
 		torso.rotation.z += 0.055 * cos(gait_phase) * stride_scale
 	if f > 0.0:
-		lift += 0.07 * absf(sin(TAU * 4.0 * flourish_t())) * f
+		lift += 0.07 * pow(sin(TAU * 4.0 * flourish_t()), 2.0) * f
 		eye += 1.5 * f
 	for b in _blades:
 		b.scale = Vector3(1, blade_len, 1)

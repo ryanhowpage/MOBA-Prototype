@@ -140,7 +140,7 @@ func _pose(delta: float) -> void:
 	# line and dips the cannon a hair.
 	var fw := flourish()
 	if fw > 0.0:
-		var tick := maxf(0.0, sin(TAU * 2.0 * flourish_t())) * fw
+		var tick := pow(maxf(0.0, sin(TAU * 2.0 * flourish_t())), 2.0) * fw
 		_charge_mat.emission_energy_multiplier += 2.5 * tick
 		_gun.rotation.x += 0.05 * tick
 		_gun.rotation.y += 0.085 * fw * sin(TAU * flourish_t())

@@ -95,10 +95,10 @@ func _pose(_delta: float) -> void:
 	var still := live * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	var cycle := fmod(time, 4.5)
 	if cycle < 1.3:
-		var k := sin(PI * cycle / 1.3) * still
+		var k := sin(PI * ease01(cycle / 1.3)) * still
 		head.rotation.z += 0.35 * k
 		head.rotation.y -= 0.25 * k
-		_blade.rotation.x = -0.5 * maxf(sin(cycle * 6.0), 0.0) * k
+		_blade.rotation.x = -0.5 * pow(maxf(sin(cycle * 6.0), 0.0), 2.0) * k
 		slit += 0.8 * k
 	if cast_pulse > 0.0:
 		var t := cast_t()

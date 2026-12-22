@@ -96,8 +96,8 @@ func _pose(_delta: float) -> void:
 		h.scale = Vector3.ONE
 	# Stretch flourish: the fan snaps half shut and open again and the
 	# hovering knives spin up.
-	var idle_f := flourish() if not dying else 0.0
-	fan_open -= 0.6 * absf(sin(TAU * (motion.fidget_t(time) if motion != null else 0.0))) * idle_f
+	var idle_f := ease01(flourish()) if not dying else 0.0
+	fan_open -= 0.6 * pow(sin(TAU * flourish_t()), 2.0) * idle_f
 	for h in _hover:
 		h.rotation.y += 2.0 * PI * ease01((motion.fidget_t(time) if motion != null else 0.0)) * idle_f
 	if time > 0.0:

@@ -72,10 +72,10 @@ func _pose(_delta: float) -> void:
 	var drive := ease01(t / 0.19) * cast_env()
 	var calm := (1.0 - hit) * (1.0 - load_arm) * (1.0 - drive)
 	# Only adjust the hat between swings. The free fist braces on the backswing.
-	var tip := sin(PI * clampf(fmod(time, 5.5) / 1.6, 0.0, 1.0)) * idle_weight() * calm * (1.0 - ease01(death_t / 0.16))
+	var tip := sin(PI * ease01(fmod(time, 5.5) / 1.6)) * idle_weight() * calm * (1.0 - ease01(death_t / 0.16))
 	_arm(arm_l, Vector3(-2.7, 0.0, 0.1), tip)
 	head.rotation.x -= 0.2 * tip
-	_driver.rotation.x += 0.18 * maxf(sin(time * 12.0), 0.0) * tip
+	_driver.rotation.x += 0.18 * pow(maxf(sin(time * 12.0), 0.0), 2.0) * tip
 	arm_r.rotation.x += 0.1 * tip
 
 	var pace := minf(stride_scale, 1.0)
