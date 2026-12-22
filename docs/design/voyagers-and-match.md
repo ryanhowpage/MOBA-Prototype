@@ -203,6 +203,7 @@ Select a portrait to see the model and base stats. **Splash Art** hides the mode
 A skin is another look for a Voyager's model. It never changes size, range, timing or hitboxes. Team lights, visors, blades and ability effects keep their colors, so a Voyager reads the same in a fight. The basic set has one skin per Voyager: new colors and finish on the same model.
 
 - The list is `data/voyager_skins.json`: name, line, tier and color swaps for each skin. `visuals/voyager_skins.gd` explains the fields and paints the model. The basic set is tier 0. Tiers 1 to 4 and `features` are kept for richer skins later.
+- First Light (Rivet, Cordon, Vesper and Corona) is a matched set in pearl, deep indigo and dawn gold for the season. A Voyager can have any number of skins.
 - A unit wears the skin named in its `skin` meta, set before its model is built. Its decoys and afterimages wear it too. An empty or unknown id is the default look. Never rename an id once it is on DEV.
 - After changing a color swap or a Voyager's mesh, bake again: `godot --headless --path . res://tools/voyager_skins/bake.tscn` (add `-- only=id,id` for some). Render pictures with `res://tools/champion_portraits/portraits.tscn -- skins splash out=/dir only=id,id`.
 - Goobler's skin does not recolor the Pickler.
