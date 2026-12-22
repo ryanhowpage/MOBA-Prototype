@@ -130,7 +130,7 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation.z += (0.13 + 0.09 * puff + 0.37 * shift) * (1.0 - aim)
 		arm_r.rotation.x -= (0.1 * puff + 0.36 * shift) * (1.0 - aim)
 		_bandana.rotation = Vector3(-0.12 * run - 0.08 * puff, 0.0, 0.22 * lag + 0.28 * kick)
-		_lasso.rotation = Vector3(-0.29 * absf(lag) - 0.33 * kick, 0.0, 0.26 * lag + 0.09 * puff)
+		_lasso.rotation = Vector3(-0.29 * lag * lag - 0.33 * kick, 0.0, 0.26 * lag + 0.09 * puff)
 		_antenna.rotation = Vector3(0.16 * lag + 0.29 * kick, 0.0, -0.18 * lag - 0.34 * shift)
 		_level_launcher(aim, 0.38 * kick)
 	var jet := 0.5

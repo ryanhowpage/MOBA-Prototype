@@ -22,6 +22,7 @@ func _ready() -> void:
 	_test_skins()
 	_test_mastery()
 	_test_badges()
+	await _test_chip()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(int(_failures > 0))
 
@@ -193,6 +194,24 @@ func _test_mastery() -> void:
 	var state := {"mastery": {"xp": {"vesper": 1900.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0}}
 	_check(ProfileScreen.mastery_text(state, "vesper") == "Mastery 3 of 5  ·  1,900 / 4,000 XP" and ProfileScreen.mastery_text(state, "rime").begins_with("Mastery 0"), "mastery line")
 	_check(ProfileScreen.mastery_text({}, "vesper") == "" and ProfileScreen.time_left(90000) == "1 day" and ProfileScreen.time_left(7300) == "2 hours" and ProfileScreen.time_left(5) == "1 minute", "no mastery without an answer, and time left")
+
+
+## The account chip never covers the logo, down to small windows at 200% UI scale.
+func _test_chip() -> void:
+	var menu: MainMenu = load("res://menu.tscn").instantiate()
+	add_child(menu)
+	menu._chip.show_state({"level": 7, "into": 175, "need": 310, "keys": 2, "badge": {"id": "creator", "note": ""}})
+	for view: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1024, 768)]:
+		for factor: float in [1.0, 1.5, 2.0]:
+			get_window().size = view
+			get_window().content_scale_factor = factor
+			for i in 6:
+				await get_tree().process_frame
+			var chip := menu._chip.get_global_rect()
+			var logo := menu._title.get_global_rect()
+			_check(not chip.intersects(logo) and get_viewport().get_visible_rect().encloses(chip), "account chip clears the logo at %s, scale %s (%s, %s)" % [view, factor, chip, logo])
+	get_window().content_scale_factor = 1.0
+	menu.free()
 
 
 func _test_badges() -> void:

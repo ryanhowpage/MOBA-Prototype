@@ -224,9 +224,14 @@ func _workwear(t: float, w: float) -> void:
 	var sc := minf(stride_scale, 1.0)
 	var swing := sin(gait_phase - 0.61) * sc
 	var drag := sin(TAU * t) * w if cast_pulse > 0.0 else 0.0
-	var front := minf(0.0, minf(leg_l.rotation.x, leg_r.rotation.x))
-	var back := maxf(0.0, maxf(leg_l.rotation.x, leg_r.rotation.x))
-	_apron.rotation = Vector3(front * 0.89 - 0.07 * absf(swing), -0.08 * swing, 0.09 * drag)
+	var middle := (leg_l.rotation.x + leg_r.rotation.x) * 0.5
+	var spread := (leg_l.rotation.x - leg_r.rotation.x) * 0.5
+	# Round the handoff between thighs while keeping the cloth outside both.
+	var clearance := 0.22 * sc
+	var extent := sqrt(spread * spread + clearance * clearance)
+	var front := minf(0.0, middle - extent)
+	var back := maxf(0.0, middle + extent)
+	_apron.rotation = Vector3(front * 0.89 - 0.07 * swing * swing, -0.08 * swing, 0.09 * drag)
 	_tail.rotation = Vector3(back * 0.96 + 0.14 * sc + 0.13 * absf(drag), 0.13 * swing, -0.13 * drag)
 	_tongs.rotation = Vector3(-0.41 * swing + 0.37 * drag, 0, -0.13 * sc - 0.23 * attack_kick)
 

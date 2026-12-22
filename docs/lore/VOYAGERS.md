@@ -1,4 +1,4 @@
-# Ryan's Relay: Voyager backstories
+# The Relay: Voyager backstories
 
 Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 

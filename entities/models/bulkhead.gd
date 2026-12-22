@@ -84,8 +84,9 @@ func _pose(_delta: float) -> void:
 	_legs[1].rotation.x = l.x
 	_arms[0].position.z = 0.05
 	_arms[1].position.z = 0.05
-	_legs[0].position.z = 0.0
-	_legs[1].position.z = 0.0
+	# The short legs travel the extra part of the step under the frame.
+	_legs[0].position.z = -sin(r.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
+	_legs[1].position.z = -sin(l.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	_slat_mat.emission_energy_multiplier = 0.9 + cast_pulse * 4.0 + windup_blend
 
 	# Joints only the ability poses move start from rest each frame.
@@ -112,11 +113,11 @@ func _pose(_delta: float) -> void:
 		var load_arm := punch * ease01(windup_blend) * (1.0 - ease01(attack_kick * 2.0))
 		var plant := punch * planted * maxf(ease01(windup_blend), ease01(attack_kick / 0.63))
 		var recoil := punch * sin(TAU * attack_kick) * attack_kick
-		_legs[0].position.z = 0.4 * plant
+		_legs[0].position.z += 0.4 * plant
 		_legs[0].position.y += 0.105 * sin(PI * plant)
 		var heel := 0.32 * hit * planted
 		_legs[1].rotation.x += heel
-		_legs[1].position.z = 0.5 * sin(heel) + 0.308 * (1.0 - cos(heel))
+		_legs[1].position.z += 0.5 * sin(heel) + 0.308 * (1.0 - cos(heel))
 		_legs[1].position.y += 0.308 * sin(heel) - 0.5 * (1.0 - cos(heel))
 		# Keep the drum inside its slide rail. Throw the striking shoulder
 		# around the other one and square the clamp as the door tips in.

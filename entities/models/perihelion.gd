@@ -194,13 +194,14 @@ func _blanket() -> void:
 	var lift := flutter + pace * 0.12 + trail * 0.18 + 0.07 * sin(PI * attack_kick)
 	_foil_l.rotation = Vector3(-lift - 0.1 * sway, 0, 0.38 * turn + 0.05 * pace)
 	_foil_r.rotation = Vector3(-lift + 0.1 * sway, 0, -0.18 * turn - 0.05 * pace)
-	_foil_b.rotation = Vector3(2.0 * flutter + 0.26 * pace + 0.12 * absf(sway) + 0.48 * trail, -0.32 * turn, 0.2 * sway - 0.46 * turn)
+	_foil_b.rotation = Vector3(2.0 * flutter + 0.26 * pace + 0.12 * sway * sway + 0.48 * trail, -0.32 * turn, 0.2 * sway - 0.46 * turn)
 
 
 func _boxer() -> void:
 	var breath := sin(time * 3.0)
 	var guard := ease01(time / 0.28)
-	var bounce := flourish() * absf(sin(TAU * 3.0 * flourish_t()))
+	var beat := sin(TAU * 3.0 * flourish_t())
+	var bounce := flourish() * beat * beat
 	var pace := minf(stride_scale, 1.0)
 	arm_l.rotation.x -= guard * (0.61 + 0.09 * breath + 0.55 * bounce - 0.2 * pace)
 	arm_r.rotation.x -= guard * (0.58 - 0.08 * breath + 0.85 * bounce - 0.18 * pace)

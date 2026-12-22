@@ -16,7 +16,7 @@ type playerResult struct {
 	Account, Name          string
 	Kills, Deaths, Assists int
 	Champion               string // resource path of the Voyager
-	Human                  bool   // a person was still playing it at the end
+	Human                  *bool  // a person was still playing it at the end
 	Left                   bool   // the person had left by the end
 	CS, Monsters           int
 	Towers, Objectives     int

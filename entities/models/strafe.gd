@@ -72,7 +72,7 @@ func _build() -> void:
 	mat_hull = suit
 	mat_trim = DarkRelay.hull_mat(Color(0.13, 0.14, 0.17))
 	humanoid({"hip": 0.92, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.5, "torso_d": 0.21, "head_r": 0.13, "arm_w": 0.085, "arm_len": 0.56})
-	stride = 0.6
+	stride = 0.51
 	arm_swing = 0.2
 	lean = 0.24
 	# A cocky gunner: easy breathing, a foot tapping to the beat, a loose jog with

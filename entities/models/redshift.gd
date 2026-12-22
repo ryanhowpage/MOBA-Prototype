@@ -203,11 +203,13 @@ func _runner() -> void:
 func _follow_through() -> void:
 	var t := cast_t()
 	var lag := sin(PI * ease01((t - 0.07) / 0.89))
-	var step_lag := sin(gait_phase - 0.9) * minf(stride_scale, 1.0)
+	var swing := sin(gait_phase - 0.9)
+	var step_lag := swing * minf(stride_scale, 1.0)
+	var lift := swing * step_lag
 	var cut := sin(PI * attack_kick)
 	var pull := -0.85 * torso.rotation.x
-	_case.rotation = Vector3(pull + 0.08 * absf(step_lag) + 0.17 * lag, -0.13 * cut, 0.12 * step_lag)
-	_tags.rotation = Vector3(pull + 0.16 * absf(step_lag) + 0.2 * cut, 0.12 * step_lag, 0.29 * step_lag - 0.46 * lag)
+	_case.rotation = Vector3(pull + 0.08 * lift + 0.17 * lag, -0.13 * cut, 0.12 * step_lag)
+	_tags.rotation = Vector3(pull + 0.16 * lift + 0.2 * cut, 0.12 * step_lag, 0.29 * step_lag - 0.46 * lag)
 	var whip := -0.36 * cut
 	if cast_key == "E":
 		whip -= 0.8 * lag

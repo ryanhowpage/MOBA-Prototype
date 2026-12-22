@@ -180,9 +180,10 @@ func _pose(_delta: float) -> void:
 		_star.rotation.z = time * 0.6 + spin
 		_star_at_fall = _star.rotation.z
 	if time > 0.0:
-		var sway := sin(gait_phase - 0.63) * minf(stride_scale, 1.0)
+		var swing := sin(gait_phase - 0.63)
+		var sway := swing * minf(stride_scale, 1.0)
 		var wave := sin(TAU * cast_t()) * cast_env()
-		_tabard_f.rotation = Vector3(-0.08 * absf(sway) - 0.065 * absf(wave), 0, 0.045 * sway)
+		_tabard_f.rotation = Vector3(-0.08 * swing * sway - 0.065 * absf(wave), 0, 0.045 * sway)
 		_tabard_b.rotation = Vector3(0.13 * move_blend + 0.06 * absf(wave), 0.04 * sway, -0.07 * sway)
 		_plumb.rotation = Vector3(0.33 * sway + 0.18 * wave, 0, -0.31 * torso.rotation.z - 0.16 * sin(PI * kick) + 0.06 * sin(time * 1.6 - 0.4))
 	_star_mat.emission_energy_multiplier = glow + sin(time * 1.3) * 0.3

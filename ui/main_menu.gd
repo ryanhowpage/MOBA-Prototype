@@ -32,7 +32,7 @@ extends Control
 ## Started with `-- --server` (for example `MOBA.exe --headless -- --server
 ## --port=7777`), it skips the menu and runs a dedicated server instead.
 
-## The Official Ryan's Relay Discord invite (the Discord icon button).
+## The Official Relay Discord invite (the Discord icon button).
 const DISCORD_INVITE := "https://discord.gg/hCCgKKyq9p"
 const COL_DISCORD := Color("8EA1FF")
 ## The game's website (the Relay logo button opposite the Discord button).
@@ -67,7 +67,11 @@ const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
 const LOGO_FADE := 1.4
 ## Height of the logo on the menu, in pixels at the base 1600 x 900 window.
-const LOGO_HEIGHT := 112.0
+const LOGO_HEIGHT := 208.0
+## The smallest the logo gets, in short windows and at large UI scales.
+const LOGO_MIN_HEIGHT := 112.0
+## Height the Online page needs around the logo and its list of matches.
+const JOIN_REST := 268.0
 
 ## A glint of light that crosses the logo every few seconds. Shader only, so
 ## the label itself never moves or resizes.
@@ -146,9 +150,12 @@ var _art: Control
 var _column: Control
 var _space: MenuSpaceFX
 var _title: TextureRect
-## The small "DEV BUILD" tag under the logo (BETA client only), else null.
+## Window title. It is set here because project.godot's config/name still says
+## "Ryan's Relay": the settings and replays folder is named after it.
+const GAME_TITLE := "The Relay"
 ## Window title the BETA client shows; players know it as the DEV BUILD.
-const DEV_BUILD_TITLE := "Ryan's Relay DEV BUILD"
+const DEV_BUILD_TITLE := "The Relay DEV BUILD"
+## The small "DEV BUILD" tag under the logo (BETA client only), else null.
 var _beta_tag: Label = null
 
 
@@ -239,16 +246,12 @@ func _build() -> void:
 	_art.set("column", col)
 	_column = col
 
-	# The logo (RelayLogo, direction C), drawn from SVG at twice its size so
-	# it stays sharp on big windows.
+	# The logo (RelayLogo). _fit_logo sizes and draws it.
 	var title := TextureRect.new()
 	title.name = "Logo"
-	title.texture = RelayLogo.lockup_texture(LOGO_HEIGHT * 2.0)
 	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var logo_size := RelayLogo.lockup_size()
-	title.custom_minimum_size = Vector2(LOGO_HEIGHT * logo_size.x / logo_size.y, LOGO_HEIGHT)
-	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glint := ShaderMaterial.new()
 	glint.shader = Shader.new()
@@ -257,8 +260,13 @@ func _build() -> void:
 	title.material = glint
 	_title = title
 	title.resized.connect(_on_title_resized)
+	title.item_rect_changed.connect(_fit_chip)
+	resized.connect(_fit_chip)
+	_fit_logo()
+	get_viewport().size_changed.connect(_fit_logo)
 	col.add_child(title)
 	_space.ring_from = title
+	get_window().title = GAME_TITLE
 	if _is_beta_client():
 		# Players see the BETA client as the DEV BUILD. Its project name stays
 		# "Ryan's Relay BETA" (project.godot's ".dev" override) so the settings
@@ -267,7 +275,7 @@ func _build() -> void:
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
 		_beta_tag.text = "D E V   B U I L D"
-		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_beta_tag.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		_beta_tag.add_theme_font_override("font", DarkRelay.display_font(true))
 		_beta_tag.add_theme_color_override("font_color", DarkRelay.WARN)
@@ -537,9 +545,29 @@ func _fit_join_panel() -> void:
 
 
 ## The most the Online panel's list can take: as tall as the window allows
-## (logo, footer and status take the rest), between 300 and 620 pixels.
+## (logo, footer and status take the rest), between JOIN_MIN_H and 620 pixels.
 func _join_list_height() -> float:
-	return clampf(get_viewport().get_visible_rect().size.y - 380.0, 300.0, 620.0)
+	var room := get_viewport().get_visible_rect().size.y - JOIN_REST - _logo_height()
+	return clampf(room, JOIN_MIN_H, 620.0)
+
+
+## The logo's height for this window: full size when there is room, smaller in
+## a short view (a small window or a large UI scale) so the buttons under it
+## stay on screen.
+func _logo_height() -> float:
+	var room := get_viewport().get_visible_rect().size.y - JOIN_REST - JOIN_MIN_H
+	return clampf(room, LOGO_MIN_HEIGHT, LOGO_HEIGHT)
+
+
+## Sizes the logo for the window and redraws it from SVG at twice that size,
+## so it stays sharp on big windows.
+func _fit_logo() -> void:
+	var height := roundf(_logo_height())
+	if is_equal_approx(_title.custom_minimum_size.y, height):
+		return
+	var ratio := RelayLogo.logo_size()
+	_title.custom_minimum_size = Vector2(height * ratio.x / ratio.y, height)
+	_title.texture = RelayLogo.logo_texture(height * 2.0)
 
 
 ## A soft dark falloff from the left edge, behind the logo and the menu
@@ -563,6 +591,11 @@ void fragment() {
 
 
 ## Keeps the logo's glint sweeping across its whole width.
+## Keeps the account chip off the logo in small windows.
+func _fit_chip() -> void:
+	_chip.fit(size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x))
+
+
 func _on_title_resized() -> void:
 	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
 
@@ -600,7 +633,7 @@ func _feature_tip(b: Control, tip: String, feature: String) -> Control:
 
 
 ## The Discord button: a small square with the Discord icon that opens the
-## Official Ryan's Relay Discord invite in the player's browser.
+## Official Relay Discord invite in the player's browser.
 func _discord_button() -> Button:
 	var b := Button.new()
 	b.name = "DiscordButton"
@@ -614,7 +647,7 @@ func _discord_button() -> Button:
 	b.add_theme_color_override("icon_pressed_color", COL_DISCORD.darkened(0.2))
 	b.add_theme_color_override("icon_focus_color", COL_DISCORD)
 	b.pressed.connect(open_discord)
-	_feature_tip(b, "Join Our Discord: Opens The Official Ryan's Relay Discord In Your Browser (News, Playtests And Feedback)", "discord")
+	_feature_tip(b, "Join Our Discord: Opens The Official Relay Discord In Your Browser (News, Playtests And Feedback)", "discord")
 	return b
 
 

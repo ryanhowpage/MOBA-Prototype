@@ -5400,11 +5400,13 @@ func _on_connected() -> void:
 
 ## Shows the server what our account owns now (after opening a Voyager with a
 ## Key in Voyager select).
-func refresh_ticket() -> void:
+func refresh_ticket() -> bool:
 	var generation := _join_generation
 	var ticket := await AccountSession.join_ticket(self, _joined)
 	if ticket != "" and generation == _join_generation and is_client():
 		rpc_new_ticket.rpc_id(1, ticket)
+		return true
+	return false
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).

@@ -1,6 +1,6 @@
 class_name Terrain
 extends RefCounted
-## Terrain and surface detail for the 5v5 map, in the Ryan's Relay style: the
+## Terrain and surface detail for the 5v5 map, in the game's style: the
 ## playable square is a plated deck floating in the nebula, with a rim
 ## wall, team plazas around the bases, darkened banks along the river, and
 ## asteroid rocks in the jungle that shape the paths between camps, and

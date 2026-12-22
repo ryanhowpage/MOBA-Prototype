@@ -194,7 +194,7 @@ func TestMatchXP(t *testing.T) {
 	if v = f.progress("GET", mainProgress, a.JWT, nil, 200); v.XP != 1025 {
 		t.Fatal("a new day has a new first win", v.XP)
 	}
-	bots := func(_, other map[string]any) { delete(other, "human") }
+	bots := func(_, other map[string]any) { other["human"] = false }
 	f.play("main", id, 1, 30, bots)
 	if v = f.progress("GET", mainProgress, a.JWT, nil, 200); v.XP != 1175 || v.Level != 7 {
 		t.Fatal("bot matches pay in full up to level 10", v.XP, v.Level)
@@ -207,6 +207,11 @@ func TestMatchXP(t *testing.T) {
 	v = f.progress("GET", mainProgress, a.JWT, nil, 200)
 	if before.Level <= 10 || v.XP-before.XP != 75 {
 		t.Fatal("bot matches pay half after level 10", before.Level, v.XP-before.XP)
+	}
+	before = v
+	f.play("main", id, 1, 30, func(_, other map[string]any) { delete(other, "human") })
+	if v = f.progress("GET", mainProgress, a.JWT, nil, 200); v.XP-before.XP != 150 {
+		t.Fatal("a server that doesn't say who was a bot pays in full", v.XP-before.XP)
 	}
 	if v.Keys != 3 || v.Credits != (v.Level-1-3)*100 {
 		t.Fatal("with every Voyager owned, spare Keys become Credits", v.Keys, v.Credits, v.Level)
@@ -250,6 +255,11 @@ func TestUnlocks(t *testing.T) {
 	c := ticket(a.JWT, "dev")
 	if c["ch"] != "dev" || c["lvl"] != 3.0 || c["all"] != nil || fmt.Sprint(c["voy"]) != "["+locked[0]+"]" {
 		t.Fatal("ticket", c)
+	}
+	free := f.s.prog.open("dev", f.time.Unix()).Rotation[0]
+	f.progress("POST", unlock, a.JWT, map[string]string{"voyager": free}, 200)
+	if voy := fmt.Sprint(ticket(a.JWT, "dev")["voy"]); !strings.Contains(voy, free) {
+		t.Fatal("a Voyager that is free this week is still theirs next week", voy)
 	}
 	if c = ticket(a.JWT, ""); c["ch"] != nil || c["voy"] != nil {
 		t.Fatal("an older game's ticket stays as it was", c)

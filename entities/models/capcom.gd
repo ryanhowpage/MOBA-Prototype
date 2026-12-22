@@ -143,7 +143,9 @@ func _pose(_delta: float) -> void:
 	var trail := sin(PI * attack_kick)
 	if time > 0.0:
 		var check := flourish()
-		var pace := sin(gait_phase - 0.65) * stride_scale
+		var swing := sin(gait_phase - 0.65)
+		var pace := swing * stride_scale
+		var lift := swing * pace
 		var breath := sin(time * 2.4) * still
 		torso.rotation += Vector3(0.12 * check, 0.22 * check, -0.045 * pace)
 		head.rotation += Vector3(0.29 * check + 0.09 * move_blend, 0.24 * check, -0.1 * check)
@@ -154,9 +156,9 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation += Vector3(-0.78 * pull - 0.8 * hit, 0.36 * pull + 0.49 * hit, 0.74 * pull - 0.25 * hit + 0.4 * trail)
 		arm_r.rotation += Vector3(-1.1 * pull - 1.58 * hit, 0.35 * hit, -0.45 * trail)
 		head.rotation.y += 0.36 * hit - 0.36 * pull
-		_jacket.rotation = Vector3(0.32 * move_blend + 0.08 * absf(pace) + 0.24 * trail,
+		_jacket.rotation = Vector3(0.32 * move_blend + 0.08 * lift + 0.24 * trail,
 				-0.18 * pull + 0.38 * trail - 0.2 * pace, 0.18 * pace + 0.05 * breath)
-		_badge.rotation = Vector3(-0.24 * hit - 0.1 * check - 0.13 * absf(pace), 0,
+		_badge.rotation = Vector3(-0.24 * hit - 0.1 * check - 0.13 * lift, 0,
 				0.42 * trail - 0.16 * pull + 0.31 * pace - 0.07 * breath)
 	_antenna.scale = Vector3.ONE
 	var flight := time - _drone_epoch
