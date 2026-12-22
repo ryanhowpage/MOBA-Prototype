@@ -77,8 +77,10 @@ class Path extends Node:
 	func _process(_delta: float) -> void:
 		var here: Vector3 = get_parent().global_position
 		here.y = 0.0
-		if _from == Vector3.INF:
+		if _from == Vector3.INF or not AbilityFx.viewer_sees(unit):
+			# Nothing is laid where the viewer can't see, then or later.
 			_from = here
+			return
 		var way := here - _from
 		var far := way.length()
 		if far < step:
@@ -91,8 +93,9 @@ class Path extends Node:
 		# A quick dash covers more than one step in a frame.
 		var steps := int(far / step)
 		for i in steps:
-			if AbilityFx.viewer_sees(unit):
-				var root := AbilityFx.spawn_root(_from + way * step * (i + 1), last)
+			var spot := _from + way * step * (i + 1)
+			if Game.viewer_sees_landing(unit.team, spot):
+				var root := AbilityFx.spawn_root(spot, last)
 				if root != null:
 					root.basis = Basis(Vector3.UP, atan2(way.x, way.z))
 					mark.call(root, way, _n)

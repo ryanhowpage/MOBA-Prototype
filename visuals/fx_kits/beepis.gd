@@ -86,7 +86,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			FlameFx.light(f, CAP, [[Vector3(0, 0.9, -0.5), 0.9, 1.9, 0.0, Vector3(0, 0.25, -1).normalized()],
 				[Vector3(0.3, 0.7, -0.5), 0.6, 1.3, 0.04, Vector3(0.35, 0.35, -1).normalized()], [Vector3(-0.3, 0.7, -0.5), 0.6, 1.4, 0.03, Vector3(-0.35, 0.35, -1).normalized()]], 0.5)
 			PilotFx.sparks(f, Color(CAP[1]), Vector3(0, 1.0, 1.2), Vector3(0, 0.4, 1), 22, 9.0, 0.18)
-			_lock(AbilityFx.lock_target(u, Vector3(ev.get("px", 0.0), 0.0, ev.get("pz", 0.0)), float(ev.get("rng", 26.0))))
+			_lock(AbilityFx.lock_target(u, Vector3(ev.get("px", root.global_position.x), 0.0, ev.get("pz", root.global_position.z)), float(ev.get("rng", 26.0))))
 
 
 ## Plasma torn off the muzzle: a tongue ahead and one off each side.
@@ -180,6 +180,10 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 ## small muzzle flash and its spark on the target.
 func struck(ev: Dictionary, u, _target, root: Node3D, _rec: Dictionary) -> bool:
 	if ev.get("pe", "") != "double_shot_fire":
+		return true
+	if not AbilityFx.viewer_sees(u):
+		# Shot from the fog: only the spark on the target shows.
+		PilotFx.sparks(root, Color(RAIL[1]), Vector3(0, 1.0, 0), Vector3.ZERO, 8, 5.0, 0.13)
 		return true
 	var way: Vector3 = root.global_position - u.global_position
 	var m := AbilityFx.spawn_root(Vector3(u.global_position.x, 0, u.global_position.z), 0.6)

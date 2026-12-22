@@ -216,6 +216,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			var at := AbilityFx.spawn_root(here + to, wait + 1.4)
 			if at == null:
 				return
+			PilotFx.mortal(at, u, wait)
 			var r := float(ev.get("ar", 2.0))
 			# Rings ripple in over the spot, then he comes up through them.
 			var rings := []
@@ -308,7 +309,13 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 			stuck.left = float(ev.get("dur", 4.0))
 			if AbilityFx.spawn_into_world(stuck, target.global_position):
 				var jav := _javelin()
-				var way: Vector3 = target.global_position - u.global_position
+				# Thrown out of the fog, it stands the same way every time.
+				var way := Vector3(0, 0, -1)
+				if AbilityFx.viewer_sees(u):
+					way = target.global_position - u.global_position
+					way.y = 0.0
+				if way.length() < 0.05:
+					way = Vector3(0, 0, -1)
 				jav.transform = Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)) * Basis(Vector3.RIGHT, 0.75), Vector3(0, 1.35, 0) - way.normalized() * 0.55)
 				stuck.add_child(jav)
 		"cash":
@@ -326,12 +333,20 @@ class Stuck extends Node3D:
 	var shark
 	var target
 	var left := 4.0
+	var _age := 0.0
+	var _seen := 0.0
 
 	func _process(delta: float) -> void:
 		left -= delta
-		if left <= 0.0 or not AbilityFx._ok(shark) or not AbilityFx._ok(target) or not target.alive \
-				or shark._recast_until.get("Q", 0.0) <= Game.match_time and left < 3.7:
+		_age += delta
+		if left <= 0.0 or not AbilityFx._ok(shark) or not AbilityFx._ok(target) or not target.alive:
 			queue_free()
 			return
 		visible = AbilityFx.viewer_sees(target)
+		# Online his recast window is unknown while the target is in the fog,
+		# and arrives a moment after the target does.
+		_seen = _seen + delta if visible else 0.0
+		if minf(_age, _seen) > 0.3 and shark._recast_until.get("Q", 0.0) <= Game.match_time:
+			queue_free()
+			return
 		global_position = target.global_position

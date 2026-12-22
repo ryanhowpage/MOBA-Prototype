@@ -72,8 +72,10 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 		return
 	# The light that will strike in two seconds sets out now.
 	var from := Vector3(0, 1.2, 0)
-	var to := Vector3(float(ev.get("px", 0.0)), 1.0, float(ev.get("pz", 0.0))) - root.global_position
-	if not Game.viewer_sees_landing(u.team, Vector3(ev.get("px", 0.0), 0.0, ev.get("pz", 0.0))):
+	var here := root.global_position
+	var aim := Vector3(float(ev.get("px", here.x)), 1.0, float(ev.get("pz", here.z)))
+	var to := aim - here
+	if not Game.viewer_sees_landing(u.team, aim):
 		to = from + (to - from).limit_length(2.5)
 	var side := (to - from).cross(Vector3.UP).normalized() * 0.16
 	RayFx.light(root, FAR, [[from, to - from, 0.5, 0.0], [from + side, to - from, 0.18, 0.05], [from - side, to - from, 0.18, 0.09]], 0.5, {"flow": 18.0, "tip": 0.15, "taper": 0.4})
@@ -195,6 +197,9 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 	if swap:
 		_fold(root, FAR, 1.0, 0.45)
 	_figure(root, Vector3.ZERO, NEAR if swap else FAR, 2.1, 0.5 if swap else 0.4)
+	if not AbilityFx.viewer_sees(u):
+		# The light must not point at her while she is out of sight.
+		return true
 	var way: Vector3 = u.global_position - target.global_position
 	way.y = 0.0
 	if way.length() > 0.4:
