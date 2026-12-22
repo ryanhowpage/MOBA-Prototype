@@ -756,6 +756,20 @@ static func relay_beast() -> Node3D:
 		parent = seg
 		off = Vector3(0, 0, -r * 1.4)
 	_mi(parent, _cyl(0.0, 0.15, 0.7, 4), dark, Vector3(0, 0, -0.5), Vector3(-90, 0, 0), Vector3(2.2, 1, 0.3))
+	# Loose parts of the sculpted body, for the animations: the outer half of
+	# each wing (hinged across the wing, so rotation.z folds it), the jaw, the
+	# horn lobes beside the mouth, the gill combs, three spine plates that tip
+	# up at their front edges over the glow, and the two tail blades. Last on
+	# purpose: the parts above keep their places in the tree.
+	rig.pose_part("jaw", _pivot(head, "", Vector3(0, -0.08, -0.2)))
+	for s in [-1.0, 1.0]:
+		var side := "l" if s < 0 else "r"
+		rig.pose_part("wingtip_" + side, _pivot(rig.parts["wing_" + side], "", Vector3(s * 1.45, -0.066, -0.4)))
+		rig.pose_part("lobe_" + side, _pivot(head, "", Vector3(s * 0.5, -0.03, 0.36)))
+		rig.pose_part("gill_" + side, _pivot(body, "", Vector3(s * 0.62, 0.22, 0.98)))
+		rig.pose_part("fluke_" + side, _pivot(parent, "", Vector3(s * 0.05, 0, -0.2)))
+	for i in 3:
+		rig.pose_part("plate_%d" % i, _pivot(body, "", Vector3(0, [0.42, 0.41, 0.35][i], [-0.06, -0.5, -0.92][i])))
 	NpcFx.add_idle(rig, "relay_beast", glow)
 	# Glide, Tail Lash, its moves' wind-ups and impacts, and its death.
 	var anim := LeviathanAnim.new()
