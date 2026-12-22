@@ -606,6 +606,7 @@ var _pack_cache := {}
 var _describe_cache := {}
 var _broods_by_team := {}
 var _buffs_by_team := {}
+var _marks_by_team := {}
 ## The last whole private state; updates that only carry changed keys are
 ## merged into it. Empty until the first whole one arrives.
 var _private_whole := {}
@@ -2341,6 +2342,7 @@ func _build_tick_view() -> void:
 	_describe_cache.clear()
 	_broods_by_team.clear()
 	_buffs_by_team.clear()
+	_marks_by_team.clear()
 	_team_view.clear()
 	# Replace each team's sets instead of clearing them in place. Peers retain
 	# previous ticks for spawn/gone comparisons and private delta recovery.
@@ -2925,7 +2927,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "marks": _mark_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -3172,6 +3174,28 @@ func _status_buff_state(team: int) -> Dictionary:
 			rows[_id_of(u)] = bits
 	_buffs_by_team[team] = rows
 	return rows
+
+
+## Stacking marks on every unit `team` can see (visuals/mark_fx.gd): unit ->
+## [[kind, count, full count, seconds left, who put it there], ...]. The last
+## is 0 when `team` can't see them, so a mark never says who is in the fog.
+func _mark_state(team: int) -> Dictionary:
+	if _marks_by_team.has(team):
+		return _marks_by_team[team]
+	var out := {}
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive or u.is_structure or (team >= 0 and not Game.can_see(team, u)):
+			continue
+		var rows := MarkFx.rows(u)
+		if rows.is_empty():
+			continue
+		for r in rows:
+			var src = r[4]
+			r[3] = snappedf(r[3], 0.1)
+			r[4] = _id_of(src) if src != null and is_instance_valid(src) and (team < 0 or Game.can_see(team, src)) else 0
+		out[_id_of(u)] = rows
+	_marks_by_team[team] = out
+	return out
 
 
 ## All 32 FLAGS2 bits are allocated. Hawser uses a separate status mask in
@@ -4452,7 +4476,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "status_buffs": _status_buff_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "status_buffs": _status_buff_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
