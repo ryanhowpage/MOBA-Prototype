@@ -63,6 +63,7 @@
 			"Systems: Upgrade prices in the build editor now account for parts you already added.",
 			"Systems: At 200% UI scale, objective timers and buttons stay clear of the scores and clock, and Voyager hover cards fit on screen.",
 			"Systems: At larger UI scales, the open Controls box stays readable and announcements leave room for the recall bar and objective progress.",
+			"Systems: The respawn countdown and the team elimination message stay readable at large UI scales, even with the Controls box open.",
 			"Systems: Matches load faster, and big team fights run smoother with the new look.",
 			"Systems: Bots no longer give up on a contested Salvage pit just as their last teammate arrives.",
 			"Systems: Bots can now answer a tower defense call right after calling off a push.",

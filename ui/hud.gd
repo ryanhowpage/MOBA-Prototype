@@ -65,6 +65,9 @@ var _relic_picker: RelicPicker
 static var _playtest_notice_shown := false
 var _basics_tween: Tween
 var _help_expanded := false
+var _defer_controls := false
+var _respawn_stack_active := false
+var _placing_relic := false
 ## True while the Tab scoreboard or the post-game screen covers the middle of
 ## the screen: the controls reminder and the left side panels hide meanwhile.
 var _overlay_open := false
@@ -226,6 +229,7 @@ func _ready() -> void:
 		add_child(_buffs)
 		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
+		_buffs.visibility_changed.connect(_place_feed)
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
 		_relic_picker.visibility_changed.connect(_place_feed)
@@ -241,6 +245,8 @@ func _ready() -> void:
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_respawn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_respawn.add_theme_constant_override("line_spacing", 0)
 	_respawn.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
 	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
 	_respawn.visible = false
@@ -433,7 +439,7 @@ func toggle_controls() -> void:
 ## first-match Basics card or the full list. Folded, the Controls button
 ## stands in for it.
 func _sync_help_box() -> void:
-	_help_scroll.visible = _help_box.visible and (_help_expanded or _basics_tween != null)
+	_help_scroll.visible = not _defer_controls and _help_box.visible and (_help_expanded or _basics_tween != null)
 
 
 func _set_help_expanded(on: bool) -> void:
@@ -708,9 +714,38 @@ func _place_portraits() -> void:
 ## get narrower; on a window too narrow even for that they drop back to the
 ## middle of the screen, under the controls box, as before.
 func _place_feed() -> void:
-	if _feed == null:
+	if _feed == null or _placing_relic:
 		return
 	var screen := get_viewport().get_visible_rect().size
+	_bond_banner.scale = Vector2.ONE
+	if _objectives != null:
+		_objectives.scale = Vector2.ONE
+	if _respawn_stack_active:
+		_respawn_stack_active = false
+		var bond_y := screen.y - 12.0 - ChampionPanel.PANEL_SIZE.y - BondBar.BondChip.H
+		_bonds.position.y = bond_y
+		if _relic_picker != null:
+			_relic_picker.scale = Vector2.ONE
+			_set_relic_bottom(bond_y - screen.y)
+	var keep_center := false
+	if _respawn != null and _respawn.visible:
+		var compact := screen.x < 1280.0 and get_window().content_scale_factor > 1.0
+		var line := _respawn.get_theme_font("font").get_string_size(_respawn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
+		var font_size := 24 if line.x > 380.0 else 40
+		_respawn.add_theme_font_size_override("font_size", font_size)
+		var normal := Rect2(screen * 0.5 - Vector2(190, 160), Vector2(380, 60))
+		if compact and (_help_expanded or normal.position.y < TopBar.bar_size().y + 34.0 \
+				or normal.intersects(_objectives.get_rect()) or normal.end.y > _announcement_limit(screen) \
+				or (_buffs != null and _buffs.visible and normal.intersects(_buffs.get_rect()))):
+			_place_respawn_stack(screen)
+			return
+		keep_center = compact
+		# Keep the original center and height, leaving the Controls column clear.
+		var half := clampf(screen.x * 0.5 - HELP_WIDTH - 20.0, 190.0, 300.0)
+		_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -half, -160, half, -100)
+	if _defer_controls:
+		_defer_controls = false
+		_sync_help_box()
 	if _help_scroll.visible and _help_expanded and get_window().content_scale_factor > 1.0 \
 			and screen.x - 16.0 - HELP_WIDTH - 8.0 < screen.x * 0.5 + FEED_MIN_WIDTH * 0.5:
 		_place_controls_above_feed(screen)
@@ -745,7 +780,15 @@ func _place_feed() -> void:
 		top = maxf(top_limit, limit - (bottom - top))
 		bottom = maxf(top + 1.0, limit)
 	var center_x := screen.x / 2.0
-	if _bond_banner.visible:
+	if keep_center and _bond_banner.visible:
+		# Use the gap above the centered countdown for the banner, and the
+		# free channel strip below it for the feed.
+		var y := _respawn.position.y - 30.0
+		_anchor(_bond_banner, 0, 0, 0, 0, center_x - 190.0, y, center_x + 190.0, y + 26.0)
+		top = _respawn.get_rect().end.y + 4.0
+		bottom = minf(limit, top + FEED_HEIGHT)
+		half_width = minf(half_width, 190.0)
+	elif _bond_banner.visible:
 		# Keep the feed and banner in one column to the left of an expanded
 		# help panel. On a narrow screen the column can move off center.
 		if _help_scroll != null and _help_scroll.visible:
@@ -793,6 +836,102 @@ func _place_feed() -> void:
 		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help_box.get_combined_minimum_size().y + pad_y)
 	_feed.max_height = bottom - top
 	_anchor(_feed, 0, 0, 0, 0, center_x - half_width, top, center_x + half_width, bottom)
+
+
+## Use the designed height, not the transient minimum while card text wraps.
+## GROW_DIRECTION_BEGIN keeps the lower edge fixed as the cards settle.
+func _set_relic_bottom(offset: float) -> void:
+	_placing_relic = true
+	_relic_picker.offset_top = offset - RelicPicker.SIZE.y
+	_relic_picker.offset_bottom = offset
+	_placing_relic = false
+
+
+## While dead the recall strip is free. Stack the feed, banner, Controls
+## and countdown between the score strip and the bottom HUD, in that order.
+func _place_respawn_stack(screen: Vector2) -> void:
+	_respawn_stack_active = true
+	var top := TopBar.bar_size().y + 4.0
+	var bottom := minf(_panel.position.y, _items.position.y) - 2.0
+	var banner := 28.0 if _bond_banner.visible else 0.0
+	# Reclaim the gap above the scaled ability bar before fitting the relics.
+	_bonds.position.y = bottom - BondBar.BondChip.H - 2.0
+	if _bonds.visible and _bonds.get_child_count() > 0:
+		bottom = _bonds.position.y - 2.0
+	var picker := _relic_picker != null and _relic_picker.visible
+	var small := picker and screen.y < 480.0
+	var label_h := 32.0 if small else 60.0
+	if small:
+		_respawn.add_theme_font_size_override("font_size", 24)
+	if picker:
+		var p := _relic_picker
+		_set_relic_bottom(bottom - screen.y)
+		p.pivot_offset = Vector2(p.size.x * 0.5, p.size.y)
+		var available := bottom - top - banner - label_h - 50.0
+		p.scale = Vector2.ONE * clampf(minf(available / p.size.y, (screen.x - 16.0) / p.size.x), 0.1, 1.0)
+		bottom = p.get_global_rect().position.y - 2.0
+	var space := bottom - top - label_h - 4.0 - banner
+	var defer := space < 117.0
+	if _buffs != null and _buffs.visible:
+		var side := _announcement_span(_buffs.get_rect().end.x + 4.0, screen.x - 16.0, top, bottom)
+		defer = defer or side.y - side.x < HELP_WIDTH * 0.75
+	if defer != _defer_controls:
+		_defer_controls = defer
+		_sync_help_box()
+	var help := _help_scroll.visible
+	var fit := clampf((space - 42.0) / 100.0, 0.75, 1.0)
+	var box_h := minf(124.0, maxf(100.0, space - 54.0)) if help else 0.0
+	var room := maxf(1.0, space - box_h * fit)
+	var k := clampf(room / 54.0, 0.75, 1.0)
+	var feed_h := minf(FEED_HEIGHT, room / k)
+	var box_y := top + feed_h * k + banner + 2.0
+	var label_y := box_y + box_h * fit + 2.0
+	var span := _announcement_span(8.0, screen.x - 8.0, label_y, label_y + label_h)
+	if _buffs != null and _buffs.visible and label_y + label_h > _buffs.position.y and label_y < _buffs.get_rect().end.y:
+		span.x = maxf(span.x, _buffs.get_rect().end.x + 4.0)
+	if label_y < _objectives.position.y + _objectives.size.y * 0.75 + 4.0:
+		span.x = maxf(span.x, _objectives.position.x + _objectives.size.x * 0.75 + 4.0)
+	if span.y - span.x < 350.0:
+		_respawn.add_theme_font_size_override("font_size", 24)
+	var width := minf(600.0, span.y - span.x)
+	var x := clampf((screen.x - width) * 0.5, span.x, span.y - width)
+	_anchor(_respawn, 0, 0, 0, 0, x, label_y, x + width, label_y + label_h)
+	_help_scroll.scale = Vector2.ONE
+	var clear_y := label_y
+	if help:
+		var bounds := _announcement_span(8.0, screen.x - 16.0, box_y, label_y)
+		if _buffs != null and _buffs.visible and box_y < _buffs.get_rect().end.y and label_y > _buffs.position.y:
+			bounds.x = maxf(bounds.x, _buffs.get_rect().end.x + 4.0)
+		fit = minf(fit, (bounds.y - bounds.x) / HELP_WIDTH)
+		_help_scroll.scale = Vector2.ONE * fit
+		_help_scroll.position = Vector2(bounds.y - HELP_WIDTH * fit, box_y)
+		_help_scroll.offset_bottom = box_y + box_h
+		if _help_scroll.position.x < _objectives.get_rect().end.x + 4.0:
+			clear_y = box_y
+	# Keep the timers above the first row which needs their column.
+	_objectives.scale = Vector2.ONE * clampf((clear_y - _objectives.position.y - 4.0) / _objectives.size.y, 0.75, 1.0)
+	var left := _objectives.get_global_rect().end.x + 4.0
+	var right := _corner.get_rect().end.x - _corner.get_combined_minimum_size().x - 4.0
+	var feed_span := _announcement_span(left, right, top, box_y)
+	var w := minf(FEED_WIDTH, (feed_span.y - feed_span.x) / k)
+	var fx := clampf((screen.x - w * k) * 0.5, feed_span.x, feed_span.y - w * k)
+	_feed.scale = Vector2.ONE * k
+	_feed.max_height = feed_h
+	_anchor(_feed, 0, 0, 0, 0, fx, top, fx + w, top + feed_h)
+	if _bond_banner.visible:
+		# The banner sits below the corner buttons and can use their column.
+		var text_w := ceilf(_bond_banner.get_theme_font("font").get_string_size(_bond_banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SUB).x) + 2.0
+		var bounds := _announcement_span(8.0, screen.x - 8.0, box_y - 28.0, box_y - 2.0)
+		if box_y - 28.0 < _objectives.get_global_rect().end.y:
+			var max_w := bounds.y - text_w * 0.75 - _objectives.position.x - 4.0
+			_objectives.scale = Vector2.ONE * clampf(max_w / _objectives.size.x, 0.75, _objectives.scale.x)
+			bounds.x = maxf(bounds.x, _objectives.get_global_rect().end.x + 4.0)
+		if _buffs != null and _buffs.visible and box_y > _buffs.position.y:
+			bounds.x = maxf(bounds.x, _buffs.get_rect().end.x + 4.0)
+		var scale_x := clampf((bounds.y - bounds.x) / text_w, 0.75, 1.0)
+		_bond_banner.scale = Vector2.ONE * scale_x
+		var bx := clampf((screen.x - text_w * scale_x) * 0.5, bounds.x, bounds.y - text_w * scale_x)
+		_anchor(_bond_banner, 0, 0, 0, 0, bx, box_y - 28.0, bx + text_w, box_y - 2.0)
 
 
 func _announcement_limit(screen: Vector2) -> float:
@@ -985,12 +1124,17 @@ func _process(_delta: float) -> void:
 		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
 	_watch_quest()
-	_respawn.visible = not champ.alive and not Game.game_over
-	if _respawn.visible:
+	var dead: bool = not champ.alive and not Game.game_over
+	if dead:
+		var previous := _respawn.text
 		if Game.is_eliminated(champ.team):
 			_respawn.text = KillFeed.title_case("Your team is out. Watch the last two teams fight it out.")
 		else:
 			_respawn.text = KillFeed.title_case("Respawning in %d") % int(ceilf(champ.respawn_left))
+		# A team can be eliminated while its countdown is already visible.
+		if _respawn.visible and previous != _respawn.text:
+			_place_feed()
+	_respawn.visible = dead
 	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
 	if is_instance_valid(champ.carried_cell):
 		var cell = champ.carried_cell
@@ -1092,7 +1236,10 @@ func _update_bonds(delta: float) -> void:
 			if r[1] == "combo":
 				notice("%s!" % r[0], BondBar.GOLD)
 				Audio.play_ui("ui_confirm", -4.0)
+	var had_bonds := _bonds.visible and _bonds.get_child_count() > 0
 	_bonds.show_rows(rows, _combo_flashes)
+	if _respawn.visible and had_bonds != _bonds.visible:
+		_place_feed()
 
 
 ## Opens the ping wheel around screen point `at`.
@@ -1148,7 +1295,7 @@ func announce_under(m: Vector2) -> Dictionary:
 		if slot >= 0:
 			return {"kind": SmartPings.ITEM, "index": slot, "label": ""}
 	if _objectives != null and _objectives.is_visible_in_tree():
-		var label := _objectives.label_at(m - _objectives.get_global_rect().position)
+		var label := _objectives.label_at(_objectives.get_global_transform().affine_inverse() * m)
 		if label != "":
 			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": label}
 	return {}
