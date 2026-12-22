@@ -53,10 +53,12 @@ func show_state(state: Dictionary) -> void:
 	_badge.badge = worn
 	_badge.visible = BadgeIcon.known(worn)
 	_name.text = AccountSession.display_name()
-	_level.text = "Level %d" % state.level
-	_keys.text = keys_text(int(state.keys)) if state.keys > 0 else ""
+	var hidden: bool = state.get("no_level", false)
+	_level.text = BadgeIcon.title(worn, state.badge.get("note", "")) if hidden else "Level %d" % state.level
+	_keys.text = keys_text(int(state.keys)) if state.keys > 0 and not hidden else ""
+	_bar.visible = not hidden
 	_bar.show_state(state)
-	tooltip_text = "Your Profile: %d Of %d XP To Level %d" % [state.into, state.need, int(state.level) + 1]
+	tooltip_text = "Your Profile" if hidden else "Your Profile: %d Of %d XP To Level %d" % [state.into, state.need, int(state.level) + 1]
 
 
 static func keys_text(keys: int) -> String:

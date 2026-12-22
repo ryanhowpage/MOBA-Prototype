@@ -53,7 +53,7 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 
 - `enforce` turns locked Voyagers on per channel. While it is false for a channel, levels and Keys still count but everything is open.
 - `founders_before` is the date unlocks go LIVE (empty: not yet). Accounts made before it keep every Voyager and get the Founder badge.
-- Developer and Contributor badges are given on the admin page or with `give-badge`. DEV Tester comes from the Discord role. Creator belongs to `creator_discord_id`. Creators, developers and testers have every Voyager, new ones included.
+- Developer and Contributor badges are given on the admin page or with `give-badge`. DEV Tester comes from the Discord role. Creator belongs to the first ID in `ACCOUNTS_ADMIN_DISCORD_IDS`; that account shows no level to anyone. Creators, developers and testers have every Voyager, new ones included.
 - Join tickets carry the channel, level, unlocked Voyagers and worn badge, so a game server checks picks without asking the service. A server that hasn't reached the service yet locks nothing.
 
 ## Account administration

@@ -629,7 +629,10 @@ func breakdown(r: Dictionary) -> String:
 	var card: Array = r.get("card", [])
 	if card.size() == 3:
 		var title := BadgeIcon.title(card[0], card[1])
-		lines.append("Account level %d%s" % [card[2], "   " + title if title != "" else ""])
+		if card[2] > 0:
+			lines.append("Account level %d" % card[2])
+		if title != "":
+			lines.append(title)
 	lines.append("Damage to Voyagers: %s  (%s kinetic, %s energy, %s true)" % [
 		fmt(column_value(r, "damage")), fmt(r.damage_to_champions[0]), fmt(r.damage_to_champions[1]), fmt(r.damage_to_champions[2])])
 	lines.append("Total damage: %s   To structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])

@@ -1413,7 +1413,7 @@ func _draw_teams(drafting: bool) -> void:
 			if account.size() == 3 and seat.peer != 0:
 				parts.badge.badge = account[0]
 				parts.badge.visible = BadgeIcon.known(account[0])
-				if not drafting:
+				if not drafting and account[2] > 0:
 					parts.sub.text = "Level %d  ·  %s" % [account[2], line]
 			if seat.ready and not drafting and seat.peer != 0:
 				parts.sub.add_theme_color_override("font_color", COL_GOOD)
@@ -1421,7 +1421,10 @@ func _draw_teams(drafting: bool) -> void:
 			box_seat.tooltip_text = "%s\n%s%s" % [who, line, ("\nSpells: " + spells) if spells != "" else ""]
 			if account.size() == 3 and seat.peer != 0:
 				var badge_title := BadgeIcon.title(account[0], account[1])
-				box_seat.tooltip_text += "\nAccount level %d%s" % [account[2], "  ·  " + badge_title if badge_title != "" else ""]
+				if account[2] > 0:
+					box_seat.tooltip_text += "\nAccount level %d" % account[2]
+				if badge_title != "":
+					box_seat.tooltip_text += "\n" + badge_title
 			var can_move: bool = not drafting and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
 				box_seat.tooltip_text = "Move to this seat"

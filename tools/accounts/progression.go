@@ -45,7 +45,6 @@ type progressionVoyager struct {
 
 type progression struct {
 	Enforce        map[string]bool `json:"enforce"`
-	Creator        string          `json:"creator_discord_id"`
 	FoundersBefore string          `json:"founders_before"`
 	DayStarts      int             `json:"day_starts_utc_hour"`
 	LevelCost      struct {
@@ -289,7 +288,7 @@ func (s *service) progress(q queryAll, a account, channel string) (progressState
 		return st, e
 	}
 	// One of one: no admin action can give it.
-	if s.prog.Creator != "" && a.did == s.prog.Creator {
+	if s.cfg.creator != "" && a.did == s.cfg.creator {
 		st.Badges = append(st.Badges, badge{ID: "creator"})
 	}
 	for _, id := range grantedBadges {
@@ -337,6 +336,12 @@ func (st progressState) everything(channel string) bool {
 	return !(channel == "dev" && st.AsNew) && (st.hasBadge("creator") || st.hasBadge("developer") || st.hasBadge("tester"))
 }
 
+// noLevel is true for the Creator: no level shows anywhere, to them or to
+// others. "Test as a new player" shows it on DEV.
+func (st progressState) noLevel(channel string) bool {
+	return !(channel == "dev" && st.AsNew) && st.hasBadge("creator")
+}
+
 // voyagers returns every Voyager the account owns for good.
 func (s *service) voyagers(a account, st progressState, channel string) []string {
 	asNew := channel == "dev" && st.AsNew
@@ -371,7 +376,7 @@ func (s *service) progressReply(q queryAll, a account, channel string) (map[stri
 	out := map[string]any{
 		"channel": channel, "xp": st.XP, "level": level, "into": into, "need": need, "keys": st.Keys, "credits": st.Credits,
 		"unlocks": s.prog.Enforce[channel], "open": s.prog.open(channel, s.now().Unix()), "locked": s.prog.locked(channel, s.now().Unix()),
-		"owned": s.voyagers(a, st, channel), "everything": st.everything(channel),
+		"owned": s.voyagers(a, st, channel), "everything": st.everything(channel), "no_level": st.noLevel(channel),
 		"badges": st.Badges, "badge": st.worn(), "as_new": channel == "dev" && st.AsNew, "last": nil,
 	}
 	var detail string
@@ -650,7 +655,8 @@ func (s *service) publicProgression(w http.ResponseWriter, r *http.Request) erro
 // ticket. Owned leaves out the Voyagers that are open to everyone.
 type ticketProgress struct {
 	Channel    string   `json:"ch,omitempty"`
-	Level      int      `json:"lvl,omitempty"`
+	// Level 0 means no level is shown.
+	Level      int      `json:"lvl"`
 	Everything bool     `json:"all,omitempty"`
 	Owned      []string `json:"voy,omitempty"`
 	Badge      string   `json:"badge,omitempty"`
@@ -669,7 +675,9 @@ func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
 		return ticketProgress{}, e
 	}
 	out := ticketProgress{Channel: channel, Everything: st.everything(channel)}
-	out.Level, _, _ = s.prog.level(st.XP)
+	if !st.noLevel(channel) {
+		out.Level, _, _ = s.prog.level(st.XP)
+	}
 	worn := st.worn()
 	out.Badge, out.BadgeNote = worn.ID, worn.Note
 	if !out.Everything {

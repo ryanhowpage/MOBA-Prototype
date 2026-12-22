@@ -1,7 +1,6 @@
 {
   "enforce": {"main": false, "dev": true},
   "founders_before": "",
-  "creator_discord_id": "1471679016632189105",
   "day_starts_utc_hour": 9,
   "level_cost": {"first": 100, "step": 35, "max": 400},
   "xp": {

@@ -102,7 +102,7 @@ class Seat extends Control:
 		if account.size() == 3 and BadgeIcon.known(account[0]):
 			BadgeIcon.draw_on(self, account[0], Rect2(inset - 2*s, bottom + 36*s, 18*s, 18*s))
 			who_x += 18*s
-		var side := "You" if mine else ("Lv %d" % account[2] if account.size() == 3 else "")
+		var side := "You" if mine else ("Lv %d" % account[2] if account.size() == 3 and account[2] > 0 else "")
 		label(Vector2(who_x, bottom + 50*s), who, 13, Palette.SOFT, w - who_x - (48*s if side != "" else inset))
 		if side != "":
 			label(Vector2(inset, bottom + 50*s), side, 12, Palette.GOLD if mine else Palette.DIM, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
