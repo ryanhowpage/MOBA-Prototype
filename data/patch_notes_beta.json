@@ -285,6 +285,7 @@
 			"Systems: Relay Prime's river and its water rings no longer show on the side lanes, the middle lane or the objective pits.",
 			"Systems: Mode, relic and Reactor names in Voyager select are no longer cut off.",
 			"Systems: The loading screen of a two-team match no longer lists a Green Team.",
+			"Systems: Fog of war has a new look on every map. Ground your team can't see goes dark with a soft edge instead of a gray haze and an outline, the jagged shadows behind walls are gone, and it fades in and out as you move. What you can see is the same.",
 			"Systems: The Delta has all-new art. It is now an old furnace deck: worn plating, brick furnace blocks with vats, stacks and turbines on their roofs, steam over vents in place of the brush gas, and rivers of melt far below. Its minimap is repainted to match. The map plays exactly the same.",
 			"Bot training: Lane self-play now times last hits and can use the selected ability to secure a minion. Evaluation reports track farming rates and unsuccessful orders.",
 			"Systems: The post-game screen is larger and easier to read, with a result and MVP banner and the numbers lined up in columns.",

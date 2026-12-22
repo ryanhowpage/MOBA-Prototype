@@ -321,7 +321,7 @@ void fragment() {
 	col = mix(col, frost_col * (0.92 + 0.14 * sn), cover * 0.85);
 	float lip = face * aa_soft_line(0.02, 0.045, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = mix(0.6 + dt.z, 0.92, cover);
 	METALLIC = 0.4 * (1.0 - cover);
 	EMISSION = glow_col * lip * lip_energy * (1.0 - fog * 0.9);
@@ -366,7 +366,7 @@ void fragment() {
 	cover *= 1.0 - haze;
 	body = mix(body, frost_col * (0.9 + 0.15 * sn), cover * 0.85);
 	float fog = PLAY_FOG;
-	ALBEDO = mix(body * (1.0 - haze), PLAY_FOG_COL, fog * 0.85);
+	ALBEDO = body * (1.0 - haze) * mix(vec3(1.0), PLAY_FOG_COL, fog);
 	ROUGHNESS = mix(0.65, 0.92, cover);
 	METALLIC = 0.35 * (1.0 - cover) * (1.0 - haze);
 	SPECULAR = 0.5 * (1.0 - haze);
