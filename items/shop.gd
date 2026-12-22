@@ -722,14 +722,19 @@ static func remember_consumable(inv: Inventory, id: String) -> bool:
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
 ## Custom builds can also suggest consumables and stop at inventory capacity.
-static func next_in_build(champ, ids: Array, custom := false) -> ItemData:
+## A consumable is suggested once per match, except in the last `refills` ids
+## (the build's Consumables group), which come back whenever none is held.
+static func next_in_build(champ, ids: Array, custom := false, refills := 0) -> ItemData:
 	var inv: Inventory = champ.inventory
-	for id in ids:
-		var item := get_item(id)
+	for i in ids.size():
+		var item := get_item(ids[i])
 		if item == null or inv.has_item(item.id):
 			continue
-		if item.is_consumable() and (not custom or inv.get_meta("bought_consumables", {}).has(item.id)):
-			continue
+		if item.is_consumable():
+			if not custom:
+				continue
+			if i < ids.size() - refills and inv.get_meta("bought_consumables", {}).has(item.id):
+				continue
 		if inv.slots.any(func(held): return held != null and _includes_component(held, item.id)):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():

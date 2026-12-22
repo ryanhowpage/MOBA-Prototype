@@ -1549,5 +1549,5 @@ func suggested_next() -> ItemData:
 	if not _rec_paths.is_empty():
 		var path: Dictionary = _rec_paths[_rec_index]
 		var custom: bool = path.get("custom", false)
-		return Shop.next_in_build(champ, ChampionBuilds.path_items(path, custom), custom)
+		return Shop.next_in_build(champ, ChampionBuilds.path_items(path, custom), custom, path.get("consumables", []).size())
 	return Shop.next_build_target(champ)
