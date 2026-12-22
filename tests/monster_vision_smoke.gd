@@ -20,6 +20,9 @@ func _run() -> void:
 	Game.player = viewer
 	_pulse()
 	_gust()
+	Game.vision = Vision.new()
+	add_child(Game.vision)
+	_beacon()
 	print("RESULT: %d failure(s)" % _failures)
 	get_tree().quit(int(_failures > 0))
 
@@ -96,3 +99,25 @@ func _gust() -> void:
 	beast.free()
 	outside.free()
 	inside.free()
+
+
+func _beacon() -> void:
+	var koi := PrismKoiCamp.new()
+	koi.position = Vector3(20, 0, 20)
+	koi.owner_team = Game.TEAM_BLUE
+	koi.beacon_until = Game.match_time + 75.0
+	Game.map_info["koi"] = [koi]
+	Game.clouds.append(PackedVector2Array([Vector2(24, 24), Vector2(26, 24), Vector2(26, 26), Vector2(24, 26)]))
+	var mini := MinimapFog.new()
+	var half := Vector2(72, 72)
+	mini.update(1.0, half)
+	# Cell centers (21,21), (25,25), (-21,-21), two meters per pixel.
+	_check(mini._img.get_pixel(46, 46).a == 0, "V31 owned beacon clears its river half")
+	_check(mini._img.get_pixel(48, 48).a > 0 and mini._img.get_pixel(25, 25).a > 0,
+			"V31 clouds and the other river half stay dark")
+	koi.beacon_until = Game.match_time
+	mini.update(1.0, half)
+	_check(mini._img.get_pixel(46, 46).a > 0, "V31 expired beacon loses sight")
+	Game.clouds.pop_back()
+	Game.map_info.erase("koi")
+	koi.free()
