@@ -3781,6 +3781,8 @@ func _zone_effect(n) -> Dictionary:
 		fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
 			"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
 		fx["team"] = team
+		if not n.visual_only:
+			fx["lands"] = true  # a real landing: clients sound it when it falls
 		# Its rim (hazard dashes for silences and other hard CC, dots for
 		# slows), so clients draw what it does. Additive: older clients
 		# fall back to "stun".

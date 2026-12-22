@@ -16,6 +16,9 @@ var ability: AbilityData = null
 var fx_style := ""
 ## Only shows the flash (repulse uses it); deals no damage.
 var visual_only := false
+## A client's copy of a circle that really lands on the server, so it sounds
+## its own landing (net/client_world.gd). Rings that are only drawn stay quiet.
+var sounds_landing := false
 ## Transfer Orbit: the circle rides along with this unit (plus
 ## follow_offset) for its first follow_time seconds, then stays put.
 var follow_unit = null
@@ -94,7 +97,7 @@ func _explode() -> void:
 		AbilityFx.area_land(self)
 	if visual_only:
 		# A client's copy never reports to Game.fx, so it sounds its own landing.
-		if warning_lead <= 0.0 and Game.viewer_sees_landing(team, global_position):
+		if sounds_landing and warning_lead <= 0.0 and Game.viewer_sees_landing(team, global_position):
 			Audio.play_landing(fx_style, global_position)
 		return
 	Game.emit_fx("area_land", caster if is_instance_valid(caster) else null, global_position, {"ability": ability, "team": team})

@@ -294,8 +294,12 @@ func _pressurized() -> bool:
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	var still := idle_weight()
-	var breath := sin(time * TAU / BREATH_TIME)
+	var breath := sin(time * TAU / BREATH_TIME) if not dying else 0.0
 	_sag = move_toward(_sag, 0.0 if _pressurized() else 1.0, delta * 3.0)
+	if dying or (cast_pulse > 0.0 and cast_key != "E"):
+		_hop_t = -1.0
+	if dying or (cast_pulse > 0.0 and cast_key != "R"):
+		_rip_t = -1.0
 	if _hop_t >= 0.0:
 		_hop_t += delta
 		if _hop_t > HOP_TIME:
@@ -315,11 +319,25 @@ func _pose(delta: float) -> void:
 	arm_l.rotation.z += 0.12 + breath * 0.02 * still - _sag * 0.04
 	arm_r.rotation.z -= 0.12 + breath * 0.02 * still - _sag * 0.04
 
+	if time > 0.0:
+		var sigh := flourish()
+		var roll := cos(gait_phase) * minf(stride_scale, 1.0)
+		torso.rotation.z -= 0.055 * roll
+		head.rotation.z += 0.042 * roll
+		head.rotation.y += 0.32 * sigh
+		arm_l.rotation.z += 0.27 * sigh
+		arm_r.rotation.x -= 0.68 * sigh
+		torso.rotation.y -= 0.18 * sigh
+		torso.position.y += 0.035 * sigh
+		_swing_gear()
+
 	# Basic attacks: the next swing winds up, the last one follows through.
 	_attack_pose()
 
 	_hip_gun.visible = true
 	_hand_gun.visible = false
+	if time > 0.0:
+		_hand_gun.rotation = Vector3(PI * 0.5, 0, 0)
 	_mallet.visible = true
 	_hand_panel.visible = false
 	_ring_hand.visible = false
@@ -335,7 +353,7 @@ func _pose(delta: float) -> void:
 	var puff := 0.0
 
 	var t := cast_t()
-	var env := cast_env()
+	var env := cast_env() * ease01(t / 0.16)
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
 			# Burst Seal: the foam gun up in both hands, spraying down the
@@ -343,24 +361,38 @@ func _pose(delta: float) -> void:
 			_hip_gun.visible = false
 			_hand_gun.visible = true
 			_mallet.visible = false
-			var shake := sin(time * 50.0) * 0.04 * ease01(t * 4.0)
-			var sweep := sin(t * PI * 1.5) * 0.18
-			_arm(arm_r, Vector3(-1.45 + shake, 0, -0.05), env)
-			_arm(arm_l, Vector3(-1.3 + shake, 0, -0.55), env)
-			torso.rotation.y += (sweep - 0.15) * env
-			torso.rotation.x -= 0.1 * env
-			hips.position.y -= 0.06 * env
+			var shake := sin(t * TAU * 3.0) * 0.045
+			var sweep := sin(t * PI * 1.5) * 0.12
+			_arm(arm_r, Vector3(-1.45 + shake, 0, 0.43), env)
+			_arm(arm_l, Vector3(-1.43 + shake, 0, -0.49), env)
+			# Keep the sculpted gun level while the elbow comes in to meet the brace.
+			_hand_gun.basis = arm_r.basis.inverse() * Basis(Vector3.RIGHT, 0.12 + shake)
+			# Lean into the right boot and sight down the barrel over the bracing glove.
+			hips.position.x -= 0.095 * env
+			torso.rotation.z += 0.28 * env
+			head.rotation.z -= 0.42 * env
+			head.rotation.x += 0.21 * env
+			torso.rotation.y += sweep * env
+			torso.rotation.x -= (0.1 + shake) * env
+			hips.position.y -= 0.035 * env
+			leg_l.rotation.z += 0.32 * env
 			leg_l.rotation.x -= 0.22 * env
+			leg_r.rotation.z -= 0.19 * env
 			leg_r.rotation.x += 0.18 * env
 		"W":
 			# Patch: the right glove peels a panel off the left forearm, then
 			# flicks it out toward the ally.
-			var peel := ease01(t / 0.3)
-			var flick := ease01((t - 0.3) / 0.15)
-			_arm(arm_l, Vector3(-1.2, 0, -0.6), env)
-			_arm(arm_r, Vector3(lerpf(-1.1, -1.6, flick), 0, lerpf(0.75, -0.7, flick)), env)
-			torso.rotation.y += lerpf(0.35, -0.45, flick) * env
-			_hand_panel.visible = t < 0.42
+			var reach := ease01(t / 0.09)
+			var flick := ease01((t - 0.09) / 0.11)
+			var follow := sin(PI * clampf((t - 0.2) / 0.55, 0.0, 1.0))
+			var present := reach * env
+			_arm(arm_l, Vector3(-1.24 + 0.55 * flick, 0, -0.54 + 0.94 * flick), present)
+			_arm(arm_r, Vector3(-1.12 - 0.48 * flick + 0.36 * follow, 0,
+					0.69 - 1.16 * flick - 0.48 * follow), present)
+			torso.rotation.y += (0.28 - 0.74 * flick - 0.16 * follow) * present
+			torso.rotation.x += (0.08 + 0.12 * flick) * present
+			head.rotation.y += 0.38 * flick * present
+			_hand_panel.visible = t >= 0.07 and t < 0.2
 			_mallet.visible = false
 	# Bounce: crouch, puff up, hop, squash on landing.
 	if _hop_t >= 0.0 and not dying:
@@ -370,13 +402,15 @@ func _pose(delta: float) -> void:
 		var air := sin(PI * air_t) if e > HOP_CROUCH and e < HOP_CROUCH + HOP_AIR else 0.0
 		var land := e - HOP_CROUCH - HOP_AIR
 		var squash := sin(PI * clampf(land / (HOP_TIME - HOP_CROUCH - HOP_AIR), 0.0, 1.0)) if land > 0.0 else 0.0
-		var hold := 1.0 - ease01((e - HOP_TIME + 0.08) / 0.08)
+		var hold := ease01(e / 0.085) * (1.0 - ease01((e - HOP_TIME + 0.18) / 0.18))
 		puff = maxf(crouch, ease01(e / 0.2)) * (1.0 - ease01(land / 0.2)) * 0.35
-		hips.position.y += (0.65 * air - 0.22 * crouch - 0.16 * squash) * hold
-		var tuck := (0.7 * air + 0.5 * crouch + 0.4 * squash) * hold
+		hips.position.y += (0.65 * air - 0.075 * crouch - 0.07 * squash) * hold
+		var tuck := (0.85 * air + 0.31 * crouch + 0.24 * squash) * hold
 		leg_l.rotation.x = lerpf(leg_l.rotation.x, -tuck, hold)
 		leg_r.rotation.x = lerpf(leg_r.rotation.x, -tuck * 0.9, hold)
-		torso.rotation.x += (0.3 * crouch + 0.25 * squash - 0.1 * air) * hold
+		torso.rotation.x += (0.38 * crouch + 0.35 * squash - 0.16 * air) * hold
+		torso.rotation.y += 0.32 * air * cos(PI * air_t)
+		head.rotation.x -= 0.22 * (crouch + squash)
 		_arm(arm_l, Vector3(-0.4 - 0.8 * air, 0, 0.9 * air + 0.3), hold)
 		_arm(arm_r, Vector3(-0.4 - 0.8 * air, 0, -0.9 * air - 0.3), hold)
 		hips.scale = Vector3(1.0 + 0.1 * squash + 0.05 * crouch, 1.0 - 0.12 * squash - 0.06 * crouch + 0.05 * air, 1.0 + 0.1 * squash + 0.05 * crouch)
@@ -384,24 +418,26 @@ func _pose(delta: float) -> void:
 	# canvas strips spring out, then it settles shut.
 	if _rip_t >= 0.0:
 		var e := _rip_t
-		var grab := ease01(e / 0.12)
-		var yank := ease01((e - 0.12) / 0.12)
-		var burst := ease01((e - 0.22) / 0.18)
-		var settle := ease01((e - 0.9) / 0.4)
-		var hold := 1.0 - settle
-		_arm(arm_l, Vector3(lerpf(lerpf(-0.3, -1.35, grab), -0.2, yank), 0, lerpf(-0.45, 0.85, yank)), hold)
-		torso.rotation.z -= 0.15 * yank * hold
-		torso.rotation.x += (0.12 * grab - 0.22 * burst) * hold
-		hips.position.y -= 0.1 * yank * hold
+		var grab := ease01(e / 0.065)
+		var yank := ease01((e - 0.065) / 0.075)
+		var burst := ease01((e - 0.085) / 0.065)
+		var settle := ease01((e - 0.54) / 0.64)
+		var hold := grab * (1.0 - settle)
+		var recoil := sin(PI * clampf((e - 0.14) / 0.42, 0.0, 1.0))
+		_arm(arm_l, Vector3(-0.93 + 0.69 * yank, 0, -0.36 + 1.58 * yank + 0.22 * recoil), hold)
+		torso.rotation.z -= (0.21 * yank - 0.12 * recoil) * hold
+		torso.rotation.y += (0.3 - 0.58 * yank) * hold
+		torso.rotation.x += (0.14 - 0.32 * burst + 0.13 * recoil) * hold
+		hips.position.y -= 0.065 * yank * hold
 		head.rotation.x -= 0.3 * burst * hold
-		_arm(arm_r, Vector3(-0.6, 0, -0.5 * burst), hold * burst)
+		_arm(arm_r, Vector3(-0.68 - 0.45 * recoil, 0, -1.05), hold * burst)
 		if yank > 0.0 and e < 0.95:
 			_ring_chest.visible = false
 			_ring_hand.visible = true
-			_stretch_cord(hand_l.global_position, _ring_chest.global_position)
-		_lid.position = Vector3(0, 0.95 + 0.55 * burst * hold, -0.25 * burst * hold)
+			_stretch_cord(_ring_hand.global_position, _ring_chest.global_position)
+		_lid.position = Vector3(0, 0.95 + (0.55 + 0.12 * recoil) * burst * hold, -0.25 * burst * hold)
 		_lid.rotation.x = -1.6 * burst * hold
-		var pop := sin(PI * clampf((e - 0.22) / 0.3, 0.0, 1.0))
+		var pop := sin(PI * clampf((e - 0.085) / 0.32, 0.0, 1.0))
 		_canvas.position.y = 0.94 + 0.1 * burst * hold
 		_canvas.scale = Vector3.ONE * (1.0 + 0.35 * pop + 0.4 * burst * hold)
 		for s in _strips:
@@ -426,29 +462,54 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 
 
+## Each impulse runs from the pose clock so interrupted casts leave no residual swing.
+func _swing_gear() -> void:
+	var walk := minf(stride_scale, 1.0)
+	var jolt := sin(TAU * (1.0 - attack_kick)) * attack_kick
+	if _hop_t >= 0.0:
+		jolt += sin(_hop_t * 14.0) * (1.0 - ease01(_hop_t / HOP_TIME))
+		jolt += 0.75 * sin(TAU * clampf((_hop_t - HOP_CROUCH - HOP_AIR) / 0.26, 0.0, 1.0))
+	elif _rip_t >= 0.0:
+		jolt += sin(15.0 * _rip_t) * (1.0 - ease01(_rip_t / RIP_TIME))
+	elif cast_pulse > 0.0:
+		jolt += sin(TAU * cast_t()) * cast_pulse
+	var drift := sin(time * TAU / BREATH_TIME) * 0.06 + 0.21 * flourish()
+	_lantern.rotation = Vector3(0.46 * sin(gait_phase - 1.1) * walk + 0.72 * jolt + drift,
+			0, 0.28 * cos(gait_phase - 1.1) * walk - 0.34 * jolt)
+	_tarp.rotation = Vector3(0.25 * sin(2.0 * gait_phase - 0.7) * walk - 0.38 * jolt,
+			0.14 * jolt, 0.14 * sin(gait_phase) * walk)
+	_rope.rotation = Vector3(0.24 * sin(gait_phase - 0.55) * walk + 0.3 * jolt,
+			0, 0.15 * jolt + 0.5 * drift)
+
+
 ## Mallet thump (overhead, straight down) and backhand (across the body and
 ## out), alternating: the wind-up shows the next swing, the kick the last one.
 func _attack_pose() -> void:
-	var wu := windup_blend
 	var k := attack_kick
+	var wu := windup_blend * (1.0 - ease01(k * 3.0))
+	var follow := sin(PI * k)
 	if wu > 0.0:
 		if _next_swing == 0:
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(-2.7, 0, -0.15), wu)
-			torso.rotation.x -= 0.12 * wu
+			torso.rotation.x -= 0.19 * wu
+			torso.rotation.y -= 0.28 * wu
+			arm_l.rotation.z += 0.48 * wu
 		else:
 			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.3, 0.3, 0.85), wu)
 			torso.rotation.y += 0.45 * wu
 	if k > 0.0:
 		var strike := ease01(k * 1.6)
 		if _kick_swing == 0:
-			arm_r.rotation = arm_r.rotation.lerp(Vector3(-0.95, 0, -0.12), strike)
-			torso.rotation.x += 0.22 * strike
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.19 + 0.52 * follow, 0, 0.21), strike)
+			torso.rotation.x += 0.31 * strike
+			torso.rotation.y += 0.24 * strike
+			arm_l.rotation.z += 0.57 * strike
 			hips.position.y -= 0.05 * strike
 		else:
-			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.35, -0.2, -1.0), strike)
-			torso.rotation.y -= 0.4 * strike
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.42, -0.2, -0.65 - 0.62 * follow), strike)
+			torso.rotation.y -= (0.43 + 0.28 * follow) * strike
 	if wu > 0.0 or k > 0.0:
-		_mallet.rotation.x = lerpf(0.55, -0.3, maxf(wu, k))
+		_mallet.rotation.x = lerpf(0.55, -0.3, wu) + (0.57 + 0.25 * follow) * k
 	else:
 		_mallet.rotation.x = 0.55
 
@@ -466,7 +527,7 @@ func _stretch_cord(a: Vector3, b: Vector3) -> void:
 	var up := d.normalized()
 	var ref := Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT
 	var x := up.cross(ref).normalized()
-	_cord.basis = Basis(x, up, x.cross(up)).scaled(Vector3(1, d.length(), 1))
+	_cord.basis = Basis(x, up * d.length(), x.cross(up))
 
 
 ## Death: the suit deflates, Bivouac drops to the knees, then sits back on the
@@ -492,3 +553,17 @@ func _death_pose(d: float) -> void:
 	_mallet.visible = true
 	_hand_gun.visible = false
 	_hip_gun.visible = true
+
+
+## One last rattle as the canister catches the falling suit.
+func _death_extra(d: float) -> void:
+	var brace := ease01((d - 0.48) / 0.34)
+	var rattle := sin(TAU * clampf((d - 0.58) / 0.42, 0.0, 1.0)) * (1.0 - d)
+	torso.position.y = 0.0
+	torso.rotation.x += 0.24 * sin(PI * d) - 0.65 * rattle
+	head.rotation.z = 0.26 * brace
+	arm_r.rotation.x -= 0.9 * sin(PI * d)
+	_mallet.rotation.x = 0.55 - 0.38 * brace + rattle
+	_lantern.rotation = Vector3(0.42 * brace + 1.2 * rattle, 0, -0.3 * sin(PI * d))
+	_tarp.rotation = Vector3(0.32 * brace - rattle, 0, 0)
+	_rope.rotation = Vector3(0.26 * brace + 0.65 * rattle, 0, 0)
