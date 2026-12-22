@@ -44,7 +44,16 @@ static func pick(units: Array, team: int, p: Vector3, exclude = null, lean := Ve
 	var best = null
 	var best_score := INF
 	var best_enemy := false
+	var tilt := Vector2(lean.x, lean.z).length()
 	for u in units:
+		# Runs every frame over every unit, so the ones nowhere near the cursor
+		# go first, before the sight checks.
+		if u == null or not is_instance_valid(u) or not u.is_inside_tree():
+			continue
+		var at: Vector3 = u.global_position
+		var reach: float = u.radius + PICK_SLACK + pick_height(u) * tilt + 0.01
+		if absf(at.x - p.x) > reach or absf(at.z - p.z) > reach:
+			continue
 		if not outlinable(u, team) or u == exclude:
 			continue
 		# The Voyagers-only key (core/player_controller.gd): other enemies are skipped.

@@ -172,7 +172,7 @@ static func _item_rows(u: Champion, out: Array) -> void:
 				less[pair[1]] = maxf(left, less.get(pair[1], 0.0))
 	for kind in less:
 		out.append([kind, 1, 1, less[kind], null])
-	for c in Game.units:
+	for c in Game.voyagers:
 		if not (is_instance_valid(c) and c is Champion) or c.team == u.team:
 			continue
 		if c.stow_mark_target == u and c.stow_mark_until > now:
