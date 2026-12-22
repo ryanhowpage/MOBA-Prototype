@@ -1,0 +1,48 @@
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+DedicatedServer: chat [team] Zorblax: hello
+ERROR: Cannot write C:\Users\runneradmin\x.txt for runneradmin at 192.168.1.4:7777
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _initialize (res://c.gd:4)
+ERROR: test crash
+   at: crash (core/core_bind.cpp:349)
+   GDScript backtrace (most recent call first):
+       [0] boom (res://c.gd:7)
+       [1] _initialize (res://c.gd:5)
+
+================================================================
+CrashHandlerException: Program crashed with signal 4
+Engine version: Godot Engine v4.7.1.stable.official (a13da4feb8d8aefc283c3763d33a2f170a18d541)
+Dumping the backtrace. Please include this when reporting the bug on: https://github.com/godotengine/godot/issues
+Load address: 7ff691c70000
+
+[1] 7ff7d5d42443 (main+40d2443) - no debug info in PE/COFF executable
+[2] 7fff547e11c2 (ntdll.dll+1211c2) - no debug info in PE/COFF executable
+[3] 7fff548269be (ntdll.dll+1669be) - no debug info in PE/COFF executable
+[4] 7fff546d2a36 (ntdll.dll+12a36) - no debug info in PE/COFF executable
+[5] 7fff548262fd (ntdll.dll+1662fd) - no debug info in PE/COFF executable
+[6] 7ff7d552307d (main+38b307d) - no debug info in PE/COFF executable
+[7] 7ff7d22c6649 (main+656649) - no debug info in PE/COFF executable
+[8] 7ff7d21a4317 (main+534317) - no debug info in PE/COFF executable
+[9] 7ff7d5a8593e (main+3e1593e) - no debug info in PE/COFF executable
+[10] 7ff7d580a631 (main+3b9a631) - no debug info in PE/COFF executable
+[11] 7ff7d22e03b0 (main+6703b0) - no debug info in PE/COFF executable
+[12] 7ff7d21a4317 (main+534317) - no debug info in PE/COFF executable
+[13] 7ff7d558f43e (main+391f43e) - no debug info in PE/COFF executable
+[14] 7ff7d40edbd6 (main+247dbd6) - no debug info in PE/COFF executable
+[15] 7ff7d1c72ecd (main+2ecd) - no debug info in PE/COFF executable
+[16] 7ff7d1cc25c1 (main+525c1) - no debug info in PE/COFF executable
+[17] 7ff7d1cc25fd (main+525fd) - no debug info in PE/COFF executable
+[18] 7ff7d1c710c8 (main+10c8) - no debug info in PE/COFF executable
+[19] 7ff7d1c713f5 (main+13f5) - no debug info in PE/COFF executable
+[20] 7fff5320dd36 (kernel32.dll+2dd36) - no debug info in PE/COFF executable
+[21] 7fff546ff2db (ntdll.dll+3f2db) - no debug info in PE/COFF executable
+[22] -1 (main+-7ff7d1c70001) - no debug info in PE/COFF executable
+-- END OF C++ BACKTRACE --
+================================================================
+GDScript backtrace (most recent call first):
+    [0] boom (res://c.gd:7)
+    [1] _initialize (res://c.gd:5)
+-- END OF GDSCRIPT BACKTRACE --
+================================================================

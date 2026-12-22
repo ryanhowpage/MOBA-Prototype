@@ -1,0 +1,6 @@
+extra=[]
+C:\Users\runneradmin\AppData\Roaming/Godot/app_userdata/TwoLogs/logs/godot.log ticks=6 nul=0
+C:\Users\runneradmin\AppData\Roaming/Godot/app_userdata/TwoLogs/logs/godot2026-12-22T21.30.38.log ticks=3 nul=0
+extra=[--log-file C:/Users/runneradmin/AppData/Roaming/Godot/app_userdata/TwoLogs/logs/hosted_server.log]
+C:\Users\runneradmin\AppData\Roaming/Godot/app_userdata/TwoLogs/logs/godot.log ticks=6 nul=0
+C:\Users\runneradmin\AppData\Roaming/Godot/app_userdata/TwoLogs/logs/hosted_server.log ticks=6 nul=0
