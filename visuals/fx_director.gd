@@ -470,10 +470,10 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
 			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col)
 		"attack":
-			# Online: a minion puppet strikes when the server says it fired
-			# (offline Minion._release_attack already did).
+			# Online: a minion, monster or tower puppet strikes when the server
+			# says it fired (offline its _release_attack already did).
 			var au = ev.get("unit")
-			if (au is Minion or au is Monster) and au.puppet:
+			if (au is Minion or au is Monster or au is Tower) and au.puppet:
 				au.play_strike()
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, ev.get("tgt"), str(ev["gun"]))
@@ -616,7 +616,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if is_instance_valid(ru) and ru.get("puppet") == true:
 				ru.root_until = 0.0
 		"signal_marked":
-			AbilityFx.signal_mark(ev)
+			# The mark itself hangs beside the body while it lasts (MarkFx).
+			pass
 		"knocked_up":
 			var ku = ev.get("unit")
 			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:

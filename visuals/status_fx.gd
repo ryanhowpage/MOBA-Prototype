@@ -33,6 +33,42 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey", "fortified", "reinforced", "surging",
 	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle"]
 
+## Statuses that come in stacks: MarkFx draws them, with their count.
+const MARKS := ["nightmarked", "flocked", "shredded"]
+
+## Looks made of solid pieces, which snap into place.
+const SOLID := ["stun", "slow", "rooted", "haste", "grounded"]
+
+## Statuses that also hang a sign beside the body (SignRack): status -> [the
+## MarkMesh picture, 1 for what the unit suffers (right) or -1 for what helps
+## it (left)], the most important first.
+const SIGNS := {
+	"silence": ["mute", 1],
+	"taunted": ["bang", 1],
+	"eclipsed": ["eclipse", 1],
+	"marked": ["cross", 1],
+	"drop_marked": ["down", 1],
+	"brood_prey": ["leaf", 1],
+	"revealed": ["eye", 1],
+	"sight_capped": ["blind_eye", 1],
+	"magnetized": ["magnet", 1],
+	"wounds": ["noheal", 1],
+	"shield_locked": ["noward", 1],
+	"branded": ["brand", 1],
+	"drawn_fire": ["horn", 1],
+	"red_light": ["stop", -1],
+	"redline": ["flame", -1],
+	"clutch": ["gear", -1],
+	"looping": ["loop", -1],
+	"overclocked": ["bolt", -1],
+	"amplified": ["blade", -1],
+	"surging": ["drop", -1],
+	"reinforced": ["ward", -1],
+	"linked": ["link", -1],
+	"harmony": ["note", -1],
+	"night": ["moon", -1],
+}
+
 ## Buff bits the server sends per Voyager in "status_buffs" (DedicatedServer._status_buff_state),
 ## kept on the puppet as meta "sx": damage cut (Tow Cable, Grit and the
 ## like), bonus resists (Halo Field) and a lifesteal surge.
@@ -184,10 +220,15 @@ var unit: Node3D
 var _fx := {}
 var _on := {}
 var _sample := {}
+## The unit's stacking marks (visuals/mark_fx.gd), from its first one on.
+var _marks: MarkFx
+var _signs: SignRack
 const NPC_INTERVAL := 1.0 / 12.0
+const MARK_INTERVAL := 0.05
 static var _phase := 0
 var _interval := 0.0
 var _until_scan := 0.0
+var _until_marks := 0.0
 
 
 static func for_unit(u: Node3D) -> StatusFx:
@@ -212,9 +253,22 @@ func _process(delta: float) -> void:
 			return
 		_until_scan = _interval - fposmod(-_until_scan, _interval)
 	StatusFx.active(unit, _sample)
+	# Counts change with hits, not frames: twenty looks a second are plenty.
+	_until_marks -= delta
+	if _until_marks <= 0.0 or _sample != _on:
+		_until_marks = MARK_INTERVAL
+		var marks := MarkFx.shown(unit)
+		if _marks == null and not marks.is_empty():
+			_marks = MarkFx.for_unit(unit)
+			add_child(_marks)
+		if _marks != null:
+			_marks.show_marks(marks)
+		_hang_signs(MarkFx.signs(marks))
 	if _sample == _on:
 		return
 	for id in IDS:
+		if id in MARKS:
+			continue
 		var want: bool = _sample.has(id)
 		if want == _on.get(id, false):
 			continue
@@ -225,6 +279,23 @@ func _process(delta: float) -> void:
 	var previous := _on
 	_on = _sample
 	_sample = previous
+
+
+## Hangs the signs of the statuses in _sample and of `marks` (MarkFx.signs).
+func _hang_signs(marks: Array) -> void:
+	var list := []
+	for id in SIGNS:
+		if _sample.has(id):
+			list.append([id, SIGNS[id][0], SIGNS[id][1], COLORS[id], MarkFx.LASTS])
+	list.append_array(marks)
+	if _signs == null:
+		if list.is_empty():
+			return
+		_signs = SignRack.for_unit(unit)
+		add_child(_signs)
+	elif list.is_empty() and _signs.bare():
+		return
+	_signs.show_signs(list)
 
 
 ## The statuses `u` has right now, as {id: true}.
@@ -456,6 +527,10 @@ static func _num(u, field: String) -> float:
 
 func _show(n: Node3D, on: bool) -> void:
 	n.set_meta("on", on)
+	if on and n.name in SOLID:
+		# Solid pieces snap into place.
+		n.scale = Vector3(1.5, 0.05, 1.5)
+		n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if n.name == "scattered" and unit != null and is_instance_valid(unit):
 		# Scatter: the body is gone, only the flock shows.
 		var m = unit.get("model")
@@ -480,23 +555,36 @@ func _build(id: String) -> Node3D:
 	var chest := Vector3(0, 1.0 * sc, 0)
 	match id:
 		"stun":
-			# Stars circling over the head.
-			var p := _emit(n, {"tex": "star", "col": c, "ring": [0.45 * sc, 0.5 * sc], "pos": head, "amount": 6,
-				"life": 0.9, "speed": 0.0, "size": 0.34, "spin": true})
-			p.tangential_accel_min = 6.0
-			p.tangential_accel_max = 6.0
-			p.scale_amount_curve = null
+			# Gold stars reeling round the head, just under the health bar, and
+			# sparks jumping between them. The far side dips so the bar stays clear.
+			var tilt := Node3D.new()
+			tilt.position = Vector3(0, minf(1.55 * sc, top - 1.05), 0)
+			tilt.rotation.x = 0.42
+			n.add_child(tilt)
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 4.2
+			tilt.add_child(spin)
+			var at := []
+			for i in 4:
+				var a := TAU * i / 4.0
+				at.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.46 * sc), Vector3(sin(a), 0, cos(a)) * 0.74 * sc))
+			spin.add_child(MarkFx.pieces("star", at, Color("C98A12"), Color("FFE98A"), c, {"glow": 1.1, "face": 1.0, "rim": 0.1}))
+			_emit(n, {"tex": "bolt", "col": c.lightened(0.35), "ring": [0.66 * sc, 0.72 * sc], "pos": tilt.position, "amount": 5,
+				"life": 0.14, "speed": 0.0, "size": 0.30, "spin": true})
 		"slow":
-			# Heavy teal drips sliding off the body and a ring dragging at the feet.
-			_emit(n, {"tex": "dot", "col": c, "box": Vector3(0.35 * sc, 0.4 * sc, 0.35 * sc), "pos": chest, "amount": 16,
-				"life": 0.9, "speed": 0.2, "dir": Vector3.DOWN, "gravity": Vector3(0, -2.5, 0), "size": 0.22})
-			_emit(n, {"tex": "ring", "col": Color(c, 0.6), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
-				"speed": 0.0, "size": 1.4 * sc, "grow_out": true})
+			# Thick cyan gel clinging to the feet, and drips dragging behind.
+			var at := []
+			for i in 7:
+				var a := TAU * (i + 0.4 * RiseFx.odd(i)) / 7.0
+				var big := (0.34 + 0.20 * RiseFx.odd(i + 3)) * sc
+				at.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(big, big * 1.1, big)), Vector3(sin(a), 0, cos(a)) * (0.42 + 0.16 * RiseFx.odd(i + 9)) * sc))
+			n.add_child(MarkFx.pieces("glob", at, c.lightened(0.1), c.lightened(0.7), c, {"glow": 1.5, "rim": 0.6, "rough": 0.45, "flap": 0.10, "flap_rate": 3.0}))
+			_emit(n, {"tex": "dot", "col": c, "ring": [0.35 * sc, 0.6 * sc], "pos": Vector3(0, 0.12, 0), "amount": 12,
+				"life": 0.9, "speed": 0.1, "gravity": Vector3(0, -0.1, 0), "size": 0.24, "world": true})
 		"silence":
-			# A struck-out circle over the head.
-			var s := AbilityFx.sprite(c, 0.7, "slash", head + Vector3(0, 0.2, 0))
-			n.add_child(s)
-			n.add_child(Pulse.new())
+			# No abilities: the crossed-out speaker hangs in SIGNS.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.8), "pos": Vector3(0, 1.45 * sc, 0), "amount": 2, "life": 0.7,
+				"speed": 0.0, "size": 0.45})
 		"stasis":
 			# Gold motes and hexes orbiting the shell.
 			var p := _emit(n, {"tex": "hex", "col": c, "ring": [0.85 * sc, 0.9 * sc], "pos": chest, "amount": 10,
@@ -533,7 +621,7 @@ func _build(id: String) -> Node3D:
 				"pos": chest + Vector3(0, 0.5, 0), "amount": 8, "life": 1.2, "speed": 0.7, "dir": Vector3.UP, "size": 0.55, "grow": 2.0, "world": true})
 		"wounds":
 			# Broken crosses sinking: healing is cut.
-			_emit(n, {"tex": "plus", "col": c, "box": Vector3(0.4 * sc, 0.2, 0.4 * sc), "pos": head, "amount": 7,
+			_emit(n, {"tex": "plus", "col": c, "box": Vector3(0.4 * sc, 0.2, 0.4 * sc), "pos": chest + Vector3(0, 0.3 * sc, 0), "amount": 8,
 				"life": 1.2, "speed": 0.3, "dir": Vector3.DOWN, "gravity": Vector3(0, -0.8, 0), "size": 0.36, "spin": true})
 		"jammed":
 			# Glitch pixels flickering around the body, and a spinning static ring.
@@ -542,19 +630,23 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "bolt", "col": c.lightened(0.3), "ring": [0.7 * sc, 0.75 * sc], "pos": Vector3(0, 0.3, 0),
 				"amount": 8, "life": 0.15, "speed": 0.0, "size": 0.5, "spin": true})
 		"haste":
-			# Chevrons and streaks left behind at the feet.
-			_emit(n, {"tex": "chevron", "col": c, "box": Vector3(0.3, 0.05, 0.3) * sc, "pos": Vector3(0, 0.2, 0), "amount": 12,
-				"life": 0.6, "speed": 0.3, "dir": Vector3.UP, "size": 0.5, "world": true})
-			_emit(n, {"tex": "spark", "col": c.lightened(0.2), "box": Vector3(0.3, 0.5, 0.3) * sc, "pos": chest, "amount": 16,
-				"life": 0.4, "speed": 0.1, "size": 0.1, "world": true})
+			# Little wings beating at the ankles, and streaks left behind.
+			var wings := []
+			for side: float in [1.0, -1.0]:
+				for back: float in [0.0, 1.0]:
+					wings.append(Transform3D(Basis(Vector3.UP, (0.5 + back * 0.9) * side + (PI if side > 0.0 else 0.0)).scaled(Vector3.ONE * (0.62 - 0.12 * back) * sc),
+						Vector3((unit.radius * 0.55 + 0.05) * side, 0.16 * sc, 0.12 - 0.25 * back)))
+			n.add_child(MarkFx.pieces("wing", wings, c.darkened(0.45), c.lightened(0.6), c, {"glow": 0.9, "rim": 0.1, "flap": 0.16, "flap_rate": 13.0}))
+			_emit(n, {"tex": "spark", "col": c.lightened(0.2), "box": Vector3(0.3, 0.3, 0.3) * sc, "pos": Vector3(0, 0.3 * sc, 0), "amount": 16,
+				"life": 0.45, "speed": 0.1, "size": 0.14, "world": true})
 		"revealed":
-			# An eye over the head: the enemy can see you.
-			n.add_child(AbilityFx.sprite(c, 0.8, "eye", head + Vector3(0, 0.5, 0)))
-			n.add_child(Pulse.new())
+			# The enemy can see you: sweeping motes under the eye in SIGNS.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.6), "pos": Vector3(0, 0.08, 0), "amount": 2, "life": 1.2,
+				"speed": 0.0, "size": 1.3 * sc, "grow_out": true})
 		"empowered":
 			# Bright sparks circling at hand height: the next attack hits harder.
 			var p := _emit(n, {"tex": "spark", "col": c, "ring": [0.55 * sc, 0.6 * sc], "pos": chest, "amount": 20,
-				"life": 0.5, "speed": 0.0, "size": 0.15})
+				"life": 0.5, "speed": 0.0, "size": 0.24})
 			p.tangential_accel_min = 9.0
 			p.tangential_accel_max = 9.0
 		"amplified":
@@ -633,18 +725,6 @@ func _build(id: String) -> Node3D:
 				spin.add_child(r)
 			_emit(n, {"tex": "ring", "col": c, "ring": [0.3 * sc, 0.32 * sc], "pos": Vector3(0, 0.05, 0), "amount": 6,
 				"life": 0.9, "speed": 0.0, "size": 0.5})
-		"flocked":
-			# Flock Mark: small black drones with pinpoint eyes circling the head.
-			var spin := AbilityFx.Spin.new()
-			spin.rate = 3.2
-			n.add_child(spin)
-			for i in 3:
-				var dr := KitProps.build("corvid_drone", Color(1.0, 0.3, 0.62), Game.team_color(unit.team))
-				var ang := TAU * i / 3.0
-				dr.scale = Vector3.ONE * 0.75
-				dr.position = Vector3(cos(ang) * (unit.radius + 0.3), 2.0 * sc, sin(ang) * (unit.radius + 0.3))
-				dr.rotation = Vector3(0, PI - ang, -0.35)
-				spin.add_child(dr)
 		"scattered":
 			# Scatter: a tight cloud of dark drones where the body was.
 			var spin := AbilityFx.Spin.new()
@@ -675,17 +755,14 @@ func _build(id: String) -> Node3D:
 				"life": 1.2, "speed": 0.05, "size": 0.16})
 			p.tangential_accel_min = 1.5
 			p.tangential_accel_max = 1.5
-			n.add_child(AbilityFx.sprite(c.lightened(0.3), 0.6, "eye", head + Vector3(0, 0.45, 0)))
 		"grounded":
-			# Amber chains of rings pinned to the floor: no dashing.
-			_emit(n, {"tex": "link", "col": c, "ring": [0.55 * sc, 0.6 * sc], "pos": Vector3(0, 0.12, 0), "amount": 8,
-				"life": 0.9, "speed": 0.0, "size": 0.3})
+			# A cast iron weight dragging on a short chain: no dashing.
+			n.add_child(MarkFx.pieces("weight", [Transform3D(Basis.from_scale(Vector3.ONE * 0.62 * sc), Vector3(0.62, 0.0, 0.62) * (unit.radius + 0.45 * sc))],
+				Color("23252C"), Color("6E7280"), c, {"glow": 0.12, "rim": 0.12}))
+			n.add_child(MarkFx.pieces("chain", [Transform3D(Basis(Vector3.UP, PI * 0.25) * Basis.from_scale(Vector3(1.5 * sc, 1.5 * sc, (unit.radius + 0.45 * sc) * 0.88)),
+				Vector3(0.62, 0.22 * sc, 0.62) * Vector3(unit.radius + 0.45 * sc, 1.6, unit.radius + 0.45 * sc))], Color("4A443A"), Color("E8D28A"), c, {"glow": 0.7, "rim": 0.1}))
 			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
 				"speed": 0.0, "size": 1.2 * sc})
-		"shredded":
-			# Crystal flakes chipping off the body: armor is cracked.
-			_emit(n, {"tex": "flake", "col": c, "box": Vector3(0.35, 0.5, 0.35) * sc, "pos": chest, "amount": 10,
-				"life": 0.8, "speed": 0.6, "dir": Vector3.DOWN, "gravity": Vector3(0, -3.0, 0), "size": 0.2, "spin": true})
 		"brood":
 			# Drone Druid's brood buffs: one leaf-green aura (leaves drifting up
 			# from a ring at the feet) and a small icon over the head for each
@@ -699,12 +776,10 @@ func _build(id: String) -> Node3D:
 			icons.position = head + Vector3(0, 0.85, 0)
 			n.add_child(icons)
 		"brood_prey":
-			# Drone Druid's Swarm Focus: his brood is hunting you. A leaf-green
-			# eye over the head and leaves circling in.
-			n.add_child(AbilityFx.sprite(c, 0.6, "eye", head + Vector3(0, 0.45, 0)))
-			n.add_child(Pulse.new())
-			var p := _emit(n, {"tex": "petal", "col": COLORS["brood"], "ring": [0.6 * sc, 0.7 * sc], "pos": chest, "amount": 8,
-				"life": 0.8, "speed": 0.0, "size": 0.18, "spin": true, "radial": -1.5})
+			# Drone Druid's Swarm Focus: his brood is hunting you. Leaves
+			# circle in.
+			var p := _emit(n, {"tex": "petal", "col": COLORS["brood"], "ring": [0.6 * sc, 0.7 * sc], "pos": chest, "amount": 10,
+				"life": 0.8, "speed": 0.0, "size": 0.28, "spin": true, "radial": -1.5})
 			p.tangential_accel_min = 4.0
 			p.tangential_accel_max = 4.0
 		"fortified":
@@ -740,9 +815,9 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "petal", "col": c.lightened(0.25), "ring": [0.3 * sc, 0.35 * sc], "pos": chest, "amount": 4,
 				"life": 0.7, "speed": 0.3, "dir": Vector3.UP, "size": 0.18})
 		"marked":
-			# A white crosshair over the head: Vigil has chosen you.
-			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
-			n.add_child(Pulse.new())
+			# Vigil has chosen you: cold glints close in under the crosshair.
+			_emit(n, {"tex": "spark", "col": c, "ring": [0.9 * sc, 1.0 * sc], "pos": Vector3(0, 0.2, 0), "amount": 10,
+				"life": 0.6, "speed": 0.0, "size": 0.18, "radial": -4.0})
 		"frosted":
 			# Comet's Coma: frost crystals spiral round the body and a pale
 			# cold mist streams off the shoulders.
@@ -764,16 +839,20 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "ring", "col": Color(c, 0.5), "pos": Vector3(0, 0.9 * sc, 0), "amount": 3, "life": 0.4,
 				"speed": 0.0, "size": 1.2 * sc})
 		"rooted":
-			# Sand-gold cargo straps cinched round the ankles, a heavy ring
-			# pressed into the floor and dust settling: can't walk or dash.
-			var p := _emit(n, {"tex": "link", "col": c, "ring": [0.4 * sc, 0.45 * sc], "pos": Vector3(0, 0.3 * sc, 0),
-				"amount": 10, "life": 0.7, "speed": 0.0, "size": 0.26})
-			p.tangential_accel_min = -2.0
-			p.tangential_accel_max = -2.0
-			_emit(n, {"tex": "ring", "col": Color(c, 0.85), "pos": Vector3(0, 0.05, 0), "amount": 2, "life": 0.8,
-				"speed": 0.0, "size": 0.9 * sc})
-			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.4), 0.45), "ring": [0.3 * sc, 0.5 * sc], "pos": Vector3(0, 0.1, 0),
-				"amount": 6, "life": 0.9, "speed": 0.1, "dir": Vector3.DOWN, "size": 0.45})
+			# Four steel claws bite the deck round the feet and haul their chains
+			# tight: can't walk or dash.
+			var claws := []
+			var chains := []
+			for i in 4:
+				var a := TAU * (i + 0.5) / 4.0
+				var turn := Basis(Vector3.UP, a)
+				var far: float = unit.radius + 0.42 * sc
+				claws.append(Transform3D(turn.scaled(Vector3.ONE) * Basis.from_scale(Vector3(0.62, 0.62, 0.62) * sc), Vector3(sin(a), 0, cos(a)) * far))
+				chains.append(Transform3D(turn * Basis.from_scale(Vector3(1.5 * sc, 1.5 * sc, far)), Vector3(sin(a) * far, 0.26 * sc, cos(a) * far)))
+			n.add_child(MarkFx.pieces("claw", claws, Color("3D3A38"), Color("C9A95A"), c, {"glow": 1.3, "rim": 0.1}))
+			n.add_child(MarkFx.pieces("chain", chains, Color("4A443A"), Color("E8D28A"), c, {"glow": 0.9, "rim": 0.1}))
+			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.4), 0.35), "ring": [0.5 * sc, 0.9 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 6, "life": 0.9, "speed": 0.1, "size": 0.4})
 		"airborne":
 			# Thrown into the air: the body hops up and drops back, over a
 			# pale ring of kicked-up dust with streaks rushing past.
@@ -810,8 +889,7 @@ func _build(id: String) -> Node3D:
 			var d = unit.get("data")
 			if d != null and d.passive != null and d.passive.alternate_radius > 0.0:
 				reach = d.passive.alternate_radius
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.45), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.1,
-				"speed": 0.0, "size": reach * 2.0})
+			n.add_child(ReachRing.make(c, reach))
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
@@ -858,14 +936,12 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "ring", "col": Color(c, 0.55), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 0.9,
 				"speed": 0.0, "size": 1.7 * sc, "grow_out": true})
 		"linked":
-			# Ansible's Paired: two small violet signal orbs circle the head,
-			# always facing each other, under a link glyph.
-			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.42 * sc, 0.45 * sc], "pos": head + Vector3(0, 0.25, 0),
-				"amount": 2, "life": 1.0, "speed": 0.0, "size": 0.2})
+			# Ansible's Paired: small violet signal orbs circle the chest.
+			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.42 * sc, 0.45 * sc], "pos": chest,
+				"amount": 4, "life": 1.0, "speed": 0.0, "size": 0.26})
 			p.tangential_accel_min = 5.0
 			p.tangential_accel_max = 5.0
 			p.scale_amount_curve = null
-			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.45, "link", head + Vector3(0, 0.55, 0)))
 		"harmony":
 			# Cadence's Harmony: pale-cyan chevrons stream up in step, like a
 			# signal locked on, with a beat ring at the feet.
@@ -879,8 +955,7 @@ func _build(id: String) -> Node3D:
 			var reach := 10.0
 			if unit.has_meta("broadcast_radius"):
 				reach = float(unit.get_meta("broadcast_radius"))
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.35), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
-				"speed": 0.0, "size": reach * 2.0, "grow_out": true})
+			n.add_child(ReachRing.make(c, reach, 1.0))
 			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
 			n.add_child(Pulse.new())
 		"orbit_spin":
@@ -890,26 +965,12 @@ func _build(id: String) -> Node3D:
 				"life": 0.5, "speed": 0.0, "size": 0.14, "spin": true})
 			p.tangential_accel_min = 16.0
 			p.tangential_accel_max = 16.0
-		"nightmarked":
-			# Sable's Mark: up to three thin crescent blades hang over the head,
-			# one lit per mark; all three flare white-blue when the next hit
-			# detonates them. MarkPips shows the count.
-			var pips := MarkPips.new()
-			pips.name = "Pips"
-			n.add_child(pips)
-			for i in 3:
-				var blade := MeshInstance3D.new()
-				var bm := PrismMesh.new()
-				bm.size = Vector3(0.09, 0.32, 0.03)
-				blade.mesh = bm
-				blade.material_override = DarkRelay.glow_mat(c, 2.4)
-				blade.position = head + Vector3((float(i) - 1.0) * 0.22, 0.55, 0)
-				blade.rotation.z = PI + (float(i) - 1.0) * 0.35
-				pips.add_child(blade)
-			_emit(n, {"tex": "star", "col": Color(c, 0.7), "box": Vector3(0.3, 0.12, 0.3) * sc, "pos": head + Vector3(0, 0.55, 0),
-				"amount": 5, "life": 0.8, "speed": 0.1, "size": 0.1})
 		"river_current":
-			_emit(n, {"tex": "star", "col": c, "pos": head, "amount": 3, "ring": [0.18 * sc, 0.3 * sc]})
+			# The river carries you: violet glints swept round the shins.
+			var p := _emit(n, {"tex": "star", "col": c, "ring": [0.5 * sc, 0.7 * sc], "pos": Vector3(0, 0.25 * sc, 0), "amount": 9,
+				"life": 0.8, "speed": 0.1, "size": 0.22})
+			p.tangential_accel_min = 6.0
+			p.tangential_accel_max = 6.0
 		"overclocked":
 			# Overclock Sentinel buff: two thin amber gear-tooth rings turning
 			# opposite ways at the waist, heat sparks rising off the shoulders.
@@ -924,25 +985,13 @@ func _build(id: String) -> Node3D:
 				"pos": chest + Vector3(0, 0.35 * sc, 0), "amount": 8, "life": 0.6, "speed": 1.4, "dir": Vector3.UP,
 				"spread": 15.0, "size": 0.07, "world": true})
 		"eclipsed":
-			# Umbra's Full Eclipse: a black disc over the head with a gold
-			# corona ring, and dark motes sinking into the body (no healing).
-			var disc := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.22 * sc
-			cm.bottom_radius = 0.22 * sc
-			cm.height = 0.02
-			disc.mesh = cm
-			disc.material_override = DarkRelay.glow_mat(Color(0.05, 0.04, 0.08), 0.2)
-			disc.position = head + Vector3(0, 0.6, 0)
-			disc.rotation_degrees = Vector3(90, 0, 0)
-			n.add_child(disc)
-			_emit(n, {"tex": "ring", "col": Color(c, 0.85), "ring": [0.26 * sc, 0.28 * sc], "pos": head + Vector3(0, 0.6, 0),
-				"amount": 10, "life": 0.5, "speed": 0.0, "size": 0.08})
+			# Umbra's Full Eclipse: dark motes sink into the body (no healing).
 			_emit(n, {"tex": "spark", "col": Color(0.15, 0.1, 0.25, 0.8), "box": Vector3(0.4, 0.05, 0.4) * sc,
 				"pos": chest + Vector3(0, 0.5 * sc, 0), "amount": 8, "life": 0.7, "speed": 0.8, "dir": Vector3.DOWN,
 				"spread": 10.0, "size": 0.08})
 		"red_light", "drawn_fire":
-			_emit(n, {"tex": "ring" if id == "red_light" else "spark", "col": c, "pos": head, "amount": 4, "life": 0.45, "speed": 0.0, "size": 0.8})
+			_emit(n, {"tex": "ring" if id == "red_light" else "spark", "col": c, "ring": [0.5 * sc, 0.6 * sc], "pos": chest, "amount": 8,
+				"life": 0.45, "speed": 0.0, "size": 0.26})
 		"shield_locked":
 			# Kessler Syndrome: cracked cyan shards circling the chest (no
 			# shield can form).
@@ -977,11 +1026,10 @@ func _build(id: String) -> Node3D:
 				cap.position = Vector3(cos(ang) * (unit.radius + 0.25), 1.1 * sc, sin(ang) * (unit.radius + 0.25))
 				spin.add_child(cap)
 		"branded":
-			# An acid-green chevron seared over the head, embers lifting off it:
-			# a Fixation Brand burns for its owner from the dark.
-			n.add_child(AbilityFx.sprite(c, 0.55, "chevron", head + Vector3(0, 0.5, 0)))
-			_emit(n, {"tex": "tri", "col": c, "box": Vector3(0.25, 0.2, 0.25) * sc, "pos": head + Vector3(0, 0.3, 0),
-				"amount": 8, "life": 0.7, "speed": 0.5, "dir": Vector3.UP, "size": 0.14})
+			# Fixation Brand burns you for its owner from the dark: acid-green
+			# embers lift off the body.
+			_emit(n, {"tex": "tri", "col": c, "box": Vector3(0.3, 0.4, 0.3) * sc, "pos": chest,
+				"amount": 10, "life": 0.7, "speed": 0.7, "dir": Vector3.UP, "size": 0.20})
 		"focused":
 			# Photon's Focus: pale-gold shards of light spin fast around her
 			# hands and a thin halo hangs over the head.
@@ -1024,19 +1072,18 @@ func _build(id: String) -> Node3D:
 				"life": 0.8, "speed": 0.35, "dir": Vector3.UP, "spread": 25.0, "size": 0.12})
 			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.32, "shard", head + Vector3(0, 0.3, 0)))
 		"clutch", "redline":
-			_emit(n, {"tex": "ring" if id == "clutch" else "slash", "col": c, "pos": head, "amount": 4, "life": 0.5, "speed": 0.0, "size": 0.8})
+			_emit(n, {"tex": "ring" if id == "clutch" else "slash", "col": c, "ring": [0.5 * sc, 0.6 * sc], "pos": chest, "amount": 8,
+				"life": 0.5, "speed": 0.0, "size": 0.32})
 		"drop_marked":
 			# Drogue's Drop is coming down here: a wide ember warning ring that
 			# keeps closing in at the feet and a falling streak overhead.
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.85), "pos": Vector3(0, 0.07, 0), "amount": 4, "life": 0.6,
-				"speed": 0.0, "size": 3.2})
+			n.add_child(ReachRing.make(c, 1.6, -1.0))
 			_emit(n, {"tex": "slash", "col": c, "box": Vector3(0.2, 0.1, 0.2), "pos": head + Vector3(0, 2.5, 0), "amount": 6,
 				"life": 0.5, "speed": 5.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.3})
 			n.add_child(Pulse.new())
 		"taunted":
-			# Parsec's Bulwark: a red-orange crosshair over the head and an
-			# angry ring at the feet; this unit can only go for the taunter.
-			n.add_child(AbilityFx.sprite(c, 0.6, "cross", head + Vector3(0, 0.55, 0)))
+			# Parsec's Bulwark: an angry ring at the feet; this unit can only go
+			# for the taunter.
 			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 3, "life": 0.5,
 				"speed": 0.0, "size": 1.1 * sc})
 			n.add_child(Pulse.new())
@@ -1068,8 +1115,7 @@ func _build(id: String) -> Node3D:
 				for ab in unit.data.abilities:
 					if ab != null and ab.kind == "flare_aura":
 						reach = ab.radius
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.65), "pos": Vector3(0, 0.07, 0), "amount": 3, "life": 0.6,
-				"speed": 0.0, "size": reach * 2.0})
+			n.add_child(ReachRing.make(c, reach))
 			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
 				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})
 			_emit(n, {"tex": "spark", "col": Color("FFF0B0"), "box": Vector3(0.3, 0.5, 0.3) * sc, "pos": chest, "amount": 10,
@@ -1146,6 +1192,72 @@ class Pulse extends Node:
 				c.scale = Vector3.ONE * k
 
 
+## A thin, crisp ring on the floor at exactly the reach a status has. The line
+## stays put, so it can be read as a border; `roll` adds two fainter lines that
+## travel out to it (1) or close in from it (-1).
+class ReachRing extends Node3D:
+	const SEGMENTS := 96
+	const PERIOD := 1.6
+	## The line's profile, in meters from its middle: ink, color, color, ink.
+	const PROFILE := [[-0.13, 0.0], [-0.075, 0.55], [-0.045, 1.0], [0.045, 1.0], [0.075, 0.55], [0.13, 0.0]]
+	var _roll := 0.0
+	var _t := 0.0
+	var _rollers := []
+
+	static func make(c: Color, reach: float, roll := 0.0) -> ReachRing:
+		var r := ReachRing.new()
+		r.name = "ReachRing"
+		r.position.y = 0.08
+		r._roll = roll
+		r._line(c, reach, 0.8)
+		if roll != 0.0:
+			for i in 2:
+				r._rollers.append(r._line(c, reach, 0.4))
+		return r
+
+	func _line(c: Color, reach: float, alpha: float) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _hoop(reach)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_color = Color(c, alpha)
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("alpha", alpha)
+		add_child(mi)
+		return mi
+
+	static func _hoop(reach: float) -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in SEGMENTS + 1:
+			var a := TAU * i / SEGMENTS
+			for p in PROFILE:
+				# The edges are ink, so the line reads on a pale deck too.
+				var lit: float = 1.0 if p[1] == 1.0 else 0.0
+				st.set_color(Color(lit, lit, lit, p[1]))
+				st.add_vertex(Vector3(sin(a), 0, cos(a)) * (reach + p[0]))
+		var n := PROFILE.size()
+		for i in SEGMENTS:
+			for j in n - 1:
+				var v := i * n + j
+				for k in [v, v + 1, v + n, v + 1, v + n + 1, v + n]:
+					st.add_index(k)
+		return st.commit()
+
+	func _process(delta: float) -> void:
+		_t += delta
+		for i in _rollers.size():
+			var k := fposmod(_t / PERIOD + 0.5 * i, 1.0)
+			var out := k if _roll > 0.0 else 1.0 - k
+			var mi: MeshInstance3D = _rollers[i]
+			mi.scale = Vector3.ONE * maxf(out, 0.02)
+			mi.material_override.albedo_color.a = float(mi.get_meta("alpha")) * sin(PI * k)
+
+
 ## Drone Druid's brood buffs on a minion, one small icon each over its head,
 ## side by side: Brood Shift's guard (hex), Swarm Rally (chevron), Iron Herd
 ## (square), Hornet Sting (bolt), a claimed minion (link), Swarm Focus (cross)
@@ -1193,22 +1305,3 @@ class BroodIcons extends Node3D:
 			sp.visible = i >= 0 and get_parent().get_meta("on", false)
 			if i >= 0:
 				sp.global_position = global_position + right * (float(i) - float(list.size() - 1) * 0.5) * GAP
-
-
-## Sable's Mark: lights one blade per mark on the unit (StackMarks), and
-## flares them all at a full set. Presentation only.
-class MarkPips extends Node3D:
-	var _t := 0.0
-
-	func _process(delta: float) -> void:
-		_t += delta
-		var sfx: Node = get_parent().get_parent() if get_parent() != null else null
-		var u = sfx.get("unit") if sfx != null else null
-		var n := StackMarks.shown_count(u)
-		var i := 0
-		for c in get_children():
-			if c is MeshInstance3D:
-				c.visible = i < n
-				var full := n >= 3
-				c.scale = Vector3.ONE * ((1.15 + 0.15 * sin(_t * 10.0)) if full else 1.0)
-				i += 1
