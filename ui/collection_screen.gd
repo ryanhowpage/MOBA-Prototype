@@ -38,6 +38,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	resized.connect(_fit)
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_fit)
 	_fit()
 
 
@@ -208,11 +209,15 @@ func _purse(color: Color, tip: String) -> Label:
 	return l
 
 
-## Never below the 1280x720 layout: smaller windows shrink it.
+## Never below the 1280x720 layout: smaller windows shrink it. The queue's bar
+## gets its own room at the top.
 func _fit() -> void:
-	var fit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.01, 1.0)
+	var room := RankedClient.instance(get_tree()).overlay.menu_room()
+	var space := Vector2(size.x, size.y - room)
+	var fit := clampf(minf(space.x / 1280.0, space.y / 720.0), 0.01, 1.0)
+	_margin.position.y = room
 	_margin.scale = Vector2.ONE * fit
-	_margin.size = size / fit
+	_margin.size = space / fit
 
 
 func _show_state() -> void:
