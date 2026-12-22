@@ -80,6 +80,7 @@ func _ready() -> void:
 				_side = 1.0
 		global_position = Vector3(mid.x, 0.0, mid.z)
 	_build_visual()
+	AbilityFx.dress_construct(self)
 	if delay <= 0.0:
 		_go_up()
 

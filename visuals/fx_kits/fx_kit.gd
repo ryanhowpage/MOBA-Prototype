@@ -72,3 +72,10 @@ func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 ## A projectile in one of `shapes`, flying toward -Z, `w` wide.
 func head(_node: Node3D, _rec: Dictionary, _w: float) -> void:
 	pass
+
+
+## Adds sparks and light to something an ability builds in the world: a wall
+## or a ring (`construct` is a Construct, `root` rides on it and goes when it
+## does). Called as it is placed, so wait `construct.delay` before it stands.
+func build(_construct, _root: Node3D, _rec: Dictionary) -> void:
+	pass

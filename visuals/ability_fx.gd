@@ -1446,6 +1446,21 @@ static func dress_field(field) -> void:
 	z.motes.emitting = field.ability.delay <= 0.0
 
 
+## What a Voyager's kit adds to a Construct as it is placed (FxKit.build):
+## the sparks and light around it. The construct draws its own solid parts.
+static func dress_construct(construct) -> void:
+	if not enabled():
+		return
+	var rec := FxCatalog.recipe(construct.fx_style, construct.kind)
+	var kit := FxKit.of(rec.key)
+	if kit == null:
+		return
+	var root := Node3D.new()
+	root.name = "Kit"
+	construct.add_child(root)
+	kit.build(construct, root, rec)
+
+
 # ------------------------------------------------------------------ Summit
 
 ## Summit's glacier white, rope red and rock gray, drawn beside the gold of
