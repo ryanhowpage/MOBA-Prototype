@@ -71,6 +71,7 @@ func live() -> bool:
 
 func _exit_tree() -> void:
 	cancelled = true
+	ArtDirection.finish_lods()
 	if is_instance_valid(_retired):
 		_retired.queue_free()
 
@@ -132,6 +133,10 @@ func _input(event: InputEvent) -> void:
 func lineups(rows: Array, map_id := "") -> void:
 	if rows.is_empty() or rows.all(func(row): return row.is_empty()):
 		return
+	# A headless game shows no models or effects worth reading ahead.
+	if DisplayServer.get_name() != "headless":
+		MatchPrefetch.start(rows, map_id)
+		ArtDirection.lods_later()
 	if cards == null:
 		cards = LoadingCards.new()
 		add_child(cards)
@@ -202,6 +207,8 @@ func step(value: float, caption: String) -> bool:
 func warm(rows: Array) -> bool:
 	if not live() or DisplayServer.get_name() == "headless":
 		return live()
+	ArtDirection.finish_lods()
+	ArtDirection.lods_later()
 	# Keep every effect shader this match draws, including the ones warmed
 	# below, so recurring effects don't recompile (see ShaderKeep).
 	ShaderKeep.watch(get_tree())
@@ -243,6 +250,11 @@ func warm(rows: Array) -> bool:
 		return false
 	if Audio.enabled:
 		Audio.warm_match_intro()
+	# Each Voyager is built in a frame of its own, but all of them are drawn
+	# together at the end: the renderer starts compiling a model's or effect's
+	# pipelines as soon as it is in the world, on its own threads, and drawing
+	# it waits for them. Drawing each one alone made every Voyager wait in turn.
+	var batches: Array[Node3D] = []
 	for row in rows:
 		for data in row:
 			if data is ChampionData and not seen.has(data):
@@ -255,10 +267,9 @@ func warm(rows: Array) -> bool:
 					_warm_xray(model)
 				_warm_voyager(batch, data, looks, sounds)
 				_warm_channel(batch, data)
-				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				batches.append(batch)
 				if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
 					return false
-				batch.free()
 	# Minions and jungle monsters (their sculpted bodies) and the base
 	# teleport landing marker the bots open the match with.
 	var npcs := Node3D.new()
@@ -268,6 +279,8 @@ func warm(rows: Array) -> bool:
 	if not await step(92, "Preparing Minions"):
 		return false
 	npcs.free()
+	for batch in batches:
+		batch.free()
 	for shader in FX:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
@@ -285,6 +298,8 @@ func warm(rows: Array) -> bool:
 	if not await step(95, "Preparing Effects"):
 		return false
 	vp.queue_free()
+	ArtDirection.finish_lods()
+	MatchPrefetch.collect()
 	return await step(100, "Ready")
 
 ## Build presentation geometry directly in the private viewport. Running casts on

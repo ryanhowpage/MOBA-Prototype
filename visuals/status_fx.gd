@@ -399,9 +399,9 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	# Puppets (online): from the shock effect events, see FxDirector.
 	if u is Champion and (u.charged_until > Game.match_time or _charged_stacks(u)):
 		on["charged"] = true
-	for id in FLAGS2:
-		if _num(u, FLAGS2[id][1]) > 0.0:
-			on[id] = true
+	for f in _flag_fields(u):
+		if float(u.get(f[1])) > 0.0:
+			on[f[0]] = true
 	if u.is_champion and u.timed_stats.has("twin_overclock"):
 		on["overclocked"] = true
 	# A full healing block (Full Eclipse) shows as its own look, not as wounds.
@@ -471,9 +471,9 @@ static func extra_flags2(u) -> int:
 		f |= KNOCKED_BIT
 	if u.is_champion and u.timed_stats.has("twin_overclock"):
 		f |= 1 << int(FLAGS2["overclocked"][0])
-	for id in FLAGS2:
-		if _num(u, FLAGS2[id][1]) > 0.0:
-			f |= 1 << int(FLAGS2[id][0])
+	for field in _flag_fields(u):
+		if float(u.get(field[1])) > 0.0:
+			f |= field[2]
 	return f
 
 
@@ -519,9 +519,20 @@ static func apply_extra_flags(u, flags: int) -> void:
 		u.hot_time = 1.0 if flags & FLAG_REGEN else 0.0
 
 
-static func _num(u, field: String) -> float:
-	var v = u.get(field)
-	return float(v) if v != null else 0.0
+## Which of the FLAGS2 fields a kind of unit has, worked out once per script:
+## [[status id, field, snapshot bit]]. Most units have only a few of them.
+static var _fields_of := {}
+
+
+static func _flag_fields(u) -> Array:
+	var script = u.get_script()
+	if not _fields_of.has(script):
+		var list := []
+		for id in FLAGS2:
+			if FLAGS2[id][1] in u:
+				list.append([id, StringName(FLAGS2[id][1]), 1 << int(FLAGS2[id][0])])
+		_fields_of[script] = list
+	return _fields_of[script]
 
 
 func _show(n: Node3D, on: bool) -> void:

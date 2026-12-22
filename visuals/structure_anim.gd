@@ -106,9 +106,17 @@ func part(path: String) -> Node3D:
 ## Places the pivot at `path`: turned by `rot` (radians), moved by `move` (m)
 ## and sized by `size`, all along its own axes at rest.
 func pose(path: String, rot := Vector3.ZERO, move := Vector3.ZERO, size := Vector3.ONE) -> void:
-	var n := part(path)
-	if n != null:
-		n.transform = (_rest[path] as Transform3D) * Transform3D(Basis.from_euler(rot) * Basis.from_scale(size), move)
+	var n = _parts.get(path)
+	if n == null:
+		n = part(path)
+		if n == null:
+			return
+	elif not is_instance_valid(n):
+		return
+	var basis := Basis.from_euler(rot)
+	if size != Vector3.ONE:
+		basis *= Basis.from_scale(size)
+	n.transform = (_rest[path] as Transform3D) * Transform3D(basis, move)
 
 
 ## The eased value `called`, on its way to `target`. It starts at `start`
