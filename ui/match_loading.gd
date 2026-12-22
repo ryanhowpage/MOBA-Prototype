@@ -353,8 +353,8 @@ static func _warm_channel(root: Node3D, data: ChampionData) -> void:
 	r._build()
 
 ## Lane minions of every kind for each team in play, the jungle monsters of
-## this map's camps (built once here, so their first spawn reuses them) and
-## a base teleport marker, all with their match materials.
+## this map's camps (built once here, so their first spawn reuses them), the
+## wards and drops every team shares and a base teleport marker, all with their match materials.
 static func _warm_npcs(root: Node3D) -> void:
 	for team in Game.teams():
 		var col := Game.team_color(team)
@@ -374,6 +374,7 @@ static func _warm_npcs(root: Node3D) -> void:
 			camps[[id, true]] = true
 	for key in camps:
 		root.add_child(NpcModels.jungle(key[0], key[1]))
+	SharedGear.warm(root)
 	Unit.mark_xray_blocker(root)
 	var marker := TeleportMarker.new()
 	marker.name = "TeleportMarker"
@@ -385,6 +386,8 @@ static func _warm_npcs(root: Node3D) -> void:
 
 static func _warm_signature(root: Node3D, id: String) -> void:
 	var rec := FxCatalog.recipe(id + ":Q")
+	KitProps.warm(root, id)
+	PlacedGear.warm(root, id)
 	match id:
 		"geyser":
 			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
@@ -404,6 +407,9 @@ static func _warm_signature(root: Node3D, id: String) -> void:
 			NullFx.land(root, rec, 2, 2, true, 1.0)
 		"truss":
 			TrussFx.dress_build(root, "turret")
+			root.add_child(TrussModel.pylon(Color.WHITE))
+			root.add_child(TrussModel.tripwire(Color.WHITE))
+			root.add_child(TrussModel.wall_panel(Color.WHITE, rec.color, rec.accent))
 		"bivouac":
 			BivouacFx._foam_blob(root, Vector3.ZERO, 0.3)
 		"zerus":
