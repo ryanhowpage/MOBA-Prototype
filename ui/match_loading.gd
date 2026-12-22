@@ -387,8 +387,11 @@ static func _warm_signature(root: Node3D, id: String) -> void:
 	var rec := FxCatalog.recipe(id + ":Q")
 	match id:
 		"geyser":
-			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
-			GeyserFx._shards(root, Vector3.ZERO, 5, 0.2)
+			GeyserFx._chips(root, 3, Vector3.ZERO)
+		"gyre", "oort":
+			VeilFx.raise(root, ["FFFFFF", "FFFFFF", "FFFFFF"], 1.0, 1.0, 1.0)
+			if id == "oort":
+				OrbitBelt.Oort.sheet(root, 1.0, 1.0, 1.0)
 		"coupler":
 			var chain := CouplerFx.LinkLines.new()
 			chain.process_mode = Node.PROCESS_MODE_DISABLED

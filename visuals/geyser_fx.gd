@@ -1,10 +1,10 @@
 class_name GeyserFx
 extends RefCounted
-## Geyser's own effects (The Ice Moon, Voyager Test): glowing ice cracks that
-## warn before they blow, white steam eruptions with ice shards, Crackline's
-## jagged line and steam wall, Steam Mantle's vented steam dome and scald
-## ring, Blowhole's steam column and frost landing, and Cryovolcano's zone
-## with its three outward rings. Pale ice-cyan glow, white steam.
+## Geyser's own effects (The Ice Moon): crust that splits and lifts before it
+## blows, columns of steam and meltwater, plates of ice heaved up round them,
+## Steam Mantle's rolling cloud, Blowhole's launch and landing, and
+## Cryovolcano's smoking cone with its three outward rings. His cast flash and
+## floor patterns are in visuals/fx_kits/geyser.gd.
 ## Presentation only: AbilityFx calls in here and nothing touches the
 ## simulation. The warning parts (cracks, Crackline's line, Cryovolcano's
 ## rings) are drawn for every viewer who sees the event, so the delayed
@@ -18,6 +18,11 @@ extends RefCounted
 
 const ICE := Color(0.56, 0.91, 1.0)
 const STEAM := Color(0.93, 0.97, 1.0)
+## The moon's own ice, and the shaded side of a cloud over it.
+const DEEP := Color("1E8791")
+const SHADE := Color("9FD3DA")
+## Steam and meltwater: edge, body, heart.
+const WATER := ["2C98A3", "C4F1F5", "FFFFFF"]
 ## Numbers from the design, used when an event leaves one out.
 const CRACK_R := 1.5
 const CRACK_DELAY := 1.25
@@ -67,64 +72,47 @@ static func _rng(at: Vector3) -> RandomNumberGenerator:
 
 ## Draws geyser:Q/W/E/R. Returns true when it handled the cast.
 static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
-	match str(ev.get("st", "")):
-		"geyser:Q":
-			leg_slam(u, rec, 1.0)
-			return true
-		"geyser:W":
-			steam_mantle(u, rec, float(ev.get("dur", MANTLE_SECS)))
-			return true
-		"geyser:E":
-			# The column itself comes with the kit's "jet" event; the cast
-			# adds the vent blast at his feet.
-			leg_slam(u, rec, 0.7)
-			var root := AbilityFx.attach_root(u, 1.0)
-			if root != null:
-				_steam(root, Vector3(0, 0.6, 0), 0.9, 18)
-			return true
-		"geyser:R":
-			leg_slam(u, rec, 1.4)
-			return true
-	return false
+	var st := str(ev.get("st", ""))
+	if not st in ["geyser:Q", "geyser:W", "geyser:E", "geyser:R"]:
+		return false
+	if AbilityFx._ok(u):
+		var o: Vector3 = u.global_position
+		var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.2)
+		if root != null:
+			AbilityFx.cast_form(root, rec, AbilityFx._scale(u))
+	if st == "geyser:W":
+		steam_mantle(u, float(ev.get("dur", MANTLE_SECS)))
+	return true
 
 
-## A leg slam at his feet: frost ring, a few shards, vent puffs.
-static func leg_slam(u, rec: Dictionary, sc: float) -> void:
-	if not AbilityFx._ok(u):
-		return
-	var o: Vector3 = u.global_position
-	var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.0)
+## Steam Mantle: the vents blast open, then steam pours off his back and rolls
+## down over him for as long as it lasts, out to the 2 m he scalds.
+static func steam_mantle(u, secs: float) -> void:
+	var root := AbilityFx.attach_root(u, secs + 0.6)
 	if root == null:
 		return
-	AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, 1.4 * sc, 0.35, 0.08)
-	_shards(root, Vector3(0, 0.1, 0), 8 * sc, 0.6)
-	_steam(root, Vector3(0, 0.7, -0.2), 0.6 * sc, 10)
-
-
-## Steam Mantle: the vents blast open, a white steam dome wraps him and a
-## faint scald ring marks the 2 m he burns while it lasts.
-static func steam_mantle(u, rec: Dictionary, secs: float) -> void:
-	var root := AbilityFx.attach_root(u, secs + 0.4)
-	if root == null:
-		return
-	AbilityFx.nova(root, Vector3(0, 0.6, 0), STEAM, 1.3, 0.5, 0.0)
-	_steam(root, Vector3(0, 0.8, 0), 1.2, 26)
+	JetFx.burst(root, WATER, JetFx.ring(6, 0.55, 1.0, 1.9, 0.0, 0.45), 0.7)
+	_steam(root, PuffFx.ring(14, 0.7, 0.9, 4.5, 0.8), 0.9, 0.6)
+	# He turns under it, so the drift is drawn in the world's own directions.
+	var drift := []
+	var count := int(secs * 9.0)
+	for i in count:
+		var odd := RiseFx.odd(i * 3 + 5)
+		var a := i * 2.39996
+		var way := Vector3(cos(a), 0, sin(a))
+		drift.append([way * 0.45 + Vector3(0, 0.9 + 0.3 * odd, 0), way * (2.4 + 1.6 * odd) + Vector3(0, 0.9, 0), 0.75 + 0.35 * odd, maxf(secs - 0.7, 0.1) * i / count])
+	_steam(root, drift, 1.2, 0.42, {"drag": 2.2, "rise": -0.35})
+	var jets := []
+	for i in int(secs * 3.0):
+		var a := i * 2.39996 + 0.7
+		var way := Vector3(cos(a), 0, sin(a) - 0.3)
+		jets.append([way * 0.4 + Vector3(0, 0.8, 0), 0.5, 1.0 + 0.4 * RiseFx.odd(i), maxf(secs - 0.8, 0.1) * RiseFx.odd(i * 7 + 1), Vector3.UP + way * 0.5])
+	JetFx.burst(root, WATER, jets, 0.6)
 	var ring := AbilityFx._still_ring(root, Vector3.ZERO, Color(ICE, 0.55), MANTLE_SCALD_R, 0.04)
 	var tw := ring.create_tween()
 	tw.tween_property(ring, "transparency", 0.0, 0.1)
 	tw.tween_interval(maxf(secs - 0.5, 0.1))
 	tw.tween_property(ring, "transparency", 1.0, 0.4)
-	# A slow steam swirl round the shell for the whole shield.
-	var swirl := {"tex": "smoke", "col": Color(STEAM, 0.35), "add": false, "amount": 18, "life": 1.1,
-		"speed": 0.5, "ring": [0.7, 1.0], "dir": Vector3.UP, "spread": 30.0, "size": 0.5, "grow": 1.8,
-		"gravity": Vector3(0, 0.6, 0), "pos": Vector3(0, 0.4, 0)}
-	# A weak ref: the swirl can be freed (a match ending) before the timer
-	# fires, and a lambda that captured a freed node logs an error.
-	var p_ref: WeakRef = weakref(AbilityFx.particles(root, swirl))
-	root.get_tree().create_timer(maxf(secs - 0.3, 0.1), false).timeout.connect(func() -> void:
-		var p = p_ref.get_ref()
-		if p != null:
-			p.emitting = false)
 
 
 # --------------------------------------------------------------- passives
@@ -166,69 +154,62 @@ static func on_passive(ev: Dictionary, u) -> bool:
 		"knockup":
 			var t = ev.get("tgt")
 			if AbilityFx._ok(t):
-				var r := AbilityFx.attach_root(t, 0.8)
+				# Water and steam under whoever it threw.
+				var r := AbilityFx.attach_root(t, 1.0)
 				if r != null:
-					_steam(r, Vector3(0, 0.2, 0), 0.7, 10)
-					AbilityFx.shock_ring(r, Vector3.ZERO, STEAM, 0.9, 0.3, 0.06)
+					_steam(r, PuffFx.ring(7, 0.3, 0.5, 1.4, -0.6), 0.7, 0.5)
 		_:
 			return false
 	return true
 
 
-## Thin Crust's crack: a glowing star of fissures that spreads over the
-## warning time inside a dashed ring, steam seeping out, brightening just
-## before it blows.
+## Thin Crust's crack: the crust splits and lifts over the warning time. Plates
+## tip up round a glowing hole and steam hisses out harder and harder.
 static func crack(at: Vector3, r: float, delay: float, rec: Dictionary) -> void:
 	var root := AbilityFx.spawn_root(at, delay + 0.25)
 	if root == null:
 		return
-	var rng := _rng(at)
-	var arms := 6
-	for i in arms:
-		var ang := TAU * (float(i) + rng.randf_range(-0.25, 0.25)) / float(arms)
-		var prev := Vector3(0, 0.07, 0)
-		var segs := 3
-		for k in segs:
-			var d := r * float(k + 1) / float(segs) * rng.randf_range(0.8, 1.0)
+	_split(root, r, delay, rec)
+	_plates(root, RiseFx.ring(7, r * 0.42, Vector3(r * 0.42, r * 0.34, r * 0.5), 0.95, delay * 0.25), delay * 0.85)
+	var hiss := []
+	for i in 9:
+		var t := sqrt((i + 0.5) / 9.0)
+		var a := i * 2.39996
+		hiss.append([Vector3(cos(a), 0, sin(a)) * r * 0.3 * RiseFx.odd(i), 0.4 + 0.4 * t, (0.4 + 0.9 * t) * r * 0.7, delay * t * 0.85])
+	JetFx.burst(root, WATER, hiss, 0.4)
+	_steam(root, _seep(int(6 + delay * 6), Vector3(r * 0.5, 0, r * 0.5), delay), 0.9, 0.35)
+
+
+## Glowing cracks running out from the middle of `root`, `r` long.
+static func _split(root: Node3D, r: float, delay: float, rec: Dictionary) -> void:
+	var rng := _rng(root.global_position)
+	for i in 6:
+		var ang := TAU * (float(i) + rng.randf_range(-0.25, 0.25)) / 6.0
+		var prev := Vector3(0, 0.08, 0)
+		for k in 3:
+			var d := r * float(k + 1) / 3.0 * rng.randf_range(0.7, 0.88)
 			var a2 := ang + rng.randf_range(-0.35, 0.35)
-			var p := Vector3(cos(a2) * d, 0.07, sin(a2) * d)
-			AbilityFx._crack_seg(root, prev, p, rec.accent if k < 2 else rec.color, 0.07, delay * 0.3 * float(k) / float(segs))
+			var p := Vector3(cos(a2) * d, 0.08, sin(a2) * d)
+			AbilityFx._crack_seg(root, prev, p, rec.accent, 0.09 - 0.02 * k, delay * 0.3 * float(k) / 3.0)
 			prev = p
-	var edge := AbilityFx._still_ring(root, Vector3.ZERO, Color(rec.accent, 0.5), r, 0.05)
-	edge.transparency = 0.6
-	var tw := edge.create_tween()
-	tw.tween_property(edge, "transparency", 0.0, maxf(delay - 0.15, 0.05))
-	# Seeping steam, then a hard bright pulse in the last 0.2 s.
-	var seep := {"tex": "smoke", "col": Color(STEAM, 0.3), "add": false, "amount": 8, "life": 0.8,
-		"speed": 0.4, "box": Vector3(r * 0.5, 0.02, r * 0.5), "dir": Vector3.UP, "spread": 20.0,
-		"size": 0.35, "grow": 1.6, "gravity": Vector3(0, 0.8, 0), "pos": Vector3(0, 0.1, 0)}
-	AbilityFx.particles(root, seep)
-	var pulse := root.create_tween()
-	pulse.tween_interval(maxf(delay - 0.2, 0.0))
-	pulse.tween_callback(func() -> void:
-		AbilityFx.flash(root, Vector3(0, 0.15, 0), rec.accent, r * 0.9, 0.2))
 
 
-## A crack (or any small spot) erupting: steam pillar, ring, shards.
-static func erupt(at: Vector3, r: float, rec: Dictionary, sc: float) -> void:
-	var root := AbilityFx.spawn_root(at, 1.4)
+## A crack (or any small spot) erupting: a column of steam and meltwater, the
+## broken crust thrown out round it.
+static func erupt(at: Vector3, r: float, _rec: Dictionary, sc: float) -> void:
+	var root := AbilityFx.spawn_root(at, 1.5)
 	if root == null:
 		return
-	AbilityFx.pillar(root, Vector3.ZERO, STEAM, 2.8 * sc, r * 0.6, 0.5)
-	AbilityFx.pillar(root, Vector3.ZERO, ICE, 2.0 * sc, r * 0.3, 0.4)
-	AbilityFx.nova(root, Vector3(0, 0.4, 0), STEAM, r * 0.8, 0.35)
-	AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, r * 1.1, 0.35, 0.1)
-	AbilityFx.particles(root, {"tex": "smoke", "col": Color(STEAM, 0.6), "add": false, "amount": 18,
-		"life": 0.9, "speed": 5.0 * sc, "sphere": r * 0.25, "dir": Vector3.UP, "spread": 12.0,
-		"size": 0.5 * sc, "grow": 2.0, "gravity": Vector3(0, -2.0, 0), "damping": 1.8, "once": true,
-		"explosive": 0.7, "pos": Vector3(0, 0.2, 0)})
-	AbilityFx.flash(root, Vector3(0, 0.5, 0), STEAM, r * 0.9, 0.2)
-	_steam(root, Vector3(0, 0.6, 0), r * 0.6 * sc, 16)
-	_shards(root, Vector3(0, 0.15, 0), 10 * sc, r * 0.4)
+	JetFx.burst(root, WATER, [[Vector3(0, 0, -0.1), r * 1.5, 3.3 * sc, 0.0], [Vector3(0.15, 0, 0.05), r * 1.1, 2.5 * sc, 0.06]]
+			+ JetFx.ring(6, r * 0.38, r * 0.75, 1.7 * sc, 0.03, 0.4), 0.85)
+	_plates(root, RiseFx.ring(8, r * 0.62, Vector3(r * 0.46, r * 0.5, r * 0.55), 0.75), 0.75)
+	_steam(root, PuffFx.ring(10, r * 0.4, r * 0.55, r * 2.2, 0.8, 0.04), 1.0, 0.55)
+	_chips(root, int(9 * sc), Vector3(0, 0.2, 0), {"ring": r * 0.3})
 
 
-## Crackline's warning: a jagged cyan crack drawn fast from his feet to the
-## far end, inside a faint band the width of the line, steam seeping along it.
+## Crackline's warning: a jagged crack drawn fast from his feet to the far
+## end, inside a faint band the width of the line. Its edges lift and steam
+## hisses out along it.
 static func crackline(from: Vector3, to: Vector3, width: float, delay: float, rec: Dictionary) -> void:
 	var d := to - from
 	d.y = 0.0
@@ -242,27 +223,33 @@ static func crackline(from: Vector3, to: Vector3, width: float, delay: float, re
 	var rng := _rng(to)
 	var steps := maxi(6, int(len / 0.7))
 	var prev := Vector3(0, 0.07, 0)
+	var plates := []
+	var hiss := []
 	for i in steps:
 		var z := -len * float(i + 1) / float(steps)
+		var wait := 0.25 * float(i) / float(steps)
 		var p := Vector3(rng.randf_range(-0.18, 0.18) * width, 0.07, z)
-		AbilityFx._crack_seg(root, prev, p, rec.accent, 0.1, 0.25 * float(i) / float(steps))
-		if i % 2 == 0:
-			var side := -1.0 if rng.randf() < 0.5 else 1.0
-			AbilityFx._crack_seg(root, p, p + Vector3(side * width * 0.4, 0.0, rng.randf_range(-0.3, 0.3)), rec.color, 0.05, 0.25 * float(i) / float(steps) + 0.03)
+		AbilityFx._crack_seg(root, prev, p, rec.accent, 0.1, wait)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		AbilityFx._crack_seg(root, p, p + Vector3(side * width * 0.4, 0.0, rng.randf_range(-0.3, 0.3)), rec.color, 0.05, wait + 0.03)
+		plates.append(_lifted(p + Vector3(side * width * 0.2, -0.07, 0), side, width * rng.randf_range(0.28, 0.4), 0.8, wait + delay * 0.3))
+		hiss.append([Vector3(p.x, 0, p.z + 0.2), 0.4, rng.randf_range(0.5, 1.0), delay * rng.randf_range(0.35, 0.85)])
 		prev = p
-	# The band: two faint edge lines the width of the hit area, brightening.
+	_plates(root, plates, delay * 0.65)
+	JetFx.burst(root, WATER, hiss, 0.4)
+	# The band: two faint edge lines the width of the hit area.
 	for side in [-1.0, 1.0]:
 		var a: Vector3 = root.global_transform * Vector3(side * width * 0.5, 0.06, 0.0)
 		var b: Vector3 = root.global_transform * Vector3(side * width * 0.5, 0.06, -len)
 		AbilityFx.beam(a, b, Color(rec.accent, 0.6), delay, 0.04)
-	var seep := {"tex": "smoke", "col": Color(STEAM, 0.28), "add": false, "amount": 14, "life": 0.7,
-		"speed": 0.5, "box": Vector3(width * 0.25, 0.02, len * 0.5), "dir": Vector3.UP, "spread": 15.0,
-		"size": 0.35, "grow": 1.6, "gravity": Vector3(0, 0.9, 0), "pos": Vector3(0, 0.1, -len * 0.5)}
-	AbilityFx.particles(root, seep)
+	var seep := _seep(int(len * 2.0), Vector3(width * 0.3, 0, len * 0.5), delay)
+	for puff: Array in seep:
+		puff[0].z -= len * 0.5
+	_steam(root, seep, 0.9, 0.3)
 
 
-## Crackline's eruption: a wall of steam rising along the whole line, ice
-## shards thrown up, a frost flash on the ground.
+## Crackline's eruption: columns go up one after another along the whole line,
+## and the crust heaves out to both sides.
 static func steam_wall(from: Vector3, to: Vector3, width: float, rec: Dictionary) -> void:
 	var d := to - from
 	d.y = 0.0
@@ -274,126 +261,136 @@ static func steam_wall(from: Vector3, to: Vector3, width: float, rec: Dictionary
 	if root == null:
 		return
 	root.basis = Basis.looking_at(d.normalized(), Vector3.UP)
-	var n := maxi(4, int(len / 1.0))
+	var rng := _rng(to)
+	var jets := []
+	var plates := []
+	var clouds := []
+	var n := maxi(5, int(len / 0.75))
 	for i in n:
 		var z := -len * (float(i) + 0.5) / float(n)
-		var tw := root.create_tween()
-		tw.tween_interval(0.02 * i)
-		tw.tween_callback(func() -> void:
-			AbilityFx.pillar(root, Vector3(0, 0, z), STEAM, 2.2, width * 0.4, 0.45)
-			AbilityFx.flash(root, Vector3(0, 0.4, z), rec.accent, width * 0.7, 0.18))
-	var wall := {"tex": "smoke", "col": Color(STEAM, 0.55), "add": false, "amount": 40, "life": 0.9,
-		"speed": 3.0, "box": Vector3(width * 0.3, 0.02, len * 0.5), "dir": Vector3.UP, "spread": 12.0,
-		"size": 0.6, "grow": 2.2, "gravity": Vector3(0, -1.5, 0), "damping": 2.0, "once": true,
-		"explosive": 0.6, "pos": Vector3(0, 0.1, -len * 0.5)}
-	AbilityFx.particles(root, wall)
-	var shards := {"tex": "shard", "col": STEAM, "pos": Vector3(0, 0.15, -len * 0.5), "amount": int(len * 4.0),
-		"life": 0.7, "speed": 4.5, "dir": Vector3.UP, "spread": 25.0, "size": 0.14, "gravity": Vector3(0, -9, 0),
-		"once": true, "box": Vector3(width * 0.3, 0.05, len * 0.45), "explosive": 0.8}
-	AbilityFx.particles(root, shards).angular_velocity_max = 300.0
+		var wait := 0.022 * i
+		jets.append([Vector3(rng.randf_range(-0.15, 0.15) * width, 0, z), width * rng.randf_range(0.9, 1.3), rng.randf_range(1.7, 3.2), wait])
+		for side in [-1.0, 1.0]:
+			plates.append(_lifted(Vector3(side * width * 0.34, 0, z + rng.randf_range(-0.2, 0.2)), side, width * rng.randf_range(0.38, 0.55), 0.55, wait))
+			clouds.append([Vector3(side * width * 0.2, 0.3, z), Vector3(side * rng.randf_range(1.6, 3.0), 0.7, 0), 0.75, wait + 0.04])
+	JetFx.burst(root, WATER, jets, 0.85)
+	_plates(root, plates, 0.75)
+	_steam(root, clouds, 0.95, 0.5)
+	for k in 3:
+		_chips(root, 6, Vector3(0, 0.2, -len * (k + 0.5) / 3.0), {"ring": len / 7.0, "delay": 0.05 * k})
 
 
-## Blowhole's take-off: a tall steam column where he stood and a frost
-## landing ring (hazard look, both teams) at the spot for the air time.
+## Blowhole's take-off: a tall column throws him up from where he stood, and
+## frost gathers at the landing spot (drawn for both teams) for the air time.
 static func jet(u, dest: Vector3, air: float, rec: Dictionary) -> void:
 	if AbilityFx._ok(u):
 		var o: Vector3 = u.global_position
-		var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.4)
+		var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.6)
 		if root != null:
-			AbilityFx.pillar(root, Vector3.ZERO, STEAM, 4.5, 0.7, 0.7)
-			AbilityFx.pillar(root, Vector3.ZERO, ICE, 3.0, 0.35, 0.5)
-			AbilityFx.shock_ring(root, Vector3.ZERO, STEAM, 1.4, 0.4, 0.1)
-			var col := {"tex": "smoke", "col": Color(STEAM, 0.6), "add": false, "amount": 30, "life": 0.9,
-				"speed": 6.0, "sphere": 0.3, "dir": Vector3.UP, "spread": 8.0, "size": 0.55, "grow": 2.0,
-				"gravity": Vector3(0, -2.0, 0), "damping": 1.5, "once": true, "explosive": 0.4, "pos": Vector3(0, 0.2, 0)}
-			AbilityFx.particles(root, col)
+			JetFx.burst(root, WATER, [[Vector3.ZERO, 1.9, 5.4, 0.0], [Vector3(0.1, 0, 0.1), 1.3, 4.2, 0.05]] + JetFx.ring(7, 0.45, 0.9, 1.6, 0.0, 0.6), 1.0)
+			_plates(root, RiseFx.ring(8, 0.95, Vector3(0.6, 0.6, 0.7), 0.7), 0.7)
+			_steam(root, PuffFx.ring(12, 0.5, 0.85, 4.0, 0.9), 1.1, 0.6)
+			_chips(root, 10, Vector3(0, 0.3, 0), {"up": 5.5})
 	var mark := AbilityFx.spawn_root(dest, air + 0.1)
 	if mark != null:
 		AbilityFx._still_ring(mark, Vector3.ZERO, Color(rec.accent, 0.8), CRACK_R, 0.06)
 		AbilityFx.collapse_ring(mark, Vector3.ZERO, STEAM, CRACK_R, air, 0.05)
+		# Spray falls on the spot he is about to hit.
+		RiseFx.up(mark, RiseFx.crystal(), DEEP, STEAM, RiseFx.ring(9, CRACK_R * 0.8, Vector3(0.18, 0.34, 0.18), 0.4, air * 0.35), air * 0.65, 0.35)
+		_steam(mark, _seep(10, Vector3(CRACK_R * 0.7, 0, CRACK_R * 0.7), air), 0.6, 0.3)
 
 
-## Blowhole's landing: a frost ring, a crunch of shards and a steam puff.
+## Blowhole's landing: his weight stamps the crust down and it rears up all
+## round him under a skirt of steam.
 static func land(at: Vector3, r: float, rec: Dictionary) -> void:
-	var root := AbilityFx.spawn_root(at, 1.2)
+	var root := AbilityFx.spawn_root(at, 1.4)
 	if root == null:
 		return
-	AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, r * 1.2, 0.4, 0.12)
-	AbilityFx.shock_ring(root, Vector3.ZERO, STEAM, r * 0.8, 0.3, 0.06)
 	AbilityFx.ground_flash(root, rec, r, rec.accent)
-	_shards(root, Vector3(0, 0.12, 0), 14, r * 0.5)
-	_steam(root, Vector3(0, 0.4, 0), r * 0.5, 12)
+	_plates(root, RiseFx.ring(10, r * 0.8, Vector3(r * 0.45, r * 0.55, r * 0.5), 0.75), 0.8)
+	JetFx.burst(root, WATER, JetFx.ring(8, r * 0.65, r * 0.6, r * 0.95, 0.03, 0.7), 0.65)
+	_steam(root, PuffFx.ring(13, r * 0.6, 0.8, r * 2.4, 0.6), 0.9, 0.55)
+	_chips(root, 12, Vector3(0, 0.2, 0), {"ring": r * 0.5, "out": 3.5})
 
 
-## Cryovolcano's zone: the outer edge and both inner ring lines, fissures
-## radiating from the center, all brightening until the last ring.
+## Cryovolcano's zone: the outer edge and both inner ring lines on the floor,
+## and in the middle a cone of ice that shoulders up and smokes until the last
+## ring has gone.
 static func volcano(at: Vector3, r: float, total: float, rec: Dictionary) -> void:
-	var root := AbilityFx.spawn_root(at, total + 0.4)
+	var root := AbilityFx.spawn_root(at, total + 0.5)
 	if root == null:
 		return
-	var edge := AbilityFx._still_ring(root, Vector3.ZERO, Color(rec.accent, 0.85), r, 0.035)
-	for k in [1, 2]:
-		AbilityFx._still_ring(root, Vector3.ZERO, Color(rec.color, 0.5), r * k / 3.0, 0.03)
 	var rng := _rng(at)
 	for i in 9:
 		var ang := TAU * (float(i) + rng.randf_range(-0.3, 0.3)) / 9.0
 		var prev := Vector3(0, 0.07, 0)
 		for k in 4:
-			var d := r * float(k + 1) / 4.0
+			var d := r * float(k + 1) / 4.0 * 0.94
 			var a2 := ang + rng.randf_range(-0.2, 0.2)
 			var p := Vector3(cos(a2) * d, 0.07, sin(a2) * d)
 			# Each fissure reaches a ring band just as that band erupts.
 			AbilityFx._crack_seg(root, prev, p, rec.accent if k % 2 == 0 else rec.color, 0.08, RING_TIMES[mini(k, 2)] * 0.6)
 			prev = p
-	var tw := edge.create_tween()
-	tw.tween_property(edge, "transparency", 0.3, 0.1)
-	tw.tween_property(edge, "transparency", 0.0, maxf(total - 0.1, 0.1))
-	_steam(root, Vector3(0, 0.3, 0), 1.0, 14)
+	# The cone: slabs leaning in on each other round an open throat.
+	_plates(root, RiseFx.ring(9, 0.85, Vector3(0.75, 0.95, 0.9), -0.6, 0.0, 0.3), total + 0.35)
+	_plates(root, RiseFx.ring(11, 1.25, Vector3(0.7, 0.55, 0.8), -0.75, 0.08, 0.4), total + 0.3)
+	AbilityFx.flash(root, Vector3(0, 0.8, 0), rec.accent, 1.0, total)
+	var puffs := []
+	for i in int(total * 9.0):
+		var odd := RiseFx.odd(i * 3 + 1)
+		puffs.append([Vector3(0, 0.8, -0.1), Vector3((odd - 0.5) * 1.6, 3.0 + odd, (RiseFx.odd(i) - 0.6) * 1.2), 0.6 + 0.4 * odd, total * i / (total * 9.0)])
+	_steam(root, puffs, 0.95, 0.5)
 
 
-## One Cryovolcano ring erupting between `inner` and `outer` meters: a
-## shockwave out to the edge and steam jets all round the band.
+## One Cryovolcano ring erupting between `inner` and `outer` meters: columns
+## and rearing ice all round the band, and a shot from the throat.
 static func ring(at: Vector3, inner: float, outer: float, rec: Dictionary) -> void:
 	var root := AbilityFx.spawn_root(at, 1.4)
 	if root == null:
 		return
-	AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, outer, 0.35, 0.12)
-	AbilityFx.shock_ring(root, Vector3.ZERO, STEAM, outer * 0.97, 0.45, 0.05)
+	AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, outer, 0.3, 0.05)
 	var mid := (inner + outer) * 0.5
 	var band := maxf(outer - inner, 1.0)
-	var jets := maxi(5, int(TAU * mid / 1.4))
-	var rng := _rng(at + Vector3(outer, 0, 0))
-	for i in jets:
-		var ang := TAU * (float(i) + rng.randf_range(-0.2, 0.2)) / float(jets)
-		var d := mid + rng.randf_range(-0.3, 0.3) * band
-		var p := Vector3(cos(ang) * d, 0.0, sin(ang) * d)
-		AbilityFx.pillar(root, p, STEAM, rng.randf_range(1.6, 2.4), 0.45, 0.4)
-	if inner < 0.1:
-		AbilityFx.pillar(root, Vector3.ZERO, STEAM, 3.0, 0.8, 0.5)
-	var puff := {"tex": "smoke", "col": Color(STEAM, 0.5), "add": false, "amount": 18 + jets * 2, "life": 0.9,
-		"speed": 2.4, "ring": [maxf(inner, 0.2), outer], "dir": Vector3.UP, "spread": 18.0, "size": 0.6,
-		"grow": 2.0, "gravity": Vector3(0, -1.0, 0), "damping": 2.0, "once": true, "explosive": 0.6,
-		"pos": Vector3(0, 0.1, 0)}
-	AbilityFx.particles(root, puff)
-	var shards := {"tex": "shard", "col": STEAM, "pos": Vector3(0, 0.15, 0), "amount": 10 + jets,
-		"life": 0.7, "speed": 4.0, "dir": Vector3.UP, "spread": 30.0, "size": 0.14, "gravity": Vector3(0, -9, 0),
-		"once": true, "ring": [maxf(inner, 0.2), outer], "explosive": 0.8}
-	AbilityFx.particles(root, shards).angular_velocity_max = 300.0
+	var count := clampi(int(TAU * mid / 1.35), 6, 24)
+	var jets := JetFx.ring(count, mid, band * 0.72, band * 1.05, 0.0, 0.25)
+	jets.append([Vector3(0, 0.6, 0), 1.3, 2.6 if inner < 0.1 else 1.6, 0.0])
+	JetFx.burst(root, WATER, jets, 0.75)
+	_plates(root, RiseFx.ring(count, mid + band * 0.12, Vector3(band * 0.36, band * 0.36, band * 0.42), 0.6, 0.02), 0.65)
+	_steam(root, PuffFx.ring(count + 4, mid, band * 0.5, band * 1.2, 0.7, 0.05), 0.95, 0.45)
+	_chips(root, clampi(count, 8, 20), Vector3(0, 0.2, 0), {"ring": mid, "out": 1.8, "up": 4.5})
 
 
 # ------------------------------------------------------------- pieces
 
-## A puff of white steam rising from `pos`.
-static func _steam(root: Node3D, pos: Vector3, sc: float, amount: int) -> void:
-	AbilityFx.particles(root, {"tex": "smoke", "col": Color(STEAM, 0.55), "add": false, "amount": amount,
-		"life": 0.8, "speed": 2.2 * sc, "sphere": 0.2 * sc, "dir": Vector3.UP, "spread": 35.0,
-		"size": 0.45 * sc, "grow": 2.0, "gravity": Vector3(0, -1.0, 0), "damping": 2.0, "once": true,
-		"explosive": 0.7, "pos": pos})
+## Steam: white, with the cold sea's color underneath.
+static func _steam(root: Node3D, puffs: Array, life: float, thick: float, look := {}) -> void:
+	PuffFx.burst(root, SHADE, STEAM, puffs, life, thick, {"glow": 0.12, "rise": 0.6}.merged(look, true))
 
 
-## Ice shards thrown up from `pos`.
-static func _shards(root: Node3D, pos: Vector3, amount: float, spread_r: float) -> void:
-	var s := {"tex": "shard", "col": STEAM, "pos": pos, "amount": maxi(int(amount), 3), "life": 0.65,
-		"speed": 3.6, "dir": Vector3.UP, "spread": 35.0, "size": 0.13, "gravity": Vector3(0, -9, 0),
-		"once": true, "sphere": maxf(spread_r, 0.1), "explosive": 0.85}
-	AbilityFx.particles(root, s).angular_velocity_max = 300.0
+## `count` slow puffs leaking out of the ground over `secs`, within `half`.
+static func _seep(count: int, half: Vector3, secs: float) -> Array:
+	var out := []
+	for i in count:
+		var odd := RiseFx.odd(i * 5 + 2)
+		out.append([Vector3((odd * 2.0 - 1.0) * half.x, 0.1, (RiseFx.odd(i * 11 + 3) * 2.0 - 1.0) * half.z), Vector3(0, 0.8 + odd, 0), 0.45 + 0.3 * odd, maxf(secs - 0.4, 0.05) * RiseFx.odd(i * 7)])
+	return out
+
+
+## Broken crust standing up out of the ground.
+static func _plates(root: Node3D, pieces: Array, life: float) -> void:
+	RiseFx.up(root, RiseFx.slab(), DEEP, STEAM, pieces, life, 0.3)
+
+
+## One plate at `at` tipped about `lean` radians toward `side` (+X or -X), no
+## two alike.
+static func _lifted(at: Vector3, side: float, size: float, lean: float, delay: float) -> Array:
+	var odd := RiseFx.odd(int(at.z * 37.0) + int(side) * 5)
+	lean *= 0.6 + 0.9 * odd
+	size *= 0.6 + 0.7 * RiseFx.odd(int(at.z * 53.0))
+	return [Transform3D(Basis(Vector3.UP, side * PI / 2.0 + 1.5 * (odd - 0.5)) * Basis(Vector3.RIGHT, lean) * Basis.from_scale(Vector3(size * 1.2, size, size)), at), delay]
+
+
+## Chips of ice thrown up from `at`.
+static func _chips(root: Node3D, count: int, at: Vector3, opts := {}) -> void:
+	TossFx.fling(root, TossFx.shard(), DEEP.lerp(STEAM, 0.65), STEAM, maxi(count, 3), at,
+			{"size": 0.42, "out": 2.4, "up": 4.2, "life": 0.95, "heat": 0.5, "metal": 0.0, "rough": 0.25}.merged(opts, true))

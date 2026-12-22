@@ -109,21 +109,29 @@ func _film(id: String) -> void:
 		ally.hp = ally.max_hp * 0.5
 		p.face_point(enemy.global_position)
 		enemy.face_point(p.global_position)
-		if key != "P" and p.abilities[key].kind.begins_with("ally_"):
+		var helps: bool = key != "P" and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind == "belt_lend")
+		if helps:
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
 		await _frames(12)
 		var life := 1.1
-		if key == "P":
+		if key == "P" and p.belt != null:
+			# Oort's passive: a shot breaks one of her shards.
+			p.belt.break_one()
+		elif key == "P" and p.geyser != null:
+			# Geyser's passive: a crack opens and erupts under the enemy.
+			p.geyser.crack(p, enemy.global_position)
+			life = 2.2
+		elif key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
 			p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0
 			p.mana = p.max_mana
-			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+			var aim: Vector3 = ally.global_position if helps else enemy.global_position
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, key])
 			life = a.delay + (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield"] else 1.1)
