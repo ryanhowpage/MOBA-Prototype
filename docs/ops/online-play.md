@@ -166,7 +166,7 @@ Project > Export > Windows Desktop, or from a terminal:
 That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
 console window, handy for running a server). `build/` is not committed.
 
-> **DEV branch (`beta/nebula-touched`).** This branch builds both clients. The "Windows Desktop" and "Linux" presets export the main client (Ryan's Relay, `build/windows/MOBA.exe`, Join starts on the LIVE server). The "Windows Desktop DEV" and "Linux DEV" presets add the custom feature `dev` and export the DEV BUILD (`build/windows-beta/MOBA-BETA.exe`, Join starts on the DEV server and uses a separate settings folder): `godot --headless --path . --export-release "Windows Desktop DEV" build/windows-beta/MOBA-BETA.exe`. From a checkout, add `-- --channel=dev` to run as the DEV client. See `core/build_channel.gd`.
+> **DEV branch (`beta/nebula-touched`).** This branch builds both clients. The "Windows Desktop" and "Linux" presets export the main client (The Relay, `build/windows/MOBA.exe`, Join starts on the LIVE server). The "Windows Desktop DEV" and "Linux DEV" presets add the custom feature `dev` and export the DEV BUILD (`build/windows-beta/MOBA-BETA.exe`, Join starts on the DEV server and uses a separate settings folder): `godot --headless --path . --export-release "Windows Desktop DEV" build/windows-beta/MOBA-BETA.exe`. From a checkout, add `-- --channel=dev` to run as the DEV client. See `core/build_channel.gd`.
 
 **Network smoke tests (optional):** start a server, then run as many clients
 as you like:

@@ -1,4 +1,4 @@
-# Ryan's Relay
+# The Relay
 
 **Voyagers** are the playable characters you pick and control. The code still
 uses `champion` in file, class and data names (`entities/champion.gd`,

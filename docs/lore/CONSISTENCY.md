@@ -1,4 +1,4 @@
-# Ryan's Relay: lore consistency review
+# The Relay: lore consistency review
 
 Contradictions and loose ends found across the in-game lore, bonds, README, primer, the concept dossier page and the Lagrange design, with their fixes. Reviewed 30 November 2026 against `beta/nebula-touched`; Ryan approved the fixes the same day and the in-game ones shipped on DEV (see the DEV patch notes).
 

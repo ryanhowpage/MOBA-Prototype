@@ -28,9 +28,9 @@ func _begin() -> void:
 
 func _run() -> void:
 	# The logo itself.
-	var size := RelayLogo.lockup_size()
-	_check(size.x > size.y * 3.0, "the lockup is wide (%s)" % size)
-	var tex := RelayLogo.lockup_texture(200.0)
+	var size := RelayLogo.logo_size()
+	_check(size.x > size.y, "the logo is wider than it is tall (%s)" % size)
+	var tex := RelayLogo.logo_texture(200.0)
 	_check(tex != null, "the logo SVG rasterizes")
 	if tex != null:
 		_check(absi(tex.get_height() - 200) <= 1, "it is drawn at the asked height (%d)" % tex.get_height())
