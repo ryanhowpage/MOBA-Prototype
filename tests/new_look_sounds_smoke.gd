@@ -235,6 +235,10 @@ func _bodies() -> void:
 	b._scan()
 	_check(b._walkers.any(func(w) -> bool: return w[0] == p), "the player's Voyager is a walker")
 	b.set_process(false)
+	# Start from a known foot, wherever the idle left the walk.
+	m.gait_phase = 0.0
+	for w in b._walkers:
+		b._walk(w)
 	_heard.clear()
 	m.stride_scale = 1.0
 	var steps := 0
