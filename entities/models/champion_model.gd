@@ -89,6 +89,9 @@ const DEATH_TIME := 1.6
 var dying := false
 var death_t := 0.0
 var death_style := "back"
+## How far a "kneel" death tips forward (radians). A robe that would tear over
+## the folded legs needs less (0.7).
+var kneel_pitch := 1.1
 var death_side := 1.0
 ## Glowing materials and their energies when death started (they fade out).
 var _death_glow := {}
@@ -106,10 +109,13 @@ var blended: BlendedBody
 ## replaces every part, if this Voyager has one; null otherwise. It wins over
 ## a blended body.
 var sculpted: SculptedBody
-## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
-var fx: ModelFx
+## The light of a shot running through the open parts of this Voyager's gun
+## (GunShots.ROWS); null for everyone else and on the server.
+var gun_shots: GunShots
 ## Keeps the barrel along the shot while it fires, or null (GunAim).
 var gun_aim: GunAim
+## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
+var fx: ModelFx
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -196,8 +202,9 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	sculpted = SculptedBody.attach(self, voyager_id)
 	if sculpted == null:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
-	fx = ModelFx.attach(self, voyager_id)
+	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
+	fx = ModelFx.attach(self, voyager_id)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -308,6 +315,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		blended.sync()
 	if sculpted != null:
 		sculpted.sync()
+	if gun_shots != null:
+		gun_shots.update(delta, winding_up)
 	if fx != null:
 		fx.update(delta)
 
@@ -323,6 +332,8 @@ func reset_gait() -> void:
 ## The auto-attack just released (the shot left or the hit landed).
 func on_attack() -> void:
 	attack_kick = 1.0
+	if gun_shots != null:
+		gun_shots.attacked()
 	if gun_aim != null:
 		gun_aim.attacked()
 
@@ -334,6 +345,8 @@ func on_cast(kind: String) -> void:
 	cast_kind = kind
 	cast_len = float(HELD_CAST_LEN.get(kind, ULT_CAST_LEN if cast_key == "R" else CAST_LEN))
 	cast_pulse = 1.0
+	if gun_shots != null:
+		gun_shots.cast(cast_key)
 
 
 ## The champion died: play the death animation from the start.
@@ -343,6 +356,8 @@ func on_death() -> void:
 	dying = true
 	reset_gait()
 	death_t = 0.0
+	if gun_shots != null:
+		gun_shots.stop()
 	_death_glow.clear()
 	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team]:
 		if m != null and not _death_glow.has(m):
@@ -1170,33 +1185,45 @@ func _death_pose(d: float) -> void:
 		return
 	match death_style:
 		"forward":
-			hips.position.y -= 0.3 * a
-			leg_l.rotation.x = -0.9 * a
-			leg_r.rotation.x = -0.9 * a
-			torso.rotation.x = 0.5 * a
-			_arm(arm_l, Vector3(-1.6, 0, 0.3), b)
-			_arm(arm_r, Vector3(-1.6, 0, -0.3), b)
-			rotation.x = 1.4 * b
+			# Unfold as the chest comes down. With the root face down, a
+			# forward-reaching limb would otherwise point through the floor.
+			var depth := float(_hum.get("torso_d", 0.28))
+			var tuck := a * (1.0 - b)
+			hips.position.y -= 0.3 * tuck
+			leg_l.rotation.x = -0.9 * tuck - 0.04 * b
+			leg_r.rotation.x = -0.9 * tuck - 0.04 * b
+			torso.rotation.x = 0.5 * tuck
+			_arm(arm_l, Vector3(-0.1, 0, 1.02), b)
+			_arm(arm_r, Vector3(-0.1, 0, -1.02), b)
+			rotation.x = PI * 0.5 * b
+			position.y = (maxf(0.14, depth * 0.5) + 0.025 * (1.0 - c)) * b
 		"side":
 			hips.position.y -= 0.25 * a
-			hips.rotation.y = 0.6 * a * death_side
+			hips.rotation.y = 0.6 * a * (1.0 - b) * death_side
 			leg_l.rotation.x = -0.4 * a
 			leg_r.rotation.x = 0.3 * a
-			_arm(arm_l, Vector3(-0.3, 0, 1.6), b)
-			_arm(arm_r, Vector3(-0.3, 0, -1.6), b)
-			rotation.z = 1.45 * b * death_side
+			# Bring the lower arm around in front instead of under the body.
+			_arm(arm_l, Vector3(-1.1, 0, -0.38), b)
+			_arm(arm_r, Vector3(-1.1, 0, 0.38), b)
+			rotation.z = PI * 0.5 * b * death_side
+			position.y = float(_hum.get("torso_w", 0.46)) * 0.56 * b
 		"kneel":
 			# Drops to both knees, sways, then slumps forward.
 			hips.position.y -= hip_height * 0.45 * a
-			leg_l.rotation.x = -1.35 * a
-			leg_r.rotation.x = -1.35 * a
-			torso.rotation.x = 0.35 * a + 0.4 * b
+			var slump := ease01((d - 0.5) / 0.4)
+			rotation.x = kneel_pitch * slump
+			# A deep slump leaves the folded legs in place as the shoulders roll
+			# forward, so the shins don't go through the floor.
+			var deep := clampf((kneel_pitch - 0.36) / 0.74, 0.0, 1.0)
+			leg_l.rotation.x = -1.35 * a - rotation.x * deep
+			leg_r.rotation.x = -1.35 * a - rotation.x * deep
+			torso.rotation.x = 0.35 * a + 0.4 * b - 0.19 * slump * deep
 			torso.rotation.z = sin(d * 9.0) * 0.08 * (1.0 - b)
 			_arm(arm_l, Vector3(0.1, 0, 0.15), a)
 			_arm(arm_r, Vector3(0.1, 0, -0.15), a)
 			if head != null:
 				head.rotation.x = 0.5 * a
-			rotation.x = 1.1 * ease01((d - 0.5) / 0.4)
+			position.y = lerpf(0.065, 0.085, deep) * slump
 		"crumple":
 			# The legs fold and the body drops straight down in a heap.
 			hips.position.y -= hip_height * 0.7 * a
@@ -1214,7 +1241,11 @@ func _death_pose(d: float) -> void:
 			rotation.y = PI * 0.75 * a * death_side
 			_arm(arm_l, Vector3(-0.8, 0, 1.4), a)
 			_arm(arm_r, Vector3(-0.8, 0, -1.4), a)
-			rotation.z = 1.4 * b * death_side
+			# Let the outstretched arms fold in before the side hits.
+			_arm(arm_l, Vector3(-0.92, 0, -0.36), b)
+			_arm(arm_r, Vector3(-0.92, 0, 0.36), b)
+			rotation.z = PI * 0.5 * b * death_side
+			position.y = float(_hum.get("torso_w", 0.46)) * 0.56 * b
 		_:
 			# "back": knees buckle, arms fly out, falls flat on the back.
 			hips.position.y -= 0.25 * a

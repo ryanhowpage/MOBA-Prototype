@@ -3721,6 +3721,11 @@ func _collect_effects() -> Array:
 			continue
 		if n is Construct or n is Mirror or n is LightBeam or n is ConeEffect or n is BeamEffect:
 			out.append(_ground_effect(n))
+		elif n is AreaEffect and n._fired and not n.visual_only and not n.wait_for_result:
+			# No delay: it fell before this tick, so clients only hear it land.
+			# Clients that don't know "landed" skip it.
+			var at: Vector3 = n.global_position
+			out.append({"team": n.team, "x": at.x, "z": at.z, "fx": {"k": "landed", "team": n.team, "x": at.x, "z": at.z, "st": n.fx_style}})
 		else:
 			_live_effects.append({"node": n, "sent": {}})
 	_new_effects.clear()
@@ -3863,6 +3868,9 @@ func _shot_effect(n) -> Dictionary:
 			proj["rs"] = n.ramp_stage
 		if n.splash_radius > 0.0:
 			proj["spl"] = n.splash_radius
+		# Which of Strafe's guns fired it: each has its own look.
+		if n.strafe_gun != "":
+			proj["sg"] = n.strafe_gun
 		return {"team": team, "x": pos.x, "z": pos.z, "fx": proj}
 	if n is SignalHop:
 		# Homing hops (Beepis's Long Haul, Cadence's Carrier, Orrery's planet

@@ -235,6 +235,8 @@ static func cord(from, to, life: float, glow: Array, rope := [], width := 0.3) -
 	c.from = from
 	c.to = to
 	c.life = life
+	# From its first frame on, not only from its first _process.
+	c.visible = c._seen(from) and c._seen(to)
 	if not AbilityFx.spawn_into_world(c, from.global_position):
 		return null
 	var one := Transform3D.IDENTITY

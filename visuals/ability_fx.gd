@@ -22,6 +22,8 @@ const GROUND_SHADER := preload("res://visuals/shaders/fx_ground.gdshader")
 const RING_SHADER := preload("res://visuals/shaders/fx_ring.gdshader")
 const BUBBLE_SHADER := preload("res://visuals/shaders/fx_bubble.gdshader")
 const BEAM_SHADER := preload("res://visuals/shaders/fx_beam.gdshader")
+const MONOLITH := preload("res://visuals/fx_kits/monolith.gd")
+const FERRITE := preload("res://visuals/fx_kits/ferrite.gd")
 
 ## Telegraph rims: what a zone does, whoever cast it (same as before effects).
 const STUN_EDGE := Color(1.0, 0.85, 0.2)
@@ -144,7 +146,7 @@ const MOTIFS := {
 	"bite": {"tex": "tri", "tex2": "dot", "g": Vector3(0, -4.5, 0), "size": 0.15, "life": 0.7, "speed": 2.9, "spin": true, "damping": 1.2},
 	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
 	# Geyser: white vent steam billows with ice-cyan frost shards thrown through them.
-	"vent": {"tex": "smoke", "tex2": "shard", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
+	"vent": {"tex": "smoke", "tex2": "dot", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`). A Voyager kit adds its own
@@ -275,20 +277,13 @@ static func cast(ev: Dictionary) -> void:
 			return
 	# Casts with a look of their own on top of the recipe's flash.
 	match ev.get("st", ""):
-		"coil:Q":
-			whirl(root, rec, _scale(u))
-		"coil:W":
-			quake(root, rec, _scale(u), float(ev.get("dl", 0.25)))
 		"monolith:E":
-			if ak == "hook":
-				# DEV rework: a line skillshot (dress_shot draws the head).
-				gravity_hook_throw(root, rec, _scale(u))
-			else:
+			# As a line skillshot, dress_shot draws the hook and his kit the throw.
+			if ak != "hook":
 				gravity_hook(root, rec, _ability_radius(u, "E", 4.0))
 		"bivouac:Q", "bivouac:E", "bivouac:R":
 			_bivouac_cast(ev, u, rec)
 		"monolith:W":
-			mass_shell(u, rec, _scale(u), float(ev.get("dur", 3.0)))
 			var sd := _w_speed_duration(u, 2.5)
 			if sd > 0.0:
 				speed_trail(u, sd)
@@ -307,29 +302,12 @@ static func cast(ev: Dictionary) -> void:
 	match ak:
 		"dash", "engage_dash", "ally_dash", "ram":
 			dash_trail(u, rec)
-		"target_shot":
-			# Long Haul (DEV rework): the targeting computer locks on. A
-			# reticle snaps shut on the enemy Voyager nearest the aim point
-			# and a thin lock line joins it to the gun; the homing slug
-			# itself is a SignalHop with the "lance" look.
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			var locked = lock_target(u, aim, float(ev.get("rng", 26.0)))
-			flash(root, Vector3(0.45, 1.1, 0), rec.color, 1.0, 0.2)
-			if locked != null:
-				var lr := spawn_root(Vector3(locked.global_position.x, 0.0, locked.global_position.z), 0.8)
-				if lr != null:
-					shock_ring(lr, Vector3(0, 1.0, 0), Color.WHITE, 1.4, 0.35, 0.05)
-					shock_ring(lr, Vector3(0, 0.06, 0), rec.accent, 1.1, 0.5, 0.08)
-				beam(origin + Vector3(0, 1.2, 0), locked.global_position + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.03)
 		"sight_boost":
 			# A radar sweep rolling out from the caller.
 			shock_ring(root, Vector3(0, 0.08, 0), rec.color, 6.0, 0.9, 0.08)
 			shock_ring(root, Vector3(0, 0.12, 0), rec.accent, 3.5, 0.6, 0.05)
 		"fortify":
 			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), "shield")
-		"gather":
-			# Debris rushing in: a ring collapsing onto the caster.
-			collapse_ring(root, Vector3(0, 0.1, 0), rec.color, maxf(float(ev.get("rng", 8.0)), 2.0), 0.45, 0.12)
 		"anchor":
 			# The drill bites: a column punching down and a crack ring.
 			if kit == null:
@@ -339,19 +317,17 @@ static func cast(ev: Dictionary) -> void:
 			dash_trail(u, rec)
 		"nightfall":
 			# Dead of Night: a dark ring rolls out as far as it reaches.
-			var r := _ability_radius(u, "R", 10.0)
-			shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
-			shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
-			nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
-		"light_delay":
-			# Light Delay: a thin red line to the marked Voyager.
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 1.0, 0), rec.color, 0.4, 0.05)
+			var r := float(ev.get("ar", _ability_radius(u, "R", 10.0)))
+			if rec.form == "kit":
+				# The kit draws the dark; this only shows how far it goes.
+				shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r, 0.6, 0.025)
+			else:
+				shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
+				shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
+				nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
 		"blink":
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z)
-			var dest := Vector3(origin.x, 0.0, origin.z) + to.limit_length(ev.get("rng", to.length()))
-			var arrive := spawn_root(dest, 1.2)
+			# A kit draws the arrival itself (FxKit.acted with blink_dest).
+			var arrive := spawn_root(blink_dest(ev, origin), 1.2) if rec.form != "kit" else null
 			if arrive != null:
 				nova(arrive, Vector3(0, 1.0, 0), rec.color, 1.3, 0.4)
 				burst(arrive, Vector3(0, 1.0, 0), rec, 1.0)
@@ -618,6 +594,11 @@ static func passive(ev: Dictionary) -> void:
 			beam_fx.held = true
 			beam_fx.remaining = float(ev.dur) if ev.has("dur") else u.abilities.E.duration
 			u.add_child(beam_fx)
+			# Roche's kit ties its own line, which lets go when this node does.
+			var line_rec := FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe))
+			var kit := FxKit.of(line_rec.key)
+			if kit != null and kit.tether(beam_fx, line_rec):
+				beam_fx.mesh = null
 		return
 	if pe.begins_with("horizon_tick_"):
 		var aura = u.find_child("EventHorizon", true, false)
@@ -633,17 +614,21 @@ static func passive(ev: Dictionary) -> void:
 	if pe == "charged_off":
 		root.queue_free()
 		return
-	# Roadmap Voyagers (visuals/beam_fx.gd): Tachyon's Pre-fire tracer,
-	# Quasar's Feed charges and Solstice's stance changes.
+	# Roadmap Voyagers: Tachyon's Pre-fire tracer and Quasar's Feed charges
+	# (visuals/beam_fx.gd), and Solstice's stance changes, which her kit draws
+	# from `cue` (visuals/fx_kits/solstice.gd).
 	match pe:
 		"prefire":
 			BeamFx.prefire(u, ev.get("tgt"), rec)
 			return
 		"feed_core", "core_full", "core_spent":
-			BeamFx.feed(u, pe, rec, root)
+			# Quasar's kit draws each of the three (rec.cue says which).
+			rec["cue"] = pe
+			cast_form(root, rec, sc)
 			return
 		"day", "night", "dual":
-			BeamFx.stance(u, pe, root)
+			rec["cue"] = pe
+			cast_form(root, rec, sc)
 			return
 	if pe == "second_wind":
 		root.queue_free()
@@ -654,8 +639,18 @@ static func passive(ev: Dictionary) -> void:
 	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
 		return
 	if rec.form == "kit":
+		var own = u.data.passive if u.get("data") != null else null
+		if own != null:
+			# How far it reaches, for a kit that draws a passive's real size.
+			rec["reach"] = own.alternate_radius if pe != "" and pe == own.alternate_effect and own.alternate_radius > 0.0 else own.radius
 		cast_form(root, rec, sc * 0.8)
-	if _struck(ev, u, ev.get("tgt"), rec):
+		if pe == "damage_enemies":
+			return
+	var on = ev.get("tgt")
+	if _struck(ev, u, on, rec):
+		return
+	if FxKit.of(rec.key) != null and _ok(on) and on != u and not viewer_sees(on):
+		# Nothing may point at an enemy the viewer can't see.
 		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
@@ -676,7 +671,7 @@ static func passive(ev: Dictionary) -> void:
 	s["pos"] = Vector3(0, 1.1 * sc, 0)
 	particles(root, s)
 	var t = ev.get("tgt")
-	if _ok(t) and t != u:
+	if _ok(t) and t != u and viewer_sees(t):
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
@@ -877,15 +872,8 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			particles(root, s)
 			return true
 		"flock_pop":
-			# Flock Mark pop: the drones burst on the target and their scrap
-			# folds back over Corvid as a shield.
-			if _ok(t):
-				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
-				if hit != null:
-					flash(hit, Vector3.ZERO, rec.accent, 1.4, 0.25)
-					burst(hit, Vector3.ZERO, rec, 1.0)
-				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
-			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
+			# Corvid's kit drew it (visuals/fx_kits/corvid.gd), or the viewer
+			# can't see who it went off on.
 			return true
 		"marks":
 			# Sable's Mark: a thin blade-flash on the enemy for each new mark
@@ -942,8 +930,10 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			return true
 		"spellblade":
 			# Fixation charges: violet glass crawls up the arm in a quick spiral
-			# and flares at the hand (StatusFx "spellblade" holds the glow).
-			spiral(root, rec, sc)
+			# and flares at the hand (StatusFx "spellblade" holds the glow). The
+			# kit grew the glass already.
+			if rec.form != "kit":
+				spiral(root, rec, sc)
 			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.8 * sc, 0.25)
 			return true
 		"double_shot":
@@ -996,29 +986,6 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			shock_ring(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.0 * sc, 0.3, 0.06)
 			flash(root, Vector3(0, 1.1 * sc, 0), rec.color, 1.0 * sc, 0.25)
 			return true
-		"chain_shock":
-			# Polarity at full charge: the punch discharges, a crackling ring
-			# around the target as far as the shock reaches and an arc to
-			# every enemy caught in it (looked up here, so puppets show it too).
-			if not _ok(t):
-				return true
-			var r: float = p.radius if p != null and p.radius > 0.0 else 2.5
-			var c: Vector3 = t.global_position
-			var g := spawn_root(Vector3(c.x, 0.0, c.z), 0.8)
-			if g != null:
-				shock_ring(g, Vector3(0, 0.08, 0), rec.color, r, 0.3, 0.12)
-				shock_ring(g, Vector3(0, 0.1, 0), rec.accent, r * 0.55, 0.25, 0.06)
-				ground_flash(g, rec, r, DAMAGE_EDGE)
-				flash(g, Vector3(0, 1.0, 0), rec.accent, 1.2, 0.2)
-			var from := c + Vector3(0, 1.0, 0)
-			for e in Game.units:
-				if e == t or not _ok(e) or e.team == u.team or e.get("is_structure") == true or e.get("is_ward") == true:
-					continue
-				if Game.flat_dist(c, e.global_position) > r + float(e.get("radius") if e.get("radius") != null else 0.0):
-					continue
-				_zap(from, e.global_position + Vector3(0, 1.0, 0), rec)
-			_zap(u.global_position + Vector3(0, 1.1 * sc, 0), from, rec)
-			return true
 		"escort_aura":
 			# Full Escort: a chain from Keel to the ally, who gets swept
 			# wings and a shield shell.
@@ -1039,22 +1006,6 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			wings(root, rec, sc)
 			return true
 	return false
-
-
-## A jagged lightning arc from `a` to `b`: three kinked beam segments in
-## the recipe's colors, with a spark at the far end (Coil's Polarity).
-static func _zap(a: Vector3, b: Vector3, rec: Dictionary) -> void:
-	var pts := [a]
-	var side := (b - a).cross(Vector3.UP).normalized()
-	for i in [1, 2]:
-		var k := float(i) / 3.0
-		pts.append(a.lerp(b, k) + side * randf_range(-0.25, 0.25) + Vector3(0, randf_range(-0.15, 0.2), 0))
-	pts.append(b)
-	for i in pts.size() - 1:
-		beam(pts[i], pts[i + 1], rec.accent if i % 2 == 0 else rec.color, 0.22, 0.06)
-	var hit := spawn_root(b, 0.6)
-	if hit != null:
-		burst(hit, Vector3.ZERO, rec, 0.4)
 
 
 ## A cooldown wiped clean (Corvid's Scatter on a takedown): the ability's
@@ -1206,22 +1157,30 @@ static func dress_shot(shot) -> void:
 	var head := Node3D.new()
 	head.name = "FxHead"
 	shot.add_child(head)
+	# What is drawn, on its own node: fog hides the head (ShotStreak), an open
+	# gun hides this while the shot is still inside it.
+	var look := Node3D.new()
+	head.add_child(look)
 	if shot.fx_style == "epoch:Q":
-		EpochFx.second_hand_head(head, rec, w)
+		EpochFx.second_hand_head(look, rec, w)
 	else:
 		rec["team"] = shot.team
-		_shape(head, rec, w)
+		_shape(look, rec, w)
 	var tc := Game.team_color(shot.team)
 	var kit := FxKit.of(rec.key)
 	var front: bool = rec.shape == "front" or (kit != null and rec.shape in kit.fronts)
 	if front:
 		# A wide wave front: the team halo is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.
-		_front_halo(head, tc, w, hostile)
+		_front_halo(look, tc, w, hostile)
 	else:
 		# Team halo behind the head: whose shot is this. Brighter for enemies.
-		head.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
-		head.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
+		look.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
+		look.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
+	# Out of an open gun: as thick as the barrel, from the muzzle.
+	var gun := not front and GunShots.has_gun(shot.caster)
+	if gun:
+		GunShots.from_muzzle(shot, look, shot.caster)
 	# Its footprint on the ground: a streak as wide as what it hits.
 	var streak := ShotStreak.new()
 	streak.shot = shot
@@ -1231,11 +1190,13 @@ static func dress_shot(shot) -> void:
 	spawn_into_world(streak, Vector3(shot.global_position.x, 0.0, shot.global_position.z))
 	# Trail, left in the world so it lingers after the shot ends.
 	var f := Follow.new()
-	f.target = shot
+	f.target = look if gun else shot
+	f.only_seen = gun
 	f.visible = head.visible
 	if is_instance_valid(streak):
 		streak.trail = f
 	f.linger = 0.9
+	var tw := 0.4 if gun else maxf(w, 0.6)
 	if spawn_into_world(f, shot.global_position) and front:
 		# Static shed all along the front, not from one point.
 		f.basis = Basis(Vector3.UP, atan2(shot.dir.x, shot.dir.z))
@@ -1248,12 +1209,12 @@ static func dress_shot(shot) -> void:
 		t2["amount"] = clampi(int(w * 6.0), 12, 48)
 		particles(f, t2)
 	elif f.is_inside_tree():
-		var t := motif_spec(rec, "trail", maxf(w, 0.6))
+		var t := motif_spec(rec, "trail", tw)
 		particles(f, t)
-		var t2 := motif_spec(rec, "trail", maxf(w, 0.6) * 0.8, true)
+		var t2 := motif_spec(rec, "trail", tw * 0.8, true)
 		t2["amount"] = 12
 		particles(f, t2)
-	var m := spawn_root(shot.global_position, 0.6) if head.visible else null
+	var m := spawn_root(shot.global_position, 0.6) if head.visible and not gun else null  # a gun flashes at its muzzle
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
@@ -2143,39 +2104,6 @@ static func cast_form(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 			flash(root, chest, rec.color, 1.4 * sc, 0.3)
 
 
-## A spin that hits all around (Coil's Magnet Spin): two arcs of light sweep
-## a full turn at waist height out to the spin's reach, sparks flung off
-## their tips, with a magnetic ring snapping out on the ground.
-static func whirl(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
-	var waist := Vector3(0, 0.9 * sc, 0)
-	var s := motif_spec(rec, "burst", sc)
-	s.erase("sphere")
-	s["ring"] = [2.0, 2.3]
-	s["ring_axis"] = Vector3.UP
-	s["pos"] = waist
-	s["speed"] = 0.4
-	s["gravity"] = Vector3.ZERO
-	s["life"] = 0.4
-	s["amount"] = 40
-	var p := particles(root, s)
-	p.tangential_accel_min = 40.0
-	p.tangential_accel_max = 40.0
-	var inner := motif_spec(rec, "aura", sc, true)
-	inner["ring"] = [1.0, 1.2]
-	inner["ring_axis"] = Vector3.UP
-	inner["pos"] = waist
-	inner["speed"] = 0.2
-	inner["gravity"] = Vector3.ZERO
-	inner["once"] = true
-	inner["life"] = 0.35
-	inner["amount"] = 24
-	var q := particles(root, inner)
-	q.tangential_accel_min = -30.0
-	q.tangential_accel_max = -30.0
-	shock_ring(root, Vector3(0, 0.08, 0), rec.color, 2.5, 0.35, 0.14)
-	shock_ring(root, waist, rec.accent, 2.2, 0.3, 0.06)
-
-
 ## `key`'s radius for Voyager `u` (its learned rank, talents included),
 ## or `fallback` when it can't be read (a puppet without abilities).
 static func _ability_radius(u, key: String, fallback: float) -> float:
@@ -2204,25 +2132,8 @@ static func gravity_hook(root: Node3D, rec: Dictionary, r: float) -> void:
 	flash(root, Vector3(0, 0.9, 0), rec.color.darkened(0.3), 1.1, 0.35)
 
 
-## Mass Shell (Monolith's W): hexagonal plates lock around him for the
-## shield's length; the burst when it runs out is shell_burst below.
-static func mass_shell(u, rec: Dictionary, sc: float, _dur: float) -> void:
-	var root := spawn_root(u.global_position, 0.6)
-	if root == null:
-		return
-	nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.3 * sc, 0.4, 1.0)
-	var s := motif_spec(rec, "aura", sc, true)
-	s["ring"] = [1.1 * sc, 1.25 * sc]
-	s["radial"] = -2.0
-	s["speed"] = 0.3
-	s["life"] = 0.35
-	s["once"] = true
-	s["amount"] = 18
-	particles(root, s)
-
-
-## Mass Shell bursting as it runs out: the plates blow outward in a hard
-## hexagonal shockwave out to the burst's reach.
+## Mass Shell bursting as it runs out: the slabs blow outward to the burst's
+## reach.
 static func shell_burst(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
@@ -2232,14 +2143,8 @@ static func shell_burst(ev: Dictionary) -> void:
 	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
 	if root == null:
 		return
-	nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 2.0 * sc, 0.3, 1.0)
-	shock_ring(root, Vector3(0, 0.1, 0), rec.color, 3.0, 0.35, 0.18)
-	var b := motif_spec(rec, "burst", sc, true)
-	b["pos"] = Vector3(0, 1.0 * sc, 0)
-	b["tex"] = "shard"
-	b["amount"] = 26
-	b["speed"] = 6.0
-	particles(root, b)
+	MONOLITH.shell_burst(u, root, sc, 3.0)
+	burst(root, Vector3(0, 1.0 * sc, 0), rec, sc)
 
 
 ## Singularity charging (Monolith's R): two spiral arms of motes wind in
@@ -2261,26 +2166,6 @@ static func singularity_drag(parent: Node3D, rec: Dictionary, r: float, delay: f
 		p.tangential_accel_max = turn
 
 
-## Gravity Hook thrown (Monolith's E as a line skillshot, DEV rework): space
-## dimples at his hand as the singularity head leaves it. The head, tether
-## and ground streak are dress_shot's; the catch is gravity_hook_pull.
-static func gravity_hook_throw(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
-	var hand := Vector3(0, 1.0 * sc, 0)
-	var s := motif_spec(rec, "burst", sc, true)
-	s.erase("sphere")
-	s["ring"] = [0.7 * sc, 0.8 * sc]
-	s["ring_axis"] = Vector3.UP
-	s["pos"] = hand
-	s["radial"] = -8.0
-	s["speed"] = 0.0
-	s["gravity"] = Vector3.ZERO
-	s["life"] = 0.25
-	s["amount"] = 16
-	particles(root, s)
-	flash(root, hand, rec.color.darkened(0.2), 0.9 * sc, 0.25)
-	collapse_ring(root, Vector3(0, 0.06, 0), rec.accent, 1.2 * sc, 0.25, 0.08)
-
-
 ## Gravity Hook catching an enemy Voyager: the tether snaps taut, the target
 ## is dragged toward Monolith in a violet streak with space folding in around
 ## it, and Monolith lunges the other way with his own trail. Drawn from the
@@ -2294,7 +2179,7 @@ static func gravity_hook_pull(caster, target) -> void:
 	var tsc := _scale(target)
 	var csc := _scale(caster)
 	# The taut line, a hard flash where it bit, and a ring folding in on them.
-	beam(caster.global_position + Vector3(0, 1.0 * csc, 0), target.global_position + Vector3(0, 1.0 * tsc, 0), rec.accent, 0.3, 0.09)
+	StrandFx.cord(caster, target, 0.45, StrandFx.tint(rec.color), [], 0.42)
 	var bite := spawn_root(target.global_position + Vector3(0, 1.0 * tsc, 0), 0.8)
 	if bite != null:
 		flash(bite, Vector3.ZERO, rec.accent, 1.2 * tsc, 0.2)
@@ -2386,7 +2271,7 @@ static func grav_well(pos: Vector3, team: int, ability, radius: float, duration 
 		var p := particles(w, s)
 		p.tangential_accel_min = -6.0 if accent else -4.0
 		p.tangential_accel_max = -6.0 if accent else -4.0
-	flash(w, Vector3(0, 0.2, 0), rec.color.darkened(0.3), radius * 0.8, 0.4)
+	MONOLITH.well(w, radius, w.duration)
 	return w
 
 
@@ -2438,31 +2323,6 @@ static func _w_speed_duration(u, fallback: float) -> float:
 	if ab is Dictionary and ab.has("W") and ab["W"] != null and float(ab["W"].move_speed_pct) > 0.0:
 		return float(ab["W"].buff_duration) if float(ab["W"].buff_duration) > 0.0 else fallback
 	return 0.0
-
-
-## A two-fisted ground slam (Coil's Polar Slam): charge gathers at the fists
-## while the slam winds up for `delay`, then the ground cracks, dust and
-## sparks jump and a hard ring rolls out.
-static func quake(root: Node3D, rec: Dictionary, sc := 1.0, delay := 0.25) -> void:
-	flash(root, Vector3(0, 1.6 * sc, 0), rec.accent, 0.9 * sc, maxf(delay, 0.1))
-	var tree := root.get_tree()
-	if tree == null:
-		return
-	var root_ref: WeakRef = weakref(root)
-	tree.create_timer(maxf(delay, 0.0), false).timeout.connect(func() -> void:
-		var at = root_ref.get_ref()
-		if at == null:
-			return
-		ground_flash(at, rec, 2.5, DAMAGE_EDGE)
-		shock_ring(at, Vector3(0, 0.06, 0), rec.color, 2.6, 0.4, 0.2)
-		shock_ring(at, Vector3(0, 0.06, 0), rec.accent, 1.4, 0.3, 0.1)
-		nova(at, Vector3(0, 0.2, 0), rec.color, 1.2 * sc, 0.25)
-		var d := motif_spec(rec, "burst", sc)
-		d["pos"] = Vector3(0, 0.1, 0)
-		d["dir"] = Vector3.UP
-		d["spread"] = 60.0
-		d["amount"] = 30
-		particles(at, d))
 
 
 ## Two fans of motif particles thrown out sideways.
@@ -3130,6 +2990,22 @@ static func _box(size: Vector3) -> BoxMesh:
 	return b
 
 
+## True once `u`'s dash, drawn for `t` seconds, has ended. Online the cast
+## arrives before the puppet's dash does (up to 0.25 s for a spectator), so a
+## dash not `seen` yet gets a moment to start.
+static func dash_over(u, t: float, seen: bool) -> bool:
+	return u.get("dashing") != true and (seen or t > 0.3)
+
+
+## Where a blink lands, on the deck. Cast from where the event says: online, a
+## caster stepping out of the fog already stands at the landing spot. `origin`
+## is for events without a place.
+static func blink_dest(ev: Dictionary, origin: Vector3) -> Vector3:
+	origin = Vector3(float(ev.get("x", origin.x)), 0.0, float(ev.get("z", origin.z)))
+	var to := Vector3(ev.get("px", origin.x) - origin.x, 0.0, ev.get("pz", origin.z) - origin.z)
+	return Vector3(origin.x, 0.0, origin.z) + to.limit_length(ev.get("rng", to.length()))
+
+
 static func aim_dir(ev: Dictionary, u) -> Vector3:
 	var o: Vector3 = u.global_position
 	var d := Vector3(float(ev.get("px", o.x)) - o.x, 0.0, float(ev.get("pz", o.z)) - o.z)
@@ -3203,24 +3079,36 @@ class Follow extends Node3D:
 	var max_time := 0.0
 	## Turn so +Z points the way the target moves (dash heads).
 	var face_motion := false
+	## Leaves nothing while the target is hidden (a shot still in its gun).
+	var only_seen := false
 	var _t := 0.0
 	var _done := false
+	var _dashed := false
 
 	func _process(delta: float) -> void:
 		if _done:
 			return
 		_t += delta
 		var on := target != null and is_instance_valid(target) and target.is_inside_tree()
-		if on and until_not_dashing and _t > 0.1 and target.get("dashing") != true:
-			on = false
+		if on and until_not_dashing:
+			_dashed = _dashed or target.get("dashing") == true
+			if AbilityFx.dash_over(target, _t, _dashed):
+				on = false
 		if on and max_time > 0.0 and _t > max_time:
 			on = false
 		if on:
+			if only_seen:
+				for c in get_children():
+					if c is CPUParticles3D and c.emitting != target.is_visible_in_tree():
+						c.emitting = target.is_visible_in_tree()
 			var to: Vector3 = target.global_position + offset
 			var step := Vector3(to.x - global_position.x, 0.0, to.z - global_position.z)
 			if face_motion and step.length() > 0.01:
 				basis = Basis.looking_at(-step.normalized(), Vector3.UP)
 			global_position = to
+			# What rides a Voyager hides with them in the fog.
+			if target is Unit:
+				visible = AbilityFx.viewer_sees(target)
 			return
 		_done = true
 		for c in get_children():

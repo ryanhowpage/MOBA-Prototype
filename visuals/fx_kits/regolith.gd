@@ -15,7 +15,7 @@ const JET := ["D9620C", "FFB040", "FFF2C8"]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/regolith.gdshader")
-	grounds = ["ore_vein", "ram_track", "charge_pit", "ore_plate", "bore_hole"]
+	grounds = ["ore_seam", "ram_track", "charge_pit", "ore_plate", "bore_hole"]
 	motes = false
 
 

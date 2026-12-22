@@ -190,8 +190,9 @@ func _run() -> void:
 	var own_attacks := lane.filter(func(x): return (String(x).begins_with("champions/") and String(x).ends_with("_attack")) \
 		or (String(x).begins_with("attacks/") and not String(x).begins_with("attacks/hit_")))
 	_check(own_attacks.size() > 0, "Voyagers attack with their own sounds (%d)" % own_attacks.size())
-	for s in ["attack_melee", "attack_ranged", "hit", "minion_death", "cast_skillshot"]:
+	for s in ["minions/melee_attack", "minions/caster_attack", "hit", "cast_skillshot"]:
 		_check(lane.has(s), "a 50 s match makes '%s' (%d sounds in all)" % [s, lane.size()])
+	_check(lane.any(func(x): return String(x).begins_with("minions/") and String(x).ends_with("_death")), "minions fall with their own sounds")
 	var cast_any := lane.filter(func(x): return String(x).begins_with("cast_"))
 	_check(cast_any.size() > 0, "bots casting abilities make cast sounds (%d)" % cast_any.size())
 	_check(Audio._voices <= Audio.MAX_VOICES, "voice count stays under the cap (%d)" % Audio._voices)
@@ -310,12 +311,13 @@ func _run() -> void:
 			minion = u
 			break
 	if minion != null:
+		var minion_kind: String = minion.kind
 		_teleport(me, minion.global_position + Vector3(1, 0, 0))
 		await _frames(3)
 		heard = await _listen(func():
 			minion.take_damage(99999.0, me))
 		# The last-hit coin rides with the "+N gold" popup (tests/combat_text_smoke.gd).
-		_check(heard.has("minion_death"), "last-hitting a minion plays minion_death %s" % [heard])
+		_check(heard.has("minions/%s_death" % minion_kind), "last-hitting a minion plays its own death sound %s" % [heard])
 
 	# Drift jellies (The Spire's flank camps, minor camps elsewhere) have their own sounds.
 	var jcamp := JungleCamp.new()
@@ -331,16 +333,18 @@ func _run() -> void:
 			break
 	heard = await _listen(func():
 		jcamp._spawn())
-	_check(heard.has("jelly_spawn"), "drift jellies spawning play jelly_spawn %s" % [heard])
+	_check(heard.has("monsters/minor_b_spawn"), "drift jellies spawning play their own sound %s" % [heard])
 	var jelly = jcamp.monsters[0] if not jcamp.monsters.is_empty() else null
-	_check(jelly != null and Audio.monster_sound(jelly, "attack") == "jelly_attack", "a drift jelly attacks with jelly_attack")
+	_check(jelly != null and Audio.monster_sound(jelly, "attack") == "monsters/minor_b_attack", "a drift jelly attacks with its own sound")
 	if jelly != null:
 		heard = await _listen(func():
 			jelly.take_damage(99999.0, me))
-		_check(heard.has("jelly_death") and not heard.has("minion_death"), "a drift jelly dies with jelly_death %s" % [heard])
+		_check(heard.has("monsters/minor_b_death") and not heard.has("monsters/minor_a_death"), "a drift jelly dies with its own sound %s" % [heard])
 	var mite := Monster.new()
 	mite.configure(load("res://data/map/minor_camp.tres"), false)
-	_check(mite.model_id() == "minor_a" and Audio.monster_sound(mite, "death") == "", "creatures without their own sounds fall back to the generic ones")
+	_check(mite.model_id() == "minor_a" and Audio.monster_sound(mite, "death") == "monsters/minor_a_death", "a shardback has its own sounds")
+	mite.set_model("no_such_creature", false)
+	_check(Audio.monster_sound(mite, "death") == "", "creatures without their own sounds fall back to the generic ones")
 	mite.free()
 	for m in jcamp.monsters:
 		if is_instance_valid(m):

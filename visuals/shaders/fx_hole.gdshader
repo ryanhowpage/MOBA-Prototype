@@ -74,7 +74,7 @@ void fragment() {
 			float in_ = (r - 1.13) * 13.0;
 			float off = (r - 1.42) * 7.0;
 			float ring = exp(-in_ * in_) * (0.75 + 0.35 * clamp(p.y * -1.0, -1.0, 1.0));
-			float arc = exp(-off * off) * smoothstep(0.2, -1.0, p.y);
+			float arc = exp(-off * off) * (1.0 - smoothstep(-1.0, 0.2, p.y));
 			float out_ = step(1.0, r);
 			col = hot.rgb * 2.0 * ring + mid.rgb * 1.2 * arc + deep.rgb * 0.55 * glow * out_;
 			a = clamp(ring + arc * 0.8 + glow * 0.45 * out_, 0.0, 1.0);

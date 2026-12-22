@@ -112,43 +112,65 @@ func _pose(_delta: float) -> void:
 		g.rotation = Vector3.ZERO
 	var t := cast_t()
 	var w := cast_env()
+	var follow := sin(PI * ease01((t - 0.17) / 0.54))
+	var pulse := sin(15.0 * (t - 0.14)) * ease01(t / 0.14) * w * (1.0 - t)
+	if time > 0.0 and not dying:
+		var run := minf(stride_scale, 1.0)
+		var lag := sin(gait_phase - 0.63) * run
+		var hit := attack_kick
+		var coil := windup_blend * (1.0 - hit)
+		var cut := sin(PI * hit)
+		var listen := sin(time * 2.1) * idle_weight()
+		head.rotation.y += 0.24 * listen + 0.19 * hit
+		torso.rotation.y += 0.29 * coil - 0.32 * hit
+		arm_l.rotation.x += 0.35 * lag + 0.23 * coil - 0.28 * hit
+		arm_r.rotation.x += 0.4 * windup_blend + 0.28 * coil - 0.43 * hit - 0.27 * lag
+		arm_r.rotation.z += -0.68 * coil + 0.66 * hit
+		arm_l.rotation.z += 0.49 * coil - 0.54 * cut
+		_blades[0].rotation.x = 0.83 * hit + 0.16 * listen
+		_blades[1].rotation.x = 1.22 * hit - 0.29 * coil
+		_scarf.rotation = Vector3(0.46 * run + 0.25 * pulse, -0.42 * torso.rotation.y, 0.24 * lag + 0.3 * cut)
+		_antenna.rotation = Vector3(-0.12 * lag + 0.16 * pulse, 0, 0.16 * cut + 0.06 * listen)
+		_tails.rotation = Vector3(0.39 * run + 0.13 * lag + 0.28 * hit, 0.15 * lag, -0.31 * pulse)
+		_cord.rotation = Vector3(0.27 * run + 0.24 * pulse, 0, -0.22 * listen + 0.37 * cut)
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
 			# Feedback Spike: the left hand clamps the left earcup, head tipped
 			# into it; the right blade jabs dead ahead and the static shoots
 			# out along it.
-			var snap := ease01(t / 0.06)
+			var snap := ease01(t / 0.125)
 			var spike := snap * (1.0 - ease01((t - 0.2) / 0.3))
 			_arm(arm_l, Vector3(-2.5, 0.0, -0.5), snap * w)
-			_arm(arm_r, Vector3(-1.55, 0.0, 0.08), snap * w)
-			_blades[1].rotation.x = 1.5 * snap * w
+			_arm(arm_r, Vector3(-1.76 + 0.23 * follow, -0.24, 0.08), snap * w)
+			_blades[1].rotation.x = lerpf(_blades[1].rotation.x, 1.54 - 0.16 * follow, snap * w)
 			head.rotation.z += 0.3 * snap * w
-			torso.rotation.y += 0.3 * snap * w
+			torso.rotation.y += (0.29 - 0.23 * follow) * snap * w
 			_cups[1].rotation.z = 0.25 * snap * w
 			reach = 0.9 * spike * w
 			flicker = 20.0
 		"W":
 			# Dead Air: both earcups snap open, she drops into a wide crouch,
 			# arms flat out low over the ground, the static spreading wide.
-			var drop := ease01(t / 0.07)
-			hips.position.y -= 0.05 * drop * w
+			var drop := ease01(t / 0.15)
 			leg_l.rotation.z = 0.32 * drop * w
 			leg_r.rotation.z = -0.32 * drop * w
 			_arm(arm_l, Vector3(-0.35, 0.0, 1.35), drop * w)
 			_arm(arm_r, Vector3(-0.35, 0.0, -1.35), drop * w)
 			head.rotation.x += 0.35 * drop * w
-			torso.rotation.x += 0.2 * drop * w
+			torso.rotation.x += (0.17 - 0.13 * follow) * drop * w
+			_blades[0].rotation.z += 0.56 * drop * w
+			_blades[1].rotation.z -= 0.56 * drop * w
 			for i in _cups.size():
 				var side := float(i * 2 - 1)
-				_cups[i].rotation.z = 1.1 * side * drop * w
+				_cups[i].rotation.z = (1.04 + 0.15 * pulse) * side * drop * w
 				_cups[i].position.x += 0.06 * side * drop * w
 			spread = 1.0 + 4.0 * drop * w
 			flicker = 3.0
 		"E":
 			# Signal Jump: she squeezes into a thin, tall glitching line,
 			# arms pinned, and her after-images flash up ahead where she lands.
-			var zap := sin(PI * clampf(t / 0.35, 0.0, 1.0))
-			var jit := 0.08 * float(fmod(time * 30.0, 1.0) < 0.5) * zap
+			var zap := sin(PI * clampf(t / 0.32, 0.0, 1.0))
+			var jit := 0.065 * sin(t * 85.0) * zap
 			# (Thin through the hips, tall through the torso, so the feet stay
 			# on the floor.)
 			hips.scale = Vector3(1.0 - 0.65 * zap * w + jit, 1.0, 1.0 - 0.65 * zap * w)
@@ -157,35 +179,38 @@ func _pose(_delta: float) -> void:
 			_arm(arm_r, Vector3(0.0, 0.0, 0.0), zap * w)
 			head.rotation.y = sin(time * 40.0) * 0.3 * zap * w
 			for i in _ghosts.size():
-				_ghosts[i].position = Vector3((i * 2 - 1) * 0.1, 0.0, 0.6 + i * 0.5) * ease01(t / 0.1)
+				_ghosts[i].position = Vector3((i * 2 - 1) * 0.1, 0.0, 0.65 + i * 0.55) * ease01(t / 0.13) * w
+				_ghosts[i].rotation.y = (i * 2 - 1) * 0.37 * zap
 			flicker = 30.0
 		"R":
 			# Dropout: a flying dive, both blades crossed in an X before her
 			# face, back leg stretched out behind, after-images strung out
 			# behind her in a line; the earcups flare open.
-			var dive := ease01(t / 0.12)
+			var dive := ease01(t / 0.16)
 			var land := ease01((t - 0.7) / 0.25)
 			var k := dive * (1.0 - land) * w
-			hips.position.y -= 0.15 * k
-			torso.rotation.x += 0.75 * k
+			hips.position.y += 0.12 * follow * k
+			_tails.rotation.x += 0.55 * k
+			_scarf.rotation.x += 0.47 * k
+			torso.rotation.x += (0.57 + 0.16 * follow) * k
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.65, k)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.0, k)
-			_arm(arm_l, Vector3(-1.75, 0.0, -0.75), dive * w)
-			_arm(arm_r, Vector3(-1.75, 0.0, 0.75), dive * w)
-			_blades[0].rotation.x = 0.9 * dive * w
-			_blades[1].rotation.x = 0.9 * dive * w
+			_arm(arm_l, Vector3(-2.32 + 0.29 * follow, 0.0, -0.75), dive * w)
+			_arm(arm_r, Vector3(-2.32 + 0.29 * follow, 0.0, 0.75), dive * w)
+			_blades[0].rotation.x = 1.23 * dive * w
+			_blades[1].rotation.x = 1.23 * dive * w
 			head.rotation.x -= 0.3 * k
 			for i in _cups.size():
 				_cups[i].rotation.y = 0.8 * float(i * 2 - 1) * k
 			for i in _ghosts.size():
-				_ghosts[i].position = Vector3(0.0, -0.15 * k, -0.7 - 0.7 * i) * dive
+				_ghosts[i].position = Vector3(0.0, -0.15 * k, -0.7 - 0.7 * i) * k
 				_ghosts[i].rotation.x = 0.6 * k
 			reach = -0.25 * k
 			flicker = 14.0
 	# Twitching at rest: the static spits harder with each jerk of her head.
 	flicker += 10.0 * _flourish()
 	for i in _static.size():
-		var on := fmod(time * flicker + i * 0.37, 1.0) < 0.45
+		var on := fmod(time * 7.0 + (flicker - 7.0) * t * w + i * 0.37, 1.0) < 0.45
 		_static[i].visible = on
 		_static[i].position = Vector3(sin(time * 13.0 + i * 2.1) * 0.08 * spread, 0.25 + i * 0.08, 0.12 + reach * (0.4 + i * 0.12))
 		_static[i].scale = Vector3(spread, 1.0, 1.0)
@@ -228,18 +253,27 @@ func _sole_low(leg: Node3D) -> float:
 	return low
 
 
-## Death: the earcups pop off the headset and drop, both blades slip from
-## her hands, and the static stutters faster and faster, then cuts out.
+## Death: the earcups pop off the headset and drop, both blades lower
+## with the fists, and the static stutters faster and faster, then cuts out.
 func _death_extra(d: float) -> void:
 	var pop := ease01((d - 0.05) / 0.35)
+	var settle := ease01(d / 0.62)
+	var kick := sin(PI * ease01((d - 0.18) / 0.49))
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.3, settle)
+	torso.rotation.z *= 1.0 - settle
+	_scarf.rotation = Vector3(0.39 * kick, 0, -0.22 * settle)
+	_tails.rotation = Vector3(0.34 * settle, 0, 0.15 * kick)
+	_cord.rotation = Vector3(-0.42 * kick, 0, -0.33 * settle)
+	_antenna.rotation = Vector3(0.24 * kick, 0, 0.19 * settle)
 	for i in _cups.size():
 		var side := float(i * 2 - 1)
 		_cups[i].position = Vector3((0.17 + 0.15 * pop) * side, -0.3 * pop, 0.05 * pop)
 		_cups[i].rotation = Vector3(1.4 * pop, 0.0, 1.8 * side * pop)
 	var slip := ease01((d - 0.15) / 0.4)
 	for i in _blades.size():
-		_blades[i].position = Vector3(0.0, -0.12 * slip, 0.05 * slip)
-		_blades[i].rotation = Vector3(1.3 * slip, 0.0, (0.8 if i == 0 else -0.8) * slip)
+		_blades[i].position = Vector3.ZERO
+		_blades[i].rotation = Vector3(0.67 * slip, 0.0, (0.38 if i == 0 else -0.38) * slip)
+		_fists[i].rotation = _blades[i].rotation
 	for i in _static.size():
 		_static[i].visible = d < 0.6 and fmod(d * (10.0 + 50.0 * d) + i * 0.37, 1.0) < 0.4
 	for g in _ghosts:

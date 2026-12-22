@@ -185,6 +185,8 @@ ONLINE: dict[str, list[dict]] = {
 	"hush_online": [srv(t("hush_online_server"), "--map=prime"), run(t("hush_online_client"))],
 	"roche_online": [srv(t("roche_online_server"), "--map=prime"), run(t("roche_online_client"))],
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
+	"gun_shots_online": [srv(t("gun_shots_online_server"), "--map=prime"),
+		run(t("gun_shots_online_client"), "--voyager=strafe")],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
 	"loading_progress_online": [run(t("loading_progress_online"))],

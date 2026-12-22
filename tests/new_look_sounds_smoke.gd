@@ -7,7 +7,10 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
-const NEW := ["ballast", "breach", "cinder", "comet", "drogue", "drydock", "flashpoint", "keel", "klaxon", "mirage", "payload", "perihelion", "rime", "rivet", "rover", "salvor", "summit", "torque", "truss", "vesper"]
+const NEW := ["albedo", "ballast", "breach", "cadence", "cinder", "comet", "cordon", "corona", "coupler", "drogue", "drydock", "equinox",
+			"flashpoint", "geyser", "glass", "gyre", "hawser", "hush", "keel", "klaxon", "lodestar", "meridian", "mirage", "null",
+			"oort", "orrery", "payload", "perihelion", "photon", "rime", "rivet", "rover", "sable", "salvor", "solstice", "spall",
+			"summit", "tachyon", "torque", "truss", "umbra", "vela", "vesper", "vigil", "wane"]
 
 var _failures := 0
 var _heard: Array = []
@@ -34,6 +37,8 @@ func _start() -> void:
 	await _landings()
 	await _impacts()
 	_falls()
+	await _statuses()
+	await _gear()
 	await _bodies()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -60,8 +65,10 @@ func _takes() -> void:
 
 func _landings() -> void:
 	var p = Game.player
-	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "rivet:W", "rivet:R", "drydock:E", "breach:Q", "breach:R", "ballast:Q", "ballast:R", "salvor:E", "summit:Q", "vesper:W"]:
-		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
+	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "rivet:W", "rivet:R", "drydock:E", "breach:Q", "breach:R", "ballast:Q", "ballast:R", "salvor:E",
+			"summit:Q", "vesper:W", "cordon:E", "meridian:W", "solstice:W/night", "solstice:E", "corona:W", "corona:R", "wane:E", "hush:W", "hush:R", "null:R",
+			"glass:E", "vigil:Q", "spall:R"]:
+		var own := "champions/%s_land" % st.replace(":", "_").replace("/", "_").to_lower()
 		# Online: a client's copy of the area.
 		_heard.clear()
 		for ring in 2:
@@ -85,6 +92,22 @@ func _landings() -> void:
 	var drawn := _ring(p, "nobody:Q", true)
 	var real := _ring(p, "nobody:Q", false)
 	_check(not server._zone_effect(drawn).fx.has("lands") and server._zone_effect(real).fx.get("lands") == true, "the server tells clients which circles really land")
+	# A circle with no delay (Twilight, Close the Gap) can fall before the
+	# server's tick; clients are told once that it landed.
+	var fell := _ring(p, "solstice:E", false)
+	var fell_drawn := _ring(p, "solstice:E", true)
+	fell._fired = true
+	fell_drawn._fired = true
+	server._new_effects.append_array([fell, fell_drawn])
+	var told: Array = server._collect_effects().map(func(e: Dictionary) -> Dictionary: return e.fx)
+	_check(told.size() == 1 and told[0].k == "landed" and server._collect_effects().is_empty(), "the server tells clients once about a circle that already fell %s" % [told])
+	_heard.clear()
+	var client = load("res://net/client_world.gd").new()
+	client._on_effects(told)
+	client.free()
+	_check(_heard.count("champions/solstice_e_land") == 1, "online, it sounds its landing %s" % [_heard])
+	fell.free()
+	fell_drawn.free()
 	drawn.queue_free()
 	await _strikes(server)
 	_heard.clear()
@@ -134,7 +157,7 @@ func _landings() -> void:
 ## Drill Anchor as an event of its own, only if Q.U.I.N.N. lives to set it.
 func _strikes(server) -> void:
 	var p = Game.player
-	for st in ["payload:Q", "payload:R"]:
+	for st in ["payload:Q", "payload:R", "tachyon:W"]:
 		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
 		var real := _strike(p, st, false)
 		var copy := _strike(p, st, true)
@@ -218,17 +241,108 @@ func _ring(p, st: String, drawn: bool) -> AreaEffect:
 
 func _impacts() -> void:
 	var foe = _enemy()
-	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rivet:Q", "drydock:Q", "salvor:Q", "klaxon:Q", "klaxon:W", "klaxon:E", "torque:Q", "torque:R", "rover:Q", "perihelion:Q", "drogue:Q"]:
+	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rivet:Q", "drydock:Q", "salvor:Q", "klaxon:Q", "klaxon:W", "klaxon:E", "torque:Q", "torque:R", "rover:Q",
+			"perihelion:Q", "drogue:Q", "cordon:Q", "photon:R", "lodestar:Q", "cadence:Q", "cadence:E", "vela:Q", "coupler:Q", "coupler:E", "hawser:W", "hawser:R",
+			"oort:Q", "gyre:R", "solstice:Q", "solstice:Q/night", "solstice:Q/dual", "orrery:W", "wane:Q", "hush:Q", "glass:Q", "glass:R", "sable:W", "vigil:E",
+			"spall:Q"]:
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
-		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
+		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
 		await _wait(Audio.TAIL_AFTER * 0.5)
 	_heard.clear()
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "hush:E", "x": 0.0, "z": 0.0})
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "monolith:E", "x": 0.0, "z": 0.0})
 	_check(_heard.is_empty(), "abilities without an impact stay as they were %s" % [_heard])
+	await _laser()
+	await _sub_events()
 	Audio.play_stun(foe, "comet:R", foe.global_position)
 	_check(_heard.has("champions/comet_r_stun"), "Long Burn's crash is its stun's sound %s" % [_heard])
+	for st in ["lodestar:R", "coupler:R"]:
+		await _wait(Audio.TAIL_AFTER)
+		_heard.clear()
+		Audio.play_stun(foe, st, foe.global_position)
+		_check(_heard.has("champions/%s_stun" % st.replace(":", "_").to_lower()), "%s stuns with its own sound %s" % [st, _heard])
+
+
+## Photon's beam sounds when it fires, however short its charge (Quick Charge),
+## offline and on a client's copy; a branch or a bounce flash stays quiet.
+func _laser() -> void:
+	for online in [false, true]:
+		for part in [["the main beam", 0.3, false, 1], ["a branch", 0.0, false, 0], ["a bounce flash", 0.0, true, 0]]:
+			await _wait(Audio.TAIL_AFTER)
+			_heard.clear()
+			var b := LightBeam.new()
+			b.team = Game.player.team
+			b.fx_style = "photon:R"
+			b.start = Game.player.global_position
+			b.end = b.start + Vector3(5, 0, 0)
+			b.delay = part[1]
+			b.flash_only = part[2]
+			b.branches = false
+			b.visual_only = online
+			add_child(b)
+			await _wait(0.15)
+			_check(part[1] == 0.0 or not _heard.has("champions/photon_r_land"), "%s is quiet while it charges (online %s)" % [part[0], online])
+			await _wait(0.3)
+			_check(_heard.count("champions/photon_r_land") == part[3], "%s sounds %d time(s) (online %s) %s" % [part[0], part[3], online, _heard])
+
+
+## Passives that also report other moments (a snag, a haul, a stack) sound
+## only for their own, so nothing doubles an impact or a stun.
+func _sub_events() -> void:
+	var p = Game.player
+	var was = p.data
+	for row in [["hawser", "tip", ["snag", "snag_end", "yank", "reel", "hard_over_land"]],
+			["coupler", "slack", ["train_grab", "train_end", "drawbar_pull"]], ["vela", "full_sail", ["solar_stack"]]]:
+		await _wait(Audio.TAIL_AFTER)
+		p.data = load("res://data/%s.tres" % row[0])
+		_heard.clear()
+		for pe in row[2]:
+			Audio.play_passive(p, pe, p.global_position)
+		_check(_heard.is_empty(), "%s's other moments leave the passive quiet %s" % [row[0], _heard])
+		Audio.play_passive(p, row[1], p.global_position)
+		_check(_heard.has("champions/%s_passive_%s" % [row[0], row[1]]), "%s's passive sounds %s" % [row[0], _heard])
+	p.data = was
+
+
+## Solstice's Q and W by day, by night, and with both at once.
+func _seasons() -> void:
+	var p = Game.player
+	var was = p.data
+	p.data = load("res://data/solstice.tres")
+	for stance in [["day", 0.0, 0.0, "q"], ["night", 1.0, 0.0, "q_night"], ["dual", 1.0, 5.0, "q"], ["night", 1.0, 0.0, "w_night"], ["night", 1.0, 0.0, "e"]]:
+		p.night_stance = stance[1]
+		p.dual_time = stance[2]
+		_heard.clear()
+		# W and E use another cast kind, since only a few casts of one kind play at once.
+		Audio.play_cast(p, stance[3].left(1).to_upper(), "skillshot" if stance[3].begins_with("q") else "ground_area", p.global_position)
+		_check(_heard.filter(func(h: String) -> bool: return h.begins_with("champions/")) == ["champions/solstice_" + stance[3]], "Solstice in %s casts with %s %s" % [stance[0], stance[3], _heard])
+	p.night_stance = 0.0
+	p.dual_time = 0.0
+	p.data = was
+
+
+## Void Edge and Breakwater charge an attack; only that attack has their hit.
+func _charged() -> void:
+	var p = Game.player
+	var was = p.data
+	var had = p.abilities
+	for id in ["null", "vigil"]:
+		await _wait(0.8)  # let the group's voices free up
+		p.data = load("res://data/%s.tres" % id)
+		p.abilities = {}
+		for a in p.data.abilities:
+			p.abilities[a.key] = a
+		for charged in [true, false]:
+			_heard.clear()
+			Audio.play_attack(p, false, charged, p.global_position)
+			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "plain", _heard])
+		# Online your own swing is predicted, and the server's echo adds only this.
+		_heard.clear()
+		Audio.play_charged_hit(p, p.global_position)
+		_check(_heard == ["ability_impact", "champions/%s_w_impact" % id], "%s's own charged hit online %s" % [id, _heard])
+	p.data = was
+	p.abilities = had
 
 
 func _falls() -> void:
@@ -243,6 +357,95 @@ func _falls() -> void:
 	foe.data = was
 
 
+## A silence, taunt, blinding or grounding is heard once when it starts on a
+## Voyager in sight, and never gives away one in the fog.
+func _statuses() -> void:
+	var foe = _enemy()
+	if foe == null:
+		_check(false, "there is an enemy to silence")
+		return
+	var starts := {
+		"silence": func(s: float) -> void: foe.silence_time = s,
+		"taunted": func(s: float) -> void:
+			foe.taunt_by = Game.player if s > 0.0 else null
+			foe.taunt_time = s,
+		"sight_capped": func(s: float) -> void: foe.sight_cap_time = s,
+		"grounded": func(s: float) -> void: foe.grounded_time = s,
+	}
+	_check(Audio.STATUS_HITS.keys() == starts.keys(), "every status with a sound is tested")
+	# Headless matches draw no effects, so dress the enemy here.
+	var drawn := StatusFx.for_unit(foe)
+	foe.add_child(drawn)
+	for id in starts:
+		var file: String = Audio.STATUS_HITS[id]
+		_check(Audio.MIX.has(file) and id in StatusFx.IDS, "%s has a mix row and is drawn" % file)
+		for hidden in [false, true]:
+			Game.vision = Blind.new() if hidden else null
+			_heard.clear()
+			starts[id].call(5.0)
+			await _frames(3)
+			starts[id].call(5.0)
+			await _frames(3)
+			var n := _heard.filter(func(x) -> bool: return x.begins_with(file)).size()
+			_check(n == (0 if hidden else 1), "%s: %d sound(s) %s" % [id, n, "in the fog" if hidden else "in sight"])
+			starts[id].call(0.0)
+			await _frames(3)
+	drawn.free()
+	Game.vision = null
+	foe.visible = true  # the fog hid it
+	# A decoy sounds like the Voyager it copies.
+	var decoy := Decoy.spawn(foe, foe.team, 5.0)
+	decoy.add_child(StatusFx.for_unit(decoy))
+	await _frames(3)
+	_heard.clear()
+	decoy.apply_silence(2.0)
+	await _frames(3)
+	_check(_heard.any(func(x) -> bool: return x.begins_with("silence_hit")), "silencing a decoy sounds like silencing a Voyager")
+	decoy.queue_free()
+	await _frames(2)
+
+
+## Relics, item passives and Reactor Modules: every cue has its file, and it
+## plays the same offline and online, never from the fog.
+func _gear() -> void:
+	for cue in ["won", "upgraded", "pierce", "slow", "opener", "reset", "pull", "field", "surge", "plating", "prism"]:
+		_check(Audio._sfx("relics/" + cue) != null, "relic cue %s has a sound" % cue)
+	for o in ReactorPage.rules().options.filter(func(x) -> bool: return x.is_module()):
+		_check(Audio._sfx("reactor/" + str(o.id)) != null, "Module %s has a sound" % o.id)
+	for f in DirAccess.get_files_at("res://audio/sfx/items"):
+		var id := f.get_slice(".", 0)
+		if f.ends_with(".import") and not id.contains("_v") and id != "censer_heal":
+			_check(Shop.all_items().any(func(it) -> bool: return it.id == id), "items/%s belongs to an item" % id)
+	var foe = _enemy()
+	var pos: Vector3 = foe.global_position
+	var bare := func(x: String) -> bool: return x.begins_with("items/igniter_cell")
+	var info := {"source": Game.player, "fx_key": "item:igniter_cell"}
+	_heard.clear()
+	for i in 3:
+		Audio._on_fx("ability_hit", foe, pos, info)
+	_check(_heard.filter(bare).size() == 1, "an item passive is heard once, not on every hit in a row %s" % [_heard])
+	Audio._item_last.clear()
+	_heard.clear()
+	var ev := FxDirector.describe("ability_hit", foe, pos, info)
+	Audio.play_net_event(FxDirector.decode(FxDirector.encode(ev, func(_u) -> int: return 1), func(_id) -> Object: return foe))
+	_check(_heard.filter(bare).size() == 1, "and online too %s" % [_heard])
+	Audio._item_last.clear()
+	_heard.clear()
+	Audio._on_fx("healed", foe, pos, {"source": Game.player, "fx_key": "item:censer_heal"})
+	_check(_heard.any(func(x: String) -> bool: return x.begins_with("items/censer_heal")), "Starlight Censer's heal is heard")
+	Audio._item_last.clear()
+	_heard.clear()
+	Game.vision = Blind.new()
+	Audio._on_fx("ability_hit", foe, pos, info)
+	Audio._on_fx("relic", foe, pos, {"cue": "surge", "relic": "momentum_core"})
+	Audio._on_fx("reactor", foe, pos, {"id": "overload"})
+	Game.vision = null
+	_check(_heard.is_empty(), "none of it is heard from the fog %s" % [_heard])
+	Audio._on_fx("relic", foe, pos, {"cue": "surge", "relic": "momentum_core"})
+	_check(_heard.has("relics/surge") and not _heard.has("passive_proc"), "a relic plays its own cue %s" % [_heard])
+	await _frames(1)
+
+
 func _bodies() -> void:
 	var p = Game.player
 	var b := Audio.bodies
@@ -255,12 +458,21 @@ func _bodies() -> void:
 	for id in BodySounds.BODY:
 		for s in BodySounds.sounds_of(id):
 			_check(Audio._sfx(s) != null, "%s's %s exists" % [id, s])
+	# Footsteps wait while many sounds play, so stop what the checks above started.
+	for c in Audio.get_children():
+		if c.has_meta("mix_key"):
+			c.queue_free()
+	await _frames(2)
 	Audio._listener.global_position = p.global_position
 	Audio.set_process(false)  # keeps the ears on the player
 	var m: ChampionModel = p.model
 	b._scan()
 	_check(b._walkers.any(func(w) -> bool: return w[0] == p), "the player's Voyager is a walker")
 	b.set_process(false)
+	# Start from a known foot, wherever the idle left the walk.
+	m.gait_phase = 0.0
+	for w in b._walkers:
+		b._walk(w)
 	_heard.clear()
 	m.stride_scale = 1.0
 	var steps := 0
@@ -348,6 +560,8 @@ class Blind:
 		return false
 	func point_seen(_team: int, _p: Vector2) -> bool:
 		return false
+	func sight_sources(_team: int) -> Array:
+		return []
 
 
 func _enemy():

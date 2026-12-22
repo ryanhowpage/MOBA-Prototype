@@ -14,7 +14,7 @@ const DUST := [Color("56575F"), Color("BDB8AE")]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/breach.gdshader")
-	grounds = ["run_up", "charge_ring", "ripple", "plating", "torn_hull"]
+	grounds = ["run_up", "charge_ring", "ripple", "hull_plating", "torn_hull"]
 	motes = false
 
 
@@ -72,7 +72,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			# The ram comes down: the ripple itself is the landing.
 			_scrap(root, 6, Vector3(0, 0.2, 0), {"size": 0.2, "up": 4.0})
 			_torn(root, RiseFx.ring(6, 0.6 * sc, Vector3(0.45, 0.45, 0.5) * sc, 0.5), 0.4)
-		"plating":
+		"hull_plating":
 			_plates(root, 7, 1.15 * sc, Vector3(0.8, 1.35, 0.7) * sc, 0.6)
 			_dust(root, PuffFx.ring(9, 1.0 * sc, 0.8, 1.6, 0.6, 0.12), 0.7)
 		"torn_hull":

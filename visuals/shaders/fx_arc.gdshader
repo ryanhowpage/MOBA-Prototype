@@ -64,12 +64,12 @@ void fragment() {
 		discard;
 	}
 	float fade = (1.0 - 0.45 * fract(t)) * (1.0 - smoothstep(0.6, 1.0, up));
-	float pin = smoothstep(0.0, 0.22, y) * smoothstep(1.0, 0.78, y);
+	float pin = smoothstep(0.0, 0.22, y) * (1.0 - smoothstep(0.78, 1.0, y));
 	float d = strand(x, y, s * 1.31 + seed, pin);
 	float d2 = strand(x, y, s * 2.17 + seed + 40.0, pin * 1.35) + 0.05 + 0.6 * step(0.55, hash(vec2(s, seed)));
 	float bolt = exp(-d * 24.0) + 0.5 * exp(-d2 * 34.0);
 	float glow = exp(-min(d, d2 + 0.1) * 5.0) * 0.45 + exp(-abs(x) * 4.0) * 0.12;
-	float ends = smoothstep(0.0, 0.02, y) * smoothstep(1.0, 0.98, y) * smoothstep(1.0, 0.7, abs(x));
+	float ends = smoothstep(0.0, 0.02, y) * (1.0 - smoothstep(0.98, 1.0, y)) * (1.0 - smoothstep(0.7, 1.0, abs(x)));
 	// Where it bites, it flares.
 	float near = min(y, 1.0 - y) * long;
 	float bite = exp(-length(vec2(near - 0.18, x)) * 9.0) * smoothstep(0.0, 0.12, near);

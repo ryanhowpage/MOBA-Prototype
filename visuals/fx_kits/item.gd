@@ -16,7 +16,7 @@ const BEACON_AT := Vector3(-0.95, 0, 0.1)
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/item.gdshader")
-	grounds = ["containment", "mending", "intercept", "clearing"]
+	grounds = ["containment", "mending", "harness_guard", "clearing"]
 	shapes = ["item_grapnel", "ion_bolt"]
 	motes = false
 	plain = false

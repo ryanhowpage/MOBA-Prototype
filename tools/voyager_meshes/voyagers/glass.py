@@ -231,9 +231,9 @@ def body(b, hips, torso, legs):
     for a, w in ((-42, .056), (-74, .050)):
         p, n = HIP.around(a, .085, .016)
         f = k.place(p, n)
-        b.add(k.block(w, .072, .034, .007, (.94, .9)), PAINT, hips, at="hips", local=f, color=solid(DARK, 1.15), flat=True)
-        b.add(k.block(w + .006, .026, .040, .005), PAINT, hips, at="hips", local=f @ tr(0, .026, .001), color=solid("3E3A4C"), flat=True)
-        b.add(k.block(.012, .020, .046, .003), FLAT, hips, at="hips", local=f @ tr(0, .016, 0), color=solid(LILAC), flat=True)
+        b.add(k.block(w, .072, .034, .007, (.94, .9)), PAINT, vm.pinned(waist, .166), at="hips", local=f, color=solid(DARK, 1.15), flat=True)
+        b.add(k.block(w + .006, .026, .040, .005), PAINT, vm.pinned(waist, .166), at="hips", local=f @ tr(0, .026, .001), color=solid("3E3A4C"), flat=True)
+        b.add(k.block(.012, .020, .046, .003), FLAT, vm.pinned(waist, .166), at="hips", local=f @ tr(0, .016, 0), color=solid(LILAC), flat=True)
     # Hip panes in front, riding the thighs.
     for s, thigh in ((1, legs[0]), (-1, legs[1])):
         ride = lambda co, t=thigh: {hips: 1 - .8 * smoothstep(.03, -.12, co[1]), t: .8 * smoothstep(.03, -.12, co[1])}

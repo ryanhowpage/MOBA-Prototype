@@ -59,7 +59,7 @@ func _run() -> void:
 	geyser.data = load("res://data/geyser.tres")
 	Game.world.add_child(geyser)
 	geyser.shield = 100.0
-	GeyserFx.steam_mantle(geyser, FxCatalog.recipe("geyser:W"), 3.0)
+	GeyserFx.steam_mantle(geyser, 3.0)
 	var scald: MeshInstance3D
 	for mesh in geyser.find_children("*", "MeshInstance3D", true, false):
 		if mesh.material_override is ShaderMaterial and mesh.material_override.shader == AbilityFx.RING_SHADER and is_equal_approx(mesh.scale.x, 2.0):
@@ -69,6 +69,19 @@ func _run() -> void:
 	await get_tree().create_timer(0.25).timeout
 	_check(not is_instance_valid(scald) or not scald.visible, "breaking Steam Mantle removes the scald ring")
 	geyser.free()
+	var oort := Actor.new()
+	oort.data = load("res://data/oort.tres")
+	Game.world.add_child(oort)
+	var belt := OrbitBelt.new()
+	belt.owner_unit = oort
+	belt.host = oort
+	belt.visual_only = true
+	oort.add_child(belt)
+	belt._set_alive(2)
+	belt.grow(8, 5.0, 3.0)
+	_check(belt._edge != null and not belt._edge.find_children("Veil", "", true, false).is_empty(), "Heliopause on the belt's first frame draws its edge")
+	oort.free()
+	await get_tree().process_frame
 	var chorus := Actor.new()
 	chorus.data = load("res://data/chorus.tres")
 	Game.world.add_child(chorus)
@@ -77,9 +90,12 @@ func _run() -> void:
 	chorus.add_child(status)
 	for id in ["dissonant", "broadcasting", "flaring", "drop_marked"]:
 		var effect := status._build(id)
-		var ground := effect.get_child(0) as CPUParticles3D
+		# A thin line lying flat, its middle as far out as the status reaches.
+		var ground := effect.get_node_or_null("ReachRing")
+		var line := (ground.get_child(0) as MeshInstance3D).get_aabb() if ground != null else AABB()
 		var diameter: float = {"dissonant": 14.0, "broadcasting": 20.0, "flaring": 5.0, "drop_marked": 3.2}[id]
-		_check(ground != null and ground.mesh.orientation == PlaneMesh.FACE_Y and is_equal_approx(ground.mesh.size.x, diameter), id + " warning spans its reach")
+		_check(ground != null and is_zero_approx(line.size.y) and absf(line.size.x - 0.26 - diameter) < 0.02 \
+				and absf(line.size.z - 0.26 - diameter) < 0.02 and is_equal_approx(effect.scale.x, 1.0), id + " warning spans its reach")
 		effect.free()
 	chorus.free()
 	var caster := Actor.new()

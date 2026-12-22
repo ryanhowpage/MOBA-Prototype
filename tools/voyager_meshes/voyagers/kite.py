@@ -226,19 +226,19 @@ def body(b, hips, torso):
     # Buoy batteries, right hip: three fat cells in a holster.
     p, n = BODY.around(-72, .120, .030)
     f = k.place(p, n)
-    add(k.block(.128, .070, .046, .008), DARK, hips, f @ tr(0, -.010, 0), flat=True)
+    add(k.block(.128, .070, .046, .008), DARK, torso, f @ tr(0, -.010, 0), flat=True)
     for i in range(3):
         c = f @ tr(-.040 + .040 * i, -.040, .006)
-        add(vm.lathe([(.016, 0), (.0185, .006), (.0185, .100), (.015, .108)], 9), PAINT, hips, c, color=lambda co: tuple(k.srgb(GOLD if co.y > .070 else CREAM)))
-        add(vm.cylinder(.0095, .0095, .014, 7), "tint", hips, c @ tr(0, .106, 0), ao=False)
+        add(vm.lathe([(.016, 0), (.0185, .006), (.0185, .100), (.015, .108)], 9), PAINT, torso, c, color=lambda co: tuple(k.srgb(GOLD if co.y > .070 else CREAM)))
+        add(vm.cylinder(.0095, .0095, .014, 7), "tint", torso, c @ tr(0, .106, 0), ao=False)
     # Tool roll and a spare rotor, left hip.
     p, n = BODY.around(76, .105, .032)
     f = k.place(p, n)
-    add(k.block(.105, .100, .052, .010), JADE, hips, f, flat=True)
-    add(k.block(.111, .038, .058, .007), DARK_S, hips, f @ tr(0, .034, 0), flat=True)
-    add(k.bar(.020, .022, .010), STEEL, hips, f @ tr(0, .016, .030), flat=True)
+    add(k.block(.105, .100, .052, .010), JADE, torso, f, flat=True)
+    add(k.block(.111, .038, .058, .007), DARK_S, torso, f @ tr(0, .034, 0), flat=True)
+    add(k.bar(.020, .022, .010), STEEL, torso, f @ tr(0, .016, .030), flat=True)
     for i, (x, ln) in enumerate(((-.032, .050), (-.008, .066), (.018, .040))):
-        add(k.block(.012, ln, .012, .003), STEEL if i % 2 else PAINT, hips, f @ tr(x, .055 + ln / 2, 0), flat=True, color=None if i % 2 else flat(RUST))
+        add(k.block(.012, ln, .012, .003), STEEL if i % 2 else PAINT, torso, f @ tr(x, .055 + ln / 2, 0), flat=True, color=None if i % 2 else flat(RUST))
 
 
 def badge(b, bone, at, m, w, up, down, deep=.010):
