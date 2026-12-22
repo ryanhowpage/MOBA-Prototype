@@ -398,6 +398,13 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 static func _event_seen(ev: Dictionary) -> bool:
 	var viewer := Game.viewer_team()
 	var kind: String = ev.get("e", "")
+	# The server already filtered what an online player gets, by rules this
+	# client can't always repeat (a unit it no longer has, a far endpoint).
+	if Game.vision is ClientVision and not Game.spectating:
+		return true
+	# A dome's end only clears the look that is already on screen.
+	if kind == "shelter_end":
+		return true
 	if viewer < 0 or Game.vision == null or ev.get("show_all", false) or kind in FxCatalog.GLOBAL_CALLDOWNS or kind in ["bond", "ruin_recapture", "red_alert_result"]:
 		return true
 	var u = ev.get("unit")
@@ -419,7 +426,7 @@ static func _event_seen(ev: Dictionary) -> bool:
 		return true
 	if ev.has("x") and Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z)):
 		return true
-	if kind == "shelter_end" or (kind == "monolith_cue" and style == "q_hum") or (kind == "npc_move" and ev.get("mv") == "dive") or (ev.get("mv") == "hauler_slam" and u is SalvageHauler):
+	if (kind == "monolith_cue" and style == "q_hum") or (kind == "npc_move" and ev.get("mv") == "dive") or (ev.get("mv") == "hauler_slam" and u is SalvageHauler):
 		return false
 	return is_instance_valid(u) and Game.can_see(viewer, u)
 

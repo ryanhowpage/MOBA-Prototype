@@ -859,9 +859,12 @@ func _refresh_tiers() -> void:
 		b.text = n + ("   · " + ", ".join(tags) if not tags.is_empty() else "")
 		b.clip_text = true
 		b.pressed.connect(func() -> void:
+			var was := _tier_list
 			if _list_title.has_focus():
-				_list_title.release_focus()
-			_tier_list = n
+				_list_title.release_focus()  # saves a typed title
+			# The list being renamed keeps its new name.
+			if n != was:
+				_tier_list = n
 			_refresh_tiers())
 		_list_box.add_child(b)
 	var list := store.get_list(_tier_list)

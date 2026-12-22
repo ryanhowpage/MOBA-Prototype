@@ -191,6 +191,15 @@ func _titles() -> void:
 	tool._list_title.text = "My Rankings"
 	tool._list_box.get_child(0).pressed.emit()
 	_check(not tool.store.get_list("My Rankings").is_empty(), "Switching lists saves the typed title")
+	tool.tier_new()
+	var old: String = tool._tier_list
+	tool._list_title.grab_focus()
+	tool._list_title.text = "Second List"
+	for b in tool._list_box.get_children():
+		if b is Button and not b.is_queued_for_deletion() and b.text.begins_with(old):
+			b.pressed.emit()
+			break
+	_check(tool._tier_list == "Second List", "Clicking the list being renamed keeps it open")
 	tool.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_titles_test.json"))
 
@@ -252,4 +261,7 @@ func _loading() -> void:
 	host._finish_loading(screen)
 	Game._process(0.25)
 	_check(Game.match_time == 0.25, "Match time starts after loading")
+	host._show_loading("Test")
+	remove_child(host)
+	_check(not Game.offline_loading, "Leaving while loading frees the clock")
 	host.queue_free()

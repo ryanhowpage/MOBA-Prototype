@@ -119,6 +119,14 @@ func _run() -> void:
 	ally.team = Game.TEAM_BLUE
 	Game.world.add_child(ally)
 	_check(FxDirector._event_seen({"e": "passive", "st": "passive:sharkbite", "pe": "mark", "unit": enemy, "tgt": ally}), "the victim sees the mark")
+	_check(FxDirector._event_seen({"e": "shelter_end", "sid": 5, "unit": enemy, "x": 0.0, "z": 0.0}), "a dome on screen still ends in fog")
+	var sent := ClientVision.new()
+	Game.vision = sent
+	Game.spectating = false
+	_check(FxDirector._event_seen({"e": "calldown_pod_fall", "x": 500.0, "z": 500.0}), "an online player draws what the server sent")
+	Game.spectating = true
+	Game.vision = fog
+	sent.free()
 	ally.free()
 	var area := AreaEffect.new()
 	area.ability = AbilityData.new()

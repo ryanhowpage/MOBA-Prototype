@@ -193,7 +193,12 @@ func _start_match() -> void:
 	add_to_group(AudioSettings.LEAVE_GROUP)
 
 
+## This scene's loading screen is up and holds the clock.
+var _loading := false
+
+
 func _show_loading(caption: String) -> MatchLoading:
+	_loading = true
 	Game.match_time = 0.0
 	Game.offline_loading = true
 	var screen := MatchLoading.new()
@@ -205,6 +210,7 @@ func _show_loading(caption: String) -> MatchLoading:
 
 
 func _finish_loading(screen: MatchLoading) -> void:
+	_loading = false
 	Game.offline_loading = false
 	process_mode = int(screen.get_meta("previous_mode"))
 	screen.hide()
@@ -613,6 +619,9 @@ func _on_post_quality_changed(level: int) -> void:
 ## Leaving the match: stop following the Display settings at once, so a
 ## change in the frame before this node is freed doesn't reach it.
 func _exit_tree() -> void:
+	if _loading:  # left while it was still loading
+		_loading = false
+		Game.offline_loading = false
 	if Display.post_quality_changed.is_connected(_on_post_quality_changed):
 		Display.post_quality_changed.disconnect(_on_post_quality_changed)
 	if Display.brightness_changed.is_connected(_on_brightness_changed):
