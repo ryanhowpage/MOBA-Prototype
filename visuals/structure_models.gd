@@ -161,7 +161,7 @@ static func core(team_color: Color) -> Node3D:
 
 
 ## The fountain turret: a slim pylon with a ring and a bright orb (named
-## "Orb"; the turret bobs it).
+## "Orb"; BaseAnim bobs it).
 static func fountain_turret(team_color: Color) -> Node3D:
 	var model := _root()
 	var col := MeshInstance3D.new()
@@ -208,6 +208,8 @@ static func finish(model: Node3D, id: String, team_color: Color) -> void:
 	NpcSculpt.apply(model, id, NpcLook.STRUCTURE)
 	if id == "tower":
 		TowerAnim.attach(model)
+	else:
+		BaseAnim.attach(model, id)
 
 
 static func _root() -> Node3D:

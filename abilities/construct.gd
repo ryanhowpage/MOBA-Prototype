@@ -621,6 +621,7 @@ func _build_visual() -> void:
 				if i % 2 == 1:
 					panel.get_node("Crown").position.y += TrussModel.CROWN_STEP
 				_root.add_child(panel)
+				TrussAnim.attach(panel, "wall").delay = 0.04 * i
 			plain.free()
 		"fence":
 			# Survey fence: range poles, two taut glowing lines and a team

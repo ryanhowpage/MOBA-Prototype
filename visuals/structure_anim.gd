@@ -1,7 +1,7 @@
 class_name StructureAnim
 extends Node
 ## Base of the animators that pose structures, objectives, summons and shared
-## gear (ObjectiveAnim, WalkerAnim, GearAnim). One lives
+## gear (BaseAnim, ObjectiveAnim, TrussAnim, WalkerAnim, GearAnim). One lives
 ## as a child of the model it moves, named "Anim". Presentation only: it
 ## reads its host (the unit or objective the model hangs on) and never changes
 ## it, and it does nothing on a dedicated server.
