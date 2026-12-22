@@ -74,86 +74,110 @@ func _build() -> void:
 	_hoses = pivot(Vector3(0, 0.3, -0.36), torso)
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	pose_humanoid()
 	torso.scale = Vector3.ONE
-	# Hands cup the plasma.
-	arm_l.rotation = Vector3(-1.0 - attack_kick * 0.3, 0.5, 0.15)
-	arm_r.rotation = Vector3(-1.0 - attack_kick * 0.3, -0.5, -0.15)
-	_plasma.position = Vector3(0, 0.45, 0.38 + attack_kick * 0.25)
+	# Preserve the original mesh bind pose. In motion the furnace coils
+	# point inward, allowing for the elbow bend added by SculptedBody.
+	arm_l.rotation = Vector3(-1.0, 0.5, 0.15)
+	arm_r.rotation = Vector3(-1.0, -0.5, -0.15)
+	_plasma.position = Vector3(0, 0.45, 0.38)
+	var push := ease01(attack_kick / 0.83)
+	var draw := windup_blend * (1.0 - push)
+	var breath := sin(time * 2.6) * idle_weight()
+	if time > 0.0:
+		var reach := -0.78 - 0.5 * push - 0.02 * draw - 0.028 * breath
+		var yaw := -0.18 + 0.24 * push + 0.08 * draw
+		var curl := -0.09 - 0.10 * push
+		arm_l.rotation = Vector3(reach, yaw, curl)
+		arm_r.rotation = Vector3(reach, -yaw, -curl)
+		_plasma.position += Vector3(0, 0.09 * push + 0.01 * draw, 0.18 * push + 0.02 * draw)
+		torso.rotation.x += 0.13 * draw - 0.115 * push
+		head.rotation.x += 0.12 * push
 	_halo.position = Vector3.ZERO
 	_ball.visible = true
-	var s := 1.0 + windup_blend * 0.3 + cast_pulse * 0.8 + sin(time * 9.0) * 0.05
-	var halo_s := 1.0 + cast_pulse * 0.5
-	var vent := 1.0 + cast_pulse * 6.0 + windup_blend
+	var t := cast_t()
+	var w := ease01(t / 0.19) * cast_env()
+	var after := sin(PI * ease01((t - 0.16) / 0.58))
+	var s := 1.0 + draw * 0.3 + sin(time * 9.0) * 0.05
+	var halo_s := 1.0 + 0.15 * draw
+	var vent := 1.0 + 5.0 * w + windup_blend
 	var jet := 0.0
 	var flat := 0.0
-	var t := cast_t()
-	var w := cast_env()
+	var pace := minf(stride_scale, 1.0)
+	var sway := sin(gait_phase - 0.57) * pace
+	var ripple := sin(2.0 * gait_phase - 0.87) * pace
+	torso.rotation.z += 0.071 * step
+	head.rotation.z -= 0.055 * sway
+	_flap_l.rotation = Vector3.ZERO
+	_flap_r.rotation = Vector3.ZERO
+	_hoses.rotation = Vector3.ZERO
+	if time > 0.0:
+		var fan := 0.09 * pace + 0.11 * after
+		_flap_l.rotation = Vector3(0.24 * sway + 0.09 * ripple, 0.0, fan)
+		_flap_r.rotation = Vector3(-0.24 * sway + 0.09 * ripple, 0.0, -fan)
+		_hoses.rotation = Vector3(0.14 * ripple + 0.045 * breath + 0.23 * push - 0.26 * after, 0.0, -0.24 * sway)
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Vent Flare: hunches over, hands on knees, so the back vents point
-			# at the sky, and they blast tall jets of flame.
-			var hunch := ease01(t / 0.06)
-			torso.rotation.x += 0.75 * hunch * w
-			head.rotation.x -= 0.45 * hunch * w
-			hips.position.y -= 0.04 * hunch * w
-			_arm(arm_l, Vector3(-0.55, 0.0, 0.25), hunch * w)
-			_arm(arm_r, Vector3(-0.55, 0.0, -0.25), hunch * w)
-			_plasma.position.z = lerpf(_plasma.position.z, 0.3, hunch * w)
-			jet = ease01((t - 0.03) / 0.06) * w
+			# Drop into the padded suit. A second pressure wave rocks the stacks.
+			var pulse := sin(TAU * 2.0 * t) * w
+			torso.rotation.x += 0.68 * w + 0.09 * pulse
+			head.rotation.x -= 0.43 * w
+			hips.position.y -= 0.043 * w
+			_arm(arm_l, Vector3(-0.27, -0.13, -0.12), w)
+			_arm(arm_r, Vector3(-0.27, 0.13, 0.12), w)
+			_plasma.position.z -= 0.065 * w
+			jet = ease01((t - 0.045) / 0.13) * cast_env() * (1.0 + 0.16 * pulse)
+			s += 0.29 * w
 			vent += 4.0 * jet
 		"W":
-			# Plasma Bolt: a two-handed shove that sends the ball flying
-			# straight out; a new one swells back between the hands.
-			var shove := ease01(t / 0.07)
-			var fly := ease01((t - 0.02) / 0.1)
-			_arm(arm_l, Vector3(-1.5, 0.15, 0.12), shove * w)
-			_arm(arm_r, Vector3(-1.5, -0.15, -0.12), shove * w)
-			torso.rotation.x += 0.2 * shove * w
-			leg_l.rotation.x -= 0.3 * shove * w
-			leg_r.rotation.x += 0.2 * shove * w
-			_plasma.position.z += 1.6 * fly * (1.0 - ease01((t - 0.12) / 0.01)) * w
-			if t > 0.12:
-				s *= ease01((t - 0.12) / 0.3)
+			# Thrust, release, extinguish in flight, then rekindle at the nozzle.
+			var shove := ease01(t / 0.135) * cast_env()
+			var fly := ease01((t - 0.085) / 0.15)
+			var refill := ease01((t - 0.27) / 0.38)
+			_arm(arm_l, Vector3(-1.44, 0.13 + 0.31 * after, -0.22), shove)
+			_arm(arm_r, Vector3(-1.44, -0.13 - 0.31 * after, 0.22), shove)
+			torso.rotation.x += (0.26 - 0.47 * after) * shove
+			leg_l.rotation.x -= 0.29 * shove
+			leg_r.rotation.x += 0.21 * shove
+			if t < 0.25:
+				_plasma.position.z += 0.15 * shove + 1.39 * fly
+				s *= 1.0 - 0.98 * ease01((t - 0.18) / 0.06)
+			else:
+				s *= 0.02 + 0.98 * refill
+			halo_s *= minf(1.0, s + 0.04)
 		"E":
-			# Heat Shield: lifts the ball over the helmet and the halo spreads
-			# out flat above her like a wide, spinning umbrella.
-			var lift := ease01(t / 0.08)
-			_arm(arm_l, Vector3(-2.75, 0.0, -0.25), lift * w)
-			_arm(arm_r, Vector3(-2.75, 0.0, 0.25), lift * w)
-			_plasma.position = _plasma.position.lerp(Vector3(0, 1.38, 0.15), lift * w)
-			# Arched out in front of the helmet on the way up and down.
-			_plasma.position.z += sin(PI * lift * w) * 0.35
-			flat = lift * w
-			head.rotation.x -= 0.25 * lift * w
-			halo_s += 2.6 * lift * w
+			# Arc around the faceplate, catch the shield and let its rim settle.
+			_arm(arm_l, Vector3(-2.82, -0.08, -0.21), w)
+			_arm(arm_r, Vector3(-2.82, 0.08, 0.21), w)
+			_plasma.position = _plasma.position.lerp(Vector3(0, 1.38 - 0.08 * after, 0.15), w)
+			_plasma.position.z += sin(PI * w) * 0.36
+			flat = w
+			head.rotation.x -= 0.26 * w
+			halo_s += (2.86 + 0.38 * after) * w
+			s += 0.28 * w
 		"R":
-			# Core Meltdown: knees bent, hands cupped round a core that swells
-			# huge, the suit bloating, head thrown back, shaking harder and
-			# harder with every vent roaring.
-			var brace := ease01(t / 0.08)
-			var swell := ease01((t - 0.04) / 0.12)
-			var build := ease01(t / 0.9)
-			var shake := sin(time * 55.0) * (0.02 + 0.06 * build) * brace * w
-			hips.position.y -= 0.03 * brace * w
-			leg_l.rotation.z = 0.25 * brace * w
-			leg_r.rotation.z = -0.25 * brace * w
-			_arm(arm_l, Vector3(-1.1, 0.0, 0.9), brace * w)
-			_arm(arm_r, Vector3(-1.1, 0.0, -0.9), brace * w)
-			torso.rotation.x -= 0.25 * brace * w
-			torso.rotation.z += shake
-			head.rotation.x -= 0.5 * brace * w
-			torso.scale = Vector3.ONE * (1.0 + 0.15 * swell * w)
-			_plasma.position.z = lerpf(_plasma.position.z, 0.42, brace * w)
-			s += 1.6 * swell * w
-			halo_s += (3.0 * (1.0 - ease01((t - 0.12) / 0.3)) * swell + 0.5) * w
-			jet = brace * w
-			vent += 8.0 * w
+			# Let the coils open with the growing core, then shake under pressure.
+			var pressure := ease01(t / 0.74)
+			var swell := w * (0.77 + 0.23 * pressure)
+			hips.position.y -= 0.043 * w
+			leg_l.rotation.z = 0.25 * w
+			leg_r.rotation.z = -0.25 * w
+			_arm(arm_l, Vector3(-0.90, 0.14, 0.15), swell)
+			_arm(arm_r, Vector3(-0.90, -0.14, -0.15), swell)
+			torso.rotation.x -= 0.23 * w
+			torso.rotation.z += sin(time * 55.0) * (0.022 + 0.06 * pressure) * w
+			head.rotation.x -= 0.5 * w
+			torso.scale = Vector3.ONE * (1.0 + 0.15 * swell)
+			_plasma.position.z += 0.08 * swell
+			s += 2.16 * swell
+			halo_s += (2.15 + 1.06 * (1.0 - pressure)) * w
+			jet = w * (0.68 + 0.44 * pressure)
+			vent += 8.0 * swell
 	_ball.scale = Vector3.ONE * s
 	_ball_mat.emission_energy_multiplier = 2.5 + windup_blend * 2.0 + attack_kick * 2.0 + cast_pulse * 3.0
 	# The halo stands upright and turns; Heat Shield lays it down flat.
-	_halo_spin = fmod(_halo_spin + delta * (2.0 + 10.0 * cast_pulse), TAU)
+	_halo_spin = fmod(time * 2.0 + TAU * ease01(t), TAU)
 	# Chest out, proud: the vents puff and the heat halo spreads.
 	var f := flourish()
 	if f > 0.0:
@@ -208,5 +232,10 @@ func _death_extra(d: float) -> void:
 	_plasma.position = Vector3(0, 0.45 + 0.5 * rise, 0.38 + 0.2 * rise)
 	_ball.scale = Vector3.ONE * (1.0 + 1.2 * rise)
 	_ball.visible = d < 0.5
-	var drop := ease01((d - 0.1) / 0.4)
-	_halo.position = Vector3(0.0, -0.6 * drop, 0.0)
+	var drop := ease01((d - 0.19) / 0.46)
+	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
+	var carrier := body * hips.transform * torso.transform * _plasma.transform
+	var ring := Transform3D(Basis.IDENTITY, Vector3(-0.76, 0.03, 0.38))
+	var start := carrier * _halo.transform
+	_halo.transform = carrier.affine_inverse() * start.interpolate_with(ring, drop)
+	_hoses.rotation.z += 0.34 * sin(PI * ease01(d / 0.75))
