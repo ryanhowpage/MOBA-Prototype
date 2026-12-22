@@ -279,6 +279,8 @@ func _ready() -> void:
 	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, HELP_TOP, -16, HELP_TOP)
 	_help_box.visibility_changed.connect(_sync_help_box)
 	_build_corner_buttons()
+	_place_top_corners()
+	get_viewport().size_changed.connect(_place_top_corners)
 	_help_box.minimum_size_changed.connect(_place_feed)
 	_help_scroll.visibility_changed.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
@@ -365,6 +367,20 @@ func _notification(what: int) -> void:
 
 func _on_camera_option_changed(_key: String, _on: bool) -> void:
 	_refresh_help_text()
+
+
+## Drop only the corners that would cover the score strip.
+func _place_top_corners() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var bar := TopBar.bar_size()
+	var room := (screen.x - bar.x) * 0.5 - 16.0
+	var drop := bar.y if ObjectiveTimersPanel.WIDTH > room else 0.0
+	_objectives.position.y = 8.0 + drop
+	if _buffs != null:
+		_buffs.position.y = 150.0 + drop
+	var buttons_drop := bar.y if _corner.get_combined_minimum_size().x > room else 0.0
+	_corner.position.y = 10.0 + buttons_drop
+	_help_scroll.offset_top = maxf(HELP_TOP + buttons_drop, bar.y + 8.0 if HELP_WIDTH > room else HELP_TOP)
 
 
 func _build_corner_buttons() -> void:
@@ -693,6 +709,11 @@ func _place_feed() -> void:
 	if _feed == null:
 		return
 	var screen := get_viewport().get_visible_rect().size
+	if _help_scroll.visible and _help_expanded and get_window().content_scale_factor > 1.0 \
+			and _help_scroll.position.x - 8.0 < screen.x * 0.5 + FEED_MIN_WIDTH * 0.5:
+		_place_controls_above_feed(screen)
+		return
+	_help_scroll.scale = Vector2.ONE
 	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
 	var half_height := FEED_HEIGHT / 2.0
 	var center_y := screen.y * FEED_CENTER_Y
@@ -755,8 +776,12 @@ func _place_feed() -> void:
 				bottom = maxf(top + 1.0, minf(limit, top + FEED_HEIGHT))
 	# The kill feed is placed once before the Controls box is built.
 	if _help != null and _help_scroll.visible:
+		# Even a collapsed scroll area needs room for its panel margins.
+		var beside := _help_scroll.get_rect().position.x >= center_x + half_width + 8.0
+		if not beside:
+			top = minf(bottom - 1.0, maxf(top, _help_scroll.offset_top + _help_scroll.get_combined_minimum_size().y + 8.0))
 		var help_bottom := top - 8.0
-		if _help_scroll.get_rect().position.x >= center_x + half_width + 8.0:
+		if beside:
 			help_bottom = screen.y - 8.0
 			# Stop above the minimap and the ally portraits when they are below it.
 			for c in [_minimap, _portraits]:
@@ -767,6 +792,46 @@ func _place_feed() -> void:
 		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help_box.get_combined_minimum_size().y + pad_y)
 	_feed.max_height = bottom - top
 	_anchor(_feed, 0, 0, 0, 0, center_x - half_width, top, center_x + half_width, bottom)
+
+
+## At large UI scales, reserve a heading and three key rows before fitting
+## announcements. On short screens use the space beside the map and portraits.
+func _place_controls_above_feed(screen: Vector2) -> void:
+	var box := _help_scroll
+	var pad := box.get_theme_stylebox("panel").get_minimum_size().y
+	var height := minf(124.0, _help_box.get_combined_minimum_size().y + pad)
+	var bottom := minf(_panel.position.y, _items.position.y) - 8.0
+	var left := 8.0
+	var right := screen.x - 8.0
+	var fit := 1.0
+	for c: Control in [_minimap, _portraits]:
+		if c == null or not c.visible:
+			continue
+		var rect := c.get_global_rect()
+		if rect.position.y >= box.position.y + height + 64.0:
+			bottom = minf(bottom, rect.position.y - 8.0)
+		elif rect.get_center().x < screen.x * 0.5:
+			left = maxf(left, rect.end.x + 8.0)
+		else:
+			right = minf(right, rect.position.x - 8.0)
+			if rect.position.y < box.position.y + height + 8.0:
+				fit = minf(fit, (right - box.position.x) / HELP_WIDTH)
+	# Keep enough space for one wrapped announcement and the bond banner.
+	var reserve := 62.0 + (30.0 if _bond_banner.visible else 0.0)
+	fit = clampf(minf(fit, (bottom - box.position.y - reserve) / maxf(height, 1.0)), 0.01, 1.0)
+	box.scale = Vector2.ONE * fit
+	box.offset_bottom = box.offset_top + height
+	var top := box.get_global_rect().end.y + 8.0
+	if _respawn.visible:
+		top = maxf(top, _respawn.get_global_rect().end.y + 6.0)
+	var width := minf(FEED_WIDTH, right - left)
+	var x := clampf((screen.x - width) * 0.5, left, right - width)
+	if _bond_banner.visible:
+		var banner_y := maxf(top + 5.0, minf(top + FEED_HEIGHT + 4.0, bottom - 26.0))
+		_anchor(_bond_banner, 0, 0, 0, 0, x, banner_y, x + width, banner_y + 26.0)
+		bottom = banner_y - 4.0
+	_feed.max_height = clampf(bottom - top, 1.0, FEED_HEIGHT)
+	_anchor(_feed, 0, 0, 0, 0, x, top, x + width, top + _feed.max_height)
 
 
 ## Fit the shop above the bottom HUD. Scale only when the scrollable
