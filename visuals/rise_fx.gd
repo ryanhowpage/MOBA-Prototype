@@ -149,3 +149,45 @@ static func _made(key: String, build: Callable) -> ArrayMesh:
 ## A steady made-up number from 0 to 1.
 static func odd(i: int) -> float:
 	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
+
+
+## A piece cut out of plate steel: `outline` is its corners in order, standing
+## in X and Y, and `thick` its depth. `key` names it, so it is only built once.
+static func cut(key: String, outline: PackedVector2Array, thick: float) -> ArrayMesh:
+	return _made("cut:" + key, func(st: SurfaceTool) -> void:
+		var rim := outline.duplicate()
+		if not Geometry2D.is_polygon_clockwise(rim):
+			rim.reverse()
+		var half := Vector3(0, 0, thick * 0.5)
+		var flat := func(v: Vector2) -> Vector3: return Vector3(v.x, v.y, 0)
+		var tris := Geometry2D.triangulate_polygon(rim)
+		for i in range(0, tris.size(), 3):
+			var t := [flat.call(rim[tris[i]]), flat.call(rim[tris[i + 1]]), flat.call(rim[tris[i + 2]])]
+			if (t[2] - t[0]).cross(t[1] - t[0]).z < 0.0:
+				t.reverse()
+			_face(st, t.map(func(v: Vector3) -> Vector3: return v + half))
+			t.reverse()
+			_face(st, t.map(func(v: Vector3) -> Vector3: return v - half))
+		for i in rim.size():
+			var a: Vector3 = flat.call(rim[i])
+			var b: Vector3 = flat.call(rim[(i + 1) % rim.size()])
+			_face(st, [a + half, a - half, b - half, b + half]))
+
+
+## A lump of broken rock, one unit tall.
+static func rock() -> ArrayMesh:
+	return _made("rock", func(st: SurfaceTool) -> void:
+		var rows := [[0.0, 0.34], [0.3, 0.52], [0.72, 0.42], [1.0, 0.16]]
+		var at := func(y: int, i: int) -> Vector3:
+			var k := posmod(i, 7)
+			var a := TAU * (k + 0.5 * (y % 2)) / 7.0
+			var w: float = rows[y][1] * (0.78 + 0.44 * odd(y * 7 + k + 3))
+			return Vector3(cos(a) * w, rows[y][0] + 0.09 * (odd(y * 5 + k) - 0.5), sin(a) * w * 0.85)
+		var top := []
+		for i in 7:
+			top.append(at.call(3, 6 - i))
+			for y in 3:
+				_face(st, [at.call(y, i), at.call(y, i + 1), at.call(y + 1, i)])
+				_face(st, [at.call(y, i + 1), at.call(y + 1, i + 1), at.call(y + 1, i)])
+		top.reverse()
+		_face(st, top))

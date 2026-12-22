@@ -35,7 +35,9 @@ class Fire extends MultiMeshInstance3D:
 ## Lights `tongues` under `root`, each burning for `life` seconds (about; no
 ## two burn quite as long), in `colors`: the ragged edge, the body, the heart.
 ## A fire with a long `life` (a warning, a shot's tail) keeps throwing embers.
-static func light(root: Node3D, colors: Array, tongues: Array, life: float) -> Fire:
+## Without `embers` it is the tongues alone, for a shape that isn't round (a
+## trail, a blade) and throws its own.
+static func light(root: Node3D, colors: Array, tongues: Array, life: float, embers := true) -> Fire:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	quad.center_offset = Vector3(0, 0.5, 0)
@@ -69,7 +71,8 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float) -> F
 	fire.mat.set_shader_parameter("hot", Color(colors[2]))
 	fire.material_override = fire.mat
 	root.add_child(fire)
-	_embers(fire, colors, tongues, life)
+	if embers:
+		_embers(fire, colors, tongues, life)
 	return fire
 
 

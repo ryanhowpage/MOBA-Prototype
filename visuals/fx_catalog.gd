@@ -475,11 +475,11 @@ const RECIPES := {
 	"salvor:R": ["E1FF40", "70FFD0", "scrap", "vortex", "implode", ""],
 	"passive:salvor": ["BDD060", "FFFFFF", "scrap", "", "burst", ""],
 
-	"shear:Q": ["FFFE30", "FFFFFF", "molten", "spokes", "ring", ""],
-	"shear:W": ["FDFF60", "FFE320", "molten", "", "spiral", ""],
-	"shear:E": ["FEFFA0", "F4F4F4", "molten", "cracks", "wings", "knife"],
-	"shear:R": ["FFF420", "FEFFC0", "molten", "chevrons", "burst", "wave"],
-	"passive:shear": ["FFFF50", "FFFFFF", "molten", "", "crown", ""],
+	"shear:Q": ["FFFE30", "FFFFFF", "molten", "saw_ring", "kit", ""],
+	"shear:W": ["FDFF60", "FFE320", "molten", "cut_line", "kit", ""],
+	"shear:E": ["FEFFA0", "F4F4F4", "molten", "torch_scar", "kit", ""],
+	"shear:R": ["FFF420", "FEFFC0", "molten", "molten_run", "kit", ""],
+	"passive:shear": ["FFFF50", "FFFFFF", "molten", "hot_edge", "kit", ""],
 	# Shear's heals (Molten Edge's cut heal, Cutting Torch Dash's pass heal):
 	# a warm yellow drawn back into Shear, with a pale green heal glint.
 	"passive:shear/molten_heal": ["FFF65A", "E9FFA0", "molten", "", "ring", ""],
