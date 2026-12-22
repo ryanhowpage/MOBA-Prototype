@@ -1196,17 +1196,18 @@ func _death_pose(d: float) -> void:
 			# Drops to both knees, sways, then slumps forward.
 			hips.position.y -= hip_height * 0.45 * a
 			var slump := ease01((d - 0.5) / 0.4)
-			rotation.x = 1.1 * slump
-			# Leave the folded legs in place as the shoulders roll forward.
-			leg_l.rotation.x = -1.35 * a - rotation.x
-			leg_r.rotation.x = -1.35 * a - rotation.x
-			torso.rotation.x = 0.35 * a + 0.4 * b - 0.19 * slump
+			# Keep the knees folded and tip from the waist. Rotating the
+			# entire body onto its face drives both shins under the floor.
+			rotation.x = 0.36 * slump
+			leg_l.rotation.x = -1.35 * a
+			leg_r.rotation.x = -1.35 * a
+			torso.rotation.x = 0.35 * a + 0.4 * b
 			torso.rotation.z = sin(d * 9.0) * 0.08 * (1.0 - b)
 			_arm(arm_l, Vector3(0.1, 0, 0.15), a)
 			_arm(arm_r, Vector3(0.1, 0, -0.15), a)
 			if head != null:
 				head.rotation.x = 0.5 * a
-			position.y = 0.085 * slump
+			position.y = 0.065 * slump
 		"crumple":
 			# The legs fold and the body drops straight down in a heap.
 			hips.position.y -= hip_height * 0.7 * a
