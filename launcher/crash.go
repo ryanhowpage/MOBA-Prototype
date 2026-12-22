@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
 	"os"
 	"os/user"
@@ -14,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"relaylauncher/updater"
 )
@@ -68,8 +71,8 @@ const (
 	noteRunes   = 500
 )
 
-// gameRun is the game this launcher started last. It is kept on disk while the
-// game runs, so a launcher that was closed meanwhile can still look for a
+// gameRun is the game of one version that this launcher started last. It is kept
+// on disk while the game runs, so a launcher that was closed meanwhile can still look for a
 // crash the next time it opens.
 type gameRun struct {
 	Channel string    `json:"channel"`
@@ -77,17 +80,20 @@ type gameRun struct {
 	Started time.Time `json:"started"`
 }
 
-func (a *App) runPath() string { return filepath.Join(a.dir, "games", "last-run.json") }
+// Main and DEV can run at the same time, so each version has its own record.
+func (a *App) runPath(channel string) string {
+	return filepath.Join(a.dir, "games", "last-run-"+channel+".json")
+}
 
 func (a *App) gameStarted(c *updater.Channel) {
 	b, _ := json.Marshal(gameRun{c.ID, c.State().Version, time.Now()})
-	os.WriteFile(a.runPath(), b, 0o644)
+	os.WriteFile(a.runPath(c.ID), b, 0o644)
 }
 
 // gameClosed looks at how a game this launcher started ended.
 func (a *App) gameClosed(c *updater.Channel, code int) {
-	run, ok := a.takeRun()
-	if !ok || run.Channel != c.ID {
+	run, ok := a.takeRun(c.ID)
+	if !ok {
 		return
 	}
 	name, bad := exitName(code)
@@ -96,38 +102,36 @@ func (a *App) gameClosed(c *updater.Channel, code int) {
 	}
 }
 
-// checkLastRun looks for a crash in a game that ended while no launcher was
-// watching it. Its exit code is gone, so only the engine's own crash text
-// counts. It does nothing while that game still runs.
-func (a *App) checkLastRun() {
-	run, ok := a.readRun()
-	if !ok {
-		return
-	}
-	if c := a.channels[run.Channel]; c != nil && c.Running() {
-		return
-	}
-	if _, ok = a.takeRun(); !ok {
-		return
-	}
-	log, at := readLog(run)
-	if strings.Contains(log, crashMark) {
-		a.askAboutCrash(run, "unknown", at)
+// checkLastRuns looks for crashes in games that ended while no launcher was
+// watching them. Their exit codes are gone, so only the engine's own crash text
+// counts. A game that still runs is left for later.
+func (a *App) checkLastRuns() {
+	for _, id := range channelIDs {
+		if _, ok := a.readRun(id); !ok || a.channels[id].Running() {
+			continue
+		}
+		run, ok := a.takeRun(id)
+		if !ok {
+			continue
+		}
+		if log, at := readLog(run); strings.Contains(log, crashMark) {
+			a.askAboutCrash(run, "unknown", at)
+		}
 	}
 }
 
-func (a *App) readRun() (run gameRun, ok bool) {
-	b, err := os.ReadFile(a.runPath())
-	ok = err == nil && json.Unmarshal(b, &run) == nil && a.channels[run.Channel] != nil
+func (a *App) readRun(channel string) (run gameRun, ok bool) {
+	b, err := os.ReadFile(a.runPath(channel))
+	ok = err == nil && json.Unmarshal(b, &run) == nil && run.Channel == channel
 	return run, ok
 }
 
 // takeRun reads the record and removes it, so each game is asked about once.
-func (a *App) takeRun() (gameRun, bool) {
+func (a *App) takeRun(channel string) (gameRun, bool) {
 	a.runMu.Lock()
 	defer a.runMu.Unlock()
-	run, ok := a.readRun()
-	os.Remove(a.runPath())
+	run, ok := a.readRun(channel)
+	os.Remove(a.runPath(channel))
 	return run, ok
 }
 
@@ -139,9 +143,10 @@ func (a *App) askAboutCrash(run gameRun, exit string, at time.Time) {
 		return
 	}
 	raw, _ := readLog(run)
-	pc := pcInfo(graphicsCard(raw))
+	scrub := a.scrubber()
+	pc := pcInfo(scrub(graphicsCard(raw)))
 	report := crashReport{Channel: run.Channel, Build: run.Build, Launcher: Version, Exit: exit,
-		Windows: pc.windows, Graphics: pc.graphics, Memory: pc.memory, Log: errorLines(raw, a.scrubber())}
+		Windows: pc.windows, Graphics: pc.graphics, Memory: pc.memory, Log: errorLines(raw, scrub)}
 	view := &CrashView{ID: randomText(6), Title: "The Game Crashed", Text: report.text()}
 	did := "stopped working"
 	if !strings.Contains(raw, crashMark) && !strings.HasPrefix(exit, "0x") {
@@ -292,7 +297,9 @@ func readLog(run gameRun) (string, time.Time) {
 		f.Seek(skip, io.SeekStart)
 	}
 	b, _ := io.ReadAll(io.LimitReader(f, logTail))
-	return strings.ToValidUTF8(strings.ReplaceAll(string(b), "\r\n", "\n"), "?"), info.ModTime()
+	// Two games writing one log leave runs of zero bytes behind.
+	text := strings.NewReplacer("\r\n", "\n", "\x00", "").Replace(string(b))
+	return strings.ToValidUTF8(text, "?"), info.ModTime()
 }
 
 var (
@@ -301,7 +308,8 @@ var (
 	errorMore  = regexp.MustCompile(`^\s+(at: |GDScript backtrace|\[\d+\] )`)
 	// The lines its crash handler writes.
 	crashLine = regexp.MustCompile(`^(\w+: Program crashed|Engine version: |\[\d+\] |-- END OF |GDScript backtrace)`)
-	usedCard  = regexp.MustCompile(`(?m)Using Device(?: #\d+)?: (.+)$`)
+	// The line the renderer writes at startup, not one that quotes it.
+	usedCard = regexp.MustCompile(`(?m)^(?:Vulkan|D3D12|OpenGL|Metal) .* - Using Device(?: #\d+)?: (.{1,120})`)
 )
 
 func graphicsCard(log string) string {
@@ -374,19 +382,28 @@ func errorLines(log string, scrub func(string) string) string {
 const removed = "<removed>"
 
 var (
-	webLink   = regexp.MustCompile(`(?i)\b(https?|wss?|ftp)://[^\s"'<>)]+`)
-	drivePath = regexp.MustCompile(`(?i)(\b[a-z]:[\\/]|\\\\[^\\/\s]+[\\/]|file://)[^"'<>|*?\n]*`)
-	unixPath  = regexp.MustCompile(`/(home|Users|root|mnt|media|tmp|var|opt|usr|lib|lib64)/[^"'<>()\n]*`)
-	userPath  = regexp.MustCompile(`user://[^"'<>\n]*`)
+	webLink = regexp.MustCompile(`(?i)\b(https?|wss?|ftp)://[^\s"<>]+`)
+	// Paths run to the end of the line or to a character that no Windows path
+	// can hold: folder names have spaces, apostrophes and brackets in them.
+	localPath = regexp.MustCompile(`(?i)(\b[a-z]:[\\/]|file://|[^\s"'<>|*?(]*\\|\.\.?/)[^"<>|*?\n]*`)
+	unixPath  = regexp.MustCompile(`/(home|Users|root|mnt|media|tmp|var|opt|usr|lib|lib64)/[^"<>\n]*`)
+	userPath  = regexp.MustCompile(`user://[^"<>\n]*`)
 	email     = regexp.MustCompile(`[^\s"'<>()@]+@[^\s"'<>()@]+\.\w+`)
 	jwt       = regexp.MustCompile(`\beyJ[\w-]+(\.[\w-]*)*`)
 	longWord  = regexp.MustCompile(`[A-Za-z0-9_+=-]{32,}`)
+	discordID = regexp.MustCompile(`\b\d{15,20}\b`)
 	ip4       = regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b(:\d+)?`)
 	maybeIP6  = regexp.MustCompile(`[0-9A-Fa-f]*:[0-9A-Fa-f:.]*:[0-9A-Fa-f.]*`)
-	hostPort  = regexp.MustCompile(`(?i)\b[a-z0-9-]+(\.[a-z0-9-]+)*\.([a-z]{2,}):\d+\b`)
-	// Which key a script looked up can be a player's name.
-	keyName = regexp.MustCompile(`(?i)((?:key|property|index|member)(?: or key)?:? )(['"]).*?['"]( .*\bDictionary\b)`)
-	sources = map[string]bool{"gd": true, "cpp": true, "hpp": true, "tscn": true, "tres": true, "gdshader": true, "inc": true, "glsl": true}
+	hostName  = regexp.MustCompile(`(?i)\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.([a-z]{2,})\b(:\d+)?`)
+	lastWord  = regexp.MustCompile(`(\w+)\W*$`)
+	// Dotted words that aren't web addresses: file names, and Godot's version.
+	notHosts = map[string]bool{"gd": true, "cpp": true, "hpp": true, "mm": true, "tscn": true, "scn": true, "tres": true, "res": true,
+		"gdshader": true, "gdshaderinc": true, "inc": true, "glsl": true, "exe": true, "dll": true, "pck": true, "stable": true, "official": true,
+		"import": true, "ctex": true, "png": true, "jpg": true, "webp": true, "svg": true, "glb": true, "ogg": true, "wav": true, "json": true, "cfg": true}
+	// Quoted text is kept only after one of these words, where it is code.
+	// Anywhere else it can be a player's name: Node not found: "Seats/Bob".
+	codeAfter = map[string]bool{"condition": true, "parameter": true, "function": true, "method": true, "type": true, "base": true,
+		"signal": true, "class": true, "operator": true, "operands": true, "constructor": true, "shader": true, "failed": true}
 )
 
 // scrubber returns the function that takes out what could say who or where the
@@ -415,29 +432,36 @@ func pcNames() []string {
 }
 
 func newScrubber(private []string) func(string) string {
-	// Longest first, so a name inside another one doesn't leave the rest.
-	slices.SortFunc(private, func(a, b string) int { return len(b) - len(a) })
-	var words []*regexp.Regexp
+	names := map[string]bool{}
 	for _, w := range private {
-		if w = strings.TrimSpace(w); len([]rune(w)) >= 2 {
-			// Whole words only, so a player called "Main" doesn't eat "Domain".
-			words = append(words, regexp.MustCompile(`(?i)(^|[^\pL\pN])`+regexp.QuoteMeta(w)+`($|[^\pL\pN])`))
+		names[strings.TrimSpace(w)] = true
+		names[strings.Join(strings.Fields(w), "")] = true // "Sky Pilot" as SkyPilot
+	}
+	// Longest first, so a name inside another one doesn't leave the rest.
+	list := slices.SortedFunc(maps.Keys(names), func(a, b string) int { return len(b) - len(a) })
+	var words []*regexp.Regexp
+	for _, w := range list {
+		exact := regexp.QuoteMeta(w)
+		switch n := len([]rune(w)); {
+		case n >= 5:
+			words = append(words, regexp.MustCompile(`(?i)()`+exact+`()`))
+		case n >= 2:
+			// Short names only as whole words, so "Main" doesn't eat "Domain".
+			words = append(words, regexp.MustCompile(`(?i)(^|[^\pL\pN])`+exact+`($|[^\pL\pN])`))
 		}
 	}
 	return func(s string) string { return scrubText(s, words) }
 }
 
 func scrubText(s string, private []*regexp.Regexp) string {
-	s = webLink.ReplaceAllString(s, "<link>")
-	s = userPath.ReplaceAllString(s, "user://<path>")
-	s = drivePath.ReplaceAllString(s, "<path>")
-	s = unixPath.ReplaceAllString(s, "<path>")
-	s = email.ReplaceAllString(s, removed)
-	s = keyName.ReplaceAllString(s, "${1}"+removed+"${3}")
 	for _, w := range private {
 		// Twice, because two hits that share one space can't both match at once.
 		s = w.ReplaceAllString(w.ReplaceAllString(s, "${1}"+removed+"${2}"), "${1}"+removed+"${2}")
 	}
+	s = webLink.ReplaceAllString(s, "<link>")
+	s = wholePaths(s)
+	s = maskQuotes(s)
+	s = email.ReplaceAllString(s, removed)
 	s = jwt.ReplaceAllString(s, removed)
 	s = longWord.ReplaceAllStringFunc(s, func(w string) string {
 		// Tokens and ids mix letters and digits. A long function name with a
@@ -447,6 +471,7 @@ func scrubText(s string, private []*regexp.Regexp) string {
 		}
 		return w
 	})
+	s = discordID.ReplaceAllString(s, removed)
 	s = ip4.ReplaceAllString(s, "<address>")
 	s = maybeIP6.ReplaceAllStringFunc(s, func(w string) string {
 		if _, err := netip.ParseAddr(strings.TrimRight(w, ".:")); err == nil && strings.ContainsAny(w, "0123456789") {
@@ -454,12 +479,59 @@ func scrubText(s string, private []*regexp.Regexp) string {
 		}
 		return w
 	})
-	return hostPort.ReplaceAllStringFunc(s, func(w string) string {
-		if sources[strings.ToLower(hostPort.FindStringSubmatch(w)[2])] {
-			return w // file.gd:12
+	return hostName.ReplaceAllStringFunc(s, func(w string) string {
+		if notHosts[strings.ToLower(hostName.FindStringSubmatch(w)[1])] {
+			return w
 		}
 		return "<address>"
 	})
+}
+
+// wholePaths replaces paths on this PC. A name already taken out of a path left
+// "<removed>" in it, which would end the path early, so it is put aside first.
+func wholePaths(s string) string {
+	const mark = "\x01"
+	s = strings.ReplaceAll(s, removed, mark)
+	s = userPath.ReplaceAllString(s, "user://<path>")
+	s = localPath.ReplaceAllString(s, "<path>")
+	s = unixPath.ReplaceAllString(s, "<path>")
+	return strings.ReplaceAll(s, mark, removed)
+}
+
+// maskQuotes takes out quoted text unless it is code or a file of the game.
+func maskQuotes(s string) string {
+	inWord := func(i int) bool { // is the character at i part of a word?
+		r, _ := utf8.DecodeRuneInString(s[i:])
+		return unicode.IsLetter(r) || unicode.IsDigit(r)
+	}
+	var out strings.Builder
+	for i := 0; i < len(s); i++ {
+		q := s[i]
+		before, _ := utf8.DecodeLastRuneInString(s[:i])
+		if (q != '"' && q != '\'') || unicode.IsLetter(before) || unicode.IsDigit(before) {
+			out.WriteByte(q) // not a quote, or an apostrophe
+			continue
+		}
+		end := i + 1
+		for end < len(s) && (s[end] != q || (end+1 < len(s) && inWord(end+1))) {
+			end++
+		}
+		text := s[i+1 : end]
+		word := ""
+		if m := lastWord.FindStringSubmatch(s[:i]); m != nil {
+			word = strings.ToLower(m[1])
+		}
+		if !codeAfter[word] && !strings.HasPrefix(text, "res://") {
+			text = removed
+		}
+		out.WriteByte(q)
+		out.WriteString(text)
+		if end < len(s) {
+			out.WriteByte(q)
+		}
+		i = end
+	}
+	return out.String()
 }
 
 // pcFacts is the little a report says about the PC.

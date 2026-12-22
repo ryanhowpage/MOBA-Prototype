@@ -5544,6 +5544,8 @@ func host_local_server(server_port: int, size: int, map := "", record := false) 
 	var args := PackedStringArray()
 	if OS.has_feature("editor") or not OS.has_feature("template"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	# Its own log: two games writing one godot.log garble it.
+	args.append_array(["--log-file", ProjectSettings.globalize_path("user://logs/hosted_server.log")])
 	args.append_array(["--headless", "--", "--server", "--port=%d" % server_port, "--team-size=%d" % size])
 	if map != "":
 		args.append("--map=" + map)

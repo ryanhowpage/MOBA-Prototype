@@ -8,9 +8,11 @@ import (
 	"html/template"
 	"io"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -27,8 +29,10 @@ CREATE INDEX IF NOT EXISTS crashes_received ON crashes(received_at);
 const (
 	crashBytes = 64 << 10
 	crashDays  = 90
-	crashRows  = 2000 // the oldest go first, so a flood can't fill the disk
-	crashShown = 5    // newest reports listed under each crash
+	crashRows  = 1000 // the oldest go first, so a flood can't fill the disk
+	crashDaily = 20   // reports one address may send in a day
+	groupsMax  = 50   // crashes on the page, the most reported first
+	crashShown = 3    // newest reports listed under each crash
 )
 
 // crashReport has the fields of the launcher's crashReport.
@@ -73,9 +77,32 @@ func (c *crashReport) signature() (cause, place string) {
 	return cause, place
 }
 
+// crashSenders counts today's reports by address, in memory only.
+type crashSenders struct {
+	mu    sync.Mutex
+	day   string
+	count map[string]int
+}
+
+func (s *service) allowCrash(ip string) bool {
+	if a, e := netip.ParseAddr(ip); e == nil && a.Is6() && !a.Is4In6() {
+		// One home has a whole /64 of these.
+		p, _ := a.Prefix(64)
+		ip = p.String()
+	}
+	c := &s.crashes
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if day := s.now().UTC().Format(time.DateOnly); day != c.day {
+		c.day, c.count = day, map[string]int{}
+	}
+	c.count[ip]++
+	return c.count[ip] <= crashDaily
+}
+
 func (s *service) reportCrash(w http.ResponseWriter, r *http.Request) error {
-	if !s.allowAt("crash:"+remote(r), 5) {
-		return fail(http.StatusTooManyRequests, "rate_limit", "Please wait a minute before sending another report.")
+	if !s.allowAt("crash:"+remote(r), 5) || !s.allowCrash(remote(r)) {
+		return fail(http.StatusTooManyRequests, "rate_limit", "Too many reports were sent from here. Please try again later.")
 	}
 	var c crashReport
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, crashBytes))
@@ -125,11 +152,12 @@ var eastern = func() *time.Location {
 	return time.UTC
 }()
 
-// crashGroups is every stored crash, the most reported first.
-func (s *service) crashGroups() ([]*crashGroup, error) {
+// crashGroups is every stored crash, the most reported first, and how many
+// there are when only the first groupsMax are returned.
+func (s *service) crashGroups() ([]*crashGroup, int, error) {
 	rows, e := s.db.Query("SELECT received_at,cause,place,report FROM crashes ORDER BY id DESC")
 	if e != nil {
-		return nil, e
+		return nil, 0, e
 	}
 	defer rows.Close()
 	groups, found := []*crashGroup{}, map[[2]string]*crashGroup{}
@@ -137,7 +165,7 @@ func (s *service) crashGroups() ([]*crashGroup, error) {
 		var at int64
 		var cause, place, text string
 		if e = rows.Scan(&at, &cause, &place, &text); e != nil {
-			return nil, e
+			return nil, 0, e
 		}
 		var c crashReport
 		if json.Unmarshal([]byte(text), &c) != nil {
@@ -158,7 +186,7 @@ func (s *service) crashGroups() ([]*crashGroup, error) {
 		}
 	}
 	slices.SortStableFunc(groups, func(a, b *crashGroup) int { return b.Count - a.Count })
-	return groups, rows.Err()
+	return groups[:min(len(groups), groupsMax)], len(groups), rows.Err()
 }
 
 // addShort lists up to four different values.
@@ -185,11 +213,11 @@ func (s *service) adminCrashes(w http.ResponseWriter, r *http.Request) error {
 		}
 		return e
 	}
-	groups, e := s.crashGroups()
+	groups, total, e := s.crashGroups()
 	if e != nil {
 		return e
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
-	return crashPage.Execute(w, map[string]any{"Groups": groups, "Days": crashDays, "Shown": crashShown})
+	return crashPage.Execute(w, map[string]any{"Groups": groups, "Total": total, "Days": crashDays, "Shown": crashShown})
 }

@@ -59,6 +59,7 @@ type service struct {
 	ranked         *rankedQueue
 	limits         map[string]bucket
 	sweep          time.Time
+	crashes        crashSenders
 }
 
 func list(s string) map[string]bool {
