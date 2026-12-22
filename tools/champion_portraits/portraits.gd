@@ -17,6 +17,8 @@ extends Node
 ## `godot --headless --path . --import` so Godot picks up new files.
 ## `-- only=epoch,lagrange` (or PORTRAITS_ONLY=epoch,lagrange) redraws just
 ## those; `-- out=/tmp/dir` writes somewhere else (for trying a look).
+## `-- skins out=/tmp/dir` draws every skin in data/voyager_skins.json instead
+## of the default looks, named by skin id (`only=` takes skin ids then).
 ## Re-run after adding a Voyager or changing a model. Every Voyager needs all
 ## three; tests/portraits_smoke.gd fails when one is missing.
 
@@ -66,6 +68,13 @@ func _run() -> void:
 		elif arg.begins_with("yaw="):
 			_yaw_override = float(arg.substr(4))
 	_build_studio()
+	if args.has("skins"):
+		for which in sets:
+			for skin in VoyagerSkins.catalog():
+				if only.is_empty() or only.has(skin):
+					await _shoot(load("res://data/%s.tres" % VoyagerSkins.catalog()[skin]["voyager"]), which, skin)
+		get_tree().quit()
+		return
 	var voyagers: Array = []
 	for d in ChampionSelect.find_champions():
 		if only.is_empty() or only.has(d.resource_path.get_file().get_basename()):
@@ -142,13 +151,14 @@ func _build_studio() -> void:
 	_cam.add_child(_backdrop)
 
 
-## Renders one image of Voyager `d` for set `which`. Returns false when it has no model.
-func _shoot(d: ChampionData, which: String) -> bool:
+## Renders one image of Voyager `d`, in skin `skin` if given, for set `which`.
+## Returns false when it has no model.
+func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	var id := d.resource_path.get_file().get_basename()
 	var splash := which == "splash"
 	var out_size := SPLASH_SIZE if splash else Vector2i.ONE * (BROADCAST_SIZE if which == "broadcast" else SIZE)
 	_vp.size = out_size * SUPERSAMPLE * (1 if splash else 2)
-	var m: ChampionModel = ChampionModel.create(d, RIM)
+	var m: ChampionModel = ChampionModel.create(d, RIM, skin)
 	if m == null:
 		print("skip ", d.display_name, " (no model)")
 		return false
@@ -174,6 +184,8 @@ func _shoot(d: ChampionData, which: String) -> bool:
 	if _out_override != "":
 		dir = dir.path_join(which)
 	DirAccess.make_dir_recursive_absolute(dir)
+	if skin != "":
+		id = skin
 	if splash:
 		img.save_jpg(dir.path_join(id + ".jpg"), 0.9)
 	else:

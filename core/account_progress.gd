@@ -116,20 +116,16 @@ static func voyager_id(d: ChampionData) -> String:
 	return d.resource_path.get_file().get_basename()
 
 
-## The skins made for a Voyager: [{id, voyager, tier}].
+## The skin ids of a Voyager that both the service and this build know.
 static func skins_of(s: Dictionary, id: String) -> Array:
 	var skins = s.get("skins")
-	return skins.all.filter(func(k: Dictionary) -> bool: return k.voyager == id) if skins is Dictionary else []
+	return Array(VoyagerSkins.of(id)).filter(func(skin: String) -> bool: return skin in skins.all) if skins is Dictionary else []
 
 
 ## The skin id the signed-in player wears on `d`, or "" for the default look.
 static func worn_skin(d: ChampionData) -> String:
 	var skins = current().get("skins")
 	return str(skins.worn.get(voyager_id(d), "")) if skins is Dictionary and d != null else ""
-
-
-static func skin_name(skin: Dictionary) -> String:
-	return str(skin.id).trim_prefix(str(skin.voyager) + "_").capitalize()
 
 
 ## Why the player can pick this Voyager: "owned", "new" (open to everyone in

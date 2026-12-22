@@ -44,9 +44,16 @@ var _pages: Array[Control] = []
 var _missions: HBoxContainer
 var _mastery: Label
 var _page_tabs: Array[Button] = []
-var _skins: HBoxContainer
-## The locked skin that was pressed once: the next press buys it.
-var _asked_skin := ""
+## The look on the turning model, which can be one the player doesn't have.
+var _skin := ""
+var _asked_skin := false
+var _side: VBoxContainer
+var _preview: ChampionPreview
+var _skin_name: Label
+var _skin_line: Label
+var _looks: HFlowContainer
+var _skin_action: Button
+var _skin_hint: Label
 var _grid: HFlowContainer
 var _filter_buttons: Array[Button] = []
 var _pick_text: Label
@@ -287,7 +294,13 @@ func _build_voyagers() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(scroll)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var middle := HBoxContainer.new()
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", DarkRelay.SP_4)
+	middle.add_child(scroll)
+	middle.add_child(_build_looks())
+	col.add_child(middle)
 	_grid = HFlowContainer.new()
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 6)
@@ -308,9 +321,6 @@ func _build_voyagers() -> Control:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 0)
 	foot.add_child(words)
-	_skins = HBoxContainer.new()
-	_skins.add_theme_constant_override("separation", DarkRelay.SP_2)
-	foot.add_child(_skins)
 	_pick_text = _wrapped(DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 	words.add_child(_pick_text)
 	_mastery = DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.CRIT_SPELL)
@@ -341,9 +351,8 @@ func _on_card_input(event: InputEvent, i: int) -> void:
 func select(i: int) -> void:
 	_selected = i
 	_asked = false
-	_asked_skin = ""
 	_status.text = ""
-	_show_state()
+	_look_at(AccountProgress.worn_skin(_champions[i]))
 
 
 func _on_open() -> void:
@@ -473,7 +482,7 @@ func _show_pick(state: Dictionary) -> void:
 	_open.hide()
 	_mastery.text = mastery_text(state, AccountProgress.voyager_id(_champions[_selected])) if _selected >= 0 else ""
 	_mastery.visible = _mastery.text != ""
-	_show_skins(state)
+	_show_looks(state)
 	if _selected < 0:
 		_pick_text.text = "" if state.is_empty() else ("Pick a locked Voyager to open it with a Key. New free Voyagers every week." if state.unlocks and not state.everything else "Every Voyager is open to you, new ones included." if state.everything else "Every Voyager is open to everyone right now.")
 		return
@@ -502,53 +511,87 @@ func _show_pick(state: Dictionary) -> void:
 	_open.tooltip_text = "You get a Voyager Key each time your account levels up."
 
 
-## The selected Voyager's looks: press one to wear it, or press a locked one
-## twice to open it with Credits.
-func _show_skins(state: Dictionary) -> void:
-	for c in _skins.get_children():
-		_skins.remove_child(c)
-		c.queue_free()
+## The selected Voyager as a turning model, with a button for each look.
+func _build_looks() -> Control:
+	_side = VBoxContainer.new()
+	_side.custom_minimum_size.x = 250
+	_side.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_side.hide()
+	_preview = ChampionPreview.new()
+	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side.add_child(_preview)
+	_skin_name = DarkRelay.title_label("", DarkRelay.FS_TITLE)
+	_side.add_child(_skin_name)
+	_skin_line = _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	_side.add_child(_skin_line)
+	_looks = HFlowContainer.new()
+	_looks.add_theme_constant_override("h_separation", DarkRelay.SP_2)
+	_looks.add_theme_constant_override("v_separation", DarkRelay.SP_2)
+	_side.add_child(_looks)
+	_skin_action = _button("", _on_skin_action)
+	_skin_action.name = "SkinAction"
+	_side.add_child(_skin_action)
+	_skin_hint = _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_3)
+	_side.add_child(_skin_hint)
+	return _side
+
+
+## Puts a look on the model without wearing it yet.
+func _look_at(skin: String) -> void:
+	_skin = skin
+	_asked_skin = false
+	_show_state()
+
+
+func _show_looks(state: Dictionary) -> void:
+	_side.visible = _selected >= 0
 	if _selected < 0:
 		return
-	var id := AccountProgress.voyager_id(_champions[_selected])
-	var list := AccountProgress.skins_of(state, id)
-	if list.is_empty():
+	var d: ChampionData = _champions[_selected]
+	var signed_in := state.get("skins") is Dictionary
+	var ids: Array = AccountProgress.skins_of(state, AccountProgress.voyager_id(d)) if signed_in else Array(VoyagerSkins.of(AccountProgress.voyager_id(d)))
+	if _skin not in ids:
+		_skin = ""
+	_preview.show_champion(d, _skin)
+	_skin_name.text = "Default Look" if _skin == "" else VoyagerSkins.skin_name(_skin)
+	_skin_line.text = VoyagerSkins.line(_skin)
+	for c in _looks.get_children():
+		_looks.remove_child(c)
+		c.queue_free()
+	for id: String in [""] + ids:
+		var b := _button("Default" if id == "" else VoyagerSkins.skin_name(id), _look_at.bind(id))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(id == _skin)
+		_looks.add_child(b)
+	_skin_action.visible = signed_in
+	_skin_hint.text = "" if signed_in else "Sign in with Discord in the launcher to wear skins."
+	if not signed_in:
 		return
-	var worn: String = state.skins.worn.get(id, "")
-	_skins.add_child(_look("Default Look", worn == "", _wear_skin.bind(id, "")))
-	for skin: Dictionary in list:
-		var title := AccountProgress.skin_name(skin)
-		if skin.id in state.skins.owned:
-			_skins.add_child(_look(title, worn == skin.id, _wear_skin.bind(id, skin.id)))
-			continue
-		var cost := int(state.skins.credits)
-		var b := _look("Spend %d Credits On %s?" % [cost, title] if _asked_skin == skin.id else "%s · %d Credits" % [title, cost], false, _on_locked_skin.bind(skin.id))
-		b.disabled = _busy or int(state.credits) < cost
-		b.tooltip_text = "Reach Mastery %d with %s to get this look, or open it with %d Credits." % [state.mastery.skin_rank, _champions[_selected].display_name, cost]
-		_skins.add_child(b)
+	var worn := AccountProgress.worn_skin(d) == _skin
+	if _skin == "" or _skin in state.skins.owned:
+		_skin_action.text = "Wearing" if worn else "Wear"
+		_skin_action.disabled = worn or _busy
+		return
+	var cost := int(state.skins.credits)
+	_skin_action.text = "Spend %d Credits?" % cost if _asked_skin else "Open With %d Credits" % cost
+	_skin_action.disabled = _busy or int(state.credits) < cost
+	_skin_hint.text = "Yours for free at Mastery %d with %s." % [state.mastery.skin_rank, d.display_name]
 
 
-func _look(text: String, worn: bool, action: Callable) -> Button:
-	var b := _button(text, action)
-	b.toggle_mode = true
-	b.set_pressed_no_signal(worn)
-	b.disabled = _busy
-	b.custom_minimum_size.y = DarkRelay.H_LG
-	return b
-
-
-func _wear_skin(voyager: String, skin: String) -> void:
-	_asked_skin = ""
-	await _run(AccountProgress.wear_skin.bind(self, voyager, skin))
-
-
-func _on_locked_skin(skin: String) -> void:
-	if _asked_skin != skin:
-		_asked_skin = skin
+## Wears the look on the model, or opens it with Credits (second press).
+func _on_skin_action() -> void:
+	var d: ChampionData = _champions[_selected]
+	var skin := _skin
+	if skin == "" or skin in AccountProgress.current().skins.owned:
+		await _run(AccountProgress.wear_skin.bind(self, AccountProgress.voyager_id(d), skin))
+		return
+	if not _asked_skin:
+		_asked_skin = true
 		_show_state()
 		return
-	_asked_skin = ""
-	await _run(AccountProgress.buy_skin.bind(self, skin))
+	_asked_skin = false
+	if await _run(AccountProgress.buy_skin.bind(self, skin)):
+		_status.text = "%s is yours to wear." % VoyagerSkins.skin_name(skin)
 
 
 ## "Mastery 2 of 5 · 1,900 / 4,000 XP". Mastery grows with the XP earned

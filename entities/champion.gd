@@ -774,7 +774,7 @@ func bonus_health() -> float:
 
 
 func _build_visual() -> void:
-	model = ChampionModel.create(data, team_color)
+	model = ChampionModel.create(data, team_color, VoyagerSkins.worn(self))
 	if model != null:
 		add_child(model)
 		# Lit Hull: the team reads from a lit ring on the ground (solid blue,

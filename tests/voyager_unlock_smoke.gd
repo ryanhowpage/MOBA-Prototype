@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_draft()
 	_test_access()
 	_test_catalog()
+	_test_skins()
 	_test_mastery()
 	_test_badges()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
@@ -154,6 +155,38 @@ func _test_catalog() -> void:
 		known.erase(id)
 	_check(wrong.is_empty(), "progression.json lists every Voyager with its class (wrong or missing: %s)" % ", ".join(wrong))
 	_check(known.is_empty(), "progression.json lists no Voyager that is gone (%s)" % ", ".join(known.keys()))
+
+
+func _test_skins() -> void:
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/accounts/progression.json"))
+	var wrong := []
+	var known := VoyagerSkins.catalog().duplicate()
+	for skin in catalog.skins:
+		var here: Dictionary = known.get(skin.id, {})
+		if here.get("voyager", "") != skin.voyager or here.get("tier", -1) != skin.tier or not skin.id.begins_with(skin.voyager + "_"):
+			wrong.append(skin.id)
+		known.erase(skin.id)
+	wrong.append_array(known.keys())
+	_check(wrong.is_empty(), "progression.json and voyager_skins.json list the same skins (%s)" % ", ".join(wrong))
+	var id: String = VoyagerSkins.of("vesper")[0]
+	_check(AccountProgress.skins_of({"skins": {"all": [id, "vesper_later"]}}, "vesper") == [id], "a skin this build doesn't have is not offered")
+	# A Voyager, Mirage's decoy and Redshift's afterimage are all sent in their skin.
+	var c := Champion.new()
+	c.apply_data(_pool[0], Game.TEAM_BLUE)
+	c.set_meta("skin", id)
+	c.set_meta("net_id", 1)
+	add_child(c)
+	var copy := Decoy.new()
+	copy.setup(c, Game.TEAM_BLUE, 5.0)
+	copy.set_meta("net_id", 2)
+	add_child(copy)
+	var server := DedicatedServer.new()
+	_check(server._describe(c).get("skin", "") == id and server._describe(copy).get("skin", "") == id, "a skin travels with a Voyager and its decoy")
+	c.set_meta("skin", "")
+	_check(not server._describe(c).has("skin"), "the default look is not sent")
+	server.free()
+	copy.free()
+	c.free()
 
 
 func _test_mastery() -> void:

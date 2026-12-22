@@ -306,7 +306,9 @@ signal disconnected
 ##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
 ## 138: account levels, badges and locked Voyagers (_voyager_locks,
 ##      rpc_new_ticket, lobby seat cards, roster field 17).
-const PROTOCOL_VERSION := 138
+## 140: skins: "skin" on Voyagers, decoys and afterimages, roster field 18
+##      (139 is ranked's).
+const PROTOCOL_VERSION := 140
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2762,9 +2764,6 @@ func _describe(u) -> Dictionary:
 		d.rl = u.recall_left
 		# The player's name over its head ("" for a bot).
 		d.ign = u.player_name
-		# The skin it wears ("" for the default look).
-		if u.get_meta("skin", "") != "":
-			d.skin = u.get_meta("skin")
 	elif u is Decoy:
 		# Mirage's decoys look like the Voyager they copy.
 		d.kind = "decoy"
@@ -2773,8 +2772,6 @@ func _describe(u) -> Dictionary:
 		d.lv = u._level
 		d.label = u._name
 		d.badges = u.bond_badges
-		if u.get_meta("skin", "") != "":
-			d.skin = u.get_meta("skin")
 	elif u is Pet:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
@@ -2875,6 +2872,10 @@ func _describe(u) -> Dictionary:
 	else:
 		d.radius = u.radius
 		d.max_hp = u.max_hp
+	# The skin a Voyager, or a copy of one, wears. Left out for the default look.
+	var skin := VoyagerSkins.worn(u)
+	if skin != "":
+		d.skin = skin
 	return d
 
 

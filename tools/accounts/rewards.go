@@ -392,6 +392,14 @@ func (s *service) wornSkins(q queryAll, a account, st progressState, channel str
 	return out, e
 }
 
+func (p *progression) skinIDs() []string {
+	out := []string{}
+	for _, k := range p.Skins {
+		out = append(out, k.ID)
+	}
+	return out
+}
+
 func (p *progression) skin(id string) (skin, bool) {
 	i := slices.IndexFunc(p.Skins, func(k skin) bool { return k.ID == id })
 	if i < 0 {
@@ -493,6 +501,6 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 		"mastery": map[string]any{"xp": mastery, "ranks": s.prog.Mastery.Ranks, "skin_rank": s.prog.Mastery.SkinRank},
 		"missions": map[string]any{"daily": daily, "weekly": weekly, "daily_xp": s.prog.Missions.DailyXP, "weekly_keys": s.prog.Missions.WeeklyKeys,
 			"day_ends": (s.prog.day(now)+1)*86400 + int64(s.prog.DayStarts)*3600, "week_ends": s.prog.weekEnds(now)},
-		"skins": map[string]any{"all": s.prog.Skins, "owned": owned, "worn": worn, "credits": s.prog.SkinCredits},
+		"skins": map[string]any{"all": s.prog.skinIDs(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits},
 	}, nil
 }

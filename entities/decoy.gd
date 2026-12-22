@@ -70,8 +70,8 @@ static func draw_attacks(src, decoy) -> void:
 func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	source = src
 	data = src.data
-	# A copy in another look would give itself away.
-	set_meta("skin", src.get_meta("skin", ""))
+	# The copy wears the same skin, or it would give itself away.
+	set_meta("skin", VoyagerSkins.worn(src))
 	team = t
 	life = seconds
 	max_life = seconds
@@ -263,7 +263,7 @@ func _build_bar() -> void:
 
 func _build_visual() -> void:
 	if data != null:
-		model = ChampionModel.create(data, team_color)
+		model = ChampionModel.create(data, team_color, VoyagerSkins.worn(self))
 	if model != null:
 		add_child(model)
 		# Same lit team ring as the real Voyager, so the ring never gives a copy away.

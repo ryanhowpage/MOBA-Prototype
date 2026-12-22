@@ -22,6 +22,9 @@ var team_color := Color.WHITE
 ## The Voyager's data file name ("beepis"), set by create(); picks its
 ## faction paint (ArtDirection). Empty for models made without data.
 var voyager_id := ""
+## The skin this model wears (data/voyager_skins.json), "" for the default
+## look. Set by create(), before the model is built.
+var skin_id := ""
 
 ## Animation inputs, set by update_state() every frame.
 var time := 0.0
@@ -169,7 +172,7 @@ const MAX_CADENCE := 4.4
 
 
 ## Returns the model for `data`, or null when that champion has no model yet.
-static func create(data: ChampionData, team_col: Color) -> ChampionModel:
+static func create(data: ChampionData, team_col: Color, skin_id := "") -> ChampionModel:
 	var id := data.resource_path.get_file().get_basename()
 	if id.is_empty():
 		id = data.display_name.to_lower()
@@ -179,6 +182,7 @@ static func create(data: ChampionData, team_col: Color) -> ChampionModel:
 	var script: Script = load(path)
 	var m: ChampionModel = script.new()
 	m.voyager_id = id
+	m.skin_id = skin_id
 	m.setup(data.color_tint, team_col)
 	return m
 
@@ -200,6 +204,8 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
 	sculpted = SculptedBody.attach(self, voyager_id)
+	if skin_id != "":
+		VoyagerSkins.wear(self, skin_id)
 	if sculpted == null:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
 	gun_shots = GunShots.attach(self, voyager_id)

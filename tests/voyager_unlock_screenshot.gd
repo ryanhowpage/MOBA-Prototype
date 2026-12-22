@@ -66,7 +66,7 @@ static func sign_in(changes := {}) -> void:
 		"badges": [{"id": "creator", "note": ""}, {"id": "developer", "note": ""}, {"id": "contributor", "note": "Sound"}, {"id": "tester", "note": ""}, {"id": "founder", "note": ""}],
 		"badge": {"id": "creator", "note": ""},
 		"mastery": {"xp": {"photon": 1900.0, "epoch": 420.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0},
-		"skins": {"all": [{"id": "epoch_deep_freeze", "voyager": "epoch", "tier": 0.0}, {"id": "photon_lighthouse", "voyager": "photon", "tier": 0.0}], "owned": ["photon_lighthouse"], "worn": {"photon": "photon_lighthouse"}, "credits": 500.0},
+		"skins": {"all": VoyagerSkins.catalog().keys(), "owned": Array(VoyagerSkins.of("photon")), "worn": {"photon": VoyagerSkins.of("photon")[0]}, "credits": 500.0},
 		"missions": {"daily_xp": 60.0, "weekly_keys": 1.0, "day_ends": Time.get_unix_time_from_system() + 40000, "week_ends": Time.get_unix_time_from_system() + 400000,
 			"daily": [{"id": "a", "text": "Place 10 Wards", "goal": 10.0, "progress": 6.0, "done": false}, {"id": "b", "text": "Win A Match", "goal": 1.0, "progress": 1.0, "done": true},
 				{"id": "c", "text": "Finish A Match With A Voyager From This Week's Rotation", "goal": 1.0, "progress": 0.0, "done": false}, {"id": "g", "text": "Get 12 Assists", "goal": 12.0, "progress": 3.0, "done": false},
@@ -102,6 +102,8 @@ func _run() -> void:
 	await _shot("profile")
 	profile.select(profile._champions.find_custom(func(c) -> bool: return AccountProgress.voyager_id(c) == "epoch"))
 	await _shot("profile_locked")
+	profile._look_at(VoyagerSkins.of("epoch")[0])
+	await _shot("profile_skin")
 	_check(profile._open.visible and not profile._open.disabled and bounds.encloses(profile._open.get_global_rect()), "profile: a locked Voyager shows the Key button")
 	profile._on_open()
 	_check(profile._asked and profile._open.text == "Spend 1 Key On Epoch?", "profile: the first press asks before it spends")

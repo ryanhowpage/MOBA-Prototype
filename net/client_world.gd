@@ -639,6 +639,7 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Afterimage.new()
 			u.setup_puppet(team, ai_data, str(d.name), float(d.get("life", 1.5)))
+			u.set_meta("skin", str(d.get("skin", "")))
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}

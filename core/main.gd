@@ -473,7 +473,10 @@ func _spawn_team(team: int, list: Array) -> Array:
 ## `skin` is the look it wears ("" for the default); its model is built in it.
 func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO, skin := "") -> Champion:
 	var c := Champion.new()
-	c.set_meta("skin", skin)
+	# Left unset for the default look: the match server gives a player's
+	# Voyager its skin later, once (DedicatedServer._assign_champion).
+	if skin != "":
+		c.set_meta("skin", skin)
 	c.apply_data(d, team)
 	ReactorPage.assign(c, {})
 	c.hp = c.max_hp
