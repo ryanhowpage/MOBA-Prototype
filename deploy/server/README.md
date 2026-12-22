@@ -11,20 +11,49 @@ Players join with **Join** in the main menu and `IP:7777`.
 and runs `tests/server_smoke.tscn` against it. A push to `main` stops there, so
 merging never changes the live server. On Ryan's go, running the workflow by hand on `main`
 (Actions → Deploy server → Run workflow) also publishes the build to the GitHub
-release `server-main` (a prerelease, not meant for players).
-On the VPS, the timer `moba-update@main.timer` checks that release every
+release `server-main` (a prerelease, not meant for players) and to the servers'
+storage (next section).
+On the VPS, the timer `moba-update@main.timer` checks for a new build every
 two minutes. When the checksum changes, `moba-update` downloads the build,
 checks its checksum, atomically replaces the binary, and asks the running matches
 to drain. Players in the lobby and spectators can finish their sessions. The
 timer resumes the health check if the default match is still busy after 15 minutes.
 A failed health check restores the previous binary and marks the release failed.
 
-The server pulls builds itself, so the workflow needs no secrets or SSH access.
+The server pulls builds itself, so the workflow needs no SSH access.
+
+## Where servers download from
+
+GitHub only gives files to a server that isn't signed in while the repository is
+public. So every server build, and the setup files in this folder, are also
+copied to the launcher's storage by `tools/server_publish.py`. They sit under an
+address nobody can guess. Treat it like a password: don't commit it or post it. To see it:
+
+```sh
+python tools/server_publish.py base
+```
+
+- **Moving a server over:** run this once on it, as root. It replaces the update
+  script and its settings, doesn't restart the game server, and changes nothing
+  if the storage doesn't hold the build the server is running.
+
+  ```sh
+  A=<the address>
+  curl -fsSL $A/setup/main/use-storage.sh | bash -s -- $A
+  ```
+
+- **Until then** a server keeps reading the GitHub releases. To go back:
+  `rm /etc/moba/update.env` (works only while the repository is public).
+- **Setup files** are copied by `publish-server-setup.yml`: main's to `setup/main/`,
+  DEV's to `setup/dev/`.
+- **Replacing the storage keys** changes the address. First save the old code as
+  the Actions secret `RELAY_SERVER_CODE`, or the servers stop getting updates.
 
 ## First-time setup of a new VPS
 
 Easiest: when creating the Vultr instance, paste `cloud-init.sh` into **User Data**
-(or pass it as `user_data` through the API). It downloads these files from `main`
+(or pass it as `user_data` through the API), with `MOBA_FILES` in it set to the
+address above. It downloads `main`'s setup files
 and runs `setup-vps.sh` on first boot; the log is `/var/log/moba-cloud-init.log`.
 After that, put the IP in `live-host.txt` to run the Check servers workflow.
 
@@ -80,12 +109,13 @@ new one): `mv /opt/moba/main/playtest_reports ~/playtest_reports_$(date +%F)` (a
 A second, separate Vultr instance runs the DEV build so it can be tested
 without Ryan's PC. It never shares a machine with LIVE.
 
-- **Create it:** a new instance (Chicago, Ubuntu 24.04) with these two lines as
+- **Create it:** a new instance (Chicago, Ubuntu 24.04) with these three lines as
   Cloud-Init User-Data:
 
   ```
   #!/bin/bash
-  curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-beta.sh | bash
+  export MOBA_FILES=<the address above>
+  curl -fsSL $MOBA_FILES/setup/main/cloud-init-beta.sh | bash
   ```
 
   Then put its IP in `beta-host.txt`.
@@ -128,16 +158,17 @@ vCPU, $0.238/h or $160/mo) in Chicago, and is switched on only for events.
 It never shares a machine with LIVE or DEV.
 
 - **Create it:** a new instance (Chicago, Ubuntu 24.04, CPU Optimized
-  8 vCPU / 16 GB) with these two lines as Cloud-Init User-Data:
+  8 vCPU / 16 GB) with these three lines as Cloud-Init User-Data:
 
   ```
   #!/bin/bash
-  curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-event.sh | bash
+  export MOBA_FILES=<the address above>
+  curl -fsSL $MOBA_FILES/setup/main/cloud-init-event.sh | bash
   ```
 
   Then put its IP in `event-host.txt`.
-- **Locked build:** the box installs only what is published to the release
-  `server-event`, and only the *Deploy event server* workflow
+- **Locked build:** the box installs only what is published as the event
+  build, and only the *Deploy event server* workflow
   (`deploy-event-server.yml`, run by hand with input `ref`) publishes there.
   Merges to main or DEV and LIVE deploys never change it. Lock a build by
   tagging the commit the players' client is on (for example
