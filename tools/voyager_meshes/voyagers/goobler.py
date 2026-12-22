@@ -4,11 +4,11 @@ Made by Opus 5.6 (Dec 2026): a ranch hand's kit built out of wreckage. A big
 sealed helmet with a creased crown and a rolled hat brim cut from hull plate,
 its dark visor cracked, glowing and taped; a checked bandana, quilted burnt
 orange suit, split leather chaps, and mag boots with lit soles and gear-wheel
-spurs. Mismatched plates cover old damage, one of them stamped with the
-Pickler's footprint. On the back a maneuvering frame with two gas bottles, four
-gimballed jets and a checked blanket roll. The right forearm carries the
-tether-hook launcher: a rope reel, glowing charge coils and a yellow claw that
-trails its line when it flies; a spare coil of tether hangs at the left hip.
+spurs. Mismatched plates cover old damage. On the back a maneuvering frame with
+two gas bottles, four gimballed jets and a checked blanket roll. The right
+forearm carries the tether-hook launcher: a rope reel, glowing charge coils and
+a yellow claw that trails its line when it flies; a spare coil of tether hangs
+at the left hip.
 """
 
 import math
@@ -233,7 +233,7 @@ def body(b, hips, torso):
     f = k.place(p, n)
     oval = [(.066 * math.cos(t), .046 * math.sin(t)) for t in [2 * math.pi * i / 16 for i in range(16)]]
     put(k.plate(oval, .024, .006), M, BRASS, f, w=waist, flat=True)
-    paw(put, f @ tr(0, -.004, .013), .60, HIDE, waist)
+    put(k.plate([(x * .66, y * .60) for x, y in oval], .008, .003), P0, HIDE, f @ tr(0, 0, .013), w=waist, flat=True)
     for a in (-34, -62, 58, 84):
         p, n = BODY.around(a, .118, .024)
         put(vm.ellipsoid(.014, .014, .007, 8, 4), M0, BRASS, k.place(p, n), w=waist)
@@ -315,13 +315,6 @@ def curve(pts, n=3):
             t = i / n
             out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
     return out + [pts[-1]]
-
-
-def paw(put, f, s, color, w=None):
-    """The Pickler's footprint: a square pad and four bolt-round toes."""
-    put(k.block(.052 * s, .040 * s, .008, .003), P0, color, f @ tr(0, -.014 * s, 0), w=w, flat=True)
-    for x, y in ((-.036, .012), (-.013, .030), (.013, .030), (.036, .012)):
-        put(vm.cylinder(.0105 * s, .0105 * s, .008, 8), P0, color, f @ tr(x * s, y * s, -.004) @ rot(x=90), w=w)
 
 
 # ------------------------------------------------------------------ jet frame
@@ -466,13 +459,6 @@ def arm(b, name, s):
     put(out, P, MOSS if s > 0 else DARK, w=upper)
     put(vm.tube([c[-1] for c in g], .010, 6), "team", None, w=upper, ao=False)
     if s > 0:
-        def stamp(x, y):
-            a, q = x / .150, .30 + y / .128
-            p = Vector((.150 * math.cos(a) * math.cos(q) - .012, .018 + .128 * math.sin(q), -.150 * math.sin(a) * math.cos(q)))
-            return k.place(p, Vector(((p.x + .012) / .0225, (p.y - .018) / .0164, p.z / .0225)))
-        put(k.block(.070, .050, .006, .002), P0, CREAM, stamp(0, -.018), w=upper, flat=True)
-        for x, y in ((-.049, .018), (-.018, .042), (.018, .042), (.049, .018)):
-            put(vm.cylinder(.0145, .0145, .004, 9), P0, CREAM, stamp(x, y) @ rot(x=90), w=upper)
         for a in (-70, 70):
             p = Vector((math.cos(math.radians(a)) * .148 - .010, .030, math.sin(math.radians(a)) * .150))
             put(vm.ellipsoid(.010, .010, .010, 6, 4), M0, STEEL, tr(*p), w=upper)
