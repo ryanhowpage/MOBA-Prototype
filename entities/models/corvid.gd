@@ -86,24 +86,54 @@ func _build() -> void:
 	_scout = pivot(Vector3(0.202, 0.706, 0.0), torso)
 
 
+# Swap only on a confirmed attack, so a cancelled draw keeps its blade.
+var _next_left := true
+
+
+func on_attack() -> void:
+	super.on_attack()
+	_next_left = not _next_left
+
+
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation = Vector3(-windup_blend * 1.2 - attack_kick * 0.5 + step * 0.4, 0, -0.1)
 	var blade_len := 1.0 + windup_blend * 0.6 + attack_kick * 0.4
 	if time > 0.0 and not dying:
-		# Draw the blade out to the side, then cut across as the shoulder leads.
-		var hit := ease01(attack_kick * 1.65)
-		var draw := windup_blend * (1.0 - ease01(attack_kick * 3.0))
-		var follow := sin(PI * attack_kick)
 		arm_r.rotation.x = step * 0.4
-		_arm(arm_r, Vector3(-1.89, 0, -1.08), draw)
-		_arm(arm_l, Vector3(-1.02, 0, 0.18), draw)
-		_arm(arm_r, Vector3(-1.77 + 0.44 * follow, 0, 0.24 + 0.61 * follow), hit)
-		_arm(arm_l, Vector3(0.84, 0, 0.73), hit)
-		torso.rotation.y += 0.54 * hit - 0.48 * draw
-		torso.rotation.x += 0.28 * hit - 0.08 * draw
-		head.rotation.y -= 0.4 * hit - 0.32 * draw
-		hips.position.z += 0.11 * hit - 0.05 * draw
+		var incoming := arm_l if _next_left else arm_r
+		var outgoing := arm_r if _next_left else arm_l
+		var side := 1.0 if _next_left else -1.0
+		var attack_weight := 1.0 - cast_env()
+		var stance := 1.0 - move_blend
+		var draw := attack_weight * windup_blend * (1.0 - ease01(attack_kick / 0.29))
+		var hit := attack_weight * ease01(attack_kick / 0.55)
+		var cut := ease01((0.88 - attack_kick) / 0.55)
+		var plant := hit * (0.58 + 0.42 * attack_kick) * stance
+		var front := leg_r if side > 0.0 else leg_l
+		var rear := leg_l if side > 0.0 else leg_r
+		# The winding arm becomes the cutting arm on release. Let the
+		# shoulder lead, then carry the edge across the far cheek.
+		var turn := side * (0.52 * draw + (0.65 + 0.26 * cut) * hit)
+		hips.position.z += 0.4 * plant
+		hips.position.y -= 0.045 * plant
+		rear.rotation.x += asin(0.4 * plant / hip_height)
+		front.rotation.x -= 0.055 * plant
+		front.position.y += 0.08 * sin(PI * plant)
+		hips.rotation.y += 0.16 * turn
+		torso.rotation.y = lerpf(torso.rotation.y, 0.0, hit) + turn
+		torso.rotation.x = lerpf(torso.rotation.x, 0.78, hit * stance) - 0.11 * draw * stance
+		head.rotation.y -= turn * 0.74
+		head.rotation.x -= 0.49 * hit * stance
+		_arm(incoming, Vector3(-1.87, side * 0.2, side * 1.31), draw)
+		_arm(outgoing, Vector3(-0.78, 0.0, side * 0.12), draw)
+		_arm(incoming, Vector3(0.96, 0.0, side * 0.53), hit)
+		# The common attack twist is right-handed. Cancel its bias so
+		# left and right cuts reach the same line through the target.
+		if motion != null:
+			torso.rotation.y -= motion.atk_twist * 0.4 * attack_kick * attack_weight
+		var sweep := side * (-0.76 + 0.62 * cut)
+		_arm(outgoing, Vector3(-2.32 + 0.26 * cut, 0.0, sweep), hit)
 		blade_len = 1.0 + 0.57 * draw + 0.77 * hit
 	var t := cast_t()
 	var w := cast_env()
@@ -208,6 +238,10 @@ func _flight(t: float, w: float, f: float) -> void:
 	var spread := 0.14 * walk + 0.32 * windup_blend + 0.59 * cut + 0.41 * f
 	var bank := 0.12 * beat - 0.28 * cut + 0.19 * alert
 	var pitch := 0.16 * walk + 0.04 * sin(time * 3.2)
+	var brace := ease01(attack_kick / 0.75) * (1.0 - cast_env())
+	pitch += 0.64 * brace
+	spread += 0.42 * brace
+	bank += (0.22 if _next_left else -0.22) * brace
 	var call := ease01(t / 0.19) * w if cast_pulse > 0.0 else 0.0
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":

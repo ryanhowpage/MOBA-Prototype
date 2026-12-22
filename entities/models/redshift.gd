@@ -174,6 +174,30 @@ func _runner() -> void:
 	_arm(arm_r, Vector3(0.04, 0.51 + 0.64 * sweep, -1.23), stab)
 	_arm(arm_l, Vector3(-1.08, 0.0, -0.32), coil)
 	_arm(arm_l, Vector3(0.94, 0, 0.43), stab)
+	if attack_kick > 0.0 or windup_blend > 0.0:
+		# Step onto the right boot. Leave the rear boot on its mark.
+		var free_step := (1.0 - move_blend) * (1.0 - ease01(cast_t() / 0.12) * cast_env())
+		var push := ease01(attack_kick / 0.65)
+		var load_step := coil * free_step
+		var drive := push * free_step
+		# Pick the lead foot up during the draw, before the hit lands.
+		hips.position.z += 0.15 * load_step
+		leg_r.rotation.x -= 0.14 * load_step
+		leg_r.position.y += 0.055 * load_step
+		leg_l.rotation.x += 0.11 * load_step
+		torso.rotation.x += 0.18 * load_step
+		hips.position.z = lerpf(hips.position.z, 0.4, drive)
+		hips.position.y -= 0.018 * drive
+		leg_l.rotation.x += asin(0.4 * drive / hip_height)
+		leg_r.position.y += 0.07 * sin(PI * push) * free_step
+		# The edge points along forearm +Z. Turn the shoulder through
+		# the cut and hold that line for the first beat of contact.
+		torso.rotation.x = lerpf(torso.rotation.x, 0.91, drive)
+		torso.rotation.y = lerpf(torso.rotation.y, 0.9, drive)
+		head.rotation.x -= 0.72 * drive
+		head.rotation.y = lerpf(head.rotation.y, -0.82, drive)
+		_arm(arm_r, Vector3(-0.35, -1.24, -0.45), drive)
+		_arm(arm_l, Vector3(0.21, 0.0, 0.54), drive)
 
 
 func _follow_through() -> void:

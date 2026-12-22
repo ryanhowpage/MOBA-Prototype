@@ -152,16 +152,32 @@ func _pose(_delta: float) -> void:
 		_fins[i].rotation.z += ((0.38 * steady + 0.11 * stride) * s + lag) * (1.0 - open)
 	# Both fists wind high. Release drives them down together, then the
 	# shoulders take the weight before the elbows draw back.
-	var hit := ease01(attack_kick / 0.82)
-	var draw := ease01(windup_blend) * (1.0 - hit)
-	var drive := sin(PI * attack_kick)
-	_arm(arm_r, Vector3(-2.35, 0.0, -0.28), draw)
-	_arm(arm_l, Vector3(-2.15, 0.0, 0.26), draw)
-	_arm(arm_r, Vector3(-1.36 + 0.45 * drive, 0.0, 0.17), hit)
-	_arm(arm_l, Vector3(-1.33 + 0.42 * drive, 0.0, -0.17), hit)
-	torso.rotation.x += 0.3 * hit - 0.18 * draw
-	torso.rotation.y -= 0.2 * draw
-	head.rotation.x += 0.12 * draw - 0.12 * hit
+	var punch := 1.0 - w
+	var planted := 1.0 - move_blend
+	var hit := punch * ease01(attack_kick / 0.96)
+	var draw := punch * ease01(windup_blend) * (1.0 - ease01(attack_kick / 0.4))
+	var drive := punch * sin(PI * attack_kick)
+	var step := punch * planted * maxf(ease01(windup_blend), ease01(attack_kick / 0.72))
+	if step > 0.0:
+		# The front boot lands before the blow. Pivot over the rear toe,
+		# bringing the hips up behind the fists without sliding that foot.
+		var heel := (0.19 * draw + 0.45 * hit) * planted
+		var advance := hip_height * sin(heel) + 0.25 * (1.0 - cos(heel))
+		hips.position.z += advance
+		leg_l.rotation.x += heel
+		leg_r.rotation.x -= asin(clampf((0.4 * step - advance) / hip_height, -1.0, 1.0))
+		_plant_feet()
+		leg_r.position.y += 0.095 * sin(PI * step) - (hips.position.y - _leg_reach(leg_r)) * step
+	# Counter the torso pitch at the shoulders. Both fists are level
+	# at release, then swing past the contact height on the way back.
+	_arm(arm_r, Vector3(-2.64, 0.0, -0.25), draw)
+	_arm(arm_l, Vector3(-2.55, 0.0, 0.25), draw)
+	var slam := -2.51 + 0.57 * drive
+	_arm(arm_r, Vector3(slam, 0.0, 0.21), hit)
+	_arm(arm_l, Vector3(slam, 0.0, -0.21), hit)
+	torso.rotation.x += 0.93 * hit - 0.18 * draw
+	torso.rotation.y -= 0.2 * draw + 0.08 * hit
+	head.rotation.x += 0.12 * draw - 0.63 * hit
 	_rigging(t, w, stride, drive)
 	if winding or jumping:
 		# Keep the launch silhouette when the actual channel outlasts R.

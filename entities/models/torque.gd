@@ -149,19 +149,13 @@ func _pose(delta: float) -> void:
 		_chain.rotation = Vector3(-0.16 * absf(lag) - 0.32 * attack_kick, 0.0, 0.24 * lag + 0.06 * piston)
 		_rag.rotation = Vector3(0.34 * run + 0.22 * lag + 0.23 * attack_kick, 0.0, -0.18 * lag)
 		_lever.rotation.x = 0.0
-	# Two fists meet above the cab. The impact takes precedence over any
-	# remaining wind-up, then the heavy jaw carries on below the fists.
+	# Rotate the spanner in the fist, keeping its centre in the sculpted palm.
 	if time > 0.0:
-		var strike := ease01(attack_kick / 0.74)
-		var draw := ease01(windup_blend) * (1.0 - strike)
-		var follow := sin(PI * clampf((1.0 - attack_kick) / 0.46, 0.0, 1.0)) * strike
-		torso.rotation.x += -0.26 * draw + 0.24 * strike + 0.09 * follow
-		torso.rotation.y += -0.22 * draw + 0.19 * strike
-		hips.position.y -= 0.042 * strike
-		_arm(arm_r, Vector3(-2.67, 0.0, 0.48), draw)
-		_arm(arm_l, Vector3(-2.58, 0.0, -0.57), draw)
-		_arm(arm_r, Vector3(-1.41 + 0.27 * follow, 0.0, 0.53), strike)
-		_arm(arm_l, Vector3(-1.34 + 0.27 * follow, 0.0, -0.55), strike)
+		_spanner.rotation = Vector3.ZERO
+		if sculpted != null:
+			sculpted.stiff.erase(arm_l)
+		if not dying and (windup_blend > 0.0 or attack_kick > 0.0):
+			_spanner_strike()
 	var glow := 1.4 + 1.8 * share + 0.6 * windup_blend
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
@@ -182,6 +176,63 @@ func _pose(delta: float) -> void:
 	_lamp_mat.emission_energy_multiplier = 1.6 + 0.4 * glow
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.08
+
+
+# Drive the load from the replicated wind-up, including its release on
+# cancellation. Reserve the last few degrees of the arc for impact.
+func _spanner_strike() -> void:
+	var load_share := ease01(windup_blend / 0.65) if winding_up or attack_kick <= 0.0 else 0.0
+	var hit := ease01(attack_kick / 0.82) * (1.0 - load_share)
+	var weight := (load_share + hit) * (1.0 - cast_env())
+	if weight <= 0.0:
+		return
+	var arc := 0.91 * ease01((windup_blend - 0.45) / 0.55)
+	var swing := lerpf(1.0, arc, load_share / (load_share + hit))
+	var follow := ease01((1.0 - attack_kick) / 0.38) * (1.0 - load_share)
+	# Split the step between both rigid legs, keeping the rear boot
+	# planted. Walking already supplies its own stance.
+	var plant := weight * (1.0 - move_blend)
+	var step_in := 0.2 * plant
+	var ankle := asin(step_in / 0.72)
+	hips.position.z += step_in
+	hips.position.y = lerpf(hips.position.y, 0.72, plant) - 0.72 * (1.0 - cos(ankle))
+	leg_l.rotation.x += ankle
+	leg_r.rotation.x -= ankle
+	leg_r.position.y += 0.09 * sin(PI * weight) * (1.0 - move_blend)
+	var chest := Basis(Vector3.RIGHT, lerpf(-0.1, 0.91, swing)) * Basis(Vector3.UP, lerpf(-0.22, -1.14, swing))
+	torso.basis = torso.basis.slerp(chest, weight)
+	# The common rig adds its own attack lean and twist after _pose.
+	var wind := windup_blend * (1.0 - attack_kick)
+	torso.rotation.x -= weight * (motion.atk_lean * (0.12 * wind + 0.14 * attack_kick) - motion.atk_recoil * 0.12 * attack_kick)
+	torso.rotation.y -= weight * motion.atk_twist * (-0.3 * wind + 0.4 * attack_kick)
+	hips.position.z += weight * motion.atk_recoil * 0.05 * attack_kick
+	var angle := lerpf(-0.62, 1.68, swing) + 0.16 * follow
+	var tool := Basis(Vector3.UP, 0.305 + 0.45 * sin(PI * swing)) * Basis(Vector3.RIGHT, angle)
+	# Solve for a point on both arms' reach spheres. The left fist
+	# closes ahead of the right one on the shaft.
+	var right := chest * arm_r.position
+	var left := chest * arm_l.position - 0.20 * tool.y
+	var span := left - right
+	var pole := Vector3(0.0, lerpf(0.84, -0.72, swing) - 0.15 * follow, 1.0)
+	var r := _spanner.position + hand_r.position
+	var l := Vector3(0.0, -0.66, 0.06)
+	var along := 0.5 + (r.length_squared() - l.length_squared()) / (2.0 * span.length_squared())
+	var height := sqrt(maxf(0.0, r.length_squared() - (span * along).length_squared()))
+	var palm := right + span * along + pole.slide(span.normalized()).normalized() * height
+	var right_arm := _reach_grip(r, chest.inverse() * (palm - right))
+	var left_arm := _reach_grip(l, chest.inverse() * (palm - left))
+	arm_r.basis = arm_r.basis.slerp(right_arm, weight)
+	arm_l.basis = arm_l.basis.slerp(left_arm, weight)
+	if sculpted != null:
+		sculpted.stiff[arm_l] = weight
+	# The sculpted shaft is canted 15 degrees in its own pivot.
+	var local := right_arm.inverse() * chest.inverse() * tool * Basis(Vector3.RIGHT, deg_to_rad(-15.0))
+	_spanner.basis = Basis.IDENTITY.slerp(local, weight)
+
+
+func _reach_grip(offset: Vector3, to: Vector3) -> Basis:
+	var lift := Basis(Vector3.RIGHT, -PI * 0.5)
+	return Basis(Quaternion((lift * offset).normalized(), to.normalized())) * lift
 
 
 ## The rigid spanner follows the shoulder throughout each move.

@@ -116,6 +116,34 @@ func _pose(delta: float) -> void:
 	torso.rotation.y += 0.29 * (kick - wind)
 	torso.rotation.x += 0.18 * kick + 0.12 * follow - 0.08 * wind
 	head.rotation.y -= 0.19 * (kick - wind)
+	if time > 0.0 and kick > 0.0 and not dying:
+		# Throw the free gauntlet from the shoulder. Compensate for the
+		# lean and twist MotionStyle adds after this pose.
+		var punch := ease01(kick / 0.87)
+		if cast_pulse > 0.0:
+			punch *= 1.0 - ease01(cast_t() / 0.12) * cast_env()
+		var pitch := 0.81
+		var yaw := 0.58
+		torso.rotation.x = lerpf(torso.rotation.x, pitch - 0.7 * (0.12 * wind + 0.14 * kick), punch)
+		torso.rotation.y = lerpf(torso.rotation.y, yaw - 0.3 * (0.4 * kick - 0.3 * wind), punch)
+		head.rotation.x -= 0.61 * punch
+		head.rotation.y -= 0.31 * punch
+		var chest := Basis.from_euler(Vector3(pitch, yaw, 0))
+		var level_fist := chest.transposed() * Basis(Vector3.RIGHT, -PI * 0.5)
+		# Keep the raised-arm Euler branch so the sculpted elbow stays straight.
+		var aim := level_fist.get_euler()
+		aim = Vector3(-PI - aim.x, wrapf(aim.y + PI, -PI, PI), wrapf(aim.z + PI, -PI, PI))
+		_arm(arm_r, aim, punch)
+		# Keep the shield tucked beside the leading shoulder and the
+		# rear boot at its original depth while the right foot advances.
+		arm_l.rotation.x -= 0.64 * punch
+		var plant := punch * (1.0 - move_blend)
+		hips.position.z += 0.4 * plant
+		leg_l.rotation.x += asin(0.4 * plant / hip_height)
+		leg_r.rotation.x -= 0.23 * plant
+		var rear := hip_height * cos(leg_l.rotation.x) + 0.25 * sin(leg_l.rotation.x)
+		var lead := hip_height * cos(leg_r.rotation.x) - 0.11 * sin(leg_r.rotation.x)
+		hips.position.y = lerpf(hips.position.y, maxf(rear, lead), plant)
 	var fan := 1.0
 	var fold := 0.0
 	var sweep := 0.0
