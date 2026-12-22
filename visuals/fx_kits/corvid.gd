@@ -98,11 +98,17 @@ func _wedge(node: Node3D, spread: float, size: float) -> void:
 	RayFx.light(node, GLOW, trails, 60.0, {"tip": 0.95, "taper": 0.8, "flow": 5.0}).power = 0.8
 
 
+## Flock Strike's dash comes after its wind-up, so nothing else asks for a trail.
+func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
+	if rec.ground == "strike_mark" and not ev.get("dash", false):
+		dash(u, rec)
+
+
 ## Flock Strike's dive: she flies at the point of the flock.
 func dash(u, rec: Dictionary) -> bool:
 	if rec.ground != "strike_mark":
 		return false
-	var f := AbilityFx.Follow.new()
+	var f := Dive.new()
 	f.target = u
 	f.offset = Vector3(0, 1.1, 0)
 	f.until_not_dashing = true
@@ -114,7 +120,35 @@ func dash(u, rec: Dictionary) -> bool:
 	_wedge(f, 0.85, 0.75)
 	RayFx.light(f, GLOW, [[Vector3(0, -0.2, 0.2), Vector3(0, 0, -3.4), 1.0, 0.0]], 60.0, {"tip": 0.95, "taper": 0.7, "flow": 5.0}).power = 0.7
 	AbilityFx.particles(f, {"tex": "smoke", "col": Color(SMOKE[0], 0.7), "add": false, "amount": 22, "life": 0.55, "speed": 0.4, "spread": 180.0, "size": 0.8, "world": true, "grow": 1.6})
+	f.look()
 	return true
+
+
+## Rides on the dive, unseen while she is. The cast comes a moment before she
+## leaves the deck, so it waits for her.
+class Dive extends AbilityFx.Follow:
+	const WIND_UP := 0.8
+	var _waited := 0.0
+	var _off := false
+
+	func _process(delta: float) -> void:
+		if not _off:
+			_waited += delta
+			_off = AbilityFx._ok(target) and target.get("dashing") == true
+			if not _off:
+				if _waited > WIND_UP or not AbilityFx._ok(target):
+					queue_free()
+				return
+			global_position = target.global_position + offset
+		super(delta)
+		if not _done:
+			look()
+
+	func look() -> void:
+		visible = _off and AbilityFx.viewer_sees(target)
+		for c in get_children():
+			if c is CPUParticles3D:
+				c.emitting = visible
 
 
 ## The flock that stays on the target (Construct "flock").

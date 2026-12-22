@@ -129,7 +129,7 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 		var in_ := Vector3(cos(a), 0, sin(a)) * r * 0.9 + Vector3(0, TOP, 0)
 		var out := Vector3(cos(a + 2.6), 0, sin(a + 2.6)) * r * 0.9 + Vector3(0, TOP, 0)
 		var low := spot + Vector3(0, 0.75, 0)
-		var at := from * 0.4 + (last - from - 0.35) * i / n
+		var at := from * 0.4 + maxf(last - from - 0.35, 0.0) * i / n
 		# Halfway along its run a drone is at `low`, over the spot it fires on.
 		runs.append([in_, low * 2.0 - (in_ + out) * 0.5, out, at, RUN])
 		var lands := at + RUN * 0.42
