@@ -2,6 +2,10 @@ class_name AttackFx
 extends RefCounted
 ## Voyager basic attacks in the Voyager's own look (presentation only).
 ##
+## Voyagers who throw their attack from a hand, a staff or a lantern have a
+## bolt, a release and a hit of their own (HandShots). The rest is for the
+## others.
+##
 ## A ranged attack flies as a small shaped bolt built from the Voyager's
 ## passive recipe (visuals/fx_catalog.gd), with a thin team halo for whose
 ## shot it is and a short trail in its particle motif. A melee attack draws
@@ -22,13 +26,15 @@ const HEAD_W := 0.42
 ## Swing arc: how long it sweeps and fades, and its spread.
 const SWING_LIFE := 0.2
 const SWING_DEG := 110.0
+## How much bigger than they are drawn the hits of HandShots land.
+const HIT_SIZE := 1.35
 static var _arc_cache := {}
 
 
 ## The recipe a Voyager's attacks are drawn from: its passive's, with a
 ## head shape picked for its shape language. Empty for anything else.
 static func look(src) -> Dictionary:
-	if src == null or not is_instance_valid(src) or not src.get("is_champion"):
+	if src == null or not is_instance_valid(src) or not (src.get("is_champion") or src is Decoy):
 		return {}
 	var id := FxCatalog.champion_id(src)
 	if id == "":
@@ -38,6 +44,7 @@ static func look(src) -> Dictionary:
 	var pool: Array = NRG_SHAPES if nrg else KIN_SHAPES
 	rec["shape"] = pool[absi(hash(id)) % pool.size()]
 	rec["nrg"] = nrg
+	rec["hand"] = HandShots.id_of(src) != ""
 	return rec
 
 
@@ -62,10 +69,17 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 	var head := Node3D.new()
 	head.name = "AttackHead"
 	shot.add_child(head)
-	AbilityFx._shape(head, rec, HEAD_W)
+	if rec.hand:
+		FxKit.of(rec.key).bolt(head, rec, src)
+	else:
+		AbilityFx._shape(head, rec, HEAD_W)
 	var tc := Game.team_color(team)
 	var hostile := AbilityFx.is_hostile(team)
-	head.add_child(AbilityFx.sprite(Color(tc, 0.55 if hostile else 0.4), HEAD_W * (1.9 if hostile else 1.5), "dot", Vector3.ZERO))
+	# Fainter behind a bolt of the Voyager's own, so its shape shows.
+	var faint := 0.6 if rec.hand else 1.0
+	var halo := AbilityFx.sprite(Color(tc, (0.55 if hostile else 0.4) * faint), HEAD_W * (1.9 if hostile else 1.5), "dot", Vector3.ZERO)
+	(halo.material_override as StandardMaterial3D).billboard_keep_scale = true  # it grows with the bolt
+	head.add_child(halo)
 	return head
 
 
@@ -73,7 +87,7 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 ## the shot has its launch position (its first frame), so the world-space
 ## trail doesn't start at the world origin.
 static func trail(shot: Node3D, rec: Dictionary) -> void:
-	if rec.is_empty() or not AbilityFx.enabled():
+	if rec.is_empty() or rec.hand or not AbilityFx.enabled():
 		return
 	var f := AbilityFx.Follow.new()
 	f.target = shot
@@ -85,13 +99,36 @@ static func trail(shot: Node3D, rec: Dictionary) -> void:
 		AbilityFx.particles(f, t)
 
 
-## A small burst in `rec`'s motif where an attack lands on `target`.
-static func hit(target, rec: Dictionary) -> void:
+## `src`'s attack just left its hand (HandShots) and flies along `way`.
+static func loosed(rec: Dictionary, src, way: Vector3) -> void:
+	if not rec.get("hand", false) or not AbilityFx.enabled():
+		return
+	var from: Variant = HandShots.tip(src)
+	if from == null:
+		return
+	var root := AbilityFx.spawn_root(from, 1.0)
+	if root == null:
+		return
+	root.name = "AttackLoosed"
+	root.basis = Basis(Vector3.UP, atan2(way.x, way.z))
+	FxKit.of(rec.key).loose(root, rec, src)
+
+
+## Where an attack by `src` lands on `target`, having flown along `way`: its
+## kit's own hit (HandShots), or a small burst in `rec`'s motif.
+static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> void:
 	if rec.is_empty() or not AbilityFx.enabled() or not AbilityFx.viewer_sees(target):
 		return
 	var at: Vector3 = target.global_position + Vector3(0, 1.0, 0)
 	var root := AbilityFx.spawn_root(at, 1.0)
 	if root == null:
+		return
+	if rec.hand and way != Vector3.ZERO:
+		# On the side it hit, not inside the body, and big enough to show round it.
+		var dir := Vector3(way.x, 0, way.z).normalized()
+		root.global_position -= dir * minf(float(target.get("radius")) * 0.6, 0.5)
+		root.basis = Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3.ONE * HIT_SIZE)
+		FxKit.of(rec.key).landed(root, rec, src)
 		return
 	for accent in [false, true]:
 		var s := AbilityFx.motif_spec(rec, "burst", 1.0, accent)

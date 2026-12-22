@@ -75,3 +75,19 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	var back := Vector3.FORWARD
 	FlameFx.light(node, PLASMA, [[Vector3.ZERO, w * 1.5, w * 3.4, 0.0, back],
 		[Vector3(w * 0.22, 0, 0), w * 0.9, w * 2.3, 0.0, back], [Vector3(-w * 0.22, 0, 0), w * 0.9, w * 2.6, 0.0, back]], 60.0)
+
+
+## Basic attack: a spit of the plasma at his chest, burning all the way.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.flame(node, FIRE, [[Vector3(0, 0, 0.16), 0.5, 1.15, Vector3.FORWARD], [Vector3(0.1, 0.02, 0.08), 0.3, 0.85, Vector3(0.12, 0.05, -1)], [Vector3(-0.1, 0.02, 0.08), 0.3, 0.95, Vector3(-0.12, 0.05, -1)]], HandShots.FLIGHT)
+	HandShots.flame(node, PLASMA, [[Vector3(0, 0, 0.18), 0.28, 0.6, Vector3.FORWARD]], HandShots.FLIGHT)
+	AbilityFx.particles(node, {"tex": "dot", "col": Color(1.8, 0.9, 0.3), "sphere": 0.1, "amount": 12, "life": 0.45, "speed": 0.6, "spread": 180.0, "gravity": Vector3(0, 1.5, 0), "size": 0.07, "world": true})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.flame(f, FIRE, [[Vector3.ZERO, 0.34, 0.5, Vector3(0.7, 0.3, 1)], [Vector3.ZERO, 0.34, 0.5, Vector3(-0.7, 0.3, 1)], [Vector3.ZERO, 0.3, 0.45, Vector3(0, 1, 0.8)]], 0.25)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	FlameFx.light(root, FIRE, FlameFx.ring(6, 0.24, 0.36, 0.7).map(func(t: Array) -> Array: return [t[0] - Vector3(0, 0.35, 0), t[1], t[2], t[3]]), 0.4)
+	HandShots.burst(root, PLASMA, 6, 0.5, 0.15, 0.26, -0.6)

@@ -6,6 +6,8 @@ extends Node
 ## It plays one Voyager against a real server and checks, on our screen, that
 ## a basic attack and every key in GunShots.ROWS light the gun, and that the
 ## shots the server sends are first drawn at the muzzle.
+## With a Voyager from HandShots.ROWS it checks instead that the bolts of basic
+## attacks are first drawn at the hand, looking the way the kit draws them.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 ## The farthest from the muzzle a shot may first be drawn (meters): the length
@@ -91,8 +93,9 @@ func _on_node(n: Node) -> void:
 	while is_instance_valid(h) and is_instance_valid(h.look) and not h.look.visible:
 		await get_tree().process_frame
 	if is_instance_valid(h) and is_instance_valid(h.look):
-		var muzzle: Variant = GunShots.muzzle(_world.player)
-		_starts.append(h.look.global_position.distance_to(muzzle))
+		var muzzle: Variant = HandShots.tip(_world.player) if HandShots.ROWS.has(_voyager) else GunShots.muzzle(_world.player)
+		if muzzle != null:
+			_starts.append(h.look.global_position.distance_to(muzzle))
 
 
 func _run() -> void:
@@ -118,6 +121,13 @@ func _run() -> void:
 		return
 	var me := _world.player
 	_check(FxCatalog.champion_id(me) == _voyager, "we play %s" % _voyager)
+	if HandShots.ROWS.has(_voyager):
+		_check(AttackFx.look(me).get("hand", false), "our bolt is drawn by our kit")
+		me.order_attack(foe.call())
+		await _until(func() -> bool: return _starts.size() >= 3, 12.0)
+		_judge("basic attacks")
+		_finish()
+		return
 	_check(GunShots.has_gun(me), "our gun has its light")
 	var row: Dictionary = GunShots.ROWS.get(_voyager, {"casts": {"Q": [], "R": []}})
 	if row.get("attack", 1) > 0:

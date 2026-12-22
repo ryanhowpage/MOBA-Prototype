@@ -372,6 +372,8 @@
 			"Systems: The post-game screen shows your own scoreboard key instead of always saying Tab.",
 			"Systems: 24 Voyagers hold their weapons with the correct hands, with fists closed around the grip.",
 			"Systems: Guns now point along the shot until it has left the barrel, and only then kick: Drydock, Goobler, Payload, Photon, Spall, Strafe, Tachyon, Truss, Vela and Vesper.",
+			"Systems: Voyagers who fire from a hand, staff or lantern now throw a bolt of their own instead of a glowing ball, with a release where it leaves them, a trail and a hit: Ansible, Astronaut, Bloom, Cadence, Capcom, Chorus, Corona, Epoch, Flashpoint, Gyre, Ion, Kessler, Kite, Lodestar, Lumen, Magnetar, Mirage, Oort, Orrery, Quasar, Roche, Solstice, Thrum, Wane and Zerus. Solstice throws suns by day and crescent moons by night, and Mirage's decoys throw the same bolt she does. Damage, speed and range are unchanged.",
+			"Systems: Vesper's Q and R, Beepis's Q and R, Photon's Laser and Spall's Q now leave the real muzzle, at the width of the barrel.",
 			"Systems: Shots now light up the inside of open guns, from the back to the muzzle, on basic attacks and damaging abilities: Beepis, Drydock, Goobler, Payload, Photon, Spall, Strafe, Tachyon, Truss, Vela and Vesper. Their shots leave the muzzle, as thick as the barrel and level with it.",
 			"Systems: The Spire has a new look: a frozen comms station above a sea of cold cloud, with wind-blown snow on the deck, icy walls, new machinery on the cover blocks, reeds in the brush and a matching minimap. The layout, walls and vision are unchanged. The Practice Range uses the new deck too.",
 			"Systems: Voyagers can no longer start Recall during Stasis, a stun, a knock-up, or a taunt.",

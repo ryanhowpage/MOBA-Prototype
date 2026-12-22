@@ -348,14 +348,19 @@ static func _solid(look: Node3D) -> AABB:
 ## come out of the muzzle: hidden while it is still in the gun, then in a
 ## straight line from the muzzle, level with the barrel. A big shot out of a
 ## Voyager's own effects leaves as thin as the barrel and grows to its size
-## once there is room behind it. Only the drawing:
+## once there is room behind it, and so does one thrown from a hand
+## (HandShots). Only the drawing:
 ## the shot itself flies and lands as always.
 static func from_muzzle(shot: Node3D, look: Node3D, shooter: Variant) -> void:
-	if look == null or not has_gun(shooter):
+	var hand := HandShots.room(shooter)
+	if look == null or not (has_gun(shooter) or hand > 0.0):
 		return
 	var h := FromMuzzle.new()
 	var solid := _solid(look)
-	if solid.size.z > 0.0:
+	if hand > 0.0:
+		h.tail = hand
+		h.slim = 0.35
+	elif solid.size.z > 0.0:
 		h.tail = maxf(-solid.position.z, 0.01)
 		for n in look.get_children():
 			if n is MeshInstance3D and n.mesh is QuadMesh and n.material_override is StandardMaterial3D:
@@ -366,6 +371,7 @@ static func from_muzzle(shot: Node3D, look: Node3D, shooter: Variant) -> void:
 	h.look = look
 	h.shooter = shooter
 	look.visible = false
+	h.hush(true)
 	shot.add_child(h)
 	shot.move_child(h, 0)  # it places the look before the look's own parts move
 
@@ -403,6 +409,7 @@ class FromMuzzle extends Node:
 				return
 			_shown = true
 			look.visible = true
+			hush(false)
 			_rest = look.position
 			_from = shot.global_position
 			if _muzzle != null:
@@ -427,11 +434,19 @@ class FromMuzzle extends Node:
 			up = lerpf(GunShots.landing(_muzzle, target).y - look.global_position.y, up, left)
 		look.global_position += Vector3(_off.x * left, up, _off.z * left)
 
+	## Holds its particles until it shows: it is not where it starts yet, and
+	## they would stay behind there.
+	func hush(on: bool) -> void:
+		for p: CPUParticles3D in look.find_children("*", "CPUParticles3D", true, false):
+			p.emitting = not on
+
 	## True while the shot is still in the gun.
 	func _inside(shot: Node3D) -> bool:
 		if _age >= MOST or not is_instance_valid(shooter):
 			return false
 		_muzzle = GunShots.muzzle(shooter)
+		if _muzzle == null:
+			_muzzle = HandShots.tip(shooter)
 		if _muzzle == null:
 			return false
 		var from: Vector3 = shooter.global_position

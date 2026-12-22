@@ -63,13 +63,6 @@ static func attack_bolt(shot: Node3D) -> Node3D:
 	hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	v.add_child(hub)
 	v.add_child(AbilityFx.sprite(Color(CYAN, 0.5), 0.3, "dot", Vector3(0, 0, 0.1)))
-	if AbilityFx.enabled():
-		var f := AbilityFx.Follow.new()
-		f.target = shot
-		f.linger = 0.3
-		if AbilityFx.spawn_into_world(f, shot.global_position):
-			AbilityFx.particles(f, {"pos": Vector3.ZERO, "col": CYAN, "amount": 14, "life": 0.22,
-				"speed": 0.05, "size": 0.12, "world": true, "tex": "dot", "add": true})
 	return v
 
 

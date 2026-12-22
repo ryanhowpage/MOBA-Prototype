@@ -197,3 +197,27 @@ static func hand() -> ArrayMesh:
 					RiseFx._face(st, f)
 		_made["hand"] = st.commit()
 	return _made["hand"]
+
+
+## Basic attack: the clock hand (visuals/epoch_fx.gd) leaves his fingers with
+## a tick, and a sweep of light runs behind it.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.streak(node, FACE, 0.9, 0.2, Vector3(0, 0, 0.05), 9.0)
+	for i in 3:
+		StrandFx.up(node, StrandFx.line(), FACE, [[Transform3D(Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3(1, 0.26 - 0.05 * i, 1)), Vector3(0.13 - 0.025 * i, 0, -0.22 - 0.2 * i)), 0.0, 0.08]], HandShots.FLIGHT, {"taper": 0.0})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, FACE, 0.28, 0.24)
+	TossFx.fling(f, cog(), DARK_BRASS, BRASS, 2, Vector3.ZERO, {"size": 0.12, "aim": f.global_basis.z, "out": 1.2, "up": 1.6, "life": 0.45, "metal": 0.6})
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	# A dial flashes up, and a cog or two is knocked loose.
+	var ticks := []
+	for i in 12:
+		var a := TAU * i / 12.0
+		var way := Basis(Vector3.RIGHT, -0.6) * Vector3(cos(a), sin(a), 0)
+		ticks.append([way * 0.34, way * (0.16 if i % 3 == 0 else 0.08), 0.09, 0.008 * i])
+	RayFx.light(root, FACE, ticks, 0.28, {"foot": 0.1, "tip": 0.2, "boil": 0.0})
+	TossFx.fling(root, cog(), DARK_BRASS, BRASS, 4, Vector3.ZERO, {"size": 0.16, "out": 2.0, "up": 2.6, "life": 0.55, "metal": 0.6})

@@ -113,6 +113,34 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 	node.add_child(SnowTail.new())
 
 
+## Basic attack: a shard of ice flung out of the gauntlet, shedding cold.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	var spin := HandShots.spinner(node, 13.0)
+	ice(spin, [[Transform3D(HandShots.FORE * Basis.from_scale(Vector3(0.27, 0.62, 0.22)), Vector3(0, 0, -0.1)), 0.0],
+		[Transform3D(HandShots.BACK * Basis.from_scale(Vector3(0.25, 0.3, 0.2)), Vector3(0, 0, -0.06)), 0.0],
+		[Transform3D(Basis(Vector3.RIGHT, 0.95) * Basis.from_scale(Vector3(0.12, 0.34, 0.12)), Vector3(0, 0.02, -0.08)), 0.0],
+		[Transform3D(Basis(Vector3.BACK, PI) * Basis(Vector3.RIGHT, 0.95) * Basis.from_scale(Vector3(0.11, 0.3, 0.11)), Vector3(0, -0.02, -0.08)), 0.0]], HandShots.FLIGHT)
+	HandShots.threads(node, COLD, 3, 0.07, 1.1, 0.15)
+	AbilityFx.particles(node, {"tex": "flake", "col": Color(SNOW, 0.9), "sphere": 0.08, "amount": 10, "life": 0.4, "speed": 0.3, "spread": 180.0, "size": 0.12, "world": true})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	snow(f, HandShots.puffs(6, 0.3, 0.9, 1.6), 0.4)
+	chips(f, 4, Vector3.ZERO, {"size": 0.16, "aim": f.global_basis.z, "out": 2.2, "up": 1.2, "life": 0.45})
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	var spikes := []
+	for i in 5:
+		var a := TAU * i / 5.0 + 0.3
+		var way := Vector3(cos(a), 0.75 * sin(a) + 0.2, 0.45).normalized()
+		spikes.append([Transform3D(Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3(0.12, 0.36 + 0.14 * RiseFx.odd(i), 0.12)), way * 0.05), 0.0])
+	ice(root, spikes, 0.4)
+	chips(root, 7, Vector3.ZERO, {"size": 0.2, "life": 0.6})
+	snow(root, HandShots.puffs(6, 0.35, 1.3, 0.8), 0.45)
+
+
+
 ## Snow left hanging along the shard's path, wherever the viewer can see: an
 ## enemy's throw out of the fog stays hidden.
 class SnowTail extends Node3D:

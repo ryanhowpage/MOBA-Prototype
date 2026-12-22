@@ -136,6 +136,22 @@ func acted(_ev: Dictionary, _u, _root: Node3D, _rec: Dictionary) -> void:
 	pass
 
 
+## A basic attack in flight, for a Voyager in HandShots.ROWS: what `u` throws
+## and the trail it drags, under `node`, flying toward +Z.
+func bolt(_node: Node3D, _rec: Dictionary, _u) -> void:
+	pass
+
+
+## That attack leaving the hand: `f` is where it leaves, facing +Z along the shot.
+func loose(_f: Node3D, _rec: Dictionary, _u) -> void:
+	pass
+
+
+## That attack landing: `root` is on the target's chest, +Z the way it flew.
+func landed(_root: Node3D, _rec: Dictionary, _u) -> void:
+	pass
+
+
 ## A cone's strike (abilities/cone_effect.gd): `root` faces +Z down its
 ## middle. True when this is the whole picture: only the edges that show the
 ## real reach are drawn with it, not the plain sparks.
