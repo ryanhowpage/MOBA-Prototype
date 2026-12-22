@@ -488,6 +488,9 @@ func _knee(i: int, leg: Transform3D) -> Array:
 	var tip := 0.0
 	if not model.dying:
 		var floor_y := foot_rest_y[i]
+		# The ankle sits above the sole. As a planted boot rolls, that
+		# offset rotates with the leg instead of staying vertical.
+		floor_y *= lerpf(1.0, leg.basis.y.y, minf(1.0, model.stride_scale))
 		var sink := floor_y - (leg * _bend_local(i, knee) * foot_at[i]).y
 		if sink > SINK_FREE:
 			var target := floor_y - SINK_FREE - SINK_GIVE * tanh((sink - SINK_FREE) / SINK_GIVE)
@@ -501,6 +504,8 @@ func _knee(i: int, leg: Transform3D) -> Array:
 				else:
 					hi = mid
 			tip = (lo + hi) * 0.5
+			# On a rolling boot a tiny sink must not call for a full fold.
+			tip *= lerpf(1.0, smoothstep(SINK_FREE, 0.09, sink), minf(1.0, model.stride_scale))
 	# Ease toward the fold at TIP_RATE as model time runs; a re-sync in the
 	# same frame (or a jump in time) takes it at once.
 	if _tip.size() != drivers.size():
