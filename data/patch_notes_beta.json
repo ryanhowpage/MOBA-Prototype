@@ -1,13 +1,17 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"A Death Recap; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
+		{"date":"2026-12-22","title":"A Death Recap; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[
 			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
+			"New: Match History, in the Collection and your Profile. It lists your last 50 online matches; click one for everyone's scoreboard, builds, damage and other stats. Watch Replay plays a match while the server still has its recording and your game is on the same version. Matches you already played signed in are there too.",
 			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
 			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",
 			"Play > Online is now called Custom Match and works as before. If the unranked queue needs the server while people are still in the lobby, they get two minutes to start.",
 			"Friends: Signed in with Discord, you now have a friends list: the Friends button on the main menu. Add players by name or from your recent matches, see who is online and what they are playing, and remove or block anyone. Appear Offline hides you.",
 			"Friends: Invite Friends in a lobby sends a pop-up with a Join button that takes your friend straight there. You can also join a friend's open lobby from the list. Nothing pops up during an online match.",
+			"New: Report a player. In an online match, click the flag beside a signed-in player's name on the scoreboard (hold Tab) or on the post-game screen, or use the … menu in Friends. Pick what happened, add a note if you like, and block them in the same step. A person reads every report, and the player isn't told who sent it.",
+			"Reports: So that reports can be checked, the chat you type in an online match is kept for 14 days. If someone in that match was reported, it stays until 30 days after the report was dealt with.",
+			"Scoreboard: The scoreboard and the post-game screen now show who plays each Voyager in online matches, including players who left.",
 			"Friends: Find Discord Friends adds your Discord friends who have a Relay account. It asks for your permission on Discord once, and you can turn it off at any time.",
 			"Accounts: The Creator's account always counts as a DEV Tester, so the badge and the DEV queue no longer depend on the Discord role.",
 			"Replays: You can now jump around a replay. Drag the bar at the bottom to any moment, or press J and L to go ten seconds back or ahead. Gold stars mark the Top Plays: click one to watch it.",
@@ -26,6 +30,7 @@
 			"Accounts: The new Profile screen (your name at the top right of the main menu, or Collection > Profile) shows your level, Keys, badges, missions and season. To try unlocks the way a new player sees them, switch on Play As A New Player there.",
 			"Voyager Select: A Voyager you haven't opened shows as Locked. You can open it with a Key right there, and you can still ban it. Everything stays open offline, against bots, in the Practice Range and on The Spire.",
 			"Accounts: The game and its servers no longer freeze for a moment when the account service is slow to answer.",
+			"Settings: Colorblind And Team Colors, under Settings > Gameplay, has three new color sets: Red-Green Colorblind, Blue-Yellow Colorblind and High Contrast. They change health bars, the minimap, towers, lane lights and the scoreboard on your own screen, team names follow the colors, and your pick is saved with your account.",
 			"Settings: Signed in with Discord, your key bindings, sound, cursor, gameplay, camera and casting settings, item builds, Reactor pages, draft plans and tier lists are now saved to your account and follow you to another computer. Window and graphics settings stay on each computer. Turn it off in Settings > Gameplay > Save Settings To My Account.",
 			"Accretor: Collecting debris no longer makes Accretor look like he has a charged attack.",
 			"Ballast: Ballast's armor plates now stay up for the full shield duration, including the extra second from Reinforced Hold.",

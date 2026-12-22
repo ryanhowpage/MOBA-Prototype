@@ -95,8 +95,11 @@ say which shared files you touched and why.
 - New classes get `class_name` and a `##` doc comment explaining what they do.
 - Use `Game.flat_dist` for distances on the ground plane; the lane runs along X.
 - Per-frame simulation runs in `_process` (via `Unit._simulate`), not `_physics_process`.
-- Colors: blue team `Color(0.3, 0.55, 1.0)`, red team `Color(1.0, 0.32, 0.28)`,
-  green team (3v3v3) `Color(0.45, 0.9, 0.5)`. Use `Game.team_color(t)`.
+- Colors: teams are blue, red and green (3v3v3) in the Classic set, and players can
+  pick a colorblind-friendly set (`core/team_colors.gd`). Always read
+  `Game.team_color(t)`, `Game.neutral_color()` and `Game.team_name(t)` or
+  `Game.side_name(t)`; never write a team's color or color name in code. Anything
+  cached by team needs the color in its key.
 - Teams: `Game.TEAMS` is every team (blue 0, red 1, green 2; neutral is 3).
   Loop over `Game.teams()` (the teams in play) instead of `[TEAM_BLUE, TEAM_RED]`,
   size per-team arrays for three teams, and credit kills with

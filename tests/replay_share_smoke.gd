@@ -52,6 +52,19 @@ func _run() -> void:
 
 	for f in DirAccess.get_files_at(_into) if DirAccess.dir_exists_absolute(_into) else []:
 		DirAccess.remove_absolute(_into + "/" + f)
+	var names := await ReplayFetch.names(self, "127.0.0.1", _port)
+	_check(rows is Array and names.size() == rows.size() and ReplayShare.valid_name(names[0]), "Match History sees the shared replays (%d)" % names.size())
+	var one := await _fetch(names[0])
+	_check(one == [1, ""] and FileAccess.file_exists(_into + "/" + names[0]), "one replay downloads by its name (%s)" % [one])
+	var gone := await _fetch("replay_gone.rrep")
+	_check(gone[0] == 0 and gone[1] != "" and not FileAccess.file_exists(_into + "/replay_gone.rrep"), "a replay that is gone says so (%s)" % [gone])
+	DirAccess.remove_absolute(_into + "/" + names[0])
+	var closed := ReplayFetch.new()
+	add_child(closed)
+	closed.start_one("127.0.0.1", _port, names[0], _into)
+	FileAccess.open(_into + "/" + names[0] + ".part", FileAccess.WRITE).store_string("half")
+	closed.free()
+	_check(DirAccess.get_files_at(_into).is_empty(), "closing mid-download leaves no half file")
 	var got := await _fetch()
 	_check(got[1] == "" and got[0] == (rows.size() if rows is Array else -1),
 		"ReplayFetch downloads every replay (%d, %s)" % [got[0], got[1]])
@@ -92,14 +105,17 @@ func _check_dlogs() -> void:
 		_check(r[0] == 404, "%s is refused (%d)" % [path, r[0]])
 
 
-func _fetch() -> Array:
+func _fetch(only := "") -> Array:
 	var f := ReplayFetch.new()
 	add_child(f)
 	var out := [-1, "no answer"]
 	f.finished.connect(func(n: int, e: String) -> void:
 		out[0] = n
 		out[1] = e)
-	f.start("127.0.0.1", _port, _into)
+	if only != "":
+		f.start_one("127.0.0.1", _port, only, _into)
+	else:
+		f.start("127.0.0.1", _port, _into)
 	while out[1] == "no answer":
 		await get_tree().process_frame
 	return out

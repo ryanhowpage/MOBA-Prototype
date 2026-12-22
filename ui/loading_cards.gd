@@ -164,7 +164,7 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 		var team_name := Game.team_name(team)
 		# Offline lineups always carry a row for Green, empty in a two-team match.
 		if team < 2 or not rows[team].is_empty():
-			names.append(team_name + " Team" if team_name == Game.TEAM_NAMES[team] else team_name)
+			names.append(team_name + " Team" if team_name == Game.side_name(team) else team_name)
 		var group := []
 		for index in rows[team].size():
 			var d: ChampionData = rows[team][index]

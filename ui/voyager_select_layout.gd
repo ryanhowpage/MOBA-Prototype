@@ -54,7 +54,9 @@ static func class_color(d: ChampionData) -> Color:
 
 
 static func team_color(team: int) -> Color:
-	return TEAM_COLORS[team] if team >= 0 and team < TEAM_COLORS.size() else TITLE
+	if team < 0 or team >= TEAM_COLORS.size():
+		return TITLE
+	return TEAM_COLORS[team] if TeamColors.current == TeamColors.CLASSIC else Game.team_color(team)
 
 
 ## A team's panel: 1 px border in the team color, 8 px corners, a faint team tint.
