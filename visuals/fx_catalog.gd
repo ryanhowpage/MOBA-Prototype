@@ -348,7 +348,7 @@ const RECIPES := {
 
 	"breach:Q": ["FFA62A", "FFD1B0", "blast", "charge_ring", "kit", ""],
 	"breach:W": ["FFC055", "FFFFFF", "blast", "ripple", "kit", ""],
-	"breach:E": ["EFE3D2", "FFB444", "blast", "plating", "kit", ""],
+	"breach:E": ["EFE3D2", "FFB444", "blast", "hull_plating", "kit", ""],
 	"breach:R": ["FF2086", "FFCA60", "blast", "torn_hull", "kit", ""],
 	"passive:breach": ["FFC870", "FFFFFF", "blast", "run_up", "kit", ""],
 
@@ -407,7 +407,7 @@ const RECIPES := {
 	"regolith:W": ["A08970", "FFE273", "debris", "charge_pit", "kit", ""],
 	"regolith:E": ["B8A894", "EAFF8C", "debris", "ore_plate", "kit", ""],
 	"regolith:R": ["F4DCC4", "FFEC90", "debris", "bore_hole", "kit", ""],
-	"passive:regolith": ["E0BF9D", "FFFFFF", "debris", "ore_vein", "kit", ""],
+	"passive:regolith": ["E0BF9D", "FFFFFF", "debris", "ore_seam", "kit", ""],
 
 	"ion:Q": ["8D6AFF", "FFFFFF", "arcs", "", "burst", "bolt"],
 	"ion:W": ["7D4AFF", "B0D5FF", "arcs", "cracks", "sigil", ""],
