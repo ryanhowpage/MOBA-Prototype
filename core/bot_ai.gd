@@ -3914,6 +3914,7 @@ const WARD_OVERLAP := 7.0
 ## When Salvage drones spawn within this many seconds (or are up), a bot
 ## near their pit wards it first.
 const OBJECTIVE_WARD_LEAD := 60.0
+const OBJECTIVE_ODDS_RADIUS := 14.0
 
 
 ## Drops a ward where it adds sight: the Salvage pit when drones are about
@@ -5348,7 +5349,7 @@ func _end_edge_hold() -> void:
 		_edge_since = INF
 
 
-func _edge_timeout(plan: BotTeamPlan) -> bool:
+func _edge_timeout(plan: BotTeamPlan, foe_at: Vector3) -> bool:
 	if not tune.objective_stall_release:
 		return false
 	if _edge_call != plan.call_id:
@@ -5357,8 +5358,13 @@ func _edge_timeout(plan: BotTeamPlan) -> bool:
 		_edge_since = INF
 	_end_edge_hold()
 	_edge_since = Game.match_time
-	if _edge_held < tune.edge_hold_seconds or plan.members_near(20.0) < plan.alive_members():
+	if _edge_held < tune.edge_hold_seconds:
 		return false
+	# Wait until the odds above include every living teammate. They always
+	# count the caller, even when it stands outside the foe's radius.
+	for ally in plan.squad:
+		if is_instance_valid(ally) and ally != champ and ally.alive and Game.flat_dist(ally.global_position, foe_at) > OBJECTIVE_ODDS_RADIUS:
+			return false
 	_edge_since = INF
 	_edge_held = 0.0
 	plan.give_up()
@@ -5417,7 +5423,7 @@ func _try_objective(hp_ratio: float) -> bool:
 	# The enemy team is there: fight for it, or call the team off.
 	var foe = _objective_foe(p)
 	if foe != null:
-		var odds: float = _odds_at(foe.global_position, 14.0, foe.team) * temperament
+		var odds: float = _odds_at(foe.global_position, OBJECTIVE_ODDS_RADIUS, foe.team) * temperament
 		if odds < tune.give_up_odds and d < 20.0:
 			plan.give_up()
 			_retreat()
@@ -5426,7 +5432,7 @@ func _try_objective(hp_ratio: float) -> bool:
 			_fight(foe, hp_ratio)
 			return true
 		# Not good enough yet: hold back at the edge until help arrives.
-		if _edge_timeout(plan):
+		if _edge_timeout(plan, foe.global_position):
 			_retreat()
 			return true
 		champ.order_move(_rally_point(p, 11.0))

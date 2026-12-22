@@ -115,12 +115,31 @@ func _run() -> void:
 	Game.match_time += 8.0
 	bot._try_objective(1.0)
 	check(plan._give_ups == 0, "Wait while a member is still coming")
+	# Inside the old 20 m pit radius, but not yet in the foe's odds.
+	mate.global_position = pit + Vector3.LEFT * 19.0
+	bot._try_objective(1.0)
+	check(plan._give_ups == 0, "Do not give up as the last ally enters the pit approach")
+	mate.global_position = pit + Vector3.LEFT * 13.0
+	bot._try_objective(1.0)
+	check(plan._give_ups == 0, "Measure arrival from the foe, not the pit center")
 	mate.global_position = pit
 	bot.temperament = 0.65 / bot._odds_at(foe.global_position, 14.0, foe.team)
 	bot._try_objective(1.0)
 	check(plan._give_ups == 1 and plan.backoff_until > Game.match_time, "After eight seconds at the edge give up with everyone here")
+	# A second holder's old timer must not immediately trigger a stall.
+	var retry := BotTeamPlan.new()
+	retry.team = c.team
+	retry.objective = "drones"
+	retry.pos = pit
+	retry.squad = [c, mate]
+	var holder: BotAI = bots[0]
+	holder._edge_call = retry.call_id
+	holder._edge_held = tune.edge_hold_seconds
+	retry.give_up()
+	Game.match_time = retry.backoff_until + 0.1
+	check(not holder._edge_timeout(retry, foe.global_position) and retry._give_ups == 1, "A teammate cannot immediately spend the same hold again")
 	plan._reset_call()
-	check(not bot._edge_timeout(plan), "A new call has a fresh edge timer")
+	check(not bot._edge_timeout(plan, foe.global_position), "A new call has a fresh edge timer")
 	foe.global_position = foe.spawn_point
 	plan.enemies_there = 0
 	plan.backoff_until = -INF
@@ -169,6 +188,6 @@ func _run() -> void:
 	tune.lane_cover = false
 	check(not plan._cover_allowed(tune), "Lane coverage can be disabled")
 	tune.objective_stall_release = false
-	check(not bot._edge_timeout(plan), "Disabling stall release disables edge timeouts")
+	check(not bot._edge_timeout(plan, foe.global_position), "Disabling stall release disables edge timeouts")
 	print("\n%s: %d failure(s)" % ["FAILED" if failures else "ALL PASSED", failures])
 	get_tree().quit(1 if failures else 0)

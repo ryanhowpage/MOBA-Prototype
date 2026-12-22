@@ -811,6 +811,8 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 ## Its side lost the fight at the objective: everyone stays away a while.
 func give_up() -> void:
 	var tune := BotTuning.for_team(team)
+	# Invalidate every holder's edge timer without erasing the stall count.
+	call_id += 1
 	backoff_until = Game.match_time + tune.give_up_seconds
 	if tune.objective_stall_release and objective in ["drones", "gate"]:
 		_give_ups += 1
