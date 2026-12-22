@@ -3177,7 +3177,8 @@ func _status_buff_state(team: int) -> Dictionary:
 
 
 ## Stacking marks on every unit `team` can see (visuals/mark_fx.gd): unit ->
-## [[kind, count, full count, seconds left, who put it there], ...]. The last
+## [[kind, count, full count, match time it ends at or -1, who put it there],
+## ...]. The last
 ## is 0 when `team` can't see them, so a mark never says who is in the fog.
 func _mark_state(team: int) -> Dictionary:
 	if _marks_by_team.has(team):
@@ -3191,7 +3192,9 @@ func _mark_state(team: int) -> Dictionary:
 			continue
 		for r in rows:
 			var src = r[4]
-			r[3] = snappedf(r[3], 0.1)
+			# When it ends, not how long is left, so the row stays the same (and
+			# isn't sent again) until something happens to the mark.
+			r[3] = -1.0 if r[3] >= MarkFx.LASTS else snappedf(Game.match_time + r[3], 0.1)
 			r[4] = _id_of(src) if src != null and is_instance_valid(src) and (team < 0 or Game.can_see(team, src)) else 0
 		out[_id_of(u)] = rows
 	_marks_by_team[team] = out

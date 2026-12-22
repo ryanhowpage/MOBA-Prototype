@@ -1913,7 +1913,7 @@ func _apply_marks(states: Dictionary) -> void:
 		var rows := []
 		for r in states[id]:
 			rows.append([r[0], r[1], r[2], r[3], _units.get(r[4])])
-		u.set_meta(MarkFx.META, [rows, Game.match_time])
+		u.set_meta(MarkFx.META, rows)
 		_marked[id] = true
 
 

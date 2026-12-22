@@ -139,7 +139,7 @@ func _roll(ids: Array, all: Array) -> void:
 				var full := int(id.get_slice(":", 2))
 				var n := clampi(int((now - 0.2) / 0.7) + 1, 0, full) if now > 0.2 else 0
 				var left := 0.2 + 0.7 * full + 2.6 - now
-				u.set_meta(MarkFx.META, [[[id.get_slice(":", 0), n, full, left, null]] if n > 0 and left > 0.0 else [], Game.match_time])
+				u.set_meta(MarkFx.META, [[id.get_slice(":", 0), n, full, Game.match_time + left, null]] if n > 0 and left > 0.0 else [])
 			else:
 				var on := fposmod(now - 0.4, 2.6) < 1.9 and now > 0.4
 				if on != u.get_meta("stage_on", false):
@@ -153,10 +153,20 @@ func _roll(ids: Array, all: Array) -> void:
 ## Puts one status on a puppet the way the server's messages do.
 class StatusStage:
 	static func put(u, id: String, far := 1.0e6) -> void:
+		# Several at once, for example stun+bite:2:3.
+		if id.contains("+"):
+			var rows := []
+			for part in id.split("+"):
+				put(u, part, far)
+				if part.contains(":"):
+					rows.append_array(u.get_meta(MarkFx.META))
+			if not rows.is_empty():
+				u.set_meta(MarkFx.META, rows)
+			return
 		# A mark: kind:count:full count:seconds left, for example bite:2:3:8.
 		if id.contains(":"):
 			var part := id.split(":")
-			u.set_meta(MarkFx.META, [[[part[0], int(part[1]), int(part[2]), float(part[3]) if part.size() > 3 else far, null]], Game.match_time])
+			u.set_meta(MarkFx.META, [[part[0], int(part[1]), int(part[2]), Game.match_time + float(part[3]) if part.size() > 3 else -1.0, null]])
 			return
 		match id:
 			"stun": u.stun_time = far

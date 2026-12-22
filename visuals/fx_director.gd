@@ -616,7 +616,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if is_instance_valid(ru) and ru.get("puppet") == true:
 				ru.root_until = 0.0
 		"signal_marked":
-			AbilityFx.signal_mark(ev)
+			# The mark itself hangs beside the body while it lasts (MarkFx).
+			pass
 		"knocked_up":
 			var ku = ev.get("unit")
 			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:

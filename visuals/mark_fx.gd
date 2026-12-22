@@ -15,15 +15,59 @@ extends Node3D
 ## team ring and well below the health bar, each kind in its own ring, so two
 ## never cover each other. The near side is lower, so the body stays clear.
 
-## kind -> {src: the Voyager it belongs to ("" for a shared one), ring: true
-## if it stands in the rings around the feet, low, high, hot: paint and glow}.
+## kind -> how it looks. src: the Voyager it belongs to ("" for a shared one).
+## ring: it stands in the rings around the feet; low, high, hot: paint and glow.
+## own: a Voyager's own stacks, `own` being the MarkMesh piece, which circle
+## the waist in the colors of the effect recipe `fx`.
+## sign: a MarkMesh picture beside the body instead (SignRack), side 1 for what
+## the unit suffers and -1 for what helps it, in `hot` or the color of `fx`.
+## brief: too short to warn that it is ending.
 const KINDS := {
 	"bite": {"src": "sharkbite", "ring": true, "low": Color("8C9A98"), "high": Color("FFF8E6"), "hot": Color("FF2E96")},
 	"night": {"src": "sable", "ring": true, "low": Color("2A2150"), "high": Color("6B55C8"), "hot": Color("B79CFF")},
 	"flock": {"src": "corvid", "ring": false, "low": Color("0E1016"), "high": Color("3A3F52"), "hot": Color("FF4AA8")},
 	"shred": {"src": "", "ring": true, "low": Color("3E434F"), "high": Color("9AA3B5"), "hot": Color("FFD02E")},
+	# Items on an enemy: Hullbreaker Lance, Fracture Emitter, Hairtrigger Carbine.
+	"split": {"src": "", "ring": true, "low": Color("4A3F3A"), "high": Color("B59A86"), "hot": Color("FF9A2E")},
+	"fault": {"src": "", "ring": true, "low": Color("3A2468"), "high": Color("9C7BEA"), "hot": Color("D9B8FF")},
+	"overlay": {"src": "", "ring": true, "low": Color("4A4636"), "high": Color("E8DDB0"), "hot": Color("FFE45C")},
+	# Signs of what the unit suffers.
+	"dead_air": {"src": "hush", "sign": "nosignal", "side": 1, "fx": "hush:W_mark", "brief": true},
+	"breakout": {"src": "stowaway", "sign": "burst", "side": 1, "fx": "stowaway:R"},
+	"censer": {"src": "", "sign": "spark4", "side": 1, "hot": Color("FFD98A")},
+	"less_k_res": {"src": "", "sign": "noward", "side": 1, "hot": Color("FFB257"), "brief": true},
+	"less_e_res": {"src": "", "sign": "noward", "side": 1, "hot": Color("C38CFF"), "brief": true},
+	"slow_hands": {"src": "", "sign": "slowblade", "side": 1, "hot": Color("7FE0FF")},
+	# Signs of what helps it.
+	"bond": {"src": "", "sign": "link", "side": -1, "hot": Color("FFC75A"), "brief": true},
+	"high_orbit": {"src": "drogue", "sign": "chute", "side": -1, "fx": "passive:drogue"},
+	# The next hit does more: an item, Astronaut's glove, Harmonic Conduit.
+	"primed": {"src": "", "own": "spike", "hot": Color("FFE08A")},
+	"glove": {"src": "astronaut", "own": "spike", "fx": "passive:astronaut"},
+	"conduit": {"src": "", "own": "bolt", "hot": Color("8CFFE6")},
+	# Stacks a Voyager builds on itself.
+	"coil": {"src": "coil", "own": "bolt", "fx": "passive:coil"},
+	"magnetar": {"src": "magnetar", "own": "orb", "fx": "passive:magnetar"},
+	"ballast": {"src": "ballast", "own": "ingot", "fx": "passive:ballast"},
+	"rime": {"src": "rime", "own": "spike", "fx": "passive:rime"},
+	"rivet": {"src": "rivet", "own": "stud", "fx": "passive:rivet"},
+	"vesper": {"src": "vesper", "own": "bullet", "fx": "passive:vesper"},
+	"tachyon": {"src": "tachyon", "own": "gear", "fx": "passive:tachyon"},
+	"truss": {"src": "truss", "own": "ingot", "fx": "passive:truss"},
+	"strafe": {"src": "strafe", "own": "bullet", "fx": "passive:strafe"},
+	"samples": {"src": "astronaut", "own": "orb", "fx": "passive:astronaut"},
+	"spin_up": {"src": "", "own": "bullet", "hot": Color("FFC24A")},
+	"marples": {"src": "", "own": "ward", "hot": Color("C9B6FF")},
+	"ravenous": {"src": "", "own": "tooth", "hot": Color("FF6FA8")},
 }
-## Puppets: [rows, the match time they came in].
+## Flat pieces among the `own` ones, which turn to the camera.
+const FLAT := ["bolt", "gear", "ward"]
+## A row's seconds left when nothing makes it end.
+const LASTS := 99.0
+## A counter that lasts all match (Strafe's Tally) shows this long after an attack.
+const TALLY_SHOWN := 4.0
+const TALLY_PIECES := 6
+## Puppets: the server's rows, with the match time each ends at (-1: it lasts).
 const META := "mark_rows"
 ## A mark with less than this left starts to stutter.
 const WARN := 1.5
@@ -67,6 +111,8 @@ static func pieces(mesh: String, at: Array, low: Color, high: Color, hot: Color,
 ## left, who put it there] per mark.
 static func rows(u) -> Array:
 	var out := []
+	if u.is_structure or u.is_ward:
+		return out
 	if u.marks_time > 0.0 and u.has_meta(StackMarks.META):
 		var all: Dictionary = u.get_meta(StackMarks.META)
 		for id in all:
@@ -80,11 +126,126 @@ static func rows(u) -> Array:
 		out.append(["flock", u.flock_stacks, _full(u.flock_by, 3), u.flock_time, u.flock_by])
 	if u.shred_time > 0.0 and u.shred_stacks > 0:
 		out.append(["shred", u.shred_stacks, u.shred_max, u.shred_time, null])
+	for id in u.signal_marks:
+		if u.signal_marks[id] > Game.match_time:
+			out.append(["dead_air", 1, 1, u.signal_marks[id] - Game.match_time, instance_from_id(id)])
+			break
+	if u.has_meta("target_overlay"):
+		var marks: Dictionary = u.get_meta("target_overlay")
+		for id in marks:
+			if marks[id].end_time > Game.match_time:
+				out.append(["overlay", 1, 1, marks[id].end_time - Game.match_time, instance_from_id(id)])
+				break
+	if u is Champion:
+		_item_rows(u, out)
+		_own_rows(u, out)
 	return out
 
 
+## What items and enemy Voyagers left on Voyager `u`.
+static func _item_rows(u: Champion, out: Array) -> void:
+	var now := Game.match_time
+	if u.censer_until > now:
+		out.append(["censer", 1, 1, u.censer_until - now, u.censer_by])
+	if u.conduit_until > now:
+		out.append(["conduit", 3, 3, u.conduit_until - now, null])
+	var less := {}
+	for key in u.timed_stats:
+		var e: Dictionary = u.timed_stats[key]
+		var left: float = e.until - now
+		if left <= 0.0:
+			continue
+		if key == "item_bond":
+			out.append(["bond", 1, 1, left, null])
+		for pair in [["armor", "less_k_res"], ["energy_resist", "less_e_res"], ["attack_speed_pct", "slow_hands"]]:
+			if float(e.stats.get(pair[0], 0.0)) < 0.0 and key != ItemPassivesA.SPLIT:
+				less[pair[1]] = maxf(left, less.get(pair[1], 0.0))
+	for kind in less:
+		out.append([kind, 1, 1, less[kind], null])
+	for c in Game.units:
+		if not (is_instance_valid(c) and c is Champion) or c.team == u.team:
+			continue
+		if c.stow_mark_target == u and c.stow_mark_until > now:
+			out.append(["breakout", 1, 1, c.stow_mark_until - now, c])
+		if c.inventory == null:
+			continue
+		var split: ItemData = c.inventory.find_effect("split_plating")
+		if split != null and u.timed_stats.has(ItemPassivesA.SPLIT) and not out.any(func(r: Array) -> bool: return r[0] == "split"):
+			var e: Dictionary = u.timed_stats[ItemPassivesA.SPLIT]
+			var n := roundi(-float(e.stats.armor) / maxf(split.param("armor", 1.0), 0.01))
+			if e.until > now and n > 0:
+				out.append(["split", n, int(split.param("max_stacks", 3.0)), e.until - now, c])
+		var hits: Array = c.inventory.passives_b.fault_hits(u.get_instance_id())
+		var fault: ItemData = c.inventory.find_effect("fault_line") if not hits.is_empty() else null
+		if fault != null:
+			var window: float = fault.param("window", 0.0)
+			var held := hits.filter(func(t: float) -> bool: return now - t < window)
+			if not held.is_empty():
+				out.append(["fault", held.size(), int(fault.param("hits", 3.0)) - 1, window - now + held.back(), c])
+
+
+## The stacks Voyager `u` holds itself: its passive's and its items'.
+static func _own_rows(u: Champion, out: Array) -> void:
+	var now := Game.match_time
+	var id := FxCatalog.champion_id(u)
+	var p: PassiveData = u.data.passive if u.data != null else null
+	if p != null:
+		var full := maxi(p.count, 1)
+		var n := 0
+		var left := LASTS
+		if p.trigger in ["attack_stacks", "flux"]:
+			n = u.passive_stacks
+			left = u.passive_stack_left
+		elif p.effect == "dug_in":
+			n = u.passive_stacks
+			full = maxi(int(p.cap), 1)
+		elif p.effect == "twin_rhythm" and now - u.last_attack_at < TALLY_SHOWN:
+			full = TALLY_PIECES
+			n = mini(floori(float(u.strafe_tally) * full / maxi(p.tally_unlock, 1)), full)
+		elif p.trigger == "attack_count" and full > 1 and p.effect != "designator":
+			# Full when the next attack is the one that counts.
+			full -= 1
+			n = mini(u.attack_counter, full)
+			if u.passive_cooldown_left > 0.0:
+				n = mini(n, full - 1)
+		elif p.trigger == "charged_attack" and u.passive_cooldown_left <= 0.0:
+			out.append(["glove", 3, 3, LASTS, u])
+		elif id == "drogue" and DrogueKit.orbit_ready(u):
+			out.append(["high_orbit", 1, 1, LASTS, u])
+		if n > 0 and KINDS.has(id):
+			out.append([id, mini(n, full), full, left, u])
+		if u.sample_rush_stacks > 0 and u.sample_rush_left > 0.0:
+			out.append(["samples", u.sample_rush_stacks, maxi(p.sample_rush_max_stacks, 1), u.sample_rush_left, u])
+	var inv: Inventory = u.inventory
+	if inv == null:
+		return
+	for it: ItemData in inv.slots:
+		if it == null:
+			continue
+		match it.effect:
+			"spin_up":
+				if inv._spin_until > now and inv._spin_stacks > 0:
+					out.append(["spin_up", inv._spin_stacks, int(it.param("max_stacks", 6.0)), inv._spin_until - now, u])
+			"stacking_resist":
+				var held: Dictionary = u.timed_stats.get(Inventory.STACKING_RESIST_KEY, {})
+				if inv.resist_stacks > 0 and float(held.get("until", 0.0)) > now:
+					out.append(["marples", inv.resist_stacks, int(it.param("max_stacks", 5.0)), held.until - now, u])
+			"ravenous":
+				var fed: Dictionary = u.timed_stats.get("item_ravenous", {})
+				if float(fed.get("until", 0.0)) > now:
+					out.append(["ravenous", roundi(float(fed.stats.attack_damage) / maxf(it.param("attack_damage", 1.0), 0.01)),
+						int(it.param("max_stacks", 3.0)), fed.until - now, u])
+			"primer":
+				if inv._primed_until > now and inv._primer_cooldown <= 0.0:
+					out.append(["primed", 3, 3, inv._primed_until - now, u])
+			"riot_control", "reverse_polarity", "scatter_field":
+				var until: float = inv.passives_c.primed.get(it.effect, 0.0)
+				if until > now:
+					out.append(["primed", 3, 3, until - now, u])
+
+
 ## The marks to draw on `u`: the simulation's, or on a puppet the server's
-## last word with the time since taken off.
+## last word.
 static func shown(u) -> Array:
 	if u == null or not is_instance_valid(u) or not u.alive:
 		return []
@@ -92,9 +253,7 @@ static func shown(u) -> Array:
 		return rows(u)
 	if not u.has_meta(META):
 		return []
-	var got: Array = u.get_meta(META)
-	var gone: float = Game.match_time - got[1]
-	return got[0].map(func(r: Array) -> Array: return [r[0], r[1], r[2], r[3] - gone, r[4]]) \
+	return u.get_meta(META).map(func(r: Array) -> Array: return [r[0], r[1], r[2], r[3] - Game.match_time if r[3] >= 0.0 else LASTS, r[4]]) \
 		.filter(func(r: Array) -> bool: return r[3] > 0.0)
 
 
@@ -116,7 +275,10 @@ static func for_unit(u: Node3D) -> MarkFx:
 func show_marks(list: Array) -> void:
 	var want := {}
 	var slot := 0
+	var waist := 0
 	for r in list:
+		if KINDS[r[0]].has("sign"):
+			continue
 		# Two of the same Voyager's marks on one unit: the viewer's own wins,
 		# then the fuller one.
 		var kind: String = r[0]
@@ -137,11 +299,34 @@ func show_marks(list: Array) -> void:
 			_sets[kind].build(kind, int(r[2]), unit.radius)
 			add_child(_sets[kind])
 		var s: MarkSet = _sets[kind]
-		if KINDS[kind].ring:
+		if KINDS[kind].has("own"):
+			s.at_waist(waist)
+			waist += 1
+		elif KINDS[kind].ring:
 			s.ring_to(unit.radius + RING_IN + RING_STEP * slot)
 			slot += 1
 		s.mine = KINDS[kind].src == "" or r[4] == Game.player or not is_instance_valid(Game.player)
 		s.aim(int(r[1]), int(r[2]), r[3])
+
+
+## The signs among `list` (from shown()), for SignRack.
+static func signs(list: Array) -> Array:
+	var out := []
+	for r in list:
+		var k: Dictionary = KINDS[r[0]]
+		if k.has("sign"):
+			out.append([r[0], k.sign, k.side, color_of(r[0]), LASTS if k.get("brief", false) else r[3]])
+	return out
+
+
+static func color_of(kind: String) -> Color:
+	var k: Dictionary = KINDS[kind]
+	return FxCatalog.recipe(k.fx).color if k.has("fx") else k.hot
+
+
+## How many of mark `kind` are standing on the unit (for tests).
+func count_of(kind: String) -> int:
+	return _sets[kind].count if _sets.has(kind) else 0
 
 
 static func _beats(a: Array, b: Array) -> bool:
@@ -174,6 +359,9 @@ class MarkSet extends Node3D:
 		_out.resize(full)
 		_speed.resize(full)
 		_size = clampf(body / 0.55, 0.7, 2.2)
+		if KINDS[kind].has("own"):
+			_build_own(body)
+			return
 		match kind:
 			"bite":
 				# A shark's jaws around the feet: a third of the ring per mark.
@@ -217,6 +405,50 @@ class MarkSet extends Node3D:
 						Vector3(sin(a), 0.08, cos(a))), i])
 				_layer("cracked", plates, {"glow": 2.2, "bob": 0.03, "rim": 0.05})
 
+			"split":
+				# Hull plates split open, one per stack, lower and rustier than shred's.
+				var plates := []
+				for i in full:
+					var a := TAU * (i + 0.25) / full
+					plates.append([Transform3D(Basis(Vector3.UP, 0.45 * sin(a)) * Basis(Vector3.RIGHT, -0.5) * Basis.from_scale(Vector3(0.66, 0.50, 0.9) * _size),
+						Vector3(sin(a), 0.04, cos(a))), i])
+				_layer("cracked", plates, {"glow": 2.0, "rim": 0.05})
+			"fault":
+				# Crystals breaking out of the deck: one more hit sets them off.
+				var spikes := []
+				for i in full:
+					for j in 3:
+						var a := TAU / full * (i + (j - 1) * 0.2) + 0.5
+						var t := _stand(a, 1.0, Vector3(0.95, 1.15 if j == 1 else 0.75, 0.95), 0.30)
+						t.origin.y = 0.40 * t.basis.y.length()
+						spikes.append([t, i])
+				_layer("spike", spikes, {"glow": 1.5, "rim": 0.2})
+			"overlay":
+				# A target box standing round it: its enemies hit it harder.
+				var corners := []
+				for i in 4:
+					var a := TAU * (i + 0.5) / 4.0
+					corners.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.62, 0.62, 0.8) * _size), Vector3(sin(a), 0, cos(a))), 0])
+				_layer("corner", corners, {"glow": 1.2, "rim": 0.1})
+
+	## A Voyager's own stacks: small solid pieces circling the waist.
+	func _build_own(body: float) -> void:
+		var look: Dictionary = KINDS[kind]
+		var c := MarkFx.color_of(kind)
+		var size := 0.54 if full <= 4 else 0.42
+		var pieces := []
+		for i in full:
+			var a := TAU * i / full
+			pieces.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3.ONE * size * _size), Vector3(sin(a), 0, cos(a))), i])
+		_layer(look.own, pieces, {"low": c.darkened(0.65), "high": c.lightened(0.15), "hot": c, "glow": 1.0, "rim": 0.12, "bob": 0.05,
+			"face": 1.0 if look.own in FLAT else 0.0}).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_radius = body + 0.32 * _size
+		_place(_layers[0])
+
+	## Own stacks sit one above the other, the first at the waist.
+	func at_waist(slot: int) -> void:
+		position.y = (0.95 - 0.38 * slot) * _size
+
 	## A piece standing `turn` round the ring, tipped `lean` outward. The ones
 	## nearest the camera are lower and straighter.
 	func _stand(turn: float, r: float, size: Vector3, lean: float) -> Transform3D:
@@ -225,7 +457,7 @@ class MarkSet extends Node3D:
 		s.y *= 1.0 - 0.28 * near
 		return Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, lean * (1.0 - 0.6 * near)) * Basis.from_scale(s), Vector3(sin(turn), 0, cos(turn)) * r)
 
-	func _layer(mesh: String, pieces: Array, set_to: Dictionary) -> void:
+	func _layer(mesh: String, pieces: Array, set_to: Dictionary) -> MultiMeshInstance3D:
 		var at := pieces.map(func(p: Array) -> Transform3D: return p[0])
 		var paint: Dictionary = KINDS[kind].duplicate()
 		paint.merge(set_to, true)
@@ -234,6 +466,7 @@ class MarkSet extends Node3D:
 		add_child(mi)
 		_layers.append([mi.multimesh, mi.material_override, pieces])
 		_place(_layers.back())
+		return mi
 
 	func _place(layer: Array) -> void:
 		var mm: MultiMesh = layer[0]
@@ -275,7 +508,7 @@ class MarkSet extends Node3D:
 		visible = _settled == false or count > 0
 		if not visible:
 			return
-		var warn := clampf((WARN - left) * 6.0, 0.0, 1.0) if count > 0 else 0.0
+		var warn := clampf((WARN - left) * 6.0, 0.0, 1.0) if count > 0 and not KINDS[kind].get("brief", false) else 0.0
 		for l in _layers:
 			l[1].set_shader_parameter("ready", _ready_now)
 			l[1].set_shader_parameter("warn", warn)
@@ -283,6 +516,10 @@ class MarkSet extends Node3D:
 			_glow.emitting = _ready_now > 0.5
 		var size := 1.0 if mine else OTHERS
 		scale = Vector3(1, size, 1)
+		if KINDS[kind].has("own"):
+			_spin += delta * lerpf(0.9, 3.2, _ready_now)
+			rotation.y = _spin
+			return
 		match kind:
 			"night":
 				_spin += delta * lerpf(1.1, 5.0, _ready_now)
