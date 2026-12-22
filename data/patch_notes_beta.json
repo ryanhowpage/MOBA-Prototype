@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales","notes":[
+			"Settings: Signed in with Discord, your key bindings, sound, cursor, gameplay, camera and casting settings, item builds, Reactor pages, draft plans and tier lists are now saved to your account and follow you to another computer. Window and graphics settings stay on each computer. Turn it off in Settings > Gameplay > Save Settings To My Account.",
 			"Accretor: Collecting debris no longer makes Accretor look like he has a charged attack.",
 			"Ballast: Ballast's armor plates now stay up for the full shield duration, including the extra second from Reinforced Hold.",
 			"Bivouac: Bivouac's Patch no longer shows a fresh shield if it breaks before the panel arrives.",
@@ -73,6 +74,7 @@
 			"Systems: Jungle bots now check back on camps they found empty after an enemy cleared them out of sight.",
 			"Systems: Voyager footsteps, and the gear that rattles as they walk, are now about half as loud.",
 			"Systems: In fullscreen matches, the mouse no longer slips onto a second monitor when you pan the camera at the screen edge. Alt+Tab still frees it.",
+			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked.",
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
 			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next."
 		]},

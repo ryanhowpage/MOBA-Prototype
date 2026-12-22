@@ -250,6 +250,7 @@ static func set_strain(p: Dictionary, id: String, data = null) -> String:
 # --- Building ---
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if voyager != null:
 		champion_class = voyager.champion_class

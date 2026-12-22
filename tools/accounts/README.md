@@ -32,6 +32,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/session, POST /v1/logout | Rotate or revoke a refresh token. Reuse of a revoked token invalidates the account's remaining refresh tokens. |
 | GET /v1/me, POST /v1/me/name | Bearer session retrieves the profile or changes its unique display name. Renaming returns fresh credentials. |
 | GET /v1/me/matches | Bearer session retrieves the newest 20 results by default, up to 50. |
+| GET /v1/me/settings, PUT /v1/me/settings | Bearer session loads or saves the game's settings, item builds and Reactor pages for `?channel=main` or `?channel=dev` (separate copies). The body is `{rev, data}`, at most 256 KB; `rev` is the last one the client saw (0 for none), and a 409 returns the newer copy to merge. The service never reads `data`. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
 | GET /admin | Discord-authenticated administrative search and account actions. |
