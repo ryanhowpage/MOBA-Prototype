@@ -1,8 +1,9 @@
 extends ChampionModel
 ## Beepis, Marksman: a slim courier pilot with twin backpack thrusters and a
-## railgun longer than Beepis is tall. The charge rail fills while an attack
-## winds up, the gun kicks back on release, and the thrusters flare when
-## moving and blaze on a cast (Thruster Burst).
+## railgun longer than Beepis is tall. On every attack and damaging ability a
+## laser runs down the gun's open rail, through the fork and out of the muzzle
+## (_laser). The gun kicks back on release, and the thrusters flare when moving
+## and blaze on a cast (Thruster Burst).
 
 var _hips: Node3D
 var _torso: Node3D
@@ -42,6 +43,21 @@ var _grip_r: Node3D
 var _reach_l: Node3D
 var _fore_l: Node3D
 var _grip_l: Node3D
+## The laser's way through the gun: along the open charge rail on top, then
+## down between the fork's two prongs.
+const LASER_PATH: Array[Vector3] = [
+	Vector3(0, 0.096, 0.14), Vector3(0, 0.096, 1.05), Vector3(0, 0.060, 1.12),
+	Vector3(0, 0.010, 1.19), Vector3(0, 0.010, 1.385)]
+## Half the open width there: the channel on top, then the gap in the fork.
+const LASER_WIDTH: Array[float] = [0.030, 0.030, 0.036, 0.046, 0.046]
+const COILS: Array[Vector3] = [Vector3(0, 0.096, 0.30), Vector3(0, 0.096, 0.55), Vector3(0, 0.096, 0.80)]
+## How long Charged Slug stays loaded (data/beepis.tres, E duration).
+const SLUG_TIME := 4.0
+var _laser: GunCharge
+## Seconds a Charged Slug is still loaded: the next attack's laser is bigger.
+var _slug := 0.0
+## How firmly the barrel is held on the firing line (_aim_gun).
+var _aim := 0.0
 
 
 func _build() -> void:
@@ -95,6 +111,7 @@ func _build() -> void:
 	part(box(0.1, 0.12, 1.75), panel, Vector3(0, 0, 0.35), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.16, 0.16, 0.3), mat_trim, Vector3(0, -0.02, -0.25), Vector3.ZERO, Vector3.ONE, _gun)
 	_rail_mat = DarkRelay.glow_mat(tint, 1.0)
+	_rail_mat.albedo_color = tint.darkened(0.5)
 	part(box(0.035, 0.035, 1.5), _rail_mat, Vector3(0, 0.08, 0.42), Vector3.ZERO, Vector3.ONE, _gun)
 	part(sphere(0.045, 8), mat_core, Vector3(0, 0.0, 1.24), Vector3.ZERO, Vector3.ONE, _gun)
 	# Twin rails along the sides, three charge coils, a muzzle block, a
@@ -140,6 +157,72 @@ func _build() -> void:
 	_fore_l = pivot(Vector3(0, -UPPER_L, 0), _reach_l)
 	_grip_l = pivot(GRIP_L, _gun)
 	_hold_gun()
+	_laser = GunCharge.new(self, _gun, {"path": LASER_PATH, "openings": COILS,
+		"color": Color(0.27, 0.93, 1.0), "radius": LASER_WIDTH})
+
+
+func update_state(delta: float, speed: float, max_speed: float, is_winding: bool, is_stunned: bool) -> void:
+	_slug = maxf(_slug - delta, 0.0)
+	_aim = move_toward(_aim, 1.0 if _laser.busy() else 0.0, delta * (30.0 if _laser.busy() else 7.0))
+	super(delta, speed, max_speed, is_winding, is_stunned)
+	_laser.update(delta, winding_up)
+
+
+## The gun points down the firing line while the laser is in it, whatever the
+## pose and the recoil do, so the laser leaves the way the shot flies. The
+## muzzle climbs once the laser is out.
+func _motion() -> void:
+	super()
+	_aim_gun()
+	_hold_gun()
+
+
+func _aim_gun() -> void:
+	var held := _aim
+	var turned := maxf(held, maxf(windup_blend, attack_kick))
+	if cast_pulse > 0.0 and cast_key in ["Q", "R"]:
+		turned = maxf(turned, cast_env())
+	if turned <= 0.0:
+		return
+	var body := _hips.transform * _torso.transform
+	var now := (body.basis * _gun.basis).z.normalized()
+	var yaw := atan2(now.x, now.z) * (1.0 - turned)
+	var pitch := asin(clampf(now.y, -1.0, 1.0)) * (1.0 - held)
+	var want := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var back := body.basis.inverse()
+	_gun.basis = Basis(Quaternion((back * now).normalized(), (back * want).normalized())) * _gun.basis
+
+
+func on_attack() -> void:
+	super()
+	_laser.fire(2.0 if _slug > 0.0 else 1.0)
+	_slug = 0.0
+
+
+## Courier's Rhythm: the second round, 0.15 s after the attack.
+func on_second_shot() -> void:
+	_laser.cast(0.8, 0.04)
+
+
+func on_cast(kind: String) -> void:
+	super(kind)
+	if dying:
+		return
+	# Each laser leaves the muzzle just before the pose kicks the gun up.
+	match cast_key:
+		"Q":
+			_laser.cast(1.5, 0.04)
+		"E":
+			_slug = SLUG_TIME
+		"R":
+			_laser.cast(2.2, 0.08)
+
+
+func on_death() -> void:
+	super()
+	_slug = 0.0
+	_aim = 0.0
+	_laser.stop()
 
 
 ## Aims both arms at their grips on the railgun, wherever the pose put it.
@@ -194,8 +277,11 @@ func _pose(_delta: float) -> void:
 	_torso.rotation.x = move_blend * 0.16 - attack_kick * 0.08
 	_torso.rotation.y = -windup_blend * 0.15
 
-	# Charge rail fills while winding up, flashes white on release.
-	_rail_mat.emission_energy_multiplier = 0.8 + windup_blend * 4.0 + attack_kick * 3.0
+	# The charge rail stays dim so the laser reads against it, and throbs
+	# while a Charged Slug is loaded.
+	_rail_mat.emission_energy_multiplier = 0.35 + attack_kick * 0.6
+	if _slug > 0.0:
+		_rail_mat.emission_energy_multiplier += 1.6 + 0.6 * sin(time * 14.0)
 	_gun.position.z = 0.2 - attack_kick * 0.18
 	_gun.rotation.x = -attack_kick * 0.22
 

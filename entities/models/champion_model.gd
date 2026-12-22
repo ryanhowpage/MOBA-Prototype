@@ -106,10 +106,13 @@ var blended: BlendedBody
 ## replaces every part, if this Voyager has one; null otherwise. It wins over
 ## a blended body.
 var sculpted: SculptedBody
-## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
-var fx: ModelFx
+## The light of a shot running through the open parts of this Voyager's gun
+## (GunShots.ROWS); null for everyone else and on the server.
+var gun_shots: GunShots
 ## Keeps the barrel along the shot while it fires, or null (GunAim).
 var gun_aim: GunAim
+## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
+var fx: ModelFx
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -196,8 +199,9 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	sculpted = SculptedBody.attach(self, voyager_id)
 	if sculpted == null:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
-	fx = ModelFx.attach(self, voyager_id)
+	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
+	fx = ModelFx.attach(self, voyager_id)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -308,6 +312,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		blended.sync()
 	if sculpted != null:
 		sculpted.sync()
+	if gun_shots != null:
+		gun_shots.update(delta, winding_up)
 	if fx != null:
 		fx.update(delta)
 
@@ -323,6 +329,8 @@ func reset_gait() -> void:
 ## The auto-attack just released (the shot left or the hit landed).
 func on_attack() -> void:
 	attack_kick = 1.0
+	if gun_shots != null:
+		gun_shots.attacked()
 	if gun_aim != null:
 		gun_aim.attacked()
 
@@ -334,6 +342,8 @@ func on_cast(kind: String) -> void:
 	cast_kind = kind
 	cast_len = float(HELD_CAST_LEN.get(kind, ULT_CAST_LEN if cast_key == "R" else CAST_LEN))
 	cast_pulse = 1.0
+	if gun_shots != null:
+		gun_shots.cast(cast_key)
 
 
 ## The champion died: play the death animation from the start.
@@ -343,6 +353,8 @@ func on_death() -> void:
 	dying = true
 	reset_gait()
 	death_t = 0.0
+	if gun_shots != null:
+		gun_shots.stop()
 	_death_glow.clear()
 	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team]:
 		if m != null and not _death_glow.has(m):

@@ -30,6 +30,8 @@ var _aimed := false
 ## The Voyager's kit draws the shot, and its hit() the arrival.
 var _own := false
 var _life := 0.0
+## A lance leaves its shooter's muzzle (GunShots) and flies level from there.
+var _from_gun := false
 
 
 ## Starts a hop from `from` (a world point) to `to` (a unit).
@@ -55,6 +57,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _lance and _life == 0.0:
+		_leave_gun()
 	_life += delta
 	if target == null or not is_instance_valid(target) or not target.alive or _life > 4.0:
 		queue_free()
@@ -78,7 +82,7 @@ func _process(delta: float) -> void:
 		elif _lance:
 			# Point the slug down its path (its -Z is the nose).
 			if Vector2(to.x, to.z).length_squared() > 0.0001:
-				_head.look_at(aim, Vector3.UP)
+				_head.look_at(_head.global_position + Vector3(to.x, 0.0, to.z) if _from_gun else aim, Vector3.UP)
 		else:
 			_head.rotation.y += delta * 9.0
 
@@ -112,7 +116,7 @@ func _build_visual() -> void:
 	if rec.get("shape", "") == "lance":
 		_build_lance()
 		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)
-		AbilityFx.particles(self, lspec)
+		AbilityFx.particles(_head, lspec)
 		return
 	var core := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -167,6 +171,16 @@ func _build_lance() -> void:
 	ring.rotation_degrees = Vector3(90, 0, 0)
 	ring.position = Vector3(0, 0, 0.5)
 	_head.add_child(ring)
+
+
+## On the first frame, once it is where it was fired: an online client isn't
+## told who fired it.
+func _leave_gun() -> void:
+	var shooter: Variant = source if source != null else GunShots.shooter_at(fx_style, team, global_position, 2.5)
+	if _head == null or not GunShots.has_gun(shooter):
+		return
+	_from_gun = true
+	GunShots.from_muzzle(self, _head, shooter)
 
 
 func _pop() -> void:

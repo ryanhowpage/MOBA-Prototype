@@ -1518,6 +1518,7 @@ func _on_effects(effects: Array) -> void:
 				p.visual_only = true
 				p.ramp_stage = int(fx.get("rs", -1))
 				p.splash_radius = float(fx.get("spl", 0.0))
+				p.strafe_gun = str(fx.get("sg", ""))
 				add_child(p)
 				p.global_position = Vector3(fx.x, fx.y, fx.z)
 			"shot":
@@ -1864,7 +1865,7 @@ func _on_effects(effects: Array) -> void:
 						and player.consume_attack_echo():
 					# Its tracers still come from the server, which knows which gun fired.
 					if ev.has("gun"):
-						BeamFx.gun_burst(player, ev.get("tgt"), str(ev["gun"]))
+						BeamFx.gun_burst(player, str(ev["gun"]))
 					# So does a charged hit: the prediction doesn't know the swing is charged.
 					if ev.get("emp", false) and player.projectile_speed <= 0.0:
 						Audio.play_charged_hit(player, player.global_position)
