@@ -33,6 +33,7 @@ var held := 0.0
 var fill := 0.0
 var busy := 0.0
 var _state := ""
+var _feed_path := ""
 
 
 static func attach(model: Node3D, called: String) -> ObjectiveAnim:
@@ -74,29 +75,62 @@ func _read_capture() -> void:
 	busy = level("busy", 1.0 if r.state == "ready" and r.present.size() == 1 else 0.0, 0.4)
 
 
+# A short lift, then a single hard downstroke. Both mechanisms settle
+# before the next long, quiet held state.
+func _strike() -> float:
+	var p := progress("captured")
+	return smoothstep(0.06, 0.15, p) * (1.0 - smoothstep(0.15, 0.38, p))
+
+
 func _reactor() -> void:
-	var o := ease_in_out(open)
-	var slam := pulse("captured", 0.15)
+	var ready := ease_in_out(open)
+	var work := ease_in_out(busy) * ready
+	var charge := ease_in_out(fill)
+	var lift := pulse("opened", 0.32)
+	var hit := _strike()
+	var pump := turn("pump", 2.0 + 4.0 * work + 4.0 * work * charge)
+	var stroke := sin(pump) * work
 	for i in 3:
-		pose("Fin%d" % i, Vector3(0, 0, -0.22 * o + 0.1 * fill - 0.12 * slam))
-	pose("Cap", Vector3(0, turn("cap", 0.2 * o + 1.2 * busy), 0), Vector3(0, 0.35 * o + 0.05 * sin(t * 1.4) * o - 0.15 * slam, 0))
-	pose("Cap/Injector", Vector3.ZERO, Vector3(0, -0.12 * fill + 0.06 * sin(t * 5.0) * busy, 0))
-	var rate := 0.25 + 0.6 * o + 2.2 * busy + 0.4 * held
-	pose("CageA", Vector3(0.25 * sin(t * 0.5), turn("cage_a", rate), 0))
-	pose("CageB", Vector3(0, -turn("cage_b", rate * 1.3), 0.25 * sin(t * 0.6)))
+		var vent := 0.035 * sin(pump + TAU * i / 3.0) * work
+		var spread := 0.34 * ready + 0.12 * lift - 0.13 * charge * ready + vent
+		pose("Fin%d" % i, Vector3(0, 0, -spread + 0.17 * hit))
+	var rise := (0.42 + 0.045 * sin(t * 1.7)) * ready + 0.17 * lift
+	rise += 0.095 * stroke + 0.11 * charge * ready - 0.36 * hit
+	var spin := turn("cap", 0.24 * ready + work * (0.64 + 1.1 * charge))
+	pose("Cap", Vector3(0, spin, 0), Vector3.UP * rise)
+	var rod := -0.17 * charge - 0.13 * stroke - 0.13 * hit
+	pose("Cap/Injector", Vector3.ZERO, Vector3.UP * rod)
+	var rate := 0.08 + 0.72 * ready + work * (0.84 + 2.1 * charge) + 0.26 * held
+	var bank := 0.04 + 0.26 * ready + 0.17 * work
+	pose("CageA", Vector3(bank * sin(t * 1.3), turn("cage_a", rate), 0))
+	pose("CageB", Vector3(0, -turn("cage_b", rate * 1.28), bank * sin(t * 1.6)))
 
 
 func _beacon() -> void:
-	var spin := turn("halo", 2.4 if busy > 0.5 else (0.8 if open > 0.5 else 0.25))
+	var ready := ease_in_out(open)
+	var work := ease_in_out(busy) * ready
+	var charge := ease_in_out(fill)
+	var lift := pulse("opened", 0.3)
+	var hit := _strike()
+	var rate := 0.065 + 0.67 * ready + work * (0.9 + 1.95 * charge) + 0.23 * held
+	var spin := turn("halo", rate)
+	var wave := turn("wave", 1.6 + 3.2 * work + 2.0 * work * charge)
 	for i in 2:
-		# Round the mast, so the ring's tilt goes round with it.
-		var halo := part("Halo%d" % i)
+		# Move around the vertical mast, retaining the two opposing rest tilts.
+		var path := "Halo%d" % i
+		var halo := part(path)
 		if halo != null:
-			halo.rotation.y = spin * (1.0 if i == 0 else -1.3)
-	var o := ease_in_out(open)
-	var grip := pulse("captured", 0.15)
+			var rest: Transform3D = _rest[path]
+			var side := 1.0 if i == 0 else -1.0
+			var yaw := spin if i == 0 else -1.3 * spin
+			var tilt := (0.21 * ready + 0.14 * work) * sin(wave) - 0.24 * hit
+			var height := 0.20 * hit - 0.18 * lift + 0.075 * ready * sin(wave)
+			halo.basis = Basis(Vector3.UP, yaw) * rest.basis * Basis(Vector3.RIGHT, tilt * side)
+			halo.position = rest.origin + Vector3.UP * height * side
 	for i in 4:
-		pose("Hold%d/Claw%d" % [i, i], Vector3(0.3 * o + 0.03 * sin(t * 1.5 + i) * o + 0.25 * grip, 0, 0))
+		var ripple := (0.045 * ready + 0.09 * work) * sin(wave - i * PI * 0.5)
+		var spread := 0.42 * ready + 0.17 * lift + ripple - 0.13 * charge * ready
+		pose("Hold%d/Claw%d" % [i, i], Vector3(spread - 0.24 * hit, 0, 0))
 
 
 func _jammer() -> void:
@@ -106,16 +140,27 @@ func _jammer() -> void:
 	var on := ease_in_out(level("on", 1.0 if m._active and not m._captured else 0.0, 0.8))
 	var dead := ease_in_out(level("dead", 1.0 if m._captured else 0.0, 1.2))
 	var fight := level("fight", 1.0 if m._contested or m._progress > 0.0 else 0.0, 0.3) * on
-	var hum := 0.05 * sin(t * (6.0 + 14.0 * fight)) * on
-	pose("Body/ForkL", Vector3(0.5 * dead, 0, -0.18 * on - hum - 0.5 * dead))
-	pose("Body/ForkR", Vector3(0.2 * dead, 0, 0.18 * on + hum + 0.3 * dead))
+	var phase := turn("tune", 5.0 + 10.0 * fight)
+	var hum := (0.055 + 0.075 * fight) * sin(phase) * on
+	var bend := (0.19 + 0.15 * fight) * on + hum
+	var droop := dead + 0.3 * sin(PI * dead)
+	pose("Body/ForkL", Vector3(0.56 * droop, 0, -bend - 0.52 * droop))
+	pose("Body/ForkR", Vector3(0.24 * droop, 0, bend + 0.36 * droop))
 	for i in 4:
-		pose("Body/Flap%d" % i, Vector3(-0.45 * on - 0.08 * sin(t * 2.0 + i) * on - (0.12 + 0.05 * i) * dead, 0, 0))
+		var breath := 0.11 * sin(t * 2.5 - i * PI * 0.5)
+		var flare := (0.47 + breath + 0.2 * fight + hum * 0.45) * on
+		pose("Body/Flap%d" % i, Vector3(-flare - (0.12 + 0.05 * i) * dead, 0, 0))
 	if m._feed != null:
-		pose(str(m.get_path_to(m._feed)), Vector3.ZERO, Vector3(0, 0, 0.06 * sin(t * 3.0) * on))
+		if _feed_path.is_empty():
+			_feed_path = str(m.get_path_to(m._feed))
+		var throw_z := 0.07 * sin(phase - 0.6) * on + 0.08 * fight - 0.055 * dead
+		pose(_feed_path, Vector3.ZERO, Vector3(0, 0, throw_z))
 
 
 func _relay_gate() -> void:
-	pose("Body/Ring/Dial", Vector3(0, 0, turn("dial", 0.35)))
-	pose("Body/SpireL", Vector3(0, 0.25 * sin(t * 0.5), 0), Vector3(0, 0.12 * sin(t * 1.1), 0))
-	pose("Body/SpireR", Vector3(0, -0.25 * sin(t * 0.5), 0), Vector3(0, 0.12 * sin(t * 1.1 + 1.4), 0))
+	var phase := t * 1.1
+	var drift := 0.12 * sin(phase) + 0.025 * sin(phase * 2.0)
+	var sway := 0.19 * sin(phase * 0.5)
+	pose("Body/Ring/Dial", Vector3(0, 0, turn("dial", 0.24) + 0.055 * sin(phase)))
+	pose("Body/SpireL", Vector3(0, sway, 0), Vector3.UP * drift)
+	pose("Body/SpireR", Vector3(0, -sway, 0), Vector3.UP * (0.12 * sin(phase + 1.4) - 0.045 * sin(phase)))
