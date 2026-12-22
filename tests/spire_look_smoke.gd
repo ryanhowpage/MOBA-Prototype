@@ -23,6 +23,11 @@ func _ready() -> void:
 	var deck := map.find_child("SpireDeck", true, false) as MeshInstance3D
 	var fog: Vector2 = info["fog_size"]
 	_check(deck != null and deck.mesh.size.is_equal_approx(fog), "the fog of war covers exactly the deck (%s)" % fog)
+	var used := {}
+	for n in map.find_children("*", "GeometryInstance3D", true, false):
+		used[n.material_override] = true
+	var idle := FogOverlay.tinted.filter(func(m: Material) -> bool: return not used.has(m)).size()
+	_check(idle == 0, "no replaced material keeps getting fog updates (%d)" % idle)
 	map.free()
 
 	Game.presentation = false

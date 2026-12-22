@@ -199,6 +199,8 @@ static func base_walls(parent: Node3D) -> void:
 	var m := _mass_mat(WALL, WALL_SEAM, BaseWalls.HEIGHT, MapSculpt.wall_bevel(BaseWalls.THICKNESS), 0.0, 0.5)
 	for run in body.get_children():
 		if run is MeshInstance3D:
+			# The replaced paint must not keep getting fog updates.
+			FogOverlay.tinted.erase(run.material_override)
 			run.material_override = m
 
 

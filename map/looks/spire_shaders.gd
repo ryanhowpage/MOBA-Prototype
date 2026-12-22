@@ -355,7 +355,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = pow(max(paint.rgb, vec3(0.0)), vec3(2.2));
+	vec3 col = pow(max(paint.rgb, vec3(0.00001)), vec3(2.2));
 	float glow = paint.a;
 	vec3 dt = face_detail(world_pos * 1.4, wnormal);
 	vec3 body = col * dt.x;
