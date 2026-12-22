@@ -772,6 +772,8 @@ static func _monster_died(ev: Dictionary) -> void:
 		return
 	var u = ev.get("unit")
 	if u is Monster and is_instance_valid(u):
+		if u is SalvageDrone:
+			u.is_last = str(ev.get("mid", "")) == "salvage_last"
 		u.show_death()
 		return
 	var world = Game.world

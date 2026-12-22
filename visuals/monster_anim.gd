@@ -56,7 +56,7 @@ var _gait := 0.0            ## Walk cycle phase (radians), runs with speed.
 ## Seconds the entrance takes.
 const ENTER_TIME := 0.9
 const BIG_IDS := ["relay_beast", "salvage_hauler", "major", "sentinel"]
-const FLIER_IDS := ["relay_beast", "salvage_hauler", "minor_b"]
+const FLIER_IDS := ["relay_beast", "salvage_hauler", "salvage_drone", "minor_b"]
 
 
 func _init() -> void:
