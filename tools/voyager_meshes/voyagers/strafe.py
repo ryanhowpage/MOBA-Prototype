@@ -407,8 +407,9 @@ def arm(b, name, side):
     b.add(vm.ribbon([p for p, _ in q], [n for _, n in q], .030, .010), PAINT, fore, at=name, color=flat(tone))
     b.add(vm.loft([(-.455, .046, .048, 2.1), (-.470, .052, .054, 2.1), (-.495, .050, .052, 2.1), (-.515, .040, .043, 2.1), (-.545, .036, .042, 2.1)], 13, cap0=None, cap1=.5), DARK_S,
           vm.split(fore, fist, -.520, .050), at=name)
-    b.add(k.fist(side, .019), DARK, fist, at="_fist_" + s, local=vm.scl(.95, .95, .95))
-    b.add(k.block(.014, .040, .082, .004), PAINT, fist, at="_fist_" + s, local=tr(-.052 * side, .004, 0), flat=True, color=flat(tone))
+    # Mirrored: the back of the hand faces out, the fingertips close on the inside.
+    b.add(k.fist(-side, .019), DARK, fist, at="_fist_" + s, local=vm.scl(.95, .95, .95))
+    b.add(k.block(.014, .040, .082, .004), PAINT, fist, at="_fist_" + s, local=tr(.056 * side, .004, 0), flat=True, color=flat(tone))
 
 
 def smg(b, side):
