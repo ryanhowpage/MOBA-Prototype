@@ -375,6 +375,7 @@
 			$("crashNever").checked = false;
 			openCrashText(false);
 		}
+		$("crashTitle").textContent = c.title;
 		$("crashWhen").textContent = c.when;
 		$("crashText").textContent = c.text;
 		$("crashMessage").textContent = c.message || "";
@@ -443,8 +444,8 @@
 	click("closeProfile", () => $("profilePanel").close());
 	$("profilePanel").addEventListener("close", () => renderCrash(view.crash));
 	click("crashMore", () => openCrashText($("crashText").hidden));
-	click("crashSend", () => window.launcherCrashSend($("crashNote").value, $("crashNever").checked));
-	click("crashSkip", () => window.launcherCrashSkip($("crashNever").checked));
+	click("crashSend", () => window.launcherCrashSend(view.crash.id, $("crashNote").value, $("crashNever").checked));
+	click("crashSkip", () => window.launcherCrashSkip(view.crash.id, $("crashNever").checked));
 	$("crashPanel").addEventListener("cancel", (e) => { e.preventDefault(); if (!(view.crash || {}).sending) $("crashSkip").click(); });
 	click("allNotes", () => openNotes(true));
 	click("closeNotes", () => openNotes(false));

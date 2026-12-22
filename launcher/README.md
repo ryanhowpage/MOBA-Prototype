@@ -166,6 +166,26 @@ shown when a build has no pictures of its own.
 To try a launcher before it is released, run `RelayLauncher.exe -preview`: it
 skips updating itself to the published one.
 
+### Crash reports
+
+When a game the launcher started ends with an error, the window asks whether to
+send a report (`crash.go`). If the launcher was closed while the game ran, it
+looks for the engine's crash text in the game's log the next time it opens.
+Nothing is sent unless the player presses **Send Report**, and **Show The Full
+Report** shows everything that would go.
+
+A report holds the build, the exit code, the Windows version, the graphics card,
+the memory size, the error and crash lines of the game's log, and the player's
+own note. The rest of the log is never sent, because a game that hosts a match
+logs chat and player names there. Names, sign-in tokens, addresses and folder
+paths are taken out of what is left. `crash_test.go` holds a log with all of
+these in it: add to it when the game starts logging something new.
+
+Reports go to the account service without a sign-in (`POST /v1/crashes`) and
+show at `accounts.relaymoba.com/admin/crashes`. **Don't Ask Again** saves
+`no_crash_reports` in `games/launcher-prefs.json`; delete it there to be asked
+again.
+
 ### The news page
 
 The headline, "What's New", the art and the "New Voyagers" row come from the
