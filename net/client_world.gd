@@ -2458,6 +2458,8 @@ func _on_match_over(winner_team: int) -> void:
 
 ## The server started the next match and gave us a champion again.
 func _show_notice(text: String, col: Color) -> void:
+	text = TeamColors.local_text(text, col)
+	col = TeamColors.local_color(col)
 	if _clips != null:
 		# The HUD is hidden: the results show it.
 		_clips.noticed.emit(text, col)

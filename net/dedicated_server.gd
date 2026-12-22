@@ -4365,6 +4365,9 @@ func _on_match_ended(team: int) -> void:
 			func(who: Dictionary) -> Dictionary: return {"account": who.account, "name": who.voyager, "team": who.team})
 		if not _match_chat.is_empty():
 			report["chat"] = _match_chat.duplicate()
+		# Match History (ui/match_history_screen.gd) offers it while the server has it.
+		if _rec != null:
+			report["replay"] = _rec.path.get_file()
 		accounts.submit(report)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))

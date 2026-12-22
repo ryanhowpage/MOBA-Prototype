@@ -221,6 +221,15 @@ func _build_pages() -> Control:
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 		tabs.add_child(b)
 		_page_tabs.append(b)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(gap)
+	var history := _button("Match History", func() -> void: add_child(MatchHistoryScreen.new()))
+	history.name = "MatchHistoryButton"
+	history.tooltip_text = NewContent.tag_feature(MatchHistoryScreen.TIP, "match_history")
+	history.custom_minimum_size.x = 150
+	history.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
+	tabs.add_child(history)
 	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
 	_status.hide()
 	col.add_child(_status)
