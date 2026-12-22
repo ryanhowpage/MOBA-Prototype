@@ -305,8 +305,8 @@ func _place_board() -> void:
 		bottom_margin += ReplayPlayer.STRIP_HEIGHT
 	var board_top := -full.y * s - bottom_margin
 	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y + board_top)
-	_help.offset_top = board_top - 22.0
 	_help.offset_bottom = board_top - 2.0
+	_help.offset_top = _help.offset_bottom - maxf(20.0, _help.get_minimum_size().y)
 	# As wide as its text, centered in the room beside the minimap.
 	var spare := maxf(0.0, (vp.x - 16.0 - corner - _help.get_minimum_size().x) * 0.5)
 	_help.offset_left = 16.0 + spare

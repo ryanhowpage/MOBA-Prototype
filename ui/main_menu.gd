@@ -592,6 +592,7 @@ func _feature_tip(b: Control, tip: String, feature: String) -> Control:
 func _discord_button() -> Button:
 	var b := Button.new()
 	b.name = "DiscordButton"
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
 	b.icon = discord_icon(DISCORD_ICON)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -615,6 +616,7 @@ static func discord_icon(px: int) -> Texture2D:
 func _website_button() -> Button:
 	var b := Button.new()
 	b.name = "WebsiteButton"
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
 	# The logo keeps its own colors; hover only brightens it.
 	b.icon = RelayLogo.mark_texture(WEBSITE_ICON)
