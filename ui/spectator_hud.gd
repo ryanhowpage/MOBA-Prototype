@@ -341,7 +341,7 @@ func set_director(on: bool) -> void:
 func set_hud_hidden(hide_it: bool) -> void:
 	visible = not hide_it
 	if not hide_it:
-		notice("HUD shown (U hides it)", DarkRelay.UI_LINE)
+		notice("HUD shown (%s hides it)" % Keybinds.label("spectate_hide_hud"), DarkRelay.UI_LINE)
 
 
 ## How much is going on around Voyager `c`: enemy Voyagers close by count
