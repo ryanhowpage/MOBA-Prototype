@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _time < ability.delay:
 		return
-	while _time >= _next_tick and _next_tick <= ability.delay + ability.duration + 0.001:
+	while _time >= _next_tick and _next_tick < ability.delay + ability.duration - 0.000001:
 		_tick()
 		_next_tick += TICK
 	if _time >= ability.delay + ability.duration:

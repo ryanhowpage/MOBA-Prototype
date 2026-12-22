@@ -208,6 +208,7 @@ func _run() -> void:
 
 	print("\n== Name plates")
 	hov.update(null)
+	enemy.hp = enemy.max_hp  # the fountain turret in range can finish a hurt one
 	_put(enemy, spot)
 	_put(ally, spot + Vector3(0.2, 0, 0))
 	await _frames(40)

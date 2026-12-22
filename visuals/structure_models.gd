@@ -166,6 +166,8 @@ static func fountain_turret(team_color: Color) -> Node3D:
 static func finish(model: Node3D, id: String, team_color: Color) -> void:
 	NpcLook.restyle(model, NpcLook.STRUCTURE, team_color)
 	NpcSculpt.apply(model, id, NpcLook.STRUCTURE)
+	if id == "tower":
+		TowerAnim.attach(model)
 
 
 static func _root() -> Node3D:
