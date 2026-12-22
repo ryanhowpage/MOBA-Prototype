@@ -4,7 +4,8 @@ A flat white saucer hung between two ducted fans, looking down through one
 large eye. A dark hoop with three lit sensors turns round it. From above: two
 round fans either side of a white disc, unlike anything that stands on legs.
 
-Nodes: root (saucer), FanL and FanR (origin on the fan's axle), Gimbal (turns).
+Nodes: root (saucer), FanL and FanR (origin on the fan's axle), BladesL and
+BladesR (hub and blades alone, turning round Y in the duct), Gimbal (turns).
 """
 
 import math
@@ -43,9 +44,13 @@ def build(b):
         f(k.block(.130, .034, .058, .008), DARK, tr(-.120 * s, -.006, 0), flat=True)
         f(vm.lathe([(.100, -.034), (.118, -.040), (.126, -.018), (.122, .026), (.108, .034), (.098, .024)], 18, False, False), WHITE)
         f(vm.moved(vm.lathe([(.099, .024), (.095, -.030), (.100, -.034)], 18, False, False), rot()), DARK)
-        f(vm.lathe([(.026, -.030), (.028, .008), (.014, .026)], 8), ORANGE)
+        # The motor under the hub, on one strut across the duct.
+        f(k.block(.196, .009, .016, .002), DARK, tr(0, -.030, 0), flat=True)
+        f(vm.cylinder(.020, .018, .012, 8), STEEL, tr(0, -.030, 0))
+        p = Kit(b, "Blades" + node[-1])
+        p(vm.lathe([(.026, -.016), (.028, .008), (.014, .026)], 8), ORANGE)
         for m in spin(3, 90 * s):
-            f(k.block(.034, .007, .080, .002), STEEL, m @ tr(0, .004, .056) @ rot(z=24), flat=True)
+            p(k.block(.034, .007, .068, .002), STEEL, m @ tr(0, .004, .053) @ rot(z=24), flat=True)
         f.lit(k.block(.052, .014, .010, .003), "Team", rot(y=90 * s) @ tr(0, -.006, .126), flat=True)
 
     g = Kit(b, "Gimbal")

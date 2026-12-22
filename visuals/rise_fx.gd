@@ -128,6 +128,36 @@ static func slab() -> ArrayMesh:
 			_face(st, [front[j], front[i], back[i], back[j]]))
 
 
+## A squat boulder, one unit tall and about as wide.
+static func boulder() -> ArrayMesh:
+	return _rock("boulder", [[0.0, 0.44], [0.38, 0.56], [0.76, 0.40]])
+
+
+## A jagged crag that comes to a point.
+static func crag() -> ArrayMesh:
+	return _rock("crag", [[0.0, 0.50], [0.34, 0.40], [0.70, 0.19]])
+
+
+## Rough rock from rows of [height, how wide], closed at the top.
+static func _rock(key: String, shape: Array) -> ArrayMesh:
+	return _made(key, func(st: SurfaceTool) -> void:
+		var rows := []
+		for row: Array in shape:
+			var at := []
+			for i in 7:
+				var k := i + rows.size() * 7
+				var a := TAU * (i + 0.45 * rows.size() + 0.35 * (odd(k) - 0.5)) / 7.0
+				var r: float = row[1] * (0.78 + 0.44 * odd(k * 3 + 1))
+				at.append(Vector3(cos(a) * r, row[0] + (0.2 * (odd(k * 5) - 0.5) if row[0] > 0.0 else 0.0), sin(a) * r))
+			rows.append(at)
+		for i in 7:
+			var j := (i + 1) % 7
+			for k in rows.size() - 1:
+				_face(st, [rows[k][i], rows[k][j], rows[k + 1][i]])
+				_face(st, [rows[k][j], rows[k + 1][j], rows[k + 1][i]])
+			_face(st, [rows[-1][i], rows[-1][j], Vector3(0.05, 1.0, -0.04)]))
+
+
 ## One flat face from its corners in order (clockwise seen from outside).
 static func _face(st: SurfaceTool, v: Array) -> void:
 	var n: Vector3 = (v[2] - v[0]).cross(v[1] - v[0]).normalized()
@@ -149,3 +179,46 @@ static func _made(key: String, build: Callable) -> ArrayMesh:
 ## A steady made-up number from 0 to 1.
 static func odd(i: int) -> float:
 	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
+
+
+## A piece cut out of plate steel: `outline` is its corners in order, standing
+## in X and Y, and `thick` its depth, narrowing to `tip` of that at the top.
+## `key` names it, so it is only built once.
+static func cut(key: String, outline: PackedVector2Array, thick: float, tip := 1.0) -> ArrayMesh:
+	return _made("cut:" + key, func(st: SurfaceTool) -> void:
+		var rim := outline.duplicate()
+		if not Geometry2D.is_polygon_clockwise(rim):
+			rim.reverse()
+		var at := func(v: Vector2, side: float) -> Vector3:
+			return Vector3(v.x, v.y, side * thick * 0.5 * lerpf(1.0, tip, clampf(v.y, 0.0, 1.0)))
+		var tris := Geometry2D.triangulate_polygon(rim)
+		for i in range(0, tris.size(), 3):
+			var t := [rim[tris[i]], rim[tris[i + 1]], rim[tris[i + 2]]]
+			if (t[2] - t[0]).cross(t[1] - t[0]) < 0.0:
+				t.reverse()
+			_face(st, t.map(func(v: Vector2) -> Vector3: return at.call(v, 1.0)))
+			t.reverse()
+			_face(st, t.map(func(v: Vector2) -> Vector3: return at.call(v, -1.0)))
+		for i in rim.size():
+			var a := rim[i]
+			var b := rim[(i + 1) % rim.size()]
+			_face(st, [at.call(a, 1.0), at.call(a, -1.0), at.call(b, -1.0), at.call(b, 1.0)]))
+
+
+## A lump of broken rock, one unit tall.
+static func rock() -> ArrayMesh:
+	return _made("rock", func(st: SurfaceTool) -> void:
+		var rows := [[0.0, 0.34], [0.3, 0.52], [0.72, 0.42], [1.0, 0.16]]
+		var at := func(y: int, i: int) -> Vector3:
+			var k := posmod(i, 7)
+			var a := TAU * (k + 0.5 * (y % 2)) / 7.0
+			var w: float = rows[y][1] * (0.78 + 0.44 * odd(y * 7 + k + 3))
+			return Vector3(cos(a) * w, rows[y][0] + 0.09 * (odd(y * 5 + k) - 0.5), sin(a) * w * 0.85)
+		var top := []
+		for i in 7:
+			top.append(at.call(3, 6 - i))
+			for y in 3:
+				_face(st, [at.call(y, i), at.call(y, i + 1), at.call(y + 1, i)])
+				_face(st, [at.call(y, i + 1), at.call(y + 1, i + 1), at.call(y + 1, i)])
+		top.reverse()
+		_face(st, top))

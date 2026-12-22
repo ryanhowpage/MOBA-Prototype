@@ -25,6 +25,8 @@ var _col := Color.WHITE
 var _accent := Color.WHITE
 var _head: Node3D
 var _lance := false
+## A kit's own head (FxKit.head): its +Z is the nose.
+var _aimed := false
 var _life := 0.0
 
 
@@ -68,7 +70,10 @@ func _process(delta: float) -> void:
 		return
 	global_position += to / d * step
 	if _head != null:
-		if _lance:
+		if _aimed:
+			if Vector2(to.x, to.z).length_squared() > 0.0001:
+				_head.look_at(aim, Vector3.UP, true)
+		elif _lance:
 			# Point the slug down its path (its -Z is the nose).
 			if Vector2(to.x, to.z).length_squared() > 0.0001:
 				_head.look_at(aim, Vector3.UP)
@@ -88,6 +93,15 @@ func _build_visual() -> void:
 		_col = _col.lerp(Color(0.6, 1.0, 0.75), 0.5)
 	_head = Node3D.new()
 	add_child(_head)
+	var kit := FxKit.of(rec.get("key", ""))
+	if kit != null and rec.shape in kit.shapes:
+		# The Voyager's own shot, nose first.
+		_aimed = true
+		rec.color = _col
+		kit.head(_head, rec, kit.hop_size)
+		if kit.hop_trail:
+			AbilityFx.particles(self, AbilityFx.motif_spec(rec, "trail", 0.6))
+		return
 	if rec.get("shape", "") == "lance":
 		_build_lance()
 		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)

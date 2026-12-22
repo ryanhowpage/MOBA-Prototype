@@ -118,6 +118,14 @@ func _play() -> void:
 		p.cooldowns[k] = 0.0
 		p.mana = p.max_mana
 		p.face_point(ally.global_position if to_ally else foe.global_position)
+		if a.kind == "reform":  # Corvid's blink needs an enemy she has marked
+			foe.flock_by = p
+			foe.flock_stacks = 1
+			foe.flock_time = 5.0
+		if a.kind == "gather":  # Accretor's Gather needs debris lying around
+			for x in [2.0, 3.5]:
+				p._debris_ready_at = 0.0
+				p.drop_debris(Vector3(x, 0, 0.5))
 		await _wait(0.7)
 		_mark(k)
 		if not p.cast(k, ally.global_position if to_ally else foe.global_position):

@@ -143,7 +143,7 @@ func _land() -> void:
 		_body.position.y = 0.0
 	if _halo != null:
 		_halo.visible = true
-	if AbilityFx.enabled() and kind.begins_with("crate"):
+	if AbilityFx.enabled() and kind.begins_with("crate") and FxKit.of(fx_style) == null:
 		var root := AbilityFx.spawn_root(global_position, 0.7)
 		if root != null:
 			AbilityFx.shock_ring(root, Vector3(0, 0.05, 0), _col, 1.2 * power, 0.4)

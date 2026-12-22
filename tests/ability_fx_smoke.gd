@@ -207,6 +207,11 @@ func _test_kits() -> void:
 
 
 ## A shot, and a fog where nothing can be seen, for _test_kit_safety.
+class FakeRunner extends Node3D:
+	var team := 0
+	var dashing := true
+
+
 class FakeShot extends Node3D:
 	var team := 0
 
@@ -219,13 +224,22 @@ class AllFog:
 		return false
 
 
+## Counts the passives it is asked to draw on a target, for _test_kit_safety.
+class CountingKit extends FxKit:
+	var drawn := 0
+
+	func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
+		drawn += 1
+		return true
+
+
 ## What a kit must survive: hooks it doesn't fill in, units that leave, zones
 ## without a duration. And it must never show what the fog hides.
 func _test_kit_safety() -> void:
 	var plain := FxKit.new()
 	var missing := []
 	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail",
-			"hit", "tether", "caught", "dash", "idle", "dress"]:
+			"hit", "tether", "caught", "dash", "idle", "dress", "struck", "charging", "lit"]:
 		if not plain.has_method(hook):
 			missing.append(hook)
 	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
@@ -260,6 +274,79 @@ func _test_kit_safety() -> void:
 		made[team] = here.get_child_count() - before
 	_check(made[Game.TEAM_BLUE] == 1 and made[Game.TEAM_RED] == 0, "Ice Lance leaves no spikes in the fog for an enemy to see (%s)" % [made])
 
+	# WakeFx: the same rule for what any dash or shot drops, for both viewers.
+	var dropped := {}
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		Game.vision = AllFog.new()
+		var shot := FakeShot.new()
+		shot.team = team
+		here.add_child(shot)
+		var count := [0]
+		var wake := WakeFx.after(shot, 0.5, func(_root: Node3D, _way: Vector3, _n: int) -> void: count[0] += 1)
+		wake._process(0.01)
+		shot.position.x += 1.1
+		wake._process(0.01)
+		dropped[team] = count[0]
+	_check(dropped[Game.TEAM_BLUE] == 2 and dropped[Game.TEAM_RED] == 0, "a wake drops its pieces, but none in the fog for an enemy to see (%s)" % [dropped])
+	var steam := VentFx.open(here, Color.GRAY, Color.WHITE, [[Vector3.ZERO, Vector3.UP, 0.5, 0.0]], 2.0)
+	var blow: Node = steam.get_child(0)
+	steam.age = 1.0
+	blow._process(0.0)
+	var again: float = blow.data[0].r
+	for i in 9:
+		steam.age = 1.0 + i
+		blow._process(0.0)
+	_check(again > 0.0 and blow.data.all(func(d: Color) -> bool: return d.a == 0.0), "a vent keeps blowing, then stops when its time is up")
+	for secs in [0.2, 0.5, 0.75, 1.5]:
+		var hiss := VentFx.open(here, Color.GRAY, Color.WHITE, [[Vector3.ZERO, Vector3.UP, 0.5, 0.1]], secs, 0.6, 5)
+		var over := 0.0
+		var puffs := 0
+		for d: Color in hiss.get_child(0).data:
+			if d.a > 0.0:
+				puffs += 1
+				over = maxf(over, d.r + d.g)
+		_check(puffs > 0 and over <= 0.1 + secs + 0.13, "a %.2f s hiss is over in time (%d puffs, last gone at %.2f s)" % [secs, puffs, over])
+
+	# What leads a dash hides with the unit, and leaves no sparks on the hidden part.
+	Game.vision = null
+	var runner := FakeRunner.new()
+	runner.visible = false
+	here.add_child(runner)
+	var bow := WakeFx.lead(runner, 1.0)
+	var sparks := CPUParticles3D.new()
+	bow.add_child(sparks)
+	_check(not bow.visible, "a hidden unit's dash shows nothing, not even for one frame")
+	bow._process(0.01)
+	var quiet := not sparks.emitting
+	runner.visible = true
+	bow._process(0.01)
+	_check(quiet and bow.visible and sparks.emitting, "its sparks start only once the unit is seen")
+	runner.visible = false
+	bow._process(0.01)
+	_check(not bow.visible and not sparks.emitting, "and stop when it goes out of sight again")
+
+	# A wall that was already up when a player joined is not welded together again.
+	var welds := {}
+	for wait in [0.4, 0.0]:
+		var wall := Construct.new()
+		wall.kind = "wall"
+		wall.visual_only = true
+		wall.delay = wait
+		wall.duration = 5.0
+		wall.a = Vector3(-2, 0, 0)
+		wall.b = Vector3(2, 0, 0)
+		var crew = FxKit.of("drydock").get_script().Crew.new()
+		crew.kit = FxKit.of("drydock")
+		crew.job = wall
+		here.add_child(wall)
+		wall.set_process(false)
+		wall.add_child(crew)
+		var had := here.get_child_count()
+		wall._time = 0.5
+		crew._process(0.01)
+		welds[wait] = here.get_child_count() - had
+	_check(welds[0.4] > 1 and welds[0.0] == 0, "a wall already standing is not built again for someone who joins (%s)" % [welds])
+
 	Game.vision = null
 	var from := Node3D.new()
 	var to := Node3D.new()
@@ -283,6 +370,26 @@ func _test_kit_safety() -> void:
 	to.visible = false
 	cord._process(0.01)
 	_check(tied and not cord.visible, "a cord reaches from one unit to the other and hides when either can't be seen")
+	var counting := CountingKit.new()
+	var kept = FxKit.of("passive:ballast")
+	FxKit._kits["passive:ballast"] = counting
+	var passive := FxCatalog.recipe("passive:ballast")
+	var hidden := AbilityFx._struck({}, from, to, passive)
+	to.visible = true
+	var seen := AbilityFx._struck({}, from, to, passive)
+	_check(seen and not hidden and counting.drawn == 1, "a passive is drawn on its target only while the viewer sees it")
+	var caster := Unit.new()
+	var foe := Unit.new()
+	for unit in [caster, foe]:
+		unit.set_process(false)
+		here.add_child(unit)
+	foe.visible = false
+	var roots := get_tree().get_node_count_in_group("ability_fx")
+	AbilityFx.passive({"unit": caster, "tgt": foe, "st": "passive:ballast", "pe": "repel"})
+	# One root rides on the caster; nothing is drawn at or toward the target.
+	var drawn := get_tree().get_node_count_in_group("ability_fx") - roots
+	_check(drawn <= 1, "a passive draws nothing at a target the viewer can't see (%d roots)" % drawn)
+	FxKit._kits["passive:ballast"] = kept
 	here.remove_child(to)
 	chain._process(0.01)
 	cord._process(0.01)
@@ -295,6 +402,13 @@ func _test_kit_safety() -> void:
 	holder.free()
 	cord._process(0.01)
 	_check(cord.is_queued_for_deletion(), "a cord lets go when whatever held it is gone")
+	var before := here.get_child_count()
+	var double := FxCatalog.recipe("mirage:W")
+	var riding := Node3D.new()
+	from.add_child(riding)
+	FxKit.of("mirage").help(riding, double, 1.0, from, to)
+	_check(double.get("quiet", false) and riding.get_child_count() == 0 and here.get_child_count() == before + 1
+			and here.get_child(before).name != "Cord", "Mirage's Double draws one haze in the world and nothing on the real one")
 	var dying := Unit.new()
 	dying.set_process(false)
 	here.add_child(dying)
@@ -302,6 +416,34 @@ func _test_kit_safety() -> void:
 	dying.alive = false
 	cord._process(0.01)
 	_check(cord.is_queued_for_deletion(), "a cord lets go of a unit that dies")
+	var fallen := Unit.new()
+	fallen.set_process(false)
+	here.add_child(fallen)
+	var gears := AbilityFx.attach_root(fallen, 60.0)
+	GearFx.tie(gears)
+	gears.get_child(0)._process(0.01)
+	var rode: bool = not gears.is_queued_for_deletion()
+	fallen.alive = false
+	gears.get_child(0)._process(0.01)
+	_check(rode and gears.is_queued_for_deletion(), "gears, plates and beacons leave a unit that goes down")
+	var far := [0.2]
+	var winch := GearFx.reel(here, 4, 5.0, Color.GRAY, ["403020", "C0A060", "FFFFFF"], 0.45, 1.0, func() -> float: return far[0])
+	var wound: bool = is_zero_approx(winch.reach)
+	far[0] = 7.0
+	winch._process(0.01)
+	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
+	dying.alive = true
+	dying.shield = 50.0
+	var shell := OrbitFx.wear(dying, "Shell", 3.0, true)
+	shell._process(1.0)
+	var held := not shell.is_queued_for_deletion()
+	dying.shield = 0.0
+	shell._process(0.1)
+	var timed := OrbitFx.wear(dying, "Coat", 3.0)
+	timed._process(2.9)
+	held = held and not timed.is_queued_for_deletion()
+	timed._process(0.2)
+	_check(held and shell.is_queued_for_deletion() and timed.is_queued_for_deletion(), "worn pieces last as long as the shield or the buff does")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1
@@ -313,7 +455,7 @@ func _test_kit_safety() -> void:
 ## Whether anything under `root` stands well above the floor.
 func _stands(root: Node3D) -> bool:
 	for n in root.find_children("*", "VisualInstance3D", true, false):
-		if (n is RiseFx.Pieces or n is FlameFx.Fire or n is PuffFx.Cloud or n is StrandFx.Strands) and n.tall > 0.4:
+		if "tall" in n and n.tall + n.global_position.y > 0.4:
 			return true
 		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
 			return true
@@ -532,11 +674,11 @@ func _test_monolith_rework() -> void:
 	_place(p, me)
 	_place(enemy, me + Vector3(12, 0, 0))
 	await _frames(2)
-	# The hook head.
+	# The hook head: the black hole and the stones caught round it.
 	var head := Node3D.new()
 	add_child(head)
 	AbilityFx._shape(head, FxCatalog.recipe("monolith:E", "hook"), 0.9)
-	_check(FxCatalog.recipe("monolith:E").shape == "singularity" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
+	_check(FxCatalog.recipe("monolith:E").shape == "event" and head.get_child_count() >= 2, "Gravity Hook flies as a black hole (%d parts)" % head.get_child_count())
 	head.free()
 	# The pull and the lunge.
 	var before := _fx_count()
@@ -834,6 +976,16 @@ func _test_statuses() -> void:
 			await _wait(0.3)
 		else:
 			await _frames(2)
+		if id in StatusFx.MARKS:
+			await _wait(0.1)
+			# Marks stand on the unit with their count (MarkFx).
+			var kind: String = {"nightmarked": "night", "flocked": "flock", "shredded": "shred"}[id]
+			var marks: MarkFx = fx.get_node_or_null("MarkFx")
+			_check(marks != null and marks.count_of(kind) > 0, "%s stands on the unit, one piece per stack" % id)
+			_set_status(who, id, false)
+			await _wait(0.1)
+			_check(marks != null and marks.count_of(kind) == 0, "%s goes when it ends" % id)
+			continue
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
@@ -1010,6 +1162,11 @@ func _set_status(u, id: String, on: bool) -> void:
 				if on and v != u and is_instance_valid(v) and v.alive:
 					u.taunt_by = v
 					break
+		"nightmarked":
+			u.remove_meta(StackMarks.META)
+			u.marks_time = t
+			if on:
+				u.set_meta(StackMarks.META, {1: {"n": 2, "until": Game.match_time + t, "src": Game.player}})
 		_:
 			# Statuses in the second snapshot word are a timer field each.
 			if StatusFx.FLAGS2.has(id) and StatusFx.FLAGS2[id][1] in u:

@@ -141,16 +141,17 @@ func _ready() -> void:
 	var pw := ChampionPanel.PANEL_SIZE.x / 2.0
 	_anchor(_panel, 0.5, 1.0, 0.5, 1.0, -pw, -8 - ChampionPanel.PANEL_SIZE.y, pw, -8)
 
-	# Talent choice, bottom left (clear of the panel at 1280 x 720).
+	# Talent choice, bottom left (clear of the panel at 1280 x 720). Both
+	# pickers grow up from their bottom edge to fit their cards.
 	_talents = TalentPicker.new()
 	_talents.champ = champ
 	add_child(_talents)
-	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -PICKER_BOTTOM)
+	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM, 16 + TalentPicker.WIDTH, -PICKER_BOTTOM)
 	# Leftover skill points buy stats, in the same spot (never both at once).
 	_stat_points = StatPointPicker.new()
 	_stat_points.champ = champ
 	add_child(_stat_points)
-	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -PICKER_BOTTOM)
+	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM, 16 + TalentPicker.WIDTH, -PICKER_BOTTOM)
 
 	# Items: a 3 x 2 grid (plus the ward slot) right beside the ability panel,
 	# on its left, bottom-aligned with it, so items sit next to the abilities
@@ -616,12 +617,9 @@ func _place_minimap() -> void:
 		# Ally portraits in a row above a left minimap: the pickers go above them.
 		if Display.portrait_place == "minimap" and _portraits != null:
 			picker_bottom = maxf(picker_bottom, 16.0 + want.y + 6.0 + AllyPortraits.SIZE.y + 8.0)
-	if _talents != null:
-		var ts := TalentPicker.SIZE
-		_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ts.y, 16 + ts.x, -picker_bottom)
-	if _stat_points != null:
-		var ss := StatPointPicker.SIZE
-		_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ss.y, 16 + ss.x, -picker_bottom)
+	for picker in [_talents, _stat_points]:
+		if picker != null:
+			_anchor(picker, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom, 16 + TalentPicker.WIDTH, -picker_bottom)
 	_place_portraits()
 
 

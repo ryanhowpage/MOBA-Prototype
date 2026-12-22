@@ -401,6 +401,13 @@ def split(upper, lower, joint_y, width, axis=1):
     return fn
 
 
+def pinned(rule, y):
+    """One fixed mix for a whole piece: what `rule` gives at height `y`. For
+    gear on a belt, so it stays on when the body leans, without bending."""
+    mix = rule(Vector((0, y, 0)))
+    return lambda co: dict(mix)
+
+
 def blend(*rules):
     """Weighted mix of other rules: blend((rule_a, fn_a), (rule_b, fn_b))
     where fn(co) gives each rule's share."""

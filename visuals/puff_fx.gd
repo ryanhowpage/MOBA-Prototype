@@ -83,3 +83,73 @@ static func disc(count: int, r: float, size: float, drift := 0.0, delay := 0.0) 
 			way.cross(Vector3.UP) * drift * (0.6 + 0.8 * RiseFx.odd(i * 3)),
 			size * (0.75 + 0.5 * RiseFx.odd(i * 5)) * (1.0 - 0.25 * near), delay + 0.12 * RiseFx.odd(i * 7)])
 	return puffs
+
+
+## Leaves a puff or two every `step` meters behind `target` as it moves, in
+## the low and high colors given. Set the rest on what it returns. The trail
+## goes when `target` does, or with the dash if `dashing` is set.
+static func trail(target: Node3D, low: Color, high: Color, step: float) -> Trail:
+	var t := Trail.new()
+	t.target = target
+	t.low = low
+	t.high = high
+	t.step = step
+	return t if AbilityFx.spawn_into_world(t, target.global_position) else null
+
+
+class Trail extends Node3D:
+	var target: Node3D
+	var low: Color
+	var high: Color
+	var step := 0.6
+	var size := 0.6
+	var count := 3
+	var life := 0.7
+	var thick := 0.55
+	## How fast each puff is thrown to the sides and up, m/s.
+	var out := 0.8
+	var up := 0.7
+	## Only while `target` dashes.
+	var dashing := false
+	## Goes with this node too, when set.
+	var keeper = self
+	## Called with (where, which way) for every step, to leave more than dust.
+	var each := Callable()
+	var _last := Vector3.INF
+	var _n := 0
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if not AbilityFx._ok(target) or not is_instance_valid(keeper) or (dashing and _t > 0.1 and target.get("dashing") != true):
+			queue_free()
+			return
+		var here := Vector3(target.global_position.x, 0, target.global_position.z)
+		var way := here - _last
+		# A blink or a respawn is not a trail.
+		if _last == Vector3.INF or way.length() > 6.0:
+			_last = here
+			return
+		if way.length() < step:
+			return
+		var from := _last
+		_last = here
+		_n += 1
+		# Nothing where the viewer can't see: an enemy in the fog stays hidden.
+		if (target is Unit and not AbilityFx.viewer_sees(target)) or ("team" in target and not Game.viewer_sees_landing(int(target.team), from)):
+			return
+		var root := AbilityFx.spawn_root(from, life * 1.3)
+		if root == null:
+			return
+		root.name = "TrailPuffs"
+		way = way.normalized()
+		var side := way.cross(Vector3.UP)
+		var puffs := []
+		for i in count:
+			var odd := RiseFx.odd(_n * 7 + i * 3)
+			var s := (float(i) + 0.5) / count * 2.0 - 1.0
+			puffs.append([side * s * size * 0.6 + way * (odd - 0.5) * step + Vector3(0, size * 0.25, 0),
+				side * s * out - way * 0.4 + Vector3.UP * up * (0.5 + odd), size * (0.7 + 0.6 * odd), 0.0])
+		PuffFx.burst(root, low, high, puffs, life, thick)
+		if each.is_valid():
+			each.call(root, way)

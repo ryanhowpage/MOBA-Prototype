@@ -7,8 +7,14 @@ extends Node3D
 ## Writes <id>.png: a row per ability (passive, Q, W, E, R) and a column per
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
+## keys=R2 is R in Thrum's second brood; his minions stand by him.
 ## CQ, CW and CE are Zerus's Condensed abilities.
-## view=enemy shows what the other team sees, cols= changes the moments.
+## view=enemy shows what the other team sees, cols= changes the moments and
+## last= films that many seconds of each (for things that stand a while) and
+## again= presses the key a second time after that many seconds.
+## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## ally= picks who stands with them (a bond's own effect can cover theirs).
+## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
@@ -17,7 +23,11 @@ const TARGET := Vector3(2.2, 0, 0)
 var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
+var _ally := "rivet"
+var _gap := 4.4
 var _cols := 6
+var _last := 0.0
+var _again := 0.0
 var _enemy_view := false
 var _frames_too := false
 var _main: Node
@@ -33,6 +43,14 @@ func _ready() -> void:
 			_keys = a.substr(5).split(",")
 		elif a.begins_with("cols="):
 			_cols = maxi(a.substr(5).to_int(), 2)
+		elif a.begins_with("last="):
+			_last = a.substr(5).to_float()
+		elif a.begins_with("again="):
+			_again = a.substr(6).to_float()
+		elif a.begins_with("ally="):
+			_ally = a.substr(5)
+		elif a.begins_with("gap="):
+			_gap = a.substr(4).to_float()
 		elif a == "view=enemy":
 			_enemy_view = true
 		elif a == "frames=on":
@@ -86,18 +104,59 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	return c
 
 
+func _brood_minions() -> Array:
+	var out := []
+	for i in DroneDruidKit.KINDS.size():
+		var m := Minion.new()
+		m.configure(DroneDruidKit.KINDS[i], Game.TEAM_BLUE)
+		add_child(m)
+		m.global_position = [Vector3(-1.2, 0, 2.4), Vector3(-0.8, 0, -2.2), Vector3(-3.6, 0, -2.0)][i]
+		out.append(m)
+	return out
+
+
+## Lets `n` frames pass without drawing them, which is what takes the time.
 func _frames(n: int) -> void:
+	RenderingServer.render_loop_enabled = _frames_too
 	for i in n:
 		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+
+
+## What an ability needs before it can be cast: Rail Slide and Slam a magnetized
+## enemy, Gather some debris.
+func _set_up(p: Champion, key: String, enemy: Champion) -> void:
+	var effect: String = p.data.passive.effect if p.data.passive != null else ""
+	if effect == "ferrous_skin" and key in ["E", "R"]:
+		Magnetize.apply(p, enemy, 5.0)
+	elif effect == "accrete" and key == "Q":
+		for x in [2.6, 4.0]:
+			p._debris_ready_at = 0.0
+			p.drop_debris(Vector3(x, 0, 1.0 - x * 0.4))
+
+
+## Passives that go off with their own event rather than through _fire_passive.
+func _own_passive(p: Champion, enemy: Champion) -> void:
+	match p.data.passive.effect:
+		"ferrous_skin":
+			Magnetize.apply(p, enemy, 5.0)
+		"accrete":
+			p._debris_ready_at = 0.0
+			p.drop_debris(p.global_position + Vector3(1.5, 0, 0.5))
+			Game.emit_fx("passive", p, null, {"effect": "accrete"})
 
 
 func _film(id: String) -> void:
 	var rows: Array = []
 	for row_key in _keys:
-		var key := row_key
+		var key := row_key.left(1) if id == "drone_druid" else row_key.get_slice("/", 0)
+		var stance := row_key.get_slice("/", 1) if "/" in row_key else ""
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
-		var ally := _voyager("rivet" if id != "rivet" else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
-		var enemy := _voyager("bloom", Game.TEAM_RED, TARGET)
+		var extras := []
+		if id == "drone_druid":
+			extras = _brood_minions()
+		var ally := _voyager(_ally if id != _ally else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
+		var enemy := _voyager("bloom", Game.TEAM_RED, Vector3(_gap - 2.2, 0, 0))
 		Game.player = p
 		AbilityFx.viewer_team = enemy.team if _enemy_view else p.team
 		while p.level < 18:
@@ -135,20 +194,59 @@ func _film(id: String) -> void:
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
+		if key != "P" and p.abilities[key].kind == "cone":
+			# A strike short enough to miss from here: bring the enemy into it.
+			enemy.global_position = p.global_position + Vector3(p.abilities[key].cast_range * 0.7, 0, 0)
+		if id == "drone_druid" and row_key.length() > 1:
+			DroneDruidKit.shift(p, row_key.right(1).to_int() - 1)
+		if id == "drone_druid" and key == "R":
+			# Hatch on open deck, not on top of someone.
+			enemy.global_position = Vector3(4.2, 0, -2.6)
+		_set_up(p, key, enemy)
+		if stance == "night" and key != "P":
+			p.night_stance = 1.0
+		elif stance == "dual":
+			p.dual_time = 3.0
+		if p.data.passive.effect == "planet_model" and key in ["W", "E"]:
+			# Orrery's planets: some to send and some to spin.
+			PlanetOrbiter.grant(p, p, 3, 8.0, p.abilities.R)
+		if key != "P" and p.data.passive != null and p.data.passive.trigger == "stack_marks":
+			# Some abilities only go off on a marked enemy.
+			StackMarks.add(p, enemy, 3, 3, 6.0)
 		await _frames(12)
 		var life := 1.1
 		if key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
-			if id != "epoch":
+			if stance == "night":
+				p.swap_stance()
+			elif id != "epoch":
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
+			_own_passive(p, enemy)
+			if p.data.passive.effect == "spellblade":
+				# The charge, then the attack that spends it.
+				get_tree().create_timer(0.35).timeout.connect(func() -> void:
+					Game.emit_fx("passive", p, null, {"target": enemy, "effect": "spellblade_hit"}))
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0
 			p.mana = p.max_mana
+			if a.kind in ["mirror_step", "laser"]:
+				# Photon needs a mirror to step to and to split her beam.
+				Mirror.place(p, Vector3(1.0, 0, -1.7), 8.0, 2, id + ":Q")
+				await _frames(10)
 			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+			if id == "drone_druid" and key == "R":
+				aim = Vector3(1.5, 0, 0.2)
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
-			life = a.delay + (a.flight_time if a.kind == "transfer_orbit" else 0.0) + (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield"] else 1.1)
+			if p.is_charging():
+				# A charged ability: hold it a moment, then let it go.
+				await _frames(12)
+				p.release_charge(aim)
+			life = a.charge_time + a.delay + (a.flight_time if a.kind in ["transfer_orbit", "drop"] else 0.0) \
+					+ (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield", "flare_aura", "orbit_lock"] else 1.1)
+		if _last > 0.0:
+			life = _last
 		var row: Array = []
 		var at := 2
 		await _frames(2)
@@ -157,6 +255,8 @@ func _film(id: String) -> void:
 			while at < want:
 				await _frames(1)
 				at += 1
+				if _again > 0.0 and at == roundi(_again * 30.0) and key != "P":
+					p.cast(key, enemy.global_position)
 				if _frames_too:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, row_key, at], 0.92)
@@ -166,7 +266,10 @@ func _film(id: String) -> void:
 		print("%s %s filmed" % [id, row_key])
 		for n in get_tree().get_nodes_in_group("ability_fx"):
 			n.queue_free()
-		for c in [p, ally, enemy]:
+		for n in get_children():
+			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome:
+				n.queue_free()
+		for c in [p, ally, enemy] + extras:
 			c.queue_free()
 		await _frames(20)
 	var sheet := Image.create(VIEW.x * _cols, VIEW.y * rows.size(), false, Image.FORMAT_RGB8)

@@ -11,17 +11,20 @@ extends RefCounted
 ##   E Bounce      bounce(): a take-off puff, a 2 m landing marker everyone
 ##                 sees (team band from AbilityFx.mark_zone), and a dust and
 ##                 canvas shockwave on landing.
-##   R Inflate     DomeFx: a cream canvas dome with orange tape ribs, a red
+##   R Inflate     DomeFx: a quilted canvas dome on inflated orange ribs, a red
 ##                 rim on the enemy side, a floating health bar, tears at 66%
 ##                 and 33% health, a burst into strips with a white ring to
 ##                 5 m when broken, and a quiet deflate on natural expiry.
 ##                 dress_dome(entity) binds one to the kit's dome entity,
 ##                 reading hp / max_hp and the popped / deflated signals
 ##                 (all guarded, so a dome without them still draws).
-##   Passive       SeamGlow: thin seam lines glowing while Pressurized is on
+##   Passive       SeamGlow: seams glowing while Pressurized is on
 ##                 (champion.passive_active, else health above 70%), a hex
 ##                 ripple where each hit lands, and a hiss puff when it turns off.
 ## Colors stay in Bivouac's warm cream and amber hue with safety-orange tape.
+
+## The soft things themselves: foam, cushions, jets of air.
+const Kit := preload("res://visuals/fx_kits/bivouac.gd")
 
 const CREAM := Color("FFF1CC")
 const FOAM := Color("FFF8E8")
@@ -64,11 +67,8 @@ static func foam_stream(u, aim: Vector3, rec: Dictionary, length := Q_LENGTH, wi
 	root.name = "BurstSeal"
 	# Root's local +Z points along the spray.
 	root.look_at(root.global_position - dir, Vector3.UP)
-	# The stream: fast foam puffs racing down the line, plus orange specks.
-	var spray := {"tex": "smoke", "col": FOAM, "add": false, "amount": 46, "life": 0.42, "once": true,
-		"pos": Vector3(0, 0.9, 0.5), "dir": Vector3(0, -0.12, 1), "spread": 7.0, "speed": length / 0.42,
-		"damping": 2.0, "size": 0.34, "grow": 2.2, "explosive": 0.35}
-	AbilityFx.particles(root, spray)
+	# The stream: a fat wet jet of foam racing down the line, plus orange specks.
+	Kit.spray(root, length, width)
 	AbilityFx.particles(root, {"tex": "dot", "col": TAPE, "amount": 16, "life": 0.4, "once": true,
 		"pos": Vector3(0, 0.9, 0.5), "dir": Vector3(0, -0.1, 1), "spread": 10.0, "speed": length / 0.4,
 		"size": 0.08, "explosive": 0.5})
@@ -83,18 +83,18 @@ static func foam_stream(u, aim: Vector3, rec: Dictionary, length := Q_LENGTH, wi
 	strip.position = Vector3(0, 0.05, length * 0.5)
 	root.add_child(strip)
 	var tw := strip.create_tween()
-	tw.tween_property(sm, "albedo_color:a", 0.7, 0.3)
+	tw.tween_property(sm, "albedo_color:a", 0.4, 0.3)
 	tw.tween_property(sm, "albedo_color", Color(CREAM.darkened(0.15), 0.0), Q_SLOW).set_ease(Tween.EASE_IN)
 	# Foam blobs that swell along the line as the spray reaches them.
-	var n := int(length / 0.55)
+	var n := int(length / 0.32)
 	for i in n:
 		var t := (i + 0.5) / n
 		var side := randf_range(-0.42, 0.42) * width
-		var blob := _foam_blob(root, Vector3(side, 0.06, t * length), randf_range(0.16, 0.3))
+		var blob := _foam_blob(root, Vector3(side, 0.06, t * length), randf_range(0.2, 0.42))
 		blob.scale = Vector3.ONE * 0.01
 		var bt := blob.create_tween()
 		bt.tween_interval(t * 0.4)
-		bt.tween_property(blob, "scale", Vector3(1.0, 0.55, 1.0), 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		bt.tween_property(blob, "scale", Vector3(1.0, 0.8, 1.0), 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 		bt.tween_interval(Q_SLOW * 0.6)
 		bt.tween_property(blob, "scale", Vector3(0.6, 0.05, 0.6), Q_SLOW * 0.4).set_ease(Tween.EASE_IN)
 	return root
@@ -113,22 +113,10 @@ static func foam_crust(target, secs := Q_SLOW) -> Node3D:
 	root.name = "FoamCrust"
 	root.add_to_group("ability_fx")
 	target.add_child(root)
-	for i in 7:
-		var a := TAU * i / 7.0 + randf_range(-0.2, 0.2)
-		var r := 0.38 * sc
-		_foam_blob(root, Vector3(cos(a) * r, 0.08, sin(a) * r), randf_range(0.14, 0.22) * sc)
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.28 * sc
-	tm.outer_radius = 0.5 * sc
-	tm.rings = 18
-	tm.ring_segments = 8
-	ring.mesh = tm
-	ring.scale = Vector3(1, 0.35, 1)
-	ring.position = Vector3(0, 0.06, 0)
-	ring.material_override = _solid_mat(CREAM.darkened(0.08))
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(ring)
+	for i in 13:
+		var a := i * 2.4 + randf_range(-0.2, 0.2)
+		var r := (0.30 + 0.24 * RiseFx.odd(i)) * sc
+		_foam_blob(root, Vector3(cos(a) * r, 0.1 * sc, sin(a) * r), randf_range(0.15, 0.27) * sc)
 	root.scale = Vector3.ONE * 0.3
 	var tw := root.create_tween()
 	tw.tween_property(root, "scale", Vector3.ONE, 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
@@ -168,7 +156,7 @@ static func patch_throw(src, target, rec: Dictionary, secs := W_SHIELD) -> void:
 			var snap := AbilityFx.attach_root(target, 0.6)
 			if snap != null:
 				AbilityFx.flash(snap, Vector3(0, 1.0 * sc, 0), CREAM, 0.9 * sc, 0.2)
-				AbilityFx.shock_ring(snap, Vector3(0, 1.0 * sc, 0), TAPE, 0.9 * sc, 0.3, 0.06)
+				Kit.vent(snap, 10, 0.6 * sc, 0.5 * sc, 1.8, 1.0)
 			var shell := HexShell.new()
 			shell.target = target
 			shell.secs = secs
@@ -214,17 +202,14 @@ static func bounce(u, dest: Vector3, rec: Dictionary, air := E_AIR, land_r := E_
 	var viewer := Game.viewer_team()
 	var start := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.2) if viewer < 0 or Game.can_see(viewer, u) else null
 	if start != null:
-		AbilityFx.shock_ring(start, Vector3.ZERO, FOAM, 1.6 * sc, 0.35, 0.14)
-		AbilityFx.particles(start, {"tex": "smoke", "col": Color(CREAM, 0.8), "add": false, "amount": 14,
-			"life": 0.5, "once": true, "pos": Vector3(0, 0.15, 0), "ring": [0.2 * sc, 0.5 * sc], "radial": 3.0,
-			"speed": 0.6, "size": 0.32 * sc, "grow": 2.0})
+		Kit.vent(start, 14, 0.4 * sc, 0.8 * sc, 3.2, 0.6)
 	# The landing shockwave is drawn by AbilityFx.area_land() when the hop's
 	# landing zone actually lands, so an interrupted hop shows none.
 	landing_marker(dest, team, rec, air, land_r, ability)
 
 
 ## The landing marker: a ring and the recipe's ground pattern, banded in
-## `team`'s color (thick with teeth for enemies), pulling in as the hop lands.
+## `team`'s color (thick with teeth for enemies).
 static func landing_marker(dest: Vector3, team: int, rec: Dictionary, air := E_AIR, land_r := E_LAND, ability = null) -> Node3D:
 	if not Game.viewer_sees_landing(team, dest):
 		return null
@@ -239,21 +224,20 @@ static func landing_marker(dest: Vector3, team: int, rec: Dictionary, air := E_A
 		m.set_shader_parameter("edge_color", AbilityFx.STUN_EDGE)
 		m.set_shader_parameter("rim_style", 1)
 	m.set_shader_parameter("intensity", 0.9)
-	AbilityFx.collapse_ring(root, Vector3.ZERO, Color(rec.color, 0.9), land_r * 1.6, air, 0.08)
 	return root
 
 
-## The landing: a dust and canvas shockwave `land_r` wide.
-static func landing_shock(dest: Vector3, rec: Dictionary, land_r := E_LAND) -> void:
+## The landing: a crash mat bursts open under him, cushions all around, and the
+## air goes out of it `land_r` wide.
+static func landing_shock(dest: Vector3, _rec: Dictionary, land_r := E_LAND) -> void:
 	var root := AbilityFx.spawn_root(Vector3(dest.x, 0.0, dest.z), 1.4)
 	if root == null:
 		return
 	root.name = "BounceLand"
-	AbilityFx.shock_ring(root, Vector3.ZERO, rec.color, land_r / 0.95, 0.4, 0.16)
-	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), TAPE, land_r * 0.7, 0.3, 0.06)
-	AbilityFx.particles(root, {"tex": "smoke", "col": Color(SOFT.lightened(0.35), 0.75), "add": false, "amount": 24,
-		"life": 0.8, "once": true, "pos": Vector3(0, 0.15, 0), "ring": [0.3, land_r * 0.6], "radial": 4.0,
-		"speed": 1.0, "size": 0.45, "grow": 2.2, "damping": 1.5, "gravity": Vector3(0, 0.2, 0)})
+	Kit.cushions(root, 10, land_r * 0.62, Vector3(1.05, 0.62, 0.8), 0.8)
+	Kit.cushions(root, 6, land_r * 0.3, Vector3(0.75, 0.34, 0.65), 0.7, 0.03)
+	Kit.vent(root, 18, land_r * 0.6, 0.95, 3.0, 0.6, 0.05)
+	Kit.vent(root, 12, land_r * 0.7, 0.7, 2.0, 0.9, 0.45)
 	# Canvas scraps flicked up by the squash.
 	var scraps := AbilityFx.particles(root, {"tex": "frame", "col": CANVAS, "amount": 12, "life": 0.7, "once": true,
 		"pos": Vector3(0, 0.2, 0), "dir": Vector3.UP, "spread": 60.0, "speed": 4.0, "size": 0.2,
@@ -333,10 +317,10 @@ static func _foam_blob(parent: Node3D, pos: Vector3, r: float) -> MeshInstance3D
 	var s := SphereMesh.new()
 	s.radius = r
 	s.height = r * 2.0
-	s.radial_segments = 10
-	s.rings = 5
+	s.radial_segments = 14
+	s.rings = 7
 	mi.mesh = s
-	mi.material_override = _solid_mat(FOAM.lerp(CREAM, randf() * 0.5), 0.35)
+	mi.material_override = _solid_mat(FOAM.lerp(CREAM, randf()), 0.12)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	parent.add_child(mi)
@@ -351,6 +335,13 @@ static func _solid_mat(col: Color, glow := 0.4) -> StandardMaterial3D:
 	m.emission_enabled = true
 	m.emission = col
 	m.emission_energy_multiplier = glow
+	return m
+
+
+## Canvas you can see the wearer through, still shaded like cloth.
+static func _quilt_mat(col: Color) -> StandardMaterial3D:
+	var m := _solid_mat(col, 0.1)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
 
 
@@ -383,6 +374,7 @@ class HexShell extends Node3D:
 	var _plates: Array[MeshInstance3D] = []
 	var _crack_nodes: Array[Node3D] = []
 	var _done := false
+	const PLATE_ALPHA := 0.55
 
 	func _ready() -> void:
 		name = "PatchShell"
@@ -390,19 +382,20 @@ class HexShell extends Node3D:
 		var sc := AbilityFx._scale(target)
 		var s = target.get("shield")
 		_start = float(s) if s != null else 0.0
-		# Two staggered rings of six hex plates, facing out.
+		# Two staggered rings of six quilted hex patches, facing out.
+		var seams := []
 		for row in 2:
 			for i in 6:
 				var a := TAU * (i + 0.5 * row) / 6.0
 				var p := MeshInstance3D.new()
 				var c := CylinderMesh.new()
-				c.top_radius = 0.3 * sc
-				c.bottom_radius = 0.3 * sc
-				c.height = 0.02
+				c.top_radius = 0.24 * sc
+				c.bottom_radius = 0.33 * sc
+				c.height = 0.09 * sc
 				c.radial_segments = 6
 				c.rings = 1
 				p.mesh = c
-				p.material_override = BivouacFx._flat_mat(Color(color.lerp(Color.WHITE, 0.3), 0.32), null, true)
+				p.material_override = BivouacFx._quilt_mat(Color(color.lerp(CREAM, 0.4), PLATE_ALPHA))
 				p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var r := 0.7 * sc
 				var out := Vector3(cos(a), 0, sin(a))
@@ -411,6 +404,11 @@ class HexShell extends Node3D:
 					out * r + Vector3(0, (0.65 + 0.5 * row) * sc, 0))
 				add_child(p)
 				_plates.append(p)
+				seams.append([Transform3D(Basis.looking_at(-out, Vector3.UP) * Basis.from_scale(Vector3.ONE * 0.6 * sc),
+					out * (r + 0.06 * sc) + Vector3(0, (0.65 + 0.5 * row) * sc, 0)), 0.02 * i, 0.12 * sc])
+		# Every patch is sealed with a line of hot tape.
+		StrandFx.up(self, StrandFx.sign_of("patch", [Vector2(0, 0.5), Vector2(0.43, 0.25), Vector2(0.43, -0.25), Vector2(0, -0.5), Vector2(-0.43, -0.25), Vector2(-0.43, 0.25)]),
+			StrandFx.tint(TAPE), seams, secs + 0.6, {"taper": 0.0, "draw_time": 0.35, "strength": 0.7})
 		var tw := create_tween()
 		scale = Vector3.ONE * 0.6
 		tw.tween_property(self, "scale", Vector3.ONE, 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
@@ -439,21 +437,23 @@ class HexShell extends Node3D:
 		_crack_nodes.append(line)
 		for q in _plates:
 			var m := q.material_override as StandardMaterial3D
-			m.albedo_color.a = 0.32 - 0.06 * cracks
+			m.albedo_color.a = PLATE_ALPHA - 0.1 * cracks
 
 	func _shatter() -> void:
 		_done = true
-		var root := AbilityFx.spawn_root(global_position, 0.8)
+		# Nothing where the viewer can't see: it would give the wearer away.
+		var root := AbilityFx.spawn_root(global_position, 0.8) if AbilityFx.viewer_sees(target) else null
 		if root != null:
+			Kit.vent(root, 10, 0.6, 0.55, 2.2, 1.2)
 			AbilityFx.particles(root, {"tex": "hex", "col": Color(color.lerp(Color.WHITE, 0.4), 0.9), "amount": 14,
 				"life": 0.45, "once": true, "pos": Vector3(0, 1.0, 0), "sphere": 0.6, "spread": 180.0, "speed": 2.4,
 				"size": 0.2, "gravity": Vector3(0, -6, 0), "explosive": 0.9})
 		queue_free()
 
 
-## The passive's seam glow on Bivouac: thin cream seams round the suit while
-## Pressurized is on, a hex ripple where each hit lands, a hiss puff when it
-## turns off. Reads champ.passive_active when the kit has it, else health
+## The passive's seam glow on Bivouac: air under pressure running round the
+## suit's seams while Pressurized is on, with a wisp off the valves now and
+## then, a hex ripple where each hit lands, and two jets when it turns off. Reads champ.passive_active when the kit has it, else health
 ## above 70%. Works on puppets too (health and the flag come from the server).
 class SeamGlow extends Node3D:
 	var champ: Node3D
@@ -462,26 +462,18 @@ class SeamGlow extends Node3D:
 	var _hp := -1.0
 	var _ripple_cd := 0.0
 	var _glow := 1.0
-	var _mats: Array[StandardMaterial3D] = []
+	var _seams: StrandFx.Strands
+	var _next_wisp := 1.0
 
 	func _ready() -> void:
 		name = "SeamGlow"
 		var sc := AbilityFx._scale(champ)
 		var col: Color = rec.get("color", CREAM)
-		for h in [0.55, 0.95, 1.3, 1.62]:
-			var mi := MeshInstance3D.new()
-			var t := TorusMesh.new()
-			t.inner_radius = 0.5 * sc * (1.0 if h < 1.5 else 0.7)
-			t.outer_radius = t.inner_radius + 0.025
-			t.rings = 28
-			t.ring_segments = 4
-			mi.mesh = t
-			var m := BivouacFx._flat_mat(Color(col, 0.75), null, true)
-			mi.material_override = m
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.position = Vector3(0, h * sc, 0)
-			add_child(mi)
-			_mats.append(m)
+		var hoops := []
+		for h in [0.62, 1.22]:
+			hoops.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.52 * sc), Vector3(0, h * sc, 0)), 0.0, 0.13 * sc])
+		_seams = StrandFx.up(self, StrandFx.hoop(), StrandFx.tint(col.lerp(TAPE, 0.35)), hoops, 1e6,
+			{"taper": 0.0, "beads": 3.0, "bead_speed": 0.5, "bead_power": 1.0})
 		on = _is_on()
 
 	func _is_on() -> bool:
@@ -505,9 +497,12 @@ class SeamGlow extends Node3D:
 			hiss()
 		on = now
 		_glow = move_toward(_glow, 1.0 if on else 0.0, delta / 0.3)
-		for m in _mats:
-			m.albedo_color.a = 0.75 * _glow
+		_seams.mat.set_shader_parameter("strength", 0.6 * _glow)
 		visible = _glow > 0.01
+		_next_wisp -= delta
+		if _next_wisp <= 0.0 and on and is_visible_in_tree():
+			_next_wisp = 2.4
+			wisp()
 		_ripple_cd -= delta
 		var hp = champ.get("hp")
 		if hp != null:
@@ -516,33 +511,37 @@ class SeamGlow extends Node3D:
 				_ripple_cd = 0.12
 			_hp = float(hp)
 
-	## A faint hex ripple where a hit lands on the suit.
+	## A breath of air off the shoulder valves.
+	func wisp() -> void:
+		var sc := AbilityFx._scale(champ)
+		var root := AbilityFx.attach_root(champ, 1.2)
+		if root != null:
+			PuffFx.burst(root, Kit.AIR[0], Kit.AIR[1], [[Vector3(0.3, 1.5, 0) * sc, Vector3(0.8, 1.2, 0), 0.22 * sc, 0.0],
+				[Vector3(-0.3, 1.5, 0) * sc, Vector3(-0.8, 1.2, 0), 0.22 * sc, 0.1], [Vector3(0.32, 1.52, 0) * sc, Vector3(1.1, 1.5, 0), 0.16 * sc, 0.12]], 0.8, 0.4)
+
+	## A hex ripple where a hit lands on the suit.
 	func ripple() -> void:
 		var sc := AbilityFx._scale(champ)
 		var a := randf() * TAU
 		var pos := Vector3(cos(a) * 0.45 * sc, randf_range(0.7, 1.5) * sc, sin(a) * 0.45 * sc)
 		var r := FxCatalog.recipe("passive:bivouac/ripple")
-		var hx := AbilityFx.sprite(Color(r.color, 0.9), 0.35 * sc, "hex", pos)
-		hx.name = "SeamRipple"
-		champ.add_child(hx)
-		var tw := hx.create_tween().set_parallel()
-		tw.tween_property(hx, "scale", Vector3.ONE * 2.6, 0.35).set_ease(Tween.EASE_OUT)
-		var m := hx.material_override as StandardMaterial3D
-		tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
-		tw.chain().tween_callback(hx.queue_free)
+		var root := AbilityFx.attach_root(champ, 0.6)
+		if root == null:
+			return
+		root.name = "SeamRipple"
+		StrandFx.up(root, StrandFx.sign_of("dent", [Vector2(0, 0.5), Vector2(0.43, 0.25), Vector2(0.43, -0.25), Vector2(0, -0.5), Vector2(-0.43, -0.25), Vector2(-0.43, 0.25)]),
+			StrandFx.tint(r.accent), [[Transform3D(Basis.looking_at(-pos * Vector3(1, 0, 1), Vector3.UP) * Basis.from_scale(Vector3.ONE * 0.5 * sc), pos), 0.0, 0.14 * sc],
+			[Transform3D(Basis.looking_at(-pos * Vector3(1, 0, 1), Vector3.UP) * Basis.from_scale(Vector3.ONE * 0.8 * sc), pos), 0.07, 0.1 * sc]], 0.4, {"taper": 0.0})
 
-	## The suit losing pressure: a short hiss puff from the shoulders.
+	## The suit losing pressure: both shoulder valves blow.
 	func hiss() -> void:
 		var root := AbilityFx.attach_root(champ, 1.0)
 		if root == null:
 			return
 		root.name = "SeamHiss"
 		var sc := AbilityFx._scale(champ)
-		var r := FxCatalog.recipe("passive:bivouac/off")
-		for x in [-0.35, 0.35]:
-			AbilityFx.particles(root, {"tex": "smoke", "col": Color(r.color, 0.7), "add": false, "amount": 8,
-				"life": 0.6, "once": true, "pos": Vector3(x * sc, 1.55 * sc, 0), "dir": Vector3(signf(x), 1.0, 0),
-				"spread": 25.0, "speed": 1.6, "size": 0.22 * sc, "grow": 2.4, "damping": 2.0})
+		for x in [-1.0, 1.0]:
+			Kit.jet(root, Vector3(0.35 * x, 1.5, 0) * sc, Vector3(x, 0.6, 0.1), 0.42 * sc, 0.5)
 
 
 ## Inflate's dome: a cream canvas hemisphere with orange tape ribs and a
@@ -581,9 +580,8 @@ class DomeFx extends Node3D:
 		_canvas.scale = Vector3(0.12, 0.05, 0.12)
 		var tw := create_tween()
 		tw.tween_property(_canvas, "scale", Vector3.ONE, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-		var root := AbilityFx.spawn_root(global_position, 1.0)
-		if root != null:
-			AbilityFx.shock_ring(root, Vector3.ZERO, CREAM, radius / 0.95, 0.4, 0.06)
+		# On the dome itself: it is put in its place only after this.
+		Kit.vent(self, 26, radius * 0.7, 0.9, 0.5, 0.7, 0.18)
 
 	func bind(e: Node) -> void:
 		entity = e
@@ -631,9 +629,16 @@ class DomeFx extends Node3D:
 		var ribs := MeshInstance3D.new()
 		ribs.name = "Ribs"
 		ribs.mesh = _rib_mesh(radius * 1.004, 8, 0.11)
-		ribs.material_override = BivouacFx._solid_mat(TAPE, 1.1)
+		ribs.material_override = BivouacFx._solid_mat(TAPE, 0.35)
 		ribs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_canvas.add_child(ribs)
+		# Fat canvas bolsters hold the skirt down all the way round.
+		var bolsters := []
+		for i in 32:
+			var a := TAU * i / 32.0
+			var here := Vector3(cos(a), 0, sin(a)) * (radius - 0.18)
+			bolsters.append([Transform3D(Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(0.42, 0.34, 1.05)), here), 0.16 + 0.005 * i])
+		RiseFx.up(_canvas, Kit.cushion(), Kit.FOLD, Kit.CANVAS, bolsters, 1e4, 0.08)
 		# The rim on the ground: thick red for the enemy side, thin cream for allies.
 		var rim := MeshInstance3D.new()
 		rim.name = "Rim"
@@ -650,7 +655,7 @@ class DomeFx extends Node3D:
 		rim.material_override = _rim_mat
 		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(rim)
-		var gm := AbilityFx.ground_decal(self, Vector3.ZERO, FxCatalog.recipe("bivouac:R"), radius, TAPE, "hex")
+		var gm := AbilityFx.ground_decal(self, Vector3.ZERO, FxCatalog.recipe("bivouac:R"), radius, TAPE, "canvas")
 		AbilityFx.mark_zone(gm, team, null)
 		gm.set_shader_parameter("edge_color", TAPE)
 		gm.set_shader_parameter("intensity", 0.35)
@@ -777,8 +782,9 @@ class DomeFx extends Node3D:
 		if root != null:
 			root.name = "DomePop"
 			AbilityFx.shock_ring(root, Vector3.ZERO, Color.WHITE, radius / 0.95, 0.55, 0.14)
-			AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), TAPE, radius * 0.75, 0.4, 0.06)
 			AbilityFx.flash(root, Vector3(0, radius * 0.4, 0), Color.WHITE, radius * 1.1, 0.2)
+			Kit.vent(root, 24, radius * 0.48, 1.3, 4.5, 1.6)
+			Kit.vent(root, 14, radius * 0.3, 1.3, 3.0, 2.6)
 			for i in 18:
 				var a := TAU * i / 18.0 + randf_range(-0.1, 0.1)
 				var el := randf_range(0.15, 1.2)
@@ -812,40 +818,35 @@ class DomeFx extends Node3D:
 		tw.tween_method(func(v: float) -> void: _canvas_mat.set_shader_parameter("fade", v), 1.0, 0.0, 0.9)
 		tw.tween_property(_rim_mat, "albedo_color:a", 0.0, 0.9)
 		tw.chain().tween_callback(queue_free)
-		AbilityFx.particles(self, {"tex": "smoke", "col": Color(CREAM, 0.35), "add": false, "amount": 10, "life": 0.9,
-			"once": true, "pos": Vector3(0, 0.6, 0), "ring": [radius * 0.3, radius * 0.8], "dir": Vector3.UP,
-			"speed": 0.4, "size": 0.6, "grow": 1.8})
+		Kit.vent(self, 22, radius * 0.62, 0.8, 1.6, 0.4)
 
-	## Ribbons from the base to the crown along `n` meridians.
+	## Inflated tubes from the base to the crown along `n` meridians, `w` thick.
 	static func _rib_mesh(r: float, n: int, w: float) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var steps := 14
+		var steps := 16
+		var sides := 6
 		for k in n:
 			var az := TAU * k / n
-			var side := Vector3(-sin(az), 0, cos(az)) * w * 0.5
+			var side := Vector3(-sin(az), 0, cos(az))
+			var rows := []
+			for i in steps + 1:
+				var e := PI * 0.5 * i / steps
+				var out := Vector3(cos(e) * cos(az), sin(e), cos(e) * sin(az))
+				var row := []
+				# Thinner toward the crown so the ribs meet cleanly.
+				var fat := w * (1.0 - 0.55 * i / steps)
+				for q in sides:
+					var b := TAU * q / sides
+					var way := side * cos(b) + out * sin(b)
+					row.append([out * r + way * fat, way])
+				rows.append(row)
 			for i in steps:
-				var e0 := PI * 0.5 * i / steps
-				var e1 := PI * 0.5 * (i + 1) / steps
-				var p0 := Vector3(cos(e0) * cos(az), sin(e0), cos(e0) * sin(az)) * r
-				var p1 := Vector3(cos(e1) * cos(az), sin(e1), cos(e1) * sin(az)) * r
-				# Narrow the ribbon toward the crown so the ribs meet cleanly.
-				var s0 := side * cos(e0 * 0.8)
-				var s1 := side * cos(e1 * 0.8)
-				for v in [p0 - s0, p0 + s0, p1 + s1, p0 - s0, p1 + s1, p1 - s1]:
-					st.set_normal((v as Vector3).normalized())
-					st.add_vertex(v)
-		# A tape band round the base.
-		var seg := 64
-		for i in seg:
-			var a0 := TAU * i / seg
-			var a1 := TAU * (i + 1) / seg
-			var b0 := Vector3(cos(a0), 0, sin(a0)) * r
-			var b1 := Vector3(cos(a1), 0, sin(a1)) * r
-			var up := Vector3(0, w * 1.6, 0)
-			for v in [b0, b0 + up, b1 + up, b0, b1 + up, b1]:
-				st.set_normal(Vector3(v.x, 0, v.z).normalized())
-				st.add_vertex(v)
+				for q in sides:
+					var p := (q + 1) % sides
+					for v: Array in [rows[i][q], rows[i + 1][p], rows[i][p], rows[i][q], rows[i + 1][q], rows[i + 1][p]]:
+						st.set_normal(v[1])
+						st.add_vertex(v[0])
 		return st.commit()
 
 	## One shared Shader, so the loading screen's warm-up compiles the same one.
@@ -865,21 +866,39 @@ uniform float damage = 0.0;
 uniform float fade = 1.0;
 uniform float time = 0.0;
 varying vec3 lp;
-void vertex() { lp = VERTEX; }
+varying vec3 ln;
+void vertex() { lp = VERTEX; ln = NORMAL; }
 void fragment() {
-	float fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.2);
-	// Quilted canvas panels: soft bands along the meridians and rings.
-	float az = atan(lp.z, lp.x);
-	float panel = 0.5 + 0.5 * cos(az * 16.0);
-	float band = 0.5 + 0.5 * cos(lp.y * 3.0);
-	float quilt = 0.82 + 0.1 * panel + 0.08 * band;
-	float breathe = 0.04 * sin(time * 2.6);
-	vec3 col = canvas.rgb * quilt * (1.0 - 0.25 * damage);
+	// The hemisphere's flat underside would flicker against the deck.
+	if (ln.y < -0.5) {
+		discard;
+	}
+	float fres = pow(max(1.0 - abs(dot(NORMAL, VIEW)), 0.00001), 2.2);
+	float size = length(lp);
+	// Quilted panels: each cell bulges with the air behind it, and the seams
+	// between them are drawn in and stitched.
+	float az = atan(lp.z, lp.x) / 6.2831853 * 24.0;
+	float el = asin(clamp(lp.y / size, 0.0, 1.0)) / 1.5708 * 6.0;
+	vec2 cell = vec2(fract(az), fract(el)) - 0.5;
+	float across = cos(el / 6.0 * 1.5708) + 0.02;
+	float seam = min((0.5 - abs(cell.x)) * across * 2.0, 0.5 - abs(cell.y));
+	float puff = smoothstep(0.0, 0.30, seam);
+	float thread = (1.0 - smoothstep(0.02, 0.05, abs(seam - 0.10))) * step(0.5, fract(az * 9.0 + el * 9.0));
+	// Lit from above and to the side like the rest of the match, each cell
+	// with its own bright shoulder and shaded foot.
+	float sun = 0.62 + 0.38 * clamp(dot(ln, normalize(vec3(-0.45, 0.8, 0.35))), 0.0, 1.0);
+	float breathe = 0.02 * sin(time * 2.6);
+	float shade = sun * mix(0.62, 1.0, puff) * (1.0 + 0.16 * cell.y);
+	vec3 col = canvas.rgb * mix(vec3(0.86, 0.72, 0.50), vec3(1.0), puff) * shade * (1.0 - 0.3 * damage);
 	col = mix(col, rim.rgb * 1.4, clamp(fres * rim_power, 0.0, 1.0));
+	// Lamplight on the lower wall.
+	col += canvas.rgb * vec3(0.20, 0.14, 0.05) * (1.0 - clamp(lp.y / size * 1.6, 0.0, 1.0));
 	ALBEDO = col;
-	// A soft inner light near the ground.
-	EMISSION = canvas.rgb * 0.15 * (1.0 - clamp(lp.y / 5.0, 0.0, 1.0));
-	ALPHA = clamp(0.16 + breathe + 0.5 * fres + 0.08 * damage, 0.0, 0.85) * fade;
+	// The side toward the camera is thin enough to follow the fight inside; the
+	// far wall is real cloth.
+	float near = 0.10 + 0.16 * (1.0 - puff) + 0.12 * thread + 0.42 * fres;
+	float far = 0.62 + 0.18 * (1.0 - puff);
+	ALPHA = clamp((FRONT_FACING ? near : far) + breathe + 0.08 * damage, 0.0, 0.9) * fade;
 }
 """
 		_canvas_cache = s

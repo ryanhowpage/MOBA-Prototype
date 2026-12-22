@@ -175,15 +175,16 @@ def body(b, hips, torso, legs):
     b.add(vm.band(.112, .150, .298, .230, 2.6, .026, 28), "team", waist, at="torso", ao=False)
     b.add(k.block(.120, .092, .030, .010), STEEL, waist, at="torso", local=tr(0, .165, .242), flat=True)
     b.add(k.block(.066, .046, .020, .006), YELLOW, waist, at="torso", local=tr(0, .165, .256), flat=True)
+    on_belt = vm.pinned(waist, .155)
     q, m = BODY.around(96, .09, .055)
-    b.add(k.block(.120, .140, .070, .012), LEATHER, hips, at="torso", local=k.place(q, m), flat=True)
-    b.add(k.block(.126, .050, .078, .010), STRAP, hips, at="torso", local=k.place(q + Vector((0, .048, 0)), m), flat=True)
+    b.add(k.block(.120, .140, .070, .012), LEATHER, on_belt, at="torso", local=k.place(q, m), flat=True)
+    b.add(k.block(.126, .050, .078, .010), STRAP, on_belt, at="torso", local=k.place(q + Vector((0, .048, 0)), m), flat=True)
     q, m = BODY.around(-98, .055, .036)
     card = k.place(q, m)
-    b.add(k.block(.085, .150, .010, .002), "rgb:EFE6CF", hips, at="torso", local=card, flat=True)
+    b.add(k.block(.085, .150, .010, .002), "rgb:EFE6CF", on_belt, at="torso", local=card, flat=True)
     for i in range(3):
-        b.add(k.block(.056, .012, .014, .001), BLACK, hips, at="torso", local=card @ tr(0, .020 - i * .032, 0), flat=True)
-    b.add(k.block(.040, .034, .024, .004), STEEL, hips, at="torso", local=card @ tr(0, .072, 0), flat=True)
+        b.add(k.block(.056, .012, .014, .001), BLACK, on_belt, at="torso", local=card @ tr(0, .020 - i * .032, 0), flat=True)
+    b.add(k.block(.040, .034, .024, .004), STEEL, on_belt, at="torso", local=card @ tr(0, .072, 0), flat=True)
 
     # Two air tanks on a steel back plate, with a gauge and a hose.
     b.add(k.block(.330, .300, .036, .012), IRON, torso, at="torso", local=tr(0, .44, -.226), flat=True)

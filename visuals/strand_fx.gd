@@ -180,8 +180,9 @@ class Cord extends Node3D:
 	var life := 0.75
 	## Seconds it takes to reach the far end.
 	var pay_out := 0.1
-	## Optional: false lets go early.
+	## Optional: false lets go early, once `min_life` seconds have passed.
 	var held := Callable()
+	var min_life := 0.0
 	## How low the middle hangs when slack, and how it moves to that.
 	var sag := 0.0
 	var lines: Array[Strands] = []
@@ -214,7 +215,7 @@ class Cord extends Node3D:
 
 	## A `held` whose owner is gone counts as letting go.
 	func _let_go() -> bool:
-		return not held.is_null() and (not held.is_valid() or not held.call())
+		return _t > min_life and not held.is_null() and (not held.is_valid() or not held.call())
 
 	func _seen(n: Node3D) -> bool:
 		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()
