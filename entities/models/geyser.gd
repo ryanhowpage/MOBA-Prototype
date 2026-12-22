@@ -38,6 +38,12 @@ var _jet_mat: StandardMaterial3D
 ## Frost crust that seals the shell on death.
 var _frost: MeshInstance3D
 var _frost_mat: StandardMaterial3D
+## Loose pieces of the sculpted model: his two feelers (on the head), the
+## settlers' survey tag on the broken drill bit in his shell, and his tail.
+var _feeler_l: Node3D
+var _feeler_r: Node3D
+var _tag: Node3D
+var _tail: Node3D
 
 
 func _build() -> void:
@@ -136,6 +142,12 @@ func _build() -> void:
 	_frost_mat = glass_mat(Color(0.85, 0.95, 1.0), 0.0, 0.25)
 	_frost = part(sphere(0.6, 18), _frost_mat, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1.05, 0.7, 1.25), _body)
 	_frost.visible = false
+	# Pivots for the sculpted model's loose pieces. Keep them last: a node in
+	# the middle would renumber the ones after it.
+	_feeler_l = pivot(Vector3(0.10, 0.10, 0.10), head)
+	_feeler_r = pivot(Vector3(-0.10, 0.10, 0.10), head)
+	_tag = pivot(Vector3(-0.575, 0.52, 0.262), _body)
+	_tail = pivot(Vector3(0, 0.05, -0.62), _body)
 
 
 ## A glowing crack segment on the dome between two points given in dome
