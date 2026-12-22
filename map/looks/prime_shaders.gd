@@ -411,7 +411,7 @@ void fragment() {
 
 	float slit = step(0.62, hash(vec2(id, 5.9))) * recess * aa_soft_line(0.035, 0.06, abs(y - height * 0.58)) * step(0.3, f) * step(f, 0.72);
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.6;
 	METALLIC = 0.3;
 	EMISSION = glow_col * slit * 1.1 * (1.0 - fog * 0.9);
@@ -477,7 +477,7 @@ void fragment() {
 
 	float slit = step(0.7, hash(vec2(id, 9.1))) * recess * aa_soft_line(0.04, 0.07, abs(y - height * 0.56)) * step(0.3, f) * step(f, 0.72);
 	float fog = fog_amount(p);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.66;
 	METALLIC = 0.25;
 	EMISSION = glow_col * slit * 1.2 * (1.0 - top) * (1.0 - fog * 0.9);
@@ -511,7 +511,7 @@ void fragment() {
 	vec3 col = paint * (0.72 + 0.5 * g.r);
 	col *= 1.0 - 0.14 * (1.0 - g.a) * (1.0 - shine);
 	float fog = fogged > 0.5 ? fog_amount(world_pos.xz) : 0.0;
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = mix(0.85, 0.3, shine);
 	METALLIC = 0.1;
 	EMISSION = paint * shine * glow_energy * (1.0 - fog * 0.9);

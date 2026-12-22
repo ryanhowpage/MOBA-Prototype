@@ -263,11 +263,12 @@ def body(b, hips, torso):
         f = k.place(q, m)
         add(vm.cylinder(.022, .022, .062, 10), PAINT, f @ tr(0, -.034, 0), hexa=AMBER)
         add.lit(vm.cylinder(.015, .012, .018, 8), LAMP, f @ tr(0, .028, 0))
+    pouch = Kit(b, "torso", vm.pinned(waist, .104))
     for deg in (112, 248):
         q, m = BODY.around(deg, .070, .040)
         f = k.place(q, m)
-        low.plate(k.block(.104, .108, .058, .010), PAINT, f, hexa="6A5238")
-        low.plate(k.block(.110, .040, .066, .008), SAND, f @ tr(0, .038, 0))
+        pouch.plate(k.block(.104, .108, .058, .010), PAINT, f, hexa="6A5238")
+        pouch.plate(k.block(.110, .040, .066, .008), SAND, f @ tr(0, .038, 0))
 
 
 def pack(b, torso):

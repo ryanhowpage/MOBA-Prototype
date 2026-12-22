@@ -84,6 +84,7 @@ var _stream_set := false
 func _ready() -> void:
 	net = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
 	_top = TopBar.new()
+	_top.roster = false
 	add_child(_top)
 	var bar := TopBar.bar_size()
 	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -bar.x / 2.0, 0, bar.x / 2.0, bar.y)

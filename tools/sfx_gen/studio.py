@@ -230,16 +230,25 @@ def chain(r, d, rate=28, f0=1900, weight=1.0, amp=None, ring=0.6):
     return scatter(r, d, rate, link, amp) * 0.5
 
 
+def ease_out(x, share=0.3):
+    """Fades the end of `x`, for a sound still going when its time is up: a
+    low tone cut short clicks."""
+    f = max(1, int(len(x) * share))
+    x = x.copy()
+    x[-f:] *= (1 + np.cos(np.linspace(0, math.pi, f))) / 2
+    return x
+
+
 def thump(d=0.5, f0=130, f1=42, tau=0.16, push=1.6):
     """The weight under a hit: a fast falling low tone, driven a little."""
     f = f1 + (f0 - f1) * np.exp(-tt(d) / 0.035)
-    return drive(tone(f) * decay(d, tau, 0.002), push)
+    return ease_out(drive(tone(f) * decay(d, tau, 0.002), push))
 
 
 def boom(r, d=1.2, f0=95, f1=30, tau=0.4):
     """An explosion's low body: a thump with a rumbling, dirty tail."""
     rum = lp(pink(r, d), 160, 3) * decay(d, tau * 1.3, 0.004) * slow(r, d, 14, 0.5, 1.2) * 3.0
-    return drive(mix(thump(d, f0, f1, tau, 1.8), rum), 1.5)
+    return ease_out(drive(mix(thump(d, f0, f1, tau, 1.8), rum), 1.5))
 
 
 def smack(r, d=0.12, lo=300, hi=5000, tau=0.02):
@@ -370,6 +379,61 @@ def groan(r, d, f=70, rough=0.5, amp=None, body=(180, 430, 910)):
     return y * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
 
 
+# ------------------------------------------------------------------ machines and electricity
+
+def motor(r, d, rpm, teeth=3.0, load=0.5, amp=None):
+    """An engine or an electric drive. `rpm` in turns a second (a number or a
+    curve), `teeth` the gear whine above it, `load` 0..1 how hard it works."""
+    f = rpm if not np.isscalar(rpm) else np.full(n_of(d), float(rpm))
+    f = f * slow(r, d, 6, 0.985, 1.015)
+    pulse = lp(np.maximum(0, tone(f * 2)) ** 4 * (1 + 0.3 * tone(f)), 900)
+    whine = lp(tone(f * teeth * 4, shape="saw"), 2400) * 0.16 + tone(f * teeth * 4.02) * 0.07
+    grit = bp(pink(r, d), 160, 1500) * (0.4 + 0.6 * np.maximum(0, tone(f))) * (0.4 + load)
+    x = drive(mix(pulse * 1.2, whine, grit), 1.0 + 1.5 * load)
+    return x * line(d, *(amp or [(0, 0), (min(0.03, d / 4), 1), (d * 0.85, 1), (d, 0)]))
+
+
+def drill(r, d, turns=14, bite=1.0, amp=None):
+    """A toothed bit turning in rock: a motor under chewed stone."""
+    f = turns if not np.isscalar(turns) else np.full(n_of(d), float(turns))
+    gate = 0.35 + 0.65 * np.maximum(0, tone(f)) ** 2
+    chew = bp(white(r, d), 500, 3600) * gate + bp(pink(r, d), 130, 700) * gate * 1.6
+    chips = scatter(r, d, 45, lambda q: strike(q, "stone", q.uniform(500, 1900), 0.07, 0.9, 0.7))[:n_of(d)] * 0.5
+    x = mix(motor(r, d, f * 3.2, 4.5, 0.8, [(0, 1), (d, 1)]) * 0.7, (chew * 0.9 + chips) * bite)
+    return x * line(d, *(amp or [(0, 0), (min(0.04, d / 4), 1), (d * 0.8, 1), (d, 0)]))
+
+
+def arc(r, d, size=1.0, amp=None):
+    """Electricity jumping: a torn buzz that sputters, with sharp snaps."""
+    buzz = np.sign(tone(slow(r, d, 30, 85, 135))) * bp(white(r, d), 900, 7000) * 0.7
+    buzz = buzz * (slow(r, d, 45, 0.0, 1.0) ** 2)
+    low = lp(tone(np.full(n_of(d), 100.0), shape="saw"), 700) * slow(r, d, 20, 0.2, 1.0) * 0.5 * size
+    snaps = scatter(r, d, 24, lambda q: bp(white(q, 0.03), 1400, 9500) * decay(0.03, 0.003, 0.0002) * 2.0)[:n_of(d)]
+    return mix(buzz, low, snaps) * line(d, *(amp or [(0, 1), (d, 0)]))
+
+
+def suck(r, d, lo=120, hi=1500, power=3.0):
+    """Air or gravity pulling in: swells and rises, and stops dead."""
+    x = sweep_filter(pink(r, d), glide(d, lo, hi, 2.0), 1.6) + 0.5 * bp(pink(r, d), 70, 240)
+    return x * (tt(d) / d) ** power
+
+
+def gravity(r, d, f=46, amp=None):
+    """Heavy space bending: slow beating low tones with a stony shiver."""
+    x = tone(np.full(n_of(d), float(f)) * slow(r, d, 1.5, 0.96, 1.04)) + 0.7 * tone(np.full(n_of(d), f * 1.52)) + 0.35 * tone(np.full(n_of(d), f * 3.03))
+    shiver = bp(pink(r, d), 260, 900) * slow(r, d, 9, 0.0, 1.0) * 0.5
+    return drive(mix(x * 0.6 * slow(r, d, 5, 0.6, 1.0), shiver), 1.6) * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
+
+
+def swarm(r, d, f=190, n=7, amp=None, spread=0.12, soft=2600):
+    """Wings beating, each on its own note and wandering: bees or small drones."""
+    x = np.zeros(n_of(d))
+    for _ in range(n):
+        g = f * (1 + spread * r.uniform(-1, 1)) * slow(r, d, 6, 0.94, 1.06)
+        x += tone(g, shape="saw", ph=r.uniform(0, 6)) * slow(r, d, 5, 0.1, 1.0)
+    return bp(x, 150, soft) / n ** 0.5 * 0.7 * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
+
+
 # ------------------------------------------------------------------ light and energy
 
 def shimmer(r, d, notes, amp=None, density=22, mat="glass"):
@@ -496,3 +560,20 @@ def write(path, x):
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+
+
+def thud(d=0.5, f0=130, f1=42, tau=0.16, push=1.6):
+    """thump(), eased to silence: a short one stops dead and clicks when
+    nothing rings over its end."""
+    x = thump(d, f0, f1, tau, push)
+    f = len(x) // 2
+    x[-f:] *= (1 + np.cos(np.linspace(0, math.pi, f))) / 2
+    return x
+
+
+def burst(r, d=1.2, f0=95, f1=30, tau=0.4):
+    """boom(), eased to silence for the same reason."""
+    x = boom(r, d, f0, f1, tau)
+    f = len(x) // 2
+    x[-f:] *= (1 + np.cos(np.linspace(0, math.pi, f))) / 2
+    return x

@@ -143,6 +143,8 @@ const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.
 	# body (_impact), and a Voyager's body and gear dropping as it dies
 	# (_fall): tools/sfx_gen/kits/.
 	"ability_land": [-2.0, 0.03, 4], "ability_impact": [-6.0, 0.05, 4], "champion_fall": [-6.0, 0.02, 2]}
+## How long a channel's sound plays when its event doesn't say (an older server).
+const CHANNEL_SECONDS := 3.0
 ## Two landings of one ability this close together (an inner circle and its
 ## outer ring) make one sound.
 const LANDING_GAP_MS := 120
@@ -246,6 +248,7 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _voice_ready_at := {}
 var _channel_players := {}  # unit instance id -> AudioStreamPlayer3D
+var _recall_channels := []  # [player, its Voyager, its volume] (_watch_recalls)
 var _charge_players := {}  # unit instance id -> AudioStreamPlayer3D (hold-to-charge sound)
 var _team_systems = null
 var _was_in_match := false
@@ -284,6 +287,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_follow_camera()
 	_watch_team_systems()
+	_watch_recalls()
 	_update_music()
 
 
@@ -725,7 +729,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_passive(unit, pe, pos, info)
 		"band_hit":
 			if _heard(unit):
-				play_at("champions/hush_e_hit", pos)
+				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -787,6 +791,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 					p.tree_exiting.connect(func():
 						if _channel_players.get(id) == p:
 							_channel_players.erase(id))
+					if kind == "channel_start":
+						_end_channel_after(p, float(info.get("dur", CHANNEL_SECONDS)))
 		"channel_cancel":
 			if unit != null:
 				_stop_channel(unit)
@@ -873,6 +879,11 @@ func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> vo
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
+	# Solstice by night: her moon spells have casts of their own.
+	if is_instance_valid(unit) and unit is Champion and unit.stance_name() == "night":
+		var by_night := champion_sound(unit, key.to_lower() + "_night")
+		if by_night != "":
+			own = by_night
 	if own == "champions/null_r" and burst.has("bn"):
 		_play_null_r(unit, burst, pos)
 		play_voice_for(unit, "ultimate")
@@ -1122,6 +1133,18 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		if look != "":
 			own = look
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
+		if empowered and not ranged:
+			play_charged_hit(unit, pos)
+
+
+## The hit of an attack charged by W (Null's Void Edge, Vigil's Breakwater):
+## it sends no ability hit of its own, so its impact sounds with the swing.
+func play_charged_hit(unit, pos: Vector3) -> void:
+	if not _heard(unit) or not unit.get("abilities") is Dictionary or not unit.abilities.has("W") or unit.abilities["W"].kind != "empower":
+		return
+	var hit := champion_sound(unit, "w_impact")
+	if hit != "":
+		play_at(hit, pos, 0.0, "ability_impact")
 
 
 ## A jungle monster's own sound for `event` ("attack", "hit", "aggro",
@@ -1230,7 +1253,7 @@ func play_net_event(ev: Dictionary) -> void:
 	var pos := Vector3(float(ev.get("x", u.global_position.x)), u.global_position.y, float(ev.get("z", u.global_position.z)))
 	match ev.get("e", ""):
 		"channel_start", "channel_cancel":
-			_on_fx(ev.e, u, pos, {"team": u.team})
+			_on_fx(ev.e, u, pos, {"team": u.team, "dur": ev.get("dur", CHANNEL_SECONDS)})
 		"cast":
 			var st: String = ev.get("st", "")
 			# A stance variant ("solstice:Q/night") sounds like its key, as offline;
@@ -1240,7 +1263,7 @@ func play_net_event(ev: Dictionary) -> void:
 		"attack":
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
-			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
+			var spd: float = d.projectile_speed if d is ChampionData else float(u.get("projectile_speed"))
 			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")), str(ev.get("form", "")))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos, ev)
@@ -1261,7 +1284,7 @@ func play_net_event(ev: Dictionary) -> void:
 			play_status(ev.get("e", ""), u, pos)
 		"band_hit":
 			if _heard(u):
-				play_at("champions/hush_e_hit", pos)
+				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)
@@ -1388,6 +1411,23 @@ func stop_charge(unit) -> void:
 	if p != null and is_instance_valid(p):
 		p.stop()
 		p.queue_free()
+
+
+## Fades out channel sound `p` after `secs`: no event says that a pickup, a
+## Salvage claim or a teleport succeeded, and the sound is as long as a recall.
+func _end_channel_after(p: AudioStreamPlayer3D, secs: float) -> void:
+	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
+		if not is_instance_valid(p):
+			return
+		_recall_channels = _recall_channels.filter(func(c: Array) -> bool: return c[0] != p)
+		var tw := p.create_tween()
+		tw.tween_property(p, "volume_db", -60.0, 0.15)
+		tw.tween_callback(p.queue_free))
+
+
+## True while `unit`'s channel sound plays from a channel event.
+func has_channel(unit) -> bool:
+	return is_instance_valid(_channel_players.get(unit.get_instance_id()))
 
 
 func _stop_channel(unit) -> void:
@@ -1737,7 +1777,21 @@ func play_recall(unit, part: String, pos: Vector3, fallback: String) -> AudioStr
 	var p := play_at(own, pos, 0.0, fallback)
 	if p != null:
 		p.pitch_scale *= _moment_pitch(voice_id(unit))
+		if part == "chan":
+			_recall_channels.append([p, unit, p.volume_db])
 	return p
+
+
+## A recall channel is as long as the recall, so its Voyager can slip into the
+## fog while it plays: it is silent while the viewer can't see them, or it
+## would tell them the recall is still going.
+func _watch_recalls() -> void:
+	for i in range(_recall_channels.size() - 1, -1, -1):
+		var c: Array = _recall_channels[i]
+		if not is_instance_valid(c[0]):
+			_recall_channels.remove_at(i)
+		else:
+			c[0].volume_db = c[2] if is_instance_valid(c[1]) and _heard(c[1]) else -80.0
 
 
 ## Champion `u`'s own two-beat death (VoyagerMoments): beat one now, beat

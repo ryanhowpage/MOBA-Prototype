@@ -12,6 +12,7 @@ extends Node
 ##    seeing the empty camp does.
 ## 6. Online: a homing hop (Long Haul) fired from fog reaches the target's
 ##    team once the target is seen, not only if the cast spot was seen.
+## 7. An echo's warning (Tachyon) hides while the enemy it follows is in fog.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -262,6 +263,20 @@ func _run() -> void:
 	_check(again.is_empty(), "and each player only once")
 	hop.queue_free()
 	srv.queue_free()
+
+	# 7. An echo follows its target into the fog; its warning may not.
+	var strike := DelayedStrike.new()
+	strike.fx_style = "tachyon:Q"
+	strike.visual_only = true
+	strike.setup_unit(me, foe, 0.0, 0, 30.0)
+	Game.world.add_child(strike)
+	for spot: Array in [[near + Vector3(0, 0, 2), true], [hidden, false], [near + Vector3(0, 0, 2), true]]:
+		_put(foe, spot[0])
+		Game.vision.rebuild()
+		await _frames(3)
+		var warning := strike.get_children().filter(func(n): return n is BeamFx.DelayDraw)
+		_check(warning.size() == 1 and warning[0].visible == spot[1], "an echo's warning %s" % ("shows on an enemy in sight" if spot[1] else "hides with an enemy in fog"))
+	strike.queue_free()
 
 	Display.damage_numbers = old_numbers
 	AbilityFx.force = false

@@ -21,7 +21,7 @@ extends RefCounted
 const NEBULA_DEPTH := -14.0
 
 ## Fog-of-war darkening, shared by every terrain shader above the ground
-## (fog_amount, fog_col; see FogOverlay.FOG_GLSL).
+## (fog_amount, fog_shade; see FogOverlay.FOG_GLSL).
 const FOG_GLSL := FogOverlay.FOG_GLSL
 
 const NOISE_GLSL := """
@@ -228,7 +228,7 @@ void fragment() {
 	float s = stripe * (1.0 - aa_step(0.06, abs(local_pos.y))) * (1.0 - aa_step(0.25, sd));
 	col = mix(col, vec3(0.42, 0.33, 0.14), s * 0.6);
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.6;
 	METALLIC = 0.4;
 	EMISSION = glow * glow_energy * (1.0 - fog * 0.85);
@@ -293,7 +293,7 @@ void fragment() {
 	float edge = smoothstep(0.55, 1.0, COLOR.b);
 	float lip = (1.0 - top) * aa_soft_line(0.02, 0.045, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.6 + dt.z;
 	METALLIC = 0.45;
 	EMISSION = glow_col * (edge * 1.4 + lip * 0.7) * (1.0 - fog * 0.9);
@@ -363,7 +363,7 @@ void fragment() {
 	col *= mix(0.62, 1.0, smoothstep(0.0, 0.5, y) * (1.0 - top) + top);
 	float lip = (1.0 - top) * aa_soft_line(0.03, 0.06, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.62 + dt.z;
 	METALLIC = 0.4;
 	EMISSION = glow_col * lip * 1.4 * (1.0 - fog * 0.9);
@@ -549,7 +549,6 @@ static func _quadrants(p: Vector2) -> Array:
 
 
 static func _register_fog(m: ShaderMaterial) -> void:
-	m.set_shader_parameter("fog_col", DarkRelay.VOID)
 	FogOverlay.tinted.append(m)
 
 

@@ -756,6 +756,7 @@ func _on_watch(state: Dictionary) -> void:
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
 	_apply_buffs(state.get("status_buffs", {}))
+	_apply_marks(state.get("marks", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
@@ -1180,6 +1181,7 @@ func _apply_private(me: Dictionary) -> void:
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
 	_apply_buffs(me.get("status_buffs", {}))
+	_apply_marks(me.get("marks", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
@@ -1530,6 +1532,11 @@ func _on_effects(effects: Array) -> void:
 				s.visual_only = true
 				add_child(s)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)
+			"landed":
+				# A circle with no delay fell before the server could send it.
+				var spot := Vector3(fx.x, 0.0, fx.z)
+				if Game.viewer_sees_landing(fx.team, spot):
+					Audio.play_landing(fx.st, spot)
 			"area":
 				var a := AreaEffect.new()
 				a.radius = fx.r
@@ -1606,6 +1613,7 @@ func _on_effects(effects: Array) -> void:
 				ds.fx_style = fx.get("st", "")
 				ds.loop = fx.get("loop", false)
 				ds.visual_only = true
+				ds.sounds_landing = fx.get("lands", false)
 				if ds.mode == "unit" and (ds.target == null or not is_instance_valid(ds.target)):
 					ds.free()
 					continue
@@ -1857,6 +1865,9 @@ func _on_effects(effects: Array) -> void:
 					# Its tracers still come from the server, which knows which gun fired.
 					if ev.has("gun"):
 						BeamFx.gun_burst(player, ev.get("tgt"), str(ev["gun"]))
+					# So does a charged hit: the prediction doesn't know the swing is charged.
+					if ev.get("emp", false) and player.projectile_speed <= 0.0:
+						Audio.play_charged_hit(player, player.global_position)
 					continue
 				if ev.get("e") == "hooked" and ev.get("st") == "monolith:E" and ev.get("src") != null:
 					for child in get_children():
@@ -1894,6 +1905,26 @@ func _apply_buffs(rows: Dictionary) -> void:
 		if is_instance_valid(u):
 			u.set_meta("sx", int(rows[id]))
 			_buffed[id] = true
+
+
+var _marked := {}
+
+## Stacking marks per unit (DedicatedServer._mark_state), kept on each puppet
+## for MarkFx, with whoever put them there as a unit when we can see them.
+func _apply_marks(states: Dictionary) -> void:
+	for id in _marked:
+		if not states.has(id) and is_instance_valid(_units.get(id)):
+			_units[id].remove_meta(MarkFx.META)
+	_marked.clear()
+	for id in states:
+		var u = _units.get(id)
+		if not is_instance_valid(u):
+			continue
+		var rows := []
+		for r in states[id]:
+			rows.append([r[0], r[1], r[2], r[3], _units.get(r[4])])
+		u.set_meta(MarkFx.META, rows)
+		_marked[id] = true
 
 
 var _brood_minions := {}
@@ -2181,6 +2212,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		# the scoreboard. Allies and spectated Voyagers get a respawn timer
 		# from the same rules the server uses; ours comes in the private state.
 		victim.alive = false
+		victim.remove_meta(MarkFx.META)
 		victim.hp = 0.0
 		victim.knocked = false
 		victim.dashing = false

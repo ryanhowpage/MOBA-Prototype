@@ -311,6 +311,7 @@ var grounded_time := 0.0
 ## Armor shred (Spall's Fracture): shred_stacks stacks of shred_pct_per each,
 ## cutting armor until shred_time runs out (stacks fall off together).
 var shred_stacks := 0
+var shred_max := 1               ## The full count of whoever shredded it last, for MarkFx.
 var shred_pct_per := 0.0
 var shred_time := 0.0
 ## Match time this unit last started a dash or blink (Crucible's Quench and
@@ -1322,7 +1323,8 @@ func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) 
 	if not alive or in_stasis() or is_structure or pct_per <= 0.0 or stacks <= 0 or duration <= 0.0:
 		return
 	shred_pct_per = maxf(pct_per, shred_pct_per if shred_time > 0.0 else 0.0)
-	shred_stacks = mini(shred_stacks + stacks, maxi(max_stacks, 1))
+	shred_max = maxi(max_stacks, 1)
+	shred_stacks = mini(shred_stacks + stacks, shred_max)
 	shred_time = maxf(shred_time, duration)
 
 

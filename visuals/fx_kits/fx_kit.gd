@@ -22,6 +22,16 @@ var shader: Shader
 var grounds: Array = []
 ## Projectile heads that head() can draw.
 var shapes: Array = []
+## Which of those are wave fronts as wide as what they hit. They get a team
+## band along their foot, like the plain "front", and not a round halo.
+var fronts: Array = []
+## False when the kit throws its own pieces, so the recipe's flat motes stay
+## away from its landings, hits and buffs.
+var motes := true
+## How wide its shots are when they hop from unit to unit (SignalHop), and
+## whether those leave the recipe's motes behind them.
+var hop_size := 0.5
+var hop_trail := false
 
 ## Recipe key or Voyager id -> its kit, or null.
 static var _kits := {}
@@ -67,7 +77,8 @@ func fill(_field, _zone: Node3D, _rec: Dictionary) -> void:
 
 ## A shield, heal or buff reaching `u` from `src` (may be null, or `u` itself).
 ## `rec.cue` is which: "shielded", "healed", "guarded" or "buffed". True when
-## this is the whole picture and the plain link should stay away.
+## this is the whole picture and the plain link should stay away. Set
+## `rec.quiet` to keep every plain spark off `u` too (Mirage's Double).
 func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 	return false
 
@@ -106,8 +117,10 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 
 
 ## Something the ability puts in the world: a Pickup (crates), a Construct
-## (beacons, walls) or a CorridorEffect. Adds the glow, trail or landing under
-## `root`. True when the plain floor drawing should stay away.
+## (beacons, walls), a CorridorEffect, a LineHazard (`root` runs +Z along it),
+## a Mirror, a VisionDome or a LightBeam while it charges. Adds the glow, trail
+## or landing under `root`. True when the plain floor drawing
+## should stay away.
 func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
 
@@ -132,3 +145,24 @@ func cone(_cone, _root: Node3D, _rec: Dictionary) -> bool:
 ## flares them when zone.flare() jumps to 1 (Flashover).
 func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
+
+
+## The passive going off on `target`, right after cast() drew it on `u`. `ev`
+## is the event (ev.pe names what happened) and `root` stays in the world at
+## the target's feet. True when this is the whole picture, so the plain flash
+## and sparks stay away.
+func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
+
+
+## A LightBeam firing from `a` to `b` (Photon's Laser and her bounces), drawn
+## `w` thick. True when this is the whole picture instead of the plain beam.
+func lit(_beam, _a: Vector3, _b: Vector3, _w: float, _rec: Dictionary) -> bool:
+	return false
+
+
+## A hold-to-charge ability getting ready. Called once; `root` stays at the
+## Voyager's feet and shows only while it charges. charge.fraction() is how
+## full it is, 0 to 1.
+func charging(_charge: ChargeFx, _root: Node3D, _rec: Dictionary) -> void:
+	pass
