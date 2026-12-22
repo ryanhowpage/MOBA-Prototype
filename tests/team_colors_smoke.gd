@@ -100,7 +100,27 @@ func _test_names() -> void:
 	_check(TeamColors.local_color(classic[1]) == Game.team_color(1) and TeamColors.local_color(DarkRelay.WARN) == DarkRelay.WARN, "server team colors are translated, others kept")
 	Game.team_labels = ["Sun", "Red Giants", ""]
 	_check(TeamColors.local_text("Red Giants won", classic[1]) == "Red Giants won" and Game.team_name(1) == "Red Giants", "tournament names stay")
+	_check(TeamColors.local_text("Red Giants Killed The Salvage Hauler", ThreeLaneMap.PIT_GLOW) == "Red Giants Killed The Salvage Hauler", "in objective lines too")
+	_check(TeamColors.local_text("Sun is Blue, Red Giants is Red. Red Giants drafts first.", DarkRelay.UI_LINE) == "Sun is Blue, Red Giants is Orange. Red Giants drafts first.", "but their sides are translated")
+	_check(TeamColors.local_text("First Selection: Red Giants takes Red side", classic[1]) == "First Selection: Red Giants takes Orange side", "and so is the side they take")
 	Game.team_labels = ["", "", ""]
+	for line in ["%s Killed The Salvage Hauler", "%s's Hauler Was Destroyed", "%s Captured A Jammer"]:
+		_check(TeamColors.local_text(line % "Red", ThreeLaneMap.PIT_GLOW) == line % "Orange", "objective line: " + line % "Orange")
+	_test_jammers()
+
+
+## The Jammer pick in Voyager select, as a spectator sees it.
+func _test_jammers() -> void:
+	var panel := JammerPickPanel.new()
+	add_child(panel)
+	panel.setup(JammerPickPanel.Role.SPECTATOR, 0)
+	var texts := []
+	var tints := []
+	for l in panel.find_children("*", "Label", true, false):
+		texts.append(l.text)
+		tints.append(l.get_theme_color("font_color"))
+	_check("Orange" in texts and not "Red" in texts and Game.team_color(1) in tints, "the Jammer pick shows the team's name and color")
+	panel.free()
 
 
 ## A model built in one set must not hand its cached colors to the next.

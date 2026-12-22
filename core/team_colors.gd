@@ -81,21 +81,22 @@ static func local_color(c: Color) -> Color:
 
 
 ## A line the server wrote ("Green Team captured...") with the team names of
-## the set in use. `c` is the color it was sent with: lines in a team's color
-## are about teams; in any other line only "is Blue" / "is now Blue" is a team,
-## since a player may be called Red. Teams with tournament names stay as sent.
+## the set in use. `c` is the color it was sent with: lines in a team's color or
+## the objectives' violet name teams. In any other line, and once teams have
+## tournament names, only the sides change ("is Blue", "is now Blue", "takes
+## Blue side"), since a player or a team may be called Red.
 static func local_text(text: String, c: Color) -> String:
 	var classic: Array = SETS[CLASSIC].names
 	var names: Array = SETS[current].names
 	if names == classic:
 		return text
-	for label in Game.team_labels:
-		if str(label) != "":
-			return text
-	var lead := "" if _classic_team(c) >= 0 else "(?<=\\bis |\\bis now )"
+	var labeled := Game.team_labels.any(func(label) -> bool: return str(label) != "")
+	var about_teams := _classic_team(c) >= 0 or c.is_equal_approx(ThreeLaneMap.PIT_GLOW)
 	for t in classic.size():
 		if names[t] != classic[t]:
-			var re := RegEx.create_from_string("%s\\b%s\\b(?! Alert)" % [lead, classic[t]])
+			var word := "\\b%s\\b(?! Alert)" if about_teams and not labeled \
+				else "(?:(?<=\\bis |\\bis now )%s(?=[,.]|$)|(?<=\\btakes )%s(?= side$))"
+			var re := RegEx.create_from_string(word.replace("%s", classic[t]))
 			text = re.sub(text, names[t], true)
 	return text
 

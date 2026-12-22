@@ -46,8 +46,7 @@ const NOTES := {
 	"Bottom Jungle Hollow": "Open hollow beside your bottom lane, far from mid.",
 }
 const GOLD := DarkRelay.WARN
-const BLUE := Color("3FB8F5")
-const RED := Color("F05A5A")  # red team, not a status color
+const LIT := Color("3FB8F5")  # border of a hovered or pinged card
 const PING_SECONDS := 0.9
 
 var role: int = Role.CAPTAIN
@@ -285,7 +284,7 @@ func _build_side() -> void:
 		row.add_theme_constant_override("separation", 12)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(row)
-		var num := _num_badge(i, BLUE if local_team == 0 else RED, 32)
+		var num := _num_badge(i, Game.team_color(local_team), 32)
 		num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(num)
 		var text := VBoxContainer.new()
@@ -327,8 +326,8 @@ func _build_spectator_side() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 6)
 		cols.add_child(col)
-		var team_col := BLUE if t == 0 else RED
-		var who := ("Blue" if t == 0 else "Red") + (" · " + str(captain_names[t]) if str(captain_names[t]) != "" else "")
+		var team_col := Game.team_color(t)
+		var who := Game.side_name(t) + (" · " + str(captain_names[t]) if str(captain_names[t]) != "" else "")
 		col.add_child(DarkRelay.label(who, DarkRelay.FS_BODY, team_col))
 		var status := DarkRelay.label("", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 		col.add_child(status)
@@ -343,7 +342,7 @@ func _build_spectator_side() -> void:
 			sb.set_corner_radius_all(DarkRelay.R_CTL)
 			sb.corner_detail = 1
 			hidden.add_theme_stylebox_override("panel", sb)
-			var l := DarkRelay.label("Hidden while viewing %s's fog" % ("Blue" if fog == 0 else "Red"), 14, VoyagerSelectLayout.DIM)
+			var l := DarkRelay.label("Hidden while viewing %s's fog" % Game.side_name(fog), 14, VoyagerSelectLayout.DIM)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -379,7 +378,7 @@ func _update_side() -> void:
 			b.set_pressed_no_signal(on)
 			_style_pill(b, on)
 		for t in 2:
-			var team_col := BLUE if t == 0 else RED
+			var team_col := Game.team_color(t)
 			if _col_status[t] != null:
 				_col_status[t].text = _status_text(t)
 			for i in _cols[t].size():
@@ -395,7 +394,7 @@ func _update_side() -> void:
 		var b: Button = _cards[i].button
 		var chosen: bool = mine == i
 		var lit: bool = not chosen and (hov == i or map.pings[local_team] == i)
-		var border: Color = GOLD if chosen else (BLUE if lit else VoyagerSelectLayout.BORDER)
+		var border: Color = GOLD if chosen else (LIT if lit else VoyagerSelectLayout.BORDER)
 		var fill: Color = Color("2A2614") if chosen else (Color("17284A") if lit else VoyagerSelectLayout.SEAT)
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 			var f := fill
@@ -405,7 +404,7 @@ func _update_side() -> void:
 		b.disabled = placed or role == Role.SPECTATOR
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not b.disabled else Control.CURSOR_ARROW
 		var badge: Control = _cards[i].badge
-		badge.set_meta("color", GOLD if chosen else (BLUE if local_team == 0 else RED))
+		badge.set_meta("color", GOLD if chosen else Game.team_color(local_team))
 		badge.queue_redraw()
 
 

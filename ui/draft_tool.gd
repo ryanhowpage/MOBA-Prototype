@@ -1066,7 +1066,7 @@ func _build_mock() -> Array:
 	_mock_format.name = "MockFormat"
 	right.add_child(_mock_format)
 	right.add_child(_caption("You"))
-	_mock_side = _options(["Blue", "Red", "Watch AI Vs AI"], func(i: int) -> void:
+	_mock_side = _options([Game.side_name(0), Game.side_name(1), "Watch AI Vs AI"], func(i: int) -> void:
 		set_mock_side(i))
 	_mock_side.name = "MockSide"
 	_mock_side.tooltip_text = "Draft As One Side, Or Watch The Draft AIs Draft Against Each Other"

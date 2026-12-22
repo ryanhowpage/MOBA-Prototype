@@ -1053,12 +1053,12 @@ func _draw_jammer_lines() -> void:
 		var line: Label = jam.get_child(2)
 		var shown: bool = _jammer.map.shown_teams.has(t)
 		if net.spectating:
-			head.text = ("Blue" if t == 0 else "Red") + " Jammer"
+			head.text = Game.side_name(t) + " Jammer"
 		else:
 			head.text = "Your Jammer" if t == mine else "Enemy Jammer"
 		var spot: int = _jammer.picks[t]
 		if not shown:
-			line.text = ("Hidden in %s View" % ("Blue" if t == 1 else "Red")) if net.spectating else "Hidden until 8:30"
+			line.text = ("Hidden in %s View" % Game.side_name(1 - t)) if net.spectating else "Hidden until 8:30"
 		elif spot >= 0:
 			line.text = _jammer.spot_name(spot, t) + ("" if _jammer_placed or net.spectating else "  (not final)")
 		elif net.spectating or not _jammer_captain():
