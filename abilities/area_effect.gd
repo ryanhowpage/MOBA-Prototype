@@ -226,7 +226,10 @@ func _shockwave() -> void:
 		e.apply_slow(ability.shockwave_slow_pct, ability.shockwave_slow_duration)
 		e.mark_cc(caster, ability.shockwave_slow_duration, false)
 	var ring := AreaEffect.new()
-	ring.setup(caster, 0.0, ability.shockwave_radius, 0.0, null)
+	# The visual ring only needs the team saved when Anchor Drop began.
+	ring.team = team
+	ring.radius = ability.shockwave_radius
+	ring.delay = 0.0
 	ring.fx_style = fx_style
 	ring.visual_only = true
 	get_parent().add_child(ring)

@@ -786,8 +786,9 @@ static func watch_windup(u) -> Array:
 		broken[0] = true
 		return broken
 	var tree: SceneTree = u.get_tree()
+	var unit_ref: WeakRef = weakref(u)
 	var check := func() -> void:
-		if windup_broken(u):
+		if windup_broken(unit_ref.get_ref()):
 			broken[0] = true
 	tree.process_frame.connect(check)
 	# Long enough for any wind-up; the check is cheap and stops itself.
@@ -1934,7 +1935,7 @@ static func supply_drop(caster, a: AbilityData, point: Vector3, bonus := false) 
 		if a.aura_share > 0.0 and crate.kind == "crate_heal":
 			for kind in Pickup.KINDS.slice(0, 3):
 				crate.aura_amounts[kind] = crate_amount(caster, a, kind, rank) * a.aura_share
-		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(caster, u, k, a)
+		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(k.dropper, u, k, a)
 		Game.world.add_child(crate)
 		crate.global_position = crate.homing_target.global_position if is_instance_valid(crate.homing_target) else s[1]
 

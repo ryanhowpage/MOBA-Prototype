@@ -23,6 +23,7 @@ func _ready() -> void:
 	await _uplink()
 	await _focus()
 	await _giant()
+	await _departures()
 	get_tree().quit(int(failures > 0))
 
 
@@ -219,3 +220,38 @@ func _burning(pet: Node) -> bool:
 			if child is FlameFx.Fire and child.age < child.life:
 				return true
 	return false
+
+
+func _departures() -> void:
+	var errors := EffectErrors.new()
+	OS.add_logger(errors)
+	var src := _actor(30)
+	var ally := _actor(35)
+	var broken := AbilityRunner.watch_windup(src)
+	var crate := AbilityData.new()
+	crate.crate_heal = 20.0
+	crate.crate_life = 4.0
+	AbilityRunner.supply_drop(src, crate, src.position)
+	var pickup = Pickup.owned_by(src).front()
+	var zone := AreaEffect.new()
+	var drop := AbilityData.new()
+	drop.shockwave_radius = 4.0
+	zone.setup(src, 0.0, 2.0, 2.0, drop)
+	zone.fx_style = "keel:E"
+	add_child(zone)
+	var beam := LightBeam.new()
+	beam.caster = src
+	beam.delay = 0.5
+	beam.start = src.position
+	beam.end = ally.position
+	var kit = FxKit.of("photon:R")
+	kit._charge(beam, self)
+	AbilityFx.buff({"unit": ally, "src": src, "e": "healed", "st": "chorus:W"})
+	src.free()
+	pickup.take(ally)
+	zone._shockwave()
+	await get_tree().create_timer(0.65).timeout
+	OS.remove_logger(errors)
+	_check(errors.count == 0 and broken[0] and ally.healed > 0.0, "V49 departing caster interrupts windup and leaves working effects without errors")
+	beam.free()
+	ally.free()
