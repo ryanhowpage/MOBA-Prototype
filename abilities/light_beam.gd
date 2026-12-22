@@ -103,6 +103,7 @@ func _fire() -> void:
 		var muzzle: Variant = GunShots.muzzle(gun)
 		if muzzle != null and Game.flat_dist(start, gun.global_position) < 1.0:  # not a branch off a mirror
 			a = muzzle
+			b.y = a.y  # level, as the gun points
 			w = GunShots.bore(gun) * 1.5
 		AbilityFx.beam(a, b, _col, FADE, w)
 		if not flash_only:

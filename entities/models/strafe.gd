@@ -258,7 +258,8 @@ func _pose(delta: float) -> void:
 	var cycle := fmod(time, 4.0)
 	var spin_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	# Three full turns in the first 1.2 s, so the gun always ends level.
-	_spin = TAU * 3.0 * ease01(cycle / 1.2) * spin_w if cycle < 1.2 else 0.0
+	# A wind-up stops it at once: the arm would turn to make up for it.
+	_spin = TAU * 3.0 * ease01(cycle / 1.2) * spin_w if cycle < 1.2 and not winding_up else 0.0
 	if cycle > 2.0 and cycle < 3.0:
 		head.rotation.x += 0.3 * spin_w * sin(PI * (cycle - 2.0))
 		head.rotation.y -= 0.25 * spin_w * sin(PI * (cycle - 2.0))

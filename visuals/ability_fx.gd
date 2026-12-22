@@ -311,13 +311,18 @@ static func cast(ev: Dictionary) -> void:
 			# itself is a SignalHop with the "lance" look.
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			var locked = lock_target(u, aim, float(ev.get("rng", 26.0)))
-			flash(root, Vector3(0.45, 1.1, 0), rec.color, 1.0, 0.2)
+			var gun: Variant = GunShots.muzzle(u)
+			if gun == null:
+				flash(root, Vector3(0.45, 1.1, 0), rec.color, 1.0, 0.2)
 			if locked != null:
 				var lr := spawn_root(Vector3(locked.global_position.x, 0.0, locked.global_position.z), 0.8)
 				if lr != null:
 					shock_ring(lr, Vector3(0, 1.0, 0), Color.WHITE, 1.4, 0.35, 0.05)
 					shock_ring(lr, Vector3(0, 0.06, 0), rec.accent, 1.1, 0.5, 0.08)
-				beam(origin + Vector3(0, 1.2, 0), locked.global_position + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.03)
+				if gun != null:
+					beam(gun, GunShots.landing(gun, locked), rec.accent, 0.3, 0.03)
+				else:
+					beam(origin + Vector3(0, 1.2, 0), locked.global_position + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.03)
 		"supply_drop":
 			# A beacon flare where the crate is called, or (Resupply) three
 			# columns of light around the caller.

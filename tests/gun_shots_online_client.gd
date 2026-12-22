@@ -76,10 +76,11 @@ func _lit() -> bool:
 
 ## Notes where a shot from our own gun first shows.
 func _on_node(n: Node) -> void:
-	if not (n is Projectile or n is Skillshot):
+	if not (n is Projectile or n is Skillshot or n is SignalHop):
 		return
-	await get_tree().process_frame
-	if not is_instance_valid(n) or (n.source if n is Projectile else n.caster) != _world.player:
+	for i in 2:
+		await get_tree().process_frame
+	if not is_instance_valid(n) or (not n is SignalHop and (n.source if n is Projectile else n.caster) != _world.player):
 		return
 	var h: Node = null
 	for c in n.get_children():

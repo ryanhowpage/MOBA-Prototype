@@ -371,7 +371,7 @@ static func prefire(u, t, rec: Dictionary) -> bool:
 		return false
 	var muzzle: Variant = GunShots.muzzle(u)
 	var a: Vector3 = muzzle if muzzle != null else u.global_position + Vector3(0, 1.25, 0)
-	var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
+	var b := GunShots.landing(a, t)
 	AbilityFx.beam(a, b, rec.color, 0.18, 0.045)
 	AbilityFx.beam(a, b, Color.WHITE, 0.08, 0.02)
 	var root := AbilityFx.spawn_root(a, 0.6)
@@ -398,12 +398,26 @@ static func gun_burst(u, t, gun: String) -> bool:
 		hands.append([1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "right_shot"))])
 	if gun == "L" or gun == "both":
 		hands.append([-1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "left_shot"))])
+	# Two frames on, once the arms have kicked back: a tracer drawn on the
+	# frame of the shot would start where the muzzle was, not where it is.
+	var tree: SceneTree = u.get_tree()
+	tree.process_frame.connect(func() -> void:
+		tree.process_frame.connect(_tracers.bind(weakref(u), weakref(t), hands), CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
+	return true
+
+
+## The rounds of gun_burst: `hands` holds [side, recipe] per gun that fired.
+static func _tracers(who: WeakRef, at: WeakRef, hands: Array) -> void:
+	var u: Variant = who.get_ref()
+	var t: Variant = at.get_ref()
+	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
+		return
 	var side: Vector3 = u.global_transform.basis.x.normalized()
-	var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
 	for h in hands:
 		var rec: Dictionary = h[1]
 		var barrel: Variant = GunShots.muzzle(u, 0 if h[0] > 0.0 else 1)
 		var a: Vector3 = barrel if barrel != null else u.global_position + Vector3(0, 1.15, 0) + side * (0.28 * float(h[0]))
+		var b := GunShots.landing(a, t)
 		for k in 3:
 			var off := side * (float(k) - 1.0) * 0.12 + Vector3(0, (float(k) - 1.0) * 0.05, 0)
 			AbilityFx.beam(a, b + off, rec.color, 0.1 + 0.03 * k, 0.03)
@@ -414,7 +428,6 @@ static func gun_burst(u, t, gun: String) -> bool:
 			var casings := AbilityFx.motif_spec(rec, "burst", 0.5)
 			casings["pos"] = Vector3.ZERO
 			AbilityFx.particles(muzzle, casings)
-	return true
 
 
 ## Quasar's Feed: a charge flickers into her core; a full core flares and

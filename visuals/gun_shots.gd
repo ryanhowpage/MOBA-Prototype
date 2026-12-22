@@ -19,6 +19,8 @@ extends RefCounted
 ## nothing from the gun (Vesper's mine) are left out on purpose. "dim" lowers
 ## the steady glow of the gun's own lit parts, {material variable: share kept},
 ## so the light that travels stands out from them.
+## "flash" names the model script's own muzzle flashes: they shrink to the
+## barrel's width.
 ## "attack" is how many of the guns one basic attack lights (1 when left out;
 ## 0 for a weapon that only an ability fires). "at" picks one gun when the
 ## model script keeps them in an array.
@@ -53,6 +55,7 @@ const ROWS := {
 				"openings": [Vector3(0, -0.321, 0.062), Vector3(0, -0.352, 0.062)],
 				"color": Color(0.6, 0.92, 1.0), "shot": "slug", "radius": 0.032, "exit": 0.03},
 		],
+		"flash": ["_flash_r", "_flash_l"],
 		"casts": {"E": [1.6, 0.06]},
 	},
 	# Twin pistols, the accelerator tube open between three hoops. The right
@@ -67,6 +70,7 @@ const ROWS := {
 				"color": Color("FFD540"), "shot": "plasma", "radius": 0.022, "exit": 0.04},
 		],
 		"attack": 1,
+		"flash": ["_flashes"],
 		"casts": {"W": [1.8, 0.05]},
 	},
 	# A ribbed fore-end: the light shows between the ribs.
@@ -82,7 +86,7 @@ const ROWS := {
 		"guns": [{"node": "_rifle", "path": [Vector3(0, -0.15, 0.082), Vector3(0, -0.46, 0.062)],
 			"openings": [Vector3(0, -0.19, 0.08), Vector3(0, -0.24, 0.077), Vector3(0, -0.29, 0.073), Vector3(0, -0.36, 0.068)],
 			"color": Color("FF3B30"), "shot": "beam", "radius": 0.05, "exit": 0.04}],
-		"casts": {"Q": [1.5, 0.4], "R": [2.2, 0.5]},
+		"casts": {"Q": [1.5, 0.3], "R": [2.2, 0.5]},
 	},
 	# A hook launcher: three charge coils between its rails.
 	"goobler": {
@@ -164,6 +168,11 @@ func _make() -> void:
 		_model.add_child(mount)
 		_mounts.append(mount)
 		_guns.append(GunCharge.new(_model, mount, gun))
+	for name in ROWS[_model.voyager_id].get("flash", []):
+		var held: Variant = _model.get(name)
+		for f: MeshInstance3D in (held if held is Array else [held]):
+			var box := f.mesh.get_aabb().size * f.scale
+			f.scale *= minf(_guns[0].radius_at(1.0) * 1.5 / (maxf(box.x, box.z) * 0.5), 1.0)
 	_follow()
 
 
@@ -222,15 +231,23 @@ static func bore(u: Variant) -> float:
 	return ROWS[u.model.voyager_id].guns[0].get("bore", out) if u.model.gun_shots != null else out
 
 
-## The Voyager of `style` ("photon:R") on `team` standing at `at`: an online
-## client isn't told who fired a light beam.
-static func shooter_at(style: String, team: int, at: Vector3) -> Variant:
+## The Voyager of `style` ("photon:R") on `team` standing within `near` of
+## `at`: an online client isn't told who fired some shots.
+static func shooter_at(style: String, team: int, at: Vector3, near := 1.5) -> Variant:
 	var id := style.get_slice(":", 0)
 	for u in Game.units:
 		if is_instance_valid(u) and u.get("is_champion") == true and u.team == team \
-				and FxCatalog.champion_id(u) == id and Game.flat_dist(u.global_position, at) < 1.5:
+				and FxCatalog.champion_id(u) == id and Game.flat_dist(u.global_position, at) < near:
 			return u
 	return null
+
+
+## Where a shot from a muzzle at `from` is drawn hitting `t`: level with the
+## barrel, so the light flies the way the gun points, and lower only for a
+## target too short for that.
+static func landing(from: Vector3, t: Node3D) -> Vector3:
+	var at := t.global_position
+	return Vector3(at.x, at.y + minf(from.y - at.y, maxf(float(t.get("bar_height_offset")) * 0.6, 1.0)), at.z)
 
 
 ## Makes the drawn shot `look` as thick as the barrel it leaves. It keeps more
@@ -271,7 +288,7 @@ static func _thickness(n: Node, xf: Transform3D) -> float:
 
 ## Fits the drawn shot `look` (a child of `shot`) to its barrel and has it
 ## come out of the muzzle: hidden while it is still in the gun, then in a
-## straight line from the muzzle to where the shot is going. Only the drawing:
+## straight line from the muzzle, level with the barrel. Only the drawing:
 ## the shot itself flies and lands as always.
 static func from_muzzle(shot: Node3D, look: Node3D, shooter: Variant) -> void:
 	if look == null or not has_gun(shooter):
@@ -289,8 +306,8 @@ class FromMuzzle extends Node:
 	const MOST := 0.12
 	## How far past the muzzle its middle is when it shows (meters).
 	const CLEAR := 0.15
-	## A shot at no one in particular reaches its own flight line over this
-	## many meters.
+	## A shot at no one in particular is above its own ground streak after
+	## this many meters.
 	const SETTLE := 6.0
 	const MOST_OFF := 0.9
 	var look: Node3D
@@ -325,10 +342,15 @@ class FromMuzzle extends Node:
 		var gone := Game.flat_dist(_from, shot.global_position)
 		var target: Variant = shot.get("target")
 		var whole := SETTLE
-		if is_instance_valid(target) and target is Node3D:
+		var at_someone := is_instance_valid(target) and target is Node3D
+		if at_someone:
 			whole = gone + Game.flat_dist(shot.global_position, target.global_position)
+		var left := maxf(1.0 - gone / maxf(whole, 0.01), 0.0)
 		look.position = _rest
-		look.global_position += _off * maxf(1.0 - gone / maxf(whole, 0.01), 0.0)
+		var up := _off.y
+		if _muzzle != null and at_someone:
+			up = lerpf(GunShots.landing(_muzzle, target).y - look.global_position.y, up, left)
+		look.global_position += Vector3(_off.x * left, up, _off.z * left)
 
 	## True while the shot is still in the gun.
 	func _inside(shot: Node3D) -> bool:
