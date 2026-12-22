@@ -213,6 +213,20 @@ class BuildPostTests(unittest.TestCase):
         self.assertNotIn("- first", text())
 
 
+class TesterTests(unittest.TestCase):
+    def test_dev_tester_role_sees_dev(self):
+        from types import SimpleNamespace as NS
+        from relay_bot.bot import is_tester
+
+        def member(*roles):
+            return NS(roles=[NS(name=r) for r in roles], guild_permissions=NS(manage_guild=False))
+
+        for role in ("DEV Tester", "Tester", "Beta Tester"):
+            self.assertTrue(is_tester(member("@everyone", role)), role)
+        self.assertFalse(is_tester(member("@everyone", "Playtester")))
+        self.assertFalse(is_tester(NS()))  # a user outside the server
+
+
 class StoreTests(unittest.TestCase):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as d, ExitStack() as cleanup:
