@@ -29,6 +29,11 @@ var _lamp_mat: StandardMaterial3D
 var _spin := 0.0
 var _line: MeshInstance3D
 var _death_spin := 0.0
+# Swing pivots for the sculpted mesh: the canvas tabard's front and back
+# tails and the coil of mooring rope on the right hip.
+var _tabard_f: Node3D
+var _tabard_b: Node3D
+var _coil: Node3D
 
 const BUOY_REST := Vector3(0, 0.12, 0)
 const ARM_LEN := 0.62
@@ -94,6 +99,9 @@ func _build() -> void:
 	for leg in [leg_l, leg_r]:
 		part(box(0.26, 0.12, 0.34), mat_hull, Vector3(0, -0.8, 0.04), Vector3.ZERO, Vector3.ONE, leg)
 		part(box(0.27, 0.03, 0.3), mat_tint, Vector3(0, -0.74, 0.04), Vector3.ZERO, Vector3.ONE, leg)
+	_tabard_f = pivot(Vector3(0, 0.07, 0.2), hips)
+	_tabard_b = pivot(Vector3(0, 0.07, -0.2), hips)
+	_coil = pivot(Vector3(-0.2, 0.06, 0.21), hips)
 
 
 func _pose(delta: float) -> void:
