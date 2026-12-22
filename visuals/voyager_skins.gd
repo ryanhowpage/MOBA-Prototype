@@ -119,9 +119,15 @@ static func wear(m: ChampionModel, skin_id: String) -> void:
 		var white := roles[s].begins_with("rgb:FFFFFF")
 		if white and mesh == null:
 			continue
-		var mat := _painted(body.get_surface_override_material(s), roles[s].begins_with("hull"))
+		var was := body.get_surface_override_material(s)
+		var mat := _painted(was, roles[s].begins_with("hull"))
 		if mat == null:
 			continue
+		if mat.emission_enabled:
+			# The death fade finds glowing paint through the parts it came from.
+			for part in m.sculpted.hidden_parts:
+				if part is MeshInstance3D and part.material_override == was:
+					part.material_override = mat
 		if not white:
 			_paint(mat, skin_id, e, roles[s].begins_with("hull") or roles[s].begins_with("paint2"))
 		_finish(mat, e, roles[s].contains("metal"))
@@ -131,15 +137,15 @@ static func wear(m: ChampionModel, skin_id: String) -> void:
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		if mi == body or mi in m.sculpted.hidden_parts or mi.material_override == null:
 			continue
-		var was: Material = mi.material_override
-		if not done.has(was):
-			var mat := _painted(was)
+		var old: Material = mi.material_override
+		if not done.has(old):
+			var mat := _painted(old)
 			if mat != null:
 				_paint(mat, skin_id, e, false)
 				_finish(mat, e, false)
-			done[was] = mat
-		if done[was] != null:
-			mi.material_override = done[was]
+			done[old] = mat
+		if done[old] != null:
+			mi.material_override = done[old]
 
 
 ## A copy of `mat` to paint, or null when it glows or is see-through. A `hull`
