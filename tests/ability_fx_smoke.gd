@@ -315,8 +315,10 @@ func _test_kit_safety() -> void:
 
 ## Whether anything under `root` stands well above the floor.
 func _stands(root: Node3D) -> bool:
-	for n in root.find_children("*", "VisualInstance3D", true, false):
-		if (n is RiseFx.Pieces or n is FlameFx.Fire or n is PuffFx.Cloud or n is StrandFx.Strands) and n.tall > 0.4:
+	for n in root.find_children("*", "Node3D", true, false):
+		# The shared tools' pieces say how high they reach.
+		var tall = n.get("tall")
+		if tall != null and tall > 0.4:
 			return true
 		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
 			return true
