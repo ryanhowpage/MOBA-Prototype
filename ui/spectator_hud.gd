@@ -621,6 +621,17 @@ func rewound() -> void:
 	_gold_left = 0.0
 
 
+## A replay jumped to another moment: what this HUD gathered after it is gone.
+func rewound() -> void:
+	if _post_game != null:
+		_post_game.get_parent().queue_free()
+		_post_game = null
+	_feed.clear_lines()
+	while not gold_history.is_empty() and float(gold_history.back()[0]) > Game.match_time:
+		gold_history.pop_back()
+	_gold_left = 0.0
+
+
 # --------------------------------------------------------------- helpers
 
 ## A dark strip behind a line of text, so it reads over any map.
