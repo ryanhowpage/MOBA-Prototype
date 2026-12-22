@@ -11,6 +11,11 @@ var _arms: Array[Node3D] = []
 var _legs: Array[Node3D] = []
 var _slats: Node3D
 var _sensor: Node3D
+## Swing pivots for the sculpted mesh: the rubber door-seal strips hanging
+## between the legs, front and back, and the inspection tags on the right side.
+var _strips_f: Node3D
+var _strips_b: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -62,6 +67,9 @@ func _build() -> void:
 		part(cyl(0.04, 0.04, 0.3, 6), mat_tint, Vector3(0, 0, 0.32), Vector3(90, 0, 0), Vector3.ONE, arm)
 		part(box(0.2, 0.18, 0.1), mat_hull, Vector3(0, 0, 0.5), Vector3.ZERO, Vector3.ONE, arm)
 		_arms.append(arm)
+	_strips_f = pivot(Vector3(0, -0.02, 0.17), _frame)
+	_strips_b = pivot(Vector3(0, -0.02, -0.17), _frame)
+	_tags = pivot(Vector3(-0.47, 0.62, -0.12), _frame)
 
 
 func _pose(_delta: float) -> void:

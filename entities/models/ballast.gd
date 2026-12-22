@@ -11,6 +11,11 @@ extends ChampionModel
 
 var _crate: Node3D
 var _load_mat: StandardMaterial3D
+## Loose things that can swing: the hook and chain on his left hip, the debt
+## ledger on his right, and the cargo straps' loose ends on the container.
+var _hook: Node3D
+var _ledger: Node3D
+var _straps: Node3D
 ## Where the container rides on his back (torso space).
 const CRATE_AT := Vector3(0, 0.95, -0.5)
 
@@ -57,6 +62,9 @@ func _build() -> void:
 	# Big fists.
 	for hand in [hand_l, hand_r]:
 		part(box(0.22, 0.2, 0.24), mat_trim, Vector3(0, -0.06, 0.02), Vector3.ZERO, Vector3.ONE, hand)
+	_hook = pivot(Vector3(0.3, 0.06, 0.16), hips)
+	_ledger = pivot(Vector3(-0.3, 0.06, 0.16), hips)
+	_straps = pivot(Vector3(0.0, -0.34, -0.33), _crate)
 
 
 func _pose(_delta: float) -> void:
