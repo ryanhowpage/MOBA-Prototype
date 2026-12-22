@@ -17,6 +17,7 @@ func _ready() -> void:
 	await _redshift()
 	await _gyre()
 	await _launch()
+	await _hidden()
 	get_tree().quit(int(failures > 0))
 
 
@@ -53,3 +54,41 @@ func _launch() -> void:
 	_check(f.global_position.distance_to(start) < 0.2, "V21 swarm starts at launch point")
 	f.free()
 	target.free()
+
+
+class Actor extends Node3D:
+	var radius := 0.55
+	var team := 0
+	var alive := true
+	var shield := 0.0
+	var is_champion := true
+	var targetable := true
+	var data
+	var abilities := {}
+	var ability_power := 0.0
+	var healed := 0.0
+	var grow_time := 0.0
+
+	func heal(amount: float, _source) -> void:
+		healed += amount
+
+
+func _actor(x: float) -> Actor:
+	var u := Actor.new()
+	add_child(u)
+	u.position = Vector3(x, 0, 20)
+	return u
+
+
+func _hidden() -> void:
+	var src := _actor(30)
+	var ally := _actor(36)
+	src.hide()
+	ally.shield = 100.0
+	BivouacFx.patch_throw(src, ally, FxCatalog.recipe("bivouac:W"))
+	var panel := find_child("PatchPanel", true, false)
+	_check(panel == null or is_equal_approx(panel.get_parent().global_position.x, ally.position.x), "V23 hidden source stays hidden")
+	await get_tree().create_timer(0.45).timeout
+	_check(ally.has_node("PatchShell"), "V23 visible recipient keeps the shell")
+	ally.free()
+	src.free()
