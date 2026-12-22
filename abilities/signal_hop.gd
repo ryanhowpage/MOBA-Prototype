@@ -27,6 +27,8 @@ var _head: Node3D
 var _lance := false
 ## A kit's own head (FxKit.head): its +Z is the nose.
 var _aimed := false
+## The Voyager's kit draws the shot, and its hit() the arrival.
+var _own := false
 var _life := 0.0
 
 
@@ -102,6 +104,11 @@ func _build_visual() -> void:
 		if kit.hop_trail:
 			AbilityFx.particles(self, AbilityFx.motif_spec(rec, "trail", 0.6))
 		return
+	if kit != null and kit.dress(self, _head, rec):
+		# The kit turns its own shot.
+		_head = null
+		_own = true
+		return
 	if rec.get("shape", "") == "lance":
 		_build_lance()
 		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)
@@ -163,7 +170,7 @@ func _build_lance() -> void:
 
 
 func _pop() -> void:
-	if not AbilityFx.enabled():
+	if _own or not AbilityFx.enabled():
 		return
 	var root := AbilityFx.spawn_root(global_position, 0.5)
 	if root != null:
