@@ -16,7 +16,6 @@ static func of(id: String) -> ArrayMesh:
 			"tooth": _tooth(st)
 			"gum": _gum(st)
 			"crescent": _crescent(st)
-			"drone": _drone(st)
 			"cracked": _cracked(st)
 			"star": _star(st)
 			"claw": _claw(st)
@@ -97,41 +96,6 @@ static func _crescent(st: SurfaceTool) -> void:
 				[Color(1, 1.0, 0.0), Color(1, 1.0, 0.0), Color(0.6, 0.12, 0), Color(0.6, 0.12, 0)], side > 0.0)
 			_face(st, [spine.call(i), spine.call(i + 1), h.call(i + 1), h.call(i)],
 				[Color(0.2, 0.05, 0), Color(0.2, 0.05, 0), Color(0, 0, 0), Color(0, 0, 0)], side > 0.0)
-
-
-## One of Corvid's drones: a raven's silhouette, wings spread, one bright eye.
-## Flies toward +X, about one unit from wing tip to wing tip.
-static func _drone(st: SurfaceTool) -> void:
-	var dark := func(_v: Vector3) -> Color: return Color(0.15, 0.0, 0.0)
-	var nose := Vector3(0.42, 0.0, 0)
-	var tail := Vector3(-0.40, 0.03, 0)
-	var ring := [Vector3(0.05, 0.13, 0), Vector3(0.05, 0.0, 0.12), Vector3(0.05, -0.10, 0), Vector3(0.05, 0.0, -0.12)]
-	for i in 4:
-		var a: Vector3 = ring[i]
-		var b: Vector3 = ring[(i + 1) % 4]
-		_face(st, [nose, b, a], _shades([nose, b, a], dark))
-		_face(st, [tail, a, b], _shades([tail, a, b], dark))
-	# Fanned tail.
-	_face(st, [Vector3(-0.30, 0.03, 0), Vector3(-0.58, 0.05, 0.15), Vector3(-0.52, 0.05, 0), Vector3(-0.58, 0.05, -0.15)],
-		[Color(0.2, 0, 0), Color(0.6, 0.0, 0), Color(0.2, 0.0, 0), Color(0.6, 0.0, 0)])
-	for s: float in [1.0, -1.0]:
-		# Dark wings with a lit trailing edge. They beat from the shoulder.
-		var line := [
-			[Vector3(0.20, 0.05, 0.07 * s), Vector3(-0.12, 0.05, 0.07 * s), 0.0],
-			[Vector3(0.20, 0.14, 0.34 * s), Vector3(-0.20, 0.11, 0.32 * s), 0.45],
-			[Vector3(-0.12, 0.10, 0.74 * s), Vector3(-0.30, 0.08, 0.62 * s), 1.0]]
-		for i in 2:
-			var a: Array = line[i]
-			var b: Array = line[i + 1]
-			var a2: Vector3 = a[1] + Vector3(-0.075, 0, 0)
-			var b2: Vector3 = b[1] + Vector3(-0.075, 0, 0)
-			_face(st, [a[0], b[0], b[1], a[1]], [Color(0.9, 0, a[2]), Color(1, 0, b[2]), Color(0.1, 0, b[2]), Color(0.1, 0, a[2])])
-			_face(st, [a[1], b[1], b2, a2], [Color(0.4, 1.1, a[2]), Color(0.4, 1.1, b[2]), Color(0.4, 1.1, b[2]), Color(0.4, 1.1, a[2])])
-	var e := 0.055
-	for s: float in [1.0, -1.0]:
-		var c := Vector3(0.22, 0.09, 0.05 * s)
-		_face(st, [c + Vector3(e, 0, 0), c + Vector3(0, e, 0), c + Vector3(-e, 0, 0), c + Vector3(0, -e * 0.4, 0.03 * s)],
-			[Color(1, 2, 0), Color(1, 2, 0), Color(1, 2, 0), Color(1, 2, 0)])
 
 
 ## An armor plate split down the middle, light showing through the crack.
