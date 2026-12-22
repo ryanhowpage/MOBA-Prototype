@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://devytgtt6hx67"
-path="res://.godot/imported/corvid_magpie.jpg-513190f1d2efc30e6c52eef896f5105e.ctex"
+uid="uid://ca48voeidj4ud"
+path="res://.godot/imported/corvid_scarlet_macaw.jpg-20658a205578b08bc7d696f77cc830a8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/splash/skins/corvid_magpie.jpg"
-dest_files=["res://.godot/imported/corvid_magpie.jpg-513190f1d2efc30e6c52eef896f5105e.ctex"]
+source_file="res://art/splash/skins/corvid_scarlet_macaw.jpg"
+dest_files=["res://.godot/imported/corvid_scarlet_macaw.jpg-20658a205578b08bc7d696f77cc830a8.ctex"]
 
 [params]
 
