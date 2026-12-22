@@ -90,6 +90,29 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
+## What an ability needs before it can be cast: Rail Slide and Slam a magnetized
+## enemy, Gather some debris.
+func _set_up(p: Champion, key: String, enemy: Champion) -> void:
+	var effect: String = p.data.passive.effect if p.data.passive != null else ""
+	if effect == "ferrous_skin" and key in ["E", "R"]:
+		Magnetize.apply(p, enemy, 5.0)
+	elif effect == "accrete" and key == "Q":
+		for x in [2.6, 4.0]:
+			p._debris_ready_at = 0.0
+			p.drop_debris(Vector3(x, 0, 1.0 - x * 0.4))
+
+
+## Passives that go off with their own event rather than through _fire_passive.
+func _own_passive(p: Champion, enemy: Champion) -> void:
+	match p.data.passive.effect:
+		"ferrous_skin":
+			Magnetize.apply(p, enemy, 5.0)
+		"accrete":
+			p._debris_ready_at = 0.0
+			p.drop_debris(p.global_position + Vector3(1.5, 0, 0.5))
+			Game.emit_fx("passive", p, null, {"effect": "accrete"})
+
+
 func _film(id: String) -> void:
 	var rows: Array = []
 	for key in _keys:
@@ -114,11 +137,13 @@ func _film(id: String) -> void:
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
+		_set_up(p, key, enemy)
 		await _frames(12)
 		var life := 1.1
 		if key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
 			p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
+			_own_passive(p, enemy)
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0

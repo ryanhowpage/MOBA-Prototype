@@ -204,11 +204,11 @@ const RECIPES := {
 	"passive:sable/marks": ["966FFF", "FFFFFF", "nightblade", "", "ring", ""],
 	"passive:sable/detonate": ["DDE6FF", "754AE0", "nightblade", "", "burst", ""],
 	# Ferrite: rust and iron filings, with a hot red pole ("filings").
-	"ferrite:Q": ["C9AD5A", "FFDB70", "filings", "", "burst", "orb"],
-	"ferrite:W": ["E0C370", "FF8CD0", "filings", "rings", "wings", ""],
-	"ferrite:E": ["B0933F", "FFEAA0", "filings", "chevrons", "spiral", ""],
-	"ferrite:R": ["8C6E2A", "FFDB70", "filings", "cracks", "nova", ""],
-	"passive:ferrite": ["D4BA6A", "795FFF", "filings", "", "ring", ""],
+	"ferrite:Q": ["C9AD5A", "FFDB70", "filings", "lodestone", "kit", "ore"],
+	"ferrite:W": ["E0C370", "FF8CD0", "filings", "polarity", "kit", ""],
+	"ferrite:E": ["B0933F", "FFEAA0", "filings", "rail", "kit", ""],
+	"ferrite:R": ["8C6E2A", "FFDB70", "filings", "iron_slam", "kit", ""],
+	"passive:ferrite": ["D4BA6A", "795FFF", "filings", "ore_vein", "kit", ""],
 	"passive:ferrite/magnetized": ["E0B23A", "FFEAA0", "filings", "", "implode", ""],
 	"passive:ferrite/repel": ["FFB23A", "E0B23A", "filings", "", "burst", ""],
 	# Redshift: red-shifted pink streaks ("doppler").
@@ -238,11 +238,11 @@ const RECIPES := {
 	"comet:R": ["5CF3FF", "FFFFFF", "comet", "chevrons", "wings", ""],
 	"passive:comet": ["B8EEFF", "FFFFFF", "comet", "", "ring", ""],
 	# Magnetar: collapsed-star orange on bending field lines ("field").
-	"magnetar:Q": ["FFC94D", "FFE0C8", "field", "", "ring", "bolt"],
-	"magnetar:W": ["FFBA2A", "FF8CD8", "field", "rings", "nova", ""],
-	"magnetar:E": ["FFD460", "FFFFFF", "field", "vortex", "implode", ""],
-	"magnetar:R": ["FFB31E", "D9FF8C", "field", "spiral", "pillar", ""],
-	"passive:magnetar": ["FFDB80", "FFFFFF", "field", "", "crown", ""],
+	"magnetar:Q": ["FFC94D", "FFE0C8", "field", "field_line", "kit", "starcore"],
+	"magnetar:W": ["FFBA2A", "FF8CD8", "field", "repulse", "kit", ""],
+	"magnetar:E": ["FFD460", "FFFFFF", "field", "attract", "kit", ""],
+	"magnetar:R": ["FFF1D2", "FFB31E", "field", "neutron", "kit", ""],
+	"passive:magnetar": ["FFDB80", "FFFFFF", "field", "fluxline", "kit", ""],
 	# Meridian: pale survey blue, map crosses and grid lines ("survey").
 	"meridian:Q": ["B4CCFF", "FFFFFF", "survey", "", "wings", ""],
 	"meridian:W": ["B29AFF", "E8EEFF", "survey", "reticle", "sigil", ""],
@@ -281,14 +281,14 @@ const RECIPES := {
 	"capcom:R": ["D2FF4A", "FFFFFF", "signal", "grid", "nova", ""],
 	"passive:capcom": ["FFF58F", "FFFFFF", "signal", "", "crown", ""],
 	# Accretor: copper hull fragments drawn inward ("accrete").
-	"accretor:Q": ["E0BE5A", "FFEAA0", "accrete", "vortex", "implode", ""],
-	"accretor:W": ["C09F48", "FFE790", "accrete", "hex", "pillar", ""],
-	"accretor:E": ["F0D068", "FFFFFF", "accrete", "chevrons", "burst", ""],
-	"accretor:R": ["D0A130", "FFDB70", "accrete", "spokes", "spiral", ""],
-	"passive:accretor": ["E8C770", "FFFFFF", "accrete", "", "ring", ""],
+	"accretor:Q": ["E0BE5A", "FFEAA0", "accrete", "gather", "kit", ""],
+	"accretor:W": ["C09F48", "FFE790", "accrete", "bedrock", "kit", ""],
+	"accretor:E": ["F0D068", "FFFFFF", "accrete", "roll", "kit", ""],
+	"accretor:R": ["FFF3DC", "D0A130", "accrete", "collapse", "kit", ""],
+	"passive:accretor": ["E8C770", "FFFFFF", "accrete", "debris_ring", "kit", ""],
 	# Accrete: debris knocked loose, and debris locking on as plating.
-	"passive:accretor/accrete_drop": ["B89748", "FFE0C0", "accrete", "", "burst", ""],
-	"passive:accretor/accrete": ["FFDF80", "FFFFFF", "accrete", "", "crown", ""],
+	"passive:accretor/accrete_drop": ["B89748", "FFE0C0", "accrete", "knocked_loose", "kit", ""],
+	"passive:accretor/accrete": ["FFDF80", "FFFFFF", "accrete", "plating", "kit", ""],
 	# Q.U.I.N.N.: sand-gold planetary dust kicked up by treads ("dust").
 	"rover:Q": ["E8D770", "FFFFFF", "dust", "rings", "burst", "orb"],
 	"rover:W": ["C8BA70", "FFF2A0", "dust", "dots", "ring", ""],
@@ -435,17 +435,17 @@ const RECIPES := {
 	"lumen:R": ["FFFFFF", "D09AFF", "nanites", "sigil", "pillar", ""],
 	"passive:lumen": ["D0F4FF", "C0FFC4", "nanites", "", "ring", ""],
 
-	"monolith:Q": ["B35AFF", "CCB0FF", "gravity", "vortex", "implode", ""],
-	"monolith:W": ["865AB0", "D8C8FF", "gravity", "hex", "nova", ""],
+	"monolith:Q": ["E2D8FF", "A25CFF", "gravity", "grav_well", "kit", ""],
+	"monolith:W": ["865AB0", "D8C8FF", "gravity", "mass_shell", "kit", ""],
 	# Gravity Hook (rework): space folds in, a ring collapsing onto Monolith.
 	# DEV rework: the hook flies as a singularity on a violet tether, and
 	# Monolith lunges after it in a deeper violet trail.
-	"monolith:E": ["C68AFF", "FFFFFF", "gravity", "spokes", "implode", "singularity"],
+	"monolith:E": ["C68AFF", "FFFFFF", "gravity", "gravity_hook", "kit", "event"],
 	"monolith:E/lunge": ["AD5CFF", "E4D6FF", "gravity", "", "burst", ""],
-	"monolith:R": ["9A2AFF", "FF6AE0", "gravity", "spiral", "pillar", ""],
-	"passive:monolith": ["966AC0", "CFA0FF", "gravity", "", "crown", ""],
+	"monolith:R": ["9A2AFF", "FF6AE0", "gravity", "singularity", "kit", ""],
+	"passive:monolith": ["966AC0", "CFA0FF", "gravity", "dense_core", "kit", ""],
 	# Event Horizon (DEV rework): the stacking slow aura and its tier rings.
-	"passive:monolith/event_horizon": ["894ACF", "D2BCFF", "gravity", "vortex", "ring", ""],
+	"passive:monolith/event_horizon": ["894ACF", "D2BCFF", "gravity", "horizon", "ring", ""],
 	# Grav Well's lingering 1.5 s well (DEV rework).
 	"monolith:Q/well": ["994BE8", "C4A8FF", "gravity", "vortex", "sigil", ""],
 	# Mass Shell's speed slipstream, fading over 2.5 s (DEV rework).
