@@ -125,7 +125,7 @@ func _props(root: Node) -> Array:
 func _flown(root: Node) -> int:
 	var most := 0
 	for n: MultiMeshInstance3D in root.find_children("*", "MultiMeshInstance3D", true, false):
-		if n.get_parent() is FlockFx.Flock or n is FlockFx.Flock:
+		if n.get_parent() is FlockFx.Flock:
 			most = maxi(most, n.multimesh.instance_count)
 	return most
 
