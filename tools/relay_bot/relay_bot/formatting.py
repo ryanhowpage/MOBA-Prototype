@@ -81,9 +81,17 @@ def entry_key(entry: dict) -> str:
     return f"{entry.get('date', '')}|{entry.get('title', '')}"
 
 
+def note_keys(entries: list[dict]) -> set[str]:
+    """One key per patch note line. A day's entry keeps growing and its title can
+    change, so lines, not entries, tell what has been announced."""
+    return {f"{e.get('date', '')}|{n}" for e in entries for n in e.get("notes", [])}
+
+
 def new_entries(notes: list[dict], seen: set[str]) -> list[dict]:
-    """Patch note entries not announced yet, in the order given (newest first in a manifest)."""
-    return [e for e in notes if entry_key(e) not in seen]
+    """Patch note entries with only the lines not announced yet (note_keys), in the
+    order given (newest first in a manifest)."""
+    fresh = [{**e, "notes": [n for n in e.get("notes", []) if f"{e.get('date', '')}|{n}" not in seen]} for e in notes]
+    return [e for e in fresh if e["notes"]]
 
 
 def patch_notes_text(entries: list[dict], heading: str) -> str:
