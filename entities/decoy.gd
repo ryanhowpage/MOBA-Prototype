@@ -239,6 +239,7 @@ func die(_killer) -> void:
 func vanish() -> void:
 	if not alive:
 		return
+	var seen := AbilityFx.enabled() and AbilityFx.viewer_sees(self)
 	alive = false
 	targetable = false
 	attack_target = null
@@ -246,7 +247,7 @@ func vanish() -> void:
 	for e in Game.units:
 		if is_instance_valid(e) and e.attack_target == self:
 			e.attack_target = null
-	if AbilityFx.enabled() and is_inside_tree():
+	if seen:
 		var root := AbilityFx.spawn_root(global_position, 0.7)
 		if root != null:
 			FxKit.of("mirage").vanish(root)

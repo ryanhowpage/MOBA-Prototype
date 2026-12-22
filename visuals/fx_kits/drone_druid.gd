@@ -10,8 +10,6 @@ const PAPER := [Color("8A7450"), Color("F0DDA8")]
 const SHELL := [Color("3E2210"), Color("DE9440")]
 const HONEY := Color("FFC84A")
 const INK := Color("1E1A12")
-## How far his spells reach (DroneDruidKit.RADIUS).
-const REACH := 15.0
 
 
 func _init() -> void:
@@ -63,7 +61,8 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	var aim := Vector3(ev.get("px", u.global_position.x), 0.0, ev.get("pz", u.global_position.z))
 	match rec.ground:
 		"bramble_pod", "paper_nest", "hatch":
-			aim = Game.clamp_to_map(aim)
+			# Where DroneDruidKit.spawn() really puts it.
+			aim = Game.push_out_of_rocks(Game.clamp_to_map(aim), 0.5)
 			if Game.viewer_sees_landing(u.team, aim):
 				var at := AbilityFx.spawn_root(aim, 1.7)
 				if at != null:
@@ -160,19 +159,19 @@ func _honey(root: Node3D, r: float, amount: int) -> void:
 
 ## His own minions of `brood` near him that the viewer can see.
 func _minions(u, brood: int) -> Array:
-	return Game.units.filter(func(m) -> bool:
-		return m is Minion and not (m is AlliedHauler) and m.alive and m.team == u.team and m.kind == DroneDruidKit.KINDS[brood] \
-				and Game.flat_dist(m.global_position, u.global_position) <= REACH and AbilityFx.viewer_sees(m))
+	return DroneDruidKit.nearby(u).filter(func(m) -> bool:
+		return m.kind == DroneDruidKit.KINDS[brood] and AbilityFx.viewer_sees(m))
 
 
 ## The enemy Voyager he set them on: the one nearest his aim that the viewer
 ## can see too.
 func _prey(u, aim: Vector3):
 	var best = null
+	var reach := DroneDruidKit.radius(u)
 	for e in Game.units:
-		if not is_instance_valid(e) or not e.is_champion or not e.alive or e.team == u.team or e.team == Game.TEAM_NEUTRAL:
+		if not is_instance_valid(e) or not e.is_champion or not e.alive or not e.targetable or e.team == u.team or e.team == Game.TEAM_NEUTRAL:
 			continue
-		if Game.flat_dist(e.global_position, u.global_position) > REACH or not AbilityFx.viewer_sees(e):
+		if Game.flat_dist(e.global_position, u.global_position) > reach or not AbilityFx.viewer_sees(e):
 			continue
 		if best == null or Game.flat_dist(e.global_position, aim) < Game.flat_dist(best.global_position, aim):
 			best = e

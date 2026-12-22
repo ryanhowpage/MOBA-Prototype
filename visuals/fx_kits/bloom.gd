@@ -103,6 +103,8 @@ func pollinate(root: Node3D, r: float) -> void:
 
 ## Spore Cloud: puffballs swell up around the rim and smoke out the middle.
 func fill(field, zone: Node3D, _rec: Dictionary) -> void:
+	if field.ability == null:
+		return
 	var r: float = field.ability.radius
 	var from: float = field.ability.delay
 	var last := maxf(field.ability.duration, 0.3)
