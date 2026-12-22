@@ -1994,7 +1994,9 @@ static func anchor(caster, a: AbilityData) -> void:
 		c.move_target = null
 		c.apply_damage_cut(a.damage_cut_pct, a.duration)
 		Game.emit_fx("rooted", c, null, {"ability": a, "source": c, "dur": a.duration})
-		Game.emit_fx("buffed", c, null, {"ability": a, "source": c})
+		# "land" sounds the drill biting down (champions/rover_r_land), here and
+		# online, and only if the caster lived to set it.
+		Game.emit_fx("buffed", c, null, {"ability": a, "source": c, "effect": "land"})
 	if a.delay <= 0.0:
 		go.call()
 	else:
