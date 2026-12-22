@@ -12,8 +12,10 @@ extends Node
 const HOST := "127.0.0.1"
 const PORT := 47833
 const EVERY_S := 0.5
-## Tooltips go in every this many packets: they change far less often.
+## Tooltips go in every this many packets: they change far less often, and
+## only while the app answers, so players without it never pay for them.
 const TIPS_EVERY := 4
+const HEARD_FOR := 10
 ## Controls in this group offer stream_tips(): [[slot, box, text], ...] with
 ## the box in their own coordinates.
 const TIPS_GROUP := "stream_tips"
@@ -24,6 +26,8 @@ var active := false
 var _udp := PacketPeerUDP.new()
 var _wait := 0.0
 var _sent := 0
+## Packets left until the app counts as closed; any answer from it resets this.
+var _heard := 0
 ## The winning team of the current match, -1 until it ends.
 var _winner := -1
 
@@ -42,6 +46,7 @@ func start(port := PORT) -> void:
 	active = _udp.connect_to_host(HOST, port) == OK
 	_wait = 0.0
 	_sent = 0
+	_heard = 0
 	set_process(active)
 
 
@@ -57,7 +62,11 @@ func _process(delta: float) -> void:
 		return
 	_wait = EVERY_S
 	var packet := snapshot()
-	if _sent % TIPS_EVERY == 0:
+	_heard = maxi(0, _heard - 1)
+	while _udp.get_available_packet_count() > 0:
+		_udp.get_packet()
+		_heard = HEARD_FOR
+	if _heard > 0 and _sent % TIPS_EVERY == 0:
 		packet["tips"] = tips()
 	_sent += 1
 	# Refused while the app is closed: the next packet simply tries again.

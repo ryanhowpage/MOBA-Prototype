@@ -32,8 +32,13 @@ func _start() -> void:
 	Game.player.kills = 4
 	Game.player.assists = 7
 	Game.player.inventory.slots[1] = load("res://data/items/%s.tres" % TEST_ITEM)
-	StreamFeed._sent = 0
 	var got := await _next(listener)
+	_check(got.has("v") and not got.has("tips"), "no tooltips until the app answers")
+	listener.set_dest_address(listener.get_packet_ip(), listener.get_packet_port())
+	listener.put_packet("ok".to_utf8_buffer())
+	await get_tree().create_timer(0.1).timeout
+	StreamFeed._sent = 0
+	got = await _next(listener)
 	var m: Dictionary = got.get("match", {})
 	var me: Dictionary = m.get("me", {})
 	_check(got.get("v") == StreamFeed.FORMAT and got.get("channel") == BuildChannel.id(), "format and channel are sent")
@@ -47,6 +52,10 @@ func _start() -> void:
 	Game.end_match(Game.player.team)
 	got = await _next(listener)
 	_check(got.get("match", {}).get("over", false) and got.match.get("won", false), "a win is sent")
+	StreamFeed._heard = 1
+	StreamFeed._sent = 0
+	got = await _next(listener)
+	_check(not got.has("tips"), "tooltips stop when the app stops answering")
 	listener.close()
 	# Nobody listening: sending must stay harmless.
 	StreamFeed._wait = 0.0
