@@ -195,7 +195,7 @@ func _pose(delta: float) -> void:
 		_panel.rotation.x += 0.24 * scout - 0.17 * recoil
 		_dish.rotation = Vector3(0.16 * sin(time * 2.1) + 0.22 * shove, -0.63 * sin(time * 0.9) + 0.92 * scan, 0)
 		_antenna.rotation = Vector3(-0.43 * move_blend - 0.28 * shove + 0.31 * recoil, 0, 0.17 * rut + 0.13 * scan)
-		_pennants.rotation = Vector3(0.37 * move_blend, 0.55 * rut + 0.27 * scan, 0.15 * sin(time * 3.2) + 0.43 * recoil)
+		_pennants.rotation = Vector3(0.37 * move_blend, 0.55 * sin(gait_phase - 0.65) * move_blend + 0.27 * scan, 0.15 * sin(time * 3.2) + 0.43 * recoil)
 		_hook.rotation.x = 0.31 * move_blend + 0.24 * recoil
 		for i in _flaps.size():
 			_flaps[i].rotation.x = 0.25 * move_blend + 0.12 * rut * (1.0 if i == 0 else -1.0) + 0.19 * shove

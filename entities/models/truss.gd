@@ -123,7 +123,7 @@ func _pose(_delta: float) -> void:
 	# Scan along the work line. The claw runs two checks during the loose-bolt wobble.
 	var check := flourish()
 	var cycle := TAU * flourish_t()
-	var pinch := maxf(0.0, sin(2.0 * cycle)) * check
+	var pinch := pow(maxf(0.0, sin(2.0 * cycle)), 2.0) * check
 	var bank := sin(time * 2.7) * glide
 	var fire := attack_kick
 	var load_arm := windup_blend * (1.0 - fire)
@@ -144,7 +144,7 @@ func _pose(_delta: float) -> void:
 	_driver.rotation.x = 0.32 * glide * (1.0 - load_arm) - 0.69 * load_arm - 0.92 * kick + 0.23 * rebound
 	_driver.rotation.y = 0.22 * load_arm - 0.22 * kick
 	var blink := pow(maxf(0.0, cos(time * 1.73 - 2.7)), 32.0)
-	_shade.rotation.x = -0.17 + 0.88 * maxf(blink, maxf(pinch, fire))
+	_shade.rotation.x = -0.17 + 0.88 * maxf(blink + (1.0 - blink) * pinch, fire)
 	_beacon.rotation.y = time * 3.1
 	var t := cast_t()
 	var env := cast_env()

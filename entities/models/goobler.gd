@@ -40,7 +40,7 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 2.3, "breath": 1.6, "sway_rate": 1.2, "sway": 1.7,
 		"fidget": "shift", "fidget_every": 8.0, "fidget_len": 2.0,
-		"bounce": 0.8, "hip_roll": 0.7, "swagger": 1.3, "nod": 0.6, "tilt": 0.7,
+		"bounce": 0.6, "hip_roll": 0.7, "swagger": 1.3, "nod": 0.4, "tilt": 0.7,
 		"atk_lean": 0.4, "atk_twist": 0.2, "atk_recoil": 0.5, "atk_follow": 3.8,
 		"cast_snap": 2.4, "cast_accent": "hop", "cast_amp": 0.24,
 	})
@@ -117,11 +117,12 @@ func _pose(_delta: float) -> void:
 		var hold := 1.0 - ease01((elapsed - 0.13) / 0.13)
 		var aim := maxf(ease01(windup_blend), hold)
 		var kick := ease01((elapsed - 0.05) / 0.055) * (1.0 - ease01((elapsed - 0.11) / 0.10))
-		arm_r.rotation = Vector3(-0.16 + step * 0.3, 0.0, -0.12)
+		var run := minf(stride_scale, 1.0)
+		# Keep the launcher swing inside the elbow's bending range.
+		arm_r.rotation = Vector3(-0.16 + (0.21 * sin(gait_phase) - 0.06) * run, 0.0, -0.12)
 		torso.rotation.x -= 0.16 * kick
 		hips.position.z -= 0.055 * kick
 		_arm(arm_l, Vector3(-0.83 + 0.45 * kick, 0.0, 0.48 + 0.28 * kick), aim)
-		var run := minf(stride_scale, 1.0)
 		var lag := sin(gait_phase - 0.77) * run
 		var puff := sin(time * 2.3) * idle_weight()
 		var shift := flourish()

@@ -101,7 +101,8 @@ func _pose(_delta: float) -> void:
 	# Restless guard. Leave the mesh fingerprint at time zero untouched.
 	if time > 0.0 and not dying:
 		var heat := sin(time * 5.6) * idle_weight()
-		var spring := flourish() * absf(sin(TAU * 3.0 * flourish_t()))
+		var beat := sin(TAU * 3.0 * flourish_t())
+		var spring := flourish() * beat * beat
 		var ready := ease01(time / 0.25) * idle_weight()
 		torso.rotation.x += 0.13 * ready + 0.04 * heat
 		torso.rotation.y += 0.14 * sin(time * 2.8) * ready
