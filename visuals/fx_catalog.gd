@@ -47,7 +47,7 @@ const RECIPES := {
 	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
 	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "flyby", "kit", ""],
 	"perihelion:W": ["FFB31A", "FFE44A", "molten", "corona", "kit", ""],
-	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "aphelion", "kit", ""],
+	"perihelion:E": ["FFD45A", "FFFFFF", "molten", "aphelion", "kit", ""],
 	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "orbit", "kit", ""],
 	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "sungraze", "kit", ""],
 	# Equinox (roadmap): even blue, one blade lit and one dark.
