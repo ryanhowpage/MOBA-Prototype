@@ -454,7 +454,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	_check(access == sorted and access.count("Owned") == 10 and access.count("Free") == 9, "the grid lists yours, then free ones, then locked ones (%d, %d, %d)" % ChampionBrowser.PARTS.map(func(p: String) -> int: return access.count(p)))
 	_check(br._shown.all(func(i: int) -> bool: return br._cards[i].get_parent() == br._grids[br._part[i]]), "each card sits under its heading")
 	_check(range(br._shown.size()).all(func(at_place: int) -> bool: return br._strip.get_child(at_place) == br._tiles[br._shown[at_place]]), "the strip has the same order")
-	_check(br._count.text == "19 Of 78 Open To You", "the count says how many you can play (%s)" % br._count.text)
+	_check(br._count.text == "19 Of %d Open To You" % br.champions().size(), "the count says how many you can play (%s)" % br._count.text)
 	br.select(br._shown[9])
 	await _key(KEY_RIGHT)
 	_check(br.champion() == br.champions()[br._shown[10]] and br._part[br._selected] == "Free", "Right goes from your last Voyager to the first free one")
