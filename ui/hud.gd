@@ -516,7 +516,7 @@ func _load_help_state() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(HUD_CONFIG)
 	if cfg.has_section_key("controls", "expanded"):
-		_set_help_expanded(bool(cfg.get_value("controls", "expanded")))
+		_set_help_expanded(bool(Display.setting(cfg, "controls", "expanded", false)))
 		return
 	_save_help_expanded(false)
 	_show_basics()
@@ -792,8 +792,8 @@ func _load_shop_size() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(HUD_CONFIG) != OK:
 		return
-	_shop_cols = clampi(int(cfg.get_value("shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
-	_shop_height = maxf(0.0, float(cfg.get_value("shop", "height", 0.0)))
+	_shop_cols = clampi(int(Display.setting(cfg, "shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
+	_shop_height = maxf(0.0, float(Display.setting(cfg, "shop", "height", 0.0)))
 
 
 ## Back to the default shop size (the shop's Reset Size button, double-click on an edge).
@@ -827,7 +827,8 @@ func _process(_delta: float) -> void:
 		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
-	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open()
+	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open() \
+			and not (get_viewport().gui_get_focus_owner() is LineEdit)
 	# The talent and stat pickers share the chat's corner: the closed log waits.
 	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:

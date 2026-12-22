@@ -95,6 +95,15 @@ func run() -> void:
 	check(ReactorPage.recommended("Mage") == rec_before, "Recommended unchanged")
 	check(ReactorPage.problem(panel.page, voyager) == "", "edited page legal")
 	check(panel.pages[0].page == panel.page, "saved page matches")
+	panel._start_rename()
+	panel._name_edit.text = "Poke"
+	panel._new_page()
+	panel._name_edit.text_submitted.emit("Poke")
+	check(panel.pages[0].name == "Poke" and panel.pages[1].name != "Poke" and not panel._name_edit.visible, "New Page completes the previous rename")
+	panel._start_rename()
+	panel._name_edit.text = "Guard"
+	panel._copy_page()
+	check(panel.pages[1].name == "Guard" and panel.pages[2].name == "Guard Copy", "Copy uses the finished rename")
 	for i in 12:
 		panel._new_page()
 	check(panel.pages.size() == r.page_slots, "pages cap at %d" % r.page_slots)

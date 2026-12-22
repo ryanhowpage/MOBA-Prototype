@@ -247,6 +247,11 @@ static func _text_w(font: Font, text: String, fs: int) -> float:
 	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
+func _scoreboard_hint() -> String:
+	var action := "spectate_scoreboard" if my_team < 0 else "scoreboard"
+	return "Hold %s: items and spells   " % Keybinds.label(action)
+
+
 func _draw() -> void:
 	_row_rects.clear()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
@@ -277,7 +282,7 @@ func _draw() -> void:
 			y += ROW_H
 		# The team's color is an edge down its rows, never a fill.
 		draw_rect(Rect2(8, top + 4, 3, y - top - 6), team_color(t))
-	var hint := "Hold Tab: items and spells"
+	var hint := _scoreboard_hint().strip_edges()
 	if online:
 		hint += "      " + ("Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc: leave"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(WIDTH - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)

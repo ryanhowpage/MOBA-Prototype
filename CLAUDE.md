@@ -49,6 +49,22 @@ file holds the rules every contributor, human or agent, follows in the code.
   and `core/game.gd`, never directly from UI or input code. The dedicated server runs that
   simulation headless, so keep presentation and input separate from it.
 
+## Who does what
+
+- **Claude** threads (Opus 5.6) make everything that isn't an animation or a bug
+  fix: features, Voyager kits, 3D models, icons, effects, maps, UI, sound and docs.
+  Claude also does the final review and merge.
+- **Astra** (6.3) makes the animations and fixes bugs.
+- **Neon** reviews every change for bugs before Claude's final review. A finding on
+  an open pull request is fixed by whoever wrote it.
+- **Balance** is decided only by Ryan and Claude. Astra and Neon never change it.
+
+A new Voyager model goes through Ryan's approval, then Astra's animation pass,
+then Neon's review. An animation pass changes `_pose`, `_death_extra`,
+`death_style`, the walk settings, `motion_style` and, for minions, `visuals/creep_anim.gd`.
+Parts, pivots and rest transforms belong to the model: changing them breaks the
+sculpted mesh's fingerprint, so the mesh has to be rebuilt.
+
 ## Layout and ownership
 
 | Folder | Holds | Owner |

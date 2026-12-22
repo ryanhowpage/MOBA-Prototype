@@ -68,13 +68,13 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 
 | Doc | What it covers |
 | --- | --- |
-| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 133 (2026-12-21) and the game is staying on Godot (Ryan, 2026-12-18), so check the code or the Kit and Item References for anything newer |
+| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 135 (2026-12-21) and the game is staying on Godot (Ryan, 2026-12-18), so check the code or the Kit and Item References for anything newer |
 
 ## Contributor Rules
 
 | Doc | What it covers |
 | --- | --- |
-| [CLAUDE.md](../CLAUDE.md) | Design rules, layout and conventions every contributor follows |
+| [CLAUDE.md](../CLAUDE.md) | Design rules, who does what, layout and conventions every contributor follows |
 | [Agent roles](../.claude/agents/) | game-client, items and ui agent briefs (refreshed 2026-12-21) |
 
 ## Archive
