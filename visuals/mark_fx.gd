@@ -184,7 +184,7 @@ static func _item_rows(u: Champion, out: Array) -> void:
 			var window: float = fault.param("window", 0.0)
 			var held := hits.filter(func(t: float) -> bool: return now - t < window)
 			if not held.is_empty():
-				out.append(["fault", held.size(), int(fault.param("hits", 3.0)) - 1, window - now + held.back(), c])
+				out.append(["fault", held.size(), int(fault.param("hits", 3.0)) - 1, window - now + held.front(), c])
 
 
 ## The stacks Voyager `u` holds itself: its passive's and its items'.

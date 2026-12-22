@@ -38,6 +38,7 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	AbilityFx.force = true
+	_marks()
 	_trail()
 	await _shields()
 	await _casts()
@@ -117,3 +118,16 @@ func _trail() -> void:
 	check(t.covers(Vector3.RIGHT * 0.2) and rail.global_basis.z.length() * rail.mesh.size.z >= 5.0
 		and is_equal_approx(absf(rail.global_position.z), 0.8), "V25 rails cover the final damaging tick")
 	t.queue_free()
+
+
+func _marks() -> void:
+	var src := champ("coil")
+	var victim := champ("bloom", 1)
+	Game.match_time = 20.0
+	src.inventory.slots[0] = load("res://data/items/fracture_emitter.tres")
+	src.inventory.passives_b._fault_hits[victim.get_instance_id()] = [16.25, 19.5]
+	var rows := MarkFx.rows(victim)
+	check(rows.size() == 1 and rows[0][1] == 2 and is_equal_approx(rows[0][3], 0.25), "V26 blink before first hit expires")
+	Game.match_time += 0.3
+	rows = MarkFx.rows(victim)
+	check(rows.size() == 1 and rows[0][1] == 1 and is_equal_approx(rows[0][3], 3.2), "V26 remaining hit gets its own expiry")
