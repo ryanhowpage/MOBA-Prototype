@@ -304,7 +304,7 @@ signal disconnected
 ## 135: DEV after Patch 0.17; same messages as 133, a number LIVE never uses.
 ## 136: private state carries "timed_stats" (every timed bonus) and the pet's
 ##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
-const PROTOCOL_VERSION := 136
+const PROTOCOL_VERSION := 137
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
