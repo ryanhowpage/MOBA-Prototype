@@ -49,9 +49,18 @@ func _swap_model() -> void:
 	add_child(_model)
 
 
-## Visual only: scrap burst, or the gold fountain from the last drone.
+## Which drone this is, for its effects ("salvage" or "salvage_last"). It has
+## no camp, so the "monster_died" event carries this to online clients.
+func model_id() -> String:
+	return "salvage_last" if is_last else "salvage"
+
+
+func death_color() -> Color:
+	return NpcModels.LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
+
+
 func _on_death(_killer) -> void:
-	var c := NpcModels.LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
-	NpcFx.death(get_parent(), global_position, "salvage_last" if is_last else "salvage", c, radius)
+	Game.emit_fx("monster_died", self, global_position, {"model": model_id(), "lead": false, "radius": radius})
+	show_death()
 	queue_free()
 

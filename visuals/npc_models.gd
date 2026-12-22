@@ -681,6 +681,7 @@ static func _drone(is_last: bool, accent: Color) -> Rig:
 	# The hood over the floodlight and the load slung underneath.
 	rig.pose_part("hood", _pivot(body, "", Vector3(0, 0.27, 0.8)))
 	rig.pose_part("cargo", _pivot(body, "", Vector3(0, -0.62, 0)))
+	rig.add_child(SalvageDroneAnim.new())
 	return rig
 
 
