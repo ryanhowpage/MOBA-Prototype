@@ -239,7 +239,7 @@ var silent_run := false
 ## Track names the match asks for; a file must exist in audio/music/ to play.
 var music_track := ""
 
-## Footsteps and body hums (core/body_sounds.gd).
+## The hums some Voyagers carry (core/body_sounds.gd).
 var bodies: BodySounds
 ## The running noise of haulers, drones, gates and cores (core/world_hums.gd).
 var hums: WorldHums
@@ -594,7 +594,7 @@ func warm_match_intro() -> void:
 ## Include form changes, passive cues and cast variants, which share the
 ## champion filename prefix. _sfx keeps these in the playback cache.
 func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray) -> void:
-	for own in ["attacks/" + id, "attacks/hit_" + id] + BodySounds.sounds_of(id):
+	for own in ["attacks/" + id, "attacks/hit_" + id, BodySounds._hum_file(id)]:
 		take_of(own)
 	for file in files:
 		if file.begins_with(id + "_") and file.ends_with(".wav"):

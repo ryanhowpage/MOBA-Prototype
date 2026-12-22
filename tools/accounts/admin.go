@@ -96,7 +96,7 @@ func (s *service) audit(actor, op, id string) error {
 }
 func (s *service) act(ctx context.Context, actor, op string, in actionArgs) error {
 	return s.transact(ctx, func(tx *sql.Tx) error {
-		a, e := getAccount(tx, in.ID)
+		a, e := s.getAccount(tx, in.ID)
 		if errors.Is(e, sql.ErrNoRows) {
 			return fail(404, "not_found", "Account not found.")
 		}

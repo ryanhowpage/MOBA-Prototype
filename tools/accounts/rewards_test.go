@@ -144,7 +144,7 @@ func TestSkins(t *testing.T) {
 		t.Fatal("Credits open a basic skin", v)
 	}
 	expect(t, f.request("POST", buy, a.JWT, put("", "rime_test")), 409)
-	acc, _ := getAccount(f.s.db, a.Account.ID)
+	acc, _ := f.s.getAccount(f.s.db, a.Account.ID)
 	if c, e := f.s.ticketFor(acc, "main"); e != nil || len(c.Skins) != 1 || c.Skins["vesper"] != "vesper_test" {
 		t.Fatal("the ticket carries worn skins", c, e)
 	}
@@ -234,7 +234,7 @@ func TestMasteryRewards(t *testing.T) {
 		t.Fatal("wear a Voyager title", v.Styles)
 	}
 	expect(t, f.request("POST", "/v1/me/style?channel=main", a.JWT, map[string]string{"kind": "title", "id": "adept:rime"}), 403)
-	acc, _ := getAccount(f.s.db, a.Account.ID)
+	acc, _ := f.s.getAccount(f.s.db, a.Account.ID)
 	if c, e := f.s.ticketFor(acc, "main"); e != nil || c.Mastery["vesper"] != 2 || c.Title != "adept:vesper" {
 		t.Fatal("the ticket carries mastery", c, e)
 	}
