@@ -22,6 +22,11 @@ var _visor: StandardMaterial3D
 ## Seconds Mirror Plate's glow stays on after a W cast (drawn from the cast,
 ## so it shows online too).
 var _plate_glow := 0.0
+# Swing pivots for the sculpted mesh: the folded sail behind the hips and the
+# two halves of the front tabard, one on each thigh.
+var _sail: Node3D
+var _tab_l: Node3D
+var _tab_r: Node3D
 
 
 func _build() -> void:
@@ -80,6 +85,9 @@ func _build() -> void:
 		part(box(0.24, 0.36, 0.02), _mirror, Vector3(0, 0.18, 0), Vector3.ZERO, Vector3.ONE, p)
 		part(box(0.26, 0.03, 0.03), mat_team, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, p)
 		_panel_nodes.append(p)
+	_sail = pivot(Vector3(0, 0.08, -0.19), hips)
+	_tab_l = pivot(Vector3(-0.09, 0.03, 0.17), leg_l)
+	_tab_r = pivot(Vector3(0.09, 0.03, 0.17), leg_r)
 
 
 func on_cast(kind: String) -> void:

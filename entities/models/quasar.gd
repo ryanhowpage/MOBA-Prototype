@@ -26,6 +26,9 @@ var _jet_mat: StandardMaterial3D
 var _gaunt_mats: Array[StandardMaterial3D] = []
 var _robe: Node3D
 var _spin := 0.0
+## Free to swing: the sash tails on her left hip, the spare jar on her right.
+var _sash: Node3D
+var _jar: Node3D
 ## Where the rings and the jet lance hang behind the shoulders (torso space).
 const RING_AT := Vector3(0, 0.62, -0.22)
 
@@ -86,6 +89,8 @@ func _build() -> void:
 		_gaunt_mats.append(gm)
 		part(sphere(0.055, 10), gm, Vector3(0, -0.05, 0), Vector3.ZERO, Vector3.ONE, h)
 		part(torus(0.05, 0.07, 12), mat_team, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3.ONE, h)
+	_sash = pivot(Vector3(0.2, 0.1, 0.05), hips)
+	_jar = pivot(Vector3(-0.205, 0.08, 0.02), hips)
 
 
 func _pose(delta: float) -> void:
