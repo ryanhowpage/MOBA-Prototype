@@ -970,8 +970,9 @@ func clear_filters() -> void:
 
 
 ## Shows the cards that pass the filters and search, keeping the Voyager on
-## show if it is still listed.
-func _apply_filter() -> void:
+## show if it is still listed. `keep` leaves it on show even when it isn't: a
+## Voyager opened with a Key while the Unowned chip is on.
+func _apply_filter(keep := false) -> void:
 	if _new_chip == null:
 		return
 	_shown.clear()
@@ -990,7 +991,9 @@ func _apply_filter() -> void:
 		_heads[part].visible = _own_row.visible and _shown.size() > listed
 		_grids[part].visible = _shown.size() > listed
 	var open := _part.count("Owned") + _part.count("Free")
-	if _shown.size() != _champions.size():
+	if _shown.is_empty():
+		_count.text = "No Voyager Matches"
+	elif _shown.size() != _champions.size():
 		_count.text = "%d Shown" % _shown.size()
 	elif _own_row.visible:
 		_count.text = "%d Of %d Open To You" % [open, _champions.size()]
@@ -1007,7 +1010,7 @@ func _apply_filter() -> void:
 	_drawer.visible = not _shown.is_empty()
 	if _shown.is_empty():
 		return
-	if not _shown.has(_selected) or not _chosen:
+	if not _chosen or not (keep or _shown.has(_selected)):
 		_pick(_shown[0])
 	else:
 		_scroll_to_pick()
@@ -1084,7 +1087,7 @@ func _scroll_to_pick() -> void:
 		if not is_inside_tree():
 			return
 		await get_tree().process_frame
-	if mine != _scrolls or not is_inside_tree() or _selected >= _cards.size():
+	if mine != _scrolls or not is_inside_tree() or not _shown.has(_selected):
 		return
 	if on_page():
 		# The picked one in the middle, so you see who comes next both ways.
@@ -1207,7 +1210,7 @@ func _show_state() -> void:
 					_move(_cards[i], _grids[part], -1)
 					_strip.move_child(_tiles[i], at)
 					at += 1
-	_apply_filter()
+	_apply_filter(true)
 	# The model follows a change of what is worn, but not while another look is
 	# being tried on.
 	var worn := AccountProgress.worn_skin(champion())

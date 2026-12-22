@@ -318,7 +318,7 @@ func _run() -> void:
 	br._search.text = "zzzz no such voyager"
 	br._search.text_changed.emit(br._search.text)
 	await get_tree().process_frame
-	_check(br._shown.is_empty() and br._empty.visible, "a search with no match says so")
+	_check(br._shown.is_empty() and br._empty.visible and br._count.text == "No Voyager Matches", "a search with no match says so")
 	br._search.grab_focus()
 	await _key(KEY_ESCAPE)
 	_check(br.visible and br._search.text == "" and not br._search.has_focus(), "Esc in the search box clears it, not the screen")
@@ -528,7 +528,17 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	AccountProgress.state.owned.append("epoch")
 	AccountProgress.state.locked.erase("epoch")
 	screen.show_tab(CollectionScreen.VOYAGERS)
+	# With the Unowned chip on it is no longer listed, but its page stays.
+	br.set_chip("own", "Unowned", true)
+	br.select(at.call("beepis"))
+	AccountProgress.state.owned.append("beepis")
+	AccountProgress.state.locked.erase("beepis")
 	screen._show_state()
+	_check(br.on_page() and br.champion() == br.champions()[at.call("beepis")] and not br._shown.has(br._selected) and br._name.text == "BEEPIS", "a Voyager opened while only unowned ones are listed stays on show")
+	await _key(KEY_RIGHT)
+	_check(br._shown.has(br._selected), "Right goes on to one that is listed")
+	br.clear_filters()
+	br.select(at.call("epoch"))
 	_check(br._part[at.call("epoch")] == "Owned" and br.champion() == br.champions()[at.call("epoch")] and not br._open.visible, "a Voyager you open moves to Owned and stays picked")
 	# Trying a look on or asking to spend a Key counts as picking the Voyager
 	# the screen opened with: an answer must not undo either.
