@@ -531,20 +531,12 @@ func _build_visual() -> void:
 	_root.visible = _up or delay <= 0.0
 	match kind:
 		"wall":
-			# Scaffold: posts every meter, two rails, glowing struts in the team color.
+			# Scaffold: a bay every meter, glowing rails, a team-colored screen.
 			var len := Game.flat_dist(a, b)
 			var dir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
 			_root.rotation.y = atan2(dir.x, dir.z) + PI / 2.0
-			var n := maxi(2, int(len) + 1)
-			for i in n:
-				var x := -len / 2.0 + len * float(i) / float(n - 1)
-				_box(Vector3(0.12, 2.0, 0.12), Vector3(x, 1.0, 0), DarkRelay.hull_mat(Color(0.25, 0.25, 0.28)))
-			for y in [0.5, 1.6]:
-				_box(Vector3(len, 0.1, 0.1), Vector3(0, y, 0), DarkRelay.glow_mat(_col, 2.0))
-			var panel := _box(Vector3(len, 1.9, 0.04), Vector3(0, 1.0, 0), DarkRelay.glow_mat(tc, 0.6))
-			var pm: StandardMaterial3D = panel.material_override
-			pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			pm.albedo_color.a = 0.22
+			WallMarkerModels.add_wall(_root, "scaffold_bay", "scaffold_post", WallMarkerModels.SCAFFOLD_BAY,
+				len, _col, _accent, tc)
 		"homing_beacon":
 			var ring := MeshInstance3D.new()
 			var mesh := TorusMesh.new()
@@ -578,28 +570,13 @@ func _build_visual() -> void:
 			wall.material_override = wm
 			wall.position.y = 1.0
 			_root.add_child(wall)
-			_spin = Node3D.new()
-			_root.add_child(_spin)
-			for i in 8:
-				var ang := TAU * i / 8.0
-				var post := _box(Vector3(0.14, 2.2, 0.14), Vector3(cos(ang) * radius, 1.1, sin(ang) * radius), DarkRelay.hull_mat(Color(0.3, 0.28, 0.2)))
-				post.reparent(_spin, false)
+			# Shoring posts that stand still, and the sill they stand on.
+			WallMarkerModels.add_dock(_root, radius, _col, _accent, tc)
 		"star":
-			_spin = Node3D.new()
-			_spin.position.y = 2.2
-			_root.add_child(_spin)
-			for i in 4:
-				var ray := _box(Vector3(0.14, 0.14, 1.1), Vector3.ZERO, DarkRelay.glow_mat(_col, 3.5))
-				ray.reparent(_spin, false)
-				ray.rotation.y = TAU * i / 4.0
-				ray.position = Vector3(sin(ray.rotation.y), 0, cos(ray.rotation.y)) * 0.45
-			var core := MeshInstance3D.new()
-			var sm := SphereMesh.new()
-			sm.radius = 0.22
-			sm.height = 0.44
-			core.mesh = sm
-			core.material_override = DarkRelay.glow_mat(Color.WHITE.lerp(_col, 0.3), 4.0)
-			_spin.add_child(core)
+			# A compass star turning in a bearing ring over its stun circle.
+			var star := WallMarkerModels.build("north_star", _col, _accent, tc)
+			_root.add_child(star)
+			_spin = star.get_node("Spin")
 			var r := ability.radius if ability != null else 2.5
 			var ring := MeshInstance3D.new()
 			var tm2 := TorusMesh.new()
@@ -642,48 +619,18 @@ func _build_visual() -> void:
 			_box(Vector3(blen, 0.12, 0.42), Vector3(0, 0.06, 0), DarkRelay.glow_mat(tc, 1.4))
 			_box(Vector3(blen, 0.08, 0.32), Vector3(0, 2.0, 0), DarkRelay.glow_mat(_col, 2.2))
 		"fence":
-			# Survey fence: short stakes, a taut glowing line between them and
-			# hazard tape low down, in the builder's colors (no panel: shots pass).
+			# Survey fence: range poles, two taut glowing lines and a team
+			# ribbon between them (no panel: shots pass).
 			var flen := Game.flat_dist(a, b)
 			var fdir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
 			_root.rotation.y = atan2(fdir.x, fdir.z) + PI / 2.0
-			var fn := maxi(2, int(flen / 0.8) + 1)
-			for i in fn:
-				var x := -flen / 2.0 + flen * float(i) / float(fn - 1)
-				_box(Vector3(0.1, 1.1, 0.1), Vector3(x, 0.55, 0), DarkRelay.hull_mat(Color(0.3, 0.32, 0.4)))
-				_box(Vector3(0.14, 0.08, 0.14), Vector3(x, 1.12, 0), DarkRelay.glow_mat(_accent, 3.0))
-			for y in [0.35, 0.95]:
-				_box(Vector3(flen, 0.05, 0.05), Vector3(0, y, 0), DarkRelay.glow_mat(_col, 2.4))
-			_box(Vector3(flen, 0.12, 0.02), Vector3(0, 0.65, 0), DarkRelay.glow_mat(tc, 1.6))
+			WallMarkerModels.add_wall(_root, "survey_bay", "survey_post", WallMarkerModels.SURVEY_BAY,
+				flen, _col, _accent, tc)
 		"waypoint":
-			# A surveyor's marker: a tripod, a spinning diamond and a ground ring.
-			for i in 3:
-				var ang := TAU * i / 3.0
-				var leg := _box(Vector3(0.06, 1.3, 0.06), Vector3(cos(ang) * 0.25, 0.6, sin(ang) * 0.25), DarkRelay.hull_mat(Color(0.3, 0.32, 0.4)))
-				leg.rotation = Vector3(sin(ang) * 0.3, 0, -cos(ang) * 0.3)
-			_spin = Node3D.new()
-			_spin.position.y = 1.45
-			_root.add_child(_spin)
-			var dm := MeshInstance3D.new()
-			var pr := PrismMesh.new()
-			pr.size = Vector3(0.3, 0.28, 0.3)
-			dm.mesh = pr
-			dm.material_override = DarkRelay.glow_mat(_col, 3.5)
-			_spin.add_child(dm)
-			var dm2 := MeshInstance3D.new()
-			dm2.mesh = pr
-			dm2.material_override = DarkRelay.glow_mat(_col, 3.5)
-			dm2.rotation.x = PI
-			dm2.position.y = -0.28
-			_spin.add_child(dm2)
-			var wring := MeshInstance3D.new()
-			var wtm := TorusMesh.new()
-			wtm.inner_radius = 0.6
-			wtm.outer_radius = 0.7
-			wring.mesh = wtm
-			wring.material_override = DarkRelay.glow_mat(tc, 2.0)
-			wring.position.y = 0.05
-			_root.add_child(wring)
+			# A surveyor's tripod, a turning crystal, a pennant, a ground ring.
+			var marker := WallMarkerModels.build("waypoint", _col, _accent, tc)
+			_root.add_child(marker)
+			_spin = marker.get_node("Spin")
 		"delay":
 			# Light Delay: a red-shifted ring of light around the target that
 			# closes in, with three streaks pointing at where she will land.
