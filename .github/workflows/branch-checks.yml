@@ -90,7 +90,8 @@ jobs:
   tests:
     name: Tests ${{ matrix.shard }}
     needs: plan
-    runs-on: ubuntu-24.04
+    # Ryan's second PC once the repository is private, like tests.yml.
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.TESTS_ON_PC == 'true' && '["self-hosted", "relay-tests"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -102,7 +103,18 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
+      - name: Run tests on the PC
+        if: runner.environment == 'self-hosted'
+        shell: powershell
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+        run: |
+          $extra = @('--shard', '${{ matrix.shard }}/${{ needs.plan.outputs.count }}')
+          if ($env:ONLY) { $extra += '--only'; $extra += $env:ONLY.Split(' ') }
+          .\tools\ci\pc_tests.ps1 @extra
+
       - name: Cache Godot
+        if: runner.environment == 'github-hosted'
         id: godot-cache
         uses: actions/cache@v4
         with:
@@ -110,7 +122,7 @@ jobs:
           key: godot-${{ env.GODOT_VERSION }}-editor
 
       - name: Download Godot ${{ env.GODOT_VERSION }}
-        if: steps.godot-cache.outputs.cache-hit != 'true'
+        if: runner.environment == 'github-hosted' && steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p ~/godot-editor
@@ -121,9 +133,11 @@ jobs:
           chmod +x ~/godot-editor/godot
 
       - name: Import assets
+        if: runner.environment == 'github-hosted'
         run: timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1 || (tail -40 import.log; exit 1)
 
       - name: Run tests
+        if: runner.environment == 'github-hosted'
         env:
           ONLY: ${{ needs.plan.outputs.only }}
         run: |
