@@ -233,3 +233,36 @@ static func horn() -> ArrayMesh:
 			for k in 4:
 				var n := (k + 1) % 4
 				RiseFx._face(st, [rings[i][k], rings[i][n], rings[i + 1][n], rings[i + 1][k]]))
+
+
+## Basic attack: by day a small sun with a tail of fire, by night the
+## crescent with moonlight winding off it.
+func bolt(node: Node3D, _rec: Dictionary, u) -> void:
+	if _dark(u):
+		OrbFx.hang(node, OrbFx.MOON, MOON, [[Vector3(0, 0, 0.1), 0.17, 0.0, 0.5]], HandShots.FLIGHT, {"dawn": 0.02})
+		for i in 2:
+			StrandFx.up(node, StrandFx.helix(1.4, 0.2), MOON, [[Transform3D(HandShots.BACK * Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(0.17, 1.0, 0.17)), Vector3(0, 0, 0.1)), 0.0, 0.14]], HandShots.FLIGHT, {"spin": 9.0, "wisp": 0.4})
+		AbilityFx.particles(node, {"tex": "star", "col": Color(1.4, 1.3, 1.9), "sphere": 0.1, "amount": 7, "life": 0.45, "speed": 0.3, "spread": 180.0, "size": 0.1, "world": true})
+		return
+	OrbFx.hang(node, OrbFx.SUN, SUN, [[Vector3(0, 0, 0.1), 0.15, 0.0]], HandShots.FLIGHT, {"dawn": 0.02, "boil": 2.2})
+	HandShots.flame(node, SUN, [[Vector3(0, 0, 0.1), 0.36, 1.0, Vector3.FORWARD], [Vector3(0.07, 0, 0.05), 0.2, 0.7, Vector3.FORWARD], [Vector3(-0.07, 0, 0.05), 0.2, 0.8, Vector3.FORWARD]], HandShots.FLIGHT)
+
+
+## True while `u` stands in Night.
+func _dark(u) -> bool:
+	return u != null and is_instance_valid(u) and u.get("night_stance") != null and float(u.night_stance) > 0.0
+
+
+func loose(f: Node3D, _rec: Dictionary, u) -> void:
+	var glow: Array = MOON if _dark(u) else SUN
+	HandShots.hoop(f, glow, 0.32, 0.26)
+	HandShots.burst(f, glow, 6, 0.4, 0.1, 0.2)
+
+
+func landed(root: Node3D, _rec: Dictionary, u) -> void:
+	if _dark(u):
+		StrandFx.up(root, StrandFx.arc(2.6), MOON, [[Transform3D(Basis(Vector3.RIGHT, 0.9) * Basis.from_scale(Vector3.ONE * 0.5), Vector3.ZERO), 0.0, 0.2]], 0.35, {"swell": Vector2(0.4, 1.0)})
+		_mist(root, HandShots.puffs(5, 0.32, 1.1, 0.5), 0.4, 0.4)
+	else:
+		FlameFx.light(root, SUN, FlameFx.ring(6, 0.22, 0.32, 0.6).map(func(t: Array) -> Array: return [t[0] - Vector3(0, 0.35, 0), t[1], t[2], t[3]]), 0.35)
+	HandShots.burst(root, MOON if _dark(u) else SUN, 7, 0.55, 0.13, 0.26, -0.6)

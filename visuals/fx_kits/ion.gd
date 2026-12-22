@@ -170,3 +170,24 @@ func _leap(count: int, from: Vector3, r: float, high: float, width: float, delay
 		out.append([from, Vector3(cos(a) * r, high * (0.4 + 0.9 * RiseFx.odd(i * 7)) * (1.0 - 0.7 * near), sin(a) * r),
 			width * (0.7 + 0.6 * odd), delay + 0.05 * odd])
 	return out
+
+
+## Basic attack: a bolt of lightning that leaps out of his hand.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	_zap(node, [[Vector3(0, 0, 0.25), Vector3(0, 0, -1.2), 0.4], [Vector3(0, 0, 0.25), Vector3(0.05, 0.05, -0.8), 0.26]], HandShots.FLIGHT, 0.0, 26.0)
+	_zap(node, [[Vector3(0, 0, 0.1), Vector3(0.35, 0.12, -0.35), 0.2], [Vector3(0, 0, -0.1), Vector3(-0.35, 0.05, -0.6), 0.2]], HandShots.FLIGHT, 0.45, 18.0)
+	node.add_child(AbilityFx.sprite(Color(1.4, 1.3, 1.8), 0.22, "dot", Vector3(0, 0, 0.25)))
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	var forks := []
+	for i in 5:
+		var a := TAU * i / 5.0
+		forks.append([Vector3.ZERO, Vector3(cos(a) * 0.32, sin(a) * 0.32, 0.18), 0.18])
+	_zap(f, forks, 0.2)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	_zap(root, _leap(6, Vector3.ZERO, 0.55, 0.35, 0.26), 0.3)
+	_zap(root, [[Vector3(0, 0, 0), Vector3(0.25, -1.0, 0.1), 0.3], [Vector3(0, 0, 0), Vector3(-0.3, -1.0, 0.15), 0.26]], 0.22)
+	AbilityFx.flash(root, Vector3.ZERO, Color(STATIC[1]), 0.6, 0.15)

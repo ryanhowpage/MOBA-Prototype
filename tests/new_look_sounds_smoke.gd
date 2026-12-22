@@ -443,6 +443,11 @@ func _gear() -> void:
 	_check(_heard.is_empty(), "none of it is heard from the fog %s" % [_heard])
 	Audio._on_fx("relic", foe, pos, {"cue": "surge", "relic": "momentum_core"})
 	_check(_heard.has("relics/surge") and not _heard.has("passive_proc"), "a relic plays its own cue %s" % [_heard])
+	# A fallen Salvage drone reaches online clients as "monster_died".
+	for mid in ["salvage", "salvage_last"]:
+		_heard.clear()
+		Audio.play_net_event({"e": "monster_died", "unit": null, "mid": mid, "x": pos.x, "z": pos.z})
+		_check(_heard.any(func(x: String) -> bool: return x.begins_with("drone_death")) and not _heard.has("minion_death"), "online, a dying drone (%s) sounds like one %s" % [mid, _heard])
 	await _frames(1)
 
 

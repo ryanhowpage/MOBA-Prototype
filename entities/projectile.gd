@@ -75,10 +75,14 @@ func _ready() -> void:
 	if Game.presentation and EpochFx.is_epoch(source):
 		_look = "epoch"
 		_visual = EpochFx.attack_bolt(self)
+		if AbilityFx.enabled():
+			_rec = AttackFx.look(source)
+			FxKit.of(_rec.key).bolt(_visual, _rec, source)
+			GunShots.from_muzzle(self, _visual, source)
 		return
 	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).
 	if Game.presentation and ramp_stage < 0 and strafe_gun == "" and source != null and is_instance_valid(source) \
-			and source.get("is_champion") == true and not StrafeKit.owns(source):
+			and (source.get("is_champion") == true or source is Decoy) and not StrafeKit.owns(source):
 		_visual = AttackFx.build_bolt(self, source, source.team)
 		if _visual != null:
 			_look = "voyager"
@@ -240,8 +244,9 @@ func _process(delta: float) -> void:
 			_splash_fx()
 		if _look == "epoch":
 			EpochFx.attack_hit(target)
+			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
 		elif _look == "voyager":
-			AttackFx.hit(target, _rec)
+			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
 			Audio.play_attack_hit(target, _rec)
 		elif _look == "strafe":
 			if AbilityFx.enabled() and AbilityFx.viewer_sees(target):
@@ -273,10 +278,11 @@ func _process(delta: float) -> void:
 			_splash(src)
 		queue_free()
 	else:
+		if not _trailed and not _rec.is_empty() and _visual.visible:  # hidden while still in the gun or the hand
+			_trailed = true
+			AttackFx.trail(_visual, _rec)
+			AttackFx.loosed(_rec, source, to)
 		if _look == "voyager":
-			if not _trailed and _visual.visible:  # hidden while still in the gun
-				_trailed = true
-				AttackFx.trail(_visual, _rec)
 			if Vector2(to.x, to.z).length_squared() > 0.0001:
 				_visual.basis = Basis.looking_at(-to.normalized(), Vector3.UP)
 		elif _visual != null:

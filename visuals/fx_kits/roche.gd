@@ -165,6 +165,30 @@ static func _pair(r: float, high: float) -> Array:
 	return [[_tall(r, high, 0.0), 0.0, 0.4], [_tall(r, high, PI), 0.05, 0.4]]
 
 
+## Basic attack: a chip of the broken moon, dragging the tide after it.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	var rock := DarkRelay.hull_mat(STONE)
+	rock.roughness = 0.95
+	var spin := HandShots.spinner(node, 7.0)
+	for p in [[Vector3(0, 0, 0.1), Vector3(0.26, 0.24, 0.36), 0], [Vector3(0.13, 0.05, -0.3), Vector3(0.13, 0.12, 0.17), 1], [Vector3(-0.11, -0.05, -0.46), Vector3(0.1, 0.09, 0.13), 2]]:
+		var mi := AbilityFx._mesh(spin, OrbitFx.rock(p[2]), rock, p[0], Vector3.ZERO)
+		mi.scale = p[1]
+	HandShots.streak(node, TIDE, 1.1, 0.36)
+	StrandFx.up(node, StrandFx.helix(1.5, 1.4), TIDE, [[Transform3D(HandShots.BACK * Basis.from_scale(Vector3(0.14, 0.95, 0.14)), Vector3(0, 0, 0.15)), 0.0, 0.12]], HandShots.FLIGHT, {"spin": 12.0, "wisp": 0.5})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, TIDE, 0.34, 0.28)
+	TossFx.fling(f, TossFx.shard(), STONE, Color(TIDE[1]), 4, Vector3.ZERO, {"size": 0.12, "aim": f.global_basis.z, "out": 1.8, "up": 1.4, "life": 0.45})
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	TossFx.fling(root, TossFx.shard(), STONE, Color(TIDE[1]), 8, Vector3.ZERO, {"size": 0.2, "out": 2.6, "up": 2.8, "life": 0.6, "metal": 0.0})
+	HandShots.hoop(root, TIDE, 0.48, 0.3, 0.0, 0.14)
+	PuffFx.burst(root, Color(DUST[0]), Color(DUST[1]), HandShots.puffs(5, 0.3, 1.2, 0.5), 0.4, 0.45)
+
+
+
 ## What holds Tidebind's target; it falls away when the line breaks.
 class Bind extends Node3D:
 	var held := Callable()

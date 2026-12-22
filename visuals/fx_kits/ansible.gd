@@ -170,3 +170,25 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	for s in 4:
 		marks.append([Transform3D(Basis(Vector3.RIGHT, -0.6) * Basis(Vector3.BACK, PI / 2.0 * s) * Basis.from_scale(Vector3.ONE * 1.1 * sc), Vector3(0, 0.1, 0)), 0.0, 0.16 * sc])
 	StrandFx.up(root, StrandFx.sign_of("corner", [Vector2(-1.0, 0.45), Vector2(-1.0, 1.0), Vector2(-0.45, 1.0)], false), ROSE, marks, 0.85, {"swell": Vector2(1.5, 1.0), "taper": 0.0})
+
+
+## Basic attack: two paired beads, twisting round each other on one line.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	var spin := HandShots.spinner(node, 10.0)
+	for s in [-1.0, 1.0]:
+		_bead(spin, Vector3(0.15 * s, 0, 0.05), 0.13, VIOLET if s < 0.0 else ROSE, HandShots.FLIGHT)
+	StrandFx.up(spin, StrandFx.line(), VIOLET, [[Transform3D(Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3(1, 0.3, 1)), Vector3(0.15, 0, 0.05)), 0.0, 0.1]], HandShots.FLIGHT, {"taper": 0.0})
+	for i in 2:
+		StrandFx.up(node, StrandFx.helix(1.6, 0.4), VIOLET if i == 0 else ROSE, [[Transform3D(HandShots.BACK * Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(0.15, 1.0, 0.15)), Vector3(0, 0, 0.05)), 0.0, 0.12]],
+			HandShots.FLIGHT, {"spin": 10.0, "wisp": 0.2})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, VIOLET, 0.32, 0.26)
+	HandShots.hoop(f, ROSE, 0.2, 0.26, 0.16, 0.1, 0.03)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	for s in [-1.0, 1.0]:
+		StrandFx.up(root, StrandFx.hoop(), VIOLET if s < 0.0 else ROSE, [[Transform3D(Basis(Vector3.BACK, 0.7 * s) * Basis.from_scale(Vector3.ONE * 0.48), Vector3.ZERO), 0.0, 0.13]], 0.34, {"swell": Vector2(0.25, 1.0), "taper": 0.0, "beads": 2.0, "bead_speed": 4.0})
+	HandShots.burst(root, VIOLET, 6, 0.5, 0.12, 0.26, -0.6)

@@ -60,14 +60,19 @@ func _film(id: String) -> void:
 	else:
 		var s: SpellData = load("res://data/spells/%s.tres" % id)
 		p.set_spells([s])
-		if s.kind == "revive":
+		Game.match_time = 600.0
+		var aim: Vector3 = prey.global_position if prey != null else enemy.global_position
+		if s.kind == "blink":
+			aim = Vector3(1.6, 0, 1.6)
+			enemy.global_position = Vector3(3.4, 0, -2.4)
+		elif s.kind == "revive":
 			p.alive = false
 		elif s.kind == "transit":
 			life = s.delay + 1.2
 		elif s.kind == "haste":
 			life = 1.6
 			p.order_move(Vector3(6, 0, 0))
-		if not p.use_spell(0, prey.global_position if prey != null else enemy.global_position):
+		if not p.use_spell(0, aim):
 			print("%s did not go off: %s" % [id, p.last_spell_error])
 	if _last > 0.0:
 		life = _last
@@ -92,10 +97,10 @@ func _film(id: String) -> void:
 			u.queue_free()
 	_stood = null
 	await _frames(20)
-	var sheet := Image.create(VIEW.x * _cols, VIEW.y, false, Image.FORMAT_RGB8)
+	var sheet := Image.create(_view.x * _cols, _view.y, false, Image.FORMAT_RGB8)
 	for x in _cols:
 		row[x].convert(Image.FORMAT_RGB8)
-		sheet.blit_rect(row[x], Rect2i(Vector2i.ZERO, VIEW), Vector2i(x, 0) * VIEW)
+		sheet.blit_rect(row[x], Rect2i(Vector2i.ZERO, _view), Vector2i(x, 0) * _view)
 	sheet.save_png("%s/%s.png" % [_out, id])
 	print("wrote %s/%s.png" % [_out, id])
 
@@ -115,13 +120,13 @@ func _call_in(id: String, enemy) -> float:
 			return 3.0
 		"pod":
 			CalldownFx.pod_fall(Vector3.ZERO, 2.0)
-			return 5.0
+			return 5.4
 		"rail":
 			CalldownFx.rail_warn(Vector3.ZERO, 5.0, 2.5)
 			return 6.0
 		_:
 			CalldownFx.walker_drop(Vector3.ZERO, 2.5, Game.team_color(Game.TEAM_BLUE))
-			return 5.6
+			return 6.4
 
 
 ## The later moments of a call, `at` frames in (30 a second).
@@ -133,6 +138,9 @@ func _during(id: String, at: int) -> void:
 			add_child(_stood)
 		"pod 108":
 			CalldownFx.pod_open(_stood)
+		"pod 135":
+			_stood.hide()
+			CalldownFx.pod_break(Vector3.ZERO)
 		"rail 75":
 			CalldownFx.rail_hit(Vector3.ZERO, 5.0, 3.0)
 		"walker 75":
@@ -140,5 +148,7 @@ func _during(id: String, at: int) -> void:
 			add_child(_stood)
 		"walker 95", "walker 113":
 			CalldownFx.walker_step(_stood)
-		"walker 128":
+		"walker 122":
 			CalldownFx.walker_fire(_stood)
+		"walker 150":
+			CalldownFx.walker_death(_stood, self)

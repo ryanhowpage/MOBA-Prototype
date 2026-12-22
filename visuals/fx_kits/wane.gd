@@ -176,3 +176,23 @@ static func star() -> ArrayMesh:
 				RiseFx._face(st, [mid + axis * 0.03 + c[0], tip, mid + axis * 0.03 + c[1]])
 		_star_mesh = st.commit()
 	return _star_mesh
+
+
+## Basic attack: a small dark star that drinks the light it passes.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	RayFx.light(node, STARLIGHT, [[Vector3(0, 0, 0.05), Vector3(0, 0, -1.25), 0.4, 0.0]], HandShots.FLIGHT, {"flow": 8.0, "tip": 0.75, "taper": 0.75, "foot": 0.05})
+	RiftFx.open(node, NIGHT, [[Vector3(0, 0, -0.05), 0.2, Vector3(0, 0, -0.85), 0.0]], HandShots.FLIGHT, {"rag": 0.9})
+	RiftFx.sun(node, NIGHT, [[Vector3.ZERO, 0.4, Vector3.UP, 0.0]], HandShots.FLIGHT, {"halo": 1.2})
+	AbilityFx.particles(node, {"tex": "star", "col": Color(1.4, 1.3, 1.8), "sphere": 0.12, "amount": 7, "life": 0.45, "speed": 0.3, "spread": 180.0, "size": 0.1, "world": true})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, STARLIGHT, 0.32, 0.26)
+	PuffFx.burst(f, FOG[0], FOG[1], HandShots.puffs(5, 0.26, 0.8, 1.3), 0.35, 0.6)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	# It tears a slit in the dark that snaps shut.
+	RiftFx.open(root, NIGHT, [[Vector3(-0.12, -0.4, 0.1), 0.3, Vector3(0.25, 0.85, 0), 0.0]], 0.35, {"rag": 0.9})
+	_stars(root, 6, Vector3.ZERO, 0.11, 2.2, 1.6, -1.0)
+	HandShots.burst(root, STARLIGHT, 6, 0.5, 0.12, 0.26, -0.6)

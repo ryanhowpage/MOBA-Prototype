@@ -156,3 +156,22 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	TossFx.fling(root, TossFx.shard(), Color("3A4038"), Color(AMBER[1]), 9, Vector3.ZERO, {"out": 4.0, "up": 2.6, "size": 0.13 * sc, "life": 0.55, "heat": 1.4})
 	AbilityFx.flash(root, Vector3.ZERO, Color(AMBER[1]), 1.5 * sc, 0.16)
 	PuffFx.burst(root, DUST[0], DUST[1], [[Vector3(0, -0.6, 0), Vector3(1.4, 0.8, 0), 0.8 * sc, 0.0], [Vector3(0, -0.6, 0), Vector3(-1.4, 0.7, 0), 0.8 * sc, 0.02], [Vector3(0, -0.5, -0.2), Vector3(0, 1.4, -0.5), 0.9 * sc, 0.0]], 0.5, 0.4, {"glow": 0.25})
+
+
+## Basic attack: the drone that darts forward spits a pair of tracers.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	for s in [-1.0, 1.0]:
+		var at := Vector3(0.09 * s, 0, 0.12)
+		HandShots.streak(node, LIME, 1.3, 0.2, at, 9.0)
+		PaneFx.up(node, PaneFx.shard(), LIME, [[Transform3D(Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3(0.12, 0.42, 1)), at), 0.0]], HandShots.FLIGHT, {"glass": 1.0, "edge": 1.4, "snap": 0.02})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, LIME, 0.26, 0.2)
+	HandShots.burst(f, LIME, 5, 0.4, 0.1, 0.16)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.burst(root, LIME, 7, 0.6, 0.12, 0.26, -0.6)
+	TossFx.fling(root, TossFx.shard(), DECK, Color(LIME[1]), 5, Vector3.ZERO, {"size": 0.14, "out": 2.4, "up": 2.4, "life": 0.5})
+	HandShots.hoop(root, LIME, 0.34, 0.22, 0.0)

@@ -243,3 +243,23 @@ func dress(lane, root: Node3D, _rec: Dictionary) -> bool:
 	StrandFx.up(root, StrandFx.hoop(), PLASMA, [[gate, 0.0, 0.5], [gate.translated(Vector3(0, 0, 0.5)), 0.06, 0.34]], life, {"taper": 0.0, "beads": 4.0, "bead_speed": 1.4, "wriggle": 0.03})
 	PuffFx.burst(root, AIR[0], AIR[1], PuffFx.ring(10, wide, 0.7, 1.6, 0.7), 0.8, 0.55)
 	return true
+
+
+## Basic attack: the charge in his glove, thrown as a crackling burn.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.flame(node, JET, [[Vector3(0, 0, 0.1), 0.34, 1.1, Vector3.FORWARD], [Vector3(0.05, 0.03, 0.05), 0.2, 0.75, Vector3.FORWARD], [Vector3(-0.05, 0.03, 0.05), 0.2, 0.85, Vector3.FORWARD]], HandShots.FLIGHT)
+	_arcs(HandShots.spinner(node, 9.0), Vector3(0, 0, 0.08), 0.24, 5, HandShots.FLIGHT)
+	# The ring of the glove's cuff flies with it.
+	StrandFx.up(node, StrandFx.hoop(), GOLD, [[Transform3D(HandShots.FORE * Basis.from_scale(Vector3.ONE * 0.17), Vector3(0, 0, -0.05)), 0.0, 0.08]], HandShots.FLIGHT, {"taper": 0.0})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, GOLD, 0.3)
+	_arcs(f, Vector3.ZERO, 0.3, 4, 0.2)
+	_gas(f, Vector3(0, 0, -0.05), Vector3.FORWARD, 0.16, 4, 2.0)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	_arcs(root, Vector3.ZERO, 0.5, 7, 0.3)
+	HandShots.burst(root, JET, 6, 0.6, 0.16, 0.26, -0.6)
+	HandShots.hoop(root, GOLD, 0.42, 0.25, 0.0)

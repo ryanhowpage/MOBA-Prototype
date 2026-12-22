@@ -162,3 +162,32 @@ func _tie(src, u, life: float, rope: Array) -> void:
 		var c := StrandFx.cord(src, u, life, ["55701A", "C8E860", "FFFBD0"], rope, 0.32)
 		if c != null:
 			c.sag = 0.35
+
+
+## Basic attack: a blossom that spins off her fingers and sheds petals.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	var spin := HandShots.spinner(node, 10.0)
+	var face := Node3D.new()
+	face.basis = HandShots.FORE
+	spin.add_child(face)
+	_petals(face, GrowFx.flower(Vector3(0, -0.02, 0), 0.44, 6, 1.3), HandShots.FLIGHT)
+	node.add_child(AbilityFx.sprite(Color(1.4, 1.3, 0.7), 0.2, "dot", Vector3(0, 0, 0.12)))
+	HandShots.threads(node, [STEM.to_html(), LEAF.to_html(), "F4FFD0"], 2, 0.05, 1.0, 0.13, {"wriggle": 0.09, "wriggle_size": 2.0})
+	AbilityFx.particles(node, {"tex": "petal", "col": Color(BLUSH, 0.95), "sphere": 0.1, "amount": 9, "life": 0.5, "speed": 0.5, "spread": 180.0, "size": 0.13,
+		"spin": true, "add": false, "world": true})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, [PINK.to_html(), BLUSH.to_html(), "FFFFFF"], 0.28)
+	AbilityFx.particles(f, {"tex": "petal", "col": Color(BLUSH, 0.95), "sphere": 0.06, "amount": 7, "life": 0.45, "speed": 2.0, "dir": Vector3.BACK, "spread": 60.0,
+		"size": 0.13, "spin": true, "add": false, "once": true})
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	var face := Node3D.new()
+	face.basis = Basis(Vector3.RIGHT, -0.9)
+	root.add_child(face)
+	_petals(face, GrowFx.flower(Vector3.ZERO, 0.42, 7, 1.25), 0.45)
+	AbilityFx.particles(root, {"tex": "petal", "col": Color(BLUSH, 0.95), "sphere": 0.15, "amount": 9, "life": 0.6, "speed": 2.4, "spread": 180.0, "gravity": Vector3(0, -3, 0),
+		"size": 0.15, "spin": true, "add": false, "once": true})
+	_pollen(root, 0.25, 12, 1.8)
