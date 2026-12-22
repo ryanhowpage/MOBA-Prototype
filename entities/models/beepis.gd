@@ -147,7 +147,7 @@ func _build() -> void:
 		"cast_snap": 2.6, "cast_accent": "recoil", "cast_amp": 1.0,
 	})
 	_hold_gun()
-	_satchel = pivot(Vector3(0.19, 0.1, 0.0), _hips)
+	_satchel = pivot(Vector3(0.19, 0.1, 0.0), _torso)
 	_tag = pivot(Vector3(0.0, -0.09, 1.02), _gun)
 	_antenna = pivot(Vector3(0.165, 0.87, -0.03), _torso)
 	_reach_r = pivot(Vector3.ZERO, _arm_r)
@@ -391,6 +391,7 @@ func _pose(_delta: float) -> void:
 	var check := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	_gun.rotation.x -= 0.18 * check
 	_rail_mat.emission_energy_multiplier += 2.5 * absf(sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * check
+	_satchel.rotation.x = -_torso.rotation.x  # hangs from the belt however far she leans
 	_hold_gun()
 
 

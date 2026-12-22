@@ -75,7 +75,7 @@ func _build() -> void:
 	_fist_l = pivot(Vector3.ZERO, hand_l)
 	_tail_l = pivot(Vector3(0.11, 0.1, -0.19), hips)
 	_tail_r = pivot(Vector3(-0.11, 0.1, -0.19), hips)
-	_lamp = pivot(Vector3(-0.27, 0.09, -0.09), hips)
+	_lamp = pivot(Vector3(-0.27, 0.09, -0.09), torso)
 	_tag = pivot(Vector3(-0.16, 0.5, 0.235), torso)
 
 
@@ -169,7 +169,8 @@ func _pose(_delta: float) -> void:
 	var fw := flourish() * (1.0 - flex)
 	_shield.position.y += 0.06 * fw
 	_shield.rotation.y -= 0.25 * fw
-	_fist_l.transform = _shield.transform  # the hand turns with the handle it holds
+	# The hand turns with the handle it holds, and lets go of it in death.
+	_fist_l.transform = Transform3D.IDENTITY if dying else _shield.transform
 	cracks += 0.8 * fw
 	_crystal_mat.emission_energy_multiplier = glow
 	_crack_mat.emission_energy_multiplier = glow + cracks

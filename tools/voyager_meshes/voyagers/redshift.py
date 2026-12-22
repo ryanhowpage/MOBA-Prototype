@@ -189,7 +189,7 @@ def courier(b, hips):
     b.add(k.bar(.016, .016, .076), STRIPE, c, at="_case", local=m @ tr(0, -.022, 0), ao=False)
     for x in (-.060, .060):
         b.add(k.block(.022, .150, .058, .004), PAINT, c, at="_case", local=m @ tr(x, .004, 0), flat=True, color=solid(CHAR))
-        b.add(vm.tube([(x * .9, .055, .012), (x * .8, .075, .030)], .011, 6), PAINT, hips, at="_case", color=solid(CHAR))
+        b.add(vm.tube([(x * .9, .055, .012), (x * .8, .075, .030)], .011, 6), PAINT, c, at="_case", color=solid(CHAR))
     t = b.bone("_tags")
     b.add(vm.torus(.016, .005, 10, 4), PAINT, t, at="_tags", local=rot(x=90), color=solid(STEEL))
     for i, (z, l, col) in enumerate(((14, .150, PALE), (-4, .185, EMBER), (-20, .135, DEEP))):

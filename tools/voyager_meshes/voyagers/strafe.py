@@ -214,9 +214,9 @@ def body(b, hips, torso):
     for a, w in ((-140, .080), (-108, .052), (112, .060)):
         p, n = BODY.around(a, .165, .034)
         f = k.place(p, n)
-        add(k.block(w, .082, .044, .009), DARK, hips, f, flat=True)
-        add(k.block(w + .005, .030, .049, .006), PAINT, hips, f @ tr(0, .029, 0), flat=True, color=flat(OCHRE_D))
-        add(k.bar(.014, .016, .008), STEEL, hips, f @ tr(0, .012, .026), flat=True)
+        add(k.block(w, .082, .044, .009), DARK, torso, f, flat=True)
+        add(k.block(w + .005, .030, .049, .006), PAINT, torso, f @ tr(0, .029, 0), flat=True, color=flat(OCHRE_D))
+        add(k.bar(.014, .016, .008), STEEL, torso, f @ tr(0, .012, .026), flat=True)
     # Bounty chits on a cord: one per station that still owes her.
     c = b.bone("_chits")
     at = lambda bm, role, local=None, **kw: b.add(bm, role, c, at="_chits", local=local, **kw)

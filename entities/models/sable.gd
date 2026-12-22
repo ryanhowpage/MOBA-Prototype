@@ -152,11 +152,12 @@ func _pose(_delta: float) -> void:
 	_hold()
 
 
-## Keeps her fist closed square on the crescent's grip. Past a quarter turn
-## she holds it the other way up, the blade below her hand.
+## Keeps her fist closed square on the crescent's grip. As the blade turns
+## point-down (E) she spins the grip in her hand and ends up holding it the
+## other way up, with no jump on the way there or back.
 func _hold() -> void:
 	var a := _blade.rotation.x
-	_fist.rotation.x = a - PI if a > PI * 0.5 else a
+	_fist.rotation.x = a - PI * smoothstep(1.4, 2.3, a)
 
 
 ## The ability poses, over the walk and idle (t = cast_t(), w = cast_env()).

@@ -92,8 +92,8 @@ func _build() -> void:
 		part(sphere(0.14, 8), m, Vector3(0, 1.82, 0.12), Vector3.ZERO, Vector3.ONE, g)
 		part(box(0.28, 0.9, 0.16), m, Vector3(0, 0.5, 0), Vector3(-6, 0, 0), Vector3.ONE, g)
 		_ghosts.append(g)
-	_case = pivot(Vector3(0.055, 0.10, -0.135), hips)
-	_tags = pivot(Vector3(-0.125, 0.09, -0.10), hips)
+	_case = pivot(Vector3(0.055, 0.10, -0.135), torso)
+	_tags = pivot(Vector3(-0.125, 0.09, -0.10), torso)
 
 
 func _pose(_delta: float) -> void:

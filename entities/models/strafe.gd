@@ -136,7 +136,7 @@ func _build() -> void:
 	_fist_r = pivot(Vector3(0, -0.02, 0), hand_r)
 	_fist_l = pivot(Vector3(0, -0.02, 0), hand_l)
 	_tails = pivot(Vector3(0.02, 0.05, -0.172), head)
-	_chits = pivot(Vector3(0.1, 0.17, -0.128), hips)
+	_chits = pivot(Vector3(0.1, 0.17, -0.128), torso)
 
 
 ## One compact SMG under `hand`. Returns [gun pivot, mag pivot, muzzle flash].
