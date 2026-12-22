@@ -1,0 +1,83 @@
+extends Node3D
+## Isolated combat and sound regressions. No match or bot controllers.
+
+var failures := 0
+
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func unit(id: String, team: int, x := 0.0) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/%s.tres" % id), team)
+	add_child(c)
+	c.position = Vector3(x, 0, 0)
+	c.set_process(false)
+	for key in c.ability_order:
+		c.ranks[key] = 1
+		c._refresh_ability(key)
+	return c
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	Game.match_time = 30.0
+	_blocked_leaps()
+	get_tree().quit(1 if failures else 0)
+
+
+func _blocked_leaps() -> void:
+	# Without a wall, both targeted leaps still hit a walking enemy.
+	for key in ["E", "R"]:
+		for direction in [Vector3.RIGHT, Vector3.BACK]:
+			var c := unit("stowaway", Game.TEAM_BLUE)
+			var t := unit("gyre", Game.TEAM_RED, 2.7 if key == "E" else 4.0)
+			var hp := t.hp
+			var m := Minion.new()
+			m.configure("melee", Game.TEAM_BLUE)
+			add_child(m)
+			var cast := c.cast(key, t.position)
+			if key == "R":
+				cast = cast and c.cast(key, t.position)
+			var steps := 0
+			while c.dashing and steps < 60:
+				t.position += direction * t.current_move_speed() / 60.0
+				c._tick_dash(1.0 / 60.0)
+				steps += 1
+			check(cast and steps > 0 and not c.dashing and t.hp < hp,
+					key + " lands on a target walking " + ("away" if direction == Vector3.RIGHT else "sideways"))
+			m.free()
+			t.free()
+			c.free()
+
+	var wall := Construct.new()
+	wall.kind = "blast"
+	wall.team = Game.TEAM_RED
+	wall.a = Vector3(0.3, 0, -3)
+	wall.b = Vector3(0.3, 0, 3)
+	wall._up = true
+	Construct.barriers.append(wall)
+	for key in ["E", "R"]:
+		var c := unit("stowaway", Game.TEAM_BLUE)
+		var t := unit("gyre", Game.TEAM_RED, 2.7)
+		var hp := t.hp
+		var m := Minion.new()
+		m.configure("melee", Game.TEAM_BLUE)
+		add_child(m)
+		var cast := c.cast(key, t.position)
+		if key == "R":
+			cast = cast and c.cast(key, t.position)
+		check(cast and c.dashing, key + " starts the leap")
+		c._tick_dash(0.5)
+		check(not c.dashing and c.position.x < wall.a.x and t.hp == hp and not t.is_silenced(),
+				key + " blocked by Blast Wall deals no damage or silence")
+		m.free()
+		t.free()
+		c.free()
+	Construct.barriers.erase(wall)
+	wall.free()

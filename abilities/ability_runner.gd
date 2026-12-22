@@ -491,12 +491,17 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 
 
 ## The caster dashes to just short of `t`, from where it stands now.
-static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void:
+static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require_clear_path := false) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	if to.length() < 0.05:
 		to = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
-	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
+	dest.y = caster.global_position.y
+	# Stowaway's targeted leap still hits a moving target unless a wall cuts it short.
+	if require_clear_path and not Construct.barriers.is_empty() \
+			and Construct.clip_dash(caster.team, caster.global_position, dest) != dest:
+		on_arrive = Callable()
+	caster.start_dash(dest, spd, on_arrive)
 
 
 ## A hook with hook_terrain that reached a wall at `at`: the caster is pulled
