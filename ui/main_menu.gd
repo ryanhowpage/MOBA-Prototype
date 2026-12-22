@@ -105,6 +105,7 @@ var _tutorial_button: Button
 var _collection_button: Button
 ## Your level, badge and Keys, top right. Hidden without an account.
 var _chip := ProfileChip.new()
+var _friends := FriendsButton.new()
 var _join_box: VBoxContainer
 var _direct := VBoxContainer.new()
 var _direct_toggle: Button
@@ -205,6 +206,7 @@ func _setup_net() -> void:
 				_show_join()
 				_on_connect(arg.begins_with("--spectate="))
 				return
+	join_friend()
 
 
 func _build() -> void:
@@ -239,6 +241,10 @@ func _build() -> void:
 	_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_chip.pressed.connect(open_profile)
 	_refresh_chip.call_deferred()
+	add_child(_friends)
+	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
+	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_friends.offset_top = _chip.offset_top + _chip.custom_minimum_size.y + DarkRelay.SP_2
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -592,7 +598,9 @@ void fragment() {
 
 ## Keeps the account chip off the logo in small windows.
 func _fit_chip() -> void:
-	_chip.fit(size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x))
+	var space := size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x)
+	_chip.fit(space)
+	_friends.fit(space)
 
 
 ## Keeps the logo's glint sweeping across its whole width.
@@ -1137,7 +1145,6 @@ func _on_connect(spectate := false, match_name := "", directory_port := 0) -> vo
 	if not _name_ok():
 		return
 	_net.match_name = match_name
-	_net.want_spectate = spectate
 	var address := _directory.host if directory_port > 0 else _address.text.strip_edges()
 	_net.join_password = _password.text if directory_port == 0 or _direct.visible else ""
 	if address == "":
@@ -1145,6 +1152,32 @@ func _on_connect(spectate := false, match_name := "", directory_port := 0) -> vo
 		return
 	var port := directory_port if directory_port > 0 else int(_port.value)
 	_save_config(_address.text, int(_port.value))
+	_dial(address, port, spectate)
+
+
+## Joins the lobby of the friend picked in the friends list or a pop-up, if
+## there is one (core/social.gd). The server fields keep what they had.
+func join_friend() -> void:
+	if _net == null:
+		return
+	var target: String = Social.take_join_target()
+	if target == "":
+		return
+	_cancel_connect()
+	_show_join()
+	_net.match_name = ""
+	_net.join_password = ""
+	var split := target.rfind(":")
+	_dial(target.left(split).trim_prefix("[").trim_suffix("]"), int(target.substr(split + 1)), false)
+
+
+## True while a full-window screen (Voyagers, Profile, Items) covers the menu.
+func is_covered() -> bool:
+	return not _art.visible
+
+
+func _dial(address: String, port: int, spectate: bool) -> void:
+	_net.want_spectate = spectate
 	var err := _net.start_client(address, port)
 	if err != OK:
 		_status.text = "Couldn't Start Connecting (Error %d)." % err

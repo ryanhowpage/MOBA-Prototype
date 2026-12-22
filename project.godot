@@ -31,6 +31,7 @@ Display="*res://core/display.gd"
 FrameLog="*res://core/frame_log.gd"
 GameCursor="*res://core/game_cursor.gd"
 SettingsSync="*res://core/settings_sync.gd"
+Social="*res://core/social.gd"
 
 [display]
 
