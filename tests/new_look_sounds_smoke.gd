@@ -49,6 +49,11 @@ func _takes() -> void:
 		seen[s] = true
 		last = s
 	_check(seen.size() == 3 and repeats == 0, "an attack rotates its three takes without repeats (%d takes, %d repeats)" % [seen.size(), repeats])
+	# Voyagers that switch attacks (Zerus, Strafe, Sharkbite) play their
+	# champions/ files, so a new attacks/ file of theirs would never be heard.
+	for id in BodySounds.BODY:
+		if ResourceLoader.exists("res://audio/sfx/attacks/%s_v2.wav" % id):
+			_check(not Audio.ATTACK_VARIANTS.any(func(v) -> bool: return Audio._sfx("champions/%s_%s" % [id, v]) != null), "%s's new attack sound is the one that plays" % id)
 	_check(Audio.take_of("champions/no_such_sound") == null, "a missing sound has no takes")
 	_check(Audio.take_of("champions/ballast_q") != null, "an older sound with one take still plays")
 
