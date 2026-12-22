@@ -23,6 +23,17 @@ static func cog() -> ArrayMesh:
 		return parts)
 
 
+## A toothed ring one unit in radius with nothing in its middle, lying flat,
+## to turn around a body.
+static func ring_gear() -> ArrayMesh:
+	return _made("ring_gear", func() -> Array:
+		var parts := [[_ring(0.68, 0.88, 32, 4), Transform3D(Basis.from_scale(Vector3(1, 1.1, 1)), Vector3.ZERO)]]
+		for i in 16:
+			var turn := Basis(Vector3.UP, TAU * i / 16.0)
+			parts.append([_box(0.14, 0.16, 0.18), Transform3D(turn, turn * Vector3(0, 0, 0.92))])
+		return parts)
+
+
 ## A round-headed rivet driven point down.
 static func rivet() -> ArrayMesh:
 	return _made("rivet", func() -> Array:
@@ -151,6 +162,45 @@ static func prop(root: Node3D, mesh: Mesh, color: Color, at: Transform3D, glow :
 	return mi
 
 
+## A gear that grows in at `at`, turns `rate` radians a second for `life`
+## seconds, then stops dead and drops away. Its parent carries it.
+static func turn(root: Node3D, mesh: Mesh, color: Color, at: Vector3, size: float, rate: float, life: float, glow := 0.0, heat := Color.WHITE) -> void:
+	var hub := AbilityFx.Spin.new()
+	hub.rate = rate
+	hub.position = at
+	hub.scale = Vector3.ONE * 0.05
+	root.add_child(hub)
+	prop(hub, mesh, color, Transform3D.IDENTITY, glow, heat)
+	var tw := hub.create_tween()
+	tw.tween_property(hub, "scale", Vector3.ONE * size, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(maxf(life - 0.46, 0.05))
+	tw.tween_property(hub, "rate", 0.0, 0.08)
+	tw.tween_interval(0.08)
+	tw.tween_property(hub, "scale", Vector3.ONE * 0.05, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(hub.queue_free)
+
+
+## Drives a rivet into `u` from `from`'s side, `size` long, and leaves it
+## glowing there for `life` seconds. Rides on `u`, so it hides with them.
+static func drive(u, from, size: float, steel: Color, hot: Color, life := 0.45) -> void:
+	var on := AbilityFx.attach_root(u, life + 0.2)
+	if on == null:
+		return
+	on.global_basis = Basis.IDENTITY
+	var way := Vector3(0, 0, 1)
+	if AbilityFx._ok(from) and from != u:
+		way = from.global_position - u.global_position
+		way.y = 0.0
+		way = way.normalized() if way.length() > 0.05 else Vector3(0, 0, 1)
+	way = (way + Vector3(0, 0.35, 0)).normalized()
+	var deep := Vector3(0, 1.0, 0) + way * 0.25
+	var pin := prop(on, rivet(), steel, Transform3D(Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3.ONE * size), deep + way * 1.3), 0.55, hot)
+	var tw := pin.create_tween()
+	tw.tween_property(pin, "position", deep, 0.07).set_ease(Tween.EASE_IN)
+	tw.tween_interval(life - 0.07)
+	tw.tween_property(pin, "scale", Vector3.ONE * 0.01, 0.12)
+
+
 ## What a dash of `u` leaves: every `step` meters it calls
 ## drop.call(root, way, n) with a root in the world at that spot, wherever the
 ## viewer can see it. An enemy's path through the fog stays hidden.
@@ -211,6 +261,8 @@ class Reel extends Node3D:
 	var up := 1.0
 	var steel := Color.WHITE
 	var rope: Array = []
+	## Optional: how far out the hooks lie (0 to 1) while the winch pays out.
+	var paid_out := Callable()
 	var _hooks: MultiMeshInstance3D
 	var _lines: StrandFx.Strands
 	var _t := 0.0
@@ -230,9 +282,13 @@ class Reel extends Node3D:
 			pieces.append([Transform3D.IDENTITY, 0.0, 0.13])
 		_lines = StrandFx.up(self, StrandFx.line(), rope, pieces, 60.0, {"braid": 30.0})
 		_lines.custom_aabb = _hooks.custom_aabb
-		_place(1.0)
+		_place(0.0 if paid_out.is_valid() else 1.0)
 
 	func _process(delta: float) -> void:
+		if paid_out.is_valid():
+			_t += delta * 0.5
+			_place(paid_out.call())
+			return
 		_t += delta
 		if _t > secs + 0.12:
 			queue_free()
