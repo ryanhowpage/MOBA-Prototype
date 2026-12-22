@@ -158,8 +158,12 @@ func _pose(delta: float) -> void:
 ## Keeps a planted sole flat when the hips sink (a brace, a heavy step): the
 ## sculpted leg crouches by folding at the knee, which tips the shin forward.
 func _level_foot(leg: Node3D, foot: Node3D) -> void:
+	# How far below its rest height the ankle would sit on a straight leg.
 	var reach := -foot.position.y * cos(leg.rotation.x)
-	var sink := hip_height - foot.position.y - hips.position.y - leg.position.y - reach
+	if dying or reach <= 0.001:
+		foot.rotation.x = 0.0
+		return
+	var sink := hip_height + foot.position.y - hips.position.y - leg.position.y + reach
 	var over := maxf(sink - SculptedBody.SINK_FREE, 0.0)
 	var rise := over - SculptedBody.SINK_GIVE * tanh(over / SculptedBody.SINK_GIVE)
 	foot.rotation.x = -acos(clampf(1.0 - rise / reach, 0.0, 1.0))
