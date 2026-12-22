@@ -39,11 +39,10 @@ def at(x, y, s, body):
 
 HELM = "M30 78Q20 34 58 24Q96 18 104 50L100 74L84 94H46Z"
 
-# The attack lands on the image she left behind.
+# Her helmet, and the red image of it she leaves behind.
 LAG = (
-    at(-6, 12, 0.8, f'<g opacity=".5">{paint(HELM, GHOST)}</g>')
-    + at(9, 12, 0.8, plate(HELM, GHOST) + edge("M36 74Q30 42 58 32", "#ff8f9c", 5))
-    + at(26, 12, 0.8, plate("M52 30L14 12L32 48Z", ORANGE) + plate(HELM, SLATE) + paint("M37 74Q32 40 60 30Q48 48 50 86Z", PALE)
+    at(-8, 2, 0.84, plate("M52 30L14 12L32 48Z", GHOST) + plate(HELM, "#ff5a78") + edge("M36 74Q30 42 58 32", "#ffd0da", 6))
+    + at(30, 28, 0.84, plate("M52 30L14 12L32 48Z", ORANGE) + plate(HELM, "#7d839c") + paint("M37 74Q32 40 60 30Q48 48 50 86Z", "#f2f0fa")
          + flare("M58 46L106 48L102 64L66 66Z") + edge("M68 55L98 56", "#ffffff", 5) + edge("M66 80H84", PALE, 4))
 )
 
@@ -161,11 +160,12 @@ SLIPSTREAM = (
     + edge("M14 64H42", "ACC", 6)
 )
 
-# He breaks, and the pieces fly.
+# A pane with a hole punched through it.
 SHATTER = (
-    "".join(turn(plate("M64 4L77 26L68 48L54 30Z", c) + paint("M63 12L65 40L58 29Z", "#ffffff"), a, 0, 0, k)
-            for a, k, c in ((4, 0.94, "ACC"), (50, 0.8, JADE), (92, 0.94, LILAC), (182, 0.9, JADE), (226, 0.96, "ACC"), (272, 0.8, LILAC), (314, 0.98, JADE)))
-    + flare("M64 42L69 57L84 52L74 64L86 74L70 73L66 88L58 74L42 78L52 65L42 53L58 56Z", "#ffffff")
+    turn(plate("M14 14H114V114H14Z", LILAC) + paint("M19 19H62L19 62Z", "#efe0ff") + paint("M109 60V109H64Z", "ACC")
+         + edge("M64 64L22 14M64 64L70 14M64 64L114 32M64 64L114 74M64 64L88 114M64 64L46 114M64 64L14 84M64 64L14 46", INK, 5)
+         + edge("M36 32L68 30L92 46L100 70L80 94L52 98L30 78L34 54Z", INK, 4)
+         + plate("M64 34L72 50L92 48L82 64L92 82L73 80L60 96L54 78L34 76L47 62L38 46L56 50Z", VOID, 4), 0, 0, 0, 0.96)
 )
 
 # A whole hand of blades.
