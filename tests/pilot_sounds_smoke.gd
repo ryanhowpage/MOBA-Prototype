@@ -123,6 +123,20 @@ func _jarvis(c: Champion, foe: Champion) -> void:
 		else:
 			c.shark.cash_hit(c, foe, c.abilities.Q)
 		await _expect("ability_hit", "champions/sharkbite_c%s_impact" % key.to_lower(), "Jarvis's %s hitting" % key)
+	# The rider's fall follows the model, so it holds after the form resets.
+	c.model = ChampionModel.create(c.data, Color(0.3, 0.55, 1.0))
+	c.add_child(c.model)
+	for i in 40:
+		c.model.update_state(1.0 / 60.0, 0.0, 3.8, false, false)
+	c.shark.reset(c)
+	_clear()
+	Audio._on_unit_died(c, null)
+	_check(_heard.count("champions/sharkbite_fall_jarvis") == 1 and not _heard.has("champions/sharkbite_fall"), "Sharkbite dying in the saddle falls off Jarvis %s" % [_heard])
+	for i in 60:
+		c.model.update_state(1.0 / 60.0, 0.0, 3.8, false, false)
+	_clear()
+	Audio._on_unit_died(c, null)
+	_check(_heard.count("champions/sharkbite_fall") == 1 and not _heard.has("champions/sharkbite_fall_jarvis"), "Sharkbite dying on foot lands on the deck %s" % [_heard])
 
 
 ## The last `kind` event played `want` once here, and plays it once more when

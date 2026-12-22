@@ -172,8 +172,21 @@ def pull(r):
 
 @sound("champions/sharkbite_fall", "land")
 def fall(r):
-    # He shorts out hard, pitches over at 1.1 s and goes under the deck like a shark.
+    # On foot he shorts out, his knees hit at 0.64 s, the javelin lies down at
+    # 1.2 s and he lands on his face at 1.32 s. A last spark in the wet.
     short = arc(r, 0.5, 1.0, [(0, 1), (0.35, 0.8), (0.5, 0)])
-    down = mix(servo(r, 0.95, 520, 70, 0.45), at(strike(r, "plate", 420, 0.2, 0.8, 0.3), 0.48) * 0.6)
-    under = mix(splash(r, 0.7, 1.0), at(gulp(r, 0.8), 0.1) * 1.1)
-    return room(r, mix(short * 0.9, down, at(mix(strike(r, "plate", 260, 0.35, 0.7, 0.4), thud(0.3, 130, 50, 0.08)), 1.08), at(under, 1.16) * 1.1, at(strike(r, "steel", 1500, 0.5, 0.7, 0.3), 1.12) * 0.3), "deck")
+    knees = mix(strike(r, "plate", 420, 0.2, 0.8, 0.3), at(strike(r, "plate", 470, 0.16, 0.8, 0.3), 0.045) * 0.7, thud(0.18, 150, 62, 0.045) * 0.8)
+    pole = mix(strike(r, "steel", 1500, 0.4, 0.7, 0.3), at(strike(r, "steel", 1580, 0.25, 0.7, 0.3), 0.21) * 0.5)
+    land = mix(strike(r, "plate", 260, 0.4, 0.8, 0.4), strike(r, "iron", 190, 0.4, 0.8, 0.35) * 0.6, thud(0.32, 130, 48, 0.08) * 1.2, smack(r, 0.05, 400, 4500, 0.009) * 0.6)
+    last = mix(arc(r, 0.12, 0.6), at(drops(r, 0.5, 16), 0.06) * 0.5) * 0.4
+    return room(r, mix(short * 0.6, servo(r, 1.25, 520, 70, 0.32), at(knees, 0.64) * 0.7, at(pole, 1.2) * 0.35, at(land, 1.32) * 1.7, at(last, 1.66)), "deck")
+
+
+@sound("champions/sharkbite_fall_jarvis", "land")
+def fall_riding(r):
+    # Jarvis drops through the deck by 0.8 s. The rider slides off sideways and
+    # lands beside the hole at 0.6 s, then the water closes.
+    under = mix(splash(r, 0.7, 1.2), at(growl(r, 0.75, glide(0.75, 70, 34), [(0, 0.9), (0.5, 0.5), (0.75, 0)]), 0.02) * 0.6)
+    land = mix(strike(r, "plate", 260, 0.35, 0.8, 0.4), strike(r, "plate", 430, 0.2, 0.8, 0.3) * 0.5, thud(0.3, 130, 50, 0.08) * 1.2, smack(r, 0.05, 400, 4500, 0.009) * 0.6)
+    pole = strike(r, "steel", 1500, 0.4, 0.7, 0.3)
+    return room(r, mix(under * 0.8, servo(r, 0.6, 480, 90, 0.3), at(land, 0.6) * 1.6, at(pole, 0.7) * 0.3, at(gulp(r, 0.8), 0.82) * 0.9, at(drops(r, 0.6, 26), 1.0) * 0.35), "deck")
