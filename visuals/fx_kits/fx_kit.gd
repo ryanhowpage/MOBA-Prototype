@@ -72,31 +72,9 @@ func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 	return false
 
 
-## A projectile in one of `shapes`, flying toward -Z, `w` wide.
+## A projectile in one of `shapes`, flying toward +Z, `w` wide.
 func head(_node: Node3D, _rec: Dictionary, _w: float) -> void:
 	pass
-
-
-## The cast again, right after cast(), for what needs its direction or its
-## reach: `ev` is AbilityFx.cast()'s event (AbilityFx.aim_dir(ev, u), ev.rng)
-## and `root` stays in the world where `u` cast it.
-func acted(_ev: Dictionary, _u, _root: Node3D, _rec: Dictionary) -> void:
-	pass
-
-
-## A cone's strike (abilities/cone_effect.gd): `root` faces +Z down its
-## middle. True when this is the whole picture: only the edges that show the
-## real reach are drawn with it, not the plain sparks.
-func cone(_cone, _root: Node3D, _rec: Dictionary) -> bool:
-	return false
-
-
-## A damaging or slowing trail (abilities/trail_zone.gd), `root` at its middle
-## with +Z along it. True when this is the whole picture: only the team edges
-## are drawn with it. The kit then fades its own parts (zone.time_left()) and
-## flares them when zone.flare() jumps to 1 (Flashover).
-func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
-	return false
 
 
 ## An ability hitting `u`, under `root` at its chest, on top of the plain burst.
@@ -131,4 +109,26 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 ## (beacons, walls) or a CorridorEffect. Adds the glow, trail or landing under
 ## `root`. True when the plain floor drawing should stay away.
 func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
+
+
+## The cast again, right after cast(), for what needs its direction or its
+## reach: `ev` is AbilityFx.cast()'s event (AbilityFx.aim_dir(ev, u), ev.rng)
+## and `root` stays in the world where `u` cast it.
+func acted(_ev: Dictionary, _u, _root: Node3D, _rec: Dictionary) -> void:
+	pass
+
+
+## A cone's strike (abilities/cone_effect.gd): `root` faces +Z down its
+## middle. True when this is the whole picture: only the edges that show the
+## real reach are drawn with it, not the plain sparks.
+func cone(_cone, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
+
+
+## A damaging or slowing trail (abilities/trail_zone.gd), `root` at its middle
+## with +Z along it. True when this is the whole picture: only the team edges
+## are drawn with it. The kit then fades its own parts (zone.time_left()) and
+## flares them when zone.flare() jumps to 1 (Flashover).
+func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
