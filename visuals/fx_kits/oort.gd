@@ -204,16 +204,32 @@ class Sheet extends MeshInstance3D:
 		mat.set_shader_parameter("age", age)
 
 
+## Follows her while she skates. Snow kicked up where the viewer can't see her
+## never shows, not even once she comes out of the fog.
+class Skate extends AbilityFx.Follow:
+	func _process(delta: float) -> void:
+		super(delta)
+		var seen: bool = not _done and AbilityFx.viewer_sees(target)
+		if _done or seen == visible:
+			return
+		visible = seen
+		if seen:
+			for c in get_children():
+				if c is CPUParticles3D:
+					c.restart()
+
+
 ## She skates on her own trail, so only snow kicks up around her.
 func dash(u, _rec: Dictionary) -> bool:
-	var f := AbilityFx.Follow.new()
+	var f := Skate.new()
 	f.target = u
 	f.offset = Vector3(0, 0.1, 0)
 	f.until_not_dashing = true
 	f.max_time = 1.5
 	f.linger = 0.8
 	if not AbilityFx.spawn_into_world(f, u.global_position + f.offset):
-		return false
+		return true
+	f.visible = AbilityFx.viewer_sees(u)
 	AbilityFx.particles(f, {"tex": "smoke", "col": Color(SNOW, 0.6), "add": false, "amount": 26, "life": 0.55, "speed": 1.6,
 		"dir": Vector3.UP, "spread": 60.0, "size": 0.4, "grow": 1.6, "gravity": Vector3(0, -1.5, 0), "world": true, "sphere": 0.3})
 	AbilityFx.particles(f, {"tex": "flake", "col": Color(PALE, 0.9), "amount": 18, "life": 0.7, "speed": 2.2,

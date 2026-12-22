@@ -74,7 +74,7 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.45, 1.0, y + (n - 0.5) * 0.7);
 	float body = smoothstep(0.62 - 0.45 * cover, 0.86 - 0.36 * cover, n) * edge;
 	// Threads of wind along the crests.
-	float ridge = pow(1.0 - abs(2.0 * n2 - 1.0), 9.0) * edge * smoothstep(0.35, 0.6, n1);
+	float ridge = pow(clamp(1.0 - abs(2.0 * n2 - 1.0), 0.0001, 1.0), 9.0) * edge * smoothstep(0.35, 0.6, n1);
 	float a = clamp(body * thick + ridge * 0.6, 0.0, 1.0) * shown * mix(1.0, 0.34, near) * smoothstep(0.0, 0.10, up + 0.02);
 	float lit = clamp((n - 0.35) * 2.0 + 0.35 * up, 0.0, 1.0);
 	vec3 col = mix(low.rgb, high.rgb, lit) * (1.0 + glow);

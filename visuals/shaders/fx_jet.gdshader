@@ -34,7 +34,7 @@ void vertex() {
 	float t = age - INSTANCE_CUSTOM.x;
 	float life = max(INSTANCE_CUSTOM.y, 0.05);
 	seed = INSTANCE_CUSTOM.z;
-	shoot = 1.0 - pow(1.0 - clamp(t / min(0.24, life * 0.35), 0.0, 1.0), 2.5);
+	shoot = 1.0 - pow(clamp(1.0 - t / min(0.24, life * 0.35), 0.0001, 1.0), 2.5);
 	gone = smoothstep(0.32, 1.0, t / life);
 	vec3 base = MODEL_MATRIX[3].xyz;
 	vec3 axis = normalize(MODEL_MATRIX[1].xyz);
@@ -59,7 +59,7 @@ void fragment() {
 	float curl = 0.6 * noise(vec2(x * 2.6 + seed * 5.0, y * 3.4 - t * 2.6))
 			+ 0.4 * noise(vec2(x * 5.8 - seed * 3.0, y * 7.0 - t * 4.2));
 	float n = mix(rush, curl, smoothstep(0.25, 0.8, y));
-	float wide = mix(0.30, 0.92, pow(y, 1.2));
+	float wide = mix(0.30, 0.92, pow(max(y, 0.0001), 1.2));
 	float body = 1.0 - abs(x) / wide - (n - 0.22) * (0.95 + 0.75 * y);
 	// The head climbs, then the foot dries up and the rest drifts off.
 	body -= 1.6 * smoothstep(shoot * 0.95 - 0.50, shoot * 0.95, y + 0.45 * (n - 0.5));

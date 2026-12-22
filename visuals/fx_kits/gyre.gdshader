@@ -17,7 +17,7 @@ float noise(vec2 p) {
 float bands(vec2 p, float r, float t, float arms, float wind) {
 	float turn = wind*log(max(r, 0.06)) + t;
 	vec2 q = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * (p/max(r, 0.001));
-	float a = atan(q.y, q.x);
+	float a = atan(q.y, q.x + 0.00001);
 	float cloud = 0.6*noise(q*2.6 + vec2(r*7.0, 0.0)) + 0.4*noise(q*6.0 + vec2(0.0, r*15.0));
 	return smoothstep(0.15, 1.0, 0.5 + 0.5*sin(arms*a) + 0.9*(cloud - 0.55)) * (0.35 + 0.5*cloud);
 }
