@@ -25,6 +25,8 @@ const LOOKS := {
 	"salvage_crate": [Color("B98F4A"), Color("3B3632"), 0.2, 0.022],
 	"recon_satellite": [Color("C99B45"), Color("343A46"), 0.3, 0.028],
 }
+## The pieces GearAnim moves; the rest are moved by their own scripts.
+const MOVING := ["scan_probe", "signal_beacon", "supply_pod", "repair_node", "salvage_crate", "recon_satellite"]
 ## How far a ward's legs splay (degrees) once it stands.
 const LEG_SPLAY := 28.0
 ## The pickup radius (m) the Repair Node's pad is modeled for.
@@ -318,4 +320,6 @@ static func _finish(root: Node3D) -> Node3D:
 		var m := mi.material_override as StandardMaterial3D
 		if m != null and m.emission_enabled:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if id in MOVING:
+		GearAnim.attach(root, id)
 	return root
