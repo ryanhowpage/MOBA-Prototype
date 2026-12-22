@@ -20,6 +20,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"nanite_mend":
 			_swarm(root, 0.9 * sc, 1.7 * sc, 0.7, 26)
 			_hoops(root, sc, 2, 0.6)
+			_wrap(root, sc, 2, 0.65)
 		"halo_field":
 			_halo(root, sc, 1.0)
 		"mass_reboot":
@@ -60,6 +61,14 @@ func _hoops(root: Node3D, sc: float, count: int, life: float) -> void:
 	for i in count:
 		hoops.append([Transform3D(Basis.from_scale(Vector3(0.85, 1, 0.85) * sc), Vector3(0, 0.1, 0)), 0.12 * i, 0.16 * sc])
 	StrandFx.up(root, StrandFx.hoop(), MINT, hoops, life, {"climb": 1.9 * sc / life, "taper": 0.0})
+
+
+## Nanite threads winding up around the body.
+func _wrap(root: Node3D, sc: float, count: int, life: float) -> void:
+	var wrap := []
+	for i in count:
+		wrap.append([Transform3D(Basis(Vector3.UP, TAU * i / count) * Basis.from_scale(Vector3(0.85, 1.7, 0.85) * sc), Vector3(0, 0.1, 0)), 0.0, 0.18 * sc])
+	StrandFx.up(root, StrandFx.helix(0.8, 0.5), MINT, wrap, life, {"spin": 5.0, "draw_time": 0.25, "beads": 6.0, "bead_speed": 1.5, "bead_power": 1.0})
 
 
 ## The halo comes down from over the head and stops around the body.
@@ -109,10 +118,7 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 		"nanite_mend":
 			_swarm(root, 0.95 * sc, 1.9 * sc, 0.8, 34)
 			_crosses(root, sc, 4, 0.55, 1.0)
-			var wrap := []
-			for i in 3:
-				wrap.append([Transform3D(Basis(Vector3.UP, TAU * i / 3.0) * Basis.from_scale(Vector3(0.85, 1.7, 0.85) * sc), Vector3(0, 0.1, 0)), 0.0, 0.18 * sc])
-			StrandFx.up(root, StrandFx.helix(0.8, 0.5), MINT, wrap, 0.9, {"spin": 5.0, "draw_time": 0.25, "beads": 6.0, "bead_speed": 1.5, "bead_power": 1.0})
+			_wrap(root, sc, 3, 0.9)
 		_:
 			_swarm(root, 0.6 * sc, 1.3 * sc, 0.6, 10)
 			_crosses(root, sc, 1, 0.38, 0.7)

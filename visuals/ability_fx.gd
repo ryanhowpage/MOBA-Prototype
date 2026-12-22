@@ -888,15 +888,8 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			particles(root, s)
 			return true
 		"flock_pop":
-			# Flock Mark pop: the drones burst on the target and their scrap
-			# folds back over Corvid as a shield.
-			if _ok(t):
-				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
-				if hit != null:
-					flash(hit, Vector3.ZERO, rec.accent, 1.4, 0.25)
-					burst(hit, Vector3.ZERO, rec, 1.0)
-				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
-			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
+			# Corvid's kit drew it (visuals/fx_kits/corvid.gd), or the viewer
+			# can't see who it went off on.
 			return true
 		"marks":
 			# Sable's Mark: a thin blade-flash on the enemy for each new mark

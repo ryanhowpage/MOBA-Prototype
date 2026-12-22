@@ -431,7 +431,7 @@ const RECIPES := {
 
 	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "glint", "kit", "prism_star"],
 	"lumen:W": ["C0F6FF", "C0FFC4", "nanites", "nanite_mend", "kit", ""],
-	"lumen:E": ["99FFD7", "FFFFFF", "nanites", "halo_field", "kit", ""],
+	"lumen:E": ["D2FFF0", "FFFFFF", "nanites", "halo_field", "kit", ""],
 	"lumen:R": ["FFFFFF", "D09AFF", "nanites", "mass_reboot", "kit", ""],
 	"passive:lumen": ["D0F4FF", "C0FFC4", "nanites", "triage", "kit", ""],
 
