@@ -75,7 +75,7 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	var shell := OrbitFx.wear(u, "MassShell", maxf(float(ev.get("dur", 3.0)), 0.3), true)
 	shell.on_break = func(at: Node3D) -> void: blow(at, AbilityFx._scale(u), 2.6)
 	var sc := AbilityFx._scale(u)
-	OrbitFx.hang(shell, RiseFx.plate(), STONE, LIT, OrbitFx.ring(5, 1.05 * sc, 0.35 * sc, Vector3(0.82, 1.15, 0.8) * sc, 0.0, 0.0), 600.0,
+	OrbitFx.hang(shell, RiseFx.plate(), STONE, LIT, OrbitFx.ring(6, 1.05 * sc, 0.35 * sc, Vector3(0.82, 1.15, 0.8) * sc, 0.0, 0.0), 600.0,
 		{"spin": 0.9, "enter": 0.3, "from_r": 1.9, "from_y": -0.4, "lean": 0.12, "bob": 0.07, "glow": 0.8, "trim": 0.86, "near": 0.45})
 	OrbitFx.hang(shell, OrbitFx.rock(0), STONE, LIT, OrbitFx.ring(8, 1.2 * sc, 0.25 * sc, Vector3.ONE * 0.2 * sc, 0.1, 0.8, 0.1), 600.0,
 		{"spin": -1.6, "from_r": 1.9, "tumble": 1.5, "glow": 0.9})
@@ -122,7 +122,7 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 			PuffFx.burst(root, Color("40375A"), Color("A79BC4"), PuffFx.ring(12, r * 0.8, r * 0.38, -r * 1.3, 0.5), 0.7, 0.42)
 		"black_hole":
 			# The hole drops on them and shuts: everything slams into the middle.
-			HoleFx.open(root, Vector3(0, 1.3, -0.2), r * 0.3, VIOLET, 0.42, {"open": 0.05, "shut": 0.3, "spin": 5.0, "tilt": 0.3})
+			HoleFx.open(root, Vector3(0, 2.75, -0.3), r * 0.2, VIOLET, 0.42, {"open": 0.05, "shut": 0.3, "spin": 5.0, "tilt": 0.3})
 			RiseFx.up(root, RiseFx.slab(), DECK, LIT, RiseFx.ring(9, r * 0.42, Vector3(0.95, 1.25, 0.9), -0.55, 0.02), 1.2, 0.7, 0.8)
 			RiseFx.up(root, RiseFx.slab(), DECK, LIT, RiseFx.ring(14, r * 0.7, Vector3(0.95, 0.85, 0.9), -0.75, 0.0), 1.0, 0.7, 0.8)
 			_fall_in(root, 1, 12, r * 0.9, 0.5, 0.4, 0.0, 0.8, 1.6)

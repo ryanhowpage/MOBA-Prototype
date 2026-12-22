@@ -170,10 +170,14 @@ static func scrap() -> ArrayMesh:
 			RiseFx._face(st, [mid, a, b])
 			RiseFx._face(st, [mid + back, b + back, a + back])
 			RiseFx._face(st, [b, a, a + back, b + back])
+		# Two ribs, face by face: append_from() would drop the loose faces above.
 		for x in [-0.13, 0.1]:
-			var bar := BoxMesh.new()
-			bar.size = Vector3(0.07, 0.72, 0.09)
-			st.append_from(bar, 0, Transform3D(Basis(Vector3.BACK, 0.12), Vector3(x, 0.0, 0.12))))
+			var box := func(i: int, j: int, k: int) -> Vector3:
+				return Basis(Vector3.BACK, 0.12) * Vector3(0.035 * i, 0.36 * j, 0.045 * k) + Vector3(x, 0.0, 0.12)
+			for side in [-1, 1]:
+				RiseFx._face(st, [box.call(side, -1, -side), box.call(side, 1, -side), box.call(side, 1, side), box.call(side, -1, side)])
+				RiseFx._face(st, [box.call(-side, side, 1), box.call(side, side, 1), box.call(side, side, -1), box.call(-side, side, -1)])
+			RiseFx._face(st, [box.call(-1, 1, 1), box.call(-1, -1, 1), box.call(1, -1, 1), box.call(1, 1, 1)]))
 
 
 ## A length of girder about 1 m long, along Y: two flanges and a web.
