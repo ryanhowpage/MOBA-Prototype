@@ -333,7 +333,7 @@ void vertex() {
 void fragment() {
 	float fog = fog_amount(at.xz);
 	vec3 col = mix(root_col, tip_col, tall);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.8;
 	EMISSION = tip_col * tall * 0.12 * (1.0 - fog);
 }
