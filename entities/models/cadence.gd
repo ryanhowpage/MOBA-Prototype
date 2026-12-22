@@ -173,8 +173,17 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
-	# The braid keeps hanging when she tips her head back, clear of her spine.
-	_braid.rotation.x = -1.3 * head.rotation.x if head.rotation.x < -0.001 else 0.0
+	_hang_braid()
+
+
+func _motion() -> void:
+	super()
+	_hang_braid()
+
+
+## The braid keeps hanging when she tips her head back, clear of her spine.
+func _hang_braid() -> void:
+	_braid.rotation.x = -1.4 * head.rotation.x if head.rotation.x < -0.001 else 0.0
 
 
 ## Death: the lyre's strings go slack and the carrier rings fade out.
@@ -183,6 +192,7 @@ func _death_extra(d: float) -> void:
 		s.scale = Vector3(1, maxf(0.2, 1.0 - d), 1)
 	for w in _waves:
 		w.visible = false
+	_hang_braid()
 
 
 ## Strength of the idle flourish for this model's own idle touch: the same

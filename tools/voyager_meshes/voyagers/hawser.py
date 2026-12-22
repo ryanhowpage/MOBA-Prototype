@@ -167,7 +167,7 @@ def hat(add):
         w = .038 + .104 * back + .006 * front
         x, z = s * (.168 + w * t), c * (.179 + w * t)
         return (x, .012 - (.020 + .072 * back - .018 * front) * t ** 1.4 - .004 * math.cos(a * 6) * t, z)
-    rows = [[brim(2 * math.pi * i / 26, j / 4) for j in range(5)] for i in range(33)]
+    rows = [[brim(2 * math.pi * i / 32, j / 4) for j in range(5)] for i in range(33)]
     top, under = k.shell(rows, .012)
     # The brim's shade and rolled hem.
     add(top, GREEN, at)

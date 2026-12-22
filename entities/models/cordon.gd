@@ -216,6 +216,11 @@ func _death_extra(d: float) -> void:
 	var start := body * _shield.transform
 	var rest := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.3, 0.09, 1.05))
 	_shield.transform = body.affine_inverse() * start.interpolate_with(rest, fall)
+	# His left hand lets go, so the arm hangs from the shoulder again instead
+	# of keeping the bend that reached for the handle.
+	var let_go := ease01(d / 0.4)
+	_reach_l.transform = _reach_l.transform.interpolate_with(Transform3D.IDENTITY, let_go)
+	_fore_l.transform = _fore_l.transform.interpolate_with(Transform3D(Basis.IDENTITY, Vector3(0.0, -UPPER, 0.0)), let_go)
 
 
 ## Strength of the idle flourish for this model's own idle touch: the same
