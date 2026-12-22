@@ -84,10 +84,34 @@ func (f *rankedFixture) begin(players ...int) (string, rosterReply) {
 	return "", rosterReply{}
 }
 
-func TestUnrankedShipsClosed(t *testing.T) {
+// DEV ships with unranked open. LIVE stays shut for players and servers.
+func TestUnrankedChannels(t *testing.T) {
+	f := &rankedFixture{fixture: setup(t, true)}
+	if c := f.s.rules.Channels["dev"]; !c.Unranked || c.Open {
+		t.Fatalf("dev ships with %+v", c)
+	}
+	in := f.login()
+	var got rankedStatusReply
+	w := f.request("GET", "/v1/ranked/me?channel=main", in.JWT, nil)
+	expect(t, w, 200)
+	if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Open || got.Unranked.Open {
+		t.Fatalf("main must ship closed: %s", w.Body)
+	}
+	expect(t, f.request("POST", "/v1/ranked/queue?channel=main", in.JWT, map[string]string{"mode": "unranked"}), 403)
+	var r serverReply
+	b := f.server("POST", "/v1/ranked/servers", map[string]any{"address": "192.0.2.9:7777", "instance": "main", "idle": true}, 200)
+	if json.Unmarshal(b, &r) != nil || r.Open || r.Wanted || r.Match != "" {
+		t.Fatalf("main servers must get no work: %s", b)
+	}
+}
+
+func TestUnrankedClosed(t *testing.T) {
 	f := rankedSetup(t, 1)
+	c := f.s.rules.Channels["dev"]
+	c.Unranked = false
+	f.s.rules.Channels["dev"] = c
 	if f.me(0).Unranked.Open || f.ask(true).Open {
-		t.Fatal("unranked must ship closed")
+		t.Fatal("unranked must be closed")
 	}
 	f.call(0, "POST", "queue", map[string]string{"mode": "unranked"}, 403)
 	f.call(0, "POST", "queue", map[string]string{"mode": "other"}, 400)
