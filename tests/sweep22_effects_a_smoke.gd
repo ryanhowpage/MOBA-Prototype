@@ -38,6 +38,7 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	AbilityFx.force = true
+	_trail()
 	await _shields()
 	await _casts()
 	print("sweep22_effects_a_smoke: %d failure(s)" % failures)
@@ -105,3 +106,14 @@ func _shields() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(not is_instance_valid(hull), "V19 plates stop when the shield breaks")
+
+
+func _trail() -> void:
+	var c := champ("cinder")
+	var t := TrailZone.lay(c, Vector3.ZERO, Vector3.RIGHT * 5.0, 3.0, 1.6, 0.0, 19.0, "burn", "passive:cinder")
+	t.visual_only = true
+	t._process(2.75)
+	var rail = t._edges.get_child(0)
+	check(t.covers(Vector3.RIGHT * 0.2) and rail.global_basis.z.length() * rail.mesh.size.z >= 5.0
+		and is_equal_approx(absf(rail.global_position.z), 0.8), "V25 rails cover the final damaging tick")
+	t.queue_free()

@@ -39,6 +39,7 @@ var _accent := Color.WHITE
 ## A Voyager's own effects draw this trail (FxKit.trail) and animate it.
 var _own := false
 var _edges: Node3D
+var _edge_mat: StandardMaterial3D
 
 
 ## Makes a trail for `caster` from `from` to `to` and adds it to the world.
@@ -174,7 +175,8 @@ func _animate() -> void:
 		return
 	var fade := clampf(minf(_time / 0.15, (duration - _time) / 0.5), 0.0, 1.0)
 	if _own:
-		_edges.scale = Vector3.ONE * maxf(fade, 0.01)
+		# The entire trail can still deal damage on the last tick.
+		_edge_mat.albedo_color.a = lerpf(0.5, 1.0, fade)
 		return
 	_root.scale = Vector3(1.0, 1.0, 1.0) * maxf(fade, 0.01)
 	if _mat != null:
@@ -239,10 +241,12 @@ func _build_edges(tc: Color, length: float) -> void:
 	_root.add_child(_edges)
 	var em := BoxMesh.new()
 	em.size = Vector3(0.06, 0.05, length + width * 0.5)
-	var edge_mat := DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
+	_edge_mat = DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
+	if _own:
+		_edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for s in [-1.0, 1.0]:
 		var edge := MeshInstance3D.new()
 		edge.mesh = em
-		edge.material_override = edge_mat
-		edge.position = Vector3(s * width * 0.45, 0.04, 0)
+		edge.material_override = _edge_mat
+		edge.position = Vector3(s * width * (0.5 if _own else 0.45), 0.04, 0)
 		_edges.add_child(edge)
