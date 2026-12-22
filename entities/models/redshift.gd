@@ -221,6 +221,7 @@ func _follow_through() -> void:
 		var wave := sin(PI * ease01((t - delay) / (0.98 - delay)))
 		var link: Node3D = _scarf_links[i]
 		link.rotation.x = -0.11 * (1.0 - move_blend) + sin(time * 7.0 - i * 0.8) * (0.04 + move_blend * 0.1) + 0.12 * wave
+		link.rotation.z = 0.0
 		link.rotation.y = 0.07 * sin(time * 4.0 - i * 0.74) - 0.2 * whip + 0.09 * step_lag
 
 
