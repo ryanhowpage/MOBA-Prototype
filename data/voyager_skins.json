@@ -81,6 +81,10 @@
 		"rivet_first_light": {"voyager": "rivet", "name": "First Light", "line": "He bolted the last beam before the sun got there.", "tier": 0, "swap": {"4A4C4C": "EFEAF2", "6B452B": "2B2A66", "F2C230": "E6AE44", "1B1A19": "1C1A40", "A7A9A4": "F6F2F8"}, "features": {}},
 		"cordon_first_light": {"voyager": "cordon", "name": "First Light", "line": "First on watch at sunup, holding the door for everyone behind.", "tier": 0, "swap": {"35506A": "EFEAF2", "DBE6E6": "2B2A66", "3FBCAC": "E0A53C", "D19D46": "F2C766"}, "features": {}},
 		"vesper_first_light": {"voyager": "vesper", "name": "First Light", "line": "She watched all night so she wouldn't miss it.", "tier": 0, "swap": {"616552": "EFEAF2", "DDD6C4": "2B2A66", "4A3326": "232150", "B8487C": "E0A53C", "17191A": "1A1638", "C9A24E": "F0C566"}, "features": {}},
-		"corona_first_light": {"voyager": "corona", "name": "First Light", "line": "She wore the dark until the sun was up.", "tier": 0, "swap": {"F2B651": "35347A", "39261D": "E0A53C", "2D2436": "EFEAF2", "754414": "F2C766"}, "features": {}}
+		"corona_first_light": {"voyager": "corona", "name": "First Light", "line": "She wore the dark until the sun was up.", "tier": 0, "swap": {"F2B651": "35347A", "39261D": "E0A53C", "2D2436": "EFEAF2", "754414": "F2C766"}, "features": {}},
+		"glass_first_light": {"voyager": "glass", "name": "First Light", "line": "Every pane was cut to catch one particular morning.", "tier": 0, "swap": {"4A4858": "EFEAF2", "CEB9F7": "F2C766", "7ED8C6": "3A3A82", "B7A889": "E6AE44", "85509F": "E6AE44", "2B2540": "1C1A40"}, "features": {}},
+		"rime_first_light": {"voyager": "rime", "name": "First Light", "line": "The sun came up. The ice stayed anyway.", "tier": 0, "swap": {"83CDE0": "3A3A82", "445566": "1C1A40", "F0F0F0": "EFEAF2", "3F8DBC": "B9B2D8", "EF8B28": "E6AE44"}, "features": {}},
+		"lumen_first_light": {"voyager": "lumen", "name": "First Light", "line": "On shift before the sun was.", "tier": 0, "swap": {"3F6359": "2F2E78", "EFEFEF": "EFEAF2", "D49F47": "E6AE44", "2A2C2E": "C98F2E"}, "features": {}},
+		"regolith_first_light": {"voyager": "regolith", "name": "First Light", "line": "Dug all night and hit daylight.", "tier": 0, "swap": {"8A5A3C": "35347A", "433832": "EFEAF2", "DADAC8": "E6AE44"}, "features": {}}
 	}
 }
