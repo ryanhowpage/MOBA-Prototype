@@ -53,6 +53,12 @@ var _fist_r: Node3D
 var _fist_l: Node3D
 var _tails: Node3D
 var _chits: Node3D
+## Seconds Twin Overclock still runs: every attack fires both guns.
+var _twin := 0.0
+## Where the idle's cycle is, and true once a shot or a cast has cut its spin
+## short: it waits for the next cycle instead of picking up halfway round.
+var _cycle := 0.0
+var _spin_cut := false
 
 
 func _build() -> void:
@@ -184,6 +190,12 @@ func _show_ammo() -> void:
 	_set_digit(3, _ammo_l % 10)
 
 
+## True when the next attack fires both guns, as far as this client knows.
+func next_both() -> bool:
+	var unit := get_parent()
+	return _twin > 0.0 or unit is Champion and StrafeKit.next_gun(unit) == "both"
+
+
 func on_attack() -> void:
 	super.on_attack()
 	# The champion names the gun of this attack ("R", "L" or "both") just
@@ -219,10 +231,14 @@ func on_cast(kind: String) -> void:
 			_hot = 3.0
 		"R":
 			_over = 3.0
+			var unit := get_parent()
+			if unit is Champion and unit.abilities.has("R"):
+				_twin = unit.abilities.R.duration
 
 
 func on_death() -> void:
 	super.on_death()
+	_twin = 0.0
 	# The counters blink 00 instead of fading with the rest of the glow.
 	_death_glow.erase(_digit_mat_r)
 	_death_glow.erase(_digit_mat_l)
@@ -239,6 +255,7 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	_hot = maxf(_hot - delta, 0.0)
 	_over = maxf(_over - delta, 0.0)
+	_twin = maxf(_twin - delta, 0.0)
 	# Guns sit in the hands every frame (the death slides them away).
 	for gun in [_gun_r, _gun_l]:
 		gun.position = Vector3(0, -0.02, 0)
@@ -263,6 +280,13 @@ func _pose(delta: float) -> void:
 	if cycle > 2.0 and cycle < 3.0:
 		head.rotation.x += 0.3 * spin_w * sin(PI * (cycle - 2.0))
 		head.rotation.y -= 0.25 * spin_w * sin(PI * (cycle - 2.0))
+	if winding_up or attack_kick > 0.0 or cast_pulse > 0.0:
+		_spin_cut = true
+	elif cycle < _cycle:
+		_spin_cut = false
+	_cycle = cycle
+	if _spin_cut:
+		_spin = 0.0
 	# Attack: the next gun comes up to aim during the wind-up; on release
 	# that arm snaps up with the recoil and the shoulders twist into it.
 	var aim_arm: Node3D = arm_r if _next_right else arm_l
