@@ -218,6 +218,11 @@ static func clock(seconds: float) -> String:
 
 # ---------------------------------------------------------------- drawing
 
+func _scoreboard_hint() -> String:
+	var action := "spectate_scoreboard" if my_team < 0 else "scoreboard"
+	return "Hold %s: items and spells   " % Keybinds.label(action)
+
+
 func _draw() -> void:
 	_row_rects.clear()
 	var box := DarkRelay.window_style()
@@ -258,7 +263,7 @@ func _draw() -> void:
 		for r in team_rows:
 			_draw_row(font, r, y, col)
 			y += ROW_H
-	var hint := "Hold Tab: items and spells   "
+	var hint := _scoreboard_hint()
 	if online:
 		hint += ("Next draft in %d s   " % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon   ") + "Esc: leave"
 		draw_string(font, Vector2(0, size.y - 14), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, COL_DIM)

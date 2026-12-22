@@ -460,6 +460,7 @@ static func load_saved(path := "") -> bool:
 		return false
 	if not cfg.has_section("bindings"):
 		return true
+	var saved := {}
 	for action in cfg.get_section_keys("bindings"):
 		if _row(action).is_empty() or not InputMap.has_action(action):
 			continue
@@ -472,6 +473,20 @@ static func load_saved(path := "") -> bool:
 			if ev != null and evs.size() < SLOTS:
 				evs.append(ev)
 		_apply(action, evs)
+		saved[action] = evs
+	# New defaults must yield to older custom binds in the same input scope.
+	for row in ACTIONS:
+		var action: String = row[0]
+		if saved.has(action) or not InputMap.has_action(action) or is_customized(action):
+			continue
+		var keep := bindings(action).duplicate()
+		for other in saved:
+			if scope_of(other) != row[3]:
+				continue
+			for ev in saved[other]:
+				keep = keep.filter(func(b): return not same(b, ev))
+		if keep.size() != bindings(action).size():
+			_apply(action, keep)
 	return true
 
 

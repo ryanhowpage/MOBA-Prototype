@@ -11,6 +11,9 @@ extends ChampionModel
 ## Driver). On death the driver slips from his hand.
 
 var _driver: Node3D
+## The apron skirt hangs from this: turn it to swing it. The legs push it on
+## their own.
+var _apron: Node3D
 var _piston_mat: StandardMaterial3D
 
 
@@ -43,6 +46,7 @@ func _build() -> void:
 	# Work apron.
 	part(box(0.46, 0.8, 0.03), mat_trim, Vector3(0, 0.0, 0.2), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.63, 0.05, 0.37), mat_team, Vector3(0, 0.48, 0), Vector3.ZERO, Vector3.ONE, torso)
+	_apron = pivot(Vector3(0, 0.15, 0.2), hips)
 	# The rivet driver.
 	_driver = pivot(Vector3(0, -0.08, 0), hand_r)
 	part(cyl(0.04, 0.04, 0.9, 8), mat_trim, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, _driver)

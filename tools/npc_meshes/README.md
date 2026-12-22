@@ -14,6 +14,9 @@ Ids and how each model is built: `catalog.gd` (`IDS`). Runtime hooks:
 NpcModels (minions, jungle, objectives, ruins), StructureModels (tower,
 lane gate, core, fountain turret), JammerModel.
 
+**Who does it:** Claude threads (Opus 5.6) build the models. Astra animates them
+(for minions, in `visuals/creep_anim.gd`) without touching parts, pivots or rest transforms.
+
 ## Tools
 
 - Godot 4.7 (headless; xvfb-run plus a Vulkan driver such as lavapipe for renders).
