@@ -10,9 +10,13 @@ extends Node
 ## the Overclock aura has its status bit. Prints PASS/FAIL lines; exits 1 on
 ## any failure.
 
-const IDS := ["sentinel", "raider", "scrap_scout"]
+const IDS := ["sentinel", "raider", "scrap_scout", "minor_a", "minor_b", "minor_c", "major"]
 const EVENTS := ["attack", "hit", "aggro", "death", "spawn"]
-const EXTRA := ["sentinel_pulse", "raider_frenzy", "scrap_scout_scatter", "overclock_granted"]
+const EXTRA := ["prism_koi_hit", "prism_koi_scatter", "prism_koi_death", "prism_koi_spawn",
+	"relay_beast_attack", "relay_beast_hit", "relay_beast_death", "relay_beast_slam_wind", "relay_beast_slam", "relay_beast_gust_wind",
+	"relay_beast_gust", "relay_beast_dive_sink_wind", "relay_beast_dive_wind", "relay_beast_dive", "relay_beast_enrage",
+	"salvage_hauler_hit", "salvage_hauler_death", "salvage_hauler_slam_wind", "salvage_hauler_slam", "salvage_drone_attack", "salvage_drone_hit",
+	"sentinel_pulse", "raider_frenzy", "scrap_scout_scatter", "overclock_granted"]
 
 var _failures := 0
 var _heard: Array = []
@@ -92,7 +96,8 @@ func _run() -> void:
 		for ev in ["spawn", "aggro", "attack", "hit"]:
 			var want := "monsters/%s_%s" % [id, ev]
 			_check(want in _heard, "%s: %s plays its own sound" % [id, ev])
-		_check(drew >= 4, "%s: spawn, aggro, attack and hit draw effects (%d nodes)" % [id, drew])
+		# Only the Relay Prime camps draw something for each of the four.
+		_check(drew >= (4 if id in ["sentinel", "raider", "scrap_scout"] else 2), "%s: spawn, aggro, attack and hit draw effects (%d nodes)" % [id, drew])
 		_heard.clear()
 		m.take_damage(1.0e6, me, Unit.DMG_TRUE)
 		await _frames(2)
@@ -118,15 +123,16 @@ func _run() -> void:
 	await _frames(2)
 	_check("monsters/scrap_scout_scatter" in _heard, "a Scrap scout's scatter sounds")
 
-	print("\n== Old camps")
+	print("\n== Creatures without sounds")
 	var old := _monster(world, "minor_a", spot)
+	old.set_model("no_such_creature", false)
 	await _frames(2)
 	_heard.clear()
 	Game.emit_fx("attack", old, null, {"target": me, "ranged": false, "empowered": false, "crit": false})
 	Game.emit_fx("monster_aggro", old, old.global_position, {})
 	await _frames(2)
 	_check("attack_melee" in _heard and not _heard.any(func(x): return String(x).begins_with("monsters/")),
-		"an old camp keeps the generic attack sound and no new ones (%s)" % [_heard])
+		"a creature without its own sounds uses the generic attack and stays quiet otherwise (%s)" % [_heard])
 
 	print("\n== Online hits")
 	var watcher := CampFx.new()
@@ -140,6 +146,60 @@ func _run() -> void:
 	await _frames(2)
 	_check("monsters/raider_hit" in _heard and world.get_child_count() > n2, "a monster puppet losing health shows and sounds a hit")
 	watcher.queue_free()
+
+	print("\n== Moves of the Leviathan and the Hauler")
+	await get_tree().create_timer(2.0).timeout
+	for mv in ["slam", "gust", "dive_sink", "dive", "enrage"]:
+		await get_tree().create_timer(1.0).timeout
+		_heard.clear()
+		Game.emit_fx("npc_move", s, spot, {"mv": mv, "dur": 0.1})
+		var warn: String = "monsters/relay_beast_" + mv + ("" if mv == "enrage" else "_wind")
+		_check(warn in _heard, "the Leviathan's %s warns with its own sound %s" % [mv, _heard])
+		if mv in ["slam", "gust", "dive"]:
+			Game.emit_fx("npc_impact", s, spot, {"mv": mv})
+			_check("monsters/relay_beast_" + mv in _heard, "the Leviathan's %s lands with its own sound" % mv)
+	await get_tree().create_timer(2.0).timeout
+	_heard.clear()
+	Game.emit_fx("npc_move", s, spot, {"mv": "hauler_slam", "dur": 0.1})
+	Game.emit_fx("npc_impact", s, spot, {"mv": "hauler_slam"})
+	_check("monsters/salvage_hauler_slam_wind" in _heard and "monsters/salvage_hauler_slam" in _heard, "the Hauler's slam sounds twice: its warning and the blow")
+	_heard.clear()
+	Audio.play_net_event({"e": "monster_died", "unit": null, "mid": "major", "x": spot.x, "z": spot.z})
+	Audio.play_net_event({"e": "creep_died", "unit": null, "mk": "walker", "x": spot.x, "z": spot.z})
+	_check("monsters/major_death" in _heard and "minions/walker_death" in _heard, "deaths online sound like offline %s" % [_heard])
+
+	print("\n== Hums and structures")
+	var core = null
+	var gate = null
+	for u in Game.units:
+		if u is CoreStructure and u.team == me.team:
+			core = u
+		elif u is LaneGate and u.team == me.team:
+			gate = u
+	_check(WorldHums.sound_of(core) != "" and WorldHums.sound_of(gate) != "" and WorldHums.sound_of(me) == "", "the Core and lane gates hum, Voyagers are left to BodySounds")
+	var puppet := Monster.new()
+	puppet.configure(load("res://data/map/minor_camp.tres"), true)
+	puppet.set_model("salvage_hauler", true)
+	_check(WorldHums.sound_of(puppet) == "bodies/npc_salvage_hauler_loop", "the neutral Hauler hums online too, where it is a plain Monster")
+	puppet.free()
+	var hums: WorldHums = Audio.hums
+	Audio._listener.global_position = core.global_position
+	hums._scan()
+	var i := hums._hum_of.find(core)
+	_check(i >= 0 and hums._hums[i].playing, "the Core hums when it is on screen")
+	core.targetable = true
+	_heard.clear()
+	core._update_shield(0.05)
+	core._update_shield(0.05)
+	_check(_heard.count("structures/core_open") == 1, "the Core's shield is heard failing, once")
+	if i >= 0:
+		for n in 40:
+			hums._hum_of[i] = null
+			hums._follow(i, 0.05)
+		_check(not hums._hums[i].playing, "a hum fades out and stops when its unit is gone")
+	_heard.clear()
+	Game.unit_died.emit(gate, me)
+	_check("structures/gate_destroyed" in _heard, "a lane gate falls with its own sound")
 
 
 func _loads(name: String) -> bool:
