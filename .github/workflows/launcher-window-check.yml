@@ -1,0 +1,59 @@
+name: Launcher window check (temporary)
+on:
+  push:
+    branches: [claude/launcher-window-check]
+    paths: [".github/workflows/launcher-window-check.yml"]
+permissions:
+  contents: write
+jobs:
+  shot:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: launcher/go.mod, cache-dependency-path: launcher/go.sum}
+      - name: Build
+        shell: bash
+        working-directory: launcher
+        run: go test . && go build -ldflags "-H windowsgui" -o ../check/live/RelayLauncher.exe . && mkdir -p ../check/news ../check/game && cp ../check/live/RelayLauncher.exe ../check/news/ && echo game > ../check/game/Game.exe
+      - name: Test bucket with a news page
+        shell: bash
+        env: {RELAY_BETA_CODE: windowcheck}
+        run: |
+          export RELAY_S3_BUCKET=relay-updates RELAY_S3_ENDPOINT="file:///$(cygpath -m "$PWD")/check/bucket"
+          python tools/launcher_publish.py --env-file none.env build --channel main --live-approved --dir check/game --exe Game.exe --notes data/patch_notes.json
+          python tools/launcher_publish.py --env-file none.env build --channel beta --dir check/game --exe Game.exe --notes data/patch_notes_beta.json
+          echo "base_url=http://127.0.0.1:8099/relay-updates/" > check/news/launcher.cfg
+      - name: Look
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out R r);[DllImport("user32.dll")]public static extern bool GetClientRect(IntPtr h,out R r);[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);public struct R{public int L,T,Rt,B;}}'
+          $srv = Start-Process python -ArgumentList '-m','http.server','8099','--directory','check/bucket' -PassThru
+          New-Item -ItemType Directory shots | Out-Null
+          foreach ($size in @(@(1920,1080),@(1366,768))) {
+            Set-DisplayResolution -Width $size[0] -Height $size[1] -Force -ErrorAction Continue
+            Start-Sleep 3
+            foreach ($k in 'live','news') {
+              $p = Start-Process "check/$k/RelayLauncher.exe" -ArgumentList '-preview' -WorkingDirectory "check/$k" -PassThru
+              Start-Sleep 14
+              $p.Refresh(); $h = $p.MainWindowHandle; $r = New-Object W+R; $c = New-Object W+R
+              [W]::SetForegroundWindow($h) | Out-Null
+              [W]::GetWindowRect($h,[ref]$r) | Out-Null; [W]::GetClientRect($h,[ref]$c) | Out-Null
+              $s = [System.Windows.Forms.Screen]::PrimaryScreen
+              "$k $($size -join 'x') screen=$($s.Bounds) work=$($s.WorkingArea) win=$($r.L),$($r.T),$($r.Rt),$($r.B) client=$($c.Rt)x$($c.B) title=$($p.MainWindowTitle)" | Tee-Object -Append shots/log.txt
+              $b = New-Object System.Drawing.Bitmap $s.Bounds.Width,$s.Bounds.Height
+              [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size)
+              $b.Save("$PWD/shots/$k-$($size[0]).png")
+              Stop-Process -Id $p.Id
+              Start-Sleep 2
+            }
+          }
+          Stop-Process -Id $srv.Id
+      - name: Save the pictures on this branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add -f shots && git commit -qm "Window check pictures [skip ci]" && git push -q origin HEAD:claude/launcher-window-check
