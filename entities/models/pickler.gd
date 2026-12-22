@@ -12,10 +12,12 @@ var _ring: Node3D
 var _core_mat: StandardMaterial3D
 var _core: MeshInstance3D
 var _eye_mat: StandardMaterial3D
-var _tail: Node3D
-var _scarf: Node3D
-var _ear_l: Node3D
-var _ear_r: Node3D
+var _dish: Node3D
+var _wing_l: Node3D
+var _wing_r: Node3D
+var _whip_l: Node3D
+var _whip_r: Node3D
+var _flag: Node3D
 
 
 func _build() -> void:
@@ -52,12 +54,14 @@ func _build() -> void:
 			part(cyl(0.045, 0.04, 0.22, 8), mat_hull, Vector3(0, -0.36, 0.03), Vector3(12, 0, 0), Vector3.ONE, leg)
 			part(box(0.1, 0.05, 0.14), mat_team, Vector3(0, -0.47, 0.05), Vector3.ZERO, Vector3.ONE, leg)
 			_legs.append(leg)
-	# What swings, for the sculpted body: the tail boom, the bandana on the
-	# shoulders and the two ear flaps.
-	_tail = pivot(Vector3(0, 0.12, -0.44), _body)
-	_scarf = pivot(Vector3(0, 0.185, 0.3), _body)
-	_ear_l = pivot(Vector3(0.1, 0.12, 0.07), head)
-	_ear_r = pivot(Vector3(-0.1, 0.12, 0.07), head)
+	# What moves, for the sculpted body: the dish on its mast, the two solar
+	# wings at their hinges, the whip antennas and the pennant tied to one.
+	_dish = pivot(Vector3(0, 0.13, -0.19), _body)
+	_wing_l = pivot(Vector3(0.24, 0.075, 0), _body)
+	_wing_r = pivot(Vector3(-0.24, 0.075, 0), _body)
+	_whip_l = pivot(Vector3(0.16, 0.1, -0.29), _body)
+	_whip_r = pivot(Vector3(-0.16, 0.1, -0.29), _body)
+	_flag = pivot(Vector3(-0.075, 0.235, -0.12), _whip_r)
 
 
 func _pose(delta: float) -> void:
