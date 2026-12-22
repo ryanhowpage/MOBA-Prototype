@@ -355,7 +355,7 @@ def ladle(b, hand, side):
     h = b.bone(hand)
     add = lambda bm, role, local=None, **kw: b.add(bm, role, h, at=hand, local=local, **kw)
     # The rod runs across her; the fist closes over it from behind.
-    add(k.fist(side, .026), STRAP, rot(y=-90 * side) @ vm.scl(1.45, 1.45, 1.35) @ tr(0, 0, 0))
+    add(k.fist(-side, .026), STRAP, rot(y=-90 * side) @ vm.scl(1.45, 1.45, 1.35) @ tr(0, 0, 0))
     bail = [(-.172, -.150, 0), (-.176, -.090, 0), (-.150, -.028, 0), (-.095, 0, 0), (.095, 0, 0), (.150, -.028, 0), (.176, -.090, 0), (.172, -.150, 0)]
     add(vm.tube(bail, .015, 7), IRON)
     top, r = -.120, .158

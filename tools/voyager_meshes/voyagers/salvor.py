@@ -342,7 +342,7 @@ def grip(b):
     """The pay-out grip in the right hand, and the lime line that feeds it."""
     arm_r, hand, torso = b.bone("arm_r"), b.bone("hand_r"), b.bone("torso")
     add = lambda bm, role, w=hand, local=None, **kw: b.add(bm, role, w, at="hand_r", local=local, **kw)
-    add(k.fist(-1, .030), DARK, local=vm.scl(1.42, 1.42, 1.42) @ tr(.003, 0, 0))
+    add(k.fist(1, .030), DARK, local=vm.scl(1.42, 1.42, 1.42) @ tr(.003, 0, 0))
     ahead = rot(x=90)  # +Y becomes +Z
     add(vm.tube([(0, 0, 0), (0, .230, 0)], .034, 10), STEEL, local=tr(0, 0, -.110) @ ahead)
     add(vm.lathe([(.040, .0), (.046, .010), (.046, .030), (.036, .040), (.040, .052), (.058, .066), (.052, .070), (.030, .056)], 12), BRASS, local=tr(0, 0, .088) @ ahead)
