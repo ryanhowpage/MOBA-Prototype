@@ -238,7 +238,10 @@ func _ready() -> void:
 	var close := _button("X")
 	close.custom_minimum_size = Vector2(32, 0)
 	close.theme_type_variation = DarkRelay.ICON_BUTTON
-	close.tooltip_text = "Close (P or Esc)"
+	close.tooltip_text = _close_hint()
+	visibility_changed.connect(func() -> void:
+		if visible:
+			close.tooltip_text = _close_hint())
 	close.pressed.connect(hide)
 	header.add_child(close)
 
@@ -1297,6 +1300,11 @@ func _on_inventory_changed(_c) -> void:
 		selected_slot = _owned_slot(selected)
 	if visible:
 		_show_details()
+
+
+func _close_hint() -> String:
+	var keys := Keybinds.labels("toggle_shop")
+	return "Close (Esc)" if keys == "unbound" else "Close (%s or Esc)" % keys
 
 
 func _on_visibility_changed() -> void:
