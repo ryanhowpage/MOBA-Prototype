@@ -23,6 +23,10 @@ const HEAD_H := 28.0
 const TEAM_H := 30.0
 const ROW_H := 34.0
 const FOOT_H := 56.0
+## The account XP strip under the table (signed-in players, online).
+const XP_H := 52.0
+## Seconds the XP bar takes to fill.
+const XP_FILL := 1.4
 ## Where the MVP's half of the hero banner starts.
 const MVP_X := 520.0
 const COL_GOLD := DarkRelay.GOLD
@@ -73,6 +77,11 @@ var match_seconds := 0.0
 var online := false
 ## Online: seconds until the server goes back to the lobby (counts down).
 var next_draft_in := -1.0
+
+## "" (no strip), "wait", "none" or "done": the XP this match paid.
+var _xp_phase := ""
+var _xp := {}
+var _xp_time := 0.0
 
 var _best := {}
 var _row_rects := []  ## [Rect2, row] for hover tooltips
@@ -155,7 +164,18 @@ func fit_screen() -> void:
 
 func height() -> float:
 	var teams := _team_ids()
-	return HERO_H + HEAD_H + teams.size() * TEAM_H + rows.size() * ROW_H + FOOT_H
+	return HERO_H + HEAD_H + teams.size() * TEAM_H + rows.size() * ROW_H + FOOT_H + (XP_H if _xp_phase != "" else 0.0)
+
+
+## Shows the account XP this match paid, once the account service has it.
+func follow_account() -> void:
+	_xp_phase = "wait"
+	var last := await AccountProgress.after_match(self)
+	if not is_inside_tree():
+		return
+	_xp = last
+	_xp_phase = "none" if last.is_empty() else "done"
+	_xp_time = 0.0
 
 
 ## A delayed viewer leaving can shorten the wait after the screen opens.
@@ -172,6 +192,8 @@ func _sync_results(info: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if next_draft_in > 0.0:
 		next_draft_in = maxf(0.0, next_draft_in - delta)
+	if _xp_phase == "done":
+		_xp_time += delta
 	if visible:
 		fit_screen()
 		queue_redraw()
@@ -293,12 +315,56 @@ func _draw() -> void:
 			y += ROW_H
 		# The team's color is an edge down its rows, never a fill.
 		draw_rect(Rect2(8, top + 4, 3, y - top - 6), team_color(t))
+	if _xp_phase != "":
+		_draw_xp(font, h - FOOT_H - XP_H)
 	var hint := _scoreboard_hint().strip_edges()
 	if online:
 		hint += "      " + ("Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(WIDTH - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), hint, 14, COL_DIM)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Your account level, its bar filling up, and what the match paid.
+func _draw_xp(font: Font, y: float) -> void:
+	draw_line(Vector2(12, y), Vector2(WIDTH - 12, y), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
+	var bold := DarkRelay.ui_font(700)
+	var base := y + XP_H * 0.5 + 5.0
+	if _xp_phase != "done":
+		_text(font, Vector2(20, base), "Adding up your account XP…" if _xp_phase == "wait" else "No account XP from this match.", 14, COL_DIM)
+		return
+	var state := AccountProgress.current()
+	var x := 20.0
+	var badge: String = state.get("badge", {}).get("id", "")
+	if BadgeIcon.known(badge):
+		BadgeIcon.draw_on(self, badge, Rect2(x, y + 7, 38, 38))
+		x += 46.0
+	var level := int(_xp.get("level", 1))
+	var up := level > int(_xp.get("level_before", level))
+	var fill := XpBar.ratio_of(state)
+	var start := 0.0 if up else maxf(0.0, fill - float(_xp.get("xp", 0)) / maxf(1.0, float(state.get("need", 1))))
+	var t := ease(clampf(_xp_time / XP_FILL, 0.0, 1.0), 0.4)
+	var label := "Level %d" % level
+	_text(bold, Vector2(x, base), label, 18, DarkRelay.SIGNAL)
+	x += _text_w(bold, label, 18) + 14.0
+	XpBar.draw_on(self, Rect2(x, y + XP_H * 0.5 - 5, 260, 10), lerpf(start, fill, t))
+	x += 274.0
+	var need := "%d / %d" % [state.get("into", 0), state.get("need", 0)]
+	_text(font, Vector2(x, base), need, 13, COL_DIM)
+	x += _text_w(font, need, 13) + 22.0
+	var gain := "+%d XP" % _xp.get("xp", 0)
+	_text(bold, Vector2(x, base), gain, 18, DarkRelay.UI_LINE)
+	x += _text_w(bold, gain, 18) + 14.0
+	_text(font, Vector2(x, base), ProfileScreen.parts_text(_xp), 13, COL_DIM)
+	var won := PackedStringArray()
+	if up:
+		won.append("Level up!")
+	if _xp.get("keys", 0) > 0:
+		won.append("+" + ProfileChip.keys_text(int(_xp.keys)))
+	if _xp.get("credits", 0) > 0:
+		won.append("+%d Credits" % _xp.credits)
+	var pulse := 0.75 + 0.25 * absf(cos(_xp_time * 2.0)) if _xp_time < 6.0 else 1.0
+	_text(bold, Vector2(20, base), "   ".join(won), 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
 
 
 ## The banner on top: the result and the teams' kills on the left, the MVP
@@ -485,11 +551,16 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 	_draw_portrait(r, Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
-	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0)
+	var card: Array = r.get("card", [])
+	var account: String = card[0] if card.size() == 3 and BadgeIcon.known(card[0]) else ""
+	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0) - (24.0 if account != "" else 0.0)
 	var name_font := DarkRelay.ui_font(600)
 	_text(name_font, Vector2(c0[1] + 38, base), name_text, 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, room)
+	var nw := minf(_text_w(name_font, name_text, 15), room)
+	if account != "":
+		BadgeIcon.draw_on(self, account, Rect2(c0[1] + 42 + nw, y + 7, 20, 20))
+		nw += 24.0
 	if badge != "":
-		var nw := minf(_text_w(name_font, name_text, 15), room)
 		_text(DarkRelay.ui_font(700), Vector2(c0[1] + 45 + nw, base), badge, DarkRelay.FS_MICRO, COL_GOLD if badge == "MVP" else COL_ACE)
 	_cell(font, 1, base, str(r.level), "level", r)
 	_cell(font, 2, base, "%d / %d / %d" % [r.kills, r.deaths, r.assists], "", r)
@@ -552,6 +623,10 @@ func _get_tooltip(at: Vector2) -> String:
 func breakdown(r: Dictionary) -> String:
 	var lines := []
 	lines.append("%s (%s)" % [r.name, r.get("class", "")])
+	var card: Array = r.get("card", [])
+	if card.size() == 3:
+		var title := BadgeIcon.title(card[0], card[1])
+		lines.append("Account level %d%s" % [card[2], "   " + title if title != "" else ""])
 	lines.append("Damage to Voyagers: %s  (%s kinetic, %s energy, %s true)" % [
 		fmt(column_value(r, "damage")), fmt(r.damage_to_champions[0]), fmt(r.damage_to_champions[1]), fmt(r.damage_to_champions[2])])
 	lines.append("Total damage: %s   To structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])

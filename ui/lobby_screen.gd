@@ -861,6 +861,7 @@ func _open_with_key() -> void:
 func _draw_key_button(shown: bool) -> void:
 	var locked := shown and _needs_key(_selected)
 	_key_btn.visible = locked
+	_lock_btn.visible = _lock_btn.visible and not locked
 	if not locked:
 		_key_asked = ""
 		return
