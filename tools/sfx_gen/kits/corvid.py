@@ -70,6 +70,6 @@ def reset(r):
 
 @sound("champions/corvid_fall", "land")
 def fall(r):
-    # Wings fail one by one as she goes over backward; down at 0.85 s, drones raining after.
-    rain = mix(*[at(strike(r, "plate", r.uniform(900, 2200), 0.15, 0.8, 0.2), 0.9 + 0.06 * i + r.uniform(0, 0.04)) * (0.6 - 0.05 * i) for i in range(8)])
-    return room(r, mix(flutter(r, 0.85, 200, 10, [(0, 1), (0.85, 0.1)]) * slow(r, 0.85, 16, 0.1, 1.0) * 1.2, caw(r, 0.4, 520) * 0.6, at(mix(thump(0.35, 125, 48, 0.09) * 1.1, strike(r, "plate", 420, 0.3, 0.8, 0.3), cloth(r, 0.25)), 0.85), rain), "deck")
+    # Wings fail one by one as she goes over backward; down at 0.98 s, drones raining after.
+    rain = mix(*[at(strike(r, "plate", r.uniform(900, 2200), 0.15, 0.8, 0.2), 1.03 + 0.06 * i + r.uniform(0, 0.04)) * (0.6 - 0.05 * i) for i in range(8)])
+    return room(r, mix(flutter(r, 0.98, 200, 10, [(0, 1), (0.98, 0.1)]) * slow(r, 0.98, 16, 0.1, 1.0) * 1.2, caw(r, 0.4, 520) * 0.6, at(mix(thump(0.35, 125, 48, 0.09) * 1.1, strike(r, "plate", 420, 0.3, 0.8, 0.3), cloth(r, 0.25)), 0.97), rain), "deck")

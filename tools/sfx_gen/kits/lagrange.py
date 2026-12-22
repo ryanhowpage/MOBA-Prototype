@@ -83,6 +83,6 @@ def transfer_land(r):
 
 @sound("champions/lagrange_fall", "land")
 def fall(r):
-    # She sinks where she stands, the gyro winding down to a clatter; flat at 0.75 s.
-    ring = mix(*[at(strike(r, "steel", 415 * r.uniform(0.98, 1.02), 0.4, 0.7, 0.4), 0.8 + 0.5 * (1 - 0.8 ** i)) * 0.78 ** i for i in range(9)]) * 0.7
-    return room(r, mix(gyro(r, 0.9, 80, 12, [(0, 1), (0.9, 0)]) * 1.1, gas(r, 0.7, 1200, 0.7, [(0, 0.8), (0.7, 0)]) * 0.4, at(dock(r, 1.35, 0.9) * 1.2, 0.72), ring, at(buoy(r, 294, 1.0), 0.95) * 0.35), "deck")
+    # She sinks where she stands, the gyro winding down to a clatter; flat at 1.02 s.
+    ring = mix(*[at(strike(r, "steel", 415 * r.uniform(0.98, 1.02), 0.4, 0.7, 0.4), 1.1 + 0.5 * (1 - 0.8 ** i)) * 0.78 ** i for i in range(9)]) * 0.7
+    return room(r, mix(gyro(r, 1.15, 80, 12, [(0, 1), (1.15, 0)]) * 1.1, gas(r, 1.0, 1200, 0.7, [(0, 0.8), (1.0, 0)]) * 0.4, at(dock(r, 1.35, 0.9) * 1.2, 1.02), ring, at(buoy(r, 294, 1.0), 1.25) * 0.35), "deck")

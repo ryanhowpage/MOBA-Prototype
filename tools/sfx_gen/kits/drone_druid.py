@@ -114,7 +114,7 @@ def tending(r):
 
 @sound("champions/drone_druid_fall", "land")
 def fall(r):
-    # He kneels at 0.5 s and folds at 1.1 s; the staff clatters and the bees go up and away.
+    # He kneels at 0.6 s and folds at 1.27 s; the staff clatters and the bees go up and away.
     away = swarm(r, 1.7, line(1.7, (0, 165), (0.6, 180), (1.7, 330)), 10, [(0, 0.3), (0.5, 1), (1.0, 0.8), (1.7, 0)], 0.2, 2600)
-    clatter = mix(*[at(strike(r, "wood", 260 + 40 * i, 0.2, 0.9, 1.0), 1.02 + 0.5 * (1 - 0.7 ** i)) * 0.75 ** i for i in range(6)])
-    return room(r, mix(away * 1.1, at(mix(thump(0.25, 125, 56, 0.07), cloth(r, 0.3, 1.2)), 0.5) * 0.8, at(mix(thump(0.4, 115, 45, 0.1) * 1.1, cloth(r, 0.35, 1.5), comb(r, 0.3) * 0.5), 1.1), clatter * 0.8), "deck")
+    clatter = mix(*[at(strike(r, "wood", 260 + 40 * i, 0.2, 0.9, 1.0), 1.18 + 0.5 * (1 - 0.7 ** i)) * 0.75 ** i for i in range(6)])
+    return room(r, mix(away * 1.1, at(mix(thump(0.25, 125, 56, 0.07), cloth(r, 0.3, 1.2)), 0.6) * 0.8, at(mix(thump(0.4, 115, 45, 0.1) * 1.1, cloth(r, 0.35, 1.5), comb(r, 0.3) * 0.5), 1.27), clatter * 0.8), "deck")

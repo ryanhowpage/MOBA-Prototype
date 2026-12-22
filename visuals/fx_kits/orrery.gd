@@ -40,7 +40,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 ## Set Orbit and Grand Orrery on an ally: rings swing shut around them.
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
-	if rec.key == "orrery:Q" and rec.cue == "shielded":
+	if rec.key == "orrery:Q" and rec.cue != "healed":
 		var held := AbilityFx.attach_root(u, 1.7)
 		if held != null:
 			_machine(held, Vector3(0, 1.1 * sc, 0), 1.12 * sc, 3, 1.6, Vector2(1.9, 1.0), 3.0)
