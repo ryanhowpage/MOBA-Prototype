@@ -106,8 +106,8 @@ const REACH := 15.0
 ## With this many sounds already playing the steps drop out: nobody hears
 ## feet in a teamfight, and it stays clear.
 const BUSY_VOICES := 18
-const STEP_DB := -17.0
-const MOVE_DB := -22.0
+const STEP_DB := -23.0
+const MOVE_DB := -28.0
 const HUM_DB := -23.0
 const FADE_DB_PER_S := 90.0
 const SCAN_EVERY := 0.25

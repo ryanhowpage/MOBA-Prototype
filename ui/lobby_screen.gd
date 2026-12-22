@@ -449,9 +449,8 @@ func _build() -> void:
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
 	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_reactor_tile.custom_minimum_size = Vector2(190, 0)
+	_reactor_tile.custom_minimum_size = Vector2(190, 36)
 	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_reactor_tile.clip_text = true
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_reactor_tile.add_theme_constant_override("icon_max_width", 28)
 	_reactor_tile.pressed.connect(_open_reactor)
