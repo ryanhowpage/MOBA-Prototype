@@ -7,7 +7,8 @@ const BARK := Color("3B2E1C")
 const THORN := Color("C9E05A")
 const LEAF := [Color("3E5A1E"), Color("A9CC45")]
 const PAPER := [Color("8A7450"), Color("F0DDA8")]
-const SHELL := [Color("5A3418"), Color("E0A552")]
+const SHELL := [Color("3E2210"), Color("DE9440")]
+const HONEY := Color("FFC84A")
 const INK := Color("1E1A12")
 ## How far his spells reach (DroneDruidKit.RADIUS).
 const REACH := 15.0
@@ -79,9 +80,9 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 			var prey = _prey(u, aim)
 			if prey == null:
 				return
-			SwarmFx.fly(u.global_position, prey, u.team, _mesh(brood), INK if brood < 2 else SHELL[0], _light(brood), 16, 0.34, 0.45, 1.5)
+			SwarmFx.fly(u.global_position, prey, u.team, _mesh(brood), INK if brood < 2 else SHELL[0], _light(brood), 18, 0.44, 0.45, 1.5)
 			for m in _minions(u, brood):
-				SwarmFx.fly(m.global_position, prey, u.team, _mesh(brood), INK if brood < 2 else SHELL[0], _light(brood), 4, 0.3, 0.5, 1.1)
+				SwarmFx.fly(m.global_position, prey, u.team, _mesh(brood), INK if brood < 2 else SHELL[0], _light(brood), 4, 0.36, 0.5, 1.1)
 				if rec.ground == "bombard":
 					# They get a shield with it.
 					var on := AbilityFx.attach_root(m, 1.7)
@@ -98,9 +99,9 @@ func _sprout(root: Node3D, brood: int, r: float, tall: float, life: float) -> vo
 			GrowFx.up(root, GrowFx.vine(), BARK, THORN, GrowFx.ring(7, r, Vector3.ONE * tall, 0.35), life, {"glow": 0.5})
 			_leaves(root, 6, r * 1.1, tall * 0.8, life)
 		1:
-			GrowFx.up(root, GrowFx.shell(), PAPER[0], PAPER[1], GrowFx.ring(6, r, Vector3(0.7, 0.8, 0.8) * tall, 0.7), life, {"bands": 5.0, "glow": 0.25, "rough": 0.95})
+			GrowFx.up(root, GrowFx.shell(), PAPER[0], PAPER[1], GrowFx.ring(6, r, Vector3(0.7, 0.8, 0.8) * tall, 0.7), life, {"bands": 5.0, "glow": 0.25, "rough": 0.95, "heart": Color(HONEY, 0.8)})
 		2:
-			GrowFx.up(root, GrowFx.shell(), SHELL[0], SHELL[1], GrowFx.ring(6, r, Vector3(0.8, 0.8, 0.8) * tall, 0.7), life, {"glow": 0.5, "rough": 0.3, "bands": 2.0})
+			GrowFx.up(root, GrowFx.shell(), SHELL[0], SHELL[1], GrowFx.ring(6, r, Vector3(0.8, 0.8, 0.8) * tall, 0.7), life, {"glow": 0.5, "rough": 0.3, "sheen": Color(0.45, 1.0, 0.55, 0.5), "bands": 2.0})
 
 
 ## Something hatching out of the deck: it stands closed for a beat, then
@@ -112,23 +113,24 @@ func _hatch(root: Node3D, brood: int) -> void:
 			# A knot of thorned vines unwinds, leaves unfolding under it.
 			GrowFx.up(root, GrowFx.vine(), BARK, THORN, GrowFx.ring(9, 0.6, Vector3.ONE * 1.55, 0.95), 1.4, {"shut": -0.42, "open_at": 0.22, "glow": 0.5})
 			GrowFx.up(root, GrowFx.vine(), BARK, THORN, GrowFx.ring(9, 0.95, Vector3.ONE * 0.9, 1.1, 0.1, 0.3, 0.3), 1.3, {"shut": 0.0, "open_at": 0.2, "glow": 0.5})
-			GrowFx.up(root, GrowFx.leaf(), LEAF[0], LEAF[1], GrowFx.ring(9, 0.7, Vector3.ONE * 1.15, 1.3, 0.08), 1.35, {"shut": -0.3, "open_at": 0.2, "veins": 0.8})
+			GrowFx.up(root, GrowFx.leaf(), LEAF[0], LEAF[1], GrowFx.ring(9, 0.7, Vector3.ONE * 1.15, 1.3, 0.08), 1.35, {"shut": -0.3, "open_at": 0.2, "veins": 0.8, "soft": true, "glow": 0.5})
 		1:
 			# A paper nest, banded gray and straw, tears open from the top.
 			GrowFx.up(root, GrowFx.shell(), PAPER[0], PAPER[1], GrowFx.ring(7, 0.62, Vector3(0.95, 1.75, 1.2), 1.15, 0.0, 0.08), 1.35,
-				{"shut": -0.10, "open_at": 0.28, "bands": 7.0, "glow": 0.2, "rough": 0.95, "sway": 0.0})
+				{"shut": -0.10, "open_at": 0.28, "bands": 7.0, "glow": 0.2, "rough": 0.95, "heart": Color(HONEY, 0.8), "sway": 0.0})
 			GrowFx.up(root, GrowFx.shell(), PAPER[0].darkened(0.25), PAPER[1].darkened(0.15), GrowFx.ring(7, 0.45, Vector3(0.7, 1.2, 1.0), 0.8, 0.02, 0.08, 0.4), 1.25,
-				{"shut": -0.08, "open_at": 0.3, "bands": 5.0, "glow": 0.2, "rough": 0.95, "sway": 0.0})
+				{"shut": -0.08, "open_at": 0.3, "bands": 5.0, "glow": 0.2, "rough": 0.95, "heart": Color(HONEY, 0.8), "sway": 0.0})
 		2:
 			# Two great wing cases lift apart over a ring of smaller plates.
 			GrowFx.up(root, GrowFx.shell(), SHELL[0], SHELL[1], [
 				[Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3(1.9, 1.9, 1.6)), Vector3(0.42, 0, 0)), 0.0, 0.95],
 				[Transform3D(Basis(Vector3.UP, -PI / 2.0) * Basis.from_scale(Vector3(1.9, 1.9, 1.6)), Vector3(-0.42, 0, 0)), 0.0, 0.95]], 1.4,
-				{"shut": -0.14, "open_at": 0.3, "bands": 3.0, "glow": 0.6, "rough": 0.25, "sway": 0.0})
+				{"shut": -0.14, "open_at": 0.3, "bands": 3.0, "glow": 0.6, "rough": 0.25, "sheen": Color(0.45, 1.0, 0.55, 0.5), "sway": 0.0})
 			GrowFx.up(root, GrowFx.shell(), SHELL[0], SHELL[1], GrowFx.ring(9, 1.0, Vector3(0.75, 0.8, 0.8), 0.85, 0.06, 0.15), 1.3,
-				{"shut": 0.1, "open_at": 0.2, "bands": 2.0, "glow": 0.5, "rough": 0.3})
-	_swarm(root, brood, 14, 1.0, 0.34, 1.4, {"wide": Vector2(0.2, 1.7), "high": 1.1, "deep": 1.0, "laps": 0.9, "climb": 0.3})
+				{"shut": 0.1, "open_at": 0.2, "bands": 2.0, "glow": 0.5, "rough": 0.3, "sheen": Color(0.45, 1.0, 0.55, 0.5)})
+	_swarm(root, brood, 14, 1.0, 0.42, 1.4, {"wide": Vector2(0.2, 1.7), "high": 1.1, "deep": 1.0, "laps": 0.9, "climb": 0.3})
 	_honey(root, 0.8, 16)
+	GrowFx.shine(root, HONEY, 1.6, 1.3, 0.6)
 
 
 ## A minion `r` wide getting thorns, a swarm or plates of its own.
@@ -138,15 +140,15 @@ func _harden(root: Node3D, brood: int, r: float) -> void:
 			GrowFx.up(root, GrowFx.vine(), BARK, THORN, GrowFx.ring(8, r + 0.12, Vector3.ONE * 0.95, 0.35), 1.4, {"glow": 0.5, "shut": 0.9})
 			_leaves(root, 6, r + 0.2, 0.5, 1.3)
 		1:
-			_swarm(root, 1, 9, r + 0.35, 0.3, 1.6, {"high": 0.9, "deep": 0.8, "laps": 1.7})
+			_swarm(root, 1, 10, r + 0.4, 0.42, 1.6, {"high": 0.9, "deep": 0.8, "laps": 1.7})
 		2:
 			GrowFx.up(root, GrowFx.shell(), SHELL[0], SHELL[1], GrowFx.ring(7, r + 0.18, Vector3(0.95, 1.0, 0.9), 0.05, 0.0, 0.1), 1.4,
-				{"shut": 1.1, "bands": 2.0, "glow": 0.5, "rough": 0.3, "sway": 0.0})
+				{"shut": 1.1, "bands": 2.0, "glow": 0.5, "rough": 0.3, "sheen": Color(0.45, 1.0, 0.55, 0.5), "sway": 0.0})
 			_swarm(root, 2, 5, r + 0.5, 0.32, 1.6, {"high": 1.1})
 
 
 func _leaves(root: Node3D, count: int, r: float, tall: float, life: float) -> void:
-	GrowFx.up(root, GrowFx.leaf(), LEAF[0], LEAF[1], GrowFx.ring(count, r, Vector3.ONE * tall, 1.1, 0.03), life, {"veins": 0.8, "glow": 0.35})
+	GrowFx.up(root, GrowFx.leaf(), LEAF[0], LEAF[1], GrowFx.ring(count, r, Vector3.ONE * tall, 1.1, 0.03), life, {"soft": true, "veins": 0.8, "glow": 0.5})
 
 
 func _honey(root: Node3D, r: float, amount: int) -> void:

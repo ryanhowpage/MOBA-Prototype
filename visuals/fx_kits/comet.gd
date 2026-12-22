@@ -7,7 +7,7 @@ const ICE := Color("C4FCFF")
 const CORE := Color("39545C")
 ## His tail, as fire: outer glow, body, heart.
 const TAIL := ["12808C", "56F0F4", "F2FFFF"]
-const SNOW := [Color("5F9AA6"), Color("F4FFFF")]
+const SNOW := [Color("3E93AE"), Color("DDFBFF")]
 
 
 func _init() -> void:
@@ -30,11 +30,13 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"longburn":
 			# The kick off: a ring of cold fire and a wall of snow behind it.
 			FlameFx.light(root, TAIL, FlameFx.ring(10, 0.8 * sc, 0.95, 1.9 * sc), 0.65)
-			_snow(root, PuffFx.ring(10, 0.7 * sc, 1.1 * sc, 3.2, 0.9), 0.95, 0.7)
+			_snow(root, PuffFx.ring(12, 0.6 * sc, 0.8 * sc, 2.6, 0.8), 0.8, 0.5)
 			_grow(root, RiseFx.ring(9, 0.95 * sc, Vector3(0.3, 0.75, 0.3) * sc, 0.75), 0.8)
 		_:
-			_chips(root, 8, Vector2(0.5, 1.0) * sc, 0.18, 0.7, 0.7 * sc)
-			_snow(root, PuffFx.ring(5, 0.5 * sc, 0.55 * sc, 0.9, 0.5), 0.6, 0.4)
+			# Momentum building: frost flicks up off the deck around him.
+			_grow(root, RiseFx.ring(8, 0.7 * sc, Vector3(0.18, 0.55, 0.18) * sc, 0.55), 0.75)
+			_chips(root, 9, Vector2(0.5, 1.05) * sc, 0.2, 0.75, 0.8 * sc)
+			_snow(root, PuffFx.ring(6, 0.5 * sc, 0.55 * sc, 0.9, 0.5), 0.7, 0.45)
 
 
 ## Tail Spin sweeps all around him, and Coma Shell bursts the same way when
@@ -186,6 +188,7 @@ func _chips(root: Node3D, count: int, wide: Vector2, size: float, life: float, h
 
 
 func _snow(root: Node3D, puffs: Array, life: float, thick: float, look := {}) -> void:
+	look["glow"] = 0.35
 	PuffFx.burst(root, SNOW[0], SNOW[1], puffs, life, thick, look)
 
 

@@ -7,11 +7,14 @@ extends RefCounted
 ## far open it ends up in radians].
 
 const SHADER := preload("res://visuals/shaders/fx_grow.gdshader")
+const SOFT := preload("res://visuals/shaders/fx_grow_soft.gdshader")
 
 
 ## Grows `pieces` of `mesh` under `root`, each for `life` seconds, colored
 ## `low` to `high`. `look` sets any of the shader's glow, veins, bands,
-## sprout, shut, open_at, open_time, sway, rough.
+## sprout, shut, open_at, open_time, sway, rough, heart, sheen. With "soft" it
+## has soft glowing edges and no outline (petals, leaves), and takes solid
+## and waver too.
 static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array, life: float, look := {}) -> RiseFx.Pieces:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -31,14 +34,27 @@ static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array,
 	out.custom_aabb = reach.grow(0.3)
 	out.tall = reach.end.y
 	out.mat = ShaderMaterial.new()
-	out.mat.shader = SHADER
+	out.mat.shader = SOFT if look.get("soft", false) else SHADER
 	out.mat.set_shader_parameter("low", low)
 	out.mat.set_shader_parameter("high", high)
 	for k: String in look:
-		out.mat.set_shader_parameter(k, look[k])
+		if k != "soft":
+			out.mat.set_shader_parameter(k, look[k])
 	out.material_override = out.mat
 	root.add_child(out)
 	return out
+
+
+## Light lying on the deck `r` wide around whatever grew there.
+static func shine(root: Node3D, col: Color, r: float, life: float, strong := 0.5) -> void:
+	var lit := AbilityFx.sprite(Color(col, 0.0), r * 2.3, "smoke", Vector3(0, 0.06, 0))
+	lit.rotation.x = -PI / 2.0
+	lit.material_override.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	root.add_child(lit)
+	var tw := lit.create_tween()
+	tw.tween_property(lit.material_override, "albedo_color:a", strong * 0.45, 0.2)
+	tw.tween_interval(maxf(life - 0.7, 0.05))
+	tw.tween_property(lit.material_override, "albedo_color:a", 0.0, 0.5)
 
 
 ## `count` pieces around a ring `r` wide, facing out and folding to `open`.

@@ -5,12 +5,12 @@ extends FxKit
 
 const STEM := Color("3E5A1C")
 const LEAF := Color("B4E04E")
-const PINK := Color("C24C8C")
-const BLUSH := Color("FFC6E4")
+const PINK := Color("B5307A")
+const BLUSH := Color("FFA8D6")
 const POLLEN := Color("FFF08A")
 const WOOD := Color("4B3423")
 const SAPWOOD := Color("B8915C")
-const CAP := Color("D9A8E0")
+const CAP := Color("E07AC0")
 
 
 func _init() -> void:
@@ -35,6 +35,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_petals(root, GrowFx.ring(9, 0.85 * sc, Vector3.ONE * 1.5 * sc, 1.05, 0.05, 0.08)
 				+ GrowFx.ring(7, 0.6 * sc, Vector3.ONE * 1.25 * sc, 0.62, 0.12, 0.08, 0.3), 1.3)
 			_pollen(root, 1.0 * sc, 26, 2.6)
+			GrowFx.shine(root, POLLEN, 2.0 * sc, 1.3, 0.55)
 		_:
 			_petals(root, GrowFx.ring(6, 0.5 * sc, Vector3.ONE * 0.6 * sc, 1.0, 0.0, 0.1), 0.7)
 
@@ -57,7 +58,7 @@ func acted(_ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			var way := Basis(Vector3.UP, turn + 2.2 * k + 0.8)
 			grass.append([Transform3D(way * Basis.from_scale(Vector3.ONE * (0.4 + 0.25 * RiseFx.odd(i + k * 9))), at + way.z * 0.12), wait, 0.7])
 	_petals(root, beds, 1.0)
-	GrowFx.up(root, GrowFx.leaf(), STEM, LEAF, grass, 1.0, {"veins": 0.6})
+	GrowFx.up(root, GrowFx.leaf(), STEM, LEAF, grass, 1.0, {"soft": true, "veins": 0.6, "glow": 0.6})
 	var ring := StrandFx.up(root, StrandFx.hoop(), ["5C8A1E", LEAF, POLLEN],
 		[[Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.25, 0)), 0.0, 0.3]], 0.7, {"swell": Vector2(0.1, 1.0), "wisp": 0.6, "taper": 0.0})
 	ring.tall = 0.3
@@ -73,10 +74,12 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			_petals(root, GrowFx.ring(8, 0.72 * sc, Vector3.ONE * 0.95 * sc, 1.0, 0.1, 0.1), 1.15)
 			_leaves(root, 6, 0.9 * sc, 0.8 * sc, 1.2, 1.2)
 			_pollen(root, 0.7 * sc, 18, 2.0)
+			GrowFx.shine(root, BLUSH, 1.3 * sc, 1.1)
 			_tie(src, u, 0.7, [STEM, Color("8DB83A"), POLLEN])
 		"verdant":
 			_petals(root, GrowFx.ring(7, 0.7 * sc, Vector3.ONE * 0.8 * sc, 1.0, 0.15, 0.1), 1.3)
 			_pollen(root, 0.6 * sc, 18, 2.2)
+			GrowFx.shine(root, BLUSH, 1.1 * sc, 1.2, 0.4)
 		"spores":
 			pass
 		_:
@@ -104,7 +107,7 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 	var from: float = field.ability.delay
 	var last := maxf(field.ability.duration, 0.3)
 	GrowFx.up(zone, GrowFx.mushroom(), Color("EFE6CF"), CAP, GrowFx.ring(9, r * 0.8, Vector3.ONE * 0.62, 0.12, 0.0, 0.7)
-		+ GrowFx.ring(4, r * 0.42, Vector3.ONE * 0.42, 0.1, 0.1, 0.7, 0.5), from + last, {"glow": 0.7, "sprout": maxf(from, 0.15), "sway": 0.06})
+		+ GrowFx.ring(4, r * 0.42, Vector3.ONE * 0.42, 0.1, 0.1, 0.7, 0.5), from + last, {"glow": 0.7, "sprout": maxf(from, 0.15), "sway": 0.06, "heart": Color(LEAF, 0.8)})
 	# New puffs keep coming for as long as it stands; each hangs and thins.
 	var puffs := []
 	var waves := maxi(1, ceili(last / 0.75))
@@ -112,7 +115,7 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 		for p: Array in PuffFx.disc(9, r * 0.74, 1.35, 0.35, from + w * last / waves):
 			p[0] += Vector3(0, 0.12, 0)
 			puffs.append(p)
-	_gas(zone, puffs, minf(1.7, last), 0.42, {"rise": 0.22, "drag": 0.8, "grow": 1.35})
+	_gas(zone, puffs, minf(1.7, last), 0.62, {"rise": 0.22, "drag": 0.8, "grow": 1.35})
 	var motes := {"tex": "dot", "col": Color(LEAF, 0.9), "ring": [0.1, r * 0.85], "pos": Vector3(0, 0.3, 0), "amount": 22, "life": 1.4,
 		"speed": 0.8, "dir": Vector3.UP, "spread": 25.0, "size": 0.09}
 	AbilityFx.particles(zone, motes)
@@ -121,17 +124,17 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 # ----------------------------------------------------------------- pieces
 
 func _petals(root: Node3D, pieces: Array, life: float) -> void:
-	GrowFx.up(root, GrowFx.petal(), PINK, BLUSH, pieces, life, {"glow": 0.55, "veins": 0.35, "shut": -0.12, "open_time": 0.4})
+	GrowFx.up(root, GrowFx.petal(), PINK, BLUSH, pieces, life, {"soft": true, "glow": 0.9, "veins": 0.4, "shut": -0.12, "open_time": 0.4, "heart": Color(POLLEN, 0.9)})
 
 
 func _leaves(root: Node3D, count: int, r: float, tall: float, life: float, open := 1.0) -> void:
-	GrowFx.up(root, GrowFx.leaf(), STEM, LEAF, GrowFx.ring(count, r, Vector3.ONE * tall, open), life, {"veins": 0.8, "glow": 0.35})
+	GrowFx.up(root, GrowFx.leaf(), STEM, LEAF, GrowFx.ring(count, r, Vector3.ONE * tall, open), life, {"soft": true, "veins": 0.8, "glow": 0.6})
 
 
 func _gas(root: Node3D, puffs: Array, life: float, thick: float, look := {}) -> void:
-	look["glow"] = 0.25
+	look["glow"] = 0.4
 	look["dense"] = 0.12
-	PuffFx.burst(root, Color("6A8230"), Color("E4F29A"), puffs, life, thick, look)
+	PuffFx.burst(root, Color("5E7A22"), Color("DDF07A"), puffs, life, thick, look)
 
 
 ## Strips of bark come up wide open and close around the body, a second layer
@@ -141,6 +144,7 @@ func _weave(root: Node3D, sc: float) -> void:
 	GrowFx.up(root, GrowFx.bark(), WOOD, SAPWOOD, GrowFx.ring(6, 0.82 * sc, Vector3(1.5, 1.45, 1.1) * sc, -0.10, 0.0, 0.12), 1.35, look)
 	GrowFx.up(root, GrowFx.bark(), WOOD.lightened(0.08), LEAF.lerp(SAPWOOD, 0.45), GrowFx.ring(6, 0.92 * sc, Vector3(1.2, 0.95, 1.1) * sc, 0.0, 0.1, 0.12, PI / 6.0), 1.3, look)
 	_leaves(root, 7, 0.95 * sc, 0.5 * sc, 1.3, 1.1)
+	GrowFx.shine(root, LEAF, 1.2 * sc, 1.3, 0.4)
 	StrandFx.up(root, StrandFx.helix(1.6, 0.85), ["2E4214", "86AE38", "E2F59A"],
 		[[Transform3D(Basis.from_scale(Vector3(1.0, 1.5, 1.0) * sc), Vector3(0, 0.1, 0)), 0.12, 0.12 * sc]], 1.2, {"braid": 30.0, "draw_time": 0.35})
 

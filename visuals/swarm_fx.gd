@@ -135,7 +135,7 @@ static func _bug(st: SurfaceTool, rows: Array, lit: Array) -> void:
 		var slope := Vector2(hi.y - lo.y, lo.x - hi.x).normalized()
 		for i in SIDES:
 			for c in [[i, lo], [i + 1, hi], [i, hi], [i, lo], [i + 1, lo], [i + 1, hi]]:
-				var a := TAU * c[0] / SIDES
+				var a: float = TAU * c[0] / SIDES
 				var way := Vector3(cos(a), sin(a), 0)
 				st.set_normal(way * slope.x + Vector3.BACK * slope.y)
 				st.set_color(Color(lit[k], 0, 0))

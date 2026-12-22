@@ -45,11 +45,11 @@ vec3 paint(vec3 col, float body, float r, float a, float t) {
 	net *= 1.0 - abs(soft(q * 1.9 - t * 0.22 + 5.0) * 2.0 - 1.0);
 	net = pow(net, 5.0);
 	float ring = sin(r * 34.0 - t * 2.4 + 2.0 * soft(p)) * 0.5 + 0.5;
-	vec3 deep = vec3(0.035, 0.11, 0.16);
-	vec3 shoal = vec3(0.16, 0.50, 0.50);
+	vec3 deep = vec3(0.02, 0.20, 0.30);
+	vec3 shoal = vec3(0.12, 0.62, 0.62);
 	vec3 water = mix(deep, shoal, smoothstep(0.25, 0.8, r));
 	// Dusk sky lying on it.
-	water = mix(water, color.rgb * 0.75, 0.30 + 0.18 * ring * smoothstep(0.1, 0.6, r));
+	water = mix(water, color.rgb * 0.8, 0.12 + 0.16 * ring * smoothstep(0.1, 0.6, r));
 	water += vec3(1.0, 0.92, 0.75) * net * 0.9;
 	float shore = smoothstep(0.70, 0.80, r);
 	water = mix(water, vec3(0.92, 0.78, 0.56), shore * 0.75);

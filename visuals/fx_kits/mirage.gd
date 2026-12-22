@@ -47,7 +47,8 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			_sand(at, 14, 1.5 * sc, 1.25 * sc, 0.7, 0.65)
 			_devil(at, 1.6 * sc, 2.0 * sc, 0.9)
 	else:
-		_veil(root, [[0.85 * sc, 2.3 * sc, 0.0, 1.0], [1.12 * sc, 1.3 * sc, 0.08, 0.6]], 1.55)
+		_veil(root, [[0.8 * sc, 2.7 * sc, 0.0, 1.0], [1.15 * sc, 1.6 * sc, 0.08, 0.8]], 1.55)
+		GrowFx.shine(root, SAND[1], 1.2 * sc, 1.4, 0.4)
 		_devil(root, 0.95 * sc, 1.9 * sc, 1.1)
 		_sand(root, 9, 0.8 * sc, 0.7 * sc, 0.6)
 	if AbilityFx._ok(src) and src != u:
@@ -94,8 +95,9 @@ func dress(dome, root: Node3D, rec: Dictionary) -> bool:
 	for p in [[-2.75, 1.0], [-1.95, 0.8], [2.8, 0.95], [2.1, 0.78], [PI, 0.7]]:
 		var at := Vector3(sin(p[0]), 0, cos(p[0])) * r * 0.9
 		palms.append([Transform3D(Basis(Vector3.UP, p[0]) * Basis.from_scale(Vector3.ONE * r * 0.78 * p[1]), at), 0.1 + 0.12 * RiseFx.odd(palms.size()), 0.10])
-	GrowFx.up(root, GrowFx.palm(), TRUNK, FROND, palms, last, {"glow": 0.6, "sprout": 0.45, "sway": 0.05})
-	GrowFx.up(root, GrowFx.blade(), REED[0], REED[1], GrowFx.ring(38, r * 0.86, Vector3(1.0, 0.95, 1.0), 0.25, 0.05, 0.8), last, {"glow": 0.5, "sway": 0.10, "sprout": 0.35})
+	GrowFx.up(root, GrowFx.palm(), TRUNK, FROND, palms, last, {"soft": true, "solid": 0.88, "waver": 0.03, "glow": 0.7, "sprout": 0.45, "sway": 0.05})
+	var reeds := GrowFx.ring(44, r * 0.88, Vector3(1.5, 0.85, 1.5), 0.25, 0.05, 0.8).filter(func(p) -> bool: return p[0].origin.z < r * 0.2)
+	GrowFx.up(root, GrowFx.blade(), REED[0], REED[1], reeds, last, {"soft": true, "waver": 0.03, "glow": 0.7, "sway": 0.10, "sprout": 0.35})
 	# Glints lifting off the water.
 	AbilityFx.particles(root, {"tex": "star", "col": Color(1.2, 1.05, 0.8, 0.9), "ring": [0.2, r * 0.75], "pos": Vector3(0, 0.1, 0), "amount": 14, "life": 1.3,
 		"speed": 0.5, "dir": Vector3.UP, "spread": 10.0, "size": 0.18})
@@ -159,8 +161,8 @@ static var _curtain_mesh: ArrayMesh
 func _devil(root: Node3D, r: float, tall: float, life: float) -> void:
 	var twist := []
 	for i in 2:
-		twist.append([Transform3D(Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(r, tall, r)), Vector3(0, 0.1, 0)), 0.05 * i, 0.34])
-	StrandFx.up(root, StrandFx.helix(1.3, 0.65), RAY, twist, life, {"spin": -5.0, "wisp": 0.7, "draw_time": 0.25})
+		twist.append([Transform3D(Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(r, tall, r)), Vector3(0, 0.1, 0)), 0.05 * i, 0.22])
+	StrandFx.up(root, StrandFx.helix(1.3, 0.65), RAY, twist, life, {"spin": -5.0, "wisp": 1.0, "draw_time": 0.25, "strength": 0.45})
 
 
 func _sand(root: Node3D, count: int, r: float, size: float, out: float, thick := 0.45) -> void:
