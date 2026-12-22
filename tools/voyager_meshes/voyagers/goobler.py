@@ -445,7 +445,7 @@ def arm(b, name, s):
     else:
         # The right hand holds the launcher's grip.
         m = tr(0, -.628, 0) @ vm.scl(1.34, 1.34, 1.34)
-        put(k.fist(-1, .022), P, DARK, m)
+        put(k.fist(1, .022), P, DARK, m)  # k.fist(1) is a right hand
         put(vm.tube([(0, -.628, -.074), (0, -.628, .070)], .027, 8), P0, BLACK)
         put(k.sweep([Vector((0, -.640, .074)), Vector((0, -.500, .092))], (1, 0, 0), k.chamfered(.044, .016, .004)), M, STEEL, flat=True)
 
