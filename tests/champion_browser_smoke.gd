@@ -522,7 +522,11 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	br._skin_action.pressed.emit()
 	_check(br._skin_action.text == "Spend 500 Credits?", "with enough Credits the first press asks")
 	br._skin_action.pressed.emit()
-	await _wait(1.0)
+	# Windows takes over two seconds to say that nothing listens on a port.
+	for i in 60:
+		if not br._busy:
+			break
+		await _wait(0.1)
 	_check(not br._busy and br._look == look and br._status.visible, "when the service doesn't answer it says so and keeps the look (%s)" % br._status.text)
 	AccountProgress.state.skins.owned.append(look)
 	AccountProgress.state.skins.worn["epoch"] = look

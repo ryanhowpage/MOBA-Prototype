@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Writes the plugin's manifest and key pictures from the list below, then
+packs com.relaymoba.stream.streamDeckPlugin with Elgato's own tool.
+Needs Node, and `npm i @elgato/cli` in the folder given as the first argument."""
+import json, pathlib, subprocess, sys
+from PIL import Image
+
+HERE = pathlib.Path(__file__).parent
+PLUGIN = HERE / "com.relaymoba.stream.sdPlugin"
+IMG = PLUGIN / "img"
+VERSION = "1.0.0.0"
+
+# id, name, tooltip. The order is the order in the Stream Deck list.
+ACTIONS = [
+    ("match", "Match", "Your Voyager and score while you play."),
+    ("live", "Go Live", "Hold for a second to go live, or to end the stream. Shows how long you have been live."),
+    ("hide", "Hide Screen", "Covers the whole picture at once. Press again to go back."),
+    ("clip", "Save Clip", "Saves the last 30 seconds of a match."),
+    ("record", "Record", "Starts or stops recording."),
+    ("mic", "Mic", "Turns your microphone on or off for viewers."),
+    ("game", "Game Sound", "Turns the game's sound on or off for viewers."),
+    ("step", "Next Step", "Ticks off the current step on the development scenes."),
+    ("starting", "Starting Soon", "Shows the Starting Soon scene."),
+    ("gameplay", "Gameplay", "Shows the Gameplay scene."),
+    ("both", "Claude + Demo", "Shows Claude and your demo side by side."),
+    ("demo", "Demo Big", "Shows your demo large, with Claude beside it."),
+    ("break", "Break", "Shows the Break scene."),
+    ("ending", "Ending", "Shows the Ending scene."),
+]
+
+
+def main():
+    icons = json.loads(subprocess.check_output(["node", "-e", "process.stdout.write(JSON.stringify(require('./icons.js')))"], cwd=PLUGIN))
+    IMG.mkdir(exist_ok=True)
+    for key, *_ in ACTIONS:
+        shape = icons[key]
+        (IMG / f"{key}-list.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="22 10 100 100"><g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{shape}</g></svg>\n')
+        (IMG / f"{key}.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" fill="#121829"/><g fill="none" stroke="#E8ECF4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">{shape}</g></svg>\n')
+    logo = Image.open(HERE.parent / "stream_app/art/app-icon.png").convert("RGBA")
+    for size, name in ((256, "plugin"), (512, "plugin@2x")):
+        logo.resize((size, size), Image.LANCZOS).save(IMG / f"{name}.png")
+    (IMG / "category.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="22 10 100 100"><g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{icons["live"]}</g></svg>\n')
+    manifest = {
+        "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+        "UUID": "com.relaymoba.stream", "Name": "Relay Stream", "Version": VERSION, "Author": "Relay",
+        "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app on the same PC.",
+        "Category": "Relay Stream", "CategoryIcon": "img/category", "Icon": "img/plugin",
+        "CodePath": "plugin.js", "Nodejs": {"Version": "24"}, "SDKVersion": 2,
+        "Software": {"MinimumVersion": "7.1"}, "OS": [{"Platform": "windows", "MinimumVersion": "10"}],
+        "Actions": [{"UUID": f"com.relaymoba.stream.{k}", "Name": n, "Tooltip": t, "Icon": f"img/{k}-list",
+                     "Controllers": ["Keypad"], "DisableAutomaticStates": True, "UserTitleEnabled": False, "SupportedInMultiActions": k != "match",
+                     "States": [{"Image": f"img/{k}"}]} for k, n, t in ACTIONS],
+    }
+    (PLUGIN / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    out = HERE / "build"
+    out.mkdir(exist_ok=True)
+    cli = pathlib.Path(sys.argv[1]).resolve() / "node_modules/.bin/streamdeck"
+    subprocess.check_call([cli, "pack", str(PLUGIN), "--output", str(out), "--force"])
+
+
+if __name__ == "__main__":
+    main()
