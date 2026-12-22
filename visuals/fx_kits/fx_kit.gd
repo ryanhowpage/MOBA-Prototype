@@ -12,8 +12,10 @@ extends RefCounted
 ## whose ground and shape may name the kit's own, with "kit" for the form.
 ## Voyagers without a kit use the plain patterns, forms and shapes.
 ##
-## Tools: FlameFx (fire), RiseFx (ice, plating, torn deck), and AbilityFx's
-## own particles, beams and rings. See tests/voyager_fx_stage.gd to look at it.
+## Tools: FlameFx (fire), PuffFx (dust, snow, steam, gas), StrandFx (glowing
+## lines, hoops, spirals, cords and ropes), RiseFx (ice, plating, torn deck),
+## and AbilityFx's own particles, beams and rings. See
+## tests/voyager_fx_stage.gd to look at it.
 
 ## The kit's ground shader and pattern names; a name's place is its number.
 var shader: Shader
@@ -63,8 +65,9 @@ func fill(_field, _zone: Node3D, _rec: Dictionary) -> void:
 	pass
 
 
-## A shield or buff reaching `u` from `src` (may be null, or `u` itself).
-## True when this is the whole picture and the plain link should stay away.
+## A shield, heal or buff reaching `u` from `src` (may be null, or `u` itself).
+## `rec.cue` is which: "shielded", "healed", "guarded" or "buffed". True when
+## this is the whole picture and the plain link should stay away.
 func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 	return false
 
@@ -72,6 +75,41 @@ func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 ## A projectile in one of `shapes`, flying toward -Z, `w` wide.
 func head(_node: Node3D, _rec: Dictionary, _w: float) -> void:
 	pass
+
+
+## An ability hitting `u`, under `root` at its chest, on top of the plain burst.
+func hit(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> void:
+	pass
+
+
+## A hook's or grapple's own line from `shot` back to its caster. True when it
+## drew one, so the plain line stays away.
+func tether(_shot, _rec: Dictionary) -> bool:
+	return false
+
+
+## `u` was caught by a hook, or reeled in, by `src`: the line that pulls it.
+func caught(_rec: Dictionary, _u, _src) -> void:
+	pass
+
+
+## `u` starts a dash: what it leads with and leaves behind. True when this is
+## the whole picture and the plain trail should stay away.
+func dash(_u, _rec: Dictionary) -> bool:
+	return false
+
+
+## An always-on passive on `champ` (`root` rides on it for the whole match).
+## Not for marks, stacks or buff counters (StatusFx draws those).
+func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
+	pass
+
+
+## Something the ability puts in the world: a Pickup (crates), a Construct
+## (beacons, walls) or a CorridorEffect. Adds the glow, trail or landing under
+## `root`. True when the plain floor drawing should stay away.
+func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
 
 
 ## The cast again, right after cast(), for what needs its direction or its
