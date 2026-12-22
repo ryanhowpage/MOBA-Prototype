@@ -2107,7 +2107,7 @@ func _end_ranked(message: String) -> void:
 	print("DedicatedServer: ranked match over, exiting")
 	await get_tree().create_timer(3.0, true, false, true).timeout
 	var waited := 0.0
-	while accounts.is_sending() and waited < 40.0:
+	while (accounts.is_sending() or ranked.is_calling_off()) and waited < 50.0:
 		await get_tree().create_timer(1.0, true, false, true).timeout
 		waited += 1.0
 	_quit_clean()

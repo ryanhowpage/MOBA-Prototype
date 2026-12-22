@@ -296,8 +296,10 @@ func TestRankedAccept(t *testing.T) {
 	for i := range 8 {
 		f.call(i, "POST", "accept", nil, 200)
 	}
-	f.call(8, "POST", "leave", nil, 200) // declines
-	if got := f.me(0).Queue; got.State != "queued" || got.Since != since {
+	if got := f.call(8, "POST", "leave", nil, 200).Queue; got.Note != "missed" { // declines
+		t.Fatalf("decliner %+v", got)
+	}
+	if got := f.me(0).Queue; got.State != "queued" || got.Since != since || got.Note != "kept" {
 		t.Fatalf("others keep their place: %+v", got)
 	}
 	if got := f.me(8); got.Penalty != "accept" || got.Until != f.time.Unix()+300 || got.Queue.State != "idle" {

@@ -35,6 +35,7 @@ var _arrived := {}
 var _joining := 0.0
 var _empty := 0.0
 var _heartbeat_left := 0.0
+var _calling_off := false
 
 
 func fetch() -> void:
@@ -159,6 +160,18 @@ func report() -> Dictionary:
 ## Tells the account service the match was called off, and who caused it.
 func call_off(reason: String, who: Array) -> void:
 	over = true
+	_calling_off = true
+	await _send_cancel(reason, who)
+	_calling_off = false
+
+
+## True until the account service knows the match was called off, or can't be
+## reached. The server stays up that long.
+func is_calling_off() -> bool:
+	return _calling_off
+
+
+func _send_cancel(reason: String, who: Array) -> void:
 	var body := JSON.stringify({"reason": reason, "accounts": who})
 	for delay in [0, 2, 5, 15]:
 		if delay > 0:

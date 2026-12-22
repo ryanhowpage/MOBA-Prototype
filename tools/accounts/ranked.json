@@ -29,7 +29,7 @@
       "lunar": [{"kind": "title", "item": "ranked_lunar"}],
       "solar": [{"kind": "ward", "item": "ranked_solar"}],
       "stellar": [{"kind": "recall", "item": "ranked_stellar"}],
-      "galactic": [{"kind": "paint", "item": "ranked_galactic"}]
+      "galactic": [{"kind": "skin", "item": "ranked_galactic"}]
     }
   }
 }

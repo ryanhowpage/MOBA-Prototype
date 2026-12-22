@@ -33,7 +33,8 @@ const FIRST_TRIES := 4
 ## Seconds between looks for a finished match's points.
 const RESULT_WAITS := [1.0, 2.0, 4.0, 8.0, 15.0, 30.0]
 const NOTES := {
-	"missed": "Someone didn't accept. You keep your place in the queue.",
+	"missed": "You left the queue because you didn't accept the match.",
+	"kept": "Someone didn't accept. You keep your place in the queue.",
 	"pair_missed": "You left the queue because your friend didn't accept.",
 	"gone": "You left the queue because the game lost contact with the account service.",
 	"closed": "The queue closed because ranked is over for now.",
@@ -66,6 +67,8 @@ var _expecting := false
 var _joining := ""
 var _join_wait := 0.0
 var _leaving_queue := false
+## Seconds until leaving the queue is tried again after it failed.
+var _leave_wait := 0.0
 
 
 static func instance(tree: SceneTree) -> RankedClient:
@@ -199,9 +202,11 @@ func _pause() -> float:
 func _process(delta: float) -> void:
 	var net: DedicatedServer = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
 	var online := net != null and net.is_client() and not net.replaying
-	if online and queue_state() == "queued" and not _leaving_queue:
+	_leave_wait -= delta
+	if online and queue_state() == "queued" and not _leaving_queue and _leave_wait <= 0.0:
 		# Joined another match: this one can't be played at the same time.
 		_leaving_queue = true
+		_leave_wait = 3.0
 		await act("leave")
 		_leaving_queue = false
 		return

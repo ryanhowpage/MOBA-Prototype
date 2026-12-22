@@ -13,6 +13,8 @@ static var _listener: TCPServer = null
 static var _port := 0
 static var _sockets: Array = []
 var _end_after := 0.0
+## The first cancel gets no answer: the server must stay up to send it again.
+static var _cancel_lost := false
 
 
 func smoke_public_keys(port: int) -> Dictionary:
@@ -70,6 +72,10 @@ func _process(_delta: float) -> void:
 			if line.to_lower().begins_with("content-length:"):
 				length = line.get_slice(":", 1).strip_edges().to_int()
 		if entry[1].size() < end + 4 + length:
+			continue
+		if raw.get_slice(" ", 1).ends_with("/cancel") and not _cancel_lost:
+			_cancel_lost = true
+			entry.append(Time.get_ticks_msec() + 6000)
 			continue
 		var data := JSON.stringify(_answer(raw.get_slice(" ", 0), raw.get_slice(" ", 1), raw.left(end), JSON.parse_string(raw.substr(end + 4)) if length > 0 else {}))
 		socket.put_data(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % [data.length(), data]).to_utf8_buffer())

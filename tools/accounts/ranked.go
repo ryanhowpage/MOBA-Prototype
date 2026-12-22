@@ -236,6 +236,11 @@ func (s *service) breakOffer(ctx context.Context, o *rankedOffer, missed []strin
 				break
 			}
 		}
+		if q.waiting[rankedKey(o.channel, entry.accounts[0])] == entry {
+			for _, id := range entry.accounts {
+				q.notes[rankedKey(o.channel, id)] = "kept"
+			}
+		}
 	}
 	if len(missed) == 0 {
 		return nil
