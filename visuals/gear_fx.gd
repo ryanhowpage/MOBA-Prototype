@@ -37,19 +37,31 @@ static func nut() -> ArrayMesh:
 		return [[_ring(0.22, 0.5, 6, 4), Transform3D(Basis.from_scale(Vector3(1, 1.5, 1)), Vector3.ZERO)]])
 
 
-## A cargo box one unit wide in a steel frame, centered on the origin.
+## A cargo box one unit wide, centered on the origin. Its steel frame is
+## crate_frame(), so the two can have their own colors.
 static func crate() -> ArrayMesh:
 	return _made("crate", func() -> Array:
-		var parts := [[_box(0.88, 0.88, 0.88), Transform3D.IDENTITY]]
+		return [[_box(0.88, 0.88, 0.88), Transform3D.IDENTITY]])
+
+
+static func crate_frame() -> ArrayMesh:
+	return _made("crate_frame", func() -> Array:
+		var parts := []
 		for a in [-0.45, 0.45]:
 			for b in [-0.45, 0.45]:
-				parts.append([_box(1.0, 0.12, 0.12), Transform3D(Basis.IDENTITY, Vector3(0, a, b))])
-				parts.append([_box(0.12, 1.0, 0.12), Transform3D(Basis.IDENTITY, Vector3(a, 0, b))])
-				parts.append([_box(0.12, 0.12, 1.0), Transform3D(Basis.IDENTITY, Vector3(a, b, 0))])
+				parts.append([_box(1.0, 0.14, 0.14), Transform3D(Basis.IDENTITY, Vector3(0, a, b))])
+				parts.append([_box(0.14, 1.0, 0.14), Transform3D(Basis.IDENTITY, Vector3(a, 0, b))])
+				parts.append([_box(0.14, 0.14, 1.0), Transform3D(Basis.IDENTITY, Vector3(a, b, 0))])
 		for s in [-1.0, 1.0]:
-			parts.append([_box(1.15, 0.1, 0.05), Transform3D(Basis(Vector3.BACK, 0.75), Vector3(0, 0, s * 0.46))])
-			parts.append([_box(0.05, 0.1, 1.15), Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(s * 0.46, 0, 0))])
+			parts.append([_box(1.15, 0.12, 0.05), Transform3D(Basis(Vector3.BACK, 0.75), Vector3(0, 0, s * 0.46))])
+			parts.append([_box(0.05, 0.12, 1.15), Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(s * 0.46, 0, 0))])
 		return parts)
+
+
+## Throws framed crates: the same throw twice, so box and frame fly as one.
+static func crates(root: Node3D, box: Color, frame: Color, count: int, at: Vector3, opts: Dictionary) -> void:
+	TossFx.fling(root, crate(), box, box, count, at, opts)
+	TossFx.fling(root, crate_frame(), frame, frame, count, at, opts)
 
 
 ## A cast-iron ballast weight with a lifting ring.
