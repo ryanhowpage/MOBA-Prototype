@@ -83,10 +83,9 @@ def puff(x, y, s=1, color=SMOKE, lit=WHITE):
 
 # Her scope, steady on the mark.
 STEADY = (
-    disc(62, 64, 48, GUN) + edge("M27 44Q38 24 60 22", LIGHT, 5)
-    + disc(62, 64, 37, "#3a0d2a", 4)
-    + edge("M62 30V52M62 76V98M28 64H50M74 64H96", "ACC", 8)
-    + dot(62, 64, 7, WHITE)
+    "".join(plate(f"M{x} 104V60Q{x} 40 {x + 13} 26Q{x + 26} 40 {x + 26} 60V104Z", GUN) + plate(f"M{x} 60Q{x} 40 {x + 13} 26Q{x + 26} 40 {x + 26} 60Z", BRASS, 3) + paint(f"M{x + 5} 66H{x + 10}V98H{x + 5}Z", SMOKE) for x in (8, 40))
+    + plate("M74 104V48Q74 24 91 8Q108 24 108 48V104Z", "ACC") + paint("M80 98V50Q80 32 90 20V98Z", "#ffffff")
+    + plate("M4 98H116V114H4Z", GUN) + edge("M66 26L58 18M114 24L122 16", "ACC", 6)
 )
 
 # The long rifle itself.
@@ -644,9 +643,8 @@ FIST = (
 
 # Everything iron is dragged into the field.
 COLLAPSE = (
-    ring(35, 64, 25, 36, "ACC", 8) + ring(93, 64, 25, 36, "ACC", 8)
-    + "".join(turn(plate("M50 4H78V20H90L64 46L38 20H50Z", IVORY) + paint("M54 8H61V24H47L62 39V10Z", WHITE), a) for a in (0, 180))
-    + disc(64, 64, 21, IRON) + disc(64, 64, 13, PINK, 3) + dot(60, 60, 5, WHITE)
+    "".join(turn(plate("M50 2H78V18H90L64 42L38 18H50Z", IVORY if a % 180 == 45 else "ACC") + paint("M55 7H61V24H52L64 35V7Z", "#ffffff"), a) for a in (45, 135, 225, 315))
+    + disc(64, 64, 25, GUN) + disc(64, 64, 17, "ACC", 3) + bolt(64, 64, 0.62, "#ffffff")
 )
 
 V3 = {

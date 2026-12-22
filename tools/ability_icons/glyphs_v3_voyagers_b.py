@@ -282,12 +282,9 @@ SECOND_HAUL = (
 
 # A big glove shoves a crate forward.
 HEAVE = (
-    turn(plate("M56 20H112V86H56Z", BROWN) + paint("M61 25H107V33H61Z", "#c99a62") + plate("M78 20H92V86H78Z", ORANGE, 3)
-         + plate("M52 16H66V31H52ZM102 16H116V31H102ZM52 75H66V90H52Z", "ACC", 3), 8, -3, 0, 0.98)
-    + plate("M14 48H34V88H14Z", IVORY) + edge("M20 54V80", "#ffffff", 4)
-    + plate("M30 42H56Q66 42 66 52V84Q66 94 56 94H30Z", COAL)
-    + "".join(edge(f"M44 {y}H64", INK, 4) for y in (55, 68, 81)) + edge("M36 49H54", STEEL, 5)
-    + edge("M18 28H42M26 106H58", "ACC", 6)
+    edge("M4 30H22M4 54H16M4 78H22", "ACC", 7)
+    + turn(plate("M34 18H112V96H34Z", BROWN) + paint("M39 23H107V33H39Z", "#b98a5c") + edge("M40 58H106", INK, 4)
+           + plate("M62 16H84V98H62Z", ORANGE, 3) + "".join(plate(d, YELLOW, 3) for d in ("M32 16H50V34H32Z", "M96 16H114V34H96Z", "M32 80H50V98H32Z", "M96 80H114V98H96Z")), 10, 1, 4, 1.0)
 )
 
 # Heavy slabs bolted one over the next.
@@ -393,11 +390,10 @@ TRIPWIRE = (
 
 # The keystone pylon lands and holds.
 KEYSTONE = (
-    f'<ellipse cx="58" cy="98" rx="44" ry="13" fill="none" stroke="{INK}" stroke-width="13"/><ellipse cx="58" cy="98" rx="44" ry="13" fill="none" stroke="ACC" stroke-width="6"/>'
-    + line("M44 54V98M74 54V98", STEEL, 7) + line("M46 62L72 80M72 62L46 80", TEAL, 4)
-    + plate("M34 90H84V106H34Z", COAL)
-    + plate("M22 14H96L82 60H36Z", IVORY) + paint("M29 19H52L50 55H40Z", "#ffffff")
-    + plate("M40 25H78L71 50H47Z", "ACC", 3) + paint("M47 30H59L58 45H52Z", "#ffffff")
+    plate("M10 116V70Q12 40 34 24L50 52Q38 60 38 76V116Z", "#8fa3a8") + plate("M118 116V70Q116 40 94 24L78 52Q90 60 90 76V116Z", "#8fa3a8")
+    + paint("M16 110V71Q18 46 33 32L36 38Q23 52 23 72V110Z", IVORY) + edge("M12 88H36M20 48L42 62M116 88H92M108 48L86 62", INK, 4)
+    + plate("M34 6H94L80 62H48Z", "ACC") + paint("M42 12H60L58 56H53Z", "#ffffff")
+    + edge("M64 74V88M52 80L46 92M76 80L82 92", "ACC", 5)
 )
 
 # --- Klaxon
