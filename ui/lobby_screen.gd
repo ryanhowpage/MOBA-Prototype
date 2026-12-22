@@ -133,6 +133,8 @@ var _spell_picker: SpellPicker
 ## Reactor tile in the bottom bar (opens ui/reactor_panel.gd) and the open
 ## panel, or null. The server keeps each seat's page (net/draft.gd).
 var _reactor_tile: Button
+## Spells and the Reactor tile, shown together while drafting.
+var _loadout_box: HBoxContainer
 var _reactor_panel: ReactorPanel = null
 ## Voyager whose remembered page we last sent (so a new pick sends its own).
 var _reactor_sent_for := ""
@@ -300,7 +302,8 @@ func _build() -> void:
 	margin.add_theme_constant_override("margin_bottom", 14)
 	root.add_child(margin)
 	var body_scroll := ScrollContainer.new()
-	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Sideways too: the team panels can be wider than a small window at a large
+	# UI scale, and must not push the bottom bar's buttons out of it.
 	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_scroll.follow_focus = true
 	margin.add_child(body_scroll)
@@ -427,13 +430,22 @@ func _build() -> void:
 	_jammer.confirm_requested.connect(_place_jammer)
 	_jammer.fog_changed.connect(_refresh)
 
-	# Bottom bar: spells, the loadout and bond line, then the main buttons.
+	# Bottom bar: spells and Reactor, then the loadout and bond line with the
+	# main buttons. In a narrow window the second group drops to its own line.
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", VoyagerSelectLayout.bar_style())
 	root.add_child(bar)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 6)
+	bar.add_child(flow)
+	_loadout_box = HBoxContainer.new()
+	_loadout_box.add_theme_constant_override("separation", 12)
+	flow.add_child(_loadout_box)
 	var buttons := HBoxContainer.new()
+	buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_theme_constant_override("separation", 12)
-	bar.add_child(buttons)
+	flow.add_child(buttons)
 	_spell_picker = SpellPicker.new()
 	_spell_picker.show_heading = false
 	_spell_picker.show_suggested = false
@@ -442,9 +454,8 @@ func _build() -> void:
 	_spell_picker.changed.connect(func(ids: Array) -> void: net.send_spells(ids))
 	var spells_label := DarkRelay.label("Spells", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
 	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_spell_picker.visibility_changed.connect(func(): spells_label.visible = _spell_picker.visible)
-	buttons.add_child(spells_label)
-	buttons.add_child(_spell_picker)
+	_loadout_box.add_child(spells_label)
+	_loadout_box.add_child(_spell_picker)
 	_reactor_tile = Button.new()
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
@@ -454,11 +465,11 @@ func _build() -> void:
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_reactor_tile.add_theme_constant_override("icon_max_width", 28)
 	_reactor_tile.pressed.connect(_open_reactor)
-	_spell_picker.visibility_changed.connect(func(): _reactor_tile.visible = _spell_picker.visible)
-	buttons.add_child(_reactor_tile)
+	_loadout_box.add_child(_reactor_tile)
 	_loadout_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loadout_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loadout_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_loadout_summary.custom_minimum_size.x = 160
 	_loadout_summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_loadout_summary.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_loadout_summary.add_theme_color_override("font_color", DarkRelay.GOLD)
@@ -1157,7 +1168,7 @@ func _refresh() -> void:
 		for box in _team_boxes:
 			box.jammer.hide()
 	var watching := net.spectating
-	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
+	_loadout_box.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
 	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
 	# Watch Bots: a spectator in a lobby with no player seated starts a match

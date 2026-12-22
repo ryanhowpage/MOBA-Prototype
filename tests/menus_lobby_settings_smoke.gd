@@ -16,6 +16,12 @@ class TestConnection extends DedicatedServer:
 		pass
 
 
+## An online lobby that stays open without a server.
+class TestLobby extends LobbyScreen:
+	func _boot() -> void:
+		pass
+
+
 var _failures := 0
 
 
@@ -27,6 +33,7 @@ func _run() -> void:
 	await _settings_fit()
 	_display_persistence()
 	_lobby_labels()
+	await _online_bar_fits()
 	await _browser_bonds()
 	await _replays_esc()
 	print("menus_lobby_settings_smoke: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -301,3 +308,46 @@ func _replays_esc() -> void:
 	else:
 		DirAccess.remove_absolute(menu.CONFIG_PATH)
 	menu.free()
+
+
+## The online draft and lobby keep every bottom bar button inside the window,
+## and nothing in the bar overlaps, at small windows and large UI scales.
+func _online_bar_fits() -> void:
+	var old_size := get_window().size
+	var old_factor := get_window().content_scale_factor
+	var lobby := TestLobby.new()
+	add_child(lobby)
+	lobby._spell_picker.show_ids(["jump_drive", "field_medkit"])
+	lobby._reactor_tile.icon = AbilityIcons.reactor(ReactorPage.rules().find("kite_jets"))
+	lobby._reactor_tile.text = "Reactor  ·  2/10/10"
+	lobby._lock_btn.text = "Lock In Drone Druid  (Enter)"
+	lobby._loadout_summary.text = "Relics: Singularity Lens, Resonance Prism, Gravity Anchor    Bonded: Courier's Rhythm"
+	var leave: Button = lobby.find_children("*", "Button", true, false).filter(func(b): return b.text == "Leave  (Esc)")[0]
+	for window in [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080)]:
+		for factor in [1.0, 1.3, 1.5, 2.0]:
+			get_window().size = window
+			get_window().content_scale_factor = factor
+			for state in ["draft", "paused draft", "paused draft with relics", "lobby"]:
+				var draft: bool = state != "lobby"
+				lobby._loadout_box.visible = draft
+				lobby._lock_btn.visible = draft
+				lobby._resume_draft.visible = "paused" in state
+				lobby._loadout_summary.visible = "relics" in state
+				for b in [lobby._ready_btn, lobby._start_btn, lobby._spectate_btn]:
+					b.visible = not draft
+				await _frames(6)
+				var view := get_viewport().get_visible_rect().grow(1.0)
+				var rects: Array[Rect2] = []
+				var outside := PackedStringArray()
+				for c: Control in [lobby._spell_picker, lobby._reactor_tile, lobby._loadout_summary, lobby._ready_btn,
+						lobby._start_btn, lobby._lock_btn, lobby._resume_draft, lobby._spectate_btn, leave]:
+					if c.is_visible_in_tree():
+						var rect := c.get_global_rect()
+						if not view.encloses(rect) or rects.any(func(o: Rect2) -> bool: return o.intersects(rect)):
+							outside.append("%s %s" % [c.name, rect])
+						rects.append(rect)
+				_check(outside.is_empty(), "%s bar fits at %dx%d, %d%% UI scale %s" % [state, window.x, window.y, roundi(factor * 100), ", ".join(outside)])
+	lobby.queue_free()
+	get_window().size = old_size
+	get_window().content_scale_factor = old_factor
+	await _frames(2)
