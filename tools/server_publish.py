@@ -11,6 +11,12 @@ guess:
   servers/<code>/setup/<main|dev>/<file>                deploy/server/ scripts
   servers/<code>/accounts/<file>                        the account service
 
+Relay Design Tools (tools/design_app) needs the same once the repository is
+private, so its pages and exe go to an address of their own:
+
+  design/<another code>/index.html, manifest.json, ...  what the app and the iPad read
+  design/<another code>/RelayDesignTools.exe            the download
+
 The files are readable by anyone who has the address, so the code is kept like
 a password: never commit it, print it in a log or post it. It is worked out
 from the storage's secret key, so there is nothing extra to store. If that key
@@ -22,11 +28,14 @@ Usage (keys as in launcher_publish.py):
   python tools/server_publish.py build --instance beta --file build/linux/MOBA.x86_64
   python tools/server_publish.py setup --ref main
   python tools/server_publish.py accounts --dir dist
+  python tools/server_publish.py design-base           the Design Tools address
+  python tools/server_publish.py design --dir tools/design_app/app/seed --exe RelayDesignTools.exe
 """
 
 import argparse
 import hashlib
 import hmac
+import json
 import os
 import re
 import sys
@@ -38,6 +47,8 @@ import launcher_publish as storage
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INSTANCES = ("main", "beta", "event")
 TEXT = "text/plain; charset=utf-8"
+PAGE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+              ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png"}
 
 
 def server_code(cfg):
@@ -50,6 +61,14 @@ def server_code(cfg):
     if os.environ.get("GITHUB_ACTIONS"):
         print("::add-mask::" + code, flush=True)  # GitHub hides it in the rest of the log
     return code
+
+
+def design_prefix(cfg):
+    """Design Tools has its own code: whoever has its link can't work out the servers' one."""
+    code = hmac.new(server_code(cfg).encode("ascii"), b"relay design tools", hashlib.sha256).hexdigest()[:20]
+    if os.environ.get("GITHUB_ACTIONS"):
+        print("::add-mask::" + code, flush=True)
+    return "design/" + code
 
 
 def anonymous_get(url):
@@ -115,6 +134,29 @@ def cmd_accounts(args, cfg, prefix):
     print("Published the account service (%d files)." % len(paths))
 
 
+def cmd_design_base(args, cfg, prefix):
+    print(storage.public_base(cfg) + design_prefix(cfg) + "/")
+
+
+def cmd_design(args, cfg, prefix):
+    """Only the pages that changed go up, and manifest.json last: the app and
+    the web version check every file against it."""
+    base = design_prefix(cfg)
+    with open(os.path.join(args.dir, "manifest.json"), "rb") as f:
+        manifest = f.read()
+    old = (storage.get_json(cfg, base + "/manifest.json") or {}).get("files", {})
+    sent = 0
+    for name, info in json.loads(manifest)["files"].items():
+        if old.get(name, {}).get("sha256") != info["sha256"]:
+            kind = PAGE_TYPES.get(os.path.splitext(name)[1], "application/octet-stream")
+            storage.put(cfg, "%s/%s" % (base, name), os.path.join(args.dir, *name.split("/")), kind, no_cache=True)
+            sent += 1
+    storage.put(cfg, base + "/manifest.json", manifest, PAGE_TYPES[".json"], no_cache=True)
+    if args.exe:
+        storage.put(cfg, base + "/RelayDesignTools.exe", args.exe, "application/octet-stream", no_cache=True)
+    print("Published Design Tools: %d changed pages." % sent)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--env-file", default=storage.DEFAULT_ENV_FILE)
@@ -127,10 +169,15 @@ def main(argv=None):
     s.add_argument("--ref", required=True, choices=("main", "dev"))
     a = sub.add_parser("accounts", help="publish the account service")
     a.add_argument("--dir", required=True, help="folder with relay-accounts and relay-accounts.sha256")
+    sub.add_parser("design-base", help="print the private address of Design Tools")
+    d = sub.add_parser("design", help="publish the Design Tools pages")
+    d.add_argument("--dir", required=True, help="the generated pages, with manifest.json")
+    d.add_argument("--exe", help="also publish this RelayDesignTools.exe")
     args = p.parse_args(argv)
     cfg = storage.load_config(args.env_file)
     prefix = "servers/" + server_code(cfg)
-    {"base": cmd_base, "build": cmd_build, "setup": cmd_setup, "accounts": cmd_accounts}[args.cmd](args, cfg, prefix)
+    {"base": cmd_base, "build": cmd_build, "setup": cmd_setup, "accounts": cmd_accounts,
+     "design-base": cmd_design_base, "design": cmd_design}[args.cmd](args, cfg, prefix)
 
 
 if __name__ == "__main__":

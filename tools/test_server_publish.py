@@ -2,6 +2,7 @@
 import contextlib
 import hashlib
 import io
+import json
 import os
 import pathlib
 import sys
@@ -66,6 +67,26 @@ class ServerPublish(unittest.TestCase):
         self.assertFalse((out / "secrets.sealed").exists())
         for name in ("accounts.env", "relay-accounts-update.sh", "relay-accounts.service", "use-storage.sh"):
             self.assertTrue((out / name).exists(), name)
+
+    def test_design_tools_sends_only_changed_pages(self):
+        seed = self.root / "seed"
+        (seed / "board").mkdir(parents=True)
+
+        def write(**pages):
+            files = {}
+            for name, body in {"index.html": pages["home"], "board/index.html": pages["board"]}.items():
+                (seed / name).write_text(body)
+                files[name] = {"sha256": hashlib.sha256(body.encode()).hexdigest(), "size": len(body)}
+            (seed / "manifest.json").write_text(json.dumps({"files": files}))
+
+        write(home="one", board="one")
+        self.assertIn("2 changed", self.run_tool("design", "--dir", str(seed)))
+        write(home="one", board="two")
+        self.assertIn("1 changed", self.run_tool("design", "--dir", str(seed)))
+        base = self.run_tool("design-base")
+        out = self.root / "bucket" / "design" / base.rstrip("/").rsplit("/", 1)[1]
+        self.assertEqual((out / "board" / "index.html").read_text(), "two")
+        self.assertNotIn(self.folder().name, base)
 
     def test_code_is_private_and_can_be_pinned(self):
         one = server_publish.server_code({"secret": "key one"})
