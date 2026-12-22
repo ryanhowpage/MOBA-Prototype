@@ -78,6 +78,9 @@ jobs:
       - name: Run event service tests
         run: python3 -m unittest discover -s deploy/events -p 'test_*.py' -v
 
+      - name: Run launcher news tests
+        run: python3 -m unittest discover -s tools -p test_launcher_news.py -v
+
       - name: Run Design Tools tests
         run: |
           for test in tools/design_app/test_*.cjs; do node "$test"; done

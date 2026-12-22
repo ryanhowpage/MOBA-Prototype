@@ -1,7 +1,7 @@
 # Ryan's Relay Launcher
 
 `RelayLauncher.exe` is a small (about 7 MB) Windows app that installs, updates
-and starts the game. A dropdown picks **Main** or **DEV BUILD** (the `beta` channel in files and commands); both are installed
+and starts the game. The list on the left picks **Main** or **DEV Build** (the `beta` channel in files and commands) and shows what each one needs; both are installed
 side by side next to the launcher (`games\main`, `games\beta`), so switching
 never re-downloads anything. Players get the launcher once (it fits on
 Discord) and it keeps itself and the game up to date from then on.
@@ -24,16 +24,16 @@ re-downloads any that are missing or damaged (it never starts the game).
 
 **Voyager Test** (`vtest` in files and commands) is DEV plus Voyagers that
 aren't released yet, for playing them against bots in practice. It appears in
-the dropdown with DEV once a tester has access, installs to
+the list with DEV once a tester has access, installs to
 `games\vtest`, and is published to `channels/vtest-<code>/` by
 `.github/workflows/voyager-test.yml` (which branches go in is
 `.github/voyager-test.cfg`). Its online protocol is ahead of the DEV server's,
 so it is offline only.
 
-**DEV is private.** The dropdown shows only Main until someone signs in with
+**DEV is private.** The list shows only Main until someone signs in with
 Discord and has the **DEV Tester** role on the Ryan's Relay server; the account
 service (`tools/accounts`) then hands the launcher the channel code. The code can
-also be typed under **Tester Code**. The DEV game server checks the role too, so
+also be typed under **Enter Tester Code**. The DEV game server checks the role too, so
 a code alone installs DEV but can't join it. DEV is published to `channels/beta-<code>/`, the bucket can't be listed, and every
 file is stored under its hash, so without the code there's no way to find it.
 The code is `RELAY_BETA_CODE` in the storage env file (and in
@@ -157,7 +157,24 @@ next to the exe (`base_url=...`) overrides it for testing.
 
 The window is an HTML page (`ui.html`) shown through Microsoft Edge WebView2,
 which comes with Windows 10 and 11. On a PC without it the launcher offers
-Microsoft's installer.
+Microsoft's installer. The page is laid out at 1120x680 and zoomed to the
+window, which follows the Windows display scale and shrinks on small screens.
+`page.go` writes the files in `assets/` into the page: Latin subsets of the
+game's fonts (made with `pyftsubset` from `art/fonts/`), the logo, and the art
+shown when a build has no pictures of its own.
+
+To try a launcher before it is released, run `RelayLauncher.exe -preview`: it
+skips updating itself to the published one.
+
+### The news page
+
+The headline, "What's New", the art and the "New Voyagers" row come from the
+picked build's manifest (`news`). `tools/launcher_news.py` makes it from the
+patch notes and `art/splash/` each time `launcher_publish.py build` runs with
+`--notes`, so nothing is written by hand. To choose the headline, add
+`"headline": "..."` to the newest patch notes entry. Builds published without
+a news page (older ones, or by RelayPublish.exe) show their patch notes and
+the built-in art instead.
 
 ## Windows SmartScreen
 
