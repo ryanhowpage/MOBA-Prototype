@@ -18,6 +18,7 @@ func _ready() -> void:
 	await _gyre()
 	await _launch()
 	await _hidden()
+	await _spent()
 	get_tree().quit(int(failures > 0))
 
 
@@ -90,5 +91,32 @@ func _hidden() -> void:
 	_check(panel == null or is_equal_approx(panel.get_parent().global_position.x, ally.position.x), "V23 hidden source stays hidden")
 	await get_tree().create_timer(0.45).timeout
 	_check(ally.has_node("PatchShell"), "V23 visible recipient keeps the shell")
+	ally.free()
+	src.free()
+
+
+func _spent() -> void:
+	var src := _actor(30)
+	var ally := _actor(36)
+	ally.shield = 100.0
+	BivouacFx.patch_throw(src, ally, FxCatalog.recipe("bivouac:W"))
+	ally.shield = 0.0
+	await get_tree().create_timer(0.45).timeout
+	_check(not ally.has_node("PatchShell"), "V17 spent Patch stays broken")
+	# Online the effect precedes the snapshot, and the grant can break in flight.
+	BivouacFx.patch_throw(src, ally, FxCatalog.recipe("bivouac:W"))
+	await get_tree().create_timer(0.03).timeout
+	ally.shield = 100.0
+	await get_tree().create_timer(0.07).timeout
+	ally.shield = 0.0
+	await get_tree().create_timer(0.4).timeout
+	_check(not ally.has_node("PatchShell"), "V17 online grant spent in flight stays broken")
+	BivouacFx.patch_throw(src, ally, FxCatalog.recipe("bivouac:W"))
+	await get_tree().create_timer(0.4).timeout
+	ally.shield = 80.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var shell = ally.get_node_or_null("PatchShell")
+	_check(shell != null and shell._start == 80.0, "V17 late snapshot supplies shield")
 	ally.free()
 	src.free()

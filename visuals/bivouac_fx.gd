@@ -142,11 +142,19 @@ static func patch_throw(src, target, rec: Dictionary, secs := W_SHIELD) -> void:
 	var root := AbilityFx.spawn_root(from, fly + 0.5)
 	if root == null:
 		return
+	var recipient: WeakRef = weakref(target)
+	var initial = target.get("shield")
+	var peak := [float(initial) if initial != null else 0.0]
 	var panel := hex_panel(0.36, rec.color)
 	panel.name = "PatchPanel"
 	root.add_child(panel)
 	panel.add_child(AbilityFx.sprite(TAPE, 0.6, "hex", Vector3.ZERO))
 	var tw := root.create_tween().set_parallel()
+	# Online, the shield can first appear and then break during flight.
+	tw.tween_method(func(_t: float) -> void:
+		var unit = recipient.get_ref()
+		if unit != null and unit.get("shield") != null:
+			peak[0] = maxf(peak[0], unit.shield), 0.0, 1.0, maxf(fly, 0.05))
 	tw.tween_property(root, "global_position", to, maxf(fly, 0.05)).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(panel, "rotation:y", TAU * 3.0, maxf(fly, 0.05))
 	tw.tween_property(panel, "rotation:x", PI * 0.5, maxf(fly, 0.05))
@@ -157,7 +165,10 @@ static func patch_throw(src, target, rec: Dictionary, secs := W_SHIELD) -> void:
 			if snap != null:
 				AbilityFx.flash(snap, Vector3(0, 1.0 * sc, 0), CREAM, 0.9 * sc, 0.2)
 				Kit.vent(snap, 10, 0.6 * sc, 0.5 * sc, 1.8, 1.0)
+			if peak[0] > 0.0 and target.shield <= 0.0:
+				return
 			var shell := HexShell.new()
+			shell._start = peak[0]
 			shell.target = target
 			shell.secs = secs
 			shell.color = rec.color
@@ -381,7 +392,8 @@ class HexShell extends Node3D:
 		add_to_group("ability_fx")
 		var sc := AbilityFx._scale(target)
 		var s = target.get("shield")
-		_start = float(s) if s != null else 0.0
+		if s != null:
+			_start = maxf(_start, float(s))
 		# Two staggered rings of six quilted hex patches, facing out.
 		var seams := []
 		for row in 2:
@@ -419,9 +431,13 @@ class HexShell extends Node3D:
 		_t += delta
 		rotation.y += delta * 0.6
 		var frac := 1.0 - clampf(_t / maxf(secs, 0.1), 0.0, 1.0)
-		if _start > 0.0 and is_instance_valid(target):
+		if is_instance_valid(target):
 			var s = target.get("shield")
-			frac = clampf(float(s) / _start, 0.0, 1.0) if s != null else frac
+			# Online the grant can arrive in a snapshot after the panel.
+			if s != null and _start <= 0.0:
+				_start = float(s)
+			if s != null and _start > 0.0:
+				frac = clampf(float(s) / _start, 0.0, 1.0)
 		# A crack every quarter of the shield spent.
 		var want := clampi(int((1.0 - frac) * 4.0), 0, 3)
 		while cracks < want:
