@@ -13,6 +13,11 @@ var _arms: Array[MeshInstance3D] = []
 var _sun_mat: StandardMaterial3D
 var _hand_mat: StandardMaterial3D
 var _phase := [0.0, 2.1, 4.2]
+## Pivots of the sculpted mesh: the winding key in her back (turns round its
+## own Z axis), the hoop skirt and the school bell on her belt (both swing).
+var _key: Node3D
+var _hoops: Node3D
+var _bell: Node3D
 
 
 func _build() -> void:
@@ -71,6 +76,10 @@ func _build() -> void:
 		if i == 1:
 			part(torus(0.12, 0.15, 14), brass, Vector3(0, 0, r), Vector3(20, 0, 0), Vector3(1, 0.3, 1), o)
 		_planets.append(o)
+	# Last, so the nodes above keep their numbers.
+	_key = pivot(Vector3(0, 0.40, -0.17), torso)
+	_hoops = pivot(Vector3(0, 0.02, 0), hips)
+	_bell = pivot(Vector3(0.155, -0.03, 0.135), hips)
 
 
 func _pose(delta: float) -> void:

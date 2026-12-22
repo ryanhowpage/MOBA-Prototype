@@ -634,8 +634,11 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			# Only the wall latch draws here; a caught unit already shows the
 			# hook's tether and impact. Online this event also carries the
 			# hook-hit sound (core/audio.gd play_net_event).
+			# (A Voyager's own kit may tie a line to them: FxKit.caught.)
 			if ev.get("tr", false):
 				AbilityFx.latch(ev)
+			else:
+				AbilityFx.caught(ev)
 
 
 ## Online, other players' Voyagers are puppets that never cast themselves:

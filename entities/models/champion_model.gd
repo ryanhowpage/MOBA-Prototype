@@ -106,6 +106,8 @@ var blended: BlendedBody
 ## replaces every part, if this Voyager has one; null otherwise. It wins over
 ## a blended body.
 var sculpted: SculptedBody
+## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
+var fx: ModelFx
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -192,6 +194,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	sculpted = SculptedBody.attach(self, voyager_id)
 	if sculpted == null:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
+	fx = ModelFx.attach(self, voyager_id)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -298,6 +301,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		blended.sync()
 	if sculpted != null:
 		sculpted.sync()
+	if fx != null:
+		fx.update(delta)
 
 
 func reset_gait() -> void:

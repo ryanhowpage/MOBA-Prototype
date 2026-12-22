@@ -60,7 +60,7 @@ func _build() -> void:
 		"fidget": "settle", "fidget_every": 12.0, "fidget_len": 3.0,
 		"bounce": 0.2, "swagger": 0.35, "nod": -0.8, "crouch": 0.1,
 		"atk_lean": 0.6, "atk_twist": -0.2, "atk_follow": 3.0,
-		"cast_snap": 2.1, "cast_accent": "brace", "cast_amp": 1.1,
+		"cast_snap": 2.85, "cast_accent": "brace", "cast_amp": 0.45,
 	})
 	part(box(0.22, 0.03, 0.05), mat_core, Vector3(0, 0.01, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.45, 0.04, 0.29), mat_team, Vector3(0, 0.32, 0), Vector3.ZERO, Vector3.ONE, torso)
@@ -91,16 +91,29 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	var still := idle_weight()
+	var live := 1.0 - ease01(death_t / 0.48) if dying else 1.0
+	var still := idle_weight() * live
 	# Idle: the visor scans slowly over the shield rim.
 	head.rotation.y = sin(time * 0.55) * 0.35 * still
 	arm_l.rotation = Vector3(-1.1, 0, 0.1)
-	var spos := Vector3(0.22, hips.position.y + 0.05, 0.42 + windup_blend * -0.08 + attack_kick * 0.25)
+	var spos := Vector3(0.22, hips.position.y + 0.05, 0.42 + windup_blend * -0.035 + attack_kick * 0.25)
 	var srot := Vector3(move_blend * 0.08, -0.15 - attack_kick * 0.1, 0.0)
+	if time > 0.0:
+		var lag := sin(gait_phase - 0.65) * stride_scale
+		var sway := sin(time * 1.7) * still
+		var tug := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+		var kick := attack_kick * (1.0 - attack_kick) * 4.0
+		_tail_l.rotation = Vector3(0.23 * move_blend + 0.22 * lag + 0.23 * tug, 0, 0.1 * sway + 0.18 * kick) * live
+		_tail_r.rotation = Vector3(0.28 * move_blend - 0.16 * lag + 0.36 * tug, 0, -0.07 * sway - 0.13 * kick) * live
+		_charter.rotation = Vector3(-0.3 * lag - 0.25 * kick, 0.11 * sway, -0.2 * tug) * live
+		_hook.rotation = Vector3(0.23 * lag + 0.58 * kick + 0.58 * tug, 0, 0.12 * sway - 0.24 * lag) * live
+		spos.x += 0.035 * step
+		srot.z += 0.05 * lag - 0.08 * windup_blend
+		srot.y += 0.19 * windup_blend
 	var s := 1.0 + cast_pulse * 0.25
 	_light_mat.emission_energy_multiplier = 1.4 + cast_pulse * 4.0
 	# Settling at rest: the shield sinks with it and the hard light firms up.
-	var settle := ease01(_flourish() * 2.0)
+	var settle := ease01(_flourish() * 2.0) * live
 	spos.y -= 0.06 * settle
 	_light_mat.emission_energy_multiplier += 0.8 * settle
 	var t := cast_t()
@@ -108,10 +121,10 @@ func _pose(_delta: float) -> void:
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
 			# Drag Line: whipped out from across the chest, then yanked back.
-			var whip := ease01(t / 0.1)
-			var yank := ease01((t - 0.18) / 0.14)
+			var whip := ease01((t - 0.08) / 0.19)
+			var yank := ease01((t - 0.34) / 0.22)
 			var out := Vector3(lerpf(-1.3, -1.75, whip), 0.0, lerpf(0.75, -0.45, whip))
-			_arm(arm_r, out.lerp(Vector3(-0.15, 0.0, -0.4), yank), ease01(t / 0.03) * w)
+			_arm(arm_r, out.lerp(Vector3(-0.15, 0.0, -0.4), yank), ease01(t / 0.09) * w)
 			torso.rotation.y += (lerpf(0.45, -0.3, whip) - 0.35 * yank) * w
 			torso.rotation.x -= 0.1 * yank * w
 			leg_r.rotation.x += 0.25 * yank * w
@@ -119,7 +132,7 @@ func _pose(_delta: float) -> void:
 			srot.y -= 0.15 * whip * w
 		"W":
 			# Hard-Light Barrier: the shield swung out wide to the left.
-			var swing := ease01(t / 0.11)
+			var swing := ease01(t / 0.29)
 			_arm(arm_l, Vector3(-1.2, 0.0, 1.0), swing * w)
 			spos = spos.lerp(Vector3(0.78, hips.position.y + 0.08, 0.22), swing * w)
 			srot.y = lerpf(srot.y, 0.95, swing * w)
@@ -129,30 +142,42 @@ func _pose(_delta: float) -> void:
 			s += 0.35 * ease01((t - 0.06) / 0.12) * w
 		"E":
 			# Stand Firm: the shield stamped down, a kneel behind it.
-			var drop := ease01(t / 0.09)
+			var drop := ease01((t - 0.09) / 0.17)
+			spos.y += 0.085 * sin(PI * clampf(t / 0.2, 0.0, 1.0))
 			hips.position.y -= 0.28 * drop * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, drop * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.8, drop * w)
 			torso.rotation.x += 0.2 * drop * w
 			_arm(arm_r, Vector3(-1.85, 0.0, 0.32), drop * w)
 			_arm(arm_l, Vector3(-1.0, 0.0, 0.05), drop * w)
-			spos = Vector3(lerpf(spos.x, 0.1, drop * w), hips.position.y + 0.05, lerpf(spos.z, 0.88, drop * w))
+			spos = Vector3(lerpf(spos.x, 0.1, drop * w), spos.y - 0.28 * drop * w, lerpf(spos.z, 0.76, drop * w))
 			spos.y = maxf(spos.y, 0.8)
 			srot.y = lerpf(srot.y, 0.0, drop * w)
 			srot.x = lerpf(srot.x, -0.08, drop * w)
 			s += 0.2 * drop * w
 		"R":
 			# Bastion Protocol: the shield heaved up overhead like a roof.
-			var heave := ease01((t - 0.02) / 0.14)
-			_arm(arm_l, Vector3(-2.85, 0.0, 0.25), heave * w)
-			_arm(arm_r, Vector3(-2.85, 0.0, -0.25), heave * w)
-			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - heave * w), 0, 0.22 * heave * w)
-			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - heave * w), 0, -0.22 * heave * w)
-			hips.position.y -= 0.06 * heave * w
-			head.rotation.x -= 0.3 * heave * w
-			spos = spos.lerp(Vector3(0.0, 2.38, 0.12), heave * w)
-			srot = srot.lerp(Vector3(-1.74, 0.0, 0.0), heave * w)  # its face to the sky, the handle under it
-			s += 1.0 * ease01((t - 0.1) / 0.14) * w
+			var heave := ease01(t / 0.32) * w
+			var arc := ease01((heave - 0.21) / 0.79)
+			var raise := ease01(heave / 0.32)
+			_arm(arm_l, Vector3(-2.85, 0.0, 0.25), heave)
+			_arm(arm_r, Vector3(-2.76, 0.0, 0.14), heave)
+			leg_l.rotation.z = 0.22 * heave
+			leg_r.rotation.z = -0.22 * heave
+			hips.position.y -= 0.045 * heave
+			head.rotation.x -= 0.26 * heave
+			# Lift the grip clear in front first. Swing it around the helmet
+			# at arm's length, then seat the folded rim on the open palm.
+			var body := hips.transform * torso.transform
+			var shoulder := body * arm_l.position
+			var grip := spos + Basis.from_euler(srot) * GRIP
+			var angle := PI * 0.5 * arc
+			var path := shoulder + Vector3(-0.06 - 0.18 * arc, 0.58 * sin(angle), 0.57 * cos(angle))
+			var palm := body * (arm_r.transform * Vector3(0.025, -0.665, 0.0))
+			path.y = lerpf(path.y, palm.y + 0.056 + GRIP.z, smoothstep(0.87, 1.0, arc))
+			srot = srot.lerp(Vector3(-angle, 0.0, 0.0), raise)
+			spos = grip.lerp(path, raise) - Basis.from_euler(srot) * GRIP
+			s += ease01((t - 0.23) / 0.2) * w
 	_shield.position = spos
 	_shield.rotation = srot
 	# The outline grows, but never down through the floor.

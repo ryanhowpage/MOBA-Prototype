@@ -357,7 +357,13 @@ func _pose(delta: float) -> void:
 		var look := sin(PI * clampf((ph - 0.12) / 0.3, 0.0, 1.0))
 		head.rotation = Vector3(-0.38 * look * still, 0.15 * look * still, 0)
 		var reach := sin(PI * clampf((ph - 0.5) / 0.28, 0.0, 1.0))
-		_arm(arm_l, Vector3(-2.7, 0, -0.45), reach * still * windup_free())
+		_arm(arm_l, Vector3(-2.96, 0.25, -0.39), reach * still * windup_free())
+		if time > 0.0:
+			var scan := flourish()
+			head.rotation.y += (0.52 * look + 0.62 * reach) * still + 0.48 * scan
+			torso.rotation.y += (0.18 * look - 0.26 * reach) * still * windup_free()
+			arm_l.rotation.z += 0.23 * scan
+
 	else:
 		head.rotation = Vector3.ZERO
 		leg_r.rotation.z = 0.0
@@ -370,6 +376,8 @@ func _pose(delta: float) -> void:
 	# ---- basic attack: overhead chop and a side swing of the pick, alternating.
 	_attack_pose()
 
+	# A different cast can interrupt the throw before its release.
+	_charge.visible = false
 	# ---- abilities.
 	match _act:
 		"Q":
@@ -378,9 +386,12 @@ func _pose(delta: float) -> void:
 			_pose_w(_act_t)
 		"E":
 			_pose_e(_act_t, c)
-		_:
-			_charge.visible = false
 	_pose_r(delta, c)
+	if time > 0.0:
+		_climbing_gear(still)
+		torso.rotation.z -= 0.05 * gait_wave(PI * 0.5)
+		head.rotation.y -= 0.09 * gait_wave(-0.35)
+
 
 	# ---- passive: pack shell and the breath layer.
 	_pose_passive(delta, c)
@@ -391,6 +402,37 @@ func _pose(delta: float) -> void:
 		head.rotation.z = 0.0
 
 
+# Phase offsets keep the metal racks close to the belt. The loose rope
+# and the cloth pennant carry on swinging after the heavy pack stops.
+func _climbing_gear(still: float) -> void:
+	var trail := gait_wave(-0.72)
+	var sway := gait_wave(0.84)
+	var breath := sin(time * 2.0 - 0.64) * still
+	var lag := sin(PI * attack_kick) * ease01(attack_kick * 2.0)
+	var lift := 0.0
+	var snap := 0.0
+	match _act:
+		"Q":
+			lift = sin(TAU * _act_t / Q_TOTAL) * 0.46
+		"W":
+			lift = sin(TAU * _act_t / W_TOTAL)
+			snap = sin(PI * clampf((_act_t - W_WINDUP) / 0.24, 0.0, 1.0))
+		"E":
+			lift = sin(TAU * _act_t / (E_CROUCH + E_AIR + E_LAND))
+			snap = sin(PI * clampf((_act_t - E_CROUCH - E_AIR) / E_LAND, 0.0, 1.0))
+	if _r_phase == 1:
+		lift = ease01(_r_t / 0.22)
+	elif _r_phase == 3:
+		snap = sin(PI * clampf((_r_t - R_DROP) / R_LAND, 0.0, 1.0))
+	var swing := 0.24 * lift - 0.34 * snap - 0.25 * lag
+	_rack_l.rotation = Vector3(0.33 * trail + swing, 0, 0.14 * sway)
+	_rack_r.rotation = Vector3(-0.33 * trail + swing, 0, -0.12 * sway)
+	_rope_end.rotation = Vector3(0.37 * gait_wave(-1.05) + 1.3 * swing, 0, 0.29 * sway + 0.14 * breath)
+	_pennant.rotation = Vector3(0.19 * breath + 0.42 * sway, 0.52 * move_blend, -0.22 * trail + swing)
+	_coil.rotation.x = 0.34 * swing
+	_coil.rotation.z += 0.08 * lag + 0.07 * lift
+
+
 ## 1 when no attack wind-up is holding the arms, easing to 0 while one is.
 func windup_free() -> float:
 	return 1.0 - maxf(windup_blend, attack_kick)
@@ -399,29 +441,31 @@ func windup_free() -> float:
 func _attack_pose() -> void:
 	if windup_blend <= 0.0 and attack_kick <= 0.0:
 		return
-	var wb := ease01(windup_blend)
+	var wb := ease01(windup_blend) * (1.0 - ease01(attack_kick * 3.0))
 	var k := ease01(attack_kick * 1.4)
+	var follow := sin(attack_kick * PI) * k
 	if _next_swing == 0:
 		# Overhead chop: the axe hoisted high behind the head.
-		_arm(arm_r, Vector3(-2.85, 0, -0.15), wb)
-		_axe.rotation.x = lerpf(_axe.rotation.x, 1.1, wb)
+		_arm(arm_r, Vector3(-2.73, -0.18, -0.36), wb)
+		_axe.rotation.x = lerpf(_axe.rotation.x, 1.89, wb)
+		_arm(arm_l, Vector3(-0.92, 0.0, 0.86), wb)
 		torso.rotation.x -= 0.12 * wb
 	else:
 		# Side swing: drawn back and out to the right, pick facing forward.
-		_arm(arm_r, Vector3(-1.35, 0, -1.25), wb)
+		_arm(arm_r, Vector3(-0.85, -0.45, -1.21), wb)
 		_axe.rotation = _axe.rotation.lerp(Vector3(2.4, -1.57, 0), wb)
 		torso.rotation.y -= 0.5 * wb
 	if k > 0.0:
 		if _swing == 0:
-			_arm(arm_r, Vector3(-1.05, 0, -0.05), k)
-			_axe.rotation.x = lerpf(_axe.rotation.x, 3.6, k)
-			torso.rotation.x += 0.22 * k
+			_arm(arm_r, Vector3(-1.12 + 0.24 * follow, -0.5 + 0.42 * follow, -0.16), k)
+			_axe.rotation.x = lerpf(_axe.rotation.x, 3.16 - 0.24 * follow, k)
+			torso.rotation.x += 0.33 * k + 0.09 * follow
 			hips.position.y -= 0.05 * k
 		else:
-			_arm(arm_r, Vector3(-1.45, 0, 0.55), k)
+			_arm(arm_r, Vector3(-1.42, 0.18 + 0.86 * follow, 0.28), k)
 			_axe.rotation = _axe.rotation.lerp(Vector3(2.6, -1.57, 0), k)
 			torso.rotation.y += 0.45 * k
-		_arm(arm_l, Vector3(-0.5, 0, 0.35), k)
+		_arm(arm_l, Vector3(0.43, 0, 0.96), k)
 
 
 ## Rockfall: hand to the hip pouch, underhand lob forward, recover.
@@ -431,15 +475,19 @@ func _pose_q(at: float) -> void:
 		_charge.visible = false
 		return
 	var w := 1.0 - ease01((at - Q_LOB) / (Q_TOTAL - Q_LOB))
-	var grab := ease01(at / 0.08)
-	var lob := ease01((at - 0.08) / (Q_LOB - 0.08))
-	var x := lerpf(lerpf(-0.2, 0.55, grab), -1.7, lob)
-	_arm(arm_l, Vector3(x, 0, lerpf(0.35, 0.1, lob)), w)
-	torso.rotation.y += lerpf(0.3 * grab, -0.25, lob) * w
-	torso.rotation.x += lerpf(0.15 * grab, -0.08, lob) * w
-	hips.position.y -= 0.08 * grab * (1.0 - lob) * w
-	leg_l.rotation.x -= 0.35 * lob * w
-	leg_r.rotation.x += 0.2 * lob * w
+	var grab := ease01(at / 0.055)
+	var lob := ease01((at - 0.05) / 0.14)
+	var arc := ease01((at - 0.17) / 0.13)
+	var x := lerpf(0.51, -1.67 - 0.47 * arc, lob)
+	_arm(arm_l, Vector3(x, 0.64 - 0.14 * arc, 0.14 + 0.56 * sin(PI * lob)), grab * w)
+	_arm(arm_r, Vector3(0.36, 0, -0.54), lob * w)
+	_axe.rotation.x = lerpf(_axe.rotation.x, 0.74, lob * w)
+	torso.rotation.y += lerpf(0.32 * grab, -0.41, lob) * w
+	torso.rotation.x += lerpf(0.18 * grab, -0.12, lob) * w
+	head.rotation.x -= 0.28 * arc * w
+	hips.position.y -= 0.05 * grab * (1.0 - lob) * w
+	leg_l.rotation.x -= 0.32 * lob * w
+	leg_r.rotation.x += 0.18 * lob * w
 	_charge.visible = at > 0.05 and at < Q_LOB - 0.02
 
 
@@ -448,17 +496,22 @@ func _pose_w(at: float) -> void:
 	if at >= W_TOTAL:
 		_act = ""
 		return
+	# Set the grip early. The cone connects at W_WINDUP, so finish
+	# the downswing there and let the shoulders follow the pick.
+	var up := ease01(at / (W_WINDUP - W_SLAM))
+	var down := ease01((at - W_WINDUP + W_SLAM) / W_SLAM)
+	var settle := ease01((at - W_WINDUP) / 0.075)
 	var w := 1.0 - ease01((at - W_WINDUP - W_SLAM) / (W_TOTAL - W_WINDUP - W_SLAM))
-	var up := ease01(at / W_WINDUP)
-	var down := ease01((at - W_WINDUP) / W_SLAM)
-	var x := lerpf(lerpf(-0.6, -2.95, up), -0.5, down)
-	_arm(arm_r, Vector3(x, 0, 0.18), w)
-	_arm(arm_l, Vector3(x, 0, -0.18), w)
-	_axe.rotation.x = lerpf(_axe.rotation.x, lerpf(1.1, 3.95, down), w)
-	torso.rotation.x += lerpf(-0.28 * up, 0.62, down) * w
-	hips.position.y -= 0.24 * down * w
-	leg_l.rotation.x -= 0.4 * down * w
-	leg_r.rotation.x += 0.3 * down * w
+	var grip := ease01(at / 0.07) * w
+	var x := lerpf(lerpf(-1.02, -2.94, up), -1.12 + 0.08 * settle, down)
+	_arm(arm_r, Vector3(x, 0.0, 0.38), grip)
+	_arm(arm_l, Vector3(x - 0.08, 0.0, -0.43), grip)
+	_axe.rotation.x = lerpf(_axe.rotation.x, lerpf(1.05, 2.74 + 0.31 * down, up) - 0.15 * settle, grip)
+	torso.rotation.x += (-0.21 * up + 0.78 * down + 0.07 * settle) * w
+	head.rotation.x += (-0.26 * up + 0.48 * down) * w
+	hips.position.y -= 0.18 * down * w
+	leg_l.rotation.x -= 0.78 * down * w
+	leg_r.rotation.x += 0.72 * down * w
 	_axe_glint.emission_energy_multiplier = 0.2 + 4.5 * up * (1.0 - down) + 2.0 * down * w
 
 
@@ -476,18 +529,25 @@ func _pose_e(at: float, _c) -> void:
 	var land := 0.0
 	if land_t > 0.0:
 		land = (1.0 - ease01(land_t / E_LAND)) * ease01(land_t / 0.04)
-	hips.position.y += 0.75 * air - 0.24 * crouch - 0.26 * land
+	hips.position.y += 0.75 * air - 0.12 * crouch - 0.16 * land
+	leg_l.rotation.x -= 0.69 * crouch
+	leg_r.rotation.x += 0.67 * crouch
 	var tuck := sin(PI * u) if air > 0.0 else 0.0
-	leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.95, tuck)
-	leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.7, tuck)
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.22, tuck)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.52, tuck)
 	leg_l.position.y += 0.18 * tuck
 	leg_r.position.y += 0.12 * tuck
 	torso.rotation.x += 0.35 * crouch + 0.18 * air + 0.4 * land
 	_arm(arm_l, Vector3(-1.3 * air + 0.5 * crouch - 0.6 * land, 0, 0.5 + 0.6 * land), maxf(maxf(air, crouch), land))
-	_arm(arm_r, Vector3(-1.6, 0, -0.35), air)
+	_arm(arm_r, Vector3(-1.57, -0.72, -0.38), air)
+	_arm(arm_l, Vector3(0.64, 0.0, 1.12), air)
+	_axe.rotation.x = lerpf(_axe.rotation.x, 0.74, air)
+	torso.rotation.y += 0.33 * air - 0.28 * land
+	head.rotation.x -= 0.21 * air
+	hips.position.z -= 0.11 * land
 	# The skid: front foot planted ahead, back leg long.
-	leg_l.rotation.x -= 0.55 * land
-	leg_r.rotation.x += 0.45 * land
+	leg_l.rotation.x -= 0.8 * land
+	leg_r.rotation.x += 0.76 * land
 
 
 ## Peak Drop: grapple up out of frame, away while the unit is airborne, then
@@ -515,7 +575,11 @@ func _pose_r(delta: float, c) -> void:
 			position.y = R_HEIGHT * yank * yank * yank
 			leg_l.rotation.x = 0.15 * yank
 			leg_r.rotation.x = -0.1 * yank
-			torso.rotation.x -= 0.15 * shoot
+			torso.rotation.x -= 0.19 * shoot
+			head.rotation.x -= 0.56 * shoot
+			arm_r.rotation.z -= 0.61 * yank
+			leg_l.rotation.z += 0.34 * yank
+			leg_r.rotation.z -= 0.27 * yank
 			if _r_t >= R_RISE:
 				_r_phase = 2
 				_r_t = 0.0
@@ -534,16 +598,16 @@ func _pose_r(delta: float, c) -> void:
 			var land_t := _r_t - R_DROP
 			position.y = 9.0 * (1.0 - fall * fall) if land_t < 0.0 else 0.0
 			# Axe first: hoisted overhead in the fall, driven down on impact.
-			var hit := ease01(land_t / 0.05) if land_t > 0.0 else 0.0
+			var hit := ease01((_r_t - R_DROP * 0.36) / (R_DROP * 0.64))
 			var rec := ease01((land_t - 0.12) / (R_LAND - 0.12)) if land_t > 0.0 else 0.0
 			var w := 1.0 - rec
-			_arm(arm_r, Vector3(lerpf(-2.9, -0.65, hit), 0, 0.15), w)
-			_arm(arm_l, Vector3(lerpf(-2.9, -0.65, hit), 0, -0.15), w)
-			_axe.rotation.x = lerpf(_axe.rotation.x, lerpf(2.6, 3.8, hit), w)
-			hips.position.y -= 0.36 * hit * w
+			_arm(arm_r, Vector3(lerpf(-2.9, -1.14, hit), 0, 0.36), w)
+			_arm(arm_l, Vector3(lerpf(-2.9, -1.22, hit), 0, -0.43), w)
+			_axe.rotation.x = lerpf(_axe.rotation.x, lerpf(3.07, 2.92, hit), w)
+			hips.position.y -= 0.24 * hit * w
 			torso.rotation.x += lerpf(-0.15, 0.65, hit) * w
-			leg_l.rotation.x -= lerpf(0.5, 0.6, hit) * w
-			leg_r.rotation.x += lerpf(-0.4, 0.45, hit) * w
+			leg_l.rotation.x -= lerpf(0.5, 0.96, hit) * w
+			leg_r.rotation.x += lerpf(-0.4, 0.87, hit) * w
 			if _r_t >= R_DROP + R_LAND:
 				_end_peak_drop()
 
@@ -638,6 +702,15 @@ func _death_pose(d: float) -> void:
 func _death_extra(d: float) -> void:
 	if not is_inside_tree():
 		return
+	var settle := ease01((d - 0.42) / 0.43)
+	var rock := sin(PI * settle)
+	_pennant.rotation = Vector3(0.45 * rock, 0.0, 0.72 * settle * death_side)
+	_rack_l.rotation = Vector3(0.36 * rock, 0.0, -0.82 * settle * death_side)
+	_rack_r.rotation = Vector3(-0.24 * rock, 0.0, -0.94 * settle * death_side)
+	_rope_end.rotation = Vector3(-0.7 * ease01(d / 0.5), 0, 0)
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.55, settle)
+	torso.rotation.y *= 1.0 - settle
+	head.rotation.y *= 1.0 - settle
 	var base: Transform3D = global_transform
 	if get_parent() is Node3D:
 		base = (get_parent() as Node3D).global_transform
@@ -650,7 +723,8 @@ func _death_extra(d: float) -> void:
 		var u := ease01((d - 0.08) / 0.18)
 		var rest := base.origin + fwd * 0.55 - side * 0.35 + Vector3(0, 0.04, 0)
 		var start: Vector3 = _death_hand if _death_hand != Vector3.ZERO else rest + Vector3(0, 1.0, 0)
-		_ground_axe.global_position = start.lerp(rest, u)
+		var bounce := sin(PI * clampf((d - 0.26) / 0.11, 0.0, 1.0))
+		_ground_axe.global_position = start.lerp(rest, u) + Vector3.UP * 0.09 * bounce
 		_ground_axe.global_basis = Basis.looking_at(fwd, Vector3.UP).rotated(fwd, PI * 0.5 * u)
 	# The rope slides off the pack and runs out across the ground.
 	if d > 0.5:
