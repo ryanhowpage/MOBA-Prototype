@@ -17,8 +17,9 @@ extends Node
 ## `godot --headless --path . --import` so Godot picks up new files.
 ## `-- only=epoch,lagrange` (or PORTRAITS_ONLY=epoch,lagrange) redraws just
 ## those; `-- out=/tmp/dir` writes somewhere else (for trying a look).
-## `-- skins out=/tmp/dir` draws every skin in data/voyager_skins.json instead
-## of the default looks, named by skin id (`only=` takes skin ids then).
+## `-- skins splash` draws the splash art of every skin in
+## data/voyager_skins.json (art/splash/skins/<skin id>.jpg); `only=` takes skin
+## ids then. The other two sets of skins need `out=`.
 ## Re-run after adding a Voyager or changing a model. Every Voyager needs all
 ## three; tests/portraits_smoke.gd fails when one is missing.
 
@@ -36,6 +37,8 @@ const RIM := Color(0.62, 0.66, 0.78)
 ## How far the model turns from facing the camera (degrees).
 const YAW := 24.0
 const SPLASH_YAW := 16.0
+## Voyagers whose weapon would cover them at SPLASH_YAW.
+const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0}
 
 var _vp: SubViewport
 var _cam: Camera3D
@@ -70,6 +73,9 @@ func _run() -> void:
 	_build_studio()
 	if args.has("skins"):
 		for which in sets:
+			if which != "splash" and _out_override == "":
+				push_error("Skins have no %s set in the game; add out=" % which)
+				continue
 			for skin in VoyagerSkins.catalog():
 				if only.is_empty() or only.has(skin):
 					await _shoot(load("res://data/%s.tres" % VoyagerSkins.catalog()[skin]["voyager"]), which, skin)
@@ -163,7 +169,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		print("skip ", d.display_name, " (no model)")
 		return false
 	_vp.add_child(m)
-	m.rotation_degrees.y = SPLASH_YAW if splash else YAW
+	m.rotation_degrees.y = float(SPLASH_YAWS.get(id, SPLASH_YAW)) if splash else YAW
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
 	_settle(m, splash)
@@ -183,6 +189,8 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 			SPLASH_DIR if splash else (BROADCAST_DIR if which == "broadcast" else OUT_DIR))
 	if _out_override != "":
 		dir = dir.path_join(which)
+	elif skin != "":
+		dir = dir.path_join("skins")
 	DirAccess.make_dir_recursive_absolute(dir)
 	if skin != "":
 		id = skin
