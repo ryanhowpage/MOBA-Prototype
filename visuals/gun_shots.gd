@@ -248,6 +248,26 @@ static func _in_sight(u: Variant) -> bool:
 	return u.get("alive") != false and m != null and not m.dying and AbilityFx.viewer_sees(u)
 
 
+## Draws the part of a cast's own effects (FxKit.acted) that belongs at the gun:
+## `wait` seconds after the cast, when the pose has the barrel up, `draw` gets a
+## node under `root` at the muzzle of `u`'s gun, its +Z along `way`. Without a
+## gun that the viewer can see, the node is at `spot` in that frame instead.
+static func at_muzzle(u: Variant, root: Node3D, way: Vector3, spot: Vector3, wait: float, draw: Callable) -> void:
+	var f := PilotFx.aimed(root, way)
+	f.position = f.basis * spot
+	var place := func() -> void:
+		var at: Variant = muzzle(u) if is_instance_valid(u) else null
+		if at != null:
+			f.global_position = at
+		draw.call(f)
+	if wait <= 0.0:
+		place.call()
+		return
+	var tw := f.create_tween()
+	tw.tween_interval(wait)
+	tw.tween_callback(place)
+
+
 ## Half the width of what `u`'s gun fires (meters): its barrel's.
 static func bore(u: Variant) -> float:
 	var guns := _guns_of(u)

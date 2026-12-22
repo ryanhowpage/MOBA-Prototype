@@ -87,24 +87,40 @@ func _charge(beam: LightBeam, root: Node3D) -> void:
 	if beam.flash_only or beam.delay <= 0.1:
 		return
 	var way := beam.direction()
-	var up := Vector3(0, 1.1, 0)
+	var u: Variant = beam.caster if beam.caster != null else GunShots.shooter_at(beam.fx_style, beam.team, beam.start)
+	# The rifle is level by then.
+	var wait := minf(0.12, beam.delay * 0.3)
+	GunShots.at_muzzle(u, root, way, Vector3(0, 1.1, 0.75), wait, _gather.bind(u, beam.delay - wait))
+
+
+## The rings and motes that close on the muzzle of `u`'s rifle over `time`
+## seconds. `f` is at the muzzle, facing +Z the way it points, and stays on it.
+func _gather(f: Node3D, u: Variant, time: float) -> void:
+	f.create_tween().tween_method(func(_t: float) -> void:
+		var at: Variant = GunShots.muzzle(u) if is_instance_valid(u) else null
+		if at != null:
+			f.global_position = at, 0.0, 1.0, time)
 	var hoops := []
 	for i in 4:
-		var turned := Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3.ONE * (1.25 - 0.1 * i))
-		hoops.append([Transform3D(turned, up + way * (0.75 + 0.28 * i)), beam.delay * 0.17 * i, 0.16])
-	StrandFx.up(root, StrandFx.hoop(), GOLD, hoops, beam.delay * 0.5, {"swell": Vector2(1.0, 0.12), "taper": 0.0})
+		var turned := Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * (0.8 - 0.08 * i))
+		hoops.append([Transform3D(turned, Vector3(0, 0, 0.22 * i)), time * 0.17 * i, 0.13])
+	StrandFx.up(f, StrandFx.hoop(), GOLD, hoops, time * 0.5, {"swell": Vector2(1.0, 0.12), "taper": 0.0})
 	var motes := []
 	for i in 12:
 		var a := i * 2.39996
-		var side := (Vector3.UP * cos(a) + way.cross(Vector3.UP) * sin(a)) * (1.0 + 0.7 * RiseFx.odd(i)) - way * 0.2 * RiseFx.odd(i * 3)
-		motes.append([up + way * 0.9 + side, -side * 0.92, 0.12, beam.delay * 0.7 * RiseFx.odd(i * 7)])
-	RayFx.light(root, GOLD, motes, beam.delay * 0.35, {"tip": 0.1, "foot": 0.5, "boil": 0.1})
-	var core := AbilityFx.sprite(Color(GOLD[1]), 1.3, "dot", up + way * 0.9)
-	root.add_child(core)
+		var side := Vector3(sin(a), cos(a), 0) * (0.8 + 0.5 * RiseFx.odd(i)) - Vector3(0, 0, 0.2 * RiseFx.odd(i * 3))
+		motes.append([Vector3(0, 0, 0.1) + side, -side * 0.92, 0.1, time * 0.7 * RiseFx.odd(i * 7)])
+	RayFx.light(f, GOLD, motes, time * 0.35, {"tip": 0.1, "foot": 0.5, "boil": 0.1})
+	var core := AbilityFx.sprite(Color(GOLD[1]), 0.6, "dot", Vector3(0, 0, 0.1))
+	f.add_child(core)
 	core.scale = Vector3.ONE * 0.1
 	var tw := core.create_tween()
-	tw.tween_property(core, "scale", Vector3.ONE, beam.delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(core, "scale", Vector3.ONE, time).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(core, "scale", Vector3.ONE * 0.05, 0.12)
+
+
+## Meters from the muzzle by which Laser is as wide as it hits.
+const OPENS := 3.0
 
 
 ## The beam itself: Laser as wide as it hits, and the thin glance off a mirror.
@@ -121,13 +137,16 @@ func lit(beam, a: Vector3, b: Vector3, w: float, _rec: Dictionary) -> bool:
 		_ring(root, way, dir, 0.45, 0.25, 0.05)
 		return true
 	var wide: float = maxf(beam.width, w)
-	RayFx.light(root, GOLD, [[Vector3.ZERO, way, wide * 1.35, 0.0], [Vector3.ZERO, way, wide * 0.55, 0.0]], 0.5, {"tip": 0.02, "foot": 0.0, "boil": 0.8, "flow": 14.0})
+	# As thin as the barrel where it leaves the rifle (`w` across), then as wide as it hits.
+	var thin := clampf(w / wide, 0.04, 1.0)
+	RayFx.light(root, GOLD, [[Vector3.ZERO, way, wide * 1.35, 0.0], [Vector3.ZERO, way, wide * 0.55, 0.0]], 0.5,
+			{"tip": 0.02, "foot": 0.0, "boil": 0.8, "flow": 14.0, "throat": thin, "open_by": clampf(OPENS / way.length(), 0.02, 0.6)})
 	# Rings of light blow open along the first stretch.
 	for i in 4:
 		var at := 0.5 + 1.7 * i
 		if at < way.length():
-			_ring(root, dir * at, dir, wide * (0.95 - 0.1 * i), 0.4, 0.03 * i)
-	_burst(root, dir * 0.3, 10, 0.34, dir)
+			_ring(root, dir * at, dir, wide * (0.95 - 0.1 * i) * lerpf(thin, 1.0, smoothstep(0.0, OPENS, at)), 0.4, 0.03 * i)
+	_burst(root, dir * 0.3, 10, 0.24, dir)
 	# It lights the deck it passes over.
 	var strip := Node3D.new()
 	strip.position.y = -a.y
@@ -139,7 +158,7 @@ func lit(beam, a: Vector3, b: Vector3, w: float, _rec: Dictionary) -> bool:
 	var fans := []
 	for i in 6:
 		var turn := (i - 2.5) * 0.24
-		fans.append([Vector3.ZERO, dir.rotated(Vector3.UP, turn) * 2.1 + Vector3(0, 0.3 * absf(turn), 0), 0.3, 0.0])
+		fans.append([Vector3.ZERO, dir.rotated(Vector3.UP, turn) * 1.3 + Vector3(0, 0.3 * absf(turn), 0), 0.16, 0.0])
 	RayFx.light(root, GOLD, fans, 0.28, {"tip": 0.85, "taper": 0.5, "boil": 0.3})
 	return true
 

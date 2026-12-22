@@ -34,7 +34,7 @@ class Rays extends MultiMeshInstance3D:
 
 ## Lights `rays` under `root` for `life` seconds each, in `colors`: the halo,
 ## the sheath, the core. `opts` are shader settings (flow, foot, tip, taper,
-## boil); "floor" is how wide a standing ray lights the deck.
+## boil, throat, open_by); "floor" is how wide a standing ray lights the deck.
 static func light(root: Node3D, colors: Array, rays: Array, life: float, opts := {}) -> Rays:
 	if _quad == null:
 		_quad = QuadMesh.new()
