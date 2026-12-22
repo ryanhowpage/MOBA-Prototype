@@ -108,11 +108,18 @@ static func broadcast_portrait(d: ChampionData) -> Texture2D:
 ## Voyager `d`'s splash art (art/splash/<champion file>.jpg, 1024 x 576, the
 ## Voyager lit from the knees up, made by tools/champion_portraits with
 ## `-- splash`), for the loading screen cards; the broadcast headshot when
-## there is none.
-static func splash(d: ChampionData) -> Texture2D:
+## there is none. In a skin (VoyagerSkins) it is art/splash/skins/<skin id>.jpg.
+static func splash(d: ChampionData, skin := "") -> Texture2D:
 	if d == null:
 		return null
 	var id := d.resource_path.get_file().get_basename()
+	if not VoyagerSkins.entry(id, skin).is_empty():
+		var worn := "splash:" + skin
+		if not _cache.has(worn):
+			var art := SPLASH_DIR + "skins/" + skin + ".jpg"
+			_cache[worn] = load(art) if ResourceLoader.exists(art) else null
+		if _cache[worn] != null:
+			return _cache[worn]
 	var key := "splash:" + id
 	if not _cache.has(key):
 		var path := SPLASH_DIR + id + ".jpg"

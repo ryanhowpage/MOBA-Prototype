@@ -93,6 +93,7 @@ func _run() -> void:
 	screen.close()
 	await _frames(3)
 	_check(overlay._bar.visible and overlay._bar_text.text.begins_with("In Unranked Queue 1:0") and not overlay._bar_decline.visible, "the queue bar shows elsewhere (%s)" % overlay._bar_text.text)
+	await _browse_while_queued(overlay, queued)
 	_give(answer({"queue": {"state": "found", "mode": "unranked", "since": NOW - 200, "searching": 0, "until": NOW + 17, "accepted": false, "count": 1, "needed": 4, "bots": 6}}))
 	await _frames(2)
 	_check(overlay._found.visible and overlay._found_text.text == "1 Of 4 Accepted  ·  6 Bots", "Match Found counts players and bots (%s)" % overlay._found_text.text)
@@ -114,6 +115,60 @@ func _run() -> void:
 	await _open_menu()
 	_check(_menu.get_node_or_null("UnrankedScreen") != null and _client.open_screen == "", "after a match the Unranked screen is back")
 	_finish()
+
+
+## The Collection and the Profile stay usable under the queue's bar, and Match
+## Found keeps the keys away from them.
+func _browse_while_queued(overlay: RankedOverlay, queued: Dictionary) -> void:
+	_give(answer())
+	_menu.open_collection()
+	await _frames(3)
+	var collection: CollectionScreen = _menu._collection
+	var top := collection._margin.position.y
+	var buttons: Array = [collection.find_child("BackButton", true, false), collection.find_child("ProfileButton", true, false)] + collection._tab_buttons
+	_give(answer({"queue": queued}))
+	await _frames(3)
+	_check(overlay._bar.visible and _clear_of(overlay._bar, buttons), "the queue bar covers none of the Collection's buttons")
+	_check(get_viewport().get_visible_rect().encloses(collection._margin.get_global_rect()), "and the Collection still fits the window")
+	await _shot("queued-collection")
+	collection.show_tab(CollectionScreen.VOYAGERS)
+	var browser: ChampionBrowser = collection.page(CollectionScreen.VOYAGERS)
+	browser.show_page()
+	await _frames(3)
+	await _shot("queued-page")
+	var shown := browser._selected
+	_give(answer({"queue": {"state": "found", "mode": "unranked", "since": NOW - 200, "searching": 0, "until": NOW + 17, "accepted": false, "count": 1, "needed": 10}}))
+	await _press(KEY_RIGHT)
+	_check(browser._selected == shown, "the arrow keys wait while Match Found is up")
+	_give(answer({"queue": queued}))
+	await _press(KEY_RIGHT)
+	_check(browser._selected != shown, "and work again after it")
+	_menu.open_profile()
+	await _frames(3)
+	var profile: ProfileScreen = _menu.get_children().filter(func(c: Node) -> bool: return c is ProfileScreen)[0]
+	_check(_clear_of(overlay._bar, profile.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree())), "nor any of the Profile's")
+	await _shot("queued-profile")
+	profile.close()
+	_give(answer())
+	await _frames(3)
+	_check(collection._margin.position.y == top, "the room closes again when the bar goes")
+	_menu.close_collection()
+	_give(answer({"queue": queued}))
+	await _frames(2)
+
+
+func _clear_of(bar: Control, buttons: Array) -> bool:
+	return buttons.all(func(b: Control) -> bool: return not bar.get_global_rect().intersects(b.get_global_rect()))
+
+
+func _press(key: Key) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.keycode = key
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _frames(2)
 
 
 func _open_menu() -> void:

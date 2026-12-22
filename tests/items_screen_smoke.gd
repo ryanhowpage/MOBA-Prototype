@@ -101,23 +101,16 @@ func _press_role(screen: ItemsScreen, id: String, role: String) -> void:
 
 
 func _run() -> void:
-	# 1. Menu button.
+	# 1. Collection tab.
 	get_tree().change_scene_to_file("res://menu.tscn")
 	await _frames(5)
 	var menu := get_tree().current_scene
-	var open_btn: Button = null
-	for b in menu.find_children("*", "Button", true, false):
-		if b.text == "Items And Builds":
-			open_btn = b
-	_check(open_btn != null, "main menu has an Items and builds button")
-	if open_btn == null:
-		_finish()
-		return
-	open_btn.pressed.emit()
+	menu.open_collection()
+	menu._collection._tab_buttons[CollectionScreen.ITEMS].pressed.emit()
 	await _frames(3)
 	var found := menu.find_children("*", "ItemsScreen", true, false)
 	var screen: ItemsScreen = found[0] if not found.is_empty() else null
-	_check(screen != null, "the button opens the items screen")
+	_check(screen != null, "the Collection's Items And Builds tab opens the items screen")
 	if screen == null:
 		_finish()
 		return

@@ -70,11 +70,19 @@ func (f *fixture) player() sessionResult {
 	return f.login()
 }
 
+// noMissions leaves a match's own XP and Credits, for tests that count them.
+func (f *fixture) noMissions() {
+	f.s.prog.Missions.DailyXP, f.s.prog.Missions.WeeklyKeys = 0, 0
+	f.s.prog.Season.MissionXP = 0
+	f.s.prog.Mastery.Rewards = nil
+}
+
 const mainProgress, devProgress = "/v1/me/progress?channel=main", "/v1/me/progress?channel=dev"
 
 // A player who rejoined in another seat is in the report twice.
 func TestMatchPaysAnAccountOnce(t *testing.T) {
 	f := setup(t, true)
+	f.noMissions()
 	p := f.player()
 	f.play("main", p.Account.ID, 0, 30, func(me, other map[string]any) {
 		other["account"] = p.Account.ID
@@ -147,6 +155,7 @@ func TestProgressionData(t *testing.T) {
 
 func TestMatchXP(t *testing.T) {
 	f := setup(t, true)
+	f.noMissions()
 	a := f.player()
 	id := a.Account.ID
 	if v := f.progress("GET", mainProgress, a.JWT, nil, 200); v.Level != 1 || v.XP != 0 || v.Need != 100 || v.Last != nil {
@@ -213,6 +222,7 @@ func TestMatchXP(t *testing.T) {
 
 func TestUnlocks(t *testing.T) {
 	f := setup(t, true)
+	f.noMissions()
 	f.s.prog.foundersBefore = f.time.Unix() // this account is not a founder
 	a := f.player()
 	const unlock = "/v1/me/unlock?channel=dev"
@@ -267,6 +277,7 @@ func TestUnlocks(t *testing.T) {
 
 func TestBadgesAndTesters(t *testing.T) {
 	f := setup(t, true)
+	f.noMissions()
 	f.s.cfg.creator = "1234"
 	admin := f.login() // an administrator with the DEV Tester role
 	v := f.progress("GET", mainProgress, admin.JWT, nil, 200)

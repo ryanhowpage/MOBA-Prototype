@@ -6,6 +6,9 @@ extends CanvasLayer
 ## and one for a party invite. Shows what RankedClient knows; nothing is
 ## decided here.
 
+## The bar showed, hid or changed size (see menu_room).
+signal bar_changed
+
 ## Seconds in the queue before the bar suggests a bot match meanwhile.
 const LONG_WAIT := 600.0
 ## Gap to the top of the window: below the scoreboard in a match.
@@ -49,6 +52,8 @@ func _build_bar() -> void:
 	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(_bar)
+	_bar.visibility_changed.connect(bar_changed.emit)
+	_bar.resized.connect(bar_changed.emit)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", DarkRelay.SP_4)
 	_bar.add_child(row)
@@ -134,6 +139,18 @@ func _build_found() -> void:
 func _process(_delta: float) -> void:
 	if _bar.visible or _found.visible or client.queue_state() != "idle" or _invite() != "":
 		_show_state()
+
+
+## Match Found covers the main menu: keys must not work what is under it.
+func _unhandled_key_input(_event: InputEvent) -> void:
+	if _found.visible and get_tree().current_scene is MainMenu:
+		get_viewport().set_input_as_handled()
+
+
+## Pixels a full-window menu screen leaves free at the top so the bar covers
+## none of its buttons: 0 while the bar is hidden.
+func menu_room() -> float:
+	return TOP_MENU + _bar.size.y if _bar.visible else 0.0
 
 
 ## Who invited us to their party, "" if nobody did.

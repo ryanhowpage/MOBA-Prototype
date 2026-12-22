@@ -84,9 +84,10 @@ func _start_match() -> void:
 	if not await loading.step(54, "Preparing Training Dummies"):
 		return
 
-	player = _spawn_champion(Game.picked_champion, Game.TEAM_BLUE)
+	player = _spawn_champion(Game.picked_champion, Game.TEAM_BLUE, Vector3.ZERO, AccountProgress.worn_skin(Game.picked_champion))
 	player.is_player = true
 	player.player_name = PlayerProfile.player_name()
+	player.set_meta("ward_look", AccountProgress.worn_style("ward"))
 	player.relic_loadout = Relics.default_loadout(player.data.champion_class)
 	give_spells(player, Game.picked_spells)
 	ReactorPage.assign(player, {} if self is Tutorial else Game.picked_reactor_page)

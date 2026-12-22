@@ -107,9 +107,29 @@ func _progress(claims: Dictionary) -> Dictionary:
 		for id in claims.voy:
 			if id is String:
 				owned[id] = true
+	# Voyager id -> the skin id the player wears on it. Any other look is the
+	# default one.
+	var skins := {}
+	if claims.get("skins") is Dictionary:
+		for id in claims.skins:
+			var skin = claims.skins[id]
+			if skin is String and skin.length() <= 48 and skin.begins_with(str(id) + "_"):
+				skins[id] = skin
+	# Voyager id -> mastery rank, for the loading screen.
+	var mastery := {}
+	if claims.get("mastery") is Dictionary:
+		for id in claims.mastery:
+			if _integer(claims.mastery[id]) and claims.mastery[id] > 0 and claims.mastery[id] < 100:
+				mastery[id] = int(claims.mastery[id])
 	var note = claims.get("badge_note", "")
 	# Level 0: this account shows none.
 	return {"level": int(claims.lvl) if _integer(claims.get("lvl")) else 0,
 		"everything": is_same(claims.get("all"), true), "owned": owned,
 		"badge": claims.badge if claims.get("badge") is String else "",
-		"note": note.left(20) if note is String else ""}
+		"note": note.left(20) if note is String else "", "skins": skins, "mastery": mastery,
+		"title": _style(claims, "title"), "banner": _style(claims, "banner"), "ward": _style(claims, "ward")}
+
+
+static func _style(claims: Dictionary, kind: String) -> String:
+	var id = claims.get(kind)
+	return id if id is String and id.length() <= 32 else ""

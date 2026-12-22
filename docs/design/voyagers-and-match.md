@@ -194,9 +194,24 @@ Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyag
 
 ## Finding a Voyager
 
-Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
+Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. **Filters** shows the class, range, damage and faction buttons. Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
 
-Select a portrait to see the model and base stats. **Splash Art** hides the model. In **Abilities**, click an icon or press Left or Right to compare costs, scaling, rank values and related talents. **Talents** pairs the choices at each level. **Bonds** shows partners and effects. The Lore tab is hidden until the stories are complete.
+The Voyagers show as a wall of art cards. While some are locked, the cards are sorted into Owned, Free and Unowned. Click a card (or use the arrow keys) to see that Voyager at the bottom of the screen, with a button that opens them with a Key when they aren't yours.
+
+Click the card again, press Enter or use **Open Full Page** for the Voyager's own page: the model, base stats and mastery, with the other Voyagers in a strip along the bottom. Press Left or Right for the next Voyager, and Up or Down for the next ability. **Abilities** shows costs, scaling, rank values and related talents. **Talents** lists the choices at each level. **Bonds** shows partners and effects. **Skins** puts any look on the model, and wears it or opens it with Credits. **Splash Art** hides the model. Esc or **All Voyagers** goes back to the cards. The Lore tab is hidden until the stories are complete.
+
+## Voyager skins
+
+A skin is another look for a Voyager's model. It never changes size, range, timing or hitboxes. Team lights, visors, blades and ability effects keep their colors, so a Voyager reads the same in a fight. The basic set has one skin per Voyager: new colors and finish on the same model.
+
+Every Voyager releases with a skin. Make it once the final sculpted mesh is in, because the colors are baked onto that mesh. `voyager_skins_smoke` fails if any Voyager in `data/` has none, so a Voyager can't merge without one.
+
+- The list is `data/voyager_skins.json`: name, line, tier and color swaps for each skin. `visuals/voyager_skins.gd` explains the fields and paints the model. The basic set is tier 0. Tiers 1 to 4 and `features` are kept for richer skins later.
+- First Light (the eight starter Voyagers) is a matched set in pearl, deep indigo and dawn gold for the season. A Voyager can have any number of skins.
+- A unit wears the skin named in its `skin` meta, set before its model is built. Its decoys and afterimages wear it too. An empty or unknown id is the default look. Never rename an id once it is on DEV.
+- After changing a color swap or a Voyager's mesh, bake again: `godot --headless --path . res://tools/voyager_skins/bake.tscn` (add `-- only=id,id` for some). Then draw its splash art again (`art/splash/skins/<skin id>.jpg`, for the loading screen) with `res://tools/champion_portraits/portraits.tscn -- skins splash only=id,id`, which needs a display.
+- Goobler's skin does not recolor the Pickler.
+- Test: `godot --headless --path . res://tests/voyager_skins_smoke.tscn`.
 
 ## Sharkbite in the Voyager browser
 

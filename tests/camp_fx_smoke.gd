@@ -79,20 +79,25 @@ func _run() -> void:
 	var world: Node = me.get_parent()
 	var spot: Vector3 = me.global_position + Vector3(3, 0, 0)
 
+	# Effects are counted as they arrive: on a slow machine a short one, or one
+	# from before, can already be gone two frames later.
+	var drawn := []
+	world.child_entered_tree.connect(func(node: Node) -> void: drawn.append(node.name))
+
 	for id in IDS:
 		# Let the last monster's sounds finish (each event has a polyphony cap).
 		await get_tree().create_timer(2.0).timeout
 		var m := _monster(world, id, spot)
 		await _frames(2)
 		_check(NpcFx.model_of(m) == id, "%s: the monster knows its model id" % id)
-		var n0 := world.get_child_count()
+		drawn.clear()
 		_heard.clear()
 		Game.emit_fx("monster_spawn", m, m.global_position, {"model": id, "lead": true, "radius": m.radius})
 		Game.emit_fx("monster_aggro", m, m.global_position, {"target": me})
 		Game.emit_fx("attack", m, null, {"target": me, "ranged": false, "empowered": false, "crit": false})
 		Game.emit_fx("hit", m, null, {"source": me, "amount": 10.0, "damage_type": 0, "shield_broke": false, "crit": 0})
 		await _frames(2)
-		var drew := world.get_child_count() - n0
+		var drew := drawn.size()
 		for ev in ["spawn", "aggro", "attack", "hit"]:
 			var want := "monsters/%s_%s" % [id, ev]
 			_check(want in _heard, "%s: %s plays its own sound" % [id, ev])
@@ -108,10 +113,10 @@ func _run() -> void:
 	var s := _monster(world, "sentinel", spot)
 	await _frames(2)
 	_heard.clear()
-	var n1 := world.get_child_count()
+	drawn.clear()
 	Game.emit_fx("sentinel_pulse", s, s.global_position, {"r": 3.0, "delay": 0.35})
 	await _frames(2)
-	_check("monsters/sentinel_pulse" in _heard and world.get_child_count() > n1, "the Sentinel's Overclock pulse rings out and sounds")
+	_check("monsters/sentinel_pulse" in _heard and not drawn.is_empty(), "the Sentinel's Overclock pulse rings out and sounds")
 	_heard.clear()
 	Game.emit_fx("overclock_granted", me, me.global_position, {"duration": 90.0})
 	await _frames(2)
@@ -141,10 +146,10 @@ func _run() -> void:
 	p.puppet = true
 	await _frames(2)
 	_heard.clear()
-	var n2 := world.get_child_count()
+	drawn.clear()
 	p.hp -= 50.0
 	await _frames(2)
-	_check("monsters/raider_hit" in _heard and world.get_child_count() > n2, "a monster puppet losing health shows and sounds a hit")
+	_check("monsters/raider_hit" in _heard and not drawn.is_empty(), "a monster puppet losing health shows and sounds a hit")
 	watcher.queue_free()
 
 	print("\n== Moves of the Leviathan and the Hauler")

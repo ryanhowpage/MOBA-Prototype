@@ -9,7 +9,10 @@ extends RefCounted
 ## into, need, keys, credits, unlocks (false while every Voyager is open on
 ## this channel), open {starters, rotation, rotation_ends, new}, locked (what
 ## a new player needs a Key for), owned, everything, badges, badge {id, note}, as_new, last (the newest match that
-## paid XP).
+## paid XP), mastery {xp, ranks, skin_rank, rewards}, missions {daily,
+## weekly, swaps, ...}, skins {all, season_only, owned, worn, credits}, styles
+## {title, banner, ward, map: {all, owned, worn}}, season {name, ends, tiers,
+## tier_xp, xp, tier, rewards, bonus, mission_xp, chapters} or null.
 
 ## Seconds between looks for a finished match's XP. The match server's report
 ## can take a moment, and it tries again when the service doesn't answer.
@@ -47,6 +50,26 @@ static func unlock(parent: Node, id: String) -> String:
 ## Wears a badge the account has, or "none".
 static func wear(parent: Node, badge: String) -> String:
 	return await _call(parent, HTTPClient.METHOD_POST, "badge", {"badge": badge})
+
+
+## Puts a skin the account has on its Voyager ("" for the default look).
+static func wear_skin(parent: Node, voyager: String, skin: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "skin", {"voyager": voyager, "skin": skin})
+
+
+## Opens a basic skin with Credits.
+static func buy_skin(parent: Node, skin: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "buy-skin", {"skin": skin})
+
+
+## Trades an unfinished daily mission for another one.
+static func swap_mission(parent: Node, mission: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "swap-mission", {"mission": mission})
+
+
+## Wears a title, banner, ward look or map look the account has ("" for none).
+static func wear_style(parent: Node, kind: String, id: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "style", {"kind": kind, "id": id})
 
 
 ## DEV only: see the game the way a new player does. `reset` starts this
@@ -108,6 +131,24 @@ static func after_match(parent: Node) -> Dictionary:
 ## "vesper" for data/vesper.tres.
 static func voyager_id(d: ChampionData) -> String:
 	return d.resource_path.get_file().get_basename()
+
+
+## The skin ids of a Voyager that both the service and this build know.
+static func skins_of(s: Dictionary, id: String) -> Array:
+	var skins = s.get("skins")
+	return Array(VoyagerSkins.of(id)).filter(func(skin: String) -> bool: return skin in skins.all) if skins is Dictionary else []
+
+
+## The skin id the signed-in player wears on `d`, or "" for the default look.
+static func worn_skin(d: ChampionData) -> String:
+	var skins = current().get("skins")
+	return str(skins.worn.get(voyager_id(d), "")) if skins is Dictionary and d != null else ""
+
+
+## The id of the title, banner, ward look or map look the player wears, or "".
+static func worn_style(kind: String) -> String:
+	var styles = current().get("styles")
+	return str(styles.get(kind, {}).get("worn", "")) if styles is Dictionary else ""
 
 
 ## Why the player can pick this Voyager: "owned", "new" (open to everyone in
