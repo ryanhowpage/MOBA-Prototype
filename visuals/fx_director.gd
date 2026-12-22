@@ -107,7 +107,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	# A Voyager's melee swing (visuals/attack_fx.gd). Online, puppets draw it
 	# from the server's event (play) and our own from the predicted swing.
 	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) \
-			and unit.get("is_champion") == true and not unit.puppet and Game.presentation:
+			and unit.get("is_champion") == true and not unit.puppet and Game.presentation and Game.can_see(Game.viewer_team(), unit):
 		AttackFx.swing(unit, info.get("target"))
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
 	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
@@ -394,8 +394,47 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	return ev
 
 
+## Match the server's visibility rules for local games and team-fog spectators.
+static func _event_seen(ev: Dictionary) -> bool:
+	var viewer := Game.viewer_team()
+	var kind: String = ev.get("e", "")
+	# The server already filtered what an online player gets, by rules this
+	# client can't always repeat (a unit it no longer has, a far endpoint).
+	if Game.vision is ClientVision and not Game.spectating:
+		return true
+	# These only clear a look that is already on screen.
+	if kind in ["shelter_end", "teleport_cancel"]:
+		return true
+	if viewer < 0 or Game.vision == null or ev.get("show_all", false) or kind in FxCatalog.GLOBAL_CALLDOWNS or kind in ["bond", "ruin_recapture", "red_alert_result"]:
+		return true
+	var u = ev.get("unit")
+	var style: String = ev.get("st", "")
+	var pe: String = ev.get("pe", "")
+	if CouplerFx.is_target_passive(ev) or ZerusFx.is_target_passive(ev) or (style == "passive:sharkbite" and pe in ["javelin_stick", "mark", "cash", "execute"]):
+		var victim = ev.get("tgt")
+		if is_instance_valid(victim) and victim.alive:
+			return Game.can_see(viewer, victim)
+		var team := int(victim.team if is_instance_valid(victim) else ev.get("tt", -1))
+		return Game.viewer_sees_landing(team, Vector3(ev.get("x", 0.0), 0.0, ev.get("z", 0.0)))
+	if style == "passive:epoch" and pe in ["clock", "strike"]:
+		u = ev.get("tgt")
+	var owner := int(u.team if is_instance_valid(u) else ev.get("team", ev.get("tm", -1)))
+	if kind.begins_with("teleport_") and (ev.get("tk") == "base" or (ev.has("px") and Game.viewer_sees_landing(owner, Vector3(ev.px, 0.0, ev.pz)))):
+		return true
+	# These casts already separate the unseen takeoff from the landing.
+	if kind == "cast" and style in ["summit:E", "bivouac:E", "null:R"]:
+		return true
+	if ev.has("x") and Game.viewer_sees_landing(owner, Vector3(ev.x, 0.0, ev.z)):
+		return true
+	if (kind == "monolith_cue" and style == "q_hum") or (kind == "npc_move" and ev.get("mv") == "dive") or (ev.get("mv") == "hauler_slam" and u is SalvageHauler):
+		return false
+	return is_instance_valid(u) and Game.can_see(viewer, u)
+
+
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary, pose_already_played := false) -> void:
+	if not _event_seen(ev):
+		return
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
 	if ev.get("e", "") in FxCatalog.CALLDOWNS:
@@ -431,10 +470,10 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
 			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col)
 		"attack":
-			# Online: a minion puppet strikes when the server says it fired
-			# (offline Minion._release_attack already did).
+			# Online: a minion, monster or tower puppet strikes when the server
+			# says it fired (offline its _release_attack already did).
 			var au = ev.get("unit")
-			if (au is Minion or au is Monster) and au.puppet:
+			if (au is Minion or au is Monster or au is Tower) and au.puppet:
 				au.play_strike()
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, ev.get("tgt"), str(ev["gun"]))
@@ -813,6 +852,8 @@ static func _play_calldown(ev: Dictionary) -> void:
 		"calldown_pod_end":
 			if is_instance_valid(ev.get("unit")):
 				CalldownFx.pod_open(ev.unit)
-			AbilityFx.collapse_ring(Game.world, pos, Color.CYAN, radius)
+			var root := AbilityFx.spawn_root(pos, 0.4)
+			if root != null:
+				AbilityFx.collapse_ring(root, Vector3.ZERO, Color.CYAN, radius)
 		"calldown_walker_drop":
 			CalldownFx.walker_drop(pos, duration, Game.team_color(ev.team))

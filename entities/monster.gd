@@ -132,8 +132,15 @@ func show_death() -> void:
 		a.die_in(world)
 
 
-func _think(delta: float) -> void:
+func _tick_status(delta: float) -> bool:
+	if not super(delta):
+		return false
+	# The pulse warning keeps counting down even when a stun skips _think.
 	_tick_pulse(delta)
+	return alive
+
+
+func _think(delta: float) -> void:
 	if _resetting:
 		_pulse_left = -1.0
 		_attacks_since_pulse = 0
@@ -244,7 +251,7 @@ func _tick_pulse(delta: float) -> void:
 	if _pulse_left < 0.0:
 		return
 	_pulse_left -= delta
-	if _pulse_left > 0.0:
+	if _pulse_left > 0.0 and not is_zero_approx(_pulse_left):
 		return
 	_pulse_left = -1.0
 	var dmg := attack_damage * camp_data.pulse_damage_mult

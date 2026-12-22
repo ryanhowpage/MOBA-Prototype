@@ -828,14 +828,14 @@ Level 1 stats: HP 560, Mana 320, KIN 50, Attack speed 0.66, Range 4, K.Res 28, E
 | Q | Intercept Course | Your pet leaps at the enemy nearest the cursor (up to 7 m from you), dealing 60 / 95 / 130 / 165 (+30% NRG +60% bonus KIN) kinetic damage, then keeps attacking them for 3 s. Needs your pet online. Slows by 30% for 1.5 s. | 30 | 9 / 8 / 7 / 6 |
 | W | Solar Flare | Your pet gains +40 / 50 / 60 / 70% attack speed and +20% move speed for 5 s, and its rams slow. If your pet is offline, you gain the move speed instead. Slows by 15% for 1 s. | 45 | 14 |
 | E | Docking Burn | Your pet returns to your side and you both get a shield of 70 / 110 / 150 / 190 (+40% NRG +6% bonus health) for 3 s. If your pet is offline, it rebuilds at once with 50% health, and the cooldown is 2x as long. Each rank cuts your pet's reboot time by 2 s. | 50 | 16 / 14 / 12 / 10 |
-| R | Red Giant | Your pet grows 1.5x bigger for 8 s: +300 / 450 / 600 health, immune to slows, and every ram stuns and splashes enemies within 2 m. Needs your pet online. Stuns for 0.75 / 1 / 1.25 s. | 100 | 100 / 85 / 70 |
+| R | Red Giant | Your pet grows 1.5x bigger for 8 s, gains 300 / 450 / 600 health, and becomes immune to slows. Its basic attacks splash enemies within 2 m. Its first basic attack on each enemy Voyager also stuns them. Needs your pet online. Stuns for 0.75 / 1 / 1.25 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Wide Orbit**: Intercept Course reaches 9 m.<br>**Slingshot Pass**: Intercept Course hits twice, looping round the target; the second hit deals 50% damage. |
 | 15 | **Flare Feed**: Solar Flare also heals Goobler for 25% of the Pickler's ram damage.<br>**Radiation Burn**: Solar Flare rams apply wounds (40% less healing) for 2 s. |
 | 20 | **Ablative Plating**: The Pickler has 20% more health and takes 30% less damage from towers.<br>**Orbital Swap**: Docking Burn can be cast again within 3 s to swap places with the Pickler. |
-| 25 | **Slow Collapse**: Red Giant lasts 11 s.<br>**Accretion**: Takedowns during Red Giant refresh its time left to 8 s. |
+| 25 | **Slow Collapse**: Red Giant lasts 11 s.<br>**Accretion**: A Voyager takedown during Red Giant resets the time left to 8 s. |
 
 <a id="gyre"></a>
 
