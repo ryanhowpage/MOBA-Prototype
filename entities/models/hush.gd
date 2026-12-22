@@ -84,7 +84,7 @@ func _build() -> void:
 	for hand in [hand_l, hand_r]:
 		_fists.append(pivot(Vector3.ZERO, hand))
 	_scarf = pivot(Vector3(-0.05, 0.575, -0.115), torso)
-	_tails = pivot(Vector3(0, 0.12, -0.12), hips)
+	_tails = pivot(Vector3(0, 0.12, -0.12), torso)
 	_antenna = pivot(Vector3(0.085, 0.47, -0.185), torso)
 	_cord = pivot(Vector3(0.166, -0.075, -0.045), head)
 
