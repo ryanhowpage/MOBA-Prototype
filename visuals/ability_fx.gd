@@ -303,20 +303,6 @@ static func cast(ev: Dictionary) -> void:
 	match ak:
 		"dash", "engage_dash", "ally_dash", "ram":
 			dash_trail(u, rec)
-		"target_shot":
-			# Long Haul (DEV rework): the targeting computer locks on. A
-			# reticle snaps shut on the enemy Voyager nearest the aim point
-			# and a thin lock line joins it to the gun; the homing slug
-			# itself is a SignalHop with the "lance" look.
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			var locked = lock_target(u, aim, float(ev.get("rng", 26.0)))
-			flash(root, Vector3(0.45, 1.1, 0), rec.color, 1.0, 0.2)
-			if locked != null:
-				var lr := spawn_root(Vector3(locked.global_position.x, 0.0, locked.global_position.z), 0.8)
-				if lr != null:
-					shock_ring(lr, Vector3(0, 1.0, 0), Color.WHITE, 1.4, 0.35, 0.05)
-					shock_ring(lr, Vector3(0, 0.06, 0), rec.accent, 1.1, 0.5, 0.08)
-				beam(origin + Vector3(0, 1.2, 0), locked.global_position + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.03)
 		"sight_boost":
 			# A radar sweep rolling out from the caller.
 			shock_ring(root, Vector3(0, 0.08, 0), rec.color, 6.0, 0.9, 0.08)
@@ -339,10 +325,6 @@ static func cast(ev: Dictionary) -> void:
 			shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
 			shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
 			nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
-		"light_delay":
-			# Light Delay: a thin red line to the marked Voyager.
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 1.0, 0), rec.color, 0.4, 0.05)
 		"blink":
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z)
