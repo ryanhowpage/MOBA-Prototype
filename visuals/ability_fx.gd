@@ -697,7 +697,7 @@ static func passive(ev: Dictionary) -> void:
 	s["pos"] = Vector3(0, 1.1 * sc, 0)
 	particles(root, s)
 	var t = ev.get("tgt")
-	if _ok(t) and t != u:
+	if _ok(t) and t != u and viewer_sees(t):
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
@@ -1212,7 +1212,8 @@ static func dress_shot(shot) -> void:
 	else:
 		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
-	var front: bool = rec.shape == "front" or (shot.ability != null and shot.ability.kind == "wave")
+	# (An online copy of a shot has no `ability`, so its shape has to tell.)
+	var front: bool = rec.shape in ["front", "squall"] or (shot.ability != null and shot.ability.kind == "wave")
 	if front:
 		# A wide wave front: the team halo is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.

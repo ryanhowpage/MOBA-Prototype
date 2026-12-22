@@ -38,7 +38,7 @@ func _burst(root: Node3D, count: int, at: Vector3, far: float, up: float, size: 
 ## Crows pouring in from `from` to `to`, folding together there.
 func _gather(root: Node3D, count: int, from: Vector3, to: Vector3, wide: float, size: float, secs: float) -> void:
 	var way := (to - from) * Vector3(1, 0, 1)
-	var side := way.normalized().cross(Vector3.UP)
+	var side := way.normalized().cross(Vector3.UP) if way.length() > 0.05 else Vector3.RIGHT
 	var runs := []
 	for i in count:
 		var s := (RiseFx.odd(i * 5 + 1) - 0.5) * 2.0
@@ -172,6 +172,8 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 			if AbilityFx._ok(src) and AbilityFx.viewer_sees(src):
 				var to: Vector3 = src.global_position + Vector3(0, 1.1, 0) - root.global_position
 				var back: Vector3 = (src.global_position - u.global_position) * Vector3(1, 0, 1)
+				if back.length() < 0.05:
+					back = Vector3.FORWARD
 				_gather(root, 18, to + back.normalized() * 4.2, to, 1.5, 0.62, 0.42)
 			_pecks(root, sc, 5, 1.3)
 			_feathers(root, 8, Vector3.ZERO, 2.6)

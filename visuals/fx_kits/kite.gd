@@ -135,7 +135,7 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 		var lands := at + RUN * 0.42
 		var back := (in_ - low) * 0.42
 		shots.append([spot + Vector3(back.x, back.y, back.z), -back, 0.36, lands - 0.04])
-		fires.append([spot, 0.55, 0.75 * (1.0 - 0.3 * maxf(spot.z / r, 0.0)), lands])
+		fires.append([spot, 0.55, 0.75 * (1.0 - 0.3 * maxf(spot.z / maxf(r, 0.01), 0.0)), lands])
 		puffs.append([spot + Vector3(0, 0.15, 0), Vector3(0, 0.8, 0), 0.95, lands])
 	FlockFx.fly(zone, FlockFx.drone(), DRONE, runs, 0.5, {"life": last, "tail": 0.2, "thick": 0.6})
 	RayFx.light(zone, AMBER, shots, 0.2, {"tip": 0.3, "taper": 0.3})

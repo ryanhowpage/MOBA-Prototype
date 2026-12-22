@@ -127,18 +127,19 @@ func dress(thing, _root: Node3D, _rec: Dictionary) -> bool:
 		if not AbilityFx._ok(u):
 			return true
 	var tie := _tie(thing.caster, thing.target, life, 0.32)
-	if tie != null:
-		tie.held = func() -> bool: return is_instance_valid(thing) and not thing.is_queued_for_deletion()
+	# One of them is down already: no rings either.
+	if tie == null:
+		return true
+	tie.held = func() -> bool: return is_instance_valid(thing) and not thing.is_queued_for_deletion()
 	for u in [thing.caster, thing.target]:
 		var sc := AbilityFx._scale(u)
 		var ride := AbilityFx.attach_root(u, life)
 		if ride == null:
 			continue
-		if tie != null:
-			# Goes with the braid, when that ends early.
-			tie.tree_exiting.connect(func() -> void:
-				if is_instance_valid(ride):
-					ride.queue_free())
+		# Goes with the braid, when that ends early.
+		tie.tree_exiting.connect(func() -> void:
+			if is_instance_valid(ride):
+				ride.queue_free())
 		for i in 2:
 			StrandFx.up(ride, StrandFx.hoop(), VIOLET if i == 0 else ROSE,
 				[[Transform3D(Basis(Vector3.BACK, 0.42 - 0.84 * i) * Basis.from_scale(Vector3(0.95, 1.0, 0.95) * sc), Vector3(0, 1.0 * sc, 0)), 0.0, 0.16 * sc]], life,

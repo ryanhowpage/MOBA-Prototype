@@ -39,21 +39,24 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 	var r: float = field.ability.radius * 0.84
 	var from: float = field.ability.delay
-	var last := maxf(field.ability.duration, 0.3) + from
+	var on := maxf(field.ability.duration, 0.3)
+	# ArcFx gives each bolt 0.8 to 1.2 of this, so the storm thins at the end
+	# but is still going when the field stops.
+	var storm := on * 1.15
 	var up := []
 	for i in 12:
 		var a := TAU * (i + 0.6 * RiseFx.odd(i)) / 12.0
 		var b := a + 0.5 + 0.5 * RiseFx.odd(i * 3)
 		var near := maxf(sin(a), 0.0)
 		up.append([Vector3(cos(a), 0, sin(a)) * r, Vector3(cos(b) * r * 0.8, (1.5 - 0.9 * near) * (0.6 + 0.6 * RiseFx.odd(i * 5)), sin(b) * r * 0.8), 0.7, from])
-	_zap(zone, up, last * 1.25, 0.62, 13.0)
+	_zap(zone, up, storm, 0.62, 13.0)
 	var over := []
 	for i in 7:
 		var a := i * 2.39996
 		var here := Vector3(cos(a), 0, sin(a)) * r * 0.25
-		over.append([here + Vector3(0, 0.1, 0), Vector3(cos(a * 1.7), 0.1 / r, sin(a * 1.7)) * r * 0.95, 0.65, from])
-	_zap(zone, over, last * 1.25, 0.5, 11.0)
-	PuffFx.burst(zone, CLOUD[0], CLOUD[1], PuffFx.disc(13, r * 0.9, r * 0.62, 0.35, from * 0.5), last, 0.34, {"glow": 0.3, "grow": 1.15, "rise": 0.02, "dense": 0.1})
+		over.append([here + Vector3(0, 0.1, 0), Vector3(cos(a * 1.7) * r * 0.95, 0.1, sin(a * 1.7) * r * 0.95), 0.65, from])
+	_zap(zone, over, storm, 0.5, 11.0)
+	PuffFx.burst(zone, CLOUD[0], CLOUD[1], PuffFx.disc(13, r * 0.9, r * 0.62, 0.35, from * 0.5), on + from * 0.5, 0.34, {"glow": 0.3, "grow": 1.15, "rise": 0.02, "dense": 0.1})
 
 
 ## Static Fan: the whole charge at once, bolts to every corner of the cone.
