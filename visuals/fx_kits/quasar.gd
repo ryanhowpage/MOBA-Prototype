@@ -11,12 +11,12 @@ const CHEST := Vector3(0, 1.2, 0)
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/quasar.gdshader")
-	grounds = ["feed", "pulse", "lens", "recoil", "jets"]
+	grounds = ["feed", "jet_pulse", "lens", "recoil", "jets"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
-		"pulse":
+		"jet_pulse":
 			_infall(root, CHEST * sc, 1.5 * sc, 0.4, 3)
 		"lens":
 			_infall(root, CHEST * sc, 1.2 * sc, 0.45, 2)
@@ -115,7 +115,7 @@ func dress(thing, root: Node3D, rec: Dictionary) -> bool:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	if rec.ground in ["pulse", "recoil"]:
+	if rec.ground in ["jet_pulse", "recoil"]:
 		StrandFx.up(root, StrandFx.hoop(), CORE, [[Transform3D(Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3.ONE * 1.1 * sc), Vector3.ZERO), 0.0, 0.32]], 0.32, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
 
 

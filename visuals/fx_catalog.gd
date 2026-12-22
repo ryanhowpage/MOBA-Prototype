@@ -552,7 +552,7 @@ const RECIPES := {
 	"passive:tachyon": ["FFE370", "FFFFFF", "chrono", "prefire", "kit", ""],
 
 	# Quasar: violet jets from a white-hot core.
-	"quasar:Q": ["B178FF", "E6E0FF", "jets", "pulse", "kit", ""],
+	"quasar:Q": ["B178FF", "E6E0FF", "jets", "jet_pulse", "kit", ""],
 	"quasar:W": ["9F5CFF", "C8F0FF", "jets", "lens", "kit", ""],
 	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "recoil", "kit", ""],
 	"quasar:R": ["A86BFF", "F0E8FF", "jets", "jets", "kit", ""],
