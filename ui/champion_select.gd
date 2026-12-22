@@ -47,8 +47,6 @@ const MODE_DELTA := -3
 const MODE_SPIRE_FIVE := -4
 const COL_BG := DarkRelay.VOID
 const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
-const COL_BLUE := Color(0.3, 0.55, 1.0)
-const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
 ## Set by main.gd before the screen is added.
@@ -1030,8 +1028,8 @@ func _refresh() -> void:
 		_your_name.text = "%s · %s" % [pick.display_name, pick.champion_class]
 	if online:
 		var humans: Array = lobby.get("humans", [0, 0])
-		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
-			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
+		_lineup.text = "[center]%dv%d on %s: %d %s, %d %s. You join the smaller team.[/center]" % [
+			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], Game.side_name(0).to_lower(), humans[1], Game.side_name(1).to_lower()]
 		_show_lineup(true)
 		return
 	if _jammer_on:

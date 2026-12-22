@@ -334,6 +334,11 @@
 			"kind": "feature",
 			"name": "minimap_portraits",
 			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "team_colors",
+			"added": "2026-12-22"
 		}
 	]
 }

@@ -235,8 +235,8 @@ func _refresh() -> void:
 	map.hovers = hovers.duplicate()
 	if spectating:
 		map.half_labels = [
-			"Blue half" if map.shown_teams.has(0) else "Hidden from Red",
-			"Red half" if map.shown_teams.has(1) else "Hidden from Blue"]
+			"%s half" % Game.side_name(0) if map.shown_teams.has(0) else "Hidden from %s" % Game.side_name(1),
+			"%s half" % Game.side_name(1) if map.shown_teams.has(1) else "Hidden from %s" % Game.side_name(0)]
 		_detail.text = "Each team captures the other team's Jammer ring to unlock its Ordnance. Once per match, no respawn."
 	else:
 		map.half_labels = ["", ""]
@@ -306,7 +306,7 @@ func _build_spectator_side() -> void:
 	var fog_row := HBoxContainer.new()
 	fog_row.add_theme_constant_override("separation", 6)
 	fog_row.add_child(DarkRelay.label("Fog Of War", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
-	for opt in [[-1, "Off"], [0, "Blue View"], [1, "Red View"]]:
+	for opt in [[-1, "Off"], [0, Game.side_name(0) + " View"], [1, Game.side_name(1) + " View"]]:
 		var b := Button.new()
 		b.text = opt[1]
 		b.focus_mode = Control.FOCUS_NONE
