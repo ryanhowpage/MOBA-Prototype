@@ -59,7 +59,7 @@ const THEMES := {
 		"dust": Color(1.0, 0.66, 0.36, 0.8), "dust_count": 200, "dust_size": 0.085,
 		"wind": Vector3(0.22, 0.16, 0.1),
 		"streaks": 0,
-		"shaft": Color(1.0, 0.84, 0.64), "shafts": 10, "shaft_strength": 0.17,
+		"shaft": Color(1.0, 0.82, 0.6), "shafts": 10, "shaft_strength": 0.08,
 		"ripple": Color(1.0, 0.9, 0.72, 0.9),
 		"creature": "gull",
 		"seed": 23,
