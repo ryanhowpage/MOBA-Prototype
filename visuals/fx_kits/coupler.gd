@@ -14,8 +14,6 @@ func _init() -> void:
 	shader = preload("res://visuals/fx_kits/coupler.gdshader")
 	grounds = ["hitch_plate", "buffer_stops", "drawbar", "rail_bed", "slack_links"]
 	shapes = ["coupling_hook"]
-	hop_size = 0.7
-	hop_trail = true
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
