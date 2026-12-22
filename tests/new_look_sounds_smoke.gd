@@ -7,7 +7,8 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
-const NEW := ["comet", "flashpoint", "keel", "rime"]
+const NEW := ["comet", "flashpoint", "keel", "rime",
+	"cordon", "albedo", "photon", "lodestar", "meridian", "cadence", "vela", "coupler", "hawser", "oort", "gyre", "geyser"]
 
 var _failures := 0
 var _heard: Array = []
@@ -32,7 +33,7 @@ func _start() -> void:
 	Audio.played.connect(func(s: String) -> void: _heard.append(s))
 	_takes()
 	await _landings()
-	_impacts()
+	await _impacts()
 	_falls()
 	await _bodies()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -60,7 +61,7 @@ func _takes() -> void:
 
 func _landings() -> void:
 	var p = Game.player
-	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R"]:
+	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "cordon:E", "meridian:W"]:
 		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
 		# Online: a client's copy of the area.
 		_heard.clear()
@@ -76,7 +77,7 @@ func _landings() -> void:
 			a.land()
 			a.free()
 		_check(_heard.count(own) == 1 and not _heard.has("area_land"), "online, %s lands with one sound of its own %s" % [st, _heard])
-		await _wait(0.15)
+		await _wait(Audio.TAIL_AFTER * 0.5)  # room for the next one
 	# A ring that is only drawn (a repulse's flash, an echo's warning) is quiet.
 	_heard.clear()
 	_ring(p, "keel:E", true).land()
@@ -142,16 +143,23 @@ func _ring(p, st: String, drawn: bool) -> AreaEffect:
 
 func _impacts() -> void:
 	var foe = _enemy()
-	for st in ["comet:Q", "flashpoint:W", "rime:Q"]:
+	for st in ["comet:Q", "flashpoint:W", "rime:Q", "cordon:Q", "photon:R", "lodestar:Q",
+			"cadence:Q", "cadence:E", "vela:Q", "coupler:Q", "coupler:E", "hawser:W", "hawser:R", "oort:Q", "gyre:R"]:
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
 		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
+		await _wait(Audio.TAIL_AFTER * 0.5)  # room for the next one
 	_heard.clear()
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "hush:E", "x": 0.0, "z": 0.0})
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "monolith:E", "x": 0.0, "z": 0.0})
 	_check(_heard.is_empty(), "abilities without an impact stay as they were %s" % [_heard])
 	Audio.play_stun(foe, "comet:R", foe.global_position)
 	_check(_heard.has("champions/comet_r_stun"), "Long Burn's crash is its stun's sound %s" % [_heard])
+	for st in ["lodestar:R", "coupler:R"]:
+		await _wait(Audio.TAIL_AFTER)
+		_heard.clear()
+		Audio.play_stun(foe, st, foe.global_position)
+		_check(_heard.has("champions/%s_stun" % st.replace(":", "_").to_lower()), "%s stuns with its own sound %s" % [st, _heard])
 
 
 func _falls() -> void:
