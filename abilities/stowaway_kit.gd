@@ -129,7 +129,6 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 				return
 			if stowed(c):
 				leave(c, false)
-			c.note_dash()
 			AbilityRunner.dash_to_unit(c, t, maxf(a.speed, 18.0), _leap_landed.bind(weakref(c), weakref(t), a), true)
 		"breakout":
 			var t = AbilityRunner.strike_target(c, point, a.cast_range)

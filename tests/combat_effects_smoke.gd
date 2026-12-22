@@ -32,6 +32,7 @@ func _ready() -> void:
 	_ultimate_timers()
 	_stun_cues()
 	_charge_fog()
+	_dash_cues()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -185,3 +186,18 @@ func _charge_fog() -> void:
 	Game.player = null
 	c.free()
 	listener.free()
+
+
+func _dash_cues() -> void:
+	var c := unit("stowaway", Game.TEAM_BLUE)
+	var gyre := unit("gyre", Game.TEAM_RED, 2.7)
+	gyre.note_buffed(gyre, 5.0)
+	var cues := []
+	var listen := func(kind, _who, _pos, info):
+		if kind == "passive" and info.get("effect") == "slow_target":
+			cues.append(kind)
+	Game.fx.connect(listen)
+	check(c.cast("E", gyre.position) and cues.size() == 1, "one Jump Ship triggers Pressure Front once")
+	Game.fx.disconnect(listen)
+	gyre.free()
+	c.free()
