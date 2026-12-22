@@ -442,6 +442,20 @@ static func _hollow_warden() -> Node3D:
 			var knee := _pivot(leg, "", Vector3(sx * 0.25, -0.3, 0))
 			rig.pose_part("knee_" + key, knee)
 			_mi(knee, _cyl(0.16, 0.22, 0.55, 6), hull, Vector3(0, -0.22, 0))
+	# Pivots of the sculpted mesh's loose parts, for the animations: wing
+	# cases that swing open off the crystal bed, tail, jaw, feelers, feet and
+	# the salvaged chain. After every older part: their order is the mesh's.
+	for s in [-1.0, 1.0]:
+		var side := "r" if s > 0 else "l"
+		var case := _pivot(body, "", Vector3(s * 0.2, 0.42, 0.5))
+		rig.pose_part("case_" + side, case)
+		rig.pose_part("antenna_" + side, _pivot(head, "", Vector3(s * 0.27, 0.08, 0.27)))
+		if s < 0:
+			rig.pose_part("chain", _pivot(case, "", Vector3(-0.69, -0.42, -0.62)))
+	rig.pose_part("tail", _pivot(body, "", Vector3(0, 0.0, -0.8)))
+	rig.pose_part("jaw", _pivot(head, "", Vector3(0, -0.16, 0.1)))
+	for key in ["fl", "fr", "bl", "br"]:
+		rig.pose_part("foot_" + key, _pivot(rig.parts["knee_" + key], "", Vector3(0, -0.4, 0)))
 	return rig
 
 
