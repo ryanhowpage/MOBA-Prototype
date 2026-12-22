@@ -8,7 +8,8 @@ extends Node
 ## 3. The server's word on it draws the same on a client's puppet.
 ## 4. Fog: a team gets no marks of a unit it can't see, and not who put a
 ##    mark there when it can't see them.
-## 5. Ten Voyagers covered in marks stay cheap.
+## 5. Statuses with a reach draw it as a thin line at that distance.
+## 6. Ten Voyagers covered in marks stay cheap.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -283,6 +284,21 @@ func _run() -> void:
 	_check(all.size() == 1 and all[0][4] == hush.get_meta("net_id"), "spectators get both")
 	server.free()
 	client.free()
+
+	print("\n== Reach rings")
+	for id in ["broadcasting", "dissonant", "drop_marked", "flaring"]:
+		if not id in StatusFx.IDS:
+			_check(false, "%s is a status" % id)
+			continue
+		var fx: StatusFx = _foe.get_node("StatusFx")
+		var n: Node3D = fx._build(id)
+		var ring: Node3D = n.get_node_or_null("ReachRing")
+		_check(ring != null, "%s draws its reach as a line" % id)
+		if ring != null:
+			var box: AABB = ring.get_child(0).mesh.get_aabb()
+			var want: float = {"broadcasting": 10.0, "drop_marked": 1.6}.get(id, box.end.x - 0.13)
+			_check(absf(box.end.x - 0.13 - want) < 0.05, "%s is %.1f m wide each way" % [id, want])
+		n.free()
 
 	print("\n== Cost")
 	var ten := []

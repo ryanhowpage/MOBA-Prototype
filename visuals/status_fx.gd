@@ -892,8 +892,7 @@ func _build(id: String) -> Node3D:
 			var d = unit.get("data")
 			if d != null and d.passive != null and d.passive.alternate_radius > 0.0:
 				reach = d.passive.alternate_radius
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.45), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.1,
-				"speed": 0.0, "size": reach * 2.0})
+			n.add_child(ReachRing.make(c, reach))
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
@@ -959,8 +958,7 @@ func _build(id: String) -> Node3D:
 			var reach := 10.0
 			if unit.has_meta("broadcast_radius"):
 				reach = float(unit.get_meta("broadcast_radius"))
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.35), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
-				"speed": 0.0, "size": reach * 2.0, "grow_out": true})
+			n.add_child(ReachRing.make(c, reach, 1.0))
 			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
 			n.add_child(Pulse.new())
 		"orbit_spin":
@@ -1082,8 +1080,7 @@ func _build(id: String) -> Node3D:
 		"drop_marked":
 			# Drogue's Drop is coming down here: a wide ember warning ring that
 			# keeps closing in at the feet and a falling streak overhead.
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.85), "pos": Vector3(0, 0.07, 0), "amount": 4, "life": 0.6,
-				"speed": 0.0, "size": 3.2})
+			n.add_child(ReachRing.make(c, 1.6, -1.0))
 			_emit(n, {"tex": "slash", "col": c, "box": Vector3(0.2, 0.1, 0.2), "pos": head + Vector3(0, 2.5, 0), "amount": 6,
 				"life": 0.5, "speed": 5.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.3})
 			n.add_child(Pulse.new())
@@ -1121,8 +1118,7 @@ func _build(id: String) -> Node3D:
 				for ab in unit.data.abilities:
 					if ab != null and ab.kind == "flare_aura":
 						reach = ab.radius
-			_emit(n, {"tex": "ring", "reach_ring": true, "col": Color(c, 0.65), "pos": Vector3(0, 0.07, 0), "amount": 3, "life": 0.6,
-				"speed": 0.0, "size": reach * 2.0})
+			n.add_child(ReachRing.make(c, reach))
 			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
 				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})
 			_emit(n, {"tex": "spark", "col": Color("FFF0B0"), "box": Vector3(0.3, 0.5, 0.3) * sc, "pos": chest, "amount": 10,
@@ -1197,6 +1193,72 @@ class Pulse extends Node:
 		for c in get_parent().get_children():
 			if c is MeshInstance3D:
 				c.scale = Vector3.ONE * k
+
+
+## A thin, crisp ring on the floor at exactly the reach a status has. The line
+## stays put, so it can be read as a border; `roll` adds two fainter lines that
+## travel out to it (1) or close in from it (-1).
+class ReachRing extends Node3D:
+	const SEGMENTS := 96
+	const PERIOD := 1.6
+	## The line's profile, in meters from its middle: ink, color, color, ink.
+	const PROFILE := [[-0.13, 0.0], [-0.075, 0.55], [-0.045, 1.0], [0.045, 1.0], [0.075, 0.55], [0.13, 0.0]]
+	var _roll := 0.0
+	var _t := 0.0
+	var _rollers := []
+
+	static func make(c: Color, reach: float, roll := 0.0) -> ReachRing:
+		var r := ReachRing.new()
+		r.name = "ReachRing"
+		r.position.y = 0.08
+		r._roll = roll
+		r._line(c, reach, 0.8)
+		if roll != 0.0:
+			for i in 2:
+				r._rollers.append(r._line(c, reach, 0.4))
+		return r
+
+	func _line(c: Color, reach: float, alpha: float) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _hoop(reach)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_color = Color(c, alpha)
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("alpha", alpha)
+		add_child(mi)
+		return mi
+
+	static func _hoop(reach: float) -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in SEGMENTS + 1:
+			var a := TAU * i / SEGMENTS
+			for p in PROFILE:
+				# The edges are ink, so the line reads on a pale deck too.
+				var lit: float = 1.0 if p[1] == 1.0 else 0.0
+				st.set_color(Color(lit, lit, lit, p[1]))
+				st.add_vertex(Vector3(sin(a), 0, cos(a)) * (reach + p[0]))
+		var n := PROFILE.size()
+		for i in SEGMENTS:
+			for j in n - 1:
+				var v := i * n + j
+				for k in [v, v + 1, v + n, v + 1, v + n + 1, v + n]:
+					st.add_index(k)
+		return st.commit()
+
+	func _process(delta: float) -> void:
+		_t += delta
+		for i in _rollers.size():
+			var k := fposmod(_t / PERIOD + 0.5 * i, 1.0)
+			var out := k if _roll > 0.0 else 1.0 - k
+			var mi: MeshInstance3D = _rollers[i]
+			mi.scale = Vector3.ONE * maxf(out, 0.02)
+			mi.material_override.albedo_color.a = float(mi.get_meta("alpha")) * sin(PI * k)
 
 
 ## Drone Druid's brood buffs on a minion, one small icon each over its head,
