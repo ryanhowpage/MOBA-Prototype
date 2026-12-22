@@ -2,6 +2,8 @@
 
 Download the [latest DEV build of RelayDesignTools.exe](https://github.com/ryanhowpage/MOBA-Prototype/releases/download/design-tools-latest/RelayDesignTools.exe) and launch it on Windows x64. The app uses Microsoft Edge WebView2 and offers the Microsoft download page if the runtime is missing.
 
+**When the repository is private**, that link and the GitHub Pages address below stop working. CI then publishes the app and the pages once a day (or when *Relay Design Tools* is run by hand) to a private address in the launcher's storage, which `python tools/server_publish.py design-base` prints. Download `RelayDesignTools.exe` from there once, and on the iPad open `index.html` there and add it to the Home Screen again.
+
 The sidebar opens the tools, including the weekly Voyager And Item Review sheet (it replaced the two codex tabs on 2026-12-12). The app starts with embedded pages, checks DEV on launch, and checks again when you press **Sync**. A successful update reloads the selected page. If the network or validation fails, the status line identifies the available copy. The app normally uses port 47821, with fallback through 47830. Board and form drafts belong to the browser origin, including the port.
 
 When the app finds a local relay mailbox, **Send To Claude** delivers the current form summary or rework order to the local relay. The subject includes the release timing from that summary. The relay sync helper delivers queued requests when running.

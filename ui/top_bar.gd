@@ -82,7 +82,7 @@ func _draw() -> void:
 	# Destroyed towers are freed, so remember the most each team has had.
 	_named = false
 	for team in Game.teams():
-		_named = _named or Game.team_name(team) != Game.TEAM_NAMES[team]
+		_named = _named or Game.team_name(team) != Game.side_name(team)
 		_tower_peak[team] = maxi(_tower_peak[team], towers[team])
 	if not roster or get_viewport_rect().size.x < ROSTER_MIN_WIDTH:
 		teams = [[], [], []]

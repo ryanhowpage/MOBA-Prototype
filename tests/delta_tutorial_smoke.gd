@@ -65,10 +65,13 @@ func _check_data() -> void:
 					seats[c] = true
 		var ok := seats.size() == 9
 		for step in data.steps:
-			var text := Tutorial.render_prompt(step.prompt, d)
+			var text := Tutorial.render_prompt(step.title + step.prompt, d)
 			ok = ok and not text.is_empty() and not text.contains("{")
 		var levels: Array = d.talent_tiers.map(func(t: TalentTier) -> int: return t.level) if "talent_tiers" in d else [10, 15, 20, 25]
 		check(ok and levels == [10, 15, 20, 25], "%s: nine different Voyagers, prompts and talent levels" % d.display_name)
+	TeamColors.use("high_contrast")
+	check(Tutorial.render_prompt(data.steps[9].title, null) == "Knock Out White", "the text uses the team names of the player's color set")
+	TeamColors.use(TeamColors.CLASSIC)
 	var text := {}
 	for step in data.steps:
 		text[step.id] = step.prompt

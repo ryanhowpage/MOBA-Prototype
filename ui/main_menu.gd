@@ -946,7 +946,7 @@ func _uncover() -> void:
 		if other != null and not other.is_queued_for_deletion():
 			return
 	for c in get_children():
-		if (c is ItemsScreen or c is ProfileScreen or c is QueueScreen) and not c.is_queued_for_deletion():
+		if (c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
 	_chip.show_state(AccountProgress.current())
@@ -966,6 +966,7 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 		_collection.name = "Collection"
 		_collection.closed.connect(_on_collection_closed)
 		_collection.profile_pressed.connect(open_profile)
+		_collection.history_pressed.connect(open_match_history)
 		add_child(_collection)
 	_menu_center.visible = false
 	# The Collection is opaque: stop drawing the 3D scene behind it.
@@ -975,14 +976,22 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
 func open_profile() -> void:
-	var profile := ProfileScreen.new()
+	_open_from_collection(ProfileScreen.new())
+
+
+## Opens Match History (ui/match_history_screen.gd) over the menu.
+func open_match_history() -> void:
+	_open_from_collection(MatchHistoryScreen.new())
+
+
+func _open_from_collection(screen: AccountPage) -> void:
 	if _collection != null and _collection.visible:
-		# Hidden, so its pages don't take the Profile's keys. Back returns to it.
+		# Hidden, so its pages don't take the screen's keys. Back returns to it.
 		_collection.hide()
-		profile.closed.connect(func() -> void:
+		screen.connect("closed", func() -> void:
 			_collection.show()
 			_collection.refresh())
-	_cover_with(profile)
+	_cover_with(screen)
 
 
 ## Opens the Ranked screen (ui/ranked_screen.gd) over the menu.
@@ -1012,7 +1021,7 @@ func join_ranked(address: String) -> bool:
 	MatchLoading.cancel(self)
 	_cancel_connect()
 	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
+		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
 			c.queue_free()
 	close_collection()
 	_show_join()

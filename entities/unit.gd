@@ -1815,7 +1815,8 @@ func _build_bar() -> void:
 	var sq := QuadMesh.new()
 	sq.size = Vector2(bar_width, 0.13)
 	_shield_fill.mesh = sq
-	_shield_fill.material_override = make_overlay_mat(Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
+	_shield_fill.material_override = make_overlay_mat(
+		TeamColors.SHIELD_ON_PALE if TeamColors.is_pale(team_color) else Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
 

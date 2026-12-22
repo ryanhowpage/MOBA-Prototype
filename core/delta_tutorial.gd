@@ -199,7 +199,7 @@ func advance() -> void:
 	var step: Dictionary = steps[index]
 	step_id = step.id
 	_enter_step()
-	lesson.present(index + 1, steps.size(), step.title, Tutorial.render_prompt(step.prompt, player.data),
+	lesson.present(index + 1, steps.size(), Tutorial.render_prompt(step.title, player.data), Tutorial.render_prompt(step.prompt, player.data),
 		{"reward": "continue", "finish": "finish"}.get(step_id, step_id))
 	_show_checks()
 
@@ -215,7 +215,7 @@ func _enter_step() -> void:
 				add_child(ring)
 				ring.global_position = at
 				NpcCue.marker(ring, MARKER_RADIUS, NEUTRAL_MARK, 6, 0.06, 0.3)
-				_marks.append({"at": at, "label": "Red Lane" if lane == TO_RED else "Green Lane", "node": ring, "done": false})
+				_marks.append({"at": at, "label": "%s Lane" % Game.side_name(RED if lane == TO_RED else GREEN), "node": ring, "done": false})
 			# Your allies hold a lane each, behind its outer tower.
 			for i in 2:
 				teams[BLUE][i + 1].order_move(Game.lanes[[TO_RED, TO_GREEN][i]].team_point(BLUE, from - 9.0))
@@ -385,7 +385,7 @@ func _show_checks() -> void:
 		"lanes":
 			lesson.set_checks(_marks.map(func(m: Dictionary) -> Array: return [m.label, m.done]))
 		"fight":
-			lesson.set_checks([["Red Takedown", takedowns.has(RED)], ["Green Takedown", takedowns.has(GREEN)]])
+			lesson.set_checks([RED, GREEN].map(func(t: int) -> Array: return ["%s Takedown" % Game.side_name(t), takedowns.has(t)]))
 		_:
 			lesson.set_checks([])
 

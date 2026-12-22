@@ -3,7 +3,7 @@
   "short_name": "Design Tools",
   "description": "Ryan's in-game design tools, synced to DEV.",
   "id": "./",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

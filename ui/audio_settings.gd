@@ -257,6 +257,8 @@ func _ready() -> void:
 	faces.toggled.connect(Display.set_minimap_portraits)
 	_refreshers.append(func() -> void: faces.set_pressed_no_signal(Display.minimap_portraits))
 	_toggle_row(gameplay, faces)
+	gameplay.add_child(_heading("Colorblind And Team Colors"))
+	_add_team_color_rows(gameplay)
 	gameplay.add_child(_heading("Account"))
 	_add_account_rows(gameplay)
 
@@ -441,6 +443,47 @@ func _labeled_row(parent: VBoxContainer, title: String) -> HBoxContainer:
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
 	return row
+
+
+## The team color set, a swatch per team, and what it does. The pick shows in
+## the world from the next match on (core/team_colors.gd).
+func _add_team_color_rows(parent: VBoxContainer) -> void:
+	var pick := _picker(parent, "Team Colors", TeamColors.labels(), maxi(TeamColors.IDS.find(Display.team_colors), 0),
+		func(i: int) -> void: Display.set_team_colors(TeamColors.IDS[i]))
+	pick.tooltip_text = NewContent.tag_feature("The colors of the teams on health bars, the minimap, structures, lights and the scoreboard. It only changes your own screen, and team names follow the colors you pick.", "team_colors")
+	var row := _labeled_row(parent, "")
+	var swatches: Array[Label] = []
+	for t in Game.TEAMS:
+		var l := DarkRelay.label("", DarkRelay.FS_BODY)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		swatches.append(l)
+	var note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(note)
+	_refreshers.append(func() -> void:
+		var picked: Dictionary = TeamColors.SETS[Display.team_colors]
+		pick.select(maxi(TeamColors.IDS.find(Display.team_colors), 0))
+		for t in swatches.size():
+			var col: Color = picked.teams[t]
+			var box := StyleBoxFlat.new()
+			box.bg_color = col
+			box.set_corner_radius_all(DarkRelay.R_CTL)
+			swatches[t].add_theme_stylebox_override("normal", box)
+			swatches[t].text = picked.names[t]
+			swatches[t].add_theme_color_override("font_color", Color.WHITE if col.get_luminance() < 0.35 else DarkRelay.VOID)
+		note.text = "Your new colors show from the next match." if Display.team_colors_waiting() \
+			else "The third color is for The Delta. Only your own screen changes.")
+	_refreshers[-1].call()
+	Display.team_colors_changed.connect(_refresh_team_colors)
+
+
+func _refresh_team_colors() -> void:
+	for r in _refreshers:
+		r.call()
 
 
 ## Two even columns of check boxes, for groups of on/off options.
