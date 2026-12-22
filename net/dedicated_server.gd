@@ -514,6 +514,8 @@ var _ranked_id := ""
 ## --unranked-queue or --unranked-queue=false; without either, the always-on
 ## LIVE and DEV servers offer themselves (_takes_queue).
 var _queue_flag := ""
+## Ticks (ms) until which the lobby is kept for a match from the queue.
+var _queue_hold_until := 0
 var _held_labels := {}
 var _account_replacement := false
 # Only while a game is in progress. Never let a guest claim a signed-in identity.
@@ -2080,6 +2082,22 @@ func tell_lobby(text: String) -> void:
 func empty_lobby(why: String) -> void:
 	for id in _peers.keys() + _spectators.keys():
 		_disconnect_account(id, why)
+
+
+## Keeps the lobby empty while the players of a found match accept.
+func hold_for_queue(seconds: float) -> void:
+	if ranked != null or phase != PHASE_LOBBY:
+		return
+	_queue_hold_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	if seconds > 0.0:
+		empty_lobby(QueueHost.TAKEN)
+
+
+func _refuse_during_hold(peer_id: int) -> bool:
+	if ranked != null or phase != PHASE_LOBBY or Time.get_ticks_msec() >= _queue_hold_until:
+		return false
+	_disconnect_account(peer_id, QueueHost.TAKEN)
+	return true
 
 
 ## Plays a match from the unranked queue on this running server.
@@ -4524,6 +4542,8 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	var returning := _return_seat(key) if not _tournament() and ranked == null and previous == 0 else []
 	if _refuse_during_drain(peer_id, ranked != null or rejoining or previous != 0 or not returning.is_empty()):
 		return
+	if _refuse_during_hold(peer_id):
+		return
 	if not returning.is_empty() and _is_draining():
 		seat = returning
 	if seat.is_empty():
@@ -4589,6 +4609,8 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	var previous := _account_peer(_spectators, account)
 	var key := _return_key(account, player_name)
 	if _refuse_during_drain(peer_id, previous != 0 or _return_watchers.has(key)):
+		return
+	if _refuse_during_hold(peer_id):
 		return
 	if _spectators.size() >= max_spectators and previous == 0:
 		_reject.rpc_id(peer_id, "No spectator slots left on this server.")

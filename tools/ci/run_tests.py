@@ -117,6 +117,8 @@ ONLINE: dict[str, list[dict]] = {
 		srv(t("ranked_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:{port}",
 			"--unranked-queue", "--team-size=1", "--map=spire", "--end-after=10", "--status-file={tmp}/status.json"),
 		run(t("unranked_online_client"), "--as=a_charlie", "--walk-in"),
+		wait(r"RankedSmoke: holds the server"),
+		run(t("unranked_online_client"), "--as=a_charlie", "--late"),
 		wait(r"DedicatedServer: unranked match casual from the queue"),
 		run(t("unranked_online_client"), "--as=a_charlie", "--stranger"),
 		par(t("unranked_online_client"), "--as=a_alpha"),

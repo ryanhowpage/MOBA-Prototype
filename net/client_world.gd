@@ -2349,7 +2349,7 @@ func _back_to_menu(notice: String) -> bool:
 			add_child(_leave)
 		return false
 	if net != null:
-		if net != null and net.queue_mode() != "":
+		if net.queue_mode() != "" and not net.spectating and not net.replaying:
 			RankedClient.instance(get_tree()).open_screen = net.queue_mode()
 		net.leave()
 	MainMenu.notice = notice

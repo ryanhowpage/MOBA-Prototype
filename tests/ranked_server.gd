@@ -19,6 +19,10 @@ var _end_after := 0.0
 static var _cancel_lost := false
 ## Times the server asked for work with people in its lobby.
 static var _asks := 0
+## Tickets given to a_charlie, and when (ms) the second one came: the lobby is
+## held from the first walk-in until just after the next one tried.
+static var _walk_ins := 0
+static var _walked_in_at := 0
 
 
 func smoke_public_keys(port: int) -> Dictionary:
@@ -93,11 +97,17 @@ func _answer(method: String, path: String, head: String, body) -> Dictionary:
 	if path == "/v1/ticket":
 		for account in NAMES:
 			if head.contains("Bearer " + session_token(account)):
+				if account == "a_charlie":
+					_walk_ins += 1
+					_walked_in_at = Time.get_ticks_msec()
 				return {"ticket": _signer.make_ticket(_port, {"sub": account, "name": NAMES[account]})}
 	elif path == "/v1/ranked/servers":
 		_asks += 0 if body.idle else 1
 		if _asks == 0 or not body.idle:
 			return {"open": true, "match": "", "wanted": not body.idle}
+		if _walk_ins < 2 or Time.get_ticks_msec() - _walked_in_at < 2000:
+			print("RankedSmoke: holds the server")
+			return {"open": true, "match": "", "wanted": false, "held": true}
 		print("RankedSmoke: gives %s its match" % body.address)
 		return {"open": true, "match": "casual", "wanted": false, "map": "prime", "team_size": 2}
 	elif path == "/v1/ranked/matches/casual":

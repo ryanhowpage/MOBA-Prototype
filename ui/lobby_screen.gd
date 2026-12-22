@@ -1200,7 +1200,7 @@ func _is_ranked() -> bool:
 func _back_to_menu(notice: String) -> void:
 	MatchLoading.cancel(self)
 	if net != null:
-		if _from_queue():
+		if _from_queue() and not net.spectating and not net.replaying:
 			RankedClient.instance(get_tree()).open_screen = net.queue_mode()
 		net.leave()
 		net.stop_local_server()

@@ -17,8 +17,8 @@ func unrankedSetup(t *testing.T, n int) *rankedFixture {
 }
 
 type serverReply struct {
-	Open, Wanted bool
-	Match        string
+	Open, Wanted, Held bool
+	Match              string
 }
 
 func (f *rankedFixture) ask(idle bool) (r serverReply) {
@@ -200,6 +200,58 @@ func TestUnrankedMissedAccept(t *testing.T) {
 	f.tick()
 	if got := f.me(0).Queue; got.State != "found" || got.Needed != 2 {
 		t.Fatalf("the other two go on: %+v", got)
+	}
+}
+
+// The server stays kept while the players accept, even if someone walked into
+// its lobby.
+func TestUnrankedServerHeld(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	if f.ask(true).Held {
+		t.Fatal("held without a match")
+	}
+	f.queueUnranked(0, 1)
+	f.wait(190*time.Second, true)
+	if f.me(0).Queue.State != "found" || !f.ask(false).Held {
+		t.Fatal("the server must be held for the offer")
+	}
+	f.call(0, "POST", "accept", nil, 200)
+	f.call(1, "POST", "accept", nil, 200)
+	got := ""
+	for i := 0; i < 400 && got == ""; i++ {
+		got = f.ask(false).Match
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got == "" {
+		t.Fatal("a full lobby kept the match away from its server")
+	}
+
+	f = unrankedSetup(t, 2)
+	f.queueUnranked(0, 1)
+	f.wait(190*time.Second, true)
+	f.call(0, "POST", "leave", nil, 200)
+	if f.ask(true).Held {
+		t.Fatal("a broken offer lets the server go")
+	}
+}
+
+// When everyone leaves, those who were gone for long wait.
+func TestMatchEmptied(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	f.queueUnranked(0, 1)
+	f.wait(190*time.Second, true)
+	match, _ := f.begin(0, 1)
+	f.server("POST", "/v1/ranked/matches/"+match+"/cancel", map[string]any{"reason": "empty", "accounts": []string{}, "away": map[string]float64{f.id[0]: 420, f.id[1]: 60, "a_stranger": 900}}, 200)
+	if a, b := f.me(0).Unranked, f.me(1).Unranked; a.Penalty != "quit" || b.Penalty != "" {
+		t.Fatalf("waits %q %q", a.Penalty, b.Penalty)
+	}
+
+	f = rankedSetup(t, 10)
+	match = f.play()
+	before := f.me(0).You.Rating
+	f.server("POST", "/v1/ranked/matches/"+match+"/cancel", map[string]any{"reason": "empty", "away": map[string]float64{f.id[0]: 420, f.id[1]: 60}}, 200)
+	if a, b := f.me(0), f.me(1); a.Penalty != "left" || b.Penalty != "" || a.Last.Outcome != "left" {
+		t.Fatalf("ranked: %v, %+v then %+v", before, a, b)
 	}
 }
 

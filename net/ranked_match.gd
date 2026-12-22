@@ -169,7 +169,8 @@ func report() -> Dictionary:
 	return {"match": id, "away": away.duplicate()}
 
 
-## Tells the account service the match was called off, and who caused it.
+## Tells the account service the match was called off, and who caused it. When
+## everyone left, it decides from the time each one was away.
 func call_off(reason: String, who: Array) -> void:
 	over = true
 	_calling_off = true
@@ -184,7 +185,7 @@ func is_calling_off() -> bool:
 
 
 func _send_cancel(reason: String, who: Array) -> void:
-	var body := JSON.stringify({"reason": reason, "accounts": who})
+	var body := JSON.stringify({"reason": reason, "accounts": who, "away": away if reason == "empty" else {}})
 	for delay in [0, 2, 5, 15]:
 		if delay > 0:
 			await get_tree().create_timer(delay, true, false, true).timeout

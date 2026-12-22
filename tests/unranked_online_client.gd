@@ -2,7 +2,8 @@ extends Node
 ## Unranked queue online test, run through tools/ci/run_tests.py
 ## (unranked_online) against tests/ranked_server.tscn --unranked-queue.
 ## --as=ACCOUNT says who we are. --walk-in joins the open lobby and is moved
-## out for the queue, --stranger expects to be refused during the queue's
+## out for the queue, --late is refused while a match waits for its players,
+## --stranger expects to be refused during the queue's
 ## match, --quit-draft leaves the draft for good and a bot takes over.
 
 const RankedServer := preload("res://tests/ranked_server.gd")
@@ -49,6 +50,10 @@ func _run() -> void:
 		_check(_net.queue_mode() == "" and _net.lobby.get("map") == "spire" and _net.lobby.get("admin", false), "with its own settings and a leader")
 		_check(await _until(func(): return _notices.has(QueueHost.LOBBY_NOTICE), 10.0), "it hears that the queue waits")
 		_check(await _until(func(): return _rejected == QueueHost.LOBBY_CLOSED, 10.0), "and closes when no draft starts (%s)" % _rejected)
+		_finish()
+		return
+	if "--late" in args:
+		_check(await _until(func(): return _rejected == QueueHost.TAKEN, 10.0) and _lobbies.is_empty(), "nobody walks in while the players of a found match accept (%s)" % _rejected)
 		_finish()
 		return
 	if "--stranger" in args:

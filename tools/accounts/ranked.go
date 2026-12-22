@@ -77,6 +77,7 @@ type queueServer struct {
 	seen             int64
 	match            string // given to it
 	taken            bool   // and it has asked for the seats
+	held             bool   // kept for the offer that is out now
 }
 
 // queueParty holds two to five friends who queue together, leader first.
@@ -205,12 +206,26 @@ func (q *rankedQueue) freeServer(channel string, now int64) *queueServer {
 	return best
 }
 
-// startUnrankedMatch gives the match to a free server and waits until that
-// server has asked for the seats.
+// heldServer finds the server that was kept for the offer that is out, nil if
+// it is gone.
+func (q *rankedQueue) heldServer(channel string, now int64) *queueServer {
+	for _, server := range q.servers {
+		if server.channel == channel && server.held && server.match == "" && now-server.seen <= serverGoneSeconds {
+			return server
+		}
+	}
+	return nil
+}
+
+// startUnrankedMatch gives the match to the server kept for it, or to another
+// free one, and waits until that server has asked for the seats.
 func (s *service) startUnrankedMatch(channel, match string) (string, error) {
 	q := s.ranked
 	q.mu.Lock()
-	server := q.freeServer(channel, s.now().Unix())
+	server := q.heldServer(channel, s.now().Unix())
+	if server == nil {
+		server = q.freeServer(channel, s.now().Unix())
+	}
 	if server != nil {
 		server.match, server.taken = match, false
 	}
@@ -237,7 +252,9 @@ func (s *service) startUnrankedMatch(channel, match string) (string, error) {
 }
 
 // queueServerAsk is how a running server offers itself. The answer names the
-// match it should play, and whether players are waiting for a server.
+// match it should play, whether players are waiting for a server, and whether
+// this one is held: a match was found and its players are accepting, so nobody
+// else may come in.
 func (s *service) queueServerAsk(w http.ResponseWriter, r *http.Request) error {
 	if !s.cfg.servers[remote(r)] {
 		return fail(403, "forbidden", "A registered game server is required.")
@@ -275,7 +292,7 @@ func (s *service) queueServerAsk(w http.ResponseWriter, r *http.Request) error {
 	if !input.Idle && q.freeServer(channel, now) == nil {
 		_, wanted = s.pickMatch(channel, modeUnranked, s.rules.Channels[channel].TeamSize, now)
 	}
-	respond(w, 200, map[string]any{"open": true, "match": server.match, "wanted": wanted, "map": s.rules.Map, "team_size": s.rules.Channels[channel].TeamSize})
+	respond(w, 200, map[string]any{"open": true, "match": server.match, "wanted": wanted, "held": server.held && q.offering(channel), "map": s.rules.Map, "team_size": s.rules.Channels[channel].TeamSize})
 	return nil
 }
 
@@ -333,8 +350,18 @@ func (s *service) quitUnranked(tx *sql.Tx, id, channel, match string) error {
 	return penalize(tx, id, channel, "quit", now, now+60*rule.WaitsMinutes[min(n, len(rule.WaitsMinutes)-1)], match)
 }
 
+// banLeaver makes someone who left a ranked match wait, longer each time.
+func (s *service) banLeaver(tx *sql.Tx, id, channel, match string) error {
+	now, rule := s.now().Unix(), s.rules.Leaver
+	n, e := penaltiesSince(tx, id, channel, "left", now-rule.ForgetDays*86400)
+	if e != nil {
+		return e
+	}
+	return penalize(tx, id, channel, "left", now, now+60*rule.BansMinutes[min(n, len(rule.BansMinutes)-1)], match)
+}
+
 // losePoints takes points outside of a match result, such as for leaving.
-func (s *service) losePoints(tx *sql.Tx, id, channel string, season int, points float64, match string) error {
+func (s *service) losePoints(tx *sql.Tx, id, channel string, season int, points float64, match, outcome string) error {
 	p, e := s.rankedPlayer(tx, id, channel, season)
 	if e != nil {
 		return e
@@ -345,7 +372,7 @@ func (s *service) losePoints(tx *sql.Tx, id, channel string, season int, points 
 	if e = writeRanked(tx, id, channel, season, p); e != nil {
 		return e
 	}
-	return s.keepResult(tx, id, channel, season, match, "left_draft", before, p)
+	return s.keepResult(tx, id, channel, season, match, outcome, before, p)
 }
 
 func (s *service) keepResult(tx *sql.Tx, id, channel string, season int, match, outcome string, before, after rankedPlayer) error {
@@ -459,8 +486,14 @@ func (s *service) rankedTick(ctx context.Context) error {
 			}
 		}
 		// One at a time: the offer below needs the free server.
-		if k := channel + " " + modeUnranked; open[k] && now >= q.hold[k] && q.freeServer(channel, now) != nil && !q.offering(channel) {
-			s.offerMatch(channel, modeUnranked, c.TeamSize, now)
+		if k := channel + " " + modeUnranked; open[k] && now >= q.hold[k] && !q.offering(channel) {
+			if free := q.freeServer(channel, now); free != nil && s.offerMatch(channel, modeUnranked, c.TeamSize, now) {
+				for _, server := range q.servers {
+					if server.channel == channel {
+						server.held = server == free
+					}
+				}
+			}
 		}
 	}
 	for k, at := range q.seen {
@@ -1240,8 +1273,9 @@ func (s *service) rankedRoster(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// rankedCancel ends a match that never got going. The players named lose a
-// few points and wait; nobody else's rating changes.
+// rankedCancel ends a match without a result. In one that never got going the
+// players named lose a few points and wait. When a match emptied out, those
+// who were away long enough count as leavers. Nobody else's rating changes.
 func (s *service) rankedCancel(w http.ResponseWriter, r *http.Request) error {
 	if !s.cfg.servers[remote(r)] {
 		return fail(403, "forbidden", "A registered game server is required.")
@@ -1249,6 +1283,7 @@ func (s *service) rankedCancel(w http.ResponseWriter, r *http.Request) error {
 	var input struct {
 		Reason   string
 		Accounts []string
+		Away     map[string]float64
 	}
 	if e := body(w, r, &input); e != nil {
 		return e
@@ -1267,6 +1302,11 @@ func (s *service) rankedCancel(w http.ResponseWriter, r *http.Request) error {
 		if _, e = tx.Exec("UPDATE ranked_matches SET state='cancelled',ended_at=?,note=? WHERE id=?", now, clip(input.Reason, 40), id); e != nil {
 			return e
 		}
+		for account, seconds := range input.Away {
+			if seconds > s.rules.Leaver.AwaySeconds && !slices.Contains(input.Accounts, account) {
+				input.Accounts = append(input.Accounts, account)
+			}
+		}
 		for _, account := range input.Accounts {
 			var seated int
 			if e = tx.QueryRow("SELECT COUNT(*) FROM ranked_seats WHERE match_id=? AND account_id=?", id, account).Scan(&seated); e != nil {
@@ -1281,7 +1321,16 @@ func (s *service) rankedCancel(w http.ResponseWriter, r *http.Request) error {
 				}
 				continue
 			}
-			if e = s.losePoints(tx, account, channel, season, s.rules.DraftLeaver.Points, id); e != nil {
+			if input.Away[account] > s.rules.Leaver.AwaySeconds {
+				if e = s.losePoints(tx, account, channel, season, s.rules.Leaver.Points, id, "left"); e == nil {
+					e = s.banLeaver(tx, account, channel, id)
+				}
+				if e != nil {
+					return e
+				}
+				continue
+			}
+			if e = s.losePoints(tx, account, channel, season, s.rules.DraftLeaver.Points, id, "left_draft"); e != nil {
 				return e
 			}
 			if e = penalize(tx, account, channel, "draft", now, now+s.rules.DraftLeaver.WaitMinutes*60, id); e != nil {
@@ -1378,12 +1427,7 @@ func (s *service) rateMatch(tx *sql.Tx, m report) error {
 				p.then.Rating = costs[p.id]
 			}
 			p.then.Rating -= s.rules.Leaver.Points
-			n, e := penaltiesSince(tx, p.id, channel, "left", now-s.rules.Leaver.ForgetDays*86400)
-			if e != nil {
-				return e
-			}
-			bans := s.rules.Leaver.BansMinutes
-			if e = penalize(tx, p.id, channel, "left", now, now+60*bans[min(n, len(bans)-1)], id); e != nil {
+			if e = s.banLeaver(tx, p.id, channel, id); e != nil {
 				return e
 			}
 		case won:

@@ -2,9 +2,10 @@ class_name QueueHost
 extends Node
 ## Lets a server that is already running play unranked matches. The always-on
 ## LIVE and DEV servers do once they require accounts; --unranked-queue turns it
-## on elsewhere and --unranked-queue=false off. While nobody is in its lobby it asks the account service
-## for work every few seconds; the service answers with a match once enough
-## players have accepted (tools/accounts/ranked.go, queueServerAsk). The server
+## on elsewhere and --unranked-queue=false off. While nobody is in its lobby it
+## asks the account service for work every few seconds; the service answers with
+## a match once enough players have accepted (tools/accounts/ranked.go,
+## queueServerAsk). While they accept, the lobby takes nobody else. The server
 ## then plays that match like a ranked one (net/ranked_match.gd) and restarts.
 ##
 ## People may still walk into the lobby and play their own match. When players
@@ -15,6 +16,8 @@ extends Node
 const ASK := 3.0
 const ASK_CLOSED := 60.0
 const ASK_RETRY := 10.0
+## How long "held" counts without hearing it again.
+const HOLD := 8.0
 const LOBBY_NOTICE := "Players in the unranked queue are waiting for this server. Start your match within 2 minutes."
 const LOBBY_CLOSED := "The unranked queue needs this server now. You can join the queue, or host a match yourself."
 const TAKEN := "A match from the unranked queue starts on this server. Try again after it."
@@ -53,6 +56,8 @@ func _ask() -> float:
 	var reply := await server.accounts.fetch("/v1/ranked/servers", JSON.stringify(ask))
 	if not is_inside_tree():
 		return INF
+	if reply.get("code", 0) == 404:
+		return ASK_CLOSED  # an account service without this queue
 	var answer = JSON.parse_string(reply.body) if reply.get("code", 0) == 200 else null
 	if not answer is Dictionary:
 		return ASK_RETRY
@@ -62,6 +67,7 @@ func _ask() -> float:
 	if str(answer.get("match", "")) != "":
 		server.take_queue_match(str(answer.match), str(answer.get("map", MatchSetup.MAP_PRIME)), int(answer.get("team_size", 5)))
 		return ASK
+	server.hold_for_queue(HOLD if answer.get("held", false) else 0.0)
 	if not answer.get("wanted", false):
 		_lobby_left = -1.0
 	elif _lobby_left < 0.0 and server.is_lobby_waiting():
