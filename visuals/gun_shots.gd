@@ -53,7 +53,7 @@ const ROWS := {
 				"color": Color(1.0, 0.5, 0.18), "shot": "slug", "radius": 0.032, "exit": 0.03},
 			{"node": "_gun_l", "path": [Vector3(0, -0.27, 0.062), Vector3(0, -0.425, 0.062)],
 				"openings": [Vector3(0, -0.321, 0.062), Vector3(0, -0.352, 0.062)],
-				"color": Color(0.6, 0.92, 1.0), "shot": "slug", "radius": 0.032, "exit": 0.03},
+				"color": Color(0.6, 0.92, 1.0), "shot": "plasma", "radius": 0.032, "exit": 0.03},
 		],
 		"flash": ["_flash_r", "_flash_l"],
 		"casts": {"E": [1.6, 0.06]},
@@ -171,6 +171,10 @@ func _make() -> void:
 	for name in ROWS[_model.voyager_id].get("flash", []):
 		var held: Variant = _model.get(name)
 		for f: MeshInstance3D in (held if held is Array else [held]):
+			if _model.voyager_id == "strafe":
+				f.mesh = StrafeGuns.flash_mesh(name == "_flash_r", _guns[0].radius_at(1.0) / f.scale.x)
+				f.material_override = StrafeGuns.flash_mat()
+				continue
 			# The mesh, not the node: SculptedBody places the node itself.
 			var ball := f.mesh.duplicate() as SphereMesh
 			var k := minf(_guns[0].radius_at(1.0) * 1.5 / (ball.radius * f.scale.x), 1.0)
@@ -303,6 +307,7 @@ static func from_muzzle(shot: Node3D, look: Node3D, shooter: Variant) -> void:
 	h.shooter = shooter
 	look.visible = false
 	shot.add_child(h)
+	shot.move_child(h, 0)  # it places the look before the look's own parts move
 
 
 class FromMuzzle extends Node:

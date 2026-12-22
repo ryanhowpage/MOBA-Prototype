@@ -413,9 +413,14 @@ static func _tracers(who: WeakRef, at: WeakRef, hands: Array) -> void:
 	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
 		return
 	var side: Vector3 = u.global_transform.basis.x.normalized()
+	var strafe := StrafeKit.owns(u)
 	for h in hands:
 		var rec: Dictionary = h[1]
 		var barrel: Variant = GunShots.muzzle(u, 0 if h[0] > 0.0 else 1)
+		if strafe and barrel != null:
+			# Her two guns have a look each; the shot itself draws the round.
+			StrafeGuns.muzzle(h[0] > 0.0, barrel, u.global_transform.basis.z.normalized(), side * float(h[0]))
+			continue
 		var a: Vector3 = barrel if barrel != null else u.global_position + Vector3(0, 1.15, 0) + side * (0.28 * float(h[0]))
 		var b := GunShots.landing(a, t)
 		for k in 3:

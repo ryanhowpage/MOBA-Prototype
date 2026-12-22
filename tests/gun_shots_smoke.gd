@@ -8,7 +8,9 @@ extends Node
 ##    Voyager's abilities.
 ## 3. An attack lights the gun that fires it: one of a pair, or both.
 ## 4. The flying shot is as thick as the barrel, whatever its recipe draws.
-## 5. A run without a display (the dedicated server) makes none of it.
+## 5. Strafe's guns fire different shots: the Right one's burns, the Left
+##    one's is an arc, a burst from both is both (StrafeGuns).
+## 6. A run without a display (the dedicated server) makes none of it.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 ## Stands in for the Champion that wears the model.
@@ -28,6 +30,7 @@ func _ready() -> void:
 	GunCharge.force = true
 	for id in GunShots.ROWS:
 		_test(id)
+	_test_strafe()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -117,3 +120,29 @@ func _test(id: String) -> void:
 	_step(m, 1.0)
 	_check(_lit(m).is_empty(), "%s's gun is dark when dead" % id)
 	u.free()
+
+
+func _test_strafe() -> void:
+	var w := Wearer.new()
+	add_child(w)
+	w.model = _spawn("strafe")
+	w.model.reparent(w)
+	_step(w.model, 0.1)
+	_check(w.model._flash_r.mesh != w.model._flash_l.mesh, "Strafe's muzzle flashes are two shapes")
+	var shots := {"R": [true, false], "L": [false, false], "both": [false, true]}
+	for gun: String in shots:
+		w.model._last_right = shots[gun][0]
+		w.model._last_both = shots[gun][1]
+		var look := Node3D.new()
+		w.add_child(look)
+		StrafeGuns.dress(w, look, w)
+		var shot := look.get_child(0)
+		shot._process(DT)
+		var burns := false
+		var arcs := false
+		for part in shot.get_children():
+			burns = burns or part is FlameFx.Fire
+			arcs = arcs or part is StrafeGuns.Arc
+		_check(shot.gun == gun and burns == (gun != "L") and arcs == (gun != "R"), "Strafe's %s shot looks like its gun" % gun)
+		look.free()
+	w.free()
