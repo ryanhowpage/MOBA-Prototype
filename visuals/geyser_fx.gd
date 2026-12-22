@@ -287,7 +287,12 @@ static func steam_wall(from: Vector3, to: Vector3, width: float, rec: Dictionary
 		var wait := 0.022 * i
 		jets.append([Vector3(rng.randf_range(-0.15, 0.15) * width, 0, z), width * rng.randf_range(0.9, 1.3), rng.randf_range(1.7, 3.2), wait])
 		for side in [-1.0, 1.0]:
-			plates.append(_lifted(Vector3(side * width * 0.34, 0, z + rng.randf_range(-0.2, 0.2)), side, width * rng.randf_range(0.38, 0.55), 0.55, wait))
+			# The camera sees the near side's plates edge on: few and low there,
+			# so they never join into one flat wall in front of the steam.
+			var near: bool = side * root.basis.x.z > 0.3
+			if not near or i % 3 != 2:
+				plates.append(_lifted(Vector3(side * width * rng.randf_range(0.26, 0.5), 0, z + rng.randf_range(-0.2, 0.2)), side,
+						width * rng.randf_range(0.38, 0.55) * (0.6 if near else 1.0), 1.05 if near else 0.55, wait))
 			clouds.append([Vector3(side * width * 0.2, 0.3, z), Vector3(side * rng.randf_range(1.6, 3.0), 0.7, 0), 0.75, wait + 0.04])
 	JetFx.burst(root, WATER, jets, 0.85)
 	_plates(root, plates, 0.75)
