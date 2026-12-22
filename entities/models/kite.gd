@@ -16,6 +16,10 @@ var _drones: Array[Node3D] = []
 var _streaks: Array[MeshInstance3D] = []
 var _orbit := 0.0
 var _dart := 0
+var _antenna: Node3D  # whip aerial on the right ear cup
+var _tail_l: Node3D  # kite tails under the drone rack
+var _tail_r: Node3D
+var _ribbons: Array[Node3D] = []  # a short tail under each drone
 
 
 func _build() -> void:
@@ -51,6 +55,12 @@ func _build() -> void:
 		part(sphere(0.13, 4), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.7, 1.3), body)
 		part(sphere(0.035, 6), mat_core, Vector3(0, 0, 0.14), Vector3.ZERO, Vector3.ONE, body)
 		_drones.append(d)
+	# Hanging pieces of the sculpted mesh (kept last, so no other node moves).
+	_antenna = pivot(Vector3(-0.172, 0.03, -0.045), head)
+	_tail_l = pivot(Vector3(0.135, 0.235, -0.205), torso)
+	_tail_r = pivot(Vector3(-0.135, 0.235, -0.205), torso)
+	for d in _drones:
+		_ribbons.append(pivot(Vector3(-0.2, -0.01, 0), d.get_child(0)))
 
 
 func on_attack() -> void:
@@ -85,6 +95,11 @@ func _pose(delta: float) -> void:
 		var f := burn * (0.8 + sin(time * 30.0) * 0.2)
 		s.scale = Vector3(1, maxf(f, 0.01), 1)
 		s.visible = burn > 0.05
+	# The poses scale a drone's pivot to move it in and out. The drone itself
+	# keeps its shape and only grows or shrinks a little.
+	for d in _drones:
+		var size := 1.0 + (d.scale.x - 1.0) * (0.6 if d.scale.x < 1.0 else 0.3)
+		(d.get_child(0) as Node3D).scale = Vector3.ONE * size / d.scale
 
 
 ## The ability poses, over the walk and idle. Drones orbit pivots at the

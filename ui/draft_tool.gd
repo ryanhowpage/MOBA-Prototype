@@ -859,7 +859,12 @@ func _refresh_tiers() -> void:
 		b.text = n + ("   · " + ", ".join(tags) if not tags.is_empty() else "")
 		b.clip_text = true
 		b.pressed.connect(func() -> void:
-			_tier_list = n
+			var was := _tier_list
+			if _list_title.has_focus():
+				_list_title.release_focus()  # saves a typed title
+			# The list being renamed keeps its new name.
+			if n != was:
+				_tier_list = n
 			_refresh_tiers())
 		_list_box.add_child(b)
 	var list := store.get_list(_tier_list)
@@ -931,6 +936,9 @@ func _make_tier_row(list: Dictionary, r: int, ro: bool) -> Control:
 	lv.add_child(name_edit)
 	if not ro and list.rows.size() > 1:
 		var rm := _small("Remove", func() -> void:
+			var focus := get_viewport().gui_get_focus_owner()
+			if focus is LineEdit and _rows_box.is_ancestor_of(focus):
+				focus.release_focus()
 			store.remove_row(list_name, r)
 			_refresh_tiers.call_deferred())
 		rm.tooltip_text = "Remove This Row (Its Voyagers Become Unranked)"

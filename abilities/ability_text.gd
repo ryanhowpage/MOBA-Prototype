@@ -254,9 +254,9 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "recast_window", 0.0) > 0.0:
 				s += " Recast within %s s to swap places with your pet." % _n(a.recast_window)
 		"pet_grow":
-			s = "Your pet grows %sx bigger for %s s: +%s health, immune to slows, and every ram stuns and splashes enemies within %s m." % [_n(a.pet_scale), dur, _ranked(a, "pet_bonus_hp", "pet_bonus_hp_per_rank", rank), rad]
+			s = "Your pet grows %sx bigger for %s s, gains %s health, and becomes immune to slows. Its basic attacks splash enemies within %s m. Its first basic attack on each enemy Voyager also stuns them." % [_n(a.pet_scale), dur, _ranked(a, "pet_bonus_hp", "pet_bonus_hp_per_rank", rank), rad]
 			if _field(a, "refresh_on_takedown", 0.0) > 0.0:
-				s += " A Voyager takedown adds %s s." % _n(a.refresh_on_takedown)
+				s += " A Voyager takedown resets the time left to %s s." % _n(a.refresh_on_takedown)
 			s += " Needs your pet online."
 		"ally_link":
 			s = "Links %s to you for %s s. They take %s%% less damage and get your passive's speed. Recast while linked to reel them to your side." % ["up to %d allies within %s m" % [a.max_links, rng] if a.max_links > 1 else "the ally nearest the cursor within %s m" % rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]

@@ -166,7 +166,7 @@ func _tick() -> void:
 				if d <= 1.6 + u.radius and not _reached.has(u):
 					_reached[u] = true
 					if amount > 0.0:
-						u.grant_shield(amount, 3.0, src)
+						u.grant_shield(AbilityRunner.ally_amount(src, u, amount), 3.0, src)
 						Relics.on_support(src, u, "shield")
 						Game.emit_fx("shielded", u, null, {"ability": ability, "source": src})
 				elif d <= rng and Construct.moving_toward(u, global_position):

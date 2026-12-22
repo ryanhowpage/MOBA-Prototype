@@ -19,6 +19,9 @@ var _key := "ref"
 
 
 func _ready() -> void:
+	var transfer := {"age": 9.0, "left": 12}
+	_check(ReplayShare._transfer_active(transfer, 2.0, 13) and transfer.age == 0.0, "Progress resets the send timeout")
+	_check(not ReplayShare._transfer_active(transfer, ReplayShare.SEND_IDLE_TIMEOUT, 12), "Stalled downloads release their slots")
 	_run.call_deferred()
 
 
