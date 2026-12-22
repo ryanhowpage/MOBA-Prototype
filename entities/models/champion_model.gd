@@ -1161,33 +1161,43 @@ func _death_pose(d: float) -> void:
 		return
 	match death_style:
 		"forward":
-			hips.position.y -= 0.3 * a
-			leg_l.rotation.x = -0.9 * a
-			leg_r.rotation.x = -0.9 * a
-			torso.rotation.x = 0.5 * a
-			_arm(arm_l, Vector3(-1.6, 0, 0.3), b)
-			_arm(arm_r, Vector3(-1.6, 0, -0.3), b)
-			rotation.x = 1.4 * b
+			# Unfold as the chest comes down. With the root face down, a
+			# forward-reaching limb would otherwise point through the floor.
+			var depth := float(_hum.get("torso_d", 0.28))
+			var tuck := a * (1.0 - b)
+			hips.position.y -= 0.3 * tuck
+			leg_l.rotation.x = -0.9 * tuck - 0.04 * b
+			leg_r.rotation.x = -0.9 * tuck - 0.04 * b
+			torso.rotation.x = 0.5 * tuck
+			_arm(arm_l, Vector3(-0.1, 0, 1.02), b)
+			_arm(arm_r, Vector3(-0.1, 0, -1.02), b)
+			rotation.x = PI * 0.5 * b
+			position.y = (maxf(0.14, depth * 0.5) + 0.025 * (1.0 - c)) * b
 		"side":
 			hips.position.y -= 0.25 * a
-			hips.rotation.y = 0.6 * a * death_side
+			hips.rotation.y = 0.6 * a * (1.0 - b) * death_side
 			leg_l.rotation.x = -0.4 * a
 			leg_r.rotation.x = 0.3 * a
-			_arm(arm_l, Vector3(-0.3, 0, 1.6), b)
-			_arm(arm_r, Vector3(-0.3, 0, -1.6), b)
-			rotation.z = 1.45 * b * death_side
+			# Bring the lower arm around in front instead of under the body.
+			_arm(arm_l, Vector3(-1.1, 0, -0.38), b)
+			_arm(arm_r, Vector3(-1.1, 0, 0.38), b)
+			rotation.z = PI * 0.5 * b * death_side
+			position.y = float(_hum.get("torso_w", 0.46)) * 0.56 * b
 		"kneel":
 			# Drops to both knees, sways, then slumps forward.
 			hips.position.y -= hip_height * 0.45 * a
-			leg_l.rotation.x = -1.35 * a
-			leg_r.rotation.x = -1.35 * a
-			torso.rotation.x = 0.35 * a + 0.4 * b
+			var slump := ease01((d - 0.5) / 0.4)
+			rotation.x = 1.1 * slump
+			# Leave the folded legs in place as the shoulders roll forward.
+			leg_l.rotation.x = -1.35 * a - rotation.x
+			leg_r.rotation.x = -1.35 * a - rotation.x
+			torso.rotation.x = 0.35 * a + 0.4 * b - 0.19 * slump
 			torso.rotation.z = sin(d * 9.0) * 0.08 * (1.0 - b)
 			_arm(arm_l, Vector3(0.1, 0, 0.15), a)
 			_arm(arm_r, Vector3(0.1, 0, -0.15), a)
 			if head != null:
 				head.rotation.x = 0.5 * a
-			rotation.x = 1.1 * ease01((d - 0.5) / 0.4)
+			position.y = 0.085 * slump
 		"crumple":
 			# The legs fold and the body drops straight down in a heap.
 			hips.position.y -= hip_height * 0.7 * a
@@ -1205,7 +1215,11 @@ func _death_pose(d: float) -> void:
 			rotation.y = PI * 0.75 * a * death_side
 			_arm(arm_l, Vector3(-0.8, 0, 1.4), a)
 			_arm(arm_r, Vector3(-0.8, 0, -1.4), a)
-			rotation.z = 1.4 * b * death_side
+			# Let the outstretched arms fold in before the side hits.
+			_arm(arm_l, Vector3(-0.92, 0, -0.36), b)
+			_arm(arm_r, Vector3(-0.92, 0, 0.36), b)
+			rotation.z = PI * 0.5 * b * death_side
+			position.y = float(_hum.get("torso_w", 0.46)) * 0.56 * b
 		_:
 			# "back": knees buckle, arms fly out, falls flat on the back.
 			hips.position.y -= 0.25 * a
