@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publishes the newest DEV commit as the DEV server and then the DEV launcher
 # build. The launcher waits for the server, so a server that fails to build never
-# leaves players on a client that can't join. Run by .github/workflows/dev-daily-publish.yml.
+# leaves players on a client that can't join. The launcher builds the very commit
+# the server was built from (the server-beta tag), also when DEV has moved since. Run by .github/workflows/dev-daily-publish.yml.
 # Needs GH_TOKEN (actions: write) and GITHUB_REPOSITORY; FORCE=true publishes
 # even when both are up to date. Test: tools/ci/test_update_dev.py.
 set -euo pipefail
@@ -24,15 +25,14 @@ api() {
 }
 
 # How many runs of a workflow are queued or running. Launcher runs on main have
-# their own queue, so only DEV ones count. Runs created more than a day ago
+# their own queue, so they don't count. Runs created more than a day ago
 # don't: a Deploy DEV server run from Dec 7 never started and GitHub can't
 # cancel or delete it.
 active() {
-  local n=0 c st branch=()
-  if [ "$1" = publish-launcher.yml ]; then branch=(-f branch="$dev"); fi
+  local n=0 c st
   for st in queued in_progress waiting requested pending; do
-    c=$(api -X GET "repos/$repo/actions/workflows/$1/runs" -f status="$st" -f per_page=100 "${branch[@]}" \
-      --jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length') || return 1
+    c=$(api -X GET "repos/$repo/actions/workflows/$1/runs" -f status="$st" -f per_page=100 \
+      --jq '[.workflow_runs[] | select(.head_branch != "main") | select((.created_at | fromdateiso8601) > (now - 86400))] | length') || return 1
     n=$((n + c))
   done
   echo "$n"
@@ -54,25 +54,26 @@ last_sha() {
   if [ "$1" = deploy-beta-server.yml ]; then
     api "repos/$repo/commits/server-beta" --jq .sha || true
   else
-    api -X GET "repos/$repo/actions/workflows/$1/runs" -f branch="$dev" -f status=success -f per_page=50 \
+    api -X GET "repos/$repo/actions/workflows/$1/runs" -f status=success -f per_page=50 \
       --jq '[.workflow_runs[] | select(.display_title | test("\\(beta, publish\\)"))][0].head_sha // ""'
   fi
 }
 
-# Starts a build and waits for that very run. Succeeds, with the commit it built
-# in built_sha, only if the run did.
+# Starts a build of a commit and waits for that very run. Succeeds only if
+# the run did.
 build() {
-  local wf=$1 head=$2 list="repos/$repo/actions/workflows/$1/runs" before id="" run try
-  before=$(api -X GET "$list" -f branch="$dev" -f per_page=1 --jq '.workflow_runs[0].id // 0') || return 1
+  local wf=$1 head=$2 ref=$dev list="repos/$repo/actions/workflows/$1/runs" before id="" run try
+  if [ "$wf" = publish-launcher.yml ]; then ref=server-beta; fi
+  before=$(api -X GET "$list" -f branch="$ref" -f per_page=1 --jq '.workflow_runs[0].id // 0') || return 1
   if [ "$wf" = deploy-beta-server.yml ]; then
-    gh api -X POST "repos/$repo/actions/workflows/$wf/dispatches" -f ref="$dev" -f "inputs[ref]=$head" || return 1
+    gh api -X POST "repos/$repo/actions/workflows/$wf/dispatches" -f ref="$ref" -f "inputs[ref]=$head" || return 1
   else
-    gh api -X POST "repos/$repo/actions/workflows/$wf/dispatches" -f ref="$dev" \
+    gh api -X POST "repos/$repo/actions/workflows/$wf/dispatches" -f ref="$ref" \
       -f "inputs[channel]=beta" -f "inputs[mode]=publish" || return 1
   fi
   for ((try = 0; try < 15; try++)); do  # a new run takes a few seconds to show up
     sleep "$poll"
-    id=$(api -X GET "$list" -f branch="$dev" -f per_page=1 --jq '.workflow_runs[0].id // 0') || return 1
+    id=$(api -X GET "$list" -f branch="$ref" -f per_page=1 --jq '.workflow_runs[0].id // 0') || return 1
     if [ "$id" != "$before" ]; then break; fi
   done
   if [ "$id" = "$before" ]; then echo "::warning::GitHub never started $wf."; return 1; fi
@@ -81,9 +82,10 @@ build() {
     run=$(api "repos/$repo/actions/runs/$id" --jq '[.status, .conclusion // "none", .head_sha] | join(" ")') || return 1
     case $run in
       "completed success "*)
-        # The launcher builds DEV's tip; the server builds the commit it was given.
-        if [ "$wf" = deploy-beta-server.yml ]; then built_sha=$head; else built_sha=${run##* }; fi
-        return 0 ;;
+        # The server's input names the commit; the launcher builds what its run is on.
+        if [ "$wf" = deploy-beta-server.yml ] || [ "${run##* }" = "$head" ]; then return 0; fi
+        echo "::warning::$wf run $id built ${run##* }, not $head."
+        return 1 ;;
       "completed "*) echo "::warning::$wf run $id ended with: $run"; return 1 ;;
     esac
     sleep "$poll"
@@ -106,7 +108,7 @@ for ((round = 1; round <= rounds; round++)); do
       echo "::error::$wf failed twice on DEV ${head::7}; it is still on ${last:0:7}."
       exit 1
     fi
-    out[$wf]=$built_sha
+    out[$wf]=$head
     sent=1
   done
   force=false
