@@ -617,10 +617,19 @@ static func relay_gate() -> Node3D:
 		rig.anim(disc, "spin", 0.0, (0.6 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0))
 	var heart := _mi(field, _sph(0.3), DarkRelay.glow_mat(DarkRelay.SIGNAL, 5.0))
 	rig.anim(heart, "pulse", 0.25, 2.5)
+	# Pivots for the animations: the toothed dial inside the ring (turns on
+	# its own Z) and the two spires hovering over the pylons. Keep them last.
+	rig.parts["dial"] = _pivot(ring, "Dial", Vector3.ZERO)
+	for s in [1.0, -1.0]:
+		var spire := _pivot(body, "SpireL" if s > 0.0 else "SpireR", Vector3(s * 2.36, 3.98, 0))
+		spire.rotation_degrees.z = s * 6.0
+		rig.parts["spire_l" if s > 0.0 else "spire_r"] = spire
 	NpcFx.add_idle(rig, "relay_gate", RELAY)
 	NpcLook.restyle(rig, NpcLook.RELAY_GATE, RELAY)
 	NpcSculpt.apply(rig, "relay_gate", NpcLook.RELAY_GATE)
-	_gate_field(field)
+	# The mesh tools read the plain parts, so the set's fingerprint matches.
+	if NpcSculpt.enabled:
+		_gate_field(field)
 	return rig
 
 
