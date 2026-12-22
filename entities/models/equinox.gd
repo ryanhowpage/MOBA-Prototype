@@ -111,10 +111,37 @@ func _pose(_delta: float) -> void:
 	_yoke.rotation.z += 0.16 * ease01(_flourish() * 2.0)
 	_blade_r.rotation = Vector3.ZERO
 	_blade_l.rotation = Vector3.ZERO
-	# Basic attack: alternate blades, bright on the wind-up, dark on the follow-through.
-	arm_r.rotation = Vector3(-0.5 - windup_blend * 1.4 + attack_kick * 0.8, 0, -0.25)
-	arm_l.rotation = Vector3(-0.5 - attack_kick * 0.5, 0, 0.25)
+	# Cut with the bright blade on contact. The dark hand sweeps
+	# underneath a beat later, before both return to guard.
+	_blade_r.position = Vector3.ZERO
+	_blade_l.position = Vector3.ZERO
+	arm_r.rotation = Vector3(-0.5, 0, -0.25)
+	arm_l.rotation = Vector3(-0.5, 0, 0.25)
+	if time > 0.0:
+		var load_cut := ease01(windup_blend)
+		var hit := ease01(attack_kick * 1.4)
+		var return_cut := sin(PI * attack_kick)
+		var step_lag := gait_wave(-0.85)
+		var swing := sin(time * 2.2)
+		var sweep := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+		_tail_l.rotation = Vector3(0.18 + 0.38 * stride_scale - 0.38 * step_lag
+			+ 0.53 * sweep, 0.0, 0.11 + 0.07 * swing + 0.22 * hit)
+		_tail_r.rotation = Vector3(0.18 + 0.38 * stride_scale + 0.38 * step_lag
+			+ 0.42 * sweep, 0.0, -0.11 + 0.07 * swing - 0.25 * return_cut)
+		_weights.rotation = Vector3(-0.14 - 0.36 * gait_wave(-1.15) - 0.26 * return_cut,
+			0.0, -0.13 - 0.11 * swing - 0.42 * sweep)
+		_yoke.rotation.z += 0.10 * step_lag - 0.14 * return_cut
+		arm_r.rotation.x += 0.11 * swing + 0.24 * gait_wave()
+		arm_l.rotation.x -= 0.09 * swing + 0.24 * gait_wave()
+		torso.rotation.y += 0.38 * hit - 0.35 * load_cut - 0.16 * return_cut
+		_arm(arm_r, Vector3(-1.9, -0.45, -0.55), load_cut)
+		_arm(arm_r, Vector3(-1.25, 0.55, -0.12), hit)
+		_arm(arm_l, Vector3(-1.04, -0.45, 0.28), return_cut)
+		_blade_r.rotation.x = 1.32 * hit
+		_blade_l.rotation.x = 0.88 * return_cut
 	if guarding:
+		_blade_r.rotation = Vector3.ZERO
+		_blade_l.rotation = Vector3.ZERO
 		# Parry stance: both blades crossed in front of the chest.
 		arm_r.rotation = Vector3(-1.3, 0, 0.55)
 		arm_l.rotation = Vector3(-1.3, 0, -0.55)
@@ -141,16 +168,16 @@ func _hang_pans() -> void:
 ## it back down (blade.x about +1.5).
 func _cast_pose() -> float:
 	var t := cast_t()
-	var w := cast_env()
+	var w := cast_env() * ease01(t / 0.075)
 	match cast_key:
 		"Q":
 			# Balance Cut: both blades held level and scissored in from wide
 			# to cross in front of him, bright over dark.
-			var cut := ease01(t / 0.1)
+			var cut := ease01((t - 0.055) / 0.13)
 			_arm(arm_r, Vector3(-1.45, lerpf(-1.0, 0.45, cut), 0.0), w)
 			_arm(arm_l, Vector3(-1.35, lerpf(1.0, -0.45, cut), 0.0), w)
-			_blade_r.rotation.x = 1.45 * w
-			_blade_l.rotation.x = 1.35 * w
+			_blade_r.rotation.x = lerpf(_blade_r.rotation.x, 1.25, w)
+			_blade_l.rotation.x = lerpf(_blade_l.rotation.x, 1.27, w)
 			torso.rotation.x += 0.18 * cut * w
 			hips.position.y -= (0.05 * w) * (1.0 - move_blend)
 			leg_l.rotation.x -= 0.3 * w
@@ -160,10 +187,10 @@ func _cast_pose() -> float:
 		"W":
 			# Parry: the bright blade snapped up vertical in front of his mask,
 			# the dark blade lowered behind him; weight on the back foot.
-			var snap := ease01(t / 0.07)
+			var snap := ease01(t / 0.12)
 			_arm(arm_r, Vector3(-1.3, 0.0, 0.3), snap * w)
 			_arm(arm_l, Vector3(0.45, 0.0, 0.3), snap * w)
-			_blade_l.rotation.x = 1.2 * snap * w
+			_blade_l.rotation = _blade_l.rotation.lerp(Vector3(0.64, PI, 0.0), snap * w)
 			torso.rotation.x -= 0.12 * snap * w
 			torso.rotation.y -= 0.2 * snap * w
 			leg_r.rotation.x += 0.3 * snap * w
@@ -175,16 +202,18 @@ func _cast_pose() -> float:
 			# Step: a long arabesque lunge, body tipped forward in one line
 			# from the bright blade's point to the raised back foot; the dark
 			# blade points back along it.
-			var go := ease01(t / 0.1)
-			torso.rotation.x += 0.7 * go * w
+			var go := ease01(t / 0.17)
+			torso.rotation.x = lerpf(torso.rotation.x, 0.68, go * w)
 			head.rotation.x -= 0.5 * go * w
 			hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.3, go * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.1, go * w)
-			_arm(arm_r, Vector3(-1.6, 0.0, 0.0), go * w)
+			_arm(arm_r, Vector3(-2.1, 0.0, -0.06), go * w)
 			_arm(arm_l, Vector3(1.2, 0.0, 0.12), go * w)
-			_blade_r.rotation.x = 1.55 * go * w
-			_blade_l.rotation.x = 1.9 * go * w
+			# Shoulder and wrist cancel the torso pitch. At full extension
+			# the 1.13 m blade points just above horizontal.
+			_blade_r.rotation.x = lerpf(_blade_r.rotation.x, 1.37, go * w)
+			_blade_l.rotation.x = lerpf(_blade_l.rotation.x, 1.26, go * w)
 			_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.0, go * w)
 			return 1.5 * w
 		"R":
@@ -192,7 +221,7 @@ func _cast_pose() -> float:
 			# arms spread level, both blades hanging straight down like pans
 			# (a quarter turn about each hand's long axis), and the yoke rises
 			# and levels above his shoulders.
-			var poise := ease01(t / 0.12)
+			var poise := ease01(t / 0.18)
 			hips.position.x += 0.05 * poise * w
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.85, poise * w)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, poise * w)
@@ -202,7 +231,7 @@ func _cast_pose() -> float:
 			_blade_r.rotation = Vector3(0.0, PI * 0.5 * poise * w, 0.0)
 			torso.rotation = torso.rotation.lerp(Vector3.ZERO, poise * w)
 			head.rotation.x = lerpf(head.rotation.x, 0.0, poise * w)
-			_yoke.position = YOKE_REST.lerp(Vector3(0.0, 0.92, YOKE_REST.z), poise * w)
+			_yoke.position = YOKE_REST.lerp(Vector3(0.0, 1.04 + 0.06 * sin(PI * t), YOKE_REST.z), poise * w)
 			_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.0, poise * w)
 			return 4.0 * w
 	return 0.0
@@ -210,13 +239,31 @@ func _cast_pose() -> float:
 
 ## The blades slip from his hands and the yoke tips over and drops.
 func _death_extra(d: float) -> void:
-	var slip := ease01((d - 0.15) / 0.4)
-	_blade_r.rotation = Vector3(0.6 * slip, 0.0, 0.5 * slip)
-	_blade_l.rotation = Vector3(0.5 * slip, 0.0, -0.6 * slip)
+	var slip := ease01((d - 0.1) / 0.44)
+	# Reach out as he lets go. Fully extended elbows keep the sculpted
+	# forearms from bending the dropped swords below the floor.
+	var reach := ease01((d - 0.06) / 0.31)
+	arm_l.rotation.x = lerpf(arm_l.rotation.x, -1.38, reach)
+	arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.38, reach)
+	# Release before the lower hand rolls under him. Transform both
+	# floor targets back into each hand's frame as the body turns.
+	var body := Transform3D(Basis(Vector3.BACK, rotation.z), Vector3.UP * position.y) * hips.transform * torso.transform
+	_drop_blade(_blade_r, body * arm_r.transform * hand_r.transform, -1.0, slip)
+	_drop_blade(_blade_l, body * arm_l.transform * hand_l.transform, 1.0, slip)
+	_tail_l.rotation = _tail_l.rotation.lerp(Vector3(0.38, 0, 0.24), slip)
+	_tail_r.rotation = _tail_r.rotation.lerp(Vector3(0.42, 0, -0.24), slip)
+	_weights.rotation = _weights.rotation.lerp(Vector3(-0.24, 0, -0.5 * death_side), slip)
 	var tip := ease01((d - 0.05) / 0.5)
 	_yoke.rotation.z = lerpf(_yoke.rotation.z, 1.1, tip)
 	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, 0.0)
 	_hang_pans()
+
+
+func _drop_blade(blade: Node3D, hand: Transform3D, side: float, slip: float) -> void:
+	var rest := Transform3D(Basis(Vector3.UP, side * 0.54), Vector3(side * 0.65, 0.055, 0.48))
+	var target := hand.interpolate_with(rest, slip)
+	target.origin.y += 0.18 * sin(PI * slip)
+	blade.transform = hand.affine_inverse() * target
 
 
 ## Strength of the idle flourish for this model's own idle touch: the same
