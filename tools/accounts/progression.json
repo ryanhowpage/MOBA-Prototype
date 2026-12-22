@@ -16,6 +16,35 @@
   "keys_kept_with_everything": 3,
   "credits_per_spare_key": 100,
   "new_open_days": 14,
+  "mastery": {"ranks": [200, 800, 1800, 4000, 8000], "skin_rank": 3},
+  "skin_credits": 500,
+  "skins": [],
+  "missions": {
+    "daily_new": 3,
+    "daily_waiting": 6,
+    "daily_xp": 60,
+    "weekly_keys": 1,
+    "daily": [
+      {"id": "play_2", "text": "Finish 2 Matches", "goal": 2, "metric": "match"},
+      {"id": "win_1", "text": "Win A Match", "goal": 1, "metric": "win"},
+      {"id": "wards_10", "text": "Place 10 Wards", "goal": 10, "metric": "wards_placed"},
+      {"id": "assists_12", "text": "Get 12 Assists", "goal": 12, "metric": "assists"},
+      {"id": "towers_3", "text": "Help Destroy 3 Towers", "goal": 3, "metric": "towers"},
+      {"id": "objectives_2", "text": "Help Take 2 Map Objectives", "goal": 2, "metric": "objectives"},
+      {"id": "farm_200", "text": "Defeat 200 Minions And Monsters", "goal": 200, "metric": "farm"},
+      {"id": "rotation_1", "text": "Finish A Match With A Voyager From This Week's Rotation", "goal": 1, "metric": "match", "rotation": true},
+      {"id": "scans_3", "text": "Destroy 3 Enemy Wards", "goal": 3, "metric": "wards_destroyed"}
+    ],
+    "weekly": [
+      {"id": "classes_2", "text": "Win With 2 Different Classes", "goal": 2, "metric": "win", "different": "class"},
+      {"id": "voyagers_4", "text": "Finish Matches With 4 Different Voyagers", "goal": 4, "metric": "match", "different": "voyager"},
+      {"id": "win_5", "text": "Win 5 Matches", "goal": 5, "metric": "win"},
+      {"id": "assists_60", "text": "Get 60 Assists", "goal": 60, "metric": "assists"},
+      {"id": "wards_50", "text": "Place 50 Wards", "goal": 50, "metric": "wards_placed"},
+      {"id": "objectives_8", "text": "Help Take 8 Map Objectives", "goal": 8, "metric": "objectives"},
+      {"id": "towers_15", "text": "Help Destroy 15 Towers", "goal": 15, "metric": "towers"}
+    ]
+  },
   "rotation_per_class": 2,
   "starters": ["vesper", "corona", "rivet", "glass", "rime", "cordon", "lumen", "regolith"],
   "voyagers": [
