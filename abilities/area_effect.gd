@@ -93,6 +93,9 @@ func _explode() -> void:
 	if AbilityFx.enabled():
 		AbilityFx.area_land(self)
 	if visual_only:
+		# A client's copy never reports to Game.fx, so it sounds its own landing.
+		if warning_lead <= 0.0 and Game.viewer_sees_landing(team, global_position):
+			Audio.play_landing(fx_style, global_position)
 		return
 	Game.emit_fx("area_land", caster if is_instance_valid(caster) else null, global_position, {"ability": ability, "team": team})
 	var caught := []

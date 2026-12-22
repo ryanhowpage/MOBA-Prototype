@@ -39,6 +39,7 @@ import zlib
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build  # noqa: E402
 from synth import (SR, at, drive, echo, env, fm, highpass, lowpass, lp2,  # noqa: E402
                    mix, osc, perc, phase, space, sweep, write, crush)
 
@@ -496,7 +497,10 @@ def death(form):
 # ------------------------------------------------------------------- main
 
 def emit(path, x):
-    """Writes `x`, with a gentle top cut so sparks and hiss never get shrill."""
+    """Writes `x`, with a gentle top cut so sparks and hiss never get shrill.
+    Sounds remade for the new look belong to their kit (build.py) and are left."""
+    if "/".join(os.path.normpath(path)[:-4].split(os.sep)[-2:]) in build.owned():
+        return
     write(path, lowpass(x, 10000))
 
 
