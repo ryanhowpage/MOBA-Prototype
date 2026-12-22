@@ -852,6 +852,7 @@ func _open_with_key() -> void:
 		await net.refresh_ticket()
 		if not is_inside_tree():
 			return
+		_on_notice("%s is yours to play." % _name_of(path), DarkRelay.GOOD)
 	else:
 		_on_notice(why, DarkRelay.WARN)
 	_key_busy = false

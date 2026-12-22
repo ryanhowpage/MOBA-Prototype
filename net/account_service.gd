@@ -90,12 +90,16 @@ func _request(path: String, body := "") -> Dictionary:
 	return {"code": result[1], "body": result[3].get_string_from_utf8()}
 
 
+## Fetches `path` every `interval` seconds, and sooner after a miss: the first
+## try can time out while the server is still warming up its maps.
 func _poll(path: String, interval: float) -> void:
 	while is_inside_tree():
+		var wait := minf(interval, 15.0)
 		var reply := await _request(path)
 		if not is_inside_tree():
 			return
 		if reply.get("code", 0) == 200:
+			wait = interval
 			var document = JSON.parse_string(reply.body)
 			if document is Dictionary:
 				if path == "/v1/keys":
@@ -106,7 +110,7 @@ func _poll(path: String, interval: float) -> void:
 					revocations_changed.emit()
 		if not is_inside_tree():
 			return
-		await get_tree().create_timer(interval, true, false, true).timeout
+		await get_tree().create_timer(wait, true, false, true).timeout
 
 
 func update_locked(document: Dictionary) -> void:
