@@ -123,7 +123,10 @@ def ember(length, width, thick, lean=.25):
 # ------------------------------------------------------------------ body
 
 def body(b, hips, torso, legs):
-    waist = vm.split(torso, hips, .15, .14)
+    waist = vm.split(torso, hips, .17, .24)
+    # Hard parts on the waist turn halfway between hips and torso as one piece:
+    # the split would stretch them when she tucks (E) or arches (R).
+    belt = lambda co: {torso: .5, hips: .5}
     b.add(vm.loft([(-.115, .115, .085, 2.4), (-.05, .172, .118, 2.5), (.04, .180, .122, 2.5), (.12, .166, .114, 2.4)], 22, cap0=.3, cap1=None), SUIT, hips, at="hips", color=dark)
     b.add(BODY.mesh(24, cap0=.2), SUIT, waist, at="torso", color=dark)
 
@@ -171,12 +174,12 @@ def body(b, hips, torso, legs):
               local=tr(0, y - .008, (q.z + z1) / 2 + .012), flat=True)
 
     # Belt: team light all the way round between dark rails, a buckle.
-    b.add(vm.band(.150, .192, .180, .132, 2.4, .022, 26), "team", waist, at="torso", ao=False)
+    b.add(vm.band(.150, .192, .180, .132, 2.4, .022, 26), "team", belt, at="torso", ao=False)
     for y0, y1 in ((.132, .152), (.190, .208)):
-        b.add(vm.band(y0, y1, .184, .136, 2.4, .026, 26), STEEL, waist, at="torso")
-    b.add(k.plate([(-.036, -.030), (0, -.046), (.036, -.030), (.044, .020), (0, .034), (-.044, .020)], .020, .005), STEEL, waist, at="torso",
+        b.add(vm.band(y0, y1, .184, .136, 2.4, .026, 26), STEEL, belt, at="torso")
+    b.add(k.plate([(-.036, -.030), (0, -.046), (.036, -.030), (.044, .020), (0, .034), (-.044, .020)], .020, .005), STEEL, belt, at="torso",
           local=tr(0, .170, .140), flat=True)
-    b.add(k.shard(k.slate([(0, .017), (-.018, .004), (0, -.024), (.018, .004)], .008, 0, None, .6), 0), PAINT, waist, at="torso", local=tr(0, .168, .150),
+    b.add(k.shard(k.slate([(0, .017), (-.018, .004), (0, -.024), (.018, .004)], .008, 0, None, .6), 0), PAINT, belt, at="torso", local=tr(0, .168, .150),
           color=solid(ASH), flat=True)
     # Hip tiles: a front fall and two swept tassets a side.
     hip = k.Skin([(.14, .172, .124), (.04, .184, .130), (-.06, .186, .134), (-.16, .182, .134)], 2.4)
@@ -240,7 +243,7 @@ def leg(b, name, side):
     for s in (-1, 1):
         b.add(tile(SHIN, 6 * s, 104 * s, -.845, -.515, .017, .014, -.030, 4, 5), PAINT, shin, at=name, color=charred(-.86, -.62))
     b.add(k.shard([(0, .105, .012), (-.034, .030, .006), (.034, .030, .006), (-.042, -.022, 0), (.042, -.022, 0), (0, -.070, .010), (0, .012, .048), (0, -.030, .046),
-                   (-.036, 0, -.030), (.036, 0, -.030)], .005), PAINT, vm.split(thigh, shin, -.47, .05), at=name, local=tr(0, -.470, .064),
+                   (-.036, 0, -.030), (.036, 0, -.030)], .005), PAINT, shin, at=name, local=tr(0, -.470, .064),
           color=charred(-.10, -.01, ASH), flat=True)
     # A swept vane on the calf.
     b.add(k.plate([(-.050, .030), (-.050, -.150), (-.075, -.120), (-.120, .035), (-.128, .095)], .016, .005), PAINT, shin, at=name,

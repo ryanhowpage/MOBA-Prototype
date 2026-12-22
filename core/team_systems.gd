@@ -563,6 +563,8 @@ func nearest_cell(p: Vector3, max_dist: float, viewer := -1):
 func _finish_cell_pickup(champ, cell) -> void:
 	if not is_instance_valid(cell) or cell.carrier != null or not champ.alive or champ.carried_cell != null:
 		return
+	if Game.flat_dist(champ.global_position, cell.global_position) > rules.cell_pickup_range + champ.radius:
+		return
 	cell.carry(champ)
 
 

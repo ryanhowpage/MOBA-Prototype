@@ -134,8 +134,10 @@ func surface(c) -> void:
 	var r: Dictionary = c.data.passive.shark_rules
 	fx(c, "surface", null, {"dur": ride_left})
 	for u in nearby(c, c.global_position, r.surface_radius):
+		var parried: bool = u.can_parry_hit(c)
 		u.take_damage(r.surface_damage + (c.level - 1) * r.surface_per_level + c.ability_power * r.surface_ratio, c, Unit.DMG_ENERGY)
-		u.apply_slow(r.surface_slow, r.surface_slow_time)
+		if not parried:
+			u.apply_slow(r.surface_slow, r.surface_slow_time)
 
 func reset(c) -> void:
 	life += 1
