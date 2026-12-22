@@ -396,7 +396,7 @@ def arm(b, name, hand, s):
     for y in (-.445, -.475, -.505):
         b.add(bead([(math.sin(math.radians(a)) * s * .061, y, math.cos(math.radians(a)) * .063) for a in (55, 90, 125)], .0045), EDGE[s], fore, at=name)
     h = b.bone(hand)
-    b.add(k.fist(s, .024), DARK if s == DAY else CLOTH[s], h, at=hand, local=tr(0, -.020, 0))
+    b.add(k.fist(-s, .024), DARK if s == DAY else CLOTH[s], h, at=hand, local=tr(0, -.020, 0))
 
 
 # ------------------------------------------------------------------ blades
