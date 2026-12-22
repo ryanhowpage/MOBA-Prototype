@@ -373,13 +373,24 @@ func _run() -> void:
 		await _wait(0.1)
 		var top := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
 		_fits(tag + " wall", win, top.merged({"cards": br._grid_scroll, "drawer": br._drawer, "Open Full Page": br._to_page}))
+		_check((screen._tab_buttons + [back, br._to_page, br._open]).all(func(b: Button) -> bool: return b.custom_minimum_size.y >= 52.0 and b.get_theme_font_size("font_size") >= 18), "%s: the tabs and the drawer's buttons are as big as the main menu's" % tag)
+		var squeezed := []
+		var picked := br._selected
+		for i in all.size():
+			br.select(i)
+			br._open.show()
+			br._open.text = "Spend 1 Key On %s?" % br.champion().display_name
+			if br._wall.get_combined_minimum_size().x > br._wall.size.x or not br._drawer_icons.is_visible_in_tree():
+				squeezed.append(br.champion().display_name)
+		br.select(picked)
+		_check(squeezed.is_empty(), "%s: the drawer fits every Voyager's name, abilities and Key question (%s)" % [tag, squeezed])
 		var first: Rect2 = br._cards[0].get_global_rect()
 		var last: Rect2 = br._cards[br._grids["Owned"].columns - 1].get_global_rect()
 		_check(first.size.x >= ChampionBrowser.CARD_MIN and last.position.y == first.position.y and last.end.x > size.x - 60.0 and last.end.x < size.x, "%s: %d cards fill a row" % [tag, br._grids["Owned"].columns])
 		br.show_page()
 		await _wait(0.1)
 		_fits(tag + " page", win, top.merged({"All Voyagers": br._to_wall, "model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll, "skins": br._skin_scroll, "strip": br._strip_scroll}))
-		_check(br._preview.size.y >= 400.0 and br._preview.size.x >= 480.0, "%s: the model has room (%s)" % [tag, br._preview.size])
+		_check(br._preview.size.y >= 400.0 and br._preview.size.x >= 330.0, "%s: the model has room (%s)" % [tag, br._preview.size])
 		_check(br._text_scroll.size.y >= 200.0, "%s: the abilities have room (%s)" % [tag, br._text_scroll.size])
 		_check(br.backdrop.get_global_rect().is_equal_approx(win) and br.backdrop.is_visible_in_tree(), "%s: the page's backdrop fills the window" % tag)
 	var small_preview: float

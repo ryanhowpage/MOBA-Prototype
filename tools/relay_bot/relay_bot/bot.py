@@ -24,7 +24,7 @@ from . import holds
 from . import layout
 from . import matches as mx
 from .match_board import LobbyView, MatchBoard, MatchView
-from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text, report_text,
+from .formatting import (build_announcement, entry_key, format_items, new_entries, note_keys, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
 from .mailbox import MAX_ATTACH, Mailbox, routed_purpose, scan_ops, scan_outbox
 from .store import Store
@@ -411,23 +411,36 @@ class RelayKeeper(discord.Client):
                     continue
                 version = m.get("version")
                 last = self.store.get(f"build:{ch}")
-                seen = set(self.store.get(f"notes_seen:{ch}", []))
                 notes = m.get("notes", [])
+                seen = self.store.get(f"note_lines_seen:{ch}")
+                if seen is None:
+                    # Before 2026-12-22 whole entries were remembered: count their lines as announced.
+                    old = set(self.store.get(f"notes_seen:{ch}", []))
+                    seen = sorted(note_keys([e for e in notes if entry_key(e) in old]))
+                    self.store.set(f"note_lines_seen:{ch}", seen)
+                seen = set(seen)
                 if last is None:  # first run: remember, don't announce old builds
                     self.store.set(f"build:{ch}", version)
-                    self.store.set(f"notes_seen:{ch}", sorted(seen | {entry_key(e) for e in notes}))
+                    self.store.set(f"note_lines_seen:{ch}", sorted(seen | note_keys(notes)))
                     continue
                 if version == last:
                     continue
                 if holds.hold_until(self.store, ch, utcnow()):
                     continue  # held until go-live: announce on the first pass after it
+                if ch == "beta":
+                    # DEV publishes after every merge; its post goes out at most once per digest
+                    # interval, for the newest build, with every patch note since the last post.
+                    hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
+                    if time.time() - float(self.store.get("build:beta:posted", 0)) < hours * 3600:
+                        continue
                 target = self.channel_for(purpose)
                 if target is None:
                     continue  # not set up yet: keep it pending until a channel is picked
                 fresh = new_entries(notes, seen)
                 await self.post_replacing(f"build:{ch}", target, build_announcement(ch, m, fresh, self.cfg.download_url))
                 self.store.set(f"build:{ch}", version)
-                self.store.set(f"notes_seen:{ch}", sorted(seen | {entry_key(e) for e in notes}))
+                self.store.set(f"build:{ch}:posted", time.time())
+                self.store.set(f"note_lines_seen:{ch}", sorted(seen | note_keys(notes)))
             lv = builds.get("launcher")
             if lv:
                 last = self.store.get("build:launcher")
@@ -515,7 +528,7 @@ def is_tester(member) -> bool:
     perms = getattr(member, "guild_permissions", None)
     if perms and perms.manage_guild:
         return True
-    return any(r.name.lower() in ("tester", "beta tester") for r in getattr(member, "roles", []))
+    return any(r.name.lower() in ("tester", "beta tester", "dev tester") for r in getattr(member, "roles", []))
 
 
 def register_commands(bot: RelayKeeper) -> None:

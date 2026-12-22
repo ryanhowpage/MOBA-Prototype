@@ -10,7 +10,7 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 | Feature | How |
 | --- | --- |
 | Project updates | Posted as a digest at most once a day (24 hours; `/bot digest <hours>` or an `{"op": "digest", "hours": 24}` file in `ops/` changes it; only the newest status checklist is posted). PDFs and images, like the daily roadmap, post right away. Every minute it pulls the private `relay-mailbox` repo and posts `outbox/` files to the **updates** channel, same format as the old PC poster (`LIVE:` / `DEV:` lines grouped under headers, `*-status.txt` posted as written, PDFs/images with an optional `.caption`). Files then move to `sent/` (with the message link in `<name>.result`) or `failed/` (with the error). |
-| Build announcements | Every 3 minutes it reads the launcher's update server. A new LIVE build posts to **builds**, a new DEV build to **beta_builds** (needs `RELAY_BETA_CODE`), each with the patch notes that are new since the last build. A new launcher posts to **builds**. Old builds are never re-announced. |
+| Build announcements | Every 3 minutes it reads the launcher's update server. A new LIVE build posts to **builds**, a new DEV build to **beta_builds** (needs `RELAY_BETA_CODE`; DEV publishes after every merge, so its post goes out at most once per digest interval, for the newest build), each with the patch notes that are new since the last build. A new launcher posts to **builds**. Old builds are never re-announced. |
 | Feedback archive | Every 10 minutes it copies new messages from **feedback** (default #reviews-and-suggestions, and its threads) to `feedback/<date>.md` in the mailbox, including the game's in-game Bug report / Feedback posts (webhook embeds, archived as `[in-game Bug report] ...` with the sender, version and OS). |
 | Server actions | Threads drop `ops/<ts>-<slug>.json` in the mailbox; the bot runs it and moves it to `sent/` (result: message link) or `failed/`. Supported: `{"op": "create_channel", "name": "website", "topic": "...", "message": "...", "read_only": true, "pin": true, "category": "optional name"}`. It reuses a channel that already has the name and edits its earlier message instead of posting a new one. |
 | Server layout | `{"op": "layout", "steps": [...]}` in `ops/`: snapshot the server to `status/guild.json`, set the bot's channels, create or order categories, move, rename, archive (never delete), make channels read-only or role-only. Step list: `relay_bot/layout.py`. |
@@ -23,8 +23,8 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 | Bot avatar | `{"op": "set_avatar", "file": "config/avatar.png"}` sets the bot's profile picture from a PNG in the mailbox. |
 | Heartbeat | `status/heartbeat.json` and `status/channels.json` in the mailbox, every 30 minutes. |
 | `/download` | Launcher link and the SmartScreen tip. |
-| `/patchnotes [LIVE/DEV]` | Notes of the current build (DEV for testers only). |
-| `/status` | Current LIVE build (and DEV for testers), launcher date. |
+| `/patchnotes [LIVE/DEV]` | Notes of the current build (DEV for the DEV Tester role only). |
+| `/status` | Current LIVE build (and DEV for the DEV Tester role), launcher date. |
 | `/bot channel`, `/bot health`, `/bot test` | Manage-server only: pick where each kind of post goes, see loop health, post a test. |
 
 The bot never pings anyone except Ryan (the server owner) on update posts, and

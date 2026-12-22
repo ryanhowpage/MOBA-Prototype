@@ -25,15 +25,26 @@ static var _cache := {}
 ## The icon for one of `d`'s abilities: an AbilityData (found by its key) or
 ## its PassiveData. Rank-scaled copies work too, since only the key is read.
 static func champion(d: ChampionData, entry) -> Texture2D:
+	var id := champion_id(d, entry)
+	return null if id == "" else _load(id)
+
+
+## The icon with file name `id` in art/abilities/ (see champion_id), or null.
+static func by_id(id: String) -> Texture2D:
+	return null if id == "" else _load(id)
+
+
+## The file name of champion()'s icon, without its extension ("" for none).
+static func champion_id(d: ChampionData, entry) -> String:
 	if d == null or entry == null or d.resource_path == "":
-		return null
+		return ""
 	var champ_id := d.resource_path.get_file().get_basename()
 	var slot := "passive" if entry is PassiveData else String(entry.key).to_lower()
 	if entry is AbilityData and entry.brood_slot > 0:
 		slot += str(entry.brood_slot)
 	if entry is AbilityData and entry.kind in ["wick", "seep", "crystallize", "chomp", "thrash", "deep_dive", "last_bite"]:
 		slot = "c" + slot
-	return _load("%s_%s" % [champ_id, slot])
+	return "%s_%s" % [champ_id, slot]
 
 
 ## The icon an ability shows while its recast is open ("<champion file>_<slot>_recast.png",

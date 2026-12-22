@@ -119,7 +119,7 @@ without Ryan's PC. It never shares a machine with LIVE.
   ```
 
   Then put its IP in `beta-host.txt`.
-- **Update it:** *Daily DEV update* checks at 11:00 UTC and dispatches a server build when DEV has advanced. An active server deploy started within the last day defers the build. For a manual deploy, run the *Deploy DEV server* workflow with the DEV branch or
+- **Update it:** every DEV merge that changes the game runs *DEV update* (`dev-daily-publish.yml`), which publishes the server and the launcher build for the newest DEV commit. It also checks once a day at 11:00 UTC. For a manual deploy, run the *Deploy DEV server* workflow with the DEV branch or
   commit (`deploy-beta-server.yml`, input `ref`). It builds, smoke tests and
   publishes to the release `server-beta`; the box installs it within about two
   minutes (it waits for a match in progress to end).

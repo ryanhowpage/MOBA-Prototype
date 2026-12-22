@@ -50,6 +50,8 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/ranked/servers | Allowlisted game servers with an empty lobby ask for an unranked match every three seconds. |
 | GET /v1/ranked/top | Public top ten of the last rank for a channel. |
 | GET /v1/ranked/matches/{id}, POST .../cancel | Allowlisted game servers read a ranked match's seats, or end one that never got going and name who left. |
+| POST /v1/crashes | The launcher sends a crash report the player agreed to: `{channel, build, launcher, windows, graphics, memory, exit, log, note}`, at most 64 KB, five a minute and 20 a day per IP. No sign-in, and neither the account nor the IP is stored. |
+| GET /admin/crashes | Discord-authenticated crash report list, grouped by crash. Reports are deleted after 90 days, and only the newest 1,000 are kept (`crashes.go`). |
 | GET /admin | Discord-authenticated administrative search and account actions. |
 | GET /cup/v1/event, GET /cup/v1/teams | Public tournament signup state and the entered teams (no Discord names). |
 | POST /cup/v1/teams | Register a team; returns a private edit token. GET, PUT and DELETE /cup/v1/teams/{id} with that token view, edit and withdraw; POST .../checkin checks in; PUT .../logo uploads a logo. |
