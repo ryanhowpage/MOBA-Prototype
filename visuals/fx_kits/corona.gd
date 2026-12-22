@@ -90,7 +90,7 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 	var each := 1.1
 	var pieces := []
 	var beat := 0
-	while beat * 0.34 < last - 0.5:
+	while beat == 0 or beat * 0.34 < last - 0.5:
 		var a := beat * 2.39996 + 0.6
 		var near := maxf(sin(a), 0.0)
 		var tall := r * (0.62 + 0.35 * RiseFx.odd(beat)) * (1.0 - 0.45 * near)

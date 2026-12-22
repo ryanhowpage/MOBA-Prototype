@@ -51,7 +51,7 @@ void vertex() {
 	seed = INSTANCE_CUSTOM.z;
 	tilt = INSTANCE_CUSTOM.w;
 	float lit = smoothstep(0.0, max(min(dawn, life * 0.4), 0.01), t);
-	shown = lit * (1.0 - smoothstep(life - min(dusk, life * 0.5), life, t)) * step(0.0, t);
+	shown = lit * (1.0 - smoothstep(life - max(min(dusk, life * 0.5), 0.01), life, t)) * step(0.0, t);
 	float size = length(MODEL_MATRIX[1].xyz) * mix(swell.x, swell.y, 1.0 - (1.0 - u) * (1.0 - u)) * (0.35 + 0.65 * lit);
 	vec3 at = MODEL_MATRIX[3].xyz + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * 2.0 * reach * size * step(0.001, shown);
 	height = at.y;

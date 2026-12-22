@@ -284,6 +284,7 @@ static func dress_delayed(strike) -> void:
 	d.strike = strike
 	d.rec = rec
 	strike.add_child(d)
+	d._show()
 	var kit := FxKit.of(rec.key) if rec.form == "kit" else null
 	if strike.mode == "point":
 		var edge: Color = AbilityFx.rim_for(strike.ability)[0]
@@ -375,8 +376,11 @@ class DelayDraw extends Node3D:
 		if tick != null:
 			var a := -TAU * f
 			tick.position = Vector3(sin(a) * 0.3, 2.4 + cos(a) * 0.3, 0)
-		if strike._landed:
-			visible = false
+		_show()
+
+	## Gone once it lands, and hidden while the viewer can't see who it follows.
+	func _show() -> void:
+		visible = not strike._landed and (strike.mode != "unit" or AbilityFx.viewer_sees(strike.target))
 
 
 # ------------------------------------------------------- passive looks

@@ -59,9 +59,9 @@ func warn(strike, tel: Node3D, rec: Dictionary) -> void:
 	var wait := maxf(strike.delay, 0.05)
 	if strike.mode == "unit":
 		# The echo is already on its way: a ghost of the round hangs by them
-		# while a ring closes.
-		if not AbilityFx.viewer_sees(strike.target):
-			return
+		# while a ring closes. It shows only while the viewer sees them
+		# (BeamFx.DelayDraw).
+		strike.set_meta("fx_seen", AbilityFx.viewer_sees(strike.caster))
 		StrandFx.up(tel, StrandFx.hoop(), GOLD, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.15), Vector3(0, 1.0, 0)), 0.0, 0.15]], wait * 1.8, {"swell": Vector2(1.0, 0.25), "taper": 0.0})
 		return
 	var r: float = strike.radius
@@ -116,7 +116,7 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 	if ev.get("pe", "prefire") != "prefire" or not AbilityFx._ok(u):
 		return false
 	var sc: float = AbilityFx._scale(target)
-	var way: Vector3 = target.global_position - u.global_position
+	var way: Vector3 = target.global_position - u.global_position if AbilityFx.viewer_sees(u) else Vector3.ZERO
 	way.y = 0.0
 	way = way.normalized() if way.length() > 0.1 else Vector3.RIGHT
 	var face := Basis(Quaternion(Vector3.UP, way))
@@ -161,20 +161,25 @@ class Gates extends Node3D:
 # ----------------------------------------------------------------- pieces
 
 ## Where a Lead Shot comes from, seen from the spot it lands on: high up and
-## back toward where she fired it.
+## back toward where she fired it, if the viewer saw her fire.
 static func _sky(strike) -> Vector3:
-	var back: Vector3 = strike.origin - strike.global_position
+	if not strike.has_meta("fx_seen"):
+		strike.set_meta("fx_seen", AbilityFx.viewer_sees(strike.caster))
+	var back: Vector3 = strike.origin - strike.global_position if strike.get_meta("fx_seen") else Vector3.ZERO
 	back.y = 0.0
 	back = back.normalized() * 1.7 if back.length() > 0.1 else Vector3(-1.7, 0, 0)
 	return back + Vector3(0, 5.6, 0)
 
 
-## An echo landing: the same shot again, straight through them.
+## An echo landing: the same shot again, straight through them. From a
+## shooter the viewer can't see it comes from where she was last seen to fire,
+## or from no place in particular.
 func _echo(root: Node3D, strike) -> void:
-	var from: Vector3 = strike.origin
-	if AbilityFx._ok(strike.caster):
-		from = strike.caster.global_position
-	var way: Vector3 = root.global_position - from
+	var way := Vector3.ZERO
+	if AbilityFx.viewer_sees(strike.caster):
+		way = root.global_position - strike.caster.global_position
+	elif strike.get_meta("fx_seen", false):
+		way = root.global_position - strike.origin
 	way.y = 0.0
 	way = way.normalized() if way.length() > 0.1 else Vector3.RIGHT
 	var chest := Vector3(0, 1.1, 0)
@@ -224,7 +229,11 @@ static func _slug() -> ArrayMesh:
 				var a := TAU * k / 8.0
 				var b := TAU * (k + 1) / 8.0
 				var at := func(s: Array, w: float) -> Vector3: return Vector3(cos(w) * s[1], sin(w) * s[1], s[0])
-				RiseFx._face(st, [at.call(spots[i], a), at.call(spots[i + 1], a), at.call(spots[i + 1], b), at.call(spots[i], b)]))
+				if spots[i + 1][1] <= 0.0:
+					# The nose comes to a point.
+					RiseFx._face(st, [at.call(spots[i], a), at.call(spots[i + 1], a), at.call(spots[i], b)])
+				else:
+					RiseFx._face(st, [at.call(spots[i], a), at.call(spots[i + 1], a), at.call(spots[i + 1], b), at.call(spots[i], b)]))
 
 
 ## Twelve hour marks and two hands in one strip, on a face one unit wide.

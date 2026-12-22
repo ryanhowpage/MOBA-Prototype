@@ -153,7 +153,7 @@ class Guard extends Node3D:
 	func _process(delta: float) -> void:
 		_t += delta
 		rotation.y += delta * 4.5
-		if _t > 0.35 and (not AbilityFx._ok(unit) or unit.parry_time <= 0.0):
+		if not AbilityFx._ok(unit) or not unit.alive or (_t > 0.35 and unit.parry_time <= 0.0):
 			queue_free()
 
 
@@ -217,6 +217,7 @@ class Scales extends Node3D:
 
 	func _ready() -> void:
 		top_level = true
+		visible = false
 		_post = _add(StrandFx.up(self, StrandFx.line(), PEARL, [[Transform3D.IDENTITY, 0.0, 0.34]], 600.0, {"taper": 0.25}))
 		_knob = OrbFx.hang(self, OrbFx.ECLIPSE, PEARL, [[Vector3.ZERO, 0.24, 0.0]], 600.0)
 		for i in 2:
@@ -242,7 +243,7 @@ class Scales extends Node3D:
 		_t += delta
 		var c = thing.caster if is_instance_valid(thing) else null
 		var t = thing.target if is_instance_valid(thing) else null
-		visible = AbilityFx._ok(c) and AbilityFx._ok(t) and AbilityFx.viewer_sees(c) and AbilityFx.viewer_sees(t)
+		visible = AbilityFx._ok(c) and AbilityFx._ok(t) and c.alive and t.alive and AbilityFx.viewer_sees(c) and AbilityFx.viewer_sees(t)
 		if not visible:
 			return
 		var share: float = t.hp / maxf(t.max_hp, 1.0) - c.hp / maxf(c.max_hp, 1.0)
