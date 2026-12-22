@@ -67,7 +67,7 @@ jobs:
           retention-days: 14
 
   events:
-    name: Event service tests
+    name: Event service and Design Tools tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -77,6 +77,11 @@ jobs:
       # (the page check uses the runner's Google Chrome).
       - name: Run event service tests
         run: python3 -m unittest discover -s deploy/events -p 'test_*.py' -v
+
+      - name: Run Design Tools tests
+        run: |
+          for test in tools/design_app/test_*.cjs; do node "$test"; done
+          python3 -m unittest discover -s tools/design_app/gen -p 'test_*.py' -v
 
   result:
     name: Tests passed

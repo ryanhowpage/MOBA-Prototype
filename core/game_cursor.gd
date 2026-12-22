@@ -236,8 +236,8 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) != OK:
 		return
-	enabled = bool(cfg.get_value("cursor", "enabled", true))
-	scale_pct = clampi(int(cfg.get_value("cursor", "scale", 100)), SCALE_MIN, SCALE_MAX)
+	enabled = bool(Display.setting(cfg, "cursor", "enabled", true))
+	scale_pct = clampi(int(Display.setting(cfg, "cursor", "scale", 100)), SCALE_MIN, SCALE_MAX)
 
 
 func _save_settings() -> void:

@@ -17,6 +17,16 @@ var _beacon_mat: StandardMaterial3D
 var _strobe_mat: StandardMaterial3D
 var _horn_mat: StandardMaterial3D
 var _horns: Array[Node3D] = []
+## Pieces that swing or turn on their own (sculpted mesh only): the siren's
+## hand crank on the left forearm (turns round X), the ring of muster tags on
+## the left hip, the whip mast on the back, the windsock near its tip and the
+## feet at the ankles.
+var _crank: Node3D
+var _tags: Node3D
+var _mast: Node3D
+var _sock: Node3D
+var _foot_l: Node3D
+var _foot_r: Node3D
 var _turn := 0.0
 ## Seconds since Red Alert was cast (the beacon spins flat out while it rings).
 var _alert_t := 99.0
@@ -84,6 +94,12 @@ func _build() -> void:
 	# A stubby antenna mast on the back.
 	part(cyl(0.02, 0.03, 0.5, 6), steel, Vector3(-0.24, 0.92, -0.24), Vector3(-10, 0, 0), Vector3.ONE, torso)
 	part(sphere(0.04, 8), _beacon_mat, Vector3(-0.24, 1.17, -0.28), Vector3.ZERO, Vector3.ONE, torso)
+	_crank = pivot(Vector3(0.175, -0.45, 0.0), arm_l)
+	_tags = pivot(Vector3(0.27, -0.03, 0.235), hips)
+	_mast = pivot(Vector3(-0.21, 0.8, -0.24), torso)
+	_sock = pivot(Vector3(0.0, 0.36, -0.045), _mast)
+	_foot_l = pivot(Vector3(0, -0.7, 0), leg_l)
+	_foot_r = pivot(Vector3(0, -0.7, 0), leg_r)
 
 
 func on_cast(kind: String) -> void:
@@ -135,6 +151,22 @@ func _pose(delta: float) -> void:
 	_horn_mat.emission_energy_multiplier = 1.2 + 0.4 * glow
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.08
+	_level_foot(leg_l, _foot_l)
+	_level_foot(leg_r, _foot_r)
+
+
+## Keeps a planted sole flat when the hips sink (a brace, a heavy step): the
+## sculpted leg crouches by folding at the knee, which tips the shin forward.
+func _level_foot(leg: Node3D, foot: Node3D) -> void:
+	# How far below its rest height the ankle would sit on a straight leg.
+	var reach := -foot.position.y * cos(leg.rotation.x)
+	if dying or reach <= 0.001:
+		foot.rotation.x = 0.0
+		return
+	var sink := hip_height + foot.position.y - hips.position.y - leg.position.y + reach
+	var over := maxf(sink - SculptedBody.SINK_FREE, 0.0)
+	var rise := over - SculptedBody.SINK_GIVE * tanh(over / SculptedBody.SINK_GIVE)
+	foot.rotation.x = -acos(clampf(1.0 - rise / reach, 0.0, 1.0))
 
 
 ## The ability poses, over the walk and idle. Returns extra beacon glow.

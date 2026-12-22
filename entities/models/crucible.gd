@@ -24,6 +24,14 @@ const LEG_W := 0.21
 var _ring: Node3D
 var _grill_mat: StandardMaterial3D
 var _ladle_mat: StandardMaterial3D
+## The ring's glass, kept for the sculpted mesh (art/voyager_meshes).
+var _ring_mat: StandardMaterial3D
+var _shard_mat: StandardMaterial3D
+## Joints for what hangs: the leather apron in front, the heat-cloth skirt
+## behind and the tongs on her right hip. Only the sculpted mesh uses them.
+var _apron: Node3D
+var _tail: Node3D
+var _tongs: Node3D
 var _spin := 0.0
 
 
@@ -60,12 +68,15 @@ func _build() -> void:
 		part(cyl(0.14, 0.14, 0.01, 10), _ladle_mat, Vector3(0, 0.01, 0), Vector3.ZERO, Vector3.ONE, hand)
 	# The orbiting glass ring with shards.
 	_ring = pivot(Vector3(0, 1.0, 0), self)
-	var ring_mat := glass_mat(DarkRelay.NEBULA.lightened(0.25), 0.55, 1.6)
-	part(torus(0.82, 0.86, 32), ring_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.5, 1), _ring)
-	var shard_mat := glass_mat(DarkRelay.NEBULA.lightened(0.35), 0.85, 2.0)
+	_ring_mat = glass_mat(DarkRelay.NEBULA.lightened(0.25), 0.55, 1.6)
+	part(torus(0.82, 0.86, 32), _ring_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.5, 1), _ring)
+	_shard_mat = glass_mat(DarkRelay.NEBULA.lightened(0.35), 0.85, 2.0)
 	for i in 5:
 		var a := i * TAU / 5.0
-		part(prism(0.1, 0.18, 0.1), shard_mat, Vector3(cos(a) * 0.84, 0, sin(a) * 0.84), Vector3(0, -rad_to_deg(a), 0), Vector3.ONE, _ring)
+		part(prism(0.1, 0.18, 0.1), _shard_mat, Vector3(cos(a) * 0.84, 0, sin(a) * 0.84), Vector3(0, -rad_to_deg(a), 0), Vector3.ONE, _ring)
+	_apron = pivot(Vector3(0, 0.15, 0.21), hips)
+	_tail = pivot(Vector3(0, 0.15, -0.2), hips)
+	_tongs = pivot(Vector3(-0.27, 0.1, -0.14), hips)
 
 
 func _pose(delta: float) -> void:

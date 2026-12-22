@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync(__dirname + '/pages/review/index.html', 'utf8');
 const code = html.slice(html.indexOf('function buildFilters()'), html.indexOf("['q','onlyChg','onlyEd']"));
 const data = JSON.parse(html.match(/<script id="data"[^>]*>(.*?)<\/script>/s)[1]);
-const druid = data.v.find(r => r.name.includes('Drone Druid'));
+const druid = data.v.find(r => r.name === 'Thrum');
 assert.equal(druid.cls2, 'Mage');
 const card = {dataset: {id: druid.id}};
 const controls = [];
