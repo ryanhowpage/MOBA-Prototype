@@ -352,6 +352,9 @@ func _build_visual() -> void:
 	_halo.position.y = 0.04
 	_halo.visible = delay <= 0.0
 	_root.add_child(_halo)
+	var kit := FxKit.of(fx_style)
+	if kit != null:
+		kit.dress(self, _body, rec)
 
 
 func _animate(delta: float) -> void:
