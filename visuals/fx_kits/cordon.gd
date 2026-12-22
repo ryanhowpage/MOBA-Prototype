@@ -15,7 +15,7 @@ func _init() -> void:
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"drag_cuff":
-			# The cuff is forged around his fist before it flies.
+			# The cuff is forged around the fist before it flies.
 			_tiles(root, _belt(9, 0.85 * sc, 1.05 * sc, 0.5 * sc), 0.5, {"gather": 0.7, "glass": 0.34})
 		"barrier":
 			_wall(root, 8, 0.95 * sc, Vector2(0.72, 1.35) * sc, 0.75)
@@ -31,8 +31,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_guard(root, sc)
 
 
-## Sworn Guard: a small arc of tiles locks in front of him, and a shell
-## closes over every ally it reaches.
+## Sworn Guard: a small arc of tiles locks in front of Cordon, and a shell
+## closes over every ally in reach.
 func _guard(root: Node3D, sc: float) -> void:
 	_tiles(root, _belt(8, 0.85 * sc, 0.85 * sc, 0.56 * sc) + _belt(8, 0.88 * sc, 1.32 * sc, 0.5 * sc, 0.06, 0.5), 0.7, {"gather": 0.8, "glass": 0.24})
 	var me = root.get_parent()

@@ -50,7 +50,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 		RayFx.light(root, VIOLET, [[Vector3(0, -1.0 * sc, 0), Vector3(0, 2.6 * sc, 0), 0.6 * sc, 0.0]], 0.35, {"tip": 0.8})
 
 
-## Waypoint: the ground she lands on is mapped at once, in rising contours.
+## Waypoint: the ground he lands on is mapped at once, in rising contours.
 func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	var r: float = area.radius
 	_hill(root, r * 0.95, 1.7, 0.95)
@@ -213,7 +213,7 @@ func _pin(root: Node3D, at: Vector3, tall: float, life: float) -> void:
 	PaneFx.up(root, _flag(), VIOLET, [[Transform3D(Basis.from_scale(Vector3(big, big, 1)), at + Vector3(0, tall, 0)), 0.06]], life - 0.05, {"unfold": 1.0, "glass": 0.7, "edge": 1.3})
 
 
-## A sighting reticle standing round her, turned to the camera.
+## A sighting reticle standing round him, turned to the camera.
 func _scope(root: Node3D, r: float, life: float) -> void:
 	var at := StrandFx.facing(Vector3(0, 1.1 * r, 0), r * 0.85)
 	StrandFx.up(root, StrandFx.sign_of("meridian_scope", _circle(), true), PALE, [[at, 0.0, 0.12]], life, {"swell": Vector2(1.5, 1.0), "taper": 0.0, "draw_time": 0.12})
