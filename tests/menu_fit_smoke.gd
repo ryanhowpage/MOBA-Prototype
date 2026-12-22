@@ -69,5 +69,57 @@ func _run() -> void:
 				_check(_fit(b), "V37 " + b.text)
 		_check(actions == 2, "V37 draft actions visible")
 		_check(_fit(spectator._help) and not spectator._help.get_global_rect().intersects(spectator._minimap.get_global_rect()), "V51 spectator help")
+	# Hold the pointer on a card while the viewport changes, then hover afresh.
+	select.set_process(false)
+	select._set_hover(7)
+	await _settle()
+	_check(hud._objectives.position == Vector2(16, 8) and hud._corner.position.y == 10.0 and hud._help_scroll.offset_top == Hud.HELP_TOP, "standard top corners")
+	_check(select._hover_card.scale == Vector2.ONE, "standard hover card scale")
+	for window in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		get_window().size = window
+		get_window().content_scale_factor = 2.0
+		await _settle()
+		var bar := hud._top.get_global_rect()
+		_check(not bar.intersects(hud._objectives.get_global_rect()), "V60 objective timers clear scores")
+		for button in [hud._note_button, hud._controls_button, hud._menu_button]:
+			if button.visible:
+				_check(not bar.intersects(button.get_global_rect()), "V60 " + button.text + " clears scores")
+		hud._set_help_expanded(true)
+		for side in ["right", "left"]:
+			Display.minimap_side = side
+			hud._on_minimap_layout_changed()
+			await _settle()
+			var box := hud._help_scroll
+			var rect := box.get_global_rect()
+			var inner := box.size.y - box.get_theme_stylebox("panel").get_minimum_size().y
+			var rows := 3 if window.x == 1920 else 2
+			var last := hud._controls_card.get_child(rows) as Control
+			if window.x == 1920:
+				_check(box.scale == Vector2.ONE, "V60 full-size Controls at 1080p")
+			_check(box.visible and inner >= last.get_rect().end.y, "V60 readable Controls rows " + side)
+			_check(not rect.intersects(bar) and not rect.intersects(hud._corner.get_global_rect()), "V60 Controls below top HUD")
+			_check(not rect.intersects(hud._minimap.get_global_rect()) and not rect.intersects(hud._portraits.get_global_rect()), "V60 Controls clear map and portraits")
+			hud._feed.add_line("A long announcement that wraps onto a second line in a narrow window", Color.WHITE)
+			for state in [0, 1, 2, 3]:
+				hud._bond_banner.visible = bool(state & 1)
+				hud._respawn.visible = bool(state & 2)
+				hud._place_feed()
+				await _settle()
+				var feed := hud._feed.get_global_rect()
+				_check(hud._feed.max_height >= 1 and not feed.intersects(box.get_global_rect()), "V60 feed clears Controls")
+				for block in [hud._bond_banner, hud._respawn]:
+					_check(not block.visible or not feed.intersects(block.get_global_rect()), "V60 feed clears banner and countdown")
+			hud._bond_banner.hide()
+			hud._respawn.hide()
+		hud._set_help_expanded(false)
+		_check(_fit(select._hover_card), "V60 open card after resize")
+		for index in [0, 7]:
+			select._set_hover(-1)
+			select._set_hover(index)
+			await _settle()
+			_check(select._hover_card.visible and _fit(select._hover_card), "V60 fresh hover " + str(index))
+			select._hover_card.cycle(1)
+			await _settle()
+			_check(_fit(select._hover_card), "V60 ability change")
 	print("Menu fit failures: ", failures)
 	get_tree().quit(1 if failures else 0)
