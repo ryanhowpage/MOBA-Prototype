@@ -54,6 +54,8 @@ func _run() -> void:
 	plan.objective = "push"
 	plan.pos = Vector3.LEFT * 10.0
 	_check(plan.has(member), "Another lane can still push")
+	plan.pos = Vector3.RIGHT * 10.0 + Vector3.BACK * 8.9
+	_check(not plan.has(member), "A structure next door is the same lost fight")
 	plan.pos = Vector3.RIGHT * 10.0
 	_check(not plan.has(member), "Returning to the same push respects the remaining backoff")
 	Game.match_time = plan.backoff_until

@@ -85,8 +85,9 @@ func has(champ) -> bool:
 	if Game.match_time >= backoff_until or objective != _backoff_objective:
 		return true
 	# A moving Hauler is still the same fight. Fixed calls can change
-	# targets without changing their name (another tower or Salvage pit).
-	return objective not in ["hauler", "hauler_escort", "hauler_defend"] and not pos.is_equal_approx(_backoff_pos)
+	# targets without changing their name (another tower or Salvage pit),
+	# but one next door faces the same enemies (enemies_there counts to 16 m).
+	return objective not in ["hauler", "hauler_escort", "hauler_defend"] and Game.flat_dist(pos, _backoff_pos) > 16.0
 
 
 ## True if `champ` is one of the bots sent to answer a split push.
