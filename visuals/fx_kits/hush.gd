@@ -192,7 +192,7 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 		flat.append([Transform3D(Basis.from_scale(Vector3.ONE * r * (0.86 - 0.16 * i)), Vector3(0, 0.45 + 0.42 * i, 0)), 0.26 + 0.03 * i, 0.12])
 	StrandFx.up(root, _ripple(24, 0.22), SIGNAL, loud, 0.32, {"swell": Vector2(0.3, 1.0), "taper": 0.0, "spin": 3.0})
 	# What is left is a flat line.
-	StrandFx.up(root, StrandFx.hoop(), WHISPER, flat, 0.75, {"taper": 0.0, "climb": -0.5})
+	StrandFx.up(root, StrandFx.hoop(), WHISPER, flat, 0.42, {"taper": 0.0, "climb": -0.9})
 
 
 ## Dropout: the picture goes. Walls of static close in and shut to a dot.
@@ -246,6 +246,6 @@ func struck(_ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> bool
 	var sc := AbilityFx._scale(target)
 	var r := 0.95 * sc
 	StrandFx.up(root, _ripple(12, 0.8), SIGNAL, [[Transform3D(Basis.from_scale(Vector3.ONE * r), Vector3(0, 1.0 * sc, 0)), 0.0, 0.18]], 0.36, {"taper": 0.0, "swell": Vector2(0.6, 1.05), "spin": 5.0})
-	StrandFx.up(root, StrandFx.hoop(), WHISPER, [[Transform3D(Basis.from_scale(Vector3.ONE * r), Vector3(0, 1.0 * sc, 0)), 0.28, 0.12]], 0.75, {"taper": 0.0, "climb": -0.8})
+	StrandFx.up(root, StrandFx.hoop(), WHISPER, [[Transform3D(Basis.from_scale(Vector3.ONE * r), Vector3(0, 1.0 * sc, 0)), 0.28, 0.15]], 0.5, {"taper": 0.0, "climb": -1.4})
 	snow(root, bars(12, r, 0.2 * sc, 1.35 * sc), 0.65, {"fall": 1.0})
 	return true

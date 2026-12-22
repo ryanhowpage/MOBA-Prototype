@@ -37,7 +37,9 @@ void vertex() {
 }
 
 void fragment() {
-	float v = UV.y;
+	// pow() of anything below zero is not a number, and one such pixel fills the
+	// screen through the bloom, so v is clamped and squares are written out.
+	float v = clamp(UV.y, 0.001, 1.0);
 	float front = 1.15 * (1.0 - pow(1.0 - clamp(t / draw, 0.0, 1.0), 2.0));
 	float behind = front - UV.x;
 	float drawn = smoothstep(0.0, 0.05, behind);
@@ -46,8 +48,10 @@ void fragment() {
 	float streak = noise(vec2(UV.x * 5.0 - t * 2.0 + seed * 9.0, v * 13.0 + seed * 5.0));
 	float body = pow(v, 1.6) * mix(1.0, streak * 1.5, 0.35 + 0.65 * gone) * smoothstep(1.0, 0.9, v);
 	float tail = exp(-max(behind, 0.0) * 1.5);
-	float edge = exp(-pow((v - 0.90) / 0.055, 2.0));
-	float tip = exp(-pow(behind / 0.07, 2.0)) * pow(v, 1.2) * (1.0 - gone);
+	float off = (v - 0.90) / 0.055;
+	float edge = exp(-off * off);
+	float near = behind / 0.07;
+	float tip = exp(-near * near) * pow(v, 1.2) * (1.0 - gone);
 	float k = drawn * ends * (1.0 - gone) * power;
 	vec3 col = mix(deep.rgb, mid.rgb * 1.3, smoothstep(0.35, 0.95, v)) * body * (0.45 + 0.75 * tail)
 			+ hot.rgb * 2.1 * edge * (0.35 + 0.65 * tail) + hot.rgb * 1.6 * tip;

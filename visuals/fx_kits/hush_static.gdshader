@@ -60,7 +60,7 @@ void fragment() {
 		// A cloaked figure: head, shoulders, and a waist that spreads to the hem.
 		float body = mix(0.30, 0.19, smoothstep(0.0, 0.45, h));
 		body = mix(body, 0.29, smoothstep(0.45, 0.74, h));
-		body = h > 0.74 ? 0.29 * sqrt(max(1.0 - pow((h - 0.74) / 0.09, 2.0), 0.0)) : body;
+		body = h > 0.74 ? 0.29 * sqrt(max(1.0 - (h - 0.74) * (h - 0.74) / 0.0081, 0.0)) : body;
 		vec2 c = vec2(x / wide, (h - 0.885) * tall / max(wide, 0.01));
 		float d = min(abs(x / wide) - body, length(c) - 0.13);
 		shape = smoothstep(0.05, -0.05, d) + 0.35 * smoothstep(0.16, 0.0, d);
