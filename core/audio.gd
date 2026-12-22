@@ -47,6 +47,9 @@ const MAX_DISTANCE := 42.0
 ## from the same champion.
 const MAX_VOICES := 40
 const VOICE_COOLDOWN := 4.0
+## A sound that has played this long (seconds) is only its tail, and gives
+## up its voice when a new one needs it (_make_room).
+const TAIL_AFTER := 0.7
 
 ## Per-sound mix: volume in dB, random pitch spread, and how many copies may
 ## play at once (extra copies are skipped, so a big teamfight stays clear).
@@ -135,7 +138,14 @@ const MONSTER_MIX := {
 ## don't borrow an older row: a ranged basic attack's head landing, and beat
 ## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
 ## every key is a file.
-const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.0, 3]}
+const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.0, 3],
+	# An ability's own landing (champions/<id>_<key>_land) and its hit on a
+	# body (_impact), and a Voyager's body and gear dropping as it dies
+	# (_fall): tools/sfx_gen/kits/.
+	"ability_land": [-2.0, 0.03, 4], "ability_impact": [-6.0, 0.05, 4], "champion_fall": [-6.0, 0.02, 2]}
+## Two landings of one ability this close together (an inner circle and its
+## outer ring) make one sound.
+const LANDING_GAP_MS := 120
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
 	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
@@ -219,7 +229,12 @@ var silent_run := false
 ## Track names the match asks for; a file must exist in audio/music/ to play.
 var music_track := ""
 
+## Footsteps and body hums (core/body_sounds.gd).
+var bodies: BodySounds
 var _streams := {}
+## Extra takes of a sound (<name>_v2.wav, _v3...): name -> [streams, last picked].
+var _takes := {}
+var _last_landing := {}  # sound name -> [time ms, position]
 var _intro_streams: Array[AudioStream] = []
 var _missing := {}
 ## Reactor Module stings: last time per "<unit id>:<module id>" (play_reactor).
@@ -258,6 +273,9 @@ func _ready() -> void:
 	Game.unit_died.connect(_on_unit_died)
 	Game.match_ended.connect(_on_match_ended)
 	get_tree().node_added.connect(_on_node_added)
+	if not OS.has_feature("dedicated_server"):
+		bodies = BodySounds.new()
+		add_child(bodies)
 	if enabled:
 		_settings_panel = load("res://ui/audio_settings.gd").new()
 		add_child(_settings_panel)
@@ -365,12 +383,14 @@ func toggle_settings() -> void:
 ## sound, e.g. a champion's own cast uses its ability kind's row.
 func play_at(sound: String, pos: Vector3, volume_db := 0.0, mix_key := "") -> AudioStreamPlayer3D:
 	var key := mix_key if mix_key != "" else sound
-	if not _can_start(key):
+	if not enabled:
 		return null
 	if _listener.is_inside_tree() and Game.flat_dist(_listener.global_position, pos) > cull_distance:
 		return null
-	var stream := _sfx(sound)
+	var stream := take_of(sound)
 	if stream == null:
+		return null
+	if not _can_start(key) and not _make_room(key):
 		return null
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream
@@ -408,12 +428,40 @@ func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
 func _can_start(sound: String) -> bool:
 	if not enabled or _voices >= MAX_VOICES:
 		return false
-	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, MOMENT_MIX.get(sound, [0.0, 0.0, 3])))
+	var m := _mix_row(sound)
 	return _playing.get(sound, 0) < int(m[2])
 
 
+## Frees a voice for `key` by ending the world sound that has played longest,
+## of its own group when that is full, once only its tail is left. A new hit
+## is then always heard over the echo of an old one. False if nothing is old enough.
+func _make_room(key: String) -> bool:
+	var m := _mix_row(key)
+	var group: bool = _playing.get(key, 0) >= int(m[2])
+	var oldest: AudioStreamPlayer3D = null
+	var age := TAIL_AFTER
+	for c in get_children():
+		# Only counted sounds (_configure): never a voice line.
+		if c is AudioStreamPlayer3D and c.has_meta("mix_key") and not c.has_meta("counted_out") and not c.is_queued_for_deletion() \
+				and (not group or c.get_meta("mix_key", "") == key) and c.get_playback_position() > age \
+				and not _channel_players.values().has(c) and not _charge_players.values().has(c):
+			oldest = c
+			age = c.get_playback_position()
+	if oldest == null:
+		return false
+	_on_player_gone(oldest, oldest.get_meta("mix_key", ""))
+	oldest.stop()
+	oldest.queue_free()
+	return _can_start(key)
+
+
+func _mix_row(sound: String) -> Array:
+	return MIX.get(sound, MONSTER_MIX.get(sound, MOMENT_MIX.get(sound, [0.0, 0.0, 3])))
+
+
 func _configure(p, sound: String, volume_db: float) -> void:
-	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, MOMENT_MIX.get(sound, [0.0, 0.0, 3])))
+	var m := _mix_row(sound)
+	p.set_meta("mix_key", sound)
 	p.volume_db = float(m[0]) + volume_db
 	p.pitch_scale = 1.0 + randf_range(-m[1], m[1])
 	_playing[sound] = _playing.get(sound, 0) + 1
@@ -519,6 +567,8 @@ func warm_match_intro() -> void:
 ## Include form changes, passive cues and cast variants, which share the
 ## champion filename prefix. _sfx keeps these in the playback cache.
 func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray) -> void:
+	for own in ["attacks/" + id, "attacks/hit_" + id] + BodySounds.sounds_of(id):
+		take_of(own)
 	for file in files:
 		if file.begins_with(id + "_") and file.ends_with(".wav"):
 			_sfx("champions/" + file.get_basename())
@@ -538,6 +588,26 @@ func _sfx(sound: String) -> AudioStream:
 		return null
 	_streams[sound] = load(path)
 	return _streams[sound]
+
+
+## `sound`'s stream, or one of its extra takes (<name>_v2.wav, _v3...) at
+## random, never the same one twice in a row, so swings and steps don't
+## sound like a machine. Null when there is no such sound.
+func take_of(sound: String) -> AudioStream:
+	if not _takes.has(sound):
+		var all := []
+		var first := _sfx(sound)
+		if first != null:
+			all.append(first)
+			while ResourceLoader.exists("%s%s_v%d.wav" % [SFX_DIR, sound, all.size() + 1]):
+				all.append(load("%s%s_v%d.wav" % [SFX_DIR, sound, all.size() + 1]))
+		_takes[sound] = [all, -1]
+	var t: Array = _takes[sound]
+	var n: int = t[0].size()
+	if n < 2:
+		return t[0][0] if n == 1 else null
+	t[1] = randi() % n if t[1] < 0 else (t[1] + 1 + randi() % (n - 1)) % n
+	return t[0][t[1]]
 
 
 ## The first existing file at `base`.<ogg|wav|mp3>, or "".
@@ -580,6 +650,20 @@ func _heard(u) -> bool:
 ## True if the player's team sees `pos` (or `u` is on it).
 func _heard_at(u, pos: Vector3) -> bool:
 	return RecallFx._seen_point(u, pos)
+
+
+## For BodySounds: whether the viewer may hear `u`, where the ears are, and
+## how many world sounds are playing.
+func hears(u) -> bool:
+	return _heard(u)
+
+
+func listener_position() -> Vector3:
+	return _listener.global_position if _listener != null and _listener.is_inside_tree() else Vector3.ZERO
+
+
+func voices() -> int:
+	return _voices
 
 
 func _is_me(u) -> bool:
@@ -646,6 +730,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
 				play_at("champions/hush_e_hit", pos)
+			elif ability != null:
+				play_impact(unit, FxCatalog.key_for(info.get("source"), ability, info), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
 		"relic":
@@ -687,7 +773,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if team >= 0 and not Game.viewer_sees_landing(team, pos):
 				return
 			if (ability == null or ability.warning_lead <= 0.0) and _heard_at(unit, pos):
-				play_at("area_land", pos)
+				play_landing(FxCatalog.key_for(unit, ability, info) if ability != null else "", pos)
 		"ward_place":
 			if _heard(unit):
 				play_at("ward_place", pos)
@@ -893,6 +979,44 @@ func play_shell_burst(unit, pos: Vector3) -> void:
 		return
 	var own := champion_sound(unit, "w_burst")
 	play_at(own if own != "" else "area_land", pos)
+
+
+## champions/<id>_<key>_<part> for the effect key `st` ("keel:E"), if there is
+## such a file, else "".
+func _ability_part(st: String, part: String) -> String:
+	if st == "" or not st.contains(":") or st.begins_with("passive:"):
+		return ""
+	var own := "champions/%s_%s" % [st.replace(":", "_").replace("/", "_").to_lower(), part]
+	return own if _sfx(own) != null else ""
+
+
+## An area ability `st` landing at `pos` (the caller checks sight): its own
+## landing, else the generic one. Offline from Game.fx, online from the
+## area's own puppet (abilities/area_effect.gd), so both hear it on the
+## frame the circle lands, whatever talents did to its delay.
+func play_landing(st: String, pos: Vector3) -> void:
+	if not enabled:
+		return
+	var own := _ability_part(st, "land")
+	if own == "":
+		play_at("area_land", pos)
+		return
+	var last: Array = _last_landing.get(own, [])
+	var now := Time.get_ticks_msec()
+	if not last.is_empty() and now - int(last[0]) < LANDING_GAP_MS and Game.flat_dist(last[1], pos) < 1.0:
+		return
+	_last_landing[own] = [now, pos]
+	play_at(own, pos, 0.0, "ability_land")
+
+
+## Ability `st` hitting `target`: champions/<id>_<key>_impact, for abilities
+## that have one (a shard bursting on a body). The rest stay as they were.
+func play_impact(target, st: String, pos: Vector3) -> void:
+	if not enabled or not _heard(target):
+		return
+	var own := _ability_part(st, "impact")
+	if own != "":
+		play_at(own, pos, 0.0, "ability_impact")
 
 
 ## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
@@ -1141,6 +1265,8 @@ func play_net_event(ev: Dictionary) -> void:
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)
+			else:
+				play_impact(u, str(ev.get("st", "")), pos)
 		"parried", "landed":
 			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
@@ -1282,6 +1408,10 @@ func _on_unit_died(u, killer) -> void:
 		var own := champion_sound(u, "death")
 		if _heard(u) and not play_death_moment(u, pos):
 			play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
+		# Its body and gear hitting the floor, timed to its own death animation.
+		var drop := champion_sound(u, "fall")
+		if drop != "" and _heard(u):
+			play_at(drop, pos, 0.0, "champion_fall")
 		play_voice_for(u, "death")
 		if killer != null and is_instance_valid(killer) and killer.is_champion:
 			play_voice_for(killer, "kill")
@@ -1579,8 +1709,11 @@ func voyager_attack_sound(unit) -> String:
 func play_attack_hit(target, rec: Dictionary) -> void:
 	if not enabled or rec.is_empty() or target == null or not is_instance_valid(target) or not _heard(target):
 		return
-	var p := play_at("attacks/hit_" + str(rec.get("shape", "")), target.global_position, 0.0, "attack_spark")
-	if p != null:
+	# A Voyager's own (attacks/hit_<id>), else the one for its shot's shape.
+	var own := "attacks/hit_" + str(rec.get("key", "")).trim_prefix("passive:")
+	var has_own := _sfx(own) != null
+	var p := play_at(own if has_own else "attacks/hit_" + str(rec.get("shape", "")), target.global_position, 0.0, "attack_spark")
+	if p != null and not has_own:
 		p.pitch_scale *= _moment_pitch(str(rec.get("key", "")))
 
 

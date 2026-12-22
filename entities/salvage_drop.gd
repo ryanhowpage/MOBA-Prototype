@@ -17,28 +17,17 @@ var _taken := false
 var _spin: Node3D
 
 
-## Lit Hull look (visuals/prop_look.gd): a painted salvage crate (Kestrel
-## ochre, like the drones) with trim corner bands and gold light strips, a
-## glint of sparks off it, and a gold NpcCue marker showing where to stand.
+## The crate (SharedGear.salvage_crate) turning on one corner, a glint of
+## sparks off it, and a gold NpcCue marker showing where to stand.
 func _ready() -> void:
 	time_left = rules.drop_lifetime
 	_spin = Node3D.new()
 	add_child(_spin)
-	var crate := Node3D.new()
-	crate.position.y = 0.9
-	crate.rotation = Vector3(0.6, 0.0, 0.6)
-	_spin.add_child(crate)
-	var look: Array = PropLook.SALVAGE
-	PropLook.part(crate, PropLook.box(Vector3(0.9, 0.9, 0.9)), PropLook.body(look[0], look[3]))
-	var trim := PropLook.trim(look[1], look[3])
-	var gold := PropLook.light(GOLD)
-	for y in [-0.36, 0.36]:
-		PropLook.part(crate, PropLook.box(Vector3(0.96, 0.12, 0.96)), trim, Vector3(0, y, 0))
-	for x in [-1.0, 1.0]:
-		PropLook.part(crate, PropLook.box(Vector3(0.04, 0.4, 0.5)), gold, Vector3(x * 0.465, 0, 0), Vector3.ZERO, false)
-		PropLook.part(crate, PropLook.box(Vector3(0.5, 0.4, 0.04)), gold, Vector3(0, 0, x * 0.465), Vector3.ZERO, false)
-	PropLook.soften(crate, look[2])
 	if Game.presentation:
+		var crate := SharedGear.salvage_crate(GOLD)
+		crate.position.y = 0.9
+		crate.rotation = Vector3(0.6, 0.0, 0.6)
+		_spin.add_child(crate)
 		PropLook.motes(crate, GOLD, {"sphere": 0.6, "amount": 8, "speed": 0.6, "life": 1.0, "size": 0.12, "tex": "spark"})
 		NpcCue.marker(self, rules.drop_pickup_range, Color(GOLD, 0.6), 6, 0.04, 0.15)
 	var l := Label3D.new()

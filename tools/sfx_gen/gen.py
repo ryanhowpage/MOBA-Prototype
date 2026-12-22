@@ -959,8 +959,10 @@ def main():
     only = set(sys.argv[2:])
     out = os.path.join(root, "audio", "sfx")
     os.makedirs(out, exist_ok=True)
+    import build
+    owned = build.owned()
     for name, fn in S.items():
-        if only and name not in only:
+        if (only and name not in only) or name in owned:  # kits/ makes that one now
             continue
         write(os.path.join(out, name + ".wav"), fn())
         print("wrote", name)

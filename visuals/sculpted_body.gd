@@ -74,12 +74,19 @@ var kept_below: PackedByteArray = []
 var kept_base: Array[Transform3D] = []
 var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
+## How straight (0..1) an arm is held whatever its angle: node -> share. GunAim
+## sets it for an arm that aims, so the gun doesn't dip with the elbow.
+var stiff: Dictionary = {}
 ## Rest ankle height (model space) per shin bone: the floor the crouch fit
 ## keeps it above.
 var foot_rest_y: PackedFloat32Array = []
 ## The crouch fold each shin bone has now, and the model time it was set.
 var _tip: PackedFloat32Array = []
 var _tip_time := -1.0
+## Node -> its _limb_for(), for drawn_xform().
+var _limb_cache := {}
+## Bones whose share of the mesh is not drawn (stop_drawing).
+var _off := {}
 
 
 ## A fingerprint of the model: every node's path and class, every mesh
@@ -93,7 +100,7 @@ static func signature(m: Node3D, followed: PackedStringArray) -> String:
 			continue
 		# Particle emitters come and go with the effects setting (none on a
 		# headless run), and are not part of the body.
-		if n is CPUParticles3D or n is GPUParticles3D:
+		if n is CPUParticles3D or n is GPUParticles3D or n is ModelFx or n.get_parent() is ModelFx:
 			continue
 		var path := BlendedBody.index_path(m, n)
 		var line := "%s %s" % [path, n.get_class()]
@@ -306,6 +313,17 @@ func unbend() -> void:
 			kept_written[k] = kept_base[k]
 
 
+## Where the mesh draws node `n` (a hand, or what it holds) for the pose set
+## right now, in model space: past a bent elbow that isn't the node's own place.
+func drawn(n: Node3D) -> Transform3D:
+	var at := BlendedBody.model_xform(model, n)
+	var lb := _limb_for(n)
+	if lb[0] < 0 or lb[1] == 0 or kinds[lb[0]] != "fore":
+		return at
+	var arm := BlendedBody.model_xform(model, drivers[lb[0]])
+	return arm * _bend_local(lb[0], _elbow(drivers[lb[0]])) * arm.affine_inverse() * at
+
+
 func _sync_bones() -> void:
 	var xf: Array[Transform3D] = []
 	xf.resize(drivers.size())
@@ -347,11 +365,40 @@ func _sync_bones() -> void:
 	for i in xf.size():
 		var t := xf[i]
 		var s := t.basis.get_scale()
-		if not BlendedBody.shown_in_model(model, drivers[i]):
-			s = Vector3.ONE * 0.001
 		skeleton.set_bone_pose_position(i, t.origin)
-		skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
+		# A part shrunk to nothing has no rotation left to read.
+		if s != Vector3.ZERO:
+			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
+		if _off.has(i) or not BlendedBody.shown_in_model(model, drivers[i]):
+			s = Vector3.ONE * 0.001
 		skeleton.set_bone_pose_scale(i, s)
+
+
+## Hides the share of the mesh that follows node `n`, or a node under it, for
+## good: ModelFx draws something real in its place.
+func stop_drawing(n: Node3D) -> void:
+	for i in drivers.size():
+		if drivers[i] == n or n.is_ancestor_of(drivers[i]):
+			_off[i] = true
+
+
+## Where node `n` is drawn, in the model's space: its own transform, carried
+## along by the bend of the arm or leg it hangs from. sync() has already bent a
+## kept part, and so whatever hangs from one.
+func drawn_xform(n: Node3D) -> Transform3D:
+	var t := BlendedBody.model_xform(model, n)
+	if not _limb_cache.has(n):
+		var bent := kept_parts.any(func(p: Node3D) -> bool: return p == n or p.is_ancestor_of(n))
+		_limb_cache[n] = [-1, 0] if bent else _limb_for(n)
+	var j: int = _limb_cache[n][0]
+	if j < 0:
+		return t
+	if _limb_cache[n][1] == 0:
+		if parent_bone[j] < 0:
+			return t
+		j = parent_bone[j]
+	var ride := Transform3D(Basis(skeleton.get_bone_pose_rotation(j)), skeleton.get_bone_pose_position(j))
+	return ride * BlendedBody.model_xform(model, drivers[j]).orthonormalized().affine_inverse() * t
 
 
 ## A turn of `angle` about the joint of bone `i` (around the node's X axis),
@@ -419,4 +466,4 @@ func _elbow(arm: Node3D) -> float:
 	var x := arm.rotation.x
 	var swing := clampf(-x / 0.45, 0.0, 1.0)
 	var raised := smoothstep(0.75, 1.35, absf(x))
-	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised)
+	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised) * (1.0 - float(stiff.get(arm, 0.0)))

@@ -113,7 +113,8 @@ func _cast_pose() -> void:
 		"Q":
 			# Sail Shot: the recoil kicks the rifle high and rocks her back
 			# onto her rear foot; both sails snap forward with the shot.
-			var kick := ease01(t / 0.06) * (1.0 - ease01((t - 0.2) / 0.4))
+			# The kick waits until the shot is out of the barrel.
+			var kick := ease01((t - 0.2) / 0.08) * (1.0 - ease01((t - 0.34) / 0.4))
 			arm_r.rotation.x -= 0.55 * kick * w
 			arm_l.rotation.x -= 0.45 * kick * w
 			_rifle.rotation.x -= 0.25 * kick * w

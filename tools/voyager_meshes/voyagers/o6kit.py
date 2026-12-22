@@ -216,7 +216,8 @@ def plate(outline, depth, w=0.006):
 
 def fist(side, r=0.03):
     """A gloved hand closed round a rod of radius r lying along Z, the wrist up
-    (+Y), at the origin. side 1 for the left hand, -1 for the right."""
+    (+Y), at the origin. side is where the fingertips end up, seen from +Z: pass
+    -1 for the left hand and 1 for the right, so the back of the hand faces out."""
     parts = [vm.moved(vm.rbox(0.052, 0.085, 0.092, 0.42, 1), vm.tr(-0.028 * side, 0.012, 0))]
     for i, z in enumerate((0.036, 0.012, -0.012, -0.036)):
         f = (0.0145, 0.0155, 0.015, 0.0135)[i]
