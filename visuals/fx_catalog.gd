@@ -690,16 +690,16 @@ const RECIPES := {
 	"item:arcguard_blade": ["B97BFF", "8AFEFF", "arcs", "", "ring", ""],
 	"item:ghost_vane": ["B97BFF", "E8ECF4", "haze", "", "wings", ""],
 
-	"spell:barrier_pulse": ["8AF7FF", "FFFFFF", "hexes", "rings", "ring", ""],
-	"spell:field_medkit": ["5AFFBF", "FFFFFF", "nanites", "sigil", "crown", ""],
-	"spell:jammer": ["E04AFF", "5AFFEA", "arcs", "grid", "burst", ""],
-	"spell:jump_drive": ["8B6AFF", "E0E8FF", "rails", "", "implode", ""],
-	"spell:relay_transit": ["8E5CC2", "4FEDF7", "gravity", "sigil", "pillar", ""],
-	"spell:revive": ["FFF0B0", "8AFAFF", "stars", "sigil", "pillar", ""],
-	"spell:salvage_claw": ["FFDD40", "CFFF70", "scrap", "", "burst", "claw"],
-	"spell:sprint_jets": ["6AFFFA", "FFFFFF", "wake", "chevrons", "wings", ""],
-	"spell:system_purge": ["FFFFFF", "8AFEFF", "nanites", "rings", "nova", ""],
-	"spell:thermite_tag": ["FFB310", "FFED40", "embers", "", "burst", ""],
+	"spell:barrier_pulse": ["8AF7FF", "FFFFFF", "hexes", "rings", "kit", ""],
+	"spell:field_medkit": ["5AFFBF", "FFFFFF", "nanites", "sigil", "kit", ""],
+	"spell:jammer": ["E04AFF", "5AFFEA", "arcs", "grid", "kit", ""],
+	"spell:jump_drive": ["8B6AFF", "E0E8FF", "rails", "", "kit", ""],
+	"spell:relay_transit": ["8E5CC2", "4FEDF7", "gravity", "sigil", "kit", ""],
+	"spell:revive": ["FFF0B0", "8AFAFF", "stars", "sigil", "kit", ""],
+	"spell:salvage_claw": ["FFDD40", "CFFF70", "scrap", "", "kit", ""],
+	"spell:sprint_jets": ["6AFFFA", "FFFFFF", "wake", "chevrons", "kit", ""],
+	"spell:system_purge": ["FFFFFF", "8AFEFF", "nanites", "rings", "kit", ""],
+	"spell:thermite_tag": ["FFB310", "FFED40", "embers", "", "kit", ""],
 }
 
 

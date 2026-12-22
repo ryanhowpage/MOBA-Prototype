@@ -233,6 +233,11 @@ class AllFog:
 		return false
 
 
+## Stands in for a Voyager that Jump Drive just moved.
+class FakeJumper extends FakeShot:
+	var radius := 0.6
+
+
 ## Counts the passives it is asked to draw on a target, for _test_kit_safety.
 class CountingKit extends FxKit:
 	var drawn := 0
@@ -430,6 +435,32 @@ func _test_kit_safety() -> void:
 	far[0] = 7.0
 	winch._process(0.01)
 	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
+	# Jump Drive: an enemy watching the landing isn't shown the spot in the fog
+	# it came from. AllFog hides every place, so only the landing is drawn.
+	var left := {}
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		Game.vision = AllFog.new()
+		var jumper := FakeJumper.new()
+		jumper.team = team
+		here.add_child(jumper)
+		var trail := JumpTrail.new()
+		trail.name = "JumpTrail"
+		jumper.add_child(trail)
+		trail._process(0.01)
+		jumper.position.x = 5.0
+		var was := here.get_child_count()
+		FxKit.of("spell:jump_drive").acted({"x": 5.0, "z": 0.0}, jumper, here, FxCatalog.recipe("spell:jump_drive"))
+		left[team] = here.get_child_count() - was
+	_check(left[Game.TEAM_BLUE] == 2 and left[Game.TEAM_RED] == 1, "Jump Drive draws where it left from, but not to an enemy who can't see there (%s)" % [left])
+	var traveler := FakeShot.new()
+	here.add_child(traveler)
+	var gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
+	gate._process(0.2)
+	var stood := _stands(gate)
+	traveler.free()
+	gate._process(0.2)
+	gate._process(0.5)
+	_check(stood and gate.is_queued_for_deletion(), "a transit gate stands up, and goes when its Voyager does")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1
