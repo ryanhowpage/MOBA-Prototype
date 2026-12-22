@@ -108,19 +108,19 @@ const RECIPES := {
 	# Hawser: dock-navy steel cable with a cyan glow ("cable"):
 	# cable sweeps, a grapnel claw, a deck anchor and a full-turn swirl
 	# (visuals/hawser_fx.gd draws the bespoke parts).
-	"hawser:Q": ["2CB1B8", "5FF8FF", "cable", "", "wings", ""],
-	"hawser:W": ["1D757A", "9FFCFF", "cable", "", "burst", "claw"],
-	"hawser:E": ["248A8F", "E6F7FF", "cable", "hex", "ring", ""],
-	"hawser:R": ["3ACFD8", "FFFFFF", "cable", "spiral", "spiral", ""],
-	"passive:hawser": ["1F8388", "5FF8FF", "cable", "", "nova", ""],
+	"hawser:Q": ["2CB1B8", "5FF8FF", "cable", "lash", "kit", ""],
+	"hawser:W": ["1D757A", "9FFCFF", "cable", "throw_line", "kit", "grapnel"],
+	"hawser:E": ["248A8F", "E6F7FF", "cable", "mooring", "kit", ""],
+	"hawser:R": ["3ACFD8", "FFFFFF", "cable", "whirled_rope", "kit", ""],
+	"passive:hawser": ["1F8388", "5FF8FF", "cable", "splice", "kit", ""],
 	# Coupler: olive freight tug, lime-lit steel chain ("chain"):
 	# a claw flung on its chain, rail buffers, a drawbar lunge and a runaway
 	# train (visuals/coupler_fx.gd draws the enemy links and track marks).
-	"coupler:Q": ["818F2E", "E5FF5A", "chain", "", "burst", "claw"],
-	"coupler:W": ["525A2A", "E8FFB0", "chain", "hex", "ring", ""],
-	"coupler:E": ["98A83A", "F2FFD0", "chain", "", "wings", ""],
-	"coupler:R": ["C3D84A", "FFFFFF", "chain", "chevrons", "nova", ""],
-	"passive:coupler": ["657030", "E5FF5A", "chain", "", "burst", ""],
+	"coupler:Q": ["818F2E", "E5FF5A", "chain", "hitch_plate", "kit", "coupling_hook"],
+	"coupler:W": ["525A2A", "E8FFB0", "chain", "buffer_stops", "kit", ""],
+	"coupler:E": ["98A83A", "F2FFD0", "chain", "drawbar", "kit", ""],
+	"coupler:R": ["C3D84A", "FFFFFF", "chain", "rail_bed", "kit", ""],
+	"passive:coupler": ["657030", "E5FF5A", "chain", "slack_links", "kit", ""],
 	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
 	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
 	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.
@@ -257,11 +257,11 @@ const RECIPES := {
 	"ansible:R": ["AA55FF", "FFB8F4", "entangle", "spiral", "pillar", ""],
 	"passive:ansible": ["C9A8FF", "FFFFFF", "entangle", "", "crown", ""],
 	# Cadence: sky-blue signal light on the "carrier" motif.
-	"cadence:Q": ["8FF6FF", "B0FFD8", "carrier", "", "burst", "disc"],
-	"cadence:W": ["A8E4FF", "FFFFFF", "carrier", "waves", "ring", ""],
-	"cadence:E": ["6CF0FF", "D8C8FF", "carrier", "", "spiral", "front"],
-	"cadence:R": ["7FFDFF", "FFFFFF", "carrier", "rings", "nova", ""],
-	"passive:cadence": ["7FFDFF", "E8F8FF", "carrier", "", "crown", ""],
+	"cadence:Q": ["8FF6FF", "B0FFD8", "carrier", "carrier_wave", "kit", "pulse"],
+	"cadence:W": ["A8E4FF", "FFFFFF", "carrier", "level_bars", "kit", ""],
+	"cadence:E": ["6CF0FF", "D8C8FF", "carrier", "torn_rows", "kit", "static_wall"],
+	"cadence:R": ["7FFDFF", "FFFFFF", "carrier", "mast_arcs", "kit", ""],
+	"passive:cadence": ["7FFDFF", "E8F8FF", "carrier", "accord", "kit", ""],
 	# Orrery: periwinkle planets and brass on the "orbits" motif.
 	"orrery:Q": ["B59AFF", "FFEB8A", "orbits", "", "ring", ""],
 	"orrery:W": ["A27FFF", "FFFFFF", "orbits", "reticle", "burst", ""],
@@ -616,13 +616,13 @@ const RECIPES := {
 	# (foil scraps streaming off on the solar wind). Sail Shot is a long
 	# pale lance with gold sparks at each unit it pierces; Solar Sail lights
 	# her up gold.
-	"vela:Q": ["A6E4FF", "F2DE4E", "sails", "", "burst", "lance"],
-	"vela:W": ["BDEBFF", "F2DE4E", "sails", "", "wings", ""],
-	"vela:E": ["8FF7FF", "FFFFFF", "sails", "chevrons", "ring", ""],
-	"vela:R": ["F2DE4E", "A6E4FF", "sails", "rings", "crown", ""],
-	"passive:vela": ["A6E4FF", "E8F8FF", "sails", "", "ring", ""],
-	"passive:vela/full_sail": ["F2DE4E", "FFFFFF", "sails", "", "burst", "bolt"],
-	"passive:vela/solar_stack": ["FFEF78", "A6E4FF", "sails", "", "spiral", ""],
+	"vela:Q": ["A6E4FF", "F2DE4E", "sails", "heading", "kit", "lance"],
+	"vela:W": ["BDEBFF", "F2DE4E", "sails", "two_sails", "kit", ""],
+	"vela:E": ["8FF7FF", "FFFFFF", "sails", "zigzag", "kit", ""],
+	"vela:R": ["F2DE4E", "A6E4FF", "sails", "sun_rays", "kit", ""],
+	"passive:vela": ["A6E4FF", "E8F8FF", "sails", "wind_curls", "kit", ""],
+	"passive:vela/full_sail": ["F2DE4E", "FFFFFF", "sails", "compass_rose", "kit", ""],
+	"passive:vela/solar_stack": ["FFEF78", "A6E4FF", "sails", "small_sun", "kit", ""],
 	# Zerus: deep Shroud violet on the "shroud" dust motif. Shroud Form
 	# (Q/W/E) is soft violet haze with lilac light; Condensed Form (CQ/CW/CE)
 	# is black glass with hot violet in the cracks. The kit sets zerus_form,

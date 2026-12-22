@@ -256,12 +256,6 @@ static func cast(ev: Dictionary) -> void:
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
-	# Hawser's Whipcrack, Belay and Hard Over draw their own (visuals/hawser_fx.gd).
-	if HawserFx.is_hawser(u) and HawserFx.cast(ev, u, rec):
-		return
-	# Coupler's Buffer and Runaway Train draw their own (visuals/coupler_fx.gd).
-	if CouplerFx.is_coupler(u) and CouplerFx.cast(ev, u, rec):
-		return
 	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
 	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
 		return
@@ -670,6 +664,8 @@ static func passive(ev: Dictionary) -> void:
 		return
 	if rec.form == "kit":
 		cast_form(root, rec, sc * 0.8)
+	if _struck(ev, u, ev.get("tgt"), rec):
+		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
@@ -693,6 +689,18 @@ static func passive(ev: Dictionary) -> void:
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
+
+
+## Lets `u`'s own kit draw its passive on `target` (FxKit.struck), at the
+## target's feet. True when that is the whole picture. Never on a target the
+## viewer can't see.
+static func _struck(ev: Dictionary, u, target, rec: Dictionary) -> bool:
+	var kit := FxKit.of(rec.key)
+	if kit == null or not _ok(target) or target == u or not viewer_sees(target):
+		return false
+	var at: Vector3 = target.global_position
+	var root := spawn_root(Vector3(at.x, 0.0, at.z), 1.4)
+	return root != null and kit.struck(ev, u, target, root, rec)
 
 
 ## Breach Surge on `u` (each Molten Breach cast stacks it, 5 s each): a
@@ -1200,7 +1208,8 @@ static func dress_shot(shot) -> void:
 		rec["team"] = shot.team
 		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
-	var front: bool = rec.shape == "front"
+	var kit := FxKit.of(rec.key)
+	var front: bool = rec.shape == "front" or (kit != null and rec.shape in kit.fronts)
 	if front:
 		# A wide wave front: the team halo is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.
@@ -1244,7 +1253,6 @@ static func dress_shot(shot) -> void:
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
-	var kit := FxKit.of(rec.key)
 	if kit != null and kit.tether(shot, rec):
 		return
 	if kind in ["hook", "grapple"] or rec.shape in ["claw", "singularity"]:
