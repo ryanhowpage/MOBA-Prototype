@@ -28,6 +28,8 @@ var _badge := BadgeIcon.make("", 96)
 var _badge_line: Label
 var _name: Label
 var _level: Label
+var _level_row: HBoxContainer
+var _wallet: HBoxContainer
 var _bar := XpBar.new()
 var _bar_text: Label
 var _keys: Label
@@ -154,20 +156,20 @@ func _build_account() -> Control:
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(_name)
-	var level_row := HBoxContainer.new()
-	col.add_child(level_row)
+	_level_row = HBoxContainer.new()
+	col.add_child(_level_row)
 	_level = DarkRelay.label("", DarkRelay.FS_SUB, DarkRelay.UI_LINE)
 	_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	level_row.add_child(_level)
+	_level_row.add_child(_level)
 	_bar_text = DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-	level_row.add_child(_bar_text)
+	_level_row.add_child(_bar_text)
 	col.add_child(_bar)
 
-	var wallet := HBoxContainer.new()
-	wallet.add_theme_constant_override("separation", DarkRelay.SP_2)
-	col.add_child(wallet)
-	_keys = _purse(wallet, "Voyager Keys", "Every account level gives one Voyager Key. A Key opens one Voyager for good.", DarkRelay.GOLD)
-	_credits = _purse(wallet, "Credits", "Credits are for cosmetics, which are on the way. They never buy power in a match.", DarkRelay.CRIT_SPELL)
+	_wallet = HBoxContainer.new()
+	_wallet.add_theme_constant_override("separation", DarkRelay.SP_2)
+	col.add_child(_wallet)
+	_keys = _purse(_wallet, "Voyager Keys", "Every account level gives one Voyager Key. A Key opens one Voyager for good.", DarkRelay.GOLD)
+	_credits = _purse(_wallet, "Credits", "Credits are for cosmetics, which are on the way. They never buy power in a match.", DarkRelay.CRIT_SPELL)
 	_last = _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	col.add_child(_last)
 
@@ -327,13 +329,17 @@ func _show_state() -> void:
 	_badge_line.visible = _badge.visible
 	_badge_line.add_theme_color_override("font_color", BadgeIcon.color(worn.id))
 	_name.text = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
+	# The Creator's account shows no level and needs no Keys.
+	var hidden: bool = state.get("no_level", false)
+	for part: Control in [_level_row, _bar, _wallet]:
+		part.visible = not hidden
 	_level.text = "Level %d" % state.get("level", 1)
 	_bar.show_state(state)
 	_bar_text.text = "%d / %d XP" % [state.into, state.need] if not state.is_empty() else ""
 	_keys.text = str(int(state.get("keys", 0)))
 	_credits.text = str(int(state.get("credits", 0)))
 	_last.text = last_match_text(AccountProgress.last_match())
-	_last.visible = _last.text != ""
+	_last.visible = _last.text != "" and not hidden
 	_show_badges(state)
 	_status.visible = _status.text != ""
 	_dev_box.visible = BuildChannel.is_dev() and not state.is_empty()

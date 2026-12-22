@@ -17,6 +17,7 @@ type progressReply struct {
 	XP, Level, Into, Need, Keys, Credits int
 	Unlocks, Everything                  bool
 	AsNew                                bool `json:"as_new"`
+	NoLevel                              bool `json:"no_level"`
 	Open                                 openVoyagers
 	Owned                                []string
 	Badges                               []badge
@@ -256,11 +257,15 @@ func TestUnlocks(t *testing.T) {
 
 func TestBadgesAndTesters(t *testing.T) {
 	f := setup(t, true)
-	f.s.prog.Creator = "1234"
+	f.s.cfg.creator = "1234"
 	admin := f.login() // an administrator with the DEV Tester role
 	v := f.progress("GET", mainProgress, admin.JWT, nil, 200)
 	if v.Badge.ID != "creator" || !v.Everything || len(v.Badges) != 3 {
 		t.Fatal("creator, tester and founder", v.Badges)
+	}
+	boss, _ := getAccount(f.s.db, admin.Account.ID)
+	if c, e := f.s.ticketFor(boss, "main"); e != nil || c.Level != 0 || !c.Everything || !v.NoLevel {
+		t.Fatal("the Creator shows no level", c, e)
 	}
 	f.s.prog.foundersBefore = 1
 	total := len(f.s.prog.Voyagers)

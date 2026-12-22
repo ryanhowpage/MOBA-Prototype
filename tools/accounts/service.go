@@ -31,7 +31,9 @@ var version = "development"
 type config struct {
 	dir, publicURL, clientID, discordAPI, authorize string
 	guildID, roleID                                 string
-	admins, servers                                 map[string]bool
+	// The Discord ID of the one account with the Creator badge.
+	creator         string
+	admins, servers map[string]bool
 }
 type bucket struct {
 	last   time.Time

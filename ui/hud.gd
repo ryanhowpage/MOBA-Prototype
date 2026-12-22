@@ -1568,7 +1568,7 @@ func _show_post_game(winner_team: int) -> void:
 		_post_game.follow_results(net)
 	_post_game.set_rows(rows)
 	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)
-	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty():
+	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty() and mine[0].card[2] > 0:
 		_follow_xp.call_deferred(_post_game)
 	var scene := get_tree().get_first_node_in_group(AudioSettings.LEAVE_GROUP)
 	_post_game.can_change_voyager = scene != null and scene.has_method("can_change_voyager") and scene.can_change_voyager()

@@ -48,7 +48,7 @@ func _test_ticket() -> void:
 	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {}, "LIVE progress doesn't count on DEV")
 	_check(tickets.verify(signer.make_ticket(7787), now).get("progress") == {}, "an older ticket without progress still joins")
 	claims = {"ch": "dev", "lvl": "x", "all": "true", "voy": "comet", "badge": 3, "badge_note": []}
-	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 1, "everything": false, "owned": {}, "badge": "", "note": ""}, "malformed progress unlocks nothing and breaks nothing")
+	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 0, "everything": false, "owned": {}, "badge": "", "note": ""}, "malformed progress unlocks nothing and breaks nothing")
 
 
 func _test_locks() -> void:

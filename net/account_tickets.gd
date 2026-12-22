@@ -108,7 +108,8 @@ func _progress(claims: Dictionary) -> Dictionary:
 			if id is String:
 				owned[id] = true
 	var note = claims.get("badge_note", "")
-	return {"level": int(claims.lvl) if _integer(claims.get("lvl")) else 1,
+	# Level 0: this account shows none.
+	return {"level": int(claims.lvl) if _integer(claims.get("lvl")) else 0,
 		"everything": is_same(claims.get("all"), true), "owned": owned,
 		"badge": claims.badge if claims.get("badge") is String else "",
 		"note": note.left(20) if note is String else ""}

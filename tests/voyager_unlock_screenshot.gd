@@ -79,6 +79,11 @@ func _run() -> void:
 	add_child(menu)
 	await _shot("menu", 40)
 	_check(menu._chip.visible and bounds.encloses(menu._chip.get_global_rect()), "menu: the account chip is inside the window")
+	sign_in({"no_level": true})
+	menu._chip.show_state(AccountProgress.current())
+	await _shot("menu_creator")
+	_check(not menu._chip._level.text.contains("Level"), "menu: the Creator's chip shows no level")
+	sign_in()
 	menu._show_list(menu._collection_box)
 	await _shot("menu_collection")
 	_check(bounds.encloses(menu._collection_box.get_child(-1).get_global_rect()), "menu: Collection fits the window")
@@ -96,6 +101,12 @@ func _run() -> void:
 	profile._dev_box.show()
 	await _shot("profile_dev")
 	_check(bounds.encloses(profile._dev_box.get_global_rect()), "profile: the DEV switch fits with every badge")
+	sign_in({"no_level": true, "everything": true})
+	profile._dev_box.hide()
+	profile._show_state()
+	await _shot("profile_creator")
+	_check(not profile._level_row.visible and not profile._bar.visible, "profile: the Creator sees no level")
+	sign_in()
 	profile.queue_free()
 	await get_tree().process_frame
 	await _lobby(bounds)
@@ -113,7 +124,7 @@ func _lobby(bounds: Rect2) -> void:
 	for id in AccountProgress.state.locked:
 		net.voyager_locks[_path(id)] = true
 	var names := [["Ryan", "NovaPilot", "", "", ""], ["Driftwood", "Kestrel77", "", "", ""]]
-	var cards := [[["creator", "", 7], ["contributor", "Sound", 31]], [["tester", "", 4], []]]
+	var cards := [[["creator", "", 0], ["contributor", "Sound", 31]], [["tester", "", 4], []]]
 	var team_seats := []
 	var draft_seats := []
 	for t in 2:
