@@ -19,7 +19,7 @@ def stones(r, d, amp=None):
 
 @sound("attacks/monolith", "attack", 3)
 def attack(r):
-    return room(r, mix(grind(r, 0.1) * 0.5, at(slab(r, 0.85, 0.5), 0.03), at(rubble(r, 0.25, 500), 0.05) * 0.35), "hangar", 0.1)
+    return room(r, mix(grind(r, 0.1) * 0.5, at(slab(r, 0.85, 0.5), 0.03), at(rubble(r, 0.25, 500), 0.05) * 0.35), "deck")
 
 
 @sound("champions/monolith_q")
@@ -78,10 +78,11 @@ def hook_lunge(r):
 
 @sound("champions/monolith_r", "ult")
 def singularity(r):
-    # One second of the whole deck leaning toward a point.
-    d = 1.1
-    return room(r, mix(slab(r, 0.9, 0.5) * 0.5, gravity(r, d, glide(d, 40, 74)[0], [(0, 0.4), (1.0, 1), (d, 0)]) * 1.0, suck(r, 1.0, 80, 1500, 2.2) * 1.6,
-                       stones(r, 1.0, [(0, 0.3), (1.0, 1.3)]), groan(r, 1.0, glide(1.0, 30, 90), 0.9, [(0, 0.2), (1.0, 1)], (120, 270, 600)) * 0.6), "hangar", 0.16)
+    # One second of the whole deck leaning toward a point: from almost nothing to everything.
+    d = 1.05
+    lean = groan(r, 1.0, glide(1.0, 30, 95), 0.9, [(0, 0.1), (1.0, 1)], (120, 270, 600)) * 0.8
+    return room(r, mix(slab(r, 0.8, 0.3) * 0.22, gravity(r, d, 46, [(0, 0.12), (0.5, 0.35), (1.0, 1), (d, 0)]) * 0.9, suck(r, 1.0, 80, 1900, 2.6) * 2.0,
+                       stones(r, 1.0, [(0, 0.1), (0.5, 0.4), (1.0, 1.5)]), lean), "deck")
 
 
 @sound("champions/monolith_r_land", "ult_land")
