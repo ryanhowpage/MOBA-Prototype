@@ -554,7 +554,7 @@ func _test_monolith_rework() -> void:
 	var head := Node3D.new()
 	add_child(head)
 	AbilityFx._shape(head, FxCatalog.recipe("monolith:E", "hook"), 0.9)
-	_check(FxCatalog.recipe("monolith:E").shape == "singularity" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
+	_check(FxCatalog.recipe("monolith:E").shape == "event" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
 	head.free()
 	# The pull and the lunge.
 	var before := _fx_count()

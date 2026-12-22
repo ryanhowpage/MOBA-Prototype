@@ -157,7 +157,7 @@ static func track() -> ArrayMesh:
 
 
 class Rails extends Node3D:
-	const STEP := 1.0
+	const STEP := 0.6
 	var target
 	var _last := Vector3.INF
 	var _t := 0.0
@@ -194,8 +194,8 @@ class Rails extends Node3D:
 		if root == null:
 			return
 		var face := Basis(Vector3.UP, atan2(way.x, way.z))
-		RiseFx.up(root, AbilityFx.FERRITE.track(), Color("4A4D57"), Color("FFC654"), [[Transform3D(face * Basis.from_scale(Vector3(1, 0.24, 1)), Vector3.ZERO), 0.0]], 0.75, 0.8, 0.86)
+		RiseFx.up(root, AbilityFx.FERRITE.track(), Color("4A4D57"), Color("FFC654"), [[Transform3D(face * Basis.from_scale(Vector3(1.35, 0.34, STEP)), Vector3.ZERO), 0.0]], 0.75, 0.8, 0.86)
 		var bits := []
 		for side in [-1.0, 1.0]:
-			bits.append([Transform3D(face * Basis(Vector3.BACK, -0.7 * side) * Basis.from_scale(Vector3(0.24, 0.42, 0.24)), face * Vector3(0.6 * side, 0, 0.2 * side)), 0.02])
+			bits.append([Transform3D(face * Basis(Vector3.BACK, -0.7 * side) * Basis.from_scale(Vector3(0.24, 0.42, 0.24)), face * Vector3(0.75 * side, 0, 0.15 * side)), 0.02])
 		RiseFx.up(root, OrbitFx.spike(), Color("34373F"), Color("FFC654"), bits, 0.6, 0.7, 0.62)

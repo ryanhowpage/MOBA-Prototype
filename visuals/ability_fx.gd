@@ -350,9 +350,6 @@ static func cast(ev: Dictionary) -> void:
 			shock_ring(root, Vector3(0, 0.12, 0), rec.accent, 3.5, 0.6, 0.05)
 		"fortify":
 			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), "shield")
-		"gather":
-			# Debris rushing in: a ring collapsing onto the caster.
-			collapse_ring(root, Vector3(0, 0.1, 0), rec.color, maxf(float(ev.get("rng", 8.0)), 2.0), 0.45, 0.12)
 		"anchor":
 			# The drill bites: a column punching down and a crack ring.
 			pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))

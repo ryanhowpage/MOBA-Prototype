@@ -14,7 +14,7 @@ static var _arm: ArrayMesh
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/monolith.gdshader")
-	grounds = ["dense_core", "grav_well", "mass_shell", "gravity_hook", "singularity", "horizon"]
+	grounds = ["dense_core", "grav_well", "mass_shell", "gravity_hook", "black_hole", "horizon"]
 	shapes = ["event"]
 
 
@@ -57,7 +57,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			# Space dents in his hands as the hook leaves them.
 			StrandFx.up(root, _spiral(), VIOLET, _arms(4, 1.4 * sc, 1.0 * sc, 0.26), 0.45, {"swell": Vector2(1.0, 0.25), "spin": 5.0, "taper": 0.8})
 			_fall_in(root, 0, 6, 1.4 * sc, 0.26 * sc, 0.4, 0.0, 1.0 * sc)
-		"singularity":
+		"black_hole":
 			OrbitFx.hang(root, OrbitFx.rock(2), STONE, LIT, OrbitFx.ring(9, 1.2 * sc, 0.9 * sc, Vector3.ONE * 0.34 * sc, 0.0, 0.7, 0.5), 0.9,
 				{"spin": 2.4, "from_y": -0.9, "to_r": 1.5, "to_y": -0.8, "tumble": 3.0, "glow": 0.9})
 			StrandFx.up(root, StrandFx.helix(1.5, 0.5), VIOLET, [[Transform3D(Basis.from_scale(Vector3(1.1, 2.0, 1.1) * sc), Vector3.ZERO), 0.0, 0.3], [Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(1.1, 2.0, 1.1) * sc), Vector3.ZERO), 0.0, 0.3]],
@@ -120,7 +120,7 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 			RiseFx.up(root, RiseFx.slab(), STONE, LIT, RiseFx.ring(8, r * 0.5, Vector3(0.6, 0.42, 0.7), -0.7, 0.07), 0.5, 0.7, 0.8)
 			StrandFx.up(root, StrandFx.hoop(), VIOLET, [[Transform3D(Basis.from_scale(Vector3.ONE * r * 0.94), Vector3(0, 0.35, 0)), 0.0, 0.42]], 0.4, {"swell": Vector2(1.0, 0.25), "taper": 0.0})
 			PuffFx.burst(root, Color("40375A"), Color("A79BC4"), PuffFx.ring(12, r * 0.8, r * 0.38, -r * 1.3, 0.5), 0.7, 0.42)
-		"singularity":
+		"black_hole":
 			# The hole drops on them and shuts: everything slams into the middle.
 			HoleFx.open(root, Vector3(0, 1.3, -0.2), r * 0.3, VIOLET, 0.42, {"open": 0.05, "shut": 0.3, "spin": 5.0, "tilt": 0.3})
 			RiseFx.up(root, RiseFx.slab(), DECK, LIT, RiseFx.ring(9, r * 0.42, Vector3(0.95, 1.25, 0.9), -0.55, 0.02), 1.2, 0.7, 0.8)

@@ -35,7 +35,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			# Everything loose leaves the deck and swirls into the scoops.
 			_fall_in(root, OrbitFx.scrap(), HULL, 11, 3.0 * sc, 0.55 * sc, 0.65, 1.1 * sc)
 			_fall_in(root, OrbitFx.rock(1), ROCK, 10, 2.3 * sc, 0.32 * sc, 0.6, 1.1 * sc, 0.08)
-			StrandFx.up(root, AbilityFx.MONOLITH._spiral(), CORE, AbilityFx.MONOLITH._arms(4, 3.1 * sc, 0.5 * sc, 0.36), 0.7, {"spin": 4.0, "wisp": 0.6, "swell": Vector2(1.0, 0.45), "taper": 0.9})
+			StrandFx.up(root, AbilityFx.MONOLITH._spiral(), CORE, AbilityFx.MONOLITH._arms(5, 3.6 * sc, 0.5 * sc, 0.42), 0.7, {"spin": 4.0, "wisp": 0.6, "swell": Vector2(1.0, 0.45), "taper": 0.9})
 			PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(10, 2.6 * sc, 1.0 * sc, -5.0 * sc, 0.4), 0.6, 0.38)
 		"bedrock":
 			_hoops(root, 2.2 * sc, 0.35, 1.0, 0.35, 0.36, [0.3 * sc, 1.2 * sc])
@@ -47,19 +47,28 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"collapse":
 			# The core opens over his head; land() brings the wreckage in.
 			HoleFx.open(root, Vector3(0, 2.75 * sc, -0.2), 0.34 * sc, CORE, 0.6, {"open": 0.08, "shut": 0.25, "spin": 5.0, "tilt": 0.4})
+			RiseFx.up(root, RiseFx.slab(), STEEL, LIT, RiseFx.ring(8, 0.95 * sc, Vector3(0.6, 0.65, 0.65) * sc, -0.6), 0.45, 0.6, 0.84)
 		"plating":
-			_fall_in(root, OrbitFx.scrap(), HULL, 4, 1.5 * sc, 0.42 * sc, 0.4, 0.9 * sc)
+			_fall_in(root, OrbitFx.scrap(), HULL, 7, 1.7 * sc, 0.6 * sc, 0.45, 0.9 * sc)
+			_hoops(root, 1.5 * sc, 0.35, 1.0, 0.5, 0.24, [0.7 * sc])
 		"knocked_loose":
-			OrbitFx.hang(root, OrbitFx.scrap(), HULL, LIT, OrbitFx.ring(4, 0.6 * sc, 1.0 * sc, Vector3.ONE * 0.28 * sc, 0.0, 0.8, 0.3), 0.5,
+			OrbitFx.hang(root, OrbitFx.scrap(), HULL, LIT, OrbitFx.ring(6, 0.6 * sc, 1.0 * sc, Vector3.ONE * 0.42 * sc, 0.0, 0.8, 0.3), 0.5,
 				{"enter": 0.05, "from_y": 0.0, "leave": 0.42, "to_r": 2.6, "to_y": -0.9, "tumble": 9.0, "glow": 0.8, "metal": 0.3})
 		_:
 			OrbitFx.hang(root, OrbitFx.scrap(), HULL, LIT, OrbitFx.ring(7, 1.05 * sc, 0.8 * sc, Vector3.ONE * 0.38 * sc, 0.0, 0.7, 0.35), 0.8,
 				{"spin": 2.2, "from_y": -0.8, "tumble": 3.0, "glow": 0.8, "metal": 0.3})
 
 
-## Dense: the wreckage slams shut round him in three courses of plating, for as
-## long as he is hardened.
-func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
+## Gather: scrap starts in from as far out as it reaches. Dense: the wreckage
+## slams shut round him in three courses of plating, for as long as he is
+## hardened.
+func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	if rec.ground == "gather":
+		var reach := maxf(float(ev.get("rng", 8.0)), 2.0)
+		_fall_in(root, OrbitFx.scrap(), HULL, 13, reach * 0.95, 0.8, 0.55, 0.9, 0.0, 0.5)
+		_fall_in(root, OrbitFx.rock(0), ROCK, 13, reach * 0.8, 0.5, 0.55, 0.9, 0.04, 0.6)
+		_hoops(root, reach, 0.5, 1.0, 0.1, 0.3, [0.25])
+		return
 	if rec.ground != "bedrock":
 		return
 	var sc := AbilityFx._scale(u)

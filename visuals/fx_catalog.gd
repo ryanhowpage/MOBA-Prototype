@@ -205,7 +205,7 @@ const RECIPES := {
 	"passive:sable/detonate": ["DDE6FF", "754AE0", "nightblade", "", "burst", ""],
 	# Ferrite: rust and iron filings, with a hot red pole ("filings").
 	"ferrite:Q": ["C9AD5A", "FFDB70", "filings", "lodestone", "kit", "ore"],
-	"ferrite:W": ["E0C370", "FF8CD0", "filings", "polarity", "kit", ""],
+	"ferrite:W": ["F6EBCB", "FFA6D8", "filings", "polarity", "kit", ""],
 	"ferrite:E": ["B0933F", "FFEAA0", "filings", "rail", "kit", ""],
 	"ferrite:R": ["8C6E2A", "FFDB70", "filings", "iron_slam", "kit", ""],
 	"passive:ferrite": ["D4BA6A", "795FFF", "filings", "ore_vein", "kit", ""],
@@ -442,7 +442,7 @@ const RECIPES := {
 	# Monolith lunges after it in a deeper violet trail.
 	"monolith:E": ["C68AFF", "FFFFFF", "gravity", "gravity_hook", "kit", "event"],
 	"monolith:E/lunge": ["AD5CFF", "E4D6FF", "gravity", "", "burst", ""],
-	"monolith:R": ["9A2AFF", "FF6AE0", "gravity", "singularity", "kit", ""],
+	"monolith:R": ["9A2AFF", "FF6AE0", "gravity", "black_hole", "kit", ""],
 	"passive:monolith": ["966AC0", "CFA0FF", "gravity", "dense_core", "kit", ""],
 	# Event Horizon (DEV rework): the stacking slow aura and its tier rings.
 	"passive:monolith/event_horizon": ["894ACF", "D2BCFF", "gravity", "horizon", "ring", ""],
