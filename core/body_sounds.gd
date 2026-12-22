@@ -14,14 +14,89 @@ extends Node
 ## voice limit so a footstep never pushes out an ability.
 
 ## Voyager id -> what it is made of. `step` and `move` are the shared sets
-## bodies/step_<x> and bodies/move_<x> (tools/sfx_gen/kits/bodies.py), `loop`
-## a hum of its own, `pitch` the size of its feet (below 1 is bigger).
-## Voyagers that float leave `step` out.
+## bodies/step_<x> and bodies/move_<x> (tools/sfx_gen/kits/bodies.py), `pitch`
+## the size of its feet (below 1 is bigger). Voyagers that float or roll leave
+## `step` out. A hum needs no entry: a Voyager has one when the file
+## bodies/<id>_loop.wav exists (its own kit makes it).
 const BODY := {
-	"comet": {"loop": "bodies/comet_loop"},
-	"flashpoint": {"step": "boot", "move": "hose", "loop": "bodies/flashpoint_loop"},
+	"accretor": {"step": "heavy", "move": "scrap", "pitch": 0.85},
+	"albedo": {"step": "heavy", "pitch": 1.05},
+	"ansible": {"step": "robot", "move": "gear", "pitch": 1.12},
+	"astronaut": {"step": "boot", "move": "hose"},
+	"ballast": {"step": "mech", "pitch": 1.05},
+	"beepis": {"step": "light", "move": "gear", "pitch": 1.1},
+	"bivouac": {"step": "boot", "move": "coat", "pitch": 0.92},
+	"bloom": {"step": "cloth", "move": "coat"},
+	"breach": {"step": "heavy", "move": "gear", "pitch": 0.88},
+	"bulkhead": {"step": "mech", "pitch": 0.84},
+	"cadence": {"step": "cloth"},
+	"capcom": {"step": "boot", "move": "gear", "pitch": 1.05},
+	"chorus": {},
+	"cinder": {"step": "light"},
+	"coil": {"step": "heavy", "move": "scrap", "pitch": 0.95},
+	"comet": {},
+	"cordon": {"step": "heavy", "move": "gear"},
+	"corona": {"step": "cloth", "move": "coat"},
+	"corvid": {"step": "light", "move": "gear", "pitch": 1.05},
+	"coupler": {"step": "mech", "move": "chain", "pitch": 0.86},
+	"crucible": {"step": "heavy", "move": "gear", "pitch": 0.9},
+	"drogue": {"step": "boot", "move": "gear", "pitch": 0.95},
+	"drone_druid": {"step": "cloth", "move": "coat", "pitch": 0.95},
+	"drydock": {"step": "mech", "move": "chain", "pitch": 0.92},
+	"epoch": {"step": "cloth", "move": "brass"},
+	"equinox": {"step": "light", "move": "brass", "pitch": 0.94},
+	"ferrite": {"step": "stone", "pitch": 0.9},
+	"flashpoint": {"step": "boot", "move": "hose"},
+	"geyser": {"step": "claw"},
+	"glass": {"step": "light"},
+	"goobler": {"step": "boot", "move": "gear"},
+	"gyre": {"step": "cloth", "move": "coat", "pitch": 0.9},
+	"hawser": {"step": "boot", "move": "chain", "pitch": 1.05},
+	"hush": {"step": "light", "move": "gear", "pitch": 1.08},
+	"ion": {"step": "light", "move": "coat"},
 	"keel": {"step": "heavy", "move": "chain", "pitch": 0.94},
+	"kessler": {"step": "boot", "move": "scrap", "pitch": 1.05},
+	"kite": {"step": "light", "move": "gear", "pitch": 1.1},
+	"klaxon": {"step": "mech", "pitch": 0.95},
+	"lagrange": {"step": "heavy", "move": "gear"},
+	"lodestar": {"step": "robot", "move": "coat", "pitch": 0.9},
+	"lumen": {},
+	"magnetar": {"step": "boot", "move": "coat"},
+	"meridian": {"step": "boot", "move": "gear"},
+	"mirage": {"step": "cloth", "move": "coat", "pitch": 1.08},
+	"monolith": {"step": "stone", "pitch": 0.78},
+	"null": {"step": "light", "pitch": 0.95},
+	"oort": {"step": "ice", "move": "chain", "pitch": 0.95},
+	"orrery": {"step": "robot", "move": "brass", "pitch": 1.15},
+	"parsec": {"step": "heavy", "move": "gear", "pitch": 1.1},
+	"payload": {"step": "boot", "move": "gear", "pitch": 1.05},
+	"perihelion": {"step": "heavy", "pitch": 1.08},
+	"photon": {"step": "boot", "move": "coat", "pitch": 1.08},
+	"quasar": {"step": "cloth", "move": "coat"},
+	"redshift": {"step": "light", "pitch": 1.12},
+	"regolith": {"step": "mech", "pitch": 0.82},
 	"rime": {"step": "ice", "pitch": 0.9},
+	"rivet": {"step": "heavy", "move": "gear"},
+	"roche": {"step": "light", "pitch": 0.92},
+	"rover": {},
+	"sable": {"step": "light", "move": "coat"},
+	"salvor": {"step": "heavy", "move": "chain", "pitch": 1.02},
+	"sharkbite": {"step": "robot"},
+	"shear": {"step": "boot", "move": "gear"},
+	"solstice": {"step": "cloth"},
+	"spall": {"step": "boot", "move": "hose", "pitch": 0.96},
+	"stowaway": {"step": "light", "move": "gear", "pitch": 1.05},
+	"strafe": {"step": "boot", "move": "gear", "pitch": 1.08},
+	"summit": {"step": "boot", "move": "chain"},
+	"tachyon": {"step": "light", "move": "coat", "pitch": 1.04},
+	"torque": {"step": "mech", "move": "chain"},
+	"truss": {},
+	"umbra": {"step": "heavy", "move": "coat", "pitch": 0.95},
+	"vela": {"step": "light", "move": "coat", "pitch": 1.05},
+	"vesper": {"step": "boot", "move": "gear"},
+	"vigil": {"step": "stone", "pitch": 1.1},
+	"wane": {"step": "cloth", "move": "coat"},
+	"zerus": {"move": "coat"},
 }
 
 const WALKERS := 4
@@ -52,9 +127,17 @@ static func sounds_of(id: String) -> Array:
 	for part in ["step", "move"]:
 		if b.has(part):
 			out.append("bodies/%s_%s" % [part, b[part]])
-	if b.has("loop"):
-		out.append(b.loop)
+	if has_hum(id):
+		out.append(_hum_file(id))
 	return out
+
+
+static func _hum_file(id: String) -> String:
+	return "bodies/%s_loop" % id
+
+
+static func has_hum(id: String) -> bool:
+	return Audio._sfx(_hum_file(id)) != null
 
 
 func _ready() -> void:
@@ -108,7 +191,7 @@ func _scan() -> void:
 		var b: Dictionary = BODY[u.model.voyager_id]
 		if (b.has("step") or b.has("move")) and _walkers.size() < WALKERS:
 			_walkers.append([u, was.get(u, _half(u.model))])
-		if b.has("loop") and hum.size() < HUMS:
+		if hum.size() < HUMS and has_hum(u.model.voyager_id):
 			hum.append(u)
 	# A hum stays on its own player for as long as its Voyager is near.
 	for i in HUMS:
@@ -171,7 +254,7 @@ func _play(sound: String, pos: Vector3, volume_db: float, pitch: float) -> void:
 
 func _start_hum(i: int) -> void:
 	var u = _hum_of[i]
-	var sound: String = BODY[u.model.voyager_id].loop
+	var sound := _hum_file(u.model.voyager_id)
 	var p := _hums[i]
 	p.stream = Audio.take_of(sound)
 	if p.stream == null:
