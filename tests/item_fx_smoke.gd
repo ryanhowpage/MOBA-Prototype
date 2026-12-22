@@ -31,6 +31,13 @@ func _check(ok: bool, what: String) -> void:
 		_failures += 1
 
 
+## Waits in game time, so the check holds at any frame rate.
+func _secs(t: float) -> void:
+	while t > 0.0:
+		await get_tree().process_frame
+		t -= get_process_delta_time()
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
@@ -137,7 +144,7 @@ func _test_all_draw(me: Champion, foe: Champion) -> void:
 	for key: String in _keys():
 		if not key in ["relic_field", "relic_surge"]:
 			_send(key, foe, me)
-	await _frames(100)
+	await _secs(1.7)
 	var names := _alive().map(func(n: Node) -> String: return n.name)
 	_check(names.is_empty(), "all of them are gone in under 1.7 s %s" % [names])
 
