@@ -118,6 +118,32 @@ func _pose(_delta: float) -> void:
 		torso.rotation.x += 0.16 * hit + 0.14 * follow - 0.06 * draw
 		torso.rotation.y += 0.21 * windup_blend * hit - 0.16 * draw
 		head.rotation.y += 0.32 * draw - 0.34 * hit
+		if attack_kick > 0.0 or windup_blend > 0.0:
+			# The front boot travels with the punch, the back boot braces.
+			var free_step := (1.0 - move_blend) * (1.0 - ease01(cast_t() / 0.12) * cast_env())
+			var push := ease01(attack_kick / 0.83)
+			var load_step := draw * free_step
+			var drive := push * free_step
+			# Pick the lead foot up during the draw, before the hit lands.
+			hips.position.z += 0.105 * load_step
+			leg_r.rotation.x -= 0.14 * load_step
+			leg_r.position.y += 0.055 * load_step
+			leg_l.rotation.x += 0.11 * load_step
+			torso.rotation.x += 0.18 * load_step
+			hips.position.z += (0.4 + 0.015 * attack_kick) * drive
+			hips.position.y -= 0.018 * drive
+			leg_l.rotation.x += asin(0.4 * drive / hip_height)
+			leg_r.position.y += 0.075 * sin(PI * push) * free_step
+			# Counter the shared attack twist to keep the gauntlet on
+			# the chest line until the shoulder starts to draw back.
+			var wind := windup_blend * (1.0 - attack_kick)
+			var twist := 0.9 * (0.4 * attack_kick - 0.3 * wind)
+			torso.rotation.x = lerpf(torso.rotation.x, 0.9, drive)
+			torso.rotation.y = lerpf(torso.rotation.y, 0.54 - twist, drive)
+			head.rotation.x -= 0.71 * drive
+			head.rotation.y = lerpf(head.rotation.y, -0.49, drive)
+			_arm(arm_r, Vector3(-2.3, -0.42, -0.22), drive)
+			_arm(arm_l, Vector3(0.38, 0.0, 0.52), drive)
 		_pauldrons[0].rotation.x = 0.43 * draw - 0.64 * hit
 		_pauldrons[1].rotation.z = 0.23 * draw + 0.19 * follow
 	# Idle: every 6 s he lifts the left gauntlet, clenches it (the seam
