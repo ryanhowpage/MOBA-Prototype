@@ -25,6 +25,8 @@ const LOOKS := {
 	"salvage_crate": [Color("B98F4A"), Color("3B3632"), 0.2, 0.022],
 	"recon_satellite": [Color("C99B45"), Color("343A46"), 0.3, 0.028],
 }
+## The pieces GearAnim moves; the rest are moved by their own scripts.
+const MOVING := ["scan_probe", "signal_beacon", "supply_pod", "repair_node", "salvage_crate", "recon_satellite"]
 ## How far a ward's legs splay (degrees) once it stands.
 const LEG_SPLAY := 28.0
 ## The pickup radius (m) the Repair Node's pad is modeled for.
@@ -131,6 +133,8 @@ static func scan_probe(team_color: Color) -> Node3D:
 	for s in [-1.0, 1.0]:
 		var fan := _node(root, "FanL" if s > 0.0 else "FanR", Vector3(s * 0.34, 0.05, 0))
 		_part(fan, "DuctL" if s > 0.0 else "DuctR", PropLook.box(Vector3(0.2, 0.04, 0.14)), trim)
+		# The hub and blades alone, so they can turn (round Y) inside the duct.
+		_node(fan, "BladesL" if s > 0.0 else "BladesR", Vector3.ZERO)
 	var gimbal := _node(root, "Gimbal")
 	_part(gimbal, "Hoop", _torus(0.31, 0.36, 40, 8), trim, Vector3(0, -0.05, 0))
 	var pip := PropLook.light(DarkRelay.SIGNAL)
@@ -318,4 +322,6 @@ static func _finish(root: Node3D) -> Node3D:
 		var m := mi.material_override as StandardMaterial3D
 		if m != null and m.emission_enabled:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if id in MOVING:
+		GearAnim.attach(root, id)
 	return root

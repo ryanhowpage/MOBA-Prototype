@@ -244,6 +244,7 @@ static func pod_fall(pos: Vector3, secs := 2.0) -> Node3D:
 	NpcCue.warning_disc(root, root.global_position, 3.0, POD, secs)
 	var pod := pod_model()
 	root.add_child(pod)
+	(StructureAnim.on(pod) as GearAnim).landed = false
 	pod.position = Vector3(0, SKY * 1.4, 0)
 	AbilityFx.particles(pod, {"tex": "spark", "col": Color("FFB070"), "amount": 30, "life": 0.4, "speed": 4.0,
 		"size": 0.1, "dir": Vector3.UP, "spread": 15.0, "world": true, "pos": Vector3(0, 1.8, 0)})
@@ -296,10 +297,11 @@ static func walker_model(team_col := WALKER) -> Node3D:
 			var smoke := AbilityFx.particles(body, {"tex": "smoke", "col": Color(0.3, 0.3, 0.32, 0.5), "add": false, "amount": 5,
 				"life": 1.4, "speed": 0.8, "size": 0.3, "grow": 1.6, "dir": Vector3(0, 1, -0.4), "spread": 15.0, "world": true})
 			smoke.position = Vector3(side * 0.55, 0.5, -1.2)
+	WalkerAnim.attach(n)
 	return n
 
 
-## One stomp: alternates legs, bobs the body and puffs dust under the foot.
+## One stomp: alternates legs (WalkerAnim) and puffs dust under the foot.
 static func walker_step(model: Node3D) -> void:
 	if not AbilityFx.enabled():
 		return
@@ -307,16 +309,9 @@ static func walker_step(model: Node3D) -> void:
 		return
 	var left: bool = not bool(model.get_meta("last_left", false))
 	model.set_meta("last_left", left)
-	var leg := model.get_node_or_null("LegL" if left else "LegR") as Node3D
-	var body := model.get_node_or_null("Body") as Node3D
-	if leg != null:
-		var tw := leg.create_tween()
-		tw.tween_property(leg, "rotation_degrees:x", -22.0, 0.18)
-		tw.tween_property(leg, "rotation_degrees:x", 0.0, 0.14)
-	if body != null:
-		var tb := body.create_tween()
-		tb.tween_property(body, "position:y", 2.42, 0.18)
-		tb.tween_property(body, "position:y", 2.3, 0.1)
+	var anim := StructureAnim.on(model) as WalkerAnim
+	if anim != null:
+		anim.step_down(left)
 	var foot := model.global_position + model.global_basis.x * (-0.75 if left else 0.75)
 	var root := AbilityFx.spawn_root(Vector3(foot.x, 0.0, foot.z), 1.0)
 	if root != null:
@@ -324,27 +319,17 @@ static func walker_step(model: Node3D) -> void:
 			"once": true, "life": 0.8, "speed": 1.4, "size": 0.5, "grow": 1.8, "sphere": 0.3, "spread": 180.0, "damping": 3.0})
 
 
-## One cannon shot: the barrel kicks back and returns, a flash and sparks
+## One cannon shot: the barrel kicks back (WalkerAnim), a flash and sparks
 ## at the muzzle, and a puff of smoke that drifts off.
 static func walker_fire(model: Node3D) -> void:
 	if not AbilityFx.enabled():
 		return
 	if model == null or not is_instance_valid(model) or not model.is_inside_tree():
 		return
-	var gun := model.get_node_or_null("Body/Cannon") as Node3D
-	var body := model.get_node_or_null("Body") as Node3D
-	if gun == null:
-		return
-	var rest := Vector3(0.6, 0.75, 1.0)
-	gun.position = rest
-	var tw := gun.create_tween()
-	tw.tween_property(gun, "position", rest + Vector3(0, 0, -0.45), 0.06).set_ease(Tween.EASE_OUT)
-	tw.tween_property(gun, "position", rest, 0.35).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_BACK)
-	if body != null:
-		var tb := body.create_tween()
-		tb.tween_property(body, "rotation_degrees:x", -4.0, 0.06)
-		tb.tween_property(body, "rotation_degrees:x", 0.0, 0.3)
-	var muzzle := gun.get_node_or_null("Muzzle") as Node3D
+	var anim := StructureAnim.on(model) as WalkerAnim
+	if anim != null:
+		anim.fire()
+	var muzzle := model.get_node_or_null("Body/Cannon/Muzzle") as Node3D
 	if muzzle == null:
 		return
 	var at := muzzle.global_position
@@ -361,7 +346,7 @@ static func walker_fire(model: Node3D) -> void:
 
 
 ## The walker's death: its model is left in `world` where it fell; the legs
-## buckle, the body drops and tips forward, sparks and smoke pour off it,
+## buckle, the body drops and tips forward (WalkerAnim), sparks and smoke pour off it,
 ## then it sinks away (the big-unit death, like the jungle bosses').
 static func walker_death(model: Node3D, world: Node) -> void:
 	if not AbilityFx.enabled():
@@ -374,17 +359,9 @@ static func walker_death(model: Node3D, world: Node) -> void:
 	model.global_transform = xf
 	for e in model.find_children("*", "CPUParticles3D", true, false):
 		e.emitting = false
-	var body := model.get_node_or_null("Body") as Node3D
-	for leg_name in ["LegL", "LegR"]:
-		var leg := model.get_node_or_null(leg_name) as Node3D
-		if leg != null:
-			var tl := leg.create_tween()
-			tl.tween_property(leg, "rotation_degrees:x", -40.0 if leg_name == "LegL" else -28.0, 0.45).set_ease(Tween.EASE_IN)
-	if body != null:
-		var tb := body.create_tween().set_parallel()
-		tb.tween_property(body, "position:y", 1.1, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tb.tween_property(body, "rotation_degrees:x", 18.0, 0.6).set_ease(Tween.EASE_IN)
-		tb.tween_property(body, "rotation_degrees:z", 9.0, 0.6).set_ease(Tween.EASE_IN)
+	var anim := StructureAnim.on(model) as WalkerAnim
+	if anim != null:
+		anim.die()
 	var tw := model.create_tween()
 	tw.tween_interval(1.5)
 	tw.tween_property(model, "position:y", model.position.y - 2.6, 1.1).set_ease(Tween.EASE_IN)
@@ -424,6 +401,7 @@ static func walker_drop(pos: Vector3, secs := 2.5, team_col := WALKER) -> Node3D
 	PropLook.soften(ship, NpcLook.STRUCTURE[2])
 	var walker := walker_model(team_col)
 	root.add_child(walker)
+	(StructureAnim.on(walker) as WalkerAnim).carried = true
 	var cables: Array = []
 	for side in [-1.0, 1.0]:
 		var c := MeshInstance3D.new()

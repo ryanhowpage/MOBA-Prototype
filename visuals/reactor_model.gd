@@ -9,9 +9,9 @@ extends RefCounted
 ## The objective drives these nodes by name:
 ##   Core              the energy core; its material is the core light
 ##   Light0, Light1..  indicator lights, recolored with the state
-##   Halo0, Halo1      Beacon: gimbal rings the objective spins about Y
 ##   Deck              floor plating, scaled to the capture radius
-## Pivots for animation, at rest unless something moves them:
+## ObjectiveAnim moves these pivots:
+##   Halo0, Halo1      Beacon: gimbal rings round the mast
 ##   Fin0..Fin2        Reactor: containment arms, hinged at the plinth
 ##   Cap, Injector     Reactor: the crown over the core, the rod hanging in it
 ##   CageA, CageB      Reactor: two loose rings round the core
@@ -39,6 +39,7 @@ static func build(id: String, radius: float) -> Node3D:
 	NpcSculpt.apply(model, id, LOOK)
 	var fit: float = radius / DECK_RADIUS[id]
 	(model.get_node("Deck") as Node3D).scale = Vector3(fit, 1.0, fit)
+	ObjectiveAnim.attach(model, id)
 	return model
 
 
