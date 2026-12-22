@@ -8,6 +8,7 @@ extends Node3D
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
 ## view=enemy shows what the other team sees, cols= changes the moments.
+## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
@@ -92,7 +93,9 @@ func _frames(n: int) -> void:
 
 func _film(id: String) -> void:
 	var rows: Array = []
-	for key in _keys:
+	for row_key in _keys:
+		var key := row_key.get_slice("/", 0)
+		var stance := row_key.get_slice("/", 1) if "/" in row_key else ""
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
 		var ally := _voyager("rivet" if id != "rivet" else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
 		var enemy := _voyager("bloom", Game.TEAM_RED, TARGET)
@@ -114,11 +117,21 @@ func _film(id: String) -> void:
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
+		if stance == "night" and key != "P":
+			p.night_stance = 1.0
+		elif stance == "dual":
+			p.dual_time = 3.0
+		if p.data.passive.effect == "planet_model" and key in ["W", "E"]:
+			# Orrery's planets: some to send and some to spin.
+			PlanetOrbiter.grant(p, p, 3, 8.0, p.abilities.R)
 		await _frames(12)
 		var life := 1.1
 		if key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
-			p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
+			if stance == "night":
+				p.swap_stance()
+			else:
+				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0

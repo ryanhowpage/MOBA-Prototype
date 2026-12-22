@@ -3,7 +3,7 @@ extends RefCounted
 ## Looks for the roadmap shot systems: beams (BeamEffect: Quasar's Pulse and
 ## Quasar), lenses (LensEffect: Lensing) and late shots (DelayedStrike:
 ## Tachyon's Lead Shot, Echo Round and Causality Loop), plus Tachyon's Pre-fire
-## tracer and the stance flashes of Solstice. Presentation only: built with
+## tracer. Presentation only: built with
 ## AbilityFx's primitives in each ability's FxCatalog recipe, team bands from
 ## AbilityFx.mark_zone and Game.team_color.
 
@@ -393,6 +393,9 @@ static func prefire(u, t, rec: Dictionary) -> bool:
 	var root := AbilityFx.spawn_root(a, 0.6)
 	if root != null:
 		AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.8, 0.15)
+	# Where it hit: the shooter's own kit, or a plain burst.
+	if AbilityFx._struck({"pe": "prefire"}, u, t, rec):
+		return true
 	var hit := AbilityFx.spawn_root(b, 0.6)
 	if hit != null:
 		AbilityFx.burst(hit, Vector3.ZERO, rec, 0.5)
@@ -446,20 +449,3 @@ static func feed(u, pe: String, rec: Dictionary, root: Node3D) -> void:
 		"core_spent":
 			AbilityFx.shock_ring(root, Vector3(0, 0.05, 0), rec.accent, 1.8 * sc, 0.4, 0.1)
 			AbilityFx.flash(root, Vector3(0, 1.3 * sc, 0), Color.WHITE, 1.2 * sc, 0.2)
-
-
-## Solstice changing stance: a sunburst for Day, a falling ring of moonlight
-## for Night, both for dual stance.
-static func stance(u, pe: String, root: Node3D) -> void:
-	var sc := AbilityFx._scale(u)
-	var sun := Color("FFC860")
-	var moon := Color("976FFF")
-	if pe in ["day", "dual"]:
-		AbilityFx.nova(root, Vector3(0, 1.3 * sc, 0), sun, 1.3 * sc, 0.45)
-		AbilityFx.particles(root, {"tex": "star", "col": sun, "pos": Vector3(0, 1.3 * sc, 0), "amount": 14,
-			"life": 0.6, "speed": 2.4, "spread": 180.0, "size": 0.2 * sc, "once": true})
-	if pe in ["night", "dual"]:
-		AbilityFx.collapse_ring(root, Vector3(0, 0.05, 0), moon, 1.8 * sc, 0.45, 0.1)
-		AbilityFx.particles(root, {"tex": "star", "col": moon.lightened(0.3), "box": Vector3(0.6, 0.2, 0.6) * sc,
-			"pos": Vector3(0, 2.4 * sc, 0), "amount": 12, "life": 0.9, "speed": 1.2, "dir": Vector3.DOWN,
-			"spread": 15.0, "size": 0.16 * sc, "once": true})

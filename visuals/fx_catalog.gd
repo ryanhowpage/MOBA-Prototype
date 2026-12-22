@@ -51,11 +51,11 @@ const RECIPES := {
 	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "spokes", "crown", ""],
 	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "", "ring", ""],
 	# Equinox (roadmap): even blue, one blade lit and one dark.
-	"equinox:Q": ["735AFF", "F4F1E0", "dusk", "", "burst", ""],
-	"equinox:W": ["E8F0FF", "372A55", "dusk", "", "ring", ""],
-	"equinox:E": ["7FEDFF", "2B1E50", "dusk", "", "spiral", ""],
-	"equinox:R": ["9FF2FF", "18102E", "dusk", "sigil", "implode", ""],
-	"passive:equinox": ["7F6AFF", "F4F1E0", "dusk", "", "crown", ""],
+	"equinox:Q": ["735AFF", "F4F1E0", "dusk", "crossing", "kit", ""],
+	"equinox:W": ["E8F0FF", "372A55", "dusk", "half_moons", "kit", ""],
+	"equinox:E": ["7FEDFF", "2B1E50", "dusk", "strides", "kit", ""],
+	"equinox:R": ["9FF2FF", "18102E", "dusk", "balance", "kit", ""],
+	"passive:equinox": ["7F6AFF", "F4F1E0", "dusk", "measure", "kit", ""],
 	# Lagrange (BETA): still-point teal with amber buoy lights.
 	"lagrange:Q": ["2EC4B2", "FFE54A", "moorings", "vortex", "implode", ""],
 	"lagrange:W": ["5FE0D0", "FFF3A0", "moorings", "", "ring", ""],
@@ -263,11 +263,11 @@ const RECIPES := {
 	"cadence:R": ["7FFDFF", "FFFFFF", "carrier", "rings", "nova", ""],
 	"passive:cadence": ["7FFDFF", "E8F8FF", "carrier", "", "crown", ""],
 	# Orrery: periwinkle planets and brass on the "orbits" motif.
-	"orrery:Q": ["B59AFF", "FFEB8A", "orbits", "", "ring", ""],
-	"orrery:W": ["A27FFF", "FFFFFF", "orbits", "reticle", "burst", ""],
-	"orrery:E": ["B4C2FF", "D9C96A", "orbits", "spiral", "spiral", ""],
-	"orrery:R": ["AB8AFF", "FFE770", "orbits", "rings", "crown", ""],
-	"passive:orrery": ["A8B8FF", "FFEB8A", "orbits", "", "ring", ""],
+	"orrery:Q": ["B59AFF", "FFEB8A", "orbits", "set_orbit", "kit", ""],
+	"orrery:W": ["A27FFF", "FFFFFF", "orbits", "align", "kit", "planet"],
+	"orrery:E": ["B4C2FF", "D9C96A", "orbits", "gears", "kit", ""],
+	"orrery:R": ["AB8AFF", "FFE770", "orbits", "grand_orrery", "kit", ""],
+	"passive:orrery": ["A8B8FF", "FFEB8A", "orbits", "model", "kit", ""],
 	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
 	"goobler:Q": ["FFF6E0", "FFDE47", "debris", "", "burst", "star"],
 	"goobler:W": ["FFE93C", "FFCB1E", "debris", "spokes", "crown", ""],
@@ -371,11 +371,11 @@ const RECIPES := {
 	# Polarity at 5 charges: a white-hot discharge arcing through the crowd.
 	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "cracks", "burst", ""],
 
-	"corona:Q": ["FFE220", "FFBB00", "stars", "spokes", "sigil", ""],
-	"corona:W": ["FFEC40", "BEFF8C", "stars", "rings", "pillar", ""],
-	"corona:E": ["FFF170", "FFFFFF", "stars", "hex", "nova", ""],
-	"corona:R": ["FFF8A0", "FFB310", "stars", "spiral", "nova", ""],
-	"passive:corona": ["FFEB60", "FFFFFF", "stars", "", "burst", ""],
+	"corona:Q": ["FFE220", "FFBB00", "stars", "sunspot", "kit", ""],
+	"corona:W": ["FFEC40", "BEFF8C", "stars", "coronal_hole", "kit", ""],
+	"corona:E": ["FFF9D2", "FFFFFF", "stars", "field_lines", "kit", ""],
+	"corona:R": ["FFF8D6", "FFB310", "stars", "shockwave", "kit", ""],
+	"passive:corona": ["FFEB60", "FFFFFF", "stars", "afterglow", "kit", ""],
 
 	"beepis:Q": ["5AF7FF", "FFFFFF", "rails", "", "burst", "spear"],
 	"beepis:W": ["3AEFFF", "FFFC6A", "rails", "", "wings", ""],
@@ -539,11 +539,11 @@ const RECIPES := {
 	"passive:mirage/decoy_feedback": ["D59CFF", "FFE8C0", "haze", "cracks", "burst", ""],
 
 	# Tachyon: amber clockwork, ticks and crosshairs that hang in the air.
-	"tachyon:Q": ["FFD540", "FFF0D0", "chrono", "", "burst", ""],
-	"tachyon:W": ["FFCB2A", "FFF3A0", "chrono", "reticle", "sigil", ""],
-	"tachyon:E": ["FFDE5A", "FFFFFF", "chrono", "chevrons", "wings", "spear"],
-	"tachyon:R": ["FFD43D", "FFEFA0", "chrono", "spiral", "spiral", ""],
-	"passive:tachyon": ["FFE370", "FFFFFF", "chrono", "", "ring", ""],
+	"tachyon:Q": ["FFD540", "FFF0D0", "chrono", "echo", "kit", ""],
+	"tachyon:W": ["FFCB2A", "FFF3A0", "chrono", "lead", "kit", ""],
+	"tachyon:E": ["FFDE5A", "FFFFFF", "chrono", "backstep", "kit", ""],
+	"tachyon:R": ["FFD43D", "FFEFA0", "chrono", "loop", "kit", ""],
+	"passive:tachyon": ["FFE370", "FFFFFF", "chrono", "prefire", "kit", ""],
 
 	# Quasar: violet jets from a white-hot core.
 	"quasar:Q": ["B178FF", "E6E0FF", "jets", "", "burst", ""],
@@ -554,14 +554,14 @@ const RECIPES := {
 
 	# Solstice: sky blue with sun gold by Day, deep moon blue by Night
 	# ("/night" recipes), both together in her dual stance ("/dual").
-	"solstice:Q": ["947FFF", "FFEC7A", "solar", "", "burst", "star"],
-	"solstice:Q/night": ["8D5FFF", "D8E4FF", "solar", "", "spiral", "disc"],
-	"solstice:Q/dual": ["B09FFF", "FFE860", "solar", "", "nova", "star"],
-	"solstice:W": ["A08FFF", "FFE04A", "solar", "petals", "pillar", ""],
-	"solstice:W/night": ["774FE0", "BFD0FF", "solar", "dots", "sigil", ""],
-	"solstice:E": ["A8D0FF", "FFF2A0", "solar", "chevrons", "wings", ""],
-	"solstice:R": ["947FFF", "FFEC60", "solar", "sigil", "crown", ""],
-	"passive:solstice": ["B0D4FF", "FFF5A0", "solar", "", "crown", ""],
+	"solstice:Q": ["947FFF", "FFEC7A", "solar", "sunbolt", "kit", "sun"],
+	"solstice:Q/night": ["8D5FFF", "D8E4FF", "solar", "moonbolt", "kit", "moon"],
+	"solstice:Q/dual": ["B09FFF", "FFE860", "solar", "eclipse_bolt", "kit", "sun_and_moon"],
+	"solstice:W": ["A08FFF", "FFE04A", "solar", "noon", "kit", ""],
+	"solstice:W/night": ["774FE0", "BFD0FF", "solar", "moonrise", "kit", ""],
+	"solstice:E": ["A8D0FF", "FFF2A0", "solar", "twilight", "kit", ""],
+	"solstice:R": ["947FFF", "FFEC60", "solar", "longest_day", "kit", ""],
+	"passive:solstice": ["B0D4FF", "FFF5A0", "solar", "season", "kit", ""],
 
 	# Summit (DEV): Home climber's warm gold with glacier white and rope red
 	# on the "scree" motif (rock chunks and snow). Rockfall's rings, Axe
@@ -580,11 +580,11 @@ const RECIPES := {
 	# glance; "tracers" are short streaks with brass casings dropping out.
 	# Umbra: a living eclipse. Black-violet "dusk" haze with molten gold
 	# corona light (his own gold, apart from Corona's flame orange).
-	"umbra:Q": ["F2D940", "2D2238", "dusk", "", "wings", ""],
-	"umbra:W": ["FFEC7A", "201828", "dusk", "", "crown", ""],
-	"umbra:E": ["E0C530", "FFF0C0", "dusk", "", "implode", ""],
-	"umbra:R": ["FFE857", "18101F", "dusk", "rings", "pillar", ""],
-	"passive:umbra": ["D9C341", "403050", "dusk", "", "ring", ""],
+	"umbra:Q": ["F2D940", "2D2238", "dusk", "crescents", "kit", ""],
+	"umbra:W": ["FFEC7A", "201828", "dusk", "totality", "kit", ""],
+	"umbra:E": ["E0C530", "FFF0C0", "dusk", "shadow_cones", "kit", ""],
+	"umbra:R": ["FFE857", "18101F", "dusk", "full_eclipse", "kit", ""],
+	"passive:umbra": ["D9C341", "403050", "dusk", "penumbra", "kit", ""],
 	# Kessler: orbital debris. Cyan magnetic glow on bare-titanium "debris".
 	"kessler:Q": ["39FAFF", "D8E4EC", "debris", "cracks", "burst", ""],
 	"kessler:W": ["2AD0D8", "9FFCFF", "debris", "spiral", "spiral", ""],
