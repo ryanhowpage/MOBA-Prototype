@@ -934,6 +934,7 @@ const PLATE_REF_DIST := 20.0
 ## How far plates grow when the camera is far away.
 const PLATE_MAX_SCALE := 2.6
 var _xray_checked := false
+var _xray_dropped := false
 static var _xray_mats := {}
 ## World units the overhead stack is raised to clear another Voyager's plate.
 var plate_lift := 0.0
@@ -1050,6 +1051,18 @@ func _apply_xray() -> void:
 		mi.material_overlay = _xray_mats[col]
 
 
+## A fallen Voyager shows no silhouette, or its body would shine through the
+## deck it sinks into and through its own wreckage. It goes back on at respawn.
+func _drop_xray() -> void:
+	var root: Node = model if model != null else self
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var over: Material = mi.material_overlay
+		# An outlined Voyager's silhouette hangs under the outline (HoverOutline).
+		if over != null and (_xray_mats.values().has(over) or _xray_mats.values().has(over.next_pass)):
+			mi.material_overlay = null
+	_xray_dropped = true
+
+
 func set_range_ring_visible(v: bool) -> void:
 	if _range_ring != null:
 		_range_ring.visible = v
@@ -1072,6 +1085,9 @@ func _process(delta: float) -> void:
 	if _stack_frame != Engine.get_process_frames():
 		_stack_frame = Engine.get_process_frames()
 		_stack_plates(get_viewport(), delta)
+	if _xray_dropped and alive:
+		_xray_dropped = false
+		_xray_checked = false
 	if not _xray_checked:
 		_apply_xray()
 	super._process(delta)
@@ -1120,6 +1136,7 @@ func _start_death_anim() -> void:
 	if _death_anim_left > 0.0:
 		return
 	_death_anim_left = ChampionModel.DEATH_TIME + 0.15
+	_drop_xray()
 	if StowawayKit.owns(self):
 		model.visible = true
 	model.on_death()
