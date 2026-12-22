@@ -79,7 +79,7 @@ func _landings() -> void:
 	var server = load("res://net/dedicated_server.gd").new()
 	var drawn := _ring(p, "ballast:Q", true)
 	var real := _ring(p, "ballast:Q", false)
-	_check(not server._zone_effect(drawn).has("lands") and server._zone_effect(real).get("lands") == true, "the server tells clients which circles really land")
+	_check(not server._zone_effect(drawn).fx.has("lands") and server._zone_effect(real).fx.get("lands") == true, "the server tells clients which circles really land")
 	drawn.queue_free()
 	_heard.clear()
 	real.land()
