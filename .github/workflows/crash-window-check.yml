@@ -3,7 +3,7 @@ on:
   push:
     branches: [claude/crash-window-check]
 permissions:
-  contents: read
+  contents: write
 jobs:
   check:
     runs-on: windows-latest
@@ -31,17 +31,37 @@ jobs:
               files.append({"path":f,"size":os.path.getsize(p),"sha256":h})
           json.dump({"format":1,"channel":"main","version":"0.18","exe":"TheRelay.exe","args":["--headless","--path",".","-s","c.gd"],"notes":[],"files":files},open('srv/channels/main/manifest.json','w'))
           P
-          (cd srv && python -m http.server 8111 >/dev/null 2>&1) &
-          ACCOUNTS_STATE_DIR="$PWD/state" ACCOUNTS_PUBLIC_URL=http://127.0.0.1:8112 ./acc.exe --http 127.0.0.1:8112 > out/acc.log 2>&1 &
-          export RELAY_LAUNCHER_URL=http://127.0.0.1:8111/ RELAY_ACCOUNTS_URL=http://127.0.0.1:8112
-          export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222 --remote-allow-origins=*"
-          ./w/RelayLauncher.exe -preview &
-          timeout 400 node tools/_crashcheck/drive.mjs | tee out/result.txt; r=${PIPESTATUS[0]}
-          cat w/games/launcher-prefs.json
-          python -c "import sqlite3;print('STORED',sqlite3.connect('state/accounts.db').execute('select cause,place,report from crashes').fetchall())"
+          mkdir -p two; cp tools/_crashcheck/two.gd two/; printf 'config_version=5\n[application]\nconfig/name="TwoLogs"\n' > two/project.godot
+          G=./Godot_v4.7.1-stable_win64_console.exe; L="$APPDATA/Godot/app_userdata/TwoLogs/logs"
+          for extra in "" "--log-file $(cygpath -m "$L")/hosted_server.log"; do
+            $G --headless --path two -s two.gd >/dev/null 2>&1 & sleep 4
+            $G $extra --headless --path two -s two.gd >/dev/null 2>&1; wait $!
+            echo "extra=[$extra]"; for f in "$L"/*; do echo "$f ticks=$(grep -ac 'ERROR: tick' "$f") nul=$(tr -dc '\000' < "$f" | wc -c)"; done; rm -f "$L"/*
+          done 2>&1 | tee out/two.txt
+      - name: Look
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $env:PYTHONUNBUFFERED=1
+          $srv = Start-Process python -ArgumentList '-m','http.server','8111','--directory','srv' -PassThru -RedirectStandardError out/srv.log
+          $env:ACCOUNTS_STATE_DIR="$PWD/state"; $env:ACCOUNTS_PUBLIC_URL='http://127.0.0.1:8112'
+          $acc = Start-Process ./acc.exe -ArgumentList '--http','127.0.0.1:8112' -PassThru -RedirectStandardError out/acc.log
+          $env:RELAY_LAUNCHER_URL='http://127.0.0.1:8111/'; $env:RELAY_ACCOUNTS_URL='http://127.0.0.1:8112'
+          $p = Start-Process w/RelayLauncher.exe -ArgumentList '-preview' -WorkingDirectory w -PassThru
+          for ($i=0; $i -lt 32; $i++) {
+            Start-Sleep 4
+            $s = [System.Windows.Forms.Screen]::PrimaryScreen
+            $b = New-Object System.Drawing.Bitmap $s.Bounds.Width,$s.Bounds.Height
+            [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size)
+            $b.Save(("$PWD/out/s{0:d2}.png" -f $i))
+            if (Select-String -Quiet 'SAY/DONE' out/srv.log) { break }
+          }
+          Stop-Process -Id $p.Id,$srv.Id,$acc.Id
+      - name: Results
+        if: always()
+        run: |
+          cp w/games/launcher-prefs.json out/ || true
+          python -c "import sqlite3;print('STORED',sqlite3.connect('state/accounts.db').execute('select cause,place,report from crashes').fetchall())" > out/stored.txt || true
           cat "$APPDATA/Godot/app_userdata/Ryan's Relay/logs/godot.log" > out/godot.log || true
-          echo "== log"; cat out/godot.log
-          exit $r
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: out, path: out}
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout -q -B claude/crash-window-shots; git add -f out; git commit -qm "Temporary: window shots"; git push -qf origin claude/crash-window-shots

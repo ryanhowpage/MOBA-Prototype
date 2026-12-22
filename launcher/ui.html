@@ -468,5 +468,24 @@
 	fit();
 	window.launcherView && window.launcherView().then(render);
 </script>
+<script>
+(async () => {
+	const S = (ms) => new Promise((r) => setTimeout(r, ms)), G = (id) => document.getElementById(id);
+	const say = (t) => { new Image().src = "http://127.0.0.1:8111/SAY/" + encodeURIComponent(t); };
+	const until = async (f) => { while (!f()) await S(300); await S(300); };
+	const ready = (t) => () => G("button").textContent === t && !G("play").disabled;
+	const open = () => G("crashPanel").open;
+	await until(ready("Install")); say("install"); G("play").click();
+	await until(ready("Play")); G("play").click(); say("played");
+	await until(open); say(G("crashTitle").textContent + " | " + G("crashWhen").textContent); await S(7000);
+	G("crashMore").click(); say(G("crashText").textContent); await S(7000);
+	G("crashNote").value = "Testing at 10.1.2.3"; G("crashSend").click();
+	await until(() => !open()); say("status: " + G("status").textContent); await S(7000);
+	await until(ready("Play")); G("play").click(); await until(open);
+	G("crashNever").click(); G("crashSkip").click(); await until(() => !open());
+	await until(ready("Play")); G("play").click(); await S(9000);
+	say("asked after Dont Ask Again: " + open()); say("DONE");
+})();
+</script>
 </body>
 </html>
