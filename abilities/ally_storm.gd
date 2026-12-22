@@ -95,7 +95,8 @@ func _tick() -> void:
 		return
 	_next_push += push_every
 	for e in _enemies_inside(c, 1.0):
-		AbilityRunner.hit(src, e, damage, ability)
+		if not AbilityRunner.hit(src, e, damage, ability):
+			continue
 		if e.alive:
 			_shove(e, c, maxf(radius - 0.45, 0.5), src)
 

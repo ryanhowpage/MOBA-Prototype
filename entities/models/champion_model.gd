@@ -298,8 +298,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if dying:
 		death_t = minf(1.0, death_t + delta / DEATH_TIME)
 		_death_pose(death_t)
-		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
+		_death_extra(death_t)
 	fit_robe()
 	if blended != null:
 		blended.sync()
