@@ -25,7 +25,7 @@ func TestCrashReports(t *testing.T) {
 	send(400, func(d map[string]any) { d["channel"] = "other" })
 	send(400, func(d map[string]any) { d["log"] = strings.Repeat("x", 33<<10) })
 	send(400, func(d map[string]any) { d["log"] = strings.Repeat("x", 100<<10) })
-	groups, e := f.s.crashGroups()
+	groups, _, e := f.s.crashGroups()
 	if e != nil || len(groups) != 2 || groups[0].Count != 2 || groups[0].Place != "boom (res://b.gd:2)" || groups[1].Place != "" || len(groups[0].Builds) != 2 {
 		t.Fatalf("groups: %v %+v", e, groups)
 	}
@@ -59,7 +59,7 @@ func TestCrashReports(t *testing.T) {
 	if e := f.s.cleanup(context.Background(), f.time.Unix()); e != nil {
 		t.Fatal(e)
 	}
-	if groups, _ := f.s.crashGroups(); len(groups) != 0 {
+	if groups, _, _ := f.s.crashGroups(); len(groups) != 0 {
 		t.Fatal("old reports were kept")
 	}
 }
@@ -89,5 +89,20 @@ func TestCrashReportLimits(t *testing.T) {
 	var n int
 	if f.s.db.QueryRow("SELECT COUNT(*) FROM crashes").Scan(&n); n != 2 {
 		t.Fatalf("%d rows kept", n)
+	}
+
+	// A day's worth from one address, counting the refused ones.
+	for f.s.allowCrash("198.51.100.1") {
+	}
+	f.time = f.time.Add(time.Minute)
+	if f.s.crashes.count["198.51.100.1"] != crashDaily+1 || post() != 429 {
+		t.Fatal("no daily limit")
+	}
+	if !f.s.allowCrash("2001:db8::1") || !f.s.allowCrash("2001:db8::2") || f.s.crashes.count["2001:db8::/64"] != 2 {
+		t.Fatal("IPv6 homes are counted by address")
+	}
+	f.time = f.time.Add(24 * time.Hour)
+	if post() != 201 {
+		t.Fatal("refused the next day")
 	}
 }

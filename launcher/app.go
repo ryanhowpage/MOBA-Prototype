@@ -643,7 +643,7 @@ func (a *App) InstallDir() string {
 // watchGame re-checks once the game we launched closes.
 func (a *App) watchGame() {
 	for range time.Tick(time.Second) {
-		a.checkLastRun()
+		a.checkLastRuns()
 		if !a.channelMu.TryLock() {
 			continue
 		}

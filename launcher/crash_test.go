@@ -34,6 +34,17 @@ SCRIPT ERROR: Invalid access to property or key 'Zorblax' on a base object of ty
 ERROR: same thing
    at: tick (res://core/game.gd:12)
 Zorblax said hi
+DedicatedServer: chat [team] Zorblax (Rivet, Blue): Using Device: my phone 555
+ERROR: Can't open 'C:/Users/O'Brien/AppData/x.cfg' (error 7).
+ERROR: Can't open file "/home/O'Brien/x (1).cfg" now
+ERROR: Can't resolve hostname: bobs-server.ddns.net
+ERROR: friend 147167901663218910 or 1471679016632189105 is away
+ERROR: Cannot open ..\..\Users\Pat\x.txt
+ERROR: Node not found: "Lobby/Seats/Zorblax" (relative to "/root/O'Zorblax").
+ERROR: Can't add child 'Zor'blax' to 'Quarkle', already has a parent 'Quarkle'.
+ERROR: hello pobrien2 and SkyPilot
+ERROR: Condition "!is_inside_tree()" is true. Returning: Transform3D()
+ERROR: Failed loading resource: "res://art/x.png".
 ERROR: same thing
    at: tick (res://core/game.gd:12)
 
@@ -51,15 +62,15 @@ GDScript backtrace (most recent call first):
 `
 
 func TestReportLeavesOutPrivateThings(t *testing.T) {
-	got := errorLines(crashLog, newScrubber([]string{"Bob Smith", "Bob", "Smith", "Sky Pilot", ""}))
+	got := errorLines(crashLog, newScrubber([]string{"Bob Smith", "Bob", "Smith", "Sky Pilot", "O'Brien", "pobrien", ""}))
 	for _, private := range []string{"Zorblax", "Bob", "Smith", "Sky", "pub", "chat", "192.168", "2001:", "8329", "example.com", "eyJ",
-		"q8Zr3", "token", "Users", "AppData", "relaymoba", "C:"} {
+		"q8Zr3", "token", "Users", "AppData", "relaymoba", "C:", "Brien", "ddns", "14716", "Pat", "blax", "Quarkle", "Pilot", "obrien", "phone", "(1)"} {
 		if strings.Contains(got, private) {
 			t.Errorf("%q is in the report", private)
 		}
 	}
 	for _, useful := range []string{"(res://net/client_world.gd:4)", "variant_utility.cpp:1023", "a_rather_long_file_name_node_3d.gd:812",
-		"type 'Dictionary'", "(2 times)", "Program crashed with signal 11", "TheRelay.exe+3f4d54a", "[0] boom (res://visuals/ability_fx.gd:812)"} {
+		"type 'Dictionary'", "(2 times)", `Condition "!is_inside_tree()" is true. Returning: Transform3D()`, `"res://art/x.png"`, "v4.7.1.stable.official", "Program crashed with signal 11", "TheRelay.exe+3f4d54a", "[0] boom (res://visuals/ability_fx.gd:812)"} {
 		if !strings.Contains(got, useful) {
 			t.Errorf("%q is missing from the report", useful)
 		}
@@ -187,25 +198,37 @@ func TestCrashIsSentOnlyWhenAsked(t *testing.T) {
 	}
 }
 
+// Main and DEV can run at the same time.
+func TestTwoVersionsAtOnce(t *testing.T) {
+	a, _ := crashApp(t, "http://127.0.0.1:1")
+	a.gameStarted(a.channels["main"])
+	a.gameStarted(a.channels["beta"])
+	a.gameClosed(a.channels["beta"], 0)
+	a.gameClosed(a.channels["main"], 0xC0000005)
+	if c := a.View().Crash; c == nil || !strings.HasPrefix(c.When, "Main ") {
+		t.Fatalf("question: %+v", c)
+	}
+}
+
 // The launcher was closed while the game ran.
 func TestCrashWhileTheLauncherWasClosed(t *testing.T) {
 	a, dir := crashApp(t, "http://127.0.0.1:1")
 	a.gameStarted(a.channels["main"])
 	writeLog(t, "ERROR: only an error\n")
 	b := NewApp(dir)
-	b.checkLastRun()
+	b.checkLastRuns()
 	if b.View().Crash != nil {
 		t.Fatal("asked about a game that didn't crash")
 	}
 	a.gameStarted(a.channels["main"])
 	writeLog(t, crashLog)
 	b = NewApp(dir)
-	b.checkLastRun()
+	b.checkLastRuns()
 	if c := b.View().Crash; c == nil || !strings.Contains(c.Text, "Exit code: unknown") {
 		t.Fatalf("question: %+v", c)
 	}
 	b = NewApp(dir)
-	b.checkLastRun()
+	b.checkLastRuns()
 	if b.View().Crash != nil {
 		t.Fatal("asked twice about one crash")
 	}
@@ -214,7 +237,7 @@ func TestCrashWhileTheLauncherWasClosed(t *testing.T) {
 	old := time.Now().Add(-time.Hour)
 	os.Chtimes(logPath("main"), old, old)
 	b = NewApp(dir)
-	b.checkLastRun()
+	b.checkLastRuns()
 	if b.View().Crash != nil {
 		t.Fatal("asked about an old log")
 	}

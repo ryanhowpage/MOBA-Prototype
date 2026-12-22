@@ -43,5 +43,5 @@ Exit code: {{.Exit}}
 
 {{.Log}}</pre>{{end}}
 	</details></td></tr>
-	{{end}}</table>{{else}}<p>No crash reports yet.</p>{{end}}
+	{{end}}</table>{{if gt .Total (len .Groups)}}<p>Showing the {{len .Groups}} most reported of {{.Total}} different crashes.</p>{{end}}{{else}}<p>No crash reports yet.</p>{{end}}
 </html>
