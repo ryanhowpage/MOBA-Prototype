@@ -425,6 +425,9 @@ static func buff(ev: Dictionary) -> void:
 	var root := attach_root(u, 1.6)
 	if root == null:
 		return
+	var kit := FxKit.of(rec.key)
+	rec["cue"] = str(ev.get("e", ""))
+	var own := kit != null and kit.help(root, rec, sc, u, src)
 	match ev.get("e", ""):
 		"shielded", "guarded":
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
@@ -434,7 +437,8 @@ static func buff(ev: Dictionary) -> void:
 		"amplified":
 			crown(root, rec, sc)
 		"healed":
-			shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+			if not own:
+				shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 			if str(ev.get("st", "")).begins_with("passive:"):
 				# A passive's heal (Pollinate): petals rise around the ally.
 				var rise := motif_spec(rec, "aura", sc, true)
@@ -450,7 +454,8 @@ static func buff(ev: Dictionary) -> void:
 				"haste":
 					wings(root, rec, sc)
 				_:
-					shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+					if not own:
+						shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 	var s := motif_spec(rec, "aura", sc)
 	s["pos"] = Vector3(0, 0.15, 0)
 	s["once"] = true
@@ -463,9 +468,7 @@ static func buff(ev: Dictionary) -> void:
 		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
 		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
 			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
-	var kit := FxKit.of(rec.key)
-	rec["cue"] = str(ev.get("e", ""))
-	if kit != null and kit.help(root, rec, sc, u, src):
+	if own:
 		return
 	if ev.get("rb", false):
 		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex

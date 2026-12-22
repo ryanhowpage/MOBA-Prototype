@@ -12,7 +12,7 @@ uniform vec4 high : source_color = vec4(0.9, 0.86, 0.78, 1.0);
 uniform float age = 0.0;
 // How fast the throw dies down, how much it swells, and how it climbs (m/s).
 uniform float drag = 3.0;
-uniform float grow = 1.6;
+uniform float grow = 2.2;
 uniform float rise = 0.25;
 // 0 is thin wisps, 1 a tight ball (foam).
 uniform float dense = 0.35;
@@ -68,8 +68,9 @@ void fragment() {
 	float fine = noise(q * 2.7 + vec2(t, seed * 9.0));
 	float lump = 0.62 * big + 0.38 * fine;
 	// Frays from the rim inward as it thins out.
-	float body = 1.0 - r - (1.0 - dense) * (lump - 0.25) * 0.75 - gone * (0.12 + 0.5 * lump);
-	float a = smoothstep(0.0, mix(0.55, 0.16, dense), body);
+	float body = 1.0 - r - (1.0 - dense) * (lump - 0.2) * 0.6 - gone * (0.1 + 0.25 * lump);
+	float a = smoothstep(0.0, mix(0.85, 0.16, dense), body);
+	a = mix(a, a * a * (3.0 - 2.0 * a), dense);
 	// A ball's shading, broken up by the lumps: lit from the top.
 	float bulge = sqrt(max(1.0 - r * r, 0.0));
 	float lit = clamp(0.42 - 0.42 * p.y + 0.22 * bulge + (lump - 0.5) * 0.9, 0.0, 1.0);

@@ -54,6 +54,17 @@ static func up(root: Node3D, mesh: Mesh, colors: Array, pieces: Array, life: flo
 	return out
 
 
+## The three colors of a line that glows `c`.
+static func tint(c: Color) -> Array:
+	return [Color.from_hsv(c.h, clampf(c.s * 1.5, 0.0, 0.95), c.v * 0.7),
+		Color.from_hsv(c.h, clampf(c.s * 1.15, 0.0, 0.85), c.v), c.lerp(Color.WHITE, 0.75)]
+
+
+## Where a sign `size` wide stands at `pos`, leaning back to face the camera.
+static func facing(pos: Vector3, size: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -0.6) * Basis.from_scale(Vector3.ONE * size), pos)
+
+
 ## A flat ring one unit in radius, lying on the deck.
 static func hoop() -> ArrayMesh:
 	return _circle("hoop", 0.0, TAU, 40)
@@ -182,7 +193,7 @@ class Cord extends Node3D:
 		if not on or _t > life or (held.is_valid() and not held.call()):
 			queue_free()
 			return
-		visible = AbilityFx.viewer_sees(from) and (AbilityFx.viewer_sees(to) if to is Unit else to.is_visible_in_tree())
+		visible = _seen(from) and _seen(to)
 		if not visible:
 			return
 		var a := from.global_position + Vector3(0, from_up, 0)
@@ -197,6 +208,9 @@ class Cord extends Node3D:
 		for l in lines:
 			l.mat.set_shader_parameter("sag", sag * minf(far / 4.0, 1.0))
 			l.mat.set_shader_parameter("strength", gone)
+
+	func _seen(n: Node3D) -> bool:
+		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()
 
 
 ## Ties a cord from `from` to `to`. `glow` colors light it like plasma; `rope`
