@@ -100,6 +100,9 @@ func _ready() -> void:
 	s["amount"] = 16
 	_motes = AbilityFx.particles(self, s)
 	MomentKit.hoops(self, StrandFx.tint(team_color), [[0.2, 1.8, 0.3, 0.0]], 0.45, {"swell": Vector2(0.2, 1.0)})
+	if kind == "transit":
+		var look := FxCatalog.recipe("spell:relay_transit")
+		TransitGate.raise(self, champ, duration, look.color, look.accent)
 	_mark = NpcCue.marker(self, 2.0, Color(team_color, 0.9), 8, 0.03, 0.12)
 	_draw()
 
