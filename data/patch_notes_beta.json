@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for 77 Voyagers, two minions, towers and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
+		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, towers and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage.",
 			"Albedo: New model, white plate edged in gold, a sealed great helm, a kite shield that mirrors Halcyon's station, and folded solar sails at his hips.",
 			"Albedo: Every ability and the passive have new icons with bolder shapes.",
@@ -110,6 +110,7 @@
 			"Shear: New model, a sealed helmet under a flip-up welding mask, a split leather apron, and a broad plasma saw with glowing teeth that is easy to see in a match.",
 			"Shear: Every ability and the passive have new icons with bolder shapes.",
 			"Solstice: New model, a sealed helmet split between gold day and blue night, a robe to match with calendar stoles down the front, and a sun and crescent moon that float at the shoulders.",
+			"Spall: New model, a sealed porthole helmet fogged with violet dust under a yellow hard hat, crystal growing through the suit, and a mining rifle with a drill chuck that holds each crystal round.",
 			"Stowaway: New model, a sealed helmet with two mismatched glowing lenses, a patchwork hood and cape sewn with glowing thread, a stolen parcel crate on her back, and knives that end in cargo hooks.",
 			"Strafe: New model, a sealed racing helmet whose amber visor shows each gun's ammo, an orange bandana, a fleece-collared bomber jacket, and two light SMGs marked orange and cyan to match their shots.",
 			"Summit: New model, a sealed climbing helmet with an amber visor, a quilted jacket and harness, and a taller pack with a beacon, a pennant and the grapple launcher.",
