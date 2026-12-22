@@ -248,7 +248,10 @@ func _death_extra(d: float) -> void:
 		# Settle the carrier separately from the spin so the shortest
 		# rotation to the floor cannot flip as the satellites orbit.
 		var tilt := Basis.from_euler(Vector3(deg_to_rad(80 + k * 20), 0, deg_to_rad(-12 + k * 24)))
-		var carrier := (body.basis * tilt).slerp(Basis.IDENTITY, fall)
+		# The carrier inherits the model scale, but slerp needs pure rotations.
+		var start := body.basis * tilt
+		var rotation_at := start.get_rotation_quaternion().slerp(Quaternion.IDENTITY, fall)
+		var carrier := Basis(rotation_at.normalized()).scaled(start.get_scale().lerp(Vector3.ONE, fall))
 		var phase := (time - d * DEATH_TIME) * 0.91 if fall < 1.0 else 0.0
 		var turn := fposmod(phase, TAU * 10.0) * (1.0 if k == 0 else -0.7)
 		var spin := lerp_angle(turn, 0.7 * k, fall)

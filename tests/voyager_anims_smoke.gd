@@ -42,6 +42,7 @@ func _start() -> void:
 	for n in ANIMATED:
 		_test_model(n)
 	_test_condensed_shatter()
+	_test_quasar_rings()
 	await _test_match()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -77,6 +78,29 @@ func _test_condensed_shatter() -> void:
 		intact = intact and part.basis.determinant() != 0.0 and part.scale.length() < 0.01
 	_check(intact, "Condensed Zerus: shattered blades and plates shrink without singular transforms")
 	m.get_parent().queue_free()
+
+
+## A smaller model changes the ring radius, never the path of its rotation.
+func _test_quasar_rings() -> void:
+	var normal := _spawn("quasar")
+	var small := _spawn("quasar")
+	small.scale = Vector3.ONE * 0.75
+	normal.on_death()
+	small.on_death()
+	var error := 0.0
+	for frame in 96:
+		normal.update_state(DT, 0.0, 3.8, false, false)
+		small.update_state(DT, 0.0, 3.8, false, false)
+		for k in 2:
+			var ring: Node3D = normal.get("_rings")[k]
+			var other: Node3D = small.get("_rings")[k]
+			var fall := small.ease01((small.death_t - 0.13 - 0.09 * k) / 0.61)
+			var expected := ring.global_basis.scaled(Vector3.ONE * lerpf(0.75, 1.0, fall))
+			for axis in 3:
+				error = maxf(error, expected[axis].distance_to(other.global_basis[axis]))
+	_check(error < 0.001, "Quasar's falling rings keep their orientation at reduced model scale (%.6f)" % error)
+	normal.get_parent().free()
+	small.get_parent().free()
 
 
 ## Every joint's rotation, position and scale, flattened, to compare poses.
