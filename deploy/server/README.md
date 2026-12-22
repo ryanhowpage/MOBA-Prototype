@@ -3,14 +3,13 @@
 The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
 1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one match built from `main`. DEV has its own separate box (see "DEV test server" below).
 
-
 Players join with **Join** in the main menu and `IP:7777`.
 
 ## How a deploy works
 
 `.github/workflows/deploy-server.yml` exports the Linux build ("Linux" preset),
-runs `tests/server_smoke.tscn` against it. Pushes to `main` stop there: the
-live server is frozen until Ryan says go. Running the workflow by hand
+and runs `tests/server_smoke.tscn` against it. A push to `main` stops there, so
+merging never changes the live server. On Ryan's go, running the workflow by hand on `main`
 (Actions → Deploy server → Run workflow) also publishes the build to the GitHub
 release `server-main` (a prerelease, not meant for players).
 On the VPS, the timer `moba-update@main.timer` checks that release every
@@ -21,7 +20,6 @@ timer resumes the health check if the default match is still busy after 15 minut
 A failed health check restores the previous binary and marks the release failed.
 
 The server pulls builds itself, so the workflow needs no secrets or SSH access.
-You can also run the workflow by hand (Actions → Deploy server → Run workflow).
 
 ## First-time setup of a new VPS
 
@@ -104,7 +102,7 @@ without Ryan's PC. It never shares a machine with LIVE.
   --replay-keep=200`. Every match is saved to
   `/home/moba/.local/share/godot/app_userdata/Ryan's Relay BETA/replays/`
   (the newest 200 are kept), and players download them from the DEV client
-  (Multiplayer > Replays > *Get replays from the DEV server*) over TCP 7778.
+  (Play > Online > Replays > **Get Replays From The DEV Server**) over TCP 7778.
   Downloads need a DEV build with replay sharing; an older build ignores
   the options it doesn't know (one with replays still records).
 - **Changing its setup:** the DEV box's settings, service file and firewall

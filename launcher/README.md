@@ -59,7 +59,8 @@ launcher/RelayLauncher.exe             stable download link for new players
 ```
 
 Everything in the bucket is public-read (the game files aren't secret). Only
-publishing needs the keys, and they stay on Ryan's PC.
+publishing needs the keys. GitHub Actions has them as repository secrets, and a
+copy on Ryan's PC covers publishing by hand.
 
 ### Setup (done 2026-11-30)
 
@@ -67,8 +68,10 @@ Standard Object Storage `relay-updates` in New York (`ewr1.vultrobjects.com`,
 $18/month, 1 TB storage and 1 TB transfer included), bucket `relay-updates`.
 The launcher's address is `https://ewr1.vultrobjects.com/relay-updates/`. The
 keys are in the project's `.secrets/launcher-storage.env` (cloud threads); copy
-that file to `C:\Users\ryanh\.moba-secrets\` to publish from the PC. Note the
-cloud containers can't reach vultrobjects.com, so publishing runs on Ryan's PC.
+that file to `C:\Users\ryanh\.moba-secrets\` to publish from the PC. The
+workflows read them from the repository secrets `RELAY_S3_ENDPOINT`,
+`RELAY_S3_BUCKET`, `RELAY_S3_ACCESS_KEY` and `RELAY_S3_SECRET_KEY`, plus
+`RELAY_BETA_CODE` for the DEV address.
 
 ### Setting it up again from scratch
 
@@ -93,9 +96,20 @@ cloud containers can't reach vultrobjects.com, so publishing runs on Ryan's PC.
    paste the keys into chat. The Builds thread then bakes the address into the
    launcher and publishes the first DEV build.
 
-## Publishing (Builds thread)
+## Publishing
 
-Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install
+GitHub Actions does the normal publishing:
+
+| What | Workflow | When |
+| --- | --- | --- |
+| Main (LIVE) | `publish-launcher.yml` | Every push to `main` that changes the game (docs, the relay bot and `deploy/` don't count), while `main_auto_publish=true` in `.github/launcher-publish.cfg`. By hand: channel `main` with `PUBLISH MAIN` typed to confirm |
+| DEV BUILD | `dev-daily-publish.yml` | Once a day at 6 AM ET (11:00 UTC) if DEV changed. For an urgent fix, run it with force on, or run `publish-launcher.yml` with channel `beta` and mode `publish` |
+| Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
+| The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
+
+### Publishing by hand (fallback)
+
+Use this when Actions can't publish, and for rollbacks. Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install
 needed; Ryan's PC has no Python) and `tools/launcher_publish.py` (Python 3.8+,
 standard library). Both read the keys from the env file above; on Ryan's PC it
 is `C:\Users\ryanh\MOBA-prototype\.moba-secrets\launcher-storage.env`
@@ -112,7 +126,7 @@ The Python equivalents:
 # a new DEV build (from the exported folder)
 python tools\launcher_publish.py build --channel beta --dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA --exe MOBA-BETA.exe --notes data\patch_notes_beta.json
 
-# Main is LIVE and frozen: only on Ryan's go-ahead
+# Main is LIVE: only on Ryan's go-ahead
 python tools\launcher_publish.py build --channel main --dir <folder> --exe <exe> --notes data\patch_notes.json --live-approved
 
 python tools\launcher_publish.py launcher --file launcher\build\RelayLauncher.exe   # new launcher; players self-update
