@@ -83,5 +83,5 @@ static func request(parent: Node, method: HTTPClient.Method, path: String, body 
 
 
 static func join_ticket(parent: Node, audience: String) -> String:
-	var reply := await request(parent, HTTPClient.METHOD_POST, "/v1/ticket", JSON.stringify({"aud": audience}))
+	var reply := await request(parent, HTTPClient.METHOD_POST, "/v1/ticket", JSON.stringify({"aud": audience, "channel": BuildChannel.id()}))
 	return str(reply.data.get("ticket", "")) if reply.code == 200 and reply.data is Dictionary else ""

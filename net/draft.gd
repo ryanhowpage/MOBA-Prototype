@@ -150,7 +150,7 @@ func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 	for t in team_count:
 		var row: Array = []
 		for s in team_size:
-			row.append({"human": false, "peer": 0, "name": "", "pick": null, "hover": null, "spells": [], "reactor_page": {}})
+			row.append({"human": false, "peer": 0, "name": "", "pick": null, "hover": null, "spells": [], "reactor_page": {}, "locked": {}})
 		seats.append(row)
 		bans.append([])
 	_build_turns(posmod(first_team, team_count))
@@ -274,9 +274,26 @@ func set_human(team: int, seat: int, human: bool, peer := 0, player_name := "") 
 		s.hover = null
 		s.spells = []
 		s.reactor_page = {}
+		s.locked = {}
 	if phase == PHASE_BAN or phase == PHASE_PICK:
 		_plan_bots(true)
 	changed.emit()
+
+
+## The Voyagers this seat's player hasn't unlocked (resource paths as keys).
+## They can still be banned; only this seat can't pick them.
+func set_locked(team: int, seat: int, paths: Dictionary) -> void:
+	if not _valid_seat(team, seat):
+		return
+	seats[team][seat].locked = paths
+	var hovered = seats[team][seat].hover
+	if phase == PHASE_PICK and hovered != null and paths.has(hovered.resource_path):
+		seats[team][seat].hover = null
+		changed.emit()
+
+
+func _needs_key(team: int, seat: int, champ: ChampionData) -> bool:
+	return champ != null and seats[team][seat].get("locked", {}).has(champ.resource_path)
 
 
 ## Starts the first turn.
@@ -358,6 +375,8 @@ func hover(team: int, seat: int, champ: ChampionData) -> String:
 		return "The draft is over."
 	if phase != PHASE_BAN and _locked(team, champ):
 		return "Played earlier in this series."
+	if phase != PHASE_BAN and _needs_key(team, seat, champ):
+		return "You haven't unlocked %s yet." % champ.display_name
 	if seats[team][seat].pick != null and not (tournament and phase == PHASE_BAN):
 		return "You already picked."
 	seats[team][seat].hover = champ
@@ -384,6 +403,8 @@ func lock(team: int, seat: int, champ: ChampionData) -> String:
 		return "Played earlier in this series."
 	elif not is_free(champ):
 		return "That Voyager is taken or banned."
+	elif _needs_key(team, seat, champ):
+		return "You haven't unlocked %s yet." % champ.display_name
 	_apply(slot, champ)
 	_advance_if_complete()
 	return ""
@@ -730,11 +751,13 @@ func _timeout_act(slot: Dictionary) -> void:
 			_skip_ban(slot)
 		return
 	var hov = seats[slot.team][slot.seat].hover
+	if _needs_key(slot.team, slot.seat, hov):
+		hov = null
 	if tournament:
 		if hov != null and _in_pool(hov) and is_free(hov) and not _locked(slot.team, hov):
 			_apply(slot, hov)
 		return
-	_apply(slot, hov if hov != null and is_free(hov) else _random_free())
+	_apply(slot, hov if hov != null and is_free(hov) else _random_free(slot.team, slot.seat))
 
 
 func _skip_ban(slot: Dictionary) -> void:
@@ -809,11 +832,12 @@ func _bond_partners(team: int, choices: Array) -> Array:
 	return out
 
 
-func _random_free() -> ChampionData:
-	var free: Array = []
-	for c in pool:
-		if is_free(c):
-			free.append(c)
+## A free Voyager this seat can play, or any free one if it has none left.
+func _random_free(team: int, seat: int) -> ChampionData:
+	var free: Array = pool.filter(func(c) -> bool: return is_free(c))
+	var mine := free.filter(func(c) -> bool: return not _needs_key(team, seat, c))
+	if not mine.is_empty():
+		free = mine
 	return free[_rng.randi_range(0, free.size() - 1)] if not free.is_empty() else null
 
 

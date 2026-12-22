@@ -1,0 +1,109 @@
+class_name AccountProgress
+extends RefCounted
+## The signed-in player's account level, Voyager Keys, unlocked Voyagers and
+## badges, as the account service last sent them (tools/accounts/
+## progression.go). Read-only here: the service decides everything, and every
+## call answers with the whole new state.
+##
+## `state` is {} until the first answer. Keys used by the screens: level,
+## into, need, keys, credits, unlocks (false while every Voyager is open on
+## this channel), open {starters, rotation, rotation_ends, new}, locked (what
+## a new player needs a Key for), owned, everything, badges, badge {id, note}, as_new, last (the newest match that
+## paid XP).
+
+## Seconds between looks for a finished match's XP. The match server's report
+## can take a moment, and it tries again when the service doesn't answer.
+const RESULT_WAITS := [1.0, 2.0, 4.0, 8.0, 15.0, 30.0]
+const REPLY_LIMIT := 65536
+
+static var state := {}
+## Whose state it is, so another account never sees it.
+static var _owner := ""
+
+
+## The last answer for the account that is signed in now, or {}.
+static func current() -> Dictionary:
+	return state if AccountSession.signed_in() and _owner == AccountSession.account_id() else {}
+
+
+static func refresh(parent: Node) -> bool:
+	return (await _call(parent, HTTPClient.METHOD_GET, "progress")) == ""
+
+
+## Spends one Voyager Key on `id` ("vesper"). Returns "" or why it failed.
+static func unlock(parent: Node, id: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "unlock", {"voyager": id})
+
+
+## Wears a badge the account has, or "none".
+static func wear(parent: Node, badge: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "badge", {"badge": badge})
+
+
+## DEV only: see the game the way a new player does. `reset` starts this
+## account's DEV progress over.
+static func test_as_new(parent: Node, on: bool, reset := false) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "test-as-new", {"on": on, "reset": reset})
+
+
+static func _call(parent: Node, method: HTTPClient.Method, path: String, body := {}) -> String:
+	if not AccountSession.signed_in():
+		return "Sign in with Discord in the launcher first."
+	var me := AccountSession.account_id()
+	var reply := await AccountSession.request(parent, method, "/v1/me/%s?channel=%s" % [path, BuildChannel.id()], "" if body.is_empty() else JSON.stringify(body), REPLY_LIMIT)
+	if reply.code == 200 and _valid(reply.data):
+		state = reply.data
+		_owner = me
+		return ""
+	if reply.data is Dictionary and reply.data.get("message") is String:
+		return reply.data.message
+	return "The account service didn't answer. Try again in a moment."
+
+
+static func _valid(data) -> bool:
+	if not data is Dictionary or not data.get("owned") is Array or not data.get("locked") is Array or not data.get("open") is Dictionary or not data.get("badges") is Array or not data.get("badge") is Dictionary:
+		return false
+	return ["level", "into", "need", "keys", "credits"].all(func(key: String) -> bool: return data.get(key) is float or data.get(key) is int)
+
+
+## The newest match that paid XP, or {}.
+static func last_match() -> Dictionary:
+	var last = current().get("last")
+	return last if last is Dictionary else {}
+
+
+## Waits for a match newer than `before` (its match_id) to pay XP. Returns
+## that match, or {} when none did.
+static func after_match(parent: Node, before: String) -> Dictionary:
+	for wait: float in RESULT_WAITS:
+		if not is_instance_valid(parent) or not parent.is_inside_tree():
+			return {}
+		await parent.get_tree().create_timer(wait, true, false, true).timeout
+		if not is_instance_valid(parent) or not parent.is_inside_tree():
+			return {}
+		await refresh(parent)
+		var last := last_match()
+		if last.get("match_id", "") != "" and last.match_id != before:
+			return last
+	return {}
+
+
+## "vesper" for data/vesper.tres.
+static func voyager_id(d: ChampionData) -> String:
+	return d.resource_path.get_file().get_basename()
+
+
+## Why the player can pick this Voyager: "owned", "new" (open to everyone in
+## its first weeks), "rotation" (free this week) or "locked". A Voyager the
+## service doesn't know yet is open.
+static func access(id: String) -> String:
+	return access_in(current(), id)
+
+
+static func access_in(s: Dictionary, id: String) -> String:
+	if s.is_empty() or not s.get("unlocks", false) or s.get("everything", false) or id in s.owned:
+		return "owned"
+	for list in ["new", "rotation"]:
+		if id in s.open.get(list, []):
+			return list
+	return "locked" if id in s.locked else "owned"

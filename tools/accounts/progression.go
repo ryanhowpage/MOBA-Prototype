@@ -370,7 +370,7 @@ func (s *service) progressReply(q queryAll, a account, channel string) (map[stri
 	level, into, need := s.prog.level(st.XP)
 	out := map[string]any{
 		"channel": channel, "xp": st.XP, "level": level, "into": into, "need": need, "keys": st.Keys, "credits": st.Credits,
-		"unlocks": s.prog.Enforce[channel], "open": s.prog.open(channel, s.now().Unix()),
+		"unlocks": s.prog.Enforce[channel], "open": s.prog.open(channel, s.now().Unix()), "locked": s.prog.locked(channel, s.now().Unix()),
 		"owned": s.voyagers(a, st, channel), "everything": st.everything(channel),
 		"badges": st.Badges, "badge": st.worn(), "as_new": channel == "dev" && st.AsNew, "last": nil,
 	}

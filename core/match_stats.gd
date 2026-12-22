@@ -226,6 +226,7 @@ static func row_of(c) -> Dictionary:
 		"wards_placed": s.wards_placed, "wards_destroyed": s.wards_destroyed,
 		"first_blood": s.first_blood, "largest_spree": s.largest_spree,
 		"largest_multi_kill": s.largest_multi_kill, "time_dead": roundf(s.time_dead),
+		"card": c.get_meta("card", []),
 		"attack_crits": s.attack_crits, "spell_crits": s.spell_crits,
 	}
 
