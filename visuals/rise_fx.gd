@@ -34,7 +34,7 @@ static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array,
 	for i in pieces.size():
 		mm.set_instance_transform(i, pieces[i][0])
 		reach = reach.merge(pieces[i][0] * mesh.get_aabb())
-		mm.set_instance_custom_data(i, Color(pieces[i][1], life - 0.12 * odd(i), 0, 0))
+		mm.set_instance_custom_data(i, Color(pieces[i][1], piece_life(life, i), 0, 0))
 	var out := Pieces.new()
 	out.name = "Rise"
 	out.multimesh = mm
@@ -50,6 +50,12 @@ static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array,
 	out.material_override = out.mat
 	root.add_child(out)
 	return out
+
+
+## How long piece `i` stands: no two sink at once, and never zero, which the
+## shader divides by.
+static func piece_life(life: float, i: int) -> float:
+	return maxf(life - 0.12 * odd(i), 0.05)
 
 
 ## `count` pieces in a ring `r` wide. `lean` tips them outward (radians; a

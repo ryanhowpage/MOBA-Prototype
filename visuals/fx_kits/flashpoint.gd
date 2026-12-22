@@ -33,7 +33,7 @@ func warn(area, tel: Node3D, rec: Dictionary) -> void:
 	var r: float = area.radius
 	var fire := FlameFx.light(tel, FIRE, FlameFx.ring(6 if rec.ground == "flare" else 10, r * 0.6, 0.8, 1.1), 60.0)
 	fire.power = 0.15
-	fire.create_tween().tween_property(fire, "power", 0.8, area.delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fire.create_tween().tween_property(fire, "power", 0.8, maxf(area.delay, 0.05)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:

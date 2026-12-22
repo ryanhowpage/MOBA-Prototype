@@ -2,8 +2,9 @@ shader_type spatial;
 // Tongues of fire standing up off the deck (visuals/flame_fx.gd). One quad per
 // tongue in a MultiMesh: its Y axis is the way the flame licks, and it turns
 // around that axis to face the camera. INSTANCE_CUSTOM is (delay, life, seed,
-// lift). Hard color bands, so it reads as drawn fire and not as a haze.
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+// lift). It burns like the game's other particles: a white-hot heart that
+// blooms, a soft falloff and thin licks that add light to what is behind them.
+render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
 
 uniform vec4 deep : source_color = vec4(0.80, 0.27, 0.03, 1.0);
 uniform vec4 mid : source_color = vec4(1.0, 0.55, 0.12, 1.0);
@@ -63,8 +64,10 @@ void fragment() {
 	}
 	// The tip whips more than the root.
 	x += (noise(vec2(seed * 7.0, y * 1.9 - t * 2.4)) - 0.5) * 1.3 * y;
-	float n = noise(vec2(x * 2.2 + seed * 13.0, y * 2.4 - t * 3.2));
-	n = n * 0.6 + 0.4 * noise(vec2(x * 4.8 - seed * 5.0, y * 5.0 - t * 5.6));
+	// Coarse curls, then finer and faster ones that shred the edge.
+	float n = 0.52 * noise(vec2(x * 2.2 + seed * 13.0, y * 2.4 - t * 3.0))
+			+ 0.30 * noise(vec2(x * 4.8 - seed * 5.0, y * 4.6 - t * 5.2))
+			+ 0.18 * noise(vec2(x * 10.0 + seed * 3.0, y * 8.5 - t * 8.0));
 	// A tall lick between two short ones, all from one broad root.
 	float body = -1.0;
 	for (int k = 0; k < 3; k++) {
@@ -75,14 +78,19 @@ void fragment() {
 		float wide = k == 0 ? 0.66 : 0.40;
 		body = max(body, wide * pow(max(1.0 - y / top, 0.0), 0.8) - abs(x - at));
 	}
-	float heat = body - (n - 0.42) * (0.16 + 0.62 * y) - gone * (0.12 + 0.5 * n) - (0.10 + 0.4 * gone) * smoothstep(0.30, 0.0, y);
+	float heat = body - (n - 0.40) * (0.30 + 0.75 * y) - gone * (0.10 + 0.6 * n) - (0.06 + 0.4 * gone) * smoothstep(0.30, 0.0, y);
+	// Nothing reaches the sides of its quad.
+	heat -= 0.5 * smoothstep(0.8, 1.0, abs(UV.x * 2.0 - 1.0));
 	if (heat <= 0.0) {
 		discard;
 	}
-	vec3 col = deep.rgb;
-	col = mix(col, mid.rgb * 1.25, smoothstep(0.055, 0.08, heat));
-	col = mix(col, mix(mid.rgb, hot.rgb, 0.6) * 1.5, smoothstep(0.27, 0.31, heat));
-	col = mix(col, hot.rgb * 2.1, smoothstep(0.47, 0.52, heat));
-	ALBEDO = col;
-	ALPHA = smoothstep(0.0, 0.025, heat);
+	// Cools from the heart outward, and toward the tips.
+	float warm = heat * (1.12 - 0.45 * y) * (1.0 - 0.35 * gone);
+	vec3 col = mix(deep.rgb * 0.9, mid.rgb * 1.35, smoothstep(0.02, 0.24, warm));
+	col = mix(col, hot.rgb * 2.2, smoothstep(0.20, 0.52, warm));
+	// The root melts into the deck's glow instead of ending in a cut line.
+	float thick = smoothstep(0.0, 0.20, heat) * smoothstep(0.0, 0.16, y) * (1.0 - 0.5 * gone * gone);
+	ALBEDO = col * thick;
+	// Covering enough to hold its color on a bright map, light enough to glow.
+	ALPHA = thick * mix(0.45, 0.85, smoothstep(0.05, 0.35, warm));
 }

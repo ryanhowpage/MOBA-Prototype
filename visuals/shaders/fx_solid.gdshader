@@ -19,7 +19,7 @@ varying float up;
 
 void vertex() {
 	float t = age - INSTANCE_CUSTOM.x;
-	float life = INSTANCE_CUSTOM.y;
+	float life = max(INSTANCE_CUSTOM.y, 0.05);
 	// Out of the ground with a small overshoot, back into it at the end.
 	float c = clamp(t / min(0.16, life * 0.3), 0.0, 1.0) - 1.0;
 	float grown = 1.0 + 2.7 * c * c * c + 1.7 * c * c;

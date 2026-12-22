@@ -2,15 +2,22 @@ class_name FlameFx
 extends RefCounted
 ## Real fire for ability effects: tongues that shoot up off the deck, tear
 ## loose and burn out (visuals/shaders/fx_flame.gdshader). A fire is a list of
-## tongues, each [where it stands, width, height, delay in seconds].
+## tongues, each [where it stands, width, height, delay in seconds]. Every fire
+## also throws embers, trails smoke and lights the deck under it, in the same
+## soft sprites as the rest of the game's particles.
 
 const SHADER := preload("res://visuals/shaders/fx_flame.gdshader")
+## Light on the deck. It stays inside the fire, so it never looks like a wider hit.
+const GLOW := 0.38
 
 
 ## One fire: any number of tongues in one draw. `power` scales the whole fire.
 class Fire extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	var life := 1.0
+	## The light it throws on the deck.
+	var glow: StandardMaterial3D
 	## How high it reaches off the deck.
 	var tall := 0.0
 	var power := 1.0:
@@ -21,10 +28,13 @@ class Fire extends MultiMeshInstance3D:
 	func _process(delta: float) -> void:
 		age += delta
 		mat.set_shader_parameter("age", age)
+		if glow != null:
+			glow.albedo_color.a = GLOW * minf(power, 1.0) * minf(age / 0.12, 1.0) * (1.0 - smoothstep(0.35, 1.0, age / life))
 
 
 ## Lights `tongues` under `root`, each burning for `life` seconds (about; no
 ## two burn quite as long), in `colors`: the ragged edge, the body, the heart.
+## A fire with a long `life` (a warning, a shot's tail) keeps throwing embers.
 static func light(root: Node3D, colors: Array, tongues: Array, life: float) -> Fire:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
@@ -50,6 +60,7 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float) -> F
 	fire.multimesh = mm
 	fire.custom_aabb = reach.grow(1.0)
 	fire.tall = reach.end.y
+	fire.life = maxf(life, 0.05)
 	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fire.mat = ShaderMaterial.new()
 	fire.mat.shader = SHADER
@@ -58,7 +69,64 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float) -> F
 	fire.mat.set_shader_parameter("hot", Color(colors[2]))
 	fire.material_override = fire.mat
 	root.add_child(fire)
+	_embers(fire, colors, tongues, life)
 	return fire
+
+
+## What makes it a fire and not a drawing of one: embers and a few bright
+## sparks riding the heat, smoke off the top and a glow on the deck. They are
+## the fire's children, so they end with it.
+static func _embers(fire: Fire, colors: Array, tongues: Array, life: float) -> void:
+	var wide := 0.0
+	var tall := 0.0
+	var axis := Vector3.UP
+	for f: Array in tongues:
+		wide = maxf(wide, Vector2(f[0].x, f[0].z).length() + f[1] * 0.25)
+		tall += f[2] / tongues.size()
+		if f.size() > 4:
+			axis = f[4]
+	var up := axis == Vector3.UP
+	var steady := life > 5.0
+	var secs := clampf(life, 0.45, 0.9)
+	var mid := Color(colors[1])
+	var hot := Color(colors[2])
+	var n := clampi(tongues.size() * 3, 8, 36)
+	var embers := {"tex": "dot", "col": _bright(Color(colors[0]).lerp(mid, 0.5), 1.4), "size": clampf(tall * 0.06, 0.06, 0.13), "amount": n,
+		"life": secs * 1.25, "dir": axis, "spread": 22.0, "speed": tall * 1.5, "gravity": axis * tall * 1.2, "damping": 0.4}
+	var sparks := {"tex": "spark", "col": _bright(mid, 1.5), "size": 0.05, "amount": maxi(n / 3, 4),
+		"life": secs * 0.8, "dir": axis, "spread": 30.0, "speed": tall * 2.6, "gravity": -axis * tall * 1.5}
+	var smoke := {"tex": "smoke", "col": Color(0.12, 0.09, 0.09, 0.5), "add": false, "size": clampf(tall * 0.42, 0.25, 0.45),
+		"grow": 1.6, "amount": clampi(tongues.size(), 4, 14), "life": secs * 1.6, "dir": axis, "spread": 14.0,
+		"speed": tall * 1.3, "gravity": axis * tall * 0.4}
+	# No smoke over a warning: the floor has to stay readable.
+	for s: Dictionary in [embers, sparks] if steady else [embers, sparks, smoke]:
+		if up:
+			s["ring"] = [0.0, wide]
+		else:
+			s["sphere"] = wide
+			s["world"] = true
+		if steady:
+			s["amount"] = maxi(s["amount"] / 2, 4)
+		else:
+			# Thrown over the first half of the burn, not all at once.
+			s["once"] = true
+		var p := AbilityFx.particles(fire, s)
+		if not steady:
+			p.explosiveness = 0.55
+		if s == smoke:
+			p.position = axis * tall * 0.6
+	if up:
+		var glow := AbilityFx.sprite(mid, wide * 2.0, "smoke", Vector3(0, 0.06, 0))
+		glow.rotation.x = -PI / 2.0
+		fire.add_child(glow)
+		fire.glow = glow.material_override
+		fire.glow.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+		fire.glow.albedo_color.a = 0.0
+
+
+## A color pushed past white, so it blooms.
+static func _bright(c: Color, by: float) -> Color:
+	return Color(c.r * by, c.g * by, c.b * by, 1.0)
 
 
 ## `count` tongues standing in a ring `r` wide, uneven like a real fire. The

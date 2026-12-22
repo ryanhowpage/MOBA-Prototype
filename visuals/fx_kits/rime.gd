@@ -52,7 +52,7 @@ func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 	var r: float = field.ability.radius
 	var from: float = field.ability.delay
-	var last: float = field.ability.duration
+	var last := maxf(field.ability.duration, 0.3)
 	_grow(zone, RiseFx.ring(13, r * 0.84, Vector3(0.4, 0.95, 0.4), 0.45, from, 0.6), last)
 	_grow(zone, RiseFx.ring(6, r * 0.45, Vector3(0.28, 0.5, 0.28), 0.5, from + 0.1, 0.7), last, VIOLET)
 
@@ -75,11 +75,20 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 	node.add_child(FrostPath.new())
 
 
-## Spikes that shoot up in the wake of the lance.
+## Spikes that shoot up in the wake of the lance, wherever the viewer can see:
+## an enemy's path through the fog stays hidden.
 class FrostPath extends Node3D:
 	const STEP := 0.85
 	var _last := Vector3.INF
 	var _n := 0
+	var _team := -1
+
+	func _ready() -> void:
+		var n := get_parent()
+		while n != null and not "team" in n:
+			n = n.get_parent()
+		if n != null:
+			_team = n.team
 
 	func _process(_delta: float) -> void:
 		var here := Vector3(global_position.x, 0, global_position.z)
@@ -90,7 +99,7 @@ class FrostPath extends Node3D:
 			return
 		_last = here
 		_n += 1
-		if not is_visible_in_tree():
+		if not is_visible_in_tree() or (_team >= 0 and not Game.viewer_sees_landing(_team, here - way * 0.5)):
 			return
 		var root := AbilityFx.spawn_root(here - way * 0.5, 0.8)
 		if root == null:

@@ -163,10 +163,13 @@ class Chain extends MultiMeshInstance3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if _t > LIFE or not is_instance_valid(from) or not is_instance_valid(to):
+		if _t > LIFE or not AbilityFx._ok(from) or not AbilityFx._ok(to):
 			queue_free()
 			return
-		visible = from.visible and to.visible
+		# Never points at someone the viewer can't see (fog, stealth, clouds).
+		visible = AbilityFx.viewer_sees(from) and AbilityFx.viewer_sees(to)
+		if not visible:
+			return
 		var a := from.global_position + Vector3(0, 1.1, 0)
 		var b := to.global_position + Vector3(0, 1.0, 0)
 		# Pays out from the caster, then reels in from the ally's end.

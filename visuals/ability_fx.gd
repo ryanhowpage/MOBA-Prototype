@@ -995,7 +995,9 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				var tr := attach_root(t, 1.4)
 				if tr != null:
 					var tsc := _scale(t)
-					FxKit.of("keel").help(tr, rec, tsc, t, u)
+					var kit := FxKit.of("keel")
+					if kit != null:
+						kit.help(tr, rec, tsc, t, u)
 					wings(tr, rec, tsc)
 					nova(tr, Vector3(0, 1.0 * tsc, 0), rec.accent, 1.0 * tsc, 0.6, 1.0)
 					var ts := motif_spec(rec, "aura", tsc)
@@ -2131,7 +2133,9 @@ static func cast_form(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	var chest := Vector3(0, 1.0 * sc, 0)
 	match rec.form:
 		"kit":
-			FxKit.of(rec.key).cast(root, rec, sc)
+			var kit := FxKit.of(rec.key)
+			if kit != null:
+				kit.cast(root, rec, sc)
 		"ring":
 			shock_ring(root, Vector3.ZERO, rec.color, 2.4 * sc, 0.45)
 			burst(root, chest, rec, 0.7 * sc)

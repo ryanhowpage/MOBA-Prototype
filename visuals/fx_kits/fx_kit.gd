@@ -56,3 +56,19 @@ func land(_area, _root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 ## Adds to a shield or buff riding on a unit (`root` follows it).
 func aura(_root: Node3D, _rec: Dictionary, _life: float, _sc: float) -> void:
 	pass
+
+
+## Adds to a lasting zone; `zone` goes when the field does.
+func fill(_field, _zone: Node3D, _rec: Dictionary) -> void:
+	pass
+
+
+## A shield or buff reaching `u` from `src` (may be null, or `u` itself).
+## True when this is the whole picture and the plain link should stay away.
+func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
+	return false
+
+
+## A projectile in one of `shapes`, flying toward -Z, `w` wide.
+func head(_node: Node3D, _rec: Dictionary, _w: float) -> void:
+	pass
