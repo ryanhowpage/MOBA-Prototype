@@ -12,7 +12,10 @@ extends RefCounted
 ## the gun ("_gun"), so the light follows every pose. "exit" is how long the
 ## shot itself takes from the Voyager's middle to the muzzle. In "casts",
 ## `power` is 1 for a basic attack and more for a bigger shot, and `lead` is
-## the seconds from the cast to the moment the pose kicks. Keys that fire
+## the seconds from the cast to the moment the pose kicks. "radius" is half the
+## width of the gap the light runs in, and "bore" half the muzzle's when that
+## is narrower: the flying shot is as thick (tests/gun_aim_probe.gd checks
+## where the barrels point). Keys that fire
 ## nothing from the gun (Vesper's mine) are left out on purpose. "dim" lowers
 ## the steady glow of the gun's own lit parts, {material variable: share kept},
 ## so the light that travels stands out from them.
@@ -93,7 +96,7 @@ const ROWS := {
 	"truss": {
 		"guns": [{"node": "_driver", "path": [Vector3(0.062, -0.18, 0.33), Vector3(0.062, -0.18, 0.52)],
 			"openings": [Vector3(0.062, -0.18, 0.37), Vector3(0.062, -0.18, 0.399), Vector3(0.062, -0.18, 0.427), Vector3(0.062, -0.18, 0.455)],
-			"color": Color("60E8BE"), "shot": "plasma", "radius": 0.058, "exit": 0.05}],
+			"color": Color("60E8BE"), "shot": "plasma", "radius": 0.058, "bore": 0.024, "exit": 0.05}],
 		"casts": {},
 	},
 	# A bolt gun: past the six rivets of its drum and out of the spark guard.
@@ -101,7 +104,7 @@ const ROWS := {
 	"drydock": {
 		"guns": [{"node": "hand_r", "path": [Vector3(0, -0.12, 0), Vector3(0, -0.3, 0)],
 			"openings": [Vector3(0, -0.178, 0), Vector3(0, -0.225, 0), Vector3(0, -0.265, 0)],
-			"color": Color("FFE93A"), "shot": "slug", "radius": 0.045, "exit": 0.04}],
+			"color": Color("FFE93A"), "shot": "slug", "radius": 0.045, "bore": 0.028, "exit": 0.04}],
 		"attack": 0,
 		"casts": {"Q": [1.6, 0.05]},
 	},
@@ -172,90 +175,173 @@ static func _bone_of(m: ChampionModel, node: Node3D) -> int:
 	return -1
 
 
-## Where the muzzle of model `m`'s gun is now (world space), or null when it
-## has no lit gun. With two guns, the first one that is lit.
-static func muzzle(m: ChampionModel) -> Variant:
-	var guns: Array = []
+## The lit guns of the Voyager `u`: its GunShots' or Beepis's own laser.
+static func _guns_of(u: Variant) -> Array:
+	if u == null or not is_instance_valid(u) or not "model" in u:
+		return []
+	var m := u.model as ChampionModel
+	if m == null:
+		return []
 	if m.gun_shots != null:
-		guns = m.gun_shots._guns
-	elif m.get("_laser") is GunCharge:
-		guns = [m.get("_laser")]
-	for g: GunCharge in guns:
-		if g.phase != GunCharge.IDLE and is_instance_valid(g.gun) and g.gun.is_inside_tree():
-			return g.gun.global_transform * g.path[-1]
+		m.gun_shots._make()
+		return m.gun_shots._guns
+	return [m.get("_laser")] if m.get("_laser") is GunCharge else []
+
+
+## Whether `u`'s shots come out of an open gun.
+static func has_gun(u: Variant) -> bool:
+	return not _guns_of(u).is_empty()
+
+
+## Where the muzzle of `u`'s gun is now (world space), read from the gun as it
+## is drawn, or null without one. `which` picks one of a pair; -1 is the one
+## that is firing.
+static func muzzle(u: Variant, which := -1) -> Variant:
+	var guns := _guns_of(u)
+	if guns.is_empty():
+		return null
+	var at := which
+	if which < 0:
+		at = guns.size() - 1
+		for i in guns.size():
+			if guns[i].phase != GunCharge.IDLE:
+				at = i
+				break
+	var g: GunCharge = guns[at]
+	if not is_instance_valid(g.gun) or not g.gun.is_inside_tree():
+		return null
+	return g.gun.global_transform * g.path[-1]
+
+
+## Half the width of what `u`'s gun fires (meters): its barrel's.
+static func bore(u: Variant) -> float:
+	var guns := _guns_of(u)
+	if guns.is_empty():
+		return 0.0
+	if u.model.gun_shots != null:
+		var gun: Dictionary = ROWS[u.model.voyager_id].guns[0]
+		return gun.get("bore", gun.radius)
+	var r: Variant = guns[0].radius
+	return float(r) if r is float else float(r[-1])
+
+
+## The Voyager of `style` ("photon:R") on `team` standing at `at`: an online
+## client isn't told who fired a light beam.
+static func shooter_at(style: String, team: int, at: Vector3) -> Variant:
+	var id := style.get_slice(":", 0)
+	for u in Game.units:
+		if is_instance_valid(u) and u.get("is_champion") == true and u.team == team \
+				and FxCatalog.champion_id(u) == id and Game.flat_dist(u.global_position, at) < 1.5:
+			return u
 	return null
 
 
-## Keeps the drawn shot `look` (a child of `shot`) hidden until it has passed
-## the muzzle of the gun that fired it, so it comes out of the gun instead of
-## through it. Only the drawing: the shot itself flies and lands as always.
-static func hold(shot: Node3D, look: Node3D, shooter: Variant) -> void:
-	if look == null or shooter == null or not is_instance_valid(shooter):
+## Makes the drawn shot `look` as thick as the barrel it leaves. It keeps more
+## of its length, so a thin round reads as a tracer, and of its team halo, so
+## everyone still sees whose it is. The streak on the ground keeps the width
+## that hits.
+static func fit(look: Node3D, shooter: Variant) -> void:
+	var r := bore(shooter)
+	var now := _thickness(look, Transform3D.IDENTITY)
+	if r <= 0.0 or now <= r:
 		return
-	var m := shooter.get("model") as ChampionModel
-	if m == null or (m.gun_shots == null and not m.get("_laser") is GunCharge):
+	var k := r / now
+	var halo := sqrt(k) * 0.6
+	for n in look.get_children():
+		if n is CPUParticles3D:
+			n.scale_amount_min *= halo
+			n.scale_amount_max *= halo
+			n.emission_sphere_radius *= halo
+		elif n is MeshInstance3D and n.mesh is QuadMesh:
+			n.scale *= halo
+		elif n is Node3D:
+			n.transform = Transform3D(Basis.from_scale(Vector3(k, k, sqrt(k))), Vector3.ZERO) * n.transform
+
+
+## Half the width across the flight line (+Z) of the solid parts under `n`.
+static func _thickness(n: Node, xf: Transform3D) -> float:
+	var out := 0.0
+	for c in n.get_children():
+		if not c is Node3D or c is CPUParticles3D:
+			continue
+		var x: Transform3D = xf * c.transform
+		if c is MeshInstance3D and c.mesh != null and not c.mesh is QuadMesh:
+			var box: AABB = x * c.mesh.get_aabb()
+			out = maxf(out, maxf(box.size.x, box.size.y) * 0.5)
+		out = maxf(out, _thickness(c, x))
+	return out
+
+
+## Fits the drawn shot `look` (a child of `shot`) to its barrel and has it
+## come out of the muzzle: hidden while it is still in the gun, then in a
+## straight line from the muzzle to where the shot is going. Only the drawing:
+## the shot itself flies and lands as always.
+static func from_muzzle(shot: Node3D, look: Node3D, shooter: Variant) -> void:
+	if look == null or not has_gun(shooter):
 		return
-	var h := Hold.new()
+	fit(look, shooter)
+	var h := FromMuzzle.new()
 	h.look = look
-	h.model = m
 	h.shooter = shooter
 	look.visible = false
 	shot.add_child(h)
 
 
-class Hold extends Node:
+class FromMuzzle extends Node:
 	## Longest a shot stays hidden, whatever the pose does (seconds).
 	const MOST := 0.12
-	## How far past the muzzle its middle is when it shows (meters), so its
-	## tail isn't drawn inside the gun.
-	const CLEAR := 0.25
-	## It shows at the muzzle's height and sinks (or rises) to its own flight
-	## line in this time. Height only: the line it hits along never looks moved.
-	const SETTLE := 0.1
-	const MOST_LIFT := 0.6
+	## How far past the muzzle its middle is when it shows (meters).
+	const CLEAR := 0.15
+	## A shot at no one in particular reaches its own flight line over this
+	## many meters.
+	const SETTLE := 6.0
+	const MOST_OFF := 0.9
 	var look: Node3D
-	var model: ChampionModel
-	var shooter: Node3D
+	var shooter: Variant
 	var _age := 0.0
 	var _muzzle: Variant = null
 	var _rest := Vector3.ZERO
-	var _lift := 0.0
-	## Seconds since the shot showed; below 0 while it is hidden.
-	var _shown := -1.0
+	var _off := Vector3.ZERO
+	var _from := Vector3.ZERO
+	var _shown := false
 
 	func _process(delta: float) -> void:
+		var shot := get_parent() as Node3D
 		if not is_instance_valid(look):
 			queue_free()
 			return
 		_age += delta
-		if _shown < 0.0:
-			if _inside(delta):
+		if not _shown:
+			if _inside(shot):
 				return
+			_shown = true
 			look.visible = true
-			_shown = 0.0
 			_rest = look.position
+			_from = shot.global_position
 			if _muzzle != null:
-				_lift = clampf(_muzzle.y - look.global_position.y, -MOST_LIFT, MOST_LIFT)
-		else:
-			_shown += delta
-		var left := maxf(1.0 - _shown / SETTLE, 0.0)
+				# Across the way it flies only, never ahead or behind.
+				var way: Vector3 = (_from - shooter.global_position) * Vector3(1, 0, 1) if is_instance_valid(shooter) else Vector3.ZERO
+				_off = _muzzle - (shot.global_transform * _rest)
+				if way.length() > 0.01:
+					_off -= way.normalized() * _off.dot(way.normalized())
+				_off = _off.limit_length(MOST_OFF)
+		var gone := Game.flat_dist(_from, shot.global_position)
+		var target: Variant = shot.get("target")
+		var whole := SETTLE
+		if target is Node3D and is_instance_valid(target):
+			whole = gone + Game.flat_dist(shot.global_position, target.global_position)
 		look.position = _rest
-		if left > 0.0:
-			look.global_position.y += _lift * left
-		else:
-			queue_free()
+		look.global_position += _off * maxf(1.0 - gone / maxf(whole, 0.01), 0.0)
 
 	## True while the shot is still in the gun.
-	func _inside(delta: float) -> bool:
-		if _age >= MOST or not is_instance_valid(model) or not is_instance_valid(shooter):
+	func _inside(shot: Node3D) -> bool:
+		if _age >= MOST or not is_instance_valid(shooter):
 			return false
-		var at: Variant = GunShots.muzzle(model)
-		if at == null:
-			return _age <= delta  # the gun may light up later in this frame
-		_muzzle = at
-		var from := shooter.global_position
-		var shot := get_parent() as Node3D
-		return Game.flat_dist(from, shot.global_position) < Game.flat_dist(from, at) + CLEAR
+		_muzzle = GunShots.muzzle(shooter)
+		if _muzzle == null:
+			return false
+		var from: Vector3 = shooter.global_position
+		return Game.flat_dist(from, shot.global_position) < Game.flat_dist(from, _muzzle) + CLEAR
 
 
 ## Drops the light at once (death).

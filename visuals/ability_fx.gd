@@ -1166,7 +1166,6 @@ static func dress_shot(shot) -> void:
 		EpochFx.second_hand_head(head, rec, w)
 	else:
 		_shape(head, rec, w)
-		GunShots.hold(shot, head, shot.caster)
 	var tc := Game.team_color(shot.team)
 	var front: bool = rec.shape == "front"
 	if front:
@@ -1177,6 +1176,10 @@ static func dress_shot(shot) -> void:
 		# Team halo behind the head: whose shot is this. Brighter for enemies.
 		head.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
 		head.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
+	# Out of an open gun: as thick as the barrel, from the muzzle.
+	var gun := not front and GunShots.has_gun(shot.caster)
+	if gun:
+		GunShots.from_muzzle(shot, head, shot.caster)
 	# Its footprint on the ground: a streak as wide as what it hits.
 	var streak := ShotStreak.new()
 	streak.shot = shot
@@ -1185,8 +1188,10 @@ static func dress_shot(shot) -> void:
 	spawn_into_world(streak, Vector3(shot.global_position.x, 0.0, shot.global_position.z))
 	# Trail, left in the world so it lingers after the shot ends.
 	var f := Follow.new()
-	f.target = shot
+	f.target = head if gun else shot
+	f.only_seen = gun
 	f.linger = 0.9
+	var tw := 0.4 if gun else maxf(w, 0.6)
 	if spawn_into_world(f, shot.global_position) and front:
 		# Static shed all along the front, not from one point.
 		f.basis = Basis(Vector3.UP, atan2(shot.dir.x, shot.dir.z))
@@ -1199,12 +1204,12 @@ static func dress_shot(shot) -> void:
 		t2["amount"] = clampi(int(w * 6.0), 12, 48)
 		particles(f, t2)
 	elif f.is_inside_tree():
-		var t := motif_spec(rec, "trail", maxf(w, 0.6))
+		var t := motif_spec(rec, "trail", tw)
 		particles(f, t)
-		var t2 := motif_spec(rec, "trail", maxf(w, 0.6) * 0.8, true)
+		var t2 := motif_spec(rec, "trail", tw * 0.8, true)
 		t2["amount"] = 12
 		particles(f, t2)
-	var m := spawn_root(shot.global_position, 0.6)
+	var m := spawn_root(shot.global_position, 0.6) if not gun else null  # a gun flashes at its muzzle
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
@@ -3156,6 +3161,8 @@ class Follow extends Node3D:
 	var max_time := 0.0
 	## Turn so +Z points the way the target moves (dash heads).
 	var face_motion := false
+	## Leaves nothing while the target is hidden (a shot still in its gun).
+	var only_seen := false
 	var _t := 0.0
 	var _done := false
 
@@ -3169,6 +3176,10 @@ class Follow extends Node3D:
 		if on and max_time > 0.0 and _t > max_time:
 			on = false
 		if on:
+			if only_seen:
+				for c in get_children():
+					if c is CPUParticles3D and c.emitting != target.visible:
+						c.emitting = target.visible
 			var to: Vector3 = target.global_position + offset
 			var step := Vector3(to.x - global_position.x, 0.0, to.z - global_position.z)
 			if face_motion and step.length() > 0.01:

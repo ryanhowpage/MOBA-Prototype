@@ -369,7 +369,8 @@ class DelayDraw extends Node3D:
 static func prefire(u, t, rec: Dictionary) -> bool:
 	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
 		return false
-	var a: Vector3 = u.global_position + Vector3(0, 1.25, 0)
+	var muzzle: Variant = GunShots.muzzle(u)
+	var a: Vector3 = muzzle if muzzle != null else u.global_position + Vector3(0, 1.25, 0)
 	var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
 	AbilityFx.beam(a, b, rec.color, 0.18, 0.045)
 	AbilityFx.beam(a, b, Color.WHITE, 0.08, 0.02)
@@ -401,14 +402,15 @@ static func gun_burst(u, t, gun: String) -> bool:
 	var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
 	for h in hands:
 		var rec: Dictionary = h[1]
-		var a: Vector3 = u.global_position + Vector3(0, 1.15, 0) + side * (0.28 * float(h[0]))
+		var barrel: Variant = GunShots.muzzle(u, 0 if h[0] > 0.0 else 1)
+		var a: Vector3 = barrel if barrel != null else u.global_position + Vector3(0, 1.15, 0) + side * (0.28 * float(h[0]))
 		for k in 3:
 			var off := side * (float(k) - 1.0) * 0.12 + Vector3(0, (float(k) - 1.0) * 0.05, 0)
 			AbilityFx.beam(a, b + off, rec.color, 0.1 + 0.03 * k, 0.03)
 		AbilityFx.beam(a, b, Color.WHITE, 0.08, 0.012)
 		var muzzle := AbilityFx.spawn_root(a, 0.4)
 		if muzzle != null:
-			AbilityFx.flash(muzzle, Vector3.ZERO, rec.accent, 0.45, 0.1)
+			AbilityFx.flash(muzzle, Vector3.ZERO, rec.accent, 0.45 if barrel == null else 0.22, 0.1)
 			var casings := AbilityFx.motif_spec(rec, "burst", 0.5)
 			casings["pos"] = Vector3.ZERO
 			AbilityFx.particles(muzzle, casings)

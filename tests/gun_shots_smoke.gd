@@ -7,8 +7,14 @@ extends Node
 ## 2. Only the listed keys light the gun, and each of them is one of the
 ##    Voyager's abilities.
 ## 3. An attack lights the gun that fires it: one of a pair, or both.
-## 4. A run without a display (the dedicated server) makes none of it.
+## 4. The flying shot is as thick as the barrel, whatever its recipe draws.
+## 5. A run without a display (the dedicated server) makes none of it.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+## Stands in for the Champion that wears the model.
+class Wearer extends Node3D:
+	var model: ChampionModel
+
 
 const DT := 1.0 / 60.0
 var _failures := 0
@@ -93,8 +99,21 @@ func _test(id: String) -> void:
 		_step(m, 1.5)
 	for k in row.casts:
 		_check(k in keys, "%s has an ability on %s" % [id, k])
+	var u := Wearer.new()
+	add_child(u)
+	m.reparent(u)
+	u.model = m
+	_check(GunShots.muzzle(u) != null, "%s's muzzle can be found" % id)
+	for key in ["passive:" + id, id + ":Q", id + ":E", id + ":R"]:
+		var look := Node3D.new()
+		add_child(look)
+		AbilityFx._shape(look, FxCatalog.recipe(key), 0.75)
+		GunShots.fit(look, u)
+		var thick := GunShots._thickness(look, Transform3D.IDENTITY)
+		_check(thick <= GunShots.bore(u) + 0.001, "%s shot is %.3f thick in a %.3f barrel" % [key, thick, GunShots.bore(u)])
+		look.free()
 	m.on_attack()
 	m.on_death()
 	_step(m, 1.0)
 	_check(_lit(m).is_empty(), "%s's gun is dark when dead" % id)
-	m.free()
+	u.free()

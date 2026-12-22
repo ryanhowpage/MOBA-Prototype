@@ -79,12 +79,12 @@ func _ready() -> void:
 		if _visual != null:
 			_look = "voyager"
 			_rec = AttackFx.look(source)
-			GunShots.hold(self, _visual, source)
+			GunShots.from_muzzle(self, _visual, source)
 			return
 	if Game.presentation:
 		_build_bolt()
 		if source != null and is_instance_valid(source) and source.get("is_champion") == true:
-			GunShots.hold(self, _visual, source)  # Strafe's two guns
+			GunShots.from_muzzle(self, _visual, source)  # Strafe's two guns
 
 
 ## Every other shot (towers, fountain turrets, pets, dummies) in the Lit
@@ -255,9 +255,9 @@ func _process(delta: float) -> void:
 		queue_free()
 	else:
 		if _look == "voyager":
-			if not _trailed:
+			if not _trailed and _visual.visible:  # hidden while still in the gun
 				_trailed = true
-				AttackFx.trail(self, _rec)
+				AttackFx.trail(_visual, _rec)
 			if Vector2(to.x, to.z).length_squared() > 0.0001:
 				_visual.basis = Basis.looking_at(-to.normalized(), Vector3.UP)
 		elif _visual != null:
