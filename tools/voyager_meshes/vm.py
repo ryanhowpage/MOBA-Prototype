@@ -533,8 +533,10 @@ class Build:
                 verts.append(p["place"] @ v.co)
                 n = (nmat @ weighted[v.index]).normalized() if v.index in weighted else None
                 vinfo.append((p["role"], w, p["ao"], p["color"](v.co) if p["color"] else (1.0, 1.0, 1.0), n))
+            # A mirrored placement turns the faces inside out: wind them back.
+            wind = -1 if p["place"].determinant() < 0.0 else 1
             for f in bm.faces:
-                faces.append([base + v.index for v in f.verts])
+                faces.append([base + v.index for v in f.verts][::wind])
         me.from_pydata([tuple(v) for v in verts], [], faces)
         me.update()
         for poly in me.polygons:

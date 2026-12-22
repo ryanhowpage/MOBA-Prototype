@@ -2,7 +2,7 @@ extends ChampionModel
 ## Payload, Marksman (Kestrel): a compact spotter in a padded olive suit with
 ## a tall backpack antenna mast that tilts toward her target, and a bulky
 ## laser designator rifle with a lens drum instead of a barrel (red lens).
-## Helmet with the visor up and a red dot reflected in it. Idle: checks her
+## Closed helmet, the visor down with a red dot in it. Idle: checks her
 ## wrist uplink, then taps the mast. Walk: designator held low, lens covered.
 ## Attack: a rifle kick; the 3rd shot (the paint) flashes the lens red and
 ## twitches the mast. Q Paint shoulders the designator and sweeps it, one beam
@@ -21,6 +21,12 @@ var _mast_top: Node3D
 var _mast_tip_mat: StandardMaterial3D
 var _visor: Node3D
 var _uplink_mat: StandardMaterial3D
+## Loose things that hang and swing on their own: the scarf tail on her chest,
+## her braid, the pennant on the mast and the sling under the designator.
+var _scarf: Node3D
+var _braid: Node3D
+var _pennant: Node3D
+var _sling: Node3D
 ## Seconds of lens flash after a paint (3rd attack) and of mast extension.
 var _paint := 0.0
 var _extend := 0.0
@@ -93,8 +99,12 @@ func _build() -> void:
 	_lens_mat = DarkRelay.glow_mat(RED, 1.2)
 	part(cyl(0.05, 0.05, 0.012, 12), _lens_mat, Vector3(0, -0.415, 0.03), Vector3.ZERO, Vector3.ONE, _rifle)
 	part(box(0.03, 0.08, 0.04), mat_trim, Vector3(0, -0.06, -0.06), Vector3.ZERO, Vector3.ONE, _rifle)
-	_beam = part(cyl(0.006, 0.006, 3.0, 4), DarkRelay.glow_mat(RED, 4.0), Vector3(0, -1.92, 0.03), Vector3.ZERO, Vector3.ONE, _rifle)
+	_beam = part(cyl(0.006, 0.006, 3.0, 4), DarkRelay.glow_mat(RED, 4.0), Vector3(0, -1.92, 0.062), Vector3.ZERO, Vector3.ONE, _rifle)
 	_beam.visible = false
+	_scarf = pivot(Vector3(-0.018, 0.635, 0.13), torso)
+	_braid = pivot(Vector3(-0.085, -0.045, -0.03), head)
+	_pennant = pivot(Vector3(0, 0.3, -0.014), _mast_top)
+	_sling = pivot(Vector3(0, 0.02, -0.03), _rifle)
 
 
 func on_attack() -> void:
