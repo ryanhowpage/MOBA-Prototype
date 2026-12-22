@@ -23,6 +23,11 @@ var _vortex: Array[Node3D] = []
 var _puffs: Array[Node3D] = []
 var _spin := 0.0
 var _band := 0.0
+## Loose parts of the sculpted mesh, for animation: the cloud streaming off the
+## back of her storm, the wind gauge on its mast and the tags at her hip.
+var _plume: Node3D
+var _gauge: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -84,6 +89,9 @@ func _build() -> void:
 		_vortex.append(v)
 	for leg in [leg_l, leg_r]:
 		part(box(0.22, 0.12, 0.28), mat_trim, Vector3(0, -0.82, 0.03), Vector3.ZERO, Vector3.ONE, leg)
+	_plume = pivot(Vector3(0, 0.1, -0.2), head)
+	_gauge = pivot(Vector3(-0.27, 1.17, -0.27), torso)
+	_tags = pivot(Vector3(0.2, 0.0, 0.13), hips)
 
 
 func _pose(delta: float) -> void:
