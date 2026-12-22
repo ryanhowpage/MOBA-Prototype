@@ -72,7 +72,7 @@ func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 	return false
 
 
-## A projectile in one of `shapes`, flying toward -Z, `w` wide.
+## A projectile in one of `shapes`, flying toward +Z, `w` wide.
 func head(_node: Node3D, _rec: Dictionary, _w: float) -> void:
 	pass
 
