@@ -10,6 +10,61 @@ extends ChampionModel
 ##                   gauntlet sweeps over it, its coil rings spinning up.
 ##   R Magnetic Collapse: curls in tight with the arms crossed, then bursts
 ##                        open into a wide X up on its toes, arc blazing.
+## on_attack flips the side at contact, so load the opposite fist beforehand.
+func _box() -> void:
+	var hit := ease01(attack_kick * 1.55)
+	var follow := sin(PI * attack_kick)
+	var load_up := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+	var side := 1.0 if _punch_left else -1.0
+	var striking := arm_l if _punch_left else arm_r
+	var chamber := arm_r if _punch_left else arm_l
+	_arm(chamber, Vector3(0.18, 0, -0.57 * side), load_up)
+	_arm(striking, Vector3(-1.29, 0, 0.11 * side), load_up)
+	_arm(striking, Vector3(-1.78 + 0.26 * follow, 0, -0.34 * side), hit)
+	_arm(chamber, Vector3(-0.29, 0, -0.62 * side), hit)
+	torso.rotation.y -= side * (0.42 * load_up + 0.56 * hit)
+	torso.rotation.x += 0.29 * hit - 0.13 * load_up
+	head.rotation.y += side * (0.35 * hit + 0.3 * load_up)
+	hips.position.z += 0.13 * hit - 0.055 * load_up
+
+
+func _loose_parts() -> void:
+	var walk := minf(stride_scale, 1.0)
+	var t := cast_t()
+	var snap := sin(TAU * (1.0 - attack_kick)) * attack_kick
+	var wave := sin(TAU * t) * cast_pulse
+	var flare := ease01(t / 0.2) * cast_env()
+	var spin := flare if cast_key == "Q" else 0.0
+	_flap.rotation = Vector3(0.32 * walk + 0.16 * sin(2.0 * gait_phase - 0.9) * walk
+			+ 0.52 * spin + 0.36 * snap + 0.38 * wave, -0.69 * spin, 0)
+	_chain.rotation = Vector3(0.44 * sin(gait_phase - 0.94) * walk + 0.5 * snap,
+			0.26 * wave, -0.66 * spin - 0.29 * wave)
+	_tails.rotation = Vector3(-0.3 * sin(gait_phase - 0.6) * walk - 0.4 * flare,
+			0.32 * snap, 0.68 * spin + 0.28 * wave)
+	var orbit := TAU * ease01(t) if cast_pulse > 0.0 else 0.0
+	var rattle := 0.12 * sin(3.0 * gait_phase) * walk + 0.38 * snap + 0.24 * wave
+	_scrap_l.rotation = Vector3(rattle, orbit, -rattle)
+	_scrap_r.rotation = Vector3(-rattle, -orbit, rattle)
+
+
+## Fit the bolt in model space, including the fist offsets as the wrists turn.
+func _fit_bolt() -> void:
+	if not is_inside_tree():
+		return
+	var center := Vector3(0, -0.1, 0.02)
+	var left := to_local(hand_l.to_global(center))
+	var right := to_local(hand_r.to_global(center))
+	var span := left - right
+	if span.length_squared() < 0.0001:
+		_arc.visible = false
+		return
+	var axis := span.normalized()
+	var ref := Vector3.UP if absf(axis.y) < 0.98 else Vector3.FORWARD
+	var normal := axis.cross(ref).normalized()
+	var thickness := 1.0 + sin(time * 50.0) * 0.5
+	_arc.transform = Transform3D(Basis(span, normal.cross(axis) * thickness, normal), (left + right) * 0.5)
+
+
 ## Death: the arc sputters out and the coil rings slide off the gauntlets.
 
 ## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
@@ -87,48 +142,56 @@ func _pose(_delta: float) -> void:
 	# Fists held low and forward, ready.
 	arm_l.rotation = Vector3(-0.7 - step * 0.2, 0, 0.25)
 	arm_r.rotation = Vector3(-0.7 + step * 0.2, 0, -0.25)
-	var punch := -windup_blend * 0.3 - attack_kick * 0.9
-	if _punch_left:
-		arm_l.rotation.x += punch
-	else:
-		arm_r.rotation.x += punch
+	if time > 0.0 and not dying:
+		var bob := flourish() * sin(TAU * 3.0 * flourish_t())
+		var guard := 0.12 * sin(time * 2.0) * idle_weight() + 0.29 * bob
+		arm_l.rotation.x -= guard + 0.22 * flourish()
+		arm_r.rotation.x += guard - 0.22 * flourish()
+		torso.rotation.z += 0.1 * bob - 0.065 * cos(gait_phase) * stride_scale
+		head.rotation.y -= 0.18 * bob
+		_box()
+		_loose_parts()
 	# Each spell has its own pose, played over the cast pulse (t runs 0 to 1).
 	var t := 1.0 - cast_pulse
 	var env := ease01(cast_pulse * 2.5)
 	if cast_pulse > 0.0 and cast_key == "Q":
 		# Magnet Spin: arms flung out wide, the body whirls one full turn,
 		# fast at first and easing out, leaning into the spin.
-		hips.rotation.y += TAU * ease01(t * 1.6)
-		arm_l.rotation = Vector3(-1.35 * env, 0, 1.25 * env)
-		arm_r.rotation = Vector3(-1.35 * env, 0, -1.25 * env)
-		torso.rotation.z += 0.18 * env
-		torso.rotation.x -= 0.1 * env
+		var open := ease01(t / 0.16) * env
+		var spin := ease01(t / 0.78)
+		hips.rotation.y += TAU * spin
+		torso.rotation.y += 0.42 * sin(TAU * spin)
+		_arm(arm_l, Vector3(-1.56 - 0.45 * sin(TAU * spin), 0, 1.26), open)
+		_arm(arm_r, Vector3(-1.56 + 0.45 * sin(TAU * spin), 0, -1.26), open)
+		torso.rotation.z += 0.26 * open
+		torso.rotation.x -= 0.14 * open
 	elif cast_pulse > 0.0 and cast_key == "W":
-		# Polar Slam: both gauntlets hoisted overhead for the wind-up (the
-		# first quarter second), then driven down into the floor with a
-		# crouch, held while the shield settles.
-		# The pulse lasts about 0.45 s, so t = 0.55 is the 0.25 s landing.
-		var up := ease01(t * 2.2)
-		var down := ease01((t - 0.5) * 7.0)
-		var arm_x := lerpf(lerpf(0.0, -2.9, up), -0.9, down)
-		arm_l.rotation = Vector3(arm_x * env - (1.0 - env) * 0.7, 0, 0.18)
-		arm_r.rotation = Vector3(arm_x * env - (1.0 - env) * 0.7, 0, -0.18)
-		torso.rotation.x += (lerpf(-0.25 * up, 0.55, down)) * env
-		hips.position.y -= 0.16 * down * env
-		leg_l.rotation.x -= 0.3 * down * env
-		leg_r.rotation.x += 0.25 * down * env
+		# Short overhead lift, then both heavy cuffs drive down and rebound.
+		var up := ease01(t / 0.09)
+		var down := ease01((t - 0.09) / 0.11)
+		var rebound := sin(PI * clampf((t - 0.2) / 0.46, 0.0, 1.0))
+		var slam := down * env
+		var arm_x := lerpf(-2.92, -0.97 - 0.33 * rebound, down)
+		_arm(arm_l, Vector3(arm_x, 0, 0.26 - 0.46 * down), up * env)
+		_arm(arm_r, Vector3(arm_x, 0, -0.26 + 0.46 * down), up * env)
+		torso.rotation.x += (-0.21 * up + (1.16 - 0.24 * rebound) * down) * env
+		head.rotation.x -= 0.38 * slam
+		hips.position.y -= 0.23 * slam
+		leg_l.rotation.z += 0.78 * slam
+		leg_r.rotation.z -= 0.78 * slam
 	elif cast_pulse > 0.0 and cast_key == "E":
 		# Charged Fist: the right fist chambered back at the hip, the body
 		# wound away from the target, while the left gauntlet sweeps over
 		# it to charge it; the right coil rings spin up.
-		var wind := ease01(t / 0.07)
-		var sweep := ease01((t - 0.03) / 0.1)
-		_arm(arm_r, Vector3(0.55, 0.0, -0.8), wind * env)
+		var wind := ease01(t / 0.14)
+		var sweep := ease01((t - 0.04) / 0.16)
+		var charge := sin(PI * t)
+		_arm(arm_r, Vector3(0.22 + 0.33 * charge, 0.0, -0.58), wind * env)
 		# The sweep stays in front of the chest so the big gauntlet never
 		# passes through the body.
-		_arm(arm_l, Vector3(lerpf(-1.3, -1.35, sweep), 0.0, lerpf(0.2, 0.0, sweep)), wind * env)
-		hand_r.rotation.y = TAU * 2.0 * ease01(t / 0.6) * env
-		torso.rotation.y += 0.5 * wind * env
+		_arm(arm_l, Vector3(-1.28 - 0.46 * charge, 0.0, lerpf(0.2, -0.72, sweep)), wind * env)
+		hand_r.rotation.y = TAU * 2.0 * ease01(t)
+		torso.rotation.y += (0.45 + 0.33 * charge) * wind * env
 		torso.rotation.x += 0.12 * wind * env
 		leg_l.rotation.x -= 0.32 * wind * env
 		leg_r.rotation.x += 0.3 * wind * env
@@ -139,14 +202,14 @@ func _pose(_delta: float) -> void:
 		# chest out and head back as the field throws everything out.
 		var curl := ease01(t / 0.06) * (1.0 - ease01((t - 0.08) / 0.06))
 		var burst := ease01((t - 0.08) / 0.08)
-		var k := env
+		var k := env * (1.0 + 0.12 * sin(TAU * t))
 		# The curl crosses the forearms out in front of the chest, not
 		# through it.
-		_arm(arm_l, Vector3(lerpf(-1.75, -2.45, burst), 0.0, lerpf(-0.35, 1.15, burst)), maxf(curl, burst) * k)
-		_arm(arm_r, Vector3(lerpf(-1.75, -2.45, burst), 0.0, lerpf(0.35, -1.15, burst)), maxf(curl, burst) * k)
+		_arm(arm_l, Vector3(lerpf(-1.36, -2.62 + 0.33 * sin(TAU * t), burst), 0.0, lerpf(-0.35, 1.15, burst)), ease01(t / 0.06) * env)
+		_arm(arm_r, Vector3(lerpf(-2.04, -2.62 + 0.33 * sin(TAU * t), burst), 0.0, lerpf(0.35, -1.15, burst)), ease01(t / 0.06) * env)
 		torso.rotation.x += (0.4 * curl - 0.32 * burst) * k
 		head.rotation.x += (0.35 * curl - 0.45 * burst) * k
-		hips.position.y += (0.07 * burst - 0.1 * curl) * k
+		hips.position.y += (0.035 * burst - 0.07 * curl) * k
 		leg_l.rotation.z = 0.16 * burst * k
 		leg_r.rotation.z = -0.16 * burst * k
 	else:
@@ -165,7 +228,10 @@ func _pose(_delta: float) -> void:
 	for i in _rings.size():
 		_rings[i].position.y += 0.025 * hop * (1.0 + i % 3)
 	_arc_mat.emission_energy_multiplier += 2.5 * hop
-	# Stretch the arc between the fists.
+	if time > 0.0:
+		_fit_bolt()
+		return
+	# Keep the original export transform at time zero.
 	if not is_inside_tree():
 		return
 	var a := hand_l.global_position
@@ -183,7 +249,20 @@ func _pose(_delta: float) -> void:
 ## Death: the arc sputters and goes out, and the coil rings slide down off
 ## the ends of the gauntlets, shrinking as they drop.
 func _death_extra(d: float) -> void:
+	# The shared crumple runs after _pose. Follow the final hands on every flash.
+	var drop := ease01(d / 0.54)
+	_flap.rotation = Vector3(0.85 * drop, 0, 0)
+	_tails.rotation = Vector3(-0.45 * drop, 0, 0.21 * drop)
+	_chain.rotation = Vector3(-0.55 * drop, 0, -0.28 * drop)
+	_scrap_l.rotation = Vector3(0, 1.4 * drop, 0)
+	_scrap_r.rotation = Vector3(0, -1.4 * drop, 0)
+	var buckle := sin(PI * clampf(d / 0.55, 0.0, 1.0))
+	arm_l.rotation.x -= 0.55 * buckle
+	arm_r.rotation.z -= 0.46 * buckle
+	torso.rotation.y = 0.22 * buckle
 	_arc.visible = d < 0.2 or (d < 0.6 and fmod(d * 14.0, 1.0) < 0.4)
+	if _arc.visible:
+		_fit_bolt()
 	for i in _rings.size():
 		var k := i % 3
 		var slide := ease01((d - 0.15 - 0.08 * k) / 0.4)
