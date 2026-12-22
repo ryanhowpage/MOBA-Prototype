@@ -121,6 +121,15 @@ jobs:
             --title "Server build ($INSTANCE)" --notes "$notes"
           echo "::notice::Published ${sha::7} (protocol ${proto}) to $tag; the BETA server installs it within a few minutes."
 
+      # The commit being built may be older than the publish script, so take the
+      # script from this workflow's own commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: publish
+          sparse-checkout: tools/*.py
+          sparse-checkout-cone-mode: false
+
       - name: Publish to the servers' storage
         env:
           RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
@@ -128,4 +137,4 @@ jobs:
           RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
           RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
           RELAY_SERVER_CODE: ${{ secrets.RELAY_SERVER_CODE }}
-        run: python3 tools/server_publish.py build --instance "$INSTANCE" --file build/linux/MOBA.x86_64
+        run: python3 publish/tools/server_publish.py build --instance "$INSTANCE" --file build/linux/MOBA.x86_64
