@@ -19,7 +19,7 @@ float motif(vec2 p, float r, float a, float t) {
 	}
 	if (pattern == 1) {
 		// A comet and its tail.
-		float tail = smoothstep(0.75, -0.3, p.y) * line(p.x, 0.05 + 0.22*max(0.45 - p.y, 0.0)) * step(p.y, 0.45);
+		float tail = (1.0 - smoothstep(-0.3, 0.75, p.y)) * line(p.x, 0.05 + 0.22*max(0.45 - p.y, 0.0)) * step(p.y, 0.45);
 		return line(length(p - vec2(0.0, 0.45)), 0.2) + 0.7*tail;
 	}
 	if (pattern == 2) {

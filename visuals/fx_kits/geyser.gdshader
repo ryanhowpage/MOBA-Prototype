@@ -31,7 +31,7 @@ float motif(vec2 p, float r, float a, float t) {
 	float throat = 1.0 - smoothstep(0.08, 0.26, r);
 	float beat = 0.8 + 0.2*sin(t*5.0 - r*9.0);
 	if (pattern == 0) {
-		return max(throat, seams(p, 2.6, 0.16) * smoothstep(0.85, 0.3, r)) * beat;
+		return max(throat, seams(p, 2.6, 0.16) * (1.0 - smoothstep(0.3, 0.85, r))) * beat;
 	}
 	if (pattern == 1) {
 		return line(p.x + 0.09*sin(p.y*8.0) + 0.05*sin(p.y*19.0), 0.06) * beat;
