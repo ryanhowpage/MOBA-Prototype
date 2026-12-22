@@ -72,7 +72,7 @@ def corridor(r):
 
 @sound("champions/astronaut_fall", "land")
 def fall(r):
-    # The suit spins off its last thrust, topples and hits at 0.78 s, helmet a beat after.
-    leak = gas(r, 0.8, 2300, 0.8, [(0, 0.2), (0.1, 1), (0.5, 0.4), (0.8, 0)], 0.9)
+    # The suit spins off its last thrust, topples and hits at 0.97 s, helmet a beat after.
+    leak = gas(r, 0.97, 2300, 0.8, [(0, 0.2), (0.1, 1), (0.6, 0.4), (0.97, 0)], 0.9)
     body = mix(thump(0.4, 118, 44, 0.1) * 1.2, cloth(r, 0.35, 1.5), strike(r, "plate", 260, 0.35, 0.6, 0.4) * 0.6)
-    return room(r, mix(leak * 0.6, at(body, 0.78), at(mix(strike(r, "glass", 540, 0.4, 0.6, 0.25), thump(0.15, 170, 80, 0.04)), 0.92) * 0.7, at(reel(r, 0.7, 40, 5, [(0, 1), (0.7, 0.2)]), 0.85) * 0.6), "deck")
+    return room(r, mix(leak * 0.6, at(body, 0.96), at(mix(strike(r, "glass", 540, 0.4, 0.6, 0.25), thump(0.15, 170, 80, 0.04)), 1.08) * 0.7, at(reel(r, 0.7, 40, 5, [(0, 1), (0.7, 0.2)]), 1.03) * 0.6), "deck")

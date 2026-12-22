@@ -68,6 +68,6 @@ def pollinate(r):
 
 @sound("champions/bloom_fall", "land")
 def fall(r):
-    # Knees at 0.5 s, then Bloom folds forward under the dome, which lands at 1.1 s and cracks.
-    return room(r, mix(leaves(r, 0.9, [(0, 1), (0.9, 0.2)]) * 0.6, vine(r, 0.9) * 0.4, at(mix(thump(0.25, 130, 56, 0.07), cloth(r, 0.25)), 0.5) * 0.8,
-                       at(mix(thump(0.4, 115, 44, 0.1) * 1.1, strike(r, "glass", 420, 0.8, 0.7, 0.4), cloth(r, 0.3, 1.4)), 1.08), at(shards(r, 0.5, [(0, 50), (0.5, 4)], 2400, None, 0.6, "glass"), 1.12) * 0.6, at(leaves(r, 0.8, [(0, 1), (0.8, 0)]), 1.1) * 0.6), "deck")
+    # Knees at 0.6 s, then Bloom folds forward under the dome, which lands at 1.27 s and cracks.
+    return room(r, mix(leaves(r, 0.9, [(0, 1), (0.9, 0.2)]) * 0.6, vine(r, 0.9) * 0.4, at(mix(thump(0.25, 130, 56, 0.07), cloth(r, 0.25)), 0.6) * 0.8,
+                       at(mix(thump(0.4, 115, 44, 0.1) * 1.1, strike(r, "glass", 420, 0.8, 0.7, 0.4), cloth(r, 0.3, 1.4)), 1.27), at(shards(r, 0.5, [(0, 50), (0.5, 4)], 2400, None, 0.6, "glass"), 1.31) * 0.6, at(leaves(r, 0.8, [(0, 1), (0.8, 0)]), 1.29) * 0.6), "deck")

@@ -88,7 +88,7 @@ def sworn_guard(r):
 
 @sound("champions/cordon_fall", "land")
 def fall(r):
-    # The knees go at 0.55 s, the shield lands flat on its face at 1.0 s, and the light goes out tile by tile.
+    # The knees go at 0.55 s, the shield lands flat on its face at 1.0 s, he slumps after it at 1.3 s, and the light goes out tile by tile.
     out = mix(*[at(tile(r, 900 * 0.92 ** i, 0.2) * (0.5 - 0.04 * i), 0.12 + 0.085 * i + r.uniform(0, 0.03)) for i in range(9)])
     slab = mix(shield(r, 118, 1.0), thump(0.45, 120, 42, 0.12) * 0.5, strike(r, "plate", 390, 0.6, 0.8, 0.45) * 0.8, strike(r, "iron", 250, 0.7, 0.7, 0.35) * 0.5)
-    return room(r, mix(hold(r, 0.8, [(0, 0.8), (0.8, 0)]) * 0.45, out * 0.55, at(mix(shield(r, 210, 0.3), cloth(r, 0.2, 1.0) * 0.5), 0.55) * 0.5, at(slab, 1.0) * 1.5, at(shield(r, 100, 0.5), 1.17) * 0.3), "deck")
+    return room(r, mix(hold(r, 0.8, [(0, 0.8), (0.8, 0)]) * 0.45, out * 0.55, at(mix(shield(r, 210, 0.3), cloth(r, 0.2, 1.0) * 0.5), 0.55) * 0.5, at(slab, 1.0) * 1.5, at(shield(r, 100, 0.5), 1.17) * 0.3, at(mix(thump(0.35, 115, 45, 0.09), cloth(r, 0.3, 1.2)), 1.3) * 0.9), "deck")
