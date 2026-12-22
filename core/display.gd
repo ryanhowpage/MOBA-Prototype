@@ -24,6 +24,8 @@ signal menu_background_changed(choice: int)
 ## Settings > Gameplay > Minimap size, side or icons changed (ui/hud.gd
 ## re-lays the minimap, ui/minimap.gd redraws).
 signal minimap_layout_changed
+## Settings > Gameplay > Team Colors changed.
+signal team_colors_changed
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -149,6 +151,9 @@ var attack_move_on_press := false
 var minimap_scale := 100
 var minimap_side := "right"
 var minimap_portraits := true
+## Settings > Gameplay > Colorblind And Team Colors: one of TeamColors.IDS.
+## TeamColors.current is the set in use, which follows between matches.
+var team_colors := TeamColors.CLASSIC
 ## Settings > Gameplay > Camera > Edge Pan Speed (1.0 is the old speed).
 var edge_pan_speed := 1.0
 ## False on a headless server or in --headless tests (no window to change).
@@ -328,6 +333,29 @@ func set_minimap_portraits(on: bool) -> void:
 	minimap_layout_changed.emit()
 
 
+## Picks the team color set and saves it. In a match it waits for the next one
+## (see team_colors_waiting).
+func set_team_colors(id: String) -> void:
+	if not id in TeamColors.IDS:
+		return
+	team_colors = id
+	save_settings()
+	if Game.units.is_empty():
+		apply_team_colors()
+	team_colors_changed.emit()
+
+
+## Puts the picked set in use. Game.reset() calls it before a world is built.
+func apply_team_colors() -> void:
+	if not OS.has_feature("dedicated_server"):
+		TeamColors.use(team_colors)
+
+
+## True while the match on screen still shows the set picked before it.
+func team_colors_waiting() -> bool:
+	return team_colors != TeamColors.current
+
+
 func set_edge_pan_speed(v: float) -> void:
 	edge_pan_speed = clampf(v, EDGE_PAN_MIN, EDGE_PAN_MAX)
 	save_settings()
@@ -448,6 +476,7 @@ func load_settings() -> void:
 	minimap_side = "right"
 	minimap_portraits = true
 	edge_pan_speed = 1.0
+	team_colors = TeamColors.CLASSIC
 	var loaded := cfg.load(settings_path) == OK
 	fps_cap = int(setting(cfg, "display", "fps_cap", 0))
 	if fps_cap not in FPS_CAPS:
@@ -485,7 +514,12 @@ func load_settings() -> void:
 		var side := str(setting(cfg, "minimap", "side", "right"))
 		minimap_side = side if side in MINIMAP_SIDES else "right"
 		minimap_portraits = bool(setting(cfg, "minimap", "portraits", true))
+		var colors := str(setting(cfg, "team_colors", "set", TeamColors.CLASSIC))
+		team_colors = colors if colors in TeamColors.IDS else TeamColors.CLASSIC
 		edge_pan_speed = clampf(float(setting(cfg, "camera", "edge_pan_speed", 1.0)), EDGE_PAN_MIN, EDGE_PAN_MAX)
+	if Game.units.is_empty():
+		apply_team_colors()
+	team_colors_changed.emit()
 
 
 func save_settings() -> void:
@@ -514,4 +548,5 @@ func save_settings() -> void:
 	cfg.set_value("minimap", "scale", minimap_scale)
 	cfg.set_value("minimap", "side", minimap_side)
 	cfg.set_value("minimap", "portraits", minimap_portraits)
+	cfg.set_value("team_colors", "set", team_colors)
 	cfg.save(settings_path)

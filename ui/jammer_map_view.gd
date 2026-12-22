@@ -20,7 +20,6 @@ const LANE := Color("8D8470")
 const CAMP := Color("C9A23A")
 const SHADE := Color(DarkRelay.VOID, 0.72)
 const GOLD := DarkRelay.WARN
-const RING_COLORS := [Color("3FB8F5"), Color("F05A5A")]  # team rings, not status colors
 
 ## Blue-side spot positions (x, z); red's are turned half a turn.
 var spots := PackedVector2Array()
@@ -195,7 +194,7 @@ func _draw() -> void:
 
 func _draw_ring(team: int, i: int, s: float, font: Font) -> void:
 	var c := to_view(spot_world(team, i))
-	var base: Color = RING_COLORS[team]
+	var base: Color = Game.team_color(team)
 	var chosen: bool = picks[team] == i
 	var lit: bool = not chosen and (hovers[team] == i or pings[team] == i or (team == clickable_team and _hover == i))
 	var col := (GOLD if gold_pick else base) if chosen else base

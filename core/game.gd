@@ -29,15 +29,13 @@ const TEAM_NEUTRAL := 3
 ## Every player team, in id order. Per-team arrays are sized to this, so they
 ## work in either mode; loops over the teams in play use teams() instead.
 const TEAMS := [TEAM_BLUE, TEAM_RED, TEAM_GREEN]
+## The names every machine agrees on; what this player reads is side_name().
 const TEAM_NAMES := ["Blue", "Red", "Green"]
-## Team colors by id. Neutral uses NEUTRAL_COLOR.
-const TEAM_COLORS := [Color(0.3, 0.55, 1.0), Color(1.0, 0.32, 0.28), Color(0.45, 0.9, 0.5)]
 
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 65.6  # The Spire: end walls behind the walled bases and fountain pads (map/lane_map.gd)
 const MAP_HALF_Z := 17.5  # The Spire: 35 m between the clamp lines (was 22), room beside the lane
-const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
 
 ## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
 ## by the match setup before anything spawns.
@@ -294,6 +292,8 @@ func use_recommended_reactor_page() -> void:
 
 func reset() -> void:
 	clear_world_references()
+	# The next world is built in the color set picked in Settings.
+	Display.apply_team_colors()
 	spectating = false
 	spectate_team = -1
 	match_time = 0.0
@@ -738,18 +738,28 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Color for a team (blue, red, green, or neutral gold for monsters).
+## Color for a team, or for neutral monsters, in the player's color set
+## (core/team_colors.gd; Classic is blue, red, green and gold).
 func team_color(t: int) -> Color:
-	if t >= 0 and t < TEAM_COLORS.size():
-		return TEAM_COLORS[t]
-	return NEUTRAL_COLOR
+	return TeamColors.color(t)
 
 
-## "Blue", "Red" or "Green" ("Neutral" for anything else).
+func neutral_color() -> Color:
+	return TeamColors.color(TEAM_NEUTRAL)
+
+
+## The team's color name in the player's color set ("Blue", "Red", "Green" in
+## Classic), whatever a tournament calls the team.
+func side_name(t: int) -> String:
+	return TeamColors.name_of(t)
+
+
+## A tournament's name for the team, or its color name ("Neutral" for anything
+## that isn't a team).
 func team_name(t: int) -> String:
 	if t >= 0 and t < team_labels.size() and str(team_labels[t]) != "":
 		return team_labels[t]
-	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
+	return side_name(t)
 
 
 ## The name of the map this match plays (The Delta, Relay Prime or The Spire).

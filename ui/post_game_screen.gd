@@ -707,7 +707,7 @@ func _get_tooltip(at: Vector2) -> String:
 
 
 ## Every number for one row, for its hover tooltip.
-func breakdown(r: Dictionary) -> String:
+static func breakdown(r: Dictionary) -> String:
 	var lines := []
 	lines.append("%s (%s)" % [r.name, r.get("class", "")])
 	var card: Array = r.get("card", [])

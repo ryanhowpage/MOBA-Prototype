@@ -46,7 +46,6 @@ const DESIGN_SIZE := Vector2(1600, 900)
 const MIN_SCALE := 0.8
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_GOOD := Color(0.55, 0.95, 0.6)
-const TEAM_NAMES := ["Blue", "Red", "Green"]
 
 var net: DedicatedServer
 var _champions: Array = []
@@ -206,7 +205,8 @@ func _fit_window() -> void:
 		_reactor_panel.size = size
 
 
-func _on_notice(text: String, _color: Color) -> void:
+func _on_notice(text: String, color: Color) -> void:
+	text = TeamColors.local_text(text, color)
 	_notice_text = text
 	_status.text = text
 	_notice_left = 3.0 if _phase() == DedicatedServer.PHASE_DRAFT else 0.0
@@ -661,8 +661,8 @@ func _build_comp_row(col: VBoxContainer) -> void:
 		e.custom_minimum_size = Vector2(130, 32)
 		e.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		e.max_length = Competition.MAX_NAME_LENGTH
-		e.placeholder_text = Game.TEAM_NAMES[t]
-		e.tooltip_text = "Name for the %s team (Enter to set)" % Game.TEAM_NAMES[t].to_lower()
+		e.placeholder_text = Game.side_name(t)
+		e.tooltip_text = "Name for the %s team (Enter to set)" % Game.side_name(t).to_lower()
 		e.add_theme_color_override("font_color", Game.team_color(t).lightened(0.3))
 		e.text_submitted.connect(func(_txt: String) -> void: _send_team_names())
 		e.focus_exited.connect(_send_team_names)
@@ -1053,12 +1053,12 @@ func _draw_jammer_lines() -> void:
 		var line: Label = jam.get_child(2)
 		var shown: bool = _jammer.map.shown_teams.has(t)
 		if net.spectating:
-			head.text = ("Blue" if t == 0 else "Red") + " Jammer"
+			head.text = Game.side_name(t) + " Jammer"
 		else:
 			head.text = "Your Jammer" if t == mine else "Enemy Jammer"
 		var spot: int = _jammer.picks[t]
 		if not shown:
-			line.text = ("Hidden in %s View" % ("Blue" if t == 1 else "Red")) if net.spectating else "Hidden until 8:30"
+			line.text = ("Hidden in %s View" % Game.side_name(1 - t)) if net.spectating else "Hidden until 8:30"
 		elif spot >= 0:
 			line.text = _jammer.spot_name(spot, t) + ("" if _jammer_placed or net.spectating else "  (not final)")
 		elif net.spectating or not _jammer_captain():
@@ -1228,7 +1228,7 @@ func _back_to_menu(notice: String) -> void:
 ## "Blue team", or the team's tournament name.
 func _team_title(t: int) -> String:
 	var n := Game.team_name(t)
-	return n + " Team" if n == TEAM_NAMES[t] else n
+	return n + " Team" if n == Game.side_name(t) else n
 
 
 func _phase() -> String:
@@ -1529,8 +1529,7 @@ func _draw_bans() -> void:
 		var names := PackedStringArray()
 		for b in bans[t]:
 			names.append("hidden" if b == "?" else ("—" if b == "" else _ban_text(b)))
-		var col := Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
-		col = VoyagerSelectLayout.team_color(t)
+		var col := VoyagerSelectLayout.team_color(t)
 		var now := ""
 		if t in _banning_teams(net.draft_state):
 			now = "  [color=#%s]· banning now[/color]" % VoyagerSelectLayout.GOLD.to_html(false)

@@ -31,7 +31,8 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/auth/redeem | One-use handoff code and verifier yield account, session JWT, refresh token and expiry. |
 | POST /v1/session, POST /v1/logout | Rotate or revoke a refresh token. Reuse of a revoked token invalidates the account's remaining refresh tokens. |
 | GET /v1/me, POST /v1/me/name | Bearer session retrieves the profile or changes its unique display name. Renaming returns fresh credentials. |
-| GET /v1/me/matches | Bearer session retrieves the newest 20 results by default, up to 50. |
+| GET /v1/me/matches | Bearer session retrieves the newest 20 results by default, up to 50. `details=1` adds the player's level, CS, build, MVP or ACE badge, finishing place, network protocol and replay file name. |
+| GET /v1/me/matches/{id} | Bearer session retrieves the full scoreboard of one of its own matches, with each signed-in player's current name. Other matches answer 404. |
 | GET /v1/me/settings, PUT /v1/me/settings | Bearer session loads or saves the game's settings, item builds and Reactor pages for `?channel=main` or `?channel=dev` (separate copies). The body is `{rev, data}`, at most 256 KB; `rev` is the last one the client saw (0 for none), and a 409 returns the newer copy to merge. The service never reads `data`. |
 | GET /v1/me/progress | Bearer session retrieves the account's level, XP, Voyager Keys, Credits, unlocked Voyagers, badges, missions, Voyager mastery, skins and newest paid match for `?channel=main` or `?channel=dev` (separate progress). |
 | POST /v1/me/unlock | Spends a Voyager Key: body `{voyager}`. 409 without a Key or when the Voyager is already owned. |

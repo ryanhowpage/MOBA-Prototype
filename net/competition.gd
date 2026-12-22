@@ -340,7 +340,7 @@ func score_text() -> String:
 func display_name(team: int) -> String:
 	if team >= 0 and team < team_names.size() and team_names[team] != "":
 		return team_names[team]
-	return Game.TEAM_NAMES[team] if team >= 0 and team < Game.TEAM_NAMES.size() else "Neutral"
+	return Game.side_name(team)
 
 
 ## What every client is told (inside the lobby message, under "comp").
