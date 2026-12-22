@@ -77,7 +77,19 @@ func _wearing(d: ChampionData, id: String, plain: ChampionModel) -> void:
 	_check(painted > 0, "%s: paint changes" % id)
 	_check(glow_same, "%s: team light and other glowing parts keep their colors" % id)
 	_check(ink_kept, "%s: outlines stay" % id)
+	_check(_glow_after_death(m), "%s: every glow fades on death" % id)
 	m.free()
+
+
+## Whether every glowing paint of the drawn body goes dark when it dies.
+func _glow_after_death(m: ChampionModel) -> bool:
+	m.on_death()
+	for s in m.sculpted.body.mesh.get_surface_count():
+		var x := m.sculpted.body.get_surface_override_material(s) as StandardMaterial3D
+		if x != null and x.emission_enabled and x.emission_energy_multiplier > 0.0 and not m._death_glow.has(x):
+			print("      surface %d (%s) keeps its glow" % [s, m.sculpted.body.mesh.get_meta("roles")[s]])
+			return false
+	return true
 
 
 func _fallbacks() -> void:

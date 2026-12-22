@@ -198,6 +198,16 @@ Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, fa
 
 Select a portrait to see the model and base stats. **Splash Art** hides the model. In **Abilities**, click an icon or press Left or Right to compare costs, scaling, rank values and related talents. **Talents** pairs the choices at each level. **Bonds** shows partners and effects. The Lore tab is hidden until the stories are complete.
 
+## Voyager skins
+
+A skin is another look for a Voyager's model. It never changes size, range, timing or hitboxes. Team lights, visors, blades and ability effects keep their colors, so a Voyager reads the same in a fight. The basic set has one skin per Voyager: new colors and finish on the same model.
+
+- The list is `data/voyager_skins.json`: name, line, tier and color swaps for each skin. `visuals/voyager_skins.gd` explains the fields and paints the model. The basic set is tier 0. Tiers 1 to 4 and `features` are kept for richer skins later.
+- A unit wears the skin named in its `skin` meta, set before its model is built. Its decoys and afterimages wear it too. An empty or unknown id is the default look. Never rename an id once it is on DEV.
+- After changing a color swap or a Voyager's mesh, bake again: `godot --headless --path . res://tools/voyager_skins/bake.tscn` (add `-- only=id,id` for some). Render pictures with `res://tools/champion_portraits/portraits.tscn -- skins splash out=/dir only=id,id`.
+- Goobler's skin does not recolor the Pickler.
+- Test: `godot --headless --path . res://tests/voyager_skins_smoke.tscn`.
+
 ## Sharkbite in the Voyager browser
 
 Sharkbite’s base abilities use the usual key labels. Jarvis abilities add the form name before the key, as in **Jarvis W** for Thrash. Both forms show cooldowns without a mana cost.
