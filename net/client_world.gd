@@ -1204,6 +1204,7 @@ func _apply_private(me: Dictionary) -> void:
 	c.assists = me.get("assists", 0)
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
+	c.last_recap = me.get("recap", {})
 	if is_instance_valid(c.pet):
 		c.pet.respawn_left = float(me.get("pet_respawn", 0.0))
 	c.recall_left = me.recall_left

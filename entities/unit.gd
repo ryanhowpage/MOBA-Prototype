@@ -61,6 +61,10 @@ static var pending_crit := 0
 ## attack lands (on-hit effects included), null otherwise. Set and restored
 ## around the call, like pending_crit.
 static var pending_source = null
+## What the hit landing right now came from, when pending_source doesn't say
+## it (a passive, item, relic or burn). Only the Death Recap reads it
+## (core/death_recap.gd); set it with take_damage_as.
+static var hit_from = null
 ## The AbilityData whose hit is resolving its follow-ups (passive procs from
 ## AbilityRunner.notify_hit). A kill landed by such a proc still counts for
 ## that ability's kill reset. Set and restored around the call.
@@ -221,6 +225,8 @@ var stasis_time := 0.0
 var burn_dps := 0.0
 var burn_time := 0.0
 var burn_source = null
+## The ability or spell that placed the burn (DeathRecap).
+var burn_from = null
 var burn_damage_type := DMG_KINETIC
 var _burn_tick := 0.0
 
@@ -824,12 +830,13 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 ## Burn: `total` damage of type `kind` (kinetic unless given) over
 ## `duration` seconds from `src`, dealt in half-second ticks. A new burn
 ## replaces the old one. Structures don't burn.
-func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC, from = null) -> void:
 	if not alive or duration <= 0.0 or is_structure:
 		return
 	burn_dps = total / duration
 	burn_time = duration
 	burn_source = src
+	burn_from = from
 	burn_damage_type = kind
 	_burn_tick = 0.0
 
@@ -844,7 +851,7 @@ func _tick_burn(delta: float) -> void:
 		_burn_tick = 0.0
 		var was_source = Unit.pending_source
 		Unit.pending_source = "dot"
-		take_damage(amount, src, burn_damage_type)
+		take_damage_as(burn_from, amount, src, burn_damage_type)
 		Unit.pending_source = was_source
 
 
@@ -896,6 +903,17 @@ func preview_damage(amount: float, src: Unit, kind: int) -> float:
 	if _split_active():
 		amount *= 1.0 - split_share
 	return src.damage_after_resist(amount, self, kind)
+
+
+## take_damage, naming what the hit came from for the Death Recap: an
+## AbilityData, PassiveData, ItemData, RelicData or SpellData, or a String (see
+## DeathRecap). It changes nothing about the damage.
+func take_damage_as(from, amount: float, source, kind: int = DMG_KINETIC) -> float:
+	var was = Unit.hit_from
+	Unit.hit_from = from
+	var dealt := take_damage(amount, source, kind)
+	Unit.hit_from = was
+	return dealt
 
 
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
@@ -977,6 +995,11 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
 	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
+	if is_champion and self is Champion:
+		self.recap.note(src, self, reported, kind, Unit.hit_from)
+	if not _taking_redirect:
+		# Named once: hits this one sets off (thorns, reflects) are their own.
+		Unit.hit_from = null
 	if reported > 0.0 and is_instance_valid(Game.synergies):
 		Game.synergies.on_damage_dealt(src, self, reported)
 	hp -= dmg

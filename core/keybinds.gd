@@ -61,6 +61,7 @@ const ACTIONS := [
 	["team_buff_4", "Ordnance 4", "Movement And Actions", "match"],
 	["toggle_range", "Show Attack Range", "Movement And Actions", "match"],
 	["toggle_last_hit_helper", "Last-Hit Helper", "Movement And Actions", "match"],
+	["death_recap", "Open The Death Recap", "Movement And Actions", "match"],
 	["center_camera", "Center Camera (Hold)", "Camera", "match"],
 	["toggle_camera_lock", "Camera Lock", "Camera", "match"],
 	["camera_ally_1", "Look At Ally 1 (Hold)", "Camera", "match"],
