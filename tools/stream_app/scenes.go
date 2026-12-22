@@ -30,6 +30,8 @@ const (
 	srcGame      = "The Relay"
 	srcCamera    = "Camera"
 	srcGameSound = "Game Sound"
+	srcMic       = "Microphone"
+	srcPC        = "Everything on PC"
 	srcChat      = "Chat"
 	srcAlerts    = "Alerts"
 	srcStage     = "Backdrop"
@@ -75,10 +77,16 @@ var layout = map[string][]place{
 // The browser pages behind chat and alerts are drawn at these sizes.
 var widgetSize = map[string][2]int{srcChat: {400, 300}, srcAlerts: {800, 600}}
 
+// everywhere is what every scene has under its layout. A new scene collection
+// comes without the mic and PC sound of OBS's own audio settings, so the app
+// brings its own.
+var everywhere = []place{full(srcStage), {srcMic, 0, 0, 0, 0, false}, {srcPC, 0, 0, 0, 0, false}}
+
 // kinds names the OBS source types. The tests swap in what a Linux OBS has.
 type kinds struct {
 	window, windowField                    string
 	sound, soundField, camera, cameraField string
+	mic, pc                                string // both pick a device_id
 	browser                                string
 	browserSettings                        func(url string, w, h int) obj
 	color                                  string
@@ -88,6 +96,7 @@ var kind = kinds{
 	window: "window_capture", windowField: "window",
 	sound: "wasapi_process_output_capture", soundField: "window",
 	camera: "dshow_input", cameraField: "video_device_id",
+	mic: "wasapi_input_capture", pc: "wasapi_output_capture",
 	browser: "browser_source",
 	browserSettings: func(url string, w, h int) obj {
 		return obj{"url": url, "width": w, "height": h, "css": "", "is_local_file": false, "shutdown": false,
@@ -182,7 +191,7 @@ func buildScenes(c *obsClient, set settings, base string, reset, fresh bool) err
 		}
 		// A solid layer at the bottom, so nothing behind can ever show black
 		// holes, and Screen Hidden covers even if its page fails to load.
-		for i, p := range append([]place{full(srcStage)}, layout[scene]...) {
+		for i, p := range slices.Concat(everywhere, layout[scene]) {
 			id, there := ids[p.source]
 			if !there {
 				var made obj
@@ -198,6 +207,10 @@ func buildScenes(c *obsClient, set settings, base string, reset, fresh bool) err
 					}
 					made, err = c.call("CreateInput", obj{"sceneName": scene, "inputName": p.source, "inputKind": k, "inputSettings": s})
 					inputs = append(inputs, p.source)
+					if err == nil && p.source == srcPC {
+						// Viewers hear the game, not every program on the PC.
+						_, err = c.call("SetInputMute", obj{"inputName": srcPC, "inputMuted": true})
+					}
 				}
 				if err != nil {
 					return err
@@ -257,6 +270,10 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 		return kind.window, windowSettings(source, set.windowFor(source)), true
 	case srcGameSound:
 		return kind.sound, obj{kind.soundField: set.windowFor(srcGame), "priority": 2}, slices.Contains(have, kind.sound)
+	case srcMic:
+		return kind.mic, obj{"device_id": set.MicDevice}, slices.Contains(have, kind.mic)
+	case srcPC:
+		return kind.pc, obj{"device_id": "default"}, slices.Contains(have, kind.pc)
 	case srcCamera:
 		return kind.camera, obj{kind.cameraField: set.Camera}, slices.Contains(have, kind.camera)
 	case srcChat, srcAlerts:
@@ -278,8 +295,8 @@ func windowSettings(source, window string) obj {
 
 // applySources brings the sources in line with the settings: which windows,
 // camera, chat and alerts, and this app's own address. Given what was applied
-// before, it only shows or hides what the change is about, so a source hidden
-// in OBS itself stays hidden.
+// before, it only touches what the change is about: setting a camera or window
+// again restarts it, and a source hidden in OBS itself has to stay hidden.
 func applySources(c *obsClient, set settings, before *settings, base string) error {
 	input := func(name string, s obj) error {
 		_, err := c.call("SetInputSettings", obj{"inputName": name, "inputSettings": s, "overlay": true})
@@ -288,29 +305,41 @@ func applySources(c *obsClient, set settings, before *settings, base string) err
 		}
 		return err
 	}
+	changed := func(f func(settings) string) bool { return before == nil || f(set) != f(*before) }
 	for scene, page := range pages {
+		if before != nil {
+			break // their address is the app's own
+		}
 		if err := input(overlayName(scene), kind.browserSettings(base+"/overlay/"+page+".html", 1920, 1080)); err != nil {
 			return err
 		}
 	}
 	for _, s := range []string{srcClaude, srcDemo, srcGame} {
-		if w := set.windowFor(s); w != "" {
+		if w := set.windowFor(s); w != "" && changed(func(v settings) string { return v.windowFor(s) }) {
 			if err := input(s, windowSettings(s, w)); err != nil {
 				return err
 			}
 		}
 	}
-	if game := set.windowFor(srcGame); game != "" {
+	if game := set.windowFor(srcGame); game != "" && changed(func(v settings) string { return v.windowFor(srcGame) }) {
 		if err := input(srcGameSound, obj{kind.soundField: game, "priority": 2}); err != nil {
 			return err
 		}
 	}
-	if set.Camera != "" {
+	if set.Camera != "" && changed(func(v settings) string { return v.Camera }) {
 		if err := input(srcCamera, obj{kind.cameraField: set.Camera}); err != nil {
 			return err
 		}
 	}
+	if changed(func(v settings) string { return v.MicDevice }) {
+		if err := input(srcMic, obj{"device_id": set.MicDevice}); err != nil {
+			return err
+		}
+	}
 	for _, s := range []string{srcChat, srcAlerts} {
+		if !changed(func(v settings) string { return v.widgetURL(s) }) {
+			continue
+		}
 		size := widgetSize[s]
 		if err := input(s, kind.browserSettings(set.widgetURL(s), size[0], size[1])); err != nil {
 			return err

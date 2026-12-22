@@ -26,6 +26,7 @@ func TestRealOBS(t *testing.T) {
 		kind.window, kind.windowField = "image_source", "file"
 	}
 	kind.sound, kind.soundField = "pulse_output_capture", "device_id"
+	kind.mic, kind.pc = "pulse_input_capture", "pulse_output_capture"
 	kind.camera, kind.cameraField = "image_source", "file" // the Linux camera plugin crashes with no camera
 	kind.browser = "image_source"
 	kind.browserSettings = func(url string, w, h int) obj {
@@ -72,6 +73,12 @@ func TestRealOBS(t *testing.T) {
 		}
 		return
 	}
+	wait("the scenes have their own mic, on, and the PC's sound, off", func() bool {
+		return e.mic == srcMic && e.pc == srcPC && e.micOn && !e.pcOn
+	})
+	must("mic off", e.toggleSound("mic"))
+	wait("mic off", func() bool { return !e.micOn })
+	must("mic on", e.toggleSound("mic"))
 	before := count()
 	must("reset", e.do(order{Action: "reset"}))
 	if after := count(); after != before {

@@ -85,8 +85,8 @@ func dialOBS(port int, password string) (*obsClient, error) {
 		ws.Close()
 		return nil, err
 	}
-	// General, Scenes, Outputs, Config, SceneItems (visibility) and Ui events.
-	identify := obj{"rpcVersion": 1, "eventSubscriptions": 1 | 2 | 4 | 64}
+	// General, Scenes, Outputs, Config, SceneItems (visibility) and sound levels.
+	identify := obj{"rpcVersion": 1, "eventSubscriptions": 1 | 2 | 4 | 64 | 1<<16}
 	if a := hello.Authentication; a != nil {
 		identify["authentication"] = obsAuth(password, a.Salt, a.Challenge)
 	}

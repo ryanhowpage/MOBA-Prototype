@@ -51,7 +51,7 @@ function face(id, s) {
 function draw(context) {
   const key = keys.get(context);
   if (!key) return;
-  const picture = svg(key.id, key.holding ? { status: "Keep Holding", back: COLOR.on } : face(key.id, state));
+  const picture = svg(key.id, key.holding ? { name: state && state.live ? "End Stream" : "", status: "Keep Holding", back: COLOR.on } : face(key.id, state));
   if (picture === key.shown) return;
   key.shown = picture;
   send({ event: "setImage", context, payload: { image: "data:image/svg+xml," + encodeURIComponent(picture), target: 0 } });

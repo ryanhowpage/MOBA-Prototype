@@ -48,31 +48,34 @@ type engine struct {
 	obsNote  string
 	version  string
 
-	live, recording      bool
-	liveTime, recordTime string
-	liveTrouble          bool
-	scene                string
-	since                time.Time // when the Starting Soon countdown began, zero while that scene is off
-	mic, pc              string    // OBS's names for the two global sound sources
-	micOn, gameOn, pcOn  bool
-	windows, cameras     []choice
-	game                 tracker
-	tips                 []byte
-	beforeHidden         string
-	beforeMatch          string
-	clipName             string
-	clips                []clip
-	clipsNote            string
-	buffer               bool
-	leftMatch            time.Time
-	cardsNote            string
-	cardsLive            bool
-	bufferMine           bool // this app started OBS's replay buffer, so it may stop it
-	hotkey               bool
+	live, recording        bool
+	liveTime, recordTime   string
+	liveTrouble            bool
+	scene                  string
+	since                  time.Time // when the Starting Soon countdown began, zero while that scene is off
+	mic, pc                string    // the sources behind the Mic and Everything on PC buttons
+	heard                  time.Time // when the mic last picked something up
+	micOn, gameOn, pcOn    bool
+	windows, cameras, mics []choice
+	game                   tracker
+	tips                   []byte
+	beforeHidden           string
+	beforeMatch            string
+	clipName               string
+	clips                  []clip
+	clipsNote              string
+	buffer                 bool
+	leftMatch              time.Time
+	cardsNote              string
+	cardsLive              bool
+	bufferMine             bool // this app started OBS's replay buffer, so it may stop it
+	hotkey                 bool
+	wake                   chan struct{} // makes run look at OBS now
+	camerasAt              time.Time
 }
 
 func newEngine(file, base string) *engine {
-	return &engine{file: file, base: base, set: loadSettings(file), obsState: obsClosed}
+	return &engine{file: file, base: base, set: loadSettings(file), obsState: obsClosed, wake: make(chan struct{}, 1)}
 }
 
 func (e *engine) settings() settings {
@@ -118,8 +121,8 @@ func (e *engine) apply() error {
 	return nil
 }
 
-func sources(s settings) [8]string {
-	return [8]string{s.Claude, s.Demo, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn)}
+func sources(s settings) [9]string {
+	return [9]string{s.Claude, s.Demo, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn), s.MicDevice}
 }
 
 // run keeps the app connected to OBS and its picture of OBS up to date.
@@ -145,6 +148,8 @@ func (e *engine) run() {
 			case <-c.closed:
 			case <-time.After(time.Second):
 				continue
+			case <-e.wake:
+				continue
 			}
 			break
 		}
@@ -154,7 +159,7 @@ func (e *engine) run() {
 		e.since = time.Time{}
 		e.mu.Unlock()
 		e.work.Lock()
-		e.applied = nil
+		e.applied, e.camerasAt = nil, time.Time{}
 		e.work.Unlock()
 	}
 }
@@ -235,7 +240,6 @@ func (e *engine) build(c *obsClient, reset bool) error {
 		return err
 	}
 	set := e.settings()
-	first := set.Layout == 0
 	if err = buildScenes(c, set, e.base, reset || set.Layout != layoutVersion, made); err != nil {
 		return err
 	}
@@ -245,11 +249,18 @@ func (e *engine) build(c *obsClient, reset bool) error {
 		return err
 	}
 	pc, mic := str(special, "desktop1"), str(special, "mic1")
-	if first && pc != "" && e.hasInput(c, srcGameSound) {
-		// Viewers hear the game, not every program on the PC.
-		if _, err = c.call("SetInputMute", obj{"inputName": pc, "inputMuted": true}); err != nil {
-			return err
+	// The app's own sound sources take the place of OBS's: both at once would
+	// echo, and send every program on the PC.
+	for own, theirs := range map[string]*string{srcMic: &mic, srcPC: &pc} {
+		if !e.hasInput(c, own) {
+			continue
 		}
+		if *theirs != "" {
+			if _, err = c.call("SetInputMute", obj{"inputName": *theirs, "inputMuted": true}); err != nil {
+				return err
+			}
+		}
+		*theirs = own
 	}
 	e.mu.Lock()
 	e.set.Layout = layoutVersion
@@ -339,9 +350,23 @@ func (e *engine) findWindows(c *obsClient) error {
 	if err != nil {
 		return err
 	}
-	cams, _ := choices(c, srcCamera, kind.cameraField)
+	// Asking Windows for cameras and mics is slow, and they rarely change.
+	e.work.Lock()
+	look := time.Since(e.camerasAt) > 20*time.Second
+	if look {
+		e.camerasAt = time.Now()
+	}
+	e.work.Unlock()
+	var cams, mics []choice
+	if look {
+		cams, _ = choices(c, srcCamera, kind.cameraField)
+		mics, _ = choices(c, srcMic, "device_id")
+	}
 	e.mu.Lock()
-	e.windows, e.cameras = wins, cams
+	e.windows = wins
+	if look {
+		e.cameras, e.mics = cams, mics
+	}
 	set := e.set
 	e.mu.Unlock()
 	open := func(v string) bool {
@@ -628,8 +653,35 @@ func (e *engine) watchEvents(c *obsClient) {
 		case <-c.closed:
 			return
 		case ev := <-c.events:
-			if ev.Type == "ReplayBufferSaved" {
+			switch ev.Type {
+			case "ReplayBufferSaved":
 				e.keepClip(str(ev.Data, "savedReplayPath"), time.Now())
+			case "InputVolumeMeters":
+				e.listen(ev.Data)
+			}
+		}
+	}
+}
+
+// listen notes when the mic picks something up. OBS sends the levels of every
+// sound source 20 times a second.
+func (e *engine) listen(levels obj) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	rows, _ := levels["inputs"].([]any)
+	for _, r := range rows {
+		o, _ := r.(map[string]any)
+		if e.mic == "" || str(o, "inputName") != e.mic {
+			continue
+		}
+		channels, _ := o["inputLevelsMul"].([]any)
+		for _, ch := range channels {
+			v, _ := ch.([]any) // average, peak, peak before the volume slider
+			if len(v) < 2 {
+				continue
+			}
+			if peak, _ := v[1].(float64); peak > .006 { // -44 dB: speech, not room noise
+				e.heard = time.Now()
 			}
 		}
 	}
@@ -726,7 +778,7 @@ func (e *engine) preview() ([]byte, error) {
 	if c == nil || scene == "" {
 		return nil, errNotReady
 	}
-	got, err := c.call("GetSourceScreenshot", obj{"sourceName": scene, "imageFormat": "jpg", "imageWidth": 800, "imageCompressionQuality": 70})
+	got, err := c.call("GetSourceScreenshot", obj{"sourceName": scene, "imageFormat": "jpg", "imageWidth": 960, "imageCompressionQuality": 75})
 	if err != nil {
 		return nil, err
 	}

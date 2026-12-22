@@ -38,7 +38,7 @@ func (e *engine) state() obj {
 		"live": e.live, "live_time": e.liveTime, "live_trouble": e.liveTrouble,
 		"recording": e.recording, "record_time": e.recordTime,
 		"scene": e.scene, "scenes": sceneOrder, "hidden": e.scene == sceneHidden, "hotkey": e.hotkey,
-		"mic": e.micOn, "has_mic": e.mic != "", "game_sound": e.gameOn, "pc_sound": e.pcOn,
+		"mic": e.micOn, "has_mic": e.mic != "", "mic_heard": time.Since(e.heard) < 2*time.Second, "mics": e.mics, "game_sound": e.gameOn, "pc_sound": e.pcOn,
 		"windows": e.windows, "cameras": e.cameras,
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
 		"settings": shown, "chat_link": s.ChatURL != "", "alerts_link": s.AlertsURL != "",
@@ -183,6 +183,10 @@ func (e *engine) handler(host string) http.Handler {
 		err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 1<<16)).Decode(&o)
 		if err == nil {
 			err = e.do(o)
+		}
+		select {
+		case e.wake <- struct{}{}: // the next look at OBS comes right away
+		default:
 		}
 		done(rw, err)
 	})

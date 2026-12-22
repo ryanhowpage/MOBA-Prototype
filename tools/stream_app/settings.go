@@ -34,6 +34,8 @@ type settings struct {
 
 	Camera   string `json:"camera"`
 	CameraOn bool   `json:"camera_on"`
+	// OBS's name for the mic, "default" for the one Windows uses.
+	MicDevice string `json:"mic_device"`
 
 	// The channel name is enough for chat. The two links can hold a private
 	// widget token, so the page only ever hears whether they are set.
@@ -58,7 +60,7 @@ func defaults() settings {
 		Streamer: "Ryan", Task: "What I'm building today", DemoLabel: "Demo", Steps: []step{},
 		StartTitle: "Starting soon", StartText: "Building and playing The Relay", StartMinutes: 5,
 		BreakText: "Taking a short break", EndText: "Play The Relay at relaymoba.com",
-		FollowMatch: true, AutoClips: true, Cards: true,
+		FollowMatch: true, AutoClips: true, Cards: true, MicDevice: "default",
 	}
 }
 
@@ -116,6 +118,9 @@ func loadSettings(file string) settings {
 	}
 	if s.Steps == nil {
 		s.Steps = []step{}
+	}
+	if s.MicDevice == "" {
+		s.MicDevice = "default"
 	}
 	return s
 }
