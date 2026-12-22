@@ -256,10 +256,10 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 			src.refund_cooldown_on_hit(a)
 		return
 	if a.burn_share > 0.0 and base > 0.0 and target.has_method("apply_burn"):
-		target.apply_burn(base * a.burn_share, a.burn_duration, src, damage_type_of(a))
+		target.apply_burn(base * a.burn_share, a.burn_duration, src, damage_type_of(a), a)
 	elif a.burn_flat > 0.0 and target.has_method("apply_burn"):
 		# A flat burn (Cinder's Ember Slash).
-		target.apply_burn(a.burn_flat, a.burn_duration, src, damage_type_of(a))
+		target.apply_burn(a.burn_flat, a.burn_duration, src, damage_type_of(a), a)
 	if a.heal_cut_pct > 0.0 and champ_hit and target.has_method("apply_wounds"):
 		target.apply_wounds(a.heal_cut_pct, a.heal_cut_duration)
 	if a.refund_on_hit > 0.0 and champ_hit and src != null and src.has_method("refund_cooldown_on_hit"):

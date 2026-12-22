@@ -135,7 +135,7 @@ func surface(c) -> void:
 	fx(c, "surface", null, {"dur": ride_left})
 	for u in nearby(c, c.global_position, r.surface_radius):
 		var parried: bool = u.can_parry_hit(c)
-		u.take_damage(r.surface_damage + (c.level - 1) * r.surface_per_level + c.ability_power * r.surface_ratio, c, Unit.DMG_ENERGY)
+		u.take_damage_as(c.data.passive, r.surface_damage + (c.level - 1) * r.surface_per_level + c.ability_power * r.surface_ratio, c, Unit.DMG_ENERGY)
 		if not parried:
 			u.apply_slow(r.surface_slow, r.surface_slow_time)
 
@@ -178,7 +178,7 @@ func mark(c, u, n: int) -> void:
 func _resolve_parry(c, target, a: AbilityData, damage: float) -> bool:
 	if not target.can_parry_hit(c):
 		return false
-	target.take_damage(damage, c, AbilityRunner.damage_type_of(a))
+	target.take_damage_as(a, damage, c, AbilityRunner.damage_type_of(a))
 	return true
 
 func cash_hit(c, u, a: AbilityData) -> int:
