@@ -76,24 +76,27 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	var f := PilotFx.aimed(root, way)
 	match rec.ground:
 		"rail_spike":
-			_rails(f, 2.8, 0.26, 1.0, 0.4)
-			_muzzle(f, Vector3(0, 1.0, 1.1), 1.0)
-			PilotFx.sparks(f, Color(RAIL[1]), Vector3(0, 1.0, 1.1), Vector3(0, 0.25, 1), 16, 8.0)
+			GunShots.at_muzzle(u, root, way, Vector3(0, 1.0, 1.1), 0.05, func(m: Node3D) -> void:
+				_rails(m, 2.8, 0.13, 0.0, 0.4, 0.12)
+				_muzzle(m, 0.7)
+				PilotFx.sparks(m, Color(RAIL[1]), Vector3.ZERO, Vector3(0, 0.25, 1), 16, 8.0, 0.08))
 		"long_haul":
-			_rails(f, 4.6, 0.4, 1.05, 0.7, 0.32)
-			_muzzle(f, Vector3(0, 1.05, 1.2), 1.7)
+			GunShots.at_muzzle(u, root, way, Vector3(0, 1.05, 1.2), 0.09, func(m: Node3D) -> void:
+				_rails(m, 4.6, 0.2, 0.0, 0.6, 0.18)
+				_muzzle(m, 1.1)
+				PilotFx.sparks(m, Color(CAP[1]), Vector3.ZERO, Vector3(0, 0.4, 1), 22, 9.0, 0.1))
 			# The kick: hot capacitor gas blown out behind.
 			FlameFx.light(f, CAP, [[Vector3(0, 0.9, -0.5), 0.9, 1.9, 0.0, Vector3(0, 0.25, -1).normalized()],
 				[Vector3(0.3, 0.7, -0.5), 0.6, 1.3, 0.04, Vector3(0.35, 0.35, -1).normalized()], [Vector3(-0.3, 0.7, -0.5), 0.6, 1.4, 0.03, Vector3(-0.35, 0.35, -1).normalized()]], 0.5)
-			PilotFx.sparks(f, Color(CAP[1]), Vector3(0, 1.0, 1.2), Vector3(0, 0.4, 1), 22, 9.0, 0.18)
 			_lock(AbilityFx.lock_target(u, Vector3(ev.get("px", root.global_position.x), 0.0, ev.get("pz", root.global_position.z)), float(ev.get("rng", 26.0))))
 
 
 ## Plasma torn off the muzzle: a tongue ahead and one off each side.
-func _muzzle(f: Node3D, at: Vector3, k: float) -> void:
+func _muzzle(f: Node3D, k: float) -> void:
+	var at := Vector3.ZERO
 	FlameFx.light(f, RAIL, [[at, 0.8 * k, 1.5 * k, 0.0, Vector3(0, 0.02, 1).normalized()],
 		[at, 0.45 * k, 0.85 * k, 0.0, Vector3(1, 0.25, 0.7).normalized()], [at, 0.45 * k, 0.85 * k, 0.0, Vector3(-1, 0.25, 0.7).normalized()],
-		[at, 0.4 * k, 0.8 * k, 0.02, Vector3(0, 1, 0.6).normalized()]], 0.3)
+		[at, 0.4 * k, 0.8 * k, 0.02, Vector3(0, 1, 0.6).normalized()]], 0.3).mat.set_shader_parameter("lean", 0.0)
 
 
 ## The targeting computer: brackets snap shut on whoever the slug will follow.
@@ -188,7 +191,6 @@ func struck(ev: Dictionary, u, _target, root: Node3D, _rec: Dictionary) -> bool:
 	var way: Vector3 = root.global_position - u.global_position
 	var m := AbilityFx.spawn_root(Vector3(u.global_position.x, 0, u.global_position.z), 0.6)
 	if m != null:
-		var f := PilotFx.aimed(m, way)
-		_muzzle(f, Vector3(0.2, 1.05, 0.9), 0.6)
+		GunShots.at_muzzle(u, m, way, Vector3(0.2, 1.05, 0.9), 0.0, func(f: Node3D) -> void: _muzzle(f, 0.45))
 	PilotFx.sparks(root, Color(RAIL[1]), Vector3(0, 1.0, 0), way, 8, 5.0, 0.13)
 	return true

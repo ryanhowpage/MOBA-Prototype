@@ -34,7 +34,7 @@ const ROWS := {
 				Vector3(0, 0, 1.524), Vector3(0, 0, 1.666), Vector3(0, 0, 1.845)],
 			"color": Color("FF4FB0"), "shot": "slug", "radius": 0.05, "exit": 0.07}],
 		"dim": {"_charge_mat": 0.22},
-		"casts": {"Q": [1.7, 0.05], "R": [2.3, 0.11]},
+		"casts": {"Q": [1.7, 0.05], "R": [2.3, 0.05]},
 	},
 	# A beaded glass barrel in a brass cage: the light fills the glass.
 	"photon": {
@@ -248,6 +248,27 @@ static func _in_sight(u: Variant) -> bool:
 	return u.get("alive") != false and m != null and not m.dying and AbilityFx.viewer_sees(u)
 
 
+## Draws the part of a cast's own effects (FxKit.acted) that belongs at the gun:
+## `wait` seconds after the cast, when the pose has the barrel up, `draw` gets a
+## node under `root` at the muzzle of `u`'s gun, its +Z along `way`. Without a
+## gun that the viewer can see, or once `u` has left `root`, the node is at
+## `spot` in that frame instead.
+static func at_muzzle(u: Variant, root: Node3D, way: Vector3, spot: Vector3, wait: float, draw: Callable) -> void:
+	var f := PilotFx.aimed(root, way)
+	f.position = f.basis * spot
+	var place := func() -> void:
+		var at: Variant = muzzle(u) if is_instance_valid(u) and Game.flat_dist(root.global_position, u.global_position) < 1.0 else null
+		if at != null:
+			f.global_position = at
+		draw.call(f)
+	if wait <= 0.0:
+		place.call()
+		return
+	var tw := f.create_tween()
+	tw.tween_interval(wait)
+	tw.tween_callback(place)
+
+
 ## Half the width of what `u`'s gun fires (meters): its barrel's.
 static func bore(u: Variant) -> float:
 	var guns := _guns_of(u)
@@ -312,15 +333,36 @@ static func _thickness(n: Node, xf: Transform3D) -> float:
 	return out
 
 
+## The box of the big solid shot a Voyager's own effects (FxKit) built under
+## `look`; empty for the plain shapes, which fit() handles.
+static func _solid(look: Node3D) -> AABB:
+	var out := AABB()
+	for n in look.get_children():
+		if n is RiseFx.Pieces:
+			var box: AABB = n.transform * n.custom_aabb.grow(-0.3)  # RiseFx.up's own margin
+			out = out.merge(box) if out.has_volume() else box
+	return out
+
+
 ## Fits the drawn shot `look` (a child of `shot`) to its barrel and has it
 ## come out of the muzzle: hidden while it is still in the gun, then in a
-## straight line from the muzzle, level with the barrel. Only the drawing:
+## straight line from the muzzle, level with the barrel. A big shot out of a
+## Voyager's own effects leaves as thin as the barrel and grows to its size
+## once there is room behind it. Only the drawing:
 ## the shot itself flies and lands as always.
 static func from_muzzle(shot: Node3D, look: Node3D, shooter: Variant) -> void:
 	if look == null or not has_gun(shooter):
 		return
-	fit(look, shooter)
 	var h := FromMuzzle.new()
+	var solid := _solid(look)
+	if solid.size.z > 0.0:
+		h.tail = maxf(-solid.position.z, 0.01)
+		for n in look.get_children():
+			if n is MeshInstance3D and n.mesh is QuadMesh and n.material_override is StandardMaterial3D:
+				n.material_override.billboard_keep_scale = true  # its halo grows with it
+		h.slim = minf(bore(shooter) / maxf(maxf(solid.size.x, solid.size.y) * 0.5, 0.01), 1.0)
+	else:
+		fit(look, shooter)
 	h.look = look
 	h.shooter = shooter
 	look.visible = false
@@ -337,6 +379,10 @@ class FromMuzzle extends Node:
 	## this many meters.
 	const SETTLE := 6.0
 	const MOST_OFF := 0.9
+	## For a shot that grows: how far it reaches back at full size (meters; 0
+	## for one that keeps its size) and its scale as it leaves the barrel.
+	var tail := 0.0
+	var slim := 1.0
 	var look: Node3D
 	var shooter: Variant
 	var _age := 0.0
@@ -367,6 +413,8 @@ class FromMuzzle extends Node:
 					_off -= way.normalized() * _off.dot(way.normalized())
 				_off = _off.limit_length(MOST_OFF)
 		var gone := Game.flat_dist(_from, shot.global_position)
+		if tail > 0.0:
+			look.scale = Vector3.ONE * clampf((gone + CLEAR) / tail, slim, 1.0)
 		var target: Variant = shot.get("target")
 		var whole := SETTLE
 		var at_someone := is_instance_valid(target) and target is Node3D

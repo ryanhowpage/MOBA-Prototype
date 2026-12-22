@@ -54,7 +54,8 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	var sc := AbilityFx._scale(u)
 	var aim := AbilityFx.aim_dir(ev, u)
 	if rec.ground == "crystal_shot":
-		FlameFx.light(root, SEAM, [[Vector3(0, 1.0 * sc, 0) + aim * 1.1, 0.75, 1.1, 0.0, aim]], 0.25)
+		GunShots.at_muzzle(u, root, aim, Vector3(0, 1.0 * sc, 1.1), 0.06, func(f: Node3D) -> void:
+			FlameFx.light(f, SEAM, [[Vector3.ZERO, 0.45, 0.9, 0.0, Vector3.BACK]], 0.16).mat.set_shader_parameter("lean", 0.0))
 		return
 	# Kickback: he lets the drill go off behind him and rides the kick.
 	aim = -aim
