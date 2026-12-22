@@ -126,7 +126,9 @@ func _film(id: String) -> void:
 			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, key])
-			life = a.delay + (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield"] else 1.1)
+			life = a.delay + (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield", "flare_aura", "orbit_lock"] else 1.1)
+			if a.kind == "drop":
+				life += a.flight_time
 		var row: Array = []
 		var at := 2
 		await _frames(2)

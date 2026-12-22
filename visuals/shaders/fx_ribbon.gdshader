@@ -59,22 +59,28 @@ void fragment() {
 	float body;
 	if (strand > 0.5) {
 		float v = UV.y * 2.0 - 1.0;
-		v += (noise(vec2(u * curls * 0.8 - t * flow, 3.7)) - 0.5) * 0.55;
-		body = 0.72 * (1.0 - abs(v)) - 0.4 * smoothstep(0.75, 1.0, abs(UV.y * 2.0 - 1.0));
+		// The strand wanders inside its strip, and loose wisps peel off it.
+		v += (noise(vec2(u * curls * 0.7 - t * flow, 3.7)) - 0.5) * 0.7;
+		float wisp = noise(vec2(u * curls * 1.6 - t * flow * 1.4, v * 4.0 + 9.0));
+		body = 0.60 * exp(-v * v * 9.0) + 0.24 * wisp * (1.0 - abs(v));
+		body -= 0.5 * smoothstep(0.7, 1.0, abs(UV.y * 2.0 - 1.0));
 	} else {
-		// Rises toward the cutting edge, then stops within a hair.
-		body = 0.80 * pow(UV.y, 1.6) * (1.0 - smoothstep(0.90, 1.0, UV.y));
+		// Rises toward the cutting edge, then stops within a hair. The tail
+		// tears into streaks that follow the swing.
+		float streak = noise(vec2(u * 3.0 - t * 0.6, UV.y * 13.0));
+		body = 0.72 * pow(UV.y, 1.5 + streak) * (1.0 - smoothstep(0.90, 1.0, UV.y));
 	}
 	// The head is the hottest part, and both ends are drawn to a point.
-	body += 0.20 * exp(-since * 14.0);
-	body *= smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.92, u) * power;
-	float heat = body - (n - 0.32) * 0.55 - gone * (0.25 + 0.65 * n);
+	body *= 1.0 + 0.5 * exp(-since * 12.0);
+	body *= smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.84, u) * power;
+	body *= smoothstep(0.0, 0.14, age / max(sweep, 0.01) - u);
+	float heat = body - (n - 0.34) * 0.62 * (0.5 + gone) - gone * (0.22 + 0.6 * n) - 0.05;
 	if (heat <= 0.0) {
 		discard;
 	}
 	vec3 col = mix(deep.rgb * 0.9, mid.rgb * 1.35, smoothstep(0.02, 0.22, heat));
-	col = mix(col, hot.rgb * 2.2, smoothstep(0.20, 0.50, heat) * (1.0 - 0.6 * gone));
+	col = mix(col, hot.rgb * 2.2, smoothstep(0.26, 0.56, heat) * (1.0 - 0.7 * gone));
 	float thick = smoothstep(0.0, 0.16, heat) * (1.0 - 0.5 * gone);
 	ALBEDO = col * thick;
-	ALPHA = thick * mix(0.4, 0.85, smoothstep(0.05, 0.35, heat));
+	ALPHA = thick * mix(0.2, 0.85, smoothstep(0.05, 0.35, heat));
 }

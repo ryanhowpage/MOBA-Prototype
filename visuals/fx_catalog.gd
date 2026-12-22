@@ -45,11 +45,11 @@ const CALLDOWNS := {
 
 const RECIPES := {
 	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
-	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "grid", "burst", "knife"],
-	"perihelion:W": ["FFB31A", "FFE44A", "molten", "rings", "nova", ""],
-	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "", "spiral", ""],
-	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "spokes", "crown", ""],
-	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "", "ring", ""],
+	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "flyby", "kit", ""],
+	"perihelion:W": ["FFB31A", "FFE44A", "molten", "corona", "kit", ""],
+	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "aphelion", "kit", ""],
+	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "orbit", "kit", ""],
+	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "sungraze", "kit", ""],
 	# Equinox (roadmap): even blue, one blade lit and one dark.
 	"equinox:Q": ["735AFF", "F4F1E0", "dusk", "", "burst", ""],
 	"equinox:W": ["E8F0FF", "372A55", "dusk", "", "ring", ""],
@@ -512,11 +512,11 @@ const RECIPES := {
 	"gyre:R": ["E8A12A", "FFDD6B", "storm", "spiral", "pillar", ""],
 	"passive:gyre": ["FFE280", "FFFFFF", "storm", "", "ring", ""],
 	# Cinder: re-entry red-orange with white-hot accents ("cinders").
-	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "", "burst", ""],
-	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "cracks", "pillar", ""],
-	"cinder:E": ["FFC950", "FFF0C0", "cinders", "chevrons", "wings", ""],
-	"cinder:R": ["FFA310", "FFDC60", "cinders", "spokes", "nova", ""],
-	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "", "spiral", ""],
+	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "slash", "kit", ""],
+	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "flashover", "kit", ""],
+	"cinder:E": ["FFC950", "FFF0C0", "cinders", "reentry_bow", "kit", ""],
+	"cinder:R": ["FFA310", "FFDC60", "cinders", "burnout", "kit", ""],
+	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "afterburn", "kit", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
 	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "hex", "crown", ""],
