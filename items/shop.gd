@@ -291,6 +291,8 @@ static func buy(champ, item: ItemData) -> bool:
 		inv.pool_paid[i] = 0
 	var at := inv.add(item)
 	if at >= 0:
+		if item.is_consumable() and remember_consumable(inv, item.id):
+			inv._undo.back()["first_consumable"] = item.id
 		inv.pool_paid[at] = (int(inv.pool_paid[at]) if item.is_consumable() else 0) + pool_share
 	if from_pool > 0:
 		Game.pool.gold[champ.team] -= from_pool
@@ -394,6 +396,10 @@ static func can_undo(champ) -> bool:
 static func undo(champ) -> bool:
 	if not can_undo(champ):
 		return false
+	var inv: Inventory = champ.inventory
+	var first: String = inv._undo.back().get("first_consumable", "")
+	if first != "":
+		inv.get_meta("bought_consumables").erase(first)
 	return champ.inventory.undo_last()
 
 
@@ -701,15 +707,34 @@ static func _includes_component(item: ItemData, id: String) -> bool:
 	return false
 
 
+## The inventory belongs to one Voyager for one match. Only the first buy
+## needs an undo entry. Manual refills do not change the build's progress.
+static func remember_consumable(inv: Inventory, id: String) -> bool:
+	if not inv.has_meta("bought_consumables"):
+		inv.set_meta("bought_consumables", {})
+	var bought: Dictionary = inv.get_meta("bought_consumables")
+	if bought.has(id):
+		return false
+	bought[id] = true
+	return true
+
+
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
 ## Custom builds can also suggest consumables and stop at inventory capacity.
-static func next_in_build(champ, ids: Array, custom := false) -> ItemData:
+## A consumable is suggested once per match, except in the last `refills` ids
+## (the build's Consumables group), which come back whenever none is held.
+static func next_in_build(champ, ids: Array, custom := false, refills := 0) -> ItemData:
 	var inv: Inventory = champ.inventory
-	for id in ids:
-		var item := get_item(id)
-		if item == null or (item.is_consumable() and not custom) or inv.has_item(item.id):
+	for i in ids.size():
+		var item := get_item(ids[i])
+		if item == null or inv.has_item(item.id):
 			continue
+		if item.is_consumable():
+			if not custom:
+				continue
+			if i < ids.size() - refills and inv.get_meta("bought_consumables", {}).has(item.id):
+				continue
 		if inv.slots.any(func(held): return held != null and _includes_component(held, item.id)):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():

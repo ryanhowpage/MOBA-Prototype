@@ -127,6 +127,8 @@ const MIN_HEIGHT := 360.0
 signal resize_dragged(columns: int, height: float, finished: bool)
 
 var champ = null
+var _remote_consumables := {}
+var _remote_undo := ""
 var _last_shop_state: Array = []
 var selected: ItemData = null
 ## Inventory slot the selection was opened from (0-5 or Inventory.WARD_SLOT),
@@ -1246,7 +1248,11 @@ func _on_sell_pressed() -> void:
 
 
 func _on_undo_pressed() -> void:
-	if champ.order_undo() and quick_buy != null:
+	if not champ.order_undo():
+		return
+	if champ is NetChampion:
+		_remote_undo = champ.inventory.undo_label()
+	if quick_buy != null:
 		quick_buy.pause_visit()
 
 
@@ -1276,6 +1282,16 @@ func buy_next() -> bool:
 
 
 func _on_inventory_changed(_c) -> void:
+	if champ is NetChampion:
+		# The server owns the undo stack. Held stacks already count in
+		# next_in_build, so remember them only when the last charge leaves.
+		var held: Dictionary = champ.inventory.consumable_counts()
+		for id in _remote_consumables:
+			if not held.has(id) and _remote_undo != "Buy %s" % Shop.get_item(id).display_name:
+				Shop.remember_consumable(champ.inventory, id)
+		if held != _remote_consumables or _remote_undo != champ.inventory.undo_label():
+			_remote_undo = ""
+		_remote_consumables = held
 	# Slots may have moved (a buy consumes components, undo restores them).
 	if selected_slot < 0 or champ.inventory.get_slot(selected_slot) != selected:
 		selected_slot = _owned_slot(selected)
@@ -1533,5 +1549,5 @@ func suggested_next() -> ItemData:
 	if not _rec_paths.is_empty():
 		var path: Dictionary = _rec_paths[_rec_index]
 		var custom: bool = path.get("custom", false)
-		return Shop.next_in_build(champ, ChampionBuilds.path_items(path, custom), custom)
+		return Shop.next_in_build(champ, ChampionBuilds.path_items(path, custom), custom, path.get("consumables", []).size())
 	return Shop.next_build_target(champ)
