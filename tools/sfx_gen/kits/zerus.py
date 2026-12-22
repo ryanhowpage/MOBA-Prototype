@@ -30,7 +30,7 @@ def breakup(r, d=0.7):
     return mix(strike(r, "glass", 900, 0.4, 1.0, 0.4), smack(r, 0.05, 900, 9000, 0.008), shards(r, d, [(0, 150), (d, 6)], 2200, None, 0.7, "glass"), thump(0.25, 170, 60, 0.07))
 
 
-@sound("attacks/zerus", "attack", 3)
+@sound("champions/zerus_attack", "attack", 3)
 def attack(r):
     return room(r, mix(dust(r, 0.26, 1100, [(0, 1), (0.08, 0.6), (0.26, 0)]) * 1.1, thump(0.14, 190, 90, 0.04) * 0.8, tone(glide(0.2, 420, 210)) * decay(0.2, 0.06, 0.003) * 0.4), "tight")
 
