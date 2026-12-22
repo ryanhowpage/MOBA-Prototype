@@ -1086,6 +1086,7 @@ func _setup_input() -> void:
 	_add_key("toggle_range", KEY_C)
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
+	_add_key("death_recap", KEY_N)
 	_add_key("toggle_shop", KEY_P)
 	# Item slots 1-6 (drink a consumable or fire an item's active). Each slot
 	# is its own action so a keybind menu can remap them later.

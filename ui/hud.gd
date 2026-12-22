@@ -36,6 +36,8 @@ var _bond_timer := Timer.new()
 var _quest_item: ItemData = null
 var _scores: Scoreboard
 var _respawn: Label
+## What killed you, while dead (ui/death_recap_panel.gd).
+var _death_recap := DeathRecapPanel.new()
 ## Pair synergies of the player's champion: lit while active.
 var _bonds: BondBar
 var _combo_flashes := {}
@@ -251,6 +253,7 @@ func _ready() -> void:
 	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
 	_respawn.visible = false
 	_respawn.visibility_changed.connect(_place_feed)
+	add_child(_death_recap)
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
 	_items.slot_sell_pressed.connect(_on_slot_sell_pressed)
@@ -498,6 +501,7 @@ func controls_sections() -> Array:
 			[_ks(["spell_1", "spell_2"]), "Utility Spells"],
 			[_ks(["talent_1", "talent_2", "talent_3", "talent_4"]), "Talent Or Stat Point"],
 			[_k("toggle_range"), "Attack Range"], [_k("toggle_last_hit_helper"), "Last-Hit Helper"],
+			[_k("death_recap"), "Death Recap (While Dead)"],
 		]],
 		["Items And Base", [
 			[_k("recall"), "Recall"], [_k("base_teleport"), "Base Teleport"],
@@ -936,6 +940,61 @@ func _place_respawn_stack(screen: Vector2) -> void:
 		_anchor(_bond_banner, 0, 0, 0, 0, bx, box_y - 28.0, bx + text_w, box_y - 2.0)
 
 
+## The death_recap key: opens or closes the full recap while dead.
+func toggle_death_recap() -> void:
+	if is_instance_valid(champ) and not champ.alive and not champ.last_recap.is_empty():
+		_death_recap.open = not _death_recap.open
+
+
+## Shows the recap over the ability bar while dead. The strip hides where it
+## would cover something else; the full recap, opened on purpose, only makes
+## way for the shop and the scoreboard.
+func _update_death_recap(dead: bool) -> void:
+	var p := _death_recap
+	if not dead:
+		p.open = false
+	if not dead or champ.last_recap.is_empty() or _overlay_open or (Game.is_eliminated(champ.team) and not p.open):
+		p.visible = false
+		return
+	p.show_recap(champ.last_recap)
+	var screen := get_viewport().get_visible_rect().size
+	var bottom := _panel.get_global_rect().position.y - 8.0
+	for c: Control in [_bonds, _relic_picker]:
+		if c != null and c.visible and (c != _bonds or c.get_child_count() > 0):
+			bottom = minf(bottom, c.get_global_rect().position.y - 4.0)
+	var top := _respawn.get_global_rect().end.y + 6.0
+	var h := p.height_for(bottom - top)
+	var k := 1.0
+	# Free width at this height, between the pickers and Buy Next on the left
+	# and the ally portraits and minimap.
+	var span := _announcement_span(8.0, screen.x - 8.0, bottom - h, bottom)
+	for c: Control in [_talents, _stat_points, _quick_buy]:
+		if c.is_visible_in_tree() and c.get_global_rect().end.y > bottom - h and c.get_global_rect().position.y < bottom:
+			span.x = maxf(span.x, c.get_global_rect().end.x + 8.0)
+	if p.open:
+		if span.y - span.x < DeathRecapPanel.WIDTH * 0.75:
+			span = Vector2(8.0, screen.x - 8.0)
+		k = clampf(minf((bottom - top) / h, (span.y - span.x) / DeathRecapPanel.WIDTH), 0.6, 1.0)
+	else:
+		k = minf(1.0, (span.y - span.x) / DeathRecapPanel.WIDTH)
+		if k < 0.75:
+			p.visible = false
+			return
+	var w := DeathRecapPanel.WIDTH * k
+	var at := Vector2(clampf(_panel.get_global_rect().get_center().x - w * 0.5, span.x, maxf(span.x, span.y - w)), bottom - h * k).round()
+	p.place(at, h, k)
+	var rect := Rect2(at, Vector2(w, h * k))
+	var fits := true
+	if not p.open:
+		fits = at.y >= top
+		for c: Control in [_feed, _help_scroll, _objectives, _buffs, _bond_banner]:
+			if c != null and c.visible and c.get_global_rect().intersects(rect):
+				fits = false
+	if _shop.visible and _shop.get_global_rect().intersects(rect):
+		fits = false
+	p.visible = fits
+
+
 func _announcement_limit(screen: Vector2) -> float:
 	var limit := screen.y + _objective_status.offset_top - 8.0
 	if _relic_picker != null and _relic_picker.visible:
@@ -1137,6 +1196,7 @@ func _process(_delta: float) -> void:
 		if _respawn.visible and previous != _respawn.text:
 			_place_feed()
 	_respawn.visible = dead
+	_update_death_recap(dead)
 	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
 	if is_instance_valid(champ.carried_cell):
 		var cell = champ.carried_cell

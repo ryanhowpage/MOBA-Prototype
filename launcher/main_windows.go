@@ -64,6 +64,8 @@ func main() {
 	w.Bind("launcherPress", func() { go app.Press() })
 	w.Bind("launcherVerify", func() { go app.Verify() })
 	w.Bind("launcherCode", func(code string) { go app.EnterCode(code) })
+	w.Bind("launcherCrashSend", func(id, note string, never bool) { go app.SendCrash(id, note, never) })
+	w.Bind("launcherCrashSkip", func(id string, never bool) { go app.SkipCrash(id, never) })
 	w.Bind("launcherOpenFolder", func() { openPath(app.InstallDir()) })
 	w.Bind("launcherLink", func(name string) {
 		if url := links[name]; url != "" {
