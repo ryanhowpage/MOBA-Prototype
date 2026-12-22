@@ -28,6 +28,11 @@ var _sun: MeshInstance3D
 var _sun_mat: StandardMaterial3D
 var _arcs: Node3D
 var _arc_spin := 0.0
+# Loose pieces of the sculpted body, free for animations to swing: the hood's
+# long tip, the ring of sun filters (front of the left hip) and the logbook (right hip).
+var _hood_tip: Node3D
+var _filters: Node3D
+var _logbook: Node3D
 
 
 func _build() -> void:
@@ -68,6 +73,9 @@ func _build() -> void:
 	_arcs = pivot(Vector3.ZERO, _lantern)
 	for i in 2:
 		part(torus(0.17, 0.19, 16), mat_tint, Vector3.ZERO, Vector3(60 * i + 30, 40 * i, 0), Vector3(1, 0.5, 1), _arcs)
+	_hood_tip = pivot(Vector3(0, 0.175, -0.19), head)
+	_filters = pivot(Vector3(0.135, 0.2, 0.135), hips)
+	_logbook = pivot(Vector3(-0.21, 0.17, -0.05), hips)
 
 
 func _pose(delta: float) -> void:
