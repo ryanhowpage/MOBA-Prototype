@@ -23,7 +23,6 @@ const CLOCK_SHADER := preload("res://visuals/shaders/epoch_clock.gdshader")
 const MIDNIGHT_RANGE := 13.0
 
 static var _bell_mesh: ArrayMesh
-static var _hand_mesh: ArrayMesh
 
 
 ## Her solid clockwork (visuals/fx_kits/epoch.gd).
@@ -38,38 +37,14 @@ static func is_epoch(u) -> bool:
 
 # ------------------------------------------------------------ basic attack
 
-## Epoch's basic attack: a small ivory clock hand with a cyan hub and a thin
-## light trail, built along -Z under `shot` (Projectile turns it to face its
-## flight). Returns the node to pose.
+## Epoch's basic attack: a small solid clock hand on a brass hub, built along
+## -Z under `shot` (Projectile turns it to face its flight). Returns the node to pose.
 static func attack_bolt(shot: Node3D) -> Node3D:
 	var v := Node3D.new()
 	v.name = "EpochBolt"
 	shot.add_child(v)
-	var blade := MeshInstance3D.new()
-	blade.mesh = hand_mesh()
-	blade.material_override = DarkRelay.glow_mat(IVORY, 2.4)
-	blade.scale = Vector3(1.0, 0.9, 0.9)
-	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.add_child(blade)
-	var hub := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.05
-	t.outer_radius = 0.09
-	t.rings = 12
-	t.ring_segments = 6
-	hub.mesh = t
-	hub.material_override = DarkRelay.glow_mat(CYAN, 3.2)
-	hub.position = Vector3(0, 0, 0.12)
-	hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.add_child(hub)
-	v.add_child(AbilityFx.sprite(Color(CYAN, 0.5), 0.3, "dot", Vector3(0, 0, 0.1)))
-	if AbilityFx.enabled():
-		var f := AbilityFx.Follow.new()
-		f.target = shot
-		f.linger = 0.3
-		if AbilityFx.spawn_into_world(f, shot.global_position):
-			AbilityFx.particles(f, {"pos": Vector3.ZERO, "col": CYAN, "amount": 14, "life": 0.22,
-				"speed": 0.05, "size": 0.12, "world": true, "tex": "dot", "add": true})
+	_kit().get_script().solid_hand(v, 0.75, 0.9, 0.35)
+	v.add_child(AbilityFx.sprite(Color(CYAN, 0.4), 0.3, "dot", Vector3(0, 0, 0.1)))
 	return v
 
 
@@ -237,33 +212,6 @@ static func bell_mesh() -> ArrayMesh:
 	st.generate_normals()
 	_bell_mesh = st.commit()
 	return _bell_mesh
-
-
-## A clock hand along -Z: a long tapered blade with a diamond tip, a short
-## tail behind the hub. About 1 m long at scale 1.
-static func hand_mesh() -> ArrayMesh:
-	if _hand_mesh != null:
-		return _hand_mesh
-	var pts := [Vector2(0, -0.62), Vector2(0.09, -0.48), Vector2(0.035, -0.42), Vector2(0.05, 0.0),
-		Vector2(0.03, 0.22), Vector2(0.07, 0.3), Vector2(0, 0.36)]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h := 0.03
-	# Two faces (top and bottom) of a flat outline, mirrored left and right.
-	for top in [h, -h]:
-		for i in pts.size() - 1:
-			var a: Vector2 = pts[i]
-			var b: Vector2 = pts[i + 1]
-			for side in [1.0, -1.0]:
-				st.add_vertex(Vector3(0, top, a.y))
-				st.add_vertex(Vector3(a.x * side, top, a.y))
-				st.add_vertex(Vector3(b.x * side, top, b.y))
-				st.add_vertex(Vector3(0, top, a.y))
-				st.add_vertex(Vector3(b.x * side, top, b.y))
-				st.add_vertex(Vector3(0, top, b.y))
-	st.generate_normals()
-	_hand_mesh = st.commit()
-	return _hand_mesh
 
 
 # --------------------------------------------------------------------- Q

@@ -111,3 +111,22 @@ func field(root: Node3D, a: AbilityData, life: float, fresh: bool) -> void:
 	wind(root, r * 0.7, [0.1, 0.35], life, {"spin": 1.3}, 0.32)
 	wind(root, r * 0.42, [0.2, 0.55], life, {"spin": 2.2}, 0.26)
 	glass(root, RiseFx.ring(9, r * 0.8, Vector3(0.2, 0.42, 0.2), 0.4, 0.0, 0.9), life)
+
+
+## Basic attack in Shroud Form: a rag of violet dust with glass in it.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.flame(node, VIOLET, [[Vector3(0, 0, 0.14), 0.62, 1.25, Vector3.FORWARD], [Vector3(0.09, 0.02, 0.05), 0.4, 0.95, Vector3(0.16, 0.06, -1)], [Vector3(-0.09, 0.02, 0.05), 0.4, 1.05, Vector3(-0.16, 0.02, -1)]], HandShots.FLIGHT)
+	HandShots.streak(node, VIOLET, 1.0, 0.42, Vector3(0, 0, 0.1))
+	AbilityFx.particles(node, {"tex": "smoke", "col": Color(DUST[0], 0.75), "sphere": 0.12, "amount": 16, "life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.3, "grow": 1.7, "add": false, "world": true})
+	RiseFx.up(HandShots.spinner(node, 11.0), RiseFx.crystal(), GLASS, EDGE, [[Transform3D(HandShots.FORE * Basis.from_scale(Vector3(0.13, 0.4, 0.13)), Vector3(0, 0, 0.0)), 0.0],
+		[Transform3D(HandShots.BACK * Basis.from_scale(Vector3(0.12, 0.22, 0.12)), Vector3(0, 0, 0.03)), 0.0]], HandShots.FLIGHT, 0.7)
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	PuffFx.burst(f, DUST[0], DUST[1], HandShots.puffs(7, 0.3, 1.0, 1.7), 0.4, 0.6)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	PuffFx.burst(root, DUST[0], DUST[1], HandShots.puffs(8, 0.4, 1.7, 0.7), 0.5, 0.65)
+	TossFx.fling(root, TossFx.shard(), GLASS, EDGE, 6, Vector3.ZERO, {"size": 0.17, "out": 2.4, "up": 2.4, "life": 0.5, "heat": 0.8})
+	HandShots.burst(root, VIOLET, 5, 0.45, 0.13, 0.26, -0.6)

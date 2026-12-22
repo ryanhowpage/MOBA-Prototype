@@ -178,3 +178,24 @@ func _devil(root: Node3D, r: float, tall: float, life: float) -> void:
 
 func _sand(root: Node3D, count: int, r: float, size: float, out: float, thick := 0.45) -> void:
 	PuffFx.burst(root, SAND[0], SAND[1], PuffFx.ring(count, r, size, out, 0.5), 0.9, thick, {"dense": 0.15})
+
+
+## Basic attack: a lick of heat-light from the lantern, wound in two veils.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.flame(node, GLARE, [[Vector3(0, 0, 0.24), 0.55, 1.1, Vector3.FORWARD], [Vector3(0, 0, 0.2), 0.3, 0.7, Vector3.FORWARD]], HandShots.FLIGHT)
+	HandShots.streak(node, GLARE, 1.0, 0.34, Vector3(0, 0, 0.2))
+	for i in 2:
+		StrandFx.up(node, StrandFx.helix(1.1, 1.5), GLARE if i == 0 else [SAND[0].to_html(), SAND[1].to_html(), "FFFFFF"],
+			[[Transform3D(HandShots.BACK * Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(0.13, 1.1, 0.13)), Vector3(0, 0, 0.12)), 0.0, 0.17]], HandShots.FLIGHT, {"spin": 9.0, "wisp": 0.5})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, GLARE, 0.32, 0.28)
+	HandShots.flame(f, GLARE, [[Vector3.ZERO, 0.24, 0.45, Vector3(0.3, 1, 0.3)], [Vector3.ZERO, 0.24, 0.4, Vector3(-0.4, 0.9, 0.2)]], 0.25)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	PuffFx.burst(root, SAND[0], SAND[1], HandShots.puffs(6, 0.32, 1.5, 0.7), 0.45, 0.4, {"dense": 0.15})
+	StrandFx.up(root, StrandFx.helix(1.2, 1.6), GLARE, [[Transform3D(Basis.from_scale(Vector3(0.28, 0.8, 0.28)), Vector3(0, -0.4, 0)), 0.0, 0.16],
+		[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.28, 0.8, 0.28)), Vector3(0, -0.4, 0)), 0.0, 0.16]], 0.4, {"spin": 11.0, "swell": Vector2(0.4, 1.3), "wisp": 0.4})
+	HandShots.burst(root, RAY, 5, 0.45, 0.13, 0.26, -0.6)

@@ -208,6 +208,33 @@ static func _bowed_wall() -> ArrayMesh:
 	return st.commit()
 
 
+## Basic attack: a plucked beat, its strings still shaking behind it.
+func bolt(node: Node3D, rec: Dictionary, _u) -> void:
+	var glow := StrandFx.tint(rec.color)
+	# A bow of light in front, bent the way it flies.
+	StrandFx.up(node, StrandFx.arc(2.2), glow, [[Transform3D(Basis.from_scale(Vector3(0.3, 1, 0.22)), Vector3(0, 0, 0.08)), 0.0, 0.17], [Transform3D(Basis.from_scale(Vector3(0.22, 1, 0.16)), Vector3(0, 0, -0.12)), 0.0, 0.12]], HandShots.FLIGHT, {"taper": 0.4})
+	var strings := []
+	for i in 4:
+		strings.append([Transform3D(HandShots.BACK * Basis.from_scale(Vector3(1, 1.0 - 0.12 * absf(i - 1.5), 1)), Vector3(0.12 * (i - 1.5), 0, 0.2)), 0.0, 0.09])
+	StrandFx.up(node, StrandFx.line(), glow, strings, HandShots.FLIGHT, {"wriggle": 0.07, "wriggle_size": 6.0})
+	HandShots.streak(node, StrandFx.tint(VIOLET), 0.8, 0.24, Vector3(0, 0, 0.15))
+
+
+func loose(f: Node3D, rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, StrandFx.tint(rec.color), 0.3, 0.26)
+	HandShots.hoop(f, StrandFx.tint(VIOLET), 0.44, 0.3, 0.12, 0.1, 0.04)
+
+
+func landed(root: Node3D, rec: Dictionary, _u) -> void:
+	_waves(root, rec.color, Vector3.ZERO, 0.5, 0.35, 3, 1.6)
+	var back := Node3D.new()
+	back.rotation.y = PI
+	root.add_child(back)
+	_waves(back, VIOLET, Vector3.ZERO, 0.4, 0.35, 2, 1.6)
+	HandShots.burst(root, StrandFx.tint(rec.color), 5, 0.45, 0.1, 0.26, -0.6)
+
+
+
 ## Arcs left hanging behind a pulse, wherever the viewer can see: an enemy's
 ## path through the fog stays hidden.
 class Wake extends Node3D:

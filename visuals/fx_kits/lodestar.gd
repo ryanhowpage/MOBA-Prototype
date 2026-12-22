@@ -229,6 +229,28 @@ static func star_mesh() -> ArrayMesh:
 	return PaneFx._made("compass_star", corners, 0.022)
 
 
+## Basic attack: a four-pointed star on a straight bearing.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	_star(node, Vector3(0, 0, 0.1), 0.62, HandShots.FLIGHT, {"spin": 7.0, "snap": 0.02}).rotation.x = PI / 2.0
+	HandShots.streak(node, STAR, 1.25, 0.3, Vector3(0, 0, 0.15), 9.0)
+	RayFx.light(node, STAR, [[Vector3(0, 0, 0.1), Vector3(0, 0, 0.5), 0.1, 0.0]], HandShots.FLIGHT, {"foot": 0.0, "tip": 0.9, "taper": 0.9, "boil": 0.0})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.burst(f, STAR, 6, 0.4, 0.1, 0.2)
+	HandShots.hoop(f, STAR, 0.3, 0.26)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	var points := []
+	for i in 8:
+		var a := PI / 4.0 * i
+		points.append([Vector3.ZERO, Basis(Vector3.RIGHT, -0.6) * Vector3(cos(a), sin(a), 0) * (0.75 if i % 2 == 0 else 0.32), 0.15, 0.0])
+	RayFx.light(root, STAR, points, 0.28, {"tip": 0.9, "taper": 0.85, "boil": 0.1})
+	_fling(root, Vector3.ZERO, 5, 0.2)
+
+
+
 ## Leaves a star every stride and joins it to the last one, wherever the
 ## viewer can see: an enemy's path through the fog stays hidden.
 class StarPath extends Node3D:
