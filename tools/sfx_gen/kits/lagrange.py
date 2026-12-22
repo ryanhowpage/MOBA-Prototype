@@ -63,11 +63,11 @@ def mooring_hit(r):
 def transfer_orbit(r):
     # Fins open, and two seconds of the gyro running up to launch.
     d = 2.0
-    calls = mix(*[at(buoy(r, 392 * 2 ** (i / 12 * 2), 0.5) * (0.35 + 0.1 * i), t) for i, t in enumerate([0.25, 0.75, 1.15, 1.45, 1.67, 1.83])])
-    fins = mix(*[at(dock(r, 0.6, 0.2) * 0.5, 0.02 + 0.07 * i) for i in range(3)])
-    burn = sweep_filter(pink(r, d), glide(d, 120, 1100, 1.6), 0.9, "lp") * line(d, (0, 0.1), (1.9, 1), (d, 0.3)) * 1.8
+    calls = mix(*[at(buoy(r, 392 * 2 ** (i / 12 * 2), 0.5) * (0.2 + 0.13 * i), t) for i, t in enumerate([0.25, 0.75, 1.15, 1.45, 1.67, 1.83])])
+    fins = mix(*[at(dock(r, 0.6, 0.2) * 0.2, 0.02 + 0.07 * i) for i in range(3)])
+    burn = sweep_filter(pink(r, d), glide(d, 120, 1100, 1.6), 0.9, "lp") * line(d, (0, 0.03), (1.0, 0.3), (1.9, 1), (d, 0.3)) * 1.8
     away = mix(boom(r, 1.0, 130, 34, 0.28), whoosh(r, 0.8, 300, 1700, 0.12, 0.9, 0.9))
-    return room(r, mix(fins, gyro(r, d, 38, 210, [(0, 0.2), (1.9, 1), (d, 0)]) * 1.0, burn, calls, at(away, 1.97) * 0.9), "hangar", 0.16)
+    return room(r, mix(fins, gyro(r, d, 38, 210, [(0, 0.08), (0.8, 0.35), (1.9, 1), (d, 0)]) * 1.0, burn, calls, at(away, 1.97) * 0.9), "hangar", 0.16)
 
 
 @sound("champions/lagrange_r_land", -14.0)
