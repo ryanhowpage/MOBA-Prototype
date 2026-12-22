@@ -7,6 +7,7 @@ extends Node3D
 ## Writes <id>.png: a row per ability (passive, Q, W, E, R) and a column per
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
+## keys=R2 is R in Thrum's second brood; his minions stand by him.
 ## CQ, CW and CE are Zerus's Condensed abilities.
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
@@ -102,6 +103,17 @@ func _voyager(id: String, team: int, at: Vector3) -> Champion:
 	return c
 
 
+func _brood_minions() -> Array:
+	var out := []
+	for i in DroneDruidKit.KINDS.size():
+		var m := Minion.new()
+		m.configure(DroneDruidKit.KINDS[i], Game.TEAM_BLUE)
+		add_child(m)
+		m.global_position = [Vector3(-1.2, 0, 2.4), Vector3(-0.8, 0, -2.2), Vector3(-3.6, 0, -2.0)][i]
+		out.append(m)
+	return out
+
+
 ## Lets `n` frames pass without drawing them, which is what takes the time.
 func _frames(n: int) -> void:
 	RenderingServer.render_loop_enabled = _frames_too
@@ -113,8 +125,11 @@ func _frames(n: int) -> void:
 func _film(id: String) -> void:
 	var rows: Array = []
 	for row_key in _keys:
-		var key := row_key
+		var key := row_key.left(1) if id == "drone_druid" else row_key
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
+		var extras := []
+		if id == "drone_druid":
+			extras = _brood_minions()
 		var ally := _voyager(_ally if id != _ally else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
 		var enemy := _voyager("bloom", Game.TEAM_RED, Vector3(_gap - 2.2, 0, 0))
 		Game.player = p
@@ -154,6 +169,11 @@ func _film(id: String) -> void:
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
+		if id == "drone_druid" and row_key.length() > 1:
+			DroneDruidKit.shift(p, row_key.right(1).to_int() - 1)
+		if id == "drone_druid" and key == "R":
+			# Hatch on open deck, not on top of someone.
+			enemy.global_position = Vector3(4.2, 0, -2.6)
 		await _frames(12)
 		var life := 1.1
 		if key == "P":
@@ -169,6 +189,8 @@ func _film(id: String) -> void:
 				Mirror.place(p, Vector3(1.0, 0, -1.7), 8.0, 2, id + ":Q")
 				await _frames(10)
 			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+			if id == "drone_druid" and key == "R":
+				aim = Vector3(1.5, 0, 0.2)
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
 			if p.is_charging():
@@ -201,7 +223,7 @@ func _film(id: String) -> void:
 		for n in get_children():
 			if n is Construct or n is Mirror or n is LineHazard or n is VisionDome:
 				n.queue_free()
-		for c in [p, ally, enemy]:
+		for c in [p, ally, enemy] + extras:
 			c.queue_free()
 		await _frames(20)
 	var sheet := Image.create(VIEW.x * _cols, VIEW.y * rows.size(), false, Image.FORMAT_RGB8)

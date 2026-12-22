@@ -73,7 +73,8 @@ func fill(_field, _zone: Node3D, _rec: Dictionary) -> void:
 
 ## A shield, heal or buff reaching `u` from `src` (may be null, or `u` itself).
 ## `rec.cue` is which: "shielded", "healed", "guarded" or "buffed". True when
-## this is the whole picture and the plain link should stay away.
+## this is the whole picture and the plain link should stay away. Set
+## `rec.quiet` to keep every plain spark off `u` too (Mirage's Double).
 func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 	return false
 
@@ -112,9 +113,9 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 
 
 ## Something the ability puts in the world: a Pickup (crates), a Construct
-## (beacons, walls), a CorridorEffect, a LineHazard, a Mirror, a VisionDome or
-## a LightBeam while it charges. Adds the glow, trail or landing under
-## `root`. True when the plain floor drawing should stay away.
+## (beacons, walls), a CorridorEffect, a LineHazard (`root` runs +Z along it),
+## a Mirror, a VisionDome or a LightBeam while it charges. Adds the glow, trail
+## or landing under ## `root`. True when the plain floor drawing should stay away.
 func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
 
