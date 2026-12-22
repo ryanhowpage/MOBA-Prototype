@@ -326,11 +326,11 @@ const RECIPES := {
 	"crucible:R": ["CA9CFF", "FFD23C", "slag", "sigil", "pillar", ""],
 	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "", "crown", ""],
 
-	"ballast:Q": ["D9BB3A", "C8FF8C", "rivets", "spiral", "ring", "orb"],
-	"ballast:W": ["B89F33", "FFF2A0", "rivets", "hex", "pillar", ""],
-	"ballast:E": ["8A782B", "E0C960", "rivets", "grid", "sigil", ""],
-	"ballast:R": ["FFDA3C", "FFF5C0", "rivets", "spokes", "nova", ""],
-	"passive:ballast": ["C0A840", "FFF6A0", "rivets", "cracks", "crown", ""],
+	"ballast:Q": ["D9BB3A", "C8FF8C", "rivets", "heave", "kit", "orb"],
+	"ballast:W": ["B89F33", "FFF2A0", "rivets", "hull_plates", "kit", ""],
+	"ballast:E": ["8A782B", "E0C960", "rivets", "dead_weight", "kit", ""],
+	"ballast:R": ["FFDA3C", "FFF5C0", "rivets", "jettison", "kit", ""],
+	"passive:ballast": ["C0A840", "FFF6A0", "rivets", "second_haul", "kit", ""],
 
 	"bloom:Q": ["7CF2CB", "FFB3BC", "petals", "petals", "spiral", ""],
 	"bloom:W": ["A3E35A", "7CF2D6", "petals", "dots", "sigil", ""],

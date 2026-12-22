@@ -104,6 +104,7 @@ func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
 ## the target's feet. True when this is the whole picture, so the plain flash
 ## and sparks stay away.
 func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
 
 
 ## An ability hitting `u`, under `root` at its chest, on top of the plain burst.
