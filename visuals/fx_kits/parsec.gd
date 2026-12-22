@@ -80,7 +80,7 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if rec.ground != "provoke":
 		return
 	var long := clampf(float(ev.get("dur", 3.0)), 0.8, 4.0)
-	var on := AbilityFx.attach_root(u, long + 0.3)
+	var on := PilotFx.held(u, long + 0.3)
 	if on == null:
 		return
 	var sc := AbilityFx._scale(u)

@@ -186,7 +186,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			dash(u, rec)
 		"circling":
 			# The fins stay with him while he is under.
-			var on := AbilityFx.attach_root(u, 1.9)
+			var on := PilotFx.held(u, 1.9)
 			if on != null:
 				_circle(on, 1.25, 0.8, 2, 1.7)
 		"chomp":
@@ -226,16 +226,18 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			_splash(at, r * 0.6, 1.3, 3.8, 2.0, 1.0, 22, wait)
 			RiseFx.up(at, _fin(), HULL, Color(WATER[1]), [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3.ONE * 1.6), Vector3.ZERO), wait * 0.55]], 0.55, 0.3)
 		"last_bite":
-			_last_bite(AbilityFx.lock_target(u, Vector3(float(ev.get("px", here.x)), 0, float(ev.get("pz", here.z))), float(ev.get("rng", 3.0))), float(ev.get("dl", 0.75)))
+			_last_bite(u, AbilityFx.lock_target(u, Vector3(float(ev.get("px", here.x)), 0, float(ev.get("pz", here.z))), float(ev.get("rng", 3.0))), float(ev.get("dl", 0.75)))
 
 
 ## The mouth hangs open around its victim while Jarvis holds on, then shuts.
-func _last_bite(t, wait: float) -> void:
+func _last_bite(u, t, wait: float) -> void:
 	if t == null or not AbilityFx.viewer_sees(t):
 		return
 	var on := AbilityFx.spawn_root(Vector3(t.global_position.x, 0, t.global_position.z), wait + 1.2)
 	if on == null:
 		return
+	# He died holding on: the mouth never shuts.
+	PilotFx.mortal(on, u, wait)
 	var open := []
 	for i in 5:
 		open.append([Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7)), Vector3(0, 0.1 + 0.5 * (i % 3), 0)), wait * 0.17 * i, 0.3])

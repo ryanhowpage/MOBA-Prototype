@@ -99,7 +99,7 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 
 ## Red Giant: the star in the Pickler collapses, then swells and keeps burning.
 func _giant(pet: Node3D, wait: float, long: float, r: float) -> void:
-	var on := AbilityFx.attach_root(pet, wait + long + 0.3)
+	var on := PilotFx.held(pet, wait + long + 0.3)
 	if on == null:
 		return
 	var rings := []
@@ -111,12 +111,8 @@ func _giant(pet: Node3D, wait: float, long: float, r: float) -> void:
 	PuffFx.burst(on, Color(GIANT[0]), Color(GIANT[1]), PuffFx.ring(10, r * 0.3, r * 0.42, 2.6, 1.0, wait), 0.9, 0.35, {"glow": 0.9})
 	# A low corona for as long as it lasts, with a loop now and then.
 	FlameFx.light(on, GIANT, FlameFx.ring(8, r * 0.36, r * 0.24, r * 0.34, wait + 0.4), long)
-	var t := wait + 0.8
-	var n := 0
-	while t < wait + long - 0.5:
-		_loops(on, 2, r * 0.38, r * 0.22, r * 0.62, 0.75, GIANT, t, 1.9 * n, 0.34)
-		t += 0.7
-		n += 1
+	PilotFx.beat(on, 0.7, wait + long - 0.5, 1.2, func(at: Node3D, n: int) -> void:
+		_loops(at, 2, r * 0.38, r * 0.22, r * 0.62, 0.75, GIANT, 0.0, 1.9 * n, 0.34), wait + 0.8)
 
 
 ## Solar Flare on the Pickler, and Docking Burn's shield on both of them.
@@ -126,11 +122,11 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			_loops(root, 7, 0.55 * sc, 0.42 * sc, 1.4 * sc, 0.65)
 			FlameFx.light(root, SUN, FlameFx.ring(8, 0.55 * sc, 0.6 * sc, 1.2 * sc), 0.55)
 			PilotFx.sparks(root, Color(SUN[1]), Vector3(0, 0.6, 0), Vector3.UP, 16, 5.0)
-			var on := AbilityFx.attach_root(u, 5.2)
+			var on := PilotFx.held(u, 5.2)
 			if on != null:
 				FlameFx.light(on, SUN, FlameFx.ring(5, 0.45 * sc, 0.38 * sc, 0.6 * sc, 0.4), 4.4)
-				for i in 6:
-					_loops(on, 2, 0.45 * sc, 0.3 * sc, 0.85 * sc, 0.65, SUN, 0.7 + 0.7 * i, 1.3 * i, 0.3)
+				PilotFx.beat(on, 0.7, 4.5, 1.1, func(at: Node3D, n: int) -> void:
+					_loops(at, 2, 0.45 * sc, 0.3 * sc, 0.85 * sc, 0.65, SUN, 0.0, 1.3 * n, 0.3), 0.7)
 			return true
 		"docking_burn":
 			# Docking rings lock on from the feet up, over a burst of jets.

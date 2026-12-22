@@ -5,12 +5,62 @@ class_name PilotFx
 ## Everything here hides wherever the viewer can't see the Voyager.
 
 
-## Shows its parent only while the viewer can see `unit`.
+## Shows its parent only while the viewer can see `unit`. Loose particles stop
+## for good once the unit is out of sight.
 class Seen extends Node:
 	var unit
 
+	func _ready() -> void:
+		_process(0.0)
+
 	func _process(_delta: float) -> void:
-		get_parent().visible = AbilityFx.viewer_sees(unit)
+		var on: Node3D = get_parent()
+		on.visible = AbilityFx.viewer_sees(unit)
+		if not on.visible:
+			for c in on.get_children():
+				if c is CPUParticles3D:
+					c.emitting = false
+
+
+## Takes its parent away the moment `unit` dies, for the next `left` seconds.
+class Alive extends Node:
+	var unit
+	var left := INF
+
+	func _process(delta: float) -> void:
+		left -= delta
+		if left <= 0.0:
+			queue_free()
+		elif not AbilityFx._ok(unit) or not unit.alive:
+			get_parent().queue_free()
+
+
+## Calls `play.call(root, n)` every `gap` seconds for `left` seconds, on a
+## fresh node under its parent that lasts `last` seconds. Rests out of sight.
+class Beat extends Node:
+	var gap := 0.5
+	var left := 3.0
+	var last := 1.0
+	var play := Callable()
+	var _wait := 0.0
+	var _n := 0
+
+	func _process(delta: float) -> void:
+		left -= delta
+		_wait -= delta
+		if left <= 0.0:
+			queue_free()
+			return
+		if _wait > 0.0:
+			return
+		_wait += gap
+		var on: Node3D = get_parent()
+		if on.is_visible_in_tree():
+			var root := Node3D.new()
+			on.add_child(root)
+			get_tree().create_timer(last, false).timeout.connect(root.queue_free)
+			play.call(root, _n)
+		_n += 1
 
 
 ## Calls `mark.call(root, way, n)` every `step` meters its parent moves.
@@ -33,9 +83,13 @@ class Path extends Node:
 		var far := way.length()
 		if far < step:
 			return
+		if far > 6.0:
+			# A blink, or a unit that came back into sight elsewhere.
+			_from = here
+			return
 		way /= far
-		# A quick dash covers more than one step in a frame. A blink leaves none.
-		var steps := mini(int(far / step), 12)
+		# A quick dash covers more than one step in a frame.
+		var steps := int(far / step)
 		for i in steps:
 			if AbilityFx.viewer_sees(unit):
 				var root := AbilityFx.spawn_root(_from + way * step * (i + 1), last)
@@ -43,13 +97,16 @@ class Path extends Node:
 					root.basis = Basis(Vector3.UP, atan2(way.x, way.z))
 					mark.call(root, way, _n)
 			_n += 1
-		_from = here if steps == 12 else _from + way * step * steps
+		_from += way * step * steps
 
 
 ## Turns so +Z is the way its parent unit moves, and shows only on the move.
 class Wind extends Node3D:
 	var _was := Vector3.INF
 	var _still := 1.0
+
+	func _ready() -> void:
+		visible = false
 
 	func _process(delta: float) -> void:
 		var here: Vector3 = get_parent().global_position
@@ -82,6 +139,33 @@ static func dash(u, height := 0.75, linger := 0.9) -> AbilityFx.Follow:
 	seen.unit = u
 	f.add_child(seen)
 	return f
+
+
+## A node on `u` for `life` seconds that is gone at once if `u` dies.
+static func held(u, life: float) -> Node3D:
+	var on := AbilityFx.attach_root(u, life)
+	if on != null:
+		mortal(on, u)
+	return on
+
+
+## Takes `root` away if `u` dies within `left` seconds.
+static func mortal(root: Node3D, u, left := INF) -> void:
+	var a := Alive.new()
+	a.unit = u
+	a.left = left
+	root.add_child(a)
+
+
+## Plays `play` over and over on `root` (see Beat), first after `delay`.
+static func beat(root: Node3D, gap: float, life: float, last: float, play: Callable, delay := 0.0) -> void:
+	var b := Beat.new()
+	b.gap = gap
+	b.left = life
+	b.last = last
+	b.play = play
+	b._wait = delay
+	root.add_child(b)
 
 
 ## Drops `mark` (see Path) every `step` meters along the dash `f` rides.

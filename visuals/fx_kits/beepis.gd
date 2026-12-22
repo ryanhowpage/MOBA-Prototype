@@ -119,16 +119,16 @@ func _lock(t) -> void:
 ## The slug in the breech: arcs keep crawling between deck and gun, and the
 ## capacitor glows through the smoke.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
+	PilotFx.mortal(root, root.get_parent())
 	AbilityFx.particles(root, {"tex": "dot", "col": Color(CAP[1]), "pos": Vector3(0, 0.1, 0), "ring": [0.5 * sc, 0.8 * sc], "ring_axis": Vector3.UP, "dir": Vector3.UP, "spread": 5.0,
 		"speed": 2.0, "amount": 24, "life": 0.7, "size": 0.13})
-	var waves := maxi(int(life / 0.4), 1)
-	for w in waves:
+	PilotFx.beat(root, 0.4, life, 0.8, func(at: Node3D, w: int) -> void:
 		var spans := []
 		for i in 3:
 			var a := TAU * (i / 3.0 + 0.37 * w)
 			var foot := Vector3(sin(a) * 0.75, 0.05, cos(a) * 0.75) * sc
-			spans.append(PilotFx.span(foot, Vector3(sin(a + 1.0) * 0.35, 1.1, cos(a + 1.0) * 0.35) * sc, 0.35 + 0.4 * w + 0.06 * i, 0.26))
-		PilotFx.arcs(root, RAIL if w % 2 == 0 else CAP, spans, 0.4, 0.3)
+			spans.append(PilotFx.span(foot, Vector3(sin(a + 1.0) * 0.35, 1.1, cos(a + 1.0) * 0.35) * sc, 0.06 * i, 0.26))
+		PilotFx.arcs(at, RAIL if w % 2 == 0 else CAP, spans, 0.4, 0.3), 0.35)
 
 
 ## Two jets and the smoke they lay down. The deck glows where they pass.

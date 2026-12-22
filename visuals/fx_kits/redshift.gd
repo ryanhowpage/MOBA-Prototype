@@ -73,6 +73,8 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	# The light that will strike in two seconds sets out now.
 	var from := Vector3(0, 1.2, 0)
 	var to := Vector3(float(ev.get("px", 0.0)), 1.0, float(ev.get("pz", 0.0))) - root.global_position
+	if not Game.viewer_sees_landing(u.team, Vector3(ev.get("px", 0.0), 0.0, ev.get("pz", 0.0))):
+		to = from + (to - from).limit_length(2.5)
 	var side := (to - from).cross(Vector3.UP).normalized() * 0.16
 	RayFx.light(root, FAR, [[from, to - from, 0.5, 0.0], [from + side, to - from, 0.18, 0.05], [from - side, to - from, 0.18, 0.09]], 0.5, {"flow": 18.0, "tip": 0.15, "taper": 0.4})
 	var way: Vector3 = AbilityFx.aim_dir(ev, u)
@@ -103,6 +105,7 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## Blur: light streams off her back for as long as she keeps moving.
 func aura(root: Node3D, _rec: Dictionary, life: float, _sc: float) -> void:
+	PilotFx.mortal(root, root.get_parent())
 	var wind := PilotFx.Wind.new()
 	root.add_child(wind)
 	var lines := []

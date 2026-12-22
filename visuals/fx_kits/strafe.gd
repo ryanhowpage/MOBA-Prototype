@@ -52,9 +52,16 @@ func _volts(root: Node3D, at: Vector3, reach: float, life: float, count := 4, wa
 		"amount": 12, "life": 0.6, "size": 0.09, "once": life < 0.7})
 
 
+## Fire on the right gun and lightning on the left. The lightning is renewed
+## as it goes, so a long buff never holds more than a few forks at a time.
 func _hands(root: Node3D, sc: float, big: float, life: float) -> void:
 	_fire(root, Vector3(-0.42, 0.95, 0.4) * sc, 0.55 * big * sc, 1.15 * big * sc, life)
-	_volts(root, Vector3(0.42, 1.0, 0.4) * sc, 0.75 * big * sc, life, 3)
+	var crackle := func(at: Node3D, _n: int) -> void:
+		_volts(at, Vector3(0.42, 1.0, 0.4) * sc, 0.75 * big * sc, 0.6, 3)
+	if life < 0.8:
+		crackle.call(root, 0)
+	else:
+		PilotFx.beat(root, 0.5, life, 0.9, crackle)
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -85,7 +92,10 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_brass(root, 11, Vector3(0, 1.2, 0) * sc, 6.0, 0.28)
 			StrandFx.up(root, StrandFx.hoop(), RIGHT, [[Transform3D(Basis.from_scale(Vector3(1.0, 1, 1.0) * sc), Vector3(0, 0.3, 0)), 0.0, 0.2], [Transform3D(Basis.from_scale(Vector3(0.8, 1, 0.8) * sc), Vector3(0, 1.0, 0)), 0.08, 0.16]], 0.5, {"swell": Vector2(0.3, 1.1), "taper": 0.0})
 		_:
-			# A tally: one round flips up off the belt and catches the light.
+			# A tally: one round flips up off the belt, and each gun answers
+			# with a lick of its own.
+			_fire(root, Vector3(-0.42, 0.95, 0.35) * sc, 0.35 * sc, 0.75 * sc, 0.4)
+			_volts(root, Vector3(0.42, 1.0, 0.35) * sc, 0.5 * sc, 0.4, 3)
 			_brass(root, 3, Vector3(0, 1.4, 0.2) * sc, 4.6, 0.28)
 			PilotFx.sparks(root, Color(RIGHT[1]), Vector3(0, 1.5, 0.2) * sc, Vector3.ZERO, 7, 2.6, 0.13)
 
@@ -96,7 +106,7 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if not rec.ground in ["hot_mags", "overclock"]:
 		return
 	var long := clampf(float(ev.get("dur", 3.0)), 0.5, 14.0)
-	var on := AbilityFx.attach_root(u, long + 0.6)
+	var on := PilotFx.held(u, long + 0.6)
 	if on != null:
 		_hands(on, AbilityFx._scale(u), 0.9 if rec.ground == "overclock" else 0.7, long)
 
