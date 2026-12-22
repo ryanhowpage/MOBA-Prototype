@@ -17,6 +17,8 @@ var _fan: Node3D
 var _blades: Array[Node3D] = []
 var _hover: Array[Node3D] = []
 var _orbit := 0.0
+var _drape: Node3D   ## The torn half-skirt behind the right hip.
+var _tether: Node3D  ## The coiled buoy line and tag on the left hip.
 
 
 func _build() -> void:
@@ -55,6 +57,9 @@ func _build() -> void:
 		var h := pivot(Vector3(0, 1.3, 0))
 		part(prism(0.07, 0.34, 0.02), mat_tint, Vector3(0.55, 0, 0), Vector3(90, 0, 0), Vector3.ONE, h)
 		_hover.append(h)
+	# Loose parts of the sculpted body, free to swing.
+	_drape = pivot(Vector3(-0.09, 0.125, -0.09), hips)
+	_tether = pivot(Vector3(0.175, 0.13, 0.03), torso)
 
 
 ## Fan blade `i`'s spread angle; `open` 0 folds the fan shut, 1 is the rest

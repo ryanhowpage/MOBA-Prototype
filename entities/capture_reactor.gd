@@ -283,135 +283,37 @@ func apply_state(d: Dictionary) -> void:
 
 # ------------------------------------------------------------ visuals
 
-## Lit Hull look (visuals/prop_look.gd): a painted landing pad with an ink
-## border, the ring as an NpcCue marker (closed or held) or a charge meter
-## (open), and the Reactor column or Spire Beacon mast in weathered relay
-## alloy with small state-colored lights.
+## Lit Hull look: the sculpted Reactor or Spire Beacon on its deck
+## (visuals/reactor_model.gd), its small lights in the state color, and the
+## ring as an NpcCue marker (closed or held) or a charge meter (open).
 func _build_visuals() -> void:
 	var r := rules.radius if rules != null else 6.0
-	var look: Array = PropLook.OBJECTIVE
-	# Floor pad: deck plating a step lighter than the jungle floor, with a
-	# trim border so the capture area reads as a built platform.
-	var pad := PropLook.part(self, PropLook.cyl(r, r, 0.05, 6), PropLook.body(MapLook.DECK.lightened(0.12), 0.02), Vector3(0, 0.025, 0))
-	pad.name = "Pad"
-	pad.set_meta("sharp", true)
-	# Border: a wider plate just under the pad, so only its rim shows.
-	var border := PropLook.part(self, PropLook.cyl(r + 0.18, r + 0.24, 0.07, 6), PropLook.trim(look[1], 0.02), Vector3(0, 0.0, 0))
-	border.set_meta("sharp", true)
+	var beacon := rules != null and rules.look == "beacon"
+	var model := ReactorModel.build("spire_beacon" if beacon else "delta_reactor", r)
+	add_child(model)
+	_core = model.get_node("Core")
+	_core_mat = _core.material_override
+	_lights = ReactorModel.lights(model)
 	_marker = NpcCue.marker(self, r, Color(DarkRelay.NEBULA, 0.6), 10, 0.07, 0.1)
 	_meter = NpcCue.meter(self, r - 0.05, Color(DarkRelay.NEBULA, 0.85), 0.08)
-	if rules != null and rules.look == "beacon":
-		_build_beacon()
+	if beacon:
+		_halos = [model.get_node("Halo0") as Node3D, model.get_node("Halo1") as Node3D]
+		_build_beam()
 	else:
-		_build_column()
+		_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 0.8, 0), "ring": [0.4, 0.8], "amount": 12, "speed": 0.6, "life": 2.4, "size": 0.1})
 	_label = Label3D.new()
 	_label.font_size = 64
 	_label.outline_size = 10
 	_label.pixel_size = 0.01
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
-	_label.position.y = 6.4 if rules != null and rules.look == "beacon" else 4.2
+	_label.position.y = 6.4 if beacon else 4.2
 	add_child(_label)
 
 
-## The Delta's Reactor: three painted fins round a glowing core on a hex
-## plinth, a cap frame over them, light strips on the fins' inner edges and
-## three floor conduits running out to the ring, all in the state color.
-func _build_column() -> void:
-	var look: Array = PropLook.OBJECTIVE
-	var paint := PropLook.body(look[0], look[3])
-	var trim := PropLook.trim(look[1], look[3])
-	var plinth := PropLook.part(self, PropLook.cyl(1.1, 1.5, 0.6, 6), trim, Vector3(0, 0.3, 0))
-	plinth.set_meta("sharp", true)
-	PropLook.part(self, PropLook.cyl(0.9, 1.05, 0.14, 6), paint, Vector3(0, 0.67, 0)).set_meta("sharp", true)
-	var r := rules.radius if rules != null else 6.0
-	for i in 3:
-		var a := TAU * i / 3.0
-		var out := Vector3(cos(a), 0, sin(a))
-		var fin := Node3D.new()
-		fin.position = out * 0.95 + Vector3(0, 1.65, 0)
-		fin.rotation.y = -a
-		add_child(fin)
-		PropLook.part(fin, PropLook.box(Vector3(0.28, 2.3, 0.9)), paint)
-		PropLook.part(fin, PropLook.box(Vector3(0.34, 0.16, 1.0)), trim, Vector3(0, 1.1, 0))
-		PropLook.part(fin, PropLook.box(Vector3(0.34, 0.16, 1.0)), trim, Vector3(0, -1.1, 0))
-		var strip := PropLook.light(DarkRelay.NEBULA)
-		_lights.append(strip)
-		PropLook.part(fin, PropLook.box(Vector3(0.06, 1.7, 0.08)), strip, Vector3(-0.15, 0, 0), Vector3.ZERO, false)
-		# A floor conduit from the plinth out to the ring.
-		var len := r - 1.9
-		var conduit := PropLook.part(self, PropLook.box(Vector3(len, 0.04, 0.16)), strip, out * (1.55 + len * 0.5) + Vector3(0, 0.06, 0), Vector3(0, -rad_to_deg(a), 0), false)
-		conduit.set_meta("sharp", true)
-		PropLook.part(self, PropLook.box(Vector3(len + 0.2, 0.05, 0.36)), trim, out * (1.55 + len * 0.5) + Vector3(0, 0.04, 0), Vector3(0, -rad_to_deg(a), 0))
-	# Cap frame tying the fins together over the core.
-	PropLook.part(self, PropLook.cyl(0.75, 1.15, 0.22, 6), trim, Vector3(0, 2.95, 0)).set_meta("sharp", true)
-	_core = PropLook.part(self, PropLook.ball(0.55), null, Vector3(0, 1.8, 0), Vector3.ZERO, false)
-	_core.scale = Vector3(1.0, 1.3, 1.0)
-	_core_mat = PropLook.light(DarkRelay.NEBULA, ArtDirection.CORE_ENERGY)
-	_core.material_override = _core_mat
-	_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 0.8, 0), "ring": [0.4, 0.8], "amount": 12, "speed": 0.6, "life": 2.4, "size": 0.1})
-	PropLook.soften(self, look[2])
-
-
-## The Spire Beacon: a slim tapered mast on a stepped octagonal base, a
-## glowing crystal at its tip, two painted gimbal rings with lit pips that
-## spin round it (faster while a team charges), and a light beam into the sky
-## in the holder's color while it is held. Slim so it never hides the lane
-## fight around it.
-func _build_beacon() -> void:
-	var look: Array = PropLook.OBJECTIVE
-	var paint := PropLook.body(look[0], look[3])
-	var trim := PropLook.trim(look[1], look[3])
-	for i in 2:
-		var step := PropLook.part(self, PropLook.cyl(1.25 - i * 0.45, 1.4 - i * 0.45, 0.3, 8), trim if i == 0 else paint, Vector3(0, 0.15 + i * 0.3, 0))
-		step.set_meta("sharp", true)
-	var mast := PropLook.part(self, PropLook.cyl(0.1, 0.32, 4.6, 8), paint, Vector3(0, 0.6 + 2.3, 0))
-	mast.set_meta("sharp", true)
-	# Collar under the crystal and a light strip running up the mast.
-	PropLook.part(self, PropLook.cyl(0.32, 0.2, 0.3, 8), trim, Vector3(0, 4.95, 0)).set_meta("sharp", true)
-	var strip := PropLook.light(DarkRelay.NEBULA)
-	_lights.append(strip)
-	for k in 4:
-		# Four strips that follow the mast's taper.
-		var pivot := Node3D.new()
-		pivot.rotation.y = TAU * k / 4.0
-		add_child(pivot)
-		var lit := PropLook.part(pivot, PropLook.box(Vector3(0.05, 3.6, 0.05)), strip, Vector3(0.235, 2.9, 0), Vector3(0, 0, rad_to_deg(atan(0.22 / 4.6))), false)
-		lit.set_meta("sharp", true)
-	_core = MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(0.7, 0.9, 0.7)
-	_core.mesh = pm
-	_core.position.y = 5.55
-	_core.rotation.z = PI
-	var tip := MeshInstance3D.new()
-	tip.mesh = pm
-	tip.position.y = 0.9
-	tip.rotation.z = PI
-	_core.add_child(tip)
-	_core_mat = PropLook.light(DarkRelay.NEBULA, ArtDirection.CORE_ENERGY)
-	_core.material_override = _core_mat
-	tip.material_override = _core_mat
-	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_core)
-	for i in 2:
-		var halo := Node3D.new()
-		halo.position.y = 2.6 + i * 1.3
-		halo.rotation.x = 0.35 if i == 0 else -0.35
-		add_child(halo)
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.76 + i * 0.3
-		tm.outer_radius = 0.86 + i * 0.3
-		tm.rings = 48
-		tm.ring_segments = 10
-		PropLook.part(halo, tm, paint)
-		var pip_mat := PropLook.light(DarkRelay.NEBULA)
-		_lights.append(pip_mat)
-		for k in 3:
-			var a := TAU * k / 3.0
-			PropLook.part(halo, PropLook.ball(0.09, 12), pip_mat, Vector3(cos(a), 0, sin(a)) * (0.81 + i * 0.3), Vector3.ZERO, false)
-		_halos.append(halo)
+## The Beacon's motes and the light beam that climbs from its crystal in the
+## holder's color while it is held.
+func _build_beam() -> void:
 	_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 5.2, 0), "sphere": 0.5, "amount": 10, "speed": 0.4, "life": 1.6, "size": 0.08})
 	_beam = MeshInstance3D.new()
 	var bm := CylinderMesh.new()
@@ -433,7 +335,6 @@ func _build_beacon() -> void:
 	add_child(_beam)
 	# Motes riding up the held beam.
 	_beam_motes = PropLook.motes(_beam, DarkRelay.NEBULA, {"pos": Vector3(0, -11.0, 0), "sphere": 0.3, "amount": 14, "speed": 4.0, "life": 2.2, "size": 0.12, "spread": 4.0})
-	PropLook.soften(self, look[2])
 
 
 ## Beacon look: spins the gimbal rings (visual only).

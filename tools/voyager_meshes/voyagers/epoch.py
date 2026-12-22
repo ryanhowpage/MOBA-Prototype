@@ -249,18 +249,19 @@ def arm(b, name, hand, side):
     b.add(vm.band(-.205, -.182, .062, .064, 2, .012, 14), BRASS, upper, at=name)
     b.add(vm.loft([(-.17, .054, .055, 2), (-.27, .052, .052, 2), (-.32, .048, .049, 2), (-.42, .048, .048, 2), (-.56, .040, .041, 2)], 12, cap0=None, cap1=None), DARK, elbow, at=name)
     h = b.bone(hand)
-    # A flared cuff cut like a bell, teal inside, and its brass rings.
+    # A flared cuff cut like a bell, teal inside, and its brass rings. It is
+    # sewn to the sleeve, so it stays on the forearm when the wrist bends.
     prof = [(.205, .050), (.165, .054), (.115, .066), (.075, .088)]
     rows = []
     for i in range(17):
         a = 2 * math.pi * i / 16
         rows.append([(math.cos(a) * r * (1 + .10 * max(0, -math.cos(a) * side) * (1 if j == 3 else 0)), y, math.sin(a) * r) for j, (y, r) in enumerate(prof)])
     out, lining = k.shell(rows, .007)
-    b.add(out, IVORY, h, at=hand)
-    b.add(lining, TEAL, h, at=hand)
-    b.add(vm.torus(.088, .0065, 16, 5), BRASS, h, at=hand, local=tr(0, .075, 0))
-    b.add(vm.torus(.056, .0050, 14, 4), BRASS, h, at=hand, local=tr(0, .160, 0))
-    b.add(vm.loft([(.11, .036, .038, 2), (.045, .030, .034, 2), (.015, .028, .034, 2)], 10, cap0=None, cap1=None), LEATHER, h, at=hand)
+    b.add(out, IVORY, fore, at=hand)
+    b.add(lining, TEAL, fore, at=hand)
+    b.add(vm.torus(.088, .0065, 16, 5), BRASS, fore, at=hand, local=tr(0, .075, 0))
+    b.add(vm.torus(.056, .0050, 14, 4), BRASS, fore, at=hand, local=tr(0, .160, 0))
+    b.add(vm.loft([(.11, .036, .038, 2), (.045, .030, .034, 2), (.015, .028, .034, 2)], 10, cap0=None, cap1=None), LEATHER, vm.split(fore, h, .060, .080), at=hand)
     b.add(k.open_hand(side, .9 if side > 0 else .55, 1.18), LEATHER, h, at=hand, local=tr(0, .035, 0))
     if side > 0:
         w = tr(.036, .000, .004) @ rot(z=-90)
@@ -271,15 +272,16 @@ def arm(b, name, hand, side):
             b.add(vm.torus(.0145, .0045, 10, 4), BRASS, h, at=hand, local=tr(-.002, y, z))
 
 
-def key(b, name):
-    """The brass winding key, pointing down -Y, with a clover bow."""
-    q = b.bone(name)
+def key(b, name, at=(0, 0, 0)):
+    """The brass winding key, pointing down -Y, with a clover bow centered on
+    `at` in the space of `name`."""
+    q, m = b.bone(name), tr(*at)
     for x, y in ((0, .038), (-.034, -.004), (.034, -.004)):
-        b.add(vm.torus(.025, .0085, 12, 5), BRASS, q, at=name, local=tr(x, y, 0) @ rot(x=90))
-    b.add(vm.cylinder(.013, .013, .165, 8, .002), BRASS, q, at=name, local=tr(0, -.185, 0))
-    b.add(vm.ellipsoid(.020, .012, .020, 8, 5), BRASS, q, at=name, local=tr(0, -.045, 0))
+        b.add(vm.torus(.025, .0085, 12, 5), BRASS, q, at=name, local=m @ tr(x, y, 0) @ rot(x=90))
+    b.add(vm.cylinder(.013, .013, .165, 8, .002), BRASS, q, at=name, local=m @ tr(0, -.185, 0))
+    b.add(vm.ellipsoid(.020, .012, .020, 8, 5), BRASS, q, at=name, local=m @ tr(0, -.045, 0))
     for y in (-.150, -.176):
-        b.add(k.block(.046, .015, .014, .002), BRASS, q, at=name, local=tr(.024, y, 0), flat=True)
+        b.add(k.block(.046, .015, .014, .002), BRASS, q, at=name, local=m @ tr(.024, y, 0), flat=True)
 
 
 # ------------------------------------------------------------------ the dial halo
@@ -321,6 +323,7 @@ def build(b: vm.Build):
     arm(b, "arm_l", "hand_l", 1)
     arm(b, "arm_r", "hand_r", -1)
     key(b, "_key_hip")
-    key(b, "_key_air")
+    # The bow sits between the thumb and the first finger.
+    key(b, "_key_air", (.012, .035, -.027))
     head(b)
     halo(b)

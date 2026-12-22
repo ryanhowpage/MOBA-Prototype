@@ -66,10 +66,6 @@ func _simulate(delta: float) -> void:
 		die(null)
 
 
-## Ward body paint and trim: the pale station ceramic over gunmetal of the
-## team structures (NpcLook.STRUCTURE), so wards read as team kit, not loot.
-const PAINT := Color("AEB4BF")
-const TRIM := Color("3A404C")
 ## Lens glow at rest and at the top of a sensor ping (team light, so it may
 ## reach ArtDirection.GLOW_CAP but never past it; buoys that reuse _orb_mat
 ## for a non-team lamp follow the same cap).
@@ -86,101 +82,24 @@ var _legs: Array = []
 var _sight_mat: ShaderMaterial
 
 
-## The Lit Hull sentry: three trim legs, a painted mast and sensor head with
-## a dark ink outline, a team-lit lens that sweeps and flashes on each sensor
-## ping, and a lit team ring at its foot. Team color only as light.
+## The ward's model with its moving nodes (see SharedGear.vision_ward).
+func _gear() -> Node3D:
+	return SharedGear.vision_ward(team_color)
+
+
+## The sentry (its lens sweeps and flashes on each sensor ping, a slow signal
+## mote leaves its antenna) on a lit team ring. Team color only as light.
 func _build_visual() -> void:
-	_model = Node3D.new()
+	_model = _gear()
 	_model.name = "Model"
 	add_child(_model)
-	var paint := ArtDirection.paint_mat(PAINT)
-	ArtDirection.add_ink(paint, 0.014)
-	var trim := ArtDirection.trim_mat(TRIM)
-	ArtDirection.add_ink(trim, 0.012)
-	# Three splayed legs around a hub.
 	for k in 3:
-		var pivot := Node3D.new()
-		pivot.position.y = 0.36
-		pivot.rotation.y = k * TAU / 3.0
-		_model.add_child(pivot)
-		var leg := MeshInstance3D.new()
-		leg.mesh = ArtDirection.rounded_box(Vector3(0.06, 0.44, 0.06), 0.6)
-		leg.material_override = trim
-		leg.position = Vector3(0, -0.2, 0)
-		pivot.add_child(leg)
-		var foot := MeshInstance3D.new()
-		foot.mesh = ArtDirection.rounded_box(Vector3(0.1, 0.04, 0.14), 0.6)
-		foot.material_override = trim
-		foot.position = Vector3(0, -0.42, 0.02)
-		pivot.add_child(foot)
-		pivot.rotation.x = deg_to_rad(28.0)
-		_legs.append(pivot)
-	var mast := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.045
-	cyl.bottom_radius = 0.075
-	cyl.height = 0.56
-	cyl.radial_segments = 16
-	mast.mesh = cyl
-	mast.material_override = paint
-	mast.position.y = 0.6
-	_model.add_child(mast)
-	var collar := MeshInstance3D.new()
-	var cc := CylinderMesh.new()
-	cc.top_radius = 0.1
-	cc.bottom_radius = 0.12
-	cc.height = 0.08
-	cc.radial_segments = 16
-	collar.mesh = cc
-	collar.material_override = trim
-	collar.position.y = 0.36
-	_model.add_child(collar)
-	# The sensor head, turning slowly: a painted pod with a lens up front and
-	# a short antenna whose tip lets off a slow signal mote.
-	_head = Node3D.new()
-	_head.name = "Head"
-	_head.position.y = 0.95
-	_model.add_child(_head)
-	var pod := MeshInstance3D.new()
-	pod.mesh = ArtDirection.rounded_box(Vector3(0.3, 0.2, 0.26), 0.55)
-	pod.material_override = paint
-	_head.add_child(pod)
-	var visor := MeshInstance3D.new()
-	visor.mesh = ArtDirection.rounded_box(Vector3(0.24, 0.12, 0.05), 0.5)
-	visor.material_override = trim
-	visor.position = Vector3(0, 0.0, 0.13)
-	_head.add_child(visor)
-	var lens := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.055
-	sph.height = 0.11
-	lens.mesh = sph
-	lens.position = Vector3(0, 0.0, 0.16)
-	_orb_mat = DarkRelay.glow_mat(team_color, LENS_REST)
-	lens.material_override = _orb_mat
-	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_head.add_child(lens)
-	var ant := MeshInstance3D.new()
-	var ac := CylinderMesh.new()
-	ac.top_radius = 0.012
-	ac.bottom_radius = 0.02
-	ac.height = 0.22
-	ac.radial_segments = 8
-	ant.mesh = ac
-	ant.material_override = trim
-	ant.position = Vector3(-0.08, 0.2, -0.05)
-	_head.add_child(ant)
-	var tip := MeshInstance3D.new()
-	var ts := SphereMesh.new()
-	ts.radius = 0.025
-	ts.height = 0.05
-	tip.mesh = ts
-	tip.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP * 0.7)
-	tip.position = Vector3(-0.08, 0.32, -0.05)
-	tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_head.add_child(tip)
+		_legs.append(_model.get_node("Leg%d" % k))
+	_head = _model.get_node("Head")
+	_orb_mat = SharedGear.mat(_model, "Lens")
+	var tip: Vector3 = (_head.get_node("Tip") as Node3D).position
 	AbilityFx.particles(_head, {"tex": "dot", "col": Color(team_color.lightened(0.35), 0.7), "amount": 2, "life": 2.4,
-		"speed": 0.3, "dir": Vector3.UP, "spread": 12.0, "size": 0.08, "pos": Vector3(-0.08, 0.34, -0.05)}).name = "Signal"
+		"speed": 0.3, "dir": Vector3.UP, "spread": 12.0, "size": 0.08, "pos": tip + Vector3(0, 0.02, 0)}).name = "Signal"
 	add_child(ArtDirection.team_ring(team, team_color, 0.3))
 
 	# Your own team sees what the ward sees: its sight cut by the terrain.
@@ -211,7 +130,7 @@ func _deploy() -> void:
 	tw.tween_property(_model, "position:y", 0.0, 0.22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(_model, "scale", Vector3.ONE, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	for leg in _legs:
-		tw.tween_property(leg, "rotation:x", deg_to_rad(28.0), 0.16).set_delay(0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(leg, "rotation:x", deg_to_rad(SharedGear.LEG_SPLAY), 0.16).set_delay(0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	tw.chain().tween_callback(_landed)
 	if _ring != null:
 		_ring.scale = Vector3(0.05, 1.0, 0.05)

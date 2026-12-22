@@ -14,6 +14,11 @@ var _slit_mat: StandardMaterial3D
 var _blade: Node3D
 var _wisps: Array[MeshInstance3D] = []
 var _wisp_mat: StandardMaterial3D
+## Free to swing: the two torn tails of the cowl (on the back) and the pair of
+## blank pattern tags on the left hip.
+var _tail_l: Node3D
+var _tail_r: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -55,6 +60,9 @@ func _build() -> void:
 	_wisp_mat = glass_mat(tint, 0.55)
 	for i in 5:
 		_wisps.append(part(sphere(0.06, 6), _wisp_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self))
+	_tail_l = pivot(Vector3(0.075, 0.56, -0.115), torso)
+	_tail_r = pivot(Vector3(-0.075, 0.56, -0.115), torso)
+	_tags = pivot(Vector3(0.15, 0.1, 0.05), hips)
 
 
 func _pose(_delta: float) -> void:

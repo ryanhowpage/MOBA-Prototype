@@ -24,6 +24,24 @@ var _flame_r: MeshInstance3D
 var _rail_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _packs: Array[Node3D] = []
+## Loose pieces of the sculpted mesh, free to swing: the courier satchel on the
+## left hip, the parcel tag under the muzzle and the helmet's whip antenna.
+var _satchel: Node3D
+var _tag: Node3D
+var _antenna: Node3D
+## The sculpted arms bend at the elbow (_bend): each sleeve hangs from
+## _reach_*, each forearm from _fore_*, and the gloves sit on the gun
+## (_grip_*), so they stay on the handle and the rail in every pose.
+const UPPER_R := 0.27
+const UPPER_L := 0.33
+const ELBOW_R := Vector3(-1.0, -0.5, -0.8)
+const ELBOW_L := Vector3(0.7, -1.0, -0.1)
+var _reach_r: Node3D
+var _fore_r: Node3D
+var _grip_r: Node3D
+var _reach_l: Node3D
+var _fore_l: Node3D
+var _grip_l: Node3D
 
 
 func _build() -> void:
@@ -112,12 +130,55 @@ func _build() -> void:
 		"cast_snap": 2.6, "cast_accent": "recoil", "cast_amp": 1.0,
 	})
 	_hold_gun()
+	_satchel = pivot(Vector3(0.19, 0.1, 0.0), _torso)
+	_tag = pivot(Vector3(0.0, -0.09, 1.02), _gun)
+	_antenna = pivot(Vector3(0.165, 0.87, -0.03), _torso)
+	_reach_r = pivot(Vector3.ZERO, _arm_r)
+	_fore_r = pivot(Vector3(0, -UPPER_R, 0), _reach_r)
+	_grip_r = pivot(GRIP_R, _gun)
+	_reach_l = pivot(Vector3.ZERO, _arm_l)
+	_fore_l = pivot(Vector3(0, -UPPER_L, 0), _reach_l)
+	_grip_l = pivot(GRIP_L, _gun)
+	_hold_gun()
 
 
 ## Aims both arms at their grips on the railgun, wherever the pose put it.
 func _hold_gun() -> void:
 	reach_for(_arm_r, grip_on(_gun, ARM_R_AT, ARM_R_LEN, GRIP_R.y, GRIP_R.z, 0.5))
 	reach_for(_arm_l, grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95))
+	if _reach_r == null:
+		return
+	_bend(_arm_r, _reach_r, _fore_r, _grip_r, _gun.transform * GRIP_R, UPPER_R, ELBOW_R)
+	var at := grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95)
+	_bend(_arm_l, _reach_l, _fore_l, _grip_l, at, UPPER_L, ELBOW_L)
+
+
+## Bends one arm so its wrist meets `target` (torso space): both halves are
+## `half` long and the elbow points toward `out`. Past the arm's reach the
+## shoulder gives a little, then the hand lets go of the gun and stays on the
+## arm.
+func _bend(arm: Node3D, reach: Node3D, fore: Node3D, grip: Node3D, target: Vector3, half: float, out: Vector3) -> void:
+	var from := arm.position
+	var full := half * 1.99
+	var d := maxf(from.distance_to(target), 0.05)
+	var dir := (target - from) / d
+	if d > full:
+		from += dir * minf(d - full, 0.05)
+		d = full
+	var wrist := from + dir * d
+	var side := (out - dir * out.dot(dir)).normalized()
+	var elbow := from + dir * d * 0.5 + side * sqrt(half * half - d * d * 0.25)
+	var upper := Transform3D(_limb_basis(from - elbow, side), from)
+	reach.transform = arm.transform.affine_inverse() * upper
+	fore.transform = upper.affine_inverse() * Transform3D(_limb_basis(elbow - wrist, side), elbow)
+	grip.position = _gun.transform.affine_inverse() * wrist
+
+
+## +Y up the limb, +Z toward the side the elbow points to.
+static func _limb_basis(up: Vector3, side: Vector3) -> Basis:
+	var y := up.normalized()
+	var x := y.cross(side).normalized()
+	return Basis(x, y, x.cross(y))
 
 
 func _pose(_delta: float) -> void:
@@ -244,6 +305,7 @@ func _pose(_delta: float) -> void:
 	var check := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	_gun.rotation.x -= 0.18 * check
 	_rail_mat.emission_energy_multiplier += 2.5 * absf(sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * check
+	_satchel.rotation.x = -_torso.rotation.x  # hangs from the belt however far she leans
 	_hold_gun()
 
 
@@ -274,3 +336,4 @@ func _death_extra(d: float) -> void:
 	_flame_l.scale = Vector3(1.0, 0.05 + sputter, 1.0)
 	_flame_r.scale = _flame_l.scale
 	_flame_mat.emission_energy_multiplier = 3.0 * sputter
+	_hold_gun()
