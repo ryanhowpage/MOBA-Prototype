@@ -504,7 +504,7 @@ const RECIPES := {
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
 	# and growth each get their own look.
 	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "comet", "kit", "snowball"],
-	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "tow_line", "kit", ""],
+	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "comet_tow", "kit", ""],
 	"oort:E": ["90E6F0", "E8F8FF", "icebelt", "rink", "kit", ""],
 	"oort:R": ["E0F4FF", "A8D8FF", "icebelt", "heliopause", "kit", ""],
 	"passive:oort": ["B8E0FF", "FFFFFF", "icebelt", "belt", "kit", ""],
@@ -516,7 +516,7 @@ const RECIPES := {
 	"gyre:W": ["E8FF4A", "FFE0B0", "storm", "storm_wall", "kit", ""],
 	"gyre:E": ["FFE78A", "FFFFFF", "storm", "calm_eye", "kit", ""],
 	"gyre:R": ["E8A12A", "FFF2D8", "storm", "red_spot", "kit", ""],
-	"passive:gyre": ["FFE280", "FFFFFF", "storm", "pressure", "kit", ""],
+	"passive:gyre": ["FFE280", "FFFFFF", "storm", "low_pressure", "kit", ""],
 	# Cinder: re-entry red-orange with white-hot accents ("cinders").
 	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "slash", "kit", ""],
 	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "flashover", "kit", ""],

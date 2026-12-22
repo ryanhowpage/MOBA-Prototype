@@ -13,7 +13,7 @@ const COLD := ["2F9DB4", "B8F1FF", "FFFFFF"]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/oort.gdshader")
-	grounds = ["belt", "comet", "tow_line", "rink", "heliopause", "belt_chip", "belt_loan", "belt_bloom"]
+	grounds = ["belt", "comet", "comet_tow", "rink", "heliopause", "belt_chip", "belt_loan", "belt_bloom"]
 	shapes = ["snowball"]
 
 
@@ -37,7 +37,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"comet":
 			ice(root, RiseFx.ring(6, 0.7 * sc, Vector3(0.28, 0.6, 0.28) * sc, 0.55), 0.5)
 			snow(root, PuffFx.ring(6, 0.5 * sc, 0.5 * sc, 2.0, 0.6), 0.6)
-		"tow_line":
+		"comet_tow":
 			ice(root, RiseFx.ring(7, 0.85 * sc, Vector3(0.28, 0.85, 0.28) * sc, 0.2), 0.7)
 			snow(root, PuffFx.ring(7, 0.8 * sc, 0.5 * sc, 0.6, 1.2), 0.8)
 		"rink":

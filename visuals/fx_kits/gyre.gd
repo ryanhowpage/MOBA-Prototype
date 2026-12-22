@@ -11,7 +11,7 @@ const WIND := ["C99A3A", "FFE9A8", "FFFFFF"]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/gyre.gdshader")
-	grounds = ["pressure", "squall_line", "storm_wall", "calm_eye", "red_spot"]
+	grounds = ["low_pressure", "squall_line", "storm_wall", "calm_eye", "red_spot"]
 
 
 ## Wind winding up around `r`, `height` tall.
