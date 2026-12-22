@@ -71,8 +71,9 @@ type presence struct {
 	Players  int    `json:"players"`
 	Seats    int    `json:"seats"`
 	Protocol int    `json:"protocol"`
-	// Server is where they play. Friends only get it when Open: a public
-	// server with a free seat in the lobby. Otherwise it takes an invite.
+	// Server is where they play. Friends only get it when Open (a public
+	// server with a free seat in the lobby) or when they are there too.
+	// Otherwise it takes an invite.
 	Server  string `json:"server"`
 	Open    bool   `json:"open"`
 	channel string
@@ -295,13 +296,18 @@ func (s *service) socialReply(a account, channel string, full bool) (map[string]
 	friends, invites := []socialFriend{}, []socialInvite{}
 	s.social.mu.Lock()
 	defer s.social.mu.Unlock()
+	here := s.social.presence[a.ID].Server
 	for _, person := range list {
 		f := socialFriend{socialPerson: person, Seen: seen[person.ID]}
 		p := s.social.presence[person.ID]
 		if p.online(now) && !p.hidden {
 			f.presence, f.Channel, f.Seen = p, p.channel, now
 			if !p.Open || p.channel != channel {
-				f.Server, f.Open = "", false
+				f.Open = false
+				// Someone on the same server knows its address already.
+				if p.Server != here {
+					f.Server = ""
+				}
 			}
 		} else {
 			f.Status = "offline"

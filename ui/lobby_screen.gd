@@ -505,6 +505,7 @@ func _build() -> void:
 	buttons.add_child(_spectate_btn)
 	_friends_btn = _button("Invite Friends", Social.open_panel, false)
 	_friends_btn.tooltip_text = "See which friends are online and invite them to this lobby"
+	_friends_btn.hide()
 	buttons.add_child(_friends_btn)
 	buttons.add_child(_button("Leave  (Esc)", func() -> void: _back_to_menu(""), false))
 	_first_sel.hide()

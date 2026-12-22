@@ -25,7 +25,7 @@ const REPLY_LIMIT := 524288
 const OFFLINE_SCENES := {"res://main.tscn": "bots", "res://practice.tscn": "practice", "res://tutorial.tscn": "tutorial"}
 ## Seconds between looks (the service calls a player offline after a few
 ## missed ones, statusSeconds in friends.go).
-const GAPS := {"menu": 8.0, "lobby": 8.0, "draft": 12.0, "practice": 20.0, "bots": 20.0, "tutorial": 20.0, "watching": 40.0, "match": 40.0}
+const GAPS := {"menu": 8.0, "lobby": 8.0, "draft": 12.0, "practice": 12.0, "bots": 12.0, "tutorial": 12.0, "watching": 40.0, "match": 40.0}
 const PANEL_GAP := 4.0
 ## How often a change of scene or lobby is noticed.
 const CHECK_SECONDS := 0.25

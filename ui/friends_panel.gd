@@ -7,7 +7,7 @@ extends Control
 ## comes from the Social autoload; nothing is decided here. All text is in
 ## Title Case, like the main menu it opens on.
 
-const WIDTH := 420.0
+const WIDTH := 440.0
 ## Sections that start closed.
 const FOLDED := ["Recent Players", "Blocked"]
 
@@ -166,7 +166,12 @@ func _build() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", DarkRelay.SP_1)
-	scroll.add_child(_list)
+	# Room for the scroll bar beside the rows.
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_right", DarkRelay.SP_2)
+	scroll.add_child(inset)
+	inset.add_child(_list)
 
 	_hide = CheckButton.new()
 	_hide.text = "Appear Offline"
@@ -224,7 +229,7 @@ func _refresh() -> void:
 		_line("Can't Reach The Account Service. This List May Be Old.", DarkRelay.WARN)
 	if _section("Lobby Invites", Social.invites):
 		for p in Social.invites:
-			_row(p, "Invites You To " + Social.game_name(p), DarkRelay.GOOD,
+			_row(p, "%s · %d/%d" % [Social.game_name(p), int(p.players), int(p.seats)], DarkRelay.GOOD,
 				[_small("Join", _join.bind(p), true), _small("Dismiss", _do.bind("dismiss", {"id": p.id}, ""))])
 	if _section("Friend Requests", Social.incoming):
 		for p in Social.incoming:

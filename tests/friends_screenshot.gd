@@ -76,13 +76,13 @@ func _run() -> void:
 	await _shot("panel")
 	var panel := Social._panel
 	_check(_inside(panel._drawer) and _inside(panel._hide), "the panel fits the window")
-	_check(panel._list.size.x <= panel._list.get_parent().size.x, "and its rows fit the panel")
+	_check(panel._list.size.x <= panel._list.get_parent().get_parent().size.x, "and its rows fit the panel")
 	panel._open["Recent Players"] = true
 	panel._open["Blocked"] = true
 	_service.discord.linked = true
 	await _look()
 	await get_tree().process_frame
-	var scroll: ScrollContainer = panel._list.get_parent()
+	var scroll: ScrollContainer = panel._list.get_parent().get_parent()
 	scroll.scroll_vertical = 9999
 	await _shot("panel_bottom")
 	Social.close_panel()

@@ -151,6 +151,11 @@ func TestPresenceAndInvites(t *testing.T) {
 	if fr := f.sync(b, inMenu).Friends[0]; fr.Server != "" || fr.Open {
 		t.Fatal("a private server's address shows without an invite")
 	}
+	f.sync(b, lobby)
+	if fr := f.sync(a, lobby).Friends[0]; fr.Server != "64.177.120.206:7778" || fr.Open {
+		t.Fatal("friends in the same lobby don't see each other there")
+	}
+	f.sync(b, inMenu)
 	f.act(a, "invite", id(c), 403)
 	f.act(a, "invite", id(b), 200)
 	if got = f.sync(b, inMenu); len(got.Invites) != 1 || got.Invites[0].Server != "64.177.120.206:7778" || got.Invites[0].Name != "Ada" || got.Invites[0].At != 0 && got.Invites[0].Map != "prime" {

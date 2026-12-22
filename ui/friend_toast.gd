@@ -52,10 +52,11 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(buttons)
-	var yes := _button("Join" if kind == "invite" else "Accept", _on_yes)
+	var invite := kind == "invite"
+	var yes := _button("Join" if invite else "Accept", _on_yes)
 	DarkRelay.make_primary(yes)
 	buttons.add_child(yes)
-	buttons.add_child(_button("Dismiss" if kind == "invite" else "Later", _on_no))
+	buttons.add_child(_button("Dismiss" if invite else "Later", _on_no))
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.18)
 
