@@ -50,14 +50,14 @@ static func tip_effect(c, target, healed: bool) -> bool:
 
 ## Stop at the first blocked part of the cable's path, even if the point
 ## beyond a thin wall is clear. Blast Walls use the normal dash clip.
-static func clear_destination(u, dest: Vector3) -> Vector3:
+static func clear_destination(u, dest: Vector3, include_structures := false) -> Vector3:
 	var origin: Vector3 = u.global_position
 	dest = Construct.clip_dash(u.team, origin, Game.clamp_near(origin, dest))
 	var steps := maxi(1, ceili(Game.flat_dist(origin, dest) / maxf(0.05, u.radius * 0.5)))
 	var clear := origin
 	for i in range(1, steps + 1):
 		var p := origin.lerp(dest, float(i) / steps)
-		if not Game.push_out_of_rocks(p, u.radius, clear, false).is_equal_approx(p):
+		if not Game.push_out_of_rocks(p, u.radius, clear, include_structures).is_equal_approx(p):
 			break
 		clear = p
 	return clear

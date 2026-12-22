@@ -92,6 +92,13 @@ static func in_band(origin: Vector3, d: Vector3, len: float, half_w: float, p: V
 
 
 func _strike() -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_strike_at_origin()
+	AirlockKit.effect_origin = previous
+
+
+func _strike_at_origin() -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
 	var origin := global_position

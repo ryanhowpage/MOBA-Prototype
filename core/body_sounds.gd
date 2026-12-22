@@ -20,6 +20,7 @@ extends Node
 ## bodies/<id>_loop.wav exists (its own kit makes it).
 const BODY := {
 	"accretor": {"step": "heavy", "move": "scrap", "pitch": 0.85},
+	"airlock": {"step": "robot", "pitch": 0.95},
 	"albedo": {"step": "heavy", "pitch": 1.05},
 	"ansible": {"step": "robot", "move": "gear", "pitch": 1.12},
 	"astronaut": {"step": "boot", "move": "hose"},
@@ -47,6 +48,8 @@ const BODY := {
 	"equinox": {"step": "light", "move": "brass", "pitch": 0.94},
 	"ferrite": {"step": "stone", "pitch": 0.9},
 	"flashpoint": {"step": "boot", "move": "hose"},
+	"flyby": {"step": "light", "move": "gear", "pitch": 1.08},
+	"gemini": {"step": "boot", "move": "hose", "pitch": 0.9},
 	"geyser": {"step": "claw"},
 	"glass": {"step": "light"},
 	"goobler": {"step": "boot", "move": "gear"},
@@ -59,6 +62,7 @@ const BODY := {
 	"kite": {"step": "light", "move": "gear", "pitch": 1.1},
 	"klaxon": {"step": "mech", "pitch": 0.95},
 	"lagrange": {"step": "heavy", "move": "gear"},
+	"launchpad": {"step": "mech", "move": "gear", "pitch": 0.78},
 	"lodestar": {"step": "robot", "move": "coat", "pitch": 0.9},
 	"lumen": {},
 	"magnetar": {"step": "boot", "move": "coat"},
@@ -81,6 +85,7 @@ const BODY := {
 	"rover": {},
 	"sable": {"step": "light", "move": "coat"},
 	"salvor": {"step": "heavy", "move": "chain", "pitch": 1.02},
+	"sapper": {"step": "boot", "move": "gear", "pitch": 0.94},
 	"sharkbite": {"step": "robot"},
 	"shear": {"step": "boot", "move": "gear"},
 	"solstice": {"step": "cloth"},

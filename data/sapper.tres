@@ -1,0 +1,224 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Shaped Charge"
+kind = "shaped_charge"
+damage = 70
+damage_per_rank = 35
+bonus_ad_ratio = 0.8
+damage_type = "kinetic"
+cooldown = 8
+cooldown_per_rank = -0.5
+cast_range = 2
+mana_cost = 40
+kit_text = "Plant a directional charge. Recast to detonate it early."
+duration = 1.5
+recast_window = 1.5
+radius = 4
+sapper_cone = 90
+slow_pct = 0.3
+slow_duration = 1
+sapper_count = 3
+sapper_structure_count = 3
+sapper_sticky_time = 2
+sapper_sticky_damage = 30
+sapper_sticky_per_rank = 20
+sapper_sticky_ratio = 0.4
+sapper_structure_mult = 1.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Blast Jump"
+kind = "blast_jump"
+damage = 50
+damage_per_rank = 25
+bonus_ad_ratio = 0.5
+damage_type = "kinetic"
+cooldown = 14
+cooldown_per_rank = -1
+cast_range = 5
+mana_cost = 50
+kit_text = "Leap to a point, damaging and slowing nearby enemies on landing."
+radius = 1.5
+leap_seconds = 0.35
+slow_pct = 0.25
+slow_duration = 1
+self_shield_duration = 2
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Blast Mat"
+kind = "blast_mat"
+damage = 60
+damage_per_rank = 30
+bonus_ad_ratio = 0.6
+damage_type = "kinetic"
+cooldown = 15
+cooldown_per_rank = -1
+cast_range = 3
+mana_cost = 45
+kit_text = "Raise a mat to reduce frontal damage. Recast to blast enemies back."
+radius = 3
+duration = 1.5
+recast_window = 1.5
+sapper_cone = 90
+sapper_guard_arc = 120
+sapper_guard_cut = 0.4
+sapper_push = 1.5
+speed = 15
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Controlled Demolition"
+kind = "controlled_demolition"
+damage = 150
+damage_per_rank = 100
+bonus_ad_ratio = 1
+damage_type = "kinetic"
+cooldown = 90
+cooldown_per_rank = -10
+cast_range = 2.5
+mana_cost = 100
+kit_text = "Plant a timed charge on an enemy Voyager or structure. Your hits shorten its fuse."
+duration = 3
+radius = 2
+splash_share = 0.5
+sapper_fuse_step = 0.5
+sapper_structure_damage = 300
+sapper_structure_per_rank = 150
+sapper_hp_share = 0.1
+sapper_minion_range = 8
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Breaching Hammer"
+description = "Casting an ability empowers your next attack for four seconds. The bonus hit heals you against Voyagers and hits structures harder."
+trigger = "always"
+effect = "breaching_hammer"
+amount = 20
+amount_per_level = 4
+duration = 4
+sapper_kin_ratio = 0.3
+sapper_structure_mult = 1.5
+heal_share = 0.4
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Bigger Charges"
+ability_mods = {"Q": {"radius": 1}}
+description = "Shaped Charge reaches 5 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Hot Wire"
+ability_mods = {"Q": {"sapper_structure_count": -1}}
+description = "Every second attack on a structure sticks a charge."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "High Jump"
+ability_mods = {"W": {"cast_range": 1.5}}
+description = "Blast Jump reaches 6.5 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Soft Landing"
+ability_mods = {"W": {"self_shield": 60, "bonus_hp_ratio": 0.06}}
+description = "On landing, gain a shield for 60 plus 6% bonus health for 2 s."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Thick Mat"
+ability_mods = {"E": {"sapper_guard_cut": 0.2}}
+description = "Blast Mat reduces frontal damage by 60%."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Shrapnel Mat"
+ability_mods = {"E": {"sapper_push": 1}}
+description = "Blast Mat knocks enemies back 2.5 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Rushed Timer"
+ability_mods = {"R": {"duration": -1}}
+description = "Controlled Demolition starts with a 2 s fuse."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Daisy Chain"
+ability_mods = {"R": {"radius": 1, "splash_share": 0.25}}
+description = "Controlled Demolition splashes 75% damage within 3 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.541176, 0.231373, 0.070588, 1)
+display_name = "Sapper"
+title = "The Demolitionist"
+champion_class = "Fighter"
+secondary_class = ""
+faction = "Drifter"
+color_mark = "checks"
+lore = "Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home."
+backstory = "Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home. He was the one who walked back in to check the charges that didn't go off, and he never lost a crewmate to a late blast. He still walks in first. These days the stations shoot back."
+description = "Prime your hammer between casts, stick charges to enemies and breach their defenses."
+max_hp = 640
+hp_per_level = 100
+hp_regen = 1.8
+max_mana = 320
+mana_per_level = 24
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 65
+ad_per_level = 3.5
+attack_speed = 0.7
+attack_range = 1.6
+projectile_speed = 0
+armor = 28
+armor_per_level = 4.2
+energy_resist = 32
+energy_resist_per_level = 1.5
+move_speed = 3.75
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

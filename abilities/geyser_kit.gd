@@ -79,7 +79,7 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var pos := origin + (point - origin).limit_length(a.cast_range)
 	match a.kind:
 		"crackline":
-			pos = origin + dir * a.cast_range
+			pos = AirlockKit.clip(origin, origin + dir * a.cast_range)
 			queue_event("line", a.delay, pos, {"start": origin, "ability": a})
 			fx(c, "line", pos, {"dur": a.delay, "r": a.width, "sx": origin.x, "sz": origin.z})
 		"steam_mantle":
@@ -115,7 +115,7 @@ func landed(c) -> void:
 func nearby(c, pos: Vector3, radius: float) -> Array:
 	var out := []
 	for u in Game.enemies_of(c.team):
-		if u.targetable and not u.is_structure and not u.is_ward and Game.flat_dist(u.global_position, pos) <= radius:
+		if u.targetable and not u.is_structure and not u.is_ward and not AirlockKit.separated(pos, u.global_position) and Game.flat_dist(u.global_position, pos) <= radius:
 			out.append(u)
 	return out
 
@@ -164,6 +164,10 @@ func tick(c, delta: float) -> void:
 		resolve(c, event)
 
 func resolve(c, event: Dictionary) -> void:
+	var origin: Vector3 = event.get("start", event.pos)
+	AirlockKit.at_origin(origin, _erupt.bind(c, event))
+
+func _erupt(c, event: Dictionary) -> void:
 	var pos: Vector3 = event.pos
 	var a: AbilityData = event.get("ability")
 	match event.kind:
@@ -183,12 +187,14 @@ func resolve(c, event: Dictionary) -> void:
 				try_knockup(c, u, p.crust_knockup, "crust")
 		"line":
 			fx(c, "line_erupt", pos, {"r": a.width, "sx": event.start.x, "sz": event.start.z})
-			var axis: Vector3 = event.start.direction_to(pos)
-			for u in nearby(c, event.start, a.cast_range + a.width):
+			var end := AirlockKit.clip(event.start, pos)
+			var axis: Vector3 = event.start.direction_to(end)
+			var length := Game.flat_dist(event.start, end)
+			for u in nearby(c, event.start, length + a.width):
 				var p: Vector3 = u.global_position
 				p.y = pos.y
 				var along := axis.dot(p - Vector3(event.start))
-				if along >= 0.0 and along <= a.cast_range and p.distance_to(event.start + axis * along) <= a.width * 0.5:
+				if along >= 0.0 and along <= length and p.distance_to(event.start + axis * along) <= a.width * 0.5:
 					if damage(c, u, a):
 						try_knockup(c, u, a.geyser_knockup, "line")
 		"ring":

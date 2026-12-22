@@ -104,7 +104,7 @@ static func swap(owner) -> bool:
 	ReactorPage.move_self(owner, Vector3(there.x, here.y, there.z))
 	owner._last_pos = owner.global_position
 	owner.move_target = null
-	img.global_position = Vector3(here.x, 0.0, here.z)
+	img.global_position = AirlockKit.clip(there, Vector3(here.x, 0.0, here.z))
 	img.rotation.y = owner.rotation.y
 	img.life = img.max_life
 	return true

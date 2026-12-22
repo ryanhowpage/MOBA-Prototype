@@ -31,19 +31,19 @@ const SWING_DEG := 110.0
 ## listed slashes from side to side.
 const STYLES := {
 	"ballast": "chop", "bivouac": "chop", "coupler": "chop", "meridian": "chop",
-	"redshift": "chop", "rivet": "chop", "salvor": "chop", "summit": "chop",
+	"redshift": "chop", "rivet": "chop", "salvor": "chop", "sapper": "chop", "summit": "chop",
 	"torque": "chop", "vigil": "chop",
 	"breach": "thrust", "bulkhead": "thrust", "coil": "thrust", "drydock": "thrust", "hawser": "thrust",
 	"hush": "thrust", "regolith": "thrust", "sharkbite": "thrust",
 	"albedo": "bash", "comet": "bash", "cordon": "bash", "crucible": "bash",
 	"ferrite": "bash", "geyser": "bash", "klaxon": "bash", "lagrange": "bash", "parsec": "bash", "perihelion": "bash",
-	"rime": "bash", "rover": "bash", "umbra": "bash",
+	"rime": "bash", "rover": "bash", "umbra": "bash", "flyby": "bash", "launchpad": "bash",
 }
 ## How high the weapon travels, in meters: sweeps cross the waist, thrusts and
 ## bashes go to the chest. HEIGHTS holds the ones that differ.
 const SWEEP_Y := 0.95
 const CHEST_Y := 1.2
-const HEIGHTS := {"breach": 1.5, "comet": 0.95, "drydock": 1.5, "geyser": 0.6, "hush": 1.0, "rover": 0.6, "torque": 1.1}
+const HEIGHTS := {"breach": 1.5, "comet": 0.95, "drydock": 1.5, "flyby": 1.0, "geyser": 0.6, "hush": 1.0, "launchpad": 0.5, "rover": 0.6, "torque": 1.1}
 ## How much bigger than they are drawn the hits of HandShots land.
 const HIT_SIZE := 1.35
 static var _arc_cache := {}

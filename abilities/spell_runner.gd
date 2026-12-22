@@ -124,7 +124,7 @@ static func allies_near(caster, r: float) -> Array:
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
 			continue
-		if u == caster or Game.flat_dist(u.global_position, caster.global_position) <= r + u.radius:
+		if u == caster or (not AirlockKit.blocked(caster, u) and Game.flat_dist(u.global_position, caster.global_position) <= r + u.radius):
 			out.append(u)
 	if not out.has(caster) and caster.alive:
 		out.push_front(caster)
@@ -137,7 +137,7 @@ static func enemy_champion_near(caster, point: Vector3, reach: float):
 	var best = null
 	var best_d := INF
 	for e in Game.visible_enemies_of(caster.team):
-		if not (e.is_champion and e.alive and e.targetable):
+		if not (e.is_champion and e.alive and e.targetable) or AirlockKit.blocked(caster, e):
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > reach + caster.radius + e.radius:
 			continue
@@ -152,7 +152,7 @@ static func enemy_champion_near(caster, point: Vector3, reach: float):
 static func can_claw(caster, u, reach: float) -> bool:
 	return is_instance_valid(u) and u.alive and u.targetable and u.team != caster.team \
 		and not (u is AlliedHauler) and (u.is_monster or u is Minion) \
-		and Game.can_see(caster.team, u) \
+		and Game.can_see(caster.team, u) and not AirlockKit.blocked(caster, u) \
 		and Game.flat_dist(caster.global_position, u.global_position) <= reach + caster.radius + u.radius
 
 

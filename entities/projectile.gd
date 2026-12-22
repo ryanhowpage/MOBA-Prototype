@@ -13,7 +13,10 @@ var damage_type := Unit.DMG_KINETIC
 ## The attack was a critical hit (rolled when it was fired; damage already
 ## includes the multiplier).
 var crit := false
+## Landing passive captured when this attack was released.
+var pad_slow: PassiveData
 ## A second round deals damage without repeating attack callbacks.
+var gemini_attack: Dictionary = {}
 var follow_up := false
 var speed := 20.0
 var color := Color.WHITE
@@ -229,6 +232,13 @@ func _pose_minion_shot(to: Vector3, d: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_advance_shot(delta)
+	AirlockKit.effect_origin = previous
+
+
+func _advance_shot(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive or (follow_up and not target.targetable):
 		queue_free()
 		return
@@ -236,6 +246,10 @@ func _process(delta: float) -> void:
 	var to := aim - global_position
 	var d := to.length()
 	var step := speed * delta
+	var next := aim if d <= step + HIT_MARGIN else global_position.move_toward(aim, step)
+	if not AirlockKit.clip(global_position, next).is_equal_approx(next):
+		queue_free()
+		return
 	if d <= step + HIT_MARGIN:
 		if target is RelayBeast and not target.targetable:
 			queue_free()
@@ -269,6 +283,10 @@ func _process(delta: float) -> void:
 			if charged_bonus > 0.0 and src is Champion:
 				src._charged_bonus = charged_bonus
 			src._on_attack_landed(target, dealt)
+			if not gemini_attack.is_empty():
+				GeminiKit.landed(src, target, gemini_attack)
+			if pad_slow != null and dealt > 0.0:
+				LaunchpadKit.passive_slow(src, target, pad_slow)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():

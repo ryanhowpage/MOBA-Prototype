@@ -8,7 +8,7 @@ const IDS := [
 	"sun_and_eclipse", "model_and_clock", "broken_time", "elders_favorite",
 	"matched_heat", "always_racing", "forge_and_reactor", "mirror_wall",
 	"polished_plates", "lit_route", "reading_the_light", "marching_beat",
-	"lost_light", "tied_off",
+	"lost_light", "twin_launch", "slingshot", "tied_off",
 ]
 
 var failures := 0
@@ -322,3 +322,56 @@ func _case_lost_light() -> bool:
 	var haste := a.ability_haste
 	syn.on_takedown(b, a, [])
 	return a.gold == gold + 40 and a.ability_haste == haste + 20
+
+
+func _case_twin_launch() -> bool:
+	var pair := syn.find_bond(a, "twin_launch")
+	b.cooldowns.R = 60.0
+	b.position.x = pair.data.params.range_m + 0.1
+	syn.on_ability_cast(a, a.abilities.R)
+	if b.cooldowns.R != 60.0 or pair.fires != 0:
+		return false
+	b.position.x = pair.data.params.range_m
+	syn.on_ability_cast(a, a.abilities.Q)
+	if b.cooldowns.R != 60.0:
+		return false
+	a.ranks.R = 1
+	a._refresh_ability("R")
+	if not a.cast("R", a.position) or b.cooldowns.R != 0 or pair.fires != 1:
+		return false
+	if not syn.find_bond(a, "wayfinder_crew").is_empty():
+		return false
+	var third := champ(load("res://data/astronaut.tres"), a.team, 4)
+	syn.rebuild()
+	var squad := syn.find_bond(a, "wayfinder_crew")
+	return not squad.is_empty() and squad.members.size() == 3 and [a, b, third].all(
+		func(c): return c in squad.members and (c.bond_badges & Champion.SQUAD_BADGE) != 0)
+
+
+func _case_slingshot() -> bool:
+	var pair := syn.find_bond(a, "slingshot")
+	LaunchpadKit.launch(a, b, b.position + Vector3.RIGHT, a.abilities.R)
+	LaunchpadKit.tick_flight(b, a.abilities.R.flight_time)
+	if b.flyby.assist_left != 0 or pair.fires != 0:
+		return false
+	b.cc_immune_time = 0.0
+	var w: AbilityData = a.abilities.W
+	var pad := LaunchpadKit.make_zone(a, w, "pad", b.position, Vector3.RIGHT, w.duration, w.radius)
+	pad._process(0.01)
+	if b.pad_flight.is_empty() or b.flyby.assist_left != 0:
+		return false
+	LaunchpadKit.tick_flight(b, w.flight_time)
+	if pair.fires != 1 or b.flyby.assist_left != b.data.passive.flyby_attack_window:
+		return false
+	if not is_equal_approx(b.haste_move_pct, b.passive_value("move_speed_pct")) or b.haste_fade_total != b.data.passive.duration:
+		return false
+	var hp := foe.hp
+	b.flyby.attack(b, foe)
+	if b.flyby.assist_left != 0 or foe.hp >= hp:
+		return false
+	LoreBondsV.pad_landed(a, b)
+	if pair.fires != 1 or b.flyby.assist_left != 0:
+		return false
+	Game.match_time += pair.data.params.cooldown_s
+	LoreBondsV.pad_landed(a, b)
+	return pair.fires == 2 and b.flyby.assist_left > 0

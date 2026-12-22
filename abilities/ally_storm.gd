@@ -85,6 +85,10 @@ func _process(delta: float) -> void:
 
 
 func _tick() -> void:
+	AirlockKit.at_origin(global_position, _tick_from_center)
+
+
+func _tick_from_center() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if src != null and src.has_method("note_buffed"):
 		src.note_buffed(target, TICK * 3.0)
@@ -111,7 +115,7 @@ func _enemies_inside(c: Vector3, body: float) -> Array:
 	for e in Game.enemies_of(team):
 		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
 			continue
-		if Game.flat_dist(e.global_position, c) <= radius + e.radius * body:
+		if not AirlockKit.separated(c, e.global_position) and Game.flat_dist(e.global_position, c) <= radius + e.radius * body:
 			out.append(e)
 	return out
 

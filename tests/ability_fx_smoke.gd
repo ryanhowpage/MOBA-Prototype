@@ -644,8 +644,9 @@ func _test_champion(d: ChampionData) -> void:
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
 		var stow_minion: Minion = null
-		if a.kind in ["gut_hook", "jump_ship"]:
+		if a.kind in ["gut_hook", "jump_ship", "close_pass", "escape_velocity", "controlled_demolition", "outer_door"]:
 			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			enemy.knocked = false
 			_place(enemy, me + Vector3(1.6, 0, 0))
 			await get_tree().create_timer(0.3).timeout
 		if a.kind == "stow":

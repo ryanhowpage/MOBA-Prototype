@@ -22,7 +22,8 @@ extends RefCounted
 ## "flash" names the model script's own muzzle flashes: they shrink to the
 ## barrel's width.
 ## "attack" is how many of the guns one basic attack lights (1 when left out;
-## 0 for a weapon that only an ability fires). "at" picks one gun when the
+## 0 for a weapon that only an ability fires). "when" names the model script's
+## variable that says the gun is in use, for a Voyager who also fights without it. "at" picks one gun when the
 ## model script keeps them in an array.
 ## Beepis's own script drives its laser (entities/models/beepis.gd), because
 ## Charged Slug and Courier's Rhythm change it.
@@ -35,6 +36,14 @@ const ROWS := {
 			"color": Color("FF4FB0"), "shot": "slug", "radius": 0.05, "exit": 0.07}],
 		"dim": {"_charge_mat": 0.22},
 		"casts": {"Q": [1.7, 0.05], "R": [2.3, 0.05]},
+	},
+	# A coil cage behind a fat barrel. Only the Far half shoots.
+	"gemini": {
+		"guns": [{"node": "_launcher", "path": [Vector3(0, 0.172, 0.18), Vector3(0, 0.172, 0.412)],
+			"openings": [Vector3(0, 0.172, 0.217), Vector3(0, 0.172, 0.251)],
+			"color": Color("6FA8FF"), "shot": "plasma", "radius": 0.05, "bore": 0.046, "exit": 0.05}],
+		"when": "_far",
+		"casts": {"Q": [1.8, 0.05]},
 	},
 	# A beaded glass barrel in a brass cage: the light fills the glass.
 	"photon": {
@@ -210,6 +219,8 @@ static func _guns_of(u: Variant) -> Array:
 	if m == null:
 		return []
 	if m.gun_shots != null:
+		if not m.gun_shots._in_use():
+			return []
 		m.gun_shots._make()
 		return m.gun_shots._guns
 	return [m.get("_laser")] if m.get("_laser") is GunCharge else []
@@ -462,15 +473,21 @@ func stop() -> void:
 		g.stop()
 
 
+## False while the Voyager fights without the gun ("when").
+func _in_use() -> bool:
+	var when: String = ROWS[_model.voyager_id].get("when", "")
+	return when == "" or bool(_model.get(when))
+
+
 func attacked() -> void:
-	if not _attacks:
+	if not (_attacks and _in_use()):
 		return
 	_make()
 	_fire = true
 
 
 func cast(key: String) -> void:
-	if not _casts.has(key):
+	if not (_casts.has(key) and _in_use()):
 		return
 	_make()
 	var c: Array = _casts[key]
@@ -480,7 +497,7 @@ func cast(key: String) -> void:
 
 ## Every frame, after the model is posed. `winding` is an attack winding up.
 func update(delta: float, winding: bool) -> void:
-	winding = winding and _attacks
+	winding = winding and _attacks and _in_use()
 	if winding:
 		_make()
 	_follow()
