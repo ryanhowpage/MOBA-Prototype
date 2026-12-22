@@ -414,7 +414,11 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 	for accent in [false, true]:
 		var motif := AbilityFx.motif_spec(recipe, "burst", 1.0, accent)
 		AbilityFx.tex(motif.tex)
+	# A Voyager kit draws its casts and grounds itself (visuals/fx_kits/).
+	var kit := FxKit.of(recipe.key)
 	var form_key: String = "form:" + recipe.form
+	if recipe.form == "kit":
+		form_key += recipe.key
 	if not seen.has(form_key):
 		seen[form_key] = true
 		AbilityFx.cast_form(root, recipe)
@@ -422,8 +426,11 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 	if recipe.shape != "" and not seen.has(shape_key):
 		seen[shape_key] = true
 		AbilityFx._shape(root, recipe, 0.6)
-	if recipe.ground != "" and not seen.has("decal"):
-		seen["decal"] = true
+	var decal_key := "decal"
+	if kit != null and recipe.ground in kit.grounds:
+		decal_key += kit.shader.resource_path
+	if recipe.ground != "" and not seen.has(decal_key):
+		seen[decal_key] = true
 		AbilityFx.ground_decal(root, Vector3.ZERO, recipe, 1.0, Color.WHITE, recipe.ground)
 
 static func _warm_statuses(root: Node3D, a: AbilityData, seen: Dictionary) -> void:

@@ -25,6 +25,9 @@ var _light_mat: StandardMaterial3D
 ## that keep the fist on the shield's handle wherever a pose puts it (_hold).
 var _reach_l: Node3D
 var _fore_l: Node3D
+## The left fist, at the end of the forearm: closed round the handle until he
+## falls, then it goes with the arm.
+var _fist_l: Node3D
 ## Loose parts, for swinging: the two coat tails behind the legs, the book of
 ## the Evacuation Charter on the belt, and the tether's hook under the reel.
 var _tail_l: Node3D
@@ -83,6 +86,7 @@ func _build() -> void:
 	_tail_r = pivot(Vector3(-0.1, 0.1, -0.15), hips)
 	_charter = pivot(Vector3(-0.15, 0.1, 0.15), hips)
 	_hook = pivot(Vector3(0.4, 0.4, -0.07), _shield)
+	_fist_l = pivot(Vector3(0, -FORE, 0), _fore_l)
 
 
 func _pose(_delta: float) -> void:
@@ -185,6 +189,7 @@ func _hold() -> void:
 	var low := (elbow - dir * d).normalized()
 	_reach_l.transform = Transform3D(Basis(side, up, side.cross(up)), dir * give)
 	_fore_l.transform = _reach_l.transform.affine_inverse() * Transform3D(Basis(side, low, side.cross(low)), dir * give + elbow)
+	_fist_l.transform = (arm_l.transform * _reach_l.transform * _fore_l.transform).affine_inverse() * body.affine_inverse() * _shield.transform * Transform3D(Basis.IDENTITY, GRIP)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -221,6 +226,7 @@ func _death_extra(d: float) -> void:
 	var let_go := ease01(d / 0.4)
 	_reach_l.transform = _reach_l.transform.interpolate_with(Transform3D.IDENTITY, let_go)
 	_fore_l.transform = _fore_l.transform.interpolate_with(Transform3D(Basis.IDENTITY, Vector3(0.0, -UPPER, 0.0)), let_go)
+	_fist_l.transform = _fist_l.transform.interpolate_with(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, -FORE, 0.0)), let_go)
 
 
 ## Strength of the idle flourish for this model's own idle touch: the same

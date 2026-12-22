@@ -311,7 +311,7 @@ def arm(b, name, side):
         b.add(vm.torus(r, .0055, 14, 3), BRASS, fore, at=name, local=tr(0, y, 0))
     hy = (b.mat(name).inverted() @ b.mat("hand_l" if side > 0 else "hand_r").translation).y
     b.add(vm.loft([(-.50, .050, .050, 2), (hy + .045, .044, .046, 2)], 12, cap0=None, cap1=None), IVORY, fore, at=name)
-    b.add(k.fist(side, .021), IVORY, fore, at=name, local=tr(.006 * side, hy - .010, .004))
+    b.add(k.fist(-side, .021), IVORY, fore, at=name, local=tr(.006 * side, hy - .010, .004))
     return upper
 
 

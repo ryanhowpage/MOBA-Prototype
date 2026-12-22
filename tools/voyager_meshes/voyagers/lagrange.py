@@ -475,9 +475,9 @@ def arm(b, name, side, i):
     low.plate(k.plate([(-.054, -.048), (.054, -.048), (.070, -.020), (.070, .030), (.044, .056), (-.044, .056), (-.070, .030), (-.070, -.020)], .026, .007), DARK, out)
     low.lit(k.block(.090, .016, .034, .003), "tint", out @ tr(0, .016, 0), flat=True)
     low(vm.loft([(-.515, .072, .074, 2), (-.560, .066, .070, 2)], 12, cap0=None, cap1=None), DARK)
-    low(k.fist(side, .028), PAINT, tr(0, -.598, 0) @ vm.scl(1.55, 1.50, 1.60), hexa=GLOVE)
-    low.plate(k.block(.034, .110, .176, .012), METAL, tr(.052 * side * -1 - .012 * side, -.590, 0), hexa=IRON)
-    low.plate(k.block(.046, .036, .164, .010), METAL, tr(-.036 * side, -.655, 0), hexa=STEEL)
+    low(k.fist(-side, .028), PAINT, tr(0, -.598, 0) @ vm.scl(1.55, 1.50, 1.60), hexa=GLOVE)
+    low.plate(k.block(.034, .110, .176, .012), METAL, tr(.078 * side, -.590, 0), hexa=IRON)
+    low.plate(k.block(.046, .036, .164, .010), METAL, tr(.036 * side, -.655, 0), hexa=STEEL)
     buoy(b, "_buoys[%d]" % i)
 
 

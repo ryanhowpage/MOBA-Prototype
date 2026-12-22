@@ -59,7 +59,7 @@ const THEMES := {
 		"dust": Color(1.0, 0.66, 0.36, 0.8), "dust_count": 200, "dust_size": 0.085,
 		"wind": Vector3(0.22, 0.16, 0.1),
 		"streaks": 0,
-		"shaft": Color(1.0, 0.84, 0.64), "shafts": 10, "shaft_strength": 0.17,
+		"shaft": Color(1.0, 0.82, 0.6), "shafts": 10, "shaft_strength": 0.08,
 		"ripple": Color(1.0, 0.9, 0.72, 0.9),
 		"creature": "gull",
 		"seed": 23,
@@ -69,7 +69,7 @@ const THEMES := {
 		"dust": Color(0.85, 0.94, 1.0, 0.75), "dust_count": 220, "dust_size": 0.08,
 		"wind": Vector3(1.6, -0.05, 0.55),
 		"streaks": 36,
-		"shaft": Color(0.78, 0.88, 1.0), "shafts": 6, "shaft_strength": 0.21,
+		"shaft": Color(0.78, 0.88, 1.0), "shafts": 6, "shaft_strength": 0.15,
 		"ripple": Color(0, 0, 0, 0),
 		"creature": "whale",
 		"seed": 37,
@@ -801,18 +801,18 @@ func _build_gulls() -> void:
 	_add_flock(mesh, rows, Color(0.42, 0.4, 0.38), Color(1.0, 0.62, 0.3), 1.1, 5.5, 0.22, 0.0)
 
 
-## Sky whales: two long silhouettes swimming slowly through the void beside
-## the deck, outside the rim, with a row of faint lights down each flank.
-## (The Spire's nebula is drawn at deck level, so they swim just above it.)
+## Sky whales: two long silhouettes swimming slowly through the open sky
+## below the deck, past its struts and above the cloud sea (SpireLook), with a
+## row of faint lights down each flank.
 func _build_whales() -> void:
 	var mesh := _whale_mesh()
 	var rows := []
 	var side := Game.map_half.y
 	for i in 2:
-		var z := (side + _rng.randf_range(9.0, 13.0)) * (1.0 if i == 0 else -1.0)
+		var z := (side + _rng.randf_range(17.0, 21.0)) * (1.0 if i == 0 else -1.0)
 		rows.append({"kind": "cruise", "z": z, "span": Game.map_half.x + 50.0,
 			"speed": _rng.randf_range(2.2, 3.0) * (1.0 if i == 0 else -1.0), "phase": _rng.randf(),
-			"y": _rng.randf_range(1.2, 2.0), "bob": 0.5, "scale": _rng.randf_range(0.85, 1.05), "seed": _rng.randf()})
+			"y": _rng.randf_range(-15.0, -12.0), "bob": 0.8, "scale": _rng.randf_range(1.5, 1.8), "seed": _rng.randf()})
 	_add_flock(mesh, rows, Color(0.15, 0.17, 0.23), Color(0.6, 0.85, 1.0), 1.1, 0.45, 0.0, 0.45)
 
 

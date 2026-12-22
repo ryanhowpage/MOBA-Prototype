@@ -525,8 +525,8 @@ def shield(b):
     add(vm.tube([(0, gy - .150, -.030), (0, gy - .135, gz + .012), (0, gy - .110, gz), (0, gy + .110, gz), (0, gy + .135, gz + .012), (0, gy + .150, -.030)], .017, 8), PAINT, hexa=BLACK)
     for y in (gy - .150, gy + .150):
         add.plate(k.block(.080, .056, .024, .006), METAL, tr(0, y, -.034), hexa=STEEL)
-    # The fist, closed round the handle (it stays there when the arm lets go).
-    add(k.fist(1, .020), PAINT, tr(0, gy, gz) @ rot(x=90) @ rot(z=-20) @ vm.scl(1.28, 1.28, 1.28), hexa=DEEP)
+    # The fist, closed round the handle (the script holds it there until he falls).
+    Kit(b, "_fist_l", b.bone("_fist_l"))(k.fist(-1, .020), PAINT, rot(x=90) @ rot(z=-20) @ vm.scl(1.28, 1.28, 1.28), hexa=DEEP)
 
     # Tether reel on the rim: two flanges, wound line, a crank.
     reel = tr(.335, .450, -.066) @ rot(z=-90)
