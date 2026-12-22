@@ -131,6 +131,8 @@ static func scan_probe(team_color: Color) -> Node3D:
 	for s in [-1.0, 1.0]:
 		var fan := _node(root, "FanL" if s > 0.0 else "FanR", Vector3(s * 0.34, 0.05, 0))
 		_part(fan, "DuctL" if s > 0.0 else "DuctR", PropLook.box(Vector3(0.2, 0.04, 0.14)), trim)
+		# The hub and blades alone, so they can turn (round Y) inside the duct.
+		_node(fan, "BladesL" if s > 0.0 else "BladesR", Vector3.ZERO)
 	var gimbal := _node(root, "Gimbal")
 	_part(gimbal, "Hoop", _torus(0.31, 0.36, 40, 8), trim, Vector3(0, -0.05, 0))
 	var pip := PropLook.light(DarkRelay.SIGNAL)
