@@ -15,11 +15,11 @@ uniform float age = 0.0;
 uniform float strikes = 15.0;
 uniform float power = 1.0;
 
-varying float seed;
-varying float up;
-varying float dark;
-varying float shown;
-varying float long;
+varying flat float seed;
+varying flat float up;
+varying flat float dark;
+varying flat float shown;
+varying flat float long;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
