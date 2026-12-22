@@ -57,90 +57,125 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	# Driver head rests behind the right shoulder; it swings down on an attack.
-	var strike := attack_kick * 2.4 - windup_blend * 0.4
-	arm_r.rotation = Vector3(-2.3 + strike, 0, -0.25)
+	arm_r.rotation = Vector3(-2.3, 0, -0.25)
 	_driver.rotation = Vector3(-1.48, 0.0, 0.0)
 	_driver.position = Vector3(0, -0.08, 0)
-	torso.rotation.x += attack_kick * 0.12
+	_apron.rotation = Vector3.ZERO
+	_piston_mat.emission_energy_multiplier = 1.2 + windup_blend * 2.5
+	if time == 0.0:
+		return
+
+	var hit := ease01(attack_kick / 0.84)
+	var load_arm := windup_blend * (1.0 - ease01(attack_kick / 0.38))
+	var follow := sin(PI * ease01((1.0 - attack_kick) / 0.57))
+	var t := cast_t()
+	var drive := ease01(t / 0.19) * cast_env()
+	var calm := (1.0 - hit) * (1.0 - load_arm) * (1.0 - drive)
+	# Only adjust the hat between swings. The free fist braces on the backswing.
+	var tip := sin(PI * clampf(fmod(time, 5.5) / 1.6, 0.0, 1.0)) * idle_weight() * calm * (1.0 - ease01(death_t / 0.16))
+	_arm(arm_l, Vector3(-2.7, 0.0, 0.1), tip)
+	head.rotation.x -= 0.2 * tip
+	_driver.rotation.x += 0.18 * maxf(sin(time * 12.0), 0.0) * tip
+	arm_r.rotation.x += 0.1 * tip
+
+	var pace := minf(stride_scale, 1.0)
+	var roll := sin(gait_phase - 0.42) * pace
+	var thump := sin(2.0 * gait_phase - 0.81) * pace
+	var breath := sin(1.9 * time) * idle_weight()
+	arm_r.rotation.x += (0.12 * roll - 0.035 * breath) * calm
+	_driver.rotation.x += (0.09 * thump - 0.15 * roll + 0.05 * breath) * calm
+	_driver.rotation.z = -0.09 * roll * calm
+	torso.rotation.z -= 0.067 * roll
+	arm_l.rotation.x -= 0.19 * step * calm
+
+	# Cock the die above the shoulder. At contact the head is already out
+	# in front. The shoulder rolls over it and then lifts the weight back.
+	_arm(arm_r, Vector3(-2.91, 0.0, -0.47), load_arm)
+	_arm(arm_l, Vector3(-1.12, 0.0, -0.33), load_arm)
+	_driver.rotation.x -= 0.38 * load_arm
+	torso.rotation.x -= 0.22 * load_arm
+	torso.rotation.y -= 0.24 * load_arm
+	_arm(arm_r, Vector3(-0.77 + 0.23 * follow, 0.0, -0.1 + 0.31 * follow), hit)
+	_arm(arm_l, Vector3(0.55, 0.0, 0.54), hit)
+	_driver.rotation.x = lerpf(_driver.rotation.x, -0.86 + 0.32 * follow, hit)
+	torso.rotation.x += 0.21 * hit + 0.13 * follow
+	torso.rotation.y += 0.14 * hit + 0.17 * follow
+	head.rotation.y -= 0.27 * hit
+	_apron.rotation = Vector3(-0.18 * follow, 0.13 * load_arm - 0.17 * follow, 0.08 * hit)
+	_apron.rotation.x -= pace * (0.13 + 0.085 * sin(2.0 * gait_phase - 1.13))
+	_apron.rotation.z += 0.185 * sin(gait_phase - 0.81) * pace
+	_apron.rotation.y -= 0.11 * roll
 	var piston := 1.2 + windup_blend * 2.5
-	# The piston light pulses with each nod of his idle flourish.
 	piston += 2.0 * maxf(0.0, sin(TAU * 2.0 * flourish_t())) * flourish()
-	# Idle: every 5.5 s he bounces the driver on his shoulder and pushes the
-	# hard hat back with his free hand.
-	var still := idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0))
-	var cycle := fmod(time, 5.5)
-	if cycle < 1.6:
-		var k := sin(PI * cycle / 1.6) * still
-		_driver.rotation.x += 0.18 * maxf(sin(cycle * 12.0), 0.0) * k
-		arm_r.rotation.x += 0.1 * maxf(sin(cycle * 12.0), 0.0) * k
-		_arm(arm_l, Vector3(-2.7, 0.0, 0.1), k)
-		head.rotation.x -= 0.2 * k
-	if cast_pulse > 0.0:
-		var t := cast_t()
-		var w := cast_env()
-		match cast_key:
-			"Q":
-				# Rivet Slam: plants the driver head-down beside him, free hand
-				# clamped on top, and revs it; the whole body judders with it.
-				var plant := ease01(t / 0.08)
-				var judder := sin(time * 60.0) * 0.025 * plant
-				_arm(arm_r, Vector3(-0.35, 0.0, -0.35), plant * w)
-				_driver.rotation.x = lerpf(_driver.rotation.x, 0.2, plant * w)
-				_arm(arm_l, Vector3(-0.9 + judder, 0.0, -0.55), plant * w)
-				hips.position.y -= ((0.05 * plant + judder) * w) * (1.0 - move_blend)
-				torso.rotation.x += (0.3 + judder) * plant * w
-				torso.rotation.y += 0.25 * plant * w
-				piston += (5.0 + 3.0 * float(fmod(time * 12.0, 1.0) < 0.5)) * plant * w
-			"W":
-				# Shoulder Check: turns side-on and drives the left shoulder in,
-				# low and leaning, the driver still slung on the right.
-				var go := ease01(t / 0.07)
-				torso.rotation.y -= 0.85 * go * w
-				torso.rotation.x += 0.3 * go * w
-				hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, go * w)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, go * w)
-				_arm(arm_l, Vector3(-0.35, 0.0, -0.25), go * w)
-				head.rotation.y += 0.5 * go * w
-				piston += 1.5 * w
-			"E":
-				# Overtime: shoves the driver straight up overhead one-handed
-				# and pumps the free fist down, chin up, clocking in.
-				var up := ease01(t / 0.08)
-				_arm(arm_r, Vector3(-3.05, 0.0, -0.1), up * w)
-				_driver.rotation.x = lerpf(_driver.rotation.x, 0.0, up * w)
-				_arm(arm_l, Vector3(0.55, 0.0, 0.2), up * w)
-				torso.rotation.x -= 0.15 * up * w
-				head.rotation.x -= 0.35 * up * w
-				hips.position.y += 0.03 * up * w
-				piston += 4.0 * up * w
-			"R":
-				# Pneumatic Driver: a crouch, a leap with the driver hoisted
-				# overhead in both hands, then he drives it down into the deck
-				# on landing and it hammers, shaking him with every stroke.
-				var crouch := ease01(t / 0.04) * (1.0 - ease01((t - 0.04) / 0.04))
-				var air := sin(PI * clampf((t - 0.05) / 0.4, 0.0, 1.0))
-				var drive := ease01((t - 0.4) / 0.07)
-				var pump := maxf(sin(time * 34.0), 0.0) * drive
-				hips.position.y += (0.55 * air - (0.05 * crouch + 0.05 * drive) * (1.0 - move_blend)) * w
-				leg_l.rotation.x -= 0.6 * air * w
-				leg_r.rotation.x -= 0.3 * air * w
-				leg_l.rotation.x -= 0.3 * drive * w
-				leg_r.rotation.x += 0.3 * drive * w
-				torso.rotation.x += (0.5 * drive - 0.15 * air + 0.3 * crouch + 0.03 * pump) * w
-				var x := lerpf(-2.9, -0.75, drive)
-				_arm(arm_r, Vector3(x, 0.0, -0.15), w)
-				_arm(arm_l, Vector3(x, 0.0, -0.4), w)
-				_driver.rotation.x = lerpf(_driver.rotation.x, lerpf(-1.3, 0.0, drive), w)
-				_driver.position.y -= 0.03 * pump * w
-				piston += (3.0 + 6.0 * pump) * w
+	var settle := sin(PI * ease01((t - 0.16) / 0.47))
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Bring the die down first, then bear down on the cycling piston.
+			var pump := sin(TAU * (t - 0.19) * 5.0) * drive
+			_arm(arm_r, Vector3(-0.61 + 0.052 * pump, 0.0, -0.31), drive)
+			_arm(arm_l, Vector3(-0.93 + 0.13 * settle, 0.0, -0.92), drive)
+			_driver.rotation.x = lerpf(_driver.rotation.x, 0.19, drive)
+			_driver.position.y += 0.021 * pump
+			hips.position.y -= (0.036 + 0.012 * pump) * drive * (1.0 - move_blend)
+			torso.rotation.x += (0.29 + 0.12 * settle) * drive
+			torso.rotation.y += 0.29 * drive
+			head.rotation.x += 0.12 * drive
+			_apron.rotation.x -= 0.17 * settle
+			piston += 5.0 * drive + 2.0 * pump
+		"W":
+			# The left shoulder leads. Keep the heavy tool trailing outside the charge.
+			torso.rotation.y -= (0.99 - 0.19 * settle) * drive
+			torso.rotation.x += (0.39 - 0.13 * settle) * drive
+			hips.position.y -= 0.055 * drive * (1.0 - move_blend)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.63, drive * (1.0 - move_blend))
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.48, drive * (1.0 - move_blend))
+			_arm(arm_l, Vector3(-0.39, 0.0, -0.39), drive)
+			_arm(arm_r, Vector3(-2.59, 0.0, -0.48), drive)
+			_driver.rotation.x -= 0.43 * drive
+			head.rotation.y += 0.62 * drive
+			_apron.rotation.y += 0.32 * drive
+			_apron.rotation.z -= 0.2 * settle
+			piston += 1.5 * drive
+		"E":
+			# Punch the driver skyward, stagger the free fist by a beat.
+			_arm(arm_r, Vector3(-2.97 + 0.18 * settle, 0.0, -0.26), drive)
+			_driver.rotation.x = lerpf(_driver.rotation.x, -0.1 + 0.23 * settle, drive)
+			_arm(arm_l, Vector3(0.57 - 1.42 * settle, 0.0, 0.45), drive)
+			torso.rotation.x -= 0.16 * drive
+			torso.rotation.z += 0.105 * drive
+			head.rotation.x -= 0.29 * drive
+			_apron.rotation.x -= 0.12 * settle
+			piston += 4.0 * drive
+		"R":
+			# A short vault into the first strike, then diminishing hammer strokes.
+			var lift := sin(PI * clampf(t / 0.2, 0.0, 1.0))
+			var slam := ease01((t - 0.085) / 0.115) * cast_env()
+			var pump := maxf(0.0, sin(TAU * (t - 0.2) * 4.6)) * slam * (1.0 - t)
+			hips.position.y += 0.36 * lift - 0.054 * slam * (1.0 - move_blend)
+			leg_l.rotation.x -= 0.61 * lift + 0.31 * slam
+			leg_r.rotation.x += 0.29 * lift + 0.26 * slam
+			_arm(arm_r, Vector3(-2.86, 0.0, -0.28), lift)
+			_arm(arm_r, Vector3(-0.94 - 0.28 * pump, 0.0, 0.32), slam)
+			_arm(arm_l, Vector3(-2.33, 0.0, -0.48), lift)
+			_arm(arm_l, Vector3(-1.13 - 0.22 * pump, 0.0, -1.09), slam)
+			_driver.rotation.x = lerpf(_driver.rotation.x, 0.40 + 0.12 * pump, slam)
+			_driver.position.y -= 0.033 * pump
+			torso.rotation.x += 0.53 * slam - 0.16 * lift - 0.13 * pump
+			torso.rotation.y += 0.16 * slam
+			_apron.rotation.x -= 0.23 * lift + 0.19 * settle
+			piston += 3.0 * slam + 6.0 * pump
 	_piston_mat.emission_energy_multiplier = piston
 
 
-## Death: the driver rolls loose in his slack grip and its piston light dies.
+## Let the heavy end fall clear of the right arm before the chest hits the deck.
 func _death_extra(d: float) -> void:
-	var fall := ease01((d - 0.05) / 0.35)
-	_driver.rotation = Vector3(-1.48, 0.0, 2.6 * fall)
-	_driver.position = Vector3(0.0, -0.08, 0.0)
-	_piston_mat.emission_energy_multiplier = 1.2 * (1.0 - fall)
+	var release := ease01((d - 0.12) / 0.5)
+	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
+	var wrist := body * hips.transform * torso.transform * arm_r.transform * hand_r.transform
+	var rest := Transform3D(Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.RIGHT, -0.76), Vector3(-0.67, 0.174, 0.6))
+	var loose := (wrist * _driver.transform).interpolate_with(rest, release)
+	loose.origin.x -= 0.18 * sin(PI * release)
+	loose.origin.y += 0.08 * sin(PI * clampf((d - 0.62) / 0.14, 0.0, 1.0))
+	_driver.transform = wrist.affine_inverse() * loose
+	_apron.rotation = Vector3(-0.26 * sin(PI * ease01(d / 0.75)), 0.0, 0.0)
+	_piston_mat.emission_energy_multiplier = 1.2 * (1.0 - release)

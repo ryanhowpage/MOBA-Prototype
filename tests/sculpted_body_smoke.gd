@@ -359,7 +359,10 @@ func _stale_check(id: String) -> void:
 	var mesh: ArrayMesh = load(SculptedBody.DIR + id + ".res")
 	var bones: PackedStringArray = SculptedBody.followed_paths(mesh.get_meta("bones"))
 	var before := SculptedBody.signature(plain, bones)
-	_check(before == mesh.get_meta("signature"), "%s: the model still matches its mesh" % id)
+	_check(SculptedBody.matches(mesh.get_meta("signature"), plain, bones), "%s: the model still matches its mesh" % id)
+	# Windows and Linux disagree on 0 or minus 0 (Spall drew without his mesh).
+	_check(before == SculptedBody._no_minus_zero(SculptedBody._described(plain, bones).replace(" 0.000,", " -0.000,")).md5_text(),
+		"%s: a minus zero does not make the mesh stale" % id)
 	var extra := MeshInstance3D.new()
 	extra.mesh = BoxMesh.new()
 	plain.add_child(extra)

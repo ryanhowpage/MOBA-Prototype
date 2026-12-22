@@ -72,6 +72,7 @@ var _death_hour := 0.0
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
+	kneel_pitch = 0.7  # the robe tears in a deeper slump
 	humanoid({"hip": 1.02, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.42, "torso_h": 0.62, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1, "arm_len": 0.64})
 	lean = 0.08
 	arm_swing = 0.28

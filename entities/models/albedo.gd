@@ -32,6 +32,7 @@ var _tab_r: Node3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
+	kneel_pitch = 0.7  # his skirt plates tear in a deeper slump
 	humanoid({"hip": 0.94, "hip_w": 0.17, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.16})
 	stride = 0.45
 	step_scale = 1.1
