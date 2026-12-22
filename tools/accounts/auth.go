@@ -89,6 +89,9 @@ func (s *service) callback(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return signInFailure(w, 400, "the request expired")
 	}
+	if mode == "friends" {
+		return s.discordAllowed(w, r, state)
+	}
 	if mode == "web" {
 		c, e := r.Cookie("ra_login")
 		if e != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(state)) != 1 {

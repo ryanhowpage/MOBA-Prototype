@@ -1,10 +1,13 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys and badges","notes":[
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys and badges; a friends list","notes":[
 			"Accounts: Finished online matches now earn account XP. Each level gives a Voyager Key, and a Key opens any one Voyager for good. New players start with 8 Voyagers, plus 16 more that are free each week. Nothing you earn makes you stronger in a match.",
 			"Accounts: DEV Testers, developers and contributors have badges, shown in the lobby, on loading cards, on the scoreboard and after the match. Developers and DEV Testers have every Voyager, new ones included.",
 			"Accounts: The new Profile screen (Collection, or your name at the top right of the main menu) shows your level, Keys, badges and Voyagers. To try unlocks the way a new player sees them, switch on Play As A New Player there.",
+			"Friends: Signed in with Discord, you now have a friends list: the Friends button on the main menu. Add players by name or from your recent matches, see who is online and what they are playing, and remove or block anyone. Appear Offline hides you.",
+			"Friends: Invite Friends in a lobby sends a pop-up with a Join button that takes your friend straight there. You can also join a friend's open lobby from the list. Nothing pops up during an online match.",
+			"Friends: Find Discord Friends adds your Discord friends who have a Relay account. It asks for your permission on Discord once, and you can turn it off at any time.",
 			"Voyager Select: A Voyager you haven't opened shows as Locked. You can open it with a Key right there, and you can still ban it. Everything stays open offline, against bots, in the Practice Range and on The Spire.",
 			"Accounts: The game and its servers no longer freeze for a moment when the account service is slow to answer.",
 			"Settings: Signed in with Discord, your key bindings, sound, cursor, gameplay, camera and casting settings, item builds, Reactor pages, draft plans and tier lists are now saved to your account and follow you to another computer. Window and graphics settings stay on each computer. Turn it off in Settings > Gameplay > Save Settings To My Account.",
