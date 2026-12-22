@@ -19,6 +19,7 @@ func _run() -> void:
 	var viewer := _fighter(Vector3(-32, 0, -32))
 	Game.player = viewer
 	_pulse()
+	_gust()
 	print("RESULT: %d failure(s)" % _failures)
 	get_tree().quit(int(_failures > 0))
 
@@ -56,4 +57,42 @@ func _pulse() -> void:
 	_check(inside.hp < 1000, "V3 the trailing edge of the original ring still hurts")
 	mon.free()
 	runner.free()
+	inside.free()
+
+
+func _gust() -> void:
+	var beast := RelayBeast.new()
+	beast.configure_beast(TeamRules.new())
+	beast.position = Vector3(5, 0, 0)
+	add_child(beast)
+	var origin := beast.position
+	var outside := _fighter(origin + Vector3(4, 0, 2))
+	var inside := _fighter(origin + Vector3(0, 0, 2))
+	inside.is_champion = true
+	outside.is_champion = true
+	var impacts := []
+	var record := func(kind, unit, at, _info):
+		if kind == "npc_impact" and unit == beast:
+			impacts.append(at)
+	Game.fx.connect(record)
+	beast._start_gust(inside.position)
+	beast.knock_to(origin + Vector3(3, 0, 0), 15)
+	var half := beast.rules.beast_gust_windup * 0.5
+	beast._simulate(half)
+	_check(beast.position != origin and beast.telegraph().center == origin, "V4 gust warning stays put")
+	var bot := BotAI.new()
+	bot.champ = inside
+	_check(bot._in_beast_gust(beast, inside.position) == beast.in_gust(inside),
+			"V4 bot rejects a dangerous exit after the push")
+	_check(bot._in_beast_gust(beast, outside.position) == beast.in_gust(outside),
+			"V4 bot accepts a safe exit after the push")
+	bot.free()
+	beast._simulate(half)
+	_check(outside.hp == 1000 and not outside.knocked, "V4 outside the warned cone stays safe")
+	_check(inside.hp < 1000 and inside.knocked and is_equal_approx(inside._knock_target.x, origin.x),
+			"V4 gust pushes away from the original cone tip")
+	_check(impacts == [origin], "V4 impact matches the warning")
+	Game.fx.disconnect(record)
+	beast.free()
+	outside.free()
 	inside.free()

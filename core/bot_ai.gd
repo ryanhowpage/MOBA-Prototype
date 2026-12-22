@@ -1685,7 +1685,7 @@ func _dodge_beast() -> bool:
 ## (RelayBeast.in_gust, for a spot instead of a unit; champ.radius as size).
 func _in_beast_gust(beast: RelayBeast, p: Vector3) -> bool:
 	var w := beast.telegraph()
-	var to := Vector3(p.x - beast.global_position.x, 0.0, p.z - beast.global_position.z)
+	var to := Vector3(p.x - w.center.x, 0.0, p.z - w.center.z)
 	var d := to.length()
 	if d > float(w.radius) + champ.radius:
 		return false
