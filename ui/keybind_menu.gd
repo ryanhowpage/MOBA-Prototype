@@ -46,6 +46,7 @@ var _reset_armed_until := 0.0
 
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var dim := ColorRect.new()

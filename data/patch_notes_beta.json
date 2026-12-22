@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales","notes":[
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; settings, item builds and Reactor pages saved to your account","notes":["Settings: Signed in with Discord, your key bindings, sound, cursor, gameplay, camera and casting settings, item builds, Reactor pages, draft plans and tier lists are now saved to your account and follow you to another computer. Window and graphics settings stay on each computer. Turn it off in Settings > Gameplay > Save Settings To My Account.",
 			"Accretor: Collecting debris no longer makes Accretor look like he has a charged attack.",
 			"Ballast: Ballast's armor plates now stay up for the full shield duration, including the extra second from Reinforced Hold.",
 			"Bivouac: Bivouac's Patch no longer shows a fresh shield if it breaks before the panel arrives.",
@@ -57,6 +57,7 @@
 			"Systems: The results countdown now updates when the last delayed spectator leaves and the lobby opens sooner.",
 			"Systems: Spectator shortcuts wrap so you can read the whole list at larger UI scales.",
 			"Systems: The shop's close button shows your current Shop shortcut.",
+			"Systems: The DEV client is now labeled just DEV BUILD, without the old Nebula-Touched tag.",
 			"Systems: The Reactor button in Voyager select now fits its icon and all three point totals, whichever trees your points are in.",
 			"Systems: In online Voyager select and the lobby, every button in the bottom bar now stays on screen in small windows and at large UI scales.",
 			"Systems: Talent and stat choices stay on screen with a left minimap at 200% UI scale.",
@@ -73,8 +74,13 @@
 			"Systems: Jungle bots now check back on camps they found empty after an enemy cleared them out of sight.",
 			"Systems: Voyager footsteps, and the gear that rattles as they walk, are now about half as loud.",
 			"Systems: In fullscreen matches, the mouse no longer slips onto a second monitor when you pan the camera at the screen edge. Alt+Tab still frees it.",
+<<<<<<< HEAD
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
+			"Systems: Voyagers stand more smoothly too. Heads, hands and gear no longer jerk during idle moves such as Klaxon's twitch or Summit's look around.",
 			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next."
+=======
+			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked."
+>>>>>>> 97361092b756a5180c8c4753230c3727388702a4
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage. New animations: the scrap disk and chains swing with every step, overhead blows land with full weight, and the scrap tumbles apart on death.",

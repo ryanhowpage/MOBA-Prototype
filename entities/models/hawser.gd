@@ -263,7 +263,8 @@ func _rigger_motion(run: float, still: float) -> void:
 	torso.rotation.y += 0.12 * cos(gait_phase) * run
 	leg_l.rotation.z += 0.08 * run
 	leg_r.rotation.z -= 0.08 * run
-	arm_l.rotation.z += (0.22 + 0.18 * maxf(roll, 0.0)) * run
+	var swing := 0.5 + 0.5 * roll
+	arm_l.rotation.z += (0.22 + 0.18 * swing * swing) * run
 	var look := sin(time * 0.9)
 	hips.rotation.z += (0.07 + 0.03 * sin(time * 0.45)) * still
 	hips.position.x += 0.04 * still

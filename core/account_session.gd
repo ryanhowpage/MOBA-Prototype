@@ -49,26 +49,39 @@ static func display_name() -> String:
 	return str(_claims.get("name", "")) if signed_in() else ""
 
 
-static func join_ticket(parent: Node, audience: String) -> String:
+## The signed-in account's id, or "".
+static func account_id() -> String:
+	return _claims.sub if signed_in() else ""
+
+
+## Calls the account service as the signed-in player. Returns {code, data}:
+## the HTTP status (0 when nothing answered) and the JSON in the reply, or null.
+static func request(parent: Node, method: HTTPClient.Method, path: String, body := "", reply_limit := 16384) -> Dictionary:
+	var failed := {"code": 0, "data": null}
 	if not signed_in():
-		return ""
+		return failed
 	var url := OS.get_environment("RELAY_ACCOUNTS_URL").strip_edges().trim_suffix("/")
 	if url.is_empty():
 		url = DEFAULT_URL
-	var request := HTTPRequest.new()
-	request.use_threads = true
-	request.timeout = 5.0
-	request.max_redirects = 0
-	request.body_size_limit = 16384
-	parent.add_child(request)
+	var http := HTTPRequest.new()
+	http.use_threads = true
+	http.timeout = 5.0
+	http.max_redirects = 0
+	http.body_size_limit = reply_limit
+	parent.add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + token()])
-	var err := request.request(url + "/v1/ticket", headers, HTTPClient.METHOD_POST, JSON.stringify({"aud": audience}))
-	if err != OK:
-		request.queue_free()
-		return ""
-	var reply: Array = await request.request_completed
-	request.queue_free()
-	if reply[0] != HTTPRequest.RESULT_SUCCESS or reply[1] != 200:
-		return ""
-	var data = JSON.parse_string(reply[3].get_string_from_utf8())
-	return str(data.get("ticket", "")) if data is Dictionary else ""
+	if http.request(url + path, headers, method, body) != OK:
+		http.queue_free()
+		return failed
+	var reply: Array = await http.request_completed
+	http.queue_free()
+	if reply[0] != HTTPRequest.RESULT_SUCCESS:
+		return failed
+	var parser := JSON.new()
+	var parsed := parser.parse(reply[3].get_string_from_utf8()) == OK
+	return {"code": reply[1], "data": parser.data if parsed else null}
+
+
+static func join_ticket(parent: Node, audience: String) -> String:
+	var reply := await request(parent, HTTPClient.METHOD_POST, "/v1/ticket", JSON.stringify({"aud": audience}))
+	return str(reply.data.get("ticket", "")) if reply.code == 200 and reply.data is Dictionary else ""

@@ -134,6 +134,7 @@ var _active_row := -1
 
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_champions = ChampionSelect.find_champions()

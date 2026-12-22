@@ -142,7 +142,7 @@ func _pose(_delta: float) -> void:
 	var hit := ease01(attack_kick * 1.45)
 	var trail := sin(PI * attack_kick)
 	if time > 0.0:
-		var check := flourish()
+		var check := ease01(flourish())
 		var swing := sin(gait_phase - 0.65)
 		var pace := swing * stride_scale
 		var lift := swing * pace

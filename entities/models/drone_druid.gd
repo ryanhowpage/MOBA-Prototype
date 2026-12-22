@@ -244,7 +244,7 @@ func _pose(delta: float) -> void:
 	var cycle := fmod(time, 5.0)
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - ease01(cast_t() / 0.13) * cast_env())
 	if cycle > 2.5 and cycle < 4.2:
-		var k := sin(PI * (cycle - 2.5) / 1.7) * idle_w
+		var k := sin(PI * ease01((cycle - 2.5) / 1.7)) * idle_w
 		arm_l.rotation += Vector3(-1.5, 0.0, -0.55) * k
 		if head != null:
 			head.rotation.y += -0.3 * k
@@ -308,7 +308,7 @@ func _pose(delta: float) -> void:
 	_lantern_mat.emission_energy_multiplier = 2.4 + 2.0 * cast_pulse + 3.0 * _morph
 	# Nod flourish: the lantern bobs forward with each nod and glows warmer.
 	var tend := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - ease01(cast_t() / 0.13) * cast_env()) * (1.0 - windup_blend)
-	_lantern.rotation.x += 0.3 * maxf(0.0, sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * tend
+	_lantern.rotation.x += 0.3 * pow(maxf(0.0, sin(TAU * 2.0 * flourish_t())), 2.0) * tend
 	_lantern_mat.emission_energy_multiplier += 1.5 * tend
 	if time > 0.0:
 		var swing := sin(gait_phase - 0.75)
