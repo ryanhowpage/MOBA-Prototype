@@ -17,6 +17,11 @@ var _eye_mat: StandardMaterial3D
 var _thread_mat: StandardMaterial3D
 var _knife_l: Node3D
 var _knife_r: Node3D
+## What hangs and swings on the sculpted mesh: the hood's point, the tarp tail
+## behind her and the shipping tag on her left hip.
+var _hood_tip: Node3D
+var _tarp: Node3D
+var _tag: Node3D
 ## Which hand slashes next (attacks alternate).
 var _swing_right := true
 
@@ -86,6 +91,10 @@ func _build() -> void:
 	# Soft boots with patched toes.
 	for leg in [leg_l, leg_r]:
 		part(box(0.13, 0.12, 0.19), grey, Vector3(0, -0.72, 0.04), Vector3.ZERO, Vector3.ONE, leg)
+	# Last, so the nodes above keep their places.
+	_hood_tip = pivot(Vector3(0, 0.12, -0.15), head)
+	_tarp = pivot(Vector3(0, 0.15, -0.105), hips)
+	_tag = pivot(Vector3(0.165, 0.12, 0.05), hips)
 
 
 ## A hooked knife along the pivot's -Y: grip, blade and a glowing hook edge.

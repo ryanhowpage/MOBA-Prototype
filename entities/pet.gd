@@ -554,6 +554,7 @@ func _build_visual() -> void:
 		var path := "res://entities/models/%s.gd" % data.model_id
 		if ResourceLoader.exists(path):
 			model = load(path).new()
+			model.voyager_id = data.model_id
 			var tint: Color = owner_champ.data.color_tint if owner_champ != null and owner_champ.get("data") != null else Color.WHITE
 			model.setup(tint, team_color)
 			add_child(model)
