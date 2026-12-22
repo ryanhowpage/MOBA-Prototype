@@ -295,6 +295,17 @@ static func _shardback(leader: bool) -> Node3D:
 		_mi(body, _cyl(0.0, 0.11, h, 4), crystal, shards[i] + Vector3(0, h * 0.4, 0), tilt)
 	var core := _mi(body, _sph(0.2), DarkRelay.glow_mat(nc, 2.0), Vector3(0, 0.2, -0.1))
 	core.name = "Core"
+	# Loose parts of the sculpted body, for the animations: three lapped back
+	# plates hinged at their front edges (x tips one up and shows the glow
+	# under it), the tail, the feelers and the mouth hooks. Last on purpose:
+	# the parts above keep their places in the tree.
+	for i in 3:
+		rig.pose_part("plate_%d" % i, _pivot(body, "", [Vector3(0, 0.24, 0.3), Vector3(0, 0.26, 0.0), Vector3(0, 0.2, -0.3)][i]))
+	rig.pose_part("tail", _pivot(body, "", Vector3(0, 0.02, -0.64)))
+	for s in [-1.0, 1.0]:
+		var side := "r" if s > 0 else "l"
+		rig.pose_part("antenna_" + side, _pivot(body, "", Vector3(s * 0.2, 0.14, 0.8)))
+		rig.pose_part("mandible_" + side, _pivot(body, "", Vector3(s * 0.1, -0.09, 0.86)))
 	return rig
 
 
