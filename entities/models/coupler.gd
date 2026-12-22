@@ -56,7 +56,7 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 1.0, "breath": 1.8, "sway_rate": 0.9, "sway": 1.2,
 		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.2,
-		"bounce": 0.9, "hip_roll": 0.5, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
+		"bounce": 0.3, "hip_roll": 0.5, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
 		"atk_lean": 0.9, "atk_follow": 2.4,
 		"cast_snap": 1.7, "cast_accent": "lean", "cast_amp": 1.3,
 	})
@@ -258,16 +258,18 @@ func _engine_motion(run: float, still: float) -> void:
 	if dying:
 		return
 	var ph := gait_phase
-	hips.position.y -= 0.05 * absf(sin(2.0 * ph)) * run
+	var drive := sin(2.0 * ph)
+	# Keep the extra dip shallow so the knees do not fold on each piston stroke.
+	hips.position.y -= 0.018 * drive * drive * run
 	hips.rotation.z += 0.06 * sin(ph) * run
 	torso.rotation.y *= 1.0 - run
 	torso.rotation.x += 0.26 * run
-	torso.rotation.z += 0.1 * sin(2.0 * ph) * run
+	torso.rotation.z += 0.03 * drive * run
 	leg_l.rotation.z += 0.06 * run
 	leg_r.rotation.z -= 0.06 * run
 	head.rotation.x -= 0.2 * run
-	arm_l.rotation = Vector3(-0.35 - 0.5 * sin(ph) * run, 0.0, 0.2 + 0.3 * cos(ph) * run)
-	arm_r.rotation = Vector3(-0.35 + 0.5 * sin(ph) * run, 0.0, -0.2 + 0.3 * cos(ph) * run)
+	arm_l.rotation = Vector3(-0.35 - 0.42 * sin(ph) * run, 0.0, 0.2 + 0.2 * cos(ph) * run)
+	arm_r.rotation = Vector3(-0.35 + 0.42 * sin(ph) * run, 0.0, -0.2 + 0.2 * cos(ph) * run)
 	var chug := sin(time * 13.0)
 	var piston := sin(time * 3.2)
 	# The chug lifts the frame off its feet (never pushes it down through

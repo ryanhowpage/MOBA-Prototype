@@ -97,8 +97,8 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation.z += 0.31 * roll
 		arm_r.rotation.z -= 0.42 * roll
 		torso.rotation.z -= 0.07 * pace
-		_apron.rotation = Vector3(-0.13 * absf(pace) - 0.21 * drive, 0, -0.06 * pace)
-		_tags.rotation = Vector3(-0.19 * absf(pace) - 0.23 * rebound, 0, 0.31 * pace + 0.11 * sway)
+		_apron.rotation = Vector3(-0.13 * pace * pace - 0.21 * drive, 0, -0.06 * pace)
+		_tags.rotation = Vector3(-0.19 * pace * pace - 0.23 * rebound, 0, 0.31 * pace + 0.11 * sway)
 		_tow.rotation = Vector3(0.24 * move_blend + 0.36 * rebound, -0.29 * pull, -0.24 * pace - 0.25 * rebound)
 	if cast_pulse > 0.0:
 		var t := cast_t()

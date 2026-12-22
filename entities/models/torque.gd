@@ -125,7 +125,7 @@ func _pose(delta: float) -> void:
 	var red := c != null and c.redline_time > 0.0
 	var share := _spin_share()
 	# Heavy stomp: the whole body drops on each footfall.
-	hips.position.y -= 0.012 * absf(gait_wave()) * run
+	hips.position.y -= 0.012 * step * step * run
 	torso.rotation.z += 0.05 * gait_wave() * run
 	arm_l.rotation = Vector3(-0.35 - gait_wave() * 0.15 * run, 0.0, 0.12)
 	arm_r.rotation = Vector3(-0.5 + gait_wave() * 0.15 * run, 0.0, -0.1)
@@ -146,7 +146,7 @@ func _pose(delta: float) -> void:
 		_jaw.rotation.x = 0.044 * (1.0 + piston) + 0.14 * rev
 		_cap_l.rotation.x = -0.28 * exhaust - 0.38 * rev
 		_cap_r.rotation.x = -0.24 * (1.0 - exhaust) - 0.34 * rev
-		_chain.rotation = Vector3(-0.16 * absf(lag) - 0.32 * attack_kick, 0.0, 0.24 * lag + 0.06 * piston)
+		_chain.rotation = Vector3(-0.16 * lag * lag - 0.32 * attack_kick, 0.0, 0.24 * lag + 0.06 * piston)
 		_rag.rotation = Vector3(0.34 * run + 0.22 * lag + 0.23 * attack_kick, 0.0, -0.18 * lag)
 		_lever.rotation.x = 0.0
 	# Rotate the spanner in the fist, keeping its centre in the sculpted palm.

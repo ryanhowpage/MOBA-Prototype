@@ -143,7 +143,7 @@ func _pose(_delta: float) -> void:
 	_claw.rotation.y = -0.23 * pinch - 0.25 * fire
 	_driver.rotation.x = 0.32 * glide * (1.0 - load_arm) - 0.69 * load_arm - 0.92 * kick + 0.23 * rebound
 	_driver.rotation.y = 0.22 * load_arm - 0.22 * kick
-	var blink := pow(maxf(0.0, cos(time * 1.73 - 2.7)), 110.0)
+	var blink := pow(maxf(0.0, cos(time * 1.73 - 2.7)), 32.0)
 	_shade.rotation.x = -0.17 + 0.88 * maxf(blink, maxf(pinch, fire))
 	_beacon.rotation.y = time * 3.1
 	var t := cast_t()
