@@ -225,14 +225,30 @@ func on_death() -> void:
 	_laser.stop()
 
 
+## Intersect the arm's reach with the rail, so the hand slides continuously
+## instead of switching between the sampled grip points. Keep the baked pose.
+func _rail_grip(shoulder: Vector3, length: float, grip: Vector3, end: float) -> Vector3:
+	if time == 0.0:
+		return grip_on(_gun, shoulder, length, grip.y, grip.z, end)
+	var local := _gun.transform.affine_inverse() * shoulder
+	var span := length * length - local.x * local.x - (grip.y - local.y) * (grip.y - local.y)
+	var z := local.z + sqrt(maxf(0.0, span))
+	# Ease into the rear stop over the last few centimeters of travel.
+	var margin := 0.04
+	if z < grip.z + margin:
+		var t := clampf((z - grip.z + margin) / (2.0 * margin), 0.0, 1.0)
+		z = grip.z + margin * t * t
+	return _gun.transform * Vector3(0.0, grip.y, minf(z, end))
+
+
 ## Aims both arms at their grips on the railgun, wherever the pose put it.
 func _hold_gun() -> void:
-	reach_for(_arm_r, grip_on(_gun, ARM_R_AT, ARM_R_LEN, GRIP_R.y, GRIP_R.z, 0.5))
-	reach_for(_arm_l, grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95))
+	var at := _rail_grip(ARM_L_AT, ARM_L_LEN, GRIP_L, 0.95)
+	reach_for(_arm_r, _rail_grip(ARM_R_AT, ARM_R_LEN, GRIP_R, 0.5))
+	reach_for(_arm_l, at)
 	if _reach_r == null:
 		return
 	_bend(_arm_r, _reach_r, _fore_r, _grip_r, _gun.transform * GRIP_R, UPPER_R, ELBOW_R)
-	var at := grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95)
 	_bend(_arm_l, _reach_l, _fore_l, _grip_l, at, UPPER_L, ELBOW_L)
 
 
