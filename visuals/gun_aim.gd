@@ -59,6 +59,10 @@ const ROWS := {
 		"casts": {"Q": [0.05, 0.1]},
 		"attack": false,
 	},
+	"spall": {
+		"guns": [{"node": "_gun", "barrel": FORWARD}],
+		"casts": {"Q": [0.05, 0.1]},
+	},
 	"tachyon": {
 		"guns": [
 			{"node": "_guns[1]", "barrel": FORWARD, "arm": "arm_r"},

@@ -19,6 +19,11 @@ var _halo_mat: StandardMaterial3D
 ## The starfield eye glow (the sculpted mesh's eyes use it too).
 var _eye_mat: StandardMaterial3D
 var _motes: Array[MeshInstance3D] = []
+## Loose pieces of the sculpted mesh, free to swing: the half cape on her back,
+## the chart case and the sextant on her belt.
+var _mantle: Node3D
+var _case: Node3D
+var _sextant: Node3D
 
 const HALO_REST := Vector3(0, 0.28, 0)
 
@@ -59,6 +64,9 @@ func _build() -> void:
 	var mote_mat := DarkRelay.glow_mat(DarkRelay.NEBULA.lightened(0.25), 2.5)
 	for i in 6:
 		_motes.append(part(sphere(0.025, 6), mote_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self))
+	_mantle = pivot(Vector3(0, 0.70, -0.11), torso)
+	_case = pivot(Vector3(-0.09, 0.05, -0.15), hips)
+	_sextant = pivot(Vector3(-0.165, 0.04, 0.10), hips)
 
 
 func _pose(_delta: float) -> void:

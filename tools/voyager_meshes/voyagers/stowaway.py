@@ -515,9 +515,9 @@ def arm(b, name, hand, knife, side):
         b.add(k.block(.010, .052, .011, .003), PAD, fore, at=name, local=tr(.071 * side, -.386, z) @ rot(z=-6 * side), ao=False)
     h = b.bone(hand)
     g = tr(0, -.042, -.003) @ rot(x=-20)
-    b.add(vm.moved(k.fist(side, .015), vm.scl(.92, .92, .92)), CLOTH, h, at=hand, local=g, color=flat(DARK))
-    b.add(k.block(.014, .056, .062, .005), PAD, h, at=hand, local=g @ tr(-.052 * side, .012, 0), ao=False)
-    b.add(k.block(.016, .050, .070, .006), CLOTH, h, at=hand, local=g @ tr(.030 * side, .040, 0) @ rot(z=20 * side), color=flat(GREY), flat=True)
+    b.add(vm.moved(k.fist(-side, .015), vm.scl(.92, .92, .92)), CLOTH, h, at=hand, local=g, color=flat(DARK))
+    b.add(k.block(.014, .056, .062, .005), PAD, h, at=hand, local=g @ tr(.052 * side, .012, 0), ao=False)
+    b.add(k.block(.016, .050, .070, .006), CLOTH, h, at=hand, local=g @ tr(-.030 * side, .040, 0) @ rot(z=-20 * side), color=flat(GREY), flat=True)
     hook(b, knife, side)
 
 

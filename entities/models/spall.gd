@@ -21,16 +21,36 @@ extends ChampionModel
 ## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
 const FOOT_LEG_W := 0.12
 
-## Where each hand holds the rifle, in the rifle's space.
-## Both sit one arm length from the shoulders at rest (the arms are straight).
-const GRIP_R := Vector3(0, -0.1, 0.4)
-const GRIP_L := Vector3(0, -0.06, 0.29)
+## Where each hand holds the rifle (in its own space: the middle of the pistol
+## grip and of the side handle), how far each hand is from its shoulder (the
+## sculpted arms are built bent), and the shoulders.
+const GRIP_R := Vector3(0, -0.115, 0.12)
+const GRIP_L := Vector3(0, -0.115, 0.30)
+const REACH_R := 0.39
+const REACH_L := 0.575
+const SHOULDER := Vector3(0.235, 0.65, 0)
+## How far a shoulder gives to keep its hand on the grip.
+const SHOULDER_GIVE := 0.11
 ## Arm length from humanoid() below.
 const ARM := 0.62
+## How far the stock slides into the rifle on its recoil buffer.
+const BUFFER := 0.1
 var _gun: Node3D
+## Sculpted mesh pivots: the gloves (they turn with the wrists, so each hand
+## keeps hold of its grip), the stock on its recoil buffer, and what hangs from
+## the belt: paid contracts, the ore sack and a dust rag.
+var _fist_r: Node3D
+var _fist_l: Node3D
+var _butt: Node3D
+var _tags: Node3D
+var _sack: Node3D
+var _rag: Node3D
 var _crystal_mat: StandardMaterial3D
 var _dust: Array[MeshInstance3D] = []
 var _crystal: MeshInstance3D
+
+## How much the left hand holds the rifle this frame (it wipes his visor).
+var _left := 1.0
 
 const GUN_REST := Vector3(-0.12, 0.55, 0.18)
 ## Where each dust puff starts (suit joints), in model space.
@@ -78,6 +98,12 @@ func _build() -> void:
 	var dust_mat := glass_mat(DarkRelay.NEBULA.lightened(0.2), 0.5, 1.0)
 	for i in 5:
 		_dust.append(part(sphere(0.035, 6), dust_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self))
+	_fist_r = pivot(Vector3(0, ARM - REACH_R, 0), hand_r)
+	_fist_l = pivot(Vector3(0, ARM - REACH_L, 0), hand_l)
+	_butt = pivot(Vector3.ZERO, _gun)
+	_tags = pivot(Vector3(0.155, 0.1, 0.085), hips)
+	_sack = pivot(Vector3(0.125, 0.09, -0.115), hips)
+	_rag = pivot(Vector3(-0.1, 0.075, -0.125), hips)
 
 
 func _pose(_delta: float) -> void:
@@ -86,11 +112,9 @@ func _pose(_delta: float) -> void:
 	_gun.rotation = Vector3(-attack_kick * 0.15, 0, 0)
 	# The muzzle dips while he glances back (his idle flourish).
 	_gun.rotation.x += 0.1 * flourish()
-	# Right hand on the pistol grip, left hand under the barrel.
-	arm_r.rotation = Vector3.ZERO
-	arm_l.rotation = Vector3.ZERO
-	reach_for(arm_r, grip_on(_gun, arm_r.position, ARM, GRIP_R.y, GRIP_R.z, 0.9))
-	reach_for(arm_l, grip_on(_gun, arm_l.position, ARM, GRIP_L.y, GRIP_L.z, 1.0))
+	# Both hands hold the rifle (_hold below); `left` is how much the left one
+	# does, and arm_l's own rotation is where it goes when it lets go.
+	var left := 1.0
 	_crystal.visible = true
 	var glow := 2.0 + windup_blend * 2.0 + attack_kick * 3.0
 	var puff := 1.0
@@ -98,8 +122,12 @@ func _pose(_delta: float) -> void:
 	# his visor with the back of the glove; the muzzle dips a little.
 	var cycle := fmod(time, 6.5)
 	var wipe := sin(PI * clampf((cycle - 4.8) / 1.1, 0.0, 1.0)) * idle_weight() * (1.0 - windup_blend)
+	if cast_pulse > 0.0:
+		wipe *= 1.0 - cast_env()
 	if wipe > 0.0:
-		_arm(arm_l, Vector3(-2.55, 0.25 * sin(time * 9.0), -0.55), wipe)
+		left = 1.0 - wipe
+		arm_l.position = SHOULDER
+		reach_for(arm_l, Vector3(-0.1 + 0.09 * sin(time * 9.0), 0.93, 0.4))
 		_gun.rotation.x += 0.14 * wipe
 		head.rotation.x -= 0.12 * wipe
 	if cast_pulse > 0.0:
@@ -113,8 +141,6 @@ func _pose(_delta: float) -> void:
 				var kick := ease01((t - 0.05) / 0.04) * (1.0 - ease01((t - 0.15) / 0.45))
 				_gun.position.z += (0.06 * aim - 0.26 * kick) * w
 				_gun.rotation.x -= 0.42 * kick * w
-				arm_r.rotation.x -= 0.4 * kick * w
-				arm_l.rotation.x -= 0.4 * kick * w
 				head.rotation.z += 0.28 * aim * w
 				head.rotation.x += 0.15 * aim * w
 				torso.rotation.y += 0.15 * aim * w
@@ -128,8 +154,6 @@ func _pose(_delta: float) -> void:
 				var aim := ease01(t / 0.05)
 				var blast := sin(PI * clampf((t - 0.05) / 0.7, 0.0, 1.0))
 				_gun.rotation.x += 0.6 * aim * w
-				arm_r.rotation.x += 0.55 * aim * w
-				arm_l.rotation.x += 0.55 * aim * w
 				hips.position.y += 0.22 * blast * w
 				torso.rotation.x -= 0.35 * blast * w
 				leg_l.rotation.x -= 0.55 * blast * w
@@ -143,10 +167,10 @@ func _pose(_delta: float) -> void:
 				# crystal runs hot.
 				var sling := ease01(t / 0.1)
 				var k := sling * w
-				_gun.position = _gun.position.lerp(Vector3(-0.31, 0.72, 0.06), k)
+				_gun.position = _gun.position.lerp(Vector3(-0.3, 0.37, 0.33), k)
 				_gun.rotation.x = lerpf(_gun.rotation.x, -2.2, k)
-				_arm(arm_r, Vector3(-2.35, 0.0, -0.1), k)
-				_arm(arm_l, Vector3(-0.8 + 0.6 * sin(t * 30.0), 0.0, 0.2), k)
+				arm_l.rotation = Vector3(-0.8 + 0.6 * sin(t * 30.0), 0.0, 0.2)
+				left = minf(left, 1.0 - k)
 				torso.rotation.x += 0.3 * k
 				leg_l.rotation.x -= 0.38 * k
 				leg_r.rotation.x += 0.3 * k
@@ -159,10 +183,10 @@ func _pose(_delta: float) -> void:
 				var raise := ease01(t / 0.08)
 				var kick := ease01((t - 0.09) / 0.04) * (1.0 - ease01((t - 0.2) / 0.5))
 				var k := raise * w
-				_gun.position = _gun.position.lerp(Vector3(-0.08, 0.5 - 0.12 * kick, 0.36), k)
+				_gun.position = _gun.position.lerp(Vector3(-0.08, 0.5 - 0.12 * kick, 0.45), k)
 				_gun.rotation.x = lerpf(_gun.rotation.x, -1.45 + 0.1 * kick, k)
-				_arm(arm_r, Vector3(-0.95, 0.0, -0.05), k)
-				_arm(arm_l, Vector3(-2.15 + 0.2 * kick, 0.0, 0.25), k)
+				# Rolled over, so both grips face him.
+				_gun.rotation.z = lerpf(_gun.rotation.z, PI, k)
 				leg_l.rotation.z = 0.32 * k
 				leg_r.rotation.z = -0.32 * k
 				leg_l.rotation.x -= 0.15 * k
@@ -172,17 +196,36 @@ func _pose(_delta: float) -> void:
 				head.rotation.x -= 0.5 * k
 				glow += 8.0 * kick * w + 2.0 * w
 				puff = 1.0 + 2.5 * kick * w
-		# Whatever the pose did with the rifle, the hands stay on it (the
-		# left one runs free in Hot Seam).
-		reach_for(arm_r, grip_on(_gun, arm_r.position, ARM, GRIP_R.y, GRIP_R.z, 0.9))
-		if cast_key != "E":
-			reach_for(arm_l, grip_on(_gun, arm_l.position, ARM, GRIP_L.y if cast_key != "R" else 0.0, GRIP_L.z, 1.2))
 		_plant_feet()
+	# Whatever the pose did with the rifle, the hands stay on it (the left one
+	# runs free in Hot Seam), and the stock stays at his shoulder as it kicks.
+	_left = left
+	hold_gun()
+	_butt.position.z = clampf(GUN_REST.z - _gun.position.z, 0.0, BUFFER)
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _dust.size():
 		var dt := fmod(time * 0.8 + i * 0.21, 1.0)
 		_dust[i].position = DUST_AT[i] + Vector3(0, dt * 0.4, -dt * 0.2) * puff
 		_dust[i].scale = Vector3.ONE * (1.0 - dt) * 1.4 * puff
+
+
+## Both hands on the rifle wherever it points (GunAim turns it for a shot).
+func hold_gun() -> void:
+	_hold(arm_r, -1.0, _fist_r, GRIP_R, REACH_R)
+	_hold(arm_l, 1.0, _fist_l, GRIP_L, REACH_L, _left)
+
+
+## Turns `arm` so its hand is on `grip` of the rifle, and its glove so the
+## fingers stay round the grip; when the rifle is nearer or farther than the
+## arm reaches, the shoulder gives a little. `w` 0 leaves the arm as posed.
+func _hold(arm: Node3D, side: float, fist: Node3D, grip: Vector3, reach: float, w := 1.0) -> void:
+	var at := Vector3(SHOULDER.x * side, SHOULDER.y, SHOULDER.z)
+	var d := _gun.transform * grip - at
+	arm.position = at + d.normalized() * clampf(d.length() - reach, -SHOULDER_GIVE, SHOULDER_GIVE) * w
+	reach_for(arm, _gun.transform * grip, w)
+	# A free hand keeps the wrist it has with the rifle at rest.
+	var loose := Quaternion(Vector3.DOWN, (GUN_REST + grip - at).normalized()).inverse()
+	fist.quaternion = loose.slerp(arm.quaternion.inverse() * _gun.quaternion, w)
 
 
 ## Death: the rifle slides out of his hands and rolls off to his right, the

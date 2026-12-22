@@ -202,7 +202,7 @@ func _cast_pose() -> float:
 			_blade_r.rotation = Vector3(0.0, PI * 0.5 * poise * w, 0.0)
 			torso.rotation = torso.rotation.lerp(Vector3.ZERO, poise * w)
 			head.rotation.x = lerpf(head.rotation.x, 0.0, poise * w)
-			_yoke.position = YOKE_REST.lerp(Vector3(0.0, 0.92, -0.12), poise * w)
+			_yoke.position = YOKE_REST.lerp(Vector3(0.0, 0.92, YOKE_REST.z), poise * w)
 			_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.0, poise * w)
 			return 4.0 * w
 	return 0.0
@@ -215,7 +215,7 @@ func _death_extra(d: float) -> void:
 	_blade_l.rotation = Vector3(0.5 * slip, 0.0, -0.6 * slip)
 	var tip := ease01((d - 0.05) / 0.5)
 	_yoke.rotation.z = lerpf(_yoke.rotation.z, 1.1, tip)
-	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, -0.05 * tip)
+	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, 0.0)
 	_hang_pans()
 
 
