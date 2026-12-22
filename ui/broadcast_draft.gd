@@ -107,7 +107,7 @@ func team_name(t: int) -> String:
 	var names: Array = comp.get("team_names", [])
 	if t >= 0 and t < names.size() and str(names[t]) != "":
 		return str(names[t])
-	return Game.TEAM_NAMES[t] if t >= 0 and t < Game.TEAM_NAMES.size() else "Team"
+	return Game.side_name(t) if Game.is_team(t) else "Team"
 
 
 ## The team whose turn it is (-1 for simultaneous bans or no turn).
@@ -448,7 +448,7 @@ func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> 
 	var w := 460.0
 	draw_rect(Rect2(at, Vector2(w, 8)), col)
 	var al := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
-	var sub := ("%s side" % Game.TEAM_NAMES[team]).to_upper()
+	var sub := ("%s side" % Game.side_name(team)).to_upper()
 	_text(at + Vector2(0, 34), sub, 13, col, w, al, true)
 	_text(at + Vector2(0, 74), team_name(team), 40, TXT, w, al, true)
 	var rows: Array = state.teams[team]
@@ -541,7 +541,7 @@ func _draw_three() -> void:
 	_frame(panel, LINE)
 	_text(panel.position + Vector2(28, 40), "HOW THIS DRAFT WORKS", 13, MUT, -1, HORIZONTAL_ALIGNMENT_LEFT, true)
 	var lines := [
-		"Draft slot = base: A Blue, B Red, C Green.",
+		"Draft slot = base: A %s, B %s, C %s." % [Game.side_name(0), Game.side_name(1), Game.side_name(2)],
 		"Spectators see each pick when it locks in, never a hover.",
 		"Bans show as each one lands." if tournament else "Bans stay hidden until every team has banned.",
 	]
@@ -571,7 +571,7 @@ func _delta_team(team: int, r: Rect2, tournament: bool) -> void:
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 8)), col)
 	var x := r.position.x + 18
 	var y := r.position.y + 8
-	_text(Vector2(x, y + 26), "SLOT %s · %s BASE" % [SLOT_LETTERS[team], Game.TEAM_NAMES[team].to_upper()], 13, col, -1, HORIZONTAL_ALIGNMENT_LEFT, true)
+	_text(Vector2(x, y + 26), "SLOT %s · %s BASE" % [SLOT_LETTERS[team], Game.side_name(team).to_upper()], 13, col, -1, HORIZONTAL_ALIGNMENT_LEFT, true)
 	_text(Vector2(x, y + 62), team_name(team), 34, TXT, r.size.x - 220, HORIZONTAL_ALIGNMENT_LEFT, true)
 	if on_clock:
 		var tag := Rect2(r.end.x - 18 - 140, y + 12, 140, 22)

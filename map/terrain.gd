@@ -930,9 +930,9 @@ static func _multimesh(root: Node3D, xforms: Array, mesh: Mesh, mat: Material, s
 static func _lights(root: Node3D, layout: MapLayout) -> void:
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		for p in layout.minor_camps:
-			_lamp(root, layout.world(p, t), Game.NEUTRAL_COLOR, 6.5, 0.7)
+			_lamp(root, layout.world(p, t), Game.neutral_color(), 6.5, 0.7)
 		for p in layout.major_camps:
-			_lamp(root, layout.world(p, t), Game.NEUTRAL_COLOR, 8.0, 1.0)
+			_lamp(root, layout.world(p, t), Game.neutral_color(), 8.0, 1.0)
 	_lamp(root, layout.world(layout.salvage_pit, Game.TEAM_BLUE), ThreeLaneMap.PIT_GLOW, layout.pit_radius + 4.0, 1.3)
 	_lamp(root, layout.world(layout.relay_pit, Game.TEAM_BLUE), ThreeLaneMap.PIT_GLOW, layout.pit_radius + 4.0, 1.3)
 
