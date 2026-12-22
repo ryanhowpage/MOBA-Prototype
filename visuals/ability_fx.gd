@@ -270,6 +270,9 @@ static func cast(ev: Dictionary) -> void:
 	if root == null:
 		return
 	cast_form(root, rec, _scale(u))
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.acted(ev, u, root, rec)
 	# Casts with a look of their own on top of the recipe's flash.
 	match ev.get("st", ""):
 		"coil:Q":
@@ -420,6 +423,9 @@ static func buff(ev: Dictionary) -> void:
 	var root := attach_root(u, 1.6)
 	if root == null:
 		return
+	var kit := FxKit.of(rec.key)
+	rec["cue"] = str(ev.get("e", ""))
+	var own := kit != null and kit.help(root, rec, sc, u, src)
 	match ev.get("e", ""):
 		"shielded", "guarded":
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
@@ -429,7 +435,8 @@ static func buff(ev: Dictionary) -> void:
 		"amplified":
 			crown(root, rec, sc)
 		"healed":
-			shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+			if not own:
+				shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 			if str(ev.get("st", "")).begins_with("passive:"):
 				# A passive's heal (Pollinate): petals rise around the ally.
 				var rise := motif_spec(rec, "aura", sc, true)
@@ -445,7 +452,8 @@ static func buff(ev: Dictionary) -> void:
 				"haste":
 					wings(root, rec, sc)
 				_:
-					shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+					if not own:
+						shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 	var s := motif_spec(rec, "aura", sc)
 	s["pos"] = Vector3(0, 0.15, 0)
 	s["once"] = true
@@ -458,9 +466,7 @@ static func buff(ev: Dictionary) -> void:
 		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
 		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
 			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
-	var kit := FxKit.of(rec.key)
-	rec["cue"] = str(ev.get("e", ""))
-	if kit != null and kit.help(root, rec, sc, u, src):
+	if own:
 		return
 	if ev.get("rb", false):
 		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex
@@ -1278,6 +1284,8 @@ static func dress_cone(cone) -> void:
 	if root == null:
 		return
 	root.rotation.y = cone.rotation.y
+	var kit := FxKit.of(rec.key)
+	var own := kit != null and kit.cone(cone, root, rec)
 	# The wedge: a triangle fan on the ground, local +Z forward.
 	var segs := clampi(int(cone.angle / 6.0), 6, 24)
 	var st := SurfaceTool.new()
@@ -1330,8 +1338,8 @@ static func dress_cone(cone) -> void:
 		_mesh(root, _box(Vector3(seg_len, 0.03, ew)), edge, Vector3(sin(a), 0.0, cos(a)) * length + Vector3(0, 0.08, 0), Vector3(0, rad_to_deg(a), 0))
 		if rim[1] == 2 and i % 2 == 0:
 			_mesh(root, _box(Vector3(0.18, 0.03, 0.18)), DarkRelay.glow_mat(rim[0], 2.0), Vector3(sin(a), 0.0, cos(a)) * (length - 0.35) + Vector3(0, 0.09, 0), Vector3.ZERO)
-	# Arcs bursting out across the wedge.
-	for k in 3:
+	# Arcs bursting out across the wedge, unless a kit drew the strike.
+	for k in 0 if own else 3:
 		var d := length * (0.3 + 0.3 * k)
 		var b := motif_spec(rec, "burst", 1.0 + 0.3 * k, k == 1)
 		b["pos"] = Vector3(0, 0.4, d)
@@ -1341,9 +1349,12 @@ static func dress_cone(cone) -> void:
 		b["dir"] = Vector3(0, 0.4, 1)
 		b["spread"] = rad_to_deg(half)
 		particles(root, b)
-	flash(root, Vector3(0, 0.8, 0.8), rec.accent, 1.6, 0.18)
+	if not own:
+		flash(root, Vector3(0, 0.8, 0.8), rec.accent, 1.6, 0.18)
+	var shown := 0.3 if own else 1.0
+	fill.albedo_color = Color(1, 1, 1, shown)
 	var tw := wedge.create_tween()
-	tw.tween_method(func(v: float) -> void: fill.albedo_color = Color(1, 1, 1, v), 1.0, 0.0, 0.5).set_delay(0.12)
+	tw.tween_method(func(v: float) -> void: fill.albedo_color = Color(1, 1, 1, v), shown, 0.0, 0.5).set_delay(0.12)
 
 
 ## Draws an AreaEffect while it waits: its ground pattern filling toward the
