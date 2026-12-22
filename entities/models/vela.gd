@@ -19,6 +19,8 @@ var _sail_mats: Array[StandardMaterial3D] = []
 var _seam_mat: StandardMaterial3D
 var _rifle: Node3D
 var _goggle_mat: StandardMaterial3D
+var _ribbons: Node3D  # the two ribbon tails at the back of her cap
+var _sextant: Node3D  # the brass sextant on her right hip
 
 const FOIL := Color("A6E4FF")
 const GOLD := Color("F2C14E")
@@ -66,6 +68,9 @@ func _build() -> void:
 	part(cyl(0.018, 0.018, 0.3, 8), mat_trim, Vector3(0, 0.02, 0.66), Vector3(90, 0, 0), Vector3.ONE, _rifle)
 	part(prism(0.12, 0.16, 0.04), mat_tint, Vector3(0, -0.04, -0.12), Vector3(90, 0, 0), Vector3.ONE, _rifle)
 	part(box(0.055, 0.015, 0.4), _seam_mat, Vector3(0, 0.04, 0.24), Vector3.ZERO, Vector3.ONE, _rifle)
+	# Pivots for the sculpted mesh only, so they come after every part.
+	_ribbons = pivot(Vector3(0, 0.05, -0.155), head)
+	_sextant = pivot(Vector3(-0.185, 0.1, 0.045), hips)
 
 
 func _pose(_delta: float) -> void:
