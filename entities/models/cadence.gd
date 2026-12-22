@@ -187,7 +187,12 @@ func _pose(_delta: float) -> void:
 			# Swing each panel away from the thigh travelling underneath it.
 			var a := TAU * i / 8.0
 			var leg := leg_l if sin(a) > 0.0 else leg_r
-			var flare := maxf(0.0, -sin(leg.rotation.x) * cos(a) + sin(leg.rotation.z) * sin(a))
+			var push := -sin(leg.rotation.x) * cos(a) + sin(leg.rotation.z) * sin(a)
+			# Round the handoff as the thigh passes under the fin.
+			var width := 0.28 * stride_scale
+			var flare := maxf(0.0, push)
+			if absf(push) < width:
+				flare = (push + width) * (push + width) / (4.0 * width)
 			_fins[i].rotation.x -= 0.86 * flare * live
 	_crown_mat.emission_energy_multiplier = glow + sin(time * 2.0) * 0.4 * live
 	if stunned:
