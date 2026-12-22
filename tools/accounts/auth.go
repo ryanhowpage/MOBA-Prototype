@@ -162,7 +162,7 @@ func (s *service) redeem(w http.ResponseWriter, r *http.Request) error {
 		if e != nil {
 			return e
 		}
-		a, e := getAccount(tx, id)
+		a, e := s.getAccount(tx, id)
 		if e != nil {
 			return e
 		}
@@ -205,7 +205,7 @@ func (s *service) refresh(w http.ResponseWriter, r *http.Request) error {
 		if e != nil {
 			return e
 		}
-		a, e := getAccount(tx, id)
+		a, e := s.getAccount(tx, id)
 		if e != nil {
 			return e
 		}

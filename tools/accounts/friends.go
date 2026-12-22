@@ -200,7 +200,7 @@ func (s *service) addCard(p *socialPerson, channel string) error {
 	c, ok := s.social.cards[key]
 	s.social.mu.Unlock()
 	if !ok || c.until <= now {
-		a, e := getAccount(s.db, p.ID)
+		a, e := s.getAccount(s.db, p.ID)
 		if e != nil {
 			return e
 		}
@@ -660,7 +660,7 @@ func (s *service) discordAllowed(w http.ResponseWriter, r *http.Request, id stri
 	if e != nil || !slices.Contains(strings.Fields(u.grant.Scope), relationships) || u.grant.Refresh == "" {
 		return friendsPage(w, 502, failed)
 	}
-	a, e := getAccount(s.db, id)
+	a, e := s.getAccount(s.db, id)
 	if e != nil {
 		return friendsPage(w, 500, failed)
 	}

@@ -467,7 +467,7 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 	if p.Left || p.idle() || minutes < x.MinMinutes {
 		return nil
 	}
-	a, e := getAccount(tx, p.Account)
+	a, e := s.getAccount(tx, p.Account)
 	if errors.Is(e, sql.ErrNoRows) {
 		return nil
 	}

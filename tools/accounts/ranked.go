@@ -898,7 +898,7 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 	out["queue"] = queue
 	pair := map[string]any{"friend": "", "leader": true, "invite": "", "members": []string{}}
 	name := func(id string) string {
-		other, e := getAccount(s.db, id)
+		other, e := s.getAccount(s.db, id)
 		if e != nil {
 			return "a friend"
 		}
@@ -965,7 +965,7 @@ func (s *service) mayQueue(id, channel, mode string, other bool) (rankedPlayer, 
 	if e != nil {
 		return p, e
 	}
-	account, e := getAccount(s.db, id)
+	account, e := s.getAccount(s.db, id)
 	if e != nil {
 		return p, e
 	}
