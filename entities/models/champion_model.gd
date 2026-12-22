@@ -106,6 +106,8 @@ var blended: BlendedBody
 ## replaces every part, if this Voyager has one; null otherwise. It wins over
 ## a blended body.
 var sculpted: SculptedBody
+## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
+var fx: ModelFx
 ## Keeps the barrel along the shot while it fires, or null (GunAim).
 var gun_aim: GunAim
 
@@ -194,6 +196,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	sculpted = SculptedBody.attach(self, voyager_id)
 	if sculpted == null:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
+	fx = ModelFx.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 
 
@@ -305,6 +308,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		blended.sync()
 	if sculpted != null:
 		sculpted.sync()
+	if fx != null:
+		fx.update(delta)
 
 
 func reset_gait() -> void:
@@ -350,6 +355,8 @@ func on_revive() -> void:
 		return
 	_fade_glow(1.0)
 	dying = false
+	if gun_aim != null:
+		gun_aim.reset()
 	reset_gait()
 	gait_phase = 0.0
 	cast_key = ""
@@ -368,6 +375,8 @@ func on_revive() -> void:
 	scale = Vector3.ONE
 	_death_glow.clear()
 	_pose(0.0)
+	if gun_aim != null:
+		gun_aim.apply(0.0)
 	if blended != null:
 		blended.sync()
 	if sculpted != null:

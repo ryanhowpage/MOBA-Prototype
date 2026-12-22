@@ -270,6 +270,9 @@ static func cast(ev: Dictionary) -> void:
 	if root == null:
 		return
 	cast_form(root, rec, _scale(u))
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.acted(ev, u, root, rec)
 	# Casts with a look of their own on top of the recipe's flash.
 	match ev.get("st", ""):
 		"coil:Q":
@@ -420,6 +423,9 @@ static func buff(ev: Dictionary) -> void:
 	var root := attach_root(u, 1.6)
 	if root == null:
 		return
+	var kit := FxKit.of(rec.key)
+	rec["cue"] = str(ev.get("e", ""))
+	var own := kit != null and kit.help(root, rec, sc, u, src)
 	match ev.get("e", ""):
 		"shielded", "guarded":
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
@@ -429,7 +435,8 @@ static func buff(ev: Dictionary) -> void:
 		"amplified":
 			crown(root, rec, sc)
 		"healed":
-			shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+			if not own:
+				shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 			if str(ev.get("st", "")).begins_with("passive:"):
 				# A passive's heal (Pollinate): petals rise around the ally.
 				var rise := motif_spec(rec, "aura", sc, true)
@@ -445,7 +452,8 @@ static func buff(ev: Dictionary) -> void:
 				"haste":
 					wings(root, rec, sc)
 				_:
-					shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+					if not own:
+						shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 	var s := motif_spec(rec, "aura", sc)
 	s["pos"] = Vector3(0, 0.15, 0)
 	s["once"] = true
@@ -458,8 +466,7 @@ static func buff(ev: Dictionary) -> void:
 		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
 		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
 			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
-	var kit := FxKit.of(rec.key)
-	if kit != null and kit.help(root, rec, sc, u, src):
+	if own:
 		return
 	if ev.get("rb", false):
 		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex
@@ -486,6 +493,9 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.hit(root, rec, sc, u, ev.get("src"))
 	if ev.get("kin", false):
 		var src = ev.get("src")
 		var from: Vector3 = src.global_position if _ok(src) else u.global_position
@@ -504,6 +514,15 @@ static func impact(ev: Dictionary) -> void:
 		if _ok(src):
 			beam(src.global_position + Vector3(0, 1.1, 0), root.global_position, rec.color, 0.4, 0.1)
 		shock_ring(root, Vector3(0, -1.0 * sc, 0), rec.accent, 1.4 * sc, 0.45)
+
+
+## A hook or a reel pulling `ev.unit` in: what the Voyager's own kit ties it with.
+static func caught(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var kit := FxKit.of(rec.key)
+	if kit != null and _ok(u) and _ok(ev.get("src")) and viewer_sees(u) and viewer_sees(ev.src):
+		kit.caught(rec, u, ev.src)
 
 
 ## Kinetic shape language: a spray of thin white-hot spark streaks, each
@@ -1141,6 +1160,9 @@ static func passive_idle(champ, key: String) -> Node3D:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["col"] = Color(rec.color, 0.55)
 	particles(root, s)
+	var kit := FxKit.of(key)
+	if kit != null:
+		kit.idle(root, rec, champ)
 	if key == "passive:bivouac":
 		# Pressurized: seams glowing while it holds, ripples on hits.
 		var sg := BivouacFx.SeamGlow.new()
@@ -1175,6 +1197,7 @@ static func dress_shot(shot) -> void:
 	if shot.fx_style == "epoch:Q":
 		EpochFx.second_hand_head(head, rec, w)
 	else:
+		rec["team"] = shot.team
 		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
 	var front: bool = rec.shape == "front"
@@ -1221,6 +1244,9 @@ static func dress_shot(shot) -> void:
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
+	var kit := FxKit.of(rec.key)
+	if kit != null and kit.tether(shot, rec):
+		return
 	if kind in ["hook", "grapple"] or rec.shape in ["claw", "singularity"]:
 		var tether := Tether.new()
 		tether.shot = shot
@@ -1264,6 +1290,8 @@ static func dress_cone(cone) -> void:
 	if root == null:
 		return
 	root.rotation.y = cone.rotation.y
+	var kit := FxKit.of(rec.key)
+	var own := kit != null and kit.cone(cone, root, rec)
 	# The wedge: a triangle fan on the ground, local +Z forward.
 	var segs := clampi(int(cone.angle / 6.0), 6, 24)
 	var st := SurfaceTool.new()
@@ -1316,8 +1344,8 @@ static func dress_cone(cone) -> void:
 		_mesh(root, _box(Vector3(seg_len, 0.03, ew)), edge, Vector3(sin(a), 0.0, cos(a)) * length + Vector3(0, 0.08, 0), Vector3(0, rad_to_deg(a), 0))
 		if rim[1] == 2 and i % 2 == 0:
 			_mesh(root, _box(Vector3(0.18, 0.03, 0.18)), DarkRelay.glow_mat(rim[0], 2.0), Vector3(sin(a), 0.0, cos(a)) * (length - 0.35) + Vector3(0, 0.09, 0), Vector3.ZERO)
-	# Arcs bursting out across the wedge.
-	for k in 3:
+	# Arcs bursting out across the wedge, unless a kit drew the strike.
+	for k in 0 if own else 3:
 		var d := length * (0.3 + 0.3 * k)
 		var b := motif_spec(rec, "burst", 1.0 + 0.3 * k, k == 1)
 		b["pos"] = Vector3(0, 0.4, d)
@@ -1327,9 +1355,12 @@ static func dress_cone(cone) -> void:
 		b["dir"] = Vector3(0, 0.4, 1)
 		b["spread"] = rad_to_deg(half)
 		particles(root, b)
-	flash(root, Vector3(0, 0.8, 0.8), rec.accent, 1.6, 0.18)
+	if not own:
+		flash(root, Vector3(0, 0.8, 0.8), rec.accent, 1.6, 0.18)
+	var shown := 0.3 if own else 1.0
+	fill.albedo_color = Color(1, 1, 1, shown)
 	var tw := wedge.create_tween()
-	tw.tween_method(func(v: float) -> void: fill.albedo_color = Color(1, 1, 1, v), 1.0, 0.0, 0.5).set_delay(0.12)
+	tw.tween_method(func(v: float) -> void: fill.albedo_color = Color(1, 1, 1, v), shown, 0.0, 0.5).set_delay(0.12)
 
 
 ## Draws an AreaEffect while it waits: its ground pattern filling toward the
@@ -1358,6 +1389,8 @@ static func dress_area(area) -> void:
 		singularity_drag(tel, rec, area.radius, area.delay)
 	elif area.fx_style == "epoch:W":
 		EpochFx.wind_up_dial(tel, area)
+	elif area.fx_style == "vesper:W":
+		PlacedGear.lay_mine(tel, area)
 	var kit := FxKit.of(rec.key)
 	if kit != null:
 		kit.warn(area, tel, rec)
@@ -1806,21 +1839,22 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	particles(root, {"tex": "slash", "col": SUMMIT_SNOW, "pos": Vector3(0, 1.0, 0), "amount": 22, "life": 0.45,
 		"speed": 9.0, "dir": Vector3.UP, "spread": 6.0, "size": 0.3, "once": true, "sphere": 0.5 * sc})
 	shock_ring(root, Vector3.ZERO, rec.color, 1.6 * sc, 0.4, 0.1)
-	# The beacon: a gold light on a short post, pulsing until Summit lands.
+	# The beacon off her pack on its tripod, its lamp pulsing until Summit lands.
 	var beacon := Node3D.new()
 	beacon.name = "SummitBeacon"
 	root.add_child(beacon)
-	_mesh(beacon, _cyl(0.04, 0.7), DarkRelay.glow_mat(SUMMIT_SNOW, 1.0), Vector3(0, 0.35, 0), Vector3.ZERO)
-	var light := sprite(rec.color, 0.9, "star", Vector3(0, 0.8, 0))
+	beacon.add_child(PlacedGear.summit_beacon(Game.team_color(u.team)))
+	var light := sprite(rec.color, 0.5, "star", Vector3(0, 0.82, 0))
 	beacon.add_child(light)
-	beacon.add_child(sprite(rec.color, 1.6, "dot", Vector3(0, 0.8, 0)))
 	pillar(beacon, Vector3.ZERO, rec.color, 5.0, 0.12, secs)
 	var tw := light.create_tween().set_loops(maxi(1, int(secs / 0.5)))
 	tw.tween_property(light, "scale", Vector3.ONE * 1.5, 0.25)
 	tw.tween_property(light, "scale", Vector3.ONE, 0.25)
 	var fade := beacon.create_tween()
 	fade.tween_interval(maxf(secs - 0.2, 0.0))
-	fade.tween_property(beacon, "scale", Vector3.ZERO, 0.3)
+	# Never all the way to zero: a flat transform makes the renderer complain.
+	fade.tween_property(beacon, "scale", Vector3.ONE * 0.01, 0.3)
+	fade.tween_callback(beacon.hide)
 
 
 ## Peak Drop's landing zone (the AreaEffect for "summit:R"): hidden until
@@ -1890,7 +1924,7 @@ static func summit_peak_land(area) -> void:
 		"ring": [0.2, r * 0.7]})
 
 
-## Second Wind on `u`: the outer pack shell drops off behind and fades, a
+## Second Wind on `u`: a ring where the outer pack shell drops off behind, a
 ## gold shield shell holds for `shield_secs`, white speed streaks run at the
 ## feet for SUMMIT_SPEED_SECS and a green-white regen mist rises for
 ## SUMMIT_REGEN_SECS. The model's own smaller pack comes from the unit's
@@ -1943,17 +1977,10 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 			"spread": 180.0, "size": 0.3 * sc, "world": true, "box": Vector3(0.35 * sc, 0.05, 0.2)}))
 		f.parts.append(particles(f, {"tex": "dot", "col": rec.color, "amount": 16, "life": 0.5, "speed": 0.3,
 			"spread": 180.0, "size": 0.1 * sc, "world": true, "sphere": 0.3 * sc}))
-	# The dropped pack shell: falls off the back, bounces and fades.
+	# Her model drops the pack shell itself (entities/models/summit.gd).
 	var drop := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.6)
 	if drop != null:
-		var back: Vector3 = u.global_transform.basis.z.normalized() * 0.35 * sc
-		var pack := _mesh(drop, _box(Vector3(0.42, 0.55, 0.22) * sc), _summit_pack(), back + Vector3(0, 1.2 * sc, 0), Vector3.ZERO)
-		pack.basis = u.global_transform.basis.orthonormalized()
-		var pt := pack.create_tween()
-		pt.tween_property(pack, "position:y", 0.28 * sc, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		pt.tween_property(pack, "position:y", 0.45 * sc, 0.12).set_ease(Tween.EASE_OUT)
-		pt.tween_property(pack, "position:y", 0.28 * sc, 0.12).set_ease(Tween.EASE_IN)
-		pt.tween_property(pack, "transparency", 1.0, 0.6).set_delay(0.3)
+		var back: Vector3 = u.global_transform.basis.z.normalized() * -0.35 * sc
 		shock_ring(drop, back, SUMMIT_SNOW, 0.6 * sc, 0.3, 0.1)
 
 
@@ -2090,13 +2117,6 @@ static func _summit_rock() -> StandardMaterial3D:
 		_summit_rock_mat.roughness = 1.0
 		_summit_rock_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	return _summit_rock_mat
-
-
-static func _summit_pack() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("f3e6c8")
-	m.roughness = 0.9
-	return m
 
 
 # ------------------------------------------------------------- primitives
@@ -2750,6 +2770,9 @@ static func sprite(col: Color, size: float, tex_kind: String, pos: Vector3) -> M
 
 ## A trail that follows `u` while it dashes, in the recipe's motif.
 static func dash_trail(u, rec: Dictionary) -> void:
+	var kit := FxKit.of(rec.key)
+	if kit != null and _ok(u) and kit.dash(u, rec):
+		return
 	var f := Follow.new()
 	f.target = u
 	f.offset = Vector3(0, 0.6, 0)
@@ -3040,8 +3063,18 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			spin.axis = Vector3(0, 0, 1)
 			spin.rate = 9.0
 			head.add_child(spin)
+			# Corvid's and Kite's shots are their own drones, noses forward.
+			var drone: String = {"corvid": "corvid_drone", "kite": "kite_drone"}.get(str(rec.get("key", "")).get_slice(":", 0), "")
 			for i in 3:
 				var a := i * TAU / 3.0
+				if drone != "":
+					var d := KitProps.build(drone, rec.accent if drone == "corvid_drone" else c,
+						Game.team_color(int(rec.get("team", Game.TEAM_NEUTRAL))))
+					d.scale = Vector3.ONE * w * (1.7 if drone == "corvid_drone" else 1.2)
+					d.position = Vector3(cos(a), sin(a), 0) * w * 0.45
+					d.rotation.z = a - PI / 2.0
+					spin.add_child(d)
+					continue
 				var sph := SphereMesh.new()
 				sph.radius = w * 0.18
 				sph.height = w * 0.36

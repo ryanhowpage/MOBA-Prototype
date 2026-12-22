@@ -190,5 +190,36 @@ func _ready() -> void:
 	clear_strikes()
 	leaper.free()
 
+	# An online copy of a strike has no ability: its recipe picks the look.
+	for key in ["payload:Q", "payload:R"]:
+		var copy := DelayedStrike.new()
+		copy.team = Game.TEAM_BLUE
+		copy.radius = 1.0
+		copy.fx_style = key
+		copy.visual_only = true
+		add_child(copy)
+		var tel := Node3D.new()
+		copy.add_child(tel)
+		var rec := FxCatalog.recipe(key, "delayed_shot")
+		FxKit.of(key).warn(copy, tel, rec)
+		check(tel.get_child(0).big == (key == "payload:R"), "online, %s warns with its own beams" % key)
+		var root := Node3D.new()
+		add_child(root)
+		FxKit.of(key).land(copy, root, rec, null)
+		var tall: float = root.find_children("Rays*", "", false, false)[0].tall
+		check((tall > 12.0) == (key == "payload:R"), "online, %s lands with its own column of light (%.0f m tall)" % [key, tall])
+		root.free()
+		copy.free()
+
+	# Lagrange dying as he throws Mooring Line leaves no cable and no error.
+	var tug := voyager("lagrange", Game.TEAM_BLUE)
+	tug.alive = false
+	var stage := Node3D.new()
+	add_child(stage)
+	FxKit.of("lagrange:E").acted({"px": 5.0, "pz": 0.0, "rng": 7.0}, tug, stage, FxCatalog.recipe("lagrange:E"))
+	check(find_children("*", "MultiMeshInstance3D", true, false).size() > 0 and get_tree().root.find_children("Cord*", "", true, false).is_empty(), "Mooring Line's anchor lands without a cable when he is dead")
+	stage.free()
+	tug.free()
+
 	print("ALL PASSED: 0 failure(s)" if failures == 0 else "FAILED: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
