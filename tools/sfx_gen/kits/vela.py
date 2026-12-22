@@ -74,7 +74,7 @@ def solar_sail(r):
     return room(r, mix(whoosh(r, 0.2, 180, 900, 0.7) * 0.6, at(mix(sail(r, 1.9, 0.9) * 1.3, boom(r, 0.9, 100, 40, 0.2) * 0.8), 0.1), at(sail(r, 1.6, 0.8), 0.2) * 0.9, at(wind(r, 1.9, 220, 1500, 0.3), 0.1) * 1.0, at(pull, 0.18), at(sun, 0.1) * 1.1, at(foil, 0.15), at(halyard(r, 880, 1.0), 0.3) * 0.35, at(halyard(r, 1108.7, 1.0), 0.38) * 0.3), "hangar", 0.18)
 
 
-@sound("champions/vela_passive", "soft")
+@sound("champions/vela_passive_full_sail", "soft")
 def full_sail(r):
     # Full Sail is ready: the cloth fills and two halyards ring.
     return room(r, mix(sail(r, 0.9, 0.3) * 0.8, at(halyard(r, 1108.7, 0.6), 0.05) * 0.7, at(halyard(r, 1661.2, 0.7), 0.13) * 0.6), "deck")

@@ -87,6 +87,10 @@ func _fire() -> void:
 	if _tele != null:
 		_tele.queue_free()
 		_tele = null
+	# The cast's main beam sounds its own shot, offline and on a client's copy
+	# (its branches come out at once and stay quiet).
+	if delay > 0.0 and not flash_only and Game.viewer_sees_landing(team, start):
+		Audio.play_landing(fx_style, start)
 	if not visual_only and not flash_only:
 		if branches and ability != null and ability.kind == "laser":
 			LoreBondsA.bend_laser(self)

@@ -76,7 +76,7 @@ def flung(r):
     return room(r, mix(thump(0.4, 140, 44, 0.11) * 1.2, strike(r, "plate", 170, 0.5, 0.6, 0.5), smack(r, 0.07, 300, 3500, 0.016), at(creak(r, 0.25, 120, 60), 0.05) * 0.5), "deck")
 
 
-@sound("champions/hawser_passive", "soft", 2)
+@sound("champions/hawser_passive_tip", "soft", 2)
 def tip_weight(r):
     # The weighted tip finding its mark: one dense knock.
     return room(r, mix(grapnel(r, 1.15, 0.35), strike(r, "steel", 1220, 0.25, 0.9, 0.2) * 0.35), "tight")

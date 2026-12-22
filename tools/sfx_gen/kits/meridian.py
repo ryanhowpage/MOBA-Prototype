@@ -81,13 +81,13 @@ def fence(r):
 
 @sound("champions/meridian_r", "ult")
 def prime_meridian(r):
-    # One knee, the staff planted at 0.06 s, globe lines closing round him; the great line runs out and strikes at 0.6 s.
+    # One knee, the staff planted at 0.06 s, globe lines closing round him; the great line runs out and strikes at 0.5 s.
     d = 2.4
     globe = mix(*[at(wire(r, 147 * 2 ** (n / 12), 1.0, 0.5) * 0.45, 0.08 + 0.05 * i) for i, n in enumerate((0, 5, 7, 12, 17, 19, 24, 29))])
-    run = mix(tape(r, 0.55, [(0, 40), (0.55, 170)], [(0, 0.3), (0.5, 1), (0.55, 0.6)]) * 1.0, scribe(r, 0.55, [(0, 0.1), (0.5, 1), (0.55, 0)]) * 0.8)
+    run = mix(tape(r, 0.45, [(0, 40), (0.45, 180)], [(0, 0.3), (0.42, 1), (0.45, 0.6)]) * 1.0, scribe(r, 0.45, [(0, 0.1), (0.42, 1), (0.45, 0)]) * 0.8)
     strike_ = mix(boom(r, 1.0, 115, 36, 0.24) * 1.1, tock(r, 1.7), wire(r, 73.4, 1.6, 1.0) * 0.8, wire(r, 147, 1.6, 0.9) * 0.6, wire(r, 220, 1.4, 0.8) * 0.4)
     aurora = swell(r, d - 0.55, [147, 220, 294, 440], [(0, 0), (0.12, 1), (0.8, 0.6), (d - 0.55, 0)], 1500) * slow(r, d - 0.55, 5, 0.6, 1.0)
-    return room(r, mix(at(tock(r, 1.4) * 0.55, 0.05), globe * 0.8, at(run, 0.06) * 0.8, at(strike_, 0.6) * 1.5, at(aurora, 0.58) * 0.9), "hangar", 0.18)
+    return room(r, mix(at(tock(r, 1.4) * 0.55, 0.05), globe * 0.8, at(run, 0.06) * 0.8, at(strike_, 0.5) * 1.5, at(aurora, 0.48) * 0.9), "hangar", 0.18)
 
 
 @sound("champions/meridian_fall", "land")

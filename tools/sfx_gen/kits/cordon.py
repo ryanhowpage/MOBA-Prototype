@@ -58,9 +58,10 @@ def barrier(r):
 
 @sound("champions/cordon_e")
 def stand_firm(r):
-    # The shield is stamped down at 0.1 s; the rim closes panel by panel until the wall comes up at 0.6 s.
-    load = groan(r, 0.55, glide(0.55, 34, 70), 0.5, [(0, 0), (0.45, 1), (0.55, 0.3)], (150, 330, 720)) * 0.7
-    return room(r, mix(whoosh(r, 0.11, 150, 560, 0.8) * 0.5, at(mix(shield(r, 118, 0.8) * 1.2, rubble(r, 0.25, 380) * 0.4), 0.09), lock(r, 13, 0.032, 415, 1.04, 0.13) * 0.75, at(load, 0.08), at(hold(r, 0.5, [(0, 0), (0.48, 1), (0.5, 0)]), 0.1) * 0.5), "deck")
+    # The shield is stamped down at 0.1 s; the rim is closed by 0.3 s, the soonest the wall can come up
+    # (0.6 s without Quick Response), and then only a low hold is left.
+    load = groan(r, 0.4, glide(0.4, 34, 70), 0.5, [(0, 0), (0.18, 1), (0.4, 0)], (150, 330, 720)) * 0.7
+    return room(r, mix(whoosh(r, 0.11, 150, 560, 0.8) * 0.5, at(mix(shield(r, 118, 0.8) * 1.2, rubble(r, 0.25, 380) * 0.4), 0.09), lock(r, 11, 0.018, 415, 1.05, 0.11) * 0.75, at(load, 0.08), at(hold(r, 0.6, [(0, 0), (0.15, 1), (0.6, 0)]), 0.1) * 0.5), "deck")
 
 
 @sound("champions/cordon_e_land", "land")

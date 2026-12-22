@@ -75,26 +75,29 @@ def drawbar_hit(r):
 
 @sound("champions/coupler_r", "ult")
 def runaway_train(r):
-    # The horn, and a second of a train getting faster over its rail joints; at 1 s the brakes bite.
-    d = 1.0
+    # The horn, and a train getting faster over its rail joints. It rolls on and away past the longest run
+    # (1.25 s with Through Train); the stop is end_of_the_line's, whenever it comes.
+    d = 1.5
+    level = line(d, (0, 0.6), (0.9, 1), (1.1, 0.8), (d, 0))
     t, beats = 0.02, []
-    while t < d:
-        beats.append(at(chuff(r, 1.25) * (0.8 + 0.4 * t), t))
-        t += 0.15 - 0.075 * t
-    joints = mix(*[at(mix(strike(r, "iron", 330, 0.14, 0.9, 0.16), strike(r, "iron", 372, 0.14, 0.9, 0.16)[:n_of(0.14)] * 0.8), t2) * 0.6 for t2 in (0.16, 0.22, 0.42, 0.475, 0.65, 0.7, 0.84, 0.885)])
-    roll = bp(pink(r, d + 0.2), 70, 700) * slow(r, d + 0.2, 16, 0.5, 1.0) * line(d + 0.2, (0, 0.2), (0.8, 1), (1.0, 0.9), (d + 0.2, 0)) * 1.8
-    b = 0.6
-    brake = sum(tone(np.full(n_of(b), f) * slow(r, b, 9, 0.99, 1.01), shape="saw") for f in (1180, 1760, 2330)) * slow(r, b, 40, 0.3, 1.0) * line(b, (0, 0), (0.05, 1), (b, 0)) * 0.10
-    return room(r, mix(horn(r, 0.95) * 1.1, *beats, joints, roll, at(mix(brake, air(r, 0.7, 1800) * 0.8, chain(r, 0.5, [(0, 60), (0.5, 6)], 1500, 1.5) * 0.6), 0.95)), "hangar", 0.16)
+    while t < d - 0.15:
+        beats.append(at(chuff(r, 1.25) * (0.8 + 0.4 * min(t, 1.0)), t))
+        t += max(0.075, 0.15 - 0.075 * t)
+    joints = mix(*[at(mix(strike(r, "iron", 330, 0.14, 0.9, 0.16), strike(r, "iron", 372, 0.14, 0.9, 0.16) * 0.8), t2) * 0.6 for t2 in (0.16, 0.22, 0.42, 0.475, 0.65, 0.7, 0.84, 0.885, 1.01, 1.05, 1.17, 1.21)])
+    run = mix(np.zeros(n_of(d)), *beats, joints)[:n_of(d)]
+    roll = bp(pink(r, d), 70, 700) * slow(r, d, 16, 0.5, 1.0) * 1.8
+    return room(r, mix(horn(r, 0.95) * 1.1, (run + roll) * level), "hangar", 0.16)
 
 
 @sound("champions/coupler_r_stun", "land")
 def end_of_the_line(r):
-    # Everyone he hauled runs up against the buffers.
-    return room(r, mix(boom(r, 0.9, 112, 36, 0.22) * 1.0, knuckle(r, 1.3, 1.1) * 1.1, at(knuckle(r, 1.1, 0.7), 0.1) * 0.6, at(spring(r, 78, 0.6), 0.05) * 0.8), "hangar", 0.17)
+    # The brakes bite and everyone he hauled runs up against the buffers.
+    b = 0.6
+    brake = sum(tone(np.full(n_of(b), f) * slow(r, b, 9, 0.99, 1.01), shape="saw") for f in (1180, 1760, 2330)) * slow(r, b, 40, 0.3, 1.0) * line(b, (0, 0), (0.05, 1), (b, 0)) * 0.10
+    return room(r, mix(brake, at(air(r, 0.7, 1800), 0.08) * 0.6, at(chain(r, 0.5, [(0, 60), (0.5, 6)], 1500, 1.5), 0.03) * 0.5, boom(r, 0.9, 112, 36, 0.22) * 1.0, knuckle(r, 1.3, 1.1) * 1.1, at(knuckle(r, 1.1, 0.7), 0.1) * 0.6, at(spring(r, 78, 0.6), 0.05) * 0.8), "hangar", 0.17)
 
 
-@sound("champions/coupler_passive", "soft", 2)
+@sound("champions/coupler_passive_slack", "soft", 2)
 def slack(r):
     # A link takes up its slack.
     return room(r, mix(chain(r, 0.18, [(0, 80), (0.18, 30)], 1800, 1.0) * 0.8, at(knuckle(r, 0.7, 0.3), 0.06) * 0.9), "tight")

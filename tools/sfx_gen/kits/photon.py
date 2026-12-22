@@ -67,15 +67,21 @@ def lightstep(r):
 
 @sound("champions/photon_r", "ult")
 def laser(r):
-    # Four rings close on the muzzle, 0.14 s apart, while the light is drawn in; at 0.8 s it lets go.
+    # Four rings close on the muzzle while the light is drawn in. The beam has its own sound (photon_r_land),
+    # because Quick Charge fires it at 0.5 s instead of 0.8 s: the load is up by 0.45 s and then holds.
     d = 0.8
-    rings = mix(*[at(mix(click(r, 1500 + 250 * i), lens(r, GLASS[i] / 2, 0.7)) * (0.5 + 0.12 * i), 0.01 + 0.136 * i) for i in range(4)])
-    f = glide(d, 110, 440, 1.5)
-    load = lp(tone(f, shape="saw") + tone(f * 1.006, shape="saw"), 1800) * line(d, (0, 0.05), (0.78, 1), (d, 0)) * 0.35
+    rings = mix(*[at(mix(click(r, 1500 + 250 * i), lens(r, GLASS[i] / 2, 0.7)) * (0.5 + 0.12 * i), 0.01 + 0.11 * i) for i in range(4)])
+    f = np.concatenate([glide(0.45, 110, 440, 1.5), np.full(n_of(d) - n_of(0.45), 440.0)])
+    load = lp(tone(f, shape="saw") + tone(f * 1.006, shape="saw"), 1800) * line(d, (0, 0.05), (0.45, 1), (0.6, 0.6), (d, 0)) * 0.35
+    return room(r, mix(rings, draw_in(r, 0.5, 2.0), load), "deck")
+
+
+@sound("champions/photon_r_land", "land")
+def laser_fires(r):
     b = 0.85
     beam = mix(burn(r, b, [(0, 1), (0.35, 0.8), (b, 0)]) * 1.2, lp(tone(np.full(n_of(b), 110.0), shape="saw") + tone(np.full(n_of(b), 165.4), shape="saw"), 1500) * line(b, (0, 1), (0.35, 0.7), (b, 0)) * 0.45)
     shot = mix(crack(r, 1.7) * 1.3, boom(r, 1.1, 125, 36, 0.24) * 1.1, beam, lens(r, 880, 1.4, 0.002) * 0.6, lens(r, 1318.5, 1.2, 0.002) * 0.4)
-    return room(r, mix(rings, draw_in(r, d, 2.2) * 1.0, load, at(shot, d)), "hangar", 0.17)
+    return room(r, shot, "hangar", 0.17)
 
 
 @sound("champions/photon_r_impact", "hit", 2)
