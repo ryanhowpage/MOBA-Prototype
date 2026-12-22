@@ -192,12 +192,12 @@ func (e *engine) handler(host string) http.Handler {
 	})
 	mux.HandleFunc("POST /api/settings", func(rw http.ResponseWriter, r *http.Request) {
 		err := e.change(func(s *settings) error {
-			keep, secret := s.Layout, s.CardsSecret
+			keep, ready, secret := s.Layout, s.SoundReady, s.CardsSecret
 			// Only the fields in the request change.
 			if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 1<<16)).Decode(s); err != nil {
 				return err
 			}
-			s.Layout = keep
+			s.Layout, s.SoundReady = keep, ready
 			s.Channel = strings.TrimPrefix(strings.TrimSpace(s.Channel), "@")
 			if s.Channel != "" && !channelName.MatchString(s.Channel) {
 				return errors.New("That is not a Twitch channel name")
@@ -225,6 +225,7 @@ func (e *engine) handler(host string) http.Handler {
 				}
 				s.CardsSecret = locked
 			}
+			s.MusicVolume = min(max(s.MusicVolume, 0), 100)
 			s.StartMinutes = min(max(s.StartMinutes, 0), 120)
 			return nil
 		})

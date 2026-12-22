@@ -99,6 +99,9 @@ ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;paddi
         <div class="field"><label for="end_text">Ending text</label><input id="end_text" data-set="end_text" maxlength="90"></div>
         <div class="field"><label for="streamer">Your name</label><input id="streamer" data-set="streamer" maxlength="30"></div>
       </div>
+      <label class="check"><input type="checkbox" data-set="music"><span>Loop the game's music on these three scenes</span></label>
+      <div class="field"><label for="music_volume">Music volume</label><input id="music_volume" type="range" min="0" max="100" step="5" data-set="music_volume" style="accent-color:var(--violet);padding:4px 0;border:0;background:none"></div>
+      <p class="hint" style="margin:0 0 12px">Viewers hear the music, you don't. Record a few seconds to check it.</p>
       <button id="timer">Restart Timer</button>
       <p class="hint">The countdown starts when you show Starting Soon, and again when you go live on it.</p>
     </section>
@@ -294,7 +297,7 @@ $("add-step").onclick = () => { if (steps.length >= 5) return; steps = [...steps
 
 for (const i of document.querySelectorAll("[data-set]")) i.onchange = async () => {
   i.dataset.dirty = "1";
-  await save({[i.dataset.set]: i.type === "checkbox" ? i.checked : i.type === "number" ? +i.value || 0 : i.value.trim()});
+  await save({[i.dataset.set]: i.type === "checkbox" ? i.checked : i.type === "number" || i.type === "range" ? +i.value || 0 : i.value.trim()});
   delete i.dataset.dirty;
 };
 for (const i of document.querySelectorAll("[data-pick]")) i.onchange = () => { const v = i.value; i.blur(); i.dataset.key = ""; save(i.dataset.pick === "camera" ? {camera: v, camera_on: !!v} : {[i.dataset.pick]: v}); };

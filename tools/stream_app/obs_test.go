@@ -79,6 +79,22 @@ func TestRealOBS(t *testing.T) {
 	must("mic off", e.toggleSound("mic"))
 	wait("mic off", func() bool { return !e.micOn })
 	must("mic on", e.toggleSound("mic"))
+	if e.set.musicFile != "" {
+		media := func(want string) bool {
+			got, err := c.call("GetMediaInputStatus", obj{"inputName": srcMusic})
+			return err == nil && str(got, "mediaState") == "OBS_MEDIA_STATE_"+want
+		}
+		wait("music on the first scene", func() bool { return media("PLAYING") })
+		vol, err := c.call("GetInputVolume", obj{"inputName": srcMusic})
+		if must("volume", err); math.Abs(num(vol, "inputVolumeMul")-.25) > .01 {
+			t.Fatal("volume", vol)
+		}
+		must("quieter", e.change(func(s *settings) error { s.MusicVolume = 20; return nil }))
+		vol, err = c.call("GetInputVolume", obj{"inputName": srcMusic})
+		if must("volume", err); math.Abs(num(vol, "inputVolumeMul")-.04) > .01 {
+			t.Fatal("volume", vol)
+		}
+	}
 	before := count()
 	must("reset", e.do(order{Action: "reset"}))
 	if after := count(); after != before {
@@ -127,6 +143,16 @@ func TestRealOBS(t *testing.T) {
 	}
 	if !enabled(sceneBoth, srcDemo) {
 		t.Fatal("a picked window must show")
+	}
+	if e.set.musicFile != "" {
+		must("music off", e.change(func(s *settings) error { s.Music = false; return nil }))
+		if enabled(sceneBreak, srcMusic) {
+			t.Fatal("the music must go when it is turned off")
+		}
+		must("music on", e.change(func(s *settings) error { s.Music = true; return nil }))
+		if !enabled(sceneBreak, srcMusic) {
+			t.Fatal("the music must come back")
+		}
 	}
 	must("clear demo", e.change(func(s *settings) error { s.Demo = ""; return nil }))
 	if enabled(sceneBoth, srcDemo) || !enabled(sceneBoth, srcClaude) {

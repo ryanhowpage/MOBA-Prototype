@@ -36,6 +36,12 @@ type settings struct {
 	CameraOn bool   `json:"camera_on"`
 	// OBS's name for the mic, "default" for the one Windows uses.
 	MicDevice string `json:"mic_device"`
+	// The game's music on the Starting Soon, Break and Ending scenes.
+	Music       bool `json:"music"`
+	MusicVolume int  `json:"music_volume"`
+	musicFile   string
+	// SoundReady is false until the mic and PC sound were set up to the end.
+	SoundReady bool `json:"sound_ready"`
 
 	// The channel name is enough for chat. The two links can hold a private
 	// widget token, so the page only ever hears whether they are set.
@@ -60,7 +66,7 @@ func defaults() settings {
 		Streamer: "Ryan", Task: "What I'm building today", DemoLabel: "Demo", Steps: []step{},
 		StartTitle: "Starting soon", StartText: "Building and playing The Relay", StartMinutes: 5,
 		BreakText: "Taking a short break", EndText: "Play The Relay at relaymoba.com",
-		FollowMatch: true, AutoClips: true, Cards: true, MicDevice: "default",
+		FollowMatch: true, AutoClips: true, Cards: true, MicDevice: "default", Music: true, MusicVolume: 50,
 	}
 }
 

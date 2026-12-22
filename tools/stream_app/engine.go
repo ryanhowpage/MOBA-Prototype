@@ -37,8 +37,9 @@ type engine struct {
 	set  settings
 	// work keeps scene building, window changes and switches one at a time.
 	work sync.Mutex
-	// applied is what the sources in OBS were last set to. Guarded by work.
-	applied *settings
+	// applied is what the sources in OBS were last set to, and after it what
+	// failed halfway since. Guarded by work.
+	applied []settings
 	// switching keeps scene switches one at a time, so an automatic one can
 	// never land on top of Hide Screen.
 	switching sync.Mutex
@@ -75,7 +76,26 @@ type engine struct {
 }
 
 func newEngine(file, base string) *engine {
-	return &engine{file: file, base: base, set: loadSettings(file), obsState: obsClosed, wake: make(chan struct{}, 1)}
+	set := loadSettings(file)
+	set.musicFile = placeMusic(filepath.Dir(file))
+	return &engine{file: file, base: base, set: set, obsState: obsClosed, wake: make(chan struct{}, 1)}
+}
+
+// placeMusic puts the music where OBS can read it, and says where. It is ""
+// when this build has none (build.sh makes it).
+func placeMusic(dir string) string {
+	raw, err := files.ReadFile("overlay/music/idle.ogg")
+	if err != nil {
+		return ""
+	}
+	path := filepath.Join(dir, "idle-music.ogg")
+	if there, err := os.Stat(path); err == nil && there.Size() == int64(len(raw)) {
+		return path
+	}
+	if os.MkdirAll(dir, 0o700) != nil || os.WriteFile(path, raw, 0o600) != nil {
+		return ""
+	}
+	return path
 }
 
 func (e *engine) settings() settings {
@@ -110,19 +130,23 @@ func (e *engine) apply() error {
 	e.mu.Lock()
 	set, c, ready := e.set, e.obs, e.obsState == obsReady
 	e.mu.Unlock()
-	if !ready || (e.applied != nil && sources(*e.applied) == sources(set)) {
+	other := func(b settings) bool { return sources(b) != sources(set) }
+	if !ready || (e.applied != nil && !slices.ContainsFunc(e.applied, other)) {
 		return nil
 	}
 	if err := applySources(c, set, e.applied, e.base); err != nil {
+		if e.applied != nil && !slices.ContainsFunc(e.applied, func(b settings) bool { return !other(b) }) {
+			e.applied = append(e.applied, set)
+		}
 		return err
 	}
-	e.applied = &set
+	e.applied = []settings{set}
 	e.note("")
 	return nil
 }
 
-func sources(s settings) [9]string {
-	return [9]string{s.Claude, s.Demo, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn), s.MicDevice}
+func sources(s settings) [11]string {
+	return [11]string{s.Claude, s.Demo, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn), s.MicDevice, fmt.Sprint(s.Music), fmt.Sprint(s.MusicVolume)}
 }
 
 // run keeps the app connected to OBS and its picture of OBS up to date.
@@ -240,15 +264,33 @@ func (e *engine) build(c *obsClient, reset bool) error {
 		return err
 	}
 	set := e.settings()
-	if err = buildScenes(c, set, e.base, reset || set.Layout != layoutVersion, made); err != nil {
-		return err
-	}
-	e.applied = &set
 	special, err := c.call("GetSpecialInputs", nil)
 	if err != nil {
 		return err
 	}
 	pc, mic := str(special, "desktop1"), str(special, "mic1")
+	muted, err := e.startMuted(c, made, pc, mic)
+	if err != nil {
+		return err
+	}
+	ready := set.SoundReady && e.hasInput(c, srcMic) && e.hasInput(c, srcPC)
+	if err = e.soundReady(ready); err != nil {
+		return err
+	}
+	if err = buildScenes(c, set, e.base, reset || set.Layout != layoutVersion, made, muted); err != nil {
+		return err
+	}
+	e.applied = []settings{set}
+	if !ready {
+		// Also when an earlier try stopped between making a source and muting it.
+		for source, off := range muted {
+			if off && e.hasInput(c, source) {
+				if _, err = c.call("SetInputMute", obj{"inputName": source, "inputMuted": true}); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	// The app's own sound sources take the place of OBS's: both at once would
 	// echo, and send every program on the PC.
 	for own, theirs := range map[string]*string{srcMic: &mic, srcPC: &pc} {
@@ -263,12 +305,48 @@ func (e *engine) build(c *obsClient, reset bool) error {
 		*theirs = own
 	}
 	e.mu.Lock()
-	e.set.Layout = layoutVersion
+	e.set.Layout, e.set.SoundReady = layoutVersion, true
 	err = saveSettings(e.file, e.set)
 	e.pc, e.mic = pc, mic
 	e.obsState, e.obsNote = obsReady, ""
 	e.mu.Unlock()
 	return err
+}
+
+// startMuted says which of the app's own sound sources start out off. They
+// take over from OBS's, so a mic that was off stays off.
+func (e *engine) startMuted(c *obsClient, made bool, pc, mic string) (map[string]bool, error) {
+	kinds, err := c.call("GetInputKindList", obj{"unversioned": false})
+	if err != nil {
+		return nil, err
+	}
+	// Viewers hear the game, not every program on the PC, if this OBS can.
+	muted := map[string]bool{srcPC: slices.Contains(names(kinds, "inputKinds", ""), kind.sound)}
+	was := func(name string) (bool, error) {
+		got, err := c.call("GetInputMute", obj{"inputName": name})
+		return yes(got, "inputMuted"), err
+	}
+	if mic != "" {
+		if muted[srcMic], err = was(mic); err != nil {
+			return nil, err
+		}
+	}
+	if pc != "" && !made {
+		if muted[srcPC], err = was(pc); err != nil {
+			return nil, err
+		}
+	}
+	return muted, nil
+}
+
+func (e *engine) soundReady(on bool) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.set.SoundReady == on {
+		return nil
+	}
+	e.set.SoundReady = on
+	return saveSettings(e.file, e.set)
 }
 
 func (e *engine) hasInput(c *obsClient, name string) bool {

@@ -30,6 +30,7 @@ const (
 	srcGame      = "The Relay"
 	srcCamera    = "Camera"
 	srcGameSound = "Game Sound"
+	srcMusic     = "Idle Music"
 	srcMic       = "Microphone"
 	srcPC        = "Everything on PC"
 	srcChat      = "Chat"
@@ -59,7 +60,7 @@ func full(source string) place { return place{source, 0, 0, 1920, 1080, false} }
 func overlayName(scene string) string { return scene + " Overlay" }
 
 var layout = map[string][]place{
-	sceneStarting: {full(overlayName(sceneStarting)), {srcAlerts, 760, 40, 400, 300, false}},
+	sceneStarting: {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneStarting)), {srcAlerts, 760, 40, 400, 300, false}},
 	sceneGame: {{srcGameSound, 0, 0, 0, 0, false}, full(srcGame), {srcCamera, 1564, 560, 340, 191, true},
 		full(overlayName(sceneGame)), {srcChat, 16, 318, 320, 240, false}, {srcAlerts, 1340, 70, 400, 300, false}},
 	sceneClaude: {{srcGameSound, 0, 0, 0, 0, false}, {srcClaude, 24, 132, 1456, 920, false}, {srcCamera, 1504, 132, 392, 294, true},
@@ -69,8 +70,8 @@ var layout = map[string][]place{
 		{srcChat, 1536, 812, 360, 240, false}, {srcAlerts, 1140, 180, 400, 300, false}},
 	sceneDemo: {{srcGameSound, 0, 0, 0, 0, false}, {srcDemo, 24, 132, 1456, 819, false}, {srcClaude, 1504, 132, 392, 490, false},
 		full(overlayName(sceneDemo)), {srcChat, 1504, 791, 392, 261, false}, {srcAlerts, 552, 180, 400, 300, false}},
-	sceneBreak:  {full(overlayName(sceneBreak)), {srcAlerts, 760, 40, 400, 300, false}},
-	sceneEnding: {full(overlayName(sceneEnding)), {srcAlerts, 760, 40, 400, 300, false}},
+	sceneBreak:  {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneBreak)), {srcAlerts, 760, 40, 400, 300, false}},
+	sceneEnding: {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneEnding)), {srcAlerts, 760, 40, 400, 300, false}},
 	sceneHidden: {full(overlayName(sceneHidden))},
 }
 
@@ -86,6 +87,7 @@ var everywhere = []place{full(srcStage), {srcMic, 0, 0, 0, 0, false}, {srcPC, 0,
 type kinds struct {
 	window, windowField                    string
 	sound, soundField, camera, cameraField string
+	media                                  string
 	mic, pc                                string // both pick a device_id
 	browser                                string
 	browserSettings                        func(url string, w, h int) obj
@@ -96,7 +98,8 @@ var kind = kinds{
 	window: "window_capture", windowField: "window",
 	sound: "wasapi_process_output_capture", soundField: "window",
 	camera: "dshow_input", cameraField: "video_device_id",
-	mic: "wasapi_input_capture", pc: "wasapi_output_capture",
+	media: "ffmpeg_source",
+	mic:   "wasapi_input_capture", pc: "wasapi_output_capture",
 	browser: "browser_source",
 	browserSettings: func(url string, w, h int) obj {
 		return obj{"url": url, "width": w, "height": h, "css": "", "is_local_file": false, "shutdown": false,
@@ -147,7 +150,8 @@ func openCollection(c *obsClient) (made bool, err error) {
 // buildScenes makes whatever is missing. With reset it also puts every
 // source back in its place and order. fresh says the collection was made just
 // now: only then does it pick the scene on show and clear OBS's empty one away.
-func buildScenes(c *obsClient, set settings, base string, reset, fresh bool) error {
+// muted says how a sound source starts out when it is made.
+func buildScenes(c *obsClient, set settings, base string, reset, fresh bool, muted map[string]bool) error {
 	got, err := c.call("GetInputKindList", obj{"unversioned": false})
 	if err != nil {
 		return err
@@ -207,9 +211,8 @@ func buildScenes(c *obsClient, set settings, base string, reset, fresh bool) err
 					}
 					made, err = c.call("CreateInput", obj{"sceneName": scene, "inputName": p.source, "inputKind": k, "inputSettings": s})
 					inputs = append(inputs, p.source)
-					if err == nil && p.source == srcPC {
-						// Viewers hear the game, not every program on the PC.
-						_, err = c.call("SetInputMute", obj{"inputName": srcPC, "inputMuted": true})
+					if err == nil && muted[p.source] {
+						_, err = c.call("SetInputMute", obj{"inputName": p.source, "inputMuted": true})
 					}
 				}
 				if err != nil {
@@ -270,6 +273,8 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 		return kind.window, windowSettings(source, set.windowFor(source)), true
 	case srcGameSound:
 		return kind.sound, obj{kind.soundField: set.windowFor(srcGame), "priority": 2}, slices.Contains(have, kind.sound)
+	case srcMusic:
+		return kind.media, musicSettings(set), set.musicFile != "" && slices.Contains(have, kind.media)
 	case srcMic:
 		return kind.mic, obj{"device_id": set.MicDevice}, slices.Contains(have, kind.mic)
 	case srcPC:
@@ -283,6 +288,10 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 	return kind.browser, kind.browserSettings(base+"/overlay/"+pages[scene]+".html", 1920, 1080), true
 }
 
+func musicSettings(set settings) obj {
+	return obj{"is_local_file": true, "local_file": set.musicFile, "looping": true, "restart_on_activate": true}
+}
+
 func windowSettings(source, window string) obj {
 	// Priority 2 follows the program even when its title changes. A browser
 	// has many windows, so there the title decides.
@@ -294,10 +303,11 @@ func windowSettings(source, window string) obj {
 }
 
 // applySources brings the sources in line with the settings: which windows,
-// camera, chat and alerts, and this app's own address. Given what was applied
-// before, it only touches what the change is about: setting a camera or window
+// camera, chat and alerts, and this app's own address. before is every state
+// OBS may be in: the last one that was applied, and any that failed halfway
+// since. With nil everything is set; otherwise it only touches what the change is about: setting a camera or window
 // again restarts it, and a source hidden in OBS itself has to stay hidden.
-func applySources(c *obsClient, set settings, before *settings, base string) error {
+func applySources(c *obsClient, set settings, before []settings, base string) error {
 	input := func(name string, s obj) error {
 		_, err := c.call("SetInputSettings", obj{"inputName": name, "inputSettings": s, "overlay": true})
 		if obsCode(err) == obsNotFound {
@@ -305,7 +315,9 @@ func applySources(c *obsClient, set settings, before *settings, base string) err
 		}
 		return err
 	}
-	changed := func(f func(settings) string) bool { return before == nil || f(set) != f(*before) }
+	changed := func(f func(settings) string) bool {
+		return before == nil || slices.ContainsFunc(before, func(b settings) bool { return f(b) != f(set) })
+	}
 	for scene, page := range pages {
 		if before != nil {
 			break // their address is the app's own
@@ -336,6 +348,18 @@ func applySources(c *obsClient, set settings, before *settings, base string) err
 			return err
 		}
 	}
+	if before == nil && set.musicFile != "" {
+		if err := input(srcMusic, musicSettings(set)); err != nil {
+			return err
+		}
+	}
+	if changed(func(v settings) string { return fmt.Sprint(v.MusicVolume) }) {
+		// The ear hears half the slider as about half as loud.
+		v := float64(set.MusicVolume) / 100
+		if _, err := c.call("SetInputVolume", obj{"inputName": srcMusic, "inputVolumeMul": v * v}); err != nil && obsCode(err) != obsNotFound {
+			return err
+		}
+	}
 	for _, s := range []string{srcChat, srcAlerts} {
 		if !changed(func(v settings) string { return v.widgetURL(s) }) {
 			continue
@@ -351,10 +375,8 @@ func applySources(c *obsClient, set settings, before *settings, base string) err
 			if !known {
 				continue
 			}
-			if before != nil {
-				if was, _ := before.shows(p.source); was == show {
-					continue
-				}
+			if !changed(func(v settings) string { on, _ := v.shows(p.source); return fmt.Sprint(on) }) {
+				continue
 			}
 			got, err := c.call("GetSceneItemId", obj{"sceneName": scene, "sourceName": p.source})
 			if obsCode(err) == obsNotFound {
@@ -378,6 +400,8 @@ func (s settings) shows(source string) (show, known bool) {
 		return s.Camera != "" && s.CameraOn, true
 	case srcClaude, srcDemo, srcGame:
 		return s.windowFor(source) != "", true
+	case srcMusic:
+		return s.Music, true
 	case srcGameSound:
 		return s.windowFor(srcGame) != "", true
 	case srcChat, srcAlerts:
