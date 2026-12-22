@@ -60,6 +60,7 @@
 			"Corona: Every ability and the passive have new icons with bolder shapes.",
 			"Corvid: New model, a crow in a flight suit, with a sealed beaked helmet, folded feather wings, and winged scout drones that fly off her when she scatters. New animations: the feather wings fan out, the scout drones move, and the forearm blades strike in turn.",
 			"Corvid: Every ability and the passive have new icons with bolder shapes.",
+			"Corvid: Flock Mark shows one drone for each mark on the target.",
 			"Corvid: New sounds for her attack, every ability and her death: fluttering drones, clipped calls and quick blades. Flock Strike cuts on each pass.",
 			"Coupler: New model, a walking freight engine with a scowling wheelhouse, the number 41 on its chest, drive wheels on its arms and hooked coupling claws.",
 			"Coupler: Every ability has a new effect made of steel and steam. Linked enemies are joined by real chain, Hitch Chain throws a coupling hook, Buffer slams out four sprung stops that stay while the shield holds, and Runaway Train lays its own rails under smoke, steam and a headlamp.",
@@ -99,6 +100,7 @@
 			"Hawser: Every ability and the passive have new icons with bolder shapes.",
 			"Hush: Every ability and the passive have new icons with bolder shapes.",
 			"Hush: New model, a sealed, bandaged helmet with the whisper running across its screen, a cracked headset and tuning-fork daggers.",
+			"Hush: Dead Air's mark is now a crossed-out signal beside the target instead of a flat ring over its health bar.",
 			"Ion: New model, a sealed black-glass helmet deep in a wired hood, stolen headphones, a patched relay dish, and real lightning that jumps from palm to palm.",
 			"Ion: Every ability and the passive have new icons with bolder shapes.",
 			"Ion: New sounds for the attack, every ability and the death: cracking lightning, thunder and a stolen radio sliding between stations. Static clings to the suit.",
@@ -178,6 +180,7 @@
 			"Roche: New sounds for her attack, every ability and her death: a tide drawing in and running out, chips of moon rock and a clear, cold note.",
 			"Sable: Every ability and the passive have new icons with bolder shapes.",
 			"Sable: New model, a sealed black-glass helmet in a sharp leather hood, a sable fur mantle, a cloak that fades into a starry night, and a crescent blade ground like a moon.",
+			"Sable: One crescent blade circles the target for each mark, clear of the health bar.",
 			"Salvor: New model, a sealed copper diver's helmet with one great round window, the tug's own winch on the back, magnet boots and a big yellow cargo hook.",
 			"Salvor: Every ability and the passive have new icons with bolder shapes.",
 			"Salvor: New sounds for his attack, every ability, Heavy Haul and his death: a winch and its pawl, cable that sings when it goes tight, and a lifting magnet.",
@@ -341,6 +344,7 @@
 			"Sharkbite: Jarvis now sinks as Sharkbite falls from the saddle.",
 			"Sharkbite: Every ability and the passive have new icons with bolder shapes, Jarvis's abilities included.",
 			"Sharkbite: New model, a shark-headed repo robot with a grin of glowing teeth, riding a rebuilt Jarvis with a drill nose, a harpoon-torn fin and jaws full of red plasma teeth.",
+			"Sharkbite: Bite Marks have their own look. Pink gums and shark teeth close around the target's feet, a third of the jaw for each mark.",
 			"Torque: The chest lever now returns upright when another cast interrupts Clutch.",
 			"Klaxon: The horns now return to their usual size and angle after interrupted casts.",
 			"Systems: Voyagers now keep their individual light effects during death animations.",
@@ -349,7 +353,10 @@
 			"Systems: Every Voyager now has footsteps that match the feet and the floor, and gear that moves with the walk: boots, bare claws, stone, machines, coats, chains and hoses.",
 			"Systems: New hit sounds for attacks and abilities, and the loudest death sounds are now as loud as the rest.",
 			"Systems: Fire, jets, smoke, gas and plasma on 52 models now move for real instead of being solid shapes. They stay on the part they come from, trail behind it when it moves, flare up with attacks and abilities, and go out on death. Some examples: Flashpoint's stacks burn, Solstice carries a living sun, Perihelion and Umbra wear crowns of fire, Coupler and Torque smoke, Zerus pours void gas, Coil and Ion arc lightning between their hands, and the jets on Beepis, Goobler, Parsec, Truss, the Pickler and Jarvis burn. Visual only.",
-			"Systems: The zone and trail damage numbers above went up because the Dec 21 fixes took one extra hit out of each cast. Full casts deal about the same total damage as before those fixes."
+			"Systems: The zone and trail damage numbers above went up because the Dec 21 fixes took one extra hit out of each cast. Full casts deal about the same total damage as before those fixes.",
+			"Systems: Every mark, stack and status effect now shows on the unit it is on. Signs beside the body show what hurts it on the right and what helps it on the left, clear of the health bar. Stacks show one piece each, and marks flicker just before they run out.",
+			"Systems: Voyager and item stacks that had nothing on the unit now show, such as Coil's charges, a loaded next attack, Spin-Up Barrel, Mask of Marples, Fracture Emitter and Hairtrigger Carbine.",
+			"Systems: The floor rings that show how far Cadence's Broadcast, Chorus's Dissonance and Perihelion's Heat Flare reach, and where Drogue's Drop lands, are thin, crisp lines instead of wide blurry bands."
 		]},
 		{"date":"2026-12-20","title":"The Reactor, a pre-match point page with three trees and 24 Modules; map atmosphere: dust, light shafts, ripples and ambient creatures on every map; new ability icons; new models for minions, jungle monsters, objectives and structures; painted minimap; Voyager portraits on the scoreboard; color grades and clean outlines; towers, gates and cores crumble into rubble; every Voyager recalls and dies its own way; new portraits and splash art for every Voyager; 3D Voyager select pedestal and a live 3D main menu; every Voyager moves its own way; sculpted walls, jungle blocks and brush; in-game text chat; smart pings and minimap drawing; custom in-game cursor; cast modes per ability; aim and attack-move through the minimap; minimap size, side and portraits; target Voyagers only; camera panning with the arrow keys and a middle-mouse drag; every ability's sound matches its new look; a redesigned Voyagers screen with splash art, the 3D pedestal, search, filters and a new kit page; a new Draft Tool with a pick/ban planner, tier lists and mock drafts against a Draft AI, with Bo3 and Bo5 fearless series; a League-style Practice Tool in the Practice Range; a new Relay Prime jungle with three routes per quadrant; a restyled Practice Range deck and training dummies; a redesigned Items And Builds screen; base teleport lands only on Signal Cell beacons; Relay Transit can target allied minions","notes":[
 			"Sweet Spot now boosts only basic attacks at the edge of attack range.",

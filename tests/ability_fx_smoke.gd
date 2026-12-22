@@ -852,6 +852,16 @@ func _test_statuses() -> void:
 			await _wait(0.3)
 		else:
 			await _frames(2)
+		if id in StatusFx.MARKS:
+			await _wait(0.1)
+			# Marks stand on the unit with their count (MarkFx).
+			var kind: String = {"nightmarked": "night", "flocked": "flock", "shredded": "shred"}[id]
+			var marks: MarkFx = fx.get_node_or_null("MarkFx")
+			_check(marks != null and marks.count_of(kind) > 0, "%s stands on the unit, one piece per stack" % id)
+			_set_status(who, id, false)
+			await _wait(0.1)
+			_check(marks != null and marks.count_of(kind) == 0, "%s goes when it ends" % id)
+			continue
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
@@ -1028,6 +1038,11 @@ func _set_status(u, id: String, on: bool) -> void:
 				if on and v != u and is_instance_valid(v) and v.alive:
 					u.taunt_by = v
 					break
+		"nightmarked":
+			u.remove_meta(StackMarks.META)
+			u.marks_time = t
+			if on:
+				u.set_meta(StackMarks.META, {1: {"n": 2, "until": Game.match_time + t, "src": Game.player}})
 		_:
 			# Statuses in the second snapshot word are a timer field each.
 			if StatusFx.FLAGS2.has(id) and StatusFx.FLAGS2[id][1] in u:
