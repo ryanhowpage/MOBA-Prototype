@@ -40,9 +40,9 @@ def tow_cable(r):
 def brace(r):
     # He leaps to the ally and slams two plates and the shaft down as a wall.
     leap = mix(whoosh(r, 0.34, 150, 780, 0.6), cloth(r, 0.3, 0.9) * 0.6)
-    wall = mix(plate(r, 128), at(plate(r, 171), 0.09) * 0.9)
-    hum = swell(r, 1.1, [98, 147, 196], [(0, 0), (0.12, 1), (1.1, 0)], 620) * 0.5
-    return room(r, mix(leap, at(wall, 0.2), at(hum, 0.24), at(bell(r), 0.27) * 0.4), "deck")
+    wall = mix(plate(r, 188), at(plate(r, 251), 0.09) * 0.9)
+    hum = swell(r, 0.8, [196, 294], [(0, 0), (0.1, 1), (0.8, 0)], 900) * 0.3
+    return room(r, mix(leap, at(wall, 0.2), at(hum, 0.24), at(bell(r, BELL, 1.2), 0.27) * 0.45), "deck")
 
 
 @sound("champions/keel_e")

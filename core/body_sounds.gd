@@ -33,7 +33,7 @@ const REACH := 15.0
 const BUSY_VOICES := 18
 const STEP_DB := -17.0
 const MOVE_DB := -22.0
-const HUM_DB := -15.0
+const HUM_DB := -23.0
 const FADE_DB_PER_S := 90.0
 const SCAN_EVERY := 0.25
 
