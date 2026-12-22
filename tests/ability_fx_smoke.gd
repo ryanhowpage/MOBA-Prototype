@@ -130,11 +130,17 @@ func _test_catalog() -> void:
 		if seen.has(sig):
 			dupes.append("%s = %s" % [k, seen[sig]])
 		seen[sig] = k
-		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not AbilityFx.GROUNDS.has(r[3])) \
-				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not r[5] in AbilityFx.SHAPES):
+		var kit := FxKit.of(k)
+		var own_ground: bool = kit != null and r[3] in kit.grounds
+		var own_shape: bool = kit != null and r[5] in kit.shapes
+		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not own_ground and not AbilityFx.GROUNDS.has(r[3])) \
+				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not own_shape and not r[5] in AbilityFx.SHAPES) \
+				or (r[4] == "kit" and not own_ground):
 			bad.append(k)
 	_check(dupes.is_empty(), "all %d recipes are different %s" % [FxCatalog.RECIPES.size(), dupes])
 	_check(bad.is_empty(), "every recipe uses a known motif, ground, form and shape %s" % [bad])
+	_test_kits()
+	_test_kit_safety()
 	var used := {}
 	for k in FxCatalog.RECIPES:
 		used[FxCatalog.RECIPES[k][2]] = true
@@ -152,6 +158,142 @@ func _test_catalog() -> void:
 	_check(blank.is_empty(), "every sprite draws a shape on a clear background %s" % [blank])
 	var fb := FxCatalog.recipe("newchamp:Q", "skillshot")
 	_check(fb.shape != "" and fb.motif != "" and fb == FxCatalog.recipe("newchamp:Q", "skillshot"), "an unknown ability gets a stable fallback recipe")
+
+
+## Every Voyager kit (visuals/fx_kits/): a real Voyager, its own shader, names
+## no other kit or the shared tables use, and casts that stand up off the floor.
+func _test_kits() -> void:
+	var ids := []
+	for d in ChampionSelect.find_champions():
+		ids.append(d.resource_path.get_file().get_basename())
+	var names := {}
+	for n in AbilityFx.GROUNDS.keys() + AbilityFx.SHAPES:
+		names[n] = "the shared tables"
+	var bad := []
+	var kits := 0
+	for file in DirAccess.get_files_at("res://visuals/fx_kits"):
+		if file.get_extension() != "gd" or file == "fx_kit.gd":
+			continue
+		kits += 1
+		var id := file.get_basename()
+		var kit := FxKit.of(id)
+		if not id in ids or kit != FxKit.of(id + ":Q") or kit != FxKit.of("passive:" + id + "/x"):
+			bad.append(id + " is not a Voyager's kit")
+			continue
+		if kit.shader == null or kit.shader.resource_path != "res://visuals/fx_kits/%s.gdshader" % id \
+				or not kit.shader.code.contains("fx_ground_frame.gdshaderinc"):
+			bad.append(id + " needs its own ground shader with the shared rim")
+		for n in kit.grounds + kit.shapes:
+			if names.has(n):
+				bad.append("%s's %s is also in %s" % [id, n, names[n]])
+			names[n] = id
+		for k in FxCatalog.RECIPES:
+			if FxCatalog.RECIPES[k][4] != "kit" or FxKit.of(k) != kit:
+				continue
+			var here := Node3D.new()
+			add_child(here)
+			AbilityFx.cast_form(here, FxCatalog.recipe(k))
+			if not _stands(here):
+				bad.append("%s's cast stays flat on the floor" % k)
+			here.free()
+		for sh in kit.shapes:
+			var node := Node3D.new()
+			kit.head(node, {"key": id + ":Q", "color": Color.CYAN, "accent": Color.WHITE, "shape": sh}, 0.6)
+			if node.get_child_count() == 0:
+				bad.append("%s's %s head is empty" % [id, sh])
+			node.free()
+	_check(kits >= 3 and bad.is_empty(), "%d Voyager effect kits are complete %s" % [kits, bad])
+	_check(FxKit.of("item:helios") == null and FxKit.of("") == null, "items and unknown keys have no kit")
+
+
+## A shot, and a fog where nothing can be seen, for _test_kit_safety.
+class FakeShot extends Node3D:
+	var team := 0
+
+
+class AllFog:
+	func point_seen(_team: int, _at: Vector2) -> bool:
+		return false
+
+	func is_visible_to(_team: int, _u) -> bool:
+		return false
+
+
+## What a kit must survive: hooks it doesn't fill in, units that leave, zones
+## without a duration. And it must never show what the fog hides.
+func _test_kit_safety() -> void:
+	var plain := FxKit.new()
+	var missing := []
+	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head"]:
+		if not plain.has_method(hook):
+			missing.append(hook)
+	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
+	_check(not FxKit.of("flashpoint").help(null, {}, 1.0, null, null), "a kit without its own help() leaves the plain link")
+
+	var here := Node3D.new()
+	add_child(here)
+	var short := false
+	for i in 4:
+		short = short or RiseFx.piece_life(0.0, i) <= 0.0
+	_check(not short, "a zone with no duration still has a life above zero")
+
+	var world = Game.world
+	var vision = Game.vision
+	Game.world = here
+	Game.spectating = true
+	Game.spectate_team = Game.TEAM_BLUE
+	var made := {}
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		Game.vision = AllFog.new()
+		var shot := FakeShot.new()
+		shot.team = team
+		here.add_child(shot)
+		var head := Node3D.new()
+		shot.add_child(head)
+		FxKit.of("rime").head(head, FxCatalog.recipe("rime:Q"), 0.6)
+		var path = head.get_child(head.get_child_count() - 1)
+		var before := here.get_child_count()
+		path._process(0.0)
+		shot.position.x += 1.0
+		path._process(0.0)
+		made[team] = here.get_child_count() - before
+	_check(made[Game.TEAM_BLUE] == 1 and made[Game.TEAM_RED] == 0, "Ice Lance leaves no spikes in the fog for an enemy to see (%s)" % [made])
+
+	Game.vision = null
+	var from := Node3D.new()
+	var to := Node3D.new()
+	here.add_child(from)
+	here.add_child(to)
+	to.position.x = 3.0
+	var chain = FxKit.of("keel").get_script().Chain.new()
+	chain.from = from
+	chain.to = to
+	chain.link = BoxMesh.new()
+	here.add_child(chain)
+	chain._process(0.2)
+	var shown: bool = chain.visible
+	to.visible = false
+	chain._process(0.01)
+	_check(shown and not chain.visible, "Keel's chain hides when either end can't be seen")
+	here.remove_child(to)
+	chain._process(0.01)
+	_check(chain.is_queued_for_deletion(), "Keel's chain goes when either end leaves the match")
+	to.free()
+	Game.spectating = false
+	Game.spectate_team = -1
+	Game.vision = vision
+	Game.world = world
+	here.free()
+
+
+## Whether anything under `root` stands well above the floor.
+func _stands(root: Node3D) -> bool:
+	for n in root.find_children("*", "VisualInstance3D", true, false):
+		if (n is RiseFx.Pieces or n is FlameFx.Fire) and n.tall > 0.4:
+			return true
+		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
+			return true
+	return false
 
 
 func _test_headless_off() -> void:
