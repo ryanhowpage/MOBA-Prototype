@@ -863,7 +863,7 @@ func _calldown_impact(e: Dictionary) -> void:
 		var damage: float = b.damage + b.damage_per_level * e.level
 		if not pod and not u.is_champion and not dome:
 			damage *= b.unit_fraction
-		var dealt: float = u.take_damage(damage, e.caller, Unit.DMG_ENERGY)
+		var dealt: float = u.take_damage_as(b.display_name, damage, e.caller, Unit.DMG_ENERGY)
 		e.stats["damage"] = float(e.stats.get("damage", 0.0)) + dealt
 		if not u.alive:
 			e.stats["kills"] = int(e.stats.get("kills", 0)) + 1
