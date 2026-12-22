@@ -246,7 +246,8 @@ func _pose(delta: float) -> void:
 func _point_pistol(arm: Node3D, lift: float, weight: float) -> void:
 	var level := Basis(Vector3.RIGHT, -PI * 0.5 - lift)
 	var local := (hips.basis * torso.basis).inverse() * level
-	arm.basis = arm.basis.slerp(local, weight)
+	# Rounding can leave the arm just off a pure turn, and slerp then starts from no turn at all.
+	arm.basis = arm.basis.orthonormalized().slerp(local.orthonormalized(), weight)
 
 
 ## Both pistols spin away while the afterimage stays upright.
