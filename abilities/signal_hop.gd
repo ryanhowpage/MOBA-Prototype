@@ -88,6 +88,12 @@ func _build_visual() -> void:
 		_col = _col.lerp(Color(0.6, 1.0, 0.75), 0.5)
 	_head = Node3D.new()
 	add_child(_head)
+	var kit := FxKit.of(rec.get("key", ""))
+	if kit != null and rec.shape in kit.shapes:
+		rec.color = _col
+		kit.head(_head, rec, 0.7)
+		AbilityFx.particles(self, AbilityFx.motif_spec(rec, "trail", 0.6))
+		return
 	if rec.get("shape", "") == "lance":
 		_build_lance()
 		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)

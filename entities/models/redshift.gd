@@ -23,6 +23,9 @@ var _ghost_mats: Array = []
 var _blade_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
 var _stripe_mat: StandardMaterial3D
+## The dispatch case at the small of her back and the race tags beside it hang free.
+var _case: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -89,6 +92,8 @@ func _build() -> void:
 		part(sphere(0.14, 8), m, Vector3(0, 1.82, 0.12), Vector3.ZERO, Vector3.ONE, g)
 		part(box(0.28, 0.9, 0.16), m, Vector3(0, 0.5, 0), Vector3(-6, 0, 0), Vector3.ONE, g)
 		_ghosts.append(g)
+	_case = pivot(Vector3(0.055, 0.10, -0.135), torso)
+	_tags = pivot(Vector3(-0.125, 0.09, -0.10), torso)
 
 
 func _pose(_delta: float) -> void:

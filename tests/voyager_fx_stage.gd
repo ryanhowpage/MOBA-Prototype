@@ -7,6 +7,7 @@ extends Node3D
 ## Writes <id>.png: a row per ability (passive, Q, W, E, R) and a column per
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
+## CQ, CW and CE are Zerus's Condensed abilities.
 ## view=enemy shows what the other team sees, cols= changes the moments.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
@@ -92,7 +93,8 @@ func _frames(n: int) -> void:
 
 func _film(id: String) -> void:
 	var rows: Array = []
-	for key in _keys:
+	for row_key in _keys:
+		var key := row_key
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
 		var ally := _voyager("rivet" if id != "rivet" else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
 		var enemy := _voyager("bloom", Game.TEAM_RED, TARGET)
@@ -107,8 +109,27 @@ func _film(id: String) -> void:
 		enemy.max_hp = 9000.0
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
+		# Off their own fountain, so abilities that fly to an ally can pick them.
+		ally.spawn_point = Vector3(40, 0, 40)
 		p.face_point(enemy.global_position)
 		enemy.face_point(p.global_position)
+		if key.length() == 2 and p.zerus != null:
+			# Zerus's Condensed abilities, on a target that carries Residue.
+			key = key.right(1)
+			p.zerus.change_form(p, "condensed")
+			p.zerus.add_mark(p, enemy, 6)
+		elif key == "E" and p.zerus != null:
+			# Inversion needs a field to pull into.
+			p.cast("Q", enemy.global_position)
+			await _frames(40)
+		elif id == "epoch" and key in ["P", "R"]:
+			# Her clocks need setting before they can strike.
+			for i in 3:
+				AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"])
+			await _frames(4)
+			var clock := EpochClock.find(enemy, p)
+			while key == "P" and is_instance_valid(clock) and clock.left > 0.1:
+				await _frames(1)
 		if key != "P" and p.abilities[key].kind.begins_with("ally_"):
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
@@ -118,15 +139,17 @@ func _film(id: String) -> void:
 		var life := 1.1
 		if key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
-			p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
+			if id != "epoch":
+				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0
 			p.mana = p.max_mana
 			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
 			if not p.cast(key, aim):
-				print("%s %s did not cast" % [id, key])
-			life = a.delay + (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield"] else 1.1)
+				print("%s %s did not cast" % [id, row_key])
+			life = a.delay + (a.flight_time if a.kind in ["transfer_orbit", "drop"] else 0.0) \
+					+ (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield", "flare_aura", "orbit_lock"] else 1.1)
 		var row: Array = []
 		var at := 2
 		await _frames(2)
@@ -137,11 +160,11 @@ func _film(id: String) -> void:
 				at += 1
 				if _frames_too:
 					await RenderingServer.frame_post_draw
-					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, key, at], 0.92)
+					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, row_key, at], 0.92)
 			await RenderingServer.frame_post_draw
 			row.append(get_viewport().get_texture().get_image())
 		rows.append(row)
-		print("%s %s filmed" % [id, key])
+		print("%s %s filmed" % [id, row_key])
 		for n in get_tree().get_nodes_in_group("ability_fx"):
 			n.queue_free()
 		for c in [p, ally, enemy]:

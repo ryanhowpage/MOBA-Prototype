@@ -256,12 +256,6 @@ static func cast(ev: Dictionary) -> void:
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
-	# Hawser's Whipcrack, Belay and Hard Over draw their own (visuals/hawser_fx.gd).
-	if HawserFx.is_hawser(u) and HawserFx.cast(ev, u, rec):
-		return
-	# Coupler's Buffer and Runaway Train draw their own (visuals/coupler_fx.gd).
-	if CouplerFx.is_coupler(u) and CouplerFx.cast(ev, u, rec):
-		return
 	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
 	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
 		return
@@ -647,6 +641,8 @@ static func passive(ev: Dictionary) -> void:
 		return
 	if rec.form == "kit":
 		cast_form(root, rec, sc * 0.8)
+	if _struck(ev, u, ev.get("tgt"), rec):
+		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
@@ -670,6 +666,18 @@ static func passive(ev: Dictionary) -> void:
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
+
+
+## Lets `u`'s own kit draw its passive on `target` (FxKit.struck), at the
+## target's feet. True when that is the whole picture. Never on a target the
+## viewer can't see.
+static func _struck(ev: Dictionary, u, target, rec: Dictionary) -> bool:
+	var kit := FxKit.of(rec.key)
+	if kit == null or not _ok(target) or target == u or not viewer_sees(target):
+		return false
+	var at: Vector3 = target.global_position
+	var root := spawn_root(Vector3(at.x, 0.0, at.z), 1.4)
+	return root != null and kit.struck(ev, u, target, root, rec)
 
 
 ## Breach Surge on `u` (each Molten Breach cast stacks it, 5 s each): a
@@ -1174,9 +1182,11 @@ static func dress_shot(shot) -> void:
 	if shot.fx_style == "epoch:Q":
 		EpochFx.second_hand_head(head, rec, w)
 	else:
+		rec["team"] = shot.team
 		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
-	var front: bool = rec.shape == "front"
+	var kit := FxKit.of(rec.key)
+	var front: bool = rec.shape == "front" or (kit != null and rec.shape in kit.fronts)
 	if front:
 		# A wide wave front: the team halo is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.
@@ -1220,7 +1230,6 @@ static func dress_shot(shot) -> void:
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
-	var kit := FxKit.of(rec.key)
 	if kit != null and kit.tether(shot, rec):
 		return
 	if kind in ["hook", "grapple"] or rec.shape in ["claw", "singularity"]:
@@ -1365,6 +1374,8 @@ static func dress_area(area) -> void:
 		singularity_drag(tel, rec, area.radius, area.delay)
 	elif area.fx_style == "epoch:W":
 		EpochFx.wind_up_dial(tel, area)
+	elif area.fx_style == "vesper:W":
+		PlacedGear.lay_mine(tel, area)
 	var kit := FxKit.of(rec.key)
 	if kit != null:
 		kit.warn(area, tel, rec)
@@ -1475,7 +1486,7 @@ const SUMMIT_R_WARN := 0.75
 const SUMMIT_SPEED_SECS := 3.0
 const SUMMIT_REGEN_SECS := 5.0
 static var _summit_rock_mat: StandardMaterial3D
-## The solid half of his effects: rock, snow and wind.
+## The solid half of Summit's effects: rock, snow and wind.
 const SummitKit := preload("res://visuals/fx_kits/summit.gd")
 
 
@@ -1773,20 +1784,22 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	if root == null:
 		return
 	SummitKit.ride_up(root, sc, secs)
-	# The beacon: a gold light on a short post, pulsing until Summit lands.
+	# The beacon off her pack on its tripod, its lamp pulsing until Summit lands.
 	var beacon := Node3D.new()
 	beacon.name = "SummitBeacon"
 	root.add_child(beacon)
-	_mesh(beacon, _cyl(0.04, 0.7), DarkRelay.glow_mat(SUMMIT_SNOW, 1.0), Vector3(0, 0.35, 0), Vector3.ZERO)
-	var light := sprite(rec.color, 0.9, "star", Vector3(0, 0.8, 0))
+	beacon.add_child(PlacedGear.summit_beacon(Game.team_color(u.team)))
+	var light := sprite(rec.color, 0.5, "star", Vector3(0, 0.82, 0))
 	beacon.add_child(light)
-	beacon.add_child(sprite(rec.color, 1.1, "dot", Vector3(0, 0.8, 0)))
+	beacon.add_child(sprite(rec.color, 1.1, "dot", Vector3(0, 0.82, 0)))
 	var tw := light.create_tween().set_loops(maxi(1, int(secs / 0.5)))
 	tw.tween_property(light, "scale", Vector3.ONE * 1.5, 0.25)
 	tw.tween_property(light, "scale", Vector3.ONE, 0.25)
 	var fade := beacon.create_tween()
 	fade.tween_interval(maxf(secs - 0.2, 0.0))
-	fade.tween_property(beacon, "scale", Vector3.ZERO, 0.3)
+	# Never all the way to zero: a flat transform makes the renderer complain.
+	fade.tween_property(beacon, "scale", Vector3.ONE * 0.01, 0.3)
+	fade.tween_callback(beacon.hide)
 
 
 ## Peak Drop's landing zone (the AreaEffect for "summit:R"): hidden until
@@ -1842,7 +1855,7 @@ static func summit_peak_land(area) -> void:
 	particles(root, snow)
 
 
-## Second Wind on `u`: the outer pack shell drops off behind and fades, a
+## Second Wind on `u`: a ring where the outer pack shell drops off behind, a
 ## gold shield shell holds for `shield_secs`, white speed streaks run at the
 ## feet for SUMMIT_SPEED_SECS and a green-white regen mist rises for
 ## SUMMIT_REGEN_SECS. The model's own smaller pack comes from the unit's
@@ -1895,17 +1908,10 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 			"spread": 180.0, "size": 0.3 * sc, "world": true, "box": Vector3(0.35 * sc, 0.05, 0.2)}))
 		f.parts.append(particles(f, {"tex": "dot", "col": rec.color, "amount": 16, "life": 0.5, "speed": 0.3,
 			"spread": 180.0, "size": 0.1 * sc, "world": true, "sphere": 0.3 * sc}))
-	# The dropped pack shell: falls off the back, bounces and fades.
+	# Her model drops the pack shell itself (entities/models/summit.gd).
 	var drop := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.6)
 	if drop != null:
-		var back: Vector3 = u.global_transform.basis.z.normalized() * 0.35 * sc
-		var pack := _mesh(drop, _box(Vector3(0.42, 0.55, 0.22) * sc), _summit_pack(), back + Vector3(0, 1.2 * sc, 0), Vector3.ZERO)
-		pack.basis = u.global_transform.basis.orthonormalized()
-		var pt := pack.create_tween()
-		pt.tween_property(pack, "position:y", 0.28 * sc, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		pt.tween_property(pack, "position:y", 0.45 * sc, 0.12).set_ease(Tween.EASE_OUT)
-		pt.tween_property(pack, "position:y", 0.28 * sc, 0.12).set_ease(Tween.EASE_IN)
-		pt.tween_property(pack, "transparency", 1.0, 0.6).set_delay(0.3)
+		var back: Vector3 = u.global_transform.basis.z.normalized() * -0.35 * sc
 		shock_ring(drop, back, SUMMIT_SNOW, 0.6 * sc, 0.3, 0.1)
 
 
@@ -2038,13 +2044,6 @@ static func _summit_rock() -> StandardMaterial3D:
 		_summit_rock_mat.roughness = 1.0
 		_summit_rock_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	return _summit_rock_mat
-
-
-static func _summit_pack() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("f3e6c8")
-	m.roughness = 0.9
-	return m
 
 
 # ------------------------------------------------------------- primitives
@@ -2812,6 +2811,7 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 		if kind == "ring" and s.get("reach_ring", false):
 			q.orientation = PlaneMesh.FACE_Y
 			q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+			q.material.albedo_texture = tex("reach")
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0
@@ -2827,6 +2827,8 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 static func tex(kind: String) -> Texture2D:
 	if kind == "streak":
 		return _streak_tex()
+	if kind == "reach":
+		return _reach_tex()
 	if not kind in SPRITES:
 		return NpcFx._texture(kind)
 	if _tex.has(kind):
@@ -2862,6 +2864,25 @@ static func _streak_tex() -> Texture2D:
 			img.set_pixel(x, y, Color(1, 1, 1, clampf((edge + fill) * along, 0.0, 1.0)))
 	var t := ImageTexture.create_from_image(img)
 	_tex["streak"] = t
+	return t
+
+
+## A ring lying on the deck to show how far something reaches: a thin line just
+## inside the edge and a faint light falling inward. The "ring" sprite is a
+## mote; drawn meters wide it is a blinding band whose glow ends in a square.
+static func _reach_tex() -> Texture2D:
+	if _tex.has("reach"):
+		return _tex["reach"]
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var r := Vector2((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0).length()
+			var rim := 1.0 - smoothstep(0.012, 0.03, absf(r - 0.96))
+			var inside := 0.16 * smoothstep(0.55, 0.96, r) * (1.0 - smoothstep(0.94, 0.98, r))
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(rim, inside), 0.0, 1.0)))
+	var t := ImageTexture.create_from_image(img)
+	_tex["reach"] = t
 	return t
 
 
@@ -2991,8 +3012,18 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			spin.axis = Vector3(0, 0, 1)
 			spin.rate = 9.0
 			head.add_child(spin)
+			# Corvid's and Kite's shots are their own drones, noses forward.
+			var drone: String = {"corvid": "corvid_drone", "kite": "kite_drone"}.get(str(rec.get("key", "")).get_slice(":", 0), "")
 			for i in 3:
 				var a := i * TAU / 3.0
+				if drone != "":
+					var d := KitProps.build(drone, rec.accent if drone == "corvid_drone" else c,
+						Game.team_color(int(rec.get("team", Game.TEAM_NEUTRAL))))
+					d.scale = Vector3.ONE * w * (1.7 if drone == "corvid_drone" else 1.2)
+					d.position = Vector3(cos(a), sin(a), 0) * w * 0.45
+					d.rotation.z = a - PI / 2.0
+					spin.add_child(d)
+					continue
 				var sph := SphereMesh.new()
 				sph.radius = w * 0.18
 				sph.height = w * 0.36

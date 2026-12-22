@@ -47,6 +47,18 @@ var _spin := 0.0
 ## Seconds of afterglow on the barrels (Hot Mags) and visor (Overclock).
 var _hot := 0.0
 var _over := 0.0
+## Seconds Twin Overclock still runs: every attack fires both guns.
+var _twin := 0.0
+## Where the idle's cycle is, and true once a shot or a cast has cut its spin
+## short: it waits for the next cycle instead of picking up halfway round.
+var _cycle := 0.0
+var _spin_cut := false
+## Sculpted mesh pivots: the gloves (they turn with the wrists, so each hand
+## keeps hold of its grip), the bandana's tails and the bounty chits.
+var _fist_r: Node3D
+var _fist_l: Node3D
+var _tails: Node3D
+var _chits: Node3D
 
 
 func _build() -> void:
@@ -121,6 +133,10 @@ func _build() -> void:
 	_mag_l = g[1]
 	_flash_l = g[2]
 	_show_ammo()
+	_fist_r = pivot(Vector3(0, -0.02, 0), hand_r)
+	_fist_l = pivot(Vector3(0, -0.02, 0), hand_l)
+	_tails = pivot(Vector3(0.02, 0.05, -0.172), head)
+	_chits = pivot(Vector3(0.1, 0.17, -0.128), torso)
 
 
 ## One compact SMG under `hand`. Returns [gun pivot, mag pivot, muzzle flash].
@@ -174,6 +190,12 @@ func _show_ammo() -> void:
 	_set_digit(3, _ammo_l % 10)
 
 
+## True when the next attack fires both guns, as far as this client knows.
+func next_both() -> bool:
+	var unit := get_parent()
+	return _twin > 0.0 or unit is Champion and StrafeKit.next_gun(unit) == "both"
+
+
 func on_attack() -> void:
 	super.on_attack()
 	# The champion names the gun of this attack ("R", "L" or "both") just
@@ -209,10 +231,14 @@ func on_cast(kind: String) -> void:
 			_hot = 3.0
 		"R":
 			_over = 3.0
+			var unit := get_parent()
+			if unit is Champion and unit.abilities.has("R"):
+				_twin = unit.abilities.R.duration
 
 
 func on_death() -> void:
 	super.on_death()
+	_twin = 0.0
 	# The counters blink 00 instead of fading with the rest of the glow.
 	_death_glow.erase(_digit_mat_r)
 	_death_glow.erase(_digit_mat_l)
@@ -229,6 +255,7 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	_hot = maxf(_hot - delta, 0.0)
 	_over = maxf(_over - delta, 0.0)
+	_twin = maxf(_twin - delta, 0.0)
 	# Guns sit in the hands every frame (the death slides them away).
 	for gun in [_gun_r, _gun_l]:
 		gun.position = Vector3(0, -0.02, 0)
@@ -248,10 +275,18 @@ func _pose(delta: float) -> void:
 	var cycle := fmod(time, 4.0)
 	var spin_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	# Three full turns in the first 1.2 s, so the gun always ends level.
-	_spin = TAU * 3.0 * ease01(cycle / 1.2) * spin_w if cycle < 1.2 else 0.0
+	# A wind-up stops it at once: the arm would turn to make up for it.
+	_spin = TAU * 3.0 * ease01(cycle / 1.2) * spin_w if cycle < 1.2 and not winding_up else 0.0
 	if cycle > 2.0 and cycle < 3.0:
 		head.rotation.x += 0.3 * spin_w * sin(PI * (cycle - 2.0))
 		head.rotation.y -= 0.25 * spin_w * sin(PI * (cycle - 2.0))
+	if winding_up or attack_kick > 0.0 or cast_pulse > 0.0:
+		_spin_cut = true
+	elif cycle < _cycle:
+		_spin_cut = false
+	_cycle = cycle
+	if _spin_cut:
+		_spin = 0.0
 	# Attack: the next gun comes up to aim during the wind-up; on release
 	# that arm snaps up with the recoil and the shoulders twist into it.
 	var aim_arm: Node3D = arm_r if _next_right else arm_l
@@ -281,6 +316,8 @@ func _pose(delta: float) -> void:
 	# after the cast poses); the idle spin turns the Right gun on top.
 	_gun_r.rotation.x = _wrist(arm_r) + _spin
 	_gun_l.rotation.x = _wrist(arm_l)
+	_fist_r.rotation.x = _wrist(arm_r)
+	_fist_l.rotation.x = _wrist(arm_l)
 	_heat_mat.emission_energy_multiplier = 0.4 + 4.0 * minf(_hot, 1.0)
 	visor_glow += 2.5 * minf(_over, 1.0) * (0.8 + 0.2 * sin(time * 20.0))
 	_stripe_mat.emission_energy_multiplier = 1.4 + 2.0 * minf(_over, 1.0)

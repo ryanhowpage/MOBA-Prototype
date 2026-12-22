@@ -1,15 +1,12 @@
 class_name TrussFx
 extends RefCounted
-## Looks for Truss's constructs (abilities/truss_kit.gd): the Arc Turret
-## tripod, the Keystone pylon and its field ring, the Tripwire puck, and the
-## bolt, pulse and blast effects. Lit Hull look (core/art_direction.gd):
-## Truss's own Kestrel paint leaning girder green, dark trim, an ink outline,
-## hazard amber light strips, and team color only as the lit ground ring.
+## Looks for Truss's constructs (abilities/truss_kit.gd): the Arc Turret, the
+## Keystone and its field ring, the Tripwire (models in visuals/truss_model.gd),
+## and the bolt, pulse and blast effects. Team color shows only as light.
 ## Ground reach shows as NpcCue markers (dashed edge, inward ticks, motes),
 ## not bare circles. Visual only: the server never builds any of this
 ## (Game.presentation is off there).
 
-const GREEN := Color("3E7C68")
 const AMBER := Color("FFB000")
 const ARC := Color("8CFFDB")
 ## The white-hot heart of an Arc Turret bolt.
@@ -20,97 +17,16 @@ const COIL_GLOW := 1.8
 const AIM_HOLD_MS := 2500
 
 
-static func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
-	return mi
-
-
-static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var bm := BoxMesh.new()
-	bm.size = size
-	return _mesh(parent, bm, pos, mat)
-
-
-static func _cyl(parent: Node3D, top: float, bottom: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var cm := CylinderMesh.new()
-	cm.top_radius = top
-	cm.bottom_radius = bottom
-	cm.height = h
-	return _mesh(parent, cm, pos, mat)
-
-
-## Truss's painted construct steel (shared), and its dark trim.
-static var _paint: StandardMaterial3D
-static var _trim: StandardMaterial3D
-
-
-static func paint() -> StandardMaterial3D:
-	if _paint == null:
-		_paint = ArtDirection.paint_mat(ArtDirection.paint("truss", GREEN))
-		ArtDirection.add_ink(_paint, 0.03)
-	return _paint
-
-
-static func trim() -> StandardMaterial3D:
-	if _trim == null:
-		_trim = ArtDirection.trim_mat(ArtDirection.trim("truss"))
-		ArtDirection.add_ink(_trim, 0.03)
-	return _trim
-
-
-## Soft-rounds the box parts under `root` (Truss's faction roundness).
-static func _round(root: Node3D) -> void:
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh is BoxMesh:
-			ArtDirection._soften(mi, maxf(ArtDirection.roundness("truss"), 0.3))
-
-
 ## Builds the look of a turret or pylon as a child of `u` and returns it.
 static func dress_build(u: Node3D, role: String) -> Node3D:
-	var root := Node3D.new()
-	root.name = "TrussLook"
-	u.add_child(root)
 	var team := int(u.get("team")) if u.get("team") != null else 0
 	var team_col: Color = Game.team_color(team)
-	var hull := paint()
+	var root := TrussModel.turret(team_col) if role == "turret" else TrussModel.pylon(team_col)
+	root.name = "TrussLook"
+	u.add_child(root)
 	if role == "turret":
-		# A folding tripod with a stubby arc emitter on a swivel head.
-		for k in 3:
-			var leg := _box(root, Vector3(0.08, 0.95, 0.08), Vector3(0, 0.42, 0), hull)
-			leg.rotation = Vector3(0.45, k * TAU / 3.0, 0)
-			leg.position = Vector3(sin(k * TAU / 3.0) * 0.28, 0.42, cos(k * TAU / 3.0) * 0.28)
-		var head := Node3D.new()
-		head.name = "Head"
-		head.position.y = 0.95
-		root.add_child(head)
-		_box(head, Vector3(0.5, 0.32, 0.5), Vector3.ZERO, hull)
-		_box(head, Vector3(0.12, 0.12, 0.55), Vector3(0, 0.02, 0.45), trim())
-		var coil := _cyl(head, 0.1, 0.1, 0.18, Vector3(0, 0.02, 0.78), DarkRelay.glow_mat(ARC, COIL_GLOW))
-		coil.rotation.x = PI / 2.0
-		coil.name = "Coil"
-		_box(head, Vector3(0.52, 0.06, 0.06), Vector3(0, 0.12, -0.2), DarkRelay.glow_mat(AMBER, 1.4))
 		root.add_child(ArtDirection.team_ring(team, team_col, 0.45))
 	else:
-		# A tall capstone pylon on a heavy foot, a power core, and the field ring.
-		_cyl(root, 0.55, 0.75, 0.4, Vector3(0, 0.2, 0), hull)
-		_cyl(root, 0.32, 0.45, 2.2, Vector3(0, 1.5, 0), hull)
-		var cap := CylinderMesh.new()
-		cap.top_radius = 0.0
-		cap.bottom_radius = 0.6
-		cap.height = 0.7
-		_mesh(root, cap, Vector3(0, 2.95, 0), trim())
-		var core := SphereMesh.new()
-		core.radius = 0.22
-		core.height = 0.44
-		var c := _mesh(root, core, Vector3(0, 1.6, 0.36), DarkRelay.glow_mat(AMBER, 1.8))
-		c.name = "Core"
-		for k in 4:
-			var stripe := _box(root, Vector3(0.1, 0.5, 0.02), Vector3(sin(k * TAU / 4.0) * 0.4, 1.0, cos(k * TAU / 4.0) * 0.4), DarkRelay.glow_mat(AMBER, 1.3))
-			stripe.rotation.y = k * TAU / 4.0
 		var field_r := 7.0
 		var a = u.get("ability")
 		if a != null:
@@ -124,7 +40,6 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 		var band := ArtDirection.team_ring(team, team_col, field_r - 0.45)
 		band.position.y = 0.07
 		spin.add_child(band)
-	_round(root)
 	return root
 
 
@@ -182,17 +97,13 @@ static func _aim_target(u, now: int):
 	return tgt
 
 
-## A flat puck with an amber eye; Truss's own team also sees a faint laser
-## ring at its trigger reach.
+## The sculpted puck; Truss's own team also sees a faint laser ring at its
+## trigger reach.
 static func dress_mine(u: Node3D) -> Node3D:
-	var root := Node3D.new()
+	var side := int(u.get("team")) if u.get("team") != null else 0
+	var root := TrussModel.tripwire(Game.team_color(side))
 	root.name = "TripwireLook"
 	u.add_child(root)
-	_cyl(root, 0.26, 0.3, 0.1, Vector3(0, 0.05, 0), paint())
-	var eye := SphereMesh.new()
-	eye.radius = 0.06
-	eye.height = 0.12
-	_mesh(root, eye, Vector3(0, 0.12, 0), DarkRelay.glow_mat(AMBER, 2.0))
 	var p = Game.player
 	var team = u.get("team")
 	if p != null and is_instance_valid(p) and team != null and p.team == team:

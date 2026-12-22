@@ -12,7 +12,9 @@ frame, and pieces under the same node still merge in StaticBatch.
 
 Ids and how each model is built: `catalog.gd` (`IDS`). Runtime hooks:
 NpcModels (minions, jungle, objectives, ruins), StructureModels (tower,
-lane gate, core, fountain turret), JammerModel.
+lane gate, core, fountain turret), JammerModel, TrussModel (what Truss builds),
+PlacedGear (what Voyagers place or drop: `visuals/placed_gear.gd`), SiegeWalkerModel,
+ReactorModel (the Delta Reactor and the Spire Beacon).
 
 **Who does it:** Claude threads (Opus 5.6) build the models. Astra animates them
 (for minions, in `visuals/creep_anim.gd`) without touching parts, pivots or rest transforms.
@@ -32,6 +34,10 @@ lane gate, core, fountain turret), JammerModel.
     godot --headless --path . res://tests/npc_sculpt_smoke.tscn
 
 Leave out `ids=` to export or render every model.
+
+`shark_jarvis`, `shark_javelin` and `shark_fin` belong to a Voyager: they are parts
+of Sharkbite's model (`entities/models/sharkbite.gd`), which puts them on itself
+once its own sculpted body is on. If a part of his model changes, rebuild them too.
 
 ## Modeling a model
 

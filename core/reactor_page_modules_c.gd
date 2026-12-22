@@ -202,7 +202,7 @@ static func _cue(champ, id: String, extra := {}) -> void:
 static func _nearest(champ, id: String) -> Champion:
 	var best: Champion = null
 	var limit := ReactorPage.value(champ, id, "range")
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not _ally(champ, u):
 			continue
 		var distance := Game.flat_dist(champ.global_position, u.global_position)
@@ -216,7 +216,7 @@ static func _nearest(champ, id: String) -> Champion:
 static func _escort(champ) -> Champion:
 	if ReactorPage.has(champ, "escort_link") and _nearest(champ, "escort_link") != null:
 		return champ
-	for u in Game.units:
+	for u in Game.voyagers:
 		if _ally(champ, u) and ReactorPage.has(u, "escort_link") and _nearest(u, "escort_link") == champ:
 			return u
 	return null
@@ -225,7 +225,7 @@ static func _escort(champ) -> Champion:
 static func _perimeter(champ) -> void:
 	var radius := ReactorPage.value(champ, "perimeter", "radius")
 	var duration := ReactorPage.value(champ, "perimeter", "reveal")
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not _living(u) or u.team == champ.team or Game.flat_dist(champ.global_position, u.global_position) > radius:
 			continue
 		var state := ReactorPage.state(u)
@@ -240,7 +240,7 @@ static func _perimeter(champ) -> void:
 static func _support(champ, id: String, delta: float) -> void:
 	var radius := ReactorPage.value(champ, id, "radius")
 	var triggered := false
-	for u in Game.units:
+	for u in Game.voyagers:
 		if not _ally(champ, u) or Game.flat_dist(champ.global_position, u.global_position) > radius:
 			continue
 		if id == "signal_boost":

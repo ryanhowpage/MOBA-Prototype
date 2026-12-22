@@ -45,11 +45,11 @@ const CALLDOWNS := {
 
 const RECIPES := {
 	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
-	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "grid", "burst", "knife"],
-	"perihelion:W": ["FFB31A", "FFE44A", "molten", "rings", "nova", ""],
-	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "", "spiral", ""],
-	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "spokes", "crown", ""],
-	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "", "ring", ""],
+	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "flyby", "kit", "near_sun"],
+	"perihelion:W": ["FFB31A", "FFE44A", "molten", "corona", "kit", ""],
+	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "aphelion", "kit", ""],
+	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "orbit", "kit", ""],
+	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "sungraze", "kit", ""],
 	# Equinox (roadmap): even blue, one blade lit and one dark.
 	"equinox:Q": ["735AFF", "F4F1E0", "dusk", "", "burst", ""],
 	"equinox:W": ["E8F0FF", "372A55", "dusk", "", "ring", ""],
@@ -57,19 +57,19 @@ const RECIPES := {
 	"equinox:R": ["9FF2FF", "18102E", "dusk", "sigil", "implode", ""],
 	"passive:equinox": ["7F6AFF", "F4F1E0", "dusk", "", "crown", ""],
 	# Lagrange (BETA): still-point teal with amber buoy lights.
-	"lagrange:Q": ["2EC4B2", "FFE54A", "moorings", "vortex", "implode", ""],
-	"lagrange:W": ["5FE0D0", "FFF3A0", "moorings", "", "ring", ""],
-	"lagrange:E": ["23A898", "FFDD30", "moorings", "", "burst", "spear"],
-	"lagrange:R": ["7AF0E1", "FFE54A", "moorings", "rings", "pillar", ""],
-	"passive:lagrange": ["2EC4B2", "FFEF90", "moorings", "", "crown", ""],
+	"lagrange:Q": ["2EC4B2", "FFE54A", "moorings", "lagrange_point", "kit", ""],
+	"lagrange:W": ["5FE0D0", "FFF3A0", "moorings", "co_orbit", "kit", ""],
+	"lagrange:E": ["23A898", "FFDD30", "moorings", "mooring", "kit", ""],
+	"lagrange:R": ["7AF0E1", "FFE54A", "moorings", "transfer_ring", "kit", ""],
+	"passive:lagrange": ["2EC4B2", "FFEF90", "moorings", "held_fast", "kit", ""],
 	# Epoch (DEV): clock-face cyan with ivory hands and brass trim
 	# ("clockwork"). Her clock, strike, Second Hand, Wind Up dial, Leap
 	# Second and Midnight looks are her own (visuals/epoch_fx.gd).
-	"epoch:Q": ["4DFFF7", "F4EBD0", "clockwork", "", "spiral", "lance"],
-	"epoch:W": ["3FF0ED", "D9C95A", "clockwork", "spokes", "ring", ""],
-	"epoch:E": ["8AFFFA", "F4EBD0", "clockwork", "", "burst", ""],
-	"epoch:R": ["BFFAFF", "D9C95A", "clockwork", "reticle", "crown", ""],
-	"passive:epoch": ["4DFFF7", "D9C95A", "clockwork", "", "crown", ""],
+	"epoch:Q": ["4DFFF7", "F4EBD0", "clockwork", "escapement", "kit", "lance"],
+	"epoch:W": ["3FF0ED", "D9C95A", "clockwork", "wound_dial", "kit", ""],
+	"epoch:E": ["8AFFFA", "F4EBD0", "clockwork", "skipped_tick", "kit", ""],
+	"epoch:R": ["BFFAFF", "D9C95A", "clockwork", "midnight_dial", "kit", ""],
+	"passive:epoch": ["4DFFF7", "D9C95A", "clockwork", "hour_struck", "kit", ""],
 	"passive:epoch/clock": ["6FFFF9", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DFFF7", "clockwork", "", "nova", ""],
 	"klaxon:Q": ["CE3481", "FF4BA0", "steam", "rings", "burst", "wave"],
@@ -93,13 +93,13 @@ const RECIPES := {
 	"drone_druid:W3": ["4E6B2A", "BB9B44", "designator", "rings", "crown", ""],
 	"drone_druid:E3": ["4E6B2A", "BB9B44", "designator", "dots", "nova", ""],
 	"passive:drone_druid": ["4E6B2A", "C7E04A", "designator", "", "spiral", ""],
-	"payload:Q": ["ACB86A", "FF308C", "designator", "reticle", "ring", ""],
-	"payload:W": ["909A5B", "FFB950", "designator", "", "pillar", ""],
-	"payload:E": ["9AA870", "E8E0C0", "designator", "dots", "burst", ""],
-	"payload:R": ["C8D890", "FF308C", "designator", "rings", "pillar", ""],
-	"passive:payload": ["909A5B", "FF308C", "designator", "", "crown", ""],
-	"passive:payload/paint": ["B6C078", "FF308C", "designator", "", "ring", ""],
-	"passive:payload/strike": ["E8F0C0", "FF308C", "designator", "", "nova", ""],
+	"payload:Q": ["ACB86A", "FF308C", "designator", "grid_ref", "kit", ""],
+	"payload:W": ["909A5B", "FFB950", "designator", "flyover", "kit", ""],
+	"payload:E": ["9AA870", "E8E0C0", "designator", "smoke_screen", "kit", ""],
+	"payload:R": ["C8D890", "FF308C", "designator", "danger_close", "kit", ""],
+	"passive:payload": ["909A5B", "FF308C", "designator", "uplink", "kit", ""],
+	"passive:payload/paint": ["B6C078", "FF308C", "designator", "lock_on", "kit", ""],
+	"passive:payload/strike": ["E8F0C0", "FF308C", "designator", "kill_box", "kit", ""],
 	"torque:Q": ["7A6512", "FFDF00", "steam", "spokes", "burst", ""],
 	"torque:W": ["AA8C0F", "FFE232", "steam", "hex", "ring", ""],
 	"torque:E": ["D7B521", "FFF178", "steam", "cracks", "implode", ""],
@@ -108,19 +108,19 @@ const RECIPES := {
 	# Hawser: dock-navy steel cable with a cyan glow ("cable"):
 	# cable sweeps, a grapnel claw, a deck anchor and a full-turn swirl
 	# (visuals/hawser_fx.gd draws the bespoke parts).
-	"hawser:Q": ["2CB1B8", "5FF8FF", "cable", "", "wings", ""],
-	"hawser:W": ["1D757A", "9FFCFF", "cable", "", "burst", "claw"],
-	"hawser:E": ["248A8F", "E6F7FF", "cable", "hex", "ring", ""],
-	"hawser:R": ["3ACFD8", "FFFFFF", "cable", "spiral", "spiral", ""],
-	"passive:hawser": ["1F8388", "5FF8FF", "cable", "", "nova", ""],
+	"hawser:Q": ["2CB1B8", "5FF8FF", "cable", "lash", "kit", ""],
+	"hawser:W": ["1D757A", "9FFCFF", "cable", "throw_line", "kit", "grapnel"],
+	"hawser:E": ["248A8F", "E6F7FF", "cable", "mooring", "kit", ""],
+	"hawser:R": ["3ACFD8", "FFFFFF", "cable", "whirled_rope", "kit", ""],
+	"passive:hawser": ["1F8388", "5FF8FF", "cable", "splice", "kit", ""],
 	# Coupler: olive freight tug, lime-lit steel chain ("chain"):
 	# a claw flung on its chain, rail buffers, a drawbar lunge and a runaway
 	# train (visuals/coupler_fx.gd draws the enemy links and track marks).
-	"coupler:Q": ["818F2E", "E5FF5A", "chain", "", "burst", "claw"],
-	"coupler:W": ["525A2A", "E8FFB0", "chain", "hex", "ring", ""],
-	"coupler:E": ["98A83A", "F2FFD0", "chain", "", "wings", ""],
-	"coupler:R": ["C3D84A", "FFFFFF", "chain", "chevrons", "nova", ""],
-	"passive:coupler": ["657030", "E5FF5A", "chain", "", "burst", ""],
+	"coupler:Q": ["818F2E", "E5FF5A", "chain", "hitch_plate", "kit", "coupling_hook"],
+	"coupler:W": ["525A2A", "E8FFB0", "chain", "buffer_stops", "kit", ""],
+	"coupler:E": ["98A83A", "F2FFD0", "chain", "drawbar", "kit", ""],
+	"coupler:R": ["C3D84A", "FFFFFF", "chain", "rail_bed", "kit", ""],
+	"passive:coupler": ["657030", "E5FF5A", "chain", "slack_links", "kit", ""],
 	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
 	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
 	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.
@@ -142,11 +142,11 @@ const RECIPES := {
 	"geyser:R": ["1F9BA3", "B8F2FF", "vent", "cracks", "crown", ""],
 	"passive:geyser": ["35B1B8", "8FFEFF", "vent", "cracks", "burst", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
-	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "cracks", "burst", "spear"],
-	"drogue:W": ["8892A4", "FFEAA0", "reentry", "", "implode", ""],
-	"drogue:E": ["6E7888", "FFFFFF", "reentry", "", "wings", ""],
-	"drogue:R": ["4A5260", "FFCA3D", "reentry", "sigil", "nova", ""],
-	"passive:drogue": ["5A6474", "FFDB70", "reentry", "", "ring", ""],
+	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "piton", "kit", ""],
+	"drogue:W": ["8892A4", "FFEAA0", "reentry", "blackout", "kit", ""],
+	"drogue:E": ["6E7888", "FFFFFF", "reentry", "ripcord", "kit", ""],
+	"drogue:R": ["4A5260", "FFCA3D", "reentry", "drop", "kit", ""],
+	"passive:drogue": ["5A6474", "FFDB70", "reentry", "high_orbit", "kit", ""],
 	# Stowaway (DEV): cargo-hold magenta with crate splinters ("cargo"):
 	# hook-knife crescents, hatch slams and bursting crates.
 	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "", "burst", ""],
@@ -257,11 +257,11 @@ const RECIPES := {
 	"ansible:R": ["AA55FF", "FFB8F4", "entangle", "spiral", "pillar", ""],
 	"passive:ansible": ["C9A8FF", "FFFFFF", "entangle", "", "crown", ""],
 	# Cadence: sky-blue signal light on the "carrier" motif.
-	"cadence:Q": ["8FF6FF", "B0FFD8", "carrier", "", "burst", "disc"],
-	"cadence:W": ["A8E4FF", "FFFFFF", "carrier", "waves", "ring", ""],
-	"cadence:E": ["6CF0FF", "D8C8FF", "carrier", "", "spiral", "front"],
-	"cadence:R": ["7FFDFF", "FFFFFF", "carrier", "rings", "nova", ""],
-	"passive:cadence": ["7FFDFF", "E8F8FF", "carrier", "", "crown", ""],
+	"cadence:Q": ["8FF6FF", "B0FFD8", "carrier", "carrier_wave", "kit", "pulse"],
+	"cadence:W": ["A8E4FF", "FFFFFF", "carrier", "level_bars", "kit", ""],
+	"cadence:E": ["6CF0FF", "D8C8FF", "carrier", "torn_rows", "kit", "static_wall"],
+	"cadence:R": ["7FFDFF", "FFFFFF", "carrier", "mast_arcs", "kit", ""],
+	"passive:cadence": ["7FFDFF", "E8F8FF", "carrier", "accord", "kit", ""],
 	# Orrery: periwinkle planets and brass on the "orbits" motif.
 	"orrery:Q": ["B59AFF", "FFEB8A", "orbits", "", "ring", ""],
 	"orrery:W": ["A27FFF", "FFFFFF", "orbits", "reticle", "burst", ""],
@@ -320,11 +320,11 @@ const RECIPES := {
 	"spall:R": ["B17FE8", "FFD94D", "grit", "cracks", "nova", ""],
 	"passive:spall": ["E0C150", "C9A6FF", "grit", "", "crown", ""],
 
-	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "rings", "pillar", ""],
-	"crucible:W": ["FFE370", "CA9CFF", "slag", "hex", "wings", ""],
-	"crucible:E": ["FFC22A", "CA9CFF", "slag", "", "burst", "disc"],
-	"crucible:R": ["CA9CFF", "FFD23C", "slag", "sigil", "pillar", ""],
-	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "", "crown", ""],
+	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "ladle", "kit", ""],
+	"crucible:W": ["FFE370", "CA9CFF", "slag", "forge_ward", "kit", ""],
+	"crucible:E": ["FFC22A", "CA9CFF", "slag", "quench", "kit", "ladleful"],
+	"crucible:R": ["CA9CFF", "FFD23C", "slag", "mold", "kit", ""],
+	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "heat_sink", "kit", ""],
 
 	"ballast:Q": ["D9BB3A", "C8FF8C", "rivets", "spiral", "ring", "orb"],
 	"ballast:W": ["B89F33", "FFF2A0", "rivets", "hex", "pillar", ""],
@@ -489,11 +489,11 @@ const RECIPES := {
 	# Breach Surge, the stacking buff each Molten Breach cast gives.
 	"shear:R/breach_surge": ["FFE220", "FFF4B0", "molten", "", "crown", ""],
 
-	"vesper:Q": ["FF5AB4", "FFFFFF", "scope", "", "burst", "spear"],
-	"vesper:W": ["FF3AA5", "FFE240", "scope", "reticle", "sigil", ""],
-	"vesper:E": ["FF8ACD", "CA8AFF", "scope", "chevrons", "ring", ""],
-	"vesper:R": ["FF2AA3", "E48CFF", "scope", "", "pillar", "lance"],
-	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "", "crown", ""],
+	"vesper:Q": ["FF5AB4", "FFD9A0", "scope", "breech", "kit", "sabot"],
+	"vesper:W": ["FF3AA5", "FFE240", "scope", "tripfield", "kit", ""],
+	"vesper:E": ["FF8ACD", "CA8AFF", "scope", "hot_coils", "kit", ""],
+	"vesper:R": ["F548E0", "E48CFF", "scope", "lance_bore", "kit", "orbital_lance"],
+	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "third_round", "kit", ""],
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
 	# and growth each get their own look.
@@ -512,11 +512,11 @@ const RECIPES := {
 	"gyre:R": ["E8A12A", "FFDD6B", "storm", "spiral", "pillar", ""],
 	"passive:gyre": ["FFE280", "FFFFFF", "storm", "", "ring", ""],
 	# Cinder: re-entry red-orange with white-hot accents ("cinders").
-	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "", "burst", ""],
-	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "cracks", "pillar", ""],
-	"cinder:E": ["FFC950", "FFF0C0", "cinders", "chevrons", "wings", ""],
-	"cinder:R": ["FFA310", "FFDC60", "cinders", "spokes", "nova", ""],
-	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "", "spiral", ""],
+	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "slash", "kit", ""],
+	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "flashover", "kit", ""],
+	"cinder:E": ["FFC950", "FFF0C0", "cinders", "reentry_bow", "kit", "bow_shock"],
+	"cinder:R": ["FFA310", "FFDC60", "cinders", "burnout", "kit", ""],
+	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "afterburn", "kit", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
 	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "hex", "crown", ""],
@@ -616,25 +616,25 @@ const RECIPES := {
 	# (foil scraps streaming off on the solar wind). Sail Shot is a long
 	# pale lance with gold sparks at each unit it pierces; Solar Sail lights
 	# her up gold.
-	"vela:Q": ["A6E4FF", "F2DE4E", "sails", "", "burst", "lance"],
-	"vela:W": ["BDEBFF", "F2DE4E", "sails", "", "wings", ""],
-	"vela:E": ["8FF7FF", "FFFFFF", "sails", "chevrons", "ring", ""],
-	"vela:R": ["F2DE4E", "A6E4FF", "sails", "rings", "crown", ""],
-	"passive:vela": ["A6E4FF", "E8F8FF", "sails", "", "ring", ""],
-	"passive:vela/full_sail": ["F2DE4E", "FFFFFF", "sails", "", "burst", "bolt"],
-	"passive:vela/solar_stack": ["FFEF78", "A6E4FF", "sails", "", "spiral", ""],
+	"vela:Q": ["A6E4FF", "F2DE4E", "sails", "heading", "kit", "lance"],
+	"vela:W": ["BDEBFF", "F2DE4E", "sails", "two_sails", "kit", ""],
+	"vela:E": ["8FF7FF", "FFFFFF", "sails", "zigzag", "kit", ""],
+	"vela:R": ["F2DE4E", "A6E4FF", "sails", "sun_rays", "kit", ""],
+	"passive:vela": ["A6E4FF", "E8F8FF", "sails", "wind_curls", "kit", ""],
+	"passive:vela/full_sail": ["F2DE4E", "FFFFFF", "sails", "compass_rose", "kit", ""],
+	"passive:vela/solar_stack": ["FFEF78", "A6E4FF", "sails", "small_sun", "kit", ""],
 	# Zerus: deep Shroud violet on the "shroud" dust motif. Shroud Form
 	# (Q/W/E) is soft violet haze with lilac light; Condensed Form (CQ/CW/CE)
 	# is black glass with hot violet in the cracks. The kit sets zerus_form,
 	# and key_for picks the CQ/CW/CE recipe for a Condensed cast.
-	"zerus:Q": ["7D3AB8", "C8B0F0", "shroud", "spiral", "burst", ""],
-	"zerus:W": ["914AD0", "E0D0FF", "shroud", "dots", "ring", ""],
-	"zerus:E": ["612A96", "B89CF0", "shroud", "vortex", "implode", ""],
-	"zerus:CQ": ["A650F0", "211230", "shroud", "", "spiral", ""],
-	"zerus:CW": ["6D2EA8", "D8C8FF", "shroud", "chevrons", "wings", ""],
-	"zerus:CE": ["B25CFF", "180C24", "shroud", "cracks", "nova", ""],
-	"zerus:R": ["8338C8", "F0E8FF", "shroud", "sigil", "sigil", ""],
-	"passive:zerus": ["8842C8", "D8C8FF", "shroud", "", "ring", ""],
+	"zerus:Q": ["7D3AB8", "C8B0F0", "shroud", "dust_bank", "kit", ""],
+	"zerus:W": ["914AD0", "E0D0FF", "shroud", "veil_ring", "kit", ""],
+	"zerus:E": ["612A96", "B89CF0", "shroud", "inversion", "kit", ""],
+	"zerus:CQ": ["A650F0", "211230", "shroud", "wick", "kit", ""],
+	"zerus:CW": ["6D2EA8", "D8C8FF", "shroud", "seep", "kit", ""],
+	"zerus:CE": ["B25CFF", "180C24", "shroud", "black_glass", "kit", ""],
+	"zerus:R": ["8338C8", "F0E8FF", "shroud", "phase", "kit", ""],
+	"passive:zerus": ["8842C8", "D8C8FF", "shroud", "shroud_mote", "kit", ""],
 	# Residue motes (1 to 6, glowing from 2, a chime flash at 6), Crystallize's glass shell and
 	# shatter, the execute flash, and the two Phase Change bursts.
 	"passive:zerus/residue": ["A15AE0", "E8DCFF", "shroud", "dots", "ring", ""],

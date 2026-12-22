@@ -45,12 +45,12 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"crampon":
 			_snow(root, PuffFx.ring(8, 0.4 * sc, 0.6 * sc, 1.8, 0.6), 0.6)
 		_:
-			# Snow shaken off the shoulders as he throws or swings.
+			# Snow shaken off the shoulders as she throws or swings.
 			_snow(root, PuffFx.ring(7, 0.45 * sc, 0.5 * sc, 1.2, 1.2), 0.55, 0.6)
 			TossFx.fling(root, RiseFx.boulder(), ROCK, SNOW, 6, Vector3(0, 0.2, 0), {"size": 0.13 * sc, "out": 1.6, "up": 3.0, "heat": 0.0, "life": 0.6, "metal": 0.0})
 
 
-## Second Wind: a mountain gust winds up around him and lifts the snow.
+## Second Wind: a mountain gust winds up around her and lifts the snow.
 static func second_wind(root: Node3D, sc: float) -> void:
 	_wind(root, 0.85 * sc, 2.3 * sc, 1.3)
 	_snow(root, PuffFx.ring(12, 0.7 * sc, 0.7 * sc, 1.6, 0.8), 1.0, 0.7)
@@ -128,8 +128,8 @@ static func snow_crest(root: Node3D, r: float) -> void:
 	TossFx.fling(root, RiseFx.boulder(), SNOW, SNOW, 10, Vector3(0, 0.2, 0), {"ring": r * 0.5, "size": 0.14, "out": 2.4, "up": 3.6, "heat": 0.0, "metal": 0.0, "life": 0.7})
 
 
-## Peak Drop's rise: the wind he rides up on, and flare smoke that keeps
-## pouring from where he left for `secs`.
+## Peak Drop's rise: the wind she rides up on, and flare smoke that keeps
+## pouring from where she left for `secs`.
 static func ride_up(root: Node3D, sc: float, secs: float) -> void:
 	_wind(root, 0.6 * sc, 4.5, 0.8, 3)
 	var smoke := []
@@ -142,7 +142,7 @@ static func ride_up(root: Node3D, sc: float, secs: float) -> void:
 
 
 ## Peak Drop's landing: a ring of peaks bursts through the deck around whoever
-## he knocks up, snow line and all.
+## she knocks up, snow line and all.
 static func summits(root: Node3D, r: float) -> void:
 	_crags(root, RiseFx.crag(), RiseFx.ring(9, r * 0.66, Vector3(r * 0.4, r * 0.62, r * 0.4), 0.38, 0.0, 0.5), 1.1, 0.58)
 	_crags(root, RiseFx.boulder(), RiseFx.ring(13, r * 0.88, Vector3(0.5, 0.42, 0.5), 0.3, 0.07, 0.5), 0.95)

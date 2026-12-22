@@ -35,7 +35,9 @@ class Fire extends MultiMeshInstance3D:
 ## Lights `tongues` under `root`, each burning for `life` seconds (about; no
 ## two burn quite as long), in `colors`: the ragged edge, the body, the heart.
 ## A fire with a long `life` (a warning, a shot's tail) keeps throwing embers.
-static func light(root: Node3D, colors: Array, tongues: Array, life: float) -> Fire:
+## A fire along a line (a burning trail) gives its floor's half size (x, z) as
+## `bed`, so its light and embers fill that strip instead of a circle.
+static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed := Vector2.ZERO) -> Fire:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	quad.center_offset = Vector3(0, 0.5, 0)
@@ -69,14 +71,14 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float) -> F
 	fire.mat.set_shader_parameter("hot", Color(colors[2]))
 	fire.material_override = fire.mat
 	root.add_child(fire)
-	_embers(fire, colors, tongues, life)
+	_embers(fire, colors, tongues, life, bed)
 	return fire
 
 
 ## What makes it a fire and not a drawing of one: embers and a few bright
 ## sparks riding the heat, smoke off the top and a glow on the deck. They are
 ## the fire's children, so they end with it.
-static func _embers(fire: Fire, colors: Array, tongues: Array, life: float) -> void:
+static func _embers(fire: Fire, colors: Array, tongues: Array, life: float, bed: Vector2) -> void:
 	var wide := 0.0
 	var tall := 0.0
 	var axis := Vector3.UP
@@ -100,7 +102,9 @@ static func _embers(fire: Fire, colors: Array, tongues: Array, life: float) -> v
 		"speed": tall * 1.3, "gravity": axis * tall * 0.4}
 	# No smoke over a warning: the floor has to stay readable.
 	for s: Dictionary in [embers, sparks] if steady else [embers, sparks, smoke]:
-		if up:
+		if bed != Vector2.ZERO:
+			s["box"] = Vector3(bed.x, 0.05, bed.y)
+		elif up:
 			s["ring"] = [0.0, wide]
 		else:
 			s["sphere"] = wide
@@ -118,6 +122,8 @@ static func _embers(fire: Fire, colors: Array, tongues: Array, life: float) -> v
 	if up:
 		var glow := AbilityFx.sprite(mid, wide * 2.0, "smoke", Vector3(0, 0.06, 0))
 		glow.rotation.x = -PI / 2.0
+		if bed != Vector2.ZERO:
+			(glow.mesh as QuadMesh).size = bed * 2.0
 		fire.add_child(glow)
 		fire.glow = glow.material_override
 		fire.glow.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
