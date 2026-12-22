@@ -7,7 +7,9 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
-const NEW := ["ballast", "breach", "cinder", "comet", "drogue", "drydock", "flashpoint", "keel", "klaxon", "mirage", "payload", "perihelion", "rime", "rivet", "rover", "salvor", "summit", "torque", "truss", "vesper"]
+const NEW := ["albedo", "ballast", "breach", "cadence", "cinder", "comet", "cordon", "coupler", "drogue", "drydock", "flashpoint", "geyser",
+			"gyre", "hawser", "keel", "klaxon", "lodestar", "meridian", "mirage", "oort", "payload", "perihelion", "photon", "rime",
+			"rivet", "rover", "salvor", "summit", "torque", "truss", "vela", "vesper"]
 
 var _failures := 0
 var _heard: Array = []
@@ -60,7 +62,8 @@ func _takes() -> void:
 
 func _landings() -> void:
 	var p = Game.player
-	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "rivet:W", "rivet:R", "drydock:E", "breach:Q", "breach:R", "ballast:Q", "ballast:R", "salvor:E", "summit:Q", "vesper:W"]:
+	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "rivet:W", "rivet:R", "drydock:E", "breach:Q", "breach:R", "ballast:Q", "ballast:R", "salvor:E",
+			"summit:Q", "vesper:W", "cordon:E", "meridian:W"]:
 		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
 		# Online: a client's copy of the area.
 		_heard.clear()
@@ -218,7 +221,9 @@ func _ring(p, st: String, drawn: bool) -> AreaEffect:
 
 func _impacts() -> void:
 	var foe = _enemy()
-	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rivet:Q", "drydock:Q", "salvor:Q", "klaxon:Q", "klaxon:W", "klaxon:E", "torque:Q", "torque:R", "rover:Q", "perihelion:Q", "drogue:Q"]:
+	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rivet:Q", "drydock:Q", "salvor:Q", "klaxon:Q", "klaxon:W", "klaxon:E", "torque:Q", "torque:R", "rover:Q",
+			"perihelion:Q", "drogue:Q", "cordon:Q", "photon:R", "lodestar:Q", "cadence:Q", "cadence:E", "vela:Q", "coupler:Q", "coupler:E", "hawser:W", "hawser:R",
+			"oort:Q", "gyre:R"]:
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
 		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
@@ -227,8 +232,56 @@ func _impacts() -> void:
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "hush:E", "x": 0.0, "z": 0.0})
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "monolith:E", "x": 0.0, "z": 0.0})
 	_check(_heard.is_empty(), "abilities without an impact stay as they were %s" % [_heard])
+	await _laser()
+	await _sub_events()
 	Audio.play_stun(foe, "comet:R", foe.global_position)
 	_check(_heard.has("champions/comet_r_stun"), "Long Burn's crash is its stun's sound %s" % [_heard])
+	for st in ["lodestar:R", "coupler:R"]:
+		await _wait(Audio.TAIL_AFTER)
+		_heard.clear()
+		Audio.play_stun(foe, st, foe.global_position)
+		_check(_heard.has("champions/%s_stun" % st.replace(":", "_").to_lower()), "%s stuns with its own sound %s" % [st, _heard])
+
+
+## Photon's beam sounds when it fires, however short its charge (Quick Charge),
+## offline and on a client's copy; a branch or a bounce flash stays quiet.
+func _laser() -> void:
+	for online in [false, true]:
+		for part in [["the main beam", 0.3, false, 1], ["a branch", 0.0, false, 0], ["a bounce flash", 0.0, true, 0]]:
+			await _wait(Audio.TAIL_AFTER)
+			_heard.clear()
+			var b := LightBeam.new()
+			b.team = Game.player.team
+			b.fx_style = "photon:R"
+			b.start = Game.player.global_position
+			b.end = b.start + Vector3(5, 0, 0)
+			b.delay = part[1]
+			b.flash_only = part[2]
+			b.branches = false
+			b.visual_only = online
+			add_child(b)
+			await _wait(0.15)
+			_check(part[1] == 0.0 or not _heard.has("champions/photon_r_land"), "%s is quiet while it charges (online %s)" % [part[0], online])
+			await _wait(0.3)
+			_check(_heard.count("champions/photon_r_land") == part[3], "%s sounds %d time(s) (online %s) %s" % [part[0], part[3], online, _heard])
+
+
+## Passives that also report other moments (a snag, a haul, a stack) sound
+## only for their own, so nothing doubles an impact or a stun.
+func _sub_events() -> void:
+	var p = Game.player
+	var was = p.data
+	for row in [["hawser", "tip", ["snag", "snag_end", "yank", "reel", "hard_over_land"]],
+			["coupler", "slack", ["train_grab", "train_end", "drawbar_pull"]], ["vela", "full_sail", ["solar_stack"]]]:
+		await _wait(Audio.TAIL_AFTER)
+		p.data = load("res://data/%s.tres" % row[0])
+		_heard.clear()
+		for pe in row[2]:
+			Audio.play_passive(p, pe, p.global_position)
+		_check(_heard.is_empty(), "%s's other moments leave the passive quiet %s" % [row[0], _heard])
+		Audio.play_passive(p, row[1], p.global_position)
+		_check(_heard.has("champions/%s_passive_%s" % [row[0], row[1]]), "%s's passive sounds %s" % [row[0], _heard])
+	p.data = was
 
 
 func _falls() -> void:
@@ -261,6 +314,10 @@ func _bodies() -> void:
 	b._scan()
 	_check(b._walkers.any(func(w) -> bool: return w[0] == p), "the player's Voyager is a walker")
 	b.set_process(false)
+	# Start from a known foot, wherever the idle left the walk.
+	m.gait_phase = 0.0
+	for w in b._walkers:
+		b._walk(w)
 	_heard.clear()
 	m.stride_scale = 1.0
 	var steps := 0
