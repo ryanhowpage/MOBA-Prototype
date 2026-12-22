@@ -11,6 +11,7 @@ extends RefCounted
 ## kit: AbilityFx finds it by recipe key. Its colors stay in FxCatalog.RECIPES,
 ## whose ground and shape may name the kit's own, with "kit" for the form.
 ## Voyagers without a kit use the plain patterns, forms and shapes.
+## spell.gd and item.gd work the same way for every "spell:" and "item:" key.
 ##
 ## Tools: FlameFx (fire), PuffFx (dust, snow, steam, gas), StrandFx (glowing
 ## lines, hoops, spirals, cords and ropes), ArcFx (lightning), RayFx (thick
@@ -30,6 +31,10 @@ var fronts: Array = []
 ## False when the kit throws its own pieces, so the recipe's flat motes stay
 ## away from its landings, hits and buffs.
 var motes := true
+## False when the kit draws the whole of every cast, buff and hit, so none of
+## the plain rings, shells, beams and arrivals are drawn with it (the kits
+## for spells and items, whose keys share one file each).
+var plain := true
 ## How wide its shots are when they hop from unit to unit (SignalHop), and
 ## whether those leave the recipe's motes behind them.
 var hop_size := 0.5
@@ -133,6 +138,22 @@ func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
 ## reach: `ev` is AbilityFx.cast()'s event (AbilityFx.aim_dir(ev, u), ev.rng)
 ## and `root` stays in the world where `u` cast it.
 func acted(_ev: Dictionary, _u, _root: Node3D, _rec: Dictionary) -> void:
+	pass
+
+
+## A basic attack in flight, for a Voyager in HandShots.ROWS: what `u` throws
+## and the trail it drags, under `node`, flying toward +Z.
+func bolt(_node: Node3D, _rec: Dictionary, _u) -> void:
+	pass
+
+
+## That attack leaving the hand: `f` is where it leaves, facing +Z along the shot.
+func loose(_f: Node3D, _rec: Dictionary, _u) -> void:
+	pass
+
+
+## That attack landing: `root` is on the target's chest, +Z the way it flew.
+func landed(_root: Node3D, _rec: Dictionary, _u) -> void:
 	pass
 
 

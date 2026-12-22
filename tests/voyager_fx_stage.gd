@@ -12,14 +12,16 @@ extends Node3D
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
 ## again= presses the key a second time after that many seconds.
+## size= is the size of one picture, 560x380 unless given.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
 ## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
-const VIEW := Vector2i(560, 380)
 const TARGET := Vector3(2.2, 0, 0)
 
+## The size of one picture (size=960x540 for a clip).
+var _view := Vector2i(560, 380)
 var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
@@ -51,12 +53,14 @@ func _ready() -> void:
 			_ally = a.substr(5)
 		elif a.begins_with("gap="):
 			_gap = a.substr(4).to_float()
+		elif a.begins_with("size="):
+			_view = Vector2i(a.substr(5).get_slice("x", 0).to_int(), a.substr(5).get_slice("x", 1).to_int())
 		elif a == "view=enemy":
 			_enemy_view = true
 		elif a == "frames=on":
 			_frames_too = true
 	DirAccess.make_dir_recursive_absolute(_out)
-	get_window().size = VIEW
+	get_window().size = _view
 	Game.reset()
 	Game.world = self
 	_build_deck()
@@ -280,11 +284,11 @@ func _film(id: String) -> void:
 		for c in [p, ally, enemy] + extras:
 			c.queue_free()
 		await _frames(20)
-	var sheet := Image.create(VIEW.x * _cols, VIEW.y * rows.size(), false, Image.FORMAT_RGB8)
+	var sheet := Image.create(_view.x * _cols, _view.y * rows.size(), false, Image.FORMAT_RGB8)
 	for y in rows.size():
 		for x in _cols:
 			var shot: Image = rows[y][x]
 			shot.convert(Image.FORMAT_RGB8)
-			sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, VIEW), Vector2i(x, y) * VIEW)
+			sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, _view), Vector2i(x, y) * _view)
 	sheet.save_png("%s/%s.png" % [_out, id])
 	print("wrote %s/%s.png" % [_out, id])

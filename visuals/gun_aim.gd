@@ -40,7 +40,7 @@ const ROWS := {
 	},
 	"vesper": {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
-		"casts": {"Q": [0.05, 0.1], "R": [0.11, 0.16]},
+		"casts": {"Q": [0.05, 0.1], "R": [0.04, 0.11]},
 	},
 	"payload": {
 		"guns": [{"node": "_rifle", "barrel": DOWN, "arm": "arm_r", "other": "arm_l"}],

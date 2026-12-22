@@ -29,6 +29,8 @@ var damage := 0.0
 var branches := true
 ## Just the light: no hits, no telegraph (Reflection's bounce flash).
 var flash_only := false
+## Drawn from an open gun's muzzle (GunShots), so it starts as thin as the barrel.
+var from_gun := false
 var fx_style := ""
 var visual_only := false
 ## Shared by every beam of one cast: enemy -> true once hit.
@@ -109,6 +111,7 @@ func _fire() -> void:
 		var gun: Variant = null if flash_only else (caster if caster != null else GunShots.shooter_at(fx_style, team, start))
 		var muzzle: Variant = GunShots.muzzle(gun)
 		if muzzle != null and Game.flat_dist(start, gun.global_position) < 1.0:  # not a branch off a mirror
+			from_gun = true
 			a = muzzle
 			b.y = a.y  # level, as the gun points
 			w = GunShots.bore(gun) * 1.5

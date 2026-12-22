@@ -150,3 +150,25 @@ static func _blob(at: Vector3) -> Array:
 		var a := TAU * i / 12.0
 		out.append(at + Vector3(cos(a) * 0.13, sin(a) * 0.09, 0))
 	return out
+
+
+## Basic attack: a sung note riding on her own sound waves.
+func bolt(node: Node3D, rec: Dictionary, _u) -> void:
+	var glow := StrandFx.tint(rec.color)
+	StrandFx.up(node, _pair(), glow, [[Transform3D(Basis(Vector3.RIGHT, -0.9) * Basis.from_scale(Vector3.ONE * 0.5), Vector3(0, -0.12, 0.1)), 0.0, 0.13]], HandShots.FLIGHT, {"taper": 0.0, "strength": 1.3})
+	# Three strings of the same tune, out of step.
+	HandShots.threads(node, glow, 3, 0.13, 1.05, 0.13, {"wriggle": 0.05, "wriggle_size": 2.5})
+	StrandFx.up(node, StrandFx.hoop(), glow, [[Transform3D(HandShots.FORE * Basis.from_scale(Vector3.ONE * 0.3), Vector3(0, 0, -0.1)), 0.0, 0.09],
+		[Transform3D(HandShots.FORE * Basis.from_scale(Vector3.ONE * 0.21), Vector3(0, 0, -0.42)), 0.0, 0.08]], HandShots.FLIGHT, {"taper": 0.0})
+
+
+func loose(f: Node3D, rec: Dictionary, _u) -> void:
+	for i in 3:
+		HandShots.hoop(f, StrandFx.tint(rec.color), 0.3 + 0.16 * i, 0.3, 0.1 + 0.12 * i, 0.11, 0.04 * i)
+
+
+func landed(root: Node3D, rec: Dictionary, _u) -> void:
+	var glow := StrandFx.tint(rec.color)
+	for i in 2:
+		HandShots.hoop(root, glow, 0.36 + 0.22 * i, 0.32, 0.0, 0.12, 0.05 * i)
+	_notes(root, glow, 4, 0.36, 0.5, 0.32, 0.5)

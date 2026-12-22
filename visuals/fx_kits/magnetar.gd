@@ -187,6 +187,31 @@ func dress(zone, root: Node3D, rec: Dictionary) -> bool:
 	return true
 
 
+## Basic attack: a spike of iron flung down a magnet's field lines.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	var iron := DarkRelay.hull_mat(IRON)
+	var spin := HandShots.spinner(node, 12.0)
+	for p in [[HandShots.FORE, Vector3(0, 0, -0.05), Vector3(0.24, 0.46, 0.24)], [HandShots.BACK, Vector3(0, 0, -0.05), Vector3(0.24, 0.24, 0.24)]]:
+		AbilityFx._mesh(spin, OrbitFx.spike(), iron, p[1], Vector3.ZERO).basis = p[0] * Basis.from_scale(p[2])
+	var lie := Node3D.new()
+	lie.basis = HandShots.BACK
+	node.add_child(lie)
+	StrandFx.up(lie, _loop(), FIELD, _dipole(4, 0.34, 0.0, 1.25, 0.09), HandShots.FLIGHT, {"spin": 9.0, "taper": 0.4, "beads": 1.0, "bead_speed": 3.0})
+	HandShots.streak(node, FIELD, 1.0, 0.18)
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, FIELD, 0.2, 0.24, 0.0)
+	HandShots.hoop(f, PINK, 0.32, 0.26, 0.12, 0.1, 0.03)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	TossFx.fling(root, OrbitFx.spike(), IRON, Color(FIELD[1]), 7, Vector3.ZERO, {"size": 0.2, "out": 2.6, "up": 2.4, "life": 0.5, "heat": 0.7, "metal": 0.8})
+	StrandFx.up(root, _loop(), FIELD, _dipole(5, 0.5, 0.0, 1.0, 0.1), 0.3, {"swell": Vector2(0.3, 1.0), "taper": 0.4})
+	HandShots.burst(root, FIELD, 5, 0.45, 0.12, 0.26, -0.6)
+
+
+
 ## Lets a trail's lines go with it, and not before.
 class LineFade extends Node:
 	var zone

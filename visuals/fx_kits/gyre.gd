@@ -8,6 +8,7 @@ const AMBER := ["8A5310", "F2B04A", "FFF0B8"]
 ## Threads of wind: outer glow, body, heart.
 const WIND := ["C99A3A", "FFE9A8", "FFFFFF"]
 
+static var _funnel_mat: ShaderMaterial
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/gyre.gdshader")
@@ -94,6 +95,55 @@ func dash(u, _rec: Dictionary) -> bool:
 	var wake := Wake.new()
 	wake.rider = u
 	return AbilityFx.spawn_into_world(wake, Vector3(u.global_position.x, 0, u.global_position.z))
+
+
+## Basic attack: the little storm off her palm, spinning point first.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	# A twister on its side, point first, with dust torn off its open end.
+	var spin := HandShots.spinner(node, 9.0)
+	for i in 2:
+		var cone := MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.height = 1.0
+		mesh.top_radius = 0.045 + 0.02 * i
+		mesh.bottom_radius = 0.2 + 0.1 * i
+		mesh.radial_segments = 20
+		mesh.rings = 6
+		mesh.cap_top = false
+		mesh.cap_bottom = false
+		cone.mesh = mesh
+		cone.material_override = _funnel()
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cone.transform = Transform3D(HandShots.FORE, Vector3(0, 0, -0.1 - 0.12 * i))
+		spin.add_child(cone)
+	StrandFx.up(spin, StrandFx.helix(2.5, 0.12), WIND, [[Transform3D(HandShots.FORE * Basis.from_scale(Vector3(0.32, 1.0, 0.32)), Vector3(0, 0, -0.62)), 0.0, 0.06]],
+		HandShots.FLIGHT, {"taper": 0.3, "wisp": 0.3})
+	HandShots.streak(node, AMBER, 0.7, 0.2, Vector3(0, 0, 0.42))
+
+
+static func _funnel() -> ShaderMaterial:
+	if _funnel_mat == null:
+		_funnel_mat = ShaderMaterial.new()
+		_funnel_mat.shader = preload("res://visuals/fx_kits/gyre_funnel.gdshader")
+		_funnel_mat.set_shader_parameter("dark", Color(AMBER[0]))
+		_funnel_mat.set_shader_parameter("mid", Color(WIND[1]))
+		_funnel_mat.set_shader_parameter("light", Color(CREAM[2]))
+	return _funnel_mat
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, WIND, 0.36, 0.28)
+	HandShots.hoop(f, WIND, 0.24, 0.28, 0.32, 0.1, 0.05)
+	PuffFx.burst(f, Color(CREAM[0]), Color(CREAM[1]), HandShots.puffs(5, 0.26, 1.0, 1.4), 0.4, 0.45)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	var lie := Node3D.new()
+	lie.position.y = -0.55
+	root.add_child(lie)
+	twist(lie, 0.3, 0.95, 0.45, 3, 1.7, 14.0)
+	PuffFx.burst(root, Color(CREAM[0]), Color(CREAM[1]), HandShots.puffs(7, 0.32, 1.8, 0.7), 0.45, 0.5)
+
 
 
 class Wake extends Node3D:

@@ -135,7 +135,7 @@ func _test_catalog() -> void:
 		var own_shape: bool = kit != null and r[5] in kit.shapes
 		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not own_ground and not AbilityFx.GROUNDS.has(r[3])) \
 				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not own_shape and not r[5] in AbilityFx.SHAPES) \
-				or (r[4] == "kit" and not own_ground):
+				or (r[4] == "kit" and not own_ground and (kit == null or kit.plain)):
 			bad.append(k)
 	_check(dupes.is_empty(), "all %d recipes are different %s" % [FxCatalog.RECIPES.size(), dupes])
 	_check(bad.is_empty(), "every recipe uses a known motif, ground, form and shape %s" % [bad])
@@ -160,8 +160,14 @@ func _test_catalog() -> void:
 	_check(fb.shape != "" and fb.motif != "" and fb == FxCatalog.recipe("newchamp:Q", "skillshot"), "an unknown ability gets a stable fallback recipe")
 
 
+## Kits that are not one Voyager's (visuals/fx_kits/).
+const SHARED_KITS := ["spell", "item"]
+
+
 ## Every Voyager kit (visuals/fx_kits/): a real Voyager, its own shader, names
 ## no other kit or the shared tables use, and casts that stand up off the floor.
+## The spell and item kits serve all their keys from one file, draw the whole
+## cast themselves and need no floor pattern.
 func _test_kits() -> void:
 	var ids := []
 	for d in ChampionSelect.find_champions():
@@ -177,10 +183,13 @@ func _test_kits() -> void:
 		kits += 1
 		var id := file.get_basename()
 		var kit := FxKit.of(id)
-		if not id in ids or kit != FxKit.of(id + ":Q") or kit != FxKit.of("passive:" + id + "/x"):
+		var shared := id in SHARED_KITS and not kit.plain
+		if not (id in ids or shared) or kit != FxKit.of(id + ":Q") or kit != FxKit.of("passive:" + id + "/x"):
 			bad.append(id + " is not a Voyager's kit")
 			continue
-		if kit.shader == null or kit.shader.resource_path != "res://visuals/fx_kits/%s.gdshader" % id \
+		if shared and kit.grounds.is_empty():
+			pass
+		elif kit.shader == null or kit.shader.resource_path != "res://visuals/fx_kits/%s.gdshader" % id \
 				or not kit.shader.code.contains("fx_ground_frame.gdshaderinc"):
 			bad.append(id + " needs its own ground shader with the shared rim")
 		for n in kit.grounds + kit.shapes:
@@ -203,7 +212,7 @@ func _test_kits() -> void:
 				bad.append("%s's %s head is empty" % [id, sh])
 			node.free()
 	_check(kits >= 3 and bad.is_empty(), "%d Voyager effect kits are complete %s" % [kits, bad])
-	_check(FxKit.of("item:helios") == null and FxKit.of("") == null, "items and unknown keys have no kit")
+	_check(FxKit.of("newchamp:Q") == null and FxKit.of("") == null, "unknown keys have no kit")
 
 
 ## A shot, and a fog where nothing can be seen, for _test_kit_safety.
@@ -222,6 +231,29 @@ class AllFog:
 
 	func is_visible_to(_team: int, _u) -> bool:
 		return false
+
+
+## Every place is seen, but no unit on it: a stealthed enemy.
+class AllStealth extends AllFog:
+	func point_seen(_team: int, _at: Vector2) -> bool:
+		return true
+
+
+## Only the ground on one side of x = 2.5 is seen, and no unit.
+class HalfFog extends AllFog:
+	var side := 1.0
+
+	func _init(s: float) -> void:
+		side = s
+
+	func point_seen(_team: int, at: Vector2) -> bool:
+		return (at.x - 2.5) * side > 0.0
+
+
+## Stands in for a Voyager that Jump Drive just moved.
+class FakeJumper extends FakeShot:
+	var radius := 0.6
+	var stealthed := false
 
 
 ## Counts the passives it is asked to draw on a target, for _test_kit_safety.
@@ -432,6 +464,54 @@ func _test_kit_safety() -> void:
 	far[0] = 7.0
 	winch._process(0.01)
 	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
+	# Jump Drive draws each of its two ends only on ground the viewer sees.
+	for way in [["everything in fog", AllFog.new(), 0], ["the landing in sight", HalfFog.new(1.0), 1], ["the start in sight", HalfFog.new(-1.0), 1]]:
+		for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			Game.vision = way[1]
+			var jumper := FakeJumper.new()
+			jumper.team = team
+			here.add_child(jumper)
+			var trail := JumpTrail.new()
+			trail.name = "JumpTrail"
+			jumper.add_child(trail)
+			trail._process(0.01)
+			jumper.position.x = 5.0
+			var was := here.get_child_count()
+			var at := Node3D.new()
+			FxKit.of("spell:jump_drive").acted({"x": 5.0, "z": 0.0}, jumper, at, FxCatalog.recipe("spell:jump_drive"))
+			at.free()
+			var ends := here.get_child_count() - was
+			var due: int = 2 if team == Game.TEAM_BLUE else way[2]
+			_check(ends == due, "Jump Drive with %s draws %d of its ends to %s" % [way[0], due, "its own team" if team == Game.TEAM_BLUE else "an enemy"])
+	Game.vision = AllStealth.new()
+	var sneak := FakeJumper.new()
+	sneak.team = Game.TEAM_RED
+	sneak.stealthed = true
+	here.add_child(sneak)
+	var given := here.get_child_count()
+	for id in ["jump_drive", "sprint_jets", "relay_transit"]:
+		var at := Node3D.new()
+		here.add_child(at)
+		given += 1
+		FxKit.of("spell:" + id).acted({"x": 5.0, "z": 0.0}, sneak, at, FxCatalog.recipe("spell:" + id))
+		_check(not at.visible and here.get_child_count() == given, "%s from a stealthed enemy draws nothing" % id)
+	var traveler := FakeJumper.new()
+	here.add_child(traveler)
+	var gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
+	gate._process(0.2)
+	var stood := _stands(gate)
+	traveler.team = Game.TEAM_RED
+	gate.with_champ = true
+	gate._process(0.01)
+	_check(not gate.visible, "a gate hides while its Voyager is out of sight")
+	var far_gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
+	traveler.free()
+	far_gate._process(0.1)
+	far_gate._process(1.0)
+	_check(not far_gate.is_queued_for_deletion() and far_gate._over < 0.0, "the far gate stands for the channel's time when its Voyager isn't known here")
+	gate._process(0.2)
+	gate._process(0.5)
+	_check(stood and gate.is_queued_for_deletion(), "a transit gate stands up, and goes when its Voyager does")
 	dying.alive = true
 	dying.shield = 50.0
 	var shell := OrbitFx.wear(dying, "Shell", 3.0, true)
