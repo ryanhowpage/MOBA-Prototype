@@ -152,3 +152,90 @@ func TestSkins(t *testing.T) {
 		t.Fatal("back to the default look", v.Skins)
 	}
 }
+
+func TestSwapMission(t *testing.T) {
+	f := setup(t, true)
+	a := f.player()
+	const swap = "/v1/me/swap-mission?channel=main"
+	v := f.rewards("GET", mainProgress, a.JWT, nil, 200)
+	had := v.Missions.Daily[0].ID
+	put := func(id string) map[string]string { return map[string]string{"mission": id} }
+	expect(t, f.request("POST", swap, a.JWT, put("nope")), 404)
+	v = f.rewards("POST", swap, a.JWT, put(had), 200)
+	if len(v.Missions.Daily) != 3 || slices.ContainsFunc(v.Missions.Daily, func(m struct {
+		ID             string
+		Goal, Progress int
+		Done           bool
+	}) bool {
+		return m.ID == had
+	}) {
+		t.Fatal("another mission in its place", v.Missions.Daily)
+	}
+	expect(t, f.request("POST", swap, a.JWT, put(v.Missions.Daily[0].ID)), 409)
+	f.time = f.time.Add(24 * time.Hour)
+	a = f.player()
+	v = f.rewards("GET", mainProgress, a.JWT, nil, 200)
+	if len(v.Missions.Daily) != 6 {
+		t.Fatal("a swap doesn't cost the next day's missions", len(v.Missions.Daily))
+	}
+	expect(t, f.request("POST", swap, a.JWT, put(v.Missions.Daily[0].ID)), 200)
+}
+
+// Tuning progression.json while players hold missions must be safe.
+func TestMissionTuning(t *testing.T) {
+	f := setup(t, true)
+	p := &f.s.prog.Missions
+	a := f.player()
+	for range 2 {
+		f.rewards("GET", mainProgress, a.JWT, nil, 200)
+		f.time = f.time.Add(24 * time.Hour)
+		a = f.player()
+	}
+	p.DailyWaiting = 4
+	if v := f.rewards("GET", mainProgress, a.JWT, nil, 200); len(v.Missions.Daily) != 6 {
+		t.Fatal("a lower cap keeps what was dealt", len(v.Missions.Daily))
+	}
+	f = setup(t, true)
+	p = &f.s.prog.Missions
+	p.Daily = []mission{{ID: "w", Text: "Wards", Goal: 10, Metric: "wards_placed"}}
+	a = f.player()
+	f.play("main", a.Account.ID, 0, 30, func(me, _ map[string]any) { me["wards_placed"] = 8 })
+	p.Daily[0].Goal = 8
+	for i, want := range []int{1, 0} {
+		f.play("main", a.Account.ID, 1, 30, nil)
+		v := f.rewards("GET", mainProgress, a.JWT, nil, 200)
+		if n := len(slices.DeleteFunc(v.Last.Missions, func(s string) bool { return s != "Wards" })); n != want {
+			t.Fatal("a lowered goal pays once", i, v.Last)
+		}
+	}
+}
+
+func TestMasteryRewards(t *testing.T) {
+	f := setup(t, true)
+	f.noMissions()
+	f.s.prog.foundersBefore = 1
+	f.s.prog.Mastery.Rewards = []masteryReward{{Rank: 1, Credits: 5}, {Rank: 2, Title: "adept"}, {Rank: 3, Credits: 9}}
+	f.s.prog.Mastery.Ranks = []int{100, 400, 5000}
+	f.s.prog.Skins = []skin{{ID: "vesper_s", Voyager: "vesper", Season: "s1"}}
+	f.s.prog.Mastery.SkinRank = 1
+	a := f.player()
+	f.play("main", a.Account.ID, 0, 30, nil)
+	f.play("main", a.Account.ID, 0, 30, nil)
+	v := f.season("GET", mainProgress, a.JWT, nil)
+	if v.Credits != 5 || !slices.Equal(v.Styles["title"].Owned, []string{"adept:vesper"}) {
+		t.Fatal("ranks give Credits once and a title", v)
+	}
+	if r := f.rewards("GET", mainProgress, a.JWT, nil, 200); len(r.Skins.Owned) != 0 {
+		t.Fatal("mastery never gives a season skin", r.Skins)
+	}
+	f.s.db.Exec("UPDATE progress SET credits=9000 WHERE account_id=?", a.Account.ID)
+	expect(t, f.request("POST", "/v1/me/buy-skin?channel=main", a.JWT, map[string]string{"skin": "vesper_s"}), 404)
+	if v = f.season("POST", "/v1/me/style?channel=main", a.JWT, map[string]string{"kind": "title", "id": "adept:vesper"}); v.Styles["title"].Worn != "adept:vesper" {
+		t.Fatal("wear a Voyager title", v.Styles)
+	}
+	expect(t, f.request("POST", "/v1/me/style?channel=main", a.JWT, map[string]string{"kind": "title", "id": "adept:rime"}), 403)
+	acc, _ := getAccount(f.s.db, a.Account.ID)
+	if c, e := f.s.ticketFor(acc, "main"); e != nil || c.Mastery["vesper"] != 2 || c.Title != "adept:vesper" {
+		t.Fatal("the ticket carries mastery", c, e)
+	}
+}

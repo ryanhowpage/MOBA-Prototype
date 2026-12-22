@@ -70,9 +70,11 @@ func (f *fixture) player() sessionResult {
 	return f.login()
 }
 
-// noMissions leaves a match's own XP, for tests that count it.
+// noMissions leaves a match's own XP and Credits, for tests that count them.
 func (f *fixture) noMissions() {
 	f.s.prog.Missions.DailyXP, f.s.prog.Missions.WeeklyKeys = 0, 0
+	f.s.prog.Season.MissionXP = 0
+	f.s.prog.Mastery.Rewards = nil
 }
 
 const mainProgress, devProgress = "/v1/me/progress?channel=main", "/v1/me/progress?channel=dev"

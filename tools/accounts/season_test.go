@@ -35,7 +35,8 @@ func TestSeason(t *testing.T) {
 	f := setup(t, true)
 	f.s.prog.foundersBefore = 1 // so Keys don't turn into Credits
 	x := &f.s.prog.Season
-	x.Tiers, x.TierXP = 4, 100
+	x.Tiers, x.TierXP, x.Bonus.XP = 4, 100, 1e6
+	x.Chapters, f.s.prog.Mastery.Rewards = nil, nil
 	x.Rewards = []seasonReward{{Tier: 1, Kind: "title", ID: "night_shift"}, {Tier: 2, Kind: "credits", Credits: 100}, {Tier: 4, Kind: "ward", ID: "lighthouse"}}
 	x.starts = map[string]int64{"dev": f.time.Unix() - 1}
 	a := f.player()
@@ -87,7 +88,84 @@ func TestCreatorHasEveryStyle(t *testing.T) {
 	f.s.cfg.creator = "1234"
 	f.s.prog.Styles["title"] = append(f.s.prog.Styles["title"], "later")
 	boss := f.login()
-	if v := f.season("GET", mainProgress, boss.JWT, nil); !slices.Contains(v.Styles["title"].Owned, "later") || len(v.Styles["ward"].Owned) != 1 {
+	if v := f.season("GET", mainProgress, boss.JWT, nil); !slices.Contains(v.Styles["title"].Owned, "later") || !slices.Contains(v.Styles["title"].Owned, "ace:rivet") || len(v.Styles["ward"].Owned) != len(v.Styles["ward"].All) || len(v.Styles["map"].Owned) == 0 {
 		t.Fatal(v.Styles)
+	}
+}
+
+type chapterView struct {
+	Credits int
+	Season  struct {
+		Tier     int
+		Bonus    struct{ Earned int }
+		Chapters []struct {
+			Done     bool
+			Missions []struct {
+				ID       string
+				Progress int
+				Done     bool
+			}
+		}
+	}
+	Styles map[string]styleReply
+	Last   struct {
+		Chapters []chapterEarned
+		Missions []string
+		Season   seasonEarned
+	}
+}
+
+func (f *fixture) chapters(token string) chapterView {
+	f.t.Helper()
+	w := f.request("GET", devProgress, token, nil)
+	expect(f.t, w, 200)
+	var out chapterView
+	if e := json.Unmarshal(w.Body.Bytes(), &out); e != nil {
+		f.t.Fatal(e)
+	}
+	return out
+}
+
+func TestSeasonChapters(t *testing.T) {
+	f := setup(t, true)
+	f.noMissions()
+	f.s.prog.foundersBefore = 1
+	x := &f.s.prog.Season
+	x.starts = map[string]int64{"dev": f.time.Unix() - 1}
+	x.Tiers, x.TierXP, x.Bonus.XP, x.Bonus.Credits, x.Rewards = 1, 100, 100, 7, nil
+	x.Chapters = []seasonChapter{
+		{Name: "One", Missions: []mission{{ID: "s1_a", Text: "Play", Goal: 1, Metric: "match"}, {ID: "s1_b", Text: "Delta", Goal: 1, Metric: "match", Map: "delta"}}, Reward: seasonReward{Kind: "title", ID: "pathfinder"}},
+		{Name: "Two", Missions: []mission{{ID: "s1_c", Text: "Play", Goal: 1, Metric: "match"}}, Reward: seasonReward{Kind: "credits", Credits: 30}},
+	}
+	a := f.player()
+	id := a.Account.ID
+	f.play("beta", id, 0, 30, nil) // 300 XP: one tier, two bonuses
+	v := f.chapters(a.JWT)
+	one := v.Season.Chapters[0]
+	if one.Done || !one.Missions[0].Done || one.Missions[1].Progress != 0 || v.Season.Chapters[1].Missions[0].Progress != 0 || v.Season.Bonus.Earned != 2 || v.Credits != 14 || v.Last.Season.Bonus != 14 {
+		t.Fatal("a mission for another map and a closed chapter don't move", v)
+	}
+	x.Chapters[0].Missions[1].Map = "prime"
+	f.play("beta", id, 1, 10, nil)
+	if v = f.chapters(a.JWT); !v.Season.Chapters[0].Done || len(v.Last.Chapters) != 1 || !slices.Contains(v.Styles["title"].Owned, "pathfinder") {
+		t.Fatal("a finished chapter gives its reward", v)
+	}
+	f.time = f.time.Add(7 * 24 * time.Hour)
+	a = f.player()
+	before := f.chapters(a.JWT).Credits
+	f.play("beta", id, 1, 10, nil) // 50 XP: no new bonus, or one
+	v = f.chapters(a.JWT)
+	if len(v.Last.Chapters) != 1 || v.Last.Chapters[0].Name != "Two" || v.Credits != before+30+v.Last.Season.Bonus {
+		t.Fatal("the next chapter opens a week later and pays Credits", v)
+	}
+	f.play("beta", id, 1, 10, nil)
+	if v = f.chapters(a.JWT); len(v.Last.Chapters) != 0 {
+		t.Fatal("a chapter pays once", v)
+	}
+	f.time = f.time.Add(time.Duration(x.Weeks) * 7 * 24 * time.Hour)
+	a = f.player()
+	f.play("beta", id, 1, 10, nil)
+	if v = f.chapters(a.JWT); len(v.Season.Chapters) != 0 || len(v.Last.Missions) > 6 {
+		t.Fatal("chapters end with the season", v)
 	}
 }

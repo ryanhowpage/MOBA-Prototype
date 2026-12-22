@@ -25,6 +25,17 @@ type masteryRules struct {
 	Ranks []int `json:"ranks"`
 	// SkinRank gives that Voyager's basic skins.
 	SkinRank int `json:"skin_rank"`
+	// Rewards are what the other ranks give, once per Voyager.
+	Rewards []masteryReward `json:"rewards"`
+}
+
+type masteryReward struct {
+	Rank    int `json:"rank"`
+	Credits int `json:"credits,omitempty"`
+	// Title is a title with the Voyager's name in it: "ace" is "Rivet Ace".
+	// Its id is "ace:rivet". It follows from the mastery XP, so nothing is
+	// stored for it.
+	Title string `json:"title,omitempty"`
 }
 
 // skin is one look for one Voyager. Its art is in the game; the service only
@@ -33,6 +44,8 @@ type skin struct {
 	ID      string `json:"id"`
 	Voyager string `json:"voyager"`
 	Tier    int    `json:"tier"`
+	// Season marks a skin that only that season's pass gives.
+	Season string `json:"season"`
 }
 
 type mission struct {
@@ -40,19 +53,31 @@ type mission struct {
 	Text   string `json:"text"`
 	Goal   int    `json:"goal"`
 	Metric string `json:"metric"`
-	// Different counts each "class" or "voyager" once.
+	// Different counts each "class", "voyager" or "map" once.
 	Different string `json:"different"`
 	// Rotation counts only this week's free Voyagers.
 	Rotation bool `json:"rotation"`
+	// Map counts only matches on that map.
+	Map string `json:"map"`
+}
+
+var missionMaps = []string{"", "prime", "delta", "spire"}
+
+func (m mission) valid() bool {
+	_, ok := (playerResult{}).metric(m.Metric, false)
+	return ok && m.ID != "" && m.Text != "" && m.Goal > 0 && slices.Contains([]string{"", "class", "voyager", "map"}, m.Different) && slices.Contains(missionMaps, m.Map)
 }
 
 type missionRules struct {
-	DailyNew     int       `json:"daily_new"`
-	DailyWaiting int       `json:"daily_waiting"`
-	DailyXP      int       `json:"daily_xp"`
-	WeeklyKeys   int       `json:"weekly_keys"`
-	Daily        []mission `json:"daily"`
-	Weekly       []mission `json:"weekly"`
+	DailyNew     int `json:"daily_new"`
+	DailyWaiting int `json:"daily_waiting"`
+	DailyXP      int `json:"daily_xp"`
+	// DailySwaps is how many daily missions a player can trade for another
+	// one each day.
+	DailySwaps int       `json:"daily_swaps"`
+	WeeklyKeys int       `json:"weekly_keys"`
+	Daily      []mission `json:"daily"`
+	Weekly     []mission `json:"weekly"`
 }
 
 // weeklyCount missions make a week's set; finishing all of them gives the Key.
@@ -62,17 +87,19 @@ func (p *progression) checkRewards(voyagers map[string]bool) error {
 	if !slices.IsSorted(p.Mastery.Ranks) || p.Mastery.SkinRank < 1 || p.Mastery.SkinRank > len(p.Mastery.Ranks) || p.SkinCredits < 1 {
 		return errors.New("invalid mastery numbers")
 	}
+	for _, w := range p.Mastery.Rewards {
+		if w.Rank < 1 || w.Rank > len(p.Mastery.Ranks) || w.Credits < 0 || strings.Contains(w.Title, ":") {
+			return errors.New("invalid mastery reward")
+		}
+	}
 	m := p.Missions
 	if m.DailyNew < 1 || m.DailyWaiting < m.DailyNew || len(m.Daily) < m.DailyWaiting || len(m.Weekly) < weeklyCount {
 		return errors.New("too few missions")
 	}
 	seen := map[string]bool{}
 	for _, d := range slices.Concat(m.Daily, m.Weekly) {
-		if d.ID == "" || seen[d.ID] || d.Goal < 1 || !slices.Contains([]string{"", "class", "voyager"}, d.Different) {
+		if seen[d.ID] || !d.valid() {
 			return fmt.Errorf("invalid mission %q", d.ID)
-		}
-		if _, ok := (playerResult{}).metric(d.Metric, false); !ok {
-			return fmt.Errorf("mission %q counts an unknown thing", d.ID)
 		}
 		seen[d.ID] = true
 	}
@@ -99,6 +126,18 @@ func (p playerResult) metric(name string, won bool) (int, bool) {
 		return 0, true
 	case "assists":
 		return p.Assists, true
+	case "takedowns":
+		return p.Kills + p.Assists, true
+	case "damage":
+		total := 0.0
+		for _, d := range p.Damage {
+			total += d
+		}
+		return int(total), true
+	case "protect":
+		return int(p.Healing + p.Shielding), true
+	case "monsters":
+		return p.Monsters, true
 	case "farm":
 		return p.CS + p.Monsters, true
 	case "towers":
@@ -129,6 +168,8 @@ type masteryEarned struct {
 	XP         int `json:"xp"`
 	Rank       int `json:"rank"`
 	RankBefore int `json:"rank_before"`
+	// Credits the new ranks gave.
+	Credits int `json:"credits,omitempty"`
 }
 
 func (s *service) earnMastery(tx *sql.Tx, a account, channel, voyager string, xp int) (masteryEarned, error) {
@@ -137,7 +178,24 @@ func (s *service) earnMastery(tx *sql.Tx, a account, channel, voyager string, xp
 	}
 	var total int
 	e := tx.QueryRow("INSERT INTO mastery(account_id,channel,voyager,xp) VALUES(?,?,?,?) ON CONFLICT(account_id,channel,voyager) DO UPDATE SET xp=xp+excluded.xp RETURNING xp", a.ID, channel, voyager, xp).Scan(&total)
-	return masteryEarned{XP: total, Rank: s.prog.Mastery.rank(total), RankBefore: s.prog.Mastery.rank(total - xp)}, e
+	out := masteryEarned{XP: total, Rank: s.prog.Mastery.rank(total), RankBefore: s.prog.Mastery.rank(total - xp)}
+	for _, w := range s.prog.Mastery.Rewards {
+		if w.Rank > out.RankBefore && w.Rank <= out.Rank {
+			out.Credits += w.Credits
+		}
+	}
+	return out, e
+}
+
+// titles lists what a rank with that Voyager gives to wear under the name.
+func (r masteryRules) titles(voyager string, rank int) []string {
+	out := []string{}
+	for _, w := range r.Rewards {
+		if w.Title != "" && rank >= w.Rank {
+			out = append(out, w.Title+":"+voyager)
+		}
+	}
+	return out
 }
 
 func masteryOf(q queryAll, a account, channel string) (map[string]int, error) {
@@ -165,8 +223,11 @@ type missionRow struct {
 
 func (p *progression) mission(kind, id string) (mission, bool) {
 	list := p.Missions.Daily
-	if kind == "weekly" {
+	switch kind {
+	case "weekly":
 		list = p.Missions.Weekly
+	case "season":
+		list = p.Season.missions()
 	}
 	i := slices.IndexFunc(list, func(m mission) bool { return m.ID == id })
 	if i < 0 {
@@ -175,11 +236,13 @@ func (p *progression) mission(kind, id string) (mission, bool) {
 	return list[i], true
 }
 
-// missionsOf lists the unfinished daily missions, the ones dealt today and
-// this week's three. Missions that left progression.json are skipped.
-func (s *service) missionsOf(q queryAll, a account, channel string) (daily, weekly []missionRow, e error) {
+// missionsOf lists the unfinished daily missions, the ones dealt today, this
+// week's three and the running season's. Missions that left progression.json
+// are skipped.
+func (s *service) missionsOf(q queryAll, a account, channel string) (daily, weekly, season []missionRow, e error) {
 	now := s.now().Unix()
-	daily, weekly = []missionRow{}, []missionRow{}
+	daily, weekly, season = []missionRow{}, []missionRow{}, []missionRow{}
+	running := s.prog.Season.ends(channel, now) != 0
 	e = rowsOf(q, func(r *sql.Rows) error {
 		var row missionRow
 		var id, seen string
@@ -193,14 +256,19 @@ func (s *service) missionsOf(q queryAll, a account, channel string) (daily, week
 		}
 		row.mission, row.Done = def, done > 0
 		_ = json.Unmarshal([]byte(seen), &row.seen)
-		if row.Kind == "weekly" {
+		switch row.Kind {
+		case "weekly":
 			weekly = append(weekly, row)
-		} else {
+		case "season":
+			if running {
+				season = append(season, row)
+			}
+		default:
 			daily = append(daily, row)
 		}
 		return nil
-	}, "SELECT kind,period,mission,progress,seen,done_at FROM missions WHERE account_id=? AND channel=? AND (kind='weekly' AND period=? OR kind='daily' AND (done_at=0 OR period=?)) ORDER BY period,mission", a.ID, channel, s.prog.week(now), s.prog.day(now))
-	return daily, weekly, e
+	}, "SELECT kind,period,mission,progress,seen,done_at FROM missions WHERE account_id=? AND channel=? AND (kind='season' OR kind='weekly' AND period=? OR kind='daily' AND (done_at=0 OR period=?)) ORDER BY period,mission", a.ID, channel, s.prog.week(now), s.prog.day(now))
+	return daily, weekly, season, e
 }
 
 // deal picks n of the ids in an order that depends only on the account and
@@ -218,11 +286,11 @@ func deal(list []mission, n int, seed string, skip []string) []string {
 }
 
 // dealMissions gives the account today's daily missions (while fewer than
-// daily_waiting are open) and this week's three.
+// daily_waiting are open), this week's three and the season's open chapters.
 func (s *service) dealMissions(tx *sql.Tx, a account, channel string) error {
 	now := s.now().Unix()
 	day, week := s.prog.day(now), s.prog.week(now)
-	daily, weekly, e := s.missionsOf(tx, a, channel)
+	daily, weekly, season, e := s.missionsOf(tx, a, channel)
 	if e != nil {
 		return e
 	}
@@ -239,6 +307,18 @@ func (s *service) dealMissions(tx *sql.Tx, a account, channel string) error {
 			return e
 		}
 	}
+	for i, c := range s.prog.Season.open(channel, now) {
+		if slices.ContainsFunc(season, func(m missionRow) bool { return m.Period == int64(i+1) }) {
+			continue
+		}
+		ids := []string{}
+		for _, m := range c.Missions {
+			ids = append(ids, m.ID)
+		}
+		if e = insert("season", int64(i+1), ids); e != nil {
+			return e
+		}
+	}
 	open, have := 0, []string{}
 	for _, m := range daily {
 		have = append(have, m.ID)
@@ -249,22 +329,77 @@ func (s *service) dealMissions(tx *sql.Tx, a account, channel string) error {
 			return nil
 		}
 	}
-	return insert("daily", day, deal(s.prog.Missions.Daily, min(s.prog.Missions.DailyNew, s.prog.Missions.DailyWaiting-open), fmt.Sprint(a.ID, channel, "d", day), have))
+	return insert("daily", day, deal(s.prog.Missions.Daily, max(0, min(s.prog.Missions.DailyNew, s.prog.Missions.DailyWaiting-open)), fmt.Sprint(a.ID, channel, "d", day), have))
+}
+
+// swapsLeft is how many daily missions the player can still trade today.
+func (s *service) swapsLeft(q queryAll, a account, channel string) (int, error) {
+	var used int
+	e := q.QueryRow("SELECT COUNT(*) FROM progress_ledger WHERE account_id=? AND channel=? AND kind='swap' AND ref LIKE ?", a.ID, channel, fmt.Sprintf("%d:%%", s.prog.day(s.now().Unix()))).Scan(&used)
+	return max(0, s.prog.Missions.DailySwaps-used), e
+}
+
+// swapMission trades an unfinished daily mission for another one.
+func (s *service) swapMission(w http.ResponseWriter, r *http.Request) error {
+	var input struct{ Mission string }
+	if e := body(w, r, &input); e != nil {
+		return e
+	}
+	return s.change(w, r, func(tx *sql.Tx, a account, channel string) error {
+		if e := s.dealMissions(tx, a, channel); e != nil {
+			return e
+		}
+		left, e := s.swapsLeft(tx, a, channel)
+		if e != nil {
+			return e
+		}
+		if left < 1 {
+			return fail(409, "no_swaps", "You already swapped a mission today.")
+		}
+		daily, _, _, e := s.missionsOf(tx, a, channel)
+		if e != nil {
+			return e
+		}
+		have := []string{}
+		for _, m := range daily {
+			have = append(have, m.ID)
+		}
+		i := slices.IndexFunc(daily, func(m missionRow) bool { return m.ID == input.Mission && !m.Done })
+		if i < 0 {
+			return fail(404, "unknown_mission", "You don't have that mission.")
+		}
+		now := s.now().Unix()
+		day := s.prog.day(now)
+		next := deal(s.prog.Missions.Daily, 1, fmt.Sprint(a.ID, channel, "swap", day, ":", left), have)
+		if len(next) == 0 {
+			return fail(409, "no_mission", "You have every daily mission already.")
+		}
+		if _, e = tx.Exec("DELETE FROM missions WHERE account_id=? AND channel=? AND kind='daily' AND period=? AND mission=?", a.ID, channel, daily[i].Period, input.Mission); e != nil {
+			return e
+		}
+		if _, e = tx.Exec("INSERT INTO missions(account_id,channel,kind,period,mission) VALUES(?,?,'daily',?,?)", a.ID, channel, day, next[0]); e != nil {
+			return e
+		}
+		_, e = tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at) VALUES(?,?,'swap',?,?)", a.ID, channel, fmt.Sprintf("%d:%s", day, input.Mission), now)
+		return e
+	})
 }
 
 type missionsEarned struct {
-	XP, Keys int
-	Texts    []string
+	XP, Keys, Credits int
+	Texts             []string
+	Chapters          []chapterEarned
 }
 
-// advanceMissions counts one finished match toward the open missions, and
-// reports the weekly Key when the last one of the week is done.
-func (s *service) advanceMissions(tx *sql.Tx, a account, channel string, p playerResult, won bool) (missionsEarned, error) {
+// advanceMissions counts one finished match toward the open missions. It
+// reports the weekly Key when the last one of the week is done, and hands
+// over what a finished season chapter gives.
+func (s *service) advanceMissions(tx *sql.Tx, a account, channel, world string, p playerResult, won bool) (missionsEarned, error) {
 	out := missionsEarned{Texts: []string{}}
 	if e := s.dealMissions(tx, a, channel); e != nil {
 		return out, e
 	}
-	daily, weekly, e := s.missionsOf(tx, a, channel)
+	daily, weekly, season, e := s.missionsOf(tx, a, channel)
 	if e != nil {
 		return out, e
 	}
@@ -278,19 +413,20 @@ func (s *service) advanceMissions(tx *sql.Tx, a account, channel string, p playe
 	}
 	rotation := s.prog.open(channel, now).Rotation
 	left := 0
-	for _, m := range slices.Concat(daily, weekly) {
+	chapters := map[int64]int{} // missions still open in each chapter
+	for _, m := range slices.Concat(daily, weekly, season) {
+		if m.Kind == "season" {
+			chapters[m.Period] += 0
+		}
 		if m.Done {
 			continue
 		}
 		add, _ := p.metric(m.Metric, won)
-		if m.Rotation && !slices.Contains(rotation, voyager) {
+		if m.Rotation && !slices.Contains(rotation, voyager) || m.Map != "" && m.Map != world {
 			add = 0
 		}
 		if m.Different != "" && add > 0 {
-			key := voyager
-			if m.Different == "class" {
-				key = class
-			}
+			key := map[string]string{"voyager": voyager, "class": class, "map": world}[m.Different]
 			add = 0
 			if key != "" && !slices.Contains(m.seen, key) {
 				m.seen = append(m.seen, key)
@@ -301,13 +437,19 @@ func (s *service) advanceMissions(tx *sql.Tx, a account, channel string, p playe
 		if m.Progress = min(m.Goal, m.Progress+max(0, add)); m.Progress == m.Goal {
 			done = now
 			out.Texts = append(out.Texts, m.Text)
-			if m.Kind == "daily" {
+			switch m.Kind {
+			case "daily":
 				out.XP += s.prog.Missions.DailyXP
+			case "season":
+				out.XP += s.prog.Season.MissionXP
 			}
 		} else if m.Kind == "weekly" {
 			left++
+		} else if m.Kind == "season" {
+			chapters[m.Period]++
 		}
-		if add == 0 {
+		// A goal that was lowered can finish a mission without a new step.
+		if add == 0 && done == 0 {
 			continue
 		}
 		seen, e := json.Marshal(m.seen)
@@ -320,6 +462,12 @@ func (s *service) advanceMissions(tx *sql.Tx, a account, channel string, p playe
 		if _, e = tx.Exec("UPDATE missions SET progress=?,seen=?,done_at=? WHERE account_id=? AND channel=? AND kind=? AND period=? AND mission=?", m.Progress, string(seen), done, a.ID, channel, m.Kind, m.Period, m.ID); e != nil {
 			return out, e
 		}
+	}
+	if out.Chapters, e = s.finishChapters(tx, a, channel, chapters); e != nil {
+		return out, e
+	}
+	for _, c := range out.Chapters {
+		out.Credits += c.Reward.Credits
 	}
 	if left > 0 || len(weekly) == 0 {
 		return out, nil
@@ -364,7 +512,7 @@ func (s *service) skinsOf(q queryAll, a account, st progressState, channel strin
 	for _, k := range s.prog.Skins {
 		// Testers wear every skin on DEV, to test them. The Creator has every
 		// cosmetic everywhere, later ones included.
-		if given[k.ID] || st.everyCosmetic(channel) || channel == "dev" && st.everything(channel) || k.Tier == 0 && s.prog.Mastery.rank(mastery[k.Voyager]) >= s.prog.Mastery.SkinRank {
+		if given[k.ID] || st.everyCosmetic(channel) || channel == "dev" && st.everything(channel) || k.Tier == 0 && k.Season == "" && s.prog.Mastery.rank(mastery[k.Voyager]) >= s.prog.Mastery.SkinRank {
 			out = append(out, k.ID)
 		}
 	}
@@ -449,7 +597,7 @@ func (s *service) buySkin(w http.ResponseWriter, r *http.Request) error {
 	}
 	return s.change(w, r, func(tx *sql.Tx, a account, channel string) error {
 		k, ok := s.prog.skin(input.Skin)
-		if !ok || k.Tier != 0 {
+		if !ok || k.Tier != 0 || k.Season != "" {
 			return fail(404, "unknown_skin", "That skin can't be opened with Credits.")
 		}
 		st, e := s.progress(tx, a, channel)
@@ -484,7 +632,7 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 	if e != nil {
 		return nil, e
 	}
-	daily, weekly, e := s.missionsOf(q, a, channel)
+	daily, weekly, inSeason, e := s.missionsOf(q, a, channel)
 	if e != nil {
 		return nil, e
 	}
@@ -500,15 +648,19 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 	if e != nil {
 		return nil, e
 	}
-	season, e := s.seasonReply(q, a, channel)
+	season, e := s.seasonReply(q, a, channel, inSeason)
+	if e != nil {
+		return nil, e
+	}
+	swaps, e := s.swapsLeft(q, a, channel)
 	if e != nil {
 		return nil, e
 	}
 	now := s.now().Unix()
 	return map[string]any{
 		"styles": styles, "season": season,
-		"mastery": map[string]any{"xp": mastery, "ranks": s.prog.Mastery.Ranks, "skin_rank": s.prog.Mastery.SkinRank},
-		"missions": map[string]any{"daily": daily, "weekly": weekly, "daily_xp": s.prog.Missions.DailyXP, "weekly_keys": s.prog.Missions.WeeklyKeys,
+		"mastery": map[string]any{"xp": mastery, "ranks": s.prog.Mastery.Ranks, "skin_rank": s.prog.Mastery.SkinRank, "rewards": s.prog.Mastery.Rewards},
+		"missions": map[string]any{"daily": daily, "weekly": weekly, "daily_xp": s.prog.Missions.DailyXP, "weekly_keys": s.prog.Missions.WeeklyKeys, "swaps": swaps,
 			"day_ends": (s.prog.day(now)+1)*86400 + int64(s.prog.DayStarts)*3600, "week_ends": s.prog.weekEnds(now)},
 		"skins": map[string]any{"all": s.prog.skinIDs(), "owned": owned, "worn": worn, "credits": s.prog.SkinCredits},
 	}, nil

@@ -404,7 +404,7 @@ func (s *service) progressReply(q queryAll, a account, channel string) (map[stri
 	return out, e
 }
 
-// earn adds XP and pays what the new levels give, plus any other Keys. It returns the change for
+// earn adds XP and pays what the new levels give, plus any other Keys and Credits. It returns the change for
 // the ledger row that caused it.
 type earned struct {
 	XP          int `json:"xp"`
@@ -417,12 +417,12 @@ type earned struct {
 	Season *seasonEarned `json:"season,omitempty"`
 }
 
-func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys int) (earned, error) {
+func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys, credits int) (earned, error) {
 	st, e := s.progress(tx, a, channel)
 	if e != nil {
 		return earned{}, e
 	}
-	out := earned{XP: xp, Before: st.XP}
+	out := earned{XP: xp, Before: st.XP, Credits: credits}
 	out.LevelBefore, _, _ = s.prog.level(st.XP)
 	out.Level, _, _ = s.prog.level(st.XP + xp)
 	out.Keys = (out.Level-out.LevelBefore)*s.prog.KeysPerLevel + keys
@@ -431,13 +431,14 @@ func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys int) (ear
 	if out.Keys > 0 && s.ownsAll(a, st, channel) {
 		if spare := min(out.Keys, st.Keys+out.Keys-s.prog.KeysKept); spare > 0 {
 			out.Keys -= spare
-			out.Credits = spare * s.prog.CreditsPerKey
+			out.Credits += spare * s.prog.CreditsPerKey
 		}
 	}
 	if out.Season, e = s.earnSeason(tx, a, channel, xp); e != nil {
 		return earned{}, e
 	}
 	if out.Season != nil {
+		out.Credits += out.Season.Bonus
 		for _, w := range out.Season.Rewards {
 			out.Credits += w.Credits
 		}
@@ -529,7 +530,7 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 	if e != nil {
 		return e
 	}
-	done, e := s.advanceMissions(tx, a, channel, p, won)
+	done, e := s.advanceMissions(tx, a, channel, m.Map, p, won)
 	if e != nil {
 		return e
 	}
@@ -537,7 +538,7 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 		parts = append(parts, xpPart{"missions", done.XP})
 		total += done.XP
 	}
-	got, e := s.earn(tx, a, channel, total, done.Keys)
+	got, e := s.earn(tx, a, channel, total, done.Keys, done.Credits+mastery.Credits)
 	if e != nil {
 		return e
 	}
@@ -550,11 +551,12 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 		Parts    []xpPart `json:"parts"`
 		// Missions finished by this match. WeeklyKeys of earned.Keys came from
 		// finishing the week's set.
-		Missions   []string      `json:"missions"`
-		WeeklyKeys int           `json:"weekly_keys"`
-		Mastery    masteryEarned `json:"mastery"`
+		Missions   []string        `json:"missions"`
+		WeeklyKeys int             `json:"weekly_keys"`
+		Chapters   []chapterEarned `json:"chapters"`
+		Mastery    masteryEarned   `json:"mastery"`
 		earned
-	}{m.ID, now, voyagerID(p.Champion), won, firstWin, parts, done.Texts, done.Keys, mastery, got})
+	}{m.ID, now, voyagerID(p.Champion), won, firstWin, parts, done.Texts, done.Keys, done.Chapters, mastery, got})
 	if e != nil {
 		return e
 	}
@@ -721,6 +723,8 @@ type ticketProgress struct {
 	Title  string            `json:"title,omitempty"`
 	Banner string            `json:"banner,omitempty"`
 	Ward   string            `json:"ward,omitempty"`
+	// Mastery ranks by Voyager, left out when no level is shown.
+	Mastery map[string]int `json:"mastery,omitempty"`
 }
 
 func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
@@ -737,6 +741,16 @@ func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
 	out := ticketProgress{Channel: channel, Everything: st.everything(channel)}
 	if !st.noLevel(channel) {
 		out.Level, _, _ = s.prog.level(st.XP)
+		mastery, e := masteryOf(s.db, a, channel)
+		if e != nil {
+			return ticketProgress{}, e
+		}
+		out.Mastery = map[string]int{}
+		for id, xp := range mastery {
+			if rank := s.prog.Mastery.rank(xp); rank > 0 {
+				out.Mastery[id] = rank
+			}
+		}
 	}
 	worn := st.worn()
 	out.Badge, out.BadgeNote = worn.ID, worn.Note
@@ -774,7 +788,7 @@ func setBadge(tx *sql.Tx, id, name, note string, give bool, now int64) error {
 }
 
 func (s *service) progressionRoutes(mux *http.ServeMux) {
-	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/style": s.wearStyle} {
+	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/style": s.wearStyle, "POST /v1/me/swap-mission": s.swapMission} {
 		mux.HandleFunc(route, handle(fn))
 	}
 }
