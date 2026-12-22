@@ -448,6 +448,11 @@ func on_death() -> void:
 	super.on_death()
 
 
+## Whether he dies (or died) in the saddle, which picks his fall and its sound.
+func rides_jarvis() -> bool:
+	return _death_riding if dying else _form > 0.5
+
+
 func on_revive() -> void:
 	super.on_revive()
 	_target = 0.0

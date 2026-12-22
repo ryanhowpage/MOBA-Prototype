@@ -517,6 +517,18 @@ func champion_sound(champ, slot: String) -> String:
 	return name if _sfx(name) != null else ""
 
 
+## A dying Voyager's body reaching the floor. Sharkbite falls differently off
+## Jarvis than on foot, and his model knows which fall it plays: online his
+## form may already be reset when the death arrives.
+func fall_sound(champ) -> String:
+	var model = champ.get("model")
+	if is_instance_valid(model) and model.has_method("rides_jarvis") and model.rides_jarvis():
+		var own := champion_sound(champ, "fall_jarvis")
+		if own != "":
+			return own
+	return champion_sound(champ, "fall")
+
+
 ## Form Voyagers (Zerus): the sound slot for `slot` in the unit's current
 ## form. Zerus's `zerus_form` is "shroud" or "condensed" (online puppets
 ## carry it too). In Condensed Form q/w/e play cq/cw/ce and the basic attack
@@ -1532,7 +1544,7 @@ func _on_unit_died(u, killer) -> void:
 		if _heard(u) and not play_death_moment(u, pos):
 			play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
 		# Its body and gear hitting the floor, timed to its own death animation.
-		var drop := champion_sound(u, "fall")
+		var drop := fall_sound(u)
 		if drop != "" and _heard(u):
 			play_at(drop, pos, 0.0, "champion_fall")
 		play_voice_for(u, "death")
