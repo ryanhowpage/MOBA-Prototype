@@ -3,6 +3,8 @@ extends FxKit
 
 ## Halo, body and heart of her plasma.
 const PLASMA := ["A00F5E", "FF4FB0", "FFE8F6"]
+## Orbital Lance runs hotter and further into violet, so it never reads as a Q.
+const LANCE := ["7C0E92", "F64EE6", "FFEAFF"]
 ## The mine's blast burns hotter than the coils.
 const BLAST := ["B3124F", "FF5C9E", "FFEBB8"]
 const TUNGSTEN := Color("5C5F75")
@@ -41,7 +43,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_brass(root, 5, 0.4, 4.5)
 		"lance_bore":
 			# Power comes down from orbit behind her; the shot leaves with it.
-			RayFx.light(root, PLASMA, [RayFx.column(Vector3(0, 0, -0.55) * sc, 0.8 * sc, 11.0, 0.0, Vector3(0, 0, -2.0))], 0.55, {"flow": 9.0, "floor": 0.9 * sc})
+			RayFx.light(root, LANCE, [RayFx.column(Vector3(0, 0, -0.55) * sc, 0.8 * sc, 11.0, 0.0, Vector3(0, 0, -2.0))], 0.55, {"flow": 9.0, "floor": 0.9 * sc})
 			_slabs(root, 9, 0.95 * sc, Vector3(0.6, 0.85, 0.6) * sc, 0.75, 0.03)
 			PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(11, 0.7 * sc, 1.0 * sc, 4.2, 0.6), 0.9, 0.55)
 			_brass(root, 2, 0.8, 6.0, 0.1)
@@ -96,6 +98,7 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 ## A tungsten dart in burning sabots, or Orbital Lance's spear of light.
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	var big: bool = rec.shape == "orbital_lance"
+	var glow: Array = LANCE if big else PLASMA
 	var girth := w * (0.42 if big else 0.4)
 	var long := 3.2 if big else 1.5
 	var fly := Basis(Vector3.RIGHT, PI / 2.0)
@@ -105,18 +108,19 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 		var side := Vector3(cos(a), sin(a), 0)
 		var way := Basis(side.cross(Vector3.BACK), 0.22) * fly
 		parts.append([Transform3D(way * Basis.from_scale(Vector3(girth * 0.55, long * 0.5, girth * 0.55)), side * girth * 0.75 - Vector3.BACK * long * 0.75), 0.0])
-	RiseFx.up(node, RiseFx.crystal(), TUNGSTEN, Color(PLASMA[1]), parts, 60.0, 0.45)
+	RiseFx.up(node, RiseFx.crystal(), TUNGSTEN, Color(glow[1]), parts, 60.0, 0.45)
 	var back := Vector3.FORWARD
 	var tail: Node3D
 	if big:
-		tail = RayFx.light(node, PLASMA, [[Vector3(0, 0, 1.4), back * 9.0, w * 1.5, 0.0]], 60.0, {"flow": 10.0, "foot": 0.06, "tip": 0.6, "taper": 0.5})
+		tail = RayFx.light(node, glow, [[Vector3(0, 0, 1.4), back * 9.0, w * 1.5, 0.0]], 60.0, {"flow": 10.0, "foot": 0.06, "tip": 0.6, "taper": 0.5})
 	else:
-		tail = RayFx.light(node, PLASMA, [[Vector3(0, 0, 0.7), back * 4.2, w * 1.1, 0.0]], 60.0, {"flow": 9.0, "foot": 0.08, "tip": 0.7, "taper": 0.6})
-	FlameFx.light(node, PLASMA, [[Vector3.ZERO, w * 1.3, w * 2.6, 0.0, back]], 60.0)
+		tail = RayFx.light(node, glow, [[Vector3(0, 0, 0.7), back * 4.2, w * 1.1, 0.0]], 60.0, {"flow": 9.0, "foot": 0.08, "tip": 0.7, "taper": 0.6})
+	FlameFx.light(node, glow, [[Vector3.ZERO, w * 1.3, w * 2.6, 0.0, back]], 60.0)
 	var wake := Wake.new()
 	wake.wide = 1.15 if big else 0.6
 	wake.step = 2.2 if big else 1.7
 	wake.torn = big
+	wake.glow = glow
 	wake.tail = tail
 	wake.long = 9.0 if big else 4.2
 	node.add_child(wake)
@@ -127,10 +131,11 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground == "tripfield":
 		return
 	var big: bool = rec.ground == "lance_bore"
+	var glow: Array = LANCE if big else PLASMA
 	var k := 1.5 if big else 1.0
-	FlameFx.light(root, PLASMA, [[Vector3(0, -0.7, 0) * sc, 1.0 * k * sc, 1.7 * k * sc, 0.0], [Vector3(-0.3, -0.8, -0.1) * sc, 0.7 * k * sc, 1.1 * k * sc, 0.04],
+	FlameFx.light(root, glow, [[Vector3(0, -0.7, 0) * sc, 1.0 * k * sc, 1.7 * k * sc, 0.0], [Vector3(-0.3, -0.8, -0.1) * sc, 0.7 * k * sc, 1.1 * k * sc, 0.04],
 		[Vector3(0.32, -0.8, -0.1) * sc, 0.7 * k * sc, 1.2 * k * sc, 0.07]], 0.45)
-	TossFx.fling(root, TossFx.shard(), TUNGSTEN, Color(PLASMA[1]), 9 if big else 6, Vector3.ZERO,
+	TossFx.fling(root, TossFx.shard(), TUNGSTEN, Color(glow[1]), 9 if big else 6, Vector3.ZERO,
 		{"size": 0.3 * k, "out": 3.4 * k, "up": 3.5, "life": 0.7, "heat": 1.0, "metal": 0.5, "deck": -0.95 * sc})
 
 
@@ -141,6 +146,7 @@ class Wake extends Node3D:
 	var wide := 0.6
 	var step := 1.7
 	var torn := false
+	var glow: Array = PLASMA
 	## The light behind the slug, `long` once it has flown that far: it never
 	## reaches back past the muzzle.
 	var tail: Node3D
@@ -185,7 +191,7 @@ class Wake extends Node3D:
 		if root == null:
 			return
 		var turn := Basis(Quaternion(Vector3.UP, way))
-		StrandFx.up(root, StrandFx.hoop(), PLASMA, [[Transform3D(turn * Basis.from_scale(Vector3(wide, 1, wide)), Vector3.ZERO), 0.0, 0.2 * wide + 0.04]], 0.5,
+		StrandFx.up(root, StrandFx.hoop(), glow, [[Transform3D(turn * Basis.from_scale(Vector3(wide, 1, wide)), Vector3.ZERO), 0.0, 0.2 * wide + 0.04]], 0.5,
 			{"swell": Vector2(0.35, 1.0), "taper": 0.0})
 		if torn:
 			var side := way.cross(Vector3.UP)
@@ -195,5 +201,5 @@ class Wake extends Node3D:
 				# The one on the camera's side stands up, or only its edge shows.
 				var lean := Basis(way, s * (0.6 if (side * s).z < 0.3 else 0.1))
 				rows.append([Transform3D(lean * Basis(Vector3.UP, atan2(side.x, side.z)) * Basis.from_scale(Vector3(1.0, 0.62 if (side * s).z < 0.3 else 0.4, 0.7)), foot + side * s * 0.55), 0.03])
-			RiseFx.up(root, RiseFx.slab(), DECK, Color(PLASMA[1]), rows, 0.6, 0.9, 0.8)
-			FlameFx.light(root, PLASMA, [[foot, 0.9, 0.9, 0.02], [foot + way * step * 0.5, 0.8, 0.7, 0.05]], 0.5)
+			RiseFx.up(root, RiseFx.slab(), DECK, Color(glow[1]), rows, 0.6, 0.9, 0.8)
+			FlameFx.light(root, glow, [[foot, 0.9, 0.9, 0.02], [foot + way * step * 0.5, 0.8, 0.7, 0.05]], 0.5)

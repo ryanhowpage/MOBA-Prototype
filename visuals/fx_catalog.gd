@@ -489,10 +489,10 @@ const RECIPES := {
 	# Breach Surge, the stacking buff each Molten Breach cast gives.
 	"shear:R/breach_surge": ["FFE220", "FFF4B0", "molten", "", "crown", ""],
 
-	"vesper:Q": ["FF5AB4", "FFFFFF", "scope", "breech", "kit", "sabot"],
+	"vesper:Q": ["FF5AB4", "FFD9A0", "scope", "breech", "kit", "sabot"],
 	"vesper:W": ["FF3AA5", "FFE240", "scope", "tripfield", "kit", ""],
 	"vesper:E": ["FF8ACD", "CA8AFF", "scope", "hot_coils", "kit", ""],
-	"vesper:R": ["FF2AA3", "E48CFF", "scope", "lance_bore", "kit", "orbital_lance"],
+	"vesper:R": ["F548E0", "E48CFF", "scope", "lance_bore", "kit", "orbital_lance"],
 	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "third_round", "kit", ""],
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
