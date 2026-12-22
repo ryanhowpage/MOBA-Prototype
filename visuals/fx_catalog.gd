@@ -45,9 +45,9 @@ const CALLDOWNS := {
 
 const RECIPES := {
 	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
-	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "flyby", "kit", ""],
+	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "flyby", "kit", "near_sun"],
 	"perihelion:W": ["FFB31A", "FFE44A", "molten", "corona", "kit", ""],
-	"perihelion:E": ["FFD45A", "FFFFFF", "molten", "aphelion", "kit", ""],
+	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "aphelion", "kit", ""],
 	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "orbit", "kit", ""],
 	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "sungraze", "kit", ""],
 	# Equinox (roadmap): even blue, one blade lit and one dark.
@@ -514,7 +514,7 @@ const RECIPES := {
 	# Cinder: re-entry red-orange with white-hot accents ("cinders").
 	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "slash", "kit", ""],
 	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "flashover", "kit", ""],
-	"cinder:E": ["FFC950", "FFF0C0", "cinders", "reentry_bow", "kit", ""],
+	"cinder:E": ["FFC950", "FFF0C0", "cinders", "reentry_bow", "kit", "bow_shock"],
 	"cinder:R": ["FFA310", "FFDC60", "cinders", "burnout", "kit", ""],
 	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "afterburn", "kit", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces

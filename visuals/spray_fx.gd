@@ -1,9 +1,11 @@
-class_name FlingFx
+class_name SprayFx
 extends RefCounted
-## Bits thrown out by an ability: molten drops, foil, splinters. One draw for
-## all of them, moved by visuals/shaders/fx_fling.gdshader.
+## Light or liquid bits an ability sprays: molten drops that cool in the air and
+## flatten where they land, foil that drifts and glints (solid pieces that bounce
+## are TossFx). One draw for all of them, moved by
+## visuals/shaders/fx_spray.gdshader.
 
-const SHADER := preload("res://visuals/shaders/fx_fling.gdshader")
+const SHADER := preload("res://visuals/shaders/fx_spray.gdshader")
 
 
 class Bits extends MultiMeshInstance3D:
@@ -34,7 +36,7 @@ static func burst(root: Node3D, mesh: Mesh, count: int, from: Vector3, r: float,
 		var v := way * out * (0.35 + 0.65 * RiseFx.odd(i * 7 + 2)) + Vector3.UP * up * (0.45 + 0.55 * RiseFx.odd(i * 3)) + toward
 		mm.set_instance_custom_data(i, Color(v.x, v.y, v.z, RiseFx.odd(i * 11 + 5)))
 	var bits := Bits.new()
-	bits.name = "Fling"
+	bits.name = "Spray"
 	bits.multimesh = mm
 	bits.age = -delay
 	var room := (out + toward.length()) * life + r + 0.5

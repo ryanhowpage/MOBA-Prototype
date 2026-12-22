@@ -45,8 +45,8 @@ static func wave(root: Node3D, from: float, to: float, tall: float, life: float)
 
 
 ## Drops of metal that arc out, splash and set.
-static func drops(root: Node3D, count: int, from: Vector3, r: float, out: float, up: float, size: float, life: float, delay := 0.0, toward := Vector3.ZERO) -> FlingFx.Bits:
-	return FlingFx.burst(root, drop(), count, from, r, out, up, size, life,
+static func drops(root: Node3D, count: int, from: Vector3, r: float, out: float, up: float, size: float, life: float, delay := 0.0, toward := Vector3.ZERO) -> SprayFx.Bits:
+	return SprayFx.burst(root, drop(), count, from, r, out, up, size, life,
 			{"cold": Color("3A2620"), "hot": Color("FF9A1E"), "splat": 1.0, "glow": 2.4, "cool": life * 0.8}, toward, delay)
 
 

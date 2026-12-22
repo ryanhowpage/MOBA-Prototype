@@ -1,6 +1,6 @@
 shader_type spatial;
-// Bits thrown through the air (visuals/fling_fx.gd): drops of molten metal,
-// foil, splinters. INSTANCE_CUSTOM is how fast each one starts (m/s) and its
+// Light or liquid bits in the air (visuals/spray_fx.gd): drops of molten
+// metal, foil. INSTANCE_CUSTOM is how fast each one starts (m/s) and its
 // seed. They fly, tumble, land and shrink away; no simulation runs.
 render_mode cull_disabled;
 

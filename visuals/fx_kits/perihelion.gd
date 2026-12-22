@@ -12,6 +12,7 @@ const FOIL := Color("FFC85A")
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/perihelion.gdshader")
 	grounds = ["sungraze", "flyby", "corona", "aphelion", "orbit"]
+	shapes = ["near_sun"]
 
 
 ## Flares standing in a ring, as if the deck were the edge of a sun.
@@ -60,9 +61,15 @@ func dash(u, rec: Dictionary) -> bool:
 	if c == null:
 		return true
 	if rec.ground == "flyby":
-		_sun(c, Vector3(0, 0.1, 0.85), 0.34)
-		RibbonFx.strands(c, FLARE, [_loop(0.62, 0.0), _loop(0.62, PI * 0.5)], 0.34, 0.05, 2.0, 0.1).position = Vector3(0, 0.1, 0.85)
+		head(c, rec, 0.34)
 	return true
+
+
+## Swing In: a small sun carried in front, `w` in radius, with flares around it.
+func head(node: Node3D, _rec: Dictionary, w: float) -> void:
+	var at := Vector3(0, 0.1, 0.85)
+	_sun(node, at, w)
+	RibbonFx.strands(node, FLARE, [_loop(w * 1.8, 0.0), _loop(w * 1.8, PI * 0.5)], w, 0.05, 2.0, 0.1).position = at
 
 
 ## A ring around a small sun, tipped by `tip`.

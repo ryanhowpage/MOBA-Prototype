@@ -10,6 +10,7 @@ const WHITE := ["F07A12", "FFD070", "FFFFFF"]
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/cinder.gdshader")
 	grounds = ["afterburn", "slash", "flashover", "reentry_bow", "burnout"]
+	shapes = ["bow_shock"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -64,24 +65,27 @@ func cone(strike, root: Node3D, _rec: Dictionary) -> bool:
 	return true
 
 
-func dash(u, rec: Dictionary) -> bool:
-	var big: bool = rec.ground == "burnout"
-	var c := BlazeFx.comet(u, FIRE, 4.2 if big else 2.6, 1.15 if big else 0.85)
-	if c == null:
-		return true
-	c.size = 1.5 if big else 1.0
-	# The bow shock: air piled up white-hot in front and torn back at the sides.
-	var wide := 1.0 if big else 0.72
+## The bow shock: air piled up white-hot in front and torn back at the sides.
+func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 	var bow := []
 	for i in 4:
 		var turn := Basis(Vector3.BACK, PI * i / 4.0)
 		var pts := []
 		for k in 13:
 			var x := (k - 6) / 6.0
-			pts.append(turn * Vector3(x * wide, 0, 0) + Vector3(0, 0, 0.95 - 1.5 * x * x))
+			pts.append(turn * Vector3(x * w, 0, 0) + Vector3(0, 0, 0.95 - 1.5 * x * x))
 		bow.append(pts)
-	RibbonFx.strands(c, WHITE, bow, 0.42 * wide, 0.03, 9.0, 0.1)
-	c.add_child(AbilityFx.sprite(Color(WHITE[1]), 1.5 * wide, "dot", Vector3(0, 0, 0.7)))
+	RibbonFx.strands(node, WHITE, bow, 0.42 * w, 0.03, 9.0, 0.1)
+	node.add_child(AbilityFx.sprite(Color(WHITE[1]), 1.5 * w, "dot", Vector3(0, 0, 0.7)))
+
+
+func dash(u, rec: Dictionary) -> bool:
+	var big: bool = rec.ground == "burnout"
+	var c := BlazeFx.comet(u, FIRE, 4.2 if big else 2.6, 1.15 if big else 0.85)
+	if c == null:
+		return true
+	c.size = 1.5 if big else 1.0
+	head(c, rec, 1.0 if big else 0.72)
 	if big:
 		# Burnout: fire streams off both blades like wings.
 		var wings := []

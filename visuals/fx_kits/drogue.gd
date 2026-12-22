@@ -51,9 +51,9 @@ func _chaff(root: Node3D, sc: float) -> void:
 		_foil_mesh.size = Vector3(1.0, 0.08, 0.45)
 	var foil := {"cold": Color("D6DDE6"), "hot": Color("FFE9B0"), "gravity": 5.0, "drag": 3.2, "tumble": 11.0, "glow": 1.2, "cool": 0.25, "glint": 3.2}
 	var from := Vector3(0, 1.3 * sc, 0)
-	FlingFx.burst(root, _foil_mesh, 46, from, 0.25, 7.0, 6.0, 0.25, 1.35, foil)
-	FlingFx.burst(root, _foil_mesh, 26, from, 0.2, 4.0, 9.0, 0.19, 1.4, foil, Vector3.ZERO, 0.08)
-	FlingFx.burst(root, _drum(), 5, from, 0.3, 3.0, 4.0, 0.22, 1.1, {"cold": STEEL, "hot": EMBER, "gravity": 12.0, "tumble": 9.0, "glow": 1.5, "cool": 0.4})
+	SprayFx.burst(root, _foil_mesh, 46, from, 0.25, 7.0, 6.0, 0.25, 1.35, foil)
+	SprayFx.burst(root, _foil_mesh, 26, from, 0.2, 4.0, 9.0, 0.19, 1.4, foil, Vector3.ZERO, 0.08)
+	SprayFx.burst(root, _drum(), 5, from, 0.3, 3.0, 4.0, 0.22, 1.1, {"cold": STEEL, "hot": EMBER, "gravity": 12.0, "tumble": 9.0, "glow": 1.5, "cool": 0.4})
 	PuffFx.burst(root, SCORCH, Color("8D929C"), PuffFx.ring(12, 0.55 * sc, 1.0, 2.4, 1.3) + PuffFx.ring(5, 0.2, 0.9, 0.8, 2.6), 0.9, 0.6)
 	AbilityFx.flash(root, from, Color("FFF2CF"), 1.3 * sc, 0.15)
 

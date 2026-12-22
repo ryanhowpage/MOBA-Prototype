@@ -79,8 +79,6 @@ void fragment() {
 		body = max(body, wide * pow(max(1.0 - y / top, 0.0), 0.8) - abs(x - at));
 	}
 	float heat = body - (n - 0.40) * (0.30 + 0.75 * y) - gone * (0.10 + 0.6 * n) - (0.06 + 0.4 * gone) * smoothstep(0.30, 0.0, y);
-	// Nothing is left hanging in the air once it has burned out.
-	heat -= 0.7 * pow(gone, 5.0);
 	// Nothing reaches the sides of its quad.
 	heat -= 0.5 * smoothstep(0.8, 1.0, abs(UV.x * 2.0 - 1.0));
 	if (heat <= 0.0) {
