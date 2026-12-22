@@ -30,9 +30,9 @@ const STYLES := {
 	"redshift": "chop", "rivet": "chop", "salvor": "chop", "summit": "chop",
 	"torque": "chop", "vigil": "chop",
 	"breach": "thrust", "bulkhead": "thrust", "coil": "thrust", "drydock": "thrust", "hawser": "thrust",
-	"hush": "thrust", "lagrange": "thrust", "regolith": "thrust", "sharkbite": "thrust",
+	"hush": "thrust", "regolith": "thrust", "sharkbite": "thrust",
 	"albedo": "bash", "comet": "bash", "cordon": "bash", "crucible": "bash",
-	"ferrite": "bash", "geyser": "bash", "klaxon": "bash", "perihelion": "bash",
+	"ferrite": "bash", "geyser": "bash", "klaxon": "bash", "lagrange": "bash", "parsec": "bash", "perihelion": "bash",
 	"rime": "bash", "rover": "bash", "umbra": "bash",
 }
 ## How high the weapon travels, in meters: sweeps cross the waist, thrusts and
