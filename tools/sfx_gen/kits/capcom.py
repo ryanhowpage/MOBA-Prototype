@@ -76,7 +76,7 @@ def crate_open(r):
 
 @sound("champions/capcom_fall", "land")
 def fall(r):
-    # Signal lost: tone wavers off, he topples at 0.78 s and the drone drops its crate beside him.
+    # Signal lost: tone wavers off, Capcom topples at 0.78 s and the drone drops its crate beside him.
     d = 0.7
     lost = bp(tone(line(d, (0, 1040), (0.3, 1040), (d, 420))), 500, 3400) * slow(r, d, 24, 0, 1) * line(d, (0, 0.6), (d, 0.2)) * 0.6
     return room(r, mix(lost, static(r, 1.0, [(0, 0.3), (0.7, 1), (1.0, 0)]) * 0.5, rotors(r, 0.75, [(0, 0.4), (0.75, 0)], 100, [(0, 150), (0.75, 45)]), at(crate(r, 1.0, 0.45), 0.68) * 0.9,

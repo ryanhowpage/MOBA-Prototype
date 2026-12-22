@@ -95,7 +95,7 @@ def molten_heal(r):
 
 @sound("champions/shear_fall", "land")
 def fall(r):
-    # The blade sputters out, she drops to the side at 0.75 s and the dead saw rings upright.
+    # The blade sputters out, Shear drops to the side at 0.75 s and the dead saw rings upright.
     d = 0.7
     return room(r, mix(saw(r, d, line(d, (0, 140), (d, 48)), 1.0, [(0, 1), (d, 0.2)]) * slow(r, d, 18, 0.0, 1.0) * 0.9, sparks(r, 0.8, [(0, 0.5), (0.4, 1), (0.8, 0)], 130) * 0.7,
                        at(mix(thump(0.35, 120, 46, 0.09) * 1.2, cloth(r, 0.3, 1.4)), 0.74), at(mix(strike(r, "steel", 349, 1.3, 0.9, 1.1), strike(r, "plate", 520, 0.3, 0.9, 0.3) * 0.6), 0.8) * 0.9, at(strike(r, "plate", 700, 0.2, 0.8, 0.2), 1.02) * 0.5, at(gas(r, 0.7, 2600, 0.7, [(0, 1), (0.7, 0)]), 0.85) * 0.25), "deck")

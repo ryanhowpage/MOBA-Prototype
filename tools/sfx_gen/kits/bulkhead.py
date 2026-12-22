@@ -55,7 +55,7 @@ def decompression(r):
 
 @sound("champions/bulkhead_fall", "land")
 def fall(r):
-    # Pressure drops, she tips, and the door lands flat at 0.9 s.
+    # Pressure drops, the frame tips, and the door lands flat at 0.9 s.
     tip = groan(r, 0.85, glide(0.85, 36, 95), 0.8, [(0, 0.2), (0.85, 1)], (170, 400, 950)) * 0.7
     return room(r, mix(gas(r, 0.8, 1300, 0.8, [(0, 1), (0.8, 0.1)]) * 0.35, tip, at(mix(door(r, 1.35, 1.6), boom(r, 0.8, 95, 34, 0.2)), 0.9) * 1.2,
                        at(door(r, 0.9, 0.6), 1.08) * 0.35, at(scatter(r, 0.6, [(0, 22), (0.6, 3)], lambda q: strike(q, "plate", q.uniform(400, 1300), 0.2, 0.7, 0.3)), 0.95) * 0.4), "hangar", 0.18)

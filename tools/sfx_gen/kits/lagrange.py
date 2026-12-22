@@ -50,7 +50,7 @@ def co_orbit(r):
 
 @sound("champions/lagrange_e")
 def mooring_line(r):
-    # The shoulder buoy goes out on its line at 0.08 s and the drum hauls him after it.
+    # The shoulder buoy goes out on its line at 0.08 s and the drum hauls her after it.
     return room(r, mix(dock(r, 0.7, 0.25) * 0.6, at(mix(whoosh(r, 0.3, 260, 1500, 0.2, 1.4, 0.4), gas(r, 0.25, 1800, 0.8) * 0.5), 0.07), at(cable(r, 0.6, [(0, 1), (0.25, 0.4), (0.35, 1), (0.6, 0.2)]), 0.08) * 1.2, at(buoy(r, 440, 0.7), 0.24) * 0.7, at(groan(r, 0.35, glide(0.35, 60, 130), 0.6, None, (260, 600, 1300)), 0.26) * 0.5), "deck")
 
 
@@ -72,7 +72,7 @@ def transfer_orbit(r):
 
 @sound("champions/lagrange_r_land", -14.0)
 def transfer_ring(r):
-    # The ring on the floor, under his own landing.
+    # The ring on the floor, under her own landing.
     return room(r, mix(boom(r, 1.2, 74, 30, 0.34), at(rubble(r, 0.6, 420, None, "plate"), 0.03) * 0.4), "hangar", 0.16)
 
 
@@ -83,6 +83,6 @@ def transfer_land(r):
 
 @sound("champions/lagrange_fall", "land")
 def fall(r):
-    # He sinks where he stands, the gyro winding down to a clatter; flat at 0.75 s.
+    # She sinks where she stands, the gyro winding down to a clatter; flat at 0.75 s.
     ring = mix(*[at(strike(r, "steel", 415 * r.uniform(0.98, 1.02), 0.4, 0.7, 0.4), 0.8 + 0.5 * (1 - 0.8 ** i)) * 0.78 ** i for i in range(9)]) * 0.7
     return room(r, mix(gyro(r, 0.9, 80, 12, [(0, 1), (0.9, 0)]) * 1.1, gas(r, 0.7, 1200, 0.7, [(0, 0.8), (0.7, 0)]) * 0.4, at(dock(r, 1.35, 0.9) * 1.2, 0.72), ring, at(buoy(r, 294, 1.0), 0.95) * 0.35), "deck")

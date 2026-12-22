@@ -13,7 +13,7 @@ def grind(r, d, amp=None):
 
 
 def stones(r, d, amp=None):
-    """The pieces that circle him, knocking together."""
+    """The pieces that circle the slab, knocking together."""
     return scatter(r, d, 11, lambda q: strike(q, "stone", q.uniform(320, 900), 0.18, 0.7, 1.6), amp, 0.5) * 0.6
 
 
@@ -41,7 +41,7 @@ def well_hum(r):
 
 @sound("champions/monolith_w")
 def shell(r):
-    # The slab turns edge on, and blocks lock round him.
+    # The slab turns edge on, and blocks lock round it.
     locks = mix(*[at(slab(r, 0.6 + 0.09 * i, 0.4) * (0.6 + 0.1 * i), 0.1 + 0.11 * i) for i in range(4)])
     return room(r, mix(grind(r, 0.55), locks, at(tone(glide(0.9, 116, 174)) * bell(0.9, 0.5, 1), 0.3) * 0.35), "hangar", 0.14)
 
@@ -72,7 +72,7 @@ def hook_hit(r):
 
 @sound("champions/monolith_e_lunge")
 def hook_lunge(r):
-    # He falls toward them, faster and faster, and arrives.
+    # The slab falls toward them, faster and faster, and arrives.
     return room(r, mix(grind(r, 0.5, [(0, 0.3), (0.45, 1), (0.5, 0)]), suck(r, 0.5, 90, 620, 1.5) * 1.1, at(slab(r, 1.0, 0.8), 0.5)), "hangar", 0.14)
 
 

@@ -65,7 +65,7 @@ def core_hit(r):
 
 @sound("champions/regolith_fall", "land")
 def fall(r):
-    # The engine chokes, the legs give at 0.65 s and he sits down in a heap; the bit ticks to a stop.
+    # The engine chokes, the legs give at 0.65 s and the mech sits down in a heap; the bit ticks to a stop.
     d = 0.75
     choke = motor(r, d, line(d, (0, 34), (0.2, 22), (0.3, 30), (d, 7)), 3, 0.9, [(0, 1), (0.6, 0.7), (d, 0)]) * slow(r, d, 14, 0.2, 1.0)
     ticks = mix(*[at(strike(r, "iron", 420, 0.12, 0.7, 0.15), 1.0 + 0.09 * i + 0.022 * i * i) * (0.5 - 0.07 * i) for i in range(6)])
