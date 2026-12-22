@@ -311,10 +311,11 @@ func _pose(delta: float) -> void:
 	_lantern.rotation.x += 0.3 * maxf(0.0, sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * tend
 	_lantern_mat.emission_energy_multiplier += 1.5 * tend
 	if time > 0.0:
-		var lag := sin(gait_phase - 0.75) * run
+		var swing := sin(gait_phase - 0.75)
+		var lag := swing * run
 		var trail := 0.22 * echo + 0.16 * sin(PI * hit) + 0.09 * lag
 		_hood_tail.rotation = Vector3(0.25 * run + trail, 0, -0.41 * torso.rotation.y + 0.07 * sin(time * 1.4 - 0.5))
-		_panel_f.rotation = Vector3(-0.09 * absf(lag) - 0.09 * cast, 0, trail * 0.44)
+		_panel_f.rotation = Vector3(-0.09 * swing * lag - 0.09 * cast, 0, trail * 0.44)
 		_panel_b.rotation = Vector3(0.19 * run + 0.14 * cast + trail * 0.4, 0, -0.15 * hips.rotation.y - 0.07 * lag)
 		_charms.rotation = Vector3(-0.24 * torso.rotation.x - 0.07 * run, 0, -0.32 * torso.rotation.y - trail)
 		_sleeve_l.rotation = Vector3(-0.19 * arm_l.rotation.x + trail, 0, -0.21 * arm_l.rotation.z)

@@ -229,7 +229,8 @@ func _pose(_delta: float) -> void:
 
 # The coat follows the thighs. The can and hood trail the heavier dome.
 func _trailing_gear(t: float, w: float, f: float, wind: float, follow: float) -> void:
-	var trail := gait_wave(-0.67)
+	var beat := sin(gait_phase - 0.67)
+	var trail := beat * stride_scale
 	var swing := gait_wave(0.82)
 	var late := ease01((t - 0.085) / 0.22) * w
 	var toss := sin((t - 0.14) * TAU) * late
@@ -237,7 +238,7 @@ func _trailing_gear(t: float, w: float, f: float, wind: float, follow: float) ->
 	var hem := 0.075 * move_blend + 0.035 * late
 	_coat_l.rotation = Vector3(hem + 0.09 * trail, 0, 0.04 * swing + 0.035 * late)
 	_coat_r.rotation = Vector3(hem - 0.09 * trail, 0, 0.04 * swing - 0.035 * late)
-	_apron.rotation = Vector3(-0.08 * absf(trail) - 0.08 * late, 0, 0.07 * swing)
+	_apron.rotation = Vector3(-0.08 * beat * trail - 0.08 * late, 0, 0.07 * swing)
 	_hood.rotation = Vector3(0.1 * breath + 0.16 * trail - 0.29 * toss, 0, 0.2 * f - 0.22 * follow + 0.16 * swing)
 	_can.rotation = Vector3(0.08 * breath + 0.33 * trail - 0.48 * toss, 0, -0.29 * swing + 0.41 * follow - 0.19 * wind)
 
