@@ -343,6 +343,7 @@ func _ready() -> void:
 
 	Game.match_ended.connect(_on_match_ended)
 	_confine_mouse(get_window().has_focus())
+	add_child(MouseFence.new())
 	# Name the map in the feed as the match starts.
 	(func() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
@@ -356,6 +357,7 @@ func _ready() -> void:
 ## window or monitor. It is freed while the game is in the background (Alt+Tab
 ## or a click elsewhere frees it, coming back confines it again) and when the
 ## match ends and the HUD goes (menus, Voyager select).
+## MouseFence keeps renewing it in fullscreen, where Windows can drop it.
 func _confine_mouse(on: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
