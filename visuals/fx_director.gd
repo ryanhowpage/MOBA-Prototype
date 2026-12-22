@@ -789,9 +789,17 @@ static func _monster_died(ev: Dictionary) -> void:
 	var id := str(ev.get("mid", "minor_a"))
 	var r := float(ev.get("r", 0.6))
 	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-	NpcFx.death(world, pos, id, DarkRelay.NEBULA, r)
-	var model := NpcModels.jungle(id, bool(ev.get("ld", false)) and id != "major")
-	model.scale = Vector3.ONE * r
+	var gold := id == "salvage_last"
+	if gold or id == "salvage":
+		NpcFx.death(world, pos, id, NpcModels.LOOT if gold else DarkRelay.NEBULA.lightened(0.25), r)
+	else:
+		NpcFx.death(world, pos, id, DarkRelay.NEBULA, r)
+	var model: Node3D
+	if gold or id == "salvage":
+		model = NpcModels.salvage_drone(gold)
+	else:
+		model = NpcModels.jungle(id, bool(ev.get("ld", false)) and id != "major")
+		model.scale = Vector3.ONE * r
 	world.add_child(model)
 	model.global_position = pos
 	model.rotation.y = float(ev.get("ry", 0.0))
