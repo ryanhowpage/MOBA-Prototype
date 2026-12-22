@@ -195,7 +195,9 @@ func _process(delta: float) -> void:
 		pulse = 0.5 + 0.5 * sin(_t * 18.0)
 		if not _full_flashed and on:
 			_full_flashed = true
-			AbilityFx.shock_ring(get_parent() if get_parent() is Node3D else self, Vector3.ZERO, _rec.accent, r, 0.35, 0.08)
+			var root := AbilityFx.spawn_root(global_position, 0.45)
+			if root != null:
+				AbilityFx.shock_ring(root, Vector3.ZERO, _rec.accent, r, 0.35, 0.08)
 	_decal.set_shader_parameter("fade", _fade * (0.25 + 0.45 * f))
 	_edge.set_shader_parameter("alpha", _fade * (0.6 + 0.4 * pulse))
 	_grow.set_shader_parameter("alpha", _fade * (0.9 + 0.1 * pulse))
