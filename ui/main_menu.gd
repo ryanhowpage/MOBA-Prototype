@@ -97,6 +97,7 @@ var _main_box: VBoxContainer
 var _play_box := VBoxContainer.new()
 var _collection_box := VBoxContainer.new()
 var _play_button: Button
+var _tutorial_button: Button
 var _collection_button: Button
 var _join_box: VBoxContainer
 var _direct := VBoxContainer.new()
@@ -297,7 +298,8 @@ func _build() -> void:
 	_play_box.add_child(practice)
 	var tutorial := _button("Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial", open_tutorial)
 	tutorial.name = "TutorialButton"
-	SettingsSync.applied.connect(func() -> void: tutorial.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial")
+	_tutorial_button = tutorial
+	SettingsSync.applied.connect(_mark_tutorial)
 	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
@@ -892,10 +894,10 @@ func _uncover() -> void:
 	_art.visible = true
 
 
-## True while no open screen holds its own copy of the saved builds, draft
-## plans or lists, so core/settings_sync.gd may replace the files.
-func can_reload_settings() -> bool:
-	return get_children().all(func(c: Node) -> bool: return not (c is ItemsScreen or c is DraftTool))
+## The account's settings arrived (core/settings_sync.gd): the tutorial may
+## have been finished on another computer.
+func _mark_tutorial() -> void:
+	_tutorial_button.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
 
 
 func open_champions() -> void:

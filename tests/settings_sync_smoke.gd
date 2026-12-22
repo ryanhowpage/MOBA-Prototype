@@ -114,7 +114,7 @@ func _key(code: Key) -> InputEventKey:
 
 
 func _build(build_name: String) -> Dictionary:
-	return {"name": build_name, "tag": "Your build", "start": [["pulse_blade", ""]], "core": [], "flex": [], "consumables": []}
+	return {"name": build_name, "tag": "Your build", "start": [["pulse_blade", ""]], "core": [], "flex": [], "consumables": [], "custom": true}
 
 
 func _volume(v: float) -> void:
@@ -195,7 +195,7 @@ func _run() -> void:
 	_check(PlayerProfile.reactor_pages()[0].page.points is int, "whole numbers stay whole numbers")
 	store = DraftToolStore.new()
 	_check(not store.get_list("Mine").is_empty() and store.get_plan("Opener").get("notes") == "note", "tier lists and draft plans follow the player")
-	_check(FileAccess.file_exists(Sync.BACKUP_DIR.path_join("item_builds.cfg")), "the old files are kept aside")
+	_check(_backed_up().has("Slow Kite"), "the old files are kept aside")
 	_check(_cloud.a_one.rev == 2, "computer B's own builds go up")
 
 	# Offline changes on both computers; each changed something else.
@@ -259,6 +259,10 @@ func _run() -> void:
 		and PlayerProfile.reactor_pages().is_empty(), "another account gets its own settings and builds")
 	_check(not _cloud.a_two.data.has("builds/kite") and _cloud.a_one.data.has("builds/kite"), "accounts never mix builds")
 	a.free()
+	await _interrupted()
+	await _both_changed()
+	await _switching()
+	_joining()
 	_sign_in("")
 	_swap("a", "real")
 	for d in ["a", "b", "none", "real"]:
@@ -285,3 +289,145 @@ func _values() -> void:
 			print("  %s came back as %s" % [v, got])
 	DirAccess.remove_absolute(path)
 	_check(ok, "values come back unchanged")
+
+
+## A fresh computer for account `id`.
+func _fresh(id: String) -> void:
+	_swap("a", "none")
+	_sign_in(id)
+
+
+## Every build name in the backup folders.
+func _backed_up() -> Array:
+	var out := []
+	for d in DirAccess.get_directories_at(Sync.BACKUP_DIR):
+		var cfg := ConfigFile.new()
+		if cfg.load(Sync.BACKUP_DIR.path_join(d).path_join("item_builds.cfg")) == OK and cfg.has_section("builds"):
+			for id in cfg.get_section_keys("builds"):
+				out.append_array(cfg.get_value("builds", id).map(func(p): return p.name))
+	return out
+
+
+func _cloud_names(id: String, voyager: String) -> Array:
+	var data: Dictionary = _cloud[id].data if _cloud.has(id) else {}
+	return Sync.unpack(data["builds/" + voyager]).map(func(p): return p.name) if data.has("builds/" + voyager) else []
+
+
+## A screen or match opens while the account's copy is on its way.
+func _interrupted() -> void:
+	_fresh("a_three")
+	SavedBuilds.save_build("kite", _build("Here"))
+	_volume(0.9)
+	_cloud["a_three"] = {"rev": 5, "data": {"audio/volume/SFX": Sync.pack(0.3), "builds/kite": Sync.pack([_build("There"), _build("There Too")])}}
+	var s := _node()
+	s.tick()
+	s.menu = false
+	await get_tree().create_timer(3.2).timeout
+	await s.step()
+	_check(_cloud.a_three.rev == 5 and _names("kite") == ["Here"], "a first load cut short changes nothing on either side")
+	s.menu = true
+	await s.step()
+	_check(_names("kite") == ["There", "There Too", "Here"] and _cloud_names("a_three", "kite") == _names("kite")
+		and is_equal_approx(Audio.get_volume("SFX"), 0.3), "the next load on the menu merges as usual")
+	# The same on a later load, with a change saved in between.
+	_cloud.a_three.rev += 1
+	_cloud.a_three.data["builds/kite"] = Sync.pack([_build("There"), _build("There Too"), _build("Here"), _build("New There")])
+	s._next_load = 0.0
+	s.tick()
+	s.menu = false
+	await get_tree().create_timer(0.2).timeout
+	_volume(0.6)
+	await s.settle()
+	s.menu = true
+	await s.step()
+	_check(_cloud_names("a_three", "kite").has("New There") and _names("kite").has("New There")
+		and Sync.unpack(_cloud.a_three.data["audio/volume/SFX"]) == 0.6, "a later load cut short loses nothing")
+	# A change in the same second as a sync still goes up.
+	_volume(0.7)
+	s._next_load = 0.0
+	await s.step()
+	_volume(0.75)
+	await get_tree().create_timer(3.2).timeout
+	await s.step()
+	_check(Sync.unpack(_cloud.a_three.data["audio/volume/SFX"]) == 0.75, "a change right after a sync is saved")
+	s.free()
+
+
+## Two computers changed the same Voyager's builds, pages, lists and plans.
+func _both_changed() -> void:
+	_fresh("a_four")
+	for n in ["Old", "Gone Here", "Gone There"]:
+		SavedBuilds.save_build("kite", _build(n))
+	PlayerProfile.save_reactor_pages([{"name": "P1", "page": {"points": 1}}])
+	PlayerProfile.set_reactor_page_for("kite", 0)
+	var s := _node()
+	await s.step()
+	var data: Dictionary = _cloud.a_four.data
+	_cloud.a_four.rev += 1
+	data["builds/kite"] = Sync.pack([_build("Old"), _build("Gone Here"), _build("New There")])
+	data["reactor"] = Sync.pack({"pages": [{"name": "P0", "page": {"points": 9}}, {"name": "P1", "page": {"points": 1}}], "slots": {"kite": 1, "ion": 0}})
+	SavedBuilds.delete_build("kite", 1)
+	SavedBuilds.save_build("kite", _build("New Here"))
+	PlayerProfile.save_reactor_pages([{"name": "P1", "page": {"points": 1}}, {"name": "P2", "page": {"points": 2}}])
+	PlayerProfile.set_reactor_page_for("rime", 1)
+	s._next_load = 0.0
+	await s.step()
+	_check(_names("kite") == ["Old", "New There", "New Here"] and _cloud_names("a_four", "kite") == _names("kite"),
+		"builds added and deleted on both computers are joined")
+	var page := func(id: String) -> String: return PlayerProfile.reactor_pages()[PlayerProfile.reactor_page_for(id)].name
+	_check(PlayerProfile.reactor_pages().size() == 3 and page.call("kite") == "P1" and page.call("ion") == "P0" and page.call("rime") == "P2",
+		"Reactor pages are joined and every Voyager keeps its page")
+	var puts := _puts
+	s._next_load = 0.0
+	await s.step()
+	_check(_puts == puts, "a joined copy settles")
+	s.free()
+
+
+## A friend signs in on this computer, then the first player comes back.
+func _switching() -> void:
+	_fresh("a_five")
+	SavedBuilds.save_build("kite", _build("Synced"))
+	var s := _node()
+	await s.step()
+	_down = true
+	SavedBuilds.save_build("kite", _build("Never Sent"))
+	await s.settle()
+	_down = false
+	s.free()
+	_sign_in("a_friend")
+	s = _node()
+	await s.step()
+	_check(_cloud_names("a_friend", "kite").is_empty() and _names("kite").is_empty(), "a friend's new account starts without the player's builds")
+	s.free()
+	_sign_in("a_five")
+	s = _node()
+	await s.step()
+	s.free()
+	_check(_names("kite") == ["Synced"] and _backed_up().has("Never Sent"), "a build that never went up is still in a backup")
+
+
+func _joining() -> void:
+	var list := func(n: String, rows: int) -> Dictionary: return {"name": n, "rows": rows}
+	var got: Array = Sync._join_lists([list.call("L", 1)], [list.call("L", 2)], [list.call("L", 3)], true)
+	_check(got == [list.call("L", 3), list.call("L 2", 2)], "a tier list edited on both computers is kept twice, under two names")
+	got = Sync._join_lists([list.call("L", 1)], [list.call("L", 2)], [list.call("L", 1), list.call("M", 1)], true)
+	_check(got == [list.call("M", 1), list.call("L", 2)], "an edit here replaces the old version")
+	var sync := Sync.new()
+	var pages := range(10).map(func(i): return {"name": "T%d" % i, "page": {}})
+	var full := {"reactor": Sync.pack({"pages": pages, "slots": {}})}
+	var here := {"reactor": Sync.pack({"pages": [{"name": "H", "page": {}}], "slots": {"kite": 0}})}
+	var out := Sync.merge({}, here, full)
+	_check(Sync.unpack(out.reactor).pages.size() == 10 and sync._loses_page(here, out), "a page that doesn't fit is noticed, so it is backed up")
+	sync.free()
+	var menu: Node = load(Sync.MENU_SCENE).instantiate()
+	add_child(menu)
+	SettingsSync.applied.emit()
+	menu.free()
+	SettingsSync.applied.emit()
+	_check(SettingsSync.applied.get_connections().is_empty(), "a closed menu stops listening")
+	for path in ["res://ui/items_screen.gd", "res://ui/draft_tool.gd", "res://ui/reactor_panel.gd", "res://ui/keybind_menu.gd"]:
+		var screen: Node = load(path).new()
+		add_child(screen)
+		_check(screen.is_in_group(Sync.EDITORS), "%s holds off a reload while open" % path.get_file())
+		screen.free()

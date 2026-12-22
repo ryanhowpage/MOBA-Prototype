@@ -14,10 +14,11 @@ extends Node
 ## changes wait in the files and go up the next time.
 ##
 ## Merging is per entry (see collect()). An entry changed here since the last
-## sync wins over the account's; every other entry follows the account. The
+## sync wins over the account's; every other entry follows the account. Builds,
+## Reactor pages, tier lists and plans changed on both sides are joined. The
 ## first time an account is used on a computer, the account's entries win and
 ## the computer's own builds, pages and draft plans are added to them; the old
-## files are copied to BACKUP_DIR first.
+## files are copied to a new folder in BACKUP_DIR first.
 ##
 ## What stays on each computer: window mode, resolution, graphics quality, UI
 ## scale, brightness, the shop's size, saved server addresses and the slow-frame
@@ -30,6 +31,11 @@ signal status_changed
 
 const STATE_PATH := "user://account_sync.cfg"
 const BACKUP_DIR := "user://settings_backup"
+const BACKUPS_KEPT := 10
+## Screens that hold their own copy of saved builds, pages, plans or keys join
+## this group: the files are never replaced under them.
+const EDITORS := "settings_editor"
+const MENU_SCENE := "res://menu.tscn"
 const DRAFT_PATH := "user://draft_tool.json"
 const BUILDS_PATH := "user://item_builds.cfg"
 const KEYBINDS_PATH := "user://keybinds.cfg"
@@ -157,27 +163,23 @@ func tick() -> void:
 ## its own copy of them.
 func _can_apply() -> bool:
 	var scene := get_tree().current_scene
-	return scene != null and scene.has_method("can_reload_settings") and scene.can_reload_settings() \
-			and not Audio.settings_open()
+	return scene != null and scene.scene_file_path == MENU_SCENE and not Audio.settings_open() \
+			and get_tree().get_node_count_in_group(EDITORS) == 0
 
 
 func _load_from_account() -> void:
 	var reply := await _request(HTTPClient.METHOD_GET)
-	if not _read_copy(reply, 200):
+	if reply.code != 200 or not reply.data is Dictionary or not reply.data.has("rev"):
 		_fail(reply)
 		return
-	if _on and _can_apply():
-		await _sync()
-
-
-## Takes the account's copy from a reply. False when it holds none.
-func _read_copy(reply: Dictionary, code: int) -> bool:
-	if reply.code != code or not reply.data is Dictionary or not reply.data.has("rev"):
-		return false
+	# A screen or match opened meanwhile: drop this copy and load again later.
+	# _doc, _rev and _base must always describe a copy the files were merged with.
+	if not _on or not _can_apply():
+		return
 	var data = reply.data.get("data")
 	_doc = data if data is Dictionary else {}
 	_rev = int(reply.data.rev)
-	return true
+	await _sync()
 
 
 func _fail(reply: Dictionary) -> void:
@@ -195,15 +197,20 @@ func _sync() -> void:
 	var merged: Dictionary
 	if _account == me:
 		merged = merge(_base, local, _doc, _builds_read())
-	elif _doc.is_empty():
-		merged = local
+		if _loses_page(local, merged):
+			_back_up()
 	else:
 		_back_up()
 		merged = link(local, _doc, _account == "")
 	if apply(merged, local):
 		applied.emit()
 	_account = me
+	# A file from this very second may still change within it: look again.
 	_seen = _stamps()
+	var clock := int(Time.get_unix_time_from_system())
+	for path in _seen:
+		if absi(clock - _seen[path]) < 2:
+			_seen[path] = -1
 	_retry = 0.0
 	_next_load = _now() + RELOAD_SECONDS
 	_remember()
@@ -272,8 +279,22 @@ func _request(method: HTTPClient.Method, body := "") -> Dictionary:
 # ------------------------------------------------------------- merging
 
 ## An entry as stored: plain JSON that keeps ints, floats and the rest apart.
+## Dictionary keys are sorted, since the settings files don't keep their order.
 static func pack(value: Variant) -> Variant:
-	return JSON.from_native(value)
+	return JSON.from_native(_sorted(value))
+
+
+static func _sorted(value: Variant) -> Variant:
+	if value is Array:
+		return value.map(_sorted)
+	if not value is Dictionary:
+		return value
+	var keys: Array = value.keys()
+	keys.sort_custom(func(a, b): return str(a) < str(b))
+	var out := {}
+	for k in keys:
+		out[k] = _sorted(value[k])
+	return out
 
 
 static func unpack(value: Variant) -> Variant:
@@ -298,71 +319,121 @@ static func known(key: String) -> bool:
 	return parts[2].is_valid_ascii_identifier() if keys.is_empty() else parts[2] in keys
 
 
+## Entries that hold a list the player adds to. When both sides changed one,
+## the lists are joined, never replaced.
+static func _is_list(key: String) -> bool:
+	return key == "reactor" or key.begins_with("builds/") or key in ["draft/lists", "draft/plans"]
+
+
 ## The account's copy with this computer's changes since `base` on top. Only a
-## build can be removed; any other entry missing here just isn't set yet.
-## No build counts as removed when `builds_read` is false (no readable file).
+## Voyager's builds can be removed; any other entry missing here just isn't set
+## yet. No builds count as removed when `builds_read` is false (no readable file).
 static func merge(base: Dictionary, local: Dictionary, cloud: Dictionary, builds_read := true) -> Dictionary:
 	var out := cloud.duplicate()
-	for k in local:
-		if not base.has(k) or not same(local[k], base[k]):
-			out[k] = local[k]
-	for k in base:
-		if builds_read and k.begins_with("builds/") and not local.has(k):
+	var keys := local.keys()
+	if builds_read:
+		keys.append_array(base.keys().filter(func(k): return k.begins_with("builds/") and not local.has(k)))
+	for k in keys:
+		var was = base.get(k)
+		var here = local.get(k)
+		if same(here, was):
+			continue
+		if _is_list(k) and not same(cloud.get(k), was):
+			here = _join(k, was, here, cloud.get(k))
+		if here == null:
 			out.erase(k)
+		else:
+			out[k] = here
 	return out
 
 
 ## The first sync of an account on this computer. The account's entries win.
 ## When the files belong to no other account (`mine`), their builds, Reactor
-## pages and draft plans are added to the account's.
+## pages, tier lists and draft plans are added to the account's; another
+## account's are left out.
 static func link(local: Dictionary, cloud: Dictionary, mine: bool) -> Dictionary:
 	var out := cloud.duplicate()
 	for k in local:
-		var own: bool = k == "reactor" or k.begins_with("builds/") or k.begins_with("draft/")
-		if not mine:
-			if k == "reactor" and not cloud.has(k):
-				out[k] = pack({"pages": [], "slots": {}})
-			elif not own and not cloud.has(k):
+		if not _is_list(k):
+			if not cloud.has(k):
 				out[k] = local[k]
-			continue
-		if not cloud.has(k):
-			out[k] = local[k]
-		elif own:
-			out[k] = pack(_join(k, unpack(cloud[k]), unpack(local[k])))
-	if not mine:
-		for k in ["draft/lists", "draft/plans"]:
-			if local.has(k) and not cloud.has(k):
-				out[k] = pack([])
+		elif mine:
+			out[k] = _join(k, null, local[k], cloud.get(k)) if cloud.has(k) else local[k]
+		elif not cloud.has(k) and not k.begins_with("builds/"):
+			out[k] = pack({"pages": [], "slots": {}} if k == "reactor" else [])
 	return out
 
 
-static func _join(key: String, theirs: Variant, ours: Variant) -> Variant:
+## Joins one list entry changed on both sides since `was` (all three packed,
+## or null). Returns it packed, or null when no builds are left.
+static func _join(key: String, was: Variant, here: Variant, there: Variant) -> Variant:
+	var old = unpack(was) if was != null else null
+	var ours = unpack(here) if here != null else null
+	var theirs = unpack(there) if there != null else null
 	if key == "reactor":
-		if not (theirs is Dictionary and ours is Dictionary):
-			return theirs
-		var pages: Array = theirs.get("pages", []).duplicate()
-		var slots: Dictionary = theirs.get("slots", {}).duplicate()
-		var moved := {}
-		var mine: Array = ours.get("pages", [])
-		for i in mine.size():
-			var at := pages.find(mine[i])
-			if at < 0 and pages.size() < PlayerProfile.REACTOR_SLOTS:
-				at = pages.size()
-				pages.append(mine[i])
-			moved[i] = at
-		for id in ours.get("slots", {}):
-			if not slots.has(id):
-				slots[id] = moved.get(ours.slots[id], -1)
-		return {"pages": pages, "slots": slots}
-	if not (theirs is Array and ours is Array):
-		return theirs
-	var out: Array = theirs.duplicate()
-	# Tier lists and plans are found by name; two builds may share one.
-	var by_name := key.begins_with("draft/")
-	for entry in ours:
-		if entry is Dictionary and not theirs.any(func(e): return e.get("name") == entry.get("name") if by_name and e is Dictionary else e == entry):
-			out.append(entry)
+		return pack(_join_pages(_reactor(old), _reactor(ours), _reactor(theirs)))
+	var list := _join_lists(_list(old), _list(ours), _list(theirs), key.begins_with("draft/"))
+	return null if list.is_empty() and key.begins_with("builds/") else pack(list)
+
+
+static func _list(value: Variant) -> Array:
+	return value if value is Array else []
+
+
+static func _reactor(value: Variant) -> Dictionary:
+	var v: Dictionary = value if value is Dictionary else {}
+	var slots = v.get("slots")
+	return {"pages": _list(v.get("pages")), "slots": slots if slots is Dictionary else {}}
+
+
+## `theirs` without what this side removed, plus what this side added. An
+## entry edited on both sides is kept in both versions. Tier lists and plans
+## are found by name (`unique_names`), so a second one gets a number.
+static func _join_lists(old: Array, ours: Array, theirs: Array, unique_names: bool) -> Array:
+	var out := theirs.filter(func(e): return ours.has(e) or not old.has(e))
+	for e in ours:
+		if old.has(e) or out.has(e):
+			continue
+		if unique_names and e is Dictionary:
+			var names := out.map(func(o): return o.get("name") if o is Dictionary else null)
+			var first = e.get("name")
+			var n := 2
+			while names.has(e.get("name")):
+				e = e.duplicate()
+				e["name"] = "%s %d" % [first, n]
+				n += 1
+		out.append(e)
 	return out
+
+
+## Joins Reactor pages, and keeps each Voyager on the page it had: this
+## side's choice when it changed here, else the account's.
+static func _join_pages(old: Dictionary, ours: Dictionary, theirs: Dictionary) -> Dictionary:
+	var pages := _join_lists(old.pages, ours.pages, theirs.pages, false).slice(0, PlayerProfile.REACTOR_SLOTS)
+	var slots := {}
+	for id in theirs.slots.keys() + ours.slots.keys():
+		var mine = _page_of(ours, id)
+		var from: Dictionary = theirs if mine == _page_of(old, id) and theirs.slots.has(id) else ours
+		var page = _page_of(from, id)
+		var at := pages.find(page)
+		if at < 0 and page is Dictionary:
+			# Edited on the other side: follow the page with the same name.
+			at = pages.find_custom(func(p): return p is Dictionary and p.get("name") == page.get("name"))
+		slots[id] = at
+	return {"pages": pages, "slots": slots}
+
+
+## True when joining left no room for a Reactor page made on this computer.
+func _loses_page(local: Dictionary, merged: Dictionary) -> bool:
+	var pages := func(entries: Dictionary) -> Array:
+		return _reactor(unpack(entries.reactor) if entries.has("reactor") else null).pages
+	var kept: Array = pages.call(merged) + pages.call(_base)
+	return pages.call(local).any(func(p): return not kept.has(p))
+
+
+static func _page_of(reactor: Dictionary, id: String) -> Variant:
+	var slot = reactor.slots.get(id, -1)
+	return reactor.pages[slot] if slot is int and slot >= 0 and slot < reactor.pages.size() else null
 
 
 # --------------------------------------------------------------- files
@@ -496,10 +567,19 @@ static func apply(merged: Dictionary, local: Dictionary) -> bool:
 	return true
 
 
-## Copies this computer's files aside before an account's copy first replaces
-## them.
+## Copies this computer's files to a new folder before an account's copy first
+## replaces them, and drops the oldest folders past BACKUPS_KEPT.
 static func _back_up() -> void:
-	DirAccess.make_dir_recursive_absolute(BACKUP_DIR)
-	for path in _paths():
-		if FileAccess.file_exists(path):
-			DirAccess.copy_absolute(path, BACKUP_DIR.path_join(path.get_file()))
+	var files := _paths().filter(func(path): return FileAccess.file_exists(path))
+	if files.is_empty():
+		return
+	var dir := BACKUP_DIR.path_join("%d" % int(Time.get_unix_time_from_system() * 1000.0))
+	DirAccess.make_dir_recursive_absolute(dir)
+	for path in files:
+		DirAccess.copy_absolute(path, dir.path_join(path.get_file()))
+	var kept := Array(DirAccess.get_directories_at(BACKUP_DIR))
+	kept.sort()
+	for old in kept.slice(0, maxi(kept.size() - BACKUPS_KEPT, 0)):
+		for f in DirAccess.get_files_at(BACKUP_DIR.path_join(old)):
+			DirAccess.remove_absolute(BACKUP_DIR.path_join(old).path_join(f))
+		DirAccess.remove_absolute(BACKUP_DIR.path_join(old))

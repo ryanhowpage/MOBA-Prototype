@@ -67,6 +67,8 @@ var _send_note: Button
 var _camera_boxes := {}
 ## Settings > Camera "Portrait Position" dropdown (Display.PORTRAIT_PLACES).
 var _portrait_place: OptionButton
+var _account_box: CheckBox
+var _account_line: Label
 ## Space kept free above and below the panel, in pixels.
 const SCREEN_MARGIN := 16.0
 const PANEL_SIZE := Vector2(720, 680)
@@ -415,13 +417,17 @@ func _add_account_rows(page: VBoxContainer) -> void:
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_labeled_row(page, "").add_child(line)
-	var show_state := func() -> void:
-		on.set_pressed_no_signal(SettingsSync.is_on())
-		on.disabled = SettingsSync.status == SettingsSync.Status.SIGNED_OUT
-		line.text = SettingsSync.status_text()
-	SettingsSync.status_changed.connect(show_state)
-	_refreshers.append(show_state)
-	show_state.call()
+	_account_box = on
+	_account_line = line
+	SettingsSync.status_changed.connect(_refresh_account)
+	_refreshers.append(_refresh_account)
+	_refresh_account()
+
+
+func _refresh_account() -> void:
+	_account_box.set_pressed_no_signal(SettingsSync.is_on())
+	_account_box.disabled = SettingsSync.status == SettingsSync.Status.SIGNED_OUT
+	_account_line.text = SettingsSync.status_text()
 
 
 ## One setting: its name in the label column, then its control.
