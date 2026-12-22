@@ -1,4 +1,4 @@
-# Ryan's Relay Launcher
+# The Relay Launcher
 
 `RelayLauncher.exe` is a small (about 7 MB) Windows app that installs, updates
 and starts the game. The list on the left picks **Main** or **DEV Build** (the `beta` channel in files and commands) and shows what each one needs; both are installed
@@ -31,7 +31,7 @@ the list with DEV once a tester has access, installs to
 so it is offline only.
 
 **DEV is private.** The list shows only Main until someone signs in with
-Discord and has the **DEV Tester** role on the Ryan's Relay server; the account
+Discord and has the **DEV Tester** role on The Relay's Discord server; the account
 service (`tools/accounts`) then hands the launcher the channel code. The code can
 also be typed under **Enter Tester Code**. The DEV game server checks the role too, so
 a code alone installs DEV but can't join it. DEV is published to `channels/beta-<code>/`, the bucket can't be listed, and every

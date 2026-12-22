@@ -315,7 +315,7 @@ func _push(job: Array) -> void:
 
 func _header() -> String:
 	var refresh := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
-	return "# Ryan's Relay frame log. %s, %s client, started %s\n# %s, %s, %d CPU threads, GPU: %s, screen %.0f Hz\n# One SLOW line per frame over %.0f ms; one SUMMARY line a minute. Phase \"(was X)\" = the phase changed during that frame.\n# pipeline_compiles = shader pipelines compiled during the frame; recent = casts and effects in the last second." % [
+	return "# The Relay frame log. %s, %s client, started %s\n# %s, %s, %d CPU threads, GPU: %s, screen %.0f Hz\n# One SLOW line per frame over %.0f ms; one SUMMARY line a minute. Phase \"(was X)\" = the phase changed during that frame.\n# pipeline_compiles = shader pipelines compiled during the frame; recent = casts and effects in the last second." % [
 		BuildInfo.label(), BuildChannel.id().to_upper(), Time.get_datetime_string_from_system(false, true),
 		OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(), refresh, SLOW_MS]
 
