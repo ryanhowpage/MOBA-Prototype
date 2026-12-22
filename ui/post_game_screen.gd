@@ -83,6 +83,11 @@ var _xp_phase := ""
 var _xp := {}
 var _xp_time := 0.0
 
+## Ranked matches: what happened to the player's rank. "" otherwise.
+var ranked_text := ""
+var ranked_color := DarkRelay.TEXT_2
+var _ranked := false
+
 var _best := {}
 var _row_rects := []  ## [Rect2, row] for hover tooltips
 var _s := 1.0  ## Design units to pixels (fit_screen).
@@ -176,6 +181,23 @@ func follow_account() -> void:
 	_xp = last
 	_xp_phase = "none" if last.is_empty() else "done"
 	_xp_time = 0.0
+
+
+## Shows what a ranked match did to our rank, once the account service has it.
+func follow_ranked(match_id: String) -> void:
+	_ranked = true
+	ranked_text = "Ranked: adding up your points…"
+	var last := await RankedClient.instance(get_tree()).after_match(match_id)
+	if is_inside_tree():
+		show_ranked(last)
+
+
+func show_ranked(last: Dictionary) -> void:
+	_ranked = true
+	ranked_text = "Ranked: your points will show in the main menu."
+	if not last.is_empty():
+		ranked_text = RankedClient.result_text(last)
+		ranked_color = COL_WIN if last.get("outcome") == "win" else COL_LOSS
 
 
 ## A delayed viewer leaving can shorten the wait after the screen opens.
@@ -319,9 +341,11 @@ func _draw() -> void:
 		_draw_xp(font, h - FOOT_H - XP_H)
 	var hint := _scoreboard_hint().strip_edges()
 	if online:
-		hint += "      " + ("Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
+		hint += "      " + ("Back to the main menu soon" if _ranked else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(WIDTH - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), hint, 14, COL_DIM)
+	if ranked_text != "":
+		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

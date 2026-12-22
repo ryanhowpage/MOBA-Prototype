@@ -40,21 +40,24 @@ type bucket struct {
 	tokens float64
 }
 type service struct {
-	cfg           config
-	db            *sql.DB
-	client        *http.Client
-	now           func() time.Time
-	mu            sync.RWMutex
-	keys          keys
-	secret        string
-	signupWebhook string
-	betaCode      string
-	tokenCipher   cipher.AEAD
-	roleRefresh   [64]sync.Mutex
-	cup           *cup
-	prog          *progression
-	limits        map[string]bucket
-	sweep         time.Time
+	cfg            config
+	db             *sql.DB
+	client         *http.Client
+	now            func() time.Time
+	mu             sync.RWMutex
+	keys           keys
+	secret         string
+	signupWebhook  string
+	betaCode       string
+	rankedLobbyKey string
+	tokenCipher    cipher.AEAD
+	roleRefresh    [64]sync.Mutex
+	cup            *cup
+	prog           *progression
+	rules          *rankedRules
+	ranked         *rankedQueue
+	limits         map[string]bucket
+	sweep          time.Time
 }
 
 func list(s string) map[string]bool {
@@ -106,13 +109,17 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = s.openRanked(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	s.reloadSecrets()
 	return s, nil
 }
 func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.secret, s.signupWebhook, s.betaCode = "", "", ""
+	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey = "", "", "", ""
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -125,10 +132,12 @@ func (s *service) reloadSecrets() {
 		Secret  string `json:"discord_client_secret"`
 		Webhook string `json:"signup_webhook"`
 		Code    string `json:"relay_beta_code"`
+		Lobby   string `json:"ranked_lobby_key"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
 		s.betaCode = strings.TrimSpace(v.Code)
+		s.rankedLobbyKey = strings.TrimSpace(v.Lobby)
 		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
 			s.signupWebhook = v.Webhook
 		}
@@ -190,6 +199,14 @@ func remote(r *http.Request) string {
 	return host
 }
 func (s *service) allow(ip string, auth bool) bool {
+	if auth {
+		return s.allowAt("auth:"+ip, 10)
+	}
+	return s.allowAt(ip, 30)
+}
+
+// allowAt spends one of the calls a caller may make per minute.
+func (s *service) allowAt(ip string, cap float64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -200,11 +217,6 @@ func (s *service) allow(ip string, auth bool) bool {
 			}
 		}
 		s.sweep = now
-	}
-	cap := 30.
-	if auth {
-		ip = "auth:" + ip
-		cap = 10
 	}
 	b, ok := s.limits[ip]
 	if !ok {
@@ -247,6 +259,7 @@ func (s *service) routes() http.Handler {
 		mux.HandleFunc(route, handle(fn))
 	}
 	s.progressionRoutes(mux)
+	s.rankedRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -254,7 +267,14 @@ func (s *service) routes() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		auth := strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/v1/auth/")
-		if !s.allow(remote(r), auth) {
+		allowed := false
+		if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
+			// Clients in the queue ask every few seconds, often two in one home.
+			allowed = s.allowAt("ranked:"+remote(r), 150)
+		} else {
+			allowed = s.allow(remote(r), auth)
+		}
+		if !allowed {
 			respond(w, 429, map[string]string{"error": "rate_limit", "message": "Please wait before trying again."})
 			return
 		}

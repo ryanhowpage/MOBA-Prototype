@@ -123,6 +123,7 @@ var _comp_info: RichTextLabel
 var _reserve_line: RichTextLabel
 ## Local copies of each team's reserve, counted down between draft messages.
 var _reserve_left: Array = []
+var _has_reserve := false
 ## Lobby settings row: map and team size (the leader can change them).
 var _settings_row: HBoxContainer
 var _map_pick: OptionButton
@@ -181,6 +182,7 @@ func _boot() -> void:
 	net.notice_received.connect(_on_notice)
 	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
 	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
+	net.ranked_over.connect(func(why: String) -> void: _back_to_menu(why))
 	if net.my_champ_id != 0 or net.watch_ready:
 		_open_match()
 		return
@@ -282,7 +284,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("main_menu"):
 		get_viewport().set_input_as_handled()
-		_back_to_menu("")
+		_leave()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled()
@@ -486,6 +488,8 @@ func _build() -> void:
 	_skin_drop.item_selected.connect(_wear_skin)
 	_skin_drop.hide()
 	_loadout_box.add_child(_skin_drop)
+	# Room for the list in a small window.
+	_skin_drop.visibility_changed.connect(func() -> void: spells_label.visible = not _skin_drop.visible)
 	_loadout_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loadout_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loadout_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -515,7 +519,7 @@ func _build() -> void:
 	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating), false)
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
 	buttons.add_child(_spectate_btn)
-	buttons.add_child(_button("Leave  (Esc)", func() -> void: _back_to_menu(""), false))
+	buttons.add_child(_button("Leave  (Esc)", _leave, false))
 	_first_sel.hide()
 	_first_sel.chosen.connect(func(choice: String) -> void: net.send_first_selection(choice))
 	add_child(_first_sel)
@@ -605,6 +609,11 @@ func _draw_waiting(show: bool) -> void:
 	var draft_kind := "Tournament draft" if l.get("comp", {}).get("draft") == "tournament" else "Standard draft"
 	_waiting_mode.text = "%s  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id), draft_kind]
 	var hints: PackedStringArray = []
+	if _is_ranked():
+		_waiting_count.text = "%d of %d here" % [players, 2 * size]
+		_waiting_mode.text = "Ranked  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
+		_waiting_hint.text = "The draft starts when everyone is here.\nNames of other players show once the match loads."
+		return
 	if l.get("comp", {}).get("draft") == "tournament":
 		hints.append("The referee starts the draft once every seat is filled.")
 	else:
@@ -725,7 +734,7 @@ func _send_team_names() -> void:
 func _draw_comp() -> void:
 	var c: Dictionary = net.lobby.get("comp", {})
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_comp_row.visible = lobby_phase and not c.is_empty()
+	_comp_row.visible = lobby_phase and not c.is_empty() and not _is_ranked()
 	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
 	if _selection_row.visible:
 		var holder := int(net.lobby.get("selection_team", -1))
@@ -834,6 +843,11 @@ func _series_locked(path: String) -> bool:
 	return net.draft_state.get("phase") != Draft.PHASE_BAN and team >= 0 and team < locks.size() and path in locks[team]
 
 
+## New Voyagers join ranked a week after their release.
+func _ranked_held(path: String) -> bool:
+	return path in net.draft_state.get("held", [])
+
+
 ## True while our account still has to unlock this Voyager on this server.
 func _needs_key(path: String) -> bool:
 	return net != null and not net.spectating and net.voyager_locks.has(path)
@@ -913,7 +927,7 @@ func _draw_key_button(shown: bool) -> void:
 
 
 func _focus_card(path: String) -> void:
-	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path and not _series_locked(path):
+	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path and not _series_locked(path) and not _ranked_held(path):
 		_selected = path
 		_send_hover(path)
 		_refresh()
@@ -922,7 +936,7 @@ func _focus_card(path: String) -> void:
 func _on_card_input(event: InputEvent, path: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating or _series_locked(path):
+	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating or _series_locked(path) or _ranked_held(path):
 		return
 	_selected = path
 	_send_hover(path)
@@ -1100,7 +1114,7 @@ func _cycle_map() -> void:
 
 func _draw_settings() -> void:
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_settings_row.visible = lobby_phase
+	_settings_row.visible = lobby_phase and not _is_ranked()
 	if not lobby_phase:
 		return
 	var leader := _is_leader()
@@ -1149,6 +1163,8 @@ func _on_draft(state: Dictionary) -> void:
 	# The Jammer pick has its own clock (it can outlast the final phase's).
 	_jammer_left = float(state.get("jammer", {}).get("time_left", 0.0))
 	_reserve_left = state.get("reserve", []).duplicate()
+	# Ranked has no pick reserve at all: every team's starts at zero.
+	_has_reserve = not _reserve_left.is_empty() and not _is_ranked()
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
 		_close_reactor()
@@ -1166,9 +1182,30 @@ func _open_match() -> void:
 	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _back_to_menu)
 
 
+## Leaving a ranked draft has a price, so it asks first.
+func _leave() -> void:
+	if net == null or not _is_ranked():
+		_back_to_menu("")
+		return
+	if get_node_or_null("LeavePrompt") != null:
+		return
+	var prompt := LeavePrompt.new()
+	prompt.name = "LeavePrompt"
+	prompt.message = "Leave the ranked match?\nIf you aren't back in 45 seconds, the match is called off for\neveryone, you lose points and you wait before you can queue again."
+	prompt.confirmed.connect(_back_to_menu.bind(""))
+	prompt.quit_action = net.leave
+	add_child(prompt)
+
+
+func _is_ranked() -> bool:
+	return net.lobby.get("ranked", "") != ""
+
+
 func _back_to_menu(notice: String) -> void:
 	MatchLoading.cancel(self)
 	if net != null:
+		if _is_ranked():
+			RankedClient.instance(get_tree()).show_result = true
 		net.leave()
 		net.stop_local_server()
 	MainMenu.notice = notice
@@ -1249,7 +1286,7 @@ func _refresh() -> void:
 	if net.match_name != "" and net.match_name != "Match":
 		_title.text = net.match_name + "  ·  " + _title.text
 	var draft_kind := "Tournament" if l.get("comp", {}).get("draft") == "tournament" else "Standard"
-	_header.mode_label.text = ("Online draft · " + draft_kind) if drafting else "Online lobby"
+	_header.mode_label.text = ("Ranked" if _is_ranked() else "Online draft · " + draft_kind) if drafting else ("Ranked" if _is_ranked() else "Online lobby")
 	if drafting and bool(net.draft_state.get("spire", false)):
 		_header.mode_label.text = "The Spire · " + ("Team pool" if net.draft_state.get("shared", false) else "Personal pools")
 	_draw_settings()
@@ -1273,7 +1310,7 @@ func _refresh() -> void:
 	var watching := net.spectating
 	_loadout_box.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
-	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
+	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching and not _is_ranked()
 	# Watch Bots: a spectator in a lobby with no player seated starts a match
 	# of bots only (the server's rpc_lobby_start), to watch the draft and match.
 	var watch_bots: bool = watching and bool(l.get("can_watch_bots", false))
@@ -1284,7 +1321,7 @@ func _refresh() -> void:
 		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
 	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and _is_leader()
 	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
-	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
+	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not _is_ranked()
 	var sel: Dictionary = l.get("selection", {})
 	_first_sel.visible = phase == DedicatedServer.PHASE_SELECTION and not sel.is_empty()
 	if _first_sel.visible:
@@ -1607,7 +1644,7 @@ func _reserve_team() -> int:
 ## draft; the team using its reserve now is marked.
 func _draw_reserves() -> void:
 	var st := net.draft_state
-	var show: bool = _phase() == DedicatedServer.PHASE_DRAFT and st.get("tournament", false) and not st.get("spire", false) and not _reserve_left.is_empty()
+	var show: bool = _phase() == DedicatedServer.PHASE_DRAFT and st.get("tournament", false) and not st.get("spire", false) and _has_reserve
 	_reserve_line.visible = show
 	if not show:
 		return
@@ -1633,8 +1670,9 @@ func _draw_cards() -> void:
 	for path in _cards:
 		var card: PanelContainer = _cards[path]
 		var d: ChampionData = _by_path[path]
-		var locked := _series_locked(path)
-		card.tooltip_text = "Played earlier in this series" if locked else ""
+		var held := _ranked_held(path)
+		var locked := _series_locked(path) or held
+		card.tooltip_text = "New Voyagers join Ranked a week after their release" if held else ("Played earlier in this series" if locked else "")
 		var gone := taken.has(path) or locked
 		var on: bool = path == _selected
 		var highlighted: bool = on or path == _hover
@@ -1643,7 +1681,7 @@ func _draw_cards() -> void:
 		card.modulate = Color(1, 1, 1, 0.35) if gone else (Color(0.62, 0.66, 0.78) if need_key else Color.WHITE)
 		var tag := d.champion_class
 		if locked:
-			tag = "Played"
+			tag = "Too New" if held else "Played"
 		elif _banned(path):
 			tag = "Banned"
 		elif taken.has(path):
@@ -1825,7 +1863,7 @@ func _update_banner() -> void:
 				# series' last game) is rebuilt below.
 				_status.text = ""
 			if _status.text == "":
-				_status.text = "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
+				_status.text = "" if _is_ranked() else "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:

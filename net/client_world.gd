@@ -144,6 +144,7 @@ func _boot() -> void:
 	loading.bind_online(net)
 	net.welcomed.connect(_on_welcomed)
 	net.disconnected.connect(_on_disconnected)
+	net.ranked_over.connect(_on_ranked_over)
 	net.lobby_received.connect(_on_lobby)
 	if not await loading.step(5, "Preparing Environment"):
 		return
@@ -335,6 +336,8 @@ func quit_to_desktop() -> void:
 func leave_note() -> String:
 	if net.hosted_pid > 0:
 		return "Back to the main menu. This stops the server you are hosting."
+	if _is_ranked() and not Game.game_over:
+		return "Back to the main menu. You can rejoin from there. Being gone more than 5 minutes costs points."
 	return "Back to the main menu. You stop spectating." if Game.spectating \
 		else "Back to the main menu. A bot takes over your Voyager."
 
@@ -347,6 +350,8 @@ func open_leave_prompt() -> void:
 	var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
 		else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
 	_leave.message = "Leave the online match?\n" + why
+	if _is_ranked() and not Game.game_over:
+		_leave.message = "Leave the ranked match?\nYou can rejoin from the main menu. If you're gone more than 5 minutes in all,\nyou lose extra points and wait before you can queue again."
 	_leave.confirmed.connect(func() -> void:
 		if not _back_to_menu(""):
 			_leave.fail())
@@ -2325,6 +2330,15 @@ func _on_disconnected() -> void:
 	_back_to_menu("Lost Connection To The Server.")
 
 
+func _on_ranked_over(message: String) -> void:
+	_cancel_build()
+	_back_to_menu(message)
+
+
+func _is_ranked() -> bool:
+	return net != null and net.lobby.get("ranked", "") != ""
+
+
 ## Leaves the server and goes to the main menu. If the menu can't be loaded
 ## (the game's files were replaced while it ran), stays connected, so the
 ## player can keep playing, shows why with Quit to Desktop, and returns false.
@@ -2342,6 +2356,8 @@ func _back_to_menu(notice: String) -> bool:
 			add_child(_leave)
 		return false
 	if net != null:
+		if _is_ranked():
+			RankedClient.instance(get_tree()).show_result = true
 		net.leave()
 	MainMenu.notice = notice
 	MatchLoading.leave_match(get_tree(), menu)

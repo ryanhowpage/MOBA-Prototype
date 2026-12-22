@@ -43,6 +43,10 @@ class Seat extends Control:
 	var account: Array = []
 	## Room for the line with player titles, when anyone wears one.
 	var title_h := 0.0
+	## Ranked matches only: the player's rank and step (RankIcon), -1 in placements.
+	var ranked := false
+	var rank := -1
+	var step := 0
 	var percent := -1
 	var unit_scale := 1.0
 	var picture := Portrait.new()
@@ -90,8 +94,9 @@ class Seat extends Control:
 			draw_rect(Rect2(inset, 8*s, tag_w, 17*s), Color(Palette.BG, 0.86))
 			label(Vector2(inset + 4*s, 21*s), tag, 11, Palette.SOFT)
 			label(Vector2(inset, bottom + 18*s), data.display_name, 17, Palette.TEXT, w - 2*inset)
-			var mastery := "Mastery %d" % account[5] if account.size() > 5 and account[5] > 0 else ""
-			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset - (72*s if mastery != "" else 0.0))
+			# A ranked match shows the rank here instead of mastery.
+			var mastery := "Mastery %d" % account[5] if account.size() > 5 and account[5] > 0 and not ranked else ""
+			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset - (72*s if ranked or mastery != "" else 0.0))
 			if mastery != "":
 				label(Vector2(inset, bottom + 33*s), mastery, 12, Palette.GOLD, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
 		if module != null:
@@ -102,6 +107,11 @@ class Seat extends Control:
 			var box := Rect2(w - inset - 18*s, (8 + i*20)*s, 18*s, 18*s)
 			draw_rect(box, Palette.SEAT)
 			draw_texture_rect(relics[i], box.grow(-s), false)
+		if ranked:
+			# The emblem sits on the art's lower edge, its name above the Voyager's.
+			var side_px := 46*s
+			RankIcon.draw_on(self, rank, Rect2(w - inset - side_px, bottom - side_px*0.62, side_px, side_px))
+			label(Vector2(inset, bottom + 33*s), RankIcon.title(rank, step), 12, RankIcon.color(rank), w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
 		var pct_color := Palette.GOLD if percent == 100 else Palette.TEXT
 		var baseline := Vector2(0, bottom - 8*s)
 		label(baseline + Vector2(s, 2*s), "%d%%" % percent, 26, Color.BLACK, w, HORIZONTAL_ALIGNMENT_CENTER)
@@ -193,6 +203,9 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			if net == null and card.mine:
 				skin = AccountProgress.worn_skin(d)
 			card.picture.image = AbilityIcons.splash(d, skin)
+			card.ranked = human.has("rank")
+			card.rank = int(human.get("rank", -1))
+			card.step = int(human.get("step", 0))
 			if card.account.is_empty() and human.get("peer", 0) != 0:
 				card.account = human.get("card", [])
 			if entry.size() > 10:
@@ -235,7 +248,7 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 	if net:
 		count = int(net.lobby.get("team_size", count))
 	map_name = MatchSetup.map_title(map_id, count)
-	mode_name = MatchSetup.size_label(count, map_id) + (" · Replay" if net and net.replaying else " · Draft")
+	mode_name = MatchSetup.size_label(count, map_id) + (" · Replay" if net and net.replaying else " · Ranked" if net and net.lobby.get("ranked", "") != "" else " · Draft")
 	matchup = " vs ".join(names)
 	_layout()
 	refresh_progress(local_percent)

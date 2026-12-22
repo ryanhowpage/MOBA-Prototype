@@ -33,7 +33,7 @@ func configure(port: int) -> bool:
 			require_dev = true
 		elif arg.begins_with("--accounts-url="):
 			url = arg.trim_prefix("--accounts-url=")
-		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path == "res://tests/account_server.tscn":
+		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path in ["res://tests/account_server.tscn", "res://tests/ranked_server.tscn"]:
 			smoke_keys = true
 	if mode not in ["off", "optional", "required"]:
 		push_error("Unknown accounts mode")
@@ -74,7 +74,9 @@ func _request(path: String, body := "") -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var http := HTTPRequest.new()
-	http.use_threads = true
+	# Not on a thread: when a threaded request times out, Godot waits for a
+	# service that accepted the call but never answers, and the game freezes.
+	http.use_threads = false
 	http.timeout = 5.0
 	http.max_redirects = 0
 	http.body_size_limit = 2097152
@@ -88,6 +90,16 @@ func _request(path: String, body := "") -> Dictionary:
 	if result[0] != HTTPRequest.RESULT_SUCCESS:
 		return {}
 	return {"code": result[1], "body": result[3].get_string_from_utf8()}
+
+
+## For other server parts that talk to the account service (net/ranked_match.gd).
+func fetch(path: String, body := "") -> Dictionary:
+	return await _request(path, body)
+
+
+## True while a match report is still on its way.
+func is_sending() -> bool:
+	return not _busy.is_empty()
 
 
 ## Fetches `path` every `interval` seconds, and sooner after a miss: the first
