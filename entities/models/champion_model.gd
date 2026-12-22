@@ -111,6 +111,8 @@ var sculpted: SculptedBody
 var gun_shots: GunShots
 ## Keeps the barrel along the shot while it fires, or null (GunAim).
 var gun_aim: GunAim
+## The fire, jets, gas and plasma this body gives off (ModelFxRows), if any.
+var fx: ModelFx
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -199,6 +201,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
+	fx = ModelFx.attach(self, voyager_id)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -311,6 +314,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		sculpted.sync()
 	if gun_shots != null:
 		gun_shots.update(delta, winding_up)
+	if fx != null:
+		fx.update(delta)
 
 
 func reset_gait() -> void:

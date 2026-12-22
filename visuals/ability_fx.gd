@@ -428,6 +428,9 @@ static func buff(ev: Dictionary) -> void:
 	var root := attach_root(u, 1.6)
 	if root == null:
 		return
+	var kit := FxKit.of(rec.key)
+	rec["cue"] = str(ev.get("e", ""))
+	var own := kit != null and kit.help(root, rec, sc, u, src)
 	match ev.get("e", ""):
 		"shielded", "guarded":
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
@@ -437,7 +440,8 @@ static func buff(ev: Dictionary) -> void:
 		"amplified":
 			crown(root, rec, sc)
 		"healed":
-			shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+			if not own:
+				shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 			if str(ev.get("st", "")).begins_with("passive:"):
 				# A passive's heal (Pollinate): petals rise around the ally.
 				var rise := motif_spec(rec, "aura", sc, true)
@@ -453,7 +457,8 @@ static func buff(ev: Dictionary) -> void:
 				"haste":
 					wings(root, rec, sc)
 				_:
-					shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+					if not own:
+						shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 	var s := motif_spec(rec, "aura", sc)
 	s["pos"] = Vector3(0, 0.15, 0)
 	s["once"] = true
@@ -466,8 +471,7 @@ static func buff(ev: Dictionary) -> void:
 		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
 		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
 			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
-	var kit := FxKit.of(rec.key)
-	if kit != null and kit.help(root, rec, sc, u, src):
+	if own:
 		return
 	if ev.get("rb", false):
 		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex
@@ -494,6 +498,9 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.hit(root, rec, sc, u, ev.get("src"))
 	if ev.get("kin", false):
 		var src = ev.get("src")
 		var from: Vector3 = src.global_position if _ok(src) else u.global_position
@@ -512,6 +519,15 @@ static func impact(ev: Dictionary) -> void:
 		if _ok(src):
 			beam(src.global_position + Vector3(0, 1.1, 0), root.global_position, rec.color, 0.4, 0.1)
 		shock_ring(root, Vector3(0, -1.0 * sc, 0), rec.accent, 1.4 * sc, 0.45)
+
+
+## A hook or a reel pulling `ev.unit` in: what the Voyager's own kit ties it with.
+static func caught(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var kit := FxKit.of(rec.key)
+	if kit != null and _ok(u) and _ok(ev.get("src")) and viewer_sees(u) and viewer_sees(ev.src):
+		kit.caught(rec, u, ev.src)
 
 
 ## Kinetic shape language: a spray of thin white-hot spark streaks, each
@@ -1149,6 +1165,9 @@ static func passive_idle(champ, key: String) -> Node3D:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["col"] = Color(rec.color, 0.55)
 	particles(root, s)
+	var kit := FxKit.of(key)
+	if kit != null:
+		kit.idle(root, rec, champ)
 	if key == "passive:bivouac":
 		# Pressurized: seams glowing while it holds, ripples on hits.
 		var sg := BivouacFx.SeamGlow.new()
@@ -1239,6 +1258,9 @@ static func dress_shot(shot) -> void:
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
+	var kit := FxKit.of(rec.key)
+	if kit != null and kit.tether(shot, rec):
+		return
 	if kind in ["hook", "grapple"] or rec.shape in ["claw", "singularity"]:
 		var tether := Tether.new()
 		tether.shot = shot
@@ -2773,6 +2795,9 @@ static func sprite(col: Color, size: float, tex_kind: String, pos: Vector3) -> M
 
 ## A trail that follows `u` while it dashes, in the recipe's motif.
 static func dash_trail(u, rec: Dictionary) -> void:
+	var kit := FxKit.of(rec.key)
+	if kit != null and _ok(u) and kit.dash(u, rec):
+		return
 	var f := Follow.new()
 	f.target = u
 	f.offset = Vector3(0, 0.6, 0)
