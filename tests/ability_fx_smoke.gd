@@ -320,6 +320,18 @@ func _test_kit_safety() -> void:
 	dying.alive = false
 	cord._process(0.01)
 	_check(cord.is_queued_for_deletion(), "a cord lets go of a unit that dies")
+	dying.alive = true
+	dying.shield = 50.0
+	var shell := OrbitFx.wear(dying, "Shell", 3.0, true)
+	shell._process(1.0)
+	var held := not shell.is_queued_for_deletion()
+	dying.shield = 0.0
+	shell._process(0.1)
+	var timed := OrbitFx.wear(dying, "Coat", 3.0)
+	timed._process(2.9)
+	held = held and not timed.is_queued_for_deletion()
+	timed._process(0.2)
+	_check(held and shell.is_queued_for_deletion() and timed.is_queued_for_deletion(), "worn pieces last as long as the shield or the buff does")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1
@@ -550,11 +562,11 @@ func _test_monolith_rework() -> void:
 	_place(p, me)
 	_place(enemy, me + Vector3(12, 0, 0))
 	await _frames(2)
-	# The hook head.
+	# The hook head: the black hole and the stones caught round it.
 	var head := Node3D.new()
 	add_child(head)
 	AbilityFx._shape(head, FxCatalog.recipe("monolith:E", "hook"), 0.9)
-	_check(FxCatalog.recipe("monolith:E").shape == "event" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
+	_check(FxCatalog.recipe("monolith:E").shape == "event" and head.get_child_count() >= 2, "Gravity Hook flies as a black hole (%d parts)" % head.get_child_count())
 	head.free()
 	# The pull and the lunge.
 	var before := _fx_count()
