@@ -29,10 +29,10 @@ static func cushion() -> ArrayMesh:
 			return Vector3(cos(a) * wide * fat, 0.5 + 0.5 * sin(e) * (1.0 - 0.18 * cos(e) * pow(absf(sin(a * 2.0)), 2.0)), sin(a) * wide * fat)
 		for i in 20:
 			for k in 8:
-				var face := [at.call(i, k), at.call(i, k + 1), at.call(i + 1, k + 1), at.call(i + 1, k)]
+				var face := [at.call(i, k), at.call(i + 1, k), at.call(i + 1, k + 1), at.call(i, k + 1)]
 				# The top and bottom rows end in a point.
 				if k == 0:
-					face.remove_at(3)
+					face.remove_at(1)
 				elif k == 7:
 					face.remove_at(2)
 				RiseFx._face(st, face)

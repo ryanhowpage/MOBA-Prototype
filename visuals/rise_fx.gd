@@ -153,9 +153,9 @@ static func _rock(key: String, shape: Array) -> ArrayMesh:
 		for i in 7:
 			var j := (i + 1) % 7
 			for k in rows.size() - 1:
-				_face(st, [rows[k][i], rows[k + 1][i], rows[k][j]])
-				_face(st, [rows[k][j], rows[k + 1][i], rows[k + 1][j]])
-			_face(st, [rows[-1][i], Vector3(0.05, 1.0, -0.04), rows[-1][j]]))
+				_face(st, [rows[k][i], rows[k][j], rows[k + 1][i]])
+				_face(st, [rows[k][j], rows[k + 1][j], rows[k + 1][i]])
+			_face(st, [rows[-1][i], rows[-1][j], Vector3(0.05, 1.0, -0.04)]))
 
 
 ## One flat face from its corners in order (clockwise seen from outside).

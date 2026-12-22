@@ -1780,7 +1780,7 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	_mesh(beacon, _cyl(0.04, 0.7), DarkRelay.glow_mat(SUMMIT_SNOW, 1.0), Vector3(0, 0.35, 0), Vector3.ZERO)
 	var light := sprite(rec.color, 0.9, "star", Vector3(0, 0.8, 0))
 	beacon.add_child(light)
-	beacon.add_child(sprite(rec.color, 1.6, "dot", Vector3(0, 0.8, 0)))
+	beacon.add_child(sprite(rec.color, 1.1, "dot", Vector3(0, 0.8, 0)))
 	var tw := light.create_tween().set_loops(maxi(1, int(secs / 0.5)))
 	tw.tween_property(light, "scale", Vector3.ONE * 1.5, 0.25)
 	tw.tween_property(light, "scale", Vector3.ONE, 0.25)

@@ -441,7 +441,8 @@ class HexShell extends Node3D:
 
 	func _shatter() -> void:
 		_done = true
-		var root := AbilityFx.spawn_root(global_position, 0.8)
+		# Nothing where the viewer can't see: it would give the wearer away.
+		var root := AbilityFx.spawn_root(global_position, 0.8) if AbilityFx.viewer_sees(target) else null
 		if root != null:
 			Kit.vent(root, 10, 0.6, 0.55, 2.2, 1.2)
 			AbilityFx.particles(root, {"tex": "hex", "col": Color(color.lerp(Color.WHITE, 0.4), 0.9), "amount": 14,
@@ -579,9 +580,8 @@ class DomeFx extends Node3D:
 		_canvas.scale = Vector3(0.12, 0.05, 0.12)
 		var tw := create_tween()
 		tw.tween_property(_canvas, "scale", Vector3.ONE, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-		var root := AbilityFx.spawn_root(global_position, 1.0)
-		if root != null:
-			Kit.vent(root, 26, radius * 0.7, 0.8, 0.5, 0.7, 0.18)
+		# On the dome itself: it is put in its place only after this.
+		Kit.vent(self, 26, radius * 0.7, 0.9, 0.5, 0.7, 0.18)
 
 	func bind(e: Node) -> void:
 		entity = e
@@ -844,7 +844,7 @@ class DomeFx extends Node3D:
 			for i in steps:
 				for q in sides:
 					var p := (q + 1) % sides
-					for v: Array in [rows[i][q], rows[i][p], rows[i + 1][p], rows[i][q], rows[i + 1][p], rows[i + 1][q]]:
+					for v: Array in [rows[i][q], rows[i + 1][p], rows[i][p], rows[i][q], rows[i + 1][q], rows[i + 1][p]]:
 						st.set_normal(v[1])
 						st.add_vertex(v[0])
 		return st.commit()

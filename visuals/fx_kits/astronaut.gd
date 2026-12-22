@@ -110,7 +110,7 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 ## The thruster bottle flies free, and its gas kicks back the other way.
 func tether(shot, rec: Dictionary) -> bool:
 	if rec.ground == "thrust":
-		var root := AbilityFx.spawn_root(shot.global_position, 0.9)
+		var root := AbilityFx.spawn_root(shot.global_position, 0.9) if Game.viewer_sees_landing(shot.team, shot.global_position) else null
 		if root != null:
 			_gas(root, Vector3.ZERO, -shot.dir, 0.5, 12, 7.0)
 		return true
@@ -194,7 +194,7 @@ static func _float() -> ArrayMesh:
 			return Vector3(cos(a), 0, sin(a)) * (0.78 + 0.19 * cos(b)) + Vector3(0, 0.17 * sin(b), 0)
 		for i in 4:
 			for k in 9:
-				RiseFx._face(st, [at.call(i, k), at.call(i, k + 1), at.call(i + 1, k + 1), at.call(i + 1, k)])
+				RiseFx._face(st, [at.call(i, k), at.call(i + 1, k), at.call(i + 1, k + 1), at.call(i, k + 1)])
 		st.generate_normals())
 
 
