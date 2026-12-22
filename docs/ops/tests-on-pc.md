@@ -7,8 +7,11 @@ Ryan's second PC, where GitHub charges nothing.
 **Never connect that PC while the repository is public.** Anyone could open a
 pull request that runs their code on it
 ([GitHub's warning](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners)).
-The workflows check this as well: they pick the PC only when the repository is
-private and the Actions variable `TESTS_ON_PC` is `true`.
+Nothing in the workflows can prevent that, because a pull request can change
+them. The only protection is that the PC isn't connected.
+
+The workflows pick the PC when the repository is private and the Actions
+variable `TESTS_ON_PC` is `true`.
 
 ## Set it up
 
@@ -40,3 +43,10 @@ private and the Actions variable `TESTS_ON_PC` is `true`.
 - On half the processor the whole suite takes about 24 minutes (measured Dec 22).
 - **PC off or busy?** Set `TESTS_ON_PC` to `false`: new runs go back to GitHub's
   machines, which then cost money.
+
+## Before making the repository public again
+
+1. Stop the runner on the PC, then run `config.cmd remove` in its folder with the
+   code from **Settings > Actions > Runners > second-pc > Remove**.
+2. Check that the **Runners** list on GitHub is empty.
+3. Set `TESTS_ON_PC` to `false`. Only then change the visibility.

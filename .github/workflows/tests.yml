@@ -7,9 +7,10 @@
 #
 # GitHub's machines are free only while the repository is public. Once it is
 # private, and the Actions variable TESTS_ON_PC is "true", the whole suite runs
-# as one job on Ryan's second PC instead (docs/ops/tests-on-pc.md). Never on
-# that PC while the repository is public: a stranger's pull request would run
-# their code there.
+# as one job on Ryan's second PC instead (docs/ops/tests-on-pc.md). The
+# conditions below only pick the machine. They don't protect that PC: a
+# stranger's pull request could change them. So the PC must never be connected
+# as a runner while the repository is public.
 name: Tests
 
 on:
@@ -31,11 +32,15 @@ jobs:
     if: github.event.repository.private && vars.TESTS_ON_PC == 'true'
     runs-on: [self-hosted, relay-tests]
     timeout-minutes: 90
+    permissions:
+      contents: read
     defaults:
       run:
         shell: powershell
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Run tests
         run: .\tools\ci\pc_tests.ps1
@@ -45,6 +50,9 @@ jobs:
 
       - name: Run launcher news tests
         run: python -m unittest discover -s tools -p test_launcher_news.py -v
+
+      - name: Run server publish tests
+        run: python -m unittest discover -s tools -p test_server_publish.py -v
 
       - name: Run Design Tools tests
         run: |
@@ -135,12 +143,18 @@ jobs:
 
   result:
     name: Tests passed
-    if: ${{ always() && !(github.event.repository.private && vars.TESTS_ON_PC == 'true') }}
-    needs: [shard, events]
+    if: always()
+    needs: [pc, shard, events]
     runs-on: ubuntu-24.04
     steps:
-      - name: Check every shard passed
+      - name: Check every test job passed
+        env:
+          ON_PC: ${{ github.event.repository.private && vars.TESTS_ON_PC == 'true' }}
         run: |
-          echo "Shards: ${{ needs.shard.result }}, events: ${{ needs.events.result }}"
-          test "${{ needs.shard.result }}" = "success"
-          test "${{ needs.events.result }}" = "success"
+          echo "PC: ${{ needs.pc.result }}, shards: ${{ needs.shard.result }}, events: ${{ needs.events.result }}"
+          if [ "$ON_PC" = "true" ]; then
+            test "${{ needs.pc.result }}" = "success"
+          else
+            test "${{ needs.shard.result }}" = "success"
+            test "${{ needs.events.result }}" = "success"
+          fi
