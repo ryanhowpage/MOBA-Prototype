@@ -207,14 +207,12 @@ def arm(b, name, hand, s):
     b.add(vm.band(-.470, -.440, .080, .084, 2.6, .014, 14), WHITE, fore, at=name)
     b.add(vm.band(-.560, -.535, .067, .070, 2.3, .018, 14), DARK, fore, at=name)
     grip = tr(hy.x, hy.y, hy.z)
-    b.add(k.fist(s, .024), DARK, fore, at=name, local=grip @ vm.scl(1.16, 1.16, 1.16))
+    b.add(k.fist(-s, .024), DARK, fore, at=name, local=grip @ vm.scl(1.16, 1.16, 1.16))
     if s < 0:
         # The hammer hand: a gold knuckle bar and a bolted back plate.
         b.add(k.block(.032, .110, .104, .012, (.8, .8)), PLATE, fore, at=name, local=grip @ tr(-.060, .016, 0), flat=True)
         b.add(k.block(.080, .030, .124, .009), GOLD, fore, at=name, local=grip @ tr(-.004, -.062, 0), flat=True)
     else:
-        for z in (-.105, .105):
-            b.add(k.block(.030, .032, .026, .005), METAL, fore, at=name, local=tr(hy.x + .046, hy.y, hy.z + z * .8), flat=True)
         b.add(vm.tube([(hy.x, hy.y, hy.z - .092), (hy.x, hy.y, hy.z + .092)], .018, 8), STEEL, fore, at=name)
     pad(b, name, up, s)
 
@@ -235,7 +233,7 @@ def panel(half, ys, lift, thick, cols=9, skew=0.0, cx=0.0):
 
 def shield(b):
     j = b.bone("_shield")
-    m = tr(.034, .02, -.055) @ rot(y=90)
+    m = tr(.044, .02, -.055) @ rot(y=90)
 
     def add(bm, role, **kw):
         b.add(bm, role, j, at="_shield", local=m, **kw)
@@ -250,6 +248,9 @@ def shield(b):
     for x, y in ((.180, .205), (-.180, .205), (.180, -.205), (-.180, -.205)):
         p = bent(x, y, .004)
         b.add(vm.cylinder(.016, .013, .012, 8, .003), BRASS, j, at="_shield", local=m @ k.place(p, bent(x, y, 1) - bent(x, y)) @ rot(x=90))
+    # The two lugs that carry the handle he grips.
+    for z in (-.084, .084):
+        b.add(k.block(.084, .034, .024, .005), METAL, j, at="_shield", local=tr(-.036, .05, -.08 + z), flat=True)
     # Team light along the foot, a white and a gold line over it.
     add(panel([.158] * 2, [-.205, -.243], .012, .014, 7)[0], "team", ao=False)
     add(panel([.205] * 2, [-.150, -.182], .005, .006, 9)[0], WHITE)
