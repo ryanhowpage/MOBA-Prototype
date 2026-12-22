@@ -31,6 +31,7 @@ func _ready() -> void:
 	_field_parry()
 	_ultimate_timers()
 	_stun_cues()
+	_charge_fog()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -151,3 +152,36 @@ func _stun_cues() -> void:
 	Game.fx.disconnect(listen)
 	t.free()
 	ion.free()
+
+
+class Sight:
+	var seen := true
+
+	func is_visible_to(_team, _unit) -> bool:
+		return seen
+
+
+func _charge_fog() -> void:
+	var listener := unit("ion", Game.TEAM_BLUE)
+	var c := unit("salvor", Game.TEAM_RED, 1.0)
+	Game.player = listener
+	Game.vision = Sight.new()
+	var enabled := Audio.enabled
+	Audio.enabled = true
+	c.begin_charge("R", Vector3.ZERO)
+	var p = Audio._charge_players.get(c.get_instance_id())
+	check(is_instance_valid(p) and p.playing, "Reel In starts in sight")
+	if is_instance_valid(p):
+		var gain: float = p.volume_db
+		Game.vision.seen = false
+		Audio._process(0.1)
+		check(p.volume_db <= -80.0, "Reel In goes quiet in fog")
+		Game.vision.seen = true
+		Audio._process(0.1)
+		check(p.volume_db == gain, "Reel In restores its gain on sight")
+		Audio.stop_charge(c)
+	Audio.enabled = enabled
+	Game.vision = null
+	Game.player = null
+	c.free()
+	listener.free()
