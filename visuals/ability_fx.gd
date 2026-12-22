@@ -630,7 +630,13 @@ static func passive(ev: Dictionary) -> void:
 	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
 		return
 	if rec.form == "kit":
+		var own = u.data.passive if u.get("data") != null else null
+		if own != null:
+			# How far it reaches, for a kit that draws a passive's real size.
+			rec["reach"] = own.alternate_radius if pe != "" and pe == own.alternate_effect and own.alternate_radius > 0.0 else own.radius
 		cast_form(root, rec, sc * 0.8)
+		if pe == "damage_enemies":
+			return
 	var on = ev.get("tgt")
 	if _struck(ev, u, on, rec):
 		return
@@ -656,7 +662,7 @@ static func passive(ev: Dictionary) -> void:
 	s["pos"] = Vector3(0, 1.1 * sc, 0)
 	particles(root, s)
 	var t = ev.get("tgt")
-	if _ok(t) and t != u:
+	if _ok(t) and t != u and viewer_sees(t):
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
@@ -857,15 +863,8 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			particles(root, s)
 			return true
 		"flock_pop":
-			# Flock Mark pop: the drones burst on the target and their scrap
-			# folds back over Corvid as a shield.
-			if _ok(t):
-				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
-				if hit != null:
-					flash(hit, Vector3.ZERO, rec.accent, 1.4, 0.25)
-					burst(hit, Vector3.ZERO, rec, 1.0)
-				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
-			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
+			# Corvid's kit drew it (visuals/fx_kits/corvid.gd), or the viewer
+			# can't see who it went off on.
 			return true
 		"marks":
 			# Sable's Mark: a thin blade-flash on the enemy for each new mark
