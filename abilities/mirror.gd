@@ -201,6 +201,9 @@ func _build_visual() -> void:
 	var tc := Game.team_color(team)
 	_root = Node3D.new()
 	add_child(_root)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.dress(self, _root, rec)
 	# A pale ring on the ground in the team color, so both teams can read it.
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()

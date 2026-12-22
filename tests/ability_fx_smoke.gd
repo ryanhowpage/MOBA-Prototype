@@ -234,7 +234,7 @@ func _test_kit_safety() -> void:
 	var plain := FxKit.new()
 	var missing := []
 	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail",
-			"hit", "tether", "caught", "dash", "idle", "dress", "struck"]:
+			"hit", "tether", "caught", "dash", "idle", "dress", "struck", "lit"]:
 		if not plain.has_method(hook):
 			missing.append(hook)
 	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
@@ -316,7 +316,7 @@ func _test_kit_safety() -> void:
 ## Whether anything under `root` stands well above the floor.
 func _stands(root: Node3D) -> bool:
 	for n in root.find_children("*", "VisualInstance3D", true, false):
-		if (n is RiseFx.Pieces or n is FlameFx.Fire or n is PuffFx.Cloud or n is StrandFx.Strands) and n.tall > 0.4:
+		if "tall" in n and n.tall > 0.4:
 			return true
 		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
 			return true

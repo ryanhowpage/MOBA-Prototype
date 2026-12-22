@@ -214,12 +214,17 @@ func _build_visual() -> void:
 	add_child(_root)
 	# Local +Z runs along the line, +X across it.
 	_root.rotation.y = atan2(dir.x, dir.z)
+	# A Voyager's own effects draw the line; the rails still show its width.
+	var kit := FxKit.of(rec.key)
+	var own := kit != null and kit.dress(self, _root, rec)
 	# The ribbon on the ground, in the ability's color.
-	var ribbon := _quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32 if look != "route" else 0.18, 1.4)
+	var ribbon: MeshInstance3D = null if own else _quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32 if look != "route" else 0.18, 1.4)
 	# Team rails along both edges: thin for allies, thick for enemies.
 	var rail_w := 0.14 if hostile else 0.06
 	for s in [-1.0, 1.0]:
 		_quad(Vector2(rail_w, len), Vector3(s * width * 0.5, 0.05, 0), tc, 0.85, 2.0)
+	if own:
+		return
 	match look:
 		"frost":
 			# Long Burn's frozen path: jagged ice crystals along the trail.
