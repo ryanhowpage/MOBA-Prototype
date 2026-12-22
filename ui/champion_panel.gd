@@ -69,6 +69,7 @@ var _module_ready_at := 0.0
 
 
 func _ready() -> void:
+	add_to_group(StreamFeed.TIPS_GROUP)
 	custom_minimum_size = PANEL_SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# A non-empty tooltip turns tooltips on; _get_tooltip picks the text.
@@ -157,6 +158,21 @@ func announce_at(at: Vector2) -> Dictionary:
 		if _ability_rect(i).grow_individual(0, 6, 0, 0).has_point(at):
 			return {"kind": SmartPings.ABILITY, "index": i}
 	return {}
+
+
+## For stream viewers (core/stream_feed.gd): each ability, passive and utility
+## spell box with the text its tooltip shows, as [slot, box, text].
+func stream_tips() -> Array:
+	var out := []
+	if not _has_champ() or champ.data == null:
+		return out
+	if champ.data.passive != null:
+		out.append(["passive", PASSIVE_RECT, _passive_tooltip()])
+	for i in champ.ability_order.size():
+		out.append([champ.ability_order[i], _ability_rect(i), _ability_tooltip(champ.abilities[champ.ability_order[i]])])
+	for i in champ.spells.size():
+		out.append(["spell%d" % (i + 1), _spell_rect(i), Spells.describe(champ.spells[i], champ.level)])
+	return out
 
 
 ## The ability whose icon the mouse is over, or null (the HUD draws its

@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
+		{"date":"2026-12-22","title":"A Death Recap; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
+			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
 			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
 			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",
 			"Play > Online is now called Custom Match and works as before. If the unranked queue needs the server while people are still in the lobby, they get two minutes to start.",
@@ -102,7 +103,8 @@
 			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked.",
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
 			"Systems: Voyagers stand more smoothly too. Heads, hands and gear no longer jerk during idle moves such as Klaxon's twitch or Summit's look around.",
-			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next."
+			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next.",
+			"Streaming: While you play, the game can hand your match info (map, Voyager, score, items and abilities) to a stream app on the same PC. The game only sends it to your own computer, and it never includes names, accounts or lobby codes."
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage. New animations: the scrap disk and chains swing with every step, overhead blows land with full weight, and the scrap tumbles apart on death.",
