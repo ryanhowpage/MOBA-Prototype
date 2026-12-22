@@ -269,9 +269,13 @@ func _gear() -> void:
 	var probe := _held(SharedGear.scan_probe(BLUE))
 	var a := _anim(probe)
 	a.step(DT)
-	var was := a.part("FanL").transform.basis
+	var left := a.part("FanL/BladesL")
+	var right := a.part("FanR/BladesR")
+	var duct := a.part("FanL").transform
+	var was := [left.rotation.y, right.rotation.y]
 	a.step(DT)
-	_check(not was.is_equal_approx(a.part("FanL").transform.basis), "the scan probe's fans spin")
+	_check(angle_difference(was[0], left.rotation.y) > 0.1 and angle_difference(was[1], right.rotation.y) > 0.1, "the scan probe's blades spin the same way")
+	_check(a.part("FanL").transform.is_equal_approx(duct), "its ducts hold still round them")
 	probe.free()
 	var node := _held(SharedGear.repair_node(BLUE))
 	a = _anim(node)

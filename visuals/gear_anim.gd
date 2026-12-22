@@ -4,8 +4,8 @@ extends StructureAnim
 ## the Null Buoy and the relay cells are moved by their own scripts.
 ##
 ## Kinds and pivots:
-##   scan_probe       FanL, FanR (ducted fans on their axles; they spin on
-##                    Y). ScanProbe turns the Gimbal.
+##   scan_probe       FanL/BladesL, FanR/BladesR (the blades inside each duct;
+##                    they spin on Y). ScanProbe turns the Gimbal.
 ##   signal_beacon    Petal0..Petal3 (reflector petals hinged at the foot, +Z
 ##                    is out: a positive turn round X opens one). "open" plays
 ##                    when it is planted.
@@ -40,8 +40,9 @@ func _pose() -> void:
 			# blade spacing at 30 fps, even during a course correction.
 			var trim := 0.08 * sin(t * 2.2) + 0.045 * sin(t * 3.7)
 			var spin := turn("fan", 19.0 + minf(speed, 5.0))
-			pose("FanL", Vector3(0, spin + trim, 0))
-			pose("FanR", Vector3(0, -spin + trim, 0))
+			# Both sets of blades are pitched the same way, so both turn the same way.
+			pose("FanL/BladesL", Vector3(0, spin + trim, 0))
+			pose("FanR/BladesR", Vector3(0, spin + trim, 0))
 		"signal_beacon":
 			var p := progress("open")
 			for i in 4:
