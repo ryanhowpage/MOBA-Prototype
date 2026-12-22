@@ -53,6 +53,8 @@ var call_id := 0
 var enemies_there := 0
 ## Until when its side stays away after losing the fight there.
 var backoff_until := -INF
+var _backoff_objective := ""
+var _backoff_pos := Vector3.ZERO
 var _next_update := -INF
 var _next_select := -INF
 var _seen_economy := {} # Enemy Voyager id -> last visible level and earned gold.
@@ -78,7 +80,14 @@ static func for_team(t: int) -> BotTeamPlan:
 
 
 func has(champ) -> bool:
-	return objective != "" and squad.has(champ) and Game.match_time >= backoff_until
+	if objective == "" or not squad.has(champ):
+		return false
+	if Game.match_time >= backoff_until or objective != _backoff_objective:
+		return true
+	# A moving Hauler is still the same fight. Fixed calls can change
+	# targets without changing their name (another tower or Salvage pit),
+	# but one next door faces the same enemies (enemies_there counts to 16 m).
+	return objective not in ["hauler", "hauler_escort", "hauler_defend"] and Game.flat_dist(pos, _backoff_pos) > 16.0
 
 
 ## True if `champ` is one of the bots sent to answer a split push.
@@ -811,6 +820,10 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 ## Its side lost the fight at the objective: everyone stays away a while.
 func give_up() -> void:
 	var tune := BotTuning.for_team(team)
+	# Invalidate every holder's edge timer without erasing the stall count.
+	call_id += 1
+	_backoff_objective = objective
+	_backoff_pos = pos
 	backoff_until = Game.match_time + tune.give_up_seconds
 	if tune.objective_stall_release and objective in ["drones", "gate"]:
 		_give_ups += 1
