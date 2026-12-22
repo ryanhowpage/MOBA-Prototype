@@ -25,6 +25,10 @@ var _veil_mat: StandardMaterial3D
 var _sash: Node3D
 var _robe: Node3D
 var _lantern: Node3D
+## Pivots for the sculpted cloth (tools/voyager_meshes): nothing moves them yet.
+var _tails: Node3D
+var _canteen: Node3D
+var _hood_tip: Node3D
 
 const LANTERN_REST := Vector3(0, 0, 0.04)
 
@@ -80,6 +84,11 @@ func _build() -> void:
 		part(sphere(0.14, 10), m, Vector3(0, 1.66, 0), Vector3.ZERO, Vector3.ONE, g)
 		_decoys.append(g)
 		_decoy_mats.append(m)
+	# Swinging pieces of the sculpted mesh, last so no older node is renumbered:
+	# the sash tails on her left hip, the canteen on her right, the hood's tip.
+	_tails = pivot(Vector3(0.155, 0.09, 0.12), hips)
+	_canteen = pivot(Vector3(-0.215, 0.06, 0.03), hips)
+	_hood_tip = pivot(Vector3(0, 0.25, -0.145), head)
 
 
 func _pose(_delta: float) -> void:

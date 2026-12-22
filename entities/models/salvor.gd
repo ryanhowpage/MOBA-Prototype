@@ -14,6 +14,10 @@ var _line: MeshInstance3D
 var _drum: Node3D
 var _line_mat: StandardMaterial3D
 var _drum_spin := 0.0
+# Hanging gear on the belt, for animation: his brass weighing scale (left hip)
+# and a ring of salvage tags (right hip).
+var _scale: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -53,6 +57,8 @@ func _build() -> void:
 	_hook = pivot(Vector3(0, -0.2, 0), hand_r)
 	part(torus(0.08, 0.13, 10), mat_hull, Vector3(0, -0.1, 0), Vector3(0, 90, 0), Vector3(1, 1, 1), _hook)
 	part(box(0.06, 0.18, 0.06), mat_trim, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3.ONE, _hook)
+	_scale = pivot(Vector3(0.235, 0.03, 0.2), hips)
+	_tags = pivot(Vector3(-0.2, 0.03, 0.225), hips)
 
 
 func _pose(delta: float) -> void:
