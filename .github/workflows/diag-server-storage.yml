@@ -1,0 +1,37 @@
+# Temporary: tries tools/server_publish.py against the real storage under a throwaway address.
+name: Diag server storage
+on:
+  push:
+    branches: [diag/server-storage]
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+      RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+      RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+      RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+      RELAY_SERVER_CODE: storagetest20261222
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish and read back without keys
+        run: |
+          set -euo pipefail
+          head -c 20000000 /dev/urandom > build.bin
+          python3 tools/server_publish.py setup --ref dev
+          python3 tools/server_publish.py build --instance event --file build.bin
+          A=$(python3 tools/server_publish.py base | tail -1)
+          echo "masked address: $A"
+          curl -fsSL "$A/setup/dev/use-storage.sh" | cmp - deploy/server/use-storage.sh
+          curl -fsSL -o back.bin "$A/event/MOBA.x86_64"; cmp back.bin build.bin
+          echo "missing file:  $(curl -s -o /dev/null -w '%{http_code}' "$A/event/nope")"
+          echo "folder:        $(curl -s -o /dev/null -w '%{http_code}' "$A/")"
+          echo "bucket list:   $(curl -s -o /dev/null -w '%{http_code}' "https://$RELAY_S3_ENDPOINT/$RELAY_S3_BUCKET/")"
+          echo "bucket list 2: $(curl -s -o /dev/null -w '%{http_code}' "https://$RELAY_S3_ENDPOINT/$RELAY_S3_BUCKET?list-type=2")"
+          echo "vhost list:    $(curl -s -o /dev/null -w '%{http_code}' "https://$RELAY_S3_BUCKET.$RELAY_S3_ENDPOINT/")"
+          curl -sI "$A/event/MOBA.x86_64.sha256" | grep -iE '^(HTTP|cache-control|content-type)'
+      - name: Does the public DEV server build hold the referee password file
+        run: |
+          curl -fsSL -o dev.bin "https://github.com/$GITHUB_REPOSITORY/releases/download/server-beta/MOBA.x86_64"
+          ls -l dev.bin; echo "server_admin.cfg mentions: $(grep -aoc 'server_admin.cfg' dev.bin || true)"
