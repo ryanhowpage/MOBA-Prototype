@@ -240,7 +240,7 @@ static func bolt(turret, target, to: Vector3) -> void:
 	if lane.length() > 0.1:
 		var turned := Transform3D(Basis(Quaternion(Vector3.UP, lane.normalized())) * Basis.from_scale(Vector3(1, lane.length(), 1)), Vector3.ZERO)
 		StrandFx.up(root, StrandFx.line(), StrandFx.tint(ARC), [[turned, 0.0, 0.20], [turned, 0.04, 0.12]], travel + 0.12,
-			{"wriggle": 0.16, "wriggle_size": 3.0, "draw_time": travel})
+			{"wriggle": 0.12, "wriggle_size": 9.0, "draw_time": travel})
 	# The packet: a hot core, a spinning frame and two world-space trails.
 	var pk := Node3D.new()
 	root.add_child(pk)
@@ -303,7 +303,7 @@ static func shock(pos: Vector3, r: float, col := ARC, cue := "") -> void:
 	var rings := []
 	for i in 2:
 		rings.append([Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.2 + 0.5 * i, 0)), 0.04 * i, 0.36])
-	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(col), rings, 0.38, {"swell": Vector2(0.15, 1.0), "wriggle": 0.10, "wriggle_size": 2.5})
+	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(col), rings, 0.38, {"swell": Vector2(0.15, 1.0), "wriggle": 0.05, "wriggle_size": 3.0})
 	match cue:
 		"truss_mine_blast":
 			# The charge goes: the deck lifts and lightning tears out of it.

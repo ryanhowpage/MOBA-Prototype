@@ -9,6 +9,7 @@ extends Node3D
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
+## ally= picks who stands with them (a bond's own effect can cover theirs).
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
@@ -17,6 +18,7 @@ var _target := Vector3(2.2, 0, 0)
 var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
+var _ally := "rivet"
 var _cols := 6
 var _enemy_view := false
 var _frames_too := false
@@ -33,6 +35,8 @@ func _ready() -> void:
 			_keys = a.substr(5).split(",")
 		elif a.begins_with("cols="):
 			_cols = maxi(a.substr(5).to_int(), 2)
+		elif a.begins_with("ally="):
+			_ally = a.substr(5)
 		elif a.begins_with("gap="):
 			_target.x = a.substr(4).to_float() - 2.2
 		elif a == "view=enemy":
@@ -97,7 +101,7 @@ func _film(id: String) -> void:
 	var rows: Array = []
 	for key in _keys:
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
-		var ally := _voyager("rivet" if id != "rivet" else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
+		var ally := _voyager(_ally if id != _ally else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
 		var enemy := _voyager("bloom", Game.TEAM_RED, _target)
 		Game.player = p
 		AbilityFx.viewer_team = enemy.team if _enemy_view else p.team

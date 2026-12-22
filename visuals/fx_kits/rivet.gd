@@ -1,9 +1,10 @@
 extends FxKit
-## Rivet's effects: shipyard steam and hot rivets. Everything he does hisses,
-## and his pneumatic driver comes down like the yard's own pile driver.
+## Rivet's effects: shipyard steam and hot rivets. Everything hisses, and
+## the pneumatic driver comes down like the yard's own pile driver.
 
 const STEEL := Color("6C6E72")
 const IRON := Color("4B4F58")
+const EMBER := Color("7A3012")
 const HOT := Color("F2701E")
 const CREAM := Color("FFF2B0")
 const DECK := Color("59637A")
@@ -16,7 +17,7 @@ func _init() -> void:
 
 
 func _steam(root: Node3D, puffs: Array, life := 0.75, thick := 0.42) -> void:
-	PuffFx.burst(root, STEAM[0], STEAM[1], puffs, life, thick, {"dense": 0.12, "rise": 0.7, "glow": 0.12})
+	PuffFx.burst(root, STEAM[0], STEAM[1], puffs, life, thick, {"dense": 0.12, "rise": 0.7, "glow": 0.4})
 
 
 func _rivets(root: Node3D, at: Vector3, n: int, out := 3.4, up := 3.6, size := 0.24) -> void:
@@ -38,7 +39,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_steam(root, PuffFx.ring(10, 0.6 * sc, 1.0 * sc, 2.4, 0.5))
 			StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(CREAM), [[Transform3D(Basis.from_scale(Vector3(1.3, 1, 1.3) * sc), Vector3(0, 0.3, 0)), 0.0, 0.3]], 0.4, {"swell": Vector2(0.3, 1.1), "climb": 1.6})
 		_:
-			# He kicks off: steam behind, the deck dented.
+			# The kick off: steam behind, the deck dented.
 			_steam(root, PuffFx.ring(8, 0.5 * sc, 1.0 * sc, 2.0, 0.8))
 			_buckle(root, 6, 0.75 * sc, Vector3(0.7, 0.5, 0.7) * sc, 0.6, 0.5)
 
@@ -61,7 +62,7 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 	for i in 4:
 		var a := TAU * i / 4.0
 		var out := Vector3(sin(a), 0, cos(a))
-		GearFx.prop(hub, GearFx.rivet(), STEEL, Transform3D(Basis(Quaternion(Vector3.UP, (-out + Vector3(0, 0.9, 0)).normalized())) * Basis.from_scale(Vector3.ONE * 0.42 * sc), out * 0.95 * sc), 0.6, HOT)
+		GearFx.prop(hub, GearFx.rivet(), EMBER, Transform3D(Basis(Quaternion(Vector3.UP, (-out + Vector3(0, 0.9, 0)).normalized())) * Basis.from_scale(Vector3.ONE * 0.42 * sc), out * 0.95 * sc), 0.6, HOT)
 	hub.scale = Vector3.ONE * 0.05
 	var tw := hub.create_tween()
 	tw.tween_property(hub, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -75,7 +76,7 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 	match rec.ground:
 		"rivet_slam":
-			GearFx.drive(u, src, 0.85 * sc, STEEL, HOT, 0.5)
+			GearFx.drive(u, src, 0.85 * sc, EMBER, HOT, 0.5)
 			_steam(root, PuffFx.ring(8, 0.4, 0.95, 2.4, 0.6), 0.6)
 			_rivets(root, Vector3.ZERO, 7)
 			StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(CREAM), [[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc)), 0.0, 0.32]], 0.32, {"swell": Vector2(0.25, 1.1)})
@@ -123,7 +124,7 @@ func _pile(root: Node3D, r: float) -> void:
 
 ## Every third blow leaves a rivet in them.
 func struck(_ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
-	GearFx.drive(target, u, 0.6, STEEL, HOT, 0.42)
+	GearFx.drive(target, u, 0.6, EMBER, HOT, 0.42)
 	_rivets(root, Vector3(0, 1.0, 0), 5, 2.8, 3.0, 0.18)
 	_steam(root, [[Vector3(-0.3, 1.1, 0), Vector3(-1.0, 1.0, 0), 0.8, 0.02], [Vector3(0.3, 1.0, 0), Vector3(1.0, 1.0, 0), 0.8, 0.02], [Vector3(0, 1.3, -0.2), Vector3(0, 1.4, -0.4), 0.9, 0.03]], 0.55)
 	return true

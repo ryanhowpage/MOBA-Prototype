@@ -188,7 +188,8 @@ static func drive(u, from, size: float, steel: Color, hot: Color, life := 0.45) 
 		return
 	on.global_basis = Basis.IDENTITY
 	var way := Vector3(0, 0, 1)
-	if AbilityFx._ok(from) and from != u:
+	# Never points at someone the viewer can't see.
+	if AbilityFx._ok(from) and from != u and AbilityFx.viewer_sees(from):
 		way = from.global_position - u.global_position
 		way.y = 0.0
 		way = way.normalized() if way.length() > 0.05 else Vector3(0, 0, 1)

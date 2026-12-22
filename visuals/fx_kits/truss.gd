@@ -96,7 +96,7 @@ func _jump(root: Node3D, a: Vector3, b: Vector3) -> void:
 	var way := b - a
 	var turned := Basis(Quaternion(Vector3.UP, way.normalized())) * Basis.from_scale(Vector3(1, way.length(), 1))
 	StrandFx.up(root, StrandFx.line(), StrandFx.tint(ARC), [[Transform3D(turned, a), 0.0, 0.32], [Transform3D(turned, a), 0.05, 0.16]], 0.3,
-		{"wriggle": 0.22, "wriggle_size": 2.4, "draw_time": 0.05})
+		{"wriggle": 0.15, "wriggle_size": 9.0, "draw_time": 0.05})
 
 
 func _welding(root: Node3D, r: float, secs: float) -> void:

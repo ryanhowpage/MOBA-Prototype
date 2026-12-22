@@ -27,7 +27,16 @@ func _sound(root: Node3D, from: Vector3, way: Vector3, count: int, far: float, r
 		var u := (i + 0.5) / count
 		var r := lerpf(r0, r1, u)
 		rings.append([Transform3D(face * Basis.from_scale(Vector3(r, 1, r)), from + way * far * u), every * i, lerpf(0.2, 0.3, u)])
-	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(SIREN), rings, life, {"swell": Vector2(0.55, 1.1), "wriggle": 0.03, "wriggle_size": 5.0})
+	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(SIREN), rings, life, {"swell": Vector2(0.55, 1.1), "wriggle": 0.012, "wriggle_size": 5.0})
+
+
+## Soft cones of lamp light under `root`, each [the lamp, which way and how
+## far it shines, how wide it opens, delay].
+func _shine(root: Node3D, cones: Array, life: float, power := 0.6) -> void:
+	var rays := []
+	for c: Array in cones:
+		rays.append([c[0] + c[1], -c[1], c[2], c[3]])
+	RayFx.light(root, [SIREN.darkened(0.35), SIREN, GLASS], rays, life, {"taper": 0.88, "foot": 0.7, "tip": 0.04, "boil": 0.25, "flow": 0.6, "power": power})
 
 
 func _bloom(root: Node3D, r: float, rings: int, life: float, inward := false) -> void:
@@ -57,7 +66,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			var way := AbilityFx.aim_dir(ev, u)
 			var far := float(ev.get("rng", 8.0))
 			_sound(root, Vector3(0, 1.0, 0) + way * 0.6, way, 11, far - 0.6, 0.42, 0.78, 0.022, 0.42)
-			RayFx.light(root, StrandFx.tint(SIREN), [[Vector3(0, 0.95, 0) + way * 0.4, way * (far - 0.4), 0.85, 0.0]], 0.34, {"taper": 0.4})
+			RayFx.light(root, [SIREN.darkened(0.35), SIREN, GLASS], [[Vector3(0, 0.95, 0) + way * 0.4, way * (far - 0.4), 1.0, 0.0]], 0.34, {"power": 0.5, "boil": 0.5})
 			var puffs := []
 			for i in 12:
 				puffs.append([way * (0.8 + i * (far - 1.2) / 12.0) + Vector3(0, 0.2, 0), way.cross(Vector3.UP) * (1.3 if i % 2 == 0 else -1.3) + way, 0.8, 0.022 * i])
@@ -74,13 +83,9 @@ func _beacon(on: Node3D, life: float, sc: float) -> void:
 	lamp.rate = 6.5
 	lamp.position.y = 1.75 * sc
 	on.add_child(lamp)
-	var beams := []
-	for s in [1.0, -1.0]:
-		for lean in [-0.16, 0.0, 0.16]:
-			beams.append([Vector3(0, 0, 0.15 * s), Vector3(lean * 2.2, -0.35, s) * 2.4 * sc, 0.75 * sc, 0.0])
-	RayFx.light(lamp, StrandFx.tint(SIREN), beams, life, {"power": 0.8})
-	lamp.add_child(AbilityFx.sprite(Color(GLASS, 0.9), 0.9 * sc, "dot", Vector3.ZERO))
-	RiseFx.up(on, RiseFx.plate(), HOUSING, SIREN, RiseFx.ring(7, 1.0 * sc, Vector3(0.85, 0.72, 0.8) * sc, 0.1, 0.0, 0.0), life, 0.9, 0.86)
+	_shine(lamp, [[Vector3.ZERO, Vector3(0, -0.5, 1.0) * 2.7 * sc, 2.4 * sc, 0.0], [Vector3.ZERO, Vector3(0, -0.5, -1.0) * 2.7 * sc, 2.4 * sc, 0.0]], life, 0.75)
+	lamp.add_child(AbilityFx.sprite(Color(GLASS, 0.8), 0.7 * sc, "dot", Vector3.ZERO))
+	RiseFx.up(on, RiseFx.plate(), HOUSING, SIREN, RiseFx.ring(7, 1.0 * sc, Vector3(0.85, 0.66, 0.8) * sc, 0.1, 0.0, 0.0), life, 0.45, 0.88)
 
 
 func dash(u, _rec: Dictionary) -> bool:
@@ -96,7 +101,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 			StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(SIREN), [[Transform3D(Basis.from_scale(Vector3.ONE * sc)), 0.0, 0.3]], 0.35, {"swell": Vector2(1.2, 0.5), "climb": 1.0})
 		"red_light", "all_hands":
 			var way := Vector3(0, 0, 1)
-			if AbilityFx._ok(src) and src != u:
+			if AbilityFx._ok(src) and src != u and AbilityFx.viewer_sees(src):
 				way = Vector3(u.global_position.x - src.global_position.x, 0, u.global_position.z - src.global_position.z)
 				way = way.normalized() if way.length() > 0.05 else Vector3(0, 0, 1)
 			_sound(root, -way * 0.3, way, 4, 1.3, 0.5, 1.25, 0.05, 0.42)
@@ -111,26 +116,21 @@ func warn(area, tel: Node3D, _rec: Dictionary) -> void:
 
 func _lamps(root: Node3D, r: float, life: float, delay: float) -> void:
 	var spots := RiseFx.ring(8, r * 0.9, Vector3(0.62, 0.8, 0.62), 0.0, delay, 0.0, PI / 8.0)
-	RiseFx.up(root, GearFx.lamp(), HOUSING, GLASS, spots, life, 2.2, 0.36)
+	RiseFx.up(root, GearFx.lamp(), HOUSING, SIREN, spots, life, 0.9, 0.36)
 	for i in spots.size():
 		var turn := AbilityFx.Spin.new()
 		turn.rate = 9.0
 		turn.position = spots[i][0].origin + Vector3(0, 0.5, 0)
 		turn.rotation.y = i * 0.8
 		root.add_child(turn)
-		RayFx.light(turn, StrandFx.tint(SIREN), [[Vector3.ZERO, Vector3(0, 0.12, 1.5), 0.5, delay + 0.05], [Vector3.ZERO, Vector3(0, 0.12, -1.5), 0.5, delay + 0.05]], life)
+		_shine(turn, [[Vector3.ZERO, Vector3(0, 0.0, 1.9), 1.3, delay + 0.05], [Vector3.ZERO, Vector3(0, 0.0, -1.9), 1.3, delay + 0.05]], life, 0.7)
 
 
 ## The alarm goes off: light and sound rush in at Klaxon from every lamp.
 func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	var r: float = area.radius
 	_lamps(root, r, 0.7, 0.0)
-	_bloom(root, r * 0.95, 4, 0.55, true)
-	var rays := []
-	for i in 8:
-		var a := TAU * (i + 0.5) / 8.0
-		var at := Vector3(sin(a), 0, cos(a)) * r * 0.88
-		rays.append([at + Vector3(0, 0.6, 0), -at * 0.8 + Vector3(0, 0.7, 0), 0.7, 0.04 * (i % 2)])
-	RayFx.light(root, StrandFx.tint(SIREN), rays, 0.45)
+	_bloom(root, r * 0.95, 5, 0.6, true)
+	AbilityFx.flash(root, Vector3(0, 1.2, 0), SIREN, 2.4, 0.3)
 	_steam(root, PuffFx.ring(20, r * 0.85, 1.6, -4.5, 0.3), 0.75)
 	_steam(root, PuffFx.ring(9, 0.8, 1.2, 1.0, 2.4, 0.25), 0.8)
