@@ -24,6 +24,7 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 	var root := TrussModel.turret(team_col) if role == "turret" else TrussModel.pylon(team_col)
 	root.name = "TrussLook"
 	u.add_child(root)
+	TrussAnim.attach(root, role)
 	if role == "turret":
 		root.add_child(ArtDirection.team_ring(team, team_col, 0.45))
 	else:
@@ -46,8 +47,9 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 ## Per frame: the turret head scans for work, but once it has fired it
 ## turns to face its target and follows it while the viewer sees it (no
 ## spinning while it shoots),
-## kicking back and flaring its coil on each bolt. The pylon's field ring
-## turns and its core pulses. A turret still building sits folded low.
+## flaring its coil on each bolt. The pylon's field ring turns and its core
+## pulses. TrussAnim moves everything else: the turret's kick, the way it
+## sits folded low while it builds, the pylon's feet and rings.
 static func animate_build(root: Node3D, role: String, delta: float, built: bool) -> void:
 	if role == "turret":
 		var head := root.get_node_or_null("Head") as Node3D
@@ -62,12 +64,12 @@ static func animate_build(root: Node3D, role: String, delta: float, built: bool)
 			else:
 				head.rotation.y += delta * 0.9
 			var since := float(now - int(u.get_meta("truss_fire_ms", -100000))) / 1000.0
-			var kick := 0.1 * clampf(1.0 - since / 0.14, 0.0, 1.0)
-			head.position = Vector3(0, 0.95, 0) - head.basis.z * kick
 			var coil := head.get_node_or_null("Coil") as MeshInstance3D
 			if coil != null and coil.material_override is StandardMaterial3D:
 				(coil.material_override as StandardMaterial3D).emission_energy_multiplier = COIL_GLOW + 3.0 * clampf(1.0 - since / 0.2, 0.0, 1.0)
-		root.scale = root.scale.lerp(Vector3.ONE if built else Vector3(1, 0.55, 1), minf(1.0, delta * 8.0))
+		var anim := StructureAnim.on(root) as TrussAnim
+		if anim != null:
+			anim.built = built
 	else:
 		var f := root.get_node_or_null("Field")
 		if f != null:
@@ -104,6 +106,7 @@ static func dress_mine(u: Node3D) -> Node3D:
 	var root := TrussModel.tripwire(Game.team_color(side))
 	root.name = "TripwireLook"
 	u.add_child(root)
+	TrussAnim.attach(root, "tripwire")
 	var p = Game.player
 	var team = u.get("team")
 	if p != null and is_instance_valid(p) and team != null and p.team == team:
@@ -124,6 +127,9 @@ static func bolt(turret, target, to: Vector3) -> void:
 		return
 	turret.set_meta("truss_aim", target)
 	turret.set_meta("truss_fire_ms", Time.get_ticks_msec())
+	var anim := StructureAnim.on(turret.get_node_or_null("TrussLook")) as TrussAnim
+	if anim != null:
+		anim.fire()
 	if not AbilityFx.enabled():
 		return
 	var base: Vector3 = turret.global_position

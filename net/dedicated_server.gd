@@ -387,7 +387,7 @@ const FLAG_TARGETABLE := 64
 const FLAG_SILENCED := 128
 const FLAG_BLINDED := 256
 const FLAG_STASIS := 512
-## A ScanProbe is scanning or a Summit Voyager has Second Wind active.
+## Type-specific state such as a scanning probe or the last Salvage drone.
 const FLAG_UNIT_MODE := 1024
 
 var is_server := false
@@ -2768,6 +2768,8 @@ func _describe(u) -> Dictionary:
 		d.kind = "core"
 	elif u is SalvageDrone:
 		d.kind = "drone"
+		if u.is_last:
+			d.last = true
 	elif u is Monster:
 		d.kind = "monster"
 		d.radius = u.radius
@@ -2849,6 +2851,8 @@ static func _flags_of(u) -> int:
 	if u is Champion and u.second_wind_active:
 		f |= FLAG_UNIT_MODE
 	if u is RelayBeast and u.enraged:
+		f |= FLAG_UNIT_MODE
+	if u is SalvageDrone and u.is_last:
 		f |= FLAG_UNIT_MODE
 	if u.alive:
 		f |= FLAG_ALIVE
