@@ -74,7 +74,9 @@ func _request(path: String, body := "") -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var http := HTTPRequest.new()
-	http.use_threads = true
+	# Not on a thread: when a threaded request times out, Godot waits for a
+	# service that accepted the call but never answers, and the game freezes.
+	http.use_threads = false
 	http.timeout = 5.0
 	http.max_redirects = 0
 	http.body_size_limit = 2097152
