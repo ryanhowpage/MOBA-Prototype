@@ -1848,10 +1848,11 @@ func _on_effects(effects: Array) -> void:
 				if ev.get("e") == "calldowns_unlocked":
 					var team := int(ev.team)
 					_show_notice("%s unlocked Ordnance" % Game.team_name(team), Game.team_color(team))
-				if ev.get("e") == "attack" and ev.has("gun") and is_instance_valid(ev.get("unit")):
+				if ev.get("e") == "attack" and is_instance_valid(ev.get("unit")) and ev.unit is Champion:
 					var shooter = ev.unit
-					shooter.strafe_gun = ev.gun
-					if shooter.model != null:
+					if ev.has("gun"):
+						shooter.strafe_gun = ev.gun
+					if shooter.model != null and (ev.has("gun") or shooter.model.gun_shots != null):
 						shooter.model.on_attack()
 				if ev.has("form") and is_instance_valid(ev.unit) and ev.unit.get("zerus") != null:
 					ev.unit.zerus.change_form(ev.unit, ev.form)

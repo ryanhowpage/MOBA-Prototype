@@ -36,6 +36,19 @@ func _ready() -> void:
 	var client := ClientWorld.new()
 	client.net = DedicatedServer.new()
 	client.net.my_team = 0
+	GunCharge.force = true
+	var gunner := spawn("spall", 1, Vector3.RIGHT)
+	client._units[9] = gunner
+	gunner._windup_left = 0.1
+	gunner._update_model(0.016)
+	gunner.cancel_attack()
+	gunner._update_model(0.016)
+	check(gunner.model.gun_shots != null and gunner.model.attack_kick == 0.0, "A canceled puppet wind-up does not fire the gun")
+	client._on_effects([{"k": "ev", "e": "attack", "u": 9, "x": 1.0, "z": 0.0}])
+	check(gunner.model.attack_kick == 1.0, "An actual gun release kicks even without a wind-up snapshot")
+	client._units.erase(9)
+	gunner.free()
+	GunCharge.force = false
 	client._units[1] = enemy
 	client._units[2] = ally
 	client._targets[1] = enemy.global_position

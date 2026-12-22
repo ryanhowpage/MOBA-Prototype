@@ -1213,7 +1213,8 @@ func _update_model(delta: float) -> void:
 		return
 	var winding := is_winding_up()
 	if puppet:
-		if _model_was_winding and not winding and not StrafeKit.owns(self):
+		# A canceled wind-up also clears the flag. Guns wait for the server's attack event.
+		if _model_was_winding and not winding and model.gun_shots == null and not StrafeKit.owns(self):
 			model.on_attack()
 		# A snapshot has no ability key. Only supply a fallback when idle,
 		# so it cannot restart a real cast that arrived before the dash.
