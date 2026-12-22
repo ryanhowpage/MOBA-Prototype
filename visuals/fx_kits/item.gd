@@ -422,10 +422,15 @@ func tether(shot, rec: Dictionary) -> bool:
 
 
 ## Interceptor Harness coming down on its ally: the shock that slows, as far
-## as it reaches. (Clarity Relay's zone only marks its reach; see _prism.)
-func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
+## as it reaches, so its rim is the dotted slow one. Clarity Relay's zone only
+## marks how far it helps (see _prism), so its rim is never the damage orange.
+func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
+	if _id(rec) == "clarity_relay":
+		mat.set_shader_parameter("edge_color", rec.accent)
 	if _id(rec) != "interceptor_harness":
 		return
+	mat.set_shader_parameter("edge_color", AbilityFx.SLOW_EDGE)
+	mat.set_shader_parameter("rim_style", 2)
 	var r: float = area.radius
 	RiseFx.up(root, RiseFx.slab(), Color("59616F"), rec.color, RiseFx.ring(9, r * 0.42, Vector3(0.75, 0.6, 0.6), 0.65, 0.0, 0.45), 0.75, 0.3, 0.8)
 	PuffFx.burst(root, Color("5E7680"), Color("E8FBFF"), PuffFx.ring(16, r * 0.35, 1.05, r * 1.8, 0.4), 0.8, 0.45)
