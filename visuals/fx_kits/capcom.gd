@@ -46,9 +46,9 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			# The next three crates of the manifest, written in the air.
 			var kinds := ["crate_heal", "crate_shield", "crate_speed"]
 			for i in 3:
-				var at := Vector3((i - 1) * 1.05, 2.9 - 0.75 * absf(i - 1.0), 0.1) * sc
+				var at := Vector3((i - 1) * 1.3, 2.75 - 1.1 * absf(i - 1.0), 0.1) * sc
 				StrandFx.up(root, _sign(kinds[i]), StrandFx.tint(Pickup.kind_color(kinds[i], rec.color)),
-					[[StrandFx.facing(at, 0.72 * sc), 0.1 * i, 0.24 * sc]], 0.95, {"taper": 0.0, "draw_time": 0.25 + 0.1 * i, "climb": 0.35})
+					[[StrandFx.facing(at, 0.95 * sc), 0.08 * i, 0.26 * sc]], 1.0, {"taper": 0.0, "draw_time": 0.22, "climb": 0.35})
 		"comms":
 			_waves(root, rec, ear, 1.0 * sc, 3, 0.45)
 			_static(root, rec, ear, 0.5 * sc, 5)

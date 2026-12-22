@@ -55,9 +55,10 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 ## Treads: dust off the tracks wherever he rolls.
-func idle(_root: Node3D, _rec: Dictionary, champ) -> void:
+func idle(root: Node3D, _rec: Dictionary, champ) -> void:
 	var t := PuffFx.trail(champ, DUST[0], DUST[1], 0.75)
 	if t != null:
+		t.keeper = root
 		t.size = 0.36
 		t.count = 2
 		t.life = 0.6

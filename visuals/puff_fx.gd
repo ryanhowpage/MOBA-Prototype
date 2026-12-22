@@ -111,6 +111,8 @@ class Trail extends Node3D:
 	var up := 0.7
 	## Only while `target` dashes.
 	var dashing := false
+	## Goes with this node too, when set.
+	var keeper = self
 	## Called with (where, which way) for every step, to leave more than dust.
 	var each := Callable()
 	var _last := Vector3.INF
@@ -119,7 +121,7 @@ class Trail extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if not AbilityFx._ok(target) or (dashing and _t > 0.1 and target.get("dashing") != true):
+		if not AbilityFx._ok(target) or not is_instance_valid(keeper) or (dashing and _t > 0.1 and target.get("dashing") != true):
 			queue_free()
 			return
 		var here := Vector3(target.global_position.x, 0, target.global_position.z)

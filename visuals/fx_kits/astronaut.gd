@@ -146,8 +146,10 @@ static func _on_leash(who: WeakRef) -> bool:
 
 
 ## Lifeline: a life ring drops over the ally and the line takes the strain.
-func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:
-	if _rec.ground != "lifering" or root.get_parent().has_meta("life_ring"):
+func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
+	if rec.ground != "lifering":
+		return false
+	if root.get_parent().has_meta("life_ring"):
 		return true
 	var ring := Node3D.new()
 	root.add_child(ring)
