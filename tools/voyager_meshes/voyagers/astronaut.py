@@ -104,14 +104,14 @@ def arm(b, name, side):
     b.add(vm.band(-.462, -.438, .094, .094, 2.1, .010, 16), "team", fore, at=name, ao=False)
     b.add(vm.band(-.535, -.505, .078, .078, 2.1, .020, 16), METAL, fore, at=name)
     b.add(vm.loft([(-.52, .060, .062, 2), (-.60, .056, .060, 2)], 12, cap0=None, cap1=None), GRAY, fore, at=name)
-    b.add(k.fist(side, .026), GRAY, fore, at=name, local=tr(.008 * side, -.635, 0) @ vm.scl(1.28, 1.28, 1.28))
+    b.add(k.fist(-side, .026), GRAY, fore, at=name, local=tr(.008 * side, -.635, 0) @ vm.scl(1.28, 1.28, 1.28))
     if side < 0:
         # The charging glove: a lit emitter over the knuckles and palm, coils.
         glow = "var:_glove_mat"
-        b.add(k.block(.036, .078, .118, .010), METAL, fore, at=name, local=tr(.058, -.612, 0), flat=True)
-        b.add(k.block(.036, .052, .090, .010), glow, fore, at=name, local=tr(.068, -.612, 0), ao=False, flat=True)
+        b.add(k.block(.036, .078, .118, .010), METAL, fore, at=name, local=tr(-.058, -.612, 0), flat=True)
+        b.add(k.block(.036, .052, .090, .010), glow, fore, at=name, local=tr(-.068, -.612, 0), ao=False, flat=True)
         for i, z in enumerate((-.045, -.015, .015, .045)):
-            b.add(vm.ellipsoid(.013, .013, .011, 8, 5), glow, fore, at=name, local=tr(.030, -.684, z), ao=False)
+            b.add(vm.ellipsoid(.013, .013, .011, 8, 5), glow, fore, at=name, local=tr(-.052, -.695, z), ao=False)
         b.add(vm.torus(.074, .010, 16, 5), glow, fore, at=name, local=tr(0, -.560, 0), ao=False)
     else:
         # A wrist slate on the other arm.

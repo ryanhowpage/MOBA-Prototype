@@ -329,8 +329,10 @@ def arm(b, name, side):
     else:
         # The right hand is closed on the axe, a little outside the wrist.
         m = tr(-.030, -.640, 0) @ rot(x=-24) @ vm.scl(1.22, 1.22, 1.22)
-        b.add(k.fist(-1, .021), SLATE, fore, at=name, local=m)
-        b.add(k.block(.020, .070, .100, .006), CREAM, fore, at=name, local=m @ tr(.054, .012, 0), flat=True)
+        b.add(k.fist(1, .021), SLATE, fore, at=name, local=m)
+        # The wrist leans out to meet the palm.
+        b.add(vm.loft([(-.545, .054, .060, 2.1), (-.580, .046, .056, 2.1, -.030, .004), (-.622, .040, .054, 2.1, -.058, .010)], 12, cap0=None, cap1=0), SLATE, fore, at=name)
+        b.add(k.block(.020, .070, .100, .006), CREAM, fore, at=name, local=m @ tr(-.054, .012, 0), flat=True)
 
 
 # ------------------------------------------------------------------ pack

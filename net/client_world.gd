@@ -1540,6 +1540,7 @@ func _on_effects(effects: Array) -> void:
 				a.delay = fx.delay
 				a.fx_style = fx.get("st", "")
 				a.visual_only = true
+				a.sounds_landing = fx.get("lands", false)
 				if fx.has("ring_id"):
 					a.wait_for_result = true
 					a.name = "RedAlert%d" % int(fx.ring_id)

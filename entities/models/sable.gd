@@ -25,6 +25,14 @@ var _edge: StandardMaterial3D
 var _eye: StandardMaterial3D
 var _charm_mat: StandardMaterial3D
 var _specks: Array = []
+## Bare pivots for what hangs off her in the sculpted body.
+var _coat_l: Node3D
+var _coat_r: Node3D
+var _charms: Node3D
+var _sash: Node3D
+var _lantern: Node3D
+## Her right hand, closed round the crescent's grip (see _hold()).
+var _fist: Node3D
 
 
 func _build() -> void:
@@ -88,6 +96,12 @@ func _build() -> void:
 	_knife = pivot(Vector3(0, -0.06, 0.02), hand_l)
 	part(prism(0.04, 0.22, 0.015), _edge, Vector3(0, -0.1, 0), Vector3(180, 0, 0), Vector3.ONE, _knife)
 	part(box(0.03, 0.06, 0.03), mat_trim, Vector3(0, 0.02, 0), Vector3.ZERO, Vector3.ONE, _knife)
+	_coat_l = pivot(Vector3(0.03, 0.07, 0), leg_l)
+	_coat_r = pivot(Vector3(-0.03, 0.07, 0), leg_r)
+	_charms = pivot(Vector3(0, 0.03, 0.125), hips)
+	_sash = pivot(Vector3(0.15, 0.09, 0.055), hips)
+	_lantern = pivot(Vector3(-0.15, 0.05, -0.09), hips)
+	_fist = pivot(_blade.position, hand_r)
 
 
 func _pose(_delta: float) -> void:
@@ -135,6 +149,15 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+	_hold()
+
+
+## Keeps her fist closed square on the crescent's grip. As the blade turns
+## point-down (E) she spins the grip in her hand and ends up holding it the
+## other way up, with no jump on the way there or back.
+func _hold() -> void:
+	var a := _blade.rotation.x
+	_fist.rotation.x = a - PI * smoothstep(1.4, 2.3, a)
 
 
 ## The ability poses, over the walk and idle (t = cast_t(), w = cast_env()).
@@ -203,3 +226,4 @@ func _cast_pose(t: float, w: float) -> void:
 ## The blade slips from her hand as she kneels.
 func _death_extra(d: float) -> void:
 	_blade.rotation.x = lerpf(0.0, 1.2, ease01(d))
+	_hold()

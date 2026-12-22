@@ -605,8 +605,8 @@ def arm(b, name, hand, side, pad):
     g.suit(vm.loft([(.052, .080, .084, 2.1), (.030, .086, .090, 2.1), (.004, .074, .080, 2.1), (-.015, .056, .064, 2.1)], 14, cap0=None, cap1=0), SOFT)
     g.small(hoop(.018, .036, .092, .096, 2.1), TAPE)
     if side < 0:
-        g.suit(k.fist(side, .024), SOFT, tr(.004 * side, -.040, .030) @ rot(x=20) @ scl(1.42, 1.42, 1.42))
-        g.small(k.block(.026, .060, .128, .006), LEATHER, tr(.066, -.020, .026) @ rot(x=20), flat=True)
+        g.suit(k.fist(-side, .024), SOFT, tr(.004 * side, -.040, .030) @ rot(x=20) @ scl(1.42, 1.42, 1.42))
+        g.small(k.block(.026, .060, .128, .006), LEATHER, tr(-.080, -.024, .030) @ rot(x=20), flat=True)
     else:
         g.suit(k.open_hand(side, 1.5, 1.32), SOFT, tr(0, .008, 0))
         # Mission patch: Home's planet on the shoulder.
