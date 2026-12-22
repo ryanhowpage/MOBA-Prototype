@@ -25,6 +25,9 @@ var shapes: Array = []
 ## Which of those are wave fronts as wide as what they hit. They get a team
 ## band along their foot, like the plain "front", and not a round halo.
 var fronts: Array = []
+## False when the kit throws its own pieces, so the recipe's flat motes stay
+## away from its landings, hits and buffs.
+var motes := true
 
 ## Recipe key or Voyager id -> its kit, or null.
 static var _kits := {}

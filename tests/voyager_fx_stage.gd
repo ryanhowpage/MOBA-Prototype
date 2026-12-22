@@ -171,6 +171,10 @@ func _film(id: String) -> void:
 			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
+			if p.is_charging():
+				# A charged ability: hold it a moment, then let it go.
+				await _frames(12)
+				p.release_charge(aim)
 			life = a.charge_time + a.delay + (a.flight_time if a.kind in ["transfer_orbit", "drop"] else 0.0) \
 					+ (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield", "flare_aura", "orbit_lock"] else 1.1)
 		if _last > 0.0:

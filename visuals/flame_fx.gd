@@ -37,7 +37,9 @@ class Fire extends MultiMeshInstance3D:
 ## A fire with a long `life` (a warning, a shot's tail) keeps throwing embers.
 ## A fire along a line (a burning trail) gives its floor's half size (x, z) as
 ## `bed`, so its light and embers fill that strip instead of a circle.
-static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed := Vector2.ZERO) -> Fire:
+## Without `embers` it is the tongues alone, for a shape that isn't round (a
+## trail, a blade) and throws its own.
+static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed := Vector2.ZERO, embers := true) -> Fire:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	quad.center_offset = Vector3(0, 0.5, 0)
@@ -71,7 +73,8 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed 
 	fire.mat.set_shader_parameter("hot", Color(colors[2]))
 	fire.material_override = fire.mat
 	root.add_child(fire)
-	_embers(fire, colors, tongues, life, bed)
+	if embers:
+		_embers(fire, colors, tongues, life, bed)
 	return fire
 
 

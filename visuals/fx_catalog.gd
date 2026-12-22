@@ -221,11 +221,11 @@ const RECIPES := {
 	"passive:redshift/image_pop": ["FFC0CC", "FF4AB0", "doppler", "", "burst", ""],
 	"passive:redshift/image_swap": ["FF2AA4", "FFE0E8", "doppler", "", "implode", ""],
 	# Drydock: yard-yellow sparks and welding light ("rivets").
-	"drydock:Q": ["FFE93A", "FFCB20", "rivets", "", "burst", "bolt"],
-	"drydock:W": ["FFF04A", "5FF3FF", "rivets", "grid", "pillar", ""],
-	"drydock:E": ["FFDE20", "FFFFFF", "rivets", "chevrons", "implode", "knife"],
-	"drydock:R": ["FFF370", "5FFFD0", "rivets", "hex", "nova", ""],
-	"passive:drydock": ["FFEC60", "5FFFD0", "rivets", "", "ring", ""],
+	"drydock:Q": ["FFE93A", "FFCB20", "rivets", "bolt_hole", "kit", "hex_bolt"],
+	"drydock:W": ["FFF04A", "5FF3FF", "rivets", "scaffold", "kit", ""],
+	"drydock:E": ["FFDE20", "5FFFD0", "rivets", "tow_clamp", "kit", "jaws"],
+	"drydock:R": ["FFF370", "5FFFD0", "rivets", "dry_dock", "kit", ""],
+	"passive:drydock": ["FFEC60", "5FFFD0", "rivets", "repair_order", "kit", ""],
 	"truss:Q": ["4CFFC5", "FFDF00", "arcs", "arc_turret", "kit", "bolt"],
 	"truss:W": ["3EE0AE", "FFDF00", "panels", "blast_wall", "kit", ""],
 	"truss:E": ["5CFFD0", "FFE540", "static", "tripwire", "kit", ""],
@@ -340,17 +340,17 @@ const RECIPES := {
 	# Pollinate (heal_near_target): a pollen-gold bloom over Bloom's green.
 	"passive:bloom/heal_near_target": ["CEFF8A", "FFF38A", "petals", "petals", "crown", ""],
 
-	"breach:Q": ["FFA62A", "FFD1B0", "blast", "cracks", "burst", ""],
-	"breach:W": ["FFC055", "FFFFFF", "blast", "rings", "ring", ""],
-	"breach:E": ["FFB444", "F4F4F4", "blast", "hex", "spiral", ""],
-	"breach:R": ["FF2086", "FFCA60", "blast", "cracks", "nova", ""],
-	"passive:breach": ["FFC870", "FFFFFF", "blast", "", "wings", ""],
+	"breach:Q": ["FFA62A", "FFD1B0", "blast", "charge_ring", "kit", ""],
+	"breach:W": ["FFC055", "FFFFFF", "blast", "ripple", "kit", ""],
+	"breach:E": ["EFE3D2", "FFB444", "blast", "plating", "kit", ""],
+	"breach:R": ["FF2086", "FFCA60", "blast", "torn_hull", "kit", ""],
+	"passive:breach": ["FFC870", "FFFFFF", "blast", "momentum", "kit", ""],
 
-	"bulkhead:Q": ["8FB4D9", "FFE940", "panels", "grid", "ring", ""],
-	"bulkhead:W": ["6FCEDC", "FFF38A", "panels", "hex", "pillar", ""],
-	"bulkhead:E": ["FFE940", "8FB4D9", "panels", "chevrons", "sigil", ""],
-	"bulkhead:R": ["FFB43A", "FFE940", "panels", "sigil", "pillar", ""],
-	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "", "crown", ""],
+	"bulkhead:Q": ["8FB4D9", "FFE940", "panels", "blast_door", "kit", ""],
+	"bulkhead:W": ["6FCEDC", "FFF38A", "panels", "hatch", "kit", ""],
+	"bulkhead:E": ["FFE940", "8FB4D9", "panels", "leak", "kit", ""],
+	"bulkhead:R": ["DCE8EE", "FFE940", "panels", "decompress", "kit", ""],
+	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "brace", "kit", ""],
 
 	"chorus:Q": ["8F7AFF", "CCA0FF", "notes", "waves", "wings", ""],
 	"chorus:W": ["F8A0FF", "FFFFFF", "notes", "waves", "spiral", ""],
@@ -397,11 +397,11 @@ const RECIPES := {
 	"glass:R": ["FFFFFF", "D48AFF", "shards", "", "nova", "swarm"],
 	"passive:glass": ["FFB0CD", "FFFFFF", "shards", "", "crown", ""],
 
-	"regolith:Q": ["C0A486", "F4F4F4", "debris", "rings", "burst", "orb"],
-	"regolith:W": ["A08970", "FFE273", "debris", "rings", "ring", ""],
-	"regolith:E": ["D0B292", "EAFF8C", "debris", "hex", "ring", ""],
-	"regolith:R": ["FFD4B2", "FFEC90", "debris", "spiral", "nova", ""],
-	"passive:regolith": ["E0BF9D", "FFFFFF", "debris", "", "crown", ""],
+	"regolith:Q": ["C0A486", "F4F4F4", "debris", "ram_track", "kit", ""],
+	"regolith:W": ["A08970", "FFE273", "debris", "charge_pit", "kit", ""],
+	"regolith:E": ["B8A894", "EAFF8C", "debris", "ore_plate", "kit", ""],
+	"regolith:R": ["F4DCC4", "FFEC90", "debris", "bore_hole", "kit", ""],
+	"passive:regolith": ["E0BF9D", "FFFFFF", "debris", "ore_vein", "kit", ""],
 
 	"ion:Q": ["8D6AFF", "FFFFFF", "arcs", "", "burst", "bolt"],
 	"ion:W": ["7D4AFF", "B0D5FF", "arcs", "cracks", "sigil", ""],
@@ -475,11 +475,11 @@ const RECIPES := {
 	"salvor:R": ["E1FF40", "70FFD0", "scrap", "reel_in", "kit", ""],
 	"passive:salvor": ["BDD060", "FFFFFF", "scrap", "heavy_haul", "kit", ""],
 
-	"shear:Q": ["FFFE30", "FFFFFF", "molten", "spokes", "ring", ""],
-	"shear:W": ["FDFF60", "FFE320", "molten", "", "spiral", ""],
-	"shear:E": ["FEFFA0", "F4F4F4", "molten", "cracks", "wings", "knife"],
-	"shear:R": ["FFF420", "FEFFC0", "molten", "chevrons", "burst", "wave"],
-	"passive:shear": ["FFFF50", "FFFFFF", "molten", "", "crown", ""],
+	"shear:Q": ["FFFE30", "FFFFFF", "molten", "saw_ring", "kit", ""],
+	"shear:W": ["FDFF60", "FFE320", "molten", "cut_line", "kit", ""],
+	"shear:E": ["FAFFA0", "F4F4F4", "molten", "torch_scar", "kit", ""],
+	"shear:R": ["FFF420", "FEFFC0", "molten", "molten_run", "kit", ""],
+	"passive:shear": ["FFFF50", "FFFFFF", "molten", "hot_edge", "kit", ""],
 	# Shear's heals (Molten Edge's cut heal, Cutting Torch Dash's pass heal):
 	# a warm yellow drawn back into Shear, with a pale green heal glint.
 	"passive:shear/molten_heal": ["FFF65A", "E9FFA0", "molten", "", "ring", ""],
@@ -751,18 +751,6 @@ static func form_key(caster, champ: String, k: String) -> String:
 			and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k
 	return champ + ":" + k
-
-
-## Dash trails (abilities/trail_zone.gd) that draw their own look instead
-## of the plain "burn" or "frost" strip: effect key -> look.
-##   "seam"  a molten fissure torn into the ground (Molten Breach).
-const TRAIL_LOOKS := {"shear:R": "seam"}
-
-
-## How a trail laid by effect `key` looks: its own look from TRAIL_LOOKS,
-## else `look` ("burn" or "frost") as the simulation set it.
-static func trail_look(key: String, look: String) -> String:
-	return TRAIL_LOOKS.get(key, look)
 
 
 ## "flashpoint" for a champion built from res://data/flashpoint.tres.
