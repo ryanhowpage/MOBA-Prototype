@@ -236,6 +236,12 @@ var muted := false
 ## Tests, renders and captures never play through the speakers, whatever the
 ## saved volume says. Sounds still start, so tests can check them.
 var silent_run := false
+## A replay is on its way to another moment (net/replay_player.gd): silent for
+## that long, whatever the volume settings do meanwhile.
+var hushed := false:
+	set(on):
+		hushed = on
+		_apply_volumes()
 ## Track names the match asks for; a file must exist in audio/music/ to play.
 var music_track := ""
 
@@ -361,7 +367,7 @@ func _apply_volumes() -> void:
 			continue
 		var v: float = volumes.get(b, 1.0)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
-		AudioServer.set_bus_mute(i, v <= 0.001 or (b == "Master" and (muted or silent_run)))
+		AudioServer.set_bus_mute(i, v <= 0.001 or (b == "Master" and (muted or silent_run or hushed)))
 
 
 func load_settings() -> void:

@@ -110,6 +110,8 @@ signal announce_received(sender: String, text: String)
 ## A teammate's minimap stroke (world x/z points).
 signal stroke_received(points: PackedVector2Array, sender: String)
 signal match_over(winner_team: int)
+## A Top Play arrived whole, or the match has none.
+signal top_plays_changed
 ## Client: this team's surrender vote changed (see surrender_state).
 signal surrender_received(state: Dictionary)
 ## Client: a chat line (core/chat.gd) for us: scope Chat.TEAM or Chat.ALL,
@@ -316,7 +318,10 @@ signal disconnected
 ## 143: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title,
 ##      banner and Voyager mastery on seat cards, and the owner's look on wards.
 ## 144: private state carries "recap", what killed you (core/death_recap.gd).
-const PROTOCOL_VERSION := 144
+## 145: lobby state "report": the match's id and the signed-in players in it
+##      (core/reports.gd).
+## 146: Top Plays after a match (_top_play, and `plays` on _match_over).
+const PROTOCOL_VERSION := 146
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -455,6 +460,8 @@ var _decisions: DecisionLog
 var record_replays := false
 var replay_dir := "user://replays"
 var _rec: ReplayRecorder = null
+## Cuts and sends the finished match's Top Plays while the results show.
+var _reel: TopPlaysReel = null
 var _orders: PlayerOrderLog
 var _rec_view := {}
 var _rec_effects: Array = []
@@ -525,6 +532,15 @@ var _account_replacement := false
 var _return_seats := {}
 var _return_watchers := {}
 var _report_accounts := {}
+## What players typed this match, for the account service only: a person who
+## reads a report sees what was really said (tools/accounts/reports.go).
+var _match_chat: Array = []
+const MATCH_CHAT_MAX := 600
+## This match's id at the account service, and every signed-in player who had a
+## seat in it: {id (the Voyager's net id), account, name, team, voyager, gone}.
+## A leaver stays the one on that seat until somebody else takes it ("gone").
+var _match_id := ""
+var _match_people: Array[Dictionary] = []
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
 ## who arrives during the results screen still gets the post-game summary.
@@ -661,6 +677,13 @@ var surrender_state := {}
 ## Client: every champion's post-game stats row (MatchStats.summary_rows),
 ## MVP scored by the server, sent with the match result. Empty until then.
 var final_stats: Array = []
+## Client: the finished match's Top Plays, best first, as TopPlays.unpack()
+## gives them. They arrive a few seconds after the result.
+var top_plays: Array = []
+## Client: the server is still cutting or sending them.
+var top_plays_coming := false
+## Client: play -> the pieces of its clip so far.
+var _top_play_pieces := {}
 ## Client: seconds the server shows the results before the next lobby.
 var results_time := -1.0
 ## Process id of the server this game started for "Host game", or 0.
@@ -689,6 +712,24 @@ func _reset_world_messages(awaiting: bool) -> void:
 	last_watch_state = {}
 	last_snapshot_tick = 0
 	_loading_events.clear()
+	_top_play_pieces.clear()
+	top_plays = []
+	top_plays_coming = false
+
+
+## Replays: what a client would hold at another moment of the recording.
+func load_replay_state(state: ReplayState) -> void:
+	_reset_world_messages(false)
+	known_units = state.units.duplicate()
+	_snap_rows = state.rows.duplicate()
+	last_roster = state.roster
+	last_props = state.props
+	last_watch_state = state.watch
+	last_snapshot_tick = state.tick
+	if not state.over:
+		winner_team = -1
+		final_match_seconds = 0.0
+		final_stats = []
 
 
 func _remember_world_event(event: StringName, args: Array) -> void:
@@ -1046,6 +1087,7 @@ func _start_recording() -> void:
 		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),
 		"team_count": team_count(), "team_names": comp.team_names.duplicate(),
 		"started_at": Time.get_datetime_string_from_system(true)}
+	_rec.reel = TopPlaysReel.new()
 	if not _rec.open(replay_dir, header, port):
 		_rec = null
 		return
@@ -1081,6 +1123,9 @@ func _finish_order_log(result_path := "") -> void:
 
 func _stop_recording() -> void:
 	_finish_order_log()
+	if _reel != null:
+		_reel.cancel()
+		_reel = null
 	if _decisions != null:
 		_decisions.close()
 		_decisions = null
@@ -1235,6 +1280,7 @@ func _server_tick(delta: float) -> void:
 		PHASE_RESULTS:
 			# Shorter again once no delayed viewer is left to wait for.
 			_restart_left -= delta
+			_send_top_plays(delta)
 			var limit := _results_wait(draft_rules.results_time)
 			if _restart_left > limit:
 				_restart_left = limit
@@ -1901,7 +1947,32 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"selection": _selection_state(), "order_fixed": comp.first_team >= 0,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
 		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots, "ranked": ranked.id if ranked != null else "",
-		"queue_mode": ranked.mode if ranked != null else ""}
+		"queue_mode": ranked.mode if ranked != null else "", "report": _report_state(peer_id)}
+
+
+## Who a signed-in player can report: {match, people: {net id: [account, name]}}.
+## Empty for everyone else, so account ids stay out of replays too.
+func _report_state(peer_id: int) -> Dictionary:
+	if _match_id == "" or not phase in [PHASE_MATCH, PHASE_RESULTS] or not _peers.get(peer_id, {}).has("account"):
+		return {}
+	var people := {}
+	for who in _match_people:
+		if not who.gone:
+			people[who.id] = [who.account, who.name]
+	return {"match": _match_id, "people": people}
+
+
+## Notes who took this Voyager's seat; a guest only ends the last one's claim.
+func _note_person(p: Dictionary, champ) -> void:
+	var id: int = champ.get_meta("net_id")
+	var account: String = p.get("account", "")
+	_match_people = _match_people.filter(func(who: Dictionary) -> bool: return who.account != account)
+	for who in _match_people:
+		if who.id == id:
+			who.gone = true
+	if account != "":
+		_match_people.append({"id": id, "account": account, "name": p.name, "team": champ.team, "voyager": champ.unit_name, "gone": false})
+	_broadcast_lobby()
 
 
 ## True if spectator `peer_id` may start a match of bots only (Watch Bots):
@@ -2510,6 +2581,9 @@ func _begin_drafted_match() -> void:
 	Game.paused = false
 	draft = null
 	phase = PHASE_MATCH
+	_match_id = GameAccountService.new_match_id() if accounts != null and accounts.mode != "off" else ""
+	_match_people.clear()
+	_match_chat.clear()
 	_broadcast_lobby()
 	var built_at := Time.get_ticks_msec()
 	Game.picked_match_setup = _drafted_setup()
@@ -2582,6 +2656,8 @@ func _assign_champion(peer_id: int) -> void:
 		_report_accounts[champ.get_meta("net_id")] = p.account
 	else:
 		_report_accounts.erase(champ.get_meta("net_id"))
+	if _match_id != "":
+		_note_person(p, champ)
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team, _load_round, _load_left >= 0, _seat_loads())
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
 	print("DedicatedServer: peer %d plays %s (%s team)"
@@ -4238,14 +4314,18 @@ func _on_match_ended(team: int) -> void:
 	_last_result = [team, rows, duration]
 	var wait := _results_wait(draft_rules.results_time)
 	for id in _peers:
-		_match_over.rpc_id(id, team, rows, wait, duration)
+		_match_over.rpc_id(id, team, rows, wait, duration, _rec != null)
 	for id in _watchers():
 		# A delayed viewer gets this that much later, with that much less left.
 		var left := wait - spectator_delay if _is_delayed(id) else wait
 		if id == RECORDER_ID:
 			left = draft_rules.results_time
-		_send(id, &"_match_over", [team, rows, left, duration])
+		_send(id, &"_match_over", [team, rows, left, duration, _rec != null and id != RECORDER_ID])
 	phase = PHASE_RESULTS
+	if _rec != null:
+		_rec.flush()
+		_reel = _rec.reel
+		_reel.start(_rec.path)
 	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
 		_notice_everyone(series_line, Game.team_color(team))
@@ -4268,6 +4348,7 @@ func _on_match_ended(team: int) -> void:
 	_finish_order_log(path if comp.event_match != "" or ranked != null else "")
 	if accounts != null and accounts.mode != "off":
 		var report := result.duplicate(true)
+		report.match_id = _match_id
 		for side in report.teams:
 			for row in side.players:
 				var played := _peers.values().any(func(p: Dictionary) -> bool: return is_instance_valid(p.champ) and p.champ.get_meta("net_id", -1) == row.id)
@@ -4278,6 +4359,12 @@ func _on_match_ended(team: int) -> void:
 		if ranked != null:
 			report["ranked"] = ranked.report()
 			ranked.over = true
+		# People whose seat went to someone else have no row of their own.
+		var seated := _report_accounts.values()
+		report["replaced"] = _match_people.filter(func(who: Dictionary) -> bool: return who.gone and not who.account in seated).map(
+			func(who: Dictionary) -> Dictionary: return {"account": who.account, "name": who.voyager, "team": who.team})
+		if not _match_chat.is_empty():
+			report["chat"] = _match_chat.duplicate()
 		# Match History (ui/match_history_screen.gd) offers it while the server has it.
 		if _rec != null:
 			report["replay"] = _rec.path.get_file()
@@ -4286,6 +4373,19 @@ func _on_match_ended(team: int) -> void:
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
 	_restart_left = wait
 	_broadcast_lobby()
+
+
+## The match's Top Plays, a piece at a time, once they're cut.
+func _send_top_plays(delta: float) -> void:
+	if _reel == null:
+		return
+	var piece := _reel.next(delta)
+	if piece.is_empty():
+		return
+	for id in _peers:
+		_send(id, &"_top_play", piece)
+	for id in _spectators:
+		_send(id, &"_top_play", piece)
 
 
 func _is_delayed(peer_id: int) -> bool:
@@ -4358,6 +4458,9 @@ func _back_to_lobby() -> void:
 	_held_seats.clear()
 	_held_labels.clear()
 	_report_accounts.clear()
+	_match_chat.clear()
+	_match_people.clear()
+	_match_id = ""
 	_selection = {}
 	_selected_first = -1
 	_last_result = []
@@ -6167,12 +6270,43 @@ func _stroke(points: PackedVector2Array, sender: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _match_over(team: int, stats: Array, results_seconds: float, duration: float) -> void:
+func _match_over(team: int, stats: Array, results_seconds: float, duration: float, plays := false) -> void:
+	top_plays_coming = plays
 	final_match_seconds = duration
 	final_stats = stats
 	results_time = results_seconds
 	winner_team = team
 	match_over.emit(team)
+
+
+## One piece of play `index` (of `count`), out of `parts`, on its own channel
+## (net/top_plays_reel.gd). A `count` of 0: the match had none.
+@rpc("authority", "call_remote", "reliable", 3)
+func _top_play(index: int, count: int, part: int, parts: int, bytes: PackedByteArray) -> void:
+	if winner_team < 0 or replaying:
+		return
+	if count <= 0:
+		top_plays_coming = false
+		top_plays_changed.emit()
+		return
+	if count > TopPlays.COUNT or index != top_plays.size() or parts > TopPlaysReel.MAX_PIECES:
+		return
+	var got: Array = _top_play_pieces.get_or_add(index, [])
+	if part != got.size():
+		return
+	got.append(bytes)
+	if got.size() < parts:
+		return
+	var whole := PackedByteArray()
+	for b in got:
+		whole.append_array(b)
+	_top_play_pieces.erase(index)
+	var clip := TopPlays.unpack(whole)
+	if clip.is_empty():
+		return
+	top_plays.append(clip)
+	top_plays_coming = top_plays.size() < count
+	top_plays_changed.emit()
 
 
 ## Enter / Shift+Enter in a match (ui/chat_box.gd): a chat line for the
@@ -6206,6 +6340,8 @@ func rpc_chat(scope: int, text: String, quick: int) -> void:
 	var voyager: String = c.data.display_name if c != null and is_instance_valid(c) else ""
 	var sender := str(d.get("name", "?"))
 	print("DedicatedServer: chat [%s] %s (%s, %s): %s" % [Chat.scope_tag(scope), sender, voyager, Game.team_name(team), line])
+	if quick < 0 and d.has("account") and _match_chat.size() < MATCH_CHAT_MAX:
+		_match_chat.append({"t": snappedf(Game.match_time, 0.1), "all": scope == Chat.ALL, "account": d.account, "text": line})
 	var teams := {}
 	for id in _peers:
 		teams[id] = int(_peers[id].get("team", -1))

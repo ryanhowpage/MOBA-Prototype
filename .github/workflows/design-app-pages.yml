@@ -84,7 +84,11 @@ jobs:
           mkdir -p live/tools/design_app/gen snapshots
           cp dev/tools/design_app/gen/dump_codex.gd live/tools/design_app/gen/
           for channel in dev live; do
-            ~/godot-editor/godot --headless --path "$channel" --import || true
+            # Godot's import sometimes crashes on its first file; the next try works.
+            for try in 1 2 3; do
+              if ~/godot-editor/godot --headless --path "$channel" --import; then break; fi
+              echo "::warning::Godot's import of $channel stopped (try $try)"
+            done
             ~/godot-editor/godot --headless --path "$channel" --script res://tools/design_app/gen/dump_codex.gd -- "$PWD/snapshots/$channel.json" 2>&1 | tee "$channel.log"
             if grep -F 'SCRIPT ERROR:' "$channel.log"; then exit 1; fi
             test -s "snapshots/$channel.json"

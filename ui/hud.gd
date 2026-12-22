@@ -262,6 +262,8 @@ func _ready() -> void:
 	_scores = Scoreboard.new()
 	_scores.champ = champ
 	_scores.visible = false
+	Reports.sent.clear()
+	tree_exiting.connect(Social.close_report)
 	add_child(_scores)
 	_anchor(_scores, 0.5, 0.5, 0.5, 0.5, -Scoreboard.WIDTH / 2.0, -100, Scoreboard.WIDTH / 2.0, 100)
 
@@ -1167,7 +1169,7 @@ func _process(_delta: float) -> void:
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open() \
-			and not (get_viewport().gui_get_focus_owner() is LineEdit)
+			and not (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit)
 	# The talent and stat pickers share the chat's corner: the closed log waits.
 	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:
@@ -1179,6 +1181,8 @@ func _process(_delta: float) -> void:
 	if overlay != _overlay_open:
 		_overlay_open = overlay
 		_refresh_side_panels()
+	if _scores.visible:
+		_scores.reporting = online and Reports.look(DedicatedServer.instance(get_tree()))
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
@@ -1384,6 +1388,11 @@ func _watch_quest() -> void:
 	_quest_item = held
 
 
+## The scoreboard keeps the final numbers (ClientWorld.open_clips).
+func freeze_scores() -> void:
+	_scores.freeze()
+
+
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 	if _feed != null and text != "":
 		_feed.add_line(text, col)
@@ -1526,6 +1535,8 @@ func mouse_over_ui() -> bool:
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
 		return true
+	if _scores.over_flag():
+		return true
 	# The open chat box (closed, its log lets clicks through).
 	if _chat != null and _chat.is_open() and _chat.get_global_rect().has_point(m):
 		return true
@@ -1629,6 +1640,14 @@ func _show_post_game(winner_team: int) -> void:
 		_post_game.from_queue = net.queue_mode() != ""
 		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
 			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
+	_post_game.reporting = Reports.look(net)
+	if net != null:
+		for r: Dictionary in rows:
+			for u in Game.units:
+				if is_instance_valid(u) and u.is_champion and u.get_meta("net_id", -1) == int(r.id):
+					r.player = Reports.player_of(u)
+					r.person = Reports.person_on(u)
+					r.left = u.player_name == ""
 	_post_game.set_rows(rows)
 	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)
 	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty() and mine[0].card[2] > 0:
@@ -1646,11 +1665,23 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	# The Top Plays hide the HUD (ClientWorld.open_clips): what belongs to the
+	# results moves to a layer of its own.
+	if net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty()):
+		var results := CanvasLayer.new()
+		results.name = "Results"
+		results.layer = layer
+		add_child(results)
+		for c: Control in [dim, _post_game, _scores, _chat, _note]:
+			if c != null:
+				c.reparent(results, false)
+		_post_game.dimmer = dim
+		_post_game.follow_top_plays(net)
 	# Post-game chat ("gg") stays usable: the chat box, then the note box,
 	# go back on top of the results.
 	if _chat != null:
-		move_child(_chat, get_child_count() - 1)
+		_chat.move_to_front()
 	if _note != null:
-		move_child(_note, get_child_count() - 1)
+		_note.move_to_front()
 	_post_game.visibility_changed.connect(func() -> void:
 		dim.visible = _post_game.visible)
