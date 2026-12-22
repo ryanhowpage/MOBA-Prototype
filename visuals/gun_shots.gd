@@ -251,12 +251,13 @@ static func _in_sight(u: Variant) -> bool:
 ## Draws the part of a cast's own effects (FxKit.acted) that belongs at the gun:
 ## `wait` seconds after the cast, when the pose has the barrel up, `draw` gets a
 ## node under `root` at the muzzle of `u`'s gun, its +Z along `way`. Without a
-## gun that the viewer can see, the node is at `spot` in that frame instead.
+## gun that the viewer can see, or once `u` has left `root`, the node is at
+## `spot` in that frame instead.
 static func at_muzzle(u: Variant, root: Node3D, way: Vector3, spot: Vector3, wait: float, draw: Callable) -> void:
 	var f := PilotFx.aimed(root, way)
 	f.position = f.basis * spot
 	var place := func() -> void:
-		var at: Variant = muzzle(u) if is_instance_valid(u) else null
+		var at: Variant = muzzle(u) if is_instance_valid(u) and Game.flat_dist(root.global_position, u.global_position) < 1.0 else null
 		if at != null:
 			f.global_position = at
 		draw.call(f)
