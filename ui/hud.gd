@@ -45,6 +45,7 @@ var _post_game: PostGameScreen
 var _objective_status := Label.new()
 var _recall: ProgressBar
 var _help_scroll := ScrollContainer.new()
+var _controls_top := HELP_TOP
 ## What the box holds: the Basics reminder text, or the full controls list.
 var _help_box := VBoxContainer.new()
 var _help: Label
@@ -380,7 +381,8 @@ func _place_top_corners() -> void:
 		_buffs.position.y = 150.0 + drop
 	var buttons_drop := bar.y if _corner.get_combined_minimum_size().x > room else 0.0
 	_corner.position.y = 10.0 + buttons_drop
-	_help_scroll.offset_top = maxf(HELP_TOP + buttons_drop, bar.y + 8.0 if HELP_WIDTH > room else HELP_TOP)
+	_controls_top = maxf(HELP_TOP + buttons_drop, bar.y + 8.0 if HELP_WIDTH > room else HELP_TOP)
+	_help_scroll.offset_top = _controls_top
 
 
 func _build_corner_buttons() -> void:
@@ -710,10 +712,13 @@ func _place_feed() -> void:
 		return
 	var screen := get_viewport().get_visible_rect().size
 	if _help_scroll.visible and _help_expanded and get_window().content_scale_factor > 1.0 \
-			and _help_scroll.position.x - 8.0 < screen.x * 0.5 + FEED_MIN_WIDTH * 0.5:
+			and screen.x - 16.0 - HELP_WIDTH - 8.0 < screen.x * 0.5 + FEED_MIN_WIDTH * 0.5:
 		_place_controls_above_feed(screen)
 		return
+	_feed.scale = Vector2.ONE
 	_help_scroll.scale = Vector2.ONE
+	if _help_scroll.is_inside_tree():
+		_help_scroll.position = Vector2(screen.x - 16.0 - HELP_WIDTH, _controls_top)
 	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
 	var half_height := FEED_HEIGHT / 2.0
 	var center_y := screen.y * FEED_CENTER_Y
@@ -730,11 +735,7 @@ func _place_feed() -> void:
 	var bottom := center_y + half_height
 	# Stay above the relic picker, recall bar, objective status line (cell and
 	# ruin channels) and the minimap when they are under it.
-	var limit := screen.y + _objective_status.offset_top - 8.0
-	if _relic_picker != null and _relic_picker.visible:
-		limit = minf(limit, _relic_picker.position.y)
-	if _recall != null:
-		limit = minf(limit, screen.y + _recall.offset_top - 8.0)
+	var limit := _announcement_limit(screen)
 	if _minimap != null and _minimap.visible:
 		var map_left := _minimap.offset_left + (screen.x if _minimap.anchor_left > 0.5 else 0.0)
 		var map_right := _minimap.offset_right + (screen.x if _minimap.anchor_right > 0.5 else 0.0)
@@ -794,44 +795,87 @@ func _place_feed() -> void:
 	_anchor(_feed, 0, 0, 0, 0, center_x - half_width, top, center_x + half_width, bottom)
 
 
-## At large UI scales, reserve a heading and three key rows before fitting
-## announcements. On short screens use the space beside the map and portraits.
+func _announcement_limit(screen: Vector2) -> float:
+	var limit := screen.y + _objective_status.offset_top - 8.0
+	if _relic_picker != null and _relic_picker.visible:
+		limit = minf(limit, _relic_picker.position.y)
+	if _recall != null:
+		limit = minf(limit, screen.y + _recall.offset_top - 8.0)
+	return limit
+
+
+## Leave the channel and recall strip free. If even two rows and a wrapped
+## announcement cannot fit above it, put Controls below the strip instead.
 func _place_controls_above_feed(screen: Vector2) -> void:
 	var box := _help_scroll
 	var pad := box.get_theme_stylebox("panel").get_minimum_size().y
-	var height := minf(124.0, _help_box.get_combined_minimum_size().y + pad)
-	var bottom := minf(_panel.position.y, _items.position.y) - 8.0
-	var left := 8.0
-	var right := screen.x - 8.0
-	var fit := 1.0
+	var limit := _announcement_limit(screen)
+	var below := limit - _controls_top < 0.75 * 124.0 + 62.0
+	var hud_top := minf(_panel.position.y, _items.position.y) - 8.0
+	var banner_y := minf(_recall.get_rect().end.y + 4.0, hud_top - 26.0)
+	var y := maxf(_controls_top, _recall.get_rect().end.y + 8.0) if below else _controls_top
+	if below and _bond_banner.visible:
+		y = maxf(y, banner_y + 30.0)
+	var height := minf(100.0 if below else 124.0, _help_box.get_combined_minimum_size().y + pad)
+	var timers := _objectives.get_rect()
+	var available := _announcement_span(8.0, screen.x - 16.0, y, y + height + 8.0)
+	var left := available.x
+	var right := available.y
+	# Use the gap to the right of the timers, or the space below them.
+	if y < timers.end.y and right - timers.end.x - 8.0 >= HELP_WIDTH * 0.75:
+		left = maxf(left, timers.end.x + 8.0)
+	elif below:
+		y = maxf(y, timers.end.y + 4.0)
+	var fit := minf(1.0, (right - left) / HELP_WIDTH)
+	if below:
+		fit = minf(fit, (hud_top - y) / maxf(height, 1.0))
+	else:
+		fit = minf(fit, (limit - y - 62.0) / maxf(height, 1.0))
+	box.scale = Vector2.ONE * clampf(fit, 0.75, 1.0)
+	box.position = Vector2(right - HELP_WIDTH * box.scale.x, y)
+	box.offset_bottom = y + height
+	var top := TopBar.bar_size().y + 8.0 if below else box.get_global_rect().end.y + 8.0
+	if _respawn.visible:
+		top = maxf(top, _respawn.get_global_rect().end.y + 6.0)
+		# Dead players cannot recall. Use the free strip until the next panel.
+		if below and not _recall.visible and (_relic_picker == null or not _relic_picker.visible):
+			limit = minf(box.position.y, banner_y if _bond_banner.visible else hud_top) - 8.0
+	var room := maxf(1.0, limit - top)
+	# A VBox keeps at least its newest line, even when it wraps to two rows.
+	var k := clampf(room / 54.0, 0.75, 1.0)
+	_feed.scale = Vector2.ONE * k
+	_feed.max_height = clampf(room / k, 1.0, FEED_HEIGHT)
+	var start := timers.end.x + 8.0 if top < timers.end.y else 8.0
+	var end := screen.x - 8.0
+	if top < _corner.get_rect().end.y:
+		end = _corner.get_rect().end.x - _corner.get_combined_minimum_size().x - 8.0
+	var span := _announcement_span(start, end, top, top + _feed.max_height * k)
+	start = span.x
+	end = span.y
+	var feed_w := minf(FEED_WIDTH, maxf(1.0, end - start) / k)
+	var x := clampf((screen.x - feed_w * k) * 0.5, start, end - feed_w * k)
+	_anchor(_feed, 0, 0, 0, 0, x, top, x + feed_w, top + _feed.max_height)
+	if _bond_banner.visible:
+		var banner_left := timers.end.x + 8.0 if banner_y < timers.end.y else 8.0
+		var bounds := _announcement_span(banner_left, screen.x - 8.0, banner_y, banner_y + 26.0)
+		var width := minf(FEED_WIDTH, bounds.y - bounds.x)
+		var bx := clampf((screen.x - width) * 0.5, bounds.x, bounds.y - width)
+		_anchor(_bond_banner, 0, 0, 0, 0, bx, banner_y, bx + width, banner_y + 26.0)
+
+
+## The banner and feed cross different parts of the minimap and portrait row.
+func _announcement_span(left: float, right: float, top: float, bottom: float) -> Vector2:
 	for c: Control in [_minimap, _portraits]:
 		if c == null or not c.visible:
 			continue
 		var rect := c.get_global_rect()
-		if rect.position.y >= box.position.y + height + 64.0:
-			bottom = minf(bottom, rect.position.y - 8.0)
-		elif rect.get_center().x < screen.x * 0.5:
+		if rect.position.y >= bottom or rect.end.y <= top:
+			continue
+		if rect.get_center().x < get_viewport().get_visible_rect().size.x * 0.5:
 			left = maxf(left, rect.end.x + 8.0)
 		else:
 			right = minf(right, rect.position.x - 8.0)
-			if rect.position.y < box.position.y + height + 8.0:
-				fit = minf(fit, (right - box.position.x) / HELP_WIDTH)
-	# Keep enough space for one wrapped announcement and the bond banner.
-	var reserve := 62.0 + (30.0 if _bond_banner.visible else 0.0)
-	fit = clampf(minf(fit, (bottom - box.position.y - reserve) / maxf(height, 1.0)), 0.01, 1.0)
-	box.scale = Vector2.ONE * fit
-	box.offset_bottom = box.offset_top + height
-	var top := box.get_global_rect().end.y + 8.0
-	if _respawn.visible:
-		top = maxf(top, _respawn.get_global_rect().end.y + 6.0)
-	var width := minf(FEED_WIDTH, right - left)
-	var x := clampf((screen.x - width) * 0.5, left, right - width)
-	if _bond_banner.visible:
-		var banner_y := maxf(top + 5.0, minf(top + FEED_HEIGHT + 4.0, bottom - 26.0))
-		_anchor(_bond_banner, 0, 0, 0, 0, x, banner_y, x + width, banner_y + 26.0)
-		bottom = banner_y - 4.0
-	_feed.max_height = clampf(bottom - top, 1.0, FEED_HEIGHT)
-	_anchor(_feed, 0, 0, 0, 0, x, top, x + width, top + _feed.max_height)
+	return Vector2(left, right)
 
 
 ## Fit the shop above the bottom HUD. Scale only when the scrollable

@@ -121,5 +121,57 @@ func _run() -> void:
 			select._hover_card.cycle(1)
 			await _settle()
 			_check(_fit(select._hover_card), "V60 ability change")
+	hud._recall.show()
+	hud._objective_status.text = "Channeling"
+	hud._feed.add_line("A long announcement that wraps onto a second line in a narrow window", Color.WHITE)
+	hud._set_help_expanded(true)
+	for window in [Vector2i(1280, 720), Vector2i(1366, 768)]:
+		get_window().size = window
+		for factor in [1.5, 2.0]:
+			get_window().content_scale_factor = factor
+			await _settle()
+			for side in ["left", "right"]:
+				Display.minimap_side = side
+				for place in ["minimap", "left", "right"]:
+					Display.portrait_place = place
+					hud._on_minimap_layout_changed()
+					await _settle()
+					var tag: String = "V61 " + side + " map, portraits " + place
+					var controls := hud._help_scroll.get_global_rect()
+					var feed := hud._feed.get_global_rect()
+					_check(hud._help_scroll.scale.x >= 0.75 and _fit(hud._help_scroll), tag + " readable Controls")
+					_check(not controls.intersects(feed) and _fit(hud._feed), tag + " feed clears Controls")
+					for block in [hud._recall, hud._objective_status]:
+						_check(not feed.intersects(block.get_global_rect()), tag + " feed clears " + block.get_class())
+						_check(not controls.intersects(block.get_global_rect()), tag + " Controls clear " + block.get_class())
+					for block in [hud._minimap, hud._portraits, hud._top, hud._corner, hud._objectives]:
+						_check(not controls.intersects(block.get_global_rect()), tag + " Controls clear " + block.get_class())
+					for state in [0, 1, 2, 3]:
+						hud._bond_banner.text = "Wayfinder Crew!"
+						hud._bond_banner.visible = bool(state & 1)
+						hud._respawn.visible = bool(state & 2)
+						hud._recall.visible = not hud._respawn.visible
+						hud._place_feed()
+						await _settle()
+						feed = hud._feed.get_global_rect()
+						_check(not feed.intersects(hud._help_scroll.get_global_rect()), tag + " feed clears open Controls")
+						_check(hud._feed.scale.x >= 0.75, tag + " readable announcement")
+						_check(not feed.intersects(hud._portraits.get_global_rect()), tag + " feed clears portraits")
+						if hud._bond_banner.visible:
+							var banner := hud._bond_banner.get_global_rect()
+							_check(banner.end.y <= minf(hud._panel.position.y, hud._items.position.y) - 8.0, tag + " banner above bars")
+							for block in [hud._panel, hud._items, hud._minimap, hud._portraits, hud._objectives, hud._recall, hud._help_scroll, hud._feed]:
+								_check(not banner.intersects(block.get_global_rect()), tag + " banner clears " + block.get_class())
+					hud._bond_banner.hide()
+					hud._respawn.hide()
+					hud._recall.show()
+	hud._set_help_expanded(false)
+	await _settle()
+	_check(hud._feed.scale == Vector2.ONE and hud._help_scroll.scale == Vector2.ONE, "V61 closing Controls restores scale")
+	get_window().size = Vector2i(1920, 1080)
+	get_window().content_scale_factor = 1.0
+	hud._set_help_expanded(true)
+	await _settle()
+	_check(hud._help_scroll.position == Vector2(1920 - 16 - Hud.HELP_WIDTH, Hud.HELP_TOP), "V61 original Controls position at 100%")
 	print("Menu fit failures: ", failures)
 	get_tree().quit(1 if failures else 0)
