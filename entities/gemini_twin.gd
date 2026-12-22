@@ -80,6 +80,8 @@ func _build_visual() -> void:
 	model = script.new()
 	model.half_only = true
 	model.voyager_id = "gemini"  # its paint, sculpted mesh, gun and jets
+	if is_instance_valid(pilot):
+		model.skin_id = VoyagerSkins.worn(pilot)  # the same skin as the half that left
 	model.setup(data.color_tint, team_color)
 	add_child(model)
 	if is_instance_valid(pilot):

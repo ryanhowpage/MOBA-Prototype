@@ -43,6 +43,7 @@ func _ready() -> void:
 			_wearing(d, id, plain)
 		plain.free()
 	_fallbacks()
+	_gemini_twin()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -128,3 +129,19 @@ func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
 		_failures += 1
+
+
+## Gemini's Far half (Undock) wears the skin of the Gemini it left.
+func _gemini_twin() -> void:
+	var id: String = VoyagerSkins.of("gemini")[0]
+	var meshes := []
+	for skin in ["", id]:
+		var pilot := Champion.new()
+		pilot.set_meta("skin", skin)
+		var twin := GeminiTwin.new()
+		twin.pilot = pilot
+		twin._build_visual()
+		meshes.append(twin.model.sculpted.body.mesh)
+		twin.free()
+		pilot.free()
+	_check(meshes[0] != meshes[1], "Gemini's Far half wears the skin of the half that left")
