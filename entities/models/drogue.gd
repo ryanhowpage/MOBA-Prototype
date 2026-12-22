@@ -125,26 +125,20 @@ func on_revive() -> void:
 	super.on_revive()
 
 
-## Ease through mid-step without changing peak travel at any stride.
-func _compression(offset := 0.0) -> float:
-	var wave := sin(gait_phase + offset)
-	return wave * wave * stride_scale
-
-
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	_chute_t += delta
 	_chaff = maxf(_chaff - delta, 0.0)
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	# Keep the low dip shallow enough to avoid a second knee fold.
-	hips.position.y -= (0.004 + 0.014 * _compression()) * run
+	# Low, springy step: knees bent, hips dipping on each footfall.
+	hips.position.y -= (0.012 + 0.018 * absf(gait_wave())) * run
 	torso.rotation.x += 0.12 * run
 	arm_r.rotation = Vector3(lerpf(-0.3, -0.5, run) + gait_wave() * 0.40 * run, 0.0, -0.08)
 	arm_l.rotation = Vector3(lerpf(-0.2, -0.4, run) - gait_wave() * 0.40 * run, 0.0, 0.08)
 	head.rotation = Vector3(-torso.rotation.x * 0.6, 0, 0)
 	for i in _pistons.size():
-		_pistons[i].scale = Vector3(1, 0.85 + 0.15 * _compression(0.5 * i), 1)
+		_pistons[i].scale = Vector3(1, 0.85 + 0.15 * absf(gait_wave(0.5 * i)), 1)
 	# Idle: rolls his shoulders, then checks the ripcord handle.
 	var cycle := fmod(time, 4.5)
 	var idle_w := (0.0 if dying else still) * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
@@ -154,7 +148,7 @@ func _pose(delta: float) -> void:
 		arm_l.rotation.z += 0.15 * k
 		arm_r.rotation.z -= 0.15 * k
 	elif cycle > 2.0 and cycle < 3.0:
-		var k := ease01(sin(PI * (cycle - 2.0))) * idle_w * still
+		var k := sin(PI * (cycle - 2.0)) * idle_w
 		_arm(arm_r, Vector3(-1.9, 0.0, 0.9), k)
 		head.rotation.x += 0.3 * k
 		head.rotation.y += 0.3 * k
