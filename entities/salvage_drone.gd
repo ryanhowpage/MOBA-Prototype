@@ -43,10 +43,17 @@ func _build_visual() -> void:
 
 ## Builds (or rebuilds) the drone model: see visuals/npc_models.gd.
 func _swap_model() -> void:
-	if _model != null:
+	var turning := _model != null
+	if turning:
+		remove_child(_model)
 		_model.queue_free()
 	_model = NpcModels.salvage_drone(is_last)
 	add_child(_model)
+	if turning:
+		# Turning gold in the middle of a fight: no second flight in.
+		var a := MonsterAnim.of(self)
+		if a != null:
+			a._enter = -1.0
 
 
 ## Which drone this is, for its effects ("salvage" or "salvage_last"). It has

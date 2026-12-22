@@ -30,7 +30,9 @@ func _pose(c: float, k: float, w: float) -> void:
 
 func _death_pose(e: float, p: float) -> void:
 	_rig.spin_boost = 1.0 - smoothstep(0.0, 0.85, p)
-	_rig.bob_offset = Vector3(0, -0.45 * p * p, 0)
+	# Down before the Rig, which moves the body, stops below.
+	var fall := minf(p / 0.85, 1.0)
+	_rig.bob_offset = Vector3(0, -0.45 * fall * fall, 0)
 	_parts.body.rotation = Vector3(0.12 * e, 0, 0.3 * e)
 	for i in 4:
 		_parts["fore%d" % i].rotation.z = 0.5 * e

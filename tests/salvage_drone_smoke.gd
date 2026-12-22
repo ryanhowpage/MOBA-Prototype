@@ -41,9 +41,21 @@ func _ready() -> void:
 		FxDirector.play({"e": "monster_died", "unit": p, "mid": p.model_id()})
 		_check(pm.get_parent() == self, "%s: the server's event drops the puppet's model" % called)
 		p.free()
+		# A puppet does not know it is the gold one until the event says so.
+		var plain := _drone(false)
+		plain.puppet = true
+		FxDirector.play({"e": "monster_died", "unit": plain, "mid": "salvage_last" if last else "salvage"})
+		_check(plain.model_id() == ("salvage_last" if last else "salvage"), "%s: a puppet falls as the drone the server names" % called)
+		plain.free()
 		var before := _wrecks()
 		FxDirector.play({"e": "monster_died", "unit": null, "mid": "salvage_last" if last else "salvage", "x": 1.0, "z": 2.0, "r": 1.0})
 		_check(_wrecks() == before + 1, "%s: a late event still shows the fall" % called)
+	var turned := _drone(false)
+	var first := MonsterAnim.of(turned)
+	_check(first._enter >= 0.0 and first.model_id in MonsterAnim.FLIER_IDS, "a drone flies in from above")
+	turned.is_last = true
+	_check(MonsterAnim.of(turned) != first and MonsterAnim.of(turned)._enter < 0.0, "the last drone turns gold where it hangs")
+	turned.free()
 	print("RESULT: ", "PASS" if _fails == 0 else "FAIL")
 	get_tree().quit(1 if _fails > 0 else 0)
 
