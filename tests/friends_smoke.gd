@@ -6,6 +6,7 @@ extends Node
 
 const Service := preload("res://tests/fixtures/accounts/friends_service.gd")
 const Titles := preload("res://tests/button_title_case_smoke.gd")
+const Unranked := preload("res://tests/unranked_ui_smoke.gd")
 
 var _failures := 0
 var _service := Service.new()
@@ -108,6 +109,7 @@ func _run() -> void:
 	_check(Social._toast == null and not Social.find("a_12").is_empty(), "Accept makes a friend")
 
 	await _check_panel()
+	await _check_party()
 	await _check_places()
 	await _check_join()
 	await _check_failures()
@@ -189,6 +191,37 @@ func _check_panel() -> void:
 	Input.parse_input_event(esc)
 	await _frames(3)
 	_check(not Social.panel_open(), "Esc closes the panel")
+
+
+func _check_party() -> void:
+	print("\n== Parties for the queue")
+	_service.fill()
+	_service.invites = []
+	await _look()
+	var client := RankedClient.instance(get_tree())
+	client.set_process(false)
+	client._owner = "a_me"
+	client.apply(Unranked.answer({}, {"open": false}))
+	var bix := Social.find("a_2")
+	_check(not Social.can_party(bix), "no party while the queues are switched off")
+	client.apply(Unranked.answer())
+	_check(Social.can_party(bix) and not Social.can_party(Social.find("a_5")) and not Social.can_party(Social.find("a_6")), "only a friend on the main menu can be asked")
+	Social.open_panel()
+	await _look()
+	_check(_button(Social._panel, "Invite") != null and _button(Social._panel, "Invite", 1) == null, "the panel shows Invite for that friend")
+	client.apply(Unranked.answer({"pair": Unranked.party(["Ryan", "Bix"], true)}))
+	_check(not Social.can_party(bix), "not for someone in the party")
+	client.apply(Unranked.answer({"pair": Unranked.party(["Wren", "Ryan"], false)}))
+	_check(not Social.can_party(bix), "only the leader asks")
+	client.apply(Unranked.answer({"pair": Unranked.party(["Ryan", "A", "B", "C", "D"], true)}))
+	_check(not Social.can_party(bix), "not into a full party")
+	client.apply(Unranked.answer({"queue": {"state": "queued", "mode": "unranked", "since": 0, "searching": 1}}))
+	await _look()
+	_check(_calls("")[-1][1].status == "queue" and not Social.can_party(bix), "friends hear about the queue")
+	_check(Social.status_text(Service.friend("a_8", "Q", "queue")) == "In Queue", "and read In Queue")
+	Social.close_panel()
+	client.free()
+	await _frames()
 
 
 func _check_places() -> void:

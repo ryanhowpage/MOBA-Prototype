@@ -203,6 +203,19 @@ func TestUnrankedMissedAccept(t *testing.T) {
 	}
 }
 
+func TestPartyBlocked(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	f.me(1)
+	if _, e := f.s.db.Exec("INSERT INTO friend_blocks VALUES(?,?,?)", f.id[1], f.id[0], f.time.Unix()); e != nil {
+		t.Fatal(e)
+	}
+	// The same answer as for a player who isn't there.
+	f.call(0, "POST", "pair", map[string]string{"action": "invite", "name": "Pilot B"}, 404)
+	if got := f.me(1).Pair; got.Invite != "" {
+		t.Fatalf("a blocked player's invite arrived: %+v", got)
+	}
+}
+
 func TestParty(t *testing.T) {
 	f := unrankedSetup(t, 6)
 	f.party(0, 1, 2)

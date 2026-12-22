@@ -1115,8 +1115,12 @@ func (s *service) rankedPairing(_ context.Context, a account, channel string, r 
 		if friend == a.ID {
 			return fail(400, "invalid", "You can't invite yourself.")
 		}
+		apart, e := blocked(s.db, a.ID, friend)
+		if e != nil {
+			return e
+		}
 		fk := rankedKey(channel, friend)
-		if friend == "" || now-q.seen[fk] > s.rules.Queue.GoneSeconds {
+		if friend == "" || apart || now-q.seen[fk] > s.rules.Queue.GoneSeconds {
 			return fail(404, "not_found", "No player with that name is in the main menu right now.")
 		}
 		if q.parties[fk] != nil || q.waiting[fk] != nil {

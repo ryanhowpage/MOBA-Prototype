@@ -61,7 +61,7 @@ const discordFriendsDefault = "on"
 
 // What a player can be doing, and how long the game may stay silent before
 // they count as offline. It calls less often during a match.
-var statusSeconds = map[string]int64{"menu": 45, "lobby": 45, "draft": 45, "practice": 90, "bots": 90, "tutorial": 90, "watching": 150, "match": 150}
+var statusSeconds = map[string]int64{"menu": 45, "queue": 45, "lobby": 45, "draft": 45, "practice": 90, "bots": 90, "tutorial": 90, "watching": 150, "match": 150}
 var mapID = regexp.MustCompile(`^[a-z0-9_]{0,24}$`)
 
 type presence struct {

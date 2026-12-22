@@ -215,7 +215,7 @@ func _refresh() -> void:
 	# Redrawing under the mouse loses a press, so only when something changed.
 	var why: String = Social.invite_problem()
 	var now := var_to_str([Social.loaded, Social.unreachable, Social.friends, Social.incoming, Social.outgoing, Social.blocked,
-		Social.recent, Social.invites, _open, why, Social.doing().get("server", "")])
+		Social.recent, Social.invites, _open, why, Social.doing().get("server", ""), Social.friends.map(Social.can_party)])
 	if now == _drawn:
 		return
 	_drawn = now
@@ -308,6 +308,10 @@ func _friend(f: Dictionary, no_invite: String) -> void:
 		var invite := _small("Invite", _do.bind("invite", {"id": f.id}, "Invite Sent To %s." % f.name), true)
 		invite.tooltip_text = "Ask Them To Join This Lobby"
 		actions.append(invite)
+	elif Social.can_party(f):
+		var ask := _small("Invite", _invite_to_party.bind(f), true)
+		ask.tooltip_text = "Ask Them Into Your Party For The Queue"
+		actions.append(ask)
 	actions.append(_more(f, true))
 	_row(f, "In This Lobby With You" if here else Social.status_text(f), FriendFace.status_color(f.status), actions, f.status)
 
@@ -410,6 +414,13 @@ func _join(p: Dictionary) -> void:
 	var why: String = Social.join(p)
 	if why != "":
 		_say(why, true)
+
+
+func _invite_to_party(f: Dictionary) -> void:
+	Audio.play_ui("ui_click")
+	var why: String = await Social.invite_to_party(f)
+	if is_inside_tree():
+		_say(why if why != "" else "Party Invite Sent To %s. They Have A Minute To Join." % f.name, why != "")
 
 
 func _do(action: String, data: Dictionary, done: String) -> void:
