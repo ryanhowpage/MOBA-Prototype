@@ -81,6 +81,18 @@ func update(delta: float, half: Vector2) -> bool:
 					if walls and blk.blocked(o, p):
 						continue
 				lit[i] = 1
+	# Beacon sight follows the river, except inside static clouds.
+	for camp in Game.map_info.get("koi", []):
+		if not is_instance_valid(camp) or camp.owner_team != vt or Game.match_time >= camp.beacon_until:
+			continue
+		for z in _h:
+			for x in _w:
+				var i := z * _w + x
+				if lit[i] == 1:
+					continue
+				var p := Vector2(-half.x + (x + 0.5) * cw, -half.y + (z + 0.5) * ch)
+				if camp.in_half(p) and (not has_clouds or blk.cloud_at(p) == -1):
+					lit[i] = 1
 	if "reveal_all_until" in Game.vision and Game.match_time < Game.vision.reveal_all_until[vt]:
 		lit.fill(1)
 	for dome in VisionDome.hidden_discs(vt):

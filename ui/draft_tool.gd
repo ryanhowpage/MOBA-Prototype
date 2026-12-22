@@ -49,6 +49,8 @@ var _pages: Array = []
 var _top_right: Array = []
 var _status: Label
 
+var _margin := MarginContainer.new()
+
 # planner
 var planner: DraftBoard
 var _plan_history: Array = []
@@ -181,8 +183,12 @@ func _layout() -> void:
 	if not is_inside_tree():
 		return
 	var view := get_viewport_rect().size
-	planner.apply_size(view)
-	mock.apply_size(view)
+	# Preserve the planner's action rows below the board in small windows.
+	var fit := clampf(minf(view.x / 1280.0, view.y / 720.0), 0.01, 1.0)
+	_margin.scale = Vector2.ONE * fit
+	_margin.size = view / fit
+	planner.apply_size(_margin.size)
+	mock.apply_size(_margin.size)
 
 
 # ------------------------------------------------------------ shell
@@ -192,8 +198,7 @@ func _build() -> void:
 	bg.color = DarkRelay.VOID
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var margin := _margin
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_5)
 	add_child(margin)

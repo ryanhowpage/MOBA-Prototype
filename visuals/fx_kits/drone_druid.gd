@@ -76,8 +76,8 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 				if rec.ground == "commandeer":
 					StrandFx.cord(u, m, 0.9, ["8A5A1C", "FFC25A", "FFF6D8"], [], 0.3)
 		"overrun", "crossfire", "bombard":
-			var prey = _prey(u, aim)
-			if prey == null:
+			var prey = ev.get("tgt")
+			if not AbilityFx.viewer_sees(prey):
 				return
 			SwarmFx.fly(u.global_position, prey, u.team, _mesh(brood), INK if brood < 2 else SHELL[0], _light(brood), 18, 0.44, 0.45, 1.5)
 			for m in _minions(u, brood):
@@ -161,21 +161,6 @@ func _honey(root: Node3D, r: float, amount: int) -> void:
 func _minions(u, brood: int) -> Array:
 	return DroneDruidKit.nearby(u).filter(func(m) -> bool:
 		return m.kind == DroneDruidKit.KINDS[brood] and AbilityFx.viewer_sees(m))
-
-
-## The enemy Voyager he set them on: the one nearest his aim that the viewer
-## can see too.
-func _prey(u, aim: Vector3):
-	var best = null
-	var reach := DroneDruidKit.radius(u)
-	for e in Game.units:
-		if not is_instance_valid(e) or not e.is_champion or not e.alive or not e.targetable or e.team == u.team or e.team == Game.TEAM_NEUTRAL:
-			continue
-		if Game.flat_dist(e.global_position, u.global_position) > reach or not AbilityFx.viewer_sees(e):
-			continue
-		if best == null or Game.flat_dist(e.global_position, aim) < Game.flat_dist(best.global_position, aim):
-			best = e
-	return best
 
 
 ## Basic attack: three of the brood he has out, flown off the staff.

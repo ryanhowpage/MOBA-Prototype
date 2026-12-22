@@ -171,7 +171,7 @@ static func takedown_champions(u, killer_champ, owner_team: int, only_team := -1
 	var out := []
 	var since := Game.match_time - TAKEDOWN_WINDOW
 	var cands := [killer_champ] if killer_champ != null else []
-	for c in u.stat_hitters:
+	for c in u.stat_hitters.keys():
 		if is_instance_valid(c) and u.stat_hitters[c] >= since:
 			cands.append(c)
 	for c in cands:

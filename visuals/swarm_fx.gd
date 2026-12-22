@@ -53,9 +53,6 @@ class Flight extends Node3D:
 	var _from := Vector3.ZERO
 	var _t := 0.0
 
-	func _ready() -> void:
-		_from = global_position
-
 	func _process(delta: float) -> void:
 		_t += delta
 		if _t > life or not AbilityFx._ok(to):
@@ -76,6 +73,7 @@ static func fly(from: Vector3, to: Node3D, team: int, mesh: Mesh, body: Color, l
 	f.life = life
 	if not AbilityFx.spawn_into_world(f, Vector3(from.x, 0, from.z)):
 		return null
+	f._from = f.global_position
 	circle(f, mesh, body, light, count, 0.6, size, life, {"wide": Vector2(0.4, 1.0), "laps": 1.1, "deep": 0.9, "high": 1.1})
 	return f
 

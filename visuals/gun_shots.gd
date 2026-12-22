@@ -256,8 +256,10 @@ static func _in_sight(u: Variant) -> bool:
 static func at_muzzle(u: Variant, root: Node3D, way: Vector3, spot: Vector3, wait: float, draw: Callable) -> void:
 	var f := PilotFx.aimed(root, way)
 	f.position = f.basis * spot
+	var shooter: WeakRef = weakref(u) if is_instance_valid(u) else WeakRef.new()
 	var place := func() -> void:
-		var at: Variant = muzzle(u) if is_instance_valid(u) and Game.flat_dist(root.global_position, u.global_position) < 1.0 else null
+		var unit = shooter.get_ref()
+		var at: Variant = muzzle(unit) if is_instance_valid(unit) and Game.flat_dist(root.global_position, unit.global_position) < 1.0 else null
 		if at != null:
 			f.global_position = at
 		draw.call(f)

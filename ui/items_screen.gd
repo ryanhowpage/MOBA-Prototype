@@ -188,7 +188,8 @@ func _build() -> void:
 	add_child(bg)
 	var margin := MarginContainer.new()
 	margin.name = "Margin"
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Resizing from wide to compact releases the old column minimums after layout.
+	margin.minimum_size_changed.connect(func(): margin.size = size / margin.scale)
 	add_child(margin)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", DarkRelay.SP_3)
@@ -206,6 +207,10 @@ func _apply_layout() -> void:
 		return
 	var compact := size.x < 1600.0 or size.y < 900.0
 	var margin := get_node("Margin") as MarginContainer
+	# Keep the compact three columns together even at 200% UI scale.
+	var fit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.01, 1.0)
+	margin.scale = Vector2.ONE * fit
+	margin.size = size / fit
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12 if compact else 24)
 	_left.custom_minimum_size.x = 292 if compact else 380
@@ -1443,7 +1448,11 @@ func _make_row(index: int, it: ItemData) -> Control:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_active_row = index
 			select_item(it)
-			_refresh_build())
+			# Keep the pressed row alive until Godot starts the drag.
+			for sibling in _rows.get_children():
+				if sibling is PanelContainer:
+					var style := sibling.get_theme_stylebox("panel") as StyleBoxFlat
+					style.border_color = DarkRelay.UI_LINE if sibling == panel else DarkRelay.HULL_EDGE)
 	panel.set_drag_forwarding(
 		func(_at: Vector2) -> Variant:
 			var preview := TextureRect.new()
@@ -1498,7 +1507,7 @@ func _make_row(index: int, it: ItemData) -> Control:
 	w.custom_minimum_size.x = 30
 	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(w)
-	var price := DarkRelay.label(str(it.cost), 12, COL_GOLD)
+	var price := DarkRelay.label(str(_step_costs[index]), 12, COL_GOLD)
 	price.add_theme_font_override("font", DarkRelay.ui_font(600))
 	bottom.add_child(price)
 	row.add_child(_role_toggle(it))

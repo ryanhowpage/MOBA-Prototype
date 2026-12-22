@@ -73,6 +73,7 @@ var gold_history: Array = []
 var _gold_left := 0.0
 ## Keybinds.version the help line was written for.
 var _help_version := -1
+var _help_width := 0.0
 ## The broadcast stream bar (ui/stream_bar.gd) on its own canvas layer, so it
 ## stays when the HUD is hidden; the spectate_broadcast key switches it.
 var _stream: StreamBar
@@ -172,11 +173,13 @@ func _process(delta: float) -> void:
 			set_follow(null)
 		cam.follow = following
 		cam.locked = following != null
-	_place_board()
-	_place_stream()
 	if _help_version != Keybinds.version:
 		_help_version = Keybinds.version
+		_help.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_help.text = help_text()
+		_help_width = _help.get_minimum_size().x
+	_place_board()
+	_place_stream()
 	_follow_panel.visible = following != null
 	_follow_panel.queue_redraw()
 	var shot := "following " + _name_of(following) if following != null else "free camera"
@@ -234,7 +237,7 @@ func help_text() -> String:
 	var first: String = k.call(Keybinds.SPECTATE_FOLLOW[0])
 	var last: String = k.call(Keybinds.SPECTATE_FOLLOW[Keybinds.SPECTATE_FOLLOW.size() - 1])
 	var pan := "/".join(["spectate_pan_up", "spectate_pan_left", "spectate_pan_down", "spectate_pan_right"].map(k))
-	return "%s-%s or click a row: follow   %s: free camera   %s: pan   Ctrl+Shift+wheel: zoom   %s: auto director   %s: vision   %s: gold graph   %s: hide HUD   %s: stream bar   %s: scoreboard   Esc: leave" % [
+	return "%s-%s or click a row: follow   %s: free camera   %s: pan   Ctrl+Shift+wheel: zoom   %s: auto director   %s: vision   %s: gold graph   %s: hide HUD   %s: stream bar   %s: scoreboard   Esc opens the menu" % [
 		first, last, k.call("spectate_free_camera"), pan, k.call("spectate_director"), k.call("spectate_vision"),
 		k.call("spectate_gold_graph"), k.call("spectate_hide_hud"), k.call("spectate_broadcast"), k.call("spectate_scoreboard")]
 
@@ -306,12 +309,14 @@ func _place_board() -> void:
 		bottom_margin += ReplayPlayer.STRIP_HEIGHT
 	var board_top := -full.y * s - bottom_margin
 	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y + board_top)
-	_help.offset_bottom = board_top - 2.0
-	_help.offset_top = _help.offset_bottom - maxf(20.0, _help.get_minimum_size().y)
-	# As wide as its text, centered in the room beside the minimap.
-	var spare := maxf(0.0, (vp.x - 16.0 - corner - _help.get_minimum_size().x) * 0.5)
+	# Measure the unwrapped line even when the previous window needed wrapping.
+	var available := maxf(1.0, vp.x - 16.0 - corner)
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _help_width > available else TextServer.AUTOWRAP_OFF
+	var spare := maxf(0.0, (available - _help_width) * 0.5)
 	_help.offset_left = 16.0 + spare
 	_help.offset_right = -corner - spare
+	_help.offset_bottom = board_top - 2.0
+	_help.offset_top = _help.offset_bottom - maxf(20.0, _help.get_minimum_size().y)
 
 
 ## Follows `c` (a Voyager), or frees the camera where it is (null). Either
@@ -582,7 +587,7 @@ func _on_match_ended(winner_team: int) -> void:
 		sizes[r.team] = sizes.get(r.team, 0) + 1
 	_post_game.map_name = MatchSetup.map_name(sizes.values().max() if not sizes.is_empty() else 1, Game.map_id)
 	if net != null:
-		_post_game.next_draft_in = net.results_time
+		_post_game.follow_results(net)
 	_post_game.set_rows(rows)
 	# Results stay visible when the spectator hides the broadcast HUD.
 	var results_layer := CanvasLayer.new()

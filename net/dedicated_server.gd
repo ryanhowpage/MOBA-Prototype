@@ -304,7 +304,7 @@ signal disconnected
 ## 135: DEV after Patch 0.17; same messages as 133, a number LIVE never uses.
 ## 136: private state carries "timed_stats" (every timed bonus) and the pet's
 ##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
-const PROTOCOL_VERSION := 136
+const PROTOCOL_VERSION := 137
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -566,7 +566,7 @@ var _new_effects: Array = []
 var _new_fx_events: Array = []
 ## Combat text waiting to be sent: peer id -> PackedInt32Array (CombatText.pack).
 var _combat_text := {}
-## Moving shots and zones still active: {node, sent: {peer_id: true}}.
+## Active effects: {node, sent: {peer_id: revision}}.
 ## One fired from fog is sent to each player the first tick their team sees
 ## it, from where it is then, not dropped because its start was hidden.
 var _live_effects: Array = []
@@ -1191,7 +1191,11 @@ func _server_tick(delta: float) -> void:
 			return
 		PHASE_RESULTS:
 			# Shorter again once no delayed viewer is left to wait for.
-			_restart_left = minf(_restart_left - delta, _results_wait(draft_rules.results_time))
+			_restart_left -= delta
+			var limit := _results_wait(draft_rules.results_time)
+			if _restart_left > limit:
+				_restart_left = limit
+				_broadcast_lobby()
 			if _restart_left < 0.0:
 				_back_to_lobby()
 				return
@@ -1359,7 +1363,8 @@ func rpc_pause(on: bool) -> void:
 
 ## Only the lobby leader can stand in for an absent referee on resume.
 func _request_resume(peer_id: int, team: int) -> String:
-	return comp.try_resume(team, _is_admin(peer_id))
+	var admin := _is_admin(peer_id) if comp.paused_team < 0 else _referees.has(peer_id)
+	return comp.try_resume(team, admin)
 
 
 ## Ctrl+F / Ctrl+Shift+F (Settings > Surrender): start a surrender vote for
@@ -1542,7 +1547,7 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 	if peer_id == 0:
 		return
 	var delay_only := rules.size() == 1 and rules.has("spectator_delay")
-	if phase != PHASE_LOBBY and not delay_only:
+	if phase == PHASE_RESULTS or (phase != PHASE_LOBBY and not delay_only):
 		return
 	if (rules.has("spectator_delay") or rules.has("fearless") or rules.has("official")) and not _referees.has(peer_id):
 		return
@@ -1831,7 +1836,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 	var watchers: Array = []
 	for id in _spectators:
 		watchers.append(_spectators[id].name)
-	return {"phase": phase, "team_size": seats_per_team(), "team_count": team_count(),
+	return {"phase": phase, "results_left": _restart_left if phase == PHASE_RESULTS and peer_id != RECORDER_ID and not _is_delayed(peer_id) else -1.0,
+		"team_size": seats_per_team(), "team_count": team_count(),
 		"spectator": _spectators.has(peer_id) or peer_id == RECORDER_ID, "spectators": watchers,
 		"max_spectators": max_spectators,
 		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
@@ -2487,6 +2493,12 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 	var seen_fx := []
 	for e in effects:
 		var tr = e.get("tracker")
+		# A stop goes only to viewers who received this beam, even if it
+		# has since swept out of sight. The recorder uses the same history.
+		if e.fx.get("k") == "beam_end":
+			if tr.sent.has(peer_id):
+				seen_fx.append(e.fx)
+			continue
 		var revision: int = tr.get("revision", 0) if tr != null else 0
 		if tr != null and tr.sent.get(peer_id, -1) == revision:
 			continue
@@ -2542,6 +2554,11 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				payload.ox = cast.x
 				payload.oz = cast.z
 				payload.src = 0
+			if team >= 0 and style in ["drone_druid:E1", "drone_druid:E2", "drone_druid:E3"] and cast.has("t"):
+				var prey = _units_by_id.get(cast.t)
+				if not is_instance_valid(prey) or not Game.can_see(team, prey):
+					payload = payload.duplicate()
+					payload.erase("t")
 			if team >= 0 and cast.has("fol"):
 				var target = _units_by_id.get(cast.fol)
 				if not is_instance_valid(target) or not Game.can_see(team, target):
@@ -3700,6 +3717,8 @@ func _ground_effect(n) -> Dictionary:
 		fx = {"k": "beam", "team": team, "x": pos.x, "z": pos.z, "pts": pts, "w": n.width, "dl": n.time_left(), "st": n.fx_style,
 			"src": _id_of(n.caster), "ch": n.channel, "len": n.length, "dur": n.duration,
 			"dx": n.dir.x, "dz": n.dir.z}
+		if n.channel:
+			fx["dur"] = maxf(0.0, n.duration - maxf(0.0, n._time - n.delay))
 		var last: Vector3 = n.points[n.points.size() - 1] if n.points.size() > 0 else pos
 		return {"team": team, "x": pos.x, "z": pos.z, "x2": last.x, "z2": last.z, "fx": fx}
 	elif n is LensEffect:
@@ -3723,7 +3742,7 @@ func _collect_effects() -> Array:
 	for n in _new_effects:
 		if not is_instance_valid(n) or not n.is_inside_tree():
 			continue
-		if n is Construct or n is Mirror or n is LightBeam or n is ConeEffect or n is BeamEffect:
+		if n is LightBeam or n is ConeEffect or (n is BeamEffect and not n.channel):
 			out.append(_ground_effect(n))
 		elif n is AreaEffect and n._fired and not n.visual_only and not n.wait_for_result:
 			# No delay: it fell before this tick, so clients only hear it land.
@@ -3731,14 +3750,32 @@ func _collect_effects() -> Array:
 			var at: Vector3 = n.global_position
 			out.append({"team": n.team, "x": at.x, "z": at.z, "fx": {"k": "landed", "team": n.team, "x": at.x, "z": at.z, "st": n.fx_style}})
 		else:
-			_live_effects.append({"node": n, "sent": {}})
+			# Mirror.refresh re-enters the world with the same id. Keep one
+			# tracker and send its new lifetime once, including to late peers.
+			if n is Mirror:
+				var refreshed := false
+				for existing in _live_effects:
+					if existing.node == n:
+						existing.revision = int(existing.get("revision", 0)) + 1
+						refreshed = true
+						break
+				if refreshed:
+					continue
+			var tracker := {"node": n, "sent": {}}
+			if n is BeamEffect:
+				tracker["channel_src"] = _id_of(n.caster)
+			_live_effects.append(tracker)
 	_new_effects.clear()
 	# Moving shots and zones are described from their current position each tick;
 	# _send_view sends each to a player once, the first tick it is seen.
 	var live := []
 	for tr in _live_effects:
 		var n = tr.node
-		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion():
+		var gone: bool = not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion()
+		if tr.has("channel_src") and (gone or n.ended):
+			out.append({"tracker": tr, "fx": {"k": "beam_end", "src": tr.channel_src}})
+			continue
+		if gone:
 			continue
 		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):
 			continue
@@ -3965,8 +4002,8 @@ func _on_match_ended(team: int) -> void:
 		accounts.submit(report)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
-	_broadcast_lobby()
 	_restart_left = wait
+	_broadcast_lobby()
 
 
 func _is_delayed(peer_id: int) -> bool:
@@ -5493,6 +5530,8 @@ func rpc_use_spell(index: int, pos: Vector2) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _lobby(info: Dictionary) -> void:
 	lobby = info
+	if info.get("results_left", -1.0) >= 0.0:
+		results_time = info.results_left
 	spectating = info.get("spectator", false)
 	var c: Dictionary = info.get("comp", {})
 	Game.team_labels = c.get("team_names", ["", "", ""]).duplicate()

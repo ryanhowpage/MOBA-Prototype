@@ -129,8 +129,7 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 				return
 			if stowed(c):
 				leave(c, false)
-			c.note_dash()
-			AbilityRunner.dash_to_unit(c, t, maxf(a.speed, 18.0), _leap_landed.bind(weakref(c), weakref(t), a))
+			AbilityRunner.dash_to_unit(c, t, maxf(a.speed, 18.0), _leap_landed.bind(weakref(c), weakref(t), a), true)
 		"breakout":
 			var t = AbilityRunner.strike_target(c, point, a.cast_range)
 			if t == null:
@@ -376,16 +375,8 @@ static func burst(c, a: AbilityData) -> bool:
 	ReactorPage.move_self(c, Vector3(at.x, c.global_position.y, at.z))
 	c._last_pos = c.global_position
 	Game.emit_fx("passive", c, null, {"target": m, "effect": "burst"})
-	AbilityRunner.dash_to_unit(c, t, 24.0, _burst_landed.bind(weakref(c), weakref(t), a))
+	AbilityRunner.dash_to_unit(c, t, 24.0, _leap_landed.bind(weakref(c), weakref(t), a), true)
 	return true
-
-
-static func _burst_landed(cref: WeakRef, tref: WeakRef, a: AbilityData) -> void:
-	var c = cref.get_ref()
-	var t = tref.get_ref()
-	if c == null or t == null or not c.alive or not t.alive or not t.targetable:
-		return
-	AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
 
 
 ## A takedown (kill or assist) on the marked target while the mark holds.

@@ -158,6 +158,17 @@ func height() -> float:
 	return HERO_H + HEAD_H + teams.size() * TEAM_H + rows.size() * ROW_H + FOOT_H
 
 
+## A delayed viewer leaving can shorten the wait after the screen opens.
+func follow_results(net: DedicatedServer) -> void:
+	next_draft_in = net.results_time
+	net.lobby_received.connect(_sync_results)
+
+
+func _sync_results(info: Dictionary) -> void:
+	if info.get("results_left", -1.0) >= 0.0:
+		next_draft_in = minf(next_draft_in, info.results_left)
+
+
 func _process(delta: float) -> void:
 	if next_draft_in > 0.0:
 		next_draft_in = maxf(0.0, next_draft_in - delta)
@@ -284,7 +295,7 @@ func _draw() -> void:
 		draw_rect(Rect2(8, top + 4, 3, y - top - 6), team_color(t))
 	var hint := _scoreboard_hint().strip_edges()
 	if online:
-		hint += "      " + ("Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc: leave"
+		hint += "      " + ("Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(WIDTH - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), hint, 14, COL_DIM)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

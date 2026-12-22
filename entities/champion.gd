@@ -1213,7 +1213,8 @@ func _update_model(delta: float) -> void:
 		return
 	var winding := is_winding_up()
 	if puppet:
-		if _model_was_winding and not winding and not StrafeKit.owns(self):
+		# A canceled wind-up also clears the flag. Guns wait for the server's attack event.
+		if _model_was_winding and not winding and model.gun_shots == null and not StrafeKit.owns(self):
 			model.on_attack()
 		# A snapshot has no ability key. Only supply a fallback when idle,
 		# so it cannot restart a real cast that arrived before the dash.
@@ -1494,6 +1495,14 @@ func _simulate(delta: float) -> void:
 			_tick_dash(delta)
 		return
 
+	if loop_time > 0.0:
+		loop_time = maxf(0.0, loop_time - delta)
+	if dual_time > 0.0:
+		dual_time = maxf(0.0, dual_time - delta)
+		if dual_time <= 0.0:
+			# Back to one stance: a flash in its colors.
+			Game.emit_fx("passive", self, null, {"effect": stance_name()})
+
 	if recall_left >= 0.0:
 		_tick_status(delta)
 		if not is_recalling():
@@ -1527,14 +1536,6 @@ func _simulate(delta: float) -> void:
 			if done.is_valid():
 				done.call()
 		return
-
-	if loop_time > 0.0:
-		loop_time = maxf(0.0, loop_time - delta)
-	if dual_time > 0.0:
-		dual_time = maxf(0.0, dual_time - delta)
-		if dual_time <= 0.0:
-			# Back to one stance: a flash in its colors.
-			Game.emit_fx("passive", self, null, {"effect": stance_name()})
 
 	# Held Fast (Lagrange): less damage taken per enemy Voyager nearby.
 	passive_damage_cut = OrbitKit.held_fast(self) if data != null and data.passive != null \
@@ -3183,10 +3184,7 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 	note_dash()
 	_dash_from = global_position
 	dashing = true
-	# Sharkbite's dashes go over walls (shark_rules.dash_walls).
-	if not Construct.barriers.is_empty() and not (shark != null and shark.dashes_over_walls(self)):
-		dest = Construct.clip_dash(team, global_position, dest)
-	_dash_target = Game.clamp_near(global_position, dest)
+	_dash_target = AbilityRunner.dash_landing(self, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
 	attack_target = null
@@ -3199,7 +3197,7 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null) -> void:
 	_jump_ability = ability
 	note_dash()
-	jump_dest = Game.clamp_near(global_position, dest)
+	jump_dest = Game.push_out_of_rocks(Game.clamp_near(global_position, dest), radius, global_position)
 	jump_time = maxf(seconds, 0.05)
 	enter_stasis(jump_time)
 	attack_target = null
@@ -3221,7 +3219,6 @@ func _tick_long_jump(delta: float) -> void:
 	if jump_time > 0.0:
 		return
 	var from := global_position
-	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
 	# A long jump comes down from the air: it lands past a Blast Wall at any
 	# range (only short blinks stop at one).
 	land_long_jump_at(jump_dest)
@@ -3392,6 +3389,7 @@ func _tick_dash(delta: float) -> void:
 		global_position = _dash_target
 		if _leap_left > 0.00001:
 			return
+		# Contact or a moving target can replace the clear endpoint mid-dash.
 		global_position = Game.push_out_of_rocks(_dash_target, radius, _dash_from)
 		if _dash_heal != null:
 			_heal_on_dash_path(before)

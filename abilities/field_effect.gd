@@ -73,10 +73,11 @@ func _tick() -> void:
 		if Game.flat_dist(global_position, e.global_position) > ability.radius + e.radius:
 			continue
 		var can_proc: bool = e.is_proc_target()
+		var parried: bool = dps > 0.0 and e.can_parry_hit(src)
 		var affects_enemy: bool = dps > 0.0 or ability.slow_pct > 0.0 or ability.stun_duration > 0.0 \
 				or ability.silence_duration > 0.0 or ability.ground_duration > 0.0 \
 				or (e.is_champion and (ability.heal_cut_pct > 0.0 or ability.zone_cut_pct > 0.0))
-		if can_proc and affects_enemy and Game.synergies != null and not _stunned.has(e):
+		if not parried and can_proc and affects_enemy and Game.synergies != null and not _stunned.has(e):
 			Game.synergies.on_ability_hit(src, e, ability)
 		if dps > 0.0:
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
@@ -89,6 +90,9 @@ func _tick() -> void:
 			var dealt: float = e.take_damage(amount, src, AbilityRunner.damage_type_of(ability))
 			Unit.pending_source = was_source
 			Unit.pending_crit = Crits.NONE
+			# take_damage resolves the counter. Only this tick is blocked.
+			if parried:
+				continue
 			if can_proc:
 				AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
 				AbilityRunner.notify_hit(src, e)

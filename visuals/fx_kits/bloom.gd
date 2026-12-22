@@ -41,11 +41,11 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 ## Verdant Ring: beds of flowers come up in a wave, out to as far as it heals.
-func acted(_ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	if rec.ground != "verdant":
 		return
 	var a = AbilityFx._ability_of(u, "R")
-	var r: float = a.ally_radius if a != null and a.ally_radius > 0.0 else 8.0
+	var r := float(ev.get("ally_radius", a.ally_radius if a != null and a.ally_radius > 0.0 else 8.0))
 	var beds := []
 	var grass := []
 	for i in 22:

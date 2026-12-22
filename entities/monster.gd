@@ -21,6 +21,7 @@ var camp_data: CampData = null
 var _attacks_since_pulse := 0
 ## Seconds until a started pulse deals its damage, or -1.
 var _pulse_left := -1.0
+var _pulse_at := Vector3.ZERO
 
 
 func configure(d: CampData, lead: bool) -> void:
@@ -125,6 +126,8 @@ func show_death() -> void:
 	if _death_shown or not Game.presentation:
 		return
 	_death_shown = true
+	if camp_data != null and not is_visible_in_tree():
+		return
 	var world := get_parent()
 	NpcFx.death(world, global_position, model_id(), death_color(), radius)
 	var a := MonsterAnim.of(self)
@@ -246,7 +249,8 @@ func _on_attack_landed(t, dealt: float) -> void:
 	if _attacks_since_pulse >= camp_data.pulse_every:
 		_attacks_since_pulse = 0
 		_pulse_left = camp_data.pulse_delay
-		Game.emit_fx("sentinel_pulse", self, global_position, {"r": camp_data.pulse_radius, "delay": camp_data.pulse_delay, "model": model_id(), "radius": radius})
+		_pulse_at = global_position
+		Game.emit_fx("sentinel_pulse", self, _pulse_at, {"r": camp_data.pulse_radius, "delay": camp_data.pulse_delay, "model": model_id(), "radius": radius})
 		var a := SentinelAnim.of_sentinel(self)
 		if a != null:
 			a.pulse()
@@ -263,5 +267,5 @@ func _tick_pulse(delta: float) -> void:
 	for u in Game.units.duplicate():
 		if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == team:
 			continue
-		if Game.flat_dist(u.global_position, global_position) <= camp_data.pulse_radius + u.radius:
+		if Game.flat_dist(u.global_position, _pulse_at) <= camp_data.pulse_radius + u.radius:
 			u.take_damage(dmg, self, DMG_KINETIC)

@@ -22,6 +22,7 @@ var _spot_mat: StandardMaterial3D
 var _vortex: Array[Node3D] = []
 var _puffs: Array[Node3D] = []
 var _spin := 0.0
+var _death_start := 0.0
 var _band := 0.0
 ## Loose parts of the sculpted mesh, for animation: the cloud streaming off the
 ## back of her storm, the wind gauge on its mast and the tags at her hip.
@@ -94,7 +95,9 @@ func _build() -> void:
 	_tags = pivot(Vector3(0.2, 0.0, 0.13), hips)
 
 
-func _pose(_delta: float) -> void:
+func _pose(delta: float) -> void:
+	if dying and death_t == 0.0:
+		_death_start = time - delta
 	pose_humanoid()
 	# Coil the throwing shoulder, release the vortex at contact, then
 	# carry the empty hand across her centre as the shoulder settles.
@@ -248,12 +251,12 @@ func _death_extra(d: float) -> void:
 	var fade := 1.0 - ease01(d / 0.82)
 	_plume.rotation *= fade
 	_tags.rotation *= fade
-	_gauge.rotation.y = (time - d * DEATH_TIME) * 7.0 + 4.0 * a
-	_spin = (time - d * DEATH_TIME) * 1.5 + 1.45 * a
+	_gauge.rotation.y = _death_start * 7.0 + 4.0 * a
+	_spin = _death_start * 1.5 + 1.45 * a
 	for i in _ring_parts.size():
 		_ring_parts[i].rotation.y = _spin * (1.0 + i * 0.3) * (1.0 if i % 2 == 0 else -1.0)
 	for i in _bands.size():
-		_bands[i].rotation.y = (time - d * DEATH_TIME + a) * (0.3 + i * 0.15) * (1.0 if i % 2 == 0 else -1.0)
+		_bands[i].rotation.y = (_death_start + a) * (0.3 + i * 0.15) * (1.0 if i % 2 == 0 else -1.0)
 	var wob := sin(d * 18.0) * 0.5 * (1.0 - ease01((d - 0.6) / 0.4))
 	_rings.rotation = Vector3(0.3 * a + 0.2 * wob, 0.0, 0.2 * a - 0.15 * wob)
 	_rings.position = Vector3(0.0, 0.25 + 0.1 * a, 0.0)

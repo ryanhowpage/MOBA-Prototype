@@ -1372,13 +1372,14 @@ func apply_brand(duration: float) -> void:
 
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
-func apply_stun(duration: float) -> void:
+func apply_stun(duration: float) -> bool:
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
-		return
+		return false
 	stun_time = maxf(stun_time, cc_duration(duration))
 	cancel_attack()
 	_on_stunned()
 	CouplerKit.spread(self, "stun", duration)
+	return true
 
 
 ## Leashes this unit to `src` for `duration` seconds: if it gets more than

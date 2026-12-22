@@ -205,9 +205,9 @@ static func apply_on_hit(target, a: AbilityData, caster = null) -> void:
 				Game.emit_fx("knocked_up", target, null, {"ability": a})
 				if a.display_name == "Anchor Drop":
 					LoreBondsD.setup(caster, target, "escort_chain", "Hitch Chain")
-		else:
-			target.apply_stun(a.stun_duration)
-		Game.emit_fx("stunned", target, null, {"ability": a})
+				Game.emit_fx("stunned", target, null, {"ability": a})
+		elif target.apply_stun(a.stun_duration):
+			Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		var slow_for := a.slow_duration
 		if a.slow_after_stun:
@@ -491,12 +491,17 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 
 
 ## The caster dashes to just short of `t`, from where it stands now.
-static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void:
+static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require_clear_path := false) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	if to.length() < 0.05:
 		to = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
-	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
+	dest.y = caster.global_position.y
+	# Stowaway's targeted leap still hits a moving target unless a wall cuts it short.
+	if require_clear_path and not Construct.barriers.is_empty() \
+			and Construct.clip_dash(caster.team, caster.global_position, dest) != dest:
+		on_arrive = Callable()
+	caster.start_dash(dest, spd, on_arrive)
 
 
 ## A hook with hook_terrain that reached a wall at `at`: the caster is pulled
@@ -729,6 +734,42 @@ static func cast_direction(caster, point: Vector3) -> Vector3:
 	return dir.normalized()
 
 
+## Resolve the endpoint before the first step, including for fixed-time leaps.
+## Cast warnings use the same rule. Sharkbite can cross construct walls.
+static func dash_landing(caster, dest: Vector3) -> Vector3:
+	var start: Vector3 = caster.global_position
+	if not Construct.barriers.is_empty() and not (caster.shark != null and SharkbiteKit.dashes_over_walls(caster)):
+		dest = Construct.clip_dash(caster.team, start, dest)
+	return Game.push_out_of_rocks(Game.clamp_near(start, dest), caster.radius, start)
+
+
+static func forward_dash(caster, a: AbilityData, point: Vector3) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := maxf(1.0, minf(a.cast_range, Game.flat_dist(origin, point)))
+	return origin + cast_direction(caster, point) * dist
+
+
+## The cast description previews the beacon without triggering its bond.
+static func engage_destination(caster, a: AbilityData, point: Vector3, preview := false) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := minf(Game.flat_dist(origin, point), a.cast_range)
+	if a.display_name == "Bounce":
+		var beacon = LoreBondsA.beacon_bounce(caster, point, a, preview)
+		if beacon != null:
+			point = beacon
+			dist = Game.flat_dist(origin, point)
+	return origin + cast_direction(caster, point) * (dist if a.leap_seconds > 0.0 else maxf(1.0, dist))
+
+
+static func blink_destination(caster, a: AbilityData, point: Vector3) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
+	if a.backward:
+		dist = -a.cast_range
+	var dest := origin + cast_direction(caster, point) * dist
+	return Game.push_out_of_rocks(Game.clamp_near(origin, dest), caster.radius, origin)
+
+
 ## True if `u` can't finish a wind-up now: dead, gone, stunned, silenced,
 ## knocked or in stasis (the same checks as ConeEffect's wind-up).
 static func windup_broken(u) -> bool:
@@ -745,8 +786,9 @@ static func watch_windup(u) -> Array:
 		broken[0] = true
 		return broken
 	var tree: SceneTree = u.get_tree()
+	var unit_ref: WeakRef = weakref(u)
 	var check := func() -> void:
-		if windup_broken(u):
+		if windup_broken(unit_ref.get_ref()):
 			broken[0] = true
 	tree.process_frame.connect(check)
 	# Long enough for any wind-up; the check is cheap and stops itself.
@@ -800,16 +842,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			else:
 				_fire_projectiles(caster, a, origin, dir)
 		"dash":
-			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
-			dist = maxf(dist, 1.0)
-			var ddir := dir
-			var dest: Vector3 = origin + dir * dist
+			var dest := forward_dash(caster, a, point)
 			if a.backward:
 				# Step Back: always the full distance, away from the cursor.
-				ddir = -dir
-				dist = a.cast_range
 				caster.face_point(origin + dir)
-				dest = Game.clamp_near(origin, origin + ddir * dist)
+				dest = Game.clamp_near(origin, origin - dir * a.cast_range)
 			if a.display_name == "Slipstream":
 				dest = LoreBondsC.follow(caster, dest)
 			var arrive := Callable()
@@ -913,17 +950,12 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
-			var dist := minf(Game.flat_dist(origin, point), a.cast_range)
-			if a.display_name == "Bounce":
-				var beacon = LoreBondsA.beacon_bounce(caster, point, a)
-				if beacon != null:
-					dist = Game.flat_dist(origin, beacon)
-					dir = cast_direction(caster, beacon)
+			var dest := engage_destination(caster, a, point)
 			var land := func(): AbilityRunner._engage_land(caster, a)
 			if a.leap_seconds > 0.0:
-				caster.start_leap(origin + dir * dist, a.leap_seconds, land)
+				caster.start_leap(dest, a.leap_seconds, land)
 			else:
-				caster.start_dash(origin + dir * maxf(1.0, dist), a.speed, land)
+				caster.start_dash(dest, a.speed, land)
 		"wave":
 			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
 			var w := Skillshot.new()
@@ -1383,13 +1415,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				mark.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 				Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
 		"blink":
-			var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
-			var bdir := dir
-			if a.backward:
-				# Recoil: always the full distance, away from the cursor.
-				bdir = -dir
-				dist = a.cast_range
-			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
+			var dest := blink_destination(caster, a, point)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
 			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z), a is SpellData)
@@ -1909,7 +1935,7 @@ static func supply_drop(caster, a: AbilityData, point: Vector3, bonus := false) 
 		if a.aura_share > 0.0 and crate.kind == "crate_heal":
 			for kind in Pickup.KINDS.slice(0, 3):
 				crate.aura_amounts[kind] = crate_amount(caster, a, kind, rank) * a.aura_share
-		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(caster, u, k, a)
+		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(k.dropper, u, k, a)
 		Game.world.add_child(crate)
 		crate.global_position = crate.homing_target.global_position if is_instance_valid(crate.homing_target) else s[1]
 

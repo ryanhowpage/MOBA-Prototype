@@ -465,7 +465,7 @@ func _pick_fight_wave(tune: BotTuning) -> bool:
 			if Game.flat_dist(c.global_position, wave.global_position) > tune.siege_range:
 				continue
 			allies += 1
-			for attacker in c.assist_marks:
+			for attacker in c.assist_marks.keys():
 				if is_instance_valid(attacker) and attacker.team != team and Game.match_time - float(c.assist_marks[attacker]) <= tune.push_hold_seconds:
 					fought = true
 		if allies < 2 or not (ahead or fought):

@@ -151,6 +151,8 @@ func _ready() -> void:
 	_stat_points = StatPointPicker.new()
 	_stat_points.champ = champ
 	add_child(_stat_points)
+	for picker: Control in [_talents, _stat_points]:
+		picker.resized.connect(_fit_choices.bind(picker))
 	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM, 16 + TalentPicker.WIDTH, -PICKER_BOTTOM)
 
 	# Items: a 3 x 2 grid (plus the ward slot) right beside the ability panel,
@@ -213,7 +215,8 @@ func _ready() -> void:
 		_river_current.visible = false
 		add_child(_river_current)
 		_anchor(_river_current, 0.5, 1.0, 0.5, 1.0, -160, -153, 160, -127)
-	var bond_bottom := _panel.offset_top - 4.0
+	# Reserve the full bar height even if the window starts small and grows.
+	var bond_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 4.0
 	var bond_top := bond_bottom - BondBar.BondChip.H
 	# Online the server runs the team systems on every map but The Spire.
 	if Game.team_systems != null or (online and Game.map_id != MatchSetup.MAP_SPIRE):
@@ -600,27 +603,54 @@ func _place_minimap() -> void:
 	var want := base * (Display.minimap_scale / 100.0)
 	var screen := get_viewport().get_visible_rect().size
 	var left := Display.minimap_side == "left"
-	# Room between the screen edge and the item grid (left) or the panel (right).
-	var room := screen.x / 2.0 + _items.offset_left - 16.0 - 8.0 if left \
-		else screen.x / 2.0 + _panel.offset_left - 16.0 - 8.0
-	if want.x > room and room > 40.0:
-		want *= room / want.x
+	# Keep the usual centered bar while it fits. Reserve the map's corner
+	# before shrinking the panel and inventory together on narrow screens.
+	if want.x > screen.x * 0.25:
+		want *= screen.x * 0.25 / want.x
+	var panel := ChampionPanel.PANEL_SIZE
+	var grid := InventoryBar.GRID_SIZE
+	var start := 24.0 + want.x if left else 8.0
+	var end := screen.x - (8.0 if left else 24.0 + want.x)
+	var fit := clampf((end - start) / (grid.x + 8.0 + panel.x), 0.01, 1.0)
+	var panel_x := clampf((screen.x - panel.x * fit) * 0.5, start + (grid.x + 8.0) * fit, end - panel.x * fit)
+	var inventory_x := panel_x - (grid.x + 8.0) * fit
+	_place_bottom(_panel, panel, panel_x - screen.x * 0.5, fit)
+	_place_bottom(_items, grid, inventory_x - screen.x * 0.5, fit)
 	if left:
 		_anchor(_minimap, 0.0, 1.0, 0.0, 1.0, 16, -16 - want.y, 16 + want.x, -16)
 	else:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -16 - want.x, -16 - want.y, -16, -16)
-	# Pickers sit bottom left above the item bar line; over a left minimap
-	# they go above it instead.
-	var picker_bottom := PICKER_BOTTOM
-	if left:
-		picker_bottom = maxf(PICKER_BOTTOM, 16.0 + want.y + 8.0)
-		# Ally portraits in a row above a left minimap: the pickers go above them.
-		if Display.portrait_place == "minimap" and _portraits != null:
-			picker_bottom = maxf(picker_bottom, 16.0 + want.y + 6.0 + AllyPortraits.SIZE.y + 8.0)
-	for picker in [_talents, _stat_points]:
-		if picker != null:
-			_anchor(picker, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom, 16 + TalentPicker.WIDTH, -picker_bottom)
 	_place_portraits()
+	_fit_choices(_talents)
+	_fit_choices(_stat_points)
+
+
+## Refit when a tier's text changes the panel height, even without a resize.
+func _fit_choices(picker: Control) -> void:
+	if _minimap == null:
+		return
+	var screen := get_viewport().get_visible_rect().size
+	var top := TopBar.bar_size().y + 8.0
+	var x := 16.0
+	var bottom := 18.0 + InventoryBar.GRID_SIZE.y * _items.scale.y
+	if Display.minimap_side == "left":
+		var above := -_minimap.offset_top + 8.0
+		if Display.portrait_place == "minimap":
+			above += 6.0 + AllyPortraits.SIZE.y
+		if screen.y - above - top >= picker.size.y:
+			bottom = maxf(bottom, above)
+		else:
+			x = 24.0 + maxf(_minimap.size.x, AllyPortraits.SIZE.x)
+	var fit := minf((screen.y - bottom - top) / maxf(1.0, picker.size.y), (screen.x - x - 8.0) / TalentPicker.WIDTH)
+	picker.scale = Vector2.ONE * clampf(fit, 0.01, 1.0)
+	picker.pivot_offset = Vector2(0.0, picker.size.y)
+	picker.position = Vector2(x, screen.y - bottom - picker.size.y)
+
+
+func _place_bottom(c: Control, base: Vector2, x: float, fit: float) -> void:
+	var y := -8.0 - base.y * fit
+	c.scale = Vector2.ONE * fit
+	_anchor(c, 0.5, 1.0, 0.5, 1.0, x, y, x + base.x, y + base.y)
 
 
 func _on_minimap_layout_changed() -> void:
@@ -768,6 +798,8 @@ func _fit_shop() -> void:
 	var grid := InventoryBar.GRID_SIZE
 	var left := maxf(0.0, screen.x / 2.0 + _items.offset_left)
 	var bar_bottom := minf(_items.offset_top, _panel.offset_top) - 6.0
+	_quick_buy.scale = _items.scale
+	_quick_buy.pivot_offset.y = QuickBuyBar.HEIGHT
 	_anchor(_quick_buy, 0.0, 1.0, 0.0, 1.0, left, bar_bottom - QuickBuyBar.HEIGHT, left + grid.x, bar_bottom)
 
 
@@ -998,7 +1030,7 @@ func minimap_point(m: Vector2):
 ## boxes, item slots and objective timer rows.
 func announce_under(m: Vector2) -> Dictionary:
 	if _panel != null and _panel.is_visible_in_tree() and _panel.get_global_rect().has_point(m):
-		var hit := _panel.announce_at(m - _panel.get_global_rect().position)
+		var hit := _panel.announce_at(_panel.get_global_transform().affine_inverse() * m)
 		if not hit.is_empty():
 			hit["label"] = ""
 			return hit
@@ -1269,7 +1301,7 @@ func _show_post_game(winner_team: int) -> void:
 		sizes[r.team] = sizes.get(r.team, 0) + 1
 	_post_game.map_name = MatchSetup.map_name(sizes.values().max() if not sizes.is_empty() else 1, Game.map_id)
 	if net != null:
-		_post_game.next_draft_in = net.results_time
+		_post_game.follow_results(net)
 	_post_game.set_rows(rows)
 	var scene := get_tree().get_first_node_in_group(AudioSettings.LEAVE_GROUP)
 	_post_game.can_change_voyager = scene != null and scene.has_method("can_change_voyager") and scene.can_change_voyager()

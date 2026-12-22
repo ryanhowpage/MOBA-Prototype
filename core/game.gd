@@ -334,6 +334,12 @@ func register(u) -> void:
 func unregister(u) -> void:
 	units.erase(u)
 	voyagers.erase(u)
+	# Clear Practice Range attackers before their object keys become invalid.
+	if u.is_champion:
+		for other in units:
+			if is_instance_valid(other):
+				other.assist_marks.erase(u)
+				other.stat_hitters.erase(u)
 	if is_walk_structure(u):
 		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]
@@ -681,14 +687,14 @@ func _assisters(victim, killer_champ) -> Array:
 	var fighters := []
 	if killer_champ != null:
 		fighters.append(killer_champ)
-	for c in victim.assist_marks:
+	for c in victim.assist_marks.keys():
 		if is_instance_valid(c) and c.team != victim.team and victim.assist_marks[c] >= since and not fighters.has(c):
 			fighters.append(c)
 	var out := []
 	for c in fighters:
 		if c != killer_champ and not out.has(c):
 			out.append(c)
-		for h in c.assist_marks:
+		for h in c.assist_marks.keys():
 			if is_instance_valid(h) and h.team == c.team and h != killer_champ \
 					and c.assist_marks[h] >= since and not out.has(h):
 				out.append(h)

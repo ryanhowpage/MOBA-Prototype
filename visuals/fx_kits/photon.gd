@@ -90,14 +90,16 @@ func _charge(beam: LightBeam, root: Node3D) -> void:
 	var u: Variant = beam.caster if beam.caster != null else GunShots.shooter_at(beam.fx_style, beam.team, beam.start)
 	# The rifle is level by then.
 	var wait := minf(0.12, beam.delay * 0.3)
-	GunShots.at_muzzle(u, root, way, Vector3(0, 1.1, 0.75), wait, _gather.bind(u, beam.start, beam.delay - wait))
+	var shooter: WeakRef = weakref(u) if is_instance_valid(u) else WeakRef.new()
+	GunShots.at_muzzle(u, root, way, Vector3(0, 1.1, 0.75), wait, _gather.bind(shooter, beam.start, beam.delay - wait))
 
 
 ## The rings and motes that close on the muzzle of `u`'s rifle over `time`
 ## seconds. `f` is at the muzzle, facing +Z the way it points, and stays on it
 ## while she stands at `start`, where the beam comes from.
-func _gather(f: Node3D, u: Variant, start: Vector3, time: float) -> void:
+func _gather(f: Node3D, shooter: WeakRef, start: Vector3, time: float) -> void:
 	f.create_tween().tween_method(func(_t: float) -> void:
+		var u = shooter.get_ref()
 		var at: Variant = GunShots.muzzle(u) if is_instance_valid(u) and Game.flat_dist(start, u.global_position) < 1.0 else null
 		if at != null:
 			f.global_position = at, 0.0, 1.0, time)

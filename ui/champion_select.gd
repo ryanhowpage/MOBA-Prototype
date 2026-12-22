@@ -32,9 +32,8 @@ const CARD_SIZE := Vector2(112, 0)
 ## Side of the portrait on each card.
 const CARD_PORTRAIT := 38
 ## The layout is drawn for a 1600x900 window and scaled to the real window
-## (never below MIN_SCALE), so every size matches the approved mockup.
+## including when UI scaling leaves fewer than 1280x720 logical pixels.
 const DESIGN_SIZE := Vector2(1600, 900)
-const MIN_SCALE := 0.8
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
@@ -417,7 +416,7 @@ func _layout() -> void:
 	if _root == null:
 		return
 	var win: Vector2 = get_viewport().get_visible_rect().size
-	var k := maxf(MIN_SCALE, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
+	var k := maxf(0.01, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
 	scale = Vector2(k, k)
 	_fit_root()
 	if _grid == null or _cards.is_empty():

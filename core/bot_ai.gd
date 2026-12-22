@@ -1685,7 +1685,7 @@ func _dodge_beast() -> bool:
 ## (RelayBeast.in_gust, for a spot instead of a unit; champ.radius as size).
 func _in_beast_gust(beast: RelayBeast, p: Vector3) -> bool:
 	var w := beast.telegraph()
-	var to := Vector3(p.x - beast.global_position.x, 0.0, p.z - beast.global_position.z)
+	var to := Vector3(p.x - w.center.x, 0.0, p.z - w.center.z)
 	var d := to.length()
 	if d > float(w.radius) + champ.radius:
 		return false
@@ -4232,7 +4232,7 @@ func _try_support() -> bool:
 func _under_fire(u) -> bool:
 	var marks = u.get("assist_marks")
 	if marks is Dictionary:
-		for src in marks:
+		for src in marks.keys():
 			if is_instance_valid(src) and src.team != u.team and Game.match_time - float(marks[src]) <= tune.under_fire_window:
 				return true
 	for e in _visible_enemies():

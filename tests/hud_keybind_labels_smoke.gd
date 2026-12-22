@@ -80,6 +80,20 @@ func _run() -> void:
 	card.action = "talent_3"
 	_check(card.key_text() == "", "an unbound stat card shows no key")
 	card.free()
+	var shop := ShopPanel.new()
+	add_child(shop)
+	shop.hide()
+	Keybinds.bind("toggle_shop", 0, _ev(KEY_K, true), false)
+	shop.show()
+	var found := false
+	for button in shop.find_children("*", "Button", true, false):
+		if button.text == "X" and button.tooltip_text.contains("Alt+K"):
+			found = true
+	_check(found, "V52 shop close hint uses the remapped key")
+	shop.free()
+	for path in ["res://ui/post_game_screen.gd", "res://ui/spectator_hud.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		_check(source.contains("Esc opens the menu"), "V54 menu hint in " + path)
 
 	print("\n== No hardcoded keys left")
 	for path in NO_HARDCODED:

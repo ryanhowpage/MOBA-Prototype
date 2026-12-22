@@ -76,7 +76,8 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			var fall := Falling.new()
 			fall.u = u
 			fall.aim = Vector3(float(ev.get("px", 0.0)), 0, float(ev.get("pz", 0.0)))
-			fall.wait = u.abilities.R.flight_time if u.get("abilities") is Dictionary and u.abilities.get("R") != null else 1.25
+			var a = AbilityFx._ability_of(u, "R")
+			fall.wait = float(ev.get("flight_time", a.flight_time if a != null else 1.25))
 			AbilityFx.spawn_into_world(fall, u.global_position)
 
 

@@ -171,6 +171,8 @@ func _shape_ring() -> void:
 ## PING_EVERY seconds.
 func _process(delta: float) -> void:
 	super._process(delta)
+	if _ring != null:
+		_ring.visible = reveals_fog()
 	if _orb_mat == null:
 		return
 	_ping = fmod(_ping + delta, PING_EVERY)

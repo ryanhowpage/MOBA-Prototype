@@ -67,10 +67,9 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	if AbilityFx._ok(src) and src.get("abilities") is Dictionary and src.abilities.get("W") != null:
 		life = maxf(src.abilities.W.duration, 0.6)
 	MoltenFx.drops(root, 14, Vector3(0, 1.7 * sc, 0), 0.4, 1.8, 1.2, 0.13, 0.8, 0.14)
-	var ward := AbilityFx.attach_root(u, life + 0.2)
-	if ward != null:
-		RiseFx.up(ward, RiseFx.plate(), IRON, Color(METAL[1]), RiseFx.ring(6, 0.98 * sc, Vector3(0.66, 0.8, 0.6) * sc, 0.16, 0.12, 0.0), life, 1.7, 0.8)
-		ward.add_child(Turn.new())
+	var ward := OrbitFx.wear(u, "ForgeWard", life, true)
+	RiseFx.up(ward, RiseFx.plate(), IRON, Color(METAL[1]), RiseFx.ring(6, 0.98 * sc, Vector3(0.66, 0.8, 0.6) * sc, 0.16, 0.12, 0.0), life, 1.7, 0.8)
+	ward.add_child(Turn.new())
 	return true
 
 

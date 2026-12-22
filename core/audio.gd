@@ -1449,6 +1449,8 @@ func play_charge(unit, key: String) -> void:
 		return
 	var id: int = unit.get_instance_id()
 	_charge_players[id] = p
+	# Like a recall, a held charge must go quiet while its Voyager is hidden.
+	_recall_channels.append([p, unit, p.volume_db])
 	p.tree_exiting.connect(func():
 		if _charge_players.get(id) == p:
 			_charge_players.erase(id))
@@ -1880,9 +1882,7 @@ func play_recall(unit, part: String, pos: Vector3, fallback: String) -> AudioStr
 	return p
 
 
-## A recall channel is as long as the recall, so its Voyager can slip into the
-## fog while it plays: it is silent while the viewer can't see them, or it
-## would tell them the recall is still going.
+## Keep recalls and held charges quiet while their Voyager is out of sight.
 func _watch_recalls() -> void:
 	for i in range(_recall_channels.size() - 1, -1, -1):
 		var c: Array = _recall_channels[i]

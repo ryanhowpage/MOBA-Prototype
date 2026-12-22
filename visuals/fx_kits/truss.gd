@@ -81,7 +81,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			_welding(spot, 0.5, 0.5)
 		"blast_wall":
 			var a = AbilityFx._ability_of(u, "W")
-			_wall_lines(spot, AbilityFx.aim_dir(ev, u), a.wall_length if a != null else 5.0, float(ev.get("dl", 0.4)) + 0.12)
+			_wall_lines(spot, AbilityFx.aim_dir(ev, u), float(ev.get("wall_length", a.wall_length if a != null else 5.0)), float(ev.get("dl", 0.4)) + 0.12)
 		"tripwire":
 			blueprint(spot, 0.45, 0.4, 0.6)
 			weld(spot, Vector3(0, 0.2, 0), 6, 1.8, 2.4)

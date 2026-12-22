@@ -1228,9 +1228,8 @@ func _set_status(u, id: String, on: bool) -> void:
 		"rhythm":
 			u.double_shot_time = t
 		"charged":
-			if "passive_stacks" in u:
-				u.passive_stacks = StatusFx.stack_cap(u) if on else 0
-				u.passive_stack_left = t
+			if u is Champion:
+				u.charged_until = Game.match_time + t if on else 0.0
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
