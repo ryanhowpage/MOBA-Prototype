@@ -423,6 +423,8 @@ var _nose_mat: StandardMaterial3D
 ## none yet and uses the plain capsule.
 var model: ChampionModel = null
 var _model_last_pos := Vector3.ZERO
+## Remote interpolation can use a different clock from the local simulation.
+var model_interpolation_delta := 0.0
 var _model_was_winding := false
 ## This champion's pet (entities/pet.gd), if its data has one.
 var pet = null
@@ -1189,6 +1191,10 @@ func exclude_model_displacement(offset: Vector3) -> void:
 ## run the simulation; for those, the end of a wind-up stands in for the
 ## attack release and the start of a dash for a cast.
 func _update_model(delta: float) -> void:
+	# Measure speed and advance the pose over the same interval as the move.
+	if model_interpolation_delta > 0.0:
+		delta = model_interpolation_delta
+		model_interpolation_delta = 0.0
 	if data.passive != null and data.passive.effect == "clock":
 		var soonest := INF
 		for clock in EpochClock.all_of(self):
