@@ -115,7 +115,14 @@ static func seat(mine: bool) -> Dictionary:
 	row.add_child(col)
 	var name_label := DarkRelay.label("", DarkRelay.FS_BODY, TEXT)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	col.add_child(name_label)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(name_label)
+	var badge := BadgeIcon.make("", 24)
+	badge.hide()
+	name_row.add_child(badge)
+	col.add_child(name_row)
 	var sub := DarkRelay.label("", DarkRelay.FS_SMALL, DIM)
 	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(sub)
@@ -123,7 +130,7 @@ static func seat(mine: bool) -> Dictionary:
 	controls.add_theme_constant_override("separation", 4)
 	controls.hide()
 	col.add_child(controls)
-	return {"box": box, "portrait": portrait, "name": name_label, "sub": sub, "controls": controls}
+	return {"box": box, "portrait": portrait, "name": name_label, "sub": sub, "controls": controls, "badge": badge}
 
 
 ## The full-width bottom bar (loadout and the main buttons).

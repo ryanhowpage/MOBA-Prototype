@@ -10,6 +10,10 @@ var mode := "off"
 var url := AccountSession.DEFAULT_URL
 var instance_name := ""
 var _busy := {}
+## Voyager ids that need a Voyager Key this week. Empty until the account
+## service has answered, and while unlocks are off for this channel: then
+## everyone can play everything.
+var locked: Array[String] = []
 
 
 
@@ -40,6 +44,7 @@ func configure(port: int) -> bool:
 	if instance_name.is_empty():
 		instance_name = "local"
 	url = url.trim_suffix("/")
+	tickets.channel = "dev" if instance_name == "beta" else "main"
 	tickets.require_dev = mode == "required" and require_dev
 	tickets.port = port
 	if smoke_keys:
@@ -60,6 +65,7 @@ func configure(port: int) -> bool:
 		return true
 	_poll.call_deferred("/v1/keys", 600.0)
 	_poll.call_deferred("/v1/revoked", 60.0)
+	_poll.call_deferred("/v1/progression?channel=" + tickets.channel, 120.0)
 	_retry_pending.call_deferred()
 	return true
 
@@ -94,11 +100,31 @@ func _poll(path: String, interval: float) -> void:
 			if document is Dictionary:
 				if path == "/v1/keys":
 					tickets.add_keys(document)
+				elif path.begins_with("/v1/progression"):
+					update_locked(document)
 				elif tickets.update_revocations(document):
 					revocations_changed.emit()
 		if not is_inside_tree():
 			return
 		await get_tree().create_timer(interval, true, false, true).timeout
+
+
+func update_locked(document: Dictionary) -> void:
+	if not document.get("locked") is Array:
+		return
+	locked.assign(document.locked.filter(func(id) -> bool: return id is String))
+
+
+## The Voyagers a player with this ticket progress can't pick, as resource
+## paths. Someone without an account has the open ones only.
+func locks_for(progress: Dictionary) -> Dictionary:
+	var out := {}
+	if mode == "off" or progress.get("everything", false):
+		return out
+	for id in locked:
+		if not progress.get("owned", {}).has(id):
+			out["res://data/%s.tres" % id] = true
+	return out
 
 
 func submit(result: Dictionary) -> void:

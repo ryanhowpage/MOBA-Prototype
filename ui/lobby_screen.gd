@@ -95,6 +95,11 @@ var _jammer_choice := -1
 var _jammer_left := 0.0
 var _resume_draft: Button
 var _lock_btn: Button
+## Opens the chosen Voyager with a Voyager Key (locked Voyagers only).
+var _key_btn: Button
+## The Voyager the Key button asks about again before it spends the Key.
+var _key_asked := ""
+var _key_busy := false
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
 ## "Spectating: ..." line under the status.
@@ -175,6 +180,8 @@ func _boot() -> void:
 		_open_match()
 		return
 	_on_draft(net.draft_state)
+	if AccountSession.signed_in() and await AccountProgress.refresh(self) and is_inside_tree():
+		_refresh()
 
 
 ## Scales the screen so the 1600x900 layout fills the window (never below
@@ -485,6 +492,10 @@ func _build() -> void:
 	buttons.add_child(_start_btn)
 	_lock_btn = _button("Lock In  (Enter)", _lock, true)
 	buttons.add_child(_lock_btn)
+	_key_btn = _button("", _open_with_key, true)
+	_key_btn.name = "KeyButton"
+	_key_btn.hide()
+	buttons.add_child(_key_btn)
 	_resume_draft = _button("Resume Draft", func(): net.send_pause(false), false)
 	_resume_draft.hide()
 	buttons.add_child(_resume_draft)
@@ -810,10 +821,70 @@ func _series_locked(path: String) -> bool:
 	return net.draft_state.get("phase") != Draft.PHASE_BAN and team >= 0 and team < locks.size() and path in locks[team]
 
 
+## True while our account still has to unlock this Voyager on this server.
+func _needs_key(path: String) -> bool:
+	return net != null and not net.spectating and net.voyager_locks.has(path)
+
+
+## Teammates see what we want to pick; a Voyager we can't pick stays private.
+func _send_hover(path: String) -> void:
+	if not _needs_key(path) or net.draft_state.get("phase") == Draft.PHASE_BAN:
+		net.send_hover(path)
+
+
+## Spends a Voyager Key on the chosen Voyager. The first press asks, the
+## second one spends.
+func _open_with_key() -> void:
+	if _key_busy or not _needs_key(_selected):
+		return
+	if _key_asked != _selected:
+		_key_asked = _selected
+		_refresh()
+		return
+	_key_busy = true
+	_key_asked = ""
+	var path := _selected
+	_refresh()
+	var why := await AccountProgress.unlock(self, AccountProgress.voyager_id(_by_path[path]))
+	if not is_inside_tree():
+		return
+	if why == "":
+		await net.refresh_ticket()
+		if not is_inside_tree():
+			return
+	else:
+		_on_notice(why, DarkRelay.WARN)
+	_key_busy = false
+	_refresh()
+
+
+func _draw_key_button(shown: bool) -> void:
+	var locked := shown and _needs_key(_selected)
+	_key_btn.visible = locked
+	if not locked:
+		_key_asked = ""
+		return
+	var progress := AccountProgress.current()
+	var keys := int(progress.get("keys", 0))
+	_key_btn.disabled = _key_busy or keys < 1
+	if _key_busy:
+		_key_btn.text = "Opening…"
+	elif progress.is_empty():
+		_key_btn.text = "Locked"
+	elif keys < 1:
+		_key_btn.text = "Locked: No Voyager Keys"
+	elif _key_asked == _selected:
+		_key_btn.text = "Spend 1 Key On %s?" % _name_of(_selected)
+	else:
+		_key_btn.text = "Open With 1 Key  (%d Left)" % keys
+	_key_btn.tooltip_text = "Every account level gives one Voyager Key. A Key opens one Voyager for good." if not progress.is_empty() \
+		else "Sign in with Discord in the launcher to earn Voyager Keys."
+
+
 func _focus_card(path: String) -> void:
 	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path and not _series_locked(path):
 		_selected = path
-		net.send_hover(path)
+		_send_hover(path)
 		_refresh()
 
 
@@ -823,7 +894,7 @@ func _on_card_input(event: InputEvent, path: String) -> void:
 	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating or _series_locked(path):
 		return
 	_selected = path
-	net.send_hover(path)
+	_send_hover(path)
 	if event.double_click:
 		_lock()
 	_refresh()
@@ -835,7 +906,8 @@ func _lock() -> void:
 	if _jammer_on():
 		_place_jammer()
 		return
-	if _selected != "" and _my_action() != null:
+	var act = _my_action()
+	if _selected != "" and act != null and (act[2] >= 0 or not _needs_key(_selected)):
 		net.send_lock(_selected)
 
 
@@ -1190,8 +1262,9 @@ func _refresh() -> void:
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
 	var me := _my_seat()
 	_ready_btn.text = ("Not Ready" if me.get("ready", false) else "Ready") + "  (Enter)"
-	_lock_btn.disabled = _my_action() == null or _selected == ""
 	var act = _my_action()
+	var need_key: bool = _needs_key(_selected) and (act == null or act[2] < 0)
+	_lock_btn.disabled = act == null or _selected == "" or need_key
 	if act != null:
 		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock In ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
 	else:
@@ -1201,6 +1274,7 @@ func _refresh() -> void:
 		_lock_btn.disabled = spot < 0 or _jammer_placed
 		_lock_btn.text = "Jammer Placed" if _jammer_placed else ("Place Jammer At %d  (Enter)" % (spot + 1) if spot >= 0 else "Place Jammer  (Enter)")
 		_title.text = "Voyager Select  ·  " + ("Jammer Placement" if watching else "Place Your Jammer")
+	_draw_key_button(_lock_btn.visible and not jam and need_key and net.draft_state.get("phase") == Draft.PHASE_PICK)
 	_draw_waiting(phase == DedicatedServer.PHASE_LOBBY)
 	_draw_broadcast(drafting and not spire and watching and not jam)
 	_draw_teams(drafting)
@@ -1333,10 +1407,19 @@ func _draw_teams(drafting: bool) -> void:
 			parts.portrait.voyager = picked
 			parts.name.text = who
 			parts.sub.text = line
+			var account: Array = seat.get("card", [])
+			if account.size() == 3 and seat.peer != 0:
+				parts.badge.badge = account[0]
+				parts.badge.visible = BadgeIcon.known(account[0])
+				if not drafting:
+					parts.sub.text = "Level %d  ·  %s" % [account[2], line]
 			if seat.ready and not drafting and seat.peer != 0:
 				parts.sub.add_theme_color_override("font_color", COL_GOOD)
 			var box_seat: PanelContainer = parts.box
 			box_seat.tooltip_text = "%s\n%s%s" % [who, line, ("\nSpells: " + spells) if spells != "" else ""]
+			if account.size() == 3 and seat.peer != 0:
+				var badge_title := BadgeIcon.title(account[0], account[1])
+				box_seat.tooltip_text += "\nAccount level %d%s" % [account[2], "  ·  " + badge_title if badge_title != "" else ""]
 			var can_move: bool = not drafting and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
 				box_seat.tooltip_text = "Move to this seat"
@@ -1513,7 +1596,8 @@ func _draw_cards() -> void:
 		var on: bool = path == _selected
 		var highlighted: bool = on or path == _hover
 		card.add_theme_stylebox_override("panel", CARD.style(highlighted))
-		card.modulate = Color(1, 1, 1, 0.35) if gone else Color.WHITE
+		var need_key := _needs_key(path)
+		card.modulate = Color(1, 1, 1, 0.35) if gone else (Color(0.62, 0.66, 0.78) if need_key else Color.WHITE)
 		var tag := d.champion_class
 		if locked:
 			tag = "Played"
@@ -1521,6 +1605,9 @@ func _draw_cards() -> void:
 			tag = "Banned"
 		elif taken.has(path):
 			tag += " · Taken"
+		elif need_key:
+			tag = "Locked"
+			card.tooltip_text = "Open it with a Voyager Key. You can still ban it."
 		CARD.set_tag(card, tag)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone and not locked else Control.MOUSE_FILTER_STOP
 		card.focus_mode = Control.FOCUS_NONE if gone or net.spectating else Control.FOCUS_ALL
