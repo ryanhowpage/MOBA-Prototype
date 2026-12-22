@@ -154,6 +154,7 @@ func _beacon(thing: Construct, root: Node3D) -> void:
 	PaneFx.up(root, star_mesh(), STAR, stars, life, {"unfold": 1.0, "glass": 0.9, "leave": 0.05})
 	var end := LastLight.new()
 	end.thing = thing
+	end.team = thing.team
 	end.total = thing.delay + thing.duration
 	end.r = r
 	end.kit = self
@@ -280,6 +281,10 @@ class Rider extends Node3D:
 	var life := 1.0
 	var _t := 0.0
 
+	func _ready() -> void:
+		# Never a frame over someone the viewer can't see.
+		_process(0.0)
+
 	func _process(delta: float) -> void:
 		_t += delta
 		if not AbilityFx._ok(who) or not is_instance_valid(cord) or _t > life:
@@ -298,6 +303,7 @@ class Turn extends Node3D:
 ## Waits out the star and sets off its nova (not if it was taken away early).
 class LastLight extends Node3D:
 	var thing
+	var team := 0
 	var total := 1.0
 	var r := 2.5
 	var kit
@@ -309,7 +315,7 @@ class LastLight extends Node3D:
 			# It is put in its place only after it is built.
 			global_position = Vector3(thing.global_position.x, 0, thing.global_position.z)
 			return
-		if _t >= total - 0.15:
+		if _t >= total - 0.15 and Game.viewer_sees_landing(team, global_position):
 			var root := AbilityFx.spawn_root(global_position, 1.1)
 			if root != null:
 				kit._nova(root, r)
