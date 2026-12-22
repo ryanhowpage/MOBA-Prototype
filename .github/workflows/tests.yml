@@ -4,6 +4,12 @@
 # "Tests passed" job is the one check to mark required in branch protection.
 # Runner and test list: tools/ci/run_tests.py. A failing test is re-run once
 # (load flakes) and passes the check if the retry passes.
+#
+# GitHub's machines are free only while the repository is public. Once it is
+# private, and the Actions variable TESTS_ON_PC is "true", the whole suite runs
+# as one job on Ryan's second PC instead (docs/ops/tests-on-pc.md). Never on
+# that PC while the repository is public: a stranger's pull request would run
+# their code there.
 name: Tests
 
 on:
@@ -20,8 +26,45 @@ env:
   SHARDS: "6"
 
 jobs:
+  pc:
+    name: Tests on the PC
+    if: github.event.repository.private && vars.TESTS_ON_PC == 'true'
+    runs-on: [self-hosted, relay-tests]
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run tests
+        run: .\tools\ci\pc_tests.ps1
+
+      - name: Run event service tests
+        run: python -m unittest discover -s deploy/events -p 'test_*.py' -v
+
+      - name: Run launcher news tests
+        run: python -m unittest discover -s tools -p test_launcher_news.py -v
+
+      - name: Run Design Tools tests
+        run: |
+          foreach ($test in Get-ChildItem tools/design_app/test_*.cjs) {
+            node $test.FullName
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          python -m unittest discover -s tools/design_app/gen -p 'test_*.py' -v
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-pc
+          path: test-logs
+          retention-days: 3
+
   shard:
     name: Shard ${{ matrix.shard }}
+    if: ${{ !(github.event.repository.private && vars.TESTS_ON_PC == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -68,6 +111,7 @@ jobs:
 
   events:
     name: Event service and Design Tools tests
+    if: ${{ !(github.event.repository.private && vars.TESTS_ON_PC == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -88,7 +132,7 @@ jobs:
 
   result:
     name: Tests passed
-    if: always()
+    if: ${{ always() && !(github.event.repository.private && vars.TESTS_ON_PC == 'true') }}
     needs: [shard, events]
     runs-on: ubuntu-24.04
     steps:
