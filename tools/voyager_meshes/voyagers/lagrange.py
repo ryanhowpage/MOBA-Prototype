@@ -436,7 +436,7 @@ def leg(b, name, side):
     out, _ = g.sheet(-70, 70, [-.515, -.60, -.70], .016, .020, 9)
     low(out, HULL)
     low.lit(k.block(.018, .120, .016, .003), "tint", tr(0, -.605, .144) @ rot(x=2), flat=True)
-    k.boot(b, name, shin, -.86, DARK, sole="rgb:FFFFFF+ink", w=1.52, length=1.20, top=.215, shaft=1.10, segs=14)
+    k.boot(b, name, shin, -.86, DARK, w=1.52, length=1.20, top=.215, shaft=1.10, segs=14)
     low(vm.sphere_patch(.116, -88, 88, 4, 82, 10, 4, ry=.078, rz=.112, center=(0, -.838, .106)), HULL)
     low(vm.band(-.720, -.684, .126, .130, 2.3, .020, 18), SAND)
     for s in (-1, 1):

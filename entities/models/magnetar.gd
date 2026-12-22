@@ -19,6 +19,12 @@ var _emitters: Array = []
 var _emit_mat: StandardMaterial3D
 var _coat: Array = []
 var _ring_t := 0.0
+## Loose things for the animations: the compass on its chain at the right hip,
+## the bits of her old helmet hanging round the core, and the bolts that float
+## over the collar.
+var _compass: Node3D
+var _shards: Node3D
+var _drift: Node3D
 
 
 func _build() -> void:
@@ -76,6 +82,9 @@ func _build() -> void:
 	# Heavy boots with a magnetic sole glow.
 	for leg in [leg_l, leg_r]:
 		part(box(0.16, 0.04, 0.24), mat_tint, Vector3(0, -0.95, 0.05), Vector3.ZERO, Vector3.ONE, leg)
+	_compass = pivot(Vector3(-0.255, 0.1, 0.03), hips)
+	_shards = pivot(Vector3.ZERO, head)
+	_drift = pivot(Vector3(0, 0.8, 0), torso)
 
 
 func _pose(delta: float) -> void:

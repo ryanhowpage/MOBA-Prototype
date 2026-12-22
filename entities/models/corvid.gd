@@ -20,6 +20,12 @@ var _shells: Array = []
 var _eye_mats: Array = []
 var _visor_mat: StandardMaterial3D
 var _blades: Array = []
+## Parts of the sculpted mesh that are free to swing: the two folded wings and
+## the wedge tail behind her, and the scout drone perched on her left shoulder.
+var _wing_l: Node3D
+var _wing_r: Node3D
+var _tail: Node3D
+var _scout: Node3D
 
 
 func _build() -> void:
@@ -73,6 +79,11 @@ func _build() -> void:
 	part(box(0.22, 0.03, 0.04), _visor_mat, Vector3(0, 0.02, 0.17), Vector3.ZERO, Vector3.ONE, head)
 	for i in 3:
 		part(box(0.06, 0.04, 0.14), shell, Vector3(0, 0.18 + i * 0.03, -0.04 - i * 0.07), Vector3(-20 - i * 10, 0, 0), Vector3.ONE, head)
+	# Last, so the nodes above keep their places.
+	_wing_l = pivot(Vector3(0.105, 0.57, -0.18), torso)
+	_wing_r = pivot(Vector3(-0.105, 0.57, -0.18), torso)
+	_tail = pivot(Vector3(0, -0.02, -0.14), hips)
+	_scout = pivot(Vector3(0.202, 0.706, 0.0), torso)
 
 
 func _pose(_delta: float) -> void:
