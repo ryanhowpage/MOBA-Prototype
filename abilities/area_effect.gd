@@ -17,7 +17,8 @@ var fx_style := ""
 ## Only shows the flash (repulse uses it); deals no damage.
 var visual_only := false
 ## A client's copy of a circle that really lands on the server, so it sounds
-## its own landing (net/client_world.gd). Rings that are only drawn stay quiet.
+## its own landing (net/client_world.gd). Rings that are only drawn stay quiet,
+## except one that marks a real landing (Drill Anchor).
 var sounds_landing := false
 ## Transfer Orbit: the circle rides along with this unit (plus
 ## follow_offset) for its first follow_time seconds, then stays put.

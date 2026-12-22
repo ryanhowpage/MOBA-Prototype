@@ -7,7 +7,7 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
-const NEW := ["comet", "flashpoint", "keel", "rime"]
+const NEW := ["cinder", "comet", "drogue", "flashpoint", "keel", "mirage", "payload", "perihelion", "rime", "rover", "summit", "vesper"]
 
 var _failures := 0
 var _heard: Array = []
@@ -32,7 +32,7 @@ func _start() -> void:
 	Audio.played.connect(func(s: String) -> void: _heard.append(s))
 	_takes()
 	await _landings()
-	_impacts()
+	await _impacts()
 	_falls()
 	await _bodies()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -55,7 +55,7 @@ func _takes() -> void:
 
 func _landings() -> void:
 	var p = Game.player
-	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R"]:
+	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "summit:Q", "rover:R", "vesper:W"]:
 		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
 		# Online: a client's copy of the area.
 		_heard.clear()
@@ -71,7 +71,7 @@ func _landings() -> void:
 			a.land()
 			a.free()
 		_check(_heard.count(own) == 1 and not _heard.has("area_land"), "online, %s lands with one sound of its own %s" % [st, _heard])
-		await _wait(0.15)
+		await _wait(0.4)  # let the group's voices free up
 	# A ring that is only drawn (a repulse's flash, an echo's warning) is quiet.
 	_heard.clear()
 	_ring(p, "keel:E", true).land()
@@ -81,6 +81,7 @@ func _landings() -> void:
 	var real := _ring(p, "ballast:Q", false)
 	_check(not server._zone_effect(drawn).fx.has("lands") and server._zone_effect(real).fx.get("lands") == true, "the server tells clients which circles really land")
 	drawn.queue_free()
+	await _strikes(server)
 	_heard.clear()
 	real.land()
 	await _wait(0.3)
@@ -124,6 +125,69 @@ func _landings() -> void:
 	_check(_heard.has("area_land"), "an ability without a landing of its own keeps the generic one")
 
 
+## Payload's late strikes land on a spot through DelayedStrike, and Q.U.I.N.N.'s
+## Drill Anchor through a drawn ring that marks a real landing.
+func _strikes(server) -> void:
+	var p = Game.player
+	for st in ["payload:Q", "payload:R"]:
+		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
+		var real := _strike(p, st, false)
+		var copy := _strike(p, st, true)
+		_check(server._ground_effect(real).fx.get("lands") == true and not server._ground_effect(copy).fx.has("lands"), "the server tells clients that %s really lands" % st)
+		real.free()
+		copy.free()
+		for lands in [true, false]:
+			_heard.clear()
+			_strike(p, st, true, lands)
+			await _wait(0.3)
+			_check(_heard.count(own) == int(lands) and not _heard.has("area_land"), "online, %s %s %s" % [st, "lands with one sound of its own" if lands else "stays quiet if it is only drawn", _heard])
+			await _wait(0.4)
+	Game.vision = Blind.new()
+	_heard.clear()
+	_strike(_enemy(), "payload:R", true, true)._process(1.0)
+	_check(_heard.is_empty(), "an enemy strike in the fog is not heard %s" % [_heard])
+	Game.vision = null
+	# Offline, the real one reports to Game.fx and must not sound twice.
+	var was = p.data
+	var kit = p.abilities
+	p.data = load("res://data/payload.tres")
+	p.abilities = _kit_of(p.data)
+	_heard.clear()
+	_strike(p, "payload:R", false).ability = p.abilities.R
+	await _wait(0.3)
+	_check(_heard.count("champions/payload_r_land") == 1, "offline, payload:R lands once %s" % [_heard])
+	p.data = load("res://data/rover.tres")
+	p.abilities = _kit_of(p.data)
+	_heard.clear()
+	AbilityRunner.anchor(p, p.abilities.R)
+	await _wait(0.3)
+	_check(not _heard.has("champions/rover_r_land"), "Drill Anchor's bite waits for the drill %s" % [_heard])
+	await _wait(0.5)
+	_check(_heard.count("champions/rover_r_land") == 1, "and sounds once %s" % [_heard])
+	p.data = was
+	p.abilities = kit
+
+
+func _kit_of(d: ChampionData) -> Dictionary:
+	var out := {}
+	for a in d.abilities:
+		out[a.key] = a
+	return out
+
+
+func _strike(c, st: String, drawn: bool, lands := false) -> DelayedStrike:
+	var s := DelayedStrike.new()
+	s.caster = c
+	s.team = c.team
+	s.fx_style = st
+	s.visual_only = drawn
+	s.sounds_landing = lands
+	s.delay = 0.1
+	add_child(s)
+	s.global_position = c.global_position
+	return s
+
+
 func _ring(p, st: String, drawn: bool) -> AreaEffect:
 	var a := AreaEffect.new()
 	a.team = p.team
@@ -137,10 +201,11 @@ func _ring(p, st: String, drawn: bool) -> AreaEffect:
 
 func _impacts() -> void:
 	var foe = _enemy()
-	for st in ["comet:Q", "flashpoint:W", "rime:Q"]:
+	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rover:Q", "perihelion:Q", "drogue:Q"]:
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
 		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
+		await _wait(0.4)
 	_heard.clear()
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "hush:E", "x": 0.0, "z": 0.0})
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "monolith:E", "x": 0.0, "z": 0.0})

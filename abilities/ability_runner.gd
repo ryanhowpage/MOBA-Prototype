@@ -1968,6 +1968,7 @@ static func anchor(caster, a: AbilityData) -> void:
 	ring.setup(caster, 0.0, a.radius, a.delay, null)
 	ring.fx_style = FxCatalog.key_for(caster, a)
 	ring.visual_only = true
+	ring.sounds_landing = true  # the drill biting down
 	Game.world.add_child(ring)
 	ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 	# Weak refs: a captured node freed before the timer fires logs an error.
