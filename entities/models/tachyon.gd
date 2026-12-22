@@ -110,11 +110,13 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	var c = get_parent()
 	var looping: bool = c != null and c.get("loop_time") != null and float(c.loop_time) > 0.0
-	var spin_rate := -0.6 - (5.0 if looping else 0.0)
+	var halt := ease01(death_t / 0.45) if dying else 0.0
+	var clock := time - death_t * DEATH_TIME if dying else time
+	var phase := 0.0
 	# The halo races ahead while she taps her foot (her idle flourish), as
 	# an offset so the spin comes back to where it was.
 	var fw := flourish()
-	_dial.rotation.z = time * 3.0
+	_dial.rotation.z = clock * 3.0
 	_ticks.scale = Vector3.ONE
 	_ticks.visible = true
 	for gun in _guns:
@@ -125,10 +127,29 @@ func _pose(delta: float) -> void:
 	# Guns up: the right one aims on the attack; the left rides low.
 	arm_r.rotation = Vector3(-1.35 - windup_blend * 0.15 + attack_kick * 0.4, 0, -0.06)
 	arm_l.rotation = Vector3(-0.5 - windup_blend * 0.85 + step * 0.2, 0, 0.12)
+	if time > 0.0:
+		# Hold level through release, then lift from the shoulder at 0.1 s.
+		var age := (1.0 - attack_kick) / (motion.atk_follow if motion != null else 4.0)
+		var recoil := ease01((age - 0.05) / 0.05) * (1.0 - ease01((age - 0.1) / 0.055))
+		var lock := maxf(ease01(windup_blend * 1.5), ease01(attack_kick / 0.35))
+		torso.rotation.x -= 0.12 * recoil
+		head.rotation.x += 0.09 * recoil
+		_point_pistol(arm_r, 0.51 * recoil, lock)
+		if looping:
+			_point_pistol(arm_l, 0.38 * recoil, lock)
 	_flashes[1].visible = attack_kick > 0.55
 	_flashes[0].visible = looping and attack_kick > 0.55
 	# Coat tails flutter with the walk.
 	var tails := 0.15 + move_blend * 0.35
+	if time > 0.0:
+		var lag := gait_wave(-1.13)
+		var flick := sin(PI * attack_kick)
+		var wave := sin(time * 2.4) * idle_weight()
+		var trail := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+		_target.rotation.x = (0.1 * absf(wave) + 0.29 * move_blend + 0.22 * flick + 0.32 * trail) * (1.0 - halt)
+		_fob.rotation = Vector3(-0.22 * move_blend - 0.22 * flick, 0, 0.25 * lag + 0.19 * wave - 0.4 * trail) * (1.0 - halt)
+		head.rotation.y += (0.18 * wave + 0.34 * fw) * (1.0 - halt)
+		arm_l.rotation.z += (0.14 * wave + 0.22 * move_blend) * (1.0 - halt) * (1.0 - windup_blend) * (1.0 - attack_kick)
 	# The afterimage trails a step behind and copies her lean a beat late.
 	var g_alpha := 0.06 + (0.3 if looping else 0.0) + attack_kick * 0.08
 	var g_z := -0.3 - move_blend * 0.2 - (0.15 if looping else 0.0)
@@ -140,27 +161,30 @@ func _pose(delta: float) -> void:
 				# Echo Round: the right pistol snaps up beside her visor,
 				# barrel to the sky, the left crossed over the chronometer;
 				# the clock halo races and her afterimage flashes.
-				var up := ease01(t / 0.08)
+				var up := ease01((t - 0.11) / 0.15)
 				_arm(arm_r, Vector3(-2.65, 0.0, -0.25), up * w)
 				_arm(arm_l, Vector3(-1.3, 0.0, -0.7), up * w)
 				head.rotation.y -= 0.3 * up * w
 				torso.rotation.y += 0.2 * up * w
-				spin_rate -= 10.0 * w
+				_point_pistol(arm_r, 0.0, 1.0 - up)
+				phase = -TAU * ease01(t / 0.86)
 				tick_glow += 3.0 * w
-				g_alpha += 0.3 * up * w
+				g_alpha += 0.3 * ease01(t / 0.08) * w
 				_flashes[1].visible = t < 0.12
 			"W":
 				# Lead Shot: both pistols locked in a two-handed grip, one hard
 				# shot with both muzzles flashing and a big kick back; her
 				# afterimage steps out ahead, where the shot will land.
-				var aim := ease01(t / 0.04)
+				var aim := ease01(t / 0.105)
 				var kick := ease01((t - 0.04) / 0.04) * (1.0 - ease01((t - 0.1) / 0.3))
-				_arm(arm_r, Vector3(-1.55 - 0.5 * kick, 0.0, 0.18), aim * w)
-				_arm(arm_l, Vector3(-1.5 - 0.45 * kick, 0.0, -0.22), aim * w)
-				torso.rotation.x -= 0.2 * kick * w
+				var seconds := t * cast_len
+				var lift := ease01((seconds - 0.1) / 0.06) * (1.0 - ease01((seconds - 0.16) / 0.14))
+				torso.rotation.x -= 0.18 * lift * w
+				_point_pistol(arm_r, 0.46 * lift, aim * w)
+				_point_pistol(arm_l, 0.46 * lift, aim * w)
 				head.rotation.x += 0.1 * aim * w
-				leg_l.rotation.x -= 0.25 * w
-				leg_r.rotation.x += 0.25 * w
+				leg_l.rotation.x -= 0.25 * aim * w
+				leg_r.rotation.x += 0.25 * aim * w
 				tails += 0.6 * kick * w
 				_flashes[0].visible = kick > 0.3
 				_flashes[1].visible = kick > 0.3
@@ -170,37 +194,42 @@ func _pose(delta: float) -> void:
 				# Step Back: kicks off backwards with both pistols still aimed
 				# ahead, leaning away, coat tails pressed flat; her
 				# afterimage stays where she stood.
-				var go := ease01(t / 0.08)
-				hips.position.y += 0.08 * go * w
+				var go := ease01(t / 0.16)
+				hips.position.y += (0.06 + 0.08 * sin(PI * t)) * go * w
+				hips.position.z -= 0.22 * go * w
 				torso.rotation.x -= 0.3 * go * w
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.65, go * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.35, go * w)
-				_arm(arm_r, Vector3(-1.45, 0.0, 0.12), go * w)
-				_arm(arm_l, Vector3(-1.45, 0.0, -0.12), go * w)
+				_point_pistol(arm_r, 0.0, go * w)
+				_point_pistol(arm_l, 0.0, go * w)
 				tails -= 0.35 * go * w
-				g_z = lerpf(g_z, 0.45, go * w)
+				g_z = lerpf(g_z, 0.45, ease01(t / 0.08) * w)
 				g_alpha += 0.3 * w
 			"R":
 				# Causality Loop: pistols flung out to both sides, the clock
 				# halo swells and spins backwards, and she turns one slow full
 				# turn backwards as her afterimage locks onto her.
-				var open := ease01(t / 0.1)
+				var open := ease01((t - 0.08) / 0.12)
 				var turn := ease01((t - 0.1) / 0.8)
-				hips.rotation.y -= TAU * turn * w
+				hips.rotation.y -= TAU * turn
 				_arm(arm_r, Vector3(-0.25, 0.0, -1.5), open * w)
 				_arm(arm_l, Vector3(-0.25, 0.0, 1.5), open * w)
 				torso.rotation.x -= 0.15 * open * w
 				head.rotation.x -= 0.3 * open * w
 				_ticks.scale = Vector3.ONE * (1.0 + 1.3 * open * w)
-				spin_rate -= 14.0 * w
+				_point_pistol(arm_l, 0.0, 1.0 - open)
+				_point_pistol(arm_r, 0.0, 1.0 - open)
+				phase = -2.0 * TAU * turn
 				tick_glow += 4.0 * w
-				_dial.rotation.z = -time * 20.0
+				_dial.rotation.z += phase
 				g_z = lerpf(g_z, 0.0, open * w)
 				g_alpha += 0.3 * w
 				_flashes[0].visible = t < 0.14
 				_flashes[1].visible = t < 0.14
-	_spin += delta * spin_rate
-	_ticks.rotation.z = _spin - 1.0 * fw
+	# Only the variable-duration replay adds to the clock. Casts use full turns.
+	if looping and not dying:
+		_spin -= delta * 5.0
+	_ticks.rotation.z = -0.6 * clock + _spin + phase - fw * (1.0 - halt)
 	_tick_mat.emission_energy_multiplier = tick_glow
 	for i in _coat.size():
 		_coat[i].rotation.x = tails + sin(time * 7.0 + i) * 0.05 * move_blend
@@ -209,15 +238,24 @@ func _pose(delta: float) -> void:
 	# It follows her lean, not her breathing (which her motion style sets),
 	# so the lag carries nothing of the style over once it changes.
 	var breath := sin(time * (motion.breath_rate if motion != null else 2.2)) * idle_weight() * (motion.breath if motion != null else 1.0) * 0.015
-	_ghost.rotation.x = lerpf(_ghost.rotation.x, hips.rotation.x + torso.rotation.x - breath, minf(delta * 6.0, 1.0))
+	_ghost.rotation.x = hips.rotation.x + torso.rotation.x - breath - 0.08 * gait_wave(-0.8)
 	_ghost.rotation.y = hips.rotation.y
 
 
-## Death: both pistols spin out of her hands, the clock halo flies apart
-## and winks out, and her afterimage is left standing where she was,
-## upright, slowly fading: the one moment that outlasts her.
+## Keep the wrist fixed to its grip. Cancel the current body lean at the shoulder.
+func _point_pistol(arm: Node3D, lift: float, weight: float) -> void:
+	var level := Basis(Vector3.RIGHT, -PI * 0.5 - lift)
+	var local := (hips.basis * torso.basis).inverse() * level
+	arm.basis = arm.basis.slerp(local, weight)
+
+
+## Both pistols spin away while the afterimage stays upright.
 func _death_extra(d: float) -> void:
 	var slip := ease01((d - 0.1) / 0.4)
+	_dial.rotation.z = lerp_angle(_dial.rotation.z, 0.0, slip)
+	_ticks.rotation.z = lerp_angle(_ticks.rotation.z, 0.0, slip)
+	_target.rotation.x = lerpf(_target.rotation.x, 0.12, slip)
+	_fob.rotation *= 1.0 - slip
 	for i in _guns.size():
 		var s := 1.0 if i == 0 else -1.0
 		_guns[i].position = Vector3(0.12 * s * slip, -0.06 - 0.25 * slip, 0.04 + 0.2 * slip)
