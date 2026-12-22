@@ -535,6 +535,12 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
 				elif ev.get("pe", "") in ["double_shot_spent", "double_shot_fire"]:
 					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
+			# Beepis's second round: its laser runs down the gun again. Offline
+			# and on every client alike, since no attack release announces it.
+			if ev.get("pe", "") == "double_shot_fire" and pu != null and is_instance_valid(pu):
+				var pm = pu.get("model")
+				if pm != null and is_instance_valid(pm) and pm.has_method("on_second_shot"):
+					pm.on_second_shot()
 			if ev.get("pe") != "double_shot_spent":
 				AbilityFx.passive(ev)
 		"recall_depart":
