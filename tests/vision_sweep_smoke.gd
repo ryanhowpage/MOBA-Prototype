@@ -238,7 +238,13 @@ func _run() -> void:
 	var shown: PackedVector4Array = overlay._sight_mat.get_shader_parameter("fog_sources")
 	_check(overlay._sight_mat.get_shader_parameter("fog_count") > 0 and shown.size() == FogOverlay.MAX_SOURCES,
 		"the sight picture is drawn from the team's sight sources")
-	FogOverlay.tinted.erase(late)
+	var swapped := ShaderMaterial.new()
+	swapped.shader = late.shader
+	FogOverlay.tinted[FogOverlay.tinted.find(late)] = swapped
+	await _frames(2)
+	_check(swapped.get_shader_parameter("fog_sight") == overlay._sight.get_texture() and swapped.get_shader_parameter("fog_alpha") == overlay.fog_alpha,
+		"a surface that takes another's place mid-match gets the fog too")
+	FogOverlay.tinted.erase(swapped)
 
 	# 9. Minimap fog.
 	for u in Game.units:

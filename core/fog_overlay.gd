@@ -34,9 +34,9 @@ var _area := Vector4()
 var _since := 0.0
 var _snap := 3
 var _viewer := -2
-## Fog strength and number of materials last sent to `tinted`.
+## Fog strength last sent, and the materials it was sent to.
 var _sent_alpha := -1.0
-var _sent_count := -1
+var _sent_to: Array = []
 var _mask_for: SightBlockers = null
 ## Materials of things that stand above the ground (rocks, scrap; see
 ## map/terrain.gd). They read the same sight picture so they darken in the fog
@@ -252,10 +252,10 @@ func _bind_mask(blk: SightBlockers) -> void:
 ## is. Only when one of them is new or the strength changed: the picture itself
 ## updates in place.
 func _send(alpha: float) -> void:
-	if alpha == _sent_alpha and tinted.size() == _sent_count:
+	if alpha == _sent_alpha and tinted == _sent_to:
 		return
 	_sent_alpha = alpha
-	_sent_count = tinted.size()
+	_sent_to = tinted.duplicate()
 	var tex := _sight.get_texture()
 	for m in [_mat] + tinted:
 		if is_instance_valid(m):
