@@ -55,13 +55,10 @@ var _core: MeshInstance3D = null
 var _lights: Array[StandardMaterial3D] = []
 var _motes: CPUParticles3D = null
 var _label: Label3D = null
-## Beacon look: the gimbal rings that spin round the mast, and the light beam
-## that shines in the holder's color while it is held.
-var _halos: Array[Node3D] = []
+## Beacon look: the light beam that shines in the holder's color while it is held.
 var _beam: MeshInstance3D = null
 var _beam_mat: StandardMaterial3D = null
 var _beam_motes: CPUParticles3D = null
-var _spin := 0.0
 ## The state the visuals last showed ("" before the first refresh), so the
 ## open and capture moments play once on every machine that draws them.
 var _shown_state := ""
@@ -297,7 +294,6 @@ func _build_visuals() -> void:
 	_marker = NpcCue.marker(self, r, Color(DarkRelay.NEBULA, 0.6), 10, 0.07, 0.1)
 	_meter = NpcCue.meter(self, r - 0.05, Color(DarkRelay.NEBULA, 0.85), 0.08)
 	if beacon:
-		_halos = [model.get_node("Halo0") as Node3D, model.get_node("Halo1") as Node3D]
 		_build_beam()
 	else:
 		_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 0.8, 0), "ring": [0.4, 0.8], "amount": 12, "speed": 0.6, "life": 2.4, "size": 0.1})
@@ -335,16 +331,6 @@ func _build_beam() -> void:
 	add_child(_beam)
 	# Motes riding up the held beam.
 	_beam_motes = PropLook.motes(_beam, DarkRelay.NEBULA, {"pos": Vector3(0, -11.0, 0), "sphere": 0.3, "amount": 14, "speed": 4.0, "life": 2.2, "size": 0.12, "spread": 4.0})
-
-
-## Beacon look: spins the gimbal rings (visual only).
-func _process(delta: float) -> void:
-	if _halos.is_empty():
-		return
-	var fast := state == "ready" and present.size() == 1
-	_spin += delta * (2.4 if fast else (0.8 if state == "ready" else 0.25))
-	for i in _halos.size():
-		_halos[i].rotation.y = _spin * (1.0 if i == 0 else -1.3)
 
 
 func _refresh_visuals() -> void:

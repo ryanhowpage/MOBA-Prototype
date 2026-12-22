@@ -37,7 +37,7 @@ func _build() -> void:
 		"fidget": "tilt", "fidget_every": 7.5, "fidget_len": 1.5,
 		"bounce": 0.1, "hip_roll": 0.5, "swagger": 0.6, "nod": 0.4, "tilt": 0.3,
 		"atk_lean": 0.2, "atk_twist": 0.3, "atk_recoil": 0.1, "atk_follow": 4.5,
-		"cast_snap": 2.3, "cast_accent": "twist", "cast_amp": 1.3,
+		"cast_snap": 2.3, "cast_accent": "twist", "cast_amp": 0.18,
 	})
 	stride = 0.46
 	arm_swing = 0.28
@@ -82,75 +82,129 @@ func _build() -> void:
 	_bell = pivot(Vector3(0.155, -0.03, 0.135), hips)
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	pose_humanoid()
+	if dying:
+		# Retain the last live clock reading, even after death_t reaches one.
+		# Start the crumple from the last live arm poses, including mid-cast.
+		arm_l.rotation = _phase[1]
+		arm_r.rotation = _phase[2]
+		return
+	_phase[0] = time
 	arm_l.rotation = Vector3(-0.6, 0, 0.35)
-	arm_r.rotation.x -= windup_blend * 1.1 + attack_kick * 0.3
-	_hand_mat.emission_energy_multiplier = 1.0 + windup_blend * 3.5 + attack_kick * 4.5
-	var cast := cast_pulse
-	var t := 1.0 - cast
-	var env := ease01(cast * 2.5)
-	var speed := 1.0
+	var run := minf(stride_scale, 1.0)
+	var rise := ease01(time / 0.3)
+	var fw := flourish()
+	var swing := sin(gait_phase - 0.54) * run
+	var check := sin(time * 1.4) * idle_weight()
+	var draw := windup_blend * (1.0 - ease01(attack_kick / 0.22))
+	var fire := ease01(attack_kick / 0.84)
+	var recoil := sin(PI * attack_kick)
+	if time > 0.0:
+		# Raise the orb to the dial for inspection, keeping the waist centered.
+		torso.rotation.y += 0.17 * check - 0.29 * fw + 0.12 * swing
+		head.rotation.y += -0.27 * check - 0.44 * fw
+		head.rotation.x += 0.19 * fw
+		arm_l.rotation.x += 0.36 * swing - 0.18 * check
+		arm_r.rotation.x -= (0.61 * idle_weight() + 0.28 * run + 0.09 * check) * rise
+		arm_r.rotation.z -= 0.26 * rise
+		_arm(arm_r, Vector3(-1.92, 0.28, -0.11), fw)
+		_arm(arm_l, Vector3(-0.26, 0, 0.85), fw)
+		# The shoulder draws back, the orb strikes, then the other arm catches up.
+		hips.rotation.y -= 0.18 * draw
+		torso.rotation.y += -0.38 * draw + 0.33 * fire
+		head.rotation.y += 0.38 * draw - 0.27 * fire
+		torso.rotation.x += 0.15 * fire - 0.09 * recoil
+		_arm(arm_r, Vector3(-2.24, -0.45, -0.79), draw)
+		_arm(arm_l, Vector3(-1.14, 0, 0.54), draw)
+		_arm(arm_r, Vector3(-1.72 - 0.2 * recoil, -0.24, -0.06), fire)
+		_arm(arm_l, Vector3(0.4, 0.0, 0.96), fire)
+		var lag := sin(TAU * cast_pulse) * cast_env() + recoil
+		_key.rotation.z = -time * 0.52 + 0.16 * sin(time * 3.1) - 0.7 * draw + 0.38 * lag
+		_hoops.rotation = Vector3(0.056 * swing, 0.08 * check - 0.13 * lag, 0.043 * swing)
+		_bell.rotation = Vector3(-0.42 * swing - 0.38 * lag, 0, 0.14 * check + 0.28 * fw)
+	_hand_mat.emission_energy_multiplier = 1.0 + draw * 3.5 + fire * 4.5
+	var t := cast_t()
+	var env := ease01(t / 0.12) * cast_env()
+	var extra := 0.0
 	var align := 0.0
 	var sun := 2.5
 	var reach := 0.0
-	_gear.rotation.x = 0.0
-	if cast > 0.0:
+	var spread := 0.0
+	_gear.rotation.x = 0.35 * fw
+	if cast_pulse > 0.0:
 		match cast_key:
 			"Q":
-				# Set Orbit: a bow with both hands cupped low, then a lift up
-				# and over to the side that sets a planet on its new orbit.
-				var lift := ease01(t / 0.18)
-				torso.rotation.x += (0.4 - 0.6 * lift) * env
-				torso.rotation.z += 0.28 * lift * env
-				head.rotation.x -= 0.35 * lift * env
-				_arm(arm_l, Vector3(lerpf(-0.35, -2.4, lift), 0.0, 0.15 + 0.35 * lift), env)
-				_arm(arm_r, Vector3(lerpf(-0.5, -2.1, lift), 0.0, -0.15), env)
-				_gear.rotation.x = -0.5 * lift * env
-				reach = 0.6 * lift * env
+				var lift := ease01((t - 0.055) / 0.145)
+				var offer := sin(PI * t) * env
+				torso.rotation.x += (0.32 - 0.45 * lift) * env
+				torso.rotation.z += 0.16 * offer
+				head.rotation.x += (0.26 - 0.49 * lift) * env
+				_arm(arm_l, Vector3(lerpf(-0.77, -2.56, lift), 0, -0.19 + 0.61 * offer), env)
+				_arm(arm_r, Vector3(lerpf(-0.7, -2.32, lift), 0, 0.19 - 0.49 * offer), env)
+				_gear.rotation.x -= 0.34 * lift * env
+				reach = 0.55 * lift * env
 			"W":
-				# Align: both arms pointing ahead, the planets lining up behind them.
-				arm_l.rotation = Vector3(-1.5 * env, 0, -0.1)
-				arm_r.rotation = Vector3(-1.5 * env, 0, 0.1)
-				align = env
-				sun += 2.0 * env
+				align = ease01(t / 0.18) * cast_env()
+				_arm(arm_l, Vector3(-1.7, 0, -0.17), align)
+				_arm(arm_r, Vector3(-1.7, 0, 0.17), align)
+				torso.rotation.y = lerpf(torso.rotation.y, 0.0, env)
+				torso.rotation.x += 0.13 * env
+				head.rotation.x -= 0.13 * env
+				sun += 2.0 * align
 			"E":
-				# Spin: a winding twist of the body, planets racing.
-				torso.rotation.y = sin(t * TAU) * 0.6 * env
-				arm_l.rotation = Vector3(-0.5, 0, 1.0 * env)
-				arm_r.rotation = Vector3(-0.5, 0, -1.0 * env)
-				speed = 6.0
+				var wind := sin(TAU * t) * env
+				torso.rotation.y += 0.83 * wind
+				hips.rotation.y -= 0.24 * wind
+				head.rotation.y -= 0.49 * wind
+				_arm(arm_l, Vector3(-0.92 + 0.78 * wind, 0, 1.11), env)
+				_arm(arm_r, Vector3(-0.92 - 0.78 * wind, 0, -1.11), env)
+				extra = TAU * ease01(t)
+				_key.rotation.z -= extra
 			"R":
-				# Grand Orrery: arms flung wide, the system unfolding.
-				var open := ease01(t * 2.0)
-				arm_l.rotation = Vector3(-0.3, 0, 1.6 * open * env)
-				arm_r.rotation = Vector3(-0.3, 0, -1.6 * open * env)
-				hips.position.y += 0.05 * env
-				speed = 3.0
-				sun += 5.0 * env
-	# Idle flourish (tilt): the gear halo tips with her head and the planets
-	# lift on their arms.
-	var fw := flourish()
-	_gear.rotation.x += 0.35 * fw
-	_gear.rotation.z = time * 0.7 * speed
+				spread = ease01(t / 0.19) * cast_env()
+				var fan := 1.51 + 0.43 * sin(PI * t)
+				_arm(arm_l, Vector3(-0.25, 0, fan), spread)
+				_arm(arm_r, Vector3(-0.25, 0, -fan), spread)
+				head.rotation.x -= 0.24 * spread
+				hips.position.y -= 0.05 * sin(PI * t) * env
+				_gear.rotation.x -= 0.51 * spread
+				extra = TAU * ease01(t)
+				sun += 5.0 * spread
+	_gear.rotation.z = time * 0.7 + extra + 0.41 * recoil
 	for i in _planets.size():
-		_phase[i] += delta * (1.3 - i * 0.35) * speed
-		var free_a: float = _phase[i]
-		# Align: every planet swings to point the way she faces (+Z).
-		_planets[i].rotation.y = lerp_angle(free_a, 0.0, align)
-		var stretch := 1.0 + 0.4 * (cast_pulse if cast_key == "R" else 0.0)
+		var rate: float = 1.3 - i * 0.35
+		var orbit := 2.1 * i + time * rate + extra
+		if align > 0.0:
+			# Choose the same winding at both ends, even when crossing PI.
+			var start := orbit - t * cast_len * rate
+			orbit = lerpf(orbit, roundf(start / TAU) * TAU, align)
+		_planets[i].rotation.y = orbit
+		var length: float = 1.0 + 0.48 * spread + 0.12 * i * align
 		if i == 0:
-			stretch += reach
-		_planets[i].scale = Vector3(1, 1, stretch)
-		_planets[i].position.y = 1.15 + i * 0.22 + 0.06 * (i + 1) * fw
+			length += reach
+		_planets[i].scale = Vector3(1, 1, length)
+		_planets[i].position.y = 1.15 + i * 0.22 + 0.06 * (i + 1) * fw + 0.17 * (i - 1) * spread + 0.24 * reach
+	_phase[1] = arm_l.rotation
+	_phase[2] = arm_r.rotation
 	_sun_mat.emission_energy_multiplier = sun + sin(time * 1.5) * 0.4
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
-	else:
-		head.rotation.z = 0.0
 
 
-## Death: the clockwork winds down, its planets sagging to a stop.
+## Let the spring run down, then fold the three arms one after another.
 func _death_extra(d: float) -> void:
+	var stop := minf(d / 0.72, 1.0)
+	var coast := DEATH_TIME * 0.72 * stop * (1.0 - 0.5 * stop)
+	var settle := ease01(d / 0.47)
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.30, settle)
+	_gear.rotation.x = -0.42 * settle
+	_gear.rotation.z = _phase[0] * 0.7 + coast * 0.7
+	_key.rotation.z = -_phase[0] * 0.52 + 0.16 * sin(_phase[0] * 3.1) - coast * 2.6
+	_hoops.rotation = Vector3(-0.08 * settle, 0, 0.04 * settle)
+	_bell.rotation = Vector3(0.73 * sin(16.0 * d) * (1.0 - stop), 0, 0.28 * settle)
 	for i in _planets.size():
-		_planets[i].position.y = lerpf(1.15 + i * 0.22, 0.25 + i * 0.08, ease01(d))
+		var drop := ease01((d - 0.08 * i) / 0.65)
+		_planets[i].rotation.y = 2.1 * i + (_phase[0] + coast) * (1.3 - i * 0.35)
+		_planets[i].position.y = lerpf(1.15 + i * 0.22, 0.16 + i * 0.065, drop)
+		_planets[i].scale = Vector3(1, 1, 1.0 - 0.28 * drop)
