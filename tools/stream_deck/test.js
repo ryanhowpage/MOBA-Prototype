@@ -75,7 +75,7 @@ app.listen(0, "127.0.0.1", async () => {
   assert.ok(shown.gameplay.includes("#7650E8") && !shown.demo.includes("#7650E8"), "only the showing scene is lit");
   snap("Ready");
   orders.length = 0;
-  for (const [id, action, value] of [["both", "scene", "Claude + Demo"], ["hide", "hide", ""], ["clip", "clip", ""], ["record", "record", ""], ["mic", "sound", "mic"], ["game", "sound", "game"], ["step", "next_step", ""]]) {
+  for (const [id, action, value] of [["claude", "scene", "Claude Big"], ["both", "scene", "Claude + Demo"], ["hide", "hide", ""], ["clip", "clip", ""], ["record", "record", ""], ["mic", "sound", "mic"], ["game", "sound", "game"], ["step", "next_step", ""]]) {
     fire("keyDown", id); fire("keyUp", id);
     await wait(80);
     assert.deepEqual(orders.pop(), { action, value }, id);

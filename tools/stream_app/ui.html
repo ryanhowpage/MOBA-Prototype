@@ -99,6 +99,8 @@ ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;paddi
         <div class="field"><label for="end_text">Ending text</label><input id="end_text" data-set="end_text" maxlength="90"></div>
         <div class="field"><label for="streamer">Your name</label><input id="streamer" data-set="streamer" maxlength="30"></div>
       </div>
+      <button id="timer">Restart Timer</button>
+      <p class="hint">The countdown starts when you show Starting Soon, and again when you go live on it.</p>
     </section>
   </div>
 
@@ -122,7 +124,7 @@ ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;paddi
       <div class="field"><label for="camera">Camera</label><select id="camera" data-pick="camera"></select></div>
       <label class="check" id="cam-check"><input type="checkbox" data-set="camera_on"><span>Show the camera</span></label>
       <button id="shape">Fit Claude Window to Its Frame</button>
-      <p class="hint">Only these windows can reach the stream, never your whole screen. Inside them, keep passwords, server addresses, emails and the accounts page closed.</p>
+      <p class="hint">Only these windows can reach the stream, never your whole screen. Claude Big needs a wider Claude window than the other scenes: show the scene, then press the button above. Inside the windows, keep passwords, server addresses, emails and the accounts page closed.</p>
     </section>
     <section>
       <h2>Sound</h2>
@@ -237,6 +239,8 @@ function draw(s) {
   $("clip").disabled = !(ready && s.clips_on);
   for (const id of ["live", "record", "hide", "reset"]) $(id).disabled = !ready;
 
+  $("timer").disabled = !(ready && s.scene === "Starting Soon" && set.start_minutes > 0);
+
   const box = $("scenes");
   if (!box.children.length) for (const n of s.scenes) {
     if (n === "Screen Hidden") continue;
@@ -299,6 +303,7 @@ $("clip").onclick = async () => { if (await act("clip")) toast("Clip saved", tru
 $("hide").onclick = () => act("hide");
 $("open-clips").onclick = () => act("clips");
 $("shape").onclick = () => act("shape");
+$("timer").onclick = async () => { if (await act("timer")) toast("Countdown restarted", true); };
 $("reset").onclick = async () => { if (await act("reset")) toast("Every source is back in place", true); };
 $("mic").onclick = () => act("sound", "mic"); $("game-sound").onclick = () => act("sound", "game"); $("pc-sound").onclick = () => act("sound", "pc");
 $("save-alerts").onclick = async () => { if (await save({alerts_url: $("alerts_url").value})) { $("alerts_url").value = ""; toast("Alerts link saved", true); } };

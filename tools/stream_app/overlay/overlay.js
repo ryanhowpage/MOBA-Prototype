@@ -4,7 +4,6 @@
   "use strict";
   var scene = document.body.dataset.scene;
   var root = document.getElementById("root");
-  var opened = Date.now();
   var shown = "", s0 = {};
   var artTimer = 0, clockTimer = 0;
 
@@ -139,6 +138,22 @@
     list(dev, 806, 834, w - 44, 200);
   }
 
+  function devClaude(s) {
+    var f = frames(), dev = s.dev || {}, cam = !!s.camera;
+    var holes = [[24, 132, 1456, 920, 16]];
+    if (cam) holes.push([1504, 132, 392, 294, 12]);
+    f.backdrop(holes);
+    holes.forEach(function (r) { f.hole.apply(f, r); });
+    if (s.chat) f.chat(1504, 758, 392, 294); else brand(f, 1504, 758, 392, 294);
+    topbar(s);
+    label(28, 100, "Claude"); if (s.chat) label(1508, 726, "Chat");
+    var y = cam ? 482 : 132;
+    label(1508, y - 32, "Working On");
+    f.panel(1504, y, 392, 696 - y, 12);
+    if ((dev.steps || []).length) list(dev, 1526, y + 22, 348, 652 - y);
+    else put(el("div", "", "Building The Relay"), 1526, y + 22, 348).style.cssText += "font-size:24px;font-weight:600";
+  }
+
   function devDemo(s) {
     var f = frames(), dev = s.dev || {}, all = steps(dev), now = current(all);
     var holes = [[24, 132, 1456, 819, 16], [1504, 132, 392, 490, 16]];
@@ -172,7 +187,7 @@
     if (part.minutes > 0) {
       var k = c.appendChild(el("div", "d clock"));
       var tick = function () {
-        var left = Math.max(0, Math.ceil((opened + part.minutes * 60000 - Date.now()) / 1000));
+        var left = Math.max(0, Math.ceil(((part.since || Date.now()) + part.minutes * 60000 - Date.now()) / 1000));
         k.textContent = left ? Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2) : "Any second now";
       };
       tick(); clockTimer = setInterval(tick, 250);
@@ -206,6 +221,7 @@
     clearInterval(artTimer); clearInterval(clockTimer);
     root.textContent = "";
     if (scene === "gameplay") gameplay(s);
+    else if (scene === "dev-claude") devClaude(s);
     else if (scene === "dev-both") devBoth(s);
     else if (scene === "dev-demo") devDemo(s);
     else if (scene === "starting") poster(s, s.starting || {}, 0);

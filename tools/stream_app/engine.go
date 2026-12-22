@@ -52,7 +52,8 @@ type engine struct {
 	liveTime, recordTime string
 	liveTrouble          bool
 	scene                string
-	mic, pc              string // OBS's names for the two global sound sources
+	since                time.Time // when the Starting Soon countdown began, zero while that scene is off
+	mic, pc              string    // OBS's names for the two global sound sources
 	micOn, gameOn, pcOn  bool
 	windows, cameras     []choice
 	game                 tracker
@@ -150,6 +151,7 @@ func (e *engine) run() {
 		e.mu.Lock()
 		e.obs, e.obsState, e.obsNote = nil, obsClosed, ""
 		e.live, e.recording, e.buffer, e.bufferMine, e.scene = false, false, false, false, ""
+		e.since = time.Time{}
 		e.mu.Unlock()
 		e.work.Lock()
 		e.applied = nil
@@ -277,7 +279,7 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	scene, err := c.call("GetCurrentProgramScene", nil)
 	if err == nil {
 		e.mu.Lock()
-		e.scene = str(scene, "currentProgramSceneName")
+		e.setScene(str(scene, "currentProgramSceneName"))
 		e.mu.Unlock()
 	}
 	e.switching.Unlock()
@@ -285,6 +287,9 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 		return err
 	}
 	e.mu.Lock()
+	if yes(stream, "outputActive") && !e.live && !e.since.IsZero() {
+		e.since = time.Now() // the first viewers get the whole countdown
+	}
 	e.live, e.liveTime = yes(stream, "outputActive"), clock(num(stream, "outputDuration"))
 	total, skipped := num(stream, "outputTotalFrames"), num(stream, "outputSkippedFrames")
 	e.liveTrouble = yes(stream, "outputReconnecting") || num(stream, "outputCongestion") > .5 || (total > 600 && skipped/total > .02)
@@ -427,8 +432,29 @@ func (e *engine) showNow(scene string) error {
 		return err
 	}
 	e.mu.Lock()
-	e.scene = scene
+	e.setScene(scene)
 	e.mu.Unlock()
+	return nil
+}
+
+// setScene notes which scene viewers see. The countdown starts when Starting
+// Soon comes on, and keeps running behind Hide Screen. Hold mu.
+func (e *engine) setScene(scene string) {
+	if scene == sceneStarting && e.since.IsZero() {
+		e.since = time.Now()
+	} else if scene != sceneStarting && scene != sceneHidden {
+		e.since = time.Time{}
+	}
+	e.scene = scene
+}
+
+func (e *engine) restartTimer() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.scene != sceneStarting {
+		return errors.New("The timer starts by itself when you show Starting Soon")
+	}
+	e.since = time.Now()
 	return nil
 }
 
@@ -682,7 +708,7 @@ func (e *engine) follow(n news, now time.Time) {
 		e.leftMatch = now
 	}
 	on, scene := e.set.FollowMatch && e.obsState == obsReady, e.scene
-	if n.entered && on && (scene == sceneBoth || scene == sceneDemo) {
+	if n.entered && on && (scene == sceneClaude || scene == sceneBoth || scene == sceneDemo) {
 		e.beforeMatch = scene
 		go e.showInstead(scene, sceneGame)
 	} else if n.left {

@@ -226,3 +226,30 @@ func TestFeedAnswersTheGame(t *testing.T) {
 		t.Fatal("the game never hears that the app is open: ", err)
 	}
 }
+
+func TestCountdown(t *testing.T) {
+	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
+	since := func() int64 { return e.overlaySettings()["starting"].(obj)["since"].(int64) }
+	if since() != 0 || e.restartTimer() == nil {
+		t.Fatal("no countdown before the scene shows")
+	}
+	e.setScene(sceneStarting)
+	began := since()
+	if began == 0 {
+		t.Fatal("showing the scene starts it")
+	}
+	time.Sleep(3 * time.Millisecond)
+	e.setScene(sceneStarting)
+	e.setScene(sceneHidden)
+	e.setScene(sceneStarting)
+	if since() != began {
+		t.Fatal("Hide Screen must not restart it")
+	}
+	if err := e.do(order{Action: "timer"}); err != nil || since() <= began {
+		t.Fatal("Restart Timer:", err)
+	}
+	e.setScene(sceneGame)
+	if since() != 0 {
+		t.Fatal("leaving the scene ends it")
+	}
+}

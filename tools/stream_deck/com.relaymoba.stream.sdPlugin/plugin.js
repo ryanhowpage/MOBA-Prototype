@@ -10,7 +10,7 @@ const icons = require("./icons.js");
 
 const APP = process.env.RELAY_STREAM_APP || "http://127.0.0.1:47841";
 const HOLD_MS = 1000;
-const SCENES = { starting: "Starting Soon", gameplay: "Gameplay", both: "Claude + Demo", demo: "Demo Big", break: "Break", ending: "Ending" };
+const SCENES = { starting: "Starting Soon", gameplay: "Gameplay", claude: "Claude Big", both: "Claude + Demo", demo: "Demo Big", break: "Break", ending: "Ending" };
 const NAMES = { ...SCENES, match: "Match", live: "Go Live", hide: "Hide Screen", clip: "Save Clip", record: "Record", mic: "Mic", game: "Game Sound", step: "Next Step" };
 const COLOR = { back: "#121829", on: "#7650E8", red: "#C9353B", ink: "#E8ECF4", dim: "#77829C" };
 
