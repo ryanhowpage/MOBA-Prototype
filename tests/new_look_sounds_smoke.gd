@@ -230,6 +230,39 @@ func _bodies() -> void:
 		b._scan()
 		_check(not b._walkers.any(func(w) -> bool: return w[0] == foe), "an enemy in the fog is not")
 		Game.vision = null
+	# A recall channel lasts as long as the recall, and never gives away an
+	# enemy who went into the fog while it plays.
+	for f in VoyagerMoments.CHANNELS:
+		var stream: AudioStream = load("res://audio/sfx/moments/chan_%s.wav" % f)
+		_check(stream.get_length() / 1.07 >= Champion.RECALL_TIME - 0.05, "recall channel %s lasts the whole recall (%.1f s)" % [f, stream.get_length()])
+	if foe != null:
+		var chan := Audio.play_recall(foe, "chan", foe.global_position, "recall_start")
+		_check(chan != null, "an enemy's recall in sight is heard")
+		if chan != null:
+			var loud := chan.volume_db
+			Game.vision = Blind.new()
+			Audio._watch_recalls()
+			_check(chan.volume_db <= -80.0, "it goes silent when the enemy is in the fog")
+			Game.vision = null
+			Audio._watch_recalls()
+			_check(is_equal_approx(chan.volume_db, loud), "and comes back when they are seen again")
+			chan.free()
+			Audio._watch_recalls()
+			_check(Audio._recall_channels.is_empty(), "a stopped recall is forgotten")
+	# A short channel (a pickup, a teleport) ends its sound with it, offline
+	# and online.
+	var me = Game.player
+	for net in [false, true]:
+		var how := "online" if net else "offline"
+		var info := {"label": "Picking up", "dur": 0.3}
+		if net:
+			var ev := FxDirector.describe("channel_start", me, me.global_position, info)
+			Audio.play_net_event(FxDirector.decode(FxDirector.encode(ev, func(_u) -> int: return 1), func(_id) -> Object: return me))
+		else:
+			Audio._on_fx("channel_start", me, me.global_position, info)
+		_check(Audio.has_channel(me), "a short channel is heard " + how)
+		await _wait(0.7)
+		_check(not Audio.has_channel(me) and Audio._recall_channels.is_empty(), "and its sound ends with it " + how)
 
 
 ## Fog that hides every enemy.

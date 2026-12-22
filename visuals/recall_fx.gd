@@ -191,7 +191,8 @@ func _start() -> void:
 	if _rite != null:
 		_rite.set_running(true)
 	_motes.emitting = true
-	if online and champ.visible:
+	# A teleport's channel event may already have started it.
+	if online and champ.visible and not Audio.has_channel(champ):
 		_sound = Audio.play_recall(champ, "chan", champ.global_position, "recall_start")
 
 

@@ -376,6 +376,7 @@
 			"Systems: Matches run faster. Reactor Modules no longer search every minion and tower several times a frame.",
 			"Systems: Abilities that land on an area now play their landing sound in online matches. Before, only practice games played it.",
 			"Systems: Every Voyager now has footsteps that match the feet and the floor, and gear that moves with the walk: boots, bare claws, stone, machines, coats, chains and hoses.",
+			"Systems: New sounds for all 14 ways a Voyager falls, all 12 recall charges and all 8 departures. The recall charge now builds for the whole recall instead of stopping after three seconds, and goes silent if that Voyager slips into the fog.",
 			"Systems: New hit sounds for attacks and abilities, and the loudest death sounds are now as loud as the rest.",
 			"Systems: Fire, jets, smoke, gas and plasma on 52 models now move for real instead of being solid shapes. They stay on the part they come from, trail behind it when it moves, flare up with attacks and abilities, and go out on death. Some examples: Flashpoint's stacks burn, Solstice carries a living sun, Perihelion and Umbra wear crowns of fire, Coupler and Torque smoke, Zerus pours void gas, Coil and Ion arc lightning between their hands, and the jets on Beepis, Goobler, Parsec, Truss, the Pickler and Jarvis burn. Visual only.",
 			"Systems: The zone and trail damage numbers above went up because the Dec 21 fixes took one extra hit out of each cast. Full casts deal about the same total damage as before those fixes.",
