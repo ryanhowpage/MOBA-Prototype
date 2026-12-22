@@ -1342,6 +1342,8 @@ static func dress_area(area) -> void:
 		singularity_drag(tel, rec, area.radius, area.delay)
 	elif area.fx_style == "epoch:W":
 		EpochFx.wind_up_dial(tel, area)
+	elif area.fx_style == "vesper:W":
+		PlacedGear.lay_mine(tel, area)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
 	s["radial"] = -area.radius * 2.2
@@ -1778,14 +1780,13 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	particles(root, {"tex": "slash", "col": SUMMIT_SNOW, "pos": Vector3(0, 1.0, 0), "amount": 22, "life": 0.45,
 		"speed": 9.0, "dir": Vector3.UP, "spread": 6.0, "size": 0.3, "once": true, "sphere": 0.5 * sc})
 	shock_ring(root, Vector3.ZERO, rec.color, 1.6 * sc, 0.4, 0.1)
-	# The beacon: a gold light on a short post, pulsing until Summit lands.
+	# The beacon off her pack on its tripod, its lamp pulsing until Summit lands.
 	var beacon := Node3D.new()
 	beacon.name = "SummitBeacon"
 	root.add_child(beacon)
-	_mesh(beacon, _cyl(0.04, 0.7), DarkRelay.glow_mat(SUMMIT_SNOW, 1.0), Vector3(0, 0.35, 0), Vector3.ZERO)
-	var light := sprite(rec.color, 0.9, "star", Vector3(0, 0.8, 0))
+	beacon.add_child(PlacedGear.summit_beacon(Game.team_color(u.team)))
+	var light := sprite(rec.color, 0.5, "star", Vector3(0, 0.82, 0))
 	beacon.add_child(light)
-	beacon.add_child(sprite(rec.color, 1.6, "dot", Vector3(0, 0.8, 0)))
 	pillar(beacon, Vector3.ZERO, rec.color, 5.0, 0.12, secs)
 	var tw := light.create_tween().set_loops(maxi(1, int(secs / 0.5)))
 	tw.tween_property(light, "scale", Vector3.ONE * 1.5, 0.25)
@@ -1862,7 +1863,7 @@ static func summit_peak_land(area) -> void:
 		"ring": [0.2, r * 0.7]})
 
 
-## Second Wind on `u`: the outer pack shell drops off behind and fades, a
+## Second Wind on `u`: a ring where the outer pack shell drops off behind, a
 ## gold shield shell holds for `shield_secs`, white speed streaks run at the
 ## feet for SUMMIT_SPEED_SECS and a green-white regen mist rises for
 ## SUMMIT_REGEN_SECS. The model's own smaller pack comes from the unit's
@@ -1915,17 +1916,10 @@ static func summit_second_wind(u, rec: Dictionary, shield_secs := 4.0) -> void:
 			"spread": 180.0, "size": 0.3 * sc, "world": true, "box": Vector3(0.35 * sc, 0.05, 0.2)}))
 		f.parts.append(particles(f, {"tex": "dot", "col": rec.color, "amount": 16, "life": 0.5, "speed": 0.3,
 			"spread": 180.0, "size": 0.1 * sc, "world": true, "sphere": 0.3 * sc}))
-	# The dropped pack shell: falls off the back, bounces and fades.
+	# Her model drops the pack shell itself (entities/models/summit.gd).
 	var drop := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.6)
 	if drop != null:
-		var back: Vector3 = u.global_transform.basis.z.normalized() * 0.35 * sc
-		var pack := _mesh(drop, _box(Vector3(0.42, 0.55, 0.22) * sc), _summit_pack(), back + Vector3(0, 1.2 * sc, 0), Vector3.ZERO)
-		pack.basis = u.global_transform.basis.orthonormalized()
-		var pt := pack.create_tween()
-		pt.tween_property(pack, "position:y", 0.28 * sc, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		pt.tween_property(pack, "position:y", 0.45 * sc, 0.12).set_ease(Tween.EASE_OUT)
-		pt.tween_property(pack, "position:y", 0.28 * sc, 0.12).set_ease(Tween.EASE_IN)
-		pt.tween_property(pack, "transparency", 1.0, 0.6).set_delay(0.3)
+		var back: Vector3 = u.global_transform.basis.z.normalized() * -0.35 * sc
 		shock_ring(drop, back, SUMMIT_SNOW, 0.6 * sc, 0.3, 0.1)
 
 
@@ -2062,13 +2056,6 @@ static func _summit_rock() -> StandardMaterial3D:
 		_summit_rock_mat.roughness = 1.0
 		_summit_rock_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	return _summit_rock_mat
-
-
-static func _summit_pack() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("f3e6c8")
-	m.roughness = 0.9
-	return m
 
 
 # ------------------------------------------------------------- primitives

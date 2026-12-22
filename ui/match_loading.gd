@@ -385,6 +385,7 @@ static func _warm_npcs(root: Node3D) -> void:
 
 static func _warm_signature(root: Node3D, id: String) -> void:
 	var rec := FxCatalog.recipe(id + ":Q")
+	PlacedGear.warm(root, id)
 	match id:
 		"geyser":
 			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
