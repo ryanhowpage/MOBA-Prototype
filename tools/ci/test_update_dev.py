@@ -28,7 +28,7 @@ if "/dispatches" in a:
     s["starts"].append([wf, ref])
     s["runs"].append([wf, s["head"] if "inputs[ref]=" in a else ref, 2])
     if wf == "%s" and wf not in s["broken"]:
-        s["tag"] = ref
+        s["old_tag"], s["tag"], s["tag_lag"] = s["tag"], ref, 3
     if len(s["starts"]) == s["move_after"]:
         s["head"] = "b" * 40
 elif "/actions/runs/" in a:
@@ -38,26 +38,30 @@ elif "/actions/runs/" in a:
     out = "in_progress none " + r[1] if r[2] > 0 else "completed %%s %%s" %% (done, r[1])
 elif "/branches/" in a:
     out = s["head"]
-elif "commits/server-beta" in a or "status=success" in a:
-    out = s["last"][wf or "%s"]
+elif "commits/server-beta" in a:
+    # A recreated tag shows its old commit for a few looks.
+    out = s["old_tag"] if s["tag_lag"] > 0 else s["tag"]
+    s["tag_lag"] -= 1
+elif "status=success" in a:
+    out = s["last"][wf]
 elif "status=in_progress" in a:
     if s["busy"].get(wf):
         s["busy"][wf] -= 1
         out = "1"
         if not s["busy"][wf]:
             s["last"][wf] = s["head"]
-elif "per_page=1 " in a:
+elif "per_page=20 " in a:
     out = str(max([i + 1 for i, r in enumerate(s["runs"]) if r[0] == wf], default=0))
 json.dump(s, open(path, "w"))
 print(out)
-''' % (sys.executable, SERVER, LAUNCHER, SERVER, SERVER)
+''' % (sys.executable, SERVER, LAUNCHER, SERVER)
 
 
 class UpdateDevTests(unittest.TestCase):
     def run_script(self, force=False, **state):
         a = "a" * 40
         s = {"head": a, "last": {SERVER: "0" * 40, LAUNCHER: "0" * 40}, "busy": {}, "runs": [], "starts": [],
-             "move_after": 0, "move_before": -1, "broken": []} | state
+             "move_after": 0, "move_before": -1, "tag_lag": 0, "broken": []} | state
         s.setdefault("tag", s["last"][SERVER])
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)

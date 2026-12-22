@@ -59,12 +59,24 @@ last_sha() {
   fi
 }
 
+newest_run() {
+  api -X GET "$1" -f per_page=20 --jq '[.workflow_runs[] | select(.head_branch != "main") | .id][0] // 0'
+}
+
 # Starts a build of a commit and waits for that very run. Succeeds only if
 # the run did.
 build() {
   local wf=$1 head=$2 ref=$dev list="repos/$repo/actions/workflows/$1/runs" before id="" run try
-  if [ "$wf" = publish-launcher.yml ]; then ref=server-beta; fi
-  before=$(api -X GET "$list" -f branch="$ref" -f per_page=1 --jq '.workflow_runs[0].id // 0') || return 1
+  if [ "$wf" = publish-launcher.yml ]; then
+    ref=server-beta
+    # The server build has just recreated the tag; wait until GitHub shows it.
+    for ((try = 1; ; try++)); do
+      if [ "$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null)" = "$head" ]; then break; fi
+      if [ "$try" = 15 ]; then echo "::warning::The $ref tag is not on ${head::7}."; return 1; fi
+      sleep "$poll"
+    done
+  fi
+  before=$(newest_run "$list") || return 1
   if [ "$wf" = deploy-beta-server.yml ]; then
     gh api -X POST "repos/$repo/actions/workflows/$wf/dispatches" -f ref="$ref" -f "inputs[ref]=$head" || return 1
   else
@@ -73,7 +85,7 @@ build() {
   fi
   for ((try = 0; try < 15; try++)); do  # a new run takes a few seconds to show up
     sleep "$poll"
-    id=$(api -X GET "$list" -f branch="$ref" -f per_page=1 --jq '.workflow_runs[0].id // 0') || return 1
+    id=$(newest_run "$list") || return 1
     if [ "$id" != "$before" ]; then break; fi
   done
   if [ "$id" = "$before" ]; then echo "::warning::GitHub never started $wf."; return 1; fi
