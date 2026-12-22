@@ -23,7 +23,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"collapse":
 			ArcFx.strike(root, SPARK, ArcFx.cage(8, 0.9 * sc, 2.4 * sc, 0.6, 0.2), 0.55)
 		"winding":
-			pass  # land() draws the whole spin.
+			# The coils on his fists catch; land() draws the spin itself.
+			ArcFx.strike(root, SPARK, ArcFx.cage(4, 0.5 * sc, 1.4 * sc, 0.4), 0.25)
 		_:
 			ArcFx.strike(root, SPARK, ArcFx.cage(4, 0.6 * sc, 1.7 * sc, 0.45), 0.35)
 
@@ -61,7 +62,7 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	match rec.ground:
 		"winding":
 			# Scrap torn off the deck is whipped around him, with the field after it.
-			OrbitFx.ring(root, TossFx.shard(), SCRAP, rec.color, 18, r * 0.82, 0.72,
+			BeltFx.ring(root, TossFx.shard(), SCRAP, rec.color, 18, r * 0.82, 0.72,
 					{"speed": 11.0, "from": 0.25, "to": 1.15, "open": 0.22, "size": 0.42, "high_at": 0.85, "rough_y": 0.45, "spin": 9.0, "glow": 0.9})
 			for i in 3:
 				var up := 0.35 + 0.5 * i
@@ -93,7 +94,7 @@ func _collapse(root: Node3D, rec: Dictionary, r: float) -> void:
 		var high := r * (0.42 + 0.14 * RiseFx.odd(i * 3))
 		lines.append([Transform3D(Basis(Vector3.UP, TAU * i / 12.0) * Basis.from_scale(Vector3(r * 0.97, high, 1)), Vector3.ZERO), 0.015 * (i % 4), 0.5])
 	StrandFx.up(root, _loop(), FIELD, lines, 0.7, {"swell": Vector2(1.0, 0.18), "taper": 0.0, "beads": 2.0, "bead_speed": -3.0, "bead_power": 1.0, "wriggle": 0.05})
-	OrbitFx.ring(root, TossFx.shard(), SCRAP, rec.color, 26, r * 0.82, 0.62,
+	BeltFx.ring(root, TossFx.shard(), SCRAP, rec.color, 26, r * 0.82, 0.62,
 			{"speed": 2.6, "from": 1.12, "to": 0.12, "open": 0.12, "shut": 0.42, "size": 0.55, "high_at": 0.9, "rough_y": 0.6, "rough_r": r * 0.14, "spin": 8.0, "glow": 0.9})
 	PuffFx.burst(root, Color("4B4358"), Color("B7A3CC"), PuffFx.ring(20, r * 0.8, 1.5, -13.0, 0.6), 0.6, 0.4)
 	var bolts := []

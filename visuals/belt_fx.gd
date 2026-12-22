@@ -1,11 +1,11 @@
-class_name OrbitFx
+class_name BeltFx
 extends RefCounted
 ## Solid lit pieces that circle a spot or a unit: wreckage, moon rock, scrap in
-## a magnet's grip (visuals/shaders/fx_orbit.gdshader). They swing in, circle
+## a magnet's grip (visuals/shaders/fx_belt.gdshader). They swing in, circle
 ## and drop away, all in one draw. For pieces thrown once use TossFx, for ones
 ## that stand on the deck RiseFx.
 
-const SHADER := preload("res://visuals/shaders/fx_orbit.gdshader")
+const SHADER := preload("res://visuals/shaders/fx_belt.gdshader")
 
 static var _meshes := {}
 

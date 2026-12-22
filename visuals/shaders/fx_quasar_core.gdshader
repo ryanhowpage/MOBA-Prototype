@@ -1,6 +1,6 @@
 shader_type spatial;
 // A small black hole seen the way light really reaches us from one
-// (visuals/hole_fx.gd): a dark heart, the thin ring of light around it, the
+// (visuals/quasar_core_fx.gd): a dark heart, the thin ring of light around it, the
 // hot disc that circles it, and the back of that disc bent up over the top.
 // One quad that always faces the camera.
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled;

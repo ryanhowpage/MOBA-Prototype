@@ -20,19 +20,19 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_fling(root, 6, Vector3(0, 0.9 * sc, 0), {"out": 2.0, "up": 5.0, "size": 0.24, "life": 0.6})
 			_hoop(root, 0.35 * sc, 1.1 * sc, 0.4, 0.3)
 		"debris_belt":
-			OrbitFx.ring(root, TossFx.shard(), METAL, Color(PULL[1]), 7, 0.95 * sc, 0.8, {"speed": 8.0, "from": 0.5, "to": 1.6, "size": 0.3, "high_at": 0.5})
+			BeltFx.ring(root, TossFx.shard(), METAL, Color(PULL[1]), 7, 0.95 * sc, 0.8, {"speed": 8.0, "from": 0.5, "to": 1.6, "size": 0.3, "high_at": 0.5})
 			_hoop(root, 0.3 * sc, 1.3 * sc, 0.5, 0.35)
 		"clear_orbit":
 			_hoop(root, 1.1 * sc, 1.2 * sc, 0.4, 0.3)
 		"chain":
 			# The first collision: scrap is torn up off the deck around her.
-			OrbitFx.ring(root, TossFx.shard(), METAL, Color(PULL[1]), 14, 1.35 * sc, 0.95, {"speed": 9.0, "from": 0.4, "to": 1.5, "size": 0.36, "high_at": 1.4, "rough_y": 0.7, "tilt": 0.3, "glow": 0.9})
+			BeltFx.ring(root, TossFx.shard(), METAL, Color(PULL[1]), 14, 1.35 * sc, 0.95, {"speed": 9.0, "from": 0.4, "to": 1.5, "size": 0.36, "high_at": 1.4, "rough_y": 0.7, "tilt": 0.3, "glow": 0.9})
 			_fling(root, 9, Vector3(0, 0.4, 0), {"out": 2.6, "up": 7.0, "size": 0.26, "life": 0.8})
 			_hoop(root, 0.2, 2.1 * sc, 0.5, 0.5)
 			_hoop(root, 1.3 * sc, 1.6 * sc, 0.6, 0.4)
 		_:
 			# Cascade: a shard is caught and swings into her orbit.
-			OrbitFx.ring(root, TossFx.shard(), METAL, Color(PULL[1]), 3, 0.95 * sc, 0.85, {"speed": 7.0, "from": 2.6, "to": 0.7, "open": 0.35, "size": 0.34, "high_at": 1.15 * sc, "glow": 1.0})
+			BeltFx.ring(root, TossFx.shard(), METAL, Color(PULL[1]), 3, 0.95 * sc, 0.85, {"speed": 7.0, "from": 2.6, "to": 0.7, "open": 0.35, "size": 0.34, "high_at": 1.15 * sc, "glow": 1.0})
 			_hoop(root, 1.15 * sc, 0.95 * sc, 0.5, 0.28, Vector2(1.6, 0.9))
 			_fling(root, 4, Vector3(0, 1.1 * sc, 0), {"out": 1.4, "up": 3.0, "size": 0.18, "life": 0.5})
 
@@ -74,9 +74,9 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 func fill(field, zone: Node3D, rec: Dictionary) -> void:
 	var r: float = field.ability.radius
 	var secs := maxf(field.ability.delay + field.ability.duration, 0.5)
-	OrbitFx.ring(zone, TossFx.shard(), METAL, rec.color, 17, r * 0.8, secs, {"speed": 1.7, "from": 0.3, "open": 0.45, "size": 0.5, "high_at": 0.75, "rough_y": 0.45, "rough_r": r * 0.13, "glow": 0.8})
-	OrbitFx.ring(zone, OrbitFx.rock(), DARK, rec.color, 8, r * 0.48, secs, {"speed": 2.3, "from": 0.3, "open": 0.45, "size": 0.32, "high_at": 0.5, "rough_y": 0.3, "glow": 0.6, "turn": 1.0})
-	OrbitFx.ring(zone, _hulk(), METAL, rec.color, 3, r * 0.68, secs, {"speed": 1.7, "from": 0.3, "open": 0.5, "size": 0.62, "high_at": 0.95, "rough_y": 0.2, "rough_r": r * 0.06, "spin": 0.9, "glow": 0.7, "turn": 0.5})
+	BeltFx.ring(zone, TossFx.shard(), METAL, rec.color, 17, r * 0.8, secs, {"speed": 1.7, "from": 0.3, "open": 0.45, "size": 0.5, "high_at": 0.75, "rough_y": 0.45, "rough_r": r * 0.13, "glow": 0.8})
+	BeltFx.ring(zone, BeltFx.rock(), DARK, rec.color, 8, r * 0.48, secs, {"speed": 2.3, "from": 0.3, "open": 0.45, "size": 0.32, "high_at": 0.5, "rough_y": 0.3, "glow": 0.6, "turn": 1.0})
+	BeltFx.ring(zone, _hulk(), METAL, rec.color, 3, r * 0.68, secs, {"speed": 1.7, "from": 0.3, "open": 0.5, "size": 0.62, "high_at": 0.95, "rough_y": 0.2, "rough_r": r * 0.06, "spin": 0.9, "glow": 0.7, "turn": 0.5})
 	StrandFx.up(zone, StrandFx.hoop(), PULL, [[_flat(r * 0.8, 0.55), 0.0, 0.22], [_flat(r * 0.5, 0.4), 0.0, 0.18]], secs,
 			{"spin": 1.7, "beads": 4.0, "bead_speed": 0.8, "taper": 0.0, "swell": Vector2(0.8, 1.0), "strength": 0.7})
 
@@ -90,8 +90,8 @@ func help(_root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	var on := AbilityFx.attach_root(u, secs + 0.2)
 	if on == null:
 		return true
-	OrbitFx.ring(on, _plate(), METAL, rec.color, 9, 1.0 * sc, secs, {"speed": 3.0, "from": 3.0, "open": 0.4, "size": 0.5 * sc, "high_at": 1.0 * sc, "rough_y": 0.12, "rough_r": 0.05, "spin": 0.0, "tilt": 0.22, "glow": 0.9})
-	OrbitFx.ring(on, TossFx.shard(), METAL, rec.color, 8, 1.2 * sc, secs, {"speed": -2.2, "from": 2.6, "open": 0.5, "size": 0.26 * sc, "high_at": 1.1 * sc, "rough_y": 0.35, "tilt": -0.3, "glow": 0.9})
+	BeltFx.ring(on, _plate(), METAL, rec.color, 9, 1.0 * sc, secs, {"speed": 3.0, "from": 3.0, "open": 0.4, "size": 0.5 * sc, "high_at": 1.0 * sc, "rough_y": 0.12, "rough_r": 0.05, "spin": 0.0, "tilt": 0.22, "glow": 0.9})
+	BeltFx.ring(on, TossFx.shard(), METAL, rec.color, 8, 1.2 * sc, secs, {"speed": -2.2, "from": 2.6, "open": 0.5, "size": 0.26 * sc, "high_at": 1.1 * sc, "rough_y": 0.35, "tilt": -0.3, "glow": 0.9})
 	for i in 2:
 		var lean := Basis(Vector3(1, 0, 0.6 - 1.2 * i).normalized(), 0.32 - 0.6 * i)
 		StrandFx.up(on, StrandFx.hoop(), PULL, [[Transform3D(lean * Basis.from_scale(Vector3.ONE * (1.05 + 0.15 * i) * sc), Vector3(0, 1.05 * sc, 0)), 0.1 * i, 0.26]], secs,
@@ -114,7 +114,7 @@ func dress(thing, root: Node3D, rec: Dictionary) -> bool:
 	w.tail = Node3D.new()
 	w.add_child(w.tail)
 	FlameFx.light(w.tail, PULL, [[Vector3.ZERO, 1.05, 2.8, 0.0, Vector3.BACK], [Vector3(0.2, 0.1, 0), 0.7, 1.9, 0.0, Vector3.BACK], [Vector3(-0.2, 0, 0), 0.7, 2.1, 0.0, Vector3.BACK]], 60.0)
-	var belt := OrbitFx.ring(w, TossFx.shard(), METAL, rec.color, 9, 0.75, 60.0, {"speed": 9.0, "from": 0.4, "open": 0.12, "size": 0.26, "high_at": 0.2, "rough_y": 0.5, "tilt": 0.4, "glow": 1.0})
+	var belt := BeltFx.ring(w, TossFx.shard(), METAL, rec.color, 9, 0.75, 60.0, {"speed": 9.0, "from": 0.4, "open": 0.12, "size": 0.26, "high_at": 0.2, "rough_y": 0.5, "tilt": 0.4, "glow": 1.0})
 	belt.position.y = -0.2
 	root.add_child(w)
 	return true

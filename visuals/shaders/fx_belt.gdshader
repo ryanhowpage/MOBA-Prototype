@@ -1,5 +1,5 @@
 shader_type spatial;
-// Solid pieces that circle a spot (visuals/orbit_fx.gd): wreckage, moon rock,
+// Solid pieces that circle a spot (visuals/belt_fx.gd): wreckage, moon rock,
 // scrap in a magnet's grip. Lit and opaque like the models, in one draw.
 // INSTANCE_CUSTOM is (angle, how far out in m, height in m, seed). The
 // instance is only scaled, so its axes are the effect's own.

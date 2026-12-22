@@ -18,7 +18,7 @@ func _init() -> void:
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.key:
 		"roche:Q":
-			TossFx.fling(root, OrbitFx.rock(), STONE, Color(TIDE[1]), 7, Vector3(0, 0.6, 0), {"out": 2.2, "up": 4.0, "size": 0.2, "life": 0.6, "heat": 0.3, "metal": 0.0})
+			TossFx.fling(root, BeltFx.rock(), STONE, Color(TIDE[1]), 7, Vector3(0, 0.6, 0), {"out": 2.2, "up": 4.0, "size": 0.2, "life": 0.6, "heat": 0.3, "metal": 0.0})
 			RiseFx.up(root, RiseFx.slab(), SHADE, Color(TIDE[1]), RiseFx.ring(5, 0.75 * sc, Vector3(0.35, 0.4, 0.5), 0.6, 0.0, 0.7), 0.5, 0.5, 0.85)
 		"roche:W":
 			_rocks(root, 7, 0.95 * sc, 0.7, {"speed": 6.0, "from": 0.4, "to": 1.4, "size": 0.2, "high_at": 0.9 * sc})
@@ -31,6 +31,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"passive:roche", "passive:roche/steal":
 			_rocks(root, 5, 0.75 * sc, 0.6, {"speed": 5.0, "from": 1.8, "to": 0.6, "size": 0.15, "high_at": 1.0 * sc})
 			StrandFx.up(root, StrandFx.hoop(), TIDE, [[_flat(1.3 * sc, 0.12), 0.0, 0.3]], 0.5, {"swell": Vector2(1.0, 0.3), "taper": 0.0, "wisp": 0.5})
+		_:
+			_rocks(root, 4, 0.7 * sc, 0.45, {"speed": 6.0, "from": 0.5, "to": 1.3, "size": 0.14, "high_at": 1.0 * sc})
 
 
 ## Turn the Tide: a wave folds in around the ally and stays as a ring of water.
@@ -96,7 +98,7 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.key == "roche:Q":
-		TossFx.fling(root, OrbitFx.rock(), STONE, Color(TIDE[1]), 13, Vector3.ZERO, {"out": 3.6, "up": 4.2, "size": 0.26, "life": 0.8, "heat": 0.35, "metal": 0.0, "deck": -0.95 * sc})
+		TossFx.fling(root, BeltFx.rock(), STONE, Color(TIDE[1]), 13, Vector3.ZERO, {"out": 3.6, "up": 4.2, "size": 0.26, "life": 0.8, "heat": 0.35, "metal": 0.0, "deck": -0.95 * sc})
 		PuffFx.burst(root, Color(DUST[0]), Color(DUST[1]), PuffFx.ring(8, 0.3, 0.75, 2.6, 0.8), 0.6, 0.45)
 		StrandFx.up(root, StrandFx.hoop(), TIDE, [[Transform3D(Basis(Vector3.RIGHT, 0.5) * Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3.ZERO), 0.0, 0.35]], 0.35, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
 
@@ -144,8 +146,8 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 	StrandFx.up(zone, StrandFx.hoop(), TIDE, [[_flat(r * 0.84, 0.5), 0.3, 0.3]], secs - 0.3, {"taper": 0.0, "beads": 7.0, "bead_speed": 0.5, "strength": 0.6, "swell": Vector2(0.9, 1.0)})
 
 
-func _rocks(root: Node3D, count: int, r: float, life: float, opts: Dictionary) -> OrbitFx.Ring:
-	return OrbitFx.ring(root, OrbitFx.rock(), STONE, Color(TIDE[1]), count, r, life, {"metal": 0.0, "rough": 0.95, "glow": 0.35}.merged(opts, true))
+func _rocks(root: Node3D, count: int, r: float, life: float, opts: Dictionary) -> BeltFx.Ring:
+	return BeltFx.ring(root, BeltFx.rock(), STONE, Color(TIDE[1]), count, r, life, {"metal": 0.0, "rough": 0.95, "glow": 0.35}.merged(opts, true))
 
 
 static func _flat(r: float, up: float) -> Transform3D:
@@ -164,7 +166,7 @@ static func _pair(r: float, high: float) -> Array:
 ## What holds Tidebind's target; it falls away when the line breaks.
 class Bind extends Node3D:
 	var held := Callable()
-	var rocks: OrbitFx.Ring
+	var rocks: BeltFx.Ring
 	var hoop: StrandFx.Strands
 	var _gone := -1.0
 

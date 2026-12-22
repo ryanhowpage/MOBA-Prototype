@@ -1,9 +1,9 @@
-class_name HoleFx
+class_name QuasarCoreFx
 extends RefCounted
-## A small black hole hanging in the air, with its bright disc bent around it
-## (visuals/shaders/fx_hole.gdshader). One quad that faces the camera.
+## The black hole in Quasar's hands: a small one, its bright disc bent over it
+## (visuals/shaders/fx_quasar_core.gdshader). One quad that faces the camera.
 
-const SHADER := preload("res://visuals/shaders/fx_hole.gdshader")
+const SHADER := preload("res://visuals/shaders/fx_quasar_core.gdshader")
 
 static var _quad: QuadMesh
 

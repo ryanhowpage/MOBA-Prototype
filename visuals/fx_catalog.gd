@@ -366,8 +366,8 @@ const RECIPES := {
 	"coil:W": ["805AFF", "FF3ACE", "magnet", "poles", "kit", ""],
 	## Charged Fist also uses this magnetic motif for its dash trail.
 	"coil:E": ["FF6AE7", "9AF9FF", "magnet", "dipole", "kit", ""],
-	"coil:R": ["E92AFF", "775AFF", "magnet", "collapse", "kit", ""],
-	"passive:coil": ["E07AF0", "A08AFF", "magnet", "", "kit", ""],
+	"coil:R": ["E92AFF", "FFC2F6", "magnet", "collapse", "kit", ""],
+	"passive:coil": ["E07AF0", "A08AFF", "magnet", "discharge", "kit", ""],
 	# Polarity at 5 charges: a white-hot discharge arcing through the crowd.
 	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "discharge", "kit", ""],
 
@@ -609,7 +609,7 @@ const RECIPES := {
 	"roche:E": ["7FC4BC", "E8F0F2", "moonchips", "bind", "kit", ""],
 	"roche:R": ["9FD4CF", "E8F0F2", "moonchips", "limit", "kit", ""],
 	"passive:roche": ["9FD4CF", "E8F0F2", "moonchips", "tithe", "kit", ""],
-	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "", "kit", ""],
+	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "tithe", "kit", ""],
 	"passive:roche/shatter": ["FFFFFF", "9FD4CF", "moonchips", "fracture", "kit", ""],
 	"passive:roche/tether": ["7FC4BC", "FFFFFF", "moonchips", "bind", "kit", ""],
 	# Vela (DEV): pale solar blue with sun-gold seams, on the "sails" motif

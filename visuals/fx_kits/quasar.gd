@@ -21,7 +21,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"lens":
 			_infall(root, CHEST * sc, 1.2 * sc, 0.45, 2)
 		"recoil":
-			pass  # warn() and land() draw the blast she leaves from.
+			# warn() and land() draw the blast she leaves from.
+			_infall(root, CHEST * sc, 0.9 * sc, 0.25, 2)
 		"jets":
 			_infall(root, CHEST * sc, 2.4 * sc, 0.5, 5)
 		_:
@@ -34,7 +35,7 @@ func _feed(root: Node3D, cue: String, sc: float) -> void:
 	var at := CHEST * sc
 	match cue:
 		"core_full":
-			HoleFx.open(root, at + Vector3(0, 0.75 * sc, -0.25), 1.7 * sc, CORE, 0.95, {"open": 0.15})
+			QuasarCoreFx.open(root, at + Vector3(0, 0.75 * sc, -0.25), 1.7 * sc, CORE, 0.95, {"open": 0.15})
 			RayFx.light(root, CORE, [[at + Vector3(0, 0.8 * sc, -0.25), Vector3(0.5, 2.6, -0.2) * sc, 0.55 * sc, 0.08], [at + Vector3(0, 0.6 * sc, -0.25), Vector3(-0.4, -1.8, 0.1) * sc, 0.45 * sc, 0.08]], 0.7, {"tip": 0.75, "taper": 0.45, "flow": -7.0})
 			_infall(root, at, 1.6 * sc, 0.5, 4)
 		"core_spent":
@@ -55,14 +56,14 @@ func _infall(root: Node3D, at: Vector3, r: float, life: float, count: int) -> vo
 
 ## Recoil: the hole opens where she stood...
 func warn(area, tel: Node3D, _rec: Dictionary) -> void:
-	HoleFx.open(tel, Vector3(0, 0.9, 0), area.radius * 1.3, CORE, area.delay + 0.4, {"open": maxf(area.delay * 0.8, 0.05), "speed": 5.0})
+	QuasarCoreFx.open(tel, Vector3(0, 0.9, 0), area.radius * 1.3, CORE, area.delay + 0.4, {"open": maxf(area.delay * 0.8, 0.05), "speed": 5.0})
 	_infall(tel, Vector3(0, 0.8, 0), area.radius, area.delay + 0.15, 4)
 
 
 ## ...and lets everything go: jets up and down its axis, light and gas all round.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	var r: float = area.radius
-	HoleFx.open(root, Vector3(0, 0.9, 0), r * 1.35, CORE, 0.42, {"open": 0.02, "shut": 0.3, "speed": 6.0})
+	QuasarCoreFx.open(root, Vector3(0, 0.9, 0), r * 1.35, CORE, 0.42, {"open": 0.02, "shut": 0.3, "speed": 6.0})
 	var rays := [RayFx.column(Vector3(0, 0.7, 0), 0.95, 4.4, 0.0, Vector3(0.7, 0, -0.5))]
 	for i in 11:
 		var a := TAU * (i + 0.5 * RiseFx.odd(i * 3)) / 11.0
@@ -143,14 +144,14 @@ class Jet extends Node3D:
 	var _legs: Array[Node3D] = []
 	var _rays: Array = []
 	var _strands: Array = []
-	var _hole: HoleFx.Hole
+	var _hole: QuasarCoreFx.Hole
 	var _disc: Node3D
 	var _end: CPUParticles3D
 	var _lit := false
 
 	func _ready() -> void:
 		var big: bool = beam.channel
-		_hole = HoleFx.open(self, _start(), 2.3 if big else 1.5, CORE, beam.delay + (beam.duration if big else 0.25) + 0.35, {"open": maxf(beam.delay * 0.8, 0.08), "speed": 5.0 if big else 3.5})
+		_hole = QuasarCoreFx.open(self, _start(), 2.3 if big else 1.5, CORE, beam.delay + (beam.duration if big else 0.25) + 0.35, {"open": maxf(beam.delay * 0.8, 0.08), "speed": 5.0 if big else 3.5})
 
 	func _start() -> Vector3:
 		return (beam.points[0] if beam.points.size() > 0 else beam.global_position) + LIFT
@@ -224,13 +225,13 @@ class Lens extends Node3D:
 	var lens: Node
 	var kit
 	var rec: Dictionary
-	var _hole: HoleFx.Hole
+	var _hole: QuasarCoreFx.Hole
 	var _arms: StrandFx.Strands
 	var _spent := false
 
 	func _ready() -> void:
 		var left: float = maxf(lens.time_left(), 0.4)
-		_hole = HoleFx.open(self, HIGH, 2.5, CORE, left, {"open": 0.35})
+		_hole = QuasarCoreFx.open(self, HIGH, 2.5, CORE, left, {"open": 0.35})
 		var arms := []
 		for i in 3:
 			arms.append([Transform3D(Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.UP, TAU * i / 3.0) * Basis.from_scale(Vector3(0.88, 1, 0.88)), Vector3(0, 0.35, 0)), 0.1, 0.24])
