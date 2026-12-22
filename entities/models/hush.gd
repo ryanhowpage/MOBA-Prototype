@@ -193,6 +193,7 @@ func _pose(_delta: float) -> void:
 		_fists[i].rotation = _blades[i].rotation
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+	_tails.rotation.x = -torso.rotation.x * 0.85  # hangs from the belt however far she leans
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg
@@ -243,6 +244,7 @@ func _death_extra(d: float) -> void:
 		_static[i].visible = d < 0.6 and fmod(d * (10.0 + 50.0 * d) + i * 0.37, 1.0) < 0.4
 	for g in _ghosts:
 		g.visible = false
+	_tails.rotation.x = -torso.rotation.x * 0.85
 
 
 ## Strength of the idle flourish for this model's own idle touch: the same

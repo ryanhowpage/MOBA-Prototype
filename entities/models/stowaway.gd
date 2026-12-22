@@ -93,8 +93,8 @@ func _build() -> void:
 		part(box(0.13, 0.12, 0.19), grey, Vector3(0, -0.72, 0.04), Vector3.ZERO, Vector3.ONE, leg)
 	# Last, so the nodes above keep their places.
 	_hood_tip = pivot(Vector3(0, 0.12, -0.15), head)
-	_tarp = pivot(Vector3(0, 0.15, -0.105), hips)
-	_tag = pivot(Vector3(0.165, 0.12, 0.05), hips)
+	_tarp = pivot(Vector3(0, 0.15, -0.105), torso)
+	_tag = pivot(Vector3(0.165, 0.12, 0.05), torso)
 
 
 ## A hooked knife along the pivot's -Y: grip, blade and a glowing hook edge.
@@ -149,6 +149,14 @@ func _pose(delta: float) -> void:
 	_eye_mat.emission_energy_multiplier = 2.0 + 0.4 * glow
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.14
+	_hang()
+
+
+## The tarp and the parcel tag stay on her belt and hang down from it however
+## far she leans.
+func _hang() -> void:
+	_tarp.rotation.x = -torso.rotation.x * 0.85
+	_tag.rotation.x = _tarp.rotation.x
 
 
 ## The ability poses, over the walk and idle. Returns extra glow.
@@ -206,3 +214,4 @@ func _death_extra(d: float) -> void:
 	_pad_mat.emission_energy_multiplier = 3.0 * (1.0 - ease01(d / 0.4))
 	_thread_mat.emission_energy_multiplier = 1.5 * (1.0 - ease01((d - 0.3) / 0.4))
 	_eye_mat.emission_energy_multiplier = 3.0 * (1.0 - ease01((d - 0.6) / 0.5))
+	_hang()
