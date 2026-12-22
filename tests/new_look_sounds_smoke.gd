@@ -87,6 +87,22 @@ func _landings() -> void:
 	var drawn := _ring(p, "ballast:Q", true)
 	var real := _ring(p, "ballast:Q", false)
 	_check(not server._zone_effect(drawn).fx.has("lands") and server._zone_effect(real).fx.get("lands") == true, "the server tells clients which circles really land")
+	# A circle with no delay (Twilight, Close the Gap) can fall before the
+	# server's tick; clients are told once that it landed.
+	var fell := _ring(p, "solstice:E", false)
+	var fell_drawn := _ring(p, "solstice:E", true)
+	fell._fired = true
+	fell_drawn._fired = true
+	server._new_effects.append_array([fell, fell_drawn])
+	var told: Array = server._collect_effects().map(func(e: Dictionary) -> Dictionary: return e.fx)
+	_check(told.size() == 1 and told[0].k == "landed" and server._collect_effects().is_empty(), "the server tells clients once about a circle that already fell %s" % [told])
+	_heard.clear()
+	var client = load("res://net/client_world.gd").new()
+	client._on_effects(told)
+	client.free()
+	_check(_heard.count("champions/solstice_e_land") == 1, "online, it sounds its landing %s" % [_heard])
+	fell.free()
+	fell_drawn.free()
 	drawn.queue_free()
 	await _strikes(server)
 	_heard.clear()
@@ -234,7 +250,7 @@ func _impacts() -> void:
 	Audio.play_net_event({"e": "band_hit", "unit": foe, "st": "null:E", "x": 0.0, "z": 0.0})
 	_check(_heard.has("champions/null_e_band") and not _heard.has("champions/hush_e_hit"), "Void Cut's strip bites with its own sound %s" % [_heard])
 	_seasons()
-	_charged()
+	await _charged()
 	Audio.play_stun(foe, "comet:R", foe.global_position)
 	_check(_heard.has("champions/comet_r_stun"), "Long Burn's crash is its stun's sound %s" % [_heard])
 
@@ -262,6 +278,7 @@ func _charged() -> void:
 	var was = p.data
 	var had = p.abilities
 	for id in ["null", "vigil"]:
+		await _wait(0.8)  # let the group's voices free up
 		p.data = load("res://data/%s.tres" % id)
 		p.abilities = {}
 		for a in p.data.abilities:
@@ -270,6 +287,10 @@ func _charged() -> void:
 			_heard.clear()
 			Audio.play_attack(p, false, charged, p.global_position)
 			_check(_heard.has("champions/%s_w_impact" % id) == charged, "%s's %s attack %s" % [id, "charged" if charged else "plain", _heard])
+		# Online your own swing is predicted, and the server's echo adds only this.
+		_heard.clear()
+		Audio.play_charged_hit(p, p.global_position)
+		_check(_heard == ["ability_impact", "champions/%s_w_impact" % id], "%s's own charged hit online %s" % [id, _heard])
 	p.data = was
 	p.abilities = had
 
