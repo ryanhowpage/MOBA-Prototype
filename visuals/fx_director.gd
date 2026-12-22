@@ -264,6 +264,16 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["ar"] = a.radius
 			if a.width > 0.0:
 				ev["aw"] = a.width
+			# Other players only know the untalented ability on their puppet.
+			match ev["st"]:
+				"drogue:R":
+					ev["flight_time"] = a.flight_time
+				"bloom:R", "lumen:R":
+					ev["ally_radius"] = a.ally_radius
+				"truss:W":
+					ev["wall_length"] = a.wall_length
+				"parsec:W":
+					ev["dur"] = a.self_damage_cut_duration
 		if kind == "cast" and a is AbilityData and a.burst_window > 0.0:
 			ev.merge(burst_info(caster, a, str(info.get("key", ""))))
 		if kind == "axe_drop_strike":

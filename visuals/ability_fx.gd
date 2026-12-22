@@ -378,6 +378,8 @@ static func buff(ev: Dictionary) -> void:
 		return
 	var kit := FxKit.of(rec.key)
 	rec["cue"] = str(ev.get("e", ""))
+	if ev.has("dur"):
+		rec["dur"] = ev.dur
 	var own := kit != null and kit.help(root, rec, sc, u, src)
 	if kit != null and not kit.plain:
 		return

@@ -27,12 +27,19 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			# Down for a blink, then everything comes back up.
 			_power(root, Vector3(0, 2.7, -0.3) * sc, 1.5 * sc, 1.2)
 			RayFx.light(root, MINT, [RayFx.column(Vector3(0, 0, -0.5) * sc, 1.15 * sc, 9.0)], 0.8, {"floor": 1.4 * sc}).power = 0.75
-			WaveFx.roll(root, MINT, [[7.0, 0.8, 0.15], [7.0, 0.55, 0.32]], 0.9, {"depth": 0.15, "swell": Vector2(0.12, 1.0), "veil": 0.6})
 			_swarm(root, 1.5 * sc, 2.4 * sc, 1.0, 36)
 		_:
 			var reach: float = rec.get("reach", 6.0)
 			WaveFx.roll(root, MINT, [[reach, 0.42, 0.0]], 0.75, {"depth": 0.0, "swell": Vector2(0.12, 1.0), "veil": 0.45, "edge": 0.1, "strength": 0.6})
 			_swarm(root, 0.8 * sc, 1.3 * sc, 0.6, 16)
+
+
+func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	if rec.ground != "mass_reboot":
+		return
+	var a = AbilityFx._ability_of(u, "R")
+	var r := float(ev.get("ally_radius", a.ally_radius if a != null else 12.0))
+	WaveFx.roll(root, MINT, [[r, 0.8, 0.15], [r, 0.55, 0.32]], 0.9, {"depth": 0.15, "swell": Vector2(0.12, 1.0), "veil": 0.6})
 
 
 ## Nanites: bright specks spinning up around a body.

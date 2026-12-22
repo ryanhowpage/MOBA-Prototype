@@ -106,10 +106,8 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, _src) -> bool:
 	if rec.ground != "flyover":
 		return false
 	RayFx.light(root, ORBIT, [RayFx.column(Vector3(0, 0, -0.3), 0.5 * sc, 9.0)], 0.4, {"flow": 9.0, "floor": 0.8})
-	var life := 4.0
-	var kit = u.get("abilities")
-	if kit is Dictionary and kit.get("W") != null and kit["W"].duration > 0.0:
-		life = kit["W"].duration
+	var a = AbilityFx._ability_of(u, "W")
+	var life := float(rec.get("dur", a.duration if a != null and a.duration > 0.0 else 4.0))
 	var stay := AbilityFx.attach_root(u, life)
 	if stay != null:
 		var craft := Spotter.new()
