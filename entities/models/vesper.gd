@@ -133,8 +133,7 @@ func _pose(delta: float) -> void:
 	_left_hold = 1.0
 	if cast_pulse > 0.0:
 		blink_rate = _cast_pose()
-	_hold(arm_r, -1.0, GRIP_R, REACH_R)
-	_hold(arm_l, 1.0, GRIP_L, REACH_L, _left_hold)
+	hold_gun()
 	var blink := 1.0 if fmod(time * blink_rate, 1.0) < 0.2 else 0.2
 	_mine_mat.emission_energy_multiplier = 3.0 * blink
 	_mine.visible = move_blend < 0.5 or (cast_key == "W" and cast_pulse > 0.0)
@@ -148,6 +147,12 @@ func _fold(k: float) -> void:
 	_knee_l.rotation.x = 1.41 * k
 	_knee_r.rotation.x = 1.53 * k
 	_foot_r.rotation.x = 1.2 * k
+
+
+## Puts both hands on the cannon where it is now.
+func hold_gun() -> void:
+	_hold(arm_r, -1.0, GRIP_R, REACH_R)
+	_hold(arm_l, 1.0, GRIP_L, REACH_L, _left_hold)
 
 
 ## Turns `arm` so its hand is on `grip` of the cannon; when the cannon is
