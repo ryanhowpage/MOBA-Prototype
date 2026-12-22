@@ -441,7 +441,8 @@ func _make_room(key: String) -> bool:
 	var oldest: AudioStreamPlayer3D = null
 	var age := TAIL_AFTER
 	for c in get_children():
-		if c is AudioStreamPlayer3D and not c.has_meta("counted_out") and not c.is_queued_for_deletion() \
+		# Only counted sounds (_configure): never a voice line.
+		if c is AudioStreamPlayer3D and c.has_meta("mix_key") and not c.has_meta("counted_out") and not c.is_queued_for_deletion() \
 				and (not group or c.get_meta("mix_key", "") == key) and c.get_playback_position() > age \
 				and not _channel_players.values().has(c) and not _charge_players.values().has(c):
 			oldest = c
