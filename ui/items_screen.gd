@@ -793,15 +793,13 @@ func clear_filters() -> void:
 
 func _apply_filters() -> void:
 	var query := _search.text.strip_edges().to_lower()
+	var chips := ShopPanel.stat_chips() if query != "" else []
 	var shown := 0
 	var per_tier := {}
 	for it: ItemData in Shop.all_items():
 		var ok := Shop.in_class(it, class_tab) and ShopPanel.stat_tab_matches(stat_tab, it)
 		if ok and query != "":
-			# Stat text too, so "NRG" or "lifesteal" finds the items that give it
-			# (the in-match shop searches it the same way).
-			var hay := ("%s %s %s %s" % [it.display_name, it.identity, it.description, it.stat_text()]).to_lower()
-			ok = hay.contains(query)
+			ok = ShopPanel.matches_search(it, query, chips)
 		(_tiles[it.id] as Button).visible = ok
 		if ok:
 			shown += 1
@@ -1349,8 +1347,33 @@ func _group_roles() -> void:
 	build_ids = ordered
 
 
+# Gold paid at each step of build_ids (same order), for the curve and role
+# totals. By step, not id: a loaded build can list an item twice.
+var _step_costs: Array[int] = []
+
+
+func _consume_parts(it: ItemData, held: Array) -> int:
+	var credit := 0
+	for id in it.recipe:
+		var part := Shop.get_item(id)
+		if part == null:
+			continue
+		if held.has(id):
+			held.erase(id)
+			credit += part.cost
+		else:
+			credit += _consume_parts(part, held)
+	return credit
+
+
 func _refresh_build() -> void:
 	_group_roles()
+	var held := []
+	_step_costs.clear()
+	for id in build_ids:
+		var item := Shop.get_item(id)
+		_step_costs.append(maxi(0, item.cost - _consume_parts(item, held)))
+		held.append(id)
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -1366,9 +1389,11 @@ func _refresh_build() -> void:
 
 	var total := 0
 	var sum := ItemData.new()
-	for id in build_ids:
+	for cost in _step_costs:
+		total += cost
+	# Only items left after the last upgrade give stats.
+	for id in held:
 		var it := Shop.get_item(id)
-		total += it.cost
 		if it.tier == "starter":
 			continue
 		for f in ItemData.STAT_FIELDS:
@@ -1394,9 +1419,9 @@ func _refresh_build() -> void:
 func _group_header(role: String) -> Control:
 	var row := HBoxContainer.new()
 	var gold := 0
-	for id in build_ids:
-		if _roles.get(id) == role:
-			gold += Shop.get_item(id).cost
+	for i in build_ids.size():
+		if _roles.get(build_ids[i]) == role:
+			gold += _step_costs[i]
 	var t := DarkRelay.caps_label(SavedBuilds.ROLE_LABELS[role], COL_DIM)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(t)
@@ -1568,15 +1593,15 @@ func _draw_curve() -> void:
 		var c: Color = (cols[seg] as Color).lerp(cols[mini(seg + 1, cols.size() - 1)], t * (cols.size() - 1) - seg)
 		_curve.draw_rect(Rect2(bar.position.x + bar.size.x * t, bar_y, bar.size.x / steps + 1, 6), c)
 	var total := 0
-	for id in build_ids:
-		total += Shop.get_item(id).cost
+	for cost in _step_costs:
+		total += cost
 	if total <= 0:
 		return
 	var spent := 0
 	var icon := 24.0
-	for id in build_ids:
-		var it := Shop.get_item(id)
-		spent += it.cost
+	for i in build_ids.size():
+		var it := Shop.get_item(build_ids[i])
+		spent += _step_costs[i]
 		var x := clampf(w * spent / total, icon, w)
 		_curve.draw_line(Vector2(x - icon * 0.5, icon + 2), Vector2(x - icon * 0.5, bar_y), COL_HINT, 2)
 		if it.icon != null:

@@ -6,6 +6,13 @@ var builds: Resource
 const BASE_STATS := ["max_hp", "hp_per_level", "hp_regen", "max_mana", "mana_per_level", "mana_regen",
 	"mana_regen_per_level", "attack_damage", "ad_per_level", "attack_speed", "attack_range", "armor",
 	"armor_per_level", "energy_resist", "energy_resist_per_level", "move_speed", "move_speed_per_level"]
+## Raw item stats, for the Build Creator's totals.
+const ITEM_STATS := ["attack_damage", "attack_speed_pct", "armor_pen", "flat_armor_pen", "lifesteal",
+	"crit_chance", "crit_damage", "ability_power", "energy_pen", "flat_energy_pen", "spell_crit_chance",
+	"spell_crit_damage", "spell_drain", "max_hp", "max_hp_pct", "armor", "energy_resist", "tenacity",
+	"hp_regen", "heal_shield_power", "mana_regen", "max_mana", "ability_haste", "move_speed"]
+## Class tags in the pages' order. Consumables show under every class, as in the shop.
+const CLASSES := ["Tank", "Engage", "Warden", "Fighter", "Assassin", "Marksman", "Mage", "Enchanter"]
 var browser: GDScript
 
 
@@ -131,7 +138,12 @@ func _item(i) -> Dictionary:
 	var stats := []
 	for field in i.stat_text().split(", ", false):
 		stats.append([field.get_slice(" ", 0), field.substr(field.find(" ") + 1)])
-	return {"id": i.id, "n": i.display_name, "cost": i.cost, "st": stats, "body": paragraphs,
+	var raw := {}
+	for key in ITEM_STATS:
+		if i.get(key):
+			raw[key] = i.get(key)
+	var classes := CLASSES.filter(func(cls): return i.tier == "consumable" or i.shop_classes.has(cls))
+	return {"id": i.id, "n": i.display_name, "cost": i.cost, "st": stats, "s": raw, "cls": classes, "body": paragraphs,
 		"fl": flavor, "buy": i.purchasable, "u": i.unique, "ug": i.unique_group,
 		"ward": i.ward_slot, "stack": i.max_stack, "up": i.upgrades_to,
 		"category": _category(i), "t": i.tier, "r": i.recipe, "eff": i.effect, "idn": i.identity,

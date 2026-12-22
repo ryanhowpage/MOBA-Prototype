@@ -226,6 +226,13 @@ func _run() -> void:
 	_check(Keybinds.load_saved() and not InputMap.has_action("no_such_action") and _phys("stop") == KEY_J
 			and Keybinds.bindings("stop").size() == 1, "broken entries and unknown actions are skipped")
 	_check(not InputMap.has_action("item_active_1") and not InputMap.has_action("item_active_2"), "loading legacy bindings skips retired active actions")
+	Keybinds.reset_all(false)
+	cfg = ConfigFile.new()
+	var old_key: InputEvent = Keybinds.bindings("target_champions_only")[0]
+	cfg.set_value("bindings", "spell_2", [Keybinds._to_dict(old_key)])
+	cfg.save(TEST_PATH)
+	_check(Keybinds.load_saved() and Keybinds.same(Keybinds.binding("spell_2", 0), old_key)
+			and Keybinds.conflict("spell_2", old_key) == "", "an older saved bind overrides a new default")
 	Keybinds.reset_all()
 	cfg = ConfigFile.new()
 	cfg.load(TEST_PATH)
