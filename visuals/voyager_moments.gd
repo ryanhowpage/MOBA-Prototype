@@ -6,17 +6,18 @@ extends RefCounted
 ## and teleport channel) and MomentFx (death) call in here, and nothing here
 ## touches the simulation or changes any timing.
 ##
-## Every Voyager has a row in STYLES: [channel, departure, death]. On top of
-## the form, each one draws in its own passive recipe (colors and particle
-## motif, visuals/fx_catalog.gd) and its glyph (GLYPHS, or the motif's main
-## sprite), so no two Voyagers recall or die alike:
+## Every Voyager has a row in STYLES: [channel, departure, death]. The form is
+## built out of the Voyager's own matter and thing (visuals/moment_kit.gd: fire
+## and casings, ice and crystals, steel and rivets...) in its passive recipe's
+## colors, all of it real 3D that stands up off the deck, so no two Voyagers
+## recall or die alike:
 ## tests/voyager_moments_smoke.gd checks every Voyager has a row and no two
 ## share both a channel and a death.
 ##
 ## Shared on purpose, so the moment still reads at a glance: the recall pad,
 ## its pattern (recall, base teleport or Relay Transit) and the team progress
-## ring stay in RecallFx; every death keeps a small team-colored ring
-## collapsing at the feet.
+## ring stay in RecallFx; every death keeps a team-colored hoop closing on the
+## body.
 ##
 ## Online: everything here is picked from the champion's data file, which
 ## online puppets carry too, and it fires from the same alive flag, recall
@@ -117,232 +118,19 @@ const STYLES := {
 	"wane": ["beam", "fold", "eclipse"],
 	"zerus": ["shell", "implode", "spiral"],}
 
-## The sprite a Voyager's channel and death are drawn with, where its
-## motif's main sprite doesn't say enough (AbilityFx.SPRITES or NpcFx's
-## dot/spark/smoke/shard).
-const GLYPHS := {
-	"epoch": "hand", "vesper": "cross", "tachyon": "frame", "lodestar": "star", "astronaut": "star",
-	"hawser": "link", "coupler": "link", "equinox": "eye", "sable": "slash", "hush": "eye",
-	"bloom": "petal", "mirage": "petal", "chorus": "ring", "cadence": "chevron", "capcom": "chevron",
-	"meridian": "cross", "payload": "cross", "corvid": "tri", "kite": "tri", "rime": "flake",
-	"oort": "flake", "summit": "flake", "vigil": "shard", "glass": "shard", "cordon": "hex",
-	"bulkhead": "frame", "truss": "square", "ion": "bolt", "coil": "bolt", "beepis": "bolt",
-	"solstice": "star", "corona": "star", "perihelion": "star", "drone_druid": "tri",
-}
-
-
-## A Voyager's style: {chan, out, death, glyph}. Voyagers without a row (a
-## brand-new one) get a stable pick from their name until they get one.
-static func style(id: String, rec := {}) -> Dictionary:
+## A Voyager's style: {chan, out, death}. Voyagers without a row (a brand-new
+## one) get a stable pick from their name until they get one.
+static func style(id: String) -> Dictionary:
 	var row: Array = STYLES.get(id, [])
 	if row.is_empty():
 		var h := absi(hash(id))
 		row = [CHANNELS[h % CHANNELS.size()], DEPARTS[(h >> 4) % DEPARTS.size()], DEATHS[(h >> 9) % DEATHS.size()]]
-	var g: String = GLYPHS.get(id, "")
-	if g == "":
-		var m: Dictionary = AbilityFx.MOTIFS.get(rec.get("motif", ""), AbilityFx.MOTIFS["embers"])
-		g = m["tex"]
-	return {"chan": row[0], "out": row[1], "death": row[2], "glyph": g}
+	return {"chan": row[0], "out": row[1], "death": row[2]}
 
 
-## The style of champion `c` (its passive recipe picks the glyph).
+## The style of champion `c`.
 static func of(c) -> Dictionary:
-	var id := FxCatalog.champion_id(c)
-	return style(id, FxCatalog.recipe("passive:" + id))
-
-
-# ------------------------------------------------------------------ helpers
-
-## A billboard sprite of `kind` under `parent` that fades with its color's
-## alpha (AbilityFx.sprite, kept under the mote size cap).
-## With `ink`, a dark copy is drawn first just behind it (the Lit Hull ink
-## edge), so the glow still reads on pale decks; set_alpha() fades both.
-static func _spr(parent: Node3D, col: Color, size: float, kind: String, pos := Vector3.ZERO, ink := true) -> MeshInstance3D:
-	var sz := minf(size, AbilityFx.MAX_MOTE)
-	var mi := AbilityFx.sprite(col, sz, kind, pos)
-	parent.add_child(mi)
-	if ink:
-		var back := AbilityFx.sprite(Color(ArtDirection.INK, 0.55), sz * 1.18, kind, Vector3.ZERO)
-		var bm := back.material_override as StandardMaterial3D
-		bm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-		bm.albedo_color = Color(ArtDirection.INK, 0.55)
-		bm.render_priority = -1
-		back.name = "Ink"
-		mi.add_child(back)
-	return mi
-
-
-## Sets sprite `mi`'s glow to `col` at alpha `a` (and its ink, if any).
-static func set_alpha(mi: MeshInstance3D, col: Color, a: float) -> void:
-	a = clampf(a, 0.0, 1.0)
-	(mi.material_override as StandardMaterial3D).albedo_color = Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, a * 0.9)
-	var back := mi.get_node_or_null("Ink") as MeshInstance3D
-	if back != null:
-		(back.material_override as StandardMaterial3D).albedo_color = Color(ArtDirection.INK, a * 0.55)
-
-
-## A flat sprite lying on the ground plane (halos, glyph seals), not a
-## billboard, so it can spin.
-static func _flat(parent: Node3D, col: Color, size: float, kind: String, pos := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(size, size)
-	q.orientation = PlaneMesh.FACE_Y
-	mi.mesh = q
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = AbilityFx.tex(kind)
-	m.albedo_color = col
-	mi.material_override = m
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
-
-
-## A thin glowing rod from `a` to `b` (local to `parent`).
-static func _rod(parent: Node3D, col: Color, width: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = width
-	cyl.bottom_radius = width
-	cyl.height = 1.0
-	cyl.radial_segments = 6
-	cyl.rings = 1
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	mi.mesh = cyl
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := ShaderMaterial.new()
-	m.shader = AbilityFx.BEAM_SHADER
-	m.set_shader_parameter("color", col)
-	m.set_shader_parameter("scroll", 6.0)
-	mi.material_override = m
-	parent.add_child(mi)
-	return mi
-
-
-## A bar of light: a solid colored core (mixed, so it reads on pale decks)
-## inside a glowing sheath. Point it with _aim(); fade it with bar_alpha().
-static func _bar(parent: Node3D, col: Color, width: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = width * 0.45
-	cyl.bottom_radius = width * 0.45
-	cyl.height = 1.0
-	cyl.radial_segments = 6
-	cyl.rings = 1
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	mi.mesh = cyl
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = col.lightened(0.2)
-	mi.material_override = m
-	parent.add_child(mi)
-	var glow := _rod(mi, col, width / 0.45 * 0.45)
-	glow.name = "Glow"
-	(glow.mesh as CylinderMesh).top_radius = width
-	(glow.mesh as CylinderMesh).bottom_radius = width
-	return mi
-
-
-## Fades bar `mi` (from _bar()) to alpha `a`.
-static func bar_alpha(mi: MeshInstance3D, a: float) -> void:
-	var m := mi.material_override as StandardMaterial3D
-	m.albedo_color.a = clampf(a, 0.0, 1.0)
-	var glow := mi.get_node_or_null("Glow") as MeshInstance3D
-	if glow != null:
-		(glow.material_override as ShaderMaterial).set_shader_parameter("alpha", a)
-
-
-## Points rod `mi` from `a` to `b`.
-static func _aim(mi: MeshInstance3D, a: Vector3, b: Vector3) -> void:
-	var d := b - a
-	var len := maxf(d.length(), 0.01)
-	mi.position = (a + b) * 0.5
-	mi.basis = AbilityFx._basis_along(d) * Basis.from_scale(Vector3(1.0, len, 1.0))
-
-
-## A horizontal ring (fx_ring shader) at `pos`, `radius` wide.
-static func _ring(parent: Node3D, col: Color, radius: float, pos: Vector3, width := 0.08) -> ShaderMaterial:
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(2, 2)
-	mi.mesh = pm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := ShaderMaterial.new()
-	m.shader = AbilityFx.RING_SHADER
-	m.set_shader_parameter("color", col)
-	m.set_shader_parameter("width", width)
-	m.set_shader_parameter("radius", 0.9)
-	m.set_shader_parameter("alpha", 0.0)
-	mi.material_override = m
-	mi.position = pos
-	mi.scale = Vector3(radius, 1.0, radius)
-	parent.add_child(mi)
-	return m
-
-
-## A fresnel shell (fx_bubble shader).
-static func _shell(parent: Node3D, col: Color, radius: float, pos: Vector3, hex := 0.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 1.0
-	sph.height = 2.0
-	sph.radial_segments = 20
-	sph.rings = 10
-	mi.mesh = sph
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := ShaderMaterial.new()
-	m.shader = AbilityFx.BUBBLE_SHADER
-	m.set_shader_parameter("color", col)
-	m.set_shader_parameter("hex", hex)
-	m.set_shader_parameter("alpha", 0.0)
-	mi.material_override = m
-	mi.position = pos
-	mi.scale = Vector3.ONE * radius
-	parent.add_child(mi)
-	return mi
-
-
-## Runs `f` after `secs` on `root`'s clock (nothing if `root` is gone).
-static func _later(root: Node3D, secs: float, f: Callable) -> void:
-	var tw := root.create_tween()
-	tw.tween_interval(secs)
-	tw.tween_callback(f)
-
-
-## Fades a sprite's material alpha from its current value to 0 over `secs`.
-static func _fade_out(mi: MeshInstance3D, secs: float, delay := 0.0) -> void:
-	var m := mi.material_override as StandardMaterial3D
-	var tw := mi.create_tween()
-	if delay > 0.0:
-		tw.tween_interval(delay)
-	tw.tween_property(m, "albedo_color:a", 0.0, secs).set_ease(Tween.EASE_IN)
-	var back := mi.get_node_or_null("Ink") as MeshInstance3D
-	if back != null:
-		tw.parallel().tween_property(back.material_override, "albedo_color:a", 0.0, secs).set_ease(Tween.EASE_IN)
-
-
-## A motif spec (AbilityFx.motif_spec) drawn with sprite `glyph`.
-static func _glyph_spec(rec: Dictionary, glyph: String, mode: String, sc: float, accent := false) -> Dictionary:
-	var s := AbilityFx.motif_spec(rec, mode, sc, accent)
-	if not accent:
-		# Glyph pieces are drawn solid (mixed, not added) so they read on
-		# pale decks as well as dark ones; the accent sprites still glow.
-		s["tex"] = glyph
-		s["add"] = false
-		s["col"] = rec.color
-	# Moments are a Voyager's signature: draw its glyphs a size up from its
-	# ability motes so the shape reads at game zoom (still under the cap).
-	s["size"] = clampf(float(s["size"]) * 1.8, 0.26 * sc, AbilityFx.MAX_MOTE)
-	return s
+	return style(FxCatalog.champion_id(c))
 
 
 # ------------------------------------------------------------ recall channel
@@ -350,239 +138,332 @@ static func _glyph_spec(rec: Dictionary, glyph: String, mode: String, sc: float,
 ## The Voyager's own layer of the recall channel, riding in its RecallFx
 ## between the shared pad and progress ring. draw() runs every frame while
 ## the channel shows; `level` is how strongly it shows now (0 to 1, tests
-## read it).
+## read it). It is built when a channel starts and taken apart when it has
+## faded, so a Voyager that isn't recalling costs nothing. The beats (rings
+## locking, pulses, bars ratcheting) are timed to tools/sfx_gen/kits/recall.py.
 class Rite extends Node3D:
+	## When each of a stack's hoops locks on, in seconds.
+	const LOCKS := [0.25, 2.25, 4.25, 6.25]
+	## The recall those times are cut for.
+	const FULL := 8.0
+
 	var form := "beam"
 	var rec: Dictionary
-	var team_col := Color.WHITE
 	var sc := 1.0
-	var glyph := "dot"
 	var level := 0.0
+	var paint: MomentKit.Paint
 	var _t := 0.0
-	var _rng := RandomNumberGenerator.new()
-	var _sprites: Array[MeshInstance3D] = []
-	var _cols: Array[Color] = []
-	var _mats: Array[ShaderMaterial] = []
-	var _rods: Array[MeshInstance3D] = []
-	var _emit: Array[CPUParticles3D] = []
-	var _spin: Node3D
-	var _crown: Node3D
-	var _shell: MeshInstance3D
+	## Where its turning parts are, and its falling or climbing ones.
+	var _turn := 0.0
+	var _flow := 0.0
 	var _beat := 0.0
-	var _arc_left := 0.0
+	var _hop := 0.0
+	var _step := 0.0
+	var _feet: MomentKit.Held
+	var _things: RiseFx.Pieces
+	var _lines: StrandFx.Strands
+	var _main: Node3D
+	var _more: Node3D
 	## False once the channel ends: what's showing fades out, nothing new starts.
 	var _running := false
 
-	func build(f: String, r: Dictionary, tc: Color, s: float, g: String) -> void:
+	func build(f: String, r: Dictionary, s: float) -> void:
 		form = f
 		rec = r
-		team_col = tc
 		sc = s
-		glyph = g
+		paint = MomentKit.paint(r)
 		name = "Rite"
-		_rng.seed = hash(str(r.get("key", "")))
-		match form:
-			"helix":
-				# Two strands of glyphs winding up the body.
-				for i in 16:
-					_add_sprite(rec.color if i % 2 == 0 else rec.accent, 0.4 * sc)
-			"orbit":
-				# Glyphs circling the chest, drawing in and speeding up.
-				_spin = Node3D.new()
-				add_child(_spin)
-				for i in 5:
-					var a := i * TAU / 5.0
-					var mi := VoyagerMoments._spr(_spin, rec.color, 0.45 * sc, glyph, Vector3(sin(a), 0, cos(a)))
-					_sprites.append(mi)
-					_cols.append(rec.color)
-			"rain":
-				# The Voyager's particles falling onto the pad from above.
-				var s1 := VoyagerMoments._glyph_spec(rec, glyph, "aura", sc)
-				s1.merge({"ring": [0.2 * sc, 1.0 * sc], "pos": Vector3(0, 3.2 * sc, 0), "dir": Vector3.DOWN,
-					"spread": 4.0, "speed": 2.6 * sc, "gravity": Vector3(0, -4.0, 0), "amount": 36, "life": 0.85,
-					"size": AbilityFx.MAX_MOTE * 0.85}, true)
-				_emit.append(AbilityFx.particles(self, s1))
-				# Splashes where it lands.
-				_emit.append(AbilityFx.particles(self, {"tex": "spark", "col": rec.accent, "amount": 18, "life": 0.35,
-					"ring": [0.3 * sc, 1.0 * sc], "pos": Vector3(0, 0.1, 0), "dir": Vector3.UP, "spread": 50.0,
-					"speed": 2.2, "gravity": Vector3(0, -9.0, 0), "size": 0.12, "add": true}))
-			"stack":
-				# Rings lighting one by one up the body, like a loading bar.
-				for i in 4:
-					_mats.append(VoyagerMoments._ring(self, rec.color if i % 2 == 0 else rec.accent,
-						(0.95 - 0.1 * i) * sc, Vector3(0, (0.25 + 0.6 * i) * sc, 0), 0.16))
-			"vortex":
-				# A swirl drawn in from a wide ring.
-				var s2 := VoyagerMoments._glyph_spec(rec, glyph, "aura", sc)
-				s2.merge({"ring": [1.5 * sc, 1.7 * sc], "pos": Vector3(0, 0.3, 0), "dir": Vector3.UP, "spread": 5.0,
-					"speed": 0.6, "gravity": Vector3.ZERO, "radial": -3.5, "amount": 34, "life": 0.9, "damping": 0.0}, true)
-				var p := AbilityFx.particles(self, s2)
-				p.tangential_accel_min = 6.0
-				p.tangential_accel_max = 6.0
-				_emit.append(p)
-			"pulse":
-				# Sonar rings sent out from the pad, faster as it charges.
-				pass
-			"cage":
-				# Bars of light rising around the body and leaning in.
-				for i in 6:
-					_rods.append(VoyagerMoments._bar(self, rec.color if i % 2 == 0 else rec.accent, 0.09 * sc))
-				_mats.append(VoyagerMoments._ring(self, rec.color, 0.95 * sc, Vector3(0, 0.05, 0), 0.12))
-				_mats.append(VoyagerMoments._ring(self, rec.accent, 0.7 * sc, Vector3(0, 2.0 * sc, 0), 0.12))
-				_crown = get_child(get_child_count() - 1)
-			"halo":
-				# A large glyph seal turning over the head, with motes around it.
-				_spin = Node3D.new()
-				add_child(_spin)
-				_spin.position = Vector3(0, 2.45 * sc, 0)
-				var seal := VoyagerMoments._flat(_spin, Color(rec.color, 0.0), 1.2 * sc, glyph)
-				_sprites.append(seal)
-				_cols.append(rec.color)
-				var rim := VoyagerMoments._flat(_spin, Color(rec.accent, 0.0), 2.0 * sc, "ring")
-				_sprites.append(rim)
-				_cols.append(rec.accent)
-				for i in 8:
-					var a := i * TAU / 8.0
-					var mi := VoyagerMoments._spr(_spin, rec.accent, 0.26 * sc, glyph, Vector3(sin(a), 0, cos(a)) * 1.0 * sc)
-					_sprites.append(mi)
-					_cols.append(rec.accent)
-			"shell":
-				# A shell closing around the body.
-				_shell = VoyagerMoments._shell(self, rec.color, 1.15 * sc, Vector3(0, 1.0 * sc, 0), 1.0)
-				# Two inked rings, one flat and one upright, turning on the shell.
-				_spin = Node3D.new()
-				add_child(_spin)
-				_spin.position = Vector3(0, 1.0 * sc, 0)
-				# Unit rings: _spin takes the shell's scale (sc included).
-				_mats.append(VoyagerMoments._ring(_spin, rec.accent, 1.0, Vector3.ZERO, 0.1))
-				_mats.append(VoyagerMoments._ring(_spin, rec.color, 1.0, Vector3.ZERO, 0.1))
-				(_spin.get_child(1) as Node3D).rotation.x = PI * 0.5
-			"fountain":
-				# A jet of the Voyager's particles thrown up from the pad.
-				var s3 := VoyagerMoments._glyph_spec(rec, glyph, "aura", sc)
-				s3.merge({"sphere": 0.15 * sc, "pos": Vector3(0, 0.2, 0), "dir": Vector3.UP, "spread": 14.0,
-					"speed": 5.2 * sc, "gravity": Vector3(0, -9.0, 0), "amount": 40, "life": 1.1, "damping": 0.0,
-					"size": AbilityFx.MAX_MOTE * 0.8}, true)
-				_emit.append(AbilityFx.particles(self, s3))
-				_rods.append(VoyagerMoments._bar(self, rec.accent, 0.12 * sc))
-			"arcs":
-				# Arcs jumping from the pad's edge to the body.
-				for i in 5:
-					_rods.append(VoyagerMoments._bar(self, rec.accent if i % 2 == 0 else rec.color, 0.08 * sc))
-				_emit.append(AbilityFx.particles(self, {"tex": "spark", "col": rec.accent, "amount": 16, "life": 0.25,
-					"sphere": 0.5 * sc, "pos": Vector3(0, 1.0 * sc, 0), "dir": Vector3.UP, "spread": 180.0,
-					"speed": 3.0, "size": 0.12, "add": true}))
-		draw(0.0, 0.0, 0.0)
 
-	func _add_sprite(col: Color, size: float) -> void:
-		_sprites.append(VoyagerMoments._spr(self, col, size, glyph))
-		_cols.append(col)
-
-	## Starts or stops what keeps emitting.
+	## Starts or stops the channel.
 	func set_running(on: bool) -> void:
 		_running = on
-		for e in _emit:
-			e.emitting = on
 		if on:
-			_beat = 0.0
+			_clear()
+			_make()
+
+	func _clear() -> void:
+		for c in get_children():
+			remove_child(c)
+			c.queue_free()
+		_feet = null
+		_things = null
+		_lines = null
+		_main = null
+		_more = null
+		_t = 0.0
+		_turn = 0.0
+		_flow = 0.0
+		_beat = 0.0
+		_hop = 0.0
+		_step = 0.0
+
+	func _make() -> void:
+		var p := paint
+		_beat = 0.12
+		# What it is made of comes up around the feet, whatever the form.
+		var low := 0.55 if form in ["cage", "shell", "vortex"] else 0.85
+		_feet = MomentKit.hold(self, p, 1.02 * sc, low * sc)
+		match form:
+			"beam":
+				# A thick column of light bearing down, hoops riding down it.
+				_main = RayFx.light(self, p.glow, [RayFx.column(Vector3.ZERO, 1.9 * sc, 9.0)], MomentKit.HELD, {"flow": -5.0, "tip": 0.3, "floor": 1.0 * sc})
+				_lines = _hoops(4)
+				_things = MomentKit.props(self, p, 5)
+			"helix":
+				# Two cords of light winding up the body with its things on them.
+				var one := Transform3D(Basis.from_scale(Vector3(0.82, 2.3, 0.82) * sc), Vector3(0, 0.1, 0))
+				_main = Node3D.new()
+				add_child(_main)
+				_lines = StrandFx.up(_main, StrandFx.helix(1.6, 0.7), p.glow, [[one, 0.0, 0.26 * sc],
+					[Transform3D(Basis(Vector3.UP, PI) * one.basis, one.origin), 0.0, 0.26 * sc]], MomentKit.HELD, {"beads": 3.0, "bead_speed": 0.7})
+				_things = MomentKit.props(self, p, 10)
+			"orbit":
+				# Heavy things circling the chest on trails of light.
+				_things = MomentKit.props(self, p, 5)
+				_main = Node3D.new()
+				add_child(_main)
+				var arcs := []
+				for i in 5:
+					arcs.append([Transform3D(Basis(Vector3.UP, TAU * i / 5.0 - 0.62), Vector3.ZERO), 0.0, 0.22 * sc])
+				_lines = StrandFx.up(_main, StrandFx.arc(1.1), p.glow, arcs, MomentKit.HELD)
+			"rain":
+				# Its things falling out of the sky onto the pad, each on a streak.
+				_things = MomentKit.props(self, p, 12)
+				var drops := []
+				for i in 12:
+					drops.append([Vector3.ZERO, Vector3.UP * 1.1, 0.26 * sc, 0.0])
+				_main = RayFx.light(self, p.glow, drops, MomentKit.HELD, {"flow": 0.0, "tip": 0.85, "taper": 0.8, "foot": 0.02})
+				(_main as RayFx.Rays).custom_aabb = AABB(Vector3(-2, 0, -2), Vector3(4, 7, 4))
+			"stack":
+				# Four hoops that drop from above and lock on, one at a time.
+				_lines = _hoops(4)
+				_things = MomentKit.props(self, p, 16)
+			"vortex":
+				# A whirl of air dragging its things in from a wide ring.
+				_main = VeilFx.raise(self, [p.dust, p.haze, p.glow[2]], 1.0, 1.7 * sc, MomentKit.HELD, {"cover": 0.42, "spin": 3.4, "climb": 1.1, "flare": 0.35, "thick": 0.0})
+				_things = MomentKit.props(self, p, 12)
+			"pulse":
+				# Sonar: waves of light thrown out from the pad, closer and closer.
+				_things = MomentKit.props(self, p, 8)
+			"cage":
+				# Steel ribs that ratchet up around the body and close over it, open
+				# toward the camera.
+				_main = Node3D.new()
+				add_child(_main)
+				var ribs := []
+				for i in range(1, 6):
+					var a := TAU * i / 6.0
+					ribs.append([Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(0.8, 1.0, 0.95) * sc), Vector3(sin(a), 0, cos(a)) * 0.92 * sc), 0.0])
+				RiseFx.up(_main, GearFx.jaw(), p.low, p.high, ribs, MomentKit.HELD, 0.75, 0.93)
+				_lines = _hoops(2)
+				_things = MomentKit.props(self, p, 6)
+			"halo":
+				# A small sun over the head inside a turning seal, light falling from it.
+				_main = OrbFx.hang(self, OrbFx.SUN, p.glow, [[Vector3.ZERO, 0.24 * sc]], MomentKit.HELD, {"reach": 2.4})
+				_lines = _hoops(2)
+				_things = MomentKit.props(self, p, 7)
+				# None between the Voyager and the camera.
+				var rays := []
+				for i in 6:
+					var a := TAU * (0.17 + 0.66 * i / 5.0)
+					var way := Vector3(sin(a), 0, cos(a)) * sc
+					rays.append([way * 0.95 + Vector3(0, 0.05, 0), way * -0.12 + Vector3(0, 2.35 * sc, 0), 0.34 * sc, 0.0])
+				_more = RayFx.light(self, p.glow, rays, MomentKit.HELD, {"flow": -2.0, "tip": 0.15, "boil": 0.6})
+			"shell":
+				# A dome of hard tiles closing row by row from the deck up.
+				var dome := PaneFx.up(self, PaneFx.hex(), p.glow, PaneFx.dome(1.28 * sc, 0.92 * sc, Vector3(0, 0.05, 0), 6.6, 0.1, 1.45), MomentKit.HELD, {"glass": 0.10, "unfold": 1.0, "gather": 0.9, "snap": 0.35, "spin": 0.35})
+				_main = dome
+				dome.set_process(false)
+				_lines = _hoops(1)
+			"fountain":
+				# A jet of its matter from the pad, pulsing taller.
+				_lines = _hoops(1)
+			"arcs":
+				# Lightning jumping from the pad's edge to the body, more and more.
+				_main = ArcFx.strike(self, p.glow, ArcFx.cage(5, 1.3 * sc, 1.7 * sc, 0.6, 0.18), MomentKit.HELD, 0.5)
+				_more = ArcFx.strike(self, p.glow2, ArcFx.cage(5, 1.25 * sc, 2.1 * sc, 0.7, 0.12), MomentKit.HELD, 0.35)
+				_things = MomentKit.props(self, p, 5)
+		draw(0.0, 0.01, 0.0)
+
+	## `n` hoops of light the form moves itself.
+	func _hoops(n: int) -> StrandFx.Strands:
+		var rows := []
+		for i in n:
+			rows.append([0.1, 1.0, 0.24 * sc, 0.0])
+		var out := MomentKit.hoops(self, paint.glow, rows, MomentKit.HELD, {"beads": 5.0, "bead_speed": 0.8})
+		out.custom_aabb = AABB(Vector3(-2, -0.5, -2) * sc, Vector3(4, 7, 4) * sc)
+		return out
+
+	func _hoop(i: int, y: float, r: float, tip := 0.0, turn := 0.0) -> void:
+		_lines.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tip) * Basis.from_scale(Vector3(maxf(r, 0.001), 1.0, maxf(r, 0.001)) * sc), Vector3(0, y * sc, 0)))
+
+	func _put(i: int, at: Vector3, size: float, turn: Vector3) -> void:
+		MomentKit.put(_things, paint, i, at * sc, size * sc, turn)
 
 	func draw(p: float, fade: float, delta: float) -> void:
 		visible = fade > 0.0
 		level = fade * (0.25 + 0.75 * p)
 		if not visible:
+			if not _running and get_child_count() > 0:
+				_clear()
 			return
+		if _feet == null:
+			return
+		# It faces the camera whichever way the Voyager does.
+		global_basis = Basis.IDENTITY
 		_t += delta
+		_turn += delta * (1.0 + 3.2 * p)
+		_flow += delta * (0.35 + 0.75 * p)
 		var k := level
+		_feet.set_power(k)
+		if _lines != null:
+			_lines.mat.set_shader_parameter("strength", minf(k * 1.3, 1.0))
 		match form:
+			"beam":
+				# Quivers in the last stretch.
+				(_main as RayFx.Rays).power = k * (0.85 + 0.12 * sin(_t * 23.0) * smoothstep(0.75, 1.0, p))
+				_main.scale = Vector3(1.0 - 0.35 * p, 1.0, 1.0 - 0.35 * p)
+				for i in 4:
+					var u := fposmod(_flow + i / 4.0, 1.0)
+					_hoop(i, 4.4 * (1.0 - u) + 0.1, (0.62 + 0.45 * u) * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.92, 1.0, u)))
+				for i in 5:
+					var a := TAU * i / 5.0 + _turn
+					var y := 0.5 + 1.3 * p + 0.12 * sin(_t * 2.0 + i)
+					_put(i, Vector3(sin(a) * 0.95, y, cos(a) * 0.95), 0.34 * k, Vector3(_t, a, 0))
 			"helix":
-				var h := 2.3 * sc
-				var n := _sprites.size() >> 1
-				for i in _sprites.size():
-					var strand := i % 2
-					var j := i >> 1
-					var y := fmod(float(j) / n * h + _t * (0.8 + 1.6 * p) * sc, h)
-					var a := y * 3.2 / sc + strand * PI + _t * 1.5
-					var r := (0.7 - 0.2 * y / h) * sc
-					_sprites[i].position = Vector3(sin(a) * r, y + 0.1, cos(a) * r)
-					_alpha(i, k * clampf(minf(y, h - y) * 3.0, 0.0, 1.0))
+				_main.rotation.y = -_turn * 1.5
+				for i in 10:
+					# Rides its cord, so it climbs as the cord turns.
+					var u := fposmod(_flow * 0.55 + (i >> 1) / 5.0, 1.0)
+					var a := TAU * 1.6 * u + (PI if i % 2 else 0.0) + _turn * 1.5
+					var r := 0.82 * lerpf(1.0, 0.7, u)
+					_put(i, Vector3(cos(a) * r, 0.1 + 2.3 * u, sin(a) * r), 0.30 * fade * smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.88, 1.0, u)), Vector3(_t * 1.3, a, 0.4))
 			"orbit":
-				_spin.position = Vector3(0, (1.0 + 0.15 * sin(_t * 2.0)) * sc, 0)
-				_spin.rotation.y += delta * (2.0 + 6.0 * p)
-				var r := (1.0 - 0.45 * p) * sc
-				for i in _sprites.size():
-					var a := i * TAU / _sprites.size()
-					_sprites[i].position = Vector3(sin(a) * r, 0.18 * sin(_t * 3.0 + a) * sc, cos(a) * r)
-					_alpha(i, k)
-			"rain", "vortex", "fountain":
-				for e in _emit:
-					e.speed_scale = 0.8 + 1.4 * p
-				for r in _rods:
-					# The fountain's jet, pulsing taller as it charges.
-					var top := (0.8 + 1.6 * p + 0.2 * sin(_t * 11.0)) * sc
-					VoyagerMoments._aim(r, Vector3(0, 0.05, 0), Vector3(0, top, 0))
-					VoyagerMoments.bar_alpha(r, k)
+				var r := 1.35 - 0.5 * p
+				_main.rotation.y = _turn * 1.5
+				_main.position.y = (1.0 + 0.12 * sin(_t * 2.0)) * sc
+				_main.scale = Vector3(r, 1.0, r) * sc
+				for i in 5:
+					var a := TAU * i / 5.0 + _turn * 1.5
+					_put(i, Vector3(sin(a) * r, 1.0 + 0.12 * sin(_t * 2.0), cos(a) * r), (0.42 + 0.10 * p) * minf(fade * 1.5, 1.0), Vector3(_t * 0.9 + i, a, 0.3))
+			"rain":
+				(_main as RayFx.Rays).power = k
+				for i in 12:
+					var fall := fposmod(_flow * 0.9 + RiseFx.odd(i * 3 + 1), 1.0)
+					var lap := floorf(_flow * 0.9 + RiseFx.odd(i * 3 + 1))
+					var a := TAU * RiseFx.odd(i * 7 + int(lap) * 5)
+					var out := (0.55 + 0.55 * RiseFx.odd(i * 11 + int(lap))) * sc
+					var y := 4.6 * (1.0 - minf(fall / 0.7, 1.0) ** 1.6) * sc + 0.08
+					# Hits the pad, hops and is gone.
+					var hop := clampf((fall - 0.7) / 0.3, 0.0, 1.0)
+					var on := 1.0 if i < 5 + int(8.0 * p) else 0.0
+					var at := Vector3(sin(a) * out, y + 0.9 * hop * (1.0 - hop) * sc, cos(a) * out)
+					MomentKit.put(_things, paint, i, at, 0.36 * sc * on * fade * (1.0 - hop), Vector3(_t * 3.0 + i, a, 1.0))
+					var streak := 0.001 if hop > 0.0 else on * smoothstep(0.0, 0.2, fall)
+					(_main as RayFx.Rays).multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.28 * sc * maxf(streak, 0.001), 1.7 * sc * maxf(streak, 0.001), 0.28)), at))
 			"stack":
-				for i in _mats.size():
-					var on := clampf((p - i / 4.0) * 4.0 + 0.35, 0.0, 1.0)
-					_mats[i].set_shader_parameter("alpha", fade * (0.15 + 0.85 * on))
-					_mats[i].set_shader_parameter("radius", 0.9 - 0.06 * sin(_t * 5.0 + i))
+				for i in 4:
+					# Each clanks on at its moment, by the clock or by the charge.
+					var due: float = maxf(_t - LOCKS[i], (p - LOCKS[i] / FULL) * FULL) + 0.22
+					var on := clampf(due / 0.22, 0.0, 1.0)
+					var y := 0.35 + 0.55 * i
+					var r := 1.02 - 0.07 * i
+					var bump := exp(-maxf(due - 0.22, 0.0) * 7.0) if due >= 0.22 else 0.0
+					_hoop(i, y + 2.2 * (1.0 - on * on), (r + 0.16 * bump) * smoothstep(0.0, 0.3, on), 0.0, _turn * (0.4 if i % 2 else -0.4))
+					for j in 4:
+						var a := TAU * (j + 0.5 * (i % 2)) / 4.0 + _turn * (0.4 if i % 2 else -0.4)
+						_put(i * 4 + j, Vector3(sin(a) * r, y + 2.2 * (1.0 - on * on), cos(a) * r), (0.30 + 0.12 * bump) * on * fade, Vector3(0, a, 0))
+			"vortex":
+				var wide := (1.5 - 0.45 * p) * sc
+				_main.scale = Vector3(wide, 1.7 * sc, wide)
+				(_main as VeilFx.Veil).mat.set_shader_parameter("thick", k * 0.85)
+				for i in 12:
+					var u := fposmod(_flow * 0.6 + i / 12.0, 1.0)
+					var a := i * 2.4 + _turn * 1.4 + 5.0 * u * u
+					var r := lerpf(1.9 - 0.4 * p, 0.35, u ** 1.4)
+					_put(i, Vector3(sin(a) * r, 0.15 + 1.5 * u * u, cos(a) * r), 0.34 * fade * smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.85, 1.0, u)), Vector3(_t * 2.0 + i, a, i))
 			"pulse":
 				_beat -= delta
+				_hop += delta
 				if _running and _beat <= 0.0:
-					_beat = lerpf(0.9, 0.3, p)
-					_send_pulse()
+					_beat += 0.9 - 0.6 * minf(_t / 8.6, 1.0)
+					_hop = 0.0
+					_send_pulse(p)
+				var up := maxf(sin(minf(_hop / 0.42, 1.0) * PI), 0.0) * (0.30 + 0.35 * p)
+				for i in 8:
+					var a := TAU * i / 8.0 + _turn * 0.25
+					_put(i, Vector3(sin(a) * 1.12, 0.22 + up, cos(a) * 1.12), (0.26 + 0.12 * p) * minf(fade * 1.5, 1.0), Vector3(up * 3.0, a, 0))
 			"cage":
-				var hgt := (0.3 + 2.1 * p) * sc
-				for i in _rods.size():
-					var a := i * TAU / _rods.size() + _t * 0.6
-					var foot := Vector3(sin(a), 0.05, cos(a)) * 0.95 * sc
-					var top := Vector3(sin(a), 0.0, cos(a)) * (0.95 - 0.35 * p) * sc + Vector3(0, hgt, 0)
-					VoyagerMoments._aim(_rods[i], foot, top)
-					VoyagerMoments.bar_alpha(_rods[i], k)
-				_mats[0].set_shader_parameter("alpha", fade * 0.9)
-				# A crown ring rides the tops of the bars.
-				var crown := _mats[1]
-				crown.set_shader_parameter("alpha", k)
-				var rr := (0.95 - 0.35 * p) * sc
-				_crown.position.y = hgt
-				_crown.scale = Vector3(rr, 1.0, rr)
+				_beat -= delta
+				if _running and _beat <= 0.0:
+					# One click of the ratchet.
+					_beat += 0.5 - 0.26 * minf(_t / 8.6, 1.0)
+					_step = p
+				_hop = lerpf(_hop, _step, 1.0 - exp(-delta * 22.0))
+				var tall := 0.45 + 1.85 * _hop
+				_main.scale = Vector3(1.0, tall * sc * fade, 1.0)
+				_hoop(0, 0.12, 1.02)
+				_hoop(1, tall, 0.62)
+				for i in 6:
+					var a := TAU * i / 6.0 - _turn * 0.5
+					_put(i, Vector3(sin(a) * 0.62, tall, cos(a) * 0.62), 0.26 * k, Vector3(_t, a, 0))
 			"halo":
-				_spin.rotation.y += delta * (1.0 + 3.0 * p)
-				_spin.scale = Vector3.ONE * (0.6 + 0.4 * p)
-				for i in _sprites.size():
-					_alpha(i, k)
+				var y := (2.5 + 0.06 * sin(_t * 2.0)) * sc
+				_main.position.y = y
+				_main.scale = Vector3.ONE * (0.55 + 0.45 * p)
+				(_main as OrbFx.Orbs).power = minf(k * 1.1, 1.0)
+				(_more as RayFx.Rays).power = k * k * 0.5
+				_more.rotation.y = 0.16 * sin(_t * 0.9)
+				_hoop(0, y / sc, 0.95, 0.10 * sin(_t * 1.3), _turn)
+				_hoop(1, y / sc, 0.66, 0.42, -_turn * 1.3)
+				for i in 7:
+					var a := TAU * i / 7.0 + _turn * 0.6
+					_put(i, Vector3(sin(a) * 0.95, y / sc, cos(a) * 0.95), 0.32 * minf(k * 1.6, 1.0), Vector3(0, a, 0))
 			"shell":
-				var m := _shell.material_override as ShaderMaterial
-				m.set_shader_parameter("alpha", fade * (0.35 + 0.65 * p) * (1.0 + 0.15 * sin(_t * 9.0)))
-				_shell.scale = Vector3.ONE * (1.15 - 0.3 * p) * sc
-				_spin.scale = _shell.scale
-				_spin.rotation.y += delta * (1.5 + 3.0 * p)
-				for rm in _mats:
-					rm.set_shader_parameter("alpha", k)
+				# It is as far shut as the recall is charged.
+				var dome := _main as PaneFx.Panes
+				dome.age = 0.3 + 7.1 * p
+				dome.mat.set_shader_parameter("age", dome.age)
+				dome.rotation.y = _turn * 0.25
+				dome.strength = fade * (0.75 + 0.25 * p)
+				_hoop(0, 0.1, 1.3)
+			"fountain":
+				_beat -= delta
+				if _running and _beat <= 0.0:
+					_beat += 0.62 - 0.2 * p
+					_spout(p)
+				_hoop(0, 0.12, 0.9)
 			"arcs":
-				_arc_left -= delta
-				if _arc_left <= 0.0:
-					_arc_left = 0.07
-					for i in _rods.size():
-						var lit := _rng.randf() < 0.35 + 0.6 * p
-						_rods[i].visible = lit
-						if lit:
-							var a := _rng.randf() * TAU
-							var b := a + _rng.randf_range(-0.8, 0.8)
-							var from := Vector3(sin(a), 0.08, cos(a)) * 1.05 * sc
-							var to := Vector3(sin(b) * 0.25 * sc, _rng.randf_range(0.5, 1.8) * sc, cos(b) * 0.25 * sc)
-							VoyagerMoments._aim(_rods[i], from, to)
-				for r in _rods:
-					VoyagerMoments.bar_alpha(r, k)
+				(_main as ArcFx.Bolts).mat.set_shader_parameter("power", k * 1.1)
+				(_more as ArcFx.Bolts).mat.set_shader_parameter("power", fade * smoothstep(0.35, 0.95, p))
+				_main.rotation.y = _turn * 0.3
+				_more.rotation.y = -_turn * 0.4
+				for i in 5:
+					var a := TAU * i / 5.0 + _turn * 0.3
+					_put(i, Vector3(sin(a) * 1.3, 0.35 + 0.08 * sin(_t * 5.0 + i * 2.0), cos(a) * 1.3), 0.30 * minf(fade * 1.5, 1.0), Vector3(_t, a, 0))
 
-	func _alpha(i: int, a: float) -> void:
-		VoyagerMoments.set_alpha(_sprites[i], _cols[i], a)
-
-	func _send_pulse() -> void:
+	## One wave: a dome of three hoops running out over the pad.
+	func _send_pulse(p: float) -> void:
 		var n := Node3D.new()
+		n.name = "Wave"
 		add_child(n)
-		AbilityFx.shock_ring(n, Vector3.ZERO, rec.color, 1.9 * sc, 0.65, 0.08)
-		get_tree().create_timer(0.7, false).timeout.connect(n.queue_free)
+		MomentKit.hoops(n, paint.glow, [[0.12, 1.75 * sc, 0.34, 0.0], [0.42 * sc, 1.45 * sc, 0.26, 0.02], [0.75 * sc, 1.05 * sc, 0.2, 0.04]], 0.62,
+			{"swell": Vector2(0.22, 1.0), "strength": 0.55 + 0.45 * p})
+		_end(n, 0.75)
+
+	## One gush of the fountain: its matter and its things thrown up around it.
+	func _spout(p: float) -> void:
+		var n := Node3D.new()
+		n.name = "Gush"
+		add_child(n)
+		MomentKit.burst(n, paint, 0.92 * sc, (0.9 + 1.3 * p) * sc, 0.85, 6)
+		MomentKit.fling(n, paint, 4, Vector3(0, 0.3, 0), {"out": 1.6 * sc, "up": (4.0 + 2.5 * p) * sc, "ring": 0.6 * sc, "size": 0.3 * sc, "life": 0.95})
+		_end(n, 1.15)
+
+	func _end(n: Node3D, secs: float) -> void:
+		var tw := n.create_tween()
+		tw.tween_interval(secs)
+		tw.tween_callback(n.queue_free)
 
 
 # ---------------------------------------------------------- recall leaving
@@ -590,91 +471,74 @@ class Rite extends Node3D:
 ## The Voyager's own departure where it stood when its recall finished,
 ## under `root` (a world effect root at its feet). RecallFx.depart() adds
 ## the team ring and sound.
-static func depart(root: Node3D, out: String, rec: Dictionary, team_col: Color, sc: float, glyph: String) -> void:
+static func depart(root: Node3D, out: String, rec: Dictionary, sc: float) -> void:
+	var p := MomentKit.paint(rec)
 	var chest := Vector3(0, 1.0 * sc, 0)
-	var light: Color = rec.color.lerp(team_col, 0.35).lightened(0.3)
 	match out:
 		"pillar":
-			# A column of light shooting up, streaks flying up it.
-			AbilityFx.pillar(root, Vector3.ZERO, light, RecallFx.BEAM_HEIGHT + 2.0, 0.9 * sc, 0.55)
-			AbilityFx.flash(root, chest, rec.accent, 0.95, 0.3)
-			AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "amount": 24, "life": 0.6, "speed": 11.0,
-				"size": 0.12 * sc, "once": true, "ring": [0.2 * sc, 0.6 * sc], "dir": Vector3.UP, "spread": 4.0,
-				"pos": Vector3(0, 0.2, 0)})
+			# A column of light goes straight up and takes everything with it.
+			RayFx.light(root, p.glow, [RayFx.column(Vector3.ZERO, 2.5 * sc, 12.0)], 0.75, {"flow": -9.0, "floor": 1.5 * sc})
+			MomentKit.burst(root, p, 1.0 * sc, 1.5 * sc, 0.8)
+			MomentKit.fling(root, p, 9, Vector3(0, 0.4, 0), {"out": 0.7, "up": 11.0, "ring": 0.6 * sc, "size": 0.32 * sc, "life": 0.8, "gravity": 4.0})
+			MomentKit.puff(root, p, 1.0 * sc, 0.9, 2.4, 0.9)
 		"implode":
-			# Everything drawn into the chest, then a pop.
-			AbilityFx.collapse_ring(root, Vector3.ZERO, rec.color, 2.2 * sc, 0.35)
-			var s := _glyph_spec(rec, glyph, "burst", sc)
-			s.merge({"sphere": 1.3 * sc, "pos": chest, "speed": 0.2, "radial": -14.0, "amount": 22, "life": 0.35,
-				"gravity": Vector3.ZERO, "spread": 180.0}, true)
-			AbilityFx.particles(root, s)
-			_later(root, 0.33, func() -> void:
-				AbilityFx.flash(root, chest, rec.accent, 0.8, 0.25)
-				AbilityFx.pillar(root, Vector3.ZERO, light, 4.0, 0.25 * sc, 0.3))
+			# Drawn into the chest, then a pop at 0.33 s.
+			HoleFx.open(root, chest, 0.34 * sc, p.glow, 0.40, {"open": 0.12, "shut": 0.09})
+			MomentKit.circle(root, p, 10, 1.9 * sc, 1.0 * sc, 0.34 * sc, 0.38, {"enter": 0.05, "leave": 0.33, "to_r": 0.05, "to_y": 0.0, "whirl": 3.4, "from_y": 0.0, "spin": 3.0}, 0.0, 0.7 * sc)
+			MomentKit.hoops(root, p.glow, [[0.15, 1.9 * sc, 0.3, 0.0], [1.0 * sc, 1.7 * sc, 0.24, 0.04]], 0.36, {"swell": Vector2(1.0, 0.05)})
+			MomentKit.later(root, 0.33, func() -> void:
+				MomentKit.flash(root, p, chest, 0.62 * sc)
+				MomentKit.sparks(root, p, chest, 16, 5.0 * sc, 3.0, 0.5)
+				MomentKit.puff(root, p, 0.5 * sc, 0.7, 3.4, 0.8))
 		"shatter":
-			# The silhouette breaking into its glyphs, flung outward.
-			AbilityFx.flash(root, chest, rec.accent, 0.9, 0.22)
-			var s := _glyph_spec(rec, glyph, "burst", sc)
-			s.merge({"sphere": 0.4 * sc, "pos": chest, "speed": 6.0 * sc, "amount": 26, "life": 0.6,
-				"gravity": Vector3(0, -6.0, 0), "spread": 180.0, "spin": true}, true)
-			AbilityFx.particles(root, s)
-			AbilityFx.nova(root, chest, rec.color, 1.2 * sc, 0.3, 1.0)
+			# The outline breaks into pieces and flies apart.
+			PaneFx.up(root, PaneFx.shard(), p.glow, PaneFx.splinters(16, chest, 0.75 * sc) + PaneFx.splinters(8, Vector3(0, 1.7 * sc, 0), 0.5 * sc), 0.95, {"fly": 5.5 * sc, "glass": 0.45})
+			MomentKit.fling(root, p, 9, chest, {"out": 3.8 * sc, "up": 4.0, "size": 0.32 * sc, "life": 0.95, "ring": 0.3})
+			MomentKit.flash(root, p, chest, 0.6 * sc, 0.22)
+			MomentKit.burst(root, p, 0.8 * sc, 0.7 * sc, 0.6, 7)
 		"sink":
-			# Down through the deck: the pad flares and everything drops in.
-			AbilityFx.ground_flash(root, rec, 1.8 * sc, team_col)
-			var s := _glyph_spec(rec, glyph, "burst", sc)
-			s.merge({"ring": [0.3 * sc, 0.7 * sc], "pos": Vector3(0, 2.0 * sc, 0), "dir": Vector3.DOWN, "spread": 6.0,
-				"speed": 7.0 * sc, "gravity": Vector3(0, -10.0, 0), "amount": 22, "life": 0.4}, true)
-			s.erase("sphere")
-			AbilityFx.particles(root, s)
-			AbilityFx.collapse_ring(root, Vector3.ZERO, rec.accent, 1.4 * sc, 0.45)
+			# Down through a hatch in the deck, which shuts.
+			RiseFx.up(root, RiseFx.plate(), p.low.darkened(0.1), p.high, RiseFx.ring(7, 1.15 * sc, Vector3(1.05, 0.44, 0.8) * sc, 0.75, 0.0, 0.0), 0.62, 0.8, 0.88)
+			MomentKit.hoops(root, p.glow, [[1.9 * sc, 0.75 * sc, 0.26, 0.0], [1.9 * sc, 0.85 * sc, 0.26, 0.09], [1.9 * sc, 0.95 * sc, 0.26, 0.18]], 0.42, {"climb": -4.4 * sc})
+			MomentKit.circle(root, p, 8, 0.7 * sc, 1.5 * sc, 0.32 * sc, 0.45, {"enter": 0.04, "leave": 0.4, "to_r": 0.5, "to_y": -1.6 * sc, "whirl": 2.6, "from_y": 0.0}, 0.0, 0.5 * sc)
+			MomentKit.later(root, 0.36, func() -> void:
+				MomentKit.puff(root, p, 0.9 * sc, 0.8, 2.6, 0.8)
+				MomentKit.sparks(root, p, Vector3(0, 0.15, 0), 14, 3.2, 3.6, 0.5, 0.0, 0.8 * sc)
+				MomentKit.pool(root, p, 1.3 * sc, 0.5))
 		"launch":
-			# A bright glyph rocketing into the sky with a trail.
+			# A rocket leaving, gone in half a second.
 			var head := Node3D.new()
 			root.add_child(head)
 			head.position = chest
-			_spr(head, rec.accent, 0.45, glyph)
-			var t := _glyph_spec(rec, glyph, "trail", sc, true)
-			t.merge({"amount": 30, "life": 0.45}, true)
-			AbilityFx.particles(head, t)
-			var tw := head.create_tween()
-			tw.tween_property(head, "position:y", 14.0, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-			AbilityFx.flash(root, chest, rec.color, 0.8, 0.2)
-			AbilityFx.burst(root, Vector3(0, 0.2, 0), rec, 0.6 * sc)
+			OrbFx.hang(head, OrbFx.SUN, p.glow, [[Vector3.ZERO, 0.30 * sc]], 0.6, {"dawn": 0.03, "dusk": 0.2})
+			FlameFx.light(head, p.glow, [[Vector3.ZERO, 0.75 * sc, 2.6 * sc, 0.0, Vector3.DOWN], [Vector3(0.1, 0, 0), 0.5 * sc, 1.7 * sc, 0.03, Vector3.DOWN], [Vector3(-0.1, 0, 0), 0.5 * sc, 1.9 * sc, 0.05, Vector3.DOWN]], 0.8)
+			head.create_tween().tween_property(head, "position:y", 13.0, 0.52).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			RayFx.light(root, p.glow, [RayFx.column(Vector3(0, 0.2, 0), 0.8 * sc, 11.0, 0.12)], 0.62, {"flow": 9.0, "tip": 0.5})
+			MomentKit.puff(root, p, 0.6 * sc, 1.2, 4.2, 1.15, 0.0, 0.75)
+			MomentKit.puff(root, p, 0.3 * sc, 0.8, 1.6, 1.0, 0.1, 0.6)
+			MomentKit.fling(root, p, 7, Vector3(0, 0.2, 0), {"out": 4.0 * sc, "up": 3.0, "size": 0.28 * sc, "life": 0.8})
 		"bloom":
-			# A flat ring of glyphs opening out across the ground.
-			var s := _glyph_spec(rec, glyph, "burst", sc)
-			s.merge({"ring": [0.3 * sc, 0.35 * sc], "pos": Vector3(0, 0.5 * sc, 0), "dir": Vector3.UP, "spread": 2.0,
-				"speed": 0.3, "radial": 18.0, "damping": 9.0, "gravity": Vector3.ZERO, "amount": 24, "life": 0.7}, true)
-			s.erase("sphere")
-			AbilityFx.particles(root, s)
-			AbilityFx.wings(root, rec, sc)
-			AbilityFx.shock_ring(root, Vector3.ZERO, rec.color, 2.4 * sc, 0.5)
+			# Opens out flat across the deck like a flower.
+			GrowFx.up(root, GrowFx.petal(), p.glow[0], p.glow[1], GrowFx.ring(8, 0.25 * sc, Vector3(0.95, 1.7, 0.95) * sc, 1.25, 0.0, 0.1)
+				+ GrowFx.ring(6, 0.18 * sc, Vector3(0.75, 1.35, 0.75) * sc, 0.8, 0.05, 0.1, 0.4), 1.05, {"soft": true, "glow": 0.8, "sprout": 0.12, "open_at": 0.06, "open_time": 0.4})
+			MomentKit.circle(root, p, 9, 1.7 * sc, 0.45 * sc, 0.32 * sc, 0.95, {"enter": 0.45, "leave": 0.35, "from_r": 0.15, "from_y": 0.4, "to_y": 0.4}, 0.05, 0.2)
+			MomentKit.hoops(root, p.glow, [[0.15, 2.1 * sc, 0.3, 0.05]], 0.7, {"swell": Vector2(0.15, 1.0)})
+			MomentKit.pool(root, p, 1.8 * sc, 0.9, 0.5)
 		"fold":
-			# A shell folds flat into a seal on the ground, which fades.
-			var sh := _shell(root, rec.color, 0.9 * sc, chest, 1.0)
-			var m := sh.material_override as ShaderMaterial
-			m.set_shader_parameter("alpha", 0.9)
-			var tw := sh.create_tween().set_parallel()
-			tw.tween_property(sh, "scale", Vector3(1.6 * sc, 0.02, 1.6 * sc), 0.3).set_ease(Tween.EASE_IN)
-			tw.tween_property(sh, "position:y", 0.1, 0.3).set_ease(Tween.EASE_IN)
-			var seal := _flat(root, Color(rec.accent, 0.0), 2.0 * sc, glyph, Vector3(0, 0.1, 0))
-			var sm := seal.material_override as StandardMaterial3D
-			var tw2 := seal.create_tween()
-			tw2.tween_interval(0.25)
-			tw2.tween_property(sm, "albedo_color:a", 0.9, 0.08)
-			tw2.tween_property(sm, "albedo_color:a", 0.0, 0.7)
-			_later(root, 0.3, func() -> void: sh.visible = false)
+			# Walls around it clap flat (0.3 s) and seal.
+			GrowFx.up(root, RiseFx.plate(), p.low, p.high, GrowFx.ring(6, 0.95 * sc, Vector3(1.0, 1.75, 1.0) * sc, -1.5, 0.0, 0.0), 0.75, {"glow": 0.8, "sprout": 0.06, "open_at": 0.06, "open_time": 0.24, "sway": 0.0})
+			MomentKit.hoops(root, p.glow, [[1.75 * sc, 0.95 * sc, 0.26, 0.04]], 0.3, {"climb": -5.0 * sc, "swell": Vector2(1.0, 0.7)})
+			MomentKit.later(root, 0.3, func() -> void:
+				MomentKit.hoops(root, p.glow, [[0.14, 1.5 * sc, 0.34, 0.0], [0.14, 0.9 * sc, 0.24, 0.04]], 0.7, {"swell": Vector2(0.55, 1.0), "beads": 6.0})
+				MomentKit.puff(root, p, 0.95 * sc, 0.8, 3.0, 0.8)
+				MomentKit.fling(root, p, 7, Vector3(0, 0.25, 0), {"out": 2.8 * sc, "up": 3.6, "size": 0.28 * sc, "ring": 0.8 * sc, "life": 0.8})
+				MomentKit.pool(root, p, 1.4 * sc, 0.7, 0.55))
 		_:
-			# "blink": gone in a flash, a crown of glyphs left hanging.
-			AbilityFx.flash(root, chest, rec.accent, 1.0, 0.18)
-			AbilityFx.nova(root, chest, rec.color, 1.0 * sc, 0.25, 1.0)
-			var s := _glyph_spec(rec, glyph, "aura", sc)
-			s.merge({"ring": [0.5 * sc, 0.55 * sc], "pos": Vector3(0, 2.0 * sc, 0), "speed": 0.2, "once": true,
-				"amount": 12, "life": 0.8, "gravity": Vector3.ZERO}, true)
-			var p := AbilityFx.particles(root, s)
-			p.tangential_accel_min = 4.0
-			p.tangential_accel_max = 4.0
+			# "blink": gone between two frames; what it wore hangs there a moment.
+			RayFx.light(root, p.glow, [RayFx.column(Vector3(0, -0.2, 0), 0.9 * sc, 5.0)], 0.3, {"flow": 12.0, "tip": 0.6, "taper": 0.9})
+			MomentKit.flash(root, p, chest, 0.55 * sc, 0.2)
+			MomentKit.circle(root, p, 10, 0.75 * sc, 1.1 * sc, 0.32 * sc, 0.9, {"enter": 0.03, "leave": 0.5, "to_y": 0.7, "to_r": 1.5, "from_y": 0.0, "spin": 1.2}, 0.0, 0.8 * sc)
+			MomentKit.hoops(root, p.glow, [[0.2, 1.5 * sc, 0.22, 0.02], [1.0 * sc, 1.7 * sc, 0.22, 0.0], [1.8 * sc, 1.3 * sc, 0.2, 0.02]], 0.42, {"swell": Vector2(0.3, 1.0)})
 
 
 # -------------------------------------------------------------------- death
@@ -694,244 +558,321 @@ static func death(c) -> void:
 	root.name = "VoyagerDeath"
 	root.set_meta("death", st.death)
 	var tc := Game.team_color(c.team)
-	# Shared: the team's lit ring collapsing at the feet and a spill of team
-	# sparks, so whose Voyager fell reads at once.
-	AbilityFx.collapse_ring(root, Vector3.ZERO, tc, 1.1 * sc, 0.4, 0.1)
-	AbilityFx.particles(root, {"tex": "spark", "col": tc.lightened(0.15), "once": true, "amount": 12, "life": 0.55,
-		"sphere": 0.25 * sc, "pos": Vector3(0, 1.0 * sc, 0), "dir": Vector3.UP, "spread": 70.0, "speed": 3.0 * sc,
-		"gravity": Vector3(0, -7.0, 0), "size": 0.1, "add": true})
-	death_beats(root, st.death, rec, tc, sc, st.glyph, ArtDirection.paint(id, tc))
+	# Shared: hoops of the team's light closing down the body, so whose Voyager
+	# fell reads at once, whatever the form.
+	MomentKit.hoops(root, StrandFx.tint(tc), [[0.12, 1.25 * sc, 0.3, 0.0], [0.95 * sc, 1.1 * sc, 0.24, 0.05], [1.75 * sc, 0.95 * sc, 0.2, 0.1]], 0.6,
+		{"swell": Vector2(1.0, 0.2), "climb": -0.8 * sc})
+	if c.model != null and c.model.hips != null:
+		BodyWatch.make(root, c, st.death == "crater")
+	death_beats(root, st.death, rec, sc, ArtDirection.paint(id, tc))
 
 
 ## The two beats of death `form` under `root` (at the Voyager's feet).
-## `hull` is the Voyager's paint, for falling body pieces.
-static func death_beats(root: Node3D, form: String, rec: Dictionary, tc: Color, sc: float, glyph: String, hull: Color) -> void:
+## `hull` is the Voyager's paint, for pieces of its own body.
+static func death_beats(root: Node3D, form: String, rec: Dictionary, sc: float, hull: Color) -> void:
+	var p := MomentKit.paint(rec)
 	var chest := Vector3(0, 1.0 * sc, 0)
-	var g := _glyph_spec(rec, glyph, "burst", sc)
+	# Where the body lies by the time it vanishes.
+	var lying := Vector3(0, 0.45 * sc, 0)
 	match form:
 		"shatter":
-			AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "once": true, "amount": 12, "life": 0.5,
-				"sphere": 0.25 * sc, "pos": chest, "dir": Vector3.UP, "spread": 70.0, "speed": 3.0 * sc,
-				"gravity": Vector3(0, -7.0, 0), "size": 0.1, "add": true})
-			_later(root, BODY_GONE, func() -> void:
-				g.merge({"sphere": 0.45 * sc, "pos": Vector3(0, 0.5 * sc, 0), "speed": 5.0 * sc, "amount": 22,
-					"gravity": Vector3(0, -9.0, 0), "life": 0.8, "spin": true}, true)
-				AbilityFx.particles(root, g)
-				AbilityFx.particles(root, {"tex": "shard", "col": hull.darkened(0.25), "once": true, "amount": 12, "life": 0.9,
-					"sphere": 0.4 * sc, "pos": Vector3(0, 0.4 * sc, 0), "dir": Vector3.UP, "spread": 60.0, "speed": 3.5 * sc,
-					"gravity": Vector3(0, -10.0, 0), "size": 0.28 * sc, "add": false, "spin": true})
-				AbilityFx.flash(root, Vector3(0, 0.5 * sc, 0), rec.accent, 0.7, 0.2))
+			# Cracks run through the hull; then it bursts and the pieces rain down.
+			PaneFx.up(root, PaneFx.shard(), p.glow, PaneFx.splinters(8, chest, 0.4 * sc), 0.7, {"fly": 2.6, "glass": 0.5})
+			MomentKit.sparks(root, p, chest, 12, 3.0, 2.5, 0.5)
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				PaneFx.up(root, PaneFx.shard(), p.glow, PaneFx.splinters(18, lying, 0.75 * sc, 0.0, 0.8), 1.05, {"fly": 5.0 * sc, "glass": 0.45})
+				MomentKit.fling(root, p, 10, lying, {"out": 3.6 * sc, "up": 5.4, "size": 0.34 * sc, "life": 1.1})
+				MomentKit.wreck(root, hull, 8, lying, {"size": 0.4 * sc})
+				MomentKit.flash(root, p, lying, 0.55 * sc, 0.22)
+				MomentKit.puff(root, p, 0.6 * sc, 0.8, 2.4, 0.9))
 		"implode":
-			AbilityFx.collapse_ring(root, Vector3.ZERO, rec.color, 1.8 * sc, 0.6, 0.08)
-			_later(root, BODY_GONE, func() -> void:
-				g.merge({"sphere": 1.4 * sc, "pos": Vector3(0, 0.5 * sc, 0), "speed": 0.2, "radial": -12.0,
-					"amount": 24, "life": 0.4, "gravity": Vector3.ZERO}, true)
-				AbilityFx.particles(root, g)
-				var sh := _shell(root, Color(rec.color.darkened(0.5)), 1.2 * sc, Vector3(0, 0.5 * sc, 0), 0.0)
-				var m := sh.material_override as ShaderMaterial
-				m.set_shader_parameter("alpha", 0.8)
-				sh.create_tween().tween_property(sh, "scale", Vector3.ONE * 0.05, 0.4).set_ease(Tween.EASE_IN)
-				_later(root, 0.4, func() -> void:
-					sh.visible = false
-					AbilityFx.flash(root, Vector3(0, 0.5 * sc, 0), rec.accent, 0.6, 0.2)))
+			# The hull buckles inward, is pulled into one point and crushed at 0.4 s.
+			OrbitFx.hang(root, OrbitFx.scrap(), hull.darkened(0.15), p.high, OrbitFx.ring(8, 1.5 * sc, 0.8 * sc, Vector3.ONE * 0.34 * sc, 0.0, 0.5, 0.5), BODY_GONE + 0.4,
+				{"enter": 0.7, "from_r": 0.35, "leave": 0.42, "to_r": 0.02, "to_y": -0.35 * sc, "whirl": 4.0, "spin": 1.6, "tumble": 2.0, "glow": 0.5})
+			MomentKit.hoops(root, p.glow, [[0.15, 1.7 * sc, 0.3, 0.1], [0.8 * sc, 1.5 * sc, 0.24, 0.3]], 0.9, {"swell": Vector2(1.0, 0.25)})
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				HoleFx.open(root, lying, 0.46 * sc, p.glow, 0.44, {"open": 0.14, "shut": 0.1})
+				MomentKit.circle(root, p, 10, 1.9 * sc, 0.6 * sc, 0.34 * sc, 0.42, {"enter": 0.04, "leave": 0.38, "to_r": 0.02, "whirl": 3.6, "to_y": 0.0, "from_y": 0.0}, 0.0, 0.5 * sc)
+				MomentKit.later(root, 0.4, func() -> void:
+					MomentKit.flash(root, p, lying, 0.6 * sc)
+					MomentKit.hoops(root, p.glow, [[0.15, 2.0 * sc, 0.34, 0.0]], 0.5, {"swell": Vector2(0.1, 1.0)})
+					MomentKit.sparks(root, p, lying, 18, 5.0 * sc, 3.6, 0.6)
+					MomentKit.puff(root, p, 0.5 * sc, 0.8, 3.6, 0.9)))
 		"burnout":
-			AbilityFx.particles(root, {"tex": "dot", "col": rec.accent, "once": true, "amount": 16, "life": 1.0,
-				"sphere": 0.3 * sc, "pos": chest, "dir": Vector3.UP, "spread": 30.0, "speed": 2.4 * sc,
-				"gravity": Vector3(0, 1.2, 0), "size": 0.09, "add": true})
-			_later(root, BODY_GONE, func() -> void:
-				AbilityFx.particles(root, {"tex": "smoke", "col": Color(ArtDirection.INK, 0.6), "once": true, "amount": 8,
-					"life": 1.4, "box": Vector3(0.4, 0.1, 0.4) * sc, "pos": Vector3(0, 0.3, 0), "dir": Vector3.UP,
-					"spread": 12.0, "speed": 1.4, "grow": 1.6, "size": 0.45, "add": false})
-				g.merge({"box": Vector3(0.5, 0.2, 0.5) * sc, "pos": Vector3(0, 0.3, 0), "dir": Vector3.UP, "spread": 20.0,
-					"speed": 2.2 * sc, "gravity": Vector3(0, 1.5, 0), "amount": 20, "life": 1.1}, true)
-				AbilityFx.particles(root, g)
-				AbilityFx.particles(root, {"tex": "dot", "col": Color(hull.darkened(0.5), 0.8), "once": true, "amount": 14,
-					"life": 1.2, "box": Vector3(0.5, 0.1, 0.5) * sc, "pos": Vector3(0, 1.6 * sc, 0), "dir": Vector3.DOWN,
-					"spread": 30.0, "speed": 0.4, "gravity": Vector3(0, -1.2, 0), "size": 0.06, "add": false}))
+			# Flame gutters out of the joints; the last fuel catches, then smoke.
+			FlameFx.light(root, p.glow, _licks(9, 0.42 * sc, 1.45 * sc, 0.75), 0.75)
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				FlameFx.light(root, p.glow, FlameFx.ring(9, 0.62 * sc, 0.75 * sc, 1.45 * sc) + FlameFx.ring(4, 0.2 * sc, 0.8 * sc, 2.3 * sc, 0.04), 0.85)
+				PuffFx.burst(root, Color(0.07, 0.06, 0.07), Color(0.30, 0.27, 0.27), _column(8, 0.35 * sc, 0.8 * sc, 2.4, 0.15), 1.25, 0.6, {"rise": 0.9, "drag": 1.6})
+				MomentKit.wreck(root, hull.darkened(0.45), 6, lying, {"heat": 0.9, "size": 0.32 * sc, "up": 3.4})
+				MomentKit.fling(root, p, 6, lying, {"out": 2.4 * sc, "up": 4.4, "size": 0.28 * sc}))
 		"short":
-			Jitter.make(root, "arcs", rec, sc, glyph, BODY_GONE)
-			var sputter := AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "amount": 8, "life": 0.3,
-				"sphere": 0.35 * sc, "pos": chest, "dir": Vector3.UP, "spread": 120.0, "speed": 2.5,
-				"gravity": Vector3(0, -8.0, 0), "size": 0.07, "add": true})
-			_later(root, BODY_GONE, func() -> void:
-				sputter.emitting = false
-				AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "once": true, "amount": 24, "life": 0.45,
-					"sphere": 0.3 * sc, "pos": Vector3(0, 0.5 * sc, 0), "dir": Vector3.UP, "spread": 90.0,
-					"speed": 6.0 * sc, "gravity": Vector3(0, -9.0, 0), "size": 0.1, "add": true})
-				AbilityFx.particles(root, {"tex": "smoke", "col": Color(ArtDirection.INK, 0.55), "once": true, "amount": 5,
-					"life": 1.0, "sphere": 0.3 * sc, "pos": Vector3(0, 0.4 * sc, 0), "dir": Vector3.UP, "spread": 25.0,
-					"speed": 0.7, "grow": 1.5, "size": 0.4, "add": false})
-				AbilityFx.flash(root, Vector3(0, 0.5 * sc, 0), rec.color, 0.6, 0.15))
+			# Its wiring sputters the whole way down; then the main bus blows.
+			ArcFx.strike(root, p.glow, _crossed(8, 0.62 * sc, 1.6 * sc), BODY_GONE, 0.4)
+			for i in 3:
+				MomentKit.sparks(root, p, Vector3(0, (1.4 - 0.4 * i) * sc, 0), 8, 2.6, 2.6, 0.5, 0.05 + 0.42 * i)
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				ArcFx.strike(root, p.glow, ArcFx.crawl(6, 1.8 * sc, 0.6, 0.6) + ArcFx.cage(4, 0.7 * sc, 1.8 * sc, 0.6, 0.6), 0.5, 0.15)
+				MomentKit.flash(root, p, lying, 0.6 * sc, 0.2)
+				MomentKit.sparks(root, p, lying, 26, 5.5 * sc, 5.5, 0.8)
+				MomentKit.wreck(root, hull, 6, lying, {"heat": 0.8, "size": 0.34 * sc})
+				MomentKit.fling(root, p, 7, lying, {"out": 3.2 * sc, "up": 4.6, "size": 0.3 * sc})
+				PuffFx.burst(root, Color(0.10, 0.10, 0.12), Color(0.44, 0.44, 0.48), _column(6, 0.35 * sc, 0.75 * sc, 1.6, 0.05), 1.1, 0.55, {"rise": 0.7}))
 		"ascend":
-			var m := _glyph_spec(rec, glyph, "aura", sc, true)
-			m.merge({"once": true, "amount": 10, "pos": Vector3(0, 0.3, 0)}, true)
-			AbilityFx.particles(root, m)
-			_later(root, BODY_GONE, func() -> void:
+			# Light gathers on the body, lifts off it and climbs away.
+			RayFx.light(root, p.glow, [RayFx.column(Vector3.ZERO, 1.5 * sc, 7.0, 0.35)], BODY_GONE + 0.5, {"flow": -2.0, "tip": 0.7, "boil": 0.5, "power": 0.5})
+			MomentKit.hoops(root, p.glow, [[0.15, 0.9 * sc, 0.22, 0.1], [0.15, 0.85 * sc, 0.22, 0.5], [0.15, 0.8 * sc, 0.22, 0.9]], 0.95, {"climb": 1.9 * sc, "swell": Vector2(1.0, 0.7)})
+			MomentKit.later(root, BODY_GONE, func() -> void:
 				var soul := Node3D.new()
 				root.add_child(soul)
-				soul.position = Vector3(0, 0.6 * sc, 0)
-				var core := _spr(soul, rec.accent, 0.45, glyph)
-				var t := _glyph_spec(rec, glyph, "trail", sc)
-				t.merge({"amount": 20, "life": 0.6}, true)
-				AbilityFx.particles(soul, t)
-				soul.create_tween().tween_property(soul, "position:y", 4.8 * sc, 1.2).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-				_fade_out(core, 0.6, 0.6)
-				AbilityFx.shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5))
+				soul.position = lying
+				OrbFx.hang(soul, OrbFx.SUN, p.glow, [[Vector3.ZERO, 0.30 * sc]], 1.3, {"dawn": 0.1, "dusk": 0.45, "reach": 3.0})
+				MomentKit.circle(soul, p, 4, 0.55 * sc, -0.05, 0.34 * sc, 1.3, {"enter": 0.2, "leave": 0.4, "spin": 5.0, "from_y": 0.0, "to_y": 0.3})
+				StrandFx.up(soul, StrandFx.helix(1.2, 0.2), p.glow, [[Transform3D(Basis.from_scale(Vector3(0.42, -1.5, 0.42) * sc), Vector3.ZERO), 0.1, 0.2],
+					[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.42, -1.5, 0.42) * sc), Vector3.ZERO), 0.1, 0.2]], 1.2, {"spin": 6.0})
+				soul.create_tween().tween_property(soul, "position:y", 5.2 * sc, 1.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+				MomentKit.hoops(root, p.glow, [[0.15, 1.5 * sc, 0.26, 0.0]], 0.6, {"swell": Vector2(0.2, 1.0)})
+				MomentKit.pool(root, p, 1.3 * sc, 0.8, 0.5))
 		"freeze":
-			var frost := AbilityFx.ground_decal(root, Vector3.ZERO, rec, 1.5 * sc, rec.accent, "cracks")
-			frost.set_shader_parameter("fade", 0.0)
-			var tw := root.create_tween()
-			tw.tween_method(func(v: float) -> void: frost.set_shader_parameter("fade", v), 0.0, 0.9, 0.4)
-			tw.tween_interval(BODY_GONE - 0.2)
-			tw.tween_method(func(v: float) -> void: frost.set_shader_parameter("fade", v), 0.9, 0.0, 1.2)
-			_later(root, BODY_GONE, func() -> void:
-				g.merge({"sphere": 0.4 * sc, "pos": Vector3(0, 0.6 * sc, 0), "speed": 4.0 * sc, "amount": 20,
-					"gravity": Vector3(0, -9.0, 0), "life": 0.8, "spin": true}, true)
-				AbilityFx.particles(root, g)
-				AbilityFx.particles(root, {"tex": "flake", "col": rec.accent, "once": true, "amount": 14, "life": 1.2,
-					"sphere": 0.6 * sc, "pos": Vector3(0, 0.8 * sc, 0), "dir": Vector3.UP, "spread": 180.0, "speed": 0.6,
-					"gravity": Vector3(0, -0.8, 0), "size": 0.14, "add": true, "spin": true})
-				AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, 1.6 * sc, 0.4))
+			# Frost closes over the body; then the frozen body breaks.
+			var frost := RiseFx.ring(8, 0.75 * sc, Vector3(0.24, 0.8, 0.24) * sc, -0.35, 0.1, 0.6) + RiseFx.ring(7, 0.42 * sc, Vector3(0.24, 1.05, 0.24) * sc, -0.2, 0.5, 0.6, 0.4)
+			for i in frost.size():
+				frost[i][1] += 0.45 * RiseFx.odd(i * 3 + 1)
+			var ice := RiseFx.up(root, RiseFx.crystal(), p.low, p.glow[2], frost, 4.0, 0.7)
+			PuffFx.burst(root, p.dust, p.haze, PuffFx.disc(8, 0.8 * sc, 0.7, 0.8, 0.1), 1.3, 0.4, {"rise": 0.05})
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				ice.queue_free()
+				TossFx.fling(root, RiseFx.crystal(), p.low, p.glow[2], 14, lying, {"out": 3.8 * sc, "up": 5.0, "size": 0.44 * sc, "heat": 0.5, "life": 1.1, "ring": 0.4 * sc})
+				PaneFx.up(root, PaneFx.shard(), p.glow, PaneFx.splinters(12, lying, 0.5 * sc, 0.0, 0.7), 0.95, {"fly": 4.6, "glass": 0.5})
+				MomentKit.wreck(root, hull.lerp(p.haze, 0.5), 5, lying, {"size": 0.34 * sc})
+				MomentKit.puff(root, p, 0.6 * sc, 1.0, 3.0, 1.1, 0.0, 0.7)
+				MomentKit.hoops(root, p.glow, [[0.15, 1.8 * sc, 0.28, 0.0]], 0.5, {"swell": Vector2(0.2, 1.0)}))
 		"scatter":
-			var loose := g.duplicate()
-			loose.merge({"amount": 6, "speed": 2.0 * sc, "life": 0.6, "pos": chest}, true)
-			AbilityFx.particles(root, loose)
-			_later(root, BODY_GONE, func() -> void:
-				for side in [-1.0, 1.0]:
-					var s := g.duplicate()
-					s.erase("sphere")
-					s.merge({"pos": Vector3(0.3 * side * sc, 0.6 * sc, 0), "dir": Vector3(side, 0.6, 0), "spread": 28.0,
-						"amount": 14, "speed": 4.0 * sc, "life": 0.8}, true)
-					AbilityFx.particles(root, s)
-				AbilityFx.burst(root, Vector3(0, 0.5 * sc, 0), rec, 0.6 * sc))
+			# The first pieces come loose; then all it carried flies off both ways.
+			MomentKit.fling(root, p, 5, chest, {"out": 2.0, "up": 3.4, "size": 0.32 * sc, "life": 0.95})
+			MomentKit.puff(root, p, 0.4 * sc, 0.6, 1.4, 0.7)
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				for side: float in [-1.0, 1.0]:
+					MomentKit.fling(root, p, 9, lying, {"aim": Vector3(side, 0, -0.15), "out": 4.8 * sc, "up": 5.2, "size": 0.38 * sc, "life": 1.15})
+				MomentKit.wreck(root, hull, 7, lying, {"size": 0.34 * sc})
+				MomentKit.burst(root, p, 0.7 * sc, 0.9 * sc, 0.75, 7)
+				MomentKit.sparks(root, p, lying, 14, 4.0, 4.4, 0.7))
 		"spiral":
-			var gather := _glyph_spec(rec, glyph, "aura", sc, true)
-			gather.merge({"ring": [0.6 * sc, 0.7 * sc], "pos": chest, "speed": 0.2, "once": true, "amount": 10,
-				"life": 1.0, "gravity": Vector3.ZERO}, true)
-			var gp := AbilityFx.particles(root, gather)
-			gp.tangential_accel_min = 3.0
-			gp.tangential_accel_max = 3.0
-			_later(root, BODY_GONE, func() -> void:
-				var s := _glyph_spec(rec, glyph, "aura", sc)
-				s.merge({"ring": [0.55 * sc, 0.65 * sc], "pos": Vector3(0, 0.1, 0), "speed": 2.4 * sc, "spread": 3.0,
-					"gravity": Vector3.ZERO, "once": true, "amount": 26, "life": 0.9}, true)
-				var p := AbilityFx.particles(root, s)
-				p.tangential_accel_min = 8.0
-				p.tangential_accel_max = 8.0
-				_later(root, 0.75, func() -> void: AbilityFx.crown(root, rec, sc)))
+			# Air starts to turn around the body; a whirlwind takes it, and a bell
+			# rings at the top (0.75 s).
+			MomentKit.circle(root, p, 6, 1.05 * sc, 0.5 * sc, 0.32 * sc, BODY_GONE + 0.1, {"enter": 0.5, "leave": 0.2, "spin": 3.2, "from_r": 1.5}, 0.05, 0.3)
+			MomentKit.winds(root, p, 0.95 * sc, 1.2 * sc, 1.2, 0.1, {"spin": 4.0, "climb": 0.1})
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				VeilFx.raise(root, [p.dust, p.haze, p.glow[2]], 0.5 * sc, 2.5 * sc, 1.45, {"spin": 9.0, "climb": 2.4, "flare": 0.9, "cover": 0.5, "thick": 0.8})
+				MomentKit.circle(root, p, 10, 0.95 * sc, 0.4 * sc, 0.36 * sc, 0.95, {"enter": 0.06, "leave": 0.85, "spin": 7.0, "whirl": 3.0, "to_y": 2.5 * sc, "to_r": 1.2, "from_y": 0.0}, 0.0, 0.3)
+				MomentKit.puff(root, p, 0.6 * sc, 0.8, 1.8, 0.9)
+				MomentKit.later(root, 0.75, func() -> void:
+					var top := 2.1 * sc
+					MomentKit.hoops(root, p.glow, [[top, 1.5 * sc, 0.28, 0.0], [top, 0.8 * sc, 0.2, 0.05]], 0.6, {"swell": Vector2(0.15, 1.0)})
+					MomentKit.flash(root, p, Vector3(0, top, 0), 0.2 * sc)))
 		"crater":
-			AbilityFx.shock_ring(root, Vector3.ZERO, rec.color, 1.8 * sc, 0.45)
-			AbilityFx.particles(root, {"tex": "shard", "col": hull.darkened(0.3), "once": true, "amount": 12, "life": 0.8,
-				"ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.15, 0), "dir": Vector3.UP, "spread": 35.0,
-				"speed": 4.0 * sc, "gravity": Vector3(0, -12.0, 0), "size": 0.24 * sc, "add": false, "spin": true})
-			_later(root, BODY_GONE, func() -> void:
-				var scorch := AbilityFx.ground_decal(root, Vector3.ZERO, rec, 1.3 * sc, Color(ArtDirection.INK, 0.8), "cracks")
-				var tw := root.create_tween()
-				tw.tween_method(func(v: float) -> void: scorch.set_shader_parameter("fade", v), 0.8, 0.0, 1.5).set_ease(Tween.EASE_IN)
-				AbilityFx.particles(root, {"tex": "smoke", "col": Color(ArtDirection.INK, 0.5), "once": true, "amount": 8,
-					"life": 1.0, "ring": [0.4 * sc, 0.5 * sc], "pos": Vector3(0, 0.15, 0), "dir": Vector3.UP, "spread": 10.0,
-					"speed": 0.3, "radial": 3.0, "grow": 1.6, "size": 0.4, "add": false})
-				g.merge({"sphere": 0.3 * sc, "pos": Vector3(0, 0.3, 0), "amount": 14, "life": 0.6}, true)
-				AbilityFx.particles(root, g))
+			# It goes down like a dropped engine; the deck gives way and settles.
+			RiseFx.up(root, RiseFx.slab(), p.low.darkened(0.25), p.low.lightened(0.15), RiseFx.ring(10, 0.95 * sc, Vector3(0.75, 0.62, 0.8) * sc, 0.75, 0.0, 0.6), BODY_GONE + 0.75, 0.1)
+			MomentKit.puff(root, p, 0.8 * sc, 1.1, 3.6, 1.1, 0.0, 0.75)
+			TossFx.fling(root, OrbitFx.rock(1), p.low.darkened(0.15), p.high, 9, Vector3(0, 0.2, 0), {"out": 3.6 * sc, "up": 5.0, "size": 0.26 * sc, "heat": 0.1, "ring": 0.5 * sc})
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				PuffFx.burst(root, p.dust, p.haze, PuffFx.ring(10, 0.9 * sc, 1.1, 1.5, 0.9) + PuffFx.disc(5, 0.5 * sc, 1.0, 0.4), 1.3, 0.75)
+				MomentKit.fling(root, p, 9, lying, {"out": 2.8 * sc, "up": 4.2, "size": 0.34 * sc})
+				MomentKit.wreck(root, hull, 7, lying, {"size": 0.36 * sc, "up": 3.4})
+				MomentKit.burst(root, p, 0.55 * sc, 0.8 * sc, 0.7, 6))
 		"detonate":
-			AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "once": false, "amount": 10, "life": 0.3,
-				"sphere": 0.3 * sc, "pos": chest, "dir": Vector3.UP, "spread": 180.0, "speed": 1.5, "size": 0.08, "add": true})
-			_later(root, BODY_GONE, func() -> void:
-				for p in root.get_children():
-					if p is CPUParticles3D and not p.one_shot:
-						p.emitting = false
-				AbilityFx.nova(root, Vector3(0, 0.6 * sc, 0), rec.color, 1.6 * sc, 0.35)
-				AbilityFx.flash(root, Vector3(0, 0.6 * sc, 0), rec.accent, 1.0, 0.25)
-				AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, 2.4 * sc, 0.45)
-				AbilityFx.pillar(root, Vector3.ZERO, rec.color, 3.0 * sc, 0.5 * sc, 0.35)
-				AbilityFx.particles(root, {"tex": "shard", "col": hull.darkened(0.25), "once": true, "amount": 14, "life": 0.9,
-					"sphere": 0.4 * sc, "pos": Vector3(0, 0.5 * sc, 0), "dir": Vector3.UP, "spread": 70.0, "speed": 5.5 * sc,
-					"gravity": Vector3(0, -11.0, 0), "size": 0.26 * sc, "add": false, "spin": true}))
+			# The core runs away, faster and faster; and it goes.
+			var core := Node3D.new()
+			root.add_child(core)
+			core.position = chest
+			core.create_tween().tween_property(core, "position:y", 0.55 * sc, BODY_GONE).set_ease(Tween.EASE_IN)
+			OrbFx.hang(core, OrbFx.SUN, p.glow, [[Vector3.ZERO, 0.34 * sc]], BODY_GONE + 0.05, {"swell": Vector2(0.3, 1.0), "dusk": 0.03, "boil": 2.5})
+			var ticks := []
+			var at := 0.0
+			for i in 7:
+				ticks.append([0.0, (0.85 - 0.06 * i) * sc, 0.2, at])
+				at += 0.30 - 0.036 * i
+			MomentKit.hoops(core, p.glow, ticks, 0.24, {"swell": Vector2(1.3, 0.35)})
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				MomentKit.flash(root, p, lying, 0.95 * sc, 0.3)
+				FlameFx.light(root, p.glow, FlameFx.ring(10, 0.85 * sc, 0.95 * sc, 1.7 * sc) + FlameFx.ring(5, 0.3 * sc, 1.1 * sc, 2.5 * sc, 0.02), 0.7)
+				MomentKit.hoops(root, p.glow, [[0.18, 2.3 * sc, 0.42, 0.0]], 0.5, {"swell": Vector2(0.15, 1.0)})
+				MomentKit.wreck(root, hull, 12, lying, {"out": 5.0 * sc, "up": 6.0, "heat": 0.8, "size": 0.42 * sc, "life": 1.15})
+				MomentKit.fling(root, p, 8, lying, {"out": 4.6 * sc, "up": 6.0, "size": 0.32 * sc, "life": 1.1})
+				PuffFx.burst(root, Color(0.09, 0.08, 0.09), Color(0.40, 0.36, 0.35), PuffFx.ring(9, 0.6 * sc, 1.2, 2.2, 1.4, 0.08), 1.25, 0.6, {"rise": 0.8}))
 		"glitch":
-			Jitter.make(root, "glitch", rec, sc, glyph, BODY_GONE)
-			AbilityFx.particles(root, {"tex": "square", "col": rec.accent, "once": true, "amount": 8, "life": 0.25,
-				"box": Vector3(0.4, 0.7, 0.4) * sc, "pos": chest, "speed": 0.0, "size": 0.1, "add": true})
-			_later(root, BODY_GONE, func() -> void:
-				AbilityFx.particles(root, {"tex": "square", "col": rec.color, "once": true, "amount": 22, "life": 0.35,
-					"box": Vector3(0.45, 0.9, 0.45) * sc, "pos": Vector3(0, 0.9 * sc, 0), "dir": Vector3.UP, "spread": 180.0,
-					"speed": 0.6, "size": 0.12, "add": true})
-				AbilityFx.particles(root, {"tex": "frame", "col": rec.accent, "once": true, "amount": 6, "life": 0.3,
-					"box": Vector3(0.4, 0.8, 0.4) * sc, "pos": Vector3(0, 0.9 * sc, 0), "speed": 0.0, "size": 0.3, "add": true}))
+			# The suit's systems stutter and drop out; then it is torn away in slices.
+			Jitter.make(root, p, sc, BODY_GONE)
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				var slices := []
+				for i in 9:
+					var side := 1.0 if i % 2 == 0 else -1.0
+					slices.append([Transform3D(PaneFx.facing(Vector3(side, 0.05, 0.25)) * Basis.from_scale(Vector3(0.95, 0.55, 1.0) * sc), Vector3(0.1 * side, (0.15 + 0.13 * i) * sc, 0)), 0.03 * i])
+				PaneFx.up(root, PaneFx.hex(), p.glow, slices, 0.7, {"fly": 6.0, "glass": 0.4, "tiles": 5.0})
+				ArcFx.strike(root, p.glow2, _crossed(4, 0.7 * sc, 1.3 * sc), 0.35, 0.4)
+				MomentKit.fling(root, p, 9, lying, {"out": 3.2 * sc, "up": 4.0, "size": 0.32 * sc, "life": 0.85, "spin": 16.0})
+				MomentKit.wreck(root, hull, 5, lying, {"size": 0.32 * sc}))
 		"dissolve":
-			# The body streams away on a wind, the whole time it falls.
-			var s := _glyph_spec(rec, glyph, "trail", sc)
-			s.merge({"world": true, "box": Vector3(0.35, 0.6, 0.35) * sc, "pos": Vector3(0, 0.7 * sc, 0),
-				"dir": Vector3(1, 0.5, 0.3), "spread": 20.0, "speed": 1.8 * sc, "gravity": Vector3(0, 0.4, 0),
-				"amount": 26, "life": 1.0, "damping": 0.3}, true)
-			var stream := AbilityFx.particles(root, s)
-			_later(root, BODY_GONE, func() -> void:
-				stream.emitting = false
-				var puff := g.duplicate()
-				puff.merge({"box": Vector3(0.3, 0.3, 0.3) * sc, "pos": Vector3(0, 0.4 * sc, 0), "dir": Vector3(1, 0.4, 0.3),
-					"spread": 35.0, "speed": 2.6 * sc, "amount": 18, "life": 0.8, "gravity": Vector3(0, 0.4, 0)}, true)
-				puff.erase("sphere")
-				AbilityFx.particles(root, puff))
+			# It blows away like sand on a wind all the way down; the last of it goes
+			# in one gust.
+			PuffFx.burst(root, p.dust, p.haze, _blown(14, 0.9 * sc, 1.9, BODY_GONE - 0.25, sc), 1.0, 0.55, {"drag": 0.7, "rise": 0.35, "glow": 0.2})
+			TossFx.fling(root, MomentKit.mesh(p.thing), p.low, p.high, 7, chest, {"aim": WIND, "out": 2.6, "up": 1.6, "gravity": 0.8, "drag": 0.4, "size": 0.3 * sc * MomentKit.size_of(p.thing), "life": 1.4, "heat": p.shine, "ring": 0.35 * sc, "delay": 0.2})
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				PuffFx.burst(root, p.dust, p.haze, _blown(12, 1.1 * sc, 3.4, 0.15, sc * 0.5), 1.15, 0.7, {"drag": 1.0, "rise": 0.5, "glow": 0.2})
+				MomentKit.fling(root, p, 12, lying, {"aim": WIND, "out": 4.6, "up": 2.4, "gravity": 1.6, "drag": 0.6, "size": 0.36 * sc, "life": 1.25, "ring": 0.5 * sc})
+				StrandFx.up(root, StrandFx.line(), p.glow, _gusts(sc), 0.8, {"wriggle": 0.14, "wisp": 0.7, "draw_time": 0.25}))
 		"eclipse":
-			# The light draining in toward the body before it goes dark.
-			var drain := _glyph_spec(rec, glyph, "burst", sc, true)
-			drain.merge({"sphere": 1.0 * sc, "pos": chest, "speed": 0.1, "radial": -4.0, "amount": 10, "life": 0.7,
-				"gravity": Vector3.ZERO}, true)
-			AbilityFx.particles(root, drain)
-			_later(root, BODY_GONE - 0.35, func() -> void:
-				var disc := Node3D.new()
-				root.add_child(disc)
-				disc.position = Vector3(0, 0.7 * sc, 0)
-				var dark := AbilityFx.particles(disc, {"tex": "dot", "col": Color(ArtDirection.INK, 0.9), "once": true,
-					"amount": 1, "life": 0.6, "speed": 0.0, "size": 0.45, "grow": 1.6, "add": false})
-				dark.name = "EclipseDisc"
-				AbilityFx.particles(disc, {"tex": "ring", "col": rec.accent, "once": true, "amount": 1, "life": 0.6,
-					"speed": 0.0, "size": 0.45, "grow": 1.6, "add": true})
-				_later(root, 0.35, func() -> void:
-					AbilityFx.shock_ring(root, Vector3.ZERO, rec.accent, 1.8 * sc, 0.4)
-					var s := g.duplicate()
-					s.merge({"ring": [0.5 * sc, 0.6 * sc], "pos": Vector3(0, 0.7 * sc, 0), "ring_axis": Vector3.FORWARD,
-						"radial": 6.0, "speed": 0.5, "amount": 16, "life": 0.5, "gravity": Vector3.ZERO}, true)
-					s.erase("sphere")
-					AbilityFx.particles(root, s)))
+			# The light drains out toward the dark; the dark closes.
+			MomentKit.circle(root, p, 7, 1.6 * sc, 0.9 * sc, 0.32 * sc, BODY_GONE, {"enter": 0.25, "leave": 1.0, "to_r": 0.05, "to_y": -0.3, "whirl": 2.2, "spin": 1.0, "from_r": 1.2}, 0.05, 0.5)
+			MomentKit.hoops(root, p.glow, [[0.15, 1.9 * sc, 0.3, 0.1], [0.15, 1.9 * sc, 0.26, 0.5]], 0.85, {"swell": Vector2(1.0, 0.1)})
+			MomentKit.later(root, BODY_GONE - 0.35, func() -> void:
+				OrbFx.hang(root, OrbFx.ECLIPSE, p.glow, [[Vector3(0, 0.85 * sc, 0), 0.52 * sc]], 0.95, {"swell": Vector2(0.4, 1.0), "dawn": 0.2, "dusk": 0.3}))
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				MomentKit.puff(root, p, 0.6 * sc, 1.0, 2.2, 1.1, 0.0, 0.7)
+				MomentKit.wreck(root, hull.darkened(0.6), 6, lying, {"size": 0.32 * sc, "heat": 0.0})
+				MomentKit.fling(root, p, 8, Vector3(0, 0.8 * sc, 0), {"out": 3.6 * sc, "up": 2.8, "size": 0.32 * sc, "delay": 0.1})
+				MomentKit.hoops(root, p.glow, [[0.8 * sc, 1.8 * sc, 0.26, 0.05]], 0.6, {"swell": Vector2(0.3, 1.0)}))
 		"beacon":
-			AbilityFx.particles(root, {"tex": "dot", "col": rec.accent, "once": true, "amount": 8, "life": 0.7,
-				"sphere": 0.2 * sc, "pos": chest, "dir": Vector3.UP, "spread": 20.0, "speed": 1.6, "size": 0.08, "add": true})
-			_later(root, BODY_GONE, func() -> void:
-				AbilityFx.pillar(root, Vector3.ZERO, rec.color.lerp(tc, 0.3), 8.0, 0.3 * sc, 0.7)
-				AbilityFx.particles(root, {"tex": glyph, "col": rec.accent, "once": true, "amount": 10, "life": 0.7,
-					"ring": [0.1 * sc, 0.3 * sc], "pos": Vector3(0, 0.3, 0), "dir": Vector3.UP, "spread": 3.0,
-					"speed": 9.0, "size": 0.18, "add": true})
-				AbilityFx.flash(root, Vector3(0, 0.4 * sc, 0), rec.accent, 0.6, 0.2))
+			# Its distress beacon pips twice; then a flare goes up.
+			for i in 2:
+				MomentKit.hoops(root, p.glow, [[1.0 * sc, 1.35 * sc, 0.26, 0.2 + 0.5 * i], [1.0 * sc, 0.8 * sc, 0.2, 0.26 + 0.5 * i]], 0.42, {"swell": Vector2(0.15, 1.0)})
+			OrbFx.hang(root, OrbFx.SUN, p.glow, [[chest, 0.2 * sc, 0.18], [chest + Vector3(0, -0.2, 0), 0.2 * sc, 0.68]], 0.3, {"dawn": 0.04})
+			MomentKit.later(root, BODY_GONE, func() -> void:
+				RayFx.light(root, p.glow, [RayFx.column(Vector3.ZERO, 1.2 * sc, 10.0)], 0.95, {"flow": -7.0, "floor": 1.1 * sc, "tip": 0.4})
+				var flare := Node3D.new()
+				root.add_child(flare)
+				flare.position = lying
+				OrbFx.hang(flare, OrbFx.SUN, p.glow2, [[Vector3.ZERO, 0.32 * sc]], 1.1, {"dawn": 0.03, "dusk": 0.5, "reach": 3.0})
+				flare.create_tween().tween_property(flare, "position:y", 5.6 * sc, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+				MomentKit.hoops(root, p.glow, [[0.2, 0.8 * sc, 0.24, 0.0], [0.2, 0.8 * sc, 0.24, 0.14], [0.2, 0.8 * sc, 0.24, 0.28]], 0.75, {"climb": 5.0 * sc})
+				MomentKit.fling(root, p, 8, lying, {"out": 2.2 * sc, "up": 6.5, "size": 0.32 * sc})
+				MomentKit.wreck(root, hull, 5, lying, {"size": 0.32 * sc})
+				MomentKit.puff(root, p, 0.6 * sc, 0.8, 2.4, 0.9))
 		_:
-			death_beats(root, "shatter", rec, tc, sc, glyph, hull)
+			death_beats(root, "shatter", rec, sc, hull)
 
 
-## A short-lived node that keeps moving its children at random: arcs
-## crackling over a shorting body, or glitch frames jumping around it.
+## Keeps a death on its body, which falls over to one side of where the
+## Voyager stood, until it vanishes. A crater stays where it was struck, and
+## only what comes after the body's gone moves over to it.
+class BodyWatch extends Node:
+	var root: Node3D
+	var c
+	var crater := false
+	var left := BODY_GONE - 0.02
+
+	static func make(r: Node3D, who, stays: bool) -> void:
+		var w := BodyWatch.new()
+		w.root = r
+		w.c = who
+		w.crater = stays
+		r.add_child(w)
+
+	func _process(delta: float) -> void:
+		left -= delta
+		if not is_instance_valid(c) or c.alive or c.model == null:
+			queue_free()
+			return
+		if not crater or left <= 0.0:
+			var stood: Vector3 = c.global_position
+			var lies: Vector3 = c.model.hips.global_position
+			if c.model.head != null:
+				lies = (lies + c.model.head.global_position) * 0.5
+			# Never further than a body is long, however the model poses.
+			lies = stood + (lies - stood).limit_length(1.6)
+			var off := Vector3(lies.x - root.global_position.x, 0, lies.z - root.global_position.z)
+			root.global_position += off
+			if crater:
+				for n in root.get_children():
+					if n is Node3D:
+						n.position -= off
+		if left <= 0.0:
+			queue_free()
+
+
+## Which way the wind takes a body that dissolves: across the screen and a
+## little away from the camera.
+const WIND := Vector3(0.92, 0.0, -0.38)
+
+
+## `count` flames licking out of a falling body at different heights: the later
+## a lick starts, the lower it is.
+static func _licks(count: int, r: float, tall: float, secs: float) -> Array:
+	var out := []
+	for i in count:
+		var u := float(i) / count
+		var a := i * 2.4
+		out.append([Vector3(cos(a) * r, tall * maxf(0.72 - 1.1 * u, 0.04) * RiseFx.odd(i * 3 + 1), sin(a) * r * 0.7), r * 1.1, tall * (0.45 + 0.3 * RiseFx.odd(i)), secs * u])
+	return out
+
+
+## Smoke puffs going up one after the other.
+static func _column(count: int, r: float, size: float, up: float, delay: float) -> Array:
+	var out := []
+	for i in count:
+		var a := i * 2.4
+		out.append([Vector3(cos(a) * r, 0.3, sin(a) * r), Vector3(cos(a) * 0.3, up * (0.6 + 0.8 * RiseFx.odd(i * 3)), sin(a) * 0.3), size * (0.8 + 0.5 * RiseFx.odd(i * 5)), delay + 0.06 * i])
+	return out
+
+
+## Short bolts jumping over the skin of a body `tall` high.
+static func _crossed(count: int, r: float, tall: float) -> Array:
+	var out := []
+	for i in count:
+		var a := i * 2.4
+		var y := tall * (0.12 + 0.75 * i / count)
+		out.append([Vector3(cos(a) * r, y, sin(a) * r), Vector3(cos(a + 1.3) * r, y + tall * (0.5 * RiseFx.odd(i * 3) - 0.15), sin(a + 1.3) * r), 0.6, 0.06 * i])
+	return out
+
+
+## Puffs torn off a body by the wind, spread over `secs`, lower as it falls.
+static func _blown(count: int, size: float, speed: float, secs: float, tall: float) -> Array:
+	var out := []
+	for i in count:
+		var u := float(i) / count
+		var from := Vector3((RiseFx.odd(i * 3) - 0.5) * 0.7, tall * (1.5 - 1.1 * u) * (0.4 + 0.6 * RiseFx.odd(i * 5)) + 0.15, (RiseFx.odd(i * 7) - 0.5) * 0.6)
+		out.append([from, WIND * speed * (0.7 + 0.6 * RiseFx.odd(i * 11)) + Vector3(0, 0.3 * speed * RiseFx.odd(i), 0), size * (0.45 + 0.4 * RiseFx.odd(i * 13)), secs * u])
+	return out
+
+
+## Threads of wind running past where the body lay.
+static func _gusts(sc: float) -> Array:
+	var out := []
+	for i in 5:
+		var way := (WIND + Vector3(0, 0.12 * RiseFx.odd(i), 0)).normalized() * (2.4 + 1.2 * RiseFx.odd(i * 3)) * sc
+		var turn := Basis(Quaternion(Vector3.UP, way.normalized()))
+		out.append([Transform3D(turn * Basis.from_scale(Vector3(1, way.length(), 1)), Vector3(-0.8 * sc, (0.2 + 0.28 * i) * sc, (RiseFx.odd(i * 5) - 0.5) * 0.9 * sc)), 0.05 * i, 0.16])
+	return out
+
+
+## A body whose systems are failing: slices of its picture and its things jump
+## about where it falls, a new place many times a second.
 class Jitter extends Node3D:
-	var kind := "arcs"
+	const COUNT := 7
+	var paint: MomentKit.Paint
 	var sc := 1.0
 	var left := 1.0
-	var _every := 0.06
+	var _all := 1.0
 	var _next := 0.0
 	var _rng := RandomNumberGenerator.new()
-	var _parts: Array[MeshInstance3D] = []
+	var _panes: PaneFx.Panes
+	var _things: RiseFx.Pieces
 
-	static func make(root: Node3D, k: String, rec: Dictionary, s: float, glyph: String, secs: float) -> Jitter:
+	static func make(root: Node3D, p: MomentKit.Paint, s: float, secs: float) -> Jitter:
 		var j := Jitter.new()
 		j.name = "Jitter"
-		j.kind = k
+		j.paint = p
 		j.sc = s
 		j.left = secs
+		j._all = secs
 		j._rng.randomize()
 		root.add_child(j)
-		var count := 3 if k == "arcs" else 5
-		for i in count:
-			var col: Color = rec.accent if i % 2 == 0 else rec.color
-			if k == "arcs":
-				j._parts.append(VoyagerMoments._bar(j, col, 0.06 * s))
-			else:
-				j._parts.append(VoyagerMoments._spr(j, Color(col, 0.9), 0.42 * s, "frame" if i % 2 == 0 else glyph))
+		var rows := []
+		for i in COUNT:
+			rows.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO), 0.0])
+		j._panes = PaneFx.up(j, PaneFx.panel(), p.glow, rows, 60.0, {"glass": 0.4, "tiles": 6.0, "snap": 0.01})
+		j._panes.custom_aabb = AABB(Vector3(-1.5, 0, -1.5), Vector3(3, 3, 3))
+		j._things = MomentKit.props(j, p, 3)
 		return j
 
 	func _process(delta: float) -> void:
@@ -942,16 +883,14 @@ class Jitter extends Node3D:
 		_next -= delta
 		if _next > 0.0:
 			return
-		_next = _every
-		# The body sinks as it falls, so the jitter drifts down with it.
-		var top := (1.7 - 1.1 * clampf(1.0 - left / VoyagerMoments.BODY_GONE, 0.0, 1.0)) * sc
-		for p in _parts:
-			p.visible = _rng.randf() < 0.7
-			if not p.visible:
-				continue
-			if kind == "arcs":
-				var a := Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf_range(0.2, top), _rng.randf_range(-0.4, 0.4)) * Vector3(sc, 1, sc)
-				var b := a + Vector3(_rng.randf_range(-0.5, 0.5), _rng.randf_range(-0.4, 0.4), _rng.randf_range(-0.5, 0.5)) * sc
-				VoyagerMoments._aim(p, a, b)
-			else:
-				p.position = Vector3(_rng.randf_range(-0.5, 0.5) * sc, _rng.randf_range(0.2, top), _rng.randf_range(-0.5, 0.5) * sc)
+		_next = _rng.randf_range(0.04, 0.13)
+		# The body sinks as it falls, so its slices drift down with it.
+		var top := (1.75 - 1.1 * (1.0 - left / _all)) * sc
+		for i in COUNT:
+			var on := _rng.randf() < 0.6
+			var at := Vector3(_rng.randf_range(-0.35, 0.35) * sc, _rng.randf_range(0.1, top), _rng.randf_range(-0.2, 0.3) * sc)
+			var size := Vector3(_rng.randf_range(0.5, 1.15), _rng.randf_range(0.1, 0.3), 1.0) * sc if on else Vector3.ONE * 0.001
+			_panes.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, -0.3) * Basis.from_scale(size), at))
+		for i in 3:
+			MomentKit.put(_things, paint, i, Vector3(_rng.randf_range(-0.6, 0.6) * sc, _rng.randf_range(0.2, top), _rng.randf_range(-0.4, 0.4) * sc),
+				0.32 * sc if _rng.randf() < 0.7 else 0.001, Vector3(_rng.randf() * 6.0, _rng.randf() * 6.0, 0))

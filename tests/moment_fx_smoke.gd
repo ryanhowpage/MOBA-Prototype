@@ -120,7 +120,10 @@ func _run() -> void:
 	await _frames(3)
 	_check(not p.alive, "the Voyager died")
 	made = _roots(before, Game.world)
-	_check(made.size() >= 1 and _particles(made) >= 3, "dying draws a burst in the world (%d emitters)" % _particles(made))
+	var drawn := 0
+	for r in made:
+		drawn += r.find_children("*", "GeometryInstance3D", true, false).size()
+	_check(made.size() >= 1 and drawn >= 3, "dying draws a burst in the world (%d draws)" % drawn)
 	before = _made.size()
 	p.revive_now()
 	await _frames(3)
