@@ -909,6 +909,7 @@ func _show_details() -> void:
 	for it: ItemData in into:
 		var b := _button("")
 		b.icon = it.icon
+		b.theme_type_variation = DarkRelay.ICON_BUTTON
 		b.expand_icon = true
 		b.flat = true
 		b.custom_minimum_size = Vector2(36, 36)
@@ -1769,6 +1770,7 @@ func _rail_button(t: String) -> Button:
 func _glyph_btn(kind: String) -> Button:
 	var b := _button("")
 	b.icon = DarkRelay.glyph_icon(kind)
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.custom_minimum_size = Vector2(26, 26)
 	return b

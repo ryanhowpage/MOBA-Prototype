@@ -23,6 +23,10 @@ var _staff: Node3D
 var _lamp: MeshInstance3D
 var _lamp_mat: StandardMaterial3D
 var _needle: Node3D
+# Cloth and tools that hang from the sculpted body, for the animations.
+var _mantle: Node3D
+var _sextant: Node3D
+var _flag: Node3D
 
 const GRID_REST := Vector3(0, 0.2, 0)
 
@@ -80,6 +84,12 @@ func _build() -> void:
 	_lamp = part(sphere(0.09, 10), _lamp_mat, Vector3(0, 1.34, 0), Vector3.ZERO, Vector3.ONE, _staff)
 	part(torus(0.1, 0.12, 12), mat_trim, Vector3(0, 1.34, 0), Vector3(90, 0, 0), Vector3.ONE, _staff)
 	part(cyl(0.0, 0.04, 0.12, 6), mat_trim, Vector3(0, -0.7, 0), Vector3(180, 0, 0), Vector3.ONE, _staff)
+	# The chart mantle (from the shoulders down the back), the sextant on the
+	# left hip and the checkered pennant on the staff. Last, so the numbering
+	# of the nodes above stays as it was.
+	_mantle = pivot(Vector3(0, 0.7, -0.15), torso)
+	_sextant = pivot(Vector3(0.215, 0.09, 0.03), hips)
+	_flag = pivot(Vector3(-0.026, 1.1, 0.05), _staff)
 
 
 func _pose(_delta: float) -> void:

@@ -266,6 +266,18 @@ func _replays_esc() -> void:
 	var footer = menu._join_box.get_child(-1)
 	var screen := get_viewport().get_visible_rect()
 	_check(footer.get_child(0).text == "Replays" and screen.encloses(footer.get_global_rect()), "Replays is in the visible 1280x720 footer")
+	var short_h: float = menu._join_scroll.custom_minimum_size.y
+	var matches := []
+	for i in 12:
+		matches.append({"port": 7801 + i, "name": "Match %d" % i, "phase": "lobby", "map": MatchSetup.MAP_PRIME, "team_size": 5,
+			"players": 1, "max_players": 10, "protocol": DedicatedServer.PROTOCOL_VERSION})
+	menu._directory._listed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify({"matches": matches}).to_utf8_buffer())
+	await _frames(2)
+	_check(is_equal_approx(menu._join_scroll.custom_minimum_size.y, menu._join_list_height()), "a long match list grows the Online panel to its limit")
+	_check(screen.encloses(footer.get_global_rect()), "the footer stays on screen under a long match list")
+	menu._show_replays()
+	menu._show_join()
+	_check(menu._join_scroll.custom_minimum_size.y <= short_h + 1.0, "the Online panel starts small again on the next visit")
 	menu._show_replays()
 	await _frames(1)
 	_check(menu._replay_box.visible, "Replays screen is open")
