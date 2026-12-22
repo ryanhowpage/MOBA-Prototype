@@ -26,6 +26,13 @@ var _arc_mat: StandardMaterial3D
 var _dish_mat: StandardMaterial3D
 var _dish: Node3D
 var _cape: Array[Node3D] = []
+## Parts of the sculpted mesh that hang or spring, free to animate: the hood's
+## tip, the whip antenna on the left ear cup, the handset on its cord (left
+## hip) and the ring of buoy plates (right hip).
+var _hood_tip: Node3D
+var _whip: Node3D
+var _handset: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -64,6 +71,10 @@ func _build() -> void:
 		_cape.append(p)
 	_arc_mat = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.3), 3.0)
 	_arc = part(box(1.0, 0.025, 0.025), _arc_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self)
+	_hood_tip = pivot(Vector3(0.022, 0.24, -0.15), head)
+	_whip = pivot(Vector3(0.236, 0.09, 0.034), head)
+	_handset = pivot(Vector3(0.232, 0.1, 0.03), hips)
+	_tags = pivot(Vector3(-0.232, 0.1, 0.03), hips)
 
 
 func _pose(_delta: float) -> void:
@@ -145,7 +156,7 @@ func _pose(_delta: float) -> void:
 	if span > 0.01:
 		_arc.look_at_from_position(mid, b, Vector3.UP)
 		_arc.rotate_object_local(Vector3.UP, PI * 0.5)
-	_arc.scale = Vector3(span, 1.0 + absf(sin(time * 47.0)) * 1.5, 1.0)
+	_arc.scale = Vector3(maxf(span, 0.01), 1.0 + absf(sin(time * 47.0)) * 1.5, 1.0)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -186,7 +197,7 @@ func _death_extra(d: float) -> void:
 	# The arc sputters and dies, the cape goes slack and the dish droops.
 	var out := ease01(d / 0.6)
 	_arc.visible = d < 0.7 and sin(d * 90.0) > -0.3 + out
-	_arc.scale.y *= 1.0 - out
+	_arc.scale.y *= maxf(1.0 - out, 0.01)
 	for i in _cape.size():
 		_cape[i].rotation = Vector3(0.05 * (1.0 - out), 0, 0)
 	_dish.rotation.x = 0.9 * out

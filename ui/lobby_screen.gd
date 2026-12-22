@@ -82,6 +82,7 @@ var _waiting_mode: Label
 var _waiting_hint: Label
 ## The last server notice shown in the status line (kept in the lobby).
 var _notice_text := ""
+var _notice_left := 0.0
 ## The Jammer spot pick (5v5 Relay Prime), in the grid's place during the final phase.
 var _jammer := JammerPickPanel.new()
 ## Our captain has pressed Place Jammer (the spot stays changeable on the server until time runs out).
@@ -165,9 +166,7 @@ func _boot() -> void:
 	net.lobby_received.connect(func(_i: Dictionary) -> void: _refresh())
 	net.draft_received.connect(_on_draft)
 	net.welcomed.connect(func(_c: int, _t: int) -> void: _open_match())
-	net.notice_received.connect(func(text: String, _c: Color) -> void:
-		_notice_text = text
-		_status.text = text)
+	net.notice_received.connect(_on_notice)
 	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
 	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
 	if net.my_champ_id != 0 or net.watch_ready:
@@ -190,7 +189,17 @@ func _fit_window() -> void:
 		_reactor_panel.size = size
 
 
+func _on_notice(text: String, _color: Color) -> void:
+	_notice_text = text
+	_status.text = text
+	_notice_left = 3.0 if _phase() == DedicatedServer.PHASE_DRAFT else 0.0
+
+
 func _process(delta: float) -> void:
+	if _notice_left > 0.0:
+		_notice_left = maxf(0.0, _notice_left - delta)
+		if _notice_left == 0.0:
+			_update_banner()
 	if _turn_banner != null and _turn_banner.visible:
 		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
 	if _jammer_left > 0.0:
@@ -489,6 +498,7 @@ func _dropdown(width: float) -> OptionButton:
 	o.focus_mode = Control.FOCUS_NONE
 	o.clip_text = true
 	o.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	o.add_theme_constant_override("arrow_margin", DarkRelay.SP_2)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = VoyagerSelectLayout.SEAT
@@ -918,7 +928,7 @@ func _draw_jammer_lines() -> void:
 		if not shown:
 			line.text = ("Hidden in %s View" % ("Blue" if t == 1 else "Red")) if net.spectating else "Hidden until 8:30"
 		elif spot >= 0:
-			line.text = _jammer.spot_name(spot) + ("" if _jammer_placed or net.spectating else "  (not final)")
+			line.text = _jammer.spot_name(spot, t) + ("" if _jammer_placed or net.spectating else "  (not final)")
 		elif net.spectating or not _jammer_captain():
 			line.text = "Captain is choosing…"
 		else:
@@ -953,10 +963,26 @@ func _send_settings(map: String, size: int) -> void:
 	_refresh.call_deferred()
 
 
-## The leader's M key: the next map in the list, same team size.
+func _human_count() -> int:
+	var humans := 0
+	for row in net.lobby.get("seats", []):
+		for seat in row:
+			if seat.peer != 0:
+				humans += 1
+	return humans
+
+
+## Keep the team size when possible, making room for all seated players.
 func _cycle_map() -> void:
 	if _is_leader() and _phase() == DedicatedServer.PHASE_LOBBY:
-		_send_settings(MatchSetup.next_map(_lobby_map()), _lobby_size())
+		var humans := _human_count()
+		var candidate := MatchSetup.next_map(_lobby_map())
+		for i in MatchSetup.MAPS.size() - 1:
+			var needed := ceili(float(humans) / MatchSetup.teams_on(candidate))
+			if needed <= MatchSetup.max_size_on(candidate):
+				_send_settings(candidate, maxi(_lobby_size(), needed))
+				return
+			candidate = MatchSetup.next_map(candidate)
 
 
 func _draw_settings() -> void:
@@ -970,11 +996,7 @@ func _draw_settings() -> void:
 		if _map_pick.get_item_metadata(i) == map:
 			_map_pick.select(i)
 	var size := _lobby_size()
-	var humans := 0
-	for row in net.lobby.get("seats", []):
-		for seat in row:
-			if seat.peer != 0:
-				humans += 1
+	var humans := _human_count()
 	var teams: int = net.lobby.get("team_count", 2)
 	for i in _size_pick.item_count:
 		var n: int = _size_pick.get_item_metadata(i)
@@ -1147,7 +1169,7 @@ func _refresh() -> void:
 	_start_btn.disabled = watch_bots and bool(l.get("watch_bots", false))
 	_start_btn.tooltip_text = ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
 		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
-	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and l.get("referee", false)
+	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and _is_leader()
 	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	var sel: Dictionary = l.get("selection", {})
@@ -1321,15 +1343,24 @@ func _draw_bans() -> void:
 	for t in bans.size():
 		var names := PackedStringArray()
 		for b in bans[t]:
-			names.append("hidden" if b == "?" else ("—" if b == "" else _name_of(b)))
+			names.append("hidden" if b == "?" else ("—" if b == "" else _ban_text(b)))
 		var col := Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
 		col = VoyagerSelectLayout.team_color(t)
 		var now := ""
 		if t in _banning_teams(net.draft_state):
 			now = "  [color=#%s]· banning now[/color]" % VoyagerSelectLayout.GOLD.to_html(false)
 		parts.append("[b][color=#%s]%s bans[/color][/b]  %s%s" % [col.to_html(false), Game.team_name(t),
-			", ".join(names) if not names.is_empty() else "none", now])
+			"   ".join(names) if not names.is_empty() else "none", now])
 	_bans.text = "[center]%s[/center]" % "          ".join(parts)
+
+
+## A banned Voyager: a dimmed portrait, then the name.
+func _ban_text(path: String) -> String:
+	var tex := AbilityIcons.portrait(_by_path.get(path))
+	var pic := ""
+	if tex != null and tex.resource_path != "":
+		pic = "[img width=26 height=26 color=#8f8f96]%s[/img] " % tex.resource_path
+	return pic + _name_of(path)
 
 
 ## Teams whose ban we can see is under way: the tournament's banning team,
@@ -1614,6 +1645,11 @@ func _update_banner() -> void:
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:
+			if _notice_left > 0.0:
+				_status.text = _notice_text
+				if _jammer_on():
+					_jammer.set_time_left(_jammer_time())
+				return
 			var st := net.draft_state
 			var secs := ceili(_time_left)
 			if st.get("spire", false):

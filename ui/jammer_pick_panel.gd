@@ -32,7 +32,13 @@ const RULES_PATH := "res://data/jammer_rules.tres"
 const DEFAULT_SPOTS := [Vector2(-2.4, 36), Vector2(-60, 8), Vector2(-36, 2.4), Vector2(-20.3, 20.3), Vector2(-8, 60)]
 const DEFAULT_NAMES := ["South Major Camp", "Top Jungle Hollow", "West Major Camp", "Mid T1-T2", "Bottom Jungle Hollow"]
 ## One line per spot on its card, by spot name (falls back to nothing).
+const RED_NAMES := {
+	"South Major Camp": "North Major Camp", "West Major Camp": "East Major Camp",
+	"Top Jungle Hollow": "Bottom Jungle Hollow", "Bottom Jungle Hollow": "Top Jungle Hollow",
+}
 const NOTES := {
+	"North Major Camp": "Ring around your north major camp. The camp keeps spawning inside it.",
+	"East Major Camp": "Ring around your east major camp, near the river.",
 	"South Major Camp": "Ring around your south major camp. The camp keeps spawning inside it.",
 	"Top Jungle Hollow": "Open hollow beside your top lane, far from mid.",
 	"West Major Camp": "Ring around your west major camp, near the river.",
@@ -163,8 +169,13 @@ func ping(team: int, spot: int) -> void:
 	_refresh()
 
 
-func spot_name(i: int) -> String:
-	return "%d · %s" % [i + 1, spot_names[i]] if i >= 0 and i < spot_names.size() else ""
+func _spot_label(i: int, team: int) -> String:
+	var label := spot_names[i]
+	return RED_NAMES.get(label, label) if team == Game.TEAM_RED else label
+
+
+func spot_name(i: int, team := -1) -> String:
+	return "%d · %s" % [i + 1, _spot_label(i, local_team if team < 0 else team)] if i >= 0 and i < spot_names.size() else ""
 
 
 func _process(delta: float) -> void:
@@ -283,8 +294,8 @@ func _build_side() -> void:
 		text.add_theme_constant_override("separation", 2)
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(text)
-		text.add_child(DarkRelay.label(spot_names[i], 16, VoyagerSelectLayout.TEXT))
-		var note := DarkRelay.label(NOTES.get(spot_names[i], ""), 13, VoyagerSelectLayout.DIM)
+		text.add_child(DarkRelay.label(_spot_label(i, local_team), 16, VoyagerSelectLayout.TEXT))
+		var note := DarkRelay.label(NOTES.get(_spot_label(i, local_team), ""), 13, VoyagerSelectLayout.DIM)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(note)
 		_side.add_child(card)
@@ -348,7 +359,7 @@ func _build_spectator_side() -> void:
 			var badge := _num_badge(i, team_col, 24)
 			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(badge)
-			var name_label := DarkRelay.label(spot_names[i], 14, VoyagerSelectLayout.TEXT)
+			var name_label := DarkRelay.label(_spot_label(i, t), 14, VoyagerSelectLayout.TEXT)
 			name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(name_label)
