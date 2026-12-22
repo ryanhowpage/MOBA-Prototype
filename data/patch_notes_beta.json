@@ -37,6 +37,7 @@
 			"Cordon: Every ability and the passive have new icons with bolder shapes.",
 			"Corvid: New model, a crow in a flight suit, with a sealed beaked helmet, folded feather wings, and winged scout drones that fly off her when she scatters. New animations: the feather wings fan out, the scout drones move, and the forearm blades strike in turn.",
 			"Corvid: Every ability and the passive have new icons with bolder shapes.",
+			"Corvid: Flock Mark shows one drone for each mark on the target.",
 			"Coupler: New model, a walking freight engine with a scowling wheelhouse, the number 41 on its chest, drive wheels on its arms and hooked coupling claws.",
 			"Coupler: Every ability and the passive have new icons with bolder shapes.",
 			"Crucible: New model, half-melted furnace plate, a sealed helm under a silver heat hood, ladles of molten metal and a ring of broken violet glass. New animations: heavy ladle swings, and the apron, tail and tongs trail behind every step.",
@@ -60,6 +61,7 @@
 			"Gyre: Every ability has a new icon with a bolder shape.",
 			"Hawser: New model, a sealed helmet under a dock rigger's rain hat, a canvas jacket, a bundle of spliced cable, a winch marked for Berth Nine and a caged three-hook grapnel.",
 			"Hawser: Every ability and the passive have new icons with bolder shapes.",
+			"Hush: Dead Air's mark is now a crossed-out signal beside the target instead of a flat ring over its health bar.",
 			"Ion: New model, a sealed black-glass helmet deep in a wired hood, stolen headphones, a patched relay dish, and real lightning that jumps from palm to palm.",
 			"Ion: Every ability and the passive have new icons with bolder shapes.",
 			"Keel: New model with a sealed helmet under a white officer's cap, a cut coat and a jointed anchor. New animations: the anchor stays in Keel's grip through every swing, the coat trails each step, and the anchor drops to the floor when Keel dies.",
@@ -107,6 +109,7 @@
 			"Rivet: Work Hardened, Rivet Slam, Shoulder Check, Overtime and Pneumatic Driver have new icons with bolder shapes.",
 			"Roche: New model, a sealed helmet plated like a cratered moon that is breaking up at the crown, a black visor with one lit crescent, a tide gauge and power scoop that brighten with Tidal Mass, and a debris ring of real moon rock. New animations: the orbiting rubble rises and falls like a tide, and Roche crouches into Roche Limit.",
 			"Roche: Every ability and the passive have new icons with bolder shapes.",
+			"Sable: One crescent blade circles the target for each mark, clear of the health bar.",
 			"Salvor: New model, a sealed copper diver's helmet with one great round window, the tug's own winch on the back, magnet boots and a big yellow cargo hook.",
 			"Salvor: Every ability and the passive have new icons with bolder shapes.",
 			"Shear: New model, a sealed helmet under a flip-up welding mask, a split leather apron, and a broad plasma saw with glowing teeth that is easy to see in a match. New animations: a heavy saw swing, a different cutting arc for each spell, and work gear that trails behind.",
@@ -221,9 +224,12 @@
 			"Geyser: Steam Mantle's ring now disappears when the shield breaks.",
 			"Systems: Raiders now flash their blades in front of them when they strike.",
 			"Sharkbite: Jarvis now sinks as Sharkbite falls from the saddle.",
+			"Sharkbite: Bite Marks have their own look. Pink gums and shark teeth close around the target's feet, a third of the jaw for each mark.",
 			"Torque: The chest lever now returns upright when another cast interrupts Clutch.",
 			"Klaxon: The horns now return to their usual size and angle after interrupted casts.",
-			"Systems: Voyagers now keep their individual light effects during death animations."
+			"Systems: Voyagers now keep their individual light effects during death animations.",
+			"Systems: Every mark, stack and status effect now shows on the unit it is on. Signs beside the body show what hurts it on the right and what helps it on the left, clear of the health bar. Stacks show one piece each, and marks flicker just before they run out.",
+			"Systems: Voyager and item stacks that had nothing on the unit now show, such as Coil's charges, a loaded next attack, Spin-Up Barrel, Mask of Marples, Fracture Emitter and Hairtrigger Carbine."
 		]},
 		{"date":"2026-12-20","title":"The Reactor, a pre-match point page with three trees and 24 Modules; map atmosphere: dust, light shafts, ripples and ambient creatures on every map; new ability icons; new models for minions, jungle monsters, objectives and structures; painted minimap; Voyager portraits on the scoreboard; color grades and clean outlines; towers, gates and cores crumble into rubble; every Voyager recalls and dies its own way; new portraits and splash art for every Voyager; 3D Voyager select pedestal and a live 3D main menu; every Voyager moves its own way; sculpted walls, jungle blocks and brush; in-game text chat; smart pings and minimap drawing; custom in-game cursor; cast modes per ability; aim and attack-move through the minimap; minimap size, side and portraits; target Voyagers only; camera panning with the arrow keys and a middle-mouse drag; every ability's sound matches its new look; a redesigned Voyagers screen with splash art, the 3D pedestal, search, filters and a new kit page; a new Draft Tool with a pick/ban planner, tier lists and mock drafts against a Draft AI, with Bo3 and Bo5 fearless series; a League-style Practice Tool in the Practice Range; a new Relay Prime jungle with three routes per quadrant; a restyled Practice Range deck and training dummies; a redesigned Items And Builds screen; base teleport lands only on Signal Cell beacons; Relay Transit can target allied minions","notes":[
 			"Sweet Spot now boosts only basic attacks at the edge of attack range.",
