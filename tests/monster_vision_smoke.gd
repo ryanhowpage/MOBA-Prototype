@@ -23,6 +23,8 @@ func _run() -> void:
 	Game.vision = Vision.new()
 	add_child(Game.vision)
 	_beacon()
+	Game.presentation = true
+	_ward()
 	print("RESULT: %d failure(s)" % _failures)
 	get_tree().quit(int(_failures > 0))
 
@@ -121,3 +123,26 @@ func _beacon() -> void:
 	Game.clouds.pop_back()
 	Game.map_info.erase("koi")
 	koi.free()
+
+
+func _ward() -> void:
+	var ward := Ward.new()
+	ward.team = Game.TEAM_BLUE
+	ward.is_ward = true
+	ward.sight_radius = 9.0
+	ward.life = 70
+	add_child(ward)
+	ward._shape_ring()
+	var buoy := NullBuoy.new()
+	buoy.team = Game.TEAM_RED
+	buoy.sight_radius = 8.0
+	buoy.position = Vector3(2, 0, 0)
+	add_child(buoy)
+	buoy._simulate(0.016)
+	ward._process(0.016)
+	_check(not ward.reveals_fog() and not ward._ring.is_visible_in_tree(), "V32 blind ward hides sight")
+	buoy.free()
+	ward._simulate(0.4)
+	ward._process(0.016)
+	_check(ward.reveals_fog() and ward._ring.is_visible_in_tree(), "V32 recovered ward shows sight")
+	ward.free()
