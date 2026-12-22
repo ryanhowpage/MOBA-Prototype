@@ -82,12 +82,10 @@ DRAG = turn(
 
 # His riot shield, cast in hard light.
 BARRIER = (
-    plate("M36 12H92L104 24V104L92 116H36L24 104V24Z", "ACC")
-    + edge("M31 100V27L39 18H86", WHITE, 4)
-    + plate("M38 24H90V104H38Z", NAVY, 3)
-    + plate("M44 30H84V50H44Z", GLASS, 3) + paint("M56 47L66 33H73L63 47Z", WHITE)
-    + light("M46 60H82")
-    + plate("M42 70L64 82L86 70V80L64 93L42 80Z", GOLD, 3)
+    plate("M26 8H102Q112 8 112 18V92L94 120H34L16 92V18Q16 8 26 8Z", "ACC") + paint("M27 14H100Q106 14 106 20V90L91 114H37L22 90V20Q22 14 27 14Z", "#0f5d63")
+    + paint("M47 17L62 26V42L47 51L32 42V26Z M81 17L96 26V42L81 51L66 42V26Z M64 47L79 56V72L64 81L49 72V56Z M47 77L62 86V102L47 111L32 102V86Z M81 77L96 86V102L81 111L66 102V86Z", "ACC") + paint("M47 26L54 30V38L47 42L40 38V30Z M81 26L88 30V38L81 42L74 38V30Z M64 56L71 60V68L64 72L57 68V60Z M47 86L54 90V98L47 102L40 98V90Z M81 86L88 90V98L81 102L74 98V90Z", "#ffffff")
+    + paint("M30 54L39 59V69L30 74L21 69V59Z M98 54L107 59V69L98 74L89 69V59Z", "ACC")
+    + edge("M27 80V22Q27 19 31 19H52", "#ffffff", 5)
 )
 
 # One armored boot, planted.
@@ -200,13 +198,10 @@ LIGHTSTEP = (
 
 # The lighthouse gun, wide open.
 LASER = turn(
-    paint("M50 50H118L136 64L118 78H50Z", INK) + flare("M50 54H116L130 64L116 74H50Z", "ACC")
-    + flare("M50 60H116V68H50Z")
-    + plate("M4 78H18L12 100H-2Z", NAVY)
-    + plate("M-10 48H14V80H-10Z", IVORY) + edge("M-4 54H10", WHITE, 4)
-    + "".join(plate(f"M{x} 42H{x + 11}V86H{x}Z", GOLD) for x in (12, 23, 34))
-    + plate("M44 32H56V96H44Z", GOLD) + edge("M48 38V90", "#ffe9a8", 3)
-    + edge("M66 38L78 28M66 90L78 100M86 42L96 34M86 86L96 94", "ACC", 6), -42, -1, 1, 0.92)
+    paint("M58 44H112V84H58Z", INK) + paint("M58 48H112V80H58Z", "ACC") + paint("M58 57H112V71H58Z", "#ffffff")
+    + plate("M112 24L118 46L138 38L128 60L148 66L128 74L136 96L117 84L108 104L103 82L88 64L102 47Z", "ACC") + plate("M113 46L118 57L130 64L118 71L112 84L107 71L98 64L107 57Z", "#ffffff", 3)
+    + plate("M-12 44H50V84H-12Z", IVORY) + paint("M-8 48H46V56H-8Z", "#ffffff") + plate("M2 84H18L12 108H-4Z", NAVY)
+    + "".join(plate(f"M{x} 38H{x + 9}V90H{x}Z", GOLD, 3) for x in (12, 27)) + plate("M44 32H60V96H44Z", NAVY), -38, 0, 0, 0.8)
 
 # --- Lodestar
 
@@ -488,7 +483,7 @@ V3 = {
 FIT = {
     "cordon_e": (4, 0, 1), "albedo_passive": (-2, 0, 0.99), "albedo_w": (3, 0, 1), "albedo_e": (3, 0, 0.94),
     "albedo_r": (1, 3, 0.96), "photon_passive": (2, 0, 1), "photon_w": (4, 0, 1), "photon_e": (1, 0, 0.97),
-    "photon_r": (5, 0, 1), "lodestar_passive": (0, 2, 1), "meridian_q": (0, 2, 1), "meridian_e": (0, 0, 0.89),
+    "lodestar_passive": (0, 2, 1), "meridian_q": (0, 2, 1), "meridian_e": (0, 0, 0.89),
     "meridian_r": (0, 3, 0.94), "cadence_passive": (0, 2, 1), "cadence_w": (1, 0, 0.96), "vela_passive": (3, 0, 0.97),
     "vela_q": (3, -4, 1), "vela_w": (1, 1, 0.94), "vela_e": (1, 0, 0.94), "vela_r": (0, 4, 1),
     "coupler_q": (2, -2, 0.96), "hawser_passive": (2, 0, 0.98), "hawser_w": (0, 2, 1), "hawser_e": (1, 0, 0.88),
