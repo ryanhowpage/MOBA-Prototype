@@ -95,7 +95,7 @@
 			"Systems: Bots no longer give up on a contested Salvage pit just as their last teammate arrives.",
 			"Systems: Bots can now answer a tower defense call right after calling off a push.",
 			"Systems: Jungle bots now check back on camps they found empty after an enemy cleared them out of sight.",
-			"Systems: Voyager footsteps, and the gear that rattles as they walk, are now about half as loud.",
+			"Systems: Voyagers no longer make walking sounds. Footsteps and the gear that rattled with each step are gone.",
 			"Systems: In fullscreen matches, the mouse no longer slips onto a second monitor when you pan the camera at the screen edge. Alt+Tab still frees it.",
 			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked.",
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
