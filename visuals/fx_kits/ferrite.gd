@@ -50,12 +50,12 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 ## Polarity Shield: a coat of iron quills all round him, held by the magnet
-## for as long as the shield is up.
+## for as long as he slows whoever hits him, even once the shield is spent.
 func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if rec.ground != "polarity":
 		return
 	var sc := AbilityFx._scale(u)
-	var coat := OrbitFx.wear(u, "PolarityShield", maxf(float(ev.get("dur", 3.0)), 0.3), true)
+	var coat := OrbitFx.wear(u, "PolarityShield", maxf(float(ev.get("dur", 3.0)), 0.3))
 	coat.on_break = func(at: Node3D) -> void:
 		TossFx.fling(at, OrbitFx.spike(), IRON, GOLD, 18, Vector3(0, 0.9 * sc, 0), {"out": 3.2, "up": 2.6, "ring": 0.7 * sc, "size": 0.4 * sc, "life": 0.6, "heat": 0.6, "metal": 0.5})
 	var look := {"spin": 0.7, "enter": 0.22, "from_r": 2.6, "from_y": -0.3, "bob": 0.04, "glow": 0.8, "trim": 0.62, "metal": 0.5, "rough": 0.35, "near": 0.6}

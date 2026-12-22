@@ -157,7 +157,9 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 ## Field Line's lasting line: loops of field stand along it like the arches over
 ## a sunspot, hopping from side to side, with iron filings bristling at their
 ## feet for as long as it slows.
-func trail(zone, root: Node3D, _rec: Dictionary) -> bool:
+func dress(zone, root: Node3D, rec: Dictionary) -> bool:
+	if rec.ground != "field_line":
+		return false
 	var far: float = zone.a.distance_to(zone.b)
 	var w: float = zone.width
 	var arches := []
