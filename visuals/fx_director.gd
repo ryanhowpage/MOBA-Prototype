@@ -90,6 +90,9 @@ static func dress_unit(u, is_online := false) -> void:
 		u.add_child(RecallFx.for_champion(u, is_online))
 		# Level up, ranks, death, respawn, purchases (visuals/moment_fx.gd).
 		u.add_child(MomentFx.for_champion(u))
+		var jumps := JumpTrail.new()
+		jumps.name = "JumpTrail"
+		u.add_child(jumps)
 	if u.is_champion and ChargeFx.wanted(u):
 		u.add_child(ChargeFx.for_champion(u))
 	if u.is_champion and u.get("data") != null and u.data.passive != null and u.data.passive.trigger == "always":
@@ -866,10 +869,6 @@ static func _play_calldown(ev: Dictionary) -> void:
 			if is_instance_valid(Game.player) and Game.flat_dist(Game.player.global_position, pos) <= preload("res://data/team_rules.tres").impact_shake_range:
 				EpochFx.shake(0.08, 0.15)
 		"calldown_pod_end":
-			if is_instance_valid(ev.get("unit")):
-				CalldownFx.pod_open(ev.unit)
-			var root := AbilityFx.spawn_root(pos, 0.4)
-			if root != null:
-				AbilityFx.collapse_ring(root, Vector3.ZERO, Color.CYAN, radius)
+			CalldownFx.pod_break(pos)
 		"calldown_walker_drop":
 			CalldownFx.walker_drop(pos, duration, Game.team_color(ev.team))

@@ -233,6 +233,29 @@ class AllFog:
 		return false
 
 
+## Every place is seen, but no unit on it: a stealthed enemy.
+class AllStealth extends AllFog:
+	func point_seen(_team: int, _at: Vector2) -> bool:
+		return true
+
+
+## Only the ground on one side of x = 2.5 is seen, and no unit.
+class HalfFog extends AllFog:
+	var side := 1.0
+
+	func _init(s: float) -> void:
+		side = s
+
+	func point_seen(_team: int, at: Vector2) -> bool:
+		return (at.x - 2.5) * side > 0.0
+
+
+## Stands in for a Voyager that Jump Drive just moved.
+class FakeJumper extends FakeShot:
+	var radius := 0.6
+	var stealthed := false
+
+
 ## Counts the passives it is asked to draw on a target, for _test_kit_safety.
 class CountingKit extends FxKit:
 	var drawn := 0
@@ -441,6 +464,54 @@ func _test_kit_safety() -> void:
 	far[0] = 7.0
 	winch._process(0.01)
 	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
+	# Jump Drive draws each of its two ends only on ground the viewer sees.
+	for way in [["everything in fog", AllFog.new(), 0], ["the landing in sight", HalfFog.new(1.0), 1], ["the start in sight", HalfFog.new(-1.0), 1]]:
+		for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			Game.vision = way[1]
+			var jumper := FakeJumper.new()
+			jumper.team = team
+			here.add_child(jumper)
+			var trail := JumpTrail.new()
+			trail.name = "JumpTrail"
+			jumper.add_child(trail)
+			trail._process(0.01)
+			jumper.position.x = 5.0
+			var was := here.get_child_count()
+			var at := Node3D.new()
+			FxKit.of("spell:jump_drive").acted({"x": 5.0, "z": 0.0}, jumper, at, FxCatalog.recipe("spell:jump_drive"))
+			at.free()
+			var ends := here.get_child_count() - was
+			var due: int = 2 if team == Game.TEAM_BLUE else way[2]
+			_check(ends == due, "Jump Drive with %s draws %d of its ends to %s" % [way[0], due, "its own team" if team == Game.TEAM_BLUE else "an enemy"])
+	Game.vision = AllStealth.new()
+	var sneak := FakeJumper.new()
+	sneak.team = Game.TEAM_RED
+	sneak.stealthed = true
+	here.add_child(sneak)
+	var given := here.get_child_count()
+	for id in ["jump_drive", "sprint_jets", "relay_transit"]:
+		var at := Node3D.new()
+		here.add_child(at)
+		given += 1
+		FxKit.of("spell:" + id).acted({"x": 5.0, "z": 0.0}, sneak, at, FxCatalog.recipe("spell:" + id))
+		_check(not at.visible and here.get_child_count() == given, "%s from a stealthed enemy draws nothing" % id)
+	var traveler := FakeJumper.new()
+	here.add_child(traveler)
+	var gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
+	gate._process(0.2)
+	var stood := _stands(gate)
+	traveler.team = Game.TEAM_RED
+	gate.with_champ = true
+	gate._process(0.01)
+	_check(not gate.visible, "a gate hides while its Voyager is out of sight")
+	var far_gate := TransitGate.raise(here, traveler, 4.0, Color.PURPLE, Color.CYAN)
+	traveler.free()
+	far_gate._process(0.1)
+	far_gate._process(1.0)
+	_check(not far_gate.is_queued_for_deletion() and far_gate._over < 0.0, "the far gate stands for the channel's time when its Voyager isn't known here")
+	gate._process(0.2)
+	gate._process(0.5)
+	_check(stood and gate.is_queued_for_deletion(), "a transit gate stands up, and goes when its Voyager does")
 	dying.alive = true
 	dying.shield = 50.0
 	var shell := OrbitFx.wear(dying, "Shell", 3.0, true)
