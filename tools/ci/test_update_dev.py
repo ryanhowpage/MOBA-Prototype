@@ -21,7 +21,10 @@ a = " ".join(sys.argv[1:])
 wf = next((w for w in ("%s", "%s") if w in a), None)
 out = "0"
 if "/dispatches" in a:
-    s["starts"].append([wf, s["head"]])
+    if len(s["starts"]) == s["move_before"]:
+        s["head"] = "b" * 40
+    ref = a.split("inputs[ref]=")[1].split()[0] if "inputs[ref]=" in a else s["head"]
+    s["starts"].append([wf, ref])
     s["runs"].append([wf, s["head"], 2])
     if len(s["starts"]) == s["move_after"]:
         s["head"] = "b" * 40
@@ -51,7 +54,7 @@ class UpdateDevTests(unittest.TestCase):
     def run_script(self, force=False, **state):
         a = "a" * 40
         s = {"head": a, "last": {SERVER: "0" * 40, LAUNCHER: "0" * 40}, "busy": {}, "runs": [], "starts": [],
-             "move_after": 0, "broken": []} | state
+             "move_after": 0, "move_before": -1, "broken": []} | state
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
             (d / "gh").write_text(FAKE_GH)
@@ -73,8 +76,9 @@ class UpdateDevTests(unittest.TestCase):
         self.assertEqual(len(self.run_script(last=done, force=True)[1]["starts"]), 2)
 
     def test_merge_during_an_update_goes_out_on_both(self):
-        for after in (1, 2):
-            r, s = self.run_script(move_after=after)
+        # Right before or right after each start.
+        for move in ({"move_before": 0}, {"move_after": 1}, {"move_before": 1}, {"move_after": 2}):
+            r, s = self.run_script(**move)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual({w: sha for w, sha in s["starts"]}, {SERVER: "b" * 40, LAUNCHER: "b" * 40})
 

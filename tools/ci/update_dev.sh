@@ -80,7 +80,10 @@ build() {
   while true; do
     run=$(api "repos/$repo/actions/runs/$id" --jq '[.status, .conclusion // "none", .head_sha] | join(" ")') || return 1
     case $run in
-      "completed success "*) built_sha=${run##* }; return 0 ;;
+      "completed success "*)
+        # The launcher builds DEV's tip; the server builds the commit it was given.
+        if [ "$wf" = deploy-beta-server.yml ]; then built_sha=$head; else built_sha=${run##* }; fi
+        return 0 ;;
       "completed "*) echo "::warning::$wf run $id ended with: $run"; return 1 ;;
     esac
     sleep "$poll"
