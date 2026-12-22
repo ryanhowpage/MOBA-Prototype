@@ -61,7 +61,8 @@
 			"Systems: Clearing bots repeatedly in the Practice Range no longer risks freezing the game on a takedown.",
 			"Systems: You can drag items to reorder a saved build again.",
 			"Systems: Upgrade prices in the build editor now account for parts you already added.",
-			"Systems: At 200% UI scale, objective timers and buttons stay clear of the scores and clock, and Voyager hover cards fit on screen."
+			"Systems: At 200% UI scale, objective timers and buttons stay clear of the scores and clock, and Voyager hover cards fit on screen.",
+			"Systems: At larger UI scales, the open Controls box stays readable and announcements leave room for the recall bar and objective progress."
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage. New animations: the scrap disk and chains swing with every step, overhead blows land with full weight, and the scrap tumbles apart on death.",
