@@ -66,7 +66,11 @@ func run() error {
 	server := http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: e.handler(host)}
 	go server.Serve(listener)
 	defer server.Close()
-	e.hotkey = watchHotkey(func() { e.hide() })
+	e.hotkey = watchHotkey(func() {
+		if err := e.hide(); err != nil {
+			message("The screen is NOT hidden: "+err.Error(), windows.MB_ICONERROR|windows.MB_SYSTEMMODAL)
+		}
+	})
 	go e.run()
 	go e.runCards(cardsURL)
 

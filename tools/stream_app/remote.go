@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -42,10 +44,12 @@ func readRemote(file string) remote {
 // any password that is already there. It always asks for a password.
 func enableRemote(file string) error {
 	o := obj{}
-	if raw, err := os.ReadFile(file); err == nil {
-		if json.Unmarshal(raw, &o) != nil || o == nil {
-			o = obj{}
-		}
+	raw, err := os.ReadFile(file)
+	if err == nil {
+		err = json.Unmarshal(raw, &o)
+	}
+	if (err != nil && !errors.Is(err, fs.ErrNotExist)) || o == nil {
+		return errors.New("OBS's remote control settings can't be read. In OBS, open Tools, WebSocket Server Settings, and turn the server on there")
 	}
 	o["server_enabled"] = true
 	o["auth_required"] = true
@@ -60,12 +64,15 @@ func enableRemote(file string) error {
 		}
 		o["server_password"] = base64.RawURLEncoding.EncodeToString(b)
 	}
-	raw, err := json.MarshalIndent(o, "", "    ")
+	raw, err = json.MarshalIndent(o, "", "    ")
 	if err != nil {
 		return err
 	}
 	if err = os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(file, raw, 0o600)
+	if err = os.WriteFile(file+".new", raw, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(file+".new", file)
 }

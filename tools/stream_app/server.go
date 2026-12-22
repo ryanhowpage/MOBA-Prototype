@@ -224,6 +224,9 @@ func (e *engine) handler(host string) http.Handler {
 			return
 		}
 		rw.Header().Set("Cache-Control", "no-store")
+		// A page that could frame this one could trick clicks into it.
+		rw.Header().Set("X-Frame-Options", "DENY")
+		rw.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 		rw.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		mux.ServeHTTP(rw, r)
 	})

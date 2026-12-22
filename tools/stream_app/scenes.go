@@ -96,43 +96,46 @@ var kind = kinds{
 var errLive = errors.New("OBS is live or recording with another scene collection. Stop that first, then press Connect.")
 
 // openCollection switches OBS to this app's scene collection, making it the
-// first time. It says so instead of switching while OBS is live or recording.
-func openCollection(c *obsClient) error {
+// first time (made is true then). It says so instead of switching while OBS
+// is live or recording.
+func openCollection(c *obsClient) (made bool, err error) {
 	list, err := c.call("GetSceneCollectionList", nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if str(list, "currentSceneCollectionName") == collection {
-		return nil
+		return false, nil
 	}
 	for _, r := range []string{"GetStreamStatus", "GetRecordStatus"} {
 		if s, err := c.call(r, nil); err == nil && yes(s, "outputActive") {
-			return errLive
+			return false, errLive
 		}
 	}
 	request := "CreateSceneCollection"
+	made = true
 	if slices.Contains(names(list, "sceneCollections", ""), collection) {
-		request = "SetCurrentSceneCollection"
+		request, made = "SetCurrentSceneCollection", false
 	}
 	if _, err = c.call(request, obj{"sceneCollectionName": collection}); err != nil {
-		return err
+		return false, err
 	}
 	for range 40 {
 		list, err = c.call("GetSceneCollectionList", nil)
 		if err != nil {
-			return err
+			return made, err
 		}
 		if str(list, "currentSceneCollectionName") == collection {
-			return nil
+			return made, nil
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	return errors.New("OBS did not switch to the Relay scenes")
+	return made, errors.New("OBS did not switch to the Relay scenes")
 }
 
 // buildScenes makes whatever is missing. With reset it also puts every
-// source back in its place and order.
-func buildScenes(c *obsClient, set settings, base string, reset bool) error {
+// source back in its place and order. fresh says the collection was made just
+// now: only then does it pick the scene on show and clear OBS's empty one away.
+func buildScenes(c *obsClient, set settings, base string, reset, fresh bool) error {
 	got, err := c.call("GetInputKindList", obj{"unversioned": false})
 	if err != nil {
 		return err
@@ -153,7 +156,6 @@ func buildScenes(c *obsClient, set settings, base string, reset bool) error {
 		return err
 	}
 	scenes := names(list, "scenes", "sceneName")
-	fresh := !slices.Contains(scenes, sceneOrder[0])
 	list, err = c.call("GetInputList", nil)
 	if err != nil {
 		return err
@@ -230,6 +232,9 @@ func buildScenes(c *obsClient, set settings, base string, reset bool) error {
 		}
 		// OBS starts a new collection with one empty scene.
 		for _, s := range scenes {
+			if slices.Contains(sceneOrder, s) {
+				continue
+			}
 			c.call("RemoveScene", obj{"sceneName": s})
 		}
 	}
@@ -309,6 +314,10 @@ func applySources(c *obsClient, set settings, base string) error {
 			switch p.source {
 			case srcCamera:
 				show = set.Camera != "" && set.CameraOn
+			case srcClaude, srcDemo, srcGame:
+				show = set.windowFor(p.source) != ""
+			case srcGameSound:
+				show = set.Game != ""
 			case srcChat, srcAlerts:
 				show = set.widgetURL(p.source) != ""
 			default:

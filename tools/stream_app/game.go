@@ -76,8 +76,10 @@ type news struct {
 func (t *tracker) feed(p packet, now time.Time) news {
 	var n news
 	real := p.real() && p.Match != nil && !p.Match.Spectating
-	if real && (!t.inMatch || (t.last.Match != nil && p.Match.Time < t.last.Match.Time-5)) {
-		n.entered = !t.inMatch
+	// The same match can come back after a silence, with its clock further on.
+	same := p.Match != nil && t.last.Match != nil && t.last.Match.Map == p.Match.Map && p.Match.Time >= t.last.Match.Time-5
+	n.entered = real && !t.inMatch
+	if real && !same {
 		t.counted, t.streak = false, 0
 		t.kills = 0
 		if p.Match.Me != nil {
@@ -122,6 +124,15 @@ func (t *tracker) play(now time.Time) string {
 		label = fmt.Sprintf("%d Kills", n)
 	}
 	return t.last.Match.Me.Voyager + " " + label
+}
+
+// lost ends a match whose game went silent: closed or crashed.
+func (t *tracker) lost(now time.Time) news {
+	if !t.inMatch || t.open(now) {
+		return news{}
+	}
+	t.inMatch, t.streak = false, 0
+	return news{left: true}
 }
 
 func (t *tracker) open(now time.Time) bool { return !t.at.IsZero() && now.Sub(t.at) < feedStale }

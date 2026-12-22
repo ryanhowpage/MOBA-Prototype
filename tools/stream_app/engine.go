@@ -37,6 +37,11 @@ type engine struct {
 	set  settings
 	// work keeps scene building, window changes and switches one at a time.
 	work sync.Mutex
+	// applied is what the sources in OBS were last set to. Guarded by work.
+	applied *settings
+	// switching keeps scene switches one at a time, so an automatic one can
+	// never land on top of Hide Screen.
+	switching sync.Mutex
 
 	obs      *obsClient
 	obsState string
@@ -61,6 +66,7 @@ type engine struct {
 	leftMatch            time.Time
 	cardsNote            string
 	cardsLive            bool
+	bufferMine           bool // this app started OBS's replay buffer, so it may stop it
 	hotkey               bool
 }
 
@@ -83,23 +89,35 @@ func (e *engine) change(f func(*settings) error) error {
 		e.mu.Unlock()
 		return err
 	}
-	old := e.set
-	e.set = next
-	err := saveSettings(e.file, next)
-	c, ready := e.obs, e.obsState == obsReady
-	e.mu.Unlock()
-	if err != nil {
+	if err := saveSettings(e.file, next); err != nil {
+		e.mu.Unlock()
 		return err
 	}
-	sources := func(s settings) [8]string {
-		return [8]string{s.Claude, s.Demo, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn)}
+	e.set = next
+	e.mu.Unlock()
+	return e.apply()
+}
+
+// apply brings OBS in line with the settings as they are now, if they changed
+// since the last time that worked.
+func (e *engine) apply() error {
+	e.work.Lock()
+	defer e.work.Unlock()
+	e.mu.Lock()
+	set, c, ready := e.set, e.obs, e.obsState == obsReady
+	e.mu.Unlock()
+	if !ready || (e.applied != nil && sources(*e.applied) == sources(set)) {
+		return nil
 	}
-	if ready && sources(old) != sources(next) {
-		e.work.Lock()
-		defer e.work.Unlock()
-		return applySources(c, next, e.base)
+	if err := applySources(c, set, e.base); err != nil {
+		return err
 	}
+	e.applied = &set
 	return nil
+}
+
+func sources(s settings) [8]string {
+	return [8]string{s.Claude, s.Demo, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn)}
 }
 
 // run keeps the app connected to OBS and its picture of OBS up to date.
@@ -130,8 +148,11 @@ func (e *engine) run() {
 		}
 		e.mu.Lock()
 		e.obs, e.obsState, e.obsNote = nil, obsClosed, ""
-		e.live, e.recording, e.buffer, e.scene = false, false, false, ""
+		e.live, e.recording, e.buffer, e.bufferMine, e.scene = false, false, false, false, ""
 		e.mu.Unlock()
+		e.work.Lock()
+		e.applied = nil
+		e.work.Unlock()
 	}
 }
 
@@ -197,16 +218,25 @@ func (e *engine) note(s string) {
 
 // setUp opens the Relay scenes and makes what is missing.
 func (e *engine) setUp(c *obsClient, reset bool) error {
+	if err := e.build(c, reset); err != nil {
+		return err
+	}
+	return e.apply() // what changed while the scenes were being built
+}
+
+func (e *engine) build(c *obsClient, reset bool) error {
 	e.work.Lock()
 	defer e.work.Unlock()
-	if err := openCollection(c); err != nil {
+	made, err := openCollection(c)
+	if err != nil {
 		return err
 	}
 	set := e.settings()
 	first := set.Layout == 0
-	if err := buildScenes(c, set, e.base, reset || set.Layout != layoutVersion); err != nil {
+	if err = buildScenes(c, set, e.base, reset || set.Layout != layoutVersion, made); err != nil {
 		return err
 	}
+	e.applied = &set
 	special, err := c.call("GetSpecialInputs", nil)
 	if err != nil {
 		return err
@@ -277,8 +307,13 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	e.mu.Lock()
 	e.micOn, e.gameOn, e.pcOn = micOn, gameOn, pcOn
 	e.mu.Unlock()
+	e.checkGame()
 	e.keepBuffer(c)
 	if slow {
+		// Whatever OBS refused before gets another try.
+		if err = e.apply(); err != nil {
+			e.note(err.Error())
+		}
 		return e.findWindows(c)
 	}
 	return nil
@@ -344,6 +379,35 @@ func (e *engine) client() (*obsClient, error) {
 }
 
 func (e *engine) show(scene string) error {
+	e.switching.Lock()
+	defer e.switching.Unlock()
+	return e.showNow(scene)
+}
+
+// showInstead switches only if viewers still see the scene in from, so the
+// app never undoes a switch Ryan made in the meantime.
+func (e *engine) showInstead(from, scene string) error {
+	e.switching.Lock()
+	defer e.switching.Unlock()
+	now, err := e.onAir()
+	if err != nil || now != from {
+		return err
+	}
+	return e.showNow(scene)
+}
+
+// onAir asks OBS which scene viewers see. Hold switching.
+func (e *engine) onAir() (string, error) {
+	c, err := e.client()
+	if err != nil {
+		return "", err
+	}
+	got, err := c.call("GetCurrentProgramScene", nil)
+	return str(got, "currentProgramSceneName"), err
+}
+
+// showNow does the switch. Hold switching.
+func (e *engine) showNow(scene string) error {
 	if !slices.Contains(sceneOrder, scene) {
 		return errors.New("No such scene")
 	}
@@ -362,16 +426,22 @@ func (e *engine) show(scene string) error {
 
 // hide covers the stream at once; a second press goes back.
 func (e *engine) hide() error {
-	e.mu.Lock()
-	scene, back := e.scene, e.beforeHidden
-	e.mu.Unlock()
+	e.switching.Lock()
+	defer e.switching.Unlock()
+	scene, err := e.onAir()
+	if err != nil {
+		return err
+	}
 	if scene == sceneHidden {
-		if back == "" {
+		e.mu.Lock()
+		back := e.beforeHidden
+		e.mu.Unlock()
+		if !slices.Contains(sceneOrder, back) {
 			back = sceneBreak
 		}
-		return e.show(back)
+		return e.showNow(back)
 	}
-	if err := e.show(sceneHidden); err != nil {
+	if err = e.showNow(sceneHidden); err != nil {
 		return err
 	}
 	e.mu.Lock()
@@ -401,6 +471,14 @@ func (e *engine) toggleLive() error {
 	s, _ := service["streamServiceSettings"].(map[string]any)
 	if str(s, "key") == "" && str(service, "streamServiceType") == "rtmp_common" {
 		return errors.New("Connect your Twitch account in OBS first: Settings, then Stream")
+	}
+	// The app's own picture of OBS can be a second old: ask again.
+	list, err := c.call("GetSceneCollectionList", nil)
+	if err != nil {
+		return err
+	}
+	if str(list, "currentSceneCollectionName") != collection {
+		return errors.New("OBS is showing other scenes. Press Set Up Scenes first")
 	}
 	_, err = c.call("StartStream", nil)
 	return err
@@ -459,7 +537,7 @@ func (e *engine) toggleSound(which string) error {
 func (e *engine) keepBuffer(c *obsClient) {
 	e.mu.Lock()
 	want := e.set.AutoClips && (e.game.inMatch || time.Since(e.leftMatch) < 20*time.Second)
-	enabled, noted := e.set.AutoClips, e.clipsNote
+	enabled, noted, mine := e.set.AutoClips, e.clipsNote, e.bufferMine
 	e.mu.Unlock()
 	status, err := c.call("GetReplayBufferStatus", nil)
 	note := ""
@@ -473,19 +551,20 @@ func (e *engine) keepBuffer(c *obsClient) {
 		note = "Close OBS and start it again once to turn clips on"
 	}
 	active := err == nil && yes(status, "outputActive")
-	if err == nil && want != active {
+	// Only ever stop a replay buffer this app started.
+	if err == nil && want != active && (want || mine) {
 		request := "StopReplayBuffer"
 		if want {
 			request = "StartReplayBuffer"
 		}
 		if _, err = c.call(request, nil); err == nil {
-			active = want
+			active, mine = want, want
 		} else if want {
 			note = "OBS could not start its replay buffer. Check the recording settings in OBS"
 		}
 	}
 	e.mu.Lock()
-	e.buffer, e.clipsNote = active, note
+	e.buffer, e.bufferMine, e.clipsNote = active, mine && active, note
 	e.mu.Unlock()
 }
 
@@ -574,30 +653,40 @@ func (e *engine) onPacket(p packet) {
 	if len(p.Tips) > 0 {
 		e.tips = p.Tips
 	}
-	if n.left {
-		e.leftMatch = now
-	}
-	follow, scene, back := e.set.FollowMatch && e.obsState == obsReady, e.scene, e.beforeMatch
-	clips := e.set.AutoClips
 	play := e.game.play(now)
-	target := ""
-	if follow && n.entered && (scene == sceneBoth || scene == sceneDemo) {
-		e.beforeMatch, target = scene, sceneGame
-	} else if n.left {
-		if follow && scene == sceneGame && back != "" {
-			target = back
-		}
-		e.beforeMatch = ""
-	}
-	e.mu.Unlock()
-	if target != "" {
-		go e.show(target)
-	}
 	if n.clip != "" {
 		play = n.clip
 	}
+	clips := e.set.AutoClips
+	e.follow(n, now)
+	e.mu.Unlock()
 	if clips && play != "" {
 		go e.saveClip(play)
+	}
+}
+
+// checkGame notices a game that closed in the middle of a match.
+func (e *engine) checkGame() {
+	now := time.Now()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.follow(e.game.lost(now), now)
+}
+
+// follow switches scenes with the match. Hold mu.
+func (e *engine) follow(n news, now time.Time) {
+	if n.left {
+		e.leftMatch = now
+	}
+	on, scene := e.set.FollowMatch && e.obsState == obsReady, e.scene
+	if n.entered && on && (scene == sceneBoth || scene == sceneDemo) {
+		e.beforeMatch = scene
+		go e.showInstead(scene, sceneGame)
+	} else if n.left {
+		if on && e.beforeMatch != "" {
+			go e.showInstead(sceneGame, e.beforeMatch)
+		}
+		e.beforeMatch = ""
 	}
 }
 

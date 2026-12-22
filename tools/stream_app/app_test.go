@@ -69,6 +69,13 @@ func TestMatchFollowing(t *testing.T) {
 	}
 	step(inMatch(t, "0", ""))
 	step(inMatch(t, "0", `,"over":true,"won":false`))
+	if n := g.lost(at.Add(time.Second)); n.left {
+		t.Fatal("a second of silence is not a closed game")
+	}
+	if n := g.lost(at.Add(2 * feedStale)); !n.left {
+		t.Fatal("a closed game ends the match")
+	}
+	step(inMatch(t, "0", `,"over":true,"won":false`))
 	if g.wins != 1 || g.losses != 1 {
 		t.Fatalf("record %d-%d", g.wins, g.losses)
 	}
@@ -113,6 +120,13 @@ func TestRemoteKeepsWhatIsThere(t *testing.T) {
 	r := readRemote(file)
 	if !r.enabled || r.port != 4455 || len(r.password) < 20 {
 		t.Fatalf("fresh: enabled %v, port %d, password length %d", r.enabled, r.port, len(r.password))
+	}
+	os.WriteFile(file, []byte(`{broken`), 0o600)
+	if err := enableRemote(file); err == nil {
+		t.Fatal("a file it can't read must be left alone")
+	}
+	if raw, _ := os.ReadFile(file); string(raw) != "{broken" {
+		t.Fatalf("changed to %s", raw)
 	}
 	os.WriteFile(file, []byte(`{"server_enabled":false,"server_port":5000,"server_password":"mine","alerts_enabled":true}`), 0o600)
 	enableRemote(file)
@@ -175,6 +189,9 @@ func TestServer(t *testing.T) {
 	js := ask("GET", "/settings.js", "", host, "").Body.String()
 	if strings.Contains(js, "<b>") || strings.Contains(js, "token=abc") || !strings.HasPrefix(js, "window.RELAY_SETTINGS = {") {
 		t.Fatal(js)
+	}
+	if ask("GET", "/", "", host, "").Header().Get("X-Frame-Options") != "DENY" {
+		t.Fatal("the app must not be framed")
 	}
 	e.onPacket(inMatch(t, "2", ""))
 	if js = ask("GET", "/settings.js", "", host, "").Body.String(); !strings.Contains(js, `"voyager":"Keel"`) || !strings.Contains(js, "Relay Prime, 5v5") {

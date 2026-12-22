@@ -62,6 +62,12 @@ app.listen(0, "127.0.0.1", async () => {
   await wait(150);
   assert.deepEqual(orders.pop(), { action: "start_obs", value: "" });
 
+  state = { ...ready, obs: "other" };
+  await wait(1300);
+  orders.length = 0;
+  fire("keyDown", "live"); await wait(200); fire("keyUp", "live"); await wait(900);
+  assert.equal(orders.length, 0, "the hold also counts while OBS is not ready");
+
   state = ready;
   await wait(1300);
   has("match", "4/1/7"); has("step", "1 of 2"); has("mic", "Mic On"); has("live", "Go Live");

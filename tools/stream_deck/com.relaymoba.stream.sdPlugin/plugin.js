@@ -133,7 +133,7 @@ function onEvent(m) {
     case "keyDown":
       // Going live and ending the stream take a one second hold, so a stray
       // press can't do either. A multi action has no hold.
-      if (key && id === "live" && state && state.obs === "ready" && !(m.payload && m.payload.isInMultiAction)) {
+      if (key && id === "live" && state && state.obs !== "closed" && !(m.payload && m.payload.isInMultiAction)) {
         key.holding = true;
         key.timer = setTimeout(() => { key.holding = false; run(m.context, id); }, HOLD_MS);
         draw(m.context);

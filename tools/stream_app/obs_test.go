@@ -108,6 +108,41 @@ func TestRealOBS(t *testing.T) {
 		os.WriteFile(filepath.Join(pictures, "obs-"+pages[s]+".jpg"), raw, 0o644)
 	}
 	must("back to dev", e.show(sceneBoth))
+	// Review of PR 1171: the window goes when it is cleared, a hidden screen
+	// stays hidden whatever the match does, and a missing scene comes back
+	// without touching the others.
+	enabled := func(scene, source string) bool {
+		id, err := c.call("GetSceneItemId", obj{"sceneName": scene, "sourceName": source})
+		must("item", err)
+		got, err := c.call("GetSceneItemEnabled", obj{"sceneName": scene, "sceneItemId": id["sceneItemId"]})
+		must("enabled", err)
+		return yes(got, "sceneItemEnabled")
+	}
+	if !enabled(sceneBoth, srcDemo) {
+		t.Fatal("a picked window must show")
+	}
+	must("clear demo", e.change(func(s *settings) error { s.Demo = ""; return nil }))
+	if enabled(sceneBoth, srcDemo) || !enabled(sceneBoth, srcClaude) {
+		t.Fatal("a cleared window must go, the others stay")
+	}
+	must("demo again", e.change(func(s *settings) error { s.Demo = demo; return nil }))
+	must("hide", e.hide())
+	must("late switch", e.showInstead(sceneBoth, sceneGame))
+	if now, _ := e.onAir(); now != sceneHidden {
+		t.Fatalf("a late switch showed %s over Hide Screen", now)
+	}
+	must("unhide", e.hide())
+	_, err = c.call("RemoveScene", obj{"sceneName": sceneStarting})
+	must("remove", err)
+	_, err = c.call("CreateScene", obj{"sceneName": "Mine"})
+	must("own scene", err)
+	must("repair", e.do(order{Action: "set_up"}))
+	scenes, err = c.call("GetSceneList", nil)
+	must("scenes", err)
+	if n := len(names(scenes, "scenes", "sceneName")); n != len(sceneOrder)+1 || str(scenes, "currentProgramSceneName") != sceneBoth {
+		t.Fatalf("%d scenes, showing %s", n, str(scenes, "currentProgramSceneName"))
+	}
+	must("own scene away", func() error { _, err := c.call("RemoveScene", obj{"sceneName": "Mine"}); return err }())
 	if stills != "" {
 		a, ok := e.gameArea(c)
 		if want := (area{784.0 / 1920, (132 + .25) / 1080, 1112.0 / 1920, 625.5 / 1080}); !ok || math.Abs(a.x-want.x)+math.Abs(a.y-want.y)+math.Abs(a.w-want.w)+math.Abs(a.h-want.h) > .002 {
