@@ -27,6 +27,10 @@ var _collar: Node3D
 var _ring: Node3D
 var _crest: Array[Node3D] = []
 var _chains: Array[Node3D] = []
+## Hangs on the sculpted body: the ice tongs behind her left hip and the brass
+## comet on her belt.
+var _tongs: Node3D
+var _charm: Node3D
 
 
 func _build() -> void:
@@ -93,6 +97,8 @@ func _build() -> void:
 	part(prism(0.1, 0.24, 0.1), _gauntlet_mat, Vector3(0.07, -0.2, 0.03), Vector3(180, 0, 15), Vector3.ONE, _gauntlet)
 	part(prism(0.08, 0.2, 0.08), _gauntlet_mat, Vector3(-0.06, -0.19, -0.02), Vector3(180, 0, -12), Vector3.ONE, _gauntlet)
 	part(sphere(0.05, 8), mat_core, Vector3(0, -0.07, 0.1), Vector3.ZERO, Vector3.ONE, _gauntlet)
+	_tongs = pivot(Vector3(0.17, 0.17, -0.3), hips)
+	_charm = pivot(Vector3(0.09, 0.17, 0.27), hips)
 
 
 func _pose(_delta: float) -> void:
