@@ -275,11 +275,11 @@ const RECIPES := {
 	"goobler:R": ["C81E6A", "FFC23A", "debris", "waves", "nova", ""],
 	"passive:goobler": ["FFE9A8", "FFBA3A", "debris", "", "spiral", ""],
 	# Capcom: mission-control gold with comm chevrons ("signal").
-	"capcom:Q": ["FFF06A", "FFFFFF", "signal", "reticle", "pillar", ""],
-	"capcom:W": ["FFF7A0", "8AFEFF", "signal", "", "burst", "singularity"],
-	"capcom:E": ["FFF2C0", "8AFFDE", "signal", "rings", "ring", ""],
-	"capcom:R": ["D2FF4A", "FFFFFF", "signal", "grid", "nova", ""],
-	"passive:capcom": ["FFF58F", "FFFFFF", "signal", "", "crown", ""],
+	"capcom:Q": ["FFF06A", "FFFFFF", "signal", "airdrop", "kit", ""],
+	"capcom:W": ["FFF7A0", "8AFEFF", "signal", "comms", "kit", "radio"],
+	"capcom:E": ["FFF2C0", "8AFFDE", "signal", "beacon", "kit", ""],
+	"capcom:R": ["D2FF4A", "FFFFFF", "signal", "resupply", "kit", ""],
+	"passive:capcom": ["FFF58F", "FFFFFF", "signal", "manifest", "kit", ""],
 	# Accretor: copper hull fragments drawn inward ("accrete").
 	"accretor:Q": ["E0BE5A", "FFEAA0", "accrete", "vortex", "implode", ""],
 	"accretor:W": ["C09F48", "FFE790", "accrete", "hex", "pillar", ""],

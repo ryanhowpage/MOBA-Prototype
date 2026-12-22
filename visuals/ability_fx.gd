@@ -318,30 +318,6 @@ static func cast(ev: Dictionary) -> void:
 					shock_ring(lr, Vector3(0, 1.0, 0), Color.WHITE, 1.4, 0.35, 0.05)
 					shock_ring(lr, Vector3(0, 0.06, 0), rec.accent, 1.1, 0.5, 0.08)
 				beam(origin + Vector3(0, 1.2, 0), locked.global_position + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.03)
-		"supply_drop":
-			# A beacon flare where the crate is called, or (Resupply) three
-			# columns of light around the caller.
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(ev.get("rng", 9.0))
-			var spot := Vector3(origin.x, 0.0, origin.z) + to
-			if ev.get("rng", 9.0) <= 0.01 or str(ev.get("st", "")).ends_with(":R"):
-				spot = Vector3(origin.x, 0.0, origin.z)
-			var drop := spawn_root(spot, 1.4)
-			if drop != null:
-				pillar(drop, Vector3.ZERO, rec.color, 9.0, 0.35, maxf(float(ev.get("dl", 0.75)), 0.5))
-				shock_ring(drop, Vector3(0, 0.05, 0), rec.accent, 1.4, maxf(float(ev.get("dl", 0.75)), 0.5), 0.08)
-		"homing_beacon":
-			# A lock-on: a signal line to the tagged ally and a guide light
-			# dropping onto them (FxDirector aims px/pz at the tagged unit; the
-			# tag ring itself is the Construct).
-			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
-			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(ev.get("rng", 9.0))
-			var spot := Vector3(origin.x, 0.0, origin.z) + to
-			beam(origin + Vector3(0, 1.4, 0), spot + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.04)
-			var lock := spawn_root(spot, 1.2)
-			if lock != null:
-				pillar(lock, Vector3.ZERO, rec.color, 6.0, 0.25, 0.45)
-				collapse_ring(lock, Vector3(0, 0.08, 0), rec.accent, 2.4, 0.4, 0.08)
 		"sight_boost":
 			# A radar sweep rolling out from the caller.
 			shock_ring(root, Vector3(0, 0.08, 0), rec.color, 6.0, 0.9, 0.08)
@@ -420,6 +396,9 @@ static func buff(ev: Dictionary) -> void:
 	var root := attach_root(u, 1.6)
 	if root == null:
 		return
+	var kit := FxKit.of(rec.key)
+	rec["cue"] = str(ev.get("e", ""))
+	var own := kit != null and kit.help(root, rec, sc, u, src)
 	match ev.get("e", ""):
 		"shielded", "guarded":
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
@@ -429,7 +408,8 @@ static func buff(ev: Dictionary) -> void:
 		"amplified":
 			crown(root, rec, sc)
 		"healed":
-			shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+			if not own:
+				shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 			if str(ev.get("st", "")).begins_with("passive:"):
 				# A passive's heal (Pollinate): petals rise around the ally.
 				var rise := motif_spec(rec, "aura", sc, true)
@@ -445,7 +425,8 @@ static func buff(ev: Dictionary) -> void:
 				"haste":
 					wings(root, rec, sc)
 				_:
-					shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+					if not own:
+						shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
 	var s := motif_spec(rec, "aura", sc)
 	s["pos"] = Vector3(0, 0.15, 0)
 	s["once"] = true
@@ -458,9 +439,7 @@ static func buff(ev: Dictionary) -> void:
 		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
 		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
 			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
-	var kit := FxKit.of(rec.key)
-	rec["cue"] = str(ev.get("e", ""))
-	if kit != null and kit.help(root, rec, sc, u, src):
+	if own:
 		return
 	if ev.get("rb", false):
 		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex
