@@ -9,7 +9,9 @@ uniform vec4 color : source_color = vec4(0.35, 0.95, 1.0, 1.0);
 uniform float head = 0.0;
 uniform float tail = 0.0;
 uniform float gain = 1.0;
-uniform float radius = 0.06;
+// The tube is built as wide as the gap it runs through (UV2.x); this is how
+// much of the gap the light fills, never more than all of it.
+uniform float fill = 1.0;
 uniform float tail_fade = 0.25;
 // Openings (vents, coils) as places along the path. With `vented` on, light
 // shows only there; otherwise the beam just swells as it passes each one.
@@ -31,9 +33,9 @@ float near_opening(float u) {
 
 void vertex() {
 	float nose = sqrt(clamp((head - UV.x) / 0.06, 0.0, 1.0));
-	float swell = 1.0 + 0.45 * near_opening(UV.x) * exp(-abs(head - UV.x) * 7.0);
+	float swell = 1.0 + 0.15 * near_opening(UV.x) * exp(-abs(head - UV.x) * 7.0);
 	float thin = mix(0.45, 1.0, smoothstep(tail - 0.02, tail + tail_fade, UV.x));
-	VERTEX += NORMAL * radius * (nose * swell * thin - 1.0);
+	VERTEX += NORMAL * UV2.x * (min(fill * nose * swell * thin, 1.0) - 1.0);
 	axis = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz;
 }
 
