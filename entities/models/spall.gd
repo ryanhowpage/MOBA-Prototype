@@ -71,9 +71,9 @@ func _build() -> void:
 	# off to the side.
 	motion_style({
 		"breath_rate": 1.8, "breath": 1.0, "sway_rate": 0.7, "sway": 1.1,
-		"fidget": "glance", "fidget_every": 10.0, "fidget_len": 2.2, "bounce": 0.0,
-		"hip_roll": 0.0, "swagger": 0.9, "nod": 0.3, "tilt": 0.0, "atk_recoil": 0.0,
-		"atk_follow": 3.4, "cast_snap": 2.3, "cast_accent": "sway", "cast_amp": 0.0,
+		"fidget": "glance", "fidget_every": 10.0, "fidget_len": 2.2, "bounce": 0.3,
+		"hip_roll": 0.4, "swagger": 0.9, "nod": 0.3, "tilt": 0.4, "atk_recoil": 0.9,
+		"atk_follow": 3.4, "cast_snap": 2.3, "cast_accent": "sway", "cast_amp": 1.0,
 	})
 	# Helmet visor fogged violet.
 	part(sphere(0.12, 10), glass_mat(DarkRelay.NEBULA, 0.75, 1.3), Vector3(0, 0, 0.09), Vector3.ZERO, Vector3(1.1, 0.8, 0.6), head)
@@ -120,33 +120,18 @@ func _pose(_delta: float) -> void:
 	var puff := 1.0
 	# Idle: every so often he lets go of the barrel and wipes the dust off
 	# his visor with the back of the glove; the muzzle dips a little.
-	var cycle := flourish_t()
-	var wipe := 0.0
-	if time > 0.0 and not dying:
-		wipe = ease01((cycle - 0.12) / 0.21) * (1.0 - ease01((cycle - 0.66) / 0.22))
-		wipe *= idle_weight() * (1.0 - ease01(maxf(windup_blend, attack_kick) * 3.0))
+	var cycle := fmod(time, 6.5)
+	var wipe := sin(PI * clampf((cycle - 4.8) / 1.1, 0.0, 1.0)) * idle_weight() * (1.0 - windup_blend)
 	if cast_pulse > 0.0:
 		wipe *= 1.0 - cast_env()
+	if dying:
+		wipe = 0.0
 	if wipe > 0.0:
 		left = 1.0 - wipe
 		arm_l.position = SHOULDER
-		reach_for(arm_l, Vector3(0.03 + 0.18 * cos((cycle - 0.31) * TAU * 2.5), 0.88, 0.37))
+		reach_for(arm_l, Vector3(-0.1 + 0.09 * sin(time * 9.0), 0.93, 0.4))
 		_gun.rotation.x += 0.14 * wipe
 		head.rotation.x -= 0.12 * wipe
-	var ready := maxf(ease01(windup_blend / 0.8), ease01(attack_kick / 0.5))
-	var lift := 0.0
-	if time > 0.0:
-		var age := (1.0 - attack_kick) / (motion.atk_follow if motion != null else 4.0)
-		var kick := ease01(attack_kick / 0.95)
-		lift = ease01((age - 0.055) / 0.06) * ease01(attack_kick / 0.59)
-		var load_up := ready * (1.0 - cast_env())
-		_gun.position = GUN_REST + Vector3(0, 0.052 * load_up, 0.024 * load_up - 0.098 * kick)
-		_gun.rotation.x = 0.19 * wipe + 0.1 * flourish() - 0.12 * move_blend
-		_gun.rotation.y = 0.24 * flourish() - 0.085 * gait_wave(-0.36)
-		torso.rotation.x += 0.11 * load_up - 0.24 * kick
-		torso.rotation.z += 0.05 * gait_wave(1.37)
-		head.rotation.z += 0.18 * load_up
-		hips.position.z -= 0.08 * kick
 	if cast_pulse > 0.0:
 		var t := cast_t()
 		var w := cast_env()
@@ -154,31 +139,26 @@ func _pose(_delta: float) -> void:
 			"Q":
 				# Crystal Shot: cheek down on the stock, rifle pushed out
 				# level; the shot slams it back and he rocks back a step.
-				var aim := ease01(t / 0.14)
-				var kick := ease01((t - 0.04) / 0.14) * (1.0 - ease01((t - 0.24) / 0.44))
-				var rise := ease01((t - 0.225) / 0.12) * (1.0 - ease01((t - 0.36) / 0.37))
-				_gun.position.y += 0.056 * aim * w
-				_gun.position.z += (0.033 * aim - 0.104 * kick) * w
-				head.rotation.z += 0.32 * aim * w
-				head.rotation.x += (0.18 * aim - 0.23 * kick) * w
-				torso.rotation.y += 0.19 * aim * w
-				torso.rotation.x += (0.14 * aim - 0.33 * kick) * w
-				hips.position.z -= 0.14 * kick * w
-				leg_r.rotation.x += 0.42 * kick * w
-				leg_l.rotation.x -= 0.21 * kick * w
-				_level_rifle(w, 0.22 * rise)
+				var aim := ease01(t / 0.05)
+				var kick := ease01((t - 0.05) / 0.04) * (1.0 - ease01((t - 0.15) / 0.45))
+				_gun.position.z += (0.06 * aim - 0.26 * kick) * w
+				_gun.rotation.x -= 0.42 * kick * w
+				head.rotation.z += 0.28 * aim * w
+				head.rotation.x += 0.15 * aim * w
+				torso.rotation.y += 0.15 * aim * w
+				torso.rotation.x -= 0.16 * kick * w
+				leg_r.rotation.x += 0.3 * kick * w
+				leg_l.rotation.x -= 0.12 * kick * w
 				glow += (6.0 * aim * (1.0 - ease01((t - 0.06) / 0.2))) * w
 			"W":
 				# Kickback: muzzle turned down at the ground ahead; the blast
 				# throws him up and back with his legs swinging out in front.
-				var aim := ease01(t / 0.13)
-				var blast := sin(PI * clampf((t - 0.11) / 0.72, 0.0, 1.0))
-				_gun.rotation.x += (0.63 * aim - 0.29 * blast) * w
-				_gun.position.z -= 0.06 * blast * w
-				hips.position.z -= 0.32 * blast * w
-				hips.position.y += 0.35 * blast * w
+				var aim := ease01(t / 0.05)
+				var blast := sin(PI * clampf((t - 0.05) / 0.7, 0.0, 1.0))
+				_gun.rotation.x += 0.6 * aim * w
+				hips.position.y += 0.22 * blast * w
 				torso.rotation.x -= 0.35 * blast * w
-				leg_l.rotation.x -= 0.92 * blast * w
+				leg_l.rotation.x -= 0.55 * blast * w
 				leg_r.rotation.x -= 0.3 * blast * w
 				head.rotation.x += 0.2 * aim * w
 				glow += 5.0 * (1.0 - ease01((t - 0.06) / 0.25)) * aim * w
@@ -187,11 +167,12 @@ func _pose(_delta: float) -> void:
 				# Hot Seam: rifle swung up onto the right shoulder, muzzle
 				# back, leaning into a run with the free arm pumping; the
 				# crystal runs hot.
-				var sling := ease01(t / 0.19)
+				var sling := ease01(t / 0.1)
 				var k := sling * w
-				_gun.position = _gun.position.lerp(Vector3(-0.29, 0.48, 0.37), k)
-				_gun.rotation.x = lerpf(_gun.rotation.x, -2.43, k)
-				var pump := Quaternion.from_euler(Vector3(-0.66 + 0.9 * sin(t * TAU * 1.55), 0.0, 0.59))
+				_gun.position = _gun.position.lerp(Vector3(-0.3, 0.37, 0.33), k)
+				_gun.rotation.x = lerpf(_gun.rotation.x, -2.2, k)
+				# Shares the arm with a visor wipe that starts as the run ends.
+				var pump := Quaternion.from_euler(Vector3(-0.8 + 0.6 * sin(t * 30.0), 0.0, 0.2))
 				arm_l.rotation = arm_l.quaternion.slerp(pump, k / maxf(k + wipe, 0.001)).get_euler() if wipe > 0.0 else pump.get_euler()
 				left = minf(left, 1.0 - k)
 				torso.rotation.x += 0.3 * k
@@ -203,15 +184,15 @@ func _pose(_delta: float) -> void:
 				# Mother Lode: a wide squat with the rifle stood straight up,
 				# firing into the sky; the recoil drives him down and the dust
 				# bursts off his suit.
-				var raise := ease01(t / 0.16)
-				var kick := ease01((t - 0.16) / 0.09) * (1.0 - ease01((t - 0.29) / 0.48))
+				var raise := ease01(t / 0.08)
+				var kick := ease01((t - 0.09) / 0.04) * (1.0 - ease01((t - 0.2) / 0.5))
 				var k := raise * w
 				_gun.position = _gun.position.lerp(Vector3(-0.08, 0.5 - 0.12 * kick, 0.45), k)
-				_gun.rotation.x = lerpf(_gun.rotation.x, -1.56 - 0.08 * kick, k)
+				_gun.rotation.x = lerpf(_gun.rotation.x, -1.45 + 0.1 * kick, k)
 				# Rolled over, so both grips face him.
 				_gun.rotation.z = lerpf(_gun.rotation.z, PI, k)
-				leg_l.rotation.z = (0.48 + 0.19 * kick) * k
-				leg_r.rotation.z = -(0.48 + 0.19 * kick) * k
+				leg_l.rotation.z = 0.32 * k
+				leg_r.rotation.z = -0.32 * k
 				leg_l.rotation.x -= 0.15 * k
 				leg_r.rotation.x += 0.15 * k
 				hips.position.y -= (0.1 + 0.08 * kick) * k
@@ -220,18 +201,11 @@ func _pose(_delta: float) -> void:
 				glow += 8.0 * kick * w + 2.0 * w
 				puff = 1.0 + 2.5 * kick * w
 		_plant_feet()
-	if ready > 0.0:
-		_level_rifle(ready, 0.19 * lift)
-		left = lerpf(left, 1.0, ready)
-	if time > 0.0:
-		_fit_shoulders(left)
 	# Whatever the pose did with the rifle, the hands stay on it (the left one
 	# runs free in Hot Seam), and the stock stays at his shoulder as it kicks.
 	_left = left
 	hold_gun()
 	_hang()
-	if time > 0.0:
-		_harness(lift)
 	_butt.position.z = clampf(GUN_REST.z - _gun.position.z, 0.0, BUFFER)
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _dust.size():
@@ -240,44 +214,10 @@ func _pose(_delta: float) -> void:
 		_dust[i].scale = Vector3.ONE * (1.0 - dt) * 1.4 * puff
 
 
-func _harness(lift: float) -> void:
-	var late := gait_wave(-0.82)
-	var drag := sin(TAU * (cast_t() - 0.1)) * ease01(cast_t() / 0.24) * cast_env()
-	var jolt := 0.39 * lift + 0.45 * drag
-	_tags.rotation = Vector3(_tags.rotation.x + 0.36 * late + jolt, 0, 0.17 * gait_wave(0.45))
-	_sack.rotation = Vector3(_sack.rotation.x + 0.19 * gait_wave(-0.46) + jolt * 0.52, 0, 0.09 * late)
-	_rag.rotation = Vector3(_rag.rotation.x + 0.29 * move_blend - 0.38 * late + jolt, 0, -0.21 * gait_wave(0.7))
-
-
-# The sleeves are rigid. Move the whole rifle the last few centimetres
-# into the usable reach of both shoulders before solving the wrists.
-func _fit_shoulders(left: float) -> void:
-	for i in 5:
-		var before := _gun.position
-		_fit_grip(SHOULDER, GRIP_L, REACH_L, left)
-		_fit_grip(Vector3(-SHOULDER.x, SHOULDER.y, 0), GRIP_R, REACH_R, 1.0)
-		if before.is_equal_approx(_gun.position):
-			break
-
-
-func _fit_grip(at: Vector3, grip: Vector3, reach: float, weight: float) -> void:
-	var d := _gun.transform * grip - at
-	var error := d.length() - reach
-	_gun.position += d.normalized() * (clampf(error, -SHOULDER_GIVE, SHOULDER_GIVE) - error) * weight
-
-
-# Aim in the miner's forward frame before fitting the fixed-length arms.
-func _level_rifle(weight: float, lift: float) -> void:
-	var target := (hips.basis * torso.basis).inverse() * Basis(Vector3.RIGHT, -lift)
-	_gun.quaternion = _gun.quaternion.normalized().slerp(target.get_rotation_quaternion(), weight).normalized()
-
-
 ## The gear on his belt hangs straight down however far he leans.
 func _hang() -> void:
-	var hang := -torso.rotation.x * 0.85
-	_tags.rotation.x = hang
-	_sack.rotation.x = hang
-	_rag.rotation.x = hang
+	for gear: Node3D in [_tags, _sack, _rag]:
+		gear.rotation.x = -torso.rotation.x * 0.85
 
 
 ## Both hands on the rifle wherever it points (GunAim turns it for a shot).
@@ -306,27 +246,10 @@ func _hold(arm: Node3D, side: float, fist: Node3D, grip: Vector3, reach: float, 
 ## crystal at its muzzle flickering out.
 func _death_extra(d: float) -> void:
 	_hang()
-	var slip := ease01((d - 0.1) / 0.49)
-	var roll := ease01((d - 0.51) / 0.31)
-	var settle := ease01(d / 0.56)
-	hips.position.y = lerpf(hips.position.y, hip_height - 0.25, settle)
-	torso.rotation.y *= 1.0 - settle
-	head.rotation.y *= 1.0 - settle
-	_tags.rotation = Vector3(_tags.rotation.x + 0.87 * settle, 0, 0.23 * sin(PI * roll))
-	_sack.rotation = Vector3(_sack.rotation.x + 0.42 * settle, 0, 0)
-	_rag.rotation = Vector3(_rag.rotation.x + 0.95 * settle, 0, -0.33 * roll)
-	# Release into the model's floor plane, independent of the falling torso.
-	var carrier := transform * hips.transform * torso.transform
-	var rifle := carrier * _gun.transform
-	var rest := Vector3(-0.63 - 0.17 * roll, 0.1 + 0.05 * sin(PI * roll), -0.53)
-	var turn := Basis(Vector3.UP, -0.27) * Basis(Vector3.BACK, 1.14 + 1.5 * roll)
-	rifle.origin = rifle.origin.lerp(rest, slip)
-	rifle.basis = rifle.basis.orthonormalized().slerp(turn, slip)
-	_gun.transform = carrier.affine_inverse() * rifle
+	var slip := ease01((d - 0.1) / 0.45)
+	_gun.position = GUN_REST + Vector3(-0.35 * slip, 0.12 * slip, -0.1 * slip)
+	_gun.rotation = Vector3(1.2 * slip, 0.0, 0.6 * slip)
 	_crystal.visible = d < 0.4 or fmod(d * 9.0, 1.0) < 0.5 and d < 0.85
-	for i in _dust.size():
-		_dust[i].position = _dust[i].position.lerp(DUST_AT[i], settle)
-		_dust[i].scale *= 1.0 - settle
 
 
 ## Keeps both feet on or above the floor: the legs have no knees, so a
