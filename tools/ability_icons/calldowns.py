@@ -1,75 +1,47 @@
 """Team Ordnance icons (Recon Satellite, Supply Pod, Rail Strike, Siege Walker).
 
-Lit Hull style, same materials and motif kit as gen_v2.py, with the bright R frame.
+Lit Hull style, drawn with the shapes in tools/item_icons/lit_hull.py, with the bright R frame.
 usage: python3 calldowns.py <svg_out_dir>   then   node render.js <svg_out_dir> art/calldowns
 """
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_v2 import HALO, T, bevel, glow, ink, lamp, lines, rim, rivets, spec, svg, two_tone, zap  # noqa: E402
-
-
-def panel(x):
-    """One solar wing: painted cells in a steel frame."""
-    return (bevel(ink(f'<rect x="{x}" y="44" width="30" height="24" rx="2"/>', "url(#M)", 3))
-            + f'<rect x="{x + 3}" y="47" width="24" height="18" fill="url(#P)"/>'
-            + lines(f"M{x + 11},47 L{x + 11},65 M{x + 19},47 L{x + 19},65 M{x + 3},56 L{x + 27},56", 1.6, 0.9))
-
+_here = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [_here, os.path.join(_here, "..", "item_icons")]
+from gen_v2 import svg  # noqa: E402
+from lit_hull import COPPER, DARK, INK, LIGHT, STEEL, WHITE, cross, disc, dot, edge, light, paint, plate, turn  # noqa: E402
 
 ICONS = {
-    # Satellite with solar wings, its scan cone sweeping the ground.
-    "recon_satellite": ("#55E0FF", "".join([
-        '<path d="M60,62 L24,108 L104,108 Z" fill="ACC" opacity="0.22"/>',
-        glow('<ellipse cx="64" cy="106" rx="40" ry="7" fill="none" stroke="ACC" stroke-width="3"/>'
-             '<ellipse cx="64" cy="106" rx="20" ry="3.5" fill="none" stroke="#FFFFFF" stroke-width="1.8"/>'),
-        T("".join([
-            ink('<path d="M44,53 L84,53 L84,59 L44,59 Z"/>', "url(#Md)", 2.5),
-            panel(14), panel(84),
-            bevel(two_tone("M50,38 L78,38 L82,44 L82,68 L76,74 L52,74 L46,68 L46,44 Z", "url(#W)", 3.5)),
-            ink('<circle cx="64" cy="57" r="10"/>', "url(#Md)", 2.5),
-            lamp(64, 57, 5),
-            ink('<path d="M61,38 L61,28 L67,28 L67,38 Z"/>', "url(#M)", 2),
-            lamp(64, 25, 2.5),
-        ]), 0, -10, -16, 0.92),
-    ])),
-    # Armored drop pod under its chute, over a landing ring.
-    "supply_pod": ("#6CFF9A", "".join([
-        glow('<ellipse cx="64" cy="108" rx="30" ry="6" fill="none" stroke="ACC" stroke-width="3" stroke-dasharray="9 6"/>'),
-        lines("M26,46 L52,68 M102,46 L76,68 M50,46 L58,66 M78,46 L70,66", 2.2, 1, "#A3AEC2"),
-        bevel(ink('<path d="M22,48 Q24,16 64,14 Q104,16 106,48 Q96,40 85,48 Q75,40 64,48 Q53,40 43,48 Q32,40 22,48 Z"/>', "url(#P)", 3.5)),
-        lines("M43,47 Q46,24 64,15 Q82,24 85,47", 2),
-        spec("M32,34 Q38,23 50,20"),
-        bevel(two_tone("M50,64 L78,64 L85,72 L85,94 L76,104 L52,104 L43,94 L43,72 Z", "url(#M)", 3.5, 66)),
-        ink('<path d="M60,72 L68,72 L68,80 L76,80 L76,88 L68,88 L68,96 L60,96 L60,88 L52,88 L52,80 L60,80 Z"/>', "url(#E)", 2),
-    ])),
-    # Rail slug driving straight down into its target, ground cracking.
-    "rail_strike": ("#FF5A5A", T("".join([
-        HALO(64, 92, 38),
-        glow('<ellipse cx="64" cy="94" rx="44" ry="15" fill="none" stroke="ACC" stroke-width="3.5"/>'
-             '<path d="M64,72 L64,82 M64,106 L64,116 M12,94 L26,94 M102,94 L116,94" stroke="ACC" stroke-width="4" fill="none"/>'),
-        '<path d="M52,10 L76,10 L72,70 L56,70 Z" fill="ACC" opacity="0.4"/>',
-        zap("M64,10 L64,44 M50,14 L52,40 M78,14 L76,40", 2, 6),
-        ink('<path d="M40,96 L52,86 L48,78 L60,84 L64,74 L70,84 L82,78 L77,87 L90,96 L74,100 L64,104 L54,100 Z"/>', "url(#Md)", 2.5),
-        bevel(two_tone("M54,40 L74,40 L76,72 L64,96 L52,72 Z", "url(#M)", 3.5)),
-        ink('<path d="M53,46 L75,46 L75.6,56 L52.6,56 Z"/>', "url(#C)", 2.5),
-        glow('<path d="M64,82 L69,91 L64,102 L59,91 Z" fill="#FFFFFF"/>'),
-    ]), 0, 1, 0, 0.86)),
-    # Heavy two-legged walker with a siege cannon.
-    "siege_walker": ("#FFB040", T("".join([
-        glow('<ellipse cx="60" cy="110" rx="40" ry="4" fill="ACC" opacity="0.45"/>'),
-        bevel(ink('<path d="M72,64 L84,68 L92,86 L84,90 L88,102 L98,104 L98,110 L72,110 L74,102 L76,86 Z"/>', "url(#Md)", 3)),
-        bevel(ink('<path d="M36,64 L50,66 L46,84 L52,102 L60,104 L60,110 L30,110 L32,104 L38,102 L32,84 Z"/>', "url(#M)", 3)),
-        ink('<circle cx="39" cy="84" r="5.5"/><circle cx="84" cy="88" r="5"/>', "url(#C)", 2.5),
-        bevel(ink('<path d="M82,38 L114,38 L114,35 L121,35 L121,53 L114,53 L114,50 L82,50 Z"/>', "url(#M)", 3)),
-        lines("M94,39 L94,49 M104,39 L104,49", 2),
-        bevel(two_tone("M28,38 L40,26 L78,26 L90,38 L90,58 L80,70 L36,70 L24,56 Z", "url(#P)", 3.5, 50, True)),
-        ink('<path d="M42,26 L46,16 L62,16 L66,26 Z"/>', "url(#Md)", 2.5),
-        rim("M33,38 L42,30 L76,30"),
-        ink('<path d="M56,38 L80,38 L80,48 L60,48 Z"/>', "url(#Md)", 2.5),
-        lamp(70, 43, 3.5),
-        rivets([(34, 48), (34, 58), (44, 63), (76, 63)], 2.2),
-    ]), -3, 0, 0, 0.84)),
+    # The scan cone falls from the dish.
+    "recon_satellite": ("#55E0FF",
+        '<path d="M58 62L22 110H106Z" fill="ACC" opacity="0.4"/>' + edge("M24 109H104", "ACC", 6)
+        + turn("".join(plate(f"M{x} 34H{x + 32}V64H{x}Z", "ACC") + edge(f"M{x + 11} 36V62M{x + 21} 36V62M{x + 3} 49H{x + 29}", INK, 3) for x in (12, 84))
+               + plate("M40 44H88V54H40Z", DARK, 3)
+               + plate("M50 24H78V66L70 76H58L50 66Z", STEEL) + paint("M54 28H61V68L54 62Z", LIGHT)
+               + disc(66, 50, 9, WHITE, 3) + dot(66, 50, 4, INK), -14, 0, -4, 0.94)),
+    # An armored pod under its chute.
+    "supply_pod": ("#6CFF9A",
+        edge("M24 48L50 74M104 48L78 74M64 48V72", INK, 9) + edge("M24 48L50 74M104 48L78 74M64 48V72", LIGHT, 4)
+        + plate("M16 50Q18 14 64 14Q110 14 112 50Q98 40 88 50Q76 40 64 50Q52 40 40 50Q30 40 16 50Z", "ACC")
+        + paint("M22 42Q26 22 52 18Q40 28 38 43Q30 38 22 42Z", WHITE)
+        + edge("M64 18V46", "#2c7f4b", 5)
+        + plate("M48 66H80L90 76V102L80 112H48L38 102V76Z", STEEL) + paint("M50 70H58V108H50L42 100V78Z", LIGHT)
+        + cross(66, 90, 15, "ACC")),
+    # A slug driven straight down into the mark.
+    "rail_strike": ("#FF5A5A",
+        '<path d="M46 12H82L76 70H52Z" fill="ACC" opacity="0.5"/>' + edge("M44 14V40M84 14V40", "ACC", 5)
+        + edge("M22 84A44 16 0 1 0 106 84", INK, 15) + edge("M22 84A44 16 0 1 0 106 84", "ACC", 8)
+        + plate("M30 78L46 80L38 62L54 74L64 60L74 74L90 62L82 80L98 78L86 92L64 106L42 92Z", COPPER, 3)
+        + plate("M50 18H78V64L64 98L50 64Z", STEEL) + paint("M54 22H62V88L54 64Z", LIGHT)
+        + plate("M49 32H79V44H49Z", "ACC", 3)),
+    # Two legs and one big gun.
+    "siege_walker": ("#FFB040",
+        plate("M36 66H54L48 84L56 102V112H26V104L32 98L26 82Z", STEEL) + plate("M70 66H88L98 84L92 98L100 104V112H72V102L78 86Z", DARK)
+        + disc(39, 82, 6, COPPER, 3) + disc(86, 84, 6, COPPER, 3)
+        + plate("M80 34H106V28H116V58H106V52H80Z", STEEL) + edge("M85 39H104", LIGHT, 4)
+        + plate("M18 40L34 22H78L92 38V60L80 74H32L18 60Z", "ACC")
+        + paint("M23 41L36 27H76L80 32H40L29 45V60L23 57Z", WHITE)
+        + plate("M52 40H84V54H58Z", DARK, 3) + light("M66 47H76")),
 }
 
 if __name__ == "__main__":

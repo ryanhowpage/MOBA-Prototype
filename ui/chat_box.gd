@@ -171,7 +171,12 @@ func _submit() -> void:
 	close()
 	if t == "":
 		return
-	var answer := Chat.command(t)
+	var players := []
+	if t.begins_with("/"):
+		for unit in Game.units:
+			if is_instance_valid(unit) and unit.is_champion and unit != Game.player and unit.player_name != "":
+				players.append(unit.player_name)
+	var answer := Chat.command(t, players)
 	if answer != "":
 		add_system(answer, true)  # Chat.command cases its own templates
 		return
@@ -186,7 +191,7 @@ func _on_name_clicked(meta) -> void:
 	var sender: String = _names[idx]
 	if sender == "" or sender == my_name:
 		return
-	var on := not Chat.muted.has(sender)
+	var on := not Chat.is_muted(sender)
 	Chat.set_muted(sender, on)
 	add_system(KillFeed.title_case("%s is muted. Click the name again to unmute." if on else "%s is unmuted.") % sender, true)
 

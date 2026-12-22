@@ -42,4 +42,14 @@ go test ./...
 go build -trimpath -ldflags '-H windowsgui -s -w' -o RelayDesignTools.exe .
 ```
 
-CI regenerates the ledger and both rework datasets from DEV and publishes the generated pages and manifest to the design-app-pages branch. Codex and Build Creator pages use the committed snapshots. The desktop client fetches the manifest and changed files from the raw CDN.
+Every push to DEV or main rebuilds the pages in CI (`design-app-pages.yml`) and publishes them to the `design-app-pages` branch:
+
+| Page | Where its content comes from |
+| --- | --- |
+| Item Gold Ledger, both Rework Sheets, Build Creator, both codexes, all portraits and icons | Rebuilt from DEV on every push (the codexes also compare with LIVE) |
+| Voyager Changelist | Rebuilt from the patch notes and git history on every push |
+| New Voyager Form | Class counts are rebuilt; the text is written by hand |
+| Voyager And Item Review | Rebuilt by Claude every Monday from LIVE and the newest bot sims. Run `node tools/design_app/test_review_filters.cjs` after each rebuild |
+| Release Board, Main, DEV And Roadmap, New Item Form | Written by hand; update them in docs passes |
+
+A local build without `--codex-data` keeps the committed snapshots of the codexes and the Build Creator. The desktop client fetches the manifest and changed files from the raw CDN.

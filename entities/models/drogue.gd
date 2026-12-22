@@ -11,6 +11,12 @@ extends ChampionModel
 ## the harness vents smoke and the chute spills out over him.
 
 const EMBER := Color(1.0, 0.54, 0.24)
+## The open canopy: where it flies over the pack, and its size there. Folded
+## away it waits tiny inside the pack, so his mesh is no taller than he is
+## (select screens and portraits frame him by its box).
+const CHUTE_AT := Vector3(0, 0.7, 0)
+const CHUTE_SIZE := Vector3(1.2, 0.45, 1.2)
+const CHUTE_FOLDED := 0.03
 
 var _seam_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
@@ -19,6 +25,10 @@ var _chute: Node3D
 var _chute_open: MeshInstance3D
 var _canisters: Array = []
 var _pistons: Array = []
+## Cloth that hangs, for the animators: the banner strip on his left hip and
+## the two loose riser straps under the chute pack. Turn them to swing them.
+var _sash: Node3D
+var _tails: Node3D
 ## Seconds since the last Drop landing (chute open), and since W's pop.
 var _chute_t := 9.0
 var _chaff := 0.0
@@ -64,7 +74,7 @@ func _build() -> void:
 	# Folded drogue chute pack on top (white cloth), and the ripcord handle.
 	_chute = pivot(Vector3(0, 0.82, -0.2), torso)
 	part(box(0.26, 0.1, 0.16), DarkRelay.hull_mat(Color(0.82, 0.82, 0.8)), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _chute)
-	_chute_open = part(sphere(0.6, 12), glass_mat(Color(0.95, 0.95, 0.92), 0.85, 0.3), Vector3(0, 0.7, 0), Vector3.ZERO, Vector3(1.2, 0.45, 1.2), _chute)
+	_chute_open = part(sphere(0.6, 12), glass_mat(Color(0.95, 0.95, 0.92), 0.85, 0.3), Vector3.ZERO, Vector3.ZERO, CHUTE_SIZE * CHUTE_FOLDED, _chute)
 	_chute_open.visible = false
 	part(box(0.04, 0.04, 0.03), _seam_mat, Vector3(-0.15, 0.62, 0.14), Vector3.ZERO, Vector3.ONE, torso)
 	# Shoulder plates.
@@ -86,6 +96,8 @@ func _build() -> void:
 	_visor_mat = glass_mat(Color(0.35, 0.22, 0.16), 0.8, 1.0)
 	part(box(0.22, 0.08, 0.05), _visor_mat, Vector3(0, 0.0, 0.115), Vector3(-5, 0, 0), Vector3.ONE, head)
 	part(box(0.18, 0.02, 0.04), _seam_mat, Vector3(0, -0.05, 0.12), Vector3.ZERO, Vector3.ONE, head)
+	_sash = pivot(Vector3(0.14, 0.16, -0.06), hips)
+	_tails = pivot(Vector3(0, 0.76, -0.31), torso)
 
 
 func on_cast(kind: String) -> void:
@@ -101,12 +113,16 @@ func on_cast(kind: String) -> void:
 
 
 func on_revive() -> void:
-	super.on_revive()
+	if not dying:
+		return
+	# Before super: it poses the model and syncs the sculpted mesh.
 	_chute_t = 9.0
 	_chaff = 0.0
 	_chute_open.visible = false
-	_chute_open.position = Vector3(0, 0.7, 0)
+	_chute_open.position = Vector3.ZERO
+	_chute_open.scale = CHUTE_SIZE * CHUTE_FOLDED
 	visible = true
+	super.on_revive()
 
 
 func _pose(delta: float) -> void:
@@ -150,7 +166,9 @@ func _pose(delta: float) -> void:
 	_chute_open.visible = _chute_t > 0.0 and _chute_t < 1.2
 	if _chute_open.visible:
 		var pop := ease01(_chute_t / 0.15)
-		_chute_open.scale = Vector3(1.2, 0.45, 1.2) * pop * (1.0 - ease01((_chute_t - 0.9) / 0.3))
+		# Never quite zero: the sculpted canopy's bone needs a real basis.
+		_chute_open.position = CHUTE_AT
+		_chute_open.scale = CHUTE_SIZE * maxf(pop * (1.0 - ease01((_chute_t - 0.9) / 0.3)), 0.001)
 		hips.position.y -= 0.3 * (1.0 - ease01(_chute_t / 0.4))
 	for can in _canisters:
 		can.visible = _chaff <= 0.0 or _chaff > 0.85
@@ -209,5 +227,5 @@ func _death_extra(d: float) -> void:
 	var spill := ease01((d - 0.35) / 0.5)
 	_chute_open.visible = spill > 0.0
 	_chute_open.position = Vector3(0, 0.2 - 0.5 * spill, 0.4 * spill)
-	_chute_open.scale = Vector3(1.3, 0.2, 1.5) * spill
+	_chute_open.scale = Vector3(1.3, 0.2, 1.5) * maxf(spill, 0.001)
 	_seam_mat.emission_energy_multiplier = 4.0 * (1.0 - ease01(d / 0.6))
