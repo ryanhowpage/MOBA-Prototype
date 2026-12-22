@@ -3,8 +3,8 @@
 # beta/nebula-touched that changes the game publishes the DEV launcher build and
 # the DEV server together, so players and the server stay on the same protocol.
 #
-# One run at a time: it publishes the newest DEV commit, waits for both builds
-# to finish, and goes again if DEV moved meanwhile. Merges that land close
+# One run at a time: it publishes the newest DEV commit (the server first, then
+# the launcher build), and goes again if DEV moved meanwhile. Merges that land close
 # together therefore share one update, and a build is never cancelled halfway.
 # The DEV server still installs a new build only between matches.
 #

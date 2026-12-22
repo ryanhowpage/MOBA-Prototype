@@ -10,46 +10,47 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 SERVER, LAUNCHER = "deploy-beta-server.yml", "publish-launcher.yml"
 
-# Each started build stays "running" for two looks at the run list, then
-# finishes. DEV can move to a new commit after a given number of starts.
+# Each started build stays "in_progress" for two looks, then finishes. DEV can
+# move to a new commit after a given number of starts. The list of what is
+# already out never updates, as if GitHub were slow to refresh it.
 FAKE_GH = '''#!%s
 import json, os, sys
 path = os.environ["FAKE_STATE"]
 s = json.load(open(path))
 a = " ".join(sys.argv[1:])
 wf = next((w for w in ("%s", "%s") if w in a), None)
-out = ""
+out = "0"
 if "/dispatches" in a:
     s["starts"].append([wf, s["head"]])
-    s["running"][wf] = [2, s["head"]]
+    s["runs"].append([wf, s["head"], 2])
     if len(s["starts"]) == s["move_after"]:
         s["head"] = "b" * 40
+elif "/actions/runs/" in a:
+    r = s["runs"][int(a.split("/actions/runs/")[1].split()[0]) - 1]
+    r[2] -= 1
+    done = "failure" if r[0] in s["broken"] else "success"
+    out = "in_progress none " + r[1] if r[2] > 0 else "completed %%s %%s" %% (done, r[1])
 elif "/branches/" in a:
     out = s["head"]
-elif "commits/server-beta" in a:
-    out = s["last"]["%s"]
-elif "status=success" in a:
-    out = s["last"]["%s"]
+elif "commits/server-beta" in a or "status=success" in a:
+    out = s["last"][wf or "%s"]
 elif "status=in_progress" in a:
-    out = "0"
-    if wf in s["running"]:
+    if s["busy"].get(wf):
+        s["busy"][wf] -= 1
         out = "1"
-        s["running"][wf][0] -= 1
-        if s["running"][wf][0] <= 0:
-            sha = s["running"].pop(wf)[1]
-            if wf not in s["broken"]:
-                s["last"][wf] = sha
-else:
-    out = "0"
+        if not s["busy"][wf]:
+            s["last"][wf] = s["head"]
+elif "per_page=1 " in a:
+    out = str(max([i + 1 for i, r in enumerate(s["runs"]) if r[0] == wf], default=0))
 json.dump(s, open(path, "w"))
 print(out)
-''' % (sys.executable, SERVER, LAUNCHER, SERVER, LAUNCHER)
+''' % (sys.executable, SERVER, LAUNCHER, SERVER)
 
 
 class UpdateDevTests(unittest.TestCase):
     def run_script(self, force=False, **state):
         a = "a" * 40
-        s = {"head": a, "last": {SERVER: "0" * 40, LAUNCHER: "0" * 40}, "running": {}, "starts": [],
+        s = {"head": a, "last": {SERVER: "0" * 40, LAUNCHER: "0" * 40}, "busy": {}, "runs": [], "starts": [],
              "move_after": 0, "broken": []} | state
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
@@ -75,19 +76,27 @@ class UpdateDevTests(unittest.TestCase):
         for after in (1, 2):
             r, s = self.run_script(move_after=after)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(set(s["last"].values()), {"b" * 40})
+            self.assertEqual({w: sha for w, sha in s["starts"]}, {SERVER: "b" * 40, LAUNCHER: "b" * 40})
 
     def test_waits_for_a_build_already_running(self):
-        r, s = self.run_script(running={SERVER: [3, "a" * 40]})
+        r, s = self.run_script(busy={SERVER: 3})
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(s["starts"], [[LAUNCHER, "a" * 40]])
 
-    def test_failed_build_is_retried_once_then_reported(self):
+    def test_failed_launcher_is_retried_once_then_reported(self):
         r, s = self.run_script(broken=[LAUNCHER])
         self.assertEqual(r.returncode, 1)
         self.assertIn("failed twice", r.stdout)
-        self.assertEqual([w for w, _ in s["starts"]].count(LAUNCHER), 2)
-        self.assertEqual([w for w, _ in s["starts"]].count(SERVER), 1)
+        self.assertEqual([w for w, _ in s["starts"]], [SERVER, LAUNCHER, LAUNCHER])
+
+    def test_failed_server_holds_the_launcher_back(self):
+        r, s = self.run_script(broken=[SERVER])
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual([w for w, _ in s["starts"]], [SERVER, SERVER])
+
+    def test_forced_run_reports_a_failure(self):
+        r, _ = self.run_script(force=True, last={SERVER: "a" * 40, LAUNCHER: "a" * 40}, broken=[LAUNCHER])
+        self.assertEqual(r.returncode, 1)
 
 
 if __name__ == "__main__":
