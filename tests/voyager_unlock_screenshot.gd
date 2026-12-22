@@ -47,6 +47,26 @@ func _path(id: String) -> String:
 	return "res://data/%s.tres" % id
 
 
+static func _rules() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tools/accounts/progression.json"))
+
+
+## The season as the service answers it: ten days in, chapter one done.
+static func _season() -> Dictionary:
+	var now := Time.get_unix_time_from_system()
+	var out: Dictionary = _rules().season.merged({"ends": now + 32 * 86400.0, "xp": 5220.0, "tier": 17.0}, true)
+	out.bonus.earned = 0.0
+	for i in out.chapters.size():
+		var c: Dictionary = out.chapters[i]
+		c.opens = now + (i * 7 - 10) * 86400.0
+		c.done = i == 0
+		for j in c.missions.size():
+			var m: Dictionary = c.missions[j]
+			m.progress = m.goal if i == 0 or i == 1 and j == 0 else float(int(m.goal * 0.4)) if i == 1 else 0.0
+			m.done = m.progress == m.goal
+	return out
+
+
 ## Signs in a made-up player and gives them this progress.
 static func sign_in(changes := {}) -> void:
 	var claims := {"exp": int(Time.get_unix_time_from_system()) + 6000, "sub": "a_testaccount", "name": "Ryan"}
@@ -65,12 +85,13 @@ static func sign_in(changes := {}) -> void:
 		"owned": starters + ["photon", "breach"], "as_new": false,
 		"badges": [{"id": "creator", "note": ""}, {"id": "developer", "note": ""}, {"id": "contributor", "note": "Sound"}, {"id": "tester", "note": ""}, {"id": "founder", "note": ""}],
 		"badge": {"id": "creator", "note": ""},
-		"mastery": {"xp": {"photon": 1900.0, "epoch": 420.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0},
-		"skins": {"all": VoyagerSkins.catalog().keys(), "owned": Array(VoyagerSkins.of("photon")), "worn": {"photon": VoyagerSkins.of("photon")[0]}, "credits": 500.0},
-		"styles": {"title": {"all": Cosmetics.catalog().title.keys(), "owned": ["early_signal", "night_shift"], "worn": "night_shift"},
-			"banner": {"all": Cosmetics.catalog().banner.keys(), "owned": ["long_haul", "comet_run"], "worn": "comet_run"}, "ward": {"all": ["lighthouse"], "owned": [], "worn": ""}},
-		"season": JSON.parse_string(FileAccess.get_file_as_string("res://tools/accounts/progression.json")).season.merged({"ends": Time.get_unix_time_from_system() + 2900000, "xp": 5100.0, "tier": 17.0}),
-		"missions": {"daily_xp": 60.0, "weekly_keys": 1.0, "day_ends": Time.get_unix_time_from_system() + 40000, "week_ends": Time.get_unix_time_from_system() + 400000,
+		"mastery": {"xp": {"photon": 1900.0, "epoch": 420.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0, "rewards": _rules().mastery.rewards},
+		"skins": {"all": VoyagerSkins.catalog().keys(), "season_only": ["rivet_first_light", "cordon_first_light", "vesper_first_light", "corona_first_light"], "owned": Array(VoyagerSkins.of("photon")) + ["rivet_first_light"], "worn": {"photon": VoyagerSkins.of("photon")[0]}, "credits": 500.0},
+		"styles": {"title": {"all": Cosmetics.catalog().title.keys(), "owned": ["early_signal", "space_cadet", "night_shift", "loose_cannon", "void_walker", "adept:photon"], "worn": "night_shift"},
+			"banner": {"all": Cosmetics.catalog().banner.keys(), "owned": ["long_haul", "drone_swarm", "comet_run"], "worn": "comet_run"},
+			"ward": {"all": Cosmetics.catalog().ward.keys(), "owned": ["hazard_tape", "rose_gold"], "worn": "hazard_tape"}, "map": {"all": Cosmetics.catalog().map.keys(), "owned": ["sunrise"], "worn": ""}},
+		"season": _season(),
+		"missions": {"daily_xp": 60.0, "swaps": 1.0, "weekly_keys": 1.0, "day_ends": Time.get_unix_time_from_system() + 40000, "week_ends": Time.get_unix_time_from_system() + 400000,
 			"daily": [{"id": "a", "text": "Place 10 Wards", "goal": 10.0, "progress": 6.0, "done": false}, {"id": "b", "text": "Win A Match", "goal": 1.0, "progress": 1.0, "done": true},
 				{"id": "c", "text": "Finish A Match With A Voyager From This Week's Rotation", "goal": 1.0, "progress": 0.0, "done": false}, {"id": "g", "text": "Get 12 Assists", "goal": 12.0, "progress": 3.0, "done": false},
 				{"id": "h", "text": "Help Destroy 3 Towers", "goal": 3.0, "progress": 2.0, "done": false}, {"id": "i", "text": "Finish 2 Matches", "goal": 2.0, "progress": 1.0, "done": false}],
@@ -114,8 +135,18 @@ func _run() -> void:
 	await _shot("profile_missions")
 	profile.show_page(2)
 	await _shot("profile_season")
+	for part in [0, 2, 3]:
+		profile._tier_page = part
+		profile._show_state()
+		await _shot("profile_season_%d" % (part + 1))
+	profile._chapter = 4
+	profile.show_page(1)
+	profile._show_state()
+	await _shot("profile_chapter_shut")
 	profile.show_page(3)
 	await _shot("profile_style")
+	(profile._pages[3] as ScrollContainer).scroll_vertical = 2000
+	await _shot("profile_style_2")
 	profile.show_page(0)
 	profile._dev_box.show()
 	await _shot("profile_dev")
@@ -169,6 +200,12 @@ func _lobby(bounds: Rect2) -> void:
 	lobby._selected = _path("comet")
 	lobby._refresh()
 	_check(lobby._lock_btn.visible and not lobby._lock_btn.disabled and not lobby._key_btn.visible, "Voyager select: an open Voyager locks in as before")
+	_check(not lobby._skin_drop.visible, "Voyager select: no skin list without a skin")
+	lobby._selected = _path("rivet")
+	net.draft_state.teams[0][0].hover = _path("rivet")
+	lobby._refresh()
+	await _shot("select_skin")
+	_check(lobby._skin_drop.visible and lobby._skin_drop.item_count == 2 and bounds.encloses(lobby._skin_drop.get_global_rect()), "Voyager select: the skins you have for your Voyager")
 	net.lobby.phase = DedicatedServer.PHASE_LOBBY
 	lobby._refresh()
 	await _shot("lobby_badges")
@@ -183,17 +220,19 @@ func _loading() -> void:
 	add_child(cards)
 	var net := DedicatedServer.new()
 	var rows := []
-	var badges := [["creator", "", 7, "night_shift", "first_light"], ["developer", "", 12], ["contributor", "Sound", 31, "void_walker", "ice_ring"], ["tester", "", 4], ["founder", "", 22]]
+	var badges := [["creator", "", 0, "night_shift", "first_light", 0], ["developer", "", 12, "ace:rivet", "wormhole", 5], ["contributor", "Sound", 31, "void_walker", "ice_ring", 3], ["tester", "", 4, "", "drone_swarm", 1], ["founder", "", 22, "stargazer", "solar_flare", 2]]
+	var picks := ["corona", "rivet", "cordon", "beepis", "vesper", "photon", "keel", "bloom", "comet", "flashpoint"]
 	for t in 2:
 		var row := []
 		for i in 5:
-			var d: ChampionData = ChampionSelect.find_champions()[t * 5 + i]
+			var d: ChampionData = load(_path(picks[t * 5 + i]))
+			var skins := VoyagerSkins.of(picks[t * 5 + i])
 			row.append(d)
-			net.last_roster.append([t * 5 + i, t, d.resource_path, 1, 0, 0, 0, 0, [], Vector2.ZERO, [], [], 0, 0, "Player %d" % (t * 5 + i), [], {}, badges[i] if t == 0 else []])
+			net.last_roster.append([t * 5 + i, t, d.resource_path, 1, 0, 0, 0, 0, [], Vector2.ZERO, [], [], 0, 0, "Player %d" % (t * 5 + i), [], {}, badges[i] if t == 0 else [], skins[-1] if t == 0 else ""])
 		rows.append(row)
 	cards.populate(rows, MatchSetup.MAP_PRIME, net)
 	await _shot("loading")
-	_check(cards.seats[0][2].account == ["contributor", "Sound", 31, "void_walker", "ice_ring"], "loading cards carry the badge")
+	_check(cards.seats[0][2].account == ["contributor", "Sound", 31, "void_walker", "ice_ring", 3], "loading cards carry the badge")
 	cards.queue_free()
 	net.free()
 	await get_tree().process_frame

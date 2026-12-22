@@ -307,7 +307,7 @@ signal disconnected
 ## 138: account levels, badges and locked Voyagers (_voyager_locks,
 ##      rpc_new_ticket, lobby seat cards, roster field 17).
 ## 140: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title,
-##      banner and mastery on seat cards, and the owner's look on wards
+##      banner and Voyager mastery on seat cards, and the owner's look on wards
 ##      (139 is ranked's).
 const PROTOCOL_VERSION := 140
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")

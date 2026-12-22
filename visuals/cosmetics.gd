@@ -50,7 +50,7 @@ static func map_art(id: String) -> Texture2D:
 	return load("res://art/map_looks/%s.jpg" % ("default" if id == "" else id)) if id == "" or not entry("map", id).is_empty() else null
 
 
-
+## The banner picture, or null for none or an unknown id.
 static func banner(id: String) -> Texture2D:
 	if entry("banner", id).is_empty():
 		return null

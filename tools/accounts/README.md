@@ -38,7 +38,8 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/me/badge | Wears a badge the account has: body `{badge}`, or `"none"`. |
 | POST /v1/me/skin | Wears a skin the account has: body `{voyager, skin}`, with `skin` empty for the default look. |
 | POST /v1/me/buy-skin | Opens a basic skin with Credits: body `{skin}`. |
-| POST /v1/me/style | Wears a title, banner or ward look the account has: body `{kind, id}`, with `id` empty for none. |
+| POST /v1/me/style | Wears a title, banner, ward look or map look the account has: body `{kind, id}`, with `id` empty for none. |
+| POST /v1/me/swap-mission | Trades an unfinished daily mission for another: body `{mission}`. `missions.daily_swaps` a day. |
 | POST /v1/me/test-as-new | DEV channel only: body `{on, reset}` shows the account the game as a new player sees it, and can start its DEV progress over. |
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
@@ -63,11 +64,11 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 
 `rewards.go` holds these, with their numbers in `progression.json`.
 
-- `missions`: each day an account gets `daily_new` missions and keeps up to `daily_waiting` unfinished ones; each pays `daily_xp`. The three weekly ones pay `weekly_keys` together. A mission counts a `metric` from the match report, or, with `different`, how many classes or Voyagers it was done with.
-- `mastery`: XP earned while playing a Voyager also counts for that Voyager. `ranks` are the totals each rank needs.
-- `skins`: every skin the game has, matching `data/voyager_skins.json` (`tests/voyager_unlock_smoke.gd` checks it). Tier 0 skins open at mastery rank `skin_rank` with their Voyager, or for `skin_credits` Credits. Never rename an id.
-- `season` (`season.go`): one free track. All XP earned while it runs also fills it, `tier_xp` a tier, and a reward is handed over the moment its tier is reached. `starts` sets the first day per channel; a channel without one has no season. For the next season change `id`, `name`, `starts` and `rewards`; what players won stays theirs.
-- `styles`: every title, banner and ward look, matching `data/cosmetics.json` (names, colors; banner art from `tools/banners/build.py`).
+- `missions`: each day an account gets `daily_new` missions and keeps up to `daily_waiting` unfinished ones; each pays `daily_xp`. The three weekly ones pay `weekly_keys` together. A mission counts a `metric` from the match report, or, with `different`, how many classes, Voyagers or maps it was done with; `map` or `rotation` narrows which matches count. `daily_swaps` is how many unfinished daily missions an account may trade each day.
+- `mastery`: XP earned while playing a Voyager also counts for that Voyager. `ranks` are the totals each rank needs and `rewards` what a rank gives: Credits, or a Voyager title such as `ace:rivet` ("Rivet Ace").
+- `skins`: every skin the game has, matching `data/voyager_skins.json` (`tests/voyager_unlock_smoke.gd` checks it). Tier 0 skins open at mastery rank `skin_rank` with their Voyager, or for `skin_credits` Credits. A skin with a `season` is won in that season only, never by mastery or Credits. Never rename an id.
+- `season` (`season.go`): one free track. All XP earned while it runs also fills it, `tier_xp` a tier, and a reward is handed over the moment its tier is reached. After the last tier every `bonus.xp` gives `bonus.credits`, again and again. One of the `chapters` opens each week and stays open until the season ends: three missions worth `mission_xp` each, and a reward for finishing all three. `starts` sets the first day per channel; a channel without one has no season. For the next season change `id`, `name`, `starts`, `rewards` and `chapters` (with new mission ids); what players won stays theirs.
+- `styles`: every title, banner, ward look and map look, matching `data/cosmetics.json` (names, colors; banner art from `tools/banners/build.py`, map look pictures from `tools/map_looks/capture.tscn`).
 - The Creator has every cosmetic of every tier on both channels. A new kind of cosmetic must ask `everyCosmetic` too. Developers and testers wear every skin on DEV.
 
 ## Account administration

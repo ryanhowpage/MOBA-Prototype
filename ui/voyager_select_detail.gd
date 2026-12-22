@@ -64,7 +64,8 @@ func fit_width(width: float) -> void:
 	summary.custom_minimum_size.x = clampf(width - STAGE_SIZE.x - 40.0, 300.0, 980.0)
 
 
-func display(voyager: ChampionData, hint := "") -> void:
+## Shows `voyager` wearing `skin`, or `hint` when nobody is picked yet.
+func display(voyager: ChampionData, hint := "", skin := "") -> void:
 	pedestal.visible = voyager != null
 	_title.visible = voyager != null
 	_abilities.visible = voyager != null
@@ -77,7 +78,7 @@ func display(voyager: ChampionData, hint := "") -> void:
 		summary.tooltip_text = ""
 		return
 	var col := VoyagerSelectLayout.class_color(voyager)
-	pedestal.show_voyager(voyager, col)
+	pedestal.show_voyager(voyager, col, skin)
 	_title.text = "[color=#%s][b]%s[/b][/color]   %s   [color=#%s]%s  ·  %s[/color]" % [
 			VoyagerSelectLayout.TEXT.to_html(false), voyager.display_name, voyager.title,
 			col.to_html(false), voyager.champion_class, voyager.faction]

@@ -759,7 +759,7 @@ func _mission_card(mission: Dictionary, can_swap := false) -> Control:
 	text.text = mission.text
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
-	var count := "Done" if mission.done else "%d / %d" % [mission.progress, mission.goal]
+	var count := "Done" if mission.done else "%s / %s" % [PostGameScreen.fmt(int(mission.progress)), PostGameScreen.fmt(int(mission.goal))]
 	row.add_child(DarkRelay.label(count, DarkRelay.FS_BODY, DarkRelay.GOOD if mission.done else DarkRelay.UI_LINE))
 	var bar := XpBar.new()
 	bar.ratio = float(mission.progress) / maxf(1.0, float(mission.goal))
@@ -1012,7 +1012,7 @@ func _voyager_titles(mine: Dictionary) -> OptionButton:
 
 
 func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int) -> Button:
-	var title := Cosmetics.item_name(kind, id) if id != "" else {"ward": "Default Ward", "map": "Own Light"}.get(kind, "None")
+	var title: String = Cosmetics.item_name(kind, id) if id != "" else {"ward": "Default Ward", "map": "Default Light"}.get(kind, "None")
 	var b := _button("", func() -> void: _run(AccountProgress.wear_style.bind(self, kind, id)))
 	b.toggle_mode = true
 	b.set_pressed_no_signal(worn)

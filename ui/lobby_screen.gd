@@ -1657,7 +1657,8 @@ func _draw_cards() -> void:
 
 
 func _draw_detail() -> void:
-	_detail.display(_by_path.get(_selected), "Click a Voyager to show your team what you want. Lock it in on your turn.")
+	var shown: ChampionData = _by_path.get(_selected)
+	_detail.display(shown, "Click a Voyager to show your team what you want. Lock it in on your turn.", AccountProgress.worn_skin(shown) if shown != null else "")
 
 
 ## Our spells as the server has them, and the class to suggest for: our pick,

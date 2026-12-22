@@ -21,6 +21,9 @@ func _ready() -> void:
 	_test_catalog()
 	_test_skins()
 	_test_mastery()
+	_test_season()
+	_test_map_look()
+	_test_card()
 	_test_badges()
 	await _test_chip()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
@@ -44,14 +47,14 @@ func _test_ticket() -> void:
 	tickets.channel = "dev"
 	tickets.add_keys(signer.public_keys())
 	var now := int(Time.get_unix_time_from_system())
-	var claims := {"ch": "dev", "lvl": 7, "voy": ["comet", 5], "badge": "contributor", "badge_note": "Sound", "skins": {"keel": "keel_dock", "vesper": "keel_dock", "rime": 4}, "title": "night_shift", "banner": 5}
+	var claims := {"ch": "dev", "lvl": 7, "voy": ["comet", 5], "badge": "contributor", "badge_note": "Sound", "skins": {"keel": "keel_dock", "vesper": "keel_dock", "rime": 4}, "title": "night_shift", "banner": 5, "mastery": {"keel": 3, "rime": "x", "zerus": -1}}
 	var progress: Dictionary = tickets.verify(signer.make_ticket(7787, claims), now).get("progress", {})
-	_check(progress == {"level": 7, "everything": false, "owned": {"comet": true}, "badge": "contributor", "note": "Sound", "skins": {"keel": "keel_dock"}, "title": "night_shift", "banner": "", "ward": ""}, "a ticket carries level, unlocked Voyagers, badge, title and skins, and only a Voyager's own skin")
+	_check(progress == {"level": 7, "everything": false, "owned": {"comet": true}, "badge": "contributor", "note": "Sound", "skins": {"keel": "keel_dock"}, "mastery": {"keel": 3}, "title": "night_shift", "banner": "", "ward": ""}, "a ticket carries level, unlocked Voyagers, badge, title, mastery and skins, and only a Voyager's own skin")
 	claims.ch = "main"
 	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {}, "LIVE progress doesn't count on DEV")
 	_check(tickets.verify(signer.make_ticket(7787), now).get("progress") == {}, "an older ticket without progress still joins")
-	claims = {"ch": "dev", "lvl": "x", "all": "true", "voy": "comet", "badge": 3, "badge_note": [], "skins": "x"}
-	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 0, "everything": false, "owned": {}, "badge": "", "note": "", "skins": {}, "title": "", "banner": "", "ward": ""}, "malformed progress unlocks nothing and breaks nothing")
+	claims = {"ch": "dev", "lvl": "x", "all": "true", "voy": "comet", "badge": 3, "badge_note": [], "skins": "x", "mastery": "x"}
+	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 0, "everything": false, "owned": {}, "badge": "", "note": "", "skins": {}, "mastery": {}, "title": "", "banner": "", "ward": ""}, "malformed progress unlocks nothing and breaks nothing")
 
 
 func _test_locks() -> void:
@@ -162,8 +165,11 @@ func _test_skins() -> void:
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/accounts/progression.json"))
 	var wrong := []
 	var known := VoyagerSkins.catalog().duplicate()
+	var season_skins: Array = catalog.season.rewards.filter(func(r) -> bool: return r.kind == "skin").map(func(r) -> String: return r.id)
 	for skin in catalog.skins:
 		var here: Dictionary = known.get(skin.id, {})
+		if skin.has("season") != (skin.id in season_skins):
+			wrong.append(skin.id + " (season)")
 		if here.get("voyager", "") != skin.voyager or here.get("tier", -1) != skin.tier or not skin.id.begins_with(skin.voyager + "_"):
 			wrong.append(skin.id)
 		known.erase(skin.id)
@@ -172,8 +178,9 @@ func _test_skins() -> void:
 	for kind: String in Cosmetics.KINDS:
 		_check(catalog.styles[kind] == Cosmetics.catalog()[kind].keys(), "progression.json and cosmetics.json list the same %ss" % kind)
 		for style_id: String in catalog.styles[kind]:
-			_check(Cosmetics.item_name(kind, style_id) != "" and (kind != "banner" or Cosmetics.banner(style_id) != null), "%s %s has a name and its art" % [kind, style_id])
-	_check(Cosmetics.item_name("title", "later") == "" and Cosmetics.banner("later") == null and Cosmetics.ward_colors("later").is_empty(), "an unknown title, banner or ward look shows nothing")
+			_check(Cosmetics.item_name(kind, style_id) != "" and (kind != "banner" or Cosmetics.banner(style_id) != null) and (kind != "map" or Cosmetics.map_art(style_id) != null), "%s %s has a name and its art" % [kind, style_id])
+	_check(Cosmetics.item_name("title", "later") == "" and Cosmetics.banner("later") == null and Cosmetics.ward_colors("later").is_empty() and Cosmetics.map_art("later") == null, "an unknown title, banner, ward look or map look shows nothing")
+	_check(Cosmetics.item_name("title", "ace:rivet") == "Rivet Ace" and Cosmetics.item_name("title", "adept:keel") == "Keel Adept" and ["ace:nobody", "king:rivet", "ace:../x", "ace:"].all(func(t: String) -> bool: return Cosmetics.item_name("title", t) == ""), "Voyager titles read as names, and a made-up one shows nothing")
 	var id: String = VoyagerSkins.of("vesper")[0]
 	_check(AccountProgress.skins_of({"skins": {"all": [id, "vesper_later"]}}, "vesper") == [id], "a skin this build doesn't have is not offered")
 	# A Voyager, Mirage's decoy and Redshift's afterimage are all sent in their skin.
@@ -218,7 +225,51 @@ func _ward_head(ward: Ward) -> Color:
 func _test_mastery() -> void:
 	var state := {"mastery": {"xp": {"vesper": 1900.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0}}
 	_check(ProfileScreen.mastery_text(state, "vesper") == "Mastery 3 of 5  ·  1,900 / 4,000 XP" and ProfileScreen.mastery_text(state, "rime").begins_with("Mastery 0"), "mastery line")
+	state.mastery.rewards = [{"rank": 1.0, "credits": 50.0}, {"rank": 3.0, "title": "", "credits": 0.0}, {"rank": 5.0, "title": "ace", "credits": 300.0}]
+	_check(ProfileScreen.mastery_text(state, "rime").ends_with("Next: 50 Credits") and ProfileScreen.mastery_reward(state.mastery, 3, "rime") == "their skin" and ProfileScreen.mastery_reward(state.mastery, 5, "rivet") == "the title Rivet Ace and 300 Credits", "what the next mastery rank gives")
 	_check(ProfileScreen.mastery_text({}, "vesper") == "" and ProfileScreen.time_left(90000) == "1 day" and ProfileScreen.time_left(7300) == "2 hours" and ProfileScreen.time_left(5) == "1 minute", "no mastery without an answer, and time left")
+
+
+## Every reward the season, its chapters and mastery name has a name and a look
+## in the game, and the season line counts right, past the last tier too.
+func _test_season() -> void:
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/accounts/progression.json"))
+	var season: Dictionary = catalog.season
+	var rewards: Array = season.rewards + season.chapters.map(func(c) -> Dictionary: return c.reward)
+	var bad := rewards.filter(func(r) -> bool:
+		return ProfileScreen.reward_name(r) in ["", "the  "] or (r.kind != "credits" and Cosmetics.item_name(r.kind, r.id) == "") or (r.kind in ["skin", "banner", "map"] and ProfileScreen._reward_art(r.kind, r.id) == null))
+	_check(bad.is_empty() and season.rewards.size() == int(season.tiers), "every tier and chapter has a reward the game can show (%s)" % [bad])
+	var run := {"tier": 17, "tiers": 40, "xp": 5220, "tier_xp": 300, "bonus": {"xp": 600, "credits": 100}}
+	_check(ProfileScreen.season_text(run).begins_with("120 / 300 XP to the next tier"), "season line")
+	run.merge({"tier": 40, "xp": 12000 + 600 + 90}, true)
+	_check(ProfileScreen.season_text(run) == "All done. 90 / 600 XP to the next 100 bonus Credits.", "season line after the last tier")
+
+
+## A map look changes the light and nothing else; none leaves the map's own.
+func _test_map_look() -> void:
+	var map := Node3D.new()
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	map.add_child(env)
+	var key := DirectionalLight3D.new()
+	map.add_child(key)
+	add_child(map)
+	var showing := Game.presentation
+	Game.presentation = true
+	for id: String in ["", "later"]:
+		MapSkin.apply(map, id)
+	_check(key.light_color == Color.WHITE, "no map look, or one this build doesn't have, keeps the map's own light")
+	MapSkin.apply(map, "sunrise")
+	_check(key.light_color == Color(Cosmetics.entry("map", "sunrise").key) and env.environment.background_color == Color(Cosmetics.entry("map", "sunrise").space), "a map look changes the light and the sky")
+	Game.presentation = showing
+	map.free()
+
+
+## What a seat card and the loading screen get.
+func _test_card() -> void:
+	var p := {"progress": {"badge": "tester", "note": "", "level": 4, "title": "stargazer", "banner": "wormhole", "mastery": {"rivet": 5}}}
+	_check(DedicatedServer._card_of(p, load(_path("rivet"))) == ["tester", "", 4, "stargazer", "wormhole", 5], "a loading card has the badge, level, title, banner and mastery with that Voyager")
+	_check(DedicatedServer._card_of(p)[5] == 0 and DedicatedServer._card_of({}) == [], "no mastery without a Voyager, and nothing for a guest")
 
 
 ## The account chip never covers the logo, down to small windows at 200% UI scale.
