@@ -140,6 +140,9 @@ func _strike_curve() -> float:
 	if _strike <= 0.0:
 		return 0.0
 	var p := 1.0 - _strike
+	if kind == "melee" or kind == "caster":
+		# Contact is on release. Keep the impulse through the first few frames.
+		return 1.0 - smoothstep(0.16, 1.0, p)
 	if p < 0.3:
 		return smoothstep(0.0, 1.0, p / 0.3)
 	return smoothstep(0.0, 1.0, 1.0 - (p - 0.3) / 0.7)
@@ -151,27 +154,44 @@ func _pose(c: float) -> void:
 	var k := _wind
 	match kind:
 		"melee":
-			_rig.bob_offset = Vector3(0, 0.05 * k, -0.25 * k + 0.55 * c)
+			# Brace behind the shield, then drive through the target. The jaws
+			# finish closing just after the shield makes contact.
+			var brace := smoothstep(0.0, 1.0, k)
+			var drive := c * smoothstep(0.0, 0.24, 1.0 - _strike)
+			var sway := sin(_t * 5.6) * w
+			var stomp := sway * sway
+			var guard := sin(_t * 2.6) * (1.0 - w) * (1.0 - brace) * (1.0 - c)
+			_rig.bob_offset = Vector3(0.12 * sway, -0.14 * brace + 0.08 * (c - drive) - 0.1 * stomp,
+					-0.32 * brace + 0.56 * c + 0.18 * drive)
 			if body != null:
-				body.rotation = Vector3(0.12 * w - 0.22 * k + 0.4 * c, 0.0, sin(_t * 9.0) * 0.05 * w)
-			var open := 0.4 * k - 0.75 * c
+				body.rotation = Vector3(0.21 * w + 0.055 * guard - 0.31 * brace + 0.25 * c + 0.12 * drive,
+						0.12 * sway - 0.19 * brace + 0.12 * drive, -0.14 * sway)
+			var open := 0.75 * brace - 0.19 * c - 0.38 * drive + 0.15 * guard + 0.22 * w
 			var bl = _parts.get("blade_l")
 			var br = _parts.get("blade_r")
 			if br != null:
-				br.rotation.y = open
+				br.rotation = Vector3(0.2 * sway - 0.14 * brace, open, 0)
 			if bl != null:
-				bl.rotation.y = -open
+				bl.rotation = Vector3(-0.2 * sway - 0.14 * brace, -open, 0)
 		"caster":
-			_rig.spin_boost = 1.0 + 5.0 * k + 3.0 * c
-			_rig.bob_offset = Vector3(0, 0.15 * k, -0.2 * c)
+			# Gather the charge at the lens. Let the expanding ring trail
+			# the flash as the spindle kicks back and unwinds.
+			var charge := smoothstep(0.0, 1.0, k)
+			var recoil := c * smoothstep(0.0, 0.29, 1.0 - _strike)
+			var bank := sin(_t * 3.8) * w
+			var drift := sin(_t * 2.1) * (1.0 - w) * (1.0 - charge) * (1.0 - c)
+			_rig.spin_boost = 1.0 + 0.8 * w + 6.5 * charge * charge + 7.0 * c
+			_rig.bob_offset = Vector3(0.24 * bank + 0.08 * drift, 0.35 * charge + 0.36 * c - 0.3 * recoil,
+					0.12 * charge - 0.48 * recoil)
 			if body != null:
-				body.rotation = Vector3(0.1 * w - 0.22 * k + 0.18 * c, 0.0, sin(_t * 6.0) * 0.06 * w)
+				body.rotation = Vector3(0.32 * w - 0.28 * (charge + c) + 0.62 * recoil,
+						0.17 * drift + 0.13 * bank, -0.29 * bank - 0.1 * drift - 0.33 * (charge + c) + 0.63 * recoil)
 			var eye = _parts.get("eye")
 			if eye != null:
-				eye.scale = Vector3.ONE * (1.0 + 0.8 * k + 0.6 * c)
+				eye.scale = Vector3.ONE * (1.0 + 0.74 * charge + c - 0.85 * recoil)
 			var ring = _parts.get("ring")
 			if ring != null:
-				ring.scale = Vector3.ONE * (1.0 + 0.1 * k + 0.25 * c)
+				ring.scale = Vector3.ONE * (1.0 + 0.09 * drift + 0.28 * (charge + c) + 0.34 * recoil)
 		"cannon":
 			_rig.bob_offset = Vector3(0, -0.08 * k + abs(sin(_t * 10.0)) * 0.03 * w, -0.15 * c)
 			if body != null:
@@ -199,25 +219,33 @@ func _tick_death(delta: float) -> void:
 	var body = _parts.get("body")
 	match kind:
 		"melee":
-			# Topples onto its shield.
-			_rig.bob_offset = Vector3(0, -0.85 * e, 0.25 * e)
+			# Pitch onto the shield, rock back once, then let the shears fall open.
+			var fall := smoothstep(0.0, 0.46, p)
+			var bounce := maxf(0.0, 1.0 - absf(p - 0.59) / 0.13)
+			var spill := smoothstep(0.22, 0.83, p)
+			_rig.bob_offset = Vector3(0, -0.47 * fall + 0.11 * bounce, 0.37 * fall)
 			if body != null:
-				body.rotation = Vector3(1.1 * e, 0.0, 0.25 * e)
+				body.rotation = Vector3(1.27 * fall - 0.24 * bounce, 0.12 * spill, 0.12 * spill)
 			var bl = _parts.get("blade_l")
 			var br = _parts.get("blade_r")
 			if br != null:
-				br.rotation.y = 0.5 * e
+				br.rotation = Vector3(-0.33 * fall, 1.12 * spill, 0)
 			if bl != null:
-				bl.rotation.y = -0.5 * e
+				bl.rotation = Vector3(-0.33 * fall, -0.94 * spill, 0)
 		"caster":
-			# Its ring spins out of control and it drops, tipping over.
-			_rig.spin_boost = 1.0 + 8.0 * (1.0 - p)
-			_rig.bob_offset = Vector3(0, -1.1 * e, 0)
+			# The lens goes dark first. Roll off the dying gyroscope and coast to a stop.
+			var tip := smoothstep(0.06, 0.83, p)
+			var drop := smoothstep(0.17, 0.76, p)
+			_rig.spin_boost = 7.0 * (1.0 - smoothstep(0.0, 0.8, p))
+			_rig.bob_offset = Vector3(-0.42 * tip, 0.13 * sin(PI * p) - 0.77 * drop, 0)
 			if body != null:
-				body.rotation = Vector3(0.3 * e, 0.0, 1.3 * e)
+				body.rotation = Vector3(0.35 * tip, -0.66 * tip, 1.55 * tip)
 			var eye = _parts.get("eye")
 			if eye != null:
-				eye.scale = Vector3.ONE * maxf(0.05, 1.0 - p)
+				eye.scale = Vector3.ONE * (1.0 - 0.95 * smoothstep(0.0, 0.47, p))
+			var ring = _parts.get("ring")
+			if ring != null:
+				ring.scale = Vector3.ONE * (1.0 + 0.29 * sin(PI * p) - 0.42 * tip)
 		"cannon":
 			# Legs give way, the body slams down and the barrel droops.
 			_rig.bob_offset = Vector3(0, -0.45 * e, 0)
