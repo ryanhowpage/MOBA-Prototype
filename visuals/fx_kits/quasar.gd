@@ -163,7 +163,10 @@ class Jet extends Node3D:
 		if not _lit and beam._fired:
 			_lit = true
 			_light()
-		if not _lit or not beam.channel:
+		if beam.ended:
+			# Also when she is stopped before it fires.
+			_hole.close(0.3)
+		if not _lit or not beam.channel or _legs.is_empty():
 			return
 		# A channel turns with her, and thins out when it ends.
 		_place(_legs[0], beam.points[0], beam.points[1])
@@ -172,7 +175,6 @@ class Jet extends Node3D:
 		if beam.ended:
 			var left := clampf(1.0 - (beam._time - beam._ended_at) / BeamEffect.LINGER, 0.0, 1.0)
 			_end.emitting = false
-			_hole.close(0.3)
 			for r in _rays:
 				r.power = left
 			for s in _strands:
@@ -180,8 +182,12 @@ class Jet extends Node3D:
 
 	## Stands `leg` at `a` with its up axis running to `b`.
 	func _place(leg: Node3D, a: Vector3, b: Vector3) -> void:
-		var way := (b - a).normalized()
-		leg.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way)), a + LIFT)
+		var way := b - a
+		if way.length() < 0.01:
+			return
+		way = way.normalized()
+		var turn := Basis(Quaternion(Vector3.UP, way)) if way.y > -0.999 else Basis(Vector3.RIGHT, PI)
+		leg.global_transform = Transform3D(turn, a + LIFT)
 
 	func _light() -> void:
 		var big: bool = beam.channel

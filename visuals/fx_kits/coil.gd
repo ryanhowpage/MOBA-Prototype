@@ -43,7 +43,8 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 	_sparks(root, Vector3(0, 0.9, 0), rec, 16)
 	# Looked up here, so an online client shows the jumps too.
 	for e in Game.units:
-		if e == target or not AbilityFx._ok(e) or e.team == u.team or e.get("is_structure") == true or e.get("is_ward") == true:
+		if e == target or not AbilityFx._ok(e) or e.team == u.team or e.get("is_structure") == true or e.get("is_ward") == true \
+				or e.get("alive") == false or e.get("targetable") == false:
 			continue
 		if Game.flat_dist(target.global_position, e.global_position) <= r + float(e.get("radius") if e.get("radius") != null else 0.0):
 			ArcFx.link(target, e, SPARK, 0.4, 0.6, 1.0)

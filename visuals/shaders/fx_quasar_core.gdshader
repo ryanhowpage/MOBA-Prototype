@@ -38,6 +38,11 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 }
 
+// atan() has no answer at the very middle on some graphics drivers.
+float angle(vec2 v) {
+	return atan(v.y, abs(v.x) < 1e-4 ? 1e-4 : v.x);
+}
+
 // The disc's own light at `r` (0 its inner edge, 1 its outer) and angle `a`.
 float glowing(float r, float a) {
 	float turns = a / 6.2831853 * 10.0;
@@ -54,13 +59,13 @@ void fragment() {
 	// The disc itself: a flat ring seen from the side.
 	vec2 q = vec2(p.x, p.y / face);
 	float qr = length(q);
-	float disc = glowing((qr - 0.38) / 0.58, atan(q.y, q.x + 1e-5)) * step(0.38, qr) * step(qr, 0.96);
+	float disc = glowing((qr - 0.38) / 0.58, angle(q)) * step(0.38, qr) * step(qr, 0.96);
 	// The half behind the hole is hidden by it, the half in front is not.
-	float front = smoothstep(0.02, -0.02, p.y);
+	float front = 1.0 - smoothstep(-0.02, 0.02, p.y);
 	disc *= mix(smoothstep(dark, dark + 0.03, r), 1.0, front);
 	// Its far side, bent up over the top and a little under the bottom.
 	float over = (r - dark - 0.02) / 0.26;
-	float bent = glowing(clamp(over, 0.0, 1.0), atan(p.y, p.x)) * step(0.0, over) * step(over, 1.0);
+	float bent = glowing(clamp(over, 0.0, 1.0), angle(p)) * step(0.0, over) * step(over, 1.0);
 	bent *= mix(0.35, 1.0, smoothstep(-0.2, 0.25, p.y));
 	// The side that turns toward us is brighter.
 	float turned = 1.0 - 0.5 * p.x;

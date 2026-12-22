@@ -6,9 +6,14 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 #include "res://visuals/shaders/fx_ground_base.gdshaderinc"
 
+// atan() has no answer at a pole itself on some graphics drivers.
+float angle(vec2 v) {
+	return atan(v.y, abs(v.x) < 1e-4 ? 1e-4 : v.x);
+}
+
 // The field lines between two poles on the x axis, `n` of them a side.
 float field_lines(vec2 p, float n, float t) {
-	float a = atan(p.y, p.x - 0.42) - atan(p.y, p.x + 0.42);
+	float a = angle(p - vec2(0.42, 0.0)) - angle(p + vec2(0.42, 0.0));
 	return line(sin(a * n), 0.22);
 }
 
