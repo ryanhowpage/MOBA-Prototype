@@ -136,6 +136,8 @@ func _shoot(pair: Array, stills: Array[Image], f: int) -> void:
 	var pic := Image.create(VIEW.x, VIEW.y, false, Image.FORMAT_RGB8)
 	for i in 2:
 		var at: Vector3 = pair[i].position
+		pair[i].visible = true
+		pair[1 - i].visible = false  # or it stands in this one's picture
 		_cam.fov = 50.0 if _game_view else 30.0
 		_cam.position = at + (Vector3(0, 10.5, 7.0) if _game_view else Vector3(0, 2.9, 5.2))
 		_cam.look_at(at + Vector3(0, 0.9 if _game_view else 1.15, 0))
@@ -144,6 +146,7 @@ func _shoot(pair: Array, stills: Array[Image], f: int) -> void:
 		img.convert(Image.FORMAT_RGB8)
 		var half := VIEW.x / 2
 		pic.blit_rect(img, Rect2i(half / 2, 0, half, VIEW.y), Vector2i(half * i, 0))
+	pair[0].visible = true
 	if filmed:
 		pic.save_jpg("%s/%s_%03d.jpg" % [_out, pair[0].voyager_id, f / 2], 0.92)
 	if still:

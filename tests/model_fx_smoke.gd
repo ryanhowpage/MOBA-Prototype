@@ -16,6 +16,8 @@ const SPEC_KEYS := ["kind", "on", "each", "at", "dir", "to", "to_at", "size", "c
 const MOST_PIECES := 60
 const MOST_DRAWS := 6
 var _failures := 0
+## Parts the sculpted body already bent, and bent again for their effect.
+var _bent_twice := {}
 
 
 static func data_of(id: String) -> ChampionData:
@@ -25,9 +27,15 @@ static func data_of(id: String) -> ChampionData:
 static func create(id: String, team_color: Color) -> ChampionModel:
 	if not PETS.has(id):
 		return ChampionModel.create(data_of(id), team_color)
-	var m: ChampionModel = load(ChampionModel.MODEL_DIR + id + ".gd").new()
-	m.voyager_id = id
-	m.setup(data_of(id).color_tint, team_color)
+	# The way a match builds it.
+	var pet := Pet.new()
+	pet.data = PetData.new()
+	pet.data.model_id = id
+	pet.team_color = team_color
+	pet._build_visual()
+	var m: ChampionModel = pet.model
+	pet.remove_child(m)
+	pet.free()
 	return m
 
 
@@ -37,6 +45,7 @@ func _ready() -> void:
 	_check(plain.fx == null, "a server without a screen builds none")
 	plain.free()
 	AbilityFx.force = true
+	_broken_row()
 	for id: String in ModelFxRows.ROWS:
 		_row(id, ModelFxRows.ROWS[id])
 	AbilityFx.force = false
@@ -93,6 +102,9 @@ func _row(id: String, row: Dictionary) -> void:
 		m.on_cast(data.abilities[i].kind)
 		_run(m, 25, 0.0, false, seen)
 	_check(seen.size() == emitters, "%s: every effect lights up (%d of %d)" % [id, seen.size(), emitters])
+	_check(_bent_twice.is_empty(), "%s: an elbow or knee bends its effects once %s" % [id, _bent_twice.keys() if not _bent_twice.is_empty() else ""])
+	_bent_twice.clear()
+	_fog(id, m)
 	m.on_death()
 	_run(m, 90, 0.0, false, {})
 	var burning := 0
@@ -111,6 +123,38 @@ func _row(id: String, row: Dictionary) -> void:
 	m.free()
 
 
+## Out of the fog somewhere else, nothing trails from where it was last seen.
+func _fog(id: String, m: ChampionModel) -> void:
+	for i in 10:
+		m.position.x += 0.12
+		m.update_state(1.0 / 30.0, 3.8, 3.8, false, false)
+	m.visible = false
+	m.position.x += 0.6
+	m.update_state(1.0 / 30.0, 0.0, 3.8, false, false)
+	m.visible = true
+	m.update_state(1.0 / 30.0, 0.0, 3.8, false, false)
+	var still := true
+	for e in m.fx._emitters:
+		still = still and e.wind == Vector3.ZERO
+	_check(still, "%s: comes out of the fog without a gust" % id)
+
+
+## A renamed part or material costs its own effect, never the match.
+func _broken_row() -> void:
+	var m: ChampionModel = create("flashpoint", Color.WHITE)
+	var fx := ModelFx.new()
+	fx.model = m
+	var good := {"kind": "orb", "on": "torso", "size": Vector3.ONE, "col": ["FFFFFF", "FFFFFF", "FFFFFF"]}
+	var row: Array = [good]
+	for bad: Dictionary in [{"on": "_no_such"}, {"to": "_no_such"}, {"of": "_no_such"}, {"paint": "_no_such"}]:
+		row.append(good.merged(bad, true))
+	fx._build({"fx": row})
+	fx.update(0.0)
+	_check(fx._emitters.size() == 1, "a row that names what is not there loses only that effect")
+	fx.free()
+	m.free()
+
+
 ## True if nothing in a row burns while the Voyager just stands.
 func _only_acts(row: Dictionary) -> bool:
 	for spec: Dictionary in row.fx:
@@ -125,6 +169,10 @@ func _run(m: ChampionModel, frames: int, speed: float, winding: bool, seen: Dict
 		for e in m.fx._emitters:
 			if e.shown > 0.05:
 				seen[e] = true
+		if m.sculpted != null:
+			for p in m.sculpted.kept_parts:
+				if not m.sculpted.drawn_xform(p).is_equal_approx(BlendedBody.model_xform(m, p)):
+					_bent_twice[p.name] = true
 
 
 func _check(ok: bool, what: String) -> bool:

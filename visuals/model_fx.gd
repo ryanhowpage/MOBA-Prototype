@@ -38,6 +38,9 @@ var _emitters: Array[Emitter] = []
 ## Effects that take the color of one of the model's own materials, which its
 ## script changes: [the effect's material, the model's material, color shown].
 var _painted: Array = []
+## Hidden since the last update (fog, stealth): what it knew of its motion and
+## strength is old news.
+var _unseen := false
 
 
 ## One thing the body gives off: a row of ModelFxRows on one part.
@@ -103,16 +106,24 @@ func _build(row: Dictionary) -> void:
 	# Emitters that share a material and a piece count share a draw.
 	var draws := {}
 	for spec: Dictionary in row.fx:
+		if spec.has("paint") and not model.get(spec.paint) is StandardMaterial3D:
+			push_warning("ModelFx: %s has no material %s" % [model.voyager_id, spec.paint])
+			continue
 		var key := [_painted_material(spec) if spec.has("paint") else _material(spec), int(spec.get("n", 1))]
 		# "each" repeats a spec on several nodes.
 		for path: String in spec.get("each", [spec.get("on", "")]):
 			var node := find(model, path)
-			if node == null:
-				push_warning("ModelFx: %s has no part %s" % [model.voyager_id, path])
+			var to: Node3D = find(model, spec.to) if spec.has("to") else null
+			var of: Node3D = find(model, (spec.of as String).replace("*", path)) if spec.has("of") else null
+			if node == null or spec.has("to") and to == null or spec.has("of") and of == null:
+				push_warning("ModelFx: %s has no part %s" % [model.voyager_id,
+						path if node == null else spec.to if spec.has("to") and to == null else spec.of])
 				continue
 			var e := Emitter.new()
 			e.kind = spec.kind
 			e.node = node
+			e.to = to
+			e.of = of
 			e.trail = TRAIL[e.kind]
 			e.seed_ = fposmod(_emitters.size() * 0.37 + 0.13, 1.0)
 			for k in ["at", "dir", "size", "up", "extra", "grow", "trail", "dies", "most", "scaled", "always", "keys", "to_at"]:
@@ -122,8 +133,6 @@ func _build(row: Dictionary) -> void:
 			e.extra = spec.get("ring", e.extra)
 			for i in (spec.get("power", []) as Array).size():
 				e.power[i] = float(spec.power[i])
-			e.to = find(model, spec.to) if spec.has("to") else null
-			e.of = find(model, (spec.of as String).replace("*", path)) if spec.has("of") else null
 			if not draws.has(key):
 				draws[key] = []
 			e.slot = draws[key].size()
@@ -236,18 +245,24 @@ static func _pieces(n: int) -> ArrayMesh:
 ## Called by the model after it has posed its body for this frame.
 func update(delta: float) -> void:
 	if delta > 0.0 and not is_visible_in_tree():
+		_unseen = true
 		return
+	var fresh := delta == 0.0 or _unseen
+	_unseen = false
 	_paint()
 	var world := model.global_transform if model.is_inside_tree() else Transform3D.IDENTITY
 	var follow := 1.0 - exp(-delta * 9.0)
 	var ease := 1.0 - exp(-delta * 16.0)
 	for e in _emitters:
 		var power := _power(e)
+		if fresh:
+			e.was = Vector3.INF
+			e.wind = Vector3.ZERO
 		# Eases, so a jet lights and dies instead of popping.
 		var before := e.shown
-		e.shown = power if delta == 0.0 else lerpf(before, power, ease)
+		e.shown = power if fresh else lerpf(before, power, ease)
 		if e.shown < 0.02:
-			if before >= 0.02 or delta == 0.0:
+			if before >= 0.02 or fresh:
 				e.draw.set_instance_transform(e.slot, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), e.at))
 				e.draw.set_instance_custom_data(e.slot, Color(0, 0, 0, 0))
 			e.was = Vector3.INF

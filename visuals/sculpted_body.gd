@@ -369,11 +369,13 @@ func stop_drawing(n: Node3D) -> void:
 
 
 ## Where node `n` is drawn, in the model's space: its own transform, carried
-## along by the bend of the arm or leg it hangs from.
+## along by the bend of the arm or leg it hangs from. sync() has already bent a
+## kept part, and so whatever hangs from one.
 func drawn_xform(n: Node3D) -> Transform3D:
 	var t := BlendedBody.model_xform(model, n)
 	if not _limb_cache.has(n):
-		_limb_cache[n] = _limb_for(n)
+		var bent := kept_parts.any(func(p: Node3D) -> bool: return p == n or p.is_ancestor_of(n))
+		_limb_cache[n] = [-1, 0] if bent else _limb_for(n)
 	var j: int = _limb_cache[n][0]
 	if j < 0:
 		return t
