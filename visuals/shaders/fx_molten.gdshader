@@ -5,8 +5,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform vec4 crust : source_color = vec4(0.16, 0.10, 0.09, 1.0);
-uniform vec4 body : source_color = vec4(1.0, 0.50, 0.06, 1.0);
-uniform vec4 hot : source_color = vec4(1.0, 0.88, 0.45, 1.0);
+uniform vec4 body : source_color = vec4(1.0, 0.30, 0.02, 1.0);
+uniform vec4 hot : source_color = vec4(1.0, 0.74, 0.22, 1.0);
 uniform float age = 0.0;
 uniform float life = 1.0;
 // A ring: UV.x goes around it and UV.y over it, from its inner foot to its
@@ -23,6 +23,8 @@ uniform float curl = 0.35;
 uniform float crusty = 0.15;
 uniform float crusted = 0.7;
 uniform float glow = 1.5;
+// The part of its life after which a ring sinks into the deck.
+uniform float sink = 0.55;
 
 varying vec3 where;
 varying float crest;
@@ -46,9 +48,9 @@ void vertex() {
 		float go = clamp(age / max(roll, 0.01), 0.0, 1.0);
 		float r = mix(r_from, r_to, 1.0 - pow(1.0 - go, 2.2));
 		vec2 way = vec2(cos(a), sin(a));
-		float lumps = 0.55 + 0.55 * noise(way * 3.2 + age * 1.4) + 0.35 * noise(way * 8.0 - age * 2.5);
+		float lumps = 0.55 + 0.55 * noise(way * 3.2 + age * 1.4) + 0.22 * noise(way * 8.0 - age * 2.5);
 		// Swells up as it is thrown, then sinks into the deck.
-		float h = tall * lumps * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(life * 0.55, life, age));
+		float h = tall * lumps * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(life * sink, life, age));
 		// Lower on the side facing the camera (+Z).
 		h *= 1.0 - 0.35 * max(way.y, 0.0);
 		crest = sin(UV.y * 3.14159);
@@ -65,9 +67,9 @@ void fragment() {
 	vec2 p = where.xz * 2.6 + vec2(where.y * 2.0, -where.y * 1.5);
 	float cells = 0.6 * noise(p + age * 0.5) + 0.4 * noise(p * 2.7 - age * 0.8);
 	float skin = smoothstep(0.0, 0.16, mix(crusty, crusted, t) - cells);
-	float heat = smoothstep(0.35, 0.95, cells + 0.35 * crest) * (1.0 - 0.6 * t);
+	float heat = smoothstep(0.42, 1.05, cells + 0.3 * crest) * (1.0 - 0.6 * t);
 	vec3 metal = mix(body.rgb, hot.rgb, heat);
-	ALBEDO = mix(metal, crust.rgb, skin);
+	ALBEDO = mix(metal * 0.35, crust.rgb, skin);
 	ROUGHNESS = mix(0.25, 0.85, skin);
-	EMISSION = metal * glow * (0.55 + 0.9 * heat) * (1.0 - skin);
+	EMISSION = metal * glow * (0.48 + 1.15 * heat * heat) * (1.0 - skin);
 }

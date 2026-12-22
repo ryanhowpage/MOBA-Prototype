@@ -74,7 +74,7 @@ void fragment() {
 	body *= 1.0 + 0.5 * exp(-since * 12.0);
 	body *= smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.84, u) * power;
 	body *= smoothstep(0.0, 0.14, age / max(sweep, 0.01) - u);
-	float heat = body - (n - 0.34) * 0.62 * (0.5 + gone) - gone * (0.22 + 0.6 * n) - 0.05;
+	float heat = body - (n - 0.34) * 0.62 * (0.5 + gone) - gone * (0.22 + 0.6 * n) - 0.7 * pow(gone, 5.0) - 0.05;
 	if (heat <= 0.0) {
 		discard;
 	}

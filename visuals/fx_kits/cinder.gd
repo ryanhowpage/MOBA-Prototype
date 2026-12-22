@@ -19,20 +19,21 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"flashover":
 			# Every seam lets go at once: a white flash, a hoop of fire thrown
 			# off at the knees and a column straight up.
-			FlameFx.light(root, WHITE, FlameFx.ring(4, 0.3 * sc, 1.0 * sc, 2.6 * sc), 0.55)
+			FlameFx.light(root, WHITE, FlameFx.ring(4, 0.3 * sc, 1.1 * sc, 2.2 * sc), 0.45)
 			FlameFx.light(root, FIRE, FlameFx.ring(12, 0.95 * sc, 0.8, 1.2 * sc, 0.05), 0.65)
-			var hoop := RibbonFx.slash(root, FIRE, 1.5 * sc, 0.75 * sc, 0.0, TAU * 1.05, 0.16, 0.05, 0.3)
+			var hoop := RibbonFx.slash(root, FIRE, 1.5 * sc, 0.6 * sc, 0.0, TAU * 1.05, 0.14, 0.02, 0.22)
 			hoop.position.y = 0.55 * sc
 			AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), Color(WHITE[1]), 1.6 * sc, 0.2)
 		"reentry_bow":
 			FlameFx.light(root, FIRE, FlameFx.ring(6, 0.5 * sc, 0.75, 1.0 * sc), 0.5)
 		"burnout":
 			# Her heels light and throw her: a blast straight down that rolls out.
-			FlameFx.light(root, WHITE, FlameFx.ring(5, 0.35 * sc, 1.1 * sc, 2.9 * sc), 0.6)
+			FlameFx.light(root, WHITE, FlameFx.ring(5, 0.35 * sc, 1.2 * sc, 2.4 * sc), 0.48)
 			FlameFx.light(root, FIRE, FlameFx.ring(14, 1.05 * sc, 0.95, 1.3 * sc, 0.04), 0.75)
 			PuffFx.burst(root, Color("3A2A26"), Color("8A6E60"), PuffFx.ring(12, 0.7 * sc, 0.8, 3.4, 0.5), 0.8, 0.5)
 		_:
-			FlameFx.light(root, FIRE, FlameFx.ring(6, 0.6 * sc, 0.6, 0.75 * sc), 0.5)
+			FlameFx.light(root, FIRE, FlameFx.ring(9, 0.62 * sc, 0.75, 1.15 * sc, 0.03), 0.6)
+			PuffFx.burst(root, Color("3A2A26"), Color("8A6E60"), PuffFx.ring(5, 0.5 * sc, 0.45, 0.9, 0.8, 0.1), 0.6, 0.35)
 
 
 func acted(_ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
@@ -49,7 +50,8 @@ func cone(strike, root: Node3D, _rec: Dictionary) -> bool:
 	hang.position.y = 0.95
 	# The far end of the swing dips, like an arm coming across the body.
 	hang.rotation = Vector3(0.12, 0, 0.10)
-	RibbonFx.slash(hang, WHITE, reach * 0.97, reach * 0.42, half, -half, 0.11, 0.06, 0.26)
+	RibbonFx.slash(hang, FIRE, reach * 0.95, reach * 0.62, half, -half, 0.11, 0.06, 0.26)
+	RibbonFx.slash(hang, WHITE, reach * 0.97, reach * 0.16, half, -half, 0.11, 0.05, 0.20).position.y = 0.02
 	RibbonFx.slash(hang, FIRE, reach * 0.80, reach * 0.55, half * 0.95, -half * 0.95, 0.13, 0.10, 0.34).position.y = -0.22
 	var tongues := []
 	for i in 13:
@@ -96,12 +98,15 @@ func trail(zone, root: Node3D, _rec: Dictionary) -> bool:
 	var half: float = zone.width * 0.5
 	# Burnout's trail lasts longer and burns higher.
 	var tall := 1.35 if zone.duration > 5.0 else 1.05
-	var count := clampi(roundi(length * 3.4), 5, 40)
+	var count := clampi(roundi(length * 4.0), 6, 40)
 	var tongues := []
+	# A flame's foot sits a little behind where it stands, seen from +Z.
+	var near: Vector3 = (zone.b - zone.a).normalized()
+	near = Vector3(near.z, 0, 0) * 0.18
 	for i in count:
 		var along := (i + 0.5) / count - 0.5
 		var odd := RiseFx.odd(i * 3 + 5)
-		tongues.append([Vector3((RiseFx.odd(i * 7 + 1) - 0.5) * half * 1.5, 0, along * length), 0.65 + 0.35 * odd,
+		tongues.append([near + Vector3((RiseFx.odd(i * 7 + 1) - 0.5) * half * 1.6, 0, along * length), 0.65 + 0.35 * odd,
 			tall * (0.6 + 0.6 * odd), 0.10 * (along + 0.5)])
 	var bed := Vector2(half * 0.95, length * 0.5)
 	# The deck chars under it.

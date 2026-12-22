@@ -142,11 +142,11 @@ const RECIPES := {
 	"geyser:R": ["1F9BA3", "B8F2FF", "vent", "cracks", "crown", ""],
 	"passive:geyser": ["35B1B8", "8FFEFF", "vent", "cracks", "burst", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
-	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "cracks", "burst", "spear"],
-	"drogue:W": ["8892A4", "FFEAA0", "reentry", "", "implode", ""],
-	"drogue:E": ["6E7888", "FFFFFF", "reentry", "", "wings", ""],
-	"drogue:R": ["4A5260", "FFCA3D", "reentry", "sigil", "nova", ""],
-	"passive:drogue": ["5A6474", "FFDB70", "reentry", "", "ring", ""],
+	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "piton", "kit", ""],
+	"drogue:W": ["8892A4", "FFEAA0", "reentry", "blackout", "kit", ""],
+	"drogue:E": ["6E7888", "FFFFFF", "reentry", "ripcord", "kit", ""],
+	"drogue:R": ["4A5260", "FFCA3D", "reentry", "drop", "kit", ""],
+	"passive:drogue": ["5A6474", "FFDB70", "reentry", "high_orbit", "kit", ""],
 	# Stowaway (DEV): cargo-hold magenta with crate splinters ("cargo"):
 	# hook-knife crescents, hatch slams and bursting crates.
 	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "", "burst", ""],
@@ -320,11 +320,11 @@ const RECIPES := {
 	"spall:R": ["B17FE8", "FFD94D", "grit", "cracks", "nova", ""],
 	"passive:spall": ["E0C150", "C9A6FF", "grit", "", "crown", ""],
 
-	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "rings", "pillar", ""],
-	"crucible:W": ["FFE370", "CA9CFF", "slag", "hex", "wings", ""],
-	"crucible:E": ["FFC22A", "CA9CFF", "slag", "", "burst", "disc"],
-	"crucible:R": ["CA9CFF", "FFD23C", "slag", "sigil", "pillar", ""],
-	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "", "crown", ""],
+	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "ladle", "kit", ""],
+	"crucible:W": ["FFE370", "CA9CFF", "slag", "forge_ward", "kit", ""],
+	"crucible:E": ["FFC22A", "CA9CFF", "slag", "quench", "kit", "ladleful"],
+	"crucible:R": ["CA9CFF", "FFD23C", "slag", "mold", "kit", ""],
+	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "heat_sink", "kit", ""],
 
 	"ballast:Q": ["D9BB3A", "C8FF8C", "rivets", "spiral", "ring", "orb"],
 	"ballast:W": ["B89F33", "FFF2A0", "rivets", "hex", "pillar", ""],
