@@ -52,7 +52,7 @@ func _run() -> void:
 	var browser: ChampionBrowser = screen.page(CollectionScreen.VOYAGERS)
 	_pick(browser, "comet")
 	await _shot("collection_wall", 60)
-	_check(_fits(screen.find_child("ProfileButton", true, false)) and _fits(screen._credits), "the top bar fits the window")
+	_check(_fits(screen.find_child("ProfileButton", true, false)) and _fits(screen._credits), "the side menu fits the window")
 	_check(_fits(browser._open) and _fits(browser._to_page) and _fits(browser._clear), "the drawer and the filter bar fit the window")
 	browser._filters_button.button_pressed = true
 	await _shot("collection_wall_filters")
