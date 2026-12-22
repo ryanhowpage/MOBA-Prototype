@@ -77,6 +77,10 @@
 		"vesper_year_twelve": {"voyager": "vesper", "name": "Year Twelve", "line": "Same chair, same window, new paint.", "tier": 0, "swap": {"616552": "403A60", "DDD6C4": "C4BDD8", "4A3326": "211C30", "B8487C": "EE86B4", "17191A": "17191A", "C9A24E": "D9D3E8"}, "features": {}},
 		"vigil_long_vigil": {"voyager": "vigil", "name": "The Long Vigil", "line": "Clean plate for one more night at the breach.", "tier": 0, "swap": {"333E44": "E6E3DB", "E2DCCB": "3A4056", "7241C3": "7241C3", "564132": "C9A050", "B38BEF": "B38BEF"}, "features": {}},
 		"wane_new_moon": {"voyager": "wane", "name": "New Moon", "line": "The night there's nothing to steer by.", "tier": 0, "swap": {"343459": "5A5682", "D2D2E5": "1F1F33", "A366F5": "A366F5", "D0AD68": "CDD3DE"}, "features": {}},
-		"zerus_fuel_thief": {"voyager": "zerus", "name": "Fuel Thief", "line": "Leaves the scoop. Takes the tank.", "tier": 0, "swap": {"A8916A": "42505A", "2A2530": "16181D", "B8643A": "E3B92F", "8E8A84": "8E8A84"}, "features": {}}
+		"zerus_fuel_thief": {"voyager": "zerus", "name": "Fuel Thief", "line": "Leaves the scoop. Takes the tank.", "tier": 0, "swap": {"A8916A": "42505A", "2A2530": "16181D", "B8643A": "E3B92F", "8E8A84": "8E8A84"}, "features": {}},
+		"rivet_first_light": {"voyager": "rivet", "name": "First Light", "line": "He bolted the last beam before the sun got there.", "tier": 0, "swap": {"4A4C4C": "EFEAF2", "6B452B": "2B2A66", "F2C230": "E6AE44", "1B1A19": "1C1A40", "A7A9A4": "F6F2F8"}, "features": {}},
+		"cordon_first_light": {"voyager": "cordon", "name": "First Light", "line": "First through the Gate, and holding it for everyone behind.", "tier": 0, "swap": {"35506A": "EFEAF2", "DBE6E6": "2B2A66", "3FBCAC": "E0A53C", "D19D46": "F2C766"}, "features": {}},
+		"vesper_first_light": {"voyager": "vesper", "name": "First Light", "line": "She watched all night so she wouldn't miss it.", "tier": 0, "swap": {"616552": "EFEAF2", "DDD6C4": "2B2A66", "4A3326": "232150", "B8487C": "E0A53C", "17191A": "1A1638", "C9A24E": "F0C566"}, "features": {}},
+		"corona_first_light": {"voyager": "corona", "name": "First Light", "line": "The Gate opened and the sun walked through first.", "tier": 0, "swap": {"F2B651": "35347A", "39261D": "E0A53C", "2D2436": "EFEAF2", "754414": "F2C766"}, "features": {}}
 	}
 }
