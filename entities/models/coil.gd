@@ -21,6 +21,15 @@ var _coil_mat: StandardMaterial3D
 var _punch_left := false
 ## The coil rings on each gauntlet, three per hand (left first).
 var _rings: Array[MeshInstance3D] = []
+## Loose things on the sculpted body, each on its own pivot so a pose can
+## swing it: the patched cloth flap behind the hips, the sash ends over the
+## left thigh, the dock chain with its catch on the right hip, and the scrap
+## stuck round each gauntlet's cuff.
+var _flap: Node3D
+var _tails: Node3D
+var _chain: Node3D
+var _scrap_l: Node3D
+var _scrap_r: Node3D
 
 
 func _build() -> void:
@@ -56,6 +65,11 @@ func _build() -> void:
 			_rings.append(part(torus(0.12, 0.16, 12), _coil_mat, Vector3(0, 0.12 + i * 0.11, 0), Vector3.ZERO, Vector3(1, 0.6, 1), hand))
 	_arc_mat = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.5), 3.0)
 	_arc = part(box(1.0, 0.03, 0.03), _arc_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self)
+	_flap = pivot(Vector3(0, 0.12, -0.18), hips)
+	_tails = pivot(Vector3(-0.01, 0.06, 0.17), leg_l)
+	_chain = pivot(Vector3(-0.26, 0.08, 0.07), hips)
+	_scrap_l = pivot(Vector3(0, 0.36, 0), hand_l)
+	_scrap_r = pivot(Vector3(0, 0.36, 0), hand_r)
 
 
 func on_attack() -> void:

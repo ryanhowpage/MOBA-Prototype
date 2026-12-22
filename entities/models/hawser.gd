@@ -31,6 +31,11 @@ var _r_t := 99.0
 var _saw_windup := false
 ## The tip-band ring for her own player (visuals/hawser_fx.gd), made once.
 var _tip_ring: Node3D
+## What hangs loose on her sculpted mesh: the spare cable's spliced end (off
+## the winch), the snap hooks at her left hip and the berth flag at her back.
+var _tail: Node3D
+var _hooks: Node3D
+var _flag: Node3D
 
 
 func _build() -> void:
@@ -103,6 +108,10 @@ func _build() -> void:
 	part(box(0.3, 0.05, 0.06), steel, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, _anchor)
 	part(torus(0.05, 0.08, 12), _glow_mat, Vector3(0, 0.42, 0), Vector3(90, 0, 0), Vector3.ONE, _anchor)
 	_anchor.visible = false
+	# Pivots for the sculpted mesh only, after everything else.
+	_tail = pivot(Vector3(-0.15, 0.2, -0.25), torso)
+	_hooks = pivot(Vector3(0.235, 0.12, 0.03), hips)
+	_flag = pivot(Vector3(0.12, 0.13, -0.2), hips)
 
 
 ## Lays the working line out to `length` metres (cable stretched, head at the end).

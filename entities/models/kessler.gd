@@ -17,6 +17,8 @@ var _scraps: Array[MeshInstance3D] = []
 var _glove_mat: StandardMaterial3D
 var _scrap_mat: StandardMaterial3D
 var _spin := 0.0
+var _foil: Node3D  # The torn foil blanket behind her left shoulder; free to swing.
+var _hook: Node3D  # The salvage hook hanging off her left hip; free to swing.
 
 
 func _build() -> void:
@@ -55,6 +57,8 @@ func _build() -> void:
 		var piece := part(box(0.07 + 0.03 * (i % 3), 0.05, 0.05 + 0.02 * (i % 2)), _scrap_mat if i % 2 == 0 else mat_trim,
 			Vector3(cos(ang) * 0.5, 0.05 * sin(ang * 3.0), sin(ang) * 0.5), Vector3(20 * i, 35 * i, 10 * i), Vector3.ONE, _ring)
 		_scraps.append(piece)
+	_foil = pivot(Vector3(0.12, 0.58, -0.14), torso)
+	_hook = pivot(Vector3(0.17, -0.03, 0.05), hips)
 
 
 func _pose(delta: float) -> void:
