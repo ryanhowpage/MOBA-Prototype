@@ -291,7 +291,7 @@ func _pose(delta: float) -> void:
 		var flick := sin(PI * attack_kick)
 		var twitch := sin(time * 3.6)
 		var pulse := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
-		_tag.rotation = Vector3(clampf(-_body.rotation.x - 0.16 - knee * 0.56 + 0.13 * lag
+		_tag.rotation = Vector3(clampf(-_body.rotation.x - 0.21 - knee * 0.56 + 0.10 * lag
 			- 0.26 * flick, -0.95, -0.04), 0.0, -_body.rotation.z + 0.09 * twitch)
 		_tail.rotation = Vector3(0.12 * breathe + 0.46 * pulse - 0.29 * flick,
 			0.32 * lag + 0.14 * sin(time * 1.7 - 0.7), 0.0)
@@ -339,7 +339,7 @@ func _vent_motion(run: float, still: float) -> void:
 		shudder * still + 0.08 * cos(ph) * run)
 	_body.position += Vector3(
 		0.04 * sin(ph) * run,
-		(0.08 * press - 0.05 * vent) * still + 0.035 * bounce * bounce * run,
+		(0.08 * press - 0.05 * vent) * still + 0.028 * bounce * bounce * run,
 		0.0)
 
 

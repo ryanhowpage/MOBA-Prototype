@@ -43,6 +43,7 @@ func _build() -> void:
 	mat_trim = DarkRelay.hull_mat(Color(0.1, 0.1, 0.12))
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.135, "arm_w": 0.09, "arm_len": 0.58})
 	stride = 0.6
+	step_scale = 1.05
 	arm_swing = 0.35
 	lean = 0.22
 	foot_lift = 0.1
@@ -125,20 +126,32 @@ func on_revive() -> void:
 	super.on_revive()
 
 
+## Ease through mid-step without changing peak travel at any stride.
+func _compression(offset := 0.0) -> float:
+	var wave := sin(gait_phase + offset)
+	return wave * wave * stride_scale
+
+
 func _pose(delta: float) -> void:
 	pose_humanoid()
+	# Carry the extra travel of the longer step so the planted boot stays put.
+	leg_l.position.z = -sin(leg_l.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
+	leg_r.position.z = -sin(leg_r.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	_chute_t += delta
 	_chaff = maxf(_chaff - delta, 0.0)
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	# Low, springy step: knees bent, hips dipping on each footfall.
-	hips.position.y -= (0.012 + 0.018 * absf(gait_wave())) * run
+	# Keep the low dip shallow enough to avoid a second knee fold.
+	hips.position.y -= (0.004 + 0.014 * _compression()) * run
 	torso.rotation.x += 0.12 * run
-	arm_r.rotation = Vector3(lerpf(-0.3, -0.5, run) + gait_wave() * 0.40 * run, 0.0, -0.08)
+	# Slow the piton as the shared elbow reaches full bend at -0.45.
+	var swing := sin(gait_phase)
+	var reach := gait_wave() * (0.52 + 0.48 * swing * swing)
+	arm_r.rotation = Vector3(lerpf(-0.3, -0.45, run) + reach * 0.40 * run, 0.0, -0.08)
 	arm_l.rotation = Vector3(lerpf(-0.2, -0.4, run) - gait_wave() * 0.40 * run, 0.0, 0.08)
 	head.rotation = Vector3(-torso.rotation.x * 0.6, 0, 0)
 	for i in _pistons.size():
-		_pistons[i].scale = Vector3(1, 0.85 + 0.15 * absf(gait_wave(0.5 * i)), 1)
+		_pistons[i].scale = Vector3(1, 0.85 + 0.15 * _compression(0.5 * i), 1)
 	# Idle: rolls his shoulders, then checks the ripcord handle.
 	var cycle := fmod(time, 4.5)
 	var idle_w := (0.0 if dying else still) * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
@@ -148,7 +161,7 @@ func _pose(delta: float) -> void:
 		arm_l.rotation.z += 0.15 * k
 		arm_r.rotation.z -= 0.15 * k
 	elif cycle > 2.0 and cycle < 3.0:
-		var k := sin(PI * (cycle - 2.0)) * idle_w
+		var k := ease01(sin(PI * (cycle - 2.0))) * idle_w * still
 		_arm(arm_r, Vector3(-1.9, 0.0, 0.9), k)
 		head.rotation.x += 0.3 * k
 		head.rotation.y += 0.3 * k
