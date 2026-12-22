@@ -45,7 +45,7 @@ func _moonrise(root: Node3D, sc: float) -> void:
 	moon.position = Vector3(0.1, 2.0, -0.8) * sc
 	moon.rotation = Vector3(-0.7, 0, 0.45)
 	AbilityFx._mesh(moon, _crescent(), DarkRelay.glow_mat(EDGE, 1.5), Vector3.ZERO, Vector3.ZERO)
-	moon.add_child(AbilityFx.sprite(Color(MOON[1], 0.6), 3.0 * sc, "dot", Vector3(0, 0, -0.1)))
+	moon.add_child(AbilityFx.sprite(Color(MOON[1], 0.22), 4.2 * sc, "dot", Vector3(0, 0, -0.1)))
 	moon.scale = Vector3.ONE * 0.05
 	var tw := moon.create_tween()
 	tw.tween_property(moon, "scale", Vector3.ONE * 1.05 * sc, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -120,13 +120,13 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	match rec.ground:
 		"moon_cut":
-			SlashFx.sweep(root, MOON, 2.2, 0.5, [[SlashFx.across(Vector3(0, 0, 0.1), 1.05 * sc, 0.5), 0.0]], 0.35, {"cover": 0.6})
+			SlashFx.sweep(root, MOON, 2.2, 0.5, [[SlashFx.across(Vector3(0, 0, 0.1), 1.5 * sc, 0.5), 0.0]], 0.35, {"cover": 0.6})
 		"moon_throw":
-			SlashFx.sweep(root, MOON, 2.2, 0.5, [[SlashFx.across(Vector3(0, 0, 0.1), 1.1 * sc, 0.7), 0.0], [SlashFx.across(Vector3(0, 0, 0.1), 1.1 * sc, 2.4, true), 0.07]], 0.4, {"cover": 0.6})
+			SlashFx.sweep(root, MOON, 2.2, 0.5, [[SlashFx.across(Vector3(0, 0, 0.1), 1.5 * sc, 0.7), 0.0], [SlashFx.across(Vector3(0, 0, 0.1), 1.5 * sc, 2.4, true), 0.07]], 0.4, {"cover": 0.6})
 			_chips(root, 5, sc)
 		"night_step":
 			RiftFx.open(root, NIGHT, [[Vector3(-0.1, -0.95, 0.15) * sc, 0.4 * sc, Vector3(0.2, 2.3, 0) * sc, 0.0]], 0.45, {"rag": 0.6})
-			SlashFx.sweep(root, MOON, 2.4, 0.5, [[SlashFx.across(Vector3(0, 0, 0.2), 1.25 * sc, 1.57), 0.04]], 0.4, {"cover": 0.6})
+			SlashFx.sweep(root, MOON, 2.4, 0.5, [[SlashFx.across(Vector3(0, 0, 0.2), 1.6 * sc, 1.57), 0.04]], 0.4, {"cover": 0.6})
 		"dead_of_night":
 			# Three cuts come down out of the dark, one after another.
 			var fall := Node3D.new()
@@ -138,7 +138,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 			RiseFx.up(fall, RiseFx.crystal(), STEEL, EDGE, blades, 0.6, 1.0)
 			fall.position.y = 3.0
 			fall.create_tween().tween_property(fall, "position:y", 0.0, 0.13).set_ease(Tween.EASE_IN)
-			SlashFx.sweep(root, MOON, 2.3, 0.5, [[SlashFx.across(Vector3(0, 0, 0.2), 1.5 * sc, 0.6), 0.12], [SlashFx.across(Vector3(0, 0, 0.2), 1.5 * sc, 1.57, true), 0.18], [SlashFx.across(Vector3(0, 0, 0.2), 1.5 * sc, 2.5), 0.24]], 0.45, {"cover": 0.7})
+			SlashFx.sweep(root, MOON, 2.3, 0.5, [[SlashFx.across(Vector3(0, 0, 0.2), 1.9 * sc, 0.6), 0.12], [SlashFx.across(Vector3(0, 0, 0.2), 1.9 * sc, 1.57, true), 0.18], [SlashFx.across(Vector3(0, 0, 0.2), 1.9 * sc, 2.5), 0.24]], 0.45, {"cover": 0.7})
 			_chips(root, 10, sc)
 
 

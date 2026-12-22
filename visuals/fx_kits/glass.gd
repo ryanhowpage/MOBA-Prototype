@@ -6,9 +6,11 @@ extends FxKit
 const PRISM := ["C03A90", "FF9AD8", "FFFFFF"]
 ## The colors a white ray splits into.
 const SPLIT := [["B8860F", "FFD65C", "FFFFFF"], ["C03A90", "FF8CD2", "FFFFFF"], ["6A2AC8", "C08CFF", "FFFFFF"]]
-const DEEP := Color("C25A96")
-const PALE := Color("FFF0FA")
-const ECHO := Color("B98CFF")
+const DEEP := Color("A01E74")
+const PALE := Color("FF9ADC")
+## The echoes: where a knife might be instead.
+const ECHO := Color("5226B4")
+const FAINT := Color("C49AFF")
 
 
 func _init() -> void:
@@ -18,12 +20,12 @@ func _init() -> void:
 
 
 static func _grow(root: Node3D, pieces: Array, life: float, low := DEEP) -> void:
-	RiseFx.up(root, RiseFx.crystal(), low, PALE, pieces, life, 0.7)
+	RiseFx.up(root, RiseFx.crystal(), low, PALE if low == DEEP else FAINT, pieces, life, 1.3)
 
 
 static func _break(root: Node3D, count: int, at: Vector3, size: float, out: float, up: float, opts := {}) -> void:
-	TossFx.fling(root, TossFx.shard(), Color("FFC4E4"), PALE, count, at,
-		{"size": size, "out": out, "up": up, "life": 0.85, "heat": 0.7, "metal": 0.2, "rough": 0.1}.merged(opts, true))
+	TossFx.fling(root, TossFx.shard(), Color("D84AA0"), PALE, count, at,
+		{"size": size, "out": out, "up": up, "life": 0.85, "heat": 1.0, "metal": 0.2, "rough": 0.1}.merged(opts, true))
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -155,7 +157,9 @@ func struck(_ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 	var chest := Vector3(0, 1.05 * sc, 0)
 	for i in 3:
 		var fan := away.rotated(Vector3.UP, (i - 1) * 0.55) + Vector3(0, 0.45 - 0.12 * i, 0)
-		RayFx.light(root, SPLIT[i], [[chest, fan * 1.7 * sc, 0.42 * sc, 0.03 * i]], 0.5, {"taper": -0.9, "tip": 0.85, "boil": 0.3, "foot": 0.1})
+		RayFx.light(root, SPLIT[i], [[chest, fan * 2.1 * sc, 0.55 * sc, 0.03 * i]], 0.5, {"taper": -0.9, "tip": 0.85, "boil": 0.3, "foot": 0.1})
 	RayFx.light(root, PRISM, [[chest - away * 1.3 * sc, away * 1.35 * sc, 0.2 * sc, 0.0]], 0.35, {"boil": 0.2, "tip": 0.05})
-	_grow(root, [[Transform3D(Basis(Vector3.BACK, 0.3) * Basis.from_scale(Vector3(0.36, 0.8, 0.3) * sc), chest - Vector3(0, 0.4, -0.2) * sc), 0.0]], 0.5)
+	_grow(root, [[Transform3D(Basis(Vector3.BACK, 0.3) * Basis.from_scale(Vector3(0.34, 1.0, 0.28) * sc), chest - Vector3(-0.1, 0.45, 0.25) * sc), 0.0],
+		[Transform3D(Basis(Vector3.BACK, -0.5) * Basis.from_scale(Vector3(0.24, 0.8, 0.2) * sc), chest + Vector3(0.1, -0.35, -0.25) * sc), 0.03]], 0.6)
+	_break(root, 6, chest, 0.24 * sc, 2.8, 2.8)
 	return true

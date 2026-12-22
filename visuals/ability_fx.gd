@@ -363,9 +363,13 @@ static func cast(ev: Dictionary) -> void:
 		"nightfall":
 			# Dead of Night: a dark ring rolls out as far as it reaches.
 			var r := _ability_radius(u, "R", 10.0)
-			shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
-			shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
-			nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
+			if rec.form == "kit":
+				# The kit draws the dark; this only shows how far it goes.
+				shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r, 0.6, 0.025)
+			else:
+				shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
+				shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
+				nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
 		"light_delay":
 			# Light Delay: a thin red line to the marked Voyager.
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))

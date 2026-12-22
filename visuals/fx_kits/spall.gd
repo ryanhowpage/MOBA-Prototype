@@ -5,8 +5,8 @@ extends FxKit
 ## Edge, body and heart of the seam's fire, and the glow of cut crystal.
 const SEAM := ["C46A08", "FFC02E", "FFF6C8"]
 const GLOW := ["5A22B0", "BE8CFF", "FBF4FF"]
-const DEEP := Color("5B2FA8")
-const PALE := Color("E2CCFF")
+const DEEP := Color("4A1C9C")
+const PALE := Color("C08CFF")
 const ROCK := Color("6E5F55")
 const GOLD := Color("FFC83C")
 const DUST := [Color("5A4C40"), Color("B8A48C")]
@@ -19,7 +19,7 @@ func _init() -> void:
 
 
 static func _crystal(root: Node3D, pieces: Array, life: float) -> void:
-	RiseFx.up(root, RiseFx.crystal(), DEEP, PALE, pieces, life, 0.7)
+	RiseFx.up(root, RiseFx.crystal(), DEEP, PALE, pieces, life, 1.2)
 
 
 ## Slabs of rock with a vein of gold along the top.
@@ -28,7 +28,7 @@ static func _ore(root: Node3D, count: int, r: float, size: Vector3, life: float,
 
 
 static func _chips(root: Node3D, count: int, at: Vector3, size: float, out: float, up: float, opts := {}) -> void:
-	TossFx.fling(root, TossFx.shard(), Color("9A6AE8"), PALE, count, at, {"size": size, "out": out, "up": up, "life": 0.8, "heat": 0.8, "metal": 0.1, "rough": 0.15}.merged(opts, true))
+	TossFx.fling(root, TossFx.shard(), Color("6A34C4"), PALE, count, at, {"size": size, "out": out, "up": up, "life": 0.8, "heat": 1.1, "metal": 0.1, "rough": 0.15}.merged(opts, true))
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -56,7 +56,8 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	if rec.ground == "crystal_shot":
 		FlameFx.light(root, SEAM, [[Vector3(0, 1.0 * sc, 0) + aim * 1.1, 0.75, 1.1, 0.0, aim]], 0.25)
 		return
-	# Kickback: he fires the drill at the deck in front of him and rides it back.
+	# Kickback: he lets the drill go off behind him and rides the kick.
+	aim = -aim
 	var blast := []
 	for i in 5:
 		var way := aim.rotated(Vector3.UP, (i - 2) * 0.28)
@@ -70,12 +71,20 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	_chips(root, 9, Vector3(0, 0.6, 0) + aim * 0.9, 0.26, 4.0, 2.8, {"aim": aim})
 
 
-## His boots plough the deck on the way back.
+## His boots plough the deck all the way.
 func dash(u, _rec: Dictionary) -> bool:
 	WakeFx.dash(u, 0.7, func(root: Node3D, way: Vector3, n: int) -> void:
 		var side := way.cross(Vector3.UP)
 		PuffFx.burst(root, DUST[0], DUST[1], [[side * 0.3, side * 0.9 - way, 0.85, 0.0], [-side * 0.3, -side * 0.9 - way, 0.85, 0.03]], 0.7, 0.5)
 		RiseFx.up(root, RiseFx.slab(), ROCK, GOLD, [[Transform3D(Basis(way, 0.5 if n % 2 == 0 else -0.5) * Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3(0.4, 0.4, 0.5)), side * (0.35 if n % 2 == 0 else -0.35)), 0.0]], 0.5, 1.0, 0.72))
+	return true
+
+
+## Kickback leaves the drill hot: a lick of fire off his boots.
+func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
+	if rec.ground != "kickback":
+		return false
+	FlameFx.light(root, SEAM, FlameFx.ring(6, 0.55 * sc, 0.45, 0.9 * sc), 0.45)
 	return true
 
 

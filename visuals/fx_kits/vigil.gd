@@ -4,8 +4,8 @@ extends FxKit
 
 ## Glow, body and heart of the light in the glass.
 const LIGHT := ["5A22B0", "BE8CFF", "FBF4FF"]
-const DEEP := Color("5B2FA8")
-const PALE := Color("E2CCFF")
+const DEEP := Color("44189A")
+const PALE := Color("B98AFF")
 const HULL := Color("66708A")
 const TRIM := Color("B98CFF")
 const DECK := Color("59637A")
@@ -20,7 +20,7 @@ func _init() -> void:
 
 
 static func _glass(root: Node3D, pieces: Array, life: float) -> void:
-	RiseFx.up(root, RiseFx.crystal(), DEEP, PALE, pieces, life, 0.75)
+	RiseFx.up(root, RiseFx.crystal(), DEEP, PALE, pieces, life, 1.2)
 
 
 func _plates(root: Node3D, count: int, r: float, size: Vector3, life: float, delay := 0.0, turn := 0.0) -> void:
@@ -32,13 +32,13 @@ func _slabs(root: Node3D, count: int, r: float, size: Vector3, life: float, dela
 
 
 static func _chips(root: Node3D, count: int, at: Vector3, size: float, out: float, up: float, opts := {}) -> void:
-	TossFx.fling(root, TossFx.shard(), Color("9A6AE8"), PALE, count, at, {"size": size, "out": out, "up": up, "life": 0.85, "heat": 0.8, "metal": 0.1, "rough": 0.15}.merged(opts, true))
+	TossFx.fling(root, TossFx.shard(), Color("6A34C4"), PALE, count, at, {"size": size, "out": out, "up": up, "life": 0.85, "heat": 1.1, "metal": 0.1, "rough": 0.15}.merged(opts, true))
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"closing_gap":
-			_slabs(root, 7, 0.65 * sc, Vector3(0.5, 0.5, 0.6) * sc, 0.5)
+			_slabs(root, 7, 0.75 * sc, Vector3(0.75, 0.75, 0.8) * sc, 0.5)
 			PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(8, 0.4 * sc, 0.85 * sc, 2.4, 0.3), 0.7, 0.5)
 		"breakwater":
 			_plates(root, 7, 1.15 * sc, Vector3(0.95, 1.25, 0.9) * sc, 0.85)
@@ -47,8 +47,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_breach(root, sc)
 		"fixation":
 			# The glass creeps up the arm: a coil of it winds around her.
-			StrandFx.up(root, StrandFx.helix(1.6, 0.6), LIGHT, [[Transform3D(Basis.from_scale(Vector3(0.62, 1.7, 0.62) * sc), Vector3(0, 0.15, 0)), 0.0, 0.17 * sc]], 0.6, {"draw_time": 0.3, "spin": 3.0})
-			_glass(root, RiseFx.ring(5, 0.55 * sc, Vector3(0.16, 0.6, 0.16) * sc, 0.4), 0.55)
+			StrandFx.up(root, StrandFx.helix(1.6, 0.6), LIGHT, [[Transform3D(Basis.from_scale(Vector3(0.85, 2.0, 0.85) * sc), Vector3(0, 0.1, 0)), 0.0, 0.24 * sc]], 0.75, {"draw_time": 0.3, "spin": 3.0})
+			_glass(root, RiseFx.ring(7, 0.75 * sc, Vector3(0.24, 0.95, 0.24) * sc, 0.45), 0.65)
 		_:
 			_glass(root, RiseFx.ring(6, 0.65 * sc, Vector3(0.2, 0.75, 0.2) * sc, 0.55), 0.5)
 			SlashFx.sweep(root, LIGHT, 2.8, 0.42, [[SlashFx.at(Vector3(0, 1.0, 0) * sc, 1.15 * sc, 0.4, 0.3), 0.0]], 0.35)
@@ -104,7 +104,7 @@ func dash(u, rec: Dictionary) -> bool:
 		var side := way.cross(Vector3.UP)
 		var torn := []
 		for s in [-1.0, 1.0]:
-			torn.append([Transform3D(Basis(way, s * 0.55) * Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3(0.55, 0.5 + 0.2 * RiseFx.odd(n + int(s)), 0.6)), side * s * 0.5), 0.0])
+			torn.append([Transform3D(Basis(way, s * 0.55) * Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3(1.0, 0.7 + 0.3 * RiseFx.odd(n + int(s)), 0.9)), side * s * 0.55), 0.0])
 		RiseFx.up(root, RiseFx.slab(), DECK, TRIM, torn, 0.5, 0.9, 0.85)
 		PuffFx.burst(root, DUST[0], DUST[1], [[side * 0.4, side * 1.2 - way, 0.9, 0.0], [-side * 0.4, -side * 1.2 - way, 0.9, 0.03]], 0.7, 0.45))
 	return true

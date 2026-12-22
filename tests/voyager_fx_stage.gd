@@ -114,11 +114,21 @@ func _film(id: String) -> void:
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
+		elif key != "P" and p.abilities[key].kind == "cone":
+			# A strike short enough to miss from here: bring the enemy into it.
+			enemy.global_position = p.global_position + Vector3(p.abilities[key].cast_range * 0.7, 0, 0)
+		if key != "P" and p.data.passive != null and p.data.passive.trigger == "stack_marks":
+			# Some abilities only go off on a marked enemy.
+			StackMarks.add(p, enemy, 3, 3, 6.0)
 		await _frames(12)
 		var life := 1.1
 		if key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
 			p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
+			if p.data.passive.effect == "spellblade":
+				# The charge, then the attack that spends it.
+				get_tree().create_timer(0.35).timeout.connect(func() -> void:
+					Game.emit_fx("passive", p, null, {"target": enemy, "effect": "spellblade_hit"}))
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0

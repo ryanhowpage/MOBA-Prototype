@@ -62,11 +62,12 @@ static func at(pos: Vector3, r: float, yaw := 0.0, roll := 0.0, back := false) -
 	return Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis.from_scale(Vector3(-r if back else r, r, r)), pos)
 
 
-## A crescent across a target, seen face on: it stands up at `pos`, `r` in
-## radius, rolled `roll` radians, bulging the way it was swung.
+## A crescent across a target, seen face on: it stands up, `r` in radius and
+## rolled `roll` radians, with the middle of the stroke cutting through `pos`.
 static func across(pos: Vector3, r: float, roll: float, back := false) -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, -0.75) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, -PI / 2.0)
-			* Basis.from_scale(Vector3(-r if back else r, r, r)) * Basis.from_scale(Vector3.ONE), pos)
+	var turn := Basis(Vector3.RIGHT, -0.75) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, -PI / 2.0) \
+			* Basis.from_scale(Vector3(-r if back else r, r, r))
+	return Transform3D(turn, pos - turn * Vector3(0, 0, 0.8))
 
 
 static func crescent(wide: float, thick: float) -> ArrayMesh:
