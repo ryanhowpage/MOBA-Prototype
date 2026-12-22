@@ -1,0 +1,157 @@
+extends Node3D
+## Film strips of one Voyager's effects on a bare deck, lit like a match.
+## It loads no map, so it is quick even on a cloud machine without a
+## graphics card:
+##   xvfb-run -a godot --path . --audio-driver Dummy --rendering-driver vulkan \
+##     --fixed-fps 30 res://tests/voyager_fx_stage.tscn -- names=flashpoint out=/tmp/fx
+## Writes <id>.png: a row per ability (passive, Q, W, E, R) and a column per
+## moment, from the cast to the effect's end. keys=Q,R limits the rows,
+## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
+## view=enemy shows what the other team sees, cols= changes the moments.
+## (tests/ability_fx_capture.tscn shows the effects in a real match.)
+
+const VIEW := Vector2i(560, 380)
+const TARGET := Vector3(2.2, 0, 0)
+
+var _out := "user://fx_stage"
+var _names: PackedStringArray = []
+var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
+var _cols := 6
+var _enemy_view := false
+var _frames_too := false
+var _main: Node
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			_out = a.substr(4)
+		elif a.begins_with("names="):
+			_names = a.substr(6).split(",")
+		elif a.begins_with("keys="):
+			_keys = a.substr(5).split(",")
+		elif a.begins_with("cols="):
+			_cols = maxi(a.substr(5).to_int(), 2)
+		elif a == "view=enemy":
+			_enemy_view = true
+		elif a == "frames=on":
+			_frames_too = true
+	DirAccess.make_dir_recursive_absolute(_out)
+	get_window().size = VIEW
+	Game.reset()
+	Game.world = self
+	_build_deck()
+	FxDirector.attach(self)
+	for id in _names:
+		await _film(id)
+	get_tree().quit()
+
+
+func _exit_tree() -> void:
+	if _main != null:
+		_main.free()
+
+
+## The match's own sun, tone mapping, glow and outline over a flat deck.
+func _build_deck() -> void:
+	_main = preload("res://core/main.gd").new()
+	_main._build_environment()
+	for n in _main.get_children():
+		_main.remove_child(n)
+		add_child(n)
+	var deck := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(60, 60)
+	deck.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.34, 0.35, 0.41)
+	mat.roughness = 0.9
+	deck.material_override = mat
+	add_child(deck)
+	var cam := Camera3D.new()
+	cam.fov = 50.0
+	add_child(cam)
+	cam.global_position = Vector3(0, 6.6, 6.2)
+	cam.look_at(Vector3(0, 0.6, 0))
+	cam.make_current()
+	Game.camera = cam
+
+
+func _voyager(id: String, team: int, at: Vector3) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/%s.tres" % id), team)
+	add_child(c)
+	c.global_position = at
+	return c
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _film(id: String) -> void:
+	var rows: Array = []
+	for key in _keys:
+		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
+		var ally := _voyager("rivet" if id != "rivet" else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
+		var enemy := _voyager("bloom", Game.TEAM_RED, TARGET)
+		Game.player = p
+		AbilityFx.viewer_team = enemy.team if _enemy_view else p.team
+		while p.level < 18:
+			p.gain_xp(p.xp_to_next())
+		p.skill_points = 20
+		for k in p.ability_order:
+			while p.order_level_ability(k):
+				pass
+		enemy.max_hp = 9000.0
+		enemy.hp = enemy.max_hp
+		ally.hp = ally.max_hp * 0.5
+		p.face_point(enemy.global_position)
+		enemy.face_point(p.global_position)
+		if key != "P" and p.abilities[key].kind.begins_with("ally_"):
+			# An ally ability: stand the ally where there is room to see it.
+			ally.global_position = Vector3(2.4, 0, 0.8)
+			enemy.global_position = Vector3(1.4, 0, -4.0)
+			p.face_point(ally.global_position)
+		await _frames(12)
+		var life := 1.1
+		if key == "P":
+			# An aura passive helps an ally, the rest go off on an enemy.
+			p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
+		else:
+			var a: AbilityData = p.abilities[key]
+			p.cooldowns[key] = 0.0
+			p.mana = p.max_mana
+			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+			if not p.cast(key, aim):
+				print("%s %s did not cast" % [id, key])
+			life = a.delay + (clampf(a.duration, 1.1, 3.0) if a.kind in ["field", "shield"] else 1.1)
+		var row: Array = []
+		var at := 2
+		await _frames(2)
+		for i in _cols:
+			var want := roundi(lerpf(2.0, life * 30.0, pow(float(i) / (_cols - 1), 0.85)))
+			while at < want:
+				await _frames(1)
+				at += 1
+				if _frames_too:
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, key, at], 0.92)
+			await RenderingServer.frame_post_draw
+			row.append(get_viewport().get_texture().get_image())
+		rows.append(row)
+		print("%s %s filmed" % [id, key])
+		for n in get_tree().get_nodes_in_group("ability_fx"):
+			n.queue_free()
+		for c in [p, ally, enemy]:
+			c.queue_free()
+		await _frames(20)
+	var sheet := Image.create(VIEW.x * _cols, VIEW.y * rows.size(), false, Image.FORMAT_RGB8)
+	for y in rows.size():
+		for x in _cols:
+			var shot: Image = rows[y][x]
+			shot.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, VIEW), Vector2i(x, y) * VIEW)
+	sheet.save_png("%s/%s.png" % [_out, id])
+	print("wrote %s/%s.png" % [_out, id])

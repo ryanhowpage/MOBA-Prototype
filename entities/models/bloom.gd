@@ -23,6 +23,13 @@ var _spores: Array[Node3D] = []
 var _filter_mat: StandardMaterial3D
 var _plant_mat: StandardMaterial3D
 var _plants: Array[Node3D] = []
+## Loose cloth and gear to swing: the coat's two tails (his left and right),
+## the front apron, the tip of the hood and the watering can under the dome.
+var _coat_l: Node3D
+var _coat_r: Node3D
+var _apron: Node3D
+var _hood: Node3D
+var _can: Node3D
 
 
 func _build() -> void:
@@ -85,6 +92,12 @@ func _build() -> void:
 		var sp := pivot(Vector3.ZERO, self)
 		part(sphere(0.06, 8), spore_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, sp)
 		_spores.append(sp)
+	# Swing pivots, last so no other node's number shifts.
+	_coat_l = pivot(Vector3(0.12, 0.2, -0.1), hips)
+	_coat_r = pivot(Vector3(-0.12, 0.2, -0.1), hips)
+	_apron = pivot(Vector3(0, 0.24, 0.16), hips)
+	_hood = pivot(Vector3(0, 0.22, -0.05), head)
+	_can = pivot(Vector3(0.1, -0.33, -0.2), _dome)
 
 
 func _pose(_delta: float) -> void:
