@@ -421,12 +421,19 @@ class RelayKeeper(discord.Client):
                     continue
                 if holds.hold_until(self.store, ch, utcnow()):
                     continue  # held until go-live: announce on the first pass after it
+                if ch == "beta":
+                    # DEV publishes after every merge; its post goes out at most once per digest
+                    # interval, for the newest build, with every patch note since the last post.
+                    hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
+                    if time.time() - float(self.store.get("build:beta:posted", 0)) < hours * 3600:
+                        continue
                 target = self.channel_for(purpose)
                 if target is None:
                     continue  # not set up yet: keep it pending until a channel is picked
                 fresh = new_entries(notes, seen)
                 await self.post_replacing(f"build:{ch}", target, build_announcement(ch, m, fresh, self.cfg.download_url))
                 self.store.set(f"build:{ch}", version)
+                self.store.set(f"build:{ch}:posted", time.time())
                 self.store.set(f"notes_seen:{ch}", sorted(seen | {entry_key(e) for e in notes}))
             lv = builds.get("launcher")
             if lv:

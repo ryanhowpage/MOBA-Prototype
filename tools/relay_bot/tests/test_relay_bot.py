@@ -171,6 +171,43 @@ class OutboxTests(unittest.TestCase):
             self.assertTrue((d / "thread" / "status" / "heartbeat.json").exists())
 
 
+class BuildPostTests(unittest.TestCase):
+    def test_dev_builds_post_once_per_digest_interval(self):
+        import asyncio
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, Mock
+        from relay_bot.bot import RelayKeeper
+
+        class FakeStore(dict):
+            set = dict.__setitem__
+
+        note = lambda t: {"date": "2026-12-22", "title": t, "notes": [t]}  # noqa: E731
+        store = FakeStore({"build:beta": "0.18.1", "build:main": "0.17"})
+        builds = {"main": {"version": "0.17"}, "launcher": None}
+        bot = SimpleNamespace(store=store, current_builds=AsyncMock(return_value=builds), channel_for=lambda p: p,
+                              post_replacing=AsyncMock(), cfg=SimpleNamespace(download_url="https://x"),
+                              ok=Mock(), report=AsyncMock())
+
+        def look(version, *titles):
+            builds["beta"] = {"version": version, "notes": [note(t) for t in titles]}
+            asyncio.run(RelayKeeper.builds_loop.coro(bot))
+            bot.report.assert_not_awaited()
+            return bot.post_replacing.await_count
+
+        self.assertEqual(look("0.18.2", "first"), 1)
+        self.assertEqual(look("0.18.3", "second", "first"), 1)
+        self.assertEqual(look("0.18.4", "third", "second", "first"), 1)
+        builds["main"] = {"version": "0.18"}
+        self.assertEqual(look("0.18.4", "third", "second", "first"), 2)  # LIVE never waits
+        store["build:beta:posted"] = time.time() - 25 * 3600
+        self.assertEqual(look("0.18.4", "third", "second", "first"), 3)
+        text = bot.post_replacing.await_args.args[2]
+        self.assertIn("0.18.4", text)
+        self.assertIn("- second", text)
+        self.assertNotIn("- first", text)
+
+
 class StoreTests(unittest.TestCase):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as d, ExitStack() as cleanup:
