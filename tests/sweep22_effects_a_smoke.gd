@@ -131,3 +131,11 @@ func _marks() -> void:
 	Game.match_time += 0.3
 	rows = MarkFx.rows(victim)
 	check(rows.size() == 1 and rows[0][1] == 1 and is_equal_approx(rows[0][3], 3.2), "V26 remaining hit gets its own expiry")
+
+	src.inventory.slots[0] = load("res://data/items/hullbreaker_lance.tres")
+	ItemPassivesA.split_plating(src.inventory, victim, 100.0, true)
+	src.inventory.slots[0] = null
+	rows = MarkFx.rows(victim)
+	check(rows.size() == 1 and rows[0][0] == "split" and rows[0][1] == 1, "V44 split plates survive a sale")
+	Game.match_time += 4.1
+	check(MarkFx.rows(victim).is_empty(), "V44 plates go when Kinetic Resist returns")

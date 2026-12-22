@@ -158,10 +158,17 @@ static func _item_rows(u: Champion, out: Array) -> void:
 		var left: float = e.until - now
 		if left <= 0.0:
 			continue
+		# Split Plating stays on the victim even if the attacker sells the Lance.
+		if key == ItemPassivesA.SPLIT:
+			var split: ItemData = preload("res://data/items/hullbreaker_lance.tres")
+			var n := roundi(-float(e.stats.armor) / maxf(split.param("armor", 1.0), 0.01))
+			if n > 0:
+				out.append(["split", n, int(split.param("max_stacks", 3.0)), left, null])
+			continue
 		if key == "item_bond":
 			out.append(["bond", 1, 1, left, null])
 		for pair in [["armor", "less_k_res"], ["energy_resist", "less_e_res"], ["attack_speed_pct", "slow_hands"]]:
-			if float(e.stats.get(pair[0], 0.0)) < 0.0 and key != ItemPassivesA.SPLIT:
+			if float(e.stats.get(pair[0], 0.0)) < 0.0:
 				less[pair[1]] = maxf(left, less.get(pair[1], 0.0))
 	for kind in less:
 		out.append([kind, 1, 1, less[kind], null])
@@ -172,12 +179,6 @@ static func _item_rows(u: Champion, out: Array) -> void:
 			out.append(["breakout", 1, 1, c.stow_mark_until - now, c])
 		if c.inventory == null:
 			continue
-		var split: ItemData = c.inventory.find_effect("split_plating")
-		if split != null and u.timed_stats.has(ItemPassivesA.SPLIT) and not out.any(func(r: Array) -> bool: return r[0] == "split"):
-			var e: Dictionary = u.timed_stats[ItemPassivesA.SPLIT]
-			var n := roundi(-float(e.stats.armor) / maxf(split.param("armor", 1.0), 0.01))
-			if e.until > now and n > 0:
-				out.append(["split", n, int(split.param("max_stacks", 3.0)), e.until - now, c])
 		var hits: Array = c.inventory.passives_b.fault_hits(u.get_instance_id())
 		var fault: ItemData = c.inventory.find_effect("fault_line") if not hits.is_empty() else null
 		if fault != null:
