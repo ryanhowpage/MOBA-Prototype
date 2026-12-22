@@ -669,7 +669,13 @@ static func passive(ev: Dictionary) -> void:
 	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
 		return
 	if rec.form == "kit":
+		var own = u.data.passive if u.get("data") != null else null
+		if own != null:
+			# How far it reaches, for a kit that draws a passive's real size.
+			rec["reach"] = own.alternate_radius if pe != "" and pe == own.alternate_effect and own.alternate_radius > 0.0 else own.radius
 		cast_form(root, rec, sc * 0.8)
+		if pe in ["shield_allies", "damage_enemies"]:
+			return
 	if _struck(ev, u, ev.get("tgt"), rec):
 		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
@@ -1213,7 +1219,7 @@ static func dress_shot(shot) -> void:
 	else:
 		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
-	var front: bool = rec.shape == "front"
+	var front: bool = rec.shape == "front" or (shot.ability != null and shot.ability.kind == "wave")
 	if front:
 		# A wide wave front: the team halo is a glowing band along its foot
 		# instead of one huge disc, so it reads as a wall, not a ball.
