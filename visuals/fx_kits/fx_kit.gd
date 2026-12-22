@@ -132,3 +132,18 @@ func cone(_cone, _root: Node3D, _rec: Dictionary) -> bool:
 ## flares them when zone.flare() jumps to 1 (Flashover).
 func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
+
+
+## The passive going off on `target`, right after cast() drew it on `u`. `ev`
+## is the event (ev.pe names what happened) and `root` stays in the world at
+## the target's feet. True when this is the whole picture, so the plain flash
+## and sparks stay away.
+func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
+
+
+## A hold-to-charge ability getting ready. Called once; `root` stays at the
+## Voyager's feet and shows only while it charges. charge.fraction() is how
+## full it is, 0 to 1.
+func charging(_charge: ChargeFx, _root: Node3D, _rec: Dictionary) -> void:
+	pass
