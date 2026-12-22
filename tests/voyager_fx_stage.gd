@@ -194,6 +194,9 @@ func _film(id: String) -> void:
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
+		if key != "P" and p.abilities[key].kind == "cone":
+			# A strike short enough to miss from here: bring the enemy into it.
+			enemy.global_position = p.global_position + Vector3(p.abilities[key].cast_range * 0.7, 0, 0)
 		if id == "drone_druid" and row_key.length() > 1:
 			DroneDruidKit.shift(p, row_key.right(1).to_int() - 1)
 		if id == "drone_druid" and key == "R":
@@ -207,6 +210,9 @@ func _film(id: String) -> void:
 		if p.data.passive.effect == "planet_model" and key in ["W", "E"]:
 			# Orrery's planets: some to send and some to spin.
 			PlanetOrbiter.grant(p, p, 3, 8.0, p.abilities.R)
+		if key != "P" and p.data.passive != null and p.data.passive.trigger == "stack_marks":
+			# Some abilities only go off on a marked enemy.
+			StackMarks.add(p, enemy, 3, 3, 6.0)
 		await _frames(12)
 		var life := 1.1
 		if key == "P":
@@ -216,6 +222,10 @@ func _film(id: String) -> void:
 			elif id != "epoch":
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 			_own_passive(p, enemy)
+			if p.data.passive.effect == "spellblade":
+				# The charge, then the attack that spends it.
+				get_tree().create_timer(0.35).timeout.connect(func() -> void:
+					Game.emit_fx("passive", p, null, {"target": enemy, "effect": "spellblade_hit"}))
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0

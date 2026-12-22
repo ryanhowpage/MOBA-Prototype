@@ -182,10 +182,10 @@ const RECIPES := {
 	"astronaut:R": ["E8F4FF", "FFEC7A", "stars", "runway", "kit", ""],
 	"passive:astronaut": ["F2F6FF", "FFEC7A", "stars", "charge", "kit", ""],
 	# Nebula-Touched update: violet nebula accents over each champion's light.
-	"wane:Q": ["AE6BFF", "E8ECF4", "dusk", "", "spiral", "star"],
-	"wane:W": ["692FB0", "AE6BFF", "dusk", "vortex", "sigil", ""],
-	"wane:E": ["FB9CFF", "F4F4F4", "dusk", "dots", "wings", ""],
-	"wane:R": ["401A70", "CA9CFF", "dusk", "spiral", "nova", ""],
+	"wane:Q": ["AE6BFF", "E8ECF4", "dusk", "lightless", "kit", "dark_star"],
+	"wane:W": ["692FB0", "AE6BFF", "dusk", "shade_pool", "kit", ""],
+	"wane:E": ["FB9CFF", "F4F4F4", "dusk", "starfall", "kit", ""],
+	"wane:R": ["401A70", "CA9CFF", "dusk", "eleventh_hour", "kit", ""],
 	"passive:wane": ["8C4FD8", "E8ECF4", "dusk", "", "crown", ""],
 	# Lodestar: warm gold starlight on the "stars" motif.
 	"lodestar:Q": ["FFF48A", "FFFFFF", "stars", "starline", "kit", "guide_star"],
@@ -202,10 +202,10 @@ const RECIPES := {
 	# Flock Mark pop (BETA): the drones burst red and fold back as a shield.
 	"passive:corvid/flock_pop": ["FF2A9C", "8A90B8", "drones", "", "burst", ""],
 	# Sable: night-watch blue blades and star specks ("nightblade").
-	"sable:Q": ["966FFF", "F88CFF", "nightblade", "", "ring", ""],
-	"sable:W": ["A9BCFF", "966FFF", "nightblade", "", "ring", "knife"],
-	"sable:E": ["593AA8", "A9BCFF", "nightblade", "", "implode", ""],
-	"sable:R": ["472B8C", "D8E2FF", "nightblade", "reticle", "nova", ""],
+	"sable:Q": ["966FFF", "F88CFF", "nightblade", "moon_cut", "kit", ""],
+	"sable:W": ["A9BCFF", "966FFF", "nightblade", "moon_throw", "kit", "night_knife"],
+	"sable:E": ["593AA8", "A9BCFF", "nightblade", "night_step", "kit", ""],
+	"sable:R": ["472B8C", "D8E2FF", "nightblade", "dead_of_night", "kit", ""],
 	"passive:sable": ["AD8FFF", "E8F0FF", "nightblade", "", "crown", ""],
 	"passive:sable/marks": ["966FFF", "FFFFFF", "nightblade", "", "ring", ""],
 	"passive:sable/detonate": ["DDE6FF", "754AE0", "nightblade", "", "burst", ""],
@@ -302,28 +302,28 @@ const RECIPES := {
 	"rover:R": ["D8C448", "FFF0C0", "dust", "borehole", "kit", ""],
 	"passive:rover": ["E0D380", "FFFFFF", "dust", "tread", "kit", ""],
 
-	"vigil:Q": ["814FB8", "4FEDF7", "crystal", "chevrons", "pillar", ""],
-	"vigil:W": ["CA9CFF", "FFFFFF", "crystal", "cracks", "ring", ""],
-	"vigil:E": ["B17FE8", "4FEDF7", "crystal", "", "burst", "lance"],
-	"vigil:R": ["C9A6FF", "FF8CF8", "crystal", "cracks", "nova", ""],
+	"vigil:Q": ["814FB8", "4FEDF7", "crystal", "closing_gap", "kit", ""],
+	"vigil:W": ["CA9CFF", "FFFFFF", "crystal", "breakwater", "kit", ""],
+	"vigil:E": ["B17FE8", "4FEDF7", "crystal", "shard_lash", "kit", "glass_lash"],
+	"vigil:R": ["C9A6FF", "FF8CF8", "crystal", "let_it_take", "kit", ""],
 	"passive:vigil": ["A87AE0", "E8ECF4", "crystal", "", "crown", ""],
 	# Fixation (BETA spellblade): the charge creeps up the glass arm, the
 	# charged hit shatters white-violet on the target.
-	"passive:vigil/spellblade": ["CA9CFF", "E8ECF4", "crystal", "", "spiral", ""],
+	"passive:vigil/spellblade": ["CA9CFF", "E8ECF4", "crystal", "fixation", "kit", ""],
 	"passive:vigil/spellblade_hit": ["E8ECF4", "B17FE8", "crystal", "cracks", "burst", ""],
 
-	"hush:Q": ["4FEDF7", "CA9CFF", "static", "", "burst", "bolt"],
-	"hush:W": ["7AFCFF", "CA9CFF", "static", "waves", "nova", ""],
+	"hush:Q": ["4FEDF7", "CA9CFF", "static", "feedback", "kit", "spike"],
+	"hush:W": ["7AFCFF", "CA9CFF", "static", "dead_air", "kit", ""],
 	"hush:W_mark": ["66F6FF", "CA9CFF", "static", "", "ring", ""],
 	"hush:E_hit": ["CA9CFF", "4FEDF7", "static", "", "burst", ""],
-	"hush:E": ["CA9CFF", "4FEDF7", "static", "", "spiral", ""],
-	"hush:R": ["803FD0", "7AFCFF", "static", "reticle", "implode", ""],
+	"hush:E": ["CA9CFF", "4FEDF7", "static", "signal_jump", "kit", ""],
+	"hush:R": ["803FD0", "7AFCFF", "static", "dropout", "kit", ""],
 	"passive:hush": ["66F6FF", "D8C8FF", "static", "", "crown", ""],
 
-	"spall:Q": ["FFD94D", "CA9CFF", "grit", "", "burst", "spear"],
-	"spall:W": ["FFE47A", "FFFFFF", "grit", "", "ring", ""],
-	"spall:E": ["FFCA2A", "FFEFA0", "grit", "chevrons", "spiral", ""],
-	"spall:R": ["B17FE8", "FFD94D", "grit", "cracks", "nova", ""],
+	"spall:Q": ["FFD94D", "CA9CFF", "grit", "crystal_shot", "kit", "crystal_round"],
+	"spall:W": ["FFE47A", "FFFFFF", "grit", "kickback", "kit", ""],
+	"spall:E": ["FFCA2A", "FFEFA0", "grit", "hot_vein", "kit", ""],
+	"spall:R": ["B17FE8", "FFD94D", "grit", "mother_lode", "kit", ""],
 	"passive:spall": ["E0C150", "C9A6FF", "grit", "", "crown", ""],
 
 	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "ladle", "kit", ""],
@@ -397,10 +397,10 @@ const RECIPES := {
 	"flashpoint:R": ["FFF152", "E69226", "embers", "meltdown", "kit", ""],
 	"passive:flashpoint": ["FFBA39", "FFEBC3", "embers", "pilot_light", "kit", ""],
 
-	"glass:Q": ["FFE0FA", "FFDF7A", "shards", "", "burst", "knife"],
-	"glass:W": ["FFB0F5", "FFFFFF", "shards", "", "wings", ""],
-	"glass:E": ["FFA6A6", "E0F0FF", "shards", "cracks", "ring", ""],
-	"glass:R": ["FFFFFF", "D48AFF", "shards", "", "nova", "swarm"],
+	"glass:Q": ["FFE0FA", "FFDF7A", "shards", "phase_knife", "kit", "phase_blade"],
+	"glass:W": ["FFB0F5", "FFFFFF", "shards", "slipstream", "kit", ""],
+	"glass:E": ["FFA6A6", "E0F0FF", "shards", "shatterpoint", "kit", ""],
+	"glass:R": ["DDA0FF", "FFFFFF", "shards", "thousand_edges", "kit", "edge_storm"],
 	"passive:glass": ["FFB0CD", "FFFFFF", "shards", "", "crown", ""],
 
 	"regolith:Q": ["C0A486", "F4F4F4", "debris", "ram_track", "kit", ""],
@@ -457,11 +457,11 @@ const RECIPES := {
 	# Mass Shell's speed slipstream, fading over 2.5 s (DEV rework).
 	"monolith:W/speed": ["C18CFF", "EEE6FF", "gravity", "chevrons", "wings", ""],
 
-	"null:Q": ["C14AFF", "FF4ADE", "void", "", "implode", ""],
-	"null:W": ["AF2AFF", "FF6AF8", "void", "", "spiral", ""],
-	"null:E": ["7E4AA0", "D9A0FF", "void", "chevrons", "burst", ""],
-	"null:R": ["FC2AFF", "A52AFF", "void", "vortex", "nova", ""],
-	"passive:null": ["D56AFF", "FFFFFF", "void", "", "burst", ""],
+	"null:Q": ["C14AFF", "FF4ADE", "void", "blink_door", "kit", ""],
+	"null:W": ["AF2AFF", "FF6AF8", "void", "void_edge", "kit", ""],
+	"null:E": ["7E4AA0", "D9A0FF", "void", "void_cut", "kit", ""],
+	"null:R": ["FC2AFF", "A52AFF", "void", "event_void", "kit", ""],
+	"passive:null": ["D56AFF", "FFFFFF", "void", "void_reset", "kit", ""],
 
 	"rime:Q": ["43E4F9", "CABEFF", "frost", "ice_lance", "kit", "spindle"],
 	"rime:W": ["86F5EB", "D6C4FF", "frost", "floe", "kit", ""],
