@@ -72,10 +72,10 @@ ROLL = (
 
 # The shell breaks inward on a white core.
 COLLAPSE = (
-    "".join(turn(plate("M48 18L66 14L82 20L74 38L63 48L56 34Z", STONE) + paint("M52 20L65 18L63 42L59 33Z", STONE_LIT) + edge("M76 24L68 32", INK, 3), a, 0, 0, k)
-            for a, k in ((8, 1.04), (62, 0.8), (108, 1.06), (170, 0.86), (216, 1.06), (268, 0.8), (314, 0.98)))
-    + flare("M64 44A20 20 0 1 1 63.9 44Z")
-    + disc(64, 64, 15, "#ffffff") + disc(64, 64, 7, INK, 1)
+    plate("M40 18L70 12L98 24L112 52L108 84L84 108L52 112L24 96L14 66L20 38Z", STONE) + paint("M42 23L69 17L92 27L70 40L46 44L26 62L19 64L25 41Z", STONE_LIT)
+    + edge("M64 62L70 14M64 62L110 54M64 62L84 106M64 62L26 94M64 62L22 38", INK, 6)
+    + plate("M64 34L74 48L92 46L84 62L94 78L76 78L66 94L56 80L36 82L44 66L34 50L54 48Z", "ACC") + disc(64, 64, 15, "#05040c", 4) + edge("M55 63A9 9 0 0 1 63 55", "#ffffff", 3)
+    + "".join(turn(plate("M50 -4H78V8H88L64 28L40 8H50Z", IVORY), a) for a in (0, 90, 270))
 )
 
 # --- Roche
@@ -233,3 +233,6 @@ V3 = {
     "corvid_passive": FLOCK_MARK, "corvid_q": PECK, "corvid_w": SCATTER, "corvid_e": REFORM, "corvid_r": FLOCK_STRIKE,
     "kite_passive": WINGWASH, "kite_q": VOLLEY, "kite_w": BOOST, "kite_e": RECOIL, "kite_r": BARRAGE,
 }
+
+# Its arrows would be cut off at the edge at full size.
+V3["accretor_r"] = turn(V3["accretor_r"], 0, 0, 0, 0.84)
