@@ -42,7 +42,7 @@ func _loose_parts() -> void:
 	_tails.rotation = Vector3(-0.3 * sin(gait_phase - 0.6) * walk - 0.4 * flare,
 			0.32 * snap, 0.68 * spin + 0.28 * wave)
 	var orbit := TAU * ease01(t) if cast_pulse > 0.0 else 0.0
-	var rattle := 0.12 * sin(3.0 * gait_phase) * walk + 0.38 * snap + 0.24 * wave
+	var rattle := 0.12 * sin(2.0 * gait_phase) * walk + 0.38 * snap + 0.24 * wave
 	_scrap_l.rotation = Vector3(rattle, orbit, -rattle)
 	_scrap_r.rotation = Vector3(-rattle, -orbit, rattle)
 
@@ -224,7 +224,7 @@ func _pose(_delta: float) -> void:
 	_coil_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
 	# Bounce flourish: the coil rings jump on the gauntlets and the arc
 	# crackles with every hop.
-	var hop := absf(sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	var hop := pow(sin(TAU * 3.0 * flourish_t()), 2.0) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	for i in _rings.size():
 		_rings[i].position.y += 0.025 * hop * (1.0 + i % 3)
 	_arc_mat.emission_energy_multiplier += 2.5 * hop

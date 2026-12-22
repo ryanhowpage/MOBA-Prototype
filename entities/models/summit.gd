@@ -354,9 +354,9 @@ func _pose(delta: float) -> void:
 		torso.rotation.z -= 0.04 * still
 		leg_r.rotation.z = -0.06 * still
 		leg_l.rotation.z = 0.02 * still
-		var look := sin(PI * clampf((ph - 0.12) / 0.3, 0.0, 1.0))
+		var look := sin(PI * ease01((ph - 0.12) / 0.3))
 		head.rotation = Vector3(-0.38 * look * still, 0.15 * look * still, 0)
-		var reach := sin(PI * clampf((ph - 0.5) / 0.28, 0.0, 1.0))
+		var reach := sin(PI * ease01((ph - 0.5) / 0.28))
 		_arm(arm_l, Vector3(-2.96, 0.25, -0.39), reach * still * windup_free())
 		if time > 0.0:
 			var scan := flourish()

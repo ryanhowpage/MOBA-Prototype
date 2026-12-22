@@ -85,7 +85,8 @@ func _pose(_delta: float) -> void:
 	# standing still it sways a little and she glances down at it.
 	arm_r.rotation = Vector3(-1.35 - attack_kick * 0.2, -0.25, -0.1)
 	_lantern.rotation = Vector3(1.35 + attack_kick * 0.2, 0, sin(time * 1.4) * 0.12 * still)
-	head.rotation = Vector3(0.12 * still * maxf(0.0, sin(time * 0.45)), -0.25 * still * maxf(0.0, sin(time * 0.45)), 0)
+	var glance := still * pow(maxf(0.0, sin(time * 0.45)), 2.0)
+	head.rotation = Vector3(0.12 * glance, -0.25 * glance, 0)
 	_coat.scale = Vector3(1.0 + move_blend * 0.05, 1.0, 1.0 + move_blend * 0.12)
 	_robe.rotation = Vector3(-move_blend * 0.12, 0, 0)
 	_arcs.scale = Vector3.ONE
