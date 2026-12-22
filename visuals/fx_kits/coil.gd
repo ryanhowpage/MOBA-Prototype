@@ -12,7 +12,7 @@ const SCRAP := Color("6B6478")
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/coil.gdshader")
-	grounds = ["discharge", "winding", "poles", "dipole", "collapse"]
+	grounds = ["discharge", "winding", "poles", "dipole", "field_collapse"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
@@ -20,7 +20,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"dipole":
 			# Charged Fist's own look is on the fist (aura) and behind the dash.
 			ArcFx.strike(root, SPARK, ArcFx.cage(5, 0.7 * sc, 1.3 * sc, 0.45), 0.3)
-		"collapse":
+		"field_collapse":
 			ArcFx.strike(root, SPARK, ArcFx.cage(8, 0.9 * sc, 2.4 * sc, 0.6, 0.2), 0.55)
 		"winding":
 			# The coils on his fists catch; land() draws the spin itself.
@@ -75,7 +75,7 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 			ArcFx.strike(root, SPARK, ArcFx.crawl(6, r, 0.6, 0.4, 0.05), 0.45)
 			PuffFx.burst(root, Color("4B4358"), Color("A596B8"), PuffFx.ring(12, r * 0.5, 0.8, 5.0, 0.5), 0.6, 0.35)
 			_sparks(root, Vector3(0, 0.8, 0), rec, 20)
-		"collapse":
+		"field_collapse":
 			_collapse(root, rec, r)
 		_:
 			# Both fists hit: filings stand up all round in the field, spike on spike.

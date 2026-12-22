@@ -358,9 +358,9 @@ const RECIPES := {
 	"bulkhead:R": ["DCE8EE", "FFE940", "panels", "decompress", "kit", ""],
 	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "brace", "kit", ""],
 
-	"chorus:Q": ["8F7AFF", "CCA0FF", "notes", "uplink", "kit", ""],
+	"chorus:Q": ["8F7AFF", "CCA0FF", "notes", "choir_link", "kit", ""],
 	"chorus:W": ["F8A0FF", "FFFFFF", "notes", "stave", "kit", ""],
-	"chorus:E": ["B970FF", "7AFFF3", "notes", "feedback", "kit", "howl"],
+	"chorus:E": ["B970FF", "7AFFF3", "notes", "howlround", "kit", "howl"],
 	"chorus:R": ["D28AFF", "7AFFF3", "notes", "broadcast", "kit", ""],
 	"passive:chorus": ["A88AFF", "E8D0FF", "notes", "harmonics", "kit", ""],
 	# Harmonics' two chords (BETA): Resonance is a cool blue consonant ring,
@@ -372,7 +372,7 @@ const RECIPES := {
 	"coil:W": ["805AFF", "FF3ACE", "magnet", "poles", "kit", ""],
 	## Charged Fist also uses this magnetic motif for its dash trail.
 	"coil:E": ["FF6AE7", "9AF9FF", "magnet", "dipole", "kit", ""],
-	"coil:R": ["E92AFF", "FFC2F6", "magnet", "collapse", "kit", ""],
+	"coil:R": ["E92AFF", "FFC2F6", "magnet", "field_collapse", "kit", ""],
 	"passive:coil": ["E07AF0", "A08AFF", "magnet", "discharge", "kit", ""],
 	# Polarity at 5 charges: a white-hot discharge arcing through the crowd.
 	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "discharge", "kit", ""],
@@ -435,7 +435,7 @@ const RECIPES := {
 	"kite:R": ["C2FF6A", "FFD26A", "drones", "strafe_box", "kit", ""],
 	"passive:kite": ["D1FF90", "FFFFFF", "drones", "wingwash", "kit", ""],
 
-	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "glint", "kit", "prism_star"],
+	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "triage_glint", "kit", "prism_star"],
 	"lumen:W": ["C0F6FF", "C0FFC4", "nanites", "nanite_mend", "kit", ""],
 	"lumen:E": ["D2FFF0", "FFFFFF", "nanites", "halo_field", "kit", ""],
 	"lumen:R": ["FFFFFF", "D09AFF", "nanites", "mass_reboot", "kit", ""],

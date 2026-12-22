@@ -8,20 +8,20 @@ const SOUR := ["7A1F8C", "FF73D5", "F2FFFD"]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/chorus.gdshader")
-	grounds = ["harmonics", "uplink", "stave", "feedback", "broadcast"]
+	grounds = ["harmonics", "choir_link", "stave", "howlround", "broadcast"]
 	shapes = ["howl"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	var glow := StrandFx.tint(rec.color)
 	match rec.ground:
-		"uplink":
+		"choir_link":
 			WaveFx.roll(root, glow, [[1.35 * sc, 1.35 * sc, 0.0]], 0.7, {"bars": 28.0, "waves": 5.0, "run": 4.0, "swell": Vector2(0.55, 1.0), "depth": 0.8})
 			_climb(root, glow, 4, 0.55 * sc, 1.9 * sc, 0.6)
 		"stave":
 			WaveFx.roll(root, glow, [[1.4 * sc, 0.55 * sc, 0.0]], 0.7, {"waves": 9.0, "swell": Vector2(0.4, 1.0)})
 			_notes(root, glow, 3, 0.75 * sc, 1.2 * sc, 0.42 * sc, 0.85)
-		"feedback":
+		"howlround":
 			WaveFx.roll(root, SOUR, [[1.5 * sc, 0.9 * sc, 0.0], [1.1 * sc, 0.6 * sc, 0.07]], 0.45, {"harsh": 1.0, "waves": 12.0, "swell": Vector2(0.35, 1.0)})
 		"broadcast":
 			# The whole array sings: a wall of sound around the mast, rings
@@ -74,7 +74,7 @@ func _notes(root: Node3D, glow: Array, count: int, r: float, high: float, size: 
 ## its notes, or (Uplink) the carrier wave that carries them along.
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	var glow := StrandFx.tint(rec.color)
-	if rec.ground == "uplink":
+	if rec.ground == "choir_link":
 		var lines := []
 		for i in 2:
 			lines.append([Transform3D(Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(0.75, 1.9, 0.75) * sc), Vector3(0, 0.1, 0)), 0.0, 0.26 * sc])
@@ -115,7 +115,7 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	if rec.ground == "feedback":
+	if rec.ground == "howlround":
 		WaveFx.roll(root, SOUR, [[1.25 * sc, 1.1 * sc, 0.0], [0.9 * sc, 1.4 * sc, 0.06]], 0.5, {"harsh": 1.0, "waves": 12.0, "swell": Vector2(0.4, 1.0), "foot": -0.9 * sc})
 
 

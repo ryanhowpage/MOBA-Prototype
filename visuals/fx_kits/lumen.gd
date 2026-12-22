@@ -9,13 +9,13 @@ const LILAC := ["7A3BD0", "D7A6FF", "FFFFFF"]
 
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/lumen.gdshader")
-	grounds = ["triage", "glint", "nanite_mend", "halo_field", "mass_reboot"]
+	grounds = ["triage", "triage_glint", "nanite_mend", "halo_field", "mass_reboot"]
 	shapes = ["prism_star"]
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
-		"glint":
+		"triage_glint":
 			_flare(root, Vector3(0, 1.0, 0) * sc, 1.5 * sc, 0.35)
 		"nanite_mend":
 			_swarm(root, 0.9 * sc, 1.7 * sc, 0.7, 26)
@@ -150,7 +150,7 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
-	if rec.ground == "glint":
+	if rec.ground == "triage_glint":
 		_flare(root, Vector3.ZERO, 1.9 * sc, 0.45)
 		StrandFx.up(root, StrandFx.hoop(), LILAC, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3(0, -0.5 * sc, 0)), 0.0, 0.2 * sc]], 0.5, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
 
