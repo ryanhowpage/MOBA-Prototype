@@ -440,7 +440,9 @@ func _center() -> void:
 		return
 	var s := _box.get_combined_minimum_size()
 	_box.size = s
-	_box.position = ((size - s) * 0.5).floor()
+	var fit := minf(1.0, minf(size.x / s.x, size.y / s.y))
+	_box.scale = Vector2.ONE * fit
+	_box.position = ((size - s * fit) * 0.5).floor()
 
 
 func _option(width: float, tip: String) -> OptionButton:

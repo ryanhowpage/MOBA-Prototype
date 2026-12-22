@@ -188,7 +188,8 @@ func _build() -> void:
 	add_child(bg)
 	var margin := MarginContainer.new()
 	margin.name = "Margin"
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Resizing from wide to compact releases the old column minimums after layout.
+	margin.minimum_size_changed.connect(func(): margin.size = size / margin.scale)
 	add_child(margin)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", DarkRelay.SP_3)
@@ -206,6 +207,10 @@ func _apply_layout() -> void:
 		return
 	var compact := size.x < 1600.0 or size.y < 900.0
 	var margin := get_node("Margin") as MarginContainer
+	# Keep the compact three columns together even at 200% UI scale.
+	var fit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.01, 1.0)
+	margin.scale = Vector2.ONE * fit
+	margin.size = size / fit
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12 if compact else 24)
 	_left.custom_minimum_size.x = 292 if compact else 380
