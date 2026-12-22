@@ -32,7 +32,7 @@ const SALVAGE := [Color("A88A55"), Color("3B3632"), 0.2, 0.035]
 ## Neutral jungle creatures, by CampData.model_id. Natural, slightly muted
 ## hues that stay clear of the team blue, red and green.
 const WILD := {
-	"minor_a": [Color("9C7458"), Color("3A2C28"), 0.45, 0.05],      # Shardback: rust shell
+	"minor_a": [Color("9C7458"), Color("3A2C28"), 0.45, 0.034],     # Shardback: rust shell
 	"minor_b": [Color("8A7AAE"), Color("3A3150"), 0.9, 0.05],       # Drift jelly: lilac bell
 	"minor_c": [Color("8C8576"), Color("37332E"), 0.3, 0.05],       # Scrap hound: weathered scrap
 	"major": [Color("6E6488"), Color("2A2436"), 0.45, 0.035],       # Hollow warden: dusk violet
