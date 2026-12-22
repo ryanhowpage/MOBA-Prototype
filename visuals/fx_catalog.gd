@@ -45,11 +45,11 @@ const CALLDOWNS := {
 
 const RECIPES := {
 	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
-	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "grid", "burst", "knife"],
-	"perihelion:W": ["FFB31A", "FFE44A", "molten", "rings", "nova", ""],
-	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "", "spiral", ""],
-	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "spokes", "crown", ""],
-	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "", "ring", ""],
+	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "flyby", "kit", "near_sun"],
+	"perihelion:W": ["FFB31A", "FFE44A", "molten", "corona", "kit", ""],
+	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "aphelion", "kit", ""],
+	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "orbit", "kit", ""],
+	"passive:perihelion": ["FFBA2A", "FFEEA0", "molten", "sungraze", "kit", ""],
 	# Equinox (roadmap): even blue, one blade lit and one dark.
 	"equinox:Q": ["735AFF", "F4F1E0", "dusk", "", "burst", ""],
 	"equinox:W": ["E8F0FF", "372A55", "dusk", "", "ring", ""],
@@ -142,11 +142,11 @@ const RECIPES := {
 	"geyser:R": ["1F9BA3", "B8F2FF", "vent", "cracks", "crown", ""],
 	"passive:geyser": ["35B1B8", "8FFEFF", "vent", "cracks", "burst", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
-	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "cracks", "burst", "spear"],
-	"drogue:W": ["8892A4", "FFEAA0", "reentry", "", "implode", ""],
-	"drogue:E": ["6E7888", "FFFFFF", "reentry", "", "wings", ""],
-	"drogue:R": ["4A5260", "FFCA3D", "reentry", "sigil", "nova", ""],
-	"passive:drogue": ["5A6474", "FFDB70", "reentry", "", "ring", ""],
+	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "piton", "kit", ""],
+	"drogue:W": ["8892A4", "FFEAA0", "reentry", "blackout", "kit", ""],
+	"drogue:E": ["6E7888", "FFFFFF", "reentry", "ripcord", "kit", ""],
+	"drogue:R": ["4A5260", "FFCA3D", "reentry", "drop", "kit", ""],
+	"passive:drogue": ["5A6474", "FFDB70", "reentry", "high_orbit", "kit", ""],
 	# Stowaway (DEV): cargo-hold magenta with crate splinters ("cargo"):
 	# hook-knife crescents, hatch slams and bursting crates.
 	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "", "burst", ""],
@@ -320,11 +320,11 @@ const RECIPES := {
 	"spall:R": ["B17FE8", "FFD94D", "grit", "cracks", "nova", ""],
 	"passive:spall": ["E0C150", "C9A6FF", "grit", "", "crown", ""],
 
-	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "rings", "pillar", ""],
-	"crucible:W": ["FFE370", "CA9CFF", "slag", "hex", "wings", ""],
-	"crucible:E": ["FFC22A", "CA9CFF", "slag", "", "burst", "disc"],
-	"crucible:R": ["CA9CFF", "FFD23C", "slag", "sigil", "pillar", ""],
-	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "", "crown", ""],
+	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "ladle", "kit", ""],
+	"crucible:W": ["FFE370", "CA9CFF", "slag", "forge_ward", "kit", ""],
+	"crucible:E": ["FFC22A", "CA9CFF", "slag", "quench", "kit", "ladleful"],
+	"crucible:R": ["CA9CFF", "FFD23C", "slag", "mold", "kit", ""],
+	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "heat_sink", "kit", ""],
 
 	"ballast:Q": ["D9BB3A", "C8FF8C", "rivets", "spiral", "ring", "orb"],
 	"ballast:W": ["B89F33", "FFF2A0", "rivets", "hex", "pillar", ""],
@@ -512,11 +512,11 @@ const RECIPES := {
 	"gyre:R": ["E8A12A", "FFDD6B", "storm", "spiral", "pillar", ""],
 	"passive:gyre": ["FFE280", "FFFFFF", "storm", "", "ring", ""],
 	# Cinder: re-entry red-orange with white-hot accents ("cinders").
-	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "", "burst", ""],
-	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "cracks", "pillar", ""],
-	"cinder:E": ["FFC950", "FFF0C0", "cinders", "chevrons", "wings", ""],
-	"cinder:R": ["FFA310", "FFDC60", "cinders", "spokes", "nova", ""],
-	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "", "spiral", ""],
+	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "slash", "kit", ""],
+	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "flashover", "kit", ""],
+	"cinder:E": ["FFC950", "FFF0C0", "cinders", "reentry_bow", "kit", "bow_shock"],
+	"cinder:R": ["FFA310", "FFDC60", "cinders", "burnout", "kit", ""],
+	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "afterburn", "kit", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
 	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "hex", "crown", ""],
