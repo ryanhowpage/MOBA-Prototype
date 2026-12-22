@@ -200,51 +200,66 @@ static func respawn(c) -> void:
 	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), tc, 0.65 * sc, 0.22)
 
 
-## A purchase (your own Voyager): gold coins pop up and spin, with a small
-## ring sweep at the feet.
+## A purchase (your own Voyager): solid gold coins jump up and spin away.
 static func purchase(c) -> void:
+	_coins(c, 9, 1.0, 4.4)
+
+
+## A sale (your own Voyager): a few coins drop out at their feet.
+static func sale(c) -> void:
+	_coins(c, 5, 1.7, 2.0)
+
+
+static func _coins(c, count: int, out: float, up: float) -> void:
 	if not _visible(c):
 		return
 	var sc := AbilityFx._scale(c)
 	var root := AbilityFx.attach_root(c, 1.2)
 	if root == null:
 		return
-	AbilityFx.shock_ring(root, Vector3.ZERO, COIN, 0.9 * sc, 0.35, 0.1)
-	AbilityFx.particles(root, {"tex": "square", "col": COIN, "once": true, "amount": 8, "life": 0.7,
-		"sphere": 0.15, "pos": Vector3(0, 1.3 * sc, 0), "dir": Vector3.UP, "spread": 35.0, "speed": 2.4,
-		"gravity": Vector3(0, -5.0, 0), "size": 0.16, "spin": true, "add": true})
+	GearFx.tie(root)
+	TossFx.fling(root, _coin(), COIN.darkened(0.12), COIN, count, Vector3(0, 1.1 * sc, 0), {"out": out, "up": up, "size": 0.24 * sc, "heat": 0.35, "life": 0.95, "metal": 0.6, "rough": 0.3})
+	AbilityFx.particles(root, {"tex": "spark", "col": COIN * 1.6, "once": true, "amount": count, "life": 0.5, "sphere": 0.25 * sc,
+		"pos": Vector3(0, 1.3 * sc, 0), "dir": Vector3.UP, "spread": 60.0, "speed": 1.6, "gravity": Vector3(0, -3.0, 0), "size": 0.08})
+	PaneFx.pool(root, COIN, 0.9 * sc, 0.4, 0.3)
 
 
-## A sale (your own Voyager): a few coins drop out and fall.
-static func sale(c) -> void:
-	if not _visible(c):
-		return
-	var sc := AbilityFx._scale(c)
-	var root := AbilityFx.attach_root(c, 1.0)
-	if root == null:
-		return
-	AbilityFx.particles(root, {"tex": "square", "col": COIN.darkened(0.15), "once": true, "amount": 5, "life": 0.6,
-		"sphere": 0.15, "pos": Vector3(0, 1.0 * sc, 0), "dir": Vector3.DOWN, "spread": 50.0, "speed": 1.2,
-		"gravity": Vector3(0, -6.0, 0), "size": 0.14, "spin": true, "add": true})
+static var _coin_mesh: CylinderMesh
 
 
-## A consumable used (your own Voyager): its item recipe if it has one,
-## otherwise healing plus signs rising.
+static func _coin() -> CylinderMesh:
+	if _coin_mesh == null:
+		_coin_mesh = CylinderMesh.new()
+		_coin_mesh.top_radius = 0.5
+		_coin_mesh.bottom_radius = 0.5
+		_coin_mesh.height = 0.16
+		_coin_mesh.radial_segments = 14
+		_coin_mesh.rings = 1
+	return _coin_mesh
+
+
+## A consumable used (your own Voyager): its own light winds up the body, and
+## drops of what was in it fly off. Plasma for the ampoule, gel for the rest.
 static func consumable(c, item) -> void:
 	if not _visible(c):
 		return
 	var sc := AbilityFx._scale(c)
-	var root := AbilityFx.attach_root(c, 1.0)
+	var root := AbilityFx.attach_root(c, 1.2)
 	if root == null:
 		return
-	var key := "item:" + str(item.id) if item != null and item.get("id") != null else ""
-	if key != "" and FxCatalog.RECIPES.has(key):
-		var rec := FxCatalog.recipe(key)
-		AbilityFx.burst(root, Vector3(0, 1.0 * sc, 0), rec, 0.5 * sc)
-		return
-	AbilityFx.particles(root, {"tex": "plus", "col": DarkRelay.HEAL_TEXT, "once": true, "amount": 6, "life": 0.8,
-		"ring": [0.3 * sc, 0.45 * sc], "pos": Vector3(0, 0.6 * sc, 0), "dir": Vector3.UP, "spread": 6.0,
-		"speed": 1.4, "damping": 1.0, "size": 0.2, "add": true})
+	GearFx.tie(root)
+	var plasma: bool = item != null and str(item.get("id")) == "plasma_ampoule"
+	var col: Color = Color("5A9CFF") if plasma else DarkRelay.HEAL_TEXT
+	var turns := [[Transform3D(Basis.from_scale(Vector3(0.62, 1.8, 0.62) * sc), Vector3.ZERO), 0.0, 0.24 * sc],
+		[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.62, 1.8, 0.62) * sc), Vector3.ZERO), 0.06, 0.24 * sc]]
+	StrandFx.up(root, StrandFx.helix(1.2, 0.8), StrandFx.tint(col), turns, 0.9, {"draw_time": 0.3, "spin": 2.4, "wisp": 0.3})
+	SprayFx.burst(root, MoltenFx.drop(), 12, Vector3(0, 1.0 * sc, 0), 0.15, 1.5, 2.6, 0.08 * sc, 0.7, {"cold": col.darkened(0.35), "hot": col.lightened(0.4), "glow": 1.2, "cool": 0.5})
+	if plasma:
+		ArcFx.strike(root, [col.darkened(0.4), col, "FFFFFF"], ArcFx.cage(4, 0.6 * sc, 1.4 * sc, 0.28 * sc), 0.4, 0.35)
+	else:
+		AbilityFx.particles(root, {"tex": "plus", "col": col, "once": true, "amount": 6, "life": 0.85, "ring": [0.35 * sc, 0.55 * sc],
+			"pos": Vector3(0, 0.6 * sc, 0), "dir": Vector3.UP, "spread": 6.0, "speed": 1.4, "damping": 1.0, "size": 0.22})
+	PaneFx.pool(root, col, 1.1 * sc, 0.7, 0.35)
 
 
 static func _visible(c) -> bool:
