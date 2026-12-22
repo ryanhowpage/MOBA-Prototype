@@ -36,6 +36,7 @@ var _foil_b: Node3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
+	kneel_pitch = 0.7  # the robe tears in a deeper slump
 	humanoid({"hip": 0.96, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.54, "torso_h": 0.56, "torso_d": 0.32, "head_r": 0.15, "arm_w": 0.14})
 	# A long, driving stride, leaning in like a boxer closing distance.
 	stride = 0.5

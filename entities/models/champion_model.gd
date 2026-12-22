@@ -89,6 +89,9 @@ const DEATH_TIME := 1.6
 var dying := false
 var death_t := 0.0
 var death_style := "back"
+## How far a "kneel" death tips forward (radians). A robe that would tear over
+## the folded legs needs less (0.7).
+var kneel_pitch := 1.1
 var death_side := 1.0
 ## Glowing materials and their energies when death started (they fade out).
 var _death_glow := {}
@@ -1196,17 +1199,19 @@ func _death_pose(d: float) -> void:
 			# Drops to both knees, sways, then slumps forward.
 			hips.position.y -= hip_height * 0.45 * a
 			var slump := ease01((d - 0.5) / 0.4)
-			rotation.x = 1.1 * slump
-			# Leave the folded legs in place as the shoulders roll forward.
-			leg_l.rotation.x = -1.35 * a - rotation.x
-			leg_r.rotation.x = -1.35 * a - rotation.x
-			torso.rotation.x = 0.35 * a + 0.4 * b - 0.19 * slump
+			rotation.x = kneel_pitch * slump
+			# A deep slump leaves the folded legs in place as the shoulders roll
+			# forward, so the shins don't go through the floor.
+			var deep := clampf((kneel_pitch - 0.36) / 0.74, 0.0, 1.0)
+			leg_l.rotation.x = -1.35 * a - rotation.x * deep
+			leg_r.rotation.x = -1.35 * a - rotation.x * deep
+			torso.rotation.x = 0.35 * a + 0.4 * b - 0.19 * slump * deep
 			torso.rotation.z = sin(d * 9.0) * 0.08 * (1.0 - b)
 			_arm(arm_l, Vector3(0.1, 0, 0.15), a)
 			_arm(arm_r, Vector3(0.1, 0, -0.15), a)
 			if head != null:
 				head.rotation.x = 0.5 * a
-			position.y = 0.085 * slump
+			position.y = lerpf(0.065, 0.085, deep) * slump
 		"crumple":
 			# The legs fold and the body drops straight down in a heap.
 			hips.position.y -= hip_height * 0.7 * a
