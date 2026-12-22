@@ -34,6 +34,8 @@ Usage:
   python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
   python tools/launcher_publish.py status
 
+A build's --notes also makes the launcher's news page (tools/launcher_news.py).
+
 Standard library only, so it runs on any Python 3.8+ with nothing to install.
 """
 
@@ -48,6 +50,8 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+
+import launcher_news
 
 # Ryan's PC keeps the keys in ~/.moba-secrets; cloud threads have them in the
 # project's .secrets folder.
@@ -257,6 +261,11 @@ def read_notes(path, count):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     entries = data.get("entries", data) if isinstance(data, dict) else data
+    # Every entry of the newest patch, so its whole list can be read, and
+    # never fewer than count.
+    patch = entries[0].get("patch") if entries else None
+    while patch and count < len(entries) and entries[count].get("patch") == patch:
+        count += 1
     out = []
     for e in entries[:count]:
         note = {"title": e.get("title", ""), "date": e.get("date", ""), "notes": e.get("notes", [])}
@@ -264,6 +273,27 @@ def read_notes(path, count):
             note["patch"] = e["patch"]
         out.append(note)
     return out
+
+
+def read_news(path):
+    """The launcher's news page for this build and the pictures to upload.
+    A build must never fail to publish over its news: on any problem the
+    launcher falls back to the plain notes and its built-in art."""
+    if not path:
+        return None, []
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    try:
+        news, pictures = launcher_news.build_news(path, repo)
+        files = {}
+        for vid, full in pictures.items():
+            files[vid] = {"path": "splash/%s.jpg" % vid, "size": os.path.getsize(full),
+                          "sha256": sha256_file(full), "_full": full, "_type": "image/jpeg"}
+        for item in (news["voyagers"] + news["hero"]) if news else []:
+            item["image"] = files[item["image"]]["sha256"]
+        return news, list(files.values())
+    except Exception as e:  # noqa: BLE001
+        print("warning: no launcher news for this build (%s: %s)" % (type(e).__name__, e))
+        return None, []
 
 
 def upload_objects(cfg, files):
@@ -278,7 +308,7 @@ def upload_objects(cfg, files):
             skipped += 1
             continue
         print("  uploading %s (%.1f MB)" % (f.get("path", key), f["size"] / 1048576.0))
-        put(cfg, key, f["_full"], "application/octet-stream", body_sha=f["sha256"])
+        put(cfg, key, f["_full"], f.get("_type", "application/octet-stream"), body_sha=f["sha256"])
         sent += 1
     return sent, skipped
 
@@ -312,12 +342,15 @@ def cmd_build(args, cfg):
         "notes": read_notes(args.notes, args.notes_count),
         "files": [{k: f[k] for k in ("path", "size", "sha256")} for f in files],
     }
+    news, pictures = read_news(args.notes)
+    if news:
+        manifest["news"] = news
     total = sum(f["size"] for f in files)
     print("%s build %s: %d files, %.1f MB" % (args.channel, version, len(files), total / 1048576.0))
     if args.dry_run:
         print(json.dumps(manifest, indent=2)[:4000])
         return
-    sent, skipped = upload_objects(cfg, files)
+    sent, skipped = upload_objects(cfg, files + pictures)
     body = json.dumps(manifest, indent=1).encode("utf-8")
     cp = channel_path(cfg, args.channel)
     put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")
@@ -399,7 +432,7 @@ def main(argv=None):
     b.add_argument("--dir", required=True, help="the exported build folder")
     b.add_argument("--exe", required=True, help="the exe to launch, relative to --dir")
     b.add_argument("--version")
-    b.add_argument("--notes", help="patch notes JSON; its newest entries show in the launcher")
+    b.add_argument("--notes", help="patch notes JSON; its newest entries and news page show in the launcher")
     b.add_argument("--notes-count", type=int, default=3)
     b.add_argument("--arg", action="append", help="argument passed to the game (repeatable)")
     b.add_argument("--exclude", action="append", help="extra glob to leave out (repeatable)")
