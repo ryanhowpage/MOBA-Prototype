@@ -156,7 +156,7 @@ func _pose(_delta: float) -> void:
 	if span > 0.01:
 		_arc.look_at_from_position(mid, b, Vector3.UP)
 		_arc.rotate_object_local(Vector3.UP, PI * 0.5)
-	_arc.scale = Vector3(span, 1.0 + absf(sin(time * 47.0)) * 1.5, 1.0)
+	_arc.scale = Vector3(maxf(span, 0.01), 1.0 + absf(sin(time * 47.0)) * 1.5, 1.0)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -197,7 +197,7 @@ func _death_extra(d: float) -> void:
 	# The arc sputters and dies, the cape goes slack and the dish droops.
 	var out := ease01(d / 0.6)
 	_arc.visible = d < 0.7 and sin(d * 90.0) > -0.3 + out
-	_arc.scale.y *= 1.0 - out
+	_arc.scale.y *= maxf(1.0 - out, 0.01)
 	for i in _cape.size():
 		_cape[i].rotation = Vector3(0.05 * (1.0 - out), 0, 0)
 	_dish.rotation.x = 0.9 * out
