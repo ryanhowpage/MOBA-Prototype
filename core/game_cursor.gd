@@ -232,6 +232,13 @@ static func _clickable(c: Control) -> bool:
 	return false
 
 
+## Reads the settings file again (core/settings_sync.gd replaced it).
+func reload() -> void:
+	_load_settings()
+	_rebuild()
+	settings_changed.emit()
+
+
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) != OK:

@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales","notes":[
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; settings, item builds and Reactor pages saved to your account","notes":["Settings: Signed in with Discord, your key bindings, sound, cursor, gameplay, camera and casting settings, item builds, Reactor pages, draft plans and tier lists are now saved to your account and follow you to another computer. Window and graphics settings stay on each computer. Turn it off in Settings > Gameplay > Save Settings To My Account.",
 			"Accretor: Collecting debris no longer makes Accretor look like he has a charged attack.",
 			"Ballast: Ballast's armor plates now stay up for the full shield duration, including the extra second from Reinforced Hold.",
 			"Bivouac: Bivouac's Patch no longer shows a fresh shield if it breaks before the panel arrives.",

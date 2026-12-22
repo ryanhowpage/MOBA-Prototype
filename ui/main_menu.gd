@@ -297,6 +297,7 @@ func _build() -> void:
 	_play_box.add_child(practice)
 	var tutorial := _button("Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial", open_tutorial)
 	tutorial.name = "TutorialButton"
+	SettingsSync.applied.connect(func() -> void: tutorial.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial")
 	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
@@ -889,6 +890,12 @@ func _uncover() -> void:
 		if c is ItemsScreen and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
+
+
+## True while no open screen holds its own copy of the saved builds, draft
+## plans or lists, so core/settings_sync.gd may replace the files.
+func can_reload_settings() -> bool:
+	return get_children().all(func(c: Node) -> bool: return not (c is ItemsScreen or c is DraftTool))
 
 
 func open_champions() -> void:

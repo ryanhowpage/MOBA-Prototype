@@ -255,7 +255,8 @@ func _ready() -> void:
 	faces.toggled.connect(Display.set_minimap_portraits)
 	_refreshers.append(func() -> void: faces.set_pressed_no_signal(Display.minimap_portraits))
 	_toggle_row(gameplay, faces)
-
+	gameplay.add_child(_heading("Account"))
+	_add_account_rows(gameplay)
 
 	# Same label column, full-width sliders and percent readouts as the
 	# Video tab's sliders.
@@ -399,6 +400,28 @@ func _add_cursor_rows(video: VBoxContainer) -> void:
 	on.toggled.connect(func(_on: bool) -> void: sync.call())
 	sync.call()
 	on.visibility_changed.connect(sync)
+
+
+## Settings > Gameplay > Save Settings To My Account (core/settings_sync.gd),
+## with a line saying how that is going.
+func _add_account_rows(page: VBoxContainer) -> void:
+	var on := CheckBox.new()
+	on.text = "Save Settings To My Account"
+	on.tooltip_text = NewContent.tag_feature("Keeps your key bindings, sound, gameplay, camera and cursor settings, item builds, Reactor pages and draft plans\nwith your account, so they follow you to another computer. Window and graphics settings stay on each computer.", "settings_sync")
+	on.toggled.connect(SettingsSync.set_on)
+	_toggle_row(page, on)
+	var line := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_labeled_row(page, "").add_child(line)
+	var show_state := func() -> void:
+		on.set_pressed_no_signal(SettingsSync.is_on())
+		on.disabled = SettingsSync.status == SettingsSync.Status.SIGNED_OUT
+		line.text = SettingsSync.status_text()
+	SettingsSync.status_changed.connect(show_state)
+	_refreshers.append(show_state)
+	show_state.call()
 
 
 ## One setting: its name in the label column, then its control.
