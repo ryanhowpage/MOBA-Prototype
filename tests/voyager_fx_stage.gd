@@ -14,6 +14,7 @@ extends Node3D
 ## again= presses the key a second time after that many seconds.
 ## gap= how far off the target stands (4.4 m), for abilities with a short reach.
 ## ally= picks who stands with them (a bond's own effect can cover theirs).
+## A key can carry a stance (Solstice): Q/night, W/night, Q/dual, P/night.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
@@ -148,7 +149,8 @@ func _own_passive(p: Champion, enemy: Champion) -> void:
 func _film(id: String) -> void:
 	var rows: Array = []
 	for row_key in _keys:
-		var key := row_key.left(1) if id == "drone_druid" else row_key
+		var key := row_key.left(1) if id == "drone_druid" else row_key.get_slice("/", 0)
+		var stance := row_key.get_slice("/", 1) if "/" in row_key else ""
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
 		var extras := []
 		if id == "drone_druid":
@@ -198,11 +200,20 @@ func _film(id: String) -> void:
 			# Hatch on open deck, not on top of someone.
 			enemy.global_position = Vector3(4.2, 0, -2.6)
 		_set_up(p, key, enemy)
+		if stance == "night" and key != "P":
+			p.night_stance = 1.0
+		elif stance == "dual":
+			p.dual_time = 3.0
+		if p.data.passive.effect == "planet_model" and key in ["W", "E"]:
+			# Orrery's planets: some to send and some to spin.
+			PlanetOrbiter.grant(p, p, 3, 8.0, p.abilities.R)
 		await _frames(12)
 		var life := 1.1
 		if key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
-			if id != "epoch":
+			if stance == "night":
+				p.swap_stance()
+			elif id != "epoch":
 				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 			_own_passive(p, enemy)
 		else:

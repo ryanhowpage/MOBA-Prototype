@@ -602,8 +602,9 @@ static func passive(ev: Dictionary) -> void:
 	if pe == "charged_off":
 		root.queue_free()
 		return
-	# Roadmap Voyagers (visuals/beam_fx.gd): Tachyon's Pre-fire tracer,
-	# Quasar's Feed charges and Solstice's stance changes.
+	# Roadmap Voyagers: Tachyon's Pre-fire tracer and Quasar's Feed charges
+	# (visuals/beam_fx.gd), and Solstice's stance changes, which her kit draws
+	# from `cue` (visuals/fx_kits/solstice.gd).
 	match pe:
 		"prefire":
 			BeamFx.prefire(u, ev.get("tgt"), rec)
@@ -612,7 +613,8 @@ static func passive(ev: Dictionary) -> void:
 			BeamFx.feed(u, pe, rec, root)
 			return
 		"day", "night", "dual":
-			BeamFx.stance(u, pe, root)
+			rec["cue"] = pe
+			cast_form(root, rec, sc)
 			return
 	if pe == "second_wind":
 		root.queue_free()
