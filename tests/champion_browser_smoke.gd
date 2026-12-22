@@ -95,8 +95,8 @@ func _run() -> void:
 		return
 	menu._collection_button.pressed.emit()
 	var buttons: Array = menu._collection_box.get_children()
-	_check(menu._collection_box.visible and buttons.map(func(b): return b.text) == ["Voyagers", "Items And Builds", "Draft Tool", "Back"],
-		"Collection opens the Voyager and item browsers and the Draft Tool")
+	_check(menu._collection_box.visible and buttons.map(func(b): return b.text) == ["Voyagers", "Items And Builds", "Draft Tool", "Profile", "Back"],
+		"Collection opens the Voyager and item browsers, the Draft Tool and the Profile")
 	buttons[0].pressed.emit()
 	await _wait(0.2)
 	var br: ChampionBrowser = menu.get_node_or_null("ChampionBrowser")

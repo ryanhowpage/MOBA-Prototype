@@ -273,9 +273,15 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 	var bounty: int = c.bounty
 	if bounty > 0:
 		sub_end = _draw_bounty(font, bounty, y) - 6.0
+	var card: Array = c.get_meta("card", [])
+	var badge: String = card[0] if card.size() == 3 and BadgeIcon.known(card[0]) else ""
 	var room := maxf(40.0, sub_end - NAME_X)
+	var name_room := room - (22.0 if badge != "" else 0.0)
 	# The name over its class (or respawn timer), so neither runs under the badge.
-	draw_string(DarkRelay.ui_font(600), Vector2(NAME_X, y + 18), name_text, HORIZONTAL_ALIGNMENT_LEFT, room, 15, Color(1, 1, 1) if c.alive else COL_DIM)
+	draw_string(DarkRelay.ui_font(600), Vector2(NAME_X, y + 18), name_text, HORIZONTAL_ALIGNMENT_LEFT, name_room, 15, Color(1, 1, 1) if c.alive else COL_DIM)
+	if badge != "":
+		var name_w := minf(DarkRelay.ui_font(600).get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, name_room)
+		BadgeIcon.draw_on(self, badge, Rect2(NAME_X + name_w + 3, y + 3, 18, 18))
 	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
 	draw_string(font, Vector2(NAME_X, y + 33), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 12, COL_DIM)
 	if c.bond_badges:

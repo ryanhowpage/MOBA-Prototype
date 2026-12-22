@@ -31,7 +31,9 @@ var version = "development"
 type config struct {
 	dir, publicURL, clientID, discordAPI, authorize string
 	guildID, roleID                                 string
-	admins, servers                                 map[string]bool
+	// The Discord ID of the one account with the Creator badge.
+	creator         string
+	admins, servers map[string]bool
 }
 type bucket struct {
 	last   time.Time
@@ -50,6 +52,7 @@ type service struct {
 	tokenCipher   cipher.AEAD
 	roleRefresh   [64]sync.Mutex
 	cup           *cup
+	prog          *progression
 	limits        map[string]bucket
 	sweep         time.Time
 }
@@ -80,6 +83,10 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
+	if _, e = db.Exec(progressionSchema); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if _, e = db.Exec(cupSchema); e != nil {
 		db.Close()
 		return nil, e
@@ -89,7 +96,12 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	p, e := loadProgression(progressionJSON)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
 		db.Close()
 		return nil, e
@@ -234,6 +246,7 @@ func (s *service) routes() http.Handler {
 	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/me/settings": s.settings, "PUT /v1/me/settings": s.saveSettings, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
 		mux.HandleFunc(route, handle(fn))
 	}
+	s.progressionRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

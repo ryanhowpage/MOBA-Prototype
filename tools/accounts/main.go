@@ -133,6 +133,8 @@ func run() error {
 		return errors.New("invalid ACCOUNTS_PUBLIC_URL")
 	}
 	cfg := config{guildID: envOr("DISCORD_GUILD_ID", defaultGuildID), roleID: envOr("DEV_TESTER_ROLE_ID", defaultRoleID), dir: dir, publicURL: public, clientID: os.Getenv("DISCORD_CLIENT_ID"), admins: list(os.Getenv("ACCOUNTS_ADMIN_DISCORD_IDS")), servers: list(os.Getenv("ACCOUNTS_SERVER_IPS")), discordAPI: "https://discord.com/api", authorize: "https://discord.com/oauth2/authorize"}
+	first, _, _ := strings.Cut(os.Getenv("ACCOUNTS_ADMIN_DISCORD_IDS"), ",")
+	cfg.creator = strings.TrimSpace(first)
 	s, e := openService(cfg)
 	if e != nil {
 		return e

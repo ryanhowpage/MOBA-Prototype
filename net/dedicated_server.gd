@@ -304,7 +304,9 @@ signal disconnected
 ## 135: DEV after Patch 0.17; same messages as 133, a number LIVE never uses.
 ## 136: private state carries "timed_stats" (every timed bonus) and the pet's
 ##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
-const PROTOCOL_VERSION := 137
+## 138: account levels, badges and locked Voyagers (_voyager_locks,
+##      rpc_new_ticket, lobby seat cards, roster field 17).
+const PROTOCOL_VERSION := 138
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -588,6 +590,9 @@ var spectating := false
 var watch_ready := false
 var lobby := {}
 var draft_state := {}
+## Resource paths of the Voyagers we still have to unlock on this server, as
+## keys (_voyager_locks). Empty when everything is open.
+var voyager_locks := {}
 ## net id -> spawn description, for every unit the server has told us about
 ## and not yet taken away.
 var known_units := {}
@@ -1787,6 +1792,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		champ.stop()
 		champ.player_name = ""
 		champ.remove_meta("human_peer")
+		champ.remove_meta("card")
 		world.give_bot(champ)
 		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
@@ -1830,7 +1836,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 			var id: int = _seats[t][seat]
 			var p: Dictionary = _peers.get(id, {})
 			var held_name = _held_seats.find_key([t, seat])
-			row.append({"held": held_name != null, "peer": id, "name": _held_labels.get(held_name, held_name) if held_name != null else p.get("name", ""), "ready": p.get("ready", false)})
+			row.append({"held": held_name != null, "peer": id, "name": _held_labels.get(held_name, held_name) if held_name != null else p.get("name", ""), "ready": p.get("ready", false), "card": _card_of(p)})
 		rows.append(row)
 	var p: Dictionary = _peers.get(peer_id, {})
 	var watchers: Array = []
@@ -2163,6 +2169,7 @@ func _begin_draft() -> void:
 	for id in _peers:
 		var p: Dictionary = _peers[id]
 		draft.set_human(p.team, p.seat, true, id, p.name)
+		_apply_locks(id)
 	draft.pick_paused.connect(func(player_name: String): _notice_everyone("Draft paused: %s has nothing hovered" % player_name, DarkRelay.UI_LINE))
 	draft.changed.connect(func() -> void: _draft_dirty = true)
 	draft.finished.connect(_on_draft_finished, CONNECT_DEFERRED)
@@ -2303,6 +2310,7 @@ func _assign_champion(peer_id: int) -> void:
 	world.take_bot(champ)
 	champ.stop()
 	champ.player_name = p.name
+	champ.set_meta("card", _card_of(p))
 	# A person picks their own relic after a Relay gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
 	p.champ = champ
@@ -3489,7 +3497,7 @@ func _roster_rows() -> Array:
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
 				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty,
-				u.player_name, u.bond_badges, u.reactor_page])
+				u.player_name, u.bond_badges, u.reactor_page, u.get_meta("card", [])])
 	return out
 
 
@@ -3997,8 +4005,11 @@ func _on_match_ended(team: int) -> void:
 		var report := result.duplicate(true)
 		for side in report.teams:
 			for row in side.players:
+				var played := _peers.values().any(func(p: Dictionary) -> bool: return is_instance_valid(p.champ) and p.champ.get_meta("net_id", -1) == row.id)
+				row["human"] = played
 				if _report_accounts.has(row.id):
 					row["account"] = _report_accounts[row.id]
+					row["left"] = not played
 		accounts.submit(report)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
@@ -4305,6 +4316,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	match phase:
 		PHASE_DRAFT:
 			draft.set_human(seat[0], seat[1], true, peer_id, _peers[peer_id].name)
+			_apply_locks(peer_id)
 			_send_draft()
 		PHASE_MATCH:
 			# During the spawn hold, wait for the client's own rpc_loaded so the
@@ -4501,7 +4513,7 @@ func _spectator_to_player(peer_id: int, seat: Array) -> void:
 		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": sp.tokens,
 		"asked": sp.get("asked", sp.name), "joined_at": Time.get_ticks_msec()}
 	if sp.has("account"):
-		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued})
+		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued, "progress": sp.get("progress", {})})
 	_take_seat(peer_id, seat[0], seat[1])
 	if _leader == 0:
 		_leader = peer_id
@@ -4640,7 +4652,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_spectators[peer_id].tokens = p.tokens
 		_spectators[peer_id]["asked"] = p.get("asked", p.name)
 		if p.has("account"):
-			_spectators[peer_id].merge({"account": p.account, "issued": p.issued})
+			_spectators[peer_id].merge({"account": p.account, "issued": p.issued, "progress": p.get("progress", {})})
 		if peer_id == _leader:
 			_pick_leader()
 		_update_countdown()
@@ -4792,6 +4804,41 @@ func rpc_draft_lock(path: String) -> void:
 	var why := draft.lock(_peers[peer_id].team, _peers[peer_id].seat, load_champion(path))
 	if why != "":
 		_notice.rpc_id(peer_id, why, Color(1.0, 0.8, 0.6))
+
+
+## The player opened a Voyager with a Key during the draft: a fresh ticket
+## for the same account shows what they own now.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_new_ticket(ticket: String) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or accounts == null or accounts.mode == "off" or not _peers[peer_id].has("account"):
+		return
+	var identity := accounts.tickets.verify(ticket, int(Time.get_unix_time_from_system()))
+	if identity.get("account", "") != _peers[peer_id].account:
+		return
+	_peers[peer_id].progress = identity.progress
+	if phase == PHASE_DRAFT and draft != null:
+		_apply_locks(peer_id)
+	_broadcast_lobby()
+
+
+## What others see of a player's account: [badge id, badge note, level], or []
+## for a guest.
+static func _card_of(p: Dictionary) -> Array:
+	var progress: Dictionary = p.get("progress", {})
+	return [progress.badge, progress.note, progress.level] if not progress.is_empty() else []
+
+
+## Tells the draft and the player which Voyagers they still have to unlock.
+## Everything is open on The Spire (its Voyagers are dealt at random) and in
+## event matches and drafts a referee runs.
+func _apply_locks(peer_id: int) -> void:
+	var p: Dictionary = _peers[peer_id]
+	var locks := {}
+	if accounts != null and draft != null and not draft.has_method("choices") and comp.event_match == "" and _referees.is_empty():
+		locks = accounts.locks_for(p.get("progress", {}))
+	draft.set_locked(p.team, p.seat, locks)
+	_voyager_locks.rpc_id(peer_id, PackedStringArray(locks.keys()))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -5239,10 +5286,13 @@ func _notification(what: int) -> void:
 ## (send_ready, send_lock...), then wait for `welcomed`.
 var _join_generation := 0
 var _join_ticket := ""
+## host:port of the server we joined, for a fresh ticket (refresh_ticket).
+var _joined := ""
 
 
 func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
 	leave()
+	_joined = "%s:%d" % [address.to_lower(), server_port]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--sim-jitter="):
 			sim_jitter_ms = clampf(a.get_slice("=", 1).to_float(), 0.0, 500.0)
@@ -5302,6 +5352,7 @@ func _clear_client_state() -> void:
 	watch_ready = false
 	lobby = {}
 	draft_state = {}
+	voyager_locks = {}
 	_reset_world_messages(false)
 	known_units.clear()
 	_snap_rows.clear()
@@ -5331,6 +5382,17 @@ func _on_connected() -> void:
 		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
 	else:
 		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
+
+
+## Shows the server what our account owns now (after opening a Voyager with a
+## Key in Voyager select).
+func refresh_ticket() -> bool:
+	var generation := _join_generation
+	var ticket := await AccountSession.join_ticket(self, _joined)
+	if ticket != "" and generation == _join_generation and is_client():
+		rpc_new_ticket.rpc_id(1, ticket)
+		return true
+	return false
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
@@ -5564,6 +5626,14 @@ func _delay_setting(seconds: float) -> void:
 func _draft(state: Dictionary) -> void:
 	draft_state = state
 	draft_received.emit(state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _voyager_locks(paths: PackedStringArray) -> void:
+	voyager_locks = {}
+	for path in paths:
+		voyager_locks[path] = true
+	draft_received.emit(draft_state)
 
 
 @rpc("authority", "call_remote", "reliable")

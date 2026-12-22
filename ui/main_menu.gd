@@ -1,7 +1,7 @@
 class_name MainMenu
 extends Control
 ## Play opens bot matches, Online and Practice Range. Collection opens the
-## Voyager browser, Items And Builds and the Draft Tool. Patch Notes, Settings, Feedback
+## Voyager browser, Items And Builds, the Draft Tool and your Profile. Patch Notes, Settings, Feedback
 ## and Quit are available directly. BuildInfo appears in the lower left.
 ##
 ## Play Vs Bots opens the map dropdown and remembers the choice in
@@ -103,6 +103,8 @@ var _collection_box := VBoxContainer.new()
 var _play_button: Button
 var _tutorial_button: Button
 var _collection_button: Button
+## Your level, badge and Keys, top right. Hidden without an account.
+var _chip := ProfileChip.new()
 var _join_box: VBoxContainer
 var _direct := VBoxContainer.new()
 var _direct_toggle: Button
@@ -232,6 +234,11 @@ func _build() -> void:
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.add_child(middle)
 	add_child(_version_label())
+	add_child(_chip)
+	_chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
+	_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_chip.pressed.connect(open_profile)
+	_refresh_chip.call_deferred()
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -253,6 +260,8 @@ func _build() -> void:
 	title.material = glint
 	_title = title
 	title.resized.connect(_on_title_resized)
+	title.item_rect_changed.connect(_fit_chip)
+	resized.connect(_fit_chip)
 	_fit_logo()
 	get_viewport().size_changed.connect(_fit_logo)
 	col.add_child(title)
@@ -316,6 +325,8 @@ func _build() -> void:
 	draft_tool.name = "DraftToolButton"
 	_collection_box.add_child(_feature_tip(draft_tool,
 		"Plan Picks And Bans, Make Tier Lists And Run Mock Drafts Against A Draft AI", "draft_tool"))
+	_collection_box.add_child(_feature_tip(_button("Profile", open_profile),
+		"Your Account Level, Voyager Keys, Badges And Which Voyagers Are Open To You", "profile"))
 	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
@@ -577,6 +588,11 @@ void fragment() {
 }"""
 	r.material = mat
 	return r
+
+
+## Keeps the account chip off the logo in small windows.
+func _fit_chip() -> void:
+	_chip.fit(size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x))
 
 
 ## Keeps the logo's glint sweeping across its whole width.
@@ -915,9 +931,10 @@ func _uncover() -> void:
 		if other != null and not other.is_queued_for_deletion():
 			return
 	for c in get_children():
-		if c is ItemsScreen and not c.is_queued_for_deletion():
+		if (c is ItemsScreen or c is ProfileScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
+	_chip.show_state(AccountProgress.current())
 
 
 ## The account's settings arrived (core/settings_sync.gd): the tutorial may
@@ -936,6 +953,17 @@ func open_champions() -> void:
 	_menu_center.visible = false
 	# The browser is opaque: stop drawing the 3D scene behind it.
 	_art.visible = false
+
+
+## Opens the Profile screen (ui/profile_screen.gd) over the menu.
+func open_profile() -> void:
+	_cover_with(ProfileScreen.new())
+
+
+func _refresh_chip() -> void:
+	_chip.show_state(AccountProgress.current())
+	if await AccountProgress.refresh(self) and is_inside_tree():
+		_chip.show_state(AccountProgress.current())
 
 
 ## Opens the Draft Tool (ui/draft_tool.gd) over the menu.
