@@ -121,7 +121,8 @@ func _explode() -> void:
 			var impact := outer
 			if inner != outer and Game.flat_dist(global_position, e.global_position) <= ability.inner_radius:
 				impact = inner
-			AbilityRunner.hit(caster, e, dmg, impact)
+			if not AbilityRunner.hit(caster, e, dmg, impact):
+				continue
 			if e.is_proc_target():
 				caught.append(e)
 	if ability != null and ability.land_pull > 0.0:

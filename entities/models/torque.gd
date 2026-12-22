@@ -118,6 +118,7 @@ func _spin_share() -> float:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
+	_lever.rotation.x = 0.0
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
 	var c := get_parent() as Champion

@@ -14,7 +14,7 @@ extends Node
 ## only: the cast itself still goes through Champion.cast (the server online).
 
 ## Kinds with nothing to aim: they center on the Voyager or need no point.
-const NO_AIM_KINDS := ["hot_mags", "twin_overclock", "empower", "brood_shift"]
+const NO_AIM_KINDS := AbilityRangePreview.NO_SHAPE_KINDS
 
 var champ = null
 ## The ability key being aimed ("Q".."R"), or "" when nothing is.

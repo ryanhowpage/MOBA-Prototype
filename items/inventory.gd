@@ -777,7 +777,7 @@ func on_death() -> void:
 ## pay the utility quest item, or once it is done, a little through the
 ## ward-slot item's `trickle_gold` (Relay Beacon).
 func on_unit_died(u, killer) -> void:
-	if not champ.alive or u.is_champion or u.is_structure or u.is_ward or u.is_monster or u.team == champ.team:
+	if not champ.alive or not u is Minion or u.team == champ.team:
 		return
 	if killer == champ:
 		return
