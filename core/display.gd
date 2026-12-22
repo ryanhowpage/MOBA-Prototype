@@ -428,6 +428,14 @@ func set_camera_option(key: String, on: bool) -> void:
 	camera_option_changed.emit(key, on)
 
 
+## Read each setting independently so one malformed entry cannot stop loading.
+static func setting(cfg: ConfigFile, section: String, key: String, fallback: Variant) -> Variant:
+	var value = cfg.get_value(section, key, fallback)
+	if fallback is float or fallback is int:
+		return value if (value is int or value is float) and is_finite(float(value)) else fallback
+	return value if typeof(value) == typeof(fallback) else fallback
+
+
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	for row in CAMERA_OPTIONS:
@@ -441,43 +449,43 @@ func load_settings() -> void:
 	minimap_portraits = true
 	edge_pan_speed = 1.0
 	var loaded := cfg.load(settings_path) == OK
-	fps_cap = int(cfg.get_value("display", "fps_cap", 0))
+	fps_cap = int(setting(cfg, "display", "fps_cap", 0))
 	if fps_cap not in FPS_CAPS:
 		fps_cap = 0
-	vsync = bool(cfg.get_value("display", "vsync", true))
-	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
-	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
+	vsync = bool(setting(cfg, "display", "vsync", true))
+	render_scale = clampi(int(setting(cfg, "display", "render_scale", 100)), 50, 100)
+	shadow_quality = clampi(int(setting(cfg, "display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
 	# Before Post-Processing there was only an Ambient Occlusion checkbox:
 	# off becomes Off, on becomes High.
-	var old_ao := bool(cfg.get_value("display", "ambient_occlusion", true))
-	post_quality = clampi(int(cfg.get_value("display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
+	var old_ao := bool(setting(cfg, "display", "ambient_occlusion", true))
+	post_quality = clampi(int(setting(cfg, "display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
 	ambient_occlusion = post_quality != POST_OFF
-	menu_background = clampi(int(cfg.get_value("display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
-	map_atmosphere = bool(cfg.get_value("display", "map_atmosphere", true))
+	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
+	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
-	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
-	ui_scale = int(cfg.get_value("display", "ui_scale_pick", UI_SCALE_AUTO if old_scale == 100 else old_scale))
+	var old_scale := int(setting(cfg, "display", "ui_scale", 100))
+	ui_scale = int(setting(cfg, "display", "ui_scale_pick", UI_SCALE_AUTO if old_scale == 100 else old_scale))
 	if ui_scale not in UI_SCALES:
 		ui_scale = UI_SCALE_AUTO
 	if loaded:
 		for row in CAMERA_OPTIONS:
-			camera_options[row[0]] = bool(cfg.get_value("camera", row[0], row[3]))
-		var place := str(cfg.get_value("camera", "portrait_place", "minimap"))
+			camera_options[row[0]] = bool(setting(cfg, "camera", row[0], row[3]))
+		var place := str(setting(cfg, "camera", "portrait_place", "minimap"))
 		portrait_place = place if place in PORTRAIT_PLACES else "minimap"
-		mode = clampi(int(cfg.get_value("display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
-		damage_numbers = bool(cfg.get_value("combat_text", "damage_numbers", true))
-		gold_popups = bool(cfg.get_value("combat_text", "gold_popups", true))
-		brightness = clampf(float(cfg.get_value("display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-		antialiasing = clampi(int(cfg.get_value("display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
+		mode = clampi(int(setting(cfg, "display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
+		damage_numbers = bool(setting(cfg, "combat_text", "damage_numbers", true))
+		gold_popups = bool(setting(cfg, "combat_text", "gold_popups", true))
+		brightness = clampf(float(setting(cfg, "display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+		antialiasing = clampi(int(setting(cfg, "display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
 		for k in CAST_KEYS:
-			cast_modes[k] = clampi(int(cfg.get_value("controls", "cast_" + k.to_lower(), CAST_QUICK)), CAST_QUICK, CAST_NORMAL)
-		attack_move_on_press = bool(cfg.get_value("controls", "attack_move_on_press", false))
-		minimap_scale = clampi(int(cfg.get_value("minimap", "scale", 100)), MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
-		var side := str(cfg.get_value("minimap", "side", "right"))
+			cast_modes[k] = clampi(int(setting(cfg, "controls", "cast_" + k.to_lower(), CAST_QUICK)), CAST_QUICK, CAST_NORMAL)
+		attack_move_on_press = bool(setting(cfg, "controls", "attack_move_on_press", false))
+		minimap_scale = clampi(int(setting(cfg, "minimap", "scale", 100)), MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
+		var side := str(setting(cfg, "minimap", "side", "right"))
 		minimap_side = side if side in MINIMAP_SIDES else "right"
-		minimap_portraits = bool(cfg.get_value("minimap", "portraits", true))
-		edge_pan_speed = clampf(float(cfg.get_value("camera", "edge_pan_speed", 1.0)), EDGE_PAN_MIN, EDGE_PAN_MAX)
+		minimap_portraits = bool(setting(cfg, "minimap", "portraits", true))
+		edge_pan_speed = clampf(float(setting(cfg, "camera", "edge_pan_speed", 1.0)), EDGE_PAN_MIN, EDGE_PAN_MAX)
 
 
 func save_settings() -> void:
