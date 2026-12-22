@@ -33,6 +33,7 @@ func _ready() -> void:
 	_stun_cues()
 	_charge_fog()
 	_dash_cues()
+	_barbed_text()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -200,4 +201,13 @@ func _dash_cues() -> void:
 	check(c.cast("E", gyre.position) and cues.size() == 1, "one Jump Ship triggers Pressure Front once")
 	Game.fx.disconnect(listen)
 	gyre.free()
+	c.free()
+
+
+func _barbed_text() -> void:
+	var c := unit("stowaway", Game.TEAM_BLUE)
+	var a: AbilityData = c.abilities.Q.duplicate()
+	a.slow_pct = 0.25
+	a.slow_duration = 1.0
+	check("Each stab slows by 25% for 1 s" in AbilityText.effect(a), "Barbed Hook describes both slows")
 	c.free()
