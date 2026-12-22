@@ -23,6 +23,11 @@ var _vent_mat: StandardMaterial3D
 var _halo: MeshInstance3D
 var _flames: Array[Node3D] = []
 var _halo_spin := 0.0
+## The quilted heat flaps on each hip and the cut coolant hoses under the pack
+## hang from these: turn them to swing them.
+var _flap_l: Node3D
+var _flap_r: Node3D
+var _hoses: Node3D
 
 
 func _build() -> void:
@@ -64,6 +69,9 @@ func _build() -> void:
 	_halo = part(torus(0.17, 0.2, 18), mat_tint, Vector3.ZERO, Vector3(90, 0, 0), Vector3.ONE, _plasma)
 	for hand in [hand_l, hand_r]:
 		part(sphere(0.09, 8), mat_trim, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3.ONE, hand)
+	_flap_l = pivot(Vector3(0.3, 0.16, 0), hips)
+	_flap_r = pivot(Vector3(-0.3, 0.16, 0), hips)
+	_hoses = pivot(Vector3(0, 0.3, -0.36), torso)
 
 
 func _pose(delta: float) -> void:
