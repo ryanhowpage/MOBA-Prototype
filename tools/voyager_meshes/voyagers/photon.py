@@ -343,8 +343,9 @@ def cape(b):
 
 # ------------------------------------------------------------------ belt gear
 
-def gear(b, hips):
-    add = lambda bm, role, local=None, **kw: b.add(bm, role, hips, at="torso", local=local, **kw)
+def gear(b, hips, torso):
+    on_belt = vm.pinned(vm.split(torso, hips, .15, .14), .165)
+    add = lambda bm, role, local=None, **kw: b.add(bm, role, on_belt, at="torso", local=local, **kw)
     # Case of spare panes on her left hip, their edges showing.
     m = tr(.212, .045, -.015) @ rot(y=90) @ rot(x=6)
     hexa = lambda r: [(r * math.cos(math.radians(30 + 60 * i)), r * math.sin(math.radians(30 + 60 * i))) for i in range(6)]
@@ -555,7 +556,7 @@ def build(b: vm.Build):
     body(b, hips, torso)
     pauldrons(b, torso)
     cape(b)
-    gear(b, hips)
+    gear(b, hips, torso)
     leg(b, "leg_l", 1)
     leg(b, "leg_r", -1)
     arm(b, "arm_l", 1, "hand_l")

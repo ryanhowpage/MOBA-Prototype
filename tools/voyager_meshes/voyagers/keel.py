@@ -235,15 +235,16 @@ def coat(b, hips, torso, legs):
           at="torso", local=tr(0, .245, .172), flat=True)
     b.add(vm.slab([(.0, -.024), (.007, -.007), (.024, 0), (.007, .007), (0, .024), (-.007, .007), (-.024, 0), (-.007, -.007)], .008, .001, 1),
           IRON, torso, at="torso", local=tr(0, .245, .185), flat=True)
+    on_belt = vm.pinned(vm.split(torso, hips, .24, .1), .245)
     for x in (-.115, .115):
         p, nr = on_body(x, .245, .024)
-        b.add(k.block(.056, .062, .036, .008), LEATHER, vm.rigid(hips), at="torso", local=k.place(p, nr), flat=True)
-        b.add(k.block(.015, .026, .008, .002), BRASS, vm.rigid(hips), at="torso",
+        b.add(k.block(.056, .062, .036, .008), LEATHER, on_belt, at="torso", local=k.place(p, nr), flat=True)
+        b.add(k.block(.015, .026, .008, .002), BRASS, on_belt, at="torso",
               local=k.place(p + nr * .02 + Vector((0, .012, 0)), nr), flat=True)
     # Bedroll canister at the back of the belt.
-    b.add(vm.cylinder(.036, .036, .19, 10, .008), IVORY, hips, at="torso", local=tr(.095, .262, -.198) @ rot(z=90))
+    b.add(vm.cylinder(.036, .036, .19, 10, .008), IVORY, on_belt, at="torso", local=tr(.095, .262, -.198) @ rot(z=90))
     for x in (-.088, -.032, .032, .088):
-        b.add(vm.cylinder(.040, .040, .020, 10), BRASS, hips, at="torso", local=tr(x + .010, .262, -.198) @ rot(z=90))
+        b.add(vm.cylinder(.040, .040, .020, 10), BRASS, on_belt, at="torso", local=tr(x + .010, .262, -.198) @ rot(z=90))
 
     # Collar: a standing collar open at the front, brass edge, steel gorget.
     rows, rim = [], []

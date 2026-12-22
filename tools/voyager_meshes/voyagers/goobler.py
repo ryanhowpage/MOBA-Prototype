@@ -240,9 +240,9 @@ def body(b, hips, torso):
     # A tool pouch on the right hip.
     p, n = BODY.around(-62, .060, .046)
     f = k.place(p, n) @ rot(z=4)
-    put(k.block(.110, .120, .052, .012), P, HIDE, f, w=hips, flat=True)
-    put(k.block(.118, .044, .062, .010), P, CREAM, f @ tr(0, .042, .002), w=hips, flat=True)
-    put(vm.cylinder(.010, .010, .080, 6), M0, STEEL, f @ tr(-.030, .040, -.006), w=hips)
+    put(k.block(.110, .120, .052, .012), P, HIDE, f, w=vm.pinned(waist, .118), flat=True)
+    put(k.block(.118, .044, .062, .010), P, CREAM, f @ tr(0, .042, .002), w=vm.pinned(waist, .118), flat=True)
+    put(vm.cylinder(.010, .010, .080, 6), M0, STEEL, f @ tr(-.030, .040, -.006), w=vm.pinned(waist, .118))
 
     # Harness of the jet frame: over the shoulders, down to the belt.
     for s in (-1, 1):

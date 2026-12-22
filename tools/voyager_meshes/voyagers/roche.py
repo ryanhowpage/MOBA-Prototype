@@ -452,7 +452,7 @@ def cloths(b, hips, thighs):
             b.add(wave_strip(tail, t, .05, .95, .018, 2, .0090, 16), PLAIN, rule, at="torso", color=C(PALE))
 
 
-def salvage(b, hips):
+def salvage(b, torso):
     """A moonstone in a net on the right hip; a tow line reel on the left."""
     n = b.bone("_haul")
     b.add(vm.tube([(0, .004, 0), (-.004, -.040, 0), (0, -.062, 0)], .006, 5), METAL, n, at="_haul", color=C(STEEL))
@@ -464,9 +464,9 @@ def salvage(b, hips):
     b.add(vm.torus(.054, .006, 14, 4), PLAIN, n, at="_haul", local=c, color=C(STRAP_DARK))
     b.add(vm.cylinder(.018, .012, .020, 8), METAL, n, at="_haul", local=tr(0, -.070, 0), color=C(SILVER))
     r = tr(.176, .165, -.010) @ rot(z=90)
-    b.add(vm.lathe([(.022, -.026), (.030, -.018), (.026, -.010), (.031, 0), (.026, .010), (.030, .018), (.022, .026)], 12), PLAIN, hips, at="hips", local=r, color=C(STRAP))
+    b.add(vm.lathe([(.022, -.026), (.030, -.018), (.026, -.010), (.031, 0), (.026, .010), (.030, .018), (.022, .026)], 12), PLAIN, torso, at="hips", local=r, color=C(STRAP))
     for y in (-.030, .022):
-        b.add(vm.cylinder(.042, .042, .010, 14, .003), METAL, hips, at="hips", local=r @ tr(0, y, 0), color=C(STEEL))
+        b.add(vm.cylinder(.042, .042, .010, 14, .003), METAL, torso, at="hips", local=r @ tr(0, y, 0), color=C(STEEL))
 
 
 def stone(seed, rx, ry, rz, segs=7, rings=5, rough=.22):
@@ -532,6 +532,6 @@ def build(b: vm.Build):
     arm(b, "arm_l", 1)
     arm(b, "arm_r", -1)
     cloths(b, hips, (b.bone("leg_l", "thigh"), b.bone("leg_r", "thigh")))
-    salvage(b, hips)
+    salvage(b, torso)
     helmet(b)
     debris(b)
