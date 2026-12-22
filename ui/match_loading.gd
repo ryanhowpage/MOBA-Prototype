@@ -274,6 +274,8 @@ func warm(rows: Array) -> bool:
 		_warm_mesh(stage, mat)
 	for mix in MAT_MIXES:
 		_warm_mesh(stage, mix_material(mix))
+	# What recalls, deaths and Reactor Modules are drawn with.
+	MomentKit.warm(stage)
 	# Shaders built in code rather than loaded from visuals/shaders/.
 	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
 		var mat := ShaderMaterial.new()
