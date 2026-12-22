@@ -36,6 +36,7 @@ func _ready() -> void:
 	_case_43()
 	_case_12()
 	_case_13()
+	_case_14()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -115,3 +116,26 @@ func _case_13() -> void:
 	p._land_leap()
 	_check(t.hp < t.max_hp and p._command_target == t, "C13 Nearby landing still rams")
 	p.free()
+
+
+func _case_14() -> void:
+	var c := _hero("orrery", 0, Vector3(20, 0, 0))
+	var ally := _hero("orrery", 0, c.position)
+	var enemy := _hero("vesper", 1, c.position)
+	c.set_meta("spin_ability", c.abilities["E"])
+	ally.set_meta("spin_ability", ally.abilities["E"])
+	var planets := PlanetOrbiter.grant(c, c, 4, 10.0)
+	planets.append_array(PlanetOrbiter.grant(c, ally, 1, 10.0))
+	planets[0]._contact()
+	var after := enemy.hp
+	Game.match_time += 0.59
+	for p in planets:
+		p._contact()
+	_check(after < enemy.max_hp and enemy.hp == after, "C14 All hosts and planets share one hit interval")
+	var other := PlanetOrbiter.grant(ally, ally, 1, 10.0)
+	other[0]._contact()
+	_check(enemy.hp < after, "C14 A second Orrery has an independent interval")
+	after = enemy.hp
+	Game.match_time += 0.02
+	planets.back()._contact()
+	_check(enemy.hp < after, "C14 Contact allowed again after 0.6 seconds")
