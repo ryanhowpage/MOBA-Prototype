@@ -224,8 +224,12 @@ func TestRecentPlayers(t *testing.T) {
 	f.act(a, "request", id(b), 200)
 	f.act(b, "accept", id(a), 200)
 	f.act(c, "block", id(a), 200)
+	if got := f.sync(a, full).Recent; len(got) != 1 || got[0].Name != "Cyd" {
+		t.Fatalf("friends are left out, and a block doesn't show: %+v", got)
+	}
+	f.act(a, "block", id(c), 200)
 	if got := f.sync(a, full).Recent; len(got) != 0 {
-		t.Fatalf("friends and blocks are left out: %+v", got)
+		t.Fatalf("players you blocked are left out: %+v", got)
 	}
 }
 

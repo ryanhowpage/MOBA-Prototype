@@ -95,9 +95,13 @@ func is_on() -> bool:
 func _process(delta: float) -> void:
 	_wait -= delta
 	_check_left -= delta
-	if _busy or _check_left > 0.0:
+	if _check_left > 0.0:
 		return
 	_check_left = CHECK_SECONDS
+	if _panel != null or _toast != null:
+		clear_for_match()
+	if _busy:
+		return
 	if _wait <= 0.0 or _place(doing()) != _place(_told):
 		look()
 
@@ -184,9 +188,21 @@ func invite_problem() -> String:
 		return "Join A Lobby First, Then Invite Friends To It."
 	if not here.has("server"):
 		return "This Server Runs On Your Own Computer. Friends Join With Your Address Instead."
+	if _net().join_password != "":
+		return "This Lobby Has A Password. Friends Join With The Address And Password Instead."
 	if here.players >= here.seats:
 		return "This Lobby Is Full."
 	return ""
+
+
+## Takes the panel and the pop-up away when an online draft or match starts:
+## they would cover it, and the panel keeps the keys.
+func clear_for_match() -> void:
+	if not _playing():
+		return
+	close_panel()
+	if _toast != null:
+		_toast.queue_free()
 
 
 ## True in an online draft or match, where nothing may pop up.

@@ -236,11 +236,12 @@ func (s *service) people(channel, query string, args ...any) ([]socialPerson, er
 	return out, e
 }
 
+// Players who blocked you stay in it, or their vanishing would tell you.
 const recentPlayers = `
 WITH mine AS (SELECT p.match_id,p.team,m.finished_at FROM match_players p JOIN matches m ON m.id=p.match_id WHERE p.account_id=?1 ORDER BY m.finished_at DESC LIMIT 10)
 SELECT a.id,a.display_name,MAX(mine.finished_at),'',o.team=mine.team FROM mine JOIN match_players o ON o.match_id=mine.match_id JOIN accounts a ON a.id=o.account_id
 WHERE a.id<>?1 AND NOT EXISTS(SELECT 1 FROM friends f WHERE f.account_id=?1 AND f.friend_id=a.id)
-AND NOT EXISTS(SELECT 1 FROM friend_blocks b WHERE (b.account_id=?1 AND b.blocked_id=a.id) OR (b.account_id=a.id AND b.blocked_id=?1))
+AND NOT EXISTS(SELECT 1 FROM friend_blocks b WHERE b.account_id=?1 AND b.blocked_id=a.id)
 GROUP BY a.id ORDER BY 3 DESC,a.id LIMIT 20`
 
 // socialReply is everything the friends panel shows. The recent players only

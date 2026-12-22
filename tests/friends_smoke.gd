@@ -212,14 +212,26 @@ func _check_places() -> void:
 	await _frames()
 	net.join_password = "x"
 	_check(not Social.doing().open, "not open with a password")
+	_check(Social.invite_problem().contains("Password"), "and nobody can be invited to it")
 	net.join_password = ""
 	_lobby("100.90.1.2:7777")
 	here = Social.doing()
 	_check(here.has("server") and not here.open and Social.invite_problem() == "", "a private server takes an invite")
 	_lobby("127.0.0.1:7777")
 	_check(not Social.doing().has("server") and Social.invite_problem() != "", "nobody can be invited to this computer's own address")
+	_service.invites = [Service.person("a_1", "Nova Kest").merged(Service.lobby({"server": "192.0.2.7:7777"}))]
+	await _look()
+	var popped := Social._toast != null
+	Social.open_panel()
+	await _frames()
+	Social.set_process(true)
+	await get_tree().create_timer(0.6).timeout
+	_check(popped and Social._toast != null and Social.panel_open(), "in the lobby the pop-up and the panel stay")
 	_lobby(public, DedicatedServer.PHASE_DRAFT)
 	_check(Social.doing().status == "draft", "draft")
+	await get_tree().create_timer(0.6).timeout
+	_check(Social._toast == null and not Social.panel_open(), "both go when the draft starts")
+	Social.set_process(false)
 	_lobby(public, DedicatedServer.PHASE_MATCH)
 	_check(Social.doing().status == "match" and not Social.doing().open and Social.invite_problem() != "", "match")
 	_service.invites = [Service.person("a_1", "Nova Kest").merged(Service.lobby())]
