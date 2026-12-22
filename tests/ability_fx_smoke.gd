@@ -260,6 +260,30 @@ func _test_kit_safety() -> void:
 		made[team] = here.get_child_count() - before
 	_check(made[Game.TEAM_BLUE] == 1 and made[Game.TEAM_RED] == 0, "Ice Lance leaves no spikes in the fog for an enemy to see (%s)" % [made])
 
+	# WakeFx: the same rule for what any dash or shot drops, for both viewers.
+	var dropped := {}
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		Game.vision = AllFog.new()
+		var shot := FakeShot.new()
+		shot.team = team
+		here.add_child(shot)
+		var count := [0]
+		var wake := WakeFx.after(shot, 0.5, func(_root: Node3D, _way: Vector3, _n: int) -> void: count[0] += 1)
+		wake._process(0.01)
+		shot.position.x += 1.1
+		wake._process(0.01)
+		dropped[team] = count[0]
+	_check(dropped[Game.TEAM_BLUE] == 2 and dropped[Game.TEAM_RED] == 0, "a wake drops its pieces, but none in the fog for an enemy to see (%s)" % [dropped])
+	var steam := VentFx.open(here, Color.GRAY, Color.WHITE, [[Vector3.ZERO, Vector3.UP, 0.5, 0.0]], 2.0)
+	var blow: Node = steam.get_child(0)
+	steam.age = 1.0
+	blow._process(0.0)
+	var again: float = steam.multimesh.get_instance_custom_data(0).r
+	for i in 9:
+		steam.age = 1.0 + i
+		blow._process(0.0)
+	_check(again > 0.0 and steam.multimesh.get_instance_custom_data(0).r < 3.0, "a vent keeps blowing, then stops when its time is up")
+
 	Game.vision = null
 	var from := Node3D.new()
 	var to := Node3D.new()

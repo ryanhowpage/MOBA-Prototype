@@ -13,7 +13,7 @@ const DUST := [Color("5B5850"), Color("C9C1AE")]
 func _init() -> void:
 	shader = preload("res://visuals/fx_kits/drydock.gdshader")
 	grounds = ["repair_order", "bolt_hole", "scaffold", "tow_clamp", "dry_dock"]
-	shapes = ["hex_bolt"]
+	shapes = ["hex_bolt", "jaws"]
 	motes = false
 
 
@@ -93,7 +93,10 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 
 
 ## A hex bolt the length of an arm, its point still white from the gun.
-func head(node: Node3D, _rec: Dictionary, w: float) -> void:
+func head(node: Node3D, rec: Dictionary, w: float) -> void:
+	if rec.shape == "jaws":
+		_jaws(node, w)
+		return
 	var steel := DarkRelay.hull_mat(STEEL.lightened(0.25))
 	var paint := DarkRelay.hull_mat(PAINT)
 	var hot := DarkRelay.glow_mat(Color("FFD27A"), 2.6)
@@ -149,21 +152,25 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 	TossFx.fling(root, TossFx.shard(), STEEL, Color("FFB040"), 7, Vector3.ZERO, {"out": 3.2, "up": 3.2, "size": 0.18, "aim": way * Vector3(1, 0, 1), "heat": 0.9, "deck": 0.05})
 
 
-## Two steel jaws ride out in front, wide open.
-func dash(u, _rec: Dictionary) -> bool:
+## The clamp's two jaws, wide open, reaching along +Z.
+func _jaws(node: Node3D, sc: float) -> void:
+	for s: float in [-1.0, 1.0]:
+		var jaw := MeshInstance3D.new()
+		jaw.mesh = _claw()
+		jaw.material_override = DarkRelay.hull_mat(PAINT if s > 0.0 else PAINT.darkened(0.12))
+		# Lying flat: the hook reaches forward and curls to the middle.
+		jaw.basis = Basis(Vector3(s, 0, 0), Vector3(0, 0, 1), Vector3(0, -s, 0)).scaled(Vector3(1.25, 1.0, 1.55) * sc)
+		jaw.position = Vector3(s * 0.75, 0, 0.3) * sc
+		node.add_child(jaw)
+		AbilityFx.particles(node, {"tex": "spark", "col": Color(1.8, 1.3, 0.5), "size": 0.07, "amount": 12, "life": 0.4,
+			"dir": Vector3(s * 0.5, 0.5, -1), "spread": 20.0, "speed": 4.0, "gravity": Vector3(0, -9, 0), "pos": Vector3(s * 0.8, -0.4, 0.4), "world": true})
+
+
+func dash(u, rec: Dictionary) -> bool:
 	var sc := AbilityFx._scale(u)
 	var lead := WakeFx.lead(u, 0.55 * sc)
 	if lead != null:
-		for s: float in [-1.0, 1.0]:
-			var jaw := MeshInstance3D.new()
-			jaw.mesh = _claw()
-			jaw.material_override = DarkRelay.hull_mat(PAINT if s > 0.0 else PAINT.darkened(0.12))
-			# Lying flat: the hook reaches forward and curls to the middle.
-			jaw.basis = Basis(Vector3(s, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)).scaled(Vector3(1.25, 1.0, 1.55) * sc)
-			jaw.position = Vector3(s * 0.75, 0, 0.3) * sc
-			lead.add_child(jaw)
-			AbilityFx.particles(lead, {"tex": "spark", "col": Color(1.8, 1.3, 0.5), "size": 0.07, "amount": 12, "life": 0.4,
-				"dir": Vector3(s * 0.5, 0.5, -1), "spread": 20.0, "speed": 4.0, "gravity": Vector3(0, -9, 0), "pos": Vector3(s * 0.8, -0.4, 0.4), "world": true})
+		head(lead, rec, sc)
 	WakeFx.behind(u, 0.9, func(root: Node3D, way: Vector3, n: int) -> void:
 		var side := way.cross(Vector3.UP) * (0.4 if n % 2 == 0 else -0.4)
 		_dust(root, [[side + Vector3(0, 0.2, 0), side * 2.5 + Vector3.UP * 0.8, 1.0, 0.0], [-side * 0.6 + Vector3(0, 0.2, 0), -side * 2.0 + Vector3.UP * 0.5, 0.8, 0.05]], 0.75, 0.55)

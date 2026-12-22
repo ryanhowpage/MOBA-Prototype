@@ -223,7 +223,7 @@ const RECIPES := {
 	# Drydock: yard-yellow sparks and welding light ("rivets").
 	"drydock:Q": ["FFE93A", "FFCB20", "rivets", "bolt_hole", "kit", "hex_bolt"],
 	"drydock:W": ["FFF04A", "5FF3FF", "rivets", "scaffold", "kit", ""],
-	"drydock:E": ["FFDE20", "FFFFFF", "rivets", "tow_clamp", "kit", ""],
+	"drydock:E": ["FFDE20", "5FFFD0", "rivets", "tow_clamp", "kit", "jaws"],
 	"drydock:R": ["FFF370", "5FFFD0", "rivets", "dry_dock", "kit", ""],
 	"passive:drydock": ["FFEC60", "5FFFD0", "rivets", "repair_order", "kit", ""],
 	"truss:Q": ["4CFFC5", "FFDF00", "arcs", "grid", "pillar", "bolt"],
@@ -342,14 +342,14 @@ const RECIPES := {
 
 	"breach:Q": ["FFA62A", "FFD1B0", "blast", "charge_ring", "kit", ""],
 	"breach:W": ["FFC055", "FFFFFF", "blast", "ripple", "kit", ""],
-	"breach:E": ["FFB444", "F4F4F4", "blast", "plating", "kit", ""],
+	"breach:E": ["EFE3D2", "FFB444", "blast", "plating", "kit", ""],
 	"breach:R": ["FF2086", "FFCA60", "blast", "torn_hull", "kit", ""],
 	"passive:breach": ["FFC870", "FFFFFF", "blast", "momentum", "kit", ""],
 
 	"bulkhead:Q": ["8FB4D9", "FFE940", "panels", "blast_door", "kit", ""],
 	"bulkhead:W": ["6FCEDC", "FFF38A", "panels", "hatch", "kit", ""],
 	"bulkhead:E": ["FFE940", "8FB4D9", "panels", "leak", "kit", ""],
-	"bulkhead:R": ["FFB43A", "FFE940", "panels", "decompress", "kit", ""],
+	"bulkhead:R": ["DCE8EE", "FFE940", "panels", "decompress", "kit", ""],
 	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "brace", "kit", ""],
 
 	"chorus:Q": ["8F7AFF", "CCA0FF", "notes", "waves", "wings", ""],
@@ -399,8 +399,8 @@ const RECIPES := {
 
 	"regolith:Q": ["C0A486", "F4F4F4", "debris", "ram_track", "kit", ""],
 	"regolith:W": ["A08970", "FFE273", "debris", "charge_pit", "kit", ""],
-	"regolith:E": ["D0B292", "EAFF8C", "debris", "ore_plate", "kit", ""],
-	"regolith:R": ["FFD4B2", "FFEC90", "debris", "bore_hole", "kit", ""],
+	"regolith:E": ["B8A894", "EAFF8C", "debris", "ore_plate", "kit", ""],
+	"regolith:R": ["F4DCC4", "FFEC90", "debris", "bore_hole", "kit", ""],
 	"passive:regolith": ["E0BF9D", "FFFFFF", "debris", "ore_vein", "kit", ""],
 
 	"ion:Q": ["8D6AFF", "FFFFFF", "arcs", "", "burst", "bolt"],
@@ -477,7 +477,7 @@ const RECIPES := {
 
 	"shear:Q": ["FFFE30", "FFFFFF", "molten", "saw_ring", "kit", ""],
 	"shear:W": ["FDFF60", "FFE320", "molten", "cut_line", "kit", ""],
-	"shear:E": ["FEFFA0", "F4F4F4", "molten", "torch_scar", "kit", ""],
+	"shear:E": ["FAFFA0", "F4F4F4", "molten", "torch_scar", "kit", ""],
 	"shear:R": ["FFF420", "FEFFC0", "molten", "molten_run", "kit", ""],
 	"passive:shear": ["FFFF50", "FFFFFF", "molten", "hot_edge", "kit", ""],
 	# Shear's heals (Molten Edge's cut heal, Cutting Torch Dash's pass heal):
@@ -751,18 +751,6 @@ static func form_key(caster, champ: String, k: String) -> String:
 			and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k
 	return champ + ":" + k
-
-
-## Dash trails (abilities/trail_zone.gd) that draw their own look instead
-## of the plain "burn" or "frost" strip: effect key -> look.
-##   "seam"  a molten fissure torn into the ground (Molten Breach).
-const TRAIL_LOOKS := {"shear:R": "seam"}
-
-
-## How a trail laid by effect `key` looks: its own look from TRAIL_LOOKS,
-## else `look` ("burn" or "frost") as the simulation set it.
-static func trail_look(key: String, look: String) -> String:
-	return TRAIL_LOOKS.get(key, look)
 
 
 ## "flashpoint" for a champion built from res://data/flashpoint.tres.
