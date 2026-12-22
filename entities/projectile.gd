@@ -30,6 +30,7 @@ var strafe_true_shot := false
 ## Handed to the source's on-landing queue only when the shot actually lands,
 ## so a shot that fizzles or hits a barrier takes its on-hit with it.
 var empower_ability: AbilityData = null
+var charged_bonus := 0.0
 var visual_only := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
@@ -59,10 +60,13 @@ func _ready() -> void:
 	# the local player (online too, where this is a visual_only copy).
 	if source is Tower and target != null and target == Game.player:
 		Game.emit_fx("tower_aim", target, null, {"source": source})
-	# Online, puppet towers send no attack event: the bolt's visual copy plays
-	# the tower's shot sound (heavier as the ramp builds).
-	if visual_only and source is Tower and is_instance_valid(source):
+	# Online, puppet towers and fountain turrets send no attack event: the
+	# bolt's visual copy kicks the model and plays the shot sound (heavier as
+	# a tower's ramp builds).
+	if visual_only and is_instance_valid(source) and (source is Tower or source is FountainTurret):
 		Game.emit_fx("attack", source, null, {"target": target, "ranged": true, "rs": ramp_stage})
+		if source.puppet:
+			source.play_strike()
 	# Minion shots have their own look (the source is a puppet online, so
 	# this needs nothing from the server).
 	if source is Minion and is_instance_valid(source) and source.kind in ["caster", "cannon"]:
@@ -74,28 +78,61 @@ func _ready() -> void:
 	if Game.presentation and EpochFx.is_epoch(source):
 		_look = "epoch"
 		_visual = EpochFx.attack_bolt(self)
+		if AbilityFx.enabled():
+			_rec = AttackFx.look(source)
+			FxKit.of(_rec.key).bolt(_visual, _rec, source)
+			GunShots.from_muzzle(self, _visual, source)
 		return
-	var mi := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	# A ramping tower bolt swells and heats toward white with each stage.
+	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).
+	if Game.presentation and ramp_stage < 0 and strafe_gun == "" and source != null and is_instance_valid(source) \
+			and (source.get("is_champion") == true or source is Decoy) and not StrafeKit.owns(source):
+		_visual = AttackFx.build_bolt(self, source, source.team)
+		if _visual != null:
+			_look = "voyager"
+			_rec = AttackFx.look(source)
+			GunShots.from_muzzle(self, _visual, source)
+			return
+	if Game.presentation and source != null and is_instance_valid(source) and StrafeKit.owns(source) and GunShots.has_gun(source):
+		# Strafe's two guns fire different shots (visuals/strafe_guns.gd).
+		_look = "strafe"
+		_visual = Node3D.new()
+		add_child(_visual)
+		StrafeGuns.dress(self, _visual, source)
+		GunShots.from_muzzle(self, _visual, source)
+		return
+	if Game.presentation:
+		_build_bolt()
+		if source != null and is_instance_valid(source) and source.get("is_champion") == true:
+			GunShots.from_muzzle(self, _visual, source)
+
+
+## Every other shot (towers, fountain turrets, pets, dummies) in the Lit
+## Hull look: a stretched slug with a white-hot core, flying nose first,
+## with a spark trail, and hit sparks where it lands. A
+## ramping tower bolt (ramp_stage) swells, heats toward white and trails
+## thicker with each stage. Glow stays on the head only (the glow budget).
+func _build_bolt() -> void:
+	_look = "bolt"
+	_visual = Node3D.new()
+	add_child(_visual)
 	var stage := maxi(ramp_stage, 0)
-	sphere.radius = 0.15 + 0.07 * stage
-	sphere.height = sphere.radius * 2.0
-	mi.mesh = sphere
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color.lightened(0.3 + 0.25 * stage)
-	m.emission_enabled = true
-	m.emission = color.lerp(Color(1.0, 0.95, 0.85), 0.3 * stage)
-	m.emission_energy_multiplier = 3.0 + 2.0 * stage
-	mi.material_override = m
-	add_child(mi)
-	if ramp_stage >= 1 and AbilityFx.enabled():
-		# A spark trail behind charged bolts, thicker at the cap.
-		AbilityFx.particles(self, {"pos": Vector3.ZERO, "col": m.emission, "amount": 6 * ramp_stage,
-			"life": 0.25, "speed": 0.3, "size": sphere.radius * 1.2})
+	var r := 0.12 + 0.05 * stage
+	var hot := color.lerp(Color(1.0, 0.95, 0.85), 0.3 * stage)
+	_add_part(_shot_mesh("bolt", func(): return _sphere(0.11)), _shot_mat("slug%d" % stage, hot, 2.4 + 0.6 * stage),
+		Vector3.ZERO, Vector3(1, 1, 2.4) * (r / 0.11))
+	_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 3.0),
+		Vector3(0, 0, -0.1 * r / 0.11), Vector3(1, 1, 1.6) * (r / 0.11))
+	if AbilityFx.enabled():
+		AbilityFx.particles(_visual, {"pos": Vector3(0, 0, 0.15), "col": Color(hot.lightened(0.2), 0.9), "amount": 8 + 6 * stage,
+			"life": 0.22 + 0.04 * stage, "speed": 0.4, "spread": 30.0, "dir": Vector3(0, 0, 1), "size": minf(0.08 + 0.03 * stage, 0.2),
+			"tex": "spark", "world": true})
 
 
-## "caster" or "cannon" for a minion's shot, else "".
+## A Voyager attack's recipe (AttackFx.look), for its landing burst.
+var _rec := {}
+var _trailed := false
+## "caster" or "cannon" for a minion's shot, "voyager" for a Voyager's own
+## attack look, else "".
 var _look := ""
 ## The drawn shot of a minion (lifted on an arc for the cannon's shell).
 var _visual: Node3D = null
@@ -117,7 +154,10 @@ func _build_minion_shot() -> void:
 		_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 4.0), Vector3(0, 0, -0.08), Vector3(1, 1, 1.8))
 	else:
 		if not _shot_cache.has("shell"):
-			_shot_cache["shell"] = DarkRelay.hull_mat(DarkRelay.HULL.lightened(0.2))
+			# Lit Hull: the minions' fleet paint with an ink edge.
+			var shell := ArtDirection.paint_mat(NpcLook.MINION[0])
+			ArtDirection.add_ink(shell, 0.02)
+			_shot_cache["shell"] = shell
 		var shell_mesh := _shot_mesh("shell_mesh", func():
 			var cap := CapsuleMesh.new()
 			cap.radius = 0.13
@@ -186,7 +226,8 @@ func _pose_minion_shot(to: Vector3, d: float) -> void:
 	if flat.length_squared() < 0.0001:
 		return
 	var dir := flat.normalized()
-	dir.y = (to.y / maxf(flat.length(), 0.01)) + slope
+	if _look != "strafe":  # hers fly level out of the barrel
+		dir.y = (to.y / maxf(flat.length(), 0.01)) + slope
 	_visual.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
 
 
@@ -217,6 +258,15 @@ func _advance_shot(delta: float) -> void:
 			_splash_fx()
 		if _look == "epoch":
 			EpochFx.attack_hit(target)
+			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
+		elif _look == "voyager":
+			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
+			Audio.play_attack_hit(target, _rec)
+		elif _look == "strafe":
+			if AbilityFx.enabled() and AbilityFx.viewer_sees(target):
+				StrafeGuns.hit(_visual, GunShots.landing(_visual.global_position, target), to)
+		elif _look == "bolt" and AbilityFx.enabled() and Game.world != null and AbilityFx.viewer_sees(target):
+			NpcFx.hit(Game.world, target.global_position, color, 0.5 + 0.1 * maxi(ramp_stage, 0))
 		if visual_only:
 			queue_free()
 			return
@@ -224,11 +274,14 @@ func _advance_shot(delta: float) -> void:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "double_shot" if follow_up else "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
-		var dealt: float = target.take_damage(damage, src, damage_type)
+		var can_parry: bool = target.can_parry_hit(src)
+		var dealt: float = target.take_damage(damage, src, damage_type) if follow_up else ItemPassivesA.attack_hit(src, target, damage, damage_type)
 		Unit.pending_crit = Crits.NONE
-		if src != null and not follow_up:
+		if src != null and not follow_up and not (can_parry and target.parry_time <= 0.0):
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
+			if charged_bonus > 0.0 and src is Champion:
+				src._charged_bonus = charged_bonus
 			src._on_attack_landed(target, dealt)
 			if not gemini_attack.is_empty():
 				GeminiKit.landed(src, target, gemini_attack)
@@ -243,7 +296,14 @@ func _advance_shot(delta: float) -> void:
 			_splash(src)
 		queue_free()
 	else:
-		if _visual != null:
+		if not _trailed and not _rec.is_empty() and _visual.visible:  # hidden while still in the gun or the hand
+			_trailed = true
+			AttackFx.trail(_visual, _rec)
+			AttackFx.loosed(_rec, source, to)
+		if _look == "voyager":
+			if Vector2(to.x, to.z).length_squared() > 0.0001:
+				_visual.basis = Basis.looking_at(-to.normalized(), Vector3.UP)
+		elif _visual != null:
 			_pose_minion_shot(to, d)
 		var before := global_position
 		global_position += to / d * step

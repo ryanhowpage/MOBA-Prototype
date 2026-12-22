@@ -36,6 +36,14 @@ class Seat extends Control:
 	var slot := -1
 	var spells: PackedStringArray
 	var relics: Array[Texture2D] = []
+	## Reactor Module icon (null if none).
+	var module: Texture2D = null
+	## Account badge and level: [badge, note, level], or [] without an account.
+	var account: Array = []
+	## Ranked matches only: the player's rank and step (RankIcon), -1 in placements.
+	var ranked := false
+	var rank := -1
+	var step := 0
 	var percent := -1
 	var unit_scale := 1.0
 	var picture := Portrait.new()
@@ -81,18 +89,32 @@ class Seat extends Control:
 			draw_rect(Rect2(inset, 8*s, tag_w, 17*s), Color(Palette.BG, 0.86))
 			label(Vector2(inset + 4*s, 21*s), tag, 11, Palette.SOFT)
 			label(Vector2(inset, bottom + 18*s), data.display_name, 17, Palette.TEXT, w - 2*inset)
-			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset)
+			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset - (66*s if ranked else 0.0))
+		if module != null:
+			var mbox := Rect2(inset, 29*s, 22*s, 22*s)
+			draw_rect(mbox, Palette.SEAT)
+			draw_texture_rect(module, mbox.grow(-s), false)
 		for i in relics.size():
 			var box := Rect2(w - inset - 18*s, (8 + i*20)*s, 18*s, 18*s)
 			draw_rect(box, Palette.SEAT)
 			draw_texture_rect(relics[i], box.grow(-s), false)
+		if ranked:
+			# The emblem sits on the art's lower edge, its name above the Voyager's.
+			var side_px := 46*s
+			RankIcon.draw_on(self, rank, Rect2(w - inset - side_px, bottom - side_px*0.62, side_px, side_px))
+			label(Vector2(inset, bottom + 33*s), RankIcon.title(rank, step), 12, RankIcon.color(rank), w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
 		var pct_color := Palette.GOLD if percent == 100 else Palette.TEXT
 		var baseline := Vector2(0, bottom - 8*s)
 		label(baseline + Vector2(s, 2*s), "%d%%" % percent, 26, Color.BLACK, w, HORIZONTAL_ALIGNMENT_CENTER)
 		label(baseline, "%d%%" % percent, 26, pct_color, w, HORIZONTAL_ALIGNMENT_CENTER)
-		label(Vector2(inset, bottom + 50*s), who, 13, Palette.SOFT, w - (48*s if mine else 2*inset))
-		if mine:
-			label(Vector2(inset, bottom + 50*s), "You", 12, Palette.GOLD, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
+		var who_x := inset
+		if account.size() == 3 and BadgeIcon.known(account[0]):
+			BadgeIcon.draw_on(self, account[0], Rect2(inset - 2*s, bottom + 36*s, 18*s, 18*s))
+			who_x += 18*s
+		var side := "You" if mine else ("Lv %d" % account[2] if account.size() == 3 and account[2] > 0 else "")
+		label(Vector2(who_x, bottom + 50*s), who, 13, Palette.SOFT, w - who_x - (48*s if side != "" else inset))
+		if side != "":
+			label(Vector2(inset, bottom + 50*s), side, 12, Palette.GOLD if mine else Palette.DIM, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
 		var x := inset
 		for spell in spells:
 			var sw := minf(font.get_string_size(spell, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(11*s)).x + 10*s, (w - 2*inset - 4*s) / 2)
@@ -129,7 +151,9 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 	var names := PackedStringArray()
 	for team in rows.size():
 		var team_name := Game.team_name(team)
-		names.append(team_name + " Team" if team_name == Game.TEAM_NAMES[team] else team_name)
+		# Offline lineups always carry a row for Green, empty in a two-team match.
+		if team < 2 or not rows[team].is_empty():
+			names.append(team_name + " Team" if team_name == Game.TEAM_NAMES[team] else team_name)
 		var group := []
 		for index in rows[team].size():
 			var d: ChampionData = rows[team][index]
@@ -138,7 +162,7 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			card.data = d
 			card.team = team
 			card.muted_material = muted
-			card.picture.image = AbilityIcons.broadcast_portrait(d)
+			card.picture.image = AbilityIcons.splash(d)
 			card.tooltip_text = d.display_name if d else ""
 			var entry: Array = roster.get(team, {}).get(d.resource_path, []) if d else []
 			card.slot = index
@@ -160,17 +184,29 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 				card.who = str(draft.get("name", ""))
 			var ids: Array = draft.get("spells", [])
 			var relic_ids: Array = draft.get("relics", [])
+			var reactor = draft.get("reactor_page", {})
 			if entry.size() > 14 and not str(entry[14]).is_empty():
 				card.who = str(entry[14])
+			if entry.size() > 17 and entry[17] is Array:
+				card.account = entry[17]
+			card.ranked = human.has("rank")
+			card.rank = int(human.get("rank", -1))
+			card.step = int(human.get("step", 0))
+			if card.account.is_empty() and human.get("peer", 0) != 0:
+				card.account = human.get("card", [])
 			if entry.size() > 10:
 				ids = entry[10]
+			if entry.size() > 16 and entry[16] is Dictionary and not entry[16].is_empty():
+				reactor = entry[16]
 			if card.mine:
 				if card.who.is_empty():
 					card.who = PlayerProfile.player_name()
-				if not Game.picked_spells.is_empty():
+				if net == null and not Game.picked_spells.is_empty():
 					ids = Game.picked_spells
-				if not Game.picked_relics.is_empty():
+				if net == null and not Game.picked_relics.is_empty():
 					relic_ids = Game.picked_relics
+				if net == null and not Game.picked_reactor_page.is_empty():
+					reactor = Game.picked_reactor_page
 			if card.who.is_empty():
 				card.who = "Bot"
 			if net == null and d:
@@ -178,6 +214,12 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 					ids = Spells.default_ids(d.champion_class)
 				if relic_ids.is_empty():
 					relic_ids = Relics.default_loadout(d.champion_class).map(func(r): return r.id)
+				if not (reactor is Dictionary) or reactor.is_empty():
+					reactor = ReactorPage.recommended(d.champion_class)
+			if reactor is Dictionary:
+				var m := ReactorPage.rules().find(String(reactor.get("module", "")))
+				if m != null and m.is_module():
+					card.module = AbilityIcons.reactor(m)
 			for id in ids:
 				var spell := Spells.by_id(str(id))
 				if spell:
@@ -192,7 +234,7 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 	if net:
 		count = int(net.lobby.get("team_size", count))
 	map_name = MatchSetup.map_title(map_id, count)
-	mode_name = MatchSetup.size_label(count, map_id) + (" · Replay" if net and net.replaying else " · Draft")
+	mode_name = MatchSetup.size_label(count, map_id) + (" · Replay" if net and net.replaying else " · Ranked" if net and net.lobby.get("ranked", "") != "" else " · Draft")
 	matchup = " vs ".join(names)
 	_layout()
 	refresh_progress(local_percent)
@@ -211,7 +253,7 @@ static func _entry(rows: Array, team: int, slot: int) -> Dictionary:
 
 func refresh_progress(value: int) -> void:
 	local_percent = value
-	overall = 100
+	overall = value
 	var physical_size := int(net.lobby.get("team_size", _first_row().size())) if net else 0
 	for team in seats.size():
 		for i in seats[team].size():

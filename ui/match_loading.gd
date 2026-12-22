@@ -6,7 +6,8 @@ extends CanvasLayer
 const TIPS := ["Hold Space To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
 const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader"),
 	preload("res://visuals/shaders/fx_bubble.gdshader"), preload("res://visuals/shaders/fx_progress_ring.gdshader"), preload("res://visuals/shaders/epoch_clock.gdshader"),
-	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader")]
+	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader"),
+	preload("res://visuals/shaders/fx_gate_field.gdshader")]
 ## Every StandardMaterial3D feature mix that effects, health bars and markers
 ## build in code (visuals/*_fx.gd, entities/unit.gd, core/dark_relay.gd...).
 ## Godot compiles one shader per mix the first time it is drawn, which made
@@ -47,6 +48,9 @@ const MAT_MIXES := [
 	{"alpha": true, "cull": BaseMaterial3D.CULL_DISABLED, "emission": true},
 	{"cull": BaseMaterial3D.CULL_DISABLED},
 ]
+const XRAY_SHADER := preload("res://visuals/shaders/xray_silhouette.gdshader")
+## Where the warm-up models stand in the match world: far above every map.
+const WARM_SPOT := Vector3(0, 600, 0)
 var bar := ProgressBar.new()
 var stage := Label.new()
 var title := Label.new()
@@ -55,7 +59,7 @@ var connection: DedicatedServer
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
-# A detached match still belongs to this overlay until teardown finishes.
+# This overlay owns the inert match until sliced teardown finishes.
 var _retired: Node
 var _destination: PackedScene
 var cancelled := false
@@ -67,8 +71,9 @@ func live() -> bool:
 
 func _exit_tree() -> void:
 	cancelled = true
+	ArtDirection.finish_lods()
 	if is_instance_valid(_retired):
-		_retired.free()
+		_retired.queue_free()
 
 
 func _ready() -> void:
@@ -87,11 +92,11 @@ func _ready() -> void:
 	col.custom_minimum_size.x = 500
 	col.add_theme_constant_override("separation", 12)
 	center.add_child(col)
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_DISPLAY)
 	title.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
 	stage.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
 	tip.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
-	tip.add_theme_font_size_override("font_size", 14)
+	tip.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	# A slim bar in the Voyager select's colors, no percent text.
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 8
@@ -99,10 +104,12 @@ func _ready() -> void:
 	track.bg_color = VoyagerSelectLayout.SEAT
 	track.border_color = VoyagerSelectLayout.BORDER
 	track.set_border_width_all(1)
-	track.set_corner_radius_all(4)
+	track.set_corner_radius_all(DarkRelay.R_CHIP)
+	track.corner_detail = 1
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = VoyagerSelectLayout.TITLE
-	fill.set_corner_radius_all(4)
+	fill.set_corner_radius_all(DarkRelay.R_CHIP)
+	fill.corner_detail = 1
 	bar.add_theme_stylebox_override("background", track)
 	bar.add_theme_stylebox_override("fill", fill)
 	for control in [title, stage, bar, tip]:
@@ -126,6 +133,10 @@ func _input(event: InputEvent) -> void:
 func lineups(rows: Array, map_id := "") -> void:
 	if rows.is_empty() or rows.all(func(row): return row.is_empty()):
 		return
+	# A headless game shows no models or effects worth reading ahead.
+	if DisplayServer.get_name() != "headless":
+		MatchPrefetch.start(rows, map_id)
+		ArtDirection.lods_later()
 	if cards == null:
 		cards = LoadingCards.new()
 		add_child(cards)
@@ -196,59 +207,99 @@ func step(value: float, caption: String) -> bool:
 func warm(rows: Array) -> bool:
 	if not live() or DisplayServer.get_name() == "headless":
 		return live()
+	ArtDirection.finish_lods()
+	ArtDirection.lods_later()
 	# Keep every effect shader this match draws, including the ones warmed
 	# below, so recurring effects don't recompile (see ShaderKeep).
 	ShaderKeep.watch(get_tree())
 	var vp := SubViewport.new()
 	vp.size = Vector2i(64, 64)
-	vp.own_world_3d = true
+	# Draw in the match's own world (its environment, lights and shadows), so
+	# the pipelines compiled here are the ones the match uses. A private world
+	# has no environment or shadows, and the same materials compiled again on
+	# the first match frame (about 1 s on a fast PC).
+	vp.world_3d = get_viewport().find_world_3d()
 	# Match the game view's render settings so the warmed shaders are the
 	# same variants the match draws.
 	vp.msaa_3d = get_viewport().msaa_3d
 	vp.screen_space_aa = get_viewport().screen_space_aa
 	vp.use_hdr_2d = get_viewport().use_hdr_2d
 	add_child(vp)
+	# High above the map with a short view, so this camera draws only the
+	# warm-up models and the main camera never sees them.
+	var stage := Node3D.new()
+	stage.position = WARM_SPOT
+	vp.add_child(stage)
 	var cam := Camera3D.new()
-	vp.add_child(cam)
+	cam.far = 20.0
+	stage.add_child(cam)
 	cam.position = Vector3(0, 2, 5)
-	cam.look_at(Vector3.UP)
+	cam.look_at(WARM_SPOT + Vector3.UP)
 	var seen := {}
 	var looks := {}
 	var sounds := ResourceLoader.list_directory(Audio.SFX_DIR + "champions")
+	# The Voyagers already in the world get their see-through-walls look now
+	# (Champion._apply_xray), not on the first match frame: it gives every
+	# body a new material variant, so the main view behind this screen
+	# compiles them here.
+	for u in Game.units:
+		if u is Champion and is_instance_valid(u) and not u._xray_checked:
+			u._apply_xray()
 	# Present the interface before constructing the first model and its effects.
 	if not await step(75, "Preparing Voyager Models"):
 		return false
 	if Audio.enabled:
 		Audio.warm_match_intro()
+	# Each Voyager is built in a frame of its own, but all of them are drawn
+	# together at the end: the renderer starts compiling a model's or effect's
+	# pipelines as soon as it is in the world, on its own threads, and drawing
+	# it waits for them. Drawing each one alone made every Voyager wait in turn.
+	var batches: Array[Node3D] = []
 	for row in rows:
 		for data in row:
 			if data is ChampionData and not seen.has(data):
 				seen[data] = true
 				var batch := Node3D.new()
-				vp.add_child(batch)
+				stage.add_child(batch)
 				var model := ChampionModel.create(data, Color.WHITE)
 				if model:
 					batch.add_child(model)
+					_warm_xray(model)
 				_warm_voyager(batch, data, looks, sounds)
-				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				_warm_channel(batch, data)
+				batches.append(batch)
 				if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
 					return false
-				batch.free()
+	# Minions and jungle monsters (their sculpted bodies) and the base
+	# teleport landing marker the bots open the match with.
+	var npcs := Node3D.new()
+	stage.add_child(npcs)
+	_warm_npcs(npcs)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if not await step(92, "Preparing Minions"):
+		return false
+	npcs.free()
+	for batch in batches:
+		batch.free()
 	for shader in FX:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		_warm_mesh(vp, mat)
+		_warm_mesh(stage, mat)
 	for mix in MAT_MIXES:
-		_warm_mesh(vp, mix_material(mix))
+		_warm_mesh(stage, mix_material(mix))
+	# What recalls, deaths and Reactor Modules are drawn with.
+	MomentKit.warm(stage)
 	# Shaders built in code rather than loaded from visuals/shaders/.
 	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		_warm_mesh(vp, mat)
+		_warm_mesh(stage, mat)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not await step(95, "Preparing Effects"):
 		return false
 	vp.queue_free()
+	ArtDirection.finish_lods()
+	MatchPrefetch.collect()
 	return await step(100, "Ready")
 
 ## Build presentation geometry directly in the private viewport. Running casts on
@@ -284,12 +335,83 @@ static func _warm_voyager(root: Node3D, data: ChampionData, seen: Dictionary, so
 			root.add_child(field)
 		_warm_statuses(root, a, seen)
 
+## Gives a warm-up Voyager model the materials a match Voyager wears: the
+## stencil write and the allied see-through-walls overlay (Champion._apply_xray).
+static func _warm_xray(model: Node3D) -> void:
+	Unit.mark_xray_blocker(model)
+	var xray := ShaderMaterial.new()
+	xray.shader = XRAY_SHADER
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.layers != 0:
+			mi.material_overlay = xray
+
+## The recall and teleport channel of this Voyager (RecallFx: its pad, ring,
+## beam or own rite, and motes), shown charging as the bots' opening base
+## teleports draw it on the first match frame. Needs the Voyager's unit in
+## the match (offline and practice have it here); online it is skipped.
+static func _warm_channel(root: Node3D, data: ChampionData) -> void:
+	var champ: Champion = null
+	for u in Game.units:
+		if u is Champion and is_instance_valid(u) and u.data == data and u.alive:
+			champ = u
+			break
+	if champ == null:
+		return
+	var r := RecallFx.for_champion(champ)
+	root.add_child(r)
+	# A long base teleport already under way: RecallFx keeps it showing
+	# without starting its sound.
+	r.kind = "base"
+	r._tele = "base"
+	r._chan_time = 600.0
+	r._chan_left = 600.0
+	r._on = true
+	r._fade = 1.0
+	r._build()
+
+## Lane minions of every kind for each team in play, the jungle monsters of
+## this map's camps (built once here, so their first spawn reuses them), the
+## wards and drops every team shares and a base teleport marker, all with their match materials.
+static func _warm_npcs(root: Node3D) -> void:
+	for team in Game.teams():
+		var col := Game.team_color(team)
+		for kind in ["melee", "caster", "cannon"]:
+			var creep := NpcModels.lane_creep(kind, col)
+			creep.add_child(NpcLook.minion_ring(team, col))
+			root.add_child(creep)
+	var camps := {}
+	var world = Game.world
+	var spots: Array = world.find_children("*", "JungleCamp", true, false) if world is Node and is_instance_valid(world) else []
+	for camp in spots:
+		var id: String = camp.model_id if camp.model_id != "" else camp.kind_id
+		if id == "":
+			continue
+		camps[[id, false]] = true
+		if id != "major":
+			camps[[id, true]] = true
+	for key in camps:
+		root.add_child(NpcModels.jungle(key[0], key[1]))
+	SharedGear.warm(root)
+	Unit.mark_xray_blocker(root)
+	var marker := TeleportMarker.new()
+	marker.name = "TeleportMarker"
+	marker.kind = "base"
+	marker.duration = 600.0
+	marker.rec = FxCatalog.recipe("")
+	marker.team_color = Game.team_color(Game.TEAM_BLUE)
+	root.add_child(marker)
+
 static func _warm_signature(root: Node3D, id: String) -> void:
 	var rec := FxCatalog.recipe(id + ":Q")
+	KitProps.warm(root, id)
+	PlacedGear.warm(root, id)
 	match id:
 		"geyser":
-			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
-			GeyserFx._shards(root, Vector3.ZERO, 5, 0.2)
+			GeyserFx._chips(root, 3, Vector3.ZERO)
+		"gyre", "oort":
+			VeilFx.raise(root, ["FFFFFF", "FFFFFF", "FFFFFF"], 1.0, 1.0, 1.0)
+			if id == "oort":
+				OrbitBelt.Oort.sheet(root, 1.0, 1.0, 1.0)
 		"coupler":
 			var chain := CouplerFx.LinkLines.new()
 			chain.process_mode = Node.PROCESS_MODE_DISABLED
@@ -305,6 +427,9 @@ static func _warm_signature(root: Node3D, id: String) -> void:
 			NullFx.land(root, rec, 2, 2, true, 1.0)
 		"truss":
 			TrussFx.dress_build(root, "turret")
+			root.add_child(TrussModel.pylon(Color.WHITE))
+			root.add_child(TrussModel.tripwire(Color.WHITE))
+			root.add_child(TrussModel.wall_panel(Color.WHITE, rec.color, rec.accent))
 		"bivouac":
 			BivouacFx._foam_blob(root, Vector3.ZERO, 0.3)
 		"zerus":
@@ -315,7 +440,11 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 	for accent in [false, true]:
 		var motif := AbilityFx.motif_spec(recipe, "burst", 1.0, accent)
 		AbilityFx.tex(motif.tex)
+	# A Voyager kit draws its casts and grounds itself (visuals/fx_kits/).
+	var kit := FxKit.of(recipe.key)
 	var form_key: String = "form:" + recipe.form
+	if recipe.form == "kit":
+		form_key += recipe.key
 	if not seen.has(form_key):
 		seen[form_key] = true
 		AbilityFx.cast_form(root, recipe)
@@ -323,8 +452,11 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 	if recipe.shape != "" and not seen.has(shape_key):
 		seen[shape_key] = true
 		AbilityFx._shape(root, recipe, 0.6)
-	if recipe.ground != "" and not seen.has("decal"):
-		seen["decal"] = true
+	var decal_key := "decal"
+	if kit != null and recipe.ground in kit.grounds:
+		decal_key += kit.shader.resource_path
+	if recipe.ground != "" and not seen.has(decal_key):
+		seen[decal_key] = true
 		AbilityFx.ground_decal(root, Vector3.ZERO, recipe, 1.0, Color.WHITE, recipe.ground)
 
 static func _warm_statuses(root: Node3D, a: AbilityData, seen: Dictionary) -> void:
@@ -374,7 +506,7 @@ static func mix_material(mix: Dictionary) -> StandardMaterial3D:
 	return m
 
 
-static func _warm_mesh(vp: SubViewport, mat: Material) -> void:
+static func _warm_mesh(root: Node3D, mat: Material) -> void:
 	var fx := MeshInstance3D.new()
 	# A sphere shows front and back faces, so CULL_FRONT mixes draw too.
 	var sphere := SphereMesh.new()
@@ -382,7 +514,7 @@ static func _warm_mesh(vp: SubViewport, mat: Material) -> void:
 	sphere.rings = 4
 	fx.mesh = sphere
 	fx.material_override = mat
-	vp.add_child(fx)
+	root.add_child(fx)
 	ShaderKeep.hold(mat)
 
 
@@ -437,7 +569,7 @@ static func change(host: Node, path: String, caption: String, failed: Callable) 
 				failure.call("Could Not Open " + destination + ".")
 		return
 
-## Leaves the match without freezing: the outgoing match is detached, cut
+## Leaves the match without freezing: the outgoing match is disabled, cut
 ## off from every signal outside it, and the next scene opens at once (so it
 ## binds the connection before more server messages arrive); the old match is
 ## then freed leaf-first a few milliseconds per frame behind this overlay.
@@ -462,11 +594,15 @@ func _retire(scene: Node) -> void:
 	if scene != tree.current_scene or not is_instance_valid(scene):
 		queue_free()
 		return
+	# Keep the match attached. Removing its root here would synchronously
+	# deliver EXIT_TREE to every descendant in the handoff frame.
+	scene.process_mode = Node.PROCESS_MODE_DISABLED
 	_cut_outside_signals(scene)
+	scene.name = "RetiredMatch"
 	tree.current_scene = null
-	scene.get_parent().remove_child(scene)
 	if Game.world == scene:
-		Game.world = null
+		Game.clear_world_references()
+	_drop_from_registries(scene)
 	_retired = scene
 	# Hand the name over so a later leave_match starts its own exit.
 	name = "MatchExitFreeing"
@@ -474,23 +610,31 @@ func _retire(scene: Node) -> void:
 	# The next scene is live (and may have its own loading screen): stop
 	# covering it and taking its input while the old match frees.
 	hide()
+	remove_from_group("match_loading")
+	set_process(false)
 	set_process_input(false)
 	set_process_unhandled_input(false)
 	while is_instance_valid(_retired):
 		await tree.process_frame
+		# This overlay may have left the tree (its _exit_tree queues the
+		# match for freeing) while this frame was awaited.
+		if cancelled or not is_instance_valid(_retired):
+			break
 		var node := _retired
 		var deadline := Time.get_ticks_usec() + 4500
 		while Time.get_ticks_usec() < deadline:
+			if not is_instance_valid(node):
+				break
 			if node.get_child_count() > 0:
 				node = node.get_child(-1)
 				continue
 			var parent := node.get_parent()
-			if node == scene:
-				_retired = null
+			var finished := node == _retired
 			node.free()
-			node = parent
-			if node == null:
+			if finished:
+				_retired = null
 				break
+			node = parent
 	queue_free()
 
 
@@ -501,18 +645,66 @@ static func _cut_outside_signals(scene: Node) -> void:
 	var stack: Array[Node] = [scene]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
+		if n.get_child_count(true) > 0:
+			stack.append_array(n.get_children(true))
+		_quiet_match_node(n)
+		# Native-only render nodes have no script methods or lambdas to cut.
+		if n.get_script() == null:
+			continue
 		for c in n.get_incoming_connections():
 			var sig: Signal = c.signal
 			var source := sig.get_object()
-			# The engine owns viewport hookups (Control size, visibility) and
-			# undoes them itself when the node leaves the tree.
-			if source == null or source is Viewport or not _script_callable(c.callable):
+			# Keep native engine hookups, including Control layout notifications.
+			if source == null or not _script_callable(c.callable):
 				continue
 			if source is Node and (source == scene or scene.is_ancestor_of(source)):
 				continue
 			if sig.is_connected(c.callable):
 				sig.disconnect(c.callable)
-		stack.append_array(n.get_children(true))
+
+
+## Disabled collision objects leave the physics space. Explicit process modes
+## (pause menus, loading overlays) must also inherit the disabled match.
+static func _quiet_match_node(n: Node) -> void:
+	if n.process_mode != Node.PROCESS_MODE_INHERIT and n.process_mode != Node.PROCESS_MODE_DISABLED:
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+	if n is MatchLoading:
+		n.cancelled = true
+	if n is CanvasLayer:
+		n.hide()
+	elif n is Node3D and (n.top_level or not n.get_parent() is Node3D):
+		n.hide()
+	elif n is CanvasItem and (n.top_level or not n.get_parent() is CanvasItem):
+		n.hide()
+	if n is WorldEnvironment:
+		# Hand the World3D's environment to the next scene right away.
+		(n as WorldEnvironment).environment = null
+	if n is Camera3D and n.current:
+		n.clear_current(false)
+	elif n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D:
+		n.stop()
+	for group in n.get_groups():
+		if not String(group).begins_with("_"):
+			n.remove_from_group(group)
+
+
+## Match-scoped static registries normally empty themselves in each node's
+## _exit_tree. The retired match stays in the tree while it frees, so drop
+## its nodes now, before the next scene can read them.
+static func _drop_from_registries(scene: Node) -> void:
+	var inside := func(v: Variant) -> bool:
+		return v is Node and is_instance_valid(v) and (v == scene or scene.is_ancestor_of(v))
+	var had_barriers := Construct.barriers.size()
+	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live,
+			TrailZone.trails, AllyStorm.storms, Mirror.all, OrbitBelt.belts, PlanetOrbiter.all, TrussBuild.active]:
+		for i in range(list.size() - 1, -1, -1):
+			if inside.call(list[i]) or not is_instance_valid(list[i]):
+				list.remove_at(i)
+	if Construct.barriers.size() != had_barriers and Game != null:
+		Game.invalidate_walk_obstacles()
+	for key in Pickup.live.keys():
+		if inside.call(Pickup.live[key]):
+			Pickup.live.erase(key)
 
 
 static var _script_methods := {}

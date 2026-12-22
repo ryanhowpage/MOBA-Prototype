@@ -1,5 +1,6 @@
 extends ChampionModel
-## Rime, Tank: asymmetric, with ice crystals grown over the left shoulder and
+## Rime, Tank: a frost-teal quilted survival suit under white cryo-pod shell
+## plates with hazard-orange marks (own palette). Asymmetric, with ice crystals grown over the left shoulder and
 ## arm only and a curved cryo-pod lid worn as a shield on the right arm. Pale
 ## ice light glows from the chest seam and eyes, and frost breath trails from
 ## the helmet. The lid bashes on an attack; on a cast the crystals flare and
@@ -21,6 +22,10 @@ var _crystals: Node3D
 var _crystal_mat: StandardMaterial3D
 var _breath: Array[MeshInstance3D] = []
 var _breath_mat: StandardMaterial3D
+## Things that hang and swing (turn them; they rest at zero): the pod lines
+## torn off under the cooling unit on the back, and the pod's tag on the belt.
+var _umbilical: Node3D
+var _tag: Node3D
 
 
 func _build() -> void:
@@ -28,11 +33,32 @@ func _build() -> void:
 	death_style = "kneel"
 	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.36, "head_r": 0.16, "arm_w": 0.15, "arm_len": 0.6})
 	stride = 0.45
+	# Cold to the bone: slow, huge frosty breaths, rocking on his heels to keep
+	# warm, a stiff side-to-side trudge, and he sinks into his casts.
+	motion_style({
+		"breath_rate": 1.2, "breath": 1.9, "sway_rate": 0.55, "sway": 1.1,
+		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.0,
+		"bounce": 0.6, "hip_roll": 0.9, "swagger": 0.9, "nod": 0.1, "tilt": 0.8,
+		"atk_lean": 0.6, "atk_twist": 0.3, "atk_recoil": 0.4, "atk_follow": 2.5,
+		"cast_snap": 2.65, "cast_accent": "dip", "cast_amp": 0.55,
+	})
+	# Own palette (ArtDirection.OWN): a frost-teal quilted survival suit under
+	# white cryo-pod shell plates, slate frames and hazard-orange markings.
+	var shell := paint2()
+	var hazard := accent_mat()
+	# Pod collar round the neck, chest shell and knee shells.
+	part(cyl(0.2, 0.24, 0.09, 12), shell, Vector3(0, 0.79, 0), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.46, 0.34, 0.07), shell, Vector3(0, 0.5, 0.17), Vector3(-4, 0, 0), Vector3.ONE, torso)
+	part(box(0.08, 0.05, 0.075), hazard, Vector3(-0.15, 0.61, 0.2), Vector3(-4, 0, 0), Vector3.ONE, torso)
+	part(box(0.08, 0.05, 0.075), hazard, Vector3(0.15, 0.61, 0.2), Vector3(-4, 0, 0), Vector3.ONE, torso)
+	for leg in [leg_l, leg_r]:
+		part(box(0.21, 0.2, 0.08), shell, Vector3(0, -0.47, 0.09), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.215, 0.04, 0.085), hazard, Vector3(0, -0.4, 0.09), Vector3.ZERO, Vector3.ONE, leg)
 	for s in [-1.0, 1.0]:
 		part(sphere(0.025, 6), mat_core, Vector3(0.06 * s, 0.02, 0.14), Vector3.ZERO, Vector3.ONE, head)
-	part(box(0.04, 0.5, 0.02), mat_core, Vector3(0, 0.45, 0.185), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.04, 0.3, 0.02), mat_core, Vector3(0, 0.5, 0.21), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.57, 0.04, 0.37), mat_team, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE, torso)
-	part(box(0.2, 0.16, 0.36), mat_trim, Vector3(-0.3, 0.74, 0), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.2, 0.16, 0.36), shell, Vector3(-0.3, 0.74, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Ice crystals on the left shoulder and down the left arm.
 	_crystal_mat = DarkRelay.glow_mat(tint, 1.0)
 	_crystals = pivot(Vector3(0.3, 0.74, 0), torso)
@@ -43,12 +69,16 @@ func _build() -> void:
 		part(prism(0.08, 0.2, 0.08), _crystal_mat, Vector3(0.08, -0.15 - i * 0.16, 0.02), Vector3(0, 40 * i, -60), Vector3.ONE, arm_l)
 	# Cryo-pod lid on the right arm: a curved shell.
 	_lid = pivot(Vector3(-0.14, -0.3, 0.12), arm_r)
-	part(sphere(0.42, 12), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(0.18, 1.0, 0.75), _lid)
+	part(sphere(0.42, 12), shell, Vector3.ZERO, Vector3.ZERO, Vector3(0.18, 1.0, 0.75), _lid)
 	part(box(0.04, 0.5, 0.04), mat_tint, Vector3(-0.07, 0, 0), Vector3.ZERO, Vector3.ONE, _lid)
+	for k in 3:
+		part(box(0.035, 0.06, 0.2), hazard, Vector3(-0.07, 0.24 - k * 0.09, 0.0), Vector3(0, 0, 0), Vector3.ONE, _lid)
 	# Frost breath.
 	_breath_mat = glass_mat(tint, 0.5)
 	for i in 3:
 		_breath.append(part(sphere(0.05, 6), _breath_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head))
+	_umbilical = pivot(Vector3(-0.192, 0.262, -0.267), torso)
+	_tag = pivot(Vector3(0.105, 0.085, 0.225), torso)
 
 
 func _pose(_delta: float) -> void:
@@ -58,6 +88,18 @@ func _pose(_delta: float) -> void:
 	_lid.rotation = Vector3.ZERO
 	_crystals.rotation = Vector3.ZERO
 	_crystals.position = Vector3(0.3, 0.74, 0)
+	var live := 1.0 - ease01(death_t / 0.42) if dying else 1.0
+	if time > 0.0:
+		var lag := sin(gait_phase - 0.78) * stride_scale
+		var heave := sin(time * 1.2) * idle_weight()
+		var follow := attack_kick * (1.0 - attack_kick) * 4.0
+		var tug := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+		_umbilical.rotation = Vector3(0.12 * heave + 0.35 * lag + 0.39 * follow - 0.38 * tug, 0, 0.24 * step + 0.29 * tug) * live
+		_tag.rotation = Vector3(-0.2 * step - 0.24 * follow + 0.08 * heave, 0, -0.23 * lag + 0.24 * tug) * live
+		arm_r.rotation.x += (0.11 * step - 0.075 * heave) * live + 0.35 * windup_blend - 0.28 * attack_kick
+		arm_r.rotation.y += 0.36 * attack_kick - 0.28 * windup_blend
+		torso.rotation.y += 0.32 * attack_kick - 0.25 * windup_blend
+		head.rotation.x += 0.1 * heave * live
 	var g := 1.0
 	var glow := 1.0
 	var puff := 0.0
@@ -67,8 +109,8 @@ func _pose(_delta: float) -> void:
 		"Q":
 			# Ice Lance: the crystal arm drives straight out like a spear, left
 			# shoulder leading, the lid arm pulled back; shoulder crystals spike.
-			var drive := ease01((t - 0.02) / 0.06)
-			_arm(arm_l, Vector3(lerpf(0.3, -1.6, drive), 0.0, -0.08 * drive), ease01(t / 0.02) * w)
+			var drive := ease01((t - 0.11) / 0.15)
+			_arm(arm_l, Vector3(lerpf(0.3, -1.6, drive), 0.0, -0.08 * drive), ease01(t / 0.1) * w)
 			_arm(arm_r, Vector3(0.4, 0.3, -0.25), drive * w)
 			torso.rotation.y -= 0.45 * drive * w
 			leg_l.rotation.x -= 0.3 * drive * w
@@ -78,37 +120,37 @@ func _pose(_delta: float) -> void:
 		"W":
 			# Cryo Field: head bowed, arms spread low with palms down, and one
 			# long frost breath billows out and down over the ground.
-			var bow := ease01(t / 0.08)
+			var bow := ease01(t / 0.26)
 			torso.rotation.x += 0.3 * bow * w
 			head.rotation.x += 0.45 * bow * w
 			_arm(arm_l, Vector3(-0.65, 0.0, 0.7), bow * w)
 			_arm(arm_r, Vector3(-0.65, 0.3, -0.7), bow * w)
 			leg_l.rotation.z = 0.12 * bow * w
 			leg_r.rotation.z = -0.12 * bow * w
-			puff = bow * w
+			puff = ease01((t - 0.08) / 0.31) * w
 			g += 0.3 * w
 			glow += 2.0 * w
 		"E":
 			# Frost Shell: turns side-on behind the cryo-pod lid, swung across
 			# his front, with the crystal arm braced against its back.
-			var brace := ease01(t / 0.06)
+			var brace := ease01(t / 0.23)
 			hips.position.y -= 0.02 * brace * w
 			leg_l.rotation.z = 0.15 * brace * w
 			leg_r.rotation.z = -0.15 * brace * w
-			torso.rotation.y += 0.55 * brace * w
-			_arm(arm_r, Vector3(-1.45, 0.0, 0.45), brace * w)
-			_arm(arm_l, Vector3(-1.2, 0.0, -0.55), brace * w)
-			_lid.rotation.y = -0.4 * brace * w
-			_lid.position.y -= 0.12 * brace * w
+			torso.rotation.y += 0.63 * brace * w
+			_arm(arm_r, Vector3(-1.34, 0.9, 0.03), brace * w)
+			_arm(arm_l, Vector3(-1.31, -0.48, -0.11), brace * w)
+			# The lid, loops and grip follow the whole right arm.
+			head.rotation.y -= 0.52 * brace * w
 			head.rotation.x += 0.15 * brace * w
 			g += 0.3 * w
 			glow += 2.5 * w
 		"R":
 			# Deep Freeze: the crystal arm rises high, then chops down to point
 			# at the spot as the shoulder crystals burst huge and he shivers.
-			var rise := ease01(t / 0.07)
-			var chop := ease01((t - 0.07) / 0.07)
-			var shiver := sin(time * 50.0) * 0.03 * chop * w
+			var rise := ease01(t / 0.21)
+			var chop := ease01((t - 0.29) / 0.16)
+			var shiver := sin(t * 37.0) * 0.045 * chop * w
 			_arm(arm_l, Vector3(lerpf(-2.9, -1.2, chop) + shiver, 0.0, 0.2), rise * w)
 			_arm(arm_r, Vector3(-0.3, 0.4, -0.9), rise * w)
 			torso.rotation.x += (-0.2 * rise * (1.0 - chop) + 0.25 * chop) * w
@@ -124,11 +166,12 @@ func _pose(_delta: float) -> void:
 	_crystals.scale = Vector3.ONE * g
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _breath.size():
-		var bt := fmod(time * 0.6 + i / 3.0, 1.0)
+		var bt := fmod(time * 0.6 + i / 3.0, 1.0) * live
 		var rest := Vector3(0, -0.05 + bt * 0.15, 0.2 + bt * 0.35)
-		var gust := Vector3(0.0, -0.1 - 0.25 * i, 0.35 + 0.4 * i)
+		var gust := Vector3(0.055 * (i - 1), -0.09 - 0.11 * i, 0.33 + 0.24 * i)
 		_breath[i].position = rest.lerp(gust, puff)
-		_breath[i].scale = Vector3.ONE * lerpf(0.6 + bt * 1.2, 2.5 + i, puff)
+		if time == 0.0:
+			_breath[i].scale = Vector3.ONE * (0.6 + bt * 1.2)
 		_breath[i].visible = true
 	_breath_mat.albedo_color.a = 0.4 + 0.25 * puff
 	if cast_pulse > 0.0:
@@ -176,5 +219,6 @@ func _death_extra(d: float) -> void:
 	var slip := ease01((d - 0.2) / 0.45)
 	_lid.position = Vector3(-0.14 - 0.2 * slip, -0.3 - 0.3 * slip, 0.12 + 0.1 * slip)
 	_lid.rotation = Vector3(0.6 * slip, 0.0, -1.2 * slip)
+	_breath_mat.albedo_color.a = 0.4 * (1.0 - ease01(d / 0.3))
 	for b in _breath:
 		b.visible = d < 0.3

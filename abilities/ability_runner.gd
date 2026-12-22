@@ -53,12 +53,12 @@ static func true_hit(caster, target, amount: float, a: AbilityData) -> void:
 		Game.emit_fx("band_hit", target, null, {"ability": a, "source": caster})
 
 
-## Damages one enemy with an ability hit and applies its stun and slow.
-static func hit(caster, target, base: float, a: AbilityData) -> void:
+## Returns false when a blocked hit must not apply follow-up effects.
+static func hit(caster, target, base: float, a: AbilityData) -> bool:
 	if not is_instance_valid(target) or AirlockKit.blocked(caster, target):
-		return
+		return false
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
-	if Game.synergies != null and target.is_proc_target(true):
+	if Game.synergies != null and target.is_proc_target(true) and not target.can_parry_hit(src):
 		Game.synergies.on_ability_hit(src, target, a)
 	if a != null and a.display_name in ["Breaching Charge", "Heave"] and not target.in_stasis() and not target.can_parry_hit(src):
 		base = LoreBondsB.hit_bonus(src, target, a, base)
@@ -84,16 +84,14 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var was_source = Unit.pending_source
 	if a != null:
 		Unit.pending_source = a
-	var parry_before: float = target.parry_time
+	var parry_before: bool = target.can_parry_hit(src)
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	if dealt > 0 and src is Champion and src.sapper != null:
 		src.sapper.shorten(src, target)
 	Unit.pending_crit = Crits.NONE
-	if control_leap and parry_before > 0.0 and target.parry_time == 0.0:
-		return
-	if not is_instance_valid(target) or not target.is_proc_target(true):
-		return
+	if parry_before or not is_instance_valid(target) or not target.is_proc_target(true):
+		return false
 	# Strike the Hour already emitted its target-scoped strike visual.
 	if not (src is Champion and src.clocks != null and a == src.clocks.strike_hit):
 		Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
@@ -105,12 +103,13 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	apply_on_hit(target, a, src)
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
-		if parry_before <= 0.0 and target.cc_immune_time <= 0.0 and not target.in_stasis():
+		if target.cc_immune_time <= 0.0 and not target.in_stasis():
 			LoreBondsW1.core_drill_stun(src, target)
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
 		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a, dealt)
+	ReactorPage.on_ability_hit(src, target, a, dealt)
 	if a != null and target != null and is_instance_valid(target):
 		if a.dash_punish_stun > 0.0 and target.dashed_within(a.dash_punish_window):
 			if target.alive and not target.in_stasis() and target.cc_immune_time <= 0.0:
@@ -134,6 +133,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	Unit.pending_hit_ability = a
 	notify_hit(src, target)
 	Unit.pending_hit_ability = was_hit_ability
+	return true
 
 
 ## Tells the caster one of its abilities damaged `target` (for passives).
@@ -207,9 +207,9 @@ static func apply_on_hit(target, a: AbilityData, caster = null) -> void:
 				Game.emit_fx("knocked_up", target, null, {"ability": a})
 				if a.display_name == "Anchor Drop":
 					LoreBondsD.setup(caster, target, "escort_chain", "Hitch Chain")
-		else:
-			target.apply_stun(a.stun_duration)
-		Game.emit_fx("stunned", target, null, {"ability": a})
+				Game.emit_fx("stunned", target, null, {"ability": a})
+		elif target.apply_stun(a.stun_duration):
+			Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		var slow_for := a.slow_duration
 		if a.slow_after_stun:
@@ -461,7 +461,7 @@ static func _why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 
 ## pet_leap: the enemy nearest `point` within `max_range` of the caster (and
 ## within 3 m of `point`), champions first. Null if there is none.
-static func pet_leap_target(caster, point: Vector3, max_range: float):
+static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_champions := true):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(caster.team):
@@ -472,7 +472,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 		var d: float = Game.flat_dist(e.global_position, point)
 		if d > 3.0 + e.radius:
 			continue
-		var score := d - (2.0 if e.is_champion else 0.0)
+		var score := d - (2.0 if prefer_champions and e.is_champion else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e
@@ -482,23 +482,40 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
-	if a.kind == "javelin_of_jarvis":
-		return caster.shark.pull(caster, a)
 	if a.kind in ["blast_mat", "shaped_charge"]:
 		if caster.sapper.blow(caster, a):
+			ReactorPage.on_ability_cast(caster, a)
 			caster.sapper.arm(caster)
 			return true
 		return false
 	if a.kind == "undock":
-		return caster.gemini.rejoin(caster)
+		if caster.gemini.rejoin(caster):
+			ReactorPage.on_ability_cast(caster, a)
+			return true
+		return false
 	if a.kind == "escape_velocity":
-		return caster.flyby.recast(caster, a)
+		if caster.flyby.recast(caster, a):
+			ReactorPage.on_ability_cast(caster, a)
+			return true
+		return false
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
 		return StowawayKit.recast(caster, a, point)
 	if a.kind == "breakout":
 		return StowawayKit.burst(caster, a)
+	if a.kind == "reform":
+		# Second Pass: a different marked target.
+		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
+		if t == null:
+			return false
+		ReactorPage.on_ability_cast(caster, a)
+		reform_onto(caster, t, a)
+		return true
+	# The remaining recasts cannot fail. Kits above dispatch after their own validation.
+	ReactorPage.on_ability_cast(caster, a)
+	if a.kind == "javelin_of_jarvis":
+		return caster.shark.pull(caster, a)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -509,13 +526,6 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "beacon":
 		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
 		return true
-	if a.kind == "reform":
-		# Second Pass: a different marked target.
-		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
-		if t == null:
-			return false
-		reform_onto(caster, t, a)
-		return true
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
 		return true
@@ -523,7 +533,7 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
 		caster.note_dash()
-		caster.teleport_to(Vector3(pet.global_position.x, here.y, pet.global_position.z))
+		ReactorPage.move_self(caster, Vector3(pet.global_position.x, here.y, pet.global_position.z))
 		caster._last_pos = caster.global_position
 		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))
 		pet.knocked = false
@@ -532,12 +542,17 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 
 
 ## The caster dashes to just short of `t`, from where it stands now.
-static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void:
+static func dash_to_unit(caster, t, spd: float, on_arrive := Callable(), require_clear_path := false) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	if to.length() < 0.05:
 		to = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
-	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
+	dest.y = caster.global_position.y
+	# Stowaway's targeted leap still hits a moving target unless a wall cuts it short.
+	if require_clear_path and not Construct.barriers.is_empty() \
+			and Construct.clip_dash(caster.team, caster.global_position, dest) != dest:
+		on_arrive = Callable()
+	caster.start_dash(dest, spd, on_arrive)
 
 
 ## A hook with hook_terrain that reached a wall at `at`: the caster is pulled
@@ -710,7 +725,8 @@ static func _repulse(caster, a: AbilityData) -> void:
 			continue
 		if Game.flat_dist(c, e.global_position) > a.radius + e.radius:
 			continue
-		hit(caster, e, base, a)
+		if not hit(caster, e, base, a):
+			continue
 		if not e.alive or a.knockback == 0.0:
 			continue
 		var center: Vector3 = pull_to.global_position if is_instance_valid(pull_to) else c
@@ -769,6 +785,42 @@ static func cast_direction(caster, point: Vector3) -> Vector3:
 	return dir.normalized()
 
 
+## Resolve the endpoint before the first step, including for fixed-time leaps.
+## Cast warnings use the same rule. Sharkbite can cross construct walls.
+static func dash_landing(caster, dest: Vector3) -> Vector3:
+	var start: Vector3 = caster.global_position
+	if not Construct.barriers.is_empty() and not (caster.shark != null and SharkbiteKit.dashes_over_walls(caster)):
+		dest = Construct.clip_dash(caster.team, start, dest)
+	return Game.push_out_of_rocks(Game.clamp_near(start, dest), caster.radius, start)
+
+
+static func forward_dash(caster, a: AbilityData, point: Vector3) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := maxf(1.0, minf(a.cast_range, Game.flat_dist(origin, point)))
+	return origin + cast_direction(caster, point) * dist
+
+
+## The cast description previews the beacon without triggering its bond.
+static func engage_destination(caster, a: AbilityData, point: Vector3, preview := false) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := minf(Game.flat_dist(origin, point), a.cast_range)
+	if a.display_name == "Bounce":
+		var beacon = LoreBondsA.beacon_bounce(caster, point, a, preview)
+		if beacon != null:
+			point = beacon
+			dist = Game.flat_dist(origin, point)
+	return origin + cast_direction(caster, point) * (dist if a.leap_seconds > 0.0 else maxf(1.0, dist))
+
+
+static func blink_destination(caster, a: AbilityData, point: Vector3) -> Vector3:
+	var origin: Vector3 = caster.global_position
+	var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
+	if a.backward:
+		dist = -a.cast_range
+	var dest := origin + cast_direction(caster, point) * dist
+	return Game.push_out_of_rocks(Game.clamp_near(origin, dest), caster.radius, origin)
+
+
 ## True if `u` can't finish a wind-up now: dead, gone, stunned, silenced,
 ## knocked or in stasis (the same checks as ConeEffect's wind-up).
 static func windup_broken(u) -> bool:
@@ -785,8 +837,9 @@ static func watch_windup(u) -> Array:
 		broken[0] = true
 		return broken
 	var tree: SceneTree = u.get_tree()
+	var unit_ref: WeakRef = weakref(u)
 	var check := func() -> void:
-		if windup_broken(u):
+		if windup_broken(unit_ref.get_ref()):
 			broken[0] = true
 	tree.process_frame.connect(check)
 	# Long enough for any wind-up; the check is cheap and stops itself.
@@ -860,16 +913,11 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 			else:
 				_fire_projectiles(caster, a, origin, dir)
 		"dash":
-			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
-			dist = maxf(dist, 1.0)
-			var ddir := dir
-			var dest: Vector3 = origin + dir * dist
+			var dest := forward_dash(caster, a, point)
 			if a.backward:
 				# Step Back: always the full distance, away from the cursor.
-				ddir = -dir
-				dist = a.cast_range
 				caster.face_point(origin + dir)
-				dest = Game.clamp_near(origin, origin + ddir * dist)
+				dest = Game.clamp_near(origin, origin - dir * a.cast_range)
 			if a.display_name == "Slipstream":
 				dest = LoreBondsC.follow(caster, dest)
 			var arrive := Callable()
@@ -973,17 +1021,12 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
-			var dist := minf(Game.flat_dist(origin, point), a.cast_range)
-			if a.display_name == "Bounce":
-				var beacon = LoreBondsA.beacon_bounce(caster, point, a)
-				if beacon != null:
-					dist = Game.flat_dist(origin, beacon)
-					dir = cast_direction(caster, beacon)
+			var dest := engage_destination(caster, a, point)
 			var land := func(): AbilityRunner._engage_land(caster, a)
 			if a.leap_seconds > 0.0:
-				caster.start_leap(origin + dir * dist, a.leap_seconds, land)
+				caster.start_leap(dest, a.leap_seconds, land)
 			else:
-				caster.start_dash(origin + dir * maxf(1.0, dist), a.speed, land)
+				caster.start_dash(dest, a.speed, land)
 		"wave":
 			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
 			var w := Skillshot.new()
@@ -1160,7 +1203,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 			star.team = caster.team
 			star.ability = a
 			star.duration = a.duration
-			star.amount = ally_amount(caster, caster, scaled_damage(caster, a))
+			star.amount = scaled_damage(caster, a)
 			Game.world.add_child(star)
 			star.global_position = Game.clamp_to_map(target)
 		"scatter":
@@ -1362,7 +1405,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 				var dest: Vector3 = Game.clamp_near(origin, m.ground())
 				if caster.has_method("note_dash"):
 					caster.note_dash()
-				caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+				ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
 				caster._last_pos = caster.global_position
 				caster.move_target = null
 				m.refresh()
@@ -1451,16 +1494,10 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 				mark.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 				Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
 		"blink":
-			var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
-			var bdir := dir
-			if a.backward:
-				# Recoil: always the full distance, away from the cursor.
-				bdir = -dir
-				dist = a.cast_range
-			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
+			var dest := blink_destination(caster, a, point)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
-			caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z), a is SpellData)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			if a.display_name == "Blink":
@@ -1685,7 +1722,7 @@ static func reform_onto(caster, t, a: AbilityData) -> void:
 	dest = Game.clamp_near(caster.global_position, dest)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
@@ -1874,7 +1911,7 @@ static func jump_to_waypoint(caster, a: AbilityData) -> void:
 	wp.queue_free()
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -1979,7 +2016,7 @@ static func supply_drop(caster, a: AbilityData, point: Vector3, bonus := false) 
 		if a.aura_share > 0.0 and crate.kind == "crate_heal":
 			for kind in Pickup.KINDS.slice(0, 3):
 				crate.aura_amounts[kind] = crate_amount(caster, a, kind, rank) * a.aura_share
-		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(caster, u, k, a)
+		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(k.dropper, u, k, a)
 		Game.world.add_child(crate)
 		crate.global_position = crate.homing_target.global_position if is_instance_valid(crate.homing_target) else s[1]
 
@@ -2064,7 +2101,9 @@ static func anchor(caster, a: AbilityData) -> void:
 		c.move_target = null
 		c.apply_damage_cut(a.damage_cut_pct, a.duration)
 		Game.emit_fx("rooted", c, null, {"ability": a, "source": c, "dur": a.duration})
-		Game.emit_fx("buffed", c, null, {"ability": a, "source": c})
+		# "land" sounds the drill biting down (champions/rover_r_land), here and
+		# online, and only if the caster lived to set it.
+		Game.emit_fx("buffed", c, null, {"ability": a, "source": c, "effect": "land"})
 	if a.delay <= 0.0:
 		go.call()
 	else:
@@ -2152,7 +2191,7 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
-	caster.teleport_to(Vector3(there.x, here.y, there.z))
+	ReactorPage.move_self(caster, Vector3(there.x, here.y, there.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	if t.has_method("cancel_dash"):
@@ -2339,6 +2378,8 @@ static func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> float:
 static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int) -> void:
 	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
 		return
+	if caster.is_stunned() or caster.in_stasis():
+		return
 	var away := Vector3(t.global_position.x - caster.global_position.x, 0.0, t.global_position.z - caster.global_position.z)
 	if away.length() < 0.05:
 		away = Vector3(sin(t.rotation.y), 0.0, cos(t.rotation.y)) * -1.0
@@ -2347,7 +2388,7 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	caster.dashing = false
-	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
+	ReactorPage.move_self(caster, Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)

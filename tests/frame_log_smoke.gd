@@ -17,9 +17,22 @@ func _ready() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FrameLog.settings_path))
 	_check(FrameLog.wanted() == BuildChannel.is_dev(), "with no saved choice it follows the channel (on in DEV, off in main)")
 
+	# Both online play and replays use the client scene. Wait for the test
+	# scene to finish entering the tree before installing the session.
+	await get_tree().process_frame
+	var original_path := scene_file_path
+	scene_file_path = "res://net/client.tscn"
+	var net := DedicatedServer.instance(get_tree())
+	_check(FrameLog.current_phase() == "online match", "a live client is logged as online")
+	net.replaying = true
+	_check(FrameLog.current_phase() == "replay", "the same scene is logged as replay during playback")
+	net.replaying = false
+	scene_file_path = original_path
 	FrameLog.start(SCRATCH)
 	_check(FrameLog.active, "start() turns it on")
 	var t := Time.get_ticks_usec()
+	# A compile completed before a fast frame must not be counted on a later hitch.
+	FrameLog._compiles_last = FrameLog._pipeline_compiles() - 3
 	for i in 200:
 		t += 8000
 		FrameLog.record_frame(8000, t)
@@ -50,11 +63,11 @@ func _ready() -> void:
 			slow.append(line)
 		elif "  SUMMARY " in line:
 			summaries.append(line)
-	_check(text.begins_with("# Ryan's Relay frame log."), "file starts with the header")
+	_check(text.begins_with("# The Relay frame log."), "file starts with the header")
 	_check(slow.size() == 1, "exactly one SLOW line (got %d)" % slow.size())
 	if slow.size() == 1:
 		_check("SLOW 120.0 ms" in slow[0], "SLOW line has the frame length")
-		_check("phase=" in slow[0] and "pipeline_compiles=" in slow[0] and "nodes=" in slow[0], "SLOW line has phase, compiles and counts")
+		_check("phase=" in slow[0] and "pipeline_compiles=0 " in slow[0] and "nodes=" in slow[0], "SLOW line has phase, compiles and counts")
 		_check("cast" in slow[0] and "effect shot" in slow[0], "SLOW line lists the recent cast and effect")
 	_check(summaries.size() >= 1, "a SUMMARY line is written (minute or on stop)")
 

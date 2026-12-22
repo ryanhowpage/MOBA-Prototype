@@ -34,6 +34,7 @@ var _ruin_model: Node3D
 var _base_model: Node3D
 var _base_team := -1
 var remote_standing := false
+var _was_standing := false
 
 
 func _ready() -> void:
@@ -50,6 +51,9 @@ func _ready() -> void:
 	_label.position.y = 2.2
 	add_child(_label)
 	_refresh()
+	# The stump waits for the falling tower's dust (StructureDebris); the
+	# next _refresh shows it.
+	_ruin_model.visible = false
 
 
 func _process(_delta: float) -> void:
@@ -115,7 +119,7 @@ func start_recapture(champ, cell = null) -> bool:
 
 
 func _finish_recapture(champ, cell = null) -> void:
-	if not is_instance_valid(champ) or has_tower():
+	if not is_instance_valid(champ) or not champ.alive or why_cannot_recapture(champ, cell != null) != "":
 		return
 	var cost := cost_for(champ)
 	if cell != null:
@@ -138,7 +142,7 @@ func _finish_recapture(champ, cell = null) -> void:
 			continue
 		if unit.knocked or (unit is Champion and (unit.dashing or unit.jump_time > 0.0)):
 			continue
-		if Game.flat_dist(unit.global_position, t.global_position) < unit.radius + t.radius:
+		if Game.flat_dist(unit.global_position, t.global_position) < unit.radius + Tower.WALK_RADIUS:
 			unit._push_out_of_rocks()
 	tower = t
 	holder = champ.team
@@ -184,7 +188,12 @@ func _refresh() -> void:
 	if _label == null:
 		return
 	var standing := remote_standing or has_tower()
-	_ruin_model.visible = not standing
+	_ruin_model.visible = not standing and not StructureDebris.busy_near(get_tree(), global_position)
+	if standing != _was_standing:
+		# A recaptured tower hides the old tower's rubble; losing it again
+		# brings the rubble back (or new rubble replaces it).
+		_was_standing = standing
+		StructureDebris.show_near(get_tree(), global_position, not standing)
 	if standing and _base_team != holder:
 		if _base_model != null:
 			_base_model.queue_free()

@@ -38,7 +38,7 @@ Create an empty STOP file inside the run directory to save and exit on the next 
 
 The GDScript TCP and AIController3D subset comes from [Godot RL Agents](https://github.com/edbeeching/godot_rl_agents_plugin/tree/998c357a0cd09b37f40a36d70c7867fc9f682338) (MIT, license alongside sync.gd). The training subset omits editor registration, globally named classes, inference, demo recording, sensors and C#. The scene drives Sync after six physics ticks or on termination. Reset supplies the seed and rule team and returns both schemas. Terminal observations precede reset.
 
-core/rl_lane_controller.gd uses the ordered Voyager IDs in `tools/rl/lane_roster.json` to build the 84 inputs (including own and rival Voyager identity, own attack range in 20 m units and own move speed in 10 m/s units) and ten actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. Reward uses earned gold and cumulative XP differences, kills, deaths, structure damage and tower health damage with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
+core/rl_lane_controller.gd uses the ordered Voyager IDs in `tools/rl/lane_roster.json` to build the 84 inputs (including own and rival Voyager identity, own attack range in 20 m units and own move speed in 10 m/s units) and ten actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. The last_hit action shares the rule bot's attack forecast, walk-up, wait and miss roll. When the rival is hidden or out of range, Q/W/E may secure a minion with the selected key under the rule bot's farming checks. R never targets minions. Reward uses own CS, earned gold and cumulative XP differences, kills, deaths, structure damage and tower health damage with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
 
 ## Evaluate a format 2 export
 
@@ -70,3 +70,15 @@ differences. Tower HP lost includes minion damage. Each 95% Wilson interval
 covers the fraction of seeds with a strict advantage in that metric. Fewer
 deaths is better and ties are non-leads. These intervals do not estimate
 uncertainty in continuous means.
+
+The farming table pools CS and elapsed minutes across seats against the rule bot,
+overall and by focal Voyager. The 8.5 CS/min target is 85 last hits in ten
+minutes. Only games reaching ten minutes contribute to the mean number of enemy
+minions that died by that point. A missing ceiling means no games reached it.
+The no-effect table counts failed ability and last_hit choices, including
+unavailable actors, missing targets, cooldowns and insufficient mana.
+Waiting on a predicted last hit is intentional. A cast that misses after it
+was accepted still counts as a cast.
+
+Run the farming smoke with
+`godot --headless --path . res://tests/rl_lane_farming_smoke.tscn`.

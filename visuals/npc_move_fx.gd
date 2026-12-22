@@ -51,7 +51,7 @@ static func impact(ev: Dictionary) -> void:
 				a.strike()
 			if seen:
 				var r := float(ev.get("r", 3.0))
-				AbilityFx.shock_ring(Game.world, at, HAULER_RING, r, 0.45, 0.12)
+				_impact_ring(at, HAULER_RING, r, 0.45, 0.12)
 				NpcFx.death(Game.world, at, "salvage", HAULER_RING, 0.9)
 		"gust":
 			if seen:
@@ -59,14 +59,20 @@ static func impact(ev: Dictionary) -> void:
 				var dir := Vector3(sin(yaw), 0.0, cos(yaw))
 				var length := float(ev.get("len", 8.0))
 				for i in 3:
-					AbilityFx.shock_ring(Game.world, at + dir * length * (0.3 + i * 0.3), DarkRelay.NEBULA.lightened(0.3), 1.2 + i * 0.6, 0.35 + i * 0.08, 0.1)
+					_impact_ring(at + dir * length * (0.3 + i * 0.3), DarkRelay.NEBULA.lightened(0.3), 1.2 + i * 0.6, 0.35 + i * 0.08, 0.1)
 		"dive":
 			if seen:
 				var r := float(ev.get("r", 3.0))
-				AbilityFx.shock_ring(Game.world, at, NpcModels.RELAY, r, 0.5, 0.14)
+				_impact_ring(at, NpcModels.RELAY, r, 0.5, 0.14)
 				NpcFx.death(Game.world, at, "relay_beast", DarkRelay.NEBULA, 1.2)
 	if a != null and a.has_method("impact"):
 		a.impact(mv)
+
+
+static func _impact_ring(at: Vector3, color: Color, radius: float, life: float, width: float) -> void:
+	var root := AbilityFx.spawn_root(at, life + 0.1)
+	if root != null:
+		AbilityFx.shock_ring(root, Vector3.ZERO, color, radius, life, width)
 
 
 ## True when the viewer's team (offline the player's, online the client's,
@@ -75,48 +81,13 @@ static func seen_point(u, at: Vector3) -> bool:
 	return RecallFx._seen_point(u, at)
 
 
-## A flat warning disc on the ground at `at` for `dur` seconds.
+## A warning disc on the ground at `at` for `dur` seconds: fills out to the
+## rim over the wind-up, with a toothed edge and motes drawn in (NpcCue).
 static func warning_disc(at: Vector3, r: float, col: Color, dur: float) -> MeshInstance3D:
-	var disc := CylinderMesh.new()
-	disc.top_radius = r
-	disc.bottom_radius = r
-	disc.height = 0.04
-	return _ground(disc, at, 0.0, col, dur)
+	return NpcCue.warning_disc(Game.world, at, r, col, dur, "npc_move_warning")
 
 
-## A flat warning cone from `at`, facing `yaw`, `length` meters long and
-## `angle_deg` wide, for `dur` seconds.
+## A warning cone from `at`, facing `yaw`, `length` meters long and
+## `angle_deg` wide, for `dur` seconds, with motes streaming along it.
 static func warning_cone(at: Vector3, yaw: float, length: float, angle_deg: float, col: Color, dur: float) -> MeshInstance3D:
-	var verts := PackedVector3Array()
-	var half := deg_to_rad(angle_deg) * 0.5
-	var steps := 16
-	for i in steps:
-		var a0 := -half + 2.0 * half * i / steps
-		var a1 := -half + 2.0 * half * (i + 1) / steps
-		verts.append(Vector3.ZERO)
-		verts.append(Vector3(sin(a1), 0.0, cos(a1)) * length)
-		verts.append(Vector3(sin(a0), 0.0, cos(a0)) * length)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return _ground(mesh, at, yaw, col, dur)
-
-
-static func _ground(mesh: Mesh, at: Vector3, yaw: float, col: Color, dur: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	var mat := Unit.make_ground_mat(Color(col, 0.35))
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.add_to_group("npc_move_warning")
-	Game.world.add_child(mi)
-	mi.global_position = Vector3(at.x, 0.06, at.z)
-	mi.rotation.y = yaw
-	# Brightens as the move is about to land, then clears.
-	var tw := mi.create_tween()
-	tw.tween_property(mat, "albedo_color", Color(col.lightened(0.2), 0.6), maxf(dur, 0.05)).set_ease(Tween.EASE_IN)
-	tw.tween_callback(mi.queue_free)
-	return mi
+	return NpcCue.warning_cone(Game.world, at, yaw, length, angle_deg, col, dur, "npc_move_warning")

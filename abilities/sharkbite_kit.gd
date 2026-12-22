@@ -85,9 +85,11 @@ func tick(c, delta: float) -> void:
 		dive_left -= delta
 		if dive_left <= 0.0:
 			if dashes_over_walls(c):
+				var from: Vector3 = c.global_position
 				c.land_long_jump_at(dive_point)
+				ReactorPage.on_self_moved(c, Game.flat_dist(from, c.global_position))
 			else:
-				c.teleport_to(dive_point)
+				ReactorPage.move_self(c, dive_point)
 			for u in nearby(c, c.global_position, dive_a.radius):
 				cash_hit(c, u, dive_a)
 	if bite_left > 0.0:
@@ -132,8 +134,10 @@ func surface(c) -> void:
 	var r: Dictionary = c.data.passive.shark_rules
 	fx(c, "surface", null, {"dur": ride_left})
 	for u in nearby(c, c.global_position, r.surface_radius):
+		var parried: bool = u.can_parry_hit(c)
 		u.take_damage(r.surface_damage + (c.level - 1) * r.surface_per_level + c.ability_power * r.surface_ratio, c, Unit.DMG_ENERGY)
-		u.apply_slow(r.surface_slow, r.surface_slow_time)
+		if not parried:
+			u.apply_slow(r.surface_slow, r.surface_slow_time)
 
 func reset(c) -> void:
 	life += 1
@@ -171,9 +175,17 @@ func mark(c, u, n: int) -> void:
 		var total := StackMarks.add(c, u, n, c.data.passive.count, c.data.passive.stack_duration)
 		fx(c, "mark", u, {"n": total, "dur": c.data.passive.stack_duration})
 
+func _resolve_parry(c, target, a: AbilityData, damage: float) -> bool:
+	if not target.can_parry_hit(c):
+		return false
+	target.take_damage(damage, c, AbilityRunner.damage_type_of(a))
+	return true
+
 func cash_hit(c, u, a: AbilityData) -> int:
-	var n := StackMarks.consume(c, u) if u.is_champion else 0
 	var damage := AbilityRunner.scaled_damage(c, a)
+	if _resolve_parry(c, u, a, damage):
+		return 0
+	var n := StackMarks.consume(c, u) if u.is_champion else 0
 	if n > 0:
 		var p: PassiveData = c.data.passive
 		damage += n * p.amount_for(c)
@@ -252,16 +264,20 @@ func hop_land(c, a: AbilityData, dir: Vector3, bounce: bool, credit: Dictionary)
 	for u in Game.units:
 		if not is_instance_valid(u) or u == c or not u.alive or not u.targetable or Game.flat_dist(c.global_position, u.global_position) > a.radius:
 			continue
-		touched = true
 		if u.team == c.team or not u.is_proc_target():
+			touched = true
 			continue
+		var damage := AbilityRunner.scaled_damage(c, a)
+		if _resolve_parry(c, u, a, damage):
+			continue
+		touched = true
 		var earned: float = rules.ability_voyager if u.is_champion else rules.ability_other
 		if earned > float(credit.gain) and c.shark_form == "sharkbite" and spent_left <= 0.0:
 			gain_amount(c, earned - float(credit.gain))
 			credit.gain = earned
 		mark(c, u, int(a.residue_gain))
-		AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-	if touched and bounce:
+		AbilityRunner.hit(c, u, damage, a)
+	if touched and bounce and c.alive and not c.is_stunned() and not c.is_grounded() and not c.is_rooted():
 		var dest := destination(c, c.global_position + dir * a.jump_range, a.jump_range)
 		c.start_dash(dest, 16.0, func(): hop_land(c, a, dir, false, credit))
 
@@ -282,7 +298,7 @@ func pull(c, a: AbilityData) -> bool:
 	var held: WeakRef = weakref(target) if is_instance_valid(target) else null
 	c.start_dash(end, 18.0, func():
 		var t = held.get_ref() if held != null else null
-		if t != null and t.alive and Game.flat_dist(c.global_position, t.global_position) <= t.radius + c.radius:
+		if t != null and t.alive and t.targetable and Game.flat_dist(c.global_position, t.global_position) <= t.radius + c.radius:
 			mark(c, t, 1)
 			# The recast counts as its own ability for Nightfall Shard (Q, then Q2).
 			if c.inventory != null:
@@ -290,6 +306,8 @@ func pull(c, a: AbilityData) -> bool:
 	return true
 
 func shot_hit(c, target, a: AbilityData, damage: float, point: Vector3) -> void:
+	if _resolve_parry(c, target, a, damage):
+		return
 	mark(c, target, int(a.residue_gain))
 	if a.kind == "blood_trail":
 		gain(c, "blood_trail")
@@ -340,13 +358,12 @@ func finish_bite(c, u, a: AbilityData) -> void:
 		fx(c, "execute", u)
 		u.die(c)
 	if not u.alive:
-		var rules: Dictionary = c.data.passive.shark_rules
 		var maximum: float = c.passive_value("duration")
 		if c.shark_form == "jarvis":
-			ride_left = maximum if c.passive_value("shark_refill") > 0.0 else minf(maximum, ride_left + float(rules.extension))
-			c.cooldowns.R *= 1.0 - float(rules.refund)
+			ride_left = maximum if c.passive_value("shark_refill") > 0.0 else minf(maximum, ride_left + a.takedown_extension)
+			c.cooldowns.R *= 1.0 - a.refund_on_kill
 		else:
-			c.inactive_cooldowns.R *= 1.0 - float(rules.refund)
+			c.inactive_cooldowns.R *= 1.0 - a.refund_on_kill
 
 func bot_cast(c, enemy, hp_ratio: float) -> bool:
 	if not is_instance_valid(enemy) or not Game.can_see(c.team, enemy):

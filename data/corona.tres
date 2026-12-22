@@ -13,8 +13,8 @@ display_name = "Sunspot"
 kind = "field"
 cooldown = 10.0
 mana_cost = 45.0
-damage = 45.0
-ap_ratio = 0.25
+damage = 52.0
+ap_ratio = 0.29
 damage_type = "energy"
 cast_range = 8.0
 radius = 2.0
@@ -22,7 +22,7 @@ delay = 0.4
 duration = 3.0
 slow_pct = 0.15
 slow_duration = 0.6
-damage_per_rank = 10.0
+damage_per_rank = 12.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
@@ -75,12 +75,12 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Afterglow"
-description = "Your abilities sear enemy Voyagers for 15 (+4 per level after 1) (+15% NRG) bonus energy damage."
+description = "Your abilities sear enemy Voyagers for 17 (+4.7 per level after 1) (+18% NRG) bonus energy damage."
 trigger = "ability_hit"
 effect = "bonus_damage"
-amount = 15.0
-amount_per_level = 4.0
-ap_ratio = 0.15
+amount = 17.0
+amount_per_level = 4.7
+ap_ratio = 0.18
 damage_type = "energy"
 
 [sub_resource type="Resource" id="talent_10_1"]
@@ -93,8 +93,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Scorching Sunspot"
-description = "Sunspot slows 20% more and deals 15 more damage per second."
-ability_mods = {"Q": {"slow_pct": 0.2, "damage": 15.0}}
+description = "Sunspot slows 20% more and deals 17 more damage per second."
+ability_mods = {"Q": {"slow_pct": 0.2, "damage": 17.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_10"]
@@ -163,7 +163,8 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 script = ExtResource("1_champ")
 display_name = "Corona"
 champion_class = "Mage"
-color_tint = Color(1.000, 0.800, 0.250, 1)
+color_tint = Color(1.000, 0.921, 0.250, 1)
+color_mark = "dial_ticks"
 title = "Solar physicist"
 faction = "Kestrel"
 lore = "Was studying the dead star at the nebula's heart when the station went dark. Corona caught one of its last flares in a magnetic bottle and has been letting it out a little at a time."

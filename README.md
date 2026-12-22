@@ -1,10 +1,10 @@
-# Ryan's Relay
+# The Relay
 
 **Voyagers** are the playable characters you pick and control. The code still
 uses `champion` in file, class and data names (`entities/champion.gd`,
 `ChampionData`), so player-facing text says Voyager while code says champion.
 
-Sharkbite, The Repo Shark, is a Fighter/Assassin from Corsa. His javelin marks enemy Voyagers, and riding Jarvis lets him consume those marks.
+DEV has 78 Voyagers, 159 items and 8 relics across three maps: Relay Prime (5v5), The Delta (3v3v3) and The Spire (1v1 to 5v5). LIVE (Patch 0.17) has 75 Voyagers; Stowaway, Torque and Klaxon reach it on January 4, 2027. The [Voyager Kit Reference](docs/design/kit-reference.md) lists every kit.
 
 The [gameplay design reference](docs/design/gameplay.md) covers the latest kit, build and objective changes.
 
@@ -37,8 +37,9 @@ All docs live in [`docs/`](docs/README.md), sorted by type. The tools, launcher 
 | `data/` | Voyager and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | Main menu, Voyager browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (Voyager panel, minimap, scoreboard, post-game screen, top bar, kill feed), item bar, shop window, leave prompt |
-| `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models and particles |
+| `ui/` | Main menu, Voyager browser, Items And Builds, Draft Tool, Patch Notes, Voyager Select and lobby, Reactor editor, Practice Tool, HUD (Voyager panel, minimap, scoreboard, top bar, kill feed, chat), shop, spectator and referee screens, post-game screen, feedback form |
+| `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models, sculpted mesh loading and particles |
+| `art/` | Portraits, splash art, item and ability icons, minimap paintings, sculpted Voyager and NPC meshes, menu clips |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked Voyager (`net_champion.gd`) |
 

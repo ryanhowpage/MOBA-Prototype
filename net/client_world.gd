@@ -68,6 +68,8 @@ var _airlock_zones := {}
 ## Server strike id ("sid") -> its DelayedStrike visual, so a resent strike
 ## (Overwatch shortened it) moves the existing warning instead of adding one.
 var _strikes := {}
+## One channel at a time per caster. A team may see the far end first.
+var _beams := {}
 ## Sight caps on our team's units (net id -> meters), from the private state.
 var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
@@ -122,6 +124,10 @@ var _build_screen: MatchLoading
 
 
 func _boot() -> void:
+	# A world replaced or freed before this deferred call (a quick leave or a
+	# superseded load under load) has no tree to boot into.
+	if not is_inside_tree():
+		return
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
 	if not net.is_client() or (net.my_champ_id == 0 and not watching):
@@ -139,6 +145,7 @@ func _boot() -> void:
 	loading.bind_online(net)
 	net.welcomed.connect(_on_welcomed)
 	net.disconnected.connect(_on_disconnected)
+	net.ranked_over.connect(_on_ranked_over)
 	net.lobby_received.connect(_on_lobby)
 	if not await loading.step(5, "Preparing Environment"):
 		return
@@ -180,7 +187,8 @@ func _boot() -> void:
 	net.units_gone.connect(_on_gone)
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
-	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice}
+	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice,
+		&"chat": _on_chat}
 	net.effects_received.connect(_on_effects)
 	if combat_text != null:
 		var show_combat_text := func(data: PackedInt32Array) -> void:
@@ -192,6 +200,13 @@ func _boot() -> void:
 	net.notice_received.connect(_show_notice)
 	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
+	net.announce_received.connect(func(sender: String, text: String):
+		var me = Game.player
+		if me != null and is_instance_valid(me):
+			Pings.ensure().show_announce(me.team, sender, text))
+	net.stroke_received.connect(func(points: PackedVector2Array, sender: String):
+		Pings.ensure().show_remote_stroke(points, sender))
+	net.chat_received.connect(_on_chat)
 	net.match_over.connect(_on_match_over)
 
 	# Catch up on what arrived before this scene started. Our own champion
@@ -247,7 +262,8 @@ func _physics_process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# R restarts an offline match; online the server starts the next one.
-	if Game.game_over and Keybinds.pressed(event, "restart"):
+	# Not while typing (post-game chat): the R must reach the text box.
+	if Game.game_over and Keybinds.pressed(event, "restart") and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		get_viewport().set_input_as_handled()
 
 
@@ -321,6 +337,8 @@ func quit_to_desktop() -> void:
 func leave_note() -> String:
 	if net.hosted_pid > 0:
 		return "Back to the main menu. This stops the server you are hosting."
+	if _is_ranked() and not Game.game_over:
+		return "Back to the main menu. You can rejoin from there. Being gone more than 5 minutes costs points."
 	return "Back to the main menu. You stop spectating." if Game.spectating \
 		else "Back to the main menu. A bot takes over your Voyager."
 
@@ -333,6 +351,8 @@ func open_leave_prompt() -> void:
 	var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
 		else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
 	_leave.message = "Leave the online match?\n" + why
+	if _is_ranked() and not Game.game_over:
+		_leave.message = "Leave the ranked match?\nYou can rejoin from the main menu. If you're gone more than 5 minutes in all,\nyou lose extra points and wait before you can queue again."
 	_leave.confirmed.connect(func() -> void:
 		if not _back_to_menu(""):
 			_leave.fail())
@@ -363,6 +383,8 @@ func _process(delta: float) -> void:
 		var u = _units.get(id)
 		if u == null or not is_instance_valid(u) or u == player:
 			continue
+		if u is Champion:
+			u.model_interpolation_delta = render_delta
 		var t: Vector3 = _targets[id]
 		var at = _sample_at(id, render_tick, u if u is Champion and u.alive else null)
 		if at != null:
@@ -382,6 +404,11 @@ func _process(delta: float) -> void:
 			u.global_position = u.global_position.lerp(t, k)
 		if Game.paused:
 			continue
+		if u is Champion and u.beam_channel_left > 0.0:
+			if not u.alive or u.is_stunned() or u.is_silenced() or u.knocked or u.in_stasis():
+				u.beam_channel_left = 0.0
+			else:
+				u.beam_channel_left = maxf(0.0, u.beam_channel_left - delta)
 		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
 			# Puppets don't simulate: count their time bars down here (a probe
 			# only once armed, which the server flags; it keeps its life until).
@@ -474,12 +501,27 @@ func _on_spawned(spawns: Array) -> void:
 			_samples_by_id.erase(id)
 			if u is Champion:
 				u.reset_model_motion()
+				_bind_beam(id, u)
 			_apply_recall(u, d)
 			continue
 		u = _make_unit(d)
 		if u != null:
 			u.set_meta("net_seen", true)
+			if u is Champion:
+				_bind_beam(id, u)
 			_apply_recall(u, d)
+
+
+func _bind_beam(id: int, caster) -> void:
+	var beam = _beams.get(id)
+	if not is_instance_valid(beam) or beam.ended:
+		return
+	if not (caster is Champion) or not caster.get_meta("net_seen", true):
+		beam.caster = null
+		return
+	beam.caster = caster
+	if caster != player:
+		caster.beam_channel_left = maxf(0.0, beam.delay + beam.duration - beam._time)
 
 
 ## A champion's recall time from its spawn message (it may come into sight
@@ -572,6 +614,7 @@ func _make_unit(d: Dictionary):
 		"drone":
 			u = SalvageDrone.new()
 			u.configure_drone(TEAM_RULES)
+			u.is_last = bool(d.get("last", false))
 		"monster":
 			u = JungleCamp.puppet(get_tree(), str(d.get("model", "minor_a")), bool(d.get("lead", false)))
 			u.team = Game.TEAM_NEUTRAL
@@ -584,6 +627,7 @@ func _make_unit(d: Dictionary):
 		"gate":
 			u = LaneGate.new()
 			u.configure(team, d.max_hp, 0.0)
+			u.rotation.y = float(d.get("rot", 0.0))
 		"probe":
 			u = ScanProbe.new()
 			u.configure(team, d.scan, 0.0, d.max_life)
@@ -746,6 +790,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	_apply_buffs(state.get("status_buffs", {}))
+	_apply_marks(state.get("marks", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
 	if state.has("sapper"):
@@ -776,8 +822,16 @@ func _on_watch(state: Dictionary) -> void:
 	for id in state.get("torque_spins", {}):
 		var torque = _units.get(id)
 		if torque is Champion:
-			torque.spin = float(state.torque_spins[id])
+			var value = state.torque_spins[id]
+			if value is Array:
+				torque.spin = float(value[0])
+				torque.spectator_spin_cap = float(value[1])
+			else:
+				# Earlier recordings stored the spin amount alone.
+				torque.spin = float(value)
+				torque.spectator_spin_cap = 0.0
 	_apply_breach_surges(state.get("breach_surges", {}))
+	_apply_reactor_effects(state.get("reactor_effects", {}))
 	var out: Array = state.get("eliminated", [])
 	if out.size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(out)
@@ -816,6 +870,44 @@ func _apply_reactor(rs: Dictionary) -> void:
 		reactor.apply_state(rs)
 
 
+## The owner recalculates once after inventory and rank updates. Remote
+## puppets keep authoritative snapshot health, just like roster updates.
+func _apply_reactor_effects(rows: Dictionary) -> bool:
+	var owner_changed := false
+	for id in _units:
+		var c = _units[id]
+		if not c is Champion or (player != null and c.team != player.team):
+			continue
+		var row: Dictionary = rows.get(id, {})
+		var state := ReactorPage.state(c)
+		var stats: Dictionary = row.get("stats", {})
+		var changed: bool = state.get("stats", {}) != stats
+		if changed:
+			state.stats = stats.duplicate()
+		var timed: Dictionary = row.get("timed", {})
+		for key in ReactorPage.TIMED_KEYS:
+			if not timed.has(key):
+				if c.timed_stats.erase(key):
+					changed = true
+			elif c.timed_stats.get(key) != timed[key]:
+				# Aura refreshes often move only the deadline.
+				if c.timed_stats.get(key, {}).get("stats") != timed[key].stats:
+					changed = true
+				c.timed_stats[key] = timed[key].duplicate(true)
+		if not changed:
+			continue
+		if c == player:
+			owner_changed = true
+		else:
+			var health: float = c.hp
+			var maximum: float = c.max_hp
+			c.recalculate_stats()
+			c.max_hp = maximum
+			c.hp = health
+			c.inventory_changed.emit(c)
+	return owner_changed
+
+
 func _apply_breach_surges(state: Dictionary) -> void:
 	for id in _units:
 		var u = _units[id]
@@ -838,6 +930,7 @@ func _on_gone(ids: PackedInt32Array) -> void:
 		if u.is_champion:
 			# Out of sight: keep it (hidden) for the scoreboard.
 			u.set_meta("net_seen", false)
+			_bind_beam(id, null)
 			_samples_by_id.erase(id)
 		else:
 			_units.erase(id)
@@ -857,7 +950,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
 		var flags: int = r[6]
-		if u is Monster and u.model_id() == "prism_koi":
+		if u is SalvageDrone:
+			# A pack only promotes its survivor once. A stale row cannot undo it.
+			if flags & DedicatedServer.FLAG_UNIT_MODE:
+				u.is_last = true
+		elif u is Monster and u.model_id() == "prism_koi":
 			u.koi_flee_until = INF if flags & DedicatedServer.FLAG_UNIT_MODE else -1.0
 		elif u is Monster and flags & DedicatedServer.FLAG_UNIT_MODE and u.model_id() == "relay_beast":
 			# An enraged Leviathan glows red, also for late joiners.
@@ -891,6 +988,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			if player.takes_server_facing():
 				u.rotation.y = r[3]
 		else:
+			# A gate's walk circles turn with it (LaneGate.walk_circles).
+			if Game.is_walk_structure(u) and not is_equal_approx(u.rotation.y, r[3]):
+				Game.invalidate_walk_obstacles()
 			u.rotation.y = r[3]
 		u.max_hp = r[5]
 		u.hp = r[4]
@@ -921,9 +1021,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
 		if u.is_champion:
 			u.second_wind_active = (flags & DedicatedServer.FLAG_UNIT_MODE) != 0
-			u.level = maxi(1, r[8])
-			# Our own mana comes exactly in the private state.
+			# The owner updates level and derived stats together in _apply_private.
 			if u != player:
+				u.level = maxi(1, r[8])
 				u.net_mana_ratio = r[9] / 255.0
 				if u.shark != null:
 					u.mana = u.net_mana_ratio * u.max_mana
@@ -932,6 +1032,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 					u.vela_remote_solar = (int(r[11]) & 2) != 0
 				elif r.size() > 11 and RocheKit.owns(u):
 					u.roche_bank = float(r[11])
+				elif r.size() > 11 and DedicatedServer._shows_stacks(u):
+					u.passive_stacks = int(r[11])
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
@@ -948,7 +1050,7 @@ func _apply_motion_flags(u, flags: int, flags2: int) -> void:
 			if not flags & DedicatedServer.FLAG_RECALLING:
 				u.recall_left = -1.0
 			elif u.recall_left < 0.0:
-				u.recall_left = Champion.recall_time()
+				u.recall_left = u.recall_duration()
 
 
 ## Keeps _clock near the newest server tick and measures the tick rate.
@@ -1081,15 +1183,20 @@ static func _set_relic(c, r: Dictionary) -> bool:
 			if lr != null:
 				loadout.append(lr)
 		c.relic_loadout = loadout
-	# A nearby ally can grant Bastion Field even before we own a relic.
-	for key in ["bastion_field", "momentum_core"]:
-		var buff: Dictionary = r.get(key, {})
-		if float(buff.get("until", 0.0)) > Game.match_time:
-			if c.timed_stats.get(key, {}).get("stats") != buff.stats:
-				changed = true
-			c.timed_stats[key] = buff
-		elif c.timed_stats.erase(key):
+	return changed
+
+
+## Replace the owner's full set, including removals. Extending only a deadline
+## does not require a stat rebuild or an inventory notification.
+static func _set_timed_stats(c: Champion, timed: Dictionary) -> bool:
+	if c.timed_stats == timed:
+		return false
+	var changed := c.timed_stats.size() != timed.size()
+	for key in timed:
+		if c.timed_stats.get(key, {}).get("stats") != timed[key].stats:
 			changed = true
+			break
+	c.timed_stats = timed.duplicate(true)
 	return changed
 
 
@@ -1113,6 +1220,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.assists = me.get("assists", 0)
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
+	if is_instance_valid(c.pet):
+		c.pet.respawn_left = float(me.get("pet_respawn", 0.0))
 	c.recall_left = me.recall_left
 	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
@@ -1120,9 +1229,13 @@ func _apply_private(me: Dictionary) -> void:
 	if Game.vision is ClientVision and Game.is_team(c.team):
 		Game.vision.reveal_all_until[c.team] = float(me.get("sweep_until", 0.0))
 	_apply_breach_surges(me.get("breach_surges", {}))
+	c.module_ready_at = float(me.get("module_ready_at", 0.0))
+	restat = _apply_reactor_effects(me.get("reactor_effects", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	_apply_buffs(me.get("status_buffs", {}))
+	_apply_marks(me.get("marks", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
 	if me.has("sapper"):
@@ -1181,15 +1294,6 @@ func _apply_private(me: Dictionary) -> void:
 			c._recast_until["Q"] = rc
 		else:
 			c._recast_until.erase("Q")
-		# Overwatch: attack speed on the client's own copy too.
-		var w: AbilityData = c.abilities.get("W")
-		var watch_end := float(me.get("watch_end", 0.0))
-		if w != null and w.kind == "overwatch":
-			if watch_end > Game.match_time:
-				restat = restat or not c.timed_stats.has("overwatch")
-				c.timed_stats["overwatch"] = {"until": watch_end, "stats": {"attack_speed_pct": w.attack_speed_pct}}
-			elif c.timed_stats.erase("overwatch"):
-				restat = true
 	if me.has("stow_rc") and StowawayKit.owns(c):
 		for pair in [["W", "stow_rc"], ["R", "bo_rc"]]:
 			var until := float(me.get(pair[1], 0.0))
@@ -1213,15 +1317,6 @@ func _apply_private(me: Dictionary) -> void:
 		c.strafe_tally = int(me.tally)
 		c.strafe_next_gun = str(me.gun)
 		c.strafe_reload_until = float(me.reload)
-		for key in ["W", "R"]:
-			var a: AbilityData = c.abilities[key]
-			var ends := float(me.mags_end if key == "W" else me.overclock_end)
-			if ends > Game.match_time:
-				var bonus := {"attack_speed_pct": a.attack_speed_pct} if key == "W" else {"attack_damage": a.gun_kin}
-				restat = restat or not c.timed_stats.has(a.kind)
-				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
-			elif c.timed_stats.erase(a.kind):
-				restat = true
 	if me.has("tide_bank") and RocheKit.owns(c):
 		c.roche_bank = float(me.tide_bank)
 	if me.has("sail") and VelaKit.owns(c):
@@ -1229,17 +1324,6 @@ func _apply_private(me: Dictionary) -> void:
 		# the client's range ring and walk prediction read.
 		c.vela_sail_ready = bool(me.sail)
 		c.vela_solar_stacks = int(me.solar)
-		var solar_end := float(me.solar_end)
-		if solar_end > Game.match_time:
-			c.timed_stats[VelaKit.SOLAR_KEY] = {"until": solar_end, "stats": {}}
-		else:
-			c.timed_stats.erase(VelaKit.SOLAR_KEY)
-	var corona = me.get("corona", null)
-	if corona is Dictionary and float(corona.get("until", 0.0)) > Game.match_time:
-		restat = restat or not c.timed_stats.has("solstice_corona")
-		c.timed_stats["solstice_corona"] = {"until": float(corona.until), "stats": corona.get("stats", {})}
-	elif c.timed_stats.erase("solstice_corona"):
-		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
 	var rush: Array = me.get("rush", [0, 0.0])
@@ -1300,6 +1384,8 @@ func _apply_private(me: Dictionary) -> void:
 	inv.remote_undo_label = str(me.get("undo_label", ""))
 	# A new relic or tier brings new stats (DedicatedServer._private_state
 	# doesn't send derived stats).
+	if me.has("timed_stats") and _set_timed_stats(c, me.timed_stats):
+		restat = true
 	if me.has("relic") and _set_relic(c, me["relic"]):
 		restat = true
 	if restat:
@@ -1415,6 +1501,14 @@ func _apply_roster(rows: Array) -> void:
 		if r.size() > 14:
 			c.player_name = str(r[14])
 		c.bond_badges = int(r[15]) if r.size() > 15 else 0
+		c.set_meta("card", r[17] if r.size() > 17 else [])
+		if r.size() > 16 and c.reactor_page != r[16]:
+			c.reactor_page = r[16].duplicate(true)
+			var old_hp: float = c.hp
+			var old_max: float = c.max_hp
+			c.recalculate_stats()
+			c.max_hp = old_max
+			c.hp = old_hp
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.
@@ -1501,6 +1595,7 @@ func _on_effects(effects: Array) -> void:
 				p.visual_only = true
 				p.ramp_stage = int(fx.get("rs", -1))
 				p.splash_radius = float(fx.get("spl", 0.0))
+				p.strafe_gun = str(fx.get("sg", ""))
 				add_child(p)
 				p.global_position = Vector3(fx.x, fx.y, fx.z)
 			"shot":
@@ -1515,6 +1610,11 @@ func _on_effects(effects: Array) -> void:
 				s.visual_only = true
 				add_child(s)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)
+			"landed":
+				# A circle with no delay fell before the server could send it.
+				var spot := Vector3(fx.x, 0.0, fx.z)
+				if Game.viewer_sees_landing(fx.team, spot):
+					Audio.play_landing(fx.st, spot)
 			"area":
 				var a := AreaEffect.new()
 				a.radius = fx.r
@@ -1525,6 +1625,10 @@ func _on_effects(effects: Array) -> void:
 				a.delay = fx.delay
 				a.fx_style = fx.get("st", "")
 				a.visual_only = true
+				a.sounds_landing = fx.get("lands", false)
+				if fx.has("ring_id"):
+					a.wait_for_result = true
+					a.name = "RedAlert%d" % int(fx.ring_id)
 				var area_rim: int = int(fx.get("rim", 1 if fx.stun else 0))
 				if area_rim != 0:
 					a.ability = AbilityData.new()
@@ -1587,6 +1691,7 @@ func _on_effects(effects: Array) -> void:
 				ds.fx_style = fx.get("st", "")
 				ds.loop = fx.get("loop", false)
 				ds.visual_only = true
+				ds.sounds_landing = fx.get("lands", false)
 				if ds.mode == "unit" and (ds.target == null or not is_instance_valid(ds.target)):
 					ds.free()
 					continue
@@ -1597,6 +1702,13 @@ func _on_effects(effects: Array) -> void:
 						if not is_instance_valid(_strikes[k]):
 							_strikes.erase(k)
 					_strikes[sid] = ds
+			"beam_end":
+				var active = _beams.get(fx.src)
+				_beams.erase(fx.src)
+				if is_instance_valid(active):
+					active.interrupt()
+					if is_instance_valid(active.caster) and active.caster is Champion:
+						active.caster.beam_channel_left = 0.0
 			"beam":
 				var bm := BeamEffect.new()
 				bm.team = fx.team
@@ -1616,6 +1728,9 @@ func _on_effects(effects: Array) -> void:
 				if path.size() >= 3:
 					# Bent at a lens (Lensing): that lens is used up.
 					LensEffect.consume_near(get_tree(), fx.team, path[1])
+				if bm.channel:
+					_beams[fx.src] = bm
+					_bind_beam(fx.src, bm.caster)
 				bm.visual_only = true
 				add_child(bm)
 				bm.global_position = Vector3(fx.x, 0.0, fx.z)
@@ -1684,7 +1799,7 @@ func _on_effects(effects: Array) -> void:
 				k.power = fx.get("pw", 1.0)
 				k.fx_style = fx.get("st", "")
 				k.dropper = _units.get(fx.get("src", 0))
-				k.homing_target = _units.get(fx.get("fol", 0))
+				k.homing_target = _visible_follow_unit(fx)
 				k.homing_time = fx.get("homing_left", 0.0)
 				k.visual_only = true
 				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
@@ -1798,6 +1913,18 @@ func _on_effects(effects: Array) -> void:
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				if FrameLog.active:
 					FrameLog.note_event(ev)
+				if ev.e in ["cast", "channel_cancel"]:
+					_remote_beam_pose(ev)
+				if ev.e == "red_alert_result":
+					var ring := get_node_or_null("RedAlert%d" % int(ev.ring_id)) as AreaEffect
+					if ring != null:
+						if ev.landed:
+							ring.land()
+						else:
+							ring.cancel()
+					if player != null and ev.unit == player:
+						player.alert_time = 0.0
+					continue
 				if player != null and ev.e in ["calldown_recon", "calldown_pod_fall", "calldown_rail_warn"]:
 					continue # The player draws these from authoritative private snapshots.
 				if ev.get("e") == "calldown_walker_drop":
@@ -1805,10 +1932,11 @@ func _on_effects(effects: Array) -> void:
 				if ev.get("e") == "calldowns_unlocked":
 					var team := int(ev.team)
 					_show_notice("%s unlocked Ordnance" % Game.team_name(team), Game.team_color(team))
-				if ev.get("e") == "attack" and ev.has("gun") and is_instance_valid(ev.get("unit")):
+				if ev.get("e") == "attack" and is_instance_valid(ev.get("unit")) and ev.unit is Champion:
 					var shooter = ev.unit
-					shooter.strafe_gun = ev.gun
-					if shooter.model != null:
+					if ev.has("gun"):
+						shooter.strafe_gun = ev.gun
+					if shooter.model != null and (ev.has("gun") or shooter.model.gun_shots != null):
 						shooter.model.on_attack()
 				if ev.has("form") and is_instance_valid(ev.unit) and ev.unit.get("zerus") != null:
 					ev.unit.zerus.change_form(ev.unit, ev.form)
@@ -1827,7 +1955,10 @@ func _on_effects(effects: Array) -> void:
 						and player.consume_attack_echo():
 					# Its tracers still come from the server, which knows which gun fired.
 					if ev.has("gun"):
-						BeamFx.gun_burst(player, ev.get("tgt"), str(ev["gun"]))
+						BeamFx.gun_burst(player, str(ev["gun"]))
+					# So does a charged hit: the prediction doesn't know the swing is charged.
+					if ev.get("emp", false) and player.projectile_speed <= 0.0:
+						Audio.play_charged_hit(player, player.global_position)
 					continue
 				if ev.get("e") == "hooked" and ev.get("st") == "monolith:E" and ev.get("src") != null:
 					for child in get_children():
@@ -1839,9 +1970,52 @@ func _on_effects(effects: Array) -> void:
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline
 ## classes. Their logic runs on the server; here they only show where they are.
+## A chat line from the server (core/chat.gd) for the HUD's chat box.
+## Spectators have no chat box and the server sends them none.
+func _on_chat(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
+	if _hud != null:
+		_hud.chat_line(scope, team, sender, voyager, text)
+
+
 ## A teammate's ping from the server (core/pings.gd draws it).
-func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
-	Pings.ensure().show_remote(type, pos, sender, label)
+func _on_ping_received(type: int, pos: Vector3, sender: String, label: String, target_id := 0) -> void:
+	Pings.ensure().show_remote(type, pos, sender, label, target_id)
+
+
+var _buffed := {}
+
+## Lasting buff bits per Voyager (DedicatedServer._status_buff_state), kept on each
+## puppet as meta "sx" for its status looks (StatusFx).
+func _apply_buffs(rows: Dictionary) -> void:
+	for id in _buffed:
+		if not rows.has(id) and is_instance_valid(_units.get(id)):
+			_units[id].set_meta("sx", 0)
+	_buffed.clear()
+	for id in rows:
+		var u = _units.get(id)
+		if is_instance_valid(u):
+			u.set_meta("sx", int(rows[id]))
+			_buffed[id] = true
+
+
+var _marked := {}
+
+## Stacking marks per unit (DedicatedServer._mark_state), kept on each puppet
+## for MarkFx, with whoever put them there as a unit when we can see them.
+func _apply_marks(states: Dictionary) -> void:
+	for id in _marked:
+		if not states.has(id) and is_instance_valid(_units.get(id)):
+			_units[id].remove_meta(MarkFx.META)
+	_marked.clear()
+	for id in states:
+		var u = _units.get(id)
+		if not is_instance_valid(u):
+			continue
+		var rows := []
+		for r in states[id]:
+			rows.append([r[0], r[1], r[2], r[3], _units.get(r[4])])
+		u.set_meta(MarkFx.META, rows)
+		_marked[id] = true
 
 
 var _brood_minions := {}
@@ -1855,6 +2029,7 @@ func _apply_broods(states: Dictionary) -> void:
 			m.druid_focus_until = 0.0
 			m.druid_focus_target = null
 			m.druid_claim_owner = null
+			m.druid_guard_until = 0.0
 	_brood_minions.clear()
 	for id in states:
 		var u = _units.get(id)
@@ -1870,6 +2045,13 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+			if row.size() > 6:
+				# Brood Shift's guard and the W/E variant, for the buff icons.
+				u.druid_guard_until = float(row[5])
+				var bits := int(row[6])
+				u.druid_iron_herd = bits & 1 != 0
+				u.druid_hornet_sting = bits & 2 != 0
+				u.druid_trample = bits & 4 != 0
 
 
 func _apply_sharkbite(swimmers: Dictionary) -> void:
@@ -2052,6 +2234,7 @@ func _apply_hawser(states: Dictionary) -> void:
 			kit.snagged.hawser_lines.erase(c.get_instance_id())
 		var row: Array = states.get(id, [0, -1, 0.0, 0.0, Vector3.ZERO])
 		c.belay_time = 1.0 if row[0] & HawserKit.BELAY_BIT else 0.0
+		kit.snag_in_flight = bool(row[0] & HawserKit.FLIGHT_BIT)
 		kit.snagged = _units.get(row[1]) if row[0] & HawserKit.SNAG_BIT else null
 		if is_instance_valid(kit.snagged):
 			kit.snagged.hawser_lines[c.get_instance_id()] = true
@@ -2108,6 +2291,8 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
+	var marks = props.get("reactor_marks", [])
+	Game.reactor_minimap_marks = marks if marks is Array else []
 	_sync_repair_nodes(props.get("repair", []), props.get("repair_by_team", []))
 
 
@@ -2200,6 +2385,18 @@ func _new_sample(team: int) -> FieldSample:
 	return s
 
 
+func _remote_beam_pose(ev: Dictionary) -> void:
+	var caster = ev.get("unit")
+	if not is_instance_valid(caster) or caster == player or not caster is Champion:
+		return
+	if ev.e == "channel_cancel":
+		caster.beam_channel_left = 0.0
+	elif ev.get("ak") == "channel_beam" and caster.alive:
+		var beam: AbilityData = caster.abilities.get("R")
+		if beam != null and beam.kind == "channel_beam":
+			caster.beam_channel_left = beam.delay + float(ev.get("dur", beam.duration))
+
+
 func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	var victim = _units.get(victim_id)
 	if victim == null or not is_instance_valid(victim):
@@ -2208,6 +2405,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		victim.alive = false
 		Game.invalidate_walk_obstacles()
 	if victim.is_champion:
+		victim.beam_channel_left = 0.0
 		victim.last_shutdown = shutdown
 		victim.bounty = 0
 		# The server stops sending dead enemies (they drop out of sight), so
@@ -2216,6 +2414,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		# the scoreboard. Allies and spectated Voyagers get a respawn timer
 		# from the same rules the server uses; ours comes in the private state.
 		victim.alive = false
+		victim.remove_meta(MarkFx.META)
 		victim.hp = 0.0
 		victim.knocked = false
 		victim.dashing = false
@@ -2264,6 +2463,7 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	# The detached world can outlive its connection for several frames.
 	if is_instance_valid(net):
 		for connection in get_incoming_connections():
@@ -2284,6 +2484,15 @@ func _on_disconnected() -> void:
 	_back_to_menu("Lost Connection To The Server.")
 
 
+func _on_ranked_over(message: String) -> void:
+	_cancel_build()
+	_back_to_menu(message)
+
+
+func _is_ranked() -> bool:
+	return net != null and net.lobby.get("ranked", "") != ""
+
+
 ## Leaves the server and goes to the main menu. If the menu can't be loaded
 ## (the game's files were replaced while it ran), stays connected, so the
 ## player can keep playing, shows why with Quit to Desktop, and returns false.
@@ -2301,6 +2510,8 @@ func _back_to_menu(notice: String) -> bool:
 			add_child(_leave)
 		return false
 	if net != null:
+		if _is_ranked():
+			RankedClient.instance(get_tree()).show_result = true
 		net.leave()
 	MainMenu.notice = notice
 	MatchLoading.leave_match(get_tree(), menu)

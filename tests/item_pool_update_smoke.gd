@@ -148,6 +148,11 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames(1)
+	# Measure the items without Recommended page bonuses to damage, tenacity or healing.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	var me: Champion = Game.player
 	var blue := Game.TEAM_BLUE
 	var allies: Array = Game.units.filter(func(u): return u.is_champion and u.team == blue and u != me)
@@ -361,8 +366,17 @@ func _run() -> void:
 	ally.hp = ally.max_hp * 0.5
 	var hp_p := ally.hp
 	_check(me.use_active(0, ally.global_position), "Mender Pylon fires")
-	await get_tree().create_timer(1.2).timeout
-	_check(ally.hp > hp_p, "and heals allies inside")
+	var pylon: FieldEffect
+	for node in Game.world.get_children():
+		if node is FieldEffect and node.ability == Shop.get_item("mender_pylon").active:
+			pylon = node
+	_check(pylon != null, "Mender Pylon creates the healing field")
+	if pylon != null:
+		var tick := AbilityRunner.ally_amount(me, ally, ally.max_hp * 0.01)
+		pylon._process(pylon.ability.delay)
+		_check(is_equal_approx(ally.hp - hp_p, tick), "the first half-second of healing uses allied heal power")
+		pylon._process(pylon.ability.duration)
+		_check(is_equal_approx(ally.hp - hp_p, 8 * tick), "the full four seconds heal for eight ticks")
 	_give(me, ["charge_beacon"])
 	_put(ally, center + Vector3(3, 0, 0))
 	_check(me.use_active(0, me.global_position) and ally.current_haste_move_pct() >= 0.39 and me.current_haste_move_pct() >= 0.39, "Charge Beacon speeds you and nearby allies")

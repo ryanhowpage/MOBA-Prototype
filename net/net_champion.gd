@@ -21,6 +21,9 @@ extends Champion
 
 const MOVE_SEND_RATE := 10.0
 
+## Absolute server match time, restored even if the trigger cue was missed.
+var module_ready_at := 0.0
+
 ## Enemy waves in the local collision neighborhood that can see this Voyager.
 var collision_teams := 0
 
@@ -98,6 +101,7 @@ var _server_windup_usec := 0
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
 var _sapper_recast_guard := {}
+var _snag_prediction_until := 0.0
 ## Swings we already played the attack sound for -> when to stop expecting
 ## the server's echo of each (usec); see consume_attack_echo.
 var _attack_echoes: Array = []
@@ -105,6 +109,10 @@ var _attack_echoes: Array = []
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if stow_left > 0.0:
+		clear_move_intent()
+		attack_target = null
+		_cancel_predicted_swing()
 	_move_wait = maxf(0.0, _move_wait - delta)
 	if _pending_move != null and _move_wait <= 0.0:
 		_flush_move()
@@ -162,6 +170,8 @@ func _predict_windup(delta: float) -> void:
 				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
+				if projectile_speed <= 0.0:
+					AttackFx.swing(self, attack_target)
 				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
 		return
 	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \
@@ -273,6 +283,7 @@ func consume_predicted_fx(st: String) -> bool:
 ## Puppets don't simulate, so count cooldowns down between private updates
 ## (each update sets them to the server's values again).
 func _count_down(delta: float) -> void:
+	alert_time = maxf(0.0, alert_time - delta)
 	for k in inactive_cooldowns:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	for k in cooldowns:
@@ -307,7 +318,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return pad_locked() or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
+	return pad_locked() or stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -340,7 +351,7 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if pad_locked():
+	if pad_locked() or stow_left > 0.0:
 		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
@@ -379,7 +390,7 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
-	if pad_locked():
+	if pad_locked() or stow_left > 0.0:
 		return
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
@@ -409,7 +420,7 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
-	if pad_locked():
+	if pad_locked() or stow_left > 0.0:
 		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
@@ -541,6 +552,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if a != null and a.is_charged():
 		return begin_charge(key, target_point)
 	var recasting: bool = not surfacing and _recast_until.get(key, 0.0) > Game.match_time
+	if a != null and a.kind == "snag" and not recasting:
+		if Game.match_time < _snag_prediction_until:
+			return false
+		_snag_prediction_until = Game.match_time + hold_left() + net.round_trip_ms() / 1000.0 + a.cast_range / a.speed
 	if a != null and not recasting and AbilityRunner.why_no_target(self, a, target_point) != "":
 		# The server refuses this one too (an ally-only cast with no ally in
 		# range): send it so it answers with its notice, but draw nothing.
@@ -569,7 +584,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if recasting and a.kind in ["shaped_charge", "blast_mat", "escape_velocity"]:
 		_recast_until.erase(key)
 		return true
-	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis"]):
+	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis", "breakout"]):
 		return true # The server sends the form change or recast effect.
 	if recasting and a.kind == "undock":
 		return true # Rejoin: the server sends the blink; R's cooldown keeps running.

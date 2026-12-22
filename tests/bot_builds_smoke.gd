@@ -116,6 +116,18 @@ func _run() -> void:
 			"bots spread over all of a Voyager's paths (%d seen)" % seen.size())
 	var plain := ChampionData.new()
 	_check(Shop.bot_build_path(plain, rng).is_empty(), "a Voyager without paths keeps its class build")
+	var weighted := [{"name": "A", "bot_weight": 0}, {"name": "B"}, {"name": "C", "bot_weight": 3.0}]
+	var counts := [0, 0, 0]
+	for i in 400:
+		counts[Shop._bot_path_index(weighted, rng)] += 1
+	_check(counts[0] == 0 and counts[1] > 40 and counts[2] > counts[1] * 2,
+			"bot_weight 0 keeps bots off a path; higher weights are picked more (%s)" % str(counts))
+	_check(Shop._bot_path_index([{"bot_weight": 0}, {"bot_weight": 0}], rng) in [0, 1], "all-zero weights still pick a path")
+	var r1 := RandomNumberGenerator.new()
+	var r2 := RandomNumberGenerator.new()
+	r1.seed = 7
+	r2.seed = 7
+	_check(Shop._bot_path_index([{}, {}, {}], r1) == r2.randi() % 3, "unweighted paths use the same draw as before")
 
 	print("\n== Finishing every path")
 	var brain: BotAI = brains[0]
@@ -149,6 +161,8 @@ func _run() -> void:
 					if bot.inventory.has_item(id):
 						finished[id] = true
 						room -= 1
+					elif bot.inventory.slots.any(func(held): return held != null and Shop._includes_component(held, id)):
+						finished[id] = true  # bought, then built into another item
 					elif room > 0 and not (Shop.active_limit_reached(bot.inventory, it) or Shop.group_conflict(bot.inventory, it)):
 						missing.append(id)
 				if not missing.is_empty():

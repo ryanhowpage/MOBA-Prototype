@@ -25,7 +25,9 @@ var visual_only := false
 ## Online: carried by a Voyager of this team we can't see (-1: no). It then
 ## sits where the server says the carrier is, drawn only on the minimap.
 var hidden_carrier_team := -1
-var _orb: MeshInstance3D
+var _orb: Node3D
+## Ground marker while it lies on the ground (hidden while carried).
+var _marker: MeshInstance3D
 var _label: Label3D
 var _t := 0.0
 
@@ -35,12 +37,14 @@ func _ready() -> void:
 	if not visual_only:
 		time_left = rules.cell_lifetime
 	var col := color()
-	_orb = MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(0.6, 0.9, 0.6)
-	_orb.mesh = prism
-	_orb.material_override = DarkRelay.glow_mat(col, 3.0)
+	_orb = Node3D.new()
 	add_child(_orb)
+	# The cell itself (SharedGear.relay_cell), slow motes, and a marker on the
+	# ground while it lies there.
+	if Game.presentation:
+		_orb.add_child(SharedGear.relay_cell(kind, col))
+		PropLook.motes(_orb, col, {"sphere": 0.35, "amount": 8, "speed": 0.4, "life": 1.4})
+		_marker = NpcCue.marker(self, 0.9, Color(col, 0.6), 4, 0.04, 0.15)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 36
@@ -76,6 +80,8 @@ func _process(delta: float) -> void:
 	_orb.position.y = (3.4 if carried else 0.9) + 0.15 * sin(_t * 3.0)
 	_orb.rotation.y = _t * 1.5
 	_label.position.y = _orb.position.y + 0.8
+	if _marker != null:
+		_marker.visible = not carried
 	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(maxf(time_left, 0.0))), "" if carried else "  [%s]" % Keybinds.labels("interact")]
 	if Game.game_over:
 		return

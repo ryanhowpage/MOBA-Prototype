@@ -150,6 +150,11 @@ func _ready() -> void:
 	k.cast(c, c.abilities.R, foe.position)
 	k.tick(c, 0.75)
 	check(not foe.alive and c.cooldowns.R == 45 and k.ride_left > 8, "Last Bite executes after the hold, extends the ride, and refunds half cooldown")
+	var bite := c.abilities.R.duplicate() as AbilityData
+	bite.takedown_extension = 3.0
+	bite.refund_on_kill = 0.25
+	var text := AbilityText.effect(bite, 1, false, bite)
+	check("by 3 s" in text and "refunds 25%" in text, "Last Bite describes the configured takedown rewards")
 	k.tick(c, 12)
 	k.gain(c, "attack_voyager")
 	check(c.shark_form == "sharkbite" and k.spent_left == 12 and k.bar == 0, "dismount applies Spent and blocks gains")
@@ -165,8 +170,34 @@ func _ready() -> void:
 	test_chomp_and_invalid_cast()
 	test_parry_fog_and_freed_pull()
 	test_nightfall_shard()
+	test_parried_cash_and_stasis_pull()
+	test_parried_foot_abilities()
 	print("Sharkbite smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
+
+func test_parried_cash_and_stasis_pull() -> void:
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var target := voyager("glass", Game.TEAM_RED)
+	target.position = owner.position + Vector3.RIGHT * 3
+	owner.shark.mark(owner, target, 1)
+	owner.shark.stick(owner, target, target.position, 3.0)
+	check(owner.cast("Q", target.position), "recast starts before stasis")
+	target.enter_stasis(2)
+	owner._tick_dash(1)
+	check(StackMarks.count(owner, target) == 1, "recast cannot mark an untargetable Voyager")
+	target.stasis_time = 0
+	target.targetable = true
+	owner.shark.form(owner, "jarvis")
+	owner.hp = owner.max_hp * 0.5
+	for key in ["Q", "W", "E"]:
+		var hp_before := owner.hp
+		var target_before := target.hp
+		target.parry_time = 1.0
+		target.parry_stun = 0.5
+		owner.stun_time = 0.0
+		owner.shark.cash_hit(owner, target, owner.abilities[key])
+		check(target.parry_time == 0 and target.hp == target_before and owner.hp == hp_before and StackMarks.count(owner, target) == 1, "parried %s preserves the mark and gives no heal" % key)
+		check(owner.stun_time > 0 and target.stun_time == 0 and target.slow_time == 0 and target.airborne_until <= Game.match_time, "parried %s only controls the attacker" % key)
 
 func test_talents_and_cash() -> void:
 	var k := c.shark
@@ -204,6 +235,7 @@ func test_talents_and_cash() -> void:
 	k.surface(c)
 	var a: AbilityData = c.abilities.R
 	check(is_equal_approx(a.execute_threshold, 0.16), "Blood Frenzy raises rank-one execute threshold by four points")
+	check(AbilityText.describe(c.base_abilities.R.form_variant, c, 1).contains("[16]"), "Last Bite displays the talented execute threshold")
 	c.ranks.R = 3
 	c._refresh_ability("R")
 	check(is_equal_approx(c.abilities.R.execute_threshold, 0.20), "rank-three Blood Frenzy starts at twenty percent")
@@ -245,6 +277,34 @@ func test_wall_and_sync() -> void:
 	check(not replica._recast_until.has("Q"), "puppet drops stale javelin on form change")
 	net.free()
 	client.free()
+
+func test_parried_foot_abilities() -> void:
+	Game.reset()
+	Game.world = self
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var target := voyager("glass", Game.TEAM_RED)
+	owner.position = Vector3.ZERO
+	target.position = Vector3.RIGHT * 3
+	for key in ["Q", "R", "E"]:
+		target.parry_time = 1.0
+		target.parry_stun = 0.5
+		owner.stun_time = 0.0
+		var hp_before := target.hp
+		if key == "E":
+			var ally := voyager("glass", Game.TEAM_BLUE)
+			ally.position = target.position
+			owner.shark.cast(owner, owner.abilities.E, target.position)
+			check(owner.dashing, "Fin Hop starts before the parry")
+			owner._tick_dash(1)
+			check(not owner.dashing, "a parried Fin Hop cannot bounce off an overlapping ally while stunned")
+		else:
+			owner.shark.cast(owner, owner.abilities[key], target.position)
+			for child in get_children():
+				if child is Skillshot and child.caster == owner and not child.is_queued_for_deletion():
+					child._process(1)
+		check(target.parry_time == 0 and owner.is_stunned() and target.hp == hp_before, "%s triggers the parry" % key)
+		check(StackMarks.count(owner, target) == 0 and owner.mana == 0, "parried %s grants no marks or bar" % key)
+		check(owner.shark.stuck == null and not owner._recast_until.has("Q") and owner.shark.quarry == null, "parried %s cannot attach or track" % key)
 
 func test_resource_items() -> void:
 	var user := voyager("sharkbite", Game.TEAM_BLUE)

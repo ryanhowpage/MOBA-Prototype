@@ -97,29 +97,24 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		return "Can't transit while carrying a relay cell"
 	var dest = transit_destination(caster, point)
 	if dest == null:
-		return "No allied tower or ward to transit to"
-	# Held weakly: a ward can expire during the channel, and a lambda that
-	# captured it directly logs an engine error when it runs.
-	var dest_ref: WeakRef = weakref(dest)
+		return "No allied tower, minion or ward to transit to"
+	# The marker, preview and fog all use the original landing position.
+	var landing: Vector3 = arrival_spot(caster, dest)
 	var arrive := func() -> void:
 		if not is_instance_valid(caster) or not caster.alive:
 			return
-		# The destination may have fallen during the channel: pick again.
-		var held = dest_ref.get_ref()
-		var d = held if (held != null and held.alive) else transit_destination(caster, point)
-		if d == null:
-			return
-		var spot: Vector3 = arrival_spot(caster, d)
 		Game.emit_fx("recall_depart", caster)
-		caster.teleport_to(Vector3(spot.x, caster.global_position.y, spot.z))
+		ReactorPage.move_self(caster, Vector3(landing.x, caster.global_position.y, landing.z), true)
 		caster._last_pos = caster.global_position
 		caster.move_target = null
 		Game.emit_fx("recall_done", caster)
 		if on_done.is_valid():
 			on_done.call()
-	var landing: Vector3 = arrival_spot(caster, dest)
 	if not caster.start_channel(s.delay, "Relay Transit", arrive, "transit", landing):
 		return "Busy"
+	# Champion checks this weak anchor before each channel tick, including
+	# completion. Losing it cancels the marker and skips the cooldown callback.
+	caster.base_teleport_anchor = weakref(dest)
 	return ""
 
 
@@ -176,15 +171,16 @@ static func claw_target(caster, point: Vector3, reach: float):
 	return best
 
 
-## Relay Transit's destination: the allied tower (recaptured ruins hold one)
-## or allied ward nearest `point`, or null.
+## Relay Transit's destination: the allied tower (recaptured ruins hold one),
+## lane minion or ward nearest `point`, or null. For a minion the caster
+## lands where it stood when the channel began (the marker's spot).
 static func transit_destination(caster, point: Vector3):
 	var best = null
 	var best_d := INF
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.team == caster.team):
 			continue
-		if not (u is Tower or u.is_ward) or u is SupplyPod:
+		if not (u is Tower or u.is_ward or u is Minion) or u is SupplyPod or u is AlliedHauler:
 			continue
 		var d: float = Game.flat_dist(point, u.global_position)
 		if d < best_d:

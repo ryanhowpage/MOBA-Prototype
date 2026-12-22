@@ -22,6 +22,8 @@ extends Unit
 ## PetData (ChampionData.pet), changed by talents' pet_mods.
 
 const LEAP_SPEED := 16.0
+## The leap still hits a target that ran this far (m) out of ram range in the air.
+const LEAP_SLACK := 3.0
 const HEEL_SPEED := 18.0
 const STAT_SYNC := 0.25
 ## Health per second at the fountain, as a share of max health.
@@ -336,8 +338,10 @@ func _after_ram(t, dealt: float, is_attack: bool, ability: AbilityData = null) -
 	if is_attack and not t.is_structure:
 		Relics.on_attack(o, t)
 		Relics.on_attack_landed(o, t, dealt)
+		ReactorPage.on_attack_landed(o, t, dealt)
 	elif not is_attack:
 		Relics.on_ability_hit(o, t, ability, dealt)
+		ReactorPage.on_ability_hit(o, t, ability, dealt)
 	if not t.alive or t.team == team:
 		return
 	if frenzy_time > 0.0 and frenzy_ability != null and not t.is_structure:
@@ -399,7 +403,9 @@ func _land_leap() -> void:
 	var a := _leap_ability
 	var t = _leap_target
 	_leap_target = null
-	if a == null or not _valid_enemy(t):
+	_leap_ability = null
+	if a == null or not _valid_enemy(t) \
+			or Game.flat_dist(global_position, t.global_position) > attack_range + LEAP_SLACK + radius + t.radius:
 		return
 	var o = owner_champ
 	var dmg := AbilityRunner.scaled_damage(o, a)
@@ -430,6 +436,9 @@ func heel_to_owner() -> void:
 	_command_target = null
 	attack_target = null
 	_leap_crouch = -1.0
+	_leaping = false
+	_leap_target = null
+	_leap_ability = null
 	_returning = false
 	knock_to(_heel_spot(), HEEL_SPEED, 1.0, false)
 
@@ -552,6 +561,7 @@ func _build_visual() -> void:
 		var path := "res://entities/models/%s.gd" % data.model_id
 		if ResourceLoader.exists(path):
 			model = load(path).new()
+			model.voyager_id = data.model_id
 			var tint: Color = owner_champ.data.color_tint if owner_champ != null and owner_champ.get("data") != null else Color.WHITE
 			model.setup(tint, team_color)
 			add_child(model)

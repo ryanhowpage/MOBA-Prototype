@@ -69,6 +69,12 @@ func _ready() -> void:
 	c.inventory.add(Shop.get_item("primer_gauntlet"))
 	var spot := t.position
 	check(c.cast("Q", spot), "Paint casts")
+	var prior_page := c.reactor_page
+	c.reactor_page = ReactorPage.empty_page()
+	var remaining := []
+	ReactorPage.hook_observer = func(hook, who):
+		if hook == &"on_ability_cast" and who == c:
+			remaining.append(c.payload_paint_left)
 	for i in 2:
 		c.inventory._primed_until = 0.0
 		c.recall_left = 1.0
@@ -76,6 +82,10 @@ func _ready() -> void:
 		check(c.inventory._primed_until > Game.match_time, "Paint recast primes the gauntlet")
 	check(strikes().size() == 3, "three spots are placed")
 	check(not c.cast("Q", spot), "a fourth spot is refused (cooldown)")
+	check(not AbilityRunner.recast(c, c.abilities.Q, spot), "exhausted Paint recast rejected")
+	ReactorPage.hook_observer = Callable()
+	c.reactor_page = prior_page
+	check(remaining == [2, 1], "each accepted recast triggers once before spending its charge")
 	# Overlap: all three resolve at once on the same unit, only one hits.
 	var hp0 := t.hp
 	var first_hit := 0.0
@@ -179,6 +189,37 @@ func _ready() -> void:
 	check(hp_air - leaper.hp > 0.0, "the held strike damages the target after it lands (%.0f)" % (hp_air - leaper.hp))
 	clear_strikes()
 	leaper.free()
+
+	# An online copy of a strike has no ability: its recipe picks the look.
+	for key in ["payload:Q", "payload:R"]:
+		var copy := DelayedStrike.new()
+		copy.team = Game.TEAM_BLUE
+		copy.radius = 1.0
+		copy.fx_style = key
+		copy.visual_only = true
+		add_child(copy)
+		var tel := Node3D.new()
+		copy.add_child(tel)
+		var rec := FxCatalog.recipe(key, "delayed_shot")
+		FxKit.of(key).warn(copy, tel, rec)
+		check(tel.get_child(0).big == (key == "payload:R"), "online, %s warns with its own beams" % key)
+		var root := Node3D.new()
+		add_child(root)
+		FxKit.of(key).land(copy, root, rec, null)
+		var tall: float = root.find_children("Rays*", "", false, false)[0].tall
+		check((tall > 12.0) == (key == "payload:R"), "online, %s lands with its own column of light (%.0f m tall)" % [key, tall])
+		root.free()
+		copy.free()
+
+	# Lagrange dying as he throws Mooring Line leaves no cable and no error.
+	var tug := voyager("lagrange", Game.TEAM_BLUE)
+	tug.alive = false
+	var stage := Node3D.new()
+	add_child(stage)
+	FxKit.of("lagrange:E").acted({"px": 5.0, "pz": 0.0, "rng": 7.0}, tug, stage, FxCatalog.recipe("lagrange:E"))
+	check(find_children("*", "MultiMeshInstance3D", true, false).size() > 0 and get_tree().root.find_children("Cord*", "", true, false).is_empty(), "Mooring Line's anchor lands without a cable when he is dead")
+	stage.free()
+	tug.free()
 
 	print("ALL PASSED: 0 failure(s)" if failures == 0 else "FAILED: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

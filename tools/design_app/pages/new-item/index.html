@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>New Item form</title>
+<title>New Item Form</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -50,25 +50,26 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 <header>
 <svg viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><rect x="110" y="110" width="180" height="180" rx="18" transform="rotate(45 200 200)"/><circle cx="200" cy="200" r="150" stroke-dasharray="4 10"/><circle cx="200" cy="200" r="50"/></g><circle cx="200" cy="200" r="12" fill="#fff"/></svg>
-<h1>New Item request</h1>
-<p>Pick a category, who it's for, a stat focus, an effect type and a cost tier and a release timing, then add one quirk. Submit to get a summary you can paste into the project chat, where it becomes a full item proposal.</p>
+<h1>New Item Request</h1>
+<p>Pick a category, who it's for, a stat focus, an effect type, a cost tier and a release timing, then add one quirk. Submit to get a summary you can paste into the project chat, where it becomes a full item proposal.</p>
 </header>
 <main>
 <form id="vf" novalidate></form>
 <section class="slip" aria-live="polite">
  <h2>Summary</h2>
- <p class="empty" id="empty">Fill in the seven fields and press Create summary. The text appears here, ready to copy.</p>
+ <p class="empty" id="empty">Fill in the seven fields and press Create Summary. The text appears here, ready to copy.</p>
  <pre id="out" hidden></pre>
- <div class="row"><button type="button" id="copy" disabled>Copy summary</button></div>
+ <div class="row"><button type="button" id="copy" disabled>Copy Summary</button></div>
  <p class="status" id="status"></p>
 </section>
 <section class="proto">
- <h2>What happens after you paste it</h2>
+ <p class="note" style="margin:0 0 12px"><b>Item pool closed:</b> since 18 Dec 2026 the plan is to strengthen existing items instead of adding new ones. To change an existing item, use the Item Rework Sheet.</p>
+ <h2>What Happens After You Paste It</h2>
  <ol>
   <li>Paste the summary into the project chat.</li>
   <li>A design thread turns it into a full item: name, recipe and cost, stats, passive/active with numbers, icon idea and shop text.</li>
   <li>You get that proposal as a PDF with tables for approval.</li>
-  <li>Nothing is built until you approve it. Balance numbers stay with you and Claude; once approved it lands on DEV first with patch notes.</li>
+  <li>Nothing is built until you approve it. Balance numbers stay with you and Claude; once approved, Claude codes it and draws its icon and effects, Neon reviews it, and it lands on DEV first with patch notes.</li>
  </ol>
 </section>
 </main>
@@ -76,8 +77,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 {
 const F=[
  ["cat","Category","Where it sits in the shop.",[
-  ["Offense","Raises damage output: attack damage, ability power, crit, attack speed."],
-  ["Defense","Keeps the holder alive: health, armor, resist, shields."],
+  ["Offense","Raises damage output: KIN, NRG, crit, attack speed."],
+  ["Defense","Keeps the holder alive: health, Kinetic Resist, Energy Resist, shields."],
   ["Support","Helps allies: heals, shields, auras, vision."],
   ["Boots","Movement item with a secondary bonus; one per Voyager."],
   ["Starter","Cheap opening buy with lane sustain or farming help."],
@@ -87,29 +88,29 @@ const F=[
   ["Tank","Soaks damage and controls the front line."],["Mage","Ability damage and area control."],
   ["Fighter","Durable melee damage."],["Assassin","Burst on isolated targets."],
   ["Marksman","Sustained ranged auto-attack damage."],["Engage","Starts fights and locks down groups."],
-  ["Any class","A generalist item many builds can use."]]],
+  ["Any Class","A generalist item many builds can use."]]],
  ["stat","Primary stat focus","The headline stat on the item.",[
-  ["Attack damage",""],["Ability power",""],["Attack speed",""],["Critical strike",""],
-  ["Health",""],["Armor / resist",""],["Ability haste",""],["Lifesteal / omnivamp",""],
-  ["Mana / energy",""],["Movement speed",""],["Penetration",""]]],
+  ["Kinetic (KIN)",""],["Energy (NRG)",""],["Attack Speed",""],["Crit Chance",""],
+  ["Health",""],["Kinetic Or Energy Resist",""],["Ability Haste",""],["Lifesteal Or Spell Drain",""],
+  ["Mana",""],["Move Speed",""],["Kinetic Or Energy Pen",""],["Heal And Shield Power",""]]],
  ["fx","Effect type","How the item's unique effect works.",[
-  ["Passive proc","Triggers automatically on a condition: every Nth hit, on ability cast, below a health threshold."],
-  ["Active button","A usable ability with its own cooldown: dash, shield, stasis, burst."],
+  ["Passive Proc","Triggers automatically on a condition: every Nth hit, on ability cast, below a health threshold."],
+  ["Active Button","A usable ability with its own cooldown: dash, shield, stasis, burst."],
   ["Aura","Constant effect on nearby allies or enemies."],
   ["On-hit","Adds damage or a debuff to every basic attack."],
   ["Stacking","Grows stronger over time or per takedown, kill or minion."],
-  ["Counter / anti-X","Answers a specific threat: anti-heal, anti-shield, anti-crit, cleanse."]]],
+  ["Counter","Answers a specific threat: anti-heal, anti-shield, anti-crit, cleanse."]]],
  ["tier","Cost tier","Rough place in the build path.",[
-  ["Starter (about 400 gold)",""],["Component (about 800–1,300 gold)",""],
-  ["Core legendary (about 2,800–3,200 gold)",""],["Late-game luxury (3,400+ gold)",""],
-  ["Mythic / one-per-build",""]]],
+  ["Component (300–450 Gold)",""],["Starter (400–450 Gold)",""],["Advanced Component (750–850 Gold)",""],
+  ["Completed Boots (800–900 Gold)",""],["Completed Item (950–1,350 Gold)",""],
+  ["Late Completed Item (1,400–1,800 Gold)",""]]],
  ["timing","Release timing","How soon it should ship.",[
   ["Within The Week","Ship it in this week's update."],["Two Weeks","Ship it within two weeks."],["More Than Two Weeks","No rush: more than two weeks out."]]]];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let h="";F.forEach((f,i)=>{h+=`<div class="f" id="f-${f[0]}"><span class="num">${i+1}</span><label for="${f[0]}">${f[1]}</label><p class="hint">${f[2]}</p><select id="${f[0]}"><option value="">Choose…</option>${f[3].map(o=>`<option>${esc(o[0])}</option>`).join("")}</select><p class="desc" id="d-${f[0]}"></p><p class="err">Make a choice.</p></div>`});
 h+=`<div class="f" id="f-q"><span class="num">7</span><label for="quirk">Design quirk</label><p class="hint">One short sentence: the twist that makes this item unlike anything in the shop.</p><textarea id="quirk" maxlength="200" rows="3" placeholder="Example: Its active swaps your health and mana percentages."></textarea><p class="count" id="qc">0 / 200</p><p class="err">Write a short quirk (at least a few words).</p></div>
-<div class="row"><button type="submit" class="go">Create summary</button><button type="button" id="clear">Clear form</button></div>`;
+<div class="row"><button type="submit" class="go">Create Summary</button><button type="button" id="clear">Clear Form</button></div>`;
 $("vf").innerHTML=h;
 const KEY="item-form-draft",ids=[...F.map(f=>f[0]),"quirk"];
 function sync(){F.forEach(f=>{const o=f[3].find(o=>o[0]===$(f[0]).value);$("d-"+f[0]).textContent=o?o[1]:""});

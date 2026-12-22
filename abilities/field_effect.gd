@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _time < ability.delay:
 		return
-	while _time >= _next_tick and _next_tick <= ability.delay + ability.duration + 0.001:
+	while _time >= _next_tick and _next_tick < ability.delay + ability.duration - 0.000001:
 		var old_origin = AirlockKit.effect_origin
 		AirlockKit.effect_origin = global_position
 		_tick()
@@ -63,22 +63,24 @@ func _tick() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if ability.display_name == "Spore Cloud" and is_instance_valid(src):
 		LoreBondsC.garden(self)
-	if ability.ally_heal_max_hp_pct > 0.0:
+	if ability.ally_heal_max_hp_pct > 0.0 and _next_tick < ability.delay + ability.duration:
 		# Mender Pylon: allies inside regenerate a share of max health.
 		for u in Game.units:
 			if is_instance_valid(u) and u.alive and u.is_champion and u.team == team \
 					and Game.flat_dist(global_position, u.global_position) <= ability.radius + u.radius:
-				u.heal(u.max_hp * ability.ally_heal_max_hp_pct * TICK, src)
+				var amount: float = u.max_hp * ability.ally_heal_max_hp_pct * TICK
+				u.heal(AbilityRunner.ally_amount(src, u, amount), src)
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward or not e.alive or AirlockKit.separated(global_position, e.global_position):
 			continue
 		if Game.flat_dist(global_position, e.global_position) > ability.radius + e.radius:
 			continue
 		var can_proc: bool = e.is_proc_target()
+		var parried: bool = dps > 0.0 and e.can_parry_hit(src)
 		var affects_enemy: bool = dps > 0.0 or ability.slow_pct > 0.0 or ability.stun_duration > 0.0 \
 				or ability.silence_duration > 0.0 or ability.ground_duration > 0.0 \
 				or (e.is_champion and (ability.heal_cut_pct > 0.0 or ability.zone_cut_pct > 0.0))
-		if can_proc and affects_enemy and Game.synergies != null and not _stunned.has(e):
+		if not parried and can_proc and affects_enemy and Game.synergies != null and not _stunned.has(e):
 			Game.synergies.on_ability_hit(src, e, ability)
 		if dps > 0.0:
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
@@ -91,10 +93,14 @@ func _tick() -> void:
 			var dealt: float = e.take_damage(amount, src, AbilityRunner.damage_type_of(ability))
 			Unit.pending_source = was_source
 			Unit.pending_crit = Crits.NONE
+			# take_damage resolves the counter. Only this tick is blocked.
+			if parried:
+				continue
 			if can_proc:
 				AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
 				AbilityRunner.notify_hit(src, e)
 				Relics.on_ability_hit(src, e, ability, dealt)
+				ReactorPage.on_ability_hit(src, e, ability, dealt)
 		if not can_proc:
 			continue
 		if dps <= 0.0 and ability.heal_cut_pct > 0.0 and e.is_champion:

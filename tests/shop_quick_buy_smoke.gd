@@ -176,7 +176,7 @@ func _run() -> void:
 	_check(price.get_theme_color("font_color") == ShopPanel.COL_GOLD, "pool gold alone makes the tile affordable")
 	Game.pool.gold[me.team] = 0
 	shop._process(0.0)
-	_check(price.get_theme_color("font_color") == ShopPanel.COL_BAD, "losing pool gold updates the tile")
+	_check(price.get_theme_color("font_color") == ShopPanel.COL_CANT, "losing pool gold updates the tile")
 	Game.pool.gold[me.team] = pool_gold
 	Game.pool.items_unlocked[me.team] = unlocked
 	me.inventory.slots[0] = flare

@@ -125,6 +125,14 @@ func _run() -> void:
 	for b in Audio.BUSES:
 		buses_ok = buses_ok and AudioServer.get_bus_index(b) != -1
 	_check(buses_ok, "Master, SFX, UI, Music and Voice buses exist")
+	var master := AudioServer.get_bus_index("Master")
+	_check(Audio.silent_run and AudioServer.is_bus_mute(master), "a test run is silent")
+	Audio.set_muted(false)
+	_check(AudioServer.is_bus_mute(master), "unmuting doesn't bring sound back in a test run")
+	_check(not Audio.is_silent_run(PackedStringArray(["--path", ".", "--resolution", "1280x720"])), "the game itself is not silent")
+	_check(Audio.is_silent_run(PackedStringArray(["res://tools/champion_portraits/portraits.tscn"])), "renders from tools/ are silent")
+	for path in ["tests\\hud_screenshot.tscn", ".\\tests\\hud_screenshot.tscn", "./tools/x.tscn", ProjectSettings.globalize_path("res://tests/hud_screenshot.tscn")]:
+		_check(Audio.is_silent_run(PackedStringArray([path])), "a test run is silent when started as %s" % path)
 	var before: float = Audio.get_volume("Music")
 	Audio.set_volume("Music", 0.25)
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), linear_to_db(0.25)), "set_volume changes the Music bus")
@@ -162,6 +170,9 @@ func _run() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	var me: Champion = Game.player
+	Game.player = null
+	_check(Audio.current_music_track() == "match", "offline loading selects match music before the Voyager exists")
+	Game.player = me
 	_check(me != null, "match started")
 	if me == null:
 		return
@@ -173,13 +184,24 @@ func _run() -> void:
 	Engine.time_scale = 4.0
 	_heard.clear()
 	await _wait(50.0)
+	# The first minion falls about 50 s in, a little later in some matches.
+	var fell := func() -> bool:
+		return _heard.any(func(x): return String(x).begins_with("minions/") and String(x).ends_with("_death"))
+	var extra := 0
+	while not fell.call() and extra < 40:
+		await _wait(2.0)
+		extra += 2
+	if extra > 0:
+		print("first minion fell up to %d s after the 50 s window" % extra)
 	var lane: Array = _heard.duplicate()
 	Engine.time_scale = 1.0
 	Audio.cull_distance = Audio.MAX_DISTANCE
-	var own_attacks := lane.filter(func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack"))
+	var own_attacks := lane.filter(func(x): return (String(x).begins_with("champions/") and String(x).ends_with("_attack")) \
+		or (String(x).begins_with("attacks/") and not String(x).begins_with("attacks/hit_")))
 	_check(own_attacks.size() > 0, "Voyagers attack with their own sounds (%d)" % own_attacks.size())
-	for s in ["attack_melee", "attack_ranged", "hit", "minion_death", "cast_skillshot"]:
+	for s in ["minions/melee_attack", "minions/caster_attack", "hit", "cast_skillshot"]:
 		_check(lane.has(s), "a 50 s match makes '%s' (%d sounds in all)" % [s, lane.size()])
+	_check(fell.call(), "minions fall with their own sounds")
 	var cast_any := lane.filter(func(x): return String(x).begins_with("cast_"))
 	_check(cast_any.size() > 0, "bots casting abilities make cast sounds (%d)" % cast_any.size())
 	_check(Audio._voices <= Audio.MAX_VOICES, "voice count stays under the cap (%d)" % Audio._voices)
@@ -242,6 +264,8 @@ func _run() -> void:
 	heard = await _listen(func():
 		me.start_recall())
 	_check(heard.has("recall_start"), "recall plays recall_start")
+	var chan := "moments/chan_%s" % VoyagerMoments.of(me).chan
+	_check(heard.has(chan), "recall plays the Voyager's own channel sound (%s)" % chan)
 	var ch: int = Audio._channel_players.size()
 	me.cancel_recall()
 	await _frames(2)
@@ -266,7 +290,12 @@ func _run() -> void:
 	await _frames(3)
 	heard = await _listen(func():
 		red.take_damage(99999.0, me))
-	_check(heard.has("champions/%s_death" % Audio.voice_id(red)), "%s dies with its own death sound" % red.data.display_name)
+	var fall := "moments/death_%s_fall" % VoyagerMoments.of(red).death
+	_check(heard.has(fall), "%s dies with its own death sound (%s)" % [red.data.display_name, fall])
+	_heard.clear()
+	await get_tree().create_timer(VoyagerMoments.BODY_GONE + 0.2).timeout
+	var gone := "moments/death_%s_gone" % VoyagerMoments.of(red).death
+	_check(_heard.has(gone) and _heard.has("death_vanish"), "its second death beat plays as the body vanishes (%s)" % [_heard])
 	_check(heard.has("champion_death") and heard.has("kill_enemy") and heard.has("gold_big"), "killing an enemy Voyager plays death, kill alert and gold %s" % [heard])
 	_check(heard.has("hit_champion"), "hitting a Voyager plays hit_champion")
 
@@ -291,30 +320,40 @@ func _run() -> void:
 			minion = u
 			break
 	if minion != null:
+		var minion_kind: String = minion.kind
 		_teleport(me, minion.global_position + Vector3(1, 0, 0))
 		await _frames(3)
 		heard = await _listen(func():
 			minion.take_damage(99999.0, me))
 		# The last-hit coin rides with the "+N gold" popup (tests/combat_text_smoke.gd).
-		_check(heard.has("minion_death"), "last-hitting a minion plays minion_death %s" % [heard])
+		_check(heard.has("minions/%s_death" % minion_kind), "last-hitting a minion plays its own death sound %s" % [heard])
 
 	# Drift jellies (The Spire's flank camps, minor camps elsewhere) have their own sounds.
 	var jcamp := JungleCamp.new()
 	jcamp.setup(load("res://data/map/spire_camp.tres"), false)
 	Game.world.add_child(jcamp)
-	jcamp.global_position = me.global_position + Vector3(3, 0, 0)
+	# The player stands wherever the lane fight is, so put the camp on a side a
+	# wall doesn't hide: sounds only play for spots the team can see.
+	for i in 8:
+		var side := Vector3(3, 0, 0).rotated(Vector3.UP, TAU * i / 8.0)
+		jcamp.global_position = me.global_position + side
+		var lead := jcamp.global_position + Vector3(1.3, 0, 0)
+		if Game.vision == null or Game.vision.point_seen(me.team, Vector2(lead.x, lead.z)):
+			break
 	heard = await _listen(func():
 		jcamp._spawn())
-	_check(heard.has("jelly_spawn"), "drift jellies spawning play jelly_spawn %s" % [heard])
+	_check(heard.has("monsters/minor_b_spawn"), "drift jellies spawning play their own sound %s" % [heard])
 	var jelly = jcamp.monsters[0] if not jcamp.monsters.is_empty() else null
-	_check(jelly != null and Audio.monster_sound(jelly, "attack") == "jelly_attack", "a drift jelly attacks with jelly_attack")
+	_check(jelly != null and Audio.monster_sound(jelly, "attack") == "monsters/minor_b_attack", "a drift jelly attacks with its own sound")
 	if jelly != null:
 		heard = await _listen(func():
 			jelly.take_damage(99999.0, me))
-		_check(heard.has("jelly_death") and not heard.has("minion_death"), "a drift jelly dies with jelly_death %s" % [heard])
+		_check(heard.has("monsters/minor_b_death") and not heard.has("monsters/minor_a_death"), "a drift jelly dies with its own sound %s" % [heard])
 	var mite := Monster.new()
 	mite.configure(load("res://data/map/minor_camp.tres"), false)
-	_check(mite.model_id() == "minor_a" and Audio.monster_sound(mite, "death") == "", "creatures without their own sounds fall back to the generic ones")
+	_check(mite.model_id() == "minor_a" and Audio.monster_sound(mite, "death") == "monsters/minor_a_death", "a shardback has its own sounds")
+	mite.set_model("no_such_creature", false)
+	_check(Audio.monster_sound(mite, "death") == "", "creatures without their own sounds fall back to the generic ones")
 	mite.free()
 	for m in jcamp.monsters:
 		if is_instance_valid(m):
@@ -351,6 +390,12 @@ func _run() -> void:
 		if p.playing and p.stream != null and p.stream.resource_path.ends_with("victory.ogg"):
 			vic = p.stream
 	_check(vic is AudioStreamOggVorbis and not vic.loop, "the victory music plays once, not on a loop")
+
+	Game.player = null
+	Audio.play_music("match")
+	Audio._on_match_ended(Game.TEAM_RED)
+	_check(Audio.music_track == "victory", "spectators hear the victory track for either winner")
+	Game.player = me
 
 	print("\n== UI, music and voice")
 	var b := Button.new()

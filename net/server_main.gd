@@ -66,12 +66,12 @@ func _warm_up_maps() -> void:
 ## seat (bot_slot = seat, so the server can find each player's champion), and
 ## `spells[team][seat]` its two utility spell ids (empty: the class pair).
 ## `map` is a MatchSetup.MAP_* id ("" picks by team size).
-func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
-	_start_server_match(per_team, picks, spells, map)
+func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "", pages: Array = []) -> void:
+	_start_server_match(per_team, picks, spells, map, pages)
 	DedicatedServer.instance(get_tree()).attach_world(self)
 
 
-func _start_server_match(per_team: int, picks: Array = [], spells: Array = [], map := "") -> void:
+func _start_server_match(per_team: int, picks: Array = [], spells: Array = [], map := "", pages: Array = []) -> void:
 	Game.reset()
 	Game.world = self
 	_build_environment()
@@ -88,11 +88,15 @@ func _start_server_match(per_team: int, picks: Array = [], spells: Array = [], m
 		var list: Array = picks[team] if team < picks.size() else fallback[team]
 		for i in list.size():
 			var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
-			var c := _spawn_champion(list[i], team, Vector3(0, 0, z))
+			var c := _spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z))
 			c.set_meta("hold_z", BOT_HOLD_Z[i % BOT_HOLD_Z.size()])
 			c.set_meta("bot_slot", i)
 			var row: Array = spells[team] if team < spells.size() else []
 			give_spells(c, row[i] if i < row.size() and row[i] is Array else [])
+			if team < pages.size() and i < pages[team].size():
+				ReactorPage.assign(c, pages[team][i])
+				c.hp = c.max_hp
+				c.mana = c.max_mana
 			# Tournament seats are all players, so no bots there, except in a
 			# match with nobody seated (Watch Bots), where the bots play it.
 			var server := DedicatedServer.instance(get_tree())

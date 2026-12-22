@@ -59,6 +59,9 @@ func _start_match() -> void:
 	# Bots may have started a base teleport before they were removed.
 	for u in Game.units:
 		if u.is_champion:
+			# Isolate the relic's own heal and shield amounts.
+			u.reactor_page = {}
+			u.recalculate_stats()
 			u.cancel_recall()
 			# Bots can buy income items before their controllers are removed.
 			for slot in Inventory.ITEM_SLOTS:
@@ -146,11 +149,11 @@ func _run() -> void:
 	var puppet := Champion.new()
 	ClientWorld._set_relic(puppet, state)
 	srv_ally.add_timed_stats("bastion_field", {"armor": 1.0, "energy_resist": 1.0}, 2.0)
-	_check(ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally)) and puppet.timed_stats.has("bastion_field"), "Bastion Field reaches a client without a relic")
+	_check(ClientWorld._set_timed_stats(puppet, srv_ally.timed_stats) and puppet.timed_stats.has("bastion_field"), "Bastion Field reaches a client without a relic")
 	for power in [1.0, 2.0]:
 		srv_ally.add_timed_stats("momentum_core", {"attack_damage": power}, 2.0)
-		_check(ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally)) and puppet.timed_stats.momentum_core.stats.attack_damage == power, "Momentum Core updates client damage as it stacks")
-	_check(ClientWorld._set_relic(puppet, state) and puppet.timed_stats.is_empty(), "Cleared relic buffs leave the client panel")
+		_check(ClientWorld._set_timed_stats(puppet, srv_ally.timed_stats) and puppet.timed_stats.momentum_core.stats.attack_damage == power, "Momentum Core updates client damage as it stacks")
+	_check(ClientWorld._set_timed_stats(puppet, {}) and puppet.timed_stats.is_empty(), "Cleared relic buffs leave the client panel")
 	_check(puppet.relic_choice_pending and puppet.relic_loadout == srv_ally.relic_loadout, "and the client's champion shows the same picker")
 	await _skip(3.0)
 	_check(srv_ally.relic == srv_ally.relic_loadout[0] and not srv_ally.relic_choice_pending, "when the window runs out the first relic is taken")

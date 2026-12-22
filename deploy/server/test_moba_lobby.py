@@ -98,6 +98,25 @@ class LobbyTests(unittest.TestCase):
         for secret in (event["password"], event["admin_password"], "test-event-secret"):
             self.assertNotIn(secret, log.getvalue())
 
+    def test_ranked_match(self):
+        ranked = dict(map="prime", team_size=5, ranked_match="0b9f3a52-6c1d-4e7a-9d53-2f6f1b1f9a10")
+        self.lobby.event_key = b"test-event-secret"
+        self.assertEqual(self.query(ranked)[0], 403)
+        self.lobby.rate_limit("127.0.0.1")  # The account service isn't rate limited.
+
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7781)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.query(ranked, "Bearer test-event-secret"), (200, {"port": 7781, "name": "Match 2"}))
+        self.assertIn('RANKED_MATCH="0b9f3a52-6c1d-4e7a-9d53-2f6f1b1f9a10"', (self.dir / "7781.env").read_text().splitlines())
+        self.assertIn('"--ranked-match=$RANKED_MATCH"', Path(__file__).with_name("moba-match.sh").read_text())
+        for value in ("", "match 1", "0B9F3A52-6C1D-4E7A-9D53-2F6F1B1F9A10", 7):
+            with self.subTest(value=value), self.assertRaises(module["Refusal"]):
+                self.lobby.create(dict(ranked, ranked_match=value))
+
     def test_invalid_event_options(self):
         for value in ("", "x" * 41, "bad/name", "bad\\n", 1):
             with self.assertRaises(module["Refusal"]):
@@ -122,6 +141,7 @@ class LobbyTests(unittest.TestCase):
                     lobby.create({"map": "prime", "team_size": 5})
                 self.assertEqual(failure.exception.status, 429)
         self.assertEqual(module["Lobby"](dict(INST="event", MAX_MATCHES="6")).cap, 6)
+        self.assertEqual(module["Lobby"](dict(INST="beta", MAX_MATCHES="6", RANKED_HOST="true")).cap, 6)
 
     def test_binary_reservations_with_legacy_config(self):
         for port in self.lobby.ports:

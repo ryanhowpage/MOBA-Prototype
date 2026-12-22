@@ -49,6 +49,7 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			ring.fx_style = FxCatalog.key_for(c, a)
 			ring.visual_only = true
 			ring.show_all = true
+			ring.wait_for_result = true
 			Game.world.add_child(ring)
 			ring.global_position = c.global_position
 			c.alert_ring = ring
@@ -112,8 +113,10 @@ static func charge_step(c, finish: Vector3) -> bool:
 	c.global_position = Game.push_out_of_rocks(start + dir * earliest, c.radius, start)
 	c.dashing = false
 	c.klaxon_charge = null
+	var parried: bool = best.can_parry_hit(c)
 	AbilityRunner.hit(c, best, AbilityRunner.scaled_damage(c, a), a)
-	taunt(c, best, a.taunt_duration)
+	if not parried:
+		taunt(c, best, a.taunt_duration)
 	pile_on(c, a, best)
 	return true
 
@@ -141,8 +144,18 @@ static func tick_brace(c, delta: float) -> void:
 ## the warning ring goes away.
 static func cancel_alert(c) -> void:
 	c.alert_time = 0.0
-	if c.alert_ring != null and is_instance_valid(c.alert_ring):
-		c.alert_ring.queue_free()
+	_finish_ring(c, false)
+
+
+static func _finish_ring(c, landed: bool) -> void:
+	var ring := c.alert_ring as AreaEffect
+	if not is_instance_valid(ring):
+		return
+	Game.emit_fx("red_alert_result", c, ring.global_position, {"ring_id": ring.get_instance_id(), "landed": landed})
+	if landed:
+		ring.land()
+	else:
+		ring.cancel()
 	c.alert_ring = null
 
 
@@ -150,6 +163,7 @@ static func tick_alert(c, delta: float) -> void:
 	c.alert_time = maxf(0.0, c.alert_time - delta)
 	if c.alert_time > 0.0:
 		return
+	_finish_ring(c, true)
 	var a: AbilityData = c.abilities.R
 	var count := 0
 	for e in pulse_targets(c, a.radius):
@@ -160,5 +174,5 @@ static func tick_alert(c, delta: float) -> void:
 		c.add_timed_stats("red_alert", {"armor": resist, "energy_resist": resist}, a.duration)
 	if a.move_speed_pct > 0.0:
 		for ally in Game.units:
-			if ally != c and ally.team == c.team and ally.is_champion and ally.alive and Game.flat_dist(c.global_position, ally.global_position) <= 6.0:
+			if is_instance_valid(ally) and ally != c and ally.team == c.team and ally.is_champion and ally.alive and Game.flat_dist(c.global_position, ally.global_position) <= 6.0:
 				ally.apply_haste(a.move_speed_pct, 0.0, 3.0)

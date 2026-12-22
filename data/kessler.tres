@@ -31,15 +31,15 @@ display_name = "Scrap Field"
 kind = "field"
 cooldown = 14.0
 mana_cost = 70.0
-damage = 20.0
-ap_ratio = 0.15
+damage = 23.0
+ap_ratio = 0.18
 damage_type = "energy"
 cast_range = 8.0
 radius = 2.5
 duration = 3.0
 kit_zone = "debris_field"
 zone_cut_pct = 0.4
-damage_per_rank = 10.0
+damage_per_rank = 12.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -168,7 +168,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 script = ExtResource("1_champ")
 display_name = "Kessler"
 champion_class = "Mage"
-color_tint = Color(0.22, 0.82, 1.0, 1)
+color_tint = Color(0.220, 0.981, 1.000, 1)
 color_mark = "solid"
 title = "The Cascade"
 faction = "Kestrel"

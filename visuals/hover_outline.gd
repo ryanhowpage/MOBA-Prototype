@@ -40,12 +40,24 @@ var _saved := {}
 ## on it. `exclude` (the player's own Voyager) is never picked. Enemies win
 ## over allies; after that the unit whose body edge is nearest the cursor
 ## wins, so a big unit (tower, core) isn't lost to a minion beside it.
-static func pick(units: Array, team: int, p: Vector3, exclude = null, lean := Vector3.ZERO):
+static func pick(units: Array, team: int, p: Vector3, exclude = null, lean := Vector3.ZERO, only_champs := false):
 	var best = null
 	var best_score := INF
 	var best_enemy := false
+	var tilt := Vector2(lean.x, lean.z).length()
 	for u in units:
+		# Runs every frame over every unit, so the ones nowhere near the cursor
+		# go first, before the sight checks.
+		if u == null or not is_instance_valid(u) or not u.is_inside_tree():
+			continue
+		var at: Vector3 = u.global_position
+		var reach: float = u.radius + PICK_SLACK + pick_height(u) * tilt + 0.01
+		if absf(at.x - p.x) > reach or absf(at.z - p.z) > reach:
+			continue
 		if not outlinable(u, team) or u == exclude:
+			continue
+		# The Voyagers-only key (core/player_controller.gd): other enemies are skipped.
+		if only_champs and u.team != team and not (u.is_champion or u is Decoy):
 			continue
 		var d := pick_distance(u, p, lean)
 		if not within_pick_radius(u, d):
@@ -107,7 +119,8 @@ static func outlinable(u, team: int) -> bool:
 static func body_meshes(u) -> Array:
 	var out := []
 	for mi in u.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or not mi.is_visible_in_tree():
+		# layers == 0: a part a blended body stands in for (never drawn).
+		if mi.mesh == null or not mi.is_visible_in_tree() or mi.layers == 0:
 			continue
 		var mat = mi.material_override
 		if mat == null and mi.mesh.get_surface_count() > 0:
@@ -149,9 +162,11 @@ func set_target(u) -> void:
 		mi.material_overlay = outline_mat(own)
 
 
+## Gives each mesh its own overlay back, unless something else has changed it
+## since (a Voyager that falls while outlined has dropped its silhouette).
 func _clear() -> void:
 	for mi in _saved:
-		if is_instance_valid(mi):
+		if is_instance_valid(mi) and mi.material_overlay == outline_mat(_saved[mi]):
 			mi.material_overlay = _saved[mi]
 	_saved.clear()
 	target = null
@@ -159,11 +174,11 @@ func _clear() -> void:
 
 ## Called each frame by PlayerController with the mouse's ground point, or
 ## null when the mouse is over the HUD (no outline then).
-func update(p, lean := Vector3.ZERO) -> void:
+func update(p, lean := Vector3.ZERO, only_champs := false) -> void:
 	if viewer == null or not is_instance_valid(viewer) or p == null or Game.game_over:
 		set_target(null)
 		return
-	set_target(pick(Game.units, viewer.team, p, viewer, lean))
+	set_target(pick(Game.units, viewer.team, p, viewer, lean, only_champs))
 
 
 func _exit_tree() -> void:

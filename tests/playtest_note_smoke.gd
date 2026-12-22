@@ -75,7 +75,7 @@ func _key(k: Key, unicode := 0) -> void:
 
 func _feed_has(hud: Hud, part: String) -> bool:
 	for e in hud._feed._lines:
-		if part in (e["label"] as Label).text:
+		if part.to_lower() in (e["label"] as Label).text.to_lower():
 			return true
 	return false
 
@@ -116,6 +116,12 @@ func _run() -> void:
 	_check(not hud._help_expanded and not hud._help_scroll.visible, "the Controls button folds the list away")
 	hud._controls_button.pressed.emit()
 	_check(hud._help_expanded and hud._help_scroll.visible, "the Controls button opens it again")
+	hud._shop.show()
+	await _frames(2)
+	_check(not hud._help_scroll.visible, "the shop hides the open Controls list")
+	hud._shop.hide()
+	await _frames(2)
+	_check(hud._help_scroll.is_visible_in_tree() and hud._controls_card.is_visible_in_tree(), "closing the shop brings the Controls list back")
 	_check(hud._note_button.visible == BuildChannel.is_dev(), "Send Note shows only in the DEV client")
 	_check(hud._menu_button.visible, "the Menu button is on the HUD")
 	var corner_was := hud._note_button.visible

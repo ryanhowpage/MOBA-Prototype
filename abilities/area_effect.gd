@@ -16,6 +16,9 @@ var ability: AbilityData = null
 var fx_style := ""
 ## Only shows the flash (repulse uses it); deals no damage.
 var visual_only := false
+## A client's copy of a circle that really lands on the server, so it sounds
+## its own landing (net/client_world.gd). Rings that are only drawn stay quiet.
+var sounds_landing := false
 ## Transfer Orbit: the circle rides along with this unit (plus
 ## follow_offset) for its first follow_time seconds, then stays put.
 var follow_unit = null
@@ -23,6 +26,8 @@ var follow_time := 0.0
 var follow_offset := Vector3.ZERO
 ## Shown to every team, not only to those who can see the spot.
 var show_all := false
+## The caster resolves Red Alert after its interruptible windup.
+var wait_for_result := false
 ## Waypoint's twin shockwaves share this: an enemy already in it takes
 ## repeat_share of the damage from the next circle that catches it.
 var shared_hits = null
@@ -67,12 +72,8 @@ func _process(delta: float) -> void:
 	if not _fired:
 		if not visual_only and ability != null and ability.drag_speed > 0.0:
 			_drag(delta)
-		if _time >= delay:
-			_fired = true
-			var old_origin = AirlockKit.effect_origin
-			AirlockKit.effect_origin = global_position
-			_explode()
-			AirlockKit.effect_origin = old_origin
+		if _time >= delay and not wait_for_result:
+			land()
 	elif _time >= delay + 0.25:
 		queue_free()
 
@@ -84,10 +85,23 @@ func cancel() -> void:
 	queue_free()
 
 
+func land() -> void:
+	if _fired:
+		return
+	_fired = true
+	var old_origin = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_explode()
+	AirlockKit.effect_origin = old_origin
+
+
 func _explode() -> void:
 	if AbilityFx.enabled():
 		AbilityFx.area_land(self)
 	if visual_only:
+		# A client's copy never reports to Game.fx, so it sounds its own landing.
+		if sounds_landing and warning_lead <= 0.0 and Game.viewer_sees_landing(team, global_position):
+			Audio.play_landing(fx_style, global_position)
 		return
 	Game.emit_fx("area_land", caster if is_instance_valid(caster) else null, global_position, {"ability": ability, "team": team})
 	var caught := []
@@ -116,7 +130,8 @@ func _explode() -> void:
 			var impact := outer
 			if inner != outer and Game.flat_dist(global_position, e.global_position) <= ability.inner_radius:
 				impact = inner
-			AbilityRunner.hit(caster, e, dmg, impact)
+			if not AbilityRunner.hit(caster, e, dmg, impact):
+				continue
 			if e.is_proc_target():
 				caught.append(e)
 	if ability != null and ability.land_pull > 0.0:
@@ -214,7 +229,10 @@ func _shockwave() -> void:
 		e.apply_slow(ability.shockwave_slow_pct, ability.shockwave_slow_duration)
 		e.mark_cc(caster, ability.shockwave_slow_duration, false)
 	var ring := AreaEffect.new()
-	ring.setup(caster, 0.0, ability.shockwave_radius, 0.0, null)
+	# The visual ring only needs the team saved when Anchor Drop began.
+	ring.team = team
+	ring.radius = ability.shockwave_radius
+	ring.delay = 0.0
 	ring.fx_style = fx_style
 	ring.visual_only = true
 	get_parent().add_child(ring)

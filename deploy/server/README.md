@@ -3,14 +3,13 @@
 The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
 1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one match built from `main`. DEV has its own separate box (see "DEV test server" below).
 
-
 Players join with **Join** in the main menu and `IP:7777`.
 
 ## How a deploy works
 
 `.github/workflows/deploy-server.yml` exports the Linux build ("Linux" preset),
-runs `tests/server_smoke.tscn` against it. Pushes to `main` stop there: the
-live server is frozen until Ryan says go. Running the workflow by hand
+and runs `tests/server_smoke.tscn` against it. A push to `main` stops there, so
+merging never changes the live server. On Ryan's go, running the workflow by hand on `main`
 (Actions → Deploy server → Run workflow) also publishes the build to the GitHub
 release `server-main` (a prerelease, not meant for players).
 On the VPS, the timer `moba-update@main.timer` checks that release every
@@ -21,7 +20,6 @@ timer resumes the health check if the default match is still busy after 15 minut
 A failed health check restores the previous binary and marks the release failed.
 
 The server pulls builds itself, so the workflow needs no secrets or SSH access.
-You can also run the workflow by hand (Actions → Deploy server → Run workflow).
 
 ## First-time setup of a new VPS
 
@@ -91,7 +89,7 @@ without Ryan's PC. It never shares a machine with LIVE.
   ```
 
   Then put its IP in `beta-host.txt`.
-- **Update it:** run the *Deploy DEV server* workflow with the DEV branch or
+- **Update it:** *Daily DEV update* checks at 11:00 UTC and dispatches a server build when DEV has advanced. An active server deploy started within the last day defers the build. For a manual deploy, run the *Deploy DEV server* workflow with the DEV branch or
   commit (`deploy-beta-server.yml`, input `ref`). It builds, smoke tests and
   publishes to the release `server-beta`; the box installs it within about two
   minutes (it waits for a match in progress to end).
@@ -104,7 +102,7 @@ without Ryan's PC. It never shares a machine with LIVE.
   --replay-keep=200`. Every match is saved to
   `/home/moba/.local/share/godot/app_userdata/Ryan's Relay BETA/replays/`
   (the newest 200 are kept), and players download them from the DEV client
-  (Multiplayer > Replays > *Get replays from the DEV server*) over TCP 7778.
+  (Play > Online > Replays > **Get Replays From The DEV Server**) over TCP 7778.
   Downloads need a DEV build with replay sharing; an older build ignores
   the options it doesn't know (one with replays still records).
 - **Changing its setup:** the DEV box's settings, service file and firewall
@@ -190,7 +188,7 @@ the game and directory policies after a capacity test on a larger host.
 
 
 During an update, existing players and spectators finish on their current build.
-A draining match rejects new connections. The timer checks the default service's
+While a match drains, returning players and spectators can reconnect, but newcomers cannot join. The timer checks the default service's
 new invocation before recording the release as healthy. A pending checksum in
 the instance directory identifies an update still awaiting that check. Extra
 matches stop after draining and use the new executable on their next allocation.

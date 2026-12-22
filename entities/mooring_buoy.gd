@@ -8,7 +8,6 @@ extends Ward
 
 const AMBER := Color(1.0, 0.72, 0.3)
 
-var _ring_mat: StandardMaterial3D = null
 var _spin: Node3D = null
 
 
@@ -34,40 +33,16 @@ func configure_mooring(t: int, placer, seconds: float, sight: float, hits: float
 	bar_height_offset = 1.5
 
 
+## One of the marker buoys from Lagrange's shoulders on a weighted foot
+## (PlacedGear.lagrange_buoy): its lamp flashes with the ward's sensor ping, a
+## balance ring turns round it, and Lagrange's team ring lies on the ground
+## (enemies always see it, so whose it is reads from light).
 func _build_visual() -> void:
-	# A short mast with a floating amber buoy and a slowly turning ring.
-	var mast := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.05
-	cyl.bottom_radius = 0.14
-	cyl.height = 0.7
-	mast.mesh = cyl
-	mast.position.y = 0.35
-	mast.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	add_child(mast)
-
-	var orb := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.22
-	sph.height = 0.36
-	orb.mesh = sph
-	orb.position.y = 0.95
-	_orb_mat = DarkRelay.glow_mat(AMBER, 2.0)
-	orb.material_override = _orb_mat
-	add_child(orb)
-
-	_spin = Node3D.new()
-	_spin.position.y = 0.95
-	add_child(_spin)
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.34
-	tor.outer_radius = 0.4
-	ring.mesh = tor
-	ring.rotation.x = 1.2
-	_ring_mat = DarkRelay.glow_mat(team_color.lerp(AMBER, 0.4), 1.6)
-	ring.material_override = _ring_mat
-	_spin.add_child(ring)
+	var model := PlacedGear.lagrange_buoy(team_color)
+	add_child(model)
+	_orb_mat = PlacedGear.mat(model, "Lamp")
+	_spin = model.get_node("Spin")
+	add_child(ArtDirection.team_ring(team, team_color, 0.36))
 
 	var p = Game.player
 	if p != null and is_instance_valid(p) and p.team == team:

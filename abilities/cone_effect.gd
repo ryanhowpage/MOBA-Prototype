@@ -118,7 +118,8 @@ func _strike_at_origin() -> void:
 				continue
 		elif not covers(origin, dir, length, angle, e.global_position, e.radius):
 			continue
-		AbilityRunner.hit(caster, e, damage, ability)
+		if not AbilityRunner.hit(caster, e, damage, ability):
+			continue
 		if ability != null and ability.band_width > 0.0 and is_instance_valid(e) and e.alive:
 			if in_band(origin, dir, length, ability.band_width * 0.5, e.global_position, e.radius):
 				AbilityRunner.true_hit(caster, e, band_amount, ability)

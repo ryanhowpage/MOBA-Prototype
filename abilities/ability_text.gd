@@ -21,10 +21,19 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 	var learned: AbilityData = null
 	if champ != null and champ.get("abilities") is Dictionary:
 		learned = champ.abilities.get(a.key)
-	lines.append(wrap_text(effect(a, rank, false, learned)))
-	var cost := "Mana %s    Cooldown %s s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), _ranked(a, "cooldown", "cooldown_per_rank", rank)]
-	if a.kind in SharkbiteKit.KINDS:
-		cost = "Cooldown %s s" % _ranked(a, "cooldown", "cooldown_per_rank", rank)
+	# Rank lists start at rank one. Apply the chosen kit talents before
+	# formatting those lists so the learned rank is not counted twice.
+	var refill_jarvis := false
+	if champ is Champion and champ.data != null and champ.data.passive != null and champ.data.passive.effect in ["slack", "thin_crust", "feeding_time", "free_ride", "flywheel", "drawn_fire"]:
+		var mods := {}
+		var key := "C" + a.key if a.kind in SharkbiteKit.KINDS and champ.shark_form == "jarvis" else a.key
+		for option in champ.picked_talents():
+			option.add_mods_for(key, mods)
+		if not mods.is_empty():
+			a = a.at_rank(1, mods)
+		refill_jarvis = champ.passive_value("shark_refill") > 0.0
+	lines.append(wrap_text(effect(a, rank, false, learned, refill_jarvis)))
+	var cost := cost_text(a, rank)
 	if champ != null and champ.get("ability_haste") != null and champ.ability_haste > 0.0:
 		cost += " (before %d haste)" % int(champ.ability_haste)
 	lines.append(cost)
@@ -33,10 +42,20 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		if champ.get("abilities") is Dictionary and champ.abilities.has(a.key):
 			now = champ.abilities[a.key]
 		if rank > 0:
-			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind in ["field", "flare_aura", "channel_beam", "steam_mantle"] else (" per ring" if a.kind == "cryovolcano" else "")])
+			var damage_now := AbilityRunner.scaled_damage(champ, now)
+			if now.kind == "steam_mantle":
+				damage_now *= 1.0 + now.damage_amp_pct
+			lines.append("Right now: %d %s damage%s" % [int(damage_now), a.damage_type_name(), " per second" if a.kind in ["field", "flare_aura", "channel_beam", "steam_mantle"] else (" per ring" if a.kind == "cryovolcano" else "")])
 		else:
 			lines.append("Not learned yet")
 	return "\n".join(lines)
+
+
+static func cost_text(a: AbilityData, rank := 0, uses_mana := true) -> String:
+	var cooldown := "Cooldown %s s" % _ranked(a, "cooldown", "cooldown_per_rank", rank)
+	if not uses_mana or a.kind in SharkbiteKit.KINDS:
+		return cooldown
+	return "Mana %s    %s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), cooldown]
 
 
 ## One short line for cards: the effect without numbers' rank lists.
@@ -45,10 +64,10 @@ static func summary(a: AbilityData) -> String:
 
 
 ## The sentence(s) saying what the ability does, with its numbers.
-static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
+static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null, refill_jarvis := false) -> String:
 	if a != null and not a.kit_text.is_empty():
 		if not short and a.kind in SharkbiteKit.KINDS:
-			return _sharkbite_text(a, rank, learned)
+			return _sharkbite_text(a, rank, learned, refill_jarvis)
 		if not short and a.kind in ["shaped_charge", "blast_jump", "blast_mat", "controlled_demolition"]:
 			return _sapper_text(a, rank, learned)
 		if not short and a.kind in ["splitter", "rendezvous", "crossover", "undock"]:
@@ -77,7 +96,10 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 					return "Grab up to %d enemy Voyagers within %s m and drag them up to %s m over %s s. At the end deal %s, stun them for %s s and link adjacent enemies." % [a.max_hits, _n(a.radius), _n(a.cast_range), _n(a.duration), hit, _ranked(a, "stun_duration", "stun_per_rank", rank)]
 		if not short and a.kind == "buffer":
 			var spec := learned if learned != null else a
-			return a.kit_text + " Shield: %s (+%s%% bonus health), plus %s (+%s%% bonus health) per nearby linked enemy." % [_ranked(a, "self_shield", "self_shield_per_rank", rank), _n(spec.buffer_bonus_health_ratio * 100), _n(spec.self_shield_per_target), _n(spec.bonus_hp_ratio * 100)]
+			var buffer_text := a.kit_text + " Shield: %s (+%s%% bonus health), plus %s (+%s%% bonus health) per nearby linked enemy." % [_ranked(a, "self_shield", "self_shield_per_rank", rank), _n(spec.buffer_bonus_health_ratio * 100), _n(spec.self_shield_per_target), _n(spec.bonus_hp_ratio * 100)]
+			if spec.self_shield_share > 0.0:
+				buffer_text += " Allies within %s m receive %s%% of your shield." % [_n(spec.radius), _n(spec.self_shield_share * 100)]
+			return buffer_text
 		if not short and a.kind in ["crackline", "steam_mantle", "blowhole", "cryovolcano"]:
 			return _geyser_text(a, rank)
 		return a.kit_text
@@ -152,28 +174,34 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"twin_overclock":
 			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
 		"siren_pulse":
-			s = "Send a sound wave through every enemy in an %s m line for %s kinetic damage." % [rng, dmg]
+			s = "Send a sound wave %s m forward through every enemy in its path for %s kinetic damage." % [rng, dmg]
 		"red_light":
 			s = "Brace for %s s, reducing incoming damage by %s%%. At the end, deal %d%% of the damage prevented to enemies within %s m." % [dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0), roundi(a.pulse_share * 100.0), rad]
 		"all_hands":
 			s = "Charge up to %s m. Stop on the first enemy Voyager, dealing %s kinetic damage and taunting it for %s s." % [rng, dmg, _ranked(a, "taunt_duration", "taunt_per_rank", rank)]
+			if a.taunt_radius > 0.0:
+				s += " On stopping, also taunt enemy Voyagers within %s m." % _n(a.taunt_radius)
 		"red_alert":
-			s = "Sound the alarm for 0.75 s, then taunt enemy Voyagers within %s m for %s s. Gain 15 Kinetic and Energy Resist for %s s per Voyager taunted." % [rad, _ranked(a, "taunt_duration", "taunt_per_rank", rank), dur]
+			s = "Sound the alarm for 0.75 s, then taunt enemy Voyagers within %s m for %s s. For %s s, gain %s Kinetic and Energy Resist per Voyager taunted." % [rad, _ranked(a, "taunt_duration", "taunt_per_rank", rank), dur, _n(a.resist_buff)]
+			if a.move_speed_pct > 0.0:
+				s += " Allies within 6 m gain %s%% move speed for 3 s." % _n(a.move_speed_pct * 100.0)
 		"whipcrack":
-			s = "Lash a 90-degree arc for %s kinetic damage. Tip hits slow by 35%% for one second." % dmg
+			var active := learned if learned != null else a
+			s = "Lash a %s-degree arc for %s kinetic damage. Tip hits slow by %s%% for %s s." % [_n(active.cone_angle), dmg, _n(active.cable_rules.tip_slow * 100), _n(active.cable_rules.slow_seconds)]
 		"snag":
-			s = "Shoot a line up to %s m. Hit the first enemy for %s kinetic damage and tether it for %s s (breaks beyond 10 m). Recast while moving toward it to dash to 2 m from it, or otherwise to pull it 2.5 m toward you." % [rng, dmg, dur]
+			var active := learned if learned != null else a
+			s = "Shoot a line up to %s m. Hit the first enemy for %s kinetic damage and tether it for %s s (breaks beyond %s m). Recast while moving toward it to dash to %s m from it, or otherwise to pull it %s m toward you." % [rng, dmg, dur, _n(active.cable_rules.break_range), _n(active.cable_rules.reel_gap), _n(active.pull_distance)]
 		"belay":
 			var active := learned if learned != null else a
-			s = "Anchor for %s s, reducing damage by %d%% and preventing displacement. Attacks sweep a 120-degree arc." % [_n(active.duration), roundi(active.damage_cut_pct * 100)]
+			s = "Anchor for %s s, reducing damage by %d%% and preventing displacement. Attacks sweep a %s-degree arc." % [_n(active.duration), roundi(active.damage_cut_pct * 100), _n(active.cone_angle)]
 			if active.slow_pct > 0.0:
-				s += " Sweep hits slow by %d%% for one second." % roundi(active.slow_pct * 100)
+				s += " Sweep hits slow by %d%% for %s s." % [roundi(active.slow_pct * 100), _n(active.slow_duration)]
 		"hard_over":
 			var active := learned if learned != null else a
-			s = "After %s s, fling up to %d nearby Voyagers, nearest first, five meters for %s kinetic damage and a one-second stun." % [_n(active.delay), active.max_hits, dmg]
+			s = "After %s s, fling up to %d nearby Voyagers, nearest first, %s m for %s kinetic damage and a %s s stun." % [_n(active.delay), active.max_hits, _n(active.cable_rules.throw_distance), dmg, _n(active.cable_rules.landing_stun)]
 			if active.target_max_hp_ratio > 0.0:
 				s += " Each target takes additional damage equal to %d%% of its maximum health." % roundi(active.target_max_hp_ratio * 100)
-			s += " A collision adds 100 damage and half a second of stun."
+			s += " A collision adds %s damage and %s s of stun." % [_n(active.cable_rules.collision_damage), _n(active.cable_rules.collision_stun)]
 		"paint":
 			s = "Paints a spot up to %s m away; %s s later a strike from orbit hits every enemy within %s m of it for %s damage. Recast within %s s to paint up to %d spots in all. Spots never hit the same enemy twice at once, and a later strike of the same cast on the same enemy deals %d%%." % [rng, _n(a.delay), rad, dmg, _n(a.recast_window), a.paint_spots, roundi(a.paint_repeat_mult * 100.0)]
 		"overwatch":
@@ -188,6 +216,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Grab an enemy within %s m for %s kinetic damage plus stored spin. Pull it 2.5 m behind you over 0.5 s, then stun it for %s s on arrival." % [rng, dmg, _ranked(a, "stun_duration", "stun_per_rank", rank)]
 		"redline":
 			s = "For %s s, ignore slows and roots, gain 15%% attack speed and double Flywheel capacity. Each attack deals %s kinetic damage plus one quarter of your spin in a %s m shockwave." % [dur, dmg, rad]
+			if a.blowout_radius > 0.0:
+				s += " When Redline ends, remaining spin damages enemies within %s m." % _n(a.blowout_radius)
 		"pod_spike":
 			s = "Strike a %s m line in front of you for %s damage. Enemies whose back you stand in are hit again for %d%%." % [rng, dmg, roundi(a.back_hit_share * 100.0)]
 		"radar_blackout":
@@ -197,13 +227,13 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"gut_hook":
 			s = "Stab the enemy nearest the cursor within %s m twice for %s damage each. The second stab deals %d%% more to a slowed target." % [rng, dmg, roundi(a.slowed_bonus * 100.0)]
 			if a.slow_pct > 0.0:
-				s += " The first stab slows by %d%% for %s s." % [roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+				s += " Each stab slows by %d%% for %s s." % [roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
 		"stow":
 			s = "Dive into a lane minion (either team, not cannon or super) within %s m and ride it for up to %s s, hidden from enemies and untargetable. Recast to hop to another minion within %s m (%s per Stow) or to leave. If the minion dies you pop out and are stunned for %s s." % [rng, dur, _n(a.hop_range), "once" if a.hops <= 1 else "%d times" % a.hops, _n(a.stun_duration)]
 		"jump_ship":
 			s = "Leap onto the enemy nearest the cursor within %s m (%s m from inside a minion) for %s damage, silencing it for %s s." % [rng, _n(a.stowed_cast_range), dmg, _n(a.silence_duration)]
 		"breakout":
-			s = "Mark the enemy Voyager nearest the cursor within %s m for %s s. %s while it's marked, recast to burst out of a minion within %s m of it straight onto it for %s damage. A takedown on it refunds %d%% of the cooldown." % [rng, dur, "Once" if a.bursts <= 1 else "%d times" % a.bursts, _n(a.burst_range), dmg, roundi(a.mark_takedown_refund * 100.0)]
+			s = "Mark the enemy Voyager nearest the cursor within %s m for %s s. %s while it's marked, recast to burst onto it for %s damage from a minion within %s m of you and %s m of the target. A takedown on it refunds %d%% of the cooldown." % [rng, dur, "Once" if a.bursts <= 1 else "%d times" % a.bursts, dmg, rng, _n(a.burst_range), roundi(a.mark_takedown_refund * 100.0)]
 			if a.takedown_camo > 0.0:
 				s += " That takedown also gives %s s of camouflage." % _n(a.takedown_camo)
 		"drop":
@@ -241,9 +271,9 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "recast_window", 0.0) > 0.0:
 				s += " Recast within %s s to swap places with your pet." % _n(a.recast_window)
 		"pet_grow":
-			s = "Your pet grows %sx bigger for %s s: +%s health, immune to slows, and every ram stuns and splashes enemies within %s m." % [_n(a.pet_scale), dur, _ranked(a, "pet_bonus_hp", "pet_bonus_hp_per_rank", rank), rad]
+			s = "Your pet grows %sx bigger for %s s, gains %s health, and becomes immune to slows. Its basic attacks splash enemies within %s m. Its first basic attack on each enemy Voyager also stuns them." % [_n(a.pet_scale), dur, _ranked(a, "pet_bonus_hp", "pet_bonus_hp_per_rank", rank), rad]
 			if _field(a, "refresh_on_takedown", 0.0) > 0.0:
-				s += " A Voyager takedown adds %s s." % _n(a.refresh_on_takedown)
+				s += " A Voyager takedown resets the time left to %s s." % _n(a.refresh_on_takedown)
 			s += " Needs your pet online."
 		"ally_link":
 			s = "Links %s to you for %s s. They take %s%% less damage and get your passive's speed. Recast while linked to reel them to your side." % ["up to %d allies within %s m" % [a.max_links, rng] if a.max_links > 1 else "the ally nearest the cursor within %s m" % rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]
@@ -706,7 +736,7 @@ static func passive_damage_line(p) -> String:
 	return "Deals %s damage." % kind
 
 
-static func _sharkbite_text(a: AbilityData, rank: int, learned: AbilityData) -> String:
+static func _sharkbite_text(a: AbilityData, rank: int, learned: AbilityData, refill_jarvis: bool) -> String:
 	var spec := learned if learned != null else a
 	var effect := ""
 	var damage := "%s (+%s%% NRG) energy damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.ap_ratio * 100)]
@@ -726,7 +756,7 @@ static func _sharkbite_text(a: AbilityData, rank: int, learned: AbilityData) -> 
 		"deep_dive":
 			effect = "Become untargetable and invulnerable for %s s, then surface up to %s m away. Knock up enemies within %s m for %s s and consume marks." % [_n(spec.delay), _n(spec.cast_range), _n(spec.radius), _n(spec.stun_duration)]
 		"last_bite":
-			effect = "Hold a Voyager within %s m for %s s. Consume marks, then execute below %s%% health plus %s%% per mark after damage. A takedown extends Jarvis form by 4 s, up to its full duration, and refunds half the cooldown." % [_n(spec.cast_range), _n(spec.delay), _ranked_scaled(a, "execute_threshold", "execute_threshold_per_rank", rank, 100.0), _n(spec.per_stack_execute * 100)]
+			effect = "Hold a Voyager within %s m for %s s. Consume marks, then execute below %s%% health plus %s%% per mark after damage. A takedown %s and refunds %s%% of the cooldown." % [_n(spec.cast_range), _n(spec.delay), _ranked_scaled(a, "execute_threshold", "execute_threshold_per_rank", rank, 100.0), _n(spec.per_stack_execute * 100), "refills Jarvis form" if refill_jarvis else "extends Jarvis form by %s s, up to its full duration" % _n(spec.takedown_extension), _n(spec.refund_on_kill * 100)]
 	return effect + " Deals " + damage + "."
 
 
@@ -866,10 +896,11 @@ static func passive_text(p, champ = null) -> String:
 	if p.get("effect") == "feeding_time":
 		var r: Dictionary = p.shark_rules
 		var duration: float = champ.passive_value("duration") if champ is Champion else p.duration
+		var gain: float = champ.passive_value("shark_gain_mult") if champ is Champion else p.shark_gain_mult
 		var spent: float = champ.passive_value("shark_spent") if champ is Champion else p.shark_spent
 		var lines := PackedStringArray(["Fight to fill your Shark Bar."])
-		lines.append("• Attacks: +%s on Voyagers, +%s on others" % [_n(r.attack_voyager), _n(r.attack_other)])
-		lines.append("• Ability hits: +%s on Voyagers, +%s on others. Blood Trail: +%s" % [_n(r.ability_voyager), _n(r.ability_other), _n(r.blood_trail)])
+		lines.append("• Attacks: +%s on Voyagers, +%s on others" % [_n(r.attack_voyager * gain), _n(r.attack_other * gain)])
+		lines.append("• Ability hits: +%s on Voyagers, +%s on others. Blood Trail: +%s" % [_n(r.ability_voyager * gain), _n(r.ability_other * gain), _n(r.blood_trail * gain)])
 		lines.append("• Drains %s per second after %s s out of %s" % [_n(r.drain_rate), _n(r.drain_delay), "combat" if float(r.get("any_combat", 0)) > 0.0 else "Voyager combat"])
 		lines.append("Full bar: your next ability calls Jarvis (or he comes after %s s)." % _n(r.full_delay))
 		lines.append("• Ride %s s%s, then you cannot gain Shark Bar for %s s" % [_n(duration), " (hits on Voyagers reset it)" if float(r.get("hit_refresh", 0)) > 0.0 else "", _n(spent)])
@@ -892,8 +923,14 @@ static func passive_text(p, champ = null) -> String:
 	if p.get("effect") == "gravity_assist":
 		var speed: float = champ.passive_value("move_speed_pct") if champ != null else p.move_speed_pct
 		return "When Close Pass, Escape Velocity or its loop passes within %s m of an enemy Voyager, gain %s%% move speed fading over %s s. Your next attack within %s s deals %s (+%s per level, +%s%% bonus KIN) bonus kinetic damage." % [_n(p.radius), _n(speed * 100), _n(p.duration), _n(p.flyby_attack_window), _n(p.amount), _n(p.amount_per_level), _n(p.flyby_kin_ratio*100)]
+	if p.get("effect") == "flywheel" and champ is Champion:
+		return "Stores %s%% of health lost to enemy Voyagers and towers as spin, up to %s%% of max health. Spanner Swing and Lug Wrench release it on hit. Spin drains 5%% per second after %s s out of combat." % [_n(p.amount * 100), _n(100.0 * TorqueKit.cap(champ) / maxf(1.0, champ.max_hp)), _n(p.out_of_combat)]
+	if p.get("effect") == "slack":
+		var share: float = champ.passive_value("amount") if champ is Champion else p.amount
+		return "Linked enemies share stuns, roots, slows and knock-ups for %s%% of their duration. Links last %s seconds and break beyond %s m." % [_n(share * 100), _n(CouplerKit.LINK_TIME), _n(CouplerKit.BREAK_RANGE)]
 	if p.get("effect") == "thin_crust":
-		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(p.crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
+		var crack_delay: float = champ.passive_value("crack_delay") if champ is Champion else p.crack_delay
+		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
 		s += " Knock-up limits: Thin Crust knocks up the same enemy at most once every %s s, Cryovolcano at most %s per cast, and all of Geyser's knock-ups on one enemy stop at %s s in any %s s. Hits past a limit still deal damage." % [_n(p.crust_cap_s), "once" if p.ring_cap == 1 else ("twice" if p.ring_cap == 2 else "%d times" % p.ring_cap), _n(p.window_max_s), _n(p.window_s)]
 		if champ != null and champ.get("level") != null:
 			var now: float = p.crust_damage + p.crust_damage_per_level * champ.level + p.crust_bonus_hp * champ.bonus_health()
@@ -993,7 +1030,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	var silence = _field(a, "silence_duration", 0.0)
 	if silence > 0.0 and a.kind != "jump_ship":
 		parts.append("Silences for %s s (no casting)." % _n(silence))
-	if a.slow_pct > 0.0 and a.kind not in ["dust_bank", "radar_blackout", "tidebind", "blast_wall", "tripwire", "full_eclipse", "lock_point", "meridian_line", "veil_ring", "evac"]:
+	if a.slow_pct > 0.0 and a.kind not in ["gut_hook", "dust_bank", "radar_blackout", "tidebind", "blast_wall", "tripwire", "full_eclipse", "lock_point", "meridian_line", "veil_ring", "evac"]:
 		if a.kind in ["field", "dome"]:
 			parts.append("Slows enemies inside by %s%%." % _ranked_pct(a, rank))
 		elif a.kind == "ally_dash":

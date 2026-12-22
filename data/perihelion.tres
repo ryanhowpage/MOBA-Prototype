@@ -31,13 +31,13 @@ display_name = "Heat Flare"
 kind = "flare_aura"
 cooldown = 12.0
 mana_cost = 45.0
-damage = 40.0
-ad_ratio = 0.3
+damage = 47.0
+ad_ratio = 0.35
 damage_type = "kinetic"
 cast_range = 0.0
 radius = 2.5
 duration = 3.0
-damage_per_rank = 20.0
+damage_per_rank = 23.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -157,8 +157,8 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 script = ExtResource("1_champ")
 display_name = "Perihelion"
 champion_class = "Fighter"
-color_tint = Color(1.000, 0.370, 0.180, 1)
-color_mark = "checks"
+color_tint = Color(1.000, 0.708, 0.180, 1)
+color_mark = "dots"
 title = "The Sun-Grazer"
 faction = "Kestrel"
 lore = "A Kestrel heat-shield pilot who flew a sun-grazing courier run forty times and came back scorched white every time. She learned that the closer you pass, the harder you hit, and that the only way to survive the pass is to swing straight back out."

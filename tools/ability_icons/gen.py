@@ -1,4 +1,4 @@
-"""Generate Ryan's Relay ability and utility spell icons as SVG (neon nebula style).
+"""Generate the OLD (neon line-art) ability icons as SVG. Superseded by gen_v2.py (Lit Hull style), which reuses this file's frames, badges and data reader.
 
 Same look as tools/item_icons: a void tile, nebula haze, a dark body with a
 glowing accent edge and white line detail. What changes per icon:

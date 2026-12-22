@@ -180,7 +180,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.101961, 0.309804, 0.4, 1)
+color_tint = Color(0.102, 0.383, 0.400, 1)
 display_name = "Geyser"
 title = "The Ice Moon"
 champion_class = "Engage"

@@ -210,23 +210,23 @@ func _terrain_checks() -> void:
 	foe.global_position = Vector3(-38.0, 0, 4.5)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the same distance down an open corridor is seen")
-	# Clouds: the top-lane entryway cloud round (-65, -6), filling the wall gap:
-	# 3 m deep across the lane and about 11 m long along it. Sight lines run along +x,
-	# into the jungle; the same-cloud check runs along the lane (z).
-	var cloud_pt := Vector3(-65.0, 0, -6.0)
+	# Clouds: the brush just inside the top lane's middle jungle opening, round
+	# (-61, -10). Sight lines run along -x, out over the open lane; the
+	# same-cloud check runs along z.
+	var cloud_pt := Vector3(-61.0, 0, -10.0)
 	foe.global_position = cloud_pt
 	foe.cloud_exposed_until = 0.0
-	me.global_position = cloud_pt + Vector3(7.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(-7.0, 0, 0)
 	Game.vision.rebuild()
 	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy in a static cloud is hidden from 7 m outside it")
-	me.global_position = cloud_pt + Vector3(2.8, 0, 0)
+	me.global_position = cloud_pt + Vector3(-2.8, 0, 0)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from touching distance")
 	me.global_position = cloud_pt + Vector3(0, 0, -2.0)
 	foe.global_position = cloud_pt + Vector3(0, 0, 2.0)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from inside the same cloud")
-	me.global_position = cloud_pt + Vector3(8.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(-8.0, 0, 0)
 	foe.global_position = cloud_pt
 	foe.expose_from_cloud()
 	Game.vision.rebuild()
@@ -323,7 +323,7 @@ func _beacon_spotted(u, team: int) -> bool:
 
 func _spotted(u, srcs: Array) -> bool:
 	for s in srcs:
-		var reach: float = s.sight_radius + u.radius
+		var reach: float = s.effective_sight() + u.radius
 		if u.stealthed and not s.true_sight:
 			if u.reveal_radius <= 0.0:
 				continue

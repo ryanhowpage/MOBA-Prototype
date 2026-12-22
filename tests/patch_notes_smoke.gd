@@ -103,7 +103,7 @@ func _run() -> void:
 	for i in 4:
 		await get_tree().process_frame
 	var beta := PatchNotesScreen.load_entries(PatchNotesScreen.BETA_FILE) if BuildChannel.is_dev() else []
-	_check_day_panels(screen, beta, main)
+	await _check_day_panels(screen, beta, main)
 	_check_sections(screen)
 	# A small newest day may fit without scrolling. Open the largest day
 	# before exercising the scrollbar.
@@ -145,7 +145,7 @@ func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> vo
 	var dated := true
 	for card in screen.shown:
 		actual.append([card.section, card.date])
-		dated = dated and card.header.text == PatchNotesScreen.day_title(card.date, card.entries)
+		dated = dated and card.title == PatchNotesScreen.day_title(card.date, card.entries) and card.header.tooltip_text == card.title
 		if actual.size() > 1:
 			lazy = lazy and not card.header.button_pressed and card.body.get_child_count() == 0
 	_check(actual == expected and dated, "One dated card per day, newest first, in the correct channel")
@@ -157,9 +157,36 @@ func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> vo
 	_check(count > 0 and not older.body.visible, "Older dates build on demand and collapse")
 	older.header.button_pressed = true
 	_check(older.body.get_child_count() == count, "Reopening a day preserves its contents")
+	_check(not screen.shown[0].body.visible and not screen.shown[0].header.button_pressed, "Opening a day closes the one that was open")
+	_check(screen._hero_title.text != "" and screen._hero_counts.get_child_count() > 0, "The hero banner shows the open day and its counts")
+	screen.step_day(-1)
+	await get_tree().process_frame
+	_check(screen.shown[0].header.button_pressed and screen._open_card == screen.shown[0], "Up steps to the newer day")
+	for action in ["ui_down", "ui_down", "ui_up"]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+		var up := InputEventAction.new()
+		up.action = action
+		up.pressed = false
+		Input.parse_input_event(up)
+		await get_tree().process_frame
+	_check(screen._open_card == screen.shown[1], "Real Down / Down / Up keys step the days (open %d)" % screen.shown.find(screen._open_card))
+	var focus := get_viewport().gui_get_focus_owner()
+	_check(focus == null or screen.is_ancestor_of(focus), "Arrow keys don't move focus to menu buttons behind the screen")
+	for c in screen._hero_faces.get_children():
+		_check(not c.is_queued_for_deletion(), "Switching days leaves only the new day's faces")
+		break
 
 
 func _check_sections(screen: PatchNotesScreen) -> void:
+	var thrum := screen._subject_icon("Thrum")
+	_check(thrum != null and screen._subject_icon("The Drone Druid") == thrum
+			and screen._subject_icon("Drone Druid") == thrum, "historical headings keep Thrum's portrait")
+	var legacy := screen._day_sections([{"notes": ["Drone Druid: Brood Shift changed."]}], true)
+	_check(legacy.Voyagers.has("Drone Druid"), "older Thrum notes still group under Voyagers")
 	var entries := [
 		{"title": "Build #55", "group": "Systems", "notes": ["Menu opens. (#55)"]},
 		{"title": "Build #54", "group": "Voyagers", "heading": "Umbra", "notes": ["Shield lasts longer."]},
@@ -177,8 +204,8 @@ func _check_sections(screen: PatchNotesScreen) -> void:
 	screen.add_child(body)
 	screen._toggle_day(true, {"entries": entries, "section": "beta", "body": body})
 	var headers := []
-	for child in body.get_children():
-		if child is Label and not child.text.begins_with("•"):
+	for child in body.find_children("*", "Label", true, false):
+		if child.has_meta("pn_heading"):
 			headers.append(child.text)
 	_check(headers == ["New", "Arcguard Blade", "Voyagers", "Umbra", "Items", "Iron Edge", "Systems"], "Rendered headings distinguish new content, changed Voyagers, changed items and systems")
 	var dev_entries := [{"notes": []}, {"notes": [" (#24) "]}, {"notes": ["A change."]}]

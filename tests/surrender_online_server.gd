@@ -13,10 +13,10 @@ func _boot() -> void:
 	super._boot()
 
 
-func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
+func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "", pages: Array = []) -> void:
 	var net := DedicatedServer.instance(get_tree())
 	if net.surrender != null:
 		var r: SurrenderRules = (load(SurrenderRules.PATH) as SurrenderRules).duplicate()
 		r.earliest_seconds = _after
 		net.surrender.rules = r
-	super.start_drafted_match(per_team, picks, spells, map)
+	super.start_drafted_match(per_team, picks, spells, map, pages)

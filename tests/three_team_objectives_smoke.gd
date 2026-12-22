@@ -107,19 +107,26 @@ func _run() -> void:
 		ruins.append(ruin)
 	# Green can take a ruin on a lane it doesn't play.
 	Game.pool.gold[Game.TEAM_GREEN] = 2000.0
+	green.global_position = ruins[0].global_position
 	ruins[0]._finish_recapture(green)
 	_check(ruins[0].holder == Game.TEAM_GREEN, "green can take a ruin on a lane it doesn't play")
 	ruins[0].tower.die(blue)
 	await _frames(1)
 	Game.pool.gold[Game.TEAM_BLUE] = 5000.0
 	for r in ruins:
+		blue.global_position = r.global_position
 		r._finish_recapture(blue)
 	_check(ruins.all(func(r): return r.holder == Game.TEAM_BLUE), "blue holds a ruin on each of its lanes")
+	_check(ts.teleport_destinations(Game.TEAM_BLUE).is_empty(), "by default neither ruins nor towers are teleport destinations")
+	ts.rules.teleport_to_towers = true
+	ts.rules.teleport_to_ruins = true
 	var dests := ts.teleport_destinations(Game.TEAM_BLUE)
 	var reach_both := ruins.all(func(r): return dests.any(func(d): return d.label == "Ruin" and Game.flat_dist(d.pos, r.global_position) < 4.0))
 	_check(reach_both, "blue's teleport reaches both ruins (%d destinations)" % dests.size())
 	var tower_dests := dests.filter(func(d): return d.label.ends_with("tower"))
 	_check(tower_dests.size() == 2, "blue's teleport also reaches a tower on each of its two lanes (%d)" % tower_dests.size())
+	ts.rules.teleport_to_towers = false
+	ts.rules.teleport_to_ruins = false
 
 	print("\n== Relay cells")
 	var camps: Array = Game.map_info["camps"]

@@ -155,7 +155,6 @@ func _tick_jammers(delta: float) -> void:
 			for champ in _team_champions(team):
 				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
 			hauler_notice.emit(KillFeed.title_case("%s captured a Jammer") % Game.team_name(team))
-			print("Jammer captured: team=%d time=%.2f" % [team, Game.match_time])
 		j.update_visual()
 
 func _ready() -> void:
@@ -206,12 +205,14 @@ func _process(delta: float) -> void:
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
 			pool_items_unlocked.emit(t)
-	if calldowns_enabled():
-		for t in Game.teams():
-			if unlocked_teams[t]:
-				for u in _team_champions(1 - t):
-					if u.alive and Game.can_see(t, u):
-						calldown_last_seen[t][u] = Game.match_time
+	if calldowns_enabled() and unlocked_teams.has(true):
+		var observers := Game.teams()
+		for u in Game.units:
+			if not is_instance_valid(u) or not u.is_champion or not u.alive:
+				continue
+			var observer: int = 1 - u.team
+			if observer in observers and unlocked_teams[observer] and Game.can_see(observer, u):
+				calldown_last_seen[observer][u] = Game.match_time
 	_tick_calldowns(delta)
 	_tick_relay_gate()
 	_tick_hauler()
@@ -312,7 +313,7 @@ func _on_drop_picked(champ) -> void:
 	var reward := drop_reward()
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
-			Game.award_gold(u, reward[0], false)
+			Game.award_gold(u, reward[0], false, "drone")
 	Game.pool.add(t, reward[1])
 	_count_pack_taken(t)
 	drop = null
@@ -444,12 +445,13 @@ func teleport_available() -> bool:
 	return Game.match_time < rules.teleport_opening_window or second_pack_passed()
 
 
-## Where `team` can teleport to: the furthest standing allied tower on each
-## lane, and every ruin the team holds. Each is {"pos", "label"}.
+## Where `team` can teleport to: every Signal Cell beacon it has planted,
+## plus (when the rules allow) the furthest standing allied tower on each lane
+## and every ruin the team holds. Each is {"pos", "target", "label"}.
 func teleport_destinations(team: int) -> Array:
 	var out := []
 	var fountain: Vector3 = Game.map_info[team]["fountain"]
-	for l in Game.lanes:
+	for l in (Game.lanes if rules.teleport_to_towers else []):
 		var best = null
 		var best_s := -INF
 		for u in l.structures[team]:
@@ -460,7 +462,7 @@ func teleport_destinations(team: int) -> Array:
 					best = u
 		if best != null:
 			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s tower" % l.name})
-	for r in held_ruins(team):
+	for r in (held_ruins(team) if rules.teleport_to_ruins else []):
 		out.append({"pos": _arrival_point(r.global_position, fountain), "target": r.tower, "label": "Ruin"})
 	for b in team_beacons(team):
 		out.append({"pos": _arrival_point(b.global_position, fountain), "target": b, "label": "Beacon"})
@@ -496,7 +498,7 @@ func why_cannot_teleport(champ) -> String:
 	if champ.carried_cell != null:
 		return "Can't teleport while carrying a relay cell"
 	if teleport_destinations(champ.team).is_empty():
-		return "No teleport destination"
+		return "No beacon to teleport to: plant a Signal Cell" if not (rules.teleport_to_towers or rules.teleport_to_ruins) else "No teleport destination"
 	return ""
 
 
@@ -560,6 +562,8 @@ func nearest_cell(p: Vector3, max_dist: float, viewer := -1):
 
 func _finish_cell_pickup(champ, cell) -> void:
 	if not is_instance_valid(cell) or cell.carrier != null or not champ.alive or champ.carried_cell != null:
+		return
+	if Game.flat_dist(champ.global_position, cell.global_position) > rules.cell_pickup_range + champ.radius:
 		return
 	cell.carry(champ)
 

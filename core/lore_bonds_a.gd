@@ -49,13 +49,14 @@ static func _beacon(c) -> Dictionary:
 	return b if not b.is_empty() and b.b == c and b.get("beacon_until", 0.0) > Game.match_time else {}
 
 
-static func beacon_bounce(c, point: Vector3, a: AbilityData):
+static func beacon_bounce(c, point: Vector3, a: AbilityData, preview := false):
 	var b := _beacon(c)
 	if b.is_empty():
 		return null
 	var reach: float = b.data.params.bounce_reach_to_beacon_m
 	if Game.flat_dist(point, b.beacon) <= a.radius and Game.flat_dist(c.global_position, b.beacon) <= reach:
-		_fire(b, c, b.a)
+		if not preview:
+			_fire(b, c, b.a)
 		return b.beacon
 	return null
 

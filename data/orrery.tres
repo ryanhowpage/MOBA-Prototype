@@ -44,13 +44,13 @@ display_name = "Spin"
 kind = "planet_spin"
 cooldown = 12.0
 mana_cost = 50.0
-damage = 20.0
-ap_ratio = 0.25
+damage = 40.0
+ap_ratio = 0.5
 damage_type = "energy"
 cast_range = 0.0
 duration = 3.0
 move_speed_pct = 0.2
-damage_per_rank = 10.0
+damage_per_rank = 20.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_r"]
@@ -122,8 +122,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Sharp Spin"
-description = "Spinning planets hit for 15 more."
-ability_mods = {"E": {"damage": 15.0}}
+description = "Spinning planets hit for 30 more."
+ability_mods = {"E": {"damage": 30.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -154,8 +154,8 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 script = ExtResource("1_champ")
 display_name = "Orrery"
 champion_class = "Enchanter"
-color_tint = Color(0.6, 0.69, 1.0, 1)
-color_mark = "chevrons"
+color_tint = Color(0.705, 0.600, 1.000, 1)
+color_mark = "teeth"
 title = "The Wound Model"
 faction = "Halcyon"
 lore = "Built as a teaching model of the Home system, Orrery kept every planet turning long after the classroom emptied. Halcyon's engineers wound her up for war, and now her little worlds circle whoever she protects and strike on command."

@@ -163,6 +163,9 @@ func _process(_delta: float) -> void:
 ## One frame of `usec` microseconds ended at `now` (ticks usec). Public so
 ## tests can feed frames without waiting for real ones.
 func record_frame(usec: int, now: int) -> void:
+	var compiles := _pipeline_compiles()
+	var new_compiles := compiles - _compiles_last
+	_compiles_last = compiles
 	var ms := usec / 1000.0
 	_frames.append(ms)
 	var phase := current_phase()
@@ -170,7 +173,7 @@ func record_frame(usec: int, now: int) -> void:
 	if ms >= SLOW_MS:
 		if _lines_this_minute < MAX_LINES_PER_MINUTE:
 			_lines_this_minute += 1
-			_push(["line", _slow_line(ms, now, phase)])
+			_push(["line", _slow_line(ms, now, phase, new_compiles)])
 		else:
 			_dropped_this_minute += 1
 	_phase = phase
@@ -203,7 +206,8 @@ func current_phase() -> String:
 		"res://tutorial.tscn":
 			return "tutorial"
 		"res://net/client.tscn":
-			return "online match"
+			var net := tree.root.get_node_or_null(DedicatedServer.NODE_NAME) as DedicatedServer
+			return "replay" if net != null and net.replaying else "online match"
 	return path.get_file().get_basename() if path != "" else str(scene.name)
 
 
@@ -243,10 +247,7 @@ func _on_fx(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 		note("%s %s" % [kind, who] if who != "" else kind)
 
 
-func _slow_line(ms: float, now: int, phase: String) -> String:
-	var compiles := _pipeline_compiles()
-	var new_compiles := compiles - _compiles_last
-	_compiles_last = compiles
+func _slow_line(ms: float, now: int, phase: String, new_compiles: int) -> String:
 	var where := phase if phase == _phase else "%s (was %s)" % [phase, _phase]
 	var loading := get_tree().get_first_node_in_group("match_loading")
 	if loading != null and loading.visible and loading.get("stage") is Label:
@@ -314,7 +315,7 @@ func _push(job: Array) -> void:
 
 func _header() -> String:
 	var refresh := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
-	return "# Ryan's Relay frame log. %s, %s client, started %s\n# %s, %s, %d CPU threads, GPU: %s, screen %.0f Hz\n# One SLOW line per frame over %.0f ms; one SUMMARY line a minute. Phase \"(was X)\" = the phase changed during that frame.\n# pipeline_compiles = shader pipelines compiled during the frame; recent = casts and effects in the last second." % [
+	return "# The Relay frame log. %s, %s client, started %s\n# %s, %s, %d CPU threads, GPU: %s, screen %.0f Hz\n# One SLOW line per frame over %.0f ms; one SUMMARY line a minute. Phase \"(was X)\" = the phase changed during that frame.\n# pipeline_compiles = shader pipelines compiled during the frame; recent = casts and effects in the last second." % [
 		BuildInfo.label(), BuildChannel.id().to_upper(), Time.get_datetime_string_from_system(false, true),
 		OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(), refresh, SLOW_MS]
 

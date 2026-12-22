@@ -109,6 +109,11 @@ func _run(size: int) -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames(1)
+	# Exact gold checks: no Reactor pages (Escort Link adds assist gold).
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	var r := Shop.rules()
 	var saved_rate := r.passive_gold
 	r.passive_gold = 0.0

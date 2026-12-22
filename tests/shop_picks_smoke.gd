@@ -146,7 +146,7 @@ func _run() -> void:
 				"an affordable pick shows its price in gold (%s)" % pl.text)
 	if not dear.is_empty():
 		var pl2: Label = dear["price"]
-		_check(pl2.get_theme_color("font_color") == ShopPanel.COL_BAD, "an unaffordable pick shows its price in red (%s)" % pl2.text)
+		_check(pl2.get_theme_color("font_color") == ShopPanel.COL_CANT, "an unaffordable pick shows its price in grey (%s)" % pl2.text)
 	await _shot("1_recommended_prices.png")
 	if not cheap.is_empty():
 		me.order_buy(cheap["item"].id)
@@ -253,11 +253,14 @@ func _run() -> void:
 		var label := "KIN" if field == "attack_damage" else "NRG"
 		var now: float = float(me.get(field))
 		var lines := shop.preview_lines(target)
-		var want := "%s %d → %d" % [label, roundi(now), roundi(now + target.stat(field))]
+		# A completed item can flip Power Coil as well as add its own stats.
+		_check(me.order_buy(target.id), "bought the previewed item")
+		var want := "%s %d → %d" % [label, roundi(now), roundi(me.get(field))]
 		_check(lines.has(want), "preview shows %s (%s)" % [want, lines])
+		_clear(me)
+		me.gold = 9000
 		me.order_buy(part.id)
 		await _frames(2)
-		now = float(me.get(field))
 		var change := shop.stat_change(target)
 		_check(is_equal_approx(float(change.get(field, 0.0)), target.stat(field) - part.stat(field)),
 				"owned parts are subtracted (%s +%s)" % [label, change.get(field, 0.0)])
@@ -272,6 +275,9 @@ func _run() -> void:
 	# Health with an item max health % already held: preview matches the real buy.
 	var frame := Shop.get_item("colossus_frame")
 	var ruby := Shop.get_item("ruby_shard")
+	var original_page: Dictionary = me.reactor_page
+	me.reactor_page = {"nodes": {}, "strain": "thin_hull", "module": ""}
+	me.recalculate_stats()
 	if frame != null and ruby != null:
 		_clear(me)
 		me.gold = 9000
@@ -295,6 +301,18 @@ func _run() -> void:
 		_check(row.ends_with("→ %d" % roundi(me.max_hp)), "health preview with max health %% held matches the buy (%s, real %d)" % [row, roundi(me.max_hp)])
 
 	_clear(me)
+	me.reactor_page = {"nodes": {}, "strain": "leaky_tank", "module": ""}
+	me.recalculate_stats()
+	var tome := Shop.get_item("apprentice_tome")
+	var regen_row := ""
+	for line in shop.preview_lines(tome):
+		if line.begins_with("Mana/s "):
+			regen_row = line
+	me.gold = 9000
+	_check(me.order_buy(tome.id) and regen_row.ends_with(" " + shop._fmt(me.mana_regen, "dec1")), "Leaky Tank mana preview matches purchase")
+	me.reactor_page = original_page
+	me.recalculate_stats()
+	_clear(me)
 	me.gold = 0
 	var cutter := Shop.get_item("duelists_blade")
 	Game.pool.items_unlocked[me.team] = true
@@ -304,20 +322,25 @@ func _run() -> void:
 	var cutter_price: Label = shop._tiles[cutter.id]["price"]
 	_check(cutter_price.text == "Sell 0", "owned tile shows the personal refund on a pool-funded purchase")
 
-	_clear(me)
-	me.gold = 9000
-	me.relic = load("res://data/relics/phase_drive.tres")
-	me.relic_tier = 1
-	me.recalculate_stats()
+	# Glass's Recommended Power Coil flips with Flux Cell, independently of
+	# Phase Drive. Compare both preview lines with actual post-purchase stats.
+	_check(ReactorPage.has(me, "power_coil"), "Power Coil is active during the shop preview")
 	var cell := Shop.get_item("amplifying_shard")
-	var kin := roundi(me.attack_damage)
-	var nrg := roundi(me.ability_power)
-	var preview := shop.preview_lines(cell)
-	_check(me.order_buy(cell.id), "bought Flux Cell with Phase Drive equipped")
-	_check(me.attack_damage < kin and preview.has("KIN %d \u2192 %d" % [kin, roundi(me.attack_damage)]),
-			"preview includes KIN lost to the relic flip")
-	_check(preview.has("NRG %d \u2192 %d" % [nrg, roundi(me.ability_power)]),
-			"preview includes NRG gained from both the item and the relic")
+	for with_relic in [false, true]:
+		_clear(me)
+		me.gold = 9000
+		me.relic = load("res://data/relics/phase_drive.tres") if with_relic else null
+		me.relic_tier = 1 if with_relic else 0
+		me.recalculate_stats()
+		var label := "with Phase Drive" if with_relic else "without a relic"
+		var kin := roundi(me.attack_damage)
+		var nrg := roundi(me.ability_power)
+		var preview := shop.preview_lines(cell)
+		_check(me.order_buy(cell.id), "bought Flux Cell " + label)
+		_check(me.attack_damage < kin and preview.has("KIN %d \u2192 %d" % [kin, roundi(me.attack_damage)]),
+				"preview includes adaptive KIN lost " + label)
+		_check(preview.has("NRG %d \u2192 %d" % [nrg, roundi(me.ability_power)]),
+				"preview includes item and adaptive NRG " + label)
 
 	print("\n== 5. Drag to resize")
 	var w3 := shop.size.x

@@ -1,7 +1,7 @@
-# Ryan's Relay Launcher
+# The Relay Launcher
 
 `RelayLauncher.exe` is a small (about 7 MB) Windows app that installs, updates
-and starts the game. A dropdown picks **Main** or **DEV BUILD** (the `beta` channel in files and commands); both are installed
+and starts the game. The list on the left picks **Main** or **DEV Build** (the `beta` channel in files and commands) and shows what each one needs; both are installed
 side by side next to the launcher (`games\main`, `games\beta`), so switching
 never re-downloads anything. Players get the launcher once (it fits on
 Discord) and it keeps itself and the game up to date from then on.
@@ -24,15 +24,17 @@ re-downloads any that are missing or damaged (it never starts the game).
 
 **Voyager Test** (`vtest` in files and commands) is DEV plus Voyagers that
 aren't released yet, for playing them against bots in practice. It appears in
-the dropdown with DEV once the tester code is entered, installs to
+the list with DEV once a tester has access, installs to
 `games\vtest`, and is published to `channels/vtest-<code>/` by
 `.github/workflows/voyager-test.yml` (which branches go in is
 `.github/voyager-test.cfg`). Its online protocol is ahead of the DEV server's,
 so it is offline only.
 
-**DEV is private.** The dropdown shows only Main until a tester presses
-**Tester Code** and enters the DEV code; the launcher remembers it. DEV is
-published to `channels/beta-<code>/`, the bucket can't be listed, and every
+**DEV is private.** The list shows only Main until someone signs in with
+Discord and has the **DEV Tester** role on The Relay's Discord server; the account
+service (`tools/accounts`) then hands the launcher the channel code. The code can
+also be typed under **Enter Tester Code**. The DEV game server checks the role too, so
+a code alone installs DEV but can't join it. DEV is published to `channels/beta-<code>/`, the bucket can't be listed, and every
 file is stored under its hash, so without the code there's no way to find it.
 The code is `RELAY_BETA_CODE` in the storage env file (and in
 `.moba-secrets\beta-tester-code.txt` on Ryan's PC). To change it, publish the
@@ -57,7 +59,8 @@ launcher/RelayLauncher.exe             stable download link for new players
 ```
 
 Everything in the bucket is public-read (the game files aren't secret). Only
-publishing needs the keys, and they stay on Ryan's PC.
+publishing needs the keys. GitHub Actions has them as repository secrets, and a
+copy on Ryan's PC covers publishing by hand.
 
 ### Setup (done 2026-11-30)
 
@@ -65,8 +68,10 @@ Standard Object Storage `relay-updates` in New York (`ewr1.vultrobjects.com`,
 $18/month, 1 TB storage and 1 TB transfer included), bucket `relay-updates`.
 The launcher's address is `https://ewr1.vultrobjects.com/relay-updates/`. The
 keys are in the project's `.secrets/launcher-storage.env` (cloud threads); copy
-that file to `C:\Users\ryanh\.moba-secrets\` to publish from the PC. Note the
-cloud containers can't reach vultrobjects.com, so publishing runs on Ryan's PC.
+that file to `C:\Users\ryanh\.moba-secrets\` to publish from the PC. The
+workflows read them from the repository secrets `RELAY_S3_ENDPOINT`,
+`RELAY_S3_BUCKET`, `RELAY_S3_ACCESS_KEY` and `RELAY_S3_SECRET_KEY`, plus
+`RELAY_BETA_CODE` for the DEV address.
 
 ### Setting it up again from scratch
 
@@ -91,9 +96,20 @@ cloud containers can't reach vultrobjects.com, so publishing runs on Ryan's PC.
    paste the keys into chat. The Builds thread then bakes the address into the
    launcher and publishes the first DEV build.
 
-## Publishing (Builds thread)
+## Publishing
 
-Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install
+GitHub Actions does the normal publishing:
+
+| What | Workflow | When |
+| --- | --- | --- |
+| Main (LIVE) | `publish-launcher.yml` | Every push to `main` that changes the game (docs, the relay bot and `deploy/` don't count), while `main_auto_publish=true` in `.github/launcher-publish.cfg`. By hand: channel `main` with `PUBLISH MAIN` typed to confirm |
+| DEV BUILD | `dev-daily-publish.yml` | Once a day at 6 AM ET (11:00 UTC) if DEV changed. For an urgent fix, run it with force on, or run `publish-launcher.yml` with channel `beta` and mode `publish` |
+| Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
+| The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
+
+### Publishing by hand (fallback)
+
+Use this when Actions can't publish, and for rollbacks. Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install
 needed; Ryan's PC has no Python) and `tools/launcher_publish.py` (Python 3.8+,
 standard library). Both read the keys from the env file above; on Ryan's PC it
 is `C:\Users\ryanh\MOBA-prototype\.moba-secrets\launcher-storage.env`
@@ -110,7 +126,7 @@ The Python equivalents:
 # a new DEV build (from the exported folder)
 python tools\launcher_publish.py build --channel beta --dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA --exe MOBA-BETA.exe --notes data\patch_notes_beta.json
 
-# Main is LIVE and frozen: only on Ryan's go-ahead
+# Main is LIVE: only on Ryan's go-ahead
 python tools\launcher_publish.py build --channel main --dir <folder> --exe <exe> --notes data\patch_notes.json --live-approved
 
 python tools\launcher_publish.py launcher --file launcher\build\RelayLauncher.exe   # new launcher; players self-update
@@ -141,7 +157,24 @@ next to the exe (`base_url=...`) overrides it for testing.
 
 The window is an HTML page (`ui.html`) shown through Microsoft Edge WebView2,
 which comes with Windows 10 and 11. On a PC without it the launcher offers
-Microsoft's installer.
+Microsoft's installer. The page is laid out at 1120x680 and zoomed to the
+window, which follows the Windows display scale and shrinks on small screens.
+`page.go` writes the files in `assets/` into the page: Latin subsets of the
+game's fonts (made with `pyftsubset` from `art/fonts/`), the logo, and the art
+shown when a build has no pictures of its own.
+
+To try a launcher before it is released, run `RelayLauncher.exe -preview`: it
+skips updating itself to the published one.
+
+### The news page
+
+The headline, "What's New", the art and the "New Voyagers" row come from the
+picked build's manifest (`news`). `tools/launcher_news.py` makes it from the
+patch notes and `art/splash/` each time `launcher_publish.py build` runs with
+`--notes`, so nothing is written by hand. To choose the headline, add
+`"headline": "..."` to the newest patch notes entry. Builds published without
+a news page (older ones, or by RelayPublish.exe) show their patch notes and
+the built-in art instead.
 
 ## Windows SmartScreen
 

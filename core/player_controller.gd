@@ -7,7 +7,16 @@ extends Node
 ## Right-click minimap: move there (hold and drag to steer); left-click or
 ##                      drag on it moves the camera (core/camera_rig.gd)
 ## A, then left-click: attack the enemy nearest the cursor, or move there
-## S: stop   Q/W/E/R: cast at the cursor   B: recall   C: show attack range
+##        (left-click the minimap: attack-move there). Settings > Controls >
+##        Attack-Move On Key Press makes A act at the cursor at once.
+## ` (hold): Voyagers only: right-clicks and attack-moves skip minions,
+##        monsters and structures.
+## S: stop   B: recall   C: show attack range
+## Q/W/E/R: cast at the cursor (or at the minimap spot under it), in the key's
+##        Settings > Controls > Casting mode: Quick casts on press; Quick
+##        With Indicator shows the shape while held and casts on release;
+##        Normal shows it and casts on a left-click (right-click, Esc or the
+##        key again cancels). core/cast_aim.gd keeps the aim.
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
 ## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
 ## Ctrl + 1-4: with a leftover skill point (nothing else to learn), buy a stat
@@ -21,7 +30,11 @@ extends Node
 ## 5: use your relic's active (Relay gate relics)
 ## V (hold) or Alt + left-click (hold and drag): ping wheel at the cursor,
 ##        on the ground or the minimap; let go on a slice to ping it, or tap
-##        for a quick "Look here" ping. Right-click or Esc cancels.
+##        for a quick "Look here" ping. Right-click or Esc cancels. A ping
+##        started with the cursor on a visible enemy follows that enemy.
+## Alt + left-click on a HUD ability, spell, item or objective timer: tell
+##        your team about it ("Jump Drive ready in 40s", core/smart_pings.gd)
+## Ctrl + left-drag on the minimap: draw for your team (ui/minimap.gd)
 ## Only enemies your team can see (fog of war) can be clicked.
 ## These are the default keys: every one can be remapped in Settings > Key
 ## bindings (core/keybinds.gd), so input is checked with Keybinds.pressed.
@@ -47,12 +60,16 @@ var _ping_hold := ""
 var _ping_screen := Vector2.ZERO
 var _ping_world := Vector3.ZERO
 var _ping_time := 0.0
+## The enemy under the cursor when the ping started (it follows them), or null.
+var _ping_target = null
 ## Where the mouse is (screen), from the newest mouse event.
 var _mouse_pos = null
 ## Outlines the unit under the cursor; made on the first frame.
 var _hover: HoverOutline = null
 ## The wheel only shows once the press is held this long or the mouse moves
 ## this far, so a tap is a quick ping without a flash of the wheel.
+## The ability being aimed before it casts (core/cast_aim.gd), made on first use.
+var _cast_aim: CastAim = null
 const PING_WHEEL_DELAY := 0.15
 const PING_WHEEL_MOVE := 14.0
 
@@ -61,13 +78,20 @@ const PING_WHEEL_MOVE := 14.0
 ## the minimap too.
 func _input(event: InputEvent) -> void:
 	if Audio.settings_open():
-		_ping_hold = ""
+		if _ping_hold != "":
+			_cancel_ping()
+		_drop_ward_preview()
+		_cancel_aim()
 		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
-		_ping_hold = ""
+		if _ping_hold != "":
+			_cancel_ping()
 		return
 	if event is InputEventMouse:
 		_mouse_pos = event.position
+	if _aim_input(event) or _attack_move_click(event):
+		get_viewport().set_input_as_handled()
+		return
 	# Letting go of a hold-to-charge ability's key (Reel In) fires it. Checked
 	# here, before the HUD can eat the key-up; a lost key-up just lets the
 	# charge fill and fire by itself.
@@ -83,6 +107,61 @@ func _input(event: InputEvent) -> void:
 		return
 	if _ping_input(event):
 		get_viewport().set_input_as_handled()
+
+
+## The cast aim, made on first use.
+func aim() -> CastAim:
+	if _cast_aim == null:
+		_cast_aim = CastAim.new()
+		_cast_aim.name = "CastAim"
+		add_child(_cast_aim)
+	return _cast_aim
+
+
+## Ends an aimed cast (core/cast_aim.gd). Checked in _input, before the HUD
+## or the minimap can take the click or key-up: letting go of a Quick With
+## Indicator key casts; a Normal aim casts on a left-click (the ground, or
+## the minimap spot under it; a click on another HUD panel is left to the
+## panel); a right-click cancels and still moves, Esc cancels. True when it
+## used the event.
+func _aim_input(event: InputEvent) -> bool:
+	if _cast_aim == null or not _cast_aim.is_aiming():
+		return false
+	var k := _cast_aim.key
+	if _cast_aim.mode == Display.CAST_INDICATOR and (event is InputEventKey or event is InputEventMouseButton) \
+			and not event.pressed and event.is_action_released("ability_" + k.to_lower()):
+		_cast_aim.confirm(cast_point(k))
+		return true
+	if event.is_action_pressed("main_menu"):
+		_cast_aim.cancel()
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_cast_aim.cancel()
+		return false
+	if _cast_aim.mode == Display.CAST_NORMAL and event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT and not event.alt_pressed \
+			and not teleport_picking and aimed_calldown < 0 and _ping_hold == "":
+		var m := _mouse()
+		if hud != null and hud.minimap_point(m) == null and hud.mouse_over_ui():
+			return false
+		_cast_aim.confirm(cast_point(k))
+		return true
+	return false
+
+
+## A left-click while an attack-move is waiting: on the minimap it
+## attack-moves to that spot (instead of moving the camera); on the ground
+## it picks the target as before. Taken in _input so the minimap never sees
+## it. A click on another HUD panel is left to the panel.
+func _attack_move_click(event: InputEvent) -> bool:
+	if not _awaiting_attack_move or not (event is InputEventMouseButton) or not event.pressed \
+			or event.button_index != MOUSE_BUTTON_LEFT or event.alt_pressed or teleport_picking or aimed_calldown >= 0:
+		return false
+	if hud != null and hud.minimap_point(_mouse()) == null and hud.mouse_over_ui():
+		return false
+	_awaiting_attack_move = false
+	_attack_move()
+	return true
 
 
 ## Handles ping wheel input. Returns true when it used the event.
@@ -107,6 +186,11 @@ func _ping_input(event: InputEvent) -> bool:
 		return _start_ping("key")
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and event.alt_pressed and not teleport_picking:
+		if hud != null:
+			var box := hud.announce_under(_mouse())
+			if not box.is_empty():
+				announce(box.kind, box.index, box.label)
+				return true
 		return _start_ping("mouse")
 	return false
 
@@ -118,9 +202,13 @@ func _start_ping(how: String) -> bool:
 	var on_map = hud.minimap_point(m) if hud != null else null
 	if on_map == null and hud != null and hud.mouse_over_ui():
 		return false
+	_cancel_aim()
 	_ping_hold = how
 	_ping_screen = m
 	_ping_world = on_map if on_map != null else _ground_at(m)
+	_ping_target = null
+	if on_map == null and cam != null:
+		_ping_target = _enemy_at(_ping_world, cam.mouse_ray_lean())
 	_ping_time = Time.get_ticks_msec() / 1000.0
 	_awaiting_attack_move = false
 	return true
@@ -138,12 +226,20 @@ func _ping_motion() -> void:
 
 func _finish_ping() -> void:
 	var type := PingWheel.choice(_ping_screen, _mouse())
+	var target = _ping_target
 	_cancel_ping()
-	ping(type, _ping_world)
+	ping(type, _ping_world, target)
+
+
+func _drop_ward_preview() -> void:
+	if _ward_preview != null:
+		_ward_preview.queue_free()
+		_ward_preview = null
 
 
 func _cancel_ping() -> void:
 	_ping_hold = ""
+	_ping_target = null
 	if hud != null:
 		hud.close_ping_wheel()
 
@@ -169,6 +265,12 @@ func cast_point(key: String) -> Vector3:
 		var mp = hud.minimap_point(m)
 		if mp is Vector3:
 			return mp
+	# The cursor over the minimap aims at that spot on the map (a skillshot
+	# flies that way, a ground area lands as far toward it as it reaches).
+	if hud != null:
+		var on_map = hud.minimap_point(_mouse())
+		if on_map is Vector3:
+			return on_map
 	return cam.mouse_ground_point()
 
 
@@ -182,12 +284,20 @@ func _ground_at(m: Vector2) -> Vector3:
 
 
 ## Places ping `type` at `p` for your team, or says why not.
-func ping(type: int, p: Vector3) -> void:
-	var why := Pings.ensure().request(champ, type, p)
+## `target`: an enemy the ping follows (null for a ground ping).
+func ping(type: int, p: Vector3, target = null) -> void:
+	var why := Pings.ensure().request(champ, type, p, "", target)
 	if why != "":
 		if hud != null:
 			hud.notice(why, Color(1.0, 0.8, 0.6))
 		Game.emit_fx("order_failed", champ)
+
+
+## Alt + left-click on a HUD box: announces it to your team (SmartPings).
+func announce(kind: int, index: int, label := "") -> void:
+	var why := Pings.ensure().announce(champ, kind, index, label)
+	if why != "" and hud != null:
+		hud.notice(why, Color(1.0, 0.8, 0.6))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -257,14 +367,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.order_level_ability(level_key)
 	elif key != "":
 		_awaiting_attack_move = false  # a cast replaces a pending attack-move
-		champ.cast(key, cast_point(key))
+		_ability_key(key)
 	elif _pick_key(event) >= 0:
 		_pick(_pick_key(event))
 	elif _slot_key(event) >= 0:
 		_awaiting_attack_move = false
+		_cancel_aim()
 		use_slot(_slot_key(event))
 	elif Keybinds.pressed(event, "place_ward"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		var wi = champ.inventory.ward_item() if champ.inventory != null else null
 		if wi == null or champ.inventory.ward_charges <= 0 or Game.world == null:
 			champ.order_place_ward(cam.mouse_ground_point())
@@ -274,17 +386,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			Game.world.add_child(_ward_preview)
 	elif Keybinds.pressed(event, "spell_1"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		_use_spell(0)
 	elif Keybinds.pressed(event, "spell_2"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		_use_spell(1)
 	elif Keybinds.pressed(event, "attack_move"):
-		_awaiting_attack_move = true
+		_cancel_aim()
+		if Display.attack_move_on_press:
+			_awaiting_attack_move = false
+			_attack_move()
+		else:
+			_awaiting_attack_move = true
 	elif Keybinds.pressed(event, "stop"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		champ.stop()
 	elif Keybinds.pressed(event, "recall"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		if is_instance_valid(champ.carried_cell):
 			if hud != null:
 				hud.notice("Cannot recall while carrying a Relay Cell")
@@ -292,6 +413,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			champ.start_recall()
 	elif Keybinds.pressed(event, "base_teleport"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		# 5v5: T, then left-click near a destination on the map or minimap.
 		# Online the server sends why it can't start (NetChampion.teleport_why).
 		if Game.team_systems != null or champ.has_method("order_base_teleport"):
@@ -329,6 +451,34 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif Keybinds.pressed(event, "toggle_range"):
 		_show_range = not _show_range
 		champ.set_range_ring_visible(_show_range)
+
+
+## Ability key `key` (Q..R) went down: cast now (Quick Cast, or nothing to
+## aim) or start aiming it (core/cast_aim.gd). In Normal Cast the same key
+## again cancels the aim.
+func _ability_key(key: String) -> void:
+	var a := aim()
+	if a.is_aiming() and a.key == key:
+		if a.mode == Display.CAST_NORMAL:
+			a.cancel()
+		return
+	var mode := Display.cast_mode(key)
+	if mode != Display.CAST_QUICK and CastAim.wants_aim(champ, key):
+		a.start(champ, key, mode)
+		a.aim_at(cast_point(key))
+		return
+	a.cancel()
+	champ.cast(key, cast_point(key))
+
+
+func _cancel_aim() -> void:
+	if _cast_aim != null:
+		_cast_aim.cancel()
+
+
+## True while the Voyagers-only key is held: clicks skip everything else.
+static func champions_only() -> bool:
+	return InputMap.has_action("target_champions_only") and Input.is_action_pressed("target_champions_only")
 
 
 ## Ctrl + 1-4 (0-3) that `event` presses, or -1.
@@ -406,6 +556,10 @@ func _process(_delta: float) -> void:
 		calldown_range.global_position = champ.global_position + Vector3.UP * 0.08
 	if is_instance_valid(calldown_ring) and cam != null:
 		calldown_ring.global_position = cam.mouse_ground_point() + Vector3.UP * 0.1
+	if _ward_preview != null and Audio.settings_open():
+		_drop_ward_preview()
+	if _ping_hold != "" and (Game.game_over or Audio.settings_open()):
+		_cancel_ping()
 	if hud != null:
 		hud.set_teleport_preview(teleport_picking)
 		# A held ping key opens the wheel after a moment even without moving.
@@ -414,7 +568,11 @@ func _process(_delta: float) -> void:
 			hud.open_ping_wheel(_ping_screen)
 			hud.ping_wheel_mouse(_mouse())
 	_update_hover()
+	if _cast_aim != null and _cast_aim.is_aiming():
+		_cast_aim.aim_at(cast_point(_cast_aim.key))
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
+		return
+	if Audio.settings_open():
 		return
 	if champ.is_charging() and champ.abilities[champ.charging_key].kind == "ram" and cam != null \
 			and Input.is_action_pressed("ability_" + champ.charging_key.to_lower()):
@@ -444,7 +602,7 @@ func _update_hover() -> void:
 			or hud.minimap_point(_mouse()) != null)):
 		_hover.update(null)
 	else:
-		_hover.update(cam.mouse_ground_point(), cam.mouse_ray_lean())
+		_hover.update(cam.mouse_ground_point(), cam.mouse_ray_lean(), champions_only())
 
 
 ## Uses utility spell `index` at the cursor; says why on the HUD if it can't.
@@ -485,6 +643,7 @@ func cancel_calldown() -> void:
 
 
 func start_team_buff(index: int) -> void:
+	_cancel_aim()
 	if Game.team_systems == null and not champ is NetChampion:
 		return
 	cancel_calldown()
@@ -590,6 +749,11 @@ func minimap_move(p: Vector3, fresh: bool) -> void:
 
 
 func _attack_move() -> void:
+	var on_map = hud.minimap_point(_mouse()) if hud != null else null
+	if on_map is Vector3:
+		champ.order_attack_move(on_map)
+		_spawn_click_marker(on_map, Color(1.0, 0.45, 0.4))
+		return
 	var p := cam.mouse_ground_point()
 	var target = attack_move_target(p, cam.mouse_ray_lean())
 	if target != null:
@@ -610,8 +774,11 @@ func attack_move_target(p: Vector3, lean := Vector3.ZERO):
 		return direct
 	var best = null
 	var best_d := ATTACK_MOVE_REACH
+	var only_champs := champions_only()
 	for e in Game.visible_enemies_of(champ.team):
 		if e.is_ward or e is ShelterDome:
+			continue
+		if only_champs and not (e.is_champion or e is Decoy):
 			continue
 		var d: float = Game.flat_dist(p, e.global_position)
 		if d < best_d:
@@ -625,7 +792,10 @@ func attack_move_target(p: Vector3, lean := Vector3.ZERO):
 func _enemy_at(p: Vector3, lean := Vector3.ZERO):
 	var best = null
 	var best_score := INF
+	var only_champs := champions_only()
 	for e in Game.visible_enemies_of(champ.team):
+		if only_champs and not (e.is_champion or e is Decoy):
+			continue
 		var d := HoverOutline.pick_distance(e, p, lean)
 		if not HoverOutline.within_pick_radius(e, d):
 			continue

@@ -47,6 +47,8 @@ func _start() -> void:
 	for u in [ally, enemy]:
 		u.set_process(false)
 	r = _ability(p, "R")
+	_check(AbilityText.effect(_ability(p, "W")).contains("For 5 s, Transfer Orbit winds up 1 s faster"), "Co-Orbit tooltip gives the window and reduction")
+	_check(AbilityText.effect(r).contains("2 s, or 1 s on your Co-Orbited ally"), "Transfer Orbit tooltip gives both wind-ups")
 	e = _ability(p, "E")
 	await _test_land_at_aim()
 	await _test_clamp()
@@ -202,8 +204,8 @@ func _test_preview() -> void:
 	var found := false
 	for holder in pv.get_children():
 		for c in holder.get_children():
-			if c is MeshInstance3D and c.mesh is CylinderMesh and _flat(c.global_position, buoy) < 0.1 \
-					and absf(c.mesh.top_radius - m.sight_radius) < 0.01:
+			if c is MeshInstance3D and c.material_override is ShaderMaterial and _flat(c.global_position, buoy) < 0.1 \
+					and absf(c.material_override.get_shader_parameter("size").x - m.sight_radius) < 0.01:
 				found = true
 	_check(found, "hovering R draws the Mooring's %s m landing area" % m.sight_radius)
 	pv.queue_free()

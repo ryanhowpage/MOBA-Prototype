@@ -169,13 +169,14 @@ func _test_e(p) -> void:
 
 
 ## Ground-level effect roots (BounceLand, or a generic area_land() ring and
-## flash) within 1 m of `at`; units and the hop's marker are left out.
+## flash) within 1 m of `at`; units, the hop's marker and the air it leaves
+## behind are left out.
 func _land_roots(at: Vector3) -> Array:
 	var out := []
 	for n in Game.world.get_children():
 		if not n is Node3D or n.is_queued_for_deletion() or n.get_script() != null:
 			continue
-		if str(n.name).contains("BounceMarker") or absf(n.global_position.y) > 0.05:
+		if str(n.name).contains("BounceMarker") or str(n.name).contains("TrailPuffs") or absf(n.global_position.y) > 0.05:
 			continue
 		if Game.flat_dist(n.global_position, at) < 1.0:
 			out.append(n)

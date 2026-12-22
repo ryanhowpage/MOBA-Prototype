@@ -152,6 +152,13 @@ func _match_checks() -> void:
 		return
 	# A quiet spot away from towers and lanes: the blue fountain area offset.
 	var spot: Vector3 = champ.global_position + Vector3(6, 0, 6)
+	# Signal Boost can already be active at spawn and expire during the
+	# 91-second jump. Measure only Overclock against a stable baseline.
+	for u in Game.units:
+		if u.is_champion and u.team == champ.team:
+			u.reactor_page = {}
+	champ.timed_stats.erase("signal_boost")
+	champ.recalculate_stats()
 	var camp := _spawn_camp(spot)
 	await _frames(2)
 	var mon = camp.monsters[0] if not camp.monsters.is_empty() else null

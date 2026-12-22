@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>New Voyager form</title>
+<title>New Voyager Form</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -65,7 +65,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 <header class="band">
 <svg viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><circle cx="200" cy="200" r="70"/><circle cx="200" cy="200" r="120" stroke-dasharray="4 10"/><circle cx="200" cy="200" r="175"/><path d="M30 200h340M200 30v340"/></g><circle cx="320" cy="200" r="11" fill="#fff"/><circle cx="200" cy="25" r="8" fill="#fff"/><circle cx="115" cy="115" r="6" fill="#fff"/></svg>
-<h1>New Voyager request</h1>
+<h1>New Voyager Request</h1>
 <p>Pick two classes, a theme from each class, one quirk and a release timing. Submit to get a summary you can paste into the project chat, where it becomes a full kit proposal.</p>
 </header>
 <main>
@@ -110,54 +110,54 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <p class="err">Choose a release timing.</p>
  </div>
  <div class="row">
-  <button type="submit" class="go">Create summary</button>
-  <button type="button" id="clear">Clear form</button>
+  <button type="submit" class="go">Create Summary</button>
+  <button type="button" id="clear">Clear Form</button>
  </div>
 </form>
 
 <section class="slip" id="slip" aria-live="polite">
  <h2>Summary</h2>
- <p class="empty" id="empty">Fill in the six fields and press Create summary. The text appears here, ready to copy.</p>
+ <p class="empty" id="empty">Fill in the six fields and press Create Summary. The text appears here, ready to copy.</p>
  <pre id="out" hidden></pre>
  <div class="row">
   <label>Board name <input id="board-name" maxlength="24" disabled></label>
-  <button type="button" id="copy" disabled>Copy summary</button>
+  <button type="button" id="copy" disabled>Copy Summary</button>
   <button type="button" id="send" hidden disabled>Send To Claude</button>
-  <button type="button" id="add-board" disabled>Add to board</button>
+  <button type="button" id="add-board" disabled>Add To Board</button>
  </div>
  <p class="status" id="status"></p>
 </section>
 
 <section class="proto">
- <h2>What happens after you paste it</h2>
+ <h2>What Happens After You Paste It</h2>
  <ol>
   <li>Paste the summary into the project chat.</li>
   <li>A design thread turns it into a full kit: name, look, passive, Q/W/E/R with numbers, stats and lore.</li>
   <li>You get that proposal as a PDF with tables, per the Voyager design rule.</li>
-  <li>Nothing is built until you approve the PDF. Once approved, it follows the new Voyager standard (unique model, abilities, animations, SFX, icons, bot AI, balance pass, online sync) and lands on DEV first.</li>
+  <li>Nothing is built until you approve the PDF. Once approved, it follows the new Voyager standard (unique model, abilities, animations, SFX, icons, bot AI, balance pass, online sync) and lands on DEV first. Claude makes the kit, model, icons, effects and sounds; Astra makes the animations; Neon reviews it.</li>
  </ol>
- <p class="note">Class counts and theme examples come from the 57 Voyagers on the DEV build as of 30 Nov 2026. Each class offers three themes; examples name DEV Voyagers that already lean that way.</p>
+ <p class="note">Class counts and theme examples come from the 78 Voyagers on the DEV build as of 21 Dec 2026. Each class offers three themes; examples name DEV Voyagers that already lean that way.</p>
 </section>
 </main>
 <script src="../bridge.js"></script>
 <script>
 {
 const CLASSES=[
- ["Enchanter",9,"Heals, shields and buffs allies from the back line."],
- ["Warden",8,"Protects one ally or the backline; peels divers off carries."],
- ["Tank",7,"Soaks damage, controls the front line, outlasts fights."],
- ["Mage",7,"Ability damage and area control from range."],
- ["Fighter",7,"Durable melee damage; wins extended duels."],
- ["Assassin",7,"Picks off isolated targets with burst and escapes."],
- ["Marksman",6,"Sustained ranged auto-attack damage that scales late."],
- ["Engage",6,"Starts fights: dives in and locks down groups."]];
+ ["Enchanter",11,"Heals, shields and buffs allies from the back line."],
+ ["Warden",9,"Protects one ally or the backline; peels divers off carries."],
+ ["Tank",8,"Soaks damage, controls the front line, outlasts fights."],
+ ["Mage",11,"Ability damage and area control from range."],
+ ["Fighter",10,"Durable melee damage; wins extended duels."],
+ ["Assassin",9,"Picks off isolated targets with burst and escapes."],
+ ["Marksman",9,"Sustained ranged auto-attack damage that scales late."],
+ ["Engage",11,"Starts fights: dives in and locks down groups."]];
 const THEMES=[
  ["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane","busy","Crowded"],
- ["Tether and link","Binds to an ally or enemy; effects flow along the link and snapping it matters.","Ansible, Lodestar, Astronaut, Keel","some","Some room"],
- ["Summons and pets","Fights through a controlled companion, drones or constructs that act on their own.","Goobler (the Pickler), Corvid's drones","open","Wide open"],
+ ["Tether and link","Binds to an ally or enemy; effects flow along the link and snapping it matters.","Ansible, Lodestar, Astronaut, Keel, Roche, Coupler","some","Some room"],
+ ["Summons and pets","Fights through a controlled companion, drones or constructs that act on their own.","Goobler (the Pickler), Thrum's drones, Truss's turrets","some","Some room"],
  ["Terrain shaping","Builds or breaks walls, ramps and cover to change paths and sight lines mid-fight.","Drydock's wall, Meridian's fence","open","Wide open"],
  ["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null","busy","Crowded"],
- ["Shield and armor breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)","open","Wide open"],
+ ["Shield and resist breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)","open","Wide open"],
  ["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)","open","Wide open"],
  ["Global presence","Affects fights across the map: long-range ults, map-wide sight, teleports or support drops.","Parsec's jump, Astronaut's samples","open","Wide open"]];
 const $=id=>document.getElementById(id);
@@ -167,14 +167,14 @@ const clsOpts=ph=>opt("",ph)+CLASSES.map(c=>opt(c[0],`${c[0]} (${c[1]} in DEV)`)
 $("primary").innerHTML=clsOpts("Choose a primary class");
 $("secondary").innerHTML=clsOpts("Choose a secondary class");
 const CT={
- Enchanter:[["Life link","Heals and buffs flow along a tether to one bonded ally; keeping the link alive is the skill test.","Ansible, Lodestar"],["Empowerment","Turns allies into bigger threats: attack speed, ability haste and damage amps instead of raw healing.",""],["Cleanse and ward","Answers crowd control: removes debuffs, grants short immunity windows and punishes the enemy's best combo.",""]],
- Warden:[["Bodyguard","Redirects or splits damage taken by a protected ally, standing in as a living shield.","Keel"],["Perimeter","Places barriers, fences and repel zones that divers must break through to reach the backline.","Meridian's fence"],["Retaliation","Punishes anyone who hits a protected ally with slows, stuns or reflected damage.",""]],
- Tank:[["Juggernaut","Builds momentum while moving; becomes unstoppable and hard to peel once rolling.",""],["Damage storage","Banks a share of damage taken and releases it later as a shockwave, heal or shield.",""],["Taunt and provoke","Forces enemies to attack or chase it, pulling focus away from fragile allies.",""]],
- Mage:[["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane"],["Summons and constructs","Fights through drones, turrets or a companion that act on their own.","Goobler (the Pickler), Corvid's drones"],["Artillery","Very long-range skill shots and siege spells that punish enemies from off-screen.",""]],
- Fighter:[["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)"],["Drain sustain","Heals off every hit and ability; wins long trades by out-sustaining the opponent.",""],["Stance switching","Swaps between two modes (for example offense and defense) that change every ability.",""]],
- Assassin:[["Stealth and ambush","Vanishes, repositions unseen and opens fights with a guaranteed first strike.",""],["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null"],["Shield and armor breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)"]],
+ Enchanter:[["Life link","Heals and buffs flow along a tether to one bonded ally; keeping the link alive is the skill test.","Ansible, Lodestar"],["Empowerment","Turns allies into bigger threats: attack speed, ability haste and damage amps instead of raw healing.",""],["Cleanse and ward","Answers crowd control: removes debuffs, grants short immunity windows and punishes the enemy's best combo.","Roche's Turn the Tide"]],
+ Warden:[["Bodyguard","Redirects or splits damage taken by a protected ally, standing in as a living shield.","Keel"],["Perimeter","Places barriers, fences and repel zones that divers must break through to reach the backline.","Meridian's fence"],["Retaliation","Punishes anyone who hits a protected ally with slows, stuns or reflected damage.","Klaxon's Red Light (Engage)"]],
+ Tank:[["Juggernaut","Builds momentum while moving; becomes unstoppable and hard to peel once rolling.","Torque (Fighter / Tank)"],["Damage storage","Banks a share of damage taken and releases it later as a shockwave, heal or shield.",""],["Taunt and provoke","Forces enemies to attack or chase it, pulling focus away from fragile allies.","Klaxon (Engage / Tank)"]],
+ Mage:[["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane"],["Summons and constructs","Fights through drones, turrets or a companion that act on their own.","Goobler (the Pickler), Truss's turrets"],["Artillery","Very long-range skill shots and siege spells that punish enemies from off-screen.",""]],
+ Fighter:[["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)"],["Drain sustain","Heals off every hit and ability; wins long trades by out-sustaining the opponent.",""],["Stance switching","Swaps between two modes (for example offense and defense) that change every ability.","Sharkbite; Solstice and Zerus as Mages"]],
+ Assassin:[["Stealth and ambush","Vanishes, repositions unseen and opens fights with a guaranteed first strike.","Null, Stowaway"],["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null, Sharkbite"],["Shield and resist breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)"]],
  Marksman:[["Kiting","Moves while shooting; dashes and speed boosts reward perfect spacing.",""],["Siege pressure","Bonus damage to towers and structures; pushes lanes fast and forces rotations.",""],["Ammo rhythm","Fires from a limited magazine; reload timing and the last shot in the clip matter.",""]],
- Engage:[["Pull and displace","Hooks, knockbacks and pulls that drag enemies out of position into the team.",""],["Global presence","Joins fights across the map: long-range ults, teleports, map-wide drops.","Parsec's jump, Astronaut's samples"],["Terrain shaping","Builds or breaks walls, ramps and cover to trap groups and change paths mid-fight.","Drydock's wall, Meridian's fence"]]};
+ Engage:[["Pull and displace","Hooks, knockbacks and pulls that drag enemies out of position into the team.","Coupler, Geyser (knock-ups)"],["Global presence","Joins fights across the map: long-range ults, teleports, map-wide drops.","Parsec's jump, Astronaut's samples"],["Terrain shaping","Builds or breaks walls, ramps and cover to trap groups and change paths mid-fight.","Drydock's wall, Meridian's fence"]]};
 const cls=n=>CLASSES.find(c=>c[0]===n);const thm=(c,n)=>(CT[c]||[]).find(t=>t[0]===n);
 function fillTheme(sel,c,ph){const cur=sel.value,list=CT[c]||[];sel.innerHTML=opt("",c?ph:"Choose the class first")+list.map(t=>opt(t[0],t[0])).join("");sel.disabled=!c;if(list.some(t=>t[0]===cur))sel.value=cur}
 const themeDesc=tc=>tc?esc(tc[1])+(tc[2]?`<br><b>Already in DEV:</b> ${esc(tc[2])}`:""):"";

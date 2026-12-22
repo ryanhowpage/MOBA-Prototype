@@ -41,6 +41,8 @@ func _start() -> void:
 		_check(FxDirector.puppet_cast_key(pair[0]) == pair[1], "a puppet's cast effect %s poses key %s" % [pair[0], pair[1]])
 	for n in ANIMATED:
 		_test_model(n)
+	_test_condensed_shatter()
+	_test_quasar_rings()
 	await _test_match()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -59,6 +61,46 @@ func _spawn(n: String) -> ChampionModel:
 	add_child(holder)
 	holder.add_child(m)
 	return m
+
+
+## The sculpt still reads the transforms after the shards have disappeared.
+func _test_condensed_shatter() -> void:
+	var m = _spawn("zerus")
+	m.cast_key = "R"
+	m.on_cast("")
+	for i in 30:
+		m.update_state(DT, 0.0, 3.8, false, false)
+	m.on_death()
+	for i in int(ChampionModel.DEATH_TIME / DT) + 5:
+		m.update_state(DT, 0.0, 3.8, false, false)
+	var intact: bool = m._death_condensed and not m._plates.is_empty()
+	for part in [m._blade_l, m._blade_r] + m._plates:
+		intact = intact and part.basis.determinant() != 0.0 and part.scale.length() < 0.01
+	_check(intact, "Condensed Zerus: shattered blades and plates shrink without singular transforms")
+	m.get_parent().queue_free()
+
+
+## A smaller model changes the ring radius, never the path of its rotation.
+func _test_quasar_rings() -> void:
+	var normal := _spawn("quasar")
+	var small := _spawn("quasar")
+	small.scale = Vector3.ONE * 0.75
+	normal.on_death()
+	small.on_death()
+	var error := 0.0
+	for frame in 96:
+		normal.update_state(DT, 0.0, 3.8, false, false)
+		small.update_state(DT, 0.0, 3.8, false, false)
+		for k in 2:
+			var ring: Node3D = normal.get("_rings")[k]
+			var other: Node3D = small.get("_rings")[k]
+			var fall := small.ease01((small.death_t - 0.13 - 0.09 * k) / 0.61)
+			var expected := ring.global_basis.scaled(Vector3.ONE * lerpf(0.75, 1.0, fall))
+			for axis in 3:
+				error = maxf(error, expected[axis].distance_to(other.global_basis[axis]))
+	_check(error < 0.001, "Quasar's falling rings keep their orientation at reduced model scale (%.6f)" % error)
+	normal.get_parent().free()
+	small.get_parent().free()
 
 
 ## Every joint's rotation, position and scale, flattened, to compare poses.
@@ -210,7 +252,10 @@ func _test_match() -> void:
 	await get_tree().create_timer(0.3).timeout
 	_check(me.alive and me.visible and not me.model.dying and me.model.rotation.length() < 0.001, "on respawn it stands up straight")
 
-	# Online: a puppet falls when the death message arrives.
+	# Online: a puppet falls when the death message arrives. The server only
+	# sends events the team can see, so the client's own vision answers here.
+	var local_vision = Game.vision
+	Game.vision = ClientVision.new()
 	foe.puppet = true
 	var ev := {"e": "cast", "unit": foe, "st": "corvid:R", "ak": "dash"}
 	foe.model.cast_key = "R"
@@ -231,6 +276,8 @@ func _test_match() -> void:
 	foe.dashing = false
 	FxDirector.play(ev)
 	_check(foe.model.cast_key == "R" and foe.model.cast_pulse == 1.0, "a remote event still poses the puppet")
+	Game.vision.free()
+	Game.vision = local_vision
 	foe.alive = false
 	Game.unit_died.emit(foe, me)
 	await _frames(3)

@@ -68,8 +68,9 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			# Apply the stun on arrival, outside the normal on-hit effects.
 			var impact: AbilityData = a.duplicate()
 			impact.stun_duration = 0.0
+			var parried: bool = victim.can_parry_hit(c)
 			AbilityRunner.hit(c, victim, damage, impact)
-			if not victim.alive or victim.cc_immune_time > 0.0:
+			if parried or not victim.alive or victim.cc_immune_time > 0.0:
 				return
 			var facing := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y))
 			var dest := Construct.clip_dash(victim.team, victim.global_position, c.global_position - facing * 2.5)

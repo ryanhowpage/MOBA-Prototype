@@ -146,7 +146,10 @@ func _run(size: int) -> void:
 	var blue := _champs(Game.TEAM_BLUE)
 	var red := _champs(Game.TEAM_RED)
 	_check(blue.size() == size and red.size() == size, "%d Voyagers per team" % size)
+	# Measure base mitigation, healing and shielding without Reactor modifiers.
 	for c in blue + red:
+		c.reactor_page = {}
+		c.recalculate_stats()
 		c.stats = MatchStats.new()
 		c.global_position = Vector3(0, 0, 0)
 	var me: Champion = Game.player
@@ -256,6 +259,16 @@ func _run(size: int) -> void:
 	_check(pg != null and pg.visible, "the post-game screen shows when the match ends")
 	if pg == null:
 		return
+	var old_binds := Keybinds.bindings("scoreboard").duplicate()
+	var custom_key := InputEventKey.new()
+	custom_key.physical_keycode = KEY_F8
+	Keybinds._apply("scoreboard", [custom_key])
+	_check(pg._scoreboard_hint().contains("F8"), "footer follows a rebound scoreboard key")
+	var old_team := pg.my_team
+	pg.my_team = -1
+	_check(pg._scoreboard_hint().contains(Keybinds.label("spectate_scoreboard")), "spectator footer uses spectator controls")
+	pg.my_team = old_team
+	Keybinds._apply("scoreboard", old_binds)
 	_check(pg.rows.size() == 2 * size, "it lists every Voyager (%d)" % pg.rows.size())
 	var mvp := MatchStats.mvp_of(pg.rows)
 	_check(not mvp.is_empty(), "it names an MVP: %s (%.1f)" % [mvp.get("name", ""), mvp.get("score", 0.0)])

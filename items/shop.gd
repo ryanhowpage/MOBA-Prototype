@@ -291,6 +291,8 @@ static func buy(champ, item: ItemData) -> bool:
 		inv.pool_paid[i] = 0
 	var at := inv.add(item)
 	if at >= 0:
+		if item.is_consumable() and remember_consumable(inv, item.id):
+			inv._undo.back()["first_consumable"] = item.id
 		inv.pool_paid[at] = (int(inv.pool_paid[at]) if item.is_consumable() else 0) + pool_share
 	if from_pool > 0:
 		Game.pool.gold[champ.team] -= from_pool
@@ -394,6 +396,10 @@ static func can_undo(champ) -> bool:
 static func undo(champ) -> bool:
 	if not can_undo(champ):
 		return false
+	var inv: Inventory = champ.inventory
+	var first: String = inv._undo.back().get("first_consumable", "")
+	if first != "":
+		inv.get_meta("bought_consumables").erase(first)
 	return champ.inventory.undo_last()
 
 
@@ -599,7 +605,7 @@ static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := 
 	var paths := recommended_paths(data)
 	if paths.is_empty():
 		return []
-	var path: Dictionary = paths[index if index >= 0 and index < paths.size() else rng.randi() % paths.size()]
+	var path: Dictionary = paths[index if index >= 0 and index < paths.size() else _bot_path_index(paths, rng)]
 	var flex := []
 	for pick in path.get("flex", []):
 		flex.append(str(pick[0]))
@@ -617,6 +623,41 @@ static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := 
 		out.erase(drop)
 		extra -= 1
 	return out
+
+
+## Which of a Voyager's paths a bot follows. A path may carry "bot_weight"
+## (default 1.0): bots pick paths in proportion to it, and 0 keeps bots off
+## a path players can still pick in the shop. With no "bot_weight" on any
+## path (or all of them 0) every path is equally likely, using the same
+## random draw as before so other Voyagers' sims are unchanged.
+static func _bot_path_index(paths: Array, rng: RandomNumberGenerator) -> int:
+	var total := 0.0
+	var weighted := false
+	for p in paths:
+		if p is Dictionary and p.has("bot_weight"):
+			weighted = true
+		total += _bot_path_weight(p)
+	if not weighted or total <= 0.0:
+		return rng.randi() % paths.size()
+	var roll := rng.randf() * total
+	for i in paths.size():
+		var w := _bot_path_weight(paths[i])
+		if w <= 0.0:
+			continue
+		roll -= w
+		if roll < 0.0:
+			return i
+	for i in range(paths.size() - 1, -1, -1):
+		if _bot_path_weight(paths[i]) > 0.0:
+			return i
+	return 0
+
+
+static func _bot_path_weight(path) -> float:
+	if not path is Dictionary:
+		return 0.0
+	var w = path.get("bot_weight", 1.0)
+	return maxf(float(w), 0.0) if (w is float or w is int) else 1.0
 
 
 ## True if `ids` already holds the armor / energy resist twin of `id`
@@ -655,14 +696,46 @@ static func next_build_target(champ) -> ItemData:
 	return next_in_build(champ, recommended_build(champ))
 
 
+## Credit components already consumed by an upgrade, including nested recipes.
+static func _includes_component(item: ItemData, id: String) -> bool:
+	for part in item.recipe:
+		if part == id:
+			return true
+		var child := get_item(part)
+		if child != null and _includes_component(child, id):
+			return true
+	return false
+
+
+## The inventory belongs to one Voyager for one match. Only the first buy
+## needs an undo entry. Manual refills do not change the build's progress.
+static func remember_consumable(inv: Inventory, id: String) -> bool:
+	if not inv.has_meta("bought_consumables"):
+		inv.set_meta("bought_consumables", {})
+	var bought: Dictionary = inv.get_meta("bought_consumables")
+	if bought.has(id):
+		return false
+	bought[id] = true
+	return true
+
+
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
 ## Custom builds can also suggest consumables and stop at inventory capacity.
-static func next_in_build(champ, ids: Array, custom := false) -> ItemData:
+## A consumable is suggested once per match, except in the last `refills` ids
+## (the build's Consumables group), which come back whenever none is held.
+static func next_in_build(champ, ids: Array, custom := false, refills := 0) -> ItemData:
 	var inv: Inventory = champ.inventory
-	for id in ids:
-		var item := get_item(id)
-		if item == null or (item.is_consumable() and not custom) or inv.has_item(item.id):
+	for i in ids.size():
+		var item := get_item(ids[i])
+		if item == null or inv.has_item(item.id):
+			continue
+		if item.is_consumable():
+			if not custom:
+				continue
+			if i < ids.size() - refills and inv.get_meta("bought_consumables", {}).has(item.id):
+				continue
+		if inv.slots.any(func(held): return held != null and _includes_component(held, item.id)):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue

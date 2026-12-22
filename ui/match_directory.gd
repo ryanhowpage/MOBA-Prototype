@@ -35,7 +35,7 @@ func _ready() -> void:
 	var heading := Label.new()
 	heading.text = "Matches On This Server"
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_font_size_override("font_size", 15)
+	heading.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	heading.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
 	head.add_child(heading)
 	var refresh := Button.new()
@@ -50,7 +50,7 @@ func _ready() -> void:
 	panel.add_child(rows)
 	unavailable.text = "Match Directory Unavailable. Use Direct Connect / Host (LAN) To Join By Address And Port."
 	unavailable.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	unavailable.add_theme_font_size_override("font_size", 14)
+	unavailable.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	unavailable.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
 	add_child(unavailable)
 	panel.hide()
@@ -110,7 +110,8 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 		if not m is Dictionary or not m.has_all(["port","name","phase","map","team_size","players","max_players","protocol"]):
 			continue
 		var port := int(m.port)
-		if port < 1 or port > 65535:
+		# Ranked matches are for their ten players only.
+		if port < 1 or port > 65535 or m.get("event_match", "") == "ranked":
 			continue
 		var name_text := str(m.name).left(48)
 		var compatible := int(m.protocol) == DedicatedServer.PROTOCOL_VERSION
@@ -129,21 +130,21 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 		var title := Label.new()
 		title.text = name_text
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		title.add_theme_font_size_override("font_size", 15)
+		title.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		title.add_theme_color_override("font_color", VoyagerSelectLayout.TEXT)
 		info.add_child(title)
 		var caption := Label.new()
 		caption.text = "%s · %s · %d/%d Players" % [MatchSetup.map_title(str(m.map)),
 			MatchSetup.size_label(clampi(int(m.team_size), 1, 5), str(m.map)), int(m.players), int(m.max_players)]
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		caption.add_theme_font_size_override("font_size", 12)
+		caption.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		caption.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
 		info.add_child(caption)
 		var phase := Label.new()
 		phase.text = phases.get(str(m.phase), "") if compatible else "Different Version"
 		if int(m.protocol) > DedicatedServer.PROTOCOL_VERSION:
 			phase.text = "Update With The Launcher"
-		phase.add_theme_font_size_override("font_size", 12)
+		phase.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		phase.add_theme_color_override("font_color", VoyagerSelectLayout.GOLD if compatible else Color(1.0, 0.55, 0.45))
 		phase.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(phase)
@@ -188,7 +189,7 @@ func _created(result: int, code: int, _headers: PackedStringArray, body: PackedB
 func _small(b: Button, primary: bool) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	VoyagerSelectLayout.style_button(b, primary)
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.custom_minimum_size.y = 30
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:

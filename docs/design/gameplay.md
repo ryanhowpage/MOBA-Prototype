@@ -1,5 +1,13 @@
 # Gameplay design reference
 
+## Reactor loadouts
+
+[Reactor pages](reactor-pages.md) apply across modes. Each player can spend points in Weapons, Hull and Systems, equip a Module and accept an optional Strain for more points. The reference lists each effect and the Recommended Module for each class.
+
+## Bot lane coverage
+
+When a standoff at Salvage drones or the gate stalls, bots return to farming before trying again. While the team waits at an uncontested objective, nearby bots can break away to clear unguarded waves. An allied minion walking toward a target no longer causes a bot to skip a last hit. See the objective stall and lane cover settings in `data/bot_tuning.tres`.
+
 ## Relay Prime objectives
 
 In 5v5 Voyager Select, the captain has 15 seconds after picks lock to place the team's Jammer at one of five marked sites. Teammates can see the captain's hover. Bot captains and expired timers choose a random site.
@@ -10,16 +18,16 @@ A team's second Salvage drone pack kill unlocks the Salvage Hauler. From then on
 
 Each winning Voyager receives 150 gold and 300 XP. A friendly Hauler with 75% of the neutral ship's health, resists and damage leaves the fountain for the lane with the most enemy towers, favoring mid on a tie. It deals double damage to structures and lasts two minutes. Destroying it splits 100 gold among the opposing Voyagers. The next neutral Hauler docks five minutes after its death.
 
-At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. A minion's killing blow wins the objective for its team. Drone Druids earn participation credit through minions they spawn or Commandeer. After a kill or timeout the creature reforms in three minutes. The Leviathan fights the nearest Voyager with Tail Lash (110 kinetic, 4.5 m). Every 7 seconds it uses Void Slam: a 5 m ring shows for 1.4 seconds, then deals 160 energy damage. Every 12 seconds it uses Wing Gust: an 8 m, 90-degree cone shows for 1 second, then deals 120 energy damage and knocks Voyagers back 3 m. Once per fight, below half health, it uses Abyssal Dive: it can't be hit for 1.5 seconds, a 3 m ring shows under the farthest fighter for the last 1.2 seconds, then it bursts up there for 200 energy damage and a 0.75-second knockup. For the fight's last 20 seconds it enrages and attacks 30% faster. All numbers live in data/team_rules.tres.
+At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. A minion's killing blow wins the objective for its team. Thrums earn participation credit through minions they spawn or Commandeer. After a kill or timeout the creature reforms in three minutes. The Leviathan fights the nearest Voyager with Tail Lash (110 kinetic, 4.5 m). Every 7 seconds it uses Void Slam: a 5 m ring shows for 1.4 seconds, then deals 160 energy damage. Every 12 seconds it uses Wing Gust: an 8 m, 90-degree cone shows for 1 second, then deals 120 energy damage and knocks Voyagers back 3 m. Once per fight, below half health, it uses Abyssal Dive: it can't be hit for 1.5 seconds, a 3 m ring shows under the farthest fighter for the last 1.2 seconds, then it bursts up there for 200 energy damage and a 0.75-second knockup. For the fight's last 20 seconds it enrages and attacks 30% faster. All numbers live in data/team_rules.tres.
 
 ## Voyager kits and stats
 
 | Voyager | Current behavior |
 | --- | --- |
 | Coil | Charged Fist dashes up to 4 m toward the cursor, resets the attack timer and empowers the next attack. Its base cooldown is 9 s. |
-| Drone Druid | The Voyager browser and draft hover card show the Hornet and Carapace brood abilities alongside the base kit. |
+| Thrum | The Voyager browser and draft hover card show the Hornet and Carapace brood abilities alongside the base kit. |
 | Drogue | When High Orbit is ready, the range previews for Q and E show their extended reach. The passive panel shows when the boost is available. |
-| Hush | Dead Signal adds 20 energy damage, plus 5 per additional level and 20% NRG, on ability hits against a Voyager with no allied Voyager within 5 m. Minions do not count. Feedback Spike deals 70 energy damage, plus 35 per additional rank and 60% NRG. Dead Air deals 60 energy damage, plus 30 per additional rank and 45% NRG. It silences and slows by 30% for 1 s. Its own hit and Hush's follow-up ability hits for 1 s trigger Dead Signal even beside allied Voyagers. Long Silence extends both the silence and slow to 1.5 s. Dropout deals 175 energy damage, plus 100 per additional rank and 70% NRG, and caps victims' sight at 3 m for 3 s. Signal Jump blinks up to 6 m and strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% NRG. A Voyager kill or assist within 3 s restores one use, including one charge with Ghost Signal. Long Feedback at level 20 extends Feedback Spike from 8 m to 10 m. |
+| Hush | Dead Signal adds 30 energy damage, plus 5 per additional level and 20% NRG, on ability hits against a Voyager with no allied Voyager within 5 m. Minions do not count. Feedback Spike deals 85 energy damage, plus 35 per additional rank and 60% NRG. Dead Air deals 60 energy damage, plus 30 per additional rank and 45% NRG. It silences and slows by 30% for 1 s. Its own hit and Hush's follow-up ability hits for 1 s trigger Dead Signal even beside allied Voyagers. Long Silence extends both the silence and slow to 1.5 s. Dropout deals 175 energy damage, plus 100 per additional rank and 70% NRG, and caps victims' sight at 3 m for 3 s. Signal Jump blinks up to 6 m and strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% NRG. A Voyager kill or assist within 3 s restores one use, including one charge with Ghost Signal. Long Feedback at level 20 extends Feedback Spike from 8 m to 10 m. |
 | Monolith | Grav Well pulls nearby enemies on cast. Its slow field follows Monolith for 1.5 s. |
 | Null | Void Cut hits a 30-degree, 3 m cone for 55/85/115/145 +50% KIN kinetic damage and slows enemies by 30% for 1.5 s. Its 0.6 m center strip adds 25/40/55/70 +15% KIN true damage. Event Void holds 1/2/3 charges at levels 6/12/18. Each costs 100 mana. Casts must be at least 1 s apart and within 5 s of the previous cast. Spending the last charge or letting the window expire starts the 80/75/70 s cooldown. All charges return together. At level 20, Event Horizon adds a charge or Quick Collapse makes follow-ups free and increases their damage by 20%. |
 | Payload | The strike reticle follows the shorter time to impact while Overwatch is active. |
@@ -34,7 +42,7 @@ Molten Spin on Shear, Supernova on Corona and Vent Flare on Flashpoint distribut
 
 Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended purchases are listed in [the build data](../../data/items/champion_builds.tres).
 
-### Relay gate relics on DEV
+### Relay gate relics
 
 Each relic grants stats at each tier alongside its effect. Hover over the equipped relic to see its bonuses. Phase Drive, Momentum Core and Resonance Prism grant adaptive power. A build that favors NRG receives the listed amount as NRG. A build that favors KIN receives 60% of that amount as KIN, rounded to the nearest whole point. When the build is tied, the Voyager's kit decides.
 
@@ -45,7 +53,7 @@ Each relic has a distinct visual and sound cue that other players can see and he
 
 ## Modes and objectives
 
-On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../../data/reactor_rules.tres)
+On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers four waves. Until the Reactor reforms after 180 s, each allied Voyager also earns 1 gold per second and the team deals 15% more damage to structures. [Reactor rules](../../data/reactor_rules.tres)
 
 Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away along the river when hit (4.2 m/s), takes 30% less damage during its two-second dart, can't dart again for three seconds after one ends, and returns home to heal after eight seconds without damage. It stays in its river half: never more than 12 m from its spot and never into a lane or the brush by mid. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
 

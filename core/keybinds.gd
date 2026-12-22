@@ -50,6 +50,7 @@ const ACTIONS := [
 	["relic_active", "Relic Active", "Spells And Items", "match"],
 	["attack_move", "Attack-Move", "Movement And Actions", "match"],
 	["stop", "Stop", "Movement And Actions", "match"],
+	["target_champions_only", "Target Voyagers Only (Hold)", "Movement And Actions", "match"],
 	["recall", "Recall", "Movement And Actions", "match"],
 	["base_teleport", "Base Teleport", "Movement And Actions", "match"],
 	["interact", "Recapture / Pick Up / Use", "Movement And Actions", "match"],
@@ -67,14 +68,26 @@ const ACTIONS := [
 	["camera_ally_3", "Look At Ally 3 (Hold)", "Camera", "match"],
 	["camera_ally_4", "Look At Ally 4 (Hold)", "Camera", "match"],
 	["camera_alert", "Look At Newest Alert (Hold)", "Camera", "match"],
+	["camera_pan_up", "Pan Camera Up", "Camera", "match"],
+	["camera_pan_down", "Pan Camera Down", "Camera", "match"],
+	["camera_pan_left", "Pan Camera Left", "Camera", "match"],
+	["camera_pan_right", "Pan Camera Right", "Camera", "match"],
+	["camera_drag", "Drag Camera (Hold And Move The Mouse)", "Camera", "match"],
 	["toggle_shop", "Shop", "Interface", "match"],
 	["scoreboard", "Scoreboard (Hold)", "Interface", "match"],
 	["toggle_controls", "Controls Reminder", "Interface", "match"],
 	["pause_match", "Pause / Resume (Online Tournament)", "Interface", "match"],
 	["surrender", "Surrender: Start Vote / Vote Yes", "Interface", "match"],
 	["surrender_no", "Surrender: Vote No", "Interface", "match"],
+	["chat_team", "Team Chat", "Interface", "match"],
+	["chat_all", "All Chat", "Interface", "match"],
 	["playtest_note", "Playtest Note (With Screenshot)", "Interface", "match"],
-	["practice_panel", "Practice Range Panel", "Interface", "match"],
+	["practice_panel", "Practice Tool", "Practice Range", "match"],
+	["practice_meter", "Damage Meter", "Practice Range", "match"],
+	["practice_refill", "Refill Health And Mana", "Practice Range", "match"],
+	["practice_teleport", "Teleport To Cursor", "Practice Range", "match"],
+	["practice_place_dummy", "Place Dummy At Cursor", "Practice Range", "match"],
+	["practice_spawn_wave", "Spawn Minion Wave", "Practice Range", "match"],
 	["audio_settings", "Settings", "Interface", "match"],
 	["toggle_fullscreen", "Fullscreen", "Interface", "match"],
 	["champion_select", "Voyager Select (Single Player)", "Interface", "match"],
@@ -195,7 +208,7 @@ static func short_label(action: String, fallback := "") -> String:
 	if t == "":
 		return fallback
 	t = t.replace("Ctrl+", "^").replace("Shift+", "⇧").replace("Alt+", "Alt").replace("Meta+", "⌘")
-	return t.replace("Middle mouse", "MM").replace("Mouse ", "M")
+	return t.replace("Middle Mouse", "MM").replace("Mouse ", "M")
 
 
 ## Every binding of `action` joined with " / ", or "unbound".
@@ -227,7 +240,7 @@ static func event_text(ev: InputEvent) -> String:
 	elif ev is InputEventMouseButton:
 		match ev.button_index:
 			MOUSE_BUTTON_MIDDLE:
-				base = "Middle mouse"
+				base = "Middle Mouse"
 			MOUSE_BUTTON_XBUTTON1:
 				base = "Mouse 4"
 			MOUSE_BUTTON_XBUTTON2:
@@ -238,6 +251,15 @@ static func event_text(ev: InputEvent) -> String:
 	return "+".join(mods)
 
 
+## Punctuation keys show the mark printed on them, not Godot's name for the
+## key ("QuoteLeft").
+const PRINTED_KEYS := {
+	KEY_QUOTELEFT: "`", KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
+	KEY_BACKSLASH: "\\", KEY_SEMICOLON: ";", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]",
+	KEY_EQUAL: "=", KEY_MINUS: "-",
+}
+
+
 ## The key's name on the player's keyboard layout (physical keys are stored,
 ## so binds stay put when the layout changes, but show what's printed).
 static func _key_name(physical: Key) -> String:
@@ -246,6 +268,8 @@ static func _key_name(physical: Key) -> String:
 		var mapped := DisplayServer.keyboard_get_keycode_from_physical(physical)
 		if mapped != KEY_NONE:
 			k = mapped
+	if PRINTED_KEYS.has(k):
+		return PRINTED_KEYS[k]
 	var s := OS.get_keycode_string(k)
 	return s if s != "" else "Key %d" % physical
 
@@ -436,6 +460,7 @@ static func load_saved(path := "") -> bool:
 		return false
 	if not cfg.has_section("bindings"):
 		return true
+	var saved := {}
 	for action in cfg.get_section_keys("bindings"):
 		if _row(action).is_empty() or not InputMap.has_action(action):
 			continue
@@ -448,6 +473,20 @@ static func load_saved(path := "") -> bool:
 			if ev != null and evs.size() < SLOTS:
 				evs.append(ev)
 		_apply(action, evs)
+		saved[action] = evs
+	# New defaults must yield to older custom binds in the same input scope.
+	for row in ACTIONS:
+		var action: String = row[0]
+		if saved.has(action) or not InputMap.has_action(action) or is_customized(action):
+			continue
+		var keep := bindings(action).duplicate()
+		for other in saved:
+			if scope_of(other) != row[3]:
+				continue
+			for ev in saved[other]:
+				keep = keep.filter(func(b): return not same(b, ev))
+		if keep.size() != bindings(action).size():
+			_apply(action, keep)
 	return true
 
 

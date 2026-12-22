@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Item Rework sheet</title>
+<title>Item Rework Sheet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -94,7 +94,7 @@ input[type=file]{font:14px "IBM Plex Sans",sans-serif;max-width:100%}
 <body>
 <header>
 <svg viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><rect x="110" y="110" width="180" height="180" rx="18" transform="rotate(45 200 200)"/><circle cx="200" cy="200" r="150" stroke-dasharray="4 10"/><circle cx="200" cy="200" r="50"/></g><circle cx="200" cy="200" r="12" fill="#fff"/></svg>
-<h1>Item Rework sheet</h1>
+<h1>Item Rework Sheet</h1>
 <p>Name an item to load its current DEV cost, recipe, stats, effect and active. Mark each line Keep or Change, write what you want or ask for suggestions, pick a release timing, then copy the rework order into the project chat.</p>
 </header>
 <main>
@@ -102,25 +102,25 @@ input[type=file]{font:14px "IBM Plex Sans",sans-serif;max-width:100%}
  <label class="big" for="who">Item being reworked</label>
  <div class="who-row">
   <div class="ac"><input type="text" id="who" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg" placeholder="Type an item or relic name, a tier or a stat, e.g. Grapnel, boots or relic"><ul id="sugg" role="listbox" hidden></ul></div>
-  <button type="button" class="go" id="load">Load sheet</button>
+  <button type="button" class="go" id="load">Load Sheet</button>
  </div>
  <label class="big" for="timing" style="margin-top:14px">Release timing</label>
- <select id="timing" style="max-width:320px"><option value="">Not set</option><option>Within The Week</option><option>Two Weeks</option><option>More Than Two Weeks</option></select>
+ <select id="timing" style="max-width:320px"><option value="">Not Set</option><option>Within The Week</option><option>Two Weeks</option><option>More Than Two Weeks</option></select>
  <p class="msg" id="msg">Loading item data…</p>
  <p class="src" id="src"></p>
 </div>
 <div id="sheet"></div>
 <section class="card slip" id="slip" hidden>
- <h2>Rework order</h2>
+ <h2>Rework Order</h2>
  <p class="hint">Lists every line marked Change with its note. Everything else is sent as Keep. Notes can only be written on lines set to Change.</p>
  <pre id="out"></pre>
- <div class="row"><button type="button" class="go" id="copy">Copy rework order</button><button type="button" id="selall">Select text</button><button type="button" id="reset">Clear this item's marks</button></div>
+ <div class="row"><button type="button" class="go" id="copy">Copy Rework Order</button><button type="button" id="selall">Select Text</button><button type="button" id="reset">Clear This Item's Marks</button></div>
  <p class="status" id="status"></p>
 </section>
 <section class="card upd">
- <h2>Keeping it current</h2>
+ <h2>Keeping It Current</h2>
  <p>The sheet reads the item and relic files themselves (<code>data/items/*.tres</code> and <code>data/relics/*.tres</code>), so new items, relics and changed numbers show up whenever the data is refreshed: the desktop app's Sync pulls the newest DEV data, and you can also load the files straight from your PC.</p>
- <div class="row" style="margin-top:12px"><input type="file" id="files" multiple accept=".tres"><button type="button" class="sm" id="useSnap" hidden>Switch back to the DEV snapshot</button></div>
+ <div class="row" style="margin-top:12px"><input type="file" id="files" multiple accept=".tres"><button type="button" class="sm" id="useSnap" hidden>Switch Back To The DEV Snapshot</button></div>
  <p class="msg" id="fmsg"></p>
 </section>
 </main>
@@ -178,7 +178,7 @@ function useData(){const up=store.get('itemrework:upload');let files=SNAP?{...SN
  SRC=(SNAP?`DEV snapshot from commit ${SNAP.commit}`+(SNAP.commit_date?` (${new Date(SNAP.commit_date).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})})`:''):'No snapshot')+(up?` + ${Object.keys(up.files).length} files loaded from your PC ${new Date(up.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`:'');
  {const nr=Object.values(ro).filter(x=>x.relic).length;$('src').textContent=`${Object.keys(ro).length-nr} items · ${nr} relics · ${SRC}`}$('useSnap').hidden=!up;
  ALL=Object.values(ro).sort((a,b)=>a.name.localeCompare(b.name));
- $('msg').className='msg';$('msg').textContent='Type a name and press Enter or Load sheet.';
+ $('msg').className='msg';$('msg').textContent='Type a name and press Enter or Load Sheet.';
  if(cur&&ITEMS[cur.name.toLowerCase()])open(cur.name)}
 const intoOf=id=>ALL.filter(x=>(x.r.recipe||[]).includes(id)).map(x=>x.name);
 
@@ -273,7 +273,7 @@ $('sheet').addEventListener('input',e=>{if(e.target.tagName!=='TEXTAREA')return;
 function selectOut(){const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r)}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('status').textContent='Copied. Paste it into the project chat.'}catch(e){selectOut();$('status').textContent='Your browser blocked copying. The text is selected: press Ctrl+C.'}};
 $('selall').onclick=selectOut;
-let armed=false;$('reset').onclick=()=>{if(!cur)return;if(!armed){armed=true;$('reset').textContent='Press again to clear';setTimeout(()=>{armed=false;$('reset').textContent="Clear this item's marks"},3000);return}armed=false;$('reset').textContent="Clear this item's marks";store.del(mk(cur.name));open(cur.name);$('status').textContent='Marks cleared.'};
+let armed=false;$('reset').onclick=()=>{if(!cur)return;if(!armed){armed=true;$('reset').textContent='Press Again To Clear';setTimeout(()=>{armed=false;$('reset').textContent="Clear This Item's Marks"},3000);return}armed=false;$('reset').textContent="Clear this item's marks";store.del(mk(cur.name));open(cur.name);$('status').textContent='Marks cleared.'};
 $('files').addEventListener('change',async e=>{const files={};let skipped=0;for(const f of e.target.files){const t=await f.text();const h=t.split('\n',1)[0];if(/script_class="ItemData"/.test(h))files[f.name]=t;else if(/script_class="RelicData"/.test(h))files['relics/'+f.name]=t;else skipped++}
  const n=Object.keys(files).length;if(!n){$('fmsg').className='msg bad';$('fmsg').textContent='No item files in that selection. Pick the .tres files in data\\items.';return}
  const ok=store.set('itemrework:upload',{at:Date.now(),files});$('fmsg').className='msg';$('fmsg').textContent=`Read ${n} item files${skipped?`, skipped ${skipped} other files`:''}.`+(ok?'':' This browser could not save them, so they last until you close the page.');

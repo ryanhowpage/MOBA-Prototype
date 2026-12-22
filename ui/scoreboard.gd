@@ -11,21 +11,25 @@ extends Control
 ## top compares the teams' totals (two, or three in 3v3v3) and names who
 ## leads, and by how much (over the next-richest team).
 
-const WIDTH := 1080.0
-const ROW_H := 34.0
-const TITLE_H := 30.0
-const SUMMARY_H := 50.0
+const WIDTH := 960.0
+const ROW_H := 40.0
+const TITLE_H := 34.0
+const SUMMARY_H := 66.0
 const HEADER_H := 24.0
-const TEAM_H := 30.0
-const FOOT_H := 22.0
-const COL_BLUE := Color(0.3, 0.55, 1.0)
-const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
-const COL_DIM := Color(0.72, 0.74, 0.8)
+const TEAM_H := 28.0
+const FOOT_H := 26.0
+const COL_GOLD := DarkRelay.GOLD
+const COL_DIM := DarkRelay.TEXT_2
 ## Column x positions: champion, level, K/D/A, CS, gold, spells, items.
-## Level and CS are centered on their x, gold is right-aligned to GOLD_RIGHT.
-const COLS := [16.0, 270.0, 310.0, 410.0, 440.0, 536.0, 650.0]
-const GOLD_RIGHT := 512.0
+## Level, K/D/A and CS are centered on their x, gold is right-aligned to GOLD_RIGHT.
+const COLS := [20.0, 306.0, 374.0, 438.0, 470.0, 550.0, 676.0]
+const GOLD_RIGHT := 526.0
+## Side of the square spell and item slots.
+const SLOT := 32.0
+## Voyager portrait at the start of each row (AbilityIcons.portrait), and
+## where the name starts after it.
+const PORTRAIT := 34.0
+const NAME_X := 64.0
 ## A lead smaller than this reads as "Even".
 const EVEN_GOLD := 100
 
@@ -34,9 +38,18 @@ var champ = null
 
 ## Item boxes drawn this frame: [Rect2, ItemData, owner], for hover tooltips.
 var _item_boxes: Array = []
+## [Rect2, SpellData, champion] per utility spell icon drawn this frame (tooltips).
+var _spell_boxes: Array = []
+## [Rect2, ReactorPageOption, champion] per Reactor Module icon drawn this frame.
+var _module_boxes: Array = []
+
+
+var _panel: StyleBoxFlat
 
 
 func _ready() -> void:
+	_panel = DarkRelay.window_style()
+	_panel.bg_color.a = 0.94
 	# Passes clicks through, but takes hovers so items (yours and the
 	# enemy's) show what they do.
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -100,103 +113,121 @@ static func display_teams() -> Array:
 	return order.filter(func(t) -> bool: return Game.teams().has(t))
 
 
-func _teams() -> Array:
-	var out := [[], [], []]
+func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
+	var teams := [[], [], []]
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
-			out[u.team].append(u)
-	return out
+		if not is_instance_valid(u) or not Game.is_team(u.team):
+			continue
+		if u.is_champion:
+			teams[u.team].append(u)
+			gold[u.team] += net_worth(u)
+		elif u is Tower and u.alive:
+			towers[u.team] += 1
+	return teams
 
 
 func _height() -> float:
-	var t := _teams()
 	var rows := 0
-	for team in Game.teams():
-		rows += t[team].size()
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
+			rows += 1
 	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 
 func _draw() -> void:
 	_item_boxes.clear()
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 2, 14)
-	box.bg_color.a = 0.94
-	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	_spell_boxes.clear()
+	_module_boxes.clear()
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var teams := _teams()
+	var gold := [0, 0, 0]
+	var towers := [0, 0, 0]
+	var teams := _teams(gold, towers)
 	# Title, and the map in play top right.
-	draw_string(font, Vector2(16, 21), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
-	draw_string(font, Vector2(0, 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
+	draw_string(DarkRelay.display_font(), Vector2(20, 26), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SUB, Color(1, 1, 1))
+	draw_string(font, Vector2(0, 25), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 20, 13, COL_DIM)
 	if is_instance_valid(Game.player):
 		var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")
 		if st is Dictionary and not st.get("enemy", []).is_empty():
-			draw_string(font, Vector2(112, 21), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
-			var x := 186.0
+			draw_string(font, Vector2(136, 25), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
+			var x := 210.0
 			for id in st.enemy:
 				var icon := TeamBuffBar.icon_for(id)
 				if icon != null:
-					draw_texture_rect(icon, Rect2(x, 5, 18, 18), false, COL_DIM)
+					draw_texture_rect(icon, Rect2(x, 11, 18, 18), false, COL_DIM)
 				else:
-					draw_string(font, Vector2(x, 21), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
+					draw_string(font, Vector2(x, 25), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
 				x += 21.0
-	var gold := [0, 0, 0]
+	var kills := [0, 0, 0]
 	for t in Game.teams():
-		gold[t] = team_gold(t)
-	if Game.team_count > 2:
-		_draw_summary_three(font, TITLE_H, gold)
-	else:
-		_draw_summary(font, TITLE_H, gold)
+		for c in teams[t]:
+			kills[t] += c.kills
+	_draw_summary(font, TITLE_H, gold, kills, towers)
 	var y := TITLE_H + SUMMARY_H
-	_draw_headers(font, y)
+	_draw_headers(y)
 	y += HEADER_H
 	for t in display_teams():
 		var col := Game.team_color(t)
-		var kills := 0
-		for c in teams[t]:
-			kills += c.kills
-		draw_rect(Rect2(6, y + 2, size.x - 12, TEAM_H - 4), Color(col, 0.22))
-		var title := Game.team_name(t) + " team"
-		draw_string(font, Vector2(16, y + 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col.lightened(0.3))
-		var detail := "%d kills   %d towers left" % [kills, _towers_left(t)]
-		draw_string(font, Vector2(120, y + 21), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
-		# The team's total, in the gold column so it lines up with the rows.
-		draw_string(font, Vector2(GOLD_RIGHT - 80, y + 21), fmt_gold(gold[t]), HORIZONTAL_ALIGNMENT_RIGHT, 80, 15, COL_GOLD)
+		draw_string(DarkRelay.ui_font(700), Vector2(20, y + 20), Game.team_name(t) + " Team", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col.lightened(0.3))
+		var top := y
 		y += TEAM_H
-		for c in teams[t]:
-			_draw_row(font, c, y, col)
+		for i in teams[t].size():
+			_draw_row(font, teams[t][i], y, i)
 			y += ROW_H
-	draw_string(font, Vector2(16, size.y - 10), "Gold is each Voyager's unspent gold plus the price of their items. A gold badge is a kill streak bounty, paid to whoever ends the streak.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
+		# The team's color is an edge down its rows, never a fill.
+		draw_rect(Rect2(8, top + 4, 3, y - top - 6), col)
+	draw_string(font, Vector2(20, size.y - 10), "Gold is each Voyager's unspent gold plus the price of their items. A gold badge is a kill streak bounty, paid to whoever ends the streak.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DarkRelay.TEXT_3)
 
 
-## The team gold strip: each team's total at its end, who leads (and by how
-## much) in the middle, and a bar split by each team's share.
-func _draw_summary(font: Font, y: float, gold: Array) -> void:
-	var blue_hi := Game.team_color(Game.TEAM_BLUE).lightened(0.3)
-	var red_hi := Game.team_color(Game.TEAM_RED).lightened(0.3)
-	draw_string(font, Vector2(16, y + 13), Game.team_name(Game.TEAM_BLUE).to_upper() + " TEAM GOLD", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(blue_hi, 0.8))
-	draw_string(font, Vector2(16, y + 33), fmt_gold(gold[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, blue_hi)
-	draw_string(font, Vector2(0, y + 13), Game.team_name(Game.TEAM_RED).to_upper() + " TEAM GOLD", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 10, Color(red_hi, 0.8))
-	draw_string(font, Vector2(0, y + 33), fmt_gold(gold[1]), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 20, red_hi)
-	var lead: int = gold[0] - gold[1]
+## The strip under the title: each team's kills, gold and towers (left and
+## right, with Green in the middle in 3v3v3), who leads in gold, and a bar
+## split by each team's share.
+func _draw_summary(font: Font, y: float, gold: Array, kills: Array, towers: Array) -> void:
+	var order := display_teams()
+	var big := DarkRelay.display_font(true)
+	var bold := DarkRelay.ui_font(700)
 	var cx := size.x / 2.0
-	if absi(lead) < EVEN_GOLD:
-		draw_string(font, Vector2(cx - 100, y + 28), "Gold even", HORIZONTAL_ALIGNMENT_CENTER, 200, 15, COL_DIM)
-	else:
-		var blue_leads := lead > 0
-		var col := blue_hi if blue_leads else red_hi
-		var text := "%s leads by %s" % [Game.team_name(Game.TEAM_BLUE if blue_leads else Game.TEAM_RED), fmt_gold(absi(lead))]
-		draw_string(font, Vector2(cx - 120, y + 28), text, HORIZONTAL_ALIGNMENT_CENTER, 240, 15, col)
-		# Arrow pointing at the leading team's side.
-		var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0
-		var ax := cx - half - 12.0 if blue_leads else cx + half + 12.0
-		var d := -1.0 if blue_leads else 1.0
-		draw_colored_polygon(PackedVector2Array([Vector2(ax + d * 6, y + 23), Vector2(ax - d * 2, y + 17), Vector2(ax - d * 2, y + 29)]), col)
-	# Share bar, with a tick at the halfway mark.
-	var bar := Rect2(16, y + 40, size.x - 32, 5)
-	var total: int = gold[0] + gold[1]
-	var share := 0.5 if total <= 0 else float(gold[0]) / total
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), Game.team_color(Game.TEAM_BLUE))
-	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share, 0), Vector2(bar.size.x * (1.0 - share), bar.size.y)), Game.team_color(Game.TEAM_RED))
-	draw_rect(Rect2(cx - 1, bar.position.y - 3, 2, bar.size.y + 6), Color(1, 1, 1, 0.8))
+	for i in order.size():
+		var t: int = order[i]
+		var hi := Game.team_color(t).lightened(0.3)
+		var n := str(kills[t])
+		var nw := big.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+		var info := "%s gold  ·  %d towers left" % [fmt_gold(gold[t]), towers[t]]
+		var tw := font.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var right := i == order.size() - 1
+		# The number sits on the outside, its label beside it.
+		var nx := 20.0
+		var tx := 20.0 + nw + 12.0
+		if right:
+			nx = size.x - 20.0 - nw
+			tx = nx - 12.0 - tw
+		elif i == 1:
+			nx = cx - (nw + 12.0 + tw) * 0.5
+			tx = nx + nw + 12.0
+		var align := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+		draw_string(big, Vector2(nx, y + 38), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, hi)
+		draw_string(bold, Vector2(tx, y + 20), Game.team_name(t) + " Kills", align, tw, 13, hi)
+		draw_string(font, Vector2(tx, y + 38), info, align, tw, 13, COL_DIM)
+	var lead := gold_leader(gold)
+	var text := "Gold even"
+	var col := COL_DIM
+	if lead[0] >= 0:
+		text = "%s leads by %s gold" % [Game.team_name(lead[0]), fmt_gold(lead[1])]
+		col = Game.team_color(lead[0]).lightened(0.3)
+	# In 3v3v3 Green's numbers take the middle, so the lead goes on the title row.
+	draw_string(bold, Vector2(cx - 150, y + 29 if order.size() < 3 else 25.0), text, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, col)
+	var bar := Rect2(20, y + 50, size.x - 40, 6)
+	var total := 0
+	for t in order:
+		total += gold[t]
+	var x := bar.position.x
+	for t in order:
+		var w: float = bar.size.x / order.size() if total <= 0 else bar.size.x * gold[t] / float(total)
+		draw_rect(Rect2(x, bar.position.y, maxf(0.0, w - 2.0), bar.size.y), Game.team_color(t))
+		x += w
+	if order.size() == 2:
+		# A tick at the halfway mark.
+		draw_rect(Rect2(cx - 1, bar.position.y - 3, 2, bar.size.y + 6), Color(1, 1, 1, 0.8))
 
 
 ## The leading team and its margin over the next-richest one, from `gold`
@@ -208,51 +239,18 @@ static func gold_leader(gold: Array) -> Array:
 	return [order[0] if margin >= EVEN_GOLD else -1, margin]
 
 
-## 3v3v3: blue's, green's and red's totals at the left, middle and right (the
-## order their bases sit on the map), who leads (over the next-richest team)
-## centered on the title row, and a bar split by each team's share.
-func _draw_summary_three(font: Font, y: float, gold: Array) -> void:
-	var slots := [Game.TEAM_BLUE, Game.TEAM_GREEN, Game.TEAM_RED]
-	var aligns := [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_CENTER, HORIZONTAL_ALIGNMENT_RIGHT]
-	for i in 3:
-		var t: int = slots[i]
-		var hi := Game.team_color(t).lightened(0.3)
-		draw_string(font, Vector2(16, y + 13), Game.team_name(t).to_upper() + " TEAM GOLD", aligns[i], size.x - 32, 10, Color(hi, 0.8))
-		draw_string(font, Vector2(16, y + 33), fmt_gold(gold[t]), aligns[i], size.x - 32, 20, hi)
-	var lead := gold_leader(gold)
-	var cx := size.x / 2.0
-	if lead[0] < 0:
-		draw_string(font, Vector2(cx - 140, 21), "Gold even", HORIZONTAL_ALIGNMENT_CENTER, 280, 15, COL_DIM)
-	else:
-		var text := "%s leads by %s" % [Game.team_name(lead[0]), fmt_gold(lead[1])]
-		draw_string(font, Vector2(cx - 140, 21), text, HORIZONTAL_ALIGNMENT_CENTER, 280, 15, Game.team_color(lead[0]).lightened(0.3))
-	var bar := Rect2(16, y + 40, size.x - 32, 5)
-	var total: int = gold[0] + gold[1] + gold[2]
-	var x := bar.position.x
-	for t in slots:
-		var w: float = bar.size.x / 3.0 if total <= 0 else bar.size.x * gold[t] / float(total)
-		draw_rect(Rect2(x, bar.position.y, w, bar.size.y), Game.team_color(t))
-		x += w
-
-
-func _draw_headers(font: Font, y: float) -> void:
+func _draw_headers(y: float) -> void:
 	var base := y + 17
-	draw_line(Vector2(6, y), Vector2(size.x - 6, y), Color(DarkRelay.UI_LINE, 0.25), 1.0)
-	draw_string(font, Vector2(COLS[0], base), "Voyager", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
-	draw_string(font, Vector2(COLS[1] - 30, base), "Level", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COL_DIM)
-	draw_string(font, Vector2(COLS[2], base), "K/D/A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
-	draw_string(font, Vector2(COLS[3] - 30, base), "CS", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COL_DIM)
-	draw_string(font, Vector2(GOLD_RIGHT - 80, base), "Gold", HORIZONTAL_ALIGNMENT_RIGHT, 80, 13, COL_DIM)
-	draw_string(font, Vector2(COLS[5], base), "Spells", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
-	draw_string(font, Vector2(COLS[6], base), "Items", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
-
-
-func _towers_left(t: int) -> int:
-	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u is Tower and u.alive and u.team == t:
-			n += 1
-	return n
+	var caps := DarkRelay.ui_font(700)
+	var fs := DarkRelay.FS_MICRO
+	var col := DarkRelay.TEXT_3
+	draw_string(caps, Vector2(COLS[0], base), "Voyager", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_string(caps, Vector2(COLS[1] - 30, base), "Level", HORIZONTAL_ALIGNMENT_CENTER, 60, fs, col)
+	draw_string(caps, Vector2(COLS[2] - 45, base), "K / D / A", HORIZONTAL_ALIGNMENT_CENTER, 90, fs, col)
+	draw_string(caps, Vector2(COLS[3] - 30, base), "CS", HORIZONTAL_ALIGNMENT_CENTER, 60, fs, col)
+	draw_string(caps, Vector2(GOLD_RIGHT - 80, base), "Gold", HORIZONTAL_ALIGNMENT_RIGHT, 80, fs, col)
+	draw_string(caps, Vector2(COLS[5], base), "Spells And Module", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_string(caps, Vector2(COLS[6], base), "Items", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 static func respawn_label(team: int, seconds: float, unit := "") -> String:
@@ -261,31 +259,52 @@ static func respawn_label(team: int, seconds: float, unit := "") -> String:
 	return "respawn %d%s" % [ceili(maxf(seconds, 0.0)), unit]
 
 
-func _draw_row(font: Font, c, y: float, col: Color) -> void:
+func _draw_row(font: Font, c, y: float, i: int) -> void:
 	var me: bool = c == champ
+	var row := Rect2(12, y, size.x - 24, ROW_H)
+	if i % 2 == 0:
+		draw_rect(row, Color(DarkRelay.INSET, 0.75))
 	if me:
-		draw_rect(Rect2(6, y, size.x - 12, ROW_H), Color(1, 1, 1, 0.07))
-	var base := y + 22
-	draw_circle(Vector2(COLS[0] + 8, y + ROW_H / 2.0), 7.0, col)
+		draw_rect(row, Color(1, 1, 1, 0.09))
+	var base := y + 26
+	_draw_portrait(font, c, Rect2(COLS[0], y + 3, PORTRAIT, PORTRAIT))
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
-	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
-	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
-	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
-	if c.bond_badges:
-		sub_x = Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(sub_x, base - 5.0)) + 2
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:
 		sub_end = _draw_bounty(font, bounty, y) - 6.0
-	# Skip the class (or respawn timer) when the bounty badge leaves no room.
-	if sub_x + font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= sub_end:
-		draw_string(font, Vector2(sub_x, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
+	var card: Array = c.get_meta("card", [])
+	var badge: String = card[0] if card.size() == 3 and BadgeIcon.known(card[0]) else ""
+	var room := maxf(40.0, sub_end - NAME_X)
+	var name_room := room - (22.0 if badge != "" else 0.0)
+	# The name over its class (or respawn timer), so neither runs under the badge.
+	draw_string(DarkRelay.ui_font(600), Vector2(NAME_X, y + 18), name_text, HORIZONTAL_ALIGNMENT_LEFT, name_room, 15, Color(1, 1, 1) if c.alive else COL_DIM)
+	if badge != "":
+		var name_w := minf(DarkRelay.ui_font(600).get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, name_room)
+		BadgeIcon.draw_on(self, badge, Rect2(NAME_X + name_w + 3, y + 3, 18, 18))
+	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	draw_string(font, Vector2(NAME_X, y + 33), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 12, COL_DIM)
+	if c.bond_badges:
+		var sub_w := minf(font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, room)
+		Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(NAME_X + sub_w + 8, y + 28.0))
 	draw_string(font, Vector2(COLS[1] - 30, base), str(c.level), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 1, 1))
-	draw_string(font, Vector2(COLS[2], base), "%d/%d/%d" % [c.kills, c.deaths, c.assists], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
+	draw_string(font, Vector2(COLS[2] - 45, base), "%d / %d / %d" % [c.kills, c.deaths, c.assists], HORIZONTAL_ALIGNMENT_CENTER, 90, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[3] - 30, base), str(c.cs), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(GOLD_RIGHT - 80, base), fmt_gold(net_worth(c)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, COL_GOLD)
-	_draw_spells(font, c, Vector2(COLS[5], y + 5))
-	_draw_items(font, c, Vector2(COLS[6], y + 5))
+	_draw_spells(font, c, Vector2(COLS[5], y + 4))
+	_draw_items(font, c, Vector2(COLS[6], y + 4))
+
+
+## The Voyager's portrait, grayed while dead with the respawn countdown on it.
+func _draw_portrait(font: Font, c, r: Rect2) -> void:
+	draw_rect(r, DarkRelay.HULL)
+	var tex: Texture2D = AbilityIcons.portrait(c.data) if c.data != null else null
+	if tex != null:
+		draw_texture_rect(tex, r, false, Color(1, 1, 1) if c.alive else Color(0.35, 0.35, 0.4))
+	draw_rect(r, DarkRelay.HULL_EDGE, false, 1.0)
+	if not c.alive and c.respawn_left > 0.0 and not Game.is_eliminated(c.team):
+		draw_string(font, Vector2(r.position.x, r.get_center().y + 6), str(int(ceilf(c.respawn_left))),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color(1, 1, 1))
 
 
 ## A gold badge at the right end of the champion column: the kill streak
@@ -293,56 +312,71 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 func _draw_bounty(font: Font, bounty: int, y: float) -> float:
 	var text := "%d" % bounty
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 26.0
-	var r := Rect2(COLS[1] - 34.0 - w, y + 7, w, ROW_H - 14)
+	var r := Rect2(COLS[1] - 34.0 - w, y + 10, w, 20)
 	draw_rect(r, Color(COL_GOLD, 0.16))
 	draw_rect(r, Color(COL_GOLD, 0.85), false, 1.0)
 	# A small coin, then the amount.
 	var coin := Vector2(r.position.x + 9, r.get_center().y)
 	draw_circle(coin, 5.0, COL_GOLD)
 	draw_circle(coin, 2.5, Color(COL_GOLD.darkened(0.45)))
-	draw_string(font, Vector2(r.position.x + 17, y + 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_GOLD)
+	draw_string(font, Vector2(r.position.x + 17, y + 25), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_GOLD)
 	return r.position.x
 
 
-## The champion's two utility spells. A spell's cooldown shows once it has
-## been used (your own always), as with abilities under the health bar.
+## The champion's two utility spells as their icons. A spell's cooldown shows
+## (dimmed icon and a countdown) once it has been used (your own always), as
+## with abilities under the health bar. Hovering an icon names the spell.
 func _draw_spells(font: Font, c, at: Vector2) -> void:
-	var w := 52.0
+	var side := SLOT
 	for i in c.spells.size():
 		var sp: SpellData = c.spells[i]
-		var r := Rect2(at.x + i * (w + 4), at.y, w, ROW_H - 10)
-		draw_rect(r, DarkRelay.HULL.lerp(sp.color, 0.15))
+		var r := Rect2(at.x + i * (side + 4), at.y, side, side)
+		_spell_boxes.append([r, sp, c])
+		draw_rect(r, DarkRelay.INSET)
+		var icon := AbilityIcons.spell(sp)
+		if icon != null:
+			draw_texture_rect(icon, r.grow(-1.0), false)
+		else:
+			draw_string(font, Vector2(r.position.x, r.position.y + 20), sp.short_name.substr(0, 3), HORIZONTAL_ALIGNMENT_CENTER, side, 11, sp.color.lightened(0.3))
 		var left: float = c.spell_cooldown(i) if (c == champ or c.seen_spells.has(i)) else 0.0
 		if left > 0.0:
-			draw_rect(r, Color(0, 0, 0, 0.55))
-			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, w, 13, COL_DIM)
-		else:
-			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name, HORIZONTAL_ALIGNMENT_CENTER, w, 11, sp.color.lightened(0.3))
-		draw_rect(r, Color(sp.color, 0.6), false, 1.0)
+			draw_rect(r, Color(0, 0, 0, 0.6))
+			draw_string(font, Vector2(r.position.x, r.position.y + 21), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, side, 13, DarkRelay.SIGNAL)
+		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
+	# The Reactor Module after the spells; hover for the whole page.
+	var page = c.get("reactor_page")
+	if page is Dictionary and not page.is_empty():
+		var m := ReactorPage.rules().find(String(page.get("module", "")))
+		if m != null and m.is_module():
+			var r := Rect2(at.x + c.spells.size() * (side + 4), at.y, side, side)
+			_module_boxes.append([r, m, c])
+			draw_rect(r, DarkRelay.INSET)
+			draw_texture_rect(AbilityIcons.reactor(m), r.grow(-1.0), false)
+			draw_rect(r, Color(ReactorPanel.option_color(m), 0.7), false, 1.0)
 
 
-## One small box per item slot (six, then the ward slot) with a short name.
+## One square per item slot (six, then the ward slot).
 func _draw_items(font: Font, c, at: Vector2) -> void:
 	if c.inventory == null:
 		return
 	var inv: Inventory = c.inventory
-	var w := 56.0
+	var w := SLOT
 	var x := at.x
 	for idx in Inventory.ITEM_SLOTS + 1:
 		var slot := idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
 		if slot == Inventory.WARD_SLOT:
 			x += 8
-		var r := Rect2(x, at.y, w, ROW_H - 10)
-		draw_rect(r, DarkRelay.HULL)
+		var r := Rect2(x, at.y, w, w)
 		var it: ItemData = inv.get_slot(slot)
+		draw_rect(r, DarkRelay.HULL if it != null else Color(DarkRelay.VOID, 0.7))
 		if it != null:
 			_item_boxes.append([r, it, c])
 		if it != null and it.icon != null:
 			var side := minf(r.size.x, r.size.y) - 2.0
 			draw_texture_rect(it.icon, Rect2(r.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		elif it != null:
-			draw_string(font, Vector2(r.position.x + 2, r.position.y + 16), _short(it.display_name), HORIZONTAL_ALIGNMENT_CENTER, w - 4, 11, Color(1, 1, 1))
-		draw_rect(r, Color(0.35, 0.37, 0.45), false, 1.0)
+			draw_string(font, Vector2(r.position.x + 1, r.position.y + 20), _short(it.display_name), HORIZONTAL_ALIGNMENT_CENTER, w - 2, 9, Color(1, 1, 1))
+		draw_rect(r, DarkRelay.HULL_EDGE if it != null else Color(DarkRelay.HULL_EDGE, 0.55), false, 1.0)
 		x += w + 4
 
 
@@ -356,7 +390,40 @@ func _get_tooltip(at_position: Vector2) -> String:
 			if _is_enemy(b[2]):
 				owner += ", enemy"
 			return NewContent.tag_item(TooltipFormat.item_text(it, owner), it)
+	for b in _spell_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			var sp: SpellData = b[1]
+			var i: int = b[2].spells.find(sp)
+			var seen: bool = b[2] == champ or b[2].seen_spells.has(i)
+			var left: float = b[2].spell_cooldown(i) if seen else 0.0
+			var state := ("Ready in %d s" % int(ceilf(left))) if left > 0.0 else ("Ready" if seen else "Not seen yet")
+			return "%s  (%s)\n%s" % [sp.display_name, b[2].unit_name, state]
+	for b in _module_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			return reactor_text(b[2].reactor_page, b[2].unit_name)
 	return ""
+
+
+## A Reactor page for a tooltip: the Module, then each tree's nodes with
+## points, then the Strain.
+static func reactor_text(page: Dictionary, who: String) -> String:
+	var r := ReactorPage.rules()
+	var m := r.find(String(page.get("module", "")))
+	var lines := ["Reactor  (%s)" % who]
+	if m != null:
+		lines.append("Module: %s. %s" % [m.display_name, m.description])
+	for t in ReactorPageRules.TREES:
+		var parts := PackedStringArray()
+		for o in r.options:
+			if o.is_node() and o.tree == t and int(page.get("nodes", {}).get(o.id, 0)) > 0:
+				var n := int(page.nodes[o.id])
+				parts.append(o.display_name + (" %d" % n if o.max_points > 1 else ""))
+		if not parts.is_empty():
+			lines.append("%s %d: %s" % [ReactorPanel.TREE_TITLES[t], ReactorPage.tree_points(page, t), ", ".join(parts)])
+	var s := r.find(String(page.get("strain", "")))
+	if s != null:
+		lines.append("Strain: %s. %s" % [s.display_name, s.description])
+	return "\n".join(lines)
 
 
 ## True when `c` is on another team than the local player's Voyager.
@@ -375,11 +442,15 @@ func _make_custom_tooltip(for_text: String) -> Object:
 		if NewContent.strip(for_text).begins_with((b[1] as ItemData).display_name + "  ("):
 			icon = (b[1] as ItemData).icon
 			break
+	for b in _spell_boxes:
+		if icon == null and for_text.begins_with((b[1] as SpellData).display_name + "  ("):
+			icon = AbilityIcons.spell(b[1])
+			break
 	return DarkRelay.tooltip(for_text, icon)
 
 
 ## Fallback for items without an icon: "Failsafe Barrier" -> "Failsafe",
-## "Strafe Thrusters" -> "Strafe": short enough for a 56 px box.
+## "Strafe Thrusters" -> "Strafe": short enough for a small box.
 func _short(n: String) -> String:
 	if n.length() <= 9:
 		return n

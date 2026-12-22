@@ -14,15 +14,15 @@ extends RefCounted
 ##     "• " lines are stat bullets and "~ " lines are dim italic flavor.
 ## Presentation only.
 
-const COL_TITLE := Color("F4F6FA")
+const COL_TITLE := DarkRelay.TRUE_TEXT
 const COL_BODY := Color("D9DEEA")
 const COL_DIM := Color("8C95AB")
-const COL_RANK := Color("FFD54F")
-const COL_BADGE_BG := Color("2B3A5C")
-const COL_BADGE := Color("7FD8FF")
-const COL_LABEL := Color("7FD8FF")
+const COL_RANK := DarkRelay.GOLD
+const COL_BADGE_BG := DarkRelay.HULL_EDGE
+const COL_BADGE := DarkRelay.MANA
+const COL_LABEL := DarkRelay.MANA
 const COL_TALENT := Color("C9A8FF")
-const COL_NOW := Color("6BF08A")
+const COL_NOW := DarkRelay.GOOD
 const COL_CC := Color("FFE066")
 
 const TITLE_SIZE := 19

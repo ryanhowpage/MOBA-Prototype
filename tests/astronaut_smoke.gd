@@ -121,6 +121,11 @@ func _run() -> void:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	# Check base stats and kit effects without Reactor bonuses.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	setup.blue_team = old_blue
 	setup.red_team = old_red
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
@@ -362,7 +367,7 @@ func _charged_glove() -> void:
 	_place(astro, me)
 	_place(flashpoint, me + Vector3(3, 0, 0))
 	astro.passive_cooldown_left = 0.0
-	astro._charged_landing.clear()
+	astro._charged_bonus = 0.0
 	var hp0: float = flashpoint.hp
 	astro._release_attack(flashpoint)
 	await _wait(0.5)

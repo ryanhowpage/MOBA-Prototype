@@ -313,6 +313,7 @@ var grounded_time := 0.0
 ## Armor shred (Spall's Fracture): shred_stacks stacks of shred_pct_per each,
 ## cutting armor until shred_time runs out (stacks fall off together).
 var shred_stacks := 0
+var shred_max := 1               ## The full count of whoever shredded it last, for MarkFx.
 var shred_pct_per := 0.0
 var shred_time := 0.0
 ## Match time this unit last started a dash or blink (Crucible's Quench and
@@ -495,6 +496,17 @@ func _tick_status(delta: float) -> bool:
 		if not alive:
 			return false
 	if stasis_time > 0.0:
+		# Existing control expires, but shields stay frozen in stasis.
+		if slow_time > 0.0:
+			_tick_slows(delta)
+		silence_time = maxf(0.0, silence_time - delta)
+		jam_time = maxf(0.0, jam_time - delta)
+		grounded_time = maxf(0.0, grounded_time - delta)
+		stun_time = maxf(0.0, stun_time - delta)
+		if leash_time > 0.0:
+			leash_time = maxf(0.0, leash_time - delta)
+			if leash_time <= 0.0:
+				leash_by = null
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
 			targetable = true
@@ -629,13 +641,13 @@ func attack_reach_bonus() -> float:
 ## Damage `amount` of type `kind` from this unit would deal to `t` after
 ## `t`'s armor (kinetic) or energy resist (energy), minus this unit's
 ## penetration for that type. True damage is not reduced.
-func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
+func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0.0) -> float:
 	match kind:
 		DMG_ENERGY:
 			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), armor_pen, flat_armor_pen)
+	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -649,6 +661,12 @@ func damage_after_armor(amount: float, t) -> float:
 ## below 0, so pen can't make a target take extra damage.
 static func mitigate(amount: float, resist: float, pen: float = 0.0, flat: float = 0.0) -> float:
 	return amount * 100.0 / (100.0 + maxf(0.0, resist * (1.0 - pen) - flat))
+
+
+static func resolve_damage_type(damage_type: String, ad_ratio: float, ap_ratio: float) -> int:
+	if damage_type == "auto":
+		return DMG_ENERGY if ap_ratio > ad_ratio else DMG_KINETIC
+	return damage_type_from(damage_type)
 
 
 ## DMG_KINETIC, DMG_ENERGY or DMG_TRUE for a data name ("kinetic", "energy",
@@ -677,13 +695,12 @@ func _tick_combat(delta: float) -> void:
 		_windup_left = -1.0
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
-		_windup_left = -1.0
+	if attack_target == null:
+		cancel_attack()
 
 	if _windup_left >= 0.0:
 		_windup_left -= delta
-		if attack_target == null:
-			_windup_left = -1.0
-		elif _windup_left <= 0.0:
+		if _windup_left <= 0.0:
 			_windup_left = -1.0
 			_release_attack(attack_target)
 		return
@@ -774,8 +791,14 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
-		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
+		var can_parry: bool = t.can_parry_hit(self)
+		var dealt: float = ItemPassivesA.attack_hit(self, t, dmg, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
+		if can_parry and t.parry_time <= 0.0:
+			Unit.pending_source = was_source
+			if self is Champion:
+				(self as Champion)._discard_parried_attack()
+			return
 		_on_attack_landed(t, dealt)
 		Unit.pending_source = was_source
 		spawn_echoes(t, dmg, echoes)
@@ -828,10 +851,13 @@ func _tick_burn(delta: float) -> void:
 		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
 		var amount := burn_dps * _burn_tick
 		_burn_tick = 0.0
+		var was_source = Unit.pending_source
+		Unit.pending_source = "dot"
 		var old_origin = AirlockKit.effect_origin
 		AirlockKit.effect_origin = global_position
 		take_damage(amount, src, burn_damage_type)
 		AirlockKit.effect_origin = old_origin
+		Unit.pending_source = was_source
 
 
 func _modified_damage(amount: float, src) -> float:
@@ -893,7 +919,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
-	if can_parry_hit(src):
+	if not (pending_source is String and pending_source == "dot") and can_parry_hit(src):
 		# Parried: the hit is blocked and its source stunned.
 		parry_time = 0.0
 		src.apply_stun(parry_stun)
@@ -903,6 +929,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if has_meta("riveted_multiplier") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "riveted"):
 		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
+	if not _taking_redirect:
+		amount *= ReactorPage.damage_dealt_mult(src, self, amount, kind, pending_source is AbilityData,
+			pending_source is String and pending_source == "attack")
+	amount *= ReactorPage.damage_taken_mult(self, src, amount, kind)
 	if _guard_active():
 		var moved := amount * guard_share
 		amount -= moved
@@ -918,7 +948,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		split_with._taking_redirect = false
 	var dmg: float
 	if src != null:
-		dmg = src.damage_after_resist(amount, self, kind)
+		dmg = src.damage_after_resist(amount, self, kind, ItemPassivesA.hit_pen(src, self, _taking_redirect))
 	elif kind == DMG_TRUE:
 		dmg = amount
 	else:
@@ -931,6 +961,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var prevented: float = dmg * self.abilities.W.damage_cut_pct
 		self.red_light_absorbed += prevented
 		dmg -= prevented
+	dmg = ItemPassivesC.incoming(self, src, dmg)
+	if Game.practice != null and self == Game.practice.player and Game.practice.invulnerable: dmg = 0.0
 	var dealt := dmg
 	var typed_before := _kind_shield(kind)
 	var shield_before := shield
@@ -938,6 +970,9 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
 		if is_instance_valid(hitter) and hitter.is_champion:
 			stat_hitters[hitter] = Game.match_time
+	# Spend damage in shield points across all layers, then convert the remainder back for HP.
+	var shield_mult := ItemPassivesA.shield_mult(src, kind) if shield > 0.0 or typed_before > 0.0 or has_meta("oort_shards") else 1.0
+	dmg *= shield_mult
 	var shard_loss := 0.0
 	if has_meta("oort_shards"):
 		var after_shards := LoreBondsB.absorb_shards(self, dmg)
@@ -952,7 +987,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
-		LoreBondsA.blocked(self, src, absorbed, absorbed / mult)
+		LoreBondsA.blocked(self, src, absorbed, absorbed / (mult * shield_mult))
+	dmg /= shield_mult
 	if pending_source is AbilityData and pending_source.kind == "controlled_demolition" and (self is Tower or self is LaneGate or self is CoreStructure) and src is Champion and not SapperKit.minion_near(src, self):
 		dmg = minf(dmg, maxf(0, hp - 1.0))
 	# Report the shield points actually removed and the non-overkill health damage.
@@ -1023,7 +1059,7 @@ func _on_lethal(_killer) -> bool:
 func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
 	if AirlockKit.blocked(source, self):
 		return
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
 	if mult < 1.0:
 		var cut_amount := amount * mult
@@ -1055,7 +1091,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
 	if amount <= 0.0 or not alive or AirlockKit.blocked(source, self):
 		return 0.0
-	amount = LoreBondsA.crew_support(source, self, amount)
+	amount = LoreBondsA.crew_support(source, self, amount) * ReactorPage.heal_received_mult(self, source)
 	var mult := shield_gain_mult()
 	var room := maxf(0.0, cap - shield)
 	if room <= 0.0:
@@ -1114,6 +1150,10 @@ func apply_taunt(src, duration: float) -> void:
 		return
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
 		return
+	if self is Champion:
+		(self as Champion).cancel_recall()
+		if (self as Champion).is_beam_channeling():
+			(self as Champion).end_beam_channel()
 	taunt_by = src
 	taunt_time = maxf(taunt_time, cc_duration(duration))
 	cancel_attack()
@@ -1301,6 +1341,7 @@ func apply_knockup(duration: float) -> bool:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
+	duration *= ReactorPage.displacement_mult(self)
 	var was_copying := coupler_copying
 	coupler_copying = true
 	apply_stun(duration)
@@ -1322,7 +1363,8 @@ func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) 
 	if not alive or in_stasis() or is_structure or pct_per <= 0.0 or stacks <= 0 or duration <= 0.0:
 		return
 	shred_pct_per = maxf(pct_per, shred_pct_per if shred_time > 0.0 else 0.0)
-	shred_stacks = mini(shred_stacks + stacks, maxi(max_stacks, 1))
+	shred_max = maxi(max_stacks, 1)
+	shred_stacks = mini(shred_stacks + stacks, shred_max)
 	shred_time = maxf(shred_time, duration)
 
 
@@ -1376,15 +1418,16 @@ func apply_brand(duration: float) -> void:
 
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
-func apply_stun(duration: float) -> void:
+func apply_stun(duration: float) -> bool:
 	if AirlockKit.blocked(null, self):
-		return
+		return false
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
-		return
+		return false
 	stun_time = maxf(stun_time, cc_duration(duration))
 	cancel_attack()
 	_on_stunned()
 	CouplerKit.spread(self, "stun", duration)
+	return true
 
 
 ## Leashes this unit to `src` for `duration` seconds: if it gets more than
@@ -1460,6 +1503,8 @@ func apply_silence(duration: float) -> void:
 		return
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
+	if self is Champion and (self as Champion).is_recalling():
+		(self as Champion).cancel_recall()
 	silence_time = maxf(silence_time, cc_duration(duration))
 
 
@@ -1484,7 +1529,7 @@ func current_move_speed() -> float:
 		for source in proximity_slows:
 			if not source is Object or (is_instance_valid(source) and not AirlockKit.separated(source.global_position, global_position)):
 				slow = maxf(slow, proximity_slows[source])
-	var s := move_speed * (1.0 - slow)
+	var s := (move_speed + (ReactorPage.move_speed_bonus(self) if is_champion and not puppet else 0.0)) * (1.0 - slow)
 	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
 		s *= 1.3
 	if haste_time > 0.0:
@@ -1604,6 +1649,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 	wrench_stun = 0.0
 	wrench_source = null
 	hawser_landing.clear()
+	if hostile:
+		dest = global_position.lerp(dest, ReactorPage.displacement_mult(self))
 	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
@@ -1781,10 +1828,11 @@ func _build_visual() -> void:
 	cap.height = radius * 3.0
 	mi.mesh = cap
 	mi.position.y = cap.height * 0.5
-	var body := DarkRelay.hull_mat()
-	DarkRelay.add_rim(body, team_color)
-	mi.material_override = body
+	# Lit Hull fallback: neutral matte paint with an ink outline; the team
+	# reads from the lit ring on the ground.
+	mi.material_override = PropLook.body(ArtDirection.NEUTRAL[0], ArtDirection.INK_WIDTH)
 	add_child(mi)
+	add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
 
 
 func _build_bar() -> void:
@@ -1816,22 +1864,27 @@ func _build_bar() -> void:
 	_bar_root.add_child(_shield_fill)
 
 
+func _bar_fill_ratio(health_ratio: float) -> float:
+	return health_ratio
+
+
 func _update_bar() -> void:
 	if _bar_root == null:
 		return
 	if Game.camera != null and is_instance_valid(Game.camera):
 		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
-	var r := clampf(hp / max_hp, 0.0, 1.0)
+	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
+	var r := _bar_fill_ratio(health_ratio)
 	_bar_fill.scale.x = maxf(r, 0.001)
 	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
 	if shield > 0.0:
-		var s := clampf(shield / max_hp, 0.0, 1.0 - r)
+		var s := clampf(shield / max_hp, 0.0, 1.0 - health_ratio)
 		_shield_fill.visible = s > 0.0
 		_shield_fill.scale.x = maxf(s, 0.001)
-		_shield_fill.position.x = -bar_width * 0.5 + bar_width * r + bar_width * s * 0.5
+		_shield_fill.position.x = -bar_width * 0.5 + bar_width * health_ratio + bar_width * s * 0.5
 	else:
 		_shield_fill.visible = false
 
@@ -1861,9 +1914,10 @@ func _apply_fog() -> bool:
 	return visible
 
 
-## Whether this unit would be drawn if it were in sight (dead champions aren't).
+## Whether this unit would be drawn if it were in sight (dead champions aren't;
+## a destroyed structure isn't either: its rubble, StructureDebris, stands in).
 func _shown_when_seen() -> bool:
-	return true
+	return alive if is_structure else true
 
 
 static func make_mat(c: Color) -> StandardMaterial3D:
@@ -1902,11 +1956,16 @@ const XRAY_STENCIL := 1
 ## body (or another unit) is in front of its legs and arms.
 static func mark_xray_blocker(root: Node) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m = mi.material_override
-		while m is BaseMaterial3D:
-			if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
-				m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
-				m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
-				m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
-				m.stencil_reference = XRAY_STENCIL
-			m = m.next_pass
+		# A sculpted Voyager mesh (SculptedBody) has a material per surface.
+		var mats := [mi.material_override]
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				mats.append(mi.get_surface_override_material(s))
+		for m in mats:
+			while m is BaseMaterial3D:
+				if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
+					m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+					m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+					m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+					m.stencil_reference = XRAY_STENCIL
+				m = m.next_pass

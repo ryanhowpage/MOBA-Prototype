@@ -137,6 +137,8 @@ static func build(parent: Node3D) -> Dictionary:
 		}
 		lane.structures[t] = [outer, inner, gate]
 	result["lanes"] = [lane]
+	# The fog of war is drawn on the deck only: nothing to hide in the open sky.
+	result["fog_size"] = (Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z) + Vector2.ONE * (Terrain.RIM_INSET + Terrain.RIM_THICK)) * 2.0
 	_beacon(parent, result)
 	Game.lanes = [lane]
 	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
@@ -147,12 +149,8 @@ static func build(parent: Node3D) -> Dictionary:
 	var blocks := cover_blocks()
 	Game.walls = LaneWalls.new(walls, BaseWalls.THICKNESS, PackedVector3Array(), Game.MAP_HALF_X, blocks)
 	BaseWalls.build(parent, walls, func(p: Vector3) -> Color: return Game.team_color(Game.TEAM_BLUE if p.x < 0.0 else Game.TEAM_RED))
-	var cover := MapLayout.new()
-	cover.block_height = COVER_HEIGHT
-	var cover_root := Node3D.new()
-	cover_root.name = "SpireCover"
-	parent.add_child(cover_root)
-	Terrain._blocks(cover_root, cover, blocks)
+	SpireLook.base_walls(parent)
+	SpireLook.cover(parent, blocks, COVER_HEIGHT)
 	_camps(parent, result)
 	Game.map_info = result
 	_brush(parent)
@@ -184,6 +182,9 @@ static func _brush(parent: Node3D) -> void:
 	root.name = "SpireBrush"
 	parent.add_child(root)
 	Terrain._clouds(root, clouds)
+	SpireLook.reeds(root, clouds)
+
+
 ## Both base walls: straight across the deck at each inner tower, into the
 ## rim on both sides, with the opening round the tower.
 static func base_wall_segments() -> PackedVector4Array:
@@ -251,65 +252,14 @@ static func edge(parent: Node3D) -> void:
 	# Only the rim is fog-tinted here; drop the last map's materials.
 	FogOverlay.tinted.clear()
 	_deck(parent, Game.map_half)
-	Terrain.rim_wall(parent, Game.map_half)
+	SpireLook.rim(parent, Game.map_half)
 
 
-## Plates the whole walled area with Relay Prime's hull deck (Terrain's
-## DECK_SHADER, no river, a lighter plaza round each base) over a slab with
-## running lights, so the ground beside the lane reads as solid floor and the
-## open nebula starts only outside the wall. The lane strip draws on top.
+## Plates the whole walled area, over a slab with the spire's structure below
+## it, so the ground beside the lane reads as solid floor and the open sky
+## starts only outside the wall. The lane strip draws on top.
 static func _deck(parent: Node3D, half: Vector2) -> void:
-	# Out to the wall's outer face, so no nebula shows at its foot.
-	var size := (half + Vector2.ONE * (Terrain.RIM_INSET + Terrain.RIM_THICK)) * 2.0
-	var deck := MeshInstance3D.new()
-	deck.name = "SpireDeck"
-	var plane := PlaneMesh.new()
-	plane.size = size
-	deck.mesh = plane
-	deck.position.y = 0.004
-	var m := ShaderMaterial.new()
-	m.shader = Terrain._shader(Terrain.DECK_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.32))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
-	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
-	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
-	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
-	var base_x := CORE_X
-	m.set_shader_parameter("blue_base", Vector2(-base_x, 0.0))
-	m.set_shader_parameter("red_base", Vector2(base_x, 0.0))
-	m.set_shader_parameter("plaza_radius", BASE_PLAZA_RADIUS)
-	# No river on this map: a negative half-width draws no channel or banks.
-	m.set_shader_parameter("river_half", -10.0)
-	m.set_shader_parameter("deck_half", half)
-	deck.material_override = m
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(deck)
-
-	# The slab under the deck, so the map reads as a platform over the nebula.
-	var slab := MeshInstance3D.new()
-	slab.name = "SpireSlab"
-	var box := BoxMesh.new()
-	box.size = Vector3(size.x, 4.0, size.y)
-	slab.mesh = box
-	slab.position.y = -2.03
-	slab.material_override = DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.45))
-	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(slab)
-	# Running lights along the slab's sides.
-	var strip_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.6)
-	for side in 4:
-		var a := side * PI * 0.5
-		var along_x := side % 2 == 0
-		var s := MeshInstance3D.new()
-		var sb := BoxMesh.new()
-		sb.size = Vector3((size.x if along_x else size.y) * 0.96, 0.08, 0.04)
-		s.mesh = sb
-		s.material_override = strip_mat
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		s.rotation.y = a
-		var off := (size.y if along_x else size.x) * 0.5 + 0.02
-		s.position = Vector3(sin(a) * off, -0.8, cos(a) * off)
-		parent.add_child(s)
+	SpireLook.deck(parent, half, CORE_X, BASE_PLAZA_RADIUS, 3.5)
 
 
 ## Size of the nebula floor. Bigger than the playable area so the camera
@@ -365,83 +315,8 @@ void fragment() {
 }
 """
 
-## The lane: dark hull plating with panel seams, team-lit guide strips along
-## both edges (your color on your half) and a faint signal-white center line.
-const LANE_SHADER := """
-shader_type spatial;
-render_mode shadows_disabled;
-
-uniform vec3 hull_col : source_color;
-uniform vec3 seam_col : source_color;
-uniform vec3 blue_col : source_color;
-uniform vec3 red_col : source_color;
-uniform vec3 mid_col : source_color;
-uniform float half_width = 3.5;
-varying vec3 world_pos;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-#AA
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	vec2 w = world_pos.xz;
-	// Plates 2.5 m long, three across; each a slightly different shade (patched).
-	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
-	vec2 cell = floor(w / plate);
-	vec2 f = fract(w / plate);
-	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
-	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
-	col = mix(col, seam_col, seam * 0.8);
-	// Guide strips: thin glowing bands just inside each edge.
-	float edge = abs(w.y);
-	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
-	vec3 team = w.x < 0.0 ? blue_col : red_col;
-	float fade = smoothstep(0.0, 6.0, abs(w.x));
-	vec3 glow = team * strip * fade * 1.1;
-	// Center line so you can read how far the wave has pushed.
-	float mid = aa_soft_line(0.05, 0.1, abs(w.x));
-	glow += mid_col * mid * 0.9;
-	ALBEDO = col;
-	ROUGHNESS = 0.55;
-	METALLIC = 0.3;
-	EMISSION = glow;
-}
-"""
-
-
 static func _ground(parent: Node3D) -> void:
-	var ground := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = FLOOR_SIZE
-	ground.mesh = plane
-	var neb := ShaderMaterial.new()
-	neb.shader = Shader.new()
-	neb.shader.code = ShaderAA.code(NEBULA_SHADER)
-	neb.set_shader_parameter("void_col", DarkRelay.VOID)
-	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
-	ground.material_override = neb
-	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(ground)
-
-	var lane := MeshInstance3D.new()
-	var strip := PlaneMesh.new()
-	strip.size = Vector2(FOUNTAIN_X * 2.0, 7)
-	lane.mesh = strip
-	lane.position.y = 0.01
-	var plating := ShaderMaterial.new()
-	plating.shader = Shader.new()
-	plating.shader.code = ShaderAA.code(LANE_SHADER)
-	plating.set_shader_parameter("hull_col", DarkRelay.HULL)
-	plating.set_shader_parameter("seam_col", DarkRelay.VOID)
-	plating.set_shader_parameter("blue_col", Color(0.3, 0.55, 1.0))
-	plating.set_shader_parameter("red_col", Color(1.0, 0.32, 0.28))
-	plating.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
-	plating.set_shader_parameter("half_width", 3.5)
-	lane.material_override = plating
-	parent.add_child(lane)
+	SpireLook.ground(parent, Vector2(FOUNTAIN_X * 2.0, 7.0))
 
 
 static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
@@ -461,14 +336,11 @@ static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
 	mi.material_override = Unit.make_ground_mat(Color(team_col, 0.08))
 	parent.add_child(mi)
 
-	# Glowing rim: the docking pad's edge lights.
-	var rim := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 5.9
-	ring.outer_radius = 6.05
-	rim.mesh = ring
-	rim.position = pos + Vector3(0, 0.05, 0)
-	rim.scale.y = 0.3
-	rim.material_override = DarkRelay.glow_mat(team_col, 2.0)
-	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(rim)
+	# The docking pad's edge (Lit Hull cue style, visuals/npc_cue.gd): a
+	# dashed team edge crawling slowly, inward ticks and a few motes
+	# circling it, instead of a plain glowing circle.
+	var edge := Node3D.new()
+	edge.name = "FountainEdge"
+	parent.add_child(edge)
+	edge.global_position = Vector3(pos.x, 0.0, pos.z)
+	NpcCue.marker(edge, 6.0, Color(team_col, 0.75), 10, 0.05, 0.06)

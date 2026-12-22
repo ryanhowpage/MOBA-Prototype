@@ -32,14 +32,32 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/session, POST /v1/logout | Rotate or revoke a refresh token. Reuse of a revoked token invalidates the account's remaining refresh tokens. |
 | GET /v1/me, POST /v1/me/name | Bearer session retrieves the profile or changes its unique display name. Renaming returns fresh credentials. |
 | GET /v1/me/matches | Bearer session retrieves the newest 20 results by default, up to 50. |
+| GET /v1/me/settings, PUT /v1/me/settings | Bearer session loads or saves the game's settings, item builds and Reactor pages for `?channel=main` or `?channel=dev` (separate copies). The body is `{rev, data}`, at most 256 KB; `rev` is the last one the client saw (0 for none), and a 409 returns the newer copy to merge. The service never reads `data`. |
+| GET /v1/me/progress | Bearer session retrieves the account's level, XP, Voyager Keys, Credits, unlocked Voyagers, badges and newest paid match for `?channel=main` or `?channel=dev` (separate progress). |
+| POST /v1/me/unlock | Spends a Voyager Key: body `{voyager}`. 409 without a Key or when the Voyager is already owned. |
+| POST /v1/me/badge | Wears a badge the account has: body `{badge}`, or `"none"`. |
+| POST /v1/me/test-as-new | DEV channel only: body `{on, reset}` shows the account the game as a new player sees it, and can start its DEV progress over. |
+| GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
+| GET /v1/ranked/me, POST /v1/ranked/queue, /leave, /accept, /pair | Bearer session with `?channel=`: the player's ranked standing, queue, pair, match and last result in one reply, and the actions that change it. See Ranked. |
+| GET /v1/ranked/top | Public top ten of the last rank for a channel. |
+| GET /v1/ranked/matches/{id}, POST .../cancel | Allowlisted game servers read a ranked match's seats, or end one that never got going and name who left. |
 | GET /admin | Discord-authenticated administrative search and account actions. |
 | GET /cup/v1/event, GET /cup/v1/teams | Public tournament signup state and the entered teams (no Discord names). |
 | POST /cup/v1/teams | Register a team; returns a private edit token. GET, PUT and DELETE /cup/v1/teams/{id} with that token view, edit and withdraw; POST .../checkin checks in; PUT .../logo uploads a logo. |
 | GET /admin/cup | Discord-authenticated tournament signup list: every team, place, players and Discord names, check-in, CSV and teams.json download, open or close signups, remove a team, finalize the field. |
 
-Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
+Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30, except `/v1/ranked/` at 150 because clients in the queue ask every few seconds. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
+
+## Levels, unlocks and badges
+
+`progression.json` holds every number: XP per match, what a level costs, Keys, the starters, the weekly rotation, and one line per Voyager (`id` as in `data/<id>.tres`, `class`, and `added` for the date a new one arrives, which opens it to everyone for `new_open_days`). `tests/voyager_unlock_smoke.gd` fails when a Voyager is missing. `progression.go` pays XP when a match report arrives and writes every change to `progress_ledger`, so a report sent twice pays once.
+
+- `enforce` turns locked Voyagers on per channel. While it is false for a channel, levels and Keys still count but everything is open.
+- `founders_before` is the date unlocks go LIVE (empty: not yet). Accounts made before it keep every Voyager and get the Founder badge.
+- Developer and Contributor badges are given on the admin page or with `give-badge`. DEV Tester comes from the Discord role. Creator belongs to the first ID in `ACCOUNTS_ADMIN_DISCORD_IDS`; that account shows no level to anyone. Creators, developers and testers have every Voyager, new ones included.
+- Join tickets carry the channel, level, unlocked Voyagers and worn badge, so a game server checks picks without asking the service. A server that hasn't reached the service yet locks nothing.
 
 ## Account administration
 
@@ -51,12 +69,28 @@ admin ban ACCOUNT 1d|7d|30d|permanent REASON
 admin unban ACCOUNT
 admin rename ACCOUNT DISPLAY NAME
 admin signout ACCOUNT
+admin give-badge ACCOUNT developer|contributor [WORK]
+admin take-badge ACCOUNT developer|contributor
 admin rotate-key
 ```
 
 Changes are recorded in `admin.log`. Grant or remove Discord admin IDs in the environment file. The admin flag updates at sign-in. Signing key rotation retains older public keys for existing sessions. The running service loads the new signer within 30 seconds or on SIGHUP. Publish refreshed public keys for game servers before relying on the new signer.
 
 SQLite uses WAL. After 09:00 UTC the service makes an online snapshot for the day and retains the newest 14 in `backups/`. Expired short-lived sign-in rows are cleaned hourly. Refresh records are kept for seven days after expiry for reuse detection. Restore a database snapshot with the service stopped into a clean state directory, retaining the original host keys and keeping the database and key material accessible only to the service user.
+
+## Ranked
+
+Every ranked number lives in `ranked.json`: ranks, placements, queue limits, penalties, hours, season and rewards. Code: `ranked_rating.go` (ratings, ranks, seasons), `ranked.go` (queue, accept, pairs, results). The game's side is in `net/ranked_match.gd` and `data/ranked_rules.tres`.
+
+Ranked ships closed. A channel takes players only when all three are true:
+
+1. `channels.<name>.open` is true.
+2. `channels.<name>.lobby` is the lobby service of a match server, such as `http://203.0.113.5:7780`. This service asks it for one match per ten accepted players.
+3. The Actions secret `RANKED_LOBBY_KEY` holds that server's `LOBBY_EVENT_KEY`. It is sealed like `DISCORD_CLIENT_SECRET`.
+
+That server also needs its IP in `ACCOUNTS_SERVER_IPS`, `ACCOUNTS_MODE=required`, and its public address in `ACCOUNTS_AUDIENCE`. In its `/etc/moba/lobby.env`, `RANKED_HOST=true` lifts the one-match limit of the small LIVE and DEV servers, and `MAX_MATCHES` sets how many matches its processor can carry, plus one for its always-on match.
+
+The queue and pairs live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
 
 ## Tournament signups
 

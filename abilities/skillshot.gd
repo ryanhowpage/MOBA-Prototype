@@ -118,22 +118,22 @@ func _advance_shot(delta: float) -> void:
 	var hit_door := not clipped.is_equal_approx(end)
 	if hit_door:
 		step = before.distance_to(clipped)
-	if not visual_only:
+	# Pinned travel checks contacts later, after shields and barriers.
+	var sweep := splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot
+	if not visual_only and (_pinned == null or sweep):
 		candidates = Game.enemies_of(team)
 		# Sail Shot (Vela): falloff goes by order along the shot, so enemies
 		# touched in the same frame are taken nearest first.
 		if ability != null and ability.pierce_falloff > 0.0 and candidates.size() > 1:
 			var from := before
 			var d := dir
-			candidates = candidates.duplicate()
 			candidates.sort_custom(func(a, b): return (a.global_position - from).dot(d) < (b.global_position - from).dot(d))
 		if fetching:
-			candidates = candidates.duplicate()
 			candidates.append(fetch_ally)
 		if shark_shot:
 			var origin := before - dir * _traveled
 			candidates = candidates.filter(func(u): return Game.flat_dist(origin, u.global_position) <= max_range)
-		if splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot:
+		if sweep:
 			step = _sweep_contacts(candidates, before, step, dual_hook or hitch or ability.kind == "blood_trail", pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
@@ -182,7 +182,7 @@ func _advance_shot(delta: float) -> void:
 				_done()
 				return
 			continue
-		if splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot or touched:
+		if sweep or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -201,15 +201,16 @@ func _advance_shot(delta: float) -> void:
 				if shared_hits.has(e) and ability != null:
 					dmg *= ability.extra_shot_share
 				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
+			var landed := true
 			if shark_shot and _shark_owner_valid():
 				caster.shark.shot_hit(caster, e, ability, dmg, global_position)
 			elif snag and _snag_owner != null and is_instance_valid(caster) and _snag_owner.get_ref() == caster and caster.hawser.shot_serial == _snag_serial:
 				caster.hawser.snag_hit(caster, e, _traveled, dmg, ability)
 			else:
-				AbilityRunner.hit(caster, e, dmg, ability)
-			if hitch and is_instance_valid(caster) and caster is Champion and caster.coupler != null:
+				landed = AbilityRunner.hit(caster, e, dmg, ability)
+			if landed and hitch and is_instance_valid(caster) and caster is Champion and caster.coupler != null:
 				CouplerKit.hitch(caster, e)
-			var can_proc: bool = e.is_proc_target()
+			var can_proc: bool = landed and e.is_proc_target()
 			if can_proc:
 				if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
 					caster.set("wall_speedup", ability.wall_speedup)

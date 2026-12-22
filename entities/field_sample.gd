@@ -115,49 +115,17 @@ func shown() -> bool:
 	return vt < 0 or vt == team
 
 
+## A clear vial in brass caps with a glowing sample inside
+## (PlacedGear.astronaut_sample), slow motes rising off it, and an NpcCue
+## marker on the ground so it reads from a distance (only the owner's team
+## sees it).
 func _build_visual() -> void:
-	_body = Node3D.new()
+	var tc := Game.team_color(team)
+	var glow := PlacedGear.sample_glow(tc)
+	_body = PlacedGear.astronaut_sample(tc)
 	add_child(_body)
-	var glow := Game.team_color(team).lerp(Color(0.6, 1.0, 0.9), 0.5)
-	# A clear vial with a glowing core and a cap.
-	var vial := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.14
-	cyl.bottom_radius = 0.14
-	cyl.height = 0.5
-	cyl.radial_segments = 10
-	vial.mesh = cyl
-	var glass := DarkRelay.glow_mat(Color(0.85, 0.95, 1.0), 0.5)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color.a = 0.35
-	vial.material_override = glass
-	_body.add_child(vial)
-	var core := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.1
-	sph.height = 0.2
-	core.mesh = sph
-	core.material_override = DarkRelay.glow_mat(glow, 3.5)
-	_body.add_child(core)
-	var cap := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.16
-	cm.bottom_radius = 0.16
-	cm.height = 0.08
-	cap.mesh = cm
-	cap.position.y = 0.29
-	cap.material_override = DarkRelay.hull_mat()
-	_body.add_child(cap)
-	# A ring on the ground so it reads from a distance.
-	var ring := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.55
-	t.outer_radius = 0.62
-	ring.mesh = t
-	ring.position.y = 0.05
-	ring.scale.y = 0.1
-	ring.material_override = DarkRelay.glow_mat(glow, 2.0)
-	add_child(ring)
+	PropLook.motes(_body, glow, {"sphere": 0.2, "amount": 6, "speed": 0.3, "life": 1.4, "size": 0.07})
+	NpcCue.marker(self, 0.6, Color(glow, 0.6), 0, 0.05, 0.15)
 
 
 func _animate() -> void:

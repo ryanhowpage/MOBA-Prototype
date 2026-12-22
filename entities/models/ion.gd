@@ -26,6 +26,13 @@ var _arc_mat: StandardMaterial3D
 var _dish_mat: StandardMaterial3D
 var _dish: Node3D
 var _cape: Array[Node3D] = []
+## Parts of the sculpted mesh that hang or spring, free to animate: the hood's
+## tip, the whip antenna on the left ear cup, the handset on its cord (left
+## hip) and the ring of buoy plates (right hip).
+var _hood_tip: Node3D
+var _whip: Node3D
+var _handset: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -33,6 +40,16 @@ func _build() -> void:
 	death_style = "side"
 	death_side = -1.0
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.0, "arm_len": 0.58})
+	# A hooded storm-caller: slow, measured breaths, a gliding step with
+	# the upper body swaying, scanning the field while he waits. The arc
+	# shot knocks him back a little; every spell twists through the hips.
+	motion_style({
+		"breath_rate": 1.7, "breath": 0.9, "sway_rate": 0.8, "sway": 1.1,
+		"fidget": "scan", "fidget_every": 9.0, "fidget_len": 2.9,
+		"hip_roll": 0.25, "swagger": 0.5, "nod": -0.1, "crouch": 0.1, "tilt": 0.35,
+		"atk_lean": 0.25, "atk_twist": 0.15, "atk_recoil": 0.35, "atk_follow": 4.2,
+		"cast_snap": 2.0, "cast_accent": "twist", "cast_amp": 1.5,
+	})
 	arm_swing = 0.2
 	# Deep hood with two eye points.
 	part(cyl(0.05, 0.21, 0.42, 8), mat_hull, Vector3(0, 0.04, -0.02), Vector3(-12, 0, 0), Vector3.ONE, head)
@@ -54,6 +71,10 @@ func _build() -> void:
 		_cape.append(p)
 	_arc_mat = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.3), 3.0)
 	_arc = part(box(1.0, 0.025, 0.025), _arc_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self)
+	_hood_tip = pivot(Vector3(0.022, 0.24, -0.15), head)
+	_whip = pivot(Vector3(0.236, 0.09, 0.034), head)
+	_handset = pivot(Vector3(0.232, 0.1, 0.03), hips)
+	_tags = pivot(Vector3(-0.232, 0.1, 0.03), hips)
 
 
 func _pose(_delta: float) -> void:
@@ -65,6 +86,29 @@ func _pose(_delta: float) -> void:
 	_dish.rotation = Vector3.ZERO
 	_arc_mat.emission_energy_multiplier = 1.5 + windup_blend * 2.0 + attack_kick * 3.0 + cast_pulse * 4.0 + absf(sin(time * 31.0)) * 1.5
 	_dish_mat.emission_energy_multiplier = 0.9 + cast_pulse * 5.0
+	# Scan flourish: the shoulder dish sweeps the field with his gaze.
+	var sweep := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	_dish.rotation.y -= 0.6 * cos(PI * (motion.fidget_t(time) if motion != null else 0.0)) * sweep
+	_dish_mat.emission_energy_multiplier += 1.5 * sweep
+	if time > 0.0:
+		var sway := sin(time * 1.7) * idle_weight()
+		var lag := gait_wave(-0.65)
+		var load_up := ease01(windup_blend) * (1.0 - ease01(attack_kick / 0.35))
+		var hit := ease01(attack_kick)
+		var trail := sin(PI * cast_t()) * cast_env()
+		_hood_tip.rotation = Vector3(-0.24 * lag + 0.18 * hit, 0, 0.16 * sway - 0.24 * trail)
+		_whip.rotation = Vector3(-0.25 * trail + 0.26 * attack_kick, 0, 0.13 * sway + 0.24 * gait_wave(-1.1))
+		_handset.rotation = Vector3(-0.32 * lag + 0.3 * trail, 0.08 * sway, 0.14 * hit)
+		_tags.rotation = Vector3(0.28 * gait_wave(-0.92) - 0.22 * hit, 0, -0.19 * trail)
+		arm_l.rotation.x += 0.13 * lag + 0.1 * sway
+		arm_r.rotation.x -= 0.13 * lag + 0.1 * sway
+		# Gather the current in front of the chest, snap it out at release.
+		_arm(arm_l, Vector3(-1.22, 0.0, -0.24), load_up)
+		_arm(arm_r, Vector3(-1.13, 0.0, 0.24), load_up)
+		_arm(arm_l, Vector3(-1.56, 0.0, 0.55), hit)
+		_arm(arm_r, Vector3(-1.69, 0.0, -0.53), hit)
+		torso.rotation.x += 0.1 * load_up - 0.16 * hit
+		_dish.rotation.x = 0.28 * load_up - 0.19 * hit
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
@@ -72,17 +116,17 @@ func _pose(_delta: float) -> void:
 			# Arc Pulse: lunge and stab; the right hand drives along the shot.
 			var stab := ease01(t / 0.12)
 			_arm(arm_r, Vector3(-1.55, 0.05, 0.02), stab * w)
-			_arm(arm_l, Vector3(0.55, 0.0, 0.25), stab * w)
+			_arm(arm_l, Vector3(-0.43, 0.08, 0.62), stab * w)
 			torso.rotation.y += 0.45 * stab * w
 			torso.rotation.x += 0.12 * stab * w
-			hips.position.y -= 0.1 * stab * w
-			leg_r.rotation.x -= 0.55 * stab * w
-			leg_l.rotation.x += 0.4 * stab * w
+			hips.position.y -= 0.065 * stab * w
+			leg_r.rotation.x -= 0.44 * stab * w
+			leg_l.rotation.x += 0.32 * stab * w
 			_dish.rotation.x = 0.45 * stab * w
 		"W":
 			# Static Field: palms spread low over the ground, cape on end.
-			var down := ease01(t / 0.1)
-			hips.position.y -= 0.1 * down * w
+			var down := ease01(t / 0.17)
+			hips.position.y -= 0.065 * down * w
 			leg_l.rotation.x -= 0.4 * down * w
 			leg_r.rotation.x += 0.35 * down * w
 			torso.rotation.x += 0.35 * down * w
@@ -90,35 +134,38 @@ func _pose(_delta: float) -> void:
 			_arm(arm_l, Vector3(-0.75, 0.0, 0.85), down * w)
 			_arm(arm_r, Vector3(-0.75, 0.0, -0.85), down * w)
 			for i in _cape.size():
-				_cape[i].rotation.x += (0.9 + 0.15 * (i % 2)) * down * w
+				_cape[i].rotation.x += (0.9 + 0.15 * (i % 2) + 0.11 * sin(TAU * t * 2.0 + i)) * down * w
 				_cape[i].rotation.z = (i - 2) * 0.18 * down * w
 		"E":
 			# Static Fan: arms open flat from crossed to wide as the shoulders sweep.
-			var open := ease01((t - 0.02) / 0.14)
-			var cross := 1.0 - open
-			_arm(arm_l, Vector3(-1.5, 0.0, lerpf(-0.55, 1.35, open)), ease01(t / 0.04) * w)
-			_arm(arm_r, Vector3(-1.5, 0.0, lerpf(0.55, -1.35, open)), ease01(t / 0.04) * w)
-			torso.rotation.y += lerpf(0.5, -0.4, open) * w
+			# Keep the palms ahead of the collar throughout the fan. A
+			# little inward yaw keeps the wide arc clear of the hood.
+			var open := ease01((t - 0.055) / 0.135)
+			var sweep_w := ease01(t / 0.06) * w
+			var spread := lerpf(-0.31, 0.98, open)
+			_arm(arm_l, Vector3(-1.34, -0.19 * open, spread), sweep_w)
+			_arm(arm_r, Vector3(-1.26, 0.19 * open, -spread), sweep_w)
+			torso.rotation.y += lerpf(0.48, -0.54, open) * sweep_w
 			torso.rotation.x -= 0.1 * open * w
-			head.rotation.z = (0.25 * cross - 0.2 * open) * w
-			leg_l.rotation.x -= 0.25 * w
-			leg_r.rotation.x += 0.2 * w
+			head.rotation.z = lerpf(0.24, -0.2, open) * sweep_w
+			leg_l.rotation.x -= 0.23 * sweep_w
+			leg_r.rotation.x += 0.18 * sweep_w
 		"R":
 			# Ion Storm: hands overhead, then heave the wave forward with a long step.
 			var up := ease01(t / 0.07)
 			var heave := ease01((t - 0.07) / 0.12)
-			var reach := lerpf(-2.9, -1.35, heave) * up
-			_arm(arm_l, Vector3(reach, 0.0, lerpf(0.3, 0.45, heave)), w)
-			_arm(arm_r, Vector3(reach, 0.0, lerpf(-0.3, -0.45, heave)), w)
+			var reach := lerpf(-2.68, -1.48, heave)
+			_arm(arm_l, Vector3(reach, 0.0, lerpf(0.3, 0.45, heave)), up * w)
+			_arm(arm_r, Vector3(reach, 0.0, lerpf(-0.3, -0.45, heave)), up * w)
 			torso.rotation.x += (-0.25 * up * (1.0 - heave) + 0.45 * heave) * w
 			head.rotation.x += (-0.4 * up * (1.0 - heave) + 0.1 * heave) * w
-			hips.position.y -= 0.22 * heave * w
+			hips.position.y -= 0.145 * heave * w
 			hips.position.z += 0.1 * heave * w
-			leg_l.rotation.x -= 0.75 * heave * w
-			leg_r.rotation.x += 0.55 * heave * w
+			leg_l.rotation.x -= 0.63 * heave * w
+			leg_r.rotation.x += 0.48 * heave * w
 			for i in _cape.size():
 				_cape[i].rotation.x = lerpf(_cape[i].rotation.x, 0.9 + 0.1 * sin(time * 30.0 + i), heave * w)
-			_dish.rotation.y = t * 30.0 * w
+			_dish.rotation.y = TAU * ease01(t / 0.84)
 			_arc_mat.emission_energy_multiplier += 3.0 * w
 	if cast_pulse > 0.0:
 		_feet_on_floor()
@@ -131,7 +178,7 @@ func _pose(_delta: float) -> void:
 	if span > 0.01:
 		_arc.look_at_from_position(mid, b, Vector3.UP)
 		_arc.rotate_object_local(Vector3.UP, PI * 0.5)
-	_arc.scale = Vector3(span, 1.0 + absf(sin(time * 47.0)) * 1.5, 1.0)
+	_arc.scale = Vector3(maxf(span, 0.01), 1.0 + absf(sin(time * 47.0)) * 1.5, 1.0)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
@@ -171,8 +218,20 @@ func _sole_low(leg: Node3D) -> float:
 func _death_extra(d: float) -> void:
 	# The arc sputters and dies, the cape goes slack and the dish droops.
 	var out := ease01(d / 0.6)
+	hips.position.y = hip_height - 0.25 * ease01(d / 0.4)
+	torso.rotation = torso.rotation.lerp(Vector3.ZERO, out)
+	head.rotation.x = 0.23 * out
+	_hood_tip.rotation = Vector3(0.19, 0, 0.57) * out
+	_whip.rotation = Vector3(-0.36, 0, 0.5) * out
+	_handset.rotation = Vector3(-0.44, 0, 0.31) * out
+	_tags.rotation = Vector3(0.32, 0, 0.38) * out
+	_dish.rotation.y *= 1.0 - out
+	_dish_mat.emission_energy_multiplier *= 1.0 - out
+	_arc_mat.emission_energy_multiplier *= 1.0 - out
+	if d >= 0.7:
+		_arc.transform = Transform3D.IDENTITY
 	_arc.visible = d < 0.7 and sin(d * 90.0) > -0.3 + out
-	_arc.scale.y *= 1.0 - out
+	_arc.scale.y *= maxf(1.0 - out, 0.01)
 	for i in _cape.size():
 		_cape[i].rotation = Vector3(0.05 * (1.0 - out), 0, 0)
 	_dish.rotation.x = 0.9 * out

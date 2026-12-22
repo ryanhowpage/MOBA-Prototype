@@ -80,6 +80,10 @@ func _map(map: String) -> void:
 		return
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.process_mode = Node.PROCESS_MODE_DISABLED
+	if map == "prime":
+		_check_block_face(map, Vector2(-50.39626, 0.10841), Vector2(-47.98374, 1.89159))
+	elif map == "delta":
+		_check_block_face(map, Vector2(-41.22232, 26.70184), Vector2(-43.09064, 29.04905))
 	var bases := _bases(map)
 	_walls_in_place(map, bases)
 	_bases_inside(map, bases)
@@ -92,6 +96,20 @@ func _map(map: String) -> void:
 	_camp_kinds(map)
 	await _blocks_walking(map, bases)
 	await _waves_and_gates(map)
+
+
+## These rays graze a visible jungle corner without crossing its unpadded outline.
+func _check_block_face(map: String, start: Vector2, end: Vector2) -> void:
+	var sight := SightBlockers.current()
+	var dir := start.direction_to(end)
+	var reach := start.distance_to(end)
+	_check(sight.blocked(start, end) and sight.blocked(end, start), "%s: the drawn corner blocks sight both ways" % map)
+	var hit := sight.cast(start, dir, reach)
+	_check(hit > 0.01 and hit < reach, "%s: ward preview ray stops at the drawn face" % map)
+	var face := start + dir * hit
+	_check(sight.can_see_point(start, face - dir * 0.01, 0.4), "%s: a Voyager at the open side of the face stays visible" % map)
+	var inside := face + dir * 0.01
+	_check(is_zero_approx(BotAI._sight_area(sight, Vector3(inside.x, 0, inside.y), 5.0)), "%s: bots reject a ward inside the drawn corner" % map)
 
 
 ## The base walls are in the map's one LaneWalls, thick enough for the fog.

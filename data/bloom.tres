@@ -26,8 +26,8 @@ display_name = "Spore Cloud"
 kind = "field"
 cooldown = 12.0
 mana_cost = 55.0
-damage = 20.0
-ap_ratio = 0.2
+damage = 23.0
+ap_ratio = 0.23
 damage_type = "energy"
 cast_range = 8.0
 radius = 2.2
@@ -36,7 +36,7 @@ duration = 3.0
 slow_pct = 0.3
 slow_duration = 0.6
 heal_shield_power_ratio = 2.0
-damage_per_rank = 5.0
+damage_per_rank = 6.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -104,8 +104,8 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Choking Spores"
-description = "Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 10 more damage per second."
-ability_mods = {"W": {"heal_cut_pct": 0.5, "heal_cut_duration": 1.0, "damage": 10.0}}
+description = "Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 12 more damage per second."
+ability_mods = {"W": {"heal_cut_pct": 0.5, "heal_cut_duration": 1.0, "damage": 12.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_15_2"]
@@ -162,7 +162,8 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 script = ExtResource("1_champ")
 display_name = "Bloom"
 champion_class = "Enchanter"
-color_tint = Color(0.382, 0.850, 0.476, 1)
+color_tint = Color(0.582, 0.850, 0.382, 1)
+color_mark = "stripes"
 title = "Hydroponics botanist"
 faction = "Kestrel"
 lore = "Keeps Kestrel fed from a greenhouse ring that should have died years ago. Bloom's spores heal friends and choke everyone else."

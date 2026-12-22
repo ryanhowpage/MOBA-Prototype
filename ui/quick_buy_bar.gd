@@ -31,7 +31,7 @@ func _ready() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	add_child(row)
-	_label = DarkRelay.label("Quick Buy", 13)
+	_label = DarkRelay.label("Quick Buy", DarkRelay.FS_SMALL)
 	_label.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_label.add_theme_constant_override("outline_size", 4)
@@ -44,16 +44,17 @@ func _ready() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(PIN_SIZE, PIN_SIZE)
+		b.theme_type_variation = DarkRelay.ICON_BUTTON
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 		b.pressed.connect(_on_pin_clicked.bind(i))
 		b.gui_input.connect(_on_pin_input.bind(i))
 		row.add_child(b)
 		_pins.append(b)
 	_next = Button.new()
 	_next.focus_mode = Control.FOCUS_NONE
-	_next.add_theme_font_size_override("font_size", 14)
+	_next.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_next.custom_minimum_size = Vector2(0, PIN_SIZE)
 	_next.clip_text = true
 	_next.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -70,17 +71,19 @@ func _process(_delta: float) -> void:
 		return
 	var champ = shop.champ
 	var qb: QuickBuy = shop.quick_buy
-	var next := shop.suggested_next()
+	var can_shop: bool = champ.can_shop()
+	var next := shop.suggested_next() if can_shop and not Game.game_over else null
 	var step := Shop.next_step_toward(champ, next) if next != null else null
-	_next.visible = champ.can_shop() and step != null and not Game.game_over
+	_next.visible = step != null
 	if _next.visible:
-		_next.text = "Buy Next: %s %d" % [step.display_name, Shop.buy_price(champ, step)]
-		_next.tooltip_text = "Buys %s for %d gold%s." % [step.display_name, Shop.buy_price(champ, step),
+		var price := Shop.buy_price(champ, step)
+		_next.text = "Buy Next: %s %d" % [step.display_name, price]
+		_next.tooltip_text = "Buys %s for %d gold%s." % [step.display_name, price,
 				"" if step == next else " toward %s" % next.display_name]
 	var items := qb.items()
 	(_label.get_parent() as Control).visible = not items.is_empty()
-	_label.text = "Quick Buy (Paused)" if qb.paused() and champ.can_shop() else "Quick Buy"
-	var working := qb.active_target() if champ.can_shop() else null
+	_label.text = "Quick Buy (Paused)" if qb.paused() and can_shop else "Quick Buy"
+	var working := qb.active_target() if can_shop else null
 	for i in _pins.size():
 		var b: Button = _pins[i]
 		b.visible = i < items.size()

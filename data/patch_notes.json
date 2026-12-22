@@ -2,6 +2,861 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "Visual Overhaul",
+			"title": "New: Visual Overhaul",
+			"order": 0,
+			"notes": [
+				"New models for every Voyager, minion, jungle monster, objective and structure: smooth sculpted bodies with painted gear in place of stacked blocks. Every Voyager breathes, idles, walks, attacks and casts its own way.",
+				"Relay Prime, The Delta and The Spire have sculpted walls, new lighting and color, a painted minimap and their own ambient life, such as void rays, scrap gulls and sky whales.",
+				"Every ability looks different from every other, and ability colors stay clear of the blue, red and green team colors. Ability zones have one crisp rim, so stuns, slows and damage read on any floor.",
+				"Every Voyager recalls and dies its own way. Destroyed towers, lane gates and cores crumble and leave rubble for the rest of the match (visual only, nothing blocks movement).",
+				"New portraits and splash art for every Voyager, and new icons for every ability, utility spell and item.",
+				"New sounds for basic attacks, abilities and recalls, and each map has its own quiet ambient sound.",
+				"For more frames on slower graphics cards: Settings > Video has Post-Processing (Off, Low, High), Map Atmosphere and Menu Background."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "The Reactor",
+			"title": "New: The Reactor",
+			"order": 1,
+			"notes": [
+				"A point page you set before the match, from the Reactor tile in Voyager select, the online draft or Items And Builds. Spend 21 points across three trees: Weapons, Hull and Systems.",
+				"A tree with 10 points opens one Module, a stronger effect with its own look and sound. There are 24 Modules, and you can choose across classes.",
+				"Optional Strain: take a drawback (Thin Hull, Leaky Tank, Loud Engine or Slow Spool) for 2 more points.",
+				"Save up to 10 pages. Each Voyager remembers its last page, and Recommended follows its class. All numbers are a first pass."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "Practice Tool",
+			"title": "New: Practice Tool",
+			"order": 2,
+			"notes": [
+				"The Practice Range has a Practice Tool window (F4): swap Voyagers, set your level and gold, load a build, and turn on No Cooldowns, Infinite Mana, Free Items or Invulnerable.",
+				"Pause or speed up the clock, send or freeze minion waves, add practice turrets, and place dummies with their own health and resists. A damage meter shows your last combo and DPS."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "Draft Tool",
+			"title": "New: Draft Tool",
+			"order": 3,
+			"notes": [
+				"Collection > Draft Tool plans drafts outside a match: a Pick/Ban Planner in the real tournament order, Tier Lists you can share with a code, and a Mock Draft against a Draft AI.",
+				"Plans and mock drafts can run Bo3 or Bo5 with team fearless. Play This Draft starts a bot game with the finished teams."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "Chat And Pings",
+			"title": "New: Chat And Pings",
+			"order": 4,
+			"notes": [
+				"Text chat: Enter for your team, Shift+Enter for everyone. Click a name in the chat to mute it.",
+				"Smart pings: Alt + left-click an ability, item slot or objective timer to tell your team its state. A ping on an enemy sticks to them while your team can see them.",
+				"Hold Ctrl and drag on the minimap to draw a line your team sees for 4 seconds."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "Controls",
+			"title": "New: Controls",
+			"order": 5,
+			"notes": [
+				"Each ability key can be Quick Cast, Quick Cast With Indicator or Normal Cast (Settings > Controls > Casting).",
+				"Abilities and attack-move can be aimed on the minimap. The minimap has a size slider, a left or right corner, and Voyager portraits.",
+				"Hold ` (the key left of 1) to target Voyagers only. The arrow keys and a middle-mouse drag pan the camera.",
+				"New in-game cursors that show what you can attack, with a size setting. Settings > Video can turn them off."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "Menus",
+			"title": "New: Menus",
+			"order": 6,
+			"notes": [
+				"A live 3D scene plays behind the main menu, and your pick stands on a 3D pedestal in Voyager select.",
+				"The Voyagers, Items And Builds and Patch Notes screens are redesigned, with search and filters for Voyagers. The HUD, shop and settings share one new look."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "New",
+			"heading": "Relay Prime Jungle",
+			"title": "New: Relay Prime Jungle",
+			"order": 7,
+			"notes": [
+				"Each quarter of the jungle is now three clear routes with big walls between them, in place of about 80 small blocks. Each team's half of a side lane has three openings into the jungle, with brush just inside.",
+				"The Overclock Sentinel, Scrap Scouts and Raider pack camps moved into their own clearings."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Thrum",
+			"title": "Voyagers: Thrum",
+			"order": 8,
+			"notes": [
+				"The Drone Druid is now named Thrum. Same kit, still Keeper of the Swarm.",
+				"His buffed minions show a leaf-green aura and a small icon for each buff they carry."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Comet",
+			"title": "Voyagers: Comet",
+			"order": 9,
+			"notes": [
+				"New model: Comet is now the comet itself, a floating nucleus with a glowing tail and two orbiting ice shards that do the punching."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Coil",
+			"title": "Voyagers: Coil",
+			"order": 10,
+			"notes": [
+				"Polar Slam also scales with 30% NRG and Magnetic Collapse with 35% NRG."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Null",
+			"title": "Voyagers: Null",
+			"order": 11,
+			"notes": [
+				"Void Edge also scales with 20% NRG."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Parsec",
+			"title": "Voyagers: Parsec",
+			"order": 12,
+			"notes": [
+				"Ram also scales with 25% NRG."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Redshift",
+			"title": "Voyagers: Redshift",
+			"order": 13,
+			"notes": [
+				"Slip also scales with 20% NRG."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Strafe",
+			"title": "Voyagers: Strafe",
+			"order": 14,
+			"notes": [
+				"Pin Down also scales with 30% NRG."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Voyagers",
+			"heading": "Tachyon",
+			"title": "Voyagers: Tachyon",
+			"order": 15,
+			"notes": [
+				"Echo Round also scales with 20% NRG."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Arc Driver",
+			"title": "Items: Arc Driver",
+			"order": 16,
+			"notes": [
+				"New passive, Capacitor Tap: your first ability hit on an enemy Voyager each cast deals bonus kinetic damage equal to 20 + 2.5% of your max mana (at most once every 2 s)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Bloodglass Edge",
+			"title": "Items: Bloodglass Edge",
+			"order": 17,
+			"notes": [
+				"New passive, Drink Deep: your lifesteal and spell drain heal 40% more when the enemy you hit is below 50% health."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Chrono Spindle",
+			"title": "Items: Chrono Spindle",
+			"order": 18,
+			"notes": [
+				"New passive, Wind Back: casting your ultimate makes your Q, W and E cooldowns 30% shorter for the next 10 s (cooldowns started in that window)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Coolant Halo",
+			"title": "Items: Coolant Halo",
+			"order": 19,
+			"notes": [
+				"New passive, Chill Vent: your ability damage lowers the enemy Voyager's attack speed by 20% for 2 s (once every 4 s per enemy)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Cycle Edge",
+			"title": "Items: Cycle Edge",
+			"order": 20,
+			"notes": [
+				"New passive, Recharge Loop: your basic attacks on enemy Voyagers cut your Q, W and E cooldowns by 20% of their total cooldown (at most once per second)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Drain Prism",
+			"title": "Items: Drain Prism",
+			"order": 21,
+			"notes": [
+				"New passive, Backscatter: 25% of the healing from your spell drain also restores mana."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Fracture Emitter",
+			"title": "Items: Fracture Emitter",
+			"order": 22,
+			"notes": [
+				"New passive, Fault Line: hitting the same enemy Voyager with 3 abilities within 4 s deals bonus energy damage equal to 5% of their max health (10 s cooldown per enemy)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Fusion Lattice",
+			"title": "Items: Fusion Lattice",
+			"order": 23,
+			"notes": [
+				"New passive, Fusion Output: you gain NRG equal to 4% of your max mana."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Hairtrigger Carbine",
+			"title": "Items: Hairtrigger Carbine",
+			"order": 24,
+			"notes": [
+				"New passive, Target Overlay: your attack crits mark the enemy for 3 s. Marked enemies take 6% more damage from your allies."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Hull Piercer",
+			"title": "Items: Hull Piercer",
+			"order": 25,
+			"notes": [
+				"New passive, Seam Finder: you deal 10% more kinetic damage to enemy Voyagers who have more max health than you."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Hullbreaker Lance",
+			"title": "Items: Hullbreaker Lance",
+			"order": 26,
+			"notes": [
+				"New passive, Split Plating: your attack crits on an enemy Voyager lower their Kinetic Resist by 4 for 4 s, stacking up to 3 times (12).",
+				"Now grants 25 KIN instead of 30."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Leech Core",
+			"title": "Items: Leech Core",
+			"order": 27,
+			"notes": [
+				"New passive, Overdraw: your spell drain heals twice as much while you are below 40% health."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Lifeline Rig",
+			"title": "Items: Lifeline Rig",
+			"order": 28,
+			"notes": [
+				"New passive, Spare Cells: casting your ultimate heals you for 8% of your max health over 3 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Nanite Reaver",
+			"title": "Items: Nanite Reaver",
+			"order": 29,
+			"notes": [
+				"New passive, Swarm Reserve: lifesteal healing you get at full health becomes a shield, up to 40 + 8 per level, that lasts 5 s.",
+				"Now grants 14% lifesteal instead of 16%."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Nebula Veil",
+			"title": "Items: Nebula Veil",
+			"order": 30,
+			"notes": [
+				"New passive, Scatter Field: the first enemy ability that damages you every 20 s deals 25% less damage, and your next ability within 4 s deals 30 bonus energy damage."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Nova Lattice",
+			"title": "Items: Nova Lattice",
+			"order": 31,
+			"notes": [
+				"New passive, Nova Burst: your spell crits on an enemy Voyager also deal 25% of the crit's damage to other enemies within 3 m."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Overclock Rail",
+			"title": "Items: Overclock Rail",
+			"order": 32,
+			"notes": [
+				"New passive, Punch Through: your attack crits ignore 20% of the target's Kinetic Resist."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Polarity Edge",
+			"title": "Items: Polarity Edge",
+			"order": 33,
+			"notes": [
+				"New passive, Reverse Polarity: when an enemy Voyager's ability damages you, your next basic attack within 4 s deals 20 + 8% of your bonus health as energy damage and heals you for that much (6 s cooldown)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Pulsar Focus",
+			"title": "Items: Pulsar Focus",
+			"order": 34,
+			"notes": [
+				"New passive, Piercing Beat: your energy damage deals 40% more damage to shields.",
+				"Now grants 45 NRG instead of 50."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Pulse Repeater",
+			"title": "Items: Pulse Repeater",
+			"order": 35,
+			"notes": [
+				"New passive, Hot Barrel: every 3rd basic attack deals 30 bonus energy damage."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Quantum Shiv",
+			"title": "Items: Quantum Shiv",
+			"order": 36,
+			"notes": [
+				"New passive, Half-Phased: every 4th basic attack on an enemy Voyager ignores all of their Kinetic Resist."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Ravager Gauntlet",
+			"title": "Items: Ravager Gauntlet",
+			"order": 37,
+			"notes": [
+				"New passive, Ravenous: each ability hit on an enemy Voyager gives you +5 KIN for 4 s, stacking up to 3 times (+15)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Reservoir Plating",
+			"title": "Items: Reservoir Plating",
+			"order": 38,
+			"notes": [
+				"New passive, Cell Reserve: dropping below 35% health shields you for 60 + 10% of your max mana for 3 s (60 s cooldown).",
+				"Now grants 225 health instead of 250."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Riot Gauntlet",
+			"title": "Items: Riot Gauntlet",
+			"order": 39,
+			"notes": [
+				"New passive, Riot Control: when an enemy Voyager's basic attack hits you, your next basic attack within 3 s deals 20 + 6% of your bonus health as kinetic damage and slows them by 20% for 1 s (5 s cooldown)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Singularity Core",
+			"title": "Items: Singularity Core",
+			"order": 40,
+			"notes": [
+				"New passive, Dense Matter: your NRG is increased by 12%."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Surge Bracer",
+			"title": "Items: Surge Bracer",
+			"order": 41,
+			"notes": [
+				"New passive, Surge Guard: after your ability damages an enemy Voyager within 3 m, you take 12% less damage for 2 s (6 s cooldown)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Thermal Cutter",
+			"title": "Items: Thermal Cutter",
+			"order": 42,
+			"notes": [
+				"New passive, Thermal Bite: every 3rd basic attack on the same enemy Voyager burns them for 3% of their max health as energy damage over 3 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Void Siphon",
+			"title": "Items: Void Siphon",
+			"order": 43,
+			"notes": [
+				"New passive, Void Hunger: your abilities deal 10% more damage to enemy Voyagers, and your spell drain heals twice as much from them."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Items",
+			"heading": "Zenith Orb",
+			"title": "Items: Zenith Orb",
+			"order": 44,
+			"notes": [
+				"New passive, Peak Output: your spell crits cut that ability's cooldown by 15%."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Systems",
+			"heading": "Teleports",
+			"title": "Systems: Teleports",
+			"order": 45,
+			"notes": [
+				"The base teleport (T in your fountain) now lands only at a Signal Cell beacon your team has planted, no longer at towers or recaptured ruins.",
+				"Relay Transit can also land beside an allied lane minion. It cancels without starting its cooldown if the target disappears during the channel."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Systems",
+			"heading": "Scoreboard",
+			"title": "Systems: Scoreboard",
+			"order": 46,
+			"notes": [
+				"Rows show each Voyager's portrait and utility spell icons. A dead Voyager's portrait goes gray with its respawn countdown."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Systems",
+			"heading": "Bots",
+			"title": "Systems: Bots",
+			"order": 47,
+			"notes": [
+				"Bots last-hit far more reliably, stay on their lanes longer and finish their wave before leaving or recalling.",
+				"Bots no longer stand around the Salvage drones or a gate for minutes."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Systems",
+			"heading": "Performance",
+			"title": "Systems: Performance",
+			"order": 48,
+			"notes": [
+				"Fixed a freeze in the first second of every match and again when the first minions arrived. Loading takes about a second longer in exchange."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Systems",
+			"heading": "Bug Fixes",
+			"title": "Systems: Bug Fixes",
+			"order": 49,
+			"notes": [
+				"Voyagers no longer start or respawn inside or hidden behind the fountain turret.",
+				"The Controls list no longer breaks words across lines, and the health bar no longer shows more than your maximum.",
+				"Settings > Gameplay now shows your saved Camera and Portrait Position choices instead of the defaults.",
+				"Fast Recall now fills the recall bar over the actual channel time for players and spectators.",
+				"Sight now stops at the drawn edge of jungle blocks.",
+				"Leaving an online match while it loads no longer causes errors."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.17",
+			"group": "Systems",
+			"heading": "Online Play",
+			"title": "Systems: Online Play",
+			"order": 50,
+			"notes": [
+				"Network protocol 134: update the game with the launcher to keep playing online."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Sharkbite",
+			"title": "New: Sharkbite",
+			"order": 100,
+			"notes": [
+				"New Voyager: Sharkbite, The Repo Shark (Fighter/Assassin, Drifter). A robot bounty hunter with no mana. Fighting fills his Shark Bar, and a full bar calls his robo-shark Jarvis for a 12 s ride that every hit on an enemy Voyager resets.",
+				"On foot he stacks up to 3 Bite Marks on a Voyager, each adding 5% damage. Riding Jarvis, he consumes the marks for bonus damage and healing, and Last Bite finishes low-health targets. All his dashes go over walls.",
+				"New rivals: Unpaid Tab (Sharkbite and Redshift). On opposite teams, taking part in the rival's takedown grants 40 bonus gold and 10% move speed for 30 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Geyser",
+			"title": "New: Geyser",
+			"order": 101,
+			"notes": [
+				"New Voyager: Geyser, The Ice Moon (Engage/Warden, Drifter). Every ability leaves a crack that erupts and knocks enemies up. Crackline erupts along a line, Steam Mantle shields him and scalds nearby enemies, Blowhole leaps into a group, and Cryovolcano erupts in three rings.",
+				"New bond: Sleeper's Spring (Rime and Geyser). A crack erupting inside Rime's Cryo Field deals 25% bonus damage and slows enemies by 15% for 2 s. New rivals: The Thaw (Geyser and Flashpoint). A takedown against the rival grants 40 bonus gold and 20 ability haste for 30 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Coupler",
+			"title": "New: Coupler",
+			"order": 102,
+			"notes": [
+				"New Voyager: Coupler, The Freight Link (Engage/Tank, Halcyon). He chains enemies together so crowd control on one spreads to the others. Hitch Chain links two enemies, Buffer shields him for each linked enemy in reach, Drawbar pulls their partners in and stuns the target, and Runaway Train drags up to 3 Voyagers away.",
+				"New bond: Escort Chain (Keel and Coupler). When Keel stuns an enemy Voyager with Anchor Drop, Hitch Chain refreshes, and a link it makes on that enemy within 3 s lasts 1 s longer."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Hawser",
+			"title": "New: Hawser",
+			"order": 103,
+			"notes": [
+				"New Voyager: Hawser, The Mooring Rigger (Fighter/Warden, Halcyon). She fights with the tip of a weighted cable, which deals bonus damage and heals her. Whipcrack slows at the tip, Snag lets her pull an enemy in or reel herself to it, Belay anchors her so she can't be moved, and Hard Over flings nearby Voyagers.",
+				"New bond: Tied Off (Hawser and Vela). When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "NRG Fighter Items",
+			"title": "New: NRG Fighter Items",
+			"order": 104,
+			"notes": [
+				"Galvanic Shard (850 gold): 20 NRG and 175 health. Builds into Surge Bracer and Snare Dynamo.",
+				"Surge Bracer (1,500 gold): 35 NRG, 150 health and 30 Kinetic Resist.",
+				"Snare Dynamo (1,650 gold): 45 NRG, 250 health and 10 ability haste. Drag Field: your energy damage to an enemy Voyager slows them by 25% for 1.5 s and gives you +0.4 move speed for 1.5 s, once every 4 s.",
+				"The shop guide suggests Surge Bracer for Breach, Ferrite and Summit, and Snare Dynamo for Comet, Geyser, Lagrange, Regolith and Salvor."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Match Loading Screen",
+			"title": "New: Match Loading Screen",
+			"order": 105,
+			"notes": [
+				"The loading screen shows every Voyager, their loadout and each player's progress."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Music",
+			"title": "New: Music",
+			"order": 106,
+			"notes": [
+				"New title screen and Voyager select music, and spectators get their own track during Voyager select. All of it loops without a break."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Voyagers",
+			"heading": "Capcom",
+			"title": "Voyagers: Capcom",
+			"order": 107,
+			"notes": [
+				"Manifest now drops an extra crate of the next type with every spell, on the nearest ally within 7 m or at Capcom's feet.",
+				"New E: Homing Beacon replaces Ground Track. Tag an ally (or Capcom) within 9 m for 4 s, and every crate Capcom drops lands on them and opens at once.",
+				"Resupply also gives every ally within 7 m 25% of each crate's heal, shield and speed when the crates land.",
+				"New level 20 talents: Long Beacon (Homing Beacon lasts 2 s longer) and Strong Signal (its crates are 20% stronger) replace Far Scan and Team Uplink."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Voyagers",
+			"heading": "Goobler",
+			"title": "Voyagers: Goobler",
+			"order": 108,
+			"notes": [
+				"Fixed: Solar Flare now gives him move speed when his pet is down, as its tooltip says (it gave attack speed)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Voyagers",
+			"heading": "Lagrange",
+			"title": "Voyagers: Lagrange",
+			"order": 109,
+			"notes": [
+				"Fixed: Transfer Orbit now winds up faster on an ally she Co-Orbited in the last 5 s, as Co-Orbit's tooltip says."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Items",
+			"heading": "Mender Pylon",
+			"title": "Items: Mender Pylon",
+			"order": 110,
+			"notes": [
+				"Now benefits from allied heal power, including the bonus on the item itself, and heals for exactly the listed 4 s.",
+				"Fixed: it no longer deals damage its tooltip never mentioned."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Items",
+			"heading": "Phase Blinker",
+			"title": "Items: Phase Blinker",
+			"order": 111,
+			"notes": [
+				"Fixed: it no longer deals damage its tooltip never mentioned."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Items",
+			"heading": "Charge Beacon",
+			"title": "Items: Charge Beacon",
+			"order": 112,
+			"notes": [
+				"Fixed: it now centers on you instead of picking an ally."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Shop",
+			"title": "Systems: Shop",
+			"order": 113,
+			"notes": [
+				"Class tabs under the search bar show the items made for each class, and the left rail filters by stat. The two combine, and any Voyager can still buy any item.",
+				"Clear Filters resets the class and stat tabs as well as search and Can Afford."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Wards",
+			"title": "Systems: Wards",
+			"order": 114,
+			"notes": [
+				"A ward or sweep aimed into or past a wall or jungle block now lands on the far side when that is closer to where you clicked, up to 2 m past its normal range."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Bonds",
+			"title": "Systems: Bonds",
+			"order": 115,
+			"notes": [
+				"Polished Plates (Photon and Albedo): Laser bends off Albedo with or without Mirror Plate, and Photon's attacks that pass Albedo while Mirror Plate is up bounce to the nearest enemy for bonus damage. Cooldown 6 s.",
+				"Shade and Green (Mirage and Bloom): also works with Graft, and when Bloom or its target stands within 4 m of Mirage. Cooldown 8 s.",
+				"Yard and Builder (Drydock and Truss): when Drydock comes within 4 m of Truss's turrets, they repair and take less damage for 5 s. Cooldown 20 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Maps",
+			"title": "Systems: Maps",
+			"order": 116,
+			"notes": [
+				"Jungle blocks and cover blocks are drawn 0.4 m wider, matching where walking stops, and sight now stops at their drawn edge.",
+				"Towers block walking at the edge of their hex pad (1.3 m from the center, was 1.0 m). Lane gates block walking only at their two pylons, so the gap under the light bar is open. Attack range and target size are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Menus",
+			"title": "Systems: Menus",
+			"order": 117,
+			"notes": [
+				"UI Scale has a new Auto setting, now the default: menus and the HUD scale with your window. A UI Scale you picked before is kept.",
+				"Play Vs Bots has a button for each map, and the main menu, online screen, settings, key bindings and Items And Builds are easier to read.",
+				"Patch Notes has a list of days that jumps to any day, and patches are now numbered. This is Patch 0.16."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Tooltips",
+			"title": "Systems: Tooltips",
+			"order": 118,
+			"notes": [
+				"Every Voyager and item tooltip was checked against what the game does, and about 180 were corrected.",
+				"Passive tooltips show percentage effects as percentages."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Performance",
+			"title": "Systems: Performance",
+			"order": 119,
+			"notes": [
+				"Leaving a match no longer stutters, matches prepare effects and sounds while loading, and status effects cost less in busy fights."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Fixes",
+			"title": "Systems: Fixes",
+			"order": 120,
+			"notes": [
+				"Title music resumes when you return to the menu after a match, and spectators no longer hear menu music after the match starts.",
+				"Homing Beacon crates respect the viewer's fog of war.",
+				"Play Again releases the old match right away.",
+				"Fixed an error when Null's Event Void landing effect ended after it was already removed."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Online Play",
+			"title": "Systems: Online Play",
+			"order": 121,
+			"notes": [
+				"Online matches use about 39% less bandwidth."
+			]
+		},
+		{
 			"date": "2026-12-14",
 			"patch": "0.15",
 			"group": "New",

@@ -25,8 +25,12 @@ var known_ready_at: Array = []
 var watcher_ready_at: Array = []
 
 var _core: MeshInstance3D
-var _ring: MeshInstance3D
-var _ring_mat: StandardMaterial3D
+var _marker: MeshInstance3D
+var _motes: CPUParticles3D
+var _lamp: StandardMaterial3D
+## Whether the visuals last showed it lit (null before the first frame), so
+## the take and relight moments play once.
+var _shown_lit = null
 
 
 func configure(layout: MapLayout) -> void:
@@ -65,39 +69,20 @@ func _note_seen() -> void:
 			known_ready_at[t] = ready_at
 
 
+## The service pad and its repair arms holding a lit cross
+## (SharedGear.repair_node); an NpcCue marker (dashed edge, inward chevrons,
+## circling motes) shows the pickup reach, and the lights on the arms go dark
+## with the cross.
 func _ready() -> void:
-	var pad := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = pickup_radius + 0.25
-	disc.bottom_radius = pickup_radius + 0.35
-	disc.height = 0.08
-	pad.mesh = disc
-	pad.position.y = 0.04
-	var hull := DarkRelay.hull_mat()
-	DarkRelay.add_rim(hull, PAD_COL, 0.04, 1.4)
-	pad.material_override = hull
-	add_child(pad)
-
-	_ring = MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = pickup_radius - 0.05
-	torus.outer_radius = pickup_radius + 0.1
-	_ring.mesh = torus
-	_ring.position.y = 0.1
-	_ring_mat = DarkRelay.glow_mat(PAD_COL, 2.0)
-	_ring.material_override = _ring_mat
-	add_child(_ring)
-
-	_core = MeshInstance3D.new()
-	var gem := SphereMesh.new()
-	gem.radius = 0.38
-	gem.height = 0.76
-	gem.radial_segments = 6
-	gem.rings = 2
-	_core.mesh = gem
-	_core.position.y = 1.0
-	_core.material_override = DarkRelay.glow_mat(PAD_COL, 3.0)
-	add_child(_core)
+	if not Game.presentation:
+		return
+	var model := SharedGear.repair_node(PAD_COL)
+	model.scale = Vector3.ONE * pickup_radius / SharedGear.NODE_REACH
+	add_child(model)
+	_lamp = SharedGear.mat(model, "Lamp")
+	_core = model.get_node("Core")
+	_marker = NpcCue.marker(self, pickup_radius, Color(PAD_COL, 0.7), 6, 0.16)
+	_motes = PropLook.motes(_core, PAD_COL, {"sphere": 0.35, "amount": 8, "speed": 0.45, "life": 1.4})
 
 
 func _process(delta: float) -> void:
@@ -108,8 +93,13 @@ func _process(delta: float) -> void:
 		_core.visible = lit
 		_core.rotation.y += delta * 1.8
 		_core.position.y = 1.0 + sin(Game.match_time * 2.2) * 0.12
-	if _ring_mat != null:
-		_ring_mat.emission_energy_multiplier = 2.0 if lit else 0.25
+		if _shown_lit != null and lit != _shown_lit:
+			_play_lit_change(lit)
+		if _shown_lit != lit:
+			_lamp.emission_energy_multiplier = PropLook.LIGHT_ENERGY if lit else PropLook.DIM_ENERGY
+			NpcCue.set_marker_color(_marker, Color(PAD_COL, 0.7) if lit else Color(DarkRelay.SIGNAL, 0.18))
+			_motes.emitting = lit
+		_shown_lit = lit
 	# Online clients only draw; the server takes pickups.
 	if not is_ready() or Game.game_over or Game.team_systems == null:
 		return
@@ -136,3 +126,21 @@ func take(champ) -> void:
 	champ.heal(champ.max_hp * heal_pct)
 	if champ.max_mana > 0.0:
 		champ.mana = minf(champ.max_mana, champ.mana + champ.max_mana * heal_pct)
+
+
+## Visual only. Taken: the cross bursts into rising repair motes and a ring
+## rolls out. Relit: motes draw in to the cradle and the cross flashes back.
+func _play_lit_change(lit: bool) -> void:
+	if not AbilityFx.enabled() or not is_inside_tree():
+		return
+	var root := AbilityFx.spawn_root(global_position, 1.6)
+	if root == null:
+		return
+	if lit:
+		NpcFx._emit(root, {"pos": Vector3(0, 0.15, 0), "col": PAD_COL, "amount": 18, "once": true, "life": 0.6,
+			"ring": [pickup_radius * 0.8, pickup_radius], "radial": -pickup_radius * 4.0, "speed": 0.0, "size": 0.1, "tex": "spark"})
+		AbilityFx.flash(root, Vector3(0, 1.0, 0), PAD_COL, 0.8, 0.3)
+	else:
+		AbilityFx.shock_ring(root, Vector3.ZERO, PAD_COL, pickup_radius * 1.6, 0.5, 0.1)
+		AbilityFx.particles(root, {"tex": "plus", "col": PAD_COL.lightened(0.3), "amount": 12, "once": true, "life": 0.9,
+			"speed": 2.2, "size": 0.2, "sphere": 0.3, "pos": Vector3(0, 1.0, 0), "dir": Vector3.UP, "spread": 45.0, "gravity": Vector3(0, -1, 0)})

@@ -22,7 +22,13 @@ var _spot_mat: StandardMaterial3D
 var _vortex: Array[Node3D] = []
 var _puffs: Array[Node3D] = []
 var _spin := 0.0
+var _death_start := 0.0
 var _band := 0.0
+## Loose parts of the sculpted mesh, for animation: the cloud streaming off the
+## back of her storm, the wind gauge on its mast and the tags at her hip.
+var _plume: Node3D
+var _gauge: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -31,6 +37,16 @@ func _build() -> void:
 	humanoid({"hip": 0.88, "hip_w": 0.16, "leg_w": 0.18, "torso_w": 0.54, "torso_h": 0.52, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.58})
 	stride = 0.5
 	arm_swing = 0.35
+	# Motion: never quite still, the storm in her: a quick, wide sway and
+	# hips rolling with the steps; idle, she rolls her head like the bands
+	# turning. Every spell sways her off to the side like a gust.
+	motion_style({
+		"breath_rate": 2.8, "breath": 1.0, "sway_rate": 1.9, "sway": 1.9,
+		"fidget": "stretch", "fidget_every": 5.0, "fidget_len": 1.4, "bounce": 0.5,
+		"hip_roll": 0.7, "swagger": 1.2, "nod": 0.2, "crouch": 0.1, "tilt": 0.3,
+		"atk_lean": 0.5, "atk_twist": 0.6, "atk_recoil": 0.1, "atk_follow": 3.8,
+		"cast_snap": 2.4, "cast_accent": "sway", "cast_amp": 1.3,
+	})
 	var cream := DarkRelay.glow_mat(Color(1.0, 0.9, 0.75), 0.5)
 	var rust := DarkRelay.glow_mat(Color(0.85, 0.45, 0.25), 0.8)
 	# Banded storm head with a great red spot.
@@ -74,43 +90,58 @@ func _build() -> void:
 		_vortex.append(v)
 	for leg in [leg_l, leg_r]:
 		part(box(0.22, 0.12, 0.28), mat_trim, Vector3(0, -0.82, 0.03), Vector3.ZERO, Vector3.ONE, leg)
+	_plume = pivot(Vector3(0, 0.1, -0.2), head)
+	_gauge = pivot(Vector3(-0.27, 1.17, -0.27), torso)
+	_tags = pivot(Vector3(0.2, 0.0, 0.13), hips)
 
 
 func _pose(delta: float) -> void:
+	if dying and death_t == 0.0:
+		_death_start = time - delta
 	pose_humanoid()
-	# Attack: a vortex flicked from the right hand.
-	arm_r.rotation.x -= windup_blend * 1.2 + attack_kick * 0.5
-	var spin_rate := 1.5 + cast_pulse * 2.0 + windup_blend
+	# Coil the throwing shoulder, release the vortex at contact, then
+	# carry the empty hand across her centre as the shoulder settles.
+	var wind := ease01(windup_blend)
+	var hit := ease01(attack_kick * 1.25)
+	var carry := sin(PI * attack_kick)
+	_arm(arm_r, Vector3(-2.12, -0.4, -0.86), wind)
+	_arm(arm_l, Vector3(-0.95, 0.0, 0.42), wind)
+	_arm(arm_r, Vector3(-1.62 + 0.74 * carry, 0.15, 0.45 * carry), hit)
+	_arm(arm_l, Vector3(0.38, 0.0, 0.58), hit)
+	torso.rotation.y += 0.44 * hit - 0.38 * wind
+	torso.rotation.x += 0.25 * hit
+	head.rotation.y -= 0.25 * (hit - wind)
+	var surge := 0.0
 	var tilt := Vector3.ZERO
 	var swell := 1.0
 	var spot := 3.0 + sin(time * 1.6) * 0.4
 	var ring_pos := Vector3(0, 0.25, 0)
-	var vortex := 1.0
+	var vortex := 1.0 + 0.55 * wind + 0.32 * hit
 	if cast_pulse > 0.0:
 		var t := cast_t()
-		var w := cast_env()
+		var w := ease01(t / 0.085) * cast_env()
 		match cast_key:
 			"Q":
 				# Squall: both vortex hands sweep across the front from right
 				# to left in a gust; the rings lurch and tip into the cone.
-				var sweep := ease01(t / 0.14)
-				_arm(arm_l, Vector3(-1.45, 0.0, -0.35), w)
-				_arm(arm_r, Vector3(-1.45, 0.0, 0.35), w)
-				torso.rotation.y += lerpf(0.7, -0.55, sweep) * w
+				var sweep := ease01((t - 0.045) / 0.15)
+				_arm(arm_l, Vector3(-1.4, 0.0, lerpf(-0.48, 0.78, sweep)), w)
+				_arm(arm_r, Vector3(-1.52, 0.0, lerpf(-0.88, 0.34, sweep)), w)
+				torso.rotation.y += lerpf(-0.44, 0.46, sweep) * w
 				torso.rotation.x += 0.15 * sweep * w
 				leg_l.rotation.x -= 0.3 * w
 				leg_r.rotation.x += 0.2 * w
 				tilt.x = 0.55 * sweep * w
-				tilt.y = lerpf(0.6, -0.5, sweep) * w
+				swell += 0.32 * w
 				ring_pos.z += 0.2 * sweep * w
-				spin_rate += 6.0 * w
+				surge = 1.65 * w
 			"W":
 				# Storm Wall: the left palm planted out at chest height like a
 				# stop sign while the right hand sweeps a flat arc from her side
 				# across the front, drawing the wall; the torso twists with the
 				# sweep and her weight rocks onto the left leg. The rings stand
 				# up on edge in front, spinning hard.
-				var draw := ease01(t / 0.13)
+				var draw := ease01(t / 0.16)
 				var sweep := ease01((t - 0.03) / 0.16)
 				_arm(arm_l, Vector3(-1.45, 0.0, -0.15), draw * w)
 				_arm(arm_r, Vector3(-1.35, 0.0, lerpf(-1.3, 0.35, sweep)), draw * w)
@@ -120,9 +151,9 @@ func _pose(delta: float) -> void:
 				leg_l.rotation.z = 0.08 * draw * w
 				leg_r.rotation.z = -0.22 * draw * w
 				tilt.x = PI * 0.5 * draw * w
-				ring_pos += Vector3(0.0, 0.2, 0.35) * draw * w
+				ring_pos += Vector3(0.0, 0.22, 0.66) * draw * w
 				swell = 1.0 + 0.25 * draw * w
-				spin_rate += 9.0 * w
+				surge = 2.15 * w
 			"E":
 				# Eye of the Storm: one arm flung out to the ally, the rings
 				# swinging over to that side and spinning up around them.
@@ -134,18 +165,19 @@ func _pose(delta: float) -> void:
 				head.rotation.y = 0.5 * fling * w
 				leg_l.rotation.z = 0.15 * fling * w
 				tilt.z = -0.5 * fling * w
-				ring_pos += Vector3(0.45, 0.25, 0.0) * fling * w
-				vortex = 1.0 + 1.0 * fling * w
-				spin_rate += 6.0 * w
+				ring_pos += Vector3(0.49, 0.2, 0.08) * fling * w
+				swell += 0.36 * fling * w
+				vortex = 1.0 + (0.8 + 0.22 * sin(t * TAU)) * fling * w
+				surge = 1.65 * w
 			"R":
 				# Great Red Spot: both vortex hands hoisted together overhead,
 				# then driven down into the floor in a crouch; the rings drop
 				# to the ground and keep swelling outward while the spot burns
 				# and the head bands race.
 				var up := ease01(t / 0.07)
-				var slam := ease01((t - 0.07) / 0.07)
+				var slam := ease01((t - 0.08) / 0.11)
 				var grow := ease01((t - 0.14) / 0.7)
-				var quake := sin(time * 36.0) * 0.02 * slam
+				var quake := sin((t - 0.19) * 29.0) * 0.012 * slam * (1.0 - grow)
 				_arm(arm_l, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(0.15, -0.2, slam)), up * w)
 				_arm(arm_r, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(-0.15, 0.2, slam)), up * w)
 				hips.position.y -= ((0.05 * slam - quake) * w) * (1.0 - move_blend)
@@ -154,21 +186,31 @@ func _pose(delta: float) -> void:
 				leg_r.rotation.x += 0.3 * slam * w
 				leg_l.rotation.z = 0.15 * slam * w
 				leg_r.rotation.z = -0.15 * slam * w
-				ring_pos.y -= 0.3 * slam * w
+				ring_pos.y -= 0.76 * slam * w
 				# Held level against the forward pitch so the wide rings lie on
 				# the floor instead of cutting into it.
 				tilt.x = -torso.rotation.x * slam * w
 				swell = 1.0 + (0.4 * slam + 1.4 * grow) * w
 				spot += 8.0 * w
-				spin_rate += 10.0 * w
+				surge = 2.85 * w
 				vortex = 1.0 + 0.8 * slam * w
-	_spin += delta * spin_rate
+	# Compute the phases afresh so interrupting a cast leaves no spin offset.
+	_spin = 1.5 * time + surge + 0.55 * wind - 0.36 * hit
+	_band = time + surge * 0.72
+	if time > 0.0:
+		_weather(surge, wind, carry)
+		swell += 0.12 * (wind + hit) + 0.06 * absf(gait_wave())
+
+	# Rolling her head, the storm rings precess round her with it.
+	var f := flourish()
+	if f > 0.0:
+		var ft := TAU * flourish_t()
+		tilt += Vector3(0.14 * sin(ft), 0.0, 0.14 * cos(ft)) * f
 	_rings.rotation = tilt
 	_rings.position = ring_pos
 	_rings.scale = Vector3(swell, 1.0, swell)
 	for i in _ring_parts.size():
 		_ring_parts[i].rotation.y = _spin * (1.0 + i * 0.3) * (1.0 if i % 2 == 0 else -1.0)
-	_band += delta * (1.0 + (6.0 if cast_key == "R" and cast_pulse > 0.0 else 0.0) * cast_env())
 	for i in _bands.size():
 		_bands[i].rotation.y = _band * (0.3 + i * 0.15) * (1.0 if i % 2 == 0 else -1.0)
 	for v in _vortex:
@@ -184,10 +226,37 @@ func _pose(delta: float) -> void:
 		head.rotation.z = 0.0
 
 
+## The cup rotor, plume and hanging tag respond at different phases.
+func _weather(surge: float, wind: float, carry: float) -> void:
+	var wave := sin(time * 2.8)
+	var gust := surge * 0.32 + 0.3 * wind + 0.24 * carry
+	var step_lag := gait_wave(-0.85)
+	var calm := idle_weight() * (1.0 - wind) * (1.0 - attack_kick) * (1.0 - cast_env())
+	_gauge.rotation.y = time * 7.0 + surge * 1.7 + 0.4 * wind
+	_plume.rotation = Vector3(0.13 * wave + 0.28 * stride_scale + 0.46 * gust,
+		0.24 * sin(time * 1.9 - 0.7) - 0.38 * step_lag - 0.45 * gust, 0.0)
+	_tags.rotation = Vector3(-0.22 + 0.38 * step_lag - 0.54 * gust, 0.0,
+		0.14 * sin(time * 2.8 - 1.2) + 0.25 * gait_wave(-1.3) + 0.36 * gust)
+	hips.position.x += 0.025 * gait_wave(PI * 0.5)
+	torso.rotation.z += 0.065 * step_lag
+	arm_l.rotation.z += (0.16 + 0.1 * wave) * calm
+	arm_r.rotation.z -= (0.16 - 0.1 * wave) * calm
+	head.rotation.y += 0.22 * sin(time * 1.9) * calm - 0.12 * step_lag
+
+
 ## Death: the storm breaks up. The rings wobble off their axis and close in
 ## tight round her, the hand vortices snuff out and the cloud cloak puffs up.
 func _death_extra(d: float) -> void:
 	var a := ease01(d / 0.5)
+	var fade := 1.0 - ease01(d / 0.82)
+	_plume.rotation *= fade
+	_tags.rotation *= fade
+	_gauge.rotation.y = _death_start * 7.0 + 4.0 * a
+	_spin = _death_start * 1.5 + 1.45 * a
+	for i in _ring_parts.size():
+		_ring_parts[i].rotation.y = _spin * (1.0 + i * 0.3) * (1.0 if i % 2 == 0 else -1.0)
+	for i in _bands.size():
+		_bands[i].rotation.y = (_death_start + a) * (0.3 + i * 0.15) * (1.0 if i % 2 == 0 else -1.0)
 	var wob := sin(d * 18.0) * 0.5 * (1.0 - ease01((d - 0.6) / 0.4))
 	_rings.rotation = Vector3(0.3 * a + 0.2 * wob, 0.0, 0.2 * a - 0.15 * wob)
 	_rings.position = Vector3(0.0, 0.25 + 0.1 * a, 0.0)

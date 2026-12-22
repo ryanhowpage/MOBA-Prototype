@@ -8,7 +8,7 @@ sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
 | Tab label | Folder | Notes |
 | --- | --- | --- |
 | Release Board | `board/` | Drag board. Uses `window.claude.use("db")` when present; in the app that is missing, so it falls back to localStorage (fine). |
-| Main, DEV And Roadmap | `roadmap/` | Static status page. |
+| Main, DEV And Roadmap | `roadmap/` | Static status page, updated by hand in docs passes. |
 | Item Gold Ledger | `ledger/` | `const ITEMS=[...]` is built from `data/items/*.tres`. |
 | Voyager And Item Review | `review/` | Weekly review sheet (Ryan, 2026-12-12; replaces the Item and Voyager Codex tabs). Two tabs: every LIVE Voyager kit and item with editable numbers, verdicts, release timing and notes, changes since last week's LIVE highlighted, bot-sim win rates, played-with and played-against tables, item buyers and buy timing. Data in `<script id="data" type="application/json">`, rebuilt weekly by Claude. Edits use `db` on claude.ai and localStorage in the app. Send To Claude (kind `review`). |
 | Item and Voyager Codex | `item-codex/`, `voyager-codex/` | No longer tabs. Still generated, because the Item Rework sheet reads item icons from `item-codex/`. |
@@ -84,7 +84,10 @@ straight to Claude for design work.
   - regenerates `item-rework/items.json` with `gen/item_rework_data.py` (pass the item-codex page for icons);
   - regenerates the Ledger's `const ITEMS=[...]` from `data/items/*.tres` (fields per item:
     `id`, `n` display name, `t` tier, `c` cost, `s` stats dict, `b` boots flag, `a` has ability, `x` ability text; match the current page's values for today's data before you switch it on);
-  - On each DEV or main push, Godot exports game data from both branches. The generator refreshes the Voyager and Item Codex cards from DEV and uses main for the comparison counts and new-on-DEV markers. Authored copy and artwork stay in the page templates. Local builds without snapshot flags use the committed pages. Build Creator stays as committed;
+  - On each DEV or main push, Godot exports game data from both branches. The generator refreshes the Voyager and Item Codex cards from DEV and uses main for the comparison counts and new-on-DEV markers. Authored copy and artwork stay in the page templates. Local builds without snapshot flags use the committed pages. The Build Creator's Voyager kits, base stats, recommended builds and every shop item come from the same DEV export;
+  - re-embeds every Voyager portrait, passive and ability icon (Voyager Codex, Build Creator) and item icon
+    (Item Codex, Build Creator, and through it the Item Rework sheet) from DEV's `art/` folders on every build,
+    shrunk to small WebP with Pillow, so redrawn art reaches the pages; pictures with no DEV file keep the embedded copy;
   - writes `manifest.json` with the DEV commit sha.
 - Also build `RelayDesignTools.exe` in the same workflow and upload it as a run artifact.
 

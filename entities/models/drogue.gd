@@ -11,6 +11,12 @@ extends ChampionModel
 ## the harness vents smoke and the chute spills out over him.
 
 const EMBER := Color(1.0, 0.54, 0.24)
+## The open canopy: where it flies over the pack, and its size there. Folded
+## away it waits tiny inside the pack, so his mesh is no taller than he is
+## (select screens and portraits frame him by its box).
+const CHUTE_AT := Vector3(0, 0.7, 0)
+const CHUTE_SIZE := Vector3(1.2, 0.45, 1.2)
+const CHUTE_FOLDED := 0.03
 
 var _seam_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
@@ -19,6 +25,10 @@ var _chute: Node3D
 var _chute_open: MeshInstance3D
 var _canisters: Array = []
 var _pistons: Array = []
+## Cloth that hangs, for the animators: the banner strip on his left hip and
+## the two loose riser straps under the chute pack. Turn them to swing them.
+var _sash: Node3D
+var _tails: Node3D
 ## Seconds since the last Drop landing (chute open), and since W's pop.
 var _chute_t := 9.0
 var _chaff := 0.0
@@ -33,9 +43,20 @@ func _build() -> void:
 	mat_trim = DarkRelay.hull_mat(Color(0.1, 0.1, 0.12))
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.135, "arm_w": 0.09, "arm_len": 0.58})
 	stride = 0.6
+	step_scale = 1.05
 	arm_swing = 0.35
 	lean = 0.22
 	foot_lift = 0.1
+	# A drop trooper: quick alert breaths, a low springy step with the head
+	# held level, glancing back at his chute pack while he waits. The piton
+	# jab drives in and snaps back; every spell starts with a little hop.
+	motion_style({
+		"breath_rate": 2.9, "breath": 0.9, "sway_rate": 1.5, "sway": 0.9,
+		"fidget": "glance", "fidget_every": 6.5, "fidget_len": 1.5,
+		"bounce": 0.5, "hip_roll": 0.1, "swagger": 1.1, "nod": -0.5, "crouch": 0.2,
+		"atk_lean": 0.8, "atk_twist": 0.35, "atk_follow": 5.6,
+		"cast_snap": 3.0, "cast_accent": "hop", "cast_amp": 1.2,
+	})
 	_seam_mat = DarkRelay.glow_mat(EMBER, 1.6)
 	var scorch := DarkRelay.hull_mat(Color(0.14, 0.12, 0.11))
 	# Ablative chest plates with ember seams.
@@ -54,7 +75,7 @@ func _build() -> void:
 	# Folded drogue chute pack on top (white cloth), and the ripcord handle.
 	_chute = pivot(Vector3(0, 0.82, -0.2), torso)
 	part(box(0.26, 0.1, 0.16), DarkRelay.hull_mat(Color(0.82, 0.82, 0.8)), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _chute)
-	_chute_open = part(sphere(0.6, 12), glass_mat(Color(0.95, 0.95, 0.92), 0.85, 0.3), Vector3(0, 0.7, 0), Vector3.ZERO, Vector3(1.2, 0.45, 1.2), _chute)
+	_chute_open = part(sphere(0.6, 12), glass_mat(Color(0.95, 0.95, 0.92), 0.85, 0.3), Vector3.ZERO, Vector3.ZERO, CHUTE_SIZE * CHUTE_FOLDED, _chute)
 	_chute_open.visible = false
 	part(box(0.04, 0.04, 0.03), _seam_mat, Vector3(-0.15, 0.62, 0.14), Vector3.ZERO, Vector3.ONE, torso)
 	# Shoulder plates.
@@ -76,6 +97,8 @@ func _build() -> void:
 	_visor_mat = glass_mat(Color(0.35, 0.22, 0.16), 0.8, 1.0)
 	part(box(0.22, 0.08, 0.05), _visor_mat, Vector3(0, 0.0, 0.115), Vector3(-5, 0, 0), Vector3.ONE, head)
 	part(box(0.18, 0.02, 0.04), _seam_mat, Vector3(0, -0.05, 0.12), Vector3.ZERO, Vector3.ONE, head)
+	_sash = pivot(Vector3(0.14, 0.16, -0.06), hips)
+	_tails = pivot(Vector3(0, 0.76, -0.31), torso)
 
 
 func on_cast(kind: String) -> void:
@@ -91,47 +114,79 @@ func on_cast(kind: String) -> void:
 
 
 func on_revive() -> void:
-	super.on_revive()
+	if not dying:
+		return
+	# Before super: it poses the model and syncs the sculpted mesh.
 	_chute_t = 9.0
 	_chaff = 0.0
 	_chute_open.visible = false
-	_chute_open.position = Vector3(0, 0.7, 0)
+	_chute_open.position = Vector3.ZERO
+	_chute_open.scale = CHUTE_SIZE * CHUTE_FOLDED
 	visible = true
+	super.on_revive()
+
+
+## Ease through mid-step without changing peak travel at any stride.
+func _compression(offset := 0.0) -> float:
+	var wave := sin(gait_phase + offset)
+	return wave * wave * stride_scale
 
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
+	# Carry the extra travel of the longer step so the planted boot stays put.
+	leg_l.position.z = -sin(leg_l.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
+	leg_r.position.z = -sin(leg_r.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	_chute_t += delta
 	_chaff = maxf(_chaff - delta, 0.0)
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	# Low, springy step: knees bent, hips dipping on each footfall.
-	hips.position.y -= (0.05 + 0.03 * absf(gait_wave())) * run
+	# Keep the low dip shallow enough to avoid a second knee fold.
+	hips.position.y -= (0.004 + 0.014 * _compression()) * run
 	torso.rotation.x += 0.12 * run
-	arm_r.rotation = Vector3(lerpf(-0.3, -0.5, run) + gait_wave() * 0.25 * run, 0.0, -0.08)
-	arm_l.rotation = Vector3(lerpf(-0.2, -0.4, run) - gait_wave() * 0.25 * run, 0.0, 0.08)
+	# Slow the piton as the shared elbow reaches full bend at -0.45.
+	var swing := sin(gait_phase)
+	var reach := gait_wave() * (0.52 + 0.48 * swing * swing)
+	arm_r.rotation = Vector3(lerpf(-0.3, -0.45, run) + reach * 0.40 * run, 0.0, -0.08)
+	arm_l.rotation = Vector3(lerpf(-0.2, -0.4, run) - gait_wave() * 0.40 * run, 0.0, 0.08)
 	head.rotation = Vector3(-torso.rotation.x * 0.6, 0, 0)
 	for i in _pistons.size():
-		_pistons[i].scale = Vector3(1, 0.85 + 0.15 * absf(gait_wave(0.5 * i)), 1)
+		_pistons[i].scale = Vector3(1, 0.85 + 0.15 * _compression(0.5 * i), 1)
 	# Idle: rolls his shoulders, then checks the ripcord handle.
 	var cycle := fmod(time, 4.5)
-	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var idle_w := (0.0 if dying else still) * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	if cycle < 1.2:
 		var k := sin(PI * cycle / 1.2) * idle_w
 		torso.rotation.z += 0.08 * sin(cycle * TAU * 1.7) * k
 		arm_l.rotation.z += 0.15 * k
 		arm_r.rotation.z -= 0.15 * k
 	elif cycle > 2.0 and cycle < 3.0:
-		var k := sin(PI * (cycle - 2.0)) * idle_w
+		var k := ease01(sin(PI * (cycle - 2.0))) * idle_w * still
 		_arm(arm_r, Vector3(-1.9, 0.0, 0.9), k)
 		head.rotation.x += 0.3 * k
 		head.rotation.y += 0.3 * k
-	# Attack: wind the piton back, then jab it straight out.
-	_arm(arm_r, Vector3(-0.9, 0.0, -0.2), windup_blend)
-	if attack_kick > 0.0:
-		var jab := sin(PI * minf(attack_kick * 1.4, 1.0))
-		arm_r.rotation = Vector3(-1.55 * jab - 0.4 * (1.0 - jab), 0.0, 0.0)
-		torso.rotation.y += 0.3 * jab
+	if time > 0.0:
+		var breath := sin(time * 2.9)
+		torso.rotation.x += 0.045 * breath * idle_w
+		arm_l.rotation.z += 0.09 * (1.0 + breath) * idle_w
+		arm_r.rotation.x -= 0.32 * (0.0 if dying else flourish())
+		# Follow the planted leg, with the loose risers a beat behind the sash.
+		hips.position.x += 0.025 * gait_wave(PI / 2.0)
+		torso.rotation.y -= 0.10 * gait_wave()
+		_trail(run)
+	# Load the piton behind the shoulder. Full extension on contact,
+	# then let the shoulder carry through while the arm retracts.
+	var load_arm := ease01(windup_blend)
+	_arm(arm_r, Vector3(0.55, 0.0, -0.52), load_arm)
+	_arm(arm_l, Vector3(-1.0, 0.0, 0.48), load_arm)
+	torso.rotation.y -= 0.38 * load_arm
+	var jab := ease01(attack_kick * 1.35)
+	var follow := sin(PI * attack_kick)
+	_arm(arm_r, Vector3(-1.78, 0.0, -0.09), jab)
+	_arm(arm_l, Vector3(0.66, 0.0, 0.58), jab)
+	torso.rotation.y += 0.46 * jab + 0.15 * follow
+	torso.rotation.x += 0.23 * jab
+	head.rotation.y -= 0.28 * (jab - load_arm)
 	var glow := 1.6 + 0.8 * windup_blend
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
@@ -140,61 +195,105 @@ func _pose(delta: float) -> void:
 	_chute_open.visible = _chute_t > 0.0 and _chute_t < 1.2
 	if _chute_open.visible:
 		var pop := ease01(_chute_t / 0.15)
-		_chute_open.scale = Vector3(1.2, 0.45, 1.2) * pop * (1.0 - ease01((_chute_t - 0.9) / 0.3))
-		hips.position.y -= 0.3 * (1.0 - ease01(_chute_t / 0.4))
+		# Never quite zero: the sculpted canopy's bone needs a real basis.
+		_chute_open.position = CHUTE_AT
+		_chute_open.scale = CHUTE_SIZE * maxf(pop * (1.0 - ease01((_chute_t - 0.9) / 0.3)), 0.001)
+		var impact := 1.0 - ease01(_chute_t / 0.4)
+		_plant(impact)
+		torso.rotation.x += 0.65 * impact
+		arm_l.rotation.z += 0.85 * impact
+		arm_r.rotation.z -= 0.85 * impact
 	for can in _canisters:
 		can.visible = _chaff <= 0.0 or _chaff > 0.85
+	# Glance flourish: as he looks back over his shoulder at the chute the
+	# seams and visor warm up.
+	glow += 0.9 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	_seam_mat.emission_energy_multiplier = glow
 	_visor_mat.emission_energy_multiplier = 1.0 + 0.5 * glow
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
 
 
+## The stance absorbs the drop only while planted. Leave walking legs alone.
+func _plant(weight: float) -> void:
+	var spread := 0.36 * weight * idle_weight()
+	leg_l.rotation.z += spread
+	leg_r.rotation.z -= spread
+	hips.position.y -= hip_height * (1.0 - cos(spread))
+
+
+## Delayed waves are sampled from the same phase even on a skipped frame.
+func _trail(run: float) -> void:
+	var tug := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+	var snap := sin(PI * attack_kick)
+	var free := 1.0 - ease01(death_t / 0.65) if dying else 1.0
+	_sash.rotation = Vector3(
+		0.12 + 0.48 * run + 0.36 * gait_wave(-0.85) + 0.42 * tug,
+		0.22 * snap, 0.14 + 0.10 * sin(time * 2.9 - 0.6) + 0.28 * tug) * free
+	_tails.rotation = Vector3(
+		0.18 + 0.65 * run + 0.23 * gait_wave(-1.35) + 0.58 * tug + 0.32 * snap,
+		0.0, 0.13 * sin(time * 2.9 - 1.1) - 0.30 * gait_wave(-1.0) - 0.38 * tug) * free
+
+
 ## The ability poses, over the walk and idle. Returns extra seam glow.
 func _cast_pose() -> float:
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.14) * cast_env()
 	match cast_key:
 		"Q":
-			# Pod Spike: a piton punch, a short pull, then the second hammer-blow.
-			var first := sin(PI * clampf(t / 0.3, 0.0, 1.0))
-			var second := sin(PI * clampf((t - 0.3) / 0.3, 0.0, 1.0))
-			var jab := maxf(first, second)
-			_arm(arm_r, Vector3(-1.6 * jab, 0.0, 0.0), w)
-			torso.rotation.y += 0.4 * jab * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.5, w)
-			return 3.0 * jab * w
+			# Punch, draw back high, then hammer down across the target.
+			var pull := ease01((t - 0.17) / 0.16)
+			var hammer := ease01((t - 0.33) / 0.15)
+			var hit := (1.0 - pull + hammer) * w
+			_arm(arm_r, Vector3(-1.72 - 0.95 * pull + 1.55 * hammer, 0.0, -0.58 * (pull - hammer)), w)
+			_arm(arm_l, Vector3(0.45, 0.0, 0.68), hit)
+			torso.rotation.y += 0.56 * hit - 0.32 * (pull - hammer)
+			torso.rotation.x += (0.18 + 0.34 * hammer) * hit
+			return 3.0 * hit
 		"W":
-			# Radar Blackout: crouches and pops the chaff canisters off the harness.
-			var crouch := ease01(t * 5.0)
-			hips.position.y -= 0.25 * crouch * w
-			torso.rotation.x += 0.35 * crouch * w
-			_arm(arm_l, Vector3(-0.6, 0.0, 0.9), w)
-			_arm(arm_r, Vector3(-0.6, 0.0, -0.9), w)
-			return 0.5 * w
+			# Brace under the harness, then sweep both arms out with the chaff.
+			var fan := ease01((t - 0.05) / 0.14) - 0.55 * ease01((t - 0.24) / 0.42)
+			_plant(w)
+			torso.rotation.x += (0.72 - 0.35 * fan) * w
+			head.rotation.x -= 0.28 * w
+			_arm(arm_l, Vector3(-0.72, 0.0, 0.4 + 1.25 * fan), w)
+			_arm(arm_r, Vector3(-0.72, 0.0, -0.4 - 1.25 * fan), w)
+			return (0.5 + fan) * w
 		"E":
-			# Ripcord: slashes across the chute cords, then kicks off.
-			var slash := ease01(t / 0.2)
-			_arm(arm_r, Vector3(-2.4 + 1.6 * slash, 0.0, lerpf(0.8, -0.6, slash)), w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.9, ease01((t - 0.15) / 0.15) * w)
-			torso.rotation.x += 0.25 * w
-			return 1.0 * w
+			# Cut across the pack, counterbalance with the free arm and kick back.
+			var slash := ease01((t - 0.05) / 0.14)
+			var kick := ease01((t - 0.13) / 0.19) * cast_env()
+			var reach := ease01(t / 0.07) * cast_env()
+			_arm(arm_r, Vector3(-2.45 + 2.55 * slash, 0.0, 0.42 - 1.58 * slash), reach)
+			_arm(arm_l, Vector3(-1.45, 0.0, 0.25), kick)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.05, kick)
+			torso.rotation.y += (0.42 - 1.08 * slash) * reach
+			torso.rotation.x += 0.55 * kick
+			torso.rotation.z -= 0.34 * kick
+			return reach
 		"R":
-			# Drop: a deep crouch and a launch straight up.
-			var crouch := ease01(t / 0.15)
-			var launch := ease01((t - 0.15) / 0.2)
-			hips.position.y -= 0.35 * crouch * (1.0 - launch) * w
+			# Compress, drive both arms overhead, then tuck one knee in flight.
+			var launch := ease01((t - 0.065) / 0.135)
+			var brace := ease01(t / 0.065) * (1.0 - launch)
+			_plant(brace)
 			hips.position.y += 2.5 * launch * w
-			_arm(arm_l, Vector3(-3.0, 0.0, 0.2), launch * w)
-			_arm(arm_r, Vector3(-3.0, 0.0, -0.2), launch * w)
+			torso.rotation.x += 0.65 * brace - 0.16 * launch * w
+			arm_l.rotation.z += 0.75 * brace
+			arm_r.rotation.z -= 0.75 * brace
+			_arm(arm_l, Vector3(-2.95, 0.0, 0.46), launch * w)
+			_arm(arm_r, Vector3(-2.95, 0.0, -0.46), launch * w)
+			leg_l.rotation.x -= 0.68 * launch * w
+			leg_r.rotation.x += 0.42 * launch * w
 			return 4.0 * w
 	return 0.0
 
 
 ## Death: the harness vents (seams flare and die) and the chute spills out.
 func _death_extra(d: float) -> void:
-	var spill := ease01((d - 0.35) / 0.5)
+	# Unroll from the pack, then flatten the fabric beside the helmet.
+	var spill := ease01((d - 0.35) / 0.38)
+	var settle := ease01((d - 0.73) / 0.24)
 	_chute_open.visible = spill > 0.0
-	_chute_open.position = Vector3(0, 0.2 - 0.5 * spill, 0.4 * spill)
-	_chute_open.scale = Vector3(1.3, 0.2, 1.5) * spill
+	_chute_open.position = Vector3(0.24, 0.32 - 0.1 * settle, 0.66 - 0.2 * settle) * spill
+	_chute_open.scale = Vector3(1.3, 0.32 - 0.12 * settle, 1.0 - 0.35 * settle) * maxf(spill, 0.001)
 	_seam_mat.emission_energy_multiplier = 4.0 * (1.0 - ease01(d / 0.6))

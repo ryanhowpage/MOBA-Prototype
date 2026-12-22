@@ -10,12 +10,20 @@ extends Node
 ## skips it.
 
 signal shadows_enabled_changed(on: bool)
+signal ambient_occlusion_changed(on: bool)
+signal post_quality_changed(level: int)
+signal map_atmosphere_changed(on: bool)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
 ## A Settings > Camera option was switched (key, on).
 signal camera_option_changed(key: String, on: bool)
 signal portrait_place_changed(place: String)
+## Settings > Video > Menu Background changed (MENU_BG_3D or MENU_BG_CLIPS).
+signal menu_background_changed(choice: int)
+## Settings > Gameplay > Minimap size, side or icons changed (ui/hud.gd
+## re-lays the minimap, ui/minimap.gd redraws).
+signal minimap_layout_changed
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -44,12 +52,58 @@ const UI_SCALE_AUTO := 0
 const UI_SCALES := [UI_SCALE_AUTO, 90, 100, 115, 130, 150, 175, 200]
 const SHADOW_NAMES := ["Off", "Low", "High"]
 const SHADOW_HIGH := 2
+## Settings > Video > Menu Background: the live 3D scene (ui/menu_scene_3d.gd,
+## the default) or the older looping fight clips (ui/menu_key_art.gd), which
+## cost less on slow graphics cards.
+const MENU_BG_3D := 0
+const MENU_BG_CLIPS := 1
+const MENU_BG_NAMES := ["Live 3D Scene", "Fight Clips"]
+## Settings (F10) > Post-Processing: Off, Low or High (visuals/post_fx.gd).
+## Off runs no ambient occlusion and no outline pass; Low runs a fast
+## half-size ambient occlusion and the ink outline pass; High the full
+## ambient occlusion and the outline pass. Every level keeps the map's color
+## grade, which costs nothing.
+const POST_OFF := 0
+const POST_LOW := 1
+const POST_HIGH := 2
+const POST_NAMES := ["Off", "Low", "High"]
+## Settings > Controls > Casting, per ability key (core/player_controller.gd,
+## core/cast_aim.gd): Quick casts the moment the key goes down, at the
+## cursor; Quick With Indicator shows the ability's shape at the cursor while
+## the key is held and casts when it is let go; Normal shows the shape on
+## the first press and casts on a left-click (right-click, Esc or the same
+## key again cancels).
+const CAST_QUICK := 0
+const CAST_INDICATOR := 1
+const CAST_NORMAL := 2
+const CAST_MODE_NAMES := ["Quick Cast", "Quick Cast With Indicator", "Normal Cast"]
+const CAST_KEYS := ["Q", "W", "E", "R"]
+## Settings > Gameplay > Minimap size (percent of the default) and side.
+const MINIMAP_SCALE_MIN := 75
+const MINIMAP_SCALE_MAX := 150
+const MINIMAP_SIDES := ["right", "left"]
+const MINIMAP_SIDE_NAMES := ["Bottom Right", "Bottom Left"]
+## Settings > Gameplay > Camera > Edge Pan Speed: a multiplier on the
+## unlocked camera's screen-edge and arrow-key pan speed.
+const EDGE_PAN_MIN := 0.5
+const EDGE_PAN_MAX := 2.5
 
 var fps_cap := 0
 var vsync := true
 var render_scale := 100
 var shadow_quality := SHADOW_HIGH
+var post_quality := POST_HIGH
+## Soft contact shadows (SSAO) where units, walls and props meet the deck:
+## true at Post-Processing Low and High. Kept in step with post_quality;
+## set it through set_post_quality (or set_ambient_occlusion).
+var ambient_occlusion := true
+## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
+## ambient creatures and the ambient sound bed on each map
+## (visuals/map_atmosphere.gd). On by
+## default; turning it off saves a little GPU time on slower cards.
+var map_atmosphere := true
 var ui_scale := UI_SCALE_AUTO
+var menu_background := MENU_BG_3D
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
 ## testing. [key, checkbox text, tooltip, on by default]. Jump to alert and
@@ -85,6 +139,18 @@ var brightness := 1.0
 var antialiasing := AA_DEFAULT
 ## Settings > Camera switches, key -> bool (see CAMERA_OPTIONS).
 var camera_options := {}
+## Settings > Controls > Casting: ability key -> CAST_QUICK / CAST_INDICATOR / CAST_NORMAL.
+var cast_modes := {"Q": CAST_QUICK, "W": CAST_QUICK, "E": CAST_QUICK, "R": CAST_QUICK}
+## Settings > Controls > Attack-Move On Key Press: the attack-move key acts at
+## the cursor at once instead of waiting for a left-click.
+var attack_move_on_press := false
+## Settings > Gameplay > Minimap: size in percent, side (MINIMAP_SIDES) and
+## Voyager portraits (instead of letter dots) on it.
+var minimap_scale := 100
+var minimap_side := "right"
+var minimap_portraits := true
+## Settings > Gameplay > Camera > Edge Pan Speed (1.0 is the old speed).
+var edge_pan_speed := 1.0
 ## False on a headless server or in --headless tests (no window to change).
 var enabled := true
 
@@ -202,6 +268,77 @@ func set_shadow_quality(level: int) -> void:
 	save_settings()
 
 
+func set_menu_background(choice: int) -> void:
+	menu_background = clampi(choice, MENU_BG_3D, MENU_BG_CLIPS)
+	menu_background_changed.emit(menu_background)
+	save_settings()
+
+
+## Picks the Post-Processing level, tells any open match and saves it.
+func set_post_quality(level: int) -> void:
+	level = clampi(level, POST_OFF, POST_HIGH)
+	var was_ao := ambient_occlusion
+	post_quality = level
+	ambient_occlusion = level != POST_OFF
+	save_settings()
+	post_quality_changed.emit(level)
+	if was_ao != ambient_occlusion:
+		ambient_occlusion_changed.emit(ambient_occlusion)
+
+
+## Ambient occlusion on (Post-Processing High) or off (Off).
+func set_ambient_occlusion(on: bool) -> void:
+	set_post_quality(POST_HIGH if on else POST_OFF)
+
+
+## Ability key `key`'s cast mode (CAST_QUICK when unknown).
+func cast_mode(key: String) -> int:
+	return int(cast_modes.get(key, CAST_QUICK))
+
+
+func set_cast_mode(key: String, m: int) -> void:
+	if not key in CAST_KEYS:
+		return
+	cast_modes[key] = clampi(m, CAST_QUICK, CAST_NORMAL)
+	save_settings()
+
+
+func set_attack_move_on_press(on: bool) -> void:
+	attack_move_on_press = on
+	save_settings()
+
+
+func set_minimap_scale(percent: int) -> void:
+	minimap_scale = clampi(percent, MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
+	save_settings()
+	minimap_layout_changed.emit()
+
+
+func set_minimap_side(side: String) -> void:
+	if not side in MINIMAP_SIDES:
+		return
+	minimap_side = side
+	save_settings()
+	minimap_layout_changed.emit()
+
+
+func set_minimap_portraits(on: bool) -> void:
+	minimap_portraits = on
+	save_settings()
+	minimap_layout_changed.emit()
+
+
+func set_edge_pan_speed(v: float) -> void:
+	edge_pan_speed = clampf(v, EDGE_PAN_MIN, EDGE_PAN_MAX)
+	save_settings()
+
+
+func set_map_atmosphere(on: bool) -> void:
+	map_atmosphere = on
+	map_atmosphere_changed.emit(on)
+	save_settings()
+
+
 func _apply_shadow_quality() -> void:
 	var quality := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if shadow_quality == SHADOW_HIGH else RenderingServer.SHADOW_QUALITY_HARD
 	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
@@ -291,34 +428,64 @@ func set_camera_option(key: String, on: bool) -> void:
 	camera_option_changed.emit(key, on)
 
 
+## Read each setting independently so one malformed entry cannot stop loading.
+static func setting(cfg: ConfigFile, section: String, key: String, fallback: Variant) -> Variant:
+	var value = cfg.get_value(section, key, fallback)
+	if fallback is float or fallback is int:
+		return value if (value is int or value is float) and is_finite(float(value)) else fallback
+	return value if typeof(value) == typeof(fallback) else fallback
+
+
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	for row in CAMERA_OPTIONS:
 		camera_options[row[0]] = row[3]
 	portrait_place = "minimap"
+	for k in CAST_KEYS:
+		cast_modes[k] = CAST_QUICK
+	attack_move_on_press = false
+	minimap_scale = 100
+	minimap_side = "right"
+	minimap_portraits = true
+	edge_pan_speed = 1.0
 	var loaded := cfg.load(settings_path) == OK
-	fps_cap = int(cfg.get_value("display", "fps_cap", 0))
+	fps_cap = int(setting(cfg, "display", "fps_cap", 0))
 	if fps_cap not in FPS_CAPS:
 		fps_cap = 0
-	vsync = bool(cfg.get_value("display", "vsync", true))
-	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
-	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
+	vsync = bool(setting(cfg, "display", "vsync", true))
+	render_scale = clampi(int(setting(cfg, "display", "render_scale", 100)), 50, 100)
+	shadow_quality = clampi(int(setting(cfg, "display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
+	# Before Post-Processing there was only an Ambient Occlusion checkbox:
+	# off becomes Off, on becomes High.
+	var old_ao := bool(setting(cfg, "display", "ambient_occlusion", true))
+	post_quality = clampi(int(setting(cfg, "display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
+	ambient_occlusion = post_quality != POST_OFF
+	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
+	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
-	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
-	ui_scale = int(cfg.get_value("display", "ui_scale_pick", UI_SCALE_AUTO if old_scale == 100 else old_scale))
+	var old_scale := int(setting(cfg, "display", "ui_scale", 100))
+	ui_scale = int(setting(cfg, "display", "ui_scale_pick", UI_SCALE_AUTO if old_scale == 100 else old_scale))
 	if ui_scale not in UI_SCALES:
 		ui_scale = UI_SCALE_AUTO
 	if loaded:
 		for row in CAMERA_OPTIONS:
-			camera_options[row[0]] = bool(cfg.get_value("camera", row[0], row[3]))
-		var place := str(cfg.get_value("camera", "portrait_place", "minimap"))
+			camera_options[row[0]] = bool(setting(cfg, "camera", row[0], row[3]))
+		var place := str(setting(cfg, "camera", "portrait_place", "minimap"))
 		portrait_place = place if place in PORTRAIT_PLACES else "minimap"
-		mode = clampi(int(cfg.get_value("display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
-		damage_numbers = bool(cfg.get_value("combat_text", "damage_numbers", true))
-		gold_popups = bool(cfg.get_value("combat_text", "gold_popups", true))
-		brightness = clampf(float(cfg.get_value("display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-		antialiasing = clampi(int(cfg.get_value("display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
+		mode = clampi(int(setting(cfg, "display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
+		damage_numbers = bool(setting(cfg, "combat_text", "damage_numbers", true))
+		gold_popups = bool(setting(cfg, "combat_text", "gold_popups", true))
+		brightness = clampf(float(setting(cfg, "display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+		antialiasing = clampi(int(setting(cfg, "display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
+		for k in CAST_KEYS:
+			cast_modes[k] = clampi(int(setting(cfg, "controls", "cast_" + k.to_lower(), CAST_QUICK)), CAST_QUICK, CAST_NORMAL)
+		attack_move_on_press = bool(setting(cfg, "controls", "attack_move_on_press", false))
+		minimap_scale = clampi(int(setting(cfg, "minimap", "scale", 100)), MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
+		var side := str(setting(cfg, "minimap", "side", "right"))
+		minimap_side = side if side in MINIMAP_SIDES else "right"
+		minimap_portraits = bool(setting(cfg, "minimap", "portraits", true))
+		edge_pan_speed = clampf(float(setting(cfg, "camera", "edge_pan_speed", 1.0)), EDGE_PAN_MIN, EDGE_PAN_MAX)
 
 
 func save_settings() -> void:
@@ -327,6 +494,10 @@ func save_settings() -> void:
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("display", "shadow_quality", shadow_quality)
+	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
+	cfg.set_value("display", "post_quality", post_quality)
+	cfg.set_value("display", "menu_background", menu_background)
+	cfg.set_value("display", "map_atmosphere", map_atmosphere)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
@@ -336,4 +507,11 @@ func save_settings() -> void:
 	for key in camera_options:
 		cfg.set_value("camera", key, camera_options[key])
 	cfg.set_value("camera", "portrait_place", portrait_place)
+	cfg.set_value("camera", "edge_pan_speed", edge_pan_speed)
+	for k in CAST_KEYS:
+		cfg.set_value("controls", "cast_" + k.to_lower(), cast_mode(k))
+	cfg.set_value("controls", "attack_move_on_press", attack_move_on_press)
+	cfg.set_value("minimap", "scale", minimap_scale)
+	cfg.set_value("minimap", "side", minimap_side)
+	cfg.set_value("minimap", "portraits", minimap_portraits)
 	cfg.save(settings_path)

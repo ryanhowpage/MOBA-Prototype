@@ -1142,6 +1142,8 @@ var slot: String:
 @export var mooring_sight := 6.0
 @export var mooring_max := 2
 @export var mooring_hits := 3.0
+## Hawser cable geometry and effects specific to each cast.
+@export var cable_rules: Dictionary = {}
 ## transfer_orbit: seconds out of sight after the wind-up.
 @export var launch_distance := 0.0
 @export var launch_knockup := 0.0
@@ -1308,9 +1310,7 @@ func is_ultimate() -> bool:
 
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for this ability's damage.
 func damage_type_id() -> int:
-	if damage_type == "auto":
-		return Unit.DMG_ENERGY if ap_ratio > ad_ratio else Unit.DMG_KINETIC
-	return Unit.damage_type_from(damage_type)
+	return Unit.resolve_damage_type(damage_type, ad_ratio, ap_ratio)
 
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
@@ -1326,7 +1326,7 @@ func damaging_kind() -> bool:
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["close_pass", "retroburn", "escape_velocity", "ignition", "go_for_launch", "blast_jump", "vent_drag", "stow", "jump_ship", "all_hands", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole"] \
+	return kind in ["light_delay", "close_pass", "retroburn", "escape_velocity", "ignition", "go_for_launch", "blast_jump", "vent_drag", "stow", "jump_ship", "all_hands", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0) \
 		or (kind == "splitter" and not strict_shot_range) or (kind == "rendezvous" and self_shield <= 0.0)  # Gemini Near Q lunge, Far W hop
 

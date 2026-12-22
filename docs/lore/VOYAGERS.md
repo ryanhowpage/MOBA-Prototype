@@ -1,4 +1,4 @@
-# Ryan's Relay: Voyager backstories
+# The Relay: Voyager backstories
 
 Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 
@@ -102,7 +102,7 @@ The railgun is a buoy capacitor pulled out of a dead relay and bolted to a couri
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Kestrel | The hydroponic ring on Kestrel | One Garden (with The Drone Druid); Shade and Green (with Mirage) |
+| Enchanter | Kestrel | The hydroponic ring on Kestrel | One Garden (with Thrum); Shade and Green (with Mirage) |
 
 **In-game lore:** Keeps Kestrel fed from a greenhouse ring that should have died years ago. Bloom's spores heal friends and choke everyone else.
 
@@ -310,7 +310,7 @@ He keeps one launch code he never uses: the pod knows a way home he hasn't found
 
 **Ties:** The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.
 
-## The Drone Druid, Keeper of the Swarm
+## Thrum, Keeper of the Swarm
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -320,7 +320,7 @@ He keeps one launch code he never uses: the pod knows a way home he hasn't found
 
 Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.
 
-Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.
+Soldiers call him Thrum, for the low hum his swarm makes before it arrives. He calls the minions his garden, and he does not like it when anyone steps on it.
 
 ## Drydock, The Mobile Yard
 
@@ -630,7 +630,7 @@ Meridian walks the lines they draw, and everyone who follows them gets home fast
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Drifter | A lonely relay station on the Glare | Hidden Swarm (with The Drone Druid); Shade and Green (with Bloom) |
+| Enchanter | Drifter | A lonely relay station on the Glare | Hidden Swarm (with Thrum); Shade and Green (with Bloom) |
 
 **In-game lore:** Kept a relay station on the desert rim of the corridor, where the heat bends light into lakes that are not there. Mirage learned to bend it on purpose: a shimmer to hide a friend, a double to draw the fire, a pool of cool shade to wait the fight out.
 

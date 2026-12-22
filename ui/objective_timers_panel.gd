@@ -12,7 +12,11 @@ const MAX_ROWS := 6
 var champ = null
 
 
+var _panel: StyleBoxFlat
+
+
 func _ready() -> void:
+	_panel = DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -28,14 +32,26 @@ func entries() -> Array:
 	return list.filter(func(e): return float(e.get("at", 0.0)) > Game.match_time).slice(0, MAX_ROWS)
 
 
+## The text of the timer row under panel point `at` (what a smart ping
+## announces, SmartPings.OBJECTIVE), or "".
+func label_at(at: Vector2) -> String:
+	if at.x < 0.0 or at.x > WIDTH:
+		return ""
+	var list := entries()
+	var i := floori((at.y - 22.0) / ROW_H)
+	if at.y < 22.0 or i < 0 or i >= list.size():
+		return ""
+	return ObjectiveTimers.label(list[i], champ.team)
+
+
 func _draw() -> void:
 	var list := entries()
 	if list.is_empty():
 		return
 	var font := get_theme_default_font()
 	var h := 22.0 + list.size() * ROW_H + 4.0
-	draw_style_box(DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8), Rect2(0, 0, WIDTH, h))
-	_text(font, Vector2(10, 16), "Objective respawns", 12, Color(DarkRelay.SIGNAL, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+	draw_style_box(_panel, Rect2(0, 0, WIDTH, h))
+	_text(font, Vector2(10, 16), "Objective Respawns", 13, DarkRelay.SIGNAL, HORIZONTAL_ALIGNMENT_LEFT)
 	for i in list.size():
 		var e: Dictionary = list[i]
 		var y := 22.0 + i * ROW_H + 13.0

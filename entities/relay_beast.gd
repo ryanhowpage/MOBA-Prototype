@@ -85,10 +85,10 @@ func _fighters() -> Array:
 func _simulate(delta: float) -> void:
 	if alive and Game.team_systems != null and Game.team_systems.gate_state == "fight":
 		_tick_enrage()
-	if _move != "gust":
+	if _move != "gust" and _slam_windup_left < 0.0:
 		super(delta)
 		return
-	# The committed cone expires on the warning clock even through a stun.
+	# The committed cone or slam expires on the warning clock even through a stun.
 	if not _tick_status(delta):
 		return
 	if knocked:
@@ -109,7 +109,8 @@ func _think(delta: float) -> void:
 		move_target = null
 		attack_target = null
 		_slam_windup_left -= delta
-		if _slam_windup_left < 0.0:
+		if _slam_windup_left <= 0.0:
+			_slam_windup_left = -1.0
 			_land_slam()
 		return
 	if Game.team_systems == null or Game.team_systems.gate_state != "fight":
@@ -144,15 +145,7 @@ func _start_slam(at: Vector3) -> void:
 	_slam_at = Vector3(at.x, 0.0, at.z)
 	cancel_attack()
 	face_point(_slam_at)
-	_ring = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = rules.beast_slam_radius
-	disc.bottom_radius = rules.beast_slam_radius
-	disc.height = 0.04
-	_ring.mesh = disc
-	_ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
-	get_parent().add_child(_ring)
-	_ring.global_position = _slam_at + Vector3(0, 0.06, 0)
+	_ring = NpcCue.warning_disc(get_parent(), _slam_at, rules.beast_slam_radius, DarkRelay.NEBULA.lightened(0.2), rules.beast_slam_windup)
 	# Online clients draw the ring from this event (visuals/fx_director.gd).
 	Game.emit_fx("beast_slam_windup", self, _slam_at, {"radius": rules.beast_slam_radius,
 		"r": rules.beast_slam_radius, "duration": rules.beast_slam_windup})
@@ -175,18 +168,19 @@ func _land_slam() -> void:
 func _start_gust(at: Vector3) -> void:
 	_gust_left = rules.beast_gust_every
 	_slam_left = maxf(_slam_left, rules.beast_gust_windup + 1.5)
-	var to := Vector3(at.x - global_position.x, 0.0, at.z - global_position.z)
+	_move_at = global_position
+	var to := Vector3(at.x - _move_at.x, 0.0, at.z - _move_at.z)
 	_move_dir = to.normalized() if to.length() > 0.01 else Vector3(0, 0, 1)
 	_begin_move("gust", rules.beast_gust_windup)
 	face_point(global_position + _move_dir)
-	Game.emit_fx("npc_move", self, global_position, {"mv": "gust", "dur": rules.beast_gust_windup,
+	Game.emit_fx("npc_move", self, _move_at, {"mv": "gust", "dur": rules.beast_gust_windup,
 		"len": rules.beast_gust_range, "ang": rules.beast_gust_angle, "yaw": atan2(_move_dir.x, _move_dir.z)})
 
 
 ## Active ground warning, including the elapsed reaction window for defending bots.
 func telegraph() -> Dictionary:
 	if _move == "gust":
-		return {"kind": "gust", "center": global_position, "dir": _move_dir, "angle": rules.beast_gust_angle,
+		return {"kind": "gust", "center": _move_at, "dir": _move_dir, "angle": rules.beast_gust_angle,
 			"radius": rules.beast_gust_range, "left": _move_left, "elapsed": rules.beast_gust_windup - _move_left}
 	if _move == "dive":
 		return {"kind": "dive", "center": _move_at, "radius": rules.beast_dive_radius,
@@ -199,7 +193,7 @@ func telegraph() -> Dictionary:
 
 ## True when `u` stands inside the gust's cone.
 func in_gust(u) -> bool:
-	var to := Vector3(u.global_position.x - global_position.x, 0.0, u.global_position.z - global_position.z)
+	var to := Vector3(u.global_position.x - _move_at.x, 0.0, u.global_position.z - _move_at.z)
 	var d := to.length()
 	if d > rules.beast_gust_range + u.radius:
 		return false
@@ -234,11 +228,11 @@ func _finish_move() -> void:
 			for f in _fighters():
 				if in_gust(f):
 					f.take_damage(rules.beast_gust_damage, self, DMG_ENERGY)
-					var away := Vector3(f.global_position.x - global_position.x, 0.0, f.global_position.z - global_position.z)
+					var away := Vector3(f.global_position.x - _move_at.x, 0.0, f.global_position.z - _move_at.z)
 					if away.length() < 0.01:
 						away = _move_dir
 					f.knock_to(f.global_position + away.normalized() * rules.beast_gust_knockback, maxf(rules.beast_gust_knockback / 0.2, 10.0))
-			Game.emit_fx("npc_impact", self, global_position, {"mv": "gust", "len": rules.beast_gust_range,
+			Game.emit_fx("npc_impact", self, _move_at, {"mv": "gust", "len": rules.beast_gust_range,
 				"ang": rules.beast_gust_angle, "yaw": atan2(_move_dir.x, _move_dir.z)})
 		"dive_sink":
 			# Under the farthest fighter (or back home if nobody is left).

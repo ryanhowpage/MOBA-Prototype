@@ -5,7 +5,7 @@ extends Control
 signal pressed(index)
 
 const ROW_H := 30.0
-const SIZE := Vector2(230, 4 * ROW_H + 26)
+const SIZE := Vector2(ObjectiveTimersPanel.WIDTH, 4 * ROW_H + 26)
 
 var champ = null
 var choosing_lane := false
@@ -20,7 +20,11 @@ static func icon_for(id: String) -> Texture2D:
 	return _icons[id]
 
 
+var _panel: StyleBoxFlat
+
+
 func _ready() -> void:
+	_panel = DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8)
 	custom_minimum_size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -59,9 +63,9 @@ func _draw() -> void:
 	if st.is_empty():
 		return
 	var font := get_theme_default_font()
-	draw_style_box(DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8), Rect2(Vector2.ZERO, size))
-	_text(font, Vector2(8, 16), "Ordnance", 14, DarkRelay.SIGNAL)
-	draw_string(font, Vector2(0, 16), "Pool %s g" % Scoreboard.fmt_gold(st.get("pool", Game.pool.available(champ.team) if Game.pool != null else 0)), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 12, Scoreboard.COL_GOLD)
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
+	_text(font, Vector2(10, 16), "Ordnance", 13, DarkRelay.SIGNAL)
+	draw_string(font, Vector2(0, 16), "Pool %s g" % Scoreboard.fmt_gold(st.get("pool", Game.pool.available(champ.team) if Game.pool != null else 0)), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 13, Scoreboard.COL_GOLD)
 	for i in st.rows.size():
 		var row: Dictionary = st.rows[i]
 		var y: float = 22.0 + i * ROW_H
@@ -72,11 +76,11 @@ func _draw() -> void:
 		var color: Color = row.color if row.why == "" else Color.GRAY
 		var icon := icon_for(row.id)
 		if icon != null:
-			draw_texture_rect(icon, Rect2(3, y + 5, 17, 17), false, color)
+			draw_texture_rect(icon, Rect2(8, y + 3, 22, 22), false, color)
 		else:
-			_text(font, Vector2(4, y + 18), GLYPHS[row.id], 14, color)
-		_text(font, Vector2(22, y + 18), "%s  %d g" % [row.name, row.cost], 12, color)
-		draw_string(font, Vector2(0, y + 18), row.state, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 12, color)
+			_text(font, Vector2(10, y + 18), GLYPHS[row.id], 14, color)
+		_text(font, Vector2(36, y + 18), "%s  %d g" % [row.name, row.cost], 13, color)
+		draw_string(font, Vector2(0, y + 18), row.state, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 13, color)
 
 
 func _text(font: Font, pos: Vector2, s: String, fs: int, col: Color) -> void:

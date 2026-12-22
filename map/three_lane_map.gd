@@ -19,105 +19,8 @@ extends RefCounted
 ## Returns map info and fills Game.lanes / Game.map_info.
 
 const PIT_GLOW := Color("9B7BFF")
-
-## Lane plating, as on the single lane, but laid along each segment. Team
-## edge strips take the color of the half of the map they are on (split by
-## the river), with a signal-white line where the lane crosses the river.
-const LANE_SHADER := """
-shader_type spatial;
-render_mode shadows_disabled;
-
-uniform vec3 hull_col : source_color;
-uniform vec3 seam_col : source_color;
-uniform vec3 blue_col : source_color;
-uniform vec3 red_col : source_color;
-uniform vec3 mid_col : source_color;
-uniform float half_width = 4.5;
-uniform float edge_glow = 1.1;
-varying vec3 world_pos;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-#AA
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	// UV.x: metres along the lane ribbon; UV.y: 0..1 across it.
-	vec2 l = vec2(UV.x, (UV.y - 0.5) * half_width * 2.0);
-	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
-	vec2 cell = floor(l / plate);
-	vec2 f = fract(l / plate);
-	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
-	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
-	// Wear: worn grime in world space, and scuffs dragged along the lane.
-	float grime = noise(world_pos.xz * 0.11) * 0.6 + noise(world_pos.xz * 0.37) * 0.4;
-	col *= 0.78 + 0.34 * grime;
-	float scuff = noise(vec2(l.x * 0.12, l.y * 2.6) + 4.0);
-	col *= 1.0 - 0.18 * smoothstep(0.62, 0.85, scuff) * (1.0 - aa_step(half_width - 0.6, abs(l.y)));
-	col *= 0.99 + 0.12 * (noise(world_pos.xz * 3.7) - 0.5) * aa_detail(world_pos.xz, 3.7);
-	// Bolts at each plate's corners and a raised lip along the lane edges.
-	vec2 fe = min(f, 1.0 - f) * plate;
-	float bolt = aa_soft_line(0.05, 0.08, length(fe - vec2(0.28)));
-	col = mix(col, hull_col * 1.8, bolt * (1.0 - aa_step(0.5, fe.x)) * (1.0 - aa_step(0.5, fe.y)));
-	col = mix(col, seam_col, seam * 0.8);
-	float edge = abs(l.y);
-	col *= 1.0 + 0.35 * aa_smooth(half_width - 0.7, half_width - 0.45, edge) * (1.0 - aa_smooth(half_width - 0.45, half_width - 0.35, edge));
-	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
-	float side = (world_pos.x - world_pos.z) * 0.7071;
-	vec3 team = side < 0.0 ? blue_col : red_col;
-	float fade = smoothstep(0.0, 6.0, abs(side));
-	vec3 glow = team * strip * fade * edge_glow;
-	float mid = aa_soft_line(0.06, 0.12, abs(side));
-	glow += mid_col * mid * 0.9;
-	ALBEDO = col;
-	ROUGHNESS = 0.55;
-	METALLIC = 0.3;
-	EMISSION = glow;
-}
-"""
-
-## The river: a slow current of violet light through the void.
-const RIVER_SHADER := """
-shader_type spatial;
-render_mode unshaded, shadows_disabled;
-
-uniform vec3 deep_col : source_color;
-uniform vec3 flow_col : source_color;
-uniform vec4 top_current = vec4(0.0);
-uniform vec4 bottom_current = vec4(0.0);
-uniform float river_len = 100.0;
-uniform float half_width = 5.0;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-#AA
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-
-void fragment() {
-	vec2 l = (UV - 0.5) * vec2(river_len, half_width * 2.0);
-	float n = noise(vec2(l.x * 0.25 - TIME * 0.6, l.y * 0.8)) * 0.6 + noise(vec2(l.x * 0.6 - TIME * 1.1, l.y * 1.7)) * 0.4;
-	float bank = smoothstep(half_width, half_width - 0.6, abs(l.y));
-	vec3 col = mix(deep_col, flow_col, 0.22 + n * 0.4);
-	float edge = smoothstep(half_width - 0.5, half_width - 0.2, abs(l.y)) * bank;
-	col += flow_col * edge * 0.9;
-	vec4 current = l.x < 0.0 ? top_current : bottom_current;
-	col = mix(col, current.rgb, current.a);
-	ALBEDO = col;
-	ALPHA = bank * 0.9;
-}
-"""
+## How far the river's surface reaches in under a lane's edge (m).
+const LANE_TUCK := 0.15
 
 
 static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
@@ -151,8 +54,9 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		centers[t] = layout.world(layout.base_center(), t)
 	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
+	PrimeLook.dress_base_walls(parent)
 	for i in lanes.size():
-		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i), layout.light_palette)
+		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i), layout)
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
@@ -273,16 +177,13 @@ static func _camp(parent: Node3D, pos: Vector3, d: CampData, major: bool) -> Jun
 
 
 static func _ground(parent: Node3D, layout: MapLayout) -> void:
+	if not Game.presentation:
+		return
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Game.floor_size
 	ground.mesh = plane
-	var neb := ShaderMaterial.new()
-	neb.shader = Shader.new()
-	neb.shader.code = ShaderAA.code(LaneMap.NEBULA_SHADER)
-	neb.set_shader_parameter("void_col", DarkRelay.LIGHT_SPACE if layout.light_palette else DarkRelay.VOID)
-	neb.set_shader_parameter("haze_col", DarkRelay.LIGHT_HAZE if layout.light_palette else DarkRelay.NEBULA.darkened(0.45))
-	ground.material_override = neb
+	ground.material_override = PrimeLook.space_material()
 	# Far below the deck (map/terrain.gd), so the map floats over the nebula.
 	ground.position.y = Terrain.NEBULA_DEPTH
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -291,47 +192,53 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	# River from the top-left corner to the bottom-right corner.
 	var river := MeshInstance3D.new()
 	var rlen := layout.map_half * 2.0 * sqrt(2.0)
-	var river_clip := Game.map_bounds
-	if layout.river_corner_round > 0.0 and Game.lanes.size() == 3:
-		# Relay Prime: the river stops under the middle of the top and bottom
-		# lanes instead of running out past them to the rim wall.
+	river.mesh = _river_mesh(rlen, layout.river_width, river_water(layout.river_width * 0.5, LANE_TUCK))
+	river.position.y = 0.005
+	river.material_override = PrimeLook.river_material(rlen, layout)
+	river.add_to_group("prime_river")
+	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(river)
+
+
+## The open water of the river (ground plane), `half` meters to each side of its
+## middle: the strip from corner to corner along z = x, inside the loop of the
+## top and bottom lanes, minus the lanes themselves. The mid lane splits it in
+## two. The water runs `tuck` meters in under a lane's edge. Reads the lanes
+## and bounds the match is using (Game.lanes, Game.map_bounds).
+static func river_water(half: float, tuck := 0.0) -> Array[PackedVector2Array]:
+	var u := Vector2(1, 1).normalized() * 400.0
+	var w := Vector2(-1, 1).normalized() * half
+	var water: Array[PackedVector2Array] = [PackedVector2Array([-u - w, u - w, u + w, -u + w])]
+	if Game.map_bounds.size() >= 3:
+		water = _each(water, Game.map_bounds, true)
+	if Game.lanes.size() == 3:
+		# Nothing of it past the side lanes, by the rim wall.
 		var loop := PackedVector2Array()
 		for v in Game.lanes[0].points:
 			loop.append(Vector2(v.x, v.z))
 		var back: PackedVector3Array = Game.lanes[2].points
 		for k in range(back.size() - 1, -1, -1):
 			loop.append(Vector2(back[k].x, back[k].z))
-		var cut := Geometry2D.intersect_polygons(river_clip, loop)
-		if cut.size() == 1:
-			river_clip = cut[0]
-	river.mesh = _river_mesh(rlen, layout.river_width, river_clip)
-	river.position.y = 0.005
-	var rmat := ShaderMaterial.new()
-	rmat.shader = Shader.new()
-	rmat.shader.code = ShaderAA.code(RIVER_SHADER)
-	rmat.set_shader_parameter("deep_col", DarkRelay.LIGHT_RIVER if layout.light_palette else DarkRelay.VOID.lightened(0.04))
-	rmat.set_shader_parameter("flow_col", DarkRelay.LIGHT_RIVER_FLOW if layout.light_palette else DarkRelay.NEBULA)
-	rmat.set_shader_parameter("river_len", rlen)
-	rmat.set_shader_parameter("half_width", layout.river_width * 0.5)
-	river.material_override = rmat
-	river.add_to_group("prime_river")
-	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(river)
+		water = _each(water, loop, true)
+	for lane in Game.lanes:
+		var path := LaneRibbon.centerline(lane.points, lane.width, 0.0)
+		water = _each(water, LaneRibbon.footprint(path, lane.width * 0.5 - tuck), false)
+	return water
 
 
-## The river's strip (corner to corner along z = x), cut off at the rim
-## wall's inner face (`bounds`) so its ends never hang past the wall. UVs as
-## a PlaneMesh of size (rlen, width) laid along the river: UV.x along it,
-## UV.y across.
-static func _river_mesh(rlen: float, width: float, bounds: PackedVector2Array) -> ArrayMesh:
+## Every polygon of `polys` cut to the part inside `by` (or outside it).
+static func _each(polys: Array[PackedVector2Array], by: PackedVector2Array, inside: bool) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for poly in polys:
+		out.append_array(Geometry2D.intersect_polygons(poly, by) if inside else Geometry2D.clip_polygons(poly, by))
+	return out
+
+
+## The river's surface over the `polys` of river_water. UVs as a PlaneMesh of
+## size (rlen, width) laid along the river: UV.x along it, UV.y across.
+static func _river_mesh(rlen: float, width: float, polys: Array[PackedVector2Array]) -> ArrayMesh:
 	var u := Vector2(1, 1).normalized()
 	var w := Vector2(-1, 1).normalized()
-	var hl := rlen * 0.5
-	var hw := width * 0.5
-	var rect := PackedVector2Array([-u * hl - w * hw, u * hl - w * hw, u * hl + w * hw, -u * hl + w * hw])
-	var polys: Array = [rect]
-	if bounds.size() >= 3:
-		polys = Geometry2D.intersect_polygons(rect, bounds)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for poly in polys:
@@ -350,23 +257,14 @@ static func _river_mesh(rlen: float, width: float, bounds: PackedVector2Array) -
 
 ## One unbroken ribbon of plating per lane, with round bends
 ## (map/lane_ribbon.gd), running half a lane width past both ends.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array, light := false) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array, layout: MapLayout) -> void:
+	if not Game.presentation:
+		return
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
 	mi.position.y = 0.01 + 0.002 * index
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = ShaderAA.code(LANE_SHADER)
-	mat.set_shader_parameter("hull_col", DarkRelay.LIGHT_LANE if light else DarkRelay.HULL)
-	mat.set_shader_parameter("seam_col", DarkRelay.LIGHT_LANE_SEAM if light else DarkRelay.VOID)
-	# Brighter team edge strips on the light palette, so they still read.
-	mat.set_shader_parameter("edge_glow", 2.0 if light else 1.1)
-	mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
-	mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
-	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
-	mat.set_shader_parameter("half_width", lane.width * 0.5)
-	mi.material_override = mat
+	mi.material_override = PrimeLook.lane_material(lane, layout)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
@@ -399,9 +297,19 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	rim.mesh = ring
 	rim.position = pos + Vector3(0, 0.05, 0)
 	rim.scale.y = 0.3
-	rim.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.2)
+	rim.material_override = DarkRelay.glow_mat(PIT_GLOW, 1.6)
 	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(rim)
+	# Slow motes circling the rim (the marker style of visuals/npc_cue.gd).
+	if Game.presentation:
+		var motes := Node3D.new()
+		motes.name = "PitMotes"
+		motes.position = pos
+		parent.add_child(motes)
+		var p := NpcFx._emit(motes, {"pos": Vector3(0, 0.08, 0), "col": Color(PIT_GLOW, 0.7), "amount": 10, "life": 3.0,
+			"ring": [r * 0.9, r], "speed": 0.12, "dir": Vector3.UP, "spread": 10.0, "size": 0.18, "damping": 0.0})
+		p.tangential_accel_min = 0.3
+		p.tangential_accel_max = 0.45
 
 	var l := Label3D.new()
 	l.text = label
@@ -427,7 +335,11 @@ static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
 	lip.mesh = ring
 	lip.position = pos + Vector3(0, 0.02, 0)
 	lip.scale.y = 0.45
-	lip.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	# Lit Hull: the Relay gate's weathered alloy (visuals/npc_look.gd) with
+	# an ink outline, not the old dark hull.
+	var lip_mat := ArtDirection.paint_mat(NpcLook.RELAY_GATE[1].lerp(NpcLook.RELAY_GATE[0], 0.45))
+	ArtDirection.add_ink(lip_mat, 0.03)
+	lip.material_override = lip_mat
 	parent.add_child(lip)
 	var glow := MeshInstance3D.new()
 	var g := TorusMesh.new()
@@ -438,6 +350,6 @@ static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
 	glow.mesh = g
 	glow.position = pos + Vector3(0, 0.13, 0)
 	glow.scale.y = 0.3
-	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.6)
+	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 1.8)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(glow)

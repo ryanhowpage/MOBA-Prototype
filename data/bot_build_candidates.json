@@ -3285,6 +3285,19 @@
         "fracture_emitter"
       ],
       "recommended": false
+    },
+    {
+      "id": "a21300dd562fc6ba",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "nightfall_shard",
+        "void_siphon",
+        "blazing_codex",
+        "chrono_charm",
+        "umbral_lens"
+      ],
+      "recommended": false
     }
   ],
   "ion": [
@@ -3389,6 +3402,19 @@
         "blazing_codex",
         "resonant_chime",
         "starlight_censer"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "05a3296cb5f24dd8",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "zenith_orb",
+        "nova_lattice",
+        "blazing_codex",
+        "wellspring_orb",
+        "pulsar_focus"
       ],
       "recommended": false
     }
@@ -3668,6 +3694,19 @@
         "ricochet_coilgun",
         "crimson_scope",
         "hullbreaker_lance"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "d0556d8fd24c024b",
+      "items": [
+        "recon_sidearm",
+        "fleet_greaves",
+        "hairtrigger_carbine",
+        "overclock_rail",
+        "deadeye_scope",
+        "hullbreaker_lance",
+        "armor_breaker"
       ],
       "recommended": false
     }
@@ -6018,6 +6057,19 @@
         "nightfall_shard",
         "thermite_codex",
         "fracture_emitter",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "f49d6034524717e1",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "leech_core",
+        "thermite_codex",
+        "chrono_charm",
+        "blazing_codex",
         "last_stand_aegis"
       ],
       "recommended": false

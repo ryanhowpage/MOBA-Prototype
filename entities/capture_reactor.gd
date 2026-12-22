@@ -45,19 +45,25 @@ var visual_only := false
 ## The opens_at the last opening_soon warning was for.
 var _warned_for := -1.0
 
-var _ring: MeshInstance3D = null
-var _ring_mat: StandardMaterial3D = null
+## Visuals (presentation only). The ring is an NpcCue marker while the
+## objective is closed or held and a charge meter while it is open.
+var _marker: MeshInstance3D = null
+var _meter: MeshInstance3D = null
 var _core_mat: StandardMaterial3D = null
 var _core: MeshInstance3D = null
-var _fill: MeshInstance3D = null
-var _fill_mat: StandardMaterial3D = null
+## Indicator lights (fin strips, floor conduits, halo pips) in the state color.
+var _lights: Array[StandardMaterial3D] = []
+var _motes: CPUParticles3D = null
 var _label: Label3D = null
-## Beacon look: the halo rings that spin round the mast, and the light beam
-## that shines in the holder's color while it is held.
-var _halos: Array[MeshInstance3D] = []
+## Beacon look: the light beam that shines in the holder's color while it is held.
 var _beam: MeshInstance3D = null
 var _beam_mat: StandardMaterial3D = null
-var _spin := 0.0
+var _beam_motes: CPUParticles3D = null
+## The state the visuals last showed ("" before the first refresh), so the
+## open and capture moments play once on every machine that draws them.
+var _shown_state := ""
+## The colors and state the lights last showed (see _refresh_visuals).
+var _shown_look: Array = []
 
 
 func setup(r: ReactorRules) -> void:
@@ -274,148 +280,37 @@ func apply_state(d: Dictionary) -> void:
 
 # ------------------------------------------------------------ visuals
 
+## Lit Hull look: the sculpted Reactor or Spire Beacon on its deck
+## (visuals/reactor_model.gd), its small lights in the state color, and the
+## ring as an NpcCue marker (closed or held) or a charge meter (open).
 func _build_visuals() -> void:
 	var r := rules.radius if rules != null else 6.0
-	# Floor plate.
-	var pad := MeshInstance3D.new()
-	var hex := CylinderMesh.new()
-	hex.radial_segments = 6
-	hex.top_radius = r
-	hex.bottom_radius = r
-	hex.height = 0.04
-	pad.mesh = hex
-	pad.position.y = 0.02
-	pad.material_override = Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
-	add_child(pad)
-	# Capture ring: neutral violet, turns the charging team's color.
-	_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = r - 0.14
-	ring.outer_radius = r + 0.06
-	_ring.mesh = ring
-	_ring.position.y = 0.06
-	_ring.scale.y = 0.3
-	_ring_mat = DarkRelay.glow_mat(DarkRelay.NEBULA, 2.4)
-	_ring.material_override = _ring_mat
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_ring)
-	# Charge disc: grows from the middle as the leading team charges.
-	_fill = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = r - 0.2
-	disc.bottom_radius = r - 0.2
-	disc.height = 0.02
-	_fill.mesh = disc
-	_fill.position.y = 0.05
-	_fill_mat = StandardMaterial3D.new()
-	_fill_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_fill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_fill.material_override = _fill_mat
-	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_fill)
-	if rules != null and rules.look == "beacon":
-		_build_beacon()
+	var beacon := rules != null and rules.look == "beacon"
+	var model := ReactorModel.build("spire_beacon" if beacon else "delta_reactor", r)
+	add_child(model)
+	_core = model.get_node("Core")
+	_core_mat = _core.material_override
+	_lights = ReactorModel.lights(model)
+	_marker = NpcCue.marker(self, r, Color(DarkRelay.NEBULA, 0.6), 10, 0.07, 0.1)
+	_meter = NpcCue.meter(self, r - 0.05, Color(DarkRelay.NEBULA, 0.85), 0.08)
+	if beacon:
+		_build_beam()
 	else:
-		_build_column()
+		_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 0.8, 0), "ring": [0.4, 0.8], "amount": 12, "speed": 0.6, "life": 2.4, "size": 0.1})
 	_label = Label3D.new()
 	_label.font_size = 64
 	_label.outline_size = 10
 	_label.pixel_size = 0.01
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
-	_label.position.y = 6.4 if rules != null and rules.look == "beacon" else 4.2
+	_label.position.y = 6.4 if beacon else 4.2
 	add_child(_label)
 
 
-## The Delta's Reactor: a hull column on a plinth with a glowing core and
-## three fins.
-func _build_column() -> void:
-	var plinth := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.radial_segments = 6
-	pm.top_radius = 1.1
-	pm.bottom_radius = 1.5
-	pm.height = 0.6
-	plinth.mesh = pm
-	plinth.position.y = 0.3
-	plinth.material_override = DarkRelay.add_rim(DarkRelay.hull_mat(DarkRelay.HULL), DarkRelay.NEBULA, 0.04, 1.6)
-	add_child(plinth)
-	for i in 3:
-		var fin := MeshInstance3D.new()
-		var fb := BoxMesh.new()
-		fb.size = Vector3(0.25, 2.4, 0.9)
-		fin.mesh = fb
-		var a := TAU * i / 3.0
-		fin.position = Vector3(cos(a) * 0.95, 1.6, sin(a) * 0.95)
-		fin.rotation.y = -a
-		fin.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-		add_child(fin)
-	_core = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.6
-	sm.height = 1.5
-	_core.mesh = sm
-	_core.position.y = 1.8
-	_core_mat = DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
-	_core.material_override = _core_mat
-	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_core)
-
-
-## The Spire Beacon: a slim tapered mast on a stepped octagonal base, a
-## glowing crystal at its tip, two halo rings that spin round it (faster while
-## a team charges), and a light beam into the sky in the holder's color while
-## it is held. Slim so it never hides the lane fight around it.
-func _build_beacon() -> void:
-	for i in 2:
-		var step := MeshInstance3D.new()
-		var sm := CylinderMesh.new()
-		sm.radial_segments = 8
-		sm.top_radius = 1.25 - i * 0.45
-		sm.bottom_radius = 1.4 - i * 0.45
-		sm.height = 0.3
-		step.mesh = sm
-		step.position.y = 0.15 + i * 0.3
-		step.material_override = DarkRelay.add_rim(DarkRelay.hull_mat(DarkRelay.HULL), DarkRelay.NEBULA, 0.03, 1.4)
-		add_child(step)
-	var mast := MeshInstance3D.new()
-	var mm := CylinderMesh.new()
-	mm.radial_segments = 8
-	mm.top_radius = 0.1
-	mm.bottom_radius = 0.32
-	mm.height = 4.6
-	mast.mesh = mm
-	mast.position.y = 0.6 + 2.3
-	mast.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	add_child(mast)
-	_core = MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(0.7, 0.9, 0.7)
-	_core.mesh = pm
-	_core.position.y = 5.55
-	_core.rotation.z = PI
-	var tip := MeshInstance3D.new()
-	tip.mesh = pm
-	tip.position.y = 0.9
-	tip.rotation.z = PI
-	_core.add_child(tip)
-	_core_mat = DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
-	_core.material_override = _core_mat
-	tip.material_override = _core_mat
-	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_core)
-	for i in 2:
-		var halo := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.75 + i * 0.3
-		tm.outer_radius = 0.85 + i * 0.3
-		halo.mesh = tm
-		halo.position.y = 2.6 + i * 1.3
-		halo.rotation.x = 0.35 if i == 0 else -0.35
-		halo.material_override = _ring_mat
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(halo)
-		_halos.append(halo)
+## The Beacon's motes and the light beam that climbs from its crystal in the
+## holder's color while it is held.
+func _build_beam() -> void:
+	_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 5.2, 0), "sphere": 0.5, "amount": 10, "speed": 0.4, "life": 1.6, "size": 0.08})
 	_beam = MeshInstance3D.new()
 	var bm := CylinderMesh.new()
 	bm.top_radius = 0.5
@@ -434,16 +329,8 @@ func _build_beacon() -> void:
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.visible = false
 	add_child(_beam)
-
-
-## Beacon look: spins the halo rings (visual only).
-func _process(delta: float) -> void:
-	if _halos.is_empty():
-		return
-	var fast := state == "ready" and present.size() == 1
-	_spin += delta * (2.4 if fast else (0.8 if state == "ready" else 0.25))
-	for i in _halos.size():
-		_halos[i].rotation.y = _spin * (1.0 if i == 0 else -1.3)
+	# Motes riding up the held beam.
+	_beam_motes = PropLook.motes(_beam, DarkRelay.NEBULA, {"pos": Vector3(0, -11.0, 0), "sphere": 0.3, "amount": 14, "speed": 4.0, "life": 2.2, "size": 0.12, "spread": 4.0})
 
 
 func _refresh_visuals() -> void:
@@ -459,28 +346,98 @@ func _refresh_visuals() -> void:
 		col = DarkRelay.SIGNAL
 	elif state == "ready" and lead >= 0:
 		col = Game.team_color(lead)
-	var dim := state != "ready"
-	_ring_mat.albedo_color = col.darkened(0.5 if dim else 0.0)
-	_ring_mat.emission = col
-	_ring_mat.emission_energy_multiplier = 0.6 if dim else 2.4
-	_core_mat.albedo_color = col
-	_core_mat.emission = col
-	_core_mat.emission_energy_multiplier = 0.8 if dim else 3.0
-	_label.modulate = col.lightened(0.3)
+	var held := state == "reforming" and Game.is_team(last_captor)
+	var open := state == "ready"
+	# Held: the holder's light; it charges back up in their color.
+	if held:
+		col = Game.team_color(last_captor)
 	var f := 0.0
-	if state == "ready" and lead >= 0 and rules != null:
+	if open and lead >= 0 and rules != null:
 		f = charge[lead] / rules.capture_seconds
-	_fill.visible = f > 0.01
-	_fill.scale = Vector3(maxf(f, 0.01), 1.0, maxf(f, 0.01))
-	_fill_mat.albedo_color = Color(col, 0.28)
-	# Beacon: the holder's light beam while it is held, and its crystal glows
-	# in the holder's color instead of going dim.
-	if _beam != null:
-		var held := state == "reforming" and Game.is_team(last_captor)
-		_beam.visible = held
-		if held:
-			var tc := Game.team_color(last_captor)
-			_beam_mat.albedo_color = Color(tc, 0.35)
-			_core_mat.albedo_color = tc
-			_core_mat.emission = tc
-			_core_mat.emission_energy_multiplier = 2.2
+	NpcCue.set_meter(_meter, f, Color(col, 0.9))
+	# Colors only change with the state or the leading team: skip the
+	# material and particle ramp updates (new Gradients) on other ticks.
+	var look_key := [col, state, open and lead >= 0]
+	if look_key != _shown_look:
+		_shown_look = look_key
+		_marker.visible = not open
+		_meter.visible = open
+		NpcCue.set_marker_color(_marker, Color(col, 0.55 if held else 0.35))
+		for m in _lights:
+			m.albedo_color = col
+			m.emission = col
+			m.emission_energy_multiplier = PropLook.LIGHT_ENERGY if open or held else PropLook.DIM_ENERGY
+		_core_mat.albedo_color = col
+		_core_mat.emission = col
+		_core_mat.emission_energy_multiplier = ArtDirection.CORE_ENERGY if open else (1.2 if held else 0.5)
+		PropLook.set_motes_color(_motes, col)
+		if _motes != null:
+			_motes.speed_scale = 2.0 if open and lead >= 0 else (1.0 if open or held else 0.4)
+		_label.modulate = col.lightened(0.3)
+		# Beacon: the holder's light beam while it is held.
+		if _beam != null:
+			_beam.visible = held
+			if held:
+				_beam_mat.albedo_color = Color(col, 0.35)
+				PropLook.set_motes_color(_beam_motes, col.lightened(0.3))
+	# The open and capture moments (sound alone before; every machine that
+	# draws the objective sees them as its state changes).
+	if _shown_state != "" and _shown_state != state:
+		if open:
+			_play_open()
+		elif state == "reforming" and _shown_state == "ready" and Game.is_team(last_captor):
+			_play_captured(last_captor)
+	_shown_state = state
+
+
+## Coming online: a violet shock ring rolls out to the rim, a column of light
+## climbs off the core, motes lift from the whole ring and the core flares.
+func _play_open() -> void:
+	if not AbilityFx.enabled() or not is_inside_tree():
+		return
+	var r := rules.radius if rules != null else 6.0
+	var col := DarkRelay.NEBULA.lightened(0.25)
+	var root := AbilityFx.spawn_root(global_position, 2.4)
+	if root == null:
+		return
+	var core_y := _core.position.y if _core != null else 1.8
+	AbilityFx.shock_ring(root, Vector3.ZERO, col, r, 0.8, 0.12)
+	AbilityFx.shock_ring(root, Vector3.ZERO, DarkRelay.SIGNAL, r * 0.55, 0.5, 0.08)
+	AbilityFx.pillar(root, Vector3.ZERO, col, 14.0, 0.55, 0.9)
+	AbilityFx.flash(root, Vector3(0, core_y, 0), col, AbilityFx.MAX_FLASH, 0.35)
+	NpcFx._emit(root, {"pos": Vector3(0, 0.1, 0), "col": col, "amount": 36, "once": true, "life": 1.4,
+		"ring": [r * 0.85, r], "dir": Vector3.UP, "spread": 8.0, "speed": 3.5, "size": 0.14, "damping": 1.5, "tex": "spark"})
+	_punch_core()
+
+
+## Captured: motes pulled in to the core, then a burst in the captor's color,
+## a tall column of their light, a shock ring out past the rim and sparks.
+func _play_captured(team: int) -> void:
+	if not AbilityFx.enabled() or not is_inside_tree():
+		return
+	var r := rules.radius if rules != null else 6.0
+	var col := Game.team_color(team)
+	var root := AbilityFx.spawn_root(global_position, 2.6)
+	if root == null:
+		return
+	var core_y := _core.position.y if _core != null else 1.8
+	AbilityFx.collapse_ring(root, Vector3.ZERO, col, r, 0.35, 0.1)
+	AbilityFx.shock_ring(root, Vector3.ZERO, col, r * 1.35, 0.9, 0.14)
+	AbilityFx.pillar(root, Vector3.ZERO, col, 18.0, 0.6, 1.1)
+	AbilityFx.nova(root, Vector3(0, core_y, 0), col, 2.2, 0.5)
+	AbilityFx.flash(root, Vector3(0, core_y, 0), col.lightened(0.4), AbilityFx.MAX_FLASH, 0.4)
+	NpcFx._emit(root, {"pos": Vector3(0, core_y, 0), "col": col.lightened(0.3), "amount": 40, "once": true, "life": 1.0,
+		"sphere": 0.4, "spread": 180.0, "speed": 7.0, "size": 0.12, "damping": 3.0, "tex": "spark"})
+	NpcFx._emit(root, {"pos": Vector3(0, 0.1, 0), "col": col, "amount": 30, "once": true, "life": 0.6,
+		"ring": [r * 0.9, r], "radial": -r * 3.0, "speed": 0.0, "size": 0.12, "tex": "spark"})
+	_punch_core()
+
+
+## The core swells and settles (open and capture).
+func _punch_core() -> void:
+	if _core == null:
+		return
+	var base := _core.scale
+	var tw := _core.create_tween()
+	tw.tween_property(_core, "scale", base * 1.45, 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_core, "scale", base, 0.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_BACK)

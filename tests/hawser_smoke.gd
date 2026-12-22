@@ -1,5 +1,9 @@
 extends Node3D
 
+class FogFixture extends RefCounted:
+	func is_visible_to(_team, _unit) -> bool:
+		return false
+
 class Replica extends ClientWorld:
 	func _ready() -> void:
 		pass
@@ -97,6 +101,14 @@ func test_whip() -> void:
 	check(is_equal_approx(a.max_hp - a.hp, 65 * 1.25) and b.hp < b.max_hp and third.hp == third.max_hp, "Whipcrack hits only the forward arc and adds tip damage")
 	check(seen("tip", a) == 1 and seen("tip", b) == 1 and seen("tip", third) == 0, "one tip event per qualifying target")
 	check(c.hp == 530 and a.is_slowed(), "two tip Voyagers heal once and are slowed")
+	a.parry_time = 1.0
+	b.position = Vector3.LEFT * 10
+	a.slow_time = 0.0
+	a._slow_durations.clear()
+	c.hp = 500
+	c.hawser.cast(c, c.abilities.Q, Vector3.RIGHT)
+	check(a.parry_time == 0.0 and c.hp == 500 and not a.is_slowed(), "parried tip grants no heal or slow")
+	c.stun_time = 0.0
 	a.position = Vector3.RIGHT
 	a.slow_time = 0
 	c.hawser.cast(c, c.abilities.Q, Vector3.RIGHT)
@@ -205,6 +217,16 @@ func test_fling() -> void:
 	b._tick_knock(0.51)
 	check(seen("hard_over_land", a) == 1 and seen("hard_over_land", b) == 1 and events.back().wall, "each paired landing publishes its collision bonus")
 	check(is_equal_approx(a.position.z, 5) and is_equal_approx(before - a.hp, 250) and is_equal_approx(a.stun_time, 1.5), "paired landing applies the collision bonus once")
+	a.position = Vector3.RIGHT
+	b.position = Vector3.RIGHT * 2
+	b.parry_time = 1.0
+	third.position.x = 30
+	a.stun_time = 0.0
+	c.hawser.fling(c)
+	before = a.hp
+	a._tick_knock(1.0)
+	check(b.parry_time == 0.0 and not b.knocked and is_zero_approx(a.position.x) and is_equal_approx(before - a.hp, 150.0) and is_equal_approx(a.stun_time, 1.0), "a parried partner leaves a centered solo fling without collision damage or stun")
+	c.stun_time = 0.0
 	b.position.x = 30
 	third.position.x = 30
 	a.position = Vector3.RIGHT
@@ -264,6 +286,12 @@ func test_replication() -> void:
 	client._units = {41: replica, 42: target}
 	client._apply_hawser(state)
 	check(replica.belay_time > 0 and replica.hawser.snagged == target and replica.hard_over_winding(), "client restores Belay, Snag and windup")
+	var previous_vision = Game.vision
+	Game.vision = FogFixture.new()
+	var friendly := net._hawser_state(c.team)
+	client._apply_hawser(friendly)
+	check(replica._recast_until.W == c._recast_until.W and replica.hawser.snagged == null, "friendly snapshot retains recast without revealing a hidden target")
+	Game.vision = previous_vision
 	client._apply_hawser({})
 	check(replica.belay_time == 0 and replica.hawser.snagged == null and target.hawser_lines.is_empty(), "client clears absent status and tether")
 	var ev := FxDirector.describe("passive", c, c.position, {"effect":"hard_over_land", "target":a, "wall":true})
@@ -285,6 +313,7 @@ func test_prediction() -> void:
 	check(local.cast("W", a.position) and recorder.keys == ["W"], "client sends initial Snag")
 	check(local.cooldowns.W == 0 and not local._predicted_fx.is_empty(), "initial throw predicts its effect and leaves cooldown to server")
 	local._predicted_fx.clear()
+	check(not local.cast("W", a.position) and local._predicted_fx.is_empty() and recorder.keys == ["W"], "a second press before confirmation cannot replay Snag")
 	local._recast_until.W = Game.match_time + 2
 	check(local.cast("W", a.position) and recorder.keys == ["W", "W"], "client sends Snag recast")
 	check(local._predicted_fx.is_empty() and local.cooldowns.W == 0, "recast skips throw presentation and cooldown prediction")
@@ -293,6 +322,9 @@ func test_prediction() -> void:
 
 
 func test_tooltips() -> void:
+	var q := c.abilities.Q.duplicate() as AbilityData
+	q.cable_rules = {"tip_slow": 0.42, "slow_seconds": 2}
+	check("42% for 2 s" in AbilityText.effect(c.base_abilities.Q, 1, false, q), "tip slow text reads the active ability data")
 	pick(20, 0)
 	var tooltip := AbilityText.effect(c.base_abilities.E, 1, false, c.abilities.E)
 	check("4 s" in tooltip, "Long Belay tooltip reflects learned duration")

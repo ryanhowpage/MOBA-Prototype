@@ -76,25 +76,15 @@ func _blind_wards() -> void:
 			u.blind_time = maxf(u.blind_time, life)
 
 
+## The probe (SharedGear.scan_probe): its eye pulses while it scans and its
+## sensor ring turns. The scanned area keeps its sight-shaped outline.
 func _build_visual() -> void:
-	var orb := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.22
-	sph.height = 0.44
-	orb.mesh = sph
-	orb.position.y = 1.5
-	_orb_mat = DarkRelay.glow_mat(team_color, 2.5)
-	orb.material_override = _orb_mat
-	add_child(orb)
-
-	var halo := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.3
-	torus.outer_radius = 0.38
-	halo.mesh = torus
-	halo.position.y = 1.5
-	halo.material_override = DarkRelay.glow_mat(DarkRelay.SIGNAL, 1.8)
-	add_child(halo)
+	var probe := SharedGear.scan_probe(team_color)
+	probe.name = "Probe"
+	probe.position.y = 1.5
+	add_child(probe)
+	_orb_mat = SharedGear.mat(probe, "Lens")
+	PropLook.motes(probe, DarkRelay.SIGNAL, {"pos": Vector3(0, -0.2, 0), "sphere": 0.1, "amount": 6, "speed": 0.5, "dir": Vector3.DOWN, "life": 1.2, "size": 0.06})
 
 	# The scanned circle, shown to both teams once it arms.
 	_ring = MeshInstance3D.new()
@@ -131,15 +121,16 @@ func _build_scan_ring() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	if _orb_mat != null:
-		_orb_mat.emission_energy_multiplier = 2.0 + 1.5 * sin(Time.get_ticks_msec() * 0.008)
+		_orb_mat.emission_energy_multiplier = 1.4 + 0.6 * sin(Time.get_ticks_msec() * 0.008)
+	var g := get_node_or_null("Probe/Gimbal") as Node3D
+	if g != null:
+		g.rotation.y += delta * 1.6
 	if _ring != null and puppet:
 		_ring.visible = sight_radius > 0.0
 
 
 ## The bar shows time left.
-func _update_bar() -> void:
-	super._update_bar()
-	if _bar_fill != null and max_life > 0.0:
-		var r := clampf(life / max_life, 0.0, 1.0)
-		_bar_fill.scale.x = maxf(r, 0.001)
-		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+func _bar_fill_ratio(health_ratio: float) -> float:
+	if max_life > 0.0:
+		return clampf(life / max_life, 0.0, 1.0)
+	return health_ratio

@@ -97,6 +97,22 @@ ONLINE: dict[str, list[dict]] = {
 	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
 	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
 	"account_required_guest": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest", "--expect-reject")],
+	"ranked_online": [
+		srv(t("ranked_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:{port}",
+			"--ranked-match=smoke", "--team-size=1", "--map=prime", "--end-after=12", "--status-file={tmp}/status.json"),
+		run(t("ranked_online_client"), "--as=a_charlie", "--stranger"),
+		par(t("ranked_online_client"), "--as=a_alpha"),
+		run(t("ranked_online_client"), "--as=a_bravo", "--drop"),
+		wait(r"RankedSmoke: report smoke winner 0 bravo away true alpha away false"),
+		wait(r"DedicatedServer: ranked match over, exiting"),
+	],
+	"ranked_draft_leaver_online": [
+		srv(t("ranked_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:{port}",
+			"--ranked-match=smoke", "--team-size=1", "--map=prime"),
+		par(t("ranked_online_client"), "--as=a_alpha", "--expect-called-off"),
+		run(t("ranked_online_client"), "--as=a_bravo", "--quit-draft"),
+		wait(r'RankedSmoke: cancel draft \["a_bravo"\]'),
+	],
 	"server_smoke": [srv(SERVER), run(t("server_smoke"))],
 	"client_smoke": [srv(SERVER), run(t("client_smoke"), "--champion=res://data/beepis.tres")],
 	"combat_text_online_smoke": [srv(SERVER), run(t("combat_text_online_smoke"))],
@@ -109,6 +125,7 @@ ONLINE: dict[str, list[dict]] = {
 	"leave_match_online": [srv(SERVER), run(t("leave_match_smoke"))],
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
+	"chat_online": [srv(SERVER, "--team-size=2"), run(t("chat_smoke"))],
 	"restart_smoke": [srv(QUICK_END, "--end-after=12"), run(t("restart_smoke"))],
 	"spectator_delay_online": [
 		srv(SERVER, "--admin-password=ref"),
@@ -184,10 +201,13 @@ ONLINE: dict[str, list[dict]] = {
 	"hush_online": [srv(t("hush_online_server"), "--map=prime"), run(t("hush_online_client"))],
 	"roche_online": [srv(t("roche_online_server"), "--map=prime"), run(t("roche_online_client"))],
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
+	"gun_shots_online": [srv(t("gun_shots_online_server"), "--map=prime"),
+		run(t("gun_shots_online_client"), "--voyager=strafe")],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
 	"loading_progress_online": [run(t("loading_progress_online"))],
 	"lore_bonds_online": [run(t("lore_bonds_online"))],
+	"reactor_page_online": [srv(SERVER), run(t("reactor_page_online"))],
 	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
@@ -208,6 +228,7 @@ TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
 	"lore_bonds_online": 420,  # hosts a server and two clients in one process
 	"lore_bonds_sweep": 420,  # all 55 bonds
+	"sculpted_body_smoke": 900,  # every pose of all 78 sculpted Voyager meshes
 	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online

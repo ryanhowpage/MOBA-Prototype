@@ -130,6 +130,14 @@ static var _by_team := {}
 ## kills). It walks up to `last_hit_walk` meters beyond its reach for one.
 @export var last_hit_lookahead := true
 @export var last_hit_walk := 4.0
+## Maximum seconds of cooldown or walking before committing to a last hit.
+@export var last_hit_commit := 0.25
+## Seconds beyond the earliest landing to reserve an upcoming last hit.
+@export var last_hit_window := 1.6
+## Save routine trades for after a last hit due within one attack period.
+@export var last_hit_hold_trades := true
+## Allow a setup hit before an allied tower shot.
+@export var last_hit_tower_prep := true
 ## Basic damage casts for otherwise missed last hits. Mana is a fraction
 ## of maximum, cooldown and minimum spacing are in seconds.
 @export var ability_last_hits := true
@@ -338,6 +346,34 @@ static var _by_team := {}
 ## Bots start grouping at the Salvage pit this many seconds before the
 ## drones spawn.
 @export var rally_lead := 25.0
+## Release stalled drone and gate calls and stop waiting at the edge when everyone has arrived.
+@export var objective_stall_release := true
+## Number of retreats in one call before the squad disperses.
+@export var objective_give_ups := 2
+## Seconds since the squad reached a live pack before checking for a stall.
+@export var objective_stall_seconds := 60.0
+## Release a long drone call above this fraction of the visible pack's health.
+@export var objective_stall_hp := 0.5
+## Seconds to skip a stalled objective unless there is an opening to contest or finish it.
+@export var objective_stall_cooldown := 75.0
+## Seconds a bot will hold at the edge of a fight before giving up with no help on the way.
+@export var edge_hold_seconds := 8.0
+## Send available bots to unattended waves during quiet calls.
+@export var lane_cover := true
+## Maximum simultaneous wave covers per team.
+@export var lane_cover_max := 2
+## Maximum distance in meters a bot will travel to cover an empty lane.
+@export var lane_cover_range := 60.0
+## Seconds to arrive before an uncontested objective opens.
+@export var objective_leave_margin := 4.0
+## Maximum seconds to finish a nearby wave after joining a squad.
+@export var objective_wave_seconds := 10.0
+## Extra meters in squad selection for a bot already farming a wave.
+@export var squad_wave_bias := 25.0
+## Let one healthy bot cover a side wave during a quiet five-bot push.
+@export var push_side_farmer := true
+## Maximum seconds to farm nearby minions before backing off to shop.
+@export var shop_wave_wait := 15.0
 ## How many bots a team sends to an objective before `full_group_minute`,
 ## and from then on (the whole team).
 @export var squad_early := 3

@@ -1,204 +1,281 @@
 extends ChampionModel
-## Comet, Engage: a Drifter ice-hauler made of the comet he rode. A frosted
-## glass head with a bright nucleus, a long tail of ice chunks that streams
-## out harder the faster he runs, frost-white gauntlets and a hauler's chest
-## rig with a team-colored strap. Shoulder vents puff cold mist. The right
-## gauntlet frosts brighter while an attack winds up. Each spell has its own
-## hand-made pose:
-##   Q Ice Shard: a straight right jab, left fist pulled back to the hip,
-##                the tail whipping the other way.
-##   W Coma Shell: hunched down with his fists on his knees while the tail
-##                 curls up and over his head like a shell; vents puffing.
-##   E Tail Spin: a sharp half-turn of the hips, one arm flung out, the tail
-##                laid flat and dragged round in a wide sweep, then back.
-##   R Long Burn: a head-first charge, body pitched low, arms swept back,
-##                legs driving and the tail stretched long behind.
+## Comet, Engage: no body at all, just the comet. A floating nucleus of dark
+## rock-ice under a white frost crust, split by glowing cyan cracks, pouring
+## a glowing coma cone and dragging a long tail of ice chunks and light streamers
+## that streams out harder the faster he flies. Two loose ice shards orbit the
+## nucleus and do the punching. A thin team-lit band rings the nucleus. Own
+## palette and a frost-crackle surface (ArtDirection.OWN / SURFACE).
+## Each spell has its own move:
+##   Q Ice Shard: the nucleus rears back, then the front shard is fired
+##                straight ahead while the tail whips the other way.
+##   W Coma Shell: the tail curls up and over the nucleus like a shell, the
+##                 coma swells and the shards tuck in close.
+##   E Tail Spin: a full spin on the spot, the tail laid flat and dragged
+##                round in a wide sweep.
+##   R Long Burn: pitched head-first, the tail stretched long behind, the
+##                cracks blazing.
 
-## Leg width passed to humanoid(), for the sole check in _foot_fit.
-const LEG_W := 0.15
+const HOVER := 1.1
+const TAIL_SEGS := 9
 
+var _core: Node3D
+var _spin: Node3D
 var _tail: Node3D
-var _tail_bits: Array = []
-var _nucleus: MeshInstance3D
-var _nucleus_mat: StandardMaterial3D
-var _fist_mat: StandardMaterial3D
-var _vents: Array = []
+## The old tow chain frozen into his left side: turn it to swing it.
+var _tow: Node3D
+var _tail_bits: Array[Node3D] = []
+var _streamers: Array[MeshInstance3D] = []
+var _coma: MeshInstance3D
+var _coma_mat: ShaderMaterial
+var _shards: Array[Node3D] = []
+var _shard_mat: StandardMaterial3D
+var _orbit := 0.0
+var _crack_mat: StandardMaterial3D
+## Portraits frame the whole comet, tail included (tools/champion_portraits).
+var portrait_span := 1.9
 
 
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
-	death_style = "forward"
-	humanoid({"hip": 0.95, "hip_w": 0.13, "leg_w": 0.15, "torso_w": 0.44, "torso_h": 0.52, "torso_d": 0.3, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})
-	stride = 0.6
-	arm_swing = 0.5
-	lean = 0.22
-	var ice := glass_mat(Color(0.75, 0.95, 1.0), 0.5, 0.9)
-	var frost := DarkRelay.glow_mat(Color(0.85, 0.97, 1.0), 1.4)
-	# The head: a frosted glass shell around a bright nucleus.
-	head.position.y += 0.08
-	part(sphere(0.25, 18), ice, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.05, 1.1), head)
-	_nucleus_mat = DarkRelay.glow_mat(tint.lerp(Color.WHITE, 0.55), 3.5)
-	_nucleus = part(sphere(0.12, 12), _nucleus_mat, Vector3(0, 0, 0.03), Vector3.ZERO, Vector3.ONE, head)
-	# A visor band of frost across the face.
-	part(box(0.34, 0.05, 0.08), frost, Vector3(0, 0.02, 0.2), Vector3.ZERO, Vector3.ONE, head)
-	# The tail: ice chunks shrinking behind the head, alternating ice and tint.
-	_tail = pivot(Vector3(0, 0.05, -0.14), head)
+	death_style = "power_down"
+	var crust := paint2()
+	var ice := glass_mat(Color(0.8, 0.96, 1.0), 0.55, 0.5)
+	var accent := ArtDirection.accent(voyager_id)
+	_core = pivot(Vector3(0, HOVER, 0))
+	_spin = pivot(Vector3.ZERO, _core)
+	# A drifting nucleus: slow, deep heaves and a wide lazy roll in the
+	# air, pitching hard into flight, the core pulsing now and then like a
+	# heartbeat. Shard punches rock it back; every spell leans it in.
+	motion_body = _core
+	motion_style({
+		"breath_rate": 1.8, "breath": 2.0, "sway_rate": 0.7, "sway": 1.9,
+		"fidget": "pulse", "fidget_every": 9.5, "fidget_len": 2.0,
+		"hip_roll": 0.1, "crouch": 0.6, "tilt": 0.3,
+		"atk_lean": 0.4, "atk_recoil": 0.3, "atk_follow": 4.8,
+		"cast_snap": 2.0, "cast_accent": "lean", "cast_amp": 1.6,
+	})
+	# The nucleus: lumpy dark rock-ice, frost crust on its leading face.
+	part(sphere(0.36, 18), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.92, 1.05), _spin)
+	part(sphere(0.24, 14), mat_hull, Vector3(0.2, 0.12, -0.12), Vector3.ZERO, Vector3(1.0, 0.85, 1.1), _spin)
+	part(sphere(0.22, 14), mat_hull, Vector3(-0.18, -0.12, -0.08), Vector3.ZERO, Vector3(1.1, 0.9, 1.0), _spin)
+	part(sphere(0.24, 16), crust, Vector3(0.06, 0.14, 0.12), Vector3.ZERO, Vector3(1.0, 0.7, 0.8), _spin)
+	part(sphere(0.16, 12), crust, Vector3(-0.2, 0.2, 0.02), Vector3.ZERO, Vector3(1.0, 0.7, 1.0), _spin)
+	part(sphere(0.13, 10), crust, Vector3(0.24, -0.16, 0.1), Vector3.ZERO, Vector3(1.0, 0.8, 1.0), _spin)
+	# Glowing cracks through the crust, brightest across the front.
+	_crack_mat = DarkRelay.glow_mat(accent.lerp(Color.WHITE, 0.3), 2.0)
+	part(box(0.36, 0.03, 0.04), _crack_mat, Vector3(0.0, 0.04, 0.33), Vector3(0, 0, -12), Vector3.ONE, _spin)
+	part(box(0.03, 0.22, 0.04), _crack_mat, Vector3(0.1, -0.06, 0.32), Vector3(0, 0, 18), Vector3.ONE, _spin)
+	part(box(0.18, 0.03, 0.04), _crack_mat, Vector3(-0.15, -0.1, 0.29), Vector3(0, -20, 22), Vector3.ONE, _spin)
+	part(box(0.03, 0.2, 0.04), _crack_mat, Vector3(0.3, 0.06, 0.12), Vector3(0, 70, -10), Vector3.ONE, _spin)
+	# Team-lit band round the nucleus.
+	part(torus(0.39, 0.42, 32), mat_team, Vector3(0, -0.04, 0), Vector3(8, 0, -6), Vector3(1, 0.6, 1), _spin)
+	_tow = pivot(Vector3(0.29, -0.2, 0.02), _spin)
+	# The coma: a glowing haze cone pouring back off the nucleus, under the
+	# ice tail.
+	_coma_mat = ShaderMaterial.new()
+	_coma_mat.shader = _coma_shader()
+	_coma_mat.set_shader_parameter("tint", accent)
+	var cone := cyl(0.5, 0.3, 1.7, 16)
+	cone.cap_top = false
+	cone.cap_bottom = false
+	_coma = part(cone, _coma_mat, Vector3(0, 0.02, -0.9), Vector3(-90, 0, 0), Vector3.ONE, _core)
+	# The tail: ice chunks shrinking away behind, each trailing a streamer.
+	_tail = pivot(Vector3(0, 0.04, -0.3), _core)
 	var link := _tail
-	for i in 7:
-		var r := 0.17 - i * 0.02
-		var seg := pivot(Vector3(0, -0.01, -0.17 if i > 0 else 0.0), link)
+	# Tail chunks glow faintly (lit from the nucleus) so they stay loose ice
+	# and are never blended into one body.
+	var lit_ice := DarkRelay.glow_mat(Color(0.85, 0.96, 1.0), 0.45)
+	var streak := DarkRelay.glow_mat(accent, 1.3)
+	streak.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	streak.albedo_color.a = 0.55
+	for i in TAIL_SEGS:
+		var r := 0.15 - i * 0.012
+		var seg := pivot(Vector3(0, 0, -0.2 if i > 0 else 0.0), link)
 		_tail_bits.append(seg)
-		part(sphere(r, 10), ice if i % 2 == 0 else mat_tint, Vector3(0, 0, -0.04), Vector3(0, i * 25.0, 0), Vector3(1, 0.85, 1.2), seg)
-		if i % 2 == 1:
-			part(prism(r * 0.8, r * 1.4, r * 0.4), frost, Vector3(0, r * 0.7, -0.04), Vector3(0, 0, 0), Vector3.ONE, seg)
+		var chunk_mat: Material = lit_ice if i % 2 == 0 else ice
+		part(sphere(r, 10), chunk_mat, Vector3(0.08 * sin(i * 2.1), 0.07 * cos(i * 1.7), -0.05), Vector3(0, i * 37.0, i * 21.0), Vector3(0.8, 0.7, 1.15), seg)
+		var st := part(cyl(r * 0.55, 0.0, 0.42, 6), streak, Vector3(0, 0, -0.22), Vector3(-90, 0, 0), Vector3.ONE, seg)
+		_streamers.append(st)
 		link = seg
-	# Hauler's chest rig and strap.
-	part(box(0.46, 0.07, 0.32), mat_team, Vector3(0, 0.52, 0), Vector3.ZERO, Vector3.ONE, torso)
-	part(box(0.08, 0.5, 0.33), mat_trim, Vector3(0.1, 0.42, 0), Vector3(0, 0, 18), Vector3.ONE, torso)
-	part(box(0.3, 0.18, 0.06), mat_trim, Vector3(0, 0.32, 0.16), Vector3.ZERO, Vector3.ONE, torso)
-	part(box(0.2, 0.05, 0.02), frost, Vector3(0, 0.34, 0.195), Vector3.ZERO, Vector3.ONE, torso)
-	# Shoulder vents that puff cold mist.
-	for s in [-1.0, 1.0]:
-		var v := part(cyl(0.05, 0.07, 0.12, 8), frost, Vector3(0.18 * s, 0.74, -0.08), Vector3(-30, 0, 0), Vector3.ONE, torso)
-		_vents.append(v)
-	# Frost gauntlets: big ice cubes on each fist.
-	_fist_mat = DarkRelay.glow_mat(Color(0.8, 0.96, 1.0), 1.2)
-	for h in [hand_l, hand_r]:
-		part(box(0.17, 0.17, 0.17), ice, Vector3(0, -0.05, 0), Vector3(0, 45, 0), Vector3.ONE, h)
-	part(box(0.12, 0.12, 0.12), _fist_mat, Vector3(0, -0.05, 0), Vector3(20, 45, 0), Vector3.ONE, hand_r)
-	part(box(0.12, 0.12, 0.12), frost, Vector3(0, -0.05, 0), Vector3(20, 45, 0), Vector3.ONE, hand_l)
-	# Frozen boot caps.
-	for leg in [leg_l, leg_r]:
-		part(box(0.17, 0.06, 0.22), frost, Vector3(0, -0.9, 0.06), Vector3.ZERO, Vector3.ONE, leg)
+	# Two loose ice shards orbiting the nucleus: the fists.
+	_shard_mat = DarkRelay.glow_mat(accent, 1.1)
+	for side in [-1.0, 1.0]:
+		var sh := pivot(Vector3(0.52 * side, -0.04, 0.12), _core)
+		part(prism(0.15, 0.28, 0.15), crust, Vector3.ZERO, Vector3(90, 0, 25 * side), Vector3.ONE, sh)
+		part(prism(0.08, 0.16, 0.08), _shard_mat, Vector3(0, 0, 0.09), Vector3(90, 0, 25 * side), Vector3.ONE, sh)
+		_shards.append(sh)
+	hand_l = _shards[1]
+	hand_r = _shards[0]
+	# The nucleus stands in for a head (portrait framing, height checks).
+	head = _spin
 
 
 func _pose(_delta: float) -> void:
-	pose_humanoid()
-	# The tail streams out behind while running and swishes at rest.
+	var still := idle_weight()
 	var stream := move_blend
-	_tail.rotation = Vector3(-0.2 - stream * 0.45, sin(time * 1.7) * 0.25 * (1.0 - stream * 0.6), 0)
+	# Keep the exported rest pose, then ease into the long hauling rhythm.
+	var live := ease01(time / 0.4)
+	var bank := sin(time * 2.35) * stream
+	var pulse := flourish() * sin(TAU * 3.0 * flourish_t()) * live
+	var pull := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+	var punch := ease01(attack_kick * 1.45)
+	var follow := sin(PI * attack_kick)
+	_orbit = time * 1.4
+	_core.position = Vector3(0.09 * bank, HOVER + sin(time * 2.0) * 0.05 * (0.4 + still), 0)
+	_core.position += Vector3(0.065 * pull - 0.09 * punch, 0.05 * pull, 0.13 * punch - 0.09 * pull)
+	_core.rotation = Vector3(0.29 * stream - 0.16 * pull + 0.17 * punch,
+			0.13 * bank + 0.22 * pull - 0.25 * punch, 0.05 * sin(time * 1.3) * still - 0.36 * bank)
+	_spin.rotation = Vector3(0.09 * pulse, sin(time * 0.7) * 0.25, sin(time * 0.9) * 0.08 + 0.2 * follow)
+	# The broken chain trails the bank and swings through after the hit.
+	_tow.rotation = Vector3(0.18 * sin(time * 2.0) - 0.55 * stream + 0.4 * follow,
+			0.35 * sin(time * 2.35 - 0.7) * stream, 0.21 * sin(time * 1.35) + 0.28 * pulse)
+	_tail.rotation = Vector3(0.14 - stream * 0.2 + 0.16 * pull - 0.12 * follow,
+			sin(time * 1.6) * 0.3 * (1.0 - stream * 0.6) - 0.22 * bank + 0.32 * follow, 0)
+	_tail.scale = Vector3(1, 1, 1.0 + 0.12 * stream - 0.12 * pull + 0.12 * punch)
 	for i in _tail_bits.size():
 		var seg: Node3D = _tail_bits[i]
-		seg.rotation = Vector3(-0.05 * stream, sin(time * 3.0 - i * 0.6) * (0.12 + 0.05 * i) * (1.0 - stream * 0.5), 0)
-		seg.position = Vector3(0, -0.01, -0.17 if i > 0 else 0.0)
-	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.5
-	_fist_mat.emission_energy_multiplier = 1.2 + windup_blend * 4.0 + attack_kick * 4.0
-	var glow := 3.5 + sin(time * 4.0) * 0.4
-	for v in _vents:
-		v.scale = Vector3.ONE * (1.0 + sin(time * 5.0) * 0.08 + move_blend * 0.15)
-	_tail.scale = Vector3.ONE
-	_nucleus.visible = true
+		seg.rotation = Vector3(0.025 * (1.0 - stream) - 0.01 * stream, sin(time * 3.0 - i * 0.55) * (0.08 + 0.03 * i) * (1.0 - stream * 0.5), 0)
+		seg.position = Vector3(0, 0, -0.2 if i > 0 else 0.0)
+	for st in _streamers:
+		st.scale = Vector3(1, 1.0 + stream * 0.8, 1)
+	# The shards drift in slow orbits. The right one jabs on attacks.
+	for k in _shards.size():
+		var side := -1.0 if k == 0 else 1.0
+		var a := _orbit + k * PI
+		_shards[k].position = Vector3(0.52 * side + sin(a) * 0.05, -0.04 + cos(a * 1.3) * 0.08, 0.12 + sin(a * 0.8) * 0.06)
+		_shards[k].rotation = Vector3(0, 0, sin(a) * 0.3)
+		_shards[k].position += Vector3(side * (0.08 * pulse + 0.065 * stream), 0.11 * side * bank, -0.16 * stream)
+	_shards[0].position += Vector3(-0.24, 0.14, -0.26) * pull + Vector3(0.38, 0.06, 0.78) * punch
+	_shards[0].rotation.y = -0.4 * pull + 0.45 * punch
+	_shards[1].position += Vector3(0.15 * follow, 0, -0.24 * punch)
+	_shard_mat.emission_energy_multiplier = 1.1 + windup_blend * 3.0 + attack_kick * 3.0
+	var glow := 2.0 + sin(time * 4.0) * 0.3
+	var coma := 1.0 + sin(time * 2.5) * 0.03
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Ice Shard: a straight right jab, the left fist pulled back to
-			# the hip and the tail whipping the other way.
-			var cock := ease01(t / 0.03)
-			var jab := ease01((t - 0.03) / 0.05)
-			_arm(arm_r, Vector3(lerpf(0.35, -1.6, jab), 0.0, 0.08 * jab), cock * w)
-			_arm(arm_l, Vector3(0.45, 0.0, 0.15), cock * w)
-			torso.rotation.y += lerpf(-0.25, 0.45, jab) * cock * w
-			_tail.rotation.y -= 0.7 * jab * w
-			leg_l.rotation.x -= 0.2 * jab * w
-			leg_r.rotation.x += 0.15 * jab * w
-			glow += 3.0 * jab * w
+			# Ice Shard: rear back, then fire the right shard straight ahead
+			# while the tail whips the other way.
+			var cock := ease01(t / 0.07)
+			var shot := ease01((t - 0.06) / 0.12)
+			var snap := sin(PI * t) * w
+			_core.rotation.x += (-0.38 * cock + 0.52 * shot) * w
+			_core.rotation.z += 0.26 * snap
+			_core.position.z += (-0.14 * cock + 0.23 * shot) * w
+			_shards[0].position += Vector3(0.36 * shot, 0.16 * snap, (1.52 - 0.44 * t) * shot - 0.2 * cock) * w
+			_tail.rotation.y -= 0.82 * snap
+			_tow.rotation.x += 0.65 * snap
+			glow += 3.0 * ease01((t - 0.04) / 0.06) * w
 		"W":
-			# Coma Shell: hunched down, fists on his knees, while the tail
-			# curls up and over his head like a shell; the vents puff hard.
-			var curl := ease01(t / 0.08)
-			hips.position.y -= 0.03 * curl * w
-			leg_l.rotation.z = 0.2 * curl * w
-			leg_r.rotation.z = -0.2 * curl * w
-			torso.rotation.x += 0.45 * curl * w
-			head.rotation.x -= 0.3 * curl * w
-			_arm(arm_l, Vector3(-0.35, 0.0, 0.25), curl * w)
-			_arm(arm_r, Vector3(-0.35, 0.0, -0.25), curl * w)
-			_tail.rotation.x = lerpf(_tail.rotation.x, 1.35, curl * w)
-			for i in _tail_bits.size():
-				_tail_bits[i].rotation.x += 0.32 * curl * w
-			for v in _vents:
-				v.scale *= 1.0 + 0.9 * curl * w
-			glow += 2.5 * w
-		"E":
-			# Tail Spin: a sharp half-turn of the hips with the left arm flung
-			# out; the tail lies flat and drags round in a wide sweep, then he
-			# turns back.
-			var whip := ease01(t / 0.1)
-			var back := ease01((t - 0.35) / 0.4)
-			var turn := whip * (1.0 - back)
-			hips.rotation.y -= 2.3 * turn * w
-			torso.rotation.z -= 0.15 * turn * w
-			_arm(arm_l, Vector3(-0.3, 0.0, 1.4), whip * w)
-			_arm(arm_r, Vector3(-0.8, 0.0, 0.5), whip * w)
-			_tail.rotation = Vector3(0.1, lerpf(_tail.rotation.y, 1.2 * turn - 0.6 * back, w), 0.0)
+			# Coma Shell: the tail curls up and over like a shell, the coma
+			# swells and both shards tuck in.
+			var curl := ease01(t / 0.17) * w
+			_tail.rotation.x = lerpf(_tail.rotation.x, 1.23, curl)
+			_tail.rotation.y = lerpf(_tail.rotation.y, 0.42 * cos(PI * t), curl)
 			for seg in _tail_bits:
-				seg.rotation.y = 0.18 * turn * w
-			_tail.scale = Vector3.ONE * (1.0 + 0.3 * turn * w)
+				seg.rotation = seg.rotation.lerp(Vector3(0.36, 0.04, 0), curl)
+			for sh in _shards:
+				sh.position = sh.position.lerp(sh.position * Vector3(0.78, 1.0, 0.6), curl)
+				sh.position.y += 0.18 * curl
+			_core.position.y -= 0.1 * curl
+			_spin.rotation.z += 0.35 * sin(TAU * t) * curl
+			coma += 0.45 * ease01(t / 0.1) * w
+			glow += 2.0 * w
+		"E":
+			# One continuous sweep. Fading the angle would rewind the whole turn.
+			var spin := ease01(t / 0.84)
+			var sweep := sin(PI * spin)
+			var fan := ease01(t / 0.16) * w
+			_core.rotation.y += TAU * spin
+			_core.rotation.z += 0.32 * sin(TAU * spin)
+			_core.position.y += 0.1 * sweep
+			_tail.rotation.x = lerpf(_tail.rotation.x, -_core.rotation.x, fan)
+			_tail.rotation.y = lerpf(_tail.rotation.y, -0.44, sweep)
+			_tail.scale.z += 0.26 * fan
+			for seg in _tail_bits:
+				seg.rotation = seg.rotation.lerp(Vector3(0, -0.115, 0), sweep)
+			for sh in _shards:
+				sh.position.x *= 1.0 + 0.65 * fan
 		"R":
-			# Long Burn: a head-first charge, body pitched low, arms swept
-			# back, legs driving and the tail stretched long behind him.
-			var go := ease01(t / 0.1)
-			var stop := ease01((t - 0.85) / 0.15)
-			var k := go * (1.0 - stop) * w
-			var stride_x := sin(t * 34.0) * 0.6 * k
-			torso.rotation.x += 0.85 * k
-			head.rotation.x -= 0.55 * k
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, stride_x - 0.15, k)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, -stride_x - 0.15, k)
-			_arm(arm_l, Vector3(0.95, 0.0, 0.25), go * w)
-			_arm(arm_r, Vector3(0.95, 0.0, -0.25), go * w)
-			_tail.rotation.x = lerpf(_tail.rotation.x, -0.9, k)
-			_tail.scale = Vector3(1.0, 1.0, 1.0 + 0.7 * k)
-			glow += 6.0 * w
-	_nucleus_mat.emission_energy_multiplier = glow
-	_nucleus.scale = Vector3.ONE * (1.0 + cast_pulse * 0.4)
+			# Long Burn: pitched head-first, tail stretched long behind, the
+			# cracks blazing.
+			var go := ease01(t / 0.16)
+			var burn := go * w
+			var roll := sin(TAU * t) * burn
+			_core.rotation.x += (0.48 - 0.12 * t) * burn
+			_core.rotation.z -= 0.62 * roll
+			_core.position += Vector3(0.16 * roll, -0.18 * burn, 0.31 * burn)
+			_tail.rotation.x = lerpf(_tail.rotation.x, -0.17, burn)
+			_tail.rotation.y = lerpf(_tail.rotation.y, 0.24 * sin(TAU * t - 0.7), burn)
+			_tail.scale.z += 0.76 * burn
+			_tow.rotation.x -= 0.95 * burn
+			for st in _streamers:
+				st.scale.y *= 1.0 + 1.2 * burn
+			for sh in _shards:
+				sh.position = sh.position.lerp(Vector3(sh.position.x * (1.35 - 0.5 * t), 0.0, -0.42), burn)
+			coma += 0.2 * ease01(t / 0.1) * (1.0 - ease01((t - 0.85) / 0.15)) * w
+			glow += 5.0 * w
+	# Pulse flourish: the cracks beat bright in time with the swelling.
+	glow += 2.5 * maxf(0.0, sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	if not dying:
+		_coma.visible = true
+		_coma_mat.set_shader_parameter("fade", 1.0)
+		_crack_mat.emission_energy_multiplier = minf(glow, 7.0) * (0.25 if stunned else 1.0)
+	_coma.scale = Vector3(coma, 1.0 + stream * 0.5, coma) * (1.0 + cast_pulse * 0.15)
 	if stunned:
-		head.rotation.z = sin(time * 6.0) * 0.12
-	else:
-		head.rotation.z = 0.0
-	if cast_pulse > 0.0:
-		_feet_on_floor()
+		_spin.rotation.z += sin(time * 9.0) * 0.2
 
 
-## Keeps the soles on the floor when a cast pose sinks the hips: a leg
-## whose sole would dip below the floor swings further the way it leans
-## (a straight pair splits: left forward, right back) until the sole's four
-## corners clear.
-func _feet_on_floor() -> void:
-	_foot_fit(leg_l)
-	_foot_fit(leg_r)
-
-
-func _foot_fit(leg: Node3D) -> void:
-	var side := signf(leg.rotation.x)
-	if side == 0.0:
-		side = 1.0 if leg == leg_l else -1.0
-	for i in 40:
-		if _sole_low(leg) >= 0.0:
-			return
-		leg.rotation.x += 0.03 * side
-
-
-## The lowest point of a leg's sole (ChampionModel.humanoid: toe 1.25,
-## heel 0.55 and half width 0.525 leg widths), in the model's frame.
-func _sole_low(leg: Node3D) -> float:
-	var b := hips.basis * Basis.from_euler(leg.rotation)
-	var base := hips.position.y + (hips.basis * leg.position).y
-	var low := INF
-	for c in 4:
-		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
-		var z := LEG_W * (1.25 if c < 2 else -0.55)
-		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
-	return low
-
-
-## Death: the tail breaks up, its ice chunks tumbling loose and dropping,
-## and the nucleus gutters like a dying star before it goes out.
+## Death: the tail breaks up, its chunks tumbling loose and dropping, the
+## coma fades and the nucleus sinks to the floor, its cracks guttering out.
 func _death_extra(d: float) -> void:
+	var fall := ease01(d / 0.44)
+	var bounce := sin(PI * clampf((d - 0.44) / 0.2, 0.0, 1.0))
+	_core.position = _core.position.lerp(Vector3(0, 0.36, 0), fall)
+	_core.position.y += 0.09 * bounce
+	_core.rotation = _core.rotation.lerp(Vector3.ZERO, fall)
+	_spin.rotation = _spin.rotation.lerp(Vector3(0.22, 0, -0.78), fall)
+	_tow.rotation = _tow.rotation.lerp(Vector3(-1.25 + 0.5 * bounce, 0, 0.35), fall)
+	_tail.rotation = _tail.rotation.lerp(Vector3(0, -0.46, 0), fall)
+	_tail.scale = Vector3.ONE
 	for i in _tail_bits.size():
-		var k := ease01((d - 0.05 - i * 0.05) / 0.35)
+		# Offsets are relative to the previous link, so only the first drops to floor height.
+		var k := ease01((d - 0.12 - i * 0.042) / 0.42)
+		var side := 1.0 if i % 2 == 0 else -1.0
 		var seg: Node3D = _tail_bits[i]
-		seg.rotation = Vector3(0.5 * k, (0.7 if i % 2 == 0 else -0.7) * k, 0.4 * k)
-		seg.position = Vector3(0.04 * k * (1 if i % 2 == 0 else -1), -0.01 - 0.12 * k, -0.17 if i > 0 else 0.0)
-	_nucleus.visible = d < 0.7 and fmod(d * (6.0 + 30.0 * d), 1.0) < 0.6
+		seg.rotation = seg.rotation.lerp(Vector3(0, 0.18 * side, 0), k)
+		var rest := Vector3(0, -0.28, -0.1) if i == 0 else Vector3(0.13 * side, -0.008, -0.22)
+		seg.position = seg.position.lerp(rest, k)
+	for i in _shards.size():
+		var sh := _shards[i]
+		var drop := ease01((d - 0.16 - 0.08 * i) / 0.42)
+		var side := -1.0 if i == 0 else 1.0
+		sh.position = sh.position.lerp(Vector3(0.64 * side, -0.27, 0.22 + 0.19 * i), drop)
+		sh.rotation = sh.rotation.lerp(Vector3(0, 0.85 * side, 1.2), drop)
+	_coma.visible = d < 0.5
+	_coma_mat.set_shader_parameter("fade", 1.0 - fall)
+
+
+static var _shader: Shader
+
+
+## Soft glowing haze: brightest where the cone faces the camera, fading to
+## nothing at its silhouette, so it has no hard edge.
+static func _coma_shader() -> Shader:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+uniform vec4 tint : source_color = vec4(0.6, 0.95, 1.0, 1.0);
+uniform float fade = 1.0;
+void fragment() {
+	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	ALBEDO = tint.rgb;
+	// Fades out toward the open far end and where it meets the nucleus.
+	float along = smoothstep(0.0, 0.55, UV.y) * smoothstep(1.0, 0.8, UV.y);
+	ALPHA = pow(face, 2.5) * 0.35 * fade * along;
+}
+"""
+	return _shader

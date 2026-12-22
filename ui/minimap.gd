@@ -8,6 +8,12 @@ extends Control
 ##
 ## Left-click or drag: move the camera there (CameraRig.peek_at).
 ## Alt + left-click (or V over it): ping that spot (core/player_controller.gd).
+## Ctrl + left-drag: draw a stroke your team sees for a few seconds
+## (Pings.draw_stroke; data/ping_rules.tres sets how long and how many).
+## While an attack-move or a Normal Cast aim waits, a left-click aims there
+## instead (core/player_controller.gd takes it before the minimap sees it).
+## Settings > Gameplay > Minimap sets its size and side (ui/hud.gd) and
+## whether Voyagers show as portraits or letter dots.
 ## Right-click (hold and drag to steer): move your champion there. The minimap
 ## only emits move_ordered; the player controller turns it into an order, which
 ## online goes to the server like any other move.
@@ -16,11 +22,13 @@ extends Control
 const MARGIN := Vector2(4.0, 4.0)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GROUND := Color(0.06, 0.06, 0.12)
-const COL_LANE := Color("222C42")
+const COL_GROUND := DarkRelay.VOID
+const COL_LANE := DarkRelay.HULL
 const SWEEP_SECONDS := 4.0
 ## How long the ring marking a minimap move order stays (seconds).
 const MOVE_MARK_SECONDS := 0.6
+## How much of the fog shade (ui/minimap_fog.gd) goes over the painted art.
+const ART_FOG := 0.8
 
 var champ = null
 ## Emitted with the world point under a left-click (used to pick a base
@@ -29,6 +37,8 @@ signal world_clicked(p)
 ## Emitted with the world point under a right-click, and again as the mouse
 ## moves while the right button is held (`fresh` is false for those).
 signal move_ordered(p, fresh)
+## A stroke the player drew was refused (spam limit): why, for the HUD feed.
+signal draw_refused(why: String)
 ## Set while the player is picking a teleport destination: lights them up.
 var show_teleports := false
 var calldown_click := Callable()
@@ -36,8 +46,13 @@ var calldown_click := Callable()
 var world_half := Vector2(52.0, 15.0)
 var _dragging_camera := false
 var _steering := false
+## Ctrl + left-drag: the stroke being drawn (world x/z points), while drawing.
+var _drawing := false
+var _stroke := PackedVector2Array()
 var _move_mark := Vector2.ZERO
 var _move_mark_left := 0.0
+## Painted art of the map in play (ui/minimap_art.gd); null draws the map.
+var _art: Texture2D = null
 ## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
 var _fog := MinimapFog.new()
 var _fog_on := false
@@ -47,6 +62,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	world_half = Game.map_half + MARGIN
+	_art = MinimapArt.for_current_map(world_half)
+	# The art is bigger than the minimap: sample its mipmaps so it stays smooth.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(delta: float) -> void:
@@ -57,6 +75,8 @@ func _process(delta: float) -> void:
 		_end_camera_drag()
 	if _steering and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_steering = false
+	if _drawing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_end_stroke()
 	queue_redraw()
 
 
@@ -65,6 +85,15 @@ func _gui_input(event: InputEvent) -> void:
 		var p := from_map(_inside(event.position))
 		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and calldown_click.is_valid():
 			calldown_click.call(Game.clamp_to_map(p), event.button_index == MOUSE_BUTTON_RIGHT)
+			accept_event()
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT and (_drawing or (event.pressed and event.ctrl_pressed \
+				and not show_teleports and champ != null)):
+			if event.pressed:
+				_drawing = true
+				_stroke = PackedVector2Array([Vector2(p.x, p.z)])
+			else:
+				_end_stroke()
 			accept_event()
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -85,6 +114,10 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		# Godot keeps sending motion here while a button pressed on the minimap
 		# is held, even past its edge; points are clamped to the map.
+		if _drawing:
+			_extend_stroke(from_map(_inside(event.position)))
+			accept_event()
+			return
 		if _dragging_camera:
 			_peek(from_map(_inside(event.position)))
 		if _steering:
@@ -93,7 +126,30 @@ func _gui_input(event: InputEvent) -> void:
 
 ## A left or right press that started on the minimap is still held.
 func is_busy() -> bool:
-	return _dragging_camera or _steering
+	return _dragging_camera or _steering or _drawing
+
+
+## Adds world point `p` to the stroke being drawn once the cursor has moved
+## far enough; a stroke that reaches the point cap is sent.
+func _extend_stroke(p: Vector3) -> void:
+	var rules := PingRules.get_rules()
+	var q := Vector2(p.x, p.z)
+	if _stroke.is_empty() or _stroke[_stroke.size() - 1].distance_to(q) >= rules.stroke_min_step:
+		_stroke.append(q)
+	if _stroke.size() >= rules.stroke_max_points:
+		_end_stroke()
+
+
+## Sends the stroke being drawn to the team (a click with no drag draws nothing).
+func _end_stroke() -> void:
+	_drawing = false
+	var pts := _stroke
+	_stroke = PackedVector2Array()
+	if pts.size() < 2 or champ == null or not is_instance_valid(champ):
+		return
+	var why := Pings.ensure().draw_stroke(champ, pts)
+	if why != "":
+		draw_refused.emit(why)
 
 
 ## `m` (minimap pixels) pulled inside the minimap.
@@ -145,6 +201,21 @@ func _team_color(t: int) -> Color:
 	return Game.team_color(t)
 
 
+## An omniscient spectator already sees every champion's normal marker.
+func _show_reactor_mark(team: int) -> bool:
+	var viewer := Game.spectate_team if Game.spectating else (int(champ.team) if champ is NetChampion else -1)
+	return Game.is_team(viewer) and team != viewer
+
+
+## Offline: an enemy Voyager whose Reactor Strain (Loud Engine) shows it on
+## your minimap for a moment. Never changes world vision.
+func _reactor_revealed(u) -> bool:
+	if champ is NetChampion or not (u is Champion) or u.reactor_page.is_empty():
+		return false
+	var vt: int = champ.team if champ != null and is_instance_valid(champ) else Game.viewer_team()
+	return ReactorPageNodes.minimap_revealed(u, vt)
+
+
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
 	if u is SiegeWalker or u.has_meta("siege_walker"):
@@ -176,8 +247,19 @@ static func pit_markers(pits: Dictionary) -> Dictionary:
 
 func _draw() -> void:
 	var scale_x := size.x / (world_half.x * 2.0)
-	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	var pits: Dictionary = Game.map_info.get("pits", {})
+	if _art != null:
+		# The painted map already shows the deck, river, lanes, rocks and walls.
+		draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
+	else:
+		_draw_ground(scale_x)
+	_draw_marks(scale_x, pits)
+
+
+## The drawn map, when there is no painted art: flat ground, the deck or
+## river, lanes, rocks and walls.
+func _draw_ground(scale_x: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	var layout_in_play = Game.map_info.get("layout")
 	# Triangle (3v3v3): the deck's outline instead of a river.
 	if layout_in_play is TriangleLayout:
@@ -219,6 +301,10 @@ func _draw() -> void:
 		var ww := maxf(1.5, Game.walls.half * 2.0 * scale_x)
 		for w in Game.walls.segments:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
+
+
+## Everything over the ground: pits, camps, fog, units, pings, the camera box.
+func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	# Objective pits.
 	var markers := pit_markers(pits)
 	for spot in markers:
@@ -233,7 +319,8 @@ func _draw() -> void:
 		CampIcons.draw(self, to_map(camp.global_position), camp)
 	# Fog of war: unseen ground is shaded, under every mark.
 	if _fog_on and _fog.texture != null:
-		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
+		# A lighter shade over the painted art, so unseen ground still shows it.
+		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, ART_FOG if _art != null else 1.0))
 	for jammer in Game.jammers:
 		if Game.match_time < Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
 			continue
@@ -280,7 +367,7 @@ func _draw() -> void:
 			draw_rect(r, Color(0, 0, 0), false, 1.0)
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
-			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), DarkRelay.SIGNAL)
 		elif u is SiegeWalker or u.has_meta("siege_walker"):
 			MinimapIcons.walker(self, p, col)
 		elif u is AlliedHauler:
@@ -306,8 +393,17 @@ func _draw() -> void:
 	# Champions on top, the player last with a white ring.
 	for c in champs:
 		if c == champ or not _visible(c):
+			if c != champ and _reactor_revealed(c):
+				_champ_mark(c, false)
 			continue
 		_champ_mark(c, false)
+	# Online: Loud Engine marks the server sent (positions only).
+	if champ is NetChampion or Game.spectating:
+		for m in Game.reactor_minimap_marks:
+			if m is Array and m.size() >= 3 and _show_reactor_mark(int(m[2])):
+				var mp := to_map(Vector3(float(m[0]), 0.0, float(m[1])))
+				draw_circle(mp, 5.0, Color(0, 0, 0, 0.8))
+				draw_circle(mp, 4.0, _team_color(int(m[2])))
 	if champ != null and is_instance_valid(champ) and champ.alive:
 		_champ_mark(champ, true)
 
@@ -318,6 +414,7 @@ func _draw() -> void:
 		for d in dests:
 			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
 	_draw_pings()
+	_draw_strokes()
 	_draw_camera_box()
 	if _move_mark_left > 0.0:
 		var f := _move_mark_left / MOVE_MARK_SECONDS
@@ -333,12 +430,53 @@ func champ_team() -> int:
 
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
+	var tex: Texture2D = _portrait_of(c) if Display.minimap_portraits else null
+	# A carried Relay Cell: a ring in its color just outside the mark.
 	if c is Champion and is_instance_valid(c.carried_cell):
-		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
+		draw_arc(p, PORTRAIT_RADIUS + 4.5 if tex != null else 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
+	if tex != null:
+		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
+		# team-colored ring (white ring for you).
+		draw_circle(p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+		draw_circle(p, PORTRAIT_RADIUS + 1.5, _team_color(c.team))
+		draw_colored_polygon(_circle_points(p, PORTRAIT_RADIUS), Color(1, 1, 1), _circle_uvs(), tex)
+		return
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	draw_circle(p, 5.0, _team_color(c.team))
 	var font := get_theme_default_font()
 	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(1, 1, 1))
+
+
+## Radius (px) of a Voyager portrait on the minimap.
+const PORTRAIT_RADIUS := 8.0
+const _CIRCLE_SIDES := 18
+static var _uvs := PackedVector2Array()
+
+
+## Voyager `c`'s small portrait (AbilityIcons.portrait), or null. Decoys show
+## the face of the Voyager they copy.
+func _portrait_of(c) -> Texture2D:
+	var d = c.get("data")
+	if d == null and c.get("source") != null and is_instance_valid(c.source):
+		d = c.source.get("data")
+	return AbilityIcons.portrait(d) if d is ChampionData else null
+
+
+func _circle_points(center: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in _CIRCLE_SIDES:
+		var a := TAU * i / _CIRCLE_SIDES
+		pts.append(center + Vector2(cos(a), sin(a)) * r)
+	return pts
+
+
+static func _circle_uvs() -> PackedVector2Array:
+	if _uvs.is_empty():
+		for i in _CIRCLE_SIDES:
+			var a := TAU * i / _CIRCLE_SIDES
+			# A little zoomed in, so the face fills the circle.
+			_uvs.append(Vector2(0.5, 0.45) + Vector2(cos(a), sin(a)) * 0.42)
+	return _uvs
 
 
 func _diamond(p: Vector2, r: float, col: Color) -> void:
@@ -366,6 +504,26 @@ func _draw_pings() -> void:
 		var letter: String = "!" if ping.type == Pings.DANGER else "?" if ping.type == Pings.MISSING \
 			else Pings.type_info(ping.type).text.substr(0, 1)
 		draw_string(font, p + Vector2(-5, 4), letter, HORIZONTAL_ALIGNMENT_CENTER, 10, 9, Color(0, 0, 0, fade))
+
+
+## Your team's minimap strokes (Pings.strokes), each in its drawer's color
+## over a dark edge, fading out over their last second, and the one being
+## drawn.
+func _draw_strokes() -> void:
+	var pings = Game.pings
+	if pings != null and is_instance_valid(pings):
+		for st in pings.strokes:
+			_stroke_line(st.points, st.color, clampf(st.left, 0.0, 1.0))
+	if _drawing and _stroke.size() >= 2:
+		_stroke_line(_stroke, Pings.stroke_color(champ.unit_name if champ != null and is_instance_valid(champ) else ""), 1.0)
+
+
+func _stroke_line(points: PackedVector2Array, col: Color, alpha: float) -> void:
+	var pts := PackedVector2Array()
+	for q in points:
+		pts.append(to_map(Vector3(q.x, 0.0, q.y)))
+	draw_polyline(pts, Color(0, 0, 0, 0.75 * alpha), 4.5, true)
+	draw_polyline(pts, Color(col, alpha), 2.5, true)
 
 
 ## Outline of the ground the camera can see.

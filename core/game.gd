@@ -16,6 +16,9 @@ signal team_eliminated(team, by_team)
 ## `info` carries details, e.g. {"ability": AbilityData} for "cast". The
 ## simulation only reports; it never waits on presentation. See emit_fx().
 signal fx(kind: String, unit, pos: Vector3, info: Dictionary)
+## A Reactor Module triggered (offline and online; FxDirector emits it): the
+## HUD starts the Module's cooldown sweep.
+signal reactor_cue(unit, module_id: String)
 
 const TEAM_BLUE := 0
 const TEAM_RED := 1
@@ -51,6 +54,9 @@ var _mode_rules_key := ""
 const XP_SHARE_RADIUS := 12.0
 
 var units: Array = []
+## The Voyagers in `units`, in the same order. Checks that run every frame for
+## every Voyager loop over these ten instead of every minion and tower.
+var voyagers: Array = []
 ## False on the dedicated server (set by DedicatedServer.start_server), which
 ## has no screen: units skip health bars, name plates and model animation,
 ## and idle particles never start. Only presentation reads it; the
@@ -72,6 +78,7 @@ var paused := false
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
+var offline_loading := false
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
@@ -110,6 +117,11 @@ var picked_relics: Array = []
 ## Utility spells chosen on champion select: two spell ids (data/spells/), D
 ## then F. Empty means the pair for the champion's class (Spells.default_ids).
 var picked_spells: Array = []
+var picked_reactor_page: Dictionary = {}
+## Online: enemy Voyagers shown on your minimap only (Reactor Strain Loud
+## Engine), as [x, z, team] rows from the server's props. Offline the
+## minimap reads ReactorPageNodes.minimap_revealed itself.
+var reactor_minimap_marks: Array = []
 ## Practice option from champion select: show enemy cooldowns over their heads.
 ## Off by default. It only takes effect in 1v1 single player (see
 ## enemy_cooldowns_allowed); show_enemy_cooldowns is whether it is on this match.
@@ -161,8 +173,13 @@ func _refresh_walk_circles() -> void:
 	_walk_circles = obstacles.duplicate()
 	for unit in units:
 		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
-			var at: Vector3 = unit.global_position
-			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
+			# Towers and gates walk-block their drawn footprint (walk_circles),
+			# which can differ from the radius used for attacks and hits.
+			if unit.has_method("walk_circles"):
+				_walk_circles.append_array(unit.walk_circles())
+			else:
+				var at: Vector3 = unit.global_position
+				_walk_circles.append(Vector3(at.x, at.z, unit.radius))
 	for jammer in jammers:
 		# A Jammer is solid only once it's online (or done): before 8:30 the
 		# enemy can't see it, so an invisible wall would give its spot away.
@@ -225,6 +242,10 @@ func _ready() -> void:
 	# Solid buttons in every menu and screen (DarkRelay.ui_theme).
 	var theme := DarkRelay.ui_theme()
 	get_tree().root.theme = theme
+	# The design system's UI font (Inter) for anything that falls back to the
+	# engine font, including text measured with ThemeDB.fallback_font.
+	ThemeDB.fallback_font = theme.default_font
+	ThemeDB.fallback_font_size = theme.default_font_size
 	# Screens on a CanvasLayer (Settings, Key Bindings, Feedback, the HUD and
 	# shop) don't inherit the root window's theme, so the default theme takes
 	# the same buttons and check boxes.
@@ -235,44 +256,60 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not game_over and not paused:
+	if not game_over and not paused and not offline_loading:
 		match_time += delta
 		_tick_passive_gold(delta)
 
 
-func reset() -> void:
+## Release scene-owned objects before the next scene starts using the autoload.
+func clear_world_references() -> void:
+	offline_loading = false
+	CouplerFx.release_world()
+	Minion.release_world()
+	FogOverlay.tinted.clear()
 	jammers.clear()
 	units.clear()
+	voyagers.clear()
 	player = null
-	spectating = false
-	spectate_team = -1
 	camera = null
 	world = null
 	vision = null
 	_visible_cache = [[], [], []]
 	_visible_key = [-1, -1, -1]
-	match_time = 0.0
-	game_over = false
-	first_blood_taken = false
-	team_count = 2
-	eliminated = []
-	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
-	map_bounds = PackedVector2Array()
-	floor_size = Vector2(170, 90)
 	lanes = []
 	map_info = {}
-	obstacles = PackedVector3Array()
 	walls = null
-	clouds = []
-	tower_early_damage_taken = 1.0
-	arena_rect = Rect2()
-	tower_early_seconds = 0.0
 	pool = null
 	rules = null
 	team_systems = null
 	synergies = null
 	pings = null
 	practice = null
+
+
+## Matches that skip Voyager Select use the chosen Voyager's Recommended page.
+func use_recommended_reactor_page() -> void:
+	picked_reactor_page = {}
+
+
+func reset() -> void:
+	clear_world_references()
+	spectating = false
+	spectate_team = -1
+	match_time = 0.0
+	game_over = false
+	first_blood_taken = false
+	reactor_minimap_marks = []
+	team_count = 2
+	eliminated = []
+	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
+	map_bounds = PackedVector2Array()
+	floor_size = Vector2(170, 90)
+	obstacles = PackedVector3Array()
+	clouds = []
+	tower_early_damage_taken = 1.0
+	arena_rect = Rect2()
+	tower_early_seconds = 0.0
 	show_enemy_cooldowns = false
 	map_id = ""
 	Crits.reset()
@@ -287,6 +324,8 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
+		if u is Champion:
+			voyagers.append(u)
 		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
@@ -294,6 +333,13 @@ func register(u) -> void:
 
 func unregister(u) -> void:
 	units.erase(u)
+	voyagers.erase(u)
+	# Clear Practice Range attackers before their object keys become invalid.
+	if u.is_champion:
+		for other in units:
+			if is_instance_valid(other):
+				other.assist_marks.erase(u)
+				other.stat_hitters.erase(u)
 	if is_walk_structure(u):
 		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]
@@ -587,9 +633,10 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 ## for older call sites) adds no pool bonus (objective rewards, refunds,
 ## passive income). Fractions carry over so small gains aren't rounded away.
 ## Returns what `champ` kept.
-func award_gold(champ, amount: float, skim := true) -> float:
+func award_gold(champ, amount: float, skim := true, source_kind := "other", victim = null) -> float:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return 0.0
+	amount = amount * ReactorPage.gold_mult(champ, source_kind) + ReactorPage.bonus_gold(champ, source_kind, victim)
 	var keep := amount
 	if skim and pool != null and is_team(champ.team):
 		pool.add(champ.team, amount * rules.pool_bonus)
@@ -606,7 +653,14 @@ func award_gold(champ, amount: float, skim := true) -> float:
 ## "last_hit_gold" fx event (the "+N gold" popup and coin sound,
 ## visuals/combat_text.gd). Returns what `champ` kept.
 func award_last_hit(champ, victim, amount: float, skim := true) -> float:
-	var kept := award_gold(champ, amount, skim)
+	var kind := "other"
+	if victim is SalvageDrone:
+		kind = "drone"
+	elif victim is Monster and victim.camp != null:
+		kind = "camp"
+	elif victim is Minion:
+		kind = "minion"
+	var kept := award_gold(champ, amount, skim, kind, victim)
 	if kept > 0.0:
 		emit_fx("last_hit_gold", victim, null, {"champ": champ, "amount": kept})
 	return kept
@@ -634,14 +688,14 @@ func _assisters(victim, killer_champ) -> Array:
 	var fighters := []
 	if killer_champ != null:
 		fighters.append(killer_champ)
-	for c in victim.assist_marks:
+	for c in victim.assist_marks.keys():
 		if is_instance_valid(c) and c.team != victim.team and victim.assist_marks[c] >= since and not fighters.has(c):
 			fighters.append(c)
 	var out := []
 	for c in fighters:
 		if c != killer_champ and not out.has(c):
 			out.append(c)
-		for h in c.assist_marks:
+		for h in c.assist_marks.keys():
 			if is_instance_valid(h) and h.team == c.team and h != killer_champ \
 					and c.assist_marks[h] >= since and not out.has(h):
 				out.append(h)
@@ -769,7 +823,8 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		# Its buildings, minions and wards go; so do other teams' minions in the
 		# lanes that lead to it, which have nothing left to push.
-		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy)
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy \
+			or u is TrussBuild or u is Pet or u is Decoy or u is ShelterDome)
 		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:
@@ -902,7 +957,7 @@ func _on_unit_died(u, killer) -> void:
 		# The killer's kill gold and any bounty show as one "+N gold".
 		var killer_paid := 0.0
 		if killer_champ != null:
-			killer_paid += award_gold(killer_champ, econ.kill_gold)
+			killer_paid += award_gold(killer_champ, econ.kill_gold, true, "champion", u)
 			var xp_gain: float = kill_xp
 			if enemy_kill:
 				xp_gain += kill_xp * comeback_share(killer_champ, u)
@@ -918,7 +973,7 @@ func _on_unit_died(u, killer) -> void:
 			for c in helpers:
 				c.assists += 1
 				c.on_assist(u)
-				award_gold(c, (econ.kill_gold * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size())
+				award_gold(c, (econ.kill_gold * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size(), true, "assist", u)
 				var bonus: float = kill_xp * comeback_share(c, u)
 				if bonus > 0.0:
 					c.gain_xp(bonus)
@@ -935,6 +990,8 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
+			if u is SalvageDrone or (u is Monster and u.camp != null):
+				ReactorPage.on_camp_cleared(killer_champ, u)
 		var finisher = killer_champ
 		if u is RelayBeast or u is SalvageHauler or (u is SalvageDrone and u.is_last):
 			var actor = TeamSystems._gate_actor(killer)
@@ -942,6 +999,7 @@ func _on_unit_died(u, killer) -> void:
 				finisher = actor if actor.is_champion else null
 				for c in MatchStats.takedown_champions(u, finisher, u.team, actor.team):
 					c.stats.objectives += 1
+					ReactorPage.on_epic_kill(c, u)
 		if finisher != null:
 			finisher.stats.monsters += 1
 		return
@@ -1009,6 +1067,8 @@ func _setup_input() -> void:
 	_add_key("talent_4", KEY_4, true)
 	_add_key("attack_move", KEY_A)
 	_add_key("stop", KEY_S)
+	# Hold: right-clicks and attack-moves only take enemy Voyagers.
+	_add_key("target_champions_only", KEY_QUOTELEFT)
 	_add_key("recall", KEY_B)
 	_add_key("center_camera", KEY_SPACE)
 	_add_key("toggle_camera_lock", KEY_Y)
@@ -1017,6 +1077,13 @@ func _setup_input() -> void:
 	for i in 4:
 		_add_key("camera_ally_%d" % (i + 1), KEY_1 + i, false, true)
 	_add_key("camera_alert", KEY_BACKSPACE)
+	# Pan the camera (core/camera_rig.gd): arrow keys, or drag with the
+	# middle mouse button. Locked, the camera comes back when let go.
+	_add_key("camera_pan_up", KEY_UP)
+	_add_key("camera_pan_down", KEY_DOWN)
+	_add_key("camera_pan_left", KEY_LEFT)
+	_add_key("camera_pan_right", KEY_RIGHT)
+	_add_mouse("camera_drag", MOUSE_BUTTON_MIDDLE)
 	_add_key("toggle_range", KEY_C)
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
@@ -1046,8 +1113,18 @@ func _setup_input() -> void:
 	_add_key("pause_match", KEY_F9)
 	_add_key("surrender", KEY_F, true)
 	_add_key("surrender_no", KEY_F, true, false, true)
+	# Text chat (ui/chat_box.gd): Enter for team, Shift+Enter for all.
+	_add_key("chat_team", KEY_ENTER)
+	_add_key("chat_team", KEY_KP_ENTER)
+	_add_key("chat_all", KEY_ENTER, false, false, true)
 	_add_key("playtest_note", KEY_F3)
 	_add_key("practice_panel", KEY_F4)
+	# Practice Range only (ui/practice_panel.gd): F5-F8 are free in a match.
+	_add_key("practice_meter", KEY_F4, false, false, true)
+	_add_key("practice_refill", KEY_F5)
+	_add_key("practice_teleport", KEY_F6)
+	_add_key("practice_place_dummy", KEY_F7)
+	_add_key("practice_spawn_wave", KEY_F8)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 	# Spectate mode (its own Settings section; the defaults are the keys it
@@ -1075,6 +1152,18 @@ func _setup_input() -> void:
 	Keybinds.capture_defaults()
 	if DisplayServer.get_name() != "headless":
 		Keybinds.load_saved()
+
+
+## Binds mouse button `button` to `action`, registering the action if it's new.
+func _add_mouse(action: String, button: MouseButton) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for old in InputMap.action_get_events(action):
+		if old is InputEventMouseButton and old.button_index == button:
+			return
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
 
 
 ## Binds `key` to `action`, registering the action if it's new. Call it again

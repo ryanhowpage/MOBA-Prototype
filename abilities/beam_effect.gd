@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 	if not _fired and _time >= delay:
 		_fired = true
 		if not visual_only:
-			_strike_line(damage, {})
+			_strike_line(damage)
 	if _fired and _time >= delay + LINGER:
 		queue_free()
 
@@ -121,7 +121,9 @@ func _process_channel(delta: float) -> void:
 			queue_free()
 		return
 	if visual_only:
-		if c == null or not c.alive or _time >= delay + duration:
+		# The far end may be visible before the caster. Keep the packet's
+		# position and direction until the caster appears or the server stops it.
+		if (c != null and not c.alive) or _time >= delay + duration:
 			_end()
 		elif _time >= delay:
 			_fired = true
@@ -132,10 +134,13 @@ func _process_channel(delta: float) -> void:
 	if _time < delay:
 		return
 	_fired = true
-	_tick_left -= delta
-	if _tick_left <= 0.0:
+	# Count only active time on the frame the warning ends. Compare each
+	# scheduled tick against the duration, even if this frame crosses it.
+	var elapsed := _time - delay
+	_tick_left -= minf(delta, elapsed)
+	while _tick_left <= 0.0 and elapsed + _tick_left < duration - 0.000001:
 		_tick_left += TICK
-		_strike_line(damage * TICK, {})
+		_strike_line(damage * TICK)
 	if _time >= delay + duration:
 		_end()
 
@@ -183,7 +188,7 @@ func _update_channel_points() -> void:
 
 
 ## Damages every enemy on the beam's path once.
-func _strike_line(dmg: float, _hit: Dictionary) -> void:
+func _strike_line(dmg: float) -> void:
 	for e in Game.enemies_of(team):
 		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
 			continue

@@ -13,12 +13,13 @@ extends PanelContainer
 const WIDTH := 280.0
 const PREVIEW_HEIGHT := 170.0
 const COL_DIM := Color(0.72, 0.74, 0.8)
-const COL_KEY_OFF := Color(0.45, 0.5, 0.6)
+const COL_KEY_OFF := DarkRelay.TEXT_3
 
 var preview: ChampionPreview
 ## How to step through the abilities, shown at the bottom of the card.
 var hint := "Scroll to see each ability"
 var _data: ChampionData
+var _anchor_rect: Rect2
 ## Index into _entries() of the ability on show. Kept when the hover moves to
 ## another champion, so you can compare everyone's Q (or passive) quickly.
 var _slot := 0
@@ -82,6 +83,12 @@ func _init() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.text = hint
 	box.add_child(_hint)
+
+
+func _ready() -> void:
+	# Wrapping the ability text can change the height after the initial placement.
+	resized.connect(_fit_card)
+	get_viewport().size_changed.connect(_fit_card)
 
 
 func _label(font_size: int, col := DarkRelay.SIGNAL) -> Label:
@@ -171,7 +178,7 @@ func _draw_ability() -> void:
 		var a: AbilityData = e
 		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
-		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
+		_ability_cost.text = AbilityText.cost_text(a)
 	else:
 		_ability_title.text = "Passive  %s" % e.display_name
 		_ability_body.text = e.description
@@ -186,18 +193,28 @@ func _key_of(e) -> String:
 			return e.key + str(e.brood_slot)
 		for base in _data.abilities:
 			if base != null and base.form_variant == e:
-				return "C" + e.key
+				return "Jarvis " + e.key if e.kind in SharkbiteKit.KINDS else "C" + e.key
 		return e.key
 	return "Passive"
 
 
 ## Beside the anchor: on its right, or its left near the screen edge.
 func _place(anchor: Rect2) -> void:
+	_anchor_rect = anchor
 	reset_size()
+	_fit_card()
+
+
+func _fit_card() -> void:
+	if not visible or not is_inside_tree():
+		return
 	var screen := get_viewport().get_visible_rect().size
-	var sz := get_combined_minimum_size()
+	var fit := (screen - Vector2(16, 16)) / size.max(Vector2.ONE)
+	scale = Vector2.ONE * clampf(minf(fit.x, fit.y), 0.01, 1.0)
+	var sz := size * scale
+	var anchor := _anchor_rect
 	var x := anchor.end.x + 8.0
 	if x + sz.x > screen.x - 8.0:
 		x = anchor.position.x - sz.x - 8.0
 	var y := clampf(anchor.get_center().y - sz.y * 0.5, 8.0, maxf(8.0, screen.y - sz.y - 8.0))
-	global_position = Vector2(x, y)
+	global_position = Vector2(clampf(x, 8.0, maxf(8.0, screen.x - sz.x - 8.0)), y)

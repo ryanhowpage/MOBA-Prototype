@@ -304,6 +304,9 @@ func _build_visual() -> void:
 	# Model per kind (bulwark, lancet, siege crawler): see visuals/npc_models.gd.
 	var model := NpcModels.lane_creep(kind, team_color)
 	model.scale = Vector3.ONE * radius
+	# Lit Hull: minions wear the fleet paint; the team reads from this lit
+	# ground ring (solid blue, notched red, dashed green) and their glow.
+	model.add_child(NpcLook.minion_ring(team, team_color))
 	add_child(model)
 
 
@@ -313,6 +316,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if is_instance_valid(stow_rider) and stow_rider.stow_carrier == self:
+		StowawayKit.leave(stow_rider, true)
 	# Online clients learn of the death from this event (their puppets
 	# never die): FxDirector.play draws it, core/audio.gd sounds it.
 	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius})
@@ -375,7 +380,7 @@ func _collide_with_units(delta: float) -> void:
 ## while riding inside one (Stowaway's Stow).
 static func collides_with_minions(c) -> bool:
 	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_carrier == null
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_left <= 0.0
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up
@@ -452,6 +457,14 @@ static func apply_crowd_push(u, push: Vector2, delta: float) -> void:
 		push = push.normalized() * cap
 	var p: Vector3 = u.global_position
 	u.global_position = Game.slide_past_rocks(p, Vector3(p.x + push.x, p.y, p.z + push.y), u.radius)
+
+
+## Drops the crowd lookup's references to this match's units, so freed
+## minions and Voyagers aren't held until the next match's first refresh.
+static func release_world() -> void:
+	_grid.clear()
+	_voyagers.clear()
+	_grid_frame = -1
 
 
 ## Buckets every live minion by SPREAD_CELL square and lists the Voyagers

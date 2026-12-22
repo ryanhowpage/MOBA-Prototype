@@ -5,8 +5,8 @@ extends "res://net/server_main.gd"
 ## raised 3 s into the match 6 m from them (as recapturing a ruin does).
 
 
-func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
-	super.start_drafted_match(per_team, picks, spells, map)
+func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "", pages: Array = []) -> void:
+	super.start_drafted_match(per_team, picks, spells, map, pages)
 	_raise.call_deferred()
 
 

@@ -57,6 +57,33 @@ type Note struct {
 	Title string   `json:"title"`
 	Date  string   `json:"date"`
 	Notes []string `json:"notes"`
+	Patch string   `json:"patch,omitempty"`
+}
+
+// News is the build's news page, made from its patch notes when it is
+// published (tools/launcher_news.py). Builds published without one still
+// have Notes.
+type News struct {
+	Headline string        `json:"headline"`
+	Patch    string        `json:"patch"`
+	Date     string        `json:"date"`
+	Features []NewsFeature `json:"features"`
+	Voyagers []NewsVoyager `json:"voyagers"` // newest Voyagers, newest first
+	Hero     []NewsVoyager `json:"hero"`     // Voyagers in the art strip
+}
+
+// NewsFeature is one line of the "What's New" column.
+type NewsFeature struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// NewsVoyager is a Voyager with splash art. Image is the SHA-256 of a
+// picture stored under objects/ like any other file.
+type NewsVoyager struct {
+	Name  string `json:"name"`
+	Title string `json:"title,omitempty"`
+	Image string `json:"image"`
 }
 
 // Manifest describes one published build of a channel.
@@ -68,6 +95,7 @@ type Manifest struct {
 	Exe       string   `json:"exe"`
 	Args      []string `json:"args"`
 	Notes     []Note   `json:"notes"`
+	News      *News    `json:"news,omitempty"`
 	Files     []File   `json:"files"`
 }
 

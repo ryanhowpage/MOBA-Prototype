@@ -1,6 +1,6 @@
 extends ChampionModel
 ## Zerus, Mage / Assassin: a lean Drifter skimmer pilot in a patched pressure
-## suit and a scoop-intake mask, breathing the Shroud's violet dust. One rig
+## suit (own palette: sun-worn khaki canvas, rust patches, black straps) and a scoop-intake mask, breathing the Shroud's violet dust. One rig
 ## with two shapes, swapped on the champion's `zerus_form` ("shroud" or
 ## "condensed") with a 0.25 s blend under a burst ring.
 ##
@@ -47,6 +47,8 @@ var _burst_in := true
 var _s_roots: Array[Node3D] = []
 var _c_roots: Array[Node3D] = []
 var _coat: Node3D
+## The scarf tails hang from this at the back of his neck: turn it to stream them.
+var _scarf: Node3D
 var _burst: Node3D
 var _burst_mesh: MeshInstance3D
 var _bolt: MeshInstance3D
@@ -69,14 +71,24 @@ var _burst_mat: StandardMaterial3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE"]
 	death_style = "crumple"
-	var suit := DarkRelay.hull_mat(Color(0.16, 0.14, 0.2))
-	DarkRelay.add_rim(suit, team_color, 0.04, 2.2)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(Color(0.1, 0.09, 0.13))
+	# Own palette (ArtDirection.OWN): the pressure suit is sun-worn khaki
+	# canvas (the setup paint) with rust-red patches and near-black frames,
+	# so the violet dust stands out against it.
+	var patch := paint2()
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.52, "torso_d": 0.2, "head_r": 0.13, "arm_w": 0.08, "arm_len": 0.6})
 	stride = 0.6
 	arm_swing = 0.25
 	lean = 0.2
+	# Drifting in his own dust: a wide, slow float side to side, looking about
+	# the haze, a gliding walk with no footfall and the head steady, leaning into
+	# each spell.
+	motion_style({
+		"breath_rate": 2.1, "breath": 1.2, "sway_rate": 1.5, "sway": 1.9,
+		"fidget": "look", "fidget_every": 9.0, "fidget_len": 2.0,
+		"hip_roll": 0.8, "swagger": 0.6, "nod": -0.9, "crouch": 0.1, "tilt": 0.7,
+		"atk_lean": 0.2, "atk_twist": 0.6, "atk_recoil": 0.5, "atk_follow": 4.0,
+		"cast_snap": 2.6, "cast_accent": "lean", "cast_amp": 0.7,
+	})
 	_haze_mat = glass_mat(tint.lightened(0.1), 0.42, 1.4)
 	_haze_soft = glass_mat(tint.lerp(LILAC, 0.35), 0.22, 0.9)
 	_seam_mat = DarkRelay.glow_mat(tint.lerp(LILAC, 0.3), 2.2)
@@ -86,8 +98,15 @@ func _build() -> void:
 	_blade_mat = glass_mat(tint.darkened(0.55), 0.85, 1.6)
 	_burst_mat = glass_mat(tint.lerp(LILAC, 0.5), 0.6, 3.0)
 	# Patched suit and the scoop-intake mask, shared by both forms.
-	part(box(0.1, 0.09, 0.012), mat_trim, Vector3(0.08, 0.5, 0.104), Vector3(0, 0, 12), Vector3.ONE, torso)
-	part(box(0.07, 0.06, 0.012), mat_trim, Vector3(-0.1, 0.33, 0.104), Vector3(0, 0, -8), Vector3.ONE, torso)
+	part(box(0.1, 0.09, 0.02), patch, Vector3(0.08, 0.5, 0.104), Vector3(0, 0, 12), Vector3.ONE, torso)
+	part(box(0.07, 0.06, 0.02), patch, Vector3(-0.1, 0.33, 0.104), Vector3(0, 0, -8), Vector3.ONE, torso)
+	part(box(0.12, 0.1, 0.02), patch, Vector3(-0.06, 0.55, -0.104), Vector3(0, 0, 6), Vector3.ONE, torso)
+	part(box(0.118, 0.09, 0.125), patch, Vector3(0, -0.3, 0), Vector3(0, 0, 10), Vector3.ONE, leg_l)
+	part(box(0.088, 0.08, 0.088), patch, Vector3(0, -0.22, 0), Vector3(0, 0, -6), Vector3.ONE, arm_r)
+	# Harness straps and boots in the near-black frame color.
+	part(box(0.05, 0.5, 0.215), mat_trim, Vector3(-0.07, 0.42, 0), Vector3(0, 0, -18), Vector3.ONE, torso)
+	for leg in [leg_l, leg_r]:
+		part(box(0.12, 0.2, 0.125), mat_trim, Vector3(0, -0.82, 0.005), Vector3.ZERO, Vector3.ONE, leg)
 	part(box(0.35, 0.04, 0.21), mat_team, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(cyl(0.05, 0.065, 0.09, 10), mat_trim, Vector3(0, -0.04, 0.12), Vector3(90, 0, 0), Vector3.ONE, head)
 	part(torus(0.04, 0.058, 14), mat_core, Vector3(0, -0.04, 0.168), Vector3(90, 0, 0), Vector3.ONE, head)
@@ -100,6 +119,7 @@ func _build() -> void:
 	# Burst ring for the form change, on the floor around him.
 	_burst = pivot(Vector3(0, 0.9, 0))
 	_burst_mesh = part(torus(0.5, 0.6, 28), _burst_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.4, 1), _burst)
+	_scarf = pivot(Vector3(-0.08, 0.66, -0.1), torso)
 	_burst_mesh.visible = false
 	# Haze puffs that drift round him in Shroud Form.
 	for i in HAZE_PUFFS:
@@ -314,27 +334,30 @@ func _pose(delta: float) -> void:
 	if _coat != null:
 		_coat.rotation = Vector3(0.12 + 0.07 * sin(time * 1.9) + 0.65 * run, 0, sin(time * 1.3) * 0.06)
 		_coat.scale = Vector3.ONE
-	# --- Attacks.
+	if time > 0.0:
+		_drift_pose(f, run, settle)
+	# At contact, separate the arm completing a cut from the next draw.
 	_bolt.visible = false
+	var draw := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+	var strike := ease01(attack_kick * 1.65)
+	var arc := sin(PI * attack_kick)
 	if f < 0.5:
-		# Flick: the right hand cocks back over the shoulder, then whips out.
-		_arm(arm_r, Vector3(-2.4, 0, -0.35), windup_blend)
-		if attack_kick > 0.0:
-			var flick := ease01((1.0 - attack_kick) * 4.0)
-			_arm(arm_r, Vector3(lerpf(-2.4, -1.45, flick), 0, -0.08), attack_kick)
-			torso.rotation.y += 0.2 * attack_kick
+		_arm(arm_r, Vector3(-2.42, 0, -0.65), draw)
+		_arm(arm_r, Vector3(-1.56 + 0.48 * arc, 0, 0.16), strike)
+		_arm(arm_l, Vector3(0.33, 0, 0.93), strike)
+		torso.rotation.y += 0.36 * strike - 0.26 * draw
+		torso.rotation.x += 0.16 * arc - 0.13 * draw
 		_bolt.visible = windup_blend > 0.3 or attack_kick > 0.7
 	else:
-		# Slash: the next arm cocks across the chest, then sweeps out wide.
-		var cock: Node3D = arm_r if _next_right else arm_l
+		var cock := arm_r if _next_right else arm_l
 		var cs := -1.0 if _next_right else 1.0
-		_arm(cock, Vector3(-1.5, 0, -0.95 * cs), windup_blend)
-		if attack_kick > 0.0:
-			var arm: Node3D = arm_r if _last_right else arm_l
-			var side := -1.0 if _last_right else 1.0
-			var sweep := ease01((1.0 - attack_kick) * 3.5)
-			_arm(arm, Vector3(-1.45, 0, lerpf(-0.95, 1.15, sweep) * side), attack_kick)
-			torso.rotation.y += 0.35 * side * attack_kick * (1.0 - 2.0 * sweep)
+		var arm := arm_r if _last_right else arm_l
+		var side := -1.0 if _last_right else 1.0
+		_arm(cock, Vector3(-1.35, 0, -0.88 * cs), draw)
+		_arm(arm, Vector3(-1.68 + 0.48 * arc, 0, (0.08 + 1.18 * arc) * side), strike)
+		torso.rotation.y += 0.38 * (side * arc - cs * draw)
+		torso.rotation.x += 0.18 * arc
+		head.rotation.y -= 0.24 * (side * arc - cs * draw)
 	# --- Ability poses.
 	var crack := 3.2 + 0.6 * sin(time * 3.0)
 	if cast_pulse > 0.0 and not dying:
@@ -347,7 +370,33 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 
 
-## The ring that bursts out (to Shroud) or snaps in (to Condensed).
+## Long, floating arcs in Shroud, a compact guard and shorter stride echoes in Condensed.
+func _drift_pose(f: float, run: float, settle: float) -> void:
+	var live := ease01(time / 0.35) * settle
+	var drift := sin(time * 1.85) * (1.0 - f) * live
+	var guard := f * live
+	var reach := 0.22 * drift + 0.32 * guard + 0.12 * flourish() * live
+	hips.position.x += 0.072 * drift
+	torso.rotation.z -= 0.11 * drift
+	torso.rotation.x += 0.13 * guard
+	head.rotation.x -= 0.1 * guard
+	arm_l.rotation.z += reach
+	arm_r.rotation.z += 0.22 * drift - 0.32 * guard
+	arm_l.rotation.x -= 0.19 * guard * cos(time * 3.1) * idle_weight()
+	arm_r.rotation.x += 0.19 * guard * cos(time * 3.1) * idle_weight()
+	_coat.rotation.z += 0.17 * sin(time * 1.85 - 0.8) * live * (1.0 - f)
+	var lag := sin(time * 2.6 - 0.7) * (0.16 + 0.12 * run)
+	var snap := sin(PI * attack_kick)
+	var stream := 0.18 + 0.78 * run + 0.19 * f + 0.36 * snap
+	var twist := 0.24 * drift + 0.26 * gait_wave(-0.8) * f
+	if cast_pulse > 0.0:
+		var trail := ease01((cast_t() - 0.05) / 0.24) * cast_env()
+		stream += (0.14 if cast_key == "R" or _move_key() == "CW" else 0.54) * trail
+		twist += 0.56 * sin(TAU * cast_t()) * trail
+	_scarf.rotation = Vector3(minf(stream + lag, 1.34 - torso.rotation.x), twist, lag - twist) * live
+
+
+## The ring that bursts out or snaps in.
 func _pose_burst() -> void:
 	var k := _burst_t / 0.45
 	_burst_mesh.visible = k < 1.0 and not dying
@@ -391,21 +440,21 @@ func _pose_haze(f: float, run: float, settle: float) -> void:
 ## The ability poses, over the walk and idle. Returns extra crack glow.
 func _cast_pose() -> float:
 	var t := cast_t()
-	var w := cast_env()
+	var w := cast_env() * ease01(t / 0.065)
 	match _move_key():
 		"Q":
 			# Dust Bank: an underhand lob, low and back, then up and out.
-			var swing := ease01(t / 0.4)
+			var swing := ease01((t - 0.05) / 0.14)
 			_arm(arm_r, Vector3(lerpf(0.7, -1.9, swing), 0, -0.15), w)
 			_arm(arm_l, Vector3(-0.5, 0, 0.5), w * 0.7)
 			torso.rotation.x += lerpf(0.25, -0.15, swing) * w
 			torso.rotation.y += lerpf(0.3, -0.2, swing) * w
 			hips.position.y += 0.08 * swing * w
-			_bolt.visible = swing < 0.8
+			_bolt.visible = ease01(t / 0.4) < 0.8
 			return 0.0
 		"W":
 			# Veil Ring: arms crossed low in front, swept outward wide.
-			var sweep := ease01(t / 0.35)
+			var sweep := ease01((t - 0.04) / 0.16)
 			_arm(arm_l, Vector3(lerpf(-0.9, -1.35, sweep), 0, lerpf(-0.6, 1.5, sweep)), w)
 			_arm(arm_r, Vector3(lerpf(-0.9, -1.35, sweep), 0, lerpf(0.6, -1.5, sweep)), w)
 			torso.rotation.x -= 0.15 * sweep * w
@@ -415,7 +464,7 @@ func _cast_pose() -> float:
 			return 0.0
 		"E":
 			# Inversion: right arm thrust out, then the fist yanked to the chest.
-			var yank := ease01((t - 0.15) / 0.2)
+			var yank := ease01((t - 0.07) / 0.13)
 			_arm(arm_r, Vector3(lerpf(-1.6, -0.9, yank), 0, lerpf(-0.1, 1.1, yank)), w)
 			_arm(arm_l, Vector3(-0.8, 0, -0.6 * yank), w)
 			torso.rotation.x += 0.35 * yank * w
@@ -426,65 +475,78 @@ func _cast_pose() -> float:
 			return 0.0
 		"CQ":
 			# Wick: the left hand points, then draws back as if pulling a thread.
-			var draw := ease01((t - 0.2) / 0.25)
+			var draw := ease01((t - 0.15) / 0.31)
 			_arm(arm_l, Vector3(lerpf(-1.6, -0.6, draw), 0, lerpf(0.05, 0.3, draw)), w)
 			_arm(arm_r, Vector3(0.4, 0, -0.4), w)
 			torso.rotation.y += (0.35 - 0.6 * draw) * w
 			torso.rotation.x -= 0.15 * draw * w
-			return 1.5 * w
+			return 1.5 * cast_env()
 		"CW":
 			# Seep: drops low and pitches forward, dissolving, then reforms.
 			var dis := sin(PI * clampf(t / 0.7, 0.0, 1.0))
-			hips.position.y -= 0.3 * dis * w
-			torso.rotation.x += 0.6 * dis * w
-			_arm(arm_l, Vector3(1.0, 0, 0.5), dis * w)
-			_arm(arm_r, Vector3(1.0, 0, -0.5), dis * w)
+			# Widen into the dive so both boots support the drop. Keep the
+			# existing dissolve curve on the plates and crack light.
+			var dive := ease01(t / 0.18) * (1.0 - ease01((t - 0.32) / 0.42)) * w
+			var spread := 0.43 * dive * idle_weight()
+			var start := leg_l.rotation.z
+			leg_l.rotation.z += spread
+			leg_r.rotation.z -= spread
+			hips.position.y -= hip_height * (cos(start) - cos(start + spread))
+			torso.rotation.x += 0.93 * dive
+			torso.rotation.y += 0.24 * sin(TAU * t) * dive
+			_arm(arm_l, Vector3(0.92, 0, 0.84), dive)
+			_arm(arm_r, Vector3(0.92, 0, -0.84), dive)
 			for r in _c_roots:
-				r.scale *= 1.0 - 0.55 * dis * w
-			return 2.5 * dis * w
+				r.scale *= 1.0 - 0.55 * dis * cast_env()
+			return 2.5 * dis * cast_env()
 		"CE":
 			# Crystallize: both fists clenched overhead, cracks blazing.
-			var up := ease01(t / 0.3)
-			_arm(arm_l, Vector3(-2.9, 0, 0.25), up * w)
-			_arm(arm_r, Vector3(-2.9, 0, -0.25), up * w)
+			var up := ease01(t / 0.17)
+			_arm(arm_l, Vector3(-2.78, 0, 0.64 - 0.42 * t), up * w)
+			_arm(arm_r, Vector3(-2.78, 0, -0.64 + 0.42 * t), up * w)
 			torso.rotation.x -= 0.4 * up * w
 			head.rotation.x -= 0.3 * up * w
 			hips.position.y += 0.05 * up * w
-			return 5.0 * up * w
+			return 5.0 * ease01(t / 0.3) * cast_env()
 		"R":
 			# Phase Change. To Condensed: arms crossed tight to the chest and
 			# a hunch as the haze snaps in. To Shroud: flung wide, head back.
-			var go := ease01(t / 0.25)
+			var go := ease01(t / 0.18)
 			if _target > 0.5:
 				_arm(arm_l, Vector3(-1.3, 0, -1.2), go * w)
 				_arm(arm_r, Vector3(-1.3, 0, 1.2), go * w)
 				torso.rotation.x += 0.4 * go * w
-				hips.position.y -= 0.12 * go * w
+				hips.position.y -= 0.05 * go * w * (1.0 - ease01(_form))
 			else:
 				_arm(arm_l, Vector3(-1.0, 0, 1.9), go * w)
 				_arm(arm_r, Vector3(-1.0, 0, -1.9), go * w)
 				torso.rotation.x -= 0.35 * go * w
 				head.rotation.x -= 0.4 * go * w
 				hips.position.y += 0.1 * go * w
-			return 3.0 * go * w
+			return 3.0 * ease01(t / 0.25) * cast_env()
 	return 0.0
 
 
 ## Shroud: the coat sags away with the haze. Condensed: the plates fly off
 ## and shrink to dust; the blades shatter with them.
 func _death_extra(d: float) -> void:
+	var drop := ease01((d - 0.12) / 0.56)
+	_scarf.rotation = _scarf.rotation.lerp(Vector3(0.24, 0.32, -0.68), drop)
+	if _coat != null:
+		_coat.rotation = _coat.rotation.lerp(Vector3(0.4, 0, -0.2), drop)
 	if not _death_condensed:
 		if _coat != null:
 			_coat.scale = Vector3(1.0, 1.0 - 0.75 * ease01(d / 0.6), 1.0)
 		return
-	var k := ease01((d - 0.1) / 0.5)
 	for i in _plates.size():
+		var k := ease01((d - 0.08 - 0.03 * (i % 4)) / 0.43)
 		var rest: Array = _plate_rest[i]
 		var out: Vector3 = rest[0]
 		var dir := Vector3(out.x, 0.25, out.z + 0.02).normalized()
 		_plates[i].position = out + dir * 0.45 * k
 		_plates[i].rotation = rest[1] + Vector3(2.0, 1.4, 0.8) * k * (1.0 if i % 2 == 0 else -1.0)
-		_plates[i].scale = rest[2] * (1.0 - ease01((d - 0.35) / 0.45))
+		# Keep the sculpt transforms invertible after the fragments disappear.
+		_plates[i].scale = rest[2] * maxf(0.001, 1.0 - ease01((d - 0.35) / 0.45))
 		_plates[i].visible = d < 0.8
 	for b in [_blade_l, _blade_r]:
-		b.scale = Vector3.ONE * (1.0 - ease01((d - 0.1) / 0.3))
+		b.scale = Vector3.ONE * maxf(0.001, 1.0 - ease01((d - 0.1) / 0.3))

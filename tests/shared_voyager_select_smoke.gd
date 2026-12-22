@@ -33,15 +33,23 @@ func run() -> void:
 	get_window().size = Vector2i(1280, 720)
 	get_tree().root.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var existing_orphans := Node.get_orphan_node_ids()
 	var select := ChampionSelect.new()
 	select.setup = load("res://data/match_setup.tres")
 	screen.add_child(select)
+	var leaked_label := false
+	for id in Node.get_orphan_node_ids():
+		if not existing_orphans.has(id) and instance_from_id(id) is Label:
+			leaked_label = true
+	check(not leaked_label, "Opening Voyager Select leaves no orphan labels")
 	select._set_team_size(5)
 	await settle()
 	var bounds := get_viewport().get_visible_rect()
 	check(bounds.encloses(on_screen(select, select._start)), "Offline start button fits at 1280x720")
 	check(bounds.encloses(on_screen(select, select._bot_controls[1][4].lane)), "Last opposing lane selector fits")
-	check(select._your_portrait.get("voyager") != null and select._detail.portrait.texture != null, "Offline seat and selected summary show portraits")
+	await detail_fits(select._detail, select._board.selection.size.x, "Offline")
+	check(bounds.encloses(on_screen(select, select._start)), "Start still fits after showing every Voyager")
+	check(select._your_portrait.get("voyager") != null and select._detail.pedestal.voyager() != null, "Offline seat shows a portrait and the selected summary stands the Voyager on its pedestal")
 	check(select._board.allies.get_child_count() == 1 and select._board.opponents.get_child_count() == 1, "Offline teams flank the grid")
 	select._set_three_teams()
 	await settle()
@@ -81,6 +89,22 @@ func run() -> void:
 	print("VOYAGER SELECT ", "FAILED" if failed else "PASSED")
 	get_tree().quit(1 if failed else 0)
 
+## Shows every Voyager in the strip under the grid; none may need more than
+## the `room` px of its column.
+func detail_fits(detail: Control, room: float, where: String) -> void:
+	var was: ChampionData = detail.pedestal.voyager()
+	var widest := 0.0
+	var who := ""
+	for d: ChampionData in ChampionSelect.find_champions():
+		detail.display(d)
+		if detail.get_combined_minimum_size().x > widest:
+			widest = detail.get_combined_minimum_size().x
+			who = d.display_name
+	detail.display(was)
+	await settle()
+	check(widest <= room + 1.0, "%s: every Voyager's details fit the middle column (%s needs %d of %d px)" % [where, who, widest, room])
+
+
 func online_board() -> void:
 	var lobby := TestLobby.new()
 	screen.add_child(lobby)
@@ -108,11 +132,12 @@ func online_board() -> void:
 	await settle()
 	check(lobby._team_boxes[1].panel.get_parent() == lobby._teams_row.allies, "Online puts the local red team on the left")
 	check(lobby._teams_row.opponents.get_child_count() == 2 and lobby._header.clock.visible, "Online Delta stacks opponents and shows the turn clock")
-	check(lobby._detail.portrait.texture == AbilityIcons.portrait(pick), "Online detail displays the selected Voyager portrait")
+	check(lobby._detail.pedestal.voyager() == pick, "Online detail stands the selected Voyager on its pedestal")
 	var bounds := get_viewport().get_visible_rect()
 	check((lobby.size * lobby.scale - bounds.size).length() < 2.0, "Online fixture fills the real window (%s at scale %s; window %s)" % [lobby.size, lobby.scale, bounds.size])
 	check(bounds.encloses(lobby._lock_btn.get_global_rect()) and bounds.encloses(lobby._spell_picker.get_global_rect()), "Tournament Delta draft actions and spells fit")
 	check(lobby._scroll.size.y >= 145, "Draft grid reserves room for a card row")
+	await detail_fits(lobby._detail, lobby._scroll.size.x, "Online")
 	net.lobby.phase = DedicatedServer.PHASE_LOBBY
 	lobby._refresh()
 	await settle()

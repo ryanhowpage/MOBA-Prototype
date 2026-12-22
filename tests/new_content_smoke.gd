@@ -6,7 +6,7 @@ extends Node
 ## tooltip text strips back to the original, an engine-style tooltip label
 ## and a custom one (DarkRelay.tooltip) with the marker get a NEW badge, the Voyager hover card shows the badge
 ## for a new Voyager only, and the main menu has a Discord button that opens
-## the Official Ryan's Relay invite.
+## the Official Relay invite.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -78,6 +78,10 @@ func _run() -> void:
 		var who := title.trim_prefix("New Voyager: ").get_slice(",", 0).get_slice(" ", 0).to_lower()
 		_check(badged.has(who), "new Voyager %s from the patch notes has a NEW badge" % who)
 
+	for item_name in ["galvanic shard", "surge bracer", "snare dynamo"]:
+		_check(added_at.get("item:" + item_name) == Time.get_unix_time_from_datetime_string("2026-12-15T00:00:00"), item_name + " badge starts on release day")
+	_check(added_at.get("voyager:sharkbite") == Time.get_unix_time_from_datetime_string("2026-12-16T00:00:00"), "Sharkbite badge starts on release day")
+
 	# Inside the window, then after it.
 	NewContent.reload()
 	var discord_at: float = added_at.get("feature:discord", newest)
@@ -148,8 +152,12 @@ func _run() -> void:
 
 	# The main menu's Discord button.
 	NewContent.now_override = discord_at + 3600.0
+	# The clip loading check needs the Fight Clips background.
+	var old_bg := Display.menu_background
+	Display.menu_background = Display.MENU_BG_CLIPS
 	var menu = load("res://menu.tscn").instantiate()
 	add_child(menu)
+	Display.menu_background = old_bg
 	_check(menu._art.clip_count() == 1, "only the first clip joins the rotation during menu setup")
 	await get_tree().process_frame
 	var discord: Button = menu.find_child("DiscordButton", true, false)
@@ -178,7 +186,7 @@ func _run() -> void:
 			_check(web.size == discord.size, "the website and Discord squares match")
 		_check(menu.WEBSITE_URL == "https://relaymoba.com", "it opens relaymoba.com")
 		_check(NewContent.has_tag(discord.tooltip_text), "its tooltip carries the NEW badge")
-	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Ryan's Relay invite")
+	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Relay invite")
 	menu.queue_free()
 	NewContent.now_override = 0.0
 

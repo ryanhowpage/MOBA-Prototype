@@ -17,6 +17,11 @@ var _eye_mat: StandardMaterial3D
 var _thread_mat: StandardMaterial3D
 var _knife_l: Node3D
 var _knife_r: Node3D
+## What hangs and swings on the sculpted mesh: the hood's point, the tarp tail
+## behind her and the shipping tag on her left hip.
+var _hood_tip: Node3D
+var _tarp: Node3D
+var _tag: Node3D
 ## Which hand slashes next (attacks alternate).
 var _swing_right := true
 
@@ -33,6 +38,15 @@ func _build() -> void:
 	arm_swing = 0.3
 	lean = 0.28
 	foot_lift = 0.12
+	# A skittish little scavenger: fast nervous breaths, glancing back over her
+	# shoulder, scurrying low and quick, and every spell snaps forward.
+	motion_style({
+		"breath_rate": 3.4, "breath": 0.9, "sway_rate": 1.9, "sway": 0.3,
+		"fidget": "glance", "fidget_every": 5.2, "fidget_len": 1.3,
+		"bounce": 0.2, "swagger": 0.9, "nod": 0.7, "crouch": 0.8, "tilt": 0.4,
+		"atk_lean": 0.5, "atk_twist": -0.6, "atk_follow": 6.0,
+		"cast_snap": 3.4, "cast_accent": "snap", "cast_amp": 0.8,
+	})
 	_pad_mat = DarkRelay.glow_mat(GLOW, 1.8)
 	_eye_mat = DarkRelay.glow_mat(GLOW.lightened(0.3), 2.4)
 	_thread_mat = DarkRelay.glow_mat(GLOW, 1.0)
@@ -77,6 +91,10 @@ func _build() -> void:
 	# Soft boots with patched toes.
 	for leg in [leg_l, leg_r]:
 		part(box(0.13, 0.12, 0.19), grey, Vector3(0, -0.72, 0.04), Vector3.ZERO, Vector3.ONE, leg)
+	# Last, so the nodes above keep their places.
+	_hood_tip = pivot(Vector3(0, 0.12, -0.15), head)
+	_tarp = pivot(Vector3(0, 0.15, -0.105), torso)
+	_tag = pivot(Vector3(0.165, 0.12, 0.05), torso)
 
 
 ## A hooked knife along the pivot's -Y: grip, blade and a glowing hook edge.
@@ -101,9 +119,13 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	# Low crouch at rest, rising a little to a quick, light step.
+	# Keep the export pose. The sculpt already has bent knees at rest.
 	hips.position.y -= lerpf(0.08, 0.05, run)
 	torso.rotation.x += lerpf(0.35, 0.22, run)
+	if time > 0.0:
+		var live := ease01(time / 0.22)
+		hips.position.y += lerpf(0.08, 0.05, run) * live
+		torso.rotation.x -= lerpf(0.21, 0.13, run) * live
 	head.rotation = Vector3(-torso.rotation.x * 0.7, 0, 0)
 	arm_r.rotation = Vector3(lerpf(-0.6, -0.35, run) + gait_wave() * 0.3 * run, 0.0, -0.15)
 	arm_l.rotation = Vector3(lerpf(-0.6, -0.35, run) - gait_wave() * 0.3 * run, 0.0, 0.15)
@@ -114,15 +136,26 @@ func _pose(delta: float) -> void:
 		head.rotation.y += 0.6 * sin(PI * cycle) * idle_w
 	elif cycle > 1.6 and cycle < 2.6:
 		head.rotation.y -= 0.6 * sin(PI * (cycle - 1.6)) * idle_w
-	# Attack: alternating slashes with each hook knife.
-	var right := _swing_right
-	_arm(arm_r, Vector3(-1.2, 0.0, -0.7), windup_blend)
-	if attack_kick > 0.0:
-		var slash := sin(PI * minf(attack_kick * 1.5, 1.0))
-		var arm: Node3D = arm_r if right else arm_l
-		arm.rotation = Vector3(-1.5 * slash - 0.3, 0.0, lerpf(-0.9, 0.6, slash) * (1.0 if right else -1.0))
-		_arm(arm_l, Vector3(-0.9, 0.0, 0.5), slash * 0.6)
-		torso.rotation.y += 0.35 * slash
+	# Load the next hand. on_attack flips _swing_right exactly at contact.
+	var trailing := time > 0.0 and not dying
+	if time > 0.0:
+		hand_l.rotation = Vector3.ZERO
+		hand_r.rotation = Vector3.ZERO
+		if sculpted != null:
+			sculpted.stiff.erase(arm_l)
+			sculpted.stiff.erase(arm_r)
+	if trailing:
+		var side := -1.0 if _swing_right else 1.0
+		# The final sixth of the decaying blend outlasts the attack kick.
+		# Ignore that tail so it cannot start a second, wrong-handed draw.
+		var draw := ease01((windup_blend - 0.18) / 0.52) if winding_up or attack_kick <= 0.0 else 0.0
+		var free := 1.0 - cast_env()
+		var hit := ease01(attack_kick / 0.68) * (1.0 - draw)
+		if hit * free > 0.0:
+			_hook_strike(side, hit * free, 1.0, ease01((1.0 - attack_kick) / 0.52))
+		if draw * free > 0.0:
+			_hook_strike(-side, draw * free, 0.92 * ease01((windup_blend - 0.48) / 0.52), 0.0)
+		_trailing_cloth(run, side * sin(PI * attack_kick) * free)
 	var glow := 1.8 + 0.8 * windup_blend
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
@@ -131,6 +164,68 @@ func _pose(delta: float) -> void:
 	_eye_mat.emission_energy_multiplier = 2.0 + 0.4 * glow
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.14
+	_hang(_tarp.rotation.x if trailing else 0.0, _tag.rotation.x if trailing else 0.0)
+
+
+# Blend a cancelled draw out on the same hand. At high attack speed
+# the next draw can start as the opposite arm finishes its follow-through.
+func _hook_strike(side: float, weight: float, swing: float, through: float) -> void:
+	var blade := arm_l if side > 0.0 else arm_r
+	var grip := hand_l if side > 0.0 else hand_r
+	var guard := arm_r if side > 0.0 else arm_l
+	# Plant the lead foot before the cut. The rear foot stays put.
+	var step_in := 0.38 * weight * (1.0 - move_blend)
+	hips.position.z += step_in
+	hips.position.y -= 0.071 * weight * (1.0 - move_blend)
+	var rear := leg_r if side > 0.0 else leg_l
+	rear.rotation.x += asin(step_in / 0.78)
+	var lead := leg_l if side > 0.0 else leg_r
+	lead.position.y += 0.09 * sin(PI * weight) * (1.0 - move_blend)
+	var twist := side * lerpf(0.55, -0.88, swing)
+	var lean_in := lerpf(0.19, 0.86, swing)
+	var chest := Basis(Vector3.RIGHT, lean_in) * Basis(Vector3.UP, twist)
+	# The coat rig can carry scale. Blend rotations without feeding a
+	# scaled basis into slerp or altering the authored joint scale.
+	torso.quaternion = torso.quaternion.normalized().slerp(chest.get_rotation_quaternion(), weight).normalized()
+	# The common rig adds its own attack lean and twist after _pose.
+	var wind := windup_blend * (1.0 - attack_kick)
+	if motion != null:
+		torso.rotation.x -= weight * (motion.atk_lean * (0.12 * wind + 0.14 * attack_kick) - motion.atk_recoil * 0.12 * attack_kick)
+		torso.rotation.y -= weight * motion.atk_twist * (-0.3 * wind + 0.4 * attack_kick)
+		hips.position.z += weight * motion.atk_recoil * 0.05 * attack_kick
+	head.rotation.y = lerpf(head.rotation.y, -twist * 0.8, weight)
+	head.rotation.x = lerpf(head.rotation.x, -lean_in * 0.7, weight)
+	# Aim the blade's -Y downrange, with the hooked +Z edge facing
+	# across the cut. Turn the whole glove so the grip stays inside it.
+	var sweep := side * (lerpf(1.44, -0.085, swing) - 0.76 * through)
+	var reach := Basis(Vector3.UP, sweep) * Basis(Vector3.RIGHT, -1.73 + 0.13 * through)
+	var cut := (chest.inverse() * reach).get_rotation_quaternion()
+	blade.quaternion = blade.quaternion.normalized().slerp(cut, weight).normalized()
+	var hold := Quaternion(Vector3.UP, -side * PI * 0.5) * Quaternion(Vector3.RIGHT, deg_to_rad(-70.0))
+	grip.quaternion = Quaternion.IDENTITY.slerp(hold.normalized(), weight).normalized()
+	_arm(guard, Vector3(0.42, 0.0, -0.72 * side), weight)
+	if sculpted != null:
+		sculpted.stiff[blade] = weight
+
+
+## The tarp and the parcel tag stay on her belt and hang down from it however
+## far she leans; the swings (radians) come on top.
+func _hang(tarp_swing := 0.0, tag_swing := 0.0) -> void:
+	_tarp.rotation.x = tarp_swing - torso.rotation.x * 0.85
+	_tag.rotation.x = tag_swing - torso.rotation.x * 0.85
+
+
+func _trailing_cloth(run: float, cut: float) -> void:
+	var beat := sin(gait_phase - 0.64) * run
+	var glance := flourish() * sin(TAU * flourish_t())
+	var rush := sin(TAU * cast_t()) * cast_pulse
+	var stream := ease01(cast_t() / 0.17) * cast_env() if cast_pulse > 0.0 else 0.0
+	_hood_tip.rotation = Vector3(0.24 * beat + 0.39 * rush,
+			-0.38 * head.rotation.y + 0.46 * cut, 0.34 * glance - 0.27 * beat)
+	_tarp.rotation = Vector3(0.52 * run + 0.12 * beat + 0.58 * stream + 0.32 * absf(cut),
+			0.35 * beat - 0.56 * cut, -0.31 * rush + 0.18 * glance)
+	_tag.rotation = Vector3(-0.48 * beat + 0.53 * rush, 0, 0.44 * cut + 0.16 * glance)
+	arm_l.rotation.z += 0.32 * flourish()
 
 
 ## The ability poses, over the walk and idle. Returns extra glow.
@@ -140,40 +235,55 @@ func _cast_pose() -> float:
 	match cast_key:
 		"Q":
 			# Gut Hook: right stab, left stab, quick as a heartbeat.
-			var first := sin(PI * clampf(t / 0.2, 0.0, 1.0))
-			var second := sin(PI * clampf((t - 0.2) / 0.2, 0.0, 1.0))
-			_arm(arm_r, Vector3(-1.7 * first, 0.0, -0.2), w)
-			_arm(arm_l, Vector3(-1.7 * second, 0.0, 0.2), w)
-			torso.rotation.y += (0.35 * first - 0.35 * second) * w
+			var first := sin(PI * clampf(t / 0.19, 0.0, 1.0))
+			var second := sin(PI * clampf((t - 0.13) / 0.23, 0.0, 1.0))
+			_arm(arm_r, Vector3(-1.87, 0.0, -0.22), first * w)
+			_arm(arm_l, Vector3(-1.87, 0.0, 0.22), second * w)
+			torso.rotation.y += (0.5 * first - 0.5 * second) * w
+			hips.position.z += 0.11 * (first + second) * w
 			return 2.5 * maxf(first, second) * w
 		"W":
 			# Stow: a forward dive, curling up tight.
-			var dive := ease01(t / 0.25)
-			hips.position.y -= 0.35 * dive * w
-			torso.rotation.x += 1.0 * dive * w
-			_arm(arm_l, Vector3(-2.6, 0.0, 0.3), dive * w)
-			_arm(arm_r, Vector3(-2.6, 0.0, -0.3), dive * w)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.2, dive * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.2, dive * w)
+			var dive := ease01(t / 0.18) * w
+			var tuck := sin(PI * t) * dive
+			hips.position.y -= 0.18 * dive
+			hips.position.z += 0.24 * dive
+			torso.rotation.x += 0.65 * dive + 0.09 * tuck
+			head.rotation.x -= 0.87 * dive
+			head.rotation.y += 0.22 * dive
+			_arm(arm_l, Vector3(-1.94 + 0.42 * tuck, 0.0, 0.68), dive)
+			_arm(arm_r, Vector3(-1.94 + 0.42 * tuck, 0.0, -0.68), dive)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.84, dive)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.66, dive)
 			return 1.0 * w
 		"E":
 			# Jump Ship: bursts up and pounces, both knives first.
-			var rise := sin(PI * clampf(t / 0.35, 0.0, 1.0))
+			var rise := sin(PI * clampf(t / 0.46, 0.0, 1.0))
+			var leap := ease01(t / 0.14) * w
+			var pounce := ease01((t - 0.075) / 0.125)
 			hips.position.y += 0.5 * rise * w
-			torso.rotation.x += 0.5 * w
-			_arm(arm_l, Vector3(-2.8 + 1.2 * ease01(t / 0.35), 0.0, 0.4), w)
-			_arm(arm_r, Vector3(-2.8 + 1.2 * ease01(t / 0.35), 0.0, -0.4), w)
+			hips.position.z += 0.19 * leap
+			torso.rotation.x += 0.52 * leap
+			head.rotation.x -= 0.44 * leap
+			_arm(arm_l, Vector3(-2.75 + 0.85 * pounce, 0.0, 0.63), leap)
+			_arm(arm_r, Vector3(-2.75 + 0.85 * pounce, 0.0, -0.63), leap)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.9, rise * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.5, rise * w)
 			return 3.0 * w
 		"R":
 			# Breakout: points a knife at the target, then lunges after it.
-			var point := ease01(t / 0.2)
-			var lunge := ease01((t - 0.35) / 0.2)
-			_arm(arm_r, Vector3(-1.57, 0.0, 0.0), point * w)
-			head.rotation.y += 0.1 * point * w
-			torso.rotation.x += 0.45 * lunge * w
-			_arm(arm_l, Vector3(-1.9, 0.0, 0.5), lunge * w)
+			var point := ease01(t / 0.085)
+			var lunge := ease01((t - 0.085) / 0.115)
+			var sweep := sin(PI * clampf((t - 0.2) / 0.62, 0.0, 1.0))
+			_arm(arm_r, Vector3(-1.65 - 0.34 * lunge, 0, -0.96 * sweep), point * w)
+			hips.position.z += 0.34 * lunge * w
+			torso.rotation.y += (0.61 * point - 1.17 * lunge) * w
+			head.rotation.y -= (0.49 * point - 0.95 * lunge) * w
+			torso.rotation.x += 0.54 * lunge * w
+			head.rotation.x -= 0.45 * lunge * w
+			_arm(arm_l, Vector3(-2.07, 0.0, 0.42 + 0.61 * sweep), lunge * w)
+			leg_l.rotation.x -= 0.43 * lunge * w
+			leg_r.rotation.x += 0.49 * lunge * w
 			return 3.5 * w
 	return 0.0
 
@@ -182,9 +292,21 @@ func _cast_pose() -> float:
 ## thread, then the eyes).
 func _death_extra(d: float) -> void:
 	var curl := ease01(d / 0.6)
-	torso.rotation.x += 0.6 * curl
-	_arm(arm_l, Vector3(-1.2, 0.0, 0.9), curl)
-	_arm(arm_r, Vector3(-1.2, 0.0, -0.9), curl)
+	# Curl through the shoulders while keeping the hood opening facing out.
+	var settle := ease01((d - 0.34) / 0.53)
+	torso.rotation = Vector3(0.54 * curl, 0.18 * curl, 0.42 * settle)
+	head.rotation = Vector3(-0.74 * curl, 0.26 * curl, -0.24 * settle)
+	hips.position.y = lerpf(hips.position.y, 0.23, settle)
+	_hood_tip.rotation = Vector3(0.42 * curl, 0.18 * settle, 0.33 * settle)
+	_tarp.rotation = Vector3(0, 0.21 * settle, 0)
+	_tag.rotation = Vector3(0, 0, 0.28 * settle)
+	_arm(arm_l, Vector3(-1.02, 0.0, -0.22), curl)
+	_arm(arm_r, Vector3(-0.66, 0.0, 0.16), curl)
+	# These three channels have their own sequence. _pose restores them on revive.
+	_death_glow.erase(_pad_mat)
+	_death_glow.erase(_thread_mat)
+	_death_glow.erase(_eye_mat)
 	_pad_mat.emission_energy_multiplier = 3.0 * (1.0 - ease01(d / 0.4))
 	_thread_mat.emission_energy_multiplier = 1.5 * (1.0 - ease01((d - 0.3) / 0.4))
-	_eye_mat.emission_energy_multiplier = 3.0 * (1.0 - ease01((d - 0.6) / 0.5))
+	_eye_mat.emission_energy_multiplier = 3.0 * (1.0 - ease01((d - 0.6) / 0.4))
+	_hang(0.87 * curl, -0.53 * curl)

@@ -1,25 +1,27 @@
 class_name CouplerFx
 extends RefCounted
-## Coupler's own effects (The Freight Link, Voyager Test): the lime chains
-## between linked enemies (Slack), the pulse that runs down a chain when
-## crowd control jumps across it, Buffer's rail-buffer ring, Runaway Train's
-## grab chains, track marks and impact, and Drawbar's pull snaps. Olive steel
-## chain with a lime glow. Presentation only: AbilityFx and Coupler's model
-## call in here and nothing touches the simulation.
+## Coupler's chains and what runs down them (The Freight Link): the steel
+## chains between linked enemies (Slack), the pulse when crowd control jumps
+## across one, Runaway Train's grab chains and impact, and Drawbar's pull
+## snaps. His casts and the thrown hook are in visuals/fx_kits/coupler.gd.
+## Presentation only: AbilityFx and Coupler's model call in here and nothing
+## touches the simulation.
 ##
 ## Hooks (all keyed on the recipe or the champion id "coupler"):
-##   AbilityFx.cast     cast() for coupler:W and coupler:R
 ##   AbilityFx.passive  on_passive() for the kit's events: slack,
 ##                      drawbar_pull, train_grab, train_end
 ##   models/coupler.gd  ensure_drawer(): one world-level LinkLines draws every
 ##                      Coupler's CouplerKit.links_of (plus orphan_links)
 
 const LIME := Color(0.84, 1.0, 0.35)
-const STEEL := Color(0.62, 0.66, 0.5)
 const WHITE := Color(0.95, 1.0, 0.88)
-## Runaway Train's drive length from the design (used when the cast event
-## doesn't carry one).
-const TRAIN_DRIVE := 8.0
+const IRON := Color("6B6F62")
+const RUST := Color("6A4A32")
+const LAMP := Color("FFF3C4")
+const SMOKE_LOW := Color("26272A")
+const SMOKE_HIGH := Color("7F817E")
+const STEAM_LOW := Color("7C8274")
+const STEAM_HIGH := Color("F1F5E2")
 const KIT_PATH := "res://abilities/coupler_kit.gd"
 
 static var _kit: Script = null
@@ -29,11 +31,6 @@ static var _drawer: Node3D = null
 ## Online: linked pairs whose Coupler this client hasn't seen yet
 ## (ClientWorld._apply_coupler fills it each snapshot), drawn all the same.
 static var orphan_links: Array = []
-
-
-## True for a unit built from data/coupler.tres.
-static func is_coupler(u) -> bool:
-	return u != null and is_instance_valid(u) and FxCatalog.champion_id(u) == "coupler"
 
 
 ## Coupler's links as [{a, b, left}], read from the kit's store (filled from
@@ -53,6 +50,13 @@ static func links_of(c) -> Array:
 ## Coupler himself is hidden (DedicatedServer routes them by the victim).
 static func is_target_passive(ev: Dictionary) -> bool:
 	return ev.get("st") == "passive:coupler" and ev.get("pe") in ["slack", "drawbar_pull", "train_end"]
+
+
+static func release_world() -> void:
+	if is_instance_valid(_drawer):
+		_drawer.queue_free()
+	_drawer = null
+	orphan_links.clear()
 
 
 ## Makes the world's chain drawer if there isn't one. It lives in the game
@@ -81,82 +85,6 @@ static func all_links() -> Array:
 	return out
 
 
-static func _aim_dir(ev: Dictionary, u) -> Vector3:
-	var o: Vector3 = u.global_position
-	var d := Vector3(float(ev.get("px", o.x)) - o.x, 0.0, float(ev.get("pz", o.z)) - o.z)
-	if d.length() < 0.05:
-		d = -u.global_basis.z
-		d.y = 0.0
-	return d.normalized() if d.length() > 0.001 else Vector3.FORWARD
-
-
-# ------------------------------------------------------------------ casts
-
-## Draws coupler:W and coupler:R. Returns true when it handled the cast.
-static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
-	match str(ev.get("st", "")):
-		"coupler:W":
-			buffer(u, rec)
-			return true
-		"coupler:R":
-			var drive := float(ev.get("rng", 0.0))
-			runaway_train(u, _aim_dir(ev, u), rec, drive if drive > 0.0 else TRAIN_DRIVE)
-			return true
-	return false
-
-
-## Buffer: four rail-buffer plates slam out round him on a hex ground, a
-## thick lime shield ring that tightens onto his hull.
-static func buffer(u, rec: Dictionary) -> void:
-	var root := AbilityFx.attach_root(u, 1.0)
-	if root == null:
-		return
-	AbilityFx.cast_form(root, rec, AbilityFx._scale(u))
-	AbilityFx.shock_ring(root, Vector3(0, 0.9, 0), LIME, 1.3, 0.35, 0.14)
-	AbilityFx.shock_ring(root, Vector3(0, 0.5, 0), WHITE, 0.9, 0.3, 0.06)
-	AbilityFx.flash(root, Vector3(0, 1.0, 0), LIME, 1.4, 0.25)
-	for k in 4:
-		var d := Vector3(sin(k * PI * 0.5 + PI * 0.25), 0.0, cos(k * PI * 0.5 + PI * 0.25))
-		var plate := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.22
-		cyl.bottom_radius = 0.22
-		cyl.height = 0.05
-		cyl.radial_segments = 14
-		plate.mesh = cyl
-		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(LIME, 0.75)
-		plate.material_override = m
-		root.add_child(plate)
-		plate.position = Vector3(0, 1.0, 0) + d * 0.45
-		plate.basis = AbilityFx._basis_along(d)
-		var tw := plate.create_tween()
-		tw.tween_property(plate, "position", Vector3(0, 1.0, 0) + d * 0.95, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(m, "albedo_color:a", 0.0, 0.6)
-
-
-## Runaway Train: two glowing rails laid along the drive, chevron sleepers
-## and a headlamp flash where he sets off.
-static func runaway_train(u, dir: Vector3, rec: Dictionary, drive: float) -> void:
-	var o: Vector3 = u.global_position
-	var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.6)
-	if root == null:
-		return
-	AbilityFx.cast_form(root, rec, AbilityFx._scale(u))
-	AbilityFx.flash(root, Vector3(0, 1.2, 0) + dir * 0.6, WHITE, 2.2, 0.3)
-	var side := dir.cross(Vector3.UP).normalized()
-	var base := Vector3(o.x, 0.05, o.z)
-	for s in [-0.55, 0.55]:
-		AbilityFx.beam(base + side * s, base + side * s + dir * drive, LIME, 1.4, 0.06)
-	var n := int(drive / 1.2)
-	for k in n:
-		var p := base + dir * (0.6 + 1.2 * k)
-		AbilityFx.beam(p - side * 0.75, p + side * 0.75, Color(STEEL, 0.7), 1.2 + 0.03 * k, 0.05)
-
-
 # --------------------------------------------------------------- passives
 
 ## The kit's passive events. Returns true when handled.
@@ -175,30 +103,34 @@ static func on_passive(ev: Dictionary, u) -> bool:
 					_drawer.pulse(t)
 				var r := AbilityFx.attach_root(t, 0.6)
 				if r != null:
-					AbilityFx.shock_ring(r, Vector3(0, 1.0, 0), LIME, 0.9, 0.3, 0.08)
+					clamp_ring(r, 1.0)
 					AbilityFx.burst(r, Vector3(0, 1.0, 0), rec, 0.6)
 			return true
 		"drawbar_pull":
 			if AbilityFx._ok(t):
 				var r := AbilityFx.attach_root(t, 0.6)
 				if r != null:
+					clamp_ring(r, 1.15)
 					AbilityFx.burst(r, Vector3(0, 1.0, 0), rec, 0.8)
-					AbilityFx.flash(r, Vector3(0, 1.0, 0), WHITE, 0.8, 0.15)
+				if is_instance_valid(_drawer):
+					_drawer.pulse(t)
+				var p: Vector3 = t.global_position
+				var dust := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.0)
+				if dust != null:
+					steam(dust, 9, 0.4, 0.7, 2.0, 0.6, 0.7)
 			return true
 		"train_grab":
 			if AbilityFx._ok(t) and AbilityFx._ok(u):
 				_clear_grab(u, t)
-				var line = AbilityFx.Tether.new()
+				var line := SteelChain.new()
 				line.name = "TrainGrab%d" % t.get_instance_id()
-				line.caster = u
-				line.shot = t
-				line.color = LIME
-				line.held = true
-				line.remaining = float(ev.get("dur", 1.0)) + 0.1
+				line.from = u
+				line.to = t
+				line.left = float(ev.get("dur", 1.0)) + 0.1
 				u.add_child(line)
 				var r := AbilityFx.attach_root(t, 0.6)
 				if r != null:
-					AbilityFx.shock_ring(r, Vector3(0, 1.0, 0), LIME, 0.8, 0.25, 0.08)
+					clamp_ring(r, 1.0)
 			return true
 		"train_end":
 			_clear_grab(u, t)
@@ -207,11 +139,7 @@ static func on_passive(ev: Dictionary, u) -> bool:
 				var r := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.0)
 				if r != null:
 					var big: bool = ev.get("wall", false)
-					AbilityFx.shock_ring(r, Vector3(0, 0.06, 0), LIME, 1.7 if big else 1.2, 0.45, 0.1)
-					AbilityFx.shock_ring(r, Vector3(0, 0.06, 0), WHITE, 0.9, 0.3, 0.06)
-					AbilityFx.burst(r, Vector3(0, 0.6, 0), rec, 1.2 if big else 0.9)
-					if big:
-						AbilityFx.flash(r, Vector3(0, 0.8, 0), WHITE, 2.0, 0.25)
+					crash(r, rec, 1.35 if big else 1.0)
 			return true
 	return false
 
@@ -227,79 +155,232 @@ static func _clear_grab(u, t) -> void:
 		old.queue_free()
 
 
+# ------------------------------------------------------------------ parts
+
+static var _meshes := {}
+
+
+static func _made(key: String, parts: Array) -> ArrayMesh:
+	if not _meshes.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: Array in parts:
+			st.append_from(p[0], 0, p[1])
+		_meshes[key] = st.commit()
+	return _meshes[key]
+
+
+## A heavy stud link, long along Z, 0.42 m from end to end.
+static func link_mesh() -> ArrayMesh:
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.085
+	ring.outer_radius = 0.17
+	ring.rings = 14
+	ring.ring_segments = 7
+	var stud := CylinderMesh.new()
+	stud.top_radius = 0.03
+	stud.bottom_radius = 0.03
+	stud.height = 0.2
+	stud.radial_segments = 6
+	stud.rings = 1
+	return _made("link", [[ring, Transform3D(Basis.from_scale(Vector3(0.78, 1.0, 1.24)), Vector3.ZERO)],
+		[stud, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3.ZERO)]])
+
+
+## Steam rolling out over the deck and up.
+static func steam(root: Node3D, count: int, r: float, size: float, out: float, up: float, life: float, thick := 0.6) -> void:
+	PuffFx.burst(root, STEAM_LOW, STEAM_HIGH, PuffFx.ring(count, r, size, out, up), life, thick)
+
+
+## Sparks struck off iron.
+static func sparks(root: Node3D, at: Vector3, way: Vector3, count: int, speed: float) -> void:
+	AbilityFx.particles(root, {"tex": "spark", "col": LAMP, "pos": at, "amount": count, "life": 0.5, "speed": speed, "dir": way,
+		"spread": 55.0, "gravity": Vector3(0, -9, 0), "size": 0.09, "once": true})
+
+
+## Dark smoke from the stack.
+static func smoke(root: Node3D, at: Vector3, count: int, size: float) -> void:
+	var puffs := []
+	for i in count:
+		var side := Vector3(RiseFx.odd(i * 3) - 0.5, 0, RiseFx.odd(i * 7) - 0.5)
+		puffs.append([at + side * 0.2, side * 1.2 + Vector3.UP * (1.2 + 1.2 * RiseFx.odd(i)), size * (0.7 + 0.6 * RiseFx.odd(i * 5)), 0.05 * i])
+	PuffFx.burst(root, SMOKE_LOW, SMOKE_HIGH, puffs, 0.9, 0.6)
+
+
+## Loose links and flakes of rust knocked off a chain.
+static func scatter(root: Node3D, at: Vector3, count: int, size := 0.75, out := 2.6) -> void:
+	TossFx.fling(root, link_mesh(), IRON, LIME, count, at, {"out": out, "up": 3.6, "size": size, "life": 0.8, "heat": 0.3, "metal": 0.6})
+
+
+## A steel ring of links that snaps shut round a unit's waist.
+static func clamp_ring(root: Node3D, sc: float) -> void:
+	var ring := Clamp.new()
+	ring.r = 0.62 * sc
+	ring.position.y = 1.0
+	root.add_child(ring)
+	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(LIME), [
+		[Transform3D(Basis.from_scale(Vector3.ONE * 0.72 * sc), Vector3(0, 1.0, 0)), 0.0, 0.3]], 0.5, {"swell": Vector2(1.7, 1.0), "taper": 0.0})
+
+
+## The end of the line: torn deck, steam and loose links.
+static func crash(root: Node3D, rec: Dictionary, sc: float) -> void:
+	RiseFx.up(root, RiseFx.slab(), Color("59637A"), LIME, RiseFx.ring(9, 1.05 * sc, Vector3(0.62, 0.62, 0.6) * sc, 0.6), 0.75, 0.6, 0.86)
+	steam(root, 12, 0.6 * sc, 1.0 * sc, 3.0, 1.2, 0.9)
+	scatter(root, Vector3(0, 0.5, 0), 9 if sc > 1.1 else 6, 0.8, 3.2)
+	AbilityFx.burst(root, Vector3(0, 0.6, 0), rec, 0.9 * sc)
+	AbilityFx.flash(root, Vector3(0, 0.7, 0), WHITE, 0.8 * sc, 0.16)
+
+
 # ------------------------------------------------------------ effect nodes
+
+## Links in a ring that slams in to `r` and drops away.
+class Clamp extends MultiMeshInstance3D:
+	const COUNT := 11
+	const LIFE := 0.5
+	var r := 0.6
+	var _t := 0.0
+
+	func _ready() -> void:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = CouplerFx.link_mesh()
+		mm.instance_count = COUNT
+		multimesh = mm
+		material_override = CouplerFx.chain_mat(1.4)
+		_lay(2.0)
+
+	func _lay(wide: float) -> void:
+		for i in COUNT:
+			var a := TAU * i / COUNT + _t * 2.0
+			var way := Basis(Vector3.UP, a + PI / 2.0) * Basis(Vector3.BACK, PI / 2.0 * (i % 2))
+			multimesh.set_instance_transform(i, Transform3D(way * Basis.from_scale(Vector3.ONE * r / 0.66), Vector3(sin(a), 0, cos(a)) * r * wide))
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t > LIFE:
+			queue_free()
+			return
+		_lay(1.0 + 1.0 * pow(1.0 - clampf(_t / 0.12, 0.0, 1.0), 2.0))
+		scale = Vector3.ONE * maxf(1.0 - smoothstep(LIFE - 0.12, LIFE, _t), 0.01)
+
+
+## Steel that lime light runs through.
+static func chain_mat(power := 0.5) -> StandardMaterial3D:
+	var mat := DarkRelay.hull_mat(IRON.lerp(LIME, 0.05))
+	mat.metallic = 0.55
+	mat.roughness = 0.45
+	mat.emission_enabled = true
+	mat.emission = LIME
+	mat.emission_energy_multiplier = 0.08 * power
+	return mat
+
+
+## A real chain between two points: solid links with lime light running
+## through them. Lay it each frame, or give it two ends to follow for `left`
+## seconds (Runaway Train's grab, the thrown hook's line).
+class SteelChain extends Node3D:
+	const PITCH := 0.3
+	const MOST := 48
+	var from: Node3D
+	var to: Node3D
+	var left := 0.0
+	var from_up := 1.0
+	var to_up := 1.0
+	var sag := 0.12
+	var _links: MultiMeshInstance3D
+	var _mat: StandardMaterial3D
+	var _light: StrandFx.Strands
+
+	func _init() -> void:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = CouplerFx.link_mesh()
+		mm.instance_count = MOST
+		mm.visible_instance_count = 0
+		_links = MultiMeshInstance3D.new()
+		_links.multimesh = mm
+		_mat = CouplerFx.chain_mat()
+		_links.material_override = _mat
+		add_child(_links)
+		_light = StrandFx.up(self, StrandFx.line(), StrandFx.tint(CouplerFx.LIME), [[Transform3D.IDENTITY, 0.0, 0.32]], 36000.0,
+			{"taper": 0.0, "beads": 2.0, "bead_speed": 1.4})
+		_light.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4))
+
+	func _ready() -> void:
+		top_level = true
+
+	## Strings it from `a` to `b`. `alpha` fades it, `hot` (0 to 1) flares it.
+	func lay(a: Vector3, b: Vector3, droop: float, alpha := 1.0, hot := 0.0) -> void:
+		global_transform = Transform3D.IDENTITY
+		var way := b - a
+		var span := way.length()
+		visible = span > 0.25 and alpha > 0.03
+		if not visible:
+			return
+		way /= span
+		var side := way.cross(Vector3.UP)
+		side = side.normalized() if side.length_squared() > 0.001 else Vector3.RIGHT
+		var face := Basis(side, way.cross(side) * -1.0, way).orthonormalized()
+		var count := clampi(int(span / PITCH), 1, MOST)
+		var fat := (1.0 + 0.3 * hot) * lerpf(0.4, 1.0, alpha)
+		_links.multimesh.visible_instance_count = count
+		for i in count:
+			var u := (i + 0.5) / count
+			var hang := droop * 4.0 * u * (1.0 - u)
+			_links.multimesh.set_instance_transform(i, Transform3D(face * Basis(Vector3.BACK, PI / 2.0 * (i % 2)) * Basis.from_scale(Vector3.ONE * fat),
+				a + way * span * u - Vector3(0, hang, 0)))
+		_links.custom_aabb = AABB(a, Vector3.ZERO).expand(b).grow(1.0)
+		_mat.emission_energy_multiplier = 0.05 + 1.6 * hot
+		_light.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3(1, span, 1)), a)
+		_light.mat.set_shader_parameter("sag", droop)
+		_light.mat.set_shader_parameter("strength", alpha * (0.14 + 1.1 * hot))
+
+	func _process(delta: float) -> void:
+		if from == null and to == null:
+			return
+		left -= delta
+		if left <= 0.0 or not _held(from) or not _held(to):
+			queue_free()
+			return
+		if not _seen(from) or not _seen(to):
+			visible = false
+			return
+		lay(from.global_position + Vector3(0, from_up, 0), to.global_position + Vector3(0, to_up, 0), sag, clampf(left / 0.12, 0.0, 1.0), 0.15)
+
+	## A unit that dies lets go of its end.
+	func _held(n) -> bool:
+		return AbilityFx._ok(n) and (not n is Unit or n.alive)
+
+	func _seen(n: Node3D) -> bool:
+		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()
+
 
 ## The chains between every linked pair (Slack), visible to both teams
 ## wherever both ends can be seen, whether or not Coupler is. One in the
-## world (CouplerFx.ensure_drawer) for every Coupler. Each chain is a scrolling
-## lime beam with steel links strung along it, sagging a little, fading in
-## its last half second.
+## world (CouplerFx.ensure_drawer) for every Coupler. They fade in their last
+## half second and flare when crowd control runs down them.
 class LinkLines extends Node3D:
-	const LINKS_PER := 7
-	## One entry per drawn chain: {beam, mat, links: [MeshInstance3D], pulse}.
 	var _pool: Array = []
-	var _link_mesh: TorusMesh
-	var _link_mat: StandardMaterial3D
 	## Unit instance id -> seconds of white pulse left (Slack copies).
 	var _pulses := {}
 
 	func _ready() -> void:
 		name = "CouplerLinks"
 		top_level = true
-		_link_mesh = TorusMesh.new()
-		_link_mesh.inner_radius = 0.06
-		_link_mesh.outer_radius = 0.11
-		_link_mesh.rings = 10
-		_link_mesh.ring_segments = 6
-		_link_mat = StandardMaterial3D.new()
-		_link_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_link_mat.albedo_color = CouplerFx.LIME
-		_link_mat.emission_enabled = true
-		_link_mat.emission = CouplerFx.LIME
-		_link_mat.emission_energy_multiplier = 1.6
 
 	## Flashes every chain that touches `u`.
 	func pulse(u) -> void:
 		if is_instance_valid(u):
-			_pulses[u.get_instance_id()] = 0.35
+			_pulses[u.get_instance_id()] = 0.4
 
-	func _entry(i: int) -> Dictionary:
+	func _entry(i: int) -> SteelChain:
 		while _pool.size() <= i:
-			var beam := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.05
-			cyl.bottom_radius = 0.05
-			cyl.height = 1.0
-			cyl.radial_segments = 6
-			cyl.cap_top = false
-			cyl.cap_bottom = false
-			beam.mesh = cyl
-			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var m := ShaderMaterial.new()
-			m.shader = AbilityFx.BEAM_SHADER
-			m.set_shader_parameter("color", CouplerFx.LIME)
-			m.set_shader_parameter("scroll", 0.6)
-			beam.material_override = m
-			add_child(beam)
-			var links: Array = []
-			for k in LINKS_PER:
-				var li := MeshInstance3D.new()
-				li.mesh = _link_mesh
-				li.material_override = _link_mat
-				li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(li)
-				links.append(li)
-			_pool.append({"beam": beam, "mat": m, "links": links})
+			var chain := SteelChain.new()
+			add_child(chain)
+			_pool.append(chain)
 		return _pool[i]
 
-	func _hide_from(i: int) -> void:
-		for j in range(i, _pool.size()):
-			_pool[j].beam.visible = false
-			for li in _pool[j].links:
-				li.visible = false
-
 	func _process(delta: float) -> void:
-		global_transform = Transform3D.IDENTITY
 		for id in _pulses.keys():
 			_pulses[id] = float(_pulses[id]) - delta
 			if float(_pulses[id]) <= 0.0:
@@ -314,28 +395,12 @@ class LinkLines extends Node3D:
 				continue
 			if not AbilityFx.viewer_sees(a) or not AbilityFx.viewer_sees(b):
 				continue
-			var e := _entry(n)
-			n += 1
+			var hot := maxf(float(_pulses.get(a.get_instance_id(), 0.0)), float(_pulses.get(b.get_instance_id(), 0.0))) / 0.4
 			var p0: Vector3 = a.global_position + Vector3(0, 1.0, 0)
 			var p1: Vector3 = b.global_position + Vector3(0, 1.0, 0)
-			var span := p0.distance_to(p1)
-			var alpha := clampf(float(l.get("left", 4.0)) / 0.5, 0.0, 1.0)
-			var hot := maxf(float(_pulses.get(a.get_instance_id(), 0.0)), float(_pulses.get(b.get_instance_id(), 0.0))) / 0.35
-			var beam: MeshInstance3D = e.beam
-			beam.visible = span > 0.2
-			var mat: ShaderMaterial = e.mat
-			mat.set_shader_parameter("color", CouplerFx.LIME.lerp(CouplerFx.WHITE, hot))
-			mat.set_shader_parameter("alpha", alpha * (0.55 + 0.45 * hot))
-			beam.global_position = (p0 + p1) * 0.5 + Vector3(0, -0.12, 0)
-			beam.global_basis = AbilityFx._basis_along(p1 - p0) * Basis.from_scale(Vector3(1.0 + hot, span, 1.0 + hot))
-			# Links strung along the chain with a slight sag, alternating turns.
-			var dir := (p1 - p0).normalized() if span > 0.01 else Vector3.FORWARD
-			for k in LINKS_PER:
-				var li: MeshInstance3D = e.links[k]
-				var t := (k + 0.5) / LINKS_PER
-				li.visible = span > 0.6 and alpha > 0.05
-				var sag := -0.3 * sin(PI * t) * clampf(span / 6.0, 0.2, 1.0)
-				li.global_position = p0.lerp(p1, t) + Vector3(0, sag, 0)
-				var bas := AbilityFx._basis_along(dir)
-				li.global_basis = bas * Basis(Vector3.UP, PI * 0.5 * (k % 2)) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.0, 1.6) * (1.0 + 0.4 * hot))
-		_hide_from(n)
+			# Slack when they stand close, taut near the 7 m where it breaks.
+			var droop := 0.45 * (1.0 - clampf(p0.distance_to(p1) / 7.0, 0.0, 1.0)) * (1.0 - hot)
+			_entry(n).lay(p0, p1, droop, clampf(float(l.get("left", 4.0)) / 0.5, 0.0, 1.0), hot)
+			n += 1
+		for j in range(n, _pool.size()):
+			_pool[j].visible = false

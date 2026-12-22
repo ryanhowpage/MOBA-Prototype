@@ -2,7 +2,7 @@ extends ChampionModel
 ## Payload, Marksman (Kestrel): a compact spotter in a padded olive suit with
 ## a tall backpack antenna mast that tilts toward her target, and a bulky
 ## laser designator rifle with a lens drum instead of a barrel (red lens).
-## Helmet with the visor up and a red dot reflected in it. Idle: checks her
+## Closed helmet, the visor down with a red dot in it. Idle: checks her
 ## wrist uplink, then taps the mast. Walk: designator held low, lens covered.
 ## Attack: a rifle kick; the 3rd shot (the paint) flashes the lens red and
 ## twitches the mast. Q Paint shoulders the designator and sweeps it, one beam
@@ -21,6 +21,12 @@ var _mast_top: Node3D
 var _mast_tip_mat: StandardMaterial3D
 var _visor: Node3D
 var _uplink_mat: StandardMaterial3D
+## Loose things that hang and swing on their own: the scarf tail on her chest,
+## her braid, the pennant on the mast and the sling under the designator.
+var _scarf: Node3D
+var _braid: Node3D
+var _pennant: Node3D
+var _sling: Node3D
 ## Seconds of lens flash after a paint (3rd attack) and of mast extension.
 var _paint := 0.0
 var _extend := 0.0
@@ -31,16 +37,25 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = 1.0
-	var suit := DarkRelay.hull_mat(tint.darkened(0.35))
-	DarkRelay.add_rim(suit, team_color, 0.04, 2.0)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(Color(0.16, 0.16, 0.14))
+	var suit := mat_hull
 	humanoid({"hip": 0.88, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.48, "torso_d": 0.25, "head_r": 0.14, "arm_w": 0.1, "arm_len": 0.55})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["thighs", "shins"])
 	stride = 0.52
 	arm_swing = 0.18
 	lean = 0.12
-	var pad := DarkRelay.hull_mat(tint.darkened(0.15))
-	DarkRelay.add_rim(pad, team_color, 0.03, 1.4)
+	# Motion: a spotter's quick, shallow breath and a low, careful walk with
+	# her eyes held level on the target; now and then she sweeps the field,
+	# the mast following. The designator kicks her back; every spell snaps
+	# her head and shoulders onto it.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.2, "sway": 0.7,
+		"fidget": "scan", "fidget_every": 7.5, "fidget_len": 2.0, "bounce": 0.2,
+		"hip_roll": 0.1, "swagger": 0.6, "nod": -0.5, "crouch": 0.3, "atk_lean": 0.1,
+		"atk_recoil": 0.15, "atk_twist": 0.0, "atk_follow": 3.6, "cast_snap": 4.0, "cast_accent": "snap",
+		"cast_amp": 0.25,
+	})
+	var pad := paint2()
 	var sand := DarkRelay.hull_mat(Color(0.42, 0.38, 0.28))
 	# Padded vest with quilted ribs and a sand chest panel.
 	part(box(0.41, 0.36, 0.28), pad, Vector3(0, 0.46, 0), Vector3.ZERO, Vector3.ONE, torso)
@@ -84,8 +99,12 @@ func _build() -> void:
 	_lens_mat = DarkRelay.glow_mat(RED, 1.2)
 	part(cyl(0.05, 0.05, 0.012, 12), _lens_mat, Vector3(0, -0.415, 0.03), Vector3.ZERO, Vector3.ONE, _rifle)
 	part(box(0.03, 0.08, 0.04), mat_trim, Vector3(0, -0.06, -0.06), Vector3.ZERO, Vector3.ONE, _rifle)
-	_beam = part(cyl(0.006, 0.006, 3.0, 4), DarkRelay.glow_mat(RED, 4.0), Vector3(0, -1.92, 0.03), Vector3.ZERO, Vector3.ONE, _rifle)
+	_beam = part(cyl(0.006, 0.006, 3.0, 4), DarkRelay.glow_mat(RED, 4.0), Vector3(0, -1.92, 0.062), Vector3.ZERO, Vector3.ONE, _rifle)
 	_beam.visible = false
+	_scarf = pivot(Vector3(-0.018, 0.635, 0.13), torso)
+	_braid = pivot(Vector3(-0.085, -0.045, -0.03), head)
+	_pennant = pivot(Vector3(0, 0.3, -0.014), _mast_top)
+	_sling = pivot(Vector3(0, 0.02, -0.03), _rifle)
 
 
 func on_attack() -> void:
@@ -133,22 +152,24 @@ func _pose(delta: float) -> void:
 	var cycle := fmod(time, 5.0)
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	var mast_tilt := 0.15 + 0.1 * sin(time * 0.7)
-	if cycle < 1.4:
-		var k := sin(PI * cycle / 1.4) * idle_w
-		_arm(arm_l, Vector3(-1.5, 0.0, 0.9), k)
-		head.rotation.x += 0.35 * k
-		head.rotation.y += 0.25 * k
-	elif cycle > 2.0 and cycle < 2.8:
-		var k := sin(PI * (cycle - 2.0) / 0.8) * idle_w
-		_arm(arm_l, Vector3(-2.7, 0.0, 0.2), k)
-		mast_tilt += 0.12 * sin((cycle - 2.0) * 30.0) * k
-	# Attack: rifle up to the shoulder on the wind-up, kick on release.
-	_arm(arm_r, Vector3(-1.5, 0.0, 0.08), windup_blend)
-	_arm(arm_l, Vector3(-1.4, 0.0, -0.5), windup_blend)
-	if attack_kick > 0.0:
-		arm_r.rotation.x = -1.5 - 0.3 * attack_kick
-		arm_l.rotation = Vector3(-1.4 - 0.2 * attack_kick, 0.0, -0.5)
-		torso.rotation.x -= 0.06 * attack_kick
+	# Her scan flourish: the mast leans out over the sweep and back.
+	mast_tilt += 0.18 * sin(PI * flourish_t()) * flourish()
+	if dying:
+		idle_w = 0.0
+		hips.position.y = hip_height
+		torso.rotation = Vector3.ZERO
+		head.rotation = Vector3.ZERO
+	var check := sin(PI * ease01(cycle / 1.55)) * idle_w
+	var tap := sin(PI * ease01((cycle - 1.75) / 1.08)) * idle_w
+	head.rotation.x += 0.4 * check
+	head.rotation.y += 0.18 * check + 0.39 * tap
+	mast_tilt += 0.12 * sin((cycle - 2.0) * 30.0) * tap
+	# Hold level through the shot, then kick up and settle before lowering.
+	var age := (1.0 - attack_kick) / 3.6
+	var kick := ease01((age - 0.05) / 0.055) * (1.0 - ease01((age - 0.105) / 0.105))
+	var aim := maxf(ease01(windup_blend), 1.0 - ease01((age - 0.13) / 0.145))
+	torso.rotation.x -= 0.06 * kick
+	hips.position.z -= 0.045 * kick
 	if _paint > 0.0:
 		mast_tilt += 0.25 * sin(_paint * 40.0) * minf(_paint * 3.0, 1.0)
 	var lens := 1.2 + 6.0 * minf(_paint * 2.5, 1.0) + 1.5 * windup_blend
@@ -156,14 +177,63 @@ func _pose(delta: float) -> void:
 		lens += _cast_pose()
 	# Mast: tilts toward the front, runs up while extended, locks for R.
 	var up := ease01(minf(_extend, 0.4) / 0.4)
+	if cast_pulse > 0.0 and (cast_key == "W" or cast_key == "R"):
+		up *= ease01(cast_t() / 0.2)
 	_mast_top.position.y = 0.4 + 0.3 * up
 	_mast.rotation = Vector3(mast_tilt * (1.0 - up), 0.0, 0.0)
 	_mast_tip_mat.emission_energy_multiplier = 2.0 + (4.0 * float(fmod(time * 3.0, 1.0) < 0.5) if _extend > 0.0 or _paint > 0.0 else 0.0)
+	if cast_key == "E" and cast_pulse > 0.0:
+		var fold := ease01(cast_t() / 0.18) * (1.0 - ease01((cast_t() - 0.65) / 0.33))
+		_mast.rotation.x = lerpf(_mast.rotation.x, -1.91, fold)
+		_mast_top.position.y = lerpf(_mast_top.position.y, 0.16, fold)
 	_rifle.rotation.x = _wrist(arm_r)
+	if time > 0.0 and not dying:
+		var ready := ease01(cast_t() / 0.15) * cast_env()
+		if cast_key == "Q" or cast_key == "R":
+			aim = maxf(aim, ready)
+		var reach := ready if cast_key == "W" else 0.0
+		var tuck := ready if cast_key == "E" else 0.0
+		_hold(aim, kick, run, tuck)
+		_arm(arm_l, Vector3(-1.11, -0.47, -0.31), check)
+		_arm(arm_l, Vector3(-2.83, -0.45, 0.18), maxf(tap, reach))
+		_trails(run, kick, tuck)
 	_lens_mat.emission_energy_multiplier = lens
 	_uplink_mat.emission_energy_multiplier = 1.5 + 1.5 * float(fmod(time * 2.0, 1.0) < 0.3)
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
+
+
+# Solve both grips in the torso frame. The trigger hand lies on the
+# intersection of two spheres, one centred on each shoulder with the
+# support side shifted back by the foregrip offset.
+func _hold(aim: float, kick: float, run: float, tuck: float) -> void:
+	var blade := lerpf(0.34, 0.65, aim) * (1.0 - tuck)
+	torso.rotation.y -= blade
+	head.rotation.y += blade * 0.91
+	var drop := (0.4 + 0.12 * run + 0.03 * sin(time * 2.4)) * (1.0 - aim) - 0.22 * kick
+	var gun := Basis(Vector3.UP, blade + 0.95 * tuck) * Basis(Vector3.RIGHT, drop - PI * 0.5)
+	var offset := gun * Vector3(0, -0.197, -0.031)
+	var span := arm_l.position - offset - arm_r.position
+	var axis := span.normalized()
+	var radius := hand_r.position.length() + 0.02
+	var support := hand_l.position.length()
+	var along := (radius * radius - support * support + span.length_squared()) / (2.0 * span.length())
+	var pole := Vector3(0, lerpf(-0.65, -0.11, aim) + 0.14 * kick, 1.0)
+	var handle := axis * along + pole.slide(axis).normalized() * sqrt(maxf(0.0, radius * radius - along * along))
+	arm_r.basis = Basis(Quaternion(Vector3.DOWN, handle.normalized()))
+	_rifle.basis = arm_r.basis.inverse() * gun
+	var palm := arm_r.position + handle + offset - arm_l.position
+	arm_l.basis = Basis(Quaternion(Vector3.DOWN, palm.normalized()))
+
+
+func _trails(run: float, kick: float, tuck: float) -> void:
+	var swish := sin(gait_phase - 0.8) * run
+	var drift := sin(time * 2.4 - 0.5)
+	var lag := sin(PI * ease01((cast_t() - 0.08) / 0.89))
+	_scarf.rotation = Vector3(-0.035 - 0.025 * drift - 0.13 * run - 0.15 * lag, 0, 0.22 * swish + 0.29 * tuck)
+	_braid.rotation = Vector3(0.09 * run + 0.11 * kick, 0, -0.16 * swish + 0.04 * drift + 0.19 * lag)
+	_pennant.rotation = Vector3(0.2 * drift + 0.32 * swish - 0.35 * lag, 0.13 * drift, 0.24 * kick)
+	_sling.rotation.y = 0.23 * swish + 0.07 * drift + 0.27 * lag - 0.21 * kick
 
 
 ## Wrist bend (radians) that levels the rifle held by `arm` toward the front.
@@ -178,50 +248,64 @@ func _cast_pose() -> float:
 	match cast_key:
 		"Q":
 			# Paint: shoulders the designator and sweeps it, a beam flick per spot.
-			var sweep := sin(t * 9.0) * 0.35
-			_arm(arm_r, Vector3(-1.55, sweep, 0.05), w)
-			_arm(arm_l, Vector3(-1.45, sweep, -0.5), w)
-			torso.rotation.y += sweep * 0.6 * w
+			var sweep := sin(t * TAU * 1.5) * 0.41 * (1.0 - ease01((t - 0.4) / 0.26))
+			torso.rotation.y += sweep * w
 			head.rotation.y += sweep * 0.4 * w
 			_beam.visible = fmod(t * 6.0, 1.0) < 0.35 and w > 0.3
 			return 4.0 * w
 		"W":
 			# Overwatch: feet planted wide, chin up toward the sky, mast up.
+			w *= ease01(t / 0.16)
 			leg_l.rotation.z = 0.12 * w
 			leg_r.rotation.z = -0.12 * w
 			hips.position.y -= 0.05 * w
 			head.rotation.x -= 0.4 * w
-			_arm(arm_l, Vector3(-2.9, 0.0, 0.25), w * ease01(t * 4.0))
 			return 1.0 * w
 		"E":
-			# Evac: a forward dive roll, rifle tucked to the chest.
-			var roll := ease01(t * 2.2)
-			hips.position.y -= 0.4 * sin(PI * roll) * w
-			torso.rotation.x += TAU * roll * w
-			_arm(arm_r, Vector3(-2.2, 0.0, -0.4), w)
-			_arm(arm_l, Vector3(-2.2, 0.0, 0.4), w)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.6, sin(PI * roll) * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.6, sin(PI * roll) * w)
+			# Roll over one shoulder. Keep the turn independent of the fade so
+			# she lands facing forward without spinning back through the floor.
+			var turn := TAU * ease01((t - 0.04) / 0.79)
+			var tuck := ease01(t / 0.19) * (1.0 - ease01((t - 0.66) / 0.32))
+			hips.rotation.z = turn
+			hips.position.y = lerpf(hips.position.y, 0.91 + 0.16 * maxf(-cos(turn), 0.0) - 0.21 * pow(sin(turn), 2.0), tuck)
+			torso.rotation.x += 0.36 * tuck
+			head.rotation.x += 0.31 * tuck
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.26, tuck)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.87, tuck)
 			return 0.0
 		"R":
 			# Danger Close: kneels, designator dead steady on the spot, beam on.
-			var kneel := ease01(t * 4.0)
-			hips.position.y -= 0.3 * kneel * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.4, kneel * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.3, kneel * w)
-			_arm(arm_r, Vector3(-1.5, 0.0, 0.05), w)
-			_arm(arm_l, Vector3(-1.45, 0.0, -0.5), w)
-			head.rotation.x += 0.05 * w
-			_beam.visible = w > 0.3
-			return 6.0 * w
+			# A short stagger leaves the lower legs free for the sculpted
+			# knee solver. Sink gradually enough for the fold to catch up.
+			var kneel := ease01(t / 0.19) * (1.0 - ease01((t - 0.65) / 0.35))
+			var brace := ease01(t / 0.52) * (1.0 - ease01((t - 0.57) / 0.43))
+			hips.position.y -= 0.07 * kneel + 0.32 * brace
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.34, kneel)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.62, brace)
+			leg_r.rotation.z -= 0.16 * brace
+			head.rotation.x += 0.08 * kneel
+			_beam.visible = kneel > 0.7
+			return 6.0 * kneel
 	return 0.0
 
 
 ## Death: the designator drops, the mast sparks and folds down flat.
 func _death_extra(d: float) -> void:
 	var fall := ease01((d - 0.1) / 0.4)
-	_rifle.position = Vector3(0.0, -0.3 * fall, 0.35 * fall)
-	_rifle.rotation = Vector3(1.2 * fall, 0.0, 1.6 * fall)
+	var drag := sin(PI * ease01(d / 0.87))
+	_scarf.rotation = Vector3(-0.12 * drag, 0, 0.48 * fall)
+	_braid.rotation = Vector3(0.12 * drag, 0, -0.24 * fall)
+	_pennant.rotation = Vector3(-0.4 * drag, 0, 0.3 * fall)
+	_sling.rotation = Vector3(0, -0.48 * fall, 0)
+	_uplink_mat.emission_energy_multiplier = 1.5 * (1.0 - fall)
+	# The final side fall points local +X up. Land on the side of the
+	# drum beyond the hands, with the barrel lying parallel to the floor.
+	var palm := BlendedBody.model_xform(self, hand_r)
+	var rest := Transform3D(Basis(Vector3.RIGHT, -1.36), Vector3(-0.12, 1.17, 0.87))
+	var release := ease01((d - 0.23) / 0.49)
+	var dropped := (palm * _rifle.transform).interpolate_with(rest, release)
+	dropped.origin.z += 0.11 * sin(PI * release)
+	_rifle.transform = palm.affine_inverse() * dropped
 	var fold := ease01((d - 0.3) / 0.5)
 	_mast.rotation = Vector3(-1.6 * fold, 0.0, 0.0)
 	_mast_top.position.y = 0.4 - 0.25 * fold

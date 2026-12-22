@@ -258,7 +258,8 @@ func _test_land_pull(p, enemy, a: AbilityData) -> void:
 		_place(p, me)
 		_place(enemy, old)
 		enemy.slow_time = 0.0
-		await _wait(0.55)
+		# The well ticks every 0.5 s: past its second tick, well before its third.
+		await _wait(0.3)
 		_check(enemy.slow_time <= 0.0, label + ": no slow at the former center")
 		_place(enemy, me + Vector3(1.8, 0, 0))
 		await _wait(0.55)
@@ -2268,6 +2269,10 @@ func _test_leveling(d: ChampionData) -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	var p = game.player
+	# Health stat points and Reactor health percentages add to the same base.
+	# Isolate this leveling fixture so its first point starts from unmodified HP.
+	p.reactor_page = {}
+	p.recalculate_stats()
 	var rules := LevelingRules.get_rules()
 	_check(Champion.max_level() == rules.max_level and rules.max_level >= 20, "level cap %d" % Champion.max_level())
 	for i in 40:

@@ -1,0 +1,444 @@
+class_name ProfileScreen
+extends Control
+## The player's profile, opened from the main menu: account level, Voyager
+## Keys and badges on the left, and every Voyager with whether it is theirs,
+## free this week or still locked on the right. A Key opens a locked one from
+## here. DEV also has a switch to play as a new player would. Shows what the
+## account service answers (AccountProgress); nothing is decided here.
+
+signal closed
+
+const CARD = preload("res://ui/voyager_select_card.gd")
+const CARD_SIZE := Vector2(136, 0)
+const CARD_PORTRAIT := 44
+const FILTERS := ["All", "Playable", "Locked"]
+const TAGS := {"rotation": "Free Now", "new": "New · Free", "locked": "Locked"}
+const PART_NAMES := {"time": "Match time", "win": "Win", "first_win": "First win of the day", "bots_only": "Bots-only match"}
+
+var _champions: Array = []
+var _cards: Array = []
+var _filter := 0
+var _selected := -1
+## True after the first press on the Key button: the next one spends it.
+var _asked := false
+var _busy := false
+
+var _margin: MarginContainer
+var _badge := BadgeIcon.make("", 96)
+var _badge_line: Label
+var _name: Label
+var _level: Label
+var _level_row: HBoxContainer
+var _wallet: HBoxContainer
+var _bar := XpBar.new()
+var _bar_text: Label
+var _keys: Label
+var _credits: Label
+var _last: Label
+var _badges: HFlowContainer
+var _dev_box: VBoxContainer
+var _as_new: CheckButton
+var _count: Label
+var _grid: HFlowContainer
+var _filter_buttons: Array[Button] = []
+var _pick_text: Label
+var _open: Button
+var _status: Label
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_champions = ChampionSelect.find_champions()
+	_champions.sort_custom(func(a: ChampionData, b: ChampionData) -> bool: return a.display_name.naturalnocasecmp_to(b.display_name) < 0)
+	_build()
+	resized.connect(_fit)
+	_fit()
+	_show_state()
+	_load.call_deferred()
+
+
+func _load() -> void:
+	if not AccountSession.signed_in():
+		_status.text = "Sign in with Discord in the launcher to earn levels and Voyager Keys."
+		_show_state()
+		return
+	if AccountProgress.current().is_empty():
+		_status.text = "Loading your profile…"
+		_show_state()
+	var ok := await AccountProgress.refresh(self)
+	if not is_inside_tree():
+		return
+	_status.text = "" if ok else "The account service didn't answer. Try again in a moment."
+	_show_state()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func close() -> void:
+	closed.emit()
+	queue_free()
+
+
+# ------------------------------------------------------------- layout
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = DarkRelay.VOID
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	_margin = MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		_margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_4)
+	add_child(_margin)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", DarkRelay.SP_4)
+	_margin.add_child(body)
+	body.add_child(_build_account())
+	body.add_child(_build_voyagers())
+
+
+## Never below the 1280x720 layout: smaller windows shrink it.
+func _fit() -> void:
+	var fit := clampf(minf(size.x / 1280.0, size.y / 720.0), 0.01, 1.0)
+	_margin.scale = Vector2.ONE * fit
+	_margin.size = size / fit
+
+
+func _panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	var style := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.35), 1, DarkRelay.R_PANEL)
+	style.set_content_margin_all(DarkRelay.SP_4)
+	p.add_theme_stylebox_override("panel", style)
+	return p
+
+
+func _button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size.y = DarkRelay.H_MD
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+	b.pressed.connect(action)
+	return b
+
+
+func _wrapped(font_size: int, color: Color) -> Label:
+	var l := DarkRelay.label("", font_size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _build_account() -> Control:
+	var panel := _panel()
+	panel.custom_minimum_size.x = 348
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", DarkRelay.SP_2)
+	panel.add_child(col)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", DarkRelay.SP_3)
+	col.add_child(header)
+	var back := _button("Back", close)
+	back.tooltip_text = "Back to the main menu (Esc)."
+	header.add_child(back)
+	header.add_child(DarkRelay.title_label("Profile", DarkRelay.FS_TITLE + 4))
+
+	_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(_badge)
+	_badge_line = DarkRelay.label("", DarkRelay.FS_BODY)
+	_badge_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_badge_line)
+	_name = DarkRelay.title_label("", DarkRelay.FS_DISPLAY)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	col.add_child(_name)
+	_level_row = HBoxContainer.new()
+	col.add_child(_level_row)
+	_level = DarkRelay.label("", DarkRelay.FS_SUB, DarkRelay.UI_LINE)
+	_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_level_row.add_child(_level)
+	_bar_text = DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	_level_row.add_child(_bar_text)
+	col.add_child(_bar)
+
+	_wallet = HBoxContainer.new()
+	_wallet.add_theme_constant_override("separation", DarkRelay.SP_2)
+	col.add_child(_wallet)
+	_keys = _purse(_wallet, "Voyager Keys", "Every account level gives one Voyager Key. A Key opens one Voyager for good.", DarkRelay.GOLD)
+	_credits = _purse(_wallet, "Credits", "Credits are for cosmetics, which are on the way. They never buy power in a match.", DarkRelay.CRIT_SPELL)
+	_last = _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	col.add_child(_last)
+
+	col.add_child(DarkRelay.caps_label("Badges"))
+	_badges = HFlowContainer.new()
+	_badges.add_theme_constant_override("h_separation", DarkRelay.SP_1)
+	_badges.add_theme_constant_override("v_separation", DarkRelay.SP_1)
+	col.add_child(_badges)
+
+	var spring := Control.new()
+	spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spring)
+	_dev_box = VBoxContainer.new()
+	_dev_box.visible = false
+	col.add_child(_dev_box)
+	_as_new = CheckButton.new()
+	_as_new.text = "Play As A New Player"
+	_as_new.tooltip_text = "DEV only: turns off your free Voyagers and badges' perks, so you can try levels, Keys and locked Voyagers the way a new player sees them."
+	_as_new.toggled.connect(func(on: bool) -> void: _run(AccountProgress.test_as_new.bind(self, on)))
+	_dev_box.add_child(_as_new)
+	var reset := _button("Start Over At Level 1", func() -> void: _run(AccountProgress.test_as_new.bind(self, true, true)))
+	reset.tooltip_text = "DEV only: clears your DEV level, Keys and unlocked Voyagers. LIVE progress is separate and stays."
+	_dev_box.add_child(reset)
+	return panel
+
+
+func _purse(row: HBoxContainer, caption: String, tip: String, color: Color) -> Label:
+	var box := PanelContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.tooltip_text = tip
+	var style := DarkRelay.inset_style()
+	style.set_content_margin_all(DarkRelay.SP_2)
+	box.add_theme_stylebox_override("panel", style)
+	row.add_child(box)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 0)
+	box.add_child(col)
+	var value := DarkRelay.title_label("0", DarkRelay.FS_TITLE, color)
+	col.add_child(value)
+	col.add_child(DarkRelay.label(caption, DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
+	return value
+
+
+func _build_voyagers() -> Control:
+	var panel := _panel()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", DarkRelay.SP_3)
+	panel.add_child(col)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", DarkRelay.SP_2)
+	col.add_child(header)
+	header.add_child(DarkRelay.title_label("Voyagers", DarkRelay.FS_TITLE + 4))
+	_count = DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.TEXT_2)
+	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_count)
+	var group := ButtonGroup.new()
+	for i in FILTERS.size():
+		var b := _button(FILTERS[i], _set_filter.bind(i))
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == 0
+		header.add_child(b)
+		_filter_buttons.append(b)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	_grid = HFlowContainer.new()
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 6)
+	_grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(_grid)
+	for i in _champions.size():
+		var card: PanelContainer = CARD.build(_champions[i], CARD_SIZE, CARD_PORTRAIT, false)
+		card.gui_input.connect(_on_card_input.bind(i))
+		_grid.add_child(card)
+		_cards.append(card)
+
+	var foot := HBoxContainer.new()
+	foot.custom_minimum_size.y = DarkRelay.H_LG
+	foot.add_theme_constant_override("separation", DarkRelay.SP_3)
+	col.add_child(foot)
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	foot.add_child(words)
+	_pick_text = _wrapped(DarkRelay.FS_BODY, DarkRelay.SIGNAL)
+	words.add_child(_pick_text)
+	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
+	words.add_child(_status)
+	_open = _button("", _on_open)
+	_open.name = "OpenVoyager"
+	_open.custom_minimum_size = Vector2(230, DarkRelay.H_LG)
+	DarkRelay.make_primary(_open)
+	_open.hide()
+	foot.add_child(_open)
+	return panel
+
+
+# -------------------------------------------------------------- state
+
+func _set_filter(i: int) -> void:
+	_filter = i
+	_show_state()
+
+
+func _on_card_input(event: InputEvent, i: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		select(i)
+
+
+func select(i: int) -> void:
+	_selected = i
+	_asked = false
+	_status.text = ""
+	_show_state()
+
+
+func _on_open() -> void:
+	if not _asked:
+		_asked = true
+		_show_state()
+		return
+	_asked = false
+	var d: ChampionData = _champions[_selected]
+	if await _run(AccountProgress.unlock.bind(self, AccountProgress.voyager_id(d))):
+		_status.text = "%s is yours to play." % d.display_name
+		_show_state()
+
+
+## Runs one AccountProgress call and shows how it went. True when it worked.
+func _run(action: Callable) -> bool:
+	if _busy:
+		return false
+	_busy = true
+	_status.text = ""
+	_show_state()
+	var why: String = await action.call()
+	if not is_inside_tree():
+		return false
+	_busy = false
+	_status.text = why
+	_show_state()
+	return why == ""
+
+
+func _show_state() -> void:
+	var state := AccountProgress.current()
+	var worn: Dictionary = state.get("badge", {"id": "", "note": ""})
+	_badge.badge = worn.id
+	_badge.visible = BadgeIcon.known(worn.id)
+	_badge_line.text = BadgeIcon.title(worn.id, worn.get("note", ""))
+	_badge_line.visible = _badge.visible
+	_badge_line.add_theme_color_override("font_color", BadgeIcon.color(worn.id))
+	_name.text = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
+	# The Creator's account shows no level and needs no Keys.
+	var hidden: bool = state.get("no_level", false)
+	for part: Control in [_level_row, _bar, _wallet]:
+		part.visible = not hidden
+	_level.text = "Level %d" % state.get("level", 1)
+	_bar.show_state(state)
+	_bar_text.text = "%d / %d XP" % [state.into, state.need] if not state.is_empty() else ""
+	_keys.text = str(int(state.get("keys", 0)))
+	_credits.text = str(int(state.get("credits", 0)))
+	_last.text = last_match_text(AccountProgress.last_match())
+	_last.visible = _last.text != "" and not hidden
+	_show_badges(state)
+	_status.visible = _status.text != ""
+	_dev_box.visible = BuildChannel.is_dev() and not state.is_empty()
+	_as_new.set_pressed_no_signal(state.get("as_new", false))
+	_as_new.disabled = _busy
+	_show_voyagers(state)
+
+
+static func last_match_text(last: Dictionary) -> String:
+	if last.is_empty():
+		return ""
+	return "Last match: +%d XP (%s)" % [last.get("xp", 0), parts_text(last)]
+
+
+## "Match time 120, Win 50".
+static func parts_text(last: Dictionary) -> String:
+	var bits := PackedStringArray()
+	for part in last.get("parts", []):
+		bits.append("%s %d" % [PART_NAMES.get(part.what, str(part.what).capitalize()), part.xp])
+	return ", ".join(bits)
+
+
+func _show_badges(state: Dictionary) -> void:
+	for c in _badges.get_children():
+		_badges.remove_child(c)
+		c.queue_free()
+	var worn: String = state.get("badge", {}).get("id", "")
+	for b: Dictionary in state.get("badges", []):
+		if BadgeIcon.known(b.id):
+			_badges.add_child(_badge_choice(b.id, BadgeIcon.title(b.id, b.get("note", "")), b.id == worn))
+	if _badges.get_child_count() == 0:
+		_badges.add_child(DarkRelay.label("None yet.", DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+	else:
+		_badges.add_child(_badge_choice("none", "No Badge", worn == ""))
+
+
+func _badge_choice(id: String, title: String, on: bool) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(58, 58)
+	b.toggle_mode = true
+	b.set_pressed_no_signal(on)
+	b.disabled = _busy
+	b.tooltip_text = title if on else "Wear: " + title
+	b.pressed.connect(func() -> void: _run(AccountProgress.wear.bind(self, id)))
+	if id == "none":
+		b.text = "No Badge"
+		b.custom_minimum_size = Vector2(0, DarkRelay.H_MD)
+	else:
+		var icon := BadgeIcon.make(id, 46)
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+		b.add_child(icon)
+	return b
+
+
+func _show_voyagers(state: Dictionary) -> void:
+	var locked := 0
+	for i in _champions.size():
+		var access := AccountProgress.access(AccountProgress.voyager_id(_champions[i]))
+		var shut := access == "locked"
+		locked += int(shut)
+		var card: PanelContainer = _cards[i]
+		card.visible = _filter == 0 or shut == (_filter == 2)
+		card.modulate = Color(0.55, 0.59, 0.7) if shut and i != _selected else Color.WHITE
+		card.add_theme_stylebox_override("panel", CARD.style(i == _selected))
+		CARD.set_tag(card, TAGS.get(access, _champions[i].champion_class))
+	if state.is_empty():
+		_count.text = ""
+	elif locked == 0:
+		_count.text = "All %d are open to you" % _champions.size()
+	else:
+		_count.text = "%d of %d are open to you" % [_champions.size() - locked, _champions.size()]
+	_show_pick(state)
+
+
+func _show_pick(state: Dictionary) -> void:
+	_open.hide()
+	if _selected < 0:
+		_pick_text.text = "" if state.is_empty() else ("Pick a locked Voyager to open it with a Key. New free Voyagers every week." if state.unlocks and not state.everything else "Every Voyager is open to you, new ones included." if state.everything else "Every Voyager is open to everyone right now.")
+		return
+	var d: ChampionData = _champions[_selected]
+	var access := AccountProgress.access(AccountProgress.voyager_id(d))
+	match access:
+		"rotation":
+			_pick_text.text = "%s is free to play this week. Open them with a Key to keep them." % d.display_name
+		"new":
+			_pick_text.text = "%s is new, so everyone can play them for now." % d.display_name
+		"locked":
+			_pick_text.text = "%s, %s. Locked." % [d.display_name, d.champion_class]
+		_:
+			_pick_text.text = "%s, %s. Yours to play." % [d.display_name, d.champion_class]
+	if access == "owned" or state.is_empty():
+		return
+	var keys := int(state.keys)
+	_open.show()
+	_open.disabled = keys < 1 or _busy
+	if keys < 1:
+		_open.text = "No Voyager Keys"
+	elif _asked:
+		_open.text = "Spend 1 Key On %s?" % d.display_name
+	else:
+		_open.text = "Open With 1 Key"
+	_open.tooltip_text = "You get a Voyager Key each time your account levels up."
