@@ -33,6 +33,8 @@ const EMBER := Color("FF7A3D")
 var kind := "tower"
 ## True once the crumble finished (chunks at rest).
 var settled := false
+## The match clock when it fell (replays drop it when they rewind past that).
+var born := Game.match_time
 ## Where every rubble piece rests once settled (the MultiMesh's transforms;
 ## kept here too because a headless MultiMesh stores none).
 var pieces: Array[Transform3D] = []
