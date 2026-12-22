@@ -63,6 +63,11 @@ static func crack(root: Node3D, at: Vector3, sc: float) -> void:
 		"spread": 80.0, "gravity": Vector3(0, -9, 0), "size": 0.09, "once": true})
 
 
+## True when `c` is dead, stunned or being knocked about.
+static func stopped(c) -> bool:
+	return not AbilityFx._ok(c) or not c.get("alive") or (c.has_method("is_stunned") and c.is_stunned()) or c.get("knocked") == true
+
+
 ## True once Hard Over's windup (cast `t` seconds ago) has been cancelled:
 ## the caster died, got stunned or knocked, or the kit's windup ended early
 ## (online the windup arrives with the snapshot, so it counts only after it
@@ -70,9 +75,7 @@ static func crack(root: Node3D, at: Vector3, sc: float) -> void:
 static func windup_cancelled(c, t: float, state: Object) -> bool:
 	if t >= HARD_OVER_WINDUP:
 		return false
-	if not AbilityFx._ok(c) or not c.get("alive"):
-		return true
-	if (c.has_method("is_stunned") and c.is_stunned()) or c.get("knocked"):
+	if stopped(c):
 		return true
 	if c.has_method("hard_over_winding"):
 		if c.hard_over_winding():
@@ -308,12 +311,22 @@ class Swirl extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if _t >= life or HawserFx.windup_cancelled(champ, _t, self):
+		if _t >= life or not AbilityFx._ok(champ) or HawserFx.windup_cancelled(champ, _t, self):
 			queue_free()
 			return
 		if not _flung and _t >= HawserFx.HARD_OVER_WINDUP:
+			# Stopped on the very last frame of the windup: nothing is thrown.
+			if HawserFx.stopped(champ):
+				queue_free()
+				return
 			_flung = true
 			_let_go()
+		var seen := AbilityFx.viewer_sees(champ)
+		_wind.visible = seen
+		if not seen:
+			for rope in _ropes:
+				rope.visible = false
+			return
 		var out := smoothstep(0.0, 0.32, _t) * (1.0 - smoothstep(0.62, life, _t))
 		# Faster and faster through the windup.
 		var spin := 5.0 * _t + 14.0 * _t * _t

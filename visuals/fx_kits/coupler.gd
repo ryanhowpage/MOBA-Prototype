@@ -229,19 +229,18 @@ class Stops extends Node3D:
 	func _process(delta: float) -> void:
 		_t += delta
 		left -= delta
-		var held := 0.0
-		if AbilityFx._ok(rider) and rider.get("alive") == true:
-			held = float(rider.get("shield"))
+		var on: bool = AbilityFx._ok(rider) and rider.get("alive") == true
+		var shield = rider.get("shield") if on else null
+		var held := float(shield) if shield != null else 0.0
 		if held < _was - 0.5:
 			_jolt = 1.0
 		_was = held
 		_jolt = maxf(_jolt - delta * 5.0, 0.0)
 		# The shield can take a moment to arrive from the server.
-		if left <= 0.0 or (held <= 0.0 and _t > 0.35):
+		if left <= 0.0 or not on or (held <= 0.0 and _t > 0.35):
 			_in += delta / 0.18
 		if _in >= 1.0:
-			visible = false
-			set_process(false)
+			queue_free()
 			return
 		var slam := clampf(_t / 0.14, 0.0, 1.0)
 		var out := slam + sin(minf(_t / 0.45, 1.0) * PI * 3.0) * 0.16 * (1.0 - minf(_t / 0.45, 1.0)) * slam

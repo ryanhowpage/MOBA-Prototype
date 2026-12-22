@@ -100,7 +100,8 @@ static func _reach(ev: Dictionary, u, key: String, fallback: float) -> float:
 	if float(ev.get("rng", 0.0)) > 0.0:
 		return float(ev.rng)
 	var a = AbilityFx._ability_of(u, key)
-	return float(a.cast_range) if a != null and float(a.get("cast_range")) > 0.0 else fallback
+	var far = a.get("cast_range") if a != null else null
+	return float(far) if far != null and far > 0.0 else fallback
 
 
 # ------------------------------------------------------------------ parts
