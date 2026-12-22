@@ -50,7 +50,7 @@ func _build() -> void:
 		"fidget": "scan", "fidget_every": 10.0, "fidget_len": 3.0,
 		"bounce": 0.2, "hip_roll": 0.2, "swagger": 0.8, "nod": -0.6,
 		"atk_lean": 0.6, "atk_twist": 0.2, "atk_follow": 3.0,
-		"cast_snap": 1.9, "cast_accent": "lean", "cast_amp": 1.1,
+		"cast_snap": 1.9, "cast_accent": "lean", "cast_amp": 0.0,
 	})
 	stride = 0.45
 	arm_swing = 0.3
@@ -94,84 +94,86 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	var grid_speed := 0.5
 	var glow := 3.5
 	arm_r.rotation = Vector3(-0.35 - windup_blend * 0.9 - attack_kick * 0.4, 0, -0.12)
 	_staff.rotation = Vector3(-arm_r.rotation.x, 0, 0)
 	glow += windup_blend * 3.0 + attack_kick * 4.0
+	if time > 0.0:
+		_survey()
 	var grid_tilt := 0.0
 	var grid_pos := GRID_REST
-	var grid_scale := 1.0 + cast_pulse * 0.4
-	var cast := cast_pulse
+	var grid_scale := 1.0
+	var turn := time * 0.5
 	var t := cast_t()
-	var w := cast_env()
-	if cast > 0.0:
-		# The staff runs along its hand's +Y: its world pitch is arm.x +
-		# staff.x (0 = upright, about 2 = lamp forward and down).
+	var w := ease01(t / 0.17) * cast_env()
+	if cast_pulse > 0.0:
+		var push := sin(PI * clampf((t - 0.12) / 0.39, 0.0, 1.0))
+		var trail := sin(PI * clampf((t - 0.15) / 0.71, 0.0, 1.0))
+		_flag.rotation.y += 0.86 * trail * w
+		_mantle.rotation.x += 0.29 * trail * w
+		_sextant.rotation.z += 0.28 * trail * w
+		grid_scale += 0.22 * w
 		match cast_key:
 			"Q":
-				# Draw Route: crouched, the staff tipped so the lamp rides the
-				# ground ahead, dragged across from left to right.
-				var drag := ease01(t / 0.35)
-				var dip := ease01(t / 0.08)
-				_arm(arm_r, Vector3(-0.9, lerpf(0.55, -0.55, drag), 0.0), dip * w)
-				_staff.rotation = Vector3(lerpf(_staff.rotation.x, 2.0, dip * w), 0.0, 0.0)
-				_arm(arm_l, Vector3(-0.3, 0.0, 0.5), w)
-				hips.position.y -= (0.05 * dip * w) * (1.0 - move_blend)
-				torso.rotation.x += 0.3 * dip * w
-				head.rotation.x += 0.25 * dip * w
-				leg_r.rotation.x -= 0.35 * w
-				leg_l.rotation.x += 0.3 * w
-				grid_speed = 2.0
+				# Draw Route: the low lantern sweeps across the map.
+				var drag := ease01((t - 0.07) / 0.46)
+				var arc := lerpf(0.74, -0.39, drag)
+				_arm(arm_r, Vector3(-0.85, 0.36 * arc, 0.0), w)
+				_arm(arm_l, Vector3(0.42, 0.0, 0.71), w)
+				hips.position.y -= 0.052 * w * (1.0 - move_blend)
+				torso.rotation.x += 0.35 * w
+				torso.rotation.y += 0.42 * arc * w
+				head.rotation.x += 0.19 * w
+				leg_r.rotation.x -= 0.29 * w
+				leg_l.rotation.x += 0.24 * w
+				_aim_pole(Basis(Vector3.UP, arc) * Basis(Vector3.RIGHT, 2.03), w)
+				turn += 0.84 * drag * w
 				glow += 2.0 * w
 			"W":
-				# Waypoint: the staff planted upright at her side, the free
-				# hand raised to shade her visor as she sights the point.
-				var plant := ease01(t / 0.08)
-				_arm(arm_r, Vector3(-0.2, 0.0, -0.3), plant * w)
-				_staff.rotation = _staff.rotation.lerp(Vector3(0.2, 0.0, 0.3), plant * w)
-				_arm(arm_l, Vector3(-2.4, 0.0, -0.65), plant * w)
-				head.rotation.x -= 0.18 * plant * w
-				head.rotation.y -= 0.25 * plant * w
-				torso.rotation.z -= 0.06 * plant * w
-				grid_speed = 1.2
-				glow += 3.0 * float(fmod(time * 4.0, 1.0) < 0.5) * w
+				# Waypoint: plant at the side and scan along the visor.
+				_arm(arm_r, Vector3(-0.19, 0.0, -0.47), w)
+				_arm(arm_l, Vector3(-2.19, -0.36, -0.26), w)
+				head.rotation.x -= 0.16 * w
+				head.rotation.y += (-0.4 + 0.63 * t) * w
+				torso.rotation.z += 0.09 * w
+				_aim_pole(Basis(Vector3.FORWARD, 0.09), w)
+				turn += 0.32 * push * w
+				glow += (2.0 + 1.4 * sin(TAU * t)) * w
 			"E":
-				# Fence: the staff held level across her chest in both hands
-				# and shoved out like a gate bar, feet braced wide.
-				var shove := ease01(t / 0.1)
-				_arm(arm_r, Vector3(-1.45, 0.0, 0.3), shove * w)
-				_arm(arm_l, Vector3(-1.45, 0.0, -0.3), shove * w)
-				_staff.rotation = _staff.rotation.lerp(Vector3(0.0, 0.0, -PI * 0.5), shove * w)
-				torso.rotation.x += 0.2 * shove * w
-				hips.position.y -= (0.05 * shove * w) * (1.0 - move_blend)
-				leg_l.rotation.z = 0.16 * shove * w
-				leg_r.rotation.z = -0.16 * shove * w
-				leg_l.rotation.x -= 0.2 * shove * w
-				grid_speed = 0.0
+				# Fence: orient the bar along the two grips in torso space.
+				var reach := -1.35 - 0.28 * push
+				_arm(arm_r, Vector3(reach, 0.0, -0.09), w)
+				_arm(arm_l, Vector3(reach, 0.0, 0.07), w)
+				var grip := arm_r.transform * (hand_r.transform * _staff.position)
+				var palm := arm_l.transform * hand_l.position
+				_aim_pole(Basis(Quaternion(Vector3.UP, (palm - grip).normalized())), w)
+				torso.rotation.x += (0.13 + 0.16 * push) * w
+				hips.position.y -= 0.043 * w * (1.0 - move_blend)
+				leg_l.rotation.z = 0.21 * w
+				leg_r.rotation.z = -0.21 * w
+				leg_l.rotation.x -= 0.24 * w
+				grid_tilt = 0.41 * w
 			"R":
-				# Prime Meridian: drops to one knee behind the staff planted
-				# upright in front of her, both hands on it; the globe-grid
-				# rises off her waist and swells into a great turning globe.
-				var kneel := ease01(t / 0.13)
-				var rise := ease01(t / 0.5)
-				hips.position.y -= (0.05 * kneel * w) * (1.0 - move_blend)
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.95, kneel * w)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.9, kneel * w)
-				_arm(arm_r, Vector3(-0.95, 0.0, 0.18), kneel * w)
-				_arm(arm_l, Vector3(-1.05, 0.0, -0.5), kneel * w)
-				_staff.rotation = _staff.rotation.lerp(Vector3(0.95, 0.0, -0.18), kneel * w)
-				head.rotation.x -= 0.2 * kneel * w
-				grid_pos = GRID_REST.lerp(Vector3(0.0, 0.95, 0.0), kneel * w)
-				grid_tilt = PI * 0.5 * kneel * w
-				grid_scale = 1.0 + (0.7 + 0.6 * rise) * kneel * w
-				grid_speed = 5.0
+				# Prime Meridian: brace the staff, then lift the globe past it.
+				var rise := ease01((t - 0.07) / 0.41)
+				hips.position.y -= 0.07 * w * (1.0 - move_blend)
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.46, w)
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.48, w)
+				_arm(arm_r, Vector3(-0.49, 0.0, 0.44), w)
+				_arm(arm_l, Vector3(-0.68, 0.0, -0.45), w)
+				torso.rotation.x += (0.35 - 0.16 * rise) * w
+				head.rotation.x -= (0.22 + 0.21 * rise) * w
+				_aim_pole(Basis(Vector3.RIGHT, -torso.rotation.x), w)
+				grid_pos = GRID_REST.lerp(Vector3(0.0, 0.71 + 0.31 * rise, 0.0), w)
+				grid_tilt = PI * 0.5 * w
+				grid_scale += (0.48 + 0.64 * rise) * w
+				turn += TAU * ease01(t)
 				glow += 6.0 * w
 	_grid.position = grid_pos
-	_grid.rotation = Vector3(grid_tilt, time * grid_speed, 0.0)
+	_grid.rotation = Vector3(grid_tilt, turn, 0.0)
 	_grid.scale = Vector3.ONE * grid_scale
 	_lamp_mat.emission_energy_multiplier = glow
-	_lamp.scale = Vector3.ONE * (1.0 + sin(time * 3.0) * 0.08 + cast * 0.8)
+	_lamp.scale = Vector3.ONE * (1.0 + sin(time * 3.0) * 0.08 + w * 0.8)
 	# The compass needle hunts gently, swinging hard when stunned.
 	_needle.rotation.z = sin(time * 0.9) * 0.3 + (sin(time * 12.0) * 0.8 if stunned else 0.0)
 	# Idle flourish (scan): the compass needle swings to follow her gaze and
@@ -182,11 +184,60 @@ func _pose(_delta: float) -> void:
 		_lamp_mat.emission_energy_multiplier = glow + 2.5 * fw
 
 
-## The staff topples out of her hand, the globe-grid drops to the floor and
-## tips, and the compass needle spins.
+## Orient in torso space so the wrist can turn independently of the elbow.
+func _aim_pole(target: Basis, weight: float) -> void:
+	var wrist := arm_r.basis * hand_r.basis
+	_turn_staff(wrist.inverse() * target, weight)
+
+
+## The pole is rigid. Rebuild its unit basis so repeated wrist transforms
+## cannot carry tiny scale errors through the next rotation assignment.
+func _turn_staff(target: Basis, weight: float) -> void:
+	var start := _staff.basis.get_rotation_quaternion()
+	var finish := target.get_rotation_quaternion()
+	_staff.basis = Basis(start.slerp(finish, weight).normalized())
+
+
+func _survey() -> void:
+	var scan := flourish() * cos(PI * flourish_t())
+	var run := minf(stride_scale, 1.0)
+	var lag := sin(gait_phase - 0.8) * run
+	var breath := sin(time * 1.8) * idle_weight()
+	var hit := ease01(attack_kick / 0.83)
+	var draw := ease01(windup_blend) * (1.0 - hit)
+	var follow := sin(PI * attack_kick) * hit
+	arm_r.rotation = Vector3(-0.35 + 0.19 * step * run - 0.08 * breath, 0.0, -0.19 - 0.19 * scan)
+	torso.rotation.y += -0.36 * draw + 0.32 * hit
+	torso.rotation.x += -0.14 * draw + 0.19 * hit
+	_arm(arm_r, Vector3(-1.03, -0.36, -0.45), draw)
+	_arm(arm_r, Vector3(-1.28 + 0.26 * follow, 0.05, -0.12), hit)
+	_arm(arm_l, Vector3(-0.96, 0.0, -0.31), draw)
+	_arm(arm_l, Vector3(0.49, 0.0, 0.56), hit)
+	var pitch := 0.09 * breath - 0.24 * lag - 0.85 * draw + 1.28 * hit + 0.3 * follow
+	_aim_pole(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, 0.1 + 0.24 * scan + 0.46 * draw), 1.0)
+	_mantle.rotation = Vector3(0.08 + 0.33 * run + 0.11 * lag + 0.3 * follow, 0.14 * lag, 0.06 * breath)
+	_sextant.rotation = Vector3(-0.29 * lag - 0.35 * follow, 0.0, 0.1 * breath + 0.2 * lag)
+	_flag.rotation = Vector3(0.15 * breath, 0.18 * sin(time * 3.1) + 0.48 * run - 0.54 * follow, 0.17 * lag)
+
+
+## Keep the pole out beside the falling shoulder. Its angle is measured
+## against the floor so the back fall cannot carry the lantern underground.
 func _death_extra(d: float) -> void:
-	var drop := ease01((d - 0.1) / 0.45)
-	_staff.rotation = Vector3(_staff.rotation.x - 0.4 * drop, 0.0, 0.6 * drop)
-	_grid.position = GRID_REST + Vector3(0.0, -0.9 * drop, 0.0)
-	_grid.rotation = Vector3(0.35 * drop, _grid.rotation.y, 0.2 * drop)
+	var drop := ease01((d - 0.14) / 0.56)
+	var land := sin(PI * clampf((d - 0.7) / 0.16, 0.0, 1.0))
+	# Ease the inherited breath and sway out before fixing the pole to the floor.
+	hips.position.y = lerpf(hips.position.y, hip_height - 0.25, drop)
+	torso.rotation.z *= 1.0 - drop
+	_arm(arm_r, Vector3(0.0, 0.0, -1.2), drop)
+	var shoulder := basis.orthonormalized() * hips.basis * torso.basis * arm_r.basis * hand_r.basis
+	var pole := Basis(Vector3.UP, 0.42 * drop) * Basis(Vector3.RIGHT, -PI * 0.5 * drop + 0.1 * land)
+	_turn_staff(shoulder.inverse() * pole, ease01(d / 0.27))
+	_grid.position = GRID_REST.lerp(Vector3(0.0, -0.26, 0.05), drop)
+	var start := (time - d * DEATH_TIME) * 0.5
+	var turn := lerp_angle(start, 0.0, drop) if drop < 1.0 else 0.0
+	_grid.rotation = Vector3(0.35 * drop, turn, 0.2 * drop)
 	_needle.rotation.z = d * 25.0 * (1.0 - d * 0.5)
+	_flag.rotation = _flag.rotation.lerp(Vector3(0.0, 0.0, -0.67 + 0.16 * land), drop)
+	_mantle.rotation = _mantle.rotation.lerp(Vector3(-0.32, 0.0, 0.0), drop)
+	_sextant.rotation = _sextant.rotation.lerp(Vector3(0.8 + 0.15 * land, 0.0, 0.0), drop)
+	_lamp.scale = _lamp.scale.lerp(Vector3.ONE, drop)
