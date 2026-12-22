@@ -39,7 +39,9 @@ app.listen(0, "127.0.0.1", async () => {
   const s = await joined, got = [], shown = {};
   s.on("message", d => { const m = JSON.parse(d); got.push(m); if (m.event === "setImage") shown[m.context] = decodeURIComponent(m.payload.image.split(",").slice(1).join(",")); });
   const fire = (event, id) => s.send(JSON.stringify({ event, context: id, action: "com.relaymoba.stream." + id, payload: {} }));
-  const has = (id, text) => assert.ok(shown[id].includes(">" + text + "<"), id + " should say " + text + ": " + (shown[id].match(/<text.*/) || [""])[0]);
+  const has = (id, ...texts) => texts.forEach(text => assert.ok(shown[id].includes(">" + text + "<"), id + " should say " + text + ": " + (shown[id].match(/<text.*/) || [""])[0]));
+  // Every key keeps its own name, whatever it reports.
+  const named = () => manifest.Actions.forEach(a => { const id = a.UUID.split(".").pop(); has(id, ...(a.Name.length <= 8 ? [a.Name] : [a.Name.slice(0, a.Name.lastIndexOf(" ")), a.Name.split(" ").pop()].filter(Boolean))); });
   const page = [];
   const snap = title => page.push("<h2>" + title + "</h2>" + Object.values(shown).join(" "));
   const manifest = JSON.parse(fs.readFileSync(__dirname + "/com.relaymoba.stream.sdPlugin/manifest.json"));
@@ -49,7 +51,8 @@ app.listen(0, "127.0.0.1", async () => {
   assert.deepEqual(got[0], { event: "registerPlugin", uuid: "U" });
   ids.forEach(id => fire("willAppear", id));
   await wait(200);
-  ids.forEach(id => has(id, "Open App"));
+  ids.forEach(id => has(id, "App Closed"));
+  named();
   snap("App closed");
   fire("keyDown", "mic");
   await wait(200);
@@ -57,7 +60,8 @@ app.listen(0, "127.0.0.1", async () => {
 
   state = { ...ready, obs: "closed" };
   await wait(1300);
-  has("mic", "Start OBS");
+  has("mic", "OBS Closed", "Mic"); has("live", "Go Live");
+  snap("OBS closed");
   fire("keyDown", "mic");
   await wait(150);
   assert.deepEqual(orders.pop(), { action: "start_obs", value: "" });
@@ -70,7 +74,7 @@ app.listen(0, "127.0.0.1", async () => {
 
   state = ready;
   await wait(1300);
-  has("match", "4/1/7"); has("step", "1 of 2"); has("mic", "Mic On"); has("live", "Go Live");
+  has("match", "4/1/7"); has("step", "1 of 2 Done", "Next", "Step"); has("both", "Claude +", "Demo"); has("gameplay", "Showing", "Gameplay"); has("game", "Game", "Sound", "On"); has("mic", "Mic On"); has("live", "Go Live");
   assert.ok(shown.match.includes("data:image/png;base64,"), "portrait");
   assert.ok(shown.gameplay.includes("#7650E8") && !shown.demo.includes("#7650E8"), "only the showing scene is lit");
   snap("Ready");
@@ -80,7 +84,7 @@ app.listen(0, "127.0.0.1", async () => {
     await wait(80);
     assert.deepEqual(orders.pop(), { action, value }, id);
   }
-  fire("keyDown", "live"); await wait(300); has("live", "Hold"); fire("keyUp", "live"); await wait(900);
+  fire("keyDown", "live"); await wait(300); has("live", "Keep Holding", "Go Live"); fire("keyUp", "live"); await wait(900);
   assert.equal(orders.length, 0, "a short press must not go live");
   fire("keyDown", "live"); await wait(1200); fire("keyUp", "live");
   assert.deepEqual(orders.pop(), { action: "live", value: "" });
@@ -90,11 +94,11 @@ app.listen(0, "127.0.0.1", async () => {
 
   state = { ...ready, live: true, live_time: "1:02:09", hidden: true, scene: "Screen Hidden", mic: false, game_sound: false, recording: true, record_time: "12:40", clips_on: false };
   await wait(1300);
-  has("live", "1:02:09"); has("hide", "Hidden"); has("mic", "Mic Off"); has("record", "12:40");
+  has("live", "1:02:09", "Live"); has("hide", "Hidden", "Show", "Screen"); has("mic", "Mic Off"); has("record", "12:40", "Recording");
   snap("Live, screen hidden, mic off");
   state = null;
   await wait(1300);
-  has("live", "Open App");
+  has("live", "App Closed", "Go Live");
   if (process.argv[2]) fs.writeFileSync(process.argv[2], "<body style='background:#000;color:#fff;font-family:Arial'>" + page.join(""));
   const ended = new Promise(f => plugin.on("exit", f));
   s.close();

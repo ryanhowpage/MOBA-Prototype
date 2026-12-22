@@ -99,6 +99,9 @@ ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;paddi
         <div class="field"><label for="end_text">Ending text</label><input id="end_text" data-set="end_text" maxlength="90"></div>
         <div class="field"><label for="streamer">Your name</label><input id="streamer" data-set="streamer" maxlength="30"></div>
       </div>
+      <label class="check"><input type="checkbox" data-set="music"><span>Loop the game's music on these three scenes</span></label>
+      <div class="field"><label for="music_volume">Music volume</label><input id="music_volume" type="range" min="0" max="100" step="5" data-set="music_volume" style="accent-color:var(--violet);padding:4px 0;border:0;background:none"></div>
+      <p class="hint" style="margin:0 0 12px">Viewers hear the music, you don't. Record a few seconds to check it.</p>
       <button id="timer">Restart Timer</button>
       <p class="hint">The countdown starts when you show Starting Soon, and again when you go live on it.</p>
     </section>
@@ -128,7 +131,9 @@ ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;paddi
     </section>
     <section>
       <h2>Sound</h2>
+      <div class="field"><label for="mic_device">Microphone</label><select id="mic_device" data-pick="mic_device"></select></div>
       <div class="row"><button id="mic"></button><button id="game-sound"></button><button id="pc-sound"></button></div>
+      <p class="hint" id="mic-note"></p>
       <p class="hint">Everything on PC also sends voice calls and music to viewers.</p>
     </section>
     <section>
@@ -192,7 +197,7 @@ $("start-go").onclick = async () => {
 function light(id, cls, text) { $(id).className = cls; $(id).textContent = text; }
 function options(sel, list, value, none, never) {
   if (document.activeElement === sel) return;
-  const rows = [["", none], ...(never ? [["-", "Keep off stream"]] : []), ...(list || []).map(w => [w.value, w.name])];
+  const rows = [...(none ? [["", none]] : []), ...(never ? [["-", "Keep off stream"]] : []), ...(list || []).map(w => [w.value, w.name])];
   if (value && !rows.some(r => r[0] === value)) rows.push([value, friendly(value) + " (not open)"]);
   const key = JSON.stringify([rows, value]);
   if (sel.dataset.key === key) return;
@@ -244,12 +249,12 @@ function draw(s) {
   const box = $("scenes");
   if (!box.children.length) for (const n of s.scenes) {
     if (n === "Screen Hidden") continue;
-    const b = document.createElement("button"); b.textContent = n; b.onclick = () => act("scene", n); box.append(b);
+    const b = document.createElement("button"); b.textContent = n; b.onclick = () => { now.scene = n; now.hidden = false; draw(now); act("scene", n); }; box.append(b);
   }
   for (const b of box.children) { const on = b.textContent === s.scene; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); b.disabled = !ready; }
 
   const g = s.game, m = g.info && g.info.match, me = m && m.me;
-  $("face").hidden = !me; if (me) $("face").src = "/overlay/portraits/" + encodeURIComponent(me.id) + ".png";
+  $("face").hidden = !me; if (me && $("face").dataset.id !== me.id) { $("face").dataset.id = me.id; $("face").src = "/overlay/portraits/" + encodeURIComponent(me.id) + ".png"; }
   $("m-title").textContent = me ? me.voyager + "  " + me.kills + "/" + me.deaths + "/" + me.assists : m ? "Spectating" : g.open ? "Not in a match" : "The game is closed";
   const record = g.wins + g.losses ? "Today: " + g.wins + " won, " + g.losses + " lost." : "";
   $("m-text").textContent = m ? m.map + ", " + m.mode + ". " + record : g.open ? record || "The overlay fills in when you play." : "Open The Relay and this connects by itself.";
@@ -260,6 +265,8 @@ function draw(s) {
   options($("game"), s.windows, match(s.windows, set.game), "Found by itself when the game opens", true);
   options($("demo"), s.windows, match(s.windows, set.demo), "Pick a window");
   options($("camera"), s.cameras, set.camera, "No camera");
+  options($("mic_device"), [{value: "default", name: "The one Windows uses"}, ...(s.mics || []).filter(m => m.value !== "default")], set.mic_device);
+  $("mic-note").textContent = !ready ? "" : !s.has_mic ? "OBS has no mic yet. Press Put Every Source Back in Place at the bottom." : !s.mic ? "Your mic is off. Viewers can't hear you." : s.mic_heard ? "Your mic works: it hears you now." : "Say something: this line changes when your mic hears you.";
   $("cam-check").hidden = !set.camera;
   $("shape").disabled = !set.claude || set.claude === "-";
   toggle("mic", s.mic, "Mic", ready && s.has_mic); toggle("game-sound", s.game_sound, "Game Sound", ready); toggle("pc-sound", s.pc_sound, "Everything on PC", ready);
@@ -290,7 +297,7 @@ $("add-step").onclick = () => { if (steps.length >= 5) return; steps = [...steps
 
 for (const i of document.querySelectorAll("[data-set]")) i.onchange = async () => {
   i.dataset.dirty = "1";
-  await save({[i.dataset.set]: i.type === "checkbox" ? i.checked : i.type === "number" ? +i.value || 0 : i.value.trim()});
+  await save({[i.dataset.set]: i.type === "checkbox" ? i.checked : i.type === "number" || i.type === "range" ? +i.value || 0 : i.value.trim()});
   delete i.dataset.dirty;
 };
 for (const i of document.querySelectorAll("[data-pick]")) i.onchange = () => { const v = i.value; i.blur(); i.dataset.key = ""; save(i.dataset.pick === "camera" ? {camera: v, camera_on: !!v} : {[i.dataset.pick]: v}); };
@@ -300,7 +307,7 @@ $("live").onclick = () => {
 };
 $("record").onclick = () => act("record");
 $("clip").onclick = async () => { if (await act("clip")) toast("Clip saved", true); };
-$("hide").onclick = () => act("hide");
+$("hide").onclick = () => { now.hidden = !now.hidden; draw(now); act("hide"); };
 $("open-clips").onclick = () => act("clips");
 $("shape").onclick = () => act("shape");
 $("timer").onclick = async () => { if (await act("timer")) toast("Countdown restarted", true); };
@@ -312,16 +319,21 @@ $("save-secret").onclick = async () => { if (await save({cards_secret: $("cards_
 async function refresh() {
   try { draw(await (await fetch("/api/state")).json()); } catch (e) { console.error(e); }
 }
-let loading = false;
-setInterval(() => {
-  if (!now || now.obs !== "ready" || document.hidden) { $("pre").hidden = true; return; }
-  if (loading) return;
-  loading = true;
-  const i = new Image();
-  i.onload = () => { $("pre").src = i.src; $("pre").hidden = false; loading = false; };
-  i.onerror = () => { loading = false; };
+// The preview runs as fast as OBS hands out pictures without noticing: up to
+// 15 a second, using at most a fifth of the time, and 2 a second in a match.
+function preview() {
+  if (!now || now.obs !== "ready" || document.hidden) { $("pre").hidden = true; return setTimeout(preview, 300); }
+  const i = new Image(), began = performance.now();
+  const next = ok => {
+    const took = performance.now() - began, playing = now.game.info && now.game.info.match;
+    if (ok) { i.id = "pre"; i.alt = "What viewers see right now"; $("pre").replaceWith(i); }
+    setTimeout(preview, ok ? Math.max(playing ? 500 : 66, took * 5) - took : 1000);
+  };
+  i.onload = () => i.decode().then(() => next(true), () => next(false));
+  i.onerror = () => next(false);
   i.src = "/api/preview.jpg?t=" + Date.now();
-}, 1000);
+}
+preview();
 refresh(); setInterval(refresh, 1000);
 </script>
 </body>

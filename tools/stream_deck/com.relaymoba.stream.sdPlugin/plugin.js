@@ -6,13 +6,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
-const icons = require("./icons.js");
+const { NAMES, COLOR, svg } = require("./face.js");
 
 const APP = process.env.RELAY_STREAM_APP || "http://127.0.0.1:47841";
 const HOLD_MS = 1000;
-const SCENES = { starting: "Starting Soon", gameplay: "Gameplay", claude: "Claude Big", both: "Claude + Demo", demo: "Demo Big", break: "Break", ending: "Ending" };
-const NAMES = { ...SCENES, match: "Match", live: "Go Live", hide: "Hide Screen", clip: "Save Clip", record: "Record", mic: "Mic", game: "Game Sound", step: "Next Step" };
-const COLOR = { back: "#121829", on: "#7650E8", red: "#C9353B", ink: "#E8ECF4", dim: "#77829C" };
+const SCENES = new Set(["starting", "gameplay", "claude", "both", "demo", "break", "ending"]);
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^-+/, "")] = process.argv[i + 1];
@@ -23,46 +21,37 @@ let portrait = { id: "", data: "" };
 let deck;
 
 const send = message => { if (deck.readyState === WebSocket.OPEN) deck.send(JSON.stringify(message)); };
-const escape = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-// What a key looks like now: { words, back, dim, picture }.
+// What a key looks like now, for svg() in face.js.
 function face(id, s) {
-  if (!s) return { words: ["Open App"], dim: true };
+  if (!s) return { status: "App Closed", dim: true };
+  const match = s.game.info && s.game.info.match;
   if (id === "match") {
-    const me = s.game.info && s.game.info.match && s.game.info.match.me;
-    if (!me) return { words: [s.game.open ? "No Match" : "Game Closed"], dim: true };
-    return { words: [`${me.kills}/${me.deaths}/${me.assists}`], picture: portrait.id === me.id ? portrait.data : "", dim: !me.alive && me.alive !== undefined };
+    const me = match && match.me;
+    if (!me) return { status: s.game.open ? "Not Playing" : "Game Closed", dim: true };
+    return { name: `${me.kills}/${me.deaths}/${me.assists}`, picture: portrait.id === me.id ? portrait.data : "", dim: !me.alive && me.alive !== undefined };
   }
-  if (s.obs !== "ready") return { words: [s.obs === "closed" ? "Start OBS" : "OBS Not Ready"], dim: true };
-  if (SCENES[id]) return { words: [SCENES[id]], back: s.scene === SCENES[id] ? COLOR.on : undefined };
+  if (s.obs !== "ready") return { status: s.obs === "closed" ? "OBS Closed" : "OBS Not Ready", dim: true };
+  if (SCENES.has(id)) return s.scene === NAMES[id] ? { status: "Showing", back: COLOR.on } : {};
   switch (id) {
-    case "live": return s.live ? { words: [s.live_time], back: COLOR.red } : { words: ["Go Live"] };
-    case "hide": return s.hidden ? { words: ["Hidden"], back: COLOR.red } : { words: ["Hide Screen"] };
-    case "clip": return { words: ["Save Clip"], dim: !s.clips_on };
-    case "record": return s.recording ? { words: [s.record_time], back: COLOR.red } : { words: ["Record"] };
-    case "mic": return s.mic ? { words: ["Mic On"] } : { words: ["Mic Off"], back: COLOR.red, crossed: true };
-    case "game": return s.game_sound ? { words: ["Sound On"] } : { words: ["Sound Off"], dim: true, crossed: true };
+    case "live": return s.live ? { name: "Live", status: s.live_time, back: COLOR.red } : {};
+    case "hide": return s.hidden ? { name: "Show Screen", status: "Hidden", back: COLOR.red } : {};
+    case "clip": return s.clips_on ? {} : { status: match ? "Not Ready" : "Not Playing", dim: true };
+    case "record": return s.recording ? { name: "Recording", status: s.record_time, back: COLOR.red } : {};
+    case "mic": return s.mic ? { name: "Mic On" } : { name: "Mic Off", back: COLOR.red, crossed: true };
+    case "game": return s.game_sound ? { status: "On" } : { status: "Off", dim: true, crossed: true };
     case "step": {
       const steps = s.settings.steps, done = steps.filter(x => x.done).length;
-      return steps.length ? { words: [`${done} of ${steps.length}`], dim: done === steps.length } : { words: ["No Steps"], dim: true };
+      return steps.length ? { status: `${done} of ${steps.length} Done`, dim: done === steps.length } : { status: "No Steps", dim: true };
     }
   }
-  return { words: [NAMES[id]] };
-}
-
-function svg(id, f) {
-  const ink = f.dim ? COLOR.dim : COLOR.ink;
-  const text = f.words[0], size = text.length > 11 ? 19 : text.length > 8 ? 22 : 27;
-  const art = f.picture
-    ? `<image x="22" y="4" width="100" height="100" xlink:href="${f.picture}"${f.dim ? ' opacity="0.4"' : ""}/>`
-    : `<g fill="none" stroke="${ink}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">${icons[id].replaceAll("#fff", ink)}${f.crossed ? '<path d="M42 30l60 62"/>' : ""}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" fill="${f.back || COLOR.back}"/>${art}<text x="72" y="130" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="${size}" fill="${ink}">${escape(text)}</text></svg>`;
+  return {};
 }
 
 function draw(context) {
   const key = keys.get(context);
   if (!key) return;
-  const picture = svg(key.id, key.holding ? { words: ["Hold"], back: COLOR.on } : face(key.id, state));
+  const picture = svg(key.id, key.holding ? { name: state && state.live ? "End Stream" : "", status: "Keep Holding", back: COLOR.on } : face(key.id, state));
   if (picture === key.shown) return;
   key.shown = picture;
   send({ event: "setImage", context, payload: { image: "data:image/svg+xml," + encodeURIComponent(picture), target: 0 } });
@@ -100,7 +89,7 @@ async function press(id) {
   if (!state) return openApp();
   if (id === "match") return;
   if (state.obs === "closed") return tell("start_obs");
-  if (SCENES[id]) return tell("scene", SCENES[id]);
+  if (SCENES.has(id)) return tell("scene", NAMES[id]);
   if (id === "mic" || id === "game") return tell("sound", id);
   return tell(id === "step" ? "next_step" : id);
 }
@@ -122,7 +111,7 @@ function onEvent(m) {
   const id = (m.action || "").split(".").pop(), key = keys.get(m.context);
   switch (m.event) {
     case "willAppear":
-      if (!icons[id]) return;
+      if (!NAMES[id]) return;
       keys.set(m.context, { id, shown: "", timer: null, holding: false });
       draw(m.context);
       return;
@@ -139,7 +128,7 @@ function onEvent(m) {
         draw(m.context);
         return;
       }
-      if (icons[id]) run(m.context, id);
+      if (NAMES[id]) run(m.context, id);
       return;
     case "keyUp":
       if (key && key.holding) {

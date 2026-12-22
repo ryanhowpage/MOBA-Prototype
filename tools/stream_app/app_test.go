@@ -253,3 +253,16 @@ func TestCountdown(t *testing.T) {
 		t.Fatal("leaving the scene ends it")
 	}
 }
+
+func TestMicHeard(t *testing.T) {
+	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "http://127.0.0.1:1")
+	e.mic = srcMic
+	hear := func(name string, peak float64) bool {
+		e.heard = time.Time{}
+		e.listen(obj{"inputs": []any{map[string]any{"inputName": name, "inputLevelsMul": []any{[]any{0.0, peak, peak}}}}})
+		return !e.heard.IsZero()
+	}
+	if !hear(srcMic, .1) || hear(srcMic, .001) || hear(srcGameSound, .5) {
+		t.Fatal("only speech into the mic counts")
+	}
+}
