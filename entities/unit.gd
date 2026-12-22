@@ -489,6 +489,17 @@ func _tick_status(delta: float) -> bool:
 		if not alive:
 			return false
 	if stasis_time > 0.0:
+		# Existing control expires, but shields stay frozen in stasis.
+		if slow_time > 0.0:
+			_tick_slows(delta)
+		silence_time = maxf(0.0, silence_time - delta)
+		jam_time = maxf(0.0, jam_time - delta)
+		grounded_time = maxf(0.0, grounded_time - delta)
+		stun_time = maxf(0.0, stun_time - delta)
+		if leash_time > 0.0:
+			leash_time = maxf(0.0, leash_time - delta)
+			if leash_time <= 0.0:
+				leash_by = null
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
 			targetable = true
@@ -676,13 +687,12 @@ func _tick_combat(delta: float) -> void:
 		_windup_left = -1.0
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
-		_windup_left = -1.0
+	if attack_target == null:
+		cancel_attack()
 
 	if _windup_left >= 0.0:
 		_windup_left -= delta
-		if attack_target == null:
-			_windup_left = -1.0
-		elif _windup_left <= 0.0:
+		if _windup_left <= 0.0:
 			_windup_left = -1.0
 			_release_attack(attack_target)
 		return
@@ -773,8 +783,14 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
+		var can_parry: bool = t.can_parry_hit(self)
 		var dealt: float = ItemPassivesA.attack_hit(self, t, dmg, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
+		if can_parry and t.parry_time <= 0.0:
+			Unit.pending_source = was_source
+			if self is Champion:
+				(self as Champion)._discard_parried_attack()
+			return
 		_on_attack_landed(t, dealt)
 		Unit.pending_source = was_source
 		spawn_echoes(t, dmg, echoes)
@@ -825,7 +841,10 @@ func _tick_burn(delta: float) -> void:
 		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
 		var amount := burn_dps * _burn_tick
 		_burn_tick = 0.0
+		var was_source = Unit.pending_source
+		Unit.pending_source = "dot"
 		take_damage(amount, src, burn_damage_type)
+		Unit.pending_source = was_source
 
 
 func _modified_damage(amount: float, src) -> float:
@@ -883,7 +902,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
-	if can_parry_hit(src):
+	if not (pending_source is String and pending_source == "dot") and can_parry_hit(src):
 		# Parried: the hit is blocked and its source stunned.
 		parry_time = 0.0
 		src.apply_stun(parry_stun)
@@ -1108,6 +1127,10 @@ func outgoing_damage_mult(_target) -> float:
 func apply_taunt(src, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
 		return
+	if self is Champion:
+		(self as Champion).cancel_recall()
+		if (self as Champion).is_beam_channeling():
+			(self as Champion).end_beam_channel()
 	taunt_by = src
 	taunt_time = maxf(taunt_time, cc_duration(duration))
 	cancel_attack()
@@ -1423,6 +1446,8 @@ func _tick_slows(delta: float) -> void:
 func apply_silence(duration: float) -> void:
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
+	if self is Champion and (self as Champion).is_recalling():
+		(self as Champion).cancel_recall()
 	silence_time = maxf(silence_time, cc_duration(duration))
 
 
