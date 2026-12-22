@@ -49,9 +49,10 @@ def lancet_death(r):  # its cell shorts out and the shell tips over
 
 
 @sound("minions/cannon_death", "attack", 2)
-def crawler_death(r):  # four legs fold and the barrel hits the lane
-    return room(r, mix(thump(0.28, 145, 55, 0.07), strike(r, "iron", 210, 0.35, 0.75, 0.4), scrap_hit(r, 280, 0.3, 0.4) * 0.7, at(fall_apart(r, 0.35, 18, 480), 0.1) * 0.6,
-                       at(gas(r, 0.3, 2400, 0.8, [(0, 1), (0.3, 0)]), 0.05) * 0.35), "deck")
+def crawler_death(r):  # the front legs snap, the chassis slams down at 0.28 s and the barrel droops after it
+    snap = mix(strike(r, "steel", 640, 0.12, 0.9, 0.2), smack(r, 0.04, 500, 5000, 0.008)) * 0.55
+    slam = mix(thump(0.28, 145, 55, 0.07), strike(r, "iron", 210, 0.35, 0.75, 0.4), scrap_hit(r, 280, 0.3, 0.4) * 0.7)
+    return room(r, mix(snap, at(gas(r, 0.3, 2400, 0.8, [(0, 1), (0.3, 0)]), 0.03) * 0.35, at(slam, 0.27), at(fall_apart(r, 0.35, 18, 480), 0.34) * 0.6), "deck")
 
 
 @sound("minions/walker_death", "ult_land")

@@ -1318,6 +1318,11 @@ func play_net_event(ev: Dictionary) -> void:
 		# The puppet may be gone already, so the event names its model.
 		var fell := "monsters/%s_death" % ev.get("mid", "")
 		if _heard_at(ev.get("unit"), event_pos):
+			# A Salvage drone ("salvage", or "salvage_last" for the gold one)
+			# sounds the same as offline (_on_unit_died).
+			if str(ev.get("mid", "")) in ["salvage", "salvage_last"]:
+				play_at("drone_death", event_pos)
+				return
 			play_at(fell if _sfx(fell) != null else "minion_death", event_pos, 0.0, "monster_death")
 		return
 	var u = ev.get("unit")
