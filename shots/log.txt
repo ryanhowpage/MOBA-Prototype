@@ -1,0 +1,4 @@
+live 1920x1080 screen={X=0,Y=0,Width=1920,Height=1080} work={X=0,Y=0,Width=1920,Height=1032} win=400,200,1520,880 client=1104x641 title=Ryan's Relay Launcher 1.0.11
+news 1920x1080 screen={X=0,Y=0,Width=1920,Height=1080} work={X=0,Y=0,Width=1920,Height=1032} win=392,156,1528,875 client=1120x680 title=Ryan's Relay Launcher 1.0.11
+live 1366x768 screen={X=0,Y=0,Width=1366,Height=768} work={X=0,Y=0,Width=1366,Height=720} win=122,4,1244,715 client=1106x672 title=Ryan's Relay Launcher 1.0.11
+news 1366x768 screen={X=0,Y=0,Width=1366,Height=768} work={X=0,Y=0,Width=1366,Height=720} win=122,4,1244,715 client=1106x672 title=Ryan's Relay Launcher 1.0.11
