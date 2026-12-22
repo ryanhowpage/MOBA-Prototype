@@ -95,6 +95,11 @@ func on_attack() -> void:
 	_next_left = not _next_left
 
 
+## Fade the stepped idle twitch out before it can snap the head mid-stride.
+func flourish() -> float:
+	return super.flourish() * idle_weight()
+
+
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation = Vector3(-windup_blend * 1.2 - attack_kick * 0.5 + step * 0.4, 0, -0.1)
@@ -206,14 +211,14 @@ func _pose(_delta: float) -> void:
 			lift = 0.23 * strike * w + 0.07 * rush
 			eye += 6.0 * w
 	# The drones reporting in: her shells flick out with each twitch.
-	var f := flourish()
+	var f := ease01(flourish())
 	if time > 0.0 and not dying:
 		_flight(t, w, f)
 		head.rotation.y += 0.49 * f
 		arm_l.rotation.x -= 0.61 * f
 		torso.rotation.z += 0.055 * cos(gait_phase) * stride_scale
 	if f > 0.0:
-		lift += 0.07 * absf(sin(TAU * 4.0 * flourish_t())) * f
+		lift += 0.07 * pow(sin(TAU * 4.0 * flourish_t()), 2.0) * f
 		eye += 1.5 * f
 	for b in _blades:
 		b.scale = Vector3(1, blade_len, 1)

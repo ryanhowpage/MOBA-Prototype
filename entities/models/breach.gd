@@ -74,7 +74,7 @@ func _pose(_delta: float) -> void:
 	var still := idle_weight() * (1.0 - windup_blend) * (1.0 - attack_kick) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	var cycle := fmod(time, 5.0)
 	if cycle < 1.4:
-		var k := sin(PI * cycle / 1.4) * still
+		var k := sin(PI * ease01(cycle / 1.4)) * still
 		_ram.rotation.x = 0.35 * sin(cycle * 4.5) * k
 		arm_l.rotation.z -= 0.25 * k
 		arm_l.rotation.x -= 0.2 * k

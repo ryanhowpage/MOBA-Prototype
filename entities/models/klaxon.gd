@@ -39,7 +39,8 @@ func _build() -> void:
 	humanoid({"hip": 0.78, "hip_w": 0.22, "leg_w": 0.26, "torso_w": 0.86, "torso_h": 0.7, "torso_d": 0.56, "head_r": 0.0, "arm_w": 0.22, "arm_len": 0.66})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["shoulders", "shins"])
-	stride = 0.42
+	stride = 0.64
+	step_scale = 1.10
 	arm_swing = 0.25
 	lean = 0.06
 	foot_lift = 0.07
@@ -49,7 +50,7 @@ func _build() -> void:
 	# throws its bulk forward.
 	motion_style({
 		"breath_rate": 1.4, "breath": 1.3, "sway_rate": 0.6, "sway": 0.6,
-		"fidget": "twitch", "fidget_every": 6.0, "fidget_len": 1.4, "bounce": 0.6,
+		"fidget": "tilt", "fidget_every": 6.0, "fidget_len": 1.4, "bounce": 0.6,
 		"hip_roll": 0.5, "swagger": 0.6, "nod": -0.2, "tilt": 0.5, "atk_lean": 0.6,
 		"atk_twist": 0.4, "atk_follow": 2.6, "cast_snap": 1.9, "cast_accent": "lean",
 		"cast_amp": 0.45,
@@ -116,35 +117,40 @@ func on_revive() -> void:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
+	# Carry the extra travel of the longer step so the planted boot stays put.
+	leg_l.position.z = -sin(leg_l.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
+	leg_r.position.z = -sin(leg_r.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	_alert_t += delta
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
 	var alert := _alert_t < 4.0
 	# Heavy rolling gait: the body sways side to side on each step.
-	hips.position.y -= 0.008 * absf(gait_wave()) * run
+	hips.position.y -= 0.008 * gait_wave() * gait_wave() * run
 	torso.rotation.z += 0.06 * gait_wave() * run
-	arm_l.rotation = Vector3(-0.2 - gait_wave() * 0.25 * run, 0.0, 0.18)
+	arm_l.rotation = Vector3(-0.2 - gait_wave() * 0.11 * run, 0.0, 0.18)
 	arm_r.rotation = Vector3(-0.2 + gait_wave() * 0.25 * run, 0.0, -0.18)
 	# Idle: the horns tick back and forth, scanning.
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
-	# Its twitch flourish jerks the horns round with the head.
+	# A rapid sensor twitch rides the head tilt. Keep the reversals continuous.
 	var fw := flourish()
-	var jerk := roundf(sin(TAU * 5.0 * flourish_t()) * 1.5) / 1.5
+	var twitch := sin(TAU * 5.0 * flourish_t()) * fw
+	head.rotation.y += 0.10 * twitch
 	for i in _horns.size():
 		_horns[i].scale = Vector3.ONE
 		_horns[i].rotation.x = 0.0
-		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w + 0.22 * jerk * fw
+		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w + 0.22 * twitch
 	if time > 0.0:
 		var breath := sin(time * 1.4) * idle_w
 		var roll := gait_wave(-0.42)
-		arm_l.rotation.x -= 0.13 * gait_wave(-0.35) + 0.1 * breath
+		# Keep the crank arm inside the elbow bend limits throughout the step.
+		arm_l.rotation.x -= 0.07 * gait_wave(-0.35) + 0.1 * breath + 0.025 * run
 		arm_r.rotation.x += 0.13 * gait_wave(-0.35) - 0.1 * breath
 		arm_l.rotation.z += 0.055 * breath + 0.19 * fw
 		arm_r.rotation.z -= 0.055 * breath
 		_crank.rotation.x = 0.18 * roll + 0.36 * fw
 		_tags.rotation = Vector3(-0.32 * roll, 0.0, 0.16 * gait_wave())
 		_sock.rotation = Vector3(-0.32 * run, 0.22 * sin(time * 3.0), 0.25 * gait_wave(-0.9))
-		_mast.rotation.z = 0.16 * roll + 0.12 * jerk * fw
+		_mast.rotation.z = 0.16 * roll + 0.12 * twitch
 		for horn in _horns:
 			horn.rotation.x = -0.09 * breath
 		_hammer()
@@ -174,10 +180,14 @@ func _level_foot(leg: Node3D, foot: Node3D) -> void:
 	if dying or reach <= 0.001:
 		foot.rotation.x = 0.0
 		return
-	var sink := hip_height + foot.position.y - hips.position.y - leg.position.y + reach
+	# Follow the same walking floor and bend envelope as SculptedBody._knee.
+	var run := minf(stride_scale, 1.0)
+	var floor_y := (hip_height + foot.position.y) * lerpf(1.0, cos(leg.rotation.x), run)
+	var sink := floor_y - hips.position.y - leg.position.y + reach
 	var over := maxf(sink - SculptedBody.SINK_FREE, 0.0)
 	var rise := over - SculptedBody.SINK_GIVE * tanh(over / SculptedBody.SINK_GIVE)
-	foot.rotation.x = -acos(clampf(1.0 - rise / reach, 0.0, 1.0))
+	var bend := acos(clampf(1.0 - rise / reach, 0.0, 1.0))
+	foot.rotation.x = -bend * lerpf(1.0, smoothstep(SculptedBody.SINK_FREE, 0.09, sink), run)
 
 
 ## The ability poses, over the walk and idle. Returns extra beacon glow.

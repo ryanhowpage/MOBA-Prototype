@@ -94,7 +94,7 @@ func _pose(_delta: float) -> void:
 	arm_l.rotation = Vector3(-0.6, 0, 0.35)
 	var run := minf(stride_scale, 1.0)
 	var rise := ease01(time / 0.3)
-	var fw := flourish()
+	var fw := ease01(flourish())
 	var swing := sin(gait_phase - 0.54) * run
 	var check := sin(time * 1.4) * idle_weight()
 	var draw := windup_blend * (1.0 - ease01(attack_kick / 0.22))

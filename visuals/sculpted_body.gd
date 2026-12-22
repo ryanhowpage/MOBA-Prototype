@@ -532,6 +532,8 @@ func foot_rest(i: int) -> Vector3:
 ## forward, straight once the arm is raised to aim, throw or lift.
 func _elbow(arm: Node3D) -> float:
 	var x := arm.rotation.x
-	var swing := clampf(-x / 0.45, 0.0, 1.0)
+	# Let the arm straighten a little on the backswing. Use the same slope
+	# through zero in both directions, with less room before full extension.
+	var swing := tanh(-x / 0.55) if x <= 0.0 else -0.6 * tanh(x / 0.33)
 	var raised := smoothstep(0.75, 1.35, absf(x))
 	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised) * (1.0 - float(stiff.get(arm, 0.0)))

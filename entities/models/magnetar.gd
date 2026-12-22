@@ -235,10 +235,11 @@ func _pose(_delta: float) -> void:
 
 
 func _loose_parts(t: float, w: float, recoil: float) -> void:
-	var lag := sin(gait_phase - 0.86) * stride_scale
+	var swing := sin(gait_phase - 0.86)
+	var lag := swing * stride_scale
 	var tug := sin(PI * ease01((t - 0.105) / 0.64)) * w
 	var push := -tug if cast_key == "E" else tug
-	_compass.rotation = Vector3(0.41 * lag - 0.28 * tug, 0.0, -0.14 * absf(lag) - 0.33 * recoil)
+	_compass.rotation = Vector3(0.41 * lag - 0.28 * tug, 0.0, -0.14 * swing * lag - 0.33 * recoil)
 	_shards.rotation.y = 0.29 * sin(time * 1.7) + 0.92 * push
 	_shards.position.y = 0.023 * sin(time * 2.1) + 0.08 * tug
 	_shards.scale = Vector3.ONE * (1.0 + 0.27 * push + 0.11 * recoil)
