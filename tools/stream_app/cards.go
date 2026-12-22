@@ -76,7 +76,9 @@ func (e *engine) gameArea(c *obsClient) (area, bool) {
 	source := ""
 	switch scene {
 	case sceneGame:
-		source = srcGame
+		if set.windowFor(srcGame) != "" {
+			source = srcGame
+		}
 	case sceneBoth, sceneDemo:
 		if set.windowFor(srcDemo) != "" && sameWindow(set.Demo, set.Game) {
 			source = srcDemo
