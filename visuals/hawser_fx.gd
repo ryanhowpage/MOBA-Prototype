@@ -127,7 +127,7 @@ static func on_passive(ev: Dictionary, u) -> bool:
 					line.haul()
 				var who = u if pe == "reel" else t
 				var p: Vector3 = who.global_position
-				var r := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.0)
+				var r := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.0) if AbilityFx.viewer_sees(who) else null
 				if r != null:
 					spray(r, 9, 0.4, 0.7, 2.0, 0.6, 0.7)
 					crack(r, Vector3(0, 1.0, 0), 1.0)
@@ -139,7 +139,8 @@ static func on_passive(ev: Dictionary, u) -> bool:
 					crack(r, Vector3(0, 1.1, 0), 1.15)
 			return true
 		"hard_over_land":
-			if AbilityFx._ok(t):
+			# Not where someone was thrown into the fog.
+			if AbilityFx._ok(t) and AbilityFx.viewer_sees(t):
 				var p: Vector3 = t.global_position
 				var r := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.0)
 				if r != null:
