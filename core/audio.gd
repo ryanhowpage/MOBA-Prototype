@@ -725,7 +725,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_passive(unit, pe, pos, info)
 		"band_hit":
 			if _heard(unit):
-				play_at("champions/hush_e_hit", pos)
+				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -873,6 +873,11 @@ func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> vo
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
+	# Solstice by night: her moon spells have casts of their own.
+	if is_instance_valid(unit) and unit is Champion and unit.stance_name() == "night":
+		var by_night := champion_sound(unit, key.to_lower() + "_night")
+		if by_night != "":
+			own = by_night
 	if own == "champions/null_r" and burst.has("bn"):
 		_play_null_r(unit, burst, pos)
 		play_voice_for(unit, "ultimate")
@@ -1261,7 +1266,7 @@ func play_net_event(ev: Dictionary) -> void:
 			play_status(ev.get("e", ""), u, pos)
 		"band_hit":
 			if _heard(u):
-				play_at("champions/hush_e_hit", pos)
+				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)

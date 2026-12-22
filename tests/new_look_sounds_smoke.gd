@@ -7,7 +7,8 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
-const NEW := ["cinder", "comet", "drogue", "flashpoint", "keel", "mirage", "payload", "perihelion", "rime", "rover", "summit", "vesper"]
+const NEW := ["cinder", "comet", "corona", "drogue", "equinox", "flashpoint", "glass", "hush", "keel", "mirage", "null", "orrery", "payload", "perihelion",
+	"rime", "rover", "sable", "solstice", "spall", "summit", "tachyon", "umbra", "vesper", "vigil", "wane"]
 
 var _failures := 0
 var _heard: Array = []
@@ -60,8 +61,9 @@ func _takes() -> void:
 
 func _landings() -> void:
 	var p = Game.player
-	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "summit:Q", "vesper:W"]:
-		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
+	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "summit:Q", "vesper:W", "solstice:W/night", "solstice:E", "corona:W", "corona:R", "wane:E", "hush:W", "hush:R",
+			"null:R", "glass:E", "vigil:Q", "spall:R"]:
+		var own := "champions/%s_land" % st.replace(":", "_").replace("/", "_").to_lower()
 		# Online: a client's copy of the area.
 		_heard.clear()
 		for ring in 2:
@@ -134,7 +136,7 @@ func _landings() -> void:
 ## Drill Anchor as an event of its own, only if Q.U.I.N.N. lives to set it.
 func _strikes(server) -> void:
 	var p = Game.player
-	for st in ["payload:Q", "payload:R"]:
+	for st in ["payload:Q", "payload:R", "tachyon:W"]:
 		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
 		var real := _strike(p, st, false)
 		var copy := _strike(p, st, true)
@@ -218,17 +220,39 @@ func _ring(p, st: String, drawn: bool) -> AreaEffect:
 
 func _impacts() -> void:
 	var foe = _enemy()
-	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rover:Q", "perihelion:Q", "drogue:Q"]:
+	for st in ["comet:Q", "flashpoint:W", "rime:Q", "rover:Q", "perihelion:Q", "drogue:Q", "solstice:Q", "solstice:Q/night", "solstice:Q/dual", "orrery:W", "wane:Q", "hush:Q",
+			"glass:Q", "glass:R", "sable:W", "vigil:E", "spall:Q"]:
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
-		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
+		_check(_heard.has("champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
 		await _wait(0.4)
 	_heard.clear()
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "hush:E", "x": 0.0, "z": 0.0})
 	Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": "monolith:E", "x": 0.0, "z": 0.0})
 	_check(_heard.is_empty(), "abilities without an impact stay as they were %s" % [_heard])
+	# The center strip of Void Cut is Null's own sound, not Hush's.
+	Audio.play_net_event({"e": "band_hit", "unit": foe, "st": "null:E", "x": 0.0, "z": 0.0})
+	_check(_heard.has("champions/null_e_band") and not _heard.has("champions/hush_e_hit"), "Void Cut's strip bites with its own sound %s" % [_heard])
+	_seasons()
 	Audio.play_stun(foe, "comet:R", foe.global_position)
 	_check(_heard.has("champions/comet_r_stun"), "Long Burn's crash is its stun's sound %s" % [_heard])
+
+
+## Solstice's Q and W by day, by night, and with both at once.
+func _seasons() -> void:
+	var p = Game.player
+	var was = p.data
+	p.data = load("res://data/solstice.tres")
+	for stance in [["day", 0.0, 0.0, "q"], ["night", 1.0, 0.0, "q_night"], ["dual", 1.0, 5.0, "q"], ["night", 1.0, 0.0, "w_night"], ["night", 1.0, 0.0, "e"]]:
+		p.night_stance = stance[1]
+		p.dual_time = stance[2]
+		_heard.clear()
+		# W and E use another cast kind, since only a few casts of one kind play at once.
+		Audio.play_cast(p, stance[3].left(1).to_upper(), "skillshot" if stance[3].begins_with("q") else "ground_area", p.global_position)
+		_check(_heard.filter(func(h: String) -> bool: return h.begins_with("champions/")) == ["champions/solstice_" + stance[3]], "Solstice in %s casts with %s %s" % [stance[0], stance[3], _heard])
+	p.night_stance = 0.0
+	p.dual_time = 0.0
+	p.data = was
 
 
 func _falls() -> void:
@@ -255,12 +279,22 @@ func _bodies() -> void:
 	for id in BodySounds.BODY:
 		for s in BodySounds.sounds_of(id):
 			_check(Audio._sfx(s) != null, "%s's %s exists" % [id, s])
+	# Footsteps wait while many sounds play, so stop what the checks above started.
+	for c in Audio.get_children():
+		if c.has_meta("mix_key"):
+			c.queue_free()
+	await _frames(2)
 	Audio._listener.global_position = p.global_position
 	Audio.set_process(false)  # keeps the ears on the player
 	var m: ChampionModel = p.model
 	b._scan()
 	_check(b._walkers.any(func(w) -> bool: return w[0] == p), "the player's Voyager is a walker")
 	b.set_process(false)
+	# Both feet start where the cycle starts, wherever the idle body was.
+	m.gait_phase = 0.0
+	for w in b._walkers:
+		if w[0] == p:
+			w[1] = b._half(m)
 	_heard.clear()
 	m.stride_scale = 1.0
 	var steps := 0
