@@ -89,7 +89,7 @@ func fit(s: float) -> void:
 	else:
 		_s = s
 		position = Vector2(0, PostGameScreen.HERO_H * s)
-		size = Vector2(PostGameScreen.WIDTH, TAB_H + (BODY_H if tab == PLAYS else 0.0)) * s
+		size = Vector2(screen._w, TAB_H + (BODY_H if tab == PLAYS else 0.0)) * s
 	var open := Rect2()
 	if clips != null and tab == PLAYS and clips.index >= 0 and screen.is_visible_in_tree():
 		open = Rect2(Vector2.ZERO, view) if full else Rect2(screen.position + position + PLAYER.position * s, PLAYER.size * s)
@@ -107,7 +107,7 @@ func _process(_delta: float) -> void:
 func card_rect(i: int) -> Rect2:
 	var x := PLAYER.end.x + 16.0
 	var h := (PLAYER.size.y - 2.0 * CARD_GAP) / 3.0
-	return Rect2(x, PLAYER.position.y + i * (h + CARD_GAP), PostGameScreen.WIDTH - PAD - x, h)
+	return Rect2(x, PLAYER.position.y + i * (h + CARD_GAP), screen._w - PAD - x, h)
 
 
 func tab_rect(i: int) -> Rect2:
@@ -194,8 +194,8 @@ func _draw() -> void:
 
 
 func _draw_tabs() -> void:
-	draw_rect(Rect2(2, 0, PostGameScreen.WIDTH - 4, TAB_H), DarkRelay.INSET)
-	draw_line(Vector2(2, TAB_H), Vector2(PostGameScreen.WIDTH - 2, TAB_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
+	draw_rect(Rect2(2, 0, screen._w - 4, TAB_H), DarkRelay.INSET)
+	draw_line(Vector2(2, TAB_H), Vector2(screen._w - 2, TAB_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	for i in TABS.size():
 		var r := tab_rect(i)
 		var on := i == tab

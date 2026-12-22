@@ -122,6 +122,9 @@ func _answer(method: String, path: String, head: String, body) -> Dictionary:
 		print("RankedSmoke: cancel %s %s" % [body.get("reason"), body.get("accounts")])
 	elif path == "/v1/matches":
 		var away: Dictionary = body.get("ranked", {}).get("away", {})
+		print("RankedSmoke: result id %s" % body.match_id)
+		for line in body.get("chat", []):
+			print("RankedSmoke: chat from %s all %s: %s" % [line.account, line.all, line.text])
 		print("RankedSmoke: report %s winner %d bravo away %s alpha away %s" % [body.get("ranked", {}).get("match"), int(body.winner),
 			float(away.get("a_bravo", 0.0)) > 1.0, away.has("a_alpha")])
 	return {}

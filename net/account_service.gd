@@ -143,15 +143,23 @@ func locks_for(progress: Dictionary) -> Dictionary:
 	return out
 
 
-func submit(result: Dictionary) -> void:
-	if mode == "off":
-		return
+## A random UUIDv4.
+static func new_match_id() -> String:
 	var bytes := Crypto.new().generate_random_bytes(16)
 	bytes[6] = (bytes[6] & 15) | 64
 	bytes[8] = (bytes[8] & 63) | 128
 	var hex := bytes.hex_encode()
-	var id := "%s-%s-%s-%s-%s" % [hex.left(8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20)]
+	return "%s-%s-%s-%s-%s" % [hex.left(8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20)]
+
+
+## Sends a match's result, under its own "match_id" or a new one.
+func submit(result: Dictionary) -> void:
+	if mode == "off":
+		return
 	var report := result.duplicate(true)
+	var id: String = result.get("match_id", "")
+	if id == "":
+		id = new_match_id()
 	report.match_id = id
 	report.instance = instance_name
 	# Persist before the first request so a server restart retains in-flight reports.

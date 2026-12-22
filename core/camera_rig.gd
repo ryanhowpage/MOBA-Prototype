@@ -294,7 +294,8 @@ static func _held(action: String) -> bool:
 
 
 func _typing() -> bool:
-	return get_viewport().gui_get_focus_owner() is LineEdit
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus is LineEdit or focus is TextEdit
 
 
 ## Where the Settings > Camera extras want the camera this frame, or null:
