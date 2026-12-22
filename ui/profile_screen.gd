@@ -836,7 +836,7 @@ func _show_styles(state: Dictionary) -> void:
 
 func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int) -> Button:
 	var title := Cosmetics.item_name(kind, id) if id != "" else "Default Ward" if kind == "ward" else "None"
-	var b := _button("" if kind != "title" else title, func() -> void: _run(AccountProgress.wear_style.bind(self, kind, id)))
+	var b := _button("", func() -> void: _run(AccountProgress.wear_style.bind(self, kind, id)))
 	b.toggle_mode = true
 	b.set_pressed_no_signal(worn)
 	b.disabled = _busy or not owned
@@ -844,6 +844,7 @@ func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int)
 		b.tooltip_text = "Season Tier %d" % tier if tier > 0 else "Not Yours Yet"
 		b.modulate = Color(0.72, 0.75, 0.84)
 	if kind == "title":
+		b.text = title
 		return b
 	var art: Control = GearView.make(id) if kind == "ward" else _banner_art(0)
 	if kind == "banner":
