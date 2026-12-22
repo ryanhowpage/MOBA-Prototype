@@ -1446,6 +1446,8 @@ func _tick_slows(delta: float) -> void:
 func apply_silence(duration: float) -> void:
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
+	if self is Champion and (self as Champion).is_recalling():
+		(self as Champion).cancel_recall()
 	silence_time = maxf(silence_time, cc_duration(duration))
 
 

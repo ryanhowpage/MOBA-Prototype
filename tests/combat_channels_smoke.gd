@@ -114,6 +114,12 @@ func _case_9() -> void:
 	other.start_channel(1.0, "Salvage", Callable())
 	other.apply_taunt(k, 1.0)
 	_check(not other.is_channeling(), "C9 Taunt interrupts pickup")
+	var quiet := _hero("shear")
+	quiet.start_recall()
+	quiet.apply_silence(1.0)
+	_check(quiet.is_silenced() and not quiet.is_recalling(), "Silence interrupts Recall")
+	quiet.start_recall()
+	_check(not quiet.is_recalling(), "Silence blocks Recall")
 
 
 func _case_10() -> void:
