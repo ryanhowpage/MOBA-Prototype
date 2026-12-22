@@ -116,6 +116,29 @@ func _pose(_delta: float) -> void:
 	var settle := ease01(_flourish() * 2.0) * live
 	spos.y -= 0.06 * settle
 	_light_mat.emission_energy_multiplier += 0.8 * settle
+	if time > 0.0 and cast_pulse <= 0.0 and (windup_blend > 0.0 or attack_kick > 0.0):
+		# Drive the shield with the left shoulder. The rear foot stays
+		# under the start of the step as the front boot plants.
+		var drive := ease01(attack_kick / 0.82) * (0.72 + 0.28 * attack_kick)
+		var draw := windup_blend * (1.0 - ease01(attack_kick / 0.32))
+		var advance := 0.4 * drive * (1.0 - move_blend)
+		hips.position.z += advance - 0.05 * draw
+		hips.position.y -= 0.035 * drive
+		leg_r.rotation.x += asin(advance / hip_height)
+		leg_l.rotation.x -= 0.05 * drive
+		leg_l.position.y += 0.08 * sin(PI * drive) * (1.0 - move_blend)
+		torso.rotation.x += 0.76 * drive - 0.2 * draw
+		torso.rotation.y += 0.24 * draw - 0.49 * drive
+		head.rotation.x -= 0.54 * drive
+		head.rotation.y += 0.39 * drive - 0.17 * draw
+		_arm(arm_r, Vector3(-0.86, 0.0, -0.32), draw)
+		_arm(arm_r, Vector3(0.82, 0.0, -0.54), drive)
+		spos.z -= 0.06 * draw
+		srot = srot.lerp(Vector3.ZERO, ease01(attack_kick / 0.7))
+		var shoulder := hips.transform * torso.transform * arm_l.position
+		var bash := shoulder + Vector3(0.0, -0.3, UPPER + FORE + 0.075 - GRIP.z)
+		spos = spos.lerp(bash, drive)
+		_light_mat.emission_energy_multiplier += 2.2 * drive
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":

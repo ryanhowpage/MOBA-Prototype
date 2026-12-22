@@ -206,7 +206,10 @@ func _death_extra(d: float) -> void:
 	var floor_at := Vector3(-0.87 * death_side, 0.24 + 0.07 * bounce, 0.86)
 	var centre := (grip * Vector3(0, -0.05, 0)).lerp(floor_at, release)
 	var rest := Basis(Vector3.UP, 0.48 * death_side)
-	_ram.transform = grip.affine_inverse() * Transform3D(grip.basis.slerp(rest, release), centre)
+	# Interpolate the scaled model frame and the ground frame separately from rotation.
+	var turn := grip.basis.get_rotation_quaternion().slerp(rest.get_rotation_quaternion(), release)
+	var basis_at := Basis(turn.normalized()).scaled(grip.basis.get_scale().lerp(Vector3.ONE, release))
+	_ram.transform = grip.affine_inverse() * Transform3D(basis_at, centre)
 	_apron.rotation = Vector3(-0.36 * drop, 0, 0)
 	_tags.rotation = Vector3(-0.19 * release, 0, -0.63 * release * death_side)
 	_tow.rotation = Vector3(0.44 * drop, 0, -0.75 * release * death_side)

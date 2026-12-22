@@ -65,9 +65,9 @@ func _pose(_delta: float) -> void:
 	if time == 0.0:
 		return
 
-	var hit := ease01(attack_kick / 0.84)
+	var hit := ease01(attack_kick / 0.86)
 	var load_arm := windup_blend * (1.0 - ease01(attack_kick / 0.38))
-	var follow := sin(PI * ease01((1.0 - attack_kick) / 0.57))
+	var follow := sin(PI * ease01((0.91 - attack_kick) / 0.62))
 	var t := cast_t()
 	var drive := ease01(t / 0.19) * cast_env()
 	var calm := (1.0 - hit) * (1.0 - load_arm) * (1.0 - drive)
@@ -95,12 +95,23 @@ func _pose(_delta: float) -> void:
 	_driver.rotation.x -= 0.38 * load_arm
 	torso.rotation.x -= 0.22 * load_arm
 	torso.rotation.y -= 0.24 * load_arm
-	_arm(arm_r, Vector3(-0.77 + 0.23 * follow, 0.0, -0.1 + 0.31 * follow), hit)
-	_arm(arm_l, Vector3(0.55, 0.0, 0.54), hit)
-	_driver.rotation.x = lerpf(_driver.rotation.x, -0.86 + 0.32 * follow, hit)
-	torso.rotation.x += 0.21 * hit + 0.13 * follow
-	torso.rotation.y += 0.14 * hit + 0.17 * follow
-	head.rotation.y -= 0.27 * hit
+	# Plant the right boot under the advancing shoulder. The rear leg
+	# swings back by the hip travel so its foot stays under the start.
+	var plant := hit * (0.6 + 0.4 * attack_kick) * (1.0 - move_blend) * (1.0 - cast_env())
+	hips.position.z += 0.4 * plant
+	hips.position.y -= 0.05 * plant
+	leg_l.rotation.x += asin(0.4 * plant / hip_height)
+	leg_r.rotation.x -= 0.045 * plant
+	leg_r.position.y += 0.085 * sin(PI * plant)
+	# Straighten the forearm and driver together through contact, only
+	# letting the die drop once the swing has reached the target.
+	_arm(arm_r, Vector3(-2.05 + 0.57 * follow, -0.28, -0.04), hit)
+	_arm(arm_l, Vector3(0.72, 0.0, 0.54), hit)
+	_driver.rotation.x = lerpf(_driver.rotation.x, -0.09 + 0.36 * follow, hit)
+	torso.rotation.x += 0.53 * hit + 0.1 * follow
+	torso.rotation.y += 0.31 * hit + 0.11 * follow
+	head.rotation.y -= 0.46 * hit
+	head.rotation.x -= 0.33 * hit
 	_apron.rotation = Vector3(-0.18 * follow, 0.13 * load_arm - 0.17 * follow, 0.08 * hit)
 	_apron.rotation.x -= pace * (0.13 + 0.085 * sin(2.0 * gait_phase - 1.13))
 	_apron.rotation.z += 0.185 * sin(gait_phase - 0.81) * pace

@@ -143,6 +143,10 @@ func _strike_curve() -> float:
 	if kind == "melee" or kind == "caster":
 		# Contact is on release. Keep the impulse through the first few frames.
 		return 1.0 - smoothstep(0.16, 1.0, p)
+	if kind == "cannon":
+		# Hold the bore still until the shot clears, then hit the stops.
+		var age := p * STRIKE_TIME
+		return smoothstep(0.05, 0.105, age) * (1.0 - smoothstep(0.105, STRIKE_TIME, age))
 	if p < 0.3:
 		return smoothstep(0.0, 1.0, p / 0.3)
 	return smoothstep(0.0, 1.0, 1.0 - (p - 0.3) / 0.7)
@@ -193,23 +197,54 @@ func _pose(c: float) -> void:
 			if ring != null:
 				ring.scale = Vector3.ONE * (1.0 + 0.09 * drift + 0.28 * (charge + c) + 0.34 * recoil)
 		"cannon":
-			_rig.bob_offset = Vector3(0, -0.08 * k + abs(sin(_t * 10.0)) * 0.03 * w, -0.15 * c)
-			if body != null:
-				body.rotation = Vector3(-0.12 * c, 0.0, sin(_t * 10.0) * 0.03 * w)
+			# Strike clears _wind on release. Keep the spade down and the
+			# suspension loaded until the gun starts returning to battery.
+			var brace := maxf(smoothstep(0.0, 1.0, k), smoothstep(0.0, 0.65, _strike))
+			var stride := w * (1.0 - brace)
+			var phase := _t * 18.0
+			var sway := sin(phase)
+			var heave := 0.022 * sin(_t * 5.0) * (1.0 - brace)
+			_rig.bob_offset = Vector3(0, heave - 0.085 * brace + 0.035 * absf(sway) * stride, -0.065 * c)
+			if body == null:
+				return
+			body.position = Vector3(0.0, 0.75, 0.0) + _rig.bob_offset
+			body.rotation = Vector3(-0.055 * brace - 0.025 * c, 0.0, sway * 0.038 * stride)
+			var turret = _parts.get("turret")
+			if turret != null:
+				turret.rotation.y = 0.21 * sin(_t * 1.65) * (1.0 - smoothstep(0.0, 0.8, brace)) * (1.0 - stride)
 			var barrel = _parts.get("barrel")
 			if barrel != null:
-				barrel.rotation.x = -0.25 * k - 0.1 * c
+				barrel.rotation.x = -body.rotation.x - 0.15 * c - 0.09 * sin(PI * k)
 				barrel.position.z = 0.1 - 0.4 * c
 			var core = _parts.get("core")
 			if core != null:
-				core.scale = Vector3.ONE * (1.0 + 0.5 * k)
-			for key in ["leg_rf", "leg_lb", "leg_lf", "leg_rb"]:
-				var leg = _parts.get(key)
-				if leg == null:
+				core.scale = Vector3.ONE * (1.0 + 0.5 * maxf(k, smoothstep(0.62, 1.0, _strike)))
+			var spade = _parts.get("spade")
+			if spade != null:
+				spade.rotation.x = -0.54 * smoothstep(0.0, 0.9, brace)
+			# Each knee starts 0.86 above the claw tips. Aim the fixed length
+			# thigh at that height and undo its turn at the shin, so all four
+			# feet stay level even while the chassis sinks and rocks back.
+			for i in 4:
+				var front := i == 0 or i == 2
+				var right := i == 0 or i == 3
+				var leg: Node3D = _parts.get(("leg_rf" if front else "leg_rb") if right else ("leg_lf" if front else "leg_lb"))
+				var knee: Node3D = _parts.get(("knee_rf" if front else "knee_rb") if right else ("knee_lf" if front else "knee_lb"))
+				if leg == null or knee == null:
 					continue
-				var phase := 0.0 if key in ["leg_rf", "leg_lb"] else PI
-				leg.rotation.x = sin(_t * 10.0 + phase) * 0.35 * w
-				leg.rotation.z = 0.0
+				var pair := 1.0 if i < 2 else -1.0
+				var lift := maxf(0.0, cos(phase) * pair)
+				var hip: Vector3 = body.transform * leg.position
+				var rest := knee.position
+				var y := 0.86 + 0.11 * lift * lift * stride - hip.y
+				var z := leg.position.z + rest.z + 0.22 * sway * pair * stride - hip.z
+				var length_sq := rest.length_squared()
+				var limit := sqrt(maxf(0.0, length_sq - y * y - 0.01))
+				z = clampf(z, -limit, limit)
+				var x := signf(rest.x) * sqrt(maxf(0.0, length_sq - y * y - z * z))
+				var thigh := Basis(Quaternion(rest.normalized(), Vector3(x, y, z).normalized()))
+				leg.basis = body.basis.transposed() * thigh
+				knee.basis = thigh.transposed()
 
 
 func _tick_death(delta: float) -> void:
@@ -247,18 +282,39 @@ func _tick_death(delta: float) -> void:
 			if ring != null:
 				ring.scale = Vector3.ONE * (1.0 + 0.29 * sin(PI * p) - 0.42 * tip)
 		"cannon":
-			# Legs give way, the body slams down and the barrel droops.
-			_rig.bob_offset = Vector3(0, -0.45 * e, 0)
+			# Front suspension breaks first. The turret and gun settle a beat
+			# behind the chassis, with the spade folded clear of the deck.
+			var slam := smoothstep(0.0, 0.53, p)
+			var settle := smoothstep(0.28, 0.86, p)
+			var bounce := sin(PI * smoothstep(0.5, 0.79, p))
+			_rig.bob_offset = Vector3(0, -0.38 * slam + 0.056 * bounce, 0)
 			if body != null:
-				body.rotation = Vector3(0.12 * e, 0.0, -0.18 * e)
+				body.position = Vector3(0, 0.75, 0) + _rig.bob_offset
+				body.rotation = Vector3(0.11 * slam - 0.07 * settle, 0, -0.056 * slam)
 			var barrel = _parts.get("barrel")
 			if barrel != null:
-				barrel.rotation.x = 0.35 * e
-			for key in ["leg_rf", "leg_rb", "leg_lf", "leg_lb"]:
-				var leg = _parts.get(key)
-				if leg != null:
-					leg.rotation.x = 0.0
-					leg.rotation.z = (-0.7 if key.begins_with("leg_r") else 0.7) * e
+				barrel.rotation.x = 0.34 * settle - 0.09 * bounce
+				barrel.position.z = 0.1 - 0.18 * slam
+			var turret = _parts.get("turret")
+			if turret != null:
+				turret.rotation.y = -0.31 * settle
+			var core = _parts.get("core")
+			if core != null:
+				core.scale = Vector3.ONE * (1.0 - 0.33 * settle)
+			var spade = _parts.get("spade")
+			if spade != null:
+				spade.rotation.x = 0.66 * slam
+			for i in 4:
+				var front := i == 0 or i == 2
+				var right := i == 0 or i == 3
+				var leg: Node3D = _parts.get(("leg_rf" if front else "leg_rb") if right else ("leg_lf" if front else "leg_lb"))
+				var knee: Node3D = _parts.get(("knee_rf" if front else "knee_rb") if right else ("knee_lf" if front else "knee_lb"))
+				if leg == null or knee == null:
+					continue
+				var side := signf(leg.position.x)
+				var fold := slam if leg.position.z > 0.0 else smoothstep(0.07, 0.54, p)
+				leg.rotation = Vector3(0, 0, side * 0.24 * fold)
+				knee.rotation = Vector3(0, 0, side * (0.71 * fold - 0.08 * bounce))
 	if _dying >= DEATH_TIME:
 		var q := clampf((_dying - DEATH_TIME) / VANISH_TIME, 0.0, 1.0)
 		_rig.scale = _base_scale * maxf(0.01, 1.0 - q)
