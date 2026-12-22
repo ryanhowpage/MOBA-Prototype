@@ -117,7 +117,8 @@ func _pose(_delta: float) -> void:
 		torso.rotation.y = windup_blend * 0.25 - attack_kick * 0.2
 	var spin := time * 1.2
 	var settle := flourish()
-	var pace := sin(gait_phase - 0.72) * stride_scale
+	var swing_phase := sin(gait_phase - 0.72)
+	var pace := swing_phase * stride_scale
 	var breath := sin(time * 1.1) * idle_weight()
 	if time > 0.0:
 		torso.rotation += Vector3(0.13 * settle, -0.08 * pace, 0.055 * pace)
@@ -125,7 +126,7 @@ func _pose(_delta: float) -> void:
 		arm_r.rotation.z -= 0.56 * settle
 		_jaw.rotation.x -= 0.1 * (1.0 + breath) * ease01(time / 0.4) + 0.24 * settle
 		_chain.rotation += Vector3(0.26 * move_blend, 0.23 * pace, 0.34 * pace - 0.18 * settle)
-		_tags.rotation += Vector3(-0.19 * absf(pace), 0, -0.27 * pace + 0.12 * breath)
+		_tags.rotation += Vector3(-0.19 * swing_phase * pace, 0, -0.27 * pace + 0.12 * breath)
 	var lift := 0.0
 	var core := 3.0
 	var swarm := 1.0

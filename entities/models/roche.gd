@@ -122,7 +122,7 @@ func _pose(_delta: float) -> void:
 		# The net swings across the belt after the heavier cloth has turned.
 		var drift := 0.26 * pace + 0.25 * wave + 0.48 * chase - 0.26 * trail
 		var stream := 0.43 * move_blend + 0.19 * drive
-		_tabard.rotation = Vector3(-0.12 * absf(pace) - 0.13 * drive, 0.18 * drift, 0.23 * drift)
+		_tabard.rotation = Vector3(-0.12 * pace * pace - 0.13 * drive, 0.18 * drift, 0.23 * drift)
 		_tail_l.rotation = Vector3(stream + 0.17 * pace, 0.32 * drift, drift + 0.19 * drive)
 		_tail_r.rotation = Vector3(stream - 0.16 * pace, -0.28 * drift, 0.83 * drift - 0.21 * drive)
 		_haul.rotation = Vector3(0.24 * pace - 0.25 * strike, 0, -0.6 * drift + 0.21 * chase)

@@ -1,6 +1,6 @@
 class_name DarkRelay
 extends RefCounted
-## The "Ryan's Relay" look, in its "neon nebula" style: dark matte shapes that
+## The game's look, in its "neon nebula" style: dark matte shapes that
 ## sink into space until a glowing edge outlines them. Holds the palette and
 ## the material helpers every visual uses. Presentation only: nothing here
 ## touches the simulation.

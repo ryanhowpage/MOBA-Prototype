@@ -77,6 +77,9 @@ func _pose(_delta: float) -> void:
 	_slab.rotation.x = move_blend * 0.05 + windup_blend * -0.06 + attack_kick * 0.14
 	_legs[0].rotation.x = leg_a.x
 	_legs[1].rotation.x = leg_b.x
+	# Cover the rest of the long step without speeding up the cadence.
+	_legs[0].position.z = -sin(leg_a.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
+	_legs[1].position.z = -sin(leg_b.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	_core_mat.emission_energy_multiplier = 2.2 + windup_blend * 1.5 + cast_pulse * 5.0
 	# The core flares as it dips to gather mass (its idle flourish).
 	_core_mat.emission_energy_multiplier += 1.8 * flourish()

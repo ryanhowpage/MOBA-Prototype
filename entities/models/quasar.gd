@@ -131,7 +131,8 @@ func _pose(_delta: float) -> void:
 	arm_l.rotation = Vector3(-0.35, 0, 0.3)
 	arm_r.rotation = Vector3(-0.35, 0, -0.3)
 	if time > 0.0:
-		var pace := sin(gait_phase - 0.8) * stride_scale
+		var swing := sin(gait_phase - 0.8)
+		var pace := swing * stride_scale
 		var pull := windup_blend * (1.0 - ease01(attack_kick * 3.0))
 		var blast := ease01(attack_kick * 1.5)
 		var recoil := sin(PI * attack_kick)
@@ -141,7 +142,7 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation += Vector3(-0.92 * pull + 0.24 * blast - 0.76 * fw, -0.4 * pull, 0.5 * recoil + 0.4 * fw)
 		arm_r.rotation += Vector3(-0.78 * pull - 1.41 * blast - 0.76 * fw, -0.35 * blast, -0.81 * pull - 0.4 * fw)
 		_sash.rotation = Vector3(0.49 * move_blend + 0.18 * recoil, 0.22 * pace, 0.19 * pace + 0.1 * sway)
-		_jar.rotation = Vector3(-0.15 * absf(pace) - 0.22 * blast, 0, -0.22 * pace + 0.18 * recoil)
+		_jar.rotation = Vector3(-0.15 * swing * pace - 0.22 * blast, 0, -0.22 * pace + 0.18 * recoil)
 	if cast_pulse > 0.0:
 		_cast_pose()
 	if lock > 0.0:
