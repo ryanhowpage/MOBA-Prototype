@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
+		{"date":"2026-12-22","title":"A Death Recap; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
+			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
 			"New: Match History, in the Collection and your Profile. It lists your last 50 online matches; click one for everyone's scoreboard, builds, damage and other stats. Watch Replay plays a match while the server still has its recording and your game is on the same version. Matches you already played signed in are there too.",
 			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
 			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",

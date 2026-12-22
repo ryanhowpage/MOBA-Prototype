@@ -197,6 +197,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("reactor_watch_client"))],
 	"stat_points_online": [srv(t("stat_points_server")), run(t("stat_points_client"))],
 	"shop_dead_online": [srv(t("shop_dead_server")), run(t("shop_dead_client"))],
+	"death_recap_online": [srv(t("death_recap_server")), run(t("death_recap_client"))],
 	"forge_core_online": [srv(t("forge_core_server")), run(t("forge_core_client"))],
 	"charge_online": [srv(t("charge_online_server"), "--map=prime"), run(t("charge_online_client"))],
 	"charge_shear_online": [srv(t("charge_online_server"), "--map=prime"),

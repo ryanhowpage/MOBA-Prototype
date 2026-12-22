@@ -315,7 +315,8 @@ signal disconnected
 ##      never merged under that number).
 ## 143: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title,
 ##      banner and Voyager mastery on seat cards, and the owner's look on wards.
-const PROTOCOL_VERSION := 143
+## 144: private state carries "recap", what killed you (core/death_recap.gd).
+const PROTOCOL_VERSION := 144
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -3221,6 +3222,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
 		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "marks": _mark_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
+		"recap": c.last_recap if not c.alive else {},
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
 		"talents": c.talent_picks.duplicate(), "stat_points": c.stat_point_picks.duplicate(),
@@ -5547,6 +5549,8 @@ func host_local_server(server_port: int, size: int, map := "", record := false) 
 	var args := PackedStringArray()
 	if OS.has_feature("editor") or not OS.has_feature("template"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	# Its own log: two games writing one godot.log garble it.
+	args.append_array(["--log-file", ProjectSettings.globalize_path("user://logs/hosted_server.log")])
 	args.append_array(["--headless", "--", "--server", "--port=%d" % server_port, "--team-size=%d" % size])
 	if map != "":
 		args.append("--map=" + map)
