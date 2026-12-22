@@ -42,6 +42,9 @@ var _seam := false
 var _core_mat: StandardMaterial3D
 var _scorch_mat: StandardMaterial3D
 var _embers: CPUParticles3D
+## A Voyager's own effects draw this trail (FxKit.trail) and animate it.
+var _own := false
+var _edges: Node3D
 
 
 ## Makes a trail for `caster` from `from` to `to` and adds it to the world.
@@ -83,6 +86,11 @@ func _exit_tree() -> void:
 
 func time_left() -> float:
 	return maxf(0.0, duration - _time)
+
+
+## How hard it flares after ignite(): 1 at once, then down to 0 in half a second.
+func flare() -> float:
+	return _flare
 
 
 func _process(delta: float) -> void:
@@ -154,7 +162,7 @@ static func on_own_trail(u) -> bool:
 ## Flashover: a bright flare along the trail (drawn on every screen).
 func ignite() -> void:
 	_flare = 1.0
-	if not AbilityFx.enabled():
+	if _own or not AbilityFx.enabled():
 		return
 	var n := maxi(2, int(a.distance_to(b) / 1.2) + 1)
 	for i in n:
@@ -171,6 +179,9 @@ func _animate() -> void:
 	if _root == null:
 		return
 	var fade := clampf(minf(_time / 0.15, (duration - _time) / 0.5), 0.0, 1.0)
+	if _own:
+		_edges.scale = Vector3.ONE * maxf(fade, 0.01)
+		return
 	if _seam:
 		_animate_seam(fade)
 		return
@@ -216,9 +227,15 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_root.rotation.y = atan2(dir.x, dir.z)
+	var kit := FxKit.of(rec.key)
+	_own = kit != null and kit.trail(self, _root, rec)
+	if _own:
+		_build_edges(tc, length)
+		return
 	if FxCatalog.trail_look(fx_style, look) == "seam":
 		_build_seam(rec, tc, length)
 		return
+	_build_edges(tc, length)
 	var strip := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(width * 0.8, 0.04, length + width * 0.5)
@@ -229,16 +246,6 @@ func _build_visual() -> void:
 	strip.material_override = _mat
 	strip.position.y = 0.03
 	_root.add_child(strip)
-	# Team edges down both sides.
-	var em := BoxMesh.new()
-	em.size = Vector3(0.06, 0.05, length + width * 0.5)
-	var edge_mat := DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
-	for s in [-1.0, 1.0]:
-		var edge := MeshInstance3D.new()
-		edge.mesh = em
-		edge.material_override = edge_mat
-		edge.position = Vector3(s * width * 0.45, 0.04, 0)
-		_root.add_child(edge)
 	var accent_mat := DarkRelay.glow_mat(_accent, 1.8 if look == "frost" else 2.6)
 	var n := maxi(2, int(length / 0.7) + 1)
 	for i in n:
@@ -260,6 +267,21 @@ func _build_visual() -> void:
 			m.position = Vector3(x, pm2.size.y * 0.5, z)
 		m.material_override = accent_mat
 		_root.add_child(m)
+
+
+## Team edges down both sides: whose trail it is and how wide it really is.
+func _build_edges(tc: Color, length: float) -> void:
+	_edges = Node3D.new()
+	_root.add_child(_edges)
+	var em := BoxMesh.new()
+	em.size = Vector3(0.06, 0.05, length + width * 0.5)
+	var edge_mat := DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
+	for s in [-1.0, 1.0]:
+		var edge := MeshInstance3D.new()
+		edge.mesh = em
+		edge.material_override = edge_mat
+		edge.position = Vector3(s * width * 0.45, 0.04, 0)
+		_edges.add_child(edge)
 
 
 ## Molten Breach's seam: the ground torn open along the charge. A dark
