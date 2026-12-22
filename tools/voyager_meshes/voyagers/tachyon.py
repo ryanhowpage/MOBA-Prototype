@@ -375,7 +375,7 @@ def arm(b, name, side):
     pn = [fore.around(90 * side, y, .018) for y in (-.372, -.430, -.500)]
     add(vm.ribbon([p for p, _ in pn], [m for _, m in pn], .012, .006, [.022, .016, .008]), VIOLET_S)
     add(vm.band(-.548, -.528, .049, .053, 2.1, .010, 12), GOLD)
-    add(k.fist(side, .021), GLOVE, tr(.002 * side, -.618, -.068))
+    add(k.fist(-side, .021), GLOVE, tr(.002 * side, -.618, -.068))
 
 
 # ------------------------------------------------------------------ pistols
