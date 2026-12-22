@@ -139,6 +139,7 @@ class Trail extends Node3D:
 		var root := AbilityFx.spawn_root(from, life * 1.3)
 		if root == null:
 			return
+		root.name = "TrailPuffs"
 		way = way.normalized()
 		var side := way.cross(Vector3.UP)
 		var puffs := []
