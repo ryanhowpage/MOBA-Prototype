@@ -8,7 +8,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).parent
 PLUGIN = HERE / "com.relaymoba.stream.sdPlugin"
 IMG = PLUGIN / "img"
-VERSION = "1.1.0.0"
+VERSION = "1.2.0.0"
 
 # id, name, tooltip. The order is the order in the Stream Deck list.
 ACTIONS = [
@@ -32,11 +32,13 @@ ACTIONS = [
 
 def main():
     icons = json.loads(subprocess.check_output(["node", "-e", "process.stdout.write(JSON.stringify(require('./icons.js')))"], cwd=PLUGIN))
+    resting = json.loads(subprocess.check_output(["node", "-e", "const f = require('./face.js'); process.stdout.write(JSON.stringify(Object.fromEntries(Object.keys(f.NAMES).map(k => [k, [f.NAMES[k], f.svg(k)]]))))"], cwd=PLUGIN))
+    assert {k: v[0] for k, v in resting.items()} == {k: n for k, n, _ in ACTIONS}, "the names here and in face.js differ"
     IMG.mkdir(exist_ok=True)
     for key, *_ in ACTIONS:
         shape = icons[key]
         (IMG / f"{key}-list.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="22 10 100 100"><g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{shape}</g></svg>\n')
-        (IMG / f"{key}.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" fill="#121829"/><g fill="none" stroke="#E8ECF4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">{shape}</g></svg>\n')
+        (IMG / f"{key}.svg").write_text(resting[key][1] + "\n")
     logo = Image.open(HERE.parent / "stream_app/art/app-icon.png").convert("RGBA")
     for size, name in ((256, "plugin"), (512, "plugin@2x")):
         logo.resize((size, size), Image.LANCZOS).save(IMG / f"{name}.png")
