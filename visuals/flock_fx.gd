@@ -18,15 +18,10 @@ class Flock extends Node3D:
 	var age := 0.0
 	## How high it flies off the deck.
 	var tall := 0.0
-	## Off hides it at once (a shot that has landed, someone out of sight).
-	var held := Callable()
-
 	func _process(delta: float) -> void:
 		age += delta
 		for m in mats:
 			m.set_shader_parameter("age", age)
-		if held.is_valid():
-			visible = held.call()
 
 
 ## Flies `runs` of `mesh` under `root`, each about `size` m wide. `paint` is

@@ -20,7 +20,7 @@ vec3 flown(mat4 m, float t, float secs, float seed) {
 	float hover = bob * sin(t * 6.0 + seed * 40.0);
 	if (circling > 0.5) {
 		float a = 6.2831853 * t / secs;
-		float w = mix(wide.x, wide.y, 1.0 - pow(1.0 - clamp(t / max(life, 0.05), 0.0, 1.0), 2.0));
+		float w = mix(wide.x, wide.y, 1.0 - pow(max(1.0 - max(t, 0.0) / max(life, 0.05), 0.00001), 2.0));
 		return m[3].xyz + (m[0].xyz * cos(a) + m[2].xyz * sin(a)) * w + m[1].xyz + vec3(0.0, hover, 0.0);
 	}
 	float u = clamp(t / secs, 0.0, 1.0);

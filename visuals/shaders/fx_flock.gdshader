@@ -55,6 +55,6 @@ void fragment() {
 	ALBEDO = mix(mix(body.rgb, trim.rgb, parts.g), light.rgb, parts.r);
 	ROUGHNESS = 0.38;
 	METALLIC = 0.25 * (1.0 - parts.r);
-	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
+	float edge = pow(max(1.0 - dot(n, VIEW), 0.00001), 3.0);
 	EMISSION = light.rgb * (glow * parts.r + 0.35 * edge) + trim.rgb * 0.12 * parts.g;
 }

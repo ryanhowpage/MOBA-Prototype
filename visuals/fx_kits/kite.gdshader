@@ -19,7 +19,7 @@ float motif(vec2 p, float r, float a, float t) {
 	}
 	if (pattern == 1) {
 		// Exhaust streaks blown outward.
-		float s = pow(abs(cos(a*9.0)), 14.0);
+		float s = pow(max(abs(cos(a*9.0)), 0.00001), 14.0);
 		return s*smoothstep(0.2, 0.4, r)*(0.35 + 0.65*step(0.5, fract(r*3.0 - t*2.4)));
 	}
 	if (pattern == 2) {

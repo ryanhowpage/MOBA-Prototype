@@ -37,9 +37,9 @@ void fragment() {
 		discard;
 	}
 	float d = abs(UV.y * 2.0 - 1.0);
-	float halo = pow(max(1.0 - d, 0.0), 1.8);
-	float core = exp(-d * d * 30.0) * pow(max(1.0 - UV.x, 0.0), 2.0);
-	float a = (halo * 0.7 + core * 0.5) * pow(max(1.0 - UV.x, 0.0), 1.4) * shown * strength;
+	float halo = pow(max(1.0 - d, 0.00001), 1.8);
+	float core = exp(-d * d * 30.0) * pow(max(1.0 - UV.x, 0.00001), 2.0);
+	float a = (halo * 0.7 + core * 0.5) * pow(max(1.0 - UV.x, 0.00001), 1.4) * shown * strength;
 	vec3 col = mix(mix(deep.rgb, mid.rgb * 1.5, smoothstep(0.1, 0.6, halo)), hot.rgb * 2.0, core * 0.8);
 	ALBEDO = col * a;
 	ALPHA = clamp(a * 0.8, 0.0, 1.0);

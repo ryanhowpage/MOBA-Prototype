@@ -71,7 +71,7 @@ void fragment() {
 		discard;
 	}
 	float d = abs(UV.y * 2.0 - 1.0);
-	float halo = pow(max(1.0 - d, 0.0), 2.4);
+	float halo = pow(max(1.0 - d, 0.00001), 2.4);
 	float core = exp(-d * d * 90.0);
 	float ends = mix(1.0, smoothstep(1.0, 0.3, along), COLOR.r);
 	float a = (halo * 0.55 + core * 0.9) * flick * ends * (1.0 - smoothstep(0.55, 1.0, up)) * strength;

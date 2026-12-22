@@ -33,7 +33,7 @@ func _braid(root: Node3D, r: float, high: float, life: float, delay := 0.0, turn
 	for i in 2:
 		StrandFx.up(root, StrandFx.helix(turns, 0.75), VIOLET if i == 0 else ROSE,
 			[[Transform3D(Basis(Vector3.UP, PI * i) * Basis.from_scale(Vector3(r, high, r)), Vector3(0, 0.05, 0)), delay, 0.26]], life,
-			{"spin": 10.0, "draw_time": delay + 0.2, "beads": 4.0, "bead_speed": 2.0})
+			{"spin": 10.0, "draw_time": 0.2, "beads": 4.0, "bead_speed": 2.0})
 
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:

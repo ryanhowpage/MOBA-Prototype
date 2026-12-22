@@ -48,7 +48,7 @@ void vertex() {
 	float life = max(INSTANCE_CUSTOM.y, 0.05);
 	up = clamp(t / life, 0.0, 1.0);
 	shown = t > 0.0 && t < life ? 1.0 : 0.0;
-	float size = mix(swell.x, swell.y, 1.0 - pow(1.0 - up, 2.0));
+	float size = mix(swell.x, swell.y, 1.0 - (1.0 - up)*(1.0 - up));
 	float x = UV.x;
 	if (bars > 0.0) {
 		x = (floor(x * bars) + 0.5) / bars;
