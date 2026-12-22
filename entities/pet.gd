@@ -22,6 +22,8 @@ extends Unit
 ## PetData (ChampionData.pet), changed by talents' pet_mods.
 
 const LEAP_SPEED := 16.0
+## The leap still hits a target that ran this far (m) out of ram range in the air.
+const LEAP_SLACK := 3.0
 const HEEL_SPEED := 18.0
 const STAT_SYNC := 0.25
 ## Health per second at the fountain, as a share of max health.
@@ -402,7 +404,8 @@ func _land_leap() -> void:
 	var t = _leap_target
 	_leap_target = null
 	_leap_ability = null
-	if a == null or not _valid_enemy(t) or not in_attack_range(t):
+	if a == null or not _valid_enemy(t) \
+			or Game.flat_dist(global_position, t.global_position) > attack_range + LEAP_SLACK + radius + t.radius:
 		return
 	var o = owner_champ
 	var dmg := AbilityRunner.scaled_damage(o, a)

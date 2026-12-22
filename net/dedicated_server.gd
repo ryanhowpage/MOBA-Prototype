@@ -302,7 +302,9 @@ signal disconnected
 ## 133: team and spectator Reactor bonuses and the owner's Module deadline.
 ## 134: Patch 0.17 on LIVE (main only: DEV 133 without Stowaway, Torque and Klaxon).
 ## 135: DEV after Patch 0.17; same messages as 133, a number LIVE never uses.
-const PROTOCOL_VERSION := 135
+## 136: private state carries "timed_stats" (every timed bonus) and the pet's
+##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
+const PROTOCOL_VERSION := 136
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
