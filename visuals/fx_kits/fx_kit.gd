@@ -147,3 +147,10 @@ func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bo
 ## `w` thick. True when this is the whole picture instead of the plain beam.
 func lit(_beam, _a: Vector3, _b: Vector3, _w: float, _rec: Dictionary) -> bool:
 	return false
+
+
+## A hold-to-charge ability getting ready. Called once; `root` stays at the
+## Voyager's feet and shows only while it charges. charge.fraction() is how
+## full it is, 0 to 1.
+func charging(_charge: ChargeFx, _root: Node3D, _rec: Dictionary) -> void:
+	pass
