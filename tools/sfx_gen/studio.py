@@ -416,6 +416,15 @@ def gravity(r, d, f=46, amp=None):
     return drive(mix(x * 0.6 * slow(r, d, 5, 0.6, 1.0), shiver), 1.6) * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
 
 
+def swarm(r, d, f=190, n=7, amp=None, spread=0.12, soft=2600):
+    """Wings beating, each on its own note and wandering: bees or small drones."""
+    x = np.zeros(n_of(d))
+    for _ in range(n):
+        g = f * (1 + spread * r.uniform(-1, 1)) * slow(r, d, 6, 0.94, 1.06)
+        x += tone(g, shape="saw", ph=r.uniform(0, 6)) * slow(r, d, 5, 0.1, 1.0)
+    return bp(x, 150, soft) / n ** 0.5 * 0.7 * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
+
+
 # ------------------------------------------------------------------ light and energy
 
 def shimmer(r, d, notes, amp=None, density=22, mat="glass"):
