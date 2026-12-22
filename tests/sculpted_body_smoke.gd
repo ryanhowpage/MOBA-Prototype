@@ -11,6 +11,7 @@ extends Node
 ##   godot --headless --path . res://tests/sculpted_body_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
 const POSES := preload("res://tools/blended_bodies/export_parts.gd")
 var _failures := 0
 
@@ -22,9 +23,9 @@ func _ready() -> void:
 			ids.append(f.get_basename())
 	_check(not ids.is_empty(), "found %d sculpted meshes" % ids.size())
 	for id in ids:
-		_check(ResourceLoader.exists("res://data/%s.tres" % id), "%s has Voyager data" % id)
-		var data: ChampionData = load("res://data/%s.tres" % id)
-		var m := ChampionModel.create(data, Color(0.3, 0.55, 1.0))
+		_check(ResourceLoader.exists("res://data/%s.tres" % AnyModel.PETS.get(id, id)), "%s has Voyager data" % id)
+		var data: ChampionData = AnyModel.data(id)
+		var m := AnyModel.create(id, Color(0.3, 0.55, 1.0))
 		add_child(m)
 		_check(m.sculpted != null, "%s attaches its sculpted mesh" % id)
 		if m.sculpted == null:
@@ -342,7 +343,7 @@ static func _on_scaled(B: PackedInt32Array, W: PackedFloat32Array, v: int, scale
 func _stale_check(id: String) -> void:
 	SculptedBody.enabled = false
 	BlendedBody.enabled = false
-	var plain := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+	var plain := AnyModel.create(id, Color(0.3, 0.55, 1.0))
 	SculptedBody.enabled = true
 	BlendedBody.enabled = true
 	var mesh: ArrayMesh = load(SculptedBody.DIR + id + ".res")
