@@ -210,7 +210,7 @@ def wing_case(b, s, key, gem_role):
         # The burst: crystal crowds out of the hole.
         c = on(HOLE_T, HOLE_A, -0.22)
         up = out(HOLE_T, HOLE_A)
-        for x, z, h, r, lit in ((0.0, 0.0, 0.84, 0.110, 1), (0.09, 0.11, 0.62, 0.085, 1), (-0.07, 0.08, 0.50, 0.080, 0),
+        for x, z, h, r, lit in ((0.0, 0.0, 1.02, 0.115, 1), (0.09, 0.11, 0.70, 0.085, 1), (-0.07, 0.08, 0.50, 0.080, 0),
                                 (0.10, -0.09, 0.56, 0.085, 0), (-0.07, -0.11, 0.62, 0.085, 0)):
             d = (up + Vector((s * x * 2.4, 0.12, z * 2.4 - 0.10))).normalized()
             b.add(gem(h, r, 6, 0.12), gem_role if lit else PAINT, bone, at=key, local=aim(c + Vector((s * x, 0, z)), d), flat=True, ao=not lit,
@@ -223,7 +223,7 @@ def wing_case(b, s, key, gem_role):
         growth(-0.68, 0, 0.42, 0.080, seed=1)
         growth(0.44, 38, 0.32, 0.070, seed=2, shards=2)
     else:
-        growth(-0.54, 4, 0.62, 0.105, seed=0, shards=4)
+        growth(-0.54, 4, 0.84, 0.115, seed=0, shards=4)
         growth(-0.70, 48, 0.36, 0.070, seed=3, shards=2)
         # Station hull healed into the shell: a pale plate, its stripe and bolts.
         tt = [-0.24, -0.21, -0.02, -0.01, 0.12, 0.13, 0.24, 0.27]
@@ -321,16 +321,16 @@ def torso(b, seam):
 
     # Tail: lapped rings under the cases, a lit gap between each pair.
     tail = b.bone("tail")
-    z = 0.10
+    z = 0.19
     for i, (rx, ry) in enumerate(((0.40, 0.23), (0.31, 0.185), (0.21, 0.135))):
         rings = [(z, rx * 0.92, ry * 0.9, 2.3), (z - 0.03, rx, ry, 2.3), (z - 0.13, rx * 0.97, ry * 0.96, 2.3), (z - 0.17, rx * 0.86, ry * 0.84, 2.3)]
         m = tr(0, -0.05 - 0.022 * i, 0) @ rot(90 + 5 * i, 0, 0)
-        b.add(body(rings, 12, 0.0, 0.9 if i == 2 else 0.1), PAINT, tail, at="tail", local=m, color=fade(BONE if i < 2 else SHELL_DEEP, SHELL, z - 0.17, z - 0.09))
+        b.add(body(rings, 12, 0.0, 0.5 if i == 2 else 0.1), PAINT, tail, at="tail", local=m, color=fade(BONE if i < 2 else SHELL_DEEP, SHELL, z - 0.17, z - 0.09))
         if i < 2:
             b.add(body([(z - 0.15, rx * 0.80, ry * 0.8, 2.3), (z - 0.21, rx * 0.80, ry * 0.8, 2.3)], 12), seam, tail, at="tail", local=m, ao=False)
         z -= 0.165
     for s in (-1, 1):
-        b.add(spike([(s * 0.13, -0.09, -0.30), (s * 0.20, -0.06, -0.36), (s * 0.14, 0.03, -0.44)], 0.060, 6), PAINT, tail, at="tail", color=fade(BONE_DARK, BONE, -0.36, -0.48, 2))
+        b.add(spike([(s * 0.13, -0.09, -0.21), (s * 0.20, -0.06, -0.28), (s * 0.14, 0.03, -0.37)], 0.060, 6), PAINT, tail, at="tail", color=fade(BONE_DARK, BONE, -0.26, -0.35, 2))
 
 
 def head(b, gem_role):
