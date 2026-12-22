@@ -56,7 +56,7 @@ func _ready() -> void:
 		var keep: PackedStringArray = mesh.get_meta("keep")
 		var drawn_wrong := 0
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
-			if mi == sb.body:
+			if mi == sb.body or _on_prop(m, mi):
 				continue
 			var kept := BlendedBody.index_path(m, mi) in keep
 			if kept != (mi.layers != 0):
@@ -72,6 +72,16 @@ func _ready() -> void:
 		_stale_check(id)
 	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## True for a part of a model carried along with its own NpcSculpt set (Sharkbite's
+## Jarvis, javelin and warning fin); npc_sculpt_smoke checks those.
+func _on_prop(m: Node, part: Node) -> bool:
+	while part != m:
+		if part.has_meta("npc_sculpt"):
+			return true
+		part = part.get_parent()
+	return false
 
 
 ## Plain bones sit exactly on the nodes they follow through a walk.
