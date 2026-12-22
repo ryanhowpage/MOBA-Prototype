@@ -12,6 +12,7 @@ module.exports = {
   step: '<path d="M38 62l22 22l46-48"/>',
   starting: '<circle cx="72" cy="60" r="32"/><path d="M72 42v18l14 10"/>',
   gameplay: '<path d="M36 34h72v52h-72zM58 98h28"/><path d="M64 48l20 12l-20 12z" fill="#fff"/>',
+  claude: '<path d="M34 34h52v52h-52zM96 34h14v18h-14zM96 64h14v22h-14zM46 50h28M46 62h20"/>',
   both: '<path d="M34 34h28v56h-28zM72 34h38v34h-38zM72 80h38"/>',
   demo: '<path d="M34 34h52v52h-52zM96 34h14v30h-14zM96 76h14"/>',
   break: '<path d="M58 38v44M86 38v44"/>',

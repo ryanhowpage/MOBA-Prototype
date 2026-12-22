@@ -18,6 +18,7 @@ const layoutVersion = 1
 const (
 	sceneStarting = "Starting Soon"
 	sceneGame     = "Gameplay"
+	sceneClaude   = "Claude Big"
 	sceneBoth     = "Claude + Demo"
 	sceneDemo     = "Demo Big"
 	sceneBreak    = "Break"
@@ -36,10 +37,10 @@ const (
 
 // sceneOrder is the order of the buttons in the app. OBS lists new scenes in
 // the order they are made.
-var sceneOrder = []string{sceneStarting, sceneGame, sceneBoth, sceneDemo, sceneBreak, sceneEnding, sceneHidden}
+var sceneOrder = []string{sceneStarting, sceneGame, sceneClaude, sceneBoth, sceneDemo, sceneBreak, sceneEnding, sceneHidden}
 
 var pages = map[string]string{
-	sceneStarting: "starting", sceneGame: "gameplay", sceneBoth: "dev-both", sceneDemo: "dev-demo",
+	sceneStarting: "starting", sceneGame: "gameplay", sceneClaude: "dev-claude", sceneBoth: "dev-both", sceneDemo: "dev-demo",
 	sceneBreak: "break", sceneEnding: "ending", sceneHidden: "hidden",
 }
 
@@ -59,6 +60,8 @@ var layout = map[string][]place{
 	sceneStarting: {full(overlayName(sceneStarting)), {srcAlerts, 760, 40, 400, 300, false}},
 	sceneGame: {{srcGameSound, 0, 0, 0, 0, false}, full(srcGame), {srcCamera, 1564, 560, 340, 191, true},
 		full(overlayName(sceneGame)), {srcChat, 16, 318, 320, 240, false}, {srcAlerts, 1340, 70, 400, 300, false}},
+	sceneClaude: {{srcGameSound, 0, 0, 0, 0, false}, {srcClaude, 24, 132, 1456, 920, false}, {srcCamera, 1504, 132, 392, 294, true},
+		full(overlayName(sceneClaude)), {srcChat, 1504, 758, 392, 294, false}, {srcAlerts, 552, 180, 400, 300, false}},
 	sceneBoth: {{srcGameSound, 0, 0, 0, 0, false}, {srcClaude, 24, 132, 736, 920, false}, {srcDemo, 784, 132, 1112, 626, false},
 		{srcCamera, 1200, 812, 312, 240, true}, full(overlayName(sceneBoth)),
 		{srcChat, 1536, 812, 360, 240, false}, {srcAlerts, 1140, 180, 400, 300, false}},

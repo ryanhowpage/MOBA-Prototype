@@ -79,12 +79,16 @@ func (e *engine) overlaySettings() obj {
 			game["record"] = fmt.Sprintf("%dW %dL", e.game.wins, e.game.losses)
 		}
 	}
+	since := int64(0)
+	if !e.since.IsZero() {
+		since = e.since.UnixMilli()
+	}
 	return obj{
 		"streamer": s.Streamer, "link": "relaymoba.com", "camera": s.Camera != "" && s.CameraOn,
 		"chat":     s.widgetURL(srcChat) != "",
 		"game":     game,
 		"dev":      obj{"task": s.Task, "demoLabel": s.DemoLabel, "steps": steps},
-		"starting": obj{"title": s.StartTitle, "today": s.StartText, "minutes": s.StartMinutes},
+		"starting": obj{"title": s.StartTitle, "today": s.StartText, "minutes": s.StartMinutes, "since": since},
 		"break":    obj{"title": "Back in a moment", "today": s.BreakText},
 		"ending":   obj{"title": "Thanks for watching", "today": s.EndText},
 	}
@@ -111,6 +115,8 @@ func (e *engine) do(o order) error {
 		return e.openClips()
 	case "sound":
 		return e.toggleSound(o.Value)
+	case "timer":
+		return e.restartTimer()
 	case "start_obs":
 		if obsRunning() {
 			return errors.New("OBS is already open")
@@ -127,7 +133,11 @@ func (e *engine) do(o order) error {
 		}
 		return e.setUp(c, o.Action == "reset")
 	case "shape":
+		// The frame of the scene on show, if it has the Claude window large.
 		p := layout[sceneBoth][1]
+		if now := e.state()["scene"]; now == sceneClaude {
+			p = layout[sceneClaude][1]
+		}
 		return shapeWindow(e.settings().windowFor(srcClaude), int(p.w), int(p.h))
 	case "next_step":
 		return e.change(func(s *settings) error {

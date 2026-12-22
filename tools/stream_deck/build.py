@@ -8,7 +8,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).parent
 PLUGIN = HERE / "com.relaymoba.stream.sdPlugin"
 IMG = PLUGIN / "img"
-VERSION = "1.0.0.0"
+VERSION = "1.1.0.0"
 
 # id, name, tooltip. The order is the order in the Stream Deck list.
 ACTIONS = [
@@ -22,6 +22,7 @@ ACTIONS = [
     ("step", "Next Step", "Ticks off the current step on the development scenes."),
     ("starting", "Starting Soon", "Shows the Starting Soon scene."),
     ("gameplay", "Gameplay", "Shows the Gameplay scene."),
+    ("claude", "Claude Big", "Shows the Claude window large, with your camera and chat beside it."),
     ("both", "Claude + Demo", "Shows Claude and your demo side by side."),
     ("demo", "Demo Big", "Shows your demo large, with Claude beside it."),
     ("break", "Break", "Shows the Break scene."),
