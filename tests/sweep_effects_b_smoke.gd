@@ -19,6 +19,7 @@ func _ready() -> void:
 	await _launch()
 	await _hidden()
 	await _spent()
+	await _removed()
 	get_tree().quit(int(failures > 0))
 
 
@@ -119,4 +120,25 @@ func _spent() -> void:
 	var shell = ally.get_node_or_null("PatchShell")
 	_check(shell != null and shell._start == 80.0, "V17 late snapshot supplies shield")
 	ally.free()
+	src.free()
+
+
+class EffectErrors extends Logger:
+	var count := 0
+
+	func _log_error(_fn: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, kind: int, _trace: Array[ScriptBacktrace]) -> void:
+		if kind == ERROR_TYPE_SCRIPT or "Lambda capture" in (code + rationale):
+			count += 1
+
+
+func _removed() -> void:
+	var errors := EffectErrors.new()
+	OS.add_logger(errors)
+	var src := _actor(30)
+	var ally := _actor(36)
+	BivouacFx.patch_throw(src, ally, FxCatalog.recipe("bivouac:W"))
+	ally.free()
+	await get_tree().create_timer(0.95).timeout
+	OS.remove_logger(errors)
+	_check(errors.count == 0 and find_child("PatchPanel", true, false) == null, "V43 removed recipient leaves no panel or capture error")
 	src.free()

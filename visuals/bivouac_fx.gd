@@ -160,19 +160,20 @@ static func patch_throw(src, target, rec: Dictionary, secs := W_SHIELD) -> void:
 	tw.tween_property(panel, "rotation:x", PI * 0.5, maxf(fly, 0.05))
 	tw.chain().tween_callback(func() -> void:
 		panel.visible = false
-		if AbilityFx._ok(target):
-			var snap := AbilityFx.attach_root(target, 0.6)
+		var ally = recipient.get_ref()
+		if AbilityFx._ok(ally):
+			var snap := AbilityFx.attach_root(ally, 0.6)
 			if snap != null:
 				AbilityFx.flash(snap, Vector3(0, 1.0 * sc, 0), CREAM, 0.9 * sc, 0.2)
 				Kit.vent(snap, 10, 0.6 * sc, 0.5 * sc, 1.8, 1.0)
-			if peak[0] > 0.0 and target.shield <= 0.0:
+			if peak[0] > 0.0 and ally.shield <= 0.0:
 				return
 			var shell := HexShell.new()
 			shell._start = peak[0]
-			shell.target = target
+			shell.target = ally
 			shell.secs = secs
 			shell.color = rec.color
-			target.add_child(shell))
+			ally.add_child(shell))
 
 
 ## A flat hexagonal patch panel with an orange tape cross (Patch's card).
