@@ -82,8 +82,10 @@ func _pose(_delta: float) -> void:
 	_frame.rotation.x = move_blend * 0.06 + cast_pulse * 0.08 * ease01(cast_t() / 0.12)
 	_legs[0].rotation.x = r.x
 	_legs[1].rotation.x = l.x
-	_arms[0].position.z = 0.05 + attack_kick * 0.25
-	_arms[1].position.z = 0.05 - windup_blend * 0.1 + attack_kick * 0.1
+	_arms[0].position.z = 0.05
+	_arms[1].position.z = 0.05
+	_legs[0].position.z = 0.0
+	_legs[1].position.z = 0.0
 	_slat_mat.emission_energy_multiplier = 0.9 + cast_pulse * 4.0 + windup_blend
 
 	# Joints only the ability poses move start from rest each frame.
@@ -102,15 +104,28 @@ func _pose(_delta: float) -> void:
 	# Rocking at rest: the sensor bar sweeps the field side to side.
 	_sensor.rotation.y = 0.6 * sin(TAU * (motion.fidget_t(time) if motion else 0.0)) * _flourish()
 	if time > 0.0:
-		# Retract the striking piston, then drive the whole door behind it.
-		var load_arm := windup_blend * (1.0 - ease01(attack_kick * 3.0))
-		var hit := ease01(attack_kick * 1.5)
-		var recoil := sin(TAU * attack_kick) * attack_kick
-		_frame.rotation.y += 0.31 * hit - 0.26 * load_arm
-		_frame.rotation.x += 0.17 * hit - 0.09 * load_arm
-		_frame.position.z += 0.1 * hit - 0.06 * load_arm
-		_arms[0].position.z += 0.21 * hit - 0.15 * load_arm
-		_arms[0].rotation.x += 0.14 * load_arm - 0.17 * hit
+		# Plant the lead boot during the draw. Rock the other leg about
+		# its toe so the hip can follow without skidding the sole.
+		var punch := 1.0 - cast_env()
+		var planted := 1.0 - move_blend
+		var hit := ease01(attack_kick / 0.94) * punch
+		var load_arm := punch * ease01(windup_blend) * (1.0 - ease01(attack_kick * 2.0))
+		var plant := punch * planted * maxf(ease01(windup_blend), ease01(attack_kick / 0.63))
+		var recoil := punch * sin(TAU * attack_kick) * attack_kick
+		_legs[0].position.z = 0.4 * plant
+		_legs[0].position.y += 0.105 * sin(PI * plant)
+		var heel := 0.32 * hit * planted
+		_legs[1].rotation.x += heel
+		_legs[1].position.z = 0.5 * sin(heel) + 0.308 * (1.0 - cos(heel))
+		_legs[1].position.y += 0.308 * sin(heel) - 0.5 * (1.0 - cos(heel))
+		# Keep the drum inside its slide rail. Throw the striking shoulder
+		# around the other one and square the clamp as the door tips in.
+		_frame.rotation.y += 0.66 * hit - 0.24 * load_arm
+		_frame.rotation.x += 0.72 * hit - 0.16 * load_arm
+		_frame.position.z += (0.4 * hit + 0.13 * load_arm) * planted
+		_arms[0].position.z += 0.09 * hit - 0.095 * load_arm
+		_arms[0].rotation = Vector3(-0.61 * hit + 0.42 * load_arm,
+				-0.87 * hit - 0.54 * load_arm, -0.55 * load_arm + 0.18 * hit)
 		_arms[1].rotation.y += 0.44 * hit
 		_sensor.rotation.z += 0.15 * recoil
 		var run := minf(stride_scale, 1.0)
