@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,4 +64,41 @@ func TestVersionListAndNews(t *testing.T) {
 		}
 	}
 	t.Fatalf("version list: got %+v, want %+v", got, want)
+}
+
+// Signing in to an account with DEV access fills in the rows it unlocks, and
+// asking many times while the server is slow doesn't pile up requests.
+func TestVersionListAfterSignIn(t *testing.T) {
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		time.Sleep(100 * time.Millisecond)
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.accounts.mu.Lock()
+	a.accounts.Player = Player{ID: "1", Dev: true}
+	a.accounts.DevCode = "tester42"
+	a.accounts.mu.Unlock()
+	a.accountView("")
+	for range 20 {
+		go a.checkOthers()
+	}
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		v := a.View().Versions
+		a.mu.Lock()
+		busy := a.othersBusy
+		a.mu.Unlock()
+		if !busy && len(v) == 3 && v[1].State == "Not Published Yet" && v[2].State == "Not Published Yet" {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("rows not filled in after signing in: %+v", v)
+		}
+	}
+	if n := asked.Load(); n > 4 {
+		t.Fatalf("%d requests for two versions", n)
+	}
 }

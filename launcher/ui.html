@@ -241,7 +241,7 @@
 		return {headline: title.length <= 48 ? title : "What's New", patch: first.patch, date: first.date, features: features.slice(0, 3)};
 	}
 	function renderNews(v) {
-		const key = JSON.stringify([v.channel, v.busy, v.news, v.notes, v.artBase]);
+		const key = JSON.stringify([v.channel, !!v.busy && !(v.notes || []).length, v.news, v.notes, v.artBase]);
 		if (key === shownNews) return;
 		shownNews = key;
 		const notes = v.notes || [], news = v.news || newsFromNotes(notes);

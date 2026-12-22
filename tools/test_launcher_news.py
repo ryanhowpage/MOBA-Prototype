@@ -2,8 +2,10 @@
 import json
 import os
 import pathlib
+import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import launcher_news as news
 import launcher_publish as publish
@@ -18,6 +20,7 @@ class LauncherNews(unittest.TestCase):
         self.assertEqual(news.headline({"title": "Fixes for the new look: warnings, shields"}), "Fixes for the new look")
         self.assertEqual(news.headline({"title": "word " * 20}), "What's New")
         self.assertEqual(news.headline({}), "What's New")
+        self.assertEqual(news.headline({"headline": 5}), "5")  # a number would break the manifest
 
     def test_shorten(self):
         self.assertEqual(news.shorten("One thing. Another thing.", 110), "One thing.")
@@ -43,25 +46,37 @@ class LauncherNews(unittest.TestCase):
                 pathlib.Path(path).write_text(text, encoding="utf-8")
                 self.assertEqual(publish.read_news(path), (None, []))
 
+    def test_failed_picture_upload_drops_the_news_only(self):
+        put = publish.put
+
+        def no_pictures(cfg, key, body, content_type, **kw):
+            if content_type == "image/jpeg":
+                raise SystemExit("HTTP 503")
+            put(cfg, key, body, content_type, **kw)
+
+        with patch.object(publish, "put", no_pictures):
+            root, manifest = self.publish_build()
+        self.assertNotIn("news", manifest)
+        self.assertTrue(manifest["notes"])
+
     def test_published_build(self):
-        with tempfile.TemporaryDirectory() as d:
-            game, bucket = os.path.join(d, "game"), pathlib.Path(d, "bucket")
-            os.mkdir(game)
-            pathlib.Path(game, "Game.exe").write_bytes(b"game")
-            env = {k: os.environ.get(k) for k in ("RELAY_S3_ENDPOINT", "RELAY_S3_BUCKET")}
-            os.environ.update(RELAY_S3_ENDPOINT=bucket.as_uri(), RELAY_S3_BUCKET="relay-updates")
-            try:
-                publish.main(["--env-file", os.path.join(d, "none.env"), "build", "--channel", "main", "--live-approved",
-                              "--dir", game, "--exe", "Game.exe", "--notes", str(REPO / "data" / "patch_notes.json")])
-            finally:
-                for k, v in env.items():
-                    os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
-            root = bucket / "relay-updates"
-            manifest = json.loads((root / "channels/main/manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual([f["path"] for f in manifest["files"]], ["Game.exe"])  # art isn't installed
-            for v in manifest["news"]["hero"] + manifest["news"]["voyagers"]:
-                data = (root / "objects" / v["image"][:2] / v["image"]).read_bytes()
-                self.assertEqual(data[:2], b"\xff\xd8")
+        root, manifest = self.publish_build()
+        self.assertEqual([f["path"] for f in manifest["files"]], ["Game.exe"])  # art isn't installed
+        for v in manifest["news"]["hero"] + manifest["news"]["voyagers"]:
+            data = (root / "objects" / v["image"][:2] / v["image"]).read_bytes()
+            self.assertEqual(data[:2], b"\xff\xd8")
+
+    def publish_build(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        game, bucket = os.path.join(d, "game"), pathlib.Path(d, "bucket")
+        os.mkdir(game)
+        pathlib.Path(game, "Game.exe").write_bytes(b"game")
+        with patch.dict(os.environ, RELAY_S3_ENDPOINT=bucket.as_uri(), RELAY_S3_BUCKET="relay-updates"):
+            publish.main(["--env-file", os.path.join(d, "none.env"), "build", "--channel", "main", "--live-approved",
+                          "--dir", game, "--exe", "Game.exe", "--notes", str(REPO / "data" / "patch_notes.json")])
+        root = bucket / "relay-updates"
+        return root, json.loads((root / "channels/main/manifest.json").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

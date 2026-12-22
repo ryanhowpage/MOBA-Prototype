@@ -61,9 +61,9 @@ def shorten(text, limit):
 
 def headline(entry):
     if entry.get("headline"):
-        return entry["headline"]
+        return str(entry["headline"])
     if entry.get("heading"):
-        return entry["heading"]
+        return str(entry["heading"])
     # DEV titles list a whole day: keep the first item.
     title = re.split(r"[,:;.](?:\s|$)", entry.get("title", ""), maxsplit=1)[0].strip()
     return title if 0 < len(title) <= HEADLINE_MAX else "What's New"

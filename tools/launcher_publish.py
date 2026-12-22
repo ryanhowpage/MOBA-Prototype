@@ -350,7 +350,12 @@ def cmd_build(args, cfg):
     if args.dry_run:
         print(json.dumps(manifest, indent=2)[:4000])
         return
-    sent, skipped = upload_objects(cfg, files + pictures)
+    sent, skipped = upload_objects(cfg, files)
+    try:
+        upload_objects(cfg, pictures)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        print("warning: the launcher news pictures did not upload, so this build has no news page (%s)" % e)
+        manifest.pop("news", None)
     body = json.dumps(manifest, indent=1).encode("utf-8")
     cp = channel_path(cfg, args.channel)
     put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")

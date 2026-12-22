@@ -24,7 +24,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.11"
+const Version = "1.1.0"
 
 // vtest is the Voyager Test channel: DEV plus unreleased Voyagers, for
 // playing them against bots before they ship. The DEV tester code unlocks it.
@@ -84,7 +84,8 @@ type App struct {
 	view        View
 	checkErr    map[string]error
 	rows        map[string]string // version list states by channel, guarded by mu
-	othersMu    sync.Mutex        // one checkOthers at a time
+	othersBusy  bool              // checkOthers is running, guarded by mu
+	othersAgain bool              // and should run once more when it's done
 	betaCode    string
 	push        func(View) // sends the view to the window
 }
@@ -145,6 +146,13 @@ func NewApp(dir string) *App {
 }
 
 func (a *App) setBetaCode(code string) {
+	if code != a.betaCode {
+		for id := range a.rows {
+			if private(id) && id != a.view.Channel {
+				delete(a.rows, id)
+			}
+		}
+	}
 	a.betaCode = code
 	a.channels["beta"].Path = updater.BetaPath(code)
 	a.channels["vtest"].Path = updater.VoyagerTestPath(code)
@@ -294,16 +302,36 @@ func rowState(c *updater.Channel, err error, running bool) string {
 	return word + " · " + updater.SizeText(c.NeededBytes)
 }
 
+// othersTimeout is how long the version list waits for each answer.
+const othersTimeout = 15 * time.Second
+
 // checkOthers asks the server about every version except the picked one, for
 // the version list. It uses its own Channel values, so it never disturbs an
 // update, and leaves the picked version's row to Refresh, Press and Verify.
+// Asked again while it is running, it runs once more when it is done.
 func (a *App) checkOthers() {
-	a.othersMu.Lock()
-	defer a.othersMu.Unlock()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.othersAgain = true
+	if a.othersBusy {
+		return
+	}
+	a.othersBusy = true
+	for a.othersAgain {
+		a.othersAgain = false
+		a.mu.Unlock()
+		a.checkOthersOnce()
+		a.mu.Lock()
+	}
+	a.othersBusy = false
+}
+
+func (a *App) checkOthersOnce() {
 	for _, id := range channelIDs {
 		a.mu.Lock()
 		c := a.channels[id]
-		probe := &updater.Channel{ID: id, Path: c.Path, BaseURL: c.BaseURL, InstallDir: c.InstallDir}
+		probe := &updater.Channel{ID: id, Path: c.Path, BaseURL: c.BaseURL, InstallDir: c.InstallDir,
+			Client: updater.TimedClient(othersTimeout)}
 		skip := a.view.Channel == id || (private(id) && a.betaCode == "")
 		a.mu.Unlock()
 		if skip {
@@ -615,8 +643,8 @@ func (a *App) watchGame() {
 			// A game started from another version's page has closed.
 			for _, row := range v.Versions {
 				if row.ID != v.Channel && row.State == "Running" && !a.channels[row.ID].Running() {
+					a.update(func(*View) { delete(a.rows, row.ID) })
 					go a.checkOthers()
-					break
 				}
 			}
 		}
