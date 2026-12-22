@@ -11,6 +11,9 @@ extends Control
 ## value in each column is gold. Hover a row for its full breakdown. Hold Tab
 ## for the classic scoreboard (items and spells). Read-only.
 ##
+## Online, a match the server recorded opens on the Top Plays tab instead
+## (ui/top_plays_view.gd), with this table one tab away.
+##
 ## Rows come from MatchStats.summary_rows(): built locally offline, sent by
 ## the server online (DedicatedServer.final_stats), so everyone sees the same.
 
@@ -25,6 +28,8 @@ const ROW_H := 34.0
 const FOOT_H := 56.0
 ## The account XP strip under the table (signed-in players, online).
 const XP_H := 52.0
+## Seconds to wait for the Top Plays before showing the table instead.
+const PLAYS_WAIT := 10.0
 ## Seconds the XP bar takes to fill.
 const XP_FILL := 1.4
 ## Where the MVP's half of the hero banner starts.
@@ -93,6 +98,12 @@ var _best := {}
 var _row_rects := []  ## [Rect2, row] for hover tooltips
 var _s := 1.0  ## Design units to pixels (fit_screen).
 var _buttons: HBoxContainer
+## The Top Plays tab, or null when the match has none to show.
+var plays: TopPlaysView = null
+## The dark layer behind the screen.
+var dimmer: CanvasItem = null
+var _net: DedicatedServer
+var _last_usec := 0
 ## Single player: show the Change Voyager button (off in the Practice Range).
 var can_change_voyager := true
 
@@ -159,6 +170,8 @@ func fit_screen() -> void:
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	size = Vector2(WIDTH, h) * _s
 	position = ((view - size) * 0.5).round()
+	if plays != null:
+		plays.fit(_s)
 	if _buttons != null:
 		var want := _buttons.get_combined_minimum_size()
 		_buttons.size = want
@@ -169,8 +182,58 @@ func fit_screen() -> void:
 
 
 func height() -> float:
-	var teams := _team_ids()
-	return HERO_H + HEAD_H + teams.size() * TEAM_H + rows.size() * ROW_H + FOOT_H + (XP_H if _xp_phase != "" else 0.0)
+	var body := HEAD_H + _team_ids().size() * TEAM_H + rows.size() * ROW_H
+	if plays != null:
+		body = TopPlaysView.TAB_H + maxf(body, TopPlaysView.BODY_H)
+	return HERO_H + body + FOOT_H + (XP_H if _xp_phase != "" else 0.0)
+
+
+## Opens on the Top Plays, which the server is still cutting. Without any, or
+## if they never come, the table takes over.
+func follow_top_plays(net: DedicatedServer) -> void:
+	if not net.top_plays_coming and net.top_plays.is_empty():
+		return
+	_net = net
+	plays = TopPlaysView.new()
+	plays.screen = self
+	add_child(plays)
+	if dimmer != null:
+		plays.cut(dimmer)
+	fit_screen()
+	net.top_plays_changed.connect(_on_top_plays)
+	get_tree().create_timer(PLAYS_WAIT, true, false, true).timeout.connect(_on_plays_late)
+	if not net.top_plays.is_empty():
+		_on_top_plays()
+
+
+func _on_top_plays() -> void:
+	if plays == null:
+		return
+	if _net.top_plays.is_empty():
+		_drop_plays()
+	elif plays.clips == null:
+		var world := Game.world as ClientWorld
+		if world == null:
+			_drop_plays()
+			return
+		var player := world.open_clips()
+		player.clips = _net.top_plays
+		plays.start(player)
+		fit_screen()
+
+
+func _on_plays_late() -> void:
+	if plays != null and plays.clips == null:
+		_drop_plays()
+
+
+func _drop_plays() -> void:
+	material = null
+	if dimmer != null:
+		dimmer.material = null
+	plays.queue_free()
+	plays = null
+	fit_screen()
 
 
 ## Shows the account XP this match paid, once the account service has it.
@@ -212,6 +275,11 @@ func _sync_results(info: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
+	# The Top Plays speed time up and stop it; the countdown isn't part of them.
+	var now := Time.get_ticks_usec()
+	if plays != null and _last_usec > 0:
+		delta = (now - _last_usec) / 1000000.0
+	_last_usec = now
 	if next_draft_in > 0.0:
 		next_draft_in = maxf(0.0, next_draft_in - delta)
 	if _xp_phase == "done":
@@ -309,6 +377,8 @@ func _scoreboard_hint() -> String:
 
 func _draw() -> void:
 	_row_rects.clear()
+	if plays != null and plays.full:
+		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	var h := height()
 	var box := DarkRelay.window_style()
@@ -316,7 +386,24 @@ func _draw() -> void:
 	draw_style_box(box, Rect2(0, 0, WIDTH, h))
 	var font := get_theme_default_font()
 	_draw_hero(font)
-	var y := HERO_H
+	if plays == null or plays.tab == TopPlaysView.SCOREBOARD:
+		_draw_table(font, HERO_H + (TopPlaysView.TAB_H if plays != null else 0.0))
+	if _xp_phase != "":
+		_draw_xp(font, h - FOOT_H - XP_H)
+	var hint := _scoreboard_hint().strip_edges()
+	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
+		hint = "Space: next play      " + hint
+	if online:
+		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
+	draw_line(Vector2(12, h - FOOT_H), Vector2(WIDTH - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
+	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), hint, 14, COL_DIM)
+	if ranked_text != "":
+		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Every Voyager's numbers, by team, from `y` down.
+func _draw_table(font: Font, y: float) -> void:
 	var caps := DarkRelay.ui_font(700)
 	for i in COLUMNS.size():
 		var col: Array = COLUMNS[i]
@@ -337,16 +424,6 @@ func _draw() -> void:
 			y += ROW_H
 		# The team's color is an edge down its rows, never a fill.
 		draw_rect(Rect2(8, top + 4, 3, y - top - 6), team_color(t))
-	if _xp_phase != "":
-		_draw_xp(font, h - FOOT_H - XP_H)
-	var hint := _scoreboard_hint().strip_edges()
-	if online:
-		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
-	draw_line(Vector2(12, h - FOOT_H), Vector2(WIDTH - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
-	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), hint, 14, COL_DIM)
-	if ranked_text != "":
-		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Your account level, its bar filling up, and what the match paid.
@@ -555,12 +632,15 @@ func _is_me(r: Dictionary) -> bool:
 ## Row `r`'s Voyager portrait (AbilityIcons.portrait, from the row's
 ## "champion" resource path).
 func _draw_portrait(r: Dictionary, rect: Rect2) -> void:
-	draw_rect(rect, DarkRelay.HULL)
-	var path: String = r.get("champion", "")
+	draw_voyager(self, r.get("champion", ""), rect)
+
+
+static func draw_voyager(on: CanvasItem, path: String, rect: Rect2) -> void:
+	on.draw_rect(rect, DarkRelay.HULL)
 	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
 	if d is ChampionData:
-		draw_texture_rect(AbilityIcons.portrait(d), rect, false)
-	draw_rect(rect, Color(DarkRelay.HULL_EDGE, 1.0), false, 1.0)
+		on.draw_texture_rect(AbilityIcons.portrait(d), rect, false)
+	on.draw_rect(rect, Color(DarkRelay.HULL_EDGE, 1.0), false, 1.0)
 
 
 ## A team's heading: its name in its color, then its totals.

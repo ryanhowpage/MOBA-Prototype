@@ -222,6 +222,14 @@ ONLINE: dict[str, list[dict]] = {
 	"loading_progress_online": [run(t("loading_progress_online"))],
 	"lore_bonds_online": [run(t("lore_bonds_online"))],
 	"reactor_page_online": [srv(SERVER), run(t("reactor_page_online"))],
+	"top_plays_online": [
+		srv(t("top_plays_online_server"), "--map=prime", "--team-size=5", "--record", "--replay-dir={tmp}/replays"),
+		run(t("top_plays_online_client")),
+	],
+	"top_plays_none_online": [
+		srv(t("top_plays_online_server"), "--map=prime", "--team-size=1", "--record", "--replay-dir={tmp}/replays", "--no-kills"),
+		run(t("top_plays_online_client"), "--expect-none"),
+	],
 	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 

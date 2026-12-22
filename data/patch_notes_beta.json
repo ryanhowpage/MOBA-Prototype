@@ -3,6 +3,7 @@
 	"entries": [
 		{"date":"2026-12-22","title":"A Death Recap; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
 			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
+			"New: Top Plays. After an online match, the results open on the best moments of the match, up to three, played back in the game itself. Click a card or press Space to change plays, and Full Screen hides everything else for clips and streams. The scoreboard is on the next tab. Matches against bots offline have no Top Plays yet.",
 			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
 			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",
 			"Play > Online is now called Custom Match and works as before. If the unranked queue needs the server while people are still in the lobby, they get two minutes to start.",

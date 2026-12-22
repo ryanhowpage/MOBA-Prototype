@@ -598,6 +598,8 @@ func _on_match_ended(winner_team: int) -> void:
 	results_layer.layer = layer + 1
 	add_child(results_layer)
 	results_layer.add_child(_post_game)
+	if net != null and not net.replaying:
+		_post_game.follow_top_plays(net)
 
 
 ## A replay jumped to another moment: what this HUD gathered after it is gone.

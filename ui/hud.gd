@@ -1646,11 +1646,23 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	# The Top Plays hide the HUD (ClientWorld.open_clips): what belongs to the
+	# results moves to a layer of its own.
+	if net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty()):
+		var results := CanvasLayer.new()
+		results.name = "Results"
+		results.layer = layer
+		add_child(results)
+		for c: Control in [dim, _post_game, _scores, _chat, _note]:
+			if c != null:
+				c.reparent(results, false)
+		_post_game.dimmer = dim
+		_post_game.follow_top_plays(net)
 	# Post-game chat ("gg") stays usable: the chat box, then the note box,
 	# go back on top of the results.
 	if _chat != null:
-		move_child(_chat, get_child_count() - 1)
+		_chat.move_to_front()
 	if _note != null:
-		move_child(_note, get_child_count() - 1)
+		_note.move_to_front()
 	_post_game.visibility_changed.connect(func() -> void:
 		dim.visible = _post_game.visible)

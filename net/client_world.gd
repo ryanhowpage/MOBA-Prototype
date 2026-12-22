@@ -114,6 +114,8 @@ var _interp_ticks := -1.0
 var fixed_rate := 0.0
 ## What was in the world when the match opened (rewind_to keeps it).
 var _stage := {}
+## Plays the Top Plays behind the results, once they've been opened.
+var _clips: ClipPlayer = null
 ## The ping readout (_add_ping_label) and seconds until it next updates.
 var _ping_label: Label = null
 var _ping_wait := 0.0
@@ -683,7 +685,7 @@ func _make_champion(id: int, team: int, path: String, spawn: Vector2, pos: Vecto
 	if data == null:
 		push_warning("ClientWorld: unknown Voyager %s" % path)
 		return null
-	var mine := id == net.my_champ_id
+	var mine := id == net.my_champ_id and _clips == null
 	var c: Champion = NetChampion.new() if mine else Champion.new()
 	# Before the model is built, so it is built in this look.
 	c.set_meta("skin", skin)
@@ -2309,7 +2311,8 @@ const REWIND_KEEPS := ["champion", "minion", "tower", "core", "gate", "fountain_
 ## the Voyagers stay; other units come and go to match `state`, and effects in
 ## flight are dropped. Replays only: nothing here asks the server.
 func rewind_to(state: ReplayState) -> void:
-	Game.game_over = false
+	# The Top Plays run behind the results of a match that stays over.
+	Game.game_over = _clips != null
 	var ahead := state.match_seconds > Game.match_time
 	Game.match_time = state.match_seconds
 	Game.eliminated = state.watch.get("eliminated", []).duplicate()
@@ -2349,8 +2352,60 @@ func rewind_to(state: ReplayState) -> void:
 		_on_watch(state.watch)
 	_on_snapshot(state.tick, state.rows.values(), {})
 	Game.invalidate_walk_obstacles()
-	if _spec_hud != null:
+	if _spec_hud != null and _clips == null:
 		_spec_hud.rewound()
+
+
+## The Top Plays' player. The first call turns the finished match into a stage
+## for them: the live match stops reaching it, everyone is shown the way a
+## spectator sees them, our own Voyager included, and the HUD makes way.
+func open_clips() -> ClipPlayer:
+	if _clips != null:
+		return _clips
+	for from: Signal in [net.units_spawned, net.units_gone, net.snapshot_received, net.roster_received, net.effects_received,
+			net.combat_text_received, net.unit_died, net.props_received, net.watch_received]:
+		for c in from.get_connections():
+			if c.callable.get_object() == self:
+				from.disconnect(c.callable)
+	Game.spectating = true
+	Game.spectate_team = -1
+	if player != null:
+		# The HUD still reads it, so it stays, out of sight. The clips build
+		# our Voyager again like everyone else's.
+		_units.erase(net.my_champ_id)
+		_targets.erase(net.my_champ_id)
+		Game.unregister(player)
+		player.process_mode = Node.PROCESS_MODE_DISABLED
+		player.hide()
+		_stage[player.get_instance_id()] = true
+		player = null
+		Game.player = null
+	if Game.vision is ClientVision:
+		_stage.erase(Game.vision.get_instance_id())
+		Game.vision.queue_free()
+		Game.vision = Vision.new()
+		add_child(Game.vision)
+		_stage[Game.vision.get_instance_id()] = true
+	if Game.camera is CameraRig:
+		Game.camera.follow = null
+		Game.camera.set_process(false)
+		Game.camera.set_process_unhandled_input(false)
+	if _hud != null:
+		_hud.hide()
+	if _spec_hud != null:
+		_spec_hud.hide()
+	if _ping_label != null:
+		_ping_label.hide()
+	_clips = ClipPlayer.new()
+	_clips.world = self
+	add_child(_clips)
+	return _clips
+
+
+## The unit the server calls `id`, or null.
+func unit(id: int):
+	var u = _units.get(id)
+	return u if is_instance_valid(u) else null
 
 
 ## Puts a kept Voyager in the state its row says, without dying or respawning.
