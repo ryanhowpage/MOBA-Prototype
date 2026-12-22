@@ -696,3 +696,36 @@ func (s *service) progressionRoutes(mux *http.ServeMux) {
 		mux.HandleFunc(route, handle(fn))
 	}
 }
+
+// accountLevel is the account's level on a channel, 1 for a new account.
+func (s *service) accountLevel(q queryOne, id, channel string) (int, error) {
+	var xp int
+	e := q.QueryRow("SELECT xp FROM progress WHERE account_id=? AND channel=?", id, channel).Scan(&xp)
+	if e != nil && !errors.Is(e, sql.ErrNoRows) {
+		return 0, e
+	}
+	level, _, _ := s.prog.level(xp)
+	return level, nil
+}
+
+// Cosmetics an account can own (owned_items.kind).
+var cosmeticKinds = []string{"paint", "skin", "ward", "map", "recall", "banner", "title"}
+
+// giveCosmetic adds a cosmetic to an account and notes why in the ledger.
+// source and ref name the reason once, such as "ranked_season" and
+// "s1:captain-banner": giving it again under the same pair changes nothing.
+func (s *service) giveCosmetic(tx *sql.Tx, id, channel, kind, item, source, ref string) error {
+	if !slices.Contains(cosmeticKinds, kind) || item == "" || source == "" || ref == "" || !settingsChannels[channel] {
+		return fmt.Errorf("invalid cosmetic %q %q", kind, item)
+	}
+	now := s.now().Unix()
+	detail, e := json.Marshal(map[string]string{"kind": kind, "item": item})
+	if e != nil {
+		return e
+	}
+	if _, e = tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at,detail) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING", id, channel, source, ref, now, string(detail)); e != nil {
+		return e
+	}
+	_, e = tx.Exec("INSERT INTO owned_items(account_id,channel,kind,item,at) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING", id, channel, kind, item, now)
+	return e
+}
