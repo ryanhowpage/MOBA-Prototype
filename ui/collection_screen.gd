@@ -2,7 +2,8 @@ class_name CollectionScreen
 extends Control
 ## The main menu's Collection: one screen with a tab for the player's Voyagers
 ## (ChampionBrowser), Skins, Styles, Items And Builds and the Draft Tool, and
-## their Voyager Keys, Credits and Profile at the top right. Each page is built
+## their Voyager Keys, Credits, Profile and Back. All of that is a column of
+## buttons on the left, as big as the main menu's. Each page is built
 ## the first time its tab opens. Closing hides the screen, so the filters and
 ## the Voyager you picked stay, but frees the two pages that edit saved builds
 ## and plans: they load them again next time.
@@ -20,15 +21,20 @@ const SKINS := 1
 const STYLES := 2
 const ITEMS := 3
 const DRAFT := 4
+## The buttons on the left: a bit taller than the main menu's, with its font size.
+const SIDE_BUTTON_H := 56.0
+const SIDE_FONT := 20
 
 var tab := -1
 var _pages := {}
 var _tab_buttons: Array[Button] = []
 var _margin: MarginContainer
 var _host: Control
-## Behind the top bar and the pages: a Voyager's page draws its backdrop here.
+## The column with the tabs, on the left.
+var _side: VBoxContainer
+## Behind the tabs and the pages: a Voyager's page draws its backdrop here.
 var _behind: Control
-var _wallet: HBoxContainer
+var _wallet: VBoxContainer
 var _keys: Label
 var _credits: Label
 
@@ -149,19 +155,18 @@ func _build() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		_margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_4)
 	add_child(_margin)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", DarkRelay.SP_3)
-	_margin.add_child(col)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", DarkRelay.SP_2)
-	col.add_child(top)
-	var back := _button("Back", _on_back)
-	back.name = "BackButton"
-	back.tooltip_text = "Back (Esc)"
-	top.add_child(back)
-	var title := DarkRelay.title_label("Collection", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL)
-	title.custom_minimum_size.x = 176
-	top.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", DarkRelay.SP_4)
+	_margin.add_child(row)
+	_side = VBoxContainer.new()
+	_side.add_theme_constant_override("separation", DarkRelay.SP_3)
+	row.add_child(_side)
+	_side.add_child(DarkRelay.title_label("Collection", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL))
+	_wallet = VBoxContainer.new()
+	_wallet.add_theme_constant_override("separation", 0)
+	_side.add_child(_wallet)
+	_keys = _purse(DarkRelay.GOLD, "Every account level gives one Voyager Key. A Key opens one Voyager for good.")
+	_credits = _purse(DarkRelay.CRIT_SPELL, "Credits open skins. You earn them by playing, and they never buy power in a match.")
 	var group := ButtonGroup.new()
 	for i in TABS.size():
 		var b := _button(TABS[i], _on_tab.bind(i))
@@ -169,24 +174,23 @@ func _build() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.tooltip_text = NewContent.tag_feature(TIPS[i][0], TIPS[i][1])
-		top.add_child(b)
+		_side.add_child(b)
 		_tab_buttons.append(b)
 	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(gap)
-	_wallet = HBoxContainer.new()
-	_wallet.add_theme_constant_override("separation", DarkRelay.SP_4)
-	top.add_child(_wallet)
-	_keys = _purse(DarkRelay.GOLD, "Every account level gives one Voyager Key. A Key opens one Voyager for good.")
-	_credits = _purse(DarkRelay.CRIT_SPELL, "Credits open skins. You earn them by playing, and they never buy power in a match.")
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side.add_child(gap)
 	var profile := _button("Profile", func() -> void: profile_pressed.emit())
 	profile.name = "ProfileButton"
 	profile.tooltip_text = "Your account level, badges, missions and season"
-	top.add_child(profile)
+	_side.add_child(profile)
+	var back := _button("Back", _on_back)
+	back.name = "BackButton"
+	back.tooltip_text = "Back (Esc)"
+	_side.add_child(back)
 	_host = Control.new()
-	_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_host.clip_contents = true
-	col.add_child(_host)
+	row.add_child(_host)
 	_show_state()
 
 
@@ -194,14 +198,14 @@ func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size.y = DarkRelay.H_MD
-	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+	b.custom_minimum_size.y = SIDE_BUTTON_H
+	b.add_theme_font_size_override("font_size", SIDE_FONT)
 	b.pressed.connect(action)
 	return b
 
 
 func _purse(color: Color, tip: String) -> Label:
-	var l := DarkRelay.label("", DarkRelay.FS_BODY, color)
+	var l := DarkRelay.label("", DarkRelay.FS_SUB, color)
 	l.add_theme_font_override("font", DarkRelay.ui_font(700))
 	l.mouse_filter = Control.MOUSE_FILTER_STOP
 	l.tooltip_text = tip
@@ -218,6 +222,7 @@ func _fit() -> void:
 	_margin.position.y = room
 	_margin.scale = Vector2.ONE * fit
 	_margin.size = space / fit
+	_side.custom_minimum_size.x = clampf(space.x / fit * 0.146, 184.0, 280.0)
 
 
 func _show_state() -> void:
