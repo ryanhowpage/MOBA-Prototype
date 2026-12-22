@@ -53,6 +53,7 @@ type service struct {
 	roleRefresh   [64]sync.Mutex
 	cup           *cup
 	prog          *progression
+	social        *social
 	limits        map[string]bucket
 	sweep         time.Time
 }
@@ -87,6 +88,10 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
+	if _, e = db.Exec(friendsSchema); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if _, e = db.Exec(cupSchema); e != nil {
 		db.Close()
 		return nil, e
@@ -101,7 +106,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
 		db.Close()
 		return nil, e
@@ -190,6 +195,14 @@ func remote(r *http.Request) string {
 	return host
 }
 func (s *service) allow(ip string, auth bool) bool {
+	if auth {
+		return s.allowAt("auth:"+ip, 10)
+	}
+	return s.allowAt(ip, 30)
+}
+
+// allowAt spends one of the calls a caller may make per minute.
+func (s *service) allowAt(ip string, cap float64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -200,11 +213,6 @@ func (s *service) allow(ip string, auth bool) bool {
 			}
 		}
 		s.sweep = now
-	}
-	cap := 30.
-	if auth {
-		ip = "auth:" + ip
-		cap = 10
 	}
 	b, ok := s.limits[ip]
 	if !ok {
@@ -247,6 +255,7 @@ func (s *service) routes() http.Handler {
 		mux.HandleFunc(route, handle(fn))
 	}
 	s.progressionRoutes(mux)
+	s.socialRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -254,7 +263,14 @@ func (s *service) routes() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		auth := strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/v1/auth/")
-		if !s.allow(remote(r), auth) {
+		allowed := false
+		if r.URL.Path == "/v1/social" {
+			// Every open game asks every few seconds, often several in one home.
+			allowed = s.allowAt("social:"+remote(r), 150)
+		} else {
+			allowed = s.allow(remote(r), auth)
+		}
+		if !allowed {
 			respond(w, 429, map[string]string{"error": "rate_limit", "message": "Please wait before trying again."})
 			return
 		}
