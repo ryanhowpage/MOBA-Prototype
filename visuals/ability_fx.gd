@@ -1165,6 +1165,7 @@ static func dress_shot(shot) -> void:
 	if shot.fx_style == "epoch:Q":
 		EpochFx.second_hand_head(head, rec, w)
 	else:
+		rec["team"] = shot.team
 		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
 	var front: bool = rec.shape == "front"
@@ -2992,8 +2993,18 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			spin.axis = Vector3(0, 0, 1)
 			spin.rate = 9.0
 			head.add_child(spin)
+			# Corvid's and Kite's shots are their own drones, noses forward.
+			var drone: String = {"corvid": "corvid_drone", "kite": "kite_drone"}.get(str(rec.get("key", "")).get_slice(":", 0), "")
 			for i in 3:
 				var a := i * TAU / 3.0
+				if drone != "":
+					var d := KitProps.build(drone, rec.accent if drone == "corvid_drone" else c,
+						Game.team_color(int(rec.get("team", Game.TEAM_NEUTRAL))))
+					d.scale = Vector3.ONE * w * (1.7 if drone == "corvid_drone" else 1.2)
+					d.position = Vector3(cos(a), sin(a), 0) * w * 0.45
+					d.rotation.z = a - PI / 2.0
+					spin.add_child(d)
+					continue
 				var sph := SphereMesh.new()
 				sph.radius = w * 0.18
 				sph.height = w * 0.36

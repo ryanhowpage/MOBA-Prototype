@@ -11,6 +11,8 @@ const IDS := [
 	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
 	"truss_turret", "truss_pylon", "truss_tripwire", "truss_wall",
 	"scaffold_bay", "scaffold_post", "dock_post", "dock_sill", "survey_bay", "survey_post", "waypoint", "north_star",
+	"crate_heal", "crate_shield", "crate_speed", "debris_a", "debris_b", "debris_c",
+	"corvid_drone", "kite_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
 ]
 ## The fx_catalog row whose colors each of WallMarkerModels' pieces wears.
 const WALL_FX := {"scaffold_bay": "drydock:W", "scaffold_post": "drydock:W", "dock_post": "drydock:R", "dock_sill": "drydock:R",
@@ -34,6 +36,10 @@ static func build(id: String, sculpted := false) -> Array:
 
 
 static func _build(id: String) -> Array:
+	if id in KitProps.IDS:
+		var prop := KitProps.parts(id, KitProps.sample_glow(id), BLUE)
+		NpcSculpt.apply(prop, id, KitProps.LOOK)
+		return [prop, KitProps.LOOK]
 	match id:
 		"minion_melee", "minion_caster", "minion_cannon":
 			return [NpcModels.lane_creep(id.substr(7), BLUE), NpcLook.MINION]
