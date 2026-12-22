@@ -349,8 +349,24 @@ const ROWS := {
 	"spall": {
 		"hide": ["_dust[0]", "_dust[1]", "_dust[2]", "_dust[3]", "_dust[4]"],
 		"fx": [
-			{"kind": "mote", "on": "torso", "at": Vector3(0, 0.3, -0.05), "n": 9, "ring": 0.2, "size": Vector3(0.05, 0.35, 0.3), "up": 0.5, "col": ["8A7430", "E8D08A", "FFF6D8"], "power": [0.5, 0.3, 0.1, 0.5, 0.8],
-				"set": {"life": 1.8}},
+			# Violet ore dust out of the pack's vent, and off the round in the rifle.
+			{"kind": "gas", "on": "torso", "at": Vector3(0.082, 0.545, -0.222), "dir": Vector3(0.2, 0.45, -0.9), "n": 5, "size": Vector3(0.03, 0.42, 0.26), "up": 0.4, "paint": "_crystal_mat",
+				"power": [0.55, 0.1, 0.1, 0.5, 0.8], "set": {"life": 1.7, "dense": 0.4, "glow": 0.35}},
+			{"kind": "mote", "on": "torso", "at": Vector3(0.082, 0.545, -0.222), "dir": Vector3(0.2, 0.45, -0.9), "n": 7, "ring": 0.03, "size": Vector3(0.035, 0.45, 0.3), "up": 0.4, "paint": "_crystal_mat",
+				"power": [0.6, 0.2, 0.1, 0.5, 0.8], "set": {"life": 1.8}},
+			{"kind": "mote", "on": "_gun", "of": "_crystal", "at": Vector3(0, 0, 1.64), "n": 7, "ring": 0.04, "size": Vector3(0.04, 0.32, 0.22), "up": 0.5, "paint": "_crystal_mat",
+				"power": [0.8, 0.0, 0.5, 0.6, 0.6], "set": {"life": 1.1}},
+		],
+	},
+	"vigil": {
+		"fx": [
+			# The crystal grown down her arm sheds light.
+			{"kind": "mote", "on": "hand_r", "at": Vector3(0, -0.08, 0), "n": 12, "ring": 0.16, "size": Vector3(0.065, 0.5, 0.24), "up": 0.7, "paint": "_crystal_mat",
+				"power": [1.0, 0.0, 0.3, 0.6, 0.8], "set": {"life": 1.5}},
+			{"kind": "mote", "on": "arm_r", "at": Vector3(0, -0.3, 0), "n": 9, "ring": 0.17, "size": Vector3(0.055, 0.45, 0.2), "up": 0.7, "paint": "_crystal_mat",
+				"power": [0.9, 0.0, 0.2, 0.4, 0.6], "set": {"life": 1.7}},
+			{"kind": "gas", "on": "hand_r", "at": Vector3(0, -0.02, 0), "n": 5, "size": Vector3(0.12, 0.4, 0.34), "up": 0.8, "paint": "_crystal_mat",
+				"power": [0.5, 0.0, 0.1, 0.3, 0.6], "set": {"life": 1.8, "dense": 0.2, "glow": 0.5}},
 		],
 	},
 
