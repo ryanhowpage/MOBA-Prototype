@@ -102,6 +102,7 @@ var _key_asked := ""
 var _key_busy := false
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
+var _friends_btn: Button
 ## "Spectating: ..." line under the status.
 var _watchers: Label
 ## Competition row: draft format, series, team names, series reset.
@@ -504,6 +505,10 @@ func _build() -> void:
 	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating), false)
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
 	buttons.add_child(_spectate_btn)
+	_friends_btn = _button("Invite Friends", Social.open_panel, false)
+	_friends_btn.tooltip_text = "See which friends are online and invite them to this lobby"
+	_friends_btn.hide()
+	buttons.add_child(_friends_btn)
 	buttons.add_child(_button("Leave  (Esc)", _leave, false))
 	_first_sel.hide()
 	_first_sel.chosen.connect(func(choice: String) -> void: net.send_first_selection(choice))
@@ -1313,6 +1318,7 @@ func _refresh() -> void:
 	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and _is_leader()
 	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not _from_queue()
+	_friends_btn.visible = phase == DedicatedServer.PHASE_LOBBY and Social.is_on() and not _from_queue()
 	var sel: Dictionary = l.get("selection", {})
 	_first_sel.visible = phase == DedicatedServer.PHASE_SELECTION and not sel.is_empty()
 	if _first_sel.visible:

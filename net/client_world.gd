@@ -1927,7 +1927,7 @@ func _on_effects(effects: Array) -> void:
 ## A chat line from the server (core/chat.gd) for the HUD's chat box.
 ## Spectators have no chat box and the server sends them none.
 func _on_chat(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
-	if _hud != null:
+	if _hud != null and not Social.is_blocked_name(sender):
 		_hud.chat_line(scope, team, sender, voyager, text)
 
 
