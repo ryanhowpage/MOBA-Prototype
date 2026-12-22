@@ -663,13 +663,13 @@ static func death_beats(root: Node3D, form: String, rec: Dictionary, sc: float, 
 			MomentKit.circle(root, p, 6, 1.05 * sc, 0.5 * sc, 0.32 * sc, BODY_GONE + 0.1, {"enter": 0.5, "leave": 0.2, "spin": 3.2, "from_r": 1.5}, 0.05, 0.3)
 			MomentKit.winds(root, p, 0.95 * sc, 1.2 * sc, 1.2, 0.1, {"spin": 4.0, "climb": 0.1})
 			MomentKit.later(root, BODY_GONE, func() -> void:
-				VeilFx.raise(root, [p.dust, p.haze, p.glow[2]], 0.5 * sc, 2.7 * sc, 1.0, {"spin": 9.0, "climb": 2.4, "flare": 0.9, "cover": 0.5, "thick": 0.8})
+				VeilFx.raise(root, [p.dust, p.haze, p.glow[2]], 0.5 * sc, 2.5 * sc, 1.45, {"spin": 9.0, "climb": 2.4, "flare": 0.9, "cover": 0.5, "thick": 0.8})
 				MomentKit.circle(root, p, 10, 0.95 * sc, 0.4 * sc, 0.36 * sc, 0.95, {"enter": 0.06, "leave": 0.85, "spin": 7.0, "whirl": 3.0, "to_y": 2.5 * sc, "to_r": 1.2, "from_y": 0.0}, 0.0, 0.3)
 				MomentKit.puff(root, p, 0.6 * sc, 0.8, 1.8, 0.9)
 				MomentKit.later(root, 0.75, func() -> void:
-					var top := 2.75 * sc
+					var top := 2.1 * sc
 					MomentKit.hoops(root, p.glow, [[top, 1.5 * sc, 0.28, 0.0], [top, 0.8 * sc, 0.2, 0.05]], 0.6, {"swell": Vector2(0.15, 1.0)})
-					MomentKit.flash(root, p, Vector3(0, top, 0), 0.4 * sc)))
+					MomentKit.flash(root, p, Vector3(0, top, 0), 0.2 * sc)))
 		"crater":
 			# It goes down like a dropped engine; the deck gives way and settles.
 			RiseFx.up(root, RiseFx.slab(), p.low.darkened(0.25), p.low.lightened(0.15), RiseFx.ring(10, 0.95 * sc, Vector3(0.75, 0.62, 0.8) * sc, 0.75, 0.0, 0.6), BODY_GONE + 0.75, 0.1)
