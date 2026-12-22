@@ -1166,6 +1166,7 @@ static func dress_shot(shot) -> void:
 		EpochFx.second_hand_head(head, rec, w)
 	else:
 		_shape(head, rec, w)
+		GunShots.hold(shot, head, shot.caster)
 	var tc := Game.team_color(shot.team)
 	var front: bool = rec.shape == "front"
 	if front:

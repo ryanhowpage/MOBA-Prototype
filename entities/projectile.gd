@@ -79,9 +79,12 @@ func _ready() -> void:
 		if _visual != null:
 			_look = "voyager"
 			_rec = AttackFx.look(source)
+			GunShots.hold(self, _visual, source)
 			return
 	if Game.presentation:
 		_build_bolt()
+		if source != null and is_instance_valid(source) and source.get("is_champion") == true:
+			GunShots.hold(self, _visual, source)  # Strafe's two guns
 
 
 ## Every other shot (towers, fountain turrets, pets, dummies) in the Lit
