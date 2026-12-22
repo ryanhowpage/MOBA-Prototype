@@ -105,7 +105,7 @@ func _pose(_delta: float) -> void:
 			full = maxi(c.data.passive.count, 1)
 	var fed := float(stacks) / float(full)
 	# Idle flourish: the rings whirl round once while she rolls her neck.
-	var fw := flourish()
+	var fw := ease01(flourish())
 	var beam := ease01(float(c.beam_channel_left) / 0.28) if channel else 0.0
 	var firing := cast_key == "R" and cast_pulse > 0.0
 	var lock := ease01(cast_t() / 0.17) * maxf(cast_env(), beam) if firing else beam

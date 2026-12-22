@@ -211,7 +211,7 @@ func _pose(_delta: float) -> void:
 			lift = 0.23 * strike * w + 0.07 * rush
 			eye += 6.0 * w
 	# The drones reporting in: her shells flick out with each twitch.
-	var f := flourish()
+	var f := ease01(flourish())
 	if time > 0.0 and not dying:
 		_flight(t, w, f)
 		head.rotation.y += 0.49 * f

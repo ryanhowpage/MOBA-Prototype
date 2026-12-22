@@ -98,11 +98,17 @@ func on_attack() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
+	torso.position.y = 0.0
 	# Restless guard. Leave the mesh fingerprint at time zero untouched.
 	if time > 0.0 and not dying:
 		var heat := sin(time * 5.6) * idle_weight()
 		var beat := sin(TAU * 3.0 * flourish_t())
 		var spring := flourish() * beat * beat
+		# Let the torso take the fast part of each bounce so the knees
+		# can follow without snapping straight between beats.
+		var give := 0.018 * ease01(2.0 * flourish()) * beat * beat
+		hips.position.y += give
+		torso.position.y = -give
 		var ready := ease01(time / 0.25) * idle_weight()
 		torso.rotation.x += 0.13 * ready + 0.04 * heat
 		torso.rotation.y += 0.14 * sin(time * 2.8) * ready
