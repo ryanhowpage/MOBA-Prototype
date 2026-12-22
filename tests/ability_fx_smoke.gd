@@ -224,7 +224,7 @@ class AllFog:
 func _test_kit_safety() -> void:
 	var plain := FxKit.new()
 	var missing := []
-	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head"]:
+	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail"]:
 		if not plain.has_method(hook):
 			missing.append(hook)
 	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
