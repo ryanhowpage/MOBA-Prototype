@@ -24,6 +24,9 @@ const LOOT := Color("FFC857")
 const RELAY := Color("8FF3FF")
 ## Hull tint of neutral creatures: the hull pushed toward the nebula.
 const WILD_HULL := Color("221B36")
+## The drift jelly's soft parts (skirt, arms), painted darker per vertex on
+## its sculpted mesh.
+const JELLY_FLESH := Color("E4DCF2")
 ## The gate field's swirl.
 const GATE_FIELD := preload("res://visuals/shaders/fx_gate_field.gdshader")
 
@@ -306,7 +309,7 @@ static func _drift_jelly(leader: bool) -> Node3D:
 	rig.anim(body, "bob", 0.15, 1.6)
 	var shell := _hull(WILD_HULL, nc, 0.04, 2.4)
 	shell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shell.albedo_color = Color(WILD_HULL.lightened(0.15), 0.75)
+	shell.albedo_color = Color(WILD_HULL.lightened(0.15), 0.68)
 	# Bell: a squashed dome over a lit core.
 	_mi(body, _sph(0.75, true), shell, Vector3(0, 0, 0), Vector3.ZERO, Vector3(1, 0.85, 1))
 	_mi(body, _torus(0.62, 0.78), _hull(WILD_HULL, nc, 0.03, 2.0), Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
@@ -337,6 +340,23 @@ static func _drift_jelly(leader: bool) -> Node3D:
 			var a := TAU * i / 4.0
 			_mi(halo, _cyl(0.0, 0.06, 0.25, 4), DarkRelay.glow_mat(nc.lightened(0.35), 2.5), Vector3(cos(a) * 0.48, 0.1, sin(a) * 0.48))
 		rig.anim(halo, "spin", 0.0, 0.8)
+	# Loose parts of the sculpted mesh, for MonsterAnim to pose: the scalloped
+	# skirt under the bell's edge and the frilled arms round its mouth.
+	# Keep them last, so no pivot above changes its place in the tree. The
+	# arms are bare pivots: only the sculpted mesh draws them.
+	var flesh := ArtDirection.trim_mat(JELLY_FLESH)
+	flesh.metallic = 0.05
+	flesh.roughness = 0.6
+	var skirt := _pivot(body, "Skirt", Vector3.ZERO)
+	rig.pose_part("skirt", skirt)
+	_mi(skirt, _torus(0.66, 0.74), flesh, Vector3(0, -0.04, 0))
+	for i in 3:
+		var a := TAU * (i + 0.25) / 3.0
+		var arm := _pivot(body, "", Vector3(cos(a) * 0.13, -0.08, sin(a) * 0.13))
+		arm.rotation.y = -a
+		rig.pose_part("arm%d" % i, arm)
+		var end := _pivot(arm, "", Vector3(0, -0.34, 0))
+		rig.pose_part("armtip%d" % i, end)
 	return rig
 
 
