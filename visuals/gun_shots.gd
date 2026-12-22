@@ -171,8 +171,12 @@ func _make() -> void:
 	for name in ROWS[_model.voyager_id].get("flash", []):
 		var held: Variant = _model.get(name)
 		for f: MeshInstance3D in (held if held is Array else [held]):
-			var box := f.mesh.get_aabb().size * f.scale
-			f.scale *= minf(_guns[0].radius_at(1.0) * 1.5 / (maxf(box.x, box.z) * 0.5), 1.0)
+			# The mesh, not the node: SculptedBody places the node itself.
+			var ball := f.mesh.duplicate() as SphereMesh
+			var k := minf(_guns[0].radius_at(1.0) * 1.5 / (ball.radius * f.scale.x), 1.0)
+			ball.radius *= k
+			ball.height *= k
+			f.mesh = ball
 	_follow()
 
 
