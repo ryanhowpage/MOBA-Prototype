@@ -37,6 +37,7 @@ func _ready() -> void:
 	_case_12()
 	_case_13()
 	_case_14()
+	_case_42()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -139,3 +140,41 @@ func _case_14() -> void:
 	Game.match_time += 0.02
 	planets.back()._contact()
 	_check(enemy.hp < after, "C14 Contact allowed again after 0.6 seconds")
+
+
+func _case_42() -> void:
+	var pos := Vector3(-20, 0, 0)
+	var target := _hero("vesper", 1, pos + Vector3.RIGHT)
+	var c := _hero("rime", 0, pos)
+	var field := FieldEffect.new()
+	var a := c.abilities["W"].duplicate() as AbilityData
+	a.delay = 0.25
+	a.duration = 3.0
+	field.setup(c, 20.0, a)
+	add_child(field)
+	field.position = pos
+	var trail := TrailZone.lay(c, pos, pos + 2.0 * Vector3.RIGHT, 3.0, 1.0, 0.0, 20.0, "burn", "")
+	var flare := _hero("perihelion", 0, pos)
+	flare.flare_time = 3.0
+	flare.flare_tick = 0.0
+	flare.flare_damage = 20.0
+	flare.flare_ability = flare.abilities["W"]
+	var quasar := _hero("quasar", 0, pos)
+	quasar.beam_aim = target.position
+	var beam := BeamEffect.new()
+	beam.setup_channel(quasar, Vector3.RIGHT, 20.0, quasar.abilities["R"])
+	beam.delay = 0.25
+	beam.duration = 3.0
+	add_child(beam)
+	for effect in [field, trail, flare, beam]:
+		var hits := 0
+		for i in 26:
+			var hp := target.hp
+			if effect == flare:
+				DuelKits.tick(flare, 0.125)
+			elif not effect.is_queued_for_deletion():
+				effect._process(0.125)
+			if target.hp < hp:
+				hits += 1
+		var expected := 6 if effect == field or effect == flare else 12
+		_check(hits == expected, "C42 %s deals %d ticks, expected %d" % [effect.name, hits, expected])
