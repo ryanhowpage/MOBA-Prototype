@@ -14,7 +14,7 @@ const CARD_PORTRAIT := 44
 const FILTERS := ["All", "Playable", "Locked"]
 const TAGS := {"rotation": "Free Now", "new": "New · Free", "locked": "Locked"}
 const PART_NAMES := {"time": "Match time", "win": "Win", "first_win": "First win of the day", "bots_only": "Bots-only match", "missions": "Missions"}
-const PAGES := ["Voyagers", "Missions"]
+const PAGES := ["Voyagers", "Missions", "Season", "Style"]
 
 var _champions: Array = []
 var _cards: Array = []
@@ -43,6 +43,10 @@ var _count: Label
 var _pages: Array[Control] = []
 var _missions: HBoxContainer
 var _mastery: Label
+var _season: VBoxContainer
+var _styles: VBoxContainer
+var _banner: TextureRect
+var _title_line: Label
 var _page_tabs: Array[Button] = []
 ## The look on the turning model, which can be one the player doesn't have.
 var _skin := ""
@@ -162,8 +166,14 @@ func _build_account() -> Control:
 	header.add_child(back)
 	header.add_child(DarkRelay.title_label("Profile", DarkRelay.FS_TITLE + 4))
 
+	# The badge stands on the banner.
+	var crest := PanelContainer.new()
+	crest.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_banner = _banner_art(100)
+	crest.add_child(_banner)
 	_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(_badge)
+	crest.add_child(_badge)
+	col.add_child(crest)
 	_badge_line = DarkRelay.label("", DarkRelay.FS_BODY)
 	_badge_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_badge_line)
@@ -171,6 +181,9 @@ func _build_account() -> Control:
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(_name)
+	_title_line = DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.GOLD)
+	_title_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_title_line)
 	_level_row = HBoxContainer.new()
 	col.add_child(_level_row)
 	_level = DarkRelay.label("", DarkRelay.FS_SUB, DarkRelay.UI_LINE)
@@ -184,7 +197,7 @@ func _build_account() -> Control:
 	_wallet.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(_wallet)
 	_keys = _purse(_wallet, "Voyager Keys", "Every account level gives one Voyager Key. A Key opens one Voyager for good.", DarkRelay.GOLD)
-	_credits = _purse(_wallet, "Credits", "Credits are for cosmetics, which are on the way. They never buy power in a match.", DarkRelay.CRIT_SPELL)
+	_credits = _purse(_wallet, "Credits", "Credits open skins. You earn them by playing, and they never buy power in a match.", DarkRelay.CRIT_SPELL)
 	_last = _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	col.add_child(_last)
 
@@ -206,7 +219,7 @@ func _build_account() -> Control:
 	_as_new.toggled.connect(func(on: bool) -> void: _run(AccountProgress.test_as_new.bind(self, on)))
 	_dev_box.add_child(_as_new)
 	var reset := _button("Start Over At Level 1", func() -> void: _run(AccountProgress.test_as_new.bind(self, true, true)))
-	reset.tooltip_text = "DEV only: clears your DEV level, Keys and unlocked Voyagers. LIVE progress is separate and stays."
+	reset.tooltip_text = "DEV only: clears your DEV level, Keys, unlocked Voyagers, missions, season and cosmetics. LIVE progress is separate and stays."
 	_dev_box.add_child(reset)
 	return panel
 
@@ -249,7 +262,7 @@ func _build_pages() -> Control:
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 		tabs.add_child(b)
 		_page_tabs.append(b)
-	_pages = [_build_voyagers(), _build_missions()]
+	_pages = [_build_voyagers(), _build_missions(), _build_season(), _build_style()]
 	for page in _pages:
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		col.add_child(page)
@@ -392,6 +405,10 @@ func _show_state() -> void:
 	_badge_line.visible = _badge.visible
 	_badge_line.add_theme_color_override("font_color", BadgeIcon.color(worn.id))
 	_name.text = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
+	_banner.texture = Cosmetics.banner(AccountProgress.worn_style("banner"))
+	_banner.visible = _banner.texture != null
+	_title_line.text = Cosmetics.item_name("title", AccountProgress.worn_style("title"))
+	_title_line.visible = _title_line.text != ""
 	# The Creator's account shows no level and needs no Keys.
 	var hidden: bool = state.get("no_level", false)
 	for part: Control in [_level_row, _bar, _wallet]:
@@ -410,6 +427,8 @@ func _show_state() -> void:
 	_as_new.disabled = _busy
 	_show_voyagers(state)
 	_show_missions(state)
+	_show_season(state)
+	_show_styles(state)
 
 
 static func last_match_text(last: Dictionary) -> String:
@@ -677,3 +696,166 @@ static func time_left(seconds: float) -> String:
 			return "%d %s%s" % [n, unit[1], "" if n == 1 else "s"]
 	var minutes := maxi(1, int(seconds / 60.0))
 	return "%d minute%s" % [minutes, "" if minutes == 1 else "s"]
+
+
+# ------------------------------------------------------- season and style
+
+func _build_season() -> Control:
+	_season = VBoxContainer.new()
+	_season.add_theme_constant_override("separation", DarkRelay.SP_3)
+	return _season
+
+
+func _build_style() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_styles = VBoxContainer.new()
+	_styles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_styles.add_theme_constant_override("separation", DarkRelay.SP_3)
+	scroll.add_child(_styles)
+	return scroll
+
+
+func _banner_art(height: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.custom_minimum_size.y = height
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return art
+
+
+static func _clear(box: Control) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+
+
+## The pass: how far along it is, then every reward with its tier.
+func _show_season(state: Dictionary) -> void:
+	_clear(_season)
+	var season = state.get("season")
+	if not season is Dictionary:
+		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else "Sign in with Discord in the launcher to join the season.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		return
+	var head := HBoxContainer.new()
+	var title := DarkRelay.title_label(season.name, DarkRelay.FS_TITLE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(DarkRelay.label("Ends in " + time_left(season.ends - Time.get_unix_time_from_system()), DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+	_season.add_child(head)
+	var tier := int(season.tier)
+	var into := int(season.xp) - tier * int(season.tier_xp)
+	var line := HBoxContainer.new()
+	var at := DarkRelay.label("Tier %d of %d" % [tier, season.tiers], DarkRelay.FS_SUB, DarkRelay.UI_LINE)
+	at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(at)
+	line.add_child(DarkRelay.label("All done" if tier >= int(season.tiers) else "%d / %d XP. Everything that levels your account counts here too." % [into, season.tier_xp], DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
+	_season.add_child(line)
+	var bar := XpBar.new()
+	bar.ratio = clampf(float(season.xp) / (float(season.tiers) * float(season.tier_xp)), 0.0, 1.0)
+	_season.add_child(bar)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", DarkRelay.SP_2)
+	grid.add_theme_constant_override("v_separation", DarkRelay.SP_2)
+	_season.add_child(grid)
+	for reward: Dictionary in season.rewards:
+		grid.add_child(_reward_card(reward, tier >= int(reward.tier)))
+
+
+func _reward_card(reward: Dictionary, won: bool) -> Control:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var style := DarkRelay.inset_style()
+	style.set_content_margin_all(DarkRelay.SP_2)
+	card.add_theme_stylebox_override("panel", style)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	card.add_child(col)
+	var head := HBoxContainer.new()
+	var at := DarkRelay.label("Tier %d" % reward.tier, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(at)
+	if won:
+		head.add_child(DarkRelay.label("Yours", DarkRelay.FS_SMALL, DarkRelay.GOOD))
+	col.add_child(head)
+	var id: String = reward.get("id", "")
+	var art: Control
+	if reward.kind == "banner":
+		art = _banner_art(24)
+		art.texture = Cosmetics.banner(id)
+	elif reward.kind == "ward":
+		art = GearView.make(id)
+	else:
+		var big := DarkRelay.title_label(str(int(reward.credits)) if reward.kind == "credits" else "“%s”" % Cosmetics.item_name("title", id),
+			DarkRelay.FS_TITLE if reward.kind == "credits" else DarkRelay.FS_SUB, DarkRelay.CRIT_SPELL if reward.kind == "credits" else DarkRelay.GOLD)
+		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		art = big
+	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(art)
+	var what: String = Cosmetics.KIND_NAMES.get(reward.kind, "")
+	if reward.kind in ["banner", "ward"]:
+		what = "%s: %s" % [what, Cosmetics.item_name(reward.kind, id)]
+	col.add_child(DarkRelay.label(what, DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
+	card.modulate = Color.WHITE if won else Color(0.72, 0.75, 0.84)
+	return card
+
+
+## Titles, banners and ward looks to wear. What the player doesn't have yet
+## says which season tier gives it.
+func _show_styles(state: Dictionary) -> void:
+	_clear(_styles)
+	var styles = state.get("styles")
+	if not styles is Dictionary:
+		_styles.add_child(DarkRelay.label("Sign in with Discord in the launcher to wear titles, banners and ward looks.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		return
+	var tiers := {}
+	if state.get("season") is Dictionary:
+		for reward: Dictionary in state.season.rewards:
+			tiers["%s/%s" % [reward.kind, reward.get("id", "")]] = int(reward.tier)
+	for kind: String in Cosmetics.KINDS:
+		_styles.add_child(DarkRelay.title_label({"title": "Titles", "banner": "Banners", "ward": "Ward Looks"}[kind], DarkRelay.FS_SUB))
+		var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+		about.text = {"title": "Under your name in the lobby and on the loading screen.", "banner": "Behind your name on the loading screen and here in your Profile.",
+			"ward": "How the wards you place look. Their lens and ring keep your team's color."}[kind]
+		_styles.add_child(about)
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", DarkRelay.SP_2)
+		row.add_theme_constant_override("v_separation", DarkRelay.SP_2)
+		_styles.add_child(row)
+		var mine: Dictionary = styles[kind]
+		row.add_child(_style_choice(kind, "", mine.worn == "", true, 0))
+		for id: String in mine.all:
+			if Cosmetics.item_name(kind, id) != "":
+				row.add_child(_style_choice(kind, id, mine.worn == id, id in mine.owned, tiers.get("%s/%s" % [kind, id], 0)))
+
+
+func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int) -> Button:
+	var title := Cosmetics.item_name(kind, id) if id != "" else "Default Ward" if kind == "ward" else "None"
+	var b := _button("" if kind != "title" else title, func() -> void: _run(AccountProgress.wear_style.bind(self, kind, id)))
+	b.toggle_mode = true
+	b.set_pressed_no_signal(worn)
+	b.disabled = _busy or not owned
+	if not owned:
+		b.tooltip_text = "Season Tier %d" % tier if tier > 0 else "Not Yours Yet"
+		b.modulate = Color(0.72, 0.75, 0.84)
+	if kind == "title":
+		return b
+	var art: Control = GearView.make(id) if kind == "ward" else _banner_art(0)
+	if kind == "banner":
+		art.texture = Cosmetics.banner(id)
+	b.custom_minimum_size = Vector2(130, 130) if kind == "ward" else Vector2(190, 86)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	art.offset_bottom = -26
+	b.add_child(art)
+	var caption := DarkRelay.label(title, DarkRelay.FS_SMALL, DarkRelay.SIGNAL)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	caption.offset_top = -24
+	caption.offset_bottom = -4
+	b.add_child(caption)
+	return b

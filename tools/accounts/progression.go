@@ -67,6 +67,8 @@ type progression struct {
 	SkinCredits     int                  `json:"skin_credits"`
 	Skins           []skin               `json:"skins"`
 	Missions        missionRules         `json:"missions"`
+	Styles          map[string][]string  `json:"styles"`
+	Season          seasonRules          `json:"season"`
 	RotationClass   int                  `json:"rotation_per_class"`
 	Starters        []string             `json:"starters"`
 	Voyagers        []progressionVoyager `json:"voyagers"`
@@ -120,7 +122,7 @@ func loadProgression(raw []byte) (*progression, error) {
 		p.rotationByClass[v.Class] = append(p.rotationByClass[v.Class], v.ID)
 	}
 	slices.Sort(p.classes)
-	if e := p.checkRewards(seen); e != nil {
+	if e := errors.Join(p.checkRewards(seen), p.checkSeason()); e != nil {
 		return nil, e
 	}
 	// A fixed shuffle, so neighbors in the alphabet don't rotate together.
@@ -411,6 +413,8 @@ type earned struct {
 	Level       int `json:"level"`
 	Keys        int `json:"keys"`
 	Credits     int `json:"credits"`
+	// Season is left out while no season runs.
+	Season *seasonEarned `json:"season,omitempty"`
 }
 
 func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys int) (earned, error) {
@@ -428,6 +432,14 @@ func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys int) (ear
 		if spare := min(out.Keys, st.Keys+out.Keys-s.prog.KeysKept); spare > 0 {
 			out.Keys -= spare
 			out.Credits = spare * s.prog.CreditsPerKey
+		}
+	}
+	if out.Season, e = s.earnSeason(tx, a, channel, xp); e != nil {
+		return earned{}, e
+	}
+	if out.Season != nil {
+		for _, w := range out.Season.Rewards {
+			out.Credits += w.Credits
 		}
 	}
 	_, e = tx.Exec("INSERT INTO progress(account_id,channel,xp,keys,credits) VALUES(?,?,?,?,?) ON CONFLICT(account_id,channel) DO UPDATE SET xp=xp+excluded.xp,keys=keys+excluded.keys,credits=credits+excluded.credits", a.ID, channel, xp, out.Keys, out.Credits)
@@ -671,7 +683,7 @@ func (s *service) testAsNew(w http.ResponseWriter, r *http.Request) error {
 			return fail(403, "forbidden", "Only DEV Testers can do this, and only on DEV.")
 		}
 		if input.Reset {
-			for _, table := range []string{"progress", "progress_ledger", "owned_items", "mastery", "missions", "equipped"} {
+			for _, table := range []string{"progress", "progress_ledger", "owned_items", "mastery", "missions", "equipped", "season_xp"} {
 				if _, e := tx.Exec("DELETE FROM "+table+" WHERE account_id=? AND channel='dev'", a.ID); e != nil {
 					return e
 				}
@@ -705,7 +717,10 @@ type ticketProgress struct {
 	Badge      string   `json:"badge,omitempty"`
 	BadgeNote  string   `json:"badge_note,omitempty"`
 	// The skin the player wears on each Voyager that isn't in its default look.
-	Skins map[string]string `json:"skins,omitempty"`
+	Skins  map[string]string `json:"skins,omitempty"`
+	Title  string            `json:"title,omitempty"`
+	Banner string            `json:"banner,omitempty"`
+	Ward   string            `json:"ward,omitempty"`
 }
 
 func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
@@ -728,6 +743,11 @@ func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
 	if out.Skins, e = s.wornSkins(s.db, a, st, channel); e != nil {
 		return ticketProgress{}, e
 	}
+	styles, e := s.stylesOf(s.db, a, st, channel)
+	if e != nil {
+		return ticketProgress{}, e
+	}
+	out.Title, out.Banner, out.Ward = styles["title"].Worn, styles["banner"].Worn, styles["ward"].Worn
 	if !out.Everything {
 		for _, id := range s.voyagers(a, st, channel) {
 			if !slices.Contains(s.prog.Starters, id) {
@@ -754,7 +774,7 @@ func setBadge(tx *sql.Tx, id, name, note string, give bool, now int64) error {
 }
 
 func (s *service) progressionRoutes(mux *http.ServeMux) {
-	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin} {
+	for route, fn := range map[string]endpoint{"GET /v1/progression": s.publicProgression, "GET /v1/me/progress": s.myProgress, "POST /v1/me/unlock": s.unlockVoyager, "POST /v1/me/badge": s.wearBadge, "POST /v1/me/test-as-new": s.testAsNew, "POST /v1/me/skin": s.wearSkin, "POST /v1/me/buy-skin": s.buySkin, "POST /v1/me/style": s.wearStyle} {
 		mux.HandleFunc(route, handle(fn))
 	}
 }

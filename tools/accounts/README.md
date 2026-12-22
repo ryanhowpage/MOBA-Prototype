@@ -38,6 +38,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/me/badge | Wears a badge the account has: body `{badge}`, or `"none"`. |
 | POST /v1/me/skin | Wears a skin the account has: body `{voyager, skin}`, with `skin` empty for the default look. |
 | POST /v1/me/buy-skin | Opens a basic skin with Credits: body `{skin}`. |
+| POST /v1/me/style | Wears a title, banner or ward look the account has: body `{kind, id}`, with `id` empty for none. |
 | POST /v1/me/test-as-new | DEV channel only: body `{on, reset}` shows the account the game as a new player sees it, and can start its DEV progress over. |
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
@@ -56,7 +57,7 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - `enforce` turns locked Voyagers on per channel. While it is false for a channel, levels and Keys still count but everything is open.
 - `founders_before` is the date unlocks go LIVE (empty: not yet). Accounts made before it keep every Voyager and get the Founder badge.
 - Developer and Contributor badges are given on the admin page or with `give-badge`. DEV Tester comes from the Discord role. Creator belongs to the first ID in `ACCOUNTS_ADMIN_DISCORD_IDS`; that account shows no level to anyone. Creators, developers and testers have every Voyager, new ones included.
-- Join tickets carry the channel, level, unlocked Voyagers, worn badge and worn skins, so a game server checks picks without asking the service. A server that hasn't reached the service yet locks nothing.
+- Join tickets carry the channel, level, unlocked Voyagers, worn badge, skins, title, banner and ward look, so a game server checks picks without asking the service. A server that hasn't reached the service yet locks nothing.
 
 ### Missions, mastery and skins
 
@@ -65,6 +66,8 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - `missions`: each day an account gets `daily_new` missions and keeps up to `daily_waiting` unfinished ones; each pays `daily_xp`. The three weekly ones pay `weekly_keys` together. A mission counts a `metric` from the match report, or, with `different`, how many classes or Voyagers it was done with.
 - `mastery`: XP earned while playing a Voyager also counts for that Voyager. `ranks` are the totals each rank needs.
 - `skins`: every skin the game has, matching `data/voyager_skins.json` (`tests/voyager_unlock_smoke.gd` checks it). Tier 0 skins open at mastery rank `skin_rank` with their Voyager, or for `skin_credits` Credits. Never rename an id.
+- `season` (`season.go`): one free track. All XP earned while it runs also fills it, `tier_xp` a tier, and a reward is handed over the moment its tier is reached. `starts` sets the first day per channel; a channel without one has no season. For the next season change `id`, `name`, `starts` and `rewards`; what players won stays theirs.
+- `styles`: every title, banner and ward look, matching `data/cosmetics.json` (names, colors; banner art from `tools/banners/build.py`).
 - The Creator has every cosmetic of every tier on both channels. A new kind of cosmetic must ask `everyCosmetic` too. Developers and testers wear every skin on DEV.
 
 ## Account administration

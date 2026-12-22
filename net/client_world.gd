@@ -648,6 +648,7 @@ func _make_unit(d: Dictionary):
 			u = Ward.new()
 			u.configure(team, null, item)
 			u.life = d.life
+			u.set_meta("skin", str(d.get("skin", "")))
 		_:
 			# A kind this client doesn't know yet: a plain capsule with a bar.
 			u = Unit.new()

@@ -274,7 +274,7 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 	if bounty > 0:
 		sub_end = _draw_bounty(font, bounty, y) - 6.0
 	var card: Array = c.get_meta("card", [])
-	var badge: String = card[0] if card.size() == 3 and BadgeIcon.known(card[0]) else ""
+	var badge: String = card[0] if card.size() >= 3 and BadgeIcon.known(card[0]) else ""
 	var room := maxf(40.0, sub_end - NAME_X)
 	var name_room := room - (22.0 if badge != "" else 0.0)
 	# The name over its class (or respawn timer), so neither runs under the badge.

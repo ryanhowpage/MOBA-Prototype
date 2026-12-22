@@ -44,14 +44,14 @@ func _test_ticket() -> void:
 	tickets.channel = "dev"
 	tickets.add_keys(signer.public_keys())
 	var now := int(Time.get_unix_time_from_system())
-	var claims := {"ch": "dev", "lvl": 7, "voy": ["comet", 5], "badge": "contributor", "badge_note": "Sound", "skins": {"keel": "keel_dock", "vesper": "keel_dock", "rime": 4}}
+	var claims := {"ch": "dev", "lvl": 7, "voy": ["comet", 5], "badge": "contributor", "badge_note": "Sound", "skins": {"keel": "keel_dock", "vesper": "keel_dock", "rime": 4}, "title": "night_shift", "banner": 5}
 	var progress: Dictionary = tickets.verify(signer.make_ticket(7787, claims), now).get("progress", {})
-	_check(progress == {"level": 7, "everything": false, "owned": {"comet": true}, "badge": "contributor", "note": "Sound", "skins": {"keel": "keel_dock"}}, "a ticket carries level, unlocked Voyagers, badge and skins, and only a Voyager's own skin")
+	_check(progress == {"level": 7, "everything": false, "owned": {"comet": true}, "badge": "contributor", "note": "Sound", "skins": {"keel": "keel_dock"}, "title": "night_shift", "banner": "", "ward": ""}, "a ticket carries level, unlocked Voyagers, badge, title and skins, and only a Voyager's own skin")
 	claims.ch = "main"
 	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {}, "LIVE progress doesn't count on DEV")
 	_check(tickets.verify(signer.make_ticket(7787), now).get("progress") == {}, "an older ticket without progress still joins")
 	claims = {"ch": "dev", "lvl": "x", "all": "true", "voy": "comet", "badge": 3, "badge_note": [], "skins": "x"}
-	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 0, "everything": false, "owned": {}, "badge": "", "note": "", "skins": {}}, "malformed progress unlocks nothing and breaks nothing")
+	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 0, "everything": false, "owned": {}, "badge": "", "note": "", "skins": {}, "title": "", "banner": "", "ward": ""}, "malformed progress unlocks nothing and breaks nothing")
 
 
 func _test_locks() -> void:
@@ -169,6 +169,11 @@ func _test_skins() -> void:
 		known.erase(skin.id)
 	wrong.append_array(known.keys())
 	_check(wrong.is_empty(), "progression.json and voyager_skins.json list the same skins (%s)" % ", ".join(wrong))
+	for kind: String in Cosmetics.KINDS:
+		_check(catalog.styles[kind] == Cosmetics.catalog()[kind].keys(), "progression.json and cosmetics.json list the same %ss" % kind)
+		for style_id: String in catalog.styles[kind]:
+			_check(Cosmetics.item_name(kind, style_id) != "" and (kind != "banner" or Cosmetics.banner(style_id) != null), "%s %s has a name and its art" % [kind, style_id])
+	_check(Cosmetics.item_name("title", "later") == "" and Cosmetics.banner("later") == null and Cosmetics.ward_colors("later").is_empty(), "an unknown title, banner or ward look shows nothing")
 	var id: String = VoyagerSkins.of("vesper")[0]
 	_check(AccountProgress.skins_of({"skins": {"all": [id, "vesper_later"]}}, "vesper") == [id], "a skin this build doesn't have is not offered")
 	# A Voyager, Mirage's decoy and Redshift's afterimage are all sent in their skin.
@@ -181,13 +186,33 @@ func _test_skins() -> void:
 	copy.setup(c, Game.TEAM_BLUE, 5.0)
 	copy.set_meta("net_id", 2)
 	add_child(copy)
+	var ward := Ward.new()
+	c.set_meta("ward_look", "lighthouse")
+	ward.configure(Game.TEAM_BLUE, c, ItemData.new())
+	ward.set_meta("net_id", 3)
+	add_child(ward)
 	var server := DedicatedServer.new()
+	_check(server._describe(ward).get("skin", "") == "lighthouse", "a ward is sent in its owner's look")
+	_check(_ward_head(ward) != _ward_head(null), "the ward look changes the ward's paint")
+	ward.free()
 	_check(server._describe(c).get("skin", "") == id and server._describe(copy).get("skin", "") == id, "a skin travels with a Voyager and its decoy")
 	c.set_meta("skin", "")
 	_check(not server._describe(c).has("skin"), "the default look is not sent")
 	server.free()
 	copy.free()
 	c.free()
+
+
+func _ward_head(ward: Ward) -> Color:
+	var model := ward._model if ward != null else SharedGear.vision_ward(Color.BLUE)
+	for mi: MeshInstance3D in model.get_node("Head").find_children("*", "MeshInstance3D", true, false):
+		var m := mi.material_override as StandardMaterial3D
+		if mi.mesh != null and m != null and m.vertex_color_use_as_albedo and not m.emission_enabled:
+			var color := m.albedo_color
+			if ward == null:
+				model.free()
+			return color
+	return Color.BLACK
 
 
 func _test_mastery() -> void:

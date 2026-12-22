@@ -306,7 +306,8 @@ signal disconnected
 ##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
 ## 138: account levels, badges and locked Voyagers (_voyager_locks,
 ##      rpc_new_ticket, lobby seat cards, roster field 17).
-## 140: skins: "skin" on Voyagers, decoys and afterimages, roster field 18
+## 140: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title
+##      and banner on lobby seat cards, and the owner's look on wards
 ##      (139 is ranked's).
 const PROTOCOL_VERSION := 140
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
@@ -1800,6 +1801,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		champ.player_name = ""
 		champ.remove_meta("human_peer")
 		champ.remove_meta("card")
+		champ.remove_meta("ward_look")
 		world.give_bot(champ)
 		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
@@ -2318,6 +2320,7 @@ func _assign_champion(peer_id: int) -> void:
 	champ.stop()
 	champ.player_name = p.name
 	champ.set_meta("card", _card_of(p))
+	champ.set_meta("ward_look", p.get("progress", {}).get("ward", ""))
 	# Set once, at the start: a Voyager never changes looks mid-match.
 	if not champ.has_meta("skin") and champ.data != null:
 		champ.set_meta("skin", p.get("progress", {}).get("skins", {}).get(champ.data.resource_path.get_file().get_basename(), ""))
@@ -2872,7 +2875,7 @@ func _describe(u) -> Dictionary:
 	else:
 		d.radius = u.radius
 		d.max_hp = u.max_hp
-	# The skin a Voyager, or a copy of one, wears. Left out for the default look.
+	# The skin a Voyager, a copy of one, or a ward wears. Left out for the default look.
 	var skin := VoyagerSkins.worn(u)
 	if skin != "":
 		d.skin = skin
@@ -4836,11 +4839,12 @@ func rpc_new_ticket(ticket: String) -> void:
 	_broadcast_lobby()
 
 
-## What others see of a player's account: [badge id, badge note, level], or []
+## What others see of a player's account:
+## [badge id, badge note, level, title id, banner id], or []
 ## for a guest.
 static func _card_of(p: Dictionary) -> Array:
 	var progress: Dictionary = p.get("progress", {})
-	return [progress.badge, progress.note, progress.level] if not progress.is_empty() else []
+	return [progress.badge, progress.note, progress.level, progress.get("title", ""), progress.get("banner", "")] if not progress.is_empty() else []
 
 
 ## Tells the draft and the player which Voyagers they still have to unlock.

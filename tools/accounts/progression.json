@@ -124,6 +124,41 @@
       {"id": "towers_15", "text": "Help Destroy 15 Towers", "goal": 15, "metric": "towers"}
     ]
   },
+  "styles": {
+    "title": ["early_signal", "night_shift", "void_walker", "dead_reckoner"],
+    "banner": ["long_haul", "comet_run", "ice_ring", "first_light"],
+    "ward": ["lighthouse"]
+  },
+  "season": {
+    "id": "s1",
+    "name": "Season 1: First Light",
+    "weeks": 6,
+    "starts": {"dev": "2026-12-22", "main": ""},
+    "tiers": 40,
+    "tier_xp": 300,
+    "rewards": [
+      {"tier": 2, "kind": "title", "id": "early_signal"},
+      {"tier": 4, "kind": "credits", "credits": 100},
+      {"tier": 6, "kind": "banner", "id": "long_haul"},
+      {"tier": 8, "kind": "credits", "credits": 100},
+      {"tier": 10, "kind": "credits", "credits": 500},
+      {"tier": 12, "kind": "title", "id": "night_shift"},
+      {"tier": 14, "kind": "credits", "credits": 100},
+      {"tier": 16, "kind": "banner", "id": "comet_run"},
+      {"tier": 18, "kind": "credits", "credits": 100},
+      {"tier": 20, "kind": "credits", "credits": 100},
+      {"tier": 22, "kind": "title", "id": "void_walker"},
+      {"tier": 24, "kind": "ward", "id": "lighthouse"},
+      {"tier": 26, "kind": "credits", "credits": 100},
+      {"tier": 28, "kind": "banner", "id": "ice_ring"},
+      {"tier": 30, "kind": "credits", "credits": 100},
+      {"tier": 32, "kind": "title", "id": "dead_reckoner"},
+      {"tier": 34, "kind": "credits", "credits": 100},
+      {"tier": 36, "kind": "banner", "id": "first_light"},
+      {"tier": 38, "kind": "credits", "credits": 100},
+      {"tier": 40, "kind": "credits", "credits": 500}
+    ]
+  },
   "rotation_per_class": 2,
   "starters": ["vesper", "corona", "rivet", "glass", "rime", "cordon", "lumen", "regolith"],
   "voyagers": [

@@ -67,6 +67,9 @@ static func sign_in(changes := {}) -> void:
 		"badge": {"id": "creator", "note": ""},
 		"mastery": {"xp": {"photon": 1900.0, "epoch": 420.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0},
 		"skins": {"all": VoyagerSkins.catalog().keys(), "owned": Array(VoyagerSkins.of("photon")), "worn": {"photon": VoyagerSkins.of("photon")[0]}, "credits": 500.0},
+		"styles": {"title": {"all": Cosmetics.catalog().title.keys(), "owned": ["early_signal", "night_shift"], "worn": "night_shift"},
+			"banner": {"all": Cosmetics.catalog().banner.keys(), "owned": ["long_haul", "comet_run"], "worn": "comet_run"}, "ward": {"all": ["lighthouse"], "owned": [], "worn": ""}},
+		"season": JSON.parse_string(FileAccess.get_file_as_string("res://tools/accounts/progression.json")).season.merged({"ends": Time.get_unix_time_from_system() + 2900000, "xp": 5100.0, "tier": 17.0}),
 		"missions": {"daily_xp": 60.0, "weekly_keys": 1.0, "day_ends": Time.get_unix_time_from_system() + 40000, "week_ends": Time.get_unix_time_from_system() + 400000,
 			"daily": [{"id": "a", "text": "Place 10 Wards", "goal": 10.0, "progress": 6.0, "done": false}, {"id": "b", "text": "Win A Match", "goal": 1.0, "progress": 1.0, "done": true},
 				{"id": "c", "text": "Finish A Match With A Voyager From This Week's Rotation", "goal": 1.0, "progress": 0.0, "done": false}, {"id": "g", "text": "Get 12 Assists", "goal": 12.0, "progress": 3.0, "done": false},
@@ -109,6 +112,10 @@ func _run() -> void:
 	_check(profile._asked and profile._open.text == "Spend 1 Key On Epoch?", "profile: the first press asks before it spends")
 	profile.show_page(1)
 	await _shot("profile_missions")
+	profile.show_page(2)
+	await _shot("profile_season")
+	profile.show_page(3)
+	await _shot("profile_style")
 	profile.show_page(0)
 	profile._dev_box.show()
 	await _shot("profile_dev")
@@ -136,7 +143,7 @@ func _lobby(bounds: Rect2) -> void:
 	for id in AccountProgress.state.locked:
 		net.voyager_locks[_path(id)] = true
 	var names := [["Ryan", "NovaPilot", "", "", ""], ["Driftwood", "Kestrel77", "", "", ""]]
-	var cards := [[["creator", "", 0], ["contributor", "Sound", 31]], [["tester", "", 4], []]]
+	var cards := [[["creator", "", 0], ["contributor", "Sound", 31, "void_walker", "ice_ring"]], [["tester", "", 4], []]]
 	var team_seats := []
 	var draft_seats := []
 	for t in 2:
@@ -176,7 +183,7 @@ func _loading() -> void:
 	add_child(cards)
 	var net := DedicatedServer.new()
 	var rows := []
-	var badges := [["creator", "", 7], ["developer", "", 12], ["contributor", "Sound", 31], ["tester", "", 4], ["founder", "", 22]]
+	var badges := [["creator", "", 7, "night_shift", "first_light"], ["developer", "", 12], ["contributor", "Sound", 31, "void_walker", "ice_ring"], ["tester", "", 4], ["founder", "", 22]]
 	for t in 2:
 		var row := []
 		for i in 5:
@@ -186,7 +193,7 @@ func _loading() -> void:
 		rows.append(row)
 	cards.populate(rows, MatchSetup.MAP_PRIME, net)
 	await _shot("loading")
-	_check(cards.seats[0][2].account == ["contributor", "Sound", 31], "loading cards carry the badge")
+	_check(cards.seats[0][2].account == ["contributor", "Sound", 31, "void_walker", "ice_ring"], "loading cards carry the badge")
 	cards.queue_free()
 	net.free()
 	await get_tree().process_frame
@@ -204,7 +211,7 @@ func _post_game(bounds: Rect2) -> void:
 	var rows := []
 	for i in 10:
 		rows.append({"id": i, "team": i / 5, "name": champs[i].display_name if i else "Ryan", "champion": champs[i].resource_path, "class": champs[i].champion_class,
-			"card": [["creator", "", 7], ["contributor", "Sound", 31], [], [], ["tester", "", 3], [], ["founder", "", 9], [], [], ["developer", "", 12]][i],
+			"card": [["creator", "", 7, "night_shift", "first_light"], ["contributor", "Sound", 31, "void_walker", "ice_ring"], [], [], ["tester", "", 3, "", "long_haul"], [], ["founder", "", 9], [], [], ["developer", "", 12]][i],
 			"level": 16, "kills": 9 - i, "deaths": i, "assists": 6, "cs": 180, "monsters": 20, "gold_earned": 12000.0 - i * 500, "damage_total": 90000.0, "damage_to_structures": 4000.0,
 			"damage_to_champions": [12000.0, 5000.0, 800.0], "damage_taken": [9000.0, 7000.0, 100.0], "damage_mitigated": 8000.0, "healing": 3000.0, "healing_allies": 0.0,
 			"shielding": 1000.0, "shielding_allies": 0.0, "cc_seconds": 21.0, "towers": 2, "objectives": 1, "wards_placed": 9, "wards_destroyed": 2, "largest_spree": 4,

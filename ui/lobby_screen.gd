@@ -1426,21 +1426,30 @@ func _draw_teams(drafting: bool) -> void:
 			parts.name.text = who
 			parts.sub.text = line
 			var account: Array = seat.get("card", [])
-			if account.size() == 3 and seat.peer != 0:
+			if account.size() >= 3 and seat.peer != 0:
 				parts.badge.badge = account[0]
 				parts.badge.visible = BadgeIcon.known(account[0])
-				if not drafting and account[2] > 0:
-					parts.sub.text = "Level %d  ·  %s" % [account[2], line]
+				var title: String = Cosmetics.item_name("title", account[3]) if account.size() > 3 else ""
+				if not drafting:
+					var bits := PackedStringArray()
+					if account[2] > 0:
+						bits.append("Level %d" % account[2])
+					if title != "":
+						bits.append(title)
+					bits.append(line)
+					parts.sub.text = "  ·  ".join(bits)
 			if seat.ready and not drafting and seat.peer != 0:
 				parts.sub.add_theme_color_override("font_color", COL_GOOD)
 			var box_seat: PanelContainer = parts.box
 			box_seat.tooltip_text = "%s\n%s%s" % [who, line, ("\nSpells: " + spells) if spells != "" else ""]
-			if account.size() == 3 and seat.peer != 0:
+			if account.size() >= 3 and seat.peer != 0:
 				var badge_title := BadgeIcon.title(account[0], account[1])
 				if account[2] > 0:
 					box_seat.tooltip_text += "\nAccount level %d" % account[2]
 				if badge_title != "":
 					box_seat.tooltip_text += "\n" + badge_title
+				if account.size() > 3 and Cosmetics.item_name("title", account[3]) != "":
+					box_seat.tooltip_text += "\n" + Cosmetics.item_name("title", account[3])
 			var can_move: bool = not drafting and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
 				box_seat.tooltip_text = "Move to this seat"

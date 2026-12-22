@@ -120,4 +120,10 @@ func _progress(claims: Dictionary) -> Dictionary:
 	return {"level": int(claims.lvl) if _integer(claims.get("lvl")) else 0,
 		"everything": is_same(claims.get("all"), true), "owned": owned,
 		"badge": claims.badge if claims.get("badge") is String else "",
-		"note": note.left(20) if note is String else "", "skins": skins}
+		"note": note.left(20) if note is String else "", "skins": skins,
+		"title": _style(claims, "title"), "banner": _style(claims, "banner"), "ward": _style(claims, "ward")}
+
+
+static func _style(claims: Dictionary, kind: String) -> String:
+	var id = claims.get(kind)
+	return id if id is String and id.length() <= 32 else ""

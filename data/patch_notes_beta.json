@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins and badges","notes":[
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges","notes":[
+			"Accounts: Season 1: First Light. The XP that levels your account also moves you through 40 season tiers, with 20 free rewards: titles, banners, a ward look and Credits. See Profile > Season, and pick what you wear in Profile > Style.",
 			"Accounts: Every Voyager has a first skin. Pick a Voyager in the Profile screen to see it on a turning model. Reach Mastery 3 with a Voyager to get their skin for free, or open it with 500 Credits, which you earn by playing.",
 			"Accounts: Voyager mastery: the XP you earn with a Voyager also raises your mastery with them, up to rank 5.",
 			"Accounts: Missions: three new daily missions each day (up to six can wait) and three weekly ones. Each daily gives 60 XP, and all three weeklies give a Voyager Key. See them in Profile > Missions.",

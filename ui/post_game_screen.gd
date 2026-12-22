@@ -358,6 +358,9 @@ func _draw_xp(font: Font, y: float) -> void:
 	var won := PackedStringArray()
 	if up:
 		won.append("Level up!")
+	var season: Dictionary = _xp.get("season", {})
+	if season.get("tier", 0) > season.get("tier_before", 0):
+		won.append("Season Tier %d" % season.tier)
 	if _xp.get("keys", 0) > 0:
 		won.append("+" + ProfileChip.keys_text(int(_xp.keys)))
 	var missions: int = _xp.get("missions", []).size()
@@ -562,7 +565,7 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	var card: Array = r.get("card", [])
-	var account: String = card[0] if card.size() == 3 and BadgeIcon.known(card[0]) else ""
+	var account: String = card[0] if card.size() >= 3 and BadgeIcon.known(card[0]) else ""
 	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0) - (24.0 if account != "" else 0.0)
 	var name_font := DarkRelay.ui_font(600)
 	# The row is highlighted too, so a long name goes without "(you)".
@@ -637,12 +640,14 @@ func breakdown(r: Dictionary) -> String:
 	var lines := []
 	lines.append("%s (%s)" % [r.name, r.get("class", "")])
 	var card: Array = r.get("card", [])
-	if card.size() == 3:
+	if card.size() >= 3:
 		var title := BadgeIcon.title(card[0], card[1])
 		if card[2] > 0:
 			lines.append("Account level %d" % card[2])
 		if title != "":
 			lines.append(title)
+		if card.size() > 3 and Cosmetics.item_name("title", card[3]) != "":
+			lines.append(Cosmetics.item_name("title", card[3]))
 	lines.append("Damage to Voyagers: %s  (%s kinetic, %s energy, %s true)" % [
 		fmt(column_value(r, "damage")), fmt(r.damage_to_champions[0]), fmt(r.damage_to_champions[1]), fmt(r.damage_to_champions[2])])
 	lines.append("Total damage: %s   To structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])

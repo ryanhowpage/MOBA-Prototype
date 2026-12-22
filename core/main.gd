@@ -135,6 +135,7 @@ func _start_match() -> void:
 	var player: Champion = blue[0]
 	player.is_player = true
 	player.player_name = PlayerProfile.player_name()
+	player.set_meta("ward_look", AccountProgress.worn_style("ward"))
 	Game.player = player
 	# Relay gate relic loadouts: yours from champion select, bots by class.
 	for team_list in rosters:

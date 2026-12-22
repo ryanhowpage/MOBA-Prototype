@@ -1,0 +1,23 @@
+{
+	"_comment": [
+		"Titles, banners and ward looks a player can wear: names and colors.",
+		"Who has them is the account service's business (tools/accounts/progression.json, 'styles');",
+		"tests/voyager_unlock_smoke checks that both lists match. Never rename an id: accounts store it.",
+		"Banner art: art/banners/<id>.svg (tools/banners/build.py). Ward looks: paint and trim of the ward's body."
+	],
+	"title": {
+		"early_signal": {"name": "Early Signal"},
+		"night_shift": {"name": "Night Shift"},
+		"void_walker": {"name": "Void Walker"},
+		"dead_reckoner": {"name": "Dead Reckoner"}
+	},
+	"banner": {
+		"long_haul": {"name": "Long Haul"},
+		"comet_run": {"name": "Comet Run"},
+		"ice_ring": {"name": "Ice Ring"},
+		"first_light": {"name": "First Light"}
+	},
+	"ward": {
+		"lighthouse": {"name": "Lighthouse", "paint": "F4E3B8", "trim": "8A5A1E"}
+	}
+}

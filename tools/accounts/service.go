@@ -83,7 +83,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(progressionSchema + rewardsSchema); e != nil {
+	if _, e = db.Exec(progressionSchema + rewardsSchema + seasonSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
