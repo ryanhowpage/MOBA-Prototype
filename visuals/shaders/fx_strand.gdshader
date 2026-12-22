@@ -38,6 +38,8 @@ varying float seed;
 varying float up;
 varying float shown;
 varying float lit;
+// Seconds since this piece began.
+varying float since;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -57,8 +59,9 @@ void vertex() {
 	up = clamp(t / life, 0.0, 1.0);
 	seed = INSTANCE_CUSTOM.z;
 	lit = smoothstep(0.0, min(life * 0.08, 0.08), t);
+	since = max(t, 0.0);
 	shown = t > 0.0 && t < life ? 1.0 : 0.0;
-	float size = mix(swell.x, swell.y, 1.0 - pow(1.0 - up, 2.5));
+	float size = mix(swell.x, swell.y, 1.0 - pow(max(1.0 - up, 0.00001), 2.5));
 	float turn = spin * max(t, 0.0);
 	mat3 spun = mat3(vec3(cos(turn), 0.0, -sin(turn)), vec3(0.0, 1.0, 0.0), vec3(sin(turn), 0.0, cos(turn)));
 	vec3 at = (MODEL_MATRIX * vec4(spun * VERTEX * size, 1.0)).xyz;
@@ -85,26 +88,26 @@ void fragment() {
 	}
 	float d = UV.y * 2.0 - 1.0;
 	float along = UV.x;
-	float cut = draw_time > 0.0 ? smoothstep(0.0, 0.04, age / draw_time - along) : 1.0;
+	float cut = draw_time > 0.0 ? smoothstep(0.0, 0.04, since / draw_time - along) : 1.0;
 	float fade = lit * (1.0 - smoothstep(0.55, 1.0, up));
 	if (braid > 0.0) {
 		// Rope: a round body, two strands crossing over it, dark in the lay.
 		float round_ = sqrt(max(1.0 - d * d, 0.0));
 		float lay = abs(fract(along * braid + d * 0.35) - 0.5) * 2.0;
 		vec3 rope = mix(deep.rgb, mid.rgb, round_ * (0.45 + 0.55 * smoothstep(0.1, 0.6, lay)));
-		rope += hot.rgb * 0.35 * pow(max(1.0 - abs(d + 0.3), 0.0), 6.0) * lay;
+		rope += hot.rgb * 0.35 * pow(max(1.0 - abs(d + 0.3), 0.00001), 6.0) * lay;
 		float a = smoothstep(1.0, 0.86, abs(d)) * cut * fade * strength;
 		ALBEDO = rope * a;
 		ALPHA = a;
 	} else {
 		float ends = mix(1.0, smoothstep(0.0, 0.18, along) * smoothstep(1.0, 0.82, along), taper);
-		float bead = beads > 0.0 ? pow(0.5 + 0.5 * cos(6.2831853 * (along * beads - TIME * bead_speed + seed)), 6.0) : 0.0;
+		float bead = beads > 0.0 ? pow(max(0.5 + 0.5 * cos(6.2831853 * (along * beads - TIME * bead_speed + seed)), 0.00001), 6.0) : 0.0;
 		float s = 1.0 + bead_power * (bead * 2.0 - 0.35) * step(0.5, beads);
 		if (wisp > 0.0) {
 			float n = noise(vec2(UV2.x * 1.1 - TIME * 3.0 + seed * 19.0, d * 1.3 + seed * 7.0));
 			s *= mix(1.0, smoothstep(0.30, 0.75, n) * 1.5, wisp);
 		}
-		float halo = pow(max(1.0 - abs(d), 0.0), 2.2);
+		float halo = pow(max(1.0 - abs(d), 0.00001), 2.2);
 		float core = exp(-d * d * 60.0);
 		float heat = clamp(core * (0.7 + 0.5 * bead), 0.0, 1.0);
 		vec3 col = mix(deep.rgb, mid.rgb * 1.5, smoothstep(0.1, 0.55, halo));

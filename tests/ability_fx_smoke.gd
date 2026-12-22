@@ -311,6 +311,21 @@ func _test_kit_safety() -> void:
 	chain._process(0.01)
 	cord._process(0.01)
 	_check(chain.is_queued_for_deletion() and cord.is_queued_for_deletion(), "a chain or cord goes when either end leaves the match")
+	_check(StrandFx.cord(from, to, 1.0, ["1060C0", "60C0FF", "FFFFFF"]) == null, "no cord is tied to someone who has left the match")
+	here.add_child(to)
+	var holder := Node3D.new()
+	cord = StrandFx.cord(from, to, 60.0, ["1060C0", "60C0FF", "FFFFFF"])
+	cord.held = holder.is_inside_tree
+	holder.free()
+	cord._process(0.01)
+	_check(cord.is_queued_for_deletion(), "a cord lets go when whatever held it is gone")
+	var dying := Unit.new()
+	dying.set_process(false)
+	here.add_child(dying)
+	cord = StrandFx.cord(from, dying, 60.0, ["1060C0", "60C0FF", "FFFFFF"])
+	dying.alive = false
+	cord._process(0.01)
+	_check(cord.is_queued_for_deletion(), "a cord lets go of a unit that dies")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1

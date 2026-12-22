@@ -44,8 +44,8 @@ void vertex() {
 	gone = smoothstep(0.35, 1.0, u);
 	thick = INSTANCE_CUSTOM.w * smoothstep(0.0, min(0.12, life * 0.2), t);
 	t = max(t, 0.0);
-	float size = length(MODEL_MATRIX[0].xyz) * mix(0.45, grow, 1.0 - pow(1.0 - u, 2.5));
-	vec3 at = MODEL_MATRIX[3].xyz + MODEL_MATRIX[1].xyz * (1.0 - exp(-drag * t)) / drag;
+	float size = length(MODEL_MATRIX[0].xyz) * mix(0.45, grow, 1.0 - pow(max(1.0 - u, 0.00001), 2.5));
+	vec3 at = MODEL_MATRIX[3].xyz + MODEL_MATRIX[1].xyz * (1.0 - exp(-max(drag, 0.01) * t)) / max(drag, 0.01);
 	at.y += rise * t;
 	// Turns slowly as it drifts.
 	float turn = (seed - 0.5) * 1.6 * t;
