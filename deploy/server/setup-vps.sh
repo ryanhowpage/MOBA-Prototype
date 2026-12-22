@@ -5,12 +5,11 @@
 # It creates the `moba` user (the servers and updates run as it), the build folder
 # /opt/moba/<instance>, the settings /etc/moba/<instance>.env,
 # installs the moba-server@ systemd service and the moba-update@ timers that
-# pull new builds from GitHub, lets `moba` restart only the game service, and
+# pull new builds, lets `moba` restart only the game service, and
 # opens SSH plus the instance's UDP port in the firewall.
 # A box runs one instance: LIVE is `main` (UDP 7777, the default), the BETA
 # test server is `beta` (UDP 7778) on its own, separate box, and the
-# tournament box is `event` (UDP 7777, a locked build from the server-event
-# release). The other instances are switched off here, so they never share a
+# tournament box is `event` (UDP 7777, a locked build). The other instances are switched off here, so they never share a
 # machine.
 # Safe to run again: it keeps existing settings files.
 set -euo pipefail
@@ -29,6 +28,11 @@ for inst in $INST; do
 		install -m 644 $inst.env /etc/moba/$inst.env
 	fi
 done
+# Where the update timer gets builds (see update-instance.sh). A rerun without it keeps the box's address.
+if [ -n "${MOBA_FILES:-}" ]; then
+	(umask 027; echo "MOBA_FILES=$MOBA_FILES" > /etc/moba/update.env)
+	chgrp moba /etc/moba/update.env
+fi
 install -m 644 moba-server@.service /etc/systemd/system/moba-server@.service
 install -m 755 moba-lobby.py /usr/local/bin/moba-lobby
 install -m 755 moba-match.sh /usr/local/bin/moba-match
@@ -104,7 +108,7 @@ for other in $OTHERS; do
 done
 for inst in $INST; do
 	systemctl enable moba-server@$inst >/dev/null
-	# Pulls each new build from GitHub; the first run installs the current one.
+	# Pulls each new build; the first run installs the current one.
 	systemctl enable --now moba-update@$inst.timer >/dev/null
 	# Start only once a build has been deployed.
 	if [ -x /opt/moba/$inst/MOBA.x86_64 ]; then
