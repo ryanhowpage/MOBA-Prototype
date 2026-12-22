@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, towers and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
+		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage.",
 			"Albedo: New model, white plate edged in gold, a sealed great helm, a kite shield that mirrors Halcyon's station, and folded solar sails at his hips.",
 			"Albedo: Every ability and the passive have new icons with bolder shapes.",
@@ -137,6 +137,15 @@
 			"Systems: The Raider pack is a gang of beaked scrap robots in torn cloaks with a horned captain, and Scrap Scouts are scavenging birds with one big camera eye.",
 			"Systems: The Prism Koi has real overlapping scales, purple patches and a cut prism in its crown. The Relay Leviathan is a horned void manta with folding clawed wings and broken pieces of the Prime Gate grown into its back.",
 			"Systems: The Salvage Hauler is a horned war drone with a toothed jaw, and its lights take the color of the team that captures it. Its salvage drones match, and the last one is dressed in gold.",
+			"Systems: The core, lane gates and fountain turret have new models that match the new towers, with plated bodies, team light on every side and claws around their glowing parts.",
+			"Systems: A fallen tower now breaks into its own shaft, claws and cracked orb, a recaptured one stands in repair scaffolding, and the cannon minion is a four-legged artillery beetle.",
+			"Systems: The Relay Gate and the Jammer have new models: a ring of rune-lit arcs pinned between two split pylons, and a bolted-down station whose dish turns inside a giant tuning fork.",
+			"Systems: The Siege Walker, the Delta Reactor and the Spire Beacon have new models, and you can now see the Reactor's glowing core from above.",
+			"Systems: Everything Truss builds has a new model: a folding tripod Arc Turret, a lattice Keystone tower with a glowing core, a clawed Tripwire mine and a Blast Wall of heavy barrier panels with hazard stripes.",
+			"Systems: Drydock's Scaffold Wall and Dry Dock, Meridian's Fence and Waypoint, and Lodestar's North Star have new models, and the Dry Dock's posts now stand still.",
+			"Systems: Capcom's crates, Accretor's debris, Corvid's and Kite's drones, Oort's ice shards and Orrery's planets have new models.",
+			"Systems: Photon's mirror, Lagrange's Mooring buoy, the Astronaut's sample vial and Summit's beacon, dropped pack, ice axe and rope have new models.",
+			"Systems: Vesper's Proximity Mine now lies on the ground until it blows, and Summit's Second Wind drops one pack instead of two.",
 			"Systems: Most shop items have new icons with their own bold shapes, so they are easier to tell apart in the shop.",
 			"Systems: Voyagers no longer start or respawn inside or hidden behind the fountain turret.",
 			"Systems: The in-match Controls list no longer breaks words across lines, and punctuation keys show their mark (such as `) instead of a name like QuoteLeft.",
