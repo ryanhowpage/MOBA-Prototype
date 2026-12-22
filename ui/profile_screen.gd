@@ -13,7 +13,8 @@ const CARD_SIZE := Vector2(136, 0)
 const CARD_PORTRAIT := 44
 const FILTERS := ["All", "Playable", "Locked"]
 const TAGS := {"rotation": "Free Now", "new": "New · Free", "locked": "Locked"}
-const PART_NAMES := {"time": "Match time", "win": "Win", "first_win": "First win of the day", "bots_only": "Bots-only match"}
+const PART_NAMES := {"time": "Match time", "win": "Win", "first_win": "First win of the day", "bots_only": "Bots-only match", "missions": "Missions"}
+const PAGES := ["Voyagers", "Missions"]
 
 var _champions: Array = []
 var _cards: Array = []
@@ -39,6 +40,13 @@ var _badges: HFlowContainer
 var _dev_box: VBoxContainer
 var _as_new: CheckButton
 var _count: Label
+var _pages: Array[Control] = []
+var _missions: HBoxContainer
+var _mastery: Label
+var _page_tabs: Array[Button] = []
+var _skins: HBoxContainer
+## The locked skin that was pressed once: the next press buys it.
+var _asked_skin := ""
 var _grid: HFlowContainer
 var _filter_buttons: Array[Button] = []
 var _pick_text: Label
@@ -100,7 +108,7 @@ func _build() -> void:
 	body.add_theme_constant_override("separation", DarkRelay.SP_4)
 	_margin.add_child(body)
 	body.add_child(_build_account())
-	body.add_child(_build_voyagers())
+	body.add_child(_build_pages())
 
 
 ## Never below the 1280x720 layout: smaller windows shrink it.
@@ -214,16 +222,56 @@ func _purse(row: HBoxContainer, caption: String, tip: String, color: Color) -> L
 	return value
 
 
-func _build_voyagers() -> Control:
+## The right side: a tab for each page, then the page.
+func _build_pages() -> Control:
 	var panel := _panel()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", DarkRelay.SP_3)
 	panel.add_child(col)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", DarkRelay.SP_2)
+	col.add_child(tabs)
+	var group := ButtonGroup.new()
+	for i in PAGES.size():
+		var b := _button(PAGES[i], show_page.bind(i))
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == 0
+		b.custom_minimum_size.x = 130
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
+		tabs.add_child(b)
+		_page_tabs.append(b)
+	_pages = [_build_voyagers(), _build_missions()]
+	for page in _pages:
+		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(page)
+	show_page(0)
+	return panel
+
+
+func show_page(index: int) -> void:
+	for i in _pages.size():
+		_pages[i].visible = i == index
+		_page_tabs[i].set_pressed_no_signal(i == index)
+
+
+func _build_missions() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_missions = HBoxContainer.new()
+	_missions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_missions.add_theme_constant_override("separation", DarkRelay.SP_4)
+	scroll.add_child(_missions)
+	return scroll
+
+
+func _build_voyagers() -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", DarkRelay.SP_3)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(header)
-	header.add_child(DarkRelay.title_label("Voyagers", DarkRelay.FS_TITLE + 4))
 	_count = DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.TEXT_2)
 	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_count)
@@ -260,8 +308,13 @@ func _build_voyagers() -> Control:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 0)
 	foot.add_child(words)
+	_skins = HBoxContainer.new()
+	_skins.add_theme_constant_override("separation", DarkRelay.SP_2)
+	foot.add_child(_skins)
 	_pick_text = _wrapped(DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 	words.add_child(_pick_text)
+	_mastery = DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.CRIT_SPELL)
+	words.add_child(_mastery)
 	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
 	words.add_child(_status)
 	_open = _button("", _on_open)
@@ -270,7 +323,7 @@ func _build_voyagers() -> Control:
 	DarkRelay.make_primary(_open)
 	_open.hide()
 	foot.add_child(_open)
-	return panel
+	return col
 
 
 # -------------------------------------------------------------- state
@@ -288,6 +341,7 @@ func _on_card_input(event: InputEvent, i: int) -> void:
 func select(i: int) -> void:
 	_selected = i
 	_asked = false
+	_asked_skin = ""
 	_status.text = ""
 	_show_state()
 
@@ -346,6 +400,7 @@ func _show_state() -> void:
 	_as_new.set_pressed_no_signal(state.get("as_new", false))
 	_as_new.disabled = _busy
 	_show_voyagers(state)
+	_show_missions(state)
 
 
 static func last_match_text(last: Dictionary) -> String:
@@ -416,6 +471,9 @@ func _show_voyagers(state: Dictionary) -> void:
 
 func _show_pick(state: Dictionary) -> void:
 	_open.hide()
+	_mastery.text = mastery_text(state, AccountProgress.voyager_id(_champions[_selected])) if _selected >= 0 else ""
+	_mastery.visible = _mastery.text != ""
+	_show_skins(state)
 	if _selected < 0:
 		_pick_text.text = "" if state.is_empty() else ("Pick a locked Voyager to open it with a Key. New free Voyagers every week." if state.unlocks and not state.everything else "Every Voyager is open to you, new ones included." if state.everything else "Every Voyager is open to everyone right now.")
 		return
@@ -442,3 +500,137 @@ func _show_pick(state: Dictionary) -> void:
 	else:
 		_open.text = "Open With 1 Key"
 	_open.tooltip_text = "You get a Voyager Key each time your account levels up."
+
+
+## The selected Voyager's looks: press one to wear it, or press a locked one
+## twice to open it with Credits.
+func _show_skins(state: Dictionary) -> void:
+	for c in _skins.get_children():
+		_skins.remove_child(c)
+		c.queue_free()
+	if _selected < 0:
+		return
+	var id := AccountProgress.voyager_id(_champions[_selected])
+	var list := AccountProgress.skins_of(state, id)
+	if list.is_empty():
+		return
+	var worn: String = state.skins.worn.get(id, "")
+	_skins.add_child(_look("Default Look", worn == "", _wear_skin.bind(id, "")))
+	for skin: Dictionary in list:
+		var title := AccountProgress.skin_name(skin)
+		if skin.id in state.skins.owned:
+			_skins.add_child(_look(title, worn == skin.id, _wear_skin.bind(id, skin.id)))
+			continue
+		var cost := int(state.skins.credits)
+		var b := _look("Spend %d Credits On %s?" % [cost, title] if _asked_skin == skin.id else "%s · %d Credits" % [title, cost], false, _on_locked_skin.bind(skin.id))
+		b.disabled = _busy or int(state.credits) < cost
+		b.tooltip_text = "Reach Mastery %d with %s to get this look, or open it with %d Credits." % [state.mastery.skin_rank, _champions[_selected].display_name, cost]
+		_skins.add_child(b)
+
+
+func _look(text: String, worn: bool, action: Callable) -> Button:
+	var b := _button(text, action)
+	b.toggle_mode = true
+	b.set_pressed_no_signal(worn)
+	b.disabled = _busy
+	b.custom_minimum_size.y = DarkRelay.H_LG
+	return b
+
+
+func _wear_skin(voyager: String, skin: String) -> void:
+	_asked_skin = ""
+	await _run(AccountProgress.wear_skin.bind(self, voyager, skin))
+
+
+func _on_locked_skin(skin: String) -> void:
+	if _asked_skin != skin:
+		_asked_skin = skin
+		_show_state()
+		return
+	_asked_skin = ""
+	await _run(AccountProgress.buy_skin.bind(self, skin))
+
+
+## "Mastery 2 of 5 · 1,900 / 4,000 XP". Mastery grows with the XP earned
+## while playing that Voyager.
+static func mastery_text(state: Dictionary, id: String) -> String:
+	var rules = state.get("mastery")
+	if not rules is Dictionary or state.get("no_level", false):
+		return ""
+	var xp := int(rules.xp.get(id, 0))
+	var rank := mastery_rank(state, id)
+	var ranks: Array = rules.ranks
+	var out := "Mastery %d of %d" % [rank, ranks.size()]
+	if rank < ranks.size():
+		out += "  ·  %s / %s XP" % [PostGameScreen.fmt(xp), PostGameScreen.fmt(ranks[rank])]
+	return out
+
+
+static func mastery_rank(state: Dictionary, id: String) -> int:
+	var rules = state.get("mastery")
+	if not rules is Dictionary:
+		return 0
+	var xp := int(rules.xp.get(id, 0))
+	return rules.ranks.filter(func(need) -> bool: return xp >= int(need)).size()
+
+
+func _show_missions(state: Dictionary) -> void:
+	for c in _missions.get_children():
+		_missions.remove_child(c)
+		c.queue_free()
+	var all = state.get("missions")
+	if not all is Dictionary:
+		_missions.add_child(DarkRelay.label("Sign in with Discord in the launcher to get missions.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		return
+	_missions.add_child(_mission_column("Daily", "Three new ones each day, up to six can wait. +%d XP each." % all.daily_xp, all.day_ends, all.daily))
+	_missions.add_child(_mission_column("Weekly", "Finish all three for %s." % ProfileChip.keys_text(int(all.weekly_keys)), all.week_ends, all.weekly))
+
+
+func _mission_column(title: String, note: String, ends: float, list: Array) -> Control:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_stretch_ratio = 1.0
+	col.add_theme_constant_override("separation", DarkRelay.SP_2)
+	var head := HBoxContainer.new()
+	var name_label := DarkRelay.title_label(title, DarkRelay.FS_TITLE)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_label)
+	head.add_child(DarkRelay.label("New in " + time_left(ends - Time.get_unix_time_from_system()), DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+	col.add_child(head)
+	var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	about.text = note
+	col.add_child(about)
+	for mission: Dictionary in list:
+		col.add_child(_mission_card(mission))
+	return col
+
+
+func _mission_card(mission: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	var style := DarkRelay.inset_style()
+	style.set_content_margin_all(DarkRelay.SP_3)
+	card.add_theme_stylebox_override("panel", style)
+	var col := VBoxContainer.new()
+	card.add_child(col)
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	var text := _wrapped(DarkRelay.FS_BODY, DarkRelay.TEXT_2 if mission.done else DarkRelay.SIGNAL)
+	text.text = mission.text
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	var count := "Done" if mission.done else "%d / %d" % [mission.progress, mission.goal]
+	row.add_child(DarkRelay.label(count, DarkRelay.FS_BODY, DarkRelay.GOOD if mission.done else DarkRelay.UI_LINE))
+	var bar := XpBar.new()
+	bar.ratio = float(mission.progress) / maxf(1.0, float(mission.goal))
+	col.add_child(bar)
+	return card
+
+
+## "3 days", "5 hours" or "12 minutes".
+static func time_left(seconds: float) -> String:
+	for unit: Array in [[86400.0, "day"], [3600.0, "hour"]]:
+		var n := int(seconds / unit[0])
+		if n >= 1:
+			return "%d %s%s" % [n, unit[1], "" if n == 1 else "s"]
+	var minutes := maxi(1, int(seconds / 60.0))
+	return "%d minute%s" % [minutes, "" if minutes == 1 else "s"]

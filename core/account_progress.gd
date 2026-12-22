@@ -9,7 +9,8 @@ extends RefCounted
 ## into, need, keys, credits, unlocks (false while every Voyager is open on
 ## this channel), open {starters, rotation, rotation_ends, new}, locked (what
 ## a new player needs a Key for), owned, everything, badges, badge {id, note}, as_new, last (the newest match that
-## paid XP).
+## paid XP), mastery {xp, ranks, skin_rank}, missions {daily, weekly, ...},
+## skins {all, owned, worn, credits}.
 
 ## Seconds between looks for a finished match's XP. The match server's report
 ## can take a moment, and it tries again when the service doesn't answer.
@@ -42,6 +43,16 @@ static func unlock(parent: Node, id: String) -> String:
 ## Wears a badge the account has, or "none".
 static func wear(parent: Node, badge: String) -> String:
 	return await _call(parent, HTTPClient.METHOD_POST, "badge", {"badge": badge})
+
+
+## Puts a skin the account has on its Voyager ("" for the default look).
+static func wear_skin(parent: Node, voyager: String, skin: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "skin", {"voyager": voyager, "skin": skin})
+
+
+## Opens a basic skin with Credits.
+static func buy_skin(parent: Node, skin: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "buy-skin", {"skin": skin})
 
 
 ## DEV only: see the game the way a new player does. `reset` starts this
@@ -103,6 +114,22 @@ static func after_match(parent: Node) -> Dictionary:
 ## "vesper" for data/vesper.tres.
 static func voyager_id(d: ChampionData) -> String:
 	return d.resource_path.get_file().get_basename()
+
+
+## The skins made for a Voyager: [{id, voyager, tier}].
+static func skins_of(s: Dictionary, id: String) -> Array:
+	var skins = s.get("skins")
+	return skins.all.filter(func(k: Dictionary) -> bool: return k.voyager == id) if skins is Dictionary else []
+
+
+## The skin id the signed-in player wears on `d`, or "" for the default look.
+static func worn_skin(d: ChampionData) -> String:
+	var skins = current().get("skins")
+	return str(skins.worn.get(voyager_id(d), "")) if skins is Dictionary and d != null else ""
+
+
+static func skin_name(skin: Dictionary) -> String:
+	return str(skin.id).trim_prefix(str(skin.voyager) + "_").capitalize()
 
 
 ## Why the player can pick this Voyager: "owned", "new" (open to everyone in

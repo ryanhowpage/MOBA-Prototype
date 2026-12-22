@@ -70,6 +70,8 @@ static func draw_attacks(src, decoy) -> void:
 func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	source = src
 	data = src.data
+	# A copy in another look would give itself away.
+	set_meta("skin", src.get_meta("skin", ""))
 	team = t
 	life = seconds
 	max_life = seconds

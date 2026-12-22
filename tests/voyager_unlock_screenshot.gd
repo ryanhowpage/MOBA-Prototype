@@ -65,8 +65,15 @@ static func sign_in(changes := {}) -> void:
 		"owned": starters + ["photon", "breach"], "as_new": false,
 		"badges": [{"id": "creator", "note": ""}, {"id": "developer", "note": ""}, {"id": "contributor", "note": "Sound"}, {"id": "tester", "note": ""}, {"id": "founder", "note": ""}],
 		"badge": {"id": "creator", "note": ""},
-		"last": {"match_id": "m1", "at": 0, "xp": 310.0, "xp_before": 1000, "level_before": 6.0, "level": 7.0, "keys": 1.0, "credits": 0.0,
-			"parts": [{"what": "time", "xp": 160.0}, {"what": "win", "xp": 50.0}, {"what": "first_win", "xp": 100.0}]}}
+		"mastery": {"xp": {"photon": 1900.0, "epoch": 420.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0},
+		"skins": {"all": [{"id": "epoch_deep_freeze", "voyager": "epoch", "tier": 0.0}, {"id": "photon_lighthouse", "voyager": "photon", "tier": 0.0}], "owned": ["photon_lighthouse"], "worn": {"photon": "photon_lighthouse"}, "credits": 500.0},
+		"missions": {"daily_xp": 60.0, "weekly_keys": 1.0, "day_ends": Time.get_unix_time_from_system() + 40000, "week_ends": Time.get_unix_time_from_system() + 400000,
+			"daily": [{"id": "a", "text": "Place 10 Wards", "goal": 10.0, "progress": 6.0, "done": false}, {"id": "b", "text": "Win A Match", "goal": 1.0, "progress": 1.0, "done": true},
+				{"id": "c", "text": "Finish A Match With A Voyager From This Week's Rotation", "goal": 1.0, "progress": 0.0, "done": false}, {"id": "g", "text": "Get 12 Assists", "goal": 12.0, "progress": 3.0, "done": false},
+				{"id": "h", "text": "Help Destroy 3 Towers", "goal": 3.0, "progress": 2.0, "done": false}, {"id": "i", "text": "Finish 2 Matches", "goal": 2.0, "progress": 1.0, "done": false}],
+			"weekly": [{"id": "d", "text": "Win With 2 Different Classes", "goal": 2.0, "progress": 1.0, "done": false}, {"id": "e", "text": "Get 60 Assists", "goal": 60.0, "progress": 38.0, "done": false}, {"id": "f", "text": "Win 5 Matches", "goal": 5.0, "progress": 5.0, "done": true}]},
+		"last": {"missions": ["Win A Match"], "weekly_keys": 0, "mastery": {"xp": 1900.0, "rank": 3.0, "rank_before": 2.0}, "match_id": "m1", "at": 0, "xp": 310.0, "xp_before": 1000, "level_before": 6.0, "level": 7.0, "keys": 1.0, "credits": 0.0,
+			"parts": [{"what": "time", "xp": 160.0}, {"what": "win", "xp": 50.0}, {"what": "first_win", "xp": 100.0}, {"what": "missions", "xp": 60.0}]}}
 	AccountProgress.state.merge(changes, true)
 	AccountProgress._owner = "a_testaccount"
 
@@ -98,6 +105,9 @@ func _run() -> void:
 	_check(profile._open.visible and not profile._open.disabled and bounds.encloses(profile._open.get_global_rect()), "profile: a locked Voyager shows the Key button")
 	profile._on_open()
 	_check(profile._asked and profile._open.text == "Spend 1 Key On Epoch?", "profile: the first press asks before it spends")
+	profile.show_page(1)
+	await _shot("profile_missions")
+	profile.show_page(0)
 	profile._dev_box.show()
 	await _shot("profile_dev")
 	_check(bounds.encloses(profile._dev_box.get_global_rect()), "profile: the DEV switch fits with every badge")

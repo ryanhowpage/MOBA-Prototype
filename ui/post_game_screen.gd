@@ -355,16 +355,26 @@ func _draw_xp(font: Font, y: float) -> void:
 	var gain := "+%d XP" % _xp.get("xp", 0)
 	_text(bold, Vector2(x, base), gain, 18, DarkRelay.UI_LINE)
 	x += _text_w(bold, gain, 18) + 14.0
-	_text(font, Vector2(x, base), ProfileScreen.parts_text(_xp), 13, COL_DIM)
 	var won := PackedStringArray()
 	if up:
 		won.append("Level up!")
 	if _xp.get("keys", 0) > 0:
 		won.append("+" + ProfileChip.keys_text(int(_xp.keys)))
+	var missions: int = _xp.get("missions", []).size()
+	if missions > 0:
+		won.append("%d Mission%s done" % [missions, "" if missions == 1 else "s"])
+	var mastery: Dictionary = _xp.get("mastery", {})
+	if mastery.get("rank", 0) > mastery.get("rank_before", 0):
+		won.append("Mastery %d" % mastery.rank)
 	if _xp.get("credits", 0) > 0:
 		won.append("+%d Credits" % _xp.credits)
 	var pulse := 0.75 + 0.25 * absf(cos(_xp_time * 2.0)) if _xp_time < 6.0 else 1.0
-	_text(bold, Vector2(20, base), "   ".join(won), 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
+	var won_text := "   ".join(won)
+	# The breakdown gives way when there is a lot to celebrate.
+	var parts := ProfileScreen.parts_text(_xp)
+	if x + _text_w(font, parts, 13) + 20.0 < WIDTH - 20.0 - _text_w(bold, won_text, 16):
+		_text(font, Vector2(x, base), parts, 13, COL_DIM)
+	_text(bold, Vector2(20, base), won_text, 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
 
 
 ## The banner on top: the result and the teams' kills on the left, the MVP

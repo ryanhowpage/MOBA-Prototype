@@ -978,6 +978,11 @@ func attach_world(w) -> void:
 		p.private_last = {}
 		p.private_last2 = {}
 		_assign_champion(peer_id)
+	# Looks are final now: someone who takes over a bot later plays it as is,
+	# because everyone's screen has already built it.
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and not u.has_meta("skin"):
+			u.set_meta("skin", "")
 	for peer_id in _spectators.keys():
 		_welcome_spectator(peer_id)
 	if record_replays or _tournament():
@@ -2311,6 +2316,9 @@ func _assign_champion(peer_id: int) -> void:
 	champ.stop()
 	champ.player_name = p.name
 	champ.set_meta("card", _card_of(p))
+	# Set once, at the start: a Voyager never changes looks mid-match.
+	if not champ.has_meta("skin") and champ.data != null:
+		champ.set_meta("skin", p.get("progress", {}).get("skins", {}).get(champ.data.resource_path.get_file().get_basename(), ""))
 	# A person picks their own relic after a Relay gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
 	p.champ = champ
@@ -2754,6 +2762,9 @@ func _describe(u) -> Dictionary:
 		d.rl = u.recall_left
 		# The player's name over its head ("" for a bot).
 		d.ign = u.player_name
+		# The skin it wears ("" for the default look).
+		if u.get_meta("skin", "") != "":
+			d.skin = u.get_meta("skin")
 	elif u is Decoy:
 		# Mirage's decoys look like the Voyager they copy.
 		d.kind = "decoy"
@@ -2762,6 +2773,8 @@ func _describe(u) -> Dictionary:
 		d.lv = u._level
 		d.label = u._name
 		d.badges = u.bond_badges
+		if u.get_meta("skin", "") != "":
+			d.skin = u.get_meta("skin")
 	elif u is Pet:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
@@ -3497,7 +3510,7 @@ func _roster_rows() -> Array:
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
 				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty,
-				u.player_name, u.bond_badges, u.reactor_page, u.get_meta("card", [])])
+				u.player_name, u.bond_badges, u.reactor_page, u.get_meta("card", []), u.get_meta("skin", "")])
 	return out
 
 

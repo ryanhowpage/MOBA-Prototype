@@ -694,7 +694,7 @@ func (s *service) publicProgression(w http.ResponseWriter, r *http.Request) erro
 // ticketProgress is what a game server learns about the player from the join
 // ticket. Owned leaves out the Voyagers that are open to everyone.
 type ticketProgress struct {
-	Channel    string   `json:"ch,omitempty"`
+	Channel string `json:"ch,omitempty"`
 	// Level 0 means no level is shown.
 	Level      int      `json:"lvl"`
 	Everything bool     `json:"all,omitempty"`

@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_draft()
 	_test_access()
 	_test_catalog()
+	_test_mastery()
 	_test_badges()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(int(_failures > 0))
@@ -41,14 +42,14 @@ func _test_ticket() -> void:
 	tickets.channel = "dev"
 	tickets.add_keys(signer.public_keys())
 	var now := int(Time.get_unix_time_from_system())
-	var claims := {"ch": "dev", "lvl": 7, "voy": ["comet", 5], "badge": "contributor", "badge_note": "Sound"}
+	var claims := {"ch": "dev", "lvl": 7, "voy": ["comet", 5], "badge": "contributor", "badge_note": "Sound", "skins": {"keel": "keel_dock", "vesper": "keel_dock", "rime": 4}}
 	var progress: Dictionary = tickets.verify(signer.make_ticket(7787, claims), now).get("progress", {})
-	_check(progress == {"level": 7, "everything": false, "owned": {"comet": true}, "badge": "contributor", "note": "Sound"}, "a ticket carries level, unlocked Voyagers and badge")
+	_check(progress == {"level": 7, "everything": false, "owned": {"comet": true}, "badge": "contributor", "note": "Sound", "skins": {"keel": "keel_dock"}}, "a ticket carries level, unlocked Voyagers, badge and skins, and only a Voyager's own skin")
 	claims.ch = "main"
 	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {}, "LIVE progress doesn't count on DEV")
 	_check(tickets.verify(signer.make_ticket(7787), now).get("progress") == {}, "an older ticket without progress still joins")
-	claims = {"ch": "dev", "lvl": "x", "all": "true", "voy": "comet", "badge": 3, "badge_note": []}
-	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 0, "everything": false, "owned": {}, "badge": "", "note": ""}, "malformed progress unlocks nothing and breaks nothing")
+	claims = {"ch": "dev", "lvl": "x", "all": "true", "voy": "comet", "badge": 3, "badge_note": [], "skins": "x"}
+	_check(tickets.verify(signer.make_ticket(7787, claims), now).get("progress") == {"level": 0, "everything": false, "owned": {}, "badge": "", "note": "", "skins": {}}, "malformed progress unlocks nothing and breaks nothing")
 
 
 func _test_locks() -> void:
@@ -153,6 +154,12 @@ func _test_catalog() -> void:
 		known.erase(id)
 	_check(wrong.is_empty(), "progression.json lists every Voyager with its class (wrong or missing: %s)" % ", ".join(wrong))
 	_check(known.is_empty(), "progression.json lists no Voyager that is gone (%s)" % ", ".join(known.keys()))
+
+
+func _test_mastery() -> void:
+	var state := {"mastery": {"xp": {"vesper": 1900.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0}}
+	_check(ProfileScreen.mastery_text(state, "vesper") == "Mastery 3 of 5  ·  1,900 / 4,000 XP" and ProfileScreen.mastery_text(state, "rime").begins_with("Mastery 0"), "mastery line")
+	_check(ProfileScreen.mastery_text({}, "vesper") == "" and ProfileScreen.time_left(90000) == "1 day" and ProfileScreen.time_left(7300) == "2 hours" and ProfileScreen.time_left(5) == "1 minute", "no mastery without an answer, and time left")
 
 
 func _test_badges() -> void:

@@ -465,12 +465,15 @@ func _spawn_team(team: int, list: Array) -> Array:
 	var out := []
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
-		out.append(_spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z)))
+		var skin := AccountProgress.worn_skin(list[i]) if team == Game.TEAM_BLUE and i == 0 else ""
+		out.append(_spawn_champion(list[i], team, FountainTurret.spawn_offset(map_info[team]["fountain"], z), skin))
 	return out
 
 
-func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Champion:
+## `skin` is the look it wears ("" for the default); its model is built in it.
+func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO, skin := "") -> Champion:
 	var c := Champion.new()
+	c.set_meta("skin", skin)
 	c.apply_data(d, team)
 	ReactorPage.assign(c, {})
 	c.hp = c.max_hp
