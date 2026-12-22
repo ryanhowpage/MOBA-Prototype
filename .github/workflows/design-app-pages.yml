@@ -148,6 +148,7 @@ jobs:
             # The private address goes only into an exe that is itself private.
             $cdn = python ../../server_publish.py design-base | Select-Object -Last 1
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Output "::add-mask::$cdn"
             $flags += " -X main.cdn=$cdn"
           }
           go build -trimpath -ldflags $flags -o RelayDesignTools.exe .
