@@ -71,6 +71,20 @@ func (f *fixture) player() sessionResult {
 
 const mainProgress, devProgress = "/v1/me/progress?channel=main", "/v1/me/progress?channel=dev"
 
+// A player who rejoined in another seat is in the report twice.
+func TestMatchPaysAnAccountOnce(t *testing.T) {
+	f := setup(t, true)
+	p := f.player()
+	f.play("main", p.Account.ID, 0, 30, func(me, other map[string]any) {
+		other["account"] = p.Account.ID
+		other["kills"] = 1
+	})
+	got := f.progress("GET", mainProgress, p.JWT, nil, 200)
+	if got.XP != 300 || got.Last == nil || got.Last.XP != 300 {
+		t.Fatalf("paid %d XP", got.XP)
+	}
+}
+
 func TestProgressionData(t *testing.T) {
 	p, e := loadProgression(progressionJSON)
 	if e != nil {

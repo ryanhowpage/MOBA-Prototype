@@ -444,6 +444,13 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 	}
 	now := s.now().Unix()
 	channel := instanceChannel(m.Instance)
+	// Someone who rejoined in another seat is in the report twice. They are
+	// paid once.
+	var paid int
+	e = tx.QueryRow("SELECT COUNT(*) FROM progress_ledger WHERE account_id=? AND channel=? AND kind='match' AND ref=?", a.ID, channel, m.ID).Scan(&paid)
+	if e != nil || paid > 0 {
+		return e
+	}
 	parts := []xpPart{{"time", int(min(minutes, x.MaxMinutes) * x.PerMinute)}}
 	won := team == m.Winner
 	firstWin := false
