@@ -36,6 +36,8 @@ const NAME_X := 64.0
 const EVEN_GOLD := 100
 
 var champ = null
+## What freeze() kept, or empty while the match is live.
+var _final := {}
 ## Online: a flag beside every other player opens the report window.
 var reporting := false
 
@@ -123,7 +125,29 @@ static func display_teams() -> Array:
 	return order.filter(func(t) -> bool: return Game.teams().has(t))
 
 
+## Keeps showing the match as it is now: its Top Plays are about to run on the
+## same map (ClientWorld.open_clips, which leaves these Voyagers alone).
+func freeze() -> void:
+	var gold := [0, 0, 0]
+	var towers := [0, 0, 0]
+	_final = {"teams": _teams(gold, towers), "gold": gold, "towers": towers, "used": _enemy_calldowns()}
+
+
+## Team calldowns the enemy has used, as our own Voyager knows them.
+func _enemy_calldowns() -> Array:
+	if not _final.is_empty():
+		return _final.used
+	if not is_instance_valid(Game.player):
+		return []
+	var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")
+	return st.get("enemy", []).duplicate() if st is Dictionary else []
+
+
 func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
+	if not _final.is_empty():
+		gold.assign(_final.gold)
+		towers.assign(_final.towers)
+		return _final.teams
 	var teams := [[], [], []]
 	for u in Game.units:
 		if not is_instance_valid(u) or not Game.is_team(u.team):
@@ -138,9 +162,8 @@ func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
 
 func _height() -> float:
 	var rows := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
-			rows += 1
+	for team in _teams():
+		rows += team.size()
 	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 
@@ -157,18 +180,17 @@ func _draw() -> void:
 	# Title, and the map in play top right.
 	draw_string(DarkRelay.display_font(), Vector2(20, 26), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SUB, Color(1, 1, 1))
 	draw_string(font, Vector2(0, 25), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 20, 13, COL_DIM)
-	if is_instance_valid(Game.player):
-		var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")
-		if st is Dictionary and not st.get("enemy", []).is_empty():
-			draw_string(font, Vector2(136, 25), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
-			var x := 210.0
-			for id in st.enemy:
-				var icon := TeamBuffBar.icon_for(id)
-				if icon != null:
-					draw_texture_rect(icon, Rect2(x, 11, 18, 18), false, COL_DIM)
-				else:
-					draw_string(font, Vector2(x, 25), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
-				x += 21.0
+	var used := _enemy_calldowns()
+	if not used.is_empty():
+		draw_string(font, Vector2(136, 25), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
+		var x := 210.0
+		for id in used:
+			var icon := TeamBuffBar.icon_for(id)
+			if icon != null:
+				draw_texture_rect(icon, Rect2(x, 11, 18, 18), false, COL_DIM)
+			else:
+				draw_string(font, Vector2(x, 25), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
+			x += 21.0
 	var kills := [0, 0, 0]
 	for t in Game.teams():
 		for c in teams[t]:

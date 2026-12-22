@@ -68,6 +68,17 @@ func look_at_point(p: Vector3) -> void:
 	_apply()
 
 
+## Puts ground point `p` at screen point `spot`, at zoom `z` (Top Plays, which
+## show in one part of the screen).
+func frame(p: Vector3, spot: Vector2, z: float) -> void:
+	zoom = z
+	_focus = p
+	_apply()
+	# The camera's angle never changes, so moving it moves the picture as much.
+	_focus += p - _ground_at(spot)
+	_apply()
+
+
 ## Ground point the minimap is holding the camera on (left button down), or null.
 var _peek = null
 

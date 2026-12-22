@@ -9,7 +9,9 @@ extends Node
 ##     team's own deaths and tower kills don't count, a pet's kill is its
 ##     owner's, and no two plays overlap;
 ##   - a clip survives being packed and carries only what it may play;
-##   - bad clip bytes give nothing.
+##   - bad clip bytes give nothing;
+##   - a server following the match as it records it cuts the same clips, and
+##     sends them in pieces (net/top_plays_reel.gd).
 ## The game jumps through a real recording in tests/replay_smoke.gd.
 
 var _failures := 0
@@ -21,6 +23,7 @@ func _ready() -> void:
 	_check_index()
 	_check_plays()
 	_check_clip()
+	_check_reel()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -168,6 +171,52 @@ func _check_clip() -> void:
 	other.append_array(var_to_bytes("hello").compress(FileAccess.COMPRESSION_ZSTD))
 	_check(TopPlays.unpack(PackedByteArray()).is_empty() and TopPlays.unpack(PackedByteArray([0, 0, 0, 0, 1])).is_empty() \
 		and TopPlays.unpack(other).is_empty(), "bytes that aren't a clip give nothing")
+
+
+func _check_reel() -> void:
+	var rec := ReplayRecorder.new()
+	rec.reel = TopPlaysReel.new()
+	var dir := OS.get_cache_dir().path_join("relay_top_plays_smoke_%d" % OS.get_process_id())
+	if not _check(rec.open(dir, {}), "a recording starts"):
+		return
+	var at := 0.0
+	for m in _messages:
+		# As add() does, by the recording's clock instead of ours.
+		rec._chunk.append(m)
+		rec.reel.watch(m)
+		if m[0] - at >= ReplayRecorder.CHUNK_SECONDS:
+			rec._write_chunk()
+			at = m[0]
+	rec.flush()
+	var reel := rec.reel
+	reel.start(rec.path)
+	var sent := []
+	var count := 0
+	var end := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < end and (count == 0 or sent.size() < count or reel._left.size() > 0):
+		var piece := reel.next(1.0)
+		if piece.is_empty():
+			OS.delay_msec(1)
+			continue
+		count = piece[1]
+		if piece[2] == 0:
+			sent.append(PackedByteArray())
+		sent[piece[0]].append_array(piece[4])
+	rec.close()
+	DirAccess.remove_absolute(rec.path)
+	DirAccess.remove_absolute(dir)
+	var ix := _index()
+	_check(sent.size() == ix.plays.size(), "the server sends every play (%d)" % sent.size())
+	for i in sent.size():
+		var clip := TopPlays.unpack(sent[i])
+		var play: Dictionary = ix.plays[i]
+		var state := ix.state_at(maxf(0.0, play.from - ReplayPlayer.PRE_ROLL))
+		_check(clip.play == play and clip.state.pack() == state.pack() and clip.messages.size() == TopPlays.unpack(TopPlays.pack(play, state, _messages)).messages.size(),
+			"%s starts and runs as it did in the match" % play.title)
+	var none := TopPlaysReel.new()
+	none.start("")
+	OS.delay_msec(50)
+	_check(none.next(1.0) == [0, 0, 0, 0, PackedByteArray()] and none.next(1.0).is_empty(), "a match without plays says so once")
 
 
 func _check(ok: bool, what: String) -> bool:
