@@ -170,9 +170,9 @@ def body(b, hips, torso):
     for a, w in ((62, .085), (-66, .100), (112, .090), (-116, .085)):
         p, n = BODY.around(a, .105, .036)
         f = k.place(p, n)
-        add(k.block(w, .105, .054, .009), OLIVE, hips, f, flat=True)
-        add(k.block(w + .007, .042, .061, .007), SAND_S, hips, f @ tr(0, .034, 0), flat=True)
-        add(k.bar(.018, .020, .010), STEEL, hips, f @ tr(0, .016, .032))
+        add(k.block(w, .105, .054, .009), OLIVE, vm.pinned(waist, .180), f, flat=True)
+        add(k.block(w + .007, .042, .061, .007), SAND_S, vm.pinned(waist, .180), f @ tr(0, .034, 0), flat=True)
+        add(k.bar(.018, .020, .010), STEEL, vm.pinned(waist, .180), f @ tr(0, .016, .032))
 
     # Pack straps over the shoulders with steel adjusters.
     for s in (-1, 1):

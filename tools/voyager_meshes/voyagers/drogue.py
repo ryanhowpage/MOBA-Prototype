@@ -205,9 +205,9 @@ def body(b, hips, torso):
     for deg, w in ((52, .080), (-52, .080), (-88, .070)):
         p, n = BODY.around(deg, .118, .042)
         f = k.place(p, n)
-        b.add(k.block(w, .092, .050, .010), PAINT, hips, at="torso", local=f, color=c("7C6844"), flat=True)
-        b.add(k.block(w + .008, .032, .058, .007), PAINT, hips, at="torso", local=f @ tr(0, .034, 0), color=c(WEB), flat=True)
-        b.add(k.bar(.016, .020, .006), SMALL, hips, at="torso", local=f @ tr(0, .022, .031), color=c(BLACK), flat=True)
+        b.add(k.block(w, .092, .050, .010), PAINT, vm.pinned(waist, .185), at="torso", local=f, color=c("7C6844"), flat=True)
+        b.add(k.block(w + .008, .032, .058, .007), PAINT, vm.pinned(waist, .185), at="torso", local=f @ tr(0, .034, 0), color=c(WEB), flat=True)
+        b.add(k.bar(.016, .020, .006), SMALL, vm.pinned(waist, .185), at="torso", local=f @ tr(0, .022, .031), color=c(BLACK), flat=True)
 
     # Harness: over the shoulders to the quick release, then to the hips.
     hub = Vector((0, .405, 0))
