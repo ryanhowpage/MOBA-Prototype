@@ -19,7 +19,7 @@ The meter separates Kinetic, Energy and True damage by source. Switch between yo
 
 ## Maps and modes
 
-Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. The outer faces of sculpted walls and jungle blocks follow the collision boundary. Rounded edges slope inward. A low bank of mist marks the edge of static clouds, and allies remain visible inside. Props on top of the blocks are decorative and leave movement and vision unchanged. Each map has its own color grade: Relay Prime has warm lane light over cool steel shadows, The Spire is cold and crisp with violet shadows, and The Delta has teal shadows with soft warm-green highlights. **Settings > Video > Post-Processing** (Off, Low, High) controls the contact shadows (ambient occlusion) and the dark outline round everything that stands up. Low uses faster contact shadows; Off turns both off to improve performance on slower hardware. The color grade stays on at every level.
+Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. The Spire is a frozen comms station above a cloud sea: a cold blue-gray deck with drifted snow, icy walls, and winches and vent fans on its cover blocks (`map/looks/spire.gd`; the snow and clouds are baked by `tools/spire_art/bake_spire.py`, so rerun it if the Spire's layout changes). The outer faces of sculpted walls and jungle blocks follow the collision boundary. Rounded edges slope inward. A low bank of mist marks the edge of static clouds, and allies remain visible inside. Props on top of the blocks are decorative and leave movement and vision unchanged. Each map has its own color grade: Relay Prime has warm lane light over cool steel shadows, The Spire is cold and crisp with violet shadows, and The Delta has teal shadows with soft warm-green highlights. **Settings > Video > Post-Processing** (Off, Low, High) controls the contact shadows (ambient occlusion) and the dark outline round everything that stands up. Low uses faster contact shadows; Off turns both off to improve performance on slower hardware. The color grade stays on at every level.
 
 **Settings > Video > Map Atmosphere** toggles ambient lighting, particles, water effects and wildlife. These effects leave movement and vision unchanged. Light shafts stay off lanes and the river. Only visible units leave wakes.
 
@@ -27,7 +27,7 @@ Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark
 | --- | --- |
 | Relay Prime | Violet dust, moths in cool light shafts, river ripples and void rays gliding below the deck edge |
 | The Delta | Embers, warm light shafts, ripples in coolant puddles and scrap gulls over the jungle |
-| The Spire | Wind streaks, frost, cold light shafts and sky whales below the deck |
+| The Spire | Wind streaks, frost, cold light shafts and sky whales in the cloud sea below the deck |
 
 A dashed rim with inward chevrons marks tower range and jungle camps. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
 
