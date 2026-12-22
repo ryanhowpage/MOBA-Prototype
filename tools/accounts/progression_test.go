@@ -284,7 +284,7 @@ func TestBadgesAndTesters(t *testing.T) {
 	if v.Badge.ID != "creator" || !v.Everything || len(v.Badges) != 3 {
 		t.Fatal("creator, tester and founder", v.Badges)
 	}
-	boss, _ := getAccount(f.s.db, admin.Account.ID)
+	boss, _ := f.s.getAccount(f.s.db, admin.Account.ID)
 	if c, e := f.s.ticketFor(boss, "main"); e != nil || c.Level != 0 || !c.Everything || !v.NoLevel {
 		t.Fatal("the Creator shows no level", c, e)
 	}

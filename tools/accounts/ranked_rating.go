@@ -309,7 +309,7 @@ func (s *service) rateNormal(tx *sql.Tx, m report) error {
 			return nil
 		}
 		for _, p := range t.Players {
-			if _, e := getAccount(tx, p.Account); errors.Is(e, sql.ErrNoRows) {
+			if _, e := s.getAccount(tx, p.Account); errors.Is(e, sql.ErrNoRows) {
 				return nil
 			} else if e != nil {
 				return e
