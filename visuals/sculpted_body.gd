@@ -87,6 +87,13 @@ var _tip_time := -1.0
 var _limb_cache := {}
 ## Bones whose share of the mesh is not drawn (stop_drawing).
 var _off := {}
+## The nodes the bones follow and everything between them and the model, each
+## after its parent, so one pass places them all (bones share most of the way
+## up). `_chain_up` is each node's parent in the list (-1: the model itself),
+## `_driver_at` each bone's node.
+var _chain: Array[Node3D] = []
+var _chain_up: PackedInt32Array = []
+var _driver_at: PackedInt32Array = []
 
 
 ## A fingerprint of the model: every node's path and class, every mesh
@@ -341,11 +348,42 @@ func drawn(n: Node3D) -> Transform3D:
 	return arm * _bend_local(lb[0], _elbow(drivers[lb[0]])) * arm.affine_inverse() * at
 
 
+## Lists the nodes the bones hang from (_chain).
+func _build_chain() -> void:
+	var at := {}
+	for d in drivers:
+		var way: Array[Node3D] = []
+		var n: Node = d
+		while n != model and n is Node3D and not at.has(n):
+			way.push_front(n)
+			n = n.get_parent()
+		for w in way:
+			at[w] = _chain.size()
+			_chain.append(w)
+			_chain_up.append(at.get(w.get_parent(), -1))
+		_driver_at.append(at[d])
+
+
 func _sync_bones() -> void:
+	if _driver_at.size() != drivers.size():
+		_build_chain()
+	var placed: Array[Transform3D] = []
+	placed.resize(_chain.size())
+	var shown := PackedByteArray()
+	shown.resize(_chain.size())
+	for c in _chain.size():
+		var n := _chain[c]
+		var up := _chain_up[c]
+		if up < 0:
+			placed[c] = n.transform
+			shown[c] = 1 if n.visible else 0
+		else:
+			placed[c] = placed[up] * n.transform
+			shown[c] = 1 if shown[up] and n.visible else 0
 	var xf: Array[Transform3D] = []
 	xf.resize(drivers.size())
 	for i in drivers.size():
-		xf[i] = BlendedBody.model_xform(model, drivers[i])
+		xf[i] = placed[_driver_at[i]]
 	var straight := xf.duplicate()
 	# Joints: shins (with their thighs) first, then forearms off their arms.
 	for i in drivers.size():
@@ -360,14 +398,20 @@ func _sync_bones() -> void:
 		if kinds[i] == "fore":
 			var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
 			xf[i] = up * _bend_local(i, _elbow(drivers[i]))
+	# What hangs from a limb takes the limb's whole bend, worked out once for
+	# each side of its joint.
+	var bends := {}
 	for i in limb_of.size():
 		var j := limb_of[i]
 		if j < 0:
 			continue
-		var ride: Transform3D = xf[j]
-		if limb_below[i] == 0:
-			ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
-		xf[i] = ride * straight[j].affine_inverse() * xf[i]
+		var side := j * 2 + limb_below[i]
+		if not bends.has(side):
+			var ride: Transform3D = xf[j]
+			if limb_below[i] == 0:
+				ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
+			bends[side] = ride * straight[j].affine_inverse()
+		xf[i] = bends[side] * xf[i]
 	for k in kept_parts.size():
 		var part := kept_parts[k]
 		if not is_instance_valid(part):
@@ -381,14 +425,16 @@ func _sync_bones() -> void:
 		kept_written[k] = part.transform
 	for i in xf.size():
 		var t := xf[i]
+		var drawn := shown[_driver_at[i]] == 1 and not _off.has(i)
+		if drawn and t.basis.determinant() != 0.0:
+			skeleton.set_bone_pose(i, t)
+			continue
 		var s := t.basis.get_scale()
 		skeleton.set_bone_pose_position(i, t.origin)
 		# A part shrunk to nothing has no rotation left to read.
 		if s != Vector3.ZERO:
 			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
-		if _off.has(i) or not BlendedBody.shown_in_model(model, drivers[i]):
-			s = Vector3.ONE * 0.001
-		skeleton.set_bone_pose_scale(i, s)
+		skeleton.set_bone_pose_scale(i, s if drawn else Vector3.ONE * 0.001)
 
 
 ## Hides the share of the mesh that follows node `n`, or a node under it, for
