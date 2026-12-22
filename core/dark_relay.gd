@@ -409,8 +409,8 @@ static func ui_theme() -> Theme:
 		t.set_color("font_hover_pressed_color", type, UI_LINE)
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(SIGNAL, 0.4))
-	# Buttons that hold only a picture: the same box, with no side room, so
-	# the picture fills it (`b.theme_type_variation = DarkRelay.ICON_BUTTON`).
+	# Buttons that hold only a picture or one character: the same box with
+	# no side room, so the picture fills it (`b.theme_type_variation = DarkRelay.ICON_BUTTON`).
 	t.add_type(ICON_BUTTON)
 	t.set_type_variation(ICON_BUTTON, "Button")
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:

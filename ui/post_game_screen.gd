@@ -147,7 +147,10 @@ func fit_screen() -> void:
 	if _buttons != null:
 		var want := _buttons.get_combined_minimum_size()
 		_buttons.size = want
-		_buttons.position = Vector2(size.x - 20.0 * _s - want.x, size.y - FOOT_H * _s * 0.5 - want.y * 0.5)
+		# Full size buttons, unless a small window leaves the footer no room.
+		var fit := minf(1.0, FOOT_H * _s / (want.y + DarkRelay.SP_2))
+		_buttons.scale = Vector2.ONE * fit
+		_buttons.position = Vector2(size.x - 20.0 * _s - want.x * fit, size.y - FOOT_H * _s * 0.5 - want.y * fit * 0.5)
 
 
 func height() -> float:
@@ -317,8 +320,9 @@ func _draw_hero(font: Font) -> void:
 		_text(big, Vector2(x, 144), n, 34, col)
 		x += _text_w(big, n, 34) + 10
 		_text(DarkRelay.ui_font(700), Vector2(x, 131), team_name(t), 13, col)
-		_text(font, Vector2(x, 146), "kills" + ("  ·  winner" if t == winner_team else ""), 12, COL_DIM)
-		x += maxf(_text_w(DarkRelay.ui_font(700), team_name(t), 13), _text_w(font, "kills  ·  winner", 12)) + 26
+		var under := "kills  ·  winner" if t == winner_team else "kills"
+		_text(font, Vector2(x, 146), under, 12, COL_DIM)
+		x += maxf(_text_w(DarkRelay.ui_font(700), team_name(t), 13), _text_w(font, under, 12)) + (18 if _team_ids().size() > 2 else 26)
 	_draw_mvp(font, mvp)
 
 
@@ -362,7 +366,10 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, team_color(int(r.team)).lightened(0.3))
 	var head := DarkRelay.display_font(true)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
-	_text(head, Vector2(x, 76), name_text, 34, Color.WHITE)
+	var name_fs := 34
+	while name_fs > 14 and _text_w(head, name_text, name_fs) > WIDTH - 20.0 - x:
+		name_fs -= 2
+	_text(head, Vector2(x, 76), name_text, name_fs, Color.WHITE)
 	_text(font, Vector2(x, 102), "%d / %d / %d      Score %.1f" % [r.kills, r.deaths, r.assists, r.score], 16, DarkRelay.SIGNAL)
 	var cx := x
 	for m in MatchStats.top_reasons(r, 3):

@@ -652,11 +652,6 @@ const SINGLE_MAP_MODES := {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3
 
 
 const MAP_CARD_H := 88
-const MAP_CUTOUT_SHADER := """shader_type canvas_item;
-void fragment() {
-	vec4 c = texture(TEXTURE, UV);
-	COLOR = vec4(c.rgb * 1.25, c.a * smoothstep(0.09, 0.17, max(c.r, c.g)));
-}"""
 
 
 func _single_player_button() -> Button:
@@ -673,8 +668,8 @@ func _single_player_button() -> Button:
 	return b
 
 
-## One map to play: its name and mode on the left, the whole map's shape
-## (the painted minimap) on the right.
+## One map to play: its name and mode on the left, a line drawing of its
+## lanes and bases (MapGlyph) on the right.
 func _map_card(id: String) -> Button:
 	var m := _button("", _on_single_map_picked.bind(id))
 	m.name = "Map_" + id
@@ -703,18 +698,9 @@ func _map_card(id: String) -> Button:
 	var mode := DarkRelay.label(SINGLE_MAP_MODES[id], DarkRelay.FS_BODY, DarkRelay.TEXT_2)
 	mode.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.add_child(mode)
-	var picture := TextureRect.new()
-	picture.texture = load("res://art/minimap/%s.png" % id)
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var picture := MapGlyph.new(id)
+	picture.name = "MapGlyph"
 	picture.custom_minimum_size.x = 190
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Drops the painted space around the map, so only its shape shows.
-	var cutout := ShaderMaterial.new()
-	cutout.shader = Shader.new()
-	cutout.shader.code = MAP_CUTOUT_SHADER
-	picture.material = cutout
 	line.add_child(picture)
 	return m
 
@@ -1030,6 +1016,8 @@ func _show_join() -> void:
 	_collection_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
+	# The last visit's match list doesn't count: the new one is on its way.
+	_directory.panel.hide()
 	_fit_join_panel()
 	_join_box.visible = true
 	_refresh_directory_host()

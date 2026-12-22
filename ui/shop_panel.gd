@@ -235,6 +235,7 @@ func _ready() -> void:
 	header.add_child(_gold)
 	var close := _button("X")
 	close.custom_minimum_size = Vector2(32, 0)
+	close.theme_type_variation = DarkRelay.ICON_BUTTON
 	close.tooltip_text = "Close (P or Esc)"
 	close.pressed.connect(hide)
 	header.add_child(close)
@@ -1436,6 +1437,7 @@ func _build_recommended(parent: VBoxContainer) -> void:
 			pb.add_theme_color_override("font_pressed_color", COL_GOLD)
 		pb.toggle_mode = true
 		pb.custom_minimum_size = Vector2(28, 0)
+		pb.theme_type_variation = DarkRelay.ICON_BUTTON
 		pb.tooltip_text = "%s\n%s" % [_rec_paths[i].get("name", ""), _rec_paths[i].get("tag", "")]
 		pb.pressed.connect(_show_path.bind(i))
 		head.add_child(pb)

@@ -548,6 +548,7 @@ func _refresh_side_panels() -> void:
 	_feed.visible = help_on and not (_note != null and _note.is_open())
 	if _help_box.visible != help_on:
 		_help_box.visible = help_on
+		_sync_help_box()
 	for c in [_objectives]:
 		if c != null and is_instance_valid(c):
 			c.visible = not _overlay_open

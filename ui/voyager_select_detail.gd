@@ -13,7 +13,7 @@ const ICON := 34.0
 var pedestal := VoyagerPedestal.new()
 var summary := RichTextLabel.new()
 var _title := RichTextLabel.new()
-var _abilities := HBoxContainer.new()
+var _abilities := HFlowContainer.new()
 var _text := VBoxContainer.new()
 
 
@@ -48,11 +48,14 @@ func _init() -> void:
 		l.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 		l.add_theme_color_override("default_color", VoyagerSelectLayout.SOFT)
 		_text.add_child(l)
-	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# The title and the abilities wrap in a narrow column, so long names never
+	# push the strip wider than the grid.
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.add_theme_font_override("bold_font", DarkRelay.display_font())
 	_title.add_theme_font_size_override("bold_font_size", DarkRelay.FS_TITLE)
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_abilities.add_theme_constant_override("separation", DarkRelay.SP_4)
+	_abilities.add_theme_constant_override("h_separation", DarkRelay.SP_4)
+	_abilities.add_theme_constant_override("v_separation", DarkRelay.SP_1)
 	_text.add_child(_abilities)
 
 
