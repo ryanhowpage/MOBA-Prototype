@@ -125,7 +125,20 @@ func TestRealOBS(t *testing.T) {
 	if enabled(sceneBoth, srcDemo) || !enabled(sceneBoth, srcClaude) {
 		t.Fatal("a cleared window must go, the others stay")
 	}
+	// Hidden in OBS itself: a change to another window leaves it alone.
+	id, err := c.call("GetSceneItemId", obj{"sceneName": sceneBoth, "sourceName": srcClaude})
+	must("claude item", err)
+	_, err = c.call("SetSceneItemEnabled", obj{"sceneName": sceneBoth, "sceneItemId": id["sceneItemId"], "sceneItemEnabled": false})
+	must("eye icon", err)
 	must("demo again", e.change(func(s *settings) error { s.Demo = demo; return nil }))
+	if enabled(sceneBoth, srcClaude) || !enabled(sceneBoth, srcDemo) {
+		t.Fatal("a source hidden in OBS came back")
+	}
+	must("claude off", e.change(func(s *settings) error { s.Claude = neverShow; return nil }))
+	must("claude on", e.change(func(s *settings) error { s.Claude = claude; return nil }))
+	if !enabled(sceneBoth, srcClaude) {
+		t.Fatal("picking the window again shows it")
+	}
 	must("hide", e.hide())
 	must("late switch", e.showInstead(sceneBoth, sceneGame))
 	if now, _ := e.onAir(); now != sceneHidden {

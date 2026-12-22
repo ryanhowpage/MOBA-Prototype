@@ -62,14 +62,23 @@ func defaults() settings {
 	}
 }
 
+// neverShow is the choice to keep a window off the stream, so the app doesn't
+// find it again by itself.
+const neverShow = "-"
+
+// windowFor is the window a source shows, or "" for none.
 func (s settings) windowFor(source string) string {
+	w := s.Game
 	switch source {
 	case srcClaude:
-		return s.Claude
+		w = s.Claude
 	case srcDemo:
-		return s.Demo
+		w = s.Demo
 	}
-	return s.Game
+	if w == neverShow {
+		return ""
+	}
+	return w
 }
 
 var channelName = regexp.MustCompile(`^[A-Za-z0-9_]{3,25}$`)

@@ -183,9 +183,12 @@ func buildScenes(c *obsClient, set settings, base string, reset, fresh bool) err
 			id, there := ids[p.source]
 			if !there {
 				var made obj
+				err = &obsError{Code: obsNotFound}
 				if slices.Contains(inputs, p.source) {
 					made, err = c.call("CreateSceneItem", obj{"sceneName": scene, "sourceName": p.source})
-				} else {
+				}
+				// OBS can still list a source it is just deleting.
+				if obsCode(err) == obsNotFound {
 					k, s, ok := sourceSettings(p.source, scene, set, base, have)
 					if !ok {
 						continue
@@ -238,7 +241,7 @@ func buildScenes(c *obsClient, set settings, base string, reset, fresh bool) err
 			c.call("RemoveScene", obj{"sceneName": s})
 		}
 	}
-	return applySources(c, set, base)
+	return applySources(c, set, nil, base)
 }
 
 // sourceSettings is what a source is made with. ok is false when this OBS
@@ -250,7 +253,7 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 	case srcClaude, srcDemo, srcGame:
 		return kind.window, windowSettings(source, set.windowFor(source)), true
 	case srcGameSound:
-		return kind.sound, obj{kind.soundField: set.Game, "priority": 2}, slices.Contains(have, kind.sound)
+		return kind.sound, obj{kind.soundField: set.windowFor(srcGame), "priority": 2}, slices.Contains(have, kind.sound)
 	case srcCamera:
 		return kind.camera, obj{kind.cameraField: set.Camera}, slices.Contains(have, kind.camera)
 	case srcChat, srcAlerts:
@@ -271,8 +274,10 @@ func windowSettings(source, window string) obj {
 }
 
 // applySources brings the sources in line with the settings: which windows,
-// camera, chat and alerts, and this app's own address.
-func applySources(c *obsClient, set settings, base string) error {
+// camera, chat and alerts, and this app's own address. Given what was applied
+// before, it only shows or hides what the change is about, so a source hidden
+// in OBS itself stays hidden.
+func applySources(c *obsClient, set settings, before *settings, base string) error {
 	input := func(name string, s obj) error {
 		_, err := c.call("SetInputSettings", obj{"inputName": name, "inputSettings": s, "overlay": true})
 		if obsCode(err) == obsNotFound {
@@ -292,8 +297,8 @@ func applySources(c *obsClient, set settings, base string) error {
 			}
 		}
 	}
-	if set.Game != "" {
-		if err := input(srcGameSound, obj{kind.soundField: set.Game, "priority": 2}); err != nil {
+	if game := set.windowFor(srcGame); game != "" {
+		if err := input(srcGameSound, obj{kind.soundField: game, "priority": 2}); err != nil {
 			return err
 		}
 	}
@@ -310,18 +315,14 @@ func applySources(c *obsClient, set settings, base string) error {
 	}
 	for scene, places := range layout {
 		for _, p := range places {
-			show := true
-			switch p.source {
-			case srcCamera:
-				show = set.Camera != "" && set.CameraOn
-			case srcClaude, srcDemo, srcGame:
-				show = set.windowFor(p.source) != ""
-			case srcGameSound:
-				show = set.Game != ""
-			case srcChat, srcAlerts:
-				show = set.widgetURL(p.source) != ""
-			default:
+			show, known := set.shows(p.source)
+			if !known {
 				continue
+			}
+			if before != nil {
+				if was, _ := before.shows(p.source); was == show {
+					continue
+				}
 			}
 			got, err := c.call("GetSceneItemId", obj{"sceneName": scene, "sourceName": p.source})
 			if obsCode(err) == obsNotFound {
@@ -335,6 +336,22 @@ func applySources(c *obsClient, set settings, base string) error {
 		}
 	}
 	return nil
+}
+
+// shows says whether a source has something to show. known is false for the
+// app's own pages, which always do.
+func (s settings) shows(source string) (show, known bool) {
+	switch source {
+	case srcCamera:
+		return s.Camera != "" && s.CameraOn, true
+	case srcClaude, srcDemo, srcGame:
+		return s.windowFor(source) != "", true
+	case srcGameSound:
+		return s.windowFor(srcGame) != "", true
+	case srcChat, srcAlerts:
+		return s.widgetURL(source) != "", true
+	}
+	return true, false
 }
 
 type choice struct {

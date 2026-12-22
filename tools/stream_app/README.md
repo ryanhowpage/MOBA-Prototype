@@ -9,6 +9,8 @@ Ryan's stream app: one window that runs OBS Studio for streams of The Relay and 
 - `overlay/`: the pages OBS shows, 1920 x 1080. They read `/settings.js` from the app every 1.5 s. The openings in `overlay.js` and the places in `scenes.go` must match.
 - `server.go`, `ui.html`: the control window, and the local address (127.0.0.1:47841) that OBS and the Stream Deck plugin use. Widget links and the stream key never leave through it.
 
+To keep a window off the stream, pick "Keep off stream" in the app. A source hidden in OBS itself can come back when the app connects again.
+
 Settings and the window's data are in `%LOCALAPPDATA%\RelayStream`.
 
 Build with `./build.sh`. Test with `go test .`; `obs_test.go` says how to run against a real OBS.

@@ -109,10 +109,11 @@ func (e *engine) apply() error {
 	if !ready || (e.applied != nil && sources(*e.applied) == sources(set)) {
 		return nil
 	}
-	if err := applySources(c, set, e.base); err != nil {
+	if err := applySources(c, set, e.applied, e.base); err != nil {
 		return err
 	}
 	e.applied = &set
+	e.note("")
 	return nil
 }
 
@@ -335,12 +336,12 @@ func (e *engine) findWindows(c *obsClient) error {
 		return slices.ContainsFunc(wins, func(w choice) bool { return sameWindow(v, w.Value) })
 	}
 	claude, game := set.Claude, set.Game
-	if !open(claude) {
+	if claude != neverShow && !open(claude) {
 		if w := findClaude(wins); w != "" {
 			claude = w
 		}
 	}
-	if !open(game) {
+	if game != neverShow && !open(game) {
 		if w := findGame(wins); w != "" {
 			game = w
 		}

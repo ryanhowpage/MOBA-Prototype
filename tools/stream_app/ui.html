@@ -188,9 +188,9 @@ $("start-go").onclick = async () => {
 };
 
 function light(id, cls, text) { $(id).className = cls; $(id).textContent = text; }
-function options(sel, list, value, none) {
+function options(sel, list, value, none, never) {
   if (document.activeElement === sel) return;
-  const rows = [["", none], ...(list || []).map(w => [w.value, w.name])];
+  const rows = [["", none], ...(never ? [["-", "Keep off stream"]] : []), ...(list || []).map(w => [w.value, w.name])];
   if (value && !rows.some(r => r[0] === value)) rows.push([value, friendly(value) + " (not open)"]);
   const key = JSON.stringify([rows, value]);
   if (sel.dataset.key === key) return;
@@ -252,12 +252,12 @@ function draw(s) {
   $("clips-note").hidden = !(s.clips_note && set.auto_clips && ready); $("clips-note").textContent = s.clips_note;
   $("clips").replaceChildren(...s.clips.slice(0, 5).map(c => { const li = document.createElement("li"), t = document.createElement("time"); li.append(c.name); t.textContent = c.at; li.append(t); return li; }));
 
-  options($("claude"), s.windows, match(s.windows, set.claude), "Found by itself when Claude opens");
-  options($("game"), s.windows, match(s.windows, set.game), "Found by itself when the game opens");
+  options($("claude"), s.windows, match(s.windows, set.claude), "Found by itself when Claude opens", true);
+  options($("game"), s.windows, match(s.windows, set.game), "Found by itself when the game opens", true);
   options($("demo"), s.windows, match(s.windows, set.demo), "Pick a window");
   options($("camera"), s.cameras, set.camera, "No camera");
   $("cam-check").hidden = !set.camera;
-  $("shape").disabled = !set.claude;
+  $("shape").disabled = !set.claude || set.claude === "-";
   toggle("mic", s.mic, "Mic", ready && s.has_mic); toggle("game-sound", s.game_sound, "Game Sound", ready); toggle("pc-sound", s.pc_sound, "Everything on PC", ready);
   $("alerts-label").textContent = "Alerts box link from Streamlabs or StreamElements" + (s.alerts_link ? " (saved)" : "");
 

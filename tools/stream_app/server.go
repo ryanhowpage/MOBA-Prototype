@@ -128,7 +128,7 @@ func (e *engine) do(o order) error {
 		return e.setUp(c, o.Action == "reset")
 	case "shape":
 		p := layout[sceneBoth][1]
-		return shapeWindow(e.settings().Claude, int(p.w), int(p.h))
+		return shapeWindow(e.settings().windowFor(srcClaude), int(p.w), int(p.h))
 	case "next_step":
 		return e.change(func(s *settings) error {
 			for i := range s.Steps {
