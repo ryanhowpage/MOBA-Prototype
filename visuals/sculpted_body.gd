@@ -94,6 +94,23 @@ var _off := {}
 ## follows. A model script that adds, removes or moves parts changes it, and
 ## the stale mesh is skipped (the parts draw) until it is rebuilt.
 static func signature(m: Node3D, followed: PackedStringArray) -> String:
+	return _no_minus_zero(_described(m, followed)).md5_text()
+
+
+## True when `stored`, a mesh's own fingerprint, is this model's. Meshes built
+## before December 21, 2026 stored it with minus zeros left in.
+static func matches(stored: String, m: Node3D, followed: PackedStringArray) -> bool:
+	var text := _described(m, followed)
+	return stored == _no_minus_zero(text).md5_text() or stored == text.md5_text()
+
+
+## A turn that comes out as nothing can be 0 or minus 0, and Windows and Linux
+## don't agree on which, so a mesh built on one was refused on the other.
+static func _no_minus_zero(text: String) -> String:
+	return text.replace("-0.000", "0.000")
+
+
+static func _described(m: Node3D, followed: PackedStringArray) -> String:
 	var lines := PackedStringArray()
 	for n in m.find_children("*", "Node3D", true, false):
 		if n.name == "SculptedSkeleton" or n.name == "SculptedBody" or n.name.begins_with("Blended"):
@@ -110,7 +127,7 @@ static func signature(m: Node3D, followed: PackedStringArray) -> String:
 			var t := BlendedBody.model_xform(m, n)
 			line += " %s %s %s %s" % [BlendedBody._r(t.basis.x), BlendedBody._r(t.basis.y), BlendedBody._r(t.basis.z), BlendedBody._r(t.origin)]
 		lines.append(line)
-	return "\n".join(lines).md5_text()
+	return "\n".join(lines)
 
 
 static func has_mesh(id: String) -> bool:
@@ -135,7 +152,7 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	var roles: PackedStringArray = mesh.get_meta("roles", PackedStringArray())
 	if bones.is_empty() or roles.size() != mesh.get_surface_count():
 		return null
-	if mesh.get_meta("signature", "") != signature(m, followed_paths(bones)):
+	if not matches(mesh.get_meta("signature", ""), m, followed_paths(bones)):
 		push_warning("SculptedBody: %s model changed since its mesh was built; rebuild it" % id)
 		return null
 	var sb := SculptedBody.new()
