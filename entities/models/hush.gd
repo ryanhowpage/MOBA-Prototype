@@ -20,6 +20,15 @@ var _ghosts: Array[Node3D] = []
 var _cups: Array[Node3D] = []
 var _blades: Array[Node3D] = []
 var _blade_mat: StandardMaterial3D
+var _ghost_mat: StandardMaterial3D
+## Sculpted mesh pivots: the gloves (they turn with the blades, so each hand
+## keeps hold of its grip), and what hangs free: the scarf's tails, the cloth
+## at the back of the belt, the radio's antenna and the headset's cut cable.
+var _fists: Array[Node3D] = []
+var _scarf: Node3D
+var _tails: Node3D
+var _antenna: Node3D
+var _cord: Node3D
 
 
 func _build() -> void:
@@ -66,12 +75,18 @@ func _build() -> void:
 	for i in 6:
 		_static.append(part(box(0.14, 0.012, 0.012), st_mat, Vector3(0.0, 0.25 + i * 0.08, 0.12), Vector3.ZERO, Vector3.ONE, torso))
 	# Faint after-images, shown only right after a cast.
-	var ghost_mat := glass_mat(DarkRelay.NEBULA, 0.18, 0.8)
+	_ghost_mat = glass_mat(DarkRelay.NEBULA, 0.18, 0.8)
 	for i in 2:
 		var g := pivot(Vector3.ZERO, self)
-		part(box(0.34, 0.55, 0.2), ghost_mat, Vector3(0, 1.05, 0), Vector3.ZERO, Vector3.ONE, g)
-		part(sphere(0.14, 8), ghost_mat, Vector3(0, 1.5, 0), Vector3.ZERO, Vector3.ONE, g)
+		part(box(0.34, 0.55, 0.2), _ghost_mat, Vector3(0, 1.05, 0), Vector3.ZERO, Vector3.ONE, g)
+		part(sphere(0.14, 8), _ghost_mat, Vector3(0, 1.5, 0), Vector3.ZERO, Vector3.ONE, g)
 		_ghosts.append(g)
+	for hand in [hand_l, hand_r]:
+		_fists.append(pivot(Vector3.ZERO, hand))
+	_scarf = pivot(Vector3(-0.05, 0.575, -0.115), torso)
+	_tails = pivot(Vector3(0, 0.12, -0.12), hips)
+	_antenna = pivot(Vector3(0.085, 0.47, -0.185), torso)
+	_cord = pivot(Vector3(0.166, -0.075, -0.045), head)
 
 
 func _pose(_delta: float) -> void:
@@ -174,6 +189,8 @@ func _pose(_delta: float) -> void:
 		_static[i].visible = on
 		_static[i].position = Vector3(sin(time * 13.0 + i * 2.1) * 0.08 * spread, 0.25 + i * 0.08, 0.12 + reach * (0.4 + i * 0.12))
 		_static[i].scale = Vector3(spread, 1.0, 1.0)
+	for i in _fists.size():
+		_fists[i].rotation = _blades[i].rotation
 	if cast_pulse > 0.0:
 		_feet_on_floor()
 

@@ -41,6 +41,9 @@ const SWAP_TIME := 0.45
 const RIDE_LIFT := 0.92
 ## Jarvis's hover height over the floor.
 const HOVER := 0.5
+## The sculpted sets (NpcSculpt) for Jarvis, the javelin and the warning fin:
+## models of their own beside Sharkbite's body, drawn only while they show.
+const PROP_LOOK := [Color("4A525B"), Color("24282C"), 0.3, ArtDirection.INK_WIDTH]
 
 ## 0 on foot, 1 riding; eases toward _target over SWAP_TIME.
 var _form := 0.0
@@ -65,6 +68,16 @@ var _fin_ring: Node3D     ## The circling warning fin.
 var _javelin: Node3D      ## In the right hand on foot.
 var _sling: Node3D        ## The javelin slung on his back while riding.
 var _teeth: Array[MeshInstance3D] = []
+## Free to swing (nothing moves them yet): Sharkbite's repo chain with its
+## hook and his debt tags; Jarvis's nose drill (spins on Z), pectoral fins
+## (flap on Z), the harpoon's torn line off his fin and his "on loan" tag.
+var _chain: Node3D
+var _tags: Node3D
+var _drill: Node3D
+var _pec_l: Node3D
+var _pec_r: Node3D
+var _line: Node3D
+var _loan_tag: Node3D
 
 var _visor_mat: StandardMaterial3D
 var _tooth_mat: StandardMaterial3D
@@ -122,6 +135,49 @@ func _build() -> void:
 	_target = _form_of(u)
 	_form = _target
 	_apply_form(0.0)
+	_chain = pivot(Vector3(0.196, 0.0, 0.03), hips)
+	_tags = pivot(Vector3(-0.196, 0.0, 0.0), hips)
+	_drill = pivot(Vector3(0, 0.02, 1.9), _body)
+	_pec_l = pivot(Vector3(0.44, -0.2, 0.62), _body)
+	_pec_r = pivot(Vector3(-0.44, -0.2, 0.62), _body)
+	_line = pivot(Vector3(0, 0.93, -0.12), _body)
+	_loan_tag = pivot(Vector3(0.36, 0.2, -0.98), _body)
+
+
+## Once the sculpted body has taken over the parts, Jarvis, the javelins and
+## the warning fin swap theirs for their own sculpted sets.
+func setup(champion_tint: Color, team_col: Color) -> void:
+	super.setup(champion_tint, team_col)
+	if sculpted == null:
+		return
+	for prop in [[_shark, "shark_jarvis"], [_javelin, "shark_javelin"], [_sling, "shark_javelin"], [_fin_ring, "shark_fin"]]:
+		NpcSculpt.apply(prop[0], prop[1], PROP_LOOK)
+	# Seen up close and one at a time, so no early drop to lighter LODs.
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		mi.lod_bias = 1.0
+
+
+static var _javelin_shot: PackedScene
+
+
+## The Javelin of Jarvis on its own for a thrown shot: tip toward +Z,
+## centered on its length (2.4 m), in its own paint and glow.
+static func javelin_prop() -> Node3D:
+	if _javelin_shot == null:
+		var m := ChampionModel.create(load("res://data/sharkbite.tres"), Color.WHITE)
+		var jav: Node3D = m.get("_javelin")
+		jav.get_parent().remove_child(jav)
+		jav.visible = true
+		jav.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -0.55))
+		var shot := Node3D.new()
+		shot.add_child(jav)
+		for n in shot.find_children("*", "", true, false):
+			n.owner = shot
+		_javelin_shot = PackedScene.new()
+		_javelin_shot.pack(shot)
+		shot.queue_free()
+		m.queue_free()
+	return _javelin_shot.instantiate()
 
 
 func _build_robot() -> void:
