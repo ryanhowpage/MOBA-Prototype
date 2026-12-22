@@ -212,8 +212,11 @@ func _pose(_delta: float) -> void:
 	# The back pair holds the load through the rear. At release the pads
 	# plant ahead of the lip and the suspension takes a second, smaller dip.
 	var kick := attack_kick
-	var wind := ease01(windup_blend) * (1.0 - ease01(kick / 0.32)) * (1.0 - w)
-	var hit := ease01(kick / 0.78) * (1.0 - w)
+	# Cast weight starts at full strength. Give the whole stomp 0.16 seconds
+	# to yield, even on short casts, and let the gait take over when moving.
+	var stomp := (1.0 - ease01(t * cast_len / 0.16) * w) * (1.0 - move_blend)
+	var wind := ease01(windup_blend) * (1.0 - ease01(kick / 0.32)) * stomp
+	var hit := ease01(kick / 0.78) * stomp
 	var recoil := sin((1.0 - kick) * 2.6 * PI) * hit
 	var rear := ease01((wind - 0.08) / 0.92)
 	pitch += -0.46 * rear + 0.14 * hit + 0.095 * recoil
@@ -222,7 +225,7 @@ func _pose(_delta: float) -> void:
 	crane -= 0.36 * rear + 0.58 * recoil
 	boom += 0.20 * rear + 0.38 * recoil
 	load_swing += 0.37 * rear - 0.52 * recoil
-	vent += 0.8 * sin(PI * kick)
+	vent += 0.8 * sin(PI * kick) * stomp
 	if w > 0.0:
 		match cast_key:
 			"Q":
@@ -251,7 +254,8 @@ func _pose(_delta: float) -> void:
 				var squat := ease01(t / 0.10) * (1.0 - ease01((t - 0.10) / 0.11))
 				var land := ease01((t - 0.72) / 0.10) * (1.0 - ease01((t - 0.82) / 0.18))
 				var flight := clampf((t - 0.16) / 0.60, 0.0, 1.0)
-				air = 2.48 * flight * (1.0 - flight)
+				# Ease into thrust while the deck is still drawing back.
+				air = 0.31 * (1.0 - cos(TAU * flight))
 				hang = 0.105 * sin(PI * flight)
 				brace = 0.13 * squat + 0.105 * land
 				height += air - 0.19 * squat - 0.16 * land

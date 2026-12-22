@@ -21,6 +21,7 @@ var _visor_mat: StandardMaterial3D
 var _rings: Array[Node3D] = []
 var _wings: Array[Node3D] = []
 var _orbit := 0.0
+var _fall_start := Vector3.ZERO
 
 
 func _build() -> void:
@@ -79,7 +80,11 @@ func on_revive() -> void:
 
 
 func _pose(delta: float) -> void:
+	# Capture the offset once, before the shared pose resets the hips.
+	if dying and death_t == 0.0:
+		_fall_start = hips.position - Vector3.UP * hip_height
 	pose_humanoid()
+	leg_r.scale.y = 1.0
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
 	# Wings flex at idle and sweep back on the run.
@@ -107,17 +112,18 @@ func _pose(delta: float) -> void:
 	var glow := 1.8
 	# The boot is already at full extension when the bash connects.
 	if time > 0.0 and not dying:
-		var snap := ease01(attack_kick / 0.8)
-		if cast_pulse > 0.0:
-			snap *= 1.0 - ease01(cast_t() / 0.16) * cast_env()
-		var draw := windup_blend * (1.0 - snap)
+		var hit := ease01(attack_kick / 0.8)
+		var weight := (1.0 - move_blend) * (1.0 - ease01(cast_t() / 0.16) * cast_env())
+		var snap := hit * weight
+		var draw := windup_blend * (1.0 - hit) * weight
 		var arc := sin(PI * snap)
 		var hover := flourish()
-		hips.position.y += 0.105 * hover + 0.19 * snap + 0.08 * arc
-		hips.position.z += 0.57 * snap - 0.055 * draw
-		# Carry the airborne boot to the near side of a full-range target.
-		if cast_pulse <= 0.0 and run <= 0.0:
-			hips.position.z += 0.80 * snap
+		# The planted pose takes over faster than the airborne hips can settle.
+		var carry := minf(hit, 1.0 - move_blend * move_blend)
+		carry = minf(carry, 1.0 - ease01(cast_t() / 0.5) * cast_env())
+		hips.position.y += 0.105 * hover + 0.17 * carry + 0.08 * sin(PI * carry)
+		hips.position.z += 1.25 * carry - 0.055 * draw
+		leg_r.scale.y += 0.13 * snap
 		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.52, draw)
 		leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.73, snap)
 		leg_r.rotation.z -= 0.16 * arc
@@ -201,9 +207,10 @@ func _cast_pose() -> Vector2:
 		"R":
 			# Bank through a complete circle. Unfold both boots together
 			# as the pilot comes around to face the target again.
-			var loop := ease01(t / 0.57)
+			var phase := minf(t / 0.67, 1.0)
+			var loop := phase - 0.16 * sin(TAU * phase) / TAU
 			var bank := sin(PI * loop)
-			var kick := ease01((t - 0.47) / 0.13) * ease01((1.0 - t) / 0.23)
+			var kick := ease01((t - 0.56) / 0.15) * ease01((1.0 - t) / 0.23)
 			hips.rotation.y += TAU * loop
 			hips.position += Vector3(0.78 * sin(TAU * loop), 0.68 * bank + 0.35 * kick,
 					0.69 * (1.0 - cos(TAU * loop)) + 0.63 * kick)
@@ -231,6 +238,7 @@ func _death_extra(d: float) -> void:
 	position.y = 0.0
 	hips.rotation = Vector3(PI * 0.5 * fall, -0.64 * PI * spin * death_side, 0)
 	hips.position = Vector3(0.36 * slide * death_side, lerpf(hip_height, 0.28, fall) + 0.49 * lift, 0.19 * slide)
+	hips.position += _fall_start * (1.0 - ease01(d / 0.12))
 	leg_l.rotation = Vector3(0.45 * lift, 0, 0.19 * fold)
 	leg_r.rotation = Vector3(0.76 * lift, 0, -0.14 * fold)
 	torso.rotation = Vector3.ZERO

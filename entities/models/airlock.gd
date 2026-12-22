@@ -128,8 +128,9 @@ func _pose(_delta: float) -> void:
 	var frost := 1.6
 	_slit_mat.emission_energy_multiplier = 3.0 + 1.6 * scan
 	if (windup_blend > 0.0 or attack_kick > 0.0) and not dying:
-		_cut()
-		frost += 1.8 * attack_kick * (1.0 - cast_env())
+		var free := (1.0 - ease01(cast_t() / 0.16) * cast_env()) * (1.0 - move_blend)
+		_cut(free)
+		frost += 1.8 * attack_kick * free
 	if cast_pulse > 0.0:
 		var light := _cast_pose()
 		alarm += light.x
@@ -147,12 +148,10 @@ func _open_door(amount: float) -> void:
 
 # Both forearms load. Read the clock at release, not the current frame,
 # so the cutting arm cannot change sides during the follow-through.
-func _cut() -> void:
-	var free := 1.0 - cast_env()
+func _cut(free: float) -> void:
 	var draw := ease01(windup_blend) if winding_up or attack_kick <= 0.0 else 0.0
 	var hit := ease01(attack_kick / 0.74) * (1.0 - draw)
-	var w := (draw + hit) * free
-	if w <= 0.0:
+	if draw + hit <= 0.0:
 		return
 	var rate := motion.atk_follow if motion != null else 4.0
 	var released := time - (1.0 - attack_kick) / rate
@@ -162,7 +161,10 @@ func _cut() -> void:
 	var through := ease01((0.85 - attack_kick) / 0.5)
 	# Roll the back boot onto its toe, then land the long step on
 	# the front heel. Both offsets come from the sculpted sole.
-	var plant := (0.42 * draw + hit) * (1.0 - move_blend) if cast_pulse <= 0.0 else 0.0
+	# Let the planted foot trail the upper body. The 0.82 m step needs
+	# more than the four frames of a normal cast's opening beat.
+	var stride_weight := (1.0 - ease01(cast_t() / 0.34) * cast_env()) * (1.0 - move_blend * move_blend)
+	var plant := (0.42 * draw + hit) * stride_weight
 	var step_in := 0.82 * plant
 	var rear := atan2(0.212, hip_height) + asin((step_in - 0.212) / sqrt(hip_height * hip_height + 0.212 * 0.212))
 	var height := hip_height * cos(rear) + 0.212 * sin(rear)
