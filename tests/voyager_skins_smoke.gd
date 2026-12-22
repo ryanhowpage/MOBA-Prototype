@@ -9,6 +9,7 @@ extends Node
 ##   godot --headless --path . res://tests/voyager_skins_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+const SPLASH_DIR := "res://art/splash/skins/"
 const TEAM := Color(0.3, 0.55, 1.0)
 var _failures := 0
 
@@ -26,6 +27,9 @@ func _ready() -> void:
 		if e.has("pattern"):
 			ok = ok and ArtDirection.SURFACE_TILE.has(e["pattern"])
 		_check(ok, "%s: complete catalog entry" % id)
+		var art := load(SPLASH_DIR + id + ".jpg") as Texture2D if ResourceLoader.exists(SPLASH_DIR + id + ".jpg") else null
+		_check(art != null and Vector2i(art.get_size()) == Vector2i(1024, 576),
+			"%s: has splash art (tools/champion_portraits: -- skins splash only=%s)" % [id, id])
 	for f in DirAccess.get_files_at(VoyagerSkins.DIR):
 		if f.ends_with(".res"):
 			_check(skins.has(f.get_basename()), "%s has a catalog entry" % f)
