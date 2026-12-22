@@ -12,7 +12,8 @@ SERVER, LAUNCHER = "deploy-beta-server.yml", "publish-launcher.yml"
 
 # Each started build stays "in_progress" for two looks, then finishes. DEV can
 # move to a new commit after a given number of starts. The list of what is
-# already out never updates, as if GitHub were slow to refresh it.
+# already out never updates, as if GitHub were slow to refresh it. The launcher
+# builds the commit of the server-beta tag, which each finished server build moves.
 FAKE_GH = '''#!%s
 import json, os, sys
 path = os.environ["FAKE_STATE"]
@@ -23,9 +24,11 @@ out = "0"
 if "/dispatches" in a:
     if len(s["starts"]) == s["move_before"]:
         s["head"] = "b" * 40
-    ref = a.split("inputs[ref]=")[1].split()[0] if "inputs[ref]=" in a else s["head"]
+    ref = a.split("inputs[ref]=")[1].split()[0] if "inputs[ref]=" in a else s["tag"] if "ref=server-beta" in a else s["head"]
     s["starts"].append([wf, ref])
-    s["runs"].append([wf, s["head"], 2])
+    s["runs"].append([wf, s["head"] if "inputs[ref]=" in a else ref, 2])
+    if wf == "%s" and wf not in s["broken"]:
+        s["old_tag"], s["tag"], s["tag_lag"] = s["tag"], ref, 3
     if len(s["starts"]) == s["move_after"]:
         s["head"] = "b" * 40
 elif "/actions/runs/" in a:
@@ -35,15 +38,19 @@ elif "/actions/runs/" in a:
     out = "in_progress none " + r[1] if r[2] > 0 else "completed %%s %%s" %% (done, r[1])
 elif "/branches/" in a:
     out = s["head"]
-elif "commits/server-beta" in a or "status=success" in a:
-    out = s["last"][wf or "%s"]
+elif "commits/server-beta" in a:
+    # A recreated tag shows its old commit for a few looks.
+    out = s["old_tag"] if s["tag_lag"] > 0 else s["tag"]
+    s["tag_lag"] -= 1
+elif "status=success" in a:
+    out = s["last"][wf]
 elif "status=in_progress" in a:
     if s["busy"].get(wf):
         s["busy"][wf] -= 1
         out = "1"
         if not s["busy"][wf]:
             s["last"][wf] = s["head"]
-elif "per_page=1 " in a:
+elif "per_page=20 " in a:
     out = str(max([i + 1 for i, r in enumerate(s["runs"]) if r[0] == wf], default=0))
 json.dump(s, open(path, "w"))
 print(out)
@@ -54,7 +61,8 @@ class UpdateDevTests(unittest.TestCase):
     def run_script(self, force=False, **state):
         a = "a" * 40
         s = {"head": a, "last": {SERVER: "0" * 40, LAUNCHER: "0" * 40}, "busy": {}, "runs": [], "starts": [],
-             "move_after": 0, "move_before": -1, "broken": []} | state
+             "move_after": 0, "move_before": -1, "tag_lag": 0, "broken": []} | state
+        s.setdefault("tag", s["last"][SERVER])
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
             (d / "gh").write_text(FAKE_GH)
@@ -80,10 +88,11 @@ class UpdateDevTests(unittest.TestCase):
         for move in ({"move_before": 0}, {"move_after": 1}, {"move_before": 1}, {"move_after": 2}):
             r, s = self.run_script(**move)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual({w: sha for w, sha in s["starts"]}, {SERVER: "b" * 40, LAUNCHER: "b" * 40})
+            # Never a launcher build of a commit the server isn't on.
+            self.assertEqual(s["starts"], [[w, c * 40] for c in "ab" for w in (SERVER, LAUNCHER)])
 
     def test_waits_for_a_build_already_running(self):
-        r, s = self.run_script(busy={SERVER: 3})
+        r, s = self.run_script(busy={SERVER: 3}, tag="a" * 40)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(s["starts"], [[LAUNCHER, "a" * 40]])
 
