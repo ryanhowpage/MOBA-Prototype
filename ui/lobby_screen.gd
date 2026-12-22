@@ -102,6 +102,7 @@ var _key_asked := ""
 var _key_busy := false
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
+var _friends_btn: Button
 ## "Spectating: ..." line under the status.
 var _watchers: Label
 ## Competition row: draft format, series, team names, series reset.
@@ -483,7 +484,7 @@ func _build() -> void:
 	_skin_drop = _dropdown(150)
 	_skin_drop.name = "SkinDropdown"
 	_skin_drop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_skin_drop.tooltip_text = "The look you wear in this match. You open more in your Profile."
+	_skin_drop.tooltip_text = "The look you wear in this match. You open more in the Collection."
 	_skin_drop.allow_reselect = true
 	_skin_drop.item_selected.connect(_wear_skin)
 	_skin_drop.hide()
@@ -519,6 +520,10 @@ func _build() -> void:
 	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating), false)
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
 	buttons.add_child(_spectate_btn)
+	_friends_btn = _button("Invite Friends", Social.open_panel, false)
+	_friends_btn.tooltip_text = "See which friends are online and invite them to this lobby"
+	_friends_btn.hide()
+	buttons.add_child(_friends_btn)
 	buttons.add_child(_button("Leave  (Esc)", _leave, false))
 	_first_sel.hide()
 	_first_sel.chosen.connect(func(choice: String) -> void: net.send_first_selection(choice))
@@ -609,10 +614,10 @@ func _draw_waiting(show: bool) -> void:
 	var draft_kind := "Tournament draft" if l.get("comp", {}).get("draft") == "tournament" else "Standard draft"
 	_waiting_mode.text = "%s  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id), draft_kind]
 	var hints: PackedStringArray = []
-	if _is_ranked():
-		_waiting_count.text = "%d of %d here" % [players, 2 * size]
-		_waiting_mode.text = "Ranked  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
-		_waiting_hint.text = "The draft starts when everyone is here.\nNames of other players show once the match loads."
+	if _from_queue():
+		_waiting_count.text = "%d of %d here" % [players, 2 * size] if _is_ranked() else "%d player%s here" % [players, "" if players == 1 else "s"]
+		_waiting_mode.text = net.queue_mode().capitalize() + "  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
+		_waiting_hint.text = "The draft starts when everyone is here." + ("\nNames of other players show once the match loads." if _is_ranked() else "")
 		return
 	if l.get("comp", {}).get("draft") == "tournament":
 		hints.append("The referee starts the draft once every seat is filled.")
@@ -734,7 +739,7 @@ func _send_team_names() -> void:
 func _draw_comp() -> void:
 	var c: Dictionary = net.lobby.get("comp", {})
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_comp_row.visible = lobby_phase and not c.is_empty() and not _is_ranked()
+	_comp_row.visible = lobby_phase and not c.is_empty() and not _from_queue()
 	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
 	if _selection_row.visible:
 		var holder := int(net.lobby.get("selection_team", -1))
@@ -1114,7 +1119,7 @@ func _cycle_map() -> void:
 
 func _draw_settings() -> void:
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
-	_settings_row.visible = lobby_phase and not _is_ranked()
+	_settings_row.visible = lobby_phase and not _from_queue()
 	if not lobby_phase:
 		return
 	var leader := _is_leader()
@@ -1182,30 +1187,36 @@ func _open_match() -> void:
 	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _back_to_menu)
 
 
-## Leaving a ranked draft has a price, so it asks first.
+## Leaving the draft of a match from a queue has a price, so it asks first.
 func _leave() -> void:
-	if net == null or not _is_ranked():
+	if net == null or not _from_queue():
 		_back_to_menu("")
 		return
 	if get_node_or_null("LeavePrompt") != null:
 		return
 	var prompt := LeavePrompt.new()
 	prompt.name = "LeavePrompt"
-	prompt.message = "Leave the ranked match?\nIf you aren't back in 45 seconds, the match is called off for\neveryone, you lose points and you wait before you can queue again."
+	prompt.message = "Leave the unranked match?\nA bot drafts for you. You can rejoin from the main menu, but if you\ndon't, you wait before you can queue again."
+	if _is_ranked():
+		prompt.message = "Leave the ranked match?\nIf you aren't back in 45 seconds, the match is called off for\neveryone, you lose points and you wait before you can queue again."
 	prompt.confirmed.connect(_back_to_menu.bind(""))
 	prompt.quit_action = net.leave
 	add_child(prompt)
 
 
+func _from_queue() -> bool:
+	return net.queue_mode() != ""
+
+
 func _is_ranked() -> bool:
-	return net.lobby.get("ranked", "") != ""
+	return net.queue_mode() == RankedMatch.RANKED
 
 
 func _back_to_menu(notice: String) -> void:
 	MatchLoading.cancel(self)
 	if net != null:
-		if _is_ranked():
-			RankedClient.instance(get_tree()).show_result = true
+		if _from_queue() and not net.spectating and not net.replaying:
+			RankedClient.instance(get_tree()).open_screen = net.queue_mode()
 		net.leave()
 		net.stop_local_server()
 	MainMenu.notice = notice
@@ -1286,7 +1297,7 @@ func _refresh() -> void:
 	if net.match_name != "" and net.match_name != "Match":
 		_title.text = net.match_name + "  ·  " + _title.text
 	var draft_kind := "Tournament" if l.get("comp", {}).get("draft") == "tournament" else "Standard"
-	_header.mode_label.text = ("Ranked" if _is_ranked() else "Online draft · " + draft_kind) if drafting else ("Ranked" if _is_ranked() else "Online lobby")
+	_header.mode_label.text = net.queue_mode().capitalize() if _from_queue() else ("Online draft · " + draft_kind) if drafting else "Online lobby"
 	if drafting and bool(net.draft_state.get("spire", false)):
 		_header.mode_label.text = "The Spire · " + ("Team pool" if net.draft_state.get("shared", false) else "Personal pools")
 	_draw_settings()
@@ -1310,7 +1321,7 @@ func _refresh() -> void:
 	var watching := net.spectating
 	_loadout_box.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
-	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching and not _is_ranked()
+	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching and not _from_queue()
 	# Watch Bots: a spectator in a lobby with no player seated starts a match
 	# of bots only (the server's rpc_lobby_start), to watch the draft and match.
 	var watch_bots: bool = watching and bool(l.get("can_watch_bots", false))
@@ -1321,7 +1332,8 @@ func _refresh() -> void:
 		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
 	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and _is_leader()
 	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
-	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not _is_ranked()
+	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not _from_queue()
+	_friends_btn.visible = phase == DedicatedServer.PHASE_LOBBY and Social.is_on() and not _from_queue()
 	var sel: Dictionary = l.get("selection", {})
 	_first_sel.visible = phase == DedicatedServer.PHASE_SELECTION and not sel.is_empty()
 	if _first_sel.visible:
@@ -1863,7 +1875,7 @@ func _update_banner() -> void:
 				# series' last game) is rebuilt below.
 				_status.text = ""
 			if _status.text == "":
-				_status.text = "" if _is_ranked() else "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
+				_status.text = "" if _from_queue() else "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:

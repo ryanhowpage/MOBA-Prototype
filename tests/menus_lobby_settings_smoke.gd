@@ -336,14 +336,14 @@ func _online_bar_fits() -> void:
 				lobby._lock_btn.visible = draft
 				lobby._resume_draft.visible = "paused" in state
 				lobby._loadout_summary.visible = "relics" in state
-				for b in [lobby._ready_btn, lobby._start_btn, lobby._spectate_btn]:
+				for b in [lobby._ready_btn, lobby._start_btn, lobby._spectate_btn, lobby._friends_btn]:
 					b.visible = not draft
 				await _frames(6)
 				var view := get_viewport().get_visible_rect().grow(1.0)
 				var rects: Array[Rect2] = []
 				var outside := PackedStringArray()
 				for c: Control in [lobby._spell_picker, lobby._reactor_tile, lobby._skin_drop, lobby._loadout_summary, lobby._ready_btn,
-						lobby._start_btn, lobby._lock_btn, lobby._resume_draft, lobby._spectate_btn, leave]:
+						lobby._start_btn, lobby._lock_btn, lobby._resume_draft, lobby._spectate_btn, lobby._friends_btn, leave]:
 					if c.is_visible_in_tree():
 						var rect := c.get_global_rect()
 						if not view.encloses(rect) or rects.any(func(o: Rect2) -> bool: return o.intersects(rect)):

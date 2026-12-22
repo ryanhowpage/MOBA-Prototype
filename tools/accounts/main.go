@@ -75,6 +75,7 @@ func (s *service) maintenance(ctx context.Context) {
 		now := s.now().UTC()
 		hour := now.Format("2006010215")
 		if hour != lastHour {
+			s.tidySocial()
 			e := s.cleanup(ctx, now.Unix())
 			if e == nil {
 				lastHour = hour

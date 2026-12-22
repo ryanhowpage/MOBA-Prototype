@@ -102,11 +102,14 @@ var _play_box := VBoxContainer.new()
 var _play_button: Button
 var _tutorial_button: Button
 var _collection_button: Button
-## Play > Ranked. Hidden while ranked is switched off (RankedClient.available).
+## Play > Unranked and Play > Ranked. Each is hidden while its queue is
+## switched off (RankedClient.available).
+var _unranked_button: Button
 var _ranked_button: Button
 var _online_button: Button
 ## Your level, badge and Keys, top right. Hidden without an account.
 var _chip := ProfileChip.new()
+var _friends := FriendsButton.new()
 var _join_box: VBoxContainer
 var _direct := VBoxContainer.new()
 var _direct_toggle: Button
@@ -194,8 +197,10 @@ func _setup_net() -> void:
 	var ranked := RankedClient.instance(get_tree())
 	ranked.changed.connect(_show_ranked)
 	_show_ranked()
-	if ranked.show_result:
+	if ranked.open_screen == RankedMatch.RANKED:
 		open_ranked()
+	elif ranked.open_screen == RankedMatch.UNRANKED:
+		open_unranked()
 	ranked.refresh()
 	if not _cli_join_checked:
 		_cli_join_checked = true
@@ -213,6 +218,7 @@ func _setup_net() -> void:
 				_show_join()
 				_on_connect(arg.begins_with("--spectate="))
 				return
+	join_friend()
 
 
 func _build() -> void:
@@ -247,6 +253,10 @@ func _build() -> void:
 	_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_chip.pressed.connect(open_profile)
 	_refresh_chip.call_deferred()
+	add_child(_friends)
+	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
+	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_friends.offset_top = _chip.offset_top + _chip.custom_minimum_size.y + DarkRelay.SP_2
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -314,14 +324,19 @@ func _build() -> void:
 	_feature_tip(_collection_button, "Your Voyagers, Skins And Styles, Item Builds And The Draft Tool", "collection")
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
-	_play_box.add_child(_single_player_button())
-	_online_button = _button("Online", _show_join)
-	_play_box.add_child(_online_button)
+	_unranked_button = _button("Unranked", open_unranked)
+	_unranked_button.name = "UnrankedButton"
+	_unranked_button.tooltip_text = NewContent.tag_feature("Find A 5v5 Match, Alone Or With Up To Four Friends", "unranked")
+	_unranked_button.hide()
+	_play_box.add_child(_unranked_button)
 	_ranked_button = _button("Ranked", open_ranked)
 	_ranked_button.name = "RankedButton"
 	_ranked_button.tooltip_text = NewContent.tag_feature("Climb From Orbit To Galactic In Full 5v5 Matches, Alone Or With A Friend", "ranked")
 	_ranked_button.hide()
 	_play_box.add_child(_ranked_button)
+	_play_box.add_child(_single_player_button())
+	_online_button = _button("Online", _show_join)
+	_play_box.add_child(_online_button)
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
 	_play_box.add_child(practice)
@@ -595,7 +610,9 @@ void fragment() {
 
 ## Keeps the account chip off the logo in small windows.
 func _fit_chip() -> void:
-	_chip.fit(size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x))
+	var space := size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x)
+	_chip.fit(space)
+	_friends.fit(space)
 
 
 ## Keeps the logo's glint sweeping across its whole width.
@@ -933,7 +950,7 @@ func _uncover() -> void:
 		if other != null and not other.is_queued_for_deletion():
 			return
 	for c in get_children():
-		if (c is ItemsScreen or c is ProfileScreen or c is RankedScreen) and not c.is_queued_for_deletion():
+		if (c is ItemsScreen or c is ProfileScreen or c is QueueScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
 	_chip.show_state(AccountProgress.current())
@@ -977,11 +994,20 @@ func open_ranked() -> void:
 	_cover_with(RankedScreen.new())
 
 
+## Opens the Unranked screen (ui/unranked_screen.gd) over the menu.
+func open_unranked() -> void:
+	_cover_with(UnrankedScreen.new())
+
+
 func _show_ranked() -> void:
-	_ranked_button.visible = RankedClient.instance(get_tree()).available()
+	var client := RankedClient.instance(get_tree())
+	_ranked_button.visible = client.available()
+	_unranked_button.visible = client.available(RankedMatch.UNRANKED)
+	# With a queue next to it, "Online" is the place for your own matches.
+	_online_button.text = "Custom Match" if _unranked_button.visible else "Online"
 
 
-## Connects to our ranked match ("host:port"), closing whatever covers the
+## Connects to our match from a queue ("host:port"), closing whatever covers the
 ## menu. Returns false while the menu is still setting up.
 func join_ranked(address: String) -> bool:
 	var split := address.rfind(":")
@@ -990,7 +1016,7 @@ func join_ranked(address: String) -> bool:
 	MatchLoading.cancel(self)
 	_cancel_connect()
 	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is RankedScreen or c is DraftTool or c is PatchNotesScreen:
+		if c is ItemsScreen or c is ProfileScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
 			c.queue_free()
 	close_collection()
 	_show_join()
@@ -1182,6 +1208,28 @@ func _on_connect(spectate := false, match_name := "", directory_port := 0) -> vo
 	var port := directory_port if directory_port > 0 else int(_port.value)
 	_save_config(_address.text, int(_port.value))
 	_connect_to(address, port)
+
+
+## Joins the lobby of the friend picked in the friends list or a pop-up, if
+## there is one (core/social.gd). The server fields keep what they had.
+func join_friend() -> void:
+	if _net == null:
+		return
+	var target: String = Social.take_join_target()
+	if target == "":
+		return
+	_cancel_connect()
+	_show_join()
+	_net.match_name = ""
+	_net.join_password = ""
+	var split := target.rfind(":")
+	_net.want_spectate = false
+	_connect_to(target.left(split).trim_prefix("[").trim_suffix("]"), int(target.substr(split + 1)))
+
+
+## True while a full-window screen (Voyagers, Profile, Items) covers the menu.
+func is_covered() -> bool:
+	return not _art.visible
 
 
 func _connect_to(address: String, port: int) -> void:

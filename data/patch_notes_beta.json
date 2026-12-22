@@ -1,7 +1,13 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges","notes":[
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
+			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
+			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",
+			"Play > Online is now called Custom Match and works as before. If the unranked queue needs the server while people are still in the lobby, they get two minutes to start.",
+			"Friends: Signed in with Discord, you now have a friends list: the Friends button on the main menu. Add players by name or from your recent matches, see who is online and what they are playing, and remove or block anyone. Appear Offline hides you.",
+			"Friends: Invite Friends in a lobby sends a pop-up with a Join button that takes your friend straight there. You can also join a friend's open lobby from the list. Nothing pops up during an online match.",
+			"Friends: Find Discord Friends adds your Discord friends who have a Relay account. It asks for your permission on Discord once, and you can turn it off at any time.",
 			"Collection: The Collection is now one screen with five tabs: Voyagers, Skins, Styles, Items And Builds and the Draft Tool. Your Voyager Keys and Credits show at the top.",
 			"Collection: The Voyagers tab is now a wall of art cards, sorted into Owned, Free and Unowned. Click a Voyager to see their abilities and open them with a Key.",
 			"Collection: Every Voyager has a full-screen page (click their card again, or Open Full Page) with their model, stats, mastery, abilities, talents, bonds and skins. You can try a skin on before you wear it. Left and Right change Voyager, Up and Down change ability.",
