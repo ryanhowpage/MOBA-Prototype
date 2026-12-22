@@ -135,7 +135,7 @@ func _test_catalog() -> void:
 		var own_shape: bool = kit != null and r[5] in kit.shapes
 		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not own_ground and not AbilityFx.GROUNDS.has(r[3])) \
 				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not own_shape and not r[5] in AbilityFx.SHAPES) \
-				or (r[4] == "kit" and not own_ground):
+				or (r[4] == "kit" and not own_ground and (kit == null or kit.plain)):
 			bad.append(k)
 	_check(dupes.is_empty(), "all %d recipes are different %s" % [FxCatalog.RECIPES.size(), dupes])
 	_check(bad.is_empty(), "every recipe uses a known motif, ground, form and shape %s" % [bad])
@@ -160,8 +160,14 @@ func _test_catalog() -> void:
 	_check(fb.shape != "" and fb.motif != "" and fb == FxCatalog.recipe("newchamp:Q", "skillshot"), "an unknown ability gets a stable fallback recipe")
 
 
+## Kits that are not one Voyager's (visuals/fx_kits/).
+const SHARED_KITS := ["spell", "item"]
+
+
 ## Every Voyager kit (visuals/fx_kits/): a real Voyager, its own shader, names
 ## no other kit or the shared tables use, and casts that stand up off the floor.
+## The spell and item kits serve all their keys from one file, draw the whole
+## cast themselves and need no floor pattern.
 func _test_kits() -> void:
 	var ids := []
 	for d in ChampionSelect.find_champions():
@@ -177,10 +183,13 @@ func _test_kits() -> void:
 		kits += 1
 		var id := file.get_basename()
 		var kit := FxKit.of(id)
-		if not id in ids or kit != FxKit.of(id + ":Q") or kit != FxKit.of("passive:" + id + "/x"):
+		var shared := id in SHARED_KITS and not kit.plain
+		if not (id in ids or shared) or kit != FxKit.of(id + ":Q") or kit != FxKit.of("passive:" + id + "/x"):
 			bad.append(id + " is not a Voyager's kit")
 			continue
-		if kit.shader == null or kit.shader.resource_path != "res://visuals/fx_kits/%s.gdshader" % id \
+		if shared and kit.grounds.is_empty():
+			pass
+		elif kit.shader == null or kit.shader.resource_path != "res://visuals/fx_kits/%s.gdshader" % id \
 				or not kit.shader.code.contains("fx_ground_frame.gdshaderinc"):
 			bad.append(id + " needs its own ground shader with the shared rim")
 		for n in kit.grounds + kit.shapes:
@@ -203,7 +212,7 @@ func _test_kits() -> void:
 				bad.append("%s's %s head is empty" % [id, sh])
 			node.free()
 	_check(kits >= 3 and bad.is_empty(), "%d Voyager effect kits are complete %s" % [kits, bad])
-	_check(FxKit.of("item:helios") == null and FxKit.of("") == null, "items and unknown keys have no kit")
+	_check(FxKit.of("newchamp:Q") == null and FxKit.of("") == null, "unknown keys have no kit")
 
 
 ## A shot, and a fog where nothing can be seen, for _test_kit_safety.

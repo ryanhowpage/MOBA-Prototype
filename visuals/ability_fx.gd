@@ -269,6 +269,10 @@ static func cast(ev: Dictionary) -> void:
 	var kit := FxKit.of(rec.key)
 	if kit != null:
 		kit.acted(ev, u, root, rec)
+		if not kit.plain:
+			if ak in ["dash", "engage_dash", "ally_dash", "ram"]:
+				dash_trail(u, rec)
+			return
 	# Casts with a look of their own on top of the recipe's flash.
 	match ev.get("st", ""):
 		"coil:Q":
@@ -399,6 +403,8 @@ static func buff(ev: Dictionary) -> void:
 	var kit := FxKit.of(rec.key)
 	rec["cue"] = str(ev.get("e", ""))
 	var own := kit != null and kit.help(root, rec, sc, u, src)
+	if kit != null and not kit.plain:
+		return
 	match ev.get("e", ""):
 		"shielded", "guarded":
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
@@ -466,8 +472,11 @@ static func impact(ev: Dictionary) -> void:
 	if ev.get("e", "") == "band_hit":
 		flash(root, Vector3.ZERO, rec.accent, 0.65 * sc, 0.18)
 		return
-	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	var kit := FxKit.of(rec.key)
+	if kit != null and not kit.plain:
+		kit.hit(root, rec, sc, u, ev.get("src"))
+		return
+	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	if kit == null or kit.motes:
 		burst(root, Vector3.ZERO, rec, 0.7 * sc)
 	if kit != null:
