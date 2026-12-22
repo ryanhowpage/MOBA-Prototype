@@ -837,7 +837,8 @@ func _send_hover(path: String) -> void:
 func _open_with_key() -> void:
 	if _key_busy or not _needs_key(_selected):
 		return
-	if _key_asked != _selected:
+	# A Key that is already spent needs no question, only the server told.
+	if _key_asked != _selected and not _opened(_selected):
 		_key_asked = _selected
 		_refresh()
 		return
@@ -866,6 +867,10 @@ func _open_with_key() -> void:
 	_refresh()
 
 
+func _opened(path: String) -> bool:
+	return AccountProgress.voyager_id(_by_path[path]) in AccountProgress.current().get("owned", [])
+
+
 func _draw_key_button(shown: bool) -> void:
 	var locked := shown and _needs_key(_selected)
 	_key_btn.visible = locked
@@ -876,7 +881,7 @@ func _draw_key_button(shown: bool) -> void:
 	var progress := AccountProgress.current()
 	var keys := int(progress.get("keys", 0))
 	# Opened already, but the match server missed it: pressing tells it again.
-	var opened: bool = AccountProgress.voyager_id(_by_path[_selected]) in progress.get("owned", [])
+	var opened := _opened(_selected)
 	_key_btn.disabled = _key_busy or keys < 1 and not opened
 	if _key_busy:
 		_key_btn.text = "Opening…"

@@ -590,12 +590,12 @@ void fragment() {
 	return r
 
 
-## Keeps the logo's glint sweeping across its whole width.
 ## Keeps the account chip off the logo in small windows.
 func _fit_chip() -> void:
 	_chip.fit(size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x))
 
 
+## Keeps the logo's glint sweeping across its whole width.
 func _on_title_resized() -> void:
 	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
 
