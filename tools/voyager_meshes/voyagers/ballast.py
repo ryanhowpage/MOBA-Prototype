@@ -137,8 +137,8 @@ def body(b, hips, torso):
     b.add(k.block(.070, .044, .020, .006), "rgb:C79A4A+metal", waist, at="torso", local=tr(0, .125, .256), flat=True)
     for x in (-.170, .170):
         p, n = BODY.on(x, .105, .042)
-        b.add(k.block(.112, .124, .062, .014, (1.0, .8)), LEATHER, hips, at="torso", local=k.place(p, n), flat=True)
-        b.add(k.block(.022, .040, .012, .003), "rgb:C79A4A+metal", hips, at="torso", local=k.place(p + n * .033, n), flat=True)
+        b.add(k.block(.112, .124, .062, .014, (1.0, .8)), LEATHER, vm.pinned(waist, .125), at="torso", local=k.place(p, n), flat=True)
+        b.add(k.block(.022, .040, .012, .003), "rgb:C79A4A+metal", vm.pinned(waist, .125), at="torso", local=k.place(p + n * .033, n), flat=True)
     # Padded collar under the helmet lock.
     ring = [(math.sin(2 * math.pi * i / 18) * .172, .700 + .018 * math.cos(2 * math.pi * i / 18 + math.pi), math.cos(2 * math.pi * i / 18) * .165 + .035) for i in range(18)]
     b.add(k.sweep(ring, (0, 1, 0), k.ring_pts(.034, .036, 7), close=True), LEATHER, torso, at="torso")

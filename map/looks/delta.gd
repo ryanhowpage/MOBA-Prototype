@@ -438,7 +438,7 @@ void fragment() {
 	col = mix(col, coping_col * 1.1, dt.y * 0.22);
 	float fog = fog_amount(p);
 	float flick = 0.7 + 0.3 * noise(vec2(TIME * 0.6, floor(UV.x / 2.4) * 7.0));
-	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.68 + dt.z;
 	METALLIC = 0.25;
 	EMISSION = ember_col * glow * flick * 1.1 * (1.0 - fog * 0.9);
@@ -576,7 +576,7 @@ void fragment() {
 	vec2 mp = world_pos.xz + vec2(TIME * 0.05, -TIME * 0.035);
 	float crack = abs(noise(mp * 1.9 + noise(mp * 3.7) * 0.8) - 0.5) * 2.0;
 	float lit = heat * (0.1 + 0.9 * (1.0 - smoothstep(0.02, 0.42, crack)));
-	ALBEDO = mix(col * (1.0 - heat * 0.5), fog_col, fog * 0.85);
+	ALBEDO = fog_shade(col * (1.0 - heat * 0.5), fog);
 	ROUGHNESS = 0.55 + dt.z;
 	METALLIC = 0.3;
 	EMISSION = ember_col * lit * 1.1 * (1.0 - fog * 0.9);
@@ -859,7 +859,7 @@ void fragment() {
 	float fog = fog_amount(p);
 	// The fan may be wound either way: light it from above regardless.
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	ALBEDO = mix(col, fog_col, fog * 0.7);
+	ALBEDO = fog_shade(col, fog);
 	ROUGHNESS = 0.8;
 	METALLIC = 0.1;
 	ALPHA = 0.94;

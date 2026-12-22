@@ -378,6 +378,17 @@ func _test_kit_safety() -> void:
 	to.visible = true
 	var seen := AbilityFx._struck({}, from, to, passive)
 	_check(seen and not hidden and counting.drawn == 1, "a passive is drawn on its target only while the viewer sees it")
+	var caster := Unit.new()
+	var foe := Unit.new()
+	for unit in [caster, foe]:
+		unit.set_process(false)
+		here.add_child(unit)
+	foe.visible = false
+	var roots := get_tree().get_node_count_in_group("ability_fx")
+	AbilityFx.passive({"unit": caster, "tgt": foe, "st": "passive:ballast", "pe": "repel"})
+	# One root rides on the caster; nothing is drawn at or toward the target.
+	var drawn := get_tree().get_node_count_in_group("ability_fx") - roots
+	_check(drawn <= 1, "a passive draws nothing at a target the viewer can't see (%d roots)" % drawn)
 	FxKit._kits["passive:ballast"] = kept
 	here.remove_child(to)
 	chain._process(0.01)
@@ -421,6 +432,18 @@ func _test_kit_safety() -> void:
 	far[0] = 7.0
 	winch._process(0.01)
 	_check(wound and is_equal_approx(winch.reach, 7.0), "a winch starts wound up and follows a reach that grew")
+	dying.alive = true
+	dying.shield = 50.0
+	var shell := OrbitFx.wear(dying, "Shell", 3.0, true)
+	shell._process(1.0)
+	var held := not shell.is_queued_for_deletion()
+	dying.shield = 0.0
+	shell._process(0.1)
+	var timed := OrbitFx.wear(dying, "Coat", 3.0)
+	timed._process(2.9)
+	held = held and not timed.is_queued_for_deletion()
+	timed._process(0.2)
+	_check(held and shell.is_queued_for_deletion() and timed.is_queued_for_deletion(), "worn pieces last as long as the shield or the buff does")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1
@@ -432,7 +455,7 @@ func _test_kit_safety() -> void:
 ## Whether anything under `root` stands well above the floor.
 func _stands(root: Node3D) -> bool:
 	for n in root.find_children("*", "VisualInstance3D", true, false):
-		if "tall" in n and n.tall > 0.4:
+		if "tall" in n and n.tall + n.global_position.y > 0.4:
 			return true
 		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
 			return true
@@ -651,11 +674,11 @@ func _test_monolith_rework() -> void:
 	_place(p, me)
 	_place(enemy, me + Vector3(12, 0, 0))
 	await _frames(2)
-	# The hook head.
+	# The hook head: the black hole and the stones caught round it.
 	var head := Node3D.new()
 	add_child(head)
 	AbilityFx._shape(head, FxCatalog.recipe("monolith:E", "hook"), 0.9)
-	_check(FxCatalog.recipe("monolith:E").shape == "singularity" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
+	_check(FxCatalog.recipe("monolith:E").shape == "event" and head.get_child_count() >= 2, "Gravity Hook flies as a black hole (%d parts)" % head.get_child_count())
 	head.free()
 	# The pull and the lunge.
 	var before := _fx_count()

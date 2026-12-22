@@ -77,9 +77,12 @@ func _run() -> void:
 	chorus.add_child(status)
 	for id in ["dissonant", "broadcasting", "flaring", "drop_marked"]:
 		var effect := status._build(id)
-		var ground := effect.get_child(0) as CPUParticles3D
+		# A thin line lying flat, its middle as far out as the status reaches.
+		var ground := effect.get_node_or_null("ReachRing")
+		var line := (ground.get_child(0) as MeshInstance3D).get_aabb() if ground != null else AABB()
 		var diameter: float = {"dissonant": 14.0, "broadcasting": 20.0, "flaring": 5.0, "drop_marked": 3.2}[id]
-		_check(ground != null and ground.mesh.orientation == PlaneMesh.FACE_Y and is_equal_approx(ground.mesh.size.x, diameter), id + " warning spans its reach")
+		_check(ground != null and is_zero_approx(line.size.y) and absf(line.size.x - 0.26 - diameter) < 0.02 \
+				and absf(line.size.z - 0.26 - diameter) < 0.02 and is_equal_approx(effect.scale.x, 1.0), id + " warning spans its reach")
 		effect.free()
 	chorus.free()
 	var caster := Actor.new()

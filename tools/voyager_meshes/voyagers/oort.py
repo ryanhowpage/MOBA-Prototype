@@ -402,9 +402,9 @@ def body(b, hips, torso):
     for a, w, h in ((41, .100, .110), (-41, .112, .100)):
         q, d = belt.around(a, .176, .026)
         f = k.place(q, d)
-        p(k.block(w, h, .056, .012, (1.06, 1.1)), LEATHER, f, bone=hips, flat=True)
-        p(k.block(w * 1.10, h * .46, .066, .010), "6E5747", f @ tr(0, h * .30, .002), bone=hips, flat=True)
-        p.metal(k.bar(.022, .026, .012), BRASS, f @ tr(0, h * .06, .036), bone=hips, flat=True)
+        p(k.block(w, h, .056, .012, (1.06, 1.1)), LEATHER, f, bone=vm.pinned(waist, .206), flat=True)
+        p(k.block(w * 1.10, h * .46, .066, .010), "6E5747", f @ tr(0, h * .30, .002), bone=vm.pinned(waist, .206), flat=True)
+        p.metal(k.bar(.022, .026, .012), BRASS, f @ tr(0, h * .06, .036), bone=vm.pinned(waist, .206), flat=True)
 
 
 def skirt(b, hips, thighs):

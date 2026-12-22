@@ -278,9 +278,9 @@ def body(b, hips, torso, legs):
     # Pouch on the left hip; a ring of tags cut from hulls on the right.
     q, m = BODY.around(98, .075, .052)
     pouch = k.place(q, m)
-    b.add(k.block(.104, .116, .056, .011), PAINT, hips, at="torso", local=pouch, flat=True, color=flat("6A4633"))
-    b.add(k.block(.110, .050, .064, .009), PAINT, hips, at="torso", local=pouch @ tr(0, .036, 0), flat=True, color=flat("7B5540"))
-    b.add(k.bar(.020, .026, .008), BRASS, hips, at="torso", local=pouch @ tr(0, .012, .033))
+    b.add(k.block(.104, .116, .056, .011), PAINT, vm.pinned(waist, .162), at="torso", local=pouch, flat=True, color=flat("6A4633"))
+    b.add(k.block(.110, .050, .064, .009), PAINT, vm.pinned(waist, .162), at="torso", local=pouch @ tr(0, .036, 0), flat=True, color=flat("7B5540"))
+    b.add(k.bar(.020, .026, .008), BRASS, vm.pinned(waist, .162), at="torso", local=pouch @ tr(0, .012, .033))
     tags = b.bone("_tags")
     ring = [(-.012, -.026 + .026 * math.cos(a), .026 * math.sin(a)) for a in [2 * math.pi * i / 12 for i in range(13)]]
     b.add(vm.tube(ring, .0055, 5), BRASS, tags, at="_tags")

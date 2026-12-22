@@ -152,8 +152,8 @@ def body(b, hips, torso, legs):
           BRONZE, waist, at="torso", local=tr(0, .172, .232), flat=True)
     b.add(vm.cylinder(.030, .026, .016, 12, .004), BRASS, waist, at="torso", local=tr(0, .172, .247) @ rot(x=90))
     p, n = BODY.around(97, .075, .050)
-    b.add(k.block(.120, .135, .070, .012), STRAP, hips, at="torso", local=k.place(p, n), flat=True)
-    b.add(k.block(.128, .048, .080, .010), BRONZE, hips, at="torso", local=k.place(p + Vector((0, .046, 0)), n), flat=True)
+    b.add(k.block(.120, .135, .070, .012), STRAP, vm.pinned(waist, .165), at="torso", local=k.place(p, n), flat=True)
+    b.add(k.block(.128, .048, .080, .010), BRONZE, vm.pinned(waist, .165), at="torso", local=k.place(p + Vector((0, .046, 0)), n), flat=True)
     cloth(b, hips, torso, legs)
     tongs(b)
 
