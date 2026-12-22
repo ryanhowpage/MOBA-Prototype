@@ -43,6 +43,8 @@ static func _ensure_loaded() -> void:
 			for path in list:
 				if not path is Dictionary:
 					continue
+				if not path.get("name") is String:
+					path["name"] = "Untitled Build"
 				for group in ["start", "core", "flex", "consumables"]:
 					var picks = path.get(group, [])
 					# Older saves store the first purchase as a single pair.
