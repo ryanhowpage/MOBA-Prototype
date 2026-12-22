@@ -43,9 +43,9 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $env:PYTHONUNBUFFERED=1
-          $srv = Start-Process python -ArgumentList '-m','http.server','8111','--directory','srv' -PassThru -RedirectStandardError out/srv.log
+          $srv = Start-Process python -ArgumentList '-m','http.server','8111','--directory','srv' -WindowStyle Hidden -PassThru -RedirectStandardError out/srv.log
           $env:ACCOUNTS_STATE_DIR="$PWD/state"; $env:ACCOUNTS_PUBLIC_URL='http://127.0.0.1:8112'
-          $acc = Start-Process ./acc.exe -ArgumentList '--http','127.0.0.1:8112' -PassThru -RedirectStandardError out/acc.log
+          $acc = Start-Process ./acc.exe -ArgumentList '--http','127.0.0.1:8112' -WindowStyle Hidden -PassThru -RedirectStandardError out/acc.log
           $env:RELAY_LAUNCHER_URL='http://127.0.0.1:8111/'; $env:RELAY_ACCOUNTS_URL='http://127.0.0.1:8112'
           $p = Start-Process w/RelayLauncher.exe -ArgumentList '-preview' -WorkingDirectory w -PassThru
           for ($i=0; $i -lt 32; $i++) {
