@@ -1566,6 +1566,8 @@ func _show_post_game(winner_team: int) -> void:
 	_post_game.map_name = MatchSetup.map_name(sizes.values().max() if not sizes.is_empty() else 1, Game.map_id)
 	if net != null:
 		_post_game.follow_results(net)
+		if not net.replaying and not net.spectating and net.lobby.get("ranked", "") != "":
+			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
 	_post_game.set_rows(rows)
 	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)
 	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty() and mine[0].card[2] > 0:

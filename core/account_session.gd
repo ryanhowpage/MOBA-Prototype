@@ -64,7 +64,9 @@ static func request(parent: Node, method: HTTPClient.Method, path: String, body 
 	if url.is_empty():
 		url = DEFAULT_URL
 	var http := HTTPRequest.new()
-	http.use_threads = true
+	# Not on a thread: when a threaded request times out, Godot waits for a
+	# service that accepted the call but never answers, and the game freezes.
+	http.use_threads = false
 	http.timeout = 5.0
 	http.max_redirects = 0
 	http.body_size_limit = reply_limit

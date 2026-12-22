@@ -1,0 +1,170 @@
+class_name RankedOverlay
+extends CanvasLayer
+## Ranked on top of whatever is open: a bar while the player waits in the
+## queue (the queue keeps running in the Practice Range and bot matches), the
+## Match Found box with Accept and Decline, and a bar to rejoin a match that is
+## still running. Shows what RankedClient knows; nothing is decided here.
+
+## Seconds in the queue before the bar suggests a bot match meanwhile.
+const LONG_WAIT := 600.0
+## Gap to the top of the window: below the scoreboard in a match.
+const TOP_MENU := 12.0
+const TOP_MATCH := 96.0
+
+var client: RankedClient
+
+var _bar := PanelContainer.new()
+var _bar_text := DarkRelay.label("", DarkRelay.FS_BODY)
+var _bar_button := Button.new()
+var _found := Control.new()
+var _found_title := DarkRelay.title_label("", DarkRelay.FS_HERO, DarkRelay.GOLD)
+var _found_text := DarkRelay.label("", DarkRelay.FS_SUB)
+var _count_bar := ProgressBar.new()
+var _pips := HBoxContainer.new()
+var _accept := Button.new()
+var _decline := Button.new()
+
+
+func _init(for_client: RankedClient = null) -> void:
+	client = for_client
+	# Over loading screens too (ui/match_loading.gd): Accept can't wait.
+	layer = 125
+
+
+func _ready() -> void:
+	_build_bar()
+	_build_found()
+	client.changed.connect(_show_state)
+	_show_state()
+
+
+func _build_bar() -> void:
+	_bar.name = "RankedBar"
+	var style := DarkRelay.panel_style(DarkRelay.GOLD, 1, DarkRelay.R_PANEL)
+	style.set_content_margin_all(DarkRelay.SP_2)
+	style.content_margin_left = DarkRelay.SP_4
+	_bar.add_theme_stylebox_override("panel", style)
+	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	add_child(_bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", DarkRelay.SP_4)
+	_bar.add_child(row)
+	row.add_child(_bar_text)
+	_bar_button.focus_mode = Control.FOCUS_NONE
+	_bar_button.custom_minimum_size.y = DarkRelay.H_SM
+	_bar_button.pressed.connect(func() -> void:
+		if client.queue_state() == "ready":
+			client.join()
+		else:
+			client.act("leave"))
+	row.add_child(_bar_button)
+
+
+func _build_found() -> void:
+	_found.name = "RankedFound"
+	_found.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_found.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_found)
+	var dim := ColorRect.new()
+	dim.color = Color(DarkRelay.VOID, 0.7)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_found.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_found.add_child(center)
+	var panel := PanelContainer.new()
+	var style := DarkRelay.panel_style(DarkRelay.GOLD, 2, 14)
+	style.set_content_margin_all(DarkRelay.SP_5)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var col := VBoxContainer.new()
+	col.custom_minimum_size.x = 440
+	col.add_theme_constant_override("separation", DarkRelay.SP_4)
+	panel.add_child(col)
+	for l: Label in [_found_title, _found_text]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
+	_pips.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pips.add_theme_constant_override("separation", DarkRelay.SP_1)
+	col.add_child(_pips)
+	_count_bar.show_percentage = false
+	_count_bar.custom_minimum_size.y = 6
+	_count_bar.max_value = 1.0
+	_count_bar.step = 0.0
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = DarkRelay.GOLD
+	_count_bar.add_theme_stylebox_override("fill", fill)
+	col.add_child(_count_bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", DarkRelay.SP_3)
+	col.add_child(row)
+	_accept.text = "Accept"
+	_accept.name = "RankedAccept"
+	_accept.size_flags_stretch_ratio = 2.0
+	DarkRelay.make_primary(_accept)
+	_accept.pressed.connect(func() -> void:
+		Audio.play_ui("ui_confirm")
+		client.act("accept"))
+	_decline.text = "Decline"
+	_decline.name = "RankedDecline"
+	_decline.tooltip_text = "Leaves the queue. You wait a few minutes before you can queue again."
+	_decline.pressed.connect(func() -> void: client.act("leave"))
+	for b: Button in [_accept, _decline]:
+		# No keyboard focus: a key pressed in a match must not answer.
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size.y = DarkRelay.H_LG
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
+		row.add_child(b)
+
+
+func _process(_delta: float) -> void:
+	if _bar.visible or _found.visible or client.queue_state() != "idle":
+		_show_state()
+
+
+func _show_state() -> void:
+	var q := client.queue()
+	var net: DedicatedServer = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
+	var online := net != null and net.is_client()
+	var rejoin: bool = q.state == "ready"
+	_found.visible = q.state in ["found", "starting"]
+	# The Ranked screen shows the queue itself.
+	_bar.visible = not online and (q.state == "queued" and not client.watching or rejoin)
+	if _bar.visible:
+		_bar.offset_top = TOP_MENU if get_tree().current_scene is MainMenu else TOP_MATCH
+		_bar_text.text = bar_text(q, client.now())
+		_bar_button.text = "Rejoin" if rejoin else "Leave Queue"
+	if not _found.visible:
+		return
+	var accepted: bool = q.get("accepted", false)
+	var needed := int(q.get("needed", 10))
+	var count := int(q.get("count", 0))
+	var left := client.seconds_until(q.get("until", 0))
+	var starting: bool = q.state == "starting"
+	_found_title.text = "Match Starting" if starting else "Match Found"
+	_found_text.text = "Everyone Is In. Setting Up The Server" if starting else "%d Of %d Accepted" % [count, needed]
+	_accept.visible = not starting
+	_decline.visible = not starting and not accepted
+	_accept.disabled = accepted
+	_accept.text = "Accepted" if accepted else "Accept"
+	_count_bar.visible = not starting
+	_count_bar.max_value = maxf(_count_bar.max_value, left)
+	_count_bar.value = left
+	while _pips.get_child_count() < needed:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(28, 8)
+		_pips.add_child(pip)
+	for i in _pips.get_child_count():
+		_pips.get_child(i).color = DarkRelay.GOLD if starting or i < count else DarkRelay.HULL_EDGE
+
+
+static func bar_text(q: Dictionary, now: float) -> String:
+	if q.state == "ready":
+		return "Your Ranked Match Is Still Running"
+	var waited := now - float(q.get("since", now))
+	var n := int(q.get("searching", 0))
+	var text := "In Ranked Queue %s  ·  %d Player%s Searching" % [RankedClient.clock(waited), n, "" if n == 1 else "s"]
+	return text + "  ·  Play Vs Bots While You Wait" if waited >= LONG_WAIT else text
