@@ -10,7 +10,11 @@ const IDS := [
 	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
 	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
 	"truss_turret", "truss_pylon", "truss_tripwire", "truss_wall",
+	"scaffold_bay", "scaffold_post", "dock_post", "dock_sill", "survey_bay", "survey_post", "waypoint", "north_star",
 ]
+## The fx_catalog row whose colors each of WallMarkerModels' pieces wears.
+const WALL_FX := {"scaffold_bay": "drydock:W", "scaffold_post": "drydock:W", "dock_post": "drydock:R", "dock_sill": "drydock:R",
+	"survey_bay": "meridian:E", "survey_post": "meridian:E", "waypoint": "meridian:W", "north_star": "lodestar:R"}
 const BLUE := Color(0.3, 0.55, 1.0)
 
 
@@ -76,6 +80,9 @@ static func _build(id: String) -> Array:
 			if ring != null:
 				jm.remove_child(ring)
 			return [jm, NpcLook.STRUCTURE]
+	if WALL_FX.has(id):
+		var rec := FxCatalog.recipe(WALL_FX[id], "")
+		return [WallMarkerModels.build(id, rec.color, rec.accent, BLUE), WallMarkerModels.LOOK]
 	var leader := id.ends_with("_leader")
 	var mid := id.trim_suffix("_leader")
 	return [NpcModels.jungle(mid, leader), NpcLook.wild(mid)]
