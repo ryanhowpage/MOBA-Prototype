@@ -119,13 +119,14 @@ static func metal(c: Color) -> StandardMaterial3D:
 
 
 ## A solid clock hand along -Z under `arm`, `long` m, with a glowing edge.
-static func solid_hand(arm: Node3D, long: float, wide := 1.0) -> void:
+## `hub` sizes the brass it turns on.
+static func solid_hand(arm: Node3D, long: float, wide := 1.0, hub := 1.0) -> void:
 	var lay := Vector3(-90, 0, 0)
 	var body := AbilityFx._mesh(arm, hand(), metal(IVORY), Vector3.ZERO, lay)
 	body.scale = Vector3(wide * 0.9, long, wide * 0.9)
 	var under := AbilityFx._mesh(arm, hand(), DarkRelay.glow_mat(Color(FACE[1]), 1.8), Vector3(0, -0.05, 0.02), lay)
 	under.scale = Vector3(wide * 1.25, long * 1.05, wide * 0.4)
-	AbilityFx._mesh(arm, AbilityFx._cyl(0.13 * wide + 0.06, 0.14), metal(BRASS), Vector3.ZERO, Vector3.ZERO)
+	AbilityFx._mesh(arm, AbilityFx._cyl((0.13 * wide + 0.06) * hub, 0.14 * lerpf(hub, 1.0, 0.3)), metal(BRASS), Vector3.ZERO, Vector3.ZERO)
 
 
 static var _made := {}
@@ -202,9 +203,13 @@ static func hand() -> ArrayMesh:
 ## Basic attack: the clock hand (visuals/epoch_fx.gd) leaves his fingers with
 ## a tick, and a sweep of light runs behind it.
 func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
-	HandShots.streak(node, FACE, 0.9, 0.2, Vector3(0, 0, 0.05), 9.0)
+	# The hand points along -Z, every other bolt along +Z.
+	var behind := Node3D.new()
+	behind.rotation.y = PI
+	node.add_child(behind)
+	HandShots.streak(behind, FACE, 0.9, 0.2, Vector3(0, 0, 0.05), 9.0)
 	for i in 3:
-		StrandFx.up(node, StrandFx.line(), FACE, [[Transform3D(Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3(1, 0.26 - 0.05 * i, 1)), Vector3(0.13 - 0.025 * i, 0, -0.22 - 0.2 * i)), 0.0, 0.08]], HandShots.FLIGHT, {"taper": 0.0})
+		StrandFx.up(behind, StrandFx.line(), FACE, [[Transform3D(Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3(1, 0.26 - 0.05 * i, 1)), Vector3(0.13 - 0.025 * i, 0, -0.22 - 0.2 * i)), 0.0, 0.08]], HandShots.FLIGHT, {"taper": 0.0})
 
 
 func loose(f: Node3D, _rec: Dictionary, _u) -> void:
