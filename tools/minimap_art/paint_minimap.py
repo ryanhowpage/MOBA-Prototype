@@ -68,6 +68,20 @@ def grain(h, w, seed):
 	return (g - 0.5) * 0.06 + (s - 0.5) * 0.04
 
 
+def shade_walls(raw: Image.Image, meta: dict, field: Path) -> Image.Image:
+	"""Relay Prime: darkens the ground inside every jungle wall (the green
+	channel of art/map/prime_field.png), so pale asteroid tops still read as
+	walls at minimap size."""
+	half = json.loads(field.with_suffix(".json").read_text())["half"]
+	pic = Image.open(field)
+	u, v = pic.width / (2 * half), pic.height / (2 * half)
+	box = ((half - meta["half_x"]) * u, (half - meta["half_z"]) * v, (half + meta["half_x"]) * u, (half + meta["half_z"]) * v)
+	inside = pic.getchannel("G").resize(raw.size, Image.BILINEAR, box=box)
+	wall = np.clip(np.asarray(inside, np.float32) / 255.0 / 0.05, 0, 1)[..., None]
+	rgb = np.asarray(raw.convert("RGB"), np.float32) * (1.0 - 0.55 * wall)
+	return Image.fromarray(rgb.astype(np.uint8))
+
+
 def paint(raw: Image.Image, map_id: str) -> Image.Image:
 	rgb = np.asarray(raw.convert("RGB"), np.float32) / 255.0
 	h, w, _ = rgb.shape
@@ -103,6 +117,9 @@ def main():
 	for meta_path in sorted(src.glob("*_raw.json")):
 		meta = json.loads(meta_path.read_text())
 		raw = Image.open(src / (meta["map"] + "_raw.png"))
+		field = Path(__file__).resolve().parents[2] / "art/map" / (meta["map"] + "_field.png")
+		if field.exists():
+			raw = shade_walls(raw, meta, field)
 		out = paint(raw, meta["map"])
 		out.save(dst / (meta["map"] + ".png"))
 		print("painted", meta["map"], out.size)
