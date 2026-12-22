@@ -28,6 +28,10 @@ var fronts: Array = []
 ## False when the kit throws its own pieces, so the recipe's flat motes stay
 ## away from its landings, hits and buffs.
 var motes := true
+## How wide its shots are when they hop from unit to unit (SignalHop), and
+## whether those leave the recipe's motes behind them.
+var hop_size := 0.5
+var hop_trail := false
 
 ## Recipe key or Voyager id -> its kit, or null.
 static var _kits := {}

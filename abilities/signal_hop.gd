@@ -95,20 +95,17 @@ func _build_visual() -> void:
 	add_child(_head)
 	var kit := FxKit.of(rec.get("key", ""))
 	if kit != null and rec.shape in kit.shapes:
+		# The Voyager's own shot, nose first.
+		_aimed = true
 		rec.color = _col
-		kit.head(_head, rec, 0.7)
-		AbilityFx.particles(self, AbilityFx.motif_spec(rec, "trail", 0.6))
+		kit.head(_head, rec, kit.hop_size)
+		if kit.hop_trail:
+			AbilityFx.particles(self, AbilityFx.motif_spec(rec, "trail", 0.6))
 		return
 	if rec.get("shape", "") == "lance":
 		_build_lance()
 		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)
 		AbilityFx.particles(self, lspec)
-		return
-	var kit := FxKit.of(rec.key)
-	if kit != null and rec.shape in kit.shapes:
-		# The Voyager's own shot, nose first.
-		_aimed = true
-		kit.head(_head, rec, 0.5)
 		return
 	var core := MeshInstance3D.new()
 	var sm := SphereMesh.new()
