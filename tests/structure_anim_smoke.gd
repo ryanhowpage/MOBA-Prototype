@@ -150,7 +150,27 @@ func _fountain_turret() -> void:
 	var b := _anim(p.get_node("Model")) as BaseAnim
 	FxDirector.play({"e": "attack", "unit": p, "tgt": null})
 	_check(b.progress("strike") == 0.0, "online, the server's shot makes it kick")
-	for n in [u, target, p]:
+	# The server sends no attack event for it: the bolt's visual copy does it.
+	var q := _turret(true)
+	var c := _anim(q.get_node("Model")) as BaseAnim
+	var bolt := Projectile.new()
+	bolt.visual_only = true
+	bolt.source = q
+	add_child(bolt)
+	_check(c.progress("strike") == 0.0, "online, the turret's own bolt makes it kick")
+	bolt.free()
+	# The same goes for a tower.
+	var tower := Tower.new()
+	tower.puppet = true
+	add_child(tower)
+	var kicks := TowerAnim.of(tower)
+	var tower_bolt := Projectile.new()
+	tower_bolt.visual_only = true
+	tower_bolt.source = tower
+	add_child(tower_bolt)
+	_check(kicks != null and kicks._strike == 1.0, "online, the tower's own bolt makes it kick")
+	tower_bolt.free()
+	for n in [u, target, p, q, tower]:
 		n.free()
 
 
