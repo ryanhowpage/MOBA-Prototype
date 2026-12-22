@@ -401,7 +401,8 @@ func _land_leap() -> void:
 	var a := _leap_ability
 	var t = _leap_target
 	_leap_target = null
-	if a == null or not _valid_enemy(t):
+	_leap_ability = null
+	if a == null or not _valid_enemy(t) or not in_attack_range(t):
 		return
 	var o = owner_champ
 	var dmg := AbilityRunner.scaled_damage(o, a)
@@ -432,6 +433,9 @@ func heel_to_owner() -> void:
 	_command_target = null
 	attack_target = null
 	_leap_crouch = -1.0
+	_leaping = false
+	_leap_target = null
+	_leap_ability = null
 	_returning = false
 	knock_to(_heel_spot(), HEEL_SPEED, 1.0, false)
 

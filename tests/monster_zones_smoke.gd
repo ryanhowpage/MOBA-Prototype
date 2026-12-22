@@ -35,6 +35,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_case_43()
 	_case_12()
+	_case_13()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -82,3 +83,35 @@ func _case_12() -> void:
 		m._simulate(0.05)
 		_check(target.hp < target.max_hp and m.is_stunned(), "C12 Timely impact from " + m.unit_name)
 		m.free()
+
+
+func _case_13() -> void:
+	var c := _hero("goobler")
+	var p := Pet.new()
+	p.setup(c, c.data.pet)
+	add_child(p)
+	var t := _hero("keel", 1, Vector3(7, 0, 0))
+	p.start_leap(t, c.abilities["Q"])
+	for i in 100:
+		p._simulate(0.02)
+		if p._leaping:
+			break
+	p._simulate(0.02)
+	_check(p._leaping, "C13 Leap launched")
+	p.heel_to_owner()
+	_check(not p._leaping and p._leap_target == null, "C13 Return cancels the leap")
+	for i in 100:
+		if not p.knocked:
+			break
+		p._simulate(0.02)
+	_check(not p.knocked and t.hp == t.max_hp and p._command_target == null, "C13 Returning home cannot ram the old target")
+	p._leap_target = t
+	p._leap_ability = c.abilities["Q"]
+	p._land_leap()
+	_check(t.hp == t.max_hp and t.slow_time <= 0.0 and p._command_target == null, "C13 No remote ram or chase")
+	p.position = t.position - Vector3.RIGHT
+	p._leap_target = t
+	p._leap_ability = c.abilities["Q"]
+	p._land_leap()
+	_check(t.hp < t.max_hp and p._command_target == t, "C13 Nearby landing still rams")
+	p.free()
