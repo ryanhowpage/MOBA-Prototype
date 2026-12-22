@@ -15,7 +15,23 @@ var uuid4 = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]
 type playerResult struct {
 	Account, Name          string
 	Kills, Deaths, Assists int
+	Champion               string // resource path of the Voyager
+	Human                  bool   // a person was still playing it at the end
+	Left                   bool   // the person had left by the end
+	CS, Monsters           int
+	Healing, Shielding     float64
+	Damage                 []float64 `json:"damage_to_champions"`
 }
+
+// idle is true for someone who sat in the match without doing anything.
+func (p playerResult) idle() bool {
+	total := p.Healing + p.Shielding + float64(p.Kills+p.Assists+p.CS+p.Monsters)
+	for _, d := range p.Damage {
+		total += d
+	}
+	return total == 0
+}
+
 type report struct {
 	ID                   string `json:"match_id"`
 	Instance, Map, Build string
@@ -65,6 +81,9 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 					continue
 				}
 				_, e = tx.Exec("INSERT INTO match_players SELECT ?,id,?,?,?,?,?,? FROM accounts WHERE id=? ON CONFLICT(match_id,account_id) DO NOTHING", m.ID, t.Team, p.Name, t.Team == m.Winner, p.Kills, p.Deaths, p.Assists, p.Account)
+				if e == nil {
+					e = s.awardMatch(tx, m, t.Team, p)
+				}
 				if e != nil {
 					return e
 				}
