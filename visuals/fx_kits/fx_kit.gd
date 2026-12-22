@@ -15,7 +15,7 @@ extends RefCounted
 ## Tools: FlameFx (fire), PuffFx (dust, snow, steam, gas), StrandFx (glowing
 ## lines, hoops, spirals, cords and ropes), ArcFx (lightning), RayFx (thick
 ## beams), TideFx (water), RiseFx (ice, plating, torn
-## deck), BeltFx (pieces that circle), TossFx (pieces thrown), WakeFx (what a
+## deck), BeltFx (pieces that circle), TossFx (pieces thrown), PathFx (what a
 ## shot or dash leaves along its path), and AbilityFx's own particles, beams and
 ## rings. See tests/voyager_fx_stage.gd to look at it.
 

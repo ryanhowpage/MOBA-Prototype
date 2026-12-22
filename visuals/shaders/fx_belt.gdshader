@@ -63,7 +63,7 @@ void vertex() {
 
 void fragment() {
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
-	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 2.5);
+	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 0.9999), 2.5);
 	ALBEDO = low.rgb * (0.75 + 0.5 * tone);
 	ROUGHNESS = rough;
 	METALLIC = metal;

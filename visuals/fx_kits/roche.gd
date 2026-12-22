@@ -84,7 +84,7 @@ func head(node: Node3D, _rec: Dictionary, w: float) -> void:
 	StrandFx.up(node, StrandFx.line(), TIDE, [[Transform3D(back * Basis.from_scale(Vector3(1, w * 4.4, 1)), Vector3(w * 0.2, 0.06, w * 1.1)), 0.0, w * 0.75],
 			[Transform3D(back * Basis.from_scale(Vector3(1, w * 3.8, 1)), Vector3(-w * 0.2, 0.04, w * 0.9)), 0.0, w * 0.6]], 60.0, {"wriggle": 0.05})
 	StrandFx.up(node, StrandFx.helix(2.0, 1.4), TIDE, [[Transform3D(back * Basis.from_scale(Vector3(w * 0.5, w * 3.6, w * 0.5)), Vector3(0, 0, w * 0.4)), 0.0, w * 0.4]], 60.0, {"spin": 14.0, "wisp": 0.5})
-	WakeFx.behind(node, 0.75, func(root: Node3D, path: Vector3, n: int) -> void:
+	PathFx.behind(node, 0.75, func(root: Node3D, path: Vector3, n: int) -> void:
 		var side := path.normalized().cross(Vector3.UP)
 		var turn := atan2(path.x, path.z)
 		var plates := []

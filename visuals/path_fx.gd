@@ -1,4 +1,4 @@
-class_name WakeFx
+class_name PathFx
 extends Node3D
 ## What a shot or a dash leaves behind it: every `step` meters it asks `draw`
 ## to put something on the deck there. It only draws where the viewer can see,
@@ -20,7 +20,7 @@ var _t := 0.0
 
 ## Rides on `shot_head` (somewhere under the shot).
 static func behind(shot_head: Node3D, meters: float, how: Callable, secs := 0.8) -> void:
-	var w := WakeFx.new()
+	var w := PathFx.new()
 	w.step = meters
 	w.draw = how
 	w.life = secs
@@ -29,7 +29,7 @@ static func behind(shot_head: Node3D, meters: float, how: Callable, secs := 0.8)
 
 ## Follows `u` for as long as it dashes.
 static func dash(u, meters: float, how: Callable, secs := 0.8) -> void:
-	var w := WakeFx.new()
+	var w := PathFx.new()
 	w.step = meters
 	w.draw = how
 	w.life = secs

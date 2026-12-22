@@ -149,7 +149,7 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 
 ## Lightning strikes the deck behind him as he lunges.
 func dash(u, _rec: Dictionary) -> bool:
-	WakeFx.dash(u, 0.55, func(root: Node3D, way: Vector3, n: int) -> void:
+	PathFx.dash(u, 0.55, func(root: Node3D, way: Vector3, n: int) -> void:
 		var side := way.normalized().cross(Vector3.UP) * (0.35 if n % 2 == 0 else -0.35)
 		ArcFx.strike(root, SPARK, [[side, way * 0.9 + Vector3(0, 1.1, 0), 0.6, 0.0], [-side * 0.6, side * 1.6 - way * 0.6 + Vector3(0, 0.06, 0), 0.5, 0.03]], 0.4)
 		_filings(root, RiseFx.ring(4, 0.35, Vector3(0.16, 0.5, 0.16), 0.5, 0.02, 0.8, n), 0.5))
@@ -172,7 +172,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## Iron filings: thin dark spikes that glow at the tips.
 func _filings(root: Node3D, pieces: Array, life: float) -> void:
-	RiseFx.up(root, RiseFx.crystal(), IRON, Color(SPARK[1]), pieces, life, 0.45)
+	RiseFx.up(root, RiseFx.crystal(), IRON, Color(SPARK[1]), pieces, life, 0.16, 0.74)
 
 
 static func _sparks(root: Node3D, at: Vector3, rec: Dictionary, count: int) -> void:

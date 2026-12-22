@@ -39,7 +39,7 @@ float noise(vec2 p, float wrap) {
 
 void vertex() {
 	float t = clamp(age / life, 0.0, 1.0);
-	float run = 1.0 - pow(1.0 - t, 2.0);
+	float run = 1.0 - (1.0 - t) * (1.0 - t);
 	float r = mix(r_from, r_to, run);
 	float way = sign(r_to - r_from + 1e-4);
 	float a = UV.x * 6.2831853 + swirl * age;

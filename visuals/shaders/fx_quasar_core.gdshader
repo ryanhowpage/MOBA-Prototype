@@ -42,7 +42,7 @@ void vertex() {
 float glowing(float r, float a) {
 	float turns = a / 6.2831853 * 10.0;
 	float swirl = 0.55 * noise(vec2(turns - age * speed + r * 3.0, r * 5.0), 10.0) + 0.45 * noise(vec2(turns * 2.0 - age * speed * 2.6 + r * 5.0, r * 11.0), 20.0);
-	return smoothstep(0.0, 0.10, r) * pow(max(1.0 - r, 0.0), 1.3) * (0.35 + 1.25 * swirl);
+	return smoothstep(0.0, 0.10, r) * pow(max(1.0 - r, 0.0001), 1.3) * (0.35 + 1.25 * swirl);
 }
 
 void fragment() {
@@ -54,7 +54,7 @@ void fragment() {
 	// The disc itself: a flat ring seen from the side.
 	vec2 q = vec2(p.x, p.y / face);
 	float qr = length(q);
-	float disc = glowing((qr - 0.38) / 0.58, atan(q.y, q.x)) * step(0.38, qr) * step(qr, 0.96);
+	float disc = glowing((qr - 0.38) / 0.58, atan(q.y, q.x + 1e-5)) * step(0.38, qr) * step(qr, 0.96);
 	// The half behind the hole is hidden by it, the half in front is not.
 	float front = smoothstep(0.02, -0.02, p.y);
 	disc *= mix(smoothstep(dark, dark + 0.03, r), 1.0, front);
@@ -64,8 +64,9 @@ void fragment() {
 	bent *= mix(0.35, 1.0, smoothstep(-0.2, 0.25, p.y));
 	// The side that turns toward us is brighter.
 	float turned = 1.0 - 0.5 * p.x;
-	float ring = exp(-pow((r - dark - 0.012) / 0.016, 2.0));
-	float halo = pow(max(1.0 - r, 0.0), 3.0) * 0.35;
+	float off = (r - dark - 0.012) / 0.016;
+	float ring = exp(-off * off);
+	float halo = pow(max(1.0 - r, 0.0001), 3.0) * 0.35;
 	float light = (disc * 1.5 + bent * 1.15) * turned;
 	vec3 col = mix(deep.rgb, mid.rgb * 1.4, smoothstep(0.05, 0.5, light));
 	col = mix(col, hot.rgb * 2.2, smoothstep(0.55, 1.35, light));

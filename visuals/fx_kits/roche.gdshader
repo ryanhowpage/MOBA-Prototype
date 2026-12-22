@@ -27,7 +27,7 @@ float motif(vec2 p, float r, float a, float t) {
 	}
 	// Swells run in, bunching up toward the middle, over a ring of rubble.
 	float wave = 0.03 * sin(11.0 * a + t) + 0.02 * sin(23.0 * a - 1.7 * t);
-	float swells = smoothstep(0.80, 1.0, sin(20.0 * pow(r, 0.7) + 2.2 * t + wave * 40.0));
+	float swells = smoothstep(0.80, 1.0, sin(20.0 * pow(max(r, 0.0001), 0.7) + 2.2 * t + wave * 40.0));
 	float s = a / 6.2831853 * 46.0 + t * 0.12;
 	float rubble = line(r - 0.74 - 0.05 * (hash(vec2(floor(s), 5.0)) - 0.5), 0.02) * step(fract(s), 0.5);
 	return 0.30 * swells * smoothstep(0.10, 0.3, r) * smoothstep(0.86, 0.6, r) + 0.6 * rubble;
