@@ -28,7 +28,7 @@ var _t := 0.0
 var _down := 0.0
 
 var _dish: Node3D
-## The sculpted model's own moving parts (bare pivots; nothing moves them yet).
+## The sculpted model's own moving parts (bare pivots; ObjectiveAnim moves them).
 var _forks: Array[Node3D] = []  # left and right tine of the signal fork, hinged at the mast head
 var _flaps: Array[Node3D] = []  # armor flap over each side's vents, hinged at its top edge
 var _feed: Node3D  # the dish's feed horn, sliding along its own Z
@@ -142,6 +142,7 @@ func _assemble() -> void:
 	_build_particles()
 	NpcLook.restyle(self, NpcLook.STRUCTURE, owner_color)
 	NpcSculpt.apply(self, "jammer", NpcLook.STRUCTURE)
+	ObjectiveAnim.attach(self, "jammer")
 	# After the sculpt, so tuning the capture radius doesn't make the
 	# sculpted meshes stale.
 	_build_ring()

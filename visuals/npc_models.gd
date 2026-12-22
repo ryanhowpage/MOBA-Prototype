@@ -736,6 +736,7 @@ static func relay_gate() -> Node3D:
 	# The mesh tools read the plain parts, so the set's fingerprint matches.
 	if NpcSculpt.enabled:
 		_gate_field(field)
+	ObjectiveAnim.attach(rig, "relay_gate")
 	return rig
 
 
