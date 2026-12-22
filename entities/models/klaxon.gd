@@ -52,7 +52,7 @@ func _build() -> void:
 		"fidget": "twitch", "fidget_every": 6.0, "fidget_len": 1.4, "bounce": 0.6,
 		"hip_roll": 0.5, "swagger": 0.6, "nod": -0.2, "tilt": 0.5, "atk_lean": 0.6,
 		"atk_twist": 0.4, "atk_follow": 2.6, "cast_snap": 1.9, "cast_accent": "lean",
-		"cast_amp": 1.3,
+		"cast_amp": 0.45,
 	})
 	_beacon_mat = DarkRelay.glow_mat(ALARM, 2.2)
 	_strobe_mat = DarkRelay.glow_mat(STROBE, 2.5)
@@ -121,7 +121,7 @@ func _pose(delta: float) -> void:
 	var still := idle_weight()
 	var alert := _alert_t < 4.0
 	# Heavy rolling gait: the body sways side to side on each step.
-	hips.position.y -= 0.035 * absf(gait_wave()) * run
+	hips.position.y -= 0.008 * absf(gait_wave()) * run
 	torso.rotation.z += 0.06 * gait_wave() * run
 	arm_l.rotation = Vector3(-0.2 - gait_wave() * 0.25 * run, 0.0, 0.18)
 	arm_r.rotation = Vector3(-0.2 + gait_wave() * 0.25 * run, 0.0, -0.18)
@@ -134,18 +134,27 @@ func _pose(delta: float) -> void:
 		_horns[i].scale = Vector3.ONE
 		_horns[i].rotation.x = 0.0
 		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w + 0.22 * jerk * fw
-	# Attack: a short hammer-fist punch with the right.
-	_arm(arm_r, Vector3(-2.2, 0.0, -0.3), windup_blend)
-	if attack_kick > 0.0:
-		var punch := sin(PI * minf(attack_kick * 1.4, 1.0))
-		_arm(arm_r, Vector3(-1.5, 0.0, 0.0), punch)
-		torso.rotation.y -= 0.25 * punch
-		torso.rotation.x += 0.12 * punch
+	if time > 0.0:
+		var breath := sin(time * 1.4) * idle_w
+		var roll := gait_wave(-0.42)
+		arm_l.rotation.x -= 0.13 * gait_wave(-0.35) + 0.1 * breath
+		arm_r.rotation.x += 0.13 * gait_wave(-0.35) - 0.1 * breath
+		arm_l.rotation.z += 0.055 * breath + 0.19 * fw
+		arm_r.rotation.z -= 0.055 * breath
+		_crank.rotation.x = 0.18 * roll + 0.36 * fw
+		_tags.rotation = Vector3(-0.32 * roll, 0.0, 0.16 * gait_wave())
+		_sock.rotation = Vector3(-0.32 * run, 0.22 * sin(time * 3.0), 0.25 * gait_wave(-0.9))
+		_mast.rotation.z = 0.16 * roll + 0.12 * jerk * fw
+		for horn in _horns:
+			horn.rotation.x = -0.09 * breath
+		_hammer()
 	var glow := 1.8 + 0.6 * windup_blend
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
 	# The beacon turns slowly, flat out during Red Alert.
-	_turn += delta * (2.2 + (16.0 if alert else 0.0))
+	var lock := cast_env() * ease01(cast_t() / 0.12) if cast_key == "W" else 0.0
+	if not dying:
+		_turn += delta * (2.2 + (16.0 if alert else 0.0)) * (1.0 - lock)
 	_beacon.rotation.y = _turn
 	var flash := 0.5 + 0.5 * sin(_turn * 2.0)
 	_beacon_mat.emission_energy_multiplier = glow * (0.7 + 0.6 * flash) * (1.5 if alert else 1.0)
@@ -174,51 +183,94 @@ func _level_foot(leg: Node3D, foot: Node3D) -> void:
 ## The ability poses, over the walk and idle. Returns extra beacon glow.
 func _cast_pose() -> float:
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.18) * cast_env()
+	var ring := sin(TAU * (t - 0.16) * 1.6) * w
+	_mast.rotation.x += -0.3 * ring
+	_tags.rotation.x += 0.42 * ring
 	match cast_key:
 		"Q":
-			# Siren Pulse: braces and blares both horns straight ahead.
-			var blare := sin(PI * clampf(t / 0.35, 0.0, 1.0))
+			# Crank up the siren. The bells aim level as the chest rocks back.
+			var blast := sin(PI * ease01(t / 0.38))
+			_crank.rotation.x += TAU * ease01(t / 0.78)
+			_arm(arm_l, Vector3(-1.16, 0.14, 0.65), w)
+			_arm(arm_r, Vector3(-0.68, 0.0, -0.95), w)
+			torso.rotation.x -= 0.21 * blast
+			hips.position.y -= 0.052 * w
 			for horn in _horns:
-				horn.rotation.x = -0.25 * blare * w
-				horn.scale = Vector3.ONE * (1.0 + 0.25 * blare * w)
-			_arm(arm_l, Vector3(-0.5, 0.0, 0.7), w)
-			_arm(arm_r, Vector3(-0.5, 0.0, -0.7), w)
-			torso.rotation.x -= 0.12 * blare * w
-			hips.position.y -= 0.05 * w
-			return 3.0 * blare * w
+				horn.rotation.x = -torso.rotation.x * w - 0.06 * ring
+				horn.rotation.y *= 1.0 - w
+			return 3.0 * blast + w
 		"W":
-			# Red Light: arms crossed over the chest, the beacon locked solid.
-			var brace := ease01(t / 0.2)
-			_arm(arm_l, Vector3(-1.5, -0.9, 0.2), brace * w)
-			_arm(arm_r, Vector3(-1.5, 0.9, -0.2), brace * w)
-			hips.position.y -= 0.06 * brace * w
+			# Stagger the fists vertically so one clears the other.
+			_arm(arm_l, Vector3(-1.68, -1.03, 0.08), w)
+			_arm(arm_r, Vector3(-1.12, 1.04, -0.08), w)
+			hips.position.y -= 0.055 * w
+			head.rotation.x += 0.19 * w
+			torso.rotation.z += 0.06 * ring
 			return 2.5 * w
 		"E":
-			# All Hands: lowers its shoulder and drives forward.
-			var drive := ease01(t / 0.15)
-			torso.rotation.y += 0.6 * drive * w
-			torso.rotation.x += 0.35 * drive * w
-			_arm(arm_l, Vector3(-0.8, 0.0, 0.4), drive * w)
-			_arm(arm_r, Vector3(-0.4, 0.0, -0.9), drive * w)
+			# Lead with the right shoulder, left arm and sock swept aft.
+			torso.rotation.y += 0.77 * w
+			torso.rotation.x += 0.37 * w
+			torso.rotation.z -= 0.2 * w
+			head.rotation.y -= 0.53 * w
+			head.rotation.x -= 0.26 * w
+			_arm(arm_l, Vector3(0.85, 0.0, 0.6), w)
+			_arm(arm_r, Vector3(-1.02, -0.18, -0.47), w)
+			_sock.rotation.x -= 0.53 * w
 			return 1.5 * w
 		"R":
-			# Red Alert: feet planted, arms thrown wide, head back.
-			var wide := ease01(t / 0.25)
-			_arm(arm_l, Vector3(-1.7, 0.0, 1.2), wide * w)
-			_arm(arm_r, Vector3(-1.7, 0.0, -1.2), wide * w)
-			head.rotation.x -= 0.25 * wide * w
-			for horn in _horns:
-				horn.rotation.x = -0.4 * wide * w
-			hips.position.y -= 0.07 * wide * w
+			# Throw both fists high, then spread out as the alarm rings.
+			var fan := 1.86 + 0.29 * sin(TAU * t)
+			_arm(arm_l, Vector3(-0.32, -0.15, fan), w)
+			_arm(arm_r, Vector3(-0.32, 0.15, -fan), w)
+			head.rotation.x -= 0.28 * w
+			torso.rotation.x -= 0.25 * w
+			for i in _horns.size():
+				_horns[i].rotation.x = -0.29 * w
+				_horns[i].rotation.y += (i * 2.0 - 1.0) * 0.48 * w
+			hips.position.y -= 0.064 * w
 			return 4.0 * w
 	return 0.0
 
 
 ## Death: the beacon flickers and goes dark as it topples back.
 func _death_extra(d: float) -> void:
+	# Cut the idle drives, let the aerial whip once when the back hits.
+	var fall := ease01((d - 0.25) / 0.45)
+	var bounce := sin(PI * ease01((d - 0.7) / 0.24))
+	hips.position.y = hip_height - 0.25 * ease01(d / 0.4)
+	torso.rotation.y = 0.0
+	torso.rotation.z = 0.0
+	head.rotation.z = 0.0
+	_mast.rotation = Vector3(0.55 * fall - 0.36 * bounce, 0.0, 0.32 * fall)
+	_sock.rotation = Vector3(0.74 * fall, 0.0, 0.48 * bounce)
+	_tags.rotation = Vector3(0.62 * fall + 0.28 * bounce, 0.0, 0.0)
+	_crank.rotation.x = PI * ease01(d / 0.91)
+	for horn in _horns:
+		horn.rotation = Vector3(0.38 * fall - 0.24 * bounce, 0.0, 0.0)
+	var slump := ease01((d - 0.62) / 0.46)
+	_arm(arm_l, Vector3(-0.34, 0.0, 1.28), slump)
+	_arm(arm_r, Vector3(-0.45, 0.0, -0.94), slump)
 	var fade := 1.0 - ease01(d / 1.1)
 	var flicker := 1.0 if fmod(d * 9.0, 1.0) > 0.35 else 0.2
 	_beacon_mat.emission_energy_multiplier = 3.0 * fade * flicker
 	_strobe_mat.emission_energy_multiplier = 2.0 * fade * flicker
 	_horn_mat.emission_energy_multiplier = 1.5 * fade
+
+
+func _hammer() -> void:
+	# Cock the hammer outboard. The shoulder turns through on contact, then
+	# the fist drags down and out as the gearbox winds back to neutral.
+	var hit := ease01(attack_kick / 0.83)
+	var cock := ease01(windup_blend) * (1.0 - hit)
+	var drop := sin(PI * ease01((1.0 - attack_kick) / 0.76))
+	_arm(arm_r, Vector3(-2.18, -0.22, -0.52), cock)
+	_arm(arm_l, Vector3(-0.88, -0.22, 0.34), cock)
+	_arm(arm_r, Vector3(-1.79 + 0.65 * drop, -0.31, -0.08 - 0.24 * drop), hit)
+	_arm(arm_l, Vector3(0.38, 0.0, 0.48), hit)
+	torso.rotation.y += 0.47 * hit - 0.24 * cock
+	torso.rotation.x += 0.24 * hit - 0.14 * cock
+	head.rotation.y -= 0.42 * hit - 0.21 * cock
+	hips.position.y -= 0.04 * hit
+	_mast.rotation.x = -0.26 * hit + 0.18 * drop
