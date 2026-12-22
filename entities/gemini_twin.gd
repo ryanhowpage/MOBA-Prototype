@@ -79,6 +79,7 @@ func _build_visual() -> void:
 		return
 	model = script.new()
 	model.half_only = true
+	model.voyager_id = "gemini"  # its paint, sculpted mesh, gun and jets
 	model.setup(data.color_tint, team_color)
 	add_child(model)
 	if is_instance_valid(pilot):

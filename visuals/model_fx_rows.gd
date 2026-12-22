@@ -35,6 +35,7 @@ const SMOKE := ["17151A", "4A444A", "FF9A3A60"]
 const EXHAUST := ["24262B", "7C8088", "B8BCC400"]
 const FROST := ["7FB4D8", "DDF2FF", "FFFFFF00"]
 const GOLD_JET := ["E8890C", "FFC24A", "FFF6D8"]
+const VIOLET_JET := ["5A48D8", "A99BFF", "F6F2FF"]
 
 const ROWS := {
 	"flashpoint": {
@@ -104,6 +105,53 @@ const ROWS := {
 			# Condensed Form: the blades along his forearms.
 			{"kind": "blade", "each": ["_blade_l", "_blade_r"], "scaled": true, "at": Vector3(0.03, 0.12, 0), "dir": Vector3.DOWN, "size": Vector3(0.17, 0.8, 1), "col": ["6A2BD6", "B06CFF", "FBEFFF"],
 				"power": [0.7, 0.0, 0.4, 0.5, 0.5]},
+		],
+	},
+
+	# --- The post-Cup five ---------------------------------------------------
+	"launchpad": {
+		"hide": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]", "_jet"],
+		"fx": [
+			{"kind": "jet", "each": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]"], "at": Vector3(0, 0.15, 0), "dir": Vector3.DOWN,
+				"size": Vector3(0.42, 0.8, 1), "grow": 0.35, "of": "*", "col": GOLD_JET},
+			{"kind": "gas", "each": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]"], "at": Vector3(0, -0.2, 0), "dir": Vector3.DOWN, "n": 4,
+				"size": Vector3(0.2, 0.9, 0.7), "of": "*", "col": EXHAUST, "power": [0.8], "set": {"life": 1.1, "dense": 0.4}},
+			{"kind": "jet", "on": "_jet", "at": Vector3(0, 0.5, 0), "dir": Vector3.DOWN, "size": Vector3(1.0, 1.5, 1), "grow": 0.3, "of": "*", "col": FIRE},
+			# Boil-off from the two propellant tanks.
+			{"kind": "gas", "on": "_deck", "at": Vector3(0.56, 0.62, -0.47), "n": 4, "size": Vector3(0.06, 0.42, 0.26), "up": 0.9, "col": STEAM,
+				"power": [0.6, 0.3, 0.3, 0.3, 0.6], "set": {"life": 1.8, "dense": 0.4}},
+			# Flame Trench: fire out of the open grate.
+			{"kind": "flame", "on": "_deck", "at": Vector3(0, -0.08, 0.72), "dir": Vector3(0, 0.1, 1), "n": 9, "ring": 0.34, "size": Vector3(0.3, 0.55, 1), "up": 0.5,
+				"grow": 0.3, "col": FIRE, "power": [0.0], "keys": {"Q": 2.0}},
+		],
+	},
+	"airlock": {
+		"fx": [
+			# Overpressure and Outer Door blow cold air out round the door.
+			{"kind": "gas", "on": "_ring", "at": Vector3(0, 0, -0.08), "dir": Vector3(0, 0, -1), "n": 7, "ring": 0.28, "size": Vector3(0.14, 0.5, 0.42), "col": FROST,
+				"power": [0.0], "keys": {"W": 1.8, "R": 1.2}, "set": {"life": 1.4, "dense": 0.35}},
+		],
+	},
+	"gemini": {
+		"fx": [
+			# The pack's two bells puff on Rendezvous.
+			{"kind": "jet", "on": "torso", "at": Vector3(0.142, 0.19, -0.3), "dir": Vector3.DOWN, "size": Vector3(0.26, 0.5, 1), "grow": 0.3,
+				"col": ["3A6FD8", "9CC4FF", "FFFFFF"], "power": [0.0], "keys": {"W": 1.3}},
+			{"kind": "jet", "on": "torso", "at": Vector3(-0.142, 0.19, -0.3), "dir": Vector3.DOWN, "size": Vector3(0.26, 0.5, 1), "grow": 0.3,
+				"col": GOLD_JET, "power": [0.0], "keys": {"W": 1.3}},
+		],
+	},
+	"flyby": {
+		"fx": [
+			# A small burn behind each thruster on the two rings.
+			{"kind": "jet", "on": "_rings[0]", "at": Vector3(0.238, 0, 0.07), "dir": Vector3(0, 0, 1), "size": Vector3(0.1, 0.24, 1), "grow": 0.35, "col": VIOLET_JET,
+				"power": [0.5, 0.5, 0.3, 0.4, 0.9]},
+			{"kind": "jet", "on": "_rings[0]", "at": Vector3(-0.238, 0, -0.07), "dir": Vector3(0, 0, -1), "size": Vector3(0.1, 0.24, 1), "grow": 0.35, "col": VIOLET_JET,
+				"power": [0.5, 0.5, 0.3, 0.4, 0.9]},
+			{"kind": "jet", "on": "_rings[1]", "at": Vector3(0.238, 0, -0.07), "dir": Vector3(0, 0, -1), "size": Vector3(0.1, 0.24, 1), "grow": 0.35, "col": VIOLET_JET,
+				"power": [0.5, 0.5, 0.3, 0.4, 0.9]},
+			{"kind": "jet", "on": "_rings[1]", "at": Vector3(-0.238, 0, 0.07), "dir": Vector3(0, 0, 1), "size": Vector3(0.1, 0.24, 1), "grow": 0.35, "col": VIOLET_JET,
+				"power": [0.5, 0.5, 0.3, 0.4, 0.9]},
 		],
 	},
 

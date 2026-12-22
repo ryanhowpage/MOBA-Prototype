@@ -40,6 +40,7 @@ const BODY_GONE := 1.35
 ## [channel, departure, death] per Voyager (its data file name).
 const STYLES := {
 	"accretor": ["vortex", "implode", "crater"],
+	"airlock": ["vortex", "implode", "freeze"],
 	"albedo": ["halo", "blink", "eclipse"],
 	"ansible": ["orbit", "fold", "glitch"],
 	"astronaut": ["beam", "launch", "ascend"],
@@ -67,6 +68,8 @@ const STYLES := {
 	"equinox": ["orbit", "blink", "eclipse"],
 	"ferrite": ["vortex", "implode", "scatter"],
 	"flashpoint": ["fountain", "pillar", "detonate"],
+	"flyby": ["halo", "launch", "spiral"],
+	"gemini": ["orbit", "fold", "ascend"],
 	"geyser": ["fountain", "launch", "dissolve"],
 	"glass": ["halo", "shatter", "shatter"],
 	"goobler": ["fountain", "sink", "scatter"],
@@ -79,6 +82,7 @@ const STYLES := {
 	"kite": ["helix", "launch", "ascend"],
 	"klaxon": ["pulse", "blink", "short"],
 	"lagrange": ["orbit", "fold", "implode"],
+	"launchpad": ["beam", "launch", "burnout"],
 	"lodestar": ["halo", "launch", "ascend"],
 	"lumen": ["beam", "bloom", "dissolve"],
 	"magnetar": ["vortex", "implode", "detonate"],
@@ -101,6 +105,7 @@ const STYLES := {
 	"rover": ["pulse", "sink", "scatter"],
 	"sable": ["helix", "blink", "eclipse"],
 	"salvor": ["cage", "sink", "scatter"],
+	"sapper": ["stack", "pillar", "detonate"],
 	"sharkbite": ["vortex", "sink", "shatter"],
 	"shear": ["arcs", "pillar", "burnout"],
 	"solstice": ["fountain", "bloom", "eclipse"],

@@ -35,6 +35,8 @@ const STUFF := {
 	"tachyon": ["volt", "arrow"], "torque": ["metal", "nut"], "truss": ["metal", "girder"],
 	"umbra": ["void", "star"], "vela": ["light", "petal"], "vesper": ["light", "casing"],
 	"vigil": ["glass", "crystal"], "wane": ["void", "drop"], "zerus": ["void", "shard"],
+	"sapper": ["fire", "bolt"], "gemini": ["light", "link"], "airlock": ["air", "plate"],
+	"launchpad": ["fire", "girder"], "flyby": ["void", "arrow"],
 }
 ## A fallback per matter-less Voyager (a brand-new one).
 const PLAIN := ["light", "shard"]
