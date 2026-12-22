@@ -24,6 +24,8 @@ var _flashes: Array[MeshInstance3D] = []
 var _guns: Array[Node3D] = []
 var _coat: Array[Node3D] = []
 var _spin := 0.0
+var _target: Node3D
+var _fob: Node3D
 
 
 func _build() -> void:
@@ -98,6 +100,10 @@ func _build() -> void:
 	for s in [-1.0, 1.0]:
 		part(box(0.12, 0.92, 0.14), _ghost_mat, Vector3(0.11 * s, 0.5, 0), Vector3.ZERO, Vector3.ONE, _ghost)
 		part(box(0.09, 0.55, 0.09), _ghost_mat, Vector3(0.27 * s, 1.28, 0), Vector3(0, 0, 10 * s), Vector3.ONE, _ghost)
+	# Pivots for the sculpted mesh's loose pieces: the paper range target pinned
+	# to her back and the spent round hanging from the chronometer.
+	_target = pivot(Vector3(0, 0.56, -0.145), torso)
+	_fob = pivot(Vector3(0, 0.375, 0.15), torso)
 
 
 func _pose(delta: float) -> void:
