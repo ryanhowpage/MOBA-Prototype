@@ -132,6 +132,7 @@ func _init(tool_store: DraftToolStore = null) -> void:
 
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	name = "DraftTool"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if store == null:

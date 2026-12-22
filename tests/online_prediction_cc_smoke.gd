@@ -153,6 +153,26 @@ func _ready() -> void:
 	leveled.level = level_row[8]
 	client._apply_private(leveled)
 	check(me.level == level_row[8] and me.armor > original_armor, "A unit row before private state cannot mask a level-up")
+	# Our death and respawn arrive as snapshot rows; an unlocked camera follows
+	# the respawn to the spot the server put us at.
+	var cam := CameraRig.new()
+	cam.follow = me
+	cam.locked = false
+	add_child(cam)
+	cam.look_at_point(Vector3(0, 0, 10))
+	var row := DedicatedServer._quantize_row(31, me)
+	row[6] &= ~DedicatedServer.FLAG_ALIVE
+	client._on_snapshot(0, [row.duplicate()], {})
+	cam._process(0.0)
+	check(not me.alive and Game.flat_dist(cam._focus, Vector3(0, 0, 10)) < 0.1, "online, dying leaves an unlocked camera alone")
+	row[1] = -30.0
+	row[2] = 5.0
+	row[6] |= DedicatedServer.FLAG_ALIVE
+	client._on_snapshot(0, [row.duplicate()], {})
+	cam._process(0.0)
+	check(me.alive and Game.flat_dist(cam._focus, Vector3(-30, 0, 5)) < 0.1, "online, respawning jumps it to the respawn spot")
+	cam.free()
+	me.global_position = origin
 	client._units.erase(31)
 	var base_armor := me.armor
 	me.add_timed_stats("item_unyielding", {"armor": 40.0}, 3.0)
