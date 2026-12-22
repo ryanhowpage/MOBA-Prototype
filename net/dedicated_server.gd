@@ -2554,6 +2554,11 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				payload.ox = cast.x
 				payload.oz = cast.z
 				payload.src = 0
+			if team >= 0 and style in ["drone_druid:E1", "drone_druid:E2", "drone_druid:E3"] and cast.has("t"):
+				var prey = _units_by_id.get(cast.t)
+				if not is_instance_valid(prey) or not Game.can_see(team, prey):
+					payload = payload.duplicate()
+					payload.erase("t")
 			if team >= 0 and cast.has("fol"):
 				var target = _units_by_id.get(cast.fol)
 				if not is_instance_valid(target) or not Game.can_see(team, target):

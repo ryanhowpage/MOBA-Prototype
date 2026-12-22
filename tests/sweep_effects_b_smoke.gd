@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _spent()
 	await _removed()
 	await _uplink()
+	await _focus()
 	get_tree().quit(int(failures > 0))
 
 
@@ -163,3 +164,34 @@ func _pulses(u: Node) -> bool:
 			if child is AbilityFx.StopAfter:
 				return true
 	return false
+
+
+func _focus() -> void:
+	var src := _actor(30)
+	src.data = load("res://data/drone_druid.tres")
+	var near := _actor(31)
+	var chosen := _actor(34)
+	near.team = 1
+	chosen.team = 1
+	Game.units = [src, near, chosen]
+	var a := AbilityData.new()
+	a.key = "E"
+	a.brood_slot = 1
+	var ev := FxDirector.describe("cast", src, src.position, {"ability": a, "point": chosen.position})
+	_check(ev.get("tgt") == chosen, "V22 cast carries focus")
+	# A different enemy moves closer to the aim after the decision.
+	near.position = chosen.position
+	chosen.position.x += 1.0
+	var kit = FxKit.of("drone_druid:E1")
+	kit.acted(ev, src, self, FxCatalog.recipe("drone_druid:E1"))
+	var flights := get_children().filter(func(n): return n is SwarmFx.Flight)
+	_check(flights.size() == 1 and flights[0].to == chosen, "V22 swarm follows original focus")
+	for flight in flights:
+		flight.free()
+	chosen.hide()
+	kit.acted(ev, src, self, FxCatalog.recipe("drone_druid:E1"))
+	_check(not get_children().any(func(n): return n is SwarmFx.Flight), "V22 hidden focus has no substitute")
+	Game.units.clear()
+	src.free()
+	chosen.free()
+	near.free()
