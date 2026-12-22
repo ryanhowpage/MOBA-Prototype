@@ -47,6 +47,8 @@ const PART_OF := {"owned": "Owned", "rotation": "Free", "new": "Free", "locked":
 const ROOMY_FROM := 720.0
 const NAME_SIZE := 72
 const NAME_SIZE_SMALL := 48
+## From this width on the filter bar and the drawer have room for big words.
+const WIDE_FROM := 1300.0
 const KEY_ICON := 44
 const KEY_ICON_SMALL := 32
 const STRIP_W := 92.0
@@ -269,46 +271,44 @@ func _build_bar() -> void:
 	_bar.add_child(line)
 	_to_wall = _button("All Voyagers", show_wall)
 	_to_wall.name = "AllVoyagers"
+	_to_wall.custom_minimum_size.y = DarkRelay.H_LG
 	_to_wall.focus_mode = Control.FOCUS_NONE
 	_to_wall.tooltip_text = "Back to the cards (Esc)"
 	line.add_child(_to_wall)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search Voyagers, abilities or factions"
 	_search.clear_button_enabled = true
 	# Click (or Ctrl + F, /) only: arrow keys with nothing focused must step
 	# Voyagers and abilities, not focus the box.
 	_search.focus_mode = Control.FOCUS_CLICK
-	_search.custom_minimum_size = Vector2(290, DarkRelay.H_MD)
+	_search.custom_minimum_size.y = DarkRelay.H_LG
 	_search.tooltip_text = "Ctrl + F or / to type here, Up / Down to change Voyager"
 	_search.text_changed.connect(func(_t: String) -> void: _apply_filter())
 	line.add_child(_search)
 	_own_row = HBoxContainer.new()
 	_own_row.add_theme_constant_override("separation", 6)
 	line.add_child(_own_row)
-	_all_chip = _chip("All")
+	_all_chip = _chip("All", 14.0)
 	_all_chip.toggled.disconnect(_on_chip)
 	_all_chip.pressed.connect(_show_all_parts)
 	_own_row.add_child(_all_chip)
 	_chips["own"] = {}
 	for part: String in PARTS:
-		var b := _chip(part)
+		var b := _chip(part, 14.0)
 		_own_row.add_child(b)
 		_chips["own"][part] = b
 	for b: Button in _own_row.get_children():
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.custom_minimum_size = Vector2(DarkRelay.H_LG, DarkRelay.H_LG)
 	_filters_button = Button.new()
 	_filters_button.text = "Filters"
 	_filters_button.toggle_mode = true
 	_filters_button.focus_mode = Control.FOCUS_NONE
-	_filters_button.custom_minimum_size = Vector2(76, DarkRelay.H_MD)
-	_filters_button.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	_filters_button.custom_minimum_size.y = DarkRelay.H_LG
 	_filters_button.toggled.connect(func(on: bool) -> void: _filters.visible = on)
 	line.add_child(_filters_button)
 	_clear = Button.new()
 	_clear.text = "Clear Filters"
 	_clear.focus_mode = Control.FOCUS_NONE
-	_clear.custom_minimum_size.y = DarkRelay.H_MD
-	_clear.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	_clear.custom_minimum_size.y = DarkRelay.H_LG
 	_clear.pressed.connect(clear_filters)
 	line.add_child(_clear)
 	_count = _label("", DarkRelay.FS_BODY, COL_DIM)
@@ -340,7 +340,7 @@ func _build_deed() -> void:
 	_open.name = "OpenVoyager"
 	_open.focus_mode = Control.FOCUS_NONE
 	_open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_open.custom_minimum_size.x = 190
+	_open.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	DarkRelay.make_primary(_open)
 	_deed.add_child(_open)
 	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
@@ -363,7 +363,7 @@ func _chip_row(parent: Control, caption: String, group: String, values: Array) -
 	return row
 
 
-func _chip(text: String) -> Button:
+func _chip(text: String, side := 10.0) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.toggle_mode = true
@@ -371,10 +371,10 @@ func _chip(text: String) -> Button:
 	b.custom_minimum_size.y = DarkRelay.H_SM
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.add_theme_font_override("font", DarkRelay.ui_font(600))
-	var off := _chip_box(DarkRelay.BUTTON_FILL, DarkRelay.HULL_EDGE)
-	var on := _chip_box(DarkRelay.UI_LINE, Color("9BE2FF"))
+	var off := _chip_box(DarkRelay.BUTTON_FILL, DarkRelay.HULL_EDGE, side)
+	var on := _chip_box(DarkRelay.UI_LINE, Color("9BE2FF"), side)
 	b.add_theme_stylebox_override("normal", off)
-	b.add_theme_stylebox_override("hover", _chip_box(DarkRelay.BUTTON_HOVER, Color(DarkRelay.UI_LINE, 0.6)))
+	b.add_theme_stylebox_override("hover", _chip_box(DarkRelay.BUTTON_HOVER, Color(DarkRelay.UI_LINE, 0.6), side))
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
 	b.add_theme_color_override("font_color", COL_DIM)
@@ -385,15 +385,15 @@ func _chip(text: String) -> Button:
 	return b
 
 
-func _chip_box(fill: Color, border: Color) -> StyleBoxFlat:
+func _chip_box(fill: Color, border: Color, side := 10.0) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = border
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(DarkRelay.R_CHIP)
 	box.corner_detail = 1
-	box.content_margin_left = 10
-	box.content_margin_right = 10
+	box.content_margin_left = side
+	box.content_margin_right = side
 	box.content_margin_top = 2
 	box.content_margin_bottom = 2
 	return box
@@ -500,16 +500,18 @@ func _build_drawer() -> void:
 	_drawer_title = _label("", DarkRelay.FS_BODY, COL_DIM)
 	words.add_child(_drawer_title)
 	_drawer_icons = HBoxContainer.new()
-	_drawer_icons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_drawer_icons.add_theme_constant_override("separation", DarkRelay.SP_2)
 	line.add_child(_drawer_icons)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(gap)
 	_drawer_side = HBoxContainer.new()
+	_drawer_side.minimum_size_changed.connect(_fit_drawer)
 	_drawer_side.add_theme_constant_override("separation", DarkRelay.SP_4)
 	line.add_child(_drawer_side)
 	_to_page = _button("Open Full Page", show_page)
 	_to_page.name = "OpenPage"
 	_to_page.focus_mode = Control.FOCUS_NONE
-	_to_page.custom_minimum_size.x = 150
 	_to_page.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_to_page.tooltip_text = "Its model, abilities, talents, bonds and skins (Enter, or click the card again)"
 	_drawer_side.add_child(_to_page)
@@ -542,6 +544,16 @@ func _draw_drawer() -> void:
 		pic.mouse_filter = Control.MOUSE_FILTER_STOP
 		pic.tooltip_text = "%s  %s\n%s" % [_key_of(e), e.display_name, AbilityText.effect(e) if e is AbilityData else AbilityText.passive_text(e)]
 		_drawer_icons.add_child(pic)
+	_fit_drawer()
+
+
+## The ability icons give way when the name and the buttons need the room.
+func _fit_drawer() -> void:
+	var line: Container = _drawer_icons.get_parent()
+	var needed := 0.0
+	for part: Control in line.get_children():
+		needed += part.get_combined_minimum_size().x + DarkRelay.SP_5
+	_drawer_icons.visible = needed <= size.x
 
 
 ## A second click on the picked card opens its page.
@@ -812,6 +824,16 @@ func _layout() -> void:
 		card.set_width(wide)
 	var roomy := size.y >= ROOMY_FROM
 	_drawer_face.custom_minimum_size = Vector2.ONE * (102.0 if roomy else 84.0)
+	var big := size.x >= WIDE_FROM
+	for b: Button in [_to_wall, _filters_button, _clear] + _own_row.get_children():
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB if big else DarkRelay.FS_BODY)
+	_search.add_theme_font_size_override("font_size", DarkRelay.FS_SUB if big else DarkRelay.FS_BODY)
+	_search.custom_minimum_size.x = clampf(size.x * 0.23, 180.0, 370.0)
+	_search.placeholder_text = "Search Voyagers, abilities or factions" if big else "Search Voyagers"
+	_open.custom_minimum_size = Vector2(230, 60) if big else Vector2(180, 56)
+	_to_page.custom_minimum_size = Vector2(260, 60) if big else Vector2(190, 56)
+	_to_page.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if big else DarkRelay.FS_SUB)
+	_fit_drawer()
 	_ident.custom_minimum_size.x = clampf(size.x * 0.23, 296.0, 440.0)
 	_kit.custom_minimum_size.x = clampf(size.x * 0.26, 372.0, 520.0)
 	for tile in _tiles:
