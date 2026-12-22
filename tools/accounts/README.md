@@ -38,9 +38,12 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/me/badge | Wears a badge the account has: body `{badge}`, or `"none"`. |
 | POST /v1/me/test-as-new | DEV channel only: body `{on, reset}` shows the account the game as a new player sees it, and can start its DEV progress over. |
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
+| POST /v1/social | Bearer session says what the player is doing (`{status, map, size, players, seats, protocol, server, open, full}`) and gets their friends, requests, lobby invites and blocked players back; `full` adds players from recent matches. The game calls it every 4 to 40 seconds. |
+| POST /v1/social/{action} | One change, answered with the same list: `request` (`{name}` or `{id}`), `accept`, `decline`, `cancel`, `remove`, `block`, `unblock`, `invite`, `dismiss` (all `{id}`), `hidden` (`{on}`), `discord` (the answer's `url` is Discord's permission page) and `discord-off`. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
 | GET /v1/ranked/me, POST /v1/ranked/queue, /leave, /accept, /pair | Bearer session with `?channel=`: the player's ranked standing, queue, pair, match and last result in one reply, and the actions that change it. See Ranked. |
+| POST /v1/ranked/servers | Allowlisted game servers with an empty lobby ask for an unranked match every three seconds. |
 | GET /v1/ranked/top | Public top ten of the last rank for a channel. |
 | GET /v1/ranked/matches/{id}, POST .../cancel | Allowlisted game servers read a ranked match's seats, or end one that never got going and name who left. |
 | GET /admin | Discord-authenticated administrative search and account actions. |
@@ -48,7 +51,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /cup/v1/teams | Register a team; returns a private edit token. GET, PUT and DELETE /cup/v1/teams/{id} with that token view, edit and withdraw; POST .../checkin checks in; PUT .../logo uploads a logo. |
 | GET /admin/cup | Discord-authenticated tournament signup list: every team, place, players and Discord names, check-in, CSV and teams.json download, open or close signups, remove a team, finalize the field. |
 
-Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30, except `/v1/ranked/` at 150 because clients in the queue ask every few seconds. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
+Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30, except `/v1/social` and `/v1/ranked/` at 150 each because open games ask every few seconds. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
 
 ## Levels, unlocks and badges
 
@@ -58,6 +61,16 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - `founders_before` is the date unlocks go LIVE (empty: not yet). Accounts made before it keep every Voyager and get the Founder badge.
 - Developer and Contributor badges are given on the admin page or with `give-badge`. DEV Tester comes from the Discord role. Creator belongs to the first ID in `ACCOUNTS_ADMIN_DISCORD_IDS`; that account shows no level to anyone. Creators, developers and testers have every Voyager, new ones included.
 - Join tickets carry the channel, level, unlocked Voyagers and worn badge, so a game server checks picks without asking the service. A server that hasn't reached the service yet locks nothing.
+
+## Friends
+
+`friends.go` keeps friendships, requests and blocks in the database; who is online and lobby invites only in memory, so a restart shows everyone offline for a few seconds.
+
+- Friends see a lobby's address only when it is one of the public servers with a free seat. Any other server takes an invite, which lasts two minutes and ends when the inviter leaves.
+- A blocked player isn't told. Their requests are stored but never shown.
+- Friends don't depend on `?channel=`, but levels, badges and invites do.
+
+Discord friends: Find Discord Friends in the game sends the player through Discord's permission page for `identify relationships.read`, apart from the launcher's sign-in. The service then reads their Discord friends (`GET /users/@me/relationships`), adds the ones who have a Relay account and forgets the rest: ids of people without an account are never stored. It reads the list again every six hours while the player is online. Someone removed or blocked in the game isn't added again. The Discord refresh token is stored encrypted, and Turn Off deletes it. The scope needs the Social SDK switched on for the app in Discord's developer portal (done 2026-12-22). `DISCORD_FRIENDS=off` hides the button; a box's updater refuses new settings in `accounts.env`, so change `discordFriendsDefault` instead.
 
 ## Account administration
 
@@ -90,7 +103,15 @@ Ranked ships closed. A channel takes players only when all three are true:
 
 That server also needs its IP in `ACCOUNTS_SERVER_IPS`, `ACCOUNTS_MODE=required`, and its public address in `ACCOUNTS_AUDIENCE`. In its `/etc/moba/lobby.env`, `RANKED_HOST=true` lifts the one-match limit of the small LIVE and DEV servers, and `MAX_MATCHES` sets how many matches its processor can carry, plus one for its always-on match.
 
-The queue and pairs live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
+### Unranked
+
+The unranked queue shares the code, the endpoints and the accept step (`{"mode": "unranked"}` in `POST /v1/ranked/queue`). Its numbers are under `unranked` in `ranked.json`: parties of up to five, no rank and no points, and bots in the empty seats once someone has waited `bots_after_seconds` and `min_players` are there. Matches are stored with season 0, and full ones move only the hidden rating that also gives newcomers to ranked their start. Leaving or not accepting costs a short wait.
+
+It needs no rented server and no lobby key. The always-on LIVE and DEV servers take the matches (`net/queue_host.gd`) as soon as they run with `ACCOUNTS_MODE=required`, have their public address in `ACCOUNTS_AUDIENCE` and their IP is in `ACCOUNTS_SERVER_IPS`. `--unranked-queue` lets any other server do it, and `--unranked-queue=false` keeps one out. While nobody is in its lobby it asks for work, plays one match and restarts. While the players of a found match accept, that server is held for them and refuses everyone else. Its lobby is otherwise open for custom matches; if players in the queue wait for the server, a lobby that doesn't start gets two minutes.
+
+To open it on a channel, set `channels.<name>.unranked` to true. Players then see Play > Unranked, and Play > Online becomes Custom Match.
+
+The queues and parties live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
 
 ## Tournament signups
 

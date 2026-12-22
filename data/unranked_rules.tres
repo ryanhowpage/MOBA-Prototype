@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RankedRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/ranked_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+tournament_draft = false
+hide_names = false
+needs_everyone = false
+join_time = 60.0
+load_timeout = 30.0
+spectator_delay = 180.0
+empty_time = 60.0
+heartbeat = 30.0

@@ -234,7 +234,7 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 	if net:
 		count = int(net.lobby.get("team_size", count))
 	map_name = MatchSetup.map_title(map_id, count)
-	mode_name = MatchSetup.size_label(count, map_id) + (" · Replay" if net and net.replaying else " · Ranked" if net and net.lobby.get("ranked", "") != "" else " · Draft")
+	mode_name = MatchSetup.size_label(count, map_id) + (" · Replay" if net and net.replaying else " · " + net.queue_mode().capitalize() if net and net.queue_mode() != "" else " · Draft")
 	matchup = " vs ".join(names)
 	_layout()
 	refresh_progress(local_percent)

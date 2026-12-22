@@ -29,6 +29,7 @@ type rankedChannel struct {
 	TeamSize   int  `json:"team_size"`
 	EntryLevel int  `json:"entry_level"`
 	AnyHour    bool `json:"any_hour"`
+	Unranked   bool // the unranked queue is open
 }
 type rankedRules struct {
 	Channels map[string]rankedChannel
@@ -83,6 +84,23 @@ type rankedRules struct {
 		WaitMinutes int64 `json:"wait_minutes"`
 		ForgetHours int64 `json:"forget_hours"`
 	} `json:"missed_accept"`
+	// The unranked queue. It has no hours, level or ranks, and fills empty
+	// seats with bots once someone has waited long enough.
+	Unranked struct {
+		Party            int
+		Spread           float64
+		SpreadPerMinute  float64 `json:"spread_per_minute"`
+		BotsAfterSeconds int64   `json:"bots_after_seconds"`
+		MinPlayers       int     `json:"min_players"`
+		MissedAccept     struct {
+			WaitMinutes int64 `json:"wait_minutes"`
+			ForgetHours int64 `json:"forget_hours"`
+		} `json:"missed_accept"`
+		Leaver struct {
+			WaitsMinutes []int64 `json:"waits_minutes"`
+			ForgetDays   int64   `json:"forget_days"`
+		}
+	}
 	Rewards struct {
 		MinMatches int                       `json:"min_matches"`
 		ByRank     map[string][]rankedReward `json:"by_rank"`
@@ -100,7 +118,7 @@ func loadRanked(raw []byte) (*rankedRules, error) {
 		return nil, e
 	}
 	r.zone = zone
-	if len(r.Ranks) < 2 || r.Season.Number < 1 || r.Rating.PerSD <= 0 || r.Rating.Floor <= 0 || r.StepPoints <= 0 || len(r.Leaver.BansMinutes) == 0 || r.Hours.From >= r.Hours.To || r.Hours.To > 24 {
+	if len(r.Ranks) < 2 || r.Season.Number < 1 || r.Rating.PerSD <= 0 || r.Rating.Floor <= 0 || r.StepPoints <= 0 || len(r.Leaver.BansMinutes) == 0 || len(r.Unranked.Leaver.WaitsMinutes) == 0 || r.Unranked.Party < 1 || r.Unranked.Party > 5 || r.Unranked.MinPlayers < 1 || r.Hours.From >= r.Hours.To || r.Hours.To > 24 {
 		return nil, errors.New("invalid ranked numbers")
 	}
 	for i, rank := range r.Ranks {
