@@ -4232,7 +4232,7 @@ func _try_support() -> bool:
 func _under_fire(u) -> bool:
 	var marks = u.get("assist_marks")
 	if marks is Dictionary:
-		for src in marks:
+		for src in marks.keys():
 			if is_instance_valid(src) and src.team != u.team and Game.match_time - float(marks[src]) <= tune.under_fire_window:
 				return true
 	for e in _visible_enemies():
