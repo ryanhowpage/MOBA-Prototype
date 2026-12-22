@@ -654,6 +654,8 @@ static func passive(ev: Dictionary) -> void:
 		return
 	if rec.form == "kit":
 		cast_form(root, rec, sc * 0.8)
+	if _struck(ev, u, ev.get("tgt"), rec):
+		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
@@ -677,6 +679,18 @@ static func passive(ev: Dictionary) -> void:
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
+
+
+## Lets `u`'s own kit draw its passive on `target` (FxKit.struck), at the
+## target's feet. True when that is the whole picture. Never on a target the
+## viewer can't see.
+static func _struck(ev: Dictionary, u, target, rec: Dictionary) -> bool:
+	var kit := FxKit.of(rec.key)
+	if kit == null or not _ok(target) or target == u or not viewer_sees(target):
+		return false
+	var at: Vector3 = target.global_position
+	var root := spawn_root(Vector3(at.x, 0.0, at.z), 1.4)
+	return root != null and kit.struck(ev, u, target, root, rec)
 
 
 ## Breach Surge on `u` (each Molten Breach cast stacks it, 5 s each): a

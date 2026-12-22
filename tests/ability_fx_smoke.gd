@@ -219,12 +219,21 @@ class AllFog:
 		return false
 
 
+## Counts the passives it is asked to draw on a target, for _test_kit_safety.
+class CountingKit extends FxKit:
+	var drawn := 0
+
+	func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bool:
+		drawn += 1
+		return true
+
+
 ## What a kit must survive: hooks it doesn't fill in, units that leave, zones
 ## without a duration. And it must never show what the fog hides.
 func _test_kit_safety() -> void:
 	var plain := FxKit.new()
 	var missing := []
-	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail"]:
+	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail", "struck"]:
 		if not plain.has_method(hook):
 			missing.append(hook)
 	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
@@ -275,6 +284,15 @@ func _test_kit_safety() -> void:
 	to.visible = false
 	chain._process(0.01)
 	_check(shown and not chain.visible, "Keel's chain hides when either end can't be seen")
+	var counting := CountingKit.new()
+	var kept = FxKit.of("passive:ballast")
+	FxKit._kits["passive:ballast"] = counting
+	var passive := FxCatalog.recipe("passive:ballast")
+	var hidden := AbilityFx._struck({}, from, to, passive)
+	to.visible = true
+	var seen := AbilityFx._struck({}, from, to, passive)
+	_check(seen and not hidden and counting.drawn == 1, "a passive is drawn on its target only while the viewer sees it")
+	FxKit._kits["passive:ballast"] = kept
 	here.remove_child(to)
 	chain._process(0.01)
 	_check(chain.is_queued_for_deletion(), "Keel's chain goes when either end leaves the match")
