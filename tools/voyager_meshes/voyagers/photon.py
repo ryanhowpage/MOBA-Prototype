@@ -438,7 +438,7 @@ def arm(b, name, side, hand):
         b.add(vm.band(y - .008, y + .008, r, r, 2.3, .010, 12), BRASS, fore, at=name)
     b.add(vm.loft([(hy + .100, .048, .050, 2.2), (hy + .062, .043, .048, 2.2), (hy + .030, .036, .046, 2.3)], 12, cap0=None, cap1=.2), NAVY, fore, at=name)
     if side < 0:
-        b.add(k.fist(side, .021), NAVY, fore, at=name, local=tr(.004, hy, 0) @ scl(1.02, 1.02, 1.02))
+        b.add(k.fist(-side, .021), NAVY, fore, at=name, local=tr(.004, hy, 0) @ scl(1.02, 1.02, 1.02))
         b.add(k.block(.014, .056, .070, .005), IVORY, fore, at=name, local=tr(-.058, hy + .012, 0), flat=True)
         return
     # Her free hand steers the mirrors: a lens on the back of the glove and

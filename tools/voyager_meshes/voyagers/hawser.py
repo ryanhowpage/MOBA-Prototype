@@ -424,8 +424,8 @@ def line_arm(add, upper, fore):
         FLAT, color=laid, w=fore)
     # Fist round a toggle, a turn of line over the knuckles.
     hand = tr(0, -.640, 0)
-    add(vm.moved(k.fist(-1, .026), vm.scl(1.28, 1.28, 1.28)), LEATHER, hand, w=fore)
-    add(k.block(.022, .070, .112, .006), HIDE, hand @ tr(.062, .016, 0), w=fore, flat=True)
+    add(vm.moved(k.fist(1, .026), vm.scl(1.28, 1.28, 1.28)), LEATHER, hand, w=fore)
+    add(k.block(.022, .070, .112, .006), HIDE, hand @ tr(-.066, .016, 0), w=fore, flat=True)
     add(vm.moved(vm.cylinder(.027, .027, .190, 10, .005), rot(x=90) @ tr(0, -.095, 0)), IRON, hand, role=METAL, w=fore)
     for s in (-1, 1):
         add(vm.moved(vm.cylinder(.034, .030, .022, 10, .005), rot(x=90 * s) @ tr(0, .084, 0)), GREEN, hand, w=fore)
