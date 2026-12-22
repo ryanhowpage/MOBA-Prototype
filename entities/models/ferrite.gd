@@ -19,6 +19,11 @@ var _plates: Array = []
 var _core_mat: StandardMaterial3D
 var _seam_mat: StandardMaterial3D
 var _pole_mats: Array = []
+## Loose pieces: the jaw with its beard of filings (head), the snapped mooring
+## chain behind his left hip and the claim tags on his belt (hips).
+var _jaw: Node3D
+var _chain: Node3D
+var _tags: Node3D
 ## Where the magnet rides on his back (torso space).
 const MAGNET_AT := Vector3(0, 0.62, -0.3)
 
@@ -84,6 +89,11 @@ func _build() -> void:
 	for i in 6:
 		var ang := TAU * i / 6.0
 		part(box(0.04, 0.04, 0.08), DarkRelay.hull_mat(Color(0.3, 0.3, 0.32)), Vector3(cos(ang) * 0.4, sin(ang * 2.0) * 0.08, sin(ang) * 0.4), Vector3(0, -rad_to_deg(ang), 0), Vector3.ONE, _filings)
+	# Loose pieces of the sculpted model, for the animations. They come last:
+	# the baked poses count nodes in this order.
+	_jaw = pivot(Vector3(0, 0.0, 0.05), head)
+	_chain = pivot(Vector3(0.17, 0.0, -0.22), hips)
+	_tags = pivot(Vector3(0, -0.02, 0.24), hips)
 
 
 func _pose(delta: float) -> void:
