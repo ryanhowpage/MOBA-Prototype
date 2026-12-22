@@ -350,6 +350,8 @@ func on_revive() -> void:
 		return
 	_fade_glow(1.0)
 	dying = false
+	if gun_aim != null:
+		gun_aim.reset()
 	reset_gait()
 	gait_phase = 0.0
 	cast_key = ""
@@ -368,6 +370,8 @@ func on_revive() -> void:
 	scale = Vector3.ONE
 	_death_glow.clear()
 	_pose(0.0)
+	if gun_aim != null:
+		gun_aim.apply(0.0)
 	if blended != null:
 		blended.sync()
 	if sculpted != null:

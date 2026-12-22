@@ -78,6 +78,13 @@ const ROWS := {
 ## long it then takes to let go.
 const HOLD := 0.05
 const LET_GO := 0.08
+## Seconds a stance takes to open for an ability that needs the hands, and to
+## close again after it.
+const STANCE_TIME := 0.07
+## How far forward (-1..1) a barrel must point before an attack aims it at all,
+## and in full.
+const BACKWARD := -0.7
+const SIDEWAYS := 0.4
 ## How far (m) the other arm's shoulder may give to reach its grip.
 const GIVE := 0.07
 
@@ -87,6 +94,9 @@ var _guns: Array[Node3D] = []
 ## Seconds since the last basic attack left, and the wind-up's own weight.
 var _since := INF
 var _wind := 0.0
+## How much of the stance is held, and how much of the aim a stun leaves.
+var _held := 1.0
+var _awake := 1.0
 ## Every node turned last frame, with the transform its script had given it.
 var _turned: Dictionary = {}
 
@@ -128,18 +138,32 @@ func undo() -> void:
 		_model.sculpted.stiff.clear()
 
 
+## Back on its feet: nothing turned, and nothing left of the last shot.
+func reset() -> void:
+	undo()
+	_since = INF
+	_wind = 0.0
+	_held = 1.0
+	_awake = 1.0
+
+
 ## Every frame, after the model is posed.
 func apply(delta: float) -> void:
 	if _model.dying:
 		_since = INF
+		_wind = 0.0
 		return
+	_awake = move_toward(_awake, 0.0 if _model.stunned else 1.0, delta / LET_GO)
 	_wind = maxf(_model.windup_blend, _wind) if _model.winding_up else move_toward(_wind, 0.0, delta * 6.0)
 	var stance: Dictionary = _row.get("stance", {})
 	var hold := 0.0
 	if not stance.is_empty():
-		hold = 1.0
-		if _model.cast_pulse > 0.0 and not _model.cast_key in stance.casts:
-			hold = 1.0 - _model.cast_env()
+		# cast_env() is full from a cast's first frame, so the stance opens
+		# over a few frames of its own.
+		var open := _model.cast_env() if _model.cast_pulse > 0.0 and not _model.cast_key in stance.casts else 0.0
+		_held = move_toward(_held, 1.0 - open, delta / STANCE_TIME)
+		hold = ChampionModel.ease01(_held)
+	if hold > 0.0:
 		_keep(_model.torso)
 		_keep(_model.head)
 		_model.torso.rotation.y += stance.blade * hold
@@ -148,13 +172,16 @@ func apply(delta: float) -> void:
 			_keep(n)
 			n.transform = Transform3D(Basis(Vector3.UP, -stance.blade * hold)) * n.transform
 	for i in _guns.size():
-		var w := _weight(i)
+		var w := _weight(i) * ChampionModel.ease01(_awake)
 		if hold > 0.0:
 			w = maxf(w, stance.level * hold * (1.0 - _model.attack_kick))
 		if w > 0.0:
 			_aim(i, w, not stance.is_empty())
 	if hold > 0.0:
-		_reach(_model.get(_row.guns[0].other), drawn(0) * stance.grip, hold, GIVE)
+		var other: Node3D = _model.get(_row.guns[0].other)
+		if _model.sculpted != null:
+			_model.sculpted.stiff[other] = hold
+		_reach(other, drawn(0) * stance.grip, hold, GIVE)
 	_since += delta
 
 
@@ -178,11 +205,13 @@ func _weight(i: int) -> float:
 func _fires(i: int, next: bool) -> bool:
 	match _model.voyager_id:
 		"strafe":
-			if not next and _model.get("_last_both"):
+			if _model.call("next_both") if next else _model.get("_last_both"):
 				return true
 			return bool(_model.get("_next_right" if next else "_last_right")) == (i == 0)
 		"tachyon":
-			return i == 0
+			# Causality Loop fires both pistols.
+			var loop = _model.get_parent().get("loop_time") if _model.get_parent() != null else null
+			return i == 0 or (loop != null and float(loop) > 0.0)
 	return true
 
 
@@ -192,28 +221,41 @@ func _aim(i: int, w: float, arms: bool) -> void:
 	var g: Dictionary = _row.guns[i]
 	var arm: Node3D = _model.get(g.arm) if g.has("arm") else _guns[i]
 	var other: Node3D = _model.get(g.other) if g.has("other") and not arms else null
-	var hand: Node3D = null
+	var from := (drawn(i).basis * (g.barrel as Vector3)).normalized()
+	# A barrel that points backward for a moment (a roll, a full turn) comes
+	# round by itself; forcing it forward would whip the arm around. The
+	# abilities in the table fire the gun, so those always aim.
+	if not (_model.cast_pulse > 0.0 and _row.casts.has(_model.cast_key)):
+		w *= smoothstep(BACKWARD, SIDEWAYS, from.z)
+	if w <= 0.0:
+		return
 	var at := Vector3.ZERO
 	if other != null:
-		# Where the other hand holds the gun, to keep it there.
-		hand = _model.hand_l if other == _model.arm_l else _model.hand_r
-		at = drawn(i).affine_inverse() * BlendedBody.model_xform(_model, hand).origin
-		var d := drawn(i).basis * (g.barrel as Vector3)
-		_turn(_model.torso, Quaternion(Vector3.UP, -atan2(d.x, d.z) * w))
+		# Where the other hand holds the gun, to keep it there. Its elbow
+		# straightens by `w`, so what counts goes from the straight arm's
+		# hand to the drawn one.
+		var hand: Node3D = _model.hand_l if other == _model.arm_l else _model.hand_r
+		at = BlendedBody.model_xform(_model, hand).origin
+		if _model.sculpted != null:
+			at = at.lerp(_model.sculpted.drawn(hand).origin, w)
+		at = drawn(i).affine_inverse() * at
+		# The chest turns only for a barrel that is roughly forward already.
+		_turn(_model.torso, Quaternion(Vector3.UP, -atan2(from.x, from.z) * w * smoothstep(0.0, 0.4, from.z)))
 	if _model.sculpted != null:
 		for a in [arm, other]:
 			if a != null:
 				_model.sculpted.stiff[a] = w
 	# Twice at most: the elbow gives a little when the arm is only partly held.
-	var from := (drawn(i).basis * (g.barrel as Vector3)).normalized()
+	from = (drawn(i).basis * (g.barrel as Vector3)).normalized()
 	var to := Vector3(0, 0, 1)
 	if w < 1.0:
-		to = Quaternion.IDENTITY.slerp(Quaternion(from, to), w) * from
+		to = Quaternion.IDENTITY.slerp(_between(from, to), w) * from
 	for pass_n in 2:
-		from = (drawn(i).basis * (g.barrel as Vector3)).normalized()
-		if from.dot(to) > 0.99999 or from.dot(to) < -0.99:
+		if pass_n > 0:
+			from = (drawn(i).basis * (g.barrel as Vector3)).normalized()
+		if from.dot(to) > 0.99999:
 			break
-		var q := Quaternion(from, to)
+		var q := _between(from, to)
 		_turn(arm, q)
 		if other != null:
 			_turn(other, q)
@@ -233,6 +275,15 @@ func drawn(i: int) -> Transform3D:
 	return BlendedBody.model_xform(_model, _guns[i])
 
 
+## The turn from direction `from` to `to` (unit vectors). Opposite ones have no
+## shortest way, so those go over the top.
+static func _between(from: Vector3, to: Vector3) -> Quaternion:
+	if from.dot(to) < -0.999:
+		var axis := Vector3.RIGHT - to * to.x
+		return Quaternion((axis if axis.length() > 0.1 else Vector3.UP).normalized(), PI)
+	return Quaternion(from, to)
+
+
 ## Turns `n` in place by `q` (model space).
 func _turn(n: Node3D, q: Quaternion) -> void:
 	_keep(n)
@@ -249,7 +300,9 @@ func _reach(arm: Node3D, target: Vector3, w: float, give: float) -> void:
 	var t := up.affine_inverse() * target
 	var gap := t - arm.position
 	var length := hand.position.length()
-	var aim := Quaternion((arm.basis * hand.position).normalized(), gap.normalized())
+	if gap.length() < 0.001 or length < 0.001:
+		return
+	var aim := _between((arm.basis * hand.position).normalized(), gap.normalized())
 	arm.basis = Basis(Quaternion.IDENTITY.slerp(aim, w)) * arm.basis
 	arm.position += gap.normalized() * clampf(gap.length() - length, -give, give) * w
 
