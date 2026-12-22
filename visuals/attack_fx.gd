@@ -31,7 +31,7 @@ const STYLES := {
 	"torque": "chop", "vigil": "chop",
 	"breach": "thrust", "bulkhead": "thrust", "coil": "thrust", "drydock": "thrust", "hawser": "thrust",
 	"hush": "thrust", "lagrange": "thrust", "regolith": "thrust", "sharkbite": "thrust",
-	"comet": "bash", "cordon": "bash", "crucible": "bash",
+	"albedo": "bash", "comet": "bash", "cordon": "bash", "crucible": "bash",
 	"ferrite": "bash", "geyser": "bash", "klaxon": "bash", "perihelion": "bash",
 	"rime": "bash", "rover": "bash", "umbra": "bash",
 }
