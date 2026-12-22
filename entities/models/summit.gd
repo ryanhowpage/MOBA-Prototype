@@ -584,6 +584,7 @@ func _start_shell_drop() -> void:
 		return
 	_drop_shell.global_transform = _shell.global_transform
 	_drop_shell.scale = _pack.scale
+	PlacedGear.dress(_drop_shell, "summit_shell", team_color)
 	_drop_shell.visible = true
 	var back := -global_transform.basis.z.normalized()
 	_drop_vel = back * 1.2 + Vector3(0, 1.0, 0)
@@ -646,6 +647,7 @@ func _death_extra(d: float) -> void:
 	# The axe slips from the hand and lands beside the body.
 	if d > 0.08:
 		_axe.visible = false
+		PlacedGear.dress(_ground_axe, "summit_axe")
 		_ground_axe.visible = true
 		var u := ease01((d - 0.08) / 0.18)
 		var rest := base.origin + fwd * 0.55 - side * 0.35 + Vector3(0, 0.04, 0)
@@ -655,6 +657,7 @@ func _death_extra(d: float) -> void:
 	# The rope slides off the pack and runs out across the ground.
 	if d > 0.5:
 		var r := ease01((d - 0.5) / 0.5)
+		PlacedGear.dress(_ground_rope, "summit_rope")
 		_ground_rope.visible = true
 		_ground_rope.global_position = base.origin + side * 0.5 * death_side - fwd * 0.2 + Vector3(0, 0.03, 0)
 		_ground_rope.global_basis = Basis.looking_at(-side * death_side + fwd * 0.4, Vector3.UP)
