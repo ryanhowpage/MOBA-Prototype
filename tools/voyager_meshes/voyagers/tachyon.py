@@ -241,9 +241,9 @@ def body(b, hips, torso):
             add(vm.lathe([(.0085, -.030), (.0050, .030)], 6), GOLD, waist, k.place(p, m))
         p, m = BODY.around(s * 82, .100, .040)
         f = k.place(p, m)
-        add(k.block(.086, .088, .044, .009), DARK, hips, f, flat=True)
-        add(k.block(.092, .036, .050, .007), VIOLET_S, hips, f @ tr(0, .030, 0), flat=True)
-        add(vm.cylinder(.008, .007, .008, 8, .002), GOLD, hips, f @ tr(0, .018, .024) @ rot(x=90))
+        add(k.block(.086, .088, .044, .009), DARK, vm.pinned(waist, .145), f, flat=True)
+        add(k.block(.092, .036, .050, .007), VIOLET_S, vm.pinned(waist, .145), f @ tr(0, .030, 0), flat=True)
+        add(vm.cylinder(.008, .007, .008, 8, .002), GOLD, vm.pinned(waist, .145), f @ tr(0, .018, .024) @ rot(x=90))
 
 
 def chronometer(b, torso):

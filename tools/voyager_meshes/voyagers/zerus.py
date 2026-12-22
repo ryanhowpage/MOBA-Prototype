@@ -66,12 +66,12 @@ def body(b, hips, torso):
     for deg in (62, 88, 114):
         p, n = BODY.around(deg, .145, .034)
         m = k.place(p, n)
-        b.add(vm.cylinder(.021, .021, .080, 10, .004), "tint", hips, at="torso", local=m @ tr(0, -.040, 0), ao=False)
+        b.add(vm.cylinder(.021, .021, .080, 10, .004), "tint", torso, at="torso", local=m @ tr(0, -.040, 0), ao=False)
         for y in (-.052, .030):
-            b.add(vm.cylinder(.026, .026, .022, 10, .004), METAL, hips, at="torso", local=m @ tr(0, y, 0))
+            b.add(vm.cylinder(.026, .026, .022, 10, .004), METAL, torso, at="torso", local=m @ tr(0, y, 0))
     p, n = BODY.around(-80, .120, .028)
-    b.add(k.block(.085, .100, .046, .008), LEATHER, hips, at="torso", local=k.place(p, n), flat=True)
-    b.add(k.block(.092, .034, .054, .006), STRAP, hips, at="torso", local=k.place(p + Vector((0, .038, 0)), n), flat=True)
+    b.add(k.block(.085, .100, .046, .008), LEATHER, torso, at="torso", local=k.place(p, n), flat=True)
+    b.add(k.block(.092, .034, .054, .006), STRAP, torso, at="torso", local=k.place(p + Vector((0, .038, 0)), n), flat=True)
     # Intake pack: a scoop with a bladed fan, feeding the mask hose.
     m = tr(0, .485, -.155)
     b.add(vm.rbox(.215, .255, .095, .30, 2), LEATHER, torso, at="torso", local=m)
