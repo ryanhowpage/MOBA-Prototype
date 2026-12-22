@@ -7,11 +7,13 @@
 # tests: "models" (every check that covers the Voyager models), "all" (the
 # whole suite, like a pull request), or test names separated by spaces.
 #
-# The outcome is a commit status called "Branch checks" on the tested commit:
+# The outcome is a commit status on the tested commit, "Branch checks (models)",
+# "Branch checks (all)" or the test names in the brackets:
 #
 #   gh api repos/ryanhowpage/MOBA-Prototype/commits/<your branch>/status \
-#     -q '.statuses[] | select(.context == "Branch checks") | "\(.state): \(.description) \(.target_url)"'
+#     -q '.statuses[] | select(.context | startswith("Branch checks")) | "\(.context) \(.state): \(.description) \(.target_url)"'
 #
+# "pending" means still running, or replaced by a newer request for the branch.
 # The "Report" job's log lists every failure. Always start it on the
 # ci/branch-checks branch, so the runs don't add marks to DEV's own commits.
 # Keep that branch on the same version of this file as DEV: a push to it also
@@ -34,7 +36,7 @@ on:
 
 # A newer request for the same branch and tests replaces the older one.
 concurrency:
-  group: branch-checks-${{ inputs.branch || 'self-test' }}-${{ inputs.tests || 'models' }}
+  group: branch-checks-${{ inputs.branch || 'beta/nebula-touched' }}-${{ inputs.tests || 'models' }}
   cancel-in-progress: true
 
 permissions:
@@ -56,6 +58,7 @@ jobs:
       only: ${{ steps.plan.outputs.only }}
       shards: ${{ steps.plan.outputs.shards }}
       count: ${{ steps.plan.outputs.count }}
+      context: ${{ steps.plan.outputs.context }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,14 +76,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ inputs.branch || 'beta/nebula-touched' }}
+          CONTEXT: ${{ steps.plan.outputs.context }}
         run: |
           set -euo pipefail
           ref=$(jq -rn --arg b "$BRANCH" '$b | @uri')
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "No such branch or commit: $BRANCH"; exit 1; }
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" --silent \
-            -f context="Branch checks" -f state=pending -f description="Running" \
+            -f context="$CONTEXT" -f state=pending -f description="Running" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   tests:
     name: Tests ${{ matrix.shard }}
@@ -136,7 +141,7 @@ jobs:
 
   report:
     name: Report
-    if: always() && needs.plan.outputs.sha != ''
+    if: ${{ !cancelled() && needs.plan.outputs.sha != '' }}
     needs: [plan, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -156,19 +161,23 @@ jobs:
 
       - name: Report the outcome
         id: outcome
-        run: |
-          mkdir -p results
-          python3 tools/ci/branch_checks.py report results ${{ needs.plan.outputs.count }}
+        env:
+          COUNT: ${{ needs.plan.outputs.count }}
+          RESULT: ${{ needs.tests.result }}
+          ONLY: ${{ needs.plan.outputs.only }}
+        run: python3 tools/ci/branch_checks.py report results "$COUNT" "$RESULT" "$ONLY"
 
       - name: Mark the tested commit
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.plan.outputs.sha }}
-          STATE: ${{ steps.outcome.outputs.state }}
-          DESCRIPTION: ${{ steps.outcome.outputs.description }}
+          CONTEXT: ${{ needs.plan.outputs.context }}
+          STATE: ${{ steps.outcome.outputs.state || 'error' }}
+          DESCRIPTION: ${{ steps.outcome.outputs.description || 'The report failed' }}
         run: |
           set -euo pipefail
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" --silent \
-            -f context="Branch checks" -f state="$STATE" -f description="$DESCRIPTION" \
+            -f context="$CONTEXT" -f state="$STATE" -f description="$DESCRIPTION" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           test "$STATE" = success

@@ -3,10 +3,11 @@
 into one commit status line and a readable list of failures.
 
     python3 tools/ci/branch_checks.py plan "models"            # prints job settings
-    python3 tools/ci/branch_checks.py report <folder> <jobs>     # prints the outcome
+    python3 tools/ci/branch_checks.py report <folder> <jobs> <tests result> "<test names>"
 
-`report` reads every results.json that tools/ci/run_tests.py wrote under the
-folder, prints each failed test with its FAIL lines, and writes `state` and
+`report` reads the results.json that tools/ci/run_tests.py wrote for each job
+(<folder>/test-logs-shard-N/), checks that every job finished and every named
+test ran, prints each failed test with its FAIL lines, and writes `state` and
 `description` for the commit status to $GITHUB_OUTPUT.
 """
 
@@ -30,30 +31,43 @@ MAX_DESCRIPTION = 140  # GitHub's limit for a commit status
 
 
 def plan(request: str) -> dict[str, str]:
-	"""Job settings for a request: "models", "all", or test names."""
+	"""Job settings for a request: "models", "all", or test names. `context`
+	names the commit status, so a short run never overwrites a longer one's."""
 	words = request.replace(",", " ").split() or ["models"]
 	for word in words:
 		if not re.fullmatch(r"[A-Za-z0-9_]+", word):
 			raise SystemExit("Not a test name: %r" % word)
 	if words == ["all"]:
-		return {"only": "", "shards": json.dumps(list(range(1, ALL_SHARDS + 1))), "count": str(ALL_SHARDS)}
+		return {"only": "", "shards": json.dumps(list(range(1, ALL_SHARDS + 1))), "count": str(ALL_SHARDS),
+			"context": "Branch checks (all)"}
 	names: list[str] = []
 	for word in words:
 		if word == "all":
 			raise SystemExit('"all" cannot be combined with test names')
 		names += MODELS if word == "models" else [word]
-	return {"only": " ".join(dict.fromkeys(names)), "shards": "[1]", "count": "1"}
+	return {"only": " ".join(dict.fromkeys(names)), "shards": "[1]", "count": "1",
+		"context": "Branch checks (%s)" % " ".join(words)[:100]}
 
 
-def report(folder: Path, shards: int) -> tuple[str, str, str]:
+def report(folder: Path, shards: int, tests_result: str, only: str) -> tuple[str, str, str]:
 	"""Returns (state, one-line description, full text)."""
-	files = sorted(folder.rglob("results.json"))
 	results: dict[str, dict] = {}
 	where: dict[str, Path] = {}
-	for f in files:
-		for name, r in json.loads(f.read_text()).items():
+	finished = 0
+	for i in range(1, shards + 1):
+		f = folder / ("test-logs-shard-%d" % i) / "results.json"
+		try:
+			found = json.loads(f.read_text())
+			for r in found.values():
+				r["ok"], r["flaky"], r["attempts"][-1]["reason"], r["attempts"][-1]["log"]
+		except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+			continue
+		if found:
+			finished += 1
+		for name, r in found.items():
 			results[name] = r
 			where[name] = f.parent
+	missing = sorted(set(only.split()) - set(results))
 	failed = sorted(n for n, r in results.items() if not r["ok"])
 	flaky = sorted(n for n, r in results.items() if r["flaky"])
 	text: list[str] = []
@@ -68,14 +82,19 @@ def report(folder: Path, shards: int) -> tuple[str, str, str]:
 	for name in flaky:
 		text.append("FLAKY %s: failed once, passed on the retry" % name)
 	passed = len(results) - len(failed)
-	if len(files) < shards or not results:
+	if finished < shards or missing:
 		state = "error"
-		line = "Did not finish: results from %d of %d jobs" % (len(files), shards)
+		line = "Did not finish: results from %d of %d jobs" % (finished, shards)
 		if failed:
 			line += "; failed: " + ", ".join(failed)
+		if missing:
+			line += "; did not run: " + ", ".join(missing)
 	elif failed:
 		state = "failure"
 		line = "%d passed, %d failed: %s" % (passed, len(failed), ", ".join(failed))
+	elif tests_result != "success":
+		state = "error"
+		line = "%d passed, but a test job ended with: %s" % (passed, tests_result)
 	else:
 		state = "success"
 		line = "%d passed" % passed
@@ -99,8 +118,8 @@ def main(argv: list[str]) -> int:
 		output(values)
 		print(json.dumps(values))
 		return 0
-	if len(argv) == 3 and argv[0] == "report":
-		state, line, text = report(Path(argv[1]), int(argv[2]))
+	if len(argv) == 5 and argv[0] == "report":
+		state, line, text = report(Path(argv[1]), int(argv[2]), argv[3], argv[4])
 		output({"state": state, "description": line})
 		print(text)
 		return 0
