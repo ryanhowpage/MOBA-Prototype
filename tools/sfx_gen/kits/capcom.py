@@ -65,7 +65,7 @@ def resupply(r):
     # The drone thrown up, a call to the ship, and crates down for everyone at 0.4 s and on.
     call = mix(*[at(blip(r, f, 0.06), 0.02 + 0.075 * i) for i, f in enumerate([784, 988, 1175, 1568])])
     down = mix(*[at(crate(r, r.uniform(0.85, 1.15), 0.4), t) * a for t, a in ((0.4, 1.1), (0.5, 0.8), (0.63, 0.75), (0.74, 0.6))])
-    return room(r, mix(call, rotors(r, 1.7, [(0, 0), (0.3, 1), (0.8, 0.7), (1.7, 0)], 100, [(0, 100), (0.35, 210), (1.7, 130)]) * 1.0, whoosh(r, 0.5, 200, 900, 0.75) * 0.8, down, at(boom(r, 0.7, 110, 42, 0.16), 0.4) * 0.7,
+    return room(r, mix(call * 1.4, rotors(r, 1.7, [(0, 0), (0.3, 1), (0.8, 0.7), (1.7, 0)], 100, [(0, 100), (0.35, 210), (1.7, 130)]) * 1.4, whoosh(r, 0.5, 400, 1900, 0.75) * 0.8, down * 0.8, at(gas(r, 0.6, 2400, 0.8, [(0, 1), (0.6, 0)]), 0.42) * 0.5,
                        at(swell(r, 1.0, [392, 587, 784], None, 1700), 0.45) * 0.4), "hangar", 0.16)
 
 
