@@ -114,7 +114,8 @@ func dash(u, rec: Dictionary) -> bool:
 		# The torch cuts a groove that flares and cools.
 		var groove := Basis(side, way, -Vector3.UP)
 		StrandFx.up(root, StrandFx.line(), PLASMA, [[Transform3D(groove, Vector3(0, 0.05, 0) - way * 0.5), 0.0, 0.22]], 0.8)
-		FlameFx.light(root, PLASMA, [[side * 0.1 * (1 if n % 2 == 0 else -1), 0.5, 0.75, 0.04, (Vector3.UP - way * 0.5).normalized()]], 0.5, false)
+		FlameFx.light(root, PLASMA, [[side * 0.1 * (1 if n % 2 == 0 else -1), 0.75, 1.25, 0.04, (Vector3.UP - way * 0.5).normalized()],
+			[-way * 0.35, 0.5, 0.7, 0.08, Vector3.UP]], 0.55, false)
 		if n % 2 == 0:
 			_slag(root, 3, Vector3(0, 0.1, 0), {"out": 1.8, "up": 3.0, "size": 0.12})
 		)

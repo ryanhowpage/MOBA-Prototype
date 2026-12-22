@@ -492,8 +492,9 @@ static func impact(ev: Dictionary) -> void:
 		flash(root, Vector3.ZERO, rec.accent, 0.65 * sc, 0.18)
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
-	burst(root, Vector3.ZERO, rec, 0.7 * sc)
 	var kit := FxKit.of(rec.key)
+	if kit == null or kit.motes:
+		burst(root, Vector3.ZERO, rec, 0.7 * sc)
 	if kit != null:
 		kit.hit(root, rec, sc, u, ev.get("src"))
 	if ev.get("kin", false):
@@ -825,6 +826,9 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 						shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
 			return true
 		"shield_allies":
+			if rec.form == "kit":
+				# The kit's cast() and help() are the whole picture.
+				return true
 			# Resonance: a consonant ring rolls out as far as it shields, and a
 			# hex shell closes over Chorus.
 			var r: float = p.radius if p != null and p.radius > 0.0 else 7.0
@@ -1428,16 +1432,17 @@ static func area_land(area) -> void:
 	var kit := FxKit.of(rec.key)
 	if kit != null:
 		kit.land(area, root, rec, gm)
-	var b := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2))
-	b["pos"] = Vector3(0, 0.4, 0)
-	b["amount"] = clampi(int(r * 14.0), 16, 48)
-	b["dir"] = Vector3.UP
-	b["spread"] = 60.0
-	particles(root, b)
-	var b2 := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2), true)
-	b2["pos"] = Vector3(0, 0.3, 0)
-	b2["ring"] = [r * 0.2, r * 0.9]
-	particles(root, b2)
+	if kit == null or kit.motes:
+		var b := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2))
+		b["pos"] = Vector3(0, 0.4, 0)
+		b["amount"] = clampi(int(r * 14.0), 16, 48)
+		b["dir"] = Vector3.UP
+		b["spread"] = 60.0
+		particles(root, b)
+		var b2 := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2), true)
+		b2["pos"] = Vector3(0, 0.3, 0)
+		b2["ring"] = [r * 0.2, r * 0.9]
+		particles(root, b2)
 	if rec.form == "pillar":
 		pillar(root, Vector3.ZERO, rec.accent, 4.0, r * 0.45, 0.5)
 	elif rec.form == "nova":
@@ -1473,6 +1478,7 @@ static func dress_field(field) -> void:
 	var kit := FxKit.of(rec.key)
 	if kit != null:
 		kit.fill(field, z, rec)
+		z.motes.visible = kit.motes
 	z.motes.emitting = field.ability.delay <= 0.0
 
 
@@ -2815,20 +2821,21 @@ static func aura(u, rec: Dictionary, life: float, ak := "") -> void:
 	var root := attach_root(u, life + 1.0)
 	if root == null:
 		return
-	var s := motif_spec(rec, "aura", sc)
-	s["pos"] = Vector3(0, 0.15, 0)
-	particles(root, s)
-	var s2 := motif_spec(rec, "aura", sc, true)
-	s2["ring"] = [0.6 * sc, 0.65 * sc]
-	s2["pos"] = Vector3(0, 1.0 * sc, 0)
-	s2["speed"] = 0.1
-	s2["amount"] = 10
-	var p2 := particles(root, s2)
-	p2.tangential_accel_min = 5.0
-	p2.tangential_accel_max = 5.0
+	var kit := FxKit.of(rec.key)
+	if kit == null or kit.motes:
+		var s := motif_spec(rec, "aura", sc)
+		s["pos"] = Vector3(0, 0.15, 0)
+		particles(root, s)
+		var s2 := motif_spec(rec, "aura", sc, true)
+		s2["ring"] = [0.6 * sc, 0.65 * sc]
+		s2["pos"] = Vector3(0, 1.0 * sc, 0)
+		s2["speed"] = 0.1
+		s2["amount"] = 10
+		var p2 := particles(root, s2)
+		p2.tangential_accel_min = 5.0
+		p2.tangential_accel_max = 5.0
 	if ak == "shield" or ak == "stasis":
 		nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.5, 1.0)
-	var kit := FxKit.of(rec.key)
 	if kit != null:
 		kit.aura(root, rec, life, sc)
 	root.add_child(StopAfter.new(life))

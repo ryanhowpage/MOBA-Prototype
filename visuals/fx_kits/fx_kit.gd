@@ -22,6 +22,9 @@ var shader: Shader
 var grounds: Array = []
 ## Projectile heads that head() can draw.
 var shapes: Array = []
+## False when the kit throws its own pieces, so the recipe's flat motes stay
+## away from its landings, hits and buffs.
+var motes := true
 
 ## Recipe key or Voyager id -> its kit, or null.
 static var _kits := {}

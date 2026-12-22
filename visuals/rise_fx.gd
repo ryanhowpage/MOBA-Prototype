@@ -152,26 +152,27 @@ static func odd(i: int) -> float:
 
 
 ## A piece cut out of plate steel: `outline` is its corners in order, standing
-## in X and Y, and `thick` its depth. `key` names it, so it is only built once.
-static func cut(key: String, outline: PackedVector2Array, thick: float) -> ArrayMesh:
+## in X and Y, and `thick` its depth, narrowing to `tip` of that at the top.
+## `key` names it, so it is only built once.
+static func cut(key: String, outline: PackedVector2Array, thick: float, tip := 1.0) -> ArrayMesh:
 	return _made("cut:" + key, func(st: SurfaceTool) -> void:
 		var rim := outline.duplicate()
 		if not Geometry2D.is_polygon_clockwise(rim):
 			rim.reverse()
-		var half := Vector3(0, 0, thick * 0.5)
-		var flat := func(v: Vector2) -> Vector3: return Vector3(v.x, v.y, 0)
+		var at := func(v: Vector2, side: float) -> Vector3:
+			return Vector3(v.x, v.y, side * thick * 0.5 * lerpf(1.0, tip, clampf(v.y, 0.0, 1.0)))
 		var tris := Geometry2D.triangulate_polygon(rim)
 		for i in range(0, tris.size(), 3):
-			var t := [flat.call(rim[tris[i]]), flat.call(rim[tris[i + 1]]), flat.call(rim[tris[i + 2]])]
-			if (t[2] - t[0]).cross(t[1] - t[0]).z < 0.0:
+			var t := [rim[tris[i]], rim[tris[i + 1]], rim[tris[i + 2]]]
+			if (t[2] - t[0]).cross(t[1] - t[0]) < 0.0:
 				t.reverse()
-			_face(st, t.map(func(v: Vector3) -> Vector3: return v + half))
+			_face(st, t.map(func(v: Vector2) -> Vector3: return at.call(v, 1.0)))
 			t.reverse()
-			_face(st, t.map(func(v: Vector3) -> Vector3: return v - half))
+			_face(st, t.map(func(v: Vector2) -> Vector3: return at.call(v, -1.0)))
 		for i in rim.size():
-			var a: Vector3 = flat.call(rim[i])
-			var b: Vector3 = flat.call(rim[(i + 1) % rim.size()])
-			_face(st, [a + half, a - half, b - half, b + half]))
+			var a := rim[i]
+			var b := rim[(i + 1) % rim.size()]
+			_face(st, [at.call(a, 1.0), at.call(a, -1.0), at.call(b, -1.0), at.call(b, 1.0)]))
 
 
 ## A lump of broken rock, one unit tall.
