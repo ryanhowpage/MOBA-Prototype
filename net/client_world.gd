@@ -541,6 +541,7 @@ func _make_unit(d: Dictionary):
 			var c = _make_champion(d.id, team, d.get("data", ""), spawn, Vector3(d.x, 0.0, d.z), str(d.get("skin", "")))
 			if c != null:
 				c.player_name = str(d.get("ign", ""))
+				Reports.note_player(c)
 			return c
 		"decoy":
 			u = Decoy.new()
@@ -1463,6 +1464,7 @@ func _apply_roster(rows: Array) -> void:
 			c.bounty = r[13]
 		if r.size() > 14:
 			c.player_name = str(r[14])
+			Reports.note_player(c)
 		c.bond_badges = int(r[15]) if r.size() > 15 else 0
 		c.set_meta("card", r[17] if r.size() > 17 else [])
 		if r.size() > 16 and c.reactor_page != r[16]:

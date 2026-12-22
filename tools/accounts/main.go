@@ -78,6 +78,9 @@ func (s *service) maintenance(ctx context.Context) {
 			s.tidySocial()
 			e := s.cleanup(ctx, now.Unix())
 			if e == nil {
+				e = s.dropOldChat(ctx)
+			}
+			if e == nil {
 				lastHour = hour
 			} else {
 				log.Print("account cleanup failed")

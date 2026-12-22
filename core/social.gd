@@ -65,6 +65,7 @@ var _join_target := ""
 var _layer: CanvasLayer
 var _panel: FriendsPanel = null
 var _toast: FriendToast = null
+var _report: ReportWindow = null
 
 
 func _ready() -> void:
@@ -443,6 +444,41 @@ func _still_waiting(kind: String, who: Dictionary) -> bool:
 func _on_toast_gone(toast: Control) -> void:
 	if _toast == toast:
 		_toast = null
+
+
+# ------------------------------------------------------------- reporting
+
+## Opens the report window for a player: {name}, and from a match its Voyager,
+## team and match = true.
+func open_report(who: Dictionary) -> void:
+	if not _on:
+		return
+	close_report()
+	_report = ReportWindow.new(who)
+	_layer.add_child(_report)
+	Audio.play_ui("ui_open")
+
+
+func close_report() -> void:
+	if is_instance_valid(_report):
+		_report.queue_free()
+	_report = null
+
+
+## Sends a report to the account service. Returns "" or what to tell the player.
+func send_report(who: Dictionary, reason: String, note: String) -> String:
+	if not _on:
+		return "Sign In With Discord In The Launcher First."
+	var when := ""
+	if who.get("match", false):
+		when = "after" if Game.game_over else "match"
+	var reply := await _request("/v1/reports?channel=%s" % BuildChannel.id(), JSON.stringify({"name": who.name, "reason": reason, "note": note, "when": when}))
+	var data: Dictionary = reply.data if reply.data is Dictionary else {}
+	if reply.code == 201 or data.get("error", "") == "reported":
+		if when != "":
+			Reports.sent[str(who.name).to_lower()] = true
+		return "" if reply.code == 201 else title_case(str(data.get("message", "")))
+	return title_case(data.message) if data.get("message") is String else NO_ANSWER
 
 
 # -------------------------------------------------------------- joining

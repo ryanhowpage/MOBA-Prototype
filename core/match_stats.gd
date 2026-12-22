@@ -210,7 +210,7 @@ static func row_of(c) -> Dictionary:
 			items.append(it.id if it != null else "")
 	return {
 		"id": c.get_meta("net_id") if c.has_meta("net_id") else c.get_instance_id(),
-		"team": c.team, "name": c.unit_name, "player": c.player_name,
+		"team": c.team, "name": c.unit_name,
 		"champion": c.data.resource_path if c.data != null else "",
 		"class": c.data.champion_class if c.data != null else "",
 		"level": c.level, "kills": c.kills, "deaths": c.deaths, "assists": c.assists,

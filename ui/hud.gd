@@ -259,6 +259,8 @@ func _ready() -> void:
 	_scores = Scoreboard.new()
 	_scores.champ = champ
 	_scores.visible = false
+	Reports.sent.clear()
+	tree_exiting.connect(Social.close_report)
 	add_child(_scores)
 	_anchor(_scores, 0.5, 0.5, 0.5, 0.5, -Scoreboard.WIDTH / 2.0, -100, Scoreboard.WIDTH / 2.0, 100)
 
@@ -1108,7 +1110,7 @@ func _process(_delta: float) -> void:
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open() \
-			and not (get_viewport().gui_get_focus_owner() is LineEdit)
+			and not (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit)
 	# The talent and stat pickers share the chat's corner: the closed log waits.
 	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:
@@ -1120,6 +1122,8 @@ func _process(_delta: float) -> void:
 	if overlay != _overlay_open:
 		_overlay_open = overlay
 		_refresh_side_panels()
+	if _scores.visible:
+		_scores.reporting = online and Reports.available(DedicatedServer.instance(get_tree()))
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
@@ -1466,6 +1470,8 @@ func mouse_over_ui() -> bool:
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
 		return true
+	if _scores.over_flag():
+		return true
 	# The open chat box (closed, its log lets clicks through).
 	if _chat != null and _chat.is_open() and _chat.get_global_rect().has_point(m):
 		return true
@@ -1569,6 +1575,13 @@ func _show_post_game(winner_team: int) -> void:
 		_post_game.from_queue = net.queue_mode() != ""
 		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
 			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
+	_post_game.reporting = Reports.available(net)
+	if net != null:
+		for r: Dictionary in rows:
+			for u in Game.units:
+				if is_instance_valid(u) and u.is_champion and u.get_meta("net_id", -1) == int(r.id):
+					r.player = Reports.player_of(u)
+					r.left = u.player_name == ""
 	_post_game.set_rows(rows)
 	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)
 	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty() and mine[0].card[2] > 0:

@@ -95,6 +95,10 @@ func _run() -> void:
 	await _until(func(): return _net.lobby.get("phase") == DedicatedServer.PHASE_MATCH, 5.0)
 	var seat: Dictionary = _net.lobby.seats[0][0]
 	_check(seat.name == "Alpha Pilot" and seat.rank == 2 and seat.step == 1, "names and ranks show once the match loads")
+	if mine == 0:
+		# Typed chat goes with the match report; quick lines don't.
+		_net.send_chat(Chat.ALL, "typed line")
+		_net.send_chat(Chat.TEAM, "", 0)
 	if "--drop" in args:
 		await get_tree().create_timer(1.0).timeout
 		_net.leave()

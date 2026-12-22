@@ -1,12 +1,15 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list","notes":[
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[
 			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
 			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",
 			"Play > Online is now called Custom Match and works as before. If the unranked queue needs the server while people are still in the lobby, they get two minutes to start.",
 			"Friends: Signed in with Discord, you now have a friends list: the Friends button on the main menu. Add players by name or from your recent matches, see who is online and what they are playing, and remove or block anyone. Appear Offline hides you.",
 			"Friends: Invite Friends in a lobby sends a pop-up with a Join button that takes your friend straight there. You can also join a friend's open lobby from the list. Nothing pops up during an online match.",
+			"New: Report a player. In an online match, click the flag beside their name on the scoreboard (hold Tab) or on the post-game screen, or use the … menu in Friends. Pick what happened, add a note if you like, and block them in the same step. A person reads every report, and the player isn't told who sent it.",
+			"Reports: So that reports can be checked, the chat you type in an online match is kept for 14 days, or longer if someone in that match was reported.",
+			"Scoreboard: The scoreboard and the post-game screen now show who plays each Voyager in online matches, including players who left.",
 			"Friends: Find Discord Friends adds your Discord friends who have a Relay account. It asks for your permission on Discord once, and you can turn it off at any time.",
 			"Accounts: The Creator's account always counts as a DEV Tester, so the badge and the DEV queue no longer depend on the Discord role.",
 			"Collection: The Collection is now one screen with five tabs: Voyagers, Skins, Styles, Items And Builds and the Draft Tool. Your Voyager Keys and Credits show at the top.",

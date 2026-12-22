@@ -524,6 +524,10 @@ var _account_replacement := false
 var _return_seats := {}
 var _return_watchers := {}
 var _report_accounts := {}
+## What players typed this match, for the account service only: a person who
+## reads a report sees what was really said (tools/accounts/reports.go).
+var _match_chat: Array = []
+const MATCH_CHAT_MAX := 600
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
 ## who arrives during the results screen still gets the post-game summary.
@@ -4276,6 +4280,8 @@ func _on_match_ended(team: int) -> void:
 		if ranked != null:
 			report["ranked"] = ranked.report()
 			ranked.over = true
+		if not _match_chat.is_empty():
+			report["chat"] = _match_chat.duplicate()
 		accounts.submit(report)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
@@ -4353,6 +4359,7 @@ func _back_to_lobby() -> void:
 	_held_seats.clear()
 	_held_labels.clear()
 	_report_accounts.clear()
+	_match_chat.clear()
 	_selection = {}
 	_selected_first = -1
 	_last_result = []
@@ -6199,6 +6206,8 @@ func rpc_chat(scope: int, text: String, quick: int) -> void:
 	var voyager: String = c.data.display_name if c != null and is_instance_valid(c) else ""
 	var sender := str(d.get("name", "?"))
 	print("DedicatedServer: chat [%s] %s (%s, %s): %s" % [Chat.scope_tag(scope), sender, voyager, Game.team_name(team), line])
+	if quick < 0 and d.has("account") and _match_chat.size() < MATCH_CHAT_MAX:
+		_match_chat.append({"t": snappedf(Game.match_time, 0.1), "all": scope == Chat.ALL, "account": d.account, "text": line})
 	var teams := {}
 	for id in _peers:
 		teams[id] = int(_peers[id].get("team", -1))
