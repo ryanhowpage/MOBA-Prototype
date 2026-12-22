@@ -26,6 +26,7 @@ CHAR, CHAR_DK, SOOT = "4C3B52", "2C2233", "15121D"
 CREAM, SAFFRON = "FFF0CC", "E0902F"
 BRASS, COPPER, IRON = "E0AA48", "CC7238", "3A3546"
 LEATHER, LEATHER_DK = "5C3A28", "38241C"
+GLOVE, WRAP = "8A5736", "D8C3A0"
 
 FLOOR = -.95  # in hip and leg space
 KNEE, ANKLE = -.47, FLOOR + .075
@@ -382,7 +383,7 @@ def arms(b):
         for y in (-.192, -.140):
             add(vm.band(y - .006, y + .006, .077, .079, 2, .018, 18), METAL, upper, color=flat(BRASS))
         # The bell of the sleeve: folds from the elbow, trailing behind the wrist.
-        ys = (-.275, -.33, -.39, -.45, -.505)
+        ys = (-.275, -.33, -.39, -.45, -.505) if s > 0 else (-.235, -.28, -.33, -.385, -.440)  # clear of the lantern hand
         rows = []
         for i in range(19):
             a = 2 * math.pi * i / 18 + math.pi
@@ -398,7 +399,7 @@ def arms(b):
         add(lining, PLAIN, color=flat(SAFFRON))
         rim = [Vector(r[-1]) for r in rows[:-1]]
         add(k.sweep(rim, (0, 1, 0), k.ring_pts(.010, .008, 5), close=True), METAL, color=flat(BRASS))
-        add(vm.torus(.064, .0075, 16, 5), METAL, local=tr(0, -.278, 0), color=flat(BRASS))
+        add(vm.torus(.064, .0075, 16, 5), METAL, local=tr(0, ys[0] - .003, 0), color=flat(BRASS))
         # Loops on the sleeve, the same as at the hem.
         for i in range(6):
             a0 = 2 * math.pi * (i + .5) / 6
@@ -415,14 +416,14 @@ def arms(b):
         # Glove: a long leather gauntlet.
         hn = b.bone(hand)
         if s > 0:
-            b.add(vm.loft([(.17, .040, .042, 2), (.07, .035, .039, 2), (.015, .028, .034, 2)], 12, cap0=None, cap1=None), CLOTH, hn, at=hand, color=flat(CHAR_DK))
+            b.add(vm.loft([(.17, .040, .042, 2), (.07, .035, .039, 2), (.015, .028, .034, 2)], 12, cap0=None, cap1=None), CLOTH, hn, at=hand, color=flat(GLOVE))
             b.add(vm.torus(.037, .0075, 12, 5), METAL, hn, at=hand, local=tr(0, .045, 0), color=flat(BRASS))
-            b.add(k.open_hand(1, .75, 1.18), CLOTH, hn, at=hand, local=tr(0, .030, 0), color=flat(CHAR_DK))
+            b.add(k.open_hand(1, .75, 1.18), CLOTH, hn, at=hand, local=tr(0, .030, 0), color=flat(GLOVE))
             b.add(vm.cylinder(.018, .014, .009, 12), "tint", hn, at=hand, local=tr(.022, -.032, .004) @ rot(z=-90), ao=False)
         else:
-            b.add(vm.loft([(.25, .042, .044, 2), (.16, .036, .040, 2), (.105, .030, .040, 2.2)], 12, cap0=None, cap1=None), CLOTH, hn, at=hand, color=flat(CHAR_DK))
-            b.add(vm.torus(.039, .0075, 12, 5), METAL, hn, at=hand, local=tr(0, .140, 0), color=flat(BRASS))
-            b.add(k.fist(-1, .015), CLOTH, hn, at=hand, local=tr(0, GRIP, 0), color=flat(CHAR_DK))
+            b.add(vm.loft([(.25, .042, .044, 2), (.16, .036, .040, 2), (.105, .030, .040, 2.2)], 12, cap0=None, cap1=None), CLOTH, hn, at=hand, color=flat(GLOVE))
+            b.add(vm.torus(.039, .0075, 12, 5), METAL, hn, at=hand, local=tr(0, .150, 0), color=flat(BRASS))
+            b.add(k.fist(1, .0175), CLOTH, hn, at=hand, local=tr(0, GRIP, 0), color=flat(GLOVE))
 
 
 # ------------------------------------------------------------------ the lantern
@@ -444,6 +445,8 @@ def lantern(b):
         b.add(bm, role, hand, at="hand_r", local=c @ local if local else c, **kw)
     add(k.sweep([at(lerp(-108, 108, i / 22)) for i in range(23)], (1, 0, 0),
                 [(.013, -.006), (.013, .006), (.007, .011), (-.007, .011), (-.013, .006), (-.013, -.006), (-.007, -.011), (.007, -.011)]), CLOTH, color=flat(IRON), flat=True)
+    # The grip: pale cord wound round the iron, right through her fist.
+    add(k.sweep([at(lerp(-21, 21, i / 12)) for i in range(13)], (1, 0, 0), [k.ring_pts(q, q, 8) for q in [.0175, .0162] * 6 + [.0175]]), PLAIN, color=flat(WRAP))
     for sg in (-1, 1):
         m = tr(*at(70 * sg)) @ rot(x=70 * sg)  # a copper winding between brass cheeks
         add(vm.loft([(-.034, .020, .018, 3), (.034, .020, .018, 3)], 10, cap0=0, cap1=0), METAL, m @ rot(x=90), color=flat(COPPER))
@@ -451,19 +454,19 @@ def lantern(b):
             add(k.bar(.050, .046, .007), METAL, m @ tr(0, 0, z), color=flat(BRASS), flat=True)
         # The pole piece at the tip, turned in toward the lantern.
         add(k.block(.034, .034, .026, .004), METAL, tr(*at(110 * sg, RING - .004)) @ rot(x=110 * sg), color=flat(COPPER), flat=True)
-        add(k.bar(.034, .030, .010), METAL, tr(*at(26 * sg)) @ rot(x=26 * sg), color=flat(BRASS), flat=True)
+        add(k.bar(.042, .040, .010), METAL, tr(*at(22.5 * sg)) @ rot(x=22.5 * sg), color=flat(BRASS), flat=True)
 
     def add(bm, role, local=None, **kw):  # noqa: F811
         b.add(bm, role, lan, at="_lantern", local=local, **kw)
     # A six-sided cage with an open crown, so the flare shows from above.
-    add(vm.lathe([(.050, -.150), (.062, -.142), (.056, -.128), (.108, -.104), (.110, -.092), (.088, -.088)], 6), CLOTH, color=flat(IRON), flat=True)
-    add(vm.band(-.100, -.086, .1135, .1135, 2, .012, 6), METAL, color=flat(BRASS), flat=True)
-    add(vm.band(.084, .100, .1135, .1135, 2, .014, 6), METAL, color=flat(BRASS), flat=True)
-    add(vm.torus(.034, .0085, 12, 5), METAL, tr(0, .142, 0), color=flat(BRASS))
+    add(vm.lathe([(.050, -.150), (.062, -.142), (.056, -.128), (.102, -.104), (.103, -.092), (.084, -.088)], 6), CLOTH, color=flat(IRON), flat=True)
+    add(vm.band(-.100, -.086, .107, .107, 2, .012, 6), METAL, color=flat(BRASS), flat=True)
+    add(vm.band(.082, .096, .107, .107, 2, .013, 6), METAL, color=flat(BRASS), flat=True)
+    add(vm.torus(.034, .0085, 12, 5), METAL, tr(0, .122, 0), color=flat(BRASS))
     for i in range(6):
         a = math.radians(60 * i + 30)
         x, z = math.sin(a), math.cos(a)
-        add(vm.tube([(x * .097, -.092, z * .097), (x * .104, .0, z * .104), (x * .097, .092, z * .097), (x * .074, .124, z * .074), (x * .034, .141, z * .034)], .0065, 4), METAL, color=flat(BRASS))
+        add(vm.tube([(x * .092, -.092, z * .092), (x * .099, .0, z * .099), (x * .092, .088, z * .092), (x * .070, .110, z * .070), (x * .034, .121, z * .034)], .0065, 4), METAL, color=flat(BRASS))
     for y, r in ((-.078, .072), (-.064, .056)):
         add(vm.torus(r, .0085, 18, 5), METAL, tr(0, y, 0), color=flat(COPPER))
     # The bottled flare: a small sun with loops of fire standing on it.
