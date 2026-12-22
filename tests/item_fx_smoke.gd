@@ -25,6 +25,15 @@ class AllFog:
 		return false
 
 
+## Sees every unit and the ground left of x = 2, but no stealthed unit.
+class HalfFog:
+	func point_seen(_team: int, at: Vector2) -> bool:
+		return at.x < 2.0
+
+	func is_visible_to(_team: int, u) -> bool:
+		return not u.stealthed
+
+
 func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
@@ -55,6 +64,7 @@ func _ready() -> void:
 	await _frames(3)
 	await _test_all_draw(me, foe)
 	await _test_fog(me, foe)
+	await _test_edge_of_sight(foe)
 	await _test_death(me)
 	Game.vision = null
 	Game.world = null
@@ -185,6 +195,45 @@ func _test_fog(me: Champion, foe: Champion) -> void:
 		if _drawn() > 0:
 			leaks.append(it.id)
 	_check(leaks.is_empty(), "an item used in the fog shows nothing %s" % [leaks])
+	Game.vision = null
+	_clear()
+
+
+func _item(id: String) -> ItemData:
+	return Shop.all_items().filter(func(i: ItemData) -> bool: return i.id == id)[0]
+
+
+## What an enemy sends from ground we see into fog, or while stealthed.
+func _test_edge_of_sight(foe: Champion) -> void:
+	_clear()
+	Game.vision = HalfFog.new()
+	var was := foe.global_position
+	foe.global_position = Vector3.ZERO
+	var shot := Skillshot.new()
+	shot.visual_only = true
+	shot.setup(foe, Vector3.RIGHT, 0.0, 0.0, 20.0, 0.8, _item("grapnel_launcher").active)
+	add_child(shot)
+	shot.set_process(false)
+	var line := StrandFx.cord(foe, shot, 9.0, [], ["2A3038", "8A98A8", "EEF3F8"])
+	shot.global_position = Vector3(1, 1, 0)
+	await _frames(2)
+	_check(line.visible, "a hook's cable shows while the hook is in sight")
+	shot.global_position = Vector3(5, 1, 0)
+	await _frames(2)
+	_check(not line.visible, "and hides once the hook is in the fog")
+	shot.free()
+
+	var it := _item("phase_blinker")
+	var blinks := {}
+	for hidden in [false, true]:
+		_clear()
+		foe.stealthed = hidden
+		Game.emit_fx("cast", foe, null, {"ability": it.active, "key": "item", "item": it, "point": Vector3(-3, 0, 0)})
+		await _frames(2)
+		blinks[hidden] = _drawn()
+	foe.stealthed = false
+	_check(blinks[false] > 0 and blinks[true] == 0, "a blink shows, but not a stealthed enemy's %s" % [blinks])
+	foe.global_position = was
 	Game.vision = null
 	_clear()
 

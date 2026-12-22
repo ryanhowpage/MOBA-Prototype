@@ -101,11 +101,21 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 				RayFx.hoop(root, chest + aim * (0.7 + 0.5 * i), aim, a if i == 1 else c, (0.62 - 0.12 * i) * sc, 0.3 + 0.07 * i, 0.12)
 			RayFx.light(root, StrandFx.tint(c), [[chest + aim * 0.4, aim * 2.4, 0.6 * sc, 0.0]], 0.22, {"taper": 0.5})
 		"survey_drone", "phase_blinker":
-			var from := Vector3(u.global_position.x, 0.0, u.global_position.z)
+			# Online the caster may already stand where it lands: the event knows
+			# where it took off.
+			var from := Vector3(float(ev.get("x", u.global_position.x)), 0.0, float(ev.get("z", u.global_position.z)))
 			var to := Vector3(float(ev.get("px", from.x)), 0.0, float(ev.get("pz", from.z))) - from
 			var dest: Vector3 = from + to.limit_length(float(ev.get("rng", to.length())))
+			var left_seen: bool = Game.viewer_sees_landing(int(u.team), from)
+			if Game.flat_dist(root.global_position, from) > 0.5:
+				root.global_position = Vector3(from.x, root.global_position.y, from.z)
+				root.visible = root.visible and left_seen
 			# An arrival in the fog stays hidden from the other team.
 			if not Game.viewer_sees_landing(int(u.team), dest):
+				return
+			# Unseen on ground the viewer can see: the blinker is stealthed, so
+			# where it lands stays secret too.
+			if _id(rec) == "phase_blinker" and not AbilityFx.viewer_sees(u) and (left_seen or u.get("stealthed") == true):
 				return
 			if _id(rec) == "survey_drone":
 				_survey(dest, c, a)
