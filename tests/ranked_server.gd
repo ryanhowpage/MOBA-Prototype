@@ -124,6 +124,7 @@ func _answer(method: String, path: String, head: String, body) -> Dictionary:
 		var away: Dictionary = body.get("ranked", {}).get("away", {})
 		print("RankedSmoke: report %s winner %d bravo away %s alpha away %s" % [body.get("ranked", {}).get("match"), int(body.winner),
 			float(away.get("a_bravo", 0.0)) > 1.0, away.has("a_alpha")])
+		print("RankedSmoke: replay in the report: %s" % ReplayShare.valid_name(str(body.get("replay", ""))))
 	return {}
 
 
