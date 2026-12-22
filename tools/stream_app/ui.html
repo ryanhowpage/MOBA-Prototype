@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Relay Stream</title>
+<style>
+@font-face{font-family:"Chakra Petch";font-weight:600;src:url(/overlay/art/ChakraPetch-SemiBold.ttf)}
+@font-face{font-family:"Chakra Petch";font-weight:700;src:url(/overlay/art/ChakraPetch-Bold.ttf)}
+@font-face{font-family:Inter;font-weight:100 900;src:url(/overlay/art/Inter-Variable.ttf)}
+:root{--void:#0B0F1A;--panel:#121829;--well:#0A0E19;--edge:#2A3550;--ink:#E8ECF4;--ink2:#A7B1C6;--violet:#7650E8;--cyan:#8FEFFF;--red:#E5484D;--gold:#F2C14E}
+*{box-sizing:border-box;margin:0}
+body{background:var(--void);color:var(--ink);font:500 14px/1.45 Inter,sans-serif;min-height:100vh}
+h1,h2,.d{font-family:"Chakra Petch",sans-serif;font-weight:700;line-height:1.15}
+h2{font-size:17px;margin-bottom:12px}
+header{display:flex;align-items:center;gap:24px;padding:14px 20px;border-bottom:1px solid var(--edge)}
+header img{height:34px}
+.status{display:flex;gap:22px;margin-left:auto;color:var(--ink2)}
+.status span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#536083;margin-right:8px}
+.status .on::before{background:var(--cyan)}.status .live::before{background:var(--red)}.status .warn::before{background:var(--gold)}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr);gap:20px;padding:20px;max-width:1500px;margin:auto}
+.col{display:grid;gap:20px;align-content:start}
+section{background:var(--panel);border:1px solid var(--edge);padding:16px}
+button,input,select{font:inherit;color:inherit}
+button{background:#1B2440;border:1px solid var(--edge);padding:9px 14px;cursor:pointer;font-weight:600}
+button:hover:not(:disabled){border-color:var(--cyan)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--violet);border-color:var(--violet);color:#fff}
+button.stop{background:var(--red);border-color:var(--red);color:#fff}
+button.on{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+input,select{width:100%;background:var(--well);border:1px solid var(--edge);padding:8px 10px}
+label{display:block;color:var(--ink2);margin-bottom:4px}
+.field{margin-bottom:12px}.field:last-child{margin-bottom:0}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1 1 auto}
+.pre{position:relative;aspect-ratio:16/9;background:var(--well);border:1px solid var(--edge);display:grid;place-items:center;color:var(--ink2);text-align:center;margin-bottom:12px;overflow:hidden}
+.pre img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px}
+.hint{color:var(--ink2);margin-top:8px}
+.start{grid-column:1/-1;display:flex;gap:20px;align-items:center;border-color:var(--violet)}
+.start div{flex:1}.start h2{font-size:20px;margin-bottom:4px}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--ink);margin-bottom:10px;cursor:pointer}
+.check input{width:17px;height:17px;margin-top:1px;flex:none;accent-color:var(--violet)}
+.step{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.step input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--violet)}
+.step button{padding:7px 11px;flex:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair .field{margin-bottom:12px}
+.match{display:flex;gap:14px;align-items:center}
+.match img{width:64px;height:64px}
+.match .d{font-size:22px}
+ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--edge)}li time{color:var(--ink2)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2A1A24;border:1px solid var(--red);padding:12px 18px;max-width:80vw}
+#toast.good{background:#14263A;border-color:var(--cyan)}
+[hidden]{display:none!important}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <img src="/overlay/art/logo-horizontal.svg" alt="The Relay">
+  <h1 class="d">Stream</h1>
+  <div class="status" role="status">
+    <span id="s-obs">OBS</span><span id="s-game">Game</span><span id="s-live">Off air</span><span id="s-rec" hidden>Recording</span>
+  </div>
+</header>
+<main>
+  <section class="start" id="start" hidden><div><h2 id="start-title"></h2><p id="start-text"></p></div><button class="main" id="start-go"></button></section>
+
+  <div class="col">
+    <section>
+      <div class="pre"><span id="no-pre">The stream preview shows here once OBS is ready.</span><img id="pre" alt="What viewers see right now" hidden></div>
+      <div class="row">
+        <button id="live" class="main">Go Live</button>
+        <button id="record">Record</button>
+        <button id="clip">Save Clip</button>
+        <button id="hide">Hide Screen</button>
+      </div>
+      <p class="hint" id="hide-hint"></p>
+      <p class="hint" id="live-hint" hidden>OBS is having trouble sending the stream. Lower the bitrate in OBS under Settings, Output.</p>
+    </section>
+    <section><h2>Scene</h2><div class="scenes" id="scenes"></div></section>
+    <section>
+      <h2>Development Scenes</h2>
+      <div class="pair">
+        <div class="field"><label for="task">What you're working on</label><input id="task" data-set="task" maxlength="60"></div>
+        <div class="field"><label for="demo_label">Name above the demo</label><input id="demo_label" data-set="demo_label" maxlength="40"></div>
+      </div>
+      <label>Steps, up to 5</label>
+      <div id="steps"></div>
+      <button id="add-step">Add Step</button>
+    </section>
+    <section>
+      <h2>Starting, Break and Ending Scenes</h2>
+      <div class="pair">
+        <div class="field"><label for="start_title">Starting title</label><input id="start_title" data-set="start_title" maxlength="40"></div>
+        <div class="field"><label for="start_minutes">Countdown minutes, 0 for none</label><input id="start_minutes" type="number" min="0" max="120" data-set="start_minutes"></div>
+        <div class="field"><label for="start_text">Starting text</label><input id="start_text" data-set="start_text" maxlength="90"></div>
+        <div class="field"><label for="break_text">Break text</label><input id="break_text" data-set="break_text" maxlength="90"></div>
+        <div class="field"><label for="end_text">Ending text</label><input id="end_text" data-set="end_text" maxlength="90"></div>
+        <div class="field"><label for="streamer">Your name</label><input id="streamer" data-set="streamer" maxlength="30"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section>
+      <h2>The Relay</h2>
+      <div class="match"><img id="face" alt="" hidden><div><div class="d" id="m-title"></div><p id="m-text"></p></div></div>
+      <div style="margin-top:14px">
+        <label class="check"><input type="checkbox" data-set="follow_match"><span>Switch to Gameplay when a match starts, and back when it ends</span></label>
+        <label class="check"><input type="checkbox" data-set="auto_clips"><span>Save clips of double kills or better, and of wins</span></label>
+      </div>
+      <p class="hint" id="clips-note" hidden></p>
+      <ul id="clips"></ul>
+      <button id="open-clips" style="margin-top:10px">Open Clips Folder</button>
+    </section>
+    <section>
+      <h2>Windows on Stream</h2>
+      <div class="field"><label for="claude">Claude window</label><select id="claude" data-pick="claude"></select></div>
+      <div class="field"><label for="demo">Demo window</label><select id="demo" data-pick="demo"></select></div>
+      <div class="field"><label for="game">Game window</label><select id="game" data-pick="game"></select></div>
+      <div class="field"><label for="camera">Camera</label><select id="camera" data-pick="camera"></select></div>
+      <label class="check" id="cam-check"><input type="checkbox" data-set="camera_on"><span>Show the camera</span></label>
+      <button id="shape">Fit Claude Window to Its Frame</button>
+      <p class="hint">Only these windows can reach the stream, never your whole screen. Inside them, keep passwords, server addresses, emails and the accounts page closed.</p>
+    </section>
+    <section>
+      <h2>Sound</h2>
+      <div class="row"><button id="mic"></button><button id="game-sound"></button><button id="pc-sound"></button></div>
+      <p class="hint">Everything on PC also sends voice calls and music to viewers.</p>
+    </section>
+    <section>
+      <h2>Chat and Alerts</h2>
+      <div class="field"><label for="channel">Twitch channel, for chat on screen</label><input id="channel" data-set="channel" maxlength="26" spellcheck="false"></div>
+      <div class="field"><label for="alerts_url" id="alerts-label"></label><div class="row" style="flex-wrap:nowrap"><input id="alerts_url" type="password" autocomplete="off" placeholder="https://"><button id="save-alerts" style="flex:none">Save</button></div></div>
+      <p class="hint">Treat an alerts link like a password. It stays on this PC.</p>
+    </section>
+    <section>
+      <h2>Repair</h2>
+      <button id="reset">Put Every Source Back in Place</button>
+    </section>
+  </div>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let now = null, steps = [], toastTimer = 0, confirmUntil = 0;
+
+function toast(text, good) {
+  $("toast").textContent = text; $("toast").className = good ? "good" : ""; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 5000);
+}
+async function post(path, body) {
+  try {
+    const a = await (await fetch(path, {method: "POST", body: JSON.stringify(body)})).json();
+    if (!a.ok) toast(a.error);
+    refresh();
+    return a.ok;
+  } catch (e) { toast("Relay Stream is not answering. Close it and open it again."); return false; }
+}
+const act = (action, value = "") => post("/api/do", {action, value});
+const save = change => post("/api/settings", change);
+
+const START = {
+  missing: ["OBS Studio is needed", "Relay Stream runs on top of OBS Studio, which is free. Install it, then come back here.", "Get OBS Studio", "get_obs"],
+  closed: ["Start OBS", "Relay Stream opens OBS for you and turns on OBS's remote control, with a password, so it can run your scenes.", "Start OBS", "start_obs"],
+  locked: ["OBS is open, but its remote control is off", "Close OBS, then press Start OBS here. Relay Stream turns the remote control on for you.", "Start OBS", "start_obs"],
+  other: ["Switch OBS to the Relay scenes", "They sit in their own scene collection. Your other scenes stay as they are.", "Set Up Scenes", "set_up"],
+};
+let needObs = false;
+$("start-go").onclick = async () => {
+  const s = START[$("start").dataset.state], b = $("start-go"); b.disabled = true;
+  try {
+    const a = await (await fetch("/api/do", {method: "POST", body: JSON.stringify({action: s[3]})})).json();
+    if (!a.ok) { if (/not installed/.test(a.error)) needObs = true; else toast(a.error); }
+    else if (s[3] === "get_obs") needObs = false;
+  } catch (e) { toast("Relay Stream is not answering. Close it and open it again."); }
+  setTimeout(() => { b.disabled = false; refresh(); }, 1500);
+};
+
+function light(id, cls, text) { $(id).className = cls; $(id).textContent = text; }
+function options(sel, list, value, none) {
+  if (document.activeElement === sel) return;
+  const rows = [["", none], ...(list || []).map(w => [w.value, w.name])];
+  if (value && !rows.some(r => r[0] === value)) rows.push([value, friendly(value) + " (not open)"]);
+  const key = JSON.stringify([rows, value]);
+  if (sel.dataset.key === key) return;
+  sel.dataset.key = key;
+  sel.replaceChildren(...rows.map(r => new Option(r[1], r[0], false, r[0] === value)));
+}
+function friendly(v) {
+  const p = v.split(":").map(x => x.replaceAll("#3A", ":").replaceAll("#22", "#"));
+  return p.length === 3 ? "[" + p[2] + "]: " + p[0] : "Saved choice";
+}
+// The same program with a new title is still the same window.
+function match(list, v) {
+  if (!v || (list || []).some(w => w.value === v)) return v;
+  const tail = v.split(":").slice(1).join(":").toLowerCase();
+  if (/(chrome|msedge|firefox|brave|opera|vivaldi)\.exe$/.test(tail)) return v;
+  const same = tail && (list || []).find(w => w.value.split(":").slice(1).join(":").toLowerCase() === tail);
+  return same ? same.value : v;
+}
+function toggle(id, on, text, usable = true) { $(id).textContent = text + (on ? ": On" : ": Off"); $(id).className = on ? "on" : ""; $(id).setAttribute("aria-pressed", on); $(id).disabled = !usable; }
+
+function draw(s) {
+  now = s;
+  const ready = s.obs === "ready", set = s.settings;
+  const st = s.obs === "closed" && needObs ? "missing" : s.obs;
+  $("start").hidden = ready;
+  if (!ready) {
+    const t = START[st]; $("start").dataset.state = st;
+    $("start-title").textContent = t[0]; $("start-text").textContent = s.note || t[1]; $("start-go").textContent = t[2];
+  }
+  light("s-obs", ready ? "on" : "warn", ready ? "OBS ready" : "OBS not ready");
+  light("s-game", s.game.open ? "on" : "", s.game.open ? "Game open" : "Game closed");
+  light("s-live", s.live ? (s.live_trouble ? "warn" : "live") : "", s.live ? "Live " + s.live_time : "Off air");
+  $("s-rec").hidden = !s.recording; light("s-rec", "live", "Recording " + s.record_time);
+  $("live-hint").hidden = !(s.live && s.live_trouble);
+
+  const sure = Date.now() < confirmUntil;
+  $("live").textContent = s.live ? (sure ? "Press Again to End" : "End Stream") : (sure ? "Press Again to Go Live" : "Go Live");
+  $("live").className = s.live ? "stop" : "main";
+  $("record").textContent = s.recording ? "Stop Recording" : "Record";
+  $("record").className = s.recording ? "stop" : "";
+  $("hide").textContent = s.hidden ? "Show Screen" : "Hide Screen";
+  $("hide").className = s.hidden ? "main" : "";
+  $("hide-hint").textContent = "Hide Screen covers the whole picture. Your mic stays as it is." + (s.hotkey ? " Ctrl+Alt+H does the same from anywhere." : "");
+  $("clip").disabled = !(ready && s.clips_on);
+  for (const id of ["live", "record", "hide", "reset"]) $(id).disabled = !ready;
+
+  const box = $("scenes");
+  if (!box.children.length) for (const n of s.scenes) {
+    if (n === "Screen Hidden") continue;
+    const b = document.createElement("button"); b.textContent = n; b.onclick = () => act("scene", n); box.append(b);
+  }
+  for (const b of box.children) { const on = b.textContent === s.scene; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); b.disabled = !ready; }
+
+  const g = s.game, m = g.info && g.info.match, me = m && m.me;
+  $("face").hidden = !me; if (me) $("face").src = "/overlay/portraits/" + encodeURIComponent(me.id) + ".png";
+  $("m-title").textContent = me ? me.voyager + "  " + me.kills + "/" + me.deaths + "/" + me.assists : m ? "Spectating" : g.open ? "Not in a match" : "The game is closed";
+  const record = g.wins + g.losses ? "Today: " + g.wins + " won, " + g.losses + " lost." : "";
+  $("m-text").textContent = m ? m.map + ", " + m.mode + ". " + record : g.open ? record || "The overlay fills in when you play." : "Open The Relay and this connects by itself.";
+  $("clips-note").hidden = !(s.clips_note && set.auto_clips && ready); $("clips-note").textContent = s.clips_note;
+  $("clips").replaceChildren(...s.clips.slice(0, 5).map(c => { const li = document.createElement("li"), t = document.createElement("time"); li.append(c.name); t.textContent = c.at; li.append(t); return li; }));
+
+  options($("claude"), s.windows, match(s.windows, set.claude), "Found by itself when Claude opens");
+  options($("game"), s.windows, match(s.windows, set.game), "Found by itself when the game opens");
+  options($("demo"), s.windows, match(s.windows, set.demo), "Pick a window");
+  options($("camera"), s.cameras, set.camera, "No camera");
+  $("cam-check").hidden = !set.camera;
+  $("shape").disabled = !set.claude;
+  toggle("mic", s.mic, "Mic", ready && s.has_mic); toggle("game-sound", s.game_sound, "Game Sound", ready); toggle("pc-sound", s.pc_sound, "Everything on PC", ready);
+  $("alerts-label").textContent = "Alerts box link from Streamlabs or StreamElements" + (s.alerts_link ? " (saved)" : "");
+
+  for (const i of document.querySelectorAll("[data-set]")) {
+    if (i === document.activeElement || i.dataset.dirty) continue;
+    if (i.type === "checkbox") i.checked = set[i.dataset.set]; else i.value = set[i.dataset.set];
+  }
+  if (!$("steps").contains(document.activeElement) && JSON.stringify(steps) !== JSON.stringify(set.steps)) { steps = set.steps; drawSteps(); }
+  $("add-step").disabled = steps.length >= 5;
+}
+function drawSteps() {
+  $("steps").replaceChildren(...steps.map((s, i) => {
+    const d = document.createElement("div"), c = document.createElement("input"), t = document.createElement("input"), x = document.createElement("button");
+    d.className = "step"; c.type = "checkbox"; c.checked = s.done; c.setAttribute("aria-label", "Done"); t.value = s.text; t.maxLength = 60; t.setAttribute("aria-label", "Step " + (i + 1)); x.textContent = "Remove";
+    c.onchange = () => { s.done = c.checked; save({steps}); };
+    t.onchange = () => { s.text = t.value.trim(); save({steps}); };
+    x.onclick = () => { steps = steps.filter(o => o !== s); drawSteps(); save({steps}); };
+    d.append(c, t, x); return d;
+  }));
+}
+$("add-step").onclick = () => { if (steps.length >= 5) return; steps = [...steps, {text: "", done: false}]; drawSteps(); $("steps").lastChild.querySelectorAll("input")[1].focus(); };
+
+for (const i of document.querySelectorAll("[data-set]")) i.onchange = async () => {
+  i.dataset.dirty = "1";
+  await save({[i.dataset.set]: i.type === "checkbox" ? i.checked : i.type === "number" ? +i.value || 0 : i.value.trim()});
+  delete i.dataset.dirty;
+};
+for (const i of document.querySelectorAll("[data-pick]")) i.onchange = () => { const v = i.value; i.blur(); i.dataset.key = ""; save(i.dataset.pick === "camera" ? {camera: v, camera_on: !!v} : {[i.dataset.pick]: v}); };
+$("live").onclick = () => {
+  if (Date.now() > confirmUntil) { confirmUntil = Date.now() + 4000; draw(now); setTimeout(() => now && draw(now), 4100); return; }
+  confirmUntil = 0; act("live");
+};
+$("record").onclick = () => act("record");
+$("clip").onclick = async () => { if (await act("clip")) toast("Clip saved", true); };
+$("hide").onclick = () => act("hide");
+$("open-clips").onclick = () => act("clips");
+$("shape").onclick = () => act("shape");
+$("reset").onclick = async () => { if (await act("reset")) toast("Every source is back in place", true); };
+$("mic").onclick = () => act("sound", "mic"); $("game-sound").onclick = () => act("sound", "game"); $("pc-sound").onclick = () => act("sound", "pc");
+$("save-alerts").onclick = async () => { if (await save({alerts_url: $("alerts_url").value})) { $("alerts_url").value = ""; toast("Alerts link saved", true); } };
+
+async function refresh() {
+  try { draw(await (await fetch("/api/state")).json()); } catch (e) { console.error(e); }
+}
+let loading = false;
+setInterval(() => {
+  if (!now || now.obs !== "ready" || document.hidden) { $("pre").hidden = true; return; }
+  if (loading) return;
+  loading = true;
+  const i = new Image();
+  i.onload = () => { $("pre").src = i.src; $("pre").hidden = false; loading = false; };
+  i.onerror = () => { loading = false; };
+  i.src = "/api/preview.jpg?t=" + Date.now();
+}, 1000);
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>
