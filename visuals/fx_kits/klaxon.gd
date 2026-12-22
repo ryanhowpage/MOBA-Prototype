@@ -51,6 +51,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"drawn_fire":
 			_bloom(root, 1.3 * sc, 4, 0.5)
 			AbilityFx.flash(root, Vector3(0, 1.7, 0) * sc, SIREN, 1.4 * sc, 0.25)
+		"siren_pulse":
+			_steam(root, PuffFx.ring(6, 0.45 * sc, 0.8 * sc, 1.4, 1.3), 0.6)
 		"red_light":
 			RiseFx.up(root, RiseFx.slab(), STEEL, SIREN, RiseFx.ring(8, 1.35 * sc, Vector3(0.75, 0.5, 0.7) * sc, 0.6), 0.5, 0.6, 0.85)
 			_steam(root, PuffFx.ring(9, 0.9 * sc, 1.0 * sc, 2.0, 0.4), 0.7)

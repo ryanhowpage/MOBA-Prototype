@@ -59,6 +59,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		return
 	weld(root, Vector3(0, 1.1, 0) * sc, 8, 2.2, 2.8)
 	AbilityFx.flash(root, Vector3(0, 1.1, 0) * sc, ARC, 1.2 * sc, 0.18)
+	arcs(root, 0.55 * sc, 1.5 * sc, 4, 0.28)
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:

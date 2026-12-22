@@ -36,10 +36,14 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"hull_patch":
 			_sparks(root, Vector3(0, 1.1, 0) * sc, 14, 3.2, 3.4)
 			AbilityFx.flash(root, Vector3(0, 1.1, 0) * sc, LAMP, 1.6 * sc, 0.2)
+			_dust(root, 7, 0.7 * sc, 0.8 * sc, 1.4, 1.2, 0.6)
 		"magclamp":
 			_dust(root, 8, 0.8 * sc, 0.9 * sc, 2.0, 0.3, 0.7)
+		"reel_in":
+			_dust(root, 9, 0.9 * sc, 1.0 * sc, -1.2, 1.4, 0.6)
 		"heavy_haul":
-			pass
+			# A turn of cable runs off the winch.
+			StrandFx.up(root, StrandFx.helix(2.0, 0.8), ROPE, [[Transform3D(Basis.from_scale(Vector3(0.62, 1.1, 0.62) * sc), Vector3(0, 0.4, 0) * sc), 0.0, 0.11]], 0.4, {"braid": 40.0, "spin": 8.0, "draw_time": 0.12})
 
 
 ## A steel tow hook, eye to the cable, with the magnet lit in its throat.

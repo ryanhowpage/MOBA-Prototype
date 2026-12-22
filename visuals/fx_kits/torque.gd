@@ -31,6 +31,13 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"flywheel":
 			GearFx.turn(root, GearFx.ring_gear(), BRASS, Vector3(0, 0.9 * sc, 0), 1.15 * sc, 16.0, 0.8, 0.12, HOT)
 			_sparks(root, Vector3(0, 0.9 * sc, 0), 10)
+			_dust(root, PuffFx.ring(6, 0.8 * sc, 0.8 * sc, 1.2, 0.7), 0.6, 0.3)
+		"spanner_swing":
+			_dust(root, PuffFx.ring(5, 0.5 * sc, 0.8 * sc, 1.5, 0.5), 0.6)
+		"clutch":
+			_dust(root, PuffFx.ring(10, 1.0 * sc, 1.0 * sc, 2.0, 0.4))
+		"redline":
+			FlameFx.light(root, FIRE, FlameFx.ring(13, 1.0 * sc, 0.95, 1.7 * sc), 0.65)
 		"lug_wrench":
 			_dust(root, PuffFx.ring(6, 0.6 * sc, 0.9 * sc, 1.8, 0.3))
 
@@ -53,7 +60,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 				GearFx.turn(on, GearFx.cog(), STEEL.lightened(0.15), Vector3(sin(a), 0, cos(a)) * 1.5 * sc + Vector3(0, 0.18, 0), 0.42 * sc, -14.0, life, 0.03, SPARK)
 			AbilityFx.particles(on, {"tex": "spark", "col": Color(SPARK, 1.0), "size": 0.10, "amount": 20, "life": 0.4, "ring": [1.1 * sc, 1.35 * sc],
 				"pos": Vector3(0, 0.4, 0), "dir": Vector3.UP, "spread": 55.0, "speed": 3.0, "gravity": Vector3(0, -9, 0)})
-			_dust(root, PuffFx.ring(10, 1.0 * sc, 1.0 * sc, 2.0, 0.4))
 		"redline":
 			var on := AbilityFx.attach_root(u, float(ev.get("dur", 7.0)))
 			if on == null:
@@ -67,7 +73,6 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			var cold := Stall.new()
 			cold.engine = u
 			on.add_child(cold)
-			FlameFx.light(root, FIRE, FlameFx.ring(13, 1.0 * sc, 0.95, 1.7 * sc), 0.65)
 			GearFx.turn(on, GearFx.ring_gear(), BRASS, Vector3(0, 0.85 * sc, 0), 1.2 * sc, 22.0, 1.3, 1.0, Color("FF4A10"))
 			_sparks(root, Vector3(0, 1.0, 0), 14, 4.4, 4.0)
 

@@ -329,7 +329,7 @@ const RECIPES := {
 	"ballast:Q": ["D9BB3A", "C8FF8C", "rivets", "heave", "kit", "orb"],
 	"ballast:W": ["B89F33", "FFF2A0", "rivets", "hull_plates", "kit", ""],
 	"ballast:E": ["8A782B", "E0C960", "rivets", "dead_weight", "kit", ""],
-	"ballast:R": ["FFDA3C", "FFF5C0", "rivets", "jettison", "kit", ""],
+	"ballast:R": ["FFDA3C", "FFF5C0", "scrap", "jettison", "kit", ""],
 	"passive:ballast": ["C0A840", "FFF6A0", "rivets", "second_haul", "kit", ""],
 
 	"bloom:Q": ["7CF2CB", "FFB3BC", "petals", "petals", "spiral", ""],
@@ -466,7 +466,7 @@ const RECIPES := {
 	"rivet:Q": ["E0D786", "BEFF8C", "embers", "rivet_slam", "kit", ""],
 	"rivet:W": ["D0C77D", "FFF7A0", "embers", "shoulder_check", "kit", "spear"],
 	"rivet:E": ["F0E890", "BCFF8C", "embers", "overtime", "kit", ""],
-	"rivet:R": ["FFF499", "FFFFFF", "embers", "driver", "kit", ""],
+	"rivet:R": ["FFF499", "FFFFFF", "blast", "driver", "kit", ""],
 	"passive:rivet": ["E8DF8B", "FFFFFF", "embers", "work_hardened", "kit", ""],
 
 	"salvor:Q": ["ACC040", "70FFD0", "scrap", "tow_line", "kit", "towhook"],
