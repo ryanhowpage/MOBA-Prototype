@@ -370,6 +370,61 @@ def groan(r, d, f=70, rough=0.5, amp=None, body=(180, 430, 910)):
     return y * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
 
 
+# ------------------------------------------------------------------ machines and electricity
+
+def motor(r, d, rpm, teeth=3.0, load=0.5, amp=None):
+    """An engine or an electric drive. `rpm` in turns a second (a number or a
+    curve), `teeth` the gear whine above it, `load` 0..1 how hard it works."""
+    f = rpm if not np.isscalar(rpm) else np.full(n_of(d), float(rpm))
+    f = f * slow(r, d, 6, 0.985, 1.015)
+    pulse = lp(np.maximum(0, tone(f * 2)) ** 4 * (1 + 0.3 * tone(f)), 900)
+    whine = lp(tone(f * teeth * 4, shape="saw"), 2400) * 0.16 + tone(f * teeth * 4.02) * 0.07
+    grit = bp(pink(r, d), 160, 1500) * (0.4 + 0.6 * np.maximum(0, tone(f))) * (0.4 + load)
+    x = drive(mix(pulse * 1.2, whine, grit), 1.0 + 1.5 * load)
+    return x * line(d, *(amp or [(0, 0), (min(0.03, d / 4), 1), (d * 0.85, 1), (d, 0)]))
+
+
+def drill(r, d, turns=14, bite=1.0, amp=None):
+    """A toothed bit turning in rock: a motor under chewed stone."""
+    f = turns if not np.isscalar(turns) else np.full(n_of(d), float(turns))
+    gate = 0.35 + 0.65 * np.maximum(0, tone(f)) ** 2
+    chew = bp(white(r, d), 500, 3600) * gate + bp(pink(r, d), 130, 700) * gate * 1.6
+    chips = scatter(r, d, 45, lambda q: strike(q, "stone", q.uniform(500, 1900), 0.07, 0.9, 0.7))[:n_of(d)] * 0.5
+    x = mix(motor(r, d, f * 3.2, 4.5, 0.8, [(0, 1), (d, 1)]) * 0.7, (chew * 0.9 + chips) * bite)
+    return x * line(d, *(amp or [(0, 0), (min(0.04, d / 4), 1), (d * 0.8, 1), (d, 0)]))
+
+
+def arc(r, d, size=1.0, amp=None):
+    """Electricity jumping: a torn buzz that sputters, with sharp snaps."""
+    buzz = np.sign(tone(slow(r, d, 30, 85, 135))) * bp(white(r, d), 900, 7000) * 0.7
+    buzz = buzz * (slow(r, d, 45, 0.0, 1.0) ** 2)
+    low = lp(tone(np.full(n_of(d), 100.0), shape="saw"), 700) * slow(r, d, 20, 0.2, 1.0) * 0.5 * size
+    snaps = scatter(r, d, 24, lambda q: bp(white(q, 0.03), 1400, 9500) * decay(0.03, 0.003, 0.0002) * 2.0)[:n_of(d)]
+    return mix(buzz, low, snaps) * line(d, *(amp or [(0, 1), (d, 0)]))
+
+
+def suck(r, d, lo=120, hi=1500, power=3.0):
+    """Air or gravity pulling in: swells and rises, and stops dead."""
+    x = sweep_filter(pink(r, d), glide(d, lo, hi, 2.0), 1.6) + 0.5 * bp(pink(r, d), 70, 240)
+    return x * (tt(d) / d) ** power
+
+
+def gravity(r, d, f=46, amp=None):
+    """Heavy space bending: slow beating low tones with a stony shiver."""
+    x = tone(np.full(n_of(d), float(f)) * slow(r, d, 1.5, 0.96, 1.04)) + 0.7 * tone(np.full(n_of(d), f * 1.52)) + 0.35 * tone(np.full(n_of(d), f * 3.03))
+    shiver = bp(pink(r, d), 260, 900) * slow(r, d, 9, 0.0, 1.0) * 0.5
+    return drive(mix(x * 0.6 * slow(r, d, 5, 0.6, 1.0), shiver), 1.6) * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
+
+
+def swarm(r, d, f=190, n=7, amp=None, spread=0.12, soft=2600):
+    """Wings beating, each on its own note and wandering: bees or small drones."""
+    x = np.zeros(n_of(d))
+    for _ in range(n):
+        g = f * (1 + spread * r.uniform(-1, 1)) * slow(r, d, 6, 0.94, 1.06)
+        x += tone(g, shape="saw", ph=r.uniform(0, 6)) * slow(r, d, 5, 0.1, 1.0)
+    return bp(x, 150, soft) / n ** 0.5 * 0.7 * (line(d, *amp) if amp else bell(d, 0.4, 1.0))
+
+
 # ------------------------------------------------------------------ light and energy
 
 def shimmer(r, d, notes, amp=None, density=22, mat="glass"):
