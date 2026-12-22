@@ -63,6 +63,34 @@ static func portrait(d: ChampionData) -> Texture2D:
 	return _cache[key]
 
 
+## Voyager `d`'s portrait cut in to the head, for tiny frames (the top bar).
+static func face(d: ChampionData) -> Texture2D:
+	return small(portrait(d), 28, Rect2(0.17, 0.04, 0.66, 0.66))
+
+
+## A copy of `tex` (or of its `part`, as shares of its size) made for drawing
+## `side` pixels wide. The icon art has no mipmaps, so drawing it several
+## times smaller than it is looks jagged; this stays smooth. Cached. Draw it
+## with TEXTURE_FILTER_LINEAR_WITH_MIPMAPS.
+static func small(tex: Texture2D, side: int, part := Rect2(0, 0, 1, 1)) -> Texture2D:
+	if tex == null:
+		return null
+	var key := "small:%d:%d" % [tex.get_instance_id(), side]
+	if not _cache.has(key):
+		var img := tex.get_image()
+		if img == null:
+			return tex
+		if img.is_compressed():
+			img.decompress()
+		var whole := Vector2(img.get_size())
+		img = img.get_region(Rect2i(Rect2(part.position * whole, part.size * whole)))
+		# Twice the size, so it is still sharp on a scaled-up HUD.
+		img.resize(side * 2, side * 2, Image.INTERPOLATE_LANCZOS)
+		img.generate_mipmaps()
+		_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
+
+
 ## Voyager `d`'s 256 px broadcast headshot (art/portraits_broadcast/, made by
 ## tools/champion_portraits with `-- broadcast`), for the broadcast draft
 ## board; the 128 px portrait when there is none.

@@ -338,7 +338,9 @@ func _check_match() -> void:
 	coil.talent_picks.erase(25)
 	coil.skill_points = 1
 	await _frames(2)
-	_check(picker.visible and picker._texts[0].text == coil.talent_tiers()[3].options[0].description, "the talent picker shows what each option does")
+	_check(picker.visible and picker._cards[0].body == coil.talent_tiers()[3].options[0].description, "the talent picker shows what each option does")
+	_check(picker._cards.all(func(c) -> bool: return c.picture != null and c.badge != ""), "each card shows the picture and key of the ability it changes")
+	_check(picker._cards.all(func(c) -> bool: return c.size.y >= c._height(TalentPicker.CARD_W)), "the cards are tall enough for their text")
 	picker.queue_free()
 
 	print("\n== Online")

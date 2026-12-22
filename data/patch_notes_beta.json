@@ -146,6 +146,8 @@
 			"Bot training: Lane self-play now times last hits and can use the selected ability to secure a minion. Evaluation reports track farming rates and unsuccessful orders.",
 			"Systems: The post-game screen is larger and easier to read, with a result and MVP banner and the numbers lined up in columns.",
 			"Systems: The scoreboard shows each team's kills, gold and towers at the top, with square item slots and clearer team sections.",
+			"Systems: The scoreboard at the top of the screen shows every Voyager's portrait, with a countdown on anyone waiting to respawn, next to each team's kills and towers.",
+			"Systems: The talent and stat point pop-ups are easier to read. Each choice is one big button with the ability it changes, what it does and the key that picks it.",
 			"Systems: Settings are grouped under headings, and every option lines up.",
 			"Systems: The in-match Controls list shows each key as a key cap, grouped by what it does.",
 			"Systems: Voyager select shows the picked Voyager's ability icons with their details on hover, and online bans show portraits.",
