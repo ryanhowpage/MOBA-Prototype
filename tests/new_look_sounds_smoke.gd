@@ -55,7 +55,7 @@ func _takes() -> void:
 
 func _landings() -> void:
 	var p = Game.player
-	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "summit:Q", "rover:R", "vesper:W"]:
+	for st in ["keel:E", "flashpoint:Q", "flashpoint:R", "rime:R", "summit:Q", "vesper:W"]:
 		var own := "champions/%s_land" % st.replace(":", "_").to_lower()
 		# Online: a client's copy of the area.
 		_heard.clear()
@@ -126,7 +126,7 @@ func _landings() -> void:
 
 
 ## Payload's late strikes land on a spot through DelayedStrike, and Q.U.I.N.N.'s
-## Drill Anchor through a drawn ring that marks a real landing.
+## Drill Anchor as an event of its own, only if Q.U.I.N.N. lives to set it.
 func _strikes(server) -> void:
 	var p = Game.player
 	for st in ["payload:Q", "payload:R"]:
@@ -164,6 +164,18 @@ func _strikes(server) -> void:
 	_check(not _heard.has("champions/rover_r_land"), "Drill Anchor's bite waits for the drill %s" % [_heard])
 	await _wait(0.5)
 	_check(_heard.count("champions/rover_r_land") == 1, "and sounds once %s" % [_heard])
+	var ev: Dictionary = {"e": "buffed", "unit": p, "st": "rover:R", "pe": "land", "x": 0.0, "z": 0.0}
+	_heard.clear()
+	Audio.play_net_event(ev)
+	_check(_heard == ["champions/rover_r_land"], "online it sounds once too %s" % [_heard])
+	_heard.clear()
+	AbilityRunner.anchor(p, p.abilities.R)
+	p.respawn_left = 9.0
+	p.alive = false
+	await _wait(0.8)
+	p.alive = true
+	p.respawn_left = 0.0
+	_check(not _heard.has("champions/rover_r_land"), "and stays quiet if Q.U.I.N.N. dies first %s" % [_heard])
 	p.data = was
 	p.abilities = kit
 
