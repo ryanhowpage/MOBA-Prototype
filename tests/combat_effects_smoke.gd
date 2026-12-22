@@ -30,6 +30,7 @@ func _ready() -> void:
 	_blocked_leaps()
 	_field_parry()
 	_ultimate_timers()
+	_stun_cues()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -125,3 +126,28 @@ func _ultimate_timers() -> void:
 					and is_equal_approx(c.loop_time + c.dual_time, a.duration - 2.0),
 					id + " ultimate ticks during " + ("recall" if recall else "interaction"))
 			c.free()
+
+
+func _stun_cues() -> void:
+	var ion := unit("ion", Game.TEAM_RED)
+	var t := unit("equinox", Game.TEAM_BLUE)
+	var cues := []
+	var listen := func(kind, who, _pos, _info):
+		if who == t and kind in ["stunned", "knocked_up"]:
+			cues.append(kind)
+	Game.fx.connect(listen)
+	var a: AbilityData = ion.abilities.Q.duplicate()
+	t.cc_immune_time = 2.0
+	AbilityRunner.apply_on_hit(t, a, ion)
+	a.knockup = true
+	AbilityRunner.apply_on_hit(t, a, ion)
+	check(cues.is_empty(), "immune target has no stun or knock-up cue")
+	cues.clear()
+	t.cc_immune_time = 0.0
+	AbilityRunner.apply_on_hit(t, a, ion)
+	a.knockup = false
+	AbilityRunner.apply_on_hit(t, a, ion)
+	check(cues == ["knocked_up", "stunned", "stunned"], "accepted control keeps its cues")
+	Game.fx.disconnect(listen)
+	t.free()
+	ion.free()

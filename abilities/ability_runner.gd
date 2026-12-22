@@ -205,9 +205,9 @@ static func apply_on_hit(target, a: AbilityData, caster = null) -> void:
 				Game.emit_fx("knocked_up", target, null, {"ability": a})
 				if a.display_name == "Anchor Drop":
 					LoreBondsD.setup(caster, target, "escort_chain", "Hitch Chain")
-		else:
-			target.apply_stun(a.stun_duration)
-		Game.emit_fx("stunned", target, null, {"ability": a})
+				Game.emit_fx("stunned", target, null, {"ability": a})
+		elif target.apply_stun(a.stun_duration):
+			Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		var slow_for := a.slow_duration
 		if a.slow_after_stun:
