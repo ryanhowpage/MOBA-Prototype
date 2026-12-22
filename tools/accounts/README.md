@@ -41,6 +41,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
 | GET /v1/ranked/me, POST /v1/ranked/queue, /leave, /accept, /pair | Bearer session with `?channel=`: the player's ranked standing, queue, pair, match and last result in one reply, and the actions that change it. See Ranked. |
+| POST /v1/ranked/servers | Allowlisted game servers with an empty lobby ask for an unranked match every three seconds. |
 | GET /v1/ranked/top | Public top ten of the last rank for a channel. |
 | GET /v1/ranked/matches/{id}, POST .../cancel | Allowlisted game servers read a ranked match's seats, or end one that never got going and name who left. |
 | GET /admin | Discord-authenticated administrative search and account actions. |
@@ -90,7 +91,15 @@ Ranked ships closed. A channel takes players only when all three are true:
 
 That server also needs its IP in `ACCOUNTS_SERVER_IPS`, `ACCOUNTS_MODE=required`, and its public address in `ACCOUNTS_AUDIENCE`. In its `/etc/moba/lobby.env`, `RANKED_HOST=true` lifts the one-match limit of the small LIVE and DEV servers, and `MAX_MATCHES` sets how many matches its processor can carry, plus one for its always-on match.
 
-The queue and pairs live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
+### Unranked
+
+The unranked queue shares the code, the endpoints and the accept step (`{"mode": "unranked"}` in `POST /v1/ranked/queue`). Its numbers are under `unranked` in `ranked.json`: parties of up to five, no rank and no points, and bots in the empty seats once someone has waited `bots_after_seconds` and `min_players` are there. Matches are stored with season 0, and full ones move only the hidden rating that also gives newcomers to ranked their start. Leaving or not accepting costs a short wait.
+
+It needs no rented server and no lobby key. The always-on LIVE and DEV servers take the matches (`net/queue_host.gd`) as soon as they run with `ACCOUNTS_MODE=required`, have their public address in `ACCOUNTS_AUDIENCE` and their IP is in `ACCOUNTS_SERVER_IPS`. `--unranked-queue` lets any other server do it, and `--unranked-queue=false` keeps one out. While nobody is in its lobby it asks for work, plays one match and restarts. Its lobby stays open for custom matches; if players in the queue wait for the server, a lobby that doesn't start gets two minutes.
+
+To open it on a channel, set `channels.<name>.unranked` to true. Players then see Play > Unranked, and Play > Online becomes Custom Match.
+
+The queues and parties live in memory, so an update of this service empties the queue; running matches, ratings and penalties are in the database. A match server asks for its seats again every half minute. When it stays quiet for `silent_seconds`, or has no result after `result_minutes`, the match counts for nobody and its players can queue again; a late report is still accepted. To start a new season raise `season.number`: ratings move part of the way back to the middle, placements start over and the finished season's rewards are paid once through the progress ledger.
 
 ## Tournament signups
 

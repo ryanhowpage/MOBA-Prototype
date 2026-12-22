@@ -26,14 +26,22 @@ type rankedStatusReply struct {
 		Rank, Step, Rating int
 	}
 	Queue struct {
-		State, Note, Address, Match string
-		Searching, Count, Needed    int
-		Accepted                    bool
-		Since                       int64
+		State, Mode, Note, Address, Match string
+		Searching, Count, Needed, Bots    int
+		Accepted                          bool
+		Since                             int64
 	}
 	Pair struct {
 		Friend, Invite string
 		Leader         bool
+		Members        []string
+	}
+	Unranked struct {
+		Open      bool
+		Free      bool `json:"server_free"`
+		Searching int
+		Penalty   string
+		Until     int64 `json:"penalty_until"`
 	}
 	Last *struct {
 		Match, Outcome string
@@ -532,7 +540,7 @@ func TestRankedTeams(t *testing.T) {
 	entry := func(n int, rating float64) *rankedEntry {
 		return &rankedEntry{accounts: make([]string, n), rating: rating}
 	}
-	teams, ok := splitTeams([]*rankedEntry{entry(2, 1900), entry(2, 1900), entry(1, 1500), entry(1, 1500), entry(1, 1500), entry(1, 1500), entry(1, 1500), entry(1, 1500)}, 5)
+	teams, ok := splitTeams([]*rankedEntry{entry(2, 1900), entry(2, 1900), entry(1, 1500), entry(1, 1500), entry(1, 1500), entry(1, 1500), entry(1, 1500), entry(1, 1500)}, 5, true)
 	if !ok || (teams[0][0].rating == 1900) != (teams[1][0].rating == 1900) {
 		t.Fatal("two strong pairs belong on opposite teams")
 	}
@@ -540,28 +548,28 @@ func TestRankedTeams(t *testing.T) {
 	f := setup(t, false)
 	for i := range 5 {
 		e := entry(2, 1500)
-		e.accounts, e.channel = []string{fmt.Sprint("p", i), fmt.Sprint("q", i)}, "dev"
+		e.accounts, e.channel, e.mode = []string{fmt.Sprint("p", i), fmt.Sprint("q", i)}, "dev", modeRanked
 		for _, id := range e.accounts {
 			f.s.ranked.waiting[rankedKey("dev", id)] = e
 		}
 	}
-	if f.s.offerMatch("dev", 5, 0) {
+	if f.s.offerMatch("dev", modeRanked, 5, 0) {
 		t.Fatal("five pairs made a match")
 	}
 	for i := range 2 {
 		id := fmt.Sprint("s", i)
-		f.s.ranked.waiting[rankedKey("dev", id)] = &rankedEntry{channel: "dev", accounts: []string{id}, rating: 1700}
+		f.s.ranked.waiting[rankedKey("dev", id)] = &rankedEntry{channel: "dev", mode: modeRanked, accounts: []string{id}, rating: 1700}
 	}
-	if !f.s.offerMatch("dev", 5, 0) {
+	if !f.s.offerMatch("dev", modeRanked, 5, 0) {
 		t.Fatal("four pairs and two solo players fit")
 	}
 	// Too far apart until the wait stretches the limit: 300 + 150 a minute.
 	f = setup(t, false)
 	for i := range 10 {
 		id := fmt.Sprint("s", i)
-		f.s.ranked.waiting[rankedKey("dev", id)] = &rankedEntry{channel: "dev", accounts: []string{id}, rating: 1500 + float64(i)*50}
+		f.s.ranked.waiting[rankedKey("dev", id)] = &rankedEntry{channel: "dev", mode: modeRanked, accounts: []string{id}, rating: 1500 + float64(i)*50}
 	}
-	if f.s.offerMatch("dev", 5, 59) || !f.s.offerMatch("dev", 5, 60) {
+	if f.s.offerMatch("dev", modeRanked, 5, 59) || !f.s.offerMatch("dev", modeRanked, 5, 60) {
 		t.Fatal("rating spread")
 	}
 }
