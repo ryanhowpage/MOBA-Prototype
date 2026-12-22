@@ -115,7 +115,8 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 ## Something the ability puts in the world: a Pickup (crates), a Construct
 ## (beacons, walls), a CorridorEffect, a LineHazard (`root` runs +Z along it),
 ## a Mirror, a VisionDome or a LightBeam while it charges. Adds the glow, trail
-## or landing under ## `root`. True when the plain floor drawing should stay away.
+## or landing under `root`. True when the plain floor drawing
+## should stay away.
 func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
 

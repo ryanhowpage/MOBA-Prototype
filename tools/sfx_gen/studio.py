@@ -551,3 +551,20 @@ def write(path, x):
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+
+
+def thud(d=0.5, f0=130, f1=42, tau=0.16, push=1.6):
+    """thump(), eased to silence: a short one stops dead and clicks when
+    nothing rings over its end."""
+    x = thump(d, f0, f1, tau, push)
+    f = len(x) // 2
+    x[-f:] *= (1 + np.cos(np.linspace(0, math.pi, f))) / 2
+    return x
+
+
+def burst(r, d=1.2, f0=95, f1=30, tau=0.4):
+    """boom(), eased to silence for the same reason."""
+    x = boom(r, d, f0, f1, tau)
+    f = len(x) // 2
+    x[-f:] *= (1 + np.cos(np.linspace(0, math.pi, f))) / 2
+    return x

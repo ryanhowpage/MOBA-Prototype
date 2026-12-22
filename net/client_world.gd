@@ -1608,6 +1608,7 @@ func _on_effects(effects: Array) -> void:
 				ds.fx_style = fx.get("st", "")
 				ds.loop = fx.get("loop", false)
 				ds.visual_only = true
+				ds.sounds_landing = fx.get("lands", false)
 				if ds.mode == "unit" and (ds.target == null or not is_instance_valid(ds.target)):
 					ds.free()
 					continue
