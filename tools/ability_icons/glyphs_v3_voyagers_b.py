@@ -282,9 +282,10 @@ SECOND_HAUL = (
 
 # A big glove shoves a crate forward.
 HEAVE = (
-    edge("M4 30H22M4 54H16M4 78H22", "ACC", 7)
-    + turn(plate("M34 18H112V96H34Z", BROWN) + paint("M39 23H107V33H39Z", "#b98a5c") + edge("M40 58H106", INK, 4)
-           + plate("M62 16H84V98H62Z", ORANGE, 3) + "".join(plate(d, YELLOW, 3) for d in ("M32 16H50V34H32Z", "M96 16H114V34H96Z", "M32 80H50V98H32Z", "M96 80H114V98H96Z")), 10, 1, 4, 1.0)
+    edge("M4 44H22M4 68H14M4 92H20", "ACC", 7)
+    + plate("M94 22L102 36L118 28L112 44L126 52L111 60L116 76L101 68L92 82L86 40Z", ORANGE)
+    + turn(edge("M44 40V28Q44 14 60 14Q76 14 76 28V40", INK, 19) + edge("M44 40V28Q44 14 60 14Q76 14 76 28V40", LIGHT, 11)
+           + plate("M34 38H86L104 108H16Z", "ACC") + paint("M39 43H56L42 103H23Z", "#ffffff") + plate("M42 62H80L85 86H37Z", COAL, 3) + edge("M50 68V80M61 68V80M72 68V80", IVORY, 5), 14, 0, 2, 0.94)
 )
 
 # Heavy slabs bolted one over the next.
