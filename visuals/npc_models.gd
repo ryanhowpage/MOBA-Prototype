@@ -512,6 +512,34 @@ static func salvage_hauler(accent: Color, eye := Color("FF4A3D")) -> Node3D:
 		_mi(body, _cyl(0.0, 0.07, 0.5, 4), plate, Vector3(side * 0.22, 0.42, -0.95), Vector3(-60, 0, side * 15.0))
 	rig.anim(body, "bob", 0.08, 1.4)
 	rig.anim(eye_node, "pulse", 0.08, 2.2)
+	# Loose parts of the sculpted mesh, for HaulerAnim to pose. Last on
+	# purpose: the parts above keep their places in the tree. At rest every
+	# one of these is at zero rotation.
+	var ducts := [body.get_child(8), body.get_child(10), body.get_child(12), body.get_child(14)]
+	for i in 4:
+		rig.pose_part(["duct_fl", "duct_fr", "duct_bl", "duct_br"][i], ducts[i])
+	var jaw := _pivot(face, "", Vector3(0, -0.14, -0.06))
+	rig.pose_part("jaw", jaw)
+	# Small details take this paint, which has no ink outline.
+	var bare := ArtDirection.trim_mat(Color.WHITE)
+	bare.metallic = 0.05
+	bare.roughness = 0.6
+	_mi(jaw, _box(0.5, 0.06, 0.3), bare, Vector3(0, -0.1, 0.15))
+	# The eye's shutters turn on x round the lens: up opens the top one.
+	rig.pose_part("lid_top", _pivot(face, "", eye_node.position))
+	rig.pose_part("lid_bottom", _pivot(face, "", eye_node.position))
+	for side in [-1, 1]:
+		var key := "l" if side < 0 else "r"
+		var claw: Node3D = rig.parts["arm_" + key].get_child(2)
+		rig.pose_part("claw_" + key, claw)
+		# Two talons in front and a thumb behind, hinged where they meet the palm.
+		for i in 3:
+			rig.pose_part("talon_%s%d" % [key, i], _pivot(claw, "", [Vector3(-0.1, -0.07, 0.07), Vector3(0.1, -0.07, 0.07), Vector3(0, -0.07, -0.1)][i]))
+		rig.pose_part("vent_" + key, _pivot(body, "", Vector3(side * 0.47, 0.44, -0.2)))
+		rig.pose_part("fin_" + key, _pivot(body, "", Vector3(side * 0.3, 0.2, -0.84)))
+	rig.pose_part("pod", _pivot(body, "", Vector3(0, -0.17, -0.55)))
+	rig.pose_part("hook", _pivot(body, "", Vector3(0, 0.0, -1.1)))
+	rig.pose_part("antenna", _pivot(body, "", Vector3(-0.3, 0.4, -0.68)))
 	var anim := HaulerAnim.new()
 	anim.model_id = "salvage_hauler"
 	rig.add_child(anim)
@@ -575,6 +603,18 @@ static func _drone(is_last: bool, accent: Color) -> Rig:
 		_mi(body, _box(0.45, 0.3, 0.4), hull, Vector3(0.05, -0.8, 0.05), Vector3(10, 25, -8))
 		_mi(body, _box(0.25, 0.25, 0.3), dark, Vector3(-0.2, -0.85, -0.15), Vector3(-15, -10, 20))
 	_thruster(body, accent, Vector3(0, -0.62, 0), 0.4)
+	# Loose parts of the sculpted mesh, for the animations. Last on purpose:
+	# the parts above keep their places in the tree.
+	rig.pose_part("body", body)
+	rig.pose_part("rotor", rotor)
+	for i in 4:
+		# Forearm and pincer, hinged at the lit knuckle.
+		var arm: Node3D = body.get_child(5 + i)
+		rig.pose_part("arm%d" % i, arm)
+		rig.pose_part("fore%d" % i, _pivot(arm, "", Vector3(0.5, -0.2, 0)))
+	# The hood over the floodlight and the load slung underneath.
+	rig.pose_part("hood", _pivot(body, "", Vector3(0, 0.27, 0.8)))
+	rig.pose_part("cargo", _pivot(body, "", Vector3(0, -0.62, 0)))
 	return rig
 
 
