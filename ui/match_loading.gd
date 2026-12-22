@@ -353,8 +353,8 @@ static func _warm_channel(root: Node3D, data: ChampionData) -> void:
 	r._build()
 
 ## Lane minions of every kind for each team in play, the jungle monsters of
-## this map's camps (built once here, so their first spawn reuses them) and
-## a base teleport marker, all with their match materials.
+## this map's camps (built once here, so their first spawn reuses them), the
+## wards and drops every team shares and a base teleport marker, all with their match materials.
 static func _warm_npcs(root: Node3D) -> void:
 	for team in Game.teams():
 		var col := Game.team_color(team)
@@ -374,6 +374,7 @@ static func _warm_npcs(root: Node3D) -> void:
 			camps[[id, true]] = true
 	for key in camps:
 		root.add_child(NpcModels.jungle(key[0], key[1]))
+	SharedGear.warm(root)
 	Unit.mark_xray_blocker(root)
 	var marker := TeleportMarker.new()
 	marker.name = "TeleportMarker"

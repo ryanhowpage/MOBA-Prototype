@@ -87,32 +87,11 @@ static func _ring_mi(parent: Node3D, col: Color, radius: float, width: float) ->
 
 # ------------------------------------------------------------ recon satellite
 
-## A small satellite: body, two solar wings, a dish and a blinking light.
+## The satellite (SharedGear.recon_satellite), its light blinking.
 static func satellite_model() -> Node3D:
-	var n := Node3D.new()
+	var n := SharedGear.recon_satellite(RECON)
 	n.name = "Satellite"
-	AbilityFx._mesh(n, AbilityFx._box(Vector3(1.2, 1.2, 1.6)), _paint(0.04), Vector3.ZERO, Vector3.ZERO)
-	AbilityFx._mesh(n, AbilityFx._box(Vector3(1.3, 0.2, 1.7)), _trim(0.04), Vector3(0, 0.3, 0), Vector3.ZERO)
-	# Solar wings: dark cell panels in a trim frame, with a faint teal sheen.
-	var cells := ArtDirection.trim_mat(Color("1E3A44"))
-	cells.emission_enabled = true
-	cells.emission = RECON.darkened(0.5)
-	cells.emission_energy_multiplier = 0.4
-	ArtDirection.add_ink(cells, 0.04)
-	for side in [-1.0, 1.0]:
-		AbilityFx._mesh(n, AbilityFx._box(Vector3(3.2, 0.06, 1.2)), cells, Vector3(side * 2.4, 0, 0), Vector3.ZERO)
-		for k in 3:
-			AbilityFx._mesh(n, AbilityFx._box(Vector3(0.05, 0.08, 1.22)), _trim(0.02), Vector3(side * (1.3 + k * 1.1), 0, 0), Vector3.ZERO)
-		AbilityFx._mesh(n, AbilityFx._cyl(0.06, 0.8), _trim(), Vector3(side * 0.8, 0, 0), Vector3(0, 0, 90))
-	var dish := CylinderMesh.new()
-	dish.top_radius = 0.7
-	dish.bottom_radius = 0.1
-	dish.height = 0.3
-	dish.radial_segments = 24
-	AbilityFx._mesh(n, dish, PropLook.body(Color("C8D2E6"), 0.04), Vector3(0, -0.85, 0), Vector3.ZERO)
-	PropLook.soften(n, NpcLook.STRUCTURE[2])
-	var lamp := AbilityFx._mesh(n, SphereMesh.new(), _glow(RECON, ArtDirection.CORE_ENERGY), Vector3(0, 0.75, 0), Vector3.ZERO)
-	lamp.scale = Vector3.ONE * 0.18
+	var lamp := n.get_node("Lamp")
 	var tw := lamp.create_tween().set_loops()
 	tw.tween_property(lamp, "scale", Vector3.ONE * 0.32, 0.25)
 	tw.tween_property(lamp, "scale", Vector3.ONE * 0.12, 0.35)
@@ -235,43 +214,12 @@ static func rail_hit(pos: Vector3, radius := 5.0, scorch_secs := 3.0) -> Node3D:
 
 # ------------------------------------------------------------ supply pod
 
-## The pod on the ground: a ribbed crate with glowing green seams and a beacon.
+## The pod on the ground (SharedGear.supply_pod), its team beacon pulsing.
 static func pod_model(team_col := POD) -> Node3D:
-	var n := Node3D.new()
+	var n := SharedGear.supply_pod(team_col)
 	n.name = "SupplyPod"
 	n.scale = Vector3.ONE * 1.4
-	var body := CylinderMesh.new()
-	body.top_radius = 0.55
-	body.bottom_radius = 0.75
-	body.height = 1.3
-	body.radial_segments = 8
-	AbilityFx._mesh(n, body, _paint(0.025), Vector3(0, 0.65, 0), Vector3.ZERO).set_meta("sharp", true)
-	for y in [0.35, 0.75, 1.1]:
-		var rib := CylinderMesh.new()
-		rib.top_radius = 0.75 - y * 0.15
-		rib.bottom_radius = rib.top_radius
-		rib.height = 0.12
-		rib.radial_segments = 8
-		AbilityFx._mesh(n, rib, _trim(0.02), Vector3(0, y, 0), Vector3.ZERO).set_meta("sharp", true)
-		var band := CylinderMesh.new()
-		band.top_radius = 0.765 - y * 0.15
-		band.bottom_radius = band.top_radius
-		band.height = 0.04
-		band.radial_segments = 8
-		AbilityFx._mesh(n, band, _glow(POD), Vector3(0, y, 0), Vector3.ZERO).set_meta("sharp", true)
-	var cap := CylinderMesh.new()
-	cap.top_radius = 0.2
-	cap.bottom_radius = 0.55
-	cap.height = 0.3
-	cap.radial_segments = 8
-	AbilityFx._mesh(n, cap, _trim(0.02), Vector3(0, 1.45, 0), Vector3.ZERO).set_meta("sharp", true)
-	# Four landing struts.
-	for k in 4:
-		var a := TAU * k / 4.0 + PI / 4.0
-		AbilityFx._mesh(n, AbilityFx._box(Vector3(0.12, 0.5, 0.12)), _trim(0.02), Vector3(cos(a) * 0.7, 0.2, sin(a) * 0.7), Vector3(sin(a) * 20.0, 0, -cos(a) * 20.0))
-	PropLook.soften(n, NpcLook.STRUCTURE[2])
-	var beacon := AbilityFx._mesh(n, SphereMesh.new(), PropLook.team_light(team_col), Vector3(0, 1.7, 0), Vector3.ZERO)
-	beacon.scale = Vector3.ONE * 0.22
+	var beacon := n.get_node("Beacon")
 	var tw := beacon.create_tween().set_loops()
 	tw.tween_property(beacon, "scale", Vector3.ONE * 0.34, 0.5)
 	tw.tween_property(beacon, "scale", Vector3.ONE * 0.2, 0.5)
