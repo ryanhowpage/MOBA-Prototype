@@ -666,7 +666,11 @@ static func passive(ev: Dictionary) -> void:
 		return
 	if rec.form == "kit":
 		cast_form(root, rec, sc * 0.8)
-	if _struck(ev, u, ev.get("tgt"), rec):
+	var on = ev.get("tgt")
+	if _struck(ev, u, on, rec):
+		return
+	if FxKit.of(rec.key) != null and _ok(on) and on != u and not viewer_sees(on):
+		# Nothing may point at an enemy the viewer can't see.
 		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return

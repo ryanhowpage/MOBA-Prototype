@@ -61,14 +61,20 @@ void fragment() {
 		float r = length(p);
 		float glow = exp(-max(r - 1.0, 0.0) * 2.4) * (1.0 - smoothstep(2.2, 3.0, r));
 		if (star > 0.5) {
-			float ray = pow(max(1.0 - abs(p.y) * 1.6, 0.0), 8.0) + pow(max(1.0 - abs(p.x) * 1.6, 0.0), 8.0);
-			a = glow * (0.8 + 0.5 * ray);
+			// Squared by hand here and below: pow() of 0 or less breaks on Direct3D 12.
+			vec2 ray = max(1.0 - abs(p) * 1.6, 0.0);
+			ray *= ray;
+			ray *= ray;
+			ray *= ray;
+			a = glow * (0.8 + 0.5 * (ray.x + ray.y));
 			col = mix(mid.rgb, hot.rgb * 1.6, glow * glow) * a;
 			a *= 0.35;
 		} else {
 			// Light bent round the edge: thin, white and brightest on top.
-			float ring = exp(-pow((r - 1.13) * 13.0, 2.0)) * (0.75 + 0.35 * clamp(p.y * -1.0, -1.0, 1.0));
-			float arc = exp(-pow((r - 1.42) * 7.0, 2.0)) * smoothstep(0.2, -1.0, p.y);
+			float in_ = (r - 1.13) * 13.0;
+			float off = (r - 1.42) * 7.0;
+			float ring = exp(-in_ * in_) * (0.75 + 0.35 * clamp(p.y * -1.0, -1.0, 1.0));
+			float arc = exp(-off * off) * smoothstep(0.2, -1.0, p.y);
 			float out_ = step(1.0, r);
 			col = hot.rgb * 2.0 * ring + mid.rgb * 1.2 * arc + deep.rgb * 0.55 * glow * out_;
 			a = clamp(ring + arc * 0.8 + glow * 0.45 * out_, 0.0, 1.0);

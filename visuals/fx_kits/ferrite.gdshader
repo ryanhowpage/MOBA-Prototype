@@ -39,7 +39,8 @@ float motif(vec2 p, float r, float a, float t) {
 	float s = abs(mod(a + 0.5*sector*mod(ring, 2.0), sector) - 0.5*sector) * r;
 	float d = fract(r*11.0);
 	float dash = (1.0 - smoothstep(0.004, 0.014, s*(0.5 + d))) * step(0.15, d) * step(d, 0.85);
-	float wave = 0.45 + 0.55*pow(0.5 + 0.5*sin(r*12.0 - t*7.0), 2.0);
+	float w = 0.5 + 0.5*sin(r*12.0 - t*7.0);
+	float wave = 0.45 + 0.55*w*w;
 	return dash * wave * inside;
 }
 

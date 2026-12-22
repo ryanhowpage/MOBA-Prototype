@@ -293,6 +293,17 @@ func _test_kit_safety() -> void:
 	to.visible = true
 	var seen := AbilityFx._struck({}, from, to, passive)
 	_check(seen and not hidden and counting.drawn == 1, "a passive is drawn on its target only while the viewer sees it")
+	var caster := Unit.new()
+	var foe := Unit.new()
+	for unit in [caster, foe]:
+		unit.set_process(false)
+		here.add_child(unit)
+	foe.visible = false
+	var before := get_tree().get_node_count_in_group("ability_fx")
+	AbilityFx.passive({"unit": caster, "tgt": foe, "st": "passive:ballast", "pe": "repel"})
+	# One root rides on the caster; nothing is drawn at or toward the target.
+	var drawn := get_tree().get_node_count_in_group("ability_fx") - before
+	_check(drawn <= 1, "a passive draws nothing at a target the viewer can't see (%d roots)" % drawn)
 	FxKit._kits["passive:ballast"] = kept
 	to.visible = true
 	var cord := StrandFx.cord(from, to, 1.0, ["1060C0", "60C0FF", "FFFFFF"], ["403020", "C0A060", "FFFFFF"])

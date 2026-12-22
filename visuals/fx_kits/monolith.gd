@@ -187,7 +187,7 @@ class Drift extends Node3D:
 	var _level := 0
 
 	func _process(_delta: float) -> void:
-		if _horizon == null:
+		if not is_instance_valid(_horizon):
 			_horizon = get_parent().get_node_or_null("EventHorizon")
 			return
 		var now: int = _horizon.level if _horizon.visible else 0

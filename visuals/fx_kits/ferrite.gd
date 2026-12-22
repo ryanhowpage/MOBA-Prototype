@@ -166,6 +166,7 @@ class Rails extends Node3D:
 	func _ready() -> void:
 		_sparks = AbilityFx.particles(self, {"tex": "spark", "col": Color(2.0, 1.4, 0.6), "size": 0.07, "amount": 30, "life": 0.35, "dir": Vector3.UP, "spread": 60.0,
 			"speed": 4.0, "gravity": Vector3(0, -11, 0), "sphere": 0.3, "world": true})
+		_sparks.emitting = false
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -177,8 +178,10 @@ class Rails extends Node3D:
 			return
 		var here := Vector3(target.global_position.x, 0, target.global_position.z)
 		visible = AbilityFx.viewer_sees(target)
+		_sparks.emitting = visible
 		global_position = here + Vector3(0, 0.15, 0)
-		if _last == Vector3.INF:
+		# Out of sight, or moved there in one go: no rails across the gap.
+		if not visible or _last == Vector3.INF or here.distance_to(_last) > 3.0:
 			_last = here
 		var way := here - _last
 		while way.length() >= STEP:
@@ -188,7 +191,7 @@ class Rails extends Node3D:
 			way = here - _last
 
 	func _lay(at: Vector3, way: Vector3) -> void:
-		if not visible or not Game.viewer_sees_landing(int(target.get("team")), at):
+		if not Game.viewer_sees_landing(int(target.get("team")), at):
 			return
 		var root := AbilityFx.spawn_root(at, 1.0)
 		if root == null:

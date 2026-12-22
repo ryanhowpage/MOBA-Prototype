@@ -51,14 +51,15 @@ void vertex() {
 	float life = max(INSTANCE_CUSTOM.y, 0.05);
 	float seed = INSTANCE_CUSTOM.z;
 	float into = clamp(t / max(min(enter, life * 0.5), 0.01), 0.0, 1.0);
-	into = 1.0 - pow(1.0 - into, 3.0);
+	// Cubed by hand here and below: pow() of 0 breaks on Direct3D 12.
+	into = 1.0 - (1.0 - into) * (1.0 - into) * (1.0 - into);
 	float off = clamp((t - life + leave) / max(leave, 0.01), 0.0, 1.0);
 	float gone = off * off;
 	float show = step(0.0, t) * step(t, life);
 	float a = INSTANCE_CUSTOM.w + spin * max(t, 0.0) + whirl * gone;
 	float r = COLOR.x * mix(from_r, 1.0, into) * mix(1.0, to_r, gone);
 	float y = COLOR.y + from_y * (1.0 - into) + to_y * gone + bob * sin(TIME * 2.1 + seed * 40.0) * into;
-	vec3 s = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	vec3 s = max(vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)), vec3(0.0001));
 	float size = min(into * 1.6, 1.0) * (1.0 - smoothstep(0.55, 1.0, off)) * show * mix(1.0, near, clamp(cos(a), 0.0, 1.0));
 	up = clamp(VERTEX.y, 0.0, 1.0);
 	mat3 way = turn_y(a) * turn_x(lean) * turn_y(tumble * t * (0.5 + seed)) * turn_x(tumble * t * (0.4 + COLOR.z) + step(0.001, abs(tumble)) * seed * 6.3);
@@ -74,6 +75,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
-	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
+	float edge = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
+	edge = edge * edge * edge;
 	EMISSION = high.rgb * glow * (edge + lit * 1.5);
 }
