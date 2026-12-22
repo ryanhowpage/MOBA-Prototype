@@ -31,7 +31,7 @@ void fragment() {
 	// The near wall is lower and thinner: people stand behind it.
 	float near = smoothstep(-0.1, 0.9, sin(a));
 	float reach = mix(1.0, 0.45, near) * shown;
-	float veil = smoothstep(reach, reach * 0.15, high + (n - 0.5) * 0.55) * mix(0.82, 0.5, near);
+	float veil = (1.0 - smoothstep(reach * 0.15, reach + 0.001, high + (n - 0.5) * 0.55)) * mix(0.82, 0.5, near);
 	float rim = exp(-high * mix(16.0, 26.0, near)) * (0.55 + 0.7 * n);
 	float lick = smoothstep(0.62, 0.85, n) * exp(-high * 4.5) * 0.55;
 	float glow = (rim + lick) * shown;

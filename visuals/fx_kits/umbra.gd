@@ -65,6 +65,9 @@ func dash(u, _rec: Dictionary) -> bool:
 	f.linger = 0.8
 	if not AbilityFx.spawn_into_world(f, u.global_position + f.offset):
 		return true
+	var seen := Seen.new()
+	seen.unit = u
+	f.add_child(seen)
 	AbilityFx.particles(f, {"tex": "smoke", "col": Color(0.05, 0.03, 0.09, 0.85), "add": false, "sphere": 0.5, "amount": 48, "life": 0.6,
 		"speed": 0.5, "spread": 180.0, "size": 0.75, "grow": 1.5, "world": true})
 	AbilityFx.particles(f, {"tex": "dot", "col": Color(1.8, 1.35, 0.4, 1.0), "sphere": 0.55, "amount": 26, "life": 0.5,
@@ -139,6 +142,20 @@ func idle(root: Node3D, _rec: Dictionary, champ) -> void:
 	var sc: float = AbilityFx._scale(champ)
 	AbilityFx.particles(root, {"tex": "smoke", "col": Color(0.05, 0.03, 0.09, 0.5), "add": false, "ring": [0.35 * sc, 0.6 * sc], "pos": Vector3(0, 0.12, 0),
 		"amount": 9, "life": 1.3, "speed": 0.25, "dir": Vector3.UP, "spread": 40.0, "size": 0.55 * sc, "grow": 1.4, "world": true})
+
+
+## Hides a dash's light while the viewer can't see who is dashing.
+class Seen extends Node:
+	var unit
+
+	func _process(_delta: float) -> void:
+		var dash := get_parent() as AbilityFx.Follow
+		if dash._done:
+			return
+		dash.visible = AbilityFx.viewer_sees(unit)
+		for n in dash.get_children():
+			if n is CPUParticles3D:
+				n.emitting = dash.visible
 
 
 # ----------------------------------------------------------------- pieces

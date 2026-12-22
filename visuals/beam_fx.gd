@@ -396,7 +396,7 @@ static func prefire(u, t, rec: Dictionary) -> bool:
 	# Where it hit: the shooter's own kit, or a plain burst.
 	if AbilityFx._struck({"pe": "prefire"}, u, t, rec):
 		return true
-	var hit := AbilityFx.spawn_root(b, 0.6)
+	var hit := AbilityFx.spawn_root(b, 0.6) if AbilityFx.viewer_sees(t) else null
 	if hit != null:
 		AbilityFx.burst(hit, Vector3.ZERO, rec, 0.5)
 		AbilityFx.shock_ring(hit, Vector3(0, -0.9, 0), rec.color, 0.9, 0.3, 0.08)

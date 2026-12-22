@@ -52,7 +52,7 @@ void vertex() {
 	tilt = INSTANCE_CUSTOM.w;
 	float lit = smoothstep(0.0, max(min(dawn, life * 0.4), 0.01), t);
 	shown = lit * (1.0 - smoothstep(life - min(dusk, life * 0.5), life, t)) * step(0.0, t);
-	float size = length(MODEL_MATRIX[1].xyz) * mix(swell.x, swell.y, 1.0 - pow(1.0 - u, 2.0)) * (0.35 + 0.65 * lit);
+	float size = length(MODEL_MATRIX[1].xyz) * mix(swell.x, swell.y, 1.0 - (1.0 - u) * (1.0 - u)) * (0.35 + 0.65 * lit);
 	vec3 at = MODEL_MATRIX[3].xyz + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * 2.0 * reach * size * step(0.001, shown);
 	height = at.y;
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
@@ -73,7 +73,7 @@ void fragment() {
 	float out_ = max(r - 1.0, 0.0) / (reach - 1.0);
 	// Streamers: long uneven rays that drift outward.
 	float ray = 0.6 * noise(vec3(way * 2.6 + seed * 9.0, r * 0.7 - t * 0.7)) + 0.4 * noise(vec3(way * 6.5 - seed * 5.0, r * 1.1 - t * 1.3));
-	float halo = pow(max(1.0 - out_, 0.0), 3.2);
+	float halo = pow(max(1.0 - out_, 0.00001), 3.2);
 	vec3 col;
 	float a;
 	if (kind == 1) {
@@ -90,9 +90,9 @@ void fragment() {
 		a = clamp(lit + shade + glow * 0.55, 0.0, 1.0);
 	} else if (kind == 2) {
 		// The eclipse: a black disc, a burning rim, and the corona behind it.
-		float rim = exp(-pow(abs(r - 1.02) * 11.0, 1.4));
+		float rim = exp(-pow(max(abs(r - 1.02) * 11.0, 0.00001), 1.4));
 		float bead = exp(-dot(p - side * 1.02, p - side * 1.02) * 16.0);
-		float stream = (1.0 - inside) * pow(max(1.0 - out_, 0.0), 2.0) * smoothstep(0.20, 0.85, ray + 0.25 * halo) * 1.15;
+		float stream = (1.0 - inside) * max(1.0 - out_, 0.0) * max(1.0 - out_, 0.0) * smoothstep(0.20, 0.85, ray + 0.25 * halo) * 1.15;
 		float glow = (1.0 - inside) * halo * 0.65;
 		vec3 night = vec3(0.012, 0.006, 0.022) + deep.rgb * 0.05 * smoothstep(0.55, 1.0, r);
 		float fire = clamp(stream + glow, 0.0, 1.2);
@@ -109,7 +109,7 @@ void fragment() {
 		float heat = clamp(0.30 + 0.75 * z + (grain - 0.5) * 0.9, 0.0, 1.0);
 		vec3 face = mix(deep.rgb * 1.15, mid.rgb * 1.6, smoothstep(0.05, 0.45, heat));
 		face = mix(face, hot.rgb * 2.4, smoothstep(0.42, 0.95, heat));
-		float lick = (1.0 - inside) * pow(max(1.0 - out_, 0.0), 2.2) * smoothstep(0.25, 0.95, ray + 0.55 * halo) * 1.1;
+		float lick = (1.0 - inside) * pow(max(1.0 - out_, 0.00001), 2.2) * smoothstep(0.25, 0.95, ray + 0.55 * halo) * 1.1;
 		float glow = (1.0 - inside) * halo * 0.75;
 		float fire = clamp(lick + glow, 0.0, 1.2);
 		col = face * inside + mix(deep.rgb, mid.rgb * 1.5, smoothstep(0.1, 0.8, fire)) * fire;

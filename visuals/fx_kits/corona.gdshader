@@ -27,7 +27,7 @@ float motif(vec2 p, float r, float a, float t) {
 	}
 	if (pattern == 2) {
 		// Coronal hole: arches of light with a gap in the middle.
-		float ray = pow(abs(cos(a * 5.0)), 3.0);
+		float ray = pow(max(abs(cos(a * 5.0)), 0.00001), 3.0);
 		return line(r - 0.34 - 0.1 * ray, 0.05) + 0.6 * line(r - 0.52 - 0.18 * ray, 0.03) + 0.4 * line(r - 0.24, 0.03);
 	}
 	if (pattern == 3) {
@@ -55,7 +55,7 @@ vec3 paint(vec3 col, float body, float r, float a, float t) {
 	// The spot, off to one side, with filaments drawn into it.
 	vec2 q = p - vec2(0.10, -0.06);
 	float d = length(q) + 0.05 * vnoise(q * 9.0 + t * 0.2);
-	float comb = 0.5 + 0.5 * sin(atan(q.y, q.x) * 26.0 + 3.0 * vnoise(q * 6.0));
+	float comb = 0.5 + 0.5 * sin(atan(q.y, q.x + 0.00001) * 26.0 + 3.0 * vnoise(q * 6.0));
 	face = mix(mix(vec3(0.30, 0.11, 0.0), vec3(0.85, 0.45, 0.03), comb), face, smoothstep(0.27, 0.40, d));
 	face = mix(vec3(0.05, 0.015, 0.0), face, smoothstep(0.13, 0.22, d));
 	return face * body * 0.9;

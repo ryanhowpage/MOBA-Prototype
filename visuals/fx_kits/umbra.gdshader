@@ -21,7 +21,7 @@ float gold(vec2 p, float r, float a, float t) {
 		for (int i = 0; i < 5; i++) {
 			float b = float(i) * 1.2566 + 0.3;
 			vec2 q = p - 0.5 * vec2(cos(b), sin(b));
-			g = max(g, smoothstep(0.17, 0.15, length(q)) * smoothstep(0.13, 0.16, length(q - vec2(0.07, 0.03))));
+			g = max(g, (1.0 - smoothstep(0.15, 0.17, length(q))) * smoothstep(0.13, 0.16, length(q - vec2(0.07, 0.03))));
 		}
 		return g;
 	}

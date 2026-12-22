@@ -102,6 +102,9 @@ func dash(u, _rec: Dictionary) -> bool:
 	f.linger = 0.7
 	if not AbilityFx.spawn_into_world(f, u.global_position + f.offset):
 		return true
+	var seen := Seen.new()
+	seen.unit = u
+	f.add_child(seen)
 	for i in 2:
 		var trail := Ribbon.new()
 		trail.lead = f
@@ -150,8 +153,22 @@ class Guard extends Node3D:
 	func _process(delta: float) -> void:
 		_t += delta
 		rotation.y += delta * 4.5
-		if _t > 0.2 and (not AbilityFx._ok(unit) or unit.parry_time <= 0.0):
+		if _t > 0.35 and (not AbilityFx._ok(unit) or unit.parry_time <= 0.0):
 			queue_free()
+
+
+## Hides a dash's light while the viewer can't see who is dashing.
+class Seen extends Node:
+	var unit
+
+	func _process(_delta: float) -> void:
+		var dash := get_parent() as AbilityFx.Follow
+		if dash._done:
+			return
+		dash.visible = AbilityFx.viewer_sees(unit)
+		for n in dash.get_children():
+			if n is CPUParticles3D:
+				n.emitting = dash.visible
 
 
 ## A band of light left along the way something moved.
