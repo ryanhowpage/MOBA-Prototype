@@ -22,6 +22,9 @@ var shader: Shader
 var grounds: Array = []
 ## Projectile heads that head() can draw.
 var shapes: Array = []
+## Which of those are wave fronts as wide as what they hit. They get a team
+## band along their foot, like the plain "front", and not a round halo.
+var fronts: Array = []
 
 ## Recipe key or Voyager id -> its kit, or null.
 static var _kits := {}
