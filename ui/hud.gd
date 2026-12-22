@@ -45,7 +45,10 @@ var _post_game: PostGameScreen
 var _objective_status := Label.new()
 var _recall: ProgressBar
 var _help_scroll := ScrollContainer.new()
+## What the box holds: the Basics reminder text, or the full controls list.
+var _help_box := VBoxContainer.new()
 var _help: Label
+var _controls_card := ControlsCard.new()
 var _items: InventoryBar
 var _shop: ShopPanel
 ## Buy Next button and the quick-buy queue, over the item grid.
@@ -87,6 +90,8 @@ var _menu_button: Button
 ## Width of the controls reminder box (top right). Long lines wrap inside it,
 ## only between hints, never in the middle of one.
 const HELP_WIDTH := 430.0
+## Space between the box's edge and its text.
+const HELP_PAD := 12.0
 ## Longest hint, in letters, that stays on one line of the Controls list.
 const HINT_WHOLE_MAX := 52
 ## Top of the controls reminder box, under the corner buttons.
@@ -214,7 +219,7 @@ func _ready() -> void:
 		_buffs = TeamBuffBar.new()
 		_buffs.champ = champ
 		add_child(_buffs)
-		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y + 18)
+		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
@@ -252,26 +257,25 @@ func _ready() -> void:
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_help_scroll)
-	_help.reparent(_help_scroll)
-	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_scroll.add_child(_help_box)
+	_help.reparent(_help_box)
+	_help_box.add_child(_controls_card)
 	_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_help_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	# A see-through dark backing keeps the list readable over bright map
-	# areas, and its margin keeps the text clear of the scroll bar.
-	var help_box := StyleBoxFlat.new()
-	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
-	help_box.set_corner_radius_all(DarkRelay.R_CTL)
-	help_box.corner_detail = 1
-	help_box.content_margin_left = 8
-	help_box.content_margin_right = 10
-	help_box.content_margin_top = 4
-	help_box.content_margin_bottom = 4
+	# A dark panel keeps the list readable over the map, and its margin keeps
+	# the text clear of the scroll bar.
+	var help_box := DarkRelay.panel_style(DarkRelay.HULL_EDGE, 1, DarkRelay.R_CTL)
+	help_box.content_margin_left = HELP_PAD
+	help_box.content_margin_right = HELP_PAD
+	help_box.content_margin_top = 6
+	help_box.content_margin_bottom = 10
 	_help_scroll.add_theme_stylebox_override("panel", help_box)
 	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, HELP_TOP, -16, HELP_TOP)
-	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.visibility_changed.connect(_sync_help_box)
+	_help_box.visibility_changed.connect(_sync_help_box)
 	_build_corner_buttons()
-	_help.resized.connect(_place_feed)
+	_help_box.minimum_size_changed.connect(_place_feed)
 	_help_scroll.visibility_changed.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
 	_load_help_state()
@@ -407,7 +411,7 @@ func toggle_controls() -> void:
 ## first-match Basics card or the full list. Folded, the Controls button
 ## stands in for it.
 func _sync_help_box() -> void:
-	_help_scroll.visible = _help.visible and (_help_expanded or _basics_tween != null)
+	_help_scroll.visible = _help_box.visible and (_help_expanded or _basics_tween != null)
 
 
 func _set_help_expanded(on: bool) -> void:
@@ -424,6 +428,9 @@ func _refresh_help_text() -> void:
 	_refresh_corner_tooltips()
 	if _help_scroll.is_inside_tree():
 		_sync_help_box()
+	# The Basics reminder is plain text; the full list is the card.
+	_help.visible = _basics_tween != null or not _help_expanded
+	_controls_card.visible = not _help.visible
 	if _basics_tween != null:
 		_help.text = _keep_hints_whole([
 			"Basics   Right-Click: Move / Attack",
@@ -435,30 +442,58 @@ func _refresh_help_text() -> void:
 	if not _help_expanded:
 		_help.text = _keep_hints_whole(["%s: Controls" % _k("toggle_controls")])
 		return
-	_help.text = _keep_hints_whole([
-		"Right-Click: Move / Attack   %s + Left-Click: Attack-Move   %s: Stop   %s (Hold): Voyagers Only" % [_k("attack_move"), _k("stop"), _k("target_champions_only")],
-		"%s: Abilities At Cursor   %s: Learn A Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
-				_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
-		"%s: Use The Item In That Slot (Drag Items To Rearrange)   %s: Ward" % [_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), _k("place_ward")],
-		"%s: Utility Spells   %s: Talent Or Stat Point" % [_ks(["spell_1", "spell_2"]),
-				_ks(["talent_1", "talent_2", "talent_3", "talent_4"])],
-		"%s: Recall   %s: Base Teleport" % [_k("recall"), _k("base_teleport")],
-		"%s: Recapture / Pick Up / Use Cell   %s: Last-Hit Helper" % [_k("interact"), _k("toggle_last_hit_helper")],
-		"Click The Strip To Buy Ordnance From Pool Gold   %s: Relic" % _k("relic_active"),
-		"%s: Shop (At Your Fountain Or While Dead)   %s (Hold): Scoreboard   %s: Attack Range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
-		"%s: Center Camera   %s: Camera Lock   Wheel: Zoom   %s / %s (Drag): Pan" % [_k("center_camera"), _k("toggle_camera_lock"),
-				_ks(["camera_pan_up", "camera_pan_down", "camera_pan_left", "camera_pan_right"]), _k("camera_drag")],
-		"%s (Hold) Or Ally Portrait: Look At An Ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
-				("   %s (Hold): Newest Alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
-		"Relay Prime 5v5: Hold The Enemy Jammer Ring After 8:30 To Unlock Team Ordnance.",
-		"Minimap: Left-Click / Drag To Look   Right-Click To Move   Ctrl + Drag: Draw For Your Team",
-		"%s (Hold) Or Alt + Left-Click (Drag): Ping Wheel   Tap: Quick Ping (Map Or Minimap)   Ping On An Enemy: Track It" % _k("ping"),
-		"Alt + Left-Click An Ability, Spell, Item Or Objective Timer: Tell Your Team Its Cooldown",
-		"%s: Team Chat   %s: All Chat   Click A Name In Chat: Mute" % [_k("chat_team"), _k("chat_all")],
-		"Menu Or %s: Settings And Key Bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],
-		"%s: Surrender Vote / Vote Yes   %s: Vote No" % [_k("surrender"), _k("surrender_no")],
-		"Controls Button: Hide This List",
-	])
+	# The card shows the list; the label keeps the same wording as plain text.
+	var sections := controls_sections()
+	_controls_card.set_sections(sections, HELP_WIDTH - 2.0 * HELP_PAD - 12.0)
+	_help.text = _keep_hints_whole(sections.map(func(section: Array) -> String:
+		return "   ".join(section[1].map(func(e: Array) -> String: return "%s: %s" % e))))
+
+
+## Every control with the player's own keys, as [title, [[keys, action], ...]]
+## per group, for the controls list.
+func controls_sections() -> Array:
+	var camera := [
+		[_k("center_camera"), "Center Camera"], [_k("toggle_camera_lock"), "Camera Lock"], ["Wheel", "Zoom"],
+		["%s / %s (Drag)" % [_ks(["camera_pan_up", "camera_pan_down", "camera_pan_left", "camera_pan_right"]), _k("camera_drag")], "Pan"],
+		["%s (Hold)" % _ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]), "Look At An Ally (Or Hold Their Portrait)"],
+	]
+	if Display.camera_option("alert_key"):
+		camera.append(["%s (Hold)" % _k("camera_alert"), "Newest Alert"])
+	return [
+		["Move And Fight", [
+			["Right-Click", "Move / Attack"], ["%s + Left-Click" % _k("attack_move"), "Attack-Move"],
+			[_k("stop"), "Stop"], ["%s (Hold)" % _k("target_champions_only"), "Voyagers Only"],
+			[_ks(["ability_q", "ability_w", "ability_e", "ability_r"]), "Abilities At Cursor"],
+			[_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"]), "Learn A Rank"],
+			[_ks(["spell_1", "spell_2"]), "Utility Spells"],
+			[_ks(["talent_1", "talent_2", "talent_3", "talent_4"]), "Talent Or Stat Point"],
+			[_k("toggle_range"), "Attack Range"], [_k("toggle_last_hit_helper"), "Last-Hit Helper"],
+		]],
+		["Items And Base", [
+			[_k("recall"), "Recall"], [_k("base_teleport"), "Base Teleport"],
+			[_k("place_ward"), "Ward"], [_k("relic_active"), "Relic"],
+			[_k("toggle_shop"), "Shop (At Your Fountain Or While Dead)"],
+			[_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), "Use The Item In That Slot (Drag Items To Rearrange)"],
+			[_k("interact"), "Recapture / Pick Up / Use Cell"],
+		]],
+		["Team Ordnance (Relay Prime 5v5)", [
+			["Jammer", "Hold The Enemy Ring After 8:30 To Unlock It"],
+			["Click The Strip", "Buy Ordnance From Pool Gold"],
+		]],
+		["Camera And Minimap", camera + [
+			["Left-Click Minimap", "Look"], ["Right-Click Minimap", "Move"],
+			["Ctrl + Drag Minimap", "Draw For Your Team"],
+		]],
+		["Team", [
+			["%s (Hold) Or Alt + Left-Click" % _k("ping"), "Ping Wheel"],
+			["Tap %s" % _k("ping"), "Quick Ping (Ping An Enemy To Track It)"],
+			["Alt + Left-Click", "Tell Your Team An Ability, Item Or Timer"],
+			[_k("chat_team"), "Team Chat"], [_k("chat_all"), "All Chat"],
+			["Click A Name", "Mute In Chat"], [_k("scoreboard") + " (Hold)", "Scoreboard"],
+			[_k("surrender"), "Surrender Vote / Yes"], [_k("surrender_no"), "Vote No"],
+			[_k("main_menu"), "Menu: Settings, Key Bindings, %s, Leave" % ("Pause" if online else "Change Voyager")],
+		]],
+	]
 
 
 ## Joins the reminder's lines. Each line holds hints three spaces apart; the
@@ -511,8 +546,9 @@ func _refresh_side_panels() -> void:
 		return
 	var help_on := not _overlay_open and not (_shop != null and _shop.visible) and not Game.game_over
 	_feed.visible = help_on and not (_note != null and _note.is_open())
-	if _help.visible != help_on:
-		_help.visible = help_on
+	if _help_box.visible != help_on:
+		_help_box.visible = help_on
+		_sync_help_box()
 	for c in [_objectives]:
 		if c != null and is_instance_valid(c):
 			c.visible = not _overlay_open
@@ -693,10 +729,14 @@ func _place_feed() -> void:
 	if _help != null and _help_scroll.visible:
 		var help_bottom := top - 8.0
 		if _help_scroll.get_rect().position.x >= center_x + half_width + 8.0:
-			help_bottom = screen.y
+			help_bottom = screen.y - 8.0
+			# Stop above the minimap and the ally portraits when they are below it.
+			for c in [_minimap, _portraits]:
+				if c != null and c.visible and c.get_rect().end.x > _help_scroll.get_rect().position.x and c.get_rect().position.y > screen.y * 0.4:
+					help_bottom = minf(help_bottom, c.get_rect().position.y - 8.0)
 		# The backing's top and bottom margins add to the text's height.
 		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
-		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
+		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help_box.get_combined_minimum_size().y + pad_y)
 	_feed.max_height = bottom - top
 	_anchor(_feed, 0, 0, 0, 0, center_x - half_width, top, center_x + half_width, bottom)
 
@@ -1201,7 +1241,7 @@ func _on_slot_dropped(from: int, to: int) -> void:
 
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
-	_help.hide()
+	_help_box.hide()
 	_show_post_game(winner_team)
 
 
@@ -1215,7 +1255,7 @@ func _show_post_game(winner_team: int) -> void:
 	else:
 		rows = MatchStats.summary_rows(winner_team)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(DarkRelay.VOID, 0.72)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_anchor(dim, 0, 0, 1, 1, 0, 0, 0, 0)
@@ -1252,7 +1292,5 @@ func _show_post_game(winner_team: int) -> void:
 		move_child(_chat, get_child_count() - 1)
 	if _note != null:
 		move_child(_note, get_child_count() - 1)
-	var h := _post_game.height()
-	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
 	_post_game.visibility_changed.connect(func() -> void:
 		dim.visible = _post_game.visible)
