@@ -115,7 +115,7 @@ const SURFACE := {
 	"kessler": "brushed", "payload": "canvas", "coil": "brushed", "equinox": "plates", "umbra": "hex",
 	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
 	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
-	"sharkbite": "scale",
+	"sharkbite": "scale", "flashpoint": "canvas",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {
