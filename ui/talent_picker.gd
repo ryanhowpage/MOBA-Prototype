@@ -62,8 +62,12 @@ func _process(_delta: float) -> void:
 	visible = tier != null
 	if tier == null or (tier.level == _tier_shown and Keybinds.version == _keys_shown):
 		return
-	_tier_shown = tier.level
 	_keys_shown = Keybinds.version
+	_show_tier(tier)
+
+
+func _show_tier(tier: TalentTier) -> void:
+	_tier_shown = tier.level
 	_side.text = "Level %d" % tier.level
 	for i in _cards.size():
 		var card: PickCard = _cards[i]
@@ -73,7 +77,8 @@ func _process(_delta: float) -> void:
 
 
 ## Puts talent `opt` on `card`: its name and text, and the picture of the
-## ability it changes (or the passive), or a sign for its stat.
+## ability it changes (the passive for passive and pet talents, the Voyager's
+## portrait when it changes several abilities), or a sign for its stat.
 func _fill(card: PickCard, opt: TalentOption) -> void:
 	card.title = opt.display_name
 	card.body = opt.description
@@ -81,14 +86,29 @@ func _fill(card: PickCard, opt: TalentOption) -> void:
 	card.badge = ""
 	card.glyph = PickCard.glyph_for(opt.stats)
 	var keys := opt.ability_keys()
-	if not keys.is_empty() and champ.abilities.has(keys[0]):
-		card.picture = AbilityIcons.champion(champ.data, champ.abilities[keys[0]])
-		card.badge = Keybinds.short_label("ability_" + String(keys[0]).to_lower(), keys[0])
+	if keys.size() > 1:
+		card.picture = AbilityIcons.portrait(champ.data)
+	elif keys.size() == 1:
+		_show_ability(card, keys[0])
 	elif opt.stats.is_empty() and champ.data != null and champ.data.passive != null:
-		# Changes the passive, or a pet or drone that comes with it.
 		card.picture = AbilityIcons.champion(champ.data, champ.data.passive)
 		card.badge = "P"
 	card.refresh(CARD_W)
+
+
+## The picture and live key of ability `key`. "CQ" to "CR" are the other
+## form's abilities (Sharkbite, Zerus), cast with the same keys. Reads the
+## Voyager's base abilities, so the form it is in now makes no difference.
+func _show_ability(card: PickCard, key: String) -> void:
+	var other_form := key.length() == 2 and key.begins_with("C")
+	var slot := key.substr(1) if other_form else key
+	var ability: AbilityData = champ.base_abilities.get(slot)
+	if ability != null and other_form:
+		ability = ability.alternate_form()
+	if ability == null:
+		return
+	card.picture = AbilityIcons.champion(champ.data, ability)
+	card.badge = Keybinds.short_label("ability_" + slot.to_lower(), slot)
 
 
 func _on_pressed(i: int) -> void:

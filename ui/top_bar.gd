@@ -39,6 +39,8 @@ var roster := true
 
 ## Most towers each team has had, so destroyed ones still show as dark pips.
 var _tower_peak := [0, 0, 0]
+## Any team has a tournament name, so the name tabs show.
+var _named := false
 
 
 ## The bar's size for the teams in play.
@@ -75,10 +77,12 @@ func _draw() -> void:
 			teams[u.team].append(u)
 			kills[u.team] += u.kills
 			gold[u.team] += Scoreboard.net_worth(u)
-		elif u is Tower and not u.is_recaptured:
+		elif u is Tower and u.alive and not u.is_recaptured:
 			towers[u.team] += 1
 	# Destroyed towers are freed, so remember the most each team has had.
+	_named = false
 	for team in Game.teams():
+		_named = _named or Game.team_name(team) != Game.TEAM_NAMES[team]
 		_tower_peak[team] = maxi(_tower_peak[team], towers[team])
 	if not roster or get_viewport_rect().size.x < ROSTER_MIN_WIDTH:
 		teams = [[], [], []]
@@ -214,7 +218,7 @@ func _draw_pips(r: Rect2, team: int, standing: int, d: float) -> void:
 ## A tournament team name in a tab under its side. Nothing when every team has
 ## its default name.
 func _draw_name_tab(r: Rect2, team: int) -> void:
-	if not Game.teams().any(func(t: int) -> bool: return Game.team_name(t) != Game.TEAM_NAMES[t]):
+	if not _named:
 		return
 	draw_rect(r, DarkRelay.UI_BG)
 	draw_rect(Rect2(r.position.x, r.end.y - 2, r.size.x, 2), Game.team_color(team))

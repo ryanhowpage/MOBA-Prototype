@@ -335,13 +335,32 @@ func _check_match() -> void:
 	var picker := TalentPicker.new()
 	picker.champ = coil
 	add_child(picker)
+	picker.anchor_top = 1.0
+	picker.anchor_bottom = 1.0
+	picker.offset_top = -100.0
+	picker.offset_bottom = -100.0
 	coil.talent_picks.erase(25)
 	coil.skill_points = 1
 	await _frames(2)
 	_check(picker.visible and picker._cards[0].body == coil.talent_tiers()[3].options[0].description, "the talent picker shows what each option does")
 	_check(picker._cards.all(func(c) -> bool: return c.picture != null and c.badge != ""), "each card shows the picture and key of the ability it changes")
 	_check(picker._cards.all(func(c) -> bool: return c.size.y >= c._height(TalentPicker.CARD_W)), "the cards are tall enough for their text")
+	# Pinned by its bottom edge as in the HUD: a tier with shorter text shrinks it.
+	var tall := picker.size.y
+	var bottom := picker.get_rect().end.y
+	var short_tier := TalentTier.new()
+	short_tier.level = 99
+	for i in 2:
+		var o := TalentOption.new()
+		o.display_name = "Short"
+		o.stats = {"max_hp": 10.0}
+		short_tier.options.append(o)
+	picker.set_process(false)
+	picker._show_tier(short_tier)
+	await _frames(2)
+	_check(picker.size.y < tall and is_equal_approx(picker.get_rect().end.y, bottom), "the picker shrinks for shorter talents and keeps its bottom edge (%.0f to %.0f)" % [tall, picker.size.y])
 	picker.queue_free()
+	_check_talent_pictures()
 
 	print("\n== Online")
 	var server := DedicatedServer.new()
@@ -349,3 +368,33 @@ func _check_match() -> void:
 	_check(state.has("charges") and state["charges"].get("W", -1) == beepis.charges_ready("W"), "the server sends charges with the private state")
 	_check(DedicatedServer.PROTOCOL_VERSION >= 12, "protocol version bumped (%d)" % DedicatedServer.PROTOCOL_VERSION)
 	server.free()
+
+
+## Every talent that changes one ability shows that ability's own picture and
+## key, whatever form the Voyager is in; one that changes several shows neither.
+func _check_talent_pictures() -> void:
+	var picker := TalentPicker.new()
+	add_child(picker)
+	var wrong := []
+	for file in ["sharkbite", "zerus", "hawser", "beepis"]:
+		var c := Champion.new()
+		c.data = load("res://data/%s.tres" % file)
+		for a in c.data.abilities:
+			c.base_abilities[a.key] = a
+		picker.champ = c
+		for t in c.data.talents:
+			for opt in t.options:
+				var card: PickCard = picker._cards[0]
+				picker._fill(card, opt)
+				var keys: Array = opt.ability_keys()
+				if keys.size() == 1:
+					var want := "%s_%s.png" % [file, String(keys[0]).to_lower()]
+					var got := card.picture.resource_path.get_file() if card.picture != null else "none"
+					if got != want or card.badge != String(keys[0]).right(1):
+						wrong.append("%s: %s with %s" % [opt.display_name, got, card.badge])
+				elif keys.size() > 1 and (card.picture != AbilityIcons.portrait(c.data) or card.badge != ""):
+					wrong.append("%s: badge %s" % [opt.display_name, card.badge])
+		picker.champ = null
+		c.free()
+	_check(wrong.is_empty(), "talent cards show the ability they change %s" % ("" if wrong.is_empty() else str(wrong)))
+	picker.queue_free()

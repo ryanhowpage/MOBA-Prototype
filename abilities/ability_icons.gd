@@ -75,7 +75,7 @@ static func face(d: ChampionData) -> Texture2D:
 static func small(tex: Texture2D, side: int, part := Rect2(0, 0, 1, 1)) -> Texture2D:
 	if tex == null:
 		return null
-	var key := "small:%d:%d" % [tex.get_instance_id(), side]
+	var key := "small:%d:%d:%s" % [tex.get_instance_id(), side, part]
 	if not _cache.has(key):
 		var img := tex.get_image()
 		if img == null:
