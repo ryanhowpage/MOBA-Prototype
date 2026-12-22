@@ -387,6 +387,20 @@ static func _scrap_hound(leader: bool) -> Node3D:
 		for s in [-1.0, 1.0]:
 			_mi(body, _box(0.22, 0.32, 0.5), hull, Vector3(s * 0.38, 0.25, 0.35), Vector3(-10, 0, s * -25.0))
 			_mi(body, _cyl(0.0, 0.07, 0.35, 4), DarkRelay.glow_mat(nc.lightened(0.2), 2.4), Vector3(s * 0.45, 0.5, 0.35), Vector3(0, 0, s * -30.0))
+	# Pivots for the sculpted pieces that move on their own. They come last, so
+	# the parts above keep their places in the model.
+	rig.pose_part("tail", tail)
+	var tip := _pivot(tail, "", Vector3(0, 0.27, -0.125))
+	rig.pose_part("tail_tip", tip)
+	for key in ["fl", "fr", "bl", "br"]:
+		rig.pose_part("paw_" + key, _pivot(rig.parts["knee_" + key], "", Vector3(0, -0.26, 0.0)))
+	for s in [-1.0, 1.0]:
+		rig.pose_part("ear_r" if s > 0 else "ear_l", _pivot(head, "", Vector3(s * 0.14, 0.14, -0.06)))
+	# Three spine fins that can bristle, front to back.
+	for i in 3:
+		rig.pose_part("hackle%d" % i, _pivot(body, "", Vector3(0, 0.27 - i * 0.03, 0.27 - i * 0.29)))
+	# The snapped chain hanging from its collar.
+	rig.pose_part("chain", _pivot(body, "", Vector3(0, -0.08, 0.66)))
 	return rig
 
 
