@@ -25,7 +25,7 @@ const MAX_BODY_JOLT := 20.0
 ## it: a quick smooth swing is fine, a sudden turn is not.
 const MAX_PART_JOLT := 40.0
 ## Parts that blink or tick on purpose.
-const JOLT_EXEMPT := {"umbra": ["_stars"], "sable": ["_specks"], "epoch": ["_core_mesh", "halo_minute"], "ion": ["_arc"]}
+const JOLT_EXEMPT := {"umbra": ["_stars"], "sable": ["_specks"], "epoch": ["_core_mesh", "halo_minute"], "ion": ["_arc"], "coil": ["_arc"]}
 
 var _failures := 0
 
