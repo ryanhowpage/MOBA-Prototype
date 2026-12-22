@@ -581,7 +581,7 @@ def arm(b, name, side):
               tr(0, -.250, -.066) @ rot(y=180))
     if side > 0:  # short, so nothing comes through the shield it carries
         low.plate(faceted([(-.370, .070, .076), (-.355, .078, .084), (-.300, .082, .088), (-.290, .074, .080)]), PLATE)
-        low(k.fist(1, .018), PAINT, tr(0, -.405, -.020) @ rot(x=50) @ vm.scl(1.15, 1.0, 1.1), hexa=DARK)
+        low(k.fist(-1, .018), PAINT, tr(0, -.405, -.020) @ rot(x=50) @ vm.scl(1.15, 1.0, 1.1), hexa=DARK)
         return
     # The hammer hand: a flared cuff and a fist as big as the helm.
     low.plate(faceted([(-.475, .124, .130), (-.450, .134, .142), (-.330, .096, .102), (-.310, .084, .090)]), PLATE)

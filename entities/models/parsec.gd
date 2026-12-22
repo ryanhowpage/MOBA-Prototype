@@ -15,6 +15,12 @@ var _pack: Node3D
 var _jets: Array[MeshInstance3D] = []
 var _jet_mat: StandardMaterial3D
 var _shield: Node3D
+## Loose pieces that hang free, for the animators.
+var _ribbon: Node3D
+var _strap_l: Node3D
+var _strap_r: Node3D
+var _flap_l: Node3D
+var _flap_r: Node3D
 
 
 func _build() -> void:
@@ -69,6 +75,13 @@ func _build() -> void:
 	for leg in [leg_l, leg_r]:
 		part(cyl(0.11, 0.11, 0.26, 8), mat_trim, Vector3(0, -0.66, 0), Vector3.ZERO, Vector3.ONE, leg)
 		part(cyl(0.115, 0.115, 0.04, 8), gold, Vector3(0, -0.6, 0), Vector3.ZERO, Vector3.ONE, leg)
+	# The streamer under the pack, the loose ends of the harness on each hip
+	# and the control flaps on the wings' trailing edges.
+	_ribbon = pivot(Vector3(0, -0.22, -0.1), _pack)
+	_strap_l = pivot(Vector3(0.2, 0.0, 0.06), hips)
+	_strap_r = pivot(Vector3(-0.2, 0.0, 0.06), hips)
+	_flap_l = pivot(Vector3(0.4, 0.06, -0.1), _pack)
+	_flap_r = pivot(Vector3(-0.4, 0.06, -0.1), _pack)
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()

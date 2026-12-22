@@ -618,7 +618,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if is_instance_valid(ru) and ru.get("puppet") == true:
 				ru.root_until = 0.0
 		"signal_marked":
-			AbilityFx.signal_mark(ev)
+			# The mark itself hangs beside the body while it lasts (MarkFx).
+			pass
 		"knocked_up":
 			var ku = ev.get("unit")
 			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:
@@ -636,8 +637,11 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			# Only the wall latch draws here; a caught unit already shows the
 			# hook's tether and impact. Online this event also carries the
 			# hook-hit sound (core/audio.gd play_net_event).
+			# (A Voyager's own kit may tie a line to them: FxKit.caught.)
 			if ev.get("tr", false):
 				AbilityFx.latch(ev)
+			else:
+				AbilityFx.caught(ev)
 
 
 ## Online, other players' Voyagers are puppets that never cast themselves:

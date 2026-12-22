@@ -224,7 +224,8 @@ class AllFog:
 func _test_kit_safety() -> void:
 	var plain := FxKit.new()
 	var missing := []
-	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail"]:
+	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail",
+			"hit", "tether", "caught", "dash", "idle", "dress"]:
 		if not plain.has_method(hook):
 			missing.append(hook)
 	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
@@ -275,9 +276,32 @@ func _test_kit_safety() -> void:
 	to.visible = false
 	chain._process(0.01)
 	_check(shown and not chain.visible, "Keel's chain hides when either end can't be seen")
+	to.visible = true
+	var cord := StrandFx.cord(from, to, 1.0, ["1060C0", "60C0FF", "FFFFFF"], ["403020", "C0A060", "FFFFFF"])
+	cord._process(0.5)
+	var tied: bool = cord.visible and is_equal_approx(cord.global_basis.y.length(), Vector3(3.0, -0.1, 0).length())
+	to.visible = false
+	cord._process(0.01)
+	_check(tied and not cord.visible, "a cord reaches from one unit to the other and hides when either can't be seen")
 	here.remove_child(to)
 	chain._process(0.01)
-	_check(chain.is_queued_for_deletion(), "Keel's chain goes when either end leaves the match")
+	cord._process(0.01)
+	_check(chain.is_queued_for_deletion() and cord.is_queued_for_deletion(), "a chain or cord goes when either end leaves the match")
+	_check(StrandFx.cord(from, to, 1.0, ["1060C0", "60C0FF", "FFFFFF"]) == null, "no cord is tied to someone who has left the match")
+	here.add_child(to)
+	var holder := Node3D.new()
+	cord = StrandFx.cord(from, to, 60.0, ["1060C0", "60C0FF", "FFFFFF"])
+	cord.held = holder.is_inside_tree
+	holder.free()
+	cord._process(0.01)
+	_check(cord.is_queued_for_deletion(), "a cord lets go when whatever held it is gone")
+	var dying := Unit.new()
+	dying.set_process(false)
+	here.add_child(dying)
+	cord = StrandFx.cord(from, dying, 60.0, ["1060C0", "60C0FF", "FFFFFF"])
+	dying.alive = false
+	cord._process(0.01)
+	_check(cord.is_queued_for_deletion(), "a cord lets go of a unit that dies")
 	to.free()
 	Game.spectating = false
 	Game.spectate_team = -1
@@ -289,7 +313,7 @@ func _test_kit_safety() -> void:
 ## Whether anything under `root` stands well above the floor.
 func _stands(root: Node3D) -> bool:
 	for n in root.find_children("*", "VisualInstance3D", true, false):
-		if (n is RiseFx.Pieces or n is FlameFx.Fire) and n.tall > 0.4:
+		if (n is RiseFx.Pieces or n is FlameFx.Fire or n is PuffFx.Cloud or n is StrandFx.Strands) and n.tall > 0.4:
 			return true
 		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
 			return true
@@ -810,6 +834,16 @@ func _test_statuses() -> void:
 			await _wait(0.3)
 		else:
 			await _frames(2)
+		if id in StatusFx.MARKS:
+			await _wait(0.1)
+			# Marks stand on the unit with their count (MarkFx).
+			var kind: String = {"nightmarked": "night", "flocked": "flock", "shredded": "shred"}[id]
+			var marks: MarkFx = fx.get_node_or_null("MarkFx")
+			_check(marks != null and marks.count_of(kind) > 0, "%s stands on the unit, one piece per stack" % id)
+			_set_status(who, id, false)
+			await _wait(0.1)
+			_check(marks != null and marks.count_of(kind) == 0, "%s goes when it ends" % id)
+			continue
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
@@ -986,6 +1020,11 @@ func _set_status(u, id: String, on: bool) -> void:
 				if on and v != u and is_instance_valid(v) and v.alive:
 					u.taunt_by = v
 					break
+		"nightmarked":
+			u.remove_meta(StackMarks.META)
+			u.marks_time = t
+			if on:
+				u.set_meta(StackMarks.META, {1: {"n": 2, "until": Game.match_time + t, "src": Game.player}})
 		_:
 			# Statuses in the second snapshot word are a timer field each.
 			if StatusFx.FLAGS2.has(id) and StatusFx.FLAGS2[id][1] in u:

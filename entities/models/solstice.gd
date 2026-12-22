@@ -27,6 +27,11 @@ var _robe: Node3D
 var _orbit := 0.0
 var _night := 0.0
 var _dual := 0.0
+# Free to swing: the helmet's veil, the two calendar stoles and the hip dial.
+var _veil: Node3D
+var _stole_l: Node3D
+var _stole_r: Node3D
+var _dial: Node3D
 
 
 func _build() -> void:
@@ -84,6 +89,10 @@ func _build() -> void:
 	part(sphere(0.15, 12), _moon_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1, 0.4), _moon)
 	part(sphere(0.14, 12), night, Vector3(0.07, 0.03, 0.03), Vector3.ZERO, Vector3(1, 1, 0.5), _moon)
 	part(torus(0.2, 0.215, 18), mat_tint, Vector3.ZERO, Vector3(90, 0, 0), Vector3.ONE, _moon)
+	_veil = pivot(Vector3(0, -0.06, -0.15), head)
+	_stole_l = pivot(Vector3(0.055, 0.0, 0.15), _robe)
+	_stole_r = pivot(Vector3(-0.055, 0.0, 0.15), _robe)
+	_dial = pivot(Vector3(0.2, 0.07, 0.06), hips)
 
 
 func _pose(delta: float) -> void:

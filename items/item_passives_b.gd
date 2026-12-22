@@ -98,6 +98,12 @@ func on_hit(inv: Inventory, target, amount: float, kind: int) -> void:
 					_splash(inv, it, target, amount, kind)
 
 
+## Match times of this Voyager's Fault Line hits on the unit with instance
+## id `id` (MarkFx shows them).
+func fault_hits(id: int) -> Array:
+	return _fault_hits.get(id, [])
+
+
 func _fault(inv: Inventory, it: ItemData, target, id: int, now: float, cast: Cast) -> void:
 	if cast.hit.has(id):
 		return

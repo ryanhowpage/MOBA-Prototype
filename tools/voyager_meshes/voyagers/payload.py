@@ -418,7 +418,7 @@ def arm(b, name, side):
             add(k.bar(.018, .014, .012), SAND_S, fore, f @ tr(x, -.050, .016))
         add(vm.tube([(.050, .055, 0), (.052, .125, .004)], .007, 5), SAND_S, fore, f)
     else:
-        add(k.fist(side, .021), DARK, fore, tr(0, hy - .018, -.008) @ rot(x=-29) @ tr(0, 0, -.018) @ vm.scl(1.02, 1.02, 1.02))
+        add(k.fist(-side, .021), DARK, fore, tr(0, hy - .018, -.008) @ rot(x=-29) @ tr(0, 0, -.018) @ vm.scl(1.02, 1.02, 1.02))
 
 
 # ------------------------------------------------------------------ the designator

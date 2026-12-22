@@ -318,38 +318,14 @@ func _rebuild_big() -> void:
 	_add_shards(_big_shards, _big_count - _big_shards.size(), 0.8)
 
 
-## Each size shares its meshes and materials. Only the nodes animate.
+## The shards share their meshes and materials. Only the nodes animate.
 func _add_shards(shards: Array, amount: int, size: float) -> void:
-	if amount <= 0:
-		return
-	var ice := DarkRelay.glow_mat(_col, 1.6)
-	ice.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ice.albedo_color.a = 0.8
-	var pm := PrismMesh.new()
-	pm.size = Vector3(0.22, 0.42, 0.16) * size
-	var pm2 := PrismMesh.new()
-	pm2.size = Vector3(0.2, 0.3, 0.14) * size
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.06, 0.06, 0.06) * size
-	var chip_mat := DarkRelay.glow_mat(Game.team_color(team), 3.0)
 	for i in amount:
 		var s := Node3D.new()
 		_root.add_child(s)
-		var body := MeshInstance3D.new()
-		body.mesh = pm
-		body.material_override = ice
-		s.add_child(body)
-		var tip := MeshInstance3D.new()
-		tip.mesh = pm2
-		tip.material_override = ice
-		tip.rotation.z = PI
-		tip.position.y = -0.34 * size
-		s.add_child(tip)
-		var chip := MeshInstance3D.new()
-		chip.mesh = bm
-		chip.material_override = chip_mat
-		chip.position = Vector3(0, -0.12 * size, 0.08 * size)
-		s.add_child(chip)
+		var ice := KitProps.build("oort_shard", _col, Game.team_color(team))
+		ice.scale = Vector3.ONE * size
+		s.add_child(ice)
 		shards.append(s)
 
 

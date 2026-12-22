@@ -386,7 +386,7 @@ def arm(b, name, hand, side):
 
 def hands(b):
     h = b.bone("hand_l")
-    b.add(k.fist(1, .019), DARK, h, at="hand_l", local=vm.scl(.88, .88, .88))
+    b.add(k.fist(-1, .019), DARK, h, at="hand_l", local=vm.scl(.88, .88, .88))
     # The grip stays in her fist; the lyre turns on the ball at its end.
     b.add(vm.cylinder(.017, .017, .150, 9, .003), CLOTH_FLAT, h, at="hand_l", local=tr(0, 0, -.068) @ rot(x=90))
     b.add(vm.lathe([(.014, -.090), (.023, -.082), (.021, -.064), (.016, -.060)], 10), BRASS_INK, h, at="hand_l", local=rot(x=90))
