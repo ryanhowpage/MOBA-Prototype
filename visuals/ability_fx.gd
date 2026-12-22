@@ -79,8 +79,8 @@ const MOTIFS := {
 	"survey": {"tex": "cross", "tex2": "dot", "g": Vector3(0, 0.2, 0), "size": 0.18, "life": 0.9, "speed": 0.8, "grow": 1.3},
 	# Capcom: comm-link chevrons rising like a signal.
 	"signal": {"tex": "chevron", "tex2": "dot", "g": Vector3(0, 1.2, 0), "size": 0.16, "life": 0.8, "speed": 1.2},
-	# Q.U.I.N.N.: low rolling dust clouds.
-	"dust": {"tex": "smoke", "tex2": "dot", "dark2": true, "g": Vector3(0, -1.0, 0), "size": 0.34, "life": 1.1, "speed": 1.7, "grow": 1.8, "damping": 1.2},
+	# Q.U.I.N.N.: grit off the treads (his kit draws the clouds).
+	"dust": {"tex": "shard", "tex2": "dot", "dark": true, "dark2": true, "g": Vector3(0, -8, 0), "size": 0.1, "life": 0.6, "speed": 2.8, "spin": true},
 	# Accretor: hull fragments pulled inward.
 	"accrete": {"tex": "shard", "tex2": "square", "g": Vector3.ZERO, "size": 0.15, "life": 0.8, "speed": 2.4, "spin": true, "radial": -4.0},
 	# Oort: drifting ice shards and flakes that hang in the air.
@@ -332,7 +332,8 @@ static func cast(ev: Dictionary) -> void:
 			collapse_ring(root, Vector3(0, 0.1, 0), rec.color, maxf(float(ev.get("rng", 8.0)), 2.0), 0.45, 0.12)
 		"anchor":
 			# The drill bites: a column punching down and a crack ring.
-			pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))
+			if kit == null:
+				pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))
 		"slip", "mark_step", "rail_slide", "slide_step":
 			# Slip, Step and Rail Slide: dashes with their Voyager's trail.
 			dash_trail(u, rec)
