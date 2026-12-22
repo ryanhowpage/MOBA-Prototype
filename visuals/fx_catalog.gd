@@ -65,11 +65,11 @@ const RECIPES := {
 	# Epoch (DEV): clock-face cyan with ivory hands and brass trim
 	# ("clockwork"). Her clock, strike, Second Hand, Wind Up dial, Leap
 	# Second and Midnight looks are her own (visuals/epoch_fx.gd).
-	"epoch:Q": ["4DFFF7", "F4EBD0", "clockwork", "", "spiral", "lance"],
-	"epoch:W": ["3FF0ED", "D9C95A", "clockwork", "spokes", "ring", ""],
-	"epoch:E": ["8AFFFA", "F4EBD0", "clockwork", "", "burst", ""],
-	"epoch:R": ["BFFAFF", "D9C95A", "clockwork", "reticle", "crown", ""],
-	"passive:epoch": ["4DFFF7", "D9C95A", "clockwork", "", "crown", ""],
+	"epoch:Q": ["4DFFF7", "F4EBD0", "clockwork", "escapement", "kit", "lance"],
+	"epoch:W": ["3FF0ED", "D9C95A", "clockwork", "wound_dial", "kit", ""],
+	"epoch:E": ["8AFFFA", "F4EBD0", "clockwork", "skipped_tick", "kit", ""],
+	"epoch:R": ["BFFAFF", "D9C95A", "clockwork", "midnight_dial", "kit", ""],
+	"passive:epoch": ["4DFFF7", "D9C95A", "clockwork", "hour_struck", "kit", ""],
 	"passive:epoch/clock": ["6FFFF9", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DFFF7", "clockwork", "", "nova", ""],
 	"klaxon:Q": ["CE3481", "FF4BA0", "steam", "rings", "burst", "wave"],
@@ -627,14 +627,14 @@ const RECIPES := {
 	# (Q/W/E) is soft violet haze with lilac light; Condensed Form (CQ/CW/CE)
 	# is black glass with hot violet in the cracks. The kit sets zerus_form,
 	# and key_for picks the CQ/CW/CE recipe for a Condensed cast.
-	"zerus:Q": ["7D3AB8", "C8B0F0", "shroud", "spiral", "burst", ""],
-	"zerus:W": ["914AD0", "E0D0FF", "shroud", "dots", "ring", ""],
-	"zerus:E": ["612A96", "B89CF0", "shroud", "vortex", "implode", ""],
-	"zerus:CQ": ["A650F0", "211230", "shroud", "", "spiral", ""],
-	"zerus:CW": ["6D2EA8", "D8C8FF", "shroud", "chevrons", "wings", ""],
-	"zerus:CE": ["B25CFF", "180C24", "shroud", "cracks", "nova", ""],
-	"zerus:R": ["8338C8", "F0E8FF", "shroud", "sigil", "sigil", ""],
-	"passive:zerus": ["8842C8", "D8C8FF", "shroud", "", "ring", ""],
+	"zerus:Q": ["7D3AB8", "C8B0F0", "shroud", "dust_bank", "kit", ""],
+	"zerus:W": ["914AD0", "E0D0FF", "shroud", "veil_ring", "kit", ""],
+	"zerus:E": ["612A96", "B89CF0", "shroud", "inversion", "kit", ""],
+	"zerus:CQ": ["A650F0", "211230", "shroud", "wick", "kit", ""],
+	"zerus:CW": ["6D2EA8", "D8C8FF", "shroud", "seep", "kit", ""],
+	"zerus:CE": ["B25CFF", "180C24", "shroud", "black_glass", "kit", ""],
+	"zerus:R": ["8338C8", "F0E8FF", "shroud", "phase", "kit", ""],
+	"passive:zerus": ["8842C8", "D8C8FF", "shroud", "shroud_mote", "kit", ""],
 	# Residue motes (1 to 6, glowing from 2, a chime flash at 6), Crystallize's glass shell and
 	# shatter, the execute flash, and the two Phase Change bursts.
 	"passive:zerus/residue": ["A15AE0", "E8DCFF", "shroud", "dots", "ring", ""],

@@ -122,6 +122,11 @@ func _film(id: String) -> void:
 			# Inversion needs a field to pull into.
 			p.cast("Q", enemy.global_position)
 			await _frames(40)
+		elif id == "epoch" and key in ["P", "R"]:
+			# Her clocks need setting before they can strike.
+			for i in 3:
+				AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"])
+			await _frames(roundi(p.data.passive.duration * 30.0) - 8 if key == "P" else 4)
 		if key != "P" and p.abilities[key].kind.begins_with("ally_"):
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
@@ -131,7 +136,8 @@ func _film(id: String) -> void:
 		var life := 1.1
 		if key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
-			p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
+			if id != "epoch":
+				p._fire_passive(p.data.passive, ally if p.data.passive.trigger == "always" else enemy)
 		else:
 			var a: AbilityData = p.abilities[key]
 			p.cooldowns[key] = 0.0
