@@ -24,6 +24,11 @@ var _flame_r: MeshInstance3D
 var _rail_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _packs: Array[Node3D] = []
+## Loose pieces of the sculpted mesh, free to swing: the courier satchel on the
+## left hip, the parcel tag under the muzzle and the helmet's whip antenna.
+var _satchel: Node3D
+var _tag: Node3D
+var _antenna: Node3D
 
 
 func _build() -> void:
@@ -112,6 +117,9 @@ func _build() -> void:
 		"cast_snap": 2.6, "cast_accent": "recoil", "cast_amp": 1.0,
 	})
 	_hold_gun()
+	_satchel = pivot(Vector3(0.19, 0.1, 0.0), _hips)
+	_tag = pivot(Vector3(0.0, -0.09, 1.02), _gun)
+	_antenna = pivot(Vector3(0.165, 0.87, -0.03), _torso)
 
 
 ## Aims both arms at their grips on the railgun, wherever the pose put it.
