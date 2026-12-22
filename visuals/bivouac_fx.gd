@@ -873,7 +873,7 @@ void fragment() {
 	if (ln.y < -0.5) {
 		discard;
 	}
-	float fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.2);
+	float fres = pow(max(1.0 - abs(dot(NORMAL, VIEW)), 0.00001), 2.2);
 	float size = length(lp);
 	// Quilted panels: each cell bulges with the air behind it, and the seams
 	// between them are drawn in and stitched.

@@ -20,7 +20,7 @@ float motif(vec2 p, float r, float a, float t) {
 	float h = r + slope(a) * (1.0 - r) * 1.6;
 	if (pattern == 0) {
 		// A map's contour lines, closer together where it is steep.
-		float lines = line(fract(pow(h, 1.4) * 5.0) - 0.5, 0.13) * step(h, 0.92);
+		float lines = line(fract(pow(max(h, 0.00001), 1.4) * 5.0) - 0.5, 0.13) * step(h, 0.92);
 		float ticks = line(fract(a * 5.0915) - 0.5, 0.1) * step(0.80, h) * step(h, 0.92);
 		return lines * 0.8 + ticks;
 	}
