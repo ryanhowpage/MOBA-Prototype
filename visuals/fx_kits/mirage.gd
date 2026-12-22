@@ -40,8 +40,9 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 ## of the two is real.
 func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	if rec.ground == "twinned":
-		# Stands where they were, not on the real one.
-		var at := AbilityFx.spawn_root(Vector3(u.global_position.x, 0, u.global_position.z), 1.3)
+		# Stands in the world between the two, and nothing rides on the real one.
+		rec["quiet"] = true
+		var at := AbilityFx.spawn_root(_between(u), 1.3)
 		if at != null:
 			_veil(at, [[1.9 * sc, 2.5 * sc, 0.0, 0.95], [1.2 * sc, 2.9 * sc, 0.05, 0.7]], 1.0)
 			_sand(at, 14, 1.5 * sc, 1.25 * sc, 0.7, 0.65)
@@ -51,9 +52,19 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 		GrowFx.shine(root, SAND[1], 1.2 * sc, 1.4, 0.4)
 		_devil(root, 0.95 * sc, 1.9 * sc, 1.1)
 		_sand(root, 9, 0.8 * sc, 0.7 * sc, 0.6)
-	if AbilityFx._ok(src) and src != u:
-		StrandFx.cord(src, u, 0.6, RAY, [], 0.4)
+		if AbilityFx._ok(src) and src != u:
+			StrandFx.cord(src, u, 0.6, RAY, [], 0.4)
 	return true
+
+
+## The middle of `u` and its new copy. Online the copy can arrive a moment
+## later: then somewhere beside `u`, so the middle gives nothing away.
+func _between(u) -> Vector3:
+	var on := Vector3(u.global_position.x, 0, u.global_position.z)
+	for d in Game.units:
+		if d is Decoy and d.alive and d.team == u.team and Game.flat_dist(d.global_position, on) < 2.5:
+			return on.lerp(Vector3(d.global_position.x, 0, d.global_position.z), 0.5)
+	return on + Vector3(0.7, 0, 0).rotated(Vector3.UP, randf() * TAU)
 
 
 ## Heat Fade holds: thin rising air, and sand skipping off her heels.

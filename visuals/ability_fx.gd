@@ -460,7 +460,9 @@ static func buff(ev: Dictionary) -> void:
 	s["pos"] = Vector3(0, 0.15, 0)
 	s["once"] = true
 	s["amount"] = 18
-	particles(root, s)
+	# A kit sets "quiet" when nothing may ride on `u` (Mirage's Double).
+	if not rec.get("quiet", false):
+		particles(root, s)
 	if ev.get("cl", false):
 		# It cleansed too (Broadcast): white shards break off and a bright
 		# column lifts the crowd control away.
@@ -814,7 +816,7 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 		"decoy_feedback":
 			# Mirage's Feedback ticks on whoever hit the decoy: a lick of glare.
 			root.queue_free()
-			if _ok(t):
+			if viewer_sees(t):
 				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.8)
 				if g != null:
 					FxKit.of("mirage").feedback(g, _scale(t))

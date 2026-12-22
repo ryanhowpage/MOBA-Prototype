@@ -45,7 +45,7 @@ void vertex() {
 	float y = VERTEX.y;
 	float sway = 0.05 * y * sin(TIME * 3.1 * speed + y * 6.0 + atan(VERTEX.z, VERTEX.x) * 3.0 + seed * 20.0);
 	VERTEX.xz *= 1.0 + 0.10 * y + sway;
-	VERTEX.y *= 1.0 - pow(1.0 - grow, 3.0) + 0.25 * gone;
+	VERTEX.y *= 1.0 - (1.0 - grow) * (1.0 - grow) * (1.0 - grow) + 0.25 * gone;
 }
 
 void fragment() {
@@ -59,9 +59,9 @@ void fragment() {
 	x += 0.55 * (noise(vec2(UV.x * rays, y * 5.0 - t * 2.6 + seed * 9.0), rays) - 0.5) + 0.12 * sin(y * 17.0 - t * 7.0 + seed * 8.0);
 	float broad = noise(vec2(x, y * 0.9 - t * 0.9 + seed * 5.0), rays);
 	float fine = noise(vec2(x * 3.0, y * 2.0 - t * 1.9 + seed * 3.0), rays * 3.0);
-	float ray = pow(smoothstep(0.30, 0.78, broad * 0.7 + fine * 0.42), 1.4);
+	float ray = pow(max(smoothstep(0.30, 0.78, broad * 0.7 + fine * 0.42), 0.00001), 1.4);
 	float top = 0.55 + 0.45 * noise(vec2(UV.x * rays, t * 0.6 + seed * 4.0), rays);
-	float fade = pow(clamp(1.0 - y / top, 0.0, 1.0), 1.1) * smoothstep(0.0, 0.2, y);
+	float fade = clamp(1.0 - y / top, 0.0, 1.0) * smoothstep(0.0, 0.2, y);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float front = smoothstep(-0.2, 0.7, dot(normalize(out_way), normalize(vec3(to_camera.x, 0.0, to_camera.z))));
 	float a = (0.20 + 1.9 * ray) * fade * power * mix(1.0, near, front);

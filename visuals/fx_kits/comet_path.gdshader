@@ -33,7 +33,7 @@ void fragment() {
 	vec3 col = mix(deep.rgb, pale.rgb, 0.25 + 0.4 * cloud);
 	col = mix(col, pale.rgb * 1.25, clamp(max(crack * 0.75, rime * 0.8), 0.0, 1.0));
 	// A glint sliding along it.
-	col += pale.rgb * 0.5 * pow(max(sin(p.y * 0.9 - TIME * 1.6 + cloud * 2.0), 0.0), 24.0);
+	col += pale.rgb * 0.5 * pow(max(sin(p.y * 0.9 - TIME * 1.6 + cloud * 2.0), 0.00001), 24.0);
 	ALBEDO = col;
 	ALPHA = smoothstep(0.0, 0.10, edge) * (0.45 + 0.35 * max(crack, rime)) * shown;
 }

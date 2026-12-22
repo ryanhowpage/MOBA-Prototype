@@ -43,7 +43,7 @@ vec3 paint(vec3 col, float body, float r, float a, float t) {
 	vec2 q = p + 0.35 * vec2(soft(p * 1.3 + t * 0.35), soft(p * 1.3 - t * 0.3 + 7.0));
 	float net = 1.0 - abs(soft(q * 1.7 + t * 0.25) * 2.0 - 1.0);
 	net *= 1.0 - abs(soft(q * 1.9 - t * 0.22 + 5.0) * 2.0 - 1.0);
-	net = pow(net, 5.0);
+	net = net * net * net * net * net;
 	float ring = sin(r * 34.0 - t * 2.4 + 2.0 * soft(p)) * 0.5 + 0.5;
 	vec3 deep = vec3(0.02, 0.20, 0.30);
 	vec3 shoal = vec3(0.12, 0.62, 0.62);

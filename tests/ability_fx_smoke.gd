@@ -295,6 +295,13 @@ func _test_kit_safety() -> void:
 	holder.free()
 	cord._process(0.01)
 	_check(cord.is_queued_for_deletion(), "a cord lets go when whatever held it is gone")
+	var before := here.get_child_count()
+	var double := FxCatalog.recipe("mirage:W")
+	var riding := Node3D.new()
+	from.add_child(riding)
+	FxKit.of("mirage").help(riding, double, 1.0, from, to)
+	_check(double.get("quiet", false) and riding.get_child_count() == 0 and here.get_child_count() == before + 1
+			and here.get_child(before).name != "Cord", "Mirage's Double draws one haze in the world and nothing on the real one")
 	var dying := Unit.new()
 	dying.set_process(false)
 	here.add_child(dying)

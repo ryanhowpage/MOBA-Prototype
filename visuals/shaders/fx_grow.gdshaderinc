@@ -65,7 +65,7 @@ void fragment() {
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = n;
 	BACKLIGHT = high.rgb * 0.35;
-	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 2.5);
+	float edge = pow(max(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 0.00001), 2.5);
 	float slide = smoothstep(0.35, 0.95, 1.0 - clamp(dot(n, VIEW), 0.0, 1.0));
 	EMISSION = high.rgb * glow * (0.55 * edge + 0.5 * smoothstep(0.6, 1.0, rim) * tint + 0.3 * tint * up) * (1.0 - wilt);
 	EMISSION += heart.rgb * foot * 1.1 * (1.0 - wilt) + sheen.rgb * sheen.a * slide * 0.5;

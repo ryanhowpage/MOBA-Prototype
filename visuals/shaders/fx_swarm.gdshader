@@ -30,7 +30,7 @@ void vertex() {
 	float here = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(life - 0.18, life, age));
 	float way = seed > 0.5 && tumble < 0.5 ? -1.0 : 1.0;
 	float a = INSTANCE_CUSTOM.y * 6.2831853 + way * t * laps * 6.2831853 * (0.8 + 0.4 * fract(seed * 7.0));
-	float r = mix(wide.x, wide.y, 1.0 - pow(1.0 - u, 2.0)) * (0.75 + 0.5 * fract(seed * 13.0));
+	float r = mix(wide.x, wide.y, 1.0 - (1.0 - u) * (1.0 - u)) * (0.75 + 0.5 * fract(seed * 13.0));
 	r += 0.09 * sin(t * 7.0 + seed * 30.0);
 	vec3 at = vec3(cos(a) * r, high + deep * (fract(seed * 5.0) - 0.5) + 0.08 * sin(t * 9.0 + seed * 50.0) + climb * t, sin(a) * r);
 	vec3 v = VERTEX;
@@ -56,6 +56,6 @@ void fragment() {
 	NORMAL = n;
 	ALBEDO = mix(mix(body.rgb, light.rgb, tint), vec3(0.85, 0.92, 0.95), wing);
 	ROUGHNESS = 0.4;
-	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 2.5);
+	float edge = pow(max(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 0.00001), 2.5);
 	EMISSION = light.rgb * glow * (tint * 0.8 + edge * 0.35) * (1.0 - wing) + vec3(0.25) * wing;
 }

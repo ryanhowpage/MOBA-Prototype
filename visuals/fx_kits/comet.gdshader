@@ -23,7 +23,7 @@ float motif(vec2 p, float r, float a, float t) {
 	if (pattern == 3) {
 		// Three tails whipped around the middle, thick at the head.
 		float turn = fract((a + t * 2.6) / TAU * 3.0 + r * 0.55);
-		float body = pow(turn, 2.5);
+		float body = pow(max(turn, 0.00001), 2.5);
 		return core + body * smoothstep(0.22, 0.4, r) * (1.0 - smoothstep(0.68, 0.8, r));
 	}
 	// Bow waves off a nucleus.

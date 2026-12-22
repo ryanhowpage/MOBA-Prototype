@@ -67,7 +67,8 @@ func fill(_field, _zone: Node3D, _rec: Dictionary) -> void:
 
 ## A shield, heal or buff reaching `u` from `src` (may be null, or `u` itself).
 ## `rec.cue` is which: "shielded", "healed", "guarded" or "buffed". True when
-## this is the whole picture and the plain link should stay away.
+## this is the whole picture and the plain link should stay away. Set
+## `rec.quiet` to keep every plain spark off `u` too (Mirage's Double).
 func help(_root: Node3D, _rec: Dictionary, _sc: float, _u, _src) -> bool:
 	return false
 
