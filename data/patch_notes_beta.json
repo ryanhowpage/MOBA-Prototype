@@ -33,6 +33,7 @@
 			"Coil: Every ability and the passive have new icons with bolder shapes.",
 			"Comet: New model, a cracked ice boulder with a crystal mane and a broken tow chain.",
 			"Comet: Every ability and the passive have new icons with bolder shapes.",
+			"Comet: New sounds for his attack, every ability, his stun and his death: hollow ice, cold wind and a broken tow chain. The air around him hums quietly.",
 			"Cordon: New model, a sealed officer's helmet with one lit visor line, a sash of cordon tape, and a folded riot shield as big as a door that stays in hand through every move.",
 			"Cordon: Every ability and the passive have new icons with bolder shapes.",
 			"Corvid: New model, a crow in a flight suit, with a sealed beaked helmet, folded feather wings, and winged scout drones that fly off her when she scatters.",
@@ -53,6 +54,7 @@
 			"Flashpoint: New model, a padded heat suit with a furnace mouth that holds the plasma, scorched heat tiles and two tall exhaust stacks.",
 			"Flashpoint: Every ability has a new effect made of real flames, with embers and smoke. Vent Flare and Core Meltdown catch fire while they charge and erupt when they land, Plasma Bolt trails fire and Heat Shield throws up a wall of flame.",
 			"Flashpoint: Every ability and the passive have new icons with bolder shapes.",
+			"Flashpoint: New sounds for her attack, every ability and her death: valves, open flame and held plasma. Her plasma ball hums quietly and her boots and hoses are heard as she walks.",
 			"Geyser: New model, a shell of broken ice floes with glowing cracks, three small ice volcanoes on his back, and the settlers' drill bit still stuck in his side.",
 			"Geyser: Every ability and the passive have new icons with bolder shapes.",
 			"Goobler: Every ability and the passive have new icons with bolder shapes.",
@@ -65,6 +67,7 @@
 			"Keel: New model with a sealed helmet under a white officer's cap, a cut coat and a jointed anchor.",
 			"Keel: Every ability has a new effect. Anchor Drop drops a real anchor that sticks in the torn deck, with a yellow rim where it stuns and a cyan rim where it only slows. Chains link Keel to the allies he pulls and protects, and hull plates rise around them.",
 			"Keel: Full Escort, Tow Cable, Brace, Anchor Drop and Last Line have new icons with bolder shapes.",
+			"Keel: New sounds for his attack, every ability and his death: a heavy anchor, running chain, hull plates and a ship's bell. His plated boots and chain are heard as he walks.",
 			"Kessler: New model, a sealed black-glass helmet, a copper-wound magnet gauntlet, a torn gold heat blanket, and a ring of real wreckage held together by cyan field lines.",
 			"Kessler: Every ability and the passive have new icons with bolder shapes.",
 			"Kite: New model, a sealed helmet with a mint chevron visor, a cropped jade jacket, a drone rack on the back, and three kite-shaped drones with their own patches and tails.",
@@ -103,6 +106,7 @@
 			"Rime: New model, a quilted survival suit with a sealed, frosted helmet and an icicle beard, crystals over the left arm, and a cryo-pod lid with a handprint in its frosted window.",
 			"Rime: Every ability and the passive have new icons with bolder shapes.",
 			"Rime: Every ability has a new effect made of ice that grows out of the deck. Deep Freeze raises a ring of glaciers, Cryo Field stays ringed with crystals and Ice Lance leaves spikes along its path.",
+			"Rime: New sounds for his attack, every ability and his death: deep ice that groans before it breaks. His boots crunch as he walks.",
 			"Rivet: New model with a sealed work helmet under a hard hat, a leather apron and a larger rivet hammer.",
 			"Rivet: Work Hardened, Rivet Slam, Shoulder Check, Overtime and Pneumatic Driver have new icons with bolder shapes.",
 			"Roche: New model, a sealed helmet plated like a cratered moon that is breaking up at the crown, a black visor with one lit crescent, a tide gauge and power scoop that brighten with Tidal Mass, and a debris ring of real moon rock.",
@@ -221,7 +225,9 @@
 			"Sharkbite: Jarvis now sinks as Sharkbite falls from the saddle.",
 			"Torque: The chest lever now returns upright when another cast interrupts Clutch.",
 			"Klaxon: The horns now return to their usual size and angle after interrupted casts.",
-			"Systems: Voyagers now keep their individual light effects during death animations."
+			"Systems: Voyagers now keep their individual light effects during death animations.",
+			"Systems: Abilities that land on an area now play their landing sound in online matches. Before, only practice games played it.",
+			"Systems: New hit sounds for attacks and abilities, and the loudest death sounds are now as loud as the rest."
 		]},
 		{"date":"2026-12-20","title":"The Reactor, a pre-match point page with three trees and 24 Modules; map atmosphere: dust, light shafts, ripples and ambient creatures on every map; new ability icons; new models for minions, jungle monsters, objectives and structures; painted minimap; Voyager portraits on the scoreboard; color grades and clean outlines; towers, gates and cores crumble into rubble; every Voyager recalls and dies its own way; new portraits and splash art for every Voyager; 3D Voyager select pedestal and a live 3D main menu; every Voyager moves its own way; sculpted walls, jungle blocks and brush; in-game text chat; smart pings and minimap drawing; custom in-game cursor; cast modes per ability; aim and attack-move through the minimap; minimap size, side and portraits; target Voyagers only; camera panning with the arrow keys and a middle-mouse drag; every ability's sound matches its new look; a redesigned Voyagers screen with splash art, the 3D pedestal, search, filters and a new kit page; a new Draft Tool with a pick/ban planner, tier lists and mock drafts against a Draft AI, with Bo3 and Bo5 fearless series; a League-style Practice Tool in the Practice Range; a new Relay Prime jungle with three routes per quadrant; a restyled Practice Range deck and training dummies; a redesigned Items And Builds screen; base teleport lands only on Signal Cell beacons; Relay Transit can target allied minions","notes":[
 			"Sweet Spot now boosts only basic attacks at the edge of attack range.",
