@@ -157,6 +157,23 @@ func _run(port: int) -> void:
 		await _shot("play%d" % i)
 	_check(await _until(func() -> bool: return victims.all(func(id: int) -> bool: return not world.unit(id).alive), 20.0) and clips.index == 0, "and dead by the end")
 
+	# The Tab scoreboard keeps the final match, whatever the clip shows.
+	var board: Scoreboard = world._hud._scores
+	var final := {}
+	for r in _net.final_stats:
+		final[r.id] = [r.kills, r.deaths]
+	var shown := {}
+	for team in board._teams():
+		for c in team:
+			shown[c.get_meta("net_id")] = [c.kills, c.deaths]
+	_check(shown == final and final[_net.my_champ_id][0] == 3, "the Tab scoreboard has the final numbers (%s)" % [shown])
+	_check(board._teams()[_net.my_team].any(func(c) -> bool: return c == board.champ), "and our own row")
+	_net.notice_received.emit("Server restart soon", Color.WHITE)
+	_check(results._notice[0] == "Server restart soon", "a server notice shows on the results")
+	var nodes := world.get_child_count()
+	_net.ping_received.emit(0, Vector3.ZERO, "Ally", "", 0)
+	_check(world.get_child_count() == nodes and not world._on_ping_received in _net.ping_received.get_connections().map(func(c: Dictionary) -> Callable: return c.callable), "a live ping stays out of the play")
+
 	var size := results.size
 	_click(view, view.tab_rect(TopPlaysView.SCOREBOARD).get_center())
 	_check(clips.is_idle() and view.tab == TopPlaysView.SCOREBOARD and Engine.time_scale == 1.0, "the scoreboard stops the play")

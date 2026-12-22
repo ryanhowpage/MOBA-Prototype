@@ -18,6 +18,9 @@ const CAMERA_EASE := 3.0
 const FRAMING := 0.8
 const ZOOM_RANGE := Vector2(0.7, 2.2)
 
+## A server notice came in while the HUD is hidden.
+signal noticed(text: String, col: Color)
+
 var world: ClientWorld
 ## Clips as TopPlays.unpack() gives them, best first.
 var clips: Array = []

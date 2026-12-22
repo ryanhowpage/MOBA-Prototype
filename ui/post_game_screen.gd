@@ -32,6 +32,8 @@ const FOOT_H := 56.0
 const XP_H := 52.0
 ## Seconds to wait for the Top Plays before showing the table instead.
 const PLAYS_WAIT := 10.0
+## Seconds a server notice stays.
+const NOTICE_TIME := 8.0
 ## Seconds the XP bar takes to fill.
 const XP_FILL := 1.4
 ## Where the MVP's half of the hero banner starts.
@@ -114,6 +116,8 @@ var plays: TopPlaysView = null
 var dimmer: CanvasItem = null
 var _net: DedicatedServer
 var _last_usec := 0
+## The server notice at the bottom: [text, color, until (ticks msec)].
+var _notice := ["", Color.WHITE, 0]
 ## Single player: show the Change Voyager button (off in the Practice Range).
 var can_change_voyager := true
 
@@ -229,8 +233,14 @@ func _on_top_plays() -> void:
 			return
 		var player := world.open_clips()
 		player.clips = _net.top_plays
+		player.noticed.connect(show_notice)
 		plays.start(player)
 		fit_screen()
+
+
+## A server notice, in place of the hints for a while.
+func show_notice(text: String, col: Color) -> void:
+	_notice = [text, col, Time.get_ticks_msec() + int(NOTICE_TIME * 1000.0)]
 
 
 func _on_plays_late() -> void:
@@ -408,7 +418,8 @@ func _draw() -> void:
 	if online:
 		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
-	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), hint, 14, COL_DIM)
+	var noticed: bool = Time.get_ticks_msec() < _notice[2]
+	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)
 	if ranked_text != "":
 		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, _w - 40)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

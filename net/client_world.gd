@@ -2363,23 +2363,29 @@ func open_clips() -> ClipPlayer:
 	if _clips != null:
 		return _clips
 	for from: Signal in [net.units_spawned, net.units_gone, net.snapshot_received, net.roster_received, net.effects_received,
-			net.combat_text_received, net.unit_died, net.props_received, net.watch_received]:
+			net.combat_text_received, net.unit_died, net.props_received, net.watch_received,
+			net.ping_received, net.stroke_received, net.announce_received]:
 		for c in from.get_connections():
 			if c.callable.get_object() == self:
 				from.disconnect(c.callable)
 	Game.spectating = true
 	Game.spectate_team = -1
-	if player != null:
-		# The HUD still reads it, so it stays, out of sight. The clips build
-		# our Voyager again like everyone else's.
-		_units.erase(net.my_champ_id)
-		_targets.erase(net.my_champ_id)
-		Game.unregister(player)
-		player.process_mode = Node.PROCESS_MODE_DISABLED
-		player.hide()
-		_stage[player.get_instance_id()] = true
-		player = null
-		Game.player = null
+	# The Voyagers stay as they ended the match, out of sight, for the HUD and
+	# the scoreboard. The clips build their own.
+	if _hud != null:
+		_hud.freeze_scores()
+	if _spec_hud != null:
+		_spec_hud.freeze_scores()
+	for id in _units.keys():
+		var u = _units[id]
+		if u is Champion and is_instance_valid(u):
+			_units.erase(id)
+			_targets.erase(id)
+			Game.unregister(u)
+			u.process_mode = Node.PROCESS_MODE_DISABLED
+			u.hide()
+	player = null
+	Game.player = null
 	if Game.vision is ClientVision:
 		_stage.erase(Game.vision.get_instance_id())
 		Game.vision.queue_free()
@@ -2452,7 +2458,10 @@ func _on_match_over(winner_team: int) -> void:
 
 ## The server started the next match and gave us a champion again.
 func _show_notice(text: String, col: Color) -> void:
-	if _hud != null:
+	if _clips != null:
+		# The HUD is hidden: the results show it.
+		_clips.noticed.emit(text, col)
+	elif _hud != null:
 		_hud.notice(text, col)
 	elif _spec_hud != null:
 		_spec_hud.notice(text, col)

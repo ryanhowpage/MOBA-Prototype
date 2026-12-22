@@ -600,6 +600,14 @@ func _on_match_ended(winner_team: int) -> void:
 	results_layer.add_child(_post_game)
 	if net != null and not net.replaying:
 		_post_game.follow_top_plays(net)
+	if _post_game.plays != null:
+		# The plays hide this HUD, but not the scoreboard over the results.
+		_scores.reparent(results_layer, false)
+
+
+## The scoreboard keeps the final numbers (ClientWorld.open_clips).
+func freeze_scores() -> void:
+	_scores.freeze()
 
 
 ## A replay jumped to another moment: what this HUD gathered after it is gone.

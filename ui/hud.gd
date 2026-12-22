@@ -1388,6 +1388,11 @@ func _watch_quest() -> void:
 	_quest_item = held
 
 
+## The scoreboard keeps the final numbers (ClientWorld.open_clips).
+func freeze_scores() -> void:
+	_scores.freeze()
+
+
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 	if _feed != null and text != "":
 		_feed.add_line(text, col)
