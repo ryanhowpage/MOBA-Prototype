@@ -124,15 +124,19 @@ const RECIPES := {
 	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
 	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
 	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.
-	"sharkbite:Q": ["2FEEEA", "FF3A9F", "bite", "", "burst", "spear"],
-	"sharkbite:W": ["1EA8A8", "BFF6FF", "bite", "waves", "ring", ""],
-	"sharkbite:E": ["5FFFFD", "E8FBFF", "bite", "", "wings", ""],
-	"sharkbite:R": ["FF3A9F", "2FEEEA", "bite", "chevrons", "crown", "lance"],
-	"sharkbite:CQ": ["9FE4F0", "FF3A9F", "bite", "", "implode", ""],
-	"sharkbite:CW": ["3FD0CF", "FFFFFF", "bite", "spiral", "nova", ""],
-	"sharkbite:CE": ["169090", "6FFDFF", "bite", "cracks", "pillar", ""],
-	"sharkbite:CR": ["FF2494", "F4FEFF", "bite", "sigil", "implode", ""],
-	"passive:sharkbite": ["2FEEEA", "FF3A9F", "bite", "waves", "ring", ""],
+	"sharkbite:Q": ["2FEEEA", "FF3A9F", "bite", "javelin", "kit", "jarvis_javelin"],
+	"sharkbite:W": ["1EA8A8", "BFF6FF", "bite", "circling", "kit", ""],
+	"sharkbite:E": ["5FFFFD", "E8FBFF", "bite", "fin_hop", "kit", ""],
+	"sharkbite:R": ["FF3A9F", "2FEEEA", "bite", "blood_trail", "kit", "trail_javelin"],
+	"sharkbite:CQ": ["9FE4F0", "FF3A9F", "bite", "chomp", "kit", ""],
+	"sharkbite:CW": ["3FD0CF", "FFFFFF", "bite", "thrash", "kit", ""],
+	"sharkbite:CE": ["169090", "6FFDFF", "bite", "deep_dive", "kit", ""],
+	"sharkbite:CR": ["FF2494", "F4FEFF", "bite", "last_bite", "kit", ""],
+	"passive:sharkbite": ["2FEEEA", "FF3A9F", "bite", "", "ring", ""],
+	"passive:sharkbite/bar_full": ["2FEEEA", "E8FBFF", "bite", "feeding", "kit", ""],
+	"passive:sharkbite/surface": ["1FC8C8", "FFFFFF", "bite", "surface", "kit", ""],
+	"passive:sharkbite/dive": ["157C86", "BFF6FF", "bite", "dive", "kit", ""],
+	"passive:sharkbite/javelin_pull": ["2FEEEA", "FF3A9F", "bite", "javelin_pull", "kit", ""],
 	# Geyser: ice-moon steam, pale ice-cyan cracks and white
 	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
 	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
@@ -149,18 +153,20 @@ const RECIPES := {
 	"passive:drogue": ["5A6474", "FFDB70", "reentry", "", "ring", ""],
 	# Stowaway (DEV): cargo-hold magenta with crate splinters ("cargo"):
 	# hook-knife crescents, hatch slams and bursting crates.
-	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "", "burst", ""],
-	"stowaway:W": ["8A5A9C", "E07BFF", "cargo", "", "implode", ""],
-	"stowaway:E": ["C45BE6", "FFFFFF", "cargo", "", "wings", ""],
-	"stowaway:R": ["B040D8", "FFB8FF", "cargo", "reticle", "nova", ""],
+	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "gut_hook", "kit", ""],
+	"stowaway:W": ["8A5A9C", "E07BFF", "cargo", "stow", "kit", ""],
+	"stowaway:E": ["C45BE6", "FFFFFF", "cargo", "jump_ship", "kit", ""],
+	"stowaway:R": ["B040D8", "FFB8FF", "cargo", "breakout", "kit", ""],
 	"passive:stowaway": ["9A4AB8", "F0A8FF", "cargo", "", "ring", ""],
+	"passive:stowaway/exit": ["C45BE6", "F0A8FF", "cargo", "exit", "kit", ""],
+	"passive:stowaway/crit": ["E07BFF", "FFFFFF", "cargo", "first_cut", "kit", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
-	"parsec:Q": ["B87BFF", "D8CCFF", "steam", "cracks", "burst", "knife"],
-	"parsec:W": ["A05CF0", "FFEC7A", "steam", "hex", "ring", ""],
-	"parsec:E": ["CDA2FF", "FFFFFF", "steam", "", "spiral", ""],
-	"parsec:R": ["C9B8FF", "A05CF0", "steam", "reticle", "nova", ""],
-	"passive:parsec": ["AC6CF8", "E8E0FF", "steam", "", "wings", ""],
-	"passive:parsec/dash_guard": ["C28CFF", "FFFFFF", "steam", "", "burst", ""],
+	"parsec:Q": ["B87BFF", "D8CCFF", "steam", "ram", "kit", "knife"],
+	"parsec:W": ["A05CF0", "FFEC7A", "steam", "provoke", "kit", ""],
+	"parsec:E": ["CDA2FF", "FFFFFF", "steam", "hop", "kit", ""],
+	"parsec:R": ["C9B8FF", "A05CF0", "steam", "parsec_jump", "kit", ""],
+	"passive:parsec": ["AC6CF8", "E8E0FF", "steam", "distance", "kit", ""],
+	"passive:parsec/dash_guard": ["C28CFF", "FFFFFF", "steam", "dash_guard", "kit", ""],
 	# Bivouac (Home): cream canvas and setting foam with safety-orange seal
 	# tape ("foam"); the dome, patch and bounce draw on visuals/bivouac_fx.gd.
 	"bivouac:Q": ["FFE4A8", "FFCA3D", "foam", "dots", "burst", "wave"],
@@ -269,11 +275,11 @@ const RECIPES := {
 	"orrery:R": ["AB8AFF", "FFE770", "orbits", "rings", "crown", ""],
 	"passive:orrery": ["A8B8FF", "FFEB8A", "orbits", "", "ring", ""],
 	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
-	"goobler:Q": ["FFF6E0", "FFDE47", "debris", "", "burst", "star"],
-	"goobler:W": ["FFE93C", "FFCB1E", "debris", "spokes", "crown", ""],
-	"goobler:E": ["5FF3FF", "D8F4FF", "debris", "hex", "implode", ""],
-	"goobler:R": ["C81E6A", "FFC23A", "debris", "waves", "nova", ""],
-	"passive:goobler": ["FFE9A8", "FFBA3A", "debris", "", "spiral", ""],
+	"goobler:Q": ["FFF6E0", "FFDE47", "debris", "intercept", "kit", "star"],
+	"goobler:W": ["FFE93C", "FFCB1E", "debris", "solar_flare", "kit", ""],
+	"goobler:E": ["5FF3FF", "D8F4FF", "debris", "docking_burn", "kit", ""],
+	"goobler:R": ["C81E6A", "FFC23A", "debris", "red_giant", "kit", ""],
+	"passive:goobler": ["FFE9A8", "FFBA3A", "debris", "binary_lock", "kit", ""],
 	# Capcom: mission-control gold with comm chevrons ("signal").
 	"capcom:Q": ["FFF06A", "FFFFFF", "signal", "reticle", "pillar", ""],
 	"capcom:W": ["FFF7A0", "8AFEFF", "signal", "", "burst", "singularity"],
