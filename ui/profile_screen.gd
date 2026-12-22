@@ -226,7 +226,7 @@ func _build_pages() -> Control:
 	tabs.add_child(gap)
 	var history := _button("Match History", func() -> void: add_child(MatchHistoryScreen.new()))
 	history.name = "MatchHistoryButton"
-	history.tooltip_text = NewContent.tag_feature("Your online matches: scoreboards, builds, damage and replays", "match_history")
+	history.tooltip_text = NewContent.tag_feature(MatchHistoryScreen.TIP, "match_history")
 	history.custom_minimum_size.x = 150
 	history.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	tabs.add_child(history)

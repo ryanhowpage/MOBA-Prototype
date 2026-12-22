@@ -110,5 +110,21 @@ func _run() -> void:
 	get_viewport().push_input(esc)
 	await get_tree().process_frame
 	_check(is_instance_valid(profile) and profile.is_inside_tree() and not is_instance_valid(opened[0]), "Esc goes back to the Profile")
+	profile.queue_free()
+
+	var menu: MainMenu = load("res://menu.tscn").instantiate()
+	add_child(menu)
+	for i in 10:
+		await get_tree().process_frame
+	menu.open_collection()
+	await _shot("collection")
+	menu._collection.find_child("MatchHistoryButton", true, false).pressed.emit()
+	await get_tree().process_frame
+	var over := menu.get_children().filter(func(c: Node) -> bool: return c is MatchHistoryScreen)
+	_check(over.size() == 1 and not menu._collection.visible and not menu._art.visible, "the Collection's side menu opens it")
+	over[0].close()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(menu._collection.visible and not menu._art.visible, "Back returns to the Collection")
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(int(_failures > 0))

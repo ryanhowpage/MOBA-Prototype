@@ -6,6 +6,7 @@ extends AccountPage
 
 signal closed
 
+const TIP := "Your online matches: scoreboards, builds, damage and replays"
 const REPLAY_DIR := "user://replays"
 
 var _margin: MarginContainer

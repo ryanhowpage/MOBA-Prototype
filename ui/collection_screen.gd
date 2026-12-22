@@ -10,6 +10,7 @@ extends Control
 
 signal closed
 signal profile_pressed
+signal history_pressed
 
 const TABS := ["Voyagers", "Skins", "Styles", "Items And Builds", "Draft Tool"]
 ## Tooltip and new_content.json feature of each tab.
@@ -179,6 +180,10 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side.add_child(gap)
+	var history := _button("Match History", func() -> void: history_pressed.emit())
+	history.name = "MatchHistoryButton"
+	history.tooltip_text = NewContent.tag_feature(MatchHistoryScreen.TIP, "match_history")
+	_side.add_child(history)
 	var profile := _button("Profile", func() -> void: profile_pressed.emit())
 	profile.name = "ProfileButton"
 	profile.tooltip_text = "Your account level, badges, missions and season"
