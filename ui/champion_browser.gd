@@ -49,6 +49,8 @@ const NAME_SIZE := 72
 const NAME_SIZE_SMALL := 48
 ## From this width on the filter bar and the drawer have room for big words.
 const WIDE_FROM := 1300.0
+## Below it the drawer's ability icons take the place of the Voyager's title.
+const FOLD_UNDER := 1400.0
 const KEY_ICON := 44
 const KEY_ICON_SMALL := 32
 const STRIP_W := 92.0
@@ -101,6 +103,7 @@ var _drawer_face: TextureRect
 var _drawer_name: Label
 var _drawer_title: Label
 var _drawer_tags: HBoxContainer
+var _drawer_words: VBoxContainer
 var _drawer_icons: HBoxContainer
 var _drawer_side: HBoxContainer
 var _to_page: Button
@@ -483,13 +486,13 @@ func _build_drawer() -> void:
 	_drawer_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_drawer_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_drawer_face)
-	var words := VBoxContainer.new()
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_theme_constant_override("separation", 0)
-	line.add_child(words)
+	_drawer_words = VBoxContainer.new()
+	_drawer_words.alignment = BoxContainer.ALIGNMENT_CENTER
+	_drawer_words.add_theme_constant_override("separation", 0)
+	line.add_child(_drawer_words)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", DarkRelay.SP_4)
-	words.add_child(top)
+	_drawer_words.add_child(top)
 	_drawer_name = DarkRelay.title_label("", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL)
 	_drawer_name.add_theme_font_override("font", DarkRelay.display_font(true))
 	top.add_child(_drawer_name)
@@ -498,7 +501,7 @@ func _build_drawer() -> void:
 	_drawer_tags.add_theme_constant_override("separation", 6)
 	top.add_child(_drawer_tags)
 	_drawer_title = _label("", DarkRelay.FS_BODY, COL_DIM)
-	words.add_child(_drawer_title)
+	_drawer_words.add_child(_drawer_title)
 	_drawer_icons = HBoxContainer.new()
 	_drawer_icons.add_theme_constant_override("separation", DarkRelay.SP_2)
 	line.add_child(_drawer_icons)
@@ -506,7 +509,6 @@ func _build_drawer() -> void:
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(gap)
 	_drawer_side = HBoxContainer.new()
-	_drawer_side.minimum_size_changed.connect(_fit_drawer)
 	_drawer_side.add_theme_constant_override("separation", DarkRelay.SP_4)
 	line.add_child(_drawer_side)
 	_to_page = _button("Open Full Page", show_page)
@@ -539,21 +541,11 @@ func _draw_drawer() -> void:
 		_drawer_tags.add_child(_access_tag(d))
 	_free_children(_drawer_icons)
 	for e in ([d.passive] if d.passive != null else []) + d.abilities:
-		var pic := AbilityIcons.rect(AbilityIcons.champion(d, e), 48)
+		var pic := AbilityIcons.rect(AbilityIcons.champion(d, e), 32 if _drawer_icons.get_parent() == _drawer_words else 48)
 		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pic.mouse_filter = Control.MOUSE_FILTER_STOP
 		pic.tooltip_text = "%s  %s\n%s" % [_key_of(e), e.display_name, AbilityText.effect(e) if e is AbilityData else AbilityText.passive_text(e)]
 		_drawer_icons.add_child(pic)
-	_fit_drawer()
-
-
-## The ability icons give way when the name and the buttons need the room.
-func _fit_drawer() -> void:
-	var line: Container = _drawer_icons.get_parent()
-	var needed := 0.0
-	for part: Control in line.get_children():
-		needed += part.get_combined_minimum_size().x + DarkRelay.SP_5
-	_drawer_icons.visible = needed <= size.x
 
 
 ## A second click on the picked card opens its page.
@@ -829,11 +821,15 @@ func _layout() -> void:
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB if big else DarkRelay.FS_BODY)
 	_search.add_theme_font_size_override("font_size", DarkRelay.FS_SUB if big else DarkRelay.FS_BODY)
 	_search.custom_minimum_size.x = clampf(size.x * 0.23, 180.0, 370.0)
-	_search.placeholder_text = "Search Voyagers, abilities or factions" if big else "Search Voyagers"
+	_search.placeholder_text = "Search Voyagers, abilities or factions" if _search.custom_minimum_size.x >= 350.0 else "Search Voyagers"
 	_open.custom_minimum_size = Vector2(230, 60) if big else Vector2(180, 56)
 	_to_page.custom_minimum_size = Vector2(260, 60) if big else Vector2(190, 56)
 	_to_page.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if big else DarkRelay.FS_SUB)
-	_fit_drawer()
+	var fold := size.x < FOLD_UNDER
+	if fold != (_drawer_icons.get_parent() == _drawer_words):
+		_move(_drawer_icons, _drawer_words if fold else _drawer_words.get_parent(), 2)
+		_drawer_title.visible = not fold
+		_draw_drawer()
 	_ident.custom_minimum_size.x = clampf(size.x * 0.23, 296.0, 440.0)
 	_kit.custom_minimum_size.x = clampf(size.x * 0.26, 372.0, 520.0)
 	for tile in _tiles:

@@ -374,6 +374,16 @@ func _run() -> void:
 		var top := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
 		_fits(tag + " wall", win, top.merged({"cards": br._grid_scroll, "drawer": br._drawer, "Open Full Page": br._to_page}))
 		_check((screen._tab_buttons + [back, br._to_page, br._open]).all(func(b: Button) -> bool: return b.custom_minimum_size.y >= 52.0 and b.get_theme_font_size("font_size") >= 18), "%s: the tabs and the drawer's buttons are as big as the main menu's" % tag)
+		var squeezed := []
+		var picked := br._selected
+		for i in all.size():
+			br.select(i)
+			br._open.show()
+			br._open.text = "Spend 1 Key On %s?" % br.champion().display_name
+			if br._wall.get_combined_minimum_size().x > br._wall.size.x or not br._drawer_icons.is_visible_in_tree():
+				squeezed.append(br.champion().display_name)
+		br.select(picked)
+		_check(squeezed.is_empty(), "%s: the drawer fits every Voyager's name, abilities and Key question (%s)" % [tag, squeezed])
 		var first: Rect2 = br._cards[0].get_global_rect()
 		var last: Rect2 = br._cards[br._grids["Owned"].columns - 1].get_global_rect()
 		_check(first.size.x >= ChampionBrowser.CARD_MIN and last.position.y == first.position.y and last.end.x > size.x - 60.0 and last.end.x < size.x, "%s: %d cards fill a row" % [tag, br._grids["Owned"].columns])
