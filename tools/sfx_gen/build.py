@@ -29,6 +29,10 @@ LEVEL = {"cast": -12.0, "ult": -11.0, "land": -11.0, "ult_land": -9.5, "attack":
 
 SOUNDS = {}
 
+# Kits import `build`; this file run as a script is `__main__` (or
+# `__mp_main__` in a worker on Windows), so they all share one table.
+sys.modules.setdefault("build", sys.modules[__name__])
+
 
 def sound(name, kind="cast", takes=1, loop=False):
     def add(fn):
@@ -58,6 +62,8 @@ def files_of(name, takes):
 
 def make(name):
     import studio
+    if not SOUNDS:  # a fresh worker process
+        load_kits()
     s = SOUNDS[name]
     for f in files_of(name, s["takes"]):
         x = s["fn"](studio.rng_for(f))
@@ -90,6 +96,4 @@ def main():
 
 
 if __name__ == "__main__":
-    # Kits import `build`; this file run as a script is `__main__`, so share one table.
-    sys.modules["build"] = sys.modules["__main__"]
     main()

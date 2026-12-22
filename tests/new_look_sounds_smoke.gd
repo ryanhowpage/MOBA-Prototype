@@ -65,12 +65,27 @@ func _landings() -> void:
 			a.fx_style = st
 			a.radius = 2.0 + ring
 			a.visual_only = true
+			a.sounds_landing = true
 			add_child(a)
 			a.global_position = p.global_position
 			a.land()
 			a.free()
 		_check(_heard.count(own) == 1 and not _heard.has("area_land"), "online, %s lands with one sound of its own %s" % [st, _heard])
 		await _wait(0.15)
+	# A ring that is only drawn (a repulse's flash, an echo's warning) is quiet.
+	_heard.clear()
+	_ring(p, "keel:E", true).land()
+	_check(_heard.is_empty(), "a drawn ring makes no landing sound %s" % [_heard])
+	var server = load("res://net/dedicated_server.gd").new()
+	var drawn := _ring(p, "ballast:Q", true)
+	var real := _ring(p, "ballast:Q", false)
+	_check(not server._zone_effect(drawn).has("lands") and server._zone_effect(real).get("lands") == true, "the server tells clients which circles really land")
+	drawn.queue_free()
+	_heard.clear()
+	real.land()
+	await _wait(0.3)
+	_check(_heard.count("area_land") == 1, "a landing with the generic sound plays it once %s" % [_heard])
+	server.free()
 	# Offline: the real cast, heard when the circle lands and not before.
 	_heard.clear()
 	p.global_position = Vector3(-4, 0, 0)
@@ -92,9 +107,32 @@ func _landings() -> void:
 	await _wait(Audio.TAIL_AFTER + 0.2)
 	_check(Audio.play_at("champions/rime_r_land", p.global_position, 0.0, "ability_land") != null, "but a tail gives way to a new hit")
 	_check(Audio._playing["ability_land"] <= 4 and Audio.voices() <= Audio.MAX_VOICES, "and the group stays capped (%d)" % Audio._playing["ability_land"])
+	# With every voice busy a voice line is never cut off for a sound.
+	var line := AudioStreamPlayer3D.new()
+	line.stream = Audio.take_of("champions/rime_r")
+	Audio.add_child(line)
+	line.play()
+	await _wait(Audio.TAIL_AFTER + 0.2)
+	var voices: int = Audio._voices
+	Audio._voices = Audio.MAX_VOICES
+	Audio._make_room("champions/keel_q")
+	_check(is_instance_valid(line) and line.playing and not Audio._playing.has(""), "a voice line keeps playing when every voice is busy")
+	Audio._voices = voices
+	line.free()
 	_heard.clear()
 	Audio.play_landing("ballast:Q", p.global_position)
 	_check(_heard.has("area_land"), "an ability without a landing of its own keeps the generic one")
+
+
+func _ring(p, st: String, drawn: bool) -> AreaEffect:
+	var a := AreaEffect.new()
+	a.team = p.team
+	a.fx_style = st
+	a.visual_only = drawn
+	a.delay = 9.0
+	add_child(a)
+	a.global_position = p.global_position
+	return a
 
 
 func _impacts() -> void:
@@ -163,6 +201,12 @@ func _bodies() -> void:
 		b._hum(maxi(i, 0), 0.05)
 	_check(not b._hums[maxi(i, 0)].playing, "and stops when it dies")
 	p.alive = true
+	b._scan()
+	_check(b._hum_of.has(p), "it hums again when it is back")
+	Audio.enabled = false
+	b._process(0.05)
+	_check(not b._hums.any(func(h) -> bool: return h.playing) and not b._hum_of.has(p), "turning sound off stops every hum")
+	Audio.enabled = true
 	# Fog: an enemy the viewer can't see makes no steps.
 	m.voyager_id = "keel"
 	var foe = _enemy()

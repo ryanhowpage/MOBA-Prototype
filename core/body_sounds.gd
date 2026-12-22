@@ -79,6 +79,7 @@ func _player() -> AudioStreamPlayer3D:
 
 func _process(delta: float) -> void:
 	if not Audio.enabled:
+		_silence()
 		return
 	_scan_left -= delta
 	if _scan_left <= 0.0:
@@ -88,6 +89,16 @@ func _process(delta: float) -> void:
 		_walk(w)
 	for i in HUMS:
 		_hum(i, delta)
+
+
+## Sound was turned off: the hums loop, so they have to be stopped.
+func _silence() -> void:
+	_walkers.clear()
+	_scan_left = 0.0
+	for i in HUMS:
+		_hum_of[i] = null
+		if _hums[i].playing:
+			_hums[i].stop()
 
 
 ## Picks who is heard: the nearest Voyagers in reach that the viewer sees.
@@ -175,6 +186,7 @@ func _start_hum(i: int) -> void:
 	var p := _hums[i]
 	p.stream = Audio.take_of(sound)
 	if p.stream == null:
+		_hum_of[i] = null
 		return
 	p.volume_db = HUM_DB - 40.0
 	p.global_position = u.global_position + Vector3.UP
