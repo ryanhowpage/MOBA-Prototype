@@ -177,6 +177,8 @@ static func _camp(parent: Node3D, pos: Vector3, d: CampData, major: bool) -> Jun
 
 
 static func _ground(parent: Node3D, layout: MapLayout) -> void:
+	if not Game.presentation:
+		return
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Game.floor_size
@@ -256,6 +258,8 @@ static func _river_mesh(rlen: float, width: float, polys: Array[PackedVector2Arr
 ## One unbroken ribbon of plating per lane, with round bends
 ## (map/lane_ribbon.gd), running half a lane width past both ends.
 static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array, layout: MapLayout) -> void:
+	if not Game.presentation:
+		return
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)

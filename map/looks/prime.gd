@@ -188,7 +188,7 @@ static func _rim(root: Node3D, layout: MapLayout) -> void:
 	var post := material(PrimeShaders.SOLID, {}, true)
 	for mi: MeshInstance3D in rim.find_children("*", "MeshInstance3D", true, false):
 		if mi.name.begins_with("Wall"):
-			mi.material_override = wall
+			_repaint(mi, wall)
 		elif mi.name.begins_with("EdgeLine"):
 			mi.material_override = line
 		elif mi.name.begins_with("Pylon"):
@@ -206,7 +206,14 @@ static func dress_base_walls(root: Node3D) -> void:
 		return
 	var m := wall_material(BaseWalls.HEIGHT, BaseWalls.THICKNESS)
 	for run: MeshInstance3D in walls.get_node("WallBody").get_children():
-		run.material_override = m
+		_repaint(run, m)
+
+
+## Gives a mesh its new paint, and drops the old one from the fog's list so
+## nothing keeps updating a material that is no longer on screen.
+static func _repaint(mi: MeshInstance3D, paint: Material) -> void:
+	FogOverlay.tinted.erase(mi.material_override)
+	mi.material_override = paint
 
 
 static var _tinted_cache := {}

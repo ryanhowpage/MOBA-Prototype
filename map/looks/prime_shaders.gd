@@ -189,7 +189,8 @@ void fragment() {
 	vec3 emit = team * (ring * 0.9 + inner + in_plaza * channel * 0.1);
 	// The river's light on its banks, and a slow pulse in a few channels.
 	emit += glow_col * 0.16 * exp(-max(rd, 0.0) * 1.5);
-	float pulse = step(0.82, hash(cell + 3.7)) * pow(0.5 + 0.5 * sin(TIME * 0.7 + h * 40.0), 4.0);
+	float beat = 0.5 + 0.5 * sin(TIME * 0.7 + h * 40.0);
+	float pulse = step(0.82, hash(cell + 3.7)) * beat * beat * beat * beat;
 	emit += glow_col * channel * pulse * 0.4 * (1.0 - in_plaza);
 
 	ALBEDO = col;
@@ -248,7 +249,8 @@ void fragment() {
 	col *= mix(1.0, 0.83, in_side);
 	// Wear: broad grime, darker where the waves walk.
 	col *= 0.8 + 0.3 * g0.r + 0.12 * (g1.r - 0.5);
-	float tread = exp(-pow((a - 1.85) * 1.25, 2.0));
+	float off_tread = (a - 1.85) * 1.25;
+	float tread = exp(-off_tread * off_tread);
 	col *= 1.0 - 0.16 * smoothstep(0.3, 0.75, g1.r) * tread;
 	col *= 1.0 + 0.1 * (g2.g - 0.5) * aa_detail(p, 45.0 * 0.12);
 	// Joints: across at each plate end, along at each band's edge.
@@ -501,7 +503,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 paint = pow(COLOR.rgb, vec3(2.2));
+	vec3 paint = pow(max(COLOR.rgb, vec3(0.00001)), vec3(2.2));
 	float lying = step(0.6, abs(world_n.y));
 	vec2 uv = mix(vec2(world_pos.x + world_pos.z, world_pos.y), world_pos.xz, lying);
 	vec4 g = texture(grain, uv * 0.23);
@@ -629,7 +631,7 @@ void fragment() {
 		float day = clamp(dot(n, normalize(vec3(light_dir, 0.35))), 0.0, 1.0);
 		float band = texture(grain, vec2(q.x * 0.3, q.y * 0.16 + q.x * 0.05) + 0.2).r * 0.6 + 0.4 * texture(grain, vec2(q.x * 0.05, q.y * 0.21 + q.x * 0.08)).b;
 		vec3 ground = mix(haze_col * 0.5, dust_col * 1.15, band) * (0.06 + 0.55 * day);
-		ground += haze_col * pow(clamp(r, 0.0, 1.0), 9.0) * day * 1.1;
+		ground += haze_col * pow(clamp(r, 0.00001, 1.0), 9.0) * day * 1.1;
 		col = mix(col, ground, disk);
 		float air = (1.0 - smoothstep(1.0, 1.25, r)) * (1.0 - disk);
 		col += haze_col * air * air * 0.9 * clamp(dot(q, light_dir) + 0.25, 0.0, 1.0);

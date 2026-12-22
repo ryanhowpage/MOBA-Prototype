@@ -41,11 +41,18 @@ func _run() -> void:
 	_field()
 	_tops(world)
 	_river(world)
+	var used := {}
+	for mi: GeometryInstance3D in world.find_children("*", "GeometryInstance3D", true, false):
+		used[mi.material_override] = true
+	var idle := FogOverlay.tinted.filter(func(m: Material) -> bool: return not used.has(m)).size()
+	_check(idle == 0, "the fog tints only paint that is on the map (%d left over)" % idle)
 	world.free()
 	var shown := Game.presentation
 	Game.presentation = false
 	world = _build()
-	_check(world.find_child("Deck", true, false) == null and world.find_child("BlockTops", true, false) == null, "a server without presentation draws no art")
+	var art: Array = ["Deck", "BlockTops", "LaneStrip0"].filter(func(n: String) -> bool: return world.find_child(n, true, false) != null)
+	var river := get_tree().get_nodes_in_group("prime_river").any(func(n: Node) -> bool: return world.is_ancestor_of(n))
+	_check(art.is_empty() and not river, "a server without presentation draws no art")
 	Game.presentation = shown
 	world.free()
 	Game.reset()
