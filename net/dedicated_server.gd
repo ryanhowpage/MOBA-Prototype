@@ -86,6 +86,9 @@ signal replay_reset
 signal draft_received(state: Dictionary)
 signal welcomed(champ_id: int, team: int)
 signal rejected(reason: String)
+## The ranked match ended. `message` says why it was called off, "" if it was
+## played to the end.
+signal ranked_over(message: String)
 signal units_spawned(spawns: Array)
 signal units_gone(ids: PackedInt32Array)
 signal snapshot_received(tick: int, units: Array, me: Dictionary)
@@ -306,7 +309,9 @@ signal disconnected
 ##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
 ## 138: account levels, badges and locked Voyagers (_voyager_locks,
 ##      rpc_new_ticket, lobby seat cards, roster field 17).
-const PROTOCOL_VERSION := 138
+## 139: ranked matches: _ranked_over, lobby state "ranked" with each seat's
+##      "rank" and "step", draft state "held".
+const PROTOCOL_VERSION := 139
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -500,6 +505,9 @@ var _selected_first := -1
 ## The draft that First Selection paused started as Watch Bots.
 var _selection_bots_only := false
 var accounts: GameAccountService
+## The ranked match this server was started for (--ranked-match=ID), or null.
+var ranked: RankedMatch = null
+var _ranked_id := ""
 var _held_labels := {}
 var _account_replacement := false
 # Only while a game is in progress. Never let a guest claim a signed-in identity.
@@ -762,6 +770,8 @@ func start_server() -> Error:
 	if not accounts.configure(port):
 		return ERR_UNCONFIGURED
 	accounts.revocations_changed.connect(_kick_revoked_accounts)
+	if _ranked_id != "" and not _start_ranked():
+		return ERR_UNCONFIGURED
 	comp.load_bundled_admin_password()
 	Game.team_labels = comp.team_names.duplicate()
 	var peer := ENetMultiplayerPeer.new()
@@ -837,6 +847,8 @@ func _read_args() -> void:
 				idle_timeout = maxi(value.to_int(), 0)
 			"match-name":
 				match_name = value
+			"ranked-match":
+				_ranked_id = value
 			"decision-log":
 				record_decisions = value != "false"
 			"replay-dir":
@@ -1017,10 +1029,10 @@ func _start_recording() -> void:
 	if not _rec.open(replay_dir, header, port):
 		_rec = null
 		return
-	if _tournament():
+	if _tournament() or ranked != null:
 		_rec.enable_seeking()
 		_orders = PlayerOrderLog.new()
-		if not _orders.open(_rec.path, header, comp.event_match):
+		if not _orders.open(_rec.path, header, comp.event_match if ranked == null else "ranked:" + ranked.id):
 			_orders = null
 	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
 	_rec_effects = []
@@ -1128,6 +1140,8 @@ func _process(delta: float) -> void:
 			draft = null
 			_back_to_lobby()
 			return
+	elif ranked != null:
+		pass  # it ends by itself (_ranked_process)
 	elif _is_draining():
 		# Empty for a second first, so refusals already sent (and pending
 		# handshakes) reach their clients before the socket closes.
@@ -1137,7 +1151,9 @@ func _process(delta: float) -> void:
 	elif idle_timeout > 0 and now - _occupied_ms >= idle_timeout * 1000:
 		print("DedicatedServer: idle for %d s, exiting" % idle_timeout)
 		_quit_clean()
-	if status_file != "" and (now >= _status_due or phase != _reported_phase):
+	# The queue sends players here once the status is out, so not before the
+	# server knows who they are.
+	if status_file != "" and (ranked == null or ranked.is_loaded) and (now >= _status_due or phase != _reported_phase):
 		_write_status()
 		_reported_phase = phase
 		_status_due = now + 2000
@@ -1176,6 +1192,8 @@ func _flush() -> void:
 
 func _server_tick(delta: float) -> void:
 	_kick_silent_peers(delta)
+	if ranked != null:
+		_ranked_process(delta)
 	if not _spec_queue.is_empty():
 		_flush_spec_queue()
 	for peer_id in _peers:
@@ -1752,7 +1770,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_spectators.erase(peer_id)
 		print("DedicatedServer: spectator %d left" % peer_id)
 		# Held tournament seats keep the match for the players reconnecting.
-		if not _account_replacement and _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
+		if ranked == null and not _account_replacement and _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
 			if phase == PHASE_DRAFT:
 				print("DedicatedServer: nobody left to watch the bot draft; back to the lobby")
 				draft = null
@@ -1773,6 +1791,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_remember_departure(p, false)
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
+	if ranked != null and phase == PHASE_DRAFT and draft != null:
+		# The seat stays a player's: they come back or the match is called off.
+		draft.set_human(p.team, p.seat, true, 0, p.name)
+		_broadcast_lobby()
+		return
 	if not _account_replacement and _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
 		var hold: String = "@" + str(p.account) if p.has("account") else p.name
 		_held_seats[hold] = [p.team, p.seat]
@@ -1805,7 +1828,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_pick_leader()
 	# A match nobody is watching would run to the end with only bots, keeping
 	# the next group out of the lobby; drop it straight away instead.
-	if not _account_replacement and (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0 \
+	if ranked == null and not _account_replacement and (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0 \
 			and _spectators.is_empty() and _held_seats.is_empty():
 		print("DedicatedServer: everyone left the match; back to the lobby")
 		_back_to_lobby.call_deferred()
@@ -1837,6 +1860,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 			var p: Dictionary = _peers.get(id, {})
 			var held_name = _held_seats.find_key([t, seat])
 			row.append({"held": held_name != null, "peer": id, "name": _held_labels.get(held_name, held_name) if held_name != null else p.get("name", ""), "ready": p.get("ready", false), "card": _card_of(p)})
+			if ranked != null:
+				_mark_ranked_seat(row[-1], peer_id, t, seat)
 		rows.append(row)
 	var p: Dictionary = _peers.get(peer_id, {})
 	var watchers: Array = []
@@ -1854,7 +1879,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"selection_team": _selection_holder() if _tournament() and team_count() == 2 else -1,
 		"selection": _selection_state(), "order_fixed": comp.first_team >= 0,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
-		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots}
+		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots, "ranked": ranked.id if ranked != null else ""}
 
 
 ## True if spectator `peer_id` may start a match of bots only (Watch Bots):
@@ -1862,7 +1887,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 ## only one who can. In a tournament-format lobby the bots run the
 ## tournament draft (one ban at a time, reserves, fearless locks).
 func _may_watch_bots(peer_id: int) -> bool:
-	if phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id):
+	if ranked != null or phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id):
 		return false
 	return _referees.is_empty() or _referees.has(peer_id)
 
@@ -1870,6 +1895,8 @@ func _may_watch_bots(peer_id: int) -> bool:
 ## True if `peer_id` may change lobby settings, start, and pause or resume
 ## at will: a referee, or the lobby leader while no referee is online.
 func _is_admin(peer_id: int) -> bool:
+	if ranked != null:
+		return false
 	if _referees.has(peer_id):
 		return true
 	return _referees.is_empty() and peer_id == _leader and peer_id != 0
@@ -1959,7 +1986,7 @@ func _pick_leader() -> void:
 
 ## Starts or cancels the lobby countdown to match who is ready.
 func _update_countdown() -> void:
-	if phase != PHASE_LOBBY:
+	if phase != PHASE_LOBBY or ranked != null:
 		_countdown = -1.0
 		return
 	var all_ready := _human_count() > 0
@@ -1993,6 +2020,118 @@ func _lobby_process(delta: float) -> void:
 	_countdown -= delta
 	if _countdown < 0.0:
 		_start_draft()
+
+
+# ------------------------------------------------------------ ranked
+
+## Prepares the server for the ranked match it was started for. Only accounts
+## can play ranked, so it needs them required.
+func _start_ranked() -> bool:
+	if accounts.mode != "required":
+		push_error("DedicatedServer: --ranked-match needs --accounts=required")
+		return false
+	ranked = RankedMatch.new()
+	ranked.name = "RankedMatch"
+	ranked.id = _ranked_id
+	ranked.accounts = accounts
+	add_child(ranked)
+	comp.draft_format = Competition.FORMAT_STANDARD
+	comp.pauses_always = false
+	comp.spectator_delay = maxf(comp.spectator_delay, ranked.rules.spectator_delay)
+	draft_rules = ranked.rules.draft_rules(draft_rules)
+	ranked.fetch.call_deferred()
+	return true
+
+
+## Accounts connected now. In a match only those who have loaded count.
+func _accounts_here(playing := false) -> Array:
+	var out := []
+	for p in _peers.values():
+		if p.has("account") and (not playing or p.loaded):
+			out.append(p.account)
+	return out
+
+
+func _ranked_process(delta: float) -> void:
+	if ranked.over and phase != PHASE_RESULTS:
+		if not ranked.is_loaded and not _closing:
+			_end_ranked("Your match could not start.")
+		return
+	if not ranked.is_loaded:
+		return
+	match phase:
+		PHASE_LOBBY:
+			if not is_instance_valid(_scene) or _seats.is_empty():
+				return
+			var missing := ranked.tick_lobby(delta, _accounts_here())
+			if _human_count() == ranked.players.size():
+				_start_draft()
+			elif not missing.is_empty():
+				_call_off("no_show", missing, "The match was called off because a player didn't connect.")
+		PHASE_DRAFT:
+			var gone := ranked.tick_draft(delta, _accounts_here())
+			if not gone.is_empty():
+				_call_off("draft", gone, "The match was called off because a player left the draft.")
+		PHASE_MATCH:
+			if world == null or _load_left >= 0.0 or Game.game_over or comp.paused:
+				return
+			match ranked.tick_match(delta, _accounts_here(true), Game.match_time):
+				"no_show":
+					_call_off("no_show", ranked.never_arrived(), "The match was called off because a player never loaded in. Nobody else loses points.")
+				"empty":
+					_call_off("empty", [], "The match was called off because everyone left.")
+
+
+## Ends a ranked match without a result.
+func _call_off(reason: String, who: Array, message: String) -> void:
+	print("DedicatedServer: ranked match called off (%s, %d players)" % [reason, who.size()])
+	ranked.call_off(reason, who)
+	_end_ranked(message)
+
+
+var _closing := false
+
+## Sends everyone back to the main menu and exits once the account service has
+## what it needs. `message` is "" after a normal finish.
+func _end_ranked(message: String) -> void:
+	if _closing:
+		return
+	_closing = true
+	ranked.over = true
+	draft = null
+	_stop_recording()
+	for id in _peers:
+		_ranked_over.rpc_id(id, message)
+	for id in _spectators:
+		_ranked_over.rpc_id(id, message)
+	print("DedicatedServer: ranked match over, exiting")
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	var waited := 0.0
+	while accounts.is_sending() and waited < 40.0:
+		await get_tree().create_timer(1.0, true, false, true).timeout
+		waited += 1.0
+	_quit_clean()
+
+
+## Hides who plays until the match loads, then adds their rank.
+func _mark_ranked_seat(row: Dictionary, viewer: int, team: int, seat: int) -> void:
+	var p := ranked.at(team, seat)
+	if p.is_empty():
+		return
+	if phase in [PHASE_MATCH, PHASE_RESULTS]:
+		row.merge({"rank": p.rank, "step": p.step}, true)
+	elif row.name != "":
+		var shown := ranked.hidden_name(str(_peers.get(viewer, {}).get("account", "")), team, seat)
+		if shown != p.name:
+			row.card = []  # the badge would give the player away
+		row.name = shown
+
+
+func _mark_ranked_draft(state: Dictionary, account: String) -> void:
+	for t in state.teams.size():
+		for s in state.teams[t].size():
+			state.teams[t][s].name = ranked.hidden_name(account, t, s)
+	state["held"] = ranked.held_paths(ChampionSelect.find_champions())
 
 
 # ------------------------------------------------------------ draft
@@ -2153,7 +2292,7 @@ func rpc_first_selection(choice: String) -> void:
 
 
 func _begin_draft() -> void:
-	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT
+	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT or ranked != null
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
 	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
 	draft.jammer_enabled = JammerRules.enabled(current_map(), seats_per_team(), team_count())
@@ -2161,7 +2300,11 @@ func _begin_draft() -> void:
 	draft.fearless = comp.fearless
 	draft.team_locks = comp.used_voyagers.duplicate(true)
 	var first := _draft_first_team()
-	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), first)
+	draft.random_on_timeout = ranked != null
+	var champions := ChampionSelect.find_champions()
+	if ranked != null:
+		champions = ranked.pool(champions)
+	draft.setup(draft_rules, team_count(), seats_per_team(), champions, first)
 	if tournament and team_count() == 3:
 		_first_team = 0
 	elif not tournament or comp.first_team < 0:
@@ -2195,10 +2338,15 @@ func _send_draft() -> void:
 	if draft == null:
 		return
 	for id in _peers:
-		_draft.rpc_id(id, draft.state_for_seat(_peers[id].team, _peers[id].seat))
+		var state := draft.state_for_seat(_peers[id].team, _peers[id].seat)
+		if ranked != null:
+			_mark_ranked_draft(state, _peers[id].get("account", ""))
+		_draft.rpc_id(id, state)
 	# Spectators watch as no team: no hovers, and bans stay hidden until the
 	# ban turn ends, so a stream can't leak them to a team.
 	var neutral := draft.state_for_seat(-1, -1) if not _spectators.is_empty() else {}
+	if ranked != null and not neutral.is_empty():
+		_mark_ranked_draft(neutral, "")
 	for id in _spectators:
 		_send(id, &"_draft", [neutral])
 
@@ -4000,7 +4148,7 @@ func _on_match_ended(team: int) -> void:
 	comp.resume_left = -1.0
 	Game.paused = false
 	var path := comp.write_result(result)
-	_finish_order_log(path if comp.event_match != "" else "")
+	_finish_order_log(path if comp.event_match != "" or ranked != null else "")
 	if accounts != null and accounts.mode != "off":
 		var report := result.duplicate(true)
 		for side in report.teams:
@@ -4010,6 +4158,9 @@ func _on_match_ended(team: int) -> void:
 				if _report_accounts.has(row.id):
 					row["account"] = _report_accounts[row.id]
 					row["left"] = not played
+		if ranked != null:
+			report["ranked"] = ranked.report()
+			ranked.over = true
 		accounts.submit(report)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
@@ -4079,6 +4230,9 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
+	if ranked != null:
+		_end_ranked("")
+		return
 	_return_seats.clear()
 	_return_watchers.clear()
 	_held_seats.clear()
@@ -4280,9 +4434,14 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 			seat = _held_seats[held_name]
 		elif previous == 0 or phase not in [PHASE_DRAFT, PHASE_MATCH]:
 			seat = []
+	if ranked != null:
+		seat = ranked.seat_of(account)
+		if seat.is_empty():
+			_disconnect_account(peer_id, "This ranked match is over." if ranked.over else "This ranked match is for other players.")
+			return
 	var key := _return_key(account, player_name)
-	var returning := _return_seat(key) if not _tournament() and previous == 0 else []
-	if _refuse_during_drain(peer_id, rejoining or previous != 0 or not returning.is_empty()):
+	var returning := _return_seat(key) if not _tournament() and ranked == null and previous == 0 else []
+	if _refuse_during_drain(peer_id, ranked != null or rejoining or previous != 0 or not returning.is_empty()):
 		return
 	if not returning.is_empty() and _is_draining():
 		seat = returning
@@ -4612,6 +4771,8 @@ static func _spend_lobby_token(entry: Dictionary) -> bool:
 ## Move to a free seat (lobby only).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_seat(team: int, seat: int) -> void:
+	if ranked != null:
+		return
 	if is_server and _spectators.has(multiplayer.get_remote_sender_id()):
 		# A spectator clicking a free seat stops watching and plays.
 		var sid := multiplayer.get_remote_sender_id()
@@ -4636,6 +4797,8 @@ func rpc_lobby_seat(team: int, seat: int) -> void:
 ## takes the seat); off takes the free seat a newcomer would get.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_spectate(on: bool) -> void:
+	if ranked != null:
+		return
 	if not is_server or phase != PHASE_LOBBY:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -4668,6 +4831,8 @@ func rpc_lobby_spectate(on: bool) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_ready(on: bool) -> void:
+	if ranked != null:
+		return
 	var peer_id := _lobby_sender()
 	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
@@ -4681,6 +4846,8 @@ func rpc_lobby_ready(on: bool) -> void:
 ## all-bot match with the full draft, for the spectators to watch.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_start() -> void:
+	if ranked != null:
+		return
 	if is_server and phase == PHASE_LOBBY and _human_count() == 0:
 		var watcher := multiplayer.get_remote_sender_id()
 		var sp: Dictionary = _spectators.get(watcher, {})
@@ -5666,6 +5833,12 @@ func _welcome(champ_id: int, team: int, round_id := 0, holding := false, progres
 @rpc("authority", "call_remote", "reliable")
 func _reject(reason: String) -> void:
 	rejected.emit(reason)
+
+
+## The ranked match is over or was called off, and the server closes.
+@rpc("authority", "call_remote", "reliable")
+func _ranked_over(message: String) -> void:
+	ranked_over.emit(message)
 
 
 @rpc("authority", "call_remote", "reliable")
