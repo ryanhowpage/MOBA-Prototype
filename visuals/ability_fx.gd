@@ -1815,7 +1815,9 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 	tw.tween_property(light, "scale", Vector3.ONE, 0.25)
 	var fade := beacon.create_tween()
 	fade.tween_interval(maxf(secs - 0.2, 0.0))
-	fade.tween_property(beacon, "scale", Vector3.ZERO, 0.3)
+	# Never all the way to zero: a flat transform makes the renderer complain.
+	fade.tween_property(beacon, "scale", Vector3.ONE * 0.01, 0.3)
+	fade.tween_callback(beacon.hide)
 
 
 ## Peak Drop's landing zone (the AreaEffect for "summit:R"): hidden until
