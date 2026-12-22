@@ -295,7 +295,7 @@ class Rite extends Node3D:
 		return out
 
 	func _hoop(i: int, y: float, r: float, tip := 0.0, turn := 0.0) -> void:
-		_lines.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tip) * Basis.from_scale(Vector3(r, 1.0, r) * sc), Vector3(0, y * sc, 0)))
+		_lines.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tip) * Basis.from_scale(Vector3(maxf(r, 0.001), 1.0, maxf(r, 0.001)) * sc), Vector3(0, y * sc, 0)))
 
 	func _put(i: int, at: Vector3, size: float, turn: Vector3) -> void:
 		MomentKit.put(_things, paint, i, at * sc, size * sc, turn)

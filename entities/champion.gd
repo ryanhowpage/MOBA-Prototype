@@ -1056,7 +1056,9 @@ func _apply_xray() -> void:
 func _drop_xray() -> void:
 	var root: Node = model if model != null else self
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.material_overlay != null and _xray_mats.values().has(mi.material_overlay):
+		var over: Material = mi.material_overlay
+		# An outlined Voyager's silhouette hangs under the outline (HoverOutline).
+		if over != null and (_xray_mats.values().has(over) or _xray_mats.values().has(over.next_pass)):
 			mi.material_overlay = null
 	_xray_dropped = true
 

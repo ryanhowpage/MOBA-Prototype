@@ -154,5 +154,5 @@ func _draw(delta := 0.0) -> void:
 	_hoops.mat.set_shader_parameter("strength", 0.45 + 0.55 * p)
 	for i in 3:
 		var u := fposmod(_fall + i / 3.0, 1.0)
-		var r := (1.15 - 0.35 * p) * smoothstep(0.0, 0.15, u)
+		var r := maxf((1.15 - 0.35 * p) * smoothstep(0.0, 0.15, u), 0.001)
 		_hoops.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), Vector3(0, 0.1 + 4.5 * (1.0 - u), 0)))

@@ -129,6 +129,7 @@ func begin_teleport(tk: String, seconds: float) -> void:
 	if _on:
 		# A recall can't be running (the simulation refuses), but restart cleanly.
 		_on = false
+		_stop_particles()
 		_stop_sound()
 
 
