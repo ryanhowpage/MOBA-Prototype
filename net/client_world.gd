@@ -394,6 +394,11 @@ func _process(delta: float) -> void:
 			u.global_position = u.global_position.lerp(t, k)
 		if Game.paused:
 			continue
+		if u is Champion and u.beam_channel_left > 0.0:
+			if not u.alive or u.is_stunned() or u.is_silenced() or u.knocked or u.in_stasis():
+				u.beam_channel_left = 0.0
+			else:
+				u.beam_channel_left = maxf(0.0, u.beam_channel_left - delta)
 		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
 			# Puppets don't simulate: count their time bars down here (a probe
 			# only once armed, which the server flags; it keeps its life until).
@@ -961,9 +966,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
 		if u.is_champion:
 			u.second_wind_active = (flags & DedicatedServer.FLAG_UNIT_MODE) != 0
-			u.level = maxi(1, r[8])
-			# Our own mana comes exactly in the private state.
+			# The owner updates level and derived stats together in _apply_private.
 			if u != player:
+				u.level = maxi(1, r[8])
 				u.net_mana_ratio = r[9] / 255.0
 				if u.shark != null:
 					u.mana = u.net_mana_ratio * u.max_mana
@@ -972,6 +977,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 					u.vela_remote_solar = (int(r[11]) & 2) != 0
 				elif r.size() > 11 and RocheKit.owns(u):
 					u.roche_bank = float(r[11])
+				elif r.size() > 11 and DedicatedServer._shows_stacks(u):
+					u.passive_stacks = int(r[11])
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
@@ -1121,15 +1128,20 @@ static func _set_relic(c, r: Dictionary) -> bool:
 			if lr != null:
 				loadout.append(lr)
 		c.relic_loadout = loadout
-	# A nearby ally can grant Bastion Field even before we own a relic.
-	for key in ["bastion_field", "momentum_core"]:
-		var buff: Dictionary = r.get(key, {})
-		if float(buff.get("until", 0.0)) > Game.match_time:
-			if c.timed_stats.get(key, {}).get("stats") != buff.stats:
-				changed = true
-			c.timed_stats[key] = buff
-		elif c.timed_stats.erase(key):
+	return changed
+
+
+## Replace the owner's full set, including removals. Extending only a deadline
+## does not require a stat rebuild or an inventory notification.
+static func _set_timed_stats(c: Champion, timed: Dictionary) -> bool:
+	if c.timed_stats == timed:
+		return false
+	var changed := c.timed_stats.size() != timed.size()
+	for key in timed:
+		if c.timed_stats.get(key, {}).get("stats") != timed[key].stats:
 			changed = true
+			break
+	c.timed_stats = timed.duplicate(true)
 	return changed
 
 
@@ -1153,6 +1165,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.assists = me.get("assists", 0)
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
+	if is_instance_valid(c.pet):
+		c.pet.respawn_left = float(me.get("pet_respawn", 0.0))
 	c.recall_left = me.recall_left
 	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
@@ -1204,15 +1218,6 @@ func _apply_private(me: Dictionary) -> void:
 			c._recast_until["Q"] = rc
 		else:
 			c._recast_until.erase("Q")
-		# Overwatch: attack speed on the client's own copy too.
-		var w: AbilityData = c.abilities.get("W")
-		var watch_end := float(me.get("watch_end", 0.0))
-		if w != null and w.kind == "overwatch":
-			if watch_end > Game.match_time:
-				restat = restat or not c.timed_stats.has("overwatch")
-				c.timed_stats["overwatch"] = {"until": watch_end, "stats": {"attack_speed_pct": w.attack_speed_pct}}
-			elif c.timed_stats.erase("overwatch"):
-				restat = true
 	if me.has("stow_rc") and StowawayKit.owns(c):
 		for pair in [["W", "stow_rc"], ["R", "bo_rc"]]:
 			var until := float(me.get(pair[1], 0.0))
@@ -1236,15 +1241,6 @@ func _apply_private(me: Dictionary) -> void:
 		c.strafe_tally = int(me.tally)
 		c.strafe_next_gun = str(me.gun)
 		c.strafe_reload_until = float(me.reload)
-		for key in ["W", "R"]:
-			var a: AbilityData = c.abilities[key]
-			var ends := float(me.mags_end if key == "W" else me.overclock_end)
-			if ends > Game.match_time:
-				var bonus := {"attack_speed_pct": a.attack_speed_pct} if key == "W" else {"attack_damage": a.gun_kin}
-				restat = restat or not c.timed_stats.has(a.kind)
-				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
-			elif c.timed_stats.erase(a.kind):
-				restat = true
 	if me.has("tide_bank") and RocheKit.owns(c):
 		c.roche_bank = float(me.tide_bank)
 	if me.has("sail") and VelaKit.owns(c):
@@ -1252,17 +1248,6 @@ func _apply_private(me: Dictionary) -> void:
 		# the client's range ring and walk prediction read.
 		c.vela_sail_ready = bool(me.sail)
 		c.vela_solar_stacks = int(me.solar)
-		var solar_end := float(me.solar_end)
-		if solar_end > Game.match_time:
-			c.timed_stats[VelaKit.SOLAR_KEY] = {"until": solar_end, "stats": {}}
-		else:
-			c.timed_stats.erase(VelaKit.SOLAR_KEY)
-	var corona = me.get("corona", null)
-	if corona is Dictionary and float(corona.get("until", 0.0)) > Game.match_time:
-		restat = restat or not c.timed_stats.has("solstice_corona")
-		c.timed_stats["solstice_corona"] = {"until": float(corona.until), "stats": corona.get("stats", {})}
-	elif c.timed_stats.erase("solstice_corona"):
-		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
 	var rush: Array = me.get("rush", [0, 0.0])
@@ -1323,6 +1308,8 @@ func _apply_private(me: Dictionary) -> void:
 	inv.remote_undo_label = str(me.get("undo_label", ""))
 	# A new relic or tier brings new stats (DedicatedServer._private_state
 	# doesn't send derived stats).
+	if me.has("timed_stats") and _set_timed_stats(c, me.timed_stats):
+		restat = true
 	if me.has("relic") and _set_relic(c, me["relic"]):
 		restat = true
 	if restat:
@@ -1827,6 +1814,8 @@ func _on_effects(effects: Array) -> void:
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				if FrameLog.active:
 					FrameLog.note_event(ev)
+				if ev.e in ["cast", "channel_cancel"]:
+					_remote_beam_pose(ev)
 				if ev.e == "red_alert_result":
 					var ring := get_node_or_null("RedAlert%d" % int(ev.ring_id)) as AreaEffect
 					if ring != null:
@@ -2162,6 +2151,18 @@ func _new_sample(team: int) -> FieldSample:
 	return s
 
 
+func _remote_beam_pose(ev: Dictionary) -> void:
+	var caster = ev.get("unit")
+	if not is_instance_valid(caster) or caster == player or not caster is Champion:
+		return
+	if ev.e == "channel_cancel":
+		caster.beam_channel_left = 0.0
+	elif ev.get("ak") == "channel_beam" and caster.alive:
+		var beam: AbilityData = caster.abilities.get("R")
+		if beam != null and beam.kind == "channel_beam":
+			caster.beam_channel_left = beam.delay + float(ev.get("dur", beam.duration))
+
+
 func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	var victim = _units.get(victim_id)
 	if victim == null or not is_instance_valid(victim):
@@ -2170,6 +2171,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		victim.alive = false
 		Game.invalidate_walk_obstacles()
 	if victim.is_champion:
+		victim.beam_channel_left = 0.0
 		victim.last_shutdown = shutdown
 		victim.bounty = 0
 		# The server stops sending dead enemies (they drop out of sight), so

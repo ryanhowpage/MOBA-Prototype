@@ -342,7 +342,8 @@ def arm(b, name, side):
     if left:
         # The socket the ram seats on, and the fist that holds it.
         b.add(drum([(-.470, .200), (-.560, .188)]), BLACK, fore, at=name, flat=True)
-        b.add(k.fist(side, .03), GLOVE, fore, at=name, local=tr(.006, -.640, 0) @ vm.scl(1.35, 1.35, 1.35))
+        b.add(vm.loft([(-.540, .054, .058, 2.2, .020, 0), (-.612, .046, .056, 2.2, .040, 0)], 10, cap0=None, cap1=0), GLOVE, fore, at=name)
+        b.add(k.fist(-side, .03), GLOVE, fore, at=name, local=tr(.006, -.640, 0) @ vm.scl(1.35, 1.35, 1.35))
         return
     # Right: a slab of spare hull plate strapped on as a shield, and a big fist.
     p = tr(-.132, -.425, 0) @ rot(y=-90)
@@ -350,7 +351,7 @@ def arm(b, name, side):
     b.add(k.shard(k.slate(slab, .034, -.006, shrink=.84), .006), PAINT, fore, at=name, local=p, flat=True, color=flat_color("C79A32"))
     b.add(weld([(-.086, -.020, .034), (-.030, -.030, .035), (.030, -.042, .035), (.090, -.050, .034)], .008), PATCH, fore, at=name, local=p, color=flat_color(WELD))
     b.add(k.block(.110, .018, .010, .002), BLACK, fore, at=name, local=p @ tr(0, .078, .034) @ rot(z=-3), flat=True)
-    b.add(k.fist(side, .032), GLOVE, fore, at=name, local=tr(.008, -.635, 0) @ vm.scl(1.75, 1.6, 1.70))
+    b.add(k.fist(-side, .032), GLOVE, fore, at=name, local=tr(.008, -.635, 0) @ vm.scl(1.75, 1.6, 1.70))
     b.add(k.shard([(x, y, z) for x in (-.026, .020) for y, z in ((.070, -.088), (.070, .088), (-.040, -.078), (-.040, .078))], .007),
           STEEL, fore, at=name, local=tr(-.078, -.615, 0), flat=True)
 

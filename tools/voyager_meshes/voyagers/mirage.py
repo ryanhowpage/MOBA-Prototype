@@ -398,7 +398,7 @@ def arm(b, name, hand, side):
     b.add(k.sweep([bell(360 * i / 48, .71 + .035 * math.sin(i * math.pi / 2), .004) for i in range(48)], (0, 1, 0), k.ring_pts(.0045, .0045, 3), close=True), PLAIN, elbow, at=name, color=flat(LILAC))
     h = b.bone(hand)
     if side > 0:
-        b.add(k.fist(side, .013), CLOTH, h, at=hand, local=tr(0, -.030, 0), color=flat(LEATHER))
+        b.add(k.fist(-side, .013), CLOTH, h, at=hand, local=tr(0, -.030, 0), color=flat(LEATHER))
     else:
         b.add(k.open_hand(side, .8, 1.08), CLOTH, h, at=hand, local=tr(0, .008, 0), color=flat(LEATHER))
     b.add(vm.band(.012, .036, .038, .042, 2, .010, 12), GOLD, h, at=hand)

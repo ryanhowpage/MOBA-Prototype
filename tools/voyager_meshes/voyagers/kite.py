@@ -372,7 +372,7 @@ def arm(b, name, side):
 
 def steer(b, name, fore):
     """The steering arm: a wrist controller, and a kite handle in the fist."""
-    b.add(k.fist(1, .017), JADE, fore, at=name, local=tr(0, -.518, 0) @ vm.scl(.95, .95, .95))
+    b.add(k.fist(-1, .017), JADE, fore, at=name, local=tr(0, -.518, 0) @ vm.scl(.95, .95, .95))
     c = tr(.060, -.335, 0) @ rot(y=90)
     b.add(k.block(.094, .130, .036, .010), JADE, fore, at=name, local=c, flat=True)
     b.add(k.block(.070, .066, .014, .004), DARK_S, fore, at=name, local=c @ tr(0, .020, .018), flat=True)

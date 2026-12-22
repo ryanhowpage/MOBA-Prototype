@@ -389,7 +389,7 @@ def staff(b):
     w = Vector((-.34, 0, -.94)).normalized()
     x = w.cross(Vector((0, 1, 0)))
     grip = vm.Matrix(((x.x, w.x, 0, 0), (x.y, w.y, 1, 0), (x.z, w.z, 0, 0), (0, 0, 0, 1)))
-    add(k.fist(1, .026), PAINT, grip @ vm.scl(1.12, 1.12, 1.12), hexa=LEATHER)
+    add(k.fist(-1, .026), PAINT, grip @ vm.scl(1.12, 1.12, 1.12), hexa=LEATHER)
 
     pennant(b)
 
