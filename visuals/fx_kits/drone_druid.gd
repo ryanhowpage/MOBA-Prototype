@@ -176,3 +176,42 @@ func _prey(u, aim: Vector3):
 		if best == null or Game.flat_dist(e.global_position, aim) < Game.flat_dist(best.global_position, aim):
 			best = e
 	return best
+
+
+## Basic attack: three of the brood he has out, flown off the staff.
+func bolt(node: Node3D, _rec: Dictionary, u) -> void:
+	var brood := _out(u)
+	var spin := HandShots.spinner(node, 5.0)
+	var at := [Vector3(0, 0.02, 0.18), Vector3(-0.16, 0.05, -0.1), Vector3(0.16, -0.03, -0.16)]
+	for i in 3:
+		var bug := Node3D.new()
+		bug.position = at[i]
+		bug.rotation.y = 0.0
+		(node if i == 0 else spin).add_child(bug)
+		_bug(bug, brood, 0.42 if i == 0 else 0.3)
+	HandShots.threads(node, StrandFx.tint(_light(brood)), 3, 0.1, 0.85, 0.12, {"wriggle": 0.12, "wriggle_size": 3.0})
+
+
+## Which brood `u` has out.
+func _out(u) -> int:
+	return int(u.druid_brood) if u != null and is_instance_valid(u) and "druid_brood" in u else 0
+
+
+## One of the brood under `node`, flying the way it faces.
+func _bug(node: Node3D, brood: int, size: float) -> void:
+	FlockFx.fly(node, _mesh(brood), [INK.to_html() if brood < 2 else SHELL[0].to_html(), _light(brood).to_html(), _light(brood).to_html()],
+		[[Vector3.ZERO, Vector3(0, 0, 3), Vector3(0, 0, 6), 0.0, HandShots.FLIGHT]], size, {"life": HandShots.FLIGHT, "bob": 0.0, "strength": 0.0})
+
+
+func loose(f: Node3D, _rec: Dictionary, u) -> void:
+	HandShots.hoop(f, StrandFx.tint(_light(_out(u))), 0.3)
+	AbilityFx.particles(f, {"tex": "dot", "col": HONEY, "sphere": 0.08, "amount": 7, "life": 0.4, "speed": 1.6, "dir": Vector3.BACK, "spread": 70.0, "size": 0.09, "once": true})
+
+
+func landed(root: Node3D, _rec: Dictionary, u) -> void:
+	var brood := _out(u)
+	var lie := Node3D.new()
+	lie.position.y = -0.4
+	root.add_child(lie)
+	_swarm(lie, brood, 4, 0.42, 0.3, 0.55)
+	HandShots.burst(root, StrandFx.tint(_light(brood)), 6, 0.45, 0.1, 0.26, -0.6)

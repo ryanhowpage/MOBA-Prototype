@@ -175,3 +175,27 @@ static func field_line() -> ArrayMesh:
 			pts.append(Vector3(pow(sin(a), 1.4), 0.5 + 0.5 * cos(a) / cos(PI * 0.06), 0))
 		StrandFx._meshes["corona_field"] = StrandFx.strip(pts)
 	return StrandFx._meshes["corona_field"]
+
+
+## Basic attack: a flare let out of the lantern, its loops still turning.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	var spin := HandShots.spinner(node, 8.0)
+	var loops := []
+	for i in 3:
+		loops.append([Transform3D(Basis(Vector3.BACK, TAU * i / 3.0) * HandShots.BACK * Basis.from_scale(Vector3(0.36, 0.62 + 0.12 * i, 0.36)), Vector3(0, 0, 0.18)), 0.0, 0.12])
+	StrandFx.up(spin, loop(), PLASMA, loops, HandShots.FLIGHT, {"beads": 2.0, "bead_speed": 3.0, "taper": 0.0})
+	OrbFx.hang(node, OrbFx.SUN, PLASMA, [[Vector3(0, 0, 0.12), 0.1, 0.0]], HandShots.FLIGHT, {"dawn": 0.02, "boil": 2.4})
+	HandShots.streak(node, FIELD, 1.0, 0.2, Vector3(0, 0, 0.1))
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.burst(f, PLASMA, 7, 0.45, 0.12, 0.2)
+	HandShots.hoop(f, FIELD, 0.32)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	var loops := []
+	for i in 5:
+		loops.append([Transform3D(Basis(Vector3.UP, TAU * i / 5.0) * Basis.from_scale(Vector3(0.4, 0.55 + 0.2 * RiseFx.odd(i), 0.4)), Vector3(sin(TAU * i / 5.0), -0.25, cos(TAU * i / 5.0)) * 0.22), 0.02 * i, 0.11])
+	StrandFx.up(root, loop(), PLASMA, loops, 0.35, {"draw_time": 0.1, "taper": 0.0})
+	HandShots.burst(root, PLASMA, 6, 0.5, 0.13, 0.26, -0.6)

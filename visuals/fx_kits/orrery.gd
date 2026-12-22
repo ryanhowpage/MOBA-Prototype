@@ -126,6 +126,34 @@ func _stars(root: Node3D, r: float, count: int) -> void:
 		"speed": 0.8, "dir": Vector3.UP, "spread": 60.0, "size": 0.16, "once": true})
 
 
+## Basic attack: a small ringed world with a moon of its own.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	OrbFx.hang(node, OrbFx.MOON, STAR, [[Vector3.ZERO, 0.15, 0.0, 0.9]], HandShots.FLIGHT, {"dawn": 0.02, "reach": 2.0})
+	AbilityFx._mesh(node, _torus(0.12), _brass(), Vector3.ZERO, Vector3(24, 0, 18)).scale = Vector3.ONE * 0.27
+	var spin := AbilityFx.Spin.new()
+	spin.axis = Vector3.UP
+	spin.rate = 12.0
+	node.add_child(spin)
+	AbilityFx._mesh(spin, _ball(), _brass(), Vector3(0.36, 0.04, 0), Vector3.ZERO).scale = Vector3.ONE * 0.055
+	HandShots.streak(node, STAR, 0.95, 0.28)
+	HandShots.threads(node, BRASS, 2, 0.15, 0.7, 0.08, {"wriggle": 0.0})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, BRASS, 0.3, 0.26)
+	HandShots.hoop(f, STAR, 0.2, 0.26, 0.18, 0.1, 0.03)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	# Its orbits spring open round the target.
+	for i in 3:
+		StrandFx.up(root, StrandFx.hoop(), BRASS if i % 2 == 0 else STAR, [[Transform3D(Basis(Vector3.UP, 1.1 * i) * Basis(Vector3.RIGHT, 0.5) * Basis.from_scale(Vector3.ONE * (0.36 + 0.1 * i)), Vector3.ZERO), 0.03 * i, 0.1]],
+			0.36, {"swell": Vector2(0.3, 1.0), "taper": 0.0, "beads": 1.0, "bead_speed": 4.0, "bead_power": 1.4})
+	HandShots.burst(root, STAR, 6, 0.5, 0.12, 0.26, -0.6)
+	AbilityFx.particles(root, {"tex": "star", "col": Color(1.7, 1.5, 2.0), "sphere": 0.15, "amount": 7, "life": 0.5, "speed": 1.8, "spread": 180.0, "size": 0.13, "once": true})
+
+
+
 ## Turns a ring about a line across it, so the ring itself tumbles.
 class Turn extends Node3D:
 	var rate := 4.0

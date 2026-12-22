@@ -205,6 +205,36 @@ static func _plate() -> ArrayMesh:
 	return _meshes["plate"]
 
 
+## Basic attack: a torn plate out of her ring, thrown by the magnet glove.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	var spin := AbilityFx.Spin.new()
+	spin.axis = Vector3(1, 0.35, 0).normalized()
+	spin.rate = 15.0
+	node.add_child(spin)
+	AbilityFx._mesh(spin, OrbitFx.scrap(), DarkRelay.hull_mat(METAL), Vector3.ZERO, Vector3.ZERO).scale = Vector3.ONE * 0.42
+	for i in 2:
+		var bit := AbilityFx.Spin.new()
+		bit.axis = Vector3(0.3, 1, 0.2 * i).normalized()
+		bit.rate = 18.0
+		bit.position = Vector3(0.13 - 0.26 * i, 0.04, -0.34 - 0.16 * i)
+		node.add_child(bit)
+		AbilityFx._mesh(bit, TossFx.shard(), DarkRelay.hull_mat(DARK), Vector3.ZERO, Vector3.ZERO).scale = Vector3.ONE * 0.2
+	HandShots.streak(node, PULL, 1.05, 0.26)
+	StrandFx.up(node, StrandFx.hoop(), PULL, [[Transform3D(HandShots.FORE * Basis.from_scale(Vector3.ONE * 0.27), Vector3(0, 0, -0.1)), 0.0, 0.09]], HandShots.FLIGHT, {"taper": 0.0, "beads": 4.0, "bead_speed": 3.0})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, PULL, 0.22, 0.24, 0.0)
+	HandShots.hoop(f, PULL, 0.36, 0.28, 0.18, 0.12, 0.03)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	_fling(root, 8, Vector3.ZERO, {"size": 0.2, "out": 3.0, "up": 2.6, "life": 0.55, "metal": 0.7})
+	AbilityFx.kinetic_streaks(root, Vector3.ZERO, Vector3.ZERO, 0.7, 7)
+	HandShots.burst(root, PULL, 5, 0.5, 0.12, 0.26, -0.6)
+
+
+
 ## Turns the wreck and keeps its fire streaming out behind.
 class Wreck extends Node3D:
 	var hop: Node3D

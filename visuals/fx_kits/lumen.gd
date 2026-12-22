@@ -177,3 +177,24 @@ static func _switch() -> ArrayMesh:
 			pts.append(Vector3(cos(a), sin(a), 0) * 0.5)
 		_signs["switch"] = StrandFx.strip(pts)
 	return _signs["switch"]
+
+
+## Basic attack: a needle of light from the eye, a twinkle at its point.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	RayFx.light(node, MINT, [[Vector3(0, 0, 0.3), Vector3(0, 0, -1.6), 0.26, 0.0]], HandShots.FLIGHT, {"foot": 0.02, "tip": 0.6, "taper": 0.5, "flow": 14.0, "boil": 0.2})
+	RayFx.light(node, LILAC, [[Vector3(0, 0, 0.1), Vector3(0.0, 0, -1.0), 0.42, 0.0]], HandShots.FLIGHT, {"foot": 0.1, "tip": 0.8, "taper": 0.8, "boil": 0.4})
+	var rays := []
+	for i in 4:
+		var a := PI / 2.0 * i
+		rays.append([Vector3(0, 0, 0.3), Vector3(cos(a), sin(a), 0) * 0.3, 0.1, 0.0])
+	RayFx.light(HandShots.spinner(node, 5.0), MINT, rays, HandShots.FLIGHT, {"tip": 0.9, "taper": 0.8, "boil": 0.1})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, MINT, 0.3, 0.22, 0.06)
+	HandShots.hoop(f, LILAC, 0.2, 0.22, 0.22, 0.09, 0.03)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	_flare(root, Vector3.ZERO, 0.75, 0.28)
+	HandShots.hoop(root, LILAC, 0.36, 0.28, 0.0, 0.1)

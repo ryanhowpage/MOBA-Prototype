@@ -198,3 +198,27 @@ func _beacon(tag: Construct, root: Node3D, rec: Dictionary) -> void:
 	for i in mini(ceili(life / 0.55), 16):
 		pings.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.8), Vector3(0, 0.25, 0)), 0.55 * i, 0.22])
 	StrandFx.up(root, StrandFx.hoop(), glow, pings, 0.85, {"taper": 0.0, "climb": 2.3, "swell": Vector2(1.0, 0.55)})
+
+
+## Basic attack: a packet sent from her tablet, waves opening behind it.
+func bolt(node: Node3D, rec: Dictionary, _u) -> void:
+	var glow := StrandFx.tint(rec.color)
+	var bows := []
+	for i in 4:
+		bows.append([Transform3D(Basis.from_scale(Vector3.ONE * (0.16 + 0.13 * i)), Vector3(0, 0, 0.1 - 0.3 * i)), 0.0, 0.13 - 0.015 * i])
+	StrandFx.up(node, StrandFx.arc(1.9), glow, bows, HandShots.FLIGHT, {"taper": 0.5})
+	StrandFx.up(HandShots.spinner(node, 7.0), _sign("crate_shield"), glow, [[Transform3D(Basis.from_scale(Vector3.ONE * 0.24), Vector3(0, 0, 0.16)), 0.0, 0.08]], HandShots.FLIGHT, {"taper": 0.0})
+	node.add_child(AbilityFx.sprite(Color(1.5, 1.45, 1.1), 0.2, "dot", Vector3(0, 0, 0.16)))
+	HandShots.streak(node, glow, 0.8, 0.13, Vector3(0, 0, 0.1), 10.0)
+
+
+func loose(f: Node3D, rec: Dictionary, _u) -> void:
+	for i in 2:
+		HandShots.hoop(f, StrandFx.tint(rec.color), 0.22 + 0.12 * i, 0.26, 0.05 + 0.15 * i, 0.1, 0.05 * i)
+	_static(f, rec, Vector3.ZERO, 0.24, 3, 0.18)
+
+
+func landed(root: Node3D, rec: Dictionary, _u) -> void:
+	StrandFx.up(root, _sign("crate_shield"), StrandFx.tint(rec.color), [[StrandFx.facing(Vector3.ZERO, 0.7), 0.0, 0.13]], 0.3, {"taper": 0.0, "swell": Vector2(0.4, 1.1)})
+	_static(root, rec, Vector3.ZERO, 0.42, 6, 0.28)
+	HandShots.burst(root, StrandFx.tint(rec.color), 5, 0.45, 0.1, 0.26, -0.6)

@@ -134,6 +134,30 @@ static func _spiral() -> ArrayMesh:
 	return _arm
 
 
+## Basic attack: a jet off her gauntlet, matter still circling its waist.
+func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
+	RayFx.light(node, CORE, [[Vector3(0, 0, -0.1), Vector3(0, 0, 0.55), 0.24, 0.0], [Vector3(0, 0, -0.1), Vector3(0, 0, -1.3), 0.32, 0.0]], HandShots.FLIGHT, {"foot": 0.0, "tip": 0.7, "taper": 0.85, "flow": -9.0, "boil": 0.5})
+	var tip := Node3D.new()
+	tip.rotation = Vector3(0.35, 0, 0.3)
+	tip.position.z = -0.1
+	node.add_child(tip)
+	StrandFx.up(tip, StrandFx.hoop(), CORE, [[Transform3D(HandShots.FORE * Basis.from_scale(Vector3.ONE * 0.28), Vector3.ZERO), 0.0, 0.13], [Transform3D(HandShots.FORE * Basis.from_scale(Vector3.ONE * 0.18), Vector3.ZERO), 0.0, 0.1]],
+		HandShots.FLIGHT, {"taper": 0.0, "beads": 3.0, "bead_speed": 3.0})
+
+
+func loose(f: Node3D, _rec: Dictionary, _u) -> void:
+	HandShots.hoop(f, CORE, 0.34, 0.26)
+	HandShots.burst(f, CORE, 5, 0.4, 0.12, 0.18)
+
+
+func landed(root: Node3D, _rec: Dictionary, _u) -> void:
+	# Both jets blow through, and the disc flies apart.
+	RayFx.light(root, CORE, [[Vector3.ZERO, Vector3(0, 0.75, 0.2), 0.24, 0.0], [Vector3.ZERO, Vector3(0, -0.6, 0.2), 0.24, 0.0]], 0.28, {"foot": 0.0, "tip": 0.8, "taper": 0.8})
+	StrandFx.up(root, StrandFx.hoop(), CORE, [[Transform3D(Basis(Vector3.RIGHT, 0.3) * Basis.from_scale(Vector3.ONE * 0.6), Vector3.ZERO), 0.0, 0.16]], 0.32, {"swell": Vector2(0.3, 1.1), "taper": 0.0})
+	HandShots.burst(root, CORE, 5, 0.45, 0.11, 0.26, -0.6)
+
+
+
 ## A beam of hers: light gathers into the core, then a jet as wide as what it
 ## hits runs down each leg of the path, wound in two strands of light.
 class Jet extends Node3D:
