@@ -9,6 +9,7 @@ const IDS := [
 	"major", "raider", "raider_leader", "sentinel", "scrap_scout", "scrap_scout_leader", "prism_koi",
 	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
 	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
+	"siege_walker", "delta_reactor", "spire_beacon",
 ]
 const BLUE := Color(0.3, 0.55, 1.0)
 
@@ -66,6 +67,10 @@ static func _build(id: String) -> Array:
 			if ring != null:
 				jm.remove_child(ring)
 			return [jm, NpcLook.STRUCTURE]
+		"siege_walker":
+			return [SiegeWalkerModel.build(BLUE, PropLook.light(CalldownFx.WALKER)), SiegeWalkerModel.LOOK]
+		"delta_reactor", "spire_beacon":
+			return [ReactorModel.build(id, ReactorModel.DECK_RADIUS[id]), ReactorModel.LOOK]
 	var leader := id.ends_with("_leader")
 	var mid := id.trim_suffix("_leader")
 	return [NpcModels.jungle(mid, leader), NpcLook.wild(mid)]
