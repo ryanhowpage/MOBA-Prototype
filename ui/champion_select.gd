@@ -357,9 +357,10 @@ func _build() -> void:
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
 	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_reactor_tile.custom_minimum_size = Vector2(150, 0)
+	# As wide as its text, so every point split shows in full, and as tall
+	# without a Module icon as with one.
+	_reactor_tile.custom_minimum_size = Vector2(150, ICON + 12)
 	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_reactor_tile.clip_text = true
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_reactor_tile.add_theme_constant_override("icon_max_width", ICON + 4)
 	_reactor_tile.pressed.connect(open_reactor)
