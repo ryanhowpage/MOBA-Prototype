@@ -157,7 +157,17 @@ func TestRealOBS(t *testing.T) {
 	}
 	must("own scene away", func() error { _, err := c.call("RemoveScene", obj{"sceneName": "Mine"}); return err }())
 	if stills != "" {
+		// OBS reports no size for a source until it has drawn it once.
 		a, ok := e.gameArea(c)
+		for n := 0; !ok && n < 20; n++ {
+			if e.scene != sceneBoth {
+				t.Fatalf("scene %q", e.scene)
+			}
+			time.Sleep(100 * time.Millisecond)
+			if a, ok = e.gameArea(c); ok {
+				t.Logf("the size came after %d tries", n+1)
+			}
+		}
 		if want := (area{784.0 / 1920, (132 + .25) / 1080, 1112.0 / 1920, 625.5 / 1080}); !ok || math.Abs(a.x-want.x)+math.Abs(a.y-want.y)+math.Abs(a.w-want.w)+math.Abs(a.h-want.h) > .002 {
 			t.Fatalf("the game sits at %+v (%v), want %+v", a, ok, want)
 		}

@@ -272,7 +272,15 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	if err != nil {
 		return err
 	}
+	// Under switching, so an answer from before a switch can't be stored after it.
+	e.switching.Lock()
 	scene, err := c.call("GetCurrentProgramScene", nil)
+	if err == nil {
+		e.mu.Lock()
+		e.scene = str(scene, "currentProgramSceneName")
+		e.mu.Unlock()
+	}
+	e.switching.Unlock()
 	if err != nil {
 		return err
 	}
@@ -281,7 +289,6 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 	total, skipped := num(stream, "outputTotalFrames"), num(stream, "outputSkippedFrames")
 	e.liveTrouble = yes(stream, "outputReconnecting") || num(stream, "outputCongestion") > .5 || (total > 600 && skipped/total > .02)
 	e.recording, e.recordTime = yes(record, "outputActive"), clock(num(record, "outputDuration"))
-	e.scene = str(scene, "currentProgramSceneName")
 	ready, pc, mic := e.obsState == obsReady, e.pc, e.mic
 	e.mu.Unlock()
 	if !ready {
@@ -595,13 +602,8 @@ func (e *engine) watchEvents(c *obsClient) {
 		case <-c.closed:
 			return
 		case ev := <-c.events:
-			switch ev.Type {
-			case "ReplayBufferSaved":
+			if ev.Type == "ReplayBufferSaved" {
 				e.keepClip(str(ev.Data, "savedReplayPath"), time.Now())
-			case "CurrentProgramSceneChanged":
-				e.mu.Lock()
-				e.scene = str(ev.Data, "sceneName")
-				e.mu.Unlock()
 			}
 		}
 	}
