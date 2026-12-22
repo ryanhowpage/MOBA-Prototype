@@ -7,6 +7,7 @@ extends Node3D
 ## each moment; frames=on also saves <id>_000.jpg and on, 15 a second, for a video.
 ## fx=off shows the bodies without it; view=game uses the match's camera.
 
+const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
 const VIEW := Vector2i(720, 460)
 ## When each move starts, in frames, and when its still is taken.
 const MOVES := [["stand", 0, 28], ["walk", 40, 74], ["attack", 88, 98], ["Q", 112, 118], ["R", 140, 152]]
@@ -73,9 +74,12 @@ func _build_deck() -> void:
 
 
 func _model(id: String, turn: float) -> ChampionModel:
-	var m: ChampionModel = ChampionModel.create(load("res://data/%s.tres" % id), Game.team_color(Game.TEAM_BLUE))
+	var m: ChampionModel = AnyModel.create(id, Game.team_color(Game.TEAM_BLUE))
 	add_child(m)
 	m.rotation.y = turn
+	if id == "sharkbite" and "ride=on" in OS.get_cmdline_user_args():
+		# Up on Jarvis, whose thrusters only burn then.
+		m._target = 1.0
 	return m
 
 
@@ -93,7 +97,7 @@ func _film(id: String) -> void:
 				for m: ChampionModel in pair:
 					if mv[0] in ["Q", "R"]:
 						m.cast_key = mv[0]
-						m.on_cast((load("res://data/%s.tres" % id) as ChampionData).abilities["QWER".find(mv[0])].kind)
+						m.on_cast(AnyModel.data(id).abilities["QWER".find(mv[0])].kind)
 		speed = move_toward(speed, 3.8 if move == "walk" else 0.0, 0.6)
 		walked += speed / 30.0
 		var winding := move == "attack" and f < 96

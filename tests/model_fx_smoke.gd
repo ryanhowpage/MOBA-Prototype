@@ -62,6 +62,10 @@ func _row(id: String, row: Dictionary) -> void:
 		pieces += d.multimesh.instance_count * (d.multimesh.mesh.surface_get_array_index_len(0) / 30)
 	_check(pieces <= MOST_PIECES and draws.size() <= MOST_DRAWS, "%s: stays cheap (%d pieces, %d draws)" % [id, pieces, draws.size()])
 
+	if id == "sharkbite":
+		# Jarvis burns only while he is ridden.
+		m._target = 1.0
+
 	# Every effect shows at some point: standing, walking, attacking or casting.
 	var seen := {}
 	_run(m, 20, 0.0, false, seen)
@@ -74,9 +78,7 @@ func _row(id: String, row: Dictionary) -> void:
 		m.cast_key = "QWER"[i]
 		m.on_cast(data.abilities[i].kind)
 		_run(m, 25, 0.0, false, seen)
-	# Jarvis burns only while he is ridden.
-	if id != "sharkbite":
-		_check(seen.size() == emitters, "%s: every effect lights up (%d of %d)" % [id, seen.size(), emitters])
+	_check(seen.size() == emitters, "%s: every effect lights up (%d of %d)" % [id, seen.size(), emitters])
 	m.on_death()
 	_run(m, 90, 0.0, false, {})
 	var burning := 0
@@ -87,6 +89,8 @@ func _row(id: String, row: Dictionary) -> void:
 	if id == "zerus":
 		# His kit puts him back in Shroud Form; the test has no kit.
 		m._target = 0.0
+	elif id == "sharkbite":
+		m._target = 1.0
 	var again := {}
 	_run(m, 30, 0.0, false, again)
 	_check(not again.is_empty() or seen.size() == 0 or _only_acts(row), "%s: and is back when it revives" % id)

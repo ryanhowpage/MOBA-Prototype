@@ -102,7 +102,7 @@ const ROWS := {
 				"trail": 0.3, "col": VOID_GAS, "set": {"life": 1.5, "dense": 0.5, "glow": 0.6}},
 			{"kind": "orb", "on": "_bolt", "scaled": true, "size": Vector3(0.18, 0, 0), "extra": 1.1, "col": ["6A2BD6", "B06CFF", "FBEFFF"]},
 			# Condensed Form: the blades along his forearms.
-			{"kind": "blade", "each": ["_blade_l", "_blade_r"], "scaled": true, "at": Vector3(0, 0.08, 0), "dir": Vector3.DOWN, "size": Vector3(0.17, 0.64, 1), "col": ["6A2BD6", "B06CFF", "FBEFFF"],
+			{"kind": "blade", "each": ["_blade_l", "_blade_r"], "scaled": true, "at": Vector3(0.03, 0.12, 0), "dir": Vector3.DOWN, "size": Vector3(0.17, 0.8, 1), "col": ["6A2BD6", "B06CFF", "FBEFFF"],
 				"power": [0.7, 0.0, 0.4, 0.5, 0.5]},
 		],
 	},
@@ -150,16 +150,16 @@ const ROWS := {
 				"size": Vector3(0.17, 0.4, 1), "up": 0.1, "trail": 0.09, "col": ["C8380A", "FF7A1F", "FFE08A"], "power": [0.85, 0.25, 0.2, 0.3, 0.5]},
 			{"kind": "mote", "on": "_fin[2]", "dir": Vector3(0, 0.7, -0.7), "n": 7, "size": Vector3(0.035, 0.7, 0.25), "up": -0.3, "col": SPARKS,
 				"power": [0.5, 0.4, 0.2, 0.3, 0.8], "set": {"life": 0.9}},
-			{"kind": "blade", "each": ["_blades[0]", "_blades[1]"], "at": Vector3(0, 0.2, 0.0), "dir": Vector3.DOWN, "size": Vector3(0.15, 0.62, 1), "col": FIRE,
+			{"kind": "blade", "each": ["_blades[0]", "_blades[1]"], "at": Vector3(0, 0.1, 0.035), "dir": Vector3.DOWN, "size": Vector3(0.15, 0.58, 1), "col": FIRE,
 				"power": [0.55, 0.0, 0.5, 0.6, 0.5]},
 		],
 	},
 	"crucible": {
 		"fx": [
 			# Molten metal in the ladles and behind the grill.
-			{"kind": "flame", "each": ["hand_l", "hand_r"], "at": Vector3(0, 0.03, 0), "n": 3, "ring": 0.06, "size": Vector3(0.2, 0.34, 1), "up": 1.0, "col": FIRE,
+			{"kind": "flame", "each": ["hand_l", "hand_r"], "at": Vector3(0, -0.12, 0.04), "n": 3, "ring": 0.07, "size": Vector3(0.2, 0.34, 1), "up": 1.0, "col": FIRE,
 				"power": [0.7, 0.0, 0.5, 0.4, 0.5]},
-			{"kind": "mote", "each": ["hand_l", "hand_r"], "n": 4, "ring": 0.06, "size": Vector3(0.035, 0.5, 0.2), "up": -0.5, "col": SPARKS,
+			{"kind": "mote", "each": ["hand_l", "hand_r"], "at": Vector3(0, -0.12, 0.04), "n": 4, "ring": 0.06, "size": Vector3(0.035, 0.5, 0.2), "up": -0.5, "col": SPARKS,
 				"power": [0.4, 0.1, 0.5, 0.8, 1.0], "set": {"life": 0.9}},
 			{"kind": "gas", "on": "torso", "at": Vector3(0, 0.55, 0.27), "dir": Vector3(0, 0.6, 0.35), "n": 5, "ring": 0.1, "size": Vector3(0.16, 0.55, 0.3), "up": 0.9,
 				"col": ["7A2606", "FF8A2A", "FFE08AB0"], "power": [0.6, 0.0, 0.1, 0.2, 0.9], "set": {"life": 1.0, "dense": 0.3, "glow": 0.85}},
@@ -178,14 +178,17 @@ const ROWS := {
 	},
 	"mirage": {
 		"fx": [
-			{"kind": "flame", "on": "_lantern", "at": Vector3(0, -0.26, 0), "n": 2, "ring": 0.01, "size": Vector3(0.15, 0.27, 1), "up": 1.0,
-				"col": ["B0703A", "FFC27A", "FFF2DC"], "power": [0.9, 0.0, 0.2, 0.2, 0.5]},
-			{"kind": "mote", "on": "_lantern", "at": Vector3(0, -0.2, 0), "n": 6, "size": Vector3(0.04, 0.4, 0.25), "up": -0.5, "col": ["8A5AC8", "E2B8FF", "FFF2DC"],
+			{"kind": "orb", "on": "_lantern", "at": Vector3(0, -0.198, -0.24), "size": Vector3(0.15, 0, 0), "extra": 1.4, "col": ["C07A3A", "FFC98A", "FFF2DC"], "power": [0.8, 0.0, 0.2, 0.2, 0.5]},
+			{"kind": "mote", "on": "_lantern", "at": Vector3(0, -0.198, -0.24), "n": 6, "size": Vector3(0.04, 0.4, 0.25), "up": -0.5, "col": ["8A5AC8", "E2B8FF", "FFF2DC"],
 				"power": [0.6, 0.0, 0.2, 0.3, 0.8], "set": {"life": 1.4}},
 		],
 	},
+	"bivouac": {
+		"fx": [
+			{"kind": "orb", "on": "_lantern", "at": Vector3(0, -0.138, 0), "size": Vector3(0.11, 0, 0), "extra": 1.1, "col": SUN, "power": [0.7, 0.0, 0.1, 0.1, 0.4]},
+		],
+	},
 	"meridian": {
-		"hide": ["_lamp"],
 		"fx": [
 			{"kind": "orb", "on": "_lamp", "scaled": true, "size": Vector3(0.15, 0, 0), "extra": 0.9, "col": ["8FA0D8", "D4DEFF", "FFFFFF"], "power": [0.9, 0.0, 0.2, 0.3, 0.6]},
 		],
@@ -204,8 +207,8 @@ const ROWS := {
 	"drone_druid": {
 		"fx": [
 			# Fireflies in and around the lantern, in the color of the brood.
-			{"kind": "mote", "on": "_lantern", "n": 10, "size": Vector3(0.045, 0.22, 0.34), "up": -0.2, "paint": "_lantern_mat", "power": [0.9, 0.0, 0.1, 0.1, 0.4], "set": {"life": 2.2}},
-			{"kind": "orb", "on": "_lantern", "size": Vector3(0.07, 0, 0), "extra": 0.7, "paint": "_lantern_mat", "power": [0.8, 0.0, 0.1, 0.2, 0.5]},
+			{"kind": "mote", "on": "_lantern", "at": Vector3(0, -0.18, 0), "n": 10, "size": Vector3(0.045, 0.22, 0.34), "up": -0.2, "paint": "_lantern_mat", "power": [0.9, 0.0, 0.1, 0.1, 0.4], "set": {"life": 2.2}},
+			{"kind": "orb", "on": "_lantern", "at": Vector3(0, -0.18, 0), "size": Vector3(0.13, 0, 0), "extra": 0.7, "paint": "_lantern_mat", "power": [0.8, 0.0, 0.1, 0.2, 0.5]},
 		],
 	},
 
@@ -270,20 +273,20 @@ const ROWS := {
 	# --- Smoke, steam, frost and spores ----------------------------------------
 	"coupler": {
 		"fx": [
-			{"kind": "gas", "on": "_flap", "at": Vector3(0, 0.05, 0), "n": 9, "size": Vector3(0.14, 1.0, 0.55), "up": 0.8, "col": EXHAUST, "power": [0.8, 0.3, 0.0, 0.2, 0.7], "set": {"life": 1.9, "dense": 0.55}},
+			{"kind": "gas", "on": "_flap", "at": Vector3(0, 0.02, 0.07), "n": 9, "size": Vector3(0.14, 1.0, 0.55), "up": 0.8, "col": EXHAUST, "power": [0.8, 0.3, 0.0, 0.2, 0.7], "set": {"life": 1.9, "dense": 0.55}},
 		],
 	},
 	"regolith": {
 		"fx": [
-			{"kind": "gas", "each": ["_cap_l", "_cap_r"], "at": Vector3(0, 0.04, 0), "n": 7, "size": Vector3(0.12, 0.9, 0.5), "up": 0.8, "col": ["2A2420", "8A7C6E", "C8B8A000"],
+			{"kind": "gas", "each": ["_cap_l", "_cap_r"], "at": Vector3(0, 0.02, 0.05), "n": 7, "size": Vector3(0.12, 0.9, 0.5), "up": 0.8, "col": ["2A2420", "8A7C6E", "C8B8A000"],
 				"power": [0.8, 0.3, 0.0, 0.2, 0.7], "set": {"life": 1.8, "dense": 0.5}},
 		],
 	},
 	"torque": {
 		"fx": [
-			{"kind": "gas", "each": ["_cap_l", "_cap_r"], "at": Vector3(0, 0.04, 0), "n": 6, "size": Vector3(0.1, 0.8, 0.42), "up": 0.8, "col": EXHAUST,
+			{"kind": "gas", "each": ["_cap_l", "_cap_r"], "at": Vector3(0, 0.01, 0.035), "n": 6, "size": Vector3(0.1, 0.8, 0.42), "up": 0.8, "col": EXHAUST,
 				"power": [0.7, 0.4, 0.2, 0.3, 0.8], "set": {"life": 1.5, "dense": 0.5}},
-			{"kind": "flame", "each": ["_cap_l", "_cap_r"], "at": Vector3(0, 0.02, 0), "n": 2, "ring": 0.015, "size": Vector3(0.12, 0.26, 1), "up": 0.6, "col": FIRE, "power": [0.0, 0.0, 0.3, 0.5, 0.9]},
+			{"kind": "flame", "each": ["_cap_l", "_cap_r"], "at": Vector3(0, 0.0, 0.035), "n": 2, "ring": 0.015, "size": Vector3(0.12, 0.26, 1), "up": 0.6, "col": FIRE, "power": [0.0, 0.0, 0.3, 0.5, 0.9]},
 		],
 	},
 	"drydock": {
@@ -325,9 +328,9 @@ const ROWS := {
 	},
 	"oort": {
 		"fx": [
-			{"kind": "gas", "on": "_gauntlet", "dir": Vector3(0, -1, 0), "n": 7, "ring": 0.07, "size": Vector3(0.15, 0.6, 0.36), "col": FROST, "power": [0.8, 0.0, 0.2, 0.3, 0.8],
+			{"kind": "gas", "on": "_gauntlet", "at": Vector3(0, -0.08, 0), "dir": Vector3(0, -1, 0), "n": 7, "ring": 0.07, "size": Vector3(0.15, 0.6, 0.36), "col": FROST, "power": [0.8, 0.0, 0.2, 0.3, 0.8],
 				"set": {"life": 1.7, "dense": 0.45}},
-			{"kind": "mote", "on": "_gauntlet", "n": 6, "ring": 0.08, "size": Vector3(0.032, 0.4, 0.25), "up": 1.4, "col": ["6FB8E0", "DDF4FF", "FFFFFF"], "power": [0.6, 0.0, 0.3, 0.6, 1.0], "set": {"life": 1.2}},
+			{"kind": "mote", "on": "_gauntlet", "at": Vector3(0, -0.08, 0), "n": 6, "ring": 0.08, "size": Vector3(0.032, 0.4, 0.25), "up": 1.4, "col": ["6FB8E0", "DDF4FF", "FFFFFF"], "power": [0.6, 0.0, 0.3, 0.6, 1.0], "set": {"life": 1.2}},
 		],
 	},
 	"bloom": {
@@ -364,8 +367,8 @@ const ROWS := {
 	"shear": {
 		"hide": ["_sparks[0]", "_sparks[1]", "_sparks[2]", "_sparks[3]", "_sparks[4]"],
 		"fx": [
-			{"kind": "blade", "on": "_edge", "at": Vector3(0, 0.46, 0), "dir": Vector3.DOWN, "size": Vector3(0.17, 0.98, 1), "col": ["D9A80C", "FFF05A", "FFFFF0"], "power": [0.6, 0.0, 0.4, 0.5, 0.5]},
-			{"kind": "mote", "on": "_edge", "at": Vector3(0, -0.42, 0), "dir": Vector3.UP, "n": 9, "size": Vector3(0.045, 0.5, 0.35), "up": 0.8, "col": SPARKS, "power": [0.45, 0.0, 0.5, 1.0, 1.2],
+			{"kind": "blade", "on": "_edge", "at": Vector3(0.1, 0.1, -0.024), "dir": Vector3.DOWN, "size": Vector3(0.17, 0.82, 1), "col": ["D9A80C", "FFF05A", "FFFFF0"], "power": [0.6, 0.0, 0.4, 0.5, 0.5]},
+			{"kind": "mote", "on": "_edge", "at": Vector3(0.1, -0.62, -0.024), "dir": Vector3.UP, "n": 9, "size": Vector3(0.045, 0.5, 0.35), "up": 0.8, "col": SPARKS, "power": [0.45, 0.0, 0.5, 1.0, 1.2],
 				"set": {"life": 0.5, "streak": 0.7}},
 		],
 	},
@@ -375,7 +378,7 @@ const ROWS := {
 			{"kind": "orb", "on": "_core", "at": Vector3(0, 0, 0.1), "scaled": true, "size": Vector3(0.18, 0, 0), "extra": 1.0, "col": ["7A34D8", "C08CFF", "FFFFFF"], "power": [1.0, 0.0, 0.3, 0.3, 0.4]},
 			{"kind": "jet", "on": "_jets", "at": Vector3(0, 0.05, 0), "size": Vector3(0.2, 0.9, 1), "of": "*", "grow": 0.3, "col": ["6A2BD6", "B98CFF", "FBF4FF"], "power": [0.85]},
 			{"kind": "jet", "on": "_jets", "at": Vector3(0, -0.05, 0), "dir": Vector3.DOWN, "size": Vector3(0.18, 0.55, 1), "of": "*", "grow": 0.3, "col": ["6A2BD6", "B98CFF", "FBF4FF"], "power": [0.85]},
-			{"kind": "flame", "each": ["hand_l", "hand_r"], "at": Vector3(0, -0.03, 0), "n": 2, "ring": 0.02, "size": Vector3(0.14, 0.24, 1), "up": 1.0, "col": ["5A22B8", "B07CFF", "F6EEFF"],
+			{"kind": "flame", "each": ["hand_l", "hand_r"], "at": Vector3(0, -0.08, 0), "n": 2, "ring": 0.02, "size": Vector3(0.15, 0.27, 1), "up": 1.0, "col": ["5A22B8", "B07CFF", "F6EEFF"],
 				"power": [0.7, 0.0, 0.5, 0.4, 0.6]},
 		],
 	},
@@ -422,8 +425,8 @@ const ROWS := {
 	"hush": {
 		"hide": ["_static[0]", "_static[1]", "_static[2]", "_static[3]", "_static[4]", "_static[5]"],
 		"fx": [
-			{"kind": "arc", "on": "_cups[0]", "to": "_cups[1]", "at": Vector3(0, -0.05, 0.1), "to_at": Vector3(0, -0.05, 0.1), "size": Vector3(0.16, 0, 0), "col": ["1F9CA8", "8CF6FF", "F4FFFF"], "power": [0.45, 0.0, 0.3, 0.3, 0.8]},
-			{"kind": "mote", "on": "torso", "at": Vector3(0, 0.4, 0.14), "n": 6, "ring": 0.1, "size": Vector3(0.028, 0.3, 0.3), "up": 0.0, "col": ["1F9CA8", "8CF6FF", "FFFFFF"], "power": [0.5, 0.0, 0.3, 0.4, 0.9],
+			{"kind": "arc", "on": "_cups[0]", "to": "_cups[1]", "at": Vector3(0, -0.12, 0.2), "to_at": Vector3(0, -0.12, 0.2), "size": Vector3(0.2, 0, 0), "col": ["1F9CA8", "8CF6FF", "F4FFFF"], "power": [0.45, 0.0, 0.3, 0.3, 0.8]},
+			{"kind": "mote", "on": "torso", "at": Vector3(0, 0.38, 0.26), "n": 9, "ring": 0.12, "size": Vector3(0.042, 0.3, 0.34), "up": 0.0, "col": ["1F9CA8", "8CF6FF", "FFFFFF"], "power": [0.8, 0.0, 0.3, 0.4, 0.9],
 				"set": {"life": 0.5, "streak": 0.8}},
 		],
 	},
