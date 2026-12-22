@@ -247,7 +247,8 @@ func _pose(_delta: float) -> void:
 func _level_launcher(weight: float, rise: float) -> void:
 	var chest := hips.basis * torso.basis
 	var level := Basis(Vector3.RIGHT, -PI * 0.5 - rise)
-	arm_r.basis = arm_r.basis.slerp(chest.inverse() * level, weight)
+	# Rounding can leave the arm just off a pure turn, and slerp then starts from no turn at all.
+	arm_r.basis = arm_r.basis.orthonormalized().slerp((chest.inverse() * level).orthonormalized(), weight)
 
 
 ## Death: the launcher misfires, the grapple head jerks out on its line and
