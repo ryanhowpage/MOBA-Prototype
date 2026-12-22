@@ -13,12 +13,13 @@ extends Node3D
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
-var _target := Vector3(2.2, 0, 0)
+const TARGET := Vector3(2.2, 0, 0)
 
 var _out := "user://fx_stage"
 var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
 var _ally := "rivet"
+var _gap := 4.4
 var _cols := 6
 var _enemy_view := false
 var _frames_too := false
@@ -38,7 +39,7 @@ func _ready() -> void:
 		elif a.begins_with("ally="):
 			_ally = a.substr(5)
 		elif a.begins_with("gap="):
-			_target.x = a.substr(4).to_float() - 2.2
+			_gap = a.substr(4).to_float()
 		elif a == "view=enemy":
 			_enemy_view = true
 		elif a == "frames=on":
@@ -102,7 +103,7 @@ func _film(id: String) -> void:
 	for key in _keys:
 		var p := _voyager(id, Game.TEAM_BLUE, Vector3(-2.2, 0, 0))
 		var ally := _voyager(_ally if id != _ally else "keel", Game.TEAM_BLUE, Vector3(-3.9, 0, 1.4))
-		var enemy := _voyager("bloom", Game.TEAM_RED, _target)
+		var enemy := _voyager("bloom", Game.TEAM_RED, Vector3(_gap - 2.2, 0, 0))
 		Game.player = p
 		AbilityFx.viewer_team = enemy.team if _enemy_view else p.team
 		while p.level < 18:
