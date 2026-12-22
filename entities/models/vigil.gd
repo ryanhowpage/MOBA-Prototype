@@ -22,6 +22,14 @@ const FOOT_LEG_W := 0.18
 var _crystal_mat: StandardMaterial3D
 var _crack_mat: StandardMaterial3D
 var _shield: Node3D
+## Parts of the sculpted mesh that ride their own node: the left fist (turns
+## with the shield's handle, stays on her arm when the shield falls), the two
+## coat tails, the watch lamp on her hip and the medics' tag on her chest.
+var _fist_l: Node3D
+var _tail_l: Node3D
+var _tail_r: Node3D
+var _lamp: Node3D
+var _tag: Node3D
 
 const FIST_REST := Vector3(0, -0.62, 0)
 
@@ -63,6 +71,12 @@ func _build() -> void:
 	_crack_mat = DarkRelay.glow_mat(DarkRelay.NEBULA.lightened(0.4), 1.5)
 	part(box(0.02, 0.22, 0.02), _crack_mat, Vector3(-0.1, 0.78, 0.12), Vector3(0, 0, 18), Vector3.ONE, torso)
 	part(box(0.02, 0.14, 0.02), _crack_mat, Vector3(-0.06, 0.86, 0.13), Vector3(0, 0, -25), Vector3.ONE, torso)
+	# Loose pieces, last so no other node moves in the tree.
+	_fist_l = pivot(Vector3.ZERO, hand_l)
+	_tail_l = pivot(Vector3(0.11, 0.1, -0.19), hips)
+	_tail_r = pivot(Vector3(-0.11, 0.1, -0.19), hips)
+	_lamp = pivot(Vector3(-0.27, 0.09, -0.09), hips)
+	_tag = pivot(Vector3(-0.16, 0.5, 0.235), torso)
 
 
 func _pose(_delta: float) -> void:
@@ -155,6 +169,7 @@ func _pose(_delta: float) -> void:
 	var fw := flourish() * (1.0 - flex)
 	_shield.position.y += 0.06 * fw
 	_shield.rotation.y -= 0.25 * fw
+	_fist_l.transform = _shield.transform  # the hand turns with the handle it holds
 	cracks += 0.8 * fw
 	_crystal_mat.emission_energy_multiplier = glow
 	_crack_mat.emission_energy_multiplier = glow + cracks
