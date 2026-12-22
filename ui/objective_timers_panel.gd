@@ -51,7 +51,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var h := 22.0 + list.size() * ROW_H + 4.0
 	draw_style_box(_panel, Rect2(0, 0, WIDTH, h))
-	_text(font, Vector2(10, 16), "Objective respawns", 12, Color(DarkRelay.SIGNAL, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
+	_text(font, Vector2(10, 16), "Objective Respawns", 13, DarkRelay.SIGNAL, HORIZONTAL_ALIGNMENT_LEFT)
 	for i in list.size():
 		var e: Dictionary = list[i]
 		var y := 22.0 + i * ROW_H + 13.0

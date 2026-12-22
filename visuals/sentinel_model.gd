@@ -8,7 +8,10 @@ extends RefCounted
 ## amber over the nebula rim.
 ##
 ## Built at radius 1.0 like every jungle model (Monster scales it). Registers
-## the parts SentinelAnim poses: body, head, arm_l, arm_r, core, rings, vents.
+## the parts SentinelAnim poses: body, head, arm_l, arm_r, core, rings, vents,
+## and the sculpted body's own joints: pauldron_l/r (z lifts the plates off the
+## hot shoulder), cage_l/r (y swings the furnace doors open), fore_l/r
+## (elbows), leg_l/r, knee_l/r and foot_l/r.
 ## Presentation only.
 
 ## Hot amber of the overdriven core and vents (and of the buff it gives).
@@ -81,6 +84,17 @@ static func build() -> Node3D:
 		NpcModels._mi(leg, NpcModels._box(0.24, 0.36, 0.28), hull, Vector3(0, -0.14, 0))
 		NpcModels._mi(leg, NpcModels._box(0.32, 0.12, 0.46), dark, Vector3(0, -0.5, 0.06))
 		NpcModels._mi(leg, NpcModels._sph(0.06), hot, Vector3(s * 0.13, -0.22, 0.1))
+		rig.pose_part("leg_r" if s > 0 else "leg_l", leg)
 		rig.anim(leg, "sway_x", 0.05, 2.2, 0.0 if s > 0 else PI)
+	# Joints of the sculpted body, for the animations. Last on purpose: the
+	# parts above keep their places in the tree.
+	for s in [-1.0, 1.0]:
+		var side := "r" if s > 0 else "l"
+		rig.pose_part("pauldron_" + side, NpcModels._pivot(body, "", Vector3(s * 0.44, 0.56, 0)))
+		rig.pose_part("cage_" + side, NpcModels._pivot(body, "", Vector3(s * 0.34, 0.2, 0.32)))
+		rig.pose_part("fore_" + side, NpcModels._pivot(rig.parts["arm_" + side], "", Vector3(s * 0.06, -0.55, 0)))
+		var knee := NpcModels._pivot(rig.parts["leg_" + side], "", Vector3(0, -0.2, 0.02))
+		rig.pose_part("knee_" + side, knee)
+		rig.pose_part("foot_" + side, NpcModels._pivot(knee, "", Vector3(0, -0.22, 0)))
 	rig.add_child(SentinelAnim.new())
 	return rig
