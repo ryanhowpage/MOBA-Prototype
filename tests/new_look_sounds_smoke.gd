@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . res://tests/new_look_sounds_smoke.tscn
 ## Checks that every landing, impact, stun, fall and body sound a kit made is
 ## played by the event it belongs to, offline and online, that fog hides it,
-## that extra takes rotate, that feet follow the walk and hums follow their
+## that extra takes rotate, that walking is silent and hums follow their
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
@@ -56,7 +56,8 @@ func _takes() -> void:
 	_check(seen.size() == 3 and repeats == 0, "an attack rotates its three takes without repeats (%d takes, %d repeats)" % [seen.size(), repeats])
 	# Voyagers that switch attacks (Zerus, Strafe, Sharkbite) play their
 	# champions/ files, so a new attacks/ file of theirs would never be heard.
-	for id in BodySounds.BODY:
+	for f in DirAccess.get_files_at("res://entities/models"):
+		var id := f.trim_suffix(".remap").trim_suffix(".gd")
 		if ResourceLoader.exists("res://audio/sfx/attacks/%s_v2.wav" % id):
 			_check(not Audio.ATTACK_VARIANTS.any(func(v) -> bool: return Audio._sfx("champions/%s_%s" % [id, v]) != null), "%s's new attack sound is the one that plays" % id)
 	_check(Audio.take_of("champions/no_such_sound") == null, "a missing sound has no takes")
@@ -454,46 +455,23 @@ func _gear() -> void:
 func _bodies() -> void:
 	var p = Game.player
 	var b := Audio.bodies
-	_check(b != null and b._pool.size() == BodySounds.WALKERS * 2 and b._hums.size() == BodySounds.HUMS, "body sounds use a fixed set of players")
-	for f in DirAccess.get_files_at("res://entities/models"):
-		var id := f.trim_suffix(".remap").trim_suffix(".gd")
-		if ResourceLoader.exists("res://data/%s.tres" % id):
-			_check(BodySounds.BODY.has(id), "%s has body sounds" % id)
+	_check(b != null and b._hums.size() == BodySounds.HUMS, "body sounds use a fixed set of players")
 	_check(BodySounds.has_hum("comet") and not BodySounds.has_hum("keel"), "a hum plays when its file exists")
-	for id in BodySounds.BODY:
-		for s in BodySounds.sounds_of(id):
-			_check(Audio._sfx(s) != null, "%s's %s exists" % [id, s])
-	# Footsteps wait while many sounds play, so stop what the checks above started.
+	Audio._listener.global_position = p.global_position
+	Audio.set_process(false)  # keeps the ears on the player
+	var m: ChampionModel = p.model
+	# Walking makes no sound.
 	for c in Audio.get_children():
 		if c.has_meta("mix_key"):
 			c.queue_free()
 	await _frames(2)
-	Audio._listener.global_position = p.global_position
-	Audio.set_process(false)  # keeps the ears on the player
-	var m: ChampionModel = p.model
-	b._scan()
-	_check(b._walkers.any(func(w) -> bool: return w[0] == p), "the player's Voyager is a walker")
 	b.set_process(false)
-	# Start from a known foot, wherever the idle left the walk.
-	m.gait_phase = 0.0
-	for w in b._walkers:
-		b._walk(w)
 	_heard.clear()
 	m.stride_scale = 1.0
-	var steps := 0
 	for i in 200:
 		m.gait_phase = fmod(TAU * 2.0 * i / 200.0, TAU)
-		for w in b._walkers:
-			if w[0] == p:
-				b._walk(w)
-	steps = _heard.count("bodies/step_heavy")
-	_check(steps == 4, "two walk cycles make four footsteps (%d)" % steps)
-	_check(_heard.count("bodies/move_chain") == steps, "Keel's chain swings with every step")
-	_heard.clear()
-	for i in 60:
-		for w in b._walkers:
-			b._walk(w)
-	_check(_heard.is_empty(), "standing still is silent %s" % [_heard])
+		b._process(0.02)
+	_check(not _heard.any(func(x: String) -> bool: return x.begins_with("bodies/step") or x.begins_with("bodies/move")), "walking is silent %s" % [_heard])
 	# A hum: starts for a Voyager that has one, stops when it dies.
 	m.voyager_id = "flashpoint"
 	b._scan()
@@ -511,18 +489,24 @@ func _bodies() -> void:
 	b._process(0.05)
 	_check(not b._hums.any(func(h) -> bool: return h.playing) and not b._hum_of.has(p), "turning sound off stops every hum")
 	Audio.enabled = true
-	# Fog: an enemy the viewer can't see makes no steps.
+	# Fog: an enemy the viewer can't see makes no hum.
 	m.voyager_id = "keel"
 	var foe = _enemy()
 	if foe.model != null:
-		foe.model.voyager_id = "keel"
+		foe.model.voyager_id = "flashpoint"
 		foe.global_position = p.global_position + Vector3(2, 0, 0)
+		for h in b._hums:
+			h.stop()
 		b._scan()
-		_check(b._walkers.any(func(w) -> bool: return w[0] == foe), "a visible enemy is heard walking")
+		var at := b._hum_of.find(foe)
+		_check(at >= 0 and b._hums[at].playing, "a visible enemy's hum is heard")
 		Game.vision = Blind.new()
 		b._scan()
-		_check(not b._walkers.any(func(w) -> bool: return w[0] == foe), "an enemy in the fog is not")
+		for k in 60:
+			b._hum(maxi(at, 0), 0.05)
+		_check(not b._hum_of.has(foe) and not b._hums[maxi(at, 0)].playing, "an enemy in the fog is not")
 		Game.vision = null
+		foe.model.voyager_id = "keel"
 	# A recall channel lasts as long as the recall, and never gives away an
 	# enemy who went into the fog while it plays.
 	for f in VoyagerMoments.CHANNELS:
