@@ -169,9 +169,9 @@ SHATTER = (
 )
 
 # A whole hand of blades.
-EDGES = at(14, 14, 0.78,
+EDGES = at(15, 14, 0.76,
     "".join(f'<g transform="rotate({a} 64 112)">' + plate("M64 8L76 36L69 92H59L52 36Z", c) + paint("M63 18V88H60L55 36Z", "#ffffff") + "</g>"
-            for a, c in ((-50, JADE), (50, JADE), (-25, LILAC), (25, LILAC), (0, "ACC")))
+            for a, c in ((-40, JADE), (40, JADE), (-20, LILAC), (20, LILAC), (0, "ACC")))
     + plate("M44 92Q64 80 84 92L78 114H50Z", COAL) + edge("M52 98Q64 91 76 98", JADE, 5))
 
 # --- Hush
