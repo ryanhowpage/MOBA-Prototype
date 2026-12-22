@@ -441,6 +441,12 @@ func _test_kit_safety() -> void:
 	FxKit.of("mirage").help(riding, double, 1.0, from, to)
 	_check(double.get("quiet", false) and riding.get_child_count() == 0 and here.get_child_count() == before + 1
 			and here.get_child(before).name != "Cord", "Mirage's Double draws one haze in the world and nothing on the real one")
+	# Her shield is told as "buffed", like every plain ally shield.
+	var orbit := FxCatalog.recipe("orrery:Q")
+	orbit["cue"] = "buffed"
+	var worn := from.get_child_count()
+	FxKit.of("orrery").help(riding, orbit, 1.0, from, from)
+	_check(from.get_child_count() == worn + 1, "Set Orbit's rings swing shut around the ally it shields")
 	var dying := Unit.new()
 	dying.set_process(false)
 	here.add_child(dying)

@@ -268,4 +268,6 @@ class Scales extends Node3D:
 	static func _along(from: Vector3, to: Vector3) -> Transform3D:
 		var way := to - from
 		var far := maxf(way.length(), 0.05)
-		return Transform3D(Basis(Quaternion(Vector3.UP, way / far)) * Basis.from_scale(Vector3(1, far, 1)), from)
+		# Flat on the deck, both ends share a spot: there is no way to turn to.
+		way = way.normalized() if way.length() > 0.0001 else Vector3.UP
+		return Transform3D(Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3(1, far, 1)), from)
