@@ -48,9 +48,15 @@ func _build() -> void:
 	death_style = "back"
 	var shell := mat_hull  # paint and trim come from ArtDirection
 	humanoid({"hip": 0.92, "hip_w": 0.17, "leg_w": 0.17, "torso_w": 0.7, "torso_h": 0.56, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})
-	stride = 0.5
+	stride = 0.62
 	arm_swing = 0.3
-	lean = 0.12
+	lean = 0.10
+	motion_style({
+		"breath_rate": 2.45, "breath": 1.32, "sway_rate": 1.55, "sway": 1.5,
+		"fidget": "nod", "fidget_every": 6.4, "fidget_len": 2.6,
+		"bounce": 0.37, "swagger": 1.18, "hip_roll": 0.22, "nod": -0.42,
+		"atk_follow": 2.5, "cast_accent": "brace", "cast_amp": 0.55, "cast_snap": 2.1,
+	})
 	_stripe_mat = DarkRelay.glow_mat(GOLD, 1.4)
 	_blade_mat = DarkRelay.glow_mat(GOLD, 2.0)
 	_barrel_mat = DarkRelay.glow_mat(BLUE, 1.0)
@@ -146,33 +152,13 @@ func _pose(delta: float) -> void:
 	_read_form()
 	_undock_t += delta
 	_form = move_toward(_form, 1.0 if _far else 0.0, delta * 5.0)
-	var run := minf(stride_scale, 1.0)
-	var still := idle_weight()
-	# Idle: the helmets turn to each other and back, now and then.
-	var chat := sin(time * 0.9)
-	var turn := 0.35 * ease01(chat * 2.0) * still
-	_helm_l.rotation = Vector3(0.0, turn, 0.0)
-	_helm_r.rotation = Vector3(0.0, -turn, 0.0)
-	# The two pilots argue at idle: the shared body rocks side to side as each
-	# leans in to talk, a hand comes up to make a point, the hips sway.
-	var rock := sin(time * 1.3)
-	torso.rotation.z += 0.16 * rock * still
-	torso.rotation.y += 0.2 * sin(time * 0.65) * still
-	head.rotation.z -= 0.18 * rock * still
-	hips.position.x += 0.04 * rock * still
-	# A broad, rolling march: the whole two-seat body twists hard with the
-	# stride and rolls over each step, the helmets countering to stay level.
-	torso.rotation.y += 0.35 * gait_wave() * run
-	torso.rotation.z -= 0.14 * gait_wave() * run
-	torso.rotation.x += 0.08 * sin(2.0 * gait_phase) * run
-	head.rotation.y -= 0.3 * gait_wave() * run
-	head.rotation.z += 0.1 * gait_wave() * run
-	# Blade forward in Near, launcher up at the shoulder in Far. The launcher's
-	# grip needs about +1.3 to +1.6 on X, so the barrel runs on from the forearm.
+	# Keep the original grip at the rest frame used by the sculpted mesh.
 	_blade.rotation = Vector3(lerpf(-0.3, 0.9, _form), 0.0, 0.0)
 	_launcher.rotation = Vector3(lerpf(1.3, 1.45, _form), 0.0, 0.0)
-	arm_r.rotation.x = lerpf(-0.45, -0.1, _form) + gait_wave() * 0.25 * run - 0.45 * maxf(sin(time * 1.3 + 1.2), 0.0) * still
-	arm_l.rotation = Vector3(lerpf(-0.1, -1.45, _form) - gait_wave() * 0.25 * run * (1.0 - _form) - 0.4 * maxf(-sin(time * 1.3 + 1.2), 0.0) * still * (1.0 - _form), lerpf(0.0, -0.35, _form), 0.12)
+	arm_r.rotation.x = -0.45 - 0.45 * sin(1.2)
+	arm_l.rotation = Vector3(-0.1, 0.0, 0.12)
+	_helm_l.rotation = Vector3.ZERO
+	_helm_r.rotation = Vector3.ZERO
 	var stripe := GOLD.lerp(BLUE, _form)
 	_stripe_mat.albedo_color = stripe
 	_stripe_mat.emission = stripe
@@ -189,37 +175,12 @@ func _pose(delta: float) -> void:
 	_helm_r.visible = not alone
 	arm_r.visible = not alone
 	_fold(_helm_r, arm_r, alone, -1.0)
-	# Attack: Near stabs with the blade; Far fires the launcher with a kick back.
-	if windup_blend > 0.0:
-		if _form < 0.5:
-			_arm(arm_r, Vector3(-0.9, 0.0, -0.3), windup_blend)
-			torso.rotation.y += 0.25 * windup_blend
-		else:
-			torso.rotation.y -= 0.15 * windup_blend
-		blade_e += 1.0 * windup_blend
-	if attack_kick > 0.0:
-		var k := sin(PI * minf(attack_kick * 1.3, 1.0))
-		if _form < 0.5:
-			# Near: a wide sweeping cut, the blade arm swung flat across while
-			# the whole body turns through it and dips on a bent knee.
-			_arm(arm_r, Vector3(-1.3, 0.0, lerpf(-1.3, 0.5, k)), k)
-			_arm(arm_l, Vector3(-0.4, 0.0, 0.9), k)
-			torso.rotation.y += 0.85 * k
-			torso.rotation.z -= 0.15 * k
-			hips.rotation.y += 0.35 * k
-			hips.position.y -= 0.1 * k
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.55, k)
-			leg_l.rotation.z += 0.3 * k
-			blade_e += 2.0 * k
-		else:
-			# Far: the launcher kicks up and the pilot rocks back on a heel.
-			arm_l.rotation.x += 0.6 * k
-			_arm(arm_r, Vector3(-0.9, 0.0, 0.5), k)
-			torso.rotation.x -= 0.3 * k
-			torso.rotation.y -= 0.3 * k
-			hips.position.z -= 0.1 * k
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.4, k)
-			barrel_e += 3.0 * k
+	if time > 0.0 and not dying:
+		_pilots(docked and not alone)
+	if windup_blend > 0.0 or attack_kick > 0.0:
+		_strike()
+		blade_e += (windup_blend + 2.0 * attack_kick) * (1.0 - _form)
+		barrel_e += 3.0 * attack_kick * _form
 	if cast_pulse > 0.0:
 		var c := _cast_pose()
 		blade_e += c.x
@@ -239,73 +200,183 @@ func _fold(helm: Node3D, arm: Node3D, away: bool, side: float) -> void:
 	arm.scale = Vector3.ONE * (0.02 if away else 1.0)
 
 
-## The ability poses, over the walk and idle. Returns extra glow for the
-## blade (x) and the launcher (y).
+func _pilots(together: bool) -> void:
+	# The blade leads the step. The heavier launcher misses the beat.
+	var lead := gait_wave(0.21)
+	var lag := gait_wave(-0.42)
+	var breathe := sin(time * 2.45) * idle_weight()
+	var rock := sin(time * 1.55) * idle_weight()
+	hips.position.x += 0.035 * rock + 0.026 * lag
+	torso.rotation.z += 0.075 * rock - 0.085 * lag
+	torso.rotation.y -= 0.09 * lead
+	head.rotation.z -= 0.065 * rock - 0.07 * lag
+	head.rotation.y += 0.15 * lead
+	arm_r.rotation = Vector3(lerpf(-0.86, -0.32, _form) + 0.24 * lead - 0.06 * breathe, -0.08, -0.21)
+	arm_l.rotation = Vector3(lerpf(-0.26 - 0.32 * lag, -1.42 - 0.09 * lag, _form) + 0.04 * breathe, -0.09 * _form, 0.19)
+	_blade.rotation.x += 0.08 * lag + 0.06 * breathe
+	_helm_l.rotation.x = 0.05 * lag + 0.04 * breathe
+	_helm_r.rotation.x = -0.04 * lead - 0.035 * breathe
+	if not together:
+		# Each pilot keeps watch over the empty seat.
+		var watch := 0.4 * sin(time * 1.7) * idle_weight()
+		_helm_l.rotation.y = watch
+		_helm_r.rotation.y = -watch
+		return
+	# Gold points a way out. Blue looks across, shakes twice, counters.
+	var f := flourish_t()
+	var talk := flourish()
+	var point := talk * (1.0 - ease01((f - 0.42) / 0.23))
+	var reply := talk * ease01((f - 0.37) / 0.18)
+	var glance := 0.24 * sin(time * 1.9) * idle_weight()
+	_helm_r.rotation.y = glance + 0.91 * talk - 0.85 * point
+	_helm_l.rotation.y = -glance - 0.92 * talk + 0.47 * sin(TAU * 4.0 * f) * reply
+	_helm_l.rotation.z = 0.21 * reply
+	torso.rotation.z += 0.15 * (point - reply)
+	torso.rotation.y += 0.21 * (reply - point)
+	_arm(arm_r, Vector3(-1.48, -0.55, -0.15), point)
+	_blade.rotation.x = lerpf(_blade.rotation.x, 1.22, point)
+	_arm(arm_l, Vector3(-1.04, 0.5, 0.85), reply)
+
+
+func _strike() -> void:
+	# Aim through the hit, then let the gold half pull the capsule round.
+	var elapsed := (1.0 - attack_kick) / 2.5
+	var w := ease01(windup_blend) if attack_kick <= 0.0 else 1.0 - ease01((elapsed - 0.12) / 0.28)
+	if _far:
+		_fire(w, elapsed, 0.05)
+		return
+	var cut := 0.0 if attack_kick <= 0.0 else ease01((elapsed - 0.05) / 0.115)
+	var reach := w * (1.0 - cut)
+	var coil := w if attack_kick <= 0.0 else 0.0
+	var turn := -0.35 * coil + 0.24 * reach + 0.83 * cut * w
+	hips.rotation.y += 0.25 * turn
+	torso.rotation.y += 0.75 * turn
+	torso.rotation.x = lerpf(torso.rotation.x, 0.52 - 0.38 * coil, w)
+	hips.position.z += 0.82 * reach - 0.53 * coil
+	hips.position.y -= 0.045 * w + 0.14 * reach * (1.0 - coil)
+	leg_l.rotation.x += 0.76 * reach - 0.44 * coil
+	leg_r.rotation.x -= 0.58 * reach - 0.31 * coil
+	head.rotation.y -= 0.7 * turn
+	_arm(arm_l, Vector3(0.18, 0.0, 0.54), w)
+	_arm(arm_r, Vector3(-1.75 + 0.32 * cut, -0.72 * coil + 0.38 * cut, -0.08 - 0.33 * coil), w)
+	_blade.rotation = _blade.rotation.lerp(Vector3(1.14 - 0.23 * coil, 0.08 + 0.42 * cut, 0.0), w)
+
+
+func _fire(w: float, elapsed: float, delay: float) -> void:
+	# Leave the sight line clear through the shot. Shoulder and heel take
+	# the load before the launcher settles back onto its target.
+	var kick := ease01((elapsed - delay) / 0.055) * (1.0 - ease01((elapsed - delay - 0.055) / 0.17)) * w
+	hips.position.z -= 0.11 * kick
+	hips.rotation.y *= 1.0 - w
+	torso.rotation = torso.rotation.lerp(Vector3(-0.17 * kick, 0.0, 0.0), w)
+	head.rotation.x += 0.12 * kick
+	arm_l.rotation = arm_l.rotation.lerp(Vector3(-1.5 - 0.21 * kick, 0.0, 0.0), w)
+	_launcher.rotation.x = lerpf(_launcher.rotation.x, 1.5, w)
+	_arm(arm_r, Vector3(-0.38 - 0.4 * kick, 0.0, -0.46), w)
+	leg_l.rotation.x -= 0.13 * kick
+	leg_r.rotation.x -= 0.1 * kick
+
+
 func _cast_pose() -> Vector2:
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.19) * cast_env()
 	match cast_key:
 		"Q":
-			if _form < 0.5:
-				# Splitter (Near): a long lunge, blade thrust straight ahead.
-				var lunge := ease01(t / 0.1)
-				_arm(arm_r, Vector3(-1.6, 0.0, 0.05), lunge * w)
-				torso.rotation.x += 0.3 * lunge * w
-				hips.position.z += 0.15 * lunge * w
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, lunge * w)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.5, lunge * w)
-				return Vector2(3.0 * w, 0.0)
-			# Splitter (Far): braces and fires, the launcher kicking up.
-			var kick := ease01((t - 0.05) / 0.08) * (1.0 - ease01((t - 0.2) / 0.3))
-			arm_l.rotation.x += 0.45 * kick * w
-			torso.rotation.x -= 0.12 * kick * w
-			return Vector2(0.0, 4.0 * w)
+			if _far:
+				# The shot leaves at 0.05 s. Lock first, then drive back.
+				var lock := ease01(t * cast_len / 0.05) * cast_env()
+				_fire(lock, t * cast_len, 0.10)
+				hips.position.y -= 0.05 * w
+				leg_r.rotation.z -= 0.29 * w
+				# Brace with the blade tucked clear of the muzzle.
+				_arm(arm_r, Vector3(-0.84, 0.09, -0.33), w)
+				_blade.rotation.x = lerpf(_blade.rotation.x, 0.12, w)
+				return Vector2(0.0, 4.0 * lock)
+			# Splitter: drive the point straight out over a long step.
+			var drive := w * (1.0 - 0.25 * ease01((t - 0.23) / 0.38))
+			hips.position.z += 0.54 * drive
+			hips.position.y -= 0.15 * drive
+			leg_l.rotation.x += 0.68 * drive
+			leg_r.rotation.x -= 0.54 * drive
+			torso.rotation.x += 0.44 * drive
+			torso.rotation.y += 0.38 * drive
+			head.rotation.y -= 0.32 * drive
+			_arm(arm_r, Vector3(-1.86, -0.12, 0.0), w)
+			_blade.rotation = _blade.rotation.lerp(Vector3(1.36, 0.0, 0.0), w)
+			_arm(arm_l, Vector3(0.77, 0.0, 0.37), drive)
+			return Vector2(3.0 * w, 0.0)
 		"W":
-			if _form < 0.5:
-				# Rendezvous (Near): blade held crosswise in front, braced.
-				_arm(arm_r, Vector3(-1.4, 0.7, -0.2), w)
-				_blade.rotation = _blade.rotation.lerp(Vector3(0.0, 1.4, 0.0), w)
-				hips.position.y -= 0.06 * w
-				return Vector2(2.5 * w, 0.0)
-			# Rendezvous (Far): a short hop back on a thruster puff.
-			var hop := sin(PI * clampf(t / 0.6, 0.0, 1.0))
-			hips.position.y += 0.25 * hop * w
-			torso.rotation.x -= 0.25 * hop * w
-			return Vector2(0.0, 2.0 * w)
+			if _far:
+				# Lift on both jets, tuck the leading boot, then absorb touchdown.
+				var hop := ease01(t / 0.2) * (1.0 - ease01((t - 0.27) / 0.42))
+				var land := ease01((t - 0.55) / 0.18) * cast_env()
+				hips.position.y += 0.36 * hop - 0.07 * land
+				hips.position.z -= 0.28 * hop
+				torso.rotation.x += 0.18 * land - 0.34 * hop
+				leg_l.rotation.x -= 0.84 * hop
+				leg_r.rotation.x += 0.45 * hop
+				_arm(arm_r, Vector3(-0.48, 0.0, -1.16), hop)
+				_arm(arm_l, Vector3(-0.95, 0.0, 0.64), hop)
+				return Vector2(0.0, 2.0 * hop)
+			# Set the blade across both visors, shoulder behind the guard.
+			_arm(arm_r, Vector3(-1.51, 0.08, -0.1), w)
+			_blade.rotation = _blade.rotation.lerp(Vector3(0.0, 1.48, 0.0), w)
+			_arm(arm_l, Vector3(-1.1, -0.17, 0.12), w)
+			hips.position.y -= 0.061 * w
+			leg_l.rotation.z += 0.32 * w
+			leg_r.rotation.z -= 0.32 * w
+			torso.rotation.x += (0.25 - 0.11 * sin(PI * t)) * w
+			return Vector2(2.5 * w, 0.0)
 		"E":
-			# Crossover: both halves of the lance snap together in front with a click.
-			var meet := ease01(t / 0.12) * (1.0 - ease01((t - 0.3) / 0.2))
-			_arm(arm_r, Vector3(-1.2, -0.45, 0.0), meet * w)
-			_arm(arm_l, Vector3(-1.2, 0.45, 0.0), meet * w)
-			return Vector2(2.0 * meet * w, 2.0 * meet * w)
+			# Meet in front of the seam, then open into the new guard.
+			var meet := ease01(t / 0.18) * (1.0 - ease01((t - 0.34) / 0.37))
+			_arm(arm_r, Vector3(-1.43, 0.47, 0.0), meet)
+			_arm(arm_l, Vector3(-1.43, -0.47, 0.0), meet)
+			_blade.rotation = _blade.rotation.lerp(Vector3(1.46, -0.48, 0.0), meet)
+			_helm_r.rotation.y += 0.6 * meet
+			_helm_l.rotation.y -= 0.6 * meet
+			torso.rotation.z += (0.23 if _far else -0.23) * sin(TAU * t) * w
+			return Vector2(3.0 * meet, 3.0 * meet)
 		"R":
-			# Undock: the clamps let go with a shrug and the suit splits.
-			var shrug := sin(PI * clampf(t / 0.4, 0.0, 1.0))
-			torso.rotation.z -= 0.2 * shrug * w
-			hips.position.y -= 0.05 * shrug * w
-			return Vector2(1.5 * w, 1.5 * w)
+			# The other seat disappears at release. Throw the chest across
+			# the empty side, overbalance, then catch it with the blade arm.
+			var shove := ease01(t / 0.16) * (1.0 - ease01((t - 0.19) / 0.32))
+			var catch := ease01((t - 0.21) / 0.29) * cast_env()
+			hips.position.x += 0.21 * shove - 0.16 * catch
+			hips.position.y -= 0.07 * w
+			torso.rotation.z += 0.46 * catch - 0.55 * shove
+			torso.rotation.y += 0.68 * shove - 0.38 * catch
+			leg_l.rotation.z += 0.48 * shove
+			leg_r.rotation.z -= 0.45 * catch
+			_helm_r.rotation.y += 0.8 * w
+			_arm(arm_r, Vector3(-1.35, 0.71, 0.2), shove)
+			_arm(arm_r, Vector3(-0.35, -0.35, -1.45), catch)
+			_blade.rotation.x += 1.0 * shove
+			_arm(arm_l, Vector3(-0.5, 0.0, 1.15), shove)
+			return Vector2(2.5 * w, 1.5 * w)
 	return Vector2.ZERO
 
 
-## Death: the two helmets turn to face each other and the visors dim.
+## One last look across the collar. Sit down, then roll onto the pack.
 func _death_extra(d: float) -> void:
-	# Its own fall: the two halves pull against each other, the body twists,
-	# the legs splay and it topples onto its left side, one arm up.
-	var a := ease01(d / 0.35)
-	var b := ease01((d - 0.25) / 0.5)
-	rotation = Vector3(0.2 * b, -0.6 * a, 1.25 * b)
-	position.y = -0.05 * b
-	hips.position = Vector3(0.0, hip_height * (1.0 - 0.3 * a), 0.0)
-	hips.rotation = Vector3(0.0, 0.5 * a, 0.0)
-	leg_l.rotation = Vector3(-0.3 * a, 0.0, 0.55 * a)
-	leg_r.rotation = Vector3(0.35 * a, 0.0, -0.6 * a)
-	torso.rotation = Vector3(0.15 * a, -0.8 * a, -0.25 * b)
-	head.rotation = Vector3(0.0, 0.0, -0.35 * b)
-	_arm(arm_l, Vector3(-2.7, 0.0, 0.5), a)
-	_arm(arm_r, Vector3(0.3, 0.0, -0.4), a)
-	var look := ease01(d / 0.4)
-	_helm_l.rotation.y = lerpf(_helm_l.rotation.y, 0.7, look)
-	_helm_r.rotation.y = lerpf(_helm_r.rotation.y, -0.7, look)
+	var look := ease01(d / 0.22)
+	var sit := ease01((d - 0.18) / 0.34)
+	var tip := ease01((d - 0.53) / 0.32)
+	var settle := sin(PI * clampf((d - 0.85) / 0.14, 0.0, 1.0))
+	rotation = Vector3.ZERO
+	position.y = 0.0
+	hips.position = Vector3(0.0, lerpf(hip_height, 0.24, sit) + 0.09 * tip, -0.43 * sit)
+	hips.rotation = Vector3.ZERO
+	leg_l.rotation = Vector3(-1.36 * sit + 0.1 * tip, 0.0, 0.24 * sit)
+	leg_r.rotation = Vector3(-1.34 * sit + 0.08 * tip, 0.0, -0.3 * sit)
+	torso.rotation = Vector3(0.28 * sit - 1.79 * tip + 0.08 * settle, 0.0, 0.09 * sin(PI * sit))
+	head.rotation = Vector3(0.19 * sit - 0.12 * tip, 0.0, 0.0)
+	_helm_l.rotation = Vector3(0.0, -1.1 * look, 0.0)
+	_helm_r.rotation = Vector3(0.0, 1.1 * look, 0.0)
+	arm_l.rotation = Vector3(lerpf(lerpf(-0.26, -1.42, _form), -0.78, look) + 0.65 * tip, 0.0, 0.2 + 0.98 * tip)
+	arm_r.rotation = Vector3(lerpf(lerpf(-0.86, -0.32, _form), -1.04, look) + 0.93 * tip, 0.0, -0.2 - 0.98 * tip)
+	_blade.rotation.x = lerpf(lerpf(-0.3, 0.9, _form), 1.48, sit)
+	_launcher.rotation.x = 1.45
 	var fade := 1.0 - ease01((d - 0.35) / 0.6)
 	_visor_l.emission_energy_multiplier = VISOR_GLOW * fade
 	_visor_r.emission_energy_multiplier = VISOR_GLOW * fade

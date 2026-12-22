@@ -254,14 +254,17 @@ static func bot_cast(c, foe) -> bool:
 		return true
 	var w: AbilityData = c.abilities.W
 	if c.can_cast("W"):
-		for carry in Game.visible_enemies_of(c.team):
-			if not carry.is_champion or not carry.data.champion_class in ["Marksman", "Mage"] or Game.flat_dist(c.global_position, carry.global_position) > w.cast_range:
+		# Split a grouped carry off first; failing that, the enemy it is fighting.
+		var targets: Array = Game.visible_enemies_of(c.team).filter(func(u): return u.is_champion and u.data.champion_class in ["Marksman", "Mage"])
+		targets.append(foe)
+		for t in targets:
+			if Game.flat_dist(c.global_position, t.global_position) > w.cast_range:
 				continue
 			var allies := 0
 			for u in Game.units:
-				if is_instance_valid(u) and u != carry and u.team == carry.team and u.is_champion and u.alive and Game.flat_dist(carry.global_position, u.global_position) <= w.radius:
+				if is_instance_valid(u) and u != t and u.team == t.team and u.is_champion and u.alive and Game.flat_dist(t.global_position, u.global_position) <= w.radius:
 					allies += 1
-			if allies in [1, 2] and c.cast("W", carry.global_position):
+			if (allies in [1, 2] or (t == foe and allies > 0)) and c.cast("W", t.global_position):
 				return true
 	var q: AbilityData = c.abilities.Q
 	for t in Game.visible_enemies_of(c.team):

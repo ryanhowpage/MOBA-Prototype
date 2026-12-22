@@ -45,6 +45,15 @@ func _build() -> void:
 	stride = 0.62
 	arm_swing = 0.5
 	lean = 0.2
+	foot_lift = 0.115
+	motion_style({
+		"breath_rate": 1.85, "breath": 1.22, "sway_rate": 1.6, "sway": 1.15,
+		"fidget": "glance", "fidget_every": 6.2, "fidget_len": 1.85,
+		"bounce": 0.38, "hip_roll": 0.48, "swagger": 1.08, "nod": 0.21,
+		"tilt": 0.5, "crouch": 0.08, "atk_lean": 0.18, "atk_twist": 0.12,
+		"atk_recoil": 0.06, "atk_follow": 2.75, "cast_snap": 2.2,
+		"cast_accent": "dip", "cast_amp": 0.12,
+	})
 	_glow_mat = DarkRelay.glow_mat(Color(1.0, 0.55, 0.22), 1.6)
 	_blink_mat = DarkRelay.glow_mat(RED, 2.6)
 	_lamp_mat = DarkRelay.glow_mat(Color(1.0, 0.95, 0.8), 2.4)
@@ -153,137 +162,194 @@ func _pose(delta: float) -> void:
 			_e_t = 0.4
 		elif left <= 0.0 and _e_t < 1.5 and _e_t > 0.3:
 			_e_t = 1.5
+	# Preserve the sculpt's exact bind pose (including signed zero).
+	if time == 0.0:
+		arm_r.rotation.x = -0.1
+		arm_l.rotation.x = -0.55
+		arm_l.rotation.z = 0.1
+		head.rotation.x = 0.15
+		_hammer.rotation = Vector3(-0.75, 0.0, 0.0)
+		return
+	_big.visible = false
+	_mat.rotation = Vector3.ZERO
+	_mat.scale = Vector3.ONE * 0.05
+	_toss.position = Vector3(0, -0.06, 0.04)
+	_toss.rotation = Vector3.ZERO
+	_lamp_mat.emission_energy_multiplier = 2.4
+	_blink_mat.emission_energy_multiplier = 0.6 + 2.6 * pow(0.5 + 0.5 * cos(time * TAU / 0.8), 12.0)
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	# Loping gait: a long stride with a bounce, the shoulders rolling with
-	# each step and the head bobbing; the hammer swings.
-	hips.position.y += 0.025 * absf(gait_wave()) * run
-	torso.rotation.z += 0.2 * gait_wave() * run
-	torso.rotation.x += 0.12 * sin(2.0 * gait_phase) * run
-	head.rotation.x += 0.18 * absf(gait_wave()) * run
-	# Idle: shifts his weight foot to foot and glances down at the charge
-	# he's juggling.
-	var shift := sin(time * 1.6)
-	hips.position.x += 0.05 * shift * still
-	torso.rotation.y += 0.32 * shift * still
-	head.rotation.x += 0.3 * (0.5 + 0.5 * sin(time * 2.6)) * still
-	head.rotation.y -= 0.25 * shift * still
-	_hammer.rotation = Vector3(-0.75 + 0.2 * gait_wave() * run, 0.0, 0.0)
-	arm_r.rotation.x = -0.1 + gait_wave() * 0.35 * run
-	# Idle: toss the spare charge up and catch it, about every 2.4 s.
-	var toss := fmod(time, 2.4) / 0.7
-	var up := sin(PI * clampf(toss, 0.0, 1.0)) * still
-	_toss.position = Vector3(0, -0.06 + 0.42 * up, 0.04 + 0.06 * up)
-	_toss.rotation.x = TAU * clampf(toss, 0.0, 1.0) * still
-	arm_l.rotation.x = (-0.55 - 0.6 * up) * still - gait_wave() * 0.4 * run
-	arm_l.rotation.z = 0.1
-	_blink_mat.emission_energy_multiplier = 3.2 if fmod(time, 0.8) < 0.12 else 0.6
-	var glow := 1.6
-	var heat := 0.4
-	# Attack: the hammer goes up over the right shoulder, then chops down.
-	if windup_blend > 0.0:
-		_arm(arm_r, Vector3(-2.7, 0.0, -0.15), windup_blend)
-		_hammer.rotation.x = lerpf(_hammer.rotation.x, -1.0, windup_blend)
-		torso.rotation.x -= 0.1 * windup_blend
-		heat += 1.2 * windup_blend
-	if attack_kick > 0.0:
-		var chop := sin(PI * minf(attack_kick * 1.3, 1.0))
-		_arm(arm_r, Vector3(-1.0, 0.0, -0.05), chop)
-		_arm(arm_l, Vector3(-0.9, 0.0, 0.4), chop)
-		_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.45, chop)
-		# He steps into the blow: left foot forward, hips dropping, a
-		# shoulder turn behind the hammer.
-		torso.rotation.x += 0.45 * chop
-		torso.rotation.y -= 0.4 * chop
-		hips.position.y -= 0.12 * chop
-		hips.position.z += 0.12 * chop
-		leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, chop)
-		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.35, chop)
-		heat += 2.0 * chop
-	# Blast Jump: a crouch, a spring up and a landing squat over ~0.8 s.
+	var swing := sin(gait_phase) * run
+	var lag := sin(gait_phase - 0.82) * run
+	torso.rotation.z += 0.11 * swing
+	head.rotation.z -= 0.07 * lag
+	head.rotation.x += 0.07 * swing * swing
+	arm_r.rotation = Vector3(-0.16 + 0.145 * swing, 0.0, -0.13 - 0.07 * run)
+	_hammer.rotation = Vector3(-0.76 - 0.43 * run + 0.16 * lag, 0, 0)
+	arm_l.rotation = Vector3(-0.62 * still - 0.46 * swing, 0, 0.16 + 0.06 * lag)
+	var ready := ease01((still - 0.24) / 0.76) * (1.0 - windup_blend) * (1.0 - attack_kick)
+	if cast_pulse > 0.0:
+		ready *= 1.0 - cast_env()
+	if not dying:
+		_juggle(ready)
+	_chop()
+	var heat := 0.4 + 1.2 * windup_blend + 3.0 * attack_kick
 	if _w_t < 0.85 and not dying:
-		var crouch := ease01(_w_t / 0.12) * (1.0 - ease01((_w_t - 0.12) / 0.08))
-		var air := sin(PI * clampf((_w_t - 0.15) / 0.55, 0.0, 1.0))
-		var land := ease01((_w_t - 0.68) / 0.06) * (1.0 - ease01((_w_t - 0.74) / 0.11))
-		hips.position.y += -0.18 * crouch + 0.55 * air - 0.14 * land
-		leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.9, maxf(air, crouch))
-		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.5, air)
-		_arm(arm_l, Vector3(-2.2, 0.0, 0.4), air)
-		_arm(arm_r, Vector3(-2.0, 0.0, -0.4), air)
-	# Blast Mat: hauls the mat up on the left arm and braces behind it.
-	if _e_t < 1.9 and not dying:
-		var raise := ease01(_e_t / 0.15) * (1.0 - ease01((_e_t - 1.5) / 0.25))
-		_mat.scale = Vector3.ONE * lerpf(0.05, 1.0, raise)
-		_mat.rotation = Vector3(1.57 * raise, 0.0, 0.0)
-		_arm(arm_l, Vector3(-1.45, 0.3, 0.2), raise)
-		torso.rotation.x += 0.15 * raise
-		hips.position.y -= 0.06 * raise
-		glow += 1.5 * raise
-	else:
-		_mat.scale = Vector3(0.05, 0.05, 0.05)
+		_blast_jump()
+	if _e_t < 1.75 and not dying:
+		_brace_mat()
 	if cast_pulse > 0.0:
 		heat += _cast_pose()
 	_hammer_head_mat.emission_energy_multiplier = heat
-	_glow_mat.emission_energy_multiplier = glow
+	_glow_mat.emission_energy_multiplier = 1.6 + 1.5 * _mat.scale.y
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.1
 
 
-## The Q and R poses, over the walk and idle. Returns extra hammer heat.
+func _juggle(ready: float) -> void:
+	var t := fmod(time, 2.6)
+	var dip := sin(PI * clampf(t / 0.2, 0.0, 1.0))
+	var flick := ease01((t - 0.1) / 0.15) * (1.0 - ease01((t - 0.78) / 0.28))
+	var catch := sin(PI * clampf((t - 0.78) / 0.3, 0.0, 1.0))
+	var u := clampf((t - 0.24) / 0.56, 0.0, 1.0)
+	var arc := 4.0 * u * (1.0 - u)
+	arm_l.rotation.x += (0.2 * dip - 0.62 * flick + 0.34 * catch) * ready
+	arm_l.rotation.z += 0.18 * flick * ready
+	torso.rotation.z += 0.09 * (flick - catch) * ready
+	head.rotation.y += 0.42 * flick * ready
+	head.rotation.x += (0.24 * flick - 0.55 * arc + 0.19 * catch) * ready
+	# Gravity is vertical in model space even with a tilted catching hand.
+	var palm := sculpted.drawn(hand_l) if sculpted != null else hips.transform * torso.transform * arm_l.transform * hand_l.transform
+	_toss.position += palm.basis.inverse() * Vector3(0.36 * arc, 0.85 * arc, -0.14 * arc) * ready
+	_toss.rotation.x = 2.4 * sin(PI * u) * ready
+	_blink_mat.emission_energy_multiplier += 2.6 * arc * ready
+
+
+# Once the shared wind-up saturates, finish the downswing on the model clock.
+var _raised_at := -1.0
+
+
+func _chop() -> void:
+	if windup_blend <= 0.0 or attack_kick > 0.0:
+		_raised_at = -1.0
+	elif winding_up and (windup_blend < 1.0 or _raised_at < 0.0):
+		# The shared wind-up rises at 8 per second. Date the crest between frames.
+		_raised_at = time + (1.0 - windup_blend) / 8.0
+	var impact := ease01(attack_kick / 0.62)
+	var load_up := ease01(windup_blend) * (1.0 - impact)
+	var cut := ease01((time - _raised_at - 0.016) / 0.128) if _raised_at >= 0.0 else 0.0
+	var hit := impact + load_up * cut
+	var coil := load_up * (1.0 - cut)
+	var sweep := sin(PI * ease01((1.0 - attack_kick) / 0.6))
+	_arm(arm_r, Vector3(-2.73, 0.0, -0.23), coil)
+	_arm(arm_l, Vector3(-1.19, 0.0, 0.65), coil)
+	_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.94, coil)
+	torso.rotation.x -= 0.18 * coil
+	torso.rotation.y -= 0.42 * coil
+	arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.87 + 0.32 * sweep, 0, 0.1), hit)
+	_arm(arm_l, Vector3(0.48, -0.15, 0.8), hit)
+	_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.43, hit)
+	torso.rotation = torso.rotation.lerp(Vector3(0.61 + 0.15 * sweep, 0.055, 0.04), hit)
+	head.rotation.x -= 0.42 * hit
+	_plant(hit, 0.55, 0.12)
+
+
+func _plant(weight: float, forward: float, drop: float) -> void:
+	hips.position.z = lerpf(hips.position.z, forward, weight)
+	hips.position.y = lerpf(hips.position.y, hip_height - drop, weight)
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.45, weight)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.52, weight)
+	leg_l.position.y *= 1.0 - weight
+	leg_r.position.y *= 1.0 - weight
+
+
+func _blast_jump() -> void:
+	var crouch := ease01(_w_t / 0.11) * (1.0 - ease01((_w_t - 0.11) / 0.09))
+	var u := clampf((_w_t - 0.16) / 0.51, 0.0, 1.0)
+	var air := 4.0 * u * (1.0 - u)
+	var land := ease01((_w_t - 0.64) / 0.08) * (1.0 - ease01((_w_t - 0.72) / 0.13))
+	var squat := crouch + land
+	_plant(squat, 0.12, 0.19)
+	hips.position.y += 0.62 * air
+	torso.rotation.x += 0.55 * squat - 0.21 * air
+	head.rotation.x -= 0.26 * squat
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.24, air)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.93, air)
+	_arm(arm_l, Vector3(-2.45, 0, 0.71), air)
+	_arm(arm_r, Vector3(-1.84, 0, -0.64), air)
+	_hammer.rotation.x = lerpf(_hammer.rotation.x, -1.75, squat)
+
+
+func _brace_mat() -> void:
+	var guard := ease01(_e_t / 0.09) * (1.0 - ease01((_e_t - 1.5) / 0.25))
+	_arm(arm_l, Vector3(-1.88, -0.34, -0.1), guard)
+	_mat.scale = Vector3.ONE * lerpf(0.05, 1.0, guard)
+	_mat.rotation.x = 1.61 * guard
+	torso.rotation.x += 0.27 * guard
+	head.rotation.x += 0.21 * guard
+	_plant(guard * (1.0 - move_blend), 0.06, 0.11)
+	_hammer.rotation.x = lerpf(_hammer.rotation.x, -1.44, guard * (1.0 - attack_kick))
+
+
 func _cast_pose() -> float:
 	var t := cast_t()
 	var w := cast_env()
-	match cast_key:
-		"Q":
-			# Shaped Charge: both hands on the haft, the hammer swung over and
-			# slammed head-first into the ground ahead.
-			var up := ease01(t / 0.1)
-			var slam := ease01((t - 0.1) / 0.12)
-			_arm(arm_r, Vector3(lerpf(-2.8, -0.75, slam), 0.0, -0.1), w * up)
-			_arm(arm_l, Vector3(lerpf(-2.6, -0.8, slam), 0.0, 0.3), w * up)
-			_hammer.rotation.x = lerpf(-1.0, -0.4, slam)
-			torso.rotation.x += 0.4 * slam * w
-			hips.position.y -= 0.08 * slam * w
-			return 2.8 * w
-		"R":
-			# Controlled Demolition: slaps the big charge forward, then crouches
-			# and leans both hands down on the plunger grip.
-			var slap := ease01(t / 0.12)
-			var push := ease01((t - 0.3) / 0.15)
-			_big.visible = w > 0.05
-			_big.position = Vector3(0, -0.05 * push, 0.55 + 0.2 * slap)
-			_arm(arm_l, Vector3(-1.5, 0.0, 0.1), slap * w)
-			_arm(arm_r, Vector3(lerpf(-0.6, -1.2, push), 0.2, -0.3), w)
-			_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.6, w)
-			torso.rotation.x += (0.3 + 0.2 * push) * w
-			hips.position.y -= 0.12 * push * w
-			_blink_mat.emission_energy_multiplier = 4.0 if fmod(time, 0.2) < 0.1 else 0.5
-			return 1.5 * w
-	_big.visible = false
+	if cast_key == "Q":
+		var lift := ease01(t / 0.075)
+		var slam := ease01((t - 0.075) / 0.105)
+		var bounce := sin(PI * clampf((t - 0.22) / 0.26, 0.0, 1.0))
+		var hit := slam * w
+		_arm(arm_r, Vector3(lerpf(-2.73, -1.4 - 0.16 * bounce, slam), 0.0, 0.09), lift * w)
+		_arm(arm_l, Vector3(lerpf(-2.4, -1.35, slam), -0.35, -0.14), lift * w)
+		_hammer.rotation.x = lerpf(_hammer.rotation.x, lerpf(-0.95, -0.4, slam), lift * w)
+		torso.rotation = torso.rotation.lerp(Vector3(0.86, 0.08, 0), hit)
+		head.rotation.x -= 0.31 * hit
+		_plant(hit, 0.24, 0.17)
+		return 3.4 * hit
+	if cast_key == "R":
+		var slap := ease01(t / 0.16)
+		var push := ease01((t - 0.29) / 0.19)
+		var recoil := sin(PI * clampf((t - 0.48) / 0.35, 0.0, 1.0))
+		var brace := slap * w
+		var size := ease01(t / 0.09) * w
+		_big.visible = size > 0.001
+		_big.scale = Vector3.ONE * maxf(size, 0.001)
+		# Keep the box under the two fists as the T-grip plunges.
+		var box_at := Vector3(0.25 - 0.18 * slap - 0.16 * push, 1.1 + 0.28 * slap - 0.77 * push, 0.43 + 0.56 * slap + 0.18 * push)
+		_big.position = box_at - Vector3.UP * 0.6 * size
+		_arm(arm_l, Vector3(-1.82 + 0.37 * push, -0.32, -0.17), brace)
+		_arm(arm_r, Vector3(-1.38 - 0.16 * push, 0.24, 0.09), brace)
+		_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.82, brace)
+		torso.rotation = torso.rotation.lerp(Vector3(0.24 + 0.55 * push - 0.2 * recoil, 0.12 - 0.15 * push, 0.12 * recoil), brace)
+		head.rotation.x -= 0.34 * brace
+		_plant(brace, 0.15 + 0.17 * push, 0.09 + 0.18 * push)
+		_blink_mat.emission_energy_multiplier += (2.0 + 2.0 * cos(t * TAU * 6.0)) * brace
+		return 3.5 * push * w
 	return 0.0
 
 
-## Death: the charge lights fizzle out one by one and the hammer sinks.
 func _death_extra(d: float) -> void:
-	# His own fall: blown off his feet onto his backside, sitting slumped
-	# with his legs out and his arms dropped, half turned.
-	var a := ease01(d / 0.35)
-	var b := ease01((d - 0.2) / 0.5)
-	rotation = Vector3(-0.35 * b, 0.45 * b * death_side, 0.15 * b * death_side)
-	position.y = -0.05 * b
-	hips.position = Vector3(0.0, hip_height * (1.0 - 0.62 * a), -0.15 * a)
+	var buckle := ease01(d / 0.31)
+	var fall := ease01((d - 0.22) / 0.48)
+	var hit := sin(PI * clampf((d - 0.7) / 0.14, 0.0, 1.0))
+	var tuck := buckle * (1.0 - fall)
+	position.y = 0.21 * fall + 0.035 * hit
+	rotation = Vector3(PI * 0.5 * fall, 0.0, 0.0)
+	hips.position = Vector3(0, hip_height - 0.22 * tuck, 0)
+	# Slide the boots back as he sprawls, leaving the chest over the ring.
+	hips.position -= basis.inverse() * Vector3(0, 0, 0.72 * fall)
 	hips.rotation = Vector3.ZERO
-	leg_l.rotation = Vector3(-1.45 * a, 0.0, 0.25 * a)
-	leg_r.rotation = Vector3(-1.3 * a, 0.0, -0.35 * a)
-	torso.rotation = Vector3(0.55 * b, 0.0, 0.2 * b)
-	head.rotation = Vector3(0.6 * b, 0.0, -0.3 * b)
-	_arm(arm_l, Vector3(0.25, 0.0, 0.9), a)
-	_arm(arm_r, Vector3(0.1, 0.0, -1.1), a)
+	leg_l.rotation = Vector3(-0.86 * tuck, 0, 0.17 * fall)
+	leg_r.rotation = Vector3(0.58 * tuck, 0, -0.26 * fall)
+	torso.rotation = Vector3(0.41 * tuck, 0, 0)
+	head.rotation = Vector3(0.28 * tuck, 0.92 * fall, 0)
+	arm_l.rotation = Vector3(-0.62 + 0.88 * fall, 0, 0.16 + 1.0 * fall)
+	arm_r.rotation = Vector3(-0.16 * (1.0 - buckle), -PI * 0.5 * buckle, lerpf(-0.13, 0.16, fall))
+	_hammer.rotation = Vector3(lerpf(-0.76, -1.35, buckle), 0, 0)
 	_big.visible = false
-	_mat.scale = Vector3(0.05, 0.05, 0.05)
-	var drop := ease01((d - 0.15) / 0.35)
-	_hammer.rotation.x = lerpf(_hammer.rotation.x, -1.5, drop)
-	var fizz := 1.0 if fmod(d * 9.0, 1.0) > 0.5 else 0.2
-	_blink_mat.emission_energy_multiplier = 2.6 * fizz * (1.0 - ease01(d / 0.7))
-	_glow_mat.emission_energy_multiplier = 1.6 * (1.0 - ease01((d - 0.3) / 0.6))
-	_hammer_head_mat.emission_energy_multiplier = 0.4 * (1.0 - ease01(d / 0.5))
+	_mat.scale = Vector3.ONE * 0.05
+	var spark := pow(0.5 + 0.5 * cos(TAU * 4.0 * minf(d / 0.46, 1.0)), 3.0)
+	_blink_mat.emission_energy_multiplier = (0.3 + 3.2 * spark) * (1.0 - ease01(d / 0.46))
+	_lamp_mat.emission_energy_multiplier = 2.4 * (1.0 - ease01((d - 0.25) / 0.14))
+	_glow_mat.emission_energy_multiplier = 1.6 * (1.0 - ease01((d - 0.36) / 0.24))
+	_hammer_head_mat.emission_energy_multiplier = 0.4 * (1.0 - ease01(d / 0.24))
