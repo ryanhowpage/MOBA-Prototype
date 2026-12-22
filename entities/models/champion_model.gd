@@ -245,8 +245,12 @@ func leg_pose(offset := 0.0, leg_len := -1.0) -> Vector2:
 		back = -1.0 + 2.0 * p / PI
 	else:
 		var v := (p - PI) / PI
-		back = 1.0 - 2.0 * ease01(v)
-		lift = sin(PI * v) * minf(stride_scale * 1.5, 1.0)
+		# Leaves and meets the ground at the speed the planted foot moves.
+		back = 1.0 + 2.0 * v - 12.0 * v * v + 8.0 * v * v * v
+		if step_scale > 1.0:
+			# Long steps need a gentler reversal as the boot clears the floor.
+			back += 6.0 * v * v * (1.0 - v) * (1.0 - v) * (1.0 - 2.0 * v)
+		lift = pow(sin(PI * v), 2.0) * minf(stride_scale * 1.5, 1.0)
 	return Vector2(asin(clampf(back * half / length, -1.0, 1.0)), lift)
 
 
@@ -255,10 +259,22 @@ func leg_pose(offset := 0.0, leg_len := -1.0) -> Vector2:
 ## leg passes under the body.
 func gait_hip(leg_len := -1.0) -> float:
 	var length := hip_height if leg_len <= 0.0 else leg_len
-	var a := leg_pose(0.0, length)
-	var b := leg_pose(PI, length)
-	var planted := a.x if a.y <= b.y else b.x
-	return length * cos(planted)
+	var half := sin(walk_stride() * minf(stride_scale, 1.3))
+	# Join two parabolas with the same slope. Vertical speed reaches zero
+	# both over the planted foot and at the handoff to the other leg.
+	var u := absf(2.0 * fposmod(gait_phase + PI * 0.5, PI) / PI - 1.0)
+	var low := sqrt(1.0 - half * half)
+	var drop := length * (1.0 - low)
+	var width := 0.29
+	var depth := drop * 0.76
+	if voyager_id in ["bulkhead", "monolith", "bivouac", "strafe", "regolith"]:
+		# Straight boots have little give. Keep the roll under 21 mm and
+		# follow their longer arc more closely at a sprint.
+		depth = drop - minf(0.021, drop * 0.18)
+		if step_scale == 1.0:
+			width -= 0.05 * smoothstep(1.0, 1.14, stride_scale)
+	var arc := u * u / (1.0 - width) if u < 1.0 - width else 1.0 - (1.0 - u) * (1.0 - u) / width
+	return length - depth * arc
 
 
 ## Amount of the standing idle flourish to show.
