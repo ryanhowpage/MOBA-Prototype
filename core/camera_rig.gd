@@ -10,6 +10,8 @@ extends Camera3D
 ## zooms further, see key_pan).
 ## Left-click or drag on the minimap to look somewhere else: while locked the
 ## camera goes back to your champion when you let go; while unlocked it stays.
+## When you respawn, an unlocked camera jumps to your champion once and stays
+## unlocked (if you are holding a look somewhere else, as soon as you let go).
 ##
 ## Settings (F10) > Camera extras, each switchable (Display.camera_option):
 ## hold an ally camera key (Alt + 1-4) or an ally portrait to look at that
@@ -52,6 +54,10 @@ var _glide_from := Vector3.ZERO
 var _last_follow_pos = null
 ## The camera looked somewhere else last frame (peek, ally, alert, preview).
 var _looked_away := false
+## The followed champion was dead last frame.
+var _was_dead := false
+## They respawned: an unlocked camera still has to jump to them.
+var _respawn_snap := false
 ## Locked camera held away by the pan keys or a drag, or null.
 var _pan_look = null
 ## Mouse position at the last frame of a camera drag (middle button), or null.
@@ -129,6 +135,7 @@ func _process(delta: float) -> void:
 		_preview_left -= delta
 		if _preview_left <= 0.0:
 			_preview = null
+	_note_respawn(has_follow)
 	if _peek != null:
 		_look(_peek, has_follow)
 		return
@@ -149,6 +156,10 @@ func _process(delta: float) -> void:
 	if away != null:
 		_look(away, has_follow)
 		return
+	if _respawn_snap:
+		_respawn_snap = false
+		if not locked:
+			_focus = follow.global_position
 	# Space typed into a text box (the shop search) must not grab the camera.
 	var typing := _typing()
 	if has_follow and (locked or (not key_pan and Input.is_action_pressed("center_camera") and not typing)):
@@ -193,6 +204,21 @@ func _process(delta: float) -> void:
 	if has_follow:
 		_last_follow_pos = follow.global_position
 	_apply()
+
+
+## Sets _respawn_snap on the frame the player's champion comes back to life.
+## Spectators keep their camera where they put it.
+func _note_respawn(has_follow: bool) -> void:
+	if not has_follow or key_pan:
+		_was_dead = false
+		_respawn_snap = false
+		return
+	var dead: bool = not follow.alive
+	if dead:
+		_respawn_snap = false
+	elif _was_dead:
+		_respawn_snap = true
+	_was_dead = dead
 
 
 ## A player's (not a spectator's) arrow-key and middle-drag pan this frame,
