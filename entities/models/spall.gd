@@ -49,6 +49,9 @@ var _crystal_mat: StandardMaterial3D
 var _dust: Array[MeshInstance3D] = []
 var _crystal: MeshInstance3D
 
+## How much the left hand holds the rifle this frame (it wipes his visor).
+var _left := 1.0
+
 const GUN_REST := Vector3(-0.12, 0.55, 0.18)
 ## Where each dust puff starts (suit joints), in model space.
 const DUST_AT: Array[Vector3] = [Vector3(-0.12, 1.0, -0.05), Vector3(0.12, 1.0, -0.05),
@@ -98,9 +101,9 @@ func _build() -> void:
 	_fist_r = pivot(Vector3(0, ARM - REACH_R, 0), hand_r)
 	_fist_l = pivot(Vector3(0, ARM - REACH_L, 0), hand_l)
 	_butt = pivot(Vector3.ZERO, _gun)
-	_tags = pivot(Vector3(0.155, 0.1, 0.085), hips)
-	_sack = pivot(Vector3(0.125, 0.09, -0.115), hips)
-	_rag = pivot(Vector3(-0.1, 0.075, -0.125), hips)
+	_tags = pivot(Vector3(0.155, 0.1, 0.085), torso)
+	_sack = pivot(Vector3(0.125, 0.09, -0.115), torso)
+	_rag = pivot(Vector3(-0.1, 0.075, -0.125), torso)
 
 
 func _pose(_delta: float) -> void:
@@ -121,6 +124,8 @@ func _pose(_delta: float) -> void:
 	var wipe := sin(PI * clampf((cycle - 4.8) / 1.1, 0.0, 1.0)) * idle_weight() * (1.0 - windup_blend)
 	if cast_pulse > 0.0:
 		wipe *= 1.0 - cast_env()
+	if dying:
+		wipe = 0.0
 	if wipe > 0.0:
 		left = 1.0 - wipe
 		arm_l.position = SHOULDER
@@ -166,7 +171,9 @@ func _pose(_delta: float) -> void:
 				var k := sling * w
 				_gun.position = _gun.position.lerp(Vector3(-0.3, 0.37, 0.33), k)
 				_gun.rotation.x = lerpf(_gun.rotation.x, -2.2, k)
-				arm_l.rotation = Vector3(-0.8 + 0.6 * sin(t * 30.0), 0.0, 0.2)
+				# Shares the arm with a visor wipe that starts as the run ends.
+				var pump := Quaternion.from_euler(Vector3(-0.8 + 0.6 * sin(t * 30.0), 0.0, 0.2))
+				arm_l.rotation = arm_l.quaternion.slerp(pump, k / maxf(k + wipe, 0.001)).get_euler() if wipe > 0.0 else pump.get_euler()
 				left = minf(left, 1.0 - k)
 				torso.rotation.x += 0.3 * k
 				leg_l.rotation.x -= 0.38 * k
@@ -196,8 +203,9 @@ func _pose(_delta: float) -> void:
 		_plant_feet()
 	# Whatever the pose did with the rifle, the hands stay on it (the left one
 	# runs free in Hot Seam), and the stock stays at his shoulder as it kicks.
-	_hold(arm_r, -1.0, _fist_r, GRIP_R, REACH_R)
-	_hold(arm_l, 1.0, _fist_l, GRIP_L, REACH_L, left)
+	_left = left
+	hold_gun()
+	_hang()
 	_butt.position.z = clampf(GUN_REST.z - _gun.position.z, 0.0, BUFFER)
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _dust.size():
@@ -206,10 +214,25 @@ func _pose(_delta: float) -> void:
 		_dust[i].scale = Vector3.ONE * (1.0 - dt) * 1.4 * puff
 
 
+## The gear on his belt hangs straight down however far he leans.
+func _hang() -> void:
+	for gear: Node3D in [_tags, _sack, _rag]:
+		gear.rotation.x = -torso.rotation.x * 0.85
+
+
+## Both hands on the rifle wherever it points (GunAim turns it for a shot).
+func hold_gun() -> void:
+	_hold(arm_r, -1.0, _fist_r, GRIP_R, REACH_R)
+	_hold(arm_l, 1.0, _fist_l, GRIP_L, REACH_L, _left)
+
+
 ## Turns `arm` so its hand is on `grip` of the rifle, and its glove so the
 ## fingers stay round the grip; when the rifle is nearer or farther than the
-## arm reaches, the shoulder gives a little. `w` 0 leaves the arm as posed.
+## arm reaches, the shoulder gives a little. `w` 0 leaves the arm as posed;
+## both hands let go as he dies.
 func _hold(arm: Node3D, side: float, fist: Node3D, grip: Vector3, reach: float, w := 1.0) -> void:
+	if dying:
+		w *= 1.0 - ease01(death_t / 0.2)
 	var at := Vector3(SHOULDER.x * side, SHOULDER.y, SHOULDER.z)
 	var d := _gun.transform * grip - at
 	arm.position = at + d.normalized() * clampf(d.length() - reach, -SHOULDER_GIVE, SHOULDER_GIVE) * w
@@ -222,6 +245,7 @@ func _hold(arm: Node3D, side: float, fist: Node3D, grip: Vector3, reach: float, 
 ## Death: the rifle slides out of his hands and rolls off to his right, the
 ## crystal at its muzzle flickering out.
 func _death_extra(d: float) -> void:
+	_hang()
 	var slip := ease01((d - 0.1) / 0.45)
 	_gun.position = GUN_REST + Vector3(-0.35 * slip, 0.12 * slip, -0.1 * slip)
 	_gun.rotation = Vector3(1.2 * slip, 0.0, 0.6 * slip)
