@@ -68,29 +68,44 @@ func on_attack() -> void:
 	_dart = (_dart + 1) % 3
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	pose_humanoid()
-	# Left arm raised, steering the swarm.
 	arm_l.rotation = Vector3(-2.4 - windup_blend * 0.3, 0, 0.3)
 	var burn := move_blend
-	_orbit += delta * (1.4 + cast_pulse * 2.0 + move_blend * 0.8)
+	var steer := flourish() if time > 0.0 else 0.0
+	var scan := sin(TAU * flourish_t()) * steer
+	var load_up := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+	var hit := ease01(attack_kick * 1.42) * ease01((1.0 - attack_kick) * 5.5)
+	var flick := sin(PI * attack_kick)
+	if time > 0.0:
+		arm_l.rotation.x += 0.11 * sin(time * 3.3) + 0.18 * step + 0.86 * hit
+		arm_l.rotation.y += 0.54 * scan
+		arm_l.rotation.z += 0.26 * steer + 0.22 * flick
+		arm_r.rotation.z -= 0.16 * move_blend + 0.26 * load_up
+		torso.rotation += Vector3(0.12 * move_blend - 0.11 * load_up + 0.21 * hit,
+				0.21 * load_up - 0.24 * hit, -0.09 * step + 0.09 * scan)
+		head.rotation.x -= 0.09 * move_blend + 0.09 * hit
+	_orbit = time * 1.4
 	for i in _drones.size():
 		var d := _drones[i]
 		d.rotation = Vector3(0.0, _orbit + TAU * i / 3.0, 0.0)
 		d.position = Vector3(0.0, 1.3 + sin(time * 3.0 + i * 2.0) * 0.1, 0.0)
 		d.scale = Vector3.ONE
-		if i == _dart and attack_kick > 0.0:
-			# The attacking drone dives toward the front.
-			d.rotation.y = lerp_angle(d.rotation.y, -PI * 0.5, attack_kick)
-			d.scale = Vector3.ONE * (1.0 + attack_kick * 0.8)
-	# Look flourish: the steering hand turns with her gaze and the drones
-	# climb to follow it.
-	var steer := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
-	arm_l.rotation.y += 0.4 * sin(TAU * (motion.fidget_t(time) if motion != null else 0.0)) * steer
-	for d in _drones:
-		d.position.y += 0.12 * steer
+		if time > 0.0:
+			d.position.y += (0.19 + 0.11 * sin(time * 5.0 + i)) * steer
+			d.position.z -= 0.23 * move_blend
+			d.rotation.x = 0.14 * sin(time * 3.0 + i * 2.0) + 0.21 * move_blend
+			if i == (_dart + 1) % 3:
+				d.position.y += 0.31 * load_up
+			if i == _dart and attack_kick > 0.0:
+				var elapsed := (1.0 - attack_kick) / motion.atk_follow
+				var dart := ease01(elapsed / 0.054) * ease01(attack_kick * 2.25)
+				d.position.y += 0.31 * (1.0 - ease01(elapsed / 0.054))
+				_formation(i, 0, 1.12, 1.95, dart, elapsed)
 	if cast_pulse > 0.0:
 		burn = maxf(burn, _cast_pose())
+	if time > 0.0:
+		_streamers(burn, flick)
 	for s in _streaks:
 		var f := burn * (0.8 + sin(time * 30.0) * 0.2)
 		s.scale = Vector3(1, maxf(f, 0.01), 1)
@@ -102,85 +117,118 @@ func _pose(delta: float) -> void:
 		(d.get_child(0) as Node3D).scale = Vector3.ONE * size / d.scale
 
 
-## The ability poses, over the walk and idle. Drones orbit pivots at the
-## model's center; rotation.y = -PI/2 puts one straight ahead. Returns how
-## hard the heel afterburners fire.
+func _streamers(burn: float, flick: float) -> void:
+	var rush := minf(burn, 1.0)
+	var whip := sin(time * 7.4) * 0.08 + 0.19 * step
+	_antenna.rotation = Vector3(-0.32 * rush + whip + 0.38 * flick, 0, -0.14 * sin(time * 4.3))
+	var lift := 0.28 + 0.78 * rush + 0.12 * flick
+	_tail_l.rotation = Vector3(lift + 0.12 * sin(time * 5.7), 0, 0.32 + whip)
+	_tail_r.rotation = Vector3(lift + 0.15 * sin(time * 5.7 - 1.2), 0, -0.32 + whip)
+	for i in _ribbons.size():
+		var wave := sin(time * 8.0 - i * 2.1)
+		_ribbons[i].rotation = Vector3(0.2 * wave, -0.42 - 0.22 * wave,
+				-0.25 - 0.38 * rush - 0.22 * flick)
+
+
+## Hold the turn direction chosen at launch through the return to orbit.
+## A moving angle crossing the back of the circle must not reverse a turn.
+func _formation(i: int, yaw: float, height: float, radius: float, weight: float, elapsed: float, heading := -PI * 0.5) -> void:
+	var drone := _drones[i]
+	var origin := _orbit - elapsed * 1.4 + TAU * i / 3.0
+	var turn := angle_difference(origin, heading) + yaw - elapsed * 1.4
+	var offset := angle_difference(_orbit + TAU * i / 3.0, drone.rotation.y)
+	drone.rotation.y += (turn - offset) * weight
+	drone.position.y = lerpf(drone.position.y, height, weight)
+	drone.scale = drone.scale.lerp(Vector3(radius, 1, radius), weight)
+
+
 func _cast_pose() -> float:
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.16) * cast_env()
+	var follow := sin(PI * t)
+	var elapsed := cast_len * t
 	match cast_key:
 		"Q":
-			# Drone Volley: the steering arm snaps down to point at the target
-			# and all three drones line up in a column along the shot.
-			var snap := ease01(t / 0.1)
-			_arm(arm_l, Vector3(-1.6, 0.0, 0.05), snap * w)
-			_arm(arm_r, Vector3(0.5, 0.0, -0.3), w)
-			torso.rotation.x += 0.15 * snap * w
-			torso.rotation.y -= 0.3 * snap * w
-			leg_l.rotation.x -= 0.3 * w
-			leg_r.rotation.x += 0.2 * w
+			# Cut the handle down, then draw it sideways as the column fires.
+			_arm(arm_l, Vector3(-1.68 + 0.22 * follow, 0, 0.06 + 0.24 * follow), w)
+			_arm(arm_r, Vector3(0.54, 0, -0.55), w)
+			torso.rotation += Vector3(0.23, -0.24, 0.08) * w
 			for i in _drones.size():
-				var d := _drones[i]
-				d.rotation.y = lerp_angle(d.rotation.y, -PI * 0.5, snap * w)
-				d.position.y = lerpf(d.position.y, 1.05, snap * w)
-				var r := 1.0 + (0.35 + 0.55 * i) * snap * w
-				d.scale = Vector3(r, 1.0, r)
+				var surge := sin(PI * clampf((t - 0.07 * i) / 0.65, 0.0, 1.0))
+				_formation(i, 0, 1.07 + 0.075 * i, 1.02 + 0.61 * i + 0.28 * surge, w, elapsed)
 			return 0.0
 		"W":
-			# Boost Pack: drops into a speed-skater crouch, arms swept back,
-			# heel jets blasting; the drones tuck in tight behind her.
-			var pop := ease01(t / 0.1)
-			hips.position.y -= 0.13 * pop * w
-			torso.rotation.x += 0.5 * pop * w
-			head.rotation.x -= 0.35 * pop * w
-			leg_l.rotation.x -= 0.35 * pop * w
-			leg_r.rotation.x += 0.35 * pop * w
-			_arm(arm_l, Vector3(0.85, 0.0, 0.25), pop * w)
-			_arm(arm_r, Vector3(0.85, 0.0, -0.25), pop * w)
+			# Fold into the slipstream. The lead drone rides above the rack.
+			torso.rotation += Vector3(0.62 - 0.13 * follow, 0.17, -0.19 * follow) * w
+			head.rotation.x -= 0.4 * w
+			_arm(arm_l, Vector3(0.82, 0, 0.48), w)
+			_arm(arm_r, Vector3(1.12, 0, -0.56), w)
+			leg_l.rotation.x -= 0.37 * w
+			leg_r.rotation.x += 0.47 * w
 			for i in _drones.size():
-				var d := _drones[i]
-				d.rotation.y = lerp_angle(d.rotation.y, PI * 0.5 + (i - 1) * 0.5, pop * w)
-				d.position.y = lerpf(d.position.y, 0.95 + 0.12 * i, pop * w)
-				var r := 1.0 - 0.6 * pop * w
-				d.scale = Vector3(r, 1.0, r)
-			return 2.5 * pop * w
+				var side := float(i - 1)
+				_formation(i, side * 0.77, 1.36 - 0.46 * absf(side) + 0.09 * follow,
+						0.94, w, elapsed, PI * 0.5)
+			return 2.5 * w
 		"E":
-			# Recoil Blast: the right palm shoves out and the kick rocks her
-			# back on a braced rear leg; the drones are blown outward.
-			var blast := ease01(t / 0.08)
-			var rock := ease01((t - 0.05) / 0.12)
-			_arm(arm_r, Vector3(-1.55, 0.0, 0.05), blast * w)
-			_arm(arm_l, Vector3(0.7, 0.0, 0.5), blast * w)
-			torso.rotation.x -= 0.32 * rock * w
-			head.rotation.x += 0.2 * rock * w
-			hips.position.z -= 0.06 * rock * w
-			leg_l.rotation.x -= 0.25 * rock * w
-			leg_r.rotation.x += 0.45 * rock * w
+			# Palm first, then the shoulders recoil against the planted heel.
+			var rock := ease01((t - 0.08) / 0.22) * w
+			_arm(arm_r, Vector3(-1.57 + 0.35 * rock, 0, -0.05), w)
+			_arm(arm_l, Vector3(0.57, 0, 0.94), w)
+			torso.rotation.x -= 0.38 * rock
+			head.rotation.x += 0.24 * rock
+			hips.position.z -= 0.08 * rock
+			leg_l.rotation.x -= 0.26 * rock
+			leg_r.rotation.x += 0.42 * rock
 			for i in _drones.size():
-				var d := _drones[i]
-				var r := 1.0 + 1.1 * blast * w
-				d.scale = Vector3(r, 1.0, r)
-				d.position.y += 0.15 * blast * w
-			return 0.8 * blast * w
+				var drone := _drones[i]
+				var r := 2.05 - 0.37 * follow
+				drone.scale = drone.scale.lerp(Vector3(r, 1, r), w)
+				drone.position.y += (0.24 + 0.23 * sin(TAU * t + i * 2.1)) * w
+			return 0.8 * w
 		"R":
-			# Swarm Barrage: a wide stance, the steering arm thrust up and
-			# forward at the zone, the right flung out; the drones climb high
-			# over the target, wheel fast and dip in turn as they strafe.
-			var go := ease01(t / 0.12)
-			hips.position.y -= 0.08 * go * w
-			leg_l.rotation.z = 0.2 * go * w
-			leg_r.rotation.z = -0.2 * go * w
-			torso.rotation.x -= 0.12 * go * w
-			head.rotation.x -= 0.45 * go * w
-			_arm(arm_l, Vector3(-2.15, 0.0, 0.0), go * w)
-			_arm(arm_r, Vector3(-0.2, 0.0, -1.35), go * w)
+			# Raise the handle and sweep a high fan across the barrage zone.
+			leg_l.rotation.z += 0.31 * w
+			leg_r.rotation.z -= 0.31 * w
+			torso.rotation += Vector3(-0.16, -0.31 * sin(TAU * t), 0.11) * w
+			head.rotation.x -= 0.41 * w
+			_arm(arm_l, Vector3(-2.74, 0, 0.38 + 0.42 * follow), w)
+			_arm(arm_r, Vector3(-0.27, 0, -1.46), w)
 			for i in _drones.size():
-				var d := _drones[i]
-				var wheel := -PI * 0.5 + sin(time * 7.0 + TAU * i / 3.0) * 0.8
-				d.rotation.y = lerp_angle(d.rotation.y, wheel, go * w)
-				var dip := maxf(sin(time * 14.0 + i * 2.1), 0.0) * 0.4
-				d.position.y = lerpf(d.position.y, 2.4 - dip, go * w)
-				var r := 1.0 + 0.9 * go * w
-				d.scale = Vector3(r, 1.0, r)
-			return 0.5 * go * w
+				var dip := sin(PI * clampf((t - 0.13 - i * 0.16) / 0.31, 0.0, 1.0))
+				var sweep := (i - 1) * 0.72 + 0.33 * sin(TAU * t)
+				_formation(i, sweep, 2.38 - 0.68 * dip, 1.5 + 0.64 * dip, w, elapsed)
+			return 0.5 * w
 	return 0.0
+
+
+func _death_extra(d: float) -> void:
+	# The rack falls with Kite. The drones coast independently, lose power
+	# one by one and skip on the ground outside her landing path.
+	var body := Transform3D(basis, Vector3(0, position.y, 0))
+	var start := time - d * DEATH_TIME
+	var still := ease01(d / 0.65)
+	var release := ease01((d - 0.38) / 0.42)
+	_arm(arm_l, Vector3(-1.1, 0, 0.16), release)
+	_arm(arm_r, Vector3(0.74, 0, -0.12), release)
+	hips.position.y = lerpf(hips.position.y, hip_height - 0.25, still)
+	torso.rotation = torso.rotation.lerp(Vector3(0.12, 0, 0), still)
+	_antenna.rotation = Vector3(-0.48 * sin(d * 19.0) * (1.0 - still), 0, 0.3 * still)
+	_tail_l.rotation = Vector3(0.75 * still, 0, 0.26 * still)
+	_tail_r.rotation = Vector3(0.63 * still, 0, -0.3 * still)
+	for i in _drones.size():
+		var p := clampf((d - 0.08 - 0.09 * i) / 0.52, 0.0, 1.0)
+		var coast := 1.0 - (1.0 - p) * (1.0 - p)
+		var lead := lerp_angle(start * 1.4, -PI * 0.5, coast) if p < 1.0 else -PI * 0.5
+		var a := lead + TAU * i / 3.0 + 0.36 * sin(PI * coast)
+		var radius := 0.75 + (0.63 + 0.14 * i) * coast
+		var height := 1.3 + 0.1 * sin(start * 3.0 + i * 2.0)
+		var drop := minf(p / 0.74, 1.0)
+		var skip := sin(PI * clampf((p - 0.74) / 0.26, 0.0, 1.0))
+		var y := lerpf(height, 0.105, drop * drop) + 0.12 * skip
+		var spin := Basis(Vector3.UP, a)
+		var tilt := 0.65 * sin(PI * p) - 0.22 * skip
+		var orient := spin * Basis(Vector3.RIGHT, tilt)
+		var center := spin * Vector3(radius, y, 0)
+		_drones[i].transform = body.affine_inverse() * Transform3D(orient, center - orient.x * 0.75)
+		_ribbons[i].rotation = Vector3(0, 0.45 * sin(PI * p), -1.1 * coast)
