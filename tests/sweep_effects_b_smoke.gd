@@ -22,6 +22,7 @@ func _ready() -> void:
 	await _removed()
 	await _uplink()
 	await _focus()
+	await _giant()
 	get_tree().quit(int(failures > 0))
 
 
@@ -195,3 +196,26 @@ func _focus() -> void:
 	src.free()
 	chosen.free()
 	near.free()
+
+
+func _giant() -> void:
+	var pet := _actor(30)
+	pet.grow_time = 1.0
+	var kit = FxKit.of("goobler:R")
+	kit._giant(pet, 0.05, 1.0, 2.0)
+	await get_tree().create_timer(0.6).timeout
+	pet.grow_time = 8.0
+	await get_tree().create_timer(1.1).timeout
+	_check(_burning(pet), "V42 Accretion keeps Red Giant burning")
+	pet.grow_time = 0.0
+	await get_tree().create_timer(0.4).timeout
+	_check(not _burning(pet), "V42 shrinking ends the corona")
+	pet.free()
+
+
+func _burning(pet: Node) -> bool:
+	for root in pet.get_children():
+		for child in root.get_children():
+			if child is FlameFx.Fire and child.age < child.life:
+				return true
+	return false

@@ -97,11 +97,28 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 			_giant(pet, float(ev.get("dl", 0.4)), clampf(float(ev.get("dur", 8.0)), 1.0, 12.0), float(ev.get("ar", 2.0)))
 
 
+## The pet carries the enlarged flag online too. Allow the windup and a
+## snapshot to arrive, then keep the corona at full burn through refreshes.
+class Giant extends Node3D:
+	var grace := 0.0
+	var corona: FlameFx.Fire
+
+	func _process(delta: float) -> void:
+		grace -= delta
+		var pet = get_parent()
+		if not pet.alive or (grace <= 0.0 and pet.grow_time <= 0.0):
+			queue_free()
+		elif corona.age > 2.0:
+			# The shader animates with TIME. Age only drives ignition and fade.
+			corona.set_process(false)
+
+
 ## Red Giant: the star in the Pickler collapses, then swells and keeps burning.
 func _giant(pet: Node3D, wait: float, long: float, r: float) -> void:
-	var on := PilotFx.held(pet, wait + long + 0.3)
-	if on == null:
-		return
+	var on := Giant.new()
+	on.grace = wait + 0.4
+	on.add_to_group("ability_fx")
+	pet.add_child(on)
 	var rings := []
 	for i in 4:
 		rings.append([Transform3D(Basis.from_scale(Vector3(r, 1, r) * 0.8), Vector3(0, 0.15 + 0.4 * i, 0)), 0.04 * i, 0.26])
@@ -110,8 +127,8 @@ func _giant(pet: Node3D, wait: float, long: float, r: float) -> void:
 	_loops(on, 8, r * 0.42, r * 0.28, r * 0.95, 0.8, GIANT, wait, 0.0, 0.46)
 	PuffFx.burst(on, Color(GIANT[0]), Color(GIANT[1]), PuffFx.ring(10, r * 0.3, r * 0.42, 2.6, 1.0, wait), 0.9, 0.35, {"glow": 0.9})
 	# A low corona for as long as it lasts, with a loop now and then.
-	FlameFx.light(on, GIANT, FlameFx.ring(8, r * 0.36, r * 0.24, r * 0.34, wait + 0.4), long)
-	PilotFx.beat(on, 0.7, wait + long - 0.5, 1.2, func(at: Node3D, n: int) -> void:
+	on.corona = FlameFx.light(on, GIANT, FlameFx.ring(8, r * 0.36, r * 0.24, r * 0.34, wait + 0.4), maxf(long, 6.0))
+	PilotFx.beat(on, 0.7, INF, 1.2, func(at: Node3D, n: int) -> void:
 		_loops(at, 2, r * 0.38, r * 0.22, r * 0.62, 0.75, GIANT, 0.0, 1.9 * n, 0.34), wait + 0.8)
 
 
