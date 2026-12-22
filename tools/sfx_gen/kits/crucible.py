@@ -67,9 +67,9 @@ def crucible(r):
 
 @sound("champions/crucible_fall", "land")
 def fall(r):
-    # The grill dies, she goes down at 0.75 s, and the glass ring drops and wobbles flat.
-    settle = mix(*[at(strike(r, "glass", GLASS[i % 4] * r.uniform(0.98, 1.02), 0.4, 0.6, 0.4), 0.92 + 0.42 * (1 - 0.8 ** i)) * 0.75 ** i for i in range(9)])
-    return room(r, mix(fire(r, 0.8, 0.8, [(0, 1), (0.8, 0.1)]) * 0.5, at(mix(ladle(r, 1.2, 1.2), thump(0.5, 112, 42, 0.12)), 0.75) * 1.1, at(ladle(r, 0.85, 0.7), 0.95) * 0.5, settle * 0.7, at(quench(r, 0.9), 0.85) * 0.35), "deck")
+    # The grill dies, she goes down at 0.97 s, and the glass ring drops and wobbles flat.
+    settle = mix(*[at(strike(r, "glass", GLASS[i % 4] * r.uniform(0.98, 1.02), 0.4, 0.6, 0.4), 1.12 + 0.42 * (1 - 0.8 ** i)) * 0.75 ** i for i in range(9)])
+    return room(r, mix(fire(r, 0.97, 0.8, [(0, 1), (0.97, 0.1)]) * 0.5, at(mix(ladle(r, 1.2, 1.2), thump(0.5, 112, 42, 0.12)), 0.96) * 1.1, at(ladle(r, 0.85, 0.7), 1.15) * 0.5, settle * 0.7, at(quench(r, 0.9), 1.05) * 0.35), "deck")
 
 
 @sound("bodies/crucible_loop", "loop", 1, True)

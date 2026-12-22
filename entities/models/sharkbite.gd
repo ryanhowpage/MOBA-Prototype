@@ -115,9 +115,9 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 2.4, "breath": 0.5, "sway_rate": 0.8, "sway": 0.5,
 		"fidget": "twitch", "fidget_every": 5.0, "fidget_len": 1.2,
-		"bounce": 0.35, "hip_roll": 0.6, "swagger": 1.8, "nod": -0.5, "crouch": 0.3, "tilt": 0.2,
-		"atk_lean": 0.9, "atk_twist": 0.5, "atk_follow": 5.5,
-		"cast_snap": 3.2, "cast_accent": "twist", "cast_amp": 1.4,
+		"bounce": 0.35, "hip_roll": 0.09, "swagger": 1.8, "nod": -0.5, "crouch": 0.3, "tilt": 0.2,
+		"atk_lean": 0.22, "atk_twist": 0.06, "atk_follow": 5.5,
+		"cast_snap": 3.2, "cast_accent": "twist", "cast_amp": 0.08,
 	})
 	_build_robot()
 	_build_jarvis()
@@ -474,10 +474,19 @@ func _pose(delta: float) -> void:
 	var key := _move_key() if cast_pulse > 0.0 else ""
 	var t := cast_t()
 	var env := cast_env()
+	_javelin.position = Vector3(0, -0.02, 0.03)
+	if time > 0.0 and not dying:
+		var lag := run * sin(gait_phase - 0.65) + 0.2 * still * sin(time * 2.4)
+		var swing := sin(PI * attack_kick) + sin(TAU * t) * env
+		_chain.rotation = Vector3(0.48 * lag + 0.39 * swing, 0, 0.12 * lag)
+		_tags.rotation = Vector3(-0.37 * lag + 0.31 * swing, 0, -0.22 * lag)
 	_pose_prowl(still, run, 1.0 - f)
 	_pose_robot_foot(key, t, env, still, 1.0 - f)
-	_pose_jarvis(key, t, env, run, still, f)
-	_pose_rider(f, run, still)
+	if not dying:
+		_pose_jarvis(key, t, env, run, still, f)
+		_pose_rider(f, run, still)
+	elif not _death_riding:
+		death_style = "kneel"
 	# Visor teeth dim on death.
 	if dying:
 		_tooth_mat.emission_energy_multiplier = lerpf(1.6, 0.05, ease01(death_t / 0.8))
@@ -523,142 +532,179 @@ func _pose_robot_foot(key: String, t: float, env: float, still: float, w: float)
 	_javelin.rotation = Vector3(0.15, twirl * TAU, 0.32)
 	arm_r.rotation.x += -0.35 * w
 	arm_r.rotation.z += -0.32 * w
-	# Attack: a lunging thrust: front foot steps in, hips drive forward and
-	# twist, the javelin levelled and punched out, the free arm sweeps back.
-	if attack_kick > 0.0 and key == "":
-		var k := attack_kick
-		var hit := sin(PI * clampf(1.0 - k, 0.0, 1.0))
-		arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.55, k * w)
-		arm_r.rotation.z = lerpf(arm_r.rotation.z, 0.1, k * w)
-		_javelin.rotation.x = lerpf(_javelin.rotation.x, 1.45, k * w)
-		hips.position.z += 0.35 * hit * w
-		hips.position.y -= 0.12 * hit * w
-		hips.rotation.y += -0.4 * hit * w
-		torso.rotation.y += 0.7 * hit * w
-		torso.rotation.x += 0.35 * hit * w
-		leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.85, hit * w)
-		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, hit * w)
-		arm_l.rotation = arm_l.rotation.lerp(Vector3(0.9, 0.0, 0.6), hit * w)
-		head.rotation.y += -0.5 * hit * w
-	if key == "" or w < 0.5:
+	if time > 0.0:
+		var enter := ease01(time / 0.24)
+		var trail := (1.0 - still) * w
+		var twirl_w := 0.0 if dying else flourish() * w
+		arm_r.rotation.z -= 0.23 * enter * w + 0.47 * twirl_w
+		arm_r.rotation.x += 0.43 * trail - 0.62 * twirl_w
+		_javelin.rotation = Vector3(0.15, 0, 0.32 - 0.24 * trail)
+		_javelin.rotation.x += 1.22 * sin(TAU * flourish_t()) * twirl_w
+		if trail > 0.0:
+			_point_spear(Vector3(-0.23, 0.35 + 0.11 * gait_wave(0.4), -1.0), trail)
+	if key == "":
+		var draw := ease01(windup_blend) * (1.0 - ease01(attack_kick / 0.27)) * w
+		var hit := ease01(attack_kick / 0.86) * w
+		_arm(arm_r, Vector3(-0.3, -0.12, -0.94), draw)
+		_arm(arm_l, Vector3(-1.37, 0.0, 0.46), draw)
+		hips.rotation.y += -0.26 * draw + 0.22 * hit
+		torso.rotation.y += -0.32 * draw + 0.27 * hit
+		torso.rotation.x = lerpf(torso.rotation.x, 0.61, hit)
+		torso.rotation.y = lerpf(torso.rotation.y, 0.28, hit)
+		head.rotation.y += 0.32 * draw - 0.27 * hit
+		hips.position.z += 0.4 * hit - 0.06 * draw
+		hips.position.y -= 0.064 * hit
+		leg_l.rotation.x -= 0.54 * hit
+		leg_r.rotation.x += 0.43 * hit
+		_arm(arm_r, Vector3(-2.03, -0.38, 0.0), hit)
+		_arm(arm_l, Vector3(0.82, 0.0, 0.77), hit)
+		_point_spear(Vector3(-0.18, 0.27, 1.0), draw)
+		_point_spear(Vector3(-0.04, -0.06, 1.0), hit)
+		# Slide the shaft through the palm, retaining the last section of grip.
+		_javelin.position += _javelin.basis.y * (0.32 * hit)
 		return
+	var act := ease01(t / 0.1) * env * w
 	match key:
-		"Q":
-			# Overhand throw: wind back, whip forward; the javelin leaves the
-			# hand for the middle of the move.
-			var back := ease01(t / 0.35)
-			var fwd := ease01((t - 0.3) / 0.25)
-			arm_r.rotation = Vector3(lerpf(-2.6, -0.9, fwd) * env, 0, -0.15)
-			torso.rotation.y += (0.45 * back - 0.7 * fwd) * env
-			_javelin.rotation.x = 1.6 * env
-			_javelin.visible = not (t > 0.4 and t < 0.85)
+		"Q", "R":
+			# Lead with the shoulder. Blood Trail brings the whole stance through.
+			var heavy := key == "R"
+			var go := ease01((t - 0.085) / 0.115)
+			var lunge := go * act
+			var twist := (1.0 if heavy else 0.61) * act
+			torso.rotation.y += lerpf(-0.88, 0.68, go) * twist
+			torso.rotation.x += lerpf(-0.29, 0.32, go) * twist
+			hips.rotation.y += lerpf(-0.34, 0.31, go) * twist
+			hips.position.z += (0.31 if heavy else 0.14) * lunge
+			hips.position.y -= 0.068 * lunge
+			leg_l.rotation.x -= (0.62 if heavy else 0.38) * lunge
+			leg_r.rotation.x += 0.46 * lunge
+			head.rotation.y -= 0.58 * torso.rotation.y * act
+			_arm(arm_r, Vector3(lerpf(-2.94, -1.88, go), -0.48, -0.28), act)
+			_arm(arm_l, Vector3(lerpf(-1.12, 0.94, go), 0, 0.91 if heavy else 0.55), act)
+			_point_spear(Vector3(0, 0.27 * (1.0 - go), 1.0), act)
+			_javelin.visible = w > 0.5 and not (t > 0.2 and t < (0.86 if heavy else 0.75))
 		"W":
-			# Circling: drops into a low crouch, arms back.
-			hips.position.y -= 0.28 * env
-			leg_l.rotation.x = -0.9 * env
-			leg_r.rotation.x = 0.4 * env
-			torso.rotation.x += 0.45 * env
-			arm_l.rotation.x = 0.6 * env
+			var duck := ease01(t / 0.18) * env * w
+			hips.position.y -= 0.077 * duck
+			leg_l.rotation.x -= 0.5 * duck
+			leg_r.rotation.x += 0.47 * duck
+			torso.rotation.x += 0.42 * duck
+			torso.rotation.y += 0.48 * sin(TAU * t) * duck
+			_arm(arm_l, Vector3(0.75, 0, 0.7), duck)
+			_arm(arm_r, Vector3(0.3, 0, -0.78), duck)
+			_point_spear(Vector3(-0.22, 0.1, -1.0), duck)
 		"E":
-			# Fin Hop: a tucked forward flip.
-			var p := ease01(t / 0.85)
-			hips.position.y += sin(PI * p) * 0.9
-			hips.rotation.x = TAU * p
-			leg_l.rotation.x = -1.2 * sin(PI * p)
-			leg_r.rotation.x = -1.2 * sin(PI * p)
-		"R":
-			# Blood Trail: a long wind-up then a full-body throw.
-			var wind := ease01(t / 0.55)
-			var go := ease01((t - 0.5) / 0.2)
-			arm_r.rotation = Vector3(lerpf(-2.9, -0.6, go) * env, 0, -0.2)
-			torso.rotation.y += (0.8 * wind - 1.3 * go) * env
-			torso.rotation.x += (-0.2 * wind + 0.45 * go) * env
-			leg_l.rotation.x = -0.5 * go * env
-			_javelin.rotation.x = 1.6 * env
-			_javelin.visible = not (t > 0.62 and t < 0.95)
+			var flip := ease01(t / 0.86)
+			var tuck := sin(PI * flip)
+			hips.position.y += 0.95 * tuck
+			hips.rotation.x = TAU * flip
+			leg_l.rotation.x -= 1.24 * tuck
+			leg_r.rotation.x -= 1.03 * tuck
+			_arm(arm_r, Vector3(-0.78, 0, -0.91), tuck)
+			_arm(arm_l, Vector3(-1.41, 0, 0.34), tuck)
+			_javelin.rotation.x -= 1.1 * tuck
+
+
+func _point_spear(direction: Vector3, weight: float) -> void:
+	var grip := hips.basis * torso.basis * arm_r.basis * hand_r.basis
+	var axis := (grip.inverse() * direction).normalized()
+	_javelin.quaternion = _javelin.quaternion.slerp(Quaternion(Vector3.UP, axis), weight)
 
 
 ## Surfer stance on Jarvis's back, blended in by the form value.
 func _pose_rider(f: float, run: float, still: float) -> void:
 	if f <= 0.0:
 		return
-	# The rider follows Jarvis's hull: height (breach, dive, bob), lunge and spin.
-	var sy := _shark.position.y
-	# Below the hover line (a dive or a breach) he sinks faster than the hull,
-	# so he goes under with Jarvis instead of standing on the floor.
-	if sy < HOVER:
-		sy = HOVER + (sy - HOVER) * 1.5
-	var lift := RIDE_LIFT + sy + (_body.position.y - 0.45)
-	var yaw := _shark.rotation.y
-	var off := Vector3(0, 0, -0.15 + _body.position.z).rotated(Vector3.UP, yaw)
-	hips.position.y = lerpf(hips.position.y, hip_height * 0.86 + lift, f)
-	hips.position.x = lerpf(hips.position.x, off.x, f)
-	hips.position.z = lerpf(hips.position.z, off.z, f)
-	hips.rotation.y = lerpf(hips.rotation.y, 0.5 + yaw, f)
-	hips.rotation.x = lerpf(hips.rotation.x, -_shark.rotation.x * 0.8, f)
-	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.45, 0, 0.2), f)
-	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.45, 0, -0.2), f)
-	leg_l.position.y = lerpf(leg_l.position.y, 0.0, f)
-	leg_r.position.y = lerpf(leg_r.position.y, 0.0, f)
-	torso.rotation = torso.rotation.lerp(Vector3(0.18 + 0.12 * run, -0.45, 0.05 * sin(time * 1.3)), f)
-	# Left hand forward on the fin grip, right arm out for balance.
-	arm_l.rotation = arm_l.rotation.lerp(Vector3(-1.0, 0, 0.25), f)
-	arm_r.rotation = arm_r.rotation.lerp(Vector3(-0.3, 0, -0.9 - 0.1 * sin(time * 2.0)), f)
+	# Work in the hull's frame so a dive, lunge or roll carries both boots.
+	# The +X boot stands forward, the -X boot aft.
+	var hull := _shark.transform * _body.transform
+	var stance := Basis(Vector3.UP, -0.43)
+	var center := Vector3(0.0, 1.255, -0.15)
+	var seat := hull * center
+	seat.y += 0.48 * sin(PI * f)
+	hips.position = hips.position.lerp(seat, f)
+	hips.quaternion = hips.quaternion.slerp((hull.basis * stance).get_rotation_quaternion(), f)
+	_plate(leg_l, stance.inverse() * (Vector3(0.44, 0.43, 0.05) - center), f)
+	_plate(leg_r, stance.inverse() * (Vector3(-0.44, 0.42, -0.35) - center), f)
+	var bank := _body.rotation.z
+	var drive := _body.position.z
+	torso.rotation = torso.rotation.lerp(Vector3(0.21 + 0.15 * run - 0.13 * drive, 0.43, -bank * 0.8), f)
+	head.rotation = head.rotation.lerp(Vector3(-0.16, -0.14 * bank, -0.4 * bank), f)
+	_arm(arm_l, Vector3(-0.38, -0.5, -0.35), f)
+	_arm(arm_r, Vector3(-0.38 - 0.25 * drive, 0, -1.0 - 0.16 * sin(time * 2.0) - bank), f)
+
+
+func _plate(leg: Node3D, boot: Vector3, f: float) -> void:
+	leg.position.y = lerpf(leg.position.y, 0.0, f)
+	var axis := (boot - Vector3(leg.position.x, 0, 0)).normalized()
+	leg.quaternion = leg.quaternion.slerp(Quaternion(Vector3.DOWN, axis), f)
 
 
 func _pose_jarvis(key: String, t: float, env: float, run: float, still: float, f: float) -> void:
 	_shark.rotation.y = 0.0
 	if not _shark.visible:
 		return
-	var sway := sin(time * (2.0 + 5.0 * run)) * (0.18 + 0.25 * run)
+	# Cross-fade two constant clocks rather than retiming the whole swim.
+	var sway := lerpf(0.18 * sin(time * 2.0), 0.46 * sin(time * 7.0), run)
+	var lag := lerpf(0.14 * sin(time * 2.0 - 0.48), 0.35 * sin(time * 7.0 - 0.62), run)
 	_tail.rotation.y = sway
-	_tail_fin.rotation.y = sway * 0.8
-	_body.rotation = Vector3(0.03 * sin(time * 1.6) * still, -sway * 0.12, -sway * 0.06)
-	_body.position = Vector3(0, 0.45 + 0.05 * sin(time * 1.6) * still, 0)
+	_tail_fin.rotation.y = lag
+	_body.rotation = Vector3(0.04 * sin(time * 1.6) * still, -sway * 0.15, -sway * 0.21)
+	_body.position = Vector3(0, 0.45 + 0.064 * sin(time * 1.6) * still, 0)
 	_jaw.rotation.x = 0.0
 	_wake.scale = Vector3(1.0 + 0.06 * sin(time * 3.0), 0.15, 2.3 + 0.5 * run)
 	_wake_mat.albedo_color.a = 0.45 * f
-	# Attack: a short lunge and a jaw snap.
-	if attack_kick > 0.0 and key == "" and f > 0.5:
-		var k := attack_kick
-		_jaw.rotation.x = 0.55 * sin(PI * clampf(1.0 - k, 0.0, 1.0)) + 0.0
-		_body.position.z = 0.35 * sin(PI * clampf(1.0 - k, 0.0, 1.0))
-	if key == "" or f < 0.5:
+	if time > 0.0:
+		_drill.rotation.z = time * 6.7 + 0.35 * sin(time * 3.0)
+		_pec_l.rotation.z = 0.56 * lag + 0.12 * sin(time * 2.3)
+		_pec_r.rotation.z = 0.56 * lag - 0.12 * sin(time * 2.3)
+		_line.rotation = Vector3(0.2 * run, 0, -0.75 * lag)
+		_loan_tag.rotation = Vector3(0.42 * run + 0.23 * lag, 0, 0.38 * sway)
+	if key == "":
+		var hit := ease01(attack_kick / 0.88)
+		var load := windup_blend * (1.0 - ease01(attack_kick / 0.24))
+		_jaw.rotation.x = 0.7 * load + 0.075 * hit
+		_body.position.z = 0.87 * hit - 0.21 * load
+		_body.rotation.x -= 0.18 * load
+		_body.rotation.y *= 1.0 - hit
+		_pec_l.rotation.z += 0.37 * hit
+		_pec_r.rotation.z -= 0.37 * hit
+		return
+	if f < 0.5:
 		return
 	match key:
 		"CQ":
-			# Chomp: lunge forward, jaws wide, snap shut.
-			var p := ease01(t / 0.6)
-			# The head rears up as the jaws open, then drives down into the bite.
-			var rear := sin(PI * clampf(p / 0.4, 0.0, 1.0))
-			var drive := sin(PI * clampf((p - 0.3) / 0.5, 0.0, 1.0))
-			_body.position.z = 1.2 * sin(PI * p) * env
-			_body.position.y += (0.15 * rear - 0.05 * drive) * env
-			_jaw.rotation.x = 0.85 * clampf(1.0 - absf(p - 0.4) * 3.0, 0.0, 1.0)
-			_body.rotation.x = (-0.3 * rear + 0.14 * drive) * env
+			var open := ease01(t / 0.09)
+			var bite := ease01((t - 0.09) / 0.11)
+			var drive := bite * (1.0 - ease01((t - 0.24) / 0.59))
+			_body.position.z = 1.17 * drive - 0.12 * open * (1.0 - bite)
+			_body.position.y += 0.18 * open * (1.0 - bite) - 0.08 * drive
+			_jaw.rotation.x = 0.85 * open * (1.0 - bite)
+			_body.rotation.x += -0.22 * open * (1.0 - bite) + 0.11 * drive
 		"CW":
-			# Thrash: a full spin with the tail whipping round.
-			var p := ease01(t / 0.7)
-			_shark.rotation.y = TAU * p
-			_tail.rotation.y = 0.9 * sin(PI * p)
-			_jaw.rotation.x = 0.35 * sin(PI * p)
+			var spin := ease01(t / 0.81)
+			var whip := sin(PI * spin)
+			_shark.rotation.y = TAU * spin
+			_tail.rotation.y += 0.83 * whip
+			_tail_fin.rotation.y += 0.54 * sin(TAU * spin)
+			_body.rotation.z -= 0.31 * whip
+			_jaw.rotation.x = 0.38 * whip
 		"CE":
-			# Deep Dive: nose down into the floor, then burst up.
-			var p := clampf(t / 0.85, 0.0, 1.0)
-			var down := ease01(p / 0.4)
-			var up := ease01((p - 0.5) / 0.35)
-			_shark.position.y = HOVER - 1.9 * down * (1.0 - up) + 0.4 * sin(PI * up) * up
-			_shark.rotation.x = 0.7 * down * (1.0 - up) - 0.6 * sin(PI * up)
+			var down := ease01(t / 0.2)
+			var up := ease01((t - 0.34) / 0.55)
+			var depth := down * (1.0 - up)
+			_shark.position.y = HOVER - 1.97 * depth + 0.47 * sin(PI * up) * up
+			_shark.rotation.x = 0.63 * depth - 0.56 * sin(PI * up)
 		"CR":
-			# Last Bite: jaws wide, clamp, shake, crunch.
-			var p := clampf(t, 0.0, 1.0)
-			var open := ease01(p / 0.25)
-			var clamp := ease01((p - 0.3) / 0.1)
-			_jaw.rotation.x = 0.95 * open * (1.0 - clamp) + 0.05 * clamp
-			var shake := sin(time * 38.0) * 0.18 * clampf((p - 0.4) / 0.1, 0.0, 1.0) * (1.0 - ease01((p - 0.8) / 0.2))
-			_body.rotation.y += shake
-			_body.position.z = 0.5 * open * env
-			_body.rotation.x = -0.12 * open + 0.1 * clamp
+			var open := ease01(t / 0.12)
+			var bite := ease01((t - 0.12) / 0.08)
+			var shake := sin(t * 32.0) * bite * (1.0 - ease01((t - 0.62) / 0.26))
+			var crunch := sin(PI * ease01((t - 0.56) / 0.21))
+			_jaw.rotation.x = 0.97 * open * (1.0 - bite) + 0.31 * crunch
+			_body.rotation.y += 0.23 * shake
+			_body.rotation.z += 0.13 * shake
+			_body.position.z = (0.92 * bite + 0.22 * crunch) * env
+			_body.rotation.x += -0.19 * open * (1.0 - bite) + 0.11 * crunch
 
 
 ## On foot he shorts out: a hard spasm with arms locked out and the head
@@ -688,13 +734,32 @@ func _death_pose(d: float) -> void:
 
 
 func _death_extra(d: float) -> void:
+	# Let the shared kneel fold the legs. Bring the shaft down beside the
+	# fallen hand instead of carrying it under the map with a diving root.
+	var settle := ease01(d / 0.62)
+	_chain.rotation = Vector3(0.52 * settle, 0.0, 0.14 * sin(16.0 * d) * (1.0 - settle))
+	_tags.rotation = Vector3(-0.36 * settle, 0.0, 0.28 * settle)
 	if not _death_riding:
+		hips.position.x *= 1.0 - settle
+		hips.position.y = lerpf(hips.position.y, hip_height * 0.55, settle)
+		torso.rotation.y *= 1.0 - settle
+		head.rotation.y *= 1.0 - settle
+		var flop := ease01((d - 0.18) / 0.53)
+		var grip := basis * hips.basis * torso.basis * arm_r.basis * hand_r.basis
+		var axis := grip.inverse() * Vector3(-0.74, 0.0, 0.67).normalized()
+		_javelin.quaternion = _javelin.quaternion.slerp(Quaternion(Vector3.UP, axis.normalized()), flop)
 		return
-	# Jarvis sinks into the floor; the rider tumbles off to the side.
-	var k := ease01(d / 1.2)
-	_shark.position.y = lerpf(HOVER, -1.8, k)
-	_shark.rotation.x = 0.5 * k
-	_wake_mat.albedo_color.a = 0.45 * (1.0 - k)
-	hips.position.y = lerpf(hips.position.y, hip_height * 0.35, k)
-	hips.position.x = 0.8 * k
-	hips.rotation.z = 0.6 * k
+	# The rider peels off sideways as the hull goes down.
+	var sink := ease01(d / 0.83)
+	var spill := ease01(d / 0.67)
+	_shark.position.y = lerpf(HOVER, -3.0, sink)
+	_shark.rotation.x = 0.46 * sink
+	_shark.visible = sink < 1.0
+	_wake_mat.albedo_color.a = 0.45 * (1.0 - sink)
+	_splash_mesh.visible = false
+	_fin_ring.visible = false
+	hips.position = Vector3(1.02 * spill, lerpf(2.18, hip_height * 0.3, spill), -0.15)
+	hips.rotation = Vector3(0, 0.5 + 0.82 * spill, -0.52 * spill)
+	torso.rotation.y = -0.45 * (1.0 - spill)
+	arm_l.rotation = Vector3(-1.0 + 1.2 * spill, 0, 0.25 + 0.5 * spill)
+	arm_r.rotation = Vector3(-0.3 + 0.5 * spill, 0, -0.9 + 0.45 * spill)

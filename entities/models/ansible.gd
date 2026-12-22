@@ -93,6 +93,7 @@ func _pose(_delta: float) -> void:
 	var turn := time * 1.2
 	var orb_gap := 0.5
 	var rise := 0.0
+	var ping_offset := 0.0
 	var dish_tilt := 0.0
 	var glow := 2.5
 	if time > 0.0:
@@ -109,6 +110,23 @@ func _pose(_delta: float) -> void:
 		dish_tilt = 0.1 * load_ping + 0.19 * fire
 		_wrap.rotation = Vector3(-0.18 * lag - 0.12 * absf(ripple), -0.13 * ripple, 0.11 * lag + 0.09 * sin(PI * fire))
 		_handset.rotation = Vector3(0.105 * lag - 0.078 * ripple, 0, 0.044 * listen + 0.08 * fire)
+		if cast_pulse <= 0.0 and (windup_blend > 0.0 or fire > 0.0):
+			# Wind the throwing shoulder back, then level the fingers on
+			# release. The orbit closes on the wind-up and chases the hand.
+			var release := ease01(fire / 0.76)
+			var gather := windup_blend * (1.0 - release)
+			var trail := sin(PI * fire)
+			_arm(arm_r, Vector3(-1.84, -1.86, -0.39), gather)
+			_arm(arm_l, Vector3(-1.08, -0.22, 0.22), gather)
+			torso.rotation.y = lerpf(torso.rotation.y, -0.43, gather)
+			torso.rotation.y = lerpf(torso.rotation.y, 0.42 - 0.1 * fire + 0.075 * load_ping, release)
+			torso.rotation.x = lerpf(torso.rotation.x, 0.29, release)
+			head.rotation.y -= 0.32 * release - 0.35 * gather
+			_arm(arm_r, Vector3(-1.86, -0.36, 0), release)
+			_arm(arm_l, Vector3(0.52, 0, 0.88), release)
+			turn += 0.42 * gather - 0.62 * trail
+			rise += 0.14 * gather + 0.1 * trail
+			ping_offset = -0.18 * gather + 0.34 * release + 0.14 * trail
 	if cast_pulse > 0.0:
 		match cast_key:
 			"Q":
@@ -168,7 +186,7 @@ func _pose(_delta: float) -> void:
 	_orb_r.position = Vector3(-orb_gap, 0, 0)
 	_orb_line.visible = true
 	_orb_line.scale.x = orb_gap * 2.0
-	_orbs.position = Vector3(0, 0.62 + sin(time * 1.6) * 0.04 + rise, 0)
+	_orbs.position = Vector3(0, 0.62 + sin(time * 1.6) * 0.04 + rise, ping_offset)
 	_dish.rotation.x = dish_tilt + sin(time * 0.7) * 0.05
 	_dish.rotation.y = sin(time * 0.4) * 0.4 * (1.0 - aim)
 	var tune := flourish()

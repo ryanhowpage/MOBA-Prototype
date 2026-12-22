@@ -130,7 +130,8 @@ func dress(thing, _root: Node3D, _rec: Dictionary) -> bool:
 	# One of them is down already: no rings either.
 	if tie == null:
 		return true
-	tie.held = func() -> bool: return is_instance_valid(thing) and not thing.is_queued_for_deletion()
+	var id: int = thing.get_instance_id()
+	tie.held = func() -> bool: return is_instance_id_valid(id) and not instance_from_id(id).is_queued_for_deletion()
 	for u in [thing.caster, thing.target]:
 		var sc := AbilityFx._scale(u)
 		var ride := AbilityFx.attach_root(u, life)

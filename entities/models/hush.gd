@@ -129,6 +129,32 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation.z += 0.49 * coil - 0.54 * cut
 		_blades[0].rotation.x = 0.83 * hit + 0.16 * listen
 		_blades[1].rotation.x = 1.22 * hit - 0.29 * coil
+		if cast_pulse <= 0.0 and (hit > 0.0 or windup_blend > 0.0):
+			# Draw both points outside the ribs, then drive straight down
+			# the lane. Cancel the attack twist added later by MotionStyle.
+			var drive := ease01(hit / 0.58)
+			var draw := windup_blend * (1.0 - drive)
+			var open_out := sin(PI * drive)
+			var lean_in := 1.06
+			torso.rotation.x = lerpf(torso.rotation.x, lean_in - 0.8 * (0.12 * coil + 0.14 * hit), drive)
+			torso.rotation.y = lerpf(torso.rotation.y, 0.12 * coil - 0.16 * hit, drive)
+			head.rotation.x -= 0.87 * drive
+			_arm(arm_l, Vector3(-0.43, 0.3, 0.65), draw)
+			_arm(arm_r, Vector3(-0.43, -0.3, -0.65), draw)
+			for i in 2:
+				var side := 1.0 if i == 0 else -1.0
+				var arm := arm_l if i == 0 else arm_r
+				_arm(arm, Vector3(-PI * 0.5 - lean_in, 0, 0.0), drive)
+				arm.rotation.z += side * 0.29 * open_out
+				var blade := _blades[i]
+				blade.rotation.x = lerpf(blade.rotation.x, PI * 0.5, drive)
+				blade.rotation.z = -side * 0.12 * drive
+			# Leave the rear boot on its mark through the lunge.
+			var plant := drive * (1.0 - move_blend)
+			hips.position.z += 0.40 * plant
+			leg_r.rotation.x += asin(0.40 * plant / hip_height)
+			leg_l.rotation.x -= 0.39 * plant
+			hips.position.y -= minf(_sole_low(leg_l), _sole_low(leg_r)) * plant
 		_scarf.rotation = Vector3(0.46 * run + 0.25 * pulse, -0.42 * torso.rotation.y, 0.24 * lag + 0.3 * cut)
 		_antenna.rotation = Vector3(-0.12 * lag + 0.16 * pulse, 0, 0.16 * cut + 0.06 * listen)
 		_tails.rotation = Vector3(0.39 * run + 0.13 * lag + 0.28 * hit, 0.15 * lag, -0.31 * pulse)

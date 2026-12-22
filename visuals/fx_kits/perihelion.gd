@@ -114,7 +114,8 @@ func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
 func dress(thing, root: Node3D, _rec: Dictionary) -> bool:
 	if not thing is Construct or thing.kind != "lock":
 		return false
-	var held := func() -> bool: return is_instance_valid(thing) and not thing.is_queued_for_deletion()
+	var id: int = thing.get_instance_id()
+	var held := func() -> bool: return is_instance_id_valid(id) and not instance_from_id(id).is_queued_for_deletion()
 	# Added on the next frame: the construct is still being set up now.
 	(func() -> void:
 		if held.call() and AbilityFx._ok(thing.caster) and AbilityFx._ok(thing.target):

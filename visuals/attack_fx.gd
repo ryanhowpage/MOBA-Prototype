@@ -9,7 +9,8 @@ extends RefCounted
 ## A ranged attack flies as a small shaped bolt built from the Voyager's
 ## passive recipe (visuals/fx_catalog.gd), with a thin team halo for whose
 ## shot it is and a short trail in its particle motif. A melee attack draws
-## a quick swing arc in front of the attacker. Either one lands with a small
+## the path of its weapon in front of the attacker: a sideways slash, a chop
+## from above, a thrust or a flat bash (STYLES). Either one lands with a small
 ## spark burst in the same motif. Shape language follows the damage it
 ## stands for: Kinetic users (and fighters, tanks, marksmen, assassins) get
 ## angular heads and a crisp thin swing; Energy users (mages, enchanters)
@@ -26,6 +27,23 @@ const HEAD_W := 0.42
 ## Swing arc: how long it sweeps and fades, and its spread.
 const SWING_LIFE := 0.2
 const SWING_DEG := 110.0
+## How a melee Voyager's weapon travels in its attack animation. Anyone not
+## listed slashes from side to side.
+const STYLES := {
+	"ballast": "chop", "bivouac": "chop", "coupler": "chop", "meridian": "chop",
+	"redshift": "chop", "rivet": "chop", "salvor": "chop", "summit": "chop",
+	"torque": "chop", "vigil": "chop",
+	"breach": "thrust", "bulkhead": "thrust", "coil": "thrust", "drydock": "thrust", "hawser": "thrust",
+	"hush": "thrust", "regolith": "thrust", "sharkbite": "thrust",
+	"albedo": "bash", "comet": "bash", "cordon": "bash", "crucible": "bash",
+	"ferrite": "bash", "geyser": "bash", "klaxon": "bash", "lagrange": "bash", "parsec": "bash", "perihelion": "bash",
+	"rime": "bash", "rover": "bash", "umbra": "bash",
+}
+## How high the weapon travels, in meters: sweeps cross the waist, thrusts and
+## bashes go to the chest. HEIGHTS holds the ones that differ.
+const SWEEP_Y := 0.95
+const CHEST_Y := 1.2
+const HEIGHTS := {"breach": 1.5, "comet": 0.95, "drydock": 1.5, "geyser": 0.6, "hush": 1.0, "rover": 0.6, "torque": 1.1}
 ## How much bigger than they are drawn the hits of HandShots land.
 const HIT_SIZE := 1.35
 static var _arc_cache := {}
@@ -44,6 +62,8 @@ static func look(src) -> Dictionary:
 	var pool: Array = NRG_SHAPES if nrg else KIN_SHAPES
 	rec["shape"] = pool[absi(hash(id)) % pool.size()]
 	rec["nrg"] = nrg
+	rec["style"] = str(STYLES.get(id, "slash"))
+	rec["swing_y"] = float(HEIGHTS.get(id, CHEST_Y if rec.style in ["thrust", "bash"] else SWEEP_Y))
 	rec["hand"] = HandShots.id_of(src) != ""
 	return rec
 
@@ -141,8 +161,8 @@ static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> voi
 		AbilityFx.kinetic_streaks(root, Vector3.ZERO, Vector3.ZERO, 0.6, 6)
 
 
-## A melee attack by `u` at `target`: a swing arc in front of `u` and the
-## landing burst on the target.
+## A melee attack by `u` at `target`: the path of its weapon in front of `u`
+## and the landing burst on the target.
 static func swing(u, target) -> void:
 	if not AbilityFx.enabled() or not AbilityFx.viewer_sees(u):
 		return
@@ -155,19 +175,72 @@ static func swing(u, target) -> void:
 	if dir.length_squared() < 0.0001:
 		dir = u.global_basis.z
 	dir = dir.normalized()
-	var nrg: bool = rec.nrg
-	var reach := clampf(Game.flat_dist(at, to) - 0.2, 0.9, 1.8)
 	var root := Node3D.new()
 	root.name = "AttackSwing"
-	if not AbilityFx.spawn_into_world(root, at + Vector3(0, 0.95, 0)):
+	if not AbilityFx.spawn_into_world(root, at + Vector3(0, rec.swing_y, 0)):
 		return
 	root.basis = Basis.looking_at(-dir, Vector3.UP)
-	# Kinetic swings tilt like a blade stroke; Energy swings stay level.
 	var pivot := Node3D.new()
 	root.add_child(pivot)
-	pivot.rotation_degrees = Vector3(0, 0, 0.0 if nrg else 22.0 * (1.0 if absi(hash(rec.key)) % 2 == 0 else -1.0))
+	var gap := Game.flat_dist(at, to)
+	match rec.style:
+		"thrust":
+			_thrust(pivot, rec, gap)
+		"bash":
+			_bash(pivot, rec, gap)
+		_:
+			_sweep(pivot, rec, gap)
+	root.get_tree().create_timer(SWING_LIFE + 0.6, false).timeout.connect(root.queue_free)
+	if target != null and is_instance_valid(target):
+		hit(target, rec)
+
+
+## A slash from side to side or a chop from above, as a crescent that sweeps
+## along the blade's path.
+static func _sweep(pivot: Node3D, rec: Dictionary, gap: float) -> void:
+	var nrg: bool = rec.nrg
+	var reach := clampf(gap - 0.2, 0.9, 1.8)
+	var tilt := 0.0 if nrg else 22.0 * (1.0 if absi(hash(rec.key)) % 2 == 0 else -1.0)
+	# A chop stands the crescent on edge; its bright end leads downward.
+	pivot.rotation_degrees.z = 78.0 if rec.style == "chop" else tilt
+	var mi := _streak(pivot, _arc(0.2 if nrg else 0.1), rec)
+	mi.scale = Vector3(reach, 1.0, reach)
+	var half := deg_to_rad(SWING_DEG * 0.5)
+	# Set the start by hand too: a tween first moves on the next frame.
+	mi.rotation.y = half * 0.5
+	mi.create_tween().tween_property(mi, "rotation:y", -half * 0.5, SWING_LIFE * 0.6) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_motes(pivot, rec, reach * 0.8)
+
+
+## A straight stab: a thin blade of light that shoots out to the target.
+static func _thrust(pivot: Node3D, rec: Dictionary, gap: float) -> void:
+	var reach := clampf(gap - 0.3, 0.9, 2.8)
+	var mi := _streak(pivot, _lance(), rec)
+	mi.scale = Vector3(0.8 if rec.nrg else 0.55, 1.0, reach * 0.45)
+	mi.create_tween().tween_property(mi, "scale:z", reach, SWING_LIFE * 0.45) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_motes(pivot, rec, reach * 0.9)
+
+
+## A flat blow (a fist, a shield, a ram): a broad front that is pushed into
+## the target and spreads where it lands.
+static func _bash(pivot: Node3D, rec: Dictionary, gap: float) -> void:
+	var reach := clampf(gap - 0.45, 0.8, 1.8)
+	var mi := _streak(pivot, _front(), rec)
+	mi.position.z = reach * 0.5
+	mi.scale = Vector3.ONE * 0.34
+	var tw := mi.create_tween().set_parallel()
+	tw.tween_property(mi, "position:z", reach, SWING_LIFE * 0.5) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mi, "scale", Vector3.ONE * 0.62, SWING_LIFE).set_ease(Tween.EASE_OUT)
+	_motes(pivot, rec, reach)
+
+
+## `mesh` in the Voyager's attack color, glowing and gone after SWING_LIFE.
+static func _streak(parent: Node3D, mesh: Mesh, rec: Dictionary) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = _arc(0.2 if nrg else 0.1)
+	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -178,20 +251,19 @@ static func swing(u, target) -> void:
 	var c: Color = rec.color.lerp(rec.accent, 0.25)
 	m.albedo_color = Color(c.r * 1.6, c.g * 1.6, c.b * 1.6, 1.0)
 	mi.material_override = m
-	mi.scale = Vector3(reach, 1.0, reach)
-	pivot.add_child(mi)
-	var half := deg_to_rad(SWING_DEG * 0.5)
-	var tw := mi.create_tween().set_parallel()
-	tw.tween_property(mi, "rotation:y", -half * 0.5, SWING_LIFE * 0.6).from(half * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(m, "albedo_color:a", 0.0, SWING_LIFE).from(1.0).set_ease(Tween.EASE_IN)
-	if nrg:
-		var s := AbilityFx.motif_spec(rec, "burst", 0.35, true)
-		s["amount"] = 6
-		s["pos"] = Vector3(0, 0, reach * 0.8)
-		AbilityFx.particles(pivot, s)
-	root.get_tree().create_timer(SWING_LIFE + 0.6, false).timeout.connect(root.queue_free)
-	if target != null and is_instance_valid(target):
-		hit(target, rec)
+	parent.add_child(mi)
+	mi.create_tween().tween_property(m, "albedo_color:a", 0.0, SWING_LIFE).from(1.0).set_ease(Tween.EASE_IN)
+	return mi
+
+
+## Energy attacks also shed a few motes `z` meters ahead.
+static func _motes(pivot: Node3D, rec: Dictionary, z: float) -> void:
+	if not rec.nrg:
+		return
+	var s := AbilityFx.motif_spec(rec, "burst", 0.35, true)
+	s["amount"] = 6
+	s["pos"] = Vector3(0, 0, z)
+	AbilityFx.particles(pivot, s)
 
 
 ## A flat crescent of `width` (fraction of the radius) in the XZ plane,
@@ -223,4 +295,49 @@ static func _arc(width: float) -> ArrayMesh:
 			st.add_vertex(v[0])
 	var mesh := st.commit()
 	_arc_cache[key] = mesh
+	return mesh
+
+
+## A thin blade from the origin to z = 1, as two crossed strips so it shows
+## from any side: bright and pointed at the tip, fading toward the attacker.
+static func _lance() -> ArrayMesh:
+	if _arc_cache.has("lance"):
+		return _arc_cache["lance"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [Vector3(0.16, 0, 0), Vector3(0, 0.09, 0)]:
+		var tail := Vector3(0, 0, 0.12)
+		var wide := Vector3(0, 0, 0.74)
+		var tip := Vector3(0, 0, 1.0)
+		for v in [[tail, 0.0], [wide + side, 0.0], [wide, 0.9], [tail, 0.0], [wide, 0.9], [wide - side, 0.0],
+				[tip, 1.0], [wide, 0.9], [wide + side, 0.0], [tip, 1.0], [wide - side, 0.0], [wide, 0.9]]:
+			st.set_color(Color(1, 1, 1, v[1]))
+			st.add_vertex(v[0])
+	var mesh := st.commit()
+	_arc_cache["lance"] = mesh
+	return mesh
+
+
+## A shallow round shell of radius 1 bulging toward +Z, clear in the middle
+## and bright at the rim: the front that a bash pushes ahead of it.
+static func _front() -> ArrayMesh:
+	if _arc_cache.has("front"):
+		return _arc_cache["front"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 24
+	# Radius, depth and opacity of each ring from the middle out.
+	var rings := [[0.0, 0.3, 0.1], [0.55, 0.22, 0.22], [0.88, 0.06, 0.85], [1.0, -0.04, 0.0]]
+	for r in rings.size() - 1:
+		for i in n:
+			var quad := []
+			for c in [[r, i], [r + 1, i], [r + 1, i + 1], [r, i], [r + 1, i + 1], [r, i + 1]]:
+				var a := TAU * float(c[1]) / float(n)
+				var ring: Array = rings[c[0]]
+				quad.append([Vector3(cos(a) * ring[0], sin(a) * ring[0], ring[1]), ring[2]])
+			for v in quad:
+				st.set_color(Color(1, 1, 1, v[1]))
+				st.add_vertex(v[0])
+	var mesh := st.commit()
+	_arc_cache["front"] = mesh
 	return mesh
