@@ -258,11 +258,12 @@ func _engine_motion(run: float, still: float) -> void:
 	if dying:
 		return
 	var ph := gait_phase
-	hips.position.y -= 0.05 * absf(sin(2.0 * ph)) * run
+	var drive := sin(2.0 * ph)
+	hips.position.y -= 0.05 * drive * drive * run
 	hips.rotation.z += 0.06 * sin(ph) * run
 	torso.rotation.y *= 1.0 - run
 	torso.rotation.x += 0.26 * run
-	torso.rotation.z += 0.1 * sin(2.0 * ph) * run
+	torso.rotation.z += 0.1 * drive * run
 	leg_l.rotation.z += 0.06 * run
 	leg_r.rotation.z -= 0.06 * run
 	head.rotation.x -= 0.2 * run
