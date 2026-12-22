@@ -17,6 +17,8 @@ extends Control
 ## Design size. The whole screen is drawn in these units and scaled up to fill
 ## a larger window (fit_screen), so it reads the same at 720p and 1440p.
 const WIDTH := 1240.0
+## Added on the right for the report flags (online).
+const FLAG_COL := 32.0
 const MAX_SCALE := 1.45
 const HERO_H := 168.0
 const HEAD_H := 28.0
@@ -90,7 +92,15 @@ var ranked_color := DarkRelay.TEXT_2
 var from_queue := false
 
 var _best := {}
+## Online: a flag beside every other player opens the report window. Rows then
+## carry "player" (who played it, "" for a bot), "left" and "person"
+## (Reports.person_on: {} without a checked sign-in).
+var reporting := false
+
+var _flag_rects := []  ## [Rect2 in pixels, row]
 var _row_rects := []  ## [Rect2, row] for hover tooltips
+## WIDTH, and the flag column when there is one.
+var _w := WIDTH
 var _s := 1.0  ## Design units to pixels (fit_screen).
 var _buttons: HBoxContainer
 ## Single player: show the Change Voyager button (off in the Practice Range).
@@ -143,6 +153,7 @@ func _button(row: HBoxContainer, text: String, node_name: String, tip: String) -
 ## Sets the rows and works out each column's best value.
 func set_rows(new_rows: Array) -> void:
 	rows = new_rows
+	_w = WIDTH + (FLAG_COL if reporting else 0.0)
 	_compute_best()
 	fit_screen()
 	queue_redraw()
@@ -155,9 +166,9 @@ func fit_screen() -> void:
 		return
 	var view := get_viewport_rect().size
 	var h := height()
-	_s = clampf(minf((view.x - 32.0) / WIDTH, (view.y - 24.0) / h), 0.5, MAX_SCALE)
+	_s = clampf(minf((view.x - 32.0) / _w, (view.y - 24.0) / h), 0.5, MAX_SCALE)
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	size = Vector2(WIDTH, h) * _s
+	size = Vector2(_w, h) * _s
 	position = ((view - size) * 0.5).round()
 	if _buttons != null:
 		var want := _buttons.get_combined_minimum_size()
@@ -309,11 +320,12 @@ func _scoreboard_hint() -> String:
 
 func _draw() -> void:
 	_row_rects.clear()
+	_flag_rects.clear()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	var h := height()
 	var box := DarkRelay.window_style()
 	box.bg_color.a = 0.97
-	draw_style_box(box, Rect2(0, 0, WIDTH, h))
+	draw_style_box(box, Rect2(0, 0, _w, h))
 	var font := get_theme_default_font()
 	_draw_hero(font)
 	var y := HERO_H
@@ -342,16 +354,16 @@ func _draw() -> void:
 	var hint := _scoreboard_hint().strip_edges()
 	if online:
 		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
-	draw_line(Vector2(12, h - FOOT_H), Vector2(WIDTH - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
+	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), hint, 14, COL_DIM)
 	if ranked_text != "":
-		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
+		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, _w - 40)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Your account level, its bar filling up, and what the match paid.
 func _draw_xp(font: Font, y: float) -> void:
-	draw_line(Vector2(12, y), Vector2(WIDTH - 12, y), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
+	draw_line(Vector2(12, y), Vector2(_w - 12, y), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	var bold := DarkRelay.ui_font(700)
 	var base := y + XP_H * 0.5 + 5.0
 	if _xp_phase != "done":
@@ -403,9 +415,9 @@ func _draw_xp(font: Font, y: float) -> void:
 	var won_text := "   ".join(won)
 	# The breakdown gives way when there is a lot to celebrate.
 	var parts := ProfileScreen.parts_text(_xp)
-	if x + _text_w(font, parts, 13) + 20.0 < WIDTH - 20.0 - _text_w(bold, won_text, 16):
+	if x + _text_w(font, parts, 13) + 20.0 < _w - 20.0 - _text_w(bold, won_text, 16):
 		_text(font, Vector2(x, base), parts, 13, COL_DIM)
-	_text(bold, Vector2(20, base), won_text, 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 40)
+	_text(bold, Vector2(20, base), won_text, 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, _w - 40)
 
 
 ## The banner on top: the result and the teams' kills on the left, the MVP
@@ -425,7 +437,7 @@ func _draw_hero(font: Font) -> void:
 	# The result's color washes in from the left edge.
 	draw_polygon(PackedVector2Array([Vector2(12, 3), Vector2(MVP_X, 3), Vector2(MVP_X, HERO_H), Vector2(2, HERO_H), Vector2(2, 13)]),
 		PackedColorArray([Color(tone, 0.20), Color(tone, 0.0), Color(tone, 0.0), Color(tone, 0.08), Color(tone, 0.20)]))
-	draw_line(Vector2(2, HERO_H), Vector2(WIDTH - 2, HERO_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
+	draw_line(Vector2(2, HERO_H), Vector2(_w - 2, HERO_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	_text(font, Vector2(28, 36), "%s   ·   %s" % [map_name, clock(match_seconds)], 14, COL_DIM)
 	var big := DarkRelay.display_font(true)
 	var fs := 64
@@ -458,7 +470,7 @@ func _draw_hero_art(r: Dictionary) -> void:
 	if tex == null:
 		return
 	var left := MVP_X + 60.0
-	var right := WIDTH - 2.0
+	var right := _w - 2.0
 	var top := 3.0
 	var cut := 9.0
 	var pts := PackedVector2Array([Vector2(left, top), Vector2(right - cut, top), Vector2(right, top + cut), Vector2(right, HERO_H), Vector2(left, HERO_H)])
@@ -490,7 +502,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 	var head := DarkRelay.display_font(true)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	var name_fs := 34
-	while name_fs > 14 and _text_w(head, name_text, name_fs) > WIDTH - 20.0 - x:
+	while name_fs > 14 and _text_w(head, name_text, name_fs) > _w - 20.0 - x:
 		name_fs -= 2
 	_text(head, Vector2(x, 76), name_text, name_fs, Color.WHITE)
 	_text(font, Vector2(x, 102), "%d / %d / %d      Score %.1f" % [r.kills, r.deaths, r.assists, r.score], 16, DarkRelay.SIGNAL)
@@ -510,7 +522,7 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 		if other.get("ace", false):
 			var ace: String = "%s%s" % [other.name, "  (you)" if _is_me(other) else ""]
 			var aw := _text_w(bold, ace, 13)
-			var chip := Rect2(WIDTH - 20 - aw - 58, 22, aw + 58, 24)
+			var chip := Rect2(_w - 20 - aw - 58, 22, aw + 58, 24)
 			draw_rect(chip, Color(DarkRelay.VOID, 0.82))
 			draw_rect(chip, Color(COL_ACE, 0.5), false, 1.0)
 			_text(bold, chip.position + Vector2(10, 17), "ACE", 12, COL_ACE)
@@ -579,7 +591,8 @@ func _draw_team_head(font: Font, t: int, team_rows: Array, y: float) -> void:
 
 
 func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
-	var rect := Rect2(12, y, WIDTH - 24, ROW_H)
+	var player: String = r.get("player", "")
+	var rect := Rect2(12, y, _w - 24, ROW_H)
 	_row_rects.append([Rect2(rect.position * _s, rect.size * _s), r])
 	if i % 2 == 0:
 		draw_rect(rect, Color(DarkRelay.INSET, 0.75))
@@ -599,7 +612,15 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 	# The row is highlighted too, so a long name goes without "(you)".
 	if _text_w(name_font, name_text, 15) > room:
 		name_text = r.name
-	_text(name_font, Vector2(c0[1] + 38, base), name_text, 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, room)
+	if player != "":
+		_text(font, Vector2(c0[1] + 38, y + 29), player + (" (left)" if r.get("left", false) else ""), DarkRelay.FS_MICRO, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT, room)
+		var person: Dictionary = r.get("person", {})
+		if reporting and not _is_me(r) and not person.is_empty():
+			var flag := Rect2(_w - 40, y + 5, 24, 24)
+			var pixels := Rect2(flag.position * _s, flag.size * _s)
+			_flag_rects.append([pixels, r])
+			Reports.draw_flag(self, flag, person, pixels.has_point(get_local_mouse_position()))
+	_text(name_font, Vector2(c0[1] + 38, y + 16 if player != "" else base), name_text, 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, room)
 	var nw := minf(_text_w(name_font, name_text, 15), room)
 	if account != "":
 		BadgeIcon.draw_on(self, account, Rect2(c0[1] + 42 + nw, y + 7, 20, 20))
@@ -656,7 +677,29 @@ func _draw_damage(font: Font, r: Dictionary, y: float) -> void:
 			x += w
 
 
+func _flag_at(at: Vector2) -> Dictionary:
+	for f in _flag_rects:
+		if (f[0] as Rect2).has_point(at):
+			return f[1]
+	return {}
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var r := _flag_at(event.position)
+	if r.is_empty():
+		return
+	accept_event()
+	if not Reports.was_sent(r.person):
+		var path: String = r.get("champion", "")
+		Social.open_report(r.person.merged({"voyager": load(path) if ResourceLoader.exists(path) else null, "team": int(r.team)}))
+
+
 func _get_tooltip(at: Vector2) -> String:
+	var flagged := _flag_at(at)
+	if not flagged.is_empty():
+		return Reports.tooltip(flagged.person)
 	for e in _row_rects:
 		if (e[0] as Rect2).has_point(at):
 			return breakdown(e[1])

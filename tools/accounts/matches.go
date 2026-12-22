@@ -48,6 +48,11 @@ type report struct {
 		Team    int
 		Players []playerResult
 	}
+	// People who left and whose seat went to someone else.
+	Replaced []struct {
+		Account, Name string
+		Team          int
+	}
 }
 
 func (s *service) match(w http.ResponseWriter, r *http.Request) error {
@@ -62,6 +67,7 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 	if json.Unmarshal(raw, &m) != nil || !uuid4.MatchString(m.ID) || m.Instance == "" || len(m.Teams) == 0 {
 		return bad()
 	}
+	raw, chat := takeChat(raw)
 	at, e := time.Parse(time.RFC3339, m.Finished)
 	if e != nil {
 		at, e = time.Parse("2006-01-02T15:04:05", m.Finished)
@@ -93,6 +99,9 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 					return e
 				}
 			}
+		}
+		if e = s.closeMatchReports(tx, m, at.Unix(), chat); e != nil {
+			return e
 		}
 		return s.rateMatch(tx, m)
 	})

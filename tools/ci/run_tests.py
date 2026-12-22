@@ -103,7 +103,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("ranked_online_client"), "--as=a_charlie", "--stranger"),
 		par(t("ranked_online_client"), "--as=a_alpha"),
 		run(t("ranked_online_client"), "--as=a_bravo", "--drop"),
-		wait(r"RankedSmoke: report smoke winner 0 bravo away true alpha away false"),
+		wait(r"RankedSmoke: result id [0-9a-f-]{36}\s+RankedSmoke: chat from a_alpha all true: typed line\s+RankedSmoke: report smoke winner 0 bravo away true alpha away false"),
 		wait(r"RankedSmoke: replay in the report: true"),
 		wait(r"DedicatedServer: ranked match over, exiting"),
 	],

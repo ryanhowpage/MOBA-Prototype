@@ -60,6 +60,7 @@ type service struct {
 	limits         map[string]bucket
 	sweep          time.Time
 	crashes        crashSenders
+	reportsMu      sync.Mutex
 }
 
 func list(s string) map[string]bool {
@@ -92,7 +93,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -266,6 +267,7 @@ func (s *service) routes() http.Handler {
 	}
 	s.progressionRoutes(mux)
 	s.socialRoutes(mux)
+	s.reportsRoutes(mux)
 	s.rankedRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
