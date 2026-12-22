@@ -402,8 +402,8 @@ static func _event_seen(ev: Dictionary) -> bool:
 	# client can't always repeat (a unit it no longer has, a far endpoint).
 	if Game.vision is ClientVision and not Game.spectating:
 		return true
-	# A dome's end only clears the look that is already on screen.
-	if kind == "shelter_end":
+	# These only clear a look that is already on screen.
+	if kind in ["shelter_end", "teleport_cancel"]:
 		return true
 	if viewer < 0 or Game.vision == null or ev.get("show_all", false) or kind in FxCatalog.GLOBAL_CALLDOWNS or kind in ["bond", "ruin_recapture", "red_alert_result"]:
 		return true

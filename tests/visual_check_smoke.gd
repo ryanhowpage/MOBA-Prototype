@@ -120,6 +120,7 @@ func _run() -> void:
 	Game.world.add_child(ally)
 	_check(FxDirector._event_seen({"e": "passive", "st": "passive:sharkbite", "pe": "mark", "unit": enemy, "tgt": ally}), "the victim sees the mark")
 	_check(FxDirector._event_seen({"e": "shelter_end", "sid": 5, "unit": enemy, "x": 0.0, "z": 0.0}), "a dome on screen still ends in fog")
+	_check(FxDirector._event_seen({"e": "teleport_cancel", "tk": "orbit", "unit": enemy, "x": 0.0, "z": 0.0}), "a canceled landing marker still clears in fog")
 	var sent := ClientVision.new()
 	Game.vision = sent
 	Game.spectating = false
