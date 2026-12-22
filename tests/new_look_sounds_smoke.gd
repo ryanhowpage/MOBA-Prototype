@@ -35,6 +35,7 @@ func _start() -> void:
 	_impacts()
 	_falls()
 	await _statuses()
+	await _gear()
 	await _bodies()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -213,6 +214,47 @@ func _statuses() -> void:
 	_check(_heard.any(func(x) -> bool: return x.begins_with("silence_hit")), "silencing a decoy sounds like silencing a Voyager")
 	decoy.queue_free()
 	await _frames(2)
+
+
+## Relics, item passives and Reactor Modules: every cue has its file, and it
+## plays the same offline and online, never from the fog.
+func _gear() -> void:
+	for cue in ["won", "upgraded", "pierce", "slow", "opener", "reset", "pull", "field", "surge", "plating", "prism"]:
+		_check(Audio._sfx("relics/" + cue) != null, "relic cue %s has a sound" % cue)
+	for o in ReactorPage.rules().options.filter(func(x) -> bool: return x.is_module()):
+		_check(Audio._sfx("reactor/" + str(o.id)) != null, "Module %s has a sound" % o.id)
+	for f in DirAccess.get_files_at("res://audio/sfx/items"):
+		var id := f.get_slice(".", 0)
+		if f.ends_with(".import") and not id.contains("_v") and id != "censer_heal":
+			_check(Shop.all_items().any(func(it) -> bool: return it.id == id), "items/%s belongs to an item" % id)
+	var foe = _enemy()
+	var pos: Vector3 = foe.global_position
+	var bare := func(x: String) -> bool: return x.begins_with("items/igniter_cell")
+	var info := {"source": Game.player, "fx_key": "item:igniter_cell"}
+	_heard.clear()
+	for i in 3:
+		Audio._on_fx("ability_hit", foe, pos, info)
+	_check(_heard.filter(bare).size() == 1, "an item passive is heard once, not on every hit in a row %s" % [_heard])
+	Audio._item_last.clear()
+	_heard.clear()
+	var ev := FxDirector.describe("ability_hit", foe, pos, info)
+	Audio.play_net_event(FxDirector.decode(FxDirector.encode(ev, func(_u) -> int: return 1), func(_id) -> Object: return foe))
+	_check(_heard.filter(bare).size() == 1, "and online too %s" % [_heard])
+	Audio._item_last.clear()
+	_heard.clear()
+	Audio._on_fx("healed", foe, pos, {"source": Game.player, "fx_key": "item:censer_heal"})
+	_check(_heard.any(func(x: String) -> bool: return x.begins_with("items/censer_heal")), "Starlight Censer's heal is heard")
+	Audio._item_last.clear()
+	_heard.clear()
+	Game.vision = Blind.new()
+	Audio._on_fx("ability_hit", foe, pos, info)
+	Audio._on_fx("relic", foe, pos, {"cue": "surge", "relic": "momentum_core"})
+	Audio._on_fx("reactor", foe, pos, {"id": "overload"})
+	Game.vision = null
+	_check(_heard.is_empty(), "none of it is heard from the fog %s" % [_heard])
+	Audio._on_fx("relic", foe, pos, {"cue": "surge", "relic": "momentum_core"})
+	_check(_heard.has("relics/surge") and not _heard.has("passive_proc"), "a relic plays its own cue %s" % [_heard])
+	await _frames(1)
 
 
 func _bodies() -> void:

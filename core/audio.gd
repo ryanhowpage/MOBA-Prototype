@@ -141,6 +141,8 @@ const MONSTER_MIX := {
 ## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
 ## every key is a file.
 const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.0, 3],
+	# Relay gate relics share one row, and so do item passives (they go off a lot).
+	"relic": [-4.0, 0.03, 3], "item_proc": [-5.0, 0.06, 3],
 	# An ability's own landing (champions/<id>_<key>_land) and its hit on a
 	# body (_impact), and a Voyager's body and gear dropping as it dies
 	# (_fall): tools/sfx_gen/kits/.
@@ -243,6 +245,11 @@ var _intro_streams: Array[AudioStream] = []
 var _missing := {}
 ## Reactor Module stings: last time per "<unit id>:<module id>" (play_reactor).
 var _reactor_last := {}
+## Item passives: last time per "<unit id>:<item id>" (play_item_proc).
+var _item_last := {}
+const ITEM_GAP := 0.7
+const AURA_GAP := 4.0
+const ITEM_AURAS := ["scorch_mantle", "leech_furnace"]
 var _playing := {}  # sound name -> count
 var _voices := 0
 var _listener: AudioListener3D
@@ -738,6 +745,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_at("champions/hush_e_hit", pos)
 			elif ability != null:
 				play_impact(unit, FxCatalog.key_for(info.get("source"), ability, info), pos)
+			elif str(info.get("fx_key", "")).begins_with("item:"):
+				play_item_proc(unit, str(info.fx_key), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
 		"relic":
@@ -752,6 +761,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				var bst := FxCatalog.key_for(info.get("source", unit), ba)
 				if not play_effect_cue(unit, bst, str(info.get("effect", "")), pos):
 					play_heal(unit, bst, pos)
+			elif kind == "healed" and str(info.get("fx_key", "")).begins_with("item:"):
+				play_item_proc(unit, str(info.fx_key), pos)
 			if ba != null and ba.get("cleanses") == true and _heard(unit):
 				play_at("cleanse", pos)
 			# A shield a Voyager gives itself from a cast (Null's Blink): a
@@ -1045,28 +1056,39 @@ func play_stun(unit, st: String, pos: Vector3) -> void:
 	play_at("stun_hit", pos)
 
 
-## A Relay gate relic's cue (visuals/relic_fx.gd): gains and resets chime,
-## strikes hit hard, the rest get the soft proc chime.
+## A Relay gate relic's cue (visuals/relic_fx.gd): audio/sfx/relics/<cue>.wav.
 func play_relic(cue: String, unit, pos: Vector3) -> void:
-	if not _heard(unit):
+	if _heard(unit) and _sfx("relics/" + cue) != null:
+		play_at("relics/" + cue, pos, 0.0, "relic")
+
+
+## An item passive going off on `unit` (visuals/item_proc_fx.gd), from its
+## effect key "item:<id>": audio/sfx/items/<id>.wav. Each item is held to one
+## sound per ITEM_GAP on the same unit, and burning auras to one per AURA_GAP.
+func play_item_proc(unit, st: String, pos: Vector3) -> void:
+	if not enabled or not _heard(unit):
 		return
-	match cue:
-		"won", "upgraded", "reset":
-			play_at("cooldown_reset", pos, 0.0, "cooldown_reset")
-		"pierce", "opener", "pull":
-			play_at("hit_champion", pos)
-		_:
-			play_at("passive_proc", pos)
+	var id := st.trim_prefix("item:")
+	if _sfx("items/" + id) == null:
+		return
+	var gate := "%d:%s" % [unit.get_instance_id() if is_instance_valid(unit) else 0, id]
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_item_last.get(gate, -100.0)) < (AURA_GAP if id in ITEM_AURAS else ITEM_GAP):
+		return
+	if _item_last.size() >= 256:
+		_item_last.clear()
+	_item_last[gate] = now
+	play_at("items/" + id, pos, 0.0, "item_proc")
 
 
 ## A Reactor page Module's trigger (visuals/reactor_fx.gd): each Module has
-## its own sting in audio/sfx/reactor/<id>.wav (tools/sfx_gen/reactor.py).
+## its own sting in audio/sfx/reactor/<id>.wav (tools/sfx_gen/kits/reactor.py).
 ## Modules that fire often are quieter and share ReactorFx's repeat gap.
 func play_reactor(id: String, unit, pos: Vector3) -> void:
 	if id == "" or not _heard(unit):
 		return
 	var key := "reactor/" + id
-	var vol := -5.0 if id in ReactorFx.FREQUENT else 0.0
+	var vol := -7.0 if id in ReactorFx.FREQUENT else -3.0
 	if id in ReactorFx.FREQUENT and is_instance_valid(unit):
 		var gate := "%d:%s" % [unit.get_instance_id(), id]
 		var now := Time.get_ticks_msec() / 1000.0
@@ -1280,6 +1302,8 @@ func play_net_event(ev: Dictionary) -> void:
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)
+			elif str(ev.get("st", "")).begins_with("item:"):
+				play_item_proc(u, str(ev.st), pos)
 			else:
 				play_impact(u, str(ev.get("st", "")), pos)
 		"parried", "landed":
@@ -1379,6 +1403,9 @@ func play_effect_cue(unit, st: String, pe: String, pos: Vector3) -> bool:
 ## whoever sees `unit`. Abilities without one stay quiet.
 func play_heal(unit, st: String, pos: Vector3) -> void:
 	if not enabled or st == "" or not st.contains(":") or st.begins_with("passive:") or not _heard(unit):
+		return
+	if st.begins_with("item:"):
+		play_item_proc(unit, st, pos)
 		return
 	var name := "champions/%s_heal" % st.replace(":", "_").replace("/", "_").to_lower()
 	if _sfx(name) != null:
