@@ -248,7 +248,9 @@ func _cast_pose() -> void:
 func _death_extra(d: float) -> void:
 	var fall := ease01((d - 0.18) / 0.5)
 	_visor_mat.emission_energy_multiplier = 2.2 * (1.0 - fall)
-	_arm(arm_r, Vector3(-1.38, 0.0, -0.06), fall)
+	# Roll the lower wrist clear of the floor on the shared side fall.
+	var roll := 0.15 if death_side > 0.0 else 0.19
+	_arm(arm_r, Vector3(-1.38, 0.0, roll), fall)
 	_cape.rotation *= 1.0 - fall
 	_cloth.rotation *= 1.0 - fall
 	_keys.rotation *= 1.0 - fall
