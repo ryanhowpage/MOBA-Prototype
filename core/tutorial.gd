@@ -63,20 +63,24 @@ func can_change_voyager() -> bool:
 	return false
 
 
+## Fills in {key:action}, {ability:Q}, {passive} and {team:0} (the team's name
+## in the player's color set).
 static func render_prompt(prompt: String, voyager: ChampionData) -> String:
 	var tokens := RegEx.new()
-	tokens.compile("\\{(key|ability):([^}]+)\\}")
+	tokens.compile("\\{(key|ability|team):([^}]+)\\}")
 	for token in tokens.search_all(prompt):
 		var value := ""
 		if token.get_string(1) == "key":
 			value = Keybinds.labels(token.get_string(2))
+		elif token.get_string(1) == "team":
+			value = Game.side_name(int(token.get_string(2)))
 		else:
 			for ability in voyager.abilities:
 				if ability.key == token.get_string(2):
 					value = ability.display_name
 					break
 		prompt = prompt.replace(token.get_string(), value)
-	if voyager.passive != null:
+	if voyager != null and voyager.passive != null:
 		prompt = prompt.replace("{passive}", voyager.passive.display_name + ": " + voyager.passive.description)
 	return prompt
 
@@ -140,7 +144,7 @@ func advance() -> void:
 			rival.position = Vector3(8, 0, 0)
 		"finish":
 			clear_bots()
-			PlayerProfile.finish_tutorial(player.data.resource_path.get_file().get_basename())
+			PlayerProfile.finish_lesson("basics", player.data.resource_path.get_file().get_basename())
 	lesson.present(index + 1, steps.size(), step.title, render_prompt(step.prompt, player.data), trigger)
 
 
