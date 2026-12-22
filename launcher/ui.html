@@ -129,6 +129,25 @@
 	th { font-weight: 500; color: var(--text-3); }
 	th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--edge); }
 	#noMatches { margin: 10px 0 0; color: var(--text-2); }
+
+	#crashPanel { width: 600px; max-height: 632px; }
+	#crashPanel p { margin: 0 0 14px; color: var(--text-2); }
+	#crashPanel p b { color: var(--text); font-weight: 600; }
+	#crashPanel ul { margin: 0 0 16px; padding: 12px 14px; list-style: none; background: var(--inset); border-radius: 4px; font-size: 13px; color: var(--text-2); }
+	#crashPanel li + li { margin-top: 6px; }
+	#crashPanel li b { display: inline-block; width: 68px; color: var(--text); font-weight: 600; }
+	#crashPanel label[for=crashNote] { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-2); }
+	#crashNote { display: block; width: 100%; height: 60px; resize: none; padding: 9px 12px; font: inherit; color: inherit;
+		background: var(--void); border: 1px solid var(--edge); border-radius: 4px; }
+	#crashMore { height: 40px; }
+	#crashText { height: 170px; margin: 0 0 6px; padding: 10px 12px; overflow: auto; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere;
+		font: 12px/1.5 Consolas, monospace; color: var(--text-2); background: var(--void); border: 1px solid var(--edge); border-radius: 4px; }
+	#crashMessage { min-height: 20px; font-size: 13px; color: var(--bad); }
+	#crashButtons { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+	#crashButtons label { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+	#crashButtons input { width: 16px; height: 16px; margin: 0; accent-color: var(--act); color-scheme: dark; }
+	#crashSend { background: var(--act); color: #06121E; font-weight: 600; }
+	#crashSend:hover:not(:disabled) { background: var(--act-text); }
 </style>
 </head>
 <body>
@@ -203,6 +222,26 @@
 		<p id="noMatches">No matches to show yet.</p>
 	</div>
 </dialog>
+<dialog id="crashPanel" class="bevel" aria-labelledby="crashTitle">
+	<header><h2 id="crashTitle">The Game Crashed</h2></header>
+	<div class="body">
+		<p><b id="crashWhen"></b> Send us a report so we can find the cause and fix it?</p>
+		<ul>
+			<li><b>Sent</b>The error, game version, Windows version and graphics card.</li>
+			<li><b>Left out</b>Your name, sign-in, IP address, folder names or chat.</li>
+		</ul>
+		<label for="crashNote">What were you doing? (Optional)</label>
+		<textarea id="crashNote" maxlength="500" spellcheck="false"></textarea>
+		<button id="crashMore" class="link" aria-expanded="false" aria-controls="crashText">Show The Full Report</button>
+		<pre id="crashText" tabindex="0" hidden></pre>
+		<div id="crashMessage" role="status"></div>
+		<div id="crashButtons">
+			<label><input id="crashNever" type="checkbox">Don't Ask Again</label>
+			<button id="crashSkip" class="bevel btn">Don't Send</button>
+			<button id="crashSend" class="bevel btn main">Send Report</button>
+		</div>
+	</div>
+</dialog>
 <script>
 	const $ = (id) => document.getElementById(id);
 	const NAMES = {main: "Main", beta: "DEV Build", vtest: "Voyager Test"};
@@ -219,7 +258,7 @@
 	}
 	function fit() {
 		const zoom = Math.min(innerWidth / 1120, innerHeight / 680) || 1, s = $("page").style;
-		s.zoom = $("profilePanel").style.zoom = zoom;
+		s.zoom = $("profilePanel").style.zoom = $("crashPanel").style.zoom = zoom;
 		s.width = innerWidth / zoom + "px";
 		s.height = innerHeight / zoom + "px";
 	}
@@ -326,8 +365,31 @@
 			return row;
 		}));
 	}
+	// Asks about the last crash. Nothing leaves the PC unless Send Report is pressed.
+	function renderCrash(c) {
+		const panel = $("crashPanel");
+		if (!c) { if (panel.open) panel.close(); return; }
+		if (panel.dataset.id !== c.id) {
+			panel.dataset.id = c.id;
+			$("crashNote").value = "";
+			$("crashNever").checked = false;
+			openCrashText(false);
+		}
+		$("crashWhen").textContent = c.when;
+		$("crashText").textContent = c.text;
+		$("crashMessage").textContent = c.message || "";
+		$("crashSend").textContent = c.sending ? "Sending" : c.message ? "Try Again" : "Send Report";
+		for (const id of ["crashSend", "crashSkip", "crashNote", "crashNever"]) $(id).disabled = !!c.sending;
+		if (!panel.open && !$("profilePanel").open) { panel.showModal(); $("crashNote").focus(); } // so a stray Enter never sends
+	}
+	function openCrashText(open) {
+		$("crashText").hidden = !open;
+		$("crashMore").textContent = open ? "Hide The Full Report" : "Show The Full Report";
+		$("crashMore").setAttribute("aria-expanded", open);
+	}
 	function render(v) {
 		view = v;
+		renderCrash(v.crash);
 		renderAccount(v);
 		renderNews(v);
 		const button = v.button || "Checking", percent = Math.floor(v.percent || 0);
@@ -379,6 +441,11 @@
 	click("signOut", () => { openMenu(false); window.launcherSignOut(); });
 	click("profile", () => { openMenu(false); $("profilePanel").showModal(); window.launcherProfile(); });
 	click("closeProfile", () => $("profilePanel").close());
+	$("profilePanel").addEventListener("close", () => renderCrash(view.crash));
+	click("crashMore", () => openCrashText($("crashText").hidden));
+	click("crashSend", () => window.launcherCrashSend($("crashNote").value, $("crashNever").checked));
+	click("crashSkip", () => window.launcherCrashSkip($("crashNever").checked));
+	$("crashPanel").addEventListener("cancel", (e) => { e.preventDefault(); if (!(view.crash || {}).sending) $("crashSkip").click(); });
 	click("allNotes", () => openNotes(true));
 	click("closeNotes", () => openNotes(false));
 	click("play", () => window.launcherPress());
@@ -390,7 +457,7 @@
 	$("renameForm").addEventListener("submit", (e) => { e.preventDefault(); window.launcherRename($("newName").value); });
 	document.addEventListener("click", (e) => { if (!$("account").contains(e.target)) openMenu(false); });
 	document.addEventListener("keydown", (e) => {
-		if (e.key !== "Escape" || $("profilePanel").open) return;
+		if (e.key !== "Escape" || $("profilePanel").open || $("crashPanel").open) return;
 		if (!$("menu").hidden) { openMenu(false); $("me").focus(); }
 		else if (!$("sheet").hidden) openNotes(false);
 		else if (!$("codeRow").hidden) openCode(false);
