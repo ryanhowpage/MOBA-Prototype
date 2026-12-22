@@ -253,9 +253,9 @@ def body(b, hips, torso):
     for a, w in ((34, .062), (-36, .066), (-74, .070)):
         p, n = BODY.around(a, .092, .024)
         f = k.place(p, n)
-        add(k.block(w, .092, .046, .008), DARK, hips, f, flat=True)
-        add(k.block(w + .006, .036, .052, .006), LILAC_S, hips, f @ tr(0, .030, 0), flat=True)
-        add(k.bar(.016, .018, .010), STEEL, hips, f @ tr(0, .014, .026))
+        add(k.block(w, .092, .046, .008), DARK, torso, f, flat=True)
+        add(k.block(w + .006, .036, .052, .006), LILAC_S, torso, f @ tr(0, .030, 0), flat=True)
+        add(k.bar(.016, .018, .010), STEEL, torso, f @ tr(0, .014, .026))
 
     # Bandolier: right shoulder to left hip, front and back, with the rounds
     # he cuts himself: brass cases, crystal tips.
@@ -326,10 +326,10 @@ def body(b, hips, torso):
         add(vm.ribbon(pts, nrm, .036, .012), DARK_S, waist)
 
 
-def belt_gear(b, hips):
+def belt_gear(b, torso):
     # Rock hammer through a loop on his right hip.
     f = tr(-.196, .060, -.020) @ rot(z=-5) @ rot(x=6)
-    add = lambda bm, role, local=None, bone=hips, at="hips", **kw: b.add(bm, role, bone, at=at, local=local, **kw)
+    add = lambda bm, role, local=None, bone=torso, at="torso", **kw: b.add(bm, role, bone, at=at, local=local, **kw)
     add(vm.cylinder(.0125, .0150, .260, 8, .003), PAINT, f @ tr(0, -.200, 0), color=flat("9A6B3C"))
     add(vm.cylinder(.0175, .0165, .085, 8, .003), DARK_S, f @ tr(0, -.205, 0))
     add(k.block(.034, .040, .058, .006), STEEL, f @ tr(0, .066, .022), flat=True)
@@ -594,7 +594,7 @@ def build(b: vm.Build):
     for i in range(5):
         b.keep_part("_dust[%d]" % i)
     body(b, hips, torso)
-    belt_gear(b, hips)
+    belt_gear(b, torso)
     head(b, torso)
     leg(b, "leg_l", 1)
     leg(b, "leg_r", -1)
