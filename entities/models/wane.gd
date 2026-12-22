@@ -75,10 +75,34 @@ func _pose(_delta: float) -> void:
 	# Right hand raised, feeling for currents; it reaches forward on a wind-up.
 	arm_r.rotation = Vector3(-2.3 - windup_blend * 0.2, 0, -0.35)
 	arm_l.rotation = Vector3(-0.2 - step * 0.2, 0, 0.12)
+	_halo.visible = true
 	_halo.position = HALO_REST
 	_halo.rotation = Vector3(0.0, time * 0.8, 0.0)
 	_halo.scale = Vector3.ONE
 	var glow := 1.0 + windup_blend * 1.0
+	if time > 0.0:
+		var run := minf(stride_scale, 1.0)
+		var lag := sin(gait_phase - 0.8) * run
+		var breath := sin(time * 1.2) * idle_weight()
+		var release := ease01(attack_kick / 0.76)
+		var draw := ease01(windup_blend) * (1.0 - release)
+		var drift := sin(PI * attack_kick) * release
+		var listen := flourish()
+		arm_r.rotation += Vector3(0.12 * breath + 0.16 * lag, 0.0, -0.22 * listen + 0.11 * breath)
+		arm_l.rotation.z += 0.14 * run - 0.06 * breath
+		torso.rotation.y += -0.34 * draw + 0.43 * release
+		torso.rotation.x += -0.11 * draw + 0.12 * release
+		head.rotation.y += 0.24 * draw - 0.3 * release
+		_arm(arm_r, Vector3(-2.68, -0.33, -0.74), draw)
+		_arm(arm_l, Vector3(-1.09, 0.0, -0.12), draw)
+		_arm(arm_r, Vector3(-1.73 + 0.24 * drift, -0.28, -0.27), release)
+		_arm(arm_l, Vector3(0.68, 0.0, 0.83), release)
+		_mantle.rotation = Vector3(0.08 + 0.28 * run + 0.11 * lag + 0.25 * drift, 0.22 * release, 0.13 * breath - 0.16 * lag)
+		_case.rotation = Vector3(0.25 * lag + 0.18 * drift, 0.0, -0.09 * breath - 0.24 * release)
+		_sextant.rotation = Vector3(-0.21 * lag - 0.29 * drift, 0.0, 0.09 * breath + 0.18 * lag)
+		_halo.position.x += 0.056 * breath + 0.08 * listen
+		_halo.position.y += 0.08 * draw - 0.045 * release
+		glow += 1.7 * release
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
 	# Idle flourish (tilt): she cocks her head to listen and the halo slides
@@ -87,81 +111,90 @@ func _pose(_delta: float) -> void:
 	_halo.rotation.z += 0.3 * fw
 	glow += 0.6 * fw
 	_halo_mat.emission_energy_multiplier = glow
-	var spin := 1.2 + windup_blend * 3.0 + cast_pulse * 2.0
+	# A bounded phase offset avoids changing the rate of the entire clock.
+	var phase := time * 1.2 + 0.58 * windup_blend + 0.72 * attack_kick
+	if cast_pulse > 0.0:
+		phase += 1.1 * ease01(cast_t() / 0.42) * cast_env()
 	for i in _motes.size():
-		var a := time * spin + i * TAU / _motes.size()
+		var a := phase + i * TAU / _motes.size()
 		var r := 0.45 + 0.08 * sin(time * 1.7 + i)
+		_motes[i].visible = true
 		_motes[i].position = Vector3(cos(a) * r, 1.3 + 0.35 * sin(time * 0.9 + i * 1.3), sin(a) * r)
 
 
 ## The ability poses, over the walk and idle. The halo hangs in head space
 ## (rest 0.28 m above the head's center, the head about 1.8 m up); the
-## torus is symmetric, so its spin can be eased to 0 without a visible jump.
+## twelve ticks retain their phase even as the ring tips and expands.
 ## Returns extra halo glow.
 func _cast_pose() -> float:
 	var t := cast_t()
 	var w := cast_env()
+	var swell := sin(PI * clampf((t - 0.12) / 0.54, 0.0, 1.0))
+	var trail := sin(PI * clampf((t - 0.17) / 0.74, 0.0, 1.0))
+	_mantle.rotation.x += 0.36 * trail
+	_case.rotation.z -= 0.23 * trail
+	_sextant.rotation.x -= 0.27 * trail
 	match cast_key:
 		"Q":
 			# Lightless Bolt: the raised hand chops down to point at the
 			# target; the left hand to her chest, the halo tips onto her brow.
-			var chop := ease01(t / 0.1)
-			_arm(arm_r, Vector3(lerpf(-2.8, -1.25, chop), 0.0, lerpf(-0.35, 0.05, chop)), w)
-			_arm(arm_l, Vector3(-0.9, 0.0, -0.55), w)
-			torso.rotation.x += 0.22 * chop * w
-			torso.rotation.y -= 0.25 * w
-			head.rotation.x += 0.15 * chop * w
-			leg_r.rotation.x -= 0.2 * w
-			_halo.rotation.y = lerp_angle(_halo.rotation.y, 0.0, w)
-			_halo.rotation.x = 0.9 * chop * w
-			_halo.position = HALO_REST.lerp(Vector3(0.0, 0.14, 0.17), chop * w)
-			return 3.5 * w
+			var chop := ease01(t / 0.17) * w
+			var cut := sin(PI * clampf((t - 0.13) / 0.32, 0.0, 1.0))
+			_arm(arm_r, Vector3(-1.66 + 0.26 * cut, 0.0, -0.16), chop)
+			_arm(arm_l, Vector3(-0.57, 0.0, -0.18), chop)
+			torso.rotation.x += (0.16 + 0.09 * cut) * chop
+			torso.rotation.y += 0.31 * chop
+			head.rotation.y -= 0.24 * chop
+			head.rotation.x += 0.12 * chop
+			leg_r.rotation.x -= 0.19 * chop
+			_halo.basis = Basis(Vector3.RIGHT, 0.68 * chop) * _halo.basis
+			_halo.position = _halo.position.lerp(Vector3(0.0, 0.19, 0.11), chop)
+			return 3.5 * chop
 		"W":
 			# Shade Pool: the halo drops off her head to the floor ahead and
 			# spreads into the pool; her left hand points down at it, and the
 			# raised hand keeps circling.
-			var drop := ease01(t / 0.12)
-			_arm(arm_l, Vector3(-0.75, 0.0, 0.1), drop * w)
-			_arm(arm_r, Vector3(-2.6 + 0.15 * sin(time * 9.0), 0.0, -0.6), w)
+			var drop := ease01(t / 0.18)
+			_arm(arm_l, Vector3(-0.73 + 0.19 * swell, 0.0, 0.16), drop * w)
+			_arm(arm_r, Vector3(-2.54 + 0.23 * sin(TAU * t), 0.0, -0.61 - 0.25 * swell), drop * w)
 			torso.rotation.x += 0.3 * drop * w
 			head.rotation.x += 0.35 * drop * w
-			hips.position.y -= 0.08 * drop * w
-			_halo.rotation.y = lerp_angle(_halo.rotation.y, 0.0, w)
-			_level_halo(Vector3(0.0, -1.6, 0.5), drop * w)
-			_halo.scale = Vector3.ONE * (1.0 + 2.0 * drop * w)
-			return 2.5 * w
+			hips.position.y -= 0.054 * drop * w
+			_level_halo(Vector3(0.0, -1.53, 0.49 + 0.18 * swell), drop * w)
+			_halo.scale = Vector3.ONE * (1.0 + (1.66 + 0.5 * swell) * drop * w)
+			return 2.5 * drop * w
 		"E":
 			# Starfall Step: a quick curtsey-dip, one foot slipped behind, the
 			# left arm swept low behind her; the raised hand pinches the halo
 			# down to a bright point just above it.
-			var dip := ease01(t / 0.08)
-			hips.position.y -= 0.17 * dip * w
-			leg_r.rotation.x += 0.5 * dip * w
+			var dip := ease01(t / 0.17)
+			hips.position.y -= 0.064 * dip * w
+			leg_r.rotation.x += 0.39 * dip * w
 			leg_l.rotation.x -= 0.2 * dip * w
 			torso.rotation.x += 0.2 * dip * w
-			torso.rotation.y += 0.3 * dip * w
+			torso.rotation.y += (0.35 + 0.28 * swell) * dip * w
 			head.rotation.x -= 0.1 * dip * w
-			_arm(arm_r, Vector3(-3.0, 0.0, 0.3), dip * w)
+			_arm(arm_r, Vector3(-2.94, 0.0, 0.17), dip * w)
 			_arm(arm_l, Vector3(0.45, 0.0, 0.7), dip * w)
-			_halo.position = HALO_REST.lerp(Vector3(-0.1, 0.5, 0.05), dip * w)
+			_halo.position = _halo.position.lerp(Vector3(-0.12, 0.49 + 0.08 * swell, 0.11), dip * w)
 			_halo.scale = Vector3.ONE * (1.0 - 0.65 * dip * w)
-			return 5.0 * w
+			return 5.0 * dip * w
 		"R":
 			# Nightfall: both arms sweep down from overhead like a curtain
 			# falling, head bowed in a crouch; the halo swells huge and sinks
 			# around her waist, the coat flaring as her feet set wide.
-			var fall := ease01(t / 0.15)
-			_arm(arm_l, Vector3(lerpf(-2.9, -0.5, fall), 0.0, lerpf(0.4, 1.0, fall)), w)
-			_arm(arm_r, Vector3(lerpf(-2.9, -0.5, fall), 0.0, lerpf(-0.4, -1.0, fall)), w)
-			hips.position.y -= 0.2 * fall * w
+			var fall := ease01((t - 0.045) / 0.15)
+			var lift := ease01(t / 0.07) * w
+			_arm(arm_l, Vector3(lerpf(-2.9, -0.5, fall), 0.0, lerpf(0.4, 1.09 + 0.24 * swell, fall)), lift)
+			_arm(arm_r, Vector3(lerpf(-2.9, -0.5, fall), 0.0, lerpf(-0.4, -1.09 - 0.24 * swell, fall)), lift)
+			hips.position.y -= 0.061 * fall * w
 			torso.rotation.x += 0.3 * fall * w
 			head.rotation.x += 0.45 * fall * w
 			leg_l.rotation.z = 0.15 * fall * w
 			leg_r.rotation.z = -0.15 * fall * w
-			_halo.rotation.y = lerp_angle(_halo.rotation.y, 0.0, w)
-			_level_halo(Vector3(0.0, -0.95, 0.0), fall * w)
-			_halo.scale = Vector3.ONE * (1.0 + 3.5 * fall * w)
-			return 6.0 * w
+			_level_halo(Vector3(0.0, -0.81 - 0.32 * swell, 0.0), fall * w)
+			_halo.scale = Vector3.ONE * (1.0 + (3.0 + 0.72 * swell) * fall * w)
+			return 6.0 * lift
 	return 0.0
 
 
@@ -170,5 +203,22 @@ func _cast_pose() -> float:
 ## level and lands where it should when she bows.
 func _level_halo(target: Vector3, k: float) -> void:
 	var pitch := torso.rotation.x + head.rotation.x
-	_halo.position = HALO_REST.lerp(Basis(Vector3.RIGHT, -pitch) * target, k)
-	_halo.rotation.x = lerpf(0.0, -pitch - 0.17, k)
+	_halo.position = _halo.position.lerp(Basis(Vector3.RIGHT, -pitch) * target, k)
+	_halo.basis = Basis(Vector3.RIGHT, (-pitch - 0.12) * k) * _halo.basis
+
+
+## The motes close around the dimming halo and wink out before the slump.
+func _death_extra(d: float) -> void:
+	var dim := ease01((d - 0.04) / 0.46)
+	var fold := ease01((d - 0.12) / 0.59)
+	_halo.position = _halo.position.lerp(Vector3(0.0, 0.11, 0.02), dim)
+	_halo.scale = Vector3.ONE * (1.0 - 0.96 * dim)
+	_halo.rotation = Vector3(0.58 * dim, time * 0.8 if dim < 1.0 else 0.0, 0.0)
+	_halo.visible = dim < 1.0
+	for mote in _motes:
+		mote.position = mote.position.lerp(Vector3(0.0, 1.2, 0.36), dim)
+		mote.visible = dim < 1.0
+	_mantle.rotation = _mantle.rotation.lerp(Vector3(-0.62, 0.0, 0.23), fold)
+	_case.rotation = _case.rotation.lerp(Vector3(-0.44, 0.0, -0.26), fold)
+	_sextant.rotation = _sextant.rotation.lerp(Vector3(-0.58, 0.0, 0.22), fold)
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.55, fold)
