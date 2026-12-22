@@ -3,13 +3,13 @@
 Made by Opus 5.6 (Dec 2026): a fencer divided down the middle. The right side
 is day (ivory enamel edged in brass over midnight cloth), the left side is
 night (midnight enamel edged in silver over ivory cloth), so each half wears
-the other's color underneath. A sealed fencing helmet carries both on its
-mask: a gold half with a dark eye slit and a dark half with a lit one, three
-sun rays at one temple and a crescent moon at the other, and the team light
-along the crest. On the back stands a real balance scale: a brass beam on a
-sliding post, a needle that reads the tilt against a dial, and two pans on
-chains, one holding a lit sun and one a dark moon. The sun hilt holds the
-bright blade, the moon hilt the dark one.
+the other's color underneath. A sealed fencing helmet carries both on its mask:
+a gold half with a dark eye slit and a dark half with a lit one, matching
+sword-blade fins at the temples, and the team light along the crest. On the
+back stands a real balance scale: a brass beam on a sliding post, a needle that
+reads the tilt against a dial, and two pans on chains, one holding a lit sun
+and one a dark moon. The sun hilt holds the bright blade, the moon hilt the
+dark one.
 """
 
 import math
@@ -159,16 +159,15 @@ def helmet(b):
     b.add(k.sweep([tuple(p) for p in keel], (1, 0, 0), k.chamfered(.026, .018, .004)), DARK_FLAT, h, at="head", flat=True)
     b.add(k.sweep([tuple(p) for p in [on(0, p, .017)[0] for p in (30, 16, 2, -12, -26)]], (1, 0, 0), k.chamfered(.012, .008, .002)), "team", h, at="head", ao=False, flat=True)
 
-    # Day's temple: three sun rays. Night's temple: a crescent moon.
-    p, n = on(DAY * 96, 24, -.006)
-    base = tr(*p)
-    for i, (z, ln) in enumerate(((14, .150), (44, .185), (74, .140))):
-        ray = [(-.017, 0), (.017, 0), (.021, ln * .30), (.006, ln * .94), (0, ln), (-.006, ln * .94), (-.021, ln * .30)]
-        b.add(k.plate(ray, .018, .005), BRASS_INK, h, at="head", local=base @ rot(x=-14 - 4 * i) @ rot(z=z), flat=True)
-    b.add(vm.ellipsoid(.034, .034, .024, 10, 5), BRASS_INK, h, at="head", local=base @ rot(y=-90))
-    p, n = on(NIGHT * 96, 24, -.006)
-    b.add(crescent(.098, .052, .022, -112, 140, 17), SILVER_INK, h, at="head", local=tr(*p) @ tr(.052, .066, -.018) @ rot(x=-16) @ rot(z=-8), flat=True)
-    b.add(vm.ellipsoid(.030, .030, .024, 12, 6), SILVER_INK, h, at="head", local=tr(*p) @ rot(y=90))
+    # A pair of sword-blade fins at each temple, the same on both sides: he
+    # gives neither half more. (Sun rays and a crescent belong to Solstice.)
+    for s in (DAY, NIGHT):
+        p, n = on(s * 98, 20, -.006)
+        base = tr(*p)
+        for ln, tilt, out in ((.235, -38, 13), (.165, -66, 20)):
+            fin = [(-.024, 0), (.020, 0), (.026, ln * .35), (.018, ln * .80), (-.006, ln), (-.022, ln * .72), (-.028, ln * .30)]
+            b.add(k.plate(fin, .018, .005), EDGE_INK[s], h, at="head", local=base @ rot(z=-out * s) @ rot(x=tilt) @ rot(y=90), flat=True)
+        b.add(vm.ellipsoid(.032, .032, .022, 10, 5), EDGE_INK[s], h, at="head", local=base @ rot(y=90 * s))
 
 
 # ------------------------------------------------------------------ body
