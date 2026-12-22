@@ -96,30 +96,67 @@ func _pose(_delta: float) -> void:
 	_corona.position = CORONA_REST
 	_corona.visible = true
 	_corona.scale = Vector3.ONE * (1.0 + shield_k * 0.1)
-	_corona.rotation = Vector3(PI * 0.5, 0.0, time * 0.6)
+	var clock := time - death_t * DEATH_TIME if dying else time
+	_corona.rotation = Vector3(PI * 0.5, 0.0, clock * 0.6)
 	for p in _pauldrons:
 		p.rotation = Vector3.ZERO
 	for i in _stars.size():
-		_stars[i].visible = fmod(time * 0.9 + i * 0.31, 1.0) < 0.7
+		_stars[i].visible = fmod(clock * 0.9 + i * 0.31, 1.0) < 0.7 and (not dying or death_t < 0.1 + i * 0.07)
 	# A slow, heavy stance: arms held a little out, a punch on attacks.
-	arm_l.rotation = Vector3(-0.25 - attack_kick * 0.2, 0, 0.25)
-	arm_r.rotation = Vector3(-0.3 - windup_blend * 0.9 - attack_kick * 0.9, 0, -0.2)
+	if time == 0.0:
+		arm_l.rotation = Vector3(-0.25 - attack_kick * 0.2, 0, 0.25)
+		arm_r.rotation = Vector3(-0.3 - windup_blend * 0.9 - attack_kick * 0.9, 0, -0.2)
 	torso.rotation.y += attack_kick * 0.25
+	if time > 0.0:
+		# Draw the right fist back behind the guard, then drive the shoulder
+		# through. A second wind-up takes over as the punch retracts.
+		var hit := ease01(attack_kick / 0.88)
+		var draw := ease01(windup_blend) * (1.0 - hit)
+		var follow := sin(PI * attack_kick) * attack_kick
+		arm_r.rotation = Vector3(-0.3 + 0.76 * draw - 1.23 * hit, -0.34 * hit, -0.2 - 0.52 * draw + 0.2 * hit)
+		arm_l.rotation = Vector3(-0.25 - 0.88 * draw + 0.38 * hit, -0.32 * draw, 0.25 + 0.35 * hit)
+		torso.rotation.x += 0.16 * hit + 0.14 * follow - 0.06 * draw
+		torso.rotation.y += 0.21 * windup_blend * hit - 0.16 * draw
+		head.rotation.y += 0.32 * draw - 0.34 * hit
+		_pauldrons[0].rotation.x = 0.43 * draw - 0.64 * hit
+		_pauldrons[1].rotation.z = 0.23 * draw + 0.19 * follow
 	# Idle: every 6 s he lifts the left gauntlet, clenches it (the seam
 	# pulses) and rolls his shoulders, the disc tilting down to look.
-	var idle_w := idle_weight() * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
-	var cycle := fmod(time, 6.0)
+	var idle_w := idle_weight() * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0))
+	if cast_pulse > 0.0:
+		idle_w *= 1.0 - ease01(cast_t() / 0.09) * minf(cast_pulse * 3.0, 1.0)
+	if dying:
+		idle_w *= 1.0 - ease01(death_t / 0.22)
+		hips.position.y = hip_height
+	var cycle := fmod(clock, 6.0)
 	if cycle < 1.8:
 		var k := sin(PI * cycle / 1.8) * idle_w
 		_arm(arm_l, Vector3(-1.35, 0.0, -0.35), k)
 		head.rotation.x += 0.3 * k
 		head.rotation.z += 0.15 * k
+		head.rotation.y += 0.34 * k
+		torso.rotation.y -= 0.21 * k
+		_pauldrons[1].rotation.x -= 0.38 * k
 		grip += 2.5 * k * float(fmod(cycle, 0.6) < 0.3)
 	elif cycle > 2.2 and cycle < 3.4:
 		var k := sin(PI * (cycle - 2.2) / 1.2) * idle_w
 		for i in _pauldrons.size():
-			_pauldrons[i].rotation.x = 0.25 * sin((cycle - 2.2) * 5.2 + i * PI) * k
+			_pauldrons[i].rotation.x += 0.25 * sin((cycle - 2.2) * 5.2 + i * PI) * k
 		torso.rotation.z += 0.04 * sin((cycle - 2.2) * 5.2) * k
+	if time > 0.0:
+		var sway := gait_wave(-0.88)
+		var breath := sin(clock * 1.1 - 0.6) * idle_w
+		var sweep := sin(PI * attack_kick)
+		var loose := 1.0 - maxf(attack_kick, windup_blend)
+		arm_l.rotation.x -= (0.27 * step - 0.07 * breath) * loose
+		arm_r.rotation.x += (0.27 * step + 0.09 * breath) * loose
+		torso.rotation.z += 0.08 * gait_wave(PI * 0.5)
+		head.rotation.z -= 0.06 * gait_wave(PI * 0.5)
+		_pauldrons[0].rotation.z -= 0.13 * step + 0.08 * breath
+		_pauldrons[1].rotation.z += 0.13 * step + 0.08 * breath
+		_mantle.rotation = Vector3(0.23 * move_blend + 0.18 * sweep + 0.05 * breath, -0.16 * sway, 0.08 * sway)
+		_cone.rotation = Vector3(0.14 * move_blend + 0.21 * sweep - 0.08 * breath, 0.23 * sway, -0.14 * sway)
+		_charms.rotation = Vector3(-0.31 * sway - 0.37 * sweep, 0, 0.26 * gait_wave(-1.4) + 0.13 * breath)
 	if cast_pulse > 0.0:
 		var add := _cast_pose()
 		glow += add
@@ -134,7 +171,7 @@ func _pose(_delta: float) -> void:
 func _follow_corona() -> void:
 	_halo.position = _corona.position
 	_halo.scale = _corona.scale
-	_halo.rotation = Vector3((_corona.rotation.x - PI * 0.5) * 0.55, 0.0, 0.12 * sin(time * 0.6))
+	_halo.rotation = Vector3((_corona.rotation.x - PI * 0.5) * 0.55, 0.0, 0.12 * sin(_corona.rotation.z))
 	_halo.visible = _corona.visible
 
 
@@ -143,72 +180,96 @@ func _follow_corona() -> void:
 func _cast_pose() -> float:
 	var t := cast_t()
 	var w := cast_env()
+	# The plates lead. The trailing cloth lifts later and the charms swing
+	# back past centre as the body comes to rest.
+	var trail := sin(PI * t) * w
+	var settle := sin(TAU * t) * w
+	var reach := ease01(t / 0.18) * w
+	_mantle.rotation.x += 0.23 * trail
+	_cone.rotation.x += 0.28 * trail
+	_charms.rotation.x -= 0.44 * settle
 	match cast_key:
 		"Q":
-			# Crescent Snap: both gauntlets snap in from wide to meet in front
-			# of his chest; shoulders hunch and the pauldrons clap in.
-			var snap := ease01(t / 0.1)
-			_arm(arm_l, Vector3(-1.45, lerpf(1.1, -0.32, snap), 0.0), w)
-			_arm(arm_r, Vector3(-1.45, lerpf(-1.1, 0.32, snap), 0.0), w)
-			torso.rotation.x += 0.22 * snap * w
-			hips.position.y -= (0.05 * w) * (1.0 - move_blend)
-			leg_l.rotation.x -= 0.25 * w
-			leg_r.rotation.x += 0.2 * w
-			_pauldrons[0].rotation.z = -0.35 * snap * w
-			_pauldrons[1].rotation.z = 0.35 * snap * w
-			_corona.scale = Vector3.ONE * (1.0 + 0.35 * snap * w)
+			# Spread first, then clap just in front of the breastplate.
+			var spread := ease01(t / 0.08) * w
+			var snap := ease01((t - 0.065) / 0.12)
+			var close := snap * w
+			var angle := lerpf(1.02, -0.37, snap)
+			_arm(arm_l, Vector3(-1.44 + 0.17 * trail, angle, 0.0), spread)
+			_arm(arm_r, Vector3(-1.44 + 0.17 * trail, -angle, 0.0), spread)
+			torso.rotation.x += 0.3 * close - 0.11 * spread * (1.0 - snap)
+			head.rotation.x -= 0.18 * close
+			hips.position.y -= 0.045 * close * (1.0 - move_blend)
+			leg_l.rotation.x -= 0.25 * close
+			leg_r.rotation.x += 0.2 * close
+			var clap := 0.36 - 0.83 * snap
+			_pauldrons[0].rotation.z = lerpf(_pauldrons[0].rotation.z, clap, spread)
+			_pauldrons[1].rotation.z = lerpf(_pauldrons[1].rotation.z, -clap, spread)
+			_corona.scale *= 1.0 + 0.35 * close
 			return 3.0 * w
 		"W":
-			# Totality: feet set wide, the left gauntlet raised palm-out over
-			# his visor, the right fist pulled back to the hip; the corona
-			# swells behind the covered disc.
-			var cover := ease01(t / 0.1)
-			_arm(arm_l, Vector3(-1.95, 0.0, -0.42), cover * w)
-			_arm(arm_r, Vector3(0.4, 0.0, -0.25), cover * w)
-			leg_l.rotation.z = 0.14 * cover * w
-			leg_r.rotation.z = -0.14 * cover * w
-			hips.position.y -= (0.05 * cover * w) * (1.0 - move_blend)
-			torso.rotation.x -= 0.06 * cover * w
-			_corona.scale = Vector3.ONE * (1.0 + 0.9 * cover * w)
+			# Totality: brace behind the raised left gauntlet.
+			var cover := ease01(t / 0.16) * w
+			_arm(arm_l, Vector3(-1.99 - 0.14 * trail, -0.46, -0.18), cover)
+			_arm(arm_r, Vector3(0.4, 0.0, -0.49), cover)
+			leg_l.rotation.z += 0.19 * cover
+			leg_r.rotation.z -= 0.19 * cover
+			hips.position.y -= 0.05 * cover * (1.0 - move_blend)
+			torso.rotation.x -= 0.13 * cover
+			torso.rotation.y -= 0.32 * cover
+			head.rotation.y += 0.25 * cover
+			_pauldrons[1].rotation.x -= 0.55 * cover
+			_corona.scale *= 1.0 + 0.68 * cover + 0.27 * trail
 			return 4.0 * w
 		"E":
-			# Eclipse Step: a heavy shoulder charge, the left pauldron leading,
-			# arms tucked in, one long stride.
-			var go := ease01(t / 0.1)
-			torso.rotation.y -= 0.75 * go * w
-			torso.rotation.x += 0.45 * go * w
-			hips.rotation.y -= 0.25 * go * w
-			hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.75, go * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.65, go * w)
-			_arm(arm_l, Vector3(-0.55, 0.0, -0.45), go * w)
-			_arm(arm_r, Vector3(-1.1, 0.0, 0.7), go * w)
-			head.rotation.y += 0.6 * go * w
-			_pauldrons[0].rotation.x = -0.3 * go * w
+			# Eclipse Step: drive the left pauldron forward, then plant.
+			var go := ease01(t / 0.14) * w
+			torso.rotation.y -= 0.8 * go
+			torso.rotation.x += 0.48 * go - 0.16 * trail
+			hips.rotation.y -= 0.22 * go
+			hips.position.y -= 0.06 * go * (1.0 - move_blend)
+			hips.position.z += 0.16 * go
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.79 + 0.27 * trail, reach)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.66, reach)
+			_arm(arm_l, Vector3(-0.55, 0.0, -0.32), go)
+			_arm(arm_r, Vector3(-1.1, 0.0, 0.57), go)
+			head.rotation.y += 0.69 * go
+			_pauldrons[1].rotation.x -= 0.55 * go
+			_mantle.rotation.y += 0.46 * settle
+			_cone.rotation.z -= 0.4 * trail
 			return 1.5 * w
 		"R":
-			# Full Eclipse: tall in a wide stance, the right fist thrust
-			# straight up and the left arm pointing at the enemy; the corona
-			# lifts off his head to the raised fist and swells huge.
-			var up := ease01(t / 0.12)
-			var swell := ease01(t / 0.5)
-			_arm(arm_r, Vector3(-3.1, 0.0, 0.08), up * w)
-			_arm(arm_l, Vector3(-1.55, 0.0, 0.05), up * w)
-			leg_l.rotation.z = 0.2 * up * w
-			leg_r.rotation.z = -0.2 * up * w
-			hips.position.y -= (0.05 * up * w) * (1.0 - move_blend)
-			torso.rotation.x -= 0.1 * up * w
-			torso.rotation.y += 0.15 * up * w
-			head.rotation.x -= 0.35 * up * w
-			_pauldrons[1].rotation.z = 0.4 * up * w
-			_corona.position = CORONA_REST.lerp(Vector3(-0.3, 0.55, 0.1), up * w)
-			_corona.rotation.x = lerpf(PI * 0.5, 0.0, up * w)
-			_corona.scale = Vector3.ONE * (1.0 + (1.2 + 1.3 * swell) * up * w)
+			# Raise the eclipse above the right fist and point with the left.
+			var up := ease01(t / 0.17) * w
+			var swell := ease01(t / 0.51)
+			_arm(arm_r, Vector3(-3.1, 0.0, -0.28 * (1.0 - swell)), up)
+			_arm(arm_l, Vector3(-1.56, -0.15, 0.12), ease01(t / 0.12) * w)
+			leg_l.rotation.z += 0.22 * up
+			leg_r.rotation.z -= 0.22 * up
+			hips.position.y -= 0.035 * up * (1.0 - move_blend)
+			torso.rotation.x -= 0.14 * up
+			torso.rotation.y += 0.15 * up
+			head.rotation.x -= 0.32 * up
+			_pauldrons[0].rotation.z += 0.46 * up
+			_corona.position = CORONA_REST.lerp(Vector3(-0.3, 0.49 + 0.15 * swell, 0.1), reach)
+			_corona.rotation.x = lerpf(PI * 0.5, 0.0, reach)
+			_corona.scale *= 1.0 + (1.2 + 1.3 * swell) * reach
 			return 6.0 * w
 	return 0.0
 
 
 func _death_extra(d: float) -> void:
-	# The corona flickers out as he sinks into shadow.
+	# The mantle catches up as he drops to his knees. The dying
+	# crescent sinks into the cowl before the shoulders hit the ground.
+	var sink := ease01(d / 0.56)
+	var fall := sin(PI * ease01((d - 0.28) / 0.56))
+	_mantle.rotation.x += 0.41 * fall
+	_cone.rotation.x += 0.55 * fall - 0.14 * sink
+	_charms.rotation.z += 0.48 * fall
+	_pauldrons[0].rotation.z -= 0.3 * sink
+	_pauldrons[1].rotation.z += 0.3 * sink
+	_corona.rotation.z = lerp_angle(_corona.rotation.z, 0.0, sink)
+	_corona.position.y -= 0.17 * sink
+	_corona.scale *= 1.0 - 0.76 * sink
 	_corona.visible = fmod(d * 9.0, 1.0) < maxf(0.0, 1.0 - d * 1.2)
 	_follow_corona()
