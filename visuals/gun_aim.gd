@@ -124,6 +124,8 @@ func undo() -> void:
 	for n: Node3D in _turned:
 		n.transform = _turned[n]
 	_turned.clear()
+	if _model.sculpted != null:
+		_model.sculpted.stiff.clear()
 
 
 ## Every frame, after the model is posed.
@@ -198,18 +200,23 @@ func _aim(i: int, w: float, arms: bool) -> void:
 		at = drawn(i).affine_inverse() * BlendedBody.model_xform(_model, hand).origin
 		var d := drawn(i).basis * (g.barrel as Vector3)
 		_turn(_model.torso, Quaternion(Vector3.UP, -atan2(d.x, d.z) * w))
-	# Three times, because the elbow straightens as the arm comes up.
+	if _model.sculpted != null:
+		for a in [arm, other]:
+			if a != null:
+				_model.sculpted.stiff[a] = w
+	# Twice at most: the elbow gives a little when the arm is only partly held.
 	var from := (drawn(i).basis * (g.barrel as Vector3)).normalized()
 	var to := Vector3(0, 0, 1)
 	if w < 1.0:
 		to = Quaternion.IDENTITY.slerp(Quaternion(from, to), w) * from
-	for pass_n in 3:
+	for pass_n in 2:
 		from = (drawn(i).basis * (g.barrel as Vector3)).normalized()
-		if from.dot(to) > -0.99:
-			var q := Quaternion(from, to)
-			_turn(arm, q)
-			if other != null:
-				_turn(other, q)
+		if from.dot(to) > 0.99999 or from.dot(to) < -0.99:
+			break
+		var q := Quaternion(from, to)
+		_turn(arm, q)
+		if other != null:
+			_turn(other, q)
 	if other != null:
 		_reach(other, drawn(i) * at, 1.0, 0.0)
 	if not g.has("arm") and _model.has_method("hold_gun"):
