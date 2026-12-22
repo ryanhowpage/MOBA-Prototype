@@ -74,8 +74,8 @@ func _build() -> void:
 	for i in 2:
 		part(torus(0.17, 0.19, 16), mat_tint, Vector3.ZERO, Vector3(60 * i + 30, 40 * i, 0), Vector3(1, 0.5, 1), _arcs)
 	_hood_tip = pivot(Vector3(0, 0.175, -0.19), head)
-	_filters = pivot(Vector3(0.135, 0.2, 0.135), hips)
-	_logbook = pivot(Vector3(-0.21, 0.17, -0.05), hips)
+	_filters = pivot(Vector3(0.135, 0.2, 0.135), torso)
+	_logbook = pivot(Vector3(-0.21, 0.17, -0.05), torso)
 
 
 func _pose(delta: float) -> void:
