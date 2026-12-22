@@ -146,7 +146,10 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	var spot := AbilityFx.spawn_root(dest, 1.0)
 	if spot == null:
 		return
-	StrandFx.cord(u, spot, 0.2 + far / 20.0, FIELD, ["1B2B30", "7FA8A6", "F4FFFA"], 0.34).to_up = 0.25
+	# No cable when he died as he threw it.
+	var cable := StrandFx.cord(u, spot, 0.2 + far / 20.0, FIELD, ["1B2B30", "7FA8A6", "F4FFFA"], 0.34)
+	if cable != null:
+		cable.to_up = 0.25
 	_clamps(spot, 4, 0.5, Vector3(0.5, 0.5, 0.5), 0.8, -0.45)
 	_slabs(spot, 7, 0.95, Vector3(0.45, 0.5, 0.5), 0.75, 0.6, 0.1)
 	RayFx.light(spot, AMBER, [RayFx.column(Vector3(0, 0.2, 0), 0.4, 2.2, 0.08)], 0.6, {"flow": 2.0, "tip": 0.8})

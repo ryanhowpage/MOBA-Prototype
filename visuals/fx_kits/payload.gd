@@ -53,22 +53,23 @@ func _uplink(root: Node3D, sc: float, life: float) -> void:
 
 ## The laser holds the spot until the rod comes down it. Danger Close walks
 ## four beams in from the rim.
-func warn(strike, tel: Node3D, _rec: Dictionary) -> void:
+func warn(strike, tel: Node3D, rec: Dictionary) -> void:
 	if not strike is DelayedStrike:
 		return
 	var aim := Aim.new()
 	aim.strike = strike
-	aim.big = strike.mode == "point" and strike.ability != null and strike.ability.kind == "delayed_shot"
+	# By its recipe: an online copy of a strike has no ability.
+	aim.big = strike.mode == "point" and rec.ground == "danger_close"
 	aim.r = strike.radius
 	tel.add_child(aim)
 
 
-func land(strike, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
+func land(strike, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	if not strike is DelayedStrike:
 		return
 	var r: float = strike.radius
 	if strike.mode == "unit":
-		if AbilityFx._ok(strike.target) and not AbilityFx.viewer_sees(strike.target):
+		if not AbilityFx.viewer_sees(strike.target):
 			return
 		# The third attack: one slim rod through the target.
 		RayFx.light(root, ORBIT, [RayFx.column(Vector3.ZERO, 0.8)], 0.4, {"flow": 12.0, "floor": 0.7})
@@ -76,7 +77,7 @@ func land(strike, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 		_slabs(root, 5, 0.6, Vector3(0.36, 0.42, 0.45), 0.6)
 		TossFx.fling(root, TossFx.shard(), ROD, Color(FIRE[1]), 8, Vector3(0, 0.4, 0), {"size": 0.26, "out": 3.0, "up": 4.0, "life": 0.7, "heat": 1.0})
 		return
-	if strike.ability != null and strike.ability.kind == "delayed_shot":
+	if rec.ground == "danger_close":
 		# The main battery: a column of light as wide as what it hits.
 		RayFx.light(root, ORBIT, [RayFx.column(Vector3.ZERO, r * 2.5, 13.0)], 0.95, {"flow": 13.0, "floor": r * 1.15, "foot": 0.015, "boil": 1.3})
 		FlameFx.light(root, FIRE, FlameFx.ring(12, r * 0.95, r * 0.8, r * 1.3, 0.04), 0.9)
@@ -202,7 +203,7 @@ class Aim extends Node3D:
 		var left := strike.time_left()
 		var k := clampf(1.0 - left / maxf(strike.delay, 0.05), 0.0, 1.0)
 		# A beam this tall would point at a target the viewer has lost sight of.
-		visible = not strike._landed and (strike.mode != "unit" or not AbilityFx._ok(strike.target) or AbilityFx.viewer_sees(strike.target))
+		visible = not strike._landed and (strike.mode != "unit" or AbilityFx.viewer_sees(strike.target))
 		_spot.power = lerpf(0.45, 1.5, k * k)
 		for i in _walk.size():
 			var a := TAU * (i + 0.5) / 4.0 + k * 1.6
