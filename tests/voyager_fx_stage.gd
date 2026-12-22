@@ -8,7 +8,8 @@ extends Node3D
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
 ## view=enemy shows what the other team sees, cols= changes the moments and
-## last= films that many seconds of each (for things that stand a while).
+## last= films that many seconds of each (for things that stand a while) and
+## again= presses the key a second time after that many seconds.
 ## (tests/ability_fx_capture.tscn shows the effects in a real match.)
 
 const VIEW := Vector2i(560, 380)
@@ -19,6 +20,7 @@ var _names: PackedStringArray = []
 var _keys: PackedStringArray = ["P", "Q", "W", "E", "R"]
 var _cols := 6
 var _last := 0.0
+var _again := 0.0
 var _enemy_view := false
 var _frames_too := false
 var _main: Node
@@ -36,6 +38,8 @@ func _ready() -> void:
 			_cols = maxi(a.substr(5).to_int(), 2)
 		elif a.begins_with("last="):
 			_last = a.substr(5).to_float()
+		elif a.begins_with("again="):
+			_again = a.substr(6).to_float()
 		elif a == "view=enemy":
 			_enemy_view = true
 		elif a == "frames=on":
@@ -148,6 +152,8 @@ func _film(id: String) -> void:
 			while at < want:
 				await _frames(1)
 				at += 1
+				if _again > 0.0 and at == roundi(_again * 30.0) and key != "P":
+					p.cast(key, enemy.global_position)
 				if _frames_too:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [_out, id, key, at], 0.92)

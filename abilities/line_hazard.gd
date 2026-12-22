@@ -50,6 +50,8 @@ var shield_duration := 2.5
 var burst_damage := 0.0
 var burst_delay := 0.5
 var _burst_done := false
+## A Voyager's own effects (FxKit.dress) draw this line, its burst too.
+var _own_look := false
 var _lit_partner: WeakRef
 var _lit_ribbon: MeshInstance3D
 var _lit_next_update := 0.0
@@ -217,6 +219,7 @@ func _build_visual() -> void:
 	# A Voyager's own effects draw the line; the rails still show its width.
 	var kit := FxKit.of(rec.key)
 	var own := kit != null and kit.dress(self, _root, rec)
+	_own_look = own
 	# The ribbon on the ground, in the ability's color.
 	var ribbon: MeshInstance3D = null if own else _quad(Vector2(width, len), Vector3(0, 0.04, 0), _col, 0.32 if look != "route" else 0.18, 1.4)
 	# Team rails along both edges: thin for allies, thick for enemies.
@@ -275,6 +278,8 @@ func _build_visual() -> void:
 
 ## Prime Meridian's burst: the line flares bright for a moment.
 func _burst_flash() -> void:
+	if _own_look:
+		return
 	var len := maxf(length(), 0.2)
 	var flash := _quad(Vector2(width * 1.8, len), Vector3(0, 0.09, 0), _accent, 0.95, 4.0)
 	var tw := flash.create_tween()

@@ -244,12 +244,12 @@ const RECIPES := {
 	"magnetar:R": ["FFB31E", "D9FF8C", "field", "spiral", "pillar", ""],
 	"passive:magnetar": ["FFDB80", "FFFFFF", "field", "", "crown", ""],
 	# Meridian: pale survey blue, map crosses and grid lines ("survey").
-	"meridian:Q": ["B4CCFF", "FFFFFF", "survey", "", "wings", ""],
-	"meridian:W": ["B29AFF", "E8EEFF", "survey", "reticle", "sigil", ""],
-	"meridian:E": ["C8D8FF", "9B7AFF", "survey", "grid", "burst", ""],
-	"meridian:R": ["A98CFF", "FFFFFF", "survey", "waves", "pillar", ""],
-	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "", "ring", ""],
-	"passive:meridian/route_toll": ["A8C0FF", "F0F4FF", "survey", "grid", "burst", ""],
+	"meridian:Q": ["B4CCFF", "FFFFFF", "survey", "plotted", "kit", ""],
+	"meridian:W": ["B29AFF", "E8EEFF", "survey", "benchmark", "kit", ""],
+	"meridian:E": ["C8D8FF", "9B7AFF", "survey", "boundary", "kit", ""],
+	"meridian:R": ["A98CFF", "FFFFFF", "survey", "longitude", "kit", ""],
+	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "mapped", "kit", ""],
+	"passive:meridian/route_toll": ["A8C0FF", "F0F4FF", "survey", "toll", "kit", ""],
 	# Ansible: violet comms light on the "entangle" motif.
 	"ansible:Q": ["C88CFF", "FFFFFF", "entangle", "", "ring", "orb"],
 	"ansible:W": ["C6A6FF", "8AFEFF", "entangle", "hex", "wings", ""],
