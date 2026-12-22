@@ -17,21 +17,21 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	var hand := Vector3(0, 1.15 * sc, 0)
 	match rec.ground:
 		"arc_pulse":
-			BoltFx.strike(root, STATIC, BoltFx.around(5, hand, 0.95 * sc, 0.9 * sc, 0.34 * sc), 0.3)
+			_zap(root, _leap(5, hand, 0.95 * sc, 0.9 * sc, 0.6 * sc), 0.3)
 		"static_field":
 			# It goes to ground through the boots, then up in the field.
-			BoltFx.strike(root, STATIC, BoltFx.around(6, hand, 1.2 * sc, 0.08, 0.36 * sc), 0.35)
+			_zap(root, _leap(6, hand, 1.2 * sc, 0.08, 0.63 * sc), 0.35)
 		"static_fan":
-			BoltFx.strike(root, STATIC, BoltFx.around(4, hand, 0.8 * sc, 1.9 * sc, 0.3 * sc), 0.3)
+			_zap(root, _leap(4, hand, 0.8 * sc, 1.9 * sc, 0.53 * sc), 0.3)
 		"ion_storm":
 			# The storm gathers on Ion first: strikes from above, cloud at the feet.
-			var bolts := BoltFx.around(6, hand, 1.7 * sc, 0.1, 0.4 * sc, 0.05)
+			var bolts := _leap(6, hand, 1.7 * sc, 0.1, 0.7 * sc, 0.05)
 			for i in 3:
-				bolts.append([Vector3(0.8 * (i - 1), 6.0, -1.2) * sc, hand, 0.6 * sc, 0.05 * i])
-			BoltFx.strike(root, STATIC, bolts, 0.55)
+				bolts.append([Vector3(0.8 * (i - 1), 6.0, -1.2) * sc, hand, 1.0 * sc, 0.05 * i])
+			_zap(root, bolts, 0.55)
 			PuffFx.burst(root, CLOUD[0], CLOUD[1], PuffFx.ring(9, 0.9 * sc, 1.0 * sc, 2.6, 0.5), 0.9, 0.6, {"glow": 0.25})
 		_:
-			BoltFx.strike(root, STATIC, BoltFx.around(4, hand, 0.7 * sc, 1.2 * sc, 0.24 * sc), 0.3)
+			_zap(root, _leap(4, hand, 0.7 * sc, 1.2 * sc, 0.42 * sc), 0.3)
 
 
 ## Static Field: a storm that stays. Bolts jump up around the rim and crawl
@@ -45,14 +45,14 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 		var a := TAU * (i + 0.6 * RiseFx.odd(i)) / 12.0
 		var b := a + 0.5 + 0.5 * RiseFx.odd(i * 3)
 		var near := maxf(sin(a), 0.0)
-		up.append([Vector3(cos(a), 0, sin(a)) * r, Vector3(cos(b) * r * 0.8, (1.5 - 0.9 * near) * (0.6 + 0.6 * RiseFx.odd(i * 5)), sin(b) * r * 0.8), 0.34, from])
-	BoltFx.strike(zone, STATIC, up, last, {"skip": 0.62, "rate": 13.0, "jag": 0.2})
+		up.append([Vector3(cos(a), 0, sin(a)) * r, Vector3(cos(b) * r * 0.8, (1.5 - 0.9 * near) * (0.6 + 0.6 * RiseFx.odd(i * 5)), sin(b) * r * 0.8), 0.7, from])
+	_zap(zone, up, last * 1.25, 0.62, 13.0)
 	var over := []
 	for i in 7:
 		var a := i * 2.39996
 		var here := Vector3(cos(a), 0, sin(a)) * r * 0.25
-		over.append([here + Vector3(0, 0.1, 0), Vector3(cos(a * 1.7), 0.1 / r, sin(a * 1.7)) * r * 0.95, 0.3, from])
-	BoltFx.strike(zone, STATIC, over, last, {"skip": 0.5, "rate": 11.0, "jag": 0.16})
+		over.append([here + Vector3(0, 0.1, 0), Vector3(cos(a * 1.7), 0.1 / r, sin(a * 1.7)) * r * 0.95, 0.65, from])
+	_zap(zone, over, last * 1.25, 0.5, 11.0)
 	PuffFx.burst(zone, CLOUD[0], CLOUD[1], PuffFx.disc(13, r * 0.9, r * 0.62, 0.35, from * 0.5), last, 0.34, {"glow": 0.3, "grow": 1.15, "rise": 0.02, "dense": 0.1})
 
 
@@ -65,16 +65,20 @@ func cone(cone_, root: Node3D, _rec: Dictionary) -> bool:
 	for i in 9:
 		var a := lerpf(-half, half, i / 8.0) * 0.96
 		var reach := far * (0.98 if i % 2 == 0 else 0.7)
-		bolts.append([hand, Vector3(sin(a) * reach, 0.15 + 0.75 * RiseFx.odd(i * 3), cos(a) * reach), 0.5, 0.012 * absi(i - 4)])
-	BoltFx.strike(root, STATIC, bolts, 0.42, {"draw_time": 0.06, "jag": 0.09, "jag_most": 0.6})
+		bolts.append([hand, Vector3(sin(a) * reach, 0.15 + 0.75 * RiseFx.odd(i * 3), cos(a) * reach), 0.8, 0.012 * absi(i - 4)])
+		# A fork leaves each bolt, some halfway out and some near its end.
+		var out := reach * (0.42 if i % 2 == 0 else 0.7)
+		var turn := clampf(a + (0.2 if i % 4 < 2 else -0.2), -half * 0.97, half * 0.97)
+		bolts.append([Vector3(sin(a) * out, 0.7, cos(a) * out), Vector3(sin(turn) * reach, 0.3, cos(turn) * reach) * 0.9, 0.45, 0.03])
+	_zap(root, bolts, 0.42, 0.0)
 	# What is left jumps between the ends of the bolts.
 	var rest := []
 	for i in 8:
 		var a := lerpf(-half, half, (i + 0.5) / 8.0) * 0.95
 		var b := a + half * 0.24
 		var reach := far * (0.45 + 0.5 * RiseFx.odd(i * 7))
-		rest.append([Vector3(sin(a) * reach, 0.05, cos(a) * reach), Vector3(sin(b) * reach, 0.7 * RiseFx.odd(i) + 0.3, cos(b) * reach), 0.26, 0.1 + 0.03 * i])
-	BoltFx.strike(root, STATIC, rest, 0.45, {"skip": 0.35})
+		rest.append([Vector3(sin(a) * reach, 0.05, cos(a) * reach), Vector3(sin(b) * reach, 0.7 * RiseFx.odd(i) + 0.3, cos(b) * reach), 0.5, 0.1 + 0.03 * i])
+	_zap(root, rest, 0.45, 0.35)
 	AbilityFx.flash(root, hand, Color(STATIC[1]), 1.5, 0.16)
 	return true
 
@@ -91,13 +95,13 @@ func head(node: Node3D, rec: Dictionary, w: float) -> void:
 	for i in 9:
 		var a := Vector3(RiseFx.odd(i) - 0.5, RiseFx.odd(i * 3 + 1) - 0.5, RiseFx.odd(i * 5 + 2) - 0.5).normalized()
 		var b := (a.cross(Vector3.UP) + a * 0.3).normalized()
-		arcs.append([a * w * 0.52, b * w * 0.56, w * 0.24])
-	BoltFx.strike(node, STATIC, arcs, 60.0, {"rate": 24.0, "skip": 0.25, "jag": 0.24})
+		arcs.append([a * w * 0.52, b * w * 0.56, w * 0.42])
+	_zap(node, arcs, 60.0, 0.25, 24.0)
 	var loose := []
 	for s in [-1.0, 1.0]:
-		loose.append([Vector3(0, 0, -w * 0.2), Vector3(s * w * 0.35, 0.1, -w * 2.0), w * 0.3])
-		loose.append([Vector3(s * w * 0.2, 0, 0), Vector3(s * w * 0.8, -1.0, w * 0.2 * s), w * 0.26])
-	BoltFx.strike(node, STATIC, loose, 60.0, {"rate": 20.0, "skip": 0.35})
+		loose.append([Vector3(0, 0, -w * 0.2), Vector3(s * w * 0.35, 0.1, -w * 2.0), w * 0.55])
+		loose.append([Vector3(s * w * 0.2, 0, 0), Vector3(s * w * 0.8, -1.0, w * 0.2 * s), w * 0.45])
+	_zap(node, loose, 60.0, 0.35, 20.0)
 
 
 ## Ion Storm: a thunderhead `w` wide that bows forward, lit from inside, with
@@ -113,13 +117,13 @@ func _squall(node: Node3D, w: float) -> void:
 		var x := t * w * 0.48
 		for k in 2:
 			back.append([Vector3(x, (0.75 if k == 0 else -0.3) + 0.3 * RiseFx.odd(i * 3 + k), z - 0.35 - 0.25 * k), Vector3.ZERO, 2.3 + 0.9 * RiseFx.odd(i * 7 + k), 0.0])
-		strikes.append([Vector3(x + 0.25 * RiseFx.odd(i), 1.35, z), Vector3(x - 0.3 * RiseFx.odd(i * 5), -0.6, z + 0.25), 0.5])
+		strikes.append([Vector3(x + 0.25 * RiseFx.odd(i), 1.35, z), Vector3(x - 0.3 * RiseFx.odd(i * 5), -0.6, z + 0.25), 0.8])
 		if i % 2 == 0:
-			along.append([Vector3(x, 0.95, z + 0.05), Vector3(x + w * 0.17, 0.9 + 0.4 * RiseFx.odd(i), z), 0.4])
+			along.append([Vector3(x, 0.95, z + 0.05), Vector3(x + w * 0.17, 0.9 + 0.4 * RiseFx.odd(i), z), 0.65])
 	# Over a long life a puff stays at its small end, so it is thrown big.
 	PuffFx.burst(node, CLOUD[0], CLOUD[1], back, 90.0, 0.62, {"glow": 0.35, "rise": 0.0, "dense": 0.3})
-	BoltFx.strike(node, STATIC, strikes, 90.0, {"rate": 15.0, "skip": 0.45, "jag": 0.16})
-	BoltFx.strike(node, STATIC, along, 90.0, {"rate": 12.0, "skip": 0.55, "jag": 0.12})
+	_zap(node, strikes, 90.0, 0.45)
+	_zap(node, along, 90.0, 0.55, 12.0)
 
 
 ## Static Charge: it jumps from Ion and holds them in a cage of lightning.
@@ -129,15 +133,36 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 	for i in 7:
 		var a := TAU * i / 7.0
 		var b := a + 1.1
-		cage.append([Vector3(cos(a), 0.02, sin(a)) * 0.85 * sc, Vector3(cos(b) * 0.4, 2.0 - 0.7 * maxf(sin(a), 0.0), sin(b) * 0.4) * sc, 0.3 * sc, 0.03 * i])
-	BoltFx.strike(root, STATIC, cage, 0.6, {"jag": 0.17})
+		cage.append([Vector3(cos(a), 0.02, sin(a)) * 0.85 * sc, Vector3(cos(b) * 0.4, 2.0 - 0.7 * maxf(sin(a), 0.0), sin(b) * 0.4) * sc, 0.55 * sc, 0.03 * i])
+	_zap(root, cage, 0.6, 0.0)
 	if AbilityFx.viewer_sees(u):
 		var from: Vector3 = u.global_position - target.global_position
-		BoltFx.strike(root, STATIC, [[from + Vector3(0, 1.2, 0), Vector3(0, 1.1 * sc, 0), 0.5, 0.0]], 0.28)
+		_zap(root, [[from + Vector3(0, 1.2, 0), Vector3(0, 1.1 * sc, 0), 0.8, 0.0]], 0.28)
 	return true
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground != "static_field":
 		var big := 1.5 if rec.ground == "arc_pulse" else 1.1
-		BoltFx.strike(root, STATIC, BoltFx.around(6, Vector3.ZERO, big * sc, 0.5 * sc, 0.34 * sc), 0.32)
+		_zap(root, _leap(6, Vector3.ZERO, big * sc, 0.5 * sc, 0.6 * sc), 0.32)
+
+
+## Ion's lightning: ArcFx bolts, thick and bright. `dark` is how much of the
+## time a bolt is out, `rate` its new paths a second.
+func _zap(root: Node3D, bolts: Array, life: float, dark := 0.2, rate := 15.0) -> void:
+	for b: Array in bolts:
+		b[2] *= 1.3
+	ArcFx.strike(root, STATIC, bolts, life, dark, {"strikes": rate, "power": 1.4})
+
+
+## `count` bolts that leap from `from` to points on a ring `r` wide, up to
+## `high` above it. The ones toward the camera (+Z) stay lower.
+func _leap(count: int, from: Vector3, r: float, high: float, width: float, delay := 0.0) -> Array:
+	var out := []
+	for i in count:
+		var odd := RiseFx.odd(i * 3 + count)
+		var a := TAU * (i + 0.7 * odd) / count
+		var near := maxf(sin(a), 0.0)
+		out.append([from, Vector3(cos(a) * r, high * (0.4 + 0.9 * RiseFx.odd(i * 7)) * (1.0 - 0.7 * near), sin(a) * r),
+			width * (0.7 + 0.6 * odd), delay + 0.05 * odd])
+	return out
