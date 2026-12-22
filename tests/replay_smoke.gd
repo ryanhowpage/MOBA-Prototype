@@ -18,6 +18,14 @@ var _dir := "user://replays"
 
 
 func _ready() -> void:
+	var replay := ReplayPlayer.new()
+	replay.net = DedicatedServer.new()
+	replay.net.replaying = true
+	replay.messages = [[0.001, "_welcome", [0, -1, 7]], [1.0, "_welcome", [0, -1, 8]]]
+	replay._feed_start()
+	_check(replay.net.load_round == 7 and replay._next == 1, "A late welcome loads before the client scene")
+	replay.net.free()
+	replay.free()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_start.call_deferred()
 
