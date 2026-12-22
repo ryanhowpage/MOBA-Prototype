@@ -16,7 +16,7 @@ extends Control
 
 ## Design size. The whole screen is drawn in these units and scaled up to fill
 ## a larger window (fit_screen), so it reads the same at 720p and 1440p.
-const WIDTH := 1240.0
+const WIDTH := 1274.0
 const MAX_SCALE := 1.45
 const HERO_H := 168.0
 const HEAD_H := 28.0
@@ -90,6 +90,8 @@ var ranked_color := DarkRelay.TEXT_2
 var from_queue := false
 
 var _best := {}
+var mock_hover := ""
+var mock_done := ""
 var _row_rects := []  ## [Rect2, row] for hover tooltips
 var _s := 1.0  ## Design units to pixels (fit_screen).
 var _buttons: HBoxContainer
@@ -599,7 +601,12 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 	# The row is highlighted too, so a long name goes without "(you)".
 	if _text_w(name_font, name_text, 15) > room:
 		name_text = r.name
-	_text(name_font, Vector2(c0[1] + 38, base), name_text, 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, room)
+	var who: String = r.get("player", "")
+	if who != "":
+		_text(font, Vector2(c0[1] + 38, y + 29), who, 11, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT, 170)
+		if not _is_me(r):
+			ReportWindow.draw_flag(self, Rect2(WIDTH - 41, y + 5, 24, 24), who == mock_hover, who == mock_done)
+	_text(name_font, Vector2(c0[1] + 38, y + 16 if who != "" else base), name_text, 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, room)
 	var nw := minf(_text_w(name_font, name_text, 15), room)
 	if account != "":
 		BadgeIcon.draw_on(self, account, Rect2(c0[1] + 42 + nw, y + 7, 20, 20))

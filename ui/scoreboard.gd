@@ -11,7 +11,7 @@ extends Control
 ## top compares the teams' totals (two, or three in 3v3v3) and names who
 ## leads, and by how much (over the next-richest team).
 
-const WIDTH := 960.0
+const WIDTH := 992.0
 const ROW_H := 40.0
 const TITLE_H := 34.0
 const SUMMARY_H := 66.0
@@ -45,6 +45,8 @@ var _module_boxes: Array = []
 
 
 var _panel: StyleBoxFlat
+var mock_hover := ""
+var mock_done := ""
 
 
 func _ready() -> void:
@@ -283,6 +285,10 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 		var name_w := minf(DarkRelay.ui_font(600).get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, name_room)
 		BadgeIcon.draw_on(self, badge, Rect2(NAME_X + name_w + 3, y + 3, 18, 18))
 	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	if c.player_name != "":
+		sub = c.player_name if c.alive else c.player_name + "  ·  " + sub
+		if not me:
+			ReportWindow.draw_flag(self, Rect2(WIDTH - 42, y + 8, 24, 24), c.player_name == mock_hover, c.player_name == mock_done)
 	draw_string(font, Vector2(NAME_X, y + 33), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 12, COL_DIM)
 	if c.bond_badges:
 		var sub_w := minf(font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, room)
