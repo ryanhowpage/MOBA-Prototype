@@ -417,7 +417,7 @@ def arm(b, name, side):
         for z in (.043, .014, -.014, -.040):
             low(vm.ellipsoid(.013, .015, .015, 7, 5), SHINE, tr(.024, -.668, z), hexa=GOLD)
         return
-    low(k.fist(-1, .012), PAINT, tr(0, -.622, 0) @ vm.scl(1.55, 1.30, 1.42), hexa=HAND)
+    low(k.fist(1, .012), PAINT, tr(0, -.622, 0) @ vm.scl(1.55, 1.30, 1.42), hexa=HAND)
     low.plate(k.shard(k.slate([(-.066, .052), (.066, .052), (.062, -.040), (0, -.066), (-.062, -.040)], .026, 0, (0, .0, .040), .70), .005), PLATE,
               tr(-.0, -.600, 0) @ rot(y=-90) @ tr(0, 0, .078 * 1.0 - .0))
     for z in (.050, .017, -.017, -.050):
