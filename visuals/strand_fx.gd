@@ -54,6 +54,17 @@ static func up(root: Node3D, mesh: Mesh, colors: Array, pieces: Array, life: flo
 	return out
 
 
+## The three colors of a line that glows `c`.
+static func tint(c: Color) -> Array:
+	return [Color.from_hsv(c.h, clampf(c.s * 1.5, 0.0, 0.95), c.v * 0.7),
+		Color.from_hsv(c.h, clampf(c.s * 1.15, 0.0, 0.85), c.v), c.lerp(Color.WHITE, 0.75)]
+
+
+## Where a sign `size` wide stands at `pos`, leaning back to face the camera.
+static func facing(pos: Vector3, size: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -0.6) * Basis.from_scale(Vector3.ONE * size), pos)
+
+
 ## A flat ring one unit in radius, lying on the deck.
 static func hoop() -> ArrayMesh:
 	return _circle("hoop", 0.0, TAU, 40)
