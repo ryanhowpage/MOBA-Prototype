@@ -131,6 +131,8 @@ func _pose(delta: float) -> void:
 	var fw := flourish()
 	var jerk := roundf(sin(TAU * 5.0 * flourish_t()) * 1.5) / 1.5
 	for i in _horns.size():
+		_horns[i].scale = Vector3.ONE
+		_horns[i].rotation.x = 0.0
 		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w + 0.22 * jerk * fw
 	# Attack: a short hammer-fist punch with the right.
 	_arm(arm_r, Vector3(-2.2, 0.0, -0.3), windup_blend)

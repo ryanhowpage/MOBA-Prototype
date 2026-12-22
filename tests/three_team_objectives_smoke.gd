@@ -107,12 +107,14 @@ func _run() -> void:
 		ruins.append(ruin)
 	# Green can take a ruin on a lane it doesn't play.
 	Game.pool.gold[Game.TEAM_GREEN] = 2000.0
+	green.global_position = ruins[0].global_position
 	ruins[0]._finish_recapture(green)
 	_check(ruins[0].holder == Game.TEAM_GREEN, "green can take a ruin on a lane it doesn't play")
 	ruins[0].tower.die(blue)
 	await _frames(1)
 	Game.pool.gold[Game.TEAM_BLUE] = 5000.0
 	for r in ruins:
+		blue.global_position = r.global_position
 		r._finish_recapture(blue)
 	_check(ruins.all(func(r): return r.holder == Game.TEAM_BLUE), "blue holds a ruin on each of its lanes")
 	_check(ts.teleport_destinations(Game.TEAM_BLUE).is_empty(), "by default neither ruins nor towers are teleport destinations")
