@@ -163,18 +163,18 @@ const RECIPES := {
 	"passive:parsec/dash_guard": ["C28CFF", "FFFFFF", "steam", "", "burst", ""],
 	# Bivouac (Home): cream canvas and setting foam with safety-orange seal
 	# tape ("foam"); the dome, patch and bounce draw on visuals/bivouac_fx.gd.
-	"bivouac:Q": ["FFE4A8", "FFCA3D", "foam", "dots", "burst", "wave"],
-	"bivouac:W": ["FFEF8F", "FFCA3D", "foam", "hex", "ring", ""],
-	"bivouac:E": ["F2E59A", "FFF8E8", "foam", "rings", "implode", ""],
-	"bivouac:R": ["FFF6A0", "FFCA3D", "foam", "hex", "nova", ""],
-	"passive:bivouac": ["FFF1CC", "FFCA3D", "foam", "", "ring", ""],
-	"passive:bivouac/ripple": ["FFF4D8", "FFDB70", "foam", "", "burst", ""],
-	"passive:bivouac/off": ["E8D6A8", "8A7A64", "foam", "", "implode", ""],
-	"astronaut:Q": ["FFEC7A", "FFFFFF", "stars", "", "ring", "claw"],
-	"astronaut:W": ["9FFCFF", "FFE6A8", "stars", "rings", "wings", ""],
-	"astronaut:E": ["FFE44A", "B8F0FF", "stars", "", "burst", "orb"],
-	"astronaut:R": ["E8F4FF", "FFEC7A", "stars", "chevrons", "nova", ""],
-	"passive:astronaut": ["F2F6FF", "FFEC7A", "stars", "", "crown", ""],
+	"bivouac:Q": ["FFE4A8", "FFCA3D", "foam", "seal", "kit", "foam"],
+	"bivouac:W": ["FFEF8F", "FFCA3D", "foam", "patchwork", "kit", ""],
+	"bivouac:E": ["F2E59A", "FFCA3D", "foam", "bounce", "kit", ""],
+	"bivouac:R": ["FFF6A0", "FFCA3D", "foam", "canvas", "kit", ""],
+	"passive:bivouac": ["FFF1CC", "FFCA3D", "foam", "pressure", "kit", ""],
+	"passive:bivouac/ripple": ["FFF4D8", "FFDB70", "foam", "dent", "kit", ""],
+	"passive:bivouac/off": ["E8D6A8", "8A7A64", "foam", "valve", "kit", ""],
+	"astronaut:Q": ["FFEC7A", "FFFFFF", "stars", "leash", "kit", "carabiner"],
+	"astronaut:W": ["FFD98A", "9FFCFF", "stars", "lifering", "kit", ""],
+	"astronaut:E": ["FFE44A", "B8F0FF", "stars", "thrust", "kit", "thruster"],
+	"astronaut:R": ["E8F4FF", "FFEC7A", "stars", "runway", "kit", ""],
+	"passive:astronaut": ["F2F6FF", "FFEC7A", "stars", "charge", "kit", ""],
 	# Nebula-Touched update: violet nebula accents over each champion's light.
 	"wane:Q": ["AE6BFF", "E8ECF4", "dusk", "", "spiral", "star"],
 	"wane:W": ["692FB0", "AE6BFF", "dusk", "vortex", "sigil", ""],
@@ -275,11 +275,11 @@ const RECIPES := {
 	"goobler:R": ["C81E6A", "FFC23A", "debris", "waves", "nova", ""],
 	"passive:goobler": ["FFE9A8", "FFBA3A", "debris", "", "spiral", ""],
 	# Capcom: mission-control gold with comm chevrons ("signal").
-	"capcom:Q": ["FFF06A", "FFFFFF", "signal", "reticle", "pillar", ""],
-	"capcom:W": ["FFF7A0", "8AFEFF", "signal", "", "burst", "singularity"],
-	"capcom:E": ["FFF2C0", "8AFFDE", "signal", "rings", "ring", ""],
-	"capcom:R": ["D2FF4A", "FFFFFF", "signal", "grid", "nova", ""],
-	"passive:capcom": ["FFF58F", "FFFFFF", "signal", "", "crown", ""],
+	"capcom:Q": ["FFF06A", "FFFFFF", "signal", "airdrop", "kit", ""],
+	"capcom:W": ["FFF7A0", "8AFEFF", "signal", "comms", "kit", "radio"],
+	"capcom:E": ["FFF2C0", "8AFFDE", "signal", "beacon", "kit", ""],
+	"capcom:R": ["D2FF4A", "8AFEFF", "signal", "resupply", "kit", ""],
+	"passive:capcom": ["FFF58F", "FFFFFF", "signal", "manifest", "kit", ""],
 	# Accretor: copper hull fragments drawn inward ("accrete").
 	"accretor:Q": ["E0BE5A", "FFEAA0", "accrete", "vortex", "implode", ""],
 	"accretor:W": ["C09F48", "FFE790", "accrete", "hex", "pillar", ""],
@@ -290,11 +290,11 @@ const RECIPES := {
 	"passive:accretor/accrete_drop": ["B89748", "FFE0C0", "accrete", "", "burst", ""],
 	"passive:accretor/accrete": ["FFDF80", "FFFFFF", "accrete", "", "crown", ""],
 	# Q.U.I.N.N.: sand-gold planetary dust kicked up by treads ("dust").
-	"rover:Q": ["E8D770", "FFFFFF", "dust", "rings", "burst", "orb"],
-	"rover:W": ["C8BA70", "FFF2A0", "dust", "dots", "ring", ""],
-	"rover:E": ["F0E390", "8AF3FF", "dust", "", "implode", "claw"],
-	"rover:R": ["D8C448", "FFF0C0", "dust", "cracks", "pillar", ""],
-	"passive:rover": ["E0D380", "FFFFFF", "dust", "", "crown", ""],
+	"rover:Q": ["E8D770", "FFFFFF", "dust", "furrow", "kit", ""],
+	"rover:W": ["C8BA70", "FFF2A0", "dust", "duststorm", "kit", ""],
+	"rover:E": ["F0E390", "8AF3FF", "dust", "drum", "kit", "winch"],
+	"rover:R": ["D8C448", "FFF0C0", "dust", "borehole", "kit", ""],
+	"passive:rover": ["E0D380", "FFFFFF", "dust", "tread", "kit", ""],
 
 	"vigil:Q": ["814FB8", "4FEDF7", "crystal", "chevrons", "pillar", ""],
 	"vigil:W": ["CA9CFF", "FFFFFF", "crystal", "cracks", "ring", ""],
@@ -567,12 +567,12 @@ const RECIPES := {
 	# on the "scree" motif (rock chunks and snow). Rockfall's rings, Axe
 	# Drop's crack, Bound's chevrons, Peak Drop's beacon reticle; Second
 	# Wind's gold shell with a green-white regen mist (AbilityFx summit_*).
-	"summit:Q": ["F2D844", "E8F4FF", "scree", "rings", "burst", ""],
-	"summit:W": ["FFEC7A", "E8F4FF", "scree", "cracks", "implode", ""],
-	"summit:E": ["E8D76A", "FFFFFF", "scree", "chevrons", "wings", ""],
-	"summit:R": ["FFE85A", "D9933A", "scree", "reticle", "pillar", ""],
-	"passive:summit": ["FFF2A0", "E8F4FF", "scree", "", "crown", ""],
-	"passive:summit/second_wind": ["FFEC7A", "C8FFE0", "scree", "hex", "nova", ""],
+	"summit:Q": ["F2D844", "E8F4FF", "scree", "scarp", "kit", ""],
+	"summit:W": ["FFEC7A", "E8F4FF", "scree", "fissure", "kit", ""],
+	"summit:E": ["E8D76A", "FFFFFF", "scree", "crampon", "kit", ""],
+	"summit:R": ["FFE85A", "D9933A", "scree", "peak", "kit", ""],
+	"passive:summit": ["FFF2A0", "E8F4FF", "scree", "cairn", "kit", ""],
+	"passive:summit/second_wind": ["FFEC7A", "C8FFE0", "scree", "gale", "kit", ""],
 	# Avalanche talent: Peak Drop's landing leaves a snowy slow field.
 	"summit:R/well": ["E0D060", "E8F4FF", "scree", "dots", "sigil", ""],
 	# Strafe (DEV): hot gunmetal orange, twin SMGs. The Right gun's tracers

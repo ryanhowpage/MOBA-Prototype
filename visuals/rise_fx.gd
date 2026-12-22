@@ -128,6 +128,36 @@ static func slab() -> ArrayMesh:
 			_face(st, [front[j], front[i], back[i], back[j]]))
 
 
+## A squat boulder, one unit tall and about as wide.
+static func boulder() -> ArrayMesh:
+	return _rock("boulder", [[0.0, 0.44], [0.38, 0.56], [0.76, 0.40]])
+
+
+## A jagged crag that comes to a point.
+static func crag() -> ArrayMesh:
+	return _rock("crag", [[0.0, 0.50], [0.34, 0.40], [0.70, 0.19]])
+
+
+## Rough rock from rows of [height, how wide], closed at the top.
+static func _rock(key: String, shape: Array) -> ArrayMesh:
+	return _made(key, func(st: SurfaceTool) -> void:
+		var rows := []
+		for row: Array in shape:
+			var at := []
+			for i in 7:
+				var k := i + rows.size() * 7
+				var a := TAU * (i + 0.45 * rows.size() + 0.35 * (odd(k) - 0.5)) / 7.0
+				var r: float = row[1] * (0.78 + 0.44 * odd(k * 3 + 1))
+				at.append(Vector3(cos(a) * r, row[0] + (0.2 * (odd(k * 5) - 0.5) if row[0] > 0.0 else 0.0), sin(a) * r))
+			rows.append(at)
+		for i in 7:
+			var j := (i + 1) % 7
+			for k in rows.size() - 1:
+				_face(st, [rows[k][i], rows[k][j], rows[k + 1][i]])
+				_face(st, [rows[k][j], rows[k + 1][j], rows[k + 1][i]])
+			_face(st, [rows[-1][i], rows[-1][j], Vector3(0.05, 1.0, -0.04)]))
+
+
 ## One flat face from its corners in order (clockwise seen from outside).
 static func _face(st: SurfaceTool, v: Array) -> void:
 	var n: Vector3 = (v[2] - v[0]).cross(v[1] - v[0]).normalized()
