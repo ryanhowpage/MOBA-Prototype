@@ -24,7 +24,7 @@ const ARC_STEP := 0.1
 ## wide, running `extend` meters past both ends.
 static func mesh(points: PackedVector3Array, width: float, extend: float) -> ArrayMesh:
 	var path := centerline(points, width, extend)
-	var hw := width * 0.5
+	var rims := _edges(path, width * 0.5)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var along := 0.0
@@ -32,20 +32,8 @@ static func mesh(points: PackedVector3Array, width: float, extend: float) -> Arr
 	for i in n:
 		if i > 0:
 			along += path[i].distance_to(path[i - 1])
-		var t := Vector2.ZERO
-		if i > 0:
-			t += (path[i] - path[i - 1]).normalized()
-		if i < n - 1:
-			t += (path[i + 1] - path[i]).normalized()
-		t = t.normalized()
-		var side := Vector2(-t.y, t.x)
-		# Keep the width true where two pieces meet at a small angle.
-		if i > 0 and i < n - 1:
-			var seg := (path[i + 1] - path[i]).normalized()
-			side /= maxf(side.dot(Vector2(-seg.y, seg.x)), 0.5)
 		for k in 2:
-			var s := -1.0 if k == 0 else 1.0
-			var p := path[i] + side * hw * s
+			var p: Vector2 = rims[k][i]
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(along, float(k)))
 			st.add_vertex(Vector3(p.x, 0.0, p.y))
@@ -59,6 +47,39 @@ static func mesh(points: PackedVector3Array, width: float, extend: float) -> Arr
 		st.add_index(a + 2)
 		st.add_index(a + 3)
 	return st.commit()
+
+
+## The ground a ribbon covers `hw` to either side of `path` (see centerline),
+## as one polygon.
+static func footprint(path: PackedVector2Array, hw: float) -> PackedVector2Array:
+	var rims := _edges(path, hw)
+	var out := rims[0]
+	var back := rims[1]
+	back.reverse()
+	out.append_array(back)
+	return out
+
+
+## The two long edges of a ribbon along `path`, `hw` to either side of it.
+static func _edges(path: PackedVector2Array, hw: float) -> Array[PackedVector2Array]:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	var n := path.size()
+	for i in n:
+		var t := Vector2.ZERO
+		if i > 0:
+			t += (path[i] - path[i - 1]).normalized()
+		if i < n - 1:
+			t += (path[i + 1] - path[i]).normalized()
+		t = t.normalized()
+		var side := Vector2(-t.y, t.x)
+		# Keep the width true where two pieces meet at a small angle.
+		if i > 0 and i < n - 1:
+			var seg := (path[i + 1] - path[i]).normalized()
+			side /= maxf(side.dot(Vector2(-seg.y, seg.x)), 0.5)
+		left.append(path[i] - side * hw)
+		right.append(path[i] + side * hw)
+	return [left, right]
 
 
 ## The ribbon's middle line on the ground plane: the lane's points, pushed
