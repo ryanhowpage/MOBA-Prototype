@@ -1,9 +1,10 @@
 class_name RankedOverlay
 extends CanvasLayer
-## Ranked on top of whatever is open: a bar while the player waits in the
-## queue (the queue keeps running in the Practice Range and bot matches), the
-## Match Found box with Accept and Decline, and a bar to rejoin a match that is
-## still running. Shows what RankedClient knows; nothing is decided here.
+## The queues on top of whatever is open: a bar while the player waits in one
+## (it keeps running in the Practice Range and bot matches), the Match Found
+## box with Accept and Decline, a bar to rejoin a match that is still running
+## and one for a party invite. Shows what RankedClient knows; nothing is
+## decided here.
 
 ## Seconds in the queue before the bar suggests a bot match meanwhile.
 const LONG_WAIT := 600.0
@@ -16,6 +17,7 @@ var client: RankedClient
 var _bar := PanelContainer.new()
 var _bar_text := DarkRelay.label("", DarkRelay.FS_BODY)
 var _bar_button := Button.new()
+var _bar_decline := Button.new()
 var _found := Control.new()
 var _found_title := DarkRelay.title_label("", DarkRelay.FS_HERO, DarkRelay.GOLD)
 var _found_text := DarkRelay.label("", DarkRelay.FS_SUB)
@@ -51,14 +53,23 @@ func _build_bar() -> void:
 	row.add_theme_constant_override("separation", DarkRelay.SP_4)
 	_bar.add_child(row)
 	row.add_child(_bar_text)
-	_bar_button.focus_mode = Control.FOCUS_NONE
-	_bar_button.custom_minimum_size.y = DarkRelay.H_SM
-	_bar_button.pressed.connect(func() -> void:
-		if client.queue_state() == "ready":
+	_bar_button.pressed.connect(_on_bar)
+	_bar_decline.text = "Decline"
+	_bar_decline.pressed.connect(func() -> void: client.act("pair", {"action": "decline"}))
+	for b: Button in [_bar_button, _bar_decline]:
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size.y = DarkRelay.H_SM
+		row.add_child(b)
+
+
+func _on_bar() -> void:
+	match client.queue_state():
+		"ready":
 			client.join()
-		else:
-			client.act("leave"))
-	row.add_child(_bar_button)
+		"idle":
+			client.act("pair", {"action": "accept"})
+		_:
+			client.act("leave")
 
 
 func _build_found() -> void:
@@ -121,8 +132,13 @@ func _build_found() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _bar.visible or _found.visible or client.queue_state() != "idle":
+	if _bar.visible or _found.visible or client.queue_state() != "idle" or _invite() != "":
 		_show_state()
+
+
+## Who invited us to their party, "" if nobody did.
+func _invite() -> String:
+	return str(client.state.get("pair", {}).get("invite", "")) if client.queue_state() == "idle" and client.party().is_empty() else ""
 
 
 func _show_state() -> void:
@@ -131,12 +147,16 @@ func _show_state() -> void:
 	var online := net != null and net.is_client()
 	var rejoin: bool = q.state == "ready"
 	_found.visible = q.state in ["found", "starting"]
-	# The Ranked screen shows the queue itself.
-	_bar.visible = not online and (q.state == "queued" and not client.watching or rejoin)
+	var invite := _invite()
+	# The Ranked and Unranked screens show the queue and the party themselves.
+	_bar.visible = not online and (not client.watching and (q.state == "queued" or invite != "") or rejoin)
 	if _bar.visible:
 		_bar.offset_top = TOP_MENU if get_tree().current_scene is MainMenu else TOP_MATCH
-		_bar_text.text = bar_text(q, client.now())
+		_bar_text.text = bar_text(q, client.now()) if invite == "" else "%s Invites You To Their Party" % invite
 		_bar_button.text = "Rejoin" if rejoin else "Leave Queue"
+		if invite != "":
+			_bar_button.text = "Join"
+		_bar_decline.visible = invite != ""
 	if not _found.visible:
 		return
 	var accepted: bool = q.get("accepted", false)
@@ -146,6 +166,9 @@ func _show_state() -> void:
 	var starting: bool = q.state == "starting"
 	_found_title.text = "Match Starting" if starting else "Match Found"
 	_found_text.text = "Everyone Is In. Setting Up The Server" if starting else "%d Of %d Accepted" % [count, needed]
+	var bots := int(q.get("bots", 0))
+	if bots > 0 and not starting:
+		_found_text.text += "  ·  %d Bot%s" % [bots, "" if bots == 1 else "s"]
 	_accept.visible = not starting
 	_decline.visible = not starting and not accepted
 	_accept.disabled = accepted
@@ -158,13 +181,15 @@ func _show_state() -> void:
 		pip.custom_minimum_size = Vector2(28, 8)
 		_pips.add_child(pip)
 	for i in _pips.get_child_count():
+		_pips.get_child(i).visible = i < needed
 		_pips.get_child(i).color = DarkRelay.GOLD if starting or i < count else DarkRelay.HULL_EDGE
 
 
 static func bar_text(q: Dictionary, now: float) -> String:
+	var queue := str(q.get("mode", RankedMatch.RANKED)).capitalize()
 	if q.state == "ready":
-		return "Your Ranked Match Is Still Running"
+		return "Your %s Match Is Still Running" % queue
 	var waited := now - float(q.get("since", now))
 	var n := int(q.get("searching", 0))
-	var text := "In Ranked Queue %s  ·  %d Player%s Searching" % [RankedClient.clock(waited), n, "" if n == 1 else "s"]
+	var text := "In %s Queue %s  ·  %d Player%s Searching" % [queue, RankedClient.clock(waited), n, "" if n == 1 else "s"]
 	return text + "  ·  Play Vs Bots While You Wait" if waited >= LONG_WAIT else text

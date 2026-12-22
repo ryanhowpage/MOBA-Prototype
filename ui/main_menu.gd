@@ -103,7 +103,9 @@ var _collection_box := VBoxContainer.new()
 var _play_button: Button
 var _tutorial_button: Button
 var _collection_button: Button
-## Play > Ranked. Hidden while ranked is switched off (RankedClient.available).
+## Play > Unranked and Play > Ranked. Each is hidden while its queue is
+## switched off (RankedClient.available).
+var _unranked_button: Button
 var _ranked_button: Button
 var _online_button: Button
 ## Your level, badge and Keys, top right. Hidden without an account.
@@ -195,8 +197,10 @@ func _setup_net() -> void:
 	var ranked := RankedClient.instance(get_tree())
 	ranked.changed.connect(_show_ranked)
 	_show_ranked()
-	if ranked.show_result:
+	if ranked.open_screen == RankedMatch.RANKED:
 		open_ranked()
+	elif ranked.open_screen == RankedMatch.UNRANKED:
+		open_unranked()
 	ranked.refresh()
 	if not _cli_join_checked:
 		_cli_join_checked = true
@@ -315,14 +319,19 @@ func _build() -> void:
 	_collection_button = _button("Collection", func(): _show_list(_collection_box))
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
-	_play_box.add_child(_single_player_button())
-	_online_button = _button("Online", _show_join)
-	_play_box.add_child(_online_button)
+	_unranked_button = _button("Unranked", open_unranked)
+	_unranked_button.name = "UnrankedButton"
+	_unranked_button.tooltip_text = NewContent.tag_feature("Find A 5v5 Match, Alone Or With Up To Four Friends", "unranked")
+	_unranked_button.hide()
+	_play_box.add_child(_unranked_button)
 	_ranked_button = _button("Ranked", open_ranked)
 	_ranked_button.name = "RankedButton"
 	_ranked_button.tooltip_text = NewContent.tag_feature("Climb From Orbit To Galactic In Full 5v5 Matches, Alone Or With A Friend", "ranked")
 	_ranked_button.hide()
 	_play_box.add_child(_ranked_button)
+	_play_box.add_child(_single_player_button())
+	_online_button = _button("Online", _show_join)
+	_play_box.add_child(_online_button)
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
 	_play_box.add_child(practice)
@@ -946,7 +955,7 @@ func _uncover() -> void:
 		if other != null and not other.is_queued_for_deletion():
 			return
 	for c in get_children():
-		if (c is ItemsScreen or c is ProfileScreen or c is RankedScreen) and not c.is_queued_for_deletion():
+		if (c is ItemsScreen or c is ProfileScreen or c is QueueScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
 	_chip.show_state(AccountProgress.current())
@@ -980,11 +989,20 @@ func open_ranked() -> void:
 	_cover_with(RankedScreen.new())
 
 
+## Opens the Unranked screen (ui/unranked_screen.gd) over the menu.
+func open_unranked() -> void:
+	_cover_with(UnrankedScreen.new())
+
+
 func _show_ranked() -> void:
-	_ranked_button.visible = RankedClient.instance(get_tree()).available()
+	var client := RankedClient.instance(get_tree())
+	_ranked_button.visible = client.available()
+	_unranked_button.visible = client.available(RankedMatch.UNRANKED)
+	# With a queue next to it, "Online" is the place for your own matches.
+	_online_button.text = "Custom Match" if _unranked_button.visible else "Online"
 
 
-## Connects to our ranked match ("host:port"), closing whatever covers the
+## Connects to our match from a queue ("host:port"), closing whatever covers the
 ## menu. Returns false while the menu is still setting up.
 func join_ranked(address: String) -> bool:
 	var split := address.rfind(":")
@@ -993,7 +1011,7 @@ func join_ranked(address: String) -> bool:
 	MatchLoading.cancel(self)
 	_cancel_connect()
 	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is RankedScreen or c is DraftTool or c is PatchNotesScreen:
+		if c is ItemsScreen or c is ProfileScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
 			c.queue_free()
 	close_champions()
 	_show_join()
