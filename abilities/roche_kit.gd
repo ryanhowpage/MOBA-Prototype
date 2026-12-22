@@ -130,11 +130,12 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 					continue
 				if Game.flat_dist(at, e.global_position) > a.radius + e.radius:
 					continue
-				if e.is_champion and e.shield > 0.0:
+				if e.is_champion and e.shield > 0.0 and not e.can_parry_hit(c):
 					var cut := minf(e.shield, shatter)
 					e.shield -= cut
 					Game.emit_fx("passive", c, e.global_position, {"effect": "shatter", "target": e, "amount": cut})
-				AbilityRunner.hit(c, e, base, a)
+				if not AbilityRunner.hit(c, e, base, a):
+					continue
 				if e.alive and not e.in_stasis() and e.cc_immune_time <= 0.0 and a.pull_distance > 0.0:
 					var to_c: Vector3 = at - e.global_position
 					to_c.y = 0.0

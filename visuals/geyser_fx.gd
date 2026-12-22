@@ -91,6 +91,9 @@ static func steam_mantle(u, secs: float) -> void:
 	var root := AbilityFx.attach_root(u, secs + 0.6)
 	if root == null:
 		return
+	var watch := MantleWatch.new()
+	watch.had_shield = u.shield > 0.0
+	root.add_child(watch)
 	JetFx.burst(root, WATER, JetFx.ring(6, 0.55, 1.0, 1.9, 0.0, 0.45), 0.7)
 	_steam(root, PuffFx.ring(14, 0.7, 0.9, 4.5, 0.8), 0.9, 0.6)
 	# He turns under it, so the drift is drawn in the world's own directions.
@@ -113,6 +116,19 @@ static func steam_mantle(u, secs: float) -> void:
 	tw.tween_property(ring, "transparency", 0.0, 0.1)
 	tw.tween_interval(maxf(secs - 0.5, 0.1))
 	tw.tween_property(ring, "transparency", 1.0, 0.4)
+
+
+## The steam stops the moment his shield breaks.
+class MantleWatch extends Node:
+	var had_shield := false
+
+	func _process(_delta: float) -> void:
+		var unit := get_parent().get_parent()
+		# A puppet's cast can arrive before its shield snapshot.
+		if unit.get("shield") > 0.0:
+			had_shield = true
+		elif had_shield or unit.get("puppet") != true:
+			get_parent().queue_free()
 
 
 # --------------------------------------------------------------- passives

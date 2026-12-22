@@ -80,7 +80,9 @@ void fragment() {
 ## Kinds drawn as a strip from the Voyager out to cast_range.
 const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "pod_spike", "ripcord", "evac", "siren_pulse", "all_hands"]
 ## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
-const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight"]
+const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight",
+	"red_alert", "red_light", "dock_ring", "roche_limit", "shield", "redline", "inversion"]
+const NO_SHAPE_KINDS := ["hot_mags", "twin_overclock", "empower", "brood_shift", "solar_sail", "radar_blackout", "phase_change", "parry"]
 
 var champ = null
 var ability: AbilityData = null
@@ -135,7 +137,10 @@ func _build() -> void:
 	var a := ability
 	if a == null:
 		return
-	if DroneDruidKit.is_spawn(a) or a.kind in ["hot_mags", "twin_overclock", "empower", "brood_shift"]:
+	if DroneDruidKit.is_spawn(a) or a.kind in NO_SHAPE_KINDS:
+		return
+	# Ballast roots around his shield. Ranged haste targets an ally or a zone.
+	if (a.kind == "shield" and a.root_duration <= 0.0) or (a.kind == "haste" and a.cast_range <= 0.0):
 		return
 	var reach := DrogueKit.cast_range(champ, a.key, a)
 	_reach = reach
