@@ -35,6 +35,13 @@ var _wheels: Array[Node3D] = []
 var _bogies: Array[Node3D] = []
 var _armor_mat: StandardMaterial3D
 var _dust: CPUParticles3D
+## Loose gear on the sculpted model, for the animations: the whip antenna with
+## its three mission pennants, the radio dish, and a mud flap behind each back
+## wheel ([right, left], like _bogies).
+var _antenna: Node3D
+var _pennants: Node3D
+var _dish: Node3D
+var _flaps: Array[Node3D] = []
 var _roll: float = 0.0
 var _treads_shown := 0.0
 ## How far a cast squats the hull on its suspension (the bogies rise by the
@@ -123,6 +130,11 @@ func _build() -> void:
 	for i in 3:
 		part(torus(0.04 + i * 0.03, 0.06 + i * 0.03, 10), mat_trim, Vector3(0, -0.42 + i * 0.12, 0), Vector3.ZERO, Vector3.ONE, _drill_bit)
 	_drill.visible = false
+	_antenna = pivot(Vector3(-0.39, 0.17, -0.5), _body)
+	_pennants = pivot(Vector3(0, 0.5, 0), _antenna)
+	_dish = pivot(Vector3(0.37, 0.17, -0.5), _body)
+	for i in _bogies.size():
+		_flaps.append(pivot(Vector3(0.07 * (1.0 if i == 1 else -1.0), -0.02, -0.735), _bogies[i]))
 	# Dust off the wheels while it rolls.
 	if AbilityFx.enabled():
 		_dust = CPUParticles3D.new()

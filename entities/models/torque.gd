@@ -19,6 +19,14 @@ var _wheel: Node3D
 var _spanner: Node3D
 var _lever: Node3D
 var _spin := 0.0
+## New pivots for his animations; nothing moves them yet. The bucket jaw under
+## his cab, the rain caps on his two exhausts, the hoist chain on the front of
+## his belt and the rag tucked in at the back.
+var _jaw: Node3D
+var _cap_l: Node3D
+var _cap_r: Node3D
+var _chain: Node3D
+var _rag: Node3D
 ## Seconds since the last Redline cast (the wheel glows red while it lasts).
 
 
@@ -87,6 +95,11 @@ func _build() -> void:
 	for side in [-1.0, 1.0]:
 		part(box(0.08, 0.2, 0.08), steel, Vector3(0.14 * side, 1.24, 0), Vector3.ZERO, Vector3.ONE, _spanner)
 	part(box(0.2, 0.02, 0.09), _rim_mat, Vector3(0, 1.06, 0), Vector3.ZERO, Vector3.ONE, _spanner)
+	_jaw = pivot(Vector3(0, -0.05, 0.16), head)
+	_cap_l = pivot(Vector3(0.36, 0.97, -0.315), torso)
+	_cap_r = pivot(Vector3(-0.36, 0.97, -0.315), torso)
+	_chain = pivot(Vector3(0.2, 0.1, 0.27), hips)
+	_rag = pivot(Vector3(-0.18, 0.12, -0.205), hips)
 
 
 func on_revive() -> void:
