@@ -139,7 +139,10 @@ static func rows(u) -> Array:
 	if u is Champion:
 		_item_rows(u, out)
 		_own_rows(u, out)
-	return out
+	for r in out:
+		if not is_instance_valid(r[4]):
+			r[4] = null
+	return out.filter(func(r: Array) -> bool: return r[3] > 0.0)
 
 
 ## What items and enemy Voyagers left on Voyager `u`.
@@ -305,6 +308,8 @@ func show_marks(list: Array) -> void:
 		elif KINDS[kind].ring:
 			s.ring_to(unit.radius + RING_IN + RING_STEP * slot)
 			slot += 1
+		else:
+			s.ring_to(unit.radius + RING_IN)
 		s.mine = KINDS[kind].src == "" or r[4] == Game.player or not is_instance_valid(Game.player)
 		s.aim(int(r[1]), int(r[2]), r[3])
 
@@ -519,6 +524,10 @@ class MarkSet extends Node3D:
 			_step(delta)
 		visible = _settled == false or count > 0
 		if not visible:
+			# Ready for the next first mark, without the full set's sparks.
+			_ready_now = 0.0
+			if _glow != null:
+				_glow.emitting = false
 			return
 		var warn := clampf((WARN - left) * 6.0, 0.0, 1.0) if count > 0 and not KINDS[kind].get("brief", false) else 0.0
 		for l in _layers:

@@ -2203,6 +2203,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		# the scoreboard. Allies and spectated Voyagers get a respawn timer
 		# from the same rules the server uses; ours comes in the private state.
 		victim.alive = false
+		victim.remove_meta(MarkFx.META)
 		victim.hp = 0.0
 		victim.knocked = false
 		victim.dashing = false

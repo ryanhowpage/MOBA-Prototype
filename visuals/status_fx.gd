@@ -254,7 +254,7 @@ func _process(delta: float) -> void:
 		_until_scan = _interval - fposmod(-_until_scan, _interval)
 	StatusFx.active(unit, _sample)
 	# Counts change with hits, not frames: twenty looks a second are plenty.
-	_until_marks -= delta
+	_until_marks -= maxf(delta, _interval)
 	if _until_marks <= 0.0 or _sample != _on:
 		_until_marks = MARK_INTERVAL
 		var marks := MarkFx.shown(unit)

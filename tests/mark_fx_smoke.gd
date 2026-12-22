@@ -6,10 +6,11 @@ extends Node
 ## 2. Each mark, set up in the simulation, shows on the unit with its count,
 ##    and goes when it ends.
 ## 3. The server's word on it draws the same on a client's puppet.
-## 4. Fog: a team gets no marks of a unit it can't see, and not who put a
+## 4. Big bodies, freed owners and spent sets.
+## 5. Fog: a team gets no marks of a unit it can't see, and not who put a
 ##    mark there when it can't see them.
-## 5. Statuses with a reach draw it as a thin line at that distance.
-## 6. Ten Voyagers covered in marks stay cheap.
+## 6. Statuses with a reach draw it as a thin line at that distance.
+## 7. Ten Voyagers covered in marks stay cheap.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -263,6 +264,35 @@ func _run() -> void:
 		_check(_seen(fx, kind) == 0, "%s goes when it ends" % kind)
 		client._apply_marks({})
 		_check(MarkFx.shown(puppet).is_empty(), "%s goes on the client too" % kind)
+
+	print("\n== Odd units")
+	_clear(_foe)
+	var big: StatusFx = _foe.get_node("StatusFx")
+	var body := _foe.radius
+	var corvid := _voyager("corvid", Game.TEAM_BLUE)
+	_foe.radius = 2.5
+	_foe.flock_by = corvid
+	_foe.flock_stacks = 3
+	_foe.flock_time = 60.0
+	await _look()
+	var flock: Node3D = big.get_node("MarkFx").get_node("flock")
+	_check(flock._radius > 2.5, "the drones circle outside a big body (%.2f)" % flock._radius)
+	corvid.free()
+	_extra.erase(corvid)
+	var rows := MarkFx.rows(_foe)
+	_check(rows.size() == 1 and rows[0][4] == null, "a mark outlives the Voyager who left it, without naming it")
+	_foe.flock_time = 0.0
+	_check(MarkFx.rows(_foe).is_empty(), "a mark out of time is no mark")
+	_foe.radius = body
+	_clear(_foe)
+	var sable := _voyager("sable", Game.TEAM_BLUE)
+	StackMarks.add(sable, _foe, 3, 3, 60.0)
+	await get_tree().create_timer(0.6).timeout
+	var night: Node3D = big.get_node("MarkFx").get_node("night")
+	_check(night._glow.emitting, "a full set gives off sparks")
+	_clear(_foe)
+	await get_tree().create_timer(1.0).timeout
+	_check(not night._glow.emitting, "and stops when it is spent")
 
 	print("\n== Fog")
 	_clear(_foe)
