@@ -22,6 +22,15 @@ var _yoke: Node3D
 var _blade_r: Node3D
 var _blade_l: Node3D
 
+## The sculpted mesh hangs these: the scale pans on their chains, the coat
+## tails, the string of brass weights and the post the yoke stands on.
+var _pan_l: Node3D
+var _pan_r: Node3D
+var _tail_l: Node3D
+var _tail_r: Node3D
+var _weights: Node3D
+var _post: Node3D
+
 const YOKE_REST := Vector3(0, 0.74, -0.16)
 
 
@@ -69,7 +78,13 @@ func _build() -> void:
 	part(box(0.03, 0.8, 0.02), _dark_glow, Vector3(0, -0.02, 0.5), Vector3(90, 0, 0), Vector3.ONE, _blade_l)
 	part(box(0.16, 0.04, 0.04), mat_trim, Vector3(0, -0.02, 0.06), Vector3.ZERO, Vector3.ONE, _blade_l)
 	_sword_fittings(_blade_l, dark)
-
+	# New pivots stay last, so no existing node changes its number.
+	_pan_l = pivot(Vector3(0.54, 0, 0), _yoke)
+	_pan_r = pivot(Vector3(-0.54, 0, 0), _yoke)
+	_tail_l = pivot(Vector3(0, 0.03, -0.125), leg_l)
+	_tail_r = pivot(Vector3(0, 0.03, -0.125), leg_r)
+	_weights = pivot(Vector3(-0.2, 0.03, 0.07), hips)
+	_post = pivot(YOKE_REST, torso)
 
 
 ## Point, grip, pommel and guard tips for a blade built along the pivot's +Z.
@@ -108,6 +123,16 @@ func _pose(_delta: float) -> void:
 		pans = _cast_pose()
 	_bright.emission_energy_multiplier = 2.6 + windup_blend * 3.0 + (2.0 if guarding else 0.0) + pans
 	_dark_glow.emission_energy_multiplier = 1.6 + attack_kick * 2.0 + cast_pulse * 2.5 + pans
+	_hang_pans()
+
+
+## The pans hang straight down however the yoke tips, and the post slides up
+## out of its sheath with it.
+func _hang_pans() -> void:
+	var level := Vector3(-torso.rotation.x, 0.0, -_yoke.rotation.z - torso.rotation.z)
+	_pan_l.rotation = level
+	_pan_r.rotation = level
+	_post.position.y = _yoke.position.y
 
 
 ## The ability poses, over the walk, idle and parry stance. Returns extra
@@ -191,6 +216,7 @@ func _death_extra(d: float) -> void:
 	var tip := ease01((d - 0.05) / 0.5)
 	_yoke.rotation.z = lerpf(_yoke.rotation.z, 1.1, tip)
 	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, -0.05 * tip)
+	_hang_pans()
 
 
 ## Strength of the idle flourish for this model's own idle touch: the same

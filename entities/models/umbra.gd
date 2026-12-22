@@ -22,6 +22,13 @@ var _corona_mat: StandardMaterial3D
 var _stars: Array[MeshInstance3D] = []
 var _gauntlet_mat: StandardMaterial3D
 var _pauldrons: Array[Node3D] = []
+## Pivots of the sculpted mesh (tools/voyager_meshes/voyagers/umbra.py). The
+## halo is the eclipse behind his disc: it goes where the corona ring goes but
+## always shows its face. The rest hang free, for animation to swing.
+var _halo: Node3D
+var _mantle: Node3D
+var _cone: Node3D
+var _charms: Node3D
 
 const CORONA_REST := Vector3(0, 0.02, -0.06)
 
@@ -71,6 +78,11 @@ func _build() -> void:
 	for hand in [hand_l, hand_r]:
 		part(box(0.17, 0.17, 0.2), mat_hull, Vector3(0, -0.02, 0.02), Vector3.ZERO, Vector3.ONE, hand)
 		part(box(0.18, 0.02, 0.05), _gauntlet_mat, Vector3(0, 0.05, 0.1), Vector3.ZERO, Vector3.ONE, hand)
+	# New pivots go last: the numbers of the nodes above must not change.
+	_halo = pivot(CORONA_REST, head)
+	_mantle = pivot(Vector3(0, 0.5, -0.17), torso)
+	_cone = pivot(Vector3(0, 0.03, -0.2), head)
+	_charms = pivot(Vector3(0.23, 0.0, 0.1), hips)
 
 
 func _pose(_delta: float) -> void:
@@ -114,6 +126,16 @@ func _pose(_delta: float) -> void:
 		grip += add * 0.5
 	_corona_mat.emission_energy_multiplier = glow
 	_gauntlet_mat.emission_energy_multiplier = grip
+	_follow_corona()
+
+
+## The halo takes the corona ring's place and size without its spin, and tips
+## back part of the way when the ring lies flat over his fist (R), so it shows.
+func _follow_corona() -> void:
+	_halo.position = _corona.position
+	_halo.scale = _corona.scale
+	_halo.rotation = Vector3((_corona.rotation.x - PI * 0.5) * 0.55, 0.0, 0.12 * sin(time * 0.6))
+	_halo.visible = _corona.visible
 
 
 ## The ability poses, over the walk and idle. Returns extra corona glow.
@@ -189,3 +211,4 @@ func _cast_pose() -> float:
 func _death_extra(d: float) -> void:
 	# The corona flickers out as he sinks into shadow.
 	_corona.visible = fmod(d * 9.0, 1.0) < maxf(0.0, 1.0 - d * 1.2)
+	_follow_corona()
