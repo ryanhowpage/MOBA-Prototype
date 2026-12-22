@@ -304,6 +304,12 @@ func _run() -> void:
 	screen.add_item(Shop.get_item("quarantine_field"))
 	_check(screen._total.text == "1500 g" and screen._step_costs == [400, 1100], "the curve and total credit Vital Cell once")
 	var first_row := screen._rows.get_child(1)
+	var second_row := screen._rows.get_child(2)
+	var upgrade_price := false
+	for label in second_row.find_children("*", "Label", true, false):
+		if label.text == "1100":
+			upgrade_price = true
+	_check(upgrade_price, "V59 upgrade row shows the remaining cost")
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true

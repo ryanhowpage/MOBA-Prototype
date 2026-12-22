@@ -869,7 +869,7 @@ func _show_details() -> void:
 	var classes := Shop.classes_of(selected)
 	if not classes.is_empty():
 		info.append("shop tabs: " + ("all classes" if classes.size() == Shop.CLASSES.size() else ", ".join(classes)))
-	_d_info.text = " Â· ".join(info)
+	_d_info.text = " · ".join(info)
 	var stats := selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	var long_lines := PackedStringArray()
 	if stats != "":
@@ -1467,7 +1467,7 @@ func _make_row(index: int, it: ItemData) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	panel.add_child(row)
-	var num := DarkRelay.label("â‹® %d" % (index + 1), DarkRelay.FS_SMALL, COL_HINT)
+	var num := DarkRelay.label("⋮ %d" % (index + 1), DarkRelay.FS_SMALL, COL_HINT)
 	num.custom_minimum_size.x = 26
 	num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(num)
@@ -1502,7 +1502,7 @@ func _make_row(index: int, it: ItemData) -> Control:
 	w.custom_minimum_size.x = 30
 	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(w)
-	var price := DarkRelay.label(str(it.cost), 12, COL_GOLD)
+	var price := DarkRelay.label(str(_step_costs[index]), 12, COL_GOLD)
 	price.add_theme_font_override("font", DarkRelay.ui_font(600))
 	bottom.add_child(price)
 	row.add_child(_role_toggle(it))
@@ -1617,7 +1617,7 @@ func _refresh_relic() -> void:
 	var r: RelicData = _relics[_relic_pick.selected - 1] if _relic_pick.selected > 0 else null
 	_relic_icon.texture = AbilityIcons.relic(r) if r != null else null
 	_relic_icon.visible = r != null
-	_relic_note.text = "Relic Â· " + (r.effect_text_at(0).split("\n")[0] if r != null else "none chosen")
+	_relic_note.text = "Relic · " + (r.effect_text_at(0).split("\n")[0] if r != null else "none chosen")
 	_relic_note.tooltip_text = r.text_at(0) if r != null else ""
 	_relic_note.mouse_filter = Control.MOUSE_FILTER_PASS
 
