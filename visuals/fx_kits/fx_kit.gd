@@ -96,6 +96,7 @@ func cone(_cone, _root: Node3D, _rec: Dictionary) -> bool:
 ## are drawn with it. The kit then fades its own parts (zone.time_left()) and
 ## flares them when zone.flare() jumps to 1 (Flashover).
 func trail(_zone, _root: Node3D, _rec: Dictionary) -> bool:
+	return false
 
 
 ## An ability hitting `u`, under `root` at its chest, on top of the plain burst.
