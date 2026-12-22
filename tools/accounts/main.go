@@ -62,6 +62,9 @@ func (s *service) cleanup(ctx context.Context, now int64) error {
 				return err
 			}
 		}
+		if _, err := tx.Exec("DELETE FROM crashes WHERE received_at<=?", now-crashDays*86400); err != nil {
+			return err
+		}
 		_, err := tx.Exec("DELETE FROM refresh_tokens WHERE expires_at<=?", now-7*86400)
 		return err
 	})
