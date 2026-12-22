@@ -155,7 +155,7 @@ func _prepare_session(hud: Hud) -> void:
 	add_child(panel)
 
 
-## The deck: the Spire's nebula floor and center strip, a docking pad at
+## The arena: the Spire's deck and center strip, a docking pad at
 ## each end (no turrets), a firing line and range rulers by the dummies,
 ## one lane for the bots, and the Spire's rim wall.
 func _build_arena() -> void:
