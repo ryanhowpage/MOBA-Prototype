@@ -55,6 +55,18 @@ class ServerPublish(unittest.TestCase):
         self.assertEqual(need - have, set())
         self.assertFalse([n for n in have if n.startswith("test_")])
 
+    def test_account_service(self):
+        dist = self.root / "dist"
+        dist.mkdir()
+        (dist / "relay-accounts").write_bytes(b"service")
+        (dist / "relay-accounts.sha256").write_text("sum")
+        self.run_tool("accounts", "--dir", str(dist))
+        out = self.folder() / "accounts"
+        self.assertEqual((out / "relay-accounts").read_bytes(), b"service")
+        self.assertFalse((out / "secrets.sealed").exists())
+        for name in ("accounts.env", "relay-accounts-update.sh", "relay-accounts.service", "use-storage.sh"):
+            self.assertTrue((out / name).exists(), name)
+
     def test_code_is_private_and_can_be_pinned(self):
         one = server_publish.server_code({"secret": "key one"})
         self.assertEqual(one, server_publish.server_code({"secret": "key one"}))

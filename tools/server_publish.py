@@ -9,6 +9,7 @@ guess:
   servers/<code>/<main|beta|event>/MOBA.x86_64          the newest build
   servers/<code>/<main|beta|event>/MOBA.x86_64.sha256   goes up last
   servers/<code>/setup/<main|dev>/<file>                deploy/server/ scripts
+  servers/<code>/accounts/<file>                        the account service
 
 The files are readable by anyone who has the address, so the code is kept like
 a password: never commit it, print it in a log or post it. It is worked out
@@ -20,6 +21,7 @@ Usage (keys as in launcher_publish.py):
   python tools/server_publish.py base                  the address, for setting up a server
   python tools/server_publish.py build --instance beta --file build/linux/MOBA.x86_64
   python tools/server_publish.py setup --ref main
+  python tools/server_publish.py accounts --dir dist
 """
 
 import argparse
@@ -98,6 +100,21 @@ def cmd_setup(args, cfg, prefix):
     print("Published %d setup files for %s." % (len(files), args.ref))
 
 
+def cmd_accounts(args, cfg, prefix):
+    """The built service in --dir plus deploy/accounts/. The checksum goes up
+    last: the account server only installs a binary that matches it."""
+    folder = os.path.join(REPO, "deploy", "accounts")
+    paths = [os.path.join(folder, n) for n in sorted(os.listdir(folder))]
+    paths += [os.path.join(args.dir, n) for n in ("relay-accounts", "secrets.sealed", "relay-accounts.sha256")]
+    for path in paths:
+        name = os.path.basename(path)
+        if name == "secrets.sealed" and not os.path.exists(path):
+            continue  # a release may leave it out; the server keeps the one it has
+        kind = "application/octet-stream" if name in ("relay-accounts", "secrets.sealed") else TEXT
+        storage.put(cfg, "%s/accounts/%s" % (prefix, name), path, kind, no_cache=True)
+    print("Published the account service (%d files)." % len(paths))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--env-file", default=storage.DEFAULT_ENV_FILE)
@@ -108,10 +125,12 @@ def main(argv=None):
     b.add_argument("--file", required=True)
     s = sub.add_parser("setup", help="publish the setup files in deploy/server/")
     s.add_argument("--ref", required=True, choices=("main", "dev"))
+    a = sub.add_parser("accounts", help="publish the account service")
+    a.add_argument("--dir", required=True, help="folder with relay-accounts and relay-accounts.sha256")
     args = p.parse_args(argv)
     cfg = storage.load_config(args.env_file)
     prefix = "servers/" + server_code(cfg)
-    {"base": cmd_base, "build": cmd_build, "setup": cmd_setup}[args.cmd](args, cfg, prefix)
+    {"base": cmd_base, "build": cmd_build, "setup": cmd_setup, "accounts": cmd_accounts}[args.cmd](args, cfg, prefix)
 
 
 if __name__ == "__main__":
