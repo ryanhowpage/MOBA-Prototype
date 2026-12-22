@@ -37,6 +37,34 @@ def shield_break(r):  # a pane as tall as a person gives way
                        at(shards(r, 0.4, [(0, 90), (0.4, 8)], 1800, None, 0.6, "glass"), 0.02) * 1.1, thump(0.14, 150, 80, 0.035) * 0.5), "deck")
 
 
+@sound("silence_hit", -13.0, 2)
+def silence_hit(r):  # the suit's radio squeals, and is cut off
+    f = r.uniform(0.96, 1.04)
+    squeal = tone(glide(0.16, 1500 * f, 620 * f), 0.16) * line(0.16, (0, 0), (0.015, 1), (0.13, 0.8), (0.16, 0))
+    return room(r, mix(arc(r, 0.17, 1.0, [(0, 1), (0.14, 0.8), (0.17, 0)]) * 0.6, squeal * 0.3, at(mix(strike(r, "plate", 300 * f, 0.2, 0.75, 0.25), thump(0.16, 150, 62, 0.05)), 0.16)), "tight")
+
+
+@sound("taunt_hit", -12.5, 2)
+def taunt_hit(r):  # two flat warning knocks on a hull: look here
+    f = r.uniform(0.97, 1.03)
+    knock = lambda k: mix(strike(r, "iron", 330 * k * f, 0.3, 0.85, 0.2), strike(r, "bell", 262 * k * f, 0.35, 0.5, 0.14) * 0.6, thump(0.12, 180, 85, 0.035) * 0.7)
+    return room(r, mix(knock(1.0) * 0.8, at(knock(1.33), 0.11)), "deck")
+
+
+@sound("blind_hit", -13.0, 2)
+def blind_hit(r):  # the visor floods white, then its display winds down
+    f = r.uniform(0.96, 1.04)
+    down = motor(r, 0.45, glide(0.45, 95 * f, 22 * f, 0.8), 3, 0.3, [(0, 0), (0.05, 1), (0.45, 0)])
+    return room(r, mix(smack(r, 0.05, 1200, 9000, 0.012) * 0.7, strike(r, "glass", 1180 * f, 0.3, 0.6, 0.2) * 0.5, at(down, 0.04) * 0.6), "tight")
+
+
+@sound("grounded_hit", -12.5, 2)
+def grounded_hit(r):  # boot magnets seize the deck
+    f = r.uniform(0.96, 1.04)
+    pull = plasma(r, 0.3, glide(0.3, 120 * f, 60 * f), 0.3, [(0, 0), (0.05, 1), (0.3, 0)])
+    return room(r, mix(pull * 0.5, at(mix(thump(0.25, 115, 45, 0.08), strike(r, "plate", 185 * f, 0.3, 0.85, 0.4) * 0.8), 0.05), at(strike(r, "plate", 230 * f, 0.2, 0.8, 0.3), 0.12) * 0.6), "deck")
+
+
 @sound("cleanse", -13.5)
 def cleanse(r):  # a purge valve blows everything off, clean air after
     return room(r, mix(gas(r, 0.4, glide(0.4, 1500, 4200), 0.7, [(0, 1), (0.1, 0.7), (0.4, 0)]) * 0.6, whoosh(r, 0.4, 350, 1700, 0.3, 1.1, 0.4) * 0.6,

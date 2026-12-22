@@ -34,6 +34,7 @@ func _start() -> void:
 	await _landings()
 	_impacts()
 	_falls()
+	await _statuses()
 	await _bodies()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -166,6 +167,44 @@ func _falls() -> void:
 	foe.data = was
 
 
+## A silence, taunt, blinding or grounding is heard once when it starts on a
+## Voyager in sight, and never gives away one in the fog.
+func _statuses() -> void:
+	var foe = _enemy()
+	if foe == null:
+		_check(false, "there is an enemy to silence")
+		return
+	var starts := {
+		"silence": func(s: float) -> void: foe.silence_time = s,
+		"taunted": func(s: float) -> void:
+			foe.taunt_by = Game.player if s > 0.0 else null
+			foe.taunt_time = s,
+		"blinded": func(s: float) -> void: foe.blind_time = s,
+		"grounded": func(s: float) -> void: foe.grounded_time = s,
+	}
+	_check(Audio.STATUS_HITS.keys() == starts.keys(), "every status with a sound is tested")
+	# Headless matches draw no effects, so dress the enemy here.
+	var drawn := StatusFx.for_unit(foe)
+	foe.add_child(drawn)
+	for id in starts:
+		var file: String = Audio.STATUS_HITS[id]
+		_check(Audio.MIX.has(file) and id in StatusFx.IDS, "%s has a mix row and is drawn" % file)
+		for hidden in [false, true]:
+			Game.vision = Blind.new() if hidden else null
+			_heard.clear()
+			starts[id].call(5.0)
+			await _frames(3)
+			starts[id].call(5.0)
+			await _frames(3)
+			var n := _heard.filter(func(x) -> bool: return x.begins_with(file)).size()
+			_check(n == (0 if hidden else 1), "%s: %d sound(s) %s" % [id, n, "in the fog" if hidden else "in sight"])
+			starts[id].call(0.0)
+			await _frames(3)
+	drawn.free()
+	Game.vision = null
+	foe.visible = true  # the fog hid it
+
+
 func _bodies() -> void:
 	var p = Game.player
 	var b := Audio.bodies
@@ -271,6 +310,8 @@ class Blind:
 		return false
 	func point_seen(_team: int, _p: Vector2) -> bool:
 		return false
+	func sight_sources(_team: int) -> Array:
+		return []
 
 
 func _enemy():

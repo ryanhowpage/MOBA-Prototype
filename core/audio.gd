@@ -69,6 +69,8 @@ const MIX := {
 	# champions/<id>_passive[_<effect>] sound; passive_proc.wav is the soft
 	# generic chime), roots, knock-ups, cleanses and cooldown resets (BETA reworks).
 	"passive_proc": [-7.0, 0.04, 3], "root_hit": [-5.0, 0.05, 3], "knockup_hit": [-4.0, 0.05, 3],
+	"silence_hit": [-6.0, 0.05, 2], "taunt_hit": [-5.0, 0.05, 2],
+	"blind_hit": [-7.0, 0.05, 2], "grounded_hit": [-6.0, 0.05, 2],
 	"cleanse": [-8.0, 0.03, 3], "cooldown_reset": [-6.0, 0.02, 2],
 	"area_land": [-4.0, 0.08, 4], "stun_hit": [-6.0, 0.05, 3],
 	"hook_hit": [-3.0, 0.05, 2], "shield_break": [-6.0, 0.06, 3],
@@ -1079,6 +1081,11 @@ func play_reactor(id: String, unit, pos: Vector3) -> void:
 		play_at("passive_proc", pos)
 
 
+## Statuses with a sound of their own when they start on a Voyager. StatusFx
+## plays them as it draws the status, so they need no network message.
+const STATUS_HITS := {"silence": "silence_hit", "taunted": "taunt_hit", "blinded": "blind_hit", "grounded": "grounded_hit"}
+
+
 func play_status(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
@@ -1090,6 +1097,8 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 		"cooldown_reset":
 			var own := champion_sound(unit, "reset")
 			play_at(own if own != "" else "cooldown_reset", pos, 0.0, "cooldown_reset")
+		"silence", "taunted", "blinded", "grounded":
+			play_at(STATUS_HITS[kind], pos)
 
 
 ## A basic attack by `unit` (towers, minions and monsters have their own).
