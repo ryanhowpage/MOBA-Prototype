@@ -337,6 +337,8 @@ static func _beats(a: Array, b: Array) -> bool:
 
 ## One kind of mark on one unit: its pieces, as many out as there are stacks.
 class MarkSet extends Node3D:
+	## Size of Corvid's scout drones as marks, next to the model's own.
+	const DRONE := 1.6
 	var kind := ""
 	var full := 3
 	var count := 0
@@ -344,6 +346,8 @@ class MarkSet extends Node3D:
 	var mine := true
 	## Layers of pieces, each [MultiMesh, material, the stack each piece shows].
 	var _layers := []
+	## Whole models instead of pieces, each [node, transform, the stack it shows].
+	var _props := []
 	var _out := PackedFloat32Array()
 	var _speed := PackedFloat32Array()
 	var _radius := 1.0
@@ -387,13 +391,13 @@ class MarkSet extends Node3D:
 				_layer("crescent", blades, {"glow": 1.7, "bob": 0.06})
 				_motes("star", 8)
 			"flock":
-				# Her drones, circling the shoulders with their eyes on you.
-				var birds := []
+				# Her scout drones, circling the shoulders with their eyes on you.
 				for i in full:
 					var a := TAU * i / full
-					birds.append([Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.35) * Basis.from_scale(Vector3.ONE * 0.60 * _size),
-						Vector3(sin(a), 0, cos(a))), i])
-				_layer("drone", birds, {"glow": 1.3, "flap": 0.30, "bob": 0.06, "rim": 0.05})
+					var at := Transform3D(Basis(Vector3.UP, a + PI) * Basis(Vector3.RIGHT, 0.35), Vector3(sin(a), 0, cos(a)))
+					_props.append([KitProps.build("corvid_drone", KINDS[kind].hot, KINDS[kind].hot), at, i])
+					add_child(_props.back()[0])
+				_place_props()
 			"shred":
 				# Armor plates knocked loose, light showing through the cracks.
 				var plates := []
@@ -479,6 +483,13 @@ class MarkSet extends Node3D:
 			mm.set_instance_transform(i, t)
 			mm.set_instance_custom_data(i, Color(_out[layer[2][i][1]], RiseFx.odd(i), 0, 0))
 
+	func _place_props() -> void:
+		for p in _props:
+			var t: Transform3D = p[1]
+			var out: float = _out[p[2]]
+			p[0].visible = out > 0.01
+			p[0].transform = Transform3D(t.basis.scaled(Vector3.ONE * maxf(out, 0.01) * DRONE * _size), t.origin * _radius)
+
 	func _motes(tex: String, amount: int) -> void:
 		_glow = AbilityFx.particles(self, {"tex": tex, "col": KINDS[kind].hot, "ring": [0.9, 1.0], "pos": Vector3(0, 0.15, 0),
 			"amount": amount, "life": 0.7, "speed": 0.9, "dir": Vector3.UP, "spread": 12.0, "size": 0.16})
@@ -490,6 +501,7 @@ class MarkSet extends Node3D:
 		_radius = r
 		for l in _layers:
 			_place(l)
+		_place_props()
 		if _glow != null:
 			_glow.emission_ring_radius = r
 			_glow.emission_ring_inner_radius = r * 0.9
@@ -528,6 +540,10 @@ class MarkSet extends Node3D:
 				_spin += delta * lerpf(1.8, 3.6, _ready_now)
 				rotation.y = _spin
 				position.y = 0.62 * _size
+				# They blink out one last time instead of flickering like the pieces do.
+				for p in _props:
+					p[0].position.y = 0.06 * sin(_spin * 2.0 + p[2] * 2.1)
+					p[0].visible = _out[p[2]] > 0.01 and (warn <= 0.0 or fmod(left * 5.0, 1.0) < 0.6)
 
 	## Snaps new pieces out with a little overshoot and pulls spent ones in.
 	func _step(delta: float) -> void:
@@ -544,6 +560,7 @@ class MarkSet extends Node3D:
 			else:
 				_out[i] = want
 				_speed[i] = 0.0
+		_place_props()
 		for l in _layers:
 			for i in l[2].size():
 				l[0].set_instance_custom_data(i, Color(_out[l[2][i][1]], RiseFx.odd(i), 0, 0))
