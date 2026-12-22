@@ -124,7 +124,7 @@ func _load_swing(recoil: float) -> void:
 	_crate.position.y += 0.025 * fall
 	_hook.rotation = Vector3(0.32 * roll - 0.32 * recoil + sway - 0.42 * surge, 0.0, 0.1 * fall + 0.18 * tail)
 	_ledger.rotation = Vector3(-0.22 * sin(gait_phase - 0.94) * pace - 0.24 * tail, sway, -0.14 * roll - 0.13 * recoil)
-	_straps.rotation = Vector3(0.28 * fall + 0.34 * recoil + 0.53 * tail, 0.0, 0.17 * roll - sway)
+	_straps.rotation = Vector3(0.28 * sin(gait_phase - 0.81) * pace + 0.34 * recoil + 0.53 * tail, 0.0, 0.17 * roll - sway)
 
 
 ## The ability poses, over the walk and idle. The container hangs off the

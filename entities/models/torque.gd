@@ -39,6 +39,7 @@ func _build() -> void:
 	mat_trim = DarkRelay.hull_mat(Color(0.12, 0.11, 0.1))
 	humanoid({"hip": 0.72, "hip_w": 0.2, "leg_w": 0.24, "torso_w": 0.78, "torso_h": 0.6, "torso_d": 0.5, "head_r": 0.0, "arm_w": 0.2, "arm_len": 0.62})
 	stride = 0.45
+	step_scale = 1.07
 	arm_swing = 0.2
 	lean = 0.1
 	foot_lift = 0.08
@@ -48,7 +49,7 @@ func _build() -> void:
 	# and unwinds through the hips.
 	motion_style({
 		"breath_rate": 1.5, "breath": 1.6, "sway_rate": 0.6, "sway": 0.9,
-		"fidget": "chest", "fidget_every": 9.0, "fidget_len": 2.4, "bounce": 0.8,
+		"fidget": "chest", "fidget_every": 9.0, "fidget_len": 2.4, "bounce": 0.48,
 		"hip_roll": 0.4, "swagger": 0.7, "tilt": 0.7, "crouch": 0.1, "atk_lean": 0.9,
 		"atk_twist": 0.2, "atk_follow": 2.4, "cast_snap": 1.9, "cast_accent": "twist",
 		"cast_amp": 0.24,
