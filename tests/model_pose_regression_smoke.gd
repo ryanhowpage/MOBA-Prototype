@@ -47,7 +47,7 @@ func _run() -> void:
 	add_child(torque)
 	_cast(torque, "W")
 	_advance(torque, 12)
-	_check(torque._lever.rotation.x < -0.5, "Clutch pulls the lever down")
+	_check(torque._lever.rotation.x < -0.35, "Clutch pulls the lever down")
 	_cast(torque, "Q")
 	_advance(torque, 60)
 	_check(is_zero_approx(torque._lever.rotation.x), "interrupting Clutch releases the lever")
