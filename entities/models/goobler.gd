@@ -18,6 +18,9 @@ var _jet_mat: StandardMaterial3D
 var _launcher: Node3D
 var _hook: Node3D
 var _jets: Array = []
+var _bandana: Node3D
+var _lasso: Node3D
+var _antenna: Node3D
 
 
 func _build() -> void:
@@ -93,6 +96,11 @@ func _build() -> void:
 	# A headlamp and a bent antenna.
 	part(cyl(0.03, 0.03, 0.04, 8), mat_core, Vector3(-0.16, 0.16, 0.2), Vector3(90, 0, 0), Vector3.ONE, head)
 	part(cyl(0.008, 0.008, 0.24, 6), mat_trim, Vector3(0.15, 0.3, -0.1), Vector3(10, 0, -25), Vector3.ONE, head)
+	# What swings, for the sculpted body: the bandana's point on the chest, the
+	# coil of tether at the left hip, the whip antenna on the helmet.
+	_bandana = pivot(Vector3(0, 0.6, 0.235), torso)
+	_lasso = pivot(Vector3(0.19, 0.1, 0.215), hips)
+	_antenna = pivot(Vector3(0.19, 0.03, -0.09), head)
 
 
 func _pose(delta: float) -> void:

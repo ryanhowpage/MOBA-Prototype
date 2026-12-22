@@ -33,6 +33,10 @@ lane gate, core, fountain turret), JammerModel.
 
 Leave out `ids=` to export or render every model.
 
+`shark_jarvis`, `shark_javelin` and `shark_fin` belong to a Voyager: they are parts
+of Sharkbite's model (`entities/models/sharkbite.gd`), which puts them on itself
+once its own sculpted body is on. If a part of his model changes, rebuild them too.
+
 ## Modeling a model
 
 `npcs/<id>.py` defines `build(b)` with a `vm.Build` (see

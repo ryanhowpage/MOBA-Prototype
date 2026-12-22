@@ -47,6 +47,12 @@ var _spin := 0.0
 ## Seconds of afterglow on the barrels (Hot Mags) and visor (Overclock).
 var _hot := 0.0
 var _over := 0.0
+## Sculpted mesh pivots: the gloves (they turn with the wrists, so each hand
+## keeps hold of its grip), the bandana's tails and the bounty chits.
+var _fist_r: Node3D
+var _fist_l: Node3D
+var _tails: Node3D
+var _chits: Node3D
 
 
 func _build() -> void:
@@ -121,6 +127,10 @@ func _build() -> void:
 	_mag_l = g[1]
 	_flash_l = g[2]
 	_show_ammo()
+	_fist_r = pivot(Vector3(0, -0.02, 0), hand_r)
+	_fist_l = pivot(Vector3(0, -0.02, 0), hand_l)
+	_tails = pivot(Vector3(0.02, 0.05, -0.172), head)
+	_chits = pivot(Vector3(0.1, 0.17, -0.128), hips)
 
 
 ## One compact SMG under `hand`. Returns [gun pivot, mag pivot, muzzle flash].
@@ -282,6 +292,8 @@ func _pose(delta: float) -> void:
 	# after the cast poses); the idle spin turns the Right gun on top.
 	_gun_r.rotation.x = _wrist(arm_r) + _spin
 	_gun_l.rotation.x = _wrist(arm_l)
+	_fist_r.rotation.x = _wrist(arm_r)
+	_fist_l.rotation.x = _wrist(arm_l)
 	_heat_mat.emission_energy_multiplier = 0.4 + 4.0 * minf(_hot, 1.0)
 	visor_glow += 2.5 * minf(_over, 1.0) * (0.8 + 0.2 * sin(time * 20.0))
 	_stripe_mat.emission_energy_multiplier = 1.4 + 2.0 * minf(_over, 1.0)

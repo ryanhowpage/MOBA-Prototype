@@ -9,6 +9,8 @@ extends Node
 ## bones by path.
 ##   godot --headless --path . res://tools/voyager_meshes/export_rig.tscn -- ids=astronaut,keel out=/tmp/rigs
 
+const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
+
 
 func _ready() -> void:
 	var ids: Array = []
@@ -22,8 +24,7 @@ func _ready() -> void:
 	BlendedBody.enabled = false
 	SculptedBody.enabled = false
 	for id in ids:
-		var data: ChampionData = load("res://data/%s.tres" % id)
-		var m := ChampionModel.create(data, Color(0.3, 0.55, 1.0))
+		var m := AnyModel.create(id, Color(0.3, 0.55, 1.0))
 		add_child(m)
 		var nodes := []
 		for n in m.find_children("*", "Node3D", true, false):
