@@ -378,7 +378,7 @@ func _on_menu(id: int) -> void:
 	if id == 0:
 		_do("remove", {"id": _menu_for.id}, "%s Is No Longer Your Friend." % _menu_for.name)
 	elif id == 2:
-		Social.open_report({"name": _menu_for.name})
+		Social.open_report({"id": _menu_for.id, "name": _menu_for.name})
 	else:
 		_do("block", {"id": _menu_for.id}, "%s Is Blocked. Their Requests And Chat Stay Hidden." % _menu_for.name)
 

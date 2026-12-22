@@ -47,6 +47,11 @@ type report struct {
 		Team    int
 		Players []playerResult
 	}
+	// People who left and whose seat went to someone else.
+	Replaced []struct {
+		Account, Name string
+		Team          int
+	}
 }
 
 func (s *service) match(w http.ResponseWriter, r *http.Request) error {

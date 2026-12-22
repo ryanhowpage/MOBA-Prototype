@@ -39,7 +39,8 @@ const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
 function matchBox(c, m) {
 	const box = el("div", "match");
 	box.append(el("h3", "", `What the match shows · ${title(m.map || "Map")} · ${clock(m.duration_seconds)} · ${day(m.finished_at)}`));
-	const line = el("div", "", `${title(m.voyager)}, ${TEAMS[m.team] || "Team " + (m.team + 1)}, ${m.won ? "won" : "lost"}. ${m.kills} / ${m.deaths} / ${m.assists}. `);
+	const line = el("div", "", `${title(m.voyager)}, ${TEAMS[m.team] || "Team " + (m.team + 1)}, ${m.won ? "won" : "lost"}. ${m.replaced ? "" : `${m.kills} / ${m.deaths} / ${m.assists}. `}`);
+	if (m.replaced) line.append(el("span", "flag", "They left, and someone else took their seat."));
 	if (m.left) line.append(el("span", "flag", "Not there at the end. "));
 	if (m.idle) line.append(el("span", "flag", "Did nothing all match."));
 	box.append(line);
@@ -62,7 +63,7 @@ function caseBox(c) {
 	box.append(pills);
 	const said = el("div", "", el("h3", "", "What players said"));
 	for (const r of c.reports) said.append(el("div", "rep", el("b", "", r.reporter), " ",
-		el("span", "dim", `${r.match ? (r.ally ? "same team" : "enemy team") : "no match on record together"} · ${REASONS[r.reason] || r.reason} · ${day(r.at)}${r.outcome ? " · " + r.outcome : ""}`),
+		el("span", "dim", `${r.match ? (r.ally ? "same team" : "enemy team") : "no finished match on record together"} · ${REASONS[r.reason] || r.reason} · ${day(r.at)}${r.outcome ? " · " + r.outcome : ""}`),
 		el("div", r.note ? "" : "dim", r.note || "No note")));
 	const facts = el("div", "");
 	for (const m of c.matches) facts.append(matchBox(c, m));
@@ -85,8 +86,8 @@ function caseBox(c) {
 async function act(action, data) {
 	$("err").textContent = "";
 	const r = await fetch("/admin/reports/api/" + action, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
-	if (!r.ok) { const b = await r.json().catch(() => ({})); $("err").textContent = b.message || "That did not work (" + r.status + ")."; return; }
-	load(true);
+	if (!r.ok) { const b = await r.json().catch(() => ({})); $("err").textContent = b.message || "That did not work (" + r.status + ")."; }
+	if (r.ok || r.status === 409) load(true);
 }
 async function load(force) {
 	const tab = handled;

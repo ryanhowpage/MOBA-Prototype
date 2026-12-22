@@ -44,7 +44,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | POST /v1/social | Bearer session says what the player is doing (`{status, map, size, players, seats, protocol, server, open, full}`) and gets their friends, requests, lobby invites and blocked players back; `full` adds players from recent matches. The game calls it every 4 to 40 seconds. |
 | POST /v1/social/{action} | One change, answered with the same list: `request` (`{name}` or `{id}`), `accept`, `decline`, `cancel`, `remove`, `block`, `unblock`, `invite`, `dismiss` (all `{id}`), `hidden` (`{on}`), `discord` (the answer's `url` is Discord's permission page) and `discord-off`. |
-| POST /v1/reports | Bearer session with `?channel=` reports a player: `{name or id, reason, note, when}`, with `when` `match` (being played), `after` (its results screen) or empty. |
+| POST /v1/reports | Bearer session with `?channel=` reports a player: `{name or id, reason, note, match}`, with `match` the id the game server gave its players, or empty. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
 | GET /v1/ranked/me, POST /v1/ranked/queue, /leave, /accept, /pair | Bearer session with `?channel=`: the player's ranked standing, queue, pair, match and last result in one reply, and the actions that change it. See Ranked. |
@@ -96,8 +96,8 @@ Discord friends: Find Discord Friends in the game sends the player through Disco
 `reports.go` keeps what players send from Report A Player. An administrator reads them at `/admin/reports`, grouped by the reported player, and picks Dismiss, Ban or Force Rename. Nothing penalizes anyone by itself, and the reported player isn't told.
 
 - Reasons: `chat`, `away`, `griefing`, `cheating`, `name`, `other`. A note of up to 300 characters is optional. Ten reports a day per player, and one per player and match.
-- A report sent during a match is tied to it when the game server's result arrives, if both players were in it. The page then shows how the reported player did, whether they left, and what they typed.
-- Game servers send the typed chat of a match with its result. It is stored apart from the result and deleted after 14 days, unless someone in that match was reported. Chat on the results screen comes after the result, so it isn't in it.
+- In a match, the game server gives signed-in players its id and the accounts of the others who signed in; only those can be reported. The report names that match, and the page shows how the reported player did, whether they left, and what they typed once the result arrives. If either of them wasn't in it, the report loses the match. A leaver whose seat went to someone else is listed in the result's `replaced`. From the friends list, a report gets the last match the two shared in the past week, if any.
+- Game servers send the typed chat of a match with its result. It is stored apart from the result and deleted after 14 days. If someone in that match was reported, it stays until 30 days after the last of those reports was handled. Chat on the results screen comes after the result, so it isn't in it.
 
 ## Account administration
 

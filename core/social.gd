@@ -448,8 +448,8 @@ func _on_toast_gone(toast: Control) -> void:
 
 # ------------------------------------------------------------- reporting
 
-## Opens the report window for a player: {name}, and from a match its Voyager,
-## team and match = true.
+## Opens the report window for a player: {id, name}, and from a match its id
+## ("match"), their Voyager and team.
 func open_report(who: Dictionary) -> void:
 	if not _on:
 		return
@@ -465,18 +465,24 @@ func close_report() -> void:
 	_report = null
 
 
-## Sends a report to the account service. Returns "" or what to tell the player.
-func send_report(who: Dictionary, reason: String, note: String) -> String:
+## Sends a report to the account service, then blocks the player if asked, also
+## when the window has closed meanwhile. Returns {refused, block_refused}: each
+## "" or what to tell the player.
+func send_report(who: Dictionary, reason: String, note: String, block := false) -> Dictionary:
+	var out := {"refused": await _send_report(who, reason, note), "block_refused": ""}
+	if block:
+		out.block_refused = await act("block", {"id": who.id})
+	return out
+
+
+func _send_report(who: Dictionary, reason: String, note: String) -> String:
 	if not _on:
 		return "Sign In With Discord In The Launcher First."
-	var when := ""
-	if who.get("match", false):
-		when = "after" if Game.game_over else "match"
-	var reply := await _request("/v1/reports?channel=%s" % BuildChannel.id(), JSON.stringify({"name": who.name, "reason": reason, "note": note, "when": when}))
+	var reply := await _request("/v1/reports?channel=%s" % BuildChannel.id(), JSON.stringify({"id": who.id, "reason": reason, "note": note, "match": who.get("match", "")}))
 	var data: Dictionary = reply.data if reply.data is Dictionary else {}
 	if reply.code == 201 or data.get("error", "") == "reported":
-		if when != "":
-			Reports.sent[str(who.name).to_lower()] = true
+		if who.get("match", "") != "":
+			Reports.sent[who.id] = true
 		return "" if reply.code == 201 else title_case(str(data.get("message", "")))
 	return title_case(data.message) if data.get("message") is String else NO_ANSWER
 

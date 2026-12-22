@@ -39,7 +39,7 @@ var champ = null
 ## Online: a flag beside every other player opens the report window.
 var reporting := false
 
-## [Rect2, player, Voyager] per report flag drawn this frame.
+## [Rect2, person (Reports.person_on), Voyager] per report flag drawn this frame.
 var _flag_boxes: Array = []
 
 
@@ -299,10 +299,11 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 		# Who plays it, over the class: the respawn timer still shows.
 		var shown := player if c.player_name != "" else player + " (left)"
 		sub = shown if c.alive else shown + "  ·  " + sub
-		if reporting and not me:
+		var person := Reports.person_on(c)
+		if reporting and not me and not person.is_empty():
 			var flag := Rect2(size.x - 42, y + 8, 24, 24)
-			_flag_boxes.append([flag, player, c])
-			Reports.draw_flag(self, flag, player, flag.has_point(get_local_mouse_position()))
+			_flag_boxes.append([flag, person, c])
+			Reports.draw_flag(self, flag, person, flag.has_point(get_local_mouse_position()))
 	draw_string(font, Vector2(NAME_X, y + 33), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 12, COL_DIM)
 	if c.bond_badges:
 		var sub_w := minf(font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, room)
@@ -400,7 +401,7 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 		x += w + 4
 
 
-## The report flag at this spot as [Rect2, player, Voyager], or [].
+## The report flag at this spot as [Rect2, person, Voyager], or [].
 func flag_at(at: Vector2) -> Array:
 	for f in _flag_boxes:
 		if (f[0] as Rect2).has_point(at):
@@ -421,7 +422,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	accept_event()
 	if not Reports.was_sent(flag[1]):
-		Social.open_report({"name": flag[1], "voyager": flag[2].data, "team": flag[2].team, "match": true})
+		Social.open_report(flag[1].merged({"voyager": flag[2].data, "team": flag[2].team}))
 
 
 ## Hovering an item box shows the item's name, owner (and whether they are

@@ -60,6 +60,7 @@ type service struct {
 	limits         map[string]bucket
 	sweep          time.Time
 	crashes        crashSenders
+	reportsMu      sync.Mutex
 }
 
 func list(s string) map[string]bool {

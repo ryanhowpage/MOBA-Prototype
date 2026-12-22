@@ -316,7 +316,9 @@ signal disconnected
 ## 143: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title,
 ##      banner and Voyager mastery on seat cards, and the owner's look on wards.
 ## 144: private state carries "recap", what killed you (core/death_recap.gd).
-const PROTOCOL_VERSION := 144
+## 145: lobby state "report": the match's id and the signed-in players in it
+##      (core/reports.gd).
+const PROTOCOL_VERSION := 145
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -529,6 +531,11 @@ var _report_accounts := {}
 ## reads a report sees what was really said (tools/accounts/reports.go).
 var _match_chat: Array = []
 const MATCH_CHAT_MAX := 600
+## This match's id at the account service, and every signed-in player who had a
+## seat in it: {id (the Voyager's net id), account, name, team, voyager, gone}.
+## A leaver stays the one on that seat until somebody else takes it ("gone").
+var _match_id := ""
+var _match_people: Array[Dictionary] = []
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
 ## who arrives during the results screen still gets the post-game summary.
@@ -1905,7 +1912,32 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"selection": _selection_state(), "order_fixed": comp.first_team >= 0,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
 		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots, "ranked": ranked.id if ranked != null else "",
-		"queue_mode": ranked.mode if ranked != null else ""}
+		"queue_mode": ranked.mode if ranked != null else "", "report": _report_state(peer_id)}
+
+
+## Who a signed-in player can report: {match, people: {net id: [account, name]}}.
+## Empty for everyone else, so account ids stay out of replays too.
+func _report_state(peer_id: int) -> Dictionary:
+	if _match_id == "" or not phase in [PHASE_MATCH, PHASE_RESULTS] or not _peers.get(peer_id, {}).has("account"):
+		return {}
+	var people := {}
+	for who in _match_people:
+		if not who.gone:
+			people[who.id] = [who.account, who.name]
+	return {"match": _match_id, "people": people}
+
+
+## Notes who took this Voyager's seat; a guest only ends the last one's claim.
+func _note_person(p: Dictionary, champ) -> void:
+	var id: int = champ.get_meta("net_id")
+	var account: String = p.get("account", "")
+	_match_people = _match_people.filter(func(who: Dictionary) -> bool: return who.account != account)
+	for who in _match_people:
+		if who.id == id:
+			who.gone = true
+	if account != "":
+		_match_people.append({"id": id, "account": account, "name": p.name, "team": champ.team, "voyager": champ.unit_name, "gone": false})
+	_broadcast_lobby()
 
 
 ## True if spectator `peer_id` may start a match of bots only (Watch Bots):
@@ -2514,6 +2546,9 @@ func _begin_drafted_match() -> void:
 	Game.paused = false
 	draft = null
 	phase = PHASE_MATCH
+	_match_id = GameAccountService.new_match_id() if accounts != null and accounts.mode != "off" else ""
+	_match_people.clear()
+	_match_chat.clear()
 	_broadcast_lobby()
 	var built_at := Time.get_ticks_msec()
 	Game.picked_match_setup = _drafted_setup()
@@ -2586,6 +2621,8 @@ func _assign_champion(peer_id: int) -> void:
 		_report_accounts[champ.get_meta("net_id")] = p.account
 	else:
 		_report_accounts.erase(champ.get_meta("net_id"))
+	if _match_id != "":
+		_note_person(p, champ)
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team, _load_round, _load_left >= 0, _seat_loads())
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
 	print("DedicatedServer: peer %d plays %s (%s team)"
@@ -4272,6 +4309,7 @@ func _on_match_ended(team: int) -> void:
 	_finish_order_log(path if comp.event_match != "" or ranked != null else "")
 	if accounts != null and accounts.mode != "off":
 		var report := result.duplicate(true)
+		report.match_id = _match_id
 		for side in report.teams:
 			for row in side.players:
 				var played := _peers.values().any(func(p: Dictionary) -> bool: return is_instance_valid(p.champ) and p.champ.get_meta("net_id", -1) == row.id)
@@ -4282,6 +4320,10 @@ func _on_match_ended(team: int) -> void:
 		if ranked != null:
 			report["ranked"] = ranked.report()
 			ranked.over = true
+		# People whose seat went to someone else have no row of their own.
+		var seated := _report_accounts.values()
+		report["replaced"] = _match_people.filter(func(who: Dictionary) -> bool: return who.gone and not who.account in seated).map(
+			func(who: Dictionary) -> Dictionary: return {"account": who.account, "name": who.voyager, "team": who.team})
 		if not _match_chat.is_empty():
 			report["chat"] = _match_chat.duplicate()
 		accounts.submit(report)
@@ -4362,6 +4404,8 @@ func _back_to_lobby() -> void:
 	_held_labels.clear()
 	_report_accounts.clear()
 	_match_chat.clear()
+	_match_people.clear()
+	_match_id = ""
 	_selection = {}
 	_selected_first = -1
 	_last_result = []

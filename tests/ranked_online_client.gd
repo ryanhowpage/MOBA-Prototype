@@ -95,6 +95,8 @@ func _run() -> void:
 	await _until(func(): return _net.lobby.get("phase") == DedicatedServer.PHASE_MATCH, 5.0)
 	var seat: Dictionary = _net.lobby.seats[0][0]
 	_check(seat.name == "Alpha Pilot" and seat.rank == 2 and seat.step == 1, "names and ranks show once the match loads")
+	var known := func() -> Array: return _net.lobby.get("report", {}).get("people", {}).values().map(func(p: Array) -> String: return p[0])
+	_check(await _until(func(): return "a_alpha" in known.call() and "a_bravo" in known.call(), 5.0) and _net.lobby.report.match.length() == 36, "both can be reported (%s)" % [known.call()])
 	if mine == 0:
 		# Typed chat goes with the match report; quick lines don't.
 		_net.send_chat(Chat.ALL, "typed line")

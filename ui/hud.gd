@@ -1182,7 +1182,7 @@ func _process(_delta: float) -> void:
 		_overlay_open = overlay
 		_refresh_side_panels()
 	if _scores.visible:
-		_scores.reporting = online and Reports.available(DedicatedServer.instance(get_tree()))
+		_scores.reporting = online and Reports.look(DedicatedServer.instance(get_tree()))
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
@@ -1635,12 +1635,13 @@ func _show_post_game(winner_team: int) -> void:
 		_post_game.from_queue = net.queue_mode() != ""
 		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
 			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
-	_post_game.reporting = Reports.available(net)
+	_post_game.reporting = Reports.look(net)
 	if net != null:
 		for r: Dictionary in rows:
 			for u in Game.units:
 				if is_instance_valid(u) and u.is_champion and u.get_meta("net_id", -1) == int(r.id):
 					r.player = Reports.player_of(u)
+					r.person = Reports.person_on(u)
 					r.left = u.player_name == ""
 	_post_game.set_rows(rows)
 	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)

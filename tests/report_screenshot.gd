@@ -41,14 +41,17 @@ func _start() -> void:
 	var players := []
 	for t in Game.teams():
 		players.append_array(Game.units.filter(func(u) -> bool: return is_instance_valid(u) and u.is_champion and u.team == t))
+	var people := {}
 	for i in players.size():
 		players[i].player_name = NAMES[i]
 		players[i].gold += 350 + i * 217
-		Reports.note_player(players[i])
+		players[i].set_meta("net_id", i)
+		people[i] = ["a_%d" % i, NAMES[i]]
 	# Someone who left: a bot plays on.
 	players[7].player_name = ""
 	var hud: Hud = get_tree().root.find_children("*", "Hud", true, false)[0]
-	Reports.sent = {"okto": true}
+	Reports.known = {"match": "m", "people": people}
+	Reports.sent = {"a_3": true}
 	Input.action_press("scoreboard")
 	hud.set_process(false)
 	hud._scores.visible = true
@@ -57,7 +60,7 @@ func _start() -> void:
 	await _shot("scoreboard")
 	hud._scores.visible = false
 	Input.action_release("scoreboard")
-	Social.open_report({"name": "NovaKid", "voyager": players[5].data, "team": players[5].team, "match": true})
+	Social.open_report({"id": "a_5", "name": "NovaKid", "voyager": players[5].data, "team": players[5].team, "match": "m"})
 	await _frames(3)
 	Social._report.find_child("Reason_chat", true, false).button_pressed = true
 	Social._report._note.text = "Insulted our whole team in all chat after the first fight."
@@ -69,8 +72,9 @@ func _start() -> void:
 	var pg := hud._post_game
 	for r: Dictionary in pg.rows:
 		for u in players:
-			if u.get_instance_id() == r.id:
+			if u.get_meta("net_id", u.get_instance_id()) == r.id:
 				r.player = Reports.player_of(u)
+				r.person = Reports.person_on(u)
 				r.left = u.player_name == ""
 	pg.reporting = true
 	pg.set_rows(pg.rows)

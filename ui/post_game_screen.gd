@@ -93,7 +93,8 @@ var from_queue := false
 
 var _best := {}
 ## Online: a flag beside every other player opens the report window. Rows then
-## carry "player" (who played it, "" for a bot) and "left".
+## carry "player" (who played it, "" for a bot), "left" and "person"
+## (Reports.person_on: {} without a checked sign-in).
 var reporting := false
 
 var _flag_rects := []  ## [Rect2 in pixels, row]
@@ -613,11 +614,12 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 		name_text = r.name
 	if player != "":
 		_text(font, Vector2(c0[1] + 38, y + 29), player + (" (left)" if r.get("left", false) else ""), DarkRelay.FS_MICRO, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT, room)
-		if reporting and not _is_me(r):
+		var person: Dictionary = r.get("person", {})
+		if reporting and not _is_me(r) and not person.is_empty():
 			var flag := Rect2(_w - 40, y + 5, 24, 24)
 			var pixels := Rect2(flag.position * _s, flag.size * _s)
 			_flag_rects.append([pixels, r])
-			Reports.draw_flag(self, flag, player, pixels.has_point(get_local_mouse_position()))
+			Reports.draw_flag(self, flag, person, pixels.has_point(get_local_mouse_position()))
 	_text(name_font, Vector2(c0[1] + 38, y + 16 if player != "" else base), name_text, 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, room)
 	var nw := minf(_text_w(name_font, name_text, 15), room)
 	if account != "":
@@ -689,15 +691,15 @@ func _gui_input(event: InputEvent) -> void:
 	if r.is_empty():
 		return
 	accept_event()
-	if not Reports.was_sent(r.player):
+	if not Reports.was_sent(r.person):
 		var path: String = r.get("champion", "")
-		Social.open_report({"name": r.player, "voyager": load(path) if ResourceLoader.exists(path) else null, "team": int(r.team), "match": true})
+		Social.open_report(r.person.merged({"voyager": load(path) if ResourceLoader.exists(path) else null, "team": int(r.team)}))
 
 
 func _get_tooltip(at: Vector2) -> String:
 	var flagged := _flag_at(at)
 	if not flagged.is_empty():
-		return Reports.tooltip(flagged.player)
+		return Reports.tooltip(flagged.person)
 	for e in _row_rects:
 		if (e[0] as Rect2).has_point(at):
 			return breakdown(e[1])

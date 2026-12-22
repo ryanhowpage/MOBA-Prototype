@@ -24,7 +24,7 @@ const REASONS := [
 const THANKS := 2.0
 const PROMISE := "A Person Reads Every Report. They Won't Be Told Who Sent It."
 
-## {name, and from a match: voyager (ChampionData or null), team, match = true}
+## {id, name, and from a match: match (its id), voyager (ChampionData or null), team}
 var who := {}
 var reason := ""
 var _note: TextEdit
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_block.text = "Block This Player Too"
 	_block.tooltip_text = "Hides Their Chat And Friend Requests. Undo It In Friends."
 	_block.focus_mode = Control.FOCUS_NONE
-	_block.visible = not Social.is_blocked_name(who.name)
+	_block.visible = not Social.blocked.any(func(b: Dictionary) -> bool: return b.id == who.id)
 	col.add_child(_block)
 
 	_status = DarkRelay.label(PROMISE, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
@@ -182,20 +182,22 @@ func send() -> void:
 	_sending = true
 	_send.disabled = true
 	_say("Sending…", DarkRelay.TEXT_2)
-	var why: String = await Social.send_report(who, reason, _note.text.strip_edges())
+	var block := _block.visible and _block.button_pressed
+	var answer: Dictionary = await Social.send_report(who, reason, _note.text.strip_edges(), block)
 	if not is_inside_tree():
 		return
-	if why != "":
+	if answer.refused != "":
 		_sending = false
 		_send.disabled = false
-		_say(why, DarkRelay.BAD)
+		var blocked: bool = block and answer.block_refused == ""
+		if blocked:
+			_block.visible = false
+			_block.button_pressed = false
+		_say(answer.refused + (" %s Is Blocked." % who.name if blocked else ""), DarkRelay.BAD)
 		return
 	var thanks := "Report Sent. Thank You."
-	if _block.visible and _block.button_pressed:
-		var refused: String = await Social.act("block", {"name": who.name})
-		if not is_inside_tree():
-			return
-		thanks = "Report Sent, And %s Is Blocked." % who.name if refused == "" else "Report Sent, But Blocking Didn't Work: %s" % refused
+	if block:
+		thanks = "Report Sent, And %s Is Blocked." % who.name if answer.block_refused == "" else "Report Sent, But Blocking Didn't Work: %s" % answer.block_refused
 	_say(thanks, DarkRelay.GOOD)
 	await get_tree().create_timer(THANKS, true, false, true).timeout
 	if is_inside_tree():

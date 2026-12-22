@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,23 +18,29 @@ import (
 // Nothing here ever penalizes anyone by itself, and the reported player isn't
 // told.
 //
-// A report from a running match has no match yet. It is tied to one when the
-// game server sends that match's result, if both players were in it. The
-// server's result also carries the match's chat, kept chatDays unless someone
-// in that match was reported.
+// A report from a match names it: the game server gives its players the id it
+// will send the result under. Once that result is here, only a report between
+// two people who were in the match keeps it (closeMatchReports). The result
+// also carries the match's chat, kept chatDays, or handledDays after the last
+// report about that match was handled.
 const reportsSchema = `
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY,at INTEGER NOT NULL,reporter_id TEXT NOT NULL REFERENCES accounts(id),target_id TEXT NOT NULL REFERENCES accounts(id),target_name TEXT NOT NULL,channel TEXT NOT NULL,reason TEXT NOT NULL,note TEXT NOT NULL,match_id TEXT NOT NULL DEFAULT '',handled_at INTEGER NOT NULL DEFAULT 0,handled_by TEXT NOT NULL DEFAULT '',outcome TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS reports_target ON reports(target_id,handled_at);
 CREATE INDEX IF NOT EXISTS reports_reporter ON reports(reporter_id,at);
 CREATE TABLE IF NOT EXISTS match_chat(match_id TEXT PRIMARY KEY REFERENCES matches(id),at INTEGER NOT NULL,lines TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS match_replaced(match_id TEXT NOT NULL REFERENCES matches(id),account_id TEXT NOT NULL REFERENCES accounts(id),team INTEGER NOT NULL,voyager TEXT NOT NULL,PRIMARY KEY(match_id,account_id));
 `
+
+// Whether an account was in a match: at its end (match_players), or earlier,
+// before someone else took their seat (match_replaced).
+const wasIn = "(EXISTS(SELECT 1 FROM match_players WHERE match_id=?1 AND account_id=%[1]s) OR EXISTS(SELECT 1 FROM match_replaced WHERE match_id=?1 AND account_id=%[1]s))"
 
 const (
 	reportsPerDay = 10
 	maxReportNote = 300
 	chatDays      = 14
-	// The results screen is up for less than this after a match.
-	justFinished = 300
+	// Handled reports keep their match's chat this long, to look back at.
+	handledDays = 30
 	// Without a match to tell by, a second report this soon is the same one.
 	sameReport = 1800
 	// How long the friends list's recent players can be tied to a match.
@@ -58,15 +65,14 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 		socialInput
 		Reason string `json:"reason"`
 		Note   string `json:"note"`
-		// When is "match" while it is being played, "after" on its results
-		// screen and "" from the friends list.
-		When string `json:"when"`
+		// Match is the id the game server gave, "" from the friends list.
+		Match string `json:"match"`
 	}
 	if e = body(w, r, &in); e != nil {
 		return e
 	}
 	in.Note = strings.TrimSpace(in.Note)
-	if !slices.Contains(reportReasons, in.Reason) || utf8.RuneCountInString(in.Note) > maxReportNote || !slices.Contains([]string{"match", "after", ""}, in.When) {
+	if !slices.Contains(reportReasons, in.Reason) || utf8.RuneCountInString(in.Note) > maxReportNote || (in.Match != "" && !uuid4.MatchString(in.Match)) {
 		return bad()
 	}
 	if e = s.findPerson(&in.socialInput); e != nil {
@@ -88,15 +94,21 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 		if n >= reportsPerDay {
 			return fail(429, "too_many", "You've sent a lot of reports today. Try again tomorrow.")
 		}
-		match := ""
-		if in.When != "match" {
-			since := now - recentMatch
-			if in.When == "after" {
-				since = now - justFinished
-			}
-			e = tx.QueryRow("SELECT m.id FROM matches m JOIN match_players a ON a.match_id=m.id JOIN match_players b ON b.match_id=m.id WHERE a.account_id=? AND b.account_id=? AND m.finished_at>=? ORDER BY m.finished_at DESC LIMIT 1", a.ID, in.ID, since).Scan(&match)
+		match := in.Match
+		if match == "" {
+			e = tx.QueryRow("SELECT m.id FROM matches m JOIN match_players a ON a.match_id=m.id JOIN match_players b ON b.match_id=m.id WHERE a.account_id=? AND b.account_id=? AND m.finished_at>=? ORDER BY m.finished_at DESC LIMIT 1", a.ID, in.ID, now-recentMatch).Scan(&match)
 			if e != nil && !errors.Is(e, sql.ErrNoRows) {
 				return e
+			}
+		} else if over, e := count(tx, "SELECT COUNT(*) FROM matches WHERE id=?", match); e != nil {
+			return e
+		} else if over > 0 {
+			both, e := count(tx, "SELECT "+bothIn("?2", "?3"), match, a.ID, in.ID)
+			if e != nil {
+				return e
+			}
+			if both == 0 {
+				match = ""
 			}
 		}
 		n, e = count(tx, "SELECT COUNT(*) FROM reports WHERE reporter_id=?1 AND target_id=?2 AND (match_id<>'' AND match_id=?3 OR match_id='' AND at>?4)", a.ID, in.ID, match, now-sameReport)
@@ -134,8 +146,13 @@ func takeChat(raw []byte) ([]byte, []chatLine) {
 	return out, lines
 }
 
-// closeMatchReports keeps the chat of a match that just ended and ties the
-// reports sent during it to it.
+func bothIn(a, b string) string {
+	return fmt.Sprintf(wasIn, a) + " AND " + fmt.Sprintf(wasIn, b)
+}
+
+// closeMatchReports keeps the chat of a match that just ended and who lost
+// their seat in it, and takes the match off reports by or about anyone who
+// wasn't there.
 func (s *service) closeMatchReports(tx *sql.Tx, m report, finished int64, chat []chatLine) error {
 	if len(chat) > 0 {
 		lines, e := json.Marshal(chat)
@@ -146,15 +163,18 @@ func (s *service) closeMatchReports(tx *sql.Tx, m report, finished int64, chat [
 			return e
 		}
 	}
-	// Pauses don't count as match time, so there is some slack at the start.
-	_, e := tx.Exec(`UPDATE reports SET match_id=?1 WHERE match_id='' AND at>=?2 AND at<=?3
-AND EXISTS(SELECT 1 FROM match_players WHERE match_id=?1 AND account_id=reporter_id) AND EXISTS(SELECT 1 FROM match_players WHERE match_id=?1 AND account_id=target_id)`,
-		m.ID, finished-int64(m.Duration)-600, finished+justFinished)
+	for _, p := range m.Replaced {
+		if _, e := tx.Exec("INSERT INTO match_replaced SELECT ?1,id,?2,?3 FROM accounts WHERE id=?4 AND NOT EXISTS(SELECT 1 FROM match_players WHERE match_id=?1 AND account_id=?4) ON CONFLICT DO NOTHING", m.ID, p.Team, p.Name, p.Account); e != nil {
+			return e
+		}
+	}
+	_, e := tx.Exec("UPDATE reports SET match_id='' WHERE match_id=?1 AND NOT ("+bothIn("reporter_id", "target_id")+")", m.ID)
 	return e
 }
 
 func (s *service) dropOldChat(ctx context.Context) error {
-	_, e := s.db.ExecContext(ctx, "DELETE FROM match_chat WHERE at<? AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.match_id=match_chat.match_id)", s.now().Unix()-chatDays*86400)
+	now := s.now().Unix()
+	_, e := s.db.ExecContext(ctx, "DELETE FROM match_chat WHERE at<? AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.match_id=match_chat.match_id AND (r.handled_at=0 OR r.handled_at>=?))", now-chatDays*86400, now-handledDays*86400)
 	return e
 }
 
@@ -178,19 +198,22 @@ type reportRow struct {
 }
 
 type reportMatch struct {
-	ID       string     `json:"id"`
-	Finished int64      `json:"finished_at"`
-	Map      string     `json:"map"`
-	Size     int        `json:"team_size"`
-	Duration float64    `json:"duration_seconds"`
-	Voyager  string     `json:"voyager"`
-	Team     int        `json:"team"`
-	Won      bool       `json:"won"`
-	Kills    int        `json:"kills"`
-	Deaths   int        `json:"deaths"`
-	Assists  int        `json:"assists"`
-	Left     bool       `json:"left"`
-	Idle     bool       `json:"idle"`
+	ID       string  `json:"id"`
+	Finished int64   `json:"finished_at"`
+	Map      string  `json:"map"`
+	Size     int     `json:"team_size"`
+	Duration float64 `json:"duration_seconds"`
+	Voyager  string  `json:"voyager"`
+	Team     int     `json:"team"`
+	Won      bool    `json:"won"`
+	Kills    int     `json:"kills"`
+	Deaths   int     `json:"deaths"`
+	Assists  int     `json:"assists"`
+	Left     bool    `json:"left"`
+	Idle     bool    `json:"idle"`
+	// Replaced: they left and someone else played on in their seat, so there
+	// are no numbers for them.
+	Replaced bool       `json:"replaced"`
 	Chat     []chatLine `json:"chat"`
 }
 
@@ -208,8 +231,8 @@ type reportCase struct {
 func (s *service) matchFor(match, target string) (*reportMatch, error) {
 	m := reportMatch{ID: match, Chat: []chatLine{}}
 	var raw string
-	e := s.db.QueryRow("SELECT m.finished_at,m.map,m.team_size,m.duration_seconds,m.result_json,p.voyager,p.team,p.won,p.kills,p.deaths,p.assists FROM matches m JOIN match_players p ON p.match_id=m.id WHERE m.id=? AND p.account_id=?", match, target).
-		Scan(&m.Finished, &m.Map, &m.Size, &m.Duration, &raw, &m.Voyager, &m.Team, &m.Won, &m.Kills, &m.Deaths, &m.Assists)
+	e := s.db.QueryRow("SELECT m.finished_at,m.map,m.team_size,m.duration_seconds,m.result_json,p.voyager,p.team,p.won,p.kills,p.deaths,p.assists,0 FROM matches m JOIN match_players p ON p.match_id=m.id WHERE m.id=?1 AND p.account_id=?2 UNION ALL SELECT m.finished_at,m.map,m.team_size,m.duration_seconds,m.result_json,p.voyager,p.team,p.team=m.winner,0,0,0,1 FROM matches m JOIN match_replaced p ON p.match_id=m.id WHERE m.id=?1 AND p.account_id=?2", match, target).
+		Scan(&m.Finished, &m.Map, &m.Size, &m.Duration, &raw, &m.Voyager, &m.Team, &m.Won, &m.Kills, &m.Deaths, &m.Assists, &m.Replaced)
 	if e != nil {
 		return nil, e
 	}
@@ -260,8 +283,8 @@ func (s *service) reportCases(handled bool) ([]*reportCase, error) {
 		}
 		c.Reports = append(c.Reports, row)
 		return nil
-	}, `SELECT r.id,r.at,a.display_name,r.reason,r.note,r.channel,r.match_id,
-COALESCE((SELECT x.team=y.team FROM match_players x JOIN match_players y ON y.match_id=x.match_id WHERE x.match_id=r.match_id AND x.account_id=r.reporter_id AND y.account_id=r.target_id),0),
+	}, `SELECT r.id,r.at,a.display_name,r.reason,r.note,r.channel,CASE WHEN EXISTS(SELECT 1 FROM matches WHERE id=r.match_id) THEN r.match_id ELSE '' END,
+COALESCE((SELECT x.team=y.team FROM (SELECT match_id,account_id,team FROM match_players UNION ALL SELECT match_id,account_id,team FROM match_replaced) x JOIN (SELECT match_id,account_id,team FROM match_players UNION ALL SELECT match_id,account_id,team FROM match_replaced) y ON y.match_id=x.match_id WHERE x.match_id=r.match_id AND x.account_id=r.reporter_id AND y.account_id=r.target_id),0),
 r.outcome,r.handled_at,t.id,t.display_name,r.target_name,COALESCE(t.discord_username,''),COALESCE(t.banned_until,0)
 FROM reports r JOIN accounts a ON a.id=r.reporter_id JOIN accounts t ON t.id=r.target_id WHERE (r.handled_at>0)=? ORDER BY r.at DESC,r.id DESC LIMIT 300`, handled)
 	if e != nil {
@@ -342,6 +365,20 @@ func (s *service) handleReports(w http.ResponseWriter, r *http.Request) error {
 	}
 	if in.ID == "" || len(in.Reports) == 0 {
 		return bad()
+	}
+	// Two people on the page at once: whoever is second acted on an old list.
+	s.reportsMu.Lock()
+	defer s.reportsMu.Unlock()
+	open := 0
+	for _, id := range in.Reports {
+		n, e := count(s.db, "SELECT COUNT(*) FROM reports WHERE id=? AND target_id=? AND handled_at=0", id, in.ID)
+		if e != nil {
+			return e
+		}
+		open += n
+	}
+	if open == 0 {
+		return fail(409, "handled", "Someone already handled these reports, so nothing was done. The list is up to date now.")
 	}
 	outcome := ""
 	action := r.PathValue("action")

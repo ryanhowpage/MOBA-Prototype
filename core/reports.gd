@@ -5,43 +5,49 @@ extends RefCounted
 ## (through Social.open_report()). The account service keeps the reports
 ## (tools/accounts/reports.go) and a person decides what happens.
 
-## Meta on a Voyager: the last player seen on it. Someone who left has a bot in
-## their seat, and leaving is a reason to report them.
-const LAST_PLAYER := "last_player"
-
-## Lowercase names reported in this match.
+## Who can be reported, as the server told it (DedicatedServer._report_state):
+## {match, people: {net id: [account id, name]}}. Only players whose sign-in the
+## server checked are in it: any other name could be someone else's. Someone who
+## left stays in it while a bot has their seat.
+static var known := {}
+## Account ids reported in this match.
 static var sent := {}
 
 
-## True in an online match the player is part of, signed in.
-static func available(net: DedicatedServer) -> bool:
-	return net != null and net.is_client() and not net.replaying and not net.spectating and Social.is_on()
+## Reads who can be reported in the match `net` is in. True when there is one:
+## online, playing in it and signed in, on a server that checks sign-ins.
+static func look(net: DedicatedServer) -> bool:
+	known = {}
+	if net != null and net.is_client() and not net.replaying and not net.spectating and Social.is_on():
+		known = net.lobby.get("report", {})
+	return not known.is_empty()
 
 
-## Keeps the name of whoever plays `c`, for after they leave.
-static func note_player(c) -> void:
-	if c.player_name != "":
-		c.set_meta(LAST_PLAYER, c.player_name)
+## The signed-in player on this Voyager, or the one who left it to a bot:
+## {id, name, match}. {} for a bot or a guest.
+static func person_on(c) -> Dictionary:
+	var row: Array = known.get("people", {}).get(c.get_meta("net_id", -1), [])
+	return {} if row.is_empty() else {"id": row[0], "name": row[1], "match": known.match}
 
 
-## The player on this Voyager, or the last one if they left. "" for a bot.
+## The name to show for this Voyager's player, "" for a bot.
 static func player_of(c) -> String:
-	return c.player_name if c.player_name != "" else str(c.get_meta(LAST_PLAYER, ""))
+	return c.player_name if c.player_name != "" else person_on(c).get("name", "")
 
 
-static func was_sent(player: String) -> bool:
-	return sent.has(player.to_lower())
+static func was_sent(person: Dictionary) -> bool:
+	return sent.has(person.id)
 
 
-static func tooltip(player: String) -> String:
-	return ("You Reported %s" if was_sent(player) else "Report %s") % player
+static func tooltip(person: Dictionary) -> String:
+	return ("You Reported %s" if was_sent(person) else "Report %s") % person.name
 
 
 ## The flag beside a player, or a check mark once they were reported.
-static func draw_flag(on: CanvasItem, r: Rect2, player: String, hover: bool) -> void:
+static func draw_flag(on: CanvasItem, r: Rect2, person: Dictionary, hover: bool) -> void:
 	var o := r.position
 	var k := r.size.x / 24.0
-	if was_sent(player):
+	if was_sent(person):
 		on.draw_polyline(PackedVector2Array([o + Vector2(6, 12.5) * k, o + Vector2(10.5, 17) * k, o + Vector2(18, 8) * k]), DarkRelay.GOOD, 2.0 * k, true)
 		return
 	if hover:
