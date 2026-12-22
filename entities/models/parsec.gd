@@ -34,8 +34,8 @@ func _build() -> void:
 		"breath_rate": 2.6, "breath": 1.1, "sway_rate": 1.4, "sway": 0.7,
 		"fidget": "bounce", "fidget_every": 5.5, "fidget_len": 1.5,
 		"bounce": 0.9, "hip_roll": 0.2, "swagger": 1.1, "nod": 0.4, "crouch": 0.3, "tilt": 0.1,
-		"atk_lean": 0.6, "atk_twist": 0.4, "atk_recoil": 0.3, "atk_follow": 4.5,
-		"cast_snap": 2.8, "cast_accent": "hop", "cast_amp": 1.5,
+		"atk_lean": 0.0, "atk_twist": 0.0, "atk_recoil": 0.0, "atk_follow": 4.5,
+		"cast_snap": 2.8, "cast_accent": "hop", "cast_amp": 0.3,
 	})
 	# Corsa racing livery (ArtDirection.OWN): bone-white suit, magenta armor,
 	# graphite frames and gold trim, on a carbon-weave surface.
@@ -85,28 +85,89 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
+	if dying:
+		# The shared idle breath would otherwise keep rocking the wreck.
+		hips.position.y = hip_height
+		torso.rotation = Vector3.ZERO
+		arm_l.rotation = Vector3(0.0, 0.0, 0.06)
+		arm_r.rotation = Vector3(-0.32, 0.0, -0.06)
 	var c = get_parent()
 	var jumping: bool = c != null and c.get("jump_time") != null and c.jump_time > 0.0
-	var f := move_blend * 0.7
-	# Basic attack: a shield-backed right hook.
-	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.5
 	arm_l.rotation.x -= 0.6
-	_shield.rotation = Vector3(0.0, attack_kick * 0.3, 0.0)
+	_shield.rotation = Vector3.ZERO
 	_shield.position = Vector3(0.06, -0.05, 0.08)
 	_pack.rotation = Vector3.ZERO
-	if cast_pulse > 0.0:
-		f = maxf(f, _cast_pose())
-	# Idle flourish: the thrusters puff with each knee spring.
-	var fw := flourish()
-	f = maxf(f, 0.5 * absf(sin(TAU * 3.0 * flourish_t())) * fw)
-	f *= 0.85 + sin(time * 31.0) * 0.15
-	if jumping:
-		f = 1.6 + sin(time * 40.0) * 0.2
+	torso.position.z = 0.0
+	arm_l.position.y = 0.65
+	var f := move_blend * 0.7
+	var hit := ease01(attack_kick / 0.82)
+	# Windup saturates before release. Time the last push from the start of
+	# the windup, and let the actual attack kick override it on faster hits.
+	if windup_blend > 0.0 and attack_kick <= 0.0:
+		if not has_meta(&"load_start"):
+			set_meta(&"load_start", time - windup_blend / 8.0)
+		hit = ease01((time - float(get_meta(&"load_start")) - 0.17) / 0.14) * ease01(windup_blend)
+	elif has_meta(&"load_start"):
+		remove_meta(&"load_start")
+	var wind := ease01(windup_blend) * (1.0 - hit)
+	if time > 0.0 and not dying:
+		var spring := flourish() * sin(TAU * 3.0 * flourish_t())
+		var swing := gait_wave(-0.55)
+		arm_r.rotation.x -= 0.32 + 0.16 * spring
+		arm_l.rotation.x += 0.25 * swing - 0.14 * spring
+		_pack.rotation.x = 0.08 * swing - 0.13 * spring
+		f = maxf(f, 0.6 * absf(spring))
+		if cast_pulse > 0.0:
+			f = maxf(f, _cast_pose())
+		if wind > 0.0 or hit > 0.0:
+			_bash(wind, hit)
+			f = maxf(f, 1.25 * hit)
+		# Both lugs turn about the handle running through the left fist.
+		_shield.position = _shield.basis * Vector3(0.06, -0.05, 0.08)
+		var trail := 0.12 * sin(time * 3.2) + 0.28 * gait_wave(-1.1)
+		var thrust := minf(f, 1.5)
+		_ribbon.rotation = Vector3(0.24 + 0.7 * thrust + trail, 0.0, 0.19 * sin(time * 4.4) - 0.4 * swing)
+		_strap_l.rotation.x = 0.18 + 0.32 * thrust + trail
+		_strap_r.rotation.x = 0.18 + 0.32 * thrust - trail
+		_flap_l.rotation.x = -0.42 * thrust + 0.14 * swing + 0.18 * spring
+		_flap_r.rotation.x = -0.42 * thrust - 0.14 * swing + 0.18 * spring
+		f *= 0.9 + sin(time * 31.0) * 0.1
+		if jumping:
+			f = 1.6 + sin(time * 40.0) * 0.2
 	for j in _jets:
-		j.scale = Vector3(1, maxf(f, 0.05), 1)
-		j.position.y = -0.36 - 0.3 * maxf(f, 0.05)
+		# The sculpt records the dormant nozzle. Keep the authored jet
+		# length fixed in play and drive the burn with light and visibility.
+		if time <= 0.0:
+			j.scale = Vector3(1, 0.05, 1)
+			j.position.y = -0.375
+		elif j.scale.y < 1.0:
+			j.scale = Vector3.ONE
+			j.position.y = -0.66
 		j.visible = f > 0.06
-	_jet_mat.emission_energy_multiplier = 3.2 + (3.0 if jumping else minf(f, 1.6) * 2.0)
+	_jet_mat.emission_energy_multiplier = 3.2 + minf(f, 1.6) * 2.0
+
+
+## Load the springs behind the hatch, then drive its reinforced rim through
+## the target. Keep the rigid shield arm straight from shoulder to fist.
+func _bash(wind: float, hit: float) -> void:
+	hips.position.y -= 0.065 * wind + 0.075 * hit
+	hips.position.z += 0.06 * wind + 0.4 * hit
+	# Follow the step with the chest and let the shoulder reach out of the pad.
+	torso.position.z = 0.03 * hit
+	arm_l.position.y += 0.06 * hit
+	torso.rotation = torso.rotation.lerp(Vector3(0.34, 0.25, 0.1), wind)
+	_arm(arm_l, Vector3(-1.63, -0.22, -0.08), wind)
+	_arm(arm_r, Vector3(-0.98, 0.22, -0.45), wind)
+	_shield.rotation.z = -1.12 * wind
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.34, wind + hit)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.42, wind + hit)
+	torso.rotation = torso.rotation.lerp(Vector3(1.30, 0.0, 0.37), hit)
+	head.rotation.x -= 0.23 * wind + 0.96 * hit
+	var drive := Basis.from_euler(Vector3(1.30, 0.0, 0.37)).inverse() * Basis(Vector3.RIGHT, -1.64)
+	arm_l.quaternion = arm_l.quaternion.normalized().slerp(drive.get_rotation_quaternion(), hit)
+	_arm(arm_r, Vector3(0.34, 0.0, -0.65), hit)
+	_shield.rotation.z -= 0.22 * hit
+	_pack.rotation.x -= 0.23 * hit
 
 
 ## The ability poses, over the walk and idle. Returns the thruster burn.
@@ -117,26 +178,26 @@ func _cast_pose() -> float:
 		"Q":
 			# Ram: shield squared to the front, prow helmet ducked behind it,
 			# pitched low into a sprinting charge with the thrusters lit.
-			var go := ease01(t / 0.08)
-			torso.rotation.x += 0.5 * go * w
+			var go := ease01(t / 0.16)
+			torso.rotation.x += 0.63 * go * w
 			head.rotation.x -= 0.25 * go * w
-			hips.position.y -= 0.1 * go * w
+			hips.position.y -= 0.075 * go * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, go * w)
-			_arm(arm_l, Vector3(-1.45, 0.0, -0.45), go * w)
+			_arm(arm_l, Vector3(-1.96, 0.0, -0.41), go * w)
 			_arm(arm_r, Vector3(0.6, 0.0, -0.2), go * w)
 			_shield.rotation.z = -PI * 0.5 * go * w
 			return 1.2 * w
 		"W":
 			# Provoke: shield up in front, the right fist hammers it twice,
 			# chin jutting out over the rim.
-			var raise := ease01(t / 0.05)
-			var bang := maxf(sin(PI * clampf((t - 0.02) / 0.12, 0.0, 1.0)), sin(PI * clampf((t - 0.3) / 0.12, 0.0, 1.0)))
+			var raise := ease01(t / 0.13)
+			var bang := maxf(sin(PI * clampf((t - 0.06) / 0.24, 0.0, 1.0)), sin(PI * clampf((t - 0.36) / 0.24, 0.0, 1.0)))
 			_arm(arm_l, Vector3(-1.35, 0.0, -0.3), raise * w)
-			_arm(arm_r, Vector3(lerpf(-0.6, -1.35, bang), 0.0, lerpf(-1.1, 0.25, bang)), raise * w)
+			_arm(arm_r, Vector3(lerpf(-0.6, -1.35, bang), 0.0, lerpf(-1.1, 0.59, bang)), raise * w)
 			_shield.rotation.z = -PI * 0.5 * raise * w
 			torso.rotation.x -= 0.12 * raise * w
-			torso.rotation.y += 0.2 * bang * w
+			torso.rotation.y += 0.28 * bang * w
 			head.rotation.x -= 0.3 * raise * w
 			leg_l.rotation.z = 0.12 * raise * w
 			leg_r.rotation.z = -0.12 * raise * w
@@ -147,8 +208,8 @@ func _cast_pose() -> float:
 			# arms out for balance.
 			var dip := ease01(t / 0.04) * (1.0 - ease01((t - 0.04) / 0.04))
 			var air := sin(PI * clampf((t - 0.06) / 0.55, 0.0, 1.0))
-			hips.position.y += (0.4 * air - 0.12 * dip) * w
-			leg_l.rotation.x -= 0.7 * air * w
+			hips.position.y += (0.48 * air - 0.08 * dip - 0.07 * sin(PI * clampf((t - 0.61) / 0.23, 0.0, 1.0))) * w
+			leg_l.rotation.x -= 0.98 * air * w
 			leg_r.rotation.x -= 0.3 * air * w
 			leg_r.position.y += 0.08 * air * w
 			_arm(arm_l, Vector3(-0.9, 0.0, 0.8), air * w)
@@ -161,8 +222,8 @@ func _cast_pose() -> float:
 			var crouch := ease01(t / 0.08) * (1.0 - ease01((t - 0.1) / 0.06))
 			var launch := ease01((t - 0.1) / 0.1)
 			var climb := ease01((t - 0.1) / 0.6)
-			hips.position.y += (3.2 * climb + 0.25 * launch - 0.3 * crouch) * w
-			torso.rotation.x += (0.45 * crouch - 0.15 * launch) * w
+			hips.position.y += (3.2 * climb + 0.25 * launch - 0.16 * crouch) * w
+			torso.rotation.x += (0.58 * crouch - 0.15 * launch) * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, lerpf(-0.9, 0.15, launch), maxf(crouch, launch) * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, lerpf(1.0, 0.3, launch), maxf(crouch, launch) * w)
 			_arm(arm_l, Vector3(lerpf(-0.4, -2.8, launch), 0.0, 0.15), maxf(crouch, launch) * w)
@@ -175,14 +236,23 @@ func _cast_pose() -> float:
 ## Death: the jump pack coughs, the thrusters sputter in short bursts and
 ## die, the pack slumps on its straps and the riot shield slides off his arm.
 func _death_extra(d: float) -> void:
-	var cough := 1.0 - ease01((d - 0.1) / 0.45)
-	var burst := cough > 0.02 and fmod(d * 11.0, 1.0) < 0.35
+	var fade := 1.0 - ease01((d - 0.08) / 0.39)
+	var cough := fade * pow(0.5 + 0.5 * cos(PI * 13.0 * d), 3.0)
 	for j in _jets:
-		j.visible = burst
-		j.scale = Vector3(1.0, 0.25 + 0.6 * cough, 1.0)
-		j.position.y = -0.36 - 0.3 * (0.25 + 0.6 * cough)
-	_pack.rotation.x = -0.35 * ease01((d - 0.3) / 0.4)
-	var slide := ease01((d - 0.2) / 0.5)
-	_shield.position = Vector3(0.06 + 0.2 * slide, -0.05 - 0.15 * slide, 0.08 + 0.1 * slide)
-	_shield.rotation = Vector3(0.6 * slide, 0.0, -1.0 * slide)
-
+		j.visible = cough > 0.06
+	_jet_mat.emission_energy_multiplier = 5.0 * cough
+	var slump := ease01((d - 0.23) / 0.48)
+	var bounce := sin(PI * clampf((d - 0.65) / 0.23, 0.0, 1.0))
+	_pack.rotation.x = -0.29 * slump + 0.14 * bounce
+	_ribbon.rotation = Vector3(0.18 + slump + 0.32 * bounce, 0.0, 0.46 * slump)
+	_strap_l.rotation.x = 0.18 + 0.9 * slump
+	_strap_r.rotation.x = 0.18 + 0.74 * slump
+	_flap_l.rotation.x = 0.22 * cough - 0.34 * slump
+	_flap_r.rotation.x = 0.22 * cough - 0.56 * slump
+	# Slide off after the arm gives way. Land flat beside the trooper.
+	var slip := ease01((d - 0.31) / 0.43)
+	var hand := Transform3D(Basis(Vector3.RIGHT, rotation.x), Vector3.ZERO) * hips.transform * torso.transform * arm_l.transform * hand_l.transform
+	var flat := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.77, 0.09 + 0.08 * bounce, 1.08))
+	var target := hand.affine_inverse() * flat
+	_shield.quaternion = Quaternion.IDENTITY.slerp(target.basis.get_rotation_quaternion(), slip)
+	_shield.position = _shield.position.lerp(target.origin, slip)
