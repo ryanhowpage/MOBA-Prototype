@@ -65,7 +65,7 @@ const OWN := {
 	# Corsa racing livery: bone-white suit, magenta armor, graphite, gold.
 	"parsec": [Color("DCD6CC"), Color("2C2833"), Color("FFD166"), 0.45, Color("B8457E")],
 	# Cryo survivor: frost-teal quilted suit, white pod shell, hazard orange.
-	"rime": [Color("8DB3BC"), Color("3A4652"), Color("F08A3C"), 0.9, Color("E6EEF0")],
+	"rime": [Color("8DB3BC"), Color("3A4652"), Color("C8662C"), 0.9, Color("E6EEF0")],
 	# Botanist: linen robe under a terracotta work coat, walnut leather, blossom.
 	"bloom": [Color("D8C9A2"), Color("4E3A2A"), Color("F29BBE"), 0.9, Color("B0613F")],
 	# Skimmer pilot: sun-worn khaki canvas suit, rust patches; violet dust.
@@ -107,10 +107,10 @@ const OWN := {
 	# Comet: dark rock-ice nucleus under a frost crust, cyan coma.
 	"comet": [Color("4A586C"), Color("2B3440"), Color("9FF0FF"), 0.9, Color("DDF2FA")],
 	# The batch of five that follows the Delta Cup.
-	"sapper": [Color("B9602C"), Color("231F1D"), Color("F2C230"), 0.45, Color("3B342F")],    # burnt orange, soot, warning tape
+	"sapper": [Color("C8662C"), Color("231F1D"), Color("F2C230"), 0.45, Color("3B342F")],    # burnt orange, soot, warning tape
 	"gemini": [Color("E2DFD6"), Color("2A2F3B"), Color("FFD166"), 0.45, Color("33497A")],    # capsule white, mission navy
 	"airlock": [Color("E4EAED"), Color("20252B"), Color("A8E2F5"), 0.2, Color("66798A")],    # gloss white, door steel
-	"launchpad": [Color("8E8B83"), Color("292825"), Color("F2C230"), 0.2, Color("5B5852")],  # concrete, safety yellow
+	"launchpad": [Color("A9A69B"), Color("292825"), Color("F2C230"), 0.2, Color("5B5852")],  # concrete, safety yellow
 	"flyby": [Color("413C80"), Color("1A192B"), Color("C8C4FF"), 0.45, Color("C6CCD8")],     # deep indigo, silver
 }
 

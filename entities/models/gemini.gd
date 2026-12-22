@@ -20,6 +20,8 @@ const GOLD := Color(1.0, 0.8, 0.3)
 const BLUE := Color(0.36, 0.62, 1.0)
 ## Undock lasts 6 s (8 s with Long Undock); the half rejoins on a recast.
 const UNDOCK_TIME := 8.0
+## Colored glass that glows a little, so the helmets don't bloom to white.
+const VISOR_GLOW := 0.5
 
 var _stripe_mat: StandardMaterial3D
 var _blade_mat: StandardMaterial3D
@@ -44,10 +46,7 @@ var half_only := false
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
-	var shell := DarkRelay.hull_mat(WHITE.darkened(0.45))
-	DarkRelay.add_rim(shell, team_color, 0.045, 2.3)
-	mat_hull = shell
-	mat_trim = DarkRelay.hull_mat(Color(0.12, 0.13, 0.17))
+	var shell := mat_hull  # paint and trim come from ArtDirection
 	humanoid({"hip": 0.92, "hip_w": 0.17, "leg_w": 0.17, "torso_w": 0.7, "torso_h": 0.56, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})
 	stride = 0.5
 	arm_swing = 0.3
@@ -55,8 +54,8 @@ func _build() -> void:
 	_stripe_mat = DarkRelay.glow_mat(GOLD, 1.4)
 	_blade_mat = DarkRelay.glow_mat(GOLD, 2.0)
 	_barrel_mat = DarkRelay.glow_mat(BLUE, 1.0)
-	_visor_l = DarkRelay.glow_mat(BLUE, 2.2)
-	_visor_r = DarkRelay.glow_mat(GOLD, 2.2)
+	_visor_l = DarkRelay.glow_mat(BLUE, VISOR_GLOW)
+	_visor_r = DarkRelay.glow_mat(GOLD, VISOR_GLOW)
 	var panel := DarkRelay.hull_mat(WHITE.darkened(0.2))
 	var steel := DarkRelay.hull_mat(Color(0.5, 0.52, 0.56))
 	# Capsule panels and mission stripes down the chest, a seam in the middle.
@@ -97,8 +96,6 @@ func _build() -> void:
 	part(box(0.04, 0.12, 0.06), mat_trim, Vector3(0, -0.08, 0.02), Vector3.ZERO, Vector3.ONE, _launcher)
 	_left_half = [_helm_l, arm_l]
 	if half_only:
-		_helm_r.visible = false
-		arm_r.visible = false
 		scale = Vector3.ONE * 0.85
 
 
@@ -170,9 +167,10 @@ func _pose(delta: float) -> void:
 	torso.rotation.x += 0.08 * sin(2.0 * gait_phase) * run
 	head.rotation.y -= 0.3 * gait_wave() * run
 	head.rotation.z += 0.1 * gait_wave() * run
-	# Blade forward in Near, launcher up at the shoulder in Far.
+	# Blade forward in Near, launcher up at the shoulder in Far. The launcher's
+	# grip needs about +1.3 to +1.6 on X, so the barrel runs on from the forearm.
 	_blade.rotation = Vector3(lerpf(-0.3, 0.9, _form), 0.0, 0.0)
-	_launcher.rotation = Vector3(lerpf(0.9, 0.0, _form), 0.0, 0.0)
+	_launcher.rotation = Vector3(lerpf(1.3, 1.45, _form), 0.0, 0.0)
 	arm_r.rotation.x = lerpf(-0.45, -0.1, _form) + gait_wave() * 0.25 * run - 0.45 * maxf(sin(time * 1.3 + 1.2), 0.0) * still
 	arm_l.rotation = Vector3(lerpf(-0.1, -1.45, _form) - gait_wave() * 0.25 * run * (1.0 - _form) - 0.4 * maxf(-sin(time * 1.3 + 1.2), 0.0) * still * (1.0 - _form), lerpf(0.0, -0.35, _form), 0.12)
 	var stripe := GOLD.lerp(BLUE, _form)
@@ -184,6 +182,13 @@ func _pose(delta: float) -> void:
 	var docked := _undock_t >= UNDOCK_TIME or dying or half_only
 	for n in _left_half:
 		n.visible = docked
+	_fold(_helm_l, arm_l, not docked, 1.0)
+	# From the first frame on: the rest pose stays whole, so the half wears the
+	# sculpted mesh too.
+	var alone := half_only and time > 0.0
+	_helm_r.visible = not alone
+	arm_r.visible = not alone
+	_fold(_helm_r, arm_r, alone, -1.0)
 	# Attack: Near stabs with the blade; Far fires the launcher with a kick back.
 	if windup_blend > 0.0:
 		if _form < 0.5:
@@ -224,6 +229,14 @@ func _pose(delta: float) -> void:
 	if stunned:
 		_helm_l.rotation.z = sin(time * 6.0) * 0.1
 		_helm_r.rotation.z = -sin(time * 6.0) * 0.1
+
+
+## A hidden part of the sculpted mesh shrinks to a speck that still has its
+## dark outline, so a half that is away is folded into the chest, out of sight.
+func _fold(helm: Node3D, arm: Node3D, away: bool, side: float) -> void:
+	helm.position = Vector3(0.0, -0.4, 0.0) if away else Vector3(0.17 * side, 0.0, 0.0)
+	arm.position = Vector3(0.0, 0.46, 0.0) if away else Vector3(0.415 * side, 0.65, 0.0)
+	arm.scale = Vector3.ONE * (0.02 if away else 1.0)
 
 
 ## The ability poses, over the walk and idle. Returns extra glow for the
@@ -294,6 +307,6 @@ func _death_extra(d: float) -> void:
 	_helm_l.rotation.y = lerpf(_helm_l.rotation.y, 0.7, look)
 	_helm_r.rotation.y = lerpf(_helm_r.rotation.y, -0.7, look)
 	var fade := 1.0 - ease01((d - 0.35) / 0.6)
-	_visor_l.emission_energy_multiplier = 2.2 * fade
-	_visor_r.emission_energy_multiplier = 2.2 * fade
+	_visor_l.emission_energy_multiplier = VISOR_GLOW * fade
+	_visor_r.emission_energy_multiplier = VISOR_GLOW * fade
 	_stripe_mat.emission_energy_multiplier = 1.4 * fade

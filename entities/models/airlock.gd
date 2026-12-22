@@ -29,10 +29,7 @@ var _spin := 0.0
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
-	var shell := DarkRelay.hull_mat(SHELL.darkened(0.4))
-	DarkRelay.add_rim(shell, team_color, 0.04, 2.2)
-	mat_hull = shell
-	mat_trim = DarkRelay.hull_mat(Color(0.1, 0.12, 0.15))
+	var shell := mat_hull  # paint and trim come from ArtDirection
 	humanoid({"hip": 1.08, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.62, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.72})
 	stride = 0.45
 	arm_swing = 0.18

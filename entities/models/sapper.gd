@@ -10,11 +10,10 @@ extends ChampionModel
 ## Charge slams the hammer head into the ground; W Blast Jump crouches and
 ## springs up; E Blast Mat hauls up a woven mat on the left arm and braces
 ## behind it; R Controlled Demolition slaps a big charge forward and leans
-## on the plunger. Death: the charge lights fizzle out, he drops the hammer
-## and folds over it.
+## on the plunger. Death: the charge lights fizzle out and he goes down with
+## the hammer still in his fist (the fist is part of the hammer).
 
 const ORANGE := Color(0.78, 0.36, 0.1)
-const SOOT := Color(0.1, 0.09, 0.09)
 const TAPE := Color(0.95, 0.78, 0.12)
 const RED := Color(1.0, 0.25, 0.18)
 
@@ -22,6 +21,8 @@ var _glow_mat: StandardMaterial3D
 var _blink_mat: StandardMaterial3D
 var _lamp_mat: StandardMaterial3D
 ## The hammer (pivot at the right hand, haft along -Y, head at the far end).
+## His fist is part of it: turn it between about -0.4 and -2.2 on X, so the
+## wrist lines up, and never move it off the hand.
 var _hammer: Node3D
 var _hammer_head_mat: StandardMaterial3D
 ## The spare charge he tosses at idle (in the left hand).
@@ -39,10 +40,7 @@ var _e_t := 99.0
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
-	var suit := DarkRelay.hull_mat(ORANGE.darkened(0.35))
-	DarkRelay.add_rim(suit, team_color, 0.045, 2.3)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(SOOT)
+	var suit := mat_hull  # paint and trim come from ArtDirection
 	humanoid({"hip": 1.02, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.6, "torso_d": 0.28, "head_r": 0.0, "arm_w": 0.11, "arm_len": 0.7})
 	stride = 0.62
 	arm_swing = 0.5
@@ -170,8 +168,8 @@ func _pose(delta: float) -> void:
 	torso.rotation.y += 0.32 * shift * still
 	head.rotation.x += 0.3 * (0.5 + 0.5 * sin(time * 2.6)) * still
 	head.rotation.y -= 0.25 * shift * still
-	_hammer.rotation = Vector3(0.9 + 0.25 * gait_wave() * run, 0.0, 0.0)
-	arm_r.rotation.x = -0.35 + gait_wave() * 0.35 * run
+	_hammer.rotation = Vector3(-0.75 + 0.2 * gait_wave() * run, 0.0, 0.0)
+	arm_r.rotation.x = -0.1 + gait_wave() * 0.35 * run
 	# Idle: toss the spare charge up and catch it, about every 2.4 s.
 	var toss := fmod(time, 2.4) / 0.7
 	var up := sin(PI * clampf(toss, 0.0, 1.0)) * still
@@ -185,14 +183,14 @@ func _pose(delta: float) -> void:
 	# Attack: the hammer goes up over the right shoulder, then chops down.
 	if windup_blend > 0.0:
 		_arm(arm_r, Vector3(-2.7, 0.0, -0.15), windup_blend)
-		_hammer.rotation.x = lerpf(_hammer.rotation.x, 0.2, windup_blend)
+		_hammer.rotation.x = lerpf(_hammer.rotation.x, -1.0, windup_blend)
 		torso.rotation.x -= 0.1 * windup_blend
 		heat += 1.2 * windup_blend
 	if attack_kick > 0.0:
 		var chop := sin(PI * minf(attack_kick * 1.3, 1.0))
 		_arm(arm_r, Vector3(-1.0, 0.0, -0.05), chop)
 		_arm(arm_l, Vector3(-0.9, 0.0, 0.4), chop)
-		_hammer.rotation.x = lerpf(_hammer.rotation.x, 1.4, chop)
+		_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.45, chop)
 		# He steps into the blow: left foot forward, hips dropping, a
 		# shoulder turn behind the hammer.
 		torso.rotation.x += 0.45 * chop
@@ -243,7 +241,7 @@ func _cast_pose() -> float:
 			var slam := ease01((t - 0.1) / 0.12)
 			_arm(arm_r, Vector3(lerpf(-2.8, -0.75, slam), 0.0, -0.1), w * up)
 			_arm(arm_l, Vector3(lerpf(-2.6, -0.8, slam), 0.0, 0.3), w * up)
-			_hammer.rotation.x = lerpf(0.3, 1.5, slam)
+			_hammer.rotation.x = lerpf(-1.0, -0.4, slam)
 			torso.rotation.x += 0.4 * slam * w
 			hips.position.y -= 0.08 * slam * w
 			return 2.8 * w
@@ -256,7 +254,7 @@ func _cast_pose() -> float:
 			_big.position = Vector3(0, -0.05 * push, 0.55 + 0.2 * slap)
 			_arm(arm_l, Vector3(-1.5, 0.0, 0.1), slap * w)
 			_arm(arm_r, Vector3(lerpf(-0.6, -1.2, push), 0.2, -0.3), w)
-			_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.3, w)
+			_hammer.rotation.x = lerpf(_hammer.rotation.x, -0.6, w)
 			torso.rotation.x += (0.3 + 0.2 * push) * w
 			hips.position.y -= 0.12 * push * w
 			_blink_mat.emission_energy_multiplier = 4.0 if fmod(time, 0.2) < 0.1 else 0.5
@@ -265,8 +263,7 @@ func _cast_pose() -> float:
 	return 0.0
 
 
-## Death: the charge lights fizzle out one by one, the hammer slips out of
-## his hand and falls.
+## Death: the charge lights fizzle out one by one and the hammer sinks.
 func _death_extra(d: float) -> void:
 	# His own fall: blown off his feet onto his backside, sitting slumped
 	# with his legs out and his arms dropped, half turned.
@@ -285,8 +282,7 @@ func _death_extra(d: float) -> void:
 	_big.visible = false
 	_mat.scale = Vector3(0.05, 0.05, 0.05)
 	var drop := ease01((d - 0.15) / 0.35)
-	_hammer.rotation.x = lerpf(_hammer.rotation.x, 2.4, drop)
-	_hammer.position.y = -0.04 - 0.25 * drop
+	_hammer.rotation.x = lerpf(_hammer.rotation.x, -1.5, drop)
 	var fizz := 1.0 if fmod(d * 9.0, 1.0) > 0.5 else 0.2
 	_blink_mat.emission_energy_multiplier = 2.6 * fizz * (1.0 - ease01(d / 0.7))
 	_glow_mat.emission_energy_multiplier = 1.6 * (1.0 - ease01((d - 0.3) / 0.6))

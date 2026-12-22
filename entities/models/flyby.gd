@@ -11,9 +11,10 @@ extends ChampionModel
 ## loops (a full turn) and lands a drop-kick. Death: the rings slow and stop
 ## and she drifts down onto her back.
 
-const INDIGO := Color(0.24, 0.23, 0.56)
 const SILVER := Color(0.8, 0.82, 0.88)
 const VIOLET := Color(0.66, 0.6, 1.0)
+## Colored glass that glows a little, so the visor doesn't bloom to white.
+const VISOR_GLOW := 0.42
 
 var _ring_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
@@ -25,16 +26,13 @@ var _orbit := 0.0
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
-	var suit := DarkRelay.hull_mat(INDIGO.darkened(0.25))
-	DarkRelay.add_rim(suit, team_color, 0.045, 2.3)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(Color(0.08, 0.08, 0.14))
+	var suit := mat_hull  # paint and trim come from ArtDirection
 	humanoid({"hip": 0.95, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
 	stride = 0.58
 	arm_swing = 0.5
 	lean = 0.3
 	_ring_mat = DarkRelay.glow_mat(VIOLET, 1.0)
-	_visor_mat = DarkRelay.glow_mat(VIOLET.lightened(0.2), 2.6)
+	_visor_mat = DarkRelay.glow_mat(VIOLET, VISOR_GLOW)
 	var silver := DarkRelay.hull_mat(SILVER.darkened(0.2))
 	# Silver piping down the suit, a team band at the waist.
 	for s in [-1.0, 1.0]:
@@ -87,14 +85,17 @@ func _pose(delta: float) -> void:
 	hips.position.y += 0.05 * absf(bob) * still
 	head.rotation.y += 0.35 * sin(time * 0.8) * still
 	torso.rotation.z += 0.1 * bob * still
-	arm_l.rotation.z += 0.45 * (0.5 + 0.5 * sin(time * 1.2)) * still
-	arm_r.rotation.z -= 0.45 * (0.5 + 0.5 * sin(time * 1.2 + 1.0)) * still
+	# Both arms are held off her sides, clear of the rings.
+	arm_l.rotation.z += 0.34
+	arm_r.rotation.z -= 0.34
+	arm_l.rotation.z += 0.3 * (0.5 + 0.5 * sin(time * 1.2)) * still
+	arm_r.rotation.z -= 0.3 * (0.5 + 0.5 * sin(time * 1.2 + 1.0)) * still
 	torso.rotation.x -= 0.12 * absf(bob) * still
 	# Walk: she banks into each step like a turn, arms held out like wings.
 	torso.rotation.z += 0.22 * gait_wave() * run
 	head.rotation.z -= 0.15 * gait_wave() * run
-	arm_l.rotation.z += 0.45 * run
-	arm_r.rotation.z -= 0.45 * run
+	arm_l.rotation.z += 0.3 * run
+	arm_r.rotation.z -= 0.3 * run
 	var rate := 1.2 + 3.0 * run
 	var glow := 1.8
 	# Attack: a snap kick with the right leg.
@@ -194,4 +195,4 @@ func _death_extra(d: float) -> void:
 	for i in _wings.size():
 		_wings[i].rotation.z = lerpf(_wings[i].rotation.z, (0.6 if i == 0 else -0.6), ease01(d / 0.5))
 	_ring_mat.emission_energy_multiplier = 1.8 * fade
-	_visor_mat.emission_energy_multiplier = 2.6 * (1.0 - ease01((d - 0.3) / 0.6))
+	_visor_mat.emission_energy_multiplier = VISOR_GLOW * (1.0 - ease01((d - 0.3) / 0.6))

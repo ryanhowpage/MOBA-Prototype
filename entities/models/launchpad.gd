@@ -50,10 +50,7 @@ func _build() -> void:
 	hip_height = HIP
 	stride = 0.42
 	step_scale = 1.35
-	var steel := DarkRelay.hull_mat(STEEL)
-	DarkRelay.add_rim(steel, team_color, 0.04, 2.0)
-	mat_hull = steel
-	mat_trim = DarkRelay.hull_mat(Color(0.1, 0.09, 0.08))
+	var steel := mat_hull  # paint and trim come from ArtDirection
 	var plate := DarkRelay.hull_mat(STEEL.darkened(0.35))
 	var hazard := DarkRelay.hull_mat(HAZARD.darkened(0.15))
 	_ring_mat = DarkRelay.glow_mat(AMBER, 1.6)
