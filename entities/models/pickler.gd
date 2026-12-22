@@ -64,19 +64,54 @@ func _build() -> void:
 	_flag = pivot(Vector3(-0.075, 0.235, -0.12), _whip_r)
 
 
-func _pose(delta: float) -> void:
-	# Trot: diagonal legs step together, in time with the ground covered.
-	for i in _legs.size():
-		var lp := leg_pose(0.0 if i == 0 or i == 3 else PI)
-		_legs[i].rotation.x = lp.x
-		_legs[i].position.y = -0.08 + lp.y * 0.06
-	var gait := gait_wave()
-	# Crouch while winding up, lunge forward on each ram.
-	var crouch := windup_blend * 0.14
-	_body.position = Vector3(0, 0.55 - crouch + absf(gait) * 0.03, attack_kick * 0.25)
-	_body.rotation.x = windup_blend * 0.12 - attack_kick * 0.2
-	head.rotation.x = -windup_blend * 0.2
-	_ring.rotation.z += delta * (1.2 + cast_pulse * 8.0)
+func _pose(_delta: float) -> void:
+	# The parked pose is also the sculpt binding pose.
+	if time <= 0.0:
+		for leg in _legs:
+			leg.rotation.x = 0.0
+			leg.position.y = -0.08
+		_body.position = Vector3(0, 0.55, 0)
+		_body.rotation.x = 0.0
+		head.rotation.x = -windup_blend * 0.2
+		_ring.rotation.z = 0.0
+	else:
+		var t := cast_t()
+		var pulse := ease01(t / 0.14) * cast_env()
+		var leap := pulse if cast_kind == "pet_leap" else 0.0
+		var frenzy := pulse if cast_kind == "pet_frenzy" else 0.0
+		var grow := pulse if cast_kind == "pet_grow" else 0.0
+		# Intercept fires after 0.25 s. Compress the suspension first,
+		# then deploy the panels as the struts tuck up for travel.
+		var launch := 0.0
+		if cast_kind == "pet_leap":
+			launch = ease01((t - 0.5) / 0.16) * ease01((1.0 - t) / 0.25)
+		var load_up := maxf(windup_blend, leap) * (1.0 - launch)
+		var ram := ease01(attack_kick * 1.4)
+		var recoil := sin(PI * attack_kick)
+		var sweep := fmod(time, 3.6) / 3.6
+		var scan := ease01((sweep - 0.08) / 0.16) - 2.0 * ease01((sweep - 0.42) / 0.19) + ease01((sweep - 0.76) / 0.12)
+		scan *= idle_weight() * (1.0 - pulse) * (1.0 - ram) * (1.0 - load_up)
+		var strobe := sin(4.0 * PI * t) * frenzy
+		_body.position = Vector3(0, 0.55 - 0.105 * load_up - 0.042 * absf(gait_wave())
+			+ 0.16 * launch + 0.075 * grow, -0.09 * load_up + 0.28 * ram + 0.14 * launch)
+		_body.rotation.x = 0.09 * load_up - 0.12 * ram + 0.12 * launch - 0.14 * grow
+		head.rotation.x = -_body.rotation.x - 0.09 * grow
+		head.rotation.y = 0.33 * scan + 0.15 * strobe
+		_dish.rotation = Vector3(0.14 * scan + 0.45 * load_up - 0.47 * grow,
+			1.12 * scan + 0.52 * strobe, -0.12 * recoil)
+		# A full indexed turn returns to exactly the tracking angle.
+		var turn := ease01(t / 0.86) if cast_kind == "pet_frenzy" else 0.0
+		_ring.rotation.z = time * 1.2 + TAU * turn + 0.68 * ram + 0.42 * scan
+		var fold := 0.72 * load_up - 0.82 * launch + 0.87 * frenzy - 0.55 * grow
+		var bank := 0.11 * gait_wave(-0.45) + 0.38 * strobe
+		_wing_l.rotation = Vector3(0, 0.66 * ram + 0.54 * launch, fold + bank)
+		_wing_r.rotation = Vector3(0, -0.66 * ram - 0.54 * launch, -fold + bank)
+		var tick := sin(TAU * 12.0 * sweep) * pow(maxf(0.0, sin(TAU * 3.0 * sweep)), 6.0)
+		var lag := 0.12 * gait_wave(-0.9) + 0.27 * recoil - 0.23 * launch
+		_whip_l.rotation = Vector3(lag, 0, 0.18 * tick + 0.28 * frenzy)
+		_whip_r.rotation = Vector3(lag * 0.8, 0, -0.13 * tick - 0.28 * frenzy)
+		_flag.rotation = Vector3(0.17 * gait_wave(-1.3) + 0.36 * recoil, -0.21 * tick, -lag)
+		_struts(launch, grow, ram)
 	var flare := 3.0 + sin(time * 3.0) * 0.4 + cast_pulse * 4.0
 	if cast_kind == "pet_grow" and cast_pulse > 0.0:
 		_core_mat.emission = team_color.lerp(Color(1.0, 0.35, 0.15), cast_pulse)
@@ -87,3 +122,17 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.15
 	else:
 		head.rotation.z = 0.0
+
+
+## Drive the telescoping struts from the height of each hip. The pad
+## center sits 0.472 below the hinge and 0.085 toward its end of the hull.
+func _struts(launch: float, grow: float, ram: float) -> void:
+	for i in _legs.size():
+		var leg: Node3D = _legs[i]
+		var front := 1.0 if i < 2 else -1.0
+		var lp := leg_pose(0.0 if i == 0 or i == 3 else PI)
+		var swing := lp.x * (1.0 - launch) - front * (0.18 * grow + 0.21 * ram)
+		var y := (_body.transform * leg.position).y - 0.09 * lp.y
+		var reach := (y - 0.085 * front * sin(swing) - 0.07 * absf(sin(swing))) / (0.472 * cos(swing))
+		leg.rotation.x = lerpf(swing, front * 0.68, launch) - _body.rotation.x
+		leg.scale.y = lerpf(clampf(reach, 0.6, 1.35), 0.72, launch)

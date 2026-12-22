@@ -18,6 +18,10 @@ uniform float foot = 0.04;
 uniform float tip = 0.35;
 // How much it narrows toward the tip: 1 ends in a point.
 uniform float taper = 0.0;
+// How wide it starts, as a share of its width, and the share of its length by
+// which it is all there: a beam out of a barrel starts as thin as the barrel.
+uniform float throat = 1.0;
+uniform float open_by = 0.2;
 // How ragged the sheath is.
 uniform float boil = 1.0;
 uniform float power = 1.0;
@@ -60,7 +64,7 @@ void vertex() {
 
 void fragment() {
 	float y = 1.0 - UV.y;
-	float x = abs(UV.x * 2.0 - 1.0) / max(1.0 - taper * y, 0.02);
+	float x = abs(UV.x * 2.0 - 1.0) / max((1.0 - taper * y) * mix(throat, 1.0, smoothstep(0.0, max(open_by, 0.001), y)), 0.02);
 	// Meters along it, so a long ray is not a stretched short one.
 	float m = y * tall / max(wide, 0.05);
 	float side = UV.x < 0.5 ? 0.0 : 9.0;

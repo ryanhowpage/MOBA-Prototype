@@ -472,10 +472,10 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
 			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col, ev.e)
 		"attack":
-			# Online: a minion, monster or tower puppet strikes when the server
-			# says it fired (offline its _release_attack already did).
+			# Online: a minion, monster, tower or fountain turret puppet strikes
+			# when the server says it fired (offline its _release_attack did).
 			var au = ev.get("unit")
-			if (au is Minion or au is Monster or au is Tower) and au.puppet:
+			if (au is Minion or au is Monster or au is Tower or au is FountainTurret) and au.puppet:
 				au.play_strike()
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, str(ev["gun"]))
@@ -781,6 +781,8 @@ static func _monster_died(ev: Dictionary) -> void:
 		return
 	var u = ev.get("unit")
 	if u is Monster and is_instance_valid(u):
+		if u is SalvageDrone:
+			u.is_last = str(ev.get("mid", "")) == "salvage_last"
 		u.show_death()
 		return
 	var world = Game.world
@@ -789,9 +791,17 @@ static func _monster_died(ev: Dictionary) -> void:
 	var id := str(ev.get("mid", "minor_a"))
 	var r := float(ev.get("r", 0.6))
 	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-	NpcFx.death(world, pos, id, DarkRelay.NEBULA, r)
-	var model := NpcModels.jungle(id, bool(ev.get("ld", false)) and id != "major")
-	model.scale = Vector3.ONE * r
+	var gold := id == "salvage_last"
+	if gold or id == "salvage":
+		NpcFx.death(world, pos, id, NpcModels.LOOT if gold else DarkRelay.NEBULA.lightened(0.25), r)
+	else:
+		NpcFx.death(world, pos, id, DarkRelay.NEBULA, r)
+	var model: Node3D
+	if gold or id == "salvage":
+		model = NpcModels.salvage_drone(gold)
+	else:
+		model = NpcModels.jungle(id, bool(ev.get("ld", false)) and id != "major")
+		model.scale = Vector3.ONE * r
 	world.add_child(model)
 	model.global_position = pos
 	model.rotation.y = float(ev.get("ry", 0.0))

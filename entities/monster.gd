@@ -126,10 +126,15 @@ func show_death() -> void:
 		return
 	_death_shown = true
 	var world := get_parent()
-	NpcFx.death(world, global_position, model_id(), DarkRelay.NEBULA, radius)
+	NpcFx.death(world, global_position, model_id(), death_color(), radius)
 	var a := MonsterAnim.of(self)
 	if a != null and world != null and is_visible_in_tree():
 		a.die_in(world)
+
+
+## The color of its death burst.
+func death_color() -> Color:
+	return DarkRelay.NEBULA
 
 
 func _tick_status(delta: float) -> bool:

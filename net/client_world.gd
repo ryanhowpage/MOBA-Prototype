@@ -580,6 +580,7 @@ func _make_unit(d: Dictionary):
 		"drone":
 			u = SalvageDrone.new()
 			u.configure_drone(TEAM_RULES)
+			u.is_last = bool(d.get("last", false))
 		"monster":
 			u = JungleCamp.puppet(get_tree(), str(d.get("model", "minor_a")), bool(d.get("lead", false)))
 			u.team = Game.TEAM_NEUTRAL
@@ -900,7 +901,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
 		var flags: int = r[6]
-		if u is Monster and u.model_id() == "prism_koi":
+		if u is SalvageDrone:
+			# A pack only promotes its survivor once. A stale row cannot undo it.
+			if flags & DedicatedServer.FLAG_UNIT_MODE:
+				u.is_last = true
+		elif u is Monster and u.model_id() == "prism_koi":
 			u.koi_flee_until = INF if flags & DedicatedServer.FLAG_UNIT_MODE else -1.0
 		elif u is Monster and flags & DedicatedServer.FLAG_UNIT_MODE and u.model_id() == "relay_beast":
 			# An enraged Leviathan glows red, also for late joiners.

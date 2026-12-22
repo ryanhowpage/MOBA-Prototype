@@ -1,5 +1,6 @@
 extends Node
-## Headless test: objectives, the Siege Walker and the shared gear move their pivots (visuals/structure_anim.gd and the
+## Headless test: structures, objectives, Truss's builds, the Siege Walker and
+## the shared gear move their pivots (visuals/structure_anim.gd and the
 ## animators built on it). Run from the project folder:
 ##   godot --headless --path . res://tests/structure_anim_smoke.tscn
 ## Every pivot an animator names must exist and move, no pivot may jump
@@ -28,9 +29,11 @@ func _start() -> void:
 	Game.world = Node3D.new()
 	add_child(Game.world)
 	_pivots()
-	_tower_bolt()
+	_core()
+	_fountain_turret()
 	_capture()
 	_jammer()
+	_truss()
 	_walker()
 	_gear()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -58,6 +61,9 @@ func _held(model: Node3D) -> Node3D:
 ## of idling turn none of them far in a frame or carry them away.
 func _pivots() -> void:
 	var models := {
+		"tower's neighbor, the core": _finished(StructureModels.core(BLUE), "core"),
+		"lane gate": _finished(StructureModels.lane_gate(BLUE, LaneGate.PYLON_SIZE, LaneGate.PYLON_OFFSET), "lane_gate"),
+		"fountain turret": _finished(StructureModels.fountain_turret(BLUE), "fountain_turret"),
 		"delta reactor": ReactorModel.build("delta_reactor", 6.0),
 		"spire beacon": ReactorModel.build("spire_beacon", 5.0),
 		"jammer": JammerModel.build(BLUE),
@@ -66,6 +72,11 @@ func _pivots() -> void:
 	}
 	for id in SharedGear.MOVING:
 		models[id.replace("_", " ")] = SharedGear.build(id, BLUE)
+	var truss := {"turret": TrussModel.turret(BLUE), "pylon": TrussModel.pylon(BLUE), "tripwire": TrussModel.tripwire(BLUE),
+		"wall": TrussModel.wall_panel(BLUE, Color.WHITE, Color.WHITE)}
+	for k in truss:
+		TrussAnim.attach(truss[k], k)
+		models["truss " + k] = truss[k]
 	for id in models:
 		var model: Node3D = _held(models[id])
 		var a := _anim(model)
@@ -89,6 +100,11 @@ func _pivots() -> void:
 		model.free()
 
 
+func _finished(model: Node3D, id: String) -> Node3D:
+	StructureModels.finish(model, id, BLUE)
+	return model
+
+
 func _places(a: StructureAnim) -> Dictionary:
 	var out := {}
 	for p in a._parts:
@@ -103,20 +119,68 @@ func _turned(a: StructureAnim, path: String) -> float:
 	return rest.basis.orthonormalized().get_rotation_quaternion().angle_to(a.part(path).transform.basis.orthonormalized().get_rotation_quaternion())
 
 
-## Online the server sends no attack event for a tower: the bolt's visual
-## copy makes it kick.
-func _tower_bolt() -> void:
+func _core() -> void:
+	var core := CoreStructure.new()
+	core.configure(Game.TEAM_BLUE)
+	add_child(core)
+	core.set_process(false)
+	var a := _anim(core.get_node("Model"))
+	core.targetable = false
+	_run(a, 2.0)
+	_check(_turned(a, "Petal0") < 0.05, "a protected Core keeps its petals shut")
+	core.targetable = true
+	_run(a, 2.0)
+	_check(_turned(a, "Petal0") > 0.3, "they open once it can be hit")
+	var outward := a.part("Petal0").transform.basis.y
+	var side := (a._rest["Petal0"] as Transform3D).basis.z
+	_check(outward.dot(side) > 0.0, "and they open outward")
+	core.hp -= 100.0
+	a.step(DT)
+	_check(a.flinch > 0.9, "losing health makes it flinch")
+	core.free()
+
+
+func _fountain_turret() -> void:
+	var u := _turret(false)
+	var a := _anim(u.get_node("Model")) as BaseAnim
+	var target := _turret(false, Game.TEAM_RED)
+	u._release_attack(target)
+	_check(a.progress("strike") == 0.0, "the fountain turret's own shot makes it kick")
+	var p := _turret(true)
+	var b := _anim(p.get_node("Model")) as BaseAnim
+	FxDirector.play({"e": "attack", "unit": p, "tgt": null})
+	_check(b.progress("strike") == 0.0, "online, the server's shot makes it kick")
+	# The server sends no attack event for it: the bolt's visual copy does it.
+	var q := _turret(true)
+	var c := _anim(q.get_node("Model")) as BaseAnim
+	var bolt := Projectile.new()
+	bolt.visual_only = true
+	bolt.source = q
+	add_child(bolt)
+	_check(c.progress("strike") == 0.0, "online, the turret's own bolt makes it kick")
+	bolt.free()
+	# The same goes for a tower.
 	var tower := Tower.new()
 	tower.puppet = true
 	add_child(tower)
 	var kicks := TowerAnim.of(tower)
-	var bolt := Projectile.new()
-	bolt.visual_only = true
-	bolt.source = tower
-	add_child(bolt)
+	var tower_bolt := Projectile.new()
+	tower_bolt.visual_only = true
+	tower_bolt.source = tower
+	add_child(tower_bolt)
 	_check(kicks != null and kicks._strike == 1.0, "online, the tower's own bolt makes it kick")
-	bolt.free()
-	tower.free()
+	tower_bolt.free()
+	for n in [u, target, p, q, tower]:
+		n.free()
+
+
+func _turret(puppet: bool, team := Game.TEAM_BLUE) -> FountainTurret:
+	var u := FountainTurret.new()
+	u.configure(team)
+	u.puppet = puppet
+	add_child(u)
+	u.set_process(false)
+	return u
 
 
 func _capture() -> void:
@@ -156,6 +220,25 @@ func _jammer() -> void:
 	_run(a, 1.5)
 	_check(_turned(a, "Body/ForkL") > 0.4, "its fork droops once it is taken")
 	m.free()
+
+
+func _truss() -> void:
+	var root := TrussModel.turret(BLUE)
+	add_child(root)
+	var a := TrussAnim.attach(root, "turret")
+	a.set_process(false)
+	a.built = false
+	_run(a, 0.5)
+	var low := a.part("Head").position.y
+	a.built = true
+	_run(a, 1.0)
+	_check(a.part("Head").position.y > low + 0.3, "an Arc Turret stands up when it is built")
+	a.part("Head").rotation.y = 1.0
+	a.fire()
+	_run(a, 0.05)
+	_check(a.part("Head/Barrel").position.z < (a._rest["Head/Barrel"] as Transform3D).origin.z - 0.05, "its barrel kicks back on a bolt")
+	_check(is_equal_approx(a.part("Head").rotation.y, 1.0), "and its aim stays put")
+	root.free()
 
 
 func _walker() -> void:

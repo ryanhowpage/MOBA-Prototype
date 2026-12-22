@@ -57,9 +57,10 @@ func _ready() -> void:
 	# the local player (online too, where this is a visual_only copy).
 	if source is Tower and target != null and target == Game.player:
 		Game.emit_fx("tower_aim", target, null, {"source": source})
-	# Online, puppet towers send no attack event: the bolt's visual copy kicks
-	# the model and plays the shot sound (heavier as the ramp builds).
-	if visual_only and source is Tower and is_instance_valid(source):
+	# Online, puppet towers and fountain turrets send no attack event: the
+	# bolt's visual copy kicks the model and plays the shot sound (heavier as
+	# a tower's ramp builds).
+	if visual_only and is_instance_valid(source) and (source is Tower or source is FountainTurret):
 		Game.emit_fx("attack", source, null, {"target": target, "ranged": true, "rs": ramp_stage})
 		if source.puppet:
 			source.play_strike()

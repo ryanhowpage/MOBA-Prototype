@@ -3,11 +3,11 @@ extends Node
 ## from the project folder:
 ##   godot --headless --path . res://tests/moment_fx_smoke.tscn
 ## 1. Every Voyager in a match gets a MomentFx.
-## 2. Leveling up draws the gold level-up cue (no bare circle: ring motes and
-##    rising chevrons).
+## 2. Leveling up draws the gold level-up cue: solid chevrons that climb around
+##    the body, in light.
 ## 3. Learning a rank draws a cue in that ability's own colors.
-## 4. Dying draws a death burst where the Voyager fell; respawning draws the
-##    team pad under the Voyager.
+## 4. Dying draws a death burst where the Voyager fell; respawning opens a pod
+##    in the team's color around it, then its own matter bursts out.
 ## 5. Buying an item draws coins; selling it draws falling coins.
 ## 6. An enemy dying or leveling up in the fog of war draws nothing.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -51,11 +51,27 @@ func _roots(from: int, parent = null) -> Array:
 	return _made.slice(from).filter(func(n): return is_instance_valid(n) and (parent == null or n.get_parent() == parent))
 
 
-func _particles(roots: Array) -> int:
-	var n := 0
+## Everything drawn under `roots`.
+func _parts(roots: Array) -> Array:
+	var out := []
 	for r in roots:
-		n += r.find_children("*", "CPUParticles3D", true, false).size()
+		out.append_array(r.find_children("*", "GeometryInstance3D", true, false))
+	return out
+
+
+## How many solid chevrons climb under `roots`.
+func _climbing(roots: Array) -> int:
+	var n := 0
+	for m in _parts(roots):
+		if m is MultiMeshInstance3D and m.multimesh.mesh == MomentKit.mesh("arrow"):
+			n += m.multimesh.instance_count
 	return n
+
+
+## True if light under `roots` glows in `c`.
+func _glows(roots: Array, c: Color) -> bool:
+	var want := Color(StrandFx.tint(c)[1])
+	return _parts(roots).any(func(n): return n is StrandFx.Strands and Color(n.mat.get_shader_parameter("mid")).is_equal_approx(want))
 
 
 func _place(u, at: Vector3) -> void:
@@ -93,7 +109,9 @@ func _run() -> void:
 	await _frames(3)
 	var made := _roots(before, p)
 	_check(p.level == lv + 1 and made.size() >= 1, "leveling up draws a cue on the Voyager (%d roots)" % made.size())
-	_check(_particles(made) >= 3, "with ring motes, rising chevrons and a spark halo (%d emitters)" % _particles(made))
+	_check(_climbing(made) == 5 and _glows(made, MomentFx.LEVEL), "five solid chevrons climb around it in gold light (%d)" % _climbing(made))
+	await _wait(0.5)
+	_check(_parts(made).size() >= 6 and _parts(made).size() <= 14, "it stays a handful of draws (%d)" % _parts(made).size())
 
 	print("\n== Rank learned")
 	before = _made.size()
@@ -107,11 +125,7 @@ func _run() -> void:
 	made = _roots(before, p)
 	_check(made.size() >= 1, "learning a rank draws a cue on your Voyager")
 	var rec := FxCatalog.recipe("rivet:" + key)
-	var cols := []
-	for r in made:
-		for e in r.find_children("*", "CPUParticles3D", true, false):
-			cols.append(e.color_ramp.get_color(0))
-	_check(cols.any(func(c): return c.is_equal_approx(rec.color) or c.is_equal_approx(rec.accent) or c.is_equal_approx(Color(rec.color.lightened(0.25), rec.color.a))),
+	_check(_climbing(made) == 3 and _glows(made, rec.color),
 		"in that ability's own colors")
 
 	print("\n== Death and respawn")
@@ -128,8 +142,12 @@ func _run() -> void:
 	p.revive_now()
 	await _frames(3)
 	made = _roots(before, p)
-	_check(made.size() >= 1 and made[0].find_children("CueMarker*", "MeshInstance3D", true, false).size() == 1,
-		"respawning draws the team pad under the Voyager")
+	_check(made.size() >= 1 and _glows(made, Game.team_color(p.team)), "respawning powers the Voyager up in its team's light")
+	var pods := _roots(before, Game.world).filter(func(n): return String(n.name).contains("RespawnPod"))
+	_check(pods.size() == 1 and _glows(pods, Game.team_color(p.team)), "a pod in the team's color opens around it")
+	var parts := _parts(made).size()
+	await _wait(0.65)
+	_check(_parts(made).size() > parts and _glows(made, FxCatalog.recipe("passive:rivet").color), "then its own matter bursts out (%d -> %d draws)" % [parts, _parts(made).size()])
 
 	print("\n== Shop")
 	_place(p, p.spawn_point)
@@ -164,6 +182,9 @@ func _run() -> void:
 	enemy.take_damage(99999.0, null)
 	await _frames(5)
 	_check(_roots(before).is_empty(), "its level up and death draw nothing for the player (%d)" % _roots(before).size())
+	enemy.revive_now()
+	await _frames(5)
+	_check(not Game.can_see(p.team, enemy) and _roots(before).is_empty(), "nor does its respawn (%d)" % _roots(before).size())
 
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)

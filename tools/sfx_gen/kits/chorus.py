@@ -103,11 +103,11 @@ def dissonance(r):
 
 @sound("champions/chorus_fall", "land")
 def fall(r):
-    # The song runs down like a slowing tape; the mast drops on its pod at 0.7 s and one voice is left.
+    # The song runs down like a slowing tape; the mast drops on its pod at 0.57 s, bounces once and bows, and one voice is left.
     d = 0.95
     slump = sing(r, d, tuple(line(d, (0, f), (0.25, f * 0.92), (d, f * 0.32)) for f in CHORD[1:]), "ah", [(0, 1), (0.6, 0.7), (d, 0)], "oo")
     clank = mix(strike(r, "iron", 175, 1.0, 0.8, 0.7), strike(r, "plate", 390, 0.5, 0.9, 0.5) * 0.7, thump(0.4, 130, 45, 0.1) * 1.2)
-    return room(r, mix(dish(slump), at(clank, 0.7) * 1.1, at(clank, 0.9) * 0.3, at(sing(r, 0.5, (146.8,), "oo", [(0, 0), (0.1, 1), (0.5, 0)], None, 1), 1.0) * 0.7, at(arc_down(r), 0.75) * 0.3), "deck", 0.22)
+    return room(r, mix(dish(slump), at(clank, 0.57) * 1.1, at(clank, 0.9) * 0.3, at(sing(r, 0.5, (146.8,), "oo", [(0, 0), (0.1, 1), (0.5, 0)], None, 1), 1.0) * 0.7, at(arc_down(r), 0.62) * 0.3), "deck", 0.22)
 
 
 def arc_down(r):
