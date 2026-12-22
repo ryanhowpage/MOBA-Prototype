@@ -281,62 +281,46 @@ def packs(b, t):
 
 # ------------------------------------------------------------------ limbs
 
-def limb(b, name, length, bow, out, hand_side, rod, rod_off):
-    """One arm with a set bend: shoulder at the origin, hand at (0, -length, 0)
-    on the gun. `bow` is how far the elbow stands off, toward `out` (torso
-    space). `rod` is the way the held bar runs in gun space, index finger end."""
-    bone = b.bone(name)
-    m, g = b.mat(name), b.mat("_gun")
-    inv = m.inverted()
-    d = inv.to_3x3() @ Vector(out)
-    d.y = 0
-    d = d.normalized() * bow
-    elbow = Vector((d.x, -length * .50, d.z))
-    hand = inv @ (m @ Vector((0, -length, 0)) + g.to_3x3() @ Vector(rod_off))
-    # A sleeve along the bend, folds gathered at the elbow.
-    keys = [Vector((0, .055, 0)), Vector((0, 0, 0)), elbow * .5, elbow * .86, elbow, elbow.lerp(hand, .16), elbow.lerp(hand, .5), elbow.lerp(hand, .80)]
-    dist = [0]
-    for a, c in zip(keys, keys[1:]):
-        dist.append(dist[-1] + (c - a).length)
-
-    def along(u):
-        x = u * dist[-1]
-        q = [float(np.interp(x, dist, [p[i] for p in keys])) for i in range(3)]
-        lo = [float(np.interp(x - .03, dist, [p[i] for p in keys])) for i in range(3)]
-        hi = [float(np.interp(x + .03, dist, [p[i] for p in keys])) for i in range(3)]
-        return Vector([(q[i] * 2 + lo[i] + hi[i]) / 4 for i in range(3)])
-    ue = dist[4] / dist[-1]
-    us = [0, .06, .14, .24, .34, ue - .13, ue - .09, ue - .05, ue - .01, ue + .03, ue + .07, ue + .12, ue + .17, .90, 1]
-    rs = [.030, .062, .070, .067, .062, .062, .056, .061, .055, .060, .053, .057, .052, .047, .043]
-    b.add(vm.tube([along(u) for u in us], .06, 14, rs), SUIT, bone, at=name)
-
-    def frame(p, axis, front):
-        y = Vector(axis).normalized()
-        z = Vector(front)
-        z = (z - y * z.dot(y)).normalized()
-        x = y.cross(z)
-        return tr(*p) @ vm.Matrix(((x.x, y.x, z.x, 0), (x.y, y.y, z.y, 0), (x.z, y.z, z.z, 0), (0, 0, 0, 1)))
-    fore = (hand - elbow)
+def limb(b, side, shoulder, reach, fore, grip, rod, rod_off):
+    """One arm in three pieces that beepis.gd bends every frame: the sleeve
+    hangs from `reach` to the elbow, the forearm from `fore` to the wrist, and
+    the glove sits on the gun itself (`grip`), so it never leaves the handle.
+    `side` is 1 for the right arm. `rod` is the way the held bar runs in gun
+    space, index finger end; `rod_off` moves the glove to the bar's middle."""
+    up, lo, held = b.bone(reach), b.bone(fore), b.bone(grip)
+    n = b.mat(fore).to_translation() - b.mat(reach).to_translation()
+    n = n.length
+    # Sleeve, folds gathered at the elbow.
+    ys = [.045, .0, -.04, -n * .30, -n * .50, -n * .68, -n * .78, -n * .88, -n * .97, -n * 1.04]
+    rs = [.030, .062, .070, .067, .063, .062, .056, .061, .055, .034]
+    b.add(vm.tube([(0, y, 0) for y in ys], .06, 11, rs), SUIT, up, at=reach)
+    ys = [.036, .012, -.02, -n * .16, -n * .24, -n * .34, -n * .60, -n * .80]
+    rs = [.034, .056, .059, .053, .057, .052, .047, .043]
+    b.add(vm.tube([(0, y, 0) for y in ys], .06, 11, rs), SUIT, lo, at=fore)
     # Elbow pad, forearm guard on the outside, dark cuff.
-    e = frame(elbow, elbow, d)
-    b.add(vm.ellipsoid(.040, .050, .026, 12, 7), TEAL, bone, at=name, local=e @ tr(0, 0, .046))
-    f = frame(elbow, -fore, d)
-    n = fore.length
+    b.add(vm.ellipsoid(.042, .052, .026, 10, 6), TEAL, lo, at=fore, local=tr(0, .004, .044))
     rows = [[(math.sin(a) * r, -n * v, math.cos(a) * r) for v, r in ((.27, .064), (.45, .063), (.66, .056))] for a in [math.radians(lerp(-82, 82, i / 8)) for i in range(9)]]
     o, _ = k.shell(rows, .010)
-    b.add(o, TEAL, bone, at=name, local=f)
-    b.add(vm.loft([(-n * .68, .053, .053, 2), (-n * .72, .058, .058, 2), (-n * .82, .056, .056, 2), (-n * .85, .049, .049, 2)], 14, cap0=0, cap1=0), DARK, bone, at=name, local=f)
-    b.add(vm.torus(.0575, .0055, 14, 4), METAL, bone, at=name, local=f @ tr(0, -n * .77, 0), color=col(AMBER))
+    b.add(o, TEAL, lo, at=fore)
+    b.add(vm.loft([(-n * .68, .053, .053, 2), (-n * .72, .058, .058, 2), (-n * .82, .056, .056, 2), (-n * .86, .046, .046, 2)], 14, cap0=0, cap1=0), DARK, lo, at=fore)
+    b.add(vm.torus(.0575, .0055, 14, 4), METAL, lo, at=fore, local=tr(0, -n * .77, 0), color=col(AMBER))
     # Delivery slate on the left forearm.
-    if hand_side < 0:
-        b.add(k.block(.062, .080, .016, .004), DARK, bone, at=name, local=f @ tr(0, -n * .46, .066), flat=True)
-        b.add(k.bar(.046, .060, .004), "tint", bone, at=name, local=f @ tr(0, -n * .46, .075), ao=False)
-    # Glove closed round the held bar.
-    z = inv.to_3x3() @ (g.to_3x3() @ Vector(rod))
-    b.add(k.fist(hand_side, .018), PAINT, bone, at=name, local=frame(hand, elbow - hand, z), color=col(GLOVE))
-    h = frame(hand, elbow - hand, z)
-    b.add(k.bar(.012, .044, .060), FLAT, bone, at=name, local=h @ tr(-.056 * hand_side, .014, 0), color=col("5FB8B2"))
+    if side < 0:
+        b.add(k.block(.062, .080, .016, .004), DARK, lo, at=fore, local=tr(0, -n * .46, .066), flat=True)
+        b.add(k.bar(.046, .060, .004), "tint", lo, at=fore, local=tr(0, -n * .46, .075), ao=False)
+    # Glove closed round the held bar, turned to meet the forearm at rest. A
+    # dark wrist ball fills the joint when the wrist bends.
+    y = (b.mat(grip).to_3x3().inverted() @ (b.mat(fore).to_translation() - b.mat(grip).to_translation())).normalized()
+    z = Vector(rod)
+    z = (z - y * z.dot(y)).normalized()
+    x = y.cross(z)
+    h = tr(*rod_off) @ vm.Matrix(((x.x, y.x, z.x, 0), (x.y, y.y, z.y, 0), (x.z, y.z, z.z, 0), (0, 0, 0, 1)))
+    b.add(k.fist(side, .018), PAINT, held, at=grip, local=h, color=col(GLOVE))
+    b.add(k.bar(.012, .044, .060), FLAT, held, at=grip, local=h @ tr(-.056 * side, .014, 0), color=col("5FB8B2"))
+    b.add(vm.ellipsoid(.040, .044, .040, 8, 5), FLAT, held, at=grip, local=h @ tr(0, .052, 0), color=col(GLOVE))
     # Shoulder: a rounded teal cap with a team light on its rim.
+    name, bone = shoulder, b.bone(shoulder)
+    m, inv = b.mat(name), b.mat(name).inverted()
     side = 1 if m.translation.x > 0 else -1
     s = inv.to_3x3().to_4x4() @ tr(.008 * side, .012, 0) @ rot(z=-24 * side)
     b.add(vm.sphere_patch(.090, 0, 360, 2, 88, 16, 4, ry=.082, rz=.092), TEAL, bone, at=name, local=s)
@@ -494,7 +478,7 @@ def build(b: vm.Build):
     torso(b, t, hips)
     satchel(b)
     packs(b, t)
-    limb(b, "_arm_r", .46, .13, (-1, -.25, -.8), 1, (0, .966, -.259), (0, 0, 0))
-    limb(b, "_arm_l", .62, .11, (.7, -1, -.1), -1, (0, 0, 1), (0, -.018, 0))
+    limb(b, 1, "_arm_r", "_reach_r", "_fore_r", "_grip_r", (0, .966, -.259), (0, 0, 0))
+    limb(b, -1, "_arm_l", "_reach_l", "_fore_l", "_grip_l", (0, 0, 1), (0, -.018, 0))
     gun(b)
     head(b, t)
