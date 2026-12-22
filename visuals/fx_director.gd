@@ -188,6 +188,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		for k in ["mv", "dur", "r", "len", "ang", "yaw"]:
 			if info.has(k):
 				ev[k] = info[k]
+	if kind == "channel_start":
+		ev["dur"] = float(info.get("dur", 0.0))  # its sound ends with it
 	if info.has("form"):
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src

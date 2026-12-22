@@ -2007,7 +2007,7 @@ func start_channel(seconds: float, label: String, on_done: Callable, teleport :=
 	channel_time = seconds
 	channel_label = label
 	channel_teleport = teleport
-	Game.emit_fx("channel_start", self, null, {"label": label})
+	Game.emit_fx("channel_start", self, null, {"label": label, "dur": seconds})
 	if teleport != "":
 		Game.emit_fx("teleport_start", self, null, {"kind": teleport, "dur": seconds,
 			"point": dest if dest is Vector3 else global_position})
