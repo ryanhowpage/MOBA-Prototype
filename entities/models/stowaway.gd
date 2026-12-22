@@ -136,24 +136,26 @@ func _pose(delta: float) -> void:
 		head.rotation.y += 0.6 * sin(PI * cycle) * idle_w
 	elif cycle > 1.6 and cycle < 2.6:
 		head.rotation.y -= 0.6 * sin(PI * (cycle - 1.6)) * idle_w
-	# Attack: alternating slashes with each hook knife.
+	# Load the next hand. on_attack flips _swing_right exactly at contact.
 	var trailing := time > 0.0 and not dying
+	if time > 0.0:
+		hand_l.rotation = Vector3.ZERO
+		hand_r.rotation = Vector3.ZERO
+		if sculpted != null:
+			sculpted.stiff.erase(arm_l)
+			sculpted.stiff.erase(arm_r)
 	if trailing:
-		var hit := ease01(attack_kick * 1.55)
-		var draw := windup_blend * (1.0 - ease01(attack_kick * 3.0))
-		var cut := sin(PI * attack_kick)
-		# on_attack changes hands at contact. Load the upcoming hand.
 		var side := -1.0 if _swing_right else 1.0
-		var blade := arm_r if _swing_right else arm_l
-		var ready := arm_l if _swing_right else arm_r
-		_arm(ready, Vector3(-1.75, 0, -1.06 * side), draw)
-		_arm(blade, Vector3(-1.64 + 0.62 * cut, 0, -(0.28 + 0.57 * cut) * side), hit)
-		_arm(ready, Vector3(0.55, 0, -0.82 * side), hit)
-		torso.rotation.y -= (0.43 * draw + 0.62 * hit) * side
-		head.rotation.y += (0.32 * draw + 0.51 * hit) * side
-		torso.rotation.x += 0.28 * hit
-		hips.position.z += 0.12 * hit
-		_trailing_cloth(run, side * cut)
+		# The final sixth of the decaying blend outlasts the attack kick.
+		# Ignore that tail so it cannot start a second, wrong-handed draw.
+		var draw := ease01((windup_blend - 0.18) / 0.52) if winding_up or attack_kick <= 0.0 else 0.0
+		var free := 1.0 - cast_env()
+		var hit := ease01(attack_kick / 0.68) * (1.0 - draw)
+		if hit * free > 0.0:
+			_hook_strike(side, hit * free, 1.0, ease01((1.0 - attack_kick) / 0.52))
+		if draw * free > 0.0:
+			_hook_strike(-side, draw * free, 0.92 * ease01((windup_blend - 0.48) / 0.52), 0.0)
+		_trailing_cloth(run, side * sin(PI * attack_kick) * free)
 	var glow := 1.8 + 0.8 * windup_blend
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
@@ -163,6 +165,47 @@ func _pose(delta: float) -> void:
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.14
 	_hang(_tarp.rotation.x if trailing else 0.0, _tag.rotation.x if trailing else 0.0)
+
+
+# Blend a cancelled draw out on the same hand. At high attack speed
+# the next draw can start as the opposite arm finishes its follow-through.
+func _hook_strike(side: float, weight: float, swing: float, through: float) -> void:
+	var blade := arm_l if side > 0.0 else arm_r
+	var grip := hand_l if side > 0.0 else hand_r
+	var guard := arm_r if side > 0.0 else arm_l
+	# Plant the lead foot before the cut. The rear foot stays put.
+	var step_in := 0.38 * weight * (1.0 - move_blend)
+	hips.position.z += step_in
+	hips.position.y -= 0.071 * weight * (1.0 - move_blend)
+	var rear := leg_r if side > 0.0 else leg_l
+	rear.rotation.x += asin(step_in / 0.78)
+	var lead := leg_l if side > 0.0 else leg_r
+	lead.position.y += 0.09 * sin(PI * weight) * (1.0 - move_blend)
+	var twist := side * lerpf(0.55, -0.88, swing)
+	var lean_in := lerpf(0.19, 0.86, swing)
+	var chest := Basis(Vector3.RIGHT, lean_in) * Basis(Vector3.UP, twist)
+	# The coat rig can carry scale. Blend rotations without feeding a
+	# scaled basis into slerp or altering the authored joint scale.
+	torso.quaternion = torso.quaternion.normalized().slerp(chest.get_rotation_quaternion(), weight).normalized()
+	# The common rig adds its own attack lean and twist after _pose.
+	var wind := windup_blend * (1.0 - attack_kick)
+	if motion != null:
+		torso.rotation.x -= weight * (motion.atk_lean * (0.12 * wind + 0.14 * attack_kick) - motion.atk_recoil * 0.12 * attack_kick)
+		torso.rotation.y -= weight * motion.atk_twist * (-0.3 * wind + 0.4 * attack_kick)
+		hips.position.z += weight * motion.atk_recoil * 0.05 * attack_kick
+	head.rotation.y = lerpf(head.rotation.y, -twist * 0.8, weight)
+	head.rotation.x = lerpf(head.rotation.x, -lean_in * 0.7, weight)
+	# Aim the blade's -Y downrange, with the hooked +Z edge facing
+	# across the cut. Turn the whole glove so the grip stays inside it.
+	var sweep := side * (lerpf(1.44, -0.085, swing) - 0.76 * through)
+	var reach := Basis(Vector3.UP, sweep) * Basis(Vector3.RIGHT, -1.73 + 0.13 * through)
+	var cut := (chest.inverse() * reach).get_rotation_quaternion()
+	blade.quaternion = blade.quaternion.normalized().slerp(cut, weight).normalized()
+	var hold := Quaternion(Vector3.UP, -side * PI * 0.5) * Quaternion(Vector3.RIGHT, deg_to_rad(-70.0))
+	grip.quaternion = Quaternion.IDENTITY.slerp(hold.normalized(), weight).normalized()
+	_arm(guard, Vector3(0.42, 0.0, -0.72 * side), weight)
+	if sculpted != null:
+		sculpted.stiff[blade] = weight
 
 
 ## The tarp and the parcel tag stay on her belt and hang down from it however
