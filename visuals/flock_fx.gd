@@ -18,6 +18,7 @@ class Flock extends Node3D:
 	var age := 0.0
 	## How high it flies off the deck.
 	var tall := 0.0
+
 	func _process(delta: float) -> void:
 		age += delta
 		for m in mats:
