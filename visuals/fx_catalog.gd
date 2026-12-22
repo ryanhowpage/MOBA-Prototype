@@ -32,6 +32,8 @@ const CALLDOWNS := {
 ##   ground         the pattern drawn inside zones and sigils (AbilityFx.GROUNDS).
 ##   form           the cast flash (AbilityFx.FORMS).
 ##   shape          the projectile head, for skillshots and hooks (AbilityFx.SHAPES).
+## A Voyager with its own effects files (visuals/fx_kits/<id>.gd) can also name
+## that kit's own grounds and shapes, with form "kit".
 ## A champion shares one motif across its kit so it reads as one character;
 ## colors, ground, form and shape tell its abilities apart. Each champion also
 ## owns its own spot on the color wheel (Flashpoint orange, Shear welding
@@ -383,11 +385,11 @@ const RECIPES := {
 	"passive:beepis/double_shot": ["6AF9FF", "FFFC6A", "rails", "", "spiral", ""],
 	"passive:beepis/double_shot_fire": ["E8FAFF", "6AF9FF", "rails", "", "burst", "spear"],
 
-	"flashpoint:Q": ["FFC42E", "D3FF8C", "embers", "sigil", "pillar", ""],
-	"flashpoint:W": ["FFCD3A", "FFFCA0", "embers", "", "burst", "star"],
-	"flashpoint:E": ["F0FF20", "D5FF8C", "embers", "hex", "sigil", ""],
-	"flashpoint:R": ["FFB010", "FFF05C", "embers", "waves", "sigil", ""],
-	"passive:flashpoint": ["FFCA40", "FFF4A0", "embers", "", "burst", ""],
+	"flashpoint:Q": ["FFA526", "FFF175", "embers", "flare", "kit", ""],
+	"flashpoint:W": ["FFDC46", "FFF5D9", "embers", "plasma", "kit", "plasmoid"],
+	"flashpoint:E": ["FFC759", "F8A1FF", "embers", "jacket", "kit", ""],
+	"flashpoint:R": ["FFF152", "E69226", "embers", "meltdown", "kit", ""],
+	"passive:flashpoint": ["FFBA39", "FFEBC3", "embers", "pilot_light", "kit", ""],
 
 	"glass:Q": ["FFE0FA", "FFDF7A", "shards", "", "burst", "knife"],
 	"glass:W": ["FFB0F5", "FFFFFF", "shards", "", "wings", ""],
@@ -415,11 +417,11 @@ const RECIPES := {
 
 	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
 	# pulls the team's damage onto Keel, Full Escort hands off a wake.
-	"keel:Q": ["3AD0C2", "E0FFFA", "wake", "", "implode", "claw"],
-	"keel:W": ["4ACFD0", "B38CFF", "wake", "hex", "ring", ""],
-	"keel:E": ["2AAFB0", "8AFFFA", "wake", "rings", "pillar", ""],
-	"keel:R": ["60F0E3", "FFFFFF", "wake", "hex", "pillar", ""],
-	"passive:keel": ["50D0CB", "E0FFFA", "wake", "chevrons", "wings", ""],
+	"keel:Q": ["29E5B6", "B8A6FF", "cable", "capstan", "kit", ""],
+	"keel:W": ["8AFBD3", "BDB4FF", "cable", "bulwark", "kit", ""],
+	"keel:E": ["3AE1DB", "F4FFD3", "cable", "anchor", "kit", ""],
+	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "kit", ""],
+	"passive:keel": ["62F1C8", "FFF0A5", "cable", "escort", "kit", ""],
 
 	"kite:Q": ["C2FF6A", "FFD26A", "drones", "", "burst", "swarm"],
 	"kite:W": ["AFFF40", "FF4098", "drones", "chevrons", "wings", ""],
@@ -455,11 +457,11 @@ const RECIPES := {
 	"null:R": ["FC2AFF", "A52AFF", "void", "vortex", "nova", ""],
 	"passive:null": ["D56AFF", "FFFFFF", "void", "", "burst", ""],
 
-	"rime:Q": ["8AF3FF", "FFFFFF", "frost", "", "burst", "wave"],
-	"rime:W": ["6AEAFF", "D0F4FF", "frost", "cracks", "sigil", ""],
-	"rime:E": ["B0DDFF", "FFFFFF", "frost", "hex", "nova", ""],
-	"rime:R": ["674AFF", "E0FAFF", "frost", "spokes", "pillar", ""],
-	"passive:rime": ["A0F4FF", "FFFFFF", "frost", "", "burst", ""],
+	"rime:Q": ["43E4F9", "CABEFF", "frost", "ice_lance", "kit", "spindle"],
+	"rime:W": ["86F5EB", "D6C4FF", "frost", "floe", "kit", ""],
+	"rime:E": ["B4A0FF", "86FFF4", "frost", "frost_shell", "kit", ""],
+	"rime:R": ["AC93FF", "C2FAFF", "frost", "whiteout", "kit", ""],
+	"passive:rime": ["76E7F2", "D1FBFF", "frost", "rimebud", "kit", ""],
 
 	"rivet:Q": ["E0D786", "BEFF8C", "steam", "", "ring", ""],
 	"rivet:W": ["D0C77D", "FFF7A0", "steam", "cracks", "burst", "spear"],
@@ -797,7 +799,8 @@ static func fallback(key: String, kind := "") -> Dictionary:
 	var h := absi(hash(key))
 	var motifs: Array = AbilityFx.MOTIFS.keys()
 	var grounds: Array = AbilityFx.GROUNDS.keys()
-	var forms: Array = AbilityFx.FORMS
+	# The last form needs a Voyager kit.
+	var forms: Array = AbilityFx.FORMS.slice(0, AbilityFx.FORMS.find("kit"))
 	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x != "front")
 	var c := Color.from_hsv(float(h % 360) / 360.0, 0.6, 1.0)
 	return {"key": key, "color": c, "accent": c.lightened(0.5), "motif": motifs[h % motifs.size()],

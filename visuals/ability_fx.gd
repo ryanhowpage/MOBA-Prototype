@@ -145,11 +145,12 @@ const MOTIFS := {
 	"vent": {"tex": "smoke", "tex2": "shard", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
 }
 
-## Ground patterns (fx_ground.gdshader `pattern`).
+## Ground patterns (fx_ground.gdshader `pattern`). A Voyager kit adds its own
+## (visuals/fx_kits/), and its own projectile heads.
 const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "cracks": 5, "grid": 6,
 	"dots": 7, "petals": 8, "waves": 9, "reticle": 10, "vortex": 11, "chevrons": 12}
-## Cast flashes.
-const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown"]
+## Cast flashes. "kit" is the Voyager's own (visuals/fx_kits/).
+const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown", "kit"]
 ## Projectile heads.
 const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
 
@@ -457,6 +458,9 @@ static func buff(ev: Dictionary) -> void:
 		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
 		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
 			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
+	var kit := FxKit.of(rec.key)
+	if kit != null and kit.help(root, rec, sc, u, src):
+		return
 	if ev.get("rb", false):
 		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex
 		# plates lock on around the body.
@@ -645,9 +649,13 @@ static func passive(ev: Dictionary) -> void:
 	# flash and the two Phase Change bursts (visuals/zerus_fx.gd).
 	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
 		return
+	if rec.form == "kit":
+		cast_form(root, rec, sc * 0.8)
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
+		"kit":
+			pass
 		"crown":
 			crown(root, rec, sc)
 		"wings":
@@ -981,13 +989,15 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			_zap(u.global_position + Vector3(0, 1.1 * sc, 0), from, rec)
 			return true
 		"escort_aura":
-			# Full Escort: a wake line from Keel to the ally, who gets swept
+			# Full Escort: a chain from Keel to the ally, who gets swept
 			# wings and a shield shell.
 			if _ok(t):
-				beam(u.global_position + Vector3(0, 1.0, 0), t.global_position + Vector3(0, 1.0, 0), rec.color, 0.45, 0.1)
 				var tr := attach_root(t, 1.4)
 				if tr != null:
 					var tsc := _scale(t)
+					var kit := FxKit.of("keel")
+					if kit != null:
+						kit.help(tr, rec, tsc, t, u)
 					wings(tr, rec, tsc)
 					nova(tr, Vector3(0, 1.0 * tsc, 0), rec.accent, 1.0 * tsc, 0.6, 1.0)
 					var ts := motif_spec(rec, "aura", tsc)
@@ -1348,6 +1358,9 @@ static func dress_area(area) -> void:
 		singularity_drag(tel, rec, area.radius, area.delay)
 	elif area.fx_style == "epoch:W":
 		EpochFx.wind_up_dial(tel, area)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.warn(area, tel, rec)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
 	s["radial"] = -area.radius * 2.2
@@ -1382,10 +1395,15 @@ static func area_land(area) -> void:
 	var root := spawn_root(area.global_position, 1.4)
 	if root == null:
 		return
-	shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
+	if rec.form != "kit":
+		shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
 	var gm := ground_flash(root, rec, r, rec.accent)
 	mark_zone(gm, area.team, area.ability)
-	gm.set_shader_parameter("edge_color", rec.accent)
+	if rec.form != "kit":
+		gm.set_shader_parameter("edge_color", rec.accent)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.land(area, root, rec, gm)
 	var b := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2))
 	b["pos"] = Vector3(0, 0.4, 0)
 	b["amount"] = clampi(int(r * 14.0), 16, 48)
@@ -1429,6 +1447,9 @@ static func dress_field(field) -> void:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["world"] = false
 	z.motes = particles(z, s)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.fill(field, z, rec)
 	z.motes.emitting = field.ability.delay <= 0.0
 
 
@@ -2118,6 +2139,10 @@ static func attach_root(u, life: float) -> Node3D:
 static func cast_form(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	var chest := Vector3(0, 1.0 * sc, 0)
 	match rec.form:
+		"kit":
+			var kit := FxKit.of(rec.key)
+			if kit != null:
+				kit.cast(root, rec, sc)
 		"ring":
 			shock_ring(root, Vector3.ZERO, rec.color, 2.4 * sc, 0.45)
 			burst(root, chest, rec, 0.7 * sc)
@@ -2595,10 +2620,15 @@ static func ground_decal(root: Node3D, pos: Vector3, rec: Dictionary, radius: fl
 	mi.mesh = pm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
-	m.shader = GROUND_SHADER
+	var kit := FxKit.of(rec.get("key", ""))
+	if kit != null and pattern in kit.grounds:
+		m.shader = kit.shader
+		m.set_shader_parameter("pattern", kit.grounds.find(pattern))
+	else:
+		m.shader = GROUND_SHADER
+		m.set_shader_parameter("pattern", GROUNDS.get(pattern, 0))
 	m.set_shader_parameter("color", rec.color)
 	m.set_shader_parameter("edge_color", edge)
-	m.set_shader_parameter("pattern", GROUNDS.get(pattern, 0))
 	mi.material_override = m
 	mi.position = pos + Vector3(0, 0.06, 0)
 	mi.scale = Vector3(radius, 1.0, radius)
@@ -2772,6 +2802,9 @@ static func aura(u, rec: Dictionary, life: float, ak := "") -> void:
 	p2.tangential_accel_max = 5.0
 	if ak == "shield" or ak == "stasis":
 		nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.5, 1.0)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.aura(root, rec, life, sc)
 	root.add_child(StopAfter.new(life))
 
 
@@ -2948,6 +2981,10 @@ static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 ## The projectile head for `rec.shape`, built under `head` (local +Z forward).
 static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
+	var kit := FxKit.of(rec.get("key", ""))
+	if kit != null and rec.shape in kit.shapes:
+		kit.head(head, rec, w)
+		return
 	var c: Color = rec.color
 	var hot := DarkRelay.glow_mat(c, 2.2)
 	var core := DarkRelay.glow_mat(rec.accent.lerp(Color.WHITE, 0.3), 2.6)

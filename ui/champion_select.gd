@@ -594,6 +594,7 @@ func _dropdown(width: float, tip: String) -> OptionButton:
 	b.tooltip_text = tip
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.add_theme_constant_override("icon_max_width", ICON)
+	b.add_theme_constant_override("arrow_margin", DarkRelay.SP_1)
 	b.get_popup().add_theme_constant_override("icon_max_width", ICON)
 	b.get_popup().add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
