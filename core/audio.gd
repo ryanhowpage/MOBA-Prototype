@@ -246,6 +246,7 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _voice_ready_at := {}
 var _channel_players := {}  # unit instance id -> AudioStreamPlayer3D
+var _recall_channels := []  # [player, its Voyager, its volume] (_watch_recalls)
 var _charge_players := {}  # unit instance id -> AudioStreamPlayer3D (hold-to-charge sound)
 var _team_systems = null
 var _was_in_match := false
@@ -284,6 +285,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_follow_camera()
 	_watch_team_systems()
+	_watch_recalls()
 	_update_music()
 
 
@@ -1737,7 +1739,21 @@ func play_recall(unit, part: String, pos: Vector3, fallback: String) -> AudioStr
 	var p := play_at(own, pos, 0.0, fallback)
 	if p != null:
 		p.pitch_scale *= _moment_pitch(voice_id(unit))
+		if part == "chan":
+			_recall_channels.append([p, unit, p.volume_db])
 	return p
+
+
+## A recall channel is as long as the recall, so its Voyager can slip into the
+## fog while it plays: it is silent while the viewer can't see them, or it
+## would tell them the recall is still going.
+func _watch_recalls() -> void:
+	for i in range(_recall_channels.size() - 1, -1, -1):
+		var c: Array = _recall_channels[i]
+		if not is_instance_valid(c[0]):
+			_recall_channels.remove_at(i)
+		else:
+			c[0].volume_db = c[2] if is_instance_valid(c[1]) and _heard(c[1]) else -80.0
 
 
 ## Champion `u`'s own two-beat death (VoyagerMoments): beat one now, beat
