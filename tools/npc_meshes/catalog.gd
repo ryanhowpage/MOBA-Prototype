@@ -16,6 +16,8 @@ const IDS := [
 	"photon_mirror", "lagrange_buoy", "astronaut_sample", "summit_beacon", "summit_shell", "summit_axe",
 	"summit_rope", "vesper_mine",
 	"siege_walker", "delta_reactor", "spire_beacon",
+	"vision_ward", "null_buoy", "scan_probe", "signal_beacon", "supply_pod", "power_cell", "signal_cell",
+	"repair_node", "salvage_crate", "recon_satellite",
 ]
 ## The fx_catalog row whose colors each of WallMarkerModels' pieces wears.
 const WALL_FX := {"scaffold_bay": "drydock:W", "scaffold_post": "drydock:W", "dock_post": "drydock:R", "dock_sill": "drydock:R",
@@ -45,6 +47,8 @@ static func _build(id: String) -> Array:
 		return [prop, KitProps.LOOK]
 	if PlacedGear.LOOKS.has(id):
 		return [PlacedGear.build(id, BLUE), PlacedGear.LOOKS[id]]
+	if SharedGear.LOOKS.has(id):
+		return [SharedGear.build(id, BLUE), SharedGear.LOOKS[id]]
 	match id:
 		"minion_melee", "minion_caster", "minion_cannon":
 			return [NpcModels.lane_creep(id.substr(7), BLUE), NpcLook.MINION]
