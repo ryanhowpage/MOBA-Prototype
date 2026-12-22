@@ -1,6 +1,6 @@
 {
   "channels": {
-    "dev": {"open": false, "lobby": "", "team_size": 5, "entry_level": 0, "any_hour": true, "unranked": false},
+    "dev": {"open": false, "lobby": "", "team_size": 5, "entry_level": 0, "any_hour": true, "unranked": true},
     "main": {"open": false, "lobby": "", "team_size": 5, "entry_level": 15, "any_hour": false, "unranked": false}
   },
   "map": "prime",
