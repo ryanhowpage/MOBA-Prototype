@@ -363,6 +363,10 @@ func _draw_xp(font: Font, y: float) -> void:
 		won.append("Season Tier %d" % season.tier)
 	if _xp.get("keys", 0) > 0:
 		won.append("+" + ProfileChip.keys_text(int(_xp.keys)))
+	var chapters = _xp.get("chapters")
+	if chapters is Array:
+		for chapter: Dictionary in chapters:
+			won.append("Chapter done: %s" % chapter.name)
 	var missions: int = _xp.get("missions", []).size()
 	if missions > 0:
 		won.append("%d Mission%s done" % [missions, "" if missions == 1 else "s"])

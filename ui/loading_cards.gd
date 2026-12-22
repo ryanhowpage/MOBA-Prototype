@@ -38,7 +38,7 @@ class Seat extends Control:
 	var relics: Array[Texture2D] = []
 	## Reactor Module icon (null if none).
 	var module: Texture2D = null
-	## [badge, note, level, title, banner] (DedicatedServer._card_of), or []
+	## [badge, note, level, title, banner, mastery] (DedicatedServer._card_of), or []
 	## without an account.
 	var account: Array = []
 	## Room for the line with player titles, when anyone wears one.
@@ -90,7 +90,10 @@ class Seat extends Control:
 			draw_rect(Rect2(inset, 8*s, tag_w, 17*s), Color(Palette.BG, 0.86))
 			label(Vector2(inset + 4*s, 21*s), tag, 11, Palette.SOFT)
 			label(Vector2(inset, bottom + 18*s), data.display_name, 17, Palette.TEXT, w - 2*inset)
-			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset)
+			var mastery := "Mastery %d" % account[5] if account.size() > 5 and account[5] > 0 else ""
+			label(Vector2(inset, bottom + 33*s), data.title, 12, Palette.DIM, w - 2*inset - (72*s if mastery != "" else 0.0))
+			if mastery != "":
+				label(Vector2(inset, bottom + 33*s), mastery, 12, Palette.GOLD, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
 		if module != null:
 			var mbox := Rect2(inset, 29*s, 22*s, 22*s)
 			draw_rect(mbox, Palette.SEAT)
@@ -160,7 +163,6 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			card.data = d
 			card.team = team
 			card.muted_material = muted
-			card.picture.image = AbilityIcons.splash(d)
 			card.tooltip_text = d.display_name if d else ""
 			var entry: Array = roster.get(team, {}).get(d.resource_path, []) if d else []
 			card.slot = index
@@ -187,6 +189,10 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 				card.who = str(entry[14])
 			if entry.size() > 17 and entry[17] is Array:
 				card.account = entry[17]
+			var skin := str(entry[18]) if entry.size() > 18 else ""
+			if net == null and card.mine:
+				skin = AccountProgress.worn_skin(d)
+			card.picture.image = AbilityIcons.splash(d, skin)
 			if card.account.is_empty() and human.get("peer", 0) != 0:
 				card.account = human.get("card", [])
 			if entry.size() > 10:

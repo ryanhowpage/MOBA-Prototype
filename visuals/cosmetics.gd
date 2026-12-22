@@ -1,12 +1,12 @@
 class_name Cosmetics
 extends RefCounted
-## What a player wears besides Voyager skins: a title, a banner and a ward
-## look (data/cosmetics.json). Looks only, never a change to how anything
+## What a player wears besides Voyager skins: a title, a banner, a ward look
+## and a map look (data/cosmetics.json). Looks only, never a change to how anything
 ## plays. An id this build doesn't know shows nothing (or the default ward).
 
 const CATALOG := "res://data/cosmetics.json"
-const KINDS := ["title", "banner", "ward"]
-const KIND_NAMES := {"title": "Title", "banner": "Banner", "ward": "Ward Look", "credits": "Credits"}
+const KINDS := ["title", "banner", "ward", "map"]
+const KIND_NAMES := {"title": "Title", "banner": "Banner", "ward": "Ward Look", "map": "Map Look", "skin": "Skin", "credits": "Credits"}
 
 static var _catalog := {}
 static var _banners := {}
@@ -24,9 +24,31 @@ static func entry(kind: String, id: String) -> Dictionary:
 	return catalog().get(kind, {}).get(id, {}) if kind in KINDS else {}
 
 
-## "Night Shift", or "" for nothing or an unknown id.
+## "Night Shift", "Rivet Ace", or "" for nothing or an unknown id.
 static func item_name(kind: String, id: String) -> String:
+	if kind == "skin":
+		return VoyagerSkins.skin_name(id)
+	if kind == "title" and ":" in id:
+		return _voyager_title(id)
 	return str(entry(kind, id).get("name", ""))
+
+
+## A title from mastery: "ace:rivet" is "Rivet Ace".
+static func _voyager_title(id: String) -> String:
+	var rank := id.get_slice(":", 0)
+	var voyager := id.get_slice(":", 1)
+	var path := "res://data/%s.tres" % voyager
+	if not catalog().get("voyager_title", {}).has(rank) or not voyager.is_valid_ascii_identifier() or not ResourceLoader.exists(path):
+		return ""
+	var d := load(path) as ChampionData
+	return "%s %s" % [d.display_name, catalog().voyager_title[rank]] if d != null else ""
+
+
+## A picture of Relay Prime in map look `id` ("" is the map's own light), or
+## null (tools/map_looks).
+static func map_art(id: String) -> Texture2D:
+	return load("res://art/map_looks/%s.jpg" % ("default" if id == "" else id)) if id == "" or not entry("map", id).is_empty() else null
+
 
 
 static func banner(id: String) -> Texture2D:

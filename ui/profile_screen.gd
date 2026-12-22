@@ -15,6 +15,8 @@ const FILTERS := ["All", "Playable", "Locked"]
 const TAGS := {"rotation": "Free Now", "new": "New · Free", "locked": "Locked"}
 const PART_NAMES := {"time": "Match time", "win": "Win", "first_win": "First win of the day", "bots_only": "Bots-only match", "missions": "Missions"}
 const PAGES := ["Voyagers", "Missions", "Season", "Style"]
+## Season tiers on one page.
+const TIERS_SHOWN := 10
 
 var _champions: Array = []
 var _cards: Array = []
@@ -44,6 +46,14 @@ var _pages: Array[Control] = []
 var _missions: HBoxContainer
 var _mastery: Label
 var _season: VBoxContainer
+## Which ten tiers show, or -1 until the player's own are known.
+var _tier_page := -1
+## Which season chapter shows, or -1 until the newest open one is known.
+var _chapter := -1
+## What the season and style pages were built from, so a click elsewhere
+## doesn't build their pictures again.
+var _season_key := ""
+var _styles_key := ""
 var _styles: VBoxContainer
 var _banner: TextureRect
 var _title_line: Label
@@ -591,6 +601,12 @@ func _show_looks(state: Dictionary) -> void:
 		_skin_action.text = "Wearing" if worn else "Wear"
 		_skin_action.disabled = worn or _busy
 		return
+	if _skin in state.skins.get("season_only", []):
+		var tier: int = _season_tiers(state).get("skin/" + _skin, 0)
+		_skin_action.text = "Season Tier %d" % tier if tier > 0 else "Season Skin"
+		_skin_action.disabled = true
+		_skin_hint.text = "Only the season pass gives this skin."
+		return
 	var cost := int(state.skins.credits)
 	_skin_action.text = "Spend %d Credits?" % cost if _asked_skin else "Open With %d Credits" % cost
 	_skin_action.disabled = _busy or int(state.credits) < cost
@@ -625,7 +641,25 @@ static func mastery_text(state: Dictionary, id: String) -> String:
 	var out := "Mastery %d of %d" % [rank, ranks.size()]
 	if rank < ranks.size():
 		out += "  ·  %s / %s XP" % [PostGameScreen.fmt(xp), PostGameScreen.fmt(ranks[rank])]
+		var next := mastery_reward(rules, rank + 1, id)
+		if next != "":
+			out += "  ·  Next: " + next
 	return out
+
+
+## What reaching `rank` with Voyager `id` gives: "100 Credits", "their skin"
+## or "the title Rivet Ace and 300 Credits".
+static func mastery_reward(rules: Dictionary, rank: int, id: String) -> String:
+	if rank == int(rules.get("skin_rank", 0)):
+		return "their skin"
+	var bits := PackedStringArray()
+	for reward: Dictionary in rules.get("rewards", []):
+		if int(reward.rank) == rank:
+			if reward.get("title", "") != "":
+				bits.append("the title " + Cosmetics.item_name("title", "%s:%s" % [reward.title, id]))
+			if reward.get("credits", 0) > 0:
+				bits.append("%d Credits" % reward.credits)
+	return " and ".join(bits)
 
 
 static func mastery_rank(state: Dictionary, id: String) -> int:
@@ -644,11 +678,13 @@ func _show_missions(state: Dictionary) -> void:
 	if not all is Dictionary:
 		_missions.add_child(DarkRelay.label("Sign in with Discord in the launcher to get missions.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
-	_missions.add_child(_mission_column("Daily", "Three new ones each day, up to six can wait. +%d XP each." % all.daily_xp, all.day_ends, all.daily))
+	_missions.add_child(_mission_column("Daily", "Three new ones each day, up to six can wait. +%d XP each. You can swap one a day." % all.daily_xp, all.day_ends, all.daily, int(all.get("swaps", 0)) > 0))
 	_missions.add_child(_mission_column("Weekly", "Finish all three for %s." % ProfileChip.keys_text(int(all.weekly_keys)), all.week_ends, all.weekly))
+	if state.get("season") is Dictionary and not state.season.get("chapters", []).is_empty():
+		_missions.add_child(_chapter_column(state.season))
 
 
-func _mission_column(title: String, note: String, ends: float, list: Array) -> Control:
+func _mission_column(title: String, note: String, ends: float, list: Array, swaps := false) -> Control:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_stretch_ratio = 1.0
@@ -663,11 +699,54 @@ func _mission_column(title: String, note: String, ends: float, list: Array) -> C
 	about.text = note
 	col.add_child(about)
 	for mission: Dictionary in list:
-		col.add_child(_mission_card(mission))
+		col.add_child(_mission_card(mission, swaps and not mission.done))
 	return col
 
 
-func _mission_card(mission: Dictionary) -> Control:
+## The season's chapters: a button for each, then the chosen one's missions
+## and reward.
+func _chapter_column(season: Dictionary) -> Control:
+	var now := Time.get_unix_time_from_system()
+	var chapters: Array = season.chapters
+	if _chapter < 0:
+		_chapter = maxi(0, chapters.filter(func(c: Dictionary) -> bool: return c.opens <= now).size() - 1)
+	var chapter: Dictionary = chapters[mini(_chapter, chapters.size() - 1)]
+	var shut: bool = chapter.opens > now
+	var about := "%s A new chapter each week, open until the season ends. +%d XP a mission." % ["Opens in %s." % time_left(chapter.opens - now) if shut else "Finish them all for %s." % reward_name(chapter.reward), season.mission_xp]
+	var col := _mission_column("Season", about, season.ends, chapter.missions)
+	col.get_child(0).get_child(1).text = "Ends in " + time_left(season.ends - now)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", DarkRelay.SP_1)
+	for i in chapters.size():
+		var b := _button(str(i + 1), func() -> void:
+			_chapter = i
+			_show_missions(AccountProgress.current()))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(i == _chapter)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = chapters[i].name + ("\nDone" if chapters[i].done else "")
+		if chapters[i].done:
+			b.add_theme_color_override("font_color", DarkRelay.GOOD)
+		tabs.add_child(b)
+	col.add_child(tabs)
+	col.move_child(tabs, 1)
+	var title := DarkRelay.label("Chapter %d: %s" % [_chapter + 1, chapter.name], DarkRelay.FS_SUB, DarkRelay.GOOD if chapter.done else DarkRelay.GOLD)
+	col.add_child(title)
+	col.move_child(title, 2)
+	if shut:
+		for i in range(4, col.get_child_count()):
+			col.get_child(i).modulate = Color(0.6, 0.64, 0.74)
+	return col
+
+
+## "150 Credits" or "the Night Watch ward look".
+static func reward_name(reward: Dictionary) -> String:
+	if reward.kind == "credits":
+		return "%d Credits" % reward.credits
+	return "the %s %s" % [Cosmetics.item_name(reward.kind, reward.id), Cosmetics.KIND_NAMES.get(reward.kind, "").to_lower()]
+
+
+func _mission_card(mission: Dictionary, can_swap := false) -> Control:
 	var card := PanelContainer.new()
 	var style := DarkRelay.inset_style()
 	style.set_content_margin_all(DarkRelay.SP_3)
@@ -684,7 +763,21 @@ func _mission_card(mission: Dictionary) -> Control:
 	row.add_child(DarkRelay.label(count, DarkRelay.FS_BODY, DarkRelay.GOOD if mission.done else DarkRelay.UI_LINE))
 	var bar := XpBar.new()
 	bar.ratio = float(mission.progress) / maxf(1.0, float(mission.goal))
-	col.add_child(bar)
+	if not can_swap:
+		col.add_child(bar)
+		return card
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", DarkRelay.SP_2)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	foot.add_child(bar)
+	var swap := _button("Swap", func() -> void: _run(AccountProgress.swap_mission.bind(self, mission.id)))
+	swap.custom_minimum_size.y = DarkRelay.H_SM
+	swap.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	swap.tooltip_text = "Trade this mission for another one. One swap a day."
+	swap.disabled = _busy
+	foot.add_child(swap)
+	col.add_child(foot)
 	return card
 
 
@@ -733,8 +826,14 @@ static func _clear(box: Control) -> void:
 
 ## The pass: how far along it is, then every reward with its tier.
 func _show_season(state: Dictionary) -> void:
-	_clear(_season)
 	var season = state.get("season")
+	if season is Dictionary and _tier_page < 0:
+		_tier_page = clampi(int(season.tier) / TIERS_SHOWN, 0, (int(season.tiers) - 1) / TIERS_SHOWN)
+	var key := str([_tier_page, season.xp, season.id] if season is Dictionary else [state.is_empty()])
+	if key == _season_key:
+		return
+	_season_key = key
+	_clear(_season)
 	if not season is Dictionary:
 		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else "Sign in with Discord in the launcher to join the season.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
@@ -745,16 +844,26 @@ func _show_season(state: Dictionary) -> void:
 	head.add_child(DarkRelay.label("Ends in " + time_left(season.ends - Time.get_unix_time_from_system()), DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	_season.add_child(head)
 	var tier := int(season.tier)
-	var into := int(season.xp) - tier * int(season.tier_xp)
 	var line := HBoxContainer.new()
 	var at := DarkRelay.label("Tier %d of %d" % [tier, season.tiers], DarkRelay.FS_SUB, DarkRelay.UI_LINE)
 	at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(at)
-	line.add_child(DarkRelay.label("All done" if tier >= int(season.tiers) else "%d / %d XP. Everything that levels your account counts here too." % [into, season.tier_xp], DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
+	line.add_child(DarkRelay.label(season_text(season), DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
 	_season.add_child(line)
 	var bar := XpBar.new()
 	bar.ratio = clampf(float(season.xp) / (float(season.tiers) * float(season.tier_xp)), 0.0, 1.0)
 	_season.add_child(bar)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_season.add_child(tabs)
+	for i in ceili(float(season.tiers) / TIERS_SHOWN):
+		var b := _button("Tiers %d-%d" % [i * TIERS_SHOWN + 1, mini(int(season.tiers), (i + 1) * TIERS_SHOWN)], func() -> void:
+			_tier_page = i
+			_show_season(AccountProgress.current()))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(i == _tier_page)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(b)
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -762,7 +871,29 @@ func _show_season(state: Dictionary) -> void:
 	grid.add_theme_constant_override("v_separation", DarkRelay.SP_2)
 	_season.add_child(grid)
 	for reward: Dictionary in season.rewards:
-		grid.add_child(_reward_card(reward, tier >= int(reward.tier)))
+		if (int(reward.tier) - 1) / TIERS_SHOWN == _tier_page:
+			grid.add_child(_reward_card(reward, tier >= int(reward.tier)))
+
+
+## "120 / 300 XP to the next tier", or the bonus after the last one.
+static func season_text(season: Dictionary) -> String:
+	var tier := int(season.tier)
+	if tier < int(season.tiers):
+		return "%d / %d XP to the next tier. Everything that levels your account counts." % [int(season.xp) - tier * int(season.tier_xp), season.tier_xp]
+	var bonus: Dictionary = season.get("bonus", {})
+	if bonus.is_empty():
+		return "All done"
+	var past := int(season.xp) - int(season.tiers) * int(season.tier_xp)
+	return "All done. %d / %d XP to the next %d bonus Credits." % [past % int(bonus.xp), bonus.xp, bonus.credits]
+
+
+## "ward/lighthouse" -> the season tier that gives it.
+static func _season_tiers(state: Dictionary) -> Dictionary:
+	var out := {}
+	if state.get("season") is Dictionary:
+		for reward: Dictionary in state.season.rewards:
+			out["%s/%s" % [reward.kind, reward.get("id", "")]] = int(reward.tier)
+	return out
 
 
 func _reward_card(reward: Dictionary, won: bool) -> Control:
@@ -784,9 +915,9 @@ func _reward_card(reward: Dictionary, won: bool) -> Control:
 	col.add_child(head)
 	var id: String = reward.get("id", "")
 	var art: Control
-	if reward.kind == "banner":
+	if reward.kind in ["banner", "map", "skin"]:
 		art = _banner_art(24)
-		art.texture = Cosmetics.banner(id)
+		art.texture = _reward_art(reward.kind, id)
 	elif reward.kind == "ward":
 		art = GearView.make(id)
 	else:
@@ -798,57 +929,103 @@ func _reward_card(reward: Dictionary, won: bool) -> Control:
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(art)
 	var what: String = Cosmetics.KIND_NAMES.get(reward.kind, "")
-	if reward.kind in ["banner", "ward"]:
+	if reward.kind == "skin":
+		what = "%s %s" % [_skin_owner(id).display_name, what]
+	if reward.kind not in ["credits", "title"]:
 		what = "%s: %s" % [what, Cosmetics.item_name(reward.kind, id)]
 	col.add_child(DarkRelay.label(what, DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
 	card.modulate = Color.WHITE if won else Color(0.72, 0.75, 0.84)
 	return card
 
 
-## Titles, banners and ward looks to wear. What the player doesn't have yet
+static func _skin_owner(skin: String) -> ChampionData:
+	return load("res://data/%s.tres" % VoyagerSkins.catalog()[skin].voyager)
+
+
+static func _reward_art(kind: String, id: String) -> Texture2D:
+	match kind:
+		"map":
+			return Cosmetics.map_art(id)
+		"skin":
+			return AbilityIcons.splash(_skin_owner(id), id)
+	return Cosmetics.banner(id)
+
+
+## Titles, banners, ward looks and map looks to wear. What the player doesn't have yet
 ## says which season tier gives it.
 func _show_styles(state: Dictionary) -> void:
-	_clear(_styles)
 	var styles = state.get("styles")
-	if not styles is Dictionary:
-		_styles.add_child(DarkRelay.label("Sign in with Discord in the launcher to wear titles, banners and ward looks.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+	var key := str([styles, _busy, state.is_empty()])
+	if key == _styles_key:
 		return
-	var tiers := {}
+	_styles_key = key
+	_clear(_styles)
+	if not styles is Dictionary:
+		_styles.add_child(DarkRelay.label("Sign in with Discord in the launcher to wear titles, banners, ward looks and map looks.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		return
+	var tiers := _season_tiers(state)
 	if state.get("season") is Dictionary:
-		for reward: Dictionary in state.season.rewards:
-			tiers["%s/%s" % [reward.kind, reward.get("id", "")]] = int(reward.tier)
+		var chapters: Array = state.season.get("chapters", [])
+		for i in chapters.size():
+			tiers["%s/%s" % [chapters[i].reward.kind, chapters[i].reward.get("id", "")]] = -i - 1
 	for kind: String in Cosmetics.KINDS:
-		_styles.add_child(DarkRelay.title_label({"title": "Titles", "banner": "Banners", "ward": "Ward Looks"}[kind], DarkRelay.FS_SUB))
+		var mine: Dictionary = styles[kind]
+		var known: Array = mine.all.filter(func(id: String) -> bool: return Cosmetics.item_name(kind, id) != "")
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", DarkRelay.SP_2)
+		head.add_child(DarkRelay.title_label({"title": "Titles", "banner": "Banners", "ward": "Ward Looks", "map": "Map Looks"}[kind], DarkRelay.FS_SUB))
+		head.add_child(DarkRelay.label("%d of %d" % [known.filter(func(id: String) -> bool: return id in mine.owned).size(), known.size()], DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+		_styles.add_child(head)
 		var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 		about.text = {"title": "Under your name in the lobby and on the loading screen.", "banner": "Behind your name on the loading screen and here in your Profile.",
-			"ward": "How the wards you place look. Their lens and ring keep your team's color."}[kind]
+			"ward": "How the wards you place look. Their lens and ring keep your team's color.",
+			"map": "The light on every map, on your screen only. Nobody else sees it."}[kind]
 		_styles.add_child(about)
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", DarkRelay.SP_2)
 		row.add_theme_constant_override("v_separation", DarkRelay.SP_2)
 		_styles.add_child(row)
-		var mine: Dictionary = styles[kind]
 		row.add_child(_style_choice(kind, "", mine.worn == "", true, 0))
-		for id: String in mine.all:
-			if Cosmetics.item_name(kind, id) != "":
-				row.add_child(_style_choice(kind, id, mine.worn == id, id in mine.owned, tiers.get("%s/%s" % [kind, id], 0)))
+		for id: String in known:
+			row.add_child(_style_choice(kind, id, mine.worn == id, id in mine.owned, tiers.get("%s/%s" % [kind, id], 0)))
+		if kind == "title":
+			row.add_child(_voyager_titles(mine))
+
+
+## The titles mastery gives ("Rivet Ace"), in a list of their own because
+## there can be two for each Voyager.
+func _voyager_titles(mine: Dictionary) -> OptionButton:
+	var ids: Array = mine.owned.filter(func(id: String) -> bool: return ":" in id and Cosmetics.item_name("title", id) != "")
+	var drop := OptionButton.new()
+	drop.name = "VoyagerTitles"
+	drop.custom_minimum_size = Vector2(210, DarkRelay.H_MD)
+	drop.fit_to_longest_item = false
+	drop.tooltip_text = "Titles with a Voyager's name in them. Mastery 4 and 5 give one each."
+	drop.add_item("Voyager Titles")
+	for id: String in ids:
+		drop.add_item(Cosmetics.item_name("title", id))
+	drop.set_item_disabled(0, true)
+	drop.select(ids.find(mine.worn) + 1)
+	drop.disabled = _busy or ids.is_empty()
+	drop.item_selected.connect(func(i: int) -> void: _run(AccountProgress.wear_style.bind(self, "title", ids[i - 1])))
+	return drop
 
 
 func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int) -> Button:
-	var title := Cosmetics.item_name(kind, id) if id != "" else "Default Ward" if kind == "ward" else "None"
+	var title := Cosmetics.item_name(kind, id) if id != "" else {"ward": "Default Ward", "map": "Own Light"}.get(kind, "None")
 	var b := _button("", func() -> void: _run(AccountProgress.wear_style.bind(self, kind, id)))
 	b.toggle_mode = true
 	b.set_pressed_no_signal(worn)
 	b.disabled = _busy or not owned
 	if not owned:
-		b.tooltip_text = "Season Tier %d" % tier if tier > 0 else "Not Yours Yet"
+		b.tooltip_text = "Season Tier %d" % tier if tier > 0 else "Season Chapter %d" % -tier if tier < 0 else "Not Yours Yet"
 		b.modulate = Color(0.72, 0.75, 0.84)
 	if kind == "title":
 		b.text = title
 		return b
 	var art: Control = GearView.make(id) if kind == "ward" else _banner_art(0)
-	if kind == "banner":
-		art.texture = Cosmetics.banner(id)
+	if kind != "ward":
+		art.texture = _reward_art(kind, id) if kind == "map" or id != "" else null
 	b.custom_minimum_size = Vector2(130, 130) if kind == "ward" else Vector2(190, 86)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
 	art.offset_bottom = -26

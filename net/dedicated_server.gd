@@ -306,8 +306,8 @@ signal disconnected
 ##      respawn time, lobby pauses carry a reason, passive stacks go to everyone.
 ## 138: account levels, badges and locked Voyagers (_voyager_locks,
 ##      rpc_new_ticket, lobby seat cards, roster field 17).
-## 140: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title
-##      and banner on lobby seat cards, and the owner's look on wards
+## 140: skins: "skin" on Voyagers, decoys and afterimages, roster field 18; title,
+##      banner and mastery on seat cards, and the owner's look on wards
 ##      (139 is ranked's).
 const PROTOCOL_VERSION := 140
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
@@ -2319,7 +2319,7 @@ func _assign_champion(peer_id: int) -> void:
 	world.take_bot(champ)
 	champ.stop()
 	champ.player_name = p.name
-	champ.set_meta("card", _card_of(p))
+	champ.set_meta("card", _card_of(p, champ.data))
 	champ.set_meta("ward_look", p.get("progress", {}).get("ward", ""))
 	# Set once, at the start: a Voyager never changes looks mid-match.
 	if not champ.has_meta("skin") and champ.data != null:
@@ -4839,12 +4839,14 @@ func rpc_new_ticket(ticket: String) -> void:
 	_broadcast_lobby()
 
 
-## What others see of a player's account:
-## [badge id, badge note, level, title id, banner id], or []
-## for a guest.
-static func _card_of(p: Dictionary) -> Array:
+## What others see of a player's account: [badge id, badge note, level, title
+## id, banner id, mastery rank with Voyager `d`], or [] for a guest.
+static func _card_of(p: Dictionary, d: ChampionData = null) -> Array:
 	var progress: Dictionary = p.get("progress", {})
-	return [progress.badge, progress.note, progress.level, progress.get("title", ""), progress.get("banner", "")] if not progress.is_empty() else []
+	if progress.is_empty():
+		return []
+	var rank: int = progress.get("mastery", {}).get(d.resource_path.get_file().get_basename(), 0) if d != null else 0
+	return [progress.badge, progress.note, progress.level, progress.get("title", ""), progress.get("banner", ""), rank]
 
 
 ## Tells the draft and the player which Voyagers they still have to unlock.

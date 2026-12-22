@@ -9,9 +9,10 @@ extends RefCounted
 ## into, need, keys, credits, unlocks (false while every Voyager is open on
 ## this channel), open {starters, rotation, rotation_ends, new}, locked (what
 ## a new player needs a Key for), owned, everything, badges, badge {id, note}, as_new, last (the newest match that
-## paid XP), mastery {xp, ranks, skin_rank}, missions {daily, weekly, ...},
-## skins {all, owned, worn, credits}, styles {title, banner, ward: {all, owned,
-## worn}}, season {name, ends, tiers, tier_xp, xp, tier, rewards} or null.
+## paid XP), mastery {xp, ranks, skin_rank, rewards}, missions {daily,
+## weekly, swaps, ...}, skins {all, season_only, owned, worn, credits}, styles
+## {title, banner, ward, map: {all, owned, worn}}, season {name, ends, tiers,
+## tier_xp, xp, tier, rewards, bonus, mission_xp, chapters} or null.
 
 ## Seconds between looks for a finished match's XP. The match server's report
 ## can take a moment, and it tries again when the service doesn't answer.
@@ -61,7 +62,12 @@ static func buy_skin(parent: Node, skin: String) -> String:
 	return await _call(parent, HTTPClient.METHOD_POST, "buy-skin", {"skin": skin})
 
 
-## Wears a title, banner or ward look the account has ("" for none).
+## Trades an unfinished daily mission for another one.
+static func swap_mission(parent: Node, mission: String) -> String:
+	return await _call(parent, HTTPClient.METHOD_POST, "swap-mission", {"mission": mission})
+
+
+## Wears a title, banner, ward look or map look the account has ("" for none).
 static func wear_style(parent: Node, kind: String, id: String) -> String:
 	return await _call(parent, HTTPClient.METHOD_POST, "style", {"kind": kind, "id": id})
 
@@ -139,7 +145,7 @@ static func worn_skin(d: ChampionData) -> String:
 	return str(skins.worn.get(voyager_id(d), "")) if skins is Dictionary and d != null else ""
 
 
-## The id of the title, banner or ward look the player wears, or "".
+## The id of the title, banner, ward look or map look the player wears, or "".
 static func worn_style(kind: String) -> String:
 	var styles = current().get("styles")
 	return str(styles.get(kind, {}).get("worn", "")) if styles is Dictionary else ""

@@ -100,5 +100,66 @@ def first_light():
     save("first_light", defs, body)
 
 
-for draw in (long_haul, comet_run, ice_ring, first_light):
+def drone_swarm():
+    defs = (grad("sky", [(0, "#0c1a1c", 1), (0.6, "#17403c", 1), (1, "#5d8a4a", 1)], 0, 0, 1, 1) + glow("eye", "#ffe27a") + glow("back", "#c8ff9a", 0.5)
+            + grad("shell", [(0, "#dfe9d8", 1), (1, "#6f8478", 1)]))
+    def drone(x, y, k, turn):
+        rotors = "".join(f'<path d="M{s * 10} -4 L{s * 30} -16" stroke="#2a3a38" stroke-width="5"/><ellipse cx="{s * 32}" cy="-19" rx="22" ry="4" fill="#eafff0" opacity="0.45"/><circle cx="{s * 32}" cy="-18" r="4" fill="#2a3a38"/>' for s in (-1, 1))
+        return (f'<g transform="translate({x} {y}) rotate({turn}) scale({k})">{rotors}<path d="M-20 -8 Q0 -22 20 -8 L16 12 Q0 20 -16 12Z" fill="url(#shell)"/>'
+                f'<path d="M-12 16 L-16 28 M12 16 L16 28" stroke="#2a3a38" stroke-width="4"/><circle r="19" fill="url(#eye)"/><circle r="8" fill="#1a2422"/><circle r="5" fill="#ffe27a"/></g>')
+    r = random.Random(21)
+    far = "".join(drone(round(r.uniform(20, 620)), round(r.uniform(16, 184)), round(r.uniform(0.22, 0.4), 2), round(r.uniform(-18, 18))) for _ in range(20))
+    near = "".join(drone(*d) for d in [(150, 126, 0.85, -10), (486, 74, 0.95, 9), (560, 150, 0.7, 14), (236, 58, 0.7, -6), (322, 110, 1.75, 3)])
+    save("drone_swarm", defs, stars(17, 40, "#e6ffe0") + '<circle cx="330" cy="110" r="210" fill="url(#back)"/>' + far + near)
+
+
+def solar_flare():
+    defs = (grad("sky", [(0, "#1a0b14", 1), (1, "#5b1722", 1)]) + glow("corona", "#ff8a3c", 1.0)
+            + '<radialGradient id="star"><stop offset="0" stop-color="#fff6cf"/><stop offset="0.6" stop-color="#ffc24d"/><stop offset="1" stop-color="#f0642a"/></radialGradient>')
+    r = random.Random(9)
+    loops = ""
+    for i in range(30):
+        a = math.tau * i / 30 + r.uniform(-0.1, 0.1)
+        reach, spread = r.choice([22, 30, 44, 96]) * r.uniform(0.8, 1.2), r.uniform(0.07, 0.16)
+        p, q = [(320 + math.cos(a + d) * 66, 100 + math.sin(a + d) * 66) for d in (-spread, spread)]
+        c, d = [(320 + math.cos(a + e) * (66 + reach * 1.3), 100 + math.sin(a + e) * (66 + reach * 1.3)) for e in (-spread * 1.3, spread * 1.3)]
+        loops += (f'<path d="M{p[0]:.0f} {p[1]:.0f} C{c[0]:.0f} {c[1]:.0f} {d[0]:.0f} {d[1]:.0f} {q[0]:.0f} {q[1]:.0f}" fill="none" stroke="{r.choice(["#ff7a30", "#ffb04a", "#ffd98a"])}" stroke-width="{r.uniform(1.6, 4.2):.1f}" opacity="0.8"/>')
+    wind = "".join(f'<path d="M{320 + s * 40} {y} Q{320 + s * 200} {y + b} {320 + s * 330} {y + b * 2.4:.0f}" fill="none" stroke="#ff9a52" stroke-width="{w}" opacity="0.35"/>'
+                   for s in (-1, 1) for y, b, w in [(60, -14, 3), (84, -6, 6), (104, 4, 4), (128, 12, 7), (148, 20, 3)])
+    save("solar_flare", defs, stars(23, 60, "#ffe3c4") + wind + '<circle cx="320" cy="100" r="230" fill="url(#corona)"/>' + loops
+         + '<circle cx="320" cy="100" r="70" fill="url(#star)"/><path d="M272 84 q22 -12 40 2 t44 -4 M282 124 q26 10 44 -2 t36 6" stroke="#f0842a" stroke-width="5" fill="none" opacity="0.55"/>')
+
+
+def asteroid_field():
+    defs = (grad("sky", [(0, "#101522", 1), (1, "#3b4763", 1)], 0, 0, 1, 1) + grad("rock", [(0, "#c9b8a0", 1), (0.5, "#7a6a5c", 1), (1, "#332c30", 1)], 0.1, 0, 0.7, 1)
+            + grad("burn", [(0, "#7fe0ff", 0), (1, "#d8f6ff", 0.95)], 0, 0, 1, 0) + glow("far", "#8fb0ff", 0.45))
+    r = random.Random(31)
+    def rock(x, y, size):
+        n = 11
+        pts = [(math.cos(math.tau * k / n) * size * r.uniform(0.78, 1.1), math.sin(math.tau * k / n) * size * r.uniform(0.7, 1.0)) for k in range(n)]
+        pits = "".join(f'<ellipse cx="{r.uniform(-0.45, 0.45) * size:.1f}" cy="{r.uniform(-0.4, 0.4) * size:.1f}" rx="{size * k:.1f}" ry="{size * k * 0.7:.1f}" fill="#2b2529" opacity="0.4"/>' for k in (0.2, 0.13, 0.09))
+        return f'<g transform="translate({x:.0f} {y:.0f}) rotate({r.uniform(0, 360):.0f})"><path d="M' + "L".join(f"{a:.1f} {b:.1f}" for a, b in pts) + f'Z" fill="url(#rock)"/>{pits}</g>'
+    dust = "".join(rock(r.uniform(0, W), r.uniform(0, H), r.uniform(3, 9)) for _ in range(44))
+    big = "".join(rock(*v) for v in [(70, 60, 46), (176, 160, 38), (560, 150, 58), (486, 34, 34), (616, 40, 24), (250, 26, 20), (420, 176, 22)])
+    ship = ('<g transform="translate(336 98) rotate(-14) scale(1.25)"><path d="M-44 -4 L-190 0 L-44 4Z" fill="url(#burn)"/><path d="M-46 -9 L6 -13 L48 0 L6 13 L-46 9Z" fill="#e8ecf4"/>'
+            '<path d="M-34 -10 L-52 -30 L-20 -13Z M-34 10 L-52 30 L-20 13Z" fill="#e2703a"/><path d="M8 -7 L30 0 L8 7Z" fill="#1d3a5c"/><path d="M-46 0 L48 0 L6 13 L-46 9Z" fill="#5b688a" opacity="0.5"/></g>')
+    save("asteroid_field", defs, stars(29, 80) + '<circle cx="330" cy="100" r="240" fill="url(#far)"/>' + dust + big + ship)
+
+
+def wormhole():
+    defs = (grad("sky", [(0, "#0c0820", 1), (1, "#251048", 1)]) + glow("mouth", "#c58bff", 0.9)
+            + '<radialGradient id="deep"><stop offset="0" stop-color="#fdf6ff"/><stop offset="0.25" stop-color="#7fe8ff"/><stop offset="0.7" stop-color="#3a1f86"/><stop offset="1" stop-color="#120a30"/></radialGradient>')
+    arms = ""
+    for k in range(7):
+        pts = []
+        for i in range(34):
+            t = i / 33
+            a, d = math.tau * k / 7 + t * 2.7, 40 + 270 * t ** 1.25
+            pts.append(f"{math.cos(a) * d:.0f} {math.sin(a) * d * 0.55:.0f}")
+        arms += f'<path d="M' + "L".join(pts) + f'" fill="none" stroke="{["#c58bff", "#7fe8ff", "#ff8fd8"][k % 3]}" stroke-width="{9 - k % 3 * 2}" stroke-linecap="round" opacity="0.5"/>'
+    rings = "".join(f'<ellipse rx="{70 + i * 24}" ry="{40 + i * 14}" fill="none" stroke="#e6ccff" stroke-width="{3 - i * 0.6:.1f}" opacity="{0.8 - i * 0.18:.2f}"/>' for i in range(4))
+    save("wormhole", defs, stars(41, 100) + f'<g transform="translate(320 100) rotate(-8)"><circle r="220" fill="url(#mouth)"/>{arms}{rings}<ellipse rx="66" ry="38" fill="url(#deep)"/></g>')
+
+
+for draw in (long_haul, comet_run, ice_ring, first_light, drone_swarm, solar_flare, asteroid_field, wormhole):
     draw()
