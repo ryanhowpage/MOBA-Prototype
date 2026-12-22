@@ -64,6 +64,10 @@ func _case_1() -> void:
 	_step(c, 25)
 	c.start_recall()
 	_check(c.is_recalling(), "C1 Recall works after recovery")
+	c.cancel_recall()
+	c.beam_channel_left = 1.0
+	c.start_recall()
+	_check(not c.is_recalling(), "C1 A beam blocks Recall")
 
 
 func _case_2() -> void:
@@ -273,6 +277,17 @@ func _case_6() -> void:
 			if p is Projectile and p.source == c:
 				p._process(1.0)
 		_check(c.is_stunned() and t.hp == t.max_hp and not t.is_stunned() and t.slow_time <= 0.0 and c._empower_landing.is_empty(), "C6 Block attack payload from " + id)
+	for id in ["coil", "rime", "ballast"]:
+		var c := _hero(id)
+		var t := _hero("equinox", 1, Vector3.RIGHT)
+		var p: PassiveData = c.data.passive
+		c.passive_stacks = maxi(p.count, 1)
+		c.attack_counter = maxi(p.count, 1) - 1
+		c.passive_cooldown_left = 0.0
+		t.parry_time = 1.5
+		t.parry_stun = 0.5
+		c._release_attack(t)
+		_check(c.is_stunned() and t.hp == t.max_hp and t.slow_time <= 0.0, "C6 Block passive from " + id)
 
 
 func _case_5() -> void:

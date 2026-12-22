@@ -1963,6 +1963,9 @@ func start_recall() -> void:
 		return
 	if in_stasis() or is_stunned() or knocked or is_taunted() or is_silenced():
 		return
+	if is_charging() or scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or jump_time > 0.0 \
+			or (zerus != null and zerus.winding_up()):
+		return
 	if is_channeling():
 		cancel_recall()
 	stop_motion()
@@ -3539,10 +3542,12 @@ func _release_attack(t) -> void:
 		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
 	Relics.on_attack(self, t)
 	empower_time = 0.0
-	if fire and p.effect != "bonus_damage":
-		_fire_passive(p, t)
-	if shock:
-		_fire_passive(p, t)
+	# A parried swing never lands, so its passive doesn't either.
+	if not _instant_parried:
+		if fire and p.effect != "bonus_damage":
+			_fire_passive(p, t)
+		if shock:
+			_fire_passive(p, t)
 	if model != null:
 		model.on_attack()
 
