@@ -1061,7 +1061,7 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 				head.rotation.y += 0.1 * fa
 		"nod":
 			if head != null:
-				head.rotation.x += 0.18 * maxf(0.0, sin(TAU * 2.0 * ft)) * fa
+				head.rotation.x += 0.18 * pow(maxf(0.0, sin(TAU * 2.0 * ft)), 2.0) * fa
 		"shift":
 			hips.position.x += 0.035 * fa
 			hips.rotation.z += 0.06 * fa
@@ -1071,7 +1071,7 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 			hips.position.y -= 0.015 * fa
 			torso.rotation.z -= 0.09 * fa
 		"bounce":
-			hips.position.y -= 0.035 * absf(sin(TAU * 3.0 * ft)) * fa
+			hips.position.y -= 0.035 * pow(sin(TAU * 3.0 * ft), 2.0) * fa
 			torso.rotation.x += 0.04 * fa
 		"stretch":
 			if head != null:
@@ -1083,7 +1083,7 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 			if head != null:
 				head.rotation.x -= 0.1 * fa
 		"tap":
-			var tap := maxf(0.0, sin(TAU * 3.0 * ft)) * fa
+			var tap := pow(maxf(0.0, sin(TAU * 3.0 * ft)), 2.0) * fa
 			leg_l.position.y += 0.045 * tap
 			leg_l.rotation.x -= 0.1 * tap
 		"rock":
@@ -1099,16 +1099,18 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 			if head != null:
 				head.rotation.x -= 0.2 * fa
 		"sigh":
-			var up := sin(PI * clampf(ft / 0.6, 0.0, 1.0))
-			var down := sin(PI * clampf((ft - 0.55) / 0.45, 0.0, 1.0))
+			var up := sin(PI * ease01(ft / 0.6))
+			var down := sin(PI * ease01((ft - 0.55) / 0.45))
 			torso.rotation.x += (-0.1 * up + 0.08 * down) * fa
 			hips.position.y += (0.012 * up - 0.02 * down) * fa
 			if head != null:
 				head.rotation.x += 0.12 * down * fa
 		"twitch":
 			if head != null:
-				head.rotation.y += 0.15 * roundf(sin(TAU * 4.0 * ft) * 1.5) / 1.5 * fa
-				head.rotation.x += 0.08 * roundf(sin(TAU * 3.0 * ft + 1.0)) * fa
+				# Quick glances with a short pause at either side.
+				var glance := sin(TAU * 4.0 * ft)
+				head.rotation.y += 0.15 * glance * (1.35 - 0.35 * glance * glance) * fa
+				head.rotation.x += 0.08 * sin(TAU * 3.0 * ft + 1.0) * fa
 		"settle":
 			hips.position.y -= 0.06 * fa
 			torso.rotation.x += 0.12 * fa
@@ -1162,7 +1164,7 @@ func _motion_whole(n: Node3D, s: MotionStyle, fe: float, ft: float, strike: floa
 func _motion_body_fidget(n: Node3D, f: String, fa: float, ft: float) -> void:
 	match f:
 		"bob":
-			n.position.y += 0.06 * absf(sin(TAU * ft)) * fa
+			n.position.y += 0.06 * pow(sin(TAU * ft), 2.0) * fa
 		"spin":
 			n.rotation.y += 0.9 * sin(TAU * ft) * fa
 		"tilt":

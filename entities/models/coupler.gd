@@ -56,7 +56,7 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 1.0, "breath": 1.8, "sway_rate": 0.9, "sway": 1.2,
 		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.2,
-		"bounce": 0.3, "hip_roll": 0.5, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
+		"bounce": 0.3, "hip_roll": 0.25, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
 		"atk_lean": 0.9, "atk_follow": 2.4,
 		"cast_snap": 1.7, "cast_accent": "lean", "cast_amp": 1.3,
 	})
@@ -176,7 +176,7 @@ func _pose(delta: float) -> void:
 		var knock := sin(time * 13.0)
 		var load_step := gait_wave(-0.9)
 		var lag := sin(PI * attack_kick)
-		_flap.rotation.x = 0.13 * knock + 0.17 * run * sin(gait_phase * 2.0) - 0.38 * lag
+		_flap.rotation.x = 0.13 * knock + 0.11 * run * sin(gait_phase * 2.0) - 0.38 * lag
 		_lantern.rotation = Vector3(-0.16 * run - 0.22 * load_step - 0.43 * lag, 0, 0.14 * sin(time * 2.0) * still)
 		_tow.rotation = Vector3(0.32 * run + 0.26 * gait_wave(-1.36) + 0.35 * lag, 0, 0.21 * load_step + 0.09 * sin(time * 1.4))
 	var glow := 1.6
@@ -260,16 +260,21 @@ func _engine_motion(run: float, still: float) -> void:
 	var ph := gait_phase
 	var drive := sin(2.0 * ph)
 	# Keep the extra dip shallow so the knees do not fold on each piston stroke.
-	hips.position.y -= 0.018 * drive * drive * run
-	hips.rotation.z += 0.06 * sin(ph) * run
+	hips.position.y -= 0.014 * drive * drive * run
+	hips.rotation.z += 0.02 * sin(ph) * run
 	torso.rotation.y *= 1.0 - run
 	torso.rotation.x += 0.26 * run
 	torso.rotation.z += 0.03 * drive * run
 	leg_l.rotation.z += 0.06 * run
 	leg_r.rotation.z -= 0.06 * run
 	head.rotation.x -= 0.2 * run
-	arm_l.rotation = Vector3(-0.35 - 0.42 * sin(ph) * run, 0.0, 0.2 + 0.2 * cos(ph) * run)
-	arm_r.rotation = Vector3(-0.35 + 0.42 * sin(ph) * run, 0.0, -0.2 + 0.2 * cos(ph) * run)
+	# Keep the walking stroke inside the elbow's bend range (-0.45 to 0)
+	# so the buffers and chains do not snap as the claws swing through.
+	var center := lerpf(-0.35, -0.225, run)
+	var pump := 0.22 * sin(ph) * run
+	var swing := 0.25 * cos(ph) * run
+	arm_l.rotation = Vector3(center - pump, 0.0, 0.2 + swing)
+	arm_r.rotation = Vector3(center + pump, 0.0, -0.2 + swing)
 	var chug := sin(time * 13.0)
 	var piston := sin(time * 3.2)
 	# The chug lifts the frame off its feet (never pushes it down through

@@ -90,7 +90,7 @@ func _pose(_delta: float) -> void:
 	# Sigh flourish: as he breathes out under the weight the container sinks
 	# a touch and the load lights dim, then both come back up.
 	var sigh := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
-	var out := sin(PI * clampf(((motion.fidget_t(time) if motion != null else 0.0) - 0.5) / 0.5, 0.0, 1.0))
+	var out := sin(PI * ease01((flourish_t() - 0.5) / 0.5))
 	_crate.position.y -= 0.035 * out * sigh
 	lights -= 0.6 * out * sigh
 	if time > 0.0:
@@ -124,7 +124,7 @@ func _load_swing(recoil: float) -> void:
 	_crate.position.y += 0.025 * fall
 	_hook.rotation = Vector3(0.32 * roll - 0.32 * recoil + sway - 0.42 * surge, 0.0, 0.1 * fall + 0.18 * tail)
 	_ledger.rotation = Vector3(-0.22 * sin(gait_phase - 0.94) * pace - 0.24 * tail, sway, -0.14 * roll - 0.13 * recoil)
-	_straps.rotation = Vector3(0.28 * fall + 0.34 * recoil + 0.53 * tail, 0.0, 0.17 * roll - sway)
+	_straps.rotation = Vector3(0.28 * sin(gait_phase - 0.81) * pace + 0.34 * recoil + 0.53 * tail, 0.0, 0.17 * roll - sway)
 
 
 ## The ability poses, over the walk and idle. The container hangs off the

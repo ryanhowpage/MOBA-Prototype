@@ -53,6 +53,8 @@ var _twin := 0.0
 ## short: it waits for the next cycle instead of picking up halfway round.
 var _cycle := 0.0
 var _spin_cut := false
+var _cut_angle := 0.0
+var _cut_at := 0.0
 ## Sculpted mesh pivots: the gloves (they turn with the wrists, so each hand
 ## keeps hold of its grip), the bandana's tails and the bounty chits.
 var _fist_r: Node3D
@@ -275,19 +277,27 @@ func _pose(delta: float) -> void:
 	# tips the visor down to check the counter.
 	var cycle := fmod(time, 4.0)
 	var spin_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 4.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
-	# Three full turns in the first 1.2 s, so the gun always ends level.
-	# A wind-up stops it at once: the arm would turn to make up for it.
-	_spin = TAU * 3.0 * ease01(cycle / 1.2) * spin_w if cycle < 1.2 and not winding_up else 0.0
+	# Start only at rest. Keep whole turns when she moves off, since
+	# weighting the angle by speed would leave a partial turn.
+	var unit := get_parent() as Unit
+	var interrupted := stunned or dying or (unit != null and unit.knocked) \
+			or winding_up or attack_kick > 0.0 or cast_pulse > 0.0
+	if interrupted and not _spin_cut:
+		# Catch the gun from its last angle once, taking the shortest way
+		# back to the grip. A brief interruption still cancels this cycle.
+		_cut_angle = wrapf(_spin, -PI, PI)
+		_cut_at = time
+		_spin_cut = true
+	elif not interrupted and (cycle < _cycle or time <= delta):
+		_spin_cut = run > 0.01
+	_cycle = cycle
+	if _spin_cut:
+		_spin = _cut_angle * (1.0 - ease01((time - _cut_at) / 0.1))
+	else:
+		_spin = TAU * 3.0 * ease01(cycle / 1.2) if cycle < 1.2 else 0.0
 	if cycle > 2.0 and cycle < 3.0:
 		head.rotation.x += 0.3 * spin_w * sin(PI * (cycle - 2.0))
 		head.rotation.y -= 0.25 * spin_w * sin(PI * (cycle - 2.0))
-	if winding_up or attack_kick > 0.0 or cast_pulse > 0.0:
-		_spin_cut = true
-	elif cycle < _cycle:
-		_spin_cut = false
-	_cycle = cycle
-	if _spin_cut:
-		_spin = 0.0
 	# Attack: the next gun comes up to aim during the wind-up; on release
 	# that arm snaps up with the recoil and the shoulders twist into it.
 	if time > 0.0:
@@ -437,7 +447,8 @@ func _drop_smg(gun: Node3D, arm: Node3D, d: float, side: float) -> void:
 	var release := ease01((d - 0.32) / 0.36)
 	var skid := 1.0 - pow(1.0 - clampf((d - 0.54) / 0.64, 0.0, 1.0), 3.0)
 	var hand := transform * BlendedBody.model_xform(self, gun.get_parent())
-	var grip := Transform3D(Basis(Vector3.RIGHT, _wrist(arm)), Vector3(0, -0.02, 0))
+	var angle := _wrist(arm) + (_spin if gun == _gun_r else 0.0)
+	var grip := Transform3D(Basis(Vector3.RIGHT, angle), Vector3(0, -0.02, 0))
 	var flat := Basis(Vector3.UP, side * (0.25 + 0.65 * skid)) * Basis(Vector3.FORWARD, PI * 0.5 * side) * Basis(Vector3.RIGHT, -PI * 0.5)
 	var spot := Vector3(-death_side * 0.72 + side * (0.25 + 0.42 * skid), 0.055, 0.47 + 0.13 * skid)
 	gun.transform = grip.interpolate_with(hand.affine_inverse() * Transform3D(flat, spot), release)

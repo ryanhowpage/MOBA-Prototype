@@ -43,6 +43,7 @@ func _build() -> void:
 	mat_trim = DarkRelay.hull_mat(Color(0.1, 0.1, 0.12))
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.135, "arm_w": 0.09, "arm_len": 0.58})
 	stride = 0.6
+	step_scale = 1.05
 	arm_swing = 0.35
 	lean = 0.22
 	foot_lift = 0.1
@@ -133,6 +134,9 @@ func _compression(offset := 0.0) -> float:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
+	# Carry the extra travel of the longer step so the planted boot stays put.
+	leg_l.position.z = -sin(leg_l.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
+	leg_r.position.z = -sin(leg_r.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	_chute_t += delta
 	_chaff = maxf(_chaff - delta, 0.0)
 	var run := minf(stride_scale, 1.0)
@@ -140,7 +144,10 @@ func _pose(delta: float) -> void:
 	# Keep the low dip shallow enough to avoid a second knee fold.
 	hips.position.y -= (0.004 + 0.014 * _compression()) * run
 	torso.rotation.x += 0.12 * run
-	arm_r.rotation = Vector3(lerpf(-0.3, -0.5, run) + gait_wave() * 0.40 * run, 0.0, -0.08)
+	# Slow the piton as the shared elbow reaches full bend at -0.45.
+	var swing := sin(gait_phase)
+	var reach := gait_wave() * (0.52 + 0.48 * swing * swing)
+	arm_r.rotation = Vector3(lerpf(-0.3, -0.45, run) + reach * 0.40 * run, 0.0, -0.08)
 	arm_l.rotation = Vector3(lerpf(-0.2, -0.4, run) - gait_wave() * 0.40 * run, 0.0, 0.08)
 	head.rotation = Vector3(-torso.rotation.x * 0.6, 0, 0)
 	for i in _pistons.size():
