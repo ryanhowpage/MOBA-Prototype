@@ -14,6 +14,8 @@ var _waves: Array[MeshInstance3D] = []
 var _fins: Array[MeshInstance3D] = []
 var _crown_mat: StandardMaterial3D
 var _hand_mat: StandardMaterial3D
+var _braid: Node3D  # patch cables plaited from the helmet's nape
+var _cords: Node3D  # coil of patch cord on the left of the belt
 
 
 func _build() -> void:
@@ -74,6 +76,10 @@ func _build() -> void:
 		_strings.append(part(box(0.008, 0.42, 0.008), mat_core, Vector3(-0.075 + i * 0.05, 0.25, 0), Vector3.ZERO, Vector3.ONE, _lyre))
 	for i in 3:
 		_waves.append(part(torus(0.2 + i * 0.16, 0.215 + i * 0.16, 24), glass_mat(tint, 0.6 - i * 0.15, 1.6), Vector3(0, 0.28, 0), Vector3(90, 0, 0), Vector3.ONE, _lyre))
+	# Hanging pieces of the sculpted mesh (kept last, so no other node moves).
+	_braid = pivot(Vector3(0, -0.06, -0.165), head)
+	_cords = pivot(Vector3(0.194, 0.05, 0.082), hips)
+	_cords.rotation_degrees = Vector3(-14, 67, 0)
 
 
 func _pose(_delta: float) -> void:
@@ -167,6 +173,8 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+	# The braid keeps hanging when she tips her head back, clear of her spine.
+	_braid.rotation.x = -1.3 * head.rotation.x if head.rotation.x < -0.001 else 0.0
 
 
 ## Death: the lyre's strings go slack and the carrier rings fade out.

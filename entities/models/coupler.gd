@@ -27,6 +27,12 @@ var _hang: Array[Node3D] = []
 var _jaws: Array[Node3D] = []
 ## Buffer plates in each forearm (slide forward along Z during Buffer).
 var _buffers: Array[Node3D] = []
+## Loose parts of the sculpted mesh, for the animations: the rain cap on the
+## smokestack (hinged at its back edge, opens on -X), the brakeman's lantern
+## on the fender and the tow chain on the rear coupler (both hang along -Y).
+var _flap: Node3D
+var _lantern: Node3D
+var _tow: Node3D
 ## Seconds since the last Runaway Train cast (1 s drive + recovery).
 var _r_t := 99.0
 
@@ -114,6 +120,10 @@ func _build() -> void:
 		part(box(0.36, 0.14, 0.46), rubber, Vector3(0, -0.74, 0.06), Vector3.ZERO, Vector3.ONE, leg)
 		for k in 3:
 			part(box(0.37, 0.02, 0.04), steel, Vector3(0, -0.67, -0.1 + 0.14 * k), Vector3.ZERO, Vector3.ONE, leg)
+	# Last, so no earlier node's number shifts (the baked bodies count them).
+	_flap = pivot(Vector3(0.21, 1.165, -0.43), torso)
+	_lantern = pivot(Vector3(0.33, 0.085, 0.385), torso)
+	_tow = pivot(Vector3(0, -0.02, -0.41), hips)
 
 
 ## Lays `n` alternating chain links from `a` to `b` under `parent`. The last
