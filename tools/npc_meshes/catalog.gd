@@ -15,6 +15,7 @@ const IDS := [
 	"corvid_drone", "kite_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
 	"photon_mirror", "lagrange_buoy", "astronaut_sample", "summit_beacon", "summit_shell", "summit_axe",
 	"summit_rope", "vesper_mine",
+	"siege_walker", "delta_reactor", "spire_beacon",
 ]
 ## The fx_catalog row whose colors each of WallMarkerModels' pieces wears.
 const WALL_FX := {"scaffold_bay": "drydock:W", "scaffold_post": "drydock:W", "dock_post": "drydock:R", "dock_sill": "drydock:R",
@@ -90,6 +91,10 @@ static func _build(id: String) -> Array:
 			if ring != null:
 				jm.remove_child(ring)
 			return [jm, NpcLook.STRUCTURE]
+		"siege_walker":
+			return [SiegeWalkerModel.build(BLUE, PropLook.light(CalldownFx.WALKER)), SiegeWalkerModel.LOOK]
+		"delta_reactor", "spire_beacon":
+			return [ReactorModel.build(id, ReactorModel.DECK_RADIUS[id]), ReactorModel.LOOK]
 	if WALL_FX.has(id):
 		var rec := FxCatalog.recipe(WALL_FX[id], "")
 		return [WallMarkerModels.build(id, rec.color, rec.accent, BLUE), WallMarkerModels.LOOK]

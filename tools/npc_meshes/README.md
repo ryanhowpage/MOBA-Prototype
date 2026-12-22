@@ -13,7 +13,8 @@ frame, and pieces under the same node still merge in StaticBatch.
 Ids and how each model is built: `catalog.gd` (`IDS`). Runtime hooks:
 NpcModels (minions, jungle, objectives, ruins), StructureModels (tower,
 lane gate, core, fountain turret), JammerModel, TrussModel (what Truss builds),
-PlacedGear (what Voyagers place or drop: `visuals/placed_gear.gd`).
+PlacedGear (what Voyagers place or drop: `visuals/placed_gear.gd`), SiegeWalkerModel,
+ReactorModel (the Delta Reactor and the Spire Beacon).
 
 **Who does it:** Claude threads (Opus 5.6) build the models. Astra animates them
 (for minions, in `visuals/creep_anim.gd`) without touching parts, pivots or rest transforms.
