@@ -13,9 +13,11 @@ extends RefCounted
 ## Voyagers without a kit use the plain patterns, forms and shapes.
 ##
 ## Tools: FlameFx (fire), PuffFx (dust, snow, steam, gas), StrandFx (glowing
-## lines, hoops, spirals, cords and ropes), RiseFx (ice, plating, torn deck),
-## and AbilityFx's own particles, beams and rings. See
-## tests/voyager_fx_stage.gd to look at it.
+## lines, hoops, spirals, cords and ropes), ArcFx (lightning), RayFx (thick
+## beams), TideFx (water), HoleFx (black holes), RiseFx (ice, plating, torn
+## deck), OrbitFx (pieces that circle), TossFx (pieces thrown), WakeFx (what a
+## shot or dash leaves along its path), and AbilityFx's own particles, beams and
+## rings. See tests/voyager_fx_stage.gd to look at it.
 
 ## The kit's ground shader and pattern names; a name's place is its number.
 var shader: Shader
@@ -106,8 +108,11 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 
 
 ## Something the ability puts in the world: a Pickup (crates), a Construct
-## (beacons, walls) or a CorridorEffect. Adds the glow, trail or landing under
-## `root`. True when the plain floor drawing should stay away.
+## (beacons, walls), a CorridorEffect, a BeamEffect, a LensEffect or a
+## SignalHop (a homing shot; `root` flies with it). Adds the glow, trail or
+## landing under `root`. True when the plain floor drawing should stay away; for
+## a beam, a lens or a hop, when the kit draws all of the light itself. A beam
+## keeps thin edges at its real width.
 func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
 

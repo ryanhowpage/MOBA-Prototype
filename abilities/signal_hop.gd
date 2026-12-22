@@ -25,6 +25,8 @@ var _col := Color.WHITE
 var _accent := Color.WHITE
 var _head: Node3D
 var _lance := false
+## The Voyager's kit draws the shot, and its hit() the arrival.
+var _own := false
 var _life := 0.0
 
 
@@ -88,6 +90,12 @@ func _build_visual() -> void:
 		_col = _col.lerp(Color(0.6, 1.0, 0.75), 0.5)
 	_head = Node3D.new()
 	add_child(_head)
+	var kit := FxKit.of(rec.key)
+	if kit != null and kit.dress(self, _head, rec):
+		# The kit turns its own shot.
+		_head = null
+		_own = true
+		return
 	if rec.get("shape", "") == "lance":
 		_build_lance()
 		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)
@@ -149,7 +157,7 @@ func _build_lance() -> void:
 
 
 func _pop() -> void:
-	if not AbilityFx.enabled():
+	if _own or not AbilityFx.enabled():
 		return
 	var root := AbilityFx.spawn_root(global_position, 0.5)
 	if root != null:
