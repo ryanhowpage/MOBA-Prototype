@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_access()
 	_test_catalog()
 	_test_badges()
+	await _test_chip()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(int(_failures > 0))
 
@@ -153,6 +154,24 @@ func _test_catalog() -> void:
 		known.erase(id)
 	_check(wrong.is_empty(), "progression.json lists every Voyager with its class (wrong or missing: %s)" % ", ".join(wrong))
 	_check(known.is_empty(), "progression.json lists no Voyager that is gone (%s)" % ", ".join(known.keys()))
+
+
+## The account chip never covers the logo, down to small windows at 200% UI scale.
+func _test_chip() -> void:
+	var menu: MainMenu = load("res://menu.tscn").instantiate()
+	add_child(menu)
+	menu._chip.show_state({"level": 7, "into": 175, "need": 310, "keys": 2, "badge": {"id": "creator", "note": ""}})
+	for view: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1024, 768)]:
+		for factor: float in [1.0, 1.5, 2.0]:
+			get_window().size = view
+			get_window().content_scale_factor = factor
+			for i in 6:
+				await get_tree().process_frame
+			var chip := menu._chip.get_global_rect()
+			var logo := menu._title.get_global_rect()
+			_check(not chip.intersects(logo) and get_viewport().get_visible_rect().encloses(chip), "account chip clears the logo at %s, scale %s (%s, %s)" % [view, factor, chip, logo])
+	get_window().content_scale_factor = 1.0
+	menu.free()
 
 
 func _test_badges() -> void:

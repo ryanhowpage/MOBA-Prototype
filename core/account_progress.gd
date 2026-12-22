@@ -35,8 +35,13 @@ static func refresh(parent: Node) -> bool:
 
 
 ## Spends one Voyager Key on `id` ("vesper"). Returns "" or why it failed.
+## The answer can get lost after the Key was spent, so a failure asks again
+## what the player owns.
 static func unlock(parent: Node, id: String) -> String:
-	return await _call(parent, HTTPClient.METHOD_POST, "unlock", {"voyager": id})
+	var why := await _call(parent, HTTPClient.METHOD_POST, "unlock", {"voyager": id})
+	if why != "" and is_instance_valid(parent) and parent.is_inside_tree() and await refresh(parent) and id in current().owned:
+		return ""
+	return why
 
 
 ## Wears a badge the account has, or "none".

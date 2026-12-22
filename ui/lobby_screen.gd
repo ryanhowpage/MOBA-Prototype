@@ -849,10 +849,17 @@ func _open_with_key() -> void:
 	if not is_inside_tree():
 		return
 	if why == "":
-		await net.refresh_ticket()
+		var told: bool = await net.refresh_ticket()
 		if not is_inside_tree():
 			return
-		_on_notice("%s is yours to play." % _name_of(path), DarkRelay.GOOD)
+		if told:
+			_on_notice("%s is yours to play." % _name_of(path), DarkRelay.GOOD)
+			# It couldn't be shown to the team while it was locked. The ticket
+			# goes first on the same channel, so the server knows by now.
+			if _selected == path:
+				net.send_hover(path)
+		else:
+			_on_notice("%s is yours, but the match server hasn't heard yet. Press the button again." % _name_of(path), DarkRelay.WARN)
 	else:
 		_on_notice(why, DarkRelay.WARN)
 	_key_busy = false
@@ -868,11 +875,15 @@ func _draw_key_button(shown: bool) -> void:
 		return
 	var progress := AccountProgress.current()
 	var keys := int(progress.get("keys", 0))
-	_key_btn.disabled = _key_busy or keys < 1
+	# Opened already, but the match server missed it: pressing tells it again.
+	var opened: bool = AccountProgress.voyager_id(_by_path[_selected]) in progress.get("owned", [])
+	_key_btn.disabled = _key_busy or keys < 1 and not opened
 	if _key_busy:
 		_key_btn.text = "Opening…"
 	elif progress.is_empty():
 		_key_btn.text = "Locked"
+	elif opened:
+		_key_btn.text = "Use %s" % _name_of(_selected)
 	elif keys < 1:
 		_key_btn.text = "Locked: No Voyager Keys"
 	elif _key_asked == _selected:

@@ -479,7 +479,9 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 	botsOnly := true
 	for _, t := range m.Teams {
 		for _, other := range t.Players {
-			if t.Team != team && other.Human {
+			// A server from before accounts had levels doesn't say who was a
+			// bot, so its matches pay in full.
+			if t.Team != team && (other.Human == nil || *other.Human) {
 				botsOnly = false
 			}
 		}
@@ -652,9 +654,10 @@ func (s *service) publicProgression(w http.ResponseWriter, r *http.Request) erro
 }
 
 // ticketProgress is what a game server learns about the player from the join
-// ticket. Owned leaves out the Voyagers that are open to everyone.
+// ticket. Owned leaves out only the starters: a Voyager that is free this week
+// can stop being free while the ticket is in use.
 type ticketProgress struct {
-	Channel    string   `json:"ch,omitempty"`
+	Channel string `json:"ch,omitempty"`
 	// Level 0 means no level is shown.
 	Level      int      `json:"lvl"`
 	Everything bool     `json:"all,omitempty"`
@@ -681,9 +684,8 @@ func (s *service) ticketFor(a account, channel string) (ticketProgress, error) {
 	worn := st.worn()
 	out.Badge, out.BadgeNote = worn.ID, worn.Note
 	if !out.Everything {
-		open := s.prog.open(channel, s.now().Unix())
 		for _, id := range s.voyagers(a, st, channel) {
-			if !open.has(id) {
+			if !slices.Contains(s.prog.Starters, id) {
 				out.Owned = append(out.Owned, id)
 			}
 		}
