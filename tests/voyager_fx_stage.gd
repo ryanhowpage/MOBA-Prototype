@@ -126,7 +126,10 @@ func _film(id: String) -> void:
 			# Her clocks need setting before they can strike.
 			for i in 3:
 				AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"])
-			await _frames(roundi(p.data.passive.duration * 30.0) - 8 if key == "P" else 4)
+			await _frames(4)
+			var clock := EpochClock.find(enemy, p)
+			while key == "P" and is_instance_valid(clock) and clock.left > 0.1:
+				await _frames(1)
 		if key != "P" and p.abilities[key].kind.begins_with("ally_"):
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)

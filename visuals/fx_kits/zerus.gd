@@ -96,18 +96,18 @@ func field(root: Node3D, a: AbilityData, life: float, fresh: bool) -> void:
 			var way := Vector3(cos(ang), 0, sin(ang))
 			var near := maxf(way.z, 0.0)
 			curtain.append([way * r + Vector3(0, 0.25 + 0.55 * RiseFx.odd(i) * (1.0 - near), 0), way.cross(Vector3.UP) * 0.7 + Vector3(0, 0.25, 0),
-				1.15 - 0.45 * near, maxf(life - 1.1, 0.0) * i / 44.0 * (1.0 if not fresh else 0.8)])
+				1.15 - 0.45 * near, maxf(life - 1.3, 0.0) * maxf(i - 20, 0.0) / 24.0])
 		dust(root, curtain, 1.5, 0.7, {"drag": 0.8, "grow": 1.3, "glow": 0.25})
 		wind(root, r, [0.12, 0.5, 0.9, 1.25], life, {"spin": 1.5, "swell": Vector2(0.9 if fresh else 1.0, 1.0)}, 0.4)
 		glass(root, RiseFx.ring(16, r, Vector3(0.26, 0.85, 0.26), 0.0, 0.0, 0.5), life)
 		return
-	var puffs := PuffFx.ring(10, r * 0.25, r * 0.5, 3.2, 0.35) if fresh else []
+	var puffs := PuffFx.ring(9, r * 0.2, r * 0.5, 1.5, 0.2) if fresh else []
 	for i in 34:
 		var ang := i * 2.39996
 		var way := Vector3(cos(ang), 0, sin(ang))
-		puffs.append([way * r * 0.72 * sqrt((i % 17 + 0.5) / 17.0) + Vector3(0, 0.3, 0), way.cross(Vector3.UP) * 0.45 + Vector3(0, 0.08, 0),
-			r * (0.5 - 0.14 * maxf(way.z, 0.0)), maxf(life - 1.5, 0.0) * i / 34.0])
-	dust(root, puffs, 1.9, 0.62, {"drag": 1.1, "grow": 1.4, "rise": 0.05, "glow": 0.2})
-	wind(root, r * 0.86, [0.1, 0.35], life, {"spin": 1.3}, 0.32)
-	wind(root, r * 0.5, [0.2, 0.55], life, {"spin": 2.2}, 0.26)
+		puffs.append([way * r * 0.72 * sqrt((i % 15 + 0.5) / 15.0) + Vector3(0, 0.3, 0), way.cross(Vector3.UP) * 0.45 + Vector3(0, 0.08, 0),
+			r * (0.5 - 0.14 * maxf(way.z, 0.0)), maxf(life - 1.7, 0.0) * maxf(i - 14, 0.0) / 20.0])
+	dust(root, puffs, 1.9, 0.8, {"drag": 1.1, "grow": 1.4, "rise": 0.05, "glow": 0.2})
+	wind(root, r * 0.7, [0.1, 0.35], life, {"spin": 1.3}, 0.32)
+	wind(root, r * 0.42, [0.2, 0.55], life, {"spin": 2.2}, 0.26)
 	glass(root, RiseFx.ring(9, r * 0.8, Vector3(0.2, 0.42, 0.2), 0.4, 0.0, 0.9), life)
