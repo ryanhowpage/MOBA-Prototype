@@ -3,9 +3,9 @@ extends Control
 ## The main menu's Collection: one screen with a tab for the player's Voyagers
 ## (ChampionBrowser), Skins, Styles, Items And Builds and the Draft Tool, and
 ## their Voyager Keys, Credits and Profile at the top right. Each page is built
-## the first time its tab opens. Closing hides the screen, so the Voyagers tab
-## is as you left it, but frees the two pages that edit saved builds and
-## plans: they load them again next time.
+## the first time its tab opens. Closing hides the screen, so the filters and
+## the Voyager you picked stay, but frees the two pages that edit saved builds
+## and plans: they load them again next time.
 
 signal closed
 signal profile_pressed
@@ -26,6 +26,8 @@ var _pages := {}
 var _tab_buttons: Array[Button] = []
 var _margin: MarginContainer
 var _host: Control
+## Behind the top bar and the pages: a Voyager's page draws its backdrop here.
+var _behind: Control
 var _wallet: HBoxContainer
 var _keys: Label
 var _credits: Label
@@ -57,6 +59,8 @@ func close() -> void:
 		if _pages.has(index):
 			_pages[index].queue_free()
 			_pages.erase(index)
+	if _voyagers() != null:
+		_voyagers().show_wall()
 	hide()
 	closed.emit()
 
@@ -96,12 +100,33 @@ func _make_page(index: int) -> Control:
 	if made.has_signal("closed"):
 		made.connect("closed", close)
 	_host.add_child(made)
+	if made is ChampionBrowser:
+		made.backdrop.reparent(_behind, false)
 	return made
 
 
 func _on_look_picked(d: ChampionData, skin: String) -> void:
 	show_tab(VOYAGERS)
-	(_pages[VOYAGERS] as ChampionBrowser).open_skin(d, skin)
+	_voyagers().open_skin(d, skin)
+
+
+## One step back: from a Voyager's page to the cards, else to the main menu.
+func _on_back() -> void:
+	if tab == VOYAGERS and _voyagers().on_page():
+		_voyagers().show_wall()
+	else:
+		close()
+
+
+## Pressing the open Voyagers tab goes back to the cards.
+func _on_tab(index: int) -> void:
+	if index == VOYAGERS and tab == VOYAGERS:
+		_voyagers().show_wall()
+	show_tab(index)
+
+
+func _voyagers() -> ChampionBrowser:
+	return _pages.get(VOYAGERS)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -115,6 +140,10 @@ func _build() -> void:
 	bg.color = DarkRelay.VOID
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	_behind = Control.new()
+	_behind.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_behind.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_behind)
 	_margin = MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		_margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_4)
@@ -125,16 +154,16 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(top)
-	var back := _button("Back", close)
+	var back := _button("Back", _on_back)
 	back.name = "BackButton"
-	back.tooltip_text = "Back to the main menu (Esc)"
+	back.tooltip_text = "Back (Esc)"
 	top.add_child(back)
 	var title := DarkRelay.title_label("Collection", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL)
 	title.custom_minimum_size.x = 176
 	top.add_child(title)
 	var group := ButtonGroup.new()
 	for i in TABS.size():
-		var b := _button(TABS[i], show_tab.bind(i))
+		var b := _button(TABS[i], _on_tab.bind(i))
 		b.name = "Tab%d" % i
 		b.toggle_mode = true
 		b.button_group = group

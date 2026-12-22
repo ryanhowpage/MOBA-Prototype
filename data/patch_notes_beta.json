@@ -3,7 +3,8 @@
 	"entries": [
 		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges","notes":[
 			"Collection: The Collection is now one screen with five tabs: Voyagers, Skins, Styles, Items And Builds and the Draft Tool. Your Voyager Keys and Credits show at the top.",
-			"Collection: The Voyagers tab sorts Voyagers into Owned, Free and Unowned. You can read an unowned Voyager's whole kit and open them with a Key right there. It also shows your mastery, and a Skins tab where you can try a look on before you wear it.",
+			"Collection: The Voyagers tab is now a wall of art cards, sorted into Owned, Free and Unowned. Click a Voyager to see their abilities and open them with a Key.",
+			"Collection: Every Voyager has a full-screen page (click their card again, or Open Full Page) with their model, stats, mastery, abilities, talents, bonds and skins. You can try a skin on before you wear it. Left and Right change Voyager, Up and Down change ability.",
 			"Collection: The new Skins tab shows every skin in the game, which ones you own and how to get the rest.",
 			"Accounts: Season 1: First Light. The XP that levels your account also moves you through 40 season tiers, each with a free reward: First Light skins for all eight starters, titles, banners, ward looks, map looks and Credits. Past tier 40 you keep earning Credits. See Profile > Season, and pick what you wear in Collection > Styles.",
 			"Accounts: The season has six chapters, one new each week, with three missions and a reward each: Credits, a ward look, a map look or a title. All of them stay open until the season ends. See Profile > Missions.",

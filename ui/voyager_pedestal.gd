@@ -33,6 +33,8 @@ static var _last_reveal_ms := -100000
 
 ## Team color for the model's glowing team strips.
 var team_color := Color(0.3, 0.55, 1.0)
+## Most pixels the stage draws; a bigger control stretches the picture.
+var max_pixels := Vector2i(720, 640)
 
 var _viewport := SubViewport.new()
 var _stage := Node3D.new()
@@ -356,7 +358,7 @@ static func bounds(node: Node, xf: Transform3D) -> AABB:
 ## layer), capped so a huge window never makes a huge render target.
 func _fit_viewport() -> void:
 	var k := get_global_transform_with_canvas().get_scale()
-	var want := Vector2i((size * k).round().clamp(Vector2(16, 16), Vector2(720, 640)))
+	var want := Vector2i((size * k).round().clamp(Vector2(16, 16), Vector2(max_pixels)))
 	if want != _viewport.size:
 		_viewport.size = want
 		if _model != null:

@@ -1,6 +1,6 @@
 extends Node
 ## Pictures of the Collection from a made-up account, no service needed: every
-## tab, a locked Voyager, a skin being tried on, and signed out. Needs a
+## tab, the card wall, Voyagers' own pages, a skin being tried on, and signed out. Needs a
 ## display, not --headless:
 ##   godot --path . --resolution 1600x900 res://tests/collection_screenshot.tscn -- /tmp/shots
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -50,22 +50,39 @@ func _run() -> void:
 	menu._collection_button.pressed.emit()
 	var screen := menu._collection
 	var browser: ChampionBrowser = screen.page(CollectionScreen.VOYAGERS)
-	_pick(browser, "rivet")
-	await _shot("collection_voyagers", 60)
+	_pick(browser, "comet")
+	await _shot("collection_wall", 60)
 	_check(_fits(screen.find_child("ProfileButton", true, false)) and _fits(screen._credits), "the top bar fits the window")
-	_check(_fits(browser._name) and _fits(browser._stats) and browser._own.get_global_rect().end.y <= browser._name.get_global_rect().position.y + 1.0,
-		"the hero's lines don't run into each other (%s, %s)" % [browser._own.get_global_rect(), browser._name.get_global_rect()])
-	browser._filters_button.button_pressed = not browser._filters_button.button_pressed
-	await _shot("collection_filters")
-	browser._filters_button.button_pressed = not browser._filters_button.button_pressed
+	_check(_fits(browser._open) and _fits(browser._to_page) and _fits(browser._clear), "the drawer and the filter bar fit the window")
+	browser._filters_button.button_pressed = true
+	await _shot("collection_wall_filters")
+	browser._filters_button.button_pressed = false
+	browser.set_chip("own", "Unowned", true)
+	await _shot("collection_wall_unowned", 60)
+	browser.clear_filters()
+	browser.show_page()
+	for id in ["epoch", "rivet", "comet", "klaxon", "drone_druid", "sharkbite"]:
+		_pick(browser, id)
+		await _shot("collection_page_" + id, 60)
+		_check(_fits(browser._name) and _fits(browser._stats) and browser._stats.get_global_rect().end.x <= browser._kit.global_position.x, "%s: the left side fits (%s)" % [id, browser._ident.get_global_rect()])
+		_check(browser._text_scroll.size.y >= 200.0 and _fits(browser._skin_scroll) and _fits(browser._strip_scroll), "%s: the right side and the strip fit" % id)
 	_pick(browser, "epoch")
-	await _shot("collection_locked", 60)
+	browser._show_slot(1)
+	await _shot("collection_page_ability", 40)
 	_check(_fits(browser._open) and browser._open.text == "Open With 1 Key", "a locked Voyager shows the Key button")
 	browser._on_open()
-	await _shot("collection_key")
-	browser.show_tab("Skins")
 	browser.look_at_skin(VoyagerSkins.of("epoch")[0])
-	await _shot("collection_skin_locked", 60)
+	await _shot("collection_page_skin", 60)
+	_check(_fits(browser._skin_action), "the skin's button fits")
+	for tab in ["Talents", "Bonds"]:
+		browser.show_tab(tab)
+		await _shot("collection_page_" + tab.to_lower())
+	browser.show_tab("Abilities")
+	browser.show_splash(true)
+	await _shot("collection_page_splash")
+	browser.show_splash(false)
+	browser._filters_button.button_pressed = true
+	await _shot("collection_page_filters")
 	screen.show_tab(CollectionScreen.SKINS)
 	await _shot("collection_skins", 60)
 	(screen.page(CollectionScreen.SKINS) as SkinsPage).set_filter(3)
@@ -85,8 +102,9 @@ func _run() -> void:
 	AccountSession._loaded = false
 	AccountSession._claims = {}
 	screen.refresh()
-	browser.show_tab("Skins")
-	await _shot("collection_signed_out", 30)
-	_check(not browser._own.visible and not browser._skin_action.visible, "signed out: nothing to open or wear")
+	await _shot("collection_wall_signed_out", 30)
+	browser.show_page()
+	await _shot("collection_page_signed_out", 30)
+	_check(not browser._own_tag.visible and not browser._deed.visible and not browser._skin_action.visible, "signed out: nothing to open or wear")
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(int(_failures > 0))

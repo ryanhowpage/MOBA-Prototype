@@ -1,10 +1,11 @@
 extends Node
 ## Headless test for the Collection's Voyagers tab (ui/champion_browser.gd):
 ##   godot --headless --path . res://tests/champion_browser_smoke.tscn
-## Opens menu.tscn, opens the Collection, checks its tabs and that the browser it lists every champion, shows
-## each one's name, class, lore, backstory, story role, stats, model and talents, steps through the passive
-## and Q / W / E / R with the keys and Shift + wheel, filters by class, fits
-## inside 1280x720 and 1920x1080, and closes with Esc back to the menu.
+## Opens the Collection from the menu and checks that the card wall lists every
+## Voyager and moves with the arrow keys; that each one's page shows its name,
+## class, stats, model, abilities, talents and bonds and steps through them with
+## the keys and Shift + wheel; the filters; that both views fit 1280x720 and
+## 1920x1080; and Esc and Back, from the page to the wall to the menu.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 const Account := preload("res://tests/voyager_unlock_screenshot.gd")
@@ -86,6 +87,44 @@ func _inside(c: Control, win: Rect2) -> bool:
 	return c.is_visible_in_tree() and win.grow(0.5).encloses(r) and r.size.x > 0.0 and r.size.y > 0.0
 
 
+func _fits(tag: String, win: Rect2, parts: Dictionary) -> void:
+	var outside := []
+	for k in parts:
+		if not _inside(parts[k], win):
+			outside.append("%s %s" % [k, parts[k].get_global_rect()])
+	_check(outside.is_empty(), "%s: everything fits on screen%s" % [tag, "" if outside.is_empty() else ": " + ", ".join(outside)])
+
+
+## The card wall: art, the arrow keys, the drawer and the ways to a page.
+func _wall(br: ChampionBrowser) -> void:
+	_check(not br.on_page() and br._drawer.is_visible_in_tree() and br._preview.voyager() == null, "it opens on the cards, with no model loaded yet")
+	for f in 300:
+		if br._cards[0].art() != null:
+			break
+		await get_tree().process_frame
+	_check(br._cards[0].art() != null and br._cards[-1].art() == null, "only the cards on screen have loaded their art")
+	var cols: int = br._grids["Owned"].columns
+	br.select(0)
+	for step in [[KEY_DOWN, cols, "Down goes to the card below"], [KEY_RIGHT, cols + 1, "Right goes to the next card"], [KEY_UP, 1, "Up goes to the card above"], [KEY_LEFT, 0, "Left goes to the card before"]]:
+		await _key(step[0])
+		_check(br._selected == step[1] and br._cards[step[1]].is_picked() and br._drawer_name.text == br.champion().display_name.to_upper(), step[2])
+	br.select(br.champions().size() - 1)
+	for f in 6:
+		await get_tree().process_frame
+	_check(br._grid_scroll.get_global_rect().grow(0.5).encloses(br._cards[-1].get_global_rect()), "the wall scrolls to the card picked (%s in %s)" % [br._cards[-1].get_global_rect(), br._grid_scroll.get_global_rect()])
+	br._cards[2].pressed.emit()
+	_check(br.champion() == br.champions()[2] and not br.on_page(), "a click picks a card")
+	_check(br._drawer_icons.get_child_count() == int(br.champion().passive != null) + br.champion().abilities.size(), "the drawer shows its abilities")
+	br._cards[2].pressed.emit()
+	_check(br.on_page() and br._preview.voyager() == br.champions()[2], "a second click opens its page")
+	br.show_wall()
+	await _key(KEY_ENTER)
+	_check(br.on_page(), "so does Enter")
+	br.show_wall()
+	br._to_page.pressed.emit()
+	_check(br.on_page() and not br._wall.visible and br._to_wall.is_visible_in_tree(), "and Open Full Page")
+
+
 func _run() -> void:
 	await _wait(0.5)
 	var menu = get_tree().current_scene
@@ -107,10 +146,11 @@ func _run() -> void:
 	var all: Array = ChampionSelect.find_champions()
 	_check(all.size() > 0 and br.champions().size() == all.size(), "it lists every Voyager (%d of %d)" % [br.champions().size(), all.size()])
 	var visible_rows := 0
-	for r in br._rows:
+	for r in br._cards:
 		if r.visible:
 			visible_rows += 1
-	_check(visible_rows == all.size(), "every Voyager has a row in the list")
+	_check(visible_rows == all.size(), "every Voyager has a card on the wall")
+	await _wall(br)
 
 	# Every champion: name, class, stats, model, passive and Q/W/E/R.
 	var bad := []
@@ -143,8 +183,8 @@ func _run() -> void:
 			problems.append("model")
 		if br._splash.texture == null or br._splash.texture != AbilityIcons.splash(d):
 			problems.append("splash art")
-		if not br._rows[i].visible or br._rows[i].get_node("Stack/Art").get_child(0).texture != AbilityIcons.portrait(d):
-			problems.append("model")
+		if not br._cards[i].visible or not br._tiles[i].visible or br._tiles[i].art() != AbilityIcons.portrait(d):
+			problems.append("card")
 		var n := br._entries().size()
 		var want := (1 if d.passive != null else 0) + d.abilities.size()
 		for a in d.abilities:
@@ -159,7 +199,7 @@ func _run() -> void:
 					var slot := br._entries().find(entry)
 					br._show_slot(slot)
 					var label: String = "Jarvis " + a.key if entry == a.form_variant else a.key
-					_check(br._keys.get_child(slot).text == label and br._ability_title.text.begins_with(label + "  "), entry.display_name + " shows the form hotkey")
+					_check(br._key_buttons[slot].text.begins_with(label + "  "), entry.display_name + " shows the form hotkey")
 					_check(br._ability_cost.text.begins_with("Cooldown") and "Mana" not in br._ability_cost.text, entry.display_name + " omits mana")
 					if entry.kind == "thrash":
 						_check("Thrash Harder" in br.shown_talent_names(), "Jarvis W still lists its CW talent")
@@ -171,7 +211,7 @@ func _run() -> void:
 				var slot := br._entries().find(variant)
 				_check(slot >= 0, "browser includes " + variant.display_name)
 				if slot >= 0:
-					br._keys.get_child(slot).pressed.emit()
+					br._key_buttons[slot].pressed.emit()
 					_check(br.shown_entry() == variant, "browser selects " + variant.display_name)
 			for step in hover._entries().size():
 				hover.cycle(1)
@@ -182,9 +222,9 @@ func _run() -> void:
 					_check(hover._ability_title.text.contains(entry.display_name), "hover shows " + entry.display_name)
 			_check(hover._entries() == br._entries(), "hover cycles through the full browser list")
 			hover.queue_free()
-		if n != want or br._keys.get_child_count() != n:
-			problems.append("ability keys %d/%d" % [br._keys.get_child_count(), want])
-		if br._ability_title.text == "" or br._ability_body.text == "":
+		if n != want or br._key_buttons.size() != n:
+			problems.append("ability keys %d/%d" % [br._key_buttons.size(), want])
+		if br._key_buttons[br._slot].text == "" or br._ability_body.text == "":
 			problems.append("ability text")
 		var want_talents := 0
 		for t in d.talents:
@@ -209,26 +249,26 @@ func _run() -> void:
 	var n0 := br._entries().size()
 	br._show_slot(0)
 	_check(d0.passive == null or br.shown_entry() == d0.passive, "the first ability shown is the passive")
-	await _key(KEY_RIGHT)
-	_check(br.shown_entry() == br._entries()[1 % n0], "Right steps to the next ability (%s)" % br._ability_title.text)
-	await _key(KEY_LEFT)
-	await _key(KEY_LEFT)
-	_check(br.shown_entry() == br._entries()[n0 - 1], "Left wraps around to the ultimate (%s)" % br._ability_title.text)
-	_check(br._ability_title.text.contains("(Ultimate)"), "the R ability is marked as the ultimate")
+	await _key(KEY_DOWN)
+	_check(br.shown_entry() == br._entries()[1 % n0], "Down steps to the next ability (%s)" % br._key_buttons[br._slot].text)
+	await _key(KEY_UP)
+	await _key(KEY_UP)
+	_check(br.shown_entry() == br._entries()[n0 - 1], "Up wraps around to the ultimate (%s)" % br._key_buttons[br._slot].text)
+	_check(br._key_buttons[br._slot].text.contains("(Ultimate)"), "the R ability is marked as the ultimate")
 	await _wheel(true)
 	_check(br.shown_entry() == br._entries()[0], "Shift + wheel down steps forward and wraps")
 	await _wheel(false)
 	_check(br.shown_entry() == br._entries()[n0 - 1], "Shift + wheel up steps back")
-	br._keys.get_child(2).pressed.emit()
+	br._key_buttons[2].pressed.emit()
 	await get_tree().process_frame
-	_check(br.shown_entry() == br._entries()[2], "clicking an ability key shows it")
+	_check(br.shown_entry() == br._entries()[2] and br._keys.get_child(2).is_ancestor_of(br._ability), "clicking an ability opens it in its place")
 	var shown_before = br.shown_entry()
-	await _key(KEY_DOWN)
-	_check(br.champion() == all[1], "Down steps to the next Voyager (%s)" % br.champion().display_name)
+	await _key(KEY_RIGHT)
+	_check(br.champion() == all[1], "Right steps to the next Voyager (%s)" % br.champion().display_name)
 	_check(br.shown_entry() == br._entries()[2] and br.shown_entry() != shown_before, "the same ability slot stays on show for the next Voyager")
-	await _key(KEY_UP)
-	await _key(KEY_UP)
-	_check(br.champion() == all[all.size() - 1], "Up wraps to the last Voyager")
+	await _key(KEY_LEFT)
+	await _key(KEY_LEFT)
+	_check(br.champion() == all[all.size() - 1], "Left wraps to the last Voyager")
 
 	# Filters: chips in a row are "any of", rows combine, search matches
 	# names, titles, factions and ability names.
@@ -236,7 +276,7 @@ func _run() -> void:
 	br.set_chip("class", cls, true)
 	await get_tree().process_frame
 	var expect := all.filter(func(d) -> bool: return d.champion_class == cls or d.secondary_class == cls).size()
-	var shown_rows := br._rows.filter(func(r) -> bool: return r.visible).size()
+	var shown_rows := br._cards.filter(func(r) -> bool: return r.visible).size()
 	_check(shown_rows == expect and br.champion().champion_class == cls, "the class chip shows only %s Voyagers (%d)" % [cls, shown_rows])
 	_check(br._count.text.begins_with(str(expect)), "the count follows the filter (%s)" % br._count.text)
 	_check(not br._clear.disabled, "Clear Filters turns on with a filter on")
@@ -250,7 +290,7 @@ func _run() -> void:
 	_check(br._shown.size() == expect, "range combines with class (%d)" % br._shown.size())
 	br.clear_filters()
 	await get_tree().process_frame
-	_check(br._rows.filter(func(r) -> bool: return r.visible).size() == all.size() and br._clear.disabled, "Clear Filters lists everyone again")
+	_check(br._cards.filter(func(r) -> bool: return r.visible).size() == all.size() and br._clear.disabled, "Clear Filters lists everyone again")
 	br.set_chip("damage", "Energy", true)
 	await get_tree().process_frame
 	expect = all.filter(func(d) -> bool: return ChampionBrowser.damage_profile(d) == "Energy").size()
@@ -289,7 +329,7 @@ func _run() -> void:
 
 	# Splash art toggle.
 	br.show_splash(true)
-	_check(not br._preview.visible and br._art_toggle.text == "3D Model", "Splash Art hides the model")
+	_check(not br._preview.visible and br._splash.is_visible_in_tree() and br._art_toggle.text == "3D Model", "Splash Art hides the model")
 	br._art_toggle.toggled.emit(false)
 	_check(br._preview.visible and br._art_toggle.text == "Splash Art", "3D Model brings it back")
 
@@ -313,12 +353,12 @@ func _run() -> void:
 	if not druid.is_empty():
 		var brood_shift = druid[0].abilities[0]
 		_check(ChampionBrowser.rank_rows(AbilityText.effect(brood_shift), AbilityText.cost_text(brood_shift)).size() > 0, "%s gets a rank table" % brood_shift.display_name)
-	_check(not br._tab_buttons.has("Lore") and br._tab_buttons.size() == 4, "no Lore tab until the lore is fleshed out")
+	_check(not br._tab_buttons.has("Lore") and br._tab_buttons.size() == 3, "no Lore tab until the lore is fleshed out")
 	for t in ChampionBrowser.TABS:
 		br._tab_buttons[t].pressed.emit()
 		await get_tree().process_frame
 		_check(br.current_tab() == t and br._tab_buttons.keys().filter(func(k) -> bool: return br._tab_buttons[k].button_pressed) == [t] and br._tab_pages[t].visible and br._tab_pages.keys().filter(func(k) -> bool: return br._tab_pages[k].visible).size() == 1, "the %s tab shows only its page" % t)
-	await _key(KEY_RIGHT)
+	await _key(KEY_DOWN)
 	_check(br.current_tab() == "Abilities", "stepping abilities goes back to the Abilities tab")
 
 	# Fits the window.
@@ -329,23 +369,32 @@ func _run() -> void:
 		var tag := "%dx%d" % [size.x, size.y]
 		_check(get_viewport().get_visible_rect().size == Vector2(size), "%s: the window is that size" % tag)
 		_check(screen.get_global_rect().is_equal_approx(win), "%s: the Collection fills the window (%s)" % [tag, screen.get_global_rect()])
-		_check(br._detail_panel.get_global_rect().end.x > size.x - 30.0 and br._detail_panel.get_global_rect().end.y > size.y - 30.0, "%s: the detail panel reaches the bottom right corner" % tag)
-		var parts := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "grid": br._grid_scroll, "Clear Filters": br._clear, "detail panel": br._detail_panel,
-			"model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll}
-		var outside := []
-		for k in parts:
-			if not _inside(parts[k], win):
-				outside.append("%s %s" % [k, parts[k].get_global_rect()])
-		_check(outside.is_empty(), "%s: everything fits on screen%s" % [tag, "" if outside.is_empty() else ": " + ", ".join(outside)])
-		_check(br._preview.size.y >= 200.0 and br._preview.size.x >= 280.0, "%s: the model has room (%s)" % [tag, br._preview.size])
-		# The longest text: every champion's abilities stay reachable (scrolls, never clipped off the panel).
-		_check(br._text_scroll.get_global_rect().end.y <= br._detail_panel.get_global_rect().end.y + 0.5, "%s: the text column stays inside the panel" % tag)
+		br.show_wall()
+		await _wait(0.1)
+		var top := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
+		_fits(tag + " wall", win, top.merged({"cards": br._grid_scroll, "drawer": br._drawer, "Open Full Page": br._to_page}))
+		var first: Rect2 = br._cards[0].get_global_rect()
+		var last: Rect2 = br._cards[br._grids["Owned"].columns - 1].get_global_rect()
+		_check(first.size.x >= ChampionBrowser.CARD_MIN and last.position.y == first.position.y and last.end.x > size.x - 60.0 and last.end.x < size.x, "%s: %d cards fill a row" % [tag, br._grids["Owned"].columns])
+		br.show_page()
+		await _wait(0.1)
+		_fits(tag + " page", win, top.merged({"All Voyagers": br._to_wall, "model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll, "skins": br._skin_scroll, "strip": br._strip_scroll}))
+		_check(br._preview.size.y >= 400.0 and br._preview.size.x >= 480.0, "%s: the model has room (%s)" % [tag, br._preview.size])
+		_check(br._text_scroll.size.y >= 200.0, "%s: the abilities have room (%s)" % [tag, br._text_scroll.size])
+		_check(br.backdrop.get_global_rect().is_equal_approx(win) and br.backdrop.is_visible_in_tree(), "%s: the page's backdrop fills the window" % tag)
 	var small_preview: float
 	await _set_window(SIZES[0])
 	small_preview = br._preview.size.y
 	await _set_window(SIZES[1])
 	_check(br._preview.size.y > small_preview, "the model grows with the window (%d to %d px tall)" % [int(small_preview), int(br._preview.size.y)])
 
+	# One step back at a time: from the page to the cards, then to the menu.
+	await _key(KEY_ESCAPE)
+	_check(screen.visible and not br.on_page() and not br.backdrop.visible, "Esc on a Voyager's page goes back to the cards")
+	for step_back: Button in [back, br._to_wall, screen._tab_buttons[0]]:
+		br.show_page()
+		step_back.pressed.emit()
+		_check(screen.visible and br.is_visible_in_tree() and not br.on_page(), "so does %s" % step_back.text)
 	# Esc closes.
 	await _key(KEY_ESCAPE)
 	await get_tree().process_frame
@@ -383,10 +432,11 @@ func _tabs(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> voi
 	var card: SkinCard = skins._cards[-1]
 	card.picked.emit()
 	await get_tree().process_frame
-	_check(br.is_visible_in_tree() and br.champion() == card.voyager and br.current_tab() == "Skins" and br._preview._skin == card.skin, "picking a skin shows its Voyager wearing it")
-	_check(not br._skin_action.visible and not br._own.visible and not br._own_row.visible, "signed out there is nothing to wear or open")
-	br.show_tab("Abilities")
+	_check(br.is_visible_in_tree() and br.champion() == card.voyager and br.on_page() and br._preview._skin == card.skin, "picking a skin shows its Voyager wearing it")
+	_check(not br._skin_action.visible and not br._own_tag.visible and not br._deed.visible and not br._own_row.visible, "signed out there is nothing to wear or open")
+	_check(br._skin_act.visible and "Sign in" in br._skin_hint.text, "and it says how to")
 	screen.close()
+	_check(not br.on_page() and not br.backdrop.visible, "closing the Collection goes back to the cards")
 
 
 ## Signed in with some Voyagers locked: the grid's parts, the Key button and
@@ -402,15 +452,22 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	var sorted := access.duplicate()
 	sorted.sort_custom(func(a: String, b: String) -> bool: return ChampionBrowser.PARTS.find(a) < ChampionBrowser.PARTS.find(b))
 	_check(access == sorted and access.count("Owned") == 10 and access.count("Free") == 9, "the grid lists yours, then free ones, then locked ones (%d, %d, %d)" % ChampionBrowser.PARTS.map(func(p: String) -> int: return access.count(p)))
-	_check(br._shown.all(func(i: int) -> bool: return br._rows[i].get_parent() == br._grids[br._part[i]]), "each tile sits under its heading")
+	_check(br._shown.all(func(i: int) -> bool: return br._cards[i].get_parent() == br._grids[br._part[i]]), "each card sits under its heading")
+	_check(range(br._shown.size()).all(func(at_place: int) -> bool: return br._strip.get_child(at_place) == br._tiles[br._shown[at_place]]), "the strip has the same order")
 	_check(br._count.text == "19 Of 78 Open To You", "the count says how many you can play (%s)" % br._count.text)
 	br.select(br._shown[9])
-	await _key(KEY_DOWN)
-	_check(br.champion() == br.champions()[br._shown[10]] and br._part[br._selected] == "Free", "Down goes from your last Voyager to the first free one")
+	await _key(KEY_RIGHT)
+	_check(br.champion() == br.champions()[br._shown[10]] and br._part[br._selected] == "Free", "Right goes from your last Voyager to the first free one")
 	br.set_chip("own", "Unowned", true)
 	await get_tree().process_frame
-	_check(br._shown.size() == access.count("Unowned") and br._part[br._selected] == "Unowned" and br._rows[br._selected].get_node("Stack/Art/Lock").visible, "the Unowned chip shows only locked Voyagers")
-	br.clear_filters()
+	_check(br._shown.size() == access.count("Unowned") and br._part[br._selected] == "Unowned" and br._cards[br._selected].is_shut() and br._tiles[br._selected].is_shut(), "the Unowned chip shows only locked Voyagers")
+	_check(not br._all_chip.button_pressed, "All goes out while a part is picked")
+	br._all_chip.pressed.emit()
+	_check(br._shown.size() == br.champions().size() and br._all_chip.button_pressed and br._clear.disabled, "All shows every part again")
+	br.select(at.call("comet"))
+	_check(br._open.is_visible_in_tree() and br._drawer.is_ancestor_of(br._open) and br._open.text == "Keep With 1 Key", "the drawer has the Key button")
+	br.show_page()
+	_check(br._open.is_visible_in_tree() and br._ident.is_ancestor_of(br._open), "so does the Voyager's own page")
 	br.select(at.call("rivet"))
 	_check(not br._open.visible and br._look == "rivet_first_light" and br._preview._skin == "rivet_first_light", "a Voyager of yours has no Key button and wears its skin")
 	br.select(at.call("comet"))
@@ -422,8 +479,29 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	br.select(at.call("rivet"))
 	br.select(at.call("epoch"))
 	_check(br._open.text == "Open With 1 Key", "changing Voyager forgets the question")
+	# Room for every Voyager's name, tags and buttons in a small window.
+	await _set_window(SIZES[0])
+	var tight := []
+	for i in br.champions().size():
+		br.select(i)
+		br._asked = true
+		br._show_own()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var side := br._ident.get_combined_minimum_size()
+		if side.y > br._ident.get_parent().size.y or side.x > br._ident.custom_minimum_size.x + 0.5:
+			tight.append("%s page %s" % [br.champion().display_name, side])
+		for slot in br._entries().size():
+			br._show_slot(slot)
+			if br._kit.get_combined_minimum_size().x > br._kit.custom_minimum_size.x + 0.5 or br._keys.get_combined_minimum_size().x > br._kit.custom_minimum_size.x - 20.0:
+				tight.append("%s %s" % [br.champion().display_name, br.shown_entry().display_name])
+		if br._drawer.get_combined_minimum_size().x + br._deed.get_combined_minimum_size().x > br._wall.size.x:
+			tight.append("%s drawer %s" % [br.champion().display_name, br._drawer.get_combined_minimum_size()])
+	_check(tight.is_empty(), "every Voyager fits the drawer and the page at 1280x720 (%s)" % ", ".join(tight))
+	await _set_window(SIZES[1])
+	br._show_slot(0)
+	br.select(at.call("epoch"))
 	# A look being tried on stays on the model when the account answers.
-	br.show_tab("Skins")
 	var look: String = VoyagerSkins.of("epoch")[0]
 	br.look_at_skin(look)
 	screen._show_state()
@@ -438,7 +516,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	AccountProgress.state.skins.owned.append(look)
 	AccountProgress.state.skins.worn["epoch"] = look
 	screen._show_state()
-	_check(br._skin_action.text == "Wearing" and br._skin_cards.get_child_count() == 2, "a skin you wear says so")
+	_check(br._skin_action.text == "Wearing" and not br._skin_act.visible and br._skin_cards.get_child_count() == 2, "a skin you wear says so")
 	screen.show_tab(CollectionScreen.SKINS)
 	var skins: SkinsPage = screen.page(CollectionScreen.SKINS)
 	screen._show_state()
@@ -478,12 +556,15 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	for f in 5:
 		draft._process(60.0)
 	_check(draft.mock_step == step, "a hidden mock draft waits")
+	_check(br.on_page(), "the page is as you left it after another tab")
+	await _key(KEY_ESCAPE)
 	await _key(KEY_ESCAPE)
 	_check(not screen.visible, "a Reactor left open in Items And Builds doesn't take the Voyagers tab's Esc")
+	AccountProgress.state.open.rotation_ends = Time.get_unix_time_from_system() + 2.5 * 86400.0
+	_check(ChampionBrowser._next_free() == "New ones in 3 days", "the Free heading says when they change (%s)" % ChampionBrowser._next_free())
 	OS.set_environment("RELAY_SESSION_TOKEN", "")
 	OS.set_environment("RELAY_ACCOUNTS_URL", url)
 	AccountSession._loaded = false
 	AccountSession._claims = {}
 	screen._show_state()
 	_check(br._part.count("Owned") == br.champions().size() and not br._own_row.visible, "signed out every Voyager is open again")
-	br.show_tab("Abilities")
