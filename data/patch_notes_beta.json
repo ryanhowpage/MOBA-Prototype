@@ -83,6 +83,7 @@
 			"Systems: In fullscreen matches, the mouse no longer slips onto a second monitor when you pan the camera at the screen edge. Alt+Tab still frees it.",
 			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked.",
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
+			"Systems: Voyagers stand more smoothly too. Heads, hands and gear no longer jerk during idle moves such as Klaxon's twitch or Summit's look around.",
 			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next."
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[

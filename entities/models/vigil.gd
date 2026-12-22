@@ -94,7 +94,8 @@ func _pose(_delta: float) -> void:
 	# Idle: every few seconds she lifts the crystal fist, turns it over and
 	# glances down at it.
 	var cycle := fmod(time, 7.5)
-	var flex := sin(PI * clampf((cycle - 5.2) / 1.6, 0.0, 1.0)) * idle_weight() * (1.0 - windup_blend)
+	var lift_fist := sin(PI * ease01((cycle - 5.2) / 1.6))
+	var flex := lift_fist * idle_weight() * (1.0 - windup_blend)
 	if time > 0.0:
 		# Load through the hips, then let the heavy fist pull the shoulder.
 		var load_up := ease01(windup_blend)
@@ -119,7 +120,7 @@ func _pose(_delta: float) -> void:
 		_tag.rotation.z = (0.1 * breath + 0.22 * sway - 0.34 * carry + 0.24 * swing) * free
 	if flex > 0.0:
 		_arm(arm_r, Vector3(-1.25, 0.0, 0.25), flex)
-		hand_r.rotation.y = 1.4 * sin(PI * clampf((cycle - 5.2) / 1.6, 0.0, 1.0)) * flex
+		hand_r.rotation.y = 1.4 * lift_fist * flex
 		head.rotation.x += 0.3 * flex
 		head.rotation.y -= 0.35 * flex
 		glow += 0.8 * flex

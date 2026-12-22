@@ -106,12 +106,13 @@ func _pose(_delta: float) -> void:
 	var hit := ease01(attack_kick / 0.82) * free
 	var wind := ease01(windup_blend) * (1.0 - hit) * free
 	if time > 0.0 and not dying:
-		var spring := flourish() * sin(TAU * 3.0 * flourish_t())
+		var beat := sin(TAU * 3.0 * flourish_t())
+		var spring := flourish() * beat
 		var swing := gait_wave(-0.55)
 		arm_r.rotation.x -= 0.32 + 0.16 * spring
 		arm_l.rotation.x += 0.25 * swing - 0.14 * spring
 		_pack.rotation.x = 0.08 * swing - 0.13 * spring
-		f = maxf(f, 0.6 * absf(spring))
+		f = maxf(f, 0.6 * spring * beat)
 		if wind > 0.0 or hit > 0.0:
 			_bash(wind, hit)
 			f = maxf(f, 1.25 * hit)

@@ -169,7 +169,7 @@ func _pose(_delta: float) -> void:
 				glow += 4.0 * env
 				tremble += 2.0 * env
 	# Swaying at rest: she strums a few bars to herself, the strings humming.
-	var hum := _flourish() * live
+	var hum := ease01(_flourish()) * live
 	if hum > 0.0:
 		arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.05, 0.0, 0.3 + 0.3 * sin(TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0))), hum)
 		tremble += 2.0 * hum
