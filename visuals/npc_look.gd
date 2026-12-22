@@ -38,7 +38,7 @@ const WILD := {
 	"major": [Color("6E6488"), Color("2A2436"), 0.45, 0.035],       # Hollow warden: dusk violet
 	"prism_koi": [Color("D7D3E0"), Color("4A4560"), 0.9, 0.04],
 	"scrap_scout": [Color("8C8576"), Color("37332E"), 0.3, 0.05],
-	"raider": [Color("7A6A5C"), Color("2E2824"), 0.3, 0.045],
+	"raider": [Color("7A6A5C"), Color("2E2824"), 0.3, 0.032],
 	"sentinel": [Color("8A8F9C"), Color("2F333D"), 0.3, 0.025],
 	"salvage_hauler": SALVAGE,
 	"relay_beast": [Color("5E5A7E"), Color("23202F"), 0.9, 0.025],  # Leviathan: deep slate violet
