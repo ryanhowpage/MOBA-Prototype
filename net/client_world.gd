@@ -108,6 +108,12 @@ var _rate_from_usec := 0
 ## (fading at LATE_DECAY), and the draw delay it sets, in ticks.
 var _late_peak := 0.0
 var _interp_ticks := -1.0
+## Replays and Top Plays: server ticks per recorded second. The wall clock
+## can't measure it, because playback speeds up, slows down and jumps. 0: a
+## live match, so measure it.
+var fixed_rate := 0.0
+## What was in the world when the match opened (rewind_to keeps it).
+var _stage := {}
 ## The ping readout (_add_ping_label) and seconds until it next updates.
 var _ping_label: Label = null
 var _ping_wait := 0.0
@@ -251,6 +257,8 @@ func _boot() -> void:
 				return
 	_finish_loading(loading)
 	_build_screen = null
+	for n in get_children():
+		_stage[n.get_instance_id()] = true
 	_started = true
 
 
@@ -530,6 +538,9 @@ func _bind_beam(id: int, caster) -> void:
 func _apply_recall(u, d: Dictionary) -> void:
 	if u is Champion and u != player and d.has("rl"):
 		u.recall_left = d.rl
+	# Replays know how long it has been going on.
+	if u is Champion and d.has("recalling"):
+		u.recall_left = maxf(0.1, u.recall_duration() - float(d.recalling))
 
 
 func _make_unit(d: Dictionary):
@@ -1040,7 +1051,9 @@ func _apply_motion_flags(u, flags: int, flags2: int) -> void:
 ## Late packets pull it back only a little, so arrival jitter is averaged out.
 func _sync_clock(tick: int) -> void:
 	var now := Time.get_ticks_usec()
-	if _rate_from_tick < 0:
+	if fixed_rate > 0.0:
+		_rate = fixed_rate
+	elif _rate_from_tick < 0:
 		_rate_from_tick = tick
 		_rate_from_usec = now
 	elif now - _rate_from_usec > 2000000 and tick > _rate_from_tick:
@@ -2282,6 +2295,97 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	if killer != null and not is_instance_valid(killer):
 		killer = null
 	Game.unit_died.emit(victim, killer)
+
+
+# ------------------------------------------------------------ rewinding
+
+## Unit kinds rewind_to() may leave standing when they're in both moments.
+## Everything else carries a clock or a one-way change of its own (a ward's
+## life, a Hauler pack's survivor), so it is built again as it was.
+const REWIND_KEEPS := ["champion", "minion", "tower", "core", "gate", "fountain_turret"]
+
+
+## Shows the match as it was at another moment of its recording. The map and
+## the Voyagers stay; other units come and go to match `state`, and effects in
+## flight are dropped. Replays only: nothing here asks the server.
+func rewind_to(state: ReplayState) -> void:
+	Game.game_over = false
+	var ahead := state.match_seconds > Game.match_time
+	Game.match_time = state.match_seconds
+	Game.eliminated = state.watch.get("eliminated", []).duplicate()
+	_calldown_warnings_seen.clear()
+	_samples_by_id.clear()
+	_beams.clear()
+	_strikes.clear()
+	_clock = -1.0
+	_synced_tick = -1
+	_rate_from_tick = -1
+	_late_peak = 0.0
+	_interp_ticks = -1.0
+	for id in _units.keys():
+		var u = _units[id]
+		if not is_instance_valid(u):
+			_units.erase(id)
+			_targets.erase(id)
+			continue
+		if u is Champion:
+			_settle_champion(u, state.rows.get(id, []))
+			continue
+		var d: Dictionary = state.units.get(id, {})
+		if d.is_empty() or d.kind not in REWIND_KEEPS:
+			_units.erase(id)
+			_targets.erase(id)
+			# It fell on the way here.
+			if ahead and u.is_structure and u.alive:
+				StructureDebris.leave(self, u)
+			remove_child(u)
+			u.queue_free()
+	_clear_effects(state.match_seconds)
+	_on_spawned(state.spawns())
+	_apply_roster(state.roster)
+	if not state.props.is_empty():
+		_on_props(state.props)
+	if not state.watch.is_empty():
+		_on_watch(state.watch)
+	_on_snapshot(state.tick, state.rows.values(), {})
+	Game.invalidate_walk_obstacles()
+	if _spec_hud != null:
+		_spec_hud.rewound()
+
+
+## Puts a kept Voyager in the state its row says, without dying or respawning.
+func _settle_champion(c: Champion, row: Array) -> void:
+	c.recall_left = -1.0
+	c.beam_channel_left = 0.0
+	c.respawn_left = 0.0
+	c.remove_meta(MarkFx.META)
+	# The roster names the spells used by then.
+	c.seen_spells.clear()
+	if row.is_empty() or int(row[6]) & DedicatedServer.FLAG_ALIVE == 0:
+		c.alive = false
+		c.hp = 0.0
+	if c.is_dying():
+		c._end_death_anim()
+
+
+## Frees shots, zones and passing effects. The rubble of a structure that had
+## already fallen by `match_seconds` stays.
+func _clear_effects(match_seconds: float) -> void:
+	_cells.clear()
+	_samples.clear()
+	_drop = null
+	for n in get_children():
+		if n is LastSeen:
+			n.forget()
+		if not n is Node3D or n is Camera3D or n is Unit or n is Jammer or _stage.has(n.get_instance_id()):
+			continue
+		if n is TowerRuin or (n is StructureDebris and n.born <= match_seconds):
+			continue
+		# Freed at the end of the frame: until then it must not look for
+		# units that are already gone.
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+		n.hide()
+		n.queue_free()
 
 
 # ------------------------------------------------------------ match flow

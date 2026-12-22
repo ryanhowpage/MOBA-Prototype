@@ -702,6 +702,21 @@ func _reset_world_messages(awaiting: bool) -> void:
 	_loading_events.clear()
 
 
+## Replays: what a client would hold at another moment of the recording.
+func load_replay_state(state: ReplayState) -> void:
+	_reset_world_messages(false)
+	known_units = state.units.duplicate()
+	_snap_rows = state.rows.duplicate()
+	last_roster = state.roster
+	last_props = state.props
+	last_watch_state = state.watch
+	last_snapshot_tick = state.tick
+	if not state.over:
+		winner_team = -1
+		final_match_seconds = 0.0
+		final_stats = []
+
+
 func _remember_world_event(event: StringName, args: Array) -> void:
 	# Bound transient effects for clients which never open a match scene.
 	if _loading_events.size() == 512:
