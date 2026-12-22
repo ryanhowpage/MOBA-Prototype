@@ -625,22 +625,23 @@ func _build_visual() -> void:
 			_beam.top_level = true
 			_root.add_child(_beam)
 		"blast":
-			# Blast Wall: riveted steel panels with hazard stripes, slammed up
-			# out of the deck, and a team band at the foot.
+			# Blast Wall: armored panels slammed up out of the deck, every
+			# second one a step taller (visuals/truss_model.gd).
 			var blen := Game.flat_dist(a, b)
 			var bdir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
 			_root.rotation.y = atan2(bdir.x, bdir.z) + PI / 2.0
-			var panels := maxi(3, int(round(blen / 1.25)))
+			var panels := maxi(3, int(round(blen / TrussModel.PANEL)))
 			var pw := blen / float(panels)
+			var plain := TrussModel.wall_panel(tc, _col, _accent)
 			for i in panels:
-				var x := -blen / 2.0 + pw * (float(i) + 0.5)
-				var h := 1.9 if i % 2 == 0 else 2.2
-				_box(Vector3(pw - 0.06, h, 0.28), Vector3(x, h / 2.0, 0), DarkRelay.hull_mat(Color(0.24, 0.42, 0.32)))
-				for k in 2:
-					var stripe := _box(Vector3(pw * 0.7, 0.14, 0.3), Vector3(x, 0.45 + k * 0.9, 0), DarkRelay.glow_mat(_accent, 1.6))
-					stripe.rotation.z = 0.5
-			_box(Vector3(blen, 0.12, 0.42), Vector3(0, 0.06, 0), DarkRelay.glow_mat(tc, 1.4))
-			_box(Vector3(blen, 0.08, 0.32), Vector3(0, 2.0, 0), DarkRelay.glow_mat(_col, 2.2))
+				var panel: Node3D = plain.duplicate()
+				panel.name = "Panel%d" % i
+				panel.position.x = -blen / 2.0 + pw * (float(i) + 0.5)
+				panel.scale.x = pw / TrussModel.PANEL
+				if i % 2 == 1:
+					panel.get_node("Crown").position.y += TrussModel.CROWN_STEP
+				_root.add_child(panel)
+			plain.free()
 		"fence":
 			# Survey fence: short stakes, a taut glowing line between them and
 			# hazard tape low down, in the builder's colors (no panel: shots pass).

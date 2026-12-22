@@ -404,6 +404,9 @@ static func _warm_signature(root: Node3D, id: String) -> void:
 			NullFx.land(root, rec, 2, 2, true, 1.0)
 		"truss":
 			TrussFx.dress_build(root, "turret")
+			root.add_child(TrussModel.pylon(Color.WHITE))
+			root.add_child(TrussModel.tripwire(Color.WHITE))
+			root.add_child(TrussModel.wall_panel(Color.WHITE, rec.color, rec.accent))
 		"bivouac":
 			BivouacFx._foam_blob(root, Vector3.ZERO, 0.3)
 		"zerus":

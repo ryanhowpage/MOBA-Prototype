@@ -9,6 +9,7 @@ const IDS := [
 	"major", "raider", "raider_leader", "sentinel", "scrap_scout", "scrap_scout_leader", "prism_koi",
 	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
 	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
+	"truss_turret", "truss_pylon", "truss_tripwire", "truss_wall",
 ]
 const BLUE := Color(0.3, 0.55, 1.0)
 
@@ -57,6 +58,15 @@ static func _build(id: String) -> Array:
 					m = StructureModels.fountain_turret(BLUE)
 			StructureModels.finish(m, id, BLUE)
 			return [m, NpcLook.STRUCTURE]
+		"truss_turret":
+			return [TrussModel.turret(BLUE), TrussModel.LOOK]
+		"truss_pylon":
+			return [TrussModel.pylon(BLUE), TrussModel.LOOK]
+		"truss_tripwire":
+			return [TrussModel.tripwire(BLUE), TrussModel.LOOK]
+		"truss_wall":
+			var rec := FxCatalog.recipe("truss:W")
+			return [TrussModel.wall_panel(BLUE, rec.color, rec.accent), TrussModel.LOOK]
 		"jammer":
 			# The capture ring is built after the sculpt (its size follows
 			# the rules), so it isn't part of the sculpted model. It is only
