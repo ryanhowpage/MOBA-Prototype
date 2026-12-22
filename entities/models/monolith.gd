@@ -9,6 +9,13 @@ var _slab: Node3D
 var _legs: Array[Node3D] = []
 var _debris: Array[Node3D] = []
 var _core_mat: StandardMaterial3D
+## Loose pieces of the sculpted mesh, all on the slab: the broken top corner
+## that floats over his left side, the ring round the core, the torn station
+## cables on his back and Bloom's vine under the right end of the crown.
+var _corner: Node3D
+var _gimbal: Node3D
+var _cables: Node3D
+var _vine: Node3D
 var _orbit := 0.0
 
 
@@ -54,6 +61,10 @@ func _build() -> void:
 		var sz := 0.12 + (i % 2) * 0.06
 		part(box(sz, sz * 0.8, sz * 1.2), mat_hull, Vector3(0.9 + (i % 2) * 0.15, 0, 0), Vector3(20 * i, 30 * i, 10), Vector3.ONE, d)
 		_debris.append(d)
+	_corner = pivot(Vector3(0.45, 1.86, 0.02), _slab)
+	_gimbal = pivot(Vector3(0, 1.15, 0.2), _slab)
+	_cables = pivot(Vector3(0, 1.0, -0.33), _slab)
+	_vine = pivot(Vector3(-0.47, 1.66, 0.2), _slab)
 
 
 func _pose(delta: float) -> void:

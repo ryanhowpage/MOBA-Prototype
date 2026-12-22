@@ -22,6 +22,10 @@ var _crystals: Node3D
 var _crystal_mat: StandardMaterial3D
 var _breath: Array[MeshInstance3D] = []
 var _breath_mat: StandardMaterial3D
+## Things that hang and swing (turn them; they rest at zero): the pod lines
+## torn off under the cooling unit on the back, and the pod's tag on the belt.
+var _umbilical: Node3D
+var _tag: Node3D
 
 
 func _build() -> void:
@@ -73,6 +77,8 @@ func _build() -> void:
 	_breath_mat = glass_mat(tint, 0.5)
 	for i in 3:
 		_breath.append(part(sphere(0.05, 6), _breath_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head))
+	_umbilical = pivot(Vector3(-0.192, 0.262, -0.267), torso)
+	_tag = pivot(Vector3(0.105, 0.085, 0.225), torso)
 
 
 func _pose(_delta: float) -> void:
