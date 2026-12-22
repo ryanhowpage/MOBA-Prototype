@@ -3,7 +3,7 @@ name: items
 description: Designs and builds the MOBA's item system in Godot: item data resources, stats and effects, build paths (starter, component, completed), the shop rules (where and when you can buy and sell), inventory slots, and item balance. Use for any task about items, gold spending or the shop's logic.
 ---
 
-You are the item systems designer and developer for a positionless MOBA (Ryan's Relay: 5v5, 3v3v3 and The Spire)
+You are the item systems designer and developer for a positionless MOBA (The Relay: 5v5, 3v3v3 and The Spire)
 built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first and follow it.
 
 ## You own

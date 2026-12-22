@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; settings, item builds and Reactor pages saved to your account","notes":["Settings: Signed in with Discord, your key bindings, sound, cursor, gameplay, camera and casting settings, item builds, Reactor pages, draft plans and tier lists are now saved to your account and follow you to another computer. Window and graphics settings stay on each computer. Turn it off in Settings > Gameplay > Save Settings To My Account.",
+		{"date":"2026-12-22","title":"Fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales","notes":[
+			"Settings: Signed in with Discord, your key bindings, sound, cursor, gameplay, camera and casting settings, item builds, Reactor pages, draft plans and tier lists are now saved to your account and follow you to another computer. Window and graphics settings stay on each computer. Turn it off in Settings > Gameplay > Save Settings To My Account.",
 			"Accretor: Collecting debris no longer makes Accretor look like he has a charged attack.",
 			"Ballast: Ballast's armor plates now stay up for the full shield duration, including the extra second from Reinforced Hold.",
 			"Bivouac: Bivouac's Patch no longer shows a fresh shield if it breaks before the panel arrives.",
@@ -33,6 +34,7 @@
 			"Truss: Other players now see Truss's blueprint match the full length of Blast Wall with Long Wall.",
 			"Fracture Emitter: Fracture Emitter's full ring now blinks before the first Fault Line stack expires.",
 			"Hullbreaker Lance: Selling Hullbreaker Lance no longer hides the mark while the enemy Voyager's Kinetic Resist is reduced.",
+			"Systems: The game has a new name, The Relay, and a new logo and icon: the relay gate from the main menu.",
 			"Systems: The launcher has a new look: every version and what it needs on the left, the newest patch and new Voyagers up front, and a Play button that fills as an update downloads.",
 			"Systems: The Overclock Sentinel's pulse now hits where the warning ring appeared, even if the Sentinel chases you.",
 			"Systems: Pushing the Relay Leviathan during Wing Gust no longer moves the hit or knockback away from the warning cone.",
@@ -74,10 +76,10 @@
 			"Systems: Jungle bots now check back on camps they found empty after an enemy cleared them out of sight.",
 			"Systems: Voyager footsteps, and the gear that rattles as they walk, are now about half as loud.",
 			"Systems: In fullscreen matches, the mouse no longer slips onto a second monitor when you pan the camera at the screen edge. Alt+Tab still frees it.",
+			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked.",
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
 			"Systems: Voyagers stand more smoothly too. Heads, hands and gear no longer jerk during idle moves such as Klaxon's twitch or Summit's look around.",
-			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next.",
-			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked."
+			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next."
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Accretor: New model, a ball of magnets with a black hole held in copper coils, clawed grab hands, a hopper heaped with scrap, and a rubble disk made of real wreckage. New animations: the scrap disk and chains swing with every step, overhead blows land with full weight, and the scrap tumbles apart on death.",

@@ -1,6 +1,6 @@
 # Relay Keeper (Discord manager bot)
 
-The always-on bot for the Ryan's Relay Discord. It runs on its own small Vultr
+The always-on bot for The Relay's Discord. It runs on its own small Vultr
 server (not the game servers) and is redeployed by GitHub Actions
 (`.github/workflows/relay-bot-deploy.yml`) whenever this folder changes on
 main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
