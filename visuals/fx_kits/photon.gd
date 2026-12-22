@@ -210,6 +210,8 @@ class Sweep extends Node3D:
 
 ## Watches Photon jump to a mirror and draws the ray between the two places.
 class Step extends Node3D:
+	## Farther than she can walk in the time this watches.
+	const JUMP := 2.0
 	var who
 	var kit
 	var _t := 0.0
@@ -221,7 +223,7 @@ class Step extends Node3D:
 			return
 		var to: Vector3 = who.global_position - global_position
 		to.y = 0.0
-		if to.length() < 0.6:
+		if to.length() < JUMP:
 			return
 		if AbilityFx.viewer_sees(who):
 			var up := Vector3(0, 1.0, 0)

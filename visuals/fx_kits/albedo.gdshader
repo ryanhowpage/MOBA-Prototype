@@ -12,7 +12,7 @@ float pane(vec2 p, vec2 half_size, float turn) {
 }
 
 float motif(vec2 p, float r, float a, float t) {
-	float streak = pow(0.5 + 0.5*sin((p.x + p.y)*5.0 - t*2.0), 12.0);
+	float streak = pow(max(0.5 + 0.5*sin((p.x + p.y)*5.0 - t*2.0), 0.0001), 12.0);
 	if (pattern == 1) {
 		return line(sin(a*5.0), 0.16)*smoothstep(0.15, 0.4, r) + line(r - 0.2, 0.05);
 	}

@@ -55,7 +55,7 @@ void vertex() {
 	seed = INSTANCE_CUSTOM.z;
 	up = clamp(t / life, 0.0, 1.0);
 	shown = t > 0.0 && t < life ? 1.0 : 0.0;
-	float c = clamp(t / min(snap, life * 0.4), 0.0, 1.0) - 1.0;
+	float c = clamp(t / max(min(snap, life * 0.4), 0.01), 0.0, 1.0) - 1.0;
 	float open = 1.0 + 2.2 * c * c * c + 1.2 * c * c;
 	fresh = exp(-max(t - snap * 0.6, 0.0) * 9.0);
 	vec3 v = VERTEX * shown;
@@ -70,7 +70,8 @@ void vertex() {
 	}
 	vec3 at = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 	vec3 out_way = normalize(MODEL_MATRIX[2].xyz + vec3(1e-5));
-	at += out_way * gather * pow(clamp(1.0 - t / max(snap, 0.01), 0.0, 1.0), 2.0);
+	float away = clamp(1.0 - t / max(snap, 0.01), 0.0, 1.0);
+	at += out_way * gather * away * away;
 	at += out_way * fly * (0.6 + 0.8 * seed) * (1.0 - exp(-t * 3.0)) / 3.0;
 	at.y += fly > 0.0 ? (1.2 + 1.6 * fract(seed * 5.0)) * t - 4.5 * t * t : 0.0;
 	at.y = fly > 0.0 ? max(at.y, 0.04) : at.y;
@@ -87,15 +88,16 @@ void fragment() {
 	vec3 look = normalize(CAMERA_POSITION_WORLD - spot);
 	vec3 n = normalize(face);
 	n = dot(n, look) < 0.0 ? -n : n;
-	float graze = pow(1.0 - clamp(dot(n, look), 0.0, 1.0), 2.0);
-	float fade = 1.0 - smoothstep(1.0 - leave, 1.0, up);
+	float graze = 1.0 - clamp(dot(n, look), 0.0, 1.0);
+	graze *= graze;
+	float fade = 1.0 - smoothstep(1.0 - max(leave, 0.001), 1.0, up);
 	// The edge: a thin hot line, and its light bleeding into the pane.
 	float in_ = clamp(UV2.x, 0.0, 1.0);
 	float rim = 1.0 - smoothstep(0.25, 0.55, in_);
 	float bleed = exp(-in_ * 3.2) * step(in_, 0.999);
 	// A soft bar of light sliding across.
 	float bar = fract(dot(spot, vec3(0.32, 0.55, 0.18)) - TIME * 0.55 + seed * 0.3);
-	float sheen = smoothstep(0.0, 0.08, bar) * smoothstep(0.22, 0.08, bar);
+	float sheen = smoothstep(0.0, 0.08, bar) * (1.0 - smoothstep(0.08, 0.22, bar));
 	vec3 col = mix(deep.rgb, mid.rgb, 0.45 + 0.4 * graze) * glass * 1.25;
 	float a = glass * 0.75;
 	if (tiles > 0.0) {

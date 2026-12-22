@@ -8,7 +8,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 // The outline of a star with `n` points, `r0` at their tips.
 float rose(float r, float a, float n, float r0, float waist) {
 	float s = abs(mod(a, TAU/n) - TAU/n*0.5)/(TAU/n*0.5);
-	return line(r - mix(waist, r0, pow(s, 3.0)), 0.045);
+	return line(r - mix(waist, r0, s*s*s), 0.045);
 }
 
 float chart(vec2 p, float r, float a, float turn) {

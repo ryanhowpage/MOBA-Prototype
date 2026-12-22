@@ -146,8 +146,7 @@ func _meridian(line: LineHazard, root: Node3D) -> void:
 		marks.append([_line(Vector3(-wide, 0.1, z), Vector3(wide, 0.1, z)), 0.25 * absf(i - m * 0.5) / m, 0.12])
 	StrandFx.up(root, StrandFx.line(), PALE, marks, life, {"taper": 0.0, "draw_time": 0.1})
 	# The strike. A player who joins after it doesn't see it again.
-	var gone: float = (line.ability.duration - life) if line.ability != null else 0.0
-	var wait := line.burst_delay - maxf(gone, 0.0)
+	var wait := line.burst_delay - maxf(_whole(line) - life, 0.0)
 	if wait <= 0.05:
 		return
 	var strike := []
@@ -161,6 +160,20 @@ func _meridian(line: LineHazard, root: Node3D) -> void:
 		var z := lerpf(-far * 0.5, far * 0.5, (i + 0.5) / mini(n, 24))
 		puffs.append([Vector3(0, 0.25, z), Vector3(1.6 if i % 2 == 0 else -1.6, 0.6, 0), 0.7, wait + 0.05 * RiseFx.odd(i)])
 	PuffFx.burst(root, Color("4A3C96"), Color("D8CCFF"), puffs, 0.7, 0.35, {"glow": 0.5})
+
+
+## How long Prime Meridian stands from the start. Online the line comes with
+## only the time it has left, so the rest is read from Meridian's own data.
+func _whole(line: LineHazard) -> float:
+	if line.ability != null:
+		return line.ability.duration
+	var own = AbilityFx._ability_of(line.caster if AbilityFx._ok(line.caster) else null, "R")
+	if own != null:
+		return own.duration
+	for a in load("res://data/meridian.tres").abilities:
+		if a.kind == "meridian_line":
+			return a.duration
+	return line.duration
 
 
 ## Fence: taut lines of light from post to post, and their glow on the deck.

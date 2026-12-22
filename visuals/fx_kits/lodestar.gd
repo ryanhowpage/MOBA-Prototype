@@ -134,7 +134,7 @@ func _link(thing: Construct) -> void:
 ## of a compass turn as wide as it will stun, and it goes out in a nova.
 func _beacon(thing: Construct, root: Node3D) -> void:
 	var r: float = thing.ability.radius if thing.ability != null else 2.5
-	var life: float = thing.duration
+	var life: float = thing.delay + thing.duration
 	RayFx.light(root, STAR, [RayFx.column(Vector3.ZERO, 1.5, 12.0, 0.1)], life, {"floor": r * 0.7, "boil": 0.6, "power": 0.75, "flow": -4.0})
 	RayFx.light(root, STAR, [RayFx.column(Vector3.ZERO, 3.2, 12.0)], 0.5, {"boil": 0.5})
 	_star(root, Vector3(0, 2.2, 0), 2.3, life, {"spin": 1.2, "leave": 0.05, "glass": 0.7})
@@ -311,10 +311,11 @@ class LastLight extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if is_instance_valid(thing) and not thing.is_queued_for_deletion():
+		if is_instance_valid(thing):
 			# It is put in its place only after it is built.
 			global_position = Vector3(thing.global_position.x, 0, thing.global_position.z)
-			return
+			if not thing.is_queued_for_deletion():
+				return
 		if _t >= total - 0.15 and Game.viewer_sees_landing(team, global_position):
 			var root := AbilityFx.spawn_root(global_position, 1.1)
 			if root != null:

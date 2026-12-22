@@ -50,6 +50,11 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	var on := AbilityFx.attach_root(u, life + 1.0)
 	if on == null:
 		return
+	# A second cast swaps the plates for new ones.
+	for old in u.get_children():
+		if old.has_meta("mirror_plates"):
+			old.queue_free()
+	on.set_meta("mirror_plates", true)
 	var plates := Plates.new()
 	plates.who = u
 	plates.life = life
@@ -189,7 +194,7 @@ class Plates extends Node3D:
 	var _panes: PaneFx.Panes
 
 	func _ready() -> void:
-		_panes = kit._mirrors(self, PaneFx.ring(3, 1.02 * big, Vector2(0.95, 1.5) * big, 0.0, 0.0, 0.06), life + 0.3, {"spin": 2.6, "gather": 0.6, "leave": 0.12, "edge": 1.2})
+		_panes = kit._mirrors(self, PaneFx.ring(3, 1.02 * big, Vector2(0.95, 1.5) * big, 0.0, 0.0, 0.06), life, {"spin": 2.6, "gather": 0.6, "leave": 0.12, "edge": 1.2})
 		_panes.position.y = 0.12
 		PaneFx.pool(self, Color(SILVER[1]), 1.4 * big, 0.6, 0.3)
 
@@ -199,7 +204,12 @@ class Plates extends Node3D:
 			return
 		var on: bool = is_instance_valid(who) and float(who.get("reflect_time") if who.get("reflect_time") != null else 0.0) > 0.0
 		_held = _held or on
-		if (_held and not on) or _t >= life:
+		if _t >= life - 0.15:
+			return
+		if not is_instance_valid(who) or who.get("alive") == false:
+			_panes.queue_free()
+			_panes = null
+		elif _held and not on:
 			for i in 3:
 				var a := TAU * i / 3.0 + _panes.rotation.y
 				kit._shatter(self, Vector3(sin(a), 0.85, cos(a)) * Vector3(1.02, 1.0, 1.02) * big, 7, 0.42 * big, 0.3)
