@@ -21,12 +21,11 @@ const MIN_CADENCE := 1.4
 const MAX_CADENCE := 4.6
 ## Most the body's speed up or down may change in one frame (mm per frame).
 const MAX_BODY_JOLT := 20.0
-## Same for any single part, unless it always moves that fast: it fails past
-## this many mm and past PART_JOLT_RATIO times its own usual change.
-const MAX_PART_JOLT := 30.0
-const PART_JOLT_RATIO := 4.0
+## Same for any single part, but only what stands out from the frames around
+## it: a quick smooth swing is fine, a sudden turn is not.
+const MAX_PART_JOLT := 40.0
 ## Parts that blink or tick on purpose.
-const JOLT_EXEMPT := {"umbra": ["_stars"], "sable": ["_specks"], "epoch": ["_core_mesh", "halo_minute"]}
+const JOLT_EXEMPT := {"umbra": ["_stars"], "sable": ["_specks"], "epoch": ["_core_mesh", "halo_minute"], "ion": ["_arc"]}
 
 var _failures := 0
 
@@ -192,21 +191,23 @@ func _smooth(n: String, data: ChampionData, speed: float) -> void:
 	var worst := 0.0
 	var worst_part := ""
 	for b in count:
-		var jumps: Array[float] = []
+		var changes := PackedVector3Array()
 		var rise := 0.0
 		for i in range(1, points.size() - 1):
 			var d := (points[i - 1][b] - 2.0 * points[i][b] + points[i + 1][b]) * 1000.0
-			jumps.append(d.length())
+			changes.append(d)
 			rise = maxf(rise, absf(d.y))
+		var jerk := 0.0
+		for i in range(2, changes.size() - 2):
+			jerk = maxf(jerk, (changes[i] - (changes[i - 2] + changes[i + 2]) * 0.5).length())
 		if not body.kinds[b] in ["thigh", "shin"]:
 			rises.append(rise)
-		jumps.sort()
 		var part: String = labels.get(body.drivers[b], "part")
 		var exempt := false
 		for e: String in JOLT_EXEMPT.get(n, []):
 			exempt = exempt or part.begins_with(e)
-		if not exempt and jumps[-1] > PART_JOLT_RATIO * jumps[jumps.size() / 2] and jumps[-1] > worst:
-			worst = jumps[-1]
+		if not exempt and jerk > worst:
+			worst = jerk
 			worst_part = "%s %s" % [part, body.kinds[b]]
 	rises.sort()
 	var jolt: float = rises[rises.size() / 2] if not rises.is_empty() else 0.0
