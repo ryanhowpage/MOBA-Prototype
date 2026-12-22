@@ -20,6 +20,11 @@ extends Node3D
 
 ## Shots wider than this (fronts like Ion Storm) roll through the belt.
 const MAX_SHOT_WIDTH := 2.5
+## How far round from its shard the middle of each tail is (radians).
+const TAIL := -0.45
+const BIG_TAIL := 0.3
+## Ice, snow and chips: Oort's effects.
+const Oort := preload("res://visuals/fx_kits/oort.gd")
 
 ## Every live belt, for blocks().
 static var belts: Array = []
@@ -44,7 +49,12 @@ var _was_up := true
 var _root: Node3D
 var _shards: Array = []
 var _big_shards: Array = []
-var _ring: MeshInstance3D
+## The cold light each shard trails, small belt and big.
+var _tails: StrandFx.Strands
+var _big_tails: StrandFx.Strands
+## Heliopause's floor and curtain, and how far out its shards have flown.
+var _edge: Node3D
+var _reach := 1.5
 var _col := Color(0.66, 0.85, 1.0)
 
 
@@ -61,7 +71,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	belts.erase(self)
 	if _root != null and is_instance_valid(_root) and _root.get_parent() != self:
-		_root.queue_free()
+		if _root.get_parent() == null:
+			_root.free()
+		else:
+			_root.queue_free()
 		_root = null
 
 
@@ -136,6 +149,7 @@ func grow(shards: int, r: float, secs: float) -> void:
 	_big_radius = r
 	_big_until = Game.match_time + secs
 	_rebuild_big()
+	_bloom(secs)
 	if not visual_only:
 		_event("belt_grow", current_host(), {"dur": secs, "n": _big_left, "r": r})
 
@@ -149,9 +163,10 @@ func reset() -> void:
 
 
 ## Breaks one shard (the big ring's while it lasts).
-func break_one(at: Vector3) -> void:
+func break_one() -> void:
 	if is_big():
 		_big_left = maxi(0, _big_left - 1)
+		_shatter(_big_shards, _big_left)
 	else:
 		var rt := regrow_time
 		if not visual_only and owner_unit != null and is_instance_valid(owner_unit) and owner_unit.has_method("passive_value"):
@@ -160,8 +175,8 @@ func break_one(at: Vector3) -> void:
 		for i in _regrow_at.size():
 			if _regrow_at[i] <= Game.match_time:
 				_regrow_at[i] = Game.match_time + rt
+				_shatter(_shards, i)
 				break
-	_spark(at)
 	if not visual_only:
 		_event("belt_break", current_host(), {"n": alive_count()})
 
@@ -182,12 +197,16 @@ func apply_event(ev: Dictionary) -> void:
 ## Makes exactly `n` shards whole (the server's count wins over the drawn one).
 func _set_alive(n: int) -> void:
 	if is_big():
+		var had := _big_left
 		_big_left = clampi(n, 0, _big_count)
+		for i in range(_big_left, had):
+			_shatter(_big_shards, i)
 		return
 	var whole := alive_count()
 	for i in _regrow_at.size():
 		if whole > n and _regrow_at[i] <= Game.match_time:
 			_regrow_at[i] = Game.match_time + regrow_time
+			_shatter(_shards, i)
 			whole -= 1
 		elif whole < n and _regrow_at[i] > Game.match_time:
 			_regrow_at[i] = 0.0
@@ -220,8 +239,9 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, half_w: float, vi
 			continue
 		if _seg_dist(c, from, to) > r:
 			continue
+		b._stop(to)
 		if not visual:
-			b.break_one(to)
+			b.break_one()
 		return true
 	return false
 
@@ -269,18 +289,21 @@ func _process(delta: float) -> void:
 			s.scale = Vector3.ONE * lerpf(0.15, 0.6, f)
 		else:
 			s.scale = s.scale.lerp(Vector3.ONE, minf(1.0, delta * 8.0))
+	# Heliopause throws the shards out from the small belt.
+	_reach = move_toward(_reach, _big_radius, delta * 7.0) if big else radius
 	for i in _big_shards.size():
 		var s: Node3D = _big_shards[i]
 		s.visible = big and i < _big_left
 		if not s.visible:
 			continue
 		var ang := -_spin + TAU * float(i) / float(_big_shards.size())
-		s.position = Vector3(cos(ang) * _big_radius, 1.0 + sin(_spin * 2.0 + i) * 0.15, sin(ang) * _big_radius)
+		s.position = Vector3(cos(ang) * _reach, 1.0 + sin(_spin * 2.0 + i) * 0.15, sin(ang) * _reach)
 		s.rotation.y = -ang
-	if _ring != null:
-		_ring.visible = big
-		if big:
-			_ring.scale = Vector3.ONE * _big_radius
+	_tail(_tails, _shards, radius, -_spin, TAIL, not big)
+	_tail(_big_tails, _big_shards, _reach, _spin, BIG_TAIL, big)
+	if not big and _edge != null:
+		_edge.queue_free()
+		_edge = null
 
 
 func _build_visual() -> void:
@@ -293,29 +316,29 @@ func _build_visual() -> void:
 	var world = Game.world
 	if world != null and is_instance_valid(world) and world.is_inside_tree():
 		# Deferred: the world may be busy adding Oort right now.
-		world.add_child.call_deferred(_root)
+		_join.call_deferred(world)
 	else:
 		add_child(_root)
 	_add_shards(_shards, count, 1.0)
 	_rebuild_big()
-	_ring = MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.97
-	tm.outer_radius = 1.03
-	_ring.mesh = tm
-	var rm := DarkRelay.glow_mat(Game.team_color(team).lerp(_col, 0.5), 1.4)
-	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rm.albedo_color.a = 0.5
-	_ring.material_override = rm
-	_ring.position.y = 0.08
-	_ring.visible = false
-	_root.add_child(_ring)
+	_tails = _add_tails(count, 0.8, TAIL)
+
+
+## Puts the shards in the world, unless the belt left before they got there.
+func _join(world: Node) -> void:
+	if _root != null and _root.get_parent() == null:
+		world.add_child(_root)
 
 
 func _rebuild_big() -> void:
 	if _root == null:
 		return
+	if _big_shards.size() >= _big_count:
+		return
 	_add_shards(_big_shards, _big_count - _big_shards.size(), 0.8)
+	if _big_tails != null:
+		_big_tails.queue_free()
+	_big_tails = _add_tails(_big_shards.size(), 0.5, BIG_TAIL)
 
 
 ## The shards share their meshes and materials. Only the nodes animate.
@@ -329,9 +352,75 @@ func _add_shards(shards: Array, amount: int, size: float) -> void:
 		shards.append(s)
 
 
-func _spark(at: Vector3) -> void:
-	if not AbilityFx.enabled():
+## One tail for each of `amount` shards, `wide` radians long, its middle `off`
+## radians round from the shard.
+func _add_tails(amount: int, wide: float, off: float) -> StrandFx.Strands:
+	var lines := []
+	for i in amount:
+		lines.append([_tail_at(i, amount, off), 0.0, 0.3])
+	var out := StrandFx.up(_root, StrandFx.arc(wide), Oort.COLD, lines, 60000.0, {"wisp": 0.25, "strength": 0.75})
+	out.custom_aabb = AABB(Vector3(-1.2, -1, -1.2), Vector3(2.4, 2, 2.4))
+	return out
+
+
+static func _tail_at(i: int, amount: int, off: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2.0 - TAU * i / amount - off), Vector3.ZERO)
+
+
+## Turns `tails` with their shards, `r` out, and hides those of broken ones.
+func _tail(tails: StrandFx.Strands, shards: Array, r: float, turn: float, off: float, on: bool) -> void:
+	if tails == null:
 		return
-	var root := AbilityFx.spawn_root(Vector3(at.x, 1.0, at.z), 0.6)
-	if root != null:
-		AbilityFx.flash(root, Vector3.ZERO, _col.lerp(Color.WHITE, 0.4), 0.9)
+	tails.visible = on
+	if not on:
+		return
+	tails.transform = Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(r, 1.0, r)), Vector3(0, 1.05, 0))
+	var n := tails.multimesh.instance_count
+	for i in n:
+		var whole: bool = shards[i].visible and shards[i].scale.x > 0.7
+		tails.multimesh.set_instance_transform(i, _tail_at(i, n, off) if whole else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+## Heliopause opening: snow rolls out to the new ring and a curtain of cold
+## light hangs there for as long as the shards do.
+func _bloom(secs: float) -> void:
+	if _root == null:
+		return
+	if _edge != null:
+		_edge.queue_free()
+	_edge = Node3D.new()
+	_root.add_child(_edge)
+	var rec := FxCatalog.recipe("oort:R")
+	var floor_mat := AbilityFx.ground_decal(_edge, Vector3.ZERO, rec, _big_radius, rec.color, rec.ground)
+	AbilityFx.mark_zone(floor_mat, team, null)
+	floor_mat.set_shader_parameter("edge_color", rec.color.darkened(0.25))
+	floor_mat.set_shader_parameter("edge_width", 0.025)
+	floor_mat.set_shader_parameter("intensity", 0.45)
+	VeilFx.raise(_edge, ["2F9DB4", "B8F1FF", "FFFFFF"], _big_radius * 0.97, 1.5, secs,
+		{"spin": -0.9, "climb": 0.4, "cover": 0.5, "thick": 0.42, "glow": 0.5, "flare": 0.05, "grain": Vector2(2.2, 0.7)})
+	if AbilityFx.viewer_sees(current_host()):
+		Oort.snow(_edge, PuffFx.ring(18, _big_radius * 0.35, 0.8, _big_radius * 1.9, 0.6), 0.9, 0.6)
+
+
+## A shard breaking where it flies.
+func _shatter(shards: Array, i: int) -> void:
+	if i < shards.size() and AbilityFx.viewer_sees(current_host()):
+		# The shards join the world a frame after the belt does.
+		var s: Node3D = shards[i]
+		_burst(s.global_position if s.is_inside_tree() else center() + Vector3.UP, 7, 0.45)
+
+
+## An enemy shot bursting on the belt at `at`.
+func _stop(at: Vector3) -> void:
+	if AbilityFx.enabled() and AbilityFx.viewer_sees(current_host()):
+		_burst(Vector3(at.x, 1.0, at.z), 9, 0.7)
+
+
+func _burst(at: Vector3, count: int, size: float) -> void:
+	var root := AbilityFx.spawn_root(at, 1.1)
+	if root == null:
+		return
+	AbilityFx.flash(root, Vector3.ZERO, _col.lerp(Color.WHITE, 0.4), size, 0.16)
+	Oort.chips(root, count, Vector3.ZERO, {"size": 0.2 * size + 0.3, "out": 3.4, "deck": 0.05 - at.y})
+	var puffs := PuffFx.ring(7, 0.1, size, 2.2, 0.6)
+	Oort.snow(root, puffs, 0.7, 0.6)

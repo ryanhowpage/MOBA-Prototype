@@ -140,11 +140,11 @@ const RECIPES := {
 	# Geyser: ice-moon steam, pale ice-cyan cracks and white
 	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
 	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
-	"geyser:Q": ["3EBEC4", "8FFEFF", "vent", "cracks", "implode", ""],
-	"geyser:W": ["5FD2D6", "F2FBFF", "vent", "", "nova", ""],
-	"geyser:E": ["2EA6AD", "D8F6FF", "vent", "", "pillar", ""],
-	"geyser:R": ["1F9BA3", "B8F2FF", "vent", "cracks", "crown", ""],
-	"passive:geyser": ["35B1B8", "8FFEFF", "vent", "cracks", "burst", ""],
+	"geyser:Q": ["3EBEC4", "8FFEFF", "vent", "crackline", "kit", ""],
+	"geyser:W": ["5FD2D6", "F2FBFF", "vent", "steam_mantle", "kit", ""],
+	"geyser:E": ["2EA6AD", "D8F6FF", "vent", "blowhole", "kit", ""],
+	"geyser:R": ["1F9BA3", "B8F2FF", "vent", "cryovolcano", "kit", ""],
+	"passive:geyser": ["35B1B8", "8FFEFF", "vent", "thin_crust", "kit", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "piton", "kit", ""],
 	"drogue:W": ["8892A4", "FFEAA0", "reentry", "blackout", "kit", ""],
@@ -503,20 +503,20 @@ const RECIPES := {
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
 	# and growth each get their own look.
-	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "", "burst", "knife"],
-	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "rings", "wings", ""],
-	"oort:E": ["90E6F0", "E8F8FF", "icebelt", "dots", "spiral", ""],
-	"oort:R": ["E0F4FF", "A8D8FF", "icebelt", "hex", "nova", ""],
-	"passive:oort": ["B8E0FF", "FFFFFF", "icebelt", "", "crown", ""],
-	"passive:oort/belt_break": ["E8F8FF", "8FF0FF", "icebelt", "cracks", "burst", ""],
-	"passive:oort/belt_lend": ["B0DCFF", "FFFFFF", "icebelt", "", "wings", ""],
-	"passive:oort/belt_grow": ["D0ECFF", "7FDBE8", "icebelt", "rings", "nova", ""],
+	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "comet", "kit", "snowball"],
+	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "tow_line", "kit", ""],
+	"oort:E": ["90E6F0", "E8F8FF", "icebelt", "rink", "kit", ""],
+	"oort:R": ["E0F4FF", "A8D8FF", "icebelt", "heliopause", "kit", ""],
+	"passive:oort": ["B8E0FF", "FFFFFF", "icebelt", "belt", "kit", ""],
+	"passive:oort/belt_break": ["E8F8FF", "8FF0FF", "icebelt", "belt_chip", "kit", ""],
+	"passive:oort/belt_lend": ["B0DCFF", "FFFFFF", "icebelt", "belt_loan", "kit", ""],
+	"passive:oort/belt_grow": ["D0ECFF", "7FDBE8", "icebelt", "belt_bloom", "kit", ""],
 	# Gyre: gas-giant cream and rust bands spun outward ("storm").
-	"gyre:Q": ["FFDD6B", "CDFF8C", "storm", "waves", "ring", ""],
-	"gyre:W": ["E8FF4A", "FFE0B0", "storm", "vortex", "spiral", ""],
-	"gyre:E": ["FFE78A", "FFFFFF", "storm", "", "implode", ""],
-	"gyre:R": ["E8A12A", "FFDD6B", "storm", "spiral", "pillar", ""],
-	"passive:gyre": ["FFE280", "FFFFFF", "storm", "", "ring", ""],
+	"gyre:Q": ["FFDD6B", "CDFF8C", "storm", "squall_line", "kit", ""],
+	"gyre:W": ["E8FF4A", "FFE0B0", "storm", "storm_wall", "kit", ""],
+	"gyre:E": ["FFE78A", "FFFFFF", "storm", "calm_eye", "kit", ""],
+	"gyre:R": ["E8A12A", "FFF2D8", "storm", "red_spot", "kit", ""],
+	"passive:gyre": ["FFE280", "FFFFFF", "storm", "pressure", "kit", ""],
 	# Cinder: re-entry red-orange with white-hot accents ("cinders").
 	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "slash", "kit", ""],
 	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "flashover", "kit", ""],
