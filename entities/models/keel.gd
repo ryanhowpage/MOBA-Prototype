@@ -19,6 +19,11 @@ extends ChampionModel
 var _anchor: Node3D
 var _ring_mat: StandardMaterial3D
 var _ring: MeshInstance3D
+## The coat skirt hangs from these (his left, his right and the back): turn
+## them to swing it. The legs push the cloth aside on their own.
+var _coat_l: Node3D
+var _coat_r: Node3D
+var _coat_b: Node3D
 
 
 func _build() -> void:
@@ -42,6 +47,9 @@ func _build() -> void:
 	part(cyl(0.25, 0.36, 0.75, 8), mat_hull, Vector3(0, -0.2, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.05, 1.3, 0.02), mat_tint, Vector3(0.08, 0.1, 0.25), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.49, 0.04, 0.31), mat_team, Vector3(0, 0.36, 0), Vector3.ZERO, Vector3.ONE, torso)
+	_coat_l = pivot(Vector3(0.17, 0.2, 0), hips)
+	_coat_r = pivot(Vector3(-0.17, 0.2, 0), hips)
+	_coat_b = pivot(Vector3(0, 0.2, -0.14), hips)
 	# Peaked cap.
 	part(cyl(0.17, 0.15, 0.1, 12), mat_trim, Vector3(0, 0.13, 0), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.26, 0.02, 0.14), mat_trim, Vector3(0, 0.09, 0.14), Vector3.ZERO, Vector3.ONE, head)
