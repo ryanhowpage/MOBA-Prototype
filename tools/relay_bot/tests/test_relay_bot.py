@@ -59,7 +59,7 @@ class FormatTests(unittest.TestCase):
     def test_new_entries_and_announcement(self):
         notes = [{"date": "2026-12-01", "title": "New", "notes": ["Bug fix: a"]},
                  {"date": "2026-11-30", "title": "Old", "notes": ["b"]}]
-        seen = {fm.entry_key(notes[1])}
+        seen = fm.note_keys([notes[1]])
         fresh = fm.new_entries(notes, seen)
         self.assertEqual([e["title"] for e in fresh], ["New"])
         text = fm.build_announcement("beta", {"version": "beta-20261201-1200"}, fresh, "https://x/launcher.exe")
@@ -182,30 +182,35 @@ class BuildPostTests(unittest.TestCase):
         class FakeStore(dict):
             set = dict.__setitem__
 
-        note = lambda t: {"date": "2026-12-22", "title": t, "notes": [t]}  # noqa: E731
-        store = FakeStore({"build:beta": "0.18.1", "build:main": "0.17"})
+        # The menu keeps one entry per day, which grows and can be retitled.
+        store = FakeStore({"build:beta": "0.18.1", "build:main": "0.17", "notes_seen:beta": ["2026-12-22|Morning"]})
         builds = {"main": {"version": "0.17"}, "launcher": None}
         bot = SimpleNamespace(store=store, current_builds=AsyncMock(return_value=builds), channel_for=lambda p: p,
                               post_replacing=AsyncMock(), cfg=SimpleNamespace(download_url="https://x"),
                               ok=Mock(), report=AsyncMock())
 
-        def look(version, *titles):
-            builds["beta"] = {"version": version, "notes": [note(t) for t in titles]}
+        def look(version, title, *lines):
+            builds["beta"] = {"version": version, "notes": [{"date": "2026-12-22", "title": title, "notes": lines}]}
             asyncio.run(RelayKeeper.builds_loop.coro(bot))
             bot.report.assert_not_awaited()
             return bot.post_replacing.await_count
 
-        self.assertEqual(look("0.18.2", "first"), 1)
-        self.assertEqual(look("0.18.3", "second", "first"), 1)
-        self.assertEqual(look("0.18.4", "third", "second", "first"), 1)
+        def text():
+            return bot.post_replacing.await_args.args[2]
+
+        self.assertEqual(look("0.18.1", "Morning", "old"), 0)  # announced by the version before this one
+        self.assertEqual(look("0.18.2", "Morning", "first", "old"), 1)
+        self.assertIn("- first", text())
+        self.assertNotIn("- old", text())
+        self.assertEqual(look("0.18.3", "Morning", "second", "first", "old"), 1)
+        self.assertEqual(look("0.18.4", "Evening", "third", "second", "first", "old"), 1)
         builds["main"] = {"version": "0.18"}
-        self.assertEqual(look("0.18.4", "third", "second", "first"), 2)  # LIVE never waits
+        self.assertEqual(look("0.18.4", "Evening", "third", "second", "first", "old"), 2)  # LIVE never waits
         store["build:beta:posted"] = time.time() - 25 * 3600
-        self.assertEqual(look("0.18.4", "third", "second", "first"), 3)
-        text = bot.post_replacing.await_args.args[2]
-        self.assertIn("0.18.4", text)
-        self.assertIn("- second", text)
-        self.assertNotIn("- first", text)
+        self.assertEqual(look("0.18.4", "Evening", "third", "second", "first", "old"), 3)
+        self.assertIn("0.18.4", text())
+        self.assertIn("- third\n- second", text())
+        self.assertNotIn("- first", text())
 
 
 class StoreTests(unittest.TestCase):

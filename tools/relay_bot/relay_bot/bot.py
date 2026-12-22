@@ -24,7 +24,7 @@ from . import holds
 from . import layout
 from . import matches as mx
 from .match_board import LobbyView, MatchBoard, MatchView
-from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text, report_text,
+from .formatting import (build_announcement, entry_key, format_items, new_entries, note_keys, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
 from .mailbox import MAX_ATTACH, Mailbox, routed_purpose, scan_ops, scan_outbox
 from .store import Store
@@ -411,11 +411,17 @@ class RelayKeeper(discord.Client):
                     continue
                 version = m.get("version")
                 last = self.store.get(f"build:{ch}")
-                seen = set(self.store.get(f"notes_seen:{ch}", []))
                 notes = m.get("notes", [])
+                seen = self.store.get(f"note_lines_seen:{ch}")
+                if seen is None:
+                    # Before 2026-12-22 whole entries were remembered: count their lines as announced.
+                    old = set(self.store.get(f"notes_seen:{ch}", []))
+                    seen = sorted(note_keys([e for e in notes if entry_key(e) in old]))
+                    self.store.set(f"note_lines_seen:{ch}", seen)
+                seen = set(seen)
                 if last is None:  # first run: remember, don't announce old builds
                     self.store.set(f"build:{ch}", version)
-                    self.store.set(f"notes_seen:{ch}", sorted(seen | {entry_key(e) for e in notes}))
+                    self.store.set(f"note_lines_seen:{ch}", sorted(seen | note_keys(notes)))
                     continue
                 if version == last:
                     continue
@@ -434,7 +440,7 @@ class RelayKeeper(discord.Client):
                 await self.post_replacing(f"build:{ch}", target, build_announcement(ch, m, fresh, self.cfg.download_url))
                 self.store.set(f"build:{ch}", version)
                 self.store.set(f"build:{ch}:posted", time.time())
-                self.store.set(f"notes_seen:{ch}", sorted(seen | {entry_key(e) for e in notes}))
+                self.store.set(f"note_lines_seen:{ch}", sorted(seen | note_keys(notes)))
             lv = builds.get("launcher")
             if lv:
                 last = self.store.get("build:launcher")
