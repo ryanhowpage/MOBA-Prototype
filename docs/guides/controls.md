@@ -30,7 +30,7 @@ The in-match Controls list shows punctuation keys by their printed symbols. Look
 | Mouse wheel | Zoom |
 | Left-click / drag on the minimap | Move the camera there (locked: it goes back to your Voyager when you let go; unlocked: it stays) |
 | Right-click on the minimap | Move your Voyager there (hold and drag to steer) |
-| Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit above the minimap or on a screen edge: Settings > Camera > Portrait Position; let go to look back) |
+| Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit above the minimap or on a screen edge: Settings > Gameplay > Camera > Portrait Position; let go to look back) |
 | Backspace (hold) | Look at the newest alert: a team ping or an ally in trouble (Jump To Alert, off by default) |
 | Settings (F10) > Camera | Switch each camera extra on or off: Ally Camera Keys, Ally Portraits, Jump To Alert (off), Smooth Camera Return (off: the camera glides back after a teleport, respawn or look elsewhere), Off-Screen Ally Arrows (edge arrows to allies under 35% health taking damage) and Teleport Landing Preview (the camera shows where your base teleport or Relay Transit lands). Test: `godot --headless --path . res://tests/camera_controls_smoke.tscn` |
 | Enter / Shift + Enter | Open Team / All chat |
@@ -77,7 +77,7 @@ Choose a mode for each ability under **Settings > Controls > Casting**. Abilitie
 
 Right-click or press Esc to cancel either preview. Aim over the minimap to send a skillshot in that direction or place a ground effect within reach. A left-click on the minimap confirms Normal Cast or a pending attack-move. Turn on **Attack-Move On Key Press** under **Settings > Controls** to skip the confirmation click for attack-move.
 
-Under **Settings > Gameplay**, open **Minimap** to change its size, move it to either bottom corner or switch between portraits and letter markers. Open **Camera** to adjust Edge Pan Speed. Rebind panning under **Key Bindings > Camera**.
+Under **Settings > Gameplay**, open **Minimap** to change its size, move it to either bottom corner or switch between portraits and letter markers. Open **Camera** to adjust Edge Pan Speed. Rebind panning under **Settings > Controls > Edit Key Bindings > Camera**.
 
 ### Cursor cues
 
@@ -87,7 +87,7 @@ Under **Settings > Video**, adjust **Cursor Size** or turn off **Custom Cursor**
 
 ### Match chat
 
-Press **Enter** for Team or **Shift + Enter** for All. All reaches every player, including all three teams on The Delta. With chat open, press **Tab** to switch channels, **Enter** to send or **Esc** to cancel. Quick chat buttons send preset lines. Rebind Team Chat and All Chat under **Settings > Key Bindings**.
+Press **Enter** for Team or **Shift + Enter** for All. All reaches every player, including all three teams on The Delta. With chat open, press **Tab** to switch channels, **Enter** to send or **Esc** to cancel. Quick chat buttons send preset lines. Rebind Team Chat and All Chat under **Settings > Controls > Edit Key Bindings**.
 
 Click a name in chat to toggle mute, or use `/mute Name`, `/unmute Name` or `/mute all`. Mutes last until you close the game. You can still chat while dead and on the results screen. Spectators and replays do not receive match chat.
 
@@ -101,7 +101,7 @@ For **base teleport**, press T in the fountain and click a lit beacon on the map
 
 ## Practice Range
 
-Open **Play > Practice Range**. Change the defaults in **Settings > Key Bindings > Practice Range**. Close Settings or the Voyager picker before using practice shortcuts. Opening the Shop hides the Practice Tool until you close the Shop.
+Open **Play > Practice Range**. Change the defaults in **Settings > Controls > Edit Key Bindings > Practice Range**. Close Settings or the Voyager picker before using practice shortcuts. Opening the Shop hides the Practice Tool until you close the Shop.
 
 | Input | Action |
 | --- | --- |
