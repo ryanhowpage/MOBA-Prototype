@@ -39,6 +39,7 @@ type report struct {
 	Size                 int     `json:"team_size"`
 	Duration             float64 `json:"duration_seconds"`
 	Winner, Protocol     int
+	Ranked               rankedReport
 	Teams                []struct {
 		Team    int
 		Players []playerResult
@@ -89,7 +90,7 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 				}
 			}
 		}
-		return nil
+		return s.rateMatch(tx, m)
 	})
 	if e == nil {
 		status := 200

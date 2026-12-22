@@ -168,6 +168,7 @@ func run() error {
 			}
 		}
 	}()
+	go s.runRanked(ctx)
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.Signal(1))
 	defer signal.Stop(hup)

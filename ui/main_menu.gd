@@ -103,6 +103,9 @@ var _collection_box := VBoxContainer.new()
 var _play_button: Button
 var _tutorial_button: Button
 var _collection_button: Button
+## Play > Ranked. Hidden while ranked is switched off (RankedClient.available).
+var _ranked_button: Button
+var _online_button: Button
 ## Your level, badge and Keys, top right. Hidden without an account.
 var _chip := ProfileChip.new()
 var _friends := FriendsButton.new()
@@ -190,6 +193,12 @@ func _setup_net() -> void:
 	_net.welcomed.connect(_on_welcomed)
 	_net.rejected.connect(_on_rejected)
 	_net.disconnected.connect(_on_disconnected)
+	var ranked := RankedClient.instance(get_tree())
+	ranked.changed.connect(_show_ranked)
+	_show_ranked()
+	if ranked.show_result:
+		open_ranked()
+	ranked.refresh()
 	if not _cli_join_checked:
 		_cli_join_checked = true
 		for arg in OS.get_cmdline_user_args():
@@ -313,7 +322,13 @@ func _build() -> void:
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
 	_play_box.add_child(_single_player_button())
-	_play_box.add_child(_button("Online", _show_join))
+	_online_button = _button("Online", _show_join)
+	_play_box.add_child(_online_button)
+	_ranked_button = _button("Ranked", open_ranked)
+	_ranked_button.name = "RankedButton"
+	_ranked_button.tooltip_text = NewContent.tag_feature("Climb From Orbit To Galactic In Full 5v5 Matches, Alone Or With A Friend", "ranked")
+	_ranked_button.hide()
+	_play_box.add_child(_ranked_button)
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
 	_play_box.add_child(practice)
@@ -939,7 +954,7 @@ func _uncover() -> void:
 		if other != null and not other.is_queued_for_deletion():
 			return
 	for c in get_children():
-		if (c is ItemsScreen or c is ProfileScreen) and not c.is_queued_for_deletion():
+		if (c is ItemsScreen or c is ProfileScreen or c is RankedScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
 	_chip.show_state(AccountProgress.current())
@@ -966,6 +981,35 @@ func open_champions() -> void:
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
 func open_profile() -> void:
 	_cover_with(ProfileScreen.new())
+
+
+## Opens the Ranked screen (ui/ranked_screen.gd) over the menu.
+func open_ranked() -> void:
+	_cover_with(RankedScreen.new())
+
+
+func _show_ranked() -> void:
+	_ranked_button.visible = RankedClient.instance(get_tree()).available()
+
+
+## Connects to our ranked match ("host:port"), closing whatever covers the
+## menu. Returns false while the menu is still setting up.
+func join_ranked(address: String) -> bool:
+	var split := address.rfind(":")
+	if _net == null or split < 1:
+		return _net != null
+	MatchLoading.cancel(self)
+	_cancel_connect()
+	for c in get_children():
+		if c is ItemsScreen or c is ProfileScreen or c is RankedScreen or c is DraftTool or c is PatchNotesScreen:
+			c.queue_free()
+	close_champions()
+	_show_join()
+	_net.match_name = ""
+	_net.want_spectate = false
+	_net.join_password = ""
+	_connect_to(address.left(split), int(address.substr(split + 1)))
+	return true
 
 
 func _refresh_chip() -> void:
@@ -1020,7 +1064,7 @@ func _leave_join() -> void:
 	_join_box.hide()
 	_status.text = ""
 	_show_list(_play_box)
-	_play_box.get_child(1).grab_focus()
+	_online_button.grab_focus()
 
 
 func _show_main() -> void:
@@ -1145,6 +1189,7 @@ func _on_connect(spectate := false, match_name := "", directory_port := 0) -> vo
 	if not _name_ok():
 		return
 	_net.match_name = match_name
+	_net.want_spectate = spectate
 	var address := _directory.host if directory_port > 0 else _address.text.strip_edges()
 	_net.join_password = _password.text if directory_port == 0 or _direct.visible else ""
 	if address == "":
@@ -1152,7 +1197,7 @@ func _on_connect(spectate := false, match_name := "", directory_port := 0) -> vo
 		return
 	var port := directory_port if directory_port > 0 else int(_port.value)
 	_save_config(_address.text, int(_port.value))
-	_dial(address, port, spectate)
+	_connect_to(address, port)
 
 
 ## Joins the lobby of the friend picked in the friends list or a pop-up, if
@@ -1168,7 +1213,8 @@ func join_friend() -> void:
 	_net.match_name = ""
 	_net.join_password = ""
 	var split := target.rfind(":")
-	_dial(target.left(split).trim_prefix("[").trim_suffix("]"), int(target.substr(split + 1)), false)
+	_net.want_spectate = false
+	_connect_to(target.left(split).trim_prefix("[").trim_suffix("]"), int(target.substr(split + 1)))
 
 
 ## True while a full-window screen (Voyagers, Profile, Items) covers the menu.
@@ -1176,8 +1222,8 @@ func is_covered() -> bool:
 	return not _art.visible
 
 
-func _dial(address: String, port: int, spectate: bool) -> void:
-	_net.want_spectate = spectate
+func _connect_to(address: String, port: int) -> void:
+	var spectate := _net.want_spectate
 	var err := _net.start_client(address, port)
 	if err != OK:
 		_status.text = "Couldn't Start Connecting (Error %d)." % err

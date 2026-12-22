@@ -214,6 +214,9 @@ func _check_places() -> void:
 	_check(not Social.doing().open, "not open with a password")
 	_check(Social.invite_problem().contains("Password"), "and nobody can be invited to it")
 	net.join_password = ""
+	net.lobby.ranked = "m1"
+	here = Social.doing()
+	_check(here.status == "match" and not here.has("server") and Social.invite_problem() != "", "a ranked match can't be joined or invited to while it fills up")
 	_lobby("100.90.1.2:7777")
 	here = Social.doing()
 	_check(here.has("server") and not here.open and Social.invite_problem() == "", "a private server takes an invite")

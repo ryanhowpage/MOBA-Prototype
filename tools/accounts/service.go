@@ -40,22 +40,25 @@ type bucket struct {
 	tokens float64
 }
 type service struct {
-	cfg           config
-	db            *sql.DB
-	client        *http.Client
-	now           func() time.Time
-	mu            sync.RWMutex
-	keys          keys
-	secret        string
-	signupWebhook string
-	betaCode      string
-	tokenCipher   cipher.AEAD
-	roleRefresh   [64]sync.Mutex
-	cup           *cup
-	prog          *progression
-	social        *social
-	limits        map[string]bucket
-	sweep         time.Time
+	cfg            config
+	db             *sql.DB
+	client         *http.Client
+	now            func() time.Time
+	mu             sync.RWMutex
+	keys           keys
+	secret         string
+	signupWebhook  string
+	betaCode       string
+	rankedLobbyKey string
+	tokenCipher    cipher.AEAD
+	roleRefresh    [64]sync.Mutex
+	cup            *cup
+	prog           *progression
+	social         *social
+	rules          *rankedRules
+	ranked         *rankedQueue
+	limits         map[string]bucket
+	sweep          time.Time
 }
 
 func list(s string) map[string]bool {
@@ -111,13 +114,17 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = s.openRanked(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	s.reloadSecrets()
 	return s, nil
 }
 func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.secret, s.signupWebhook, s.betaCode = "", "", ""
+	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey = "", "", "", ""
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -130,10 +137,12 @@ func (s *service) reloadSecrets() {
 		Secret  string `json:"discord_client_secret"`
 		Webhook string `json:"signup_webhook"`
 		Code    string `json:"relay_beta_code"`
+		Lobby   string `json:"ranked_lobby_key"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
 		s.betaCode = strings.TrimSpace(v.Code)
+		s.rankedLobbyKey = strings.TrimSpace(v.Lobby)
 		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
 			s.signupWebhook = v.Webhook
 		}
@@ -256,6 +265,7 @@ func (s *service) routes() http.Handler {
 	}
 	s.progressionRoutes(mux)
 	s.socialRoutes(mux)
+	s.rankedRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -267,6 +277,9 @@ func (s *service) routes() http.Handler {
 		if r.URL.Path == "/v1/social" {
 			// Every open game asks every few seconds, often several in one home.
 			allowed = s.allowAt("social:"+remote(r), 150)
+		} else if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
+			// Clients in the queue ask every few seconds, often two in one home.
+			allowed = s.allowAt("ranked:"+remote(r), 150)
 		} else {
 			allowed = s.allow(remote(r), auth)
 		}

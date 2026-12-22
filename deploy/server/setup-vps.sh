@@ -41,7 +41,7 @@ if [ ! -f /etc/moba/lobby.env ] || [ "$INST" = beta ] || [ "${MOBA_ENV_FROM_REPO
 	sed -e "s/^INST=.*/INST=$INST/" -e "s/^DEFAULT_PORT=.*/DEFAULT_PORT=$PORT/" lobby.env >"$lobby_tmp"
 	sed -n '/^RESULTS_DIR=/p' "/etc/moba/$INST.env" >>"$lobby_tmp"
 	if [ -f /etc/moba/lobby.env ]; then
-		sed -n '/^LOBBY_EVENT_KEY=/p' /etc/moba/lobby.env >>"$lobby_tmp"
+		sed -n '/^\(LOBBY_EVENT_KEY\|RANKED_HOST\)=/p' /etc/moba/lobby.env >>"$lobby_tmp"
 	fi
 	chgrp moba "$lobby_tmp"
 	chmod 640 "$lobby_tmp"

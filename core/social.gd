@@ -150,9 +150,12 @@ func doing() -> Dictionary:
 			seats += row.size()
 			for seat in row:
 				players += int(seat.get("peer", 0) != 0)
+		# A ranked match's server fills up in the lobby phase, but only with the
+		# players it was started for: nobody can join or be invited.
+		var ranked: bool = str(l.get("ranked", "")) != ""
 		match str(l.get("phase", "")):
 			DedicatedServer.PHASE_LOBBY:
-				out.status = "lobby"
+				out.status = "match" if ranked else "lobby"
 			DedicatedServer.PHASE_DRAFT, DedicatedServer.PHASE_SELECTION:
 				out.status = "draft"
 			_:
@@ -160,7 +163,7 @@ func doing() -> Dictionary:
 		if net.spectating and out.status != "lobby":
 			out.status = "watching"
 		out.merge({"map": str(l.get("map", "")), "size": int(l.get("team_size", 0)), "players": players, "seats": seats})
-		if shareable(net._joined):
+		if shareable(net._joined) and not ranked:
 			out.server = net._joined
 			out.open = out.status == "lobby" and players < seats and net.join_password == "" and official(net._joined)
 		return out
