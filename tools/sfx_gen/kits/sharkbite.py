@@ -172,8 +172,8 @@ def pull(r):
 
 @sound("champions/sharkbite_fall", "land")
 def fall(r):
-    # He shorts out hard, pitches over at 0.9 s and goes under the deck like a shark.
+    # He shorts out hard, pitches over at 1.1 s and goes under the deck like a shark.
     short = arc(r, 0.5, 1.0, [(0, 1), (0.35, 0.8), (0.5, 0)])
-    down = mix(servo(r, 0.8, 520, 70, 0.45), at(strike(r, "plate", 420, 0.2, 0.8, 0.3), 0.48) * 0.6)
+    down = mix(servo(r, 0.95, 520, 70, 0.45), at(strike(r, "plate", 420, 0.2, 0.8, 0.3), 0.48) * 0.6)
     under = mix(splash(r, 0.7, 1.0), at(gulp(r, 0.8), 0.1) * 1.1)
-    return room(r, mix(short * 0.9, down, at(mix(strike(r, "plate", 260, 0.35, 0.7, 0.4), thud(0.3, 130, 50, 0.08)), 0.95), at(under, 1.05) * 1.1, at(strike(r, "steel", 1500, 0.5, 0.7, 0.3), 1.0) * 0.3), "deck")
+    return room(r, mix(short * 0.9, down, at(mix(strike(r, "plate", 260, 0.35, 0.7, 0.4), thud(0.3, 130, 50, 0.08)), 1.08), at(under, 1.16) * 1.1, at(strike(r, "steel", 1500, 0.5, 0.7, 0.3), 1.12) * 0.3), "deck")
