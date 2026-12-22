@@ -202,14 +202,14 @@ Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.65, Range 1.3, K.Res 36,
 | Passive | Second Haul | Every 4th auto-attack also hits every enemy within 1.5 m of the target for the full damage of the attack and heals you for 20 (+6 per level after 1) (+1% max health) for each enemy it hits. | | |
 | Q | Heave | Dashes up to 6 m, then hits every enemy within 1.8 m of where you land for 75 / 95 / 115 / 135 (+30% NRG +40% bonus K.Res and E.Res) energy damage. Slows by 45% for 2 s. | 50 | 13 / 12.5 / 12 / 11.5 |
 | W | Ballast Plating | Shields you for 170 / 230 / 290 / 350 (+30% NRG +60% bonus K.Res and E.Res) for 3 s. Roots every enemy within 3 m of you for 0.75 s: they can't move or dash, but can still attack and cast. You gain 10 max health for the rest of the match for each enemy Voyager it roots. | 50 | 15 / 14.5 / 14 / 13.5 |
-| E | Dead Weight | Creates a 2.6 m zone around you that lasts 3 s. Enemies inside take 35 / 45 / 55 / 65 (+20% NRG) energy damage per second. Slows enemies inside by 35%. | 45 | 13 / 12.5 / 12 / 11.5 |
+| E | Dead Weight | Creates a 2.6 m zone around you that lasts 3 s. Enemies inside take 40 / 52 / 64 / 76 (+23% NRG) energy damage per second. Slows enemies inside by 35%. | 45 | 13 / 12.5 / 12 / 11.5 |
 | R | Jettison | Dashes up to 9 m, then hits every enemy within 2.4 m of where you land for 150 / 225 / 300 (+40% NRG +60% bonus K.Res and E.Res) energy damage. Stuns for 0.75 s. Slows by 60% for 2.5 s. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Heavy Landing**: Heave also stuns everyone it hits for 0.6 s.<br>**Big Heave**: Heave reaches 2 m farther and its cooldown is 2 s shorter. |
 | 15 | **Shifting Cargo**: Ballast Plating also gives you 30% move speed for 2.5 s.<br>**Reinforced Hold**: Ballast Plating absorbs 80 more damage and lasts 1 s longer. |
-| 20 | **Undertow**: Dead Weight covers 0.8 m more and slows 15% more.<br>**Crushing Weight**: Enemy Voyagers in Dead Weight have their healing cut by 40% and take 15 more damage per second. |
+| 20 | **Undertow**: Dead Weight covers 0.8 m more and slows 15% more.<br>**Crushing Weight**: Enemy Voyagers in Dead Weight have their healing cut by 40% and take 17 more damage per second. |
 | 25 | **Full Throttle**: Jettison also gives you 40% move speed for 3 s.<br>**Express Freight**: Jettison reaches 3 m farther and its cooldown is 25 s shorter. |
 
 <a id="beepis"></a>
@@ -276,14 +276,14 @@ Level 1 stats: HP 560, Mana 420, KIN 48, Attack speed 0.65, Range 5, K.Res 23, E
 | --- | --- | --- | --- | --- |
 | Passive | Pollinate | Whenever you heal or shield an ally or damage an enemy, every allied Voyager within 6 m of them heals for 20 (+4 per level) + 10% NRG, raised by heal and shield power. Each ally can be healed by it once every 1.5 s, and its own heals never set it off again. You also gain 1% heal and shield power per level. | | |
 | Q | Graft | Heals the ally nearest the cursor within 7 m (or you) for 60 / 80 / 100 / 120 (+40% NRG). | 50 | 10 / 9.5 / 9 / 8.5 |
-| W | Spore Cloud | Creates a 2.2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 20 / 25 / 30 / 35 (+20% NRG) energy damage per second. Slows enemies inside by 30%. Damage also grows 2% for every 1% heal and shield power. | 55 | 12 / 11.5 / 11 / 10.5 |
+| W | Spore Cloud | Creates a 2.2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 23 / 29 / 35 / 41 (+23% NRG) energy damage per second. Slows enemies inside by 30%. Damage also grows 2% for every 1% heal and shield power. | 55 | 12 / 11.5 / 11 / 10.5 |
 | E | Bark Weave | Shields the ally nearest the cursor within 7 m (or you) for 85 / 115 / 145 / 175 (+50% NRG) for 2.5 s. | 55 | 13 / 12.5 / 12 / 11.5 |
 | R | Verdant Ring | Heals you and every ally within 8 m of you for 200 / 300 / 400 (+60% NRG) over 5 s. | 130 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Rapid Graft**: Graft holds 2 charges.<br>**Shared Roots**: Graft also heals you when you cast it on an ally. |
-| 15 | **Choking Spores**: Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 10 more damage per second.<br>**Spreading Spores**: Spore Cloud covers 0.8 m more and lasts 1.5 s longer. |
+| 15 | **Choking Spores**: Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 12 more damage per second.<br>**Spreading Spores**: Spore Cloud covers 0.8 m more and lasts 1.5 s longer. |
 | 20 | **Thornweave**: Bark Weave also removes stuns, slows and silences from its target.<br>**Sapflow**: Bark Weave also gives its target 25% move speed for 2.5 s. |
 | 25 | **Overgrowth**: Verdant Ring reaches 4 m farther and removes stuns, slows and silences from everyone it heals.<br>**Evergreen**: Verdant Ring heals 100 more (plus 30% NRG). |
 
@@ -327,8 +327,8 @@ Level 1 stats: HP 660, Mana 360, KIN 55, Attack speed 0.65, Range 1.5, K.Res 33,
 | Passive | Reinforced | Casting an ability shields you and allies within 4 m for 25 (+6 per level after 1) (+10% NRG) for 2 s (6 s cooldown). | | |
 | Q | Blast Door | Hits every enemy within 2.2 m of you for 60 / 85 / 110 / 135 (+30% NRG) energy damage and knocks them 3 m away. | 50 | 12 / 11.5 / 11 / 10.5 |
 | W | Seal Off | Shields the ally nearest the cursor within 7 m (or you) for 100 / 130 / 160 / 190 (+50% NRG) for 2.5 s. | 45 | 12 / 11.5 / 11 / 10.5 |
-| E | Pressure Leak | Creates a 2.6 m zone at the cursor (up to 7 m away) that lasts 3 s. Enemies inside take 25 / 30 / 35 / 40 (+15% NRG) energy damage per second. Slows enemies inside by 45%. | 55 | 14 / 13.5 / 13 / 12.5 |
-| R | Decompression | Creates a 4 m zone around you that lasts 4 / 4.5 / 5 s. Enemies inside take 30 / 45 / 60 (+20% NRG) energy damage per second. Slows enemies inside by 50%. | 100 | 90 / 80 / 70 |
+| E | Pressure Leak | Creates a 2.6 m zone at the cursor (up to 7 m away) that lasts 3 s. Enemies inside take 29 / 35 / 41 / 47 (+18% NRG) energy damage per second. Slows enemies inside by 45%. | 55 | 14 / 13.5 / 13 / 12.5 |
+| R | Decompression | Creates a 4 m zone around you that lasts 4 / 4.5 / 5 s. Enemies inside take 33 / 50 / 67 (+22% NRG) energy damage per second. Slows enemies inside by 50%. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -424,7 +424,7 @@ Level 1 stats: HP 550, Mana 300, KIN 66, Attack speed 0.7, Range 1.8, K.Res 25, 
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Afterburn | Cinder's dashes leave a burning trail for 3 s that deals 18 (+3 per level after 1) kinetic damage to enemies on it each second. Standing in her own trail recharges Re-Entry 50% faster. | | |
+| Passive | Afterburn | Cinder's dashes leave a burning trail for 3 s that deals 19 (+3.3 per level after 1) kinetic damage to enemies on it each second. Standing in her own trail recharges Re-Entry 50% faster. | | |
 | Q | Ember Slash | Hits every enemy in a cone spanning 110 degrees and reaching 3 m in front of you for 65 / 95 / 125 / 155 (+70% bonus KIN) kinetic damage. Burns for 20 / 30 / 40 / 50 kinetic damage over 2 s. | 30 | 6 / 5.5 / 5 / 4.5 |
 | W | Flashover | Ignites every trail you have burning. Each enemy standing on one takes 50 / 75 / 100 / 125 (+40% bonus KIN) kinetic damage. | 40 | 10 / 9 / 8 / 7 |
 | E | Re-Entry | Dashes up to 5 m toward the cursor. Holds 2 charges. | 25 | 9 / 8 / 7 / 6 |
@@ -524,15 +524,15 @@ Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.68, Range 5, K.Res 20, E
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Afterglow | Your abilities sear enemy Voyagers for 15 (+4 per level after 1) (+15% NRG) bonus energy damage. | | |
-| Q | Sunspot | Creates a 2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 45 / 55 / 65 / 75 (+25% NRG) energy damage per second. Slows enemies inside by 15%. | 45 | 10 / 9.5 / 9 / 8.5 |
+| Passive | Afterglow | Your abilities sear enemy Voyagers for 17 (+4.7 per level after 1) (+18% NRG) bonus energy damage. | | |
+| Q | Sunspot | Creates a 2 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 52 / 64 / 76 / 88 (+29% NRG) energy damage per second. Slows enemies inside by 15%. | 45 | 10 / 9.5 / 9 / 8.5 |
 | W | Coronal Drop | After 1 s, blasts a 2.2 m circle at the cursor (up to 9 m away) for 110 / 150 / 190 / 230 (+60% NRG) energy damage. Stuns for 1 s. | 65 | 14 / 13.5 / 13 / 12.5 |
 | E | Flux Shield | Shields you for 100 / 135 / 170 / 205 (+40% NRG) for 3 s. | 50 | 15 / 14.5 / 14 / 13.5 |
 | R | Supernova | After 1.2 s, blasts a 4.5 m circle around you for 220 / 330 / 440 (+80% NRG) energy damage. Stuns for 1.5 s. | 120 | 100 / 90 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
-| 10 | **Double Sunspot**: Sunspot holds 2 charges.<br>**Scorching Sunspot**: Sunspot slows 20% more and deals 15 more damage per second. |
+| 10 | **Double Sunspot**: Sunspot holds 2 charges.<br>**Scorching Sunspot**: Sunspot slows 20% more and deals 17 more damage per second. |
 | 15 | **Quick Drop**: Coronal Drop lands 0.4 s sooner.<br>**Long Drop**: Coronal Drop can be cast 3 m farther away and covers 0.5 m more. |
 | 20 | **Solar Wind**: Flux Shield also gives you 30% move speed for 2.5 s.<br>**Flux Overload**: Flux Shield absorbs 60 more damage and its cooldown is 3 s shorter. |
 | 25 | **Hypernova**: Supernova lands at the cursor, up to 8 m away, instead of around you.<br>**Stellar Remnant**: Supernova also burns everyone it hits for 40% of its damage over 3 s. |
@@ -926,7 +926,7 @@ Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.68, Range 5, K.Res 20, E
 | --- | --- | --- | --- | --- |
 | Passive | Static Charge | Hitting an enemy Voyager with an ability stuns them for 0.5 s (8 s cooldown). | | |
 | Q | Arc Pulse | Fires a shot up to 9 m that hits the first enemy for 70 / 105 / 140 / 175 (+65% NRG) energy damage. Stuns for 0.6 s. Then slows by 40% for 1.5 s after the stun ends. | 45 | 8 / 7.5 / 7 / 6.5 |
-| W | Static Field | Creates a 2.4 m zone at the cursor (up to 8 m away) that lasts 3.5 s. Enemies inside take 45 / 60 / 75 / 90 (+35% NRG) energy damage per second. Slows enemies inside by 35%. | 65 | 12 / 11.5 / 11 / 10.5 |
+| W | Static Field | Creates a 2.4 m zone at the cursor (up to 8 m away) that lasts 3.5 s. Enemies inside take 51 / 68 / 85 / 102 (+40% NRG) energy damage per second. Slows enemies inside by 35%. | 65 | 12 / 11.5 / 11 / 10.5 |
 | E | Static Fan | Hits every enemy in a cone spanning 60 degrees and reaching 6 m in front of you for 80 / 120 / 160 / 200 (+60% NRG) energy damage. | 50 | 10 / 9.5 / 9 / 8.5 |
 | R | Ion Storm | Sends a 6 m wide wave 14 m forward at 8 m/s. It passes through enemies, hitting each one once for 200 / 300 / 400 (+60% NRG) energy damage. Slows by 99% for 1 s. | 100 | 90 / 80 / 70 |
 
@@ -976,7 +976,7 @@ Level 1 stats: HP 540, Mana 400, KIN 50, Attack speed 0.66, Range 5.5, K.Res 20,
 | --- | --- | --- | --- | --- |
 | Passive | Cascade | Each ability hit on an enemy Voyager adds a scrap shard (up to 4, for 8 s; Scrap Field adds one per cast). Kessler's next ability hit spends them: each adds 10 (+4% NRG) energy damage. Clear Orbit spends them for a bigger shield instead. | | |
 | Q | Shrapnel Burst | After 0.4 s, blasts a 2 m circle at the cursor (up to 9 m away) for 80 / 120 / 160 / 200 (+60% NRG) energy damage. Cuts enemy Voyagers' healing by 40% for 3 s. | 55 | 7 / 6.5 / 6 / 5.5 |
-| W | Scrap Field | Creates a 2.5 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 20 / 30 / 40 / 50 (+15% NRG) energy damage per second. Enemies inside receive 40% less healing and shielding; what it stops goes to your allied Voyagers inside. | 70 | 14 / 13 / 12 / 11 |
+| W | Scrap Field | Creates a 2.5 m zone at the cursor (up to 8 m away) that lasts 3 s. Enemies inside take 23 / 35 / 47 / 59 (+18% NRG) energy damage per second. Enemies inside receive 40% less healing and shielding; what it stops goes to your allied Voyagers inside. | 70 | 14 / 13 / 12 / 11 |
 | E | Clear Orbit | Sends your Cascade shards to an allied Voyager within 7 m (or you): cleanses stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps, then shields for 40 (+20% NRG) plus 20 per shard for 2.5 s. Spends the shards. | 60 | 12 / 11 / 10 / 9 |
 | R | Kessler Syndrome | Fires a cascade at an enemy within 10 m that bounces to the nearest enemy within 5 m, 5 hits in all, each for 150 / 225 / 300 (+70% NRG) energy damage. A hit on an enemy Voyager below 40% health adds a bounce (up to 8). Each enemy Voyager is hit at most 2 times per cast. Enemies hit can't gain shields for 3 s. | 112 | 90 / 80 / 70 |
 
@@ -1003,7 +1003,7 @@ Level 1 stats: HP 600, Mana 320, KIN 56, Attack speed 0.72, Range 4.6, K.Res 24,
 | Q | Drone Volley | Fires a shot up to 9 m that hits the first enemy for 65 / 100 / 135 / 170 (+80% KIN) kinetic damage. Slows by 30% for 1.2 s. | 35 | 7 / 6.5 / 6 / 5.5 |
 | W | Boost Pack | Gives you +45% move speed and +15% attack speed for 2.5 / 3 / 3.5 / 4 s. | 40 | 12 / 11 / 10 / 9 |
 | E | Recoil Blast | Hits every enemy within 2.4 m of you for 60 / 85 / 110 / 135 (+30% KIN) kinetic damage and knocks them 3 m away. | 50 | 14 / 13.5 / 13 / 12.5 |
-| R | Swarm Barrage | Creates a 3 m zone at the cursor (up to 9 m away) that lasts 3 s. Enemies inside take 75 / 105 / 135 (+50% KIN) kinetic damage per second. Slows enemies inside by 20%. | 100 | 80 / 70 / 60 |
+| R | Swarm Barrage | Creates a 3 m zone at the cursor (up to 9 m away) that lasts 3 s. Enemies inside take 88 / 123 / 158 (+58% KIN) kinetic damage per second. Slows enemies inside by 20%. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1277,14 +1277,14 @@ Level 1 stats: HP 575, Mana 420, KIN 46, Attack speed 0.62, Range 5.5, K.Res 27,
 | Passive | Model | Each ally Orrery buffs, herself included, gains one of her orbiting planets for 6 s (up to 4 each). | | |
 | Q | Set Orbit | Shields the ally nearest the cursor within 9 m (or you) for 80 / 110 / 140 / 170 (+50% NRG) for 2.5 s. | 55 | 8 / 7.25 / 6.5 / 5.75 |
 | W | Align | Every planet you own lines up and fires at the nearest enemy within 7 m of it (Voyagers first) for 65 / 90 / 115 / 140 (+40% NRG) energy damage. An enemy hit by more than one planet takes 40% from each extra one. | 50 | 8 / 7.5 / 7 / 6.5 |
-| E | Spin | For 3 s your planets spin fast and hit enemies they pass through for 20 / 30 / 40 / 50 (+25% NRG) energy damage (each enemy at most every 0.6 s). You and every ally carrying one of your planets get 20% move speed. | 50 | 12 / 11 / 10 / 9 |
+| E | Spin | For 3 s your planets spin fast and hit enemies they pass through for 40 / 60 / 80 / 100 (+50% NRG) energy damage (each enemy at most every 0.6 s). You and every ally carrying one of your planets get 20% move speed. | 50 | 12 / 11 / 10 / 9 |
 | R | Grand Orrery | Every allied Voyager, wherever they are, gains 3 of your planets for 6 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Heavy Worlds**: Align's planets hit for 15 more.<br>**Long Sight**: Align's planets reach enemies 2 m farther away. |
 | 15 | **Close Orbit**: Set Orbit's shield lasts 1 s longer.<br>**Binary Orbit**: Set Orbit also shields allies within 3 m of its target, and they get a planet too. |
-| 20 | **Fast Spin**: Spin gives 10% more move speed.<br>**Sharp Spin**: Spinning planets hit for 15 more. |
+| 20 | **Fast Spin**: Spin gives 10% more move speed.<br>**Sharp Spin**: Spinning planets hit for 30 more. |
 | 25 | **Long Year**: Grand Orrery's planets last 3 s longer.<br>**Crowded Sky**: Grand Orrery gives every ally one more planet. |
 
 <a id="parsec"></a>
@@ -1351,7 +1351,7 @@ Level 1 stats: HP 640, Mana 300, KIN 63, Attack speed 0.67, Range 1.4, K.Res 31,
 | --- | --- | --- | --- | --- |
 | Passive | Perihelion | Deals up to 20% more damage the closer she is to her target: the full 20% in melee, fading to none at 8 m. | | |
 | Q | Swing In | Dashes up to 6 m, then hits every enemy within 1.6 m of where you land for 70 / 105 / 140 / 175 (+80% KIN) kinetic damage. You take 20% less damage for 2 s. | 40 | 10 / 9.25 / 8.5 / 7.75 |
-| W | Heat Flare | For 3 s, burns every enemy within 2.5 m of you for 40 / 60 / 80 / 100 (+30% KIN) kinetic damage per second. | 45 | 12 / 11 / 10 / 9 |
+| W | Heat Flare | For 3 s, burns every enemy within 2.5 m of you for 47 / 70 / 93 / 116 (+35% KIN) kinetic damage per second. | 45 | 12 / 11 / 10 / 9 |
 | E | Aphelion | Dashes up to 5 m toward the cursor. Heals you for 6% of your missing health. | 30 | 14 / 13 / 12 / 11 |
 | R | Orbit Lock | Locks onto the enemy Voyager nearest the cursor within 6 m for 4 / 4.5 / 5 s. If you get more than 3 m from them you're dragged back, and you deal 30% more damage to them. | 80 | 90 / 75 / 60 |
 
@@ -1428,7 +1428,7 @@ Level 1 stats: HP 570, Mana 410, KIN 51, Attack speed 0.66, Range 5.2, K.Res 24,
 | Q | Pulse | After 0.3 s, fires a beam 10 m long that hits every enemy in its line for 95 / 135 / 175 / 215 (+65% NRG) energy damage. | 40 | 6 / 5.75 / 5.5 / 5.25 |
 | W | Lensing | Places a lens up to 8 m away for 5 s. Your next Pulse runs to it, then bends 90 degrees toward the cursor's side. | 30 | 10 / 9 / 8 / 7 |
 | E | Recoil | Teleports you 4 m away from the cursor, instantly. The spot you leave bursts after 0.15 s, hitting enemies within 2.2 m for 60 / 90 / 120 / 150 (+40% NRG) energy damage. | 55 | 10.5 / 9.5 / 8.5 / 7.5 |
-| R | Quasar | After 0.4 s, channels a 20 m beam for 3 s that deals 145 / 205 / 265 (+45% NRG) energy damage per second to every enemy in it. It slowly follows the cursor (35 degrees a second); you can't move or attack while it lasts, and a stun or silence ends it. | 120 | 100 / 85 / 70 |
+| R | Quasar | After 0.4 s, channels a 20 m beam for 3 s that deals 157 / 222 / 287 (+49% NRG) energy damage per second to every enemy in it. It slowly follows the cursor (35 degrees a second); you can't move or attack while it lasts, and a stun or silence ends it. | 120 | 100 / 85 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1501,7 +1501,7 @@ Level 1 stats: HP 700, Mana 350, KIN 56, Attack speed 0.64, Range 1.3, K.Res 36,
 | --- | --- | --- | --- | --- |
 | Passive | Frostbite | Every 3rd auto-attack slows the target by 35% for 1.5 s. | | |
 | Q | Ice Lance | Fires a shot up to 8 m that hits the first enemy for 70 / 95 / 120 / 145 (+40% NRG) energy damage. Slows by 50% for 2 s. | 35 | 8 / 7.5 / 7 / 6.5 |
-| W | Cryo Field | Creates a 2.4 m zone at the cursor (up to 7 m away) that lasts 3 s. Enemies inside take 30 / 40 / 50 / 60 (+20% NRG) energy damage per second. Slows enemies inside by 40%. | 60 | 14 / 13.5 / 13 / 12.5 |
+| W | Cryo Field | Creates a 2.4 m zone at the cursor (up to 7 m away) that lasts 3 s. Enemies inside take 34 / 46 / 58 / 70 (+23% NRG) energy damage per second. Slows enemies inside by 40%. | 60 | 14 / 13.5 / 13 / 12.5 |
 | E | Frost Shell | Shields you for 160 / 215 / 270 / 325 (+30% NRG) for 3 s. | 50 | 15 / 14.5 / 14 / 13.5 |
 | R | Deep Freeze | After 0.6 s, blasts a 3 m circle at the cursor (up to 8 m away) for 150 / 225 / 300 (+50% NRG) energy damage. Stuns for 1.75 s. | 100 | 100 / 90 / 80 |
 
@@ -1657,7 +1657,7 @@ Level 1 stats: HP 620, Mana 320, KIN 59, Attack speed 0.7, Range 1.4, K.Res 28, 
 | Q | Spin Cut | After 0.15 s, blasts a 2 m circle around you for 55 / 75 / 95 / 115 (+50% KIN) kinetic damage. Slows by 25% for 1 s. | 40 | 7 / 6.5 / 6 / 5.5 |
 | W | Finishing Cut | Your next attack within 4 s deals 46 / 66 / 86 / 106 (+45% KIN) bonus kinetic damage and resets your attack timer, so it comes out at once. Stuns for 0.5 s. | 40 | 10 / 9.5 / 9 / 8.5 |
 | E | Cutting Torch Dash | Dashes up to 5 m toward the cursor. Heals 25 / 35 / 45 / 55 + 3% max health for each enemy Voyager or jungle monster you pass through, 40% of that per lane minion (up to 6). | 40 | 12 / 11 / 10 / 9 |
-| R | Molten Rush | Hold to charge for up to 1.5 s, then let go (it fires by itself at full charge). Charges 3.5 m (a tap) to 9 m (a full charge) toward the cursor, hitting every enemy in your path for 147 / 217 / 287 (+90% KIN) kinetic damage and knocking them 1.5 m aside. Your path burns for 4 s and slows enemies on it by 30% and burns them for 32 / 47 / 62 kinetic damage a second. Each cast gives you Breach Surge: +10% Kinetic, +5% lifesteal and +20% move speed for 5 s. Casts stack. A tap deals 50% of the damage, a full charge all of it. An enemy Voyager it kills, by the hit or the burn, refreshes its cooldown. Deals +15% of the target's missing health. | 100 | 90 / 80 / 70 |
+| R | Molten Rush | Hold to charge for up to 1.5 s, then let go (it fires by itself at full charge). Charges 3.5 m (a tap) to 9 m (a full charge) toward the cursor, hitting every enemy in your path for 147 / 217 / 287 (+90% KIN) kinetic damage and knocking them 1.5 m aside. Your path burns for 4 s and slows enemies on it by 30% and burns them for 34 / 50 / 66 kinetic damage a second. Each cast gives you Breach Surge: +10% Kinetic, +5% lifesteal and +20% move speed for 5 s. Casts stack. A tap deals 50% of the damage, a full charge all of it. An enemy Voyager it kills, by the hit or the burn, refreshes its cooldown. Deals +15% of the target's missing health. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1680,7 +1680,7 @@ Level 1 stats: HP 560, Mana 400, KIN 52, Attack speed 0.67, Range 5, K.Res 20, E
 | --- | --- | --- | --- | --- |
 | Passive | Season | Solstice is in Day (more damage) or Night (more control). Sunbolt and Noon change with her stance; Twilight swaps it instantly. | | |
 | Q | Sunbolt | Day: Fires a shot up to 10 m that hits the first enemy for 85 / 125 / 165 / 205 (+65% NRG) energy damage. Night: Fires a shot up to 10 m that hits the first enemy for 53 / 83 / 113 / 143 (+45% NRG) energy damage. Slows by 30% for 1.5 s. | 45 | 6.5 / 6.25 / 6 / 5.75 |
-| W | Noon | Day: Creates a 2.2 m zone at the cursor (up to 9 m away) that lasts 3 s. Enemies inside take 43 / 63 / 83 / 103 (+25% NRG) energy damage per second. Night: After 0.6 s, blasts a 2.2 m circle at the cursor (up to 9 m away) for 43 / 63 / 83 / 103 (+30% NRG) energy damage. Roots for 1 s (no walking or dashing). | 60 | 11 / 10.5 / 10 / 9.5 |
+| W | Noon | Day: Creates a 2.2 m zone at the cursor (up to 9 m away) that lasts 3 s. Enemies inside take 50 / 73 / 96 / 119 (+29% NRG) energy damage per second. Night: After 0.6 s, blasts a 2.2 m circle at the cursor (up to 9 m away) for 43 / 63 / 83 / 103 (+30% NRG) energy damage. Roots for 1 s (no walking or dashing). | 60 | 11 / 10.5 / 10 / 9.5 |
 | E | Twilight | Teleports you up to 4 m toward the cursor, instantly. Where you land bursts, hitting enemies within 2.2 m for 53 / 78 / 103 / 128 (+30% NRG) energy damage. Swaps you between Day and Night. | 50 | 14 / 13 / 12 / 11 |
 | R | Solstice | For 6 s you are in Day and Night at once: your abilities deal Day's damage and carry Night's control. On cast, gain a 120 / 180 / 240 + 30% NRG shield and +15% move speed for 3 s. While it lasts: +30 NRG, 10% shorter cooldowns on abilities you cast. | 100 | 90 / 75 / 60 |
 
@@ -2011,7 +2011,7 @@ Level 1 stats: HP 540, Mana 400, KIN 52, Attack speed 0.66, Range 5.5, K.Res 20,
 | --- | --- | --- | --- | --- |
 | Passive | Dark Adaptation | Your ability hits on an enemy Voyager who can't see you (you're in their fog, or their sight is capped) deal bonus energy damage and reveal them for 2 s. | | |
 | Q | Lightless Bolt | Fires a shot up to 13.5 m that hits the first enemy for 70 / 105 / 140 / 175 (+55% NRG) energy damage. | 50 | 6 / 5.5 / 5 / 4.5 |
-| W | Shade Pool | Creates a 3 m zone at the cursor (up to 9 m away) that lasts 4 s. Enemies inside take 20 / 30 / 40 / 50 (+12% NRG) energy damage per second. Slows enemies inside by 25 / 30 / 35 / 40%. | 60 | 14 |
+| W | Shade Pool | Creates a 3 m zone at the cursor (up to 9 m away) that lasts 4 s. Enemies inside take 23 / 34 / 45 / 56 (+14% NRG) energy damage per second. Slows enemies inside by 25 / 30 / 35 / 40%. | 60 | 14 |
 | E | Starfall Step | Teleports you up to 5 m toward the cursor, instantly. The spot you leave bursts after 1 s, hitting enemies within 2 m for 60 / 90 / 120 / 150 (+40% NRG) energy damage. | 50 | 18 / 16.5 / 15 / 13.5 |
 | R | Nightfall | Every enemy Voyager, anywhere, sees at most 4 m for 5 / 6 / 7 s. Wards, towers and minions still see. | 100 | 120 / 105 / 90 |
 
