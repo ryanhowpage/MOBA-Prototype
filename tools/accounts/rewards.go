@@ -290,7 +290,7 @@ func deal(list []mission, n int, seed string, skip []string) []string {
 func (s *service) dealMissions(tx *sql.Tx, a account, channel string) error {
 	now := s.now().Unix()
 	day, week := s.prog.day(now), s.prog.week(now)
-	daily, weekly, season, e := s.missionsOf(tx, a, channel)
+	daily, weekly, _, e := s.missionsOf(tx, a, channel)
 	if e != nil {
 		return e
 	}
@@ -307,10 +307,8 @@ func (s *service) dealMissions(tx *sql.Tx, a account, channel string) error {
 			return e
 		}
 	}
+	// Dealt again every time, so a mission added or replaced later arrives too.
 	for i, c := range s.prog.Season.open(channel, now) {
-		if slices.ContainsFunc(season, func(m missionRow) bool { return m.Period == int64(i+1) }) {
-			continue
-		}
 		ids := []string{}
 		for _, m := range c.Missions {
 			ids = append(ids, m.ID)

@@ -239,6 +239,17 @@ func _test_season() -> void:
 	var bad := rewards.filter(func(r) -> bool:
 		return ProfileScreen.reward_name(r) in ["", "the  "] or (r.kind != "credits" and Cosmetics.item_name(r.kind, r.id) == "") or (r.kind in ["skin", "banner", "map"] and ProfileScreen._reward_art(r.kind, r.id) == null))
 	_check(bad.is_empty() and season.rewards.size() == int(season.tiers), "every tier and chapter has a reward the game can show (%s)" % [bad])
+	var with_skin: Array = season.rewards.filter(func(r) -> bool: return r.kind == "skin").map(func(r) -> String: return VoyagerSkins.catalog().get(r.id, {}).get("voyager", ""))
+	with_skin.sort()
+	var starters: Array = catalog.starters.duplicate()
+	starters.sort()
+	_check(with_skin == starters, "the season gives every starter one skin")
+	var later := {"tier": 5, "kind": "skin", "id": "rivet_later"}
+	var profile := ProfileScreen.new()
+	var card := profile._reward_card(later, false)
+	_check(card != null and ProfileScreen.reward_name(later) == "a reward from the next update", "a reward newer than this build shows without breaking")
+	card.free()
+	profile.free()
 	var run := {"tier": 17, "tiers": 40, "xp": 5220, "tier_xp": 300, "bonus": {"xp": 600, "credits": 100}}
 	_check(ProfileScreen.season_text(run).begins_with("120 / 300 XP to the next tier"), "season line")
 	run.merge({"tier": 40, "xp": 12000 + 600 + 90}, true)

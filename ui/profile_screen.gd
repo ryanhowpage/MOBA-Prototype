@@ -739,10 +739,17 @@ func _chapter_column(season: Dictionary) -> Control:
 	return col
 
 
+## The account service can offer something newer than this build of the game.
+static func _in_this_build(reward: Dictionary) -> bool:
+	return reward.kind == "credits" or Cosmetics.item_name(reward.kind, reward.get("id", "")) != ""
+
+
 ## "150 Credits" or "the Night Watch ward look".
 static func reward_name(reward: Dictionary) -> String:
 	if reward.kind == "credits":
 		return "%d Credits" % reward.credits
+	if not _in_this_build(reward):
+		return "a reward from the next update"
 	return "the %s %s" % [Cosmetics.item_name(reward.kind, reward.id), Cosmetics.KIND_NAMES.get(reward.kind, "").to_lower()]
 
 
@@ -914,8 +921,11 @@ func _reward_card(reward: Dictionary, won: bool) -> Control:
 		head.add_child(DarkRelay.label("Yours", DarkRelay.FS_SMALL, DarkRelay.GOOD))
 	col.add_child(head)
 	var id: String = reward.get("id", "")
+	var known := _in_this_build(reward)
 	var art: Control
-	if reward.kind in ["banner", "map", "skin"]:
+	if not known:
+		art = DarkRelay.label("", DarkRelay.FS_SMALL)
+	elif reward.kind in ["banner", "map", "skin"]:
 		art = _banner_art(24)
 		art.texture = _reward_art(reward.kind, id)
 	elif reward.kind == "ward":
@@ -929,9 +939,11 @@ func _reward_card(reward: Dictionary, won: bool) -> Control:
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(art)
 	var what: String = Cosmetics.KIND_NAMES.get(reward.kind, "")
-	if reward.kind == "skin":
+	if not known:
+		what = "In the next update"
+	elif reward.kind == "skin":
 		what = "%s %s" % [_skin_owner(id).display_name, what]
-	if reward.kind not in ["credits", "title"]:
+	if known and reward.kind not in ["credits", "title"]:
 		what = "%s: %s" % [what, Cosmetics.item_name(reward.kind, id)]
 	col.add_child(DarkRelay.label(what, DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
 	card.modulate = Color.WHITE if won else Color(0.72, 0.75, 0.84)

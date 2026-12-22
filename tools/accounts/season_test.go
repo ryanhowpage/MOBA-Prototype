@@ -169,3 +169,20 @@ func TestSeasonChapters(t *testing.T) {
 		t.Fatal("chapters end with the season", v)
 	}
 }
+
+func TestReplacedChapterMission(t *testing.T) {
+	f := setup(t, true)
+	f.noMissions()
+	x := &f.s.prog.Season
+	x.starts = map[string]int64{"dev": f.time.Unix() - 1}
+	x.Rewards = nil
+	one := mission{ID: "s1_a", Text: "Win", Goal: 9, Metric: "win"}
+	x.Chapters = []seasonChapter{{Name: "One", Missions: []mission{one, {ID: "s1_b", Text: "Win", Goal: 9, Metric: "win"}}, Reward: seasonReward{Kind: "credits", Credits: 30}}}
+	a := f.player()
+	f.play("beta", a.Account.ID, 1, 10, nil)
+	x.Chapters[0].Missions = []mission{one, {ID: "s1_new", Text: "Play", Goal: 2, Metric: "match"}}
+	f.play("beta", a.Account.ID, 1, 10, nil)
+	if v := f.chapters(a.JWT); v.Season.Chapters[0].Missions[1].Progress != 1 {
+		t.Fatal("a mission that replaced another one counts", v)
+	}
+}
