@@ -82,8 +82,13 @@ func fill(field, zone: Node3D, _rec: Dictionary) -> void:
 
 
 ## Hull plates ride along at his feet while the shield holds.
-func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
-	GearFx.tie(root)
+func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
+	if rec.ground != "hull_plates":
+		return
+	# The cast aura is capped at 2.5 s. Armor lasts until the actual shield ends.
+	var life := float(ev.get("dur", 3.0))
+	var sc := AbilityFx._scale(u)
+	var root := OrbitFx.wear(u, "BallastPlating", life, true)
 	RiseFx.up(root, RiseFx.plate(), OLIVE, EDGE, RiseFx.ring(7, 0.95 * sc, Vector3(0.7, 0.68, 0.7) * sc, 0.06, 0.6, 0.0), life - 0.4, 0.3, 0.86)
 
 

@@ -38,6 +38,7 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	AbilityFx.force = true
+	await _shields()
 	await _casts()
 	print("sweep22_effects_a_smoke: %d failure(s)" % failures)
 	get_tree().quit(1 if failures else 0)
@@ -82,3 +83,25 @@ func _casts() -> void:
 	check(is_instance_valid(plates), "V20 Bracing still has plates after 3.6 seconds")
 	await get_tree().create_timer(0.9).timeout
 	check(is_instance_valid(spotter), "V16 spotter parent survives past four seconds")
+
+
+func _shields() -> void:
+	var ward := champ("crucible")
+	ward.shield = 60.0
+	AbilityFx.buff({"unit": ward, "src": ward, "e": "buffed", "st": "crucible:W", "dur": 3.0})
+	var armor = ward.find_child("Rise", true, false)
+	check(is_instance_valid(armor), "V18 Forge Ward raises plates")
+	var hold := remote("ballast", "W", {"duration": 1.0})
+	AbilityFx.cast(hold)
+	var hull = hold.unit.find_child("Rise", true, false)
+	await get_tree().create_timer(0.1).timeout
+	ward.shield = 0.0
+	hold.unit.shield = 250.0
+	await get_tree().create_timer(0.55).timeout
+	check(not is_instance_valid(armor), "V18 Forge Ward stops on shield loss")
+	await get_tree().create_timer(3.0).timeout
+	check(is_instance_valid(hull), "V19 Reinforced Hold survives late shield sync and lasts past 3.5 s")
+	hold.unit.shield = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not is_instance_valid(hull), "V19 plates stop when the shield breaks")
