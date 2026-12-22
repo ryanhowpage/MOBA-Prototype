@@ -266,8 +266,8 @@ def arm(b, name, side):
     b.add(k.plate([(.030, -.350), (.030, -.450), (.066, -.400), (.112, -.300), (.060, -.330)], .015, .004), PAINT, fore, at=name, local=tr(.030 * side, 0, 0) @ rot(y=90),
           color=shift(.02, .11, axis=0), flat=True)
     b.add(vm.band(-.572, -.548, .045, .049, 2.1, .012, 12), "team", fore, at=name, ao=False)
-    b.add(k.fist(side, .018), SUIT, fore, at=name, local=tr(0, -.648, 0) @ vm.scl(.86, .92, .88), color=lambda co: (.42, .39, .44))
-    b.add(k.block(.018, .046, .072, .006), PAINT, fore, at=name, local=tr(-.040 * side, -.632, 0), color=solid(EMBER), flat=True)
+    b.add(k.fist(-side, .018), SUIT, fore, at=name, local=tr(0, -.648, 0) @ vm.scl(.86, .92, .88), color=lambda co: (.42, .39, .44))
+    b.add(k.block(.018, .046, .072, .006), PAINT, fore, at=name, local=tr(.040 * side, -.632, 0), color=solid(EMBER), flat=True)
     if side > 0:
         # Two clocks: ship time, and hers.
         for i, (y, r) in enumerate(((-.405, .027), (-.475, .023))):
