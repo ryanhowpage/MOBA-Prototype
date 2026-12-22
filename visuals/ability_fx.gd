@@ -333,7 +333,8 @@ static func cast(ev: Dictionary) -> void:
 				burst(arrive, Vector3(0, 1.0, 0), rec, 1.0)
 				shock_ring(arrive, Vector3.ZERO, rec.accent, 1.8, 0.4)
 		"shield", "empower", "haste", "stasis", "cleanse", "replay", "dual_stance":
-			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), ak)
+			if rec.key != "chorus:Q":
+				aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), ak)
 		"reveal":
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 0.3, 0), rec.color, 0.35, 0.08)
@@ -377,6 +378,8 @@ static func buff(ev: Dictionary) -> void:
 	if root == null:
 		return
 	var kit := FxKit.of(rec.key)
+	if rec.key == "chorus:Q" and ev.get("e") == "buffed":
+		aura(u, rec, float(ev.get("dur", 1.5)), "haste")
 	rec["cue"] = str(ev.get("e", ""))
 	if ev.has("dur"):
 		rec["dur"] = ev.dur

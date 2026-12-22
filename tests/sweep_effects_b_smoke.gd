@@ -20,6 +20,7 @@ func _ready() -> void:
 	await _hidden()
 	await _spent()
 	await _removed()
+	await _uplink()
 	get_tree().quit(int(failures > 0))
 
 
@@ -142,3 +143,23 @@ func _removed() -> void:
 	OS.remove_logger(errors)
 	_check(errors.count == 0 and find_child("PatchPanel", true, false) == null, "V43 removed recipient leaves no panel or capture error")
 	src.free()
+
+
+func _uplink() -> void:
+	var src := _actor(30)
+	var ally := _actor(35)
+	AbilityFx.cast({"unit": src, "ak": "haste", "st": "chorus:Q", "dur": 4.0})
+	AbilityFx.buff({"unit": ally, "src": src, "e": "buffed", "ak": "haste", "st": "chorus:Q", "dur": 4.0})
+	_check(not _pulses(src) and _pulses(ally), "V24 only the Uplink recipient pulses")
+	AbilityFx.buff({"unit": src, "src": src, "e": "buffed", "ak": "haste", "st": "chorus:Q", "dur": 4.0})
+	_check(_pulses(src), "V24 self haste pulses too")
+	src.free()
+	ally.free()
+
+
+func _pulses(u: Node) -> bool:
+	for root in u.get_children():
+		for child in root.get_children():
+			if child is AbilityFx.StopAfter:
+				return true
+	return false
