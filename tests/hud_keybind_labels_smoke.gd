@@ -91,6 +91,9 @@ func _run() -> void:
 			found = true
 	_check(found, "V52 shop close hint uses the remapped key")
 	shop.free()
+	for path in ["res://ui/post_game_screen.gd", "res://ui/spectator_hud.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		_check(source.contains("Esc opens the menu"), "V54 menu hint in " + path)
 
 	print("\n== No hardcoded keys left")
 	for path in NO_HARDCODED:
