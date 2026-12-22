@@ -394,7 +394,7 @@ const RECIPES := {
 	"glass:Q": ["FFE0FA", "FFDF7A", "shards", "phase_knife", "kit", "phase_blade"],
 	"glass:W": ["FFB0F5", "FFFFFF", "shards", "slipstream", "kit", ""],
 	"glass:E": ["FFA6A6", "E0F0FF", "shards", "shatterpoint", "kit", ""],
-	"glass:R": ["FFFFFF", "D48AFF", "shards", "thousand_edges", "kit", "edge_storm"],
+	"glass:R": ["DDA0FF", "FFFFFF", "shards", "thousand_edges", "kit", "edge_storm"],
 	"passive:glass": ["FFB0CD", "FFFFFF", "shards", "", "crown", ""],
 
 	"regolith:Q": ["C0A486", "F4F4F4", "debris", "rings", "burst", "orb"],

@@ -104,7 +104,8 @@ func dash(u, rec: Dictionary) -> bool:
 		var side := way.cross(Vector3.UP)
 		var torn := []
 		for s in [-1.0, 1.0]:
-			torn.append([Transform3D(Basis(way, s * 0.55) * Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3(1.0, 0.7 + 0.3 * RiseFx.odd(n + int(s)), 0.9)), side * s * 0.55), 0.0])
+			var odd := RiseFx.odd(n * 2 + int(s) + 1)
+			torn.append([Transform3D(Basis(way, s * (0.4 + 0.5 * odd)) * Basis(Vector3.UP, atan2(way.x, way.z) + (odd - 0.5) * 1.4) * Basis.from_scale(Vector3(1.0, 0.45 + 0.5 * odd, 0.9)), side * s * (0.45 + 0.35 * odd)), 0.0])
 		RiseFx.up(root, RiseFx.slab(), DECK, TRIM, torn, 0.5, 0.9, 0.85)
 		PuffFx.burst(root, DUST[0], DUST[1], [[side * 0.4, side * 1.2 - way, 0.9, 0.0], [-side * 0.4, -side * 1.2 - way, 0.9, 0.03]], 0.7, 0.45))
 	return true

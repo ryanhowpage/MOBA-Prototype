@@ -61,7 +61,7 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	var blast := []
 	for i in 5:
 		var way := aim.rotated(Vector3.UP, (i - 2) * 0.28)
-		blast.append([Vector3(0, 0.75 * sc, 0) + way * 0.7, 0.95, 1.7 - 0.25 * absf(i - 2), 0.02 * absf(i - 2), way])
+		blast.append([Vector3(0, 0.6 * sc, 0) + way * 0.2, 0.95, 1.7 - 0.25 * absf(i - 2), 0.02 * absf(i - 2), way])
 	FlameFx.light(root, SEAM, blast, 0.45)
 	var puffs := []
 	for i in 6:
