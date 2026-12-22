@@ -90,14 +90,15 @@ func _charge(beam: LightBeam, root: Node3D) -> void:
 	var u: Variant = beam.caster if beam.caster != null else GunShots.shooter_at(beam.fx_style, beam.team, beam.start)
 	# The rifle is level by then.
 	var wait := minf(0.12, beam.delay * 0.3)
-	GunShots.at_muzzle(u, root, way, Vector3(0, 1.1, 0.75), wait, _gather.bind(u, beam.delay - wait))
+	GunShots.at_muzzle(u, root, way, Vector3(0, 1.1, 0.75), wait, _gather.bind(u, beam.start, beam.delay - wait))
 
 
 ## The rings and motes that close on the muzzle of `u`'s rifle over `time`
-## seconds. `f` is at the muzzle, facing +Z the way it points, and stays on it.
-func _gather(f: Node3D, u: Variant, time: float) -> void:
+## seconds. `f` is at the muzzle, facing +Z the way it points, and stays on it
+## while she stands at `start`, where the beam comes from.
+func _gather(f: Node3D, u: Variant, start: Vector3, time: float) -> void:
 	f.create_tween().tween_method(func(_t: float) -> void:
-		var at: Variant = GunShots.muzzle(u) if is_instance_valid(u) else null
+		var at: Variant = GunShots.muzzle(u) if is_instance_valid(u) and Game.flat_dist(start, u.global_position) < 1.0 else null
 		if at != null:
 			f.global_position = at, 0.0, 1.0, time)
 	var hoops := []
@@ -138,7 +139,7 @@ func lit(beam, a: Vector3, b: Vector3, w: float, _rec: Dictionary) -> bool:
 		return true
 	var wide: float = maxf(beam.width, w)
 	# As thin as the barrel where it leaves the rifle (`w` across), then as wide as it hits.
-	var thin := clampf(w / wide, 0.04, 1.0)
+	var thin := clampf(w / wide, 0.04, 1.0) if beam.from_gun else 1.0
 	RayFx.light(root, GOLD, [[Vector3.ZERO, way, wide * 1.35, 0.0], [Vector3.ZERO, way, wide * 0.55, 0.0]], 0.5,
 			{"tip": 0.02, "foot": 0.0, "boil": 0.8, "flow": 14.0, "throat": thin, "open_by": clampf(OPENS / way.length(), 0.02, 0.6)})
 	# Rings of light blow open along the first stretch.
