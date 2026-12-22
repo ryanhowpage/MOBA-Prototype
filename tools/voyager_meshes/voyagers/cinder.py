@@ -295,8 +295,8 @@ def arm(b, name, hand, blade, side):
     for s in (-1, 1):
         b.add(tile(fs, 14 * s, 166 * s, -.548, -.345, .014, .012, 0, 5, 3), PAINT, fore, at=name, color=charred(-.56, -.42))
     b.add(vm.band(-.572, -.548, .050, .053, 2.1, .012, 12), STEEL, fore, at=name)
-    b.add(k.fist(side, .018), SUIT, fore, at=name, local=tr(.004 * side, -.622, 0) @ vm.scl(.86, .92, .88), color=dark)
-    b.add(k.block(.020, .050, .074, .006), PAINT, fore, at=name, local=tr(.034 * side, -.604, 0), color=charred(-.04, .02), flat=True)
+    b.add(k.fist(-side, .018), SUIT, fore, at=name, local=tr(.004 * side, -.622, 0) @ vm.scl(.86, .92, .88), color=dark)
+    b.add(k.block(.020, .050, .074, .006), PAINT, fore, at=name, local=tr(.048 * side, -.604, 0), color=charred(-.04, .02), flat=True)
     # The heat blade (its own pivot): a dark spine, a lit body, a white edge.
     p = b.bone(blade)
     ys = [.085, .030, -.060, -.170, -.280, -.370, -.440]

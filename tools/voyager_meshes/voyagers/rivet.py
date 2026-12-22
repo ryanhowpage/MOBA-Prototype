@@ -254,8 +254,8 @@ def arm(b, name, side):
     # Wrist and glove.
     b.add(vm.loft([(-.50, .078, .078, 2), (-.555, .066, .068, 2)], 12, cap0=None, cap1=None), BLACK, fore, at=name)
     y = -.56 if left else -.64
-    b.add(k.fist(side, .030), BOOT, fore, at=name, local=tr(.010 * side, y, 0) @ vm.scl(1.5, 1.5, 1.6))
-    b.add(k.block(.030, .062, .150, .008), IRON, fore, at=name, local=tr(-.052 * side, y + .012, 0), flat=True)
+    b.add(k.fist(-side, .030), BOOT, fore, at=name, local=tr(.010 * side, y, 0) @ vm.scl(1.5, 1.5, 1.6))
+    b.add(k.block(.030, .062, .150, .008), IRON, fore, at=name, local=tr(.086 * side, y + .012, 0), flat=True)
     return upper
 
 

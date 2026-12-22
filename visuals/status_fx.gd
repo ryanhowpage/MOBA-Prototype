@@ -731,15 +731,12 @@ func _build(id: String) -> Node3D:
 			spin.rate = 6.0
 			n.add_child(spin)
 			for i in 10:
-				var dr := MeshInstance3D.new()
-				var bm := BoxMesh.new()
-				bm.size = Vector3(0.16, 0.07, 0.22)
-				dr.mesh = bm
-				dr.material_override = DarkRelay.hull_mat(c)
+				var dr := KitProps.build("corvid_drone", Color(1.0, 0.3, 0.62), Game.team_color(unit.team))
 				var ang := TAU * i / 10.0
 				var rr := 0.35 + 0.25 * float(i % 3)
+				dr.scale = Vector3.ONE * 0.85
 				dr.position = Vector3(cos(ang) * rr, (0.5 + 0.35 * float(i % 4)) * sc, sin(ang) * rr)
-				dr.rotation.y = -ang
+				dr.rotation = Vector3(0, PI - ang, -0.35)
 				spin.add_child(dr)
 			_emit(n, {"tex": "smoke", "col": Color(0.1, 0.1, 0.14, 0.5), "sphere": 0.6 * sc, "pos": chest, "amount": 10,
 				"life": 0.5, "speed": 0.8, "size": 0.5})

@@ -271,9 +271,9 @@ def arm(b, name, s):
     # The fist, with a steel knuckle bar bolted over it.
     b.add(vm.loft([(-.53, .076, .080, 2.2), (-.60, .070, .076, 2.2)], 12, cap0=None, cap1=None), BLACK, fore, at=name)
     f = tr(.016 * s, -.640, .004) @ vm.scl(1.85, 1.75, 1.85)
-    b.add(k.fist(s, .011), LEATHER, fore, at=name, local=f)
-    b.add(k.block(.034, .092, .176, .010), STEEL, fore, at=name, local=tr(-.074 * s, -.622, .002), flat=True)
-    b.add(k.block(.084, .030, .176, .009), STEEL, fore, at=name, local=tr(-.026 * s, -.700, .002), flat=True)
+    b.add(k.fist(-s, .011), LEATHER, fore, at=name, local=f)
+    b.add(k.block(.034, .092, .176, .010), STEEL, fore, at=name, local=tr(.106 * s, -.622, .002), flat=True)
+    b.add(k.block(.084, .030, .176, .009), STEEL, fore, at=name, local=tr(.026 * s, -.700, .002), flat=True)
 
 
 # ------------------------------------------------------------------ hanging things

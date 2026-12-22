@@ -491,7 +491,7 @@ def right_arm(b):
     _, fore = arm(b, "arm_r", -1)
     at = "arm_r"
     b.add(vm.loft([(-.345, .062, .066, 2.4), (-.42, .064, .068, 2.4), (-.500, .056, .060, 2.4)], 12, cap0=0, cap1=0), PAINT, fore, at=at, color=c(CHAR2))
-    b.add(k.fist(-1, .022), PAINT, fore, at=at, local=tr(-.004, -.592, 0) @ vm.scl(1.12, 1.12, 1.12), color=c(GLOVE))
+    b.add(k.fist(1, .022), PAINT, fore, at=at, local=tr(-.004, -.592, 0) @ vm.scl(1.12, 1.12, 1.12), color=c(GLOVE))
     # The piton: a pile driver along the outside of the forearm.
     p = b.bone("_piton")
     X = -.090
