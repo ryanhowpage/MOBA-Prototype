@@ -29,6 +29,7 @@ func _ready() -> void:
 	Game.match_time = 30.0
 	_blocked_leaps()
 	_field_parry()
+	_ultimate_timers()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -102,3 +103,25 @@ func _field_parry() -> void:
 	field.free()
 	eq.free()
 	ion.free()
+
+
+func _ultimate_timers() -> void:
+	for id in ["tachyon", "solstice"]:
+		for recall in [true, false]:
+			var c := unit(id, Game.TEAM_BLUE)
+			var a: AbilityData = c.abilities.R
+			if id == "tachyon":
+				c.start_replay(a)
+			else:
+				c.start_dual_stance(a)
+			if recall:
+				c.start_recall()
+			else:
+				c.start_channel(8.0, "Test", Callable())
+			for i in 120:
+				Game.match_time += 1.0 / 60.0
+				c._simulate(1.0 / 60.0)
+			check((c.is_recalling() if recall else c.is_channeling())
+					and is_equal_approx(c.loop_time + c.dual_time, a.duration - 2.0),
+					id + " ultimate ticks during " + ("recall" if recall else "interaction"))
+			c.free()

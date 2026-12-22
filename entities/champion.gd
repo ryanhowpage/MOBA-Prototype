@@ -1494,6 +1494,14 @@ func _simulate(delta: float) -> void:
 			_tick_dash(delta)
 		return
 
+	if loop_time > 0.0:
+		loop_time = maxf(0.0, loop_time - delta)
+	if dual_time > 0.0:
+		dual_time = maxf(0.0, dual_time - delta)
+		if dual_time <= 0.0:
+			# Back to one stance: a flash in its colors.
+			Game.emit_fx("passive", self, null, {"effect": stance_name()})
+
 	if recall_left >= 0.0:
 		_tick_status(delta)
 		if not is_recalling():
@@ -1527,14 +1535,6 @@ func _simulate(delta: float) -> void:
 			if done.is_valid():
 				done.call()
 		return
-
-	if loop_time > 0.0:
-		loop_time = maxf(0.0, loop_time - delta)
-	if dual_time > 0.0:
-		dual_time = maxf(0.0, dual_time - delta)
-		if dual_time <= 0.0:
-			# Back to one stance: a flash in its colors.
-			Game.emit_fx("passive", self, null, {"effect": stance_name()})
 
 	# Held Fast (Lagrange): less damage taken per enemy Voyager nearby.
 	passive_damage_cut = OrbitKit.held_fast(self) if data != null and data.passive != null \
