@@ -16,6 +16,10 @@ var _dish: Node3D
 var _dish_mat: StandardMaterial3D
 var _hand_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
+# Free to swing (the sculpted mesh hangs on them): the Drifter cloth round
+# her left hip and the old call handset on its cord over her right thigh.
+var _wrap: Node3D
+var _handset: Node3D
 
 
 func _build() -> void:
@@ -72,6 +76,8 @@ func _build() -> void:
 	for o in [_orb_l, _orb_r]:
 		part(torus(0.1, 0.12, 12), mat_trim, Vector3.ZERO, Vector3(90, 0, 0), Vector3(1, 0.3, 1), o)
 	_orb_line = part(box(1.0, 0.012, 0.012), DarkRelay.glow_mat(tint, 1.5), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _orbs)
+	_wrap = pivot(Vector3(0.1, 0.12, 0), hips)
+	_handset = pivot(Vector3(-0.045, -0.03, 0.115), leg_r)
 
 
 func _pose(delta: float) -> void:
