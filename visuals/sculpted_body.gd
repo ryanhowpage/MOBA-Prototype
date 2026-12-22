@@ -306,6 +306,17 @@ func unbend() -> void:
 			kept_written[k] = kept_base[k]
 
 
+## Where the mesh draws node `n` (a hand, or what it holds) for the pose set
+## right now, in model space: past a bent elbow that isn't the node's own place.
+func drawn(n: Node3D) -> Transform3D:
+	var at := BlendedBody.model_xform(model, n)
+	var lb := _limb_for(n)
+	if lb[0] < 0 or lb[1] == 0 or kinds[lb[0]] != "fore":
+		return at
+	var arm := BlendedBody.model_xform(model, drivers[lb[0]])
+	return arm * _bend_local(lb[0], _elbow(drivers[lb[0]])) * arm.affine_inverse() * at
+
+
 func _sync_bones() -> void:
 	var xf: Array[Transform3D] = []
 	xf.resize(drivers.size())

@@ -106,6 +106,8 @@ var blended: BlendedBody
 ## replaces every part, if this Voyager has one; null otherwise. It wins over
 ## a blended body.
 var sculpted: SculptedBody
+## Keeps the barrel along the shot while it fires, or null (GunAim).
+var gun_aim: GunAim
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -192,6 +194,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	sculpted = SculptedBody.attach(self, voyager_id)
 	if sculpted == null:
 		blended = BlendedBody.attach(self, voyager_id, mat_hull)
+	gun_aim = GunAim.attach(self, voyager_id)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -256,6 +259,8 @@ func idle_weight() -> float:
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
+	if gun_aim != null:
+		gun_aim.undo()
 	if sculpted != null:
 		sculpted.unbend()
 	_motion_undo()
@@ -288,6 +293,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_ability_pose(str(ability_anims[cast_key]))
 	if not dying:
 		_motion()
+	if gun_aim != null:
+		gun_aim.apply(delta)
 	if dying:
 		death_t = minf(1.0, death_t + delta / DEATH_TIME)
 		_death_pose(death_t)
@@ -311,6 +318,8 @@ func reset_gait() -> void:
 ## The auto-attack just released (the shot left or the hit landed).
 func on_attack() -> void:
 	attack_kick = 1.0
+	if gun_aim != null:
+		gun_aim.attacked()
 
 
 ## An ability was cast. `kind` is AbilityData.kind.

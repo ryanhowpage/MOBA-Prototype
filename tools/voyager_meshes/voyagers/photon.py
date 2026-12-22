@@ -437,14 +437,13 @@ def arm(b, name, side, hand):
     for y, r in ((-.394, .071), (hy + .104, .0645)):
         b.add(vm.band(y - .008, y + .008, r, r, 2.3, .010, 12), BRASS, fore, at=name)
     b.add(vm.loft([(hy + .100, .048, .050, 2.2), (hy + .062, .043, .048, 2.2), (hy + .030, .036, .046, 2.3)], 12, cap0=None, cap1=.2), NAVY, fore, at=name)
+    b.add(k.fist(-side, .021), NAVY, fore, at=name, local=tr(-.004 * side, hy, 0) @ scl(1.02, 1.02, 1.02))
     if side < 0:
-        b.add(k.fist(-side, .021), NAVY, fore, at=name, local=tr(.004, hy, 0) @ scl(1.02, 1.02, 1.02))
         b.add(k.block(.014, .056, .070, .005), IVORY, fore, at=name, local=tr(-.058, hy + .012, 0), flat=True)
         return
-    # Her free hand steers the mirrors: a lens on the back of the glove and
-    # signal shutters down the forearm.
-    b.add(k.open_hand(1, .55, 1.12), NAVY, fore, at=name, local=tr(0, hy + .035, 0))
-    p = tr(.026, hy - .028, .002) @ rot(y=90)
+    # The hand on the foregrip also steers the mirrors: a lens on the back of
+    # the glove and signal shutters down the forearm.
+    p = tr(.052, hy + .010, 0) @ rot(y=90)
     b.add(vm.cylinder(.032, .028, .012, 12), BRASS, fore, at=name, local=p @ rot(x=90))
     b.add(vm.ellipsoid(.021, .021, .010, 10, 5), "tint", fore, at=name, local=p @ tr(0, 0, .013), ao=False)
     f = tr(.066, -.448, 0) @ rot(y=90)
@@ -486,9 +485,9 @@ def rifle(b):
     add(vm.tube([c[0] for c in sad], .007, 4), BRASS)
     add(vm.tube([c[-1] for c in sad], .007, 4), BRASS)
     add(k.block(.046, .022, .070, .005), NAVY, tr(0, .070, -.325), flat=True)
-    # Foregrip, slung under a brass bracket.
-    add(k.block(.040, .020, .080, .004), BRASS, tr(0, -.044, .240), flat=True)
-    add(k.block(.034, .100, .040, .009, (1.1, 1.2)), CREAM + "+ink", tr(0, -.096, .245) @ rot(x=-12), flat=True)
+    # Foregrip for the left hand (GunAim holds it there), under a brass bracket.
+    add(k.block(.040, .020, .080, .004), BRASS, tr(0, -.044, .115), flat=True)
+    add(k.block(.034, .100, .040, .009, (1.1, 1.2)), CREAM + "+ink", tr(0, -.096, .115), flat=True)
 
     # Spyglass sight in three draws.
     y = .142
