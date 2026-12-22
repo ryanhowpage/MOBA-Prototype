@@ -68,6 +68,8 @@ func land(strike, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 		return
 	var r: float = strike.radius
 	if strike.mode == "unit":
+		if AbilityFx._ok(strike.target) and not AbilityFx.viewer_sees(strike.target):
+			return
 		# The third attack: one slim rod through the target.
 		RayFx.light(root, ORBIT, [RayFx.column(Vector3.ZERO, 0.8)], 0.4, {"flow": 12.0, "floor": 0.7})
 		FlameFx.light(root, FIRE, FlameFx.ring(5, 0.5, 0.6, 0.95), 0.5)
@@ -199,7 +201,8 @@ class Aim extends Node3D:
 			return
 		var left := strike.time_left()
 		var k := clampf(1.0 - left / maxf(strike.delay, 0.05), 0.0, 1.0)
-		visible = not strike._landed
+		# A beam this tall would point at a target the viewer has lost sight of.
+		visible = not strike._landed and (strike.mode != "unit" or not AbilityFx._ok(strike.target) or AbilityFx.viewer_sees(strike.target))
 		_spot.power = lerpf(0.45, 1.5, k * k)
 		for i in _walk.size():
 			var a := TAU * (i + 0.5) / 4.0 + k * 1.6
