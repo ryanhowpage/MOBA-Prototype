@@ -410,7 +410,7 @@ const RECIPES := {
 	"passive:ion": ["B0C7FF", "F4FF9A", "arcs", "", "burst", ""],
 
 	"cordon:Q": ["40F0D3", "FFFFFF", "hexes", "drag_cuff", "kit", "cuff"],
-	"cordon:W": ["40FFEE", "D0FFF8", "hexes", "barrier", "kit", ""],
+	"cordon:W": ["3CF0F2", "D0FFF8", "hexes", "barrier", "kit", ""],
 	"cordon:E": ["60FFE1", "FFFFFF", "hexes", "stand_firm", "kit", ""],
 	"cordon:R": ["E0FFFA", "40F6FF", "hexes", "bastion", "kit", ""],
 	"passive:cordon": ["70F0DC", "FFFFFF", "hexes", "sworn", "kit", ""],

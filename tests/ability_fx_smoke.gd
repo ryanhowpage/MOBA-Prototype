@@ -233,12 +233,8 @@ class CountingKit extends FxKit:
 func _test_kit_safety() -> void:
 	var plain := FxKit.new()
 	var missing := []
-<<<<<<< HEAD
 	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail",
 			"hit", "tether", "caught", "dash", "idle", "dress", "struck", "lit"]:
-=======
-	for hook in ["cast", "warn", "land", "fill", "aura", "help", "head", "acted", "cone", "trail"]:
->>>>>>> origin/beta/nebula-touched
 		if not plain.has_method(hook):
 			missing.append(hook)
 	_check(missing.is_empty(), "a kit can leave out any hook (missing %s)" % [missing])
