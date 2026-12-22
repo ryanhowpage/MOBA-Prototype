@@ -6,11 +6,10 @@ extends RefCounted
 ## meshes (NpcSculpt, tools/npc_meshes/npcs/siege_walker.py); without them
 ## the simple parts below draw. Team color only as light.
 ##
-## CalldownFx moves these by name: Body, Body/Cannon (its flash comes from
-## Cannon/Muzzle), LegL and LegR. More pivots for animation, at rest unless
-## something moves them: KneeL/R and FootL/R (legs), Barrel (slides back in
-## the Cannon's sleeve along Z), Hatch (hinged at its rear edge), Antenna,
-## and FlapL/R (exhaust covers, hinged at their rear edge).
+## WalkerAnim moves these by name: Body, Body/Cannon (its flash comes from
+## Cannon/Muzzle), LegL and LegR, KneeL/R and FootL/R (legs), Barrel (slides
+## back in the Cannon's sleeve along Z), Hatch (hinged at its rear edge),
+## Antenna, and FlapL/R (exhaust covers, hinged at their rear edge).
 
 const INK := 0.026
 ## The structures' station ceramic, with an outline fine enough for the

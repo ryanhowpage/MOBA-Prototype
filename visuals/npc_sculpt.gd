@@ -75,7 +75,7 @@ static func apply(model: Node3D, id: String, look: Array = []) -> bool:
 	var pieces: Array = res.get_meta("pieces", [])
 	if pieces.is_empty():
 		return false
-	if res.get_meta("signature", "") != SculptedBody.signature(model, followed_paths(pieces)):
+	if not SculptedBody.matches(res.get_meta("signature", ""), model, followed_paths(pieces)):
 		push_warning("NpcSculpt: %s model changed since its meshes were built; rebuild them" % id)
 		return false
 	# Resolve everything by path before the tree changes.

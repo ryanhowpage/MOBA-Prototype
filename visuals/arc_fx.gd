@@ -131,7 +131,9 @@ class Link extends Node3D:
 
 static func _span(a: Vector3, b: Vector3, width: float) -> Transform3D:
 	var way := b - a
-	var far := maxf(way.length(), 0.01)
-	way /= far
+	var dist := way.length()
+	var far := maxf(dist, 0.01)
+	# Two ends on one spot still need a sound direction.
+	way = way / dist if dist > 0.0001 else Vector3.UP
 	var turn := Basis(Quaternion(Vector3.UP, way)) if way.y > -0.999 else Basis(Vector3.RIGHT, PI)
 	return Transform3D(turn * Basis.from_scale(Vector3(width, far, width)), a)

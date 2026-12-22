@@ -146,6 +146,19 @@ func _run() -> void:
 	for mi in ally_meshes:
 		restored = restored and mi.material_overlay == fake
 	_check(restored, "the silhouette is back once the hover moves on")
+	# An ally that falls under the cursor lies there without its silhouette.
+	Champion._xray_mats["test"] = fake
+	hov.update(ally.global_position)
+	var worn := _outlined(ally)
+	ally._drop_xray()
+	hov.update(null)
+	var bare := true
+	for mi in ally_meshes:
+		bare = bare and mi.material_overlay == null
+	_check(worn and bare, "an ally that falls while outlined keeps no silhouette")
+	Champion._xray_mats.erase("test")
+	for mi in ally_meshes:
+		mi.material_overlay = fake
 	ally.targetable = false
 	hov.update(ally.global_position)
 	_check(hov.target == null, "an untargetable unit is not outlined")

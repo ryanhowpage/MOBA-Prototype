@@ -57,10 +57,12 @@ func _ready() -> void:
 	# the local player (online too, where this is a visual_only copy).
 	if source is Tower and target != null and target == Game.player:
 		Game.emit_fx("tower_aim", target, null, {"source": source})
-	# Online, puppet towers send no attack event: the bolt's visual copy plays
-	# the tower's shot sound (heavier as the ramp builds).
+	# Online, puppet towers send no attack event: the bolt's visual copy kicks
+	# the model and plays the shot sound (heavier as the ramp builds).
 	if visual_only and source is Tower and is_instance_valid(source):
 		Game.emit_fx("attack", source, null, {"target": target, "ranged": true, "rs": ramp_stage})
+		if source.puppet:
+			source.play_strike()
 	# Minion shots have their own look (the source is a puppet online, so
 	# this needs nothing from the server).
 	if source is Minion and is_instance_valid(source) and source.kind in ["caster", "cannon"]:
@@ -80,9 +82,20 @@ func _ready() -> void:
 		if _visual != null:
 			_look = "voyager"
 			_rec = AttackFx.look(source)
+			GunShots.from_muzzle(self, _visual, source)
 			return
+	if Game.presentation and source != null and is_instance_valid(source) and StrafeKit.owns(source) and GunShots.has_gun(source):
+		# Strafe's two guns fire different shots (visuals/strafe_guns.gd).
+		_look = "strafe"
+		_visual = Node3D.new()
+		add_child(_visual)
+		StrafeGuns.dress(self, _visual, source)
+		GunShots.from_muzzle(self, _visual, source)
+		return
 	if Game.presentation:
 		_build_bolt()
+		if source != null and is_instance_valid(source) and source.get("is_champion") == true:
+			GunShots.from_muzzle(self, _visual, source)
 
 
 ## Every other shot (towers, fountain turrets, pets, dummies) in the Lit
@@ -205,7 +218,8 @@ func _pose_minion_shot(to: Vector3, d: float) -> void:
 	if flat.length_squared() < 0.0001:
 		return
 	var dir := flat.normalized()
-	dir.y = (to.y / maxf(flat.length(), 0.01)) + slope
+	if _look != "strafe":  # hers fly level out of the barrel
+		dir.y = (to.y / maxf(flat.length(), 0.01)) + slope
 	_visual.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
 
 
@@ -228,6 +242,9 @@ func _process(delta: float) -> void:
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec)
 			Audio.play_attack_hit(target, _rec)
+		elif _look == "strafe":
+			if AbilityFx.enabled() and AbilityFx.viewer_sees(target):
+				StrafeGuns.hit(_visual, GunShots.landing(_visual.global_position, target), to)
 		elif _look == "bolt" and AbilityFx.enabled() and Game.world != null and AbilityFx.viewer_sees(target):
 			NpcFx.hit(Game.world, target.global_position, color, 0.5 + 0.1 * maxi(ramp_stage, 0))
 		if visual_only:
@@ -256,9 +273,9 @@ func _process(delta: float) -> void:
 		queue_free()
 	else:
 		if _look == "voyager":
-			if not _trailed:
+			if not _trailed and _visual.visible:  # hidden while still in the gun
 				_trailed = true
-				AttackFx.trail(self, _rec)
+				AttackFx.trail(_visual, _rec)
 			if Vector2(to.x, to.z).length_squared() > 0.0001:
 				_visual.basis = Basis.looking_at(-to.normalized(), Vector3.UP)
 		elif _visual != null:

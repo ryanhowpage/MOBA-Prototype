@@ -257,7 +257,8 @@ func _pose(delta: float) -> void:
 	_over = maxf(_over - delta, 0.0)
 	_twin = maxf(_twin - delta, 0.0)
 	# Guns sit in the hands every frame (the death slides them away).
-	for gun in [_gun_r, _gun_l]:
+	for i in 2:
+		var gun := _gun_r if i == 0 else _gun_l
 		gun.position = Vector3(0, -0.02, 0)
 		gun.rotation = Vector3.ZERO
 	_mag_r.position = Vector3(0, -0.08, -0.03)
@@ -273,7 +274,7 @@ func _pose(delta: float) -> void:
 	# Idle: every few seconds she spins the Right SMG round her finger, then
 	# tips the visor down to check the counter.
 	var cycle := fmod(time, 4.0)
-	var spin_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var spin_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 4.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	# Three full turns in the first 1.2 s, so the gun always ends level.
 	# A wind-up stops it at once: the arm would turn to make up for it.
 	_spin = TAU * 3.0 * ease01(cycle / 1.2) * spin_w if cycle < 1.2 and not winding_up else 0.0
@@ -289,20 +290,33 @@ func _pose(delta: float) -> void:
 		_spin = 0.0
 	# Attack: the next gun comes up to aim during the wind-up; on release
 	# that arm snaps up with the recoil and the shoulders twist into it.
-	var aim_arm: Node3D = arm_r if _next_right else arm_l
-	_arm(aim_arm, Vector3(-1.5, 0, 0.1 if _next_right else -0.1), windup_blend)
-	var kick_arm: Node3D = arm_r if _last_right else arm_l
-	var side := 1.0 if _last_right else -1.0
-	if attack_kick > 0.0:
-		var burst := absf(sin(attack_kick * PI * BURST))
-		if _last_both:
-			# Both arms snap up together, shoulders square.
-			arm_r.rotation = Vector3(-1.5 - 0.35 * burst * attack_kick, 0, -0.05)
-			arm_l.rotation = Vector3(-1.5 - 0.35 * burst * attack_kick, 0, 0.05)
-			torso.rotation.x -= 0.08 * attack_kick
-		else:
-			kick_arm.rotation = Vector3(-1.5 - 0.35 * burst * attack_kick, 0, 0.1 * side)
-			torso.rotation.y -= 0.25 * side * attack_kick
+	if time > 0.0:
+		var scan := sin(time * 1.9) * spin_w
+		var trail := gait_wave(-0.55)
+		_tails.rotation = Vector3(0.55 * run + 0.13 * scan, 0.0, 0.34 * trail + 0.19 * scan)
+		_chits.rotation = Vector3(-0.85 * torso.rotation.x + 0.18 * trail, 0.0, -0.28 * gait_wave())
+		arm_r.rotation.z -= 0.21 * spin_w * sin(PI * ease01(cycle / 1.2))
+		arm_l.rotation.x += 0.18 * scan - 0.14 * trail
+		arm_r.rotation.x += 0.14 * trail
+		head.rotation.y += 0.13 * scan
+		# Keep the firing arm up across the change of gun. The first
+		# 50 ms are level, then the barrel rises and eases home.
+		var aim := ease01(windup_blend) * (1.0 - ease01(attack_kick / 0.18))
+		var firing := ease01(attack_kick / 0.42)
+		var lift := sin(PI * ease01((0.74 - attack_kick) / 0.74))
+		var ready := Vector3(-PI * 0.5 - torso.rotation.x, -torso.rotation.y, 0.0)
+		var both := aim > 0.0 and next_both()
+		if _next_right or both:
+			_arm(arm_r, ready, aim)
+		if not _next_right or both:
+			_arm(arm_l, ready, aim)
+		ready.x -= 0.73 * lift
+		if _last_both or _last_right:
+			_arm(arm_r, ready, firing)
+		if _last_both or not _last_right:
+			_arm(arm_l, ready, firing)
+		torso.rotation.x -= 0.14 * lift
+		_tails.rotation.x += 0.28 * lift
 	_flash_r.visible = false
 	_flash_l.visible = false
 	if attack_kick > 0.3:
@@ -334,26 +348,28 @@ func _wrist(arm: Node3D) -> float:
 ## The ability poses, over the walk and idle. Returns extra visor glow.
 func _cast_pose() -> float:
 	var t := cast_t()
-	var w := cast_env()
+	var w := cast_env() * ease01(t / 0.15)
+	_tails.rotation.x += 0.48 * w
+	_chits.rotation.z += 0.36 * sin(TAU * t) * w
 	match cast_key:
 		"Q":
 			# Slide Step: drops into a low skid, lead leg out, both guns forward.
-			var go := ease01(t * 4.0)
-			hips.position.y -= 0.32 * go * w
-			hips.rotation.y += 0.55 * go * w
-			hips.rotation.z = 0.18 * go * w
+			var go := ease01(t / 0.17)
+			hips.position.y -= 0.25 * go * w
+			hips.rotation.y += 0.44 * go * w
+			hips.rotation.z = 0.12 * go * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.15, go * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.75, go * w)
 			torso.rotation.x -= 0.3 * go * w
-			torso.rotation.y -= 0.45 * go * w
+			torso.rotation.y -= 0.44 * go * w
 			_arm(arm_r, Vector3(-1.6, 0, 0.15), w)
 			_arm(arm_l, Vector3(-1.6, 0, -0.15), w)
 			return 0.5 * w
 		"W":
 			# Hot Mags: guns tipped in to the chest, both mags drop out, then
 			# fresh ones slam home and the guns snap back out.
-			var drop := ease01(t / 0.35)
-			var slam := ease01((t - 0.35) / 0.12)
+			var drop := ease01(t / 0.18)
+			var slam := ease01((t - 0.19) / 0.16)
 			var x := lerpf(-1.0, -1.7, slam)
 			_arm(arm_r, Vector3(x, 0, lerpf(0.55, 0.0, slam)), w)
 			_arm(arm_l, Vector3(x, 0, lerpf(-0.55, 0.0, slam)), w)
@@ -365,43 +381,63 @@ func _cast_pose() -> float:
 			return 1.5 * slam * w
 		"E":
 			# Pin Down: braced wide, both guns stacked forward, heavy recoil.
-			var brace := ease01(t * 4.0)
-			var rattle := sin(time * 55.0) * 0.12 * ease01((t - 0.15) * 6.0)
+			var brace := ease01(t / 0.17)
+			var rattle := sin(TAU * 5.0 * t) * 0.12 * ease01((t - 0.15) * 6.0)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.45, brace * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.35, brace * w)
 			leg_l.rotation.z = 0.15 * brace * w
 			leg_r.rotation.z = -0.15 * brace * w
-			hips.position.y -= 0.12 * brace * w
-			_arm(arm_r, Vector3(-1.55 - rattle, 0, -0.3), w)
-			_arm(arm_l, Vector3(-1.55 + rattle, 0, 0.3), w)
-			torso.rotation.x += (0.12 - rattle * 0.5) * w
-			var on := sin(time * 55.0) > 0.0 and t > 0.15
+			hips.position.y -= 0.065 * brace * w
+			_arm(arm_r, Vector3(-1.65 - absf(rattle), 0, -0.08), w)
+			_arm(arm_l, Vector3(-1.65 - absf(rattle), 0, 0.08), w)
+			torso.rotation.x += (0.08 - rattle * 0.5) * w
+			var on := sin(TAU * 5.0 * t) > 0.0 and t > 0.15
 			_flash_r.visible = on
 			_flash_l.visible = not on and t > 0.15
 			return 1.0 * w
 		"R":
 			# Overclock: guns crossed over the chest, muzzles up, then flung
 			# out wide to both sides with the head thrown back.
-			var cross := ease01(t / 0.25)
-			var fling := ease01((t - 0.25) / 0.15)
+			var cross := ease01(t / 0.1)
+			var fling := ease01((t - 0.1) / 0.1)
 			_arm(arm_r, Vector3(lerpf(-2.4, -1.5, fling), 0, lerpf(0.9, -1.35, fling)), w * cross)
 			_arm(arm_l, Vector3(lerpf(-2.4, -1.5, fling), 0, lerpf(-0.9, 1.35, fling)), w * cross)
 			torso.rotation.x -= 0.25 * fling * w
 			head.rotation.x -= 0.35 * fling * w
-			hips.position.y += 0.04 * fling * w
+			hips.position.y -= 0.05 * (1.0 - fling) * w
 			return 4.0 * fling * w
 	return 0.0
 
 
 ## Death: both guns slide off across the floor and the counters blink 00.
 func _death_extra(d: float) -> void:
-	var slide := ease01((d - 0.2) / 0.6)
-	_gun_r.position = Vector3(-0.25 * slide, -0.1 * slide, 0.55 * slide)
-	_gun_l.position = Vector3(0.25 * slide, -0.1 * slide, 0.45 * slide)
-	_gun_r.rotation = Vector3(0, 0, 2.5 * slide)
-	_gun_l.rotation = Vector3(0, 0, -2.0 * slide)
+	var settle := ease01(d / 0.35)
+	hips.position.y = hip_height - 0.25 * ease01(d / 0.4)
+	torso.rotation = torso.rotation.lerp(Vector3.ZERO, settle)
+	head.rotation = head.rotation.lerp(Vector3(0.18, 0.0, 0.0), settle)
+	_tails.rotation = Vector3(0.44, 0.0, -0.43 * death_side) * settle
+	_chits.rotation = Vector3(0.0, 0.0, -0.6 * death_side) * settle
+	_fist_r.rotation.x = _wrist(arm_r)
+	_fist_l.rotation.x = _wrist(arm_l)
+	_drop_smg(_gun_r, arm_r, d, -1.0)
+	_drop_smg(_gun_l, arm_l, d, 1.0)
 	_flash_r.visible = false
 	_flash_l.visible = false
-	var on := d < 0.25 or fmod(d * 8.0, 1.0) < 0.55
+	_visor_mat.emission_energy_multiplier = 1.3 * (1.0 - settle)
+	_stripe_mat.emission_energy_multiplier = 1.4 * (1.0 - settle)
+	_heat_mat.emission_energy_multiplier = 0.4 * (1.0 - settle)
+	var on := d < 0.25 or (d < 1.05 and fmod(d * 8.0, 1.0) < 0.55)
 	for i in 4:
 		_set_digit(i, 0, on)
+
+
+# Resolve the landing in floor space so the rolling wrists cannot drag a
+# released weapon through the ground. The two guns skid apart on their sides.
+func _drop_smg(gun: Node3D, arm: Node3D, d: float, side: float) -> void:
+	var release := ease01((d - 0.32) / 0.36)
+	var skid := 1.0 - pow(1.0 - clampf((d - 0.54) / 0.64, 0.0, 1.0), 3.0)
+	var hand := transform * BlendedBody.model_xform(self, gun.get_parent())
+	var grip := Transform3D(Basis(Vector3.RIGHT, _wrist(arm)), Vector3(0, -0.02, 0))
+	var flat := Basis(Vector3.UP, side * (0.25 + 0.65 * skid)) * Basis(Vector3.FORWARD, PI * 0.5 * side) * Basis(Vector3.RIGHT, -PI * 0.5)
+	var spot := Vector3(-death_side * 0.72 + side * (0.25 + 0.42 * skid), 0.055, 0.47 + 0.13 * skid)
+	gun.transform = grip.interpolate_with(hand.affine_inverse() * Transform3D(flat, spot), release)

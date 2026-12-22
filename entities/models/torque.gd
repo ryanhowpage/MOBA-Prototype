@@ -51,7 +51,7 @@ func _build() -> void:
 		"fidget": "chest", "fidget_every": 9.0, "fidget_len": 2.4, "bounce": 0.8,
 		"hip_roll": 0.4, "swagger": 0.7, "tilt": 0.7, "crouch": 0.1, "atk_lean": 0.9,
 		"atk_twist": 0.2, "atk_follow": 2.4, "cast_snap": 1.9, "cast_accent": "twist",
-		"cast_amp": 1.3,
+		"cast_amp": 0.24,
 	})
 	_rim_mat = DarkRelay.glow_mat(AMBER, 1.6)
 	_lamp_mat = DarkRelay.glow_mat(AMBER.lightened(0.2), 2.0)
@@ -125,30 +125,56 @@ func _pose(delta: float) -> void:
 	var red := c != null and c.redline_time > 0.0
 	var share := _spin_share()
 	# Heavy stomp: the whole body drops on each footfall.
-	hips.position.y -= 0.04 * absf(gait_wave()) * run
+	hips.position.y -= 0.012 * absf(gait_wave()) * run
 	torso.rotation.z += 0.05 * gait_wave() * run
 	arm_l.rotation = Vector3(-0.35 - gait_wave() * 0.15 * run, 0.0, 0.12)
 	arm_r.rotation = Vector3(-0.5 + gait_wave() * 0.15 * run, 0.0, -0.1)
 	# Idle: the spanner rests on his shoulder and rolls.
-	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var idle_w := still
 	_arm(arm_r, Vector3(-2.4, 0.0, -0.3), idle_w * 0.8)
 	torso.rotation.y += 0.06 * sin(time * 1.3) * idle_w
-	# Attack: a two-handed overhead blow.
-	_arm(arm_r, Vector3(-2.9, 0.0, -0.2), windup_blend)
-	_arm(arm_l, Vector3(-2.7, 0.0, 0.3), windup_blend)
-	if attack_kick > 0.0:
-		var blow := sin(PI * minf(attack_kick * 1.3, 1.0))
-		_arm(arm_r, Vector3(-0.6, 0.0, -0.1), blow)
-		_arm(arm_l, Vector3(-0.7, 0.0, 0.2), blow)
-		torso.rotation.x += 0.3 * blow
+	if time > 0.0:
+		var rev := flourish()
+		var piston := sin(time * 1.5)
+		var lag := sin(gait_phase - 0.65) * run
+		var exhaust := 0.5 + 0.5 * sin(time * 13.0)
+		arm_r.rotation.x += (-0.14 * piston - 0.38 * rev) * still
+		arm_r.rotation.z -= (0.07 * piston + 0.19 * rev) * still
+		arm_l.rotation.x += 0.76 * rev - 0.27 * step * run
+		torso.rotation.z += 0.085 * lag
+		head.rotation.y += 0.21 * rev - 0.08 * lag
+		_jaw.rotation.x = 0.044 * (1.0 + piston) + 0.14 * rev
+		_cap_l.rotation.x = -0.28 * exhaust - 0.38 * rev
+		_cap_r.rotation.x = -0.24 * (1.0 - exhaust) - 0.34 * rev
+		_chain.rotation = Vector3(-0.16 * absf(lag) - 0.32 * attack_kick, 0.0, 0.24 * lag + 0.06 * piston)
+		_rag.rotation = Vector3(0.34 * run + 0.22 * lag + 0.23 * attack_kick, 0.0, -0.18 * lag)
+		_lever.rotation.x = 0.0
+	# Two fists meet above the cab. The impact takes precedence over any
+	# remaining wind-up, then the heavy jaw carries on below the fists.
+	if time > 0.0:
+		var strike := ease01(attack_kick / 0.74)
+		var draw := ease01(windup_blend) * (1.0 - strike)
+		var follow := sin(PI * clampf((1.0 - attack_kick) / 0.46, 0.0, 1.0)) * strike
+		torso.rotation.x += -0.26 * draw + 0.24 * strike + 0.09 * follow
+		torso.rotation.y += -0.22 * draw + 0.19 * strike
+		hips.position.y -= 0.042 * strike
+		_arm(arm_r, Vector3(-2.67, 0.0, 0.48), draw)
+		_arm(arm_l, Vector3(-2.58, 0.0, -0.57), draw)
+		_arm(arm_r, Vector3(-1.41 + 0.27 * follow, 0.0, 0.53), strike)
+		_arm(arm_l, Vector3(-1.34 + 0.27 * follow, 0.0, -0.55), strike)
 	var glow := 1.4 + 1.8 * share + 0.6 * windup_blend
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
 	# The flywheel idles, and spins faster as spin builds (much faster in Redline).
-	_spin += delta * (2.0 + 10.0 * share + (14.0 if red else 0.0))
+	var speed := 2.0 + 10.0 * share + (14.0 if red else 0.0)
+	if not dying:
+		_spin += delta * speed
 	# The flywheel surges as he squares up, chest out (idle flourish), as
 	# an offset so the spin comes back to where it was.
 	_wheel.rotation.x = _spin + 1.2 * flourish()
+	if cast_key == "W" and cast_pulse > 0.0:
+		# Hold the angle reached on contact, then release the stored turn.
+		_wheel.rotation.x -= speed * cast_len * maxf(cast_t() - 0.18, 0.0) * cast_env()
 	var col := AMBER.lerp(REDLINE, 1.0 if red else 0.0)
 	_rim_mat.emission = col
 	_rim_mat.albedo_color = col
@@ -158,50 +184,81 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.08
 
 
-## The ability poses, over the walk and idle. Returns extra rim glow.
+## The rigid spanner follows the shoulder throughout each move.
 func _cast_pose() -> float:
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.17) * cast_env()
+	var hit := sin(PI * clampf((t - 0.13) / 0.28, 0.0, 1.0)) * w
 	match cast_key:
 		"Q":
-			# Spanner Swing: a wide two-handed horizontal sweep.
-			var sweep := ease01(t / 0.3)
-			_arm(arm_r, Vector3(-1.5, lerpf(1.2, -1.2, sweep), -0.4), w)
-			_arm(arm_l, Vector3(-1.4, lerpf(1.0, -1.2, sweep), 0.4), w)
-			torso.rotation.y += lerpf(0.7, -0.8, sweep) * w
+			# Meet in front, sweep past the far shoulder, then unwind.
+			var arc := ease01((t - 0.05) / 0.36)
+			var turn := lerpf(-0.85, 1.12, arc)
+			torso.rotation.y += turn * w
+			head.rotation.y -= 0.4 * turn * w
+			torso.rotation.x += 0.13 * hit
+			_arm(arm_r, Vector3(-1.72 + 0.32 * arc, 0.0, 0.56), w)
+			_arm(arm_l, Vector3(-1.65 + 0.32 * arc, 0.0, -0.58), w)
+			_chain.rotation.z -= 0.56 * sin(PI * t) * w
+			_rag.rotation.z += 0.48 * turn * w
 			return 2.0 * w
 		"W":
-			# Clutch: slams the chest lever down; gears lock with a jolt.
-			var slam := ease01(t / 0.15)
-			_lever.rotation.x = -1.4 * slam * w
-			_arm(arm_l, Vector3(-1.2 + 0.6 * slam, 0.0, -0.6), w)
-			hips.position.y -= 0.06 * sin(PI * clampf(t / 0.3, 0.0, 1.0)) * w
+			# Slap the clutch, then lock both shoulders against the load.
+			var press := ease01((t - 0.05) / 0.14)
+			_lever.rotation.x = -(0.39 * press * w + 0.13 * hit)
+			_arm(arm_l, Vector3(-1.66 + 0.8 * press, -0.46, -0.23), w)
+			_arm(arm_r, Vector3(-2.61 + 0.24 * press, 0.08, -0.37), w)
+			torso.rotation.z -= 0.16 * w
+			torso.rotation.x += 0.15 * w + 0.11 * hit
+			hips.position.y -= 0.035 * w + 0.024 * hit
+			_chain.rotation.x -= 0.38 * hit
 			return 1.5 * w
 		"E":
-			# Lug Wrench: hooks forward with the spanner jaw, then hauls back.
-			var reach := sin(PI * clampf(t / 0.25, 0.0, 1.0))
-			var haul := ease01((t - 0.2) / 0.3)
-			_arm(arm_r, Vector3(-1.6 * reach - 0.6 * haul, 0.0, -0.1), w)
-			torso.rotation.y -= 0.5 * haul * w
-			torso.rotation.x += 0.2 * reach * w - 0.15 * haul * w
+			# Drive the right shoulder forward, catch, and rake past the hip.
+			var haul := ease01((t - 0.21) / 0.32)
+			var reach := 1.0 - haul
+			_arm(arm_r, Vector3(-1.85 + 1.17 * haul, -0.73 * haul, 0.08 - 0.52 * haul), w)
+			_arm(arm_l, Vector3(0.62 - 2.03 * haul, 0.0, 0.44), w)
+			torso.rotation.y += (0.55 * reach - 0.72 * haul) * w
+			torso.rotation.x += (0.31 * reach - 0.22 * haul) * w
+			_rag.rotation.x += 0.57 * hit
+			_chain.rotation.x -= 0.51 * haul * w
 			return 1.5 * w
 		"R":
-			# Redline: arms thrown wide, a roar, then a stamp.
-			var roar := ease01(t / 0.2)
-			var stamp := sin(PI * clampf((t - 0.3) / 0.25, 0.0, 1.0))
-			_arm(arm_l, Vector3(-1.2, 0.0, 1.3), roar * w)
-			_arm(arm_r, Vector3(-1.2, 0.0, -1.3), roar * w)
-			head.rotation.x -= 0.3 * roar * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, stamp * w)
-			hips.position.y -= 0.08 * stamp * w
+			# Spread from the shoulders, keeping the rear jaw clear of the cab.
+			var lift := sin(PI * clampf((t - 0.12) / 0.27, 0.0, 1.0)) * w
+			var stamp := sin(PI * clampf((t - 0.36) / 0.2, 0.0, 1.0)) * w
+			_arm(arm_l, Vector3(-2.17 + 0.6 * stamp, 0.0, 1.22), w)
+			_arm(arm_r, Vector3(-2.31 + 0.5 * stamp, -0.49, -0.52), w)
+			head.rotation.x -= 0.29 * w
+			_jaw.rotation.x += 0.73 * w + 0.12 * hit
+			torso.rotation.x += -0.23 * w + 0.34 * stamp
+			torso.rotation.z -= 0.17 * lift
+			leg_l.rotation.x -= 0.72 * lift
+			leg_l.position.y += 0.09 * lift
+			hips.position.y -= 0.052 * stamp
+			_cap_l.rotation.x -= 0.88 * w
+			_cap_r.rotation.x -= 0.82 * w
+			_chain.rotation.z += 0.45 * stamp
+			_rag.rotation.x += 0.68 * stamp
 			return 4.0 * w
 	return 0.0
 
 
-## Death: the flywheel winds down, its glow fading, and he slumps forward.
+## Decelerate from the last live wheel angle. The integrated speed curve
+## reaches zero before the rig disappears, independent of the frame count.
 func _death_extra(d: float) -> void:
-	var wind := 1.0 - ease01(d / 1.2)
-	_spin += 0.2 * wind
-	_wheel.rotation.x = _spin
+	var coast := clampf(d / 0.82, 0.0, 1.0)
+	var wind := 1.0 - ease01(coast)
+	var fall := ease01(d / 0.6)
+	var clank := sin(PI * clampf((d - 0.62) / 0.18, 0.0, 1.0))
+	_wheel.rotation.x = _spin + 3.6 * coast * (1.0 - coast * coast * (1.0 - 0.5 * coast))
 	_rim_mat.emission_energy_multiplier = 3.0 * wind
-	_lamp_mat.emission_energy_multiplier = 2.0 * (1.0 - ease01((d - 0.5) / 0.6))
+	_lamp_mat.emission_energy_multiplier = 2.0 * (1.0 - ease01((d - 0.42) / 0.36))
+	_arm(arm_r, Vector3(-1.94, -0.38, -0.53), fall)
+	_jaw.rotation.x = 0.31 * fall - 0.14 * clank
+	_cap_l.rotation.x = -0.52 * clank
+	_cap_r.rotation.x = -0.34 * clank
+	_rag.rotation.x = 0.87 * fall + 0.37 * clank
+	_rag.rotation.z = 0.13 * fall
+	_chain.rotation = Vector3(-0.3 * fall, 0.0, 0.28 * clank)

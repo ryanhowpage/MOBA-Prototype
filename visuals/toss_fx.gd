@@ -12,6 +12,8 @@ static var _meshes := {}
 class Thrown extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## Roughly how high the pieces fly.
+	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
@@ -50,6 +52,7 @@ static func fling(root: Node3D, mesh: Mesh, low: Color, high: Color, count: int,
 		mm.set_instance_custom_data(i, Color(float(opts.get("delay", 0.0)) + 0.05 * odd, life * (0.75 + 0.35 * odd), RiseFx.odd(i + 9), opts.get("heat", 0.6)))
 	var n := Thrown.new()
 	n.name = "Thrown"
+	n.tall = at.y + up_v * up_v / (2.0 * float(opts.get("gravity", 14.0)))
 	n.multimesh = mm
 	n.custom_aabb = AABB(at - Vector3(4, 2, 4), Vector3(8, 7, 8))
 	n.mat = ShaderMaterial.new()

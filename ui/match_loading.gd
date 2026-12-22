@@ -274,6 +274,8 @@ func warm(rows: Array) -> bool:
 		_warm_mesh(stage, mat)
 	for mix in MAT_MIXES:
 		_warm_mesh(stage, mix_material(mix))
+	# What recalls, deaths and Reactor Modules are drawn with.
+	MomentKit.warm(stage)
 	# Shaders built in code rather than loaded from visuals/shaders/.
 	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
 		var mat := ShaderMaterial.new()
@@ -390,8 +392,11 @@ static func _warm_signature(root: Node3D, id: String) -> void:
 	PlacedGear.warm(root, id)
 	match id:
 		"geyser":
-			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
-			GeyserFx._shards(root, Vector3.ZERO, 5, 0.2)
+			GeyserFx._chips(root, 3, Vector3.ZERO)
+		"gyre", "oort":
+			VeilFx.raise(root, ["FFFFFF", "FFFFFF", "FFFFFF"], 1.0, 1.0, 1.0)
+			if id == "oort":
+				OrbitBelt.Oort.sheet(root, 1.0, 1.0, 1.0)
 		"coupler":
 			var chain := CouplerFx.LinkLines.new()
 			chain.process_mode = Node.PROCESS_MODE_DISABLED

@@ -14,9 +14,11 @@ extends RefCounted
 ## spell.gd and item.gd work the same way for every "spell:" and "item:" key.
 ##
 ## Tools: FlameFx (fire), PuffFx (dust, snow, steam, gas), StrandFx (glowing
-## lines, hoops, spirals, cords and ropes), RiseFx (ice, plating, torn deck),
-## and AbilityFx's own particles, beams and rings. See
-## tests/voyager_fx_stage.gd to look at it.
+## lines, hoops, spirals, cords and ropes), ArcFx (lightning), RayFx (thick
+## beams), TideFx (water), RiseFx (ice, plating, torn
+## deck), BeltFx (pieces that circle), TossFx (pieces thrown), PathFx (what a
+## shot or dash leaves along its path), and AbilityFx's own particles, beams and
+## rings. See tests/voyager_fx_stage.gd to look at it.
 
 ## The kit's ground shader and pattern names; a name's place is its number.
 var shader: Shader
@@ -123,9 +125,11 @@ func idle(_root: Node3D, _rec: Dictionary, _champ) -> void:
 
 ## Something the ability puts in the world: a Pickup (crates), a Construct
 ## (beacons, walls), a CorridorEffect, a LineHazard (`root` runs +Z along it),
-## a Mirror, a VisionDome or a LightBeam while it charges. Adds the glow, trail
-## or landing under `root`. True when the plain floor drawing
-## should stay away.
+## a Mirror, a VisionDome, a LightBeam while it charges, a BeamEffect, a
+## LensEffect or a SignalHop (a homing shot; `root` flies with it). Adds the
+## glow, trail or landing under `root`. True when the plain floor drawing should
+## stay away; for a beam, a lens or a hop, when the kit draws all of the light
+## itself. A beam keeps thin edges at its real width.
 func dress(_thing, _root: Node3D, _rec: Dictionary) -> bool:
 	return false
 

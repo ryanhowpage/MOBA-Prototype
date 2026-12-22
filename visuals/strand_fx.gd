@@ -217,8 +217,12 @@ class Cord extends Node3D:
 	func _let_go() -> bool:
 		return _t > min_life and not held.is_null() and (not held.is_valid() or not held.call())
 
+	## A shot hides its head in the fog, not itself, so ask about the ground
+	## under it.
 	func _seen(n: Node3D) -> bool:
-		return AbilityFx.viewer_sees(n) if n is Unit else n.is_visible_in_tree()
+		if n is Unit:
+			return AbilityFx.viewer_sees(n)
+		return n.is_visible_in_tree() and (not n is Skillshot or Game.viewer_sees_landing(n.team, n.global_position))
 
 
 ## Ties a cord from `from` to `to`. `glow` colors light it like plasma; `rope`
@@ -231,6 +235,8 @@ static func cord(from, to, life: float, glow: Array, rope := [], width := 0.3) -
 	c.from = from
 	c.to = to
 	c.life = life
+	# From its first frame on, not only from its first _process.
+	c.visible = c._seen(from) and c._seen(to)
 	if not AbilityFx.spawn_into_world(c, from.global_position):
 		return null
 	var one := Transform3D.IDENTITY

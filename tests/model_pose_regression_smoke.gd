@@ -47,7 +47,7 @@ func _run() -> void:
 	add_child(torque)
 	_cast(torque, "W")
 	_advance(torque, 12)
-	_check(torque._lever.rotation.x < -0.5, "Clutch pulls the lever down")
+	_check(torque._lever.rotation.x < -0.35, "Clutch pulls the lever down")
 	_cast(torque, "Q")
 	_advance(torque, 60)
 	_check(is_zero_approx(torque._lever.rotation.x), "interrupting Clutch releases the lever")
@@ -56,11 +56,14 @@ func _run() -> void:
 	add_child(klaxon)
 	_cast(klaxon, "Q")
 	_advance(klaxon, 6)
-	_check(klaxon._horns[0].scale.x > 1.1, "Siren Pulse enlarges the horns")
+	var rock: float = klaxon.torso.rotation.x
+	_check(rock < -0.1, "Siren Pulse rocks him back (%.2f)" % rock)
+	_check(absf(klaxon._horns[0].rotation.x + rock) < 0.1, "the horns stay level as he rocks back (%.2f)" % klaxon._horns[0].rotation.x)
 	_cast(klaxon, "W")
 	_advance(klaxon, 60)
+	# Only the slow idle sway is left.
 	for horn in klaxon._horns:
-		_check(horn.scale.is_equal_approx(Vector3.ONE) and is_zero_approx(horn.rotation.x), "horns reset")
+		_check(horn.scale.is_equal_approx(Vector3.ONE) and absf(horn.rotation.x) < 0.1, "horns reset")
 
 	klaxon.on_death()
 	_advance(klaxon, 48)

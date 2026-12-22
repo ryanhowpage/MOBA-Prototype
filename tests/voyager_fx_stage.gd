@@ -193,7 +193,8 @@ func _film(id: String) -> void:
 			var clock := EpochClock.find(enemy, p)
 			while key == "P" and is_instance_valid(clock) and clock.left > 0.1:
 				await _frames(1)
-		if key != "P" and p.abilities[key].kind.begins_with("ally_"):
+		var helps: bool = key != "P" and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind == "belt_lend")
+		if helps:
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
@@ -219,7 +220,14 @@ func _film(id: String) -> void:
 			StackMarks.add(p, enemy, 3, 3, 6.0)
 		await _frames(12)
 		var life := 1.1
-		if key == "P":
+		if key == "P" and p.belt != null:
+			# Oort's passive: a shot breaks one of her shards.
+			p.belt.break_one()
+		elif key == "P" and p.geyser != null:
+			# Geyser's passive: a crack opens and erupts under the enemy.
+			p.geyser.crack(p, enemy.global_position)
+			life = 2.2
+		elif key == "P":
 			# An aura passive helps an ally, the rest go off on an enemy.
 			if stance == "night":
 				p.swap_stance()
@@ -238,7 +246,7 @@ func _film(id: String) -> void:
 				# Photon needs a mirror to step to and to split her beam.
 				Mirror.place(p, Vector3(1.0, 0, -1.7), 8.0, 2, id + ":Q")
 				await _frames(10)
-			var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+			var aim: Vector3 = ally.global_position if helps else enemy.global_position
 			if id == "drone_druid" and key == "R":
 				aim = Vector3(1.5, 0, 0.2)
 			if not p.cast(key, aim):

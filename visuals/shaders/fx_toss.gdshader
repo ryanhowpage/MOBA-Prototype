@@ -5,6 +5,9 @@ shader_type spatial;
 // INSTANCE_CUSTOM is (delay, life, seed, heat); COLOR is its speed in m/s and, in
 // alpha, how high it starts.
 render_mode cull_disabled;
+// Marks its pixels like a unit's body (Unit.mark_xray_blocker), so a piece passing
+// in front of an allied Voyager doesn't set off its see-through-walls silhouette.
+stencil_mode write, 1;
 
 uniform vec4 low : source_color = vec4(0.35, 0.38, 0.45, 1.0);
 uniform vec4 high : source_color = vec4(1.0, 0.5, 0.8, 1.0);
