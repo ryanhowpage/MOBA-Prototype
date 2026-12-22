@@ -452,7 +452,34 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	screen.show_tab(CollectionScreen.VOYAGERS)
 	screen._show_state()
 	_check(br._part[at.call("epoch")] == "Owned" and br.champion() == br.champions()[at.call("epoch")] and not br._open.visible, "a Voyager you open moves to Owned and stays picked")
-	screen.close()
+	# Trying a look on or asking to spend a Key counts as picking the Voyager
+	# the screen opened with: an answer must not undo either.
+	br._chosen = false
+	br._selected = br._shown[0]
+	screen._show_state()
+	var first := AccountProgress.voyager_id(br.champion())
+	br.look_at_skin(VoyagerSkins.of(first)[0])
+	screen._show_state()
+	_check(br._look == VoyagerSkins.of(first)[0], "an answer keeps a look tried on before picking anyone")
+	br.set_chip("own", "Unowned", true)
+	br._chosen = false
+	br._on_open()
+	screen._show_state()
+	_check(br._asked and br._open.text.begins_with("Spend 1 Key"), "an answer keeps the Key question (%s)" % br._open.text)
+	br.clear_filters()
+	# Hidden pages leave Esc and the clock alone.
+	screen.show_tab(CollectionScreen.ITEMS)
+	(screen.page(CollectionScreen.ITEMS) as ItemsScreen).open_reactor()
+	screen.show_tab(CollectionScreen.DRAFT)
+	var draft: DraftTool = screen.page(CollectionScreen.DRAFT)
+	draft.show_tab(2)
+	screen.show_tab(CollectionScreen.VOYAGERS)
+	var step := draft.mock_step
+	for f in 5:
+		draft._process(60.0)
+	_check(draft.mock_step == step, "a hidden mock draft waits")
+	await _key(KEY_ESCAPE)
+	_check(not screen.visible, "a Reactor left open in Items And Builds doesn't take the Voyagers tab's Esc")
 	OS.set_environment("RELAY_SESSION_TOKEN", "")
 	OS.set_environment("RELAY_ACCOUNTS_URL", url)
 	AccountSession._loaded = false

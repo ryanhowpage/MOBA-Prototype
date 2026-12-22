@@ -1109,6 +1109,7 @@ func _show_own() -> void:
 
 ## The first press asks, the second spends the Key.
 func _on_open() -> void:
+	_chosen = true
 	if not _asked:
 		_asked = true
 		_show_own()
@@ -1121,6 +1122,7 @@ func _on_open() -> void:
 
 ## Puts a look on the model without wearing it yet.
 func look_at_skin(skin: String) -> void:
+	_chosen = true
 	_look = skin
 	_asked_look = false
 	_show_look()

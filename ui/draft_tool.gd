@@ -1611,7 +1611,8 @@ func _think_refresh() -> void:
 
 
 func _process(delta: float) -> void:
-	if mock == null or tab != 2 or mock_step >= mock.steps.size():
+	# The mock draft waits while another tab or the Profile is on top.
+	if not is_visible_in_tree() or mock == null or tab != 2 or mock_step >= mock.steps.size():
 		return
 	var s: Dictionary = mock.steps[mock_step]
 	if s.team != player_team:

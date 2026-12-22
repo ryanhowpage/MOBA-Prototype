@@ -1007,11 +1007,6 @@ func _refresh_chip() -> void:
 		_chip.show_state(AccountProgress.current())
 
 
-## Opens the Draft Tool (ui/draft_tool.gd) over the menu.
-func open_draft_tool() -> void:
-	_cover_with(DraftTool.new())
-
-
 ## Closes the Collection, which shows the menu buttons again.
 func close_collection() -> void:
 	if _collection != null:
