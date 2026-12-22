@@ -33,6 +33,10 @@ var motes := true
 ## the plain rings, shells, beams and arrivals are drawn with it (the kits
 ## for spells and items, whose keys share one file each).
 var plain := true
+## How wide its shots are when they hop from unit to unit (SignalHop), and
+## whether those leave the recipe's motes behind them.
+var hop_size := 0.5
+var hop_trail := false
 
 ## Recipe key or Voyager id -> its kit, or null.
 static var _kits := {}

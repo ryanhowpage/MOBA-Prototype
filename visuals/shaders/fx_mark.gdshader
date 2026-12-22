@@ -54,7 +54,7 @@ void vertex() {
 }
 
 void fragment() {
-	float edge = pow(1.0 - min(abs(dot(NORMAL, VIEW)), 1.0), 2.5);
+	float edge = pow(max(1.0 - abs(dot(NORMAL, VIEW)), 0.00001), 2.5);
 	float beat = 0.5 + 0.5 * sin(TIME * 8.0);
 	// Running out: the light stutters, so it reads at a glance.
 	float blink = mix(1.0, step(0.45, fract(TIME * 4.0)) * 1.3, warn);
