@@ -55,3 +55,48 @@ def coat(r):  # a long coat or cape
 @sound("bodies/move_hose", "step", 4)
 def hose(r):  # rubber hoses and buckles on a pressure suit
     return room(r, mix(cloth(r, 0.18, 0.9) * 0.8, at(strike(r, "steel", 1500 * r.uniform(0.8, 1.2), 0.1, 0.5, 0.08), r.uniform(0, 0.08)) * 0.3, gas(r, 0.12, 3000, 0.8, [(0, 0.6), (0.12, 0)]) * 0.12), "tight")
+
+
+@sound("bodies/step_light", "step", 4)
+def light(r):  # a small, quick foot in a thin sole
+    toe = mix(bp(pink(r, 0.05), 500, 3200) * decay(0.05, 0.009) * 1.6, thump(0.08, 190, 110, 0.016, 1.0) * 0.7)
+    return room(r, mix(toe, deck(r, 330, 0.16), cloth(r, 0.1, 0.2) * 0.2), "tight")
+
+
+@sound("bodies/step_mech", "step", 4)
+def mech(r):  # tons of machine: a piston lets go, then the whole foot lands
+    hiss = gas(r, 0.13, 2100, 0.8, [(0, 0.2), (0.05, 1), (0.13, 0)]) * 0.3
+    foot = mix(thump(0.3, 105, 40, 0.075, 1.8) * 1.2, strike(r, "iron", 118 * r.uniform(0.92, 1.08), 0.35, 0.6, 0.3) * 0.7,
+               strike(r, "plate", 205 * r.uniform(0.92, 1.08), 0.3, 0.6, 0.35) * 0.5, smack(r, 0.05, 300, 2600, 0.012) * 0.5)
+    settle = strike(r, "plate", 480 * r.uniform(0.9, 1.1), 0.12, 0.5, 0.2) * 0.22
+    return room(r, mix(hiss, at(foot, 0.04), at(settle, 0.15)), "deck")
+
+
+@sound("bodies/step_stone", "step", 4)
+def stone(r):  # a foot of rock, and the grit it leaves
+    return room(r, mix(thump(0.24, 120, 46, 0.06, 1.6), strike(r, "stone", 165 * r.uniform(0.9, 1.1), 0.24, 0.8, 1.2) * 0.8,
+                       at(rubble(r, 0.22, 700), 0.03) * 0.35, deck(r, 130, 0.25)), "tight")
+
+
+@sound("bodies/step_claw", "step", 4)
+def claw(r):  # six legs: three hard points, one after the other
+    tip = lambda: mix(strike(r, "stone", r.uniform(420, 700), 0.1, 0.9, 0.7), thump(0.09, 170, 80, 0.02, 1.0) * 0.8, smack(r, 0.02, 900, 6000, 0.004) * 0.4)
+    return room(r, mix(tip(), at(tip(), r.uniform(0.045, 0.06)) * 0.8, at(tip(), r.uniform(0.1, 0.125)) * 0.65, deck(r, 190, 0.2)), "tight")
+
+
+@sound("bodies/move_gear", "step", 4)
+def gear(r):  # pouches, buckles and tools on a harness
+    tick = lambda: strike(r, "steel", r.uniform(1300, 2600), 0.08, 0.5, 0.06) * r.uniform(0.3, 0.7)
+    return room(r, mix(cloth(r, 0.16, 0.6) * 0.8, at(tick(), r.uniform(0.0, 0.04)) * 0.4, at(tick(), r.uniform(0.06, 0.13)) * 0.35), "tight")
+
+
+@sound("bodies/move_brass", "step", 4)
+def brass(r):  # small clockwork: a ratchet tick and a hoop that sings a little
+    tick = lambda f: strike(r, "steel", f * r.uniform(0.96, 1.04), 0.06, 0.8, 0.05)
+    return room(r, mix(tick(2200) * 0.7, at(tick(1650), 0.07) * 0.6, strike(r, "bell", 880 * r.uniform(0.98, 1.02), 0.3, 0.3, 0.12, 0.002) * 0.22), "tight")
+
+
+@sound("bodies/move_scrap", "step", 4)
+def scrap(r):  # loose metal held on by a magnetic field
+    bit = lambda q: strike(q, "plate", q.uniform(500, 1900), 0.12, 0.7, 0.2)
+    return room(r, scatter(r, 0.2, 34, bit, [(0, 1), (0.2, 0.3)]), "tight")

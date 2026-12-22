@@ -4,10 +4,10 @@ Run:  python3 tools/sfx_gen/build.py [kit or sound name ...]
 
 Each file in kits/ owns the sounds it lists and nothing else, so two people
 can work on two Voyagers at once. A sound is a function of its own random
-generator, registered with @sound(name, lufs, takes, loop):
+generator, registered with @sound(name, kind, takes, loop):
 
   name   the file under audio/sfx/, without .wav
-  lufs   how loud it is (studio.loudness), LEVEL has the usual values
+  kind   how loud it is: a row of LEVEL, or a loudness of its own (studio.loudness)
   takes  how many versions; the extra ones are <name>_v2.wav, <name>_v3.wav
          and the game picks one at random, never the same twice in a row
   loop   seamless loop (its .wav.import gets loop_mode 2)
@@ -36,7 +36,7 @@ sys.modules.setdefault("build", sys.modules[__name__])
 
 def sound(name, kind="cast", takes=1, loop=False):
     def add(fn):
-        SOUNDS[name] = dict(fn=fn, lufs=LEVEL[kind], takes=takes, loop=loop, kit=fn.__module__.split(".")[-1])
+        SOUNDS[name] = dict(fn=fn, lufs=LEVEL.get(kind, kind), takes=takes, loop=loop, kit=fn.__module__.split(".")[-1])
         return fn
     return add
 
