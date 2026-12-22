@@ -16,6 +16,9 @@ extends RefCounted
 ## nothing from the gun (Vesper's mine) are left out on purpose. "dim" lowers
 ## the steady glow of the gun's own lit parts, {material variable: share kept},
 ## so the light that travels stands out from them.
+## "attack" is how many of the guns one basic attack lights (1 when left out;
+## 0 for a weapon that only an ability fires). "at" picks one gun when the
+## model script keeps them in an array.
 ## Beepis's own script drives its laser (entities/models/beepis.gd), because
 ## Charged Slug and Courier's Rhythm change it.
 const ROWS := {
@@ -24,7 +27,7 @@ const ROWS := {
 		"guns": [{"node": "_gun", "path": [Vector3(0, 0, 0.84), Vector3(0, 0, 1.94)],
 			"openings": [Vector3(0, 0, 0.956), Vector3(0, 0, 1.098), Vector3(0, 0, 1.24), Vector3(0, 0, 1.382),
 				Vector3(0, 0, 1.524), Vector3(0, 0, 1.666), Vector3(0, 0, 1.845)],
-			"color": Color("FF4FB0"), "shot": "slug", "radius": 0.085, "exit": 0.07}],
+			"color": Color("FF4FB0"), "shot": "slug", "radius": 0.05, "exit": 0.07}],
 		"dim": {"_charge_mat": 0.22},
 		"casts": {"Q": [1.7, 0.05], "R": [2.3, 0.11]},
 	},
@@ -32,7 +35,7 @@ const ROWS := {
 	"photon": {
 		"guns": [{"node": "_rifle", "path": [Vector3(0, 0.02, 0.3), Vector3(0, 0.02, 0.93)],
 			"openings": [Vector3(0, 0.02, 0.388), Vector3(0, 0.02, 0.557), Vector3(0, 0.02, 0.721)],
-			"color": Color("FFE66B"), "shot": "beam", "radius": 0.085, "exit": 0.05}],
+			"color": Color("FFE66B"), "shot": "beam", "radius": 0.055, "exit": 0.05}],
 		"dim": {"_barrel_mat": 0.35},
 		"casts": {"R": [2.4, 0.8]},
 	},
@@ -42,12 +45,65 @@ const ROWS := {
 		"guns": [
 			{"node": "_gun_r", "path": [Vector3(0, -0.27, 0.062), Vector3(0, -0.425, 0.062)],
 				"openings": [Vector3(0, -0.321, 0.062), Vector3(0, -0.352, 0.062)],
-				"color": Color(1.0, 0.5, 0.18), "shot": "slug", "radius": 0.042, "exit": 0.03},
+				"color": Color(1.0, 0.5, 0.18), "shot": "slug", "radius": 0.032, "exit": 0.03},
 			{"node": "_gun_l", "path": [Vector3(0, -0.27, 0.062), Vector3(0, -0.425, 0.062)],
 				"openings": [Vector3(0, -0.321, 0.062), Vector3(0, -0.352, 0.062)],
-				"color": Color(0.6, 0.92, 1.0), "shot": "slug", "radius": 0.042, "exit": 0.03},
+				"color": Color(0.6, 0.92, 1.0), "shot": "slug", "radius": 0.032, "exit": 0.03},
 		],
 		"casts": {"E": [1.6, 0.06]},
+	},
+	# Twin pistols, the accelerator tube open between three hoops. The right
+	# one fires; both do for Lead Shot and while Causality Loop replays.
+	"tachyon": {
+		"guns": [
+			{"node": "_guns", "at": 0, "path": [Vector3(0, -0.006, 0.235), Vector3(0, -0.006, 0.575), Vector3(0, 0.046, 0.6), Vector3(0, 0.046, 0.65)],
+				"openings": [Vector3(0, -0.006, 0.29), Vector3(0, -0.006, 0.41), Vector3(0, -0.006, 0.53)],
+				"color": Color("FFD540"), "shot": "plasma", "radius": 0.022, "exit": 0.04},
+			{"node": "_guns", "at": 1, "path": [Vector3(0, -0.006, 0.235), Vector3(0, -0.006, 0.575), Vector3(0, 0.046, 0.6), Vector3(0, 0.046, 0.65)],
+				"openings": [Vector3(0, -0.006, 0.29), Vector3(0, -0.006, 0.41), Vector3(0, -0.006, 0.53)],
+				"color": Color("FFD540"), "shot": "plasma", "radius": 0.022, "exit": 0.04},
+		],
+		"attack": 1,
+		"casts": {"W": [1.8, 0.05]},
+	},
+	# A ribbed fore-end: the light shows between the ribs.
+	"vela": {
+		"guns": [{"node": "_rifle", "path": [Vector3(0, 0.018, 0.3), Vector3(0, 0.018, 0.93)],
+			"openings": [Vector3(0, 0.018, 0.371), Vector3(0, 0.018, 0.423), Vector3(0, 0.018, 0.475), Vector3(0, 0.018, 0.527),
+				Vector3(0, 0.018, 0.579)],
+			"color": Color("A6E4FF"), "shot": "beam", "radius": 0.034, "exit": 0.05}],
+		"casts": {"Q": [1.8, 0.05]},
+	},
+	# A laser designator: coolant windows down the side, into the lens drum.
+	"payload": {
+		"guns": [{"node": "_rifle", "path": [Vector3(0, -0.15, 0.082), Vector3(0, -0.46, 0.062)],
+			"openings": [Vector3(0, -0.19, 0.08), Vector3(0, -0.24, 0.077), Vector3(0, -0.29, 0.073), Vector3(0, -0.36, 0.068)],
+			"color": Color("FF3B30"), "shot": "beam", "radius": 0.05, "exit": 0.04}],
+		"casts": {"Q": [1.5, 0.4], "R": [2.2, 0.5]},
+	},
+	# A hook launcher: three charge coils between its rails.
+	"goobler": {
+		"guns": [{"node": "_launcher", "path": [Vector3(0, 0.05, 0.1), Vector3(0, -0.25, 0.1)],
+			"openings": [Vector3(0, 0.02, 0.1), Vector3(0, -0.05, 0.1), Vector3(0, -0.12, 0.1)],
+			"color": Color("FFD34D"), "shot": "slug", "radius": 0.055, "exit": 0.04}],
+		"dim": {"_coil_mat": 0.3},
+		"casts": {"Q": [1.6, 0.07]},
+	},
+	# A rivet driver: the arc runs up the grooves between the barrel's fins.
+	"truss": {
+		"guns": [{"node": "_driver", "path": [Vector3(0.062, -0.18, 0.33), Vector3(0.062, -0.18, 0.52)],
+			"openings": [Vector3(0.062, -0.18, 0.37), Vector3(0.062, -0.18, 0.399), Vector3(0.062, -0.18, 0.427), Vector3(0.062, -0.18, 0.455)],
+			"color": Color("60E8BE"), "shot": "plasma", "radius": 0.058, "exit": 0.05}],
+		"casts": {},
+	},
+	# A bolt gun: past the six rivets of its drum and out of the spark guard.
+	# The basic attack is a weld by hand, so only the bolt lights it.
+	"drydock": {
+		"guns": [{"node": "hand_r", "path": [Vector3(0, -0.12, 0), Vector3(0, -0.3, 0)],
+			"openings": [Vector3(0, -0.178, 0), Vector3(0, -0.225, 0), Vector3(0, -0.265, 0)],
+			"color": Color("FFE93A"), "shot": "slug", "radius": 0.045, "exit": 0.04}],
+		"attack": 0,
+		"casts": {"Q": [1.6, 0.05]},
 	},
 }
 
@@ -62,6 +118,7 @@ var _nodes: Array[Node3D] = []
 ## The sculpted bone that draws each gun, or -1.
 var _bones: PackedInt32Array = []
 var _casts := {}
+var _attacks := true
 ## [material, share kept, its own energy, the energy set here] per dimmed part.
 var _dims: Array = []
 ## Set by attacked(), spent in the next update(): by then the model script
@@ -77,8 +134,10 @@ static func attach(m: ChampionModel, id: String) -> GunShots:
 	var out := GunShots.new()
 	out._model = m
 	out._casts = row.casts
+	out._attacks = row.get("attack", 1) > 0
 	for gun in row.guns:
-		var node := m.get(gun.node) as Node3D
+		var held: Variant = m.get(gun.node)
+		var node := (held[gun.at] if held is Array else held) as Node3D
 		if node == null:
 			push_warning("GunShots: %s has no gun node %s" % [id, gun.node])
 			return null
@@ -207,6 +266,8 @@ func stop() -> void:
 
 
 func attacked() -> void:
+	if not _attacks:
+		return
 	_make()
 	_fire = true
 
@@ -222,6 +283,7 @@ func cast(key: String) -> void:
 
 ## Every frame, after the model is posed. `winding` is an attack winding up.
 func update(delta: float, winding: bool) -> void:
+	winding = winding and _attacks
 	if winding:
 		_make()
 	_follow()
@@ -259,4 +321,8 @@ func _firing(next: bool) -> Array:
 		if not next and _model.get("_last_both"):
 			return [0, 1]
 		return [0] if _model.get("_next_right" if next else "_last_right") else [1]
+	if _model.voyager_id == "tachyon":
+		var c := _model.get_parent()
+		var loop: Variant = c.get("loop_time") if c != null else null
+		return [0, 1] if loop != null and float(loop) > 0.0 else [1]
 	return range(_guns.size())

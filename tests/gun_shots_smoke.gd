@@ -76,7 +76,7 @@ func _test(id: String) -> void:
 		_step(m, 0.18, true)
 		m.on_attack()
 		var lit := _lit_during(m, 0.1)
-		var want: int = 1 if id == "strafe" else row.guns.size()
+		var want: int = row.get("attack", 1)
 		_check(lit.size() == want, "%s attack %d lights %d gun(s), found %s" % [id, i + 1, want, lit])
 		_step(m, 1.0)
 		_check(_lit(m).is_empty(), "%s's gun goes dark after attack %d" % [id, i + 1])
