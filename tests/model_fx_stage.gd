@@ -4,10 +4,11 @@ extends Node3D
 ##   xvfb-run -a godot --path . --audio-driver Dummy --rendering-driver vulkan \
 ##     --fixed-fps 30 res://tests/model_fx_stage.tscn -- ids=flashpoint,beepis out=/tmp/mfx
 ## They stand, walk, attack, cast Q and cast R. Writes <id>.png, a still of
-## each moment; frames=on also saves <id>_000.jpg and on, 15 a second, for a video.
+## each moment; frames=on also saves <id>_000.jpg and on, 15 a second, for a video;
+## clip=on keeps only the walk and R.
 ## fx=off shows the bodies without it; view=game uses the match's camera.
 
-const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
+const Smoke := preload("res://tests/model_fx_smoke.gd")
 const VIEW := Vector2i(720, 460)
 ## When each move starts, in frames, and when its still is taken.
 const MOVES := [["stand", 0, 28], ["walk", 40, 74], ["attack", 88, 98], ["Q", 112, 118], ["R", 140, 152]]
@@ -74,7 +75,7 @@ func _build_deck() -> void:
 
 
 func _model(id: String, turn: float) -> ChampionModel:
-	var m: ChampionModel = AnyModel.create(id, Game.team_color(Game.TEAM_BLUE))
+	var m: ChampionModel = Smoke.create(id, Game.team_color(Game.TEAM_BLUE))
 	add_child(m)
 	m.rotation.y = turn
 	if id == "sharkbite" and "ride=on" in OS.get_cmdline_user_args():
@@ -97,7 +98,7 @@ func _film(id: String) -> void:
 				for m: ChampionModel in pair:
 					if mv[0] in ["Q", "R"]:
 						m.cast_key = mv[0]
-						m.on_cast(AnyModel.data(id).abilities["QWER".find(mv[0])].kind)
+						m.on_cast(Smoke.data_of(id).abilities["QWER".find(mv[0])].kind)
 		speed = move_toward(speed, 3.8 if move == "walk" else 0.0, 0.6)
 		walked += speed / 30.0
 		var winding := move == "attack" and f < 96
@@ -126,6 +127,8 @@ func _shoot(pair: Array, stills: Array[Image], f: int) -> void:
 	# Draws only the frames it keeps (every other one for a video, 15 a second):
 	# a machine without a graphics card is slow.
 	var filmed := _frames_too and f % 2 == 0
+	if "clip=on" in OS.get_cmdline_user_args():
+		filmed = filmed and (f >= 34 and f < 64 or f >= 138 and f < 168)
 	RenderingServer.render_loop_enabled = filmed or still
 	if not RenderingServer.render_loop_enabled:
 		await get_tree().process_frame

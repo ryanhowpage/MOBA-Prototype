@@ -139,7 +139,7 @@ const ROWS := {
 	"umbra": {
 		"fx": [
 			# The eclipse burns round the rim of the helmet.
-			{"kind": "flame", "on": "_halo", "scaled": true, "n": 15, "ring": 0.245, "size": Vector3(0.12, 0.17, 1), "up": 0.12, "col": SUN,
+			{"kind": "flame", "on": "_corona", "dir": Vector3(0, 0, -1), "scaled": true, "n": 15, "ring": 0.245, "size": Vector3(0.12, 0.17, 1), "up": 0.12, "col": SUN,
 				"power": [0.8, 0.0, 0.3, 0.3, 0.6], "set": {"fan": 0.94, "fan_from": -0.47}},
 		],
 	},

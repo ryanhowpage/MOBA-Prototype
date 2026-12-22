@@ -7,7 +7,8 @@ extends Node
 ##   godot --headless --path . res://tests/model_fx_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
-const AnyModel := preload("res://tools/voyager_meshes/any_model.gd")
+## A pet has no data file of its own: it borrows its owner's, as Pet does.
+const PETS := {"pickler": "goobler"}
 const KINDS := ["flame", "jet", "blade", "arc", "orb", "gas", "mote"]
 const SPEC_KEYS := ["kind", "on", "each", "at", "dir", "to", "to_at", "size", "col", "paint", "n", "ring", "up", "extra",
 	"power", "keys", "of", "most", "always", "grow", "scaled", "trail", "dies", "set"]
@@ -17,9 +18,22 @@ const MOST_DRAWS := 6
 var _failures := 0
 
 
+static func data_of(id: String) -> ChampionData:
+	return load("res://data/%s.tres" % PETS.get(id, id))
+
+
+static func create(id: String, team_color: Color) -> ChampionModel:
+	if not PETS.has(id):
+		return ChampionModel.create(data_of(id), team_color)
+	var m: ChampionModel = load(ChampionModel.MODEL_DIR + id + ".gd").new()
+	m.voyager_id = id
+	m.setup(data_of(id).color_tint, team_color)
+	return m
+
+
 func _ready() -> void:
 	AbilityFx.force = false
-	var plain: ChampionModel = AnyModel.create("flashpoint", Color.WHITE)
+	var plain: ChampionModel = create("flashpoint", Color.WHITE)
 	_check(plain.fx == null, "a server without a screen builds none")
 	plain.free()
 	AbilityFx.force = true
@@ -31,7 +45,7 @@ func _ready() -> void:
 
 
 func _row(id: String, row: Dictionary) -> void:
-	var m: ChampionModel = AnyModel.create(id, Color(0.3, 0.55, 1.0))
+	var m: ChampionModel = create(id, Color(0.3, 0.55, 1.0))
 	add_child(m)
 	if not _check(m != null and m.fx != null, "%s gives something off" % id):
 		return
@@ -73,7 +87,7 @@ func _row(id: String, row: Dictionary) -> void:
 	_run(m, 10, 0.0, true, seen)
 	m.on_attack()
 	_run(m, 10, 0.0, false, seen)
-	var data: ChampionData = AnyModel.data(id)
+	var data: ChampionData = data_of(id)
 	for i in mini(data.abilities.size(), 4):
 		m.cast_key = "QWER"[i]
 		m.on_cast(data.abilities[i].kind)
