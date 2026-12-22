@@ -250,7 +250,10 @@ func _death_extra(d: float) -> void:
 	var centre := (body * MAGNET_AT).lerp(landing, fall)
 	centre.y += 0.27 * sin(PI * fall)
 	var flat := Basis(Vector3.RIGHT, PI * 0.5 - 0.32 * hop)
-	_magnet.transform = body.affine_inverse() * Transform3D(body.basis.slerp(flat, fall), centre)
+	# Interpolate the scaled model frame and the ground frame separately from rotation.
+	var turn := body.basis.get_rotation_quaternion().slerp(flat.get_rotation_quaternion(), fall)
+	var basis_at := Basis(turn.normalized()).scaled(body.basis.get_scale().lerp(Vector3.ONE, fall))
+	_magnet.transform = body.affine_inverse() * Transform3D(basis_at, centre)
 	var phase := fposmod(1.2 * (time - d * DEATH_TIME), TAU)
 	_filings.basis = Basis(Vector3.RIGHT, -PI * 0.5 * fall) * Basis(Vector3.UP, phase * (1.0 - fall))
 	_jaw.rotation.x = -0.35 * fall

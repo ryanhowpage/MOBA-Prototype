@@ -337,7 +337,8 @@ func _pose(_delta: float) -> void:
 # The shared motion style only translates the torso after this point.
 func _sight_rail(weight: float, shove: float, climb: float) -> void:
 	var local := (_hips.basis * _torso.basis).inverse()
-	_gun.basis = _gun.basis.slerp(local * Basis(Vector3.RIGHT, -climb), weight)
+	var target := local * Basis(Vector3.RIGHT, -climb)
+	_gun.quaternion = _gun.quaternion.normalized().slerp(target.get_rotation_quaternion(), weight).normalized()
 	_gun.position -= local.z * shove
 
 

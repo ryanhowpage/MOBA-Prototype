@@ -545,7 +545,8 @@ func _death_extra(d: float) -> void:
 		var dir := Vector3(out.x, 0.25, out.z + 0.02).normalized()
 		_plates[i].position = out + dir * 0.45 * k
 		_plates[i].rotation = rest[1] + Vector3(2.0, 1.4, 0.8) * k * (1.0 if i % 2 == 0 else -1.0)
-		_plates[i].scale = rest[2] * (1.0 - ease01((d - 0.35) / 0.45))
+		# Keep the sculpt transforms invertible after the fragments disappear.
+		_plates[i].scale = rest[2] * maxf(0.001, 1.0 - ease01((d - 0.35) / 0.45))
 		_plates[i].visible = d < 0.8
 	for b in [_blade_l, _blade_r]:
-		b.scale = Vector3.ONE * (1.0 - ease01((d - 0.1) / 0.3))
+		b.scale = Vector3.ONE * maxf(0.001, 1.0 - ease01((d - 0.1) / 0.3))
