@@ -103,6 +103,16 @@ const ROWS := {
 			"color": Color("60E8BE"), "shot": "plasma", "radius": 0.058, "bore": 0.024, "exit": 0.05}],
 		"casts": {},
 	},
+	# A mining rifle: the light runs round the dark core between the shroud's
+	# five pale clamps, is hidden in the steel barrel, and shows again where
+	# the jaws hold the crystal. Mother Lode is lobbed with the muzzle up.
+	"spall": {
+		"guns": [{"node": "_gun", "path": [Vector3(0, 0, 0.42), Vector3(0, 0, 0.96), Vector3(0, 0, 1.0), Vector3(0, 0, 1.5), Vector3(0, 0, 1.6)],
+			"openings": [Vector3(0, 0, 0.527), Vector3(0, 0, 0.619), Vector3(0, 0, 0.711), Vector3(0, 0, 0.803), Vector3(0, 0, 0.91),
+				Vector3(0, 0, 1.56)],
+			"color": Color("CA9CFF"), "shot": "slug", "radius": [0.045, 0.045, 0.02, 0.02, 0.045], "exit": 0.07}],
+		"casts": {"Q": [1.7, 0.05], "R": [2.2, 0.09]},
+	},
 	# A bolt gun: past the six rivets of its drum and out of the spark guard.
 	# The basic attack is a weld by hand, so only the bolt lights it.
 	"drydock": {
