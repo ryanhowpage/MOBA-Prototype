@@ -124,7 +124,9 @@ func _process(delta: float) -> void:
 	_title.add_theme_color_override("font_color", Game.team_color(team).lightened(0.3) if team >= 0 else DarkRelay.UI_LINE)
 	var by := str(c.get("paused_by", ""))
 	var lines: Array = []
-	if c.get("official", false):
+	if c.get("pause_reason") == "disconnect":
+		lines.append("%s Disconnected (%s)" % [by, _clock(_elapsed)])
+	elif c.get("official", false):
 		lines.append(KillFeed.title_case("%s paused (%s). Official match: no time limit") % [by, _clock(_elapsed)])
 	elif team >= 0:
 		lines.append(KillFeed.title_case("%s (%s) paused  ·  %s  ·  %s of %s's pause time left") % [by, Game.team_name(team), _clock(_elapsed), _clock(_left), Game.team_name(team)])
@@ -132,7 +134,10 @@ func _process(delta: float) -> void:
 		lines.append(KillFeed.title_case("Referee %s paused  ·  %s") % [by, _clock(_elapsed)])
 	var key := Keybinds.label("pause_match")
 	if team < 0:
-		lines.append(KillFeed.title_case("Only a referee can resume."))
+		if net.lobby.get("referees", []).is_empty():
+			lines.append("The Lobby Leader Can Resume.")
+		else:
+			lines.append(KillFeed.title_case("Only a referee can resume."))
 	elif net != null and net.my_team == team:
 		lines.append(KillFeed.title_case("Resume from the Menu (or %s)") % key)
 	elif c.get("official", false):

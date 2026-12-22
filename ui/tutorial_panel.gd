@@ -19,17 +19,23 @@ func _ready() -> void:
 	card.offset_left = -240
 	card.offset_right = 240
 	card.offset_top = TopBar.bar_size().y + 8
+	card.add_theme_stylebox_override("panel", DarkRelay.window_style())
 	var margin := MarginContainer.new()
 	card.add_child(margin)
 	for side in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
+		margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_2)
 	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", DarkRelay.SP_2)
 	margin.add_child(column)
 	column.add_child(heading)
+	heading.add_theme_font_override("font", DarkRelay.display_font())
 	heading.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE)
 	column.add_child(prompt)
 	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt.add_theme_color_override("font_color", DarkRelay.TEXT_2)
+	DarkRelay.make_primary(proceed)
 	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", DarkRelay.SP_2)
 	column.add_child(buttons)
 	for button in [proceed, skip, exit_button]:
 		buttons.add_child(button)

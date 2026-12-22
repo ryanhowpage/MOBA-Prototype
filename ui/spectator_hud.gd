@@ -88,7 +88,8 @@ func _ready() -> void:
 	var bar := TopBar.bar_size()
 	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -bar.x / 2.0, 0, bar.x / 2.0, bar.y)
 
-	_status = _label(15)
+	_status = _label(DarkRelay.FS_SMALL)
+	_status.add_theme_stylebox_override("normal", _strip_style())
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_anchor(_status, 0.5, 0.0, 0.5, 0.0, -300, bar.y + 6, 300, bar.y + 28)
 
@@ -116,7 +117,8 @@ func _ready() -> void:
 
 	_help = _label(13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help.modulate = Color(1, 1, 1, 0.75)
+	_help.add_theme_color_override("font_color", DarkRelay.TEXT_2)
+	_help.add_theme_stylebox_override("normal", _strip_style())
 	_anchor(_help, 0.0, 1.0, 1.0, 1.0, 16, -30, -16, -8)
 
 	_graph = Control.new()
@@ -182,6 +184,9 @@ func _process(delta: float) -> void:
 	var delay := net.display_spectator_delay if net != null else 0.0
 	var delay_text := "off" if delay == 0.0 else "%s s" % str(delay).trim_suffix(".0")
 	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
+	var half := _status.get_minimum_size().x * 0.5
+	_status.offset_left = -half
+	_status.offset_right = half
 	if _graph.visible:
 		_graph.queue_redraw()
 	_scores.visible = not get_tree().has_group(&"referee_match_replay") \
@@ -300,10 +305,12 @@ func _place_board() -> void:
 		bottom_margin += ReplayPlayer.STRIP_HEIGHT
 	var board_top := -full.y * s - bottom_margin
 	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y + board_top)
-	_help.offset_top = board_top - 22.0
 	_help.offset_bottom = board_top - 2.0
-	_help.offset_left = 16.0
-	_help.offset_right = -corner
+	_help.offset_top = _help.offset_bottom - maxf(20.0, _help.get_minimum_size().y)
+	# As wide as its text, centered in the room beside the minimap.
+	var spare := maxf(0.0, (vp.x - 16.0 - corner - _help.get_minimum_size().x) * 0.5)
+	_help.offset_left = 16.0 + spare
+	_help.offset_right = -corner - spare
 
 
 ## Follows `c` (a Voyager), or frees the camera where it is (null). Either
@@ -334,7 +341,7 @@ func set_director(on: bool) -> void:
 func set_hud_hidden(hide_it: bool) -> void:
 	visible = not hide_it
 	if not hide_it:
-		notice("HUD shown (U hides it)", DarkRelay.UI_LINE)
+		notice("HUD shown (%s hides it)" % Keybinds.label("spectate_hide_hud"), DarkRelay.UI_LINE)
 
 
 ## How much is going on around Voyager `c`: enemy Voyagers close by count
@@ -581,11 +588,22 @@ func _on_match_ended(winner_team: int) -> void:
 	results_layer.layer = layer + 1
 	add_child(results_layer)
 	results_layer.add_child(_post_game)
-	var h := _post_game.height()
-	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
 
 
 # --------------------------------------------------------------- helpers
+
+## A dark strip behind a line of text, so it reads over any map.
+func _strip_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(DarkRelay.VOID, 0.72)
+	s.set_corner_radius_all(DarkRelay.R_CHIP)
+	s.corner_detail = 1
+	s.content_margin_left = DarkRelay.SP_3
+	s.content_margin_right = DarkRelay.SP_3
+	s.content_margin_top = 3
+	s.content_margin_bottom = 3
+	return s
+
 
 func _label(font_size: int) -> Label:
 	var l := Label.new()

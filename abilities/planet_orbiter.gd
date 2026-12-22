@@ -38,8 +38,6 @@ var _body: MeshInstance3D
 var _ring: MeshInstance3D
 var _col := Color(0.6, 0.69, 1.0)
 var _accent := Color.WHITE
-## Spin contact: enemy instance id -> match time it was last hit.
-var _touched := {}
 
 
 ## Gives `host` `n` of `owner`'s planets for `duration` seconds.
@@ -169,7 +167,7 @@ func _process(delta: float) -> void:
 		_contact()
 
 
-## Spin: hits each enemy the planet passes through, at most every CONTACT_GAP.
+## Each enemy shares one contact timer across all planets of the same owner.
 func _contact() -> void:
 	var spin_a = owner_unit.get_meta("spin_ability") if owner_unit.has_meta("spin_ability") else null
 	if not (spin_a is AbilityData):
@@ -180,10 +178,14 @@ func _contact() -> void:
 			continue
 		if Game.flat_dist(global_position, e.global_position) > CONTACT_R + e.radius:
 			continue
-		var id: int = e.get_instance_id()
-		if now - float(_touched.get(id, -10.0)) < CONTACT_GAP:
+		# Keep the small owner list on the target so it leaves with that unit.
+		if not e.has_meta("spin_contacts"):
+			e.set_meta("spin_contacts", {})
+		var touched: Dictionary = e.get_meta("spin_contacts")
+		var id: int = owner_unit.get_instance_id()
+		if now - float(touched.get(id, -10.0)) < CONTACT_GAP:
 			continue
-		_touched[id] = now
+		touched[id] = now
 		AbilityRunner.hit(owner_unit, e, AbilityRunner.scaled_damage(owner_unit, spin_a), spin_a)
 
 
