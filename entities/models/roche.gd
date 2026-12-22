@@ -23,6 +23,11 @@ var _chips: Array[MeshInstance3D] = []
 var _chip_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
 var _spin := 0.0
+## Cloth and salvage that hang free (the sculpted mesh follows them).
+var _tabard: Node3D
+var _tail_l: Node3D
+var _tail_r: Node3D
+var _haul: Node3D
 
 const SILVER := Color("E8F0F2")
 const TIDE := Color("9FD4CF")
@@ -69,6 +74,12 @@ func _build() -> void:
 	# Silver bracers.
 	for hand in [hand_l, hand_r]:
 		part(cyl(0.06, 0.06, 0.1, 10), DarkRelay.glow_mat(SILVER, 1.0), Vector3(0, 0.06, 0), Vector3.ZERO, Vector3.ONE, hand)
+	# Last, so no node above changes its number: the front panel, the two back
+	# tails and the netted moonstone on the right hip.
+	_tabard = pivot(Vector3(0, 0.2, 0.13), hips)
+	_tail_l = pivot(Vector3(0.08, 0.2, -0.12), hips)
+	_tail_r = pivot(Vector3(-0.08, 0.2, -0.12), hips)
+	_haul = pivot(Vector3(-0.18, 0.18, -0.03), hips)
 
 
 func _pose(delta: float) -> void:

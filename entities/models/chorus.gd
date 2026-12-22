@@ -13,6 +13,11 @@ var _ring_mats: Array[StandardMaterial3D] = []
 var _ring_age: Array[float] = [9.0, 9.0, 9.0]
 var _ring_next := 0
 var _petals: Array[Node3D] = []
+## Loose parts of the sculpted mesh, free to swing: the signal flags on each
+## end of the yardarm and the cut trunk cable on the pod.
+var _flags_l: Node3D
+var _flags_r: Node3D
+var _trunk: Node3D
 
 
 func _build() -> void:
@@ -56,6 +61,10 @@ func _build() -> void:
 		r.visible = false
 		_rings.append(r)
 		_ring_mats.append(m)
+	# Last, so the numbering of the nodes above stays the same.
+	_flags_l = pivot(Vector3(0.236, 1.016, 0), _mast)
+	_flags_r = pivot(Vector3(-0.236, 1.016, 0), _mast)
+	_trunk = pivot(Vector3(-0.173, -0.09, -0.1), _mast)
 
 
 func on_attack() -> void:

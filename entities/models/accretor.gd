@@ -26,6 +26,11 @@ var _core_mat: StandardMaterial3D
 var _plates: Array[Node3D] = []
 var _rocks: Array[Node3D] = []
 var _stacks_shown := 0.0
+## Hanging pieces of the sculpted body: a boot swinging by its laces from the
+## hopper, a tow chain on his right hip and Kestrel scrap tags on his left.
+var _boot: Node3D
+var _chain: Node3D
+var _tags: Node3D
 
 
 func _build() -> void:
@@ -88,6 +93,10 @@ func _build() -> void:
 		var sz := 0.07 + (i % 4) * 0.03
 		var rk := part(box(sz, sz * 0.8, sz * 1.2), rock if i % 3 != 0 else mat_tint, Vector3(sin(a) * r, (i % 2) * 0.05 - 0.02, cos(a) * r), Vector3(i * 31, i * 47, 0), Vector3.ONE, _disk)
 		_rocks.append(rk)
+	# Hanging pieces, after every older part and pivot.
+	_boot = pivot(Vector3(0.235, 0.65, -0.545), torso)
+	_chain = pivot(Vector3(-0.325, 0.02, 0.1), hips)
+	_tags = pivot(Vector3(0.325, 0.02, 0.08), hips)
 
 
 func _pose(delta: float) -> void:

@@ -23,6 +23,9 @@ var _mirror_mat: StandardMaterial3D
 var _cape: Node3D
 var _visor_mat: StandardMaterial3D
 var _spin := 0.0
+# Sculpted parts that hang and swing: the polishing cloth and the lamp keys.
+var _cloth: Node3D
+var _keys: Node3D
 
 
 func _build() -> void:
@@ -85,6 +88,8 @@ func _build() -> void:
 		part(cyl(0.13, 0.13, 0.015, 6), _mirror_mat, Vector3.ZERO, Vector3(90, 0, 0), Vector3.ONE, m)
 		part(torus(0.13, 0.155, 6), gold, Vector3.ZERO, Vector3(90, 0, 0), Vector3.ONE, m)
 		_mirrors.append(m)
+	_cloth = pivot(Vector3(-0.185, 0.115, -0.03), torso)
+	_keys = pivot(Vector3(0.125, 0.115, 0.125), torso)
 
 
 func _pose(delta: float) -> void:
