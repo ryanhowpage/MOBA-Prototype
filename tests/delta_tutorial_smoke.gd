@@ -241,6 +241,39 @@ func _pilot(id: String, me: Champion) -> void:
 					me.order_move(s.global_position)
 
 
+## What a step must survive when it goes another way than _pilot plays it.
+func _check_edges(id: String) -> void:
+	var me := scene.player
+	match id:
+		"cell":
+			for i in 20:
+				me.gain_xp(270.0)
+				await get_tree().process_frame
+			check(me.level == 9 and me.open_talent_tier() == null, "no amount of camps opens the talent before its step")
+		"rebuild":
+			await get_tree().process_frame
+			check(scene._goal() == scene.ruin.global_position, "the arrow points at the ruin while you carry the cell")
+			var cell = me.carried_cell
+			me.die(null)
+			await get_tree().process_frame
+			check(is_instance_valid(cell) and cell.carrier == null and scene._goal() == cell.global_position, "the arrow points at the cell you dropped when you fell")
+			me.respawn_left = 0.0
+			await get_tree().process_frame
+		"fight":
+			# Still moving when the fight ends: one dashes, one is knocked away.
+			var ally: Champion = scene.teams[Game.TEAM_BLUE][1]
+			me.start_dash(me.global_position * 0.2, 6.0)
+			ally.knock_to(ally.global_position * 0.2, 6.0)
+			check(me.dashing and ally.knocked, "a dash and a knockback are under way")
+			scene._start_push()
+			var spots := [me.global_position, ally.global_position]
+			scene._orders = 10.0
+			for i in 30:
+				await get_tree().process_frame
+			check(not me.dashing and Game.flat_dist(me.global_position, spots[0]) < 1.0, "your dash ends when the lesson moves you to the lane")
+			check(not ally.knocked and Game.flat_dist(ally.global_position, spots[1]) < 1.0, "an ally's knockback ends there too")
+
+
 func _skip_through() -> void:
 	var ok := await _load_lesson("lumen")
 	check(ok, "the lesson loads again with another Voyager")
@@ -262,5 +295,6 @@ func _skip_through() -> void:
 					"the push starts with the Reactor held and Green down")
 			"break":
 				check(Game.lanes[2].gate_down[Game.TEAM_GREEN], "skipping the lane opens Green's base")
+		await _check_edges(scene.step_id)
 	check(_finished() and Game.is_eliminated(Game.TEAM_GREEN), "skipping every step still ends on the last card with Green out")
 	await _close_lesson()

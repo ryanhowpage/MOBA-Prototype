@@ -327,10 +327,11 @@ func _process(delta: float) -> void:
 		"knockout":
 			if Game.is_eliminated(GREEN):
 				_complete_step()
-	# The talent step comes at its own level, not whenever a camp pays out.
+	# The talent step comes at its own level, not whenever a camp pays out. A
+	# level-up happens inside the award, so none may add up before it.
 	if index < _index_of("talent"):
-		player.xp = minf(player.xp, player.xp_to_next() - 1.0)
-	_point()
+		player.xp = 0.0
+	lesson.point_at(get_viewport().get_camera_3d(), _goal())
 
 
 func _index_of(id: String) -> int:
@@ -341,7 +342,7 @@ func _index_of(id: String) -> int:
 
 
 ## Where the gold arrow points this frame (null hides it).
-func _point() -> void:
+func _goal() -> Variant:
 	var at: Variant = null
 	match step_id:
 		"lanes":
@@ -353,11 +354,15 @@ func _point() -> void:
 					at = m.at
 		"cell":
 			at = _camp.global_position
-			for c in Game.team_systems.cells:
-				if is_instance_valid(c) and c.carrier == null:
-					at = c.global_position
+			var dropped = _loose_cell()
+			if dropped != null:
+				at = dropped.global_position
 		"rebuild":
-			if is_instance_valid(ruin):
+			# If you fall, the cell stays where you dropped it.
+			var dropped = _loose_cell()
+			if dropped != null:
+				at = dropped.global_position
+			elif is_instance_valid(ruin):
 				at = ruin.global_position
 		"reactor":
 			at = _reactor().global_position
@@ -369,7 +374,7 @@ func _point() -> void:
 			var s = _push_target()
 			if s != null:
 				at = s.global_position
-	lesson.point_at(get_viewport().get_camera_3d(), at)
+	return at
 
 
 ## The objective timers sit in the same corner: the card stays below them.
@@ -403,6 +408,14 @@ func _clock_to(seconds: float) -> void:
 
 func _carries_cell() -> bool:
 	return is_instance_valid(player.carried_cell) and player.carried_cell.kind == "power"
+
+
+## The Power Cell lying on the ground, or null.
+func _loose_cell():
+	for c in Game.team_systems.cells:
+		if is_instance_valid(c) and c.kind == "power" and c.carrier == null:
+			return c
+	return null
 
 
 func _clear_cells() -> void:
@@ -504,12 +517,15 @@ func _side(team: int) -> Vector3:
 	return Vector3(f.x, 0.0, f.z).normalized()
 
 
-## Puts a Voyager somewhere at full health, standing still.
+## Puts a Voyager somewhere at full health, standing still. A dash or knockback
+## still under way would carry it back to where it came from.
 func _place(c: Champion, at: Vector3) -> void:
 	if not c.alive:
 		c.respawn_left = 0.0
 		c._respawn()
 	c.cancel_recall()
+	c.cancel_dash()
+	c.knocked = false
 	c.stop()
 	c.teleport_to(at)
 	c._last_pos = c.global_position
