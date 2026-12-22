@@ -75,7 +75,7 @@ func on_hit(inv: Inventory, target, amount: float, kind: int) -> void:
 					cast.tapped = true
 					if now >= _tap_ready:
 						_tap_ready = now + it.param("cooldown", 0)
-						inv._item_damage(target, it.param("damage", 0) + inv.champ.max_mana * it.param("max_mana_ratio", 0), Unit.DMG_KINETIC)
+						inv._item_damage(target, it.param("damage", 0) + inv.champ.max_mana * it.param("max_mana_ratio", 0), Unit.DMG_KINETIC, it)
 			"chill_vent":
 				if now >= _chill_ready.get(id, 0.0) and target.alive:
 					_chill_ready[id] = now + it.param("cooldown", 0)
@@ -118,7 +118,7 @@ func _fault(inv: Inventory, it: ItemData, target, id: int, now: float, cast: Cas
 	if times.size() >= it.param("hits", 0):
 		times.clear()
 		_fault_ready[id] = now + it.param("cooldown", 0)
-		inv._item_damage(target, target.max_hp * it.param("max_hp_ratio", 0), Unit.DMG_ENERGY)
+		inv._item_damage(target, target.max_hp * it.param("max_hp_ratio", 0), Unit.DMG_ENERGY, it)
 
 
 func _refund(inv: Inventory, it: ItemData, cast: Cast, a: AbilityData) -> void:
@@ -138,7 +138,7 @@ func _splash(inv: Inventory, it: ItemData, target, amount: float, kind: int) -> 
 		if not is_instance_valid(e) or e == target or not e.alive or not e.targetable or not e.is_proc_target():
 			continue
 		if Game.flat_dist(e.global_position, target.global_position) <= it.param("radius", 0):
-			inv._item_damage(e, amount * it.param("share", 0), kind)
+			inv._item_damage(e, amount * it.param("share", 0), kind, it)
 	splashing = false
 
 
