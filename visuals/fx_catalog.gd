@@ -93,13 +93,13 @@ const RECIPES := {
 	"drone_druid:W3": ["4E6B2A", "BB9B44", "designator", "rings", "crown", ""],
 	"drone_druid:E3": ["4E6B2A", "BB9B44", "designator", "dots", "nova", ""],
 	"passive:drone_druid": ["4E6B2A", "C7E04A", "designator", "", "spiral", ""],
-	"payload:Q": ["ACB86A", "FF308C", "designator", "reticle", "ring", ""],
-	"payload:W": ["909A5B", "FFB950", "designator", "", "pillar", ""],
-	"payload:E": ["9AA870", "E8E0C0", "designator", "dots", "burst", ""],
-	"payload:R": ["C8D890", "FF308C", "designator", "rings", "pillar", ""],
-	"passive:payload": ["909A5B", "FF308C", "designator", "", "crown", ""],
-	"passive:payload/paint": ["B6C078", "FF308C", "designator", "", "ring", ""],
-	"passive:payload/strike": ["E8F0C0", "FF308C", "designator", "", "nova", ""],
+	"payload:Q": ["ACB86A", "FF308C", "designator", "grid_ref", "kit", ""],
+	"payload:W": ["909A5B", "FFB950", "designator", "flyover", "kit", ""],
+	"payload:E": ["9AA870", "E8E0C0", "designator", "smoke_screen", "kit", ""],
+	"payload:R": ["C8D890", "FF308C", "designator", "danger_close", "kit", ""],
+	"passive:payload": ["909A5B", "FF308C", "designator", "uplink", "kit", ""],
+	"passive:payload/paint": ["B6C078", "FF308C", "designator", "lock_on", "kit", ""],
+	"passive:payload/strike": ["E8F0C0", "FF308C", "designator", "kill_box", "kit", ""],
 	"torque:Q": ["7A6512", "FFDF00", "steam", "spokes", "burst", ""],
 	"torque:W": ["AA8C0F", "FFE232", "steam", "hex", "ring", ""],
 	"torque:E": ["D7B521", "FFF178", "steam", "cracks", "implode", ""],
@@ -489,11 +489,11 @@ const RECIPES := {
 	# Breach Surge, the stacking buff each Molten Breach cast gives.
 	"shear:R/breach_surge": ["FFE220", "FFF4B0", "molten", "", "crown", ""],
 
-	"vesper:Q": ["FF5AB4", "FFFFFF", "scope", "", "burst", "spear"],
-	"vesper:W": ["FF3AA5", "FFE240", "scope", "reticle", "sigil", ""],
-	"vesper:E": ["FF8ACD", "CA8AFF", "scope", "chevrons", "ring", ""],
-	"vesper:R": ["FF2AA3", "E48CFF", "scope", "", "pillar", "lance"],
-	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "", "crown", ""],
+	"vesper:Q": ["FF5AB4", "FFFFFF", "scope", "breech", "kit", "sabot"],
+	"vesper:W": ["FF3AA5", "FFE240", "scope", "tripfield", "kit", ""],
+	"vesper:E": ["FF8ACD", "CA8AFF", "scope", "hot_coils", "kit", ""],
+	"vesper:R": ["FF2AA3", "E48CFF", "scope", "lance_bore", "kit", "orbital_lance"],
+	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "third_round", "kit", ""],
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
 	# and growth each get their own look.
