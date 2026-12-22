@@ -710,11 +710,11 @@ func _build_visual() -> void:
 			_root.add_child(_spin)
 			for i in 6:
 				var ang := TAU * i / 6.0
-				var dr := _box(Vector3(0.18, 0.08, 0.26), Vector3(cos(ang) * 1.1, sin(ang * 2.0) * 0.25, sin(ang) * 1.1), DarkRelay.hull_mat(Color(0.08, 0.08, 0.1)))
-				dr.reparent(_spin, false)
-				dr.rotation.y = -ang
-				var eye := _box(Vector3(0.05, 0.05, 0.05), Vector3(0, 0.03, 0.13), DarkRelay.glow_mat(tc, 3.0))
-				eye.reparent(dr, false)
+				var dr := KitProps.build("corvid_drone", tc, tc)
+				dr.position = Vector3(cos(ang) * 1.1, sin(ang * 2.0) * 0.25, sin(ang) * 1.1)
+				# Nose along the way the ring turns, banked into it.
+				dr.rotation = Vector3(0, PI - ang, -0.35)
+				_spin.add_child(dr)
 
 
 func _box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:

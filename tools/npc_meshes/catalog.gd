@@ -9,6 +9,8 @@ const IDS := [
 	"major", "raider", "raider_leader", "sentinel", "scrap_scout", "scrap_scout_leader", "prism_koi",
 	"salvage_hauler", "salvage_drone", "salvage_drone_last", "relay_beast", "relay_gate",
 	"tower", "lane_gate", "core", "fountain_turret", "ruin_destroyed", "ruin_recaptured", "jammer",
+	"crate_heal", "crate_shield", "crate_speed", "debris_a", "debris_b", "debris_c",
+	"corvid_drone", "kite_drone", "oort_shard", "planet_banded", "planet_ringed", "planet_moon",
 ]
 const BLUE := Color(0.3, 0.55, 1.0)
 
@@ -29,6 +31,10 @@ static func build(id: String, sculpted := false) -> Array:
 
 
 static func _build(id: String) -> Array:
+	if id in KitProps.IDS:
+		var prop := KitProps.parts(id, KitProps.sample_glow(id), BLUE)
+		NpcSculpt.apply(prop, id, KitProps.LOOK)
+		return [prop, KitProps.LOOK]
 	match id:
 		"minion_melee", "minion_caster", "minion_cannon":
 			return [NpcModels.lane_creep(id.substr(7), BLUE), NpcLook.MINION]
