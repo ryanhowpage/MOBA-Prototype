@@ -33,9 +33,6 @@ const DEFAULT_VOLUME := {"Master": 0.8, "SFX": 1.0, "UI": 0.8, "Music": 0.6, "Vo
 
 ## A tower that keeps shooting you only warns again after this long without a shot.
 const TOWER_WARNING_GAP_MS := 3000
-## Jungle creatures with their own sounds: CampData.model_id to the prefix of
-## audio/sfx/<prefix>_attack, _death and _spawn (tools/sfx_gen/gen.py).
-const MONSTER_SOUNDS := {"minor_b": "jelly"}
 
 var _tower_aim_ms := -100000
 
@@ -74,10 +71,11 @@ const MIX := {
 	"hook_hit": [-3.0, 0.05, 2], "shield_break": [-6.0, 0.06, 3],
 	"attack_melee": [-12.0, 0.12, 6], "attack_ranged": [-13.0, 0.1, 6],
 	"hit": [-15.0, 0.15, 6], "hit_champion": [-9.0, 0.1, 5],
-	"hit_structure": [-11.0, 0.1, 3], "tower_shot": [-6.0, 0.04, 3],
+	"hit_structure": [-10.0, 0.1, 3], "tower_shot": [-1.0, 0.03, 3],
 	# A siege crawler (cannon minion) firing its shell.
-	"cannon_shot": [-10.0, 0.08, 4],
-	"tower_shot_ramp": [-5.0, 0.03, 3], "tower_shot_max": [-4.0, 0.03, 3], "tower_splash": [-3.0, 0.05, 3],
+	"cannon_shot": [-9.5, 0.06, 4],
+	"tower_shot_ramp": [0.5, 0.03, 3], "tower_shot_max": [1.5, 0.03, 3], "tower_splash": [-3.0, 0.05, 3],
+	"structures/fountain_shot": [-2.0, 0.03, 3], "structures/core_open": [-1.0, 0.0, 1],
 	"crit_attack": [-5.0, 0.06, 3], "crit_spell": [-6.0, 0.06, 3],
 	# Lore bond stings (visuals/bond_fx.gd), one row for all 8 templates.
 	"bonds/setup": [-4.0, 0.03, 4],
@@ -88,14 +86,15 @@ const MIX := {
 	"bonds/echo": [-4.0, 0.03, 4],
 	"bonds/rival": [-4.0, 0.03, 4],
 	"bonds/squad": [-4.0, 0.03, 4],
-	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
-	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
+	"minion_death": [-8.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
+	"structure_destroyed": [1.0, 0.0, 2],
+	"structures/gate_destroyed": [1.0, 0.0, 2], "structures/core_destroyed": [2.0, 0.0, 1],
+	"minions/walker_attack": [-6.0, 0.05, 2], "minions/walker_death": [-3.0, 0.03, 2],
+	"ward_place": [-8.0, 0.03, 2],
 	"ward_destroyed": [-8.0, 0.05, 2], "drone_death": [-8.0, 0.08, 3],
-	# Jungle creatures' own sounds (MONSTER_SOUNDS): drift jellies.
-	"jelly_attack": [-12.0, 0.12, 6], "jelly_death": [-9.0, 0.08, 4], "jelly_spawn": [-10.0, 0.04, 2],
 	"recall_start": [-9.0, 0.0, 4], "recall_done": [-6.0, 0.0, 3], "recall_depart": [-6.0, 0.03, 3],
 	"teleport_lock": [-7.0, 0.02, 2],
-	"ruin_recapture": [-3.0, 0.0, 2],
+	"ruin_recapture": [-1.0, 0.0, 2],
 	# UI bus (heard the same wherever the camera is).
 	"gold": [-12.0, 0.04, 3], "gold_big": [-6.0, 0.0, 2],
 	# Your last hit: a bright coin, loud enough to cut through a fight.
@@ -104,35 +103,40 @@ const MIX := {
 	"item_buy": [-7.0, 0.0, 2], "item_sell": [-8.0, 0.0, 2],
 	"respawn": [-6.0, 0.0, 1], "kill_enemy": [-6.0, 0.0, 2],
 	"kill_ally": [-6.0, 0.0, 2], "objective_alert": [-6.0, 0.0, 1],
-	"drones_spawn": [-5.0, 0.0, 1], "salvage_pickup": [-4.0, 0.0, 1],
-	"pool_unlock": [-4.0, 0.0, 1], "relay_gate_spawn": [-3.0, 0.0, 1],
-	"relay_gate_taken": [-2.0, 0.0, 1], "match_victory": [-2.0, 0.0, 1],
+	"drones_spawn": [-6.0, 0.0, 1], "salvage_pickup": [-3.0, 0.0, 1],
+	"pool_unlock": [-4.0, 0.0, 1], "relay_gate_spawn": [-4.0, 0.0, 1],
+	"relay_gate_taken": [-1.0, 0.0, 1], "beacon_open": [-3.0, 0.0, 1], "beacon_captured": [-2.0, 0.0, 1], "match_victory": [-2.0, 0.0, 1],
 	"match_defeat": [-2.0, 0.0, 1], "ui_click": [-10.0, 0.04, 3],
 	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
-	"tower_warning": [-4.0, 0.0, 1],
+	"tower_warning": [0.0, 0.0, 1],
 	# Team pings (core/pings.gd): heard anywhere, two of a kind at most.
 	"ping_alert": [-7.0, 0.0, 2], "ping_danger": [-6.0, 0.0, 2],
 	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
 	"ping_assist": [-7.0, 0.0, 2], "ping_objective": [-7.0, 0.0, 2],
-	# World and menu sounds (tools/sfx_gen/world.py): each map's quiet ambient
-	# loop (play_loop), structure rubble, the 3D menu's gate hum and Voyager
-	# swap, and Voyager select's pedestal reveal.
-	"world/atmo_prime": [-19.0, 0.0, 1], "world/atmo_delta": [-19.0, 0.0, 1],
-	"world/atmo_spire": [-19.0, 0.0, 1],
-	"world/rubble_crumble": [-4.0, 0.05, 3], "world/rubble_settle": [-8.0, 0.06, 3],
+	# Each map's quiet ambient loop (play_loop, tools/sfx_gen/kits/maps.py),
+	# structure rubble (kits/structures.py), and the menu sounds
+	# (tools/sfx_gen/world.py): the 3D menu's gate hum and Voyager swap, and
+	# Voyager select's pedestal reveal.
+	"world/atmo_prime": [-15.0, 0.0, 1], "world/atmo_delta": [-15.0, 0.0, 1],
+	"world/atmo_spire": [-15.0, 0.0, 1],
+	"world/rubble_crumble": [-3.0, 0.05, 3], "world/rubble_settle": [-9.0, 0.06, 3],
 	"world/menu_gate_hum": [-27.0, 0.0, 1], "world/menu_swap": [-14.0, 0.02, 1],
 	"world/pedestal_reveal": [-13.0, 0.03, 2],
 }
-## Mix rows for the Relay Prime jungle monsters' own sounds
+## Mix rows for the monsters' and minions' own sounds
 ## (audio/sfx/monsters/<model>_<event>.wav, play_monster): one row per
 ## event, shared by every model. Kept out of MIX, whose every key is a file.
 const MONSTER_MIX := {
 	"monster_attack": [-8.0, 0.08, 4], "monster_hit": [-12.0, 0.12, 4],
-	"monster_aggro": [-5.0, 0.03, 2], "monster_death": [-3.0, 0.05, 3],
-	"monster_spawn": [-6.0, 0.02, 2], "monster_pulse": [-3.0, 0.03, 2],
-	"monster_scatter": [-6.0, 0.06, 2], "monster_overclock": [-3.0, 0.0, 1],
-	"monster_frenzy": [-6.0, 0.04, 2],
+	"monster_aggro": [-4.0, 0.03, 2], "monster_death": [-3.0, 0.05, 3],
+	"monster_spawn": [-4.0, 0.02, 2], "monster_pulse": [-3.0, 0.03, 2],
+	"monster_scatter": [-5.0, 0.06, 2], "monster_overclock": [-3.0, 0.0, 1],
+	# The Relay Leviathan's and Salvage Hauler's moves: the warning and the blow.
+	"monster_wind": [-3.0, 0.0, 3], "monster_move": [0.0, 0.02, 3],
+	# Lane minions (minions/<kind>_<event>): many at once, so they stay low.
+	"minion_attack": [-15.0, 0.1, 6],
+	"monster_frenzy": [-4.0, 0.04, 2],
 }
 ## Mix rows for the Voyager moment sounds (tools/sfx_gen/moments.py) that
 ## don't borrow an older row: a ranged basic attack's head landing, and beat
@@ -231,6 +235,8 @@ var music_track := ""
 
 ## Footsteps and body hums (core/body_sounds.gd).
 var bodies: BodySounds
+## The running noise of haulers, drones, gates and cores (core/world_hums.gd).
+var hums: WorldHums
 var _streams := {}
 ## Extra takes of a sound (<name>_v2.wav, _v3...): name -> [streams, last picked].
 var _takes := {}
@@ -276,6 +282,8 @@ func _ready() -> void:
 	if not OS.has_feature("dedicated_server"):
 		bodies = BodySounds.new()
 		add_child(bodies)
+		hums = WorldHums.new()
+		add_child(hums)
 	if enabled:
 		_settings_panel = load("res://ui/audio_settings.gd").new()
 		add_child(_settings_panel)
@@ -525,22 +533,16 @@ func form_slot(unit, slot: String) -> String:
 	return slot
 
 
-## A jungle creature's own sound for `slot` ("attack", "hit", "aggro",
-## "death", "spawn", ...), or "" if it has none (the caller falls back to
-## the generic sound): the Relay Prime camps' "monsters/<model>_<slot>"
-## (tools/sfx_gen/monsters.py), else "<prefix>_<slot>" where MONSTER_SOUNDS
-## maps its model id to a prefix (drift jellies, tools/sfx_gen/gen.py).
+## A neutral creature's own sound for `slot` ("attack", "hit", "aggro",
+## "death", "spawn", ...), "monsters/<model>_<slot>", or "" if it has none (the
+## caller falls back to the generic sound). Made by tools/sfx_gen/kits/camps.py
+## and objectives.py.
 func monster_sound(m, slot: String) -> String:
-	var id := NpcFx.model_of(m)
+	# The Salvage drones share a camp's data, so their model id isn't theirs.
+	var id := "salvage_drone" if m is SalvageDrone else NpcFx.model_of(m)
 	if id == "":
 		return ""
 	var name := "monsters/%s_%s" % [id, slot]
-	if _sfx(name) != null:
-		return name
-	var prefix: String = MONSTER_SOUNDS.get(id, "")
-	if prefix == "":
-		return ""
-	name = "%s_%s" % [prefix, slot]
 	return name if _sfx(name) != null else ""
 
 
@@ -551,7 +553,7 @@ func play_monster_spawn(m, pos: Vector3, lead: bool) -> void:
 		return
 	var own := monster_sound(m, "spawn")
 	if own != "":
-		play_at(own, pos, 0.0, "monster_spawn" if own.begins_with("monsters/") else "")
+		play_at(own, pos, 0.0, "monster_spawn")
 
 
 ## Keep the intro resources resident until the next match. play_music and
@@ -652,7 +654,7 @@ func _heard_at(u, pos: Vector3) -> bool:
 	return RecallFx._seen_point(u, pos)
 
 
-## For BodySounds: whether the viewer may hear `u`, where the ears are, and
+## For BodySounds and WorldHums: whether the viewer may hear `u`, where the ears are, and
 ## how many world sounds are playing.
 func hears(u) -> bool:
 	return _heard(u)
@@ -717,6 +719,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_stun(unit, sst, pos)
 		"monster_aggro", "monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted":
 			play_camp_event(kind, unit, pos)
+		"npc_move", "npc_impact":
+			play_npc_move(kind, unit, pos, info)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
@@ -1099,12 +1103,20 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 			play_at("tower_shot_ramp", pos, 0.0, "tower_shot_ramp")
 		else:
 			play_at("tower_shot", pos)
+	elif unit is SiegeWalker:
+		play_at("minions/walker_attack", pos)
 	elif unit is Minion and unit.kind == "cannon":
 		play_at("cannon_shot", pos)
 	elif unit is Monster:
 		play_monster(unit, "attack", pos, ranged)
 	elif unit is Minion:
-		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
+		var kind_sound := "minions/%s_attack" % unit.kind
+		if _sfx(kind_sound) != null:
+			play_at(kind_sound, pos, 0.0, "minion_attack")
+		else:
+			play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
+	elif unit is FountainTurret:
+		play_at("structures/fountain_shot", pos)
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
 		var slot := form_slot(unit, "attack")
@@ -1134,12 +1146,8 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 	if not enabled or not _heard(unit):
 		return
 	var own := monster_sound(unit, event)
-	if own.begins_with("monsters/"):
-		play_at(own, pos, 0.0, "monster_" + event)
-		return
 	if own != "":
-		# MONSTER_SOUNDS creatures (drift jellies) use their own MIX rows.
-		play_at(own, pos, -6.0 if event == "attack" else 0.0)
+		play_at(own, pos, 0.0, "monster_" + event)
 		return
 	match event:
 		"attack":
@@ -1148,6 +1156,31 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 			play_at("hit", pos, -6.0)
 		"death":
 			play_at("minion_death", pos)
+
+
+## A lane minion of `kind` ("melee", "caster", "cannon", or "walker" for a
+## Siege Walker) dying at `pos`.
+func play_minion_death(kind: String, pos: Vector3) -> void:
+	var own := "minions/%s_death" % kind
+	if _sfx(own) == null:
+		own = "minion_death"
+	play_at(own, pos, 0.0, own if MIX.has(own) else "minion_death")
+
+
+## A move of the Relay Leviathan or a Salvage Hauler (`info.mv`), as its warning
+## appears ("npc_move") or as it lands ("npc_impact"), offline and online.
+## A move aimed at a distant spot is heard only by who sees that spot, exactly
+## like its warning on the ground (FxDirector), so it gives nothing away.
+func play_npc_move(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	var mv := str(info.get("mv", ""))
+	var at_spot: bool = mv == "dive" or (mv == "hauler_slam" and unit is SalvageHauler)
+	if not _heard_at(null if at_spot else unit, pos):
+		return
+	var own := "monsters/salvage_hauler_slam" if mv == "hauler_slam" else "monsters/relay_beast_" + mv
+	if kind == "npc_move" and mv != "enrage":
+		play_at(own + "_wind", pos, 0.0, "monster_wind")
+	else:
+		play_at(own, pos, 0.0, "monster_move")
 
 
 ## Zerus's passive cue `pe` on enemy `target` at `pos`. Residue only sounds
@@ -1222,7 +1255,16 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	if ev.get("e") == "creep_died":
 		if _heard_at(null, event_pos):
-			play_at("minion_death", event_pos)
+			play_minion_death(str(ev.get("mk", "")), event_pos)
+		return
+	if ev.get("e") in ["npc_move", "npc_impact"]:
+		play_npc_move(str(ev.e), ev.get("unit"), event_pos, ev)
+		return
+	if ev.get("e") == "monster_died":
+		# The puppet may be gone already, so the event names its model.
+		var fell := "monsters/%s_death" % ev.get("mid", "")
+		if _heard_at(ev.get("unit"), event_pos):
+			play_at(fell if _sfx(fell) != null else "minion_death", event_pos, 0.0, "monster_death")
 		return
 	var u = ev.get("unit")
 	if u == null or not is_instance_valid(u):
@@ -1426,7 +1468,7 @@ func _on_unit_died(u, killer) -> void:
 			play_ui("gold_big")
 		_stop_channel(u)
 	elif u.is_structure:
-		play_ui("structure_destroyed")
+		play_ui("structures/core_destroyed" if u is CoreStructure else "structures/gate_destroyed" if u is LaneGate else "structure_destroyed")
 		# Our tower falling, or ours taking one; a fight between the other two
 		# teams (3v3v3) gets the plain sound only.
 		if Game.player != null:
@@ -1443,7 +1485,10 @@ func _on_unit_died(u, killer) -> void:
 		if u is Monster and not u is SalvageDrone:
 			play_monster(u, "death", pos)
 		elif _heard(u):
-			play_at("drone_death" if u is SalvageDrone else "minion_death", pos)
+			if u is SalvageDrone:
+				play_at("drone_death", pos)
+			else:
+				play_minion_death("walker" if u is SiegeWalker else str(u.get("kind")), pos)
 
 
 func _on_match_ended(winner: int) -> void:

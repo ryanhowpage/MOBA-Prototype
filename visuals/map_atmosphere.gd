@@ -42,7 +42,7 @@ const AMBIENCE_SLOT := "map_ambience"
 ## Per-map looks. dust: mote color, count, size, drift velocity (m/s), rise;
 ## shaft: tint, count, strength; ripple: tint (alpha = strength) or none;
 ## creature: which kind flies or swims here; sound: the map's quiet ambient
-## loop (tools/sfx_gen/world.py), one non-positional player in Audio.
+## loop (tools/sfx_gen/kits/maps.py), one non-positional player in Audio.
 const THEMES := {
 	MatchSetup.MAP_PRIME: {
 		"sound": "world/atmo_prime",
