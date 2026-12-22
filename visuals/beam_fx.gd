@@ -384,55 +384,32 @@ static func prefire(u, t, rec: Dictionary) -> bool:
 	return true
 
 
-## A dual-wielder's basic attack (Strafe's Twin Rhythm): a three-round burst
-## of thin tracers from the gun that fired, `gun` "R" (right hand, the
-## "/right_shot" recipe, hot orange), "L" (left hand, "/left_shot", pale
-## cyan) or "both" (one burst from each hand). The rounds fan a little so
-## the burst reads as three shots. True when it drew.
-static func gun_burst(u, t, gun: String) -> bool:
-	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
+## What Strafe's guns throw off as she attacks (Twin Rhythm): `gun` is "R",
+## "L" or "both". The shot itself draws the round (StrafeGuns). True when it
+## drew or will.
+static func gun_burst(u, gun: String) -> bool:
+	if not AbilityFx._ok(u):
 		return false
-	var st := "passive:" + FxCatalog.champion_id(u)
-	var hands: Array = []
-	if gun == "R" or gun == "both":
-		hands.append([1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "right_shot"))])
-	if gun == "L" or gun == "both":
-		hands.append([-1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "left_shot"))])
-	# Two frames on, once the arms have kicked back: a tracer drawn on the
+	# Two frames on, once the arms have kicked back: a flash drawn on the
 	# frame of the shot would start where the muzzle was, not where it is.
 	var tree: SceneTree = u.get_tree()
 	tree.process_frame.connect(func() -> void:
-		tree.process_frame.connect(_tracers.bind(weakref(u), weakref(t), hands), CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
+		tree.process_frame.connect(_gun_flash.bind(weakref(u), gun), CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
 	return true
 
 
-## The rounds of gun_burst: `hands` holds [side, recipe] per gun that fired.
-static func _tracers(who: WeakRef, at: WeakRef, hands: Array) -> void:
+## The flashes of gun_burst. A gun nobody can see any more has no muzzle.
+static func _gun_flash(who: WeakRef, gun: String) -> void:
 	var u: Variant = who.get_ref()
-	var t: Variant = at.get_ref()
-	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
+	if not AbilityFx._ok(u):
 		return
-	var side: Vector3 = u.global_transform.basis.x.normalized()
-	var strafe := StrafeKit.owns(u)
-	for h in hands:
-		var rec: Dictionary = h[1]
-		var barrel: Variant = GunShots.muzzle(u, 0 if h[0] > 0.0 else 1)
-		if strafe and barrel != null:
-			# Her two guns have a look each; the shot itself draws the round.
-			StrafeGuns.muzzle(h[0] > 0.0, barrel, u.global_transform.basis.z.normalized(), side * float(h[0]))
+	for right: bool in [true, false]:
+		if gun == ("L" if right else "R"):
 			continue
-		var a: Vector3 = barrel if barrel != null else u.global_position + Vector3(0, 1.15, 0) + side * (0.28 * float(h[0]))
-		var b := GunShots.landing(a, t)
-		for k in 3:
-			var off := side * (float(k) - 1.0) * 0.12 + Vector3(0, (float(k) - 1.0) * 0.05, 0)
-			AbilityFx.beam(a, b + off, rec.color, 0.1 + 0.03 * k, 0.03)
-		AbilityFx.beam(a, b, Color.WHITE, 0.08, 0.012)
-		var muzzle := AbilityFx.spawn_root(a, 0.4)
-		if muzzle != null:
-			AbilityFx.flash(muzzle, Vector3.ZERO, rec.accent, 0.45 if barrel == null else 0.22, 0.1)
-			var casings := AbilityFx.motif_spec(rec, "burst", 0.5)
-			casings["pos"] = Vector3.ZERO
-			AbilityFx.particles(muzzle, casings)
+		var at: Variant = GunShots.muzzle(u, 0 if right else 1)
+		if at != null:
+			var side: Vector3 = u.global_transform.basis.x.normalized() * (1.0 if right else -1.0)
+			StrafeGuns.muzzle(right, at, u.global_transform.basis.z.normalized(), side)
 
 
 ## Quasar's Feed: a charge flickers into her core; a full core flares and

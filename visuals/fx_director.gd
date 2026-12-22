@@ -476,7 +476,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if (au is Minion or au is Monster or au is Tower) and au.puppet:
 				au.play_strike()
 			if ev.has("gun"):
-				BeamFx.gun_burst(au, ev.get("tgt"), str(ev["gun"]))
+				BeamFx.gun_burst(au, str(ev["gun"]))
 			elif ev.get("ml", false) and au != null and is_instance_valid(au) and au.puppet:
 				AttackFx.swing(au, ev.get("tgt"))
 		"shelter_end":

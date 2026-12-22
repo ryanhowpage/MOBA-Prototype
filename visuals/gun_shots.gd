@@ -221,11 +221,11 @@ static func has_gun(u: Variant) -> bool:
 
 
 ## Where the muzzle of `u`'s gun is now (world space), read from the gun as it
-## is drawn, or null without one. `which` picks one of a pair; -1 is the one
-## that is firing.
+## is drawn, or null without one that the viewer can see. `which` picks one of
+## a pair; -1 is the one that is firing.
 static func muzzle(u: Variant, which := -1) -> Variant:
 	var guns := _guns_of(u)
-	if guns.is_empty():
+	if guns.is_empty() or not _in_sight(u):
 		return null
 	var at := which
 	if which < 0:
@@ -238,6 +238,13 @@ static func muzzle(u: Variant, which := -1) -> Variant:
 	if not is_instance_valid(g.gun) or not g.gun.is_inside_tree():
 		return null
 	return g.gun.global_transform * g.path[-1]
+
+
+## Whether `u` is up and in the viewer's sight. Online, an enemy who left it
+## stays in the match unseen, where it was last seen: a shot must not come out
+## of that, nor out of the gun of someone who has fallen.
+static func _in_sight(u: Variant) -> bool:
+	return u.get("alive") != false and not u.model.dying and AbilityFx.viewer_sees(u)
 
 
 ## Half the width of what `u`'s gun fires (meters): its barrel's.
@@ -255,7 +262,7 @@ static func shooter_at(style: String, team: int, at: Vector3, near := 1.5) -> Va
 	var id := style.get_slice(":", 0)
 	for u in Game.units:
 		if is_instance_valid(u) and u.get("is_champion") == true and u.team == team \
-				and FxCatalog.champion_id(u) == id and Game.flat_dist(u.global_position, at) < near:
+				and FxCatalog.champion_id(u) == id and Game.flat_dist(u.global_position, at) < near and _in_sight(u):
 			return u
 	return null
 

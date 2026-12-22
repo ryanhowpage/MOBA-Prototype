@@ -10,7 +10,8 @@ extends Node
 ## 4. The flying shot is as thick as the barrel, whatever its recipe draws.
 ## 5. Strafe's guns fire different shots: the Right one's burns, the Left
 ##    one's is an arc, a burst from both is both (StrafeGuns).
-## 6. A run without a display (the dedicated server) makes none of it.
+## 6. Nothing comes out of the gun of someone hidden or dead.
+## 7. A run without a display (the dedicated server) makes none of it.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 ## Stands in for the Champion that wears the model.
@@ -107,6 +108,9 @@ func _test(id: String) -> void:
 	m.reparent(u)
 	u.model = m
 	_check(GunShots.muzzle(u) != null, "%s's muzzle can be found" % id)
+	u.visible = false
+	_check(GunShots.muzzle(u) == null, "%s's muzzle can't be found out of sight" % id)
+	u.visible = true
 	for key in ["passive:" + id, id + ":Q", id + ":E", id + ":R"]:
 		var look := Node3D.new()
 		add_child(look)
@@ -119,6 +123,7 @@ func _test(id: String) -> void:
 	m.on_death()
 	_step(m, 1.0)
 	_check(_lit(m).is_empty(), "%s's gun is dark when dead" % id)
+	_check(GunShots.muzzle(u) == null, "%s's muzzle can't be found when dead" % id)
 	u.free()
 
 
