@@ -529,6 +529,9 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_root.visible = _up or delay <= 0.0
+	var kit := FxKit.of(fx_style)
+	if kit != null and kit.dress(self, _root, rec):
+		return
 	match kind:
 		"wall":
 			# Scaffold: posts every meter, two rails, glowing struts in the team color.
