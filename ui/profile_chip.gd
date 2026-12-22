@@ -1,0 +1,63 @@
+class_name ProfileChip
+extends Button
+## The signed-in player on the main menu's top right: badge, name, account
+## level with its XP bar, and Voyager Keys to spend. Opens the Profile screen.
+## Hidden until the account service has answered.
+
+const WIDTH := 300.0
+
+var _badge := BadgeIcon.make("", 44)
+var _name := DarkRelay.label("", DarkRelay.FS_SUB, DarkRelay.SIGNAL)
+var _level := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+var _keys := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.GOLD)
+var _bar := XpBar.new()
+
+
+func _init() -> void:
+	name = "ProfileChip"
+	custom_minimum_size = Vector2(WIDTH, 72)
+	hide()
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_2 if side in ["top", "bottom"] else DarkRelay.SP_3)
+	add_child(margin)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", DarkRelay.SP_3)
+	margin.add_child(row)
+	row.add_child(_badge)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	row.add_child(col)
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	col.add_child(_name)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(_level)
+	line.add_child(_keys)
+	col.add_child(line)
+	col.add_child(_bar)
+
+
+func show_state(state: Dictionary) -> void:
+	visible = not state.is_empty()
+	if state.is_empty():
+		return
+	var worn: String = state.badge.get("id", "")
+	_badge.badge = worn
+	_badge.visible = BadgeIcon.known(worn)
+	_name.text = AccountSession.display_name()
+	_level.text = "Level %d" % state.level
+	_keys.text = keys_text(int(state.keys)) if state.keys > 0 else ""
+	_bar.show_state(state)
+	tooltip_text = "Your Profile: %d Of %d XP To Level %d" % [state.into, state.need, int(state.level) + 1]
+
+
+static func keys_text(keys: int) -> String:
+	return "%d Voyager Key%s" % [keys, "" if keys == 1 else "s"]

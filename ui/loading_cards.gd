@@ -38,6 +38,8 @@ class Seat extends Control:
 	var relics: Array[Texture2D] = []
 	## Reactor Module icon (null if none).
 	var module: Texture2D = null
+	## Account badge and level: [badge, note, level], or [] without an account.
+	var account: Array = []
 	var percent := -1
 	var unit_scale := 1.0
 	var picture := Portrait.new()
@@ -96,9 +98,14 @@ class Seat extends Control:
 		var baseline := Vector2(0, bottom - 8*s)
 		label(baseline + Vector2(s, 2*s), "%d%%" % percent, 26, Color.BLACK, w, HORIZONTAL_ALIGNMENT_CENTER)
 		label(baseline, "%d%%" % percent, 26, pct_color, w, HORIZONTAL_ALIGNMENT_CENTER)
-		label(Vector2(inset, bottom + 50*s), who, 13, Palette.SOFT, w - (48*s if mine else 2*inset))
-		if mine:
-			label(Vector2(inset, bottom + 50*s), "You", 12, Palette.GOLD, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
+		var who_x := inset
+		if account.size() == 3 and BadgeIcon.known(account[0]):
+			BadgeIcon.draw_on(self, account[0], Rect2(inset - 2*s, bottom + 36*s, 18*s, 18*s))
+			who_x += 18*s
+		var side := "You" if mine else ("Lv %d" % account[2] if account.size() == 3 else "")
+		label(Vector2(who_x, bottom + 50*s), who, 13, Palette.SOFT, w - who_x - (48*s if side != "" else inset))
+		if side != "":
+			label(Vector2(inset, bottom + 50*s), side, 12, Palette.GOLD if mine else Palette.DIM, w - 2*inset, HORIZONTAL_ALIGNMENT_RIGHT)
 		var x := inset
 		for spell in spells:
 			var sw := minf(font.get_string_size(spell, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(11*s)).x + 10*s, (w - 2*inset - 4*s) / 2)
@@ -171,6 +178,10 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			var reactor = draft.get("reactor_page", {})
 			if entry.size() > 14 and not str(entry[14]).is_empty():
 				card.who = str(entry[14])
+			if entry.size() > 17 and entry[17] is Array:
+				card.account = entry[17]
+			if card.account.is_empty() and human.get("peer", 0) != 0:
+				card.account = human.get("card", [])
 			if entry.size() > 10:
 				ids = entry[10]
 			if entry.size() > 16 and entry[16] is Dictionary and not entry[16].is_empty():
