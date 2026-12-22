@@ -54,6 +54,14 @@ var _ring_off := Vector3.ZERO
 var _ring_k := 1.0
 var _ring_spin := 0.0
 var _split := 0.0
+## Cloth and charms that hang, for the animations to swing: the hood's tail,
+## the scapular's front and back panels, the belt charms and the sleeve hems.
+var _hood_tail: Node3D
+var _panel_f: Node3D
+var _panel_b: Node3D
+var _charms: Node3D
+var _sleeve_l: Node3D
+var _sleeve_r: Node3D
 
 const RING_REST := Vector3(0, 1.75, 0)
 
@@ -131,6 +139,13 @@ func _build() -> void:
 		_forms.append([_bee(d, mat), _wasp(d, mat), _beetle(d, mat)])
 		_drones.append(d)
 	_set_brood(0)
+	# Last, so every older node keeps its place.
+	_hood_tail = pivot(Vector3(0, 0.12, -0.2), head)
+	_panel_f = pivot(Vector3(0, -0.02, 0.17), _robe)
+	_panel_b = pivot(Vector3(0, -0.02, -0.17), _robe)
+	_charms = pivot(Vector3(0, 0.05, 0.16), torso)
+	_sleeve_l = pivot(Vector3(0, -0.42, 0), arm_l)
+	_sleeve_r = pivot(Vector3(0, -0.42, 0), arm_r)
 
 
 ## Bramble: a round thorny bee with two wings.
