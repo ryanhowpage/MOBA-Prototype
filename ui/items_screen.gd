@@ -869,7 +869,7 @@ func _show_details() -> void:
 	var classes := Shop.classes_of(selected)
 	if not classes.is_empty():
 		info.append("shop tabs: " + ("all classes" if classes.size() == Shop.CLASSES.size() else ", ".join(classes)))
-	_d_info.text = " · ".join(info)
+	_d_info.text = " Â· ".join(info)
 	var stats := selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	var long_lines := PackedStringArray()
 	if stats != "":
@@ -1443,7 +1443,11 @@ func _make_row(index: int, it: ItemData) -> Control:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_active_row = index
 			select_item(it)
-			_refresh_build())
+			# Keep the pressed row alive until Godot starts the drag.
+			for sibling in _rows.get_children():
+				if sibling is PanelContainer:
+					var style := sibling.get_theme_stylebox("panel") as StyleBoxFlat
+					style.border_color = DarkRelay.UI_LINE if sibling == panel else DarkRelay.HULL_EDGE)
 	panel.set_drag_forwarding(
 		func(_at: Vector2) -> Variant:
 			var preview := TextureRect.new()
@@ -1463,7 +1467,7 @@ func _make_row(index: int, it: ItemData) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	panel.add_child(row)
-	var num := DarkRelay.label("⋮ %d" % (index + 1), DarkRelay.FS_SMALL, COL_HINT)
+	var num := DarkRelay.label("â‹® %d" % (index + 1), DarkRelay.FS_SMALL, COL_HINT)
 	num.custom_minimum_size.x = 26
 	num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(num)
@@ -1613,7 +1617,7 @@ func _refresh_relic() -> void:
 	var r: RelicData = _relics[_relic_pick.selected - 1] if _relic_pick.selected > 0 else null
 	_relic_icon.texture = AbilityIcons.relic(r) if r != null else null
 	_relic_icon.visible = r != null
-	_relic_note.text = "Relic · " + (r.effect_text_at(0).split("\n")[0] if r != null else "none chosen")
+	_relic_note.text = "Relic Â· " + (r.effect_text_at(0).split("\n")[0] if r != null else "none chosen")
 	_relic_note.tooltip_text = r.text_at(0) if r != null else ""
 	_relic_note.mouse_filter = Control.MOUSE_FILTER_PASS
 
