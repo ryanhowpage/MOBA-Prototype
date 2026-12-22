@@ -107,16 +107,15 @@ def reel_in(r):
     d = 0.95
     drum = winch(r, d, [(0, 100), (0.4, 80), (d, 12)], 700, [(0, 1), (0.45, 0.9), (d, 0.2)])
     pull = motor(r, d, 240, 62, [(0, 0.9), (0.45, 0.8), (d, 0)])
-    return room(r, mix(smack(r, 0.06, 500, 6000, 0.012), hook(r, 210, 0.6) * 0.8, drum * 0.75, pull * 1.1, twang(r, 0.7, 98, 0.2) * 0.9, at(twang(r, 0.5, 131, 0.15), 0.07) * 0.6), "hangar", 0.18)
+    return room(r, mix(smack(r, 0.06, 500, 6000, 0.012), hook(r, 210, 0.6) * 0.8, drum * 1.7, pull * 1.1, twang(r, 0.7, 98, 0.2) * 1.6, at(twang(r, 0.5, 131, 0.15), 0.07) * 0.6, haul_home(r) * 1.1), "hangar", 0.08)
 
 
-@sound("champions/salvor_r_land", "ult_land")
-def reel_in_land(r):
+def haul_home(r):
     # Eleven hooks tear in over the deck and arrive together at 0.38 s.
     d = 0.42
     drag = mix(scatter(r, d, [(0, 90), (d, 150)], lambda q: strike(q, "plate", q.uniform(420, 1800), 0.07, 0.8, 0.2), [(0, 0.5), (d, 1)], 0.5) * 0.5, chain(r, d, 80, 1700, 1.2, [(0, 0.5), (d, 1)]) * 0.7)
     air = whoosh(r, 0.44, 180, 1100, 0.88, 0.9, 0.9) * 1.1
-    crash = mix(boom(r, 1.2, 116, 31, 0.3) * 1.2, *[at(hook(r, 190 * r.uniform(0.8, 1.6), 0.8), 0.012 * i) * 0.36 for i in range(8)])
+    crash = mix(boom(r, 1.0, 122, 36, 0.2) * 0.9, *[at(hook(r, 190 * r.uniform(0.8, 1.6), 0.8), 0.012 * i) * 0.36 for i in range(8)])
     heap = scatter(r, 0.9, [(0, 60), (0.9, 5)], lambda q: strike(q, "plate", q.uniform(300, 1300), 0.12, 0.7, 0.4), [(0, 1), (0.9, 0.2)], 0.6) * 0.5
     return room(r, mix(thump(0.4, 125, 40, 0.10) * 0.45, drag * 0.5, air * 0.55, at(crash, 0.37) * 1.7, at(heap, 0.42), at(chain(r, 0.8, [(0, 60), (0.8, 6)], 1500, 1.3, [(0, 1), (0.8, 0.2)]), 0.4) * 0.6, at(magnet(r, 0.7, 75), 0.36) * 0.6), "hangar", 0.22)
 

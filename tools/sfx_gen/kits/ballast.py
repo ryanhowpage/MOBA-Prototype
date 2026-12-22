@@ -49,7 +49,7 @@ def ballast_plating(r):
     haul = mix(strap(r, 0.22, 110), hoist(r, 0.30, 60) * 1.8)
     chest = mix(strike(r, "plate", 175, 0.6, 0.5, 0.7), thump(0.3, 140, 60, 0.09))
     lights = swell(r, 1.0, [98, 146.8, 196], [(0, 0), (0.12, 1), (1.0, 0)], 700) * 0.55
-    return room(r, mix(haul, at(chest, 0.09), at(box(r, 104, 0.5, 0.4, 0.4), 0.12) * 0.35, at(lights, 0.1) * 1.3, at(strike(r, "plate", 340, 0.4, 0.6, 0.6), 0.2) * 0.8, at(strike(r, "plate", 415, 0.4, 0.6, 0.6), 0.3) * 0.7), "deck")
+    return room(r, mix(haul, at(chest, 0.09), at(box(r, 104, 0.5, 0.4, 0.4), 0.12) * 0.35, at(lights, 0.1) * 1.3, at(strike(r, "plate", 340, 0.4, 0.6, 0.6), 0.2) * 0.8, at(strike(r, "plate", 415, 0.4, 0.6, 0.6), 0.3) * 0.7, at(clamp_rim(r), 0.05) * 0.8), "deck")
 
 
 def hoist(r, d=0.3, rate=44):
@@ -57,8 +57,7 @@ def hoist(r, d=0.3, rate=44):
     return scatter(r, d, rate, lambda q: strike(q, "steel", q.uniform(820, 960), 0.07, 0.8, 0.08), None, 0.3) * 0.55
 
 
-@sound("champions/ballast_w_land", "land")
-def ballast_plating_land(r):
+def clamp_rim(r):
     # Clamping plates slam up along the rim, one after the next, and pin everyone in reach.
     clamps = mix(*[at(mix(strike(r, "plate", 190 * r.uniform(0.85, 1.2), 0.5, 0.8, 0.5), smack(r, 0.03, 600, 6000, 0.006) * 0.5), 0.025 + 0.012 * i) * 0.45 for i in range(9)])
     return room(r, mix(clamps, at(thump(0.45, 130, 42, 0.12), 0.03) * 1.1, at(strike(r, "iron", 148, 0.8, 0.8, 0.5), 0.13) * 0.8, at(hoist(r, 0.2, 60), 0.14) * 0.7), "deck")

@@ -85,22 +85,22 @@ def all_hands_hit(r):
 
 @sound("champions/klaxon_r", "ult")
 def red_alert(r):
-    # Arms wide by 0.19 s; the siren winds up for the whole 0.75 s warning, eight lamps popping on round the rim.
+    # Arms wide by 0.19 s; the siren winds up for the whole 0.75 s warning, eight lamps popping on round
+    # the rim, then the alarm goes off.
     d = 0.78
     up = siren(r, d, glide(d, 120, 640, 0.75)) * line(d, (0, 0.25), (0.5, 0.9), (0.74, 1), (d, 0))
     lamps = mix(*[at(mix(shutter(r, 340 + 22 * i) * 0.6, strike(r, "bell", 1175, 0.2, 0.6, 0.05) * 0.3), 0.04 + 0.08 * i) * (0.45 + 0.05 * i) for i in range(8)])
     wheel = horn(r, d, glide(d, 45, 170, 1.2), [(0, 0.2), (0.7, 0.7), (d, 0)], 2.0) * 0.5
-    return room(r, mix(thump(0.3, 130, 48, 0.09) * 0.35, up * 1.4, lamps * 0.7, wheel), "hangar", 0.18)
+    return room(r, mix(thump(0.3, 130, 48, 0.09) * 0.35, up * 1.4, lamps * 0.7, wheel, at(full_alarm(r), 0.75) * 0.65), "hangar", 0.08)
 
 
-@sound("champions/klaxon_r_land", "ult_land")
-def red_alert_land(r):
+def full_alarm(r):
     # The full klaxon, once, as loud as it goes, and the whole deck answers.
-    d = 1.35
-    call = horn(r, d, ooga(d), [(0, 0.5), (0.1, 1), (0.85, 0.95), (d, 0)], 3.4)
+    d = 1.15
+    call = horn(r, d, ooga(d), [(0, 0.5), (0.1, 1), (0.75, 0.95), (d, 0)], 3.4)
     under = horn(r, d, ooga(d) * 0.667, [(0, 0.4), (0.12, 1), (0.8, 0.9), (d, 0)], 2.6) * 0.6
     rush = whoosh(r, 0.45, 300, 1300, 0.7, 0.9, 0.8) * 0.8
-    return room(r, mix(boom(r, 0.9, 118, 36, 0.22) * 1.0, call, under, rush, at(siren(r, 1.5, glide(1.5, 640, 210)) * line(1.5, (0, 0.3), (1.5, 0)), 0.3) * 0.5), "hangar", 0.26)
+    return room(r, mix(boom(r, 0.9, 118, 36, 0.22) * 1.0, call, under, rush, at(siren(r, 1.2, glide(1.2, 640, 210)) * line(1.2, (0, 0.3), (1.2, 0)), 0.2) * 0.5), "hangar", 0.26)
 
 
 @sound("champions/klaxon_passive", "soft")

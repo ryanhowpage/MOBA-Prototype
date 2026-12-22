@@ -49,11 +49,10 @@ def shockwave(r):
     # The ram goes up (0.035 s) and the vent dumps everything behind the blow.
     blow = gas(r, 0.75, glide(0.75, 3200, 900), 0.7, [(0, 0), (0.08, 1), (0.3, 0.5), (0.75, 0)]) * 0.55
     air = whoosh(r, 0.7, 700, 1000, 0.12, 0.8, 1.0, 1.4) * line(0.7, (0, 1), (0.7, 0.3))
-    return room(r, mix(rings(r, 196, 0.02, 0.1) * 0.9, whoosh(r, 0.09, 200, 900, 0.7) * 0.6, at(blow, 0.05), at(air, 0.07)), "deck")
+    return room(r, mix(rings(r, 220, 0.02, 0.14) * 1.6, whoosh(r, 0.09, 200, 900, 0.7) * 0.6, at(blow, 0.05) * 0.6, at(air, 0.07) * 0.6, at(pound(r), 0.02) * 1.3), "deck", 0.05)
 
 
-@sound("champions/breach_w_land", "land")
-def shockwave_land(r):
+def pound(r):
     # The ram pounds the deck 0.05 s in and the plates roll outward in three rings.
     roll = mix(*[at(mix(strike(r, "plate", 230 - 38 * i, 0.45, 0.7, 0.5), thump(0.2, 130, 55, 0.05), rubble(r, 0.25, 500 - 90 * i, None, "plate") * 0.7), 0.05 + 0.08 * i) * (0.75 - 0.17 * i) for i in range(1, 4)])
     wave_ = lp(pink(r, 0.7), 420, 2) * decay(0.7, 0.18, 0.01) * 2.2
