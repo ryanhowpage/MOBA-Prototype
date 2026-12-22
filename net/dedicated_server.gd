@@ -3868,6 +3868,9 @@ func _shot_effect(n) -> Dictionary:
 			proj["rs"] = n.ramp_stage
 		if n.splash_radius > 0.0:
 			proj["spl"] = n.splash_radius
+		# Which of Strafe's guns fired it: each has its own look.
+		if n.strafe_gun != "":
+			proj["sg"] = n.strafe_gun
 		return {"team": team, "x": pos.x, "z": pos.z, "fx": proj}
 	if n is SignalHop:
 		# Homing hops (Beepis's Long Haul, Cadence's Carrier, Orrery's planet

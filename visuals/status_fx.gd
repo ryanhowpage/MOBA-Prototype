@@ -276,6 +276,9 @@ func _process(delta: float) -> void:
 			_fx[id] = _build(id)
 		if _fx.has(id):
 			_show(_fx[id], want)
+		# Decoys sound like the Voyager they copy, or silence would tell them apart.
+		if want and (unit is Champion or unit is Decoy or unit is Afterimage) and Audio.STATUS_HITS.has(id):
+			Audio.play_status(id, unit, unit.global_position)
 	var previous := _on
 	_on = _sample
 	_sample = previous

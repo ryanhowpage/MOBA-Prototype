@@ -2,7 +2,7 @@ class_name StructureDebris
 extends Node3D
 ## A destroyed tower, lane gate or core crumbling into rubble that stays on
 ## the map. Visual only: no collision, no walk circles, no simulation state.
-## Sounds (tools/sfx_gen/world.py): a crumble as it breaks up and sinks,
+## Sounds (tools/sfx_gen/kits/structures.py): a crumble as it breaks up and sinks,
 ## then a clatter as the first chunks hit the ground and roll to rest.
 ##
 ## When a structure dies (Game.unit_died, offline and on online clients

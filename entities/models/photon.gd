@@ -92,22 +92,56 @@ func _build() -> void:
 	_keys = pivot(Vector3(0.125, 0.115, 0.125), torso)
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	pose_humanoid()
-	_spin += delta * (1.4 + cast_pulse * 6.0)
-	# Rifle held at the ready across the body; aims as it winds up.
-	arm_r.rotation = Vector3(-1.15 - windup_blend * 0.3 + attack_kick * 0.35, 0, 0.05)
-	arm_l.rotation = Vector3(-1.05 - windup_blend * 0.25, 0, 0.45)
-	_rifle.rotation.x = PI * 0.5 + attack_kick * 0.25
+	_spin = time * 1.4
+	# Keep the cradle fixed against the forearm. Bring the muzzle to
+	# level for the flash and let the shoulder take the recoil.
+	var aim := ease01(windup_blend)
+	var kick := ease01((0.8 - attack_kick) / 0.26) * ease01(attack_kick / 0.55)
+	arm_r.rotation = Vector3(-1.15, 0, 0.05)
+	arm_l.rotation = Vector3(-1.05, 0, 0.45)
+	_rifle.rotation.x = PI * 0.5
+	if time > 0.0:
+		# GunAim turns the torso into a two-handed stance after this pose.
+		# Follow that yaw with the shoulder, keeping the grip in reach
+		# throughout recovery as the shared aim correction releases.
+		var hold := 1.0
+		if cast_pulse > 0.0 and cast_key != "R":
+			hold -= cast_env()
+		var scan := (0.0 if dying else flourish()) * sin(TAU * flourish_t())
+		head.rotation.y += 0.16 * scan
+		torso.rotation.y = lerpf(torso.rotation.y, 0.055 * scan, hold)
+		torso.rotation.x *= 1.0 - hold
+		var rise := 0.19 * kick + 0.085 * stride_scale + 0.04 * (1.0 - aim)
+		# GunAim stops on death. Ease its stance out with the shoulder
+		# so the barrel stays forward as the torso unwinds.
+		var blade := 0.72
+		if dying:
+			blade *= 1.0 - ease01(death_t / 0.32)
+			torso.rotation.y -= blade
+			head.rotation.y += blade
+		_arm(arm_r, Vector3(-PI * 0.5 - rise, blade, 0.0), hold)
+		_arm(arm_l, Vector3(-1.42, 0.0, -0.14), hold)
+		hips.position.z -= 0.065 * kick
 	var glow := 2.5 + windup_blend * 2.0 + attack_kick * 6.0
 	_lamp_mat.emission_energy_multiplier = glow
 	_barrel_mat.emission_energy_multiplier = 1.6 + windup_blend * 1.5 + attack_kick * 3.0
 	_visor_mat.emission_energy_multiplier = 2.2
 	# Idle flourish (look): a lighthouse sweep, the visor flaring and the
 	# mirrors tipping to catch the light.
-	var fw := flourish()
+	var fw := 0.0 if dying else flourish()
 	_visor_mat.emission_energy_multiplier += 2.5 * fw
 	_cape.rotation.x = 0.15 + move_blend * 0.35 + sin(time * 2.0) * 0.04
+	if time > 0.0:
+		var flutter := sin(time * 3.2 - 0.7)
+		var gust := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+		_cape.rotation.x += 0.15 * gait_wave(-1.1) + 0.18 * kick + 0.08 * fw
+		_cape.rotation.z = 0.09 * flutter + 0.14 * gait_wave(-0.75)
+		_cloth.rotation = Vector3(0.12 + 0.4 * stride_scale + 0.32 * gait_wave(-0.9)
+			+ 0.55 * gust + 0.25 * kick, 0.0, -0.14 - 0.09 * flutter)
+		_keys.rotation = Vector3(-0.15 - 0.27 * gait_wave(-0.48) - 0.32 * kick,
+			0.12 * flutter, 0.12 + 0.21 * gait_wave(-1.2) + 0.45 * gust)
 	var mirror_r := 0.55
 	var mirror_y := 0.95 + sin(time * 2.0) * 0.04
 	for i in _mirrors.size():
@@ -116,6 +150,7 @@ func _pose(delta: float) -> void:
 		m.position = Vector3(sin(ang) * mirror_r, mirror_y + sin(time * 2.6 + i) * 0.03, cos(ang) * mirror_r * 0.6 - 0.05)
 		m.rotation = Vector3(0.0, ang + _spin * 2.0, 0.0)
 		m.scale = Vector3.ONE
+		m.visible = true
 	for m in _mirrors:
 		m.rotation.x += 0.6 * fw
 	if cast_pulse > 0.0:
@@ -127,20 +162,20 @@ func _pose(delta: float) -> void:
 ## space; the muzzle sits about (-0.24, 0.6, 1.6) with the rifle level.
 func _cast_pose() -> void:
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.075) * cast_env()
 	match cast_key:
 		"Q":
 			# Place Mirror: an underhand toss off the left hand, stepping in;
 			# one mirror sails out ahead and hangs there, then drifts home.
-			var toss := ease01(t / 0.12)
-			_arm(arm_l, Vector3(lerpf(0.6, -1.4, toss), 0.0, 0.2), w)
+			var toss := ease01((t - 0.045) / 0.135)
+			_arm(arm_l, Vector3(lerpf(0.45, -1.85, toss), 0.0, 0.28 + 0.46 * sin(PI * toss)), w)
 			leg_l.rotation.x -= 0.35 * w
 			leg_r.rotation.x += 0.2 * w
 			torso.rotation.x += lerpf(0.25, 0.05, toss) * w
-			torso.rotation.y -= 0.3 * w
+			torso.rotation.y -= 0.36 * toss * w
 			var m := _mirrors[0]
 			var out := toss * w
-			m.position = m.position.lerp(Vector3(0.25, 0.35, 2.4), out)
+			m.position = m.position.lerp(Vector3(0.46, 0.35 + 0.44 * (1.0 - toss), 2.4), out)
 			m.rotation = Vector3(0.0, lerp_angle(m.rotation.y, 0.0, out), 0.0)
 			m.scale = Vector3.ONE * (1.0 + 0.5 * out)
 		"W":
@@ -150,16 +185,16 @@ func _cast_pose() -> void:
 			var snap := ease01(t / 0.1)
 			hips.position.y += 0.04 * snap * w
 			torso.rotation.x -= 0.18 * snap * w
-			head.rotation.x -= 0.15 * snap * w
+			head.rotation.x -= 0.075 * snap * w
 			_arm(arm_l, Vector3(-2.55, 0.0, -0.45), snap * w)
 			_arm(arm_r, Vector3(-0.75, 0.0, 0.1), snap * w)
-			_cape.rotation.x += 0.75 * snap * w
+			_cape.rotation.x += (0.62 + 0.25 * sin(PI * t)) * snap * w
 			_visor_mat.emission_energy_multiplier = 2.2 + 5.0 * snap * w
 			for i in _mirrors.size():
 				var m := _mirrors[i]
 				var side := 1.0 if i == 0 else -1.0
-				var flap := sin(time * 18.0) * 0.12
-				m.position = m.position.lerp(Vector3(0.48 * side, 0.95, -0.32), snap * w)
+				var flap := sin(t * TAU * 1.5) * 0.12
+				m.position = m.position.lerp(Vector3((0.61 + flap * 0.5) * side, 0.95 + flap, -0.32), snap * w)
 				m.rotation = Vector3(0.0, lerp_angle(m.rotation.y, side * (0.9 + flap), snap * w), 0.0)
 		"E":
 			# Lightstep: snaps narrow and tall, arms pinned to her sides and
@@ -177,23 +212,24 @@ func _cast_pose() -> void:
 			_visor_mat.emission_energy_multiplier = 2.2 + 3.0 * snap * w
 			for i in _mirrors.size():
 				var m := _mirrors[i]
-				var ang := _spin * 6.0 + i * PI
+				var ang := _spin + t * TAU * 1.8 + i * PI
 				var y := 1.3 if i == 0 else -0.85
 				m.position = m.position.lerp(Vector3(sin(ang) * 0.3, y, cos(ang) * 0.3), snap * w)
-				m.rotation = Vector3(lerpf(0.0, PI * 0.5, snap * w), ang, 0.0)
+				m.rotation = Vector3(PI * 0.5 * snap * w, lerp_angle(m.rotation.y, ang, snap * w), 0.0)
 		"R":
 			# Laser: a wide braced stance, rifle level and dead steady, both
 			# mirrors stacked in front of the muzzle as a lens; the barrel
 			# charges gold to white under a steady recoil tremor.
 			var brace := ease01(t / 0.12)
 			var tremor := sin(time * 50.0) * 0.02 * brace
-			hips.position.y -= 0.14 * brace * w
-			leg_l.rotation.x -= 0.4 * brace * w
-			leg_r.rotation.x += 0.4 * brace * w
-			leg_l.rotation.z = 0.14 * brace * w
-			leg_r.rotation.z = -0.14 * brace * w
-			torso.rotation = torso.rotation.lerp(Vector3(-0.08 + tremor, 0.0, 0.0), brace * w)
-			_arm(arm_r, Vector3(-1.57 + tremor, 0.0, 0.0), brace * w)
+			var plant := brace * w * idle_weight()
+			hips.position.y -= hip_height * (1.0 - cos(0.4 * plant) * cos(0.14 * plant))
+			leg_l.rotation.x -= 0.4 * plant
+			leg_r.rotation.x += 0.4 * plant
+			leg_l.rotation.z = 0.14 * plant
+			leg_r.rotation.z = -0.14 * plant
+			torso.rotation = torso.rotation.lerp(Vector3(-0.04 + tremor, 0.0, 0.0), brace * w)
+			_arm(arm_r, Vector3(-PI * 0.5 + 0.04 - tremor, 0.72, 0.0), brace * w)
 			_arm(arm_l, Vector3(-1.5, 0.0, 0.55), brace * w)
 			_rifle.rotation.x = lerpf(_rifle.rotation.x, PI * 0.5, brace * w)
 			_cape.rotation.x += 0.4 * brace * w
@@ -203,5 +239,26 @@ func _cast_pose() -> void:
 			for i in _mirrors.size():
 				var m := _mirrors[i]
 				m.position = m.position.lerp(Vector3(-0.24, 0.6, 1.9 + 0.35 * i), brace * w)
-				m.rotation = Vector3(0.0, lerp_angle(m.rotation.y, 0.0, brace * w), sin(time * 9.0 + i * PI) * 0.4 * brace)
+				m.rotation = Vector3(0.0, lerp_angle(m.rotation.y, 0.0, brace * w), sin(time * 9.0 + i * PI) * 0.4 * brace * w)
 				m.scale = Vector3.ONE * (1.0 + (0.25 - 0.15 * i) * brace * w)
+
+
+## Fold the rifle along the fall and let the mirrors lose their light
+## one after the other. Both settle before the body stops.
+func _death_extra(d: float) -> void:
+	var fall := ease01((d - 0.18) / 0.5)
+	_visor_mat.emission_energy_multiplier = 2.2 * (1.0 - fall)
+	# Roll the lower wrist clear of the floor on the shared side fall.
+	var roll := 0.15 if death_side > 0.0 else 0.19
+	_arm(arm_r, Vector3(-1.38, 0.0, roll), fall)
+	_cape.rotation *= 1.0 - fall
+	_cloth.rotation *= 1.0 - fall
+	_keys.rotation *= 1.0 - fall
+	for i in _mirrors.size():
+		var fade := ease01((d - 0.12 * i) / 0.54)
+		var m := _mirrors[i]
+		m.position = m.position.lerp(Vector3(0.0, 0.33, 0.0), fade)
+		m.rotation = m.rotation.lerp(Vector3(PI * 0.5, 0.0, 0.0), fade)
+		m.scale = Vector3.ONE * maxf(1.0 - fade, 0.001)
+		m.visible = fade < 1.0
+	_lamp_mat.emission_energy_multiplier = 2.5 * (1.0 - fall)

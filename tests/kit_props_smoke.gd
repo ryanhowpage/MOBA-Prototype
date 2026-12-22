@@ -72,11 +72,12 @@ func _users() -> void:
 	add_child(flock)
 	_check(_props(flock).count("corvid_drone") == 6, "Flock Strike sends six scout drones")
 	flock.free()
-	for row in [["corvid:Q", "corvid_drone"], ["kite:Q", "kite_drone"]]:
+	# Their shots are drawn by their own effects kit, as one flock of three.
+	for id in ["corvid:Q", "kite:Q"]:
 		var head := Node3D.new()
 		add_child(head)
-		AbilityFx._shape(head, FxCatalog.recipe(row[0]), 0.6)
-		_check(_props(head).count(row[1]) == 3, "%s flies three drones" % row[0])
+		AbilityFx._shape(head, FxCatalog.recipe(id), 0.6)
+		_check(_flown(head) == 3, "%s flies three drones" % id)
 		head.free()
 	var plain := Node3D.new()
 	add_child(plain)
@@ -118,6 +119,15 @@ func _props(root: Node) -> Array:
 		if n.has_meta("npc_sculpt"):
 			out.append(n.get_meta("npc_sculpt"))
 	return out
+
+
+## How many bodies the flocks under `root` fly.
+func _flown(root: Node) -> int:
+	var most := 0
+	for n: MultiMeshInstance3D in root.find_children("*", "MultiMeshInstance3D", true, false):
+		if n.get_parent() is FlockFx.Flock:
+			most = maxi(most, n.multimesh.instance_count)
+	return most
 
 
 func _check(ok: bool, what: String) -> void:

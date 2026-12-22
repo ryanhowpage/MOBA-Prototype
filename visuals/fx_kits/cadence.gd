@@ -15,6 +15,8 @@ func _init() -> void:
 	grounds = ["carrier_wave", "level_bars", "torn_rows", "mast_arcs", "accord"]
 	shapes = ["pulse", "static_wall"]
 	fronts = ["static_wall"]
+	hop_size = 0.7
+	hop_trail = true
 
 
 ## Two spirals that wind up a body half a turn apart.

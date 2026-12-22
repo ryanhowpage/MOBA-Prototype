@@ -95,6 +95,28 @@ func _pose(_delta: float) -> void:
 	# glances down at it.
 	var cycle := fmod(time, 7.5)
 	var flex := sin(PI * clampf((cycle - 5.2) / 1.6, 0.0, 1.0)) * idle_weight() * (1.0 - windup_blend)
+	if time > 0.0:
+		# Load through the hips, then let the heavy fist pull the shoulder.
+		var load_up := ease01(windup_blend)
+		var hit := ease01(attack_kick * 1.55)
+		var carry := sin(PI * attack_kick)
+		var free := 1.0 - ease01(death_t / 0.66) if dying else 1.0
+		var breath := sin(time * 1.5) * idle_weight() * free
+		var sway := gait_wave(-0.82)
+		var swing := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+		flex *= free * (1.0 - hit) * (1.0 - cast_env())
+		hips.position.x += 0.038 * gait_wave(PI * 0.5)
+		torso.rotation.y += 0.13 * step - 0.42 * load_up + 0.48 * hit + 0.12 * carry
+		torso.rotation.x += 0.17 * hit + 0.07 * stride_scale
+		arm_l.rotation.x += -0.06 * breath - 0.32 * load_up + 0.35 * hit
+		arm_r.rotation = Vector3(-0.54 + 0.23 * step + 0.06 * breath, 0, -0.22)
+		_arm(arm_r, Vector3(0.42, 0, -0.56), load_up)
+		_arm(arm_r, Vector3(-1.72 + 0.18 * carry, 0.0, 0.13 + 0.16 * carry), hit)
+		head.rotation.y -= 0.24 * (hit - load_up)
+		_tail_l.rotation = Vector3(0.18 + 0.42 * stride_scale - 0.36 * sway + 0.25 * swing, 0, 0.1 + 0.12 * carry) * free
+		_tail_r.rotation = Vector3(0.18 + 0.42 * stride_scale + 0.36 * sway + 0.3 * hit, 0, -0.1 - 0.16 * swing) * free
+		_lamp.rotation = Vector3(-0.28 * gait_wave(-1.2) - 0.34 * swing, 0.14 * sway, -0.12 - 0.22 * carry) * free
+		_tag.rotation.z = (0.1 * breath + 0.22 * sway - 0.34 * carry + 0.24 * swing) * free
 	if flex > 0.0:
 		_arm(arm_r, Vector3(-1.25, 0.0, 0.25), flex)
 		hand_r.rotation.y = 1.4 * sin(PI * clampf((cycle - 5.2) / 1.6, 0.0, 1.0)) * flex
@@ -103,12 +125,12 @@ func _pose(_delta: float) -> void:
 		glow += 0.8 * flex
 	if cast_pulse > 0.0:
 		var t := cast_t()
-		var w := cast_env()
+		var w := ease01(t / 0.09) * cast_env()
 		match cast_key:
 			"Q":
 				# Close the Gap: hunched behind the raised shield, driving in
 				# on the front foot, the crystal fist cocked low behind her.
-				var go := ease01(t / 0.08)
+				var go := ease01(t / 0.12) * (1.0 - 0.18 * ease01((t - 0.24) / 0.4))
 				_arm(arm_l, Vector3(-1.55, 0.0, -0.4), go * w)
 				_arm(arm_r, Vector3(0.6, 0.0, -0.3), go * w)
 				torso.rotation.x += 0.38 * go * w
@@ -116,28 +138,34 @@ func _pose(_delta: float) -> void:
 				head.rotation.x += 0.12 * go * w
 				leg_l.rotation.x -= 0.5 * go * w
 				leg_r.rotation.x += 0.42 * go * w
-				hips.position.y -= 0.12 * go * w
+				hips.position.y -= 0.09 * go * w
 				glow += 1.5 * w
 			"W":
 				# Breakwater: feet set wide, the crystal fist clangs into the
 				# face of the shield held across her chest, and swells.
-				var brace := ease01(t / 0.05)
-				var clang := ease01((t - 0.05) / 0.05)
-				_arm(arm_l, Vector3(-1.4, 0.0, -0.55), brace * w)
-				_arm(arm_r, Vector3(lerpf(0.2, -1.25, clang), 0.0, lerpf(-0.3, 0.42, clang)), brace * w)
-				_shield.rotation.y = -0.5 * brace * w
-				leg_l.rotation.z = 0.2 * brace * w
-				leg_r.rotation.z = -0.2 * brace * w
-				hips.position.y -= 0.06 * brace * w
-				torso.rotation.x += 0.1 * clang * w
-				hand_r.scale = Vector3.ONE * (1.0 + 0.4 * clang * w)
-				glow += 4.0 * clang * w
-				cracks = 1.5 * clang * w
+				# Turn the hull plate toward the crystal. Keep the left
+				# elbow straight through contact, then let both arms recoil.
+				var clang := ease01((t - 0.065) / 0.12)
+				var rebound := ease01((t - 0.21) / 0.27)
+				var press := clang * (1.0 - 0.32 * rebound)
+				_arm(arm_l, Vector3(-1.46, 0, -0.21 + 0.11 * rebound), w)
+				_arm(arm_r, Vector3(lerpf(-0.3, -1.49, press), 0, lerpf(-0.39, 0.37, press)), w)
+				var face := Basis(Vector3.UP, -1.14 - deg_to_rad(68.0))
+				_shield.basis = Basis.IDENTITY.slerp(arm_l.basis.inverse() * face, w)
+				var spread := 0.34 * w * idle_weight()
+				leg_l.rotation.z += spread
+				leg_r.rotation.z -= spread
+				hips.position.y -= 0.055 * w * idle_weight()
+				torso.rotation.x += (0.16 * press - 0.1 * rebound) * w
+				torso.rotation.y += (0.25 * press - 0.14) * w
+				hand_r.scale = Vector3.ONE * (1.0 + 0.18 * press * w)
+				glow += 4.0 * press * w
+				cracks = 1.5 * press * w
 			"E":
 				# Shard Lash: a backhand lash, the crystal arm whipping out
 				# across the body from the left shoulder to the right.
 				var cock := ease01(t / 0.05)
-				var lash := ease01((t - 0.05) / 0.08)
+				var lash := ease01((t - 0.07) / 0.12) * (1.0 - 0.16 * ease01((t - 0.24) / 0.38))
 				_arm(arm_r, Vector3(lerpf(-1.3, -1.5, lash), 0.0, lerpf(0.95, -1.05, lash)), cock * w)
 				_arm(arm_l, Vector3(-0.35, 0.0, 0.5), cock * w)
 				torso.rotation.y += lerpf(0.55, -0.5, lash) * cock * w
@@ -148,10 +176,10 @@ func _pose(_delta: float) -> void:
 				# Let It Take Me: arches back with the chest open, both arms
 				# flung down and out, head thrown back; the crystal grows over
 				# her arm and every crack blazes. Then she leans into the run.
-				var arch := ease01(t / 0.12)
-				var go := ease01((t - 0.55) / 0.3)
-				_arm(arm_l, Vector3(0.45, 0.0, 0.85), arch * w)
-				_arm(arm_r, Vector3(0.45, 0.0, -0.85), arch * w)
+				var arch := ease01(t / 0.16)
+				var go := ease01((t - 0.35) / 0.36)
+				_arm(arm_l, Vector3(0.45, 0.0, 1.12), arch * w)
+				_arm(arm_r, Vector3(0.45, 0.0, -1.12), arch * w)
 				torso.rotation.x += lerpf(-0.42 * arch, 0.25, go) * w
 				head.rotation.x += lerpf(-0.6 * arch, 0.1, go) * w
 				leg_l.rotation.x -= 0.18 * arch * w
@@ -166,7 +194,7 @@ func _pose(_delta: float) -> void:
 		arm_r.scale = Vector3.ONE
 	# Idle flourish (settle): sinking into her guard she brings the shield up
 	# a hand's width and the cracks smolder (not over her own fist flex).
-	var fw := flourish() * (1.0 - flex)
+	var fw := 0.0 if dying else flourish() * (1.0 - flex)
 	_shield.position.y += 0.06 * fw
 	_shield.rotation.y -= 0.25 * fw
 	# The hand turns with the handle it holds, and lets go of it in death.
@@ -179,12 +207,23 @@ func _pose(_delta: float) -> void:
 ## Death: the crystal fist cracks off her arm and tumbles loose, and the
 ## shield slips off and turns flat.
 func _death_extra(d: float) -> void:
-	var snap := ease01((d - 0.15) / 0.35)
-	hand_r.position = FIST_REST + Vector3(-0.12 * snap, 0.12 * snap, 0.16 * snap)
-	hand_r.rotation = Vector3(0.9 * snap, 0.4 * snap, 0.6 * snap)
-	var slip := ease01((d - 0.3) / 0.4)
-	_shield.position = Vector3(0.1 * slip, -0.15 * slip, 0.0)
-	_shield.rotation = Vector3(0.0, 0.0, 1.0 * slip)
+	var fall := Transform3D(Basis(Vector3.RIGHT, rotation.x), Vector3.UP * position.y)
+	var shoulder := fall * hips.transform * torso.transform
+	var right := shoulder * arm_r.transform
+	var grip := shoulder * arm_l.transform * hand_l.transform
+	if sculpted != null:
+		grip = fall * sculpted.drawn(hand_l)
+	var snap := ease01((d - 0.14) / 0.43)
+	var fist := right * hand_r.transform
+	var stone := Transform3D(Basis(Vector3.FORWARD, 1.3), Vector3(-1.04, 0.15, 0.76))
+	var loose := fist.interpolate_with(stone, snap)
+	loose.origin.y += 0.24 * sin(PI * snap)
+	hand_r.transform = right.affine_inverse() * loose
+	var slip := ease01((d - 0.18) / 0.46)
+	var flat := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -deg_to_rad(68.0))
+	var plate := grip.interpolate_with(Transform3D(flat, Vector3(1.05, 0.18, 0.95)), slip)
+	plate.origin.y += 0.15 * sin(PI * slip)
+	_shield.transform = grip.affine_inverse() * plate
 
 
 ## Keeps both feet on or above the floor: the legs have no knees, so a

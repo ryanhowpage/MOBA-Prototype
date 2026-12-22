@@ -140,11 +140,11 @@ const RECIPES := {
 	# Geyser: ice-moon steam, pale ice-cyan cracks and white
 	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
 	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
-	"geyser:Q": ["3EBEC4", "8FFEFF", "vent", "cracks", "implode", ""],
-	"geyser:W": ["5FD2D6", "F2FBFF", "vent", "", "nova", ""],
-	"geyser:E": ["2EA6AD", "D8F6FF", "vent", "", "pillar", ""],
-	"geyser:R": ["1F9BA3", "B8F2FF", "vent", "cracks", "crown", ""],
-	"passive:geyser": ["35B1B8", "8FFEFF", "vent", "cracks", "burst", ""],
+	"geyser:Q": ["3EBEC4", "8FFEFF", "vent", "crackline", "kit", ""],
+	"geyser:W": ["5FD2D6", "F2FBFF", "vent", "steam_mantle", "kit", ""],
+	"geyser:E": ["2EA6AD", "D8F6FF", "vent", "blowhole", "kit", ""],
+	"geyser:R": ["1F9BA3", "B8F2FF", "vent", "cryovolcano", "kit", ""],
+	"passive:geyser": ["35B1B8", "8FFEFF", "vent", "thin_crust", "kit", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "piton", "kit", ""],
 	"drogue:W": ["8892A4", "FFEAA0", "reentry", "blackout", "kit", ""],
@@ -194,13 +194,13 @@ const RECIPES := {
 	"lodestar:R": ["FFE93C", "FFFFFF", "stars", "north_star", "kit", ""],
 	"passive:lodestar": ["FFF7A0", "FFFFFF", "stars", "true_heading", "kit", ""],
 	# Corvid: black drones with red eyes ("drones").
-	"corvid:Q": ["3A3F52", "FF4AA8", "drones", "", "burst", "swarm"],
-	"corvid:W": ["231E30", "8A90B8", "drones", "", "implode", ""],
-	"corvid:E": ["FF4AA8", "2A2E3C", "drones", "", "spiral", ""],
-	"corvid:R": ["C21E79", "3A3F52", "drones", "reticle", "nova", ""],
-	"passive:corvid": ["5A5F78", "FF4AA8", "drones", "", "crown", ""],
+	"corvid:Q": ["3A3F52", "FF4AA8", "drones", "peck_tracks", "kit", "crow_trio"],
+	"corvid:W": ["231E30", "8A90B8", "drones", "scatter_down", "kit", ""],
+	"corvid:E": ["FF4AA8", "2A2E3C", "drones", "reform_call", "kit", ""],
+	"corvid:R": ["C21E79", "3A3F52", "drones", "strike_mark", "kit", ""],
+	"passive:corvid": ["5A5F78", "FF4AA8", "drones", "flock_tally", "kit", ""],
 	# Flock Mark pop (BETA): the drones burst red and fold back as a shield.
-	"passive:corvid/flock_pop": ["FF2A9C", "8A90B8", "drones", "", "burst", ""],
+	"passive:corvid/flock_pop": ["FF2A9C", "8A90B8", "drones", "flock_tally", "kit", ""],
 	# Sable: night-watch blue blades and star specks ("nightblade").
 	"sable:Q": ["966FFF", "F88CFF", "nightblade", "moon_cut", "kit", ""],
 	"sable:W": ["A9BCFF", "966FFF", "nightblade", "moon_throw", "kit", "night_knife"],
@@ -257,11 +257,11 @@ const RECIPES := {
 	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "mapped", "kit", ""],
 	"passive:meridian/route_toll": ["A8C0FF", "F0F4FF", "survey", "toll", "kit", ""],
 	# Ansible: violet comms light on the "entangle" motif.
-	"ansible:Q": ["C88CFF", "FFFFFF", "entangle", "", "ring", "orb"],
-	"ansible:W": ["C6A6FF", "8AFEFF", "entangle", "hex", "wings", ""],
-	"ansible:E": ["B66BFF", "E8D8FF", "entangle", "chevrons", "implode", ""],
-	"ansible:R": ["AA55FF", "FFB8F4", "entangle", "spiral", "pillar", ""],
-	"passive:ansible": ["C9A8FF", "FFFFFF", "entangle", "", "crown", ""],
+	"ansible:Q": ["C88CFF", "FFFFFF", "entangle", "ping", "kit", "pinger"],
+	"ansible:W": ["C6A6FF", "8AFEFF", "entangle", "split_shield", "kit", ""],
+	"ansible:E": ["B66BFF", "E8D8FF", "entangle", "swap", "kit", ""],
+	"ansible:R": ["AA55FF", "FFB8F4", "entangle", "quantum_pair", "kit", ""],
+	"passive:ansible": ["C9A8FF", "FFFFFF", "entangle", "paired", "kit", ""],
 	# Cadence: sky-blue signal light on the "carrier" motif.
 	"cadence:Q": ["8FF6FF", "B0FFD8", "carrier", "carrier_wave", "kit", "pulse"],
 	"cadence:W": ["A8E4FF", "FFFFFF", "carrier", "level_bars", "kit", ""],
@@ -358,24 +358,24 @@ const RECIPES := {
 	"bulkhead:R": ["DCE8EE", "FFE940", "panels", "decompress", "kit", ""],
 	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "brace", "kit", ""],
 
-	"chorus:Q": ["8F7AFF", "CCA0FF", "notes", "waves", "wings", ""],
-	"chorus:W": ["F8A0FF", "FFFFFF", "notes", "waves", "spiral", ""],
-	"chorus:E": ["B970FF", "7AFFF3", "notes", "", "burst", "wave"],
-	"chorus:R": ["D28AFF", "7AFFF3", "notes", "waves", "nova", ""],
-	"passive:chorus": ["A88AFF", "E8D0FF", "notes", "", "crown", ""],
+	"chorus:Q": ["8F7AFF", "CCA0FF", "notes", "choir_link", "kit", ""],
+	"chorus:W": ["F8A0FF", "FFFFFF", "notes", "stave", "kit", ""],
+	"chorus:E": ["B970FF", "7AFFF3", "notes", "howlround", "kit", "howl"],
+	"chorus:R": ["D28AFF", "7AFFF3", "notes", "broadcast", "kit", ""],
+	"passive:chorus": ["A88AFF", "E8D0FF", "notes", "harmonics", "kit", ""],
 	# Harmonics' two chords (BETA): Resonance is a cool blue consonant ring,
 	# Dissonance a sour pink spike (the pink of the "dissonant" status ring).
-	"passive:chorus/shield_allies": ["7AF1FF", "E8F4FF", "notes", "hex", "ring", ""],
-	"passive:chorus/damage_enemies": ["FF73D5", "CCA0FF", "notes", "cracks", "burst", ""],
+	"passive:chorus/shield_allies": ["7AF1FF", "E8F4FF", "notes", "harmonics", "kit", ""],
+	"passive:chorus/damage_enemies": ["FF73D5", "CCA0FF", "notes", "harmonics", "kit", ""],
 
-	"coil:Q": ["FF3ACE", "775AFF", "magnet", "spiral", "spiral", ""],
-	"coil:W": ["805AFF", "FF3ACE", "magnet", "cracks", "pillar", ""],
+	"coil:Q": ["FF3ACE", "775AFF", "magnet", "winding", "kit", ""],
+	"coil:W": ["805AFF", "FF3ACE", "magnet", "poles", "kit", ""],
 	## Charged Fist also uses this magnetic motif for its dash trail.
-	"coil:E": ["FF6AE7", "9AF9FF", "magnet", "", "spiral", ""],
-	"coil:R": ["E92AFF", "775AFF", "magnet", "vortex", "implode", ""],
-	"passive:coil": ["E07AF0", "A08AFF", "magnet", "", "crown", ""],
+	"coil:E": ["FF6AE7", "9AF9FF", "magnet", "dipole", "kit", ""],
+	"coil:R": ["E92AFF", "FFC2F6", "magnet", "field_collapse", "kit", ""],
+	"passive:coil": ["E07AF0", "A08AFF", "magnet", "discharge", "kit", ""],
 	# Polarity at 5 charges: a white-hot discharge arcing through the crowd.
-	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "cracks", "burst", ""],
+	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "discharge", "kit", ""],
 
 	"corona:Q": ["FFE220", "FFBB00", "stars", "sunspot", "kit", ""],
 	"corona:W": ["FFEC40", "BEFF8C", "stars", "coronal_hole", "kit", ""],
@@ -409,11 +409,11 @@ const RECIPES := {
 	"regolith:R": ["F4DCC4", "FFEC90", "debris", "bore_hole", "kit", ""],
 	"passive:regolith": ["E0BF9D", "FFFFFF", "debris", "ore_seam", "kit", ""],
 
-	"ion:Q": ["8D6AFF", "FFFFFF", "arcs", "", "burst", "bolt"],
-	"ion:W": ["7D4AFF", "B0D5FF", "arcs", "cracks", "sigil", ""],
-	"ion:E": ["A98FFF", "8CFFF3", "arcs", "spokes", "wings", ""],
-	"ion:R": ["A56AFF", "866AFF", "arcs", "waves", "pillar", "front"],
-	"passive:ion": ["B0C7FF", "F4FF9A", "arcs", "", "burst", ""],
+	"ion:Q": ["8D6AFF", "FFFFFF", "arcs", "arc_pulse", "kit", "ball_lightning"],
+	"ion:W": ["7D4AFF", "B0D5FF", "arcs", "static_field", "kit", ""],
+	"ion:E": ["A98FFF", "8CFFF3", "arcs", "static_fan", "kit", ""],
+	"ion:R": ["A56AFF", "866AFF", "arcs", "ion_storm", "kit", "squall"],
+	"passive:ion": ["B0C7FF", "F4FF9A", "arcs", "static_charge", "kit", ""],
 
 	"cordon:Q": ["40F0D3", "FFFFFF", "hexes", "drag_cuff", "kit", "cuff"],
 	"cordon:W": ["3CF0F2", "D0FFF8", "hexes", "barrier", "kit", ""],
@@ -429,17 +429,17 @@ const RECIPES := {
 	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "kit", ""],
 	"passive:keel": ["62F1C8", "FFF0A5", "cable", "escort", "kit", ""],
 
-	"kite:Q": ["C2FF6A", "FFD26A", "drones", "", "burst", "swarm"],
-	"kite:W": ["AFFF40", "FF4098", "drones", "chevrons", "wings", ""],
-	"kite:E": ["E0FF6A", "FFFFFF", "drones", "rings", "ring", ""],
-	"kite:R": ["C2FF6A", "FFD26A", "drones", "cracks", "sigil", ""],
-	"passive:kite": ["D1FF90", "FFFFFF", "drones", "", "spiral", ""],
+	"kite:Q": ["C2FF6A", "FFD26A", "drones", "volley_run", "kit", "drone_trio"],
+	"kite:W": ["AFFF40", "FF4098", "drones", "boost_wash", "kit", ""],
+	"kite:E": ["E0FF6A", "FFFFFF", "drones", "recoil_ring", "kit", ""],
+	"kite:R": ["C2FF6A", "FFD26A", "drones", "strafe_box", "kit", ""],
+	"passive:kite": ["D1FF90", "FFFFFF", "drones", "wingwash", "kit", ""],
 
-	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "", "burst", "star"],
-	"lumen:W": ["C0F6FF", "C0FFC4", "nanites", "sigil", "spiral", ""],
-	"lumen:E": ["99FFD7", "FFFFFF", "nanites", "rings", "crown", ""],
-	"lumen:R": ["FFFFFF", "D09AFF", "nanites", "sigil", "pillar", ""],
-	"passive:lumen": ["D0F4FF", "C0FFC4", "nanites", "", "ring", ""],
+	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "triage_glint", "kit", "prism_star"],
+	"lumen:W": ["C0F6FF", "C0FFC4", "nanites", "nanite_mend", "kit", ""],
+	"lumen:E": ["D2FFF0", "FFFFFF", "nanites", "halo_field", "kit", ""],
+	"lumen:R": ["FFFFFF", "D09AFF", "nanites", "mass_reboot", "kit", ""],
+	"passive:lumen": ["D0F4FF", "C0FFC4", "nanites", "triage", "kit", ""],
 
 	"monolith:Q": ["E2D8FF", "A25CFF", "gravity", "grav_well", "kit", ""],
 	"monolith:W": ["865AB0", "D8C8FF", "gravity", "mass_shell", "kit", ""],
@@ -503,20 +503,20 @@ const RECIPES := {
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
 	# and growth each get their own look.
-	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "", "burst", "knife"],
-	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "rings", "wings", ""],
-	"oort:E": ["90E6F0", "E8F8FF", "icebelt", "dots", "spiral", ""],
-	"oort:R": ["E0F4FF", "A8D8FF", "icebelt", "hex", "nova", ""],
-	"passive:oort": ["B8E0FF", "FFFFFF", "icebelt", "", "crown", ""],
-	"passive:oort/belt_break": ["E8F8FF", "8FF0FF", "icebelt", "cracks", "burst", ""],
-	"passive:oort/belt_lend": ["B0DCFF", "FFFFFF", "icebelt", "", "wings", ""],
-	"passive:oort/belt_grow": ["D0ECFF", "7FDBE8", "icebelt", "rings", "nova", ""],
+	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "comet", "kit", "snowball"],
+	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "comet_tow", "kit", ""],
+	"oort:E": ["90E6F0", "E8F8FF", "icebelt", "rink", "kit", ""],
+	"oort:R": ["E0F4FF", "A8D8FF", "icebelt", "heliopause", "kit", ""],
+	"passive:oort": ["B8E0FF", "FFFFFF", "icebelt", "belt", "kit", ""],
+	"passive:oort/belt_break": ["E8F8FF", "8FF0FF", "icebelt", "belt_chip", "kit", ""],
+	"passive:oort/belt_lend": ["B0DCFF", "FFFFFF", "icebelt", "belt_loan", "kit", ""],
+	"passive:oort/belt_grow": ["D0ECFF", "7FDBE8", "icebelt", "belt_bloom", "kit", ""],
 	# Gyre: gas-giant cream and rust bands spun outward ("storm").
-	"gyre:Q": ["FFDD6B", "CDFF8C", "storm", "waves", "ring", ""],
-	"gyre:W": ["E8FF4A", "FFE0B0", "storm", "vortex", "spiral", ""],
-	"gyre:E": ["FFE78A", "FFFFFF", "storm", "", "implode", ""],
-	"gyre:R": ["E8A12A", "FFDD6B", "storm", "spiral", "pillar", ""],
-	"passive:gyre": ["FFE280", "FFFFFF", "storm", "", "ring", ""],
+	"gyre:Q": ["FFDD6B", "CDFF8C", "storm", "squall_line", "kit", ""],
+	"gyre:W": ["E8FF4A", "FFE0B0", "storm", "storm_wall", "kit", ""],
+	"gyre:E": ["FFE78A", "FFFFFF", "storm", "calm_eye", "kit", ""],
+	"gyre:R": ["E8A12A", "FFF2D8", "storm", "red_spot", "kit", ""],
+	"passive:gyre": ["FFE280", "FFFFFF", "storm", "low_pressure", "kit", ""],
 	# Cinder: re-entry red-orange with white-hot accents ("cinders").
 	"cinder:Q": ["FFBA3D", "FFEB8A", "cinders", "slash", "kit", ""],
 	"cinder:W": ["FFAB20", "FFF2A0", "cinders", "flashover", "kit", ""],
@@ -552,11 +552,11 @@ const RECIPES := {
 	"passive:tachyon": ["FFE370", "FFFFFF", "chrono", "prefire", "kit", ""],
 
 	# Quasar: violet jets from a white-hot core.
-	"quasar:Q": ["B178FF", "E6E0FF", "jets", "", "burst", ""],
-	"quasar:W": ["9F5CFF", "C8F0FF", "jets", "rings", "ring", ""],
-	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "vortex", "ring", ""],
-	"quasar:R": ["A86BFF", "F0E8FF", "jets", "spokes", "pillar", ""],
-	"passive:quasar": ["C296FF", "FFFFFF", "jets", "", "crown", ""],
+	"quasar:Q": ["B178FF", "E6E0FF", "jets", "jet_pulse", "kit", ""],
+	"quasar:W": ["9F5CFF", "C8F0FF", "jets", "lens", "kit", ""],
+	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "recoil", "kit", ""],
+	"quasar:R": ["A86BFF", "F0E8FF", "jets", "jets", "kit", ""],
+	"passive:quasar": ["C296FF", "FFFFFF", "jets", "feed", "kit", ""],
 
 	# Solstice: sky blue with sun gold by Day, deep moon blue by Night
 	# ("/night" recipes), both together in her dual stance ("/dual").
@@ -592,11 +592,11 @@ const RECIPES := {
 	"umbra:R": ["FFE857", "18101F", "dusk", "full_eclipse", "kit", ""],
 	"passive:umbra": ["D9C341", "403050", "dusk", "penumbra", "kit", ""],
 	# Kessler: orbital debris. Cyan magnetic glow on bare-titanium "debris".
-	"kessler:Q": ["39FAFF", "D8E4EC", "debris", "cracks", "burst", ""],
-	"kessler:W": ["2AD0D8", "9FFCFF", "debris", "spiral", "spiral", ""],
-	"kessler:E": ["7FFEFF", "FFFFFF", "debris", "", "ring", ""],
-	"kessler:R": ["00F8FF", "E6FBFF", "debris", "", "nova", "star"],
-	"passive:kessler": ["4FEBF0", "B8C8D2", "debris", "", "crown", ""],
+	"kessler:Q": ["39FAFF", "D8E4EC", "debris", "crater", "kit", ""],
+	"kessler:W": ["2AD0D8", "9FFCFF", "debris", "debris_belt", "kit", ""],
+	"kessler:E": ["7FFEFF", "FFFFFF", "debris", "clear_orbit", "kit", ""],
+	"kessler:R": ["00F8FF", "E6FBFF", "debris", "chain", "kit", ""],
+	"passive:kessler": ["4FEBF0", "B8C8D2", "debris", "shard_orbit", "kit", ""],
 	"strafe:Q": ["F2B833", "A8ECFF", "tracers", "slide_step", "kit", ""],
 	"strafe:W": ["FFCA3A", "FFF2A0", "tracers", "hot_mags", "kit", ""],
 	"strafe:E": ["FFB31A", "FFFFFF", "tracers", "pin_down", "kit", "twin_rounds"],
@@ -610,14 +610,14 @@ const RECIPES := {
 	# Roche (DEV): pale moon silver-teal on the "moonchips" motif (chips of
 	# a torn moon ring drawn inward like a tide). Theft streams are silver;
 	# Roche Limit is a wide ring of debris with an inward pull.
-	"roche:Q": ["9FD4CF", "E8F0F2", "moonchips", "cracks", "burst", "knife"],
-	"roche:W": ["B8E6E1", "FFFFFF", "moonchips", "waves", "wings", ""],
-	"roche:E": ["7FC4BC", "E8F0F2", "moonchips", "", "implode", ""],
-	"roche:R": ["9FD4CF", "E8F0F2", "moonchips", "vortex", "nova", ""],
-	"passive:roche": ["9FD4CF", "E8F0F2", "moonchips", "", "ring", ""],
-	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "", "spiral", ""],
-	"passive:roche/shatter": ["FFFFFF", "9FD4CF", "moonchips", "", "burst", "bolt"],
-	"passive:roche/tether": ["7FC4BC", "FFFFFF", "moonchips", "", "sigil", ""],
+	"roche:Q": ["9FD4CF", "E8F0F2", "moonchips", "fracture", "kit", "moonshard"],
+	"roche:W": ["B8E6E1", "FFFFFF", "moonchips", "swell", "kit", ""],
+	"roche:E": ["7FC4BC", "E8F0F2", "moonchips", "bind", "kit", ""],
+	"roche:R": ["9FD4CF", "E8F0F2", "moonchips", "limit", "kit", ""],
+	"passive:roche": ["9FD4CF", "E8F0F2", "moonchips", "tithe", "kit", ""],
+	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "tithe", "kit", ""],
+	"passive:roche/shatter": ["FFFFFF", "9FD4CF", "moonchips", "fracture", "kit", ""],
+	"passive:roche/tether": ["7FC4BC", "FFFFFF", "moonchips", "bind", "kit", ""],
 	# Vela (DEV): pale solar blue with sun-gold seams, on the "sails" motif
 	# (foil scraps streaming off on the solar wind). Sail Shot is a long
 	# pale lance with gold sparks at each unit it pierces; Solar Sail lights

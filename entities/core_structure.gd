@@ -84,6 +84,8 @@ func _update_shield(delta: float) -> void:
 	if _shield == null:
 		return
 	var want := 1.0 if is_protected() else 0.0
+	if want < 0.5 and _shield_fade >= 1.0 and delta > 0.0 and alive:
+		Audio.play_at("structures/core_open", global_position)
 	_shield_fade = move_toward(_shield_fade, want, delta * 2.0) if delta > 0.0 else want
 	var on := _shield_fade > 0.01
 	_shield.visible = on

@@ -80,58 +80,99 @@ func _build() -> void:
 	_handset = pivot(Vector3(-0.045, -0.03, 0.115), leg_r)
 
 
-func _pose(delta: float) -> void:
+func _pose(_delta: float) -> void:
 	pose_humanoid()
-	arm_r.rotation.x -= windup_blend * 1.15 + attack_kick * 0.3
-	_hand_mat.emission_energy_multiplier = 1.0 + windup_blend * 4.0 + attack_kick * 5.0
-	var cast := cast_pulse
-	var t := 1.0 - cast
-	var env := ease01(cast * 2.5)
-	var orb_speed := 1.2
+	var fire := attack_kick
+	var load_ping := windup_blend * (1.0 - fire)
+	arm_r.rotation.x -= windup_blend * 1.15 + fire * 0.3
+	_hand_mat.emission_energy_multiplier = 1.0 + load_ping * 4.0 + fire * 5.0
+	var t := cast_t()
+	var env := cast_env()
+	var aim := ease01(t / 0.15) * env
+	var surge := sin(PI * ease01((t - 0.16) / 0.59))
+	var turn := time * 1.2
 	var orb_gap := 0.5
+	var rise := 0.0
 	var dish_tilt := 0.0
 	var glow := 2.5
-	if cast > 0.0:
+	if time > 0.0:
+		var listen := sin(time * 1.6) * idle_weight()
+		var lag := sin(gait_phase - 0.58) * move_blend
+		var ripple := sin(TAU * t) * env
+		arm_r.rotation.x += 1.15 * windup_blend - 0.26 - 0.72 * load_ping - 1.04 * fire
+		arm_r.rotation.z += -0.11 + 0.51 * load_ping - 0.21 * fire
+		arm_l.rotation.x -= 0.31 + 0.14 * listen
+		arm_l.rotation.z += 0.14 + 0.46 * fire
+		torso.rotation.y += 0.25 * load_ping - 0.22 * fire
+		head.rotation.y -= 0.19 * listen + 0.18 * load_ping
+		orb_gap += 0.046 * listen - 0.09 * load_ping + 0.19 * fire
+		dish_tilt = 0.1 * load_ping + 0.19 * fire
+		_wrap.rotation = Vector3(-0.18 * lag - 0.12 * absf(ripple), -0.13 * ripple, 0.11 * lag + 0.09 * sin(PI * fire))
+		_handset.rotation = Vector3(0.105 * lag - 0.078 * ripple, 0, 0.044 * listen + 0.08 * fire)
+	if cast_pulse > 0.0:
 		match cast_key:
 			"Q":
-				# Ping: a straight two-finger point, the dish snapping forward.
-				arm_r.rotation = Vector3(-1.55 * env, 0, -0.05)
-				torso.rotation.y = -0.3 * ease01(t * 4.0) * env
-				dish_tilt = 0.6 * env
-				glow += 3.0 * env
+				# Align the two fingers with the beam. The rebuilt dish faces +Z.
+				var point := ease01(t / 0.125) * env
+				_arm(arm_r, Vector3(-1.61 + 0.14 * surge, 0.27, -0.06), point)
+				_arm(arm_l, Vector3(0.36, 0, 0.62), aim)
+				torso.rotation.y -= 0.29 * point
+				torso.rotation.x += 0.13 * aim
+				head.rotation.y += 0.22 * point
+				leg_r.rotation.x -= 0.22 * aim
+				dish_tilt += (0.32 - 0.08 * surge) * point
+				glow += 3.0 * aim
+				_hand_mat.emission_energy_multiplier += 4.0 * point
 			"W":
-				# Split Shield: both arms spread wide, the orbs flung out.
-				arm_l.rotation = Vector3(-0.4 * env, 0, 1.3 * env)
-				arm_r.rotation = Vector3(-0.4 * env, 0, -1.3 * env)
-				orb_gap = 0.5 + 0.35 * env
-				glow += 2.0 * env
+				# Draw both hands in, then unfold the two halves of the shield.
+				var open := ease01((t - 0.035) / 0.14) * env
+				var fold := sin(PI * clampf(t / 0.145, 0.0, 1.0))
+				arm_l.rotation.x -= 1.1 * fold
+				arm_r.rotation.x -= 1.1 * fold
+				_arm(arm_l, Vector3(-0.44, 0, 1.59 - 0.22 * surge), open)
+				_arm(arm_r, Vector3(-0.44, 0, -1.59 + 0.22 * surge), open)
+				leg_l.rotation.z += 0.24 * aim
+				leg_r.rotation.z -= 0.24 * aim
+				orb_gap += (0.49 + 0.14 * surge) * open
+				rise = 0.19 * aim
+				glow += 2.0 * aim
 			"E":
-				# Swap: arms crossed over the chest and a sharp half turn.
-				arm_l.rotation = Vector3(-1.4 * env, 0, -0.8 * env)
-				arm_r.rotation = Vector3(-1.4 * env, 0, 0.8 * env)
-				torso.rotation.y += PI * ease01(t * 3.0) * env
-				orb_speed = 8.0
+				# Cross, exchange sides and finish the revolution on recovery.
+				var swap := ease01(t / 0.18)
+				var release := ease01((t - 0.56) / 0.44)
+				var lock := ease01(t / 0.095) * env
+				_arm(arm_l, Vector3(-1.42, 0, -0.74), lock)
+				_arm(arm_r, Vector3(-1.19, 0, 0.85), lock)
+				torso.rotation.y += PI * (swap + release)
+				head.rotation.y -= 0.43 * sin(TAU * t) * env
+				turn += TAU * ease01(t / 0.81)
+				orb_gap += 0.22 * aim
+				rise = 0.26 * aim
 			"R":
-				# Quantum Pair: hands clasped overhead, orbs spinning tight.
-				var lift := ease01(t * 2.0)
-				arm_l.rotation = Vector3(-2.9 * lift * env, 0, -0.25)
-				arm_r.rotation = Vector3(-2.9 * lift * env, 0, 0.25)
-				hips.position.y += 0.05 * env
-				orb_gap = 0.5 - 0.25 * env
-				orb_speed = 10.0
-				glow += 5.0 * env
-	_orbs.rotation.y += delta * orb_speed
+				# Sweep out before joining above the visor. The orbs climb
+				# clear of the helmet before the orbit draws tight.
+				var lift := ease01(t / 0.175) * env
+				var arc := sin(PI * clampf(t / 0.175, 0.0, 1.0))
+				arm_l.rotation.z += 1.32 * arc
+				arm_r.rotation.z -= 1.32 * arc
+				_arm(arm_l, Vector3(-3.02 + 0.09 * surge, 0, -0.41), lift)
+				_arm(arm_r, Vector3(-3.02 + 0.09 * surge, 0, 0.41), lift)
+				head.rotation.x -= 0.24 * lift
+				torso.rotation.x -= 0.08 * lift
+				orb_gap -= 0.24 * ease01((t - 0.09) / 0.11) * env * env
+				rise = (0.72 + 0.16 * surge) * aim
+				turn += 2.0 * TAU * ease01(t)
+				glow += 5.0 * lift
+	_orbs.rotation = Vector3(0, turn, 0)
 	_orb_l.position = Vector3(orb_gap, 0, 0)
 	_orb_r.position = Vector3(-orb_gap, 0, 0)
 	_orb_line.visible = true
 	_orb_line.scale.x = orb_gap * 2.0
-	_orbs.position.y = 0.62 + sin(time * 1.6) * 0.04
-	_dish.rotation.x = -dish_tilt + sin(time * 0.7) * 0.05
-	_dish.rotation.y = sin(time * 0.4) * 0.4
-	# Tilt flourish: as she cocks her head to listen, the dish swings round
-	# with it, tuning in, and the visor brightens.
-	var tune := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
-	_dish.rotation.y += 0.7 * tune
+	_orbs.position = Vector3(0, 0.62 + sin(time * 1.6) * 0.04 + rise, 0)
+	_dish.rotation.x = dish_tilt + sin(time * 0.7) * 0.05
+	_dish.rotation.y = sin(time * 0.4) * 0.4 * (1.0 - aim)
+	var tune := flourish()
+	_dish.rotation.y += 0.54 * tune
 	glow += 1.5 * tune
 	_visor_mat.emission_energy_multiplier = glow + sin(time * 3.0) * 0.4
 	_dish_mat.emission_energy_multiplier = 1.0 + glow * 0.3
@@ -141,9 +182,26 @@ func _pose(delta: float) -> void:
 		head.rotation.z = 0.0
 
 
-## Death: the paired orbs drift apart and the line between them goes dark.
 func _death_extra(d: float) -> void:
-	var gap := 0.5 + d * 1.2
-	_orb_l.position = Vector3(gap, -d * 0.5, 0)
-	_orb_r.position = Vector3(-gap, -d * 0.5, 0)
+	var quiet := ease01(d / 0.54)
+	hips.position.y = lerpf(hips.position.y, hip_height - 0.2, quiet)
+	torso.rotation.x *= 1.0 - quiet
+	torso.rotation.z *= 1.0 - quiet
+	arm_l.rotation.x *= 1.0 - quiet
+	arm_r.rotation.x *= 1.0 - quiet
+	# Hold the pair level as the suit spins away underneath them.
+	var drift := ease01((d - 0.13) / 0.81)
+	var cut := ease01(d / 0.3)
+	var gap := 0.5 + 0.95 * drift
+	head.rotation.y *= 1.0 - cut
+	var parent_pose := transform * hips.transform * torso.transform
+	var angle := lerp_angle((time - d * DEATH_TIME) * 1.2, 0.0, drift)
+	var orbit := Transform3D(Basis(Vector3.UP, angle + 0.44 * drift), Vector3(0, 1.6 - 1.47 * drift, 0))
+	_orbs.transform = parent_pose.affine_inverse() * orbit
+	_orb_l.position = Vector3(gap, 0, 0)
+	_orb_r.position = Vector3(-gap, 0, 0)
+	_orb_line.scale.x = gap * 2.0
 	_orb_line.visible = d < 0.3
+	_wrap.rotation = Vector3(0.13 * cut, 0, -0.19 * drift)
+	_handset.rotation = Vector3(0.06 * cut, 0, 0.08 * drift)
+	_dish.rotation = Vector3(-0.31 * cut, 0.32 * drift, 0)
