@@ -344,7 +344,7 @@ func _build() -> void:
 	tutorial.name = "TutorialButton"
 	_tutorial_button = tutorial
 	SettingsSync.applied.connect(_mark_tutorial)
-	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
+	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With Guided Offline Lessons: The Basics And The Delta", "delta_tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
@@ -884,19 +884,15 @@ func open_practice_range() -> void:
 	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range", show_load_error)
 
 
+## Play > Tutorial: the Choose A Lesson window (ui/lesson_picker.gd).
 func open_tutorial() -> void:
-	var picker := PopupMenu.new()
-	picker.name = "TutorialPicker"
+	if has_node("LessonPicker"):
+		return
+	var picker := LessonPicker.new()
+	picker.started.connect(func(scene: String, caption: String, voyager: ChampionData) -> void:
+		Game.picked_champion = voyager
+		MatchLoading.change(self, scene, caption, show_load_error))
 	add_child(picker)
-	for id in Tutorial.VOYAGERS:
-		var d: ChampionData = load("res://data/%s.tres" % id)
-		picker.add_icon_item(AbilityIcons.portrait(d), "%s · %s" % [d.display_name, d.champion_class])
-		picker.set_item_icon_max_width(picker.item_count - 1, 36)
-	picker.index_pressed.connect(func(i: int) -> void:
-		Game.picked_champion = load("res://data/%s.tres" % Tutorial.VOYAGERS[i])
-		MatchLoading.change(self, "res://tutorial.tscn", "Tutorial", show_load_error))
-	picker.popup_hide.connect(picker.queue_free)
-	picker.popup_centered()
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
@@ -956,7 +952,7 @@ func _uncover() -> void:
 	_chip.show_state(AccountProgress.current())
 
 
-## The account's settings arrived (core/settings_sync.gd): the tutorial may
+## The account's settings arrived (core/settings_sync.gd): the lessons may
 ## have been finished on another computer.
 func _mark_tutorial() -> void:
 	_tutorial_button.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"

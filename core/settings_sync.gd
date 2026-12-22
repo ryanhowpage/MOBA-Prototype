@@ -48,7 +48,7 @@ const FILES := {
 	"cursor": ["user://cursor_settings.cfg", {"cursor": []}],
 	"display": ["user://display_settings.cfg", {"combat_text": [], "camera": [], "controls": [], "minimap": []}],
 	"hud": ["user://hud.cfg", {"controls": ["expanded"]}],
-	"profile": [PROFILE_PATH, {"profile": ["tutorial_done", "tutorial_last_voyager"]}],
+	"profile": [PROFILE_PATH, {"profile": ["tutorial_done", "tutorial_delta_done", "tutorial_last_voyager"]}],
 	"bots": ["user://bot_setup.cfg", {"bots": ["random_voyagers"]}],
 }
 const DRAFT_KEYS := ["lists", "plans", "ai_list"]

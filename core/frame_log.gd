@@ -203,7 +203,7 @@ func current_phase() -> String:
 			return "match"
 		"res://practice.tscn":
 			return "practice"
-		"res://tutorial.tscn":
+		"res://tutorial.tscn", "res://delta_tutorial.tscn":
 			return "tutorial"
 		"res://net/client.tscn":
 			var net := tree.root.get_node_or_null(DedicatedServer.NODE_NAME) as DedicatedServer

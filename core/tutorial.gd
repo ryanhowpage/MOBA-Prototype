@@ -140,7 +140,7 @@ func advance() -> void:
 			rival.position = Vector3(8, 0, 0)
 		"finish":
 			clear_bots()
-			PlayerProfile.finish_tutorial(player.data.resource_path.get_file().get_basename())
+			PlayerProfile.finish_lesson("basics", player.data.resource_path.get_file().get_basename())
 	lesson.present(index + 1, steps.size(), step.title, render_prompt(step.prompt, player.data), trigger)
 
 

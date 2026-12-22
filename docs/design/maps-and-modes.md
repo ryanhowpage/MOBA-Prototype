@@ -49,6 +49,8 @@ A dashed rim with inward chevrons marks tower range and jungle camps. During Lev
 > 7. Online: the dedicated server plays The Delta with three teams
 >    (`tests/delta_online_smoke.tscn`)
 >
+> **Play > Tutorial > The Delta** teaches the map in 11 steps ([how it works](../guides/running-and-testing.md)).
+>
 > **How The Delta is won: last team standing.** When a core falls, its team
 > is out: its Voyagers stay dead (they can watch), its towers, gates and
 > minions leave the map, no more waves go down the lanes toward it, and nobody

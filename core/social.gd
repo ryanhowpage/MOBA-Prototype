@@ -22,7 +22,8 @@ const MENU_SCENE := "res://menu.tscn"
 const LAYER := 45
 const REPLY_LIMIT := 524288
 ## Scenes that are a game of their own, and what a player there is doing.
-const OFFLINE_SCENES := {"res://main.tscn": "bots", "res://practice.tscn": "practice", "res://tutorial.tscn": "tutorial"}
+const OFFLINE_SCENES := {"res://main.tscn": "bots", "res://practice.tscn": "practice", "res://tutorial.tscn": "tutorial",
+	"res://delta_tutorial.tscn": "tutorial"}
 ## Seconds between looks (the service calls a player offline after a few
 ## missed ones, statusSeconds in friends.go).
 const GAPS := {"menu": 8.0, "queue": 8.0, "lobby": 8.0, "draft": 12.0, "practice": 12.0, "bots": 12.0, "tutorial": 12.0, "watching": 40.0, "match": 40.0}

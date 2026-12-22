@@ -147,7 +147,8 @@ func _run() -> void:
 	Display.set_render_scale(63)
 	Keybinds.bind("recall", 0, _key(KEY_Y))
 	SavedBuilds.save_build("kite", _build("Fast Kite"))
-	PlayerProfile.finish_tutorial("kite")
+	PlayerProfile.finish_lesson("basics", "kite")
+	PlayerProfile.finish_lesson("delta", "kite")
 	PlayerProfile.save_reactor_pages([{"name": "Page One", "page": {"points": 3, "strain": ""}}])
 	PlayerProfile.set_reactor_page_for("kite", 0)
 	var store := DraftToolStore.new()
@@ -188,7 +189,7 @@ func _run() -> void:
 		and is_equal_approx(Display.edge_pan_speed, 1.1), "sound and gameplay settings follow the player")
 	_check(Display.render_scale == 80, "graphics settings stay on each computer")
 	_check(Keybinds.label("recall") == "Y", "key bindings follow the player")
-	_check(PlayerProfile.tutorial_done(), "the finished tutorial follows the player")
+	_check(PlayerProfile.lesson_done("basics") and PlayerProfile.lesson_done("delta") and PlayerProfile.tutorial_done(), "the finished lessons follow the player")
 	_check(_names("kite") == ["Fast Kite", "Slow Kite"] and _names("ion") == ["Ion Build"], "both computers' builds are kept")
 	_check(PlayerProfile.reactor_pages().map(func(p): return p.name) == ["Page One", "B Page"]
 		and PlayerProfile.reactor_page_for("kite") == 0 and PlayerProfile.reactor_page_for("ion") == 1, "both computers' Reactor pages are kept")
