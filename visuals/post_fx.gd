@@ -21,12 +21,12 @@ extends RefCounted
 ##   gain  - multiplies the highlights: the highlight tint
 ##   sat   - saturation multiplier
 ## Relay Prime: warm lane light over cool steel shadows. The Spire: a cold,
-## crisp climb, violet in the shadows. The Delta: humid teal shadows, soft
-## warm-green highlights. Kept small so team colors stay true.
+## crisp climb, violet in the shadows. The Delta: sooty brown shadows, firelit
+## highlights. Kept small so team colors stay true.
 const GRADES := {
 	"prime": {"lift": Vector3(-0.006, 0.002, 0.016), "gain": Vector3(1.035, 1.01, 0.965), "sat": 1.03},
 	"spire": {"lift": Vector3(0.008, -0.004, 0.024), "gain": Vector3(0.975, 1.0, 1.04), "sat": 0.97},
-	"delta": {"lift": Vector3(-0.01, 0.012, 0.012), "gain": Vector3(1.01, 1.03, 0.97), "sat": 1.02},
+	"delta": {"lift": Vector3(0.01, 0.003, -0.006), "gain": Vector3(1.03, 1.005, 0.96), "sat": 1.0},
 	"": {"lift": Vector3(0.0, 0.0, 0.008), "gain": Vector3(1.01, 1.0, 0.99), "sat": 1.0},
 }
 ## Lookup table size per side.
