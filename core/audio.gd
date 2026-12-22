@@ -1246,7 +1246,7 @@ func play_net_event(ev: Dictionary) -> void:
 		"attack":
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
-			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
+			var spd: float = d.projectile_speed if d is ChampionData else float(u.get("projectile_speed"))
 			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")), str(ev.get("form", "")))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos, ev)
