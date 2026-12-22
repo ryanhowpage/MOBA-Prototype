@@ -206,7 +206,8 @@ func _survey() -> void:
 	var hit := ease01(attack_kick / 0.83)
 	var draw := ease01(windup_blend) * (1.0 - hit)
 	var follow := sin(PI * attack_kick) * hit
-	arm_r.rotation = Vector3(-0.35 + 0.19 * step * run - 0.08 * breath, 0.0, -0.19 - 0.19 * scan)
+	# Stay above the elbow bend limit (-0.45) so the lamp turns smoothly with the wrist.
+	arm_r.rotation = Vector3(-0.35 + (0.07 + 0.145 * step) * run - 0.08 * breath, 0.0, -0.19 - 0.19 * scan)
 	torso.rotation.y += -0.36 * draw + 0.32 * hit
 	torso.rotation.x += -0.14 * draw + 0.19 * hit
 	_arm(arm_r, Vector3(-1.03, -0.36, -0.45), draw)
