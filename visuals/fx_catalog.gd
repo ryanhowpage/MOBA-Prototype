@@ -57,11 +57,11 @@ const RECIPES := {
 	"equinox:R": ["9FF2FF", "18102E", "dusk", "sigil", "implode", ""],
 	"passive:equinox": ["7F6AFF", "F4F1E0", "dusk", "", "crown", ""],
 	# Lagrange (BETA): still-point teal with amber buoy lights.
-	"lagrange:Q": ["2EC4B2", "FFE54A", "moorings", "vortex", "implode", ""],
-	"lagrange:W": ["5FE0D0", "FFF3A0", "moorings", "", "ring", ""],
-	"lagrange:E": ["23A898", "FFDD30", "moorings", "", "burst", "spear"],
-	"lagrange:R": ["7AF0E1", "FFE54A", "moorings", "rings", "pillar", ""],
-	"passive:lagrange": ["2EC4B2", "FFEF90", "moorings", "", "crown", ""],
+	"lagrange:Q": ["2EC4B2", "FFE54A", "moorings", "lagrange_point", "kit", ""],
+	"lagrange:W": ["5FE0D0", "FFF3A0", "moorings", "co_orbit", "kit", ""],
+	"lagrange:E": ["23A898", "FFDD30", "moorings", "mooring", "kit", ""],
+	"lagrange:R": ["7AF0E1", "FFE54A", "moorings", "transfer_ring", "kit", ""],
+	"passive:lagrange": ["2EC4B2", "FFEF90", "moorings", "held_fast", "kit", ""],
 	# Epoch (DEV): clock-face cyan with ivory hands and brass trim
 	# ("clockwork"). Her clock, strike, Second Hand, Wind Up dial, Leap
 	# Second and Midnight looks are her own (visuals/epoch_fx.gd).
