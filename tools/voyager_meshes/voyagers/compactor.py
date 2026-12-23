@@ -26,6 +26,7 @@ DARK, BLACK, IRON = "3A3C33", "17181A", "5E635F"
 STEEL, BRIGHT, CREAM = "9BA0A4", "C4C9CC", "E8E4D2"
 BRASS, RUST = "BE8F3E", "7A4A2A"
 CORE = "565A53"
+DOOR = "CFBF3C"
 SCRAP = ("8B5A3C", "5B7280", "A8A49A", "9BA0A4", "74503A", "6C7F78")
 C = (0.0, .53, 0.0)  # the middle of the hopper, in the torso's space
 
@@ -284,7 +285,9 @@ def door(b, name, s):
     edge = seam(1) if s > 0 else [(-(x + 2 * SEAM), y) for x, y in seam(-1)]
     f = tr() if s > 0 else vm.scl(-1, 1, 1)
     sheet = [(.004, -TOP)] + [(.004, TOP)] + list(reversed(line))
-    p.own(vm.slab(list(reversed(sheet)), .066, .009, 1), f, color=grime(-.50, -.12))
+    # Their own paint, a little cleaner than the body's, so a skin can give the
+    # doors another color.
+    p(vm.slab(list(reversed(sheet)), .066, .009, 1), grime(-.50, -.12, base=DOOR), f, INKED, ao=False)
     # Steel teeth along the edge, thicker than the sheet and worn bright.
     band = edge + [(x + .020, y) for x, y in reversed(line)]
     p(vm.slab(list(reversed(band)), .088, .008, 1), lambda co: tuple(k.srgb(BRIGHT) * lerp(1.0, .72, smoothstep(-.42, -.34, co.x))), f, METAL_I)
