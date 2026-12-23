@@ -1089,6 +1089,20 @@ Before Home launched anything, someone had to say what time it was. Epoch kept t
 
 Burst mage who lets damage build. Second Hand sets a clock on the first enemy hit, Wind Up adds time and a chime to every clock in a zone, Leap Second blinks you clear, and Midnight makes every clock in range strike at double strength.
 
+## Retrograde, The Backward Orbit
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Home | Wherever the Chronarchs send him | None yet |
+
+**In-game lore:** Retrograde takes people back from cliffs, airlocks and bad decisions, three seconds at a time. He was a ferry pilot once. Nine more seconds would have saved everyone aboard, and three is all the Chronarchs can give him.
+
+Retrograde was a ferry pilot. On October 3, 3655 he read a docking chart upside down and flew the ferry Lark into Tamarind Station. Eighty-eight people died, and nine more seconds of braking would have saved all of them. Epoch, who speaks for the Chronarchs (the first civilization, who now live on as the motion of orbits and clocks), found him in the wreck and offered to remake him. He accepted because he believed he would be sent back to fix it.
+
+The Chronarchs can turn a small thing back along its own path for three seconds and no longer, because beyond that the orbits around it start to slip. Three is not nine. Retrograde has carried out their work for 157 years, taking people back from cliffs, airlocks and bad decisions. He keeps the Lark's flight recorder on his belt and has stopped forty-one crashes with less than three seconds to spare.
+
+**Ties:** Epoch, who remade him, and the eighty-eight people of the ferry Lark.
+
 ## Bivouac, The Shelter Specialist
 
 | Class | Faction | Base | Bonds |

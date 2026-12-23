@@ -5711,6 +5711,86 @@
       "recommended": false
     }
   ],
+  "retrograde": [
+    {
+      "id": "9e19f8f378f5c3a3",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "nightfall_shard",
+        "zerus_blade",
+        "fracture_emitter",
+        "umbral_lens",
+        "void_siphon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "1b9896b54c104905",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "static_primer",
+        "leech_core",
+        "chrono_charm",
+        "last_stand_aegis",
+        "thermite_codex"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "23beb108a11ca765",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "static_primer",
+        "surge_bracer",
+        "chrono_charm",
+        "last_stand_aegis",
+        "thermite_codex"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "9e04af21fd1653b7",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "void_siphon",
+        "leech_core",
+        "chrono_charm",
+        "last_stand_aegis",
+        "thermite_codex"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "75df506a8eb535e0",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "static_primer",
+        "leech_core",
+        "chrono_charm",
+        "last_stand_aegis",
+        "scorch_mantle"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "e386c0448c50feb0",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "nightfall_shard",
+        "clarity_relay",
+        "fracture_emitter",
+        "umbral_lens",
+        "void_siphon"
+      ],
+      "recommended": false
+    }
+  ],
   "rime": [
     {
       "id": "8b490e9993bd311a",

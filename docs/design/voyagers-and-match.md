@@ -83,6 +83,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Photon | Marksman | Halcyon | Place Mirror: mirror that bounces your attacks (2 charges) | Focus: attack speed, and one more bounce per attack | Lightstep: blink to a mirror |
 | Quasar | Mage | Drifter | Pulse: 10 m beam after a short delay | Lensing: lens that bends the next Pulse | Recoil: blink away from the cursor and burst where you stood |
 | Redshift | Assassin (melee) | Drifter | Slip: dash through enemies; a takedown resets it | Blur: speed boost | Recall Image: swap places with your afterimage |
+| Retrograde | Assassin / Mage (melee) | Home | Return Path: a bladed ring that flies out, turns and comes back to wherever he is, hitting both ways | Take It Back: return to where he was 3 s ago and heal part of the damage taken since | Cut Ahead: dash through enemies, hitting everyone he passes |
 | Sable | Assassin (melee) | Halcyon | Cut: cone strike that marks | Throw: skillshot that marks | Night Step: dash to a marked enemy |
 | Sharkbite | Fighter / Assassin (melee) | Drifter | Javelin of Jarvis: skillshot you can dash to | Circling: camouflage, then a lunging attack | Fin Hop: hop that bounces off units. A full Shark Bar lets him ride Jarvis with a second set of abilities |
 | Solstice | Mage | Halcyon | Sunbolt: skillshot; slows at Night | Noon: burning zone by Day, delayed root at Night | Twilight: blink, burst and swap between Day and Night |
@@ -120,6 +121,11 @@ Monolith’s Dense Core passive slows enemies within 2.5 m by 10%, gaining 5 per
 - Hollow Signal (1600, Breach Knife + Tempo Chip; 25 KIN, 150 health, 15 haste): 25% of that hit again if the target has no ally within 5 m.
 
 You can carry one (`unique_group = "starless"`). The Voyager panel shows STARLESS when one is ready (offline; online it isn't shown yet). Tune them in `data/items/<id>.tres` (`effect = "starless"`). Test: `godot --headless --path . res://tests/starless_items_smoke.tscn`. `tests/nebula_touched_smoke.tscn` checks the new effects in a match, including Dead Air and Dead Signal. For the online mark smoke, run `tests/hush_online_server.tscn` with `-- --port=7787 --quick-draft --map=prime`, then `tests/hush_online_client.tscn` with `-- --port=7787`.
+
+**Retrograde.** Everything he does uses where people walked in the last few seconds (`abilities/kits/retrograde_kit.gd`). Only spots his team could see are kept, so a path never shows anyone in the fog.
+- **Retraced Steps (passive).** He alone sees boot prints along the path every enemy Voyager within 12 m walked in the last 3 s. On a path he moves 15% faster, and his next ability hit on its owner deals bonus energy damage (once every 4 s per enemy).
+- **Walk It Back (R).** The enemy walks backward along their own path for 1 s: up to 3 s of it at rank 3 and 25 m at most. It counts as a stun, so tenacity makes the walk quicker and anything that removes stuns ends it. It stops at the edge of a fountain and can't undo a respawn, a base teleport or a Relay Transit.
+- **The warning.** While Walk It Back is ready and he is within 8 m, an enemy sees a violet line on the floor to the spot he could send them to.
 
 **Chorus.** Harmonics alternates between Resonance, which shields Chorus and nearby allies for 3 s, and Dissonance, which damages nearby enemy Voyagers. Both reach 7 m, have a 1 s cooldown and scale from 40 + 7 per level + 25% NRG. At rank one, Uplink lasts 4 s on an 8 s cooldown, Patch Note costs 50 mana on a 10 s cooldown and Feedback costs 35 mana.
 
@@ -253,4 +259,5 @@ Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather a
 | Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
 | Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
 | Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
+| Retrograde | A small banded planet in a tilted ring instead of a head, and a bladed ring floating behind his back. |
 | Klaxon, Hawser, Sharkbite | Klaxon has amber trim on charcoal, Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |

@@ -486,6 +486,8 @@ class Ring extends KitZone:
 		info = {"home": 1}
 		dir = -dir
 		_hit.clear()
+		if is_instance_valid(caster) and caster.get("kit") != null:
+			caster.kit.moment("turn", "Q", null, global_position)
 
 	func _sweep(from: Vector3, to: Vector3) -> void:
 		for e in Game.enemies_of(team):

@@ -10,6 +10,7 @@
 		{"kind": "feature", "name": "delta_tutorial", "added": "2026-12-22"},
 		{"kind": "feature", "name": "match_history", "added": "2026-12-22"},
 		{"kind": "feature", "name": "collection", "added": "2026-12-22"},
+		{"kind": "voyager", "name": "Retrograde", "added": "2026-12-23"},
 		{"kind": "voyager", "name": "Sapper", "added": "2026-12-15"},
 		{"kind": "voyager", "name": "Gemini", "added": "2026-12-15"},
 		{"kind": "voyager", "name": "Airlock", "added": "2026-12-15"},

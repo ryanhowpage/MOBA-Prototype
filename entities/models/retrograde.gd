@@ -58,7 +58,7 @@ func _build() -> void:
 		"fidget": "scan", "fidget_every": 7.4, "fidget_len": 2.3,
 		"bounce": 0.12, "hip_roll": 0.18, "swagger": 1.25, "nod": -0.3, "crouch": 0.24,
 		"atk_lean": 0.42, "atk_twist": 0.95, "atk_follow": 3.4,
-		"cast_snap": 2.7, "cast_accent": "twist", "cast_amp": 0.34,
+		"cast_snap": 2.7, "cast_accent": "sway", "cast_amp": 0.34,
 	})
 	_glow_mat = DarkRelay.glow_mat(VIOLET, 1.7)
 	var ivory := paint2(IVORY)
@@ -140,7 +140,6 @@ func _pose(delta: float) -> void:
 	var read := flourish()
 	_arm(arm_l, Vector3(-1.32, 0.0, -0.34), read)
 	head.rotation += Vector3(0.22, 0.30, 0.0) * read
-	clock_rate += 5.0 * read
 	# Walk: a low, even prowl, hands trailing behind like the coat.
 	arm_l.rotation += Vector3(0.24, 0.0, 0.16) * run
 	arm_r.rotation += Vector3(0.24, 0.0, -0.16) * run
@@ -245,7 +244,8 @@ func _pose(delta: float) -> void:
 	# Everything on him turns the wrong way: counter-clockwise from the front.
 	_hand_min.rotation.z = _clock * 1.6 + 0.7
 	_hand_hour.rotation.z = _clock * 0.32 + 1.9
-	_dial_l.rotation.x = _clock * 2.2 + 0.5
+	# The dial he reads runs back a little faster under his eyes.
+	_dial_l.rotation.x = _clock * 2.2 + 0.5 + 2.4 * read
 	_dial_r.rotation.x = -_clock * 2.2 - 0.5
 	_globe.basis = Basis.from_euler(PLANET_TILT) * Basis(Vector3.UP, -_clock * 0.55)
 	_band.basis = Basis.from_euler(BAND_TILT + Vector3(0.05 * sin(time * 0.9), 0.0, 0.04 * sin(time * 0.62))) * Basis(Vector3.UP, _clock * 0.9)
