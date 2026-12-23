@@ -42,6 +42,21 @@ def attack(r):
     return room(r, mix(pump(r, 0.12, False) * 0.6, whoosh(r, 0.1, 200, 800, 0.8) * 0.4, at(hit, 0.04), at(crumbs(r, 0.16, 24), 0.07) * 0.3), "deck")
 
 
+@sound("champions/compactor_attack", "soft")
+def swing(r):
+    # The arm's piston lets go as the plate comes round.
+    return room(r, mix(gas(r, 0.16, 2100, 0.8, [(0, 1), (0.16, 0)]) * 0.7, pump(r, 0.2, False) * 0.9, at(strike(r, "iron", 172, 0.2, 0.7, 0.2), 0.03) * 0.5), "deck")
+
+
+@sound("champions/compactor_death", "ult_land")
+def death(r):
+    # The reversing alarm loses its pitch while the diesel coughs and stalls.
+    alarm = mix(*[at(lp(tone(glide(0.16, 1180 * f, 1060 * f), shape="square"), 2600) * line(0.16, (0, 0), (0.008, 1), (0.13, 0.9), (0.16, 0)), 0.24 * i) * (1.0 - 0.18 * i)
+                  for i, f in enumerate((1.0, 0.8, 0.58, 0.4))])
+    stall = lp(tone(glide(1.1, 74, 21), shape="saw"), 480) * line(1.1, (0, 1), (0.8, 0.6), (1.1, 0))
+    return room(r, mix(alarm * 0.34, stall * 0.9, strike(r, "plate", 104, 0.8, 0.8, 0.5) * 0.7, thump(0.4, 120, 40, 0.12, 1.7), at(gas(r, 0.8, 1500, 0.8, [(0, 0.2), (0.1, 1), (0.8, 0)]), 0.7) * 0.5), "hangar", 0.14)
+
+
 @sound("champions/compactor_passive", "soft", 2)
 def chew(r):
     # Two quick bites and a puff of steam.

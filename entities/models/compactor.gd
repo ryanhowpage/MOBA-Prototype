@@ -52,7 +52,7 @@ func _build() -> void:
 	death_style = "power_down"
 	humanoid({"hip": 0.56, "hip_w": 0.27, "leg_w": 0.2, "torso_w": 1.0, "torso_h": 0.92, "torso_d": 0.76, "head_r": 0.0, "arm_w": 0.2, "arm_len": 0.7})
 	stride = 0.6
-	step_scale = 1.3
+	step_scale = 1.45
 	arm_swing = 0.2
 	lean = 0.05
 	foot_lift = 0.07
@@ -61,7 +61,7 @@ func _build() -> void:
 		"fidget": "tilt", "fidget_every": 5.4, "fidget_len": 1.3, "bounce": 0.7,
 		"hip_roll": 0.62, "swagger": 0.5, "nod": 0.12, "tilt": 0.35, "crouch": 0.02,
 		"atk_lean": 0.5, "atk_twist": 0.3, "atk_recoil": 0.1, "atk_follow": 2.7,
-		"cast_snap": 2.0, "cast_accent": "recoil", "cast_amp": 0.2,
+		"cast_snap": 2.0, "cast_accent": "brace", "cast_amp": 0.2,
 	})
 	_lamp_mat = DarkRelay.glow_mat(LAMP, 2.0)
 	_warn_mat = DarkRelay.glow_mat(WARN, 1.0)
