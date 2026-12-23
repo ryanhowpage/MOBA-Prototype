@@ -467,9 +467,12 @@ var _rec: ReplayRecorder = null
 var _reel: TopPlaysReel = null
 var _orders: PlayerOrderLog
 var _rec_view := {}
-var _rec_effects: Array = []
+## Effects since the last look of the recorder and the casters.
+var _slow_effects: Array = []
 const RECORDER_ID := -1000
-## The recorder takes a view every this many ticks (60 ticks/s -> 15 a second).
+const CASTERS_ONLY := "Only approved casters can watch this match live."
+## The recorder and casters take a view every this many ticks (60 ticks/s -> 15
+## a second), on the same ticks, so a caster adds little to a recorded match.
 const RECORD_EVERY := 4
 
 ## Server state ----------------------------------------------------------
@@ -1073,6 +1076,7 @@ func attach_world(w) -> void:
 	for u in Game.units:
 		if is_instance_valid(u) and u is Champion and not u.has_meta("skin"):
 			u.set_meta("skin", "")
+	_slow_effects = []
 	for peer_id in _spectators.keys():
 		_welcome_spectator(peer_id)
 	if record_replays or _tournament():
@@ -1119,7 +1123,6 @@ func _start_recording() -> void:
 		if not _orders.open(_rec.path, header, comp.event_match if ranked == null else ranked.mode + ":" + ranked.id):
 			_orders = null
 	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
-	_rec_effects = []
 	_send(RECORDER_ID, &"_lobby", [_lobby_state(RECORDER_ID)])
 	_rec_view.welcomed = true
 	_send(RECORDER_ID, &"_welcome", [0, -1])
@@ -1168,7 +1171,6 @@ func _stop_recording() -> void:
 		_share.decisions_path = ""
 	_rec = null
 	_rec_view = {}
-	_rec_effects = []
 
 
 ## Deletes the oldest replays beyond replay_keep.
@@ -1341,20 +1343,20 @@ func _server_tick(delta: float) -> void:
 				_props.rpc_id(peer_id, pp)
 				_tally("props", pp)
 	var watch := _watch_state() if not _spectators.is_empty() and _tick % PRIVATE_EVERY == 0 else {}
-	if _rec != null:
-		_rec_effects.append_array(effects)
+	if _rec != null or _spectators.values().any(func(sp: Dictionary) -> bool: return sp.get("caster", false)):
+		_slow_effects.append_array(effects)
+	var look := _tick % RECORD_EVERY == 0
 	for peer_id in _watchers():
 		var sp: Dictionary = _rec_view if peer_id == RECORDER_ID else _spectators[peer_id]
 		if not sp.get("welcomed", false):
 			continue
-		if peer_id == RECORDER_ID:
-			# The recorder looks every RECORD_EVERY ticks, with every effect
-			# since its last look (the roster and props below still go out
-			# on their own ticks).
-			if _tick % RECORD_EVERY == 0:
-				_send_spectator_view(peer_id, sp, _rec_effects)
-				_rec_effects = []
-				if watch.is_empty() and _tick % (RECORD_EVERY * 3) == 0:
+		if peer_id == RECORDER_ID or sp.get("caster", false):
+			# These look every RECORD_EVERY ticks, with every effect since
+			# the last look (the roster and props below still go out on
+			# their own ticks).
+			if look:
+				_send_spectator_view(peer_id, sp, _slow_effects)
+				if peer_id == RECORDER_ID and watch.is_empty() and _tick % (RECORD_EVERY * 3) == 0:
 					_send(peer_id, &"_watch", [_watch_state()])
 		else:
 			_send_spectator_view(peer_id, sp, effects)
@@ -1369,6 +1371,8 @@ func _server_tick(delta: float) -> void:
 				_send(peer_id, &"_props", [pp])
 		if not watch.is_empty():
 			_send(peer_id, &"_watch", [watch])
+	if look:
+		_slow_effects = []
 
 
 ## Sends rpc `method` with `args` to `peer_id`. Spectators' messages wait
@@ -1379,7 +1383,7 @@ func _send(peer_id: int, method: StringName, args: Array) -> void:
 		if _rec != null:
 			_rec.add(method, args)
 		return
-	if spectator_delay > 0.0 and _spectators.has(peer_id) and not _referees.has(peer_id) \
+	if spectator_delay > 0.0 and _spectators.has(peer_id) and not _sees_live(peer_id) \
 			and (phase == PHASE_MATCH or phase == PHASE_RESULTS or not _spec_queue.is_empty()):
 		_spec_queue.append([Time.get_ticks_msec() + int(spectator_delay * 1000.0), peer_id, method, args])
 		return
@@ -1636,7 +1640,7 @@ func rpc_remake(reason := "") -> void:
 	# Clearing the delay queue dropped the remake notice for delayed spectators.
 	if spectator_delay > 0.0:
 		for id in _spectators:
-			if id != RECORDER_ID and not _referees.has(id):
+			if id != RECORDER_ID and not _sees_live(id):
 				_notice.rpc_id(id, "The referee remade the match. Picks and sides stay the same.", DarkRelay.UI_LINE)
 	world = null
 	_load_left = -1.0
@@ -1693,7 +1697,7 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 				message[0] += int((spectator_delay - previous_delay) * 1000.0)
 			_flush_spec_queue(spectator_delay == 0.0)
 			for id in _spectators:
-				_delay_setting.rpc_id(id, spectator_delay)
+				_delay_setting.rpc_id(id, _delay_shown(id))
 		if delay_only:
 			_broadcast_lobby()
 			return
@@ -1965,7 +1969,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 	return {"phase": phase, "results_left": _restart_left if phase == PHASE_RESULTS and peer_id != RECORDER_ID and not _is_delayed(peer_id) else -1.0,
 		"team_size": seats_per_team(), "team_count": team_count(),
 		"spectator": _spectators.has(peer_id) or peer_id == RECORDER_ID, "spectators": watchers,
-		"max_spectators": max_spectators,
+		"max_spectators": max_spectators, "caster": _is_caster(peer_id), "watch_delay": spectator_delay if _is_delayed(peer_id) else 0.0,
 		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
@@ -2747,12 +2751,14 @@ func _build_tick_view() -> void:
 		var c = _peers[peer_id].champ
 		if c != null and is_instance_valid(c):
 			teams_wanted[-1 if Game.is_eliminated(c.team) else c.team] = true
-	# Team -1: spectators see every unit.
+	# Team -1: spectators see every unit. Casters and the recorder only look
+	# every RECORD_EVERY ticks (_server_tick).
+	var look := _tick % RECORD_EVERY == 0
 	for peer_id in _spectators:
-		if _spectators[peer_id].get("welcomed", false):
+		var sp: Dictionary = _spectators[peer_id]
+		if sp.get("welcomed", false) and (look or not sp.get("caster", false)):
 			teams_wanted[-1] = true
-	# The recorder only looks every RECORD_EVERY ticks (_server_tick).
-	if _rec != null and _tick % RECORD_EVERY == 0 and _rec_view.get("welcomed", false):
+	if _rec != null and look and _rec_view.get("welcomed", false):
 		teams_wanted[-1] = true
 	if teams_wanted.is_empty():
 		return
@@ -4434,7 +4440,29 @@ func _send_top_plays(delta: float) -> void:
 
 
 func _is_delayed(peer_id: int) -> bool:
-	return spectator_delay > 0.0 and _spectators.has(peer_id) and not _referees.has(peer_id)
+	return spectator_delay > 0.0 and _spectators.has(peer_id) and not _sees_live(peer_id)
+
+
+## Referees, and approved casters outside the queues, watch without the
+## spectator delay. A queue match is late for everyone else, casters included.
+func _sees_live(peer_id: int) -> bool:
+	return _referees.has(peer_id) or (ranked == null and _is_caster(peer_id))
+
+
+func _is_caster(peer_id: int) -> bool:
+	return _spectators.get(peer_id, {}).get("caster", false)
+
+
+## The delay this viewer's screen names. A referee sees the match's setting.
+func _delay_shown(peer_id: int) -> float:
+	return 0.0 if ranked == null and _is_caster(peer_id) else spectator_delay
+
+
+## A tournament match may be watched live only by its referees and approved
+## casters, on a server that knows who is signed in.
+func _may_watch(peer_id: int, caster: bool) -> bool:
+	return caster or _referees.has(peer_id) or ranked != null or comp.event_match == "" \
+			or accounts == null or accounts.mode == "off"
 
 
 func _results_wait(normal: float) -> float:
@@ -4768,10 +4796,16 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	if version != PROTOCOL_VERSION:
 		_reject_version(peer_id, version)
 		return
-	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
+	if not _check_join_build(peer_id, build, data_hash):
 		return
 	var identity := _admit_account(peer_id, ticket)
 	if identity.has("error"):
+		return
+	var caster: bool = identity.get("caster", false)
+	if not _password_ok(peer_id, pw, caster):
+		return
+	if not _may_watch(peer_id, caster):
+		_disconnect_account(peer_id, CASTERS_ONLY)
 		return
 	if identity.has("name"):
 		player_name = identity.name
@@ -4884,10 +4918,11 @@ func _check_join_build(peer_id: int, build: String, data_hash: String) -> bool:
 
 
 ## Checks a newcomer's password (Competition.check_password): refuses them
-## on a wrong one, and marks them a referee on the admin password.
-func _password_ok(peer_id: int, pw: String) -> bool:
+## on a wrong one, unless they are an approved caster, and marks them a referee
+## on the admin password.
+func _password_ok(peer_id: int, pw: String, caster := false) -> bool:
 	var verdict := comp.check_password(pw)
-	if verdict == "wrong":
+	if verdict == "wrong" and not caster:
 		print("DedicatedServer: peer %d gave a wrong password" % peer_id)
 		_reject.rpc_id(peer_id, "Wrong password for this server.")
 		# Give the refusal a moment to arrive before the connection closes.
@@ -4922,12 +4957,12 @@ func _reset_spectator(sp: Dictionary) -> void:
 ## `newcomer`: just joined, so the welcome (and, on the results screen, the
 ## result) skips the delay queue; the match view itself still arrives late.
 func _welcome_spectator(peer_id: int, newcomer := false) -> void:
-	_delay_setting.rpc_id(peer_id, spectator_delay)
+	_delay_setting.rpc_id(peer_id, _delay_shown(peer_id))
 	var sp: Dictionary = _spectators[peer_id]
 	_reset_spectator(sp)
 	sp.welcomed = true
 	_assign_ids()
-	var holding := _load_left >= 0 and (spectator_delay <= 0.0 or _referees.has(peer_id))
+	var holding := _load_left >= 0 and (spectator_delay <= 0.0 or _sees_live(peer_id))
 	if newcomer:
 		_welcome.rpc_id(peer_id, 0, -1, _load_round, holding, _seat_loads())
 		if phase == PHASE_RESULTS and _last_result.size() == 3:
@@ -4945,7 +4980,7 @@ func _spectator_to_player(peer_id: int, seat: Array) -> void:
 		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": sp.tokens,
 		"asked": sp.get("asked", sp.name), "joined_at": Time.get_ticks_msec()}
 	if sp.has("account"):
-		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued, "progress": sp.get("progress", {})})
+		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued, "progress": sp.get("progress", {}), "caster": sp.get("caster", false)})
 	_take_seat(peer_id, seat[0], seat[1])
 	if _leader == 0:
 		_leader = peer_id
@@ -5081,6 +5116,9 @@ func rpc_lobby_spectate(on: bool) -> void:
 		if _spectators.size() >= max_spectators:
 			_notice.rpc_id(peer_id, "No spectator slots left on this server.", DarkRelay.UI_LINE)
 			return
+		if not _may_watch(peer_id, _peers[peer_id].get("caster", false)):
+			_notice.rpc_id(peer_id, CASTERS_ONLY, DarkRelay.UI_LINE)
+			return
 		var p: Dictionary = _peers[peer_id]
 		_peers.erase(peer_id)
 		_free_seat(p.team, p.seat, peer_id)
@@ -5088,7 +5126,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_spectators[peer_id].tokens = p.tokens
 		_spectators[peer_id]["asked"] = p.get("asked", p.name)
 		if p.has("account"):
-			_spectators[peer_id].merge({"account": p.account, "issued": p.issued, "progress": p.get("progress", {})})
+			_spectators[peer_id].merge({"account": p.account, "issued": p.issued, "progress": p.get("progress", {}), "caster": p.get("caster", false)})
 		if peer_id == _leader:
 			_pick_leader()
 		_update_countdown()
@@ -5351,7 +5389,7 @@ func _broadcast_load_progress(released: bool) -> void:
 		_load_progress.rpc_id(id, _load_round, values, not released)
 	for id in _spectators:
 		if id != RECORDER_ID:
-			var holding := not released and (spectator_delay <= 0.0 or _referees.has(id))
+			var holding := not released and (spectator_delay <= 0.0 or _sees_live(id))
 			_send(id, &"_load_progress", [_load_round, values, holding])
 
 

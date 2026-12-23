@@ -1094,7 +1094,7 @@ func _interp_delay_ticks(render_delta: float) -> float:
 	var floor_s := SPECTATOR_INTERP_DELAY if watching else INTERP_DELAY
 	var cap_s := SPECTATOR_MAX_INTERP_DELAY if watching else MAX_INTERP_DELAY
 	_late_peak *= exp(-LATE_DECAY * render_delta)
-	var target := clampf(_late_peak + 1.0, floor_s * _rate, cap_s * _rate)
+	var target := clampf(_late_peak + (_ticks_per_look() if watching else 1), floor_s * _rate, cap_s * _rate)
 	if _interp_ticks < 0.0:
 		_interp_ticks = target
 	elif target > _interp_ticks:
@@ -1104,6 +1104,11 @@ func _interp_delay_ticks(render_delta: float) -> float:
 		# ...and shrink slowly (at most 5% faster).
 		_interp_ticks = move_toward(_interp_ticks, target, 0.05 * _rate * render_delta)
 	return _interp_ticks
+
+
+## Server ticks between two snapshots: replays and casters get every fourth.
+func _ticks_per_look() -> int:
+	return DedicatedServer.RECORD_EVERY if net != null and (net.replaying or net.lobby.get("caster", false)) else 1
 
 
 ## Records where the server had unit `id` at `tick`. Unchanged units are left
@@ -1122,7 +1127,7 @@ func _push_sample(id: int, tick: int, pos: Vector3, flags := 0, flags2 := 0) -> 
 		if Game.flat_dist(last[1], pos) > SNAP_DISTANCE:
 			arr.clear()
 		else:
-			var interval := DedicatedServer.RECORD_EVERY if net != null and net.replaying else 1
+			var interval := _ticks_per_look()
 			# Short gaps can be continuous sub-quantum movement.
 			if tick - last[0] > 3 * interval:
 				arr.append([tick - interval, last[1], last[2], last[3]])

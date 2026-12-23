@@ -393,7 +393,7 @@ func _on_lobby(info: Dictionary) -> void:
 	# In a match, and on its results screen, _welcome follows.
 	if phase == DedicatedServer.PHASE_MATCH or phase == DedicatedServer.PHASE_RESULTS:
 		# With a spectator delay the welcome waits for the delay to pass.
-		var delay := float(info.get("comp", {}).get("spectator_delay", 0.0))
+		var delay := float(info.get("watch_delay", 0.0))
 		_connect_left += delay
 		_say("Joining the match…" if delay <= 0.0 else "This match is shown %d seconds late. The picture comes on after that." % int(delay))
 		return

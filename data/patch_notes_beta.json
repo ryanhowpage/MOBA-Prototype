@@ -3,6 +3,7 @@
 	"entries": [
 		{"date":"2026-12-23","title":"Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
 			"New: The Relay Spectator, a separate app for casters. It opens straight to a list of live DEV matches and recorded replays. It is still being built.",
+			"New: Approved casters watch custom and tournament matches with no delay, on a lighter feed that slows the match server less. They don't need the server's password. Tournament matches can be watched live only by casters and referees.",
 			"New: FPS And Ping Counter. A small, faint line in the bottom-left corner of a match shows your frame rate and, online, your ping. Turn it off or on in Settings > Video or with Shift+F2.",
 			"Bivouac: Pressurized now works while Bivouac is above 60% health, down from 70%.",
 			"Bivouac: Bounce now deals 30 energy damage to enemies where Bivouac lands. Before, it dealt none.",
