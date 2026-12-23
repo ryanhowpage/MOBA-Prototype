@@ -30,6 +30,7 @@ func _ready() -> void:
 	_oversize()
 	_credit()
 	_odds()
+	_long_run()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -336,6 +337,57 @@ func _odds() -> void:
 	finder.kills[0].merge({"allies": 0, "enemies": 1}, true)
 	finder.kills[1].merge({"allies": 1, "enemies": 3}, true)
 	_check("Won A 2 On 3" in finder.best()[0].detail, "W55: both sides of the odds come from the same kill")
+
+
+func _long_run() -> void:
+	var finder := TopPlays.new()
+	var state := _index().state_at(5.0)
+	for i in 3:
+		state.match_seconds = 10.0 + i * 9.0
+		finder.watch([state.match_seconds, "_died", [4 + i, 1, 0]], state)
+	var play: Dictionary = finder.best()[0]
+	_check(play.title == "Triple Kill" and play.at == 10.0 and play.from <= play.at and play.to >= 28.0, "W52: include the first kill in a long Triple Kill")
+	state.match_seconds = 37.5
+	finder.watch([37.5, "_died", [4, 1, 0]], state)
+	play = finder.best()[0]
+	var ix := _index()
+	var bytes := TopPlays.pack(play, ix.state_at(maxf(0.0, play.from - ReplayPlayer.PRE_ROLL)), _messages)
+	_check(play.to - play.from == 30.0 and play.from <= play.at, "W52: 30-second fixture packs to %d bytes" % bytes.size())
+	state.match_seconds = 46.5
+	finder.watch([46.5, "_died", [5, 1, 0]], state)
+	play = finder.best()[0]
+	_check(play.from <= play.at and play.at == 19.0 and play.clock == 19.0 and play.kills == 4 and play.title == "Quadra Kill", "W52: drop and recount kills beyond 30 seconds")
+	_large_run()
+
+
+func _large_run() -> void:
+	var rec := ReplayRecorder.new()
+	rec.reel = TopPlaysReel.new()
+	var dir := OS.get_cache_dir().path_join("relay_large_run_%d" % OS.get_process_id())
+	if not _check(rec.open(dir, {}), "open oversized run fixture"):
+		return
+	var noise := PackedByteArray()
+	noise.resize(1000000)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 52
+	for i in range(0, noise.size(), 4):
+		noise.encode_u32(i, rng.randi())
+	var reel := rec.reel
+	var messages := _messages.slice(0, 4)
+	messages.append_array([[10.0, "_died", [4, 1, 500]], [10.1, "_effects", [noise]], [19.5, "_died", [5, 1, 0]]])
+	for m in messages:
+		rec._chunk.append(m)
+		reel.watch(m)
+	rec.flush()
+	reel.start(rec.path)
+	while not WorkerThreadPool.is_task_completed(reel._task):
+		OS.delay_msec(1)
+	var piece := reel.next(1.0)
+	var clip := TopPlays.unpack(piece[4]) if not piece.is_empty() else {}
+	_check(not clip.is_empty() and clip.play.title == "Solo Kill" and clip.play.kills == 1 and clip.play.at == 19.5 and "Bounty" not in clip.play.detail, "W52: recut an oversized run and rescore the retained kill")
+	rec.close()
+	DirAccess.remove_absolute(rec.path)
+	DirAccess.remove_absolute(dir)
 
 
 func _check(ok: bool, what: String) -> bool:

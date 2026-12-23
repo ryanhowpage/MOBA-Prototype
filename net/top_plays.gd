@@ -27,6 +27,7 @@ const JUST_DIED := 0.5
 const LEAD := 5.0
 const TAIL := 2.5
 const MAX_SECONDS := 14.0
+const MAX_RUN_SECONDS := 30.0
 ## Kills this near the final result belong to the fight that won it.
 const ENDING := 45.0
 const LOW_HEALTH := 0.2
@@ -145,9 +146,25 @@ func _runs() -> Array:
 	return runs.map(_run_play)
 
 
+## Retry an oversized run without its earliest kill, including all scoring
+## and marker calculations. Team fights use a different scoring rule.
+func shorter_run(play: Dictionary) -> Dictionary:
+	if play.kills <= 1 or play.title not in NAMES:
+		return {}
+	var run := kills.filter(func(k: Dictionary) -> bool:
+		return k.by == play.champ and k.player == play.player and k.at >= play.at and k.at <= play.to)
+	return _run_play(run.slice(1, play.kills)) if run.size() >= play.kills else {}
+
+
 func _run_play(run: Array) -> Dictionary:
-	var first: Dictionary = run[0]
 	var last: Dictionary = run.back()
+	var end := _clip_end(last.at)
+	var start := 0
+	while start < run.size() - 1 and end - run[start].at > MAX_RUN_SECONDS:
+		start += 1
+	if start > 0:
+		run = run.slice(start)
+	var first: Dictionary = run[0]
 	var n := run.size()
 	var score: float = KILL_POINTS[mini(n, 5)]
 	var notes := []
@@ -173,7 +190,8 @@ func _run_play(run: Array) -> Dictionary:
 	if bounty > 0:
 		score += minf(20.0, bounty / 25.0)
 		notes.append("Ended A %d Gold Bounty" % bounty)
-	return _play(run, NAMES[mini(n, 5)], notes, score, first)
+	var limit := MAX_RUN_SECONDS if end - first.at > MAX_SECONDS else MAX_SECONDS
+	return _play(run, NAMES[mini(n, 5)], notes, score, first, limit)
 
 
 ## Fights where one team came out ahead, for matches decided by teamwork
@@ -219,17 +237,19 @@ func _fights() -> Array:
 	return out
 
 
-func _play(run: Array, title: String, notes: Array, score: float, star: Dictionary) -> Dictionary:
+func _clip_end(at: float) -> float:
+	return minf(at + TAIL, _over_at) if _over_at >= 0.0 else at + TAIL
+
+
+func _play(run: Array, title: String, notes: Array, score: float, star: Dictionary, limit := MAX_SECONDS) -> Dictionary:
 	var last: Dictionary = run.back()
 	if _over_at >= 0.0 and _winner == int(star.team) and _over_at - last.at <= ENDING:
 		score += 12.0
 		notes.append("Won The Match")
 	if star.player != "":
 		score *= 1.3
-	var to: float = last.at + TAIL
-	if _over_at >= 0.0:
-		to = minf(to, _over_at)
-	var from := maxf(0.0, maxf(float(run[0].at) - LEAD, to - MAX_SECONDS))
+	var to := _clip_end(last.at)
+	var from := maxf(0.0, maxf(float(run[0].at) - LEAD, to - limit))
 	var units := {}
 	for k in run:
 		for id in k.units:
