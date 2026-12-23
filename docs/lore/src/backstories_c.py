@@ -8,6 +8,13 @@ BACK = {
 		"Magnetar led Kestrel's field research team, studying the Hollow Star from a lab ship parked at the nebula's edge. When the Flare of 38 hit, the lab ship was inside the storm. Her team did not survive. She did, by becoming part of the flare: her containment suit now holds a tiny collapsed star where her head should be.",
 		"Everything on the battlefield leans a little toward her. Compasses spin, loose bolts drift, and people who stand too close feel heavier. Kestrel keeps her away from the docks. Monolith is the only one whose own gravity holds steady near her, and Corvid uses Magnetar's pull to gather targets for her flock.",
 	]),
+"matriarch": dict(
+	base="The Hollow, the abandoned stations where people changed by Vael gather",
+	ties="Null tried to put a chain on her in 3799 and still has the dent in his chest plate.",
+	story=[
+		"Aylum's elephants descend from frozen embryos carried on the ark Orchard, and they haul water between the garden domes. On May 30, 3791 the grove-barge Saltgrass was moving a herd of fourteen between two garden moons when its steering failed and it drifted into Vael (the living cloud of charged dust at the galaxy's edge). The hold's outer door cracked. Matriarch, the old cow who led the herd, set her head against the inner door and held it shut for nineteen days, so the six keepers on the other side could breathe. The lock bar broke her right tusk. Vael's dust replaces a living body a grain at a time, and it reached her ears first.",
+		"All six keepers lived. The other thirteen elephants died of the cold behind her. She walked out through the cracked door and has lived around the Hollow (the abandoned stations where people changed by Vael gather) ever since. Null tried to put a chain on her in 3799 and has a dent the width of a tusk in his chest plate. She kept the riding seat, and she carries newly changed people from the wrecks to the Hollow in it. When she charges, the dust behind her takes the shape of the thirteen.",
+	]),
 "meridian": dict(
 	base="Halcyon's cartography office",
 	ties="Lodestar lights the routes Meridian draws; Cordon holds them.",

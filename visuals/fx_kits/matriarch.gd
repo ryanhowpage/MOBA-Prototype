@@ -10,10 +10,15 @@ const DECK := Color("565064")
 const GOLD := [Color("7A4A1E"), Color("E3A95A"), Color("FFF0CC")]
 const LANE := preload("res://visuals/fx_kits/matriarch_lane.gdshader")
 const HERD := preload("res://visuals/fx_kits/matriarch_herd.gdshader")
+## This file, for the two classes at the end.
+const KIT := preload("res://visuals/fx_kits/matriarch.gd")
 ## The thirteen: [across the lane (-1 to 1), meters behind the first, size].
 const RUNNERS := [[0.0, 0.0, 1.0], [-0.55, 0.7, 0.9], [0.5, 0.9, 0.95], [-0.95, 1.7, 0.8], [0.95, 1.9, 0.82],
 	[-0.2, 1.9, 0.85], [0.28, 2.8, 0.9], [-0.7, 3.0, 0.95], [0.75, 3.3, 0.78], [-0.05, 4.0, 0.95],
 	[-0.5, 4.7, 0.75], [0.5, 4.9, 0.85], [0.05, 5.8, 0.7]]
+## How big they are next to elephant(), and how far apart those meters are.
+const BIG := 0.82
+const APART := 1.0
 
 static var _elephant: ArrayMesh
 
@@ -53,6 +58,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	if rec.ground == "ride":
+		dash(u, rec)
 	if rec.ground == "trumpet":
 		# The warning on the deck while she rears up.
 		var r := float(ev.get("r", 3.0)) if float(ev.get("r", 0.0)) > 0.0 else 3.0
@@ -144,9 +151,12 @@ func dash(u, _rec: Dictionary) -> bool:
 	GearFx.wake(u, 0.55, func(root: Node3D, way: Vector3, n: int) -> void:
 		var side := Vector3.UP.cross(way)
 		var out := 1.0 if n % 2 == 0 else -1.0
-		_dust(root, [[side * 0.5 + Vector3(0, 0.3, 0), side * 2.6 - way * 0.8 + Vector3(0, 0.7, 0), 0.85, 0.0], [-side * 0.5 + Vector3(0, 0.3, 0), -side * 2.6 - way * 0.8 + Vector3(0, 0.7, 0), 0.85, 0.02],
-			[Vector3(0, 0.6, 0), -way * 1.2 + Vector3(0, 0.9, 0), 0.7, 0.03]], 0.8, 0.5)
-		StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(NIGHT[1]), [[Transform3D(Basis.from_scale(Vector3(0.24, 1, 0.24)), side * out * 0.36 + Vector3(0, 0.07, 0)), 0.0, 0.14]], 0.8)
+		_dust(root, [[side * 0.5 + Vector3(0, 0.3, 0), side * 2.4 - way * 0.6 + Vector3(0, 0.9, 0), 1.15, 0.0], [-side * 0.5 + Vector3(0, 0.3, 0), -side * 2.4 - way * 0.6 + Vector3(0, 0.9, 0), 1.15, 0.02],
+			[Vector3(0, 0.7, 0), -way * 0.8 + Vector3(0, 1.1, 0), 1.0, 0.03], [side * 0.2 + Vector3(0, 1.3, 0), way * 0.8 + Vector3(0, 0.6, 0), 0.6, 0.05]], 0.75, 0.62)
+		_earth(root, [[side * out * 0.35 + Vector3(0, 0.15, 0), side * out * 1.6 + Vector3(0, 0.5, 0), 0.7, 0.0]], 0.7, 0.5)
+		# Deck plates tip up where each foot came down.
+		RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], [[Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + out * 0.8) * Basis(Vector3.RIGHT, 0.6) * Basis.from_scale(Vector3(0.45, 0.42, 0.4) * (0.8 + 0.4 * RiseFx.odd(n))), side * out * 0.55), 0.02]], 0.55, 0.5, 0.8)
+		StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(NIGHT[1]), [[Transform3D(Basis.from_scale(Vector3(0.3, 1, 0.3)), side * out * 0.36 + Vector3(0, 0.07, 0)), 0.0, 0.14]], 0.8)
 		if n % 2 == 0:
 			_stars(root, 3, Vector3(0, 1.2, 0), 0.6, 0.8))
 	return true
@@ -194,8 +204,8 @@ class EarDust extends Node3D:
 		for s in [-1.0, 1.0]:
 			puffs.append([side * s * 0.75 + ahead * 0.55 + Vector3(0, 1.7, 0), -ahead * 1.8 + side * s * 0.4, 0.42, 0.0])
 			puffs.append([side * s * 0.3 - ahead * 0.5 + Vector3(0, 0.15, 0), -ahead * 1.2 + Vector3(0, 0.6, 0), 0.4, 0.0])
-		_dust(root, puffs, 0.75, 0.4)
-		_stars(root, 3, ahead * 0.4 + Vector3(0, 1.7, 0), 0.8, 0.5, 0.8)
+		KIT._dust(root, puffs, 0.75, 0.4)
+		KIT._stars(root, 3, ahead * 0.4 + Vector3(0, 1.7, 0), 0.8, 0.5, 0.8)
 
 
 class Herd extends Node3D:
@@ -223,7 +233,7 @@ class Herd extends Node3D:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.use_custom_data = true
-		many.mesh = elephant()
+		many.mesh = KIT.elephant()
 		many.instance_count = RUNNERS.size()
 		for i in RUNNERS.size():
 			many.set_instance_custom_data(i, Color(RiseFx.odd(i * 3 + 1), RiseFx.odd(i * 5 + 2), 0, 0))
@@ -243,10 +253,10 @@ class Herd extends Node3D:
 		var f: float = zone.front()
 		for i in RUNNERS.size():
 			var row: Array = RUNNERS[i]
-			var z: float = f - row[1] * 0.75
+			var z: float = f - row[1] * APART
 			# They come up out of the deck's dust at the start and sink into it at the end.
 			var up := clampf((z + 2.5) / 1.6, 0.0, 1.0) * clampf((2.0 * half + 0.6 - z) / 1.6, 0.0, 1.0)
-			var s: float = row[2] * 1.05 * maxf(up, 0.001)
+			var s: float = row[2] * BIG * maxf(up, 0.001)
 			_many.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, s)), Vector3(row[0] * (w * 0.5 - 0.55), -0.5 * (1.0 - up), z - half)))
 
 	func _process(delta: float) -> void:
@@ -272,9 +282,9 @@ class Herd extends Node3D:
 		for i in 5:
 			var x := (i - 2 + RiseFx.odd(_next * 5 + i) - 0.5) * w * 0.2
 			puffs.append([side * x + Vector3(0, 0.25, 0), ahead * 2.2 + Vector3(0, 0.9, 0) + side * x * 0.5, 1.0, 0.06 * i])
-		_dust(root, puffs, 1.1, 0.5)
+		KIT._dust(root, puffs, 0.7, 0.36)
 		if _next % 2 == 0:
-			_stars(root, 5, Vector3(0, 0.9, 0), w * 0.4, 1.2, 1.0)
+			KIT._stars(root, 5, Vector3(0, 0.9, 0), w * 0.4, 1.2, 1.0)
 
 
 # ------------------------------------------------------------ the elephant
@@ -320,7 +330,7 @@ static func _tube(st: SurfaceTool, rows: Array, sides: int, paint: Color) -> voi
 			var b: Array = rings[i][(k + 1) % sides]
 			var c: Array = rings[i + 1][(k + 1) % sides]
 			var d: Array = rings[i + 1][k]
-			for v in [a, b, c, a, c, d]:
+			for v in [a, c, b, a, d, c]:
 				st.set_color(paint)
 				st.set_normal(v[1])
 				st.add_vertex(v[0])
@@ -343,21 +353,24 @@ static func _star(st: SurfaceTool, at: Vector3, r: float, s: float) -> void:
 			st.add_vertex(p)
 
 
-## One wide ear streaming back, seen from both sides.
+## One wide ear held out and streaming back, seen from both sides. The first
+## half is the ear itself, the second its torn edge.
 static func _ear(st: SurfaceTool, s: float) -> void:
-	var root := Vector3(s * 0.3, 1.62, 0.78)
-	var rim := []
-	for i in 8:
-		var a := lerpf(1.9, -1.5, i / 7.0)
-		var r := 0.78 if i % 2 == 0 else 0.66
-		rim.append(root + Vector3(s * cos(a) * r * 0.8 + s * 0.05, sin(a) * r, -0.42 - 0.12 * cos(a)))
-	for i in 7:
-		for back in [false, true]:
-			var tri := [[root, 0.0], [rim[i], 1.0], [rim[i + 1], 1.0]]
-			if back == (s > 0):
-				tri.reverse()
-			var n: Vector3 = (tri[2][0] - tri[0][0]).cross(tri[1][0] - tri[0][0]).normalized()
-			for v in tri:
-				st.set_color(Color(0, v[1], 0))
-				st.set_normal(n)
-				st.add_vertex(v[0])
+	var root := Vector3(s * 0.26, 1.72, 0.8)
+	var rows := [[], []]
+	for i in 13:
+		var a := lerpf(1.75, -1.45, i / 12.0)
+		var reach := 0.62 + 0.12 * sin(i / 12.0 * PI) + (0.05 if i % 2 == 0 else -0.03)
+		for k in 2:
+			var r := reach * (0.62 if k == 0 else 1.0)
+			rows[k].append(root + Vector3(s * (cos(a) * r * 0.62 + 0.04), sin(a) * r * 0.95 - 0.08, -0.16 - 0.55 * r * (0.5 + 0.5 * cos(a))))
+	for i in 12:
+		for tri in [[[root, 0.05], [rows[0][i], 0.6], [rows[0][i + 1], 0.6]], [[rows[0][i], 0.6], [rows[1][i], 1.0], [rows[1][i + 1], 1.0]], [[rows[0][i], 0.6], [rows[1][i + 1], 1.0], [rows[0][i + 1], 0.6]]]:
+			for back in [false, true]:
+				var pts: Array = tri.duplicate()
+				if back:
+					pts.reverse()
+				for v in pts:
+					st.set_color(Color(0, v[1], 0))
+					st.set_normal(Vector3(s * 0.45, 0.25, 0.85).normalized() * (1.0 if back == (s > 0) else -1.0))
+					st.add_vertex(v[0])

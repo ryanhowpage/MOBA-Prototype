@@ -612,6 +612,20 @@ Everything on the battlefield leans a little toward her. Compasses spin, loose b
 
 **Ties:** Monolith's gravity and Magnetar's field collapse together; pulls targets into Corvid's flock.
 
+## Matriarch, The Last Of The Herd
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Tank | Drifter | The Hollow, the abandoned stations where people changed by Vael gather | None yet |
+
+**In-game lore:** An elephant with the night sky in her ears, who frightens enemies into running, then runs them down.
+
+Aylum's elephants descend from frozen embryos carried on the ark Orchard, and they haul water between the garden domes. On May 30, 3791 the grove-barge Saltgrass was moving a herd of fourteen between two garden moons when its steering failed and it drifted into Vael (the living cloud of charged dust at the galaxy's edge). The hold's outer door cracked. Matriarch, the old cow who led the herd, set her head against the inner door and held it shut for nineteen days, so the six keepers on the other side could breathe. The lock bar broke her right tusk. Vael's dust replaces a living body a grain at a time, and it reached her ears first.
+
+All six keepers lived. The other thirteen elephants died of the cold behind her. She walked out through the cracked door and has lived around the Hollow (the abandoned stations where people changed by Vael gather) ever since. Null tried to put a chain on her in 3799 and has a dent the width of a tusk in his chest plate. She kept the riding seat, and she carries newly changed people from the wrecks to the Hollow in it. When she charges, the dust behind her takes the shape of the thirteen.
+
+**Ties:** Null tried to put a chain on her in 3799 and still has the dent in his chest plate.
+
 ## Meridian, Chief cartographer
 
 | Class | Faction | Base | Bonds |

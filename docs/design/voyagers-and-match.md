@@ -74,6 +74,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Lagrange | Engage (melee) | Halcyon | Lock Point: buoy that pulls enemies in and slows them | Co-Orbit: shield an ally anywhere on the map | Mooring Line: reel yourself forward and knock up the first Voyager you reach |
 | Lodestar | Enchanter | Halcyon | Starline: slowing skillshot that shields the first ally it passes | Guiding Link: link an ally to cut their damage taken; recast to reel them in | Polaris Ward: shield an ally and clear slows |
 | Magnetar | Mage | Kestrel | Field Line: skillshot that leaves a slowing line | Repulse: knock nearby enemies away | Attract: delayed circle that pulls enemies together |
+| Matriarch | Tank / Engage (melee) | Drifter | Hind Kick: kick behind her that knocks enemies away | Trumpet: after 0.5 s, frighten nearby enemy Voyagers into running from her | Ride Along: run forward through enemies and carry the first ally in her path. Stampede sends a herd down a lane; enemies it hits run the way it runs |
 | Meridian | Warden (melee) | Halcyon | Draw Route: line that cuts damage taken by allies on it | Waypoint: marker you can blink to; both ends send out a shockwave | Fence: line that stops enemy dashes |
 | Mirage | Enchanter | Drifter | Heat Haze: shield an ally | Double: decoy of an ally that taunts and attacks | Heat Fade: speed boost that lets skillshots pass through you |
 | Oort | Warden | Drifter | Fling Shard: skillshot that slows | Lend Belt: move your shot-blocking belt to an ally | Glide: dash that leaves a slowing trail |
@@ -253,4 +254,5 @@ Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather a
 | Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
 | Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
 | Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
+| Matriarch | A gray elephant on four legs, the largest body on the roster, with violet night-sky ears, glass tusks and a red riding blanket. |
 | Klaxon, Hawser, Sharkbite | Klaxon has amber trim on charcoal, Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |

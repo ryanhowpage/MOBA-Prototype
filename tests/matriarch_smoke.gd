@@ -382,10 +382,9 @@ func test_talents() -> void:
 	var before := foe.hp
 	foe.take_damage(100.0, c)
 	check(foe.is_frightened() and near(before - foe.hp, 110.0, 0.5), "Blind Panic: 10%% more (%.1f)" % (before - foe.hp))
-	if "fright_frail" in foe:
-		before = foe.hp
-		foe.take_damage(100.0, ally)
-		check(near(before - foe.hp, 110.0, 0.5), "from her friends too (%.1f)" % (before - foe.hp))
+	before = foe.hp
+	foe.take_damage(100.0, ally)
+	check(near(before - foe.hp, 110.0, 0.5), "from her friends too (%.1f)" % (before - foe.hp))
 	run(1.4)
 	before = foe.hp
 	foe.take_damage(100.0, c)

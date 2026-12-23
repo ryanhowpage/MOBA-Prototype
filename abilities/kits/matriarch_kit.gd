@@ -22,8 +22,6 @@ var _trumpet: AbilityData = null
 var _trumpet_left := 0.0
 ## Trumpet's targets still running, for Ringing Ears: [unit, ability].
 var _ringing := []
-## Enemies Stampede frightened (Blind Panic).
-var _panicked := {}
 ## Ride Along: the ability while she runs, who she hit, who she carries, and
 ## where she was a frame ago.
 var _run: AbilityData = null
@@ -100,9 +98,6 @@ func _stamp() -> void:
 func tick(delta: float) -> void:
 	_track_prey()
 	_tick_ringing()
-	for u in _panicked.keys():
-		if not is_instance_valid(u) or not u.alive or not u.is_frightened():
-			_panicked.erase(u)
 	if _trumpet != null:
 		if AbilityRunner.windup_broken(c):
 			_trumpet = null
@@ -222,10 +217,6 @@ func _end_run() -> void:
 		if is_instance_valid(ally) and ally.carry != null and ally.carry.host == c:
 			ally.carry.finish("time")
 	_riders.clear()
-
-
-func outgoing_mult(t) -> float:
-	return 1.0 + _panicked[t] if _panicked.has(t) and t.is_frightened() else 1.0
 
 
 func controlled(_what: String) -> void:
@@ -404,8 +395,8 @@ class Herd extends KitZone:
 			if along < -u.radius or along > radius * 2.0 + u.radius or along > f + u.radius or absf(at.dot(Vector3(-dir.z, 0, dir.x))) > float(info.w) * 0.5 + u.radius:
 				continue
 			_hit.append(u)
-			if AbilityRunner.hit(caster, u, damage, ability) and u.alive and u.apply_fright(caster, ability.num("fright"), dir) and ability.num("panic") > 0.0 and caster.kit is MatriarchKit:
-				caster.kit._panicked[u] = ability.num("panic")
+			if AbilityRunner.hit(caster, u, damage, ability) and u.alive and u.apply_fright(caster, ability.num("fright"), dir):
+				u.fright_frail = ability.num("panic")
 
 	func present(_delta: float) -> void:
 		if _look == null and AbilityFx.enabled():

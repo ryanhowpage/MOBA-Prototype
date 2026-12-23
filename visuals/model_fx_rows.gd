@@ -132,6 +132,15 @@ const ROWS := {
 				"power": [0.0], "keys": {"W": 1.8, "R": 1.2}, "set": {"life": 1.4, "dense": 0.35}},
 		],
 	},
+	"matriarch": {
+		"fx": [
+			# The torn edges of her night-sky ears shed stars and thin dust.
+			{"kind": "mote", "each": ["_ear_tip_l", "_ear_tip_r"], "at": Vector3(0, -0.1, -0.1), "dir": Vector3(0, 0.2, -1), "n": 6, "size": Vector3(0.04, 0.6, 0.6), "up": -0.25,
+				"col": ["8F6BE0", "E9A0FF", "FFF2FF"], "power": [0.7, 0.4, 0.3, 0.3, 0.6], "set": {"life": 1.8}},
+			{"kind": "gas", "each": ["_ear_tip_l", "_ear_tip_r"], "at": Vector3(0, -0.15, -0.1), "dir": Vector3(0, 0.1, -1), "n": 4, "ring": 0.25, "size": Vector3(0.14, 0.5, 0.42), "up": 0.2,
+				"col": VOID_GAS, "power": [0.5, 0.4, 0.2, 0.2, 0.4], "set": {"life": 1.8, "dense": 0.3}},
+		],
+	},
 	"gemini": {
 		"fx": [
 			# The pack's two bells puff on Rendezvous.

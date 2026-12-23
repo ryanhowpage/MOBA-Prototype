@@ -46,15 +46,14 @@ RUN_DOWN = (
     + paint("M78 26L66 17L61 26L53 23L56 35L49 41L60 46L64 54Q74 44 78 26Z", NEBULA) + dot(62, 34, 3.5, WHITE) + dot(70, 45, 2.5, WHITE)
 )
 
-# One round foot, printed deep enough to crack the deck.
+# One round foot, stamped deep enough to split the deck in two.
 KICK = (
-    plate("M14 20L110 14L116 104L18 112Z", STEEL) + paint("M20 26L104 20L105 28L21 35Z", WHITE)
-    + edge("M30 96L20 108M94 40L108 18M96 84L112 96M32 44L18 34M64 104L60 114", INK, 9)
-    + edge("M30 96L20 108M94 40L108 18M96 84L112 96M32 44L18 34M64 104L60 114", "ACC", 4)
-    + disc(64, 66, 41, INK, 3) + disc(64, 68, 35, EAR, 3) + paint("M64 33A35 35 0 0 0 29 68Q29 76 32 83Q38 52 76 36Q70 33 64 33Z", "#2c1d68")
-    + "".join(at(plate("M-10 -14Q0 -24 10 -14Q13 0 0 2Q-13 0 -10 -14Z", TUSK, 3.5), x, y, d) for x, y, d in ((40, 53, -40), (64, 44, 0), (88, 53, 40)))
-    + edge("M46 82Q64 72 84 82M50 93Q64 85 78 93", NEBULA, 4)
-    + edge("M10 58L34 66L48 60L62 72L78 62L92 74L118 66", INK, 13) + edge("M10 58L34 66L48 60L62 72L78 62L92 74L118 66", WHITE, 5)
+    plate("M10 26L104 10L118 98L22 116Z", STEEL) + paint("M16 31L99 16L100 23L18 38Z", WHITE)
+    + edge("M88 13L80 30L92 40M30 86L14 92L20 104M104 66L118 60", INK, 10) + edge("M88 13L80 30L92 40M30 86L14 92L20 104M104 66L118 60", "ACC", 4)
+    + at(disc(0, 0, 40, INK, 3) + disc(0, 2, 35, EAR, 3) + paint("M0 -33A35 35 0 0 0 -35 2Q-35 10 -32 17Q-26 -14 12 -30Q6 -33 0 -33Z", "#2c1d68")
+         + "".join(at(plate("M-9 -11Q0 -20 9 -11Q12 1 0 3Q-12 1 -9 -11Z", TUSK, 3.5), x, y, d) for x, y, d in ((-33, -21, -58), (-13, -37, -20), (13, -37, 20), (33, -21, 58)))
+         + edge("M-20 12Q-14 22 -4 25M8 24Q18 20 22 10", NEBULA, 4), 62, 66, 38)
+    + edge("M100 28L78 44L84 58L58 66L62 82L40 90L38 112", INK, 13) + edge("M100 28L78 44L84 58L58 66L62 82L40 90L38 112", WHITE, 5)
 )
 
 # Trunk up, calling.
