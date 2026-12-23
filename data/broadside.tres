@@ -80,6 +80,7 @@ kit_flags = PackedStringArray("damage")
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
+trigger = "kit"
 display_name = "Five In The Rack"
 description = "Attacks fire shells that burst, dealing {share%} KIN to other enemies within {blast} m of the target. She holds {shells} shells. The last one deals {last_share%} KIN to every enemy within {last_blast} m, and then she reloads for {reload} s. She also reloads after {idle_reload} s without attacking. The burst can't crit or set off on-hit effects, and deals {structure_share%} damage to structures. Attack speed doesn't shorten the reload."
 kit_nums = {"shells": 5, "share": 0.5, "blast": 1.25, "last_share": 1.0, "last_blast": 2.0, "reload": 1.5, "idle_reload": 2.5, "structure_share": 0.5, "heavy_slow": 0.0, "heavy_time": 1.0}

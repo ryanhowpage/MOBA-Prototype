@@ -16,6 +16,7 @@ func _init() -> void:
 	shader = preload("res://visuals/fx_kits/broadside.gdshader")
 	grounds = ["shell_rack", "gun_deck", "fresh_rack", "skid_marks", "firing_table"]
 	shapes = ["volley"]
+	fronts = ["volley"]
 
 
 func _slabs(root: Node3D, count: int, r: float, size: Vector3, life: float, delay := 0.0) -> void:
@@ -29,6 +30,8 @@ func _cases(root: Node3D, count: int, size: float, up: float, delay := 0.0) -> v
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
+		"shell_rack":
+			_cases(root, 1, 0.46, 3.6)
 		"gun_deck":
 			_slabs(root, 7, 0.65 * sc, Vector3(0.45, 0.5, 0.5) * sc, 0.55)
 			_cases(root, 2, 0.5, 4.6, 0.12)
@@ -50,8 +53,10 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 
 
 ## Both Sides: a ghost of the port gun and one of the starboard gun, each
-## standing where its volley leaves.
+## standing where its volley leaves. Hard To Port starts its trail here.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	if rec.ground == "skid_marks":
+		dash(u, rec)
 	if rec.ground != "gun_deck":
 		return
 	var aim := AbilityFx.aim_dir(ev, u)
@@ -108,8 +113,9 @@ func dash(u, _rec: Dictionary) -> bool:
 	PathFx.dash(u, 0.45, func(root: Node3D, way: Vector3, n: int) -> void:
 		var back := -way.normalized()
 		var side := Vector3(way.z, 0, -way.x).normalized() * (0.16 if n % 2 == 0 else -0.16)
-		TossFx.fling(root, TossFx.shard(), Color(FIRE[1]), Color(FIRE[2]), 5, side + Vector3(0, 0.06, 0), {"size": 0.1, "out": 2.2, "up": 1.6, "life": 0.4, "heat": 1.6, "aim": back})
-		PuffFx.burst(root, SMOKE[0], SMOKE[1], [[side + Vector3(0, 0.12, 0), back * 0.8 + Vector3(0, 0.35, 0), 0.6, 0.0]], 0.5, 0.35), 0.8)
+		TossFx.fling(root, TossFx.shard(), Color(FIRE[0]), Color(FIRE[1]), 6, side + Vector3(0, 0.1, 0), {"size": 0.2, "out": 2.6, "up": 2.4, "life": 0.5, "heat": 1.4, "aim": back})
+		FlameFx.light(root, FIRE, [[side, 0.35, 0.5, 0.0]], 0.3)
+		PuffFx.burst(root, SMOKE[0], SMOKE[1], [[side + Vector3(0, 0.12, 0), back * 0.8 + Vector3(0, 0.35, 0), 0.75, 0.0]], 0.6, 0.4), 0.8)
 	return true
 
 
@@ -248,10 +254,13 @@ class Ghost extends Node3D:
 
 	func _ready() -> void:
 		_mat = StandardMaterial3D.new()
-		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_mat.albedo_color = Color(GHOST[1])
+		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		_mat.albedo_color = BRASS.darkened(0.15)
+		_mat.roughness = 0.5
+		_mat.rim_enabled = true
+		_mat.emission_enabled = true
+		_mat.emission = Color(GHOST[0])
+		_mat.emission_energy_multiplier = 0.12
 		for part in [[0.13, 0.17, 1.2, 0.0], [0.19, 0.14, 0.16, 0.62], [0.2, 0.2, 0.07, -0.25], [0.18, 0.18, 0.07, 0.2], [0.1, 0.17, 0.12, -0.64]]:
 			var c := CylinderMesh.new()
 			c.top_radius = part[0]
@@ -271,4 +280,4 @@ class Ghost extends Node3D:
 		for part in get_children():
 			(part as Node3D).set_meta("z", part.get_meta("z", part.position.z))
 			part.position.z = float(part.get_meta("z")) - 0.4 * kick
-		_mat.albedo_color.a = 0.75 * (1.0 - k) * minf(_t / 0.04, 1.0)
+		_mat.albedo_color.a = 0.9 * (1.0 - k * k) * minf(_t / 0.04, 1.0)
