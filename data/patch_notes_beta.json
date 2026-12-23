@@ -1,7 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-23","title":"A lighting fix","notes":[
+		{"date":"2026-12-23","title":"Oort's belt also stops ranged attacks and homing shots; a lighting fix","notes":[
+			"Oort: Belt now also stops one ranged attack from an enemy Voyager every 4 s, when it is aimed at Oort or an allied Voyager. It uses up a shard. Tower and minion shots still get through.",
+			"Oort: Belt also stops homing ability shots, such as Beepis's Long Haul and Orrery's planet shots.",
+			"Oort: Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts.",
 			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out."
 		]},
 		{"date":"2026-12-22","title":"A Death Recap; a tutorial for The Delta; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[

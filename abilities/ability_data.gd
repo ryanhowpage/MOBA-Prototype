@@ -164,7 +164,9 @@ extends Resource
 ##             cast_range for `duration` seconds (Oort's Lend Belt).
 ## belt_grow: for `duration` seconds the caster's belt grows to belt_shards
 ##             shards on a ring belt_radius meters out; every enemy skillshot
-##             that crosses into it from outside breaks one (Oort's Heliopause).
+##             that crosses into it from outside breaks one, and so does an enemy
+##             Voyager's basic attack every belt_attack_gap seconds (Oort's
+##             Heliopause).
 ## storm:      wraps the ally nearest the cursor within cast_range (or the
 ##             caster) in a storm of `radius` for `duration` seconds
 ##             (abilities/ally_storm.gd). With storm_push_every 0 enemies who
@@ -884,6 +886,8 @@ var slot: String:
 ## belt_grow: shards and ring radius while it lasts.
 @export var belt_shards := 8
 @export var belt_radius := 3.0
+## belt_grow: seconds between two basic attacks the big ring stops (0 = none).
+@export var belt_attack_gap := 0.0
 ## storm: 0 pushes out every enemy who enters; above 0, every this many
 ## seconds enemies inside are pushed to the rim and take `damage`.
 @export var storm_push_every := 0.0

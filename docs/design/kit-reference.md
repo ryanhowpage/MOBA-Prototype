@@ -1243,17 +1243,17 @@ Level 1 stats: HP 560, Mana 300, KIN 66, Attack speed 0.72, Range 1.3, K.Res 22,
 
 _The Icebelt Hauler._ **Warden**. Faction: Drifter. Data: `data/oort.tres`.
 
-A keeper who stops skillshots. Three orbiting ice shards each block one enemy skillshot and regrow. Fling Shard slows from range, Lend Belt moves the shards to an ally, Glide leaves slowing frost, and Heliopause grows the belt into a wide ring of eight shards around your whole team.
+A keeper who stops skillshots. Three orbiting ice shards each block one enemy ability shot and regrow, and now and then an enemy Voyager's ranged attack. Fling Shard slows from range, Lend Belt moves the shards to an ally, Glide leaves slowing frost, and Heliopause grows the belt into a wide ring of eight shards around your whole team.
 
 Level 1 stats: HP 620, Mana 360, KIN 50, Attack speed 0.64, Range 4, K.Res 32, E.Res 30, Move 3.75.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Belt | Three ice shards orbit Oort. Each one stops the next enemy skillshot that would cross into the belt, then regrows after 7 s. | | |
+| Passive | Belt | Three ice shards orbit Oort. Each one stops the next enemy skillshot or homing ability shot that would cross into the belt, then regrows after 7 s. Once every 4 s, a shard also stops an enemy Voyager's ranged attack aimed at Oort or an allied Voyager. | | |
 | Q | Fling Shard | Fires a shot up to 9 m that hits the first enemy for 80 / 110 / 140 / 170 (+40% NRG) energy damage. Slows by 25% for 1.5 s. | 50 | 8 / 7.5 / 7 / 6.5 |
-| W | Lend Belt | Moves your orbiting belt to the ally nearest the cursor within 8 m for 4 / 4.25 / 4.5 / 4.75 s. Its shards stop enemy skillshots aimed at them instead of you. | 60 | 16 / 15 / 14 / 13 |
+| W | Lend Belt | Moves your orbiting belt to the ally nearest the cursor within 8 m for 4 / 4.25 / 4.5 / 4.75 s. Its shards stop enemy ability shots and ranged attacks aimed at them instead of you. | 60 | 16 / 15 / 14 / 13 |
 | E | Glide | Dashes up to 4 m toward the cursor. Leaves a trail for 2.5 s that slows enemies on it by 20%. | 40 | 14 / 13 / 12 / 11 |
-| R | Heliopause | For 5 s your belt grows to 8 shards on a ring 6 m wide around you, shielding every ally inside. Each enemy skillshot that crosses into the ring breaks a shard and stops. | 100 | 110 / 95 / 80 |
+| R | Heliopause | For 5 s your belt grows to 8 shards on a ring 6 m wide around you, shielding every ally inside. Each enemy skillshot or homing ability shot that crosses into the ring breaks a shard and stops. So does an enemy Voyager's ranged attack on an ally or you, once every 1 s. | 100 | 110 / 95 / 80 |
 
 | Talent level | Choices |
 | --- | --- |
