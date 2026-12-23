@@ -276,6 +276,9 @@ var drawn_fire_source = null
 var drawn_fire_time := 0.0
 var taunt_by = null
 var taunt_time := 0.0
+## Energy resist cut by a kit (apply_energy_cut).
+var energy_cut_share := 0.0
+var energy_cut_time := 0.0
 ## Frightened: runs from fright_from (or along fright_dir) and can't attack
 ## or cast while fright_time lasts.
 var fright_time := 0.0
@@ -515,6 +518,7 @@ func _tick_status(delta: float) -> bool:
 		if taunt_time <= 0.0 or taunt_by == null or not is_instance_valid(taunt_by) or not taunt_by.alive:
 			taunt_time = 0.0
 			taunt_by = null
+	energy_cut_time = maxf(0.0, energy_cut_time - delta)
 	if fright_time > 0.0:
 		fright_time = maxf(0.0, fright_time - delta)
 	if sleep_time > 0.0:
@@ -680,7 +684,7 @@ func attack_reach_bonus() -> float:
 func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0.0) -> float:
 	match kind:
 		DMG_ENERGY:
-			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
+			return Unit.mitigate(amount, t.energy_resist * (1.0 - t.energy_cut()) + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
 	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
@@ -1012,7 +1016,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	elif kind == DMG_TRUE:
 		dmg = amount
 	else:
-		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
+		dmg = Unit.mitigate(amount, (energy_resist * (1.0 - energy_cut()) if kind == DMG_ENERGY else armor) + bonus_resist())
 	if drawn_fire_time > 0.0 and is_instance_valid(drawn_fire_source) and src is Champion and src != drawn_fire_source and src.team == drawn_fire_source.team:
 		# A Truss construct credits its maker, even when the maker is elsewhere.
 		if not (pending_source is AbilityData and TrussKit.handles(pending_source.kind)):
@@ -1517,6 +1521,22 @@ func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) 
 	shred_time = maxf(shred_time, duration)
 
 
+## Cuts `share` of this unit's energy resist for `seconds`, for everyone who
+## hits it. The strongest cut and the longest time win.
+func apply_energy_cut(share: float, seconds: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
+	if not alive or in_stasis() or is_structure or share <= 0.0 or seconds <= 0.0:
+		return
+	energy_cut_share = clampf(maxf(share, energy_cut()), 0.0, 0.9)
+	energy_cut_time = maxf(energy_cut_time, seconds)
+
+
+## Share of energy resist cut right now (0-0.9).
+func energy_cut() -> float:
+	return energy_cut_share if energy_cut_time > 0.0 else 0.0
+
+
 ## Gives `amount` bonus armor and energy resist for `duration` seconds
 ## (the larger of this and any bonus already running).
 func apply_resist_bonus(amount: float, duration: float) -> void:
@@ -1768,6 +1788,8 @@ func is_jammed() -> bool:
 func cleanse(immunity: float) -> void:
 	if not alive:
 		return
+	if self is Champion and (self as Champion).carry != null and (self as Champion).carry.mode == Carry.PATH:
+		(self as Champion).carry.finish("broken")
 	if knocked and hostile_knock:
 		knocked = false
 	stun_time = 0.0

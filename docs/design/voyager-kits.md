@@ -76,6 +76,8 @@ target.apply_sleep(c, 2.0, func(u, by): AbilityRunner.hit(c, u, bonus, a))
 - A frightened unit can't attack or cast. It never runs onto an enemy fountain.
 - Sleep counts as a stun. The next hit wakes the target, and then runs the callable for the bonus. Damage over time doesn't wake it. After waking, nothing puts that unit to sleep again for 4 seconds.
 
+`target.apply_energy_cut(share, seconds)` lowers Energy Resist for everyone who hits the target, as `apply_shred` does for Kinetic Resist.
+
 ## Carrying
 
 ```gdscript
@@ -93,7 +95,7 @@ if k != null:
 | `CLING` | The same, but holding on by choice: let go when the holder goes into stasis |
 | `PATH` | `Carry.walk(who, by, points, seconds)`: a forced walk along points |
 
-It ends by itself when time runs out or either Voyager dies. Nobody can ride someone who is being carried. A rider who may leave does so with any ability key, or by walking when they are `RIDE` or `CLING`. `Carry.riders_of(c)` lists who `c` holds.
+It ends by itself when time runs out or either Voyager dies. A cleanse ends a `PATH` walk, and System Purge can be used during one. Nobody can ride someone who is being carried. A rider who may leave does so with any ability key, or by walking when they are `RIDE` or `CLING`. `Carry.riders_of(c)` lists who `c` holds.
 
 ## Things On The Ground
 
