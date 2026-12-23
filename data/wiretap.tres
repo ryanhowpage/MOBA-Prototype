@@ -1,0 +1,174 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Say Again"
+kind = "skillshot"
+damage = 55
+damage_per_rank = 30
+ap_ratio = 0.4
+damage_type = "energy"
+cooldown = 7.0
+cooldown_per_rank = -0.5
+cast_range = 8.5
+mana_cost = 45
+kit_text = "Fire a pulse. It fires again from the same spot 1 s later."
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Busy Signal"
+kind = "area"
+damage = 60
+damage_per_rank = 30
+ap_ratio = 0.4
+damage_type = "energy"
+cooldown = 14.0
+cooldown_per_rank = -1.0
+cast_range = 8.0
+radius = 2.2
+mana_cost = 60
+kit_text = "A burst of noise damages and silences enemies in a circle."
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Fast Forward"
+kind = "haste"
+cooldown = 14.0
+cooldown_per_rank = -1.0
+mana_cost = 45
+kit_text = "Speed up. Say Again repeats at once while it lasts."
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Playback"
+kind = "wave"
+damage = 180
+damage_per_rank = 100
+ap_ratio = 0.7
+damage_type = "energy"
+cooldown = 110.0
+cooldown_per_rank = -15.0
+cast_range = 10.0
+mana_cost = 100
+kit_text = "Use the recorded ultimate as your own."
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Recording"
+description = "When an enemy Voyager uses their ultimate within 14 m and in sight of Wiretap, it records it. It holds one recording, shown to both teams, until it is used or replaced."
+trigger = "always"
+effect = "recording"
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Loud Repeat"
+description = "Say Again's repeat deals 30% more."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Wire"
+description = "Say Again reaches 1.5 m farther."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Crossed Lines"
+description = "Busy Signal's circle is 0.5 m wider."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Dial"
+description = "Busy Signal lands 0.2 s sooner."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Double Speed"
+description = "Fast Forward lasts 1 s longer."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Third Take"
+description = "Say Again repeats a second time for 50% damage."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Two Tracks"
+description = "Recording holds two ultimates; press R twice to switch."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Studio Quality"
+description = "Playback deals, heals and shields for 15% more."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.560784, 0.796078, 0.305882, 1)
+display_name = "Wiretap"
+title = "The Tape Machine"
+champion_class = "Mage"
+secondary_class = "Enchanter"
+faction = "Drifter"
+color_mark = "dial_ticks"
+lore = "A spy built from telephone cable, with a tape reel for a head, that records an enemy's ultimate and plays it back at them."
+backstory = "Pilar Sunde, a technician on Earth's Relay 88, built a backup recorder out of magnetic tape in 2961 because tape survives radiation that wipes everything else. When Earth went silent in 3012 the relay kept running, and so did the tape. It has recorded every call that crossed that relay for 851 years. The Lattice (the network of minds that grew out of Earth's abandoned relays) uses it to settle arguments about who said what.\n\nIn 3806 the pirate Ion cut out both reels and sold them to a Halcyon collector. The recorder had woken up some time in the 3500s and had never told anyone. It wound itself a body out of the relay's telephone cable, put on the trench coat Sunde had left in her locker, walked onto a freighter, and took its reels back from the collector's wall. The tapes hold the first word Vael ever spoke, learned from a weather report. Wiretap plays it back when someone claims Vael can't be understood."
+description = "Record an enemy's ultimate, then play it back. Pulses repeat themselves, noise silences, and tape runs fast when it needs to leave."
+max_hp = 550
+hp_per_level = 89
+hp_regen = 1.4
+max_mana = 420
+mana_per_level = 28
+mana_regen = 4.6
+mana_regen_per_level = 0.2
+attack_damage = 51
+ad_per_level = 2.6
+attack_speed = 0.63
+attack_range = 5.3
+windup_fraction = 0.2
+projectile_speed = 22
+armor = 20
+armor_per_level = 3.9
+energy_resist = 30
+energy_resist_per_level = 1.0
+move_speed = 3.7
+sight_radius = 10
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
