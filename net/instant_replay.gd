@@ -21,6 +21,8 @@ var net: DedicatedServer
 ## The picked moment, {from, to, kill} in seconds of tape; `kill` is one of
 ## TopPlays.kills or {}. Empty until something is picked.
 var clip := {}
+## The moment on the air: picking the next one leaves it alone.
+var shown := {}
 var speed := 0.5
 var _tape: LiveTape = null
 var _pos := 0.0
@@ -84,8 +86,10 @@ func at() -> float:
 	return clampf(_pos, start(), live()) if on_air() and _landing != INF else live()
 
 
+## The last ten seconds, or the ten before the referee's pause.
 func pick_recent() -> void:
-	pick_at(live() - RECENT)
+	var end := minf(live(), net.tape.index.paused_since()) if ready_to_play() else 0.0
+	pick_at(end - RECENT)
 
 
 func pick_at(t: float) -> void:
@@ -126,8 +130,9 @@ func play() -> void:
 		_tape.on_air = true
 		_view = {"who": hud.following, "director": hud.director, "at": hud.cam.looking_at() if hud.cam != null else Vector3.ZERO,
 			"gold": hud.gold_history.duplicate()}
-	_go(clip.from, clip.from)
-	var kill: Dictionary = clip.kill
+	shown = clip
+	_go(shown.from, shown.from)
+	var kill: Dictionary = shown.kill
 	if not kill.is_empty():
 		var by = _world().unit(kill.by)
 		hud.set_follow(by if by is Champion else null)
@@ -161,7 +166,7 @@ func _process(delta: float) -> void:
 	elif _landing >= 0.0:
 		if _pos >= _landing:
 			_land(-1.0)
-	elif _pos >= minf(clip.to, _tape.now()):
+	elif _pos >= minf(shown.to, _tape.now()):
 		back_to_live()
 
 
@@ -170,7 +175,7 @@ func _process(delta: float) -> void:
 func _go(t: float, landing: float) -> void:
 	_pos = maxf(_tape.start, t - ReplayPlayer.PRE_ROLL)
 	_show(_pos)
-	_world().fixed_rate = ReplayPlayer.tick_rate(_tape.index.messages)
+	_world().fixed_rate = _tape.tick_rate()
 	_land(landing if landing > _pos else -1.0)
 
 
@@ -178,14 +183,14 @@ func _show(t: float) -> void:
 	var state := _tape.index.state_at(t)
 	net.load_replay_state(state)
 	_world().rewind_to(state)
-	_next = ReplayPlayer.first_after(_tape.index.messages, t)
+	_next = _tape.index.packed.first_after(t)
 
 
 func _feed() -> void:
-	var messages := _tape.index.messages
-	while _next < messages.size() and float(messages[_next][0]) <= _pos:
+	var messages := _tape.index.packed
+	while _next < messages.size() and float(messages.at(_next)[0]) <= _pos:
 		_next += 1
-		_tape.feed(net, messages[_next - 1])
+		_tape.feed(net, messages.at(_next - 1))
 
 
 func _land(t: float) -> void:
@@ -252,7 +257,7 @@ func _draw_art() -> void:
 	var pace := speed_text(speed)
 	_art.draw_string_outline(big, Vector2(208, 79), pace, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, DarkRelay.VOID)
 	_art.draw_string(big, Vector2(208, 79), pace, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, DarkRelay.SIGNAL)
-	var kill: Dictionary = clip.get("kill", {})
+	var kill: Dictionary = shown.get("kill", {})
 	if kill.is_empty():
 		return
 	var col := Game.team_color(kill.team)

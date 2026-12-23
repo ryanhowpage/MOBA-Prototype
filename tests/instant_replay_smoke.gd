@@ -45,6 +45,7 @@ func _run() -> void:
 	await _until(func() -> bool: return hud.replay.live() - hud.replay.start() > 16.0, 25.0)
 	await _recent(hud)
 	await _kill(hud)
+	await _pause(hud)
 	await _result(hud)
 	_finish()
 
@@ -67,10 +68,10 @@ func _recent(hud: SpectatorHud) -> void:
 	control._speeds[0].pressed.emit()
 	_check(is_equal_approx(Engine.time_scale, 0.25), "0.25x slows it down")
 	control._speeds[2].pressed.emit()
-	var kept := _net.tape.index.messages.size()
+	var kept := _net.tape.index.packed.size()
 	await _wait(1.5)
 	_check(not hud._board.visible and not hud._minimap.visible and hud._stream.visible, "viewers see the score bar and no panels")
-	_check(_net.tape.index.messages.size() > kept + 10, "the match keeps recording")
+	_check(_net.tape.index.packed.size() > kept + 10, "the match keeps recording")
 	_check(Game.match_time < was - 5.0, "nothing live shows during a replay (%.1f)" % Game.match_time)
 	_check(control._clock.text.begins_with("Replay"), "the Control Window says so")
 	await _until(func() -> bool: return not replay.on_air(), 20.0)
@@ -97,16 +98,49 @@ func _kill(hud: SpectatorHud) -> void:
 	_check(replay.kill_line(kill).begins_with("%s takes down %s at " % [a.unit_name, b.unit_name]), "it is named (%s)" % replay.kill_line(kill))
 	var line := hud.control._timeline
 	_check(line.kill_at(line.x_at(kill.at)) == kill, "a click on its mark picks it")
+	_packing()
 	replay.play()
 	_check(hud.following == a, "the replay follows the killer")
 	await _until(func() -> bool: return replay._landing < 0.0, 5.0)
+	replay.pick_at(replay.start())
 	await _wait(0.5)
+	_check(replay.on_air() and replay._landing < 0.0 and replay.shown.kill == kill, "picking the next moment leaves this one on the air")
 	var was := Game.match_time
 	hud.control._back.pressed.emit()
 	await _until(func() -> bool: return not replay.on_air(), 5.0)
 	_check(not replay.on_air(), "Back To Live ends it early")
 	_live(hud, was)
 	_check(hud.following == null and hud.cam.looking_at().distance_to(spot) < 0.1, "the free camera is back where it was")
+
+
+## Old messages are kept packed, and come back as they were.
+func _packing() -> void:
+	var tape := _net.tape.index.packed
+	var packed := tape._recent_from
+	var raw := 0
+	for size in tape._sizes:
+		raw += size
+	_check(packed > 100 and tape.packed_bytes() * 3 < raw, "old messages are packed (%d of %d, %d KB from %d KB in %.0f s)"
+		% [packed, tape.size(), tape.packed_bytes() / 1024, raw / 1024, _net.tape.now()])
+	var state := _net.tape.index.state_at(_net.tape.start + 1.0)
+	_check(state.units.size() > 10 and state.rows.size() == state.units.size(), "and read back (%d units)" % state.units.size())
+
+
+## Last 10 Seconds in a long pause shows the play before it.
+func _pause(hud: SpectatorHud) -> void:
+	var replay := hud.replay
+	var info := _net.lobby.duplicate(true)
+	info.get_or_add("comp", {})["paused"] = true
+	_net._lobby(info)
+	var at := _net.tape.now()
+	await _wait(2.0)
+	replay.pick_recent()
+	_check(absf(replay.clip.to - at) < 0.3 and replay.live() > at + 1.5, "Last 10 Seconds ends where the pause began")
+	info = info.duplicate(true)
+	info.comp.paused = false
+	_net._lobby(info)
+	replay.pick_recent()
+	_check(replay.clip.to > at + 1.5, "and at live once play goes on")
 
 
 ## Everything is where a client that never left would have it.

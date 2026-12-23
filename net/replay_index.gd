@@ -9,6 +9,8 @@ extends RefCounted
 const KEY_SECONDS := 10.0
 
 var messages: Array = []
+## A recording that is still going has its messages here instead.
+var packed: PackedMessages = null
 var plays: Array = []
 ## Set to end a build() early.
 var stop := false
@@ -29,8 +31,14 @@ func build() -> void:
 
 ## Adds the newest message of a recording that is still going.
 func add(m: Array) -> void:
-	messages.append(m)
+	packed.add(m)
 	_follow(m)
+
+
+## When the match was paused, or INF while it isn't, in seconds of a recording
+## that is still going.
+func paused_since() -> float:
+	return _state._pause_start if _state.paused else INF
 
 
 ## Every kill of one Voyager by another so far (TopPlays.kills).
@@ -59,10 +67,14 @@ func state_at(t: float) -> ReplayState:
 	for i in range(_keys.size() - 1, -1, -1):
 		if _keys[i].time <= t:
 			state = _keys[i].copy()
-			from = ReplayPlayer.first_after(messages, state.time)
+			from = _first_after(state.time)
 			break
 	_lock.unlock()
-	for i in range(from, ReplayPlayer.first_after(messages, t)):
-		state.apply(messages[i])
+	for i in range(from, _first_after(t)):
+		state.apply(messages[i] if packed == null else packed.at(i))
 	state.time = t
 	return state
+
+
+func _first_after(t: float) -> int:
+	return ReplayPlayer.first_after(messages, t) if packed == null else packed.first_after(t)
