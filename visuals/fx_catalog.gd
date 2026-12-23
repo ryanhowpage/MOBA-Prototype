@@ -470,6 +470,12 @@ const RECIPES := {
 	"kite:E": ["E0FF6A", "FFFFFF", "drones", "recoil_ring", "kit", ""],
 	"kite:R": ["C2FF6A", "FFD26A", "drones", "strafe_box", "kit", ""],
 	"passive:kite": ["D1FF90", "FFFFFF", "drones", "wingwash", "kit", ""],
+	# Knell (Voyager Test): bell gold and candlelight.
+	"knell:Q": ["FFC65C", "FFF1C9", "embers", "toll_ring", "kit", ""],
+	"knell:W": ["FFD995", "FFB84A", "embers", "candle_glow", "kit", ""],
+	"knell:E": ["FFCF78", "FFF6DC", "embers", "carried", "kit", ""],
+	"knell:R": ["FFE3A3", "FFC65C", "embers", "called_back", "kit", ""],
+	"passive:knell": ["FFE0A8", "FFFFFF", "embers", "left_on", "kit", ""],
 
 	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "triage_glint", "kit", "prism_star"],
 	"lumen:W": ["C0F6FF", "C0FFC4", "nanites", "nanite_mend", "kit", ""],

@@ -34,6 +34,7 @@ const ROWS := {
 	"quasar": ["hand", FINGERS, 1.5],
 	"epoch": ["hand", FINGERS, 0.7],
 	"kessler": ["hand_r", Vector3(0, -0.08, 0.1), 1.1],
+	"knell": ["_bell", Vector3(0, -0.25, 0), 0.9],
 	"orrery": ["hand", FINGERS, 1.0],
 	"wane": ["hand", FINGERS, 1.3],
 	"ansible": ["hand", FINGERS, 1.1],
