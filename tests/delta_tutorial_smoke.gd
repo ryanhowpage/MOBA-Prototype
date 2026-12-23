@@ -78,7 +78,7 @@ func _check_data() -> void:
 	var r: ReactorRules = load("res://data/reactor_rules.tres")
 	var mode: ModeRules = load("res://data/modes/delta.tres")
 	check(text.reactor.contains("opens at %d:%02d" % [int(r.open_seconds) / 60, int(r.open_seconds) % 60]), "the Reactor's opening time matches its rules")
-	check(text.reward.contains("skips ahead to the next Reactor fight"), "the card explains the clock jump")
+	check(text.reward.contains("skips to the next Reactor fight"), "the card explains the clock jump")
 	check(text.reward.contains("%d gold" % r.gold_each) and text.reward.contains("%d more each second" % int(r.gold_per_sec)) and r.waves == 4
 		and text.reward.contains("%d%% more" % roundi(r.structure_damage_bonus * 100)) and text.reward.contains("%d minutes" % int(r.reform_seconds / 60)),
 		"the Reactor's rewards match its rules")

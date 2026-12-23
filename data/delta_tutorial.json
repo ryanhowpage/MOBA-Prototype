@@ -14,7 +14,7 @@
 		{"id": "rebuild", "title": "Rebuild A Tower", "prompt": "Your outer tower has fallen. Carry the Power Cell to its ruin and press {key:interact}. The cell pays for the new tower."},
 		{"id": "talent", "title": "Pick A Talent", "prompt": "You reached level 10. Click one of the two talents at the bottom left. Talents come at levels 10, 15, 20 and 25, and your choice lasts all match."},
 		{"id": "reactor", "title": "Capture The Reactor", "prompt": "The Reactor opens at 8:00. Stand in its ring with your allies until it fills. It only charges while no enemy Voyager is inside."},
-		{"id": "reward", "title": "Know Your Reward", "prompt": "Your whole team earned 150 gold and now earns 1 more each second. Your next four waves are stronger, and you deal 15% more damage to structures for 3 minutes.\nThis lesson skips ahead to the next Reactor fight when you continue."},
+		{"id": "reward", "title": "Know Your Reward", "prompt": "Your whole team earned 150 gold and now earns 1 more each second. Your next four waves are stronger, and you deal 15% more damage to structures for 3 minutes. Continue skips to the next Reactor fight."},
 		{"id": "fight", "title": "Win A Three-Team Fight", "prompt": "Two teams in the ring freeze the charge. Let {team:1} and {team:2} hurt each other, then step in. Help take down one Voyager from each team."},
 		{"id": "break", "title": "Break Through", "prompt": "Follow your stronger wave down the {team:2} lane. Destroy the tower, then the gate behind it."},
 		{"id": "knockout", "title": "Knock Out {team:2}", "prompt": "Destroy both core towers, then the core. {team:2} is out of the match, and each Voyager on your team earns 250 gold."},
