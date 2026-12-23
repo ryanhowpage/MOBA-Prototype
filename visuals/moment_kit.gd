@@ -23,7 +23,7 @@ const STUFF := {
 	"hush": ["void", "tile"], "ion": ["volt", "bolt"], "keel": ["water", "link"],
 	"kessler": ["metal", "scrap"], "kite": ["air", "bird"], "klaxon": ["air", "lamp"],
 	"lagrange": ["void", "drop"], "lodestar": ["light", "star"], "lumen": ["light", "drop"],
-	"magnetar": ["volt", "spike"], "meridian": ["light", "nut"], "mirage": ["air", "petal"],
+	"magnetar": ["volt", "spike"], "meridian": ["light", "nut"], "mirage": ["air", "petal"], "maser": ["light", "note"],
 	"monolith": ["void", "slab"], "null": ["void", "shard"], "oort": ["ice", "rock"],
 	"orrery": ["light", "drop"], "parsec": ["air", "star"], "payload": ["fire", "casing"],
 	"perihelion": ["fire", "star"], "photon": ["light", "shard"], "quasar": ["light", "bolt"],

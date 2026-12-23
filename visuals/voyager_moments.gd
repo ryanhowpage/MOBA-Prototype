@@ -86,6 +86,7 @@ const STYLES := {
 	"lodestar": ["halo", "launch", "ascend"],
 	"lumen": ["beam", "bloom", "dissolve"],
 	"magnetar": ["vortex", "implode", "detonate"],
+	"maser": ["pulse", "fold", "glitch"],
 	"meridian": ["beam", "fold", "beacon"],
 	"mirage": ["halo", "blink", "dissolve"],
 	"monolith": ["vortex", "implode", "implode"],

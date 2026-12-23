@@ -53,6 +53,14 @@ const ROWS := {
 		"dim": {"_barrel_mat": 0.35},
 		"casts": {"R": [2.4, 0.8]},
 	},
+	# The tuning fork: the light runs up the open gap between its prongs.
+	"maser": {
+		"guns": [{"node": "_fork", "path": [Vector3(0, 0, 0.36), Vector3(0, 0, 1.12)],
+			"openings": [Vector3(0, 0, 0.5), Vector3(0, 0, 0.72), Vector3(0, 0, 0.96)],
+			"color": Color("2CF0A2"), "shot": "beam", "radius": 0.06, "exit": 0.05}],
+		"dim": {"_rod_mat": 0.6},
+		"casts": {"Q": [2.4, 0.03], "E": [1.8, 0.05], "R": [2.0, 0.12]},
+	},
 	# Two machine pistols, the hot barrel open between the shroud's rings:
 	# the Right gun, then the Left.
 	"strafe": {
