@@ -60,10 +60,10 @@ func _build() -> void:
 	motion_body = _ship
 	motion_style({
 		"breath_rate": 1.9, "breath": 1.7, "sway_rate": 1.15, "sway": 2.2,
-		"fidget": "tilt", "fidget_every": 7.4, "fidget_len": 1.7,
+		"fidget": "dip", "fidget_every": 7.4, "fidget_len": 1.7,
 		"bounce": 0.0, "hip_roll": 0.35, "swagger": 1.1, "nod": 0.0, "crouch": 0.3, "tilt": 0.25,
 		"atk_lean": 0.25, "atk_recoil": 0.5, "atk_follow": 4.4,
-		"cast_snap": 2.9, "cast_accent": "lean", "cast_amp": 0.35,
+		"cast_snap": 2.9, "cast_accent": "snap", "cast_amp": 0.35,
 	})
 	var orange := paint2()
 	# Hull, nose, tail fin, cockpit rim, seat back and the two hover vents.
