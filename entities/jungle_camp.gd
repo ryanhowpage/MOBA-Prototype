@@ -33,16 +33,8 @@ var first_s := 0.0
 ## time that team saw its spot, and the match second it looked.
 var _seen_up := [true, true, true]
 var _seen_at := [-1.0, -1.0, -1.0]
-## How far from the camp a live monster still counts as the camp being up
-## on an online client (the server owns the monsters; they can be pulled
-## off their spot).
-## Past every camp's leash (9 to 10 m), so pulling one never reads as a clear.
-const CLIENT_CAMP_REACH := 10.5
-## The same three for someone watching every team on an online client, where
-## the server says nothing about empty camps: up when last looked at, when
-## that was, and the match second it comes back (-1 if unknown).
-var _watch_up := true
-var _watch_at := -1.0
+## known_spawn_at for someone watching every team on an online client, where
+## the server says nothing about empty camps.
 var _watch_back := -1.0
 var monsters: Array = []
 var _timer := 0.0
@@ -147,21 +139,13 @@ func shown_up(team: int) -> bool:
 	var now: float = Game.match_time
 	if team < 0 or team >= known_spawn_at.size():
 		var there := _really_up()
-		if data == null:
-			if there:
-				_watch_back = -1.0
-			elif _watch_up and _watch_at >= 0.0 and now >= _watch_at and now - _watch_at <= 1.0:
-				_watch_back = now + respawn_s
-			_watch_up = there
-			_watch_at = now
+		if data == null and there:
+			_watch_back = -1.0
 		return there
 	if _spot_seen(team):
 		var up := _really_up()
-		if data == null and not up and _seen_up[team] and _seen_at[team] >= 0.0 and _seen_at[team] >= now - 1.0:
-			# Online: we just watched it go down, so we know when it's back.
-			known_spawn_at[team] = now + respawn_s
-		elif data == null and up:
-			known_spawn_at[team] = -1.0
+		if data == null and up:
+			known_spawn_at[team] = -1.0  # Whatever we thought we knew was wrong.
 		_seen_up[team] = up
 		_seen_at[team] = now
 		return up
@@ -196,16 +180,60 @@ func _believed_up(team: int, now: float) -> bool:
 
 
 ## True while the camp has a live monster. Online clients have no `monsters`
-## (the server owns them), so they look for a monster puppet on the spot;
-## the server only sends ones the team can see.
+## (the server owns them), so they look for one of its monsters among the
+## puppets, however far it was pulled; the server only sends ones the team
+## can see.
 func _really_up() -> bool:
 	if data != null:
 		return is_alive()
 	for u in Game.units:
-		if u is Monster and is_instance_valid(u) and u.alive \
-				and Game.flat_dist(u.global_position, global_position) <= CLIENT_CAMP_REACH:
+		if is_instance_valid(u) and u is Monster and u.alive and not u.fell and _puppet_camp(u) == self:
 			return true
 	return false
+
+
+## Online: the camp a monster puppet belongs to (the server doesn't say): the
+## nearest one with that creature when we first saw it, so pulling it toward
+## another camp changes nothing. Null for other neutrals (Salvage drones).
+static func _puppet_camp(m: Monster) -> JungleCamp:
+	if not is_instance_valid(m.seen_camp):
+		m.seen_camp = _nearest_camp(m.model_id(), m.global_position)
+	return m.seen_camp
+
+
+static func _nearest_camp(id: String, at: Vector3) -> JungleCamp:
+	var best: JungleCamp = null
+	var best_d := INF
+	for c in Game.map_info.get("camps", []):
+		if not is_instance_valid(c) or (c.model_id if c.model_id != "" else c.kind_id) != id:
+			continue
+		var d := Game.flat_dist(c.global_position, at)
+		if d < best_d:
+			best = c
+			best_d = d
+	return best
+
+
+## Online: the server told us a monster died (its "monster_died" event, sent
+## only to those who could see it). Only this starts a respawn timer: a
+## monster that just leaves our sight tells us nothing. Its puppet may still
+## stand here for a moment, or be gone already.
+static func note_death(ev: Dictionary) -> void:
+	var at := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	var m = ev.get("unit")
+	var camp: JungleCamp
+	if is_instance_valid(m) and m is Monster:
+		m.fell = true
+		camp = _puppet_camp(m)
+	else:
+		camp = _nearest_camp(str(ev.get("mid", "")), at)
+	if camp == null or camp.data != null or camp._really_up():
+		return
+	var back := Game.match_time + camp.respawn_s
+	camp._watch_back = back
+	# A spectator is sent every death, so each team's view needs its own check.
+	camp._tell_teams(back, func(t: int) -> bool:
+		return not Game.spectating or Game.vision == null or Game.vision.point_seen(t, Vector2(at.x, at.z)))
 
 
 ## True if `team` sees the camp's spot now (core/vision.gd point_seen; an
@@ -275,8 +303,14 @@ func _note_cleared(m, killer) -> void:
 	var killer_team := -1
 	if killer != null and is_instance_valid(killer):
 		killer_team = killer.team
+	_tell_teams(back, func(t: int) -> bool: return t == killer_team or Game.can_see(t, m))
+
+
+## The camp was cleared and is back at match second `back`: `knows` says which
+## teams learn it.
+func _tell_teams(back: float, team_knows: Callable) -> void:
 	for t in Game.teams():
-		var knows: bool = t == killer_team or Game.can_see(t, m)
+		var knows: bool = team_knows.call(t)
 		if not knows and t < _seen_up.size():
 			# A team that missed the clear keeps believing what it believed
 			# (shown_up), so its minimap icon doesn't flip and leak the clear.

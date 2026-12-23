@@ -70,34 +70,111 @@ func _clear(ct: CombatText) -> void:
 
 
 ## An online client, whose server sends only the monsters its team can see: a
-## camp seen going down counts down, and one that is only pulled off its spot
-## and back stops counting. The same for someone watching every team.
+## camp counts down once the server says its last monster died, and not when a
+## monster only leaves their sight or a neighbor's is pulled over (review of PR
+## 1197). The same for someone watching every team.
 func _client_camp() -> void:
 	var data: CampData = Game.map_info["layout"].minor_camp
+	var major: CampData = Game.map_info["layout"].major_camp
+	var koi: CampData = Game.map_info["layout"].koi_camp
+	var camps: Array = Game.map_info["camps"]
+	var was: float = Game.match_time
 	for team in [Game.TEAM_BLUE, -1]:
 		var who := "a player" if team >= 0 else "a spectator"
-		var c := JungleCamp.new()
-		c.setup(data, false)
-		c.data = null
-		Game.world.add_child(c)
-		c.global_position = Game.player.global_position + Vector3(0, 0, 2)  # Down the open path.
-		var was: float = Game.match_time
+		var spot: Vector3 = Game.player.global_position + Vector3(0, 0, 2)  # Down the open path.
+		var c := _online_camp(data, spot)
+		var next := _online_camp(major, spot + Vector3(9.6, 0, 9.6))  # As close as Relay Prime's are.
+		Game.map_info["camps"] = [c, next]
 		Game.match_time = data.first_spawn_seconds - 5.0
 		c.shown_up(team)
 		_check(is_equal_approx(c.back_in(team), 5.0), "%s sees the first spawn coming" % who)
 		Game.match_time = data.first_spawn_seconds + 20.0
-		var m := Monster.new()
-		m.configure(data, true)
-		Game.world.add_child(m)
+		var m := _online_monster(data, c.global_position)
+		_check(c.shown_up(team) and c.back_in(team) < 0.0, "%s sees the camp up" % who)
 		m.global_position = c.global_position + Vector3(9.5, 0, 0)
 		_check(c.shown_up(team) and c.back_in(team) < 0.0, "%s sees a pulled camp as up" % who)
-		m.global_position = c.global_position + Vector3(30, 0, 0)
-		_check(not c.shown_up(team) and is_equal_approx(c.back_in(team), data.respawn_seconds), "%s who sees it go down gets a countdown" % who)
-		m.global_position = c.global_position
-		_check(c.shown_up(team) and c.back_in(team) < 0.0, "which stops if it turns out to be up")
 		m.free()
+		c.shown_up(team)
+		_check(c.back_in(team) < 0.0, "%s gets no countdown when it only leaves their sight" % who)
+
+		# Two monsters: the camp is clear once the server has said both died.
+		m = _online_monster(data, c.global_position)
+		var mate := _online_monster(data, c.global_position + Vector3(1.5, 0, 0))
+		c.shown_up(team)
+		_told_dead(data, m)
+		_check(c.shown_up(team) and c.back_in(team) < 0.0, "%s sees it up while one is left" % who)
+		_told_dead(data, mate)
+		_check(not c.shown_up(team) and is_equal_approx(c.back_in(team), data.respawn_seconds), "%s who sees it cleared gets a countdown" % who)
+		m.free()
+		mate.free()
+
+		# The next camp's monster, pulled right onto this one's spot.
+		Game.match_time += 30.0
+		var big := _online_monster(major, next.global_position)
+		next.shown_up(team)
+		big.global_position = c.global_position
+		_check(not c.shown_up(team) and is_equal_approx(c.back_in(team), data.respawn_seconds - 30.0), "%s keeps it while a neighbor is pulled over" % who)
+		_check(next.shown_up(team), "and the neighbor still reads as up")
+		_told_dead(major, big)
+		_check(is_equal_approx(c.back_in(team), data.respawn_seconds - 30.0), "and when the neighbor dies there")
+		_check(is_equal_approx(next.back_in(team), major.respawn_seconds), "which starts the neighbor's own countdown")
+		big.free()
+
+		m = _online_monster(data, c.global_position)
+		_check(c.shown_up(team) and c.back_in(team) < 0.0, "a countdown stops if the camp turns out to be up")
+		m.free()
+		# The puppet can be gone before the server's word arrives.
+		_told_dead(data, null, c.global_position)
+		_check(is_equal_approx(c.back_in(team), data.respawn_seconds), "a death counts without its puppet too")
 		c.free()
-		Game.match_time = was
+		next.free()
+
+		var k := _online_camp(koi, spot)
+		Game.map_info["camps"] = [k]
+		var fish := _online_monster(koi, k.global_position)
+		k.shown_up(team)
+		fish.global_position += Vector3(12, 0, 0)
+		_check(k.shown_up(team), "%s sees a Prism Koi that darted 12 m as up" % who)
+		fish.free()
+		k.shown_up(team)
+		_check(k.back_in(team) < 0.0, "and gets no countdown once it is out of sight")
+		k.free()
+	Game.map_info["camps"] = camps
+	Game.match_time = was
+
+
+## A camp as an online client has it: no data, the server owns the monsters.
+func _online_camp(d: CampData, at: Vector3) -> JungleCamp:
+	var c := PrismKoiCamp.new() if d.model_id == "prism_koi" else JungleCamp.new()
+	c.setup(d, false)
+	c.data = null
+	Game.world.add_child(c)
+	c.global_position = at
+	return c
+
+
+func _online_monster(d: CampData, at: Vector3) -> Monster:
+	var m := Monster.new()
+	m.configure(d, true)
+	Game.world.add_child(m)
+	m.global_position = at
+	return m
+
+
+## The server's "monster_died" for `m` (null: its puppet is already gone), sent
+## through the same packing and ClientWorld code as in a match.
+func _told_dead(d: CampData, m, at := Vector3.ZERO) -> void:
+	var p: Vector3 = m.global_position if m != null else at
+	var ev := FxDirector.describe("monster_died", m, p, {"model": d.model_id, "lead": true, "radius": d.radius})
+	var client := ClientWorld.new()
+	client.net = DedicatedServer.new()
+	client.net.my_team = Game.TEAM_BLUE
+	if m != null:
+		client._units[77] = m
+	client._on_effects([FxDirector.encode(ev, func(u) -> int: return 77 if u != null and u == m else 0)])
+	client._units.clear()
+	client.net.free()
+	client.free()
 
 
 func _run() -> void:
