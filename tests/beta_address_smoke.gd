@@ -41,6 +41,9 @@ func _open_menu() -> Node:
 
 
 func _run() -> void:
+	_check(MainMenu.starts_on_live("") and not MainMenu.starts_on_live("10.0.0.9") and not MainMenu.starts_on_live(MainMenu.LIVE_SERVER),
+		"main client: only an empty address starts on LIVE by itself")
+	_check(MainMenu.OLD_LIVE_SERVERS.all(MainMenu.starts_on_live), "main client: a saved old LIVE address gives way to the new one")
 	var probe: Node = await _open_menu()
 	if not probe._is_beta_client():
 		probe.queue_free()
