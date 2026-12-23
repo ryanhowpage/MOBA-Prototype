@@ -10,7 +10,10 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Say Again"
-kind = "skillshot"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "aim_line")
+kit_nums = {"echo": 1.0, "fast_echo": 0.15, "loud": 0.0, "third": 0.0}
+kit_text = "Fire a pulse that hits the first enemy for {damage} (+{ap_ratio%} NRG) energy damage. {echo} s later the same pulse fires again from the spot where it was cast, in the same direction."
 damage = 55
 damage_per_rank = 30
 ap_ratio = 0.4
@@ -18,14 +21,18 @@ damage_type = "energy"
 cooldown = 7.0
 cooldown_per_rank = -0.5
 cast_range = 8.5
+width = 0.6
+speed = 20.0
 mana_cost = 45
-kit_text = "Fire a pulse. It fires again from the same spot 1 s later."
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Busy Signal"
-kind = "area"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "at_cursor")
+kit_nums = {"silence": [0.75, 0.85, 0.95, 1.05]}
+kit_text = "After {delay} s, a burst of noise deals {damage} (+{ap_ratio%} NRG) energy damage to enemies in a {radius} m circle and silences them for {silence} s."
 damage = 60
 damage_per_rank = 30
 ap_ratio = 0.4
@@ -34,52 +41,62 @@ cooldown = 14.0
 cooldown_per_rank = -1.0
 cast_range = 8.0
 radius = 2.2
+delay = 0.5
 mana_cost = 60
-kit_text = "A burst of noise damages and silences enemies in a circle."
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Fast Forward"
-kind = "haste"
+kind = "kit"
+kit_text = "Speed up by {move_speed_pct%}, fading over {duration} s. If Say Again is cast in that time, its repeat fires at once."
+damage = 0
+cast_range = 0.0
+move_speed_pct = 0.3
+move_speed_pct_per_rank = 0.05
+duration = 2.0
 cooldown = 14.0
 cooldown_per_rank = -1.0
 mana_cost = 45
-kit_text = "Speed up. Say Again repeats at once while it lasts."
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Playback"
-kind = "wave"
-damage = 180
-damage_per_rank = 100
-ap_ratio = 0.7
+kind = "kit"
+kit_flags = PackedStringArray("damage", "area", "aim_line")
+kit_nums = {"share": [0.8, 0.9, 1.0], "more": 0.0, "static": [180, 280, 380], "static_nrg": 0.7}
+kit_text = "Use the recorded ultimate as your own, at Playback's rank, with {share%} of its damage, healing and shields. Its KIN scaling uses NRG. With nothing recorded, play static: a wide line of noise that deals {static} (+{static_nrg%} NRG) energy damage.\n\nCan record: Accretor, Albedo, Ansible, Astronaut, Ballast, Beepis, Bivouac, Bloom, Breach, Bulkhead, Capcom, Chorus, Cinder, Coil, Comet, Cordon, Corona, Corvid, Crucible, Drogue, Drydock, Equinox, Flashpoint, Glass, Gyre, Hush, Ion, Keel, Kessler, Kite, Lagrange, Lodestar, Lumen, Magnetar, Meridian, Mirage, Monolith, Null, Orrery, Parsec, Payload, Perihelion, Photon, Q.U.I.N.N., Quasar, Redshift, Regolith, Rime, Rivet, Roche, Salvor, Shear, Spall, Summit, Tachyon, Truss, Vesper, Vigil, Wane."
+damage = 0
 damage_type = "energy"
 cooldown = 110.0
 cooldown_per_rank = -15.0
 cast_range = 10.0
+width = 3.0
+speed = 16.0
 mana_cost = 100
-kit_text = "Use the recorded ultimate as your own."
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Recording"
-description = "When an enemy Voyager uses their ultimate within 14 m and in sight of Wiretap, it records it. It holds one recording, shown to both teams, until it is used or replaced."
+description = "When an enemy Voyager uses their ultimate within {reach} m and in sight of Wiretap, it records it. It holds one recording, shown to both teams, until it is used or a newer one replaces it."
 trigger = "always"
 effect = "recording"
+kit_nums = {"reach": 14.0, "tracks": 1, "sign": 3.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Loud Repeat"
 description = "Say Again's repeat deals 30% more."
 bot_weight = 1.0
+ability_mods = {"Q": {"loud": 0.3}}
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Long Wire"
 description = "Say Again reaches 1.5 m farther."
-bot_weight = 1.0
+bot_weight = 0.8
+ability_mods = {"Q": {"cast_range": 1.5}}
 
 [sub_resource type="Resource" id="talent_tier_10"]
 script = ExtResource("t_tier")
@@ -91,12 +108,14 @@ script = ExtResource("t_opt")
 display_name = "Crossed Lines"
 description = "Busy Signal's circle is 0.5 m wider."
 bot_weight = 1.0
+ability_mods = {"W": {"radius": 0.5}}
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Quick Dial"
 description = "Busy Signal lands 0.2 s sooner."
-bot_weight = 1.0
+bot_weight = 0.8
+ability_mods = {"W": {"delay": -0.2}}
 
 [sub_resource type="Resource" id="talent_tier_15"]
 script = ExtResource("t_tier")
@@ -107,13 +126,15 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 script = ExtResource("t_opt")
 display_name = "Double Speed"
 description = "Fast Forward lasts 1 s longer."
-bot_weight = 1.0
+bot_weight = 0.8
+ability_mods = {"E": {"duration": 1.0}}
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Third Take"
 description = "Say Again repeats a second time for 50% damage."
 bot_weight = 1.0
+ability_mods = {"Q": {"third": 0.5}}
 
 [sub_resource type="Resource" id="talent_tier_20"]
 script = ExtResource("t_tier")
@@ -124,13 +145,15 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 script = ExtResource("t_opt")
 display_name = "Two Tracks"
 description = "Recording holds two ultimates; press R twice to switch."
-bot_weight = 1.0
+bot_weight = 0.8
+passive_mods = {"tracks": 1}
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Studio Quality"
 description = "Playback deals, heals and shields for 15% more."
 bot_weight = 1.0
+ability_mods = {"R": {"more": 0.15}}
 
 [sub_resource type="Resource" id="talent_tier_25"]
 script = ExtResource("t_tier")
