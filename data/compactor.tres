@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+
+[sub_resource type="Resource" id="q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Scrap Cube"
+kind = "skillshot"
+damage_type = "kinetic"
+damage = 65
+damage_per_rank = 35
+cooldown = 9
+cooldown_per_rank = -0.5
+mana_cost = 45
+cast_range = 8
+width = 0.9
+speed = 18
+slow_pct = 0.3
+slow_duration = 1.5
+
+[sub_resource type="Resource" id="w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Climb In"
+kind = "shield"
+damage = 0
+cooldown = 24
+cooldown_per_rank = -2
+mana_cost = 60
+cast_range = 3
+
+[sub_resource type="Resource" id="e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Snap Shut"
+kind = "area"
+damage_type = "kinetic"
+damage = 60
+damage_per_rank = 35
+cooldown = 11
+cooldown_per_rank = -1
+mana_cost = 45
+cast_range = 3.5
+
+[sub_resource type="Resource" id="r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Full Load"
+kind = "area"
+damage_type = "kinetic"
+damage = 150
+damage_per_rank = 100
+cooldown = 120
+cooldown_per_rank = -15
+mana_cost = 100
+cast_range = 3
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.62, 0.65, 0.16, 1)
+display_name = "Compactor"
+title = "The Scrap Eater"
+champion_class = "Tank"
+secondary_class = "Warden"
+faction = "Kestrel"
+color_mark = "teeth"
+max_hp = 710
+move_speed = 3.5
+attack_range = 1.6
+abilities = [SubResource("q"), SubResource("w"), SubResource("e"), SubResource("r")]
