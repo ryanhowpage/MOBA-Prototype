@@ -41,6 +41,7 @@ const VOYAGERS := {
 	"cordon": "light", "albedo": "light", "photon": "light", "lodestar": "light", "meridian": "light",
 	"cadence": "light", "vela": "light", "coupler": "light", "hawser": "light",
 	"keel": "officers", "vesper": "officers", "lagrange": "officers", "payload": "officers",
+	"broadside": "officers",
 	"rivet": "industry", "shear": "industry", "drydock": "industry", "regolith": "industry",
 	"breach": "industry", "bulkhead": "industry", "ballast": "industry", "salvor": "industry",
 	"truss": "industry", "klaxon": "industry", "torque": "industry",
@@ -112,6 +113,7 @@ const OWN := {
 	"airlock": [Color("E4EAED"), Color("20252B"), Color("A8E2F5"), 0.2, Color("66798A")],    # gloss white, door steel
 	"launchpad": [Color("A9A69B"), Color("292825"), Color("F2C230"), 0.2, Color("5B5852")],  # concrete, safety yellow
 	"flyby": [Color("413C80"), Color("1A192B"), Color("C8C4FF"), 0.45, Color("C6CCD8")],     # deep indigo, silver
+	"broadside": [Color("2B3860"), Color("17181C"), Color("D9A441"), 0.3, Color("8E2430")],  # navy greatcoat, red lining, gold
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
@@ -124,6 +126,7 @@ const SURFACE := {
 	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
 	"sharkbite": "scale", "flashpoint": "canvas",
 	"sapper": "quilt", "airlock": "plates", "launchpad": "brushed", "flyby": "carbon",
+	"broadside": "canvas",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {
