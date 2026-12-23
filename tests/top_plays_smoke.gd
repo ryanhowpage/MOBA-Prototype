@@ -25,6 +25,7 @@ func _ready() -> void:
 	_check_clip()
 	_check_reel()
 	_early_parts()
+	_pause_clip()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -243,6 +244,29 @@ func _early_parts() -> void:
 	net._match_over(0, [], 30, 100, true)
 	_check(not net.top_plays_coming, "W46: empty reel before result")
 	net.free()
+
+
+class ClipWorld extends ClientWorld:
+	func rewind_to(_state: ReplayState) -> void:
+		pass
+
+
+func _pause_clip() -> void:
+	var old := Game.world
+	var player := ClipPlayer.new()
+	player.world = ClipWorld.new()
+	Game.world = player.world
+	player.clips = [{"state": ReplayState.new(), "play": {"from": 2.0, "to": 10.0}, "rate": 60.0, "messages": []}]
+	player.play(0)
+	player.set_paused(true)
+	player._process(2.1)
+	_check(not player.is_landing() and not Audio.hushed and Engine.time_scale == 0.0 and player.is_idle(), "W47: pause lands on a visible frame")
+	player.set_paused(false)
+	_check(Engine.time_scale == 1.0, "W47: resuming restores playback speed")
+	player.stop()
+	Game.world = old
+	player.world.free()
+	player.free()
 
 
 func _check(ok: bool, what: String) -> bool:
