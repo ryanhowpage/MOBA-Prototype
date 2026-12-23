@@ -104,6 +104,13 @@ func TestWindows(t *testing.T) {
 	if got := findClaude(list); got != list[5].Value {
 		t.Fatalf("the Claude app comes first, got %q", got)
 	}
+	if got := findTools(list); got != "" {
+		t.Fatalf("Design Tools is closed, got %q", got)
+	}
+	list = append(list, choice{"", "Relay Design Tools:webview:RelayDesignTools (1).exe"})
+	if got := findTools(list); got != list[6].Value {
+		t.Fatalf("Design Tools, got %q", got)
+	}
 	if title, _, exe := windowParts("a#3Ab #22:C:x.exe"); title != "a:b #" || exe != "x.exe" {
 		t.Fatalf("%q %q", title, exe)
 	}

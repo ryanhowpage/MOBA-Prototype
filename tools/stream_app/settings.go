@@ -30,6 +30,7 @@ type settings struct {
 	// OBS's own names for the windows, "Title:Class:program.exe".
 	Claude string `json:"claude"`
 	Demo   string `json:"demo"`
+	Tools  string `json:"tools"` // Relay Design Tools
 	Game   string `json:"game"`
 
 	Camera   string `json:"camera"`
@@ -82,6 +83,8 @@ func (s settings) windowFor(source string) string {
 		w = s.Claude
 	case srcDemo:
 		w = s.Demo
+	case srcTools:
+		w = s.Tools
 	}
 	if w == neverShow {
 		return ""
@@ -179,6 +182,17 @@ func findClaude(windows []choice) string {
 		}
 	}
 	return tab
+}
+
+// findTools picks Relay Design Tools. A second download is called
+// "RelayDesignTools (1).exe".
+func findTools(windows []choice) string {
+	for _, w := range windows {
+		if _, _, exe := windowParts(w.Value); strings.HasPrefix(strings.ToLower(exe), "relaydesigntools") {
+			return w.Value
+		}
+	}
+	return ""
 }
 
 // findGame picks the game client. The launcher and the website carry the
