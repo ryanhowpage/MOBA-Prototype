@@ -62,8 +62,8 @@ func TestBlockedRequestsLeaveRoom(t *testing.T) {
 	f := setup(t, true)
 	a, b, c := f.as("1", "Ada"), f.as("2", "Bix"), f.as("3", "Cyd")
 	if _, e := f.s.db.Exec(`WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n<?)
-		INSERT INTO accounts(id,discord_id,discord_username,display_name,display_name_lower,created_at,last_login_at)
-		SELECT 'hidden'||n,'hidden'||n,'hidden'||n,'Hidden'||n,'hidden'||n,1,1 FROM numbers`, 4*maxRequests); e != nil {
+		INSERT INTO accounts(id,discord_id,discord_username,avatar,display_name,display_name_lower,created_at,last_login_at)
+		SELECT 'hidden'||n,'hidden'||n,'hidden'||n,'','Hidden'||n,'hidden'||n,1,1 FROM numbers`, 4*maxRequests); e != nil {
 		t.Fatal(e)
 	}
 	for _, q := range []string{
