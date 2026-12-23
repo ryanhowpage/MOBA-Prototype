@@ -82,6 +82,22 @@ journalctl -u moba-update@main           # what the updater installed, and when
 sudo systemctl start moba-update@main    # check for a new build right now
 ```
 
+## Player accounts on LIVE
+
+`/etc/moba/main.env` stays as it is when builds and setup files change, so accounts are switched on the box itself, as root:
+
+```sh
+# Once, to install the command:
+curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/accounts-mode.sh -o /usr/local/sbin/moba-accounts && chmod 755 /usr/local/sbin/moba-accounts
+
+moba-accounts            # what is on now
+moba-accounts optional   # players may sign in; guests can still play
+moba-accounts required   # everyone has to sign in (the 5v5 queue needs this)
+moba-accounts off        # nobody signs in
+```
+
+It restarts the server, which takes under a minute, and refuses while anyone is on it, while a match runs on another port or while a new build is being installed. If the server doesn't come up with the new setting, it puts the old one back. `python3 deploy/server/test_accounts_mode.py` tests it on a made-up box.
+
 ## Reading playtest notes
 
 Players press **F3** in a match to send a short note with a screenshot. The
