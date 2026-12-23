@@ -9,7 +9,7 @@ extends RefCounted
 
 ## net id -> the unit's _spawn description.
 var units := {}
-## net id -> the recording time its description was sent (its time bars, such
+## net id -> the active time its description was sent (its time bars, such
 ## as a ward's, count from there).
 var spawned_at := {}
 ## net id -> its newest whole snapshot row (DedicatedServer.unpack_rows).
@@ -23,8 +23,16 @@ var time := 0.0
 ## The match clock at `time`.
 var match_seconds := 0.0
 var over := false
+var paused := false
+var _pause_start := 0.0
+var _pause_seconds := 0.0
 ## When each Voyager recalling now started to, in seconds.
 var recalls := {}
+
+
+## state_at() can land between messages, including in the middle of a pause.
+func _active_time() -> float:
+	return (_pause_start if paused else time) - _pause_seconds
 
 
 ## Applies one recorded message, [seconds, method, args].
@@ -42,10 +50,17 @@ func apply(m: Array) -> void:
 			tick = 0
 			over = false
 			recalls = {}
+		"_lobby":
+			var on := bool(args[0].get("comp", {}).get("paused", false))
+			if on and not paused:
+				_pause_start = time
+			elif paused and not on:
+				_pause_seconds += time - _pause_start
+			paused = on
 		"_spawn":
 			for d in args[0]:
 				units[d.id] = d
-				spawned_at[d.id] = time
+				spawned_at[d.id] = _active_time()
 		"_gone":
 			for id in args[0]:
 				units.erase(id)
@@ -58,7 +73,7 @@ func apply(m: Array) -> void:
 				if int(r[6]) & DedicatedServer.FLAG_RECALLING == 0:
 					recalls.erase(r[0])
 				elif not recalls.has(r[0]):
-					recalls[r[0]] = time
+					recalls[r[0]] = _active_time()
 		"_roster":
 			roster = DedicatedServer.merge_roster(roster, args[0])
 		"_props":
@@ -84,6 +99,9 @@ func copy() -> ReplayState:
 	s.time = time
 	s.match_seconds = match_seconds
 	s.over = over
+	s.paused = paused
+	s._pause_start = _pause_start
+	s._pause_seconds = _pause_seconds
 	s.recalls = recalls.duplicate()
 	return s
 
@@ -92,19 +110,20 @@ func copy() -> ReplayState:
 ## with its time bars run down since it was first described.
 func spawns() -> Array:
 	var out := []
+	var active := _active_time()
 	for id in units:
 		var d: Dictionary = units[id].duplicate()
 		var row: Array = rows.get(id, [])
 		if not row.is_empty():
 			d.x = row[1]
 			d.z = row[2]
-		var age := time - float(spawned_at.get(id, time))
+		var age := active - float(spawned_at.get(id, active))
 		if float(d.get("life", -1.0)) > 0.0:
 			d.life = maxf(0.1, float(d.life) - age)
 		if float(d.get("rl", -1.0)) >= 0.0:
 			d.rl = float(d.rl) - age if float(d.rl) > age else -1.0
 		if recalls.has(id):
-			d.recalling = time - float(recalls[id])
+			d.recalling = active - float(recalls[id])
 		out.append(d)
 	return out
 

@@ -26,6 +26,7 @@ func _ready() -> void:
 	_check_reel()
 	_early_parts()
 	_pause_clip()
+	_pause_seek()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -267,6 +268,27 @@ func _pause_clip() -> void:
 	Game.world = old
 	player.world.free()
 	player.free()
+
+
+func _pause_seek() -> void:
+	var ix := ReplayIndex.new()
+	ix.messages = [[25.0, "_spawn", [[{"id": 1, "life": 90.0, "rl": 20.0}]]],
+		[30.0, "_lobby", [{"comp": {"paused": true}}]],
+		[35.0, "_lobby", [{"comp": {"paused": true}}]],
+		[60.0, "_lobby", [{"comp": {"paused": false}}]], [75.0, "_watch", [{}]]]
+	ix.build()
+	var net := DedicatedServer.new()
+	Game.paused = false
+	net.load_replay_state(ix.state_at(35.0))
+	_check(Game.paused, "W50: seek into a pause")
+	Game.paused = true
+	var after := ix.state_at(70.0)
+	net.load_replay_state(after)
+	_check(not Game.paused, "W50: seek beyond resume with no newer lobby message")
+	Game.paused = false
+	var ward: Dictionary = after.spawns()[0]
+	_check(ward.life == 75.0 and ward.rl == 5.0 and ix.state_at(50.0).spawns()[0].life == 85.0, "W51: timers only age during active play")
+	net.free()
 
 
 func _check(ok: bool, what: String) -> bool:

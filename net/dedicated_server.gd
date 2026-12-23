@@ -722,6 +722,7 @@ func _reset_world_messages(awaiting: bool) -> void:
 ## Replays: what a client would hold at another moment of the recording.
 func load_replay_state(state: ReplayState) -> void:
 	_reset_world_messages(false)
+	Game.paused = state.paused
 	known_units = state.units.duplicate()
 	_snap_rows = state.rows.duplicate()
 	last_roster = state.roster
