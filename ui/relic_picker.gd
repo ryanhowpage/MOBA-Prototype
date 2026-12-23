@@ -10,24 +10,18 @@ const SIZE := Vector2(720, 150)
 var champ = null
 var _row: HBoxContainer
 var _title: Label
-var _about: Label
 var _shown_for := []
-var _marks_shown := false
 
 
 func _ready() -> void:
 	custom_minimum_size = SIZE
 	add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(DarkRelay.NEBULA, 0.9), 2, 10))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 2)
 	add_child(col)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	col.add_child(_title)
-	_about = DarkRelay.label("A free bonus you keep all match. If time runs out, you get the recommended one.", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-	_about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_about)
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 8)
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -36,15 +30,13 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var on: bool = champ != null and is_instance_valid(champ) and champ.relic_choice_pending and not FirstMatches.hides("relics")
+	var on: bool = champ != null and is_instance_valid(champ) and champ.relic_choice_pending
 	visible = on
 	if not on:
 		return
-	_title.text = "Your Team Won The Relay Gate! Pick Your Relic (%d s)" % ceili(maxf(0.0, champ.relic_choice_until - Game.match_time))
-	if _shown_for != champ.relic_loadout or _marks_shown != Display.recommended_picks:
+	_title.text = "Relay gate won! Pick your relic (%d s)" % ceili(maxf(0.0, champ.relic_choice_until - Game.match_time))
+	if _shown_for != champ.relic_loadout:
 		_shown_for = champ.relic_loadout.duplicate()
-		_marks_shown = Display.recommended_picks
-		_about.visible = _marks_shown
 		for c in _row.get_children():
 			c.queue_free()
 		for i in champ.relic_loadout.size():
@@ -58,9 +50,7 @@ func _card(r: RelicData, i: int) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(230, 100)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# Time running out picks the first relic (Champion._tick_relic_state).
-	var best := i == 0 and Display.recommended_picks
-	card.add_theme_stylebox_override("panel", DarkRelay.panel_style(DarkRelay.GOOD if best else Color(r.color, 0.7), 3 if best else 2, 8))
+	card.add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(r.color, 0.7), 2, 8))
 	var pad := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		pad.add_theme_constant_override("margin_" + side, DarkRelay.SP_2)
@@ -87,20 +77,7 @@ func _card(r: RelicData, i: int) -> PanelContainer:
 	head.add_child(title)
 	var body := DarkRelay.label(r.text_at(1), DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(body)
-	if best:
-		var tag := Recommended.tag()
-		tag.size_flags_horizontal = Control.SIZE_SHRINK_END
-		tag.size_flags_vertical = Control.SIZE_SHRINK_END
-		var corner := MarginContainer.new()
-		corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for side in ["right", "bottom"]:
-			corner.add_theme_constant_override("margin_" + side, DarkRelay.SP_2)
-		corner.add_child(tag)
-		card.add_child(corner)
-		# Room for the tag under the text's last line.
-		pad.add_theme_constant_override("margin_bottom", DarkRelay.SP_2 + 16)
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
