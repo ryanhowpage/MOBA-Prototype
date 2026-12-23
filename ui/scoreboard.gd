@@ -302,6 +302,9 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 	var base := y + 26
 	_draw_portrait(font, c, Rect2(COLS[0], y + 3, PORTRAIT, PORTRAIT))
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
+	var counter: String = c.kit.counter_text() if c is Champion and c.kit != null else ""
+	if counter != "":
+		name_text += "  %s" % counter
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:
@@ -316,6 +319,8 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 		var name_w := minf(DarkRelay.ui_font(600).get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, name_room)
 		BadgeIcon.draw_on(self, badge, Rect2(NAME_X + name_w + 3, y + 3, 18, 18))
 	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	if c.alive and c is Champion and c.kit != null and c.kit.score_text() != "":
+		sub = c.kit.score_text()
 	var player := Reports.player_of(c)
 	if player != "":
 		# Who plays it, over the class: the respawn timer still shows.

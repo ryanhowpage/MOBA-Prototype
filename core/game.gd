@@ -1023,7 +1023,9 @@ func _on_unit_died(u, killer) -> void:
 		var econ := Shop.rules()
 		var bounty_rules := BountyRules.get_rules()
 		var rules := LevelingRules.get_rules()
-		var kill_xp: float = rules.kill_xp_base + rules.kill_xp_per_level * u.level
+		# A Voyager called back to life is worth less for a while.
+		var worth: float = u.worth_mult()
+		var kill_xp: float = (rules.kill_xp_base + rules.kill_xp_per_level * u.level) * worth
 		# The victim's kill streak bounty, collected below by whoever ends it.
 		var bounty: int = u.bounty
 		u.bounty = 0
@@ -1039,7 +1041,7 @@ func _on_unit_died(u, killer) -> void:
 		# The killer's kill gold and any bounty show as one "+N gold".
 		var killer_paid := 0.0
 		if killer_champ != null:
-			killer_paid += award_gold(killer_champ, econ.kill_gold, true, "champion", u)
+			killer_paid += award_gold(killer_champ, econ.kill_gold * worth, true, "champion", u)
 			var xp_gain: float = kill_xp
 			if enemy_kill:
 				xp_gain += kill_xp * comeback_share(killer_champ, u)
@@ -1055,7 +1057,7 @@ func _on_unit_died(u, killer) -> void:
 			for c in helpers:
 				c.assists += 1
 				c.on_assist(u)
-				award_gold(c, (econ.kill_gold * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size(), true, "assist", u)
+				award_gold(c, (econ.kill_gold * worth * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size(), true, "assist", u)
 				var bonus: float = kill_xp * comeback_share(c, u)
 				if bonus > 0.0:
 					c.gain_xp(bonus)
@@ -1089,7 +1091,8 @@ func _on_unit_died(u, killer) -> void:
 	if u.is_ward:
 		if killer_champ != null and killer_champ.team != u.team:
 			award_last_hit(killer_champ, u, u.gold_value)
-			killer_champ.stats.wards_destroyed += 1
+			if not u is KitProp:
+				killer_champ.stats.wards_destroyed += 1
 			# The ward's team sees who broke it for a moment (Ward.kill_reveal).
 			var reveal: float = u.get("kill_reveal") if u.get("kill_reveal") != null else 0.0
 			killer_champ.reveal_to(u.team, reveal)

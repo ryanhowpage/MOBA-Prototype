@@ -278,9 +278,39 @@ func plate_text() -> String:
 	return ""
 
 
+## A count for the passive's icon and the scoreboard ("37"), or "".
+func counter_text() -> String:
+	return ""
+
+
+## Words for the scoreboard in place of the class line, for both teams ("Dry
+## Spell 154 s"), or "".
+func score_text() -> String:
+	return ""
+
+
+## Health it is about to lose: the dark end of its health bars.
+func owed_health() -> float:
+	return 0.0
+
+
+## The ground shapes drawn while aiming `a`, when kit_flags can't say it. Each
+## is {"shape": "strip", "disc" or "fan", "size": Vector2(width, length), or
+## (radius, 0) for a disc, or (degrees, length) for a fan, "yaw": radians from
+## the aim, "at": meters along that direction where it starts (a disc: its
+## center, and -1 follows the cursor)}.
+static func aim_shapes(_a: AbilityData) -> Array:
+	return []
+
+
 ## Builds the kit's ground object `kind` on a client (see KitZone.sync).
 static func make_zone(_kind: String) -> KitZone:
 	return KitZone.new()
+
+
+## Builds the kit's breakable object `kind` on a client (see KitProp).
+static func make_prop(_kind: String) -> KitProp:
+	return KitProp.new()
 
 
 # ---------------------------------------------------------------- tooltips
@@ -290,9 +320,18 @@ static func make_zone(_kind: String) -> KitZone:
 ## {cast_range} and any other AbilityData field works too. Every rank is
 ## listed, the current one in brackets, unless `learned` has a talent on it.
 static func text_of(a: AbilityData, rank := 0, learned: AbilityData = null) -> String:
-	var out := a.kit_text
+	return _fill(a.kit_text, a, rank, learned)
+
+
+## What the ability costs instead of mana ("4% Health"), or "".
+static func cost_of(a: AbilityData, rank := 0) -> String:
+	return _fill(a.cost_label, a, rank)
+
+
+static func _fill(text_in: String, a: AbilityData, rank := 0, learned: AbilityData = null) -> String:
+	var out := text_in
 	var find := RegEx.create_from_string("\\{(\\w+)(%?)\\}")
-	for m in find.search_all(a.kit_text):
+	for m in find.search_all(text_in):
 		var field := m.get_string(1)
 		var scale := 100.0 if m.get_string(2) == "%" else 1.0
 		var shown := PackedStringArray()

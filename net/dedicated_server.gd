@@ -3217,6 +3217,16 @@ func _describe(u) -> Dictionary:
 		d.life = u.life
 		d.max_life = u.max_life
 		d.scan = u.scan_radius
+	elif u is KitProp:
+		# A breakable thing from abilities/kits/: its kit builds it.
+		d.kind = "kit_prop"
+		d.kit = u.kit_id
+		d.prop = u.kind
+		d.life = u.life
+		d.max_life = u.max_life
+		d.sight = u.sight_radius
+		d.max_hp = u.max_hp
+		d.info = u.info
 	elif u is MooringBuoy:
 		# Lagrange's Mooring: seen by both teams, a target for Transfer Orbit.
 		d.kind = "mooring"
@@ -3749,21 +3759,25 @@ func _launchpad_zone(n: LaunchpadZone) -> Dictionary:
 
 ## What `team` may know of the kits in abilities/kits/ (-1: everything): "v"
 ## each Voyager's public_state, "c" who is carried by whom, "s" who is
-## frightened or asleep (seconds left), "z" the zones. Empty parts are left out.
+## frightened or asleep (seconds left), "z" the zones,
+## "p" the props' extra state. Empty parts are left out.
 func _kits_state(team: int) -> Dictionary:
 	var out := {}
 	var kits := {}
 	var carried := {}
 	var states := {}
+	var props := {}
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.has_meta("net_id"):
 			continue
-		if not u is Champion and u.fright_time <= 0.0 and u.sleep_time <= 0.0:
+		if not u is Champion and not u is KitProp and u.fright_time <= 0.0 and u.sleep_time <= 0.0:
 			continue
 		if team >= 0 and u.team != team and not Game.can_see(team, u):
 			continue
 		if u.fright_time > 0.0 or u.sleep_time > 0.0:
 			states[_id_of(u)] = [snappedf(u.fright_time, 0.01), snappedf(u.sleep_time, 0.01)]
+		if u is KitProp and not u.info.is_empty():
+			props[_id_of(u)] = u.info
 		if not u is Champion:
 			continue
 		if u.carry != null:
@@ -3782,6 +3796,8 @@ func _kits_state(team: int) -> Dictionary:
 		out.s = states
 	if not zones.is_empty():
 		out.z = zones
+	if not props.is_empty():
+		out.p = props
 	return out
 
 

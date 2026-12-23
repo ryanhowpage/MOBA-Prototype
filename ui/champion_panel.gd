@@ -413,6 +413,10 @@ func _draw_passive(font: Font) -> void:
 				draw_rect(Rect2(r.position.x + 4, r.end.y - 10, (r.size.x - 8) * clampf(champ.passive_stack_left / span, 0.0, 1.0), 2), COL_PASSIVE)
 		if full:
 			border = COL_STACKS_FULL
+	var counter: String = champ.kit.counter_text() if champ.kit != null else ""
+	if counter != "":
+		draw_rect(Rect2(r.end - Vector2(26, 18), Vector2(24, 14)), Color(0, 0, 0, 0.75))
+		_text(font, r.end - Vector2(26, 6), counter, 12, COL_TEXT, 24, HORIZONTAL_ALIGNMENT_CENTER)
 	if p.has_alternate():
 		# Which of the two alternating effects fires next (Chorus's chords),
 		# as a colored tab under the icon with its name.
@@ -535,7 +539,11 @@ func _draw_ability(font: Font, i: int) -> void:
 		var badge := Rect2(r.end.x - 18, r.position.y + 2, 16, 16)
 		draw_rect(badge, Color(DarkRelay.VOID, 0.85))
 		_text(font, badge.position + Vector2(0, 13), str(ready_charges), 13, COL_READY if ready_charges > 0 else COL_DIM, 16, HORIZONTAL_ALIGNMENT_CENTER)
-	if a.mana_cost > 0.0 and rank > 0:
+	if a.cost_label != "" and rank > 0:
+		# The number only ("4%"); the tooltip has the rest.
+		_text(font, r.position + Vector2(4.0, r.size.y - 4), VoyagerKit.cost_of(a).get_slice(" ", 0), 11,
+			COL_TEXT if champ.kit == null or champ.kit.can_pay(a) else Color(1.0, 0.5, 0.45), 40, HORIZONTAL_ALIGNMENT_LEFT)
+	elif a.mana_cost > 0.0 and rank > 0:
 		# Bottom left over an icon, whose damage badge sits bottom right.
 		var mana_x := 4.0 if icon != null else r.size.x - 44.0
 		_text(font, r.position + Vector2(mana_x, r.size.y - 4), str(int(a.mana_cost)), 11,
@@ -632,6 +640,9 @@ func _draw_bars(font: Font) -> void:
 	var hp_w: float = w * clampf(champ.hp / total, 0.0, 1.0)
 	draw_rect(Rect2(hp_r.position, Vector2(hp_w, hp_r.size.y)), COL_HP)
 	draw_rect(Rect2(hp_r.position, Vector2(hp_w, hp_r.size.y * 0.4)), Color(COL_HP_TOP, 0.55))
+	var owed_w: float = w * clampf(champ.owed_health(), 0.0, champ.hp) / total
+	if owed_w > 0.0:
+		draw_rect(Rect2(hp_r.position + Vector2(hp_w - owed_w, 0), Vector2(owed_w, hp_r.size.y)), Color(0, 0, 0, 0.55))
 	if shield > 0.0:
 		var sh_w: float = w * clampf(shield / total, 0.0, 1.0)
 		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(sh_w, hp_r.size.y)), COL_SHIELD)
@@ -652,7 +663,8 @@ func _draw_bars(font: Font) -> void:
 			draw_rect(Rect2(mp_r.position, Vector2(mp_w, mp_r.size.y * 0.4)), Color(COL_MANA_TOP, 0.45))
 	draw_rect(mp_r, Color(0, 0, 0, 0.8), false, 1.0)
 	var resource_label := "Shark Bar  " if champ.shark != null else ""
-	_text(DarkRelay.ui_font(600), Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+	if champ.max_mana > 0.0:
+		_text(DarkRelay.ui_font(600), Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A pet (Goobler's Pickler): a thin health strip under the passive, or the
