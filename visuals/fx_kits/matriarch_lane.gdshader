@@ -32,7 +32,7 @@ void fragment() {
 	float rim = smoothstep(0.24, 0.21, d) * smoothstep(0.13, 0.16, d);
 	float band = smoothstep(0.11, 0.08, d) * (hostile > 0.5 ? 0.8 + 0.2 * sin(TIME * 7.0) : 0.6);
 	// Chevrons sweep the way the herd runs.
-	float v = fract((m.y - abs(m.x) * 0.5) / 1.6 - TIME * 1.7);
+	float v = fract((m.y + abs(m.x) * 0.5) / 1.6 - TIME * 1.7);
 	float chev = smoothstep(0.62, 0.72, v) * smoothstep(0.98, 0.9, v) * smoothstep(0.3, 1.0, side) * 0.4;
 	// Dust hugs the deck where they have passed.
 	float dust = smoothstep(0.35, 0.8, noise(m * 1.3 + vec2(0.0, -TIME * 1.2)) * 0.6 + noise(m * 3.1) * 0.4);

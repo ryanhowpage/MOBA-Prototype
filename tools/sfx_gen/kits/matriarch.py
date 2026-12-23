@@ -43,6 +43,12 @@ def attack(r):
                            at(mix(thump(0.3, 135, 48, 0.08, 1.6) * 0.9, strike(r, "glass", r.uniform(560, 660), 0.4, 0.7, 0.25) * 0.42, smack(r, 0.06, 400, 3600, 0.014) * 0.7), 0.1)), "deck"), 0.66, 0.15)
 
 
+@sound("champions/matriarch_attack", "attack")
+def ram_light(r):
+    # The swing alone, for anything that asks for her attack by name.
+    return cut(room(r, mix(snort(r, 0.3) * 0.7, whoosh(r, 0.32, 120, 640, 0.4), at(mix(thump(0.28, 128, 46, 0.08, 1.6), strike(r, "glass", 540, 0.35, 0.7, 0.25) * 0.4), 0.11)), "deck"), 0.64, 0.15)
+
+
 @sound("champions/matriarch_passive", "soft", 2)
 def passive(r):
     # She has seen someone run: a snort, and the dust lifts off her ears.
@@ -139,3 +145,12 @@ def fall(r):
                        at(mix(thump(0.7, 98, 32, 0.2, 1.8) * 1.2, strike(r, "plate", 112, 0.9, 0.7, 0.9), boom(r, 0.7, 80, 32, 0.18) * 0.5, smack(r, 0.09, 260, 2800, 0.02) * 0.9), 1.0) * 1.7,
                        at(strike(r, "wood", 210, 0.35, 0.8, 1.6), 1.03) * 0.9, at(creak(r, 0.4, 76), 1.08) * 0.5, at(strike(r, "steel", 1180, 0.5, 0.5, 0.4), 1.07) * 0.35,
                        at(rubble(r, 0.5, 520), 1.04) * 0.4, at(dust(r, 0.9, [(0, 1), (0.9, 0)]), 1.05) * 0.5), "deck")
+
+
+@sound("champions/matriarch_death", "land")
+def last_call(r):
+    # One long falling call, and nobody left to answer it.
+    d = 1.5
+    f = line(d, (0, 420), (0.15, 500), (0.6, 380), (1.1, 240), (d, 160))
+    voice = call(r, d, f, [(0, 0), (0.05, 1), (0.6, 0.8), (1.1, 0.35), (d, 0)], 0.7, 0.55)
+    return room(r, mix(voice, at(dust(r, 1.2, [(0, 0), (0.3, 1), (1.2, 0)]), 0.7) * 0.6), "hangar", 0.26)

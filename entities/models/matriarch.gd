@@ -35,6 +35,8 @@ const BEAT: Array[float] = [0.25, 0.75, 0.0, 0.5]
 const TRUNK_UP: Array[float] = [-0.78, -0.87, -0.75, -0.54, -0.16, 1.29, 1.7]
 const TRUNK_TUCK: Array[float] = [-0.13, 0.1, 0.17, 0.47, 0.99, 1.83, 1.6]
 const TRUNK_BACK: Array[float] = [-1.09, -1.02, -0.97, -0.67, -0.21, 0.38, 0.85]
+## How far from straight her knees start to give (meters).
+const GIVE := 0.08
 
 ## Portrait framing (tools/champion_portraits): the whole head and ears.
 var portrait_span := 1.9
@@ -82,8 +84,8 @@ func _build() -> void:
 	death_style = "side"
 	hip_height = 0.94
 	stride = 0.42
-	step_scale = 1.25
-	foot_lift = 0.13
+	step_scale = 1.35
+	foot_lift = 0.08
 	_eye_mat = DarkRelay.glow_mat(EYE, 2.6)
 	_rim_mat = DarkRelay.glow_mat(RIM, 1.7)
 	_star_mat = DarkRelay.glow_mat(STAR, 2.4)
@@ -228,7 +230,7 @@ func _pose(delta: float) -> void:
 	var pitch := 0.0
 	var turn := 0.0
 	var tilt := 0.03 * gait_wave(0.6)
-	var off := Vector3(0, -0.012 * run + 0.012 * sin(2.0 * gait_phase) * run, 0)
+	var off := Vector3(0, -0.02 - 0.02 * run + 0.012 * sin(2.0 * gait_phase) * run, 0)
 	var nod := 0.05 * sin(2.0 * gait_phase + 0.8) * run + 0.04 * breath * still + 0.16 * gone
 	var look := 0.16 * sin(time * 0.43) * still
 	var ear := 0.12 + 0.14 * sin(time * 1.15) * still + 0.08 * sin(2.0 * gait_phase) * run
@@ -381,7 +383,7 @@ func _pose_legs(lifts: Array[Vector3], roll_foot: Array[float]) -> void:
 		spot.z -= sin(step_at.x) * hip_height
 		spot.y += step_at.y * foot_lift
 		spot += lifts[i]
-		_reach(i, inv * spot, -_body.rotation.x + step_at.y * 0.55 + roll_foot[i])
+		_reach(i, inv * spot, -_body.rotation.x + step_at.y * 0.45 + roll_foot[i])
 
 
 ## Two-bone reach in the side view: the knee always bends forward. `sole` is
@@ -391,6 +393,11 @@ func _reach(i: int, to: Vector3, sole: float) -> void:
 	var a := _bone_len[i].x
 	var b := _bone_len[i].y
 	var l := clampf(Vector2(d.y, d.z).length(), absf(a - b) + 0.02, (a + b) * 0.9995)
+	# Near full stretch the knee gives a little instead of snapping straight,
+	# and the foot rolls up onto its edge.
+	var firm := a + b - GIVE
+	if time > 0.0 and Vector2(d.y, d.z).length() > firm:
+		l = a + b - GIVE * exp((firm - Vector2(d.y, d.z).length()) / GIVE)
 	var way := _ang(d)
 	var thigh := way + acos(clampf((a * a + l * l - b * b) / (2.0 * a * l), -1.0, 1.0))
 	var knee := Vector2(sin(thigh), -cos(thigh)) * a

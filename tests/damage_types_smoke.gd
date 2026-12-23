@@ -16,7 +16,10 @@ extends Node
 
 # Approved Zerus design v2 gives this Mage/Assassin hybrid Assassin resist growth.
 ## Klaxon (Engage/Tank) keeps the approved design PDF's 33 +2.0 (between the two classes).
-const VOYAGER_RESIST := {"Gemini": [30.0, 1.4], "Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25], "Klaxon": [33.0, 2.0], "Flyby": [32.0, 1.6]}
+## Matriarch keeps the approved design PDF's 34 +2.1.
+const VOYAGER_RESIST := {
+	"Matriarch": [34.0, 2.1],
+	"Gemini": [30.0, 1.4], "Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25], "Klaxon": [33.0, 2.0], "Flyby": [32.0, 1.6]}
 const CLASS_RESIST := {
 	"Tank": [32.0, 2.0], "Engage": [32.0, 1.75], "Fighter": [32.0, 1.5],
 	"Warden": [30.0, 1.75], "Assassin": [30.0, 1.25], "Mage": [30.0, 1.0],
@@ -67,9 +70,10 @@ func _pace_only(a: AbilityData) -> bool:
 	return a.pace_ratio > 0.0 and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
 
 ## Scales with bonus health alone (Geyser): no KIN or NRG ratio to infer a
-## type from, so the data's own tag stands (energy, by design).
+## type from, so the data's own tag stands (energy, by design). The same goes
+## for kits that scale with max health alone (Matriarch).
 func _health_only(a: AbilityData) -> bool:
-	return a.bonus_hp_damage > 0.0 and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
+	return (a.bonus_hp_damage > 0.0 or a.max_hp_ratio > 0.0) and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
 
 func _check_data() -> void:
 	print("\n== Voyager and ability data")

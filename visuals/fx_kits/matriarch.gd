@@ -49,6 +49,14 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			# The chase is on: ears back, dust off both.
 			_dust(root, PuffFx.ring(7, 0.55 * sc, 0.5 * sc, 1.2, 1.2), 0.7, 0.5)
 			_stars(root, 10, Vector3(0, 1.7, 0), 0.7)
+		"hind_kick":
+			# Her front feet dig in as the weight comes forward.
+			RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], RiseFx.ring(5, 0.75 * sc, Vector3(0.4, 0.3, 0.35) * sc, 0.8), 0.45, 0.5, 0.8)
+			_earth(root, PuffFx.ring(5, 0.6 * sc, 0.5 * sc, 1.0, 0.4), 0.5, 0.4)
+		"ride":
+			# The first shove tears the deck up behind her.
+			RiseFx.up(root, RiseFx.slab(), DECK, NIGHT[1], RiseFx.ring(6, 0.8 * sc, Vector3(0.5, 0.38, 0.42) * sc, 0.75), 0.5, 0.5, 0.8)
+			_dust(root, PuffFx.ring(8, 0.6 * sc, 0.8 * sc, 1.8, 0.7), 0.7, 0.6)
 		"trumpet":
 			_earth(root, PuffFx.ring(6, 0.5 * sc, 0.6 * sc, 0.8, 0.4), 0.5, 0.4)
 		"stampede":
