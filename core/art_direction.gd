@@ -57,6 +57,7 @@ const VOYAGERS := {
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
 	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light",
 	"compactor": "industry",
+	"matriarch": "nebula",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -117,6 +118,8 @@ const OWN := {
 	"flyby": [Color("413C80"), Color("1A192B"), Color("C8C4FF"), 0.45, Color("C6CCD8")],     # deep indigo, silver
 	# Batch 12.
 	"compactor": [Color("BDB024"), Color("34362E"), Color("E8E4D2"), 0.2, Color("9BA0A4")],   # worn yellow-green, press steel
+	# Matriarch: elephant gray, violet glass, riding blanket red.
+	"matriarch": [Color("8B8794"), Color("5D5968"), Color("A8432F"), 0.9, Color("C9A6FF")],
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().

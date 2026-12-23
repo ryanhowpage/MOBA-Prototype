@@ -4533,6 +4533,86 @@
       "recommended": false
     }
   ],
+  "matriarch": [
+    {
+      "id": "89927d8d92e2fead",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "unyielding_core",
+        "colossus_frame"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "c1ad2a318fbfd788",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "charge_beacon",
+        "inertia_plating",
+        "lifeline_rig",
+        "gravlock_bulwark",
+        "reactive_ablative"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a30a0f2a94f9fce9",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "unyielding_core",
+        "quench_anchor"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "b6f28f171b986f04",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "unyielding_core",
+        "razorwire_plating"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "e00eef183e46cc49",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "charge_beacon",
+        "rustbloom_plating",
+        "lifeline_rig",
+        "gravlock_bulwark",
+        "reactive_ablative"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "c2a4a6cb203a46b7",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "slipstream_mantle",
+        "colossus_frame"
+      ],
+      "recommended": false
+    }
+  ],
   "meridian": [
     {
       "id": "0492dd2b64d23f76",

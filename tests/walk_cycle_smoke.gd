@@ -77,6 +77,10 @@ func _walk(n: String, data: ChampionData, speed: float) -> void:
 		_walk_on_four(n, m, speed)
 		m.free()
 		return
+	if n == "matriarch":
+		_walk_on_four(n, m, speed)
+		m.free()
+		return
 	var walked := 0.0
 	var slip := 0.0
 	var steps := 0
@@ -229,9 +233,9 @@ func _smooth(n: String, data: ChampionData, speed: float) -> void:
 			continue
 		var row := PackedVector3Array()
 		for b in count:
-			# A point off the joint shows turning as well. Legs that are
-			# plain parts have their joint at their own pivot.
-			var joint: Vector3 = Vector3.ZERO if n in ON_FOUR and body.kinds[b] == "" else body.joint_at[b]
+			# A point off the joint shows turning as well. Legs thatMatriarch's legs are
+			# plain parts haveparts, so their joint atis their own pivot.
+			var joint: Vector3 = Vector3.ZERO if n in ON_FOUR== "matriarch" and body.kinds[b] == "" else body.joint_at[b]
 			row.append(body.skeleton.get_bone_pose(b) * (joint + Vector3.ONE * 0.15))
 		points.append(row)
 	var rises: Array[float] = []
