@@ -34,6 +34,7 @@ var _scratch_in := 0.0
 var soak := 0.0
 var _w: AbilityData
 var _gulp := 0.0
+var _gulps := 0
 var _gulp_in := 0.0
 ## Belly Flop: the circle he is about to land on.
 var _landing: AreaEffect
@@ -66,6 +67,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			_w = a
 			soak = a.duration
 			_gulp = (a.num("heal") + a.num("missing") * maxf(0.0, c.max_hp - c.hp)) * BEAT / a.duration
+			_gulps = roundi(a.duration / BEAT)
 			_gulp_in = 0.0
 		"E":
 			_let_go("cast")
@@ -188,7 +190,9 @@ func _tick_hold(delta: float) -> void:
 
 ## Lets go of whoever he holds, and stops a lunge that has caught nobody.
 func _let_go(why: String) -> void:
-	lunging = false
+	if lunging:
+		c.cancel_dash()
+		lunging = false
 	if held != null and c.carry != null:
 		c.carry.finish(why)
 	held = null
@@ -197,8 +201,9 @@ func _let_go(why: String) -> void:
 
 func _tick_soak(delta: float) -> void:
 	_gulp_in -= delta
-	if _gulp_in <= 0.0:
+	if _gulp_in <= 0.0 and _gulps > 0:
 		_gulp_in += BEAT
+		_gulps -= 1
 		c.heal(_gulp, c)
 	soak = maxf(0.0, soak - delta)
 
@@ -467,9 +472,10 @@ func score_text() -> String:
 
 
 func present(delta: float) -> void:
-	if c._cd_label != null:
-		# Under his health bar, for both teams.
-		c._cd_label.text = "Dry Spell %d" % ceili(dry_left()) if c.alive and husk <= 0.0 and dry_left() > 0.0 else ""
+	if c._cd_label != null and c.alive and husk <= 0.0 and dry_left() > 0.0:
+		# Under his health bar, for both teams, after the cooldowns Champion
+		# writes there afresh every frame.
+		c._cd_label.text = ("%s  Dry Spell %d" % [c._seen_cooldown_text(), ceili(dry_left())]).strip_edges()
 	if c.puppet:
 		husk = maxf(0.0, husk - delta)
 	var form := 1 if husk > 0.0 else 2 if is_rolling() else 0
