@@ -204,14 +204,18 @@ func _reset() -> void:
 	var fresh := state.duplicate(true)
 	fresh.missions.day_ends += 86400
 	fresh.missions.daily[0].text = "New Daily"
-	_answers = [state, fresh]
+	# The PC reaches reset slightly before the service. The first refresh
+	# still returns yesterday's missions and the same expired deadline.
+	_answers = [state, state, fresh]
 	_check(_service.listen(0, "127.0.0.1") == OK, "profile fixture starts")
 	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:%d" % _service.get_local_port())
 	var profile := ProfileScreen.new()
 	profile._chapter = 2
 	add_child(profile)
 	await get_tree().create_timer(2.5).timeout
-	_check(_answers.is_empty() and AccountProgress.current().missions.daily[0].text == "New Daily", "W33: one refresh for simultaneous resets")
+	_check(_answers.size() == 1, "W33: only one immediate refresh for simultaneous resets")
+	await get_tree().create_timer(5.5).timeout
+	_check(_answers.is_empty() and AccountProgress.current().missions.daily[0].text == "New Daily", "W33: retry a stale reset until the service catches up")
 	_check("Opens in" not in profile._missions.get_child(2).get_child(3).text, "W33: newly open chapter")
 	profile.free()
 	_service.stop()

@@ -80,10 +80,16 @@ func _update_timers(state: Dictionary) -> void:
 	if state.get("season") is Dictionary:
 		deadlines.append(state.season.ends)
 		for chapter: Dictionary in state.season.get("chapters", []):
-			deadlines.append(chapter.opens)
+			# Open chapters stay in the response for the whole season.
+			if chapter.opens > now:
+				deadlines.append(chapter.opens)
 	_reset_at = INF
 	for deadline: float in deadlines:
-		if deadline > now:
+		# The PC may reach a reset before the service. Give it time to catch up.
+		if deadline <= now:
+			if _retry_at == 0:
+				_retry_at = Time.get_ticks_msec() + RETRY_MS
+		else:
 			_reset_at = minf(_reset_at, deadline)
 	_show_missions(state)
 	_show_season(state)

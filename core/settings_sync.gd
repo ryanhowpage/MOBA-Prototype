@@ -574,6 +574,8 @@ func apply(merged: Dictionary, local: Dictionary) -> Apply:
 	for path in cfgs:
 		if _write_config(cfgs[path], path) != OK:
 			return Apply.FAILED
+		# A later write can fail. The retry skips files already up to date.
+		_reload_file(path)
 	if not draft.is_empty():
 		var old = JSON.parse_string(FileAccess.get_file_as_string(DRAFT_PATH)) if FileAccess.file_exists(DRAFT_PATH) else null
 		var whole: Dictionary = old if old is Dictionary else {"version": 1}
@@ -590,19 +592,22 @@ func apply(merged: Dictionary, local: Dictionary) -> Apply:
 	for k in removed:
 		if written.has(k):
 			return Apply.FAILED
-	# The profile, HUD, bot and draft files are read when they are needed.
-	if cfgs.has(FILES.audio[0]):
+	return Apply.CHANGED
+
+
+## The profile, HUD, bot and draft files are read when they are needed.
+func _reload_file(path: String) -> void:
+	if path == FILES.audio[0]:
 		Audio.load_settings()
-	if cfgs.has(FILES.cursor[0]):
+	elif path == FILES.cursor[0]:
 		GameCursor.reload()
-	if cfgs.has(FILES.display[0]):
+	elif path == FILES.display[0]:
 		Display.load_settings()
-	if cfgs.has(KEYBINDS_PATH):
+	elif path == KEYBINDS_PATH:
 		Keybinds.reset_all(false)
 		Keybinds.load_saved()
-	if cfgs.has(BUILDS_PATH):
+	elif path == BUILDS_PATH:
 		SavedBuilds.reload_builds()
-	return Apply.CHANGED
 
 
 ## Copies this computer's files to a new folder before an account's copy first

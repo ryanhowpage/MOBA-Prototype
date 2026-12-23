@@ -17,10 +17,10 @@ var _puts := 0
 class TestSync extends Sync:
 	var test: Node
 	var menu := true
-	var fail_audio := false
+	var fail_path := ""
 
 	func _write_config(cfg: ConfigFile, path: String) -> Error:
-		return ERR_CANT_CREATE if fail_audio and path == Sync.FILES.audio[0] else cfg.save(path)
+		return ERR_CANT_CREATE if path == fail_path else cfg.save(path)
 
 	func _process(_delta: float) -> void:
 		pass
@@ -425,15 +425,32 @@ func _failed_write() -> void:
 	var key := "audio/volume/SFX"
 	_cloud.a_disk.data[key] = Sync.pack(0.3)
 	_cloud.a_disk.rev += 1
-	s.fail_audio = true
+	s.fail_path = Sync.FILES.audio[0]
 	s._next_load = 0
 	await s.step()
 	_check(s.status != Sync.Status.SAVED and s._rev < 0 and Sync.same(s._base[key], Sync.pack(0.9)), "W18: failed local save blocks uploads and preserves baseline")
 	Keybinds.bind("recall", 0, _key(KEY_Y))
-	s.fail_audio = false
+	s.fail_path = ""
 	s._next_load = 0
 	await s.step()
 	_check(is_equal_approx(Audio.get_volume("SFX"), 0.3) and Sync.same(_cloud.a_disk.data[key], Sync.pack(0.3)) and _cloud.a_disk.data.has("keybinds"), "W18: retry retains cloud sound and local key change")
+	# Audio succeeds before a second file fails. A retry sees the new value
+	# on disk and won't load audio again, so the running game must already agree.
+	_cloud.a_disk.data[key] = Sync.pack(0.6)
+	_cloud.a_disk.data["profile/profile/tutorial_done"] = Sync.pack(true)
+	_cloud.a_disk.rev += 1
+	s.fail_path = Sync.PROFILE_PATH
+	s._next_load = 0
+	await s.step()
+	_check(s.status == Sync.Status.LOCAL_ERROR and Sync.same(Sync.collect()[key], Sync.pack(0.6))
+		and is_equal_approx(Audio.get_volume("SFX"), 0.6), "W18: reload audio even when the next file fails")
+	s.fail_path = ""
+	s._next_load = 0
+	await s.step()
+	Audio.set_volume("UI", 0.25)
+	Audio.save_settings()
+	await s.settle()
+	_check(s.status == Sync.Status.SAVED and Sync.same(_cloud.a_disk.data[key], Sync.pack(0.6)), "W18: editing another slider after retry keeps the newer SFX")
 	s.free()
 
 
