@@ -66,6 +66,7 @@ var _callout_left := 0.0
 var _tip_icon: Texture2D = null
 ## Match time the Module's cooldown ends (from its "reactor" cue).
 var _module_ready_at := 0.0
+var _rate := RedrawRate.new(60.0)
 
 
 func _ready() -> void:
@@ -111,7 +112,8 @@ func cue_callout(id: String, actor, partner) -> void:
 
 func _process(delta: float) -> void:
 	_callout_left = maxf(0.0, _callout_left - delta)
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 func _ability_rect(i: int) -> Rect2:

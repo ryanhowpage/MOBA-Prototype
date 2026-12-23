@@ -13,6 +13,7 @@ var champ = null
 
 
 var _panel: StyleBoxFlat
+var _rate := RedrawRate.new(20.0)
 
 
 func _ready() -> void:
@@ -21,7 +22,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 ## The timers to show: the server's list online, worked out here offline.

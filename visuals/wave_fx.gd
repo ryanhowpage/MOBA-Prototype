@@ -14,11 +14,17 @@ static var _meshes := {}
 class Waves extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high they stand off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -34,9 +40,12 @@ static func roll(root: Node3D, colors: Array, rings: Array, life: float, look :=
 	mm.instance_count = rings.size()
 	var far := 0.0
 	var high := 0.0
+	var ends := 0.0
 	for i in rings.size():
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * float(rings[i][0])), Vector3.ZERO))
-		mm.set_instance_custom_data(i, Color(rings[i][2], life, RiseFx.odd(i * 5 + 1), rings[i][1]))
+		var when := Color(rings[i][2], life, RiseFx.odd(i * 5 + 1), rings[i][1])
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		far = maxf(far, rings[i][0])
 		high = maxf(high, rings[i][1])
 	var swell: Vector2 = look.get("swell", Vector2(0.1, 1.0))
@@ -44,6 +53,7 @@ static func roll(root: Node3D, colors: Array, rings: Array, life: float, look :=
 	var out := Waves.new()
 	out.name = "Waves"
 	out.multimesh = mm
+	out.ends = ends
 	out.tall = high + look.get("foot", 0.0)
 	out.custom_aabb = AABB(Vector3(-far, 0, -far), Vector3(far * 2.0, out.tall + maxf(look.get("climb", 0.0), 0.0) * life, far * 2.0)).grow(0.3)
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
