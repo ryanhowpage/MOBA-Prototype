@@ -20,8 +20,6 @@ const FORE := 0.215
 ## How far the wrist sits from the middle of what the hand holds.
 const PALM := 0.062
 const GLOW := Color(1.0, 0.6, 0.24)
-## Portrait framing (tools/champion_portraits): the whole fighter.
-var portrait_span := 2.3
 
 var _ship: Node3D
 var _wing_l: Node3D

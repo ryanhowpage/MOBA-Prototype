@@ -127,6 +127,20 @@ def scramble(r):
     return room(r, mix(click(r), at(click(r), 0.08), at(siren, 0.03), own, *five, at(blast(r, 0.8, 110, 40, 0.2), 0.7) * 0.5), "hangar", 0.16)
 
 
+@sound("champions/wingman_attack", "attack")
+def attack_plain(r):
+    # For anything that asks for the plain attack: one gun, two rounds.
+    return attack(r)
+
+
+@sound("champions/wingman_death", "soft")
+def flameout(r):
+    # Both engines cough and quit, and the radio closes on static. The landing is wingman_fall.
+    d = 0.7
+    die = engine(r, d, line(d, (0, 200), (0.2, 150), (0.32, 175), (d, 60)), [(0, 1), (0.2, 0.6), (0.26, 0.1), (0.34, 0.8), (d, 0)], 0.8)
+    return room(r, mix(die, smack(r, 0.06, 200, 1800, 0.016) * 0.6, at(squelch(r, 0.22), 0.4) * 0.7, at(click(r), 0.62)), "tight")
+
+
 @sound("champions/wingman_paid", "soft")
 def paid_out(r):
     # An ally takes the mark: the sight snaps shut, a round goes in, the marker's two notes turn over.
