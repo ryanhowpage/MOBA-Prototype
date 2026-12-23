@@ -12,6 +12,7 @@ func check(ok: bool, label: String) -> void:
 func _ready() -> void:
 	empty_custom()
 	substitute()
+	late_load()
 	print("queue_return_smoke: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
 
@@ -93,3 +94,53 @@ func substitute() -> void:
 	check(d.seats[1][0].spells.is_empty() and d.seats[1][0].locked.is_empty(), "custom seat clears choices")
 	s.ranked.free()
 	s.free()
+
+
+class LocalRPC extends MultiplayerAPIExtension:
+	func _get_remote_sender_id() -> int:
+		return 7
+
+	func _rpc(_peer: int, _object: Object, _method: StringName, _args: Array) -> Error:
+		return OK
+
+
+class Pilot extends RefCounted:
+	var team := 0
+	var is_champion := true
+	var player_name := ""
+	var unit_name := "Pilot"
+	var data = null
+
+	func stop() -> void:
+		pass
+
+
+var takeovers := 0
+
+
+func take_bot(_champ) -> void:
+	takeovers += 1
+
+
+func late_load() -> void:
+	var s := DedicatedServer.new()
+	s.name = "LoadFixture"
+	var path := NodePath(str(get_path()) + "/LoadFixture")
+	get_tree().set_multiplayer(LocalRPC.new(), path)
+	add_child(s)
+	s.is_server = true
+	s.world = self
+	s.phase = s.PHASE_MATCH
+	s._load_left = -1.0
+	var pilot := Pilot.new()
+	pilot.set_meta("bot_slot", 0)
+	Game.units.append(pilot)
+	s._peers[7] = {"name": "Pilot", "team": 0, "seat": 0, "champ": null, "loaded": false, "account": "alpha"}
+	s._assign_champion(7)
+	check(takeovers == 0 and not pilot.has_meta("human_peer") and s._accounts_here(true).is_empty(), "late loader keeps substitute until ack")
+	s.rpc_loaded()
+	s.rpc_loaded()
+	check(takeovers == 1 and pilot.get_meta("human_peer", 0) == 7 and s._accounts_here(true) == ["alpha"], "one takeover after ack")
+	Game.units.erase(pilot)
+	s.free()
+	get_tree().set_multiplayer(null, path)

@@ -1053,6 +1053,7 @@ func attach_world(w) -> void:
 			% Game.team_name(t), Game.team_color(t)))
 	for p in _peers.values():
 		p.loaded = false
+		p.erase("awaiting_control")
 		p.load_pct = 0
 	for peer_id in _peers.keys():
 		var p: Dictionary = _peers[peer_id]
@@ -1062,7 +1063,7 @@ func attach_world(w) -> void:
 		p.last2 = {}
 		p.private_last = {}
 		p.private_last2 = {}
-		_assign_champion(peer_id)
+		_assign_champion(peer_id, true)
 	# Looks are final now: someone who takes over a bot later plays it as is,
 	# because everyone's screen has already built it.
 	for u in Game.units:
@@ -1869,7 +1870,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if not _peers.has(peer_id):
 		return
 	var p: Dictionary = _peers[peer_id]
-	var champ = p.champ
+	var champ = null if p.get("awaiting_control", false) else p.champ
 	if phase == PHASE_MATCH and _decisions != null and is_instance_valid(champ):
 		_decisions.had_leaver = true
 	_remember_departure(p, false)
@@ -2644,7 +2645,7 @@ func _all_loaded() -> bool:
 # ------------------------------------------------------------ match
 
 ## Gives `peer_id` the champion in their seat, taking it over from its bot.
-func _assign_champion(peer_id: int) -> void:
+func _assign_champion(peer_id: int, initial := false) -> void:
 	if world == null or not _peers.has(peer_id):
 		return
 	var p: Dictionary = _peers[peer_id]
@@ -2658,6 +2659,22 @@ func _assign_champion(peer_id: int) -> void:
 		_reject.rpc_id(peer_id, "The match is full.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
+	p.champ = champ
+	p.roster_last = {}
+	p.erase("last_props")
+	_assign_ids()
+	# Send snapshots while a returning client loads, but leave its bot in control.
+	if initial:
+		_take_control(peer_id)
+	else:
+		p.loaded = false
+		p.awaiting_control = true
+	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team, _load_round, _load_left >= 0, _seat_loads())
+
+
+func _take_control(peer_id: int) -> void:
+	var p: Dictionary = _peers[peer_id]
+	var champ = p.champ
 	world.take_bot(champ)
 	champ.stop()
 	champ.player_name = p.name
@@ -2668,18 +2685,12 @@ func _assign_champion(peer_id: int) -> void:
 		champ.set_meta("skin", p.get("progress", {}).get("skins", {}).get(champ.data.resource_path.get_file().get_basename(), ""))
 	# A person picks their own relic after a Relay gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
-	p.champ = champ
-	# _welcome clears the client's roster, so the next one goes out whole.
-	p.roster_last = {}
-	p.erase("last_props")
-	_assign_ids()
 	if p.has("account"):
 		_report_accounts[champ.get_meta("net_id")] = p.account
 	else:
 		_report_accounts.erase(champ.get_meta("net_id"))
 	if _match_id != "":
 		_note_person(p, champ)
-	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team, _load_round, _load_left >= 0, _seat_loads())
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
 	print("DedicatedServer: peer %d plays %s (%s team)"
 		% [peer_id, champ.unit_name, Game.team_name(champ.team).to_lower()])
@@ -4372,7 +4383,7 @@ func _on_match_ended(team: int) -> void:
 		report.match_id = _match_id
 		for side in report.teams:
 			for row in side.players:
-				var played := _peers.values().any(func(p: Dictionary) -> bool: return is_instance_valid(p.champ) and p.champ.get_meta("net_id", -1) == row.id)
+				var played := _peers.values().any(func(p: Dictionary) -> bool: return not p.get("awaiting_control", false) and is_instance_valid(p.champ) and p.champ.get_meta("net_id", -1) == row.id)
 				row["human"] = played
 				if _report_accounts.has(row.id):
 					row["account"] = _report_accounts[row.id]
@@ -4625,7 +4636,7 @@ func _order_champ(answer_private := true):
 	if not _peers.has(peer_id) or phase != PHASE_MATCH or Game.game_over or comp.paused:
 		return null
 	var p: Dictionary = _peers[peer_id]
-	if p.tokens < 1.0:
+	if p.get("awaiting_control", false) or p.tokens < 1.0:
 		return null
 	p.tokens -= 1.0
 	# Answer with private state (cooldowns, mana...) on this tick, not up to
@@ -4725,9 +4736,6 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 			_apply_locks(peer_id)
 			_send_draft()
 		PHASE_MATCH:
-			# During the spawn hold, wait for the client's own rpc_loaded so the
-			# match doesn't unfreeze before it has loaded.
-			_peers[peer_id].loaded = _load_left < 0.0
 			_assign_champion(peer_id)
 
 
@@ -5364,6 +5372,8 @@ func rpc_loaded() -> void:
 	if _peers.has(peer_id):
 		_peers[peer_id].loaded = true
 		_peers[peer_id].load_pct = 100
+		if phase == PHASE_MATCH and _peers[peer_id].erase("awaiting_control"):
+			_take_control(peer_id)
 
 
 ## Log receipt before order validation (paused, throttled and otherwise rejected
