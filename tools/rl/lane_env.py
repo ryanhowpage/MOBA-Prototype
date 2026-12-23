@@ -1,6 +1,7 @@
 """Two physical agents, one Gymnasium learner. Opponents change only at reset."""
 import atexit
 import json
+import os
 import socket
 import subprocess
 from pathlib import Path
@@ -26,6 +27,10 @@ class LaneBridge(GodotEnv):
 
     def _start_server(self):
         with socket.socket() as listener:
+            if os.name != "nt":
+                # A just closed run leaves its port waiting on Linux. On Windows the
+                # port is free at once, and this option would let two runs share it.
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listener.bind(("127.0.0.1", self.port))
             listener.listen(1)
             listener.settimeout(30)

@@ -106,6 +106,31 @@ class EvaluationTests(unittest.TestCase):
                     torch.testing.assert_close(target.policy.predict_values(new_obs),
                                                source.policy.predict_values(old_obs))
 
+    def test_revive_silent_units(self):
+        import gymnasium as gym
+        import numpy as np
+        import torch
+        from train_lane import active_units, actor_layers, make_policy, networks, revive_units
+
+        env = gym.Env()
+        env.observation_space = gym.spaces.Box(-1., 1., (6,), np.float32)
+        env.action_space = gym.spaces.Discrete(4)
+        model = make_policy(env, 3)
+        layers = actor_layers(model)
+        obs = torch.rand(500, 6)
+        with torch.no_grad():
+            layers[1].bias[:] = -100.
+        before = model.policy.get_distribution(obs).distribution.probs
+        self.assertEqual(int(active_units(layers, obs)[1].sum()), 0)
+        self.assertGreaterEqual(revive_units(model, layers, active_units(layers, obs)), 32)
+        # Nothing changes at once, but the second layer can learn again.
+        torch.testing.assert_close(model.policy.get_distribution(obs).distribution.probs, before)
+        self.assertGreater(int(active_units(layers, obs)[1].sum()), 24)
+        loss = model.policy.get_distribution(obs).distribution.logits[:, 0].mean()
+        loss.backward()
+        self.assertGreater(float(layers[2].weight.grad.abs().sum()), 0)
+        self.assertEqual(set(networks(model)), {"actor", "critic"})
+
     def test_farming_rates(self):
         def row(side, seconds, cs, enemy_cs):
             return dict(side=side, seconds=seconds, blue="rivet", red="payload", opponent="rule",
