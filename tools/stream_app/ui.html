@@ -274,7 +274,7 @@ function draw(s) {
 
   $("secret-label").textContent = "Extension secret" + (s.cards_secret ? " (saved)" : "");
   const keyed = s.cards_secret && set.cards_client && set.cards_channel;
-  $("cards-note").textContent = s.cards_note || (!keyed ? "Needs the Twitch extension's client ID, channel number and secret." : s.cards_live ? "Viewers can hover your items and abilities now." : "Ready. Cards show while you are live and in a match.");
+  $("cards-note").textContent = !set.cards ? "" : s.cards_note || (!keyed ? "Needs the Twitch extension's client ID, channel number and secret." : s.cards_live ? "Viewers can hover your items and abilities now." : s.cards_good ? "Ready. Twitch took the keys. Cards show while you are live and in a match." : "Checking the keys with Twitch.");
 
   for (const i of document.querySelectorAll("[data-set]")) {
     if (i === document.activeElement || i.dataset.dirty) continue;

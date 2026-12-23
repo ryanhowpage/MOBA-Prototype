@@ -42,7 +42,7 @@ func (e *engine) state() obj {
 		"windows": e.windows, "cameras": e.cameras,
 		"game": game, "clips": clips, "clips_note": e.clipsNote, "clips_on": e.buffer,
 		"settings": shown, "chat_link": s.ChatURL != "", "alerts_link": s.AlertsURL != "",
-		"cards_secret": s.CardsSecret != "", "cards_note": e.cardsNote, "cards_live": e.cardsLive,
+		"cards_secret": s.CardsSecret != "", "cards_note": e.cardsNote, "cards_live": e.cardsLive, "cards_good": e.cardsGood,
 	}
 }
 

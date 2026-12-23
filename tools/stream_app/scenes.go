@@ -11,9 +11,9 @@ import (
 // setups are never touched.
 const collection = "The Relay Stream"
 
-// Raise when a source's place or settings change: the next connection then
-// puts every source back in its place.
-const layoutVersion = 1
+// Raise when the way sources are placed changes, and say in buildScenes what
+// an older layout needs. 2: the camera is cropped to its box.
+const layoutVersion = 2
 
 const (
 	sceneStarting = "Starting Soon"
@@ -148,10 +148,11 @@ func openCollection(c *obsClient) (made bool, err error) {
 }
 
 // buildScenes makes whatever is missing. With reset it also puts every
-// source back in its place and order. fresh says the collection was made just
+// source back in its place and order; recrop does that for the camera alone.
+// fresh says the collection was made just
 // now: only then does it pick the scene on show and clear OBS's empty one away.
 // muted says how a sound source starts out when it is made.
-func buildScenes(c *obsClient, set settings, base string, reset, fresh bool, muted map[string]bool) error {
+func buildScenes(c *obsClient, set settings, base string, reset, recrop, fresh bool, muted map[string]bool) error {
 	got, err := c.call("GetInputKindList", obj{"unversioned": false})
 	if err != nil {
 		return err
@@ -220,7 +221,7 @@ func buildScenes(c *obsClient, set settings, base string, reset, fresh bool, mut
 				}
 				id = num(made, "sceneItemId")
 			}
-			if there && !reset {
+			if there && !reset && !(recrop && p.fill) {
 				continue
 			}
 			ref := obj{"sceneName": scene, "sceneItemId": id}
@@ -231,7 +232,8 @@ func buildScenes(c *obsClient, set settings, base string, reset, fresh bool, mut
 				}
 				ref["sceneItemTransform"] = obj{"positionX": p.x * kx, "positionY": p.y * ky, "alignment": 5,
 					"boundsType": bounds, "boundsAlignment": 0, "boundsWidth": p.w * kx, "boundsHeight": p.h * ky,
-					"rotation": 0, "scaleX": 1, "scaleY": 1}
+					"cropToBounds": p.fill, // OBS 31 and newer; older ones ignore it
+					"rotation":     0, "scaleX": 1, "scaleY": 1}
 				if _, err = c.call("SetSceneItemTransform", ref); err != nil {
 					return err
 				}
