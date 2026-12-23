@@ -16,6 +16,7 @@ func _check(ok: bool, label: String) -> void:
 func _run() -> void:
 	await _hover()
 	await _report()
+	await _drag()
 	get_tree().quit(_failures)
 
 
@@ -68,3 +69,26 @@ func _report() -> void:
 	Game.game_over = false
 	note.free()
 	world.free()
+
+
+func _drag() -> void:
+	var cam := CameraRig.new()
+	add_child(cam)
+	var edit := LineEdit.new()
+	add_child(edit)
+	edit.grab_focus()
+	var events := InputMap.action_get_events("camera_drag")
+	InputMap.action_erase_events("camera_drag")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_K
+	InputMap.action_add_event("camera_drag", key)
+	Input.action_press("camera_drag")
+	_check(cam._player_pan(0.01) == null and not cam._panning() and cam._drag_last == null, "W38: typing suppresses keyboard drag")
+	edit.release_focus()
+	_check(cam._player_pan(0.01) != null, "drag still works outside a text field")
+	Input.action_release("camera_drag")
+	InputMap.action_erase_events("camera_drag")
+	for event in events:
+		InputMap.action_add_event("camera_drag", event)
+	edit.free()
+	cam.free()

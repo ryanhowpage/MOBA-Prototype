@@ -247,7 +247,7 @@ func _player_pan(delta: float):
 			out += keys.limit_length(1.0) * EDGE_PAN_SPEED * Display.edge_pan_speed * delta
 			used = true
 	var m := get_viewport().get_mouse_position()
-	if _held("camera_drag"):
+	if _dragging():
 		if _drag_last is Vector2 and m != _drag_last:
 			# The ground under the cursor stays under it (grab and drag).
 			out += _ground_at(_drag_last) - _ground_at(m)
@@ -258,9 +258,21 @@ func _player_pan(delta: float):
 	return out if used else null
 
 
+func _dragging() -> bool:
+	if not _held("camera_drag"):
+		return false
+	if not _typing():
+		return true
+	# Keep mouse drag available when a letter is also bound.
+	for event in InputMap.action_get_events("camera_drag"):
+		if event is InputEventMouseButton and Input.is_mouse_button_pressed(event.button_index):
+			return true
+	return false
+
+
 ## True while a pan key or the drag button is held.
 func _panning() -> bool:
-	if _held("camera_drag"):
+	if _dragging():
 		return true
 	for d in ["up", "down", "left", "right"]:
 		if _held("camera_pan_" + d):
