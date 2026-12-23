@@ -97,9 +97,18 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 			return e
 		}
 		created = true
+		// A bot can still occupy a rejoining player's previous seat.
+		active := map[string]bool{}
 		for _, t := range m.Teams {
 			for _, p := range t.Players {
-				if p.Account == "" {
+				if !p.Left {
+					active[p.Account] = true
+				}
+			}
+		}
+		for _, t := range m.Teams {
+			for _, p := range t.Players {
+				if p.Account == "" || p.Left && active[p.Account] {
 					continue
 				}
 				_, e = tx.Exec("INSERT INTO match_players SELECT ?,id,?,?,?,?,?,? FROM accounts WHERE id=? ON CONFLICT(match_id,account_id) DO NOTHING", m.ID, t.Team, p.Name, t.Team == m.Winner, p.Kills, p.Deaths, p.Assists, p.Account)
@@ -192,6 +201,26 @@ func (m savedMatch) place(team int) int {
 	return slices.Index(m.Placement, team) + 1
 }
 
+// ownSeat prefers the seat the player finished in, falling back to the
+// first one they left if they never returned.
+func (m savedMatch) ownSeat(account string) (int, int) {
+	team, seat := -1, -1
+	for i, t := range m.Teams {
+		for j, p := range t.Players {
+			if p["account"] != account {
+				continue
+			}
+			if p["left"] != true {
+				return i, j
+			}
+			if team < 0 {
+				team, seat = i, j
+			}
+		}
+	}
+	return team, seat
+}
+
 // addOwnRow adds what the list shows from the player's own row.
 func addOwnRow(row map[string]any, raw, account string) {
 	var m savedMatch
@@ -199,18 +228,20 @@ func addOwnRow(row map[string]any, raw, account string) {
 		return
 	}
 	row["replay"] = m.Replay
-	for _, t := range m.Teams {
-		for _, p := range t.Players {
-			if p["account"] != account {
-				continue
-			}
-			for _, key := range []string{"champion", "level", "cs", "monsters", "items", "mvp", "ace"} {
-				if v, ok := p[key]; ok {
-					row[key] = v
-				}
-			}
-			row["place"] = m.place(t.Team)
-			return
+	i, j := m.ownSeat(account)
+	if i < 0 {
+		return
+	}
+	t := m.Teams[i]
+	p := t.Players[j]
+	// Older matches may have indexed the seat the player left.
+	row["won"], row["place"] = t.Team == m.Winner, m.place(t.Team)
+	if name, ok := p["name"]; ok {
+		row["voyager"] = name
+	}
+	for _, key := range []string{"kills", "deaths", "assists", "champion", "level", "cs", "monsters", "items", "mvp", "ace"} {
+		if v, ok := p[key]; ok {
+			row[key] = v
 		}
 	}
 }
@@ -237,13 +268,14 @@ func (s *service) matchDetails(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
+	mine, seat := m.ownSeat(a.ID)
 	teams := []map[string]any{}
-	for _, t := range m.Teams {
+	for i, t := range m.Teams {
 		players := []map[string]any{}
-		for _, p := range t.Players {
+		for j, p := range t.Players {
 			account, _ := p["account"].(string)
 			person, _ := p["human"].(bool)
-			shown := map[string]any{"player": names[account], "you": account == a.ID, "bot": account == "" && !person}
+			shown := map[string]any{"player": names[account], "you": i == mine && j == seat, "bot": account == "" && !person}
 			if gone, _ := p["deleted"].(bool); gone {
 				shown["player"], shown["bot"] = "Deleted Player", false
 			}

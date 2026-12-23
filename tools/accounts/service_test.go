@@ -327,6 +327,39 @@ func TestReportsAndBackup(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+func TestMatchHistoryRejoined(t *testing.T) {
+	for _, winner := range []int{1, 0} {
+		f := setup(t, true)
+		f.noMissions()
+		a := f.player()
+		id := f.play("beta", a.Account.ID, winner, 30, func(me, other map[string]any) {
+			left, active := me, other
+			if winner == 0 {
+				left, active = other, me
+			}
+			left["account"], left["left"], left["human"] = a.Account.ID, true, false
+			active["account"], active["name"], active["kills"], active["level"] = a.Account.ID, "Kite", 7, 15
+		})
+		for _, query := range []string{"", "?details=1"} {
+			w := f.request("GET", "/v1/me/matches"+query, a.JWT, nil)
+			var rows []map[string]any
+			if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != 1 || rows[0]["won"] != true || rows[0]["voyager"] != "Kite" || rows[0]["kills"] != 7.0 || query != "" && rows[0]["level"] != 15.0 {
+				t.Fatal(w.Body.String())
+			}
+		}
+		w := f.request("GET", "/v1/me/matches/"+id, a.JWT, nil)
+		var got struct {
+			Teams []struct{ Players []map[string]any }
+		}
+		if json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Teams) != 2 || got.Teams[winner].Players[0]["you"] != true || got.Teams[1-winner].Players[0]["you"] != false {
+			t.Fatal(w.Body.String())
+		}
+		if v := f.progress("GET", devProgress, a.JWT, nil, 200); v.XP != 300 {
+			t.Fatal("winning seat", v.XP)
+		}
+	}
+}
+
 func TestMatchHistoryDetails(t *testing.T) {
 	f := setup(t, true)
 	a := f.login()
