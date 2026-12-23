@@ -331,18 +331,66 @@ if WINDOWS:
 	ctypes.windll.kernel32.SetErrorMode(0x8003)
 
 
+def _windows_step(cmd: list[str], **kwargs) -> subprocess.Popen:
+	"""Gate startup until this step belongs to its own kill-on-close job."""
+	import ctypes as ct
+	from ctypes import wintypes as wt
+
+	class BasicLimits(ct.Structure):
+		_fields_ = [("process_time", ct.c_int64), ("job_time", ct.c_int64),
+			("flags", wt.DWORD), ("min_ws", ct.c_size_t), ("max_ws", ct.c_size_t),
+			("active", wt.DWORD), ("affinity", ct.c_size_t), ("priority", wt.DWORD), ("schedule", wt.DWORD)]
+
+	class ExtendedLimits(ct.Structure):
+		_fields_ = [("basic", BasicLimits), ("io_counters", ct.c_uint64 * 6),
+			("memory_limits_and_peaks", ct.c_size_t * 4)]
+
+	api = ct.WinDLL("kernel32", use_last_error=True)
+	api.CreateJobObjectW.argtypes = [wt.LPVOID, wt.LPCWSTR]
+	api.CreateJobObjectW.restype = wt.HANDLE
+	api.SetInformationJobObject.argtypes = [wt.HANDLE, ct.c_int, wt.LPVOID, wt.DWORD]
+	api.AssignProcessToJobObject.argtypes = [wt.HANDLE, wt.HANDLE]
+	api.CloseHandle.argtypes = [wt.HANDLE]
+	job = api.CreateJobObjectW(None, None)
+	if not job:
+		raise ct.WinError(ct.get_last_error())
+	proc = None
+	try:
+		limits = ExtendedLimits()
+		limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+		if not api.SetInformationJobObject(job, 9, ct.byref(limits), ct.sizeof(limits)):
+			raise ct.WinError(ct.get_last_error())
+		# A fast child could spawn its own server before Popen returns. Only
+		# this tiny gate runs outside the job, and EOF aborts it on failure.
+		gate = ("import subprocess, sys; "
+			"sys.exit(subprocess.call(sys.argv[1:], stdin=subprocess.DEVNULL) "
+			"if sys.stdin.buffer.read(1) else 1)")
+		proc = subprocess.Popen([sys.executable, "-I", "-c", gate, *cmd],
+			stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP, **kwargs)
+		if not api.AssignProcessToJobObject(job, int(proc._handle)):
+			raise ct.WinError(ct.get_last_error())
+		proc.stdin.write(b"1")
+		proc.stdin.close()
+		proc._close_job = lambda: api.CloseHandle(job)
+		return proc
+	except BaseException:
+		api.CloseHandle(job)
+		if proc is not None:
+			proc.stdin.close()
+			proc.wait()
+		raise
+
+
 def _stop(proc: subprocess.Popen) -> None:
-	"""Stops a step and, on Linux and macOS, anything it started (its
-	process group), even when the step itself already exited: some tests
-	launch their own server and could leave it holding a port."""
+	"""Stop the whole step, even if its original process already exited."""
 	if WINDOWS:
-		if proc.poll() is None:
+		close = getattr(proc, "_close_job", None)
+		if close is not None:
+			proc._close_job = None
+			close()
+		elif proc.poll() is None:
 			proc.terminate()
-			try:
-				proc.wait(5)
-			except subprocess.TimeoutExpired:
-				proc.kill()
-				proc.wait()
+		proc.wait()
 		return
 	for sig in (signal.SIGTERM, signal.SIGKILL):
 		try:
@@ -377,32 +425,24 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 			args = [a.replace("{port}", str(port)).replace("{tmp}", str(tmp)) for a in step["args"]]
 			if "python" in step:
 				cmd = [sys.executable, str(ROOT / step["python"]), *args]
-				out = tmp / ("step%d.log" % idx)
-				log.write("$ %s\n" % " ".join(cmd))
-				log.flush()
-				with open(out, "w") as f:
-					p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
-				started.append(p)
-				return p, out
-			cmd = [godot, "--headless", "--path", str(ROOT)]
-			# Jungle combat advances per rendered frame. Use a fixed simulation step
-			# so CI load changes runtime without changing attack and movement timing.
-			if name == "jungle_bot_smoke":
-				cmd += ["--fixed-fps", "15"]
-			cmd.append(step["scene"])
-			if args:
-				cmd += ["--", *args]
+			else:
+				cmd = [godot, "--headless", "--path", str(ROOT)]
+				# Jungle combat advances per rendered frame. Use a fixed simulation step
+				# so CI load changes runtime without changing attack and movement timing.
+				if name == "jungle_bot_smoke":
+					cmd += ["--fixed-fps", "15"]
+				cmd.append(step["scene"])
+				if args:
+					cmd += ["--", *args]
 			out = tmp / ("step%d.log" % idx)
 			log.write("$ %s\n" % " ".join(cmd))
 			log.flush()
-			f = open(out, "w")
-			if WINDOWS:
-				p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
-					creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-			else:
-				p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
-					start_new_session=True)
-			f.close()
+			with open(out, "w") as f:
+				if WINDOWS:
+					p = _windows_step(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
+				else:
+					p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
+						start_new_session=True)
 			started.append(p)
 			return p, out
 
