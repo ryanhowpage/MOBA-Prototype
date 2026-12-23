@@ -6,187 +6,188 @@
 [ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
 [ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
-[sub_resource type="Resource" id="Resource_q"]
+[sub_resource type="Resource" id="q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Pulse"
-kind = "beam"
-cooldown = 6.0
-mana_cost = 40.0
-damage = 95.0
-ap_ratio = 0.65
+display_name = "Tear Off"
+kind = "infall_q"
 damage_type = "energy"
-cast_range = 10.0
-width = 0.9
-delay = 0.3
-damage_per_rank = 40.0
-cooldown_per_rank = -0.25
+damage = 75
+damage_per_rank = 40
+ap_ratio = 0.6
+cooldown = 6
+cooldown_per_rank = -0.5
+cast_range = 4
+cone_angle = 120
+mana_cost = 0
+kit_text = "Rip a strip off the disc and sweep it in front of you. Hitting an enemy Voyager returns the health it cost."
 
-[sub_resource type="Resource" id="Resource_w"]
+[sub_resource type="Resource" id="w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Lensing"
-kind = "lens"
-cooldown = 10.0
-mana_cost = 30.0
-damage = 0.0
-cast_range = 8.0
-duration = 5.0
-cooldown_per_rank = -1.0
+display_name = "Slow Clock"
+kind = "infall_w"
+cooldown = 18
+cooldown_per_rank = -1
+cast_range = 0
+duration = 3
+mana_cost = 0
+kit_text = "Put off part of the damage you take and pay it over 5 seconds afterward instead. A takedown wipes what is left."
 
-[sub_resource type="Resource" id="Resource_e"]
+[sub_resource type="Resource" id="e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Recoil"
-kind = "blink"
-cooldown = 10.5
-mana_cost = 55.0
-damage = 60.0
-ap_ratio = 0.4
+display_name = "Drop In"
+kind = "infall_e"
 damage_type = "energy"
-cast_range = 4.0
+damage = 60
+damage_per_rank = 30
+ap_ratio = 0.45
+cooldown = 14
+cooldown_per_rank = -1
+cast_range = 5
 radius = 2.2
-delay = 0.15
-backward = true
-blink_burst = true
-damage_per_rank = 30.0
-cooldown_per_rank = -1.0
+slow_pct = 0.35
+slow_duration = 1.5
+mana_cost = 0
+kit_text = "Fall sideways to a spot. Enemies where you land are damaged and slowed."
 
-[sub_resource type="Resource" id="Resource_r"]
+[sub_resource type="Resource" id="r"]
 script = ExtResource("2_abil")
 key = "R"
-display_name = "Infall"
-kind = "channel_beam"
-cooldown = 100.0
-mana_cost = 120.0
-damage = 157.0
-ap_ratio = 0.49
+display_name = "Point Of No Return"
+kind = "infall_r"
 damage_type = "energy"
-cast_range = 20.0
-width = 1.2
-delay = 0.4
-duration = 3.0
-sweep_speed = 35.0
-damage_per_rank = 65.0
-cooldown_per_rank = -15.0
+damage = 150
+damage_per_rank = 100
+ap_ratio = 0.6
+cooldown = 110
+cooldown_per_rank = -15
+cast_range = 0
+radius = 5
+duration = 4
+slow_pct = 0.5
+slow_duration = 1.5
+mana_cost = 0
+kit_text = "Draw a ring that stays where you cast it. Inside, Hot Disc reaches everyone and burns twice as hard. An enemy Voyager who walks, dashes or blinks out takes a heavy hit and is slowed, once."
 
-[sub_resource type="Resource" id="Resource_passive"]
+[sub_resource type="Resource" id="passive"]
 script = ExtResource("3_passive")
-display_name = "Feed"
-description = "Damaging enemy Voyagers with abilities charges her core (one charge every 0.75 s, up to 3). At full charge, her next damaging ability deals 30% more damage. Charges fade 12 s after the last one."
-trigger = "ability_hit"
-effect = "feed_core"
-count = 3
-amount = 0.3
-cooldown = 0.75
-stack_duration = 12.0
+display_name = "Hot Disc"
+trigger = "always"
+effect = "infall"
+damage_type = "energy"
+description = "Infall has no mana; her abilities cost health. The disc around her burns enemies within 3 m for 8 (+2 per level after 1) (+8% NRG) energy damage per second. She heals for 60% of what it deals to Voyagers and 20% of what it deals to anyone else."
+amount = 8
+amount_per_level = 2
 
-[sub_resource type="Resource" id="talent_10_1"]
+[sub_resource type="Resource" id="opt0"]
 script = ExtResource("t_opt")
-display_name = "Wide Pulse"
-description = "Pulse's beam is 0.5 m wider."
-ability_mods = {"Q": {"width": 0.5}}
-bot_weight = 0.9
-
-[sub_resource type="Resource" id="talent_10_2"]
-script = ExtResource("t_opt")
-display_name = "Pulse Refit"
-description = "Hitting an enemy Voyager with Pulse gives back 40% of its cooldown."
-ability_mods = {"Q": {"refund_on_hit": 0.4}}
+display_name = "Wide Disc"
+description = "Hot Disc reaches 3.5 m."
+ability_mods = {}
 bot_weight = 1.0
 
-[sub_resource type="Resource" id="talent_tier_10"]
+[sub_resource type="Resource" id="opt1"]
+script = ExtResource("t_opt")
+display_name = "Thin Strip"
+description = "Tear Off reaches 1 m farther."
+ability_mods = {"Q": {"cast_range": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier1"]
 script = ExtResource("t_tier")
 level = 10
-options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+options = [SubResource("opt0"), SubResource("opt1")]
 
-[sub_resource type="Resource" id="talent_15_1"]
+[sub_resource type="Resource" id="opt2"]
 script = ExtResource("t_opt")
-display_name = "Long Lens"
-description = "Lensing reaches 2 m farther and the lens lasts 4 s longer."
-ability_mods = {"W": {"cast_range": 2.0, "duration": 4.0}}
-bot_weight = 0.8
-
-[sub_resource type="Resource" id="talent_15_2"]
-script = ExtResource("t_opt")
-display_name = "Quick Lens"
-description = "Lensing's cooldown is 4 s shorter."
-ability_mods = {"W": {"cooldown": -4.0}}
+display_name = "Long Second"
+description = "Slow Clock lasts 1 second longer."
+ability_mods = {"W": {"duration": 1}}
 bot_weight = 1.0
 
-[sub_resource type="Resource" id="talent_tier_15"]
+[sub_resource type="Resource" id="opt3"]
+script = ExtResource("t_opt")
+display_name = "Paid In Full"
+description = "Tear Off heals her for 3% of max health when it hits a Voyager."
+ability_mods = {}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier3"]
 script = ExtResource("t_tier")
 level = 15
-options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+options = [SubResource("opt2"), SubResource("opt3")]
 
-[sub_resource type="Resource" id="talent_20_1"]
+[sub_resource type="Resource" id="opt4"]
 script = ExtResource("t_opt")
-display_name = "Scorching Recoil"
-description = "Recoil's burst also burns for 50% of its damage over 3 s."
-ability_mods = {"E": {"burn_share": 0.5}}
-bot_weight = 0.9
-
-[sub_resource type="Resource" id="talent_20_2"]
-script = ExtResource("t_opt")
-display_name = "Long Recoil"
-description = "Recoil carries you 2 m farther."
-ability_mods = {"E": {"cast_range": 2.0}}
-bot_weight = 0.9
-
-[sub_resource type="Resource" id="talent_tier_20"]
-script = ExtResource("t_tier")
-level = 20
-options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
-
-[sub_resource type="Resource" id="talent_25_1"]
-script = ExtResource("t_opt")
-display_name = "Fast Sweep"
-description = "Infall's beam turns 25 degrees a second faster."
-ability_mods = {"R": {"sweep_speed": 25.0}}
-bot_weight = 0.9
-
-[sub_resource type="Resource" id="talent_25_2"]
-script = ExtResource("t_opt")
-display_name = "Sustained Beam"
-description = "Infall's beam lasts 1 s longer."
-ability_mods = {"R": {"duration": 1.0}}
+display_name = "Free Fall"
+description = "Drop In reaches 2 m farther."
+ability_mods = {"E": {"cast_range": 2}}
 bot_weight = 1.0
 
-[sub_resource type="Resource" id="talent_tier_25"]
+[sub_resource type="Resource" id="opt5"]
+script = ExtResource("t_opt")
+display_name = "Hard Fall"
+description = "Drop In slows by 55%."
+ability_mods = {"E": {"slow_pct": 0.2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier5"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("opt4"), SubResource("opt5")]
+
+[sub_resource type="Resource" id="opt6"]
+script = ExtResource("t_opt")
+display_name = "Wider Ring"
+description = "Point Of No Return is 1.5 m wider."
+ability_mods = {"R": {"radius": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt7"]
+script = ExtResource("t_opt")
+display_name = "No Way Out"
+description = "The hit for leaving Point Of No Return also stuns for 0.75 seconds."
+ability_mods = {"R": {"stun_duration": 0.75}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier7"]
 script = ExtResource("t_tier")
 level = 25
-options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+options = [SubResource("opt6"), SubResource("opt7")]
 
 [resource]
 script = ExtResource("1_champ")
 display_name = "Infall"
+title = "The Long Fall"
 champion_class = "Mage"
+secondary_class = "Tank"
+faction = "Kestrel"
 color_tint = Color(0.859, 0.373, 0.078, 1)
 color_mark = "dots"
-title = "The Hungry Core"
-faction = "Drifter"
-lore = "A Drifter artillerist wired to a salvaged galactic core that feeds on the fight. Infall sells beam work up and down the corridor, and the core gets hungrier with every job."
-backstory = "Infall was a Drifter artillerist until a salvage crew sold her a core pulled out of the wreck of something none of them could identify. It looked like a galaxy in a jar. Wired into her rig, it gave her a beam that could crack a hull from three buoys away. It also feeds on the fight.\n\nQuasar sells beam work up and down the corridor, and the core gets hungrier with every job. She has started to suspect it is choosing her contracts. Parsec gives her targets in the air, and Corona, who carries a star of her own, is the only person who has told her honestly what will happen if she lets the core run dry."
-description = "Long-range beam mage. Line up Pulse (bend it around a corner with Lensing), blink back with Recoil when divers close in, and sweep Infall's beam across a fight. Hitting Voyagers feeds her core for a 30% stronger next spell."
-max_hp = 570.0
-hp_per_level = 88.0
-hp_regen = 1.4
-max_mana = 410.0
-mana_per_level = 28.0
-mana_regen = 4.4
-mana_regen_per_level = 0.2
-attack_damage = 51.0
-ad_per_level = 3.0
-attack_speed = 0.66
-attack_range = 5.2
-windup_fraction = 0.14
-projectile_speed = 24.0
-armor = 24.0
-armor_per_level = 4.0
-energy_resist = 30.0
-energy_resist_per_level = 1.0
+lore = "Infall dove toward the black hole beneath Ouros for a five-day job, and her own station cut the cable. She climbed back in five days of her time; 172 years had passed for everyone else."
+backstory = "Time runs slower close to a black hole. Ouros is built around two of them, and the Still Court (its ruling elders) sends divers down on cables to service the clocks that keep the stations in step. Infall went down on June 12, 3640 for a five-day job. On her third day the winch crew cut the cable, under orders, because her radio had begun picking up a voice. She climbed back on her suit's jets in two more days of her time. It was 3812. Everyone who had known her was dead.
+
+The voice was a distress call from the back half of the ark Constance, cut loose by the first people of Ouros in 2810 with 1,214 aboard, still falling and still alive because so little time has passed for them. The Court has denied it for a thousand years. Infall came back stretched, burning and missing nothing of her memory, and she reads the call aloud in the Court's hall every morning."
+description = "A close-range battle mage with no mana. Her abilities cost health, and the disc of hot gas around her earns it back."
+max_hp = 620
+hp_per_level = 100
+hp_regen = 2.2
+max_mana = 0
+mana_per_level = 0
+mana_regen = 0
+attack_damage = 53
+ad_per_level = 3
+attack_speed = 0.62
+attack_range = 2.2
+projectile_speed = 0
+armor = 27
+armor_per_level = 4.2
+energy_resist = 33
+energy_resist_per_level = 1.4
 move_speed = 3.75
+abilities = [SubResource("q"), SubResource("w"), SubResource("e"), SubResource("r")]
+passive = SubResource("passive")
 skill_priority = PackedStringArray("Q", "E", "W")
-abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
-passive = SubResource("Resource_passive")
-talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
+talents = [SubResource("tier1"), SubResource("tier3"), SubResource("tier5"), SubResource("tier7")]
