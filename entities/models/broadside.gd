@@ -161,7 +161,58 @@ func on_revive() -> void:
 	_last_at = Vector3.INF
 
 
+## Snapshot only at an interruption. The new pose takes over in a fixed
+## interval, including the free hand if a shell or a signal was cut short.
+var _parts: Array[Node3D] = []
+var _from_pose: Array[Transform3D] = []
+var _previous_cast := ""
+var _previous_pulse := 0.0
+var _was_loading := false
+var _fade_left := 0.0
+var _old_hand: Transform3D
+var _old_loose := 0.0
+var _target_loose := 0.0
+var _hand_mix := 0.0
+var _round_at := Vector3.ZERO
+var _round_turn := Basis.IDENTITY
+var _feeding := false
+
+
+func _transition(delta: float) -> void:
+	if _parts.is_empty():
+		_parts.assign([hips, torso, head, leg_l, leg_r, _gun, _rack, _breech, _coat_l, _coat_r, _coat_b])
+		_from_pose.resize(_parts.size())
+	var casting := cast_pulse > 0.0 and not dying
+	var loading := _reload >= 0.0 and not casting and not dying
+	var cut := _previous_pulse > 0.0 and (cast_key != _previous_cast or cast_pulse > _previous_pulse or _previous_pulse - cast_pulse > delta / cast_len + 0.01)
+	if delta <= 0.0:
+		_fade_left = 0.0
+	elif (dying and death_t == 0.0) or cut or (_was_loading and not loading and _loose_l > 0.0) \
+			or (loading and not _was_loading and _reload > 0.05):
+		for i in _parts.size():
+			_from_pose[i] = _parts[i].transform
+		_old_hand = _palm_l.transform
+		_old_loose = _loose_l
+		_fade_left = 0.12
+	_previous_cast = cast_key
+	_previous_pulse = cast_pulse
+	_was_loading = loading
+	_fade_left = maxf(0.0, _fade_left - delta)
+	_hand_mix = ease01(_fade_left / 0.12)
+
+
+func _crossfade() -> void:
+	_target_loose = _loose_l
+	if _hand_mix > 0.0:
+		_loose_l = lerpf(_target_loose, _old_loose, _hand_mix)
+		for i in _parts.size():
+			var n := _parts[i]
+			n.transform = n.transform.interpolate_with(_from_pose[i], _hand_mix)
+
+
 func _pose(delta: float) -> void:
+	_transition(delta)
+	_feeding = false
 	pose_humanoid()
 	_heat = move_toward(_heat, 0.0, delta * 1.6)
 	_watch_slide()
@@ -179,23 +230,47 @@ func _pose(delta: float) -> void:
 	_gun.position = GUN_AT
 	_gun.rotation = Vector3.ZERO
 	# She stands side-on behind the cannon, eyes level and ahead.
+	var yield_to_cast := 1.0 - ease01(cast_t() * cast_len / 0.14) * cast_env() if cast_pulse > 0.0 else 1.0
 	var aim := ease01(windup_blend)
 	var age := (1.0 - attack_kick) / (motion.atk_follow if motion != null else 4.0)
 	aim = maxf(aim, 1.0 - ease01((age - 0.16) / 0.25)) if attack_kick > 0.0 else aim
+	aim *= yield_to_cast
 	var blade := lerpf(BLADE, BLADE + 0.12, aim)
 	torso.rotation.y -= blade
 	head.rotation.y += blade * 0.95
 	head.rotation.x -= torso.rotation.x * 0.7
 	# Low at the hip; level to fire. The kick comes once the shell is out.
 	var kick := ease01((age - 0.06) / 0.05) * (1.0 - ease01((age - 0.12) / 0.24)) if attack_kick > 0.0 else 0.0
-	var pitch := lerpf(0.10 + 0.05 * run + 0.012 * breath, 0.0, aim) - 0.30 * kick
+	kick *= yield_to_cast * (1.0 - 0.7 * move_blend)
+	var pitch := lerpf(0.10 + 0.05 * run + 0.012 * breath, 0.0, aim) - 0.38 * kick
 	_gun.rotation = Vector3(pitch, blade, 0.0)
-	_gun.position += Vector3(0.0, 0.006 * breath + 0.012 * gait_wave(), 0.0) + Basis(Vector3.UP, blade) * Vector3(0, 0.02 * kick, -0.13 * kick)
+	_gun.position += Vector3(0.0, 0.006 * breath + 0.012 * gait_wave(), 0.0) + Basis(Vector3.UP, blade) * Vector3(0, 0.045 * kick, -0.125 * kick)
 	torso.rotation.x -= 0.10 * kick
 	hips.position.z -= 0.05 * kick
-	_coat(run, kick)
+	var flap := ease01((age - 0.09) / 0.07) * (1.0 - ease01((age - 0.17) / 0.18)) * yield_to_cast
+	_coat(run, flap)
+	if time > 0.0 and not dying:
+		var inspect := motion.fidget_env(time) * still * (1.0 - windup_blend) * yield_to_cast if motion != null else 0.0
+		if _reload >= 0.0:
+			inspect *= 1.0 - ease01(_reload / 0.12)
+		inspect *= 1.0 - aim
+		var scan := ease01((flourish_t() - 0.14) / 0.28)
+		head.rotation.y += (1.27 - 0.32 * scan) * inspect
+		head.rotation.x += 0.31 * inspect - 0.065 * still
+		torso.rotation.y += 0.46 * inspect
+		_rack.rotation.z += 0.22 * inspect
+		_gun.rotation.x += 0.17 * inspect
+		torso.rotation.x -= 0.045 * run
+		_gun.position.y += 0.034 * aim + 0.022 * run
+		hips.position.z -= 0.038 * kick
+		head.rotation.x += 0.13 * kick
+		_coat_b.rotation.x += 0.31 * flap
+		_coat_l.rotation.z += 0.17 * flap
+		_coat_r.rotation.z -= 0.21 * flap
 	if not dying:
-		_loading()
+		if _was_loading:
+			_feeding = true
+			_loading()
 		if cast_pulse > 0.0:
 			_cast_pose(blade)
 		else:
@@ -203,6 +278,8 @@ func _pose(delta: float) -> void:
 	for i in _shells.size():
 		_shells[i].visible = i < _loaded
 	_muzzle_mat.emission_energy_multiplier = 0.9 + 3.2 * _heat * _heat + 0.6 * aim + 1.8 * _hot
+	if not dying:
+		_crossfade()
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.1
 	hold_gun()
@@ -210,107 +287,126 @@ func _pose(delta: float) -> void:
 
 ## The coat's three panels swing behind the walk and fly up on a kick.
 func _coat(run: float, kick: float) -> void:
-	var swish := sin(gait_phase - 0.7) * run
-	var air := sin(time * 1.3) * 0.02
-	_coat_l.rotation = Vector3(0.10 * run + 0.07 * swish + 0.10 * kick, 0.0, 0.05 * run + air + 0.05 * kick)
-	_coat_r.rotation = Vector3(0.10 * run - 0.07 * swish + 0.10 * kick, 0.0, -0.05 * run + air - 0.05 * kick)
-	_coat_b.rotation = Vector3(0.20 * run + 0.05 * absf(swish) + 0.16 * kick, 0.0, 0.08 * swish + air)
+	var swish := sin(gait_phase - 0.86) * run
+	var air := sin(time * 1.3) * 0.02 if not dying else 0.0
+	_coat_l.rotation = Vector3(0.10 * run + 0.17 * swish + 0.10 * kick, 0.0, 0.05 * run + air + 0.05 * kick)
+	_coat_r.rotation = Vector3(0.10 * run - 0.17 * swish + 0.10 * kick, 0.0, -0.05 * run + air - 0.05 * kick)
+	_coat_b.rotation = Vector3(0.20 * run + 0.05 * absf(swish) + 0.16 * kick, 0.0, 0.21 * swish + air)
 
 
-## The reload: the breech drops open, her left hand goes back to the rack,
-## brings a shell round to the breech, and the breech snaps shut.
+## Two passes. Lift the cannon across the belt so the open port is
+## within reach, then carry the round outside the shoulder and across.
 func _loading() -> void:
 	if _reload < 0.0:
 		return
 	var t := clampf(_reload, 0.0, 1.0)
-	var open := ease01(t / 0.12) * (1.0 - ease01((t - 0.86) / 0.08))
-	_breech.rotation.x = -1.5 * open
-	# Two trips to the rack; the last stroke rams the breech shut.
 	var trip := fposmod(t * 2.0, 1.0)
-	var back := ease01(trip / 0.34) * (1.0 - ease01((trip - 0.46) / 0.34))
-	var off := ease01(t / 0.10) * (1.0 - ease01((t - 0.90) / 0.10))
-	_loose_l = off
-	_free_l = Vector3(lerpf(-0.55, 0.55, back), lerpf(0.0, -0.3, back), lerpf(-0.62, 0.1, back))
-	_loader.visible = off > 0.5 and trip > 0.4 and trip < 0.86
-	_gun.rotation.x -= 0.16 * open
-	var ram := sin(PI * clampf((t - 0.84) / 0.10, 0.0, 1.0))
-	_gun.position.y -= 0.03 * ram
-	head.rotation.y -= 0.35 * open
-	head.rotation.x += 0.22 * open
-	torso.rotation.y += 0.10 * open * (1.0 - back) - 0.08 * back
+	var open := ease01(t / 0.12) * (1.0 - ease01((t - 0.86) / 0.08))
+	var ram := sin(PI * clampf((t - 0.86) / 0.09, 0.0, 1.0))
+	var reach := ease01(trip / 0.30) * (1.0 - ease01((trip - 0.38) / 0.40))
+	_breech.rotation.x = -1.5 * open + 0.24 * ram
+	_gun.position += Vector3(0.14, 0.11, 0.23) * open + Vector3(0, -0.045, 0.02) * ram
+	_gun.rotation.x -= 0.26 * open
+	_gun.rotation.y -= 0.28 * open
+	_rack.rotation.z = -0.18 * reach
+	_rack.position += Vector3(0.065, 0.12, 0.015) * reach
+	head.rotation.y += (0.90 * reach - 0.56) * open
+	head.rotation.x += 0.28 * open
+	torso.rotation.y += (0.18 - 0.48 * reach) * open
+	torso.rotation.x += 0.09 * open + 0.065 * ram
+	_coat_b.rotation.x += 0.16 * ram
+	_loose_l = ease01(t / 0.09) * (1.0 - ease01((t - 0.875) / 0.085))
+	_loader.visible = trip >= 0.32 and trip < 0.82
+	# Pause at either end so contact survives the faster reload upgrade.
+	var fetch := ease01(trip / 0.30)
+	var feed := ease01((trip - 0.36) / 0.41)
+	var u := fetch - feed
+	var rack := _rack.transform * _shells[SHELLS - 1].position
+	var port := _gun.transform * _breech.position
+	var over := Vector3(0.58, 0.30, 0.38) if trip < 0.32 else Vector3(0.41, 0.69, 0.48)
+	_round_at = port.bezier_interpolate(over, Vector3(0.58, 0.78, 0.04), rack, u)
+	_round_turn = Basis(Vector3.RIGHT, 1.45 * (1.0 - u))
 
 
 ## The ability poses, over the walk and idle.
 func _cast_pose(blade: float) -> void:
 	var t := cast_t()
-	var w := cast_env()
 	match cast_key:
 		"Q":
-			# Both Sides: she turns side-on, so the cannon lies straight across
-			# the aim, and takes the kick along the line of fire.
-			var turn := ease01(t / 0.14) * (1.0 - ease01((t - 0.62) / 0.38))
-			var jolt := ease01((t - 0.10) / 0.06) * (1.0 - ease01((t - 0.18) / 0.4))
-			hips.rotation.y -= 1.15 * turn
-			torso.rotation.y -= (PI * 0.5 - 1.15) * turn
-			head.rotation.y += 1.25 * turn
-			leg_l.rotation.x -= 0.32 * turn
-			leg_r.rotation.x += 0.32 * turn
-			hips.position.y -= 0.06 * turn
-			_gun.rotation.x = lerpf(_gun.rotation.x, 0.0, turn) - 0.14 * jolt
-			_gun.position += Basis(Vector3.UP, blade) * Vector3(0, 0, -0.12 * jolt)
-			_coat_l.rotation.z += 0.5 * jolt
-			_coat_r.rotation.z -= 0.5 * jolt
-			_coat_b.rotation.x += 0.35 * jolt
+			# Pivot about the lead heel. The second broadside checks the
+			# first one's kick along the same transverse axis.
+			var turn := ease01(t / 0.20) * (1.0 - ease01((t - 0.53) / 0.47))
+			var volley := ease01((t - 0.12) / 0.10) * (1.0 - ease01((t - 0.22) / 0.25))
+			var rock := volley - 0.68 * sin(PI * clampf((t - 0.36) / 0.39, 0, 1))
+			hips.rotation.y -= 0.87 * turn
+			torso.rotation.y -= (PI * 0.5 - 0.87) * turn
+			hips.position.x += 0.13 * rock
+			torso.rotation.x -= 0.17 * rock
+			head.rotation.y += 1.13 * turn
+			leg_l.rotation.x -= 0.36 * turn
+			leg_r.rotation.x += 0.36 * turn
+			hips.position.y -= 0.064 * turn
+			_gun.rotation.x = lerpf(_gun.rotation.x, 0.0, turn) - 0.10 * volley
+			_gun.position += Basis(Vector3.UP, blade) * Vector3(0, 0.06 * turn, -0.115 * rock)
+			_coat_l.rotation.z += 0.42 * volley
+			_coat_r.rotation.z -= 0.42 * volley
+			_coat_b.rotation.z -= 0.41 * rock
 		"W":
-			# Fresh Rack: the whole rack swings off her back, round her right
-			# side to the open breech, and slams home.
-			var out := ease01(t / 0.30) * (1.0 - ease01((t - 0.60) / 0.36))
-			var slam := sin(PI * clampf((t - 0.30) / 0.16, 0.0, 1.0))
-			var around := Basis(Vector3.UP, 1.05 * out)
-			_rack.position = around * (RACK_AT + Vector3(0, -0.10 * out, -0.16 * out))
-			_rack.rotation = Vector3(0.0, 1.05 * out, -0.5 * out)
-			_breech.rotation.x = -1.5 * out
-			_loose_l = maxf(_loose_l, 0.0)
-			torso.rotation.y += 0.38 * out * w - 0.55 * slam * w
-			hips.position.y -= 0.05 * slam
-			_gun.rotation.x -= 0.22 * out * w - 0.30 * slam * w
-			head.rotation.y -= 0.6 * out * w
-			head.rotation.x += 0.25 * out * w
+			# The outside slot comes around the right shoulder, catches
+			# the open port and kicks the weight down through her knees.
+			var out := ease01(t / 0.20) * (1.0 - ease01((t - 0.54) / 0.43))
+			var slam := sin(PI * clampf((t - 0.19) / 0.23, 0.0, 1.0))
+			_gun.rotation.x += -0.22 * out + 0.28 * slam
+			_gun.position.y += 0.08 * out - 0.06 * slam
+			_breech.rotation.x = -1.5 * out * (1.0 - ease01((t - 0.30) / 0.16))
+			_rack.rotation = Vector3(0.0, 0.76 * out, -1.18 * out)
+			var seat := _gun.transform * _breech.position - _rack.basis * _shells[4].position
+			_rack.position = RACK_AT.lerp(seat, out) + Vector3(-0.33, 0.10, -0.16) * sin(PI * out)
+			torso.rotation.y += 0.38 * out - 0.44 * slam
+			hips.position.y -= 0.047 * slam
+			head.rotation.y -= 0.70 * out
+			head.rotation.x += 0.28 * out
+			_coat_b.rotation.x += 0.36 * slam
 		"E":
-			# Hard To Port: a low slide on one long leg, leaning away from the
-			# way she goes, the coat streaming after her.
-			var low := ease01(t / 0.16) * (1.0 - ease01((t - 0.62) / 0.36))
-			hips.position.y -= 0.24 * low
-			hips.position.x += 0.10 * _slide * low
-			hips.rotation.z += 0.30 * _slide * low
-			torso.rotation.z -= 0.20 * _slide * low
-			head.rotation.z -= 0.10 * _slide * low
-			leg_l.rotation.z += (0.55 if _slide > 0.0 else 0.20) * low - 0.30 * _slide * low
-			leg_r.rotation.z -= (0.55 if _slide < 0.0 else 0.20) * low + 0.30 * _slide * low
-			_coat_l.rotation.z += 0.75 * low if _slide < 0.0 else -0.12 * low
-			_coat_r.rotation.z -= 0.75 * low if _slide > 0.0 else -0.12 * low
-			_coat_b.rotation.z -= 0.45 * _slide * low
-			_coat_b.rotation.x += 0.2 * low
+			var low := ease01(t / 0.18) * (1.0 - ease01((t - 0.58) / 0.42))
+			var trail := ease01((t - 0.045) / 0.21) * (1.0 - ease01((t - 0.67) / 0.33))
+			hips.position.x += 0.12 * _slide * low
+			hips.position.y += cos(0.72 * low) - 1.0
+			torso.rotation.z += 0.32 * _slide * low
+			head.rotation.z -= 0.31 * _slide * low
+			var lead := leg_l if _slide > 0 else leg_r
+			var trail_leg := leg_r if _slide > 0 else leg_l
+			lead.rotation.z += 0.72 * _slide * low
+			trail_leg.rotation.z -= 0.34 * _slide * low
+			trail_leg.rotation.x += acos(clampf(cos(0.72 * low) / cos(0.34 * low), 0, 1))
+			_gun.rotation.x -= 0.16 * low
+			_coat_l.rotation.z += (0.86 if _slide < 0.0 else 0.32) * trail
+			_coat_r.rotation.z -= (0.86 if _slide > 0.0 else 0.32) * trail
+			_coat_b.rotation.z -= 0.55 * _slide * trail
+			_coat_b.rotation.x += 0.36 * trail
 		"R":
-			# Rolling Barrage: feet planted wide, left arm up; it drops for
-			# every row and climbs again.
-			_calling = ease01(t / 0.08) * (1.0 - ease01((t - 0.90) / 0.10))
-			var beat := fposmod(t * cast_len, row_time) / row_time
-			var drop := ease01(beat / 0.26) * (1.0 - ease01((beat - 0.42) / 0.5))
+			# Each order is a high preparation, a cut and a shorter recovery.
+			# Use the kit's interval for both the six and eight row versions.
+			var rows := t * cast_len / row_time
+			var beat := fposmod(rows, 1.0)
+			var force := floorf(rows) * row_time / cast_len
+			_calling = ease01(t / 0.05) * (1.0 - ease01((t - 0.93) / 0.07))
+			var drop := ease01((beat - 0.20) / 0.36) * (1.0 - ease01((beat - 0.59) / 0.41))
 			_loose_l = _calling
-			_free_l = Vector3(lerpf(-3.0, -1.55, drop), 0.0, lerpf(0.12, -0.12, drop))
-			leg_l.rotation.x -= 0.34 * _calling
-			leg_r.rotation.x += 0.30 * _calling
-			leg_l.rotation.z += 0.10 * _calling
-			leg_r.rotation.z -= 0.10 * _calling
-			hips.position.y -= 0.07 * _calling
-			torso.rotation.y += 0.16 * drop * _calling
-			torso.rotation.x += (0.10 * drop - 0.10) * _calling
-			head.rotation.x -= (0.12 - 0.10 * drop) * _calling
-			_gun.rotation.x -= 0.20 * _calling
-			_coat_b.rotation.x += (0.14 + 0.14 * drop) * _calling
-			_coat_l.rotation.z += 0.10 * _calling
-			_coat_r.rotation.z -= 0.10 * _calling
+			_free_l = Vector3(-2.92 + (1.40 + 0.55 * force) * drop, 0.22, 0.42 - 0.34 * drop)
+			leg_l.rotation.x -= 0.33 * _calling
+			leg_r.rotation.x += 0.33 * _calling
+			leg_l.rotation.z += 0.15 * _calling
+			leg_r.rotation.z -= 0.15 * _calling
+			hips.position.y = lerpf(hips.position.y, cos(0.33 * _calling) * cos(0.15 * _calling), _calling)
+			var order := drop * _calling * (0.66 + 0.55 * force)
+			torso.rotation.y += 0.30 * order
+			torso.rotation.x += 0.22 * order - 0.12 * _calling
+			head.rotation.x += 0.04 * _calling - 0.12 * order
+			_gun.rotation.x -= 0.24 * _calling
+			_coat_b.rotation.x += 0.14 * _calling + 0.29 * order
+			_coat_l.rotation.z += 0.20 * _calling
+			_coat_r.rotation.z -= 0.20 * _calling
 
 
 ## Which side she is moving to, from the ground she covers.
@@ -328,6 +424,15 @@ func _watch_slide() -> void:
 ## Puts both hands on the cannon where it is now; an arm that is loose hangs
 ## in its free pose instead. GunAim calls this again after it levels the gun.
 func hold_gun() -> void:
+	if time > 0.0 and _loose_r == 0.0:
+		# Recoil stops against her shoulder before the rear hand runs
+		# out of reach. Preserve the barrel direction set by GunAim.
+		var limit := HALF_ARM * 1.99 + 0.059
+		var right := _gun.transform * (GRIP_R + WRIST_R) - arm_r.position
+		_gun.position += right.limit_length(limit) - right
+		if _loose_l == 0.0:
+			var left := _gun.transform * (GRIP_L + WRIST_L) - arm_l.position
+			_gun.position += left.limit_length(limit) - left
 	_hold(arm_l, hand_l, _reach_l, _fore_l, _palm_l, GRIP_L, WRIST_L, ELBOW_L, _loose_l, _free_l, _grip_basis_l())
 	_hold(arm_r, hand_r, _reach_r, _fore_r, _palm_r, GRIP_R, WRIST_R, ELBOW_R, _loose_r, _free_r, _grip_basis_r())
 
@@ -354,7 +459,14 @@ func _hold(arm: Node3D, hand: Node3D, reach: Node3D, fore: Node3D, palm: Node3D,
 	var held := Transform3D(gun.basis * fist, gun * grip)
 	var wrist := gun * (grip + wrist_off)
 	var pole := out
-	if loose > 0.0:
+	if palm == _palm_l and _hand_mix > 0.0:
+		loose = _target_loose
+	if palm == _palm_l and _feeding:
+		var carry := Transform3D(_round_turn, _round_at - _round_turn * _loader.position)
+		held = held.interpolate_with(carry, loose)
+		wrist = wrist.lerp(carry * Vector3(0, 0.065, 0), loose)
+		pole = out.lerp(Vector3(1, -0.42, 0.1), loose)
+	elif loose > 0.0:
 		# Free: the straight arm's line, the elbow relaxed a little.
 		var turn := Basis.from_euler(free)
 		var hang := from + turn * Vector3(0, -HALF_ARM * 1.93, 0)
@@ -362,6 +474,9 @@ func _hold(arm: Node3D, hand: Node3D, reach: Node3D, fore: Node3D, palm: Node3D,
 		held = held.interpolate_with(open, loose)
 		wrist = wrist.lerp(hang, loose)
 		pole = out.lerp(turn * Vector3(0, 0, -1), loose)
+	if palm == _palm_l and _old_loose > 0.0 and _hand_mix > 0.0:
+		held = held.interpolate_with(_old_hand, _hand_mix)
+		wrist = wrist.lerp(_old_hand * Vector3(0, 0.065, 0), _hand_mix)
 	var full := HALF_ARM * 1.99
 	var d := maxf(from.distance_to(wrist), 0.08)
 	var dir := (wrist - from) / d
@@ -390,26 +505,40 @@ static func _limb_basis(up: Vector3, side: Vector3) -> Basis:
 	return Basis(x, y, x.cross(y))
 
 
-## Death: her hands come off and the cannon drops and rolls to her right.
+## Release first, then a short free fall and a roll on the barrel hoops.
 func _death_extra(d: float) -> void:
-	var release := ease01((d - 0.12) / 0.3)
-	var fall := ease01((d - 0.16) / 0.42)
+	var release := ease01((d - 0.09) / 0.15)
+	var fall := ease01((d - 0.16) / 0.34)
+	var remaining := 1.0 - clampf((d - 0.50) / 0.36, 0, 1)
+	var roll := 1.0 - remaining * remaining
+	var land := ease01((d - 0.25) / 0.45)
+	var bounce := sin(PI * clampf((d - 0.50) / 0.12, 0, 1))
+	# Leave clearance for the shell rack and the back of the helmet.
+	rotation.x = -PI * 0.5 * land
+	position.y = 0.30 * land
+	hips.position.y = 1.0 - 0.10 * ease01(d / 0.40) * (1.0 - land)
+	torso.rotation = Vector3(-0.09 * land, -BLADE * (1.0 - fall), 0)
+	head.rotation = Vector3(0.14 * land, BLADE * (1.0 - fall) + 0.23 * land, 0)
+	# The heels settle below the rack, which props up her shoulders.
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.23, land)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.24, land)
+	leg_l.rotation.z = 0.17 * land
+	leg_r.rotation.z = -0.24 * land
 	_loose_l = release
 	_loose_r = release
-	# Her arms fall open on the floor.
-	_free_l = arm_l.rotation.lerp(Vector3(0.25, 0.0, 0.95), fall)
-	_free_r = arm_r.rotation.lerp(Vector3(0.25, 0.0, -0.95), fall)
-	# Resting place in model space, on the floor beside her.
+	_free_l = Vector3(0.18, 0, 1.24 - 0.27 * land)
+	_free_r = Vector3(0.23, 0, -0.48 - 0.39 * land)
 	var chest := hips.transform * torso.transform
-	var held := chest * _gun.transform
-	var rest := Transform3D(Basis(Vector3.UP, -0.15) * Basis(Vector3.BACK, 0.5 * fall), Vector3(-0.66, 0.13, -0.80))
-	# The body tips back about its feet: undo that so the cannon stays level.
-	var lying := transform.basis.orthonormalized().inverse()
-	rest = Transform3D(lying, lying * -Vector3(0, position.y, 0)) * rest
+	var spin := Basis(Vector3.UP, -0.22 + 0.30 * roll) * Basis(Vector3.BACK, 0.20 - 1.38 * roll)
+	var rest := Transform3D(spin, Vector3(-0.48 - 0.22 * roll, 0.155 + 0.065 * bounce, -0.74 - 0.33 * roll))
+	var root := Transform3D(basis, Vector3(0, position.y, 0))
+	var held := root * chest * _gun.transform
 	var at := held.interpolate_with(rest, fall)
-	_gun.transform = chest.affine_inverse() * at
-	_coat_l.rotation = Vector3(0, 0, 0.30 * fall)
-	_coat_r.rotation = Vector3(0, 0, -0.30 * fall)
+	at.origin.x -= 0.075 * sin(PI * fall)
+	_gun.transform = (root * chest).affine_inverse() * at
+	_coat_l.rotation = Vector3(0, 0, 0.36 * fall)
+	_coat_r.rotation = Vector3(0, 0, -0.32 * fall)
 	_coat_b.rotation = Vector3(-0.1 * fall, 0, 0)
 	_muzzle_mat.emission_energy_multiplier = 0.9 * (1.0 - fall)
+	_crossfade()
 	hold_gun()
