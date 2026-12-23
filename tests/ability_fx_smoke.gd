@@ -620,6 +620,9 @@ func _test_champion(d: ChampionData) -> void:
 	for k in p.ability_order:
 		var a: AbilityData = p.abilities[k]
 		var me := Vector3(-6, 0, 0)
+		for held in [ally, enemy]:
+			if held.carry != null:
+				held.carry.finish("test")  # still riding from the key before
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
 		var gap := 4.0
