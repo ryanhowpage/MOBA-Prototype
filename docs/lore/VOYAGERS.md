@@ -126,6 +126,20 @@ The war turned the job inside out. Now the doors Breach goes through belong to p
 
 **Ties:** Goes through every hole Regolith cracks open; leaves stunned targets for Coil's magnets; Salvor has hauled Breach out of more wrecks than either will admit.
 
+## Broadside, The Gunnery Officer
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Gunpost Five and the Castellan cruiser Concord | None yet |
+
+**In-game lore:** Broadside turned a cruiser sideways against orders and fired all forty-eight of its guns at once. She kept one of them.
+
+Broadside commanded the port guns on the Castellan cruiser Concord (Castellan is the neutral navy that keeps the trade lanes open). On February 11, 3805 the Brannock raiders rammed Concord at Gunpost Five and wrecked her forward guns. Fleet orders say a cruiser faces the enemy at all times. Broadside took the bridge from a stunned captain, turned the ship sideways and fired all forty-eight side guns at once. Four raider ships broke up and the fifth surrendered.
+
+Grand Admiral Voss sat on her trial for leaving formation. The panel fined her one month's pay, promoted her, and rewrote the order, which now carries her initials in the margin. She kept one gun from the port deck as a carry weapon. It has five shells in its rack because that is how many she had left when the raiders gave up.
+
+**Ties:** Grand Admiral Voss, who fined her a month's pay and promoted her.
+
 ## Bulkhead, Living blast door
 
 | Class | Faction | Base | Bonds |

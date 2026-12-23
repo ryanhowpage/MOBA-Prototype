@@ -961,6 +961,86 @@
       "recommended": false
     }
   ],
+  "broadside": [
+    {
+      "id": "6eecef390a403eeb",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "armor_breaker",
+        "crimson_reaver",
+        "rending_edge",
+        "storm_bow",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a9962e9850c15377",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "cycle_edge",
+        "arc_driver",
+        "armor_breaker",
+        "rending_edge",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a8ef997cf03e9ac6",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "cycle_edge",
+        "arc_driver",
+        "armor_breaker",
+        "shardglass_repeater",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "cd159dd3795db657",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "armor_breaker",
+        "deadeye_scope",
+        "rending_edge",
+        "storm_bow",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "97238b95d0ddecd6",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "armor_breaker",
+        "crimson_reaver",
+        "rending_edge",
+        "storm_bow",
+        "cutthroat_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "86f8856aa6d9b418",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "coup_blade",
+        "crimson_reaver",
+        "rending_edge",
+        "storm_bow",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    }
+  ],
   "bulkhead": [
     {
       "id": "d624f1bb65e3962d",

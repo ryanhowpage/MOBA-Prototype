@@ -4481,6 +4481,7 @@
 		"orrery": -0.0857,
 		"parsec": -0.15,
 		"payload": 0.1618,
+		"broadside": 0.0,
 		"perihelion": 0.0455,
 		"photon": 0.0373,
 		"quasar": -0.0574,
