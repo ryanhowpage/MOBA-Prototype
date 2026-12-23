@@ -322,7 +322,9 @@ signal disconnected
 ##      (core/reports.gd).
 ## 146: Top Plays after a match (_top_play, and `plays` on _match_over).
 ## 147: a player from the queue names their match in rpc_hello.
-const PROTOCOL_VERSION := 147
+## 148: "recap" says when an execute ended the fight, and its Others row
+##      lists damage by type.
+const PROTOCOL_VERSION := 148
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
