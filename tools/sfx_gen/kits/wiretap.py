@@ -60,6 +60,12 @@ def attack_hit(r):
     return room(r, mix(thump(0.13, 210, 85, 0.035), pulse(r, 0.16, TONE * 0.75, 0.9) * 0.6, smack(r, 0.05, 900, 6000, 0.01) * 0.7, arc(r, 0.12, 0.3) * 0.25), "tight")
 
 
+@sound("champions/wiretap_attack", "attack")
+def plain_attack(r):
+    # Only heard where the three takes above aren't there; every Voyager has one.
+    return attack(r)
+
+
 @sound("champions/wiretap_q")
 def say_again(r):
     # Out goes the pulse, clean and loud, with the key that recorded it clicking behind.
@@ -152,3 +158,11 @@ def fall(r):
     head = mix(thump(0.3, 120, 48, 0.09) * 1.5, strike(r, "steel", 410, 0.6, 0.7, 0.6) * 0.7, key(r, 0.6))
     flap = smack(r, 0.03, 1300, 7000, 0.006) * 0.3
     return room(r, mix(reel(r, 1.25, 2.4, 0.22, 0.42), at(knees, 0.6), at(head, 1.3), at(flap, 1.5), at(flap, 1.68) * 0.7, at(flap, 1.92) * 0.45), "deck", 0.18)
+
+
+@sound("champions/wiretap_death", "land")
+def death(r):
+    # The line goes dead: one last tone sags as the reel stops, the tape runs off the end and the key lets go.
+    d = 1.0
+    sag = speaker(tone(glide(d, TONE, 120)) * line(d, (0, 0), (0.01, 0.8), (0.7, 0.5), (d, 0)), 2.0)
+    return cut(room(r, mix(key(r), sag * 0.7, reel(r, 0.9, 1.8, 0.15, 0.5), at(hiss(r, 0.6, 0.25), 0.7), at(key(r, 0.6), 1.15)), "deck", 0.18), 1.6, 0.4)

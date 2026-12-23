@@ -22,6 +22,8 @@ static var _quad: QuadMesh
 class Blocks extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## How high it stands off the deck.
+	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
@@ -151,6 +153,7 @@ static func blocks(root: Node3D, all: Array, life: float, tones := 0.0) -> Block
 	out.name = "Blocks"
 	out.multimesh = mm
 	out.custom_aabb = reach.grow(0.5)
+	out.tall = reach.end.y
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.mat = ShaderMaterial.new()
 	out.mat.shader = NOISE
@@ -221,6 +224,18 @@ func _frames(root: Node3D, aim: Vector3, sc: float, colors := LINE) -> void:
 
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
+		"call_back":
+			StrandFx.up(root, _square(), LINE, [[StrandFx.facing(Vector3(0, 1.15, 0) * sc, 0.7 * sc), 0.0, 0.11], [StrandFx.facing(Vector3(0, 1.15, 0) * sc, 1.05 * sc), 0.05, 0.08]], 0.26, {"swell": Vector2(0.4, 1.0), "taper": 0.0})
+		"busy_cells":
+			# The key goes down and the first of the noise jumps out round it.
+			var ring := []
+			for i in 7:
+				var a := TAU * i / 7.0 + 0.3
+				ring.append([Vector3(cos(a), 0, sin(a)) * 0.7 * sc, Vector3(0.24, 0.5 + 0.7 * RiseFx.odd(i * 5), 0.24) * sc, 0.03 * i])
+			blocks(root, ring, 0.34)
+		"fast_forward":
+			# A turn of tape whips off the reel.
+			StrandFx.up(root, StrandFx.helix(1.4, 0.7), [TAPE.darkened(0.3), TAPE_LIGHT, GREEN], [[Transform3D(Basis.from_scale(Vector3(0.75, 1.7, 0.75) * sc), Vector3(0, 0.2, 0)), 0.0, 0.2]], 0.45, {"spin": 9.0, "taper": 0.5})
 		"reel_plan":
 			screen(root, null, Vector3(0, 1.5, 0) * sc, 1.5 * sc, 0.6, {"turn": -16.0, "strength": 0.75})
 

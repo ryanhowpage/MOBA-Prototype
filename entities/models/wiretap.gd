@@ -74,7 +74,7 @@ func _build() -> void:
 		"fidget": "tilt", "fidget_every": 5.6, "fidget_len": 2.1,
 		"bounce": 0.12, "hip_roll": 0.42, "swagger": 1.15, "nod": -0.1,
 		"atk_lean": 0.22, "atk_twist": 0.34, "atk_follow": 3.3,
-		"cast_snap": 2.7, "cast_accent": "lean", "cast_amp": 0.4,
+		"cast_snap": 2.7, "cast_accent": "dip", "cast_amp": 0.4,
 	})
 	head.position = Vector3(0, 0.66, 0)
 	_lens_mat = DarkRelay.glow_mat(LENS, LENS_GLOW)
