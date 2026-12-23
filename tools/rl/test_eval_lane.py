@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import eval_lane as ev
+import run_training
 
 
 def fixture():
@@ -105,6 +106,16 @@ class EvaluationTests(unittest.TestCase):
                 if path == checkpoint:
                     torch.testing.assert_close(target.policy.predict_values(new_obs),
                                                source.policy.predict_values(old_obs))
+
+    def test_widen_actor_keeps_old_inputs(self):
+        actor = {"obs_names": ["a", "b"], "mean": [1, 2], "std": [3, 4],
+                 "layers": [{"w": [[1, 2], [3, 4]], "b": [5, 6]}, {"w": [[1], [1]], "b": [0]}]}
+        wide = run_training.widen_actor(actor, ["a", "new", "b"])
+        self.assertEqual(wide["mean"], [1, 0, 2])
+        self.assertEqual(wide["std"], [3, 1, 4])
+        self.assertEqual(wide["layers"][0]["w"], [[1, 2], [0, 0], [3, 4]])
+        with self.assertRaises(ValueError):
+            run_training.widen_actor(actor, ["b", "a"])
 
     def test_revive_silent_units(self):
         import gymnasium as gym

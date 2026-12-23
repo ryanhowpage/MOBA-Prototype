@@ -33,6 +33,21 @@ def merge_reports(reports):
     return result
 
 
+def widen_actor(actor, names):
+    """Give an older actor zero-weight inputs for the observations it never saw, as --init does."""
+    old = actor["obs_names"]
+    if [name for name in names if name in old] != old:
+        raise ValueError("The starting policy has inputs the lane scene no longer sends")
+    index = {name: i for i, name in enumerate(old)}
+    first = actor["layers"][0]
+    empty = [0.0] * len(first["b"])
+    return dict(actor, obs_names=names,
+                mean=[actor["mean"][index[n]] if n in index else 0.0 for n in names],
+                std=[actor["std"][index[n]] if n in index else 1.0 for n in names],
+                layers=[dict(first, w=[first["w"][index[n]] if n in index else empty for n in names]),
+                        *actor["layers"][1:]])
+
+
 class Runner:
     def __init__(self, args):
         self.args = args
@@ -178,7 +193,11 @@ class Runner:
         self.args.publish.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(policy, self.args.publish / policy.name)
         after = self.evaluate("trained", policy, self.args.seeds)
-        before = self.evaluate("start", self.args.init.resolve(), self.args.start_seeds)
+        start = self.work / "start_policy.json"
+        if not start.exists():
+            names = json.loads(policy.read_text())["obs_names"]
+            start.write_text(json.dumps(widen_actor(json.loads(self.args.init.read_text()), names)))
+        before = self.evaluate("start", start, self.args.start_seeds)
         self.publish("done", cs_per_min=after, start_cs_per_min=before, steps=self.steps())
 
 
