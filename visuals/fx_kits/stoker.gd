@@ -19,6 +19,10 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	match rec.ground:
 		"shovel_arc":
 			FlameFx.light(root, FIRE, FlameFx.ring(4, 0.45 * sc, 0.55, 0.8 * sc), 0.35)
+		"coal_bed":
+			FlameFx.light(root, FIRE, FlameFx.ring(3, 0.4 * sc, 0.45, 0.6 * sc), 0.3)
+		"coal_lumps":
+			FlameFx.light(root, FIRE, FlameFx.ring(4, 0.35 * sc, 0.4, 0.6 * sc), 0.35)
 		"steam_vent":
 			PuffFx.burst(root, STEAM[0], STEAM[1], PuffFx.ring(12, 0.6 * sc, 0.6, 2.6, 0.5), 0.9, 0.55)
 		"furnace_grate":

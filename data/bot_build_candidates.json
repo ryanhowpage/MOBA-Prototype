@@ -6748,6 +6748,86 @@
       "recommended": false
     }
   ],
+  "stoker": [
+    {
+      "id": "27a01f3c1350e9cd",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "static_primer",
+        "chrono_charm",
+        "signal_jammer",
+        "thermite_codex",
+        "nebula_veil"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "2a4d5e962319d89f",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "lifeline_rig",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "gravlock_bulwark",
+        "colossus_frame"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "e188f522b30b4dd1",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "static_primer",
+        "chrono_charm",
+        "signal_jammer",
+        "thermite_codex",
+        "wellspring_orb"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7d8dced0fe3b7432",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "static_primer",
+        "chrono_charm",
+        "signal_jammer",
+        "sanctum_lens",
+        "nebula_veil"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7f33a533a0caf0ec",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "lifeline_rig",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "gravlock_bulwark",
+        "coolant_halo"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "aabbca7fe5690fbf",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "pulsar_focus",
+        "chrono_charm",
+        "signal_jammer",
+        "thermite_codex",
+        "nebula_veil"
+      ],
+      "recommended": false
+    }
+  ],
   "stowaway": [
     {
       "id": "2b73807250da367d",

@@ -81,6 +81,8 @@ kit_text = "For {duration} s, every attack counts as a Shovel Load at {share%} s
 [sub_resource type="Resource" id="passive"]
 script = ExtResource("3_passive")
 display_name = "Coal"
+trigger = "always"
+effect = "stats"
 description = "Killing something with Shovel Load adds Coal for the rest of the match: {small} for a minion or small monster, {large} for a large one. A takedown on a Voyager Shovel Load hit in the last 10 s adds {voyager}. Each Coal adds {per_coal} damage to Shovel Load ({structure_share%} of that against structures). Everyone can see your Coal."
 kit_nums = {"per_coal": 1.2, "small": 1.0, "large": 3.0, "voyager": 4.0, "structure_share": 0.5}
 

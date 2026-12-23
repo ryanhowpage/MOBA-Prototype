@@ -4495,6 +4495,7 @@
 		"shear": -0.0056,
 		"solstice": -0.0303,
 		"spall": 0.1538,
+		"stoker": 0.0,
 		"strafe": -0.0918,
 		"summit": 0.18,
 		"tachyon": 0.0753,

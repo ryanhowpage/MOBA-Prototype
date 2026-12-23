@@ -266,11 +266,12 @@ func _brace(w: float) -> void:
 	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.40, w)
 
 
-## The skirt hangs in front of the legs: the leading thigh pushes it out.
+## The skirt hangs in front of the legs. Standing, the leading thigh pushes it
+## out; walking, it rides ahead of both with a small flap in step.
 func _apron_on_legs() -> void:
-	var stride_out := (leg_l.rotation.x - leg_r.rotation.x) * 0.5
-	var lead := sqrt(stride_out * stride_out + 0.02) - sqrt(0.02) - (leg_l.rotation.x + leg_r.rotation.x) * 0.5
-	_apron.rotation.x = -maxf(lead, 0.0)
+	var lead := maxf(-minf(leg_l.rotation.x, leg_r.rotation.x), 0.0) * 0.85
+	var flap := minf(stride_scale, 1.0) * (0.34 - 0.06 * cos(2.0 * gait_phase))
+	_apron.rotation.x = -lerpf(lead, flap, move_blend)
 
 
 func _motion() -> void:
