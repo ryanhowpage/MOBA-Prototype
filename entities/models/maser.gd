@@ -67,9 +67,9 @@ func _build() -> void:
 	lean = 0.12
 	motion_style({
 		"breath_rate": 1.7, "breath": 0.7, "sway_rate": 0.8, "sway": 0.6,
-		"fidget": "tilt", "fidget_every": 6.4, "fidget_len": 2.4, "bounce": 0.2,
+		"fidget": "tilt", "fidget_every": 6.4, "fidget_len": 2.4, "bounce": 0.0,
 		"hip_roll": 0.1, "swagger": 0.8, "nod": -0.3, "crouch": 0.15,
-		"atk_lean": 0.05, "atk_recoil": 0.35, "atk_follow": 4.4,
+		"atk_lean": 0.0, "atk_recoil": 0.0, "atk_twist": 0.0, "atk_follow": 3.8,
 		"cast_snap": 2.8, "cast_accent": "brace", "cast_amp": 0.4,
 	})
 	var panel := paint2()
@@ -128,8 +128,41 @@ func on_cast(kind: String) -> void:
 		note = maxf(note, 4.0)
 
 
+# Interrupted moves carry their displacement into the next entry. On
+# death save the last live rig before ChampionModel resets the gait.
+var _barrel_turn := Vector3.ZERO
+var _previous_pulse := 0.0
+var _entry := Vector3.ZERO
+var _stock := 0.0
+var _cape_lift := 0.0
+var _start_hips: Transform3D
+var _start_torso: Transform3D
+var _start_head: Transform3D
+var _start_l: Transform3D
+var _start_r: Transform3D
+var _start_fork: Transform3D
+var _start_cape: Vector3
+var _start_dish: Vector3
+var _start_rod := 0.0
+
+
 func _pose(delta: float) -> void:
+	if dying and death_t == 0.0:
+		_start_hips = hips.transform
+		_start_torso = torso.transform
+		_start_head = head.transform
+		_start_l = leg_l.transform
+		_start_r = leg_r.transform
+		_start_fork = _fork.transform
+		_start_cape = _cape.rotation
+		_start_dish = _dish.rotation
+		_start_rod = _rod_mat.emission_energy_multiplier
+	if cast_pulse > _previous_pulse:
+		_entry = hips.position if _previous_pulse > 0.0 else Vector3.ZERO
+	_previous_pulse = cast_pulse
 	pose_humanoid()
+	if dying:
+		return
 	if time <= 0.0:
 		return
 	note = maxf(note - delta, 0.0)
@@ -137,9 +170,13 @@ func _pose(delta: float) -> void:
 	_right = 1.0
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	var held := ease01(charge * 6.0)
-	var aim := maxf(ease01(windup_blend), held)
-	var kick := ease01((0.85 - attack_kick) / 0.2) * ease01(attack_kick / 0.55)
+	# The kit clears charge on the release frame. Let the stock stay
+	# seated through that hand-off, even if the charge was cancelled.
+	_stock = move_toward(_stock, charge, delta * 5.0) if delta > 0.0 else charge
+	var held := ease01(_stock * 6.0)
+	var sight := maxf(ease01(windup_blend), ease01(attack_kick / 0.48))
+	var aim := maxf(sight, held)
+	var kick := ease01((0.81 - attack_kick) / 0.23) * ease01(attack_kick / 0.55) * (1.0 - in_phase)
 	# Side-on behind the fork, feet apart, the helmet square to the front.
 	torso.rotation.y = torso.rotation.y * 0.4 - BLADE
 	head.rotation.y = BLADE
@@ -152,25 +189,43 @@ func _pose(delta: float) -> void:
 	hips.position.y -= 0.012 * still
 	hips.position.z -= 0.045 * kick
 	# The note runs through their hands: loose on the first hit, still at five.
-	var shiver := sin(time * 71.0) * attack_kick * (1.0 - 0.85 * in_phase)
-	var tremble := sin(time * 55.0) * 0.012 * held * charge
-	var at := LOW.lerp(HIGH, maxf(aim, 0.55 * ease01(attack_kick * 1.6)))
-	at.y += 0.012 * sin(time * 1.7 - 0.6) * still + 0.012 * gait_wave(0.7)
-	at.z -= 0.09 * kick + 0.05 * held * charge
-	var pitch := lerpf(0.1 + 0.08 * run, 0.0, maxf(aim, ease01(attack_kick * 1.6))) - 0.13 * kick + 0.03 * shiver + tremble
-	var roll := 0.0
-	var swing := 0.1 * (1.0 - aim) * still * sin(time * 0.8)
+	var shiver := sin(time * 68.0) * attack_kick * (1.0 - in_phase)
+	# Keep a bend in the supporting elbow at both ends of the stride.
+	var carry := LOW + Vector3(0.035, 0.105, -0.045) * move_blend
+	var at := carry.lerp(HIGH, aim)
+	at.y += 0.016 * sin(time * 1.7 - 0.6) * still * (1.0 - aim)
+	at.z -= 0.105 * kick + 0.05 * held * _stock
+	var pitch := (0.15 - 0.09 * move_blend) * (1.0 - aim) - 0.155 * kick + 0.042 * shiver
+	var roll := 0.08 * shiver
+	var swing := 0.12 * (1.0 - aim) * still * sin(time * 0.8)
+	head.rotation.z += 0.17 * aim
+	torso.rotation.x += 0.09 * aim - 0.14 * kick
+	# Cock an ear toward the crystal. Roll it under the visor, then
+	# answer the settled note with one small, delayed nod.
+	var listen := still * (1.0 - aim) * (1.0 - cast_env())
+	var tune := flourish() * (1.0 - held)
+	var beat := flourish_t()
+	var nod := sin(PI * clampf((beat - 0.46) / 0.33, 0.0, 1.0)) * tune
+	head.rotation.z -= 0.24 * listen + 0.12 * tune
+	head.rotation.x += 0.13 * listen + 0.32 * nod
+	head.rotation.y -= 0.28 * listen
+	at.y += 0.093 * tune
+	roll += (0.76 - 0.27 * nod) * tune
+	swing += 0.26 * tune
+	pitch -= 0.29 * tune
 	var rod := 2.0 + 0.35 * sin(time * 2.6) + 1.6 * windup_blend + 3.6 * attack_kick + 1.4 * in_phase + 6.0 * charge
 	var slit := 2.6 + 1.2 * flourish() + 2.2 * charge
 	var lift := 0.0
 	var spread := 0.0
+	var brace := held * ease01(_stock) * still
 	if held > 0.0:
-		leg_l.rotation.x -= 0.12 * held * still
-		leg_r.rotation.x += 0.16 * held * still
-		head.rotation.z += 0.1 * held
+		# Shoulder the stock first, then open the stance as the note builds.
+		head.rotation.x += 0.16 * held
+		torso.rotation.z -= 0.16 * brace
+		lift += 0.42 * brace
 	if note > 0.0:
-		var ring := ease01(note / 0.5)
-		lift += 0.35 * ring
+		var ring := ease01(note / 0.5) * ease01((4.0 - note) / 0.14)
+		lift += 0.62 * ring
 		rod += 1.2 * ring
 		spread = ring
 	if cast_pulse > 0.0:
@@ -178,58 +233,71 @@ func _pose(delta: float) -> void:
 		var w := cast_env()
 		match cast_key:
 			"Q":
-				# Released: the stock slams back into the shoulder, muzzle high.
-				var hit := ease01(t / 0.07) * (1.0 - ease01((t - 0.12) / 0.6))
-				at = at.lerp(HIGH, w)
-				at.z -= 0.15 * hit
-				pitch = lerpf(pitch, -0.24 * hit, w)
-				torso.rotation.x -= 0.16 * hit
-				hips.position.z -= 0.1 * hit
-				leg_l.rotation.x -= 0.2 * w * still
-				leg_r.rotation.x += 0.24 * w * still
-				rod += 7.0 * w
-				lift += 0.7 * hit
+				# Let the beam clear before the shoulder absorbs the recoil.
+				var hit := ease01((t - 0.11) / 0.14) * (1.0 - ease01((t - 0.26) / 0.56))
+				var seat := maxf(held, ease01(t / 0.10)) * w
+				at = at.lerp(HIGH, seat)
+				at.z -= 0.14 * hit
+				pitch = lerpf(pitch, -0.27 * hit, w)
+				swing *= 1.0 - w
+				torso.rotation.x -= 0.25 * hit
+				hips.position.z -= 0.13 * hit * still
+				brace = maxf(brace, seat * still * maxf(ease01(_stock), ease01(t / 0.18)))
+				rod += 6.0 * w
+				lift += 0.78 * hit
 			"W":
 				# Rolls the grip through a quarter turn and back: the note starts.
-				var turn := ease01(t / 0.22) * (1.0 - ease01((t - 0.5) / 0.4))
-				roll = 1.35 * turn
+				var turn := ease01(t / 0.18) * (1.0 - ease01((t - 0.39) / 0.53))
+				roll = (1.65 - 0.36 * t) * turn
+				swing += 0.32 * turn
+				head.rotation.z -= 0.27 * turn
+				torso.rotation.z -= 0.19 * turn
 				at = at.lerp(HIGH + Vector3(0.0, 0.02, 0.05), turn)
 				pitch = lerpf(pitch, -0.12, turn)
 				torso.rotation.x -= 0.1 * turn
 				head.rotation.x -= 0.12 * turn
-				lift += 0.9 * turn
+				lift += 0.73 * turn
 				slit += 3.0 * turn
 				rod += 3.0 * turn
 			"E":
 				# Fork at the floor, then both boots leave it.
-				var stab := ease01(t / 0.09)
-				var fly := sin(PI * clampf((t - 0.08) / 0.8, 0.0, 1.0))
-				var land := ease01((t - 0.62) / 0.3)
-				var down := stab * (1.0 - land)
-				at = at.lerp(Vector3(-0.2, 0.42, 0.1), down)
-				pitch = lerpf(pitch, 1.0, down)
-				torso.rotation.x += 0.22 * down
-				head.rotation.x -= 0.1 * down
-				hips.position.y += 0.34 * fly
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.55, fly)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.1, fly)
-				lift += 1.0 * fly
+				var stab := ease01(t / 0.14)
+				var air := clampf((t - 0.14) / 0.68, 0.0, 1.0)
+				var fly := 4.0 * air * (1.0 - air)
+				var down := stab * (1.0 - ease01((t - 0.33) / 0.58))
+				var land := sin(PI * clampf((t - 0.77) / 0.23, 0.0, 1.0))
+				at = at.lerp(Vector3(-0.18, 0.30, 0.15), down)
+				pitch = lerpf(pitch, 1.22, down)
+				swing *= 1.0 - down
+				torso.rotation.x += 0.32 * down - 0.52 * fly + 0.19 * land
+				head.rotation.x -= 0.17 * down
+				hips.position.y += 0.40 * fly - 0.057 * land - 0.05 * down
+				hips.position.z -= 0.24 * fly * still
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.86, fly)
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.28, fly)
+				leg_r.position.y += 0.12 * fly
+				lift += 1.28 * fly
 				rod += 6.0 * (1.0 - ease01((t - 0.1) / 0.3))
 			"R":
 				# Plants the aim and lets the fork do the listening.
-				var plant := ease01(t / 0.16) * w
+				var plant := ease01(t / 0.12) * w
 				at = at.lerp(HIGH, plant)
 				pitch = lerpf(pitch, 0.0, plant)
-				leg_l.rotation.x -= 0.26 * plant * still
-				leg_r.rotation.x += 0.3 * plant * still
-				leg_l.rotation.z += 0.08 * plant
-				leg_r.rotation.z -= 0.08 * plant
+				brace = maxf(brace, plant * still)
+				swing *= 1.0 - plant
+				head.rotation.z += 0.24 * plant
+				torso.rotation.z += 0.20 * plant
 				torso.rotation.x += 0.08 * plant
-				roll = 0.05 * sin(time * 40.0) * plant
+				roll *= 1.0 - plant
 				spread = maxf(spread, plant)
-				lift += 0.5 * plant
+				lift += (0.90 + 0.16 * sin(PI * t)) * plant
 				rod += 7.0 * plant
 				slit += 3.0 * plant
+	leg_l.rotation.z += 0.29 * brace
+	leg_r.rotation.z -= 0.23 * brace
+	hips.position.y -= 0.063 * brace
+	if cast_pulse > 0.0 and cast_t() < 0.16 and _entry != Vector3.ZERO:
+		hips.position = _entry.lerp(hips.position, ease01(cast_t() / 0.16))
 	if stunned:
 		pitch += 0.35
 		at = LOW
@@ -238,32 +306,49 @@ func _pose(delta: float) -> void:
 	for i in _collars.size():
 		# Hold The Note: the collars run up the prongs, one after the other.
 		var rest: float = COLLARS[i]
-		var slide := fposmod(time * 1.6 + i / 3.0, 1.0)
-		_collars[i].position.z = lerpf(rest, 0.56 + 0.52 * ease01(slide), spread)
+		var slide := 0.5 - 0.5 * cos(time * 10.0 - i * 0.92)
+		_collars[i].position.z = rest + spread * (0.18 * slide - 0.024)
 	_rod_mat.emission_energy_multiplier = rod
 	_rod_mat.emission = GREEN.lerp(Color.WHITE, clampf(0.45 * in_phase + 0.5 * charge, 0.0, 0.8))
 	_slit_mat.emission_energy_multiplier = slit
-	_trail(run, kick, lift)
+	_cape_lift = lerpf(_cape_lift, lift, 1.0 - exp(-delta * 17.0)) if delta > 0.0 else lift
+	_trail(run, kick, _cape_lift)
 
 
 ## Puts the fork at `at` (chest space), pointing where the Voyager faces but
 ## for `turn`, whatever the chest is doing.
 func _place_fork(at: Vector3, turn: Vector3) -> void:
-	_fork.position = at
+	_barrel_turn = turn
 	_fork.basis = (hips.basis * torso.basis).inverse() * Basis.from_euler(turn)
+	# A steep floor shot can put the forward grip beyond the elbow's
+	# reach. Slide the stock toward that shoulder without changing aim.
+	var reach := UPPER + FORE + SHOULDER_GIVE - 0.006
+	var forward := at + _fork.basis * GRIP_L - arm_l.position
+	at += forward.limit_length(reach) - forward
+	var rear := at + _fork.basis * GRIP_R - arm_r.position
+	_fork.position = at + (rear.limit_length(reach) - rear)
 
 
 func _trail(run: float, kick: float, lift: float) -> void:
 	var drift := sin(time * 1.9 - 0.4)
-	_cape.rotation = Vector3(0.05 + 0.025 * drift + 0.35 * run + 0.1 * kick + 0.75 * lift + 0.05 * gait_wave(-1.1),
-		0.0, 0.05 * gait_wave(-0.8) + 0.02 * drift)
+	_cape.rotation = Vector3(0.05 + 0.025 * drift + 0.56 * run + 0.16 * kick + 0.82 * lift + 0.10 * gait_wave(-1.1),
+		0.0, 0.15 * gait_wave(-0.8) + 0.02 * drift)
 	# The dish hunts, stops, hunts again; it swings to the front for a shot.
-	var hunt := (floorf(time / 2.3) * 1.9 + ease01(fmod(time, 2.3) / 0.6) * 1.9) if lift <= 0.0 else 0.0
-	_dish.rotation = Vector3(0.55 + 0.1 * drift, 0.7 * sin(hunt) + BLADE, -0.35).lerp(Vector3(1.15, BLADE, 0.0), clampf(lift, 0.0, 1.0))
+	var hunt := (floorf(time / 2.3) * 1.9 + ease01(fmod(time, 2.3) / 0.6) * 1.9)
+	_dish.rotation = Vector3(0.55 + 0.1 * drift, 1.07 * sin(hunt) + BLADE, -0.35).lerp(Vector3(1.15, BLADE, 0.0), clampf(lift, 0.0, 1.0))
 
 
 func _motion() -> void:
 	super()
+	if time > 0.0:
+		# The shared gait and flourish have moved the shoulders since _pose.
+		# Counter the vertical travel at the stock before solving both arms.
+		var at := _fork.position
+		var carry := move_blend * (1.0 - cast_env())
+		var chest := hips.transform * torso.transform
+		var rise := hip_height + at.y - (chest * at).y
+		at += chest.basis.inverse() * Vector3.UP * rise * carry
+		_place_fork(at, _barrel_turn)
 	hold_gun()
 
 
@@ -319,20 +404,27 @@ func _hold(arm: Node3D, up: Node3D, fore: Node3D, fist: Node3D, hand: Node3D, gr
 ## The note stops: the rod gutters out, the knees go and the fork slides from
 ## the hands to lie on the floor in front of them.
 func _death_extra(d: float) -> void:
-	var slip := ease01((d - 0.16) / 0.4)
+	var fold := ease01(d / 0.28)
+	var slip := ease01((d - 0.17) / 0.36)
 	var fade := ease01((d - 0.05) / 0.5)
 	_left = 1.0 - ease01((d - 0.12) / 0.2)
 	_right = 1.0 - ease01((d - 0.22) / 0.2)
-	torso.rotation.y = -BLADE * (1.0 - ease01(d / 0.5))
-	head.rotation.y = -torso.rotation.y
+	hips.transform = _start_hips.interpolate_with(hips.transform, fold)
+	torso.transform = _start_torso.interpolate_with(torso.transform, fold)
+	head.transform = _start_head.interpolate_with(head.transform, fold)
+	leg_l.transform = _start_l.interpolate_with(leg_l.transform, fold)
+	leg_r.transform = _start_r.interpolate_with(leg_r.transform, fold)
 	var body := transform * hips.transform * torso.transform
-	var fork := body * Transform3D((hips.basis * torso.basis).inverse(), LOW)
-	var rest := Transform3D(Basis(Vector3.UP, -1.25 * death_side) * Basis(Vector3.BACK, 1.57), Vector3(-0.35 * death_side, 0.05, 0.62))
-	_fork.transform = body.affine_inverse() * fork.interpolate_with(rest, slip)
-	_rod_mat.emission_energy_multiplier = 2.4 * (1.0 - fade) * (0.4 + 0.6 * float(fmod(d * 23.0, 1.0) < 0.6))
+	var droop := Transform3D((hips.basis * torso.basis).inverse() * Basis(Vector3.RIGHT, 0.44), LOW)
+	var fork := body * _start_fork.interpolate_with(droop, fold)
+	var skid := ease01((d - 0.48) / 0.29)
+	var rest := Transform3D(Basis(Vector3.UP, -death_side * (0.92 + 0.41 * skid)) * Basis(Vector3.BACK, PI * 0.5),
+		Vector3(-(0.28 + 0.37 * skid) * death_side, 0.058, 0.62 + 0.15 * skid))
+	var loose := fork.interpolate_with(rest, slip)
+	loose.origin.y += 0.055 * sin(PI * clampf((d - 0.53) / 0.10, 0.0, 1.0))
+	_fork.transform = body.affine_inverse() * loose
+	_rod_mat.emission_energy_multiplier = _start_rod * (1.0 - ease01(d / 0.18))
 	_slit_mat.emission_energy_multiplier = 2.6 * (1.0 - ease01((d - 0.4) / 0.4))
-	_cape.rotation = Vector3(0.05 + 0.1 * sin(PI * d), 0, 0)
-	_dish.rotation = Vector3(0.9 * fade, BLADE, -0.35)
-	for i in _collars.size():
-		_collars[i].position.z = COLLARS[i]
+	_cape.rotation = _start_cape.lerp(Vector3(0.05 + 0.1 * sin(PI * d), 0, 0), fade)
+	_dish.rotation = _start_dish.lerp(Vector3(0.9, BLADE, -0.35), fade)
 	hold_gun()
