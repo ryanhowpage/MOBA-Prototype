@@ -12,7 +12,7 @@ Voyagers spawn and respawn clear of the fountain turret. The health readout caps
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
-**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 78 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so check it for current numbers; the table below is a short hand-kept summary of every Voyager's basic abilities (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV. Stowaway, Torque and Klaxon are on DEV and reach LIVE on Jan 4, 2027.
+**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 78 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so check it for current numbers; the table below is a short hand-kept summary of every Voyager's basic abilities (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV. Stowaway, Torque and Klaxon are on DEV and reach LIVE after the Delta Cup.
 
 When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
 
