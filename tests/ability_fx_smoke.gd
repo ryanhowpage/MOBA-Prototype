@@ -1234,6 +1234,10 @@ func _set_status(u, id: String, on: bool) -> void:
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
+		"frightened":
+			u.fright_time = t
+		"asleep":
+			u.sleep_time = t
 		"focused":
 			u.mirror_focus_time = t
 		"reflecting":
