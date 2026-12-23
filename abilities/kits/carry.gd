@@ -45,7 +45,7 @@ var _done := false
 ## already carried, dead or can't be moved.
 static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector3.ZERO) -> Carry:
 	if not is_instance_valid(who) or not is_instance_valid(by) or who == by or not who.alive or not by.alive \
-			or who.carry != null or who.in_stasis() or who.pad_locked() or seconds <= 0.0:
+			or who.carry != null or who.in_stasis() or who.moved_by_others() or seconds <= 0.0:
 		return null
 	# Nobody rides someone who is being carried: no chains, no circles.
 	if by is Champion and by.carry != null:
@@ -65,6 +65,8 @@ static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector
 	who.cancel_charge()
 	who.end_beam_channel()
 	who.carry = k
+	if by.team != who.team and k.locks():
+		who._kit_controlled("carry")
 	if how == INSIDE:
 		who.targetable = false
 	k.follow()
