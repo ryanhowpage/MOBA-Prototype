@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -188,6 +189,55 @@ func TestRankedShipsClosed(t *testing.T) {
 			t.Fatalf("%s must ship closed: %s", channel, w.Body)
 		}
 		expect(t, f.request("POST", "/v1/ranked/queue?channel="+channel, in.JWT, nil), 403)
+	}
+}
+
+func TestStatusDuringHandoff(t *testing.T) {
+	f := rankedSetup(t, 1)
+	a, err := f.s.getAccount(f.s.db, f.id[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := f.s.ranked
+	q.mu.Lock()
+	// Stop the reader exactly at the queue lock, as if finishStart held it.
+	result := make(chan string, 1)
+	go func() {
+		reply, err := f.s.rankedReply(a, "dev")
+		if err != nil {
+			result <- err.Error()
+			return
+		}
+		result <- reply["queue"].(map[string]any)["state"].(string)
+	}()
+	stack := make([]byte, 1<<20)
+	for until := time.Now().Add(3 * time.Second); ; runtime.Gosched() {
+		dump := string(stack[:runtime.Stack(stack, true)])
+		blocked := false
+		for _, g := range strings.Split(dump, "\n\n") {
+			if strings.Contains(g, "(*service).rankedReply(") && strings.Contains(g, "sync.Mutex.Lock") {
+				blocked = true
+				break
+			}
+		}
+		if blocked {
+			break
+		}
+		if time.Now().After(until) {
+			q.mu.Unlock()
+			t.Fatal("status did not reach the handoff lock")
+		}
+	}
+	_, err = f.s.db.Exec("INSERT INTO ranked_matches(id,channel,season,state,created_at) VALUES('handoff','dev',1,'live',1)")
+	if err == nil {
+		_, err = f.s.db.Exec("INSERT INTO ranked_seats(match_id,account_id,team,seat) VALUES('handoff',?,0,0)", a.ID)
+	}
+	q.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state := <-result; state != "ready" {
+		t.Fatal("handoff returned", state)
 	}
 }
 

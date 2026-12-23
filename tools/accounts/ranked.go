@@ -852,10 +852,6 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 	if e != nil {
 		return nil, e
 	}
-	match, e := currentMatch(s.db, a.ID, channel)
-	if e != nil {
-		return nil, e
-	}
 	hours := s.rules.Hours
 	out := map[string]any{
 		"open": why == "", "closed": why, "message": message, "change_at": change, "now": now,
@@ -866,6 +862,11 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 	q, k := s.ranked, rankedKey(channel, a.ID)
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	// finishStart moves a player from waiting to live under this same lock.
+	match, e := currentMatch(s.db, a.ID, channel)
+	if e != nil {
+		return nil, e
+	}
 	q.seen[k] = now
 	searching := map[string]int{} // every player has their own key
 	for _, entry := range q.waiting {
