@@ -1249,7 +1249,7 @@ func apply_fright(src, duration: float, dir := Vector3.ZERO) -> bool:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or move_speed <= 0.0:
 		return false
-	if self is Champion and (self as Champion).pad_locked():
+	if self is Champion and (self as Champion).moved_by_others():
 		return false
 	fright_from = src.global_position
 	fright_dir = Vector3(dir.x, 0.0, dir.z).normalized() if not dir.is_zero_approx() else Vector3.ZERO
