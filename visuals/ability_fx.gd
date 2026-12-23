@@ -505,6 +505,20 @@ static func caught(ev: Dictionary) -> void:
 		kit.caught(rec, u, ev.src)
 
 
+## A kit's own moment (VoyagerKit.moment): FxKit.moment draws it where it
+## happened.
+static func kit_moment(ev: Dictionary) -> void:
+	var rec := FxCatalog.recipe(ev.get("st", ""))
+	var kit := FxKit.of(rec.key)
+	if kit == null:
+		return
+	var root := spawn_root(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), kit.moment_life(str(ev.get("pe", ""))))
+	if root == null:
+		return
+	var tgt = ev.get("tgt")
+	kit.moment(str(ev.get("pe", "")), ev, ev.get("src"), tgt if _ok(tgt) and viewer_sees(tgt) else null, root, rec)
+
+
 ## Kinetic shape language: a spray of thin white-hot spark streaks, each
 ## stretched along its flight, thrown mostly along `push` (the way the hit
 ## travels; any direction when it is zero) and falling under gravity.
