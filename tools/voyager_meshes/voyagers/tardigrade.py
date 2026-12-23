@@ -197,7 +197,7 @@ class Hide:
     def weights(self, co):
         p = np.array([[co[0] / S, FORWARD - co[2] / S, co[1] / S]])
         out = {}
-        for (bone, *_), w in zip(self.parts, self.shares(p, .030)[0]):
+        for (bone, *_), w in zip(self.parts, self.shares(p, .040)[0]):
             if w > .02:
                 out[bone] = out.get(bone, 0.0) + float(w)
         return out
