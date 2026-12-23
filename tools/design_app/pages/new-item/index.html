@@ -85,7 +85,8 @@ $("vf").addEventListener("submit",e=>{e.preventDefault();
  const q=$("quirk").value.trim().replace(/\s+/g," "),bad=F.filter(f=>!$(f[0]).value).map(f=>"f-"+f[0]);
  if(q.split(" ").filter(Boolean).length<3)bad.push("f-q");
  bad.forEach(id=>$(id).classList.add("bad"));if(bad.length){$(bad[0]).querySelector(".choice,textarea").focus();return}
- const text=["NEW ITEM REQUEST",...F.map(f=>`${f[1]}: ${$(f[0]).value}`),`Design Quirk: ${q}`,"",
+ // The app's Send To Claude looks for "Release timing:" spelled exactly so.
+ const text=["NEW ITEM REQUEST",...F.map(f=>`${f[0]==="timing"?"Release timing":f[1]}: ${$(f[0]).value}`),`Design Quirk: ${q}`,"",
   "Please start a design thread: turn this into a full item (name, recipe and cost, stats, passive/active with numbers, icon idea, shop text) and send it as a PDF with tables for my approval before anything is built."].join("\n");
  $("out").textContent=text;$("out").hidden=false;$("empty").hidden=true;$("copy").disabled=false;$("status").textContent="";
  $("out").scrollIntoView({behavior:"smooth",block:"nearest"})});

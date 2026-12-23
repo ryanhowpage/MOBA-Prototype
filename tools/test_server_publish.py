@@ -88,6 +88,12 @@ class ServerPublish(unittest.TestCase):
         self.assertEqual((out / "board" / "index.html").read_text(), "two")
         self.assertNotIn(self.folder().name, base)
 
+    def test_every_design_page_file_has_a_type(self):
+        # Browsers refuse a stylesheet sent as plain bytes.
+        pages = pathlib.Path(__file__).parent / "design_app" / "pages"
+        kinds = {p.suffix for p in pages.rglob("*") if p.is_file()} | {".webmanifest", ".svg", ".jpg"}
+        self.assertEqual(set(), {k for k in kinds if k not in server_publish.PAGE_TYPES})
+
     def test_code_is_private_and_can_be_pinned(self):
         one = server_publish.server_code({"secret": "key one"})
         self.assertEqual(one, server_publish.server_code({"secret": "key one"}))

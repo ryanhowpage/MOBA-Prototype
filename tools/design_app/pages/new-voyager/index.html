@@ -165,7 +165,7 @@ $("vf").addEventListener("submit",e=>{
   `Primary Theme (${p}): ${big(t)} (${tc[1]})`,
   `Secondary Theme (${s}): ${big(t2)} (${tc2[1]})`,
   `Design Quirk: ${q}`,
-  `Release Timing: ${rt}`,
+  `Release timing: ${rt}`, // the app's Send To Claude looks for this exact label
   "",
   "Please start a design thread: turn this into a full kit (name, look, passive, Q/W/E/R with numbers, stats, lore) and send it as a PDF with tables for my approval before anything is built."].join("\n");
  const suggested=(p+" "+big(t)).slice(0,24).trim();
