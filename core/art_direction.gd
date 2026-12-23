@@ -55,7 +55,7 @@ const VOYAGERS := {
 	"bloom": "robes", "drone_druid": "robes", "mirage": "robes",
 	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
-	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light",
+	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light", "infall": "gravity",
 	"compactor": "industry",
 	"matriarch": "nebula",
 	"wingman": "pilots",
@@ -118,6 +118,7 @@ const OWN := {
 	"gemini": [Color("E2DFD6"), Color("2A2F3B"), Color("FFD166"), 0.45, Color("33497A")],    # capsule white, mission navy
 	"airlock": [Color("E4EAED"), Color("20252B"), Color("A8E2F5"), 0.2, Color("66798A")],    # gloss white, door steel
 	"launchpad": [Color("A9A69B"), Color("292825"), Color("F2C230"), 0.2, Color("5B5852")],  # concrete, safety yellow
+	"infall": [Color("5A5D66"), Color("1C1E24"), Color("FFA24A"), 0.35, Color("3A3C45")],    # black diving suit, worn plate
 	"flyby": [Color("413C80"), Color("1A192B"), Color("C8C4FF"), 0.45, Color("C6CCD8")],     # deep indigo, silver
 	# Batch 12.
 	"compactor": [Color("BDB024"), Color("34362E"), Color("E8E4D2"), 0.2, Color("9BA0A4")],   # worn yellow-green, press steel
@@ -143,6 +144,7 @@ const SURFACE := {
 	"compactor": "brushed",
 	"torpor": "frost",
 	"maser": "linen",
+	"infall": "brushed",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {

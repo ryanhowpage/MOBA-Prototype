@@ -625,6 +625,11 @@ const RECIPES := {
 	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "recoil", "kit", ""],
 	"quasar:R": ["A86BFF", "F0E8FF", "jets", "jets", "kit", ""],
 	"passive:quasar": ["C296FF", "FFFFFF", "jets", "feed", "kit", ""],
+	"infall:Q": ["FFA42B", "FFE6B0", "embers", "torn", "kit", ""],
+	"infall:W": ["E09434", "FFD090", "embers", "soft_clock", "kit", ""],
+	"infall:E": ["F59E26", "D8B49A", "embers", "fall_in", "kit", ""],
+	"infall:R": ["FF9B1A", "FFF0D0", "embers", "last_ring", "kit", ""],
+	"passive:infall": ["F0A23C", "FFD79A", "embers", "hot_disc", "kit", ""],
 
 	# Solstice: sky blue with sun gold by Day, deep moon blue by Night
 	# ("/night" recipes), both together in her dual stance ("/dual").

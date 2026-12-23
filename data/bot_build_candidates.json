@@ -3607,6 +3607,96 @@
       "recommended": false
     }
   ],
+  "infall": [
+    {
+      "id": "f3c725c8db664138",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "scorch_mantle",
+        "leech_core",
+        "thermite_codex",
+        "blazing_codex",
+        "hardlight_cocoon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "faebf4c040ec911e",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "leech_furnace",
+        "last_stand_aegis",
+        "scorch_mantle",
+        "recovery_matrix",
+        "frostbound_hull"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "80880c95803d22ac",
+      "items": [
+        "overcharge_greaves",
+        "blazing_codex",
+        "pyre_matrix",
+        "leech_core",
+        "chrono_charm",
+        "staticbloom_mantle"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "195baee385419775",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "leech_furnace",
+        "overflow_vessel",
+        "scorch_mantle",
+        "recovery_matrix",
+        "frostbound_hull"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "514f7dd4ab20e171",
+      "items": [
+        "overcharge_greaves",
+        "blazing_codex",
+        "pyre_matrix",
+        "leech_core",
+        "clarity_relay",
+        "staticbloom_mantle"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "1d330d4c4810a8d9",
+      "items": [
+        "overcharge_greaves",
+        "harmonic_conduit",
+        "pyre_matrix",
+        "leech_core",
+        "chrono_charm",
+        "staticbloom_mantle"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "a0024e60cd9d8970",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "scorch_mantle",
+        "leech_core",
+        "thermite_codex",
+        "blazing_codex",
+        "umbral_lens"
+      ],
+      "recommended": false
+    }
+  ],
   "ion": [
     {
       "id": "3b6fa6117d2fb5cb",

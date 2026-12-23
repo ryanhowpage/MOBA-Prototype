@@ -1222,3 +1222,17 @@ Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set
 **In-game lore:** Flyby flew Halcyon's deep-space probes the hard way, with no fuel to spare and every course bent around a planet to steal its speed.
 
 On her last survey run she slingshot around three gas giants in eleven days and brought the probe home on fumes, a record no Halcyon pilot has matched. In a fight she does the same thing to people: she swings past, takes what she needs, and sends them where they don't want to go.
+
+## Infall, The Long Fall
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Kestrel | Ouros, over the black hole | None yet |
+
+**In-game lore:** Infall dove toward the black hole beneath Ouros for a five-day job, and her own station cut the cable. She climbed back in five days of her time; 172 years had passed for everyone else.
+
+Time runs slower close to a black hole. Ouros is built around two of them, and the Still Court (its ruling elders) sends divers down on cables to service the clocks that keep the stations in step. Infall went down on June 12, 3640 for a five-day job. On her third day the winch crew cut the cable, under orders, because her radio had begun picking up a voice. She climbed back on her suit's jets in two more days of her time. It was 3812. Everyone who had known her was dead.
+
+The voice was a distress call from the back half of the ark Constance, cut loose by the first people of Ouros in 2810 with 1,214 aboard, still falling and still alive because so little time has passed for them. The Court has denied it for a thousand years. Infall came back stretched, burning and missing nothing of her memory, and she reads the call aloud in the Court's hall every morning.
+
+**Ties:** The Still Court of Ouros denies the call she brought back.

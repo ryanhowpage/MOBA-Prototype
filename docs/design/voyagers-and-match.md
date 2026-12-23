@@ -105,6 +105,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Flyby | Engage / Fighter (melee) | Halcyon | Close Pass dashes through an enemy. | Delta-V boosts move and attack speed. | Retroburn flips her back and shields her. Escape Velocity kicks an enemy Voyager along her approach line. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
+| Infall | Mage / Tank (melee) | Kestrel | Tear Off sweeps a strip of her disc across an arc and returns its health cost on a Voyager. | Slow Clock puts off part of the damage she takes. | Drop In falls to a spot and slows. Point Of No Return is a ring that hits whoever leaves it. Abilities cost health; Hot Disc burns and heals her. |
 
 
 Wane’s Lightless Bolt reaches 13.5 m and flies at 22.5 m/s.
