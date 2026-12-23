@@ -72,6 +72,12 @@ const RECIPES := {
 	"passive:epoch": ["4DFFF7", "D9C95A", "clockwork", "hour_struck", "kit", ""],
 	"passive:epoch/clock": ["6FFFF9", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DFFF7", "clockwork", "", "nova", ""],
+	# Stoker: coal fire, furnace red to orange, with white steam ("slag").
+	"stoker:Q": ["FF6A14", "FFD98A", "slag", "shovel_arc", "kit", ""],
+	"stoker:W": ["D9480F", "FFB347", "slag", "coal_bed", "kit", ""],
+	"stoker:E": ["F1D3BE", "FF8A3A", "slag", "steam_vent", "kit", ""],
+	"stoker:R": ["FF5A0A", "FFF0C8", "slag", "furnace_grate", "kit", ""],
+	"passive:stoker": ["C4511A", "FFC46A", "slag", "coal_lumps", "kit", ""],
 	"klaxon:Q": ["CE3481", "FF4BA0", "notes", "siren_pulse", "kit", "wave"],
 	"klaxon:W": ["8F1D53", "FFE44A", "notes", "red_light", "kit", ""],
 	"klaxon:E": ["BB2872", "FFF6A3", "notes", "all_hands", "kit", ""],

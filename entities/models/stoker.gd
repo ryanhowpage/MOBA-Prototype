@@ -7,12 +7,13 @@ extends ChampionModel
 ##
 ## He stands with the blade up over his left shoulder and the grip at his right
 ## hip. An attack drops the blade back and swings it flat across the front
-## (Q Shovel Load is the same swing, wider and lower); W Scatter Coals dips the
-## blade and flings the load; E Full Steam hauls the whistle chain while the
-## chimneys blow; R Burn The Pile throws the furnace door open and tips the coal
-## scuttle in over his shoulder. On death he goes down on his front, the shovel
-## falls ahead of him, and the furnace door swings open as the fire dies. The more Coal he has, the brighter the door
-## glows (passive_stacks).
+## (with Q Shovel Load it is wider and lower, and the cast is the heave before
+## it); W Scatter Coals dips the blade and flings the load; E Full Steam hauls
+## the whistle chain while the chimneys blow; R Burn The Pile throws the furnace
+## door open and tips the coal scuttle in over his shoulder. On death he goes
+## down on his front, the shovel falls ahead of him, and the furnace door swings
+## open as the fire dies. The more Coal he has, the brighter the door glows; it
+## goes dark while the furnace is cold after Burn The Pile.
 
 ## Where the hands sit on the shovel: its shaft runs along +Y to the blade.
 const GRIP_R := -0.40
@@ -58,6 +59,8 @@ var _flame_mat: StandardMaterial3D
 var _free_at := Vector3.ZERO
 var _free := 0.0
 var _slide := 0.0
+## How much of Shovel Load's bigger swing the attack uses (0 to 1).
+var _big := 0.0
 
 
 func _build() -> void:
@@ -115,8 +118,13 @@ func _build() -> void:
 
 ## How much Coal the Voyager this model belongs to has (0 on a pedestal).
 func _coal() -> int:
+	var k := _kit()
+	return k.coal if k != null else 0
+
+
+func _kit() -> StokerKit:
 	var c := get_parent()
-	return int(c.get("passive_stacks")) if c != null and c.get("passive_stacks") != null else 0
+	return c.kit as StokerKit if c is Champion else null
 
 
 ## Lays the shovel in torso space: `at` is the middle of the shaft, `along`
@@ -147,6 +155,16 @@ func _pose(_delta: float) -> void:
 		_hot_mat.emission_energy_multiplier = 1.3
 		_hold()
 		return
+	# Loaded or burning, the edge is white hot and he swings with all of it.
+	var k := _kit()
+	var hot_now := k != null and k.hot()
+	_big = 1.0 if hot_now else maxf(_big - _delta * 3.0, 0.0)
+	if hot_now:
+		hot += 2.2
+	if k != null and k.burning > 0.0:
+		fire += 2.5
+	elif k != null and k.cold > 0.0:
+		fire = 0.25
 	# A furnace on the back: he leans into its weight.
 	torso.rotation.x += 0.07
 	head.rotation.x -= 0.05
@@ -156,23 +174,24 @@ func _pose(_delta: float) -> void:
 	var breath := sin(1.7 * time) * idle_weight()
 	_shovel.position += Vector3(0.012 * roll, 0.012 * thump + 0.006 * breath, 0.0)
 	_shovel.rotation.z += 0.05 * roll + 0.012 * breath
-	_apron.rotation = Vector3(-pace * (0.16 + 0.09 * sin(2.0 * gait_phase - 1.1)), 0.0, 0.12 * roll)
+	_apron.rotation = Vector3(0.0, 0.0, 0.12 * roll)
 	_scuttle.rotation = Vector3(0.28 * sin(gait_phase - 0.9) * pace, 0.0, 0.06 + 0.10 * pace)
 
 	# The swing: the blade drops back past his left hip on the wind-up and
 	# comes round flat to his right as the hit lands.
 	var hit := ease01(attack_kick / 0.8)
 	var back := windup_blend * (1.0 - ease01(attack_kick / 0.4))
-	_swing(back, hit * (1.0 - 0.0), ease01((1.0 - attack_kick) / 0.5), 0.0)
+	_swing(back, hit, ease01((1.0 - attack_kick) / 0.5), _big)
 	hot += 1.2 * back + 1.6 * hit
 
 	var t := cast_t()
 	var env := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# The whole body behind it: lower, wider, further round.
-			var cock := env * (1.0 - ease01(t / 0.16))
-			_swing(cock, env * ease01(t / 0.16), ease01(t / 0.45), 1.0)
+			# The load catches: he heaves the blade back over his shoulder,
+			# ready for the swing, which is the attack itself.
+			if attack_kick <= 0.0:
+				_swing(env, 0.0, 0.0, 1.0)
 			_brace(env)
 			hot += 3.0 * env
 			fire += 0.8 * env
@@ -249,8 +268,9 @@ func _brace(w: float) -> void:
 
 ## The skirt hangs in front of the legs: the leading thigh pushes it out.
 func _apron_on_legs() -> void:
-	var lead := -minf(minf(leg_l.rotation.x, leg_r.rotation.x), 0.0)
-	_apron.rotation.x = minf(_apron.rotation.x, -lead * 0.85)
+	var stride_out := (leg_l.rotation.x - leg_r.rotation.x) * 0.5
+	var lead := sqrt(stride_out * stride_out + 0.02) - sqrt(0.02) - (leg_l.rotation.x + leg_r.rotation.x) * 0.5
+	_apron.rotation.x = -maxf(lead, 0.0)
 
 
 func _motion() -> void:
