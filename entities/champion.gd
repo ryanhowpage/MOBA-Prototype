@@ -2179,7 +2179,13 @@ func is_recalling() -> bool:
 # ------------------------------------------------------------- abilities
 
 func pad_locked() -> bool:
-	return (carry != null and carry.locks()) or (kit != null and kit.move_locked()) or not pad_flight.is_empty() or pad_countdown_remote or (launchpad != null and is_instance_valid(launchpad.countdown))
+	return moved_by_others() or (kit != null and kit.move_locked())
+
+
+## True while a launch or a carry holds this Voyager. Its own kit's lock (a
+## channel, a roll) doesn't count: crowd control reaches it and may end it.
+func moved_by_others() -> bool:
+	return (carry != null and carry.locks()) or not pad_flight.is_empty() or pad_countdown_remote or (launchpad != null and is_instance_valid(launchpad.countdown))
 
 
 func hard_over_winding() -> bool:
