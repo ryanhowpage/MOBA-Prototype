@@ -55,6 +55,7 @@ const VOYAGERS := {
 	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
 	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light",
+	"retrograde": "celestial",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -112,6 +113,8 @@ const OWN := {
 	"airlock": [Color("E4EAED"), Color("20252B"), Color("A8E2F5"), 0.2, Color("66798A")],    # gloss white, door steel
 	"launchpad": [Color("A9A69B"), Color("292825"), Color("F2C230"), 0.2, Color("5B5852")],  # concrete, safety yellow
 	"flyby": [Color("413C80"), Color("1A192B"), Color("C8C4FF"), 0.45, Color("C6CCD8")],     # deep indigo, silver
+	# The batch of twelve (December 2026).
+	"retrograde": [Color("6A379E"), Color("17142A"), Color("C39A4A"), 0.45, Color("E8DFCA")],  # dark violet, ivory, brass
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
