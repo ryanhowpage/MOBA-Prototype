@@ -158,6 +158,8 @@ const CHANNEL_SECONDS := 3.0
 const LANDING_GAP_MS := 120
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
+	# Any ability run by a file in abilities/kits/ (its own sound plays first).
+	"kit": "cast_area",
 	"close_pass": "cast_dash", "delta_v": "cast_haste", "retroburn": "cast_shield", "escape_velocity": "cast_engage_dash",
 	"pressure_cut": "cast_skillshot", "overpressure": "cast_repulse", "vent_drag": "cast_engage_dash", "outer_door": "cast_field",
 	"splitter": "cast_skillshot", "rendezvous": "cast_shield", "crossover": "cast_empower", "undock": "cast_ult",
@@ -714,6 +716,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if not enabled:
 		return
 	match kind:
+		"kit":
+			play_kit_moment(FxDirector.describe(kind, unit, pos, info), pos)
 		"tower_aim":
 			# A tower starts shooting you: warn once, not on every shot.
 			var now := Time.get_ticks_msec()
@@ -1293,6 +1297,13 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 	play_at("champions/zerus_passive_" + pe, pos)
 
 
+## A kit's own moment (VoyagerKit.moment): champions/<id>_<name>.wav, if any.
+func play_kit_moment(ev: Dictionary, pos: Vector3) -> void:
+	var own := "champions/%s_%s" % [str(ev.get("st", "")).trim_prefix("passive:").get_slice(":", 0), ev.get("pe", "")]
+	if _sfx(own) != null and _heard_at(ev.get("unit"), pos):
+		play_at(own, pos, 0.0, "ability_land")
+
+
 ## Online: the sound for an effect event from the server (FxDirector.decode).
 ## Puppets never emit Game.fx, so without this an online client heard no
 ## casts or Voyager attacks at all.
@@ -1318,6 +1329,9 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	if ev.get("e") == "ruin_recapture":
 		_on_fx("ruin_recapture", null, event_pos, ev)
+		return
+	if ev.get("e") == "kit":
+		play_kit_moment(ev, event_pos)
 		return
 	if ev.get("e") == "relic":
 		if _heard_at(ev.get("unit"), event_pos):
