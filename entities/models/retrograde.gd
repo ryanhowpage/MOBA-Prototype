@@ -11,7 +11,8 @@ extends ChampionModel
 ## throws it (ring_away hides it until it is home); W Take It Back starts
 ## folded up and unfolds; E Cut Ahead is a low slide with crossed arms; R Walk
 ## It Back holds one hand out and turns it counter-clockwise while the ring
-## grows behind him. Death: the clocks stop, and the ring falls flat behind him.
+## grows behind him. Death: every clock stops, the ring drops, rolls off to one
+## side and tips over, and he falls back stiff as a stopped pendulum.
 
 const VIOLET := Color("C3A2FF")
 const IVORY := Color("E8DFCA")
@@ -47,8 +48,7 @@ var _fall_spin := 0.0
 
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
-	death_style = "kneel"
-	kneel_pitch = 0.62
+	death_style = "back"
 	humanoid({"hip": 0.98, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.37, "torso_h": 0.48, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.66})
 	stride = 0.56
 	arm_swing = 0.3
@@ -102,7 +102,7 @@ func _build() -> void:
 ## `flat` tips its face toward the floor and `size` scales it.
 func _place_ring(turn: float, out: float, up: float, flat: float, askew: float, size: float) -> void:
 	var s := maxf(size, 0.001)
-	var round_him := Basis(Vector3.UP, -turn)
+	var round_him := Basis(Vector3.UP, turn)
 	var at := round_him * Vector3(0, 0, -out) + Vector3(0, up, 0)
 	var face := round_him * Basis(Vector3.RIGHT, flat) * Basis(Vector3.UP, askew) * Basis(Vector3.BACK, _spin)
 	_halo.transform = Transform3D(face.scaled(Vector3.ONE * s), RING_HIDE.lerp(at, ease01(s * 1.6)))
@@ -185,7 +185,8 @@ func _pose(delta: float) -> void:
 				# Arrives folded up small, then opens like a hand let go.
 				var open := ease01((t - 0.18) / 0.55)
 				var fold := (1.0 - open) * ease01(cast_pulse * 6.0)
-				hips.position.y -= 0.44 * fold
+				hips.position.y -= 0.40 * fold
+				leg_r.position.y += 0.15 * fold
 				hips.rotation.y -= 1.5 * fold
 				leg_l.rotation.x -= 1.05 * fold
 				leg_r.rotation.x -= 0.45 * fold
@@ -202,10 +203,11 @@ func _pose(delta: float) -> void:
 				glow += 2.0 * w
 			"E":
 				# A low slide, leaning back, arms crossed over the clock.
-				hips.position.y -= 0.36 * w
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.18, w)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.30, w)
-				leg_r.rotation.z -= 0.18 * w
+				hips.position.y -= 0.34 * w
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.0, w)
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.62, w)
+				leg_r.rotation.z -= 0.16 * w
+				leg_r.position.y += 0.15 * w
 				torso.rotation.x = lerpf(torso.rotation.x, -0.34, w)
 				torso.rotation.y += 0.32 * w
 				head.rotation.x += 0.34 * w
@@ -264,20 +266,29 @@ func _pose(delta: float) -> void:
 
 
 func _death_extra(d: float) -> void:
-	# The clocks have stopped. The ring lets go of him, drops on its edge
-	# and tips flat on the floor behind his heels.
-	var drop := ease01((d - 0.16) / 0.26)
-	var tip := ease01((d - 0.40) / 0.30)
-	var bounce := sin(PI * clampf((d - 0.70) / 0.14, 0.0, 1.0)) * 0.05
-	var floor_at := Vector3(-0.16, lerpf(1.48, 0.50, drop) * (1.0 - tip) + 0.045 * tip + bounce, lerpf(-0.36, -0.92, tip))
-	var lie := Basis(Vector3.RIGHT, -PI * 0.5 * tip) * Basis(Vector3.BACK, _spin)
-	var mine := Transform3D(lie, floor_at)
-	var held := transform.affine_inverse() * mine
-	var on_torso := (hips.transform * torso.transform).affine_inverse() * held
-	_halo.transform = _halo.transform.interpolate_with(on_torso, ease01(d / 0.16))
-	# The planet sinks onto his chest and its ring settles level.
-	head.position.y = 0.875 - 0.07 * ease01((d - 0.45) / 0.4)
-	_band.rotation.z = lerpf(_band.rotation.z, -0.42, ease01((d - 0.3) / 0.5) * 0.6)
-	var back := ease01(d / 0.45)
-	_tail_l.rotation = Vector3(lerpf(_tail_l.rotation.x, 0.62, back), 0.0, 0.24 * back)
-	_tail_r.rotation = Vector3(lerpf(_tail_r.rotation.x, 0.62, back), 0.0, -0.24 * back)
+	# The clocks have stopped. The ring lets go, drops on its edge, rolls off
+	# to one side and tips over flat; he goes down like a stopped pendulum.
+	var side := death_side
+	var drop := ease01(d / 0.20)
+	var roll := ease01((d - 0.12) / 0.48)
+	var tip := ease01((d - 0.44) / 0.26)
+	var hop := sin(PI * clampf((d - 0.20) / 0.12, 0.0, 1.0)) * 0.07 + sin(PI * clampf((d - 0.70) / 0.12, 0.0, 1.0)) * 0.04
+	var travel := 1.35 * roll
+	var at := Vector3(travel * side, lerpf(lerpf(1.48, 0.58, drop), 0.05, tip) + hop, -0.42 - 0.30 * roll - 0.30 * tip)
+	var lie := Basis(Vector3.RIGHT, -PI * 0.5 * tip) * Basis(Vector3.BACK, _spin - travel / 0.52 * side)
+	var on_torso := (transform * hips.transform * torso.transform).affine_inverse() * Transform3D(lie, at)
+	_halo.transform = _halo.transform.interpolate_with(on_torso, ease01(d / 0.12))
+	# Stiff arms, and the planet's ring turns flat so it lies on the floor.
+	var fall := ease01((d - 0.25) / 0.45)
+	_arm(arm_l, Vector3(-0.30, 0.0, 0.62), fall)
+	_arm(arm_r, Vector3(-0.10, 0.0, -0.95), fall)
+	torso.rotation.x *= 1.0 - fall
+	head.rotation = Vector3(0.10 * fall, 0.0, 0.34 * side * fall)
+	_band.basis = _band.basis.orthonormalized().slerp(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)), fall)
+	leg_l.rotation = Vector3(0.0, 0.0, 0.10 * fall)
+	leg_r.rotation = Vector3(-0.12 * fall, 0.0, -0.08 * fall)
+	hips.position.y = hip_height
+	rotation.x = -PI * 0.5 * fall
+	position.y = 0.17 * fall
+	for t in [_tail_l, _tail_r]:
+		t.rotation = Vector3(lerpf(t.rotation.x, -0.06, fall), 0.0, (0.20 if t == _tail_l else -0.20) * fall)
