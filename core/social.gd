@@ -219,7 +219,8 @@ static func shareable(server: String) -> bool:
 
 ## The Relay's own servers: friends can join a lobby there without an invite.
 static func official(server: String) -> bool:
-	return server.left(server.rfind(":")) in [MainMenu.BETA_SERVER, MainMenu.LIVE_SERVER]
+	var host := server.left(server.rfind(":"))
+	return host in [MainMenu.BETA_SERVER, MainMenu.LIVE_SERVER] or host in MainMenu.OLD_LIVE_SERVERS
 
 
 ## "" when friends can be invited to where the player is, or why not.

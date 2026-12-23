@@ -15,7 +15,7 @@ everyone goes back to the lobby (same seats) for the next draft.
 The online loading card shows the spells and relics chosen in the current draft. When spectating, the overall progress bar also waits for the spectator client to finish building the map. During play, a Homing Beacon crate following a Voyager obeys the viewer’s fog of war.
 
 - **Join:** Play > Online, type the server's address and port, press Join.
-  The live server is **149.28.122.181**, port **7777**; it runs main only.
+  The live server is **64.177.8.184**, port **7777**; it runs main only.
   The DEV server is a separate cloud box (port **7778**) that updates once a
   day. It takes the DEV client only, signed in with Discord through the
   launcher by someone with the DEV Tester role. For another server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any

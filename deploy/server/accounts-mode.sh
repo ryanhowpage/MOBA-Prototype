@@ -96,7 +96,7 @@ grep -Ev '^[[:space:]]*ACCOUNTS_(MODE|INSTANCE)[[:space:]]*=' "$backup" > "$next
 [[ -z "$(tail -c1 "$next")" ]] || echo >> "$next"
 printf 'ACCOUNTS_MODE=%s\nACCOUNTS_INSTANCE=main\n' "$MODE" >> "$next"
 # Players' sign-in tickets name the address they join.
-[[ -n "$(setting ACCOUNTS_AUDIENCE "$next")" ]] || echo "ACCOUNTS_AUDIENCE=149.28.122.181" >> "$next"
+[[ -n "$(setting ACCOUNTS_AUDIENCE "$next")" ]] || echo "ACCOUNTS_AUDIENCE=64.177.8.184" >> "$next"
 chmod --reference="$backup" "$next"
 chown --reference="$backup" "$next"
 mv "$next" "$ENV_FILE"

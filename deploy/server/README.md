@@ -1,7 +1,7 @@
 # Dedicated server on a VPS
 
-The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
-1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one match built from `main`. DEV has its own separate box (see "DEV test server" below).
+The live server runs on a Vultr High Frequency instance in Chicago (`relay-live`,
+Ubuntu 24.04, 1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one match built from `main`. DEV has its own separate box (see "DEV test server" below).
 
 Players join with **Join** in the main menu and `IP:7777`.
 
@@ -111,9 +111,9 @@ and both builds.
 # Copy them all to your PC (PowerShell or any terminal), then open index.html.
 # Log in as moba with the admin key setup-vps.sh installed (add -i <key file>
 # if it isn't your default key):
-scp -r moba@149.28.122.181:/opt/moba/main/playtest_reports .
+scp -r moba@64.177.8.184:/opt/moba/main/playtest_reports .
 # Or read them on the server:
-ssh moba@149.28.122.181 'cat /opt/moba/main/playtest_reports/*.txt'
+ssh moba@64.177.8.184 'cat /opt/moba/main/playtest_reports/*.txt'
 journalctl -u moba-server@main | grep "playtest note"   # one line per note
 ```
 
