@@ -610,7 +610,7 @@ const RECIPES := {
 	"tardigrade:Q": ["C4DC5A", "F2E8C6", "bite", "claw_rake", "kit", ""],
 	"tardigrade:W": ["CFF5EE", "B9DC62", "vent", "wet_ring", "kit", ""],
 	"tardigrade:E": ["B8AE97", "B9DC62", "foam", "belly_print", "kit", ""],
-	"tardigrade:R": ["96E35A", "F4FFD0", "scree", "roll_track", "kit", ""],
+	"tardigrade:R": ["96E35A", "F4FFD0", "moonchips", "roll_track", "kit", ""],
 	"passive:tardigrade": ["D0E89A", "D6CDB0", "cargo", "dry_husk", "kit", ""],
 	# Summit (DEV): Home climber's warm gold with glacier white and rope red
 	# on the "scree" motif (rock chunks and snow). Rockfall's rings, Axe
