@@ -10,6 +10,10 @@ var mode := "off"
 var url := AccountSession.DEFAULT_URL
 var instance_name := ""
 var _busy := {}
+## Voyager ids that need a Voyager Key this week. Empty until the account
+## service has answered, and while unlocks are off for this channel: then
+## everyone can play everything.
+var locked: Array[String] = []
 
 
 
@@ -29,7 +33,7 @@ func configure(port: int) -> bool:
 			require_dev = true
 		elif arg.begins_with("--accounts-url="):
 			url = arg.trim_prefix("--accounts-url=")
-		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path == "res://tests/account_server.tscn":
+		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path in ["res://tests/account_server.tscn", "res://tests/ranked_server.tscn"]:
 			smoke_keys = true
 	if mode not in ["off", "optional", "required"]:
 		push_error("Unknown accounts mode")
@@ -40,6 +44,7 @@ func configure(port: int) -> bool:
 	if instance_name.is_empty():
 		instance_name = "local"
 	url = url.trim_suffix("/")
+	tickets.channel = "dev" if instance_name == "beta" else "main"
 	tickets.require_dev = mode == "required" and require_dev
 	tickets.port = port
 	if smoke_keys:
@@ -60,6 +65,7 @@ func configure(port: int) -> bool:
 		return true
 	_poll.call_deferred("/v1/keys", 600.0)
 	_poll.call_deferred("/v1/revoked", 60.0)
+	_poll.call_deferred("/v1/progression?channel=" + tickets.channel, 120.0)
 	_retry_pending.call_deferred()
 	return true
 
@@ -68,7 +74,9 @@ func _request(path: String, body := "") -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var http := HTTPRequest.new()
-	http.use_threads = true
+	# Not on a thread: when a threaded request times out, Godot waits for a
+	# service that accepted the call but never answers, and the game freezes.
+	http.use_threads = false
 	http.timeout = 5.0
 	http.max_redirects = 0
 	http.body_size_limit = 2097152
@@ -84,32 +92,74 @@ func _request(path: String, body := "") -> Dictionary:
 	return {"code": result[1], "body": result[3].get_string_from_utf8()}
 
 
+## For other server parts that talk to the account service (net/ranked_match.gd).
+func fetch(path: String, body := "") -> Dictionary:
+	return await _request(path, body)
+
+
+## True while a match report is still on its way.
+func is_sending() -> bool:
+	return not _busy.is_empty()
+
+
+## Fetches `path` every `interval` seconds, and sooner after a miss: the first
+## try can time out while the server is still warming up its maps.
 func _poll(path: String, interval: float) -> void:
 	while is_inside_tree():
+		var wait := minf(interval, 15.0)
 		var reply := await _request(path)
 		if not is_inside_tree():
 			return
 		if reply.get("code", 0) == 200:
+			wait = interval
 			var document = JSON.parse_string(reply.body)
 			if document is Dictionary:
 				if path == "/v1/keys":
 					tickets.add_keys(document)
+				elif path.begins_with("/v1/progression"):
+					update_locked(document)
 				elif tickets.update_revocations(document):
 					revocations_changed.emit()
 		if not is_inside_tree():
 			return
-		await get_tree().create_timer(interval, true, false, true).timeout
+		await get_tree().create_timer(wait, true, false, true).timeout
 
 
-func submit(result: Dictionary) -> void:
-	if mode == "off":
+func update_locked(document: Dictionary) -> void:
+	if not document.get("locked") is Array:
 		return
+	locked.assign(document.locked.filter(func(id) -> bool: return id is String))
+
+
+## The Voyagers a player with this ticket progress can't pick, as resource
+## paths. Someone without an account has the open ones only.
+func locks_for(progress: Dictionary) -> Dictionary:
+	var out := {}
+	if mode == "off" or progress.get("everything", false):
+		return out
+	for id in locked:
+		if not progress.get("owned", {}).has(id):
+			out["res://data/%s.tres" % id] = true
+	return out
+
+
+## A random UUIDv4.
+static func new_match_id() -> String:
 	var bytes := Crypto.new().generate_random_bytes(16)
 	bytes[6] = (bytes[6] & 15) | 64
 	bytes[8] = (bytes[8] & 63) | 128
 	var hex := bytes.hex_encode()
-	var id := "%s-%s-%s-%s-%s" % [hex.left(8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20)]
+	return "%s-%s-%s-%s-%s" % [hex.left(8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20)]
+
+
+## Sends a match's result, under its own "match_id" or a new one.
+func submit(result: Dictionary) -> void:
+	if mode == "off":
+		return
 	var report := result.duplicate(true)
+	var id: String = result.get("match_id", "")
+	if id == "":
+		id = new_match_id()
 	report.match_id = id
 	report.instance = instance_name
 	# Persist before the first request so a server restart retains in-flight reports.

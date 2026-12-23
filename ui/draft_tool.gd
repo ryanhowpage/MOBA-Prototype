@@ -49,6 +49,8 @@ var _pages: Array = []
 var _top_right: Array = []
 var _status: Label
 
+var _margin := MarginContainer.new()
+
 # planner
 var planner: DraftBoard
 var _plan_history: Array = []
@@ -130,6 +132,7 @@ func _init(tool_store: DraftToolStore = null) -> void:
 
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	name = "DraftTool"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if store == null:
@@ -141,7 +144,7 @@ func _ready() -> void:
 	_build()
 	show_tab(0)
 	_layout.call_deferred()
-	get_viewport().size_changed.connect(_layout)
+	resized.connect(_layout)
 
 
 ## Esc is caught in _input (before the menu and Settings shortcuts below
@@ -159,7 +162,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and tab == 2 \
+	if is_visible_in_tree() and event is InputEventKey and event.pressed and not event.echo and tab == 2 \
 			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled()
 		lock_in()
@@ -180,9 +183,13 @@ func _exit_tree() -> void:
 func _layout() -> void:
 	if not is_inside_tree():
 		return
-	var view := get_viewport_rect().size
-	planner.apply_size(view)
-	mock.apply_size(view)
+	var view := size
+	# Preserve the planner's action rows below the board in small windows.
+	var fit := clampf(minf(view.x / 1280.0, view.y / 720.0), 0.01, 1.0)
+	_margin.scale = Vector2.ONE * fit
+	_margin.size = view / fit
+	planner.apply_size(_margin.size)
+	mock.apply_size(_margin.size)
 
 
 # ------------------------------------------------------------ shell
@@ -192,10 +199,7 @@ func _build() -> void:
 	bg.color = DarkRelay.VOID
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, DarkRelay.SP_5)
+	var margin := _margin
 	add_child(margin)
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", DarkRelay.SP_3)
@@ -204,12 +208,6 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", DarkRelay.SP_4)
 	root.add_child(top)
-	var back := _button("Back", close)
-	back.name = "BackButton"
-	back.tooltip_text = "Back to the main menu (Esc)"
-	back.custom_minimum_size.x = 88
-	top.add_child(back)
-	top.add_child(DarkRelay.title_label("Draft Tool", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL))
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", DarkRelay.SP_1)
 	top.add_child(tabs)
@@ -449,7 +447,7 @@ func _build_planner() -> Array:
 func _set_plan_titles() -> void:
 	var teams := DraftToolStore.format_teams(planner.format)
 	for t in 3:
-		planner.team_titles[t] = DraftBoard.TEAM_NAMES[t] + " Team"
+		planner.team_titles[t] = Game.side_name(t) + " Team"
 		var first := " · First Pick" if t == planner.first_pick_team() else ""
 		planner.team_subs[t] = ("Our Side" if t == _our_team else "Expected Enemy Picks") + first if t < teams else ""
 
@@ -552,7 +550,7 @@ func plan_place(id: String) -> void:
 		if planner.cursor < 0:
 			return
 	if not planner.allowed(planner.cursor, id):
-		set_status("%s Already Played %s This Series" % [DraftBoard.TEAM_NAMES[planner.steps[planner.cursor].team], store.by_id[id].display_name])
+		set_status("%s Already Played %s This Series" % [Game.side_name(planner.steps[planner.cursor].team), store.by_id[id].display_name])
 		return
 	_plan_snapshot()
 	var old := planner.fill.find(id)
@@ -859,7 +857,12 @@ func _refresh_tiers() -> void:
 		b.text = n + ("   · " + ", ".join(tags) if not tags.is_empty() else "")
 		b.clip_text = true
 		b.pressed.connect(func() -> void:
-			_tier_list = n
+			var was := _tier_list
+			if _list_title.has_focus():
+				_list_title.release_focus()  # saves a typed title
+			# The list being renamed keeps its new name.
+			if n != was:
+				_tier_list = n
 			_refresh_tiers())
 		_list_box.add_child(b)
 	var list := store.get_list(_tier_list)
@@ -931,6 +934,9 @@ func _make_tier_row(list: Dictionary, r: int, ro: bool) -> Control:
 	lv.add_child(name_edit)
 	if not ro and list.rows.size() > 1:
 		var rm := _small("Remove", func() -> void:
+			var focus := get_viewport().gui_get_focus_owner()
+			if focus is LineEdit and _rows_box.is_ancestor_of(focus):
+				focus.release_focus()
 			store.remove_row(list_name, r)
 			_refresh_tiers.call_deferred())
 		rm.tooltip_text = "Remove This Row (Its Voyagers Become Unranked)"
@@ -1060,12 +1066,12 @@ func _build_mock() -> Array:
 	_mock_format.name = "MockFormat"
 	right.add_child(_mock_format)
 	right.add_child(_caption("You"))
-	_mock_side = _options(["Blue", "Red", "Watch AI Vs AI"], func(i: int) -> void:
+	_mock_side = _options([Game.side_name(0), Game.side_name(1), "Watch AI Vs AI"], func(i: int) -> void:
 		set_mock_side(i))
 	_mock_side.name = "MockSide"
 	_mock_side.tooltip_text = "Draft As One Side, Or Watch The Draft AIs Draft Against Each Other"
 	right.add_child(_mock_side)
-	var solo_cap := _caption("Draft AI List")
+	var solo_cap := _caption("AI List")
 	right.add_child(solo_cap)
 	_mock_list = _options([], func(i: int) -> void:
 		store.ai_list = _mock_list.get_item_text(i)
@@ -1090,7 +1096,7 @@ func _build_mock() -> Array:
 	_solo_box = [solo_cap, _mock_list, style_cap, _mock_style]
 	for t in 3:
 		var team := t
-		var cap := _caption(DraftBoard.TEAM_NAMES[t])
+		var cap := _caption(Game.side_name(t))
 		cap.add_theme_color_override("font_color", Game.team_color(t))
 		right.add_child(cap)
 		var lo := _options([], func(i: int) -> void:
@@ -1239,7 +1245,7 @@ func set_mock_format(fmt: String) -> void:
 	var teams := DraftToolStore.format_teams(fmt)
 	_mock_side.clear()
 	for t in teams:
-		_mock_side.add_item(DraftBoard.TEAM_NAMES[t])
+		_mock_side.add_item(Game.side_name(t))
 	_mock_side.add_item("Watch AI Vs AI")
 	if not watching:
 		player_team = mini(player_team, teams - 1)
@@ -1323,10 +1329,10 @@ func _title_teams() -> void:
 		var first := " · First Pick" if t == mock.first_pick_team() else ""
 		if watching:
 			mock.team_titles[t] = team_list[t]
-			mock.team_subs[t] = "%s%s · %s" % [DraftBoard.TEAM_NAMES[t], first, DraftAI.STYLE_LABELS[team_ai[t].style]]
+			mock.team_subs[t] = "%s%s · %s" % [Game.side_name(t), first, DraftAI.STYLE_LABELS[team_ai[t].style]]
 		else:
 			mock.team_titles[t] = "You" if t == player_team else "Draft AI"
-			mock.team_subs[t] = DraftBoard.TEAM_NAMES[t] + first
+			mock.team_subs[t] = Game.side_name(t) + first
 	mock.refresh()
 
 
@@ -1393,7 +1399,7 @@ func _begin_step() -> void:
 	var yours: bool = s.team == player_team
 	_ai_wait = 0.0 if yours else (WATCH_DELAYS[_watch_speed] if watching else AI_DELAY)
 	_lock_button.disabled = not yours
-	var who := "You Are" if yours else "%s Is" % DraftBoard.TEAM_NAMES[s.team]
+	var who := "You Are" if yours else "%s Is" % Game.side_name(s.team)
 	var game := "Game %d Of %d · " % [_mock_game + 1, _mock_series] if _mock_series > 1 else ""
 	_mock_state.text = "%s%s %s (Step %d Of %d)" % [game, who, "Banning" if s.ban else "Picking", mock_step + 1, mock.steps.size()]
 	_think_refresh()
@@ -1480,7 +1486,7 @@ func _fill_play_as() -> void:
 			if not store.by_id.has(id):
 				continue
 			_play_rows.append([t, id])
-			_play_as.add_item("%s · %s" % [DraftBoard.TEAM_NAMES[t], store.by_id[id].display_name])
+			_play_as.add_item("%s · %s" % [Game.side_name(t), store.by_id[id].display_name])
 			if t == mine and first < 0:
 				first = _play_rows.size() - 1
 	# OptionButton automatically selects the first item as it is added.
@@ -1567,10 +1573,10 @@ func draft_verdict() -> String:
 			best = t
 	var parts: Array = []
 	for t in sc.size():
-		parts.append("%s %+.2f" % [DraftBoard.TEAM_NAMES[t], sc[t]])
+		parts.append("%s %+.2f" % [Game.side_name(t), sc[t]])
 	if sc.count(sc[best]) > 1:
 		return "Sim Data Calls It Even (%s)" % ", ".join(parts)
-	return "Sim Data Favors %s (%s)" % [DraftBoard.TEAM_NAMES[best], ", ".join(parts)]
+	return "Sim Data Favors %s (%s)" % [Game.side_name(best), ", ".join(parts)]
 
 
 func _think_refresh() -> void:
@@ -1605,7 +1611,8 @@ func _think_refresh() -> void:
 
 
 func _process(delta: float) -> void:
-	if mock == null or tab != 2 or mock_step >= mock.steps.size():
+	# The mock draft waits while another tab or the Profile is on top.
+	if not is_visible_in_tree() or mock == null or tab != 2 or mock_step >= mock.steps.size():
 		return
 	var s: Dictionary = mock.steps[mock_step]
 	if s.team != player_team:

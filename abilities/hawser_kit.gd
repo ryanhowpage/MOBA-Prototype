@@ -87,7 +87,7 @@ func attack(c, main, dmg: float) -> float:
 			var parried: bool = u.can_parry_hit(c)
 			if tip and not parried:
 				healed = tip_effect(c, u, healed)
-			u.take_damage(dmg * (tip_mult(c) if tip else 1.0), c, Unit.DMG_KINETIC)
+			u.take_damage_as(c.abilities.E, dmg * (tip_mult(c) if tip else 1.0), c, Unit.DMG_KINETIC)
 			if not parried and c.abilities.E.slow_pct > 0.0:
 				u.apply_slow(c.abilities.E.slow_pct, c.abilities.E.slow_duration)
 		if not main_parried and c.abilities.E.slow_pct > 0.0:
@@ -232,7 +232,7 @@ func fling(c) -> void:
 	victims.resize(mini(victims.size(), c.abilities.R.max_hits))
 	for u in victims.duplicate():
 		if u.can_parry_hit(c):
-			u.take_damage(AbilityRunner.scaled_damage(c, c.abilities.R), c, AbilityRunner.damage_type_of(c.abilities.R))
+			u.take_damage_as(c.abilities.R, AbilityRunner.scaled_damage(c, c.abilities.R), c, AbilityRunner.damage_type_of(c.abilities.R))
 			victims.erase(u)
 	var healed := false
 	for i in victims.size():

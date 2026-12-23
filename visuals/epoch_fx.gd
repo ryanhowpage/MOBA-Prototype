@@ -23,7 +23,11 @@ const CLOCK_SHADER := preload("res://visuals/shaders/epoch_clock.gdshader")
 const MIDNIGHT_RANGE := 13.0
 
 static var _bell_mesh: ArrayMesh
-static var _hand_mesh: ArrayMesh
+
+
+## Her solid clockwork (visuals/fx_kits/epoch.gd).
+static func _kit() -> FxKit:
+	return FxKit.of("epoch")
 
 
 ## True for a unit built from data/epoch.tres.
@@ -33,38 +37,14 @@ static func is_epoch(u) -> bool:
 
 # ------------------------------------------------------------ basic attack
 
-## Epoch's basic attack: a small ivory clock hand with a cyan hub and a thin
-## light trail, built along -Z under `shot` (Projectile turns it to face its
-## flight). Returns the node to pose.
+## Epoch's basic attack: a small solid clock hand on a brass hub, built along
+## -Z under `shot` (Projectile turns it to face its flight). Returns the node to pose.
 static func attack_bolt(shot: Node3D) -> Node3D:
 	var v := Node3D.new()
 	v.name = "EpochBolt"
 	shot.add_child(v)
-	var blade := MeshInstance3D.new()
-	blade.mesh = hand_mesh()
-	blade.material_override = DarkRelay.glow_mat(IVORY, 2.4)
-	blade.scale = Vector3(1.0, 0.9, 0.9)
-	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.add_child(blade)
-	var hub := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.05
-	t.outer_radius = 0.09
-	t.rings = 12
-	t.ring_segments = 6
-	hub.mesh = t
-	hub.material_override = DarkRelay.glow_mat(CYAN, 3.2)
-	hub.position = Vector3(0, 0, 0.12)
-	hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.add_child(hub)
-	v.add_child(AbilityFx.sprite(Color(CYAN, 0.5), 0.3, "dot", Vector3(0, 0, 0.1)))
-	if AbilityFx.enabled():
-		var f := AbilityFx.Follow.new()
-		f.target = shot
-		f.linger = 0.3
-		if AbilityFx.spawn_into_world(f, shot.global_position):
-			AbilityFx.particles(f, {"pos": Vector3.ZERO, "col": CYAN, "amount": 14, "life": 0.22,
-				"speed": 0.05, "size": 0.12, "world": true, "tex": "dot", "add": true})
+	_kit().get_script().solid_hand(v, 0.75, 0.9, 0.35)
+	v.add_child(AbilityFx.sprite(Color(CYAN, 0.4), 0.3, "dot", Vector3(0, 0, 0.1)))
 	return v
 
 
@@ -133,18 +113,16 @@ static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
 	if root == null:
 		return
 	var rec := FxCatalog.recipe("passive:epoch/strike")
-	bell(root, Vector3(0, 1.0, 0), sc)
+	bell(root, Vector3(0, EpochClock.HEIGHT, 0), sc)
 	AbilityFx.flash(root, Vector3(0, 1.3, 0), BELL_WHITE, 1.6 * sc, 0.25)
-	# Sound rings rolling off the bell's mouth, one per chime.
-	for i in clampi(n, 1, 4):
-		var ring := AbilityFx.shock_ring(root, Vector3(0, 0.55 + 0.05 * i, 0), CYAN if i % 2 == 0 else IVORY,
-			(1.0 + 0.3 * i) * sc, 0.45 + 0.08 * i, 0.07)
-		ring.visible = false
-		var ring_ref: WeakRef = weakref(ring)
-		root.get_tree().create_timer(0.06 * i, false).timeout.connect(func() -> void:
-			var ring_now = ring_ref.get_ref()
-			if ring_now != null:
-				ring_now.visible = true)
+	# Sound rolling off the bell down over the target, one ring per chime.
+	var kit := _kit()
+	var heights := []
+	for i in clampi(n, 1, 4) + 1:
+		heights.append(2.1 - 0.5 * i)
+	kit.hoops(root, 1.35 * sc, heights, 0.07, 0.5, Vector2(0.2, 1.0), 0.24)
+	kit.cogs(root, 4 + n, 0.75 * sc, 0.5 * sc, 0.6, 0.4)
+	kit.parts(root, 3 + 2 * n, Vector3(0, 1.4, -0.2), 0.26 * sc, 2.8, 3.4)
 	# Shards of dial: ivory clock hands and cyan glass flung out.
 	var s := AbilityFx.motif_spec(rec, "burst", sc)
 	s["pos"] = Vector3(0, 1.1, 0)
@@ -161,10 +139,10 @@ static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
 ## bell light on the ground.
 static func midnight_column(root: Node3D, n: int, mult: float) -> void:
 	var w := 0.55 + 0.08 * n + 0.2 * (mult - 2.0)
-	AbilityFx.pillar(root, Vector3.ZERO, BELL_WHITE, 8.0, w, 0.7)
-	AbilityFx.pillar(root, Vector3.ZERO, CYAN, 9.5, w * 0.55, 0.55)
-	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), BELL_WHITE, 2.4 + 0.3 * n, 0.6, 0.12)
-	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), BRASS, 1.6 + 0.2 * n, 0.5, 0.06)
+	RayFx.light(root, ["0A6E84", "4DF3FF", "F2FFFF"], [RayFx.column(Vector3.ZERO, w * 2.6, 12.0)], 0.8, {"flow": 12.0, "floor": w * 1.5})
+	_kit().hours(root, 1.5 + 0.12 * n, 0.95, 0.0, 0.9)
+	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), BELL_WHITE, 1.5 + 0.15 * n, 0.6, 0.1)
+	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), BRASS, 1.1 + 0.12 * n, 0.5, 0.06)
 	# A face of light at the column's foot, both hands at twelve.
 	var dial := _clock_quad(root, 2.2 + 0.25 * n, false)
 	dial.position = Vector3(0, 0.08, 0)
@@ -177,28 +155,33 @@ static func midnight_column(root: Node3D, n: int, mult: float) -> void:
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.9).set_ease(Tween.EASE_IN)
 
 
-## A ringing bell of light at `pos` under `root`: a fresnel bell shell that
-## swells, swings side to side and fades.
-static func bell(root: Node3D, pos: Vector3, sc := 1.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = bell_mesh()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := ShaderMaterial.new()
-	m.shader = AbilityFx.BUBBLE_SHADER
-	m.set_shader_parameter("color", BELL_WHITE.lerp(CYAN, 0.35))
-	mi.material_override = m
-	mi.position = pos
-	mi.scale = Vector3.ONE * 0.5 * sc
-	root.add_child(mi)
-	var tw := mi.create_tween().set_parallel()
-	tw.tween_property(mi, "scale", Vector3.ONE * 1.25 * sc, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.6).set_ease(Tween.EASE_IN)
-	var sw := mi.create_tween()
-	sw.tween_property(mi, "rotation:z", 0.22, 0.1)
-	sw.tween_property(mi, "rotation:z", -0.16, 0.16)
-	sw.tween_property(mi, "rotation:z", 0.08, 0.16)
-	sw.tween_property(mi, "rotation:z", 0.0, 0.16)
-	return mi
+## A brass bell at `pos` under `root` with light in its mouth: it drops into
+## place, swings on its crown as it rings, and is gone.
+static func bell(root: Node3D, pos: Vector3, sc := 1.0) -> Node3D:
+	var hang := Node3D.new()
+	hang.name = "Bell"
+	hang.position = pos + Vector3(0, 0.45, 0) * sc
+	root.add_child(hang)
+	var brass := (_kit().get_script() as GDScript).metal(BRASS) as StandardMaterial3D
+	brass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var shell := AbilityFx._mesh(hang, bell_mesh(), brass, Vector3(0, -0.5, 0) * sc, Vector3.ZERO)
+	shell.scale = Vector3.ONE * sc
+	var lip := TorusMesh.new()
+	lip.inner_radius = 0.49 * sc
+	lip.outer_radius = 0.61 * sc
+	AbilityFx._mesh(hang, lip, DarkRelay.glow_mat(CYAN, 2.2), Vector3(0, -0.98, 0) * sc, Vector3.ZERO)
+	var clapper := SphereMesh.new()
+	clapper.radius = 0.13 * sc
+	clapper.height = 0.26 * sc
+	AbilityFx._mesh(hang, clapper, DarkRelay.glow_mat(IVORY, 1.6), Vector3(0, -1.1, 0) * sc, Vector3.ZERO)
+	hang.scale = Vector3.ONE * 0.3
+	hang.create_tween().tween_property(hang, "scale", Vector3.ONE, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	var sw := hang.create_tween()
+	for swing in [0.55, -0.42, 0.28, -0.12]:
+		sw.tween_property(hang, "rotation:z", swing, 0.13).set_trans(Tween.TRANS_SINE)
+	sw.tween_property(hang, "scale", Vector3.ONE * 0.01, 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	sw.tween_callback(hang.queue_free)
+	return hang
 
 
 ## A bell shape about 1 m tall (crown at +0.5, mouth at -0.5), lathed.
@@ -231,64 +214,18 @@ static func bell_mesh() -> ArrayMesh:
 	return _bell_mesh
 
 
-## A clock hand along -Z: a long tapered blade with a diamond tip, a short
-## tail behind the hub. About 1 m long at scale 1.
-static func hand_mesh() -> ArrayMesh:
-	if _hand_mesh != null:
-		return _hand_mesh
-	var pts := [Vector2(0, -0.62), Vector2(0.09, -0.48), Vector2(0.035, -0.42), Vector2(0.05, 0.0),
-		Vector2(0.03, 0.22), Vector2(0.07, 0.3), Vector2(0, 0.36)]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h := 0.03
-	# Two faces (top and bottom) of a flat outline, mirrored left and right.
-	for top in [h, -h]:
-		for i in pts.size() - 1:
-			var a: Vector2 = pts[i]
-			var b: Vector2 = pts[i + 1]
-			for side in [1.0, -1.0]:
-				st.add_vertex(Vector3(0, top, a.y))
-				st.add_vertex(Vector3(a.x * side, top, a.y))
-				st.add_vertex(Vector3(b.x * side, top, b.y))
-				st.add_vertex(Vector3(0, top, a.y))
-				st.add_vertex(Vector3(b.x * side, top, b.y))
-				st.add_vertex(Vector3(0, top, b.y))
-	st.generate_normals()
-	_hand_mesh = st.commit()
-	return _hand_mesh
-
-
 # --------------------------------------------------------------------- Q
 
-## Second Hand's projectile head: a long glowing clock hand spinning flat in
-## the air as it flies (a pinwheel seen from the camera), with an ivory core
-## and a brass hub. Built under the shot's FxHead (local +Z forward).
+## Second Hand's projectile head: a long ivory clock hand on a brass hub,
+## spinning flat in the air as it flies (a pinwheel seen from the camera). Built under the shot's FxHead (local +Z forward).
 static func second_hand_head(head: Node3D, rec: Dictionary, w: float) -> void:
 	var spin := Node3D.new()
 	spin.name = "SecondHand"
 	head.add_child(spin)
 	var len := maxf(w * 2.6, 1.6)
-	var blade := MeshInstance3D.new()
-	blade.mesh = hand_mesh()
-	blade.material_override = DarkRelay.glow_mat(rec.color, 2.6)
-	blade.scale = Vector3(len * 1.1, len, len)
-	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spin.add_child(blade)
-	var core := MeshInstance3D.new()
-	core.mesh = hand_mesh()
-	core.material_override = DarkRelay.glow_mat(rec.accent.lerp(Color.WHITE, 0.3), 3.0)
-	core.scale = Vector3(len * 0.45, len * 1.2, len * 0.92)
-	core.position = Vector3(0, 0.02, 0)
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spin.add_child(core)
-	var hub := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.1
-	t.outer_radius = 0.17
-	hub.mesh = t
-	hub.material_override = DarkRelay.glow_mat(BRASS, 2.6)
-	hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spin.add_child(hub)
+	_kit().get_script().solid_hand(spin, len * 0.8, 1.5)
+	RayFx.light(head, ["0A6E84", rec.color, "F2FFFF"], [[Vector3(0, 0, 0.2), Vector3(0, 0, -3.4), w * 1.3, 0.0]], 60.0,
+		{"flow": 8.0, "foot": 0.1, "tip": 0.7, "taper": 0.6})
 	var tw := spin.create_tween().set_loops()
 	tw.tween_property(spin, "rotation:y", -TAU, 0.32).from(0.0)
 	# Ticks shed from the tip as it turns.
@@ -314,19 +251,6 @@ static func wind_up_dial(tel: Node3D, area) -> void:
 	var tw := dial.create_tween().set_parallel()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 0.0, 0.95, minf(0.15, d * 0.3))
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("hand_angle", v), 0.0, TAU, d)
-	# The brass key turning in the air over the dial's center.
-	var key := MeshInstance3D.new()
-	var kt := TorusMesh.new()
-	kt.inner_radius = 0.16
-	kt.outer_radius = 0.26
-	key.mesh = kt
-	key.material_override = DarkRelay.glow_mat(BRASS, 2.2)
-	key.position = Vector3(0, 1.4, 0)
-	key.rotation_degrees = Vector3(90, 0, 0)
-	key.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tel.add_child(key)
-	var kw := key.create_tween()
-	kw.tween_property(key, "rotation:y", TAU, d).set_trans(Tween.TRANS_QUAD)
 
 
 ## Wind Up landing: the dial pulses outward and every clock inside visibly
@@ -344,10 +268,10 @@ static func wind_up_land(area) -> void:
 	m.set_shader_parameter("chimes", 4.0)
 	m.set_shader_parameter("face_alpha", 0.3)
 	var tw := dial.create_tween().set_parallel()
-	tw.tween_property(dial, "scale", Vector3.ONE * 1.18, 0.4).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dial, "scale", Vector3.ONE, 0.4).from(Vector3.ONE * 0.8).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("flash", v), 0.8, 0.0, 0.4)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.6).set_ease(Tween.EASE_IN)
-	AbilityFx.shock_ring(root, Vector3(0, 0.03, 0), BRASS, r * 1.3, 0.4, 0.06)
+	AbilityFx.shock_ring(root, Vector3(0, 0.03, 0), BRASS, r, 0.4, 0.06)
 
 
 # --------------------------------------------------------------------- E and R
@@ -383,8 +307,8 @@ static func midnight_reach(ev: Dictionary, u) -> float:
 	return MIDNIGHT_RANGE
 
 
-## Leap Second: where she was, one frozen frame (a hard bracket of light
-## around her outline and a faint ":60"), gone at once; where she lands, a
+## Leap Second: where she was, a moment frozen in glass (and a faint ":60")
+## that breaks at once; where she lands, a
 ## crisp tock (a tick line dropping in and a snap of dial ticks on the
 ## ground). No trail or afterimage between the two.
 static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> void:
@@ -393,13 +317,15 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 	var from: Vector3 = u.global_position
 	var rng: float = float(ev.get("rng", 5.0))
 	var to := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
-	var dest := Vector3(from.x, 0.0, from.z) + to.limit_length(rng)
+	var dest := AbilityFx.cast_landing(ev, Vector3(from.x, 0.0, from.z) + to.limit_length(rng))
 	var sc := AbilityFx._scale(u)
-	var a := AbilityFx.spawn_root(Vector3(from.x, 0.0, from.z), 0.6)
+	var a := AbilityFx.spawn_root(Vector3(from.x, 0.0, from.z), 1.1)
 	if a != null:
-		var frame := AbilityFx.sprite(Color(IVORY, 1.0), 2.4 * sc, "frame", Vector3(0, 1.1 * sc, 0))
-		a.add_child(AbilityFx.sprite(Color(CYAN, 0.6), 1.6 * sc, "dot", Vector3(0, 1.1 * sc, 0)))
-		a.add_child(frame)
+		# The moment she skipped stays behind in glass, then breaks.
+		RiseFx.up(a, RiseFx.crystal(), Color("1C7F92"), Color("C9FBFF"),
+			RiseFx.ring(7, 0.5 * sc, Vector3(0.42, 1.75, 0.42) * sc, 0.12), 0.34, 0.7)
+		TossFx.fling(a, TossFx.shard(), Color("7FD8E4"), CYAN, 16, Vector3(0, 1.0, 0) * sc,
+			{"size": 0.32, "out": 2.6, "up": 2.8, "life": 0.75, "heat": 0.7, "delay": 0.2, "ring": 0.4})
 		var label := Label3D.new()
 		label.text = ":60"
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -411,12 +337,6 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 		label.outline_modulate = Color(0.04, 0.07, 0.11, 0.7)
 		label.position = Vector3(0, 2.3 * sc, 0)
 		a.add_child(label)
-		# A frozen frame: on, hold, gone. No fade, so it reads as a skipped tick.
-		var frame_ref: WeakRef = weakref(frame)
-		a.get_tree().create_timer(0.12, false).timeout.connect(func() -> void:
-			var frame_now = frame_ref.get_ref()
-			if frame_now != null:
-				frame_now.visible = false)
 		var lw := label.create_tween()
 		lw.tween_interval(0.18)
 		lw.tween_property(label, "modulate:a", 0.0, 0.25)
@@ -424,7 +344,10 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 			"speed": 1.2, "size": 0.14, "tex": "square", "once": true, "spread": 180.0, "damping": 12.0, "add": true})
 	var b := AbilityFx.spawn_root(dest, 0.8)
 	if b != null:
-		AbilityFx.beam(dest + Vector3(0, 3.0, 0), dest + Vector3(0, 0.1, 0), BELL_WHITE, 0.18, 0.04)
+		RayFx.light(b, ["0A6E84", "4DF3FF", "F2FFFF"], [RayFx.column(Vector3.ZERO, 0.45, 5.0)], 0.25, {"flow": 12.0, "tip": 0.7})
+		var kit := _kit()
+		kit.cogs(b, 7, 1.0 * sc, 0.72 * sc, 0.6, 0.45)
+		kit.hoops(b, 1.25 * sc, [0.1, 0.5], 0.06, 0.4)
 		var dial := _clock_quad(b, 2.4, false)
 		dial.position = Vector3(0, 0.08, 0)
 		var m := dial.material_override as ShaderMaterial
@@ -447,20 +370,12 @@ static func midnight(u, reach: float, delay: float, rec: Dictionary) -> void:
 	var sc := AbilityFx._scale(u)
 	var halo_root := AbilityFx.attach_root(u, delay + 0.6)
 	if halo_root != null:
-		var halo := _clock_quad(halo_root, 1.4 * sc, true)
-		halo.position = Vector3(0, 3.2 * sc, 0)
-		var m := halo.material_override as ShaderMaterial
-		m.set_shader_parameter("hand2", 1.0)
-		m.set_shader_parameter("hand_angle", TAU * 0.75)
-		m.set_shader_parameter("hand2_angle", TAU * 0.35)
-		m.set_shader_parameter("chimes", 4.0)
-		var tw := halo.create_tween().set_parallel()
-		tw.tween_property(halo, "scale", Vector3.ONE * 1.9, delay).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("hand_angle", v), TAU * 0.75, TAU, delay).set_trans(Tween.TRANS_SINE)
-		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("hand2_angle", v), TAU * 0.35, TAU, delay).set_trans(Tween.TRANS_SINE)
-		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("flash", v), 0.0, 0.7, delay).set_ease(Tween.EASE_IN)
-		tw.chain().tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.4)
-		AbilityFx.crown(halo_root, rec, sc)
+		var halo := Halo.new()
+		halo.delay = delay
+		halo.up = 3.0 * sc
+		halo.size = 0.8 * sc
+		halo_root.add_child(halo)
+		_kit().hours(halo_root, 1.3 * sc, 0.8 * sc, delay * 0.9, delay + 0.3)
 	if u == Game.player:
 		reach_ring(u, reach, delay)
 		var tree := Engine.get_main_loop() as SceneTree
@@ -531,6 +446,61 @@ static func shake(strength: float, secs: float) -> void:
 		tw.parallel().tween_property(cam, "v_offset", randf_range(-1.0, 1.0) * strength * f, secs / steps)
 	tw.tween_property(cam, "h_offset", 0.0, 0.05)
 	tw.parallel().tween_property(cam, "v_offset", 0.0, 0.05)
+
+
+## Midnight's clock over Epoch: a brass ring with its hours and two solid
+## hands, tipped back to face the camera. It grows over `delay` while the
+## hands swing up to twelve, then flares and folds away.
+class Halo extends Node3D:
+	var delay := 1.0
+	var size := 1.0
+	var up := 3.0
+	var _t := 0.0
+	var _long := Node3D.new()
+	var _short := Node3D.new()
+	var _face: ShaderMaterial
+
+	func _ready() -> void:
+		name = "MidnightHalo"
+		var kit: GDScript = EpochFx._kit().get_script()
+		var brass: StandardMaterial3D = kit.metal(BRASS)
+		for band in [[0.94, 1.08], [0.66, 0.70]]:
+			var ring := TorusMesh.new()
+			ring.inner_radius = band[0] * size
+			ring.outer_radius = band[1] * size
+			ring.rings = 40
+			ring.ring_segments = 8
+			AbilityFx._mesh(self, ring, brass, Vector3.ZERO, Vector3(90, 0, 0))
+		for i in 12:
+			var a := TAU * i / 12.0
+			var mark := AbilityFx._box(Vector3(0.09 if i % 3 == 0 else 0.05, 0.24 if i % 3 == 0 else 0.15, 0.1) * size)
+			AbilityFx._mesh(self, mark, DarkRelay.glow_mat(IVORY, 1.5), Vector3(sin(a), cos(a), 0) * 0.84 * size, Vector3(0, 0, -rad_to_deg(a)))
+		for arm in [[_long, 0.8], [_short, 0.52]]:
+			var hand: MeshInstance3D = AbilityFx._mesh(arm[0], kit.hand(), kit.metal(IVORY), Vector3(0, 0, 0.06), Vector3.ZERO)
+			hand.scale = Vector3(0.75, arm[1], 0.75) * size
+			add_child(arm[0])
+		AbilityFx._mesh(self, AbilityFx._cyl(0.09 * size, 0.16), brass, Vector3(0, 0, 0.06), Vector3(90, 0, 0))
+		var glass := EpochFx._clock_quad(self, 1.9 * size, false)
+		glass.rotation_degrees.x = 90
+		_face = glass.material_override
+		_face.set_shader_parameter("face_alpha", 0.35)
+		_face.set_shader_parameter("chimes", 0.0)
+		_process(0.0)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		# It faces the camera whichever way she turns, and stands behind her.
+		global_position = (get_parent() as Node3D).global_position + Vector3(0, up, -0.9)
+		global_rotation = Vector3(-0.75, 0, 0)
+		var k := clampf(_t / delay, 0.0, 1.0)
+		var turn := 1.0 - k * k * (3.0 - 2.0 * k)
+		_long.rotation.z = turn * TAU * 1.25
+		_short.rotation.z = turn * TAU * 0.35
+		_face.set_shader_parameter("hand_angle", -_long.rotation.z)
+		var out := clampf((_t - delay) / 0.35, 0.0, 1.0)
+		_face.set_shader_parameter("flash", 0.6 * k * k)
+		_face.set_shader_parameter("alpha", 1.0 - out)
+		scale = Vector3.ONE * maxf(lerpf(0.45, 1.25, 1.0 - pow(1.0 - k, 3.0)) * (1.0 + 0.3 * sin(out * PI)) * (1.0 - out * out), 0.01)
 
 
 # ------------------------------------------------------------- primitives

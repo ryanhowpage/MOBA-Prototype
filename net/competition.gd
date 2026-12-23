@@ -80,6 +80,7 @@ var results_dir := "user://results"
 var paused := false
 var paused_team := -1
 var paused_by := ""
+var pause_reason := ""
 ## Seconds this pause has lasted.
 var pause_elapsed := 0.0
 ## Seconds until play resumes, or -1 when no resume is counting down.
@@ -218,7 +219,9 @@ func reset_series() -> void:
 ## A new match is about to be drafted.
 func on_draft_start() -> void:
 	if series_over:
+		var holder := selection_team
 		reset_series()
+		selection_team = holder
 
 
 ## A new match has started: pause counts start over.
@@ -226,6 +229,7 @@ func on_match_start() -> void:
 	paused = false
 	paused_team = -1
 	paused_by = ""
+	pause_reason = ""
 	pause_elapsed = 0.0
 	resume_left = -1.0
 	pauses_used = [0, 0, 0]
@@ -253,6 +257,7 @@ func try_pause(team: int, who: String, admin: bool) -> String:
 	paused = true
 	paused_team = team if not admin else -1
 	paused_by = who
+	pause_reason = ""
 	pause_elapsed = 0.0
 	resume_left = -1.0
 	return ""
@@ -287,6 +292,7 @@ func tick(delta: float) -> String:
 			paused = false
 			paused_team = -1
 			paused_by = ""
+			pause_reason = ""
 			resume_left = -1.0
 			return "resumed"
 		return ""
@@ -334,7 +340,7 @@ func score_text() -> String:
 func display_name(team: int) -> String:
 	if team >= 0 and team < team_names.size() and team_names[team] != "":
 		return team_names[team]
-	return Game.TEAM_NAMES[team] if team >= 0 and team < Game.TEAM_NAMES.size() else "Neutral"
+	return Game.side_name(team)
 
 
 ## What every client is told (inside the lobby message, under "comp").
@@ -343,7 +349,7 @@ func state() -> Dictionary:
 		"series": series_length, "series_wins": series_wins.duplicate(), "series_over": series_over,
 		"games": games_played, "pauses_allowed": pauses_allowed(), "pauses_per_team": pauses_per_team,
 		"pause_budget": pause_budget, "pause_min": pause_min, "password": password != "",
-		"paused": paused, "paused_team": paused_team, "paused_by": paused_by,
+		"paused": paused, "paused_team": paused_team, "paused_by": paused_by, "pause_reason": pause_reason,
 		"pause_elapsed": pause_elapsed, "resume_left": resume_left,
 		"pauses_used": pauses_used.duplicate(), "pause_seconds_used": pause_seconds_used.duplicate(),
 		"selection_team": selection_team}

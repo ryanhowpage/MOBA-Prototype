@@ -57,6 +57,33 @@ type Note struct {
 	Title string   `json:"title"`
 	Date  string   `json:"date"`
 	Notes []string `json:"notes"`
+	Patch string   `json:"patch,omitempty"`
+}
+
+// News is the build's news page, made from its patch notes when it is
+// published (tools/launcher_news.py). Builds published without one still
+// have Notes.
+type News struct {
+	Headline string        `json:"headline"`
+	Patch    string        `json:"patch"`
+	Date     string        `json:"date"`
+	Features []NewsFeature `json:"features"`
+	Voyagers []NewsVoyager `json:"voyagers"` // newest Voyagers, newest first
+	Hero     []NewsVoyager `json:"hero"`     // Voyagers in the art strip
+}
+
+// NewsFeature is one line of the "What's New" column.
+type NewsFeature struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// NewsVoyager is a Voyager with splash art. Image is the SHA-256 of a
+// picture stored under objects/ like any other file.
+type NewsVoyager struct {
+	Name  string `json:"name"`
+	Title string `json:"title,omitempty"`
+	Image string `json:"image"`
 }
 
 // Manifest describes one published build of a channel.
@@ -68,6 +95,7 @@ type Manifest struct {
 	Exe       string   `json:"exe"`
 	Args      []string `json:"args"`
 	Notes     []Note   `json:"notes"`
+	News      *News    `json:"news,omitempty"`
 	Files     []File   `json:"files"`
 }
 
@@ -96,6 +124,10 @@ type Channel struct {
 	BaseURL    string // server address, ending in "/"
 	InstallDir string
 	Client     *http.Client
+	// Started and Exited, when set, are told about every game Launch starts:
+	// just before it can end, and with its exit code once it has.
+	Started func(c *Channel)
+	Exited  func(c *Channel, code int)
 
 	Manifest    *Manifest // set by Check
 	Needed      []File    // files Check found missing or changed
@@ -343,8 +375,14 @@ func (c *Channel) Launch(env ...string) error {
 	c.mu.Lock()
 	c.proc = cmd.Process
 	c.mu.Unlock()
+	if c.Started != nil {
+		c.Started(c)
+	}
 	go func() {
 		_ = cmd.Wait()
+		if c.Exited != nil {
+			c.Exited(c, cmd.ProcessState.ExitCode())
+		}
 		c.mu.Lock()
 		c.proc = nil
 		c.mu.Unlock()

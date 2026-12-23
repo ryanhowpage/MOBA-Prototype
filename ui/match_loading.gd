@@ -6,7 +6,8 @@ extends CanvasLayer
 const TIPS := ["Hold Space To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
 const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader"),
 	preload("res://visuals/shaders/fx_bubble.gdshader"), preload("res://visuals/shaders/fx_progress_ring.gdshader"), preload("res://visuals/shaders/epoch_clock.gdshader"),
-	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader")]
+	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader"),
+	preload("res://visuals/shaders/fx_gate_field.gdshader")]
 ## Every StandardMaterial3D feature mix that effects, health bars and markers
 ## build in code (visuals/*_fx.gd, entities/unit.gd, core/dark_relay.gd...).
 ## Godot compiles one shader per mix the first time it is drawn, which made
@@ -70,6 +71,7 @@ func live() -> bool:
 
 func _exit_tree() -> void:
 	cancelled = true
+	ArtDirection.finish_lods()
 	if is_instance_valid(_retired):
 		_retired.queue_free()
 
@@ -131,6 +133,10 @@ func _input(event: InputEvent) -> void:
 func lineups(rows: Array, map_id := "") -> void:
 	if rows.is_empty() or rows.all(func(row): return row.is_empty()):
 		return
+	# A headless game shows no models or effects worth reading ahead.
+	if DisplayServer.get_name() != "headless":
+		MatchPrefetch.start(rows, map_id)
+		ArtDirection.lods_later()
 	if cards == null:
 		cards = LoadingCards.new()
 		add_child(cards)
@@ -201,6 +207,8 @@ func step(value: float, caption: String) -> bool:
 func warm(rows: Array) -> bool:
 	if not live() or DisplayServer.get_name() == "headless":
 		return live()
+	ArtDirection.finish_lods()
+	ArtDirection.lods_later()
 	# Keep every effect shader this match draws, including the ones warmed
 	# below, so recurring effects don't recompile (see ShaderKeep).
 	ShaderKeep.watch(get_tree())
@@ -242,6 +250,11 @@ func warm(rows: Array) -> bool:
 		return false
 	if Audio.enabled:
 		Audio.warm_match_intro()
+	# Each Voyager is built in a frame of its own, but all of them are drawn
+	# together at the end: the renderer starts compiling a model's or effect's
+	# pipelines as soon as it is in the world, on its own threads, and drawing
+	# it waits for them. Drawing each one alone made every Voyager wait in turn.
+	var batches: Array[Node3D] = []
 	for row in rows:
 		for data in row:
 			if data is ChampionData and not seen.has(data):
@@ -254,10 +267,9 @@ func warm(rows: Array) -> bool:
 					_warm_xray(model)
 				_warm_voyager(batch, data, looks, sounds)
 				_warm_channel(batch, data)
-				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				batches.append(batch)
 				if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
 					return false
-				batch.free()
 	# Minions and jungle monsters (their sculpted bodies) and the base
 	# teleport landing marker the bots open the match with.
 	var npcs := Node3D.new()
@@ -267,12 +279,16 @@ func warm(rows: Array) -> bool:
 	if not await step(92, "Preparing Minions"):
 		return false
 	npcs.free()
+	for batch in batches:
+		batch.free()
 	for shader in FX:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		_warm_mesh(stage, mat)
 	for mix in MAT_MIXES:
 		_warm_mesh(stage, mix_material(mix))
+	# What recalls, deaths and Reactor Modules are drawn with.
+	MomentKit.warm(stage)
 	# Shaders built in code rather than loaded from visuals/shaders/.
 	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
 		var mat := ShaderMaterial.new()
@@ -282,6 +298,8 @@ func warm(rows: Array) -> bool:
 	if not await step(95, "Preparing Effects"):
 		return false
 	vp.queue_free()
+	ArtDirection.finish_lods()
+	MatchPrefetch.collect()
 	return await step(100, "Ready")
 
 ## Build presentation geometry directly in the private viewport. Running casts on
@@ -352,8 +370,8 @@ static func _warm_channel(root: Node3D, data: ChampionData) -> void:
 	r._build()
 
 ## Lane minions of every kind for each team in play, the jungle monsters of
-## this map's camps (built once here, so their first spawn reuses them) and
-## a base teleport marker, all with their match materials.
+## this map's camps (built once here, so their first spawn reuses them), the
+## wards and drops every team shares and a base teleport marker, all with their match materials.
 static func _warm_npcs(root: Node3D) -> void:
 	for team in Game.teams():
 		var col := Game.team_color(team)
@@ -373,6 +391,7 @@ static func _warm_npcs(root: Node3D) -> void:
 			camps[[id, true]] = true
 	for key in camps:
 		root.add_child(NpcModels.jungle(key[0], key[1]))
+	SharedGear.warm(root)
 	Unit.mark_xray_blocker(root)
 	var marker := TeleportMarker.new()
 	marker.name = "TeleportMarker"
@@ -384,10 +403,15 @@ static func _warm_npcs(root: Node3D) -> void:
 
 static func _warm_signature(root: Node3D, id: String) -> void:
 	var rec := FxCatalog.recipe(id + ":Q")
+	KitProps.warm(root, id)
+	PlacedGear.warm(root, id)
 	match id:
 		"geyser":
-			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
-			GeyserFx._shards(root, Vector3.ZERO, 5, 0.2)
+			GeyserFx._chips(root, 3, Vector3.ZERO)
+		"gyre", "oort":
+			VeilFx.raise(root, ["FFFFFF", "FFFFFF", "FFFFFF"], 1.0, 1.0, 1.0)
+			if id == "oort":
+				OrbitBelt.Oort.sheet(root, 1.0, 1.0, 1.0)
 		"coupler":
 			var chain := CouplerFx.LinkLines.new()
 			chain.process_mode = Node.PROCESS_MODE_DISABLED
@@ -403,6 +427,9 @@ static func _warm_signature(root: Node3D, id: String) -> void:
 			NullFx.land(root, rec, 2, 2, true, 1.0)
 		"truss":
 			TrussFx.dress_build(root, "turret")
+			root.add_child(TrussModel.pylon(Color.WHITE))
+			root.add_child(TrussModel.tripwire(Color.WHITE))
+			root.add_child(TrussModel.wall_panel(Color.WHITE, rec.color, rec.accent))
 		"bivouac":
 			BivouacFx._foam_blob(root, Vector3.ZERO, 0.3)
 		"zerus":
@@ -413,7 +440,11 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 	for accent in [false, true]:
 		var motif := AbilityFx.motif_spec(recipe, "burst", 1.0, accent)
 		AbilityFx.tex(motif.tex)
+	# A Voyager kit draws its casts and grounds itself (visuals/fx_kits/).
+	var kit := FxKit.of(recipe.key)
 	var form_key: String = "form:" + recipe.form
+	if recipe.form == "kit":
+		form_key += recipe.key
 	if not seen.has(form_key):
 		seen[form_key] = true
 		AbilityFx.cast_form(root, recipe)
@@ -421,8 +452,11 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 	if recipe.shape != "" and not seen.has(shape_key):
 		seen[shape_key] = true
 		AbilityFx._shape(root, recipe, 0.6)
-	if recipe.ground != "" and not seen.has("decal"):
-		seen["decal"] = true
+	var decal_key := "decal"
+	if kit != null and recipe.ground in kit.grounds:
+		decal_key += kit.shader.resource_path
+	if recipe.ground != "" and not seen.has(decal_key):
+		seen[decal_key] = true
 		AbilityFx.ground_decal(root, Vector3.ZERO, recipe, 1.0, Color.WHITE, recipe.ground)
 
 static func _warm_statuses(root: Node3D, a: AbilityData, seen: Dictionary) -> void:

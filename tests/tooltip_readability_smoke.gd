@@ -16,6 +16,9 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	_formatting()
+	_wave_one_cc()
+	_passive_amounts()
+	_wave_one_talents()
 	_sharkbite_card()
 	_every_ability_and_item()
 	_item_text()
@@ -86,6 +89,51 @@ func _every_ability_and_item() -> void:
 	_check(n > 50 and bad.is_empty(), "%d item tooltips format cleanly %s" % [n, bad])
 
 
+func _wave_one_cc() -> void:
+	var expected := {
+		"stow": "are stunned for 0.5 s",
+		"jump_ship": "silencing it for 0.75 s",
+		"lug_wrench": "stun it for 0.5 s on arrival",
+		"all_hands": "taunting it for 1 / 1.1 / 1.2 / 1.3 s",
+		"red_alert": "taunt enemy Voyagers within",
+	}
+	var seen := {}
+	for kit: ChampionData in [preload("res://data/stowaway.tres"), preload("res://data/torque.tres"), preload("res://data/klaxon.tres")]:
+		for a in kit.abilities:
+			if not expected.has(a.kind):
+				continue
+			var effect := AbilityText.effect(a, 0, false)
+			var has_generic := effect.contains("Stuns for ") or effect.contains("Silences for ") or effect.contains("Taunts enemies hit for ")
+			_check(effect.contains(expected[a.kind]) and not has_generic, "%s explains its crowd control once" % a.display_name)
+			if a.kind == "red_alert":
+				_check(effect.contains("1.5 / 1.75 / 2 s"), "Red Alert shows its taunt duration at every rank")
+			seen[a.kind] = true
+	_check(seen.size() == expected.size(), "checked all five Wave 1 tooltips")
+
+
+func _wave_one_talents() -> void:
+	for kit in [preload("res://data/stowaway.tres"), preload("res://data/torque.tres"), preload("res://data/klaxon.tres")]:
+		var c := Champion.new()
+		c.apply_data(kit, 0)
+		for tier in kit.talents:
+			for index in tier.options.size():
+				var option: TalentOption = tier.options[index]
+				for key in option.ability_mods:
+					var a: AbilityData = c.base_abilities[key]
+					var before := AbilityText.describe(a, c, 1)
+					c.talent_picks[tier.level] = index
+					c._refresh_ability(key)
+					var after := AbilityText.describe(a, c, 1)
+					_check(before != after, option.display_name + " updates ability text or cooldown")
+					if option.display_name == "Barbed Hook":
+						_check(after.count("25%") == 1, "Barbed Hook explains the slow once")
+					c.talent_picks.clear()
+					c._refresh_ability(key)
+		c.free()
+	var breakout := AbilityText.effect(preload("res://data/stowaway.tres").abilities[3])
+	_check("12 m of you and 8 m of the target" in breakout, "Breakout explains both minion distance checks")
+
+
 func _sharkbite_card() -> void:
 	var card := ChampionHoverCard.new()
 	card._data = preload("res://data/sharkbite.tres")
@@ -94,6 +142,24 @@ func _sharkbite_card() -> void:
 		_check(card._key_of(base) == base.key and card._key_of(jarvis) == "Jarvis " + base.key, "Hover card distinguishes " + base.key + " in both forms")
 		_check("Mana" not in AbilityText.cost_text(base) and "Mana" not in AbilityText.cost_text(jarvis), "Both Sharkbite forms omit mana")
 	card.free()
+
+
+func _passive_amounts() -> void:
+	var panel := ChampionPanel.new()
+	var torque := Champion.new()
+	torque.apply_data(preload("res://data/torque.tres"), 0)
+	panel.champ = torque
+	torque.talent_picks[10] = 1
+	torque.spin = 20.0
+	var text := panel._passive_tooltip()
+	_check("10% of max health" in text and "Stored spin: 20 / 66" in text, "Flywheel shows Overspin capacity and current spin")
+	var klaxon := Champion.new()
+	klaxon.apply_data(preload("res://data/klaxon.tres"), 0)
+	panel.champ = klaxon
+	_check("Now: 12%" in panel._passive_tooltip(), "Drawn Fire displays a percentage")
+	panel.free()
+	torque.free()
+	klaxon.free()
 
 
 func _item_text() -> void:

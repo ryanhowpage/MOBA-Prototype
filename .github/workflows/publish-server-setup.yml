@@ -1,0 +1,46 @@
+# Copies the game servers' setup files (deploy/server/) to the servers'
+# storage, where a new or refreshed server downloads them without signing in:
+#   main                -> setup/main/  (what the servers use)
+#   beta/nebula-touched -> setup/dev/   (to try a change first)
+# Address and layout: tools/server_publish.py. Nothing on a server changes
+# until its setup is run again. Never put a secret in deploy/server/.
+name: Publish server setup files
+
+on:
+  push:
+    branches: [main, beta/nebula-touched]
+    paths:
+      - "deploy/server/**"
+      - "tools/loadtest/server_capacity.sh"
+      - "tools/server_publish.py"
+      - ".github/workflows/publish-server-setup.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: server-setup-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta/nebula-touched'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy
+            tools
+      - name: Upload the setup files
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_SERVER_CODE: ${{ secrets.RELAY_SERVER_CODE }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = main ]; then ref=main; else ref=dev; fi
+          python3 tools/server_publish.py setup --ref "$ref"

@@ -327,6 +327,116 @@ func TestReportsAndBackup(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+func TestMatchHistoryChannel(t *testing.T) {
+	f := setup(t, true)
+	a := f.player()
+	main := f.play("main", a.Account.ID, 0, 30, nil)
+	dev := f.play("beta", a.Account.ID, 1, 30, nil)
+	const path = "/v1/me/matches"
+	for query, want := range map[string][]string{
+		"":                        {dev, main},
+		"?channel=dev":            {dev},
+		"?channel=main&limit=1":   {main},
+		"?channel=main&details=1": {main},
+	} {
+		w := f.request("GET", path+query, a.JWT, nil)
+		expect(t, w, 200)
+		var rows []map[string]any
+		if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != len(want) {
+			t.Fatal(query, w.Body.String())
+		}
+		for i, id := range want {
+			if rows[i]["match_id"] != id {
+				t.Fatal(query, rows)
+			}
+		}
+	}
+	expect(t, f.request("GET", path+"?channel=nope", a.JWT, nil), 400)
+	expect(t, f.request("GET", path+"/"+dev+"?channel=main", a.JWT, nil), 404)
+	expect(t, f.request("GET", path+"/"+dev+"?channel=dev", a.JWT, nil), 200)
+	expect(t, f.request("GET", path+"/"+dev, a.JWT, nil), 200)
+}
+
+func TestMatchHistoryRejoined(t *testing.T) {
+	for _, winner := range []int{1, 0} {
+		f := setup(t, true)
+		f.noMissions()
+		a := f.player()
+		id := f.play("beta", a.Account.ID, winner, 30, func(me, other map[string]any) {
+			left, active := me, other
+			if winner == 0 {
+				left, active = other, me
+			}
+			left["account"], left["left"], left["human"] = a.Account.ID, true, false
+			active["account"], active["name"], active["kills"], active["level"] = a.Account.ID, "Kite", 7, 15
+		})
+		for _, query := range []string{"", "?details=1"} {
+			w := f.request("GET", "/v1/me/matches"+query, a.JWT, nil)
+			var rows []map[string]any
+			if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != 1 || rows[0]["won"] != true || rows[0]["voyager"] != "Kite" || rows[0]["kills"] != 7.0 || query != "" && rows[0]["level"] != 15.0 {
+				t.Fatal(w.Body.String())
+			}
+		}
+		w := f.request("GET", "/v1/me/matches/"+id, a.JWT, nil)
+		var got struct {
+			Teams []struct{ Players []map[string]any }
+		}
+		if json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Teams) != 2 || got.Teams[winner].Players[0]["you"] != true || got.Teams[1-winner].Players[0]["you"] != false {
+			t.Fatal(w.Body.String())
+		}
+		if v := f.progress("GET", devProgress, a.JWT, nil, 200); v.XP != 300 {
+			t.Fatal("winning seat", v.XP)
+		}
+	}
+}
+
+func TestMatchHistoryDetails(t *testing.T) {
+	f := setup(t, true)
+	a := f.login()
+	id := "090f6ea5-cf93-43a8-84dd-2249abed22f2"
+	me := map[string]any{"name": "Kite", "champion": "res://data/kite.tres", "account": a.Account.ID, "human": true, "kills": 3, "level": 14, "cs": 90, "monsters": 8, "items": []string{"ion_lance", ""}, "ace": true, "card": []any{"founder", "", 9}, "damage_to_champions": []float64{10, 20, 0}}
+	bot := map[string]any{"name": "Glass", "human": false, "mvp": true}
+	guest := map[string]any{"name": "Rime", "human": true}
+	m := map[string]any{"match_id": id, "instance": "beta", "finished_at": "2026-12-10T18:10:12", "map": "delta", "team_size": 3, "duration_seconds": 100, "winner": 1, "protocol": 143, "placement": []int{1, 0, 2}, "replay": "replay_x.rrep",
+		"teams": []any{map[string]any{"team": 0, "players": []any{me}}, map[string]any{"team": 1, "players": []any{bot, guest}}}}
+	expect(t, f.request("POST", "/v1/matches", "", m), 201)
+	var rows []map[string]any
+	w := f.request("GET", "/v1/me/matches", a.JWT, nil)
+	if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != 1 || rows[0]["items"] != nil {
+		t.Fatal("the short list changed: " + w.Body.String())
+	}
+	w = f.request("GET", "/v1/me/matches?details=1", a.JWT, nil)
+	rows = nil
+	if json.Unmarshal(w.Body.Bytes(), &rows) != nil || rows[0]["replay"] != "replay_x.rrep" || rows[0]["place"] != 2.0 || rows[0]["level"] != 14.0 || rows[0]["protocol"] != 143.0 || rows[0]["ace"] != true || rows[0]["champion"] != "res://data/kite.tres" || len(rows[0]["items"].([]any)) != 2 {
+		t.Fatal("detailed list: " + w.Body.String())
+	}
+	w = f.request("GET", "/v1/me/matches/"+id, a.JWT, nil)
+	expect(t, w, 200)
+	var got struct {
+		Winner int
+		Teams  []struct {
+			Team, Place int
+			Players     []map[string]any
+		}
+	}
+	if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Winner != 1 || len(got.Teams) != 2 || got.Teams[0].Place != 2 || got.Teams[1].Place != 1 {
+		t.Fatal("match details: " + w.Body.String())
+	}
+	mine, others := got.Teams[0].Players[0], got.Teams[1].Players
+	if mine["you"] != true || mine["bot"] != false || mine["player"] == "" || mine["kills"] != 3.0 || others[0]["bot"] != true || others[0]["mvp"] != true || others[1]["bot"] != false || others[1]["you"] != false {
+		t.Fatal("players: " + w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), a.Account.ID) || mine["card"] != nil {
+		t.Fatal("an account ID or card leaked")
+	}
+	expect(t, f.request("GET", "/v1/me/matches/"+id, "", nil), 401)
+	expect(t, f.request("GET", "/v1/me/matches/090f6ea5-cf93-43a8-84dd-2249abed22f3", a.JWT, nil), 404)
+	// A match somebody else played looks the same as one that doesn't exist.
+	if _, e := f.s.db.Exec("DELETE FROM match_players WHERE match_id=?", id); e != nil {
+		t.Fatal(e)
+	}
+	expect(t, f.request("GET", "/v1/me/matches/"+id, a.JWT, nil), 404)
+}
 func TestSetupAndLimits(t *testing.T) {
 	f := setup(t, false)
 	for _, path := range []string{"/auth/discord/start", "/auth/discord/callback", "/v1/auth/redeem"} {

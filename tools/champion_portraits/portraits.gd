@@ -17,6 +17,9 @@ extends Node
 ## `godot --headless --path . --import` so Godot picks up new files.
 ## `-- only=epoch,lagrange` (or PORTRAITS_ONLY=epoch,lagrange) redraws just
 ## those; `-- out=/tmp/dir` writes somewhere else (for trying a look).
+## `-- skins splash` draws the splash art of every skin in
+## data/voyager_skins.json (art/splash/skins/<skin id>.jpg); `only=` takes skin
+## ids then. The other two sets of skins need `out=`.
 ## Re-run after adding a Voyager or changing a model. Every Voyager needs all
 ## three; tests/portraits_smoke.gd fails when one is missing.
 
@@ -34,6 +37,8 @@ const RIM := Color(0.62, 0.66, 0.78)
 ## How far the model turns from facing the camera (degrees).
 const YAW := 24.0
 const SPLASH_YAW := 16.0
+## Voyagers whose weapon would cover them at SPLASH_YAW.
+const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0}
 
 var _vp: SubViewport
 var _cam: Camera3D
@@ -66,6 +71,16 @@ func _run() -> void:
 		elif arg.begins_with("yaw="):
 			_yaw_override = float(arg.substr(4))
 	_build_studio()
+	if args.has("skins"):
+		for which in sets:
+			if which != "splash" and _out_override == "":
+				push_error("Skins have no %s set in the game; add out=" % which)
+				continue
+			for skin in VoyagerSkins.catalog():
+				if only.is_empty() or only.has(skin):
+					await _shoot(load("res://data/%s.tres" % VoyagerSkins.catalog()[skin]["voyager"]), which, skin)
+		get_tree().quit()
+		return
 	var voyagers: Array = []
 	for d in ChampionSelect.find_champions():
 		if only.is_empty() or only.has(d.resource_path.get_file().get_basename()):
@@ -142,18 +157,19 @@ func _build_studio() -> void:
 	_cam.add_child(_backdrop)
 
 
-## Renders one image of Voyager `d` for set `which`. Returns false when it has no model.
-func _shoot(d: ChampionData, which: String) -> bool:
+## Renders one image of Voyager `d`, in skin `skin` if given, for set `which`.
+## Returns false when it has no model.
+func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	var id := d.resource_path.get_file().get_basename()
 	var splash := which == "splash"
 	var out_size := SPLASH_SIZE if splash else Vector2i.ONE * (BROADCAST_SIZE if which == "broadcast" else SIZE)
 	_vp.size = out_size * SUPERSAMPLE * (1 if splash else 2)
-	var m: ChampionModel = ChampionModel.create(d, RIM)
+	var m: ChampionModel = ChampionModel.create(d, RIM, skin)
 	if m == null:
 		print("skip ", d.display_name, " (no model)")
 		return false
 	_vp.add_child(m)
-	m.rotation_degrees.y = SPLASH_YAW if splash else YAW
+	m.rotation_degrees.y = float(SPLASH_YAWS.get(id, SPLASH_YAW)) if splash else YAW
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
 	_settle(m, splash)
@@ -173,7 +189,11 @@ func _shoot(d: ChampionData, which: String) -> bool:
 			SPLASH_DIR if splash else (BROADCAST_DIR if which == "broadcast" else OUT_DIR))
 	if _out_override != "":
 		dir = dir.path_join(which)
+	elif skin != "":
+		dir = dir.path_join("skins")
 	DirAccess.make_dir_recursive_absolute(dir)
+	if skin != "":
+		id = skin
 	if splash:
 		img.save_jpg(dir.path_join(id + ".jpg"), 0.9)
 	else:

@@ -1,0 +1,42 @@
+{
+  "channels": {
+    "dev": {"open": false, "lobby": "", "team_size": 5, "entry_level": 0, "any_hour": true, "unranked": true},
+    "main": {"open": false, "lobby": "", "team_size": 5, "entry_level": 15, "any_hour": false, "unranked": false}
+  },
+  "map": "prime",
+  "season": {"number": 1, "name": "Preseason"},
+  "hours": {"zone": "America/New_York", "days": ["Friday", "Saturday", "Sunday"], "from": 19, "to": 23},
+  "new_voyager_wait_days": 7,
+  "rating": {"start": 1500, "points_per_sd": 400, "beta": 0.33, "uncertainty_floor": 0.30, "seeded_uncertainty": 0.50, "spread": 0.35, "season_pull": 0.25},
+  "placements": {"first": 10, "later": 5},
+  "ranks": [
+    {"id": "orbit", "name": "Orbit", "from": 0},
+    {"id": "lunar", "name": "Lunar", "from": 1050},
+    {"id": "solar", "name": "Solar", "from": 1350},
+    {"id": "stellar", "name": "Stellar", "from": 1650},
+    {"id": "galactic", "name": "Galactic", "from": 1950}
+  ],
+  "step_points": 100,
+  "drop_margin": 30,
+  "queue": {"spread": 300, "spread_per_minute": 150, "accept_seconds": 20, "gone_seconds": 20, "start_seconds": 60, "result_minutes": 180, "silent_seconds": 180, "pair_ranks_apart": 1},
+  "leaver": {"away_seconds": 300, "points": 20, "team_loss_share": 0.5, "bans_minutes": [30, 120, 1440, 10080], "forget_days": 14},
+  "draft_leaver": {"points": 15, "wait_minutes": 15},
+  "missed_accept": {"wait_minutes": 5, "forget_hours": 24},
+  "unranked": {
+    "party": 5,
+    "spread": 400, "spread_per_minute": 400,
+    "bots_after_seconds": 180, "min_players": 2,
+    "missed_accept": {"wait_minutes": 1, "forget_hours": 2},
+    "leaver": {"waits_minutes": [5, 15, 60, 240], "forget_days": 7}
+  },
+  "rewards": {
+    "min_matches": 15,
+    "by_rank": {
+      "orbit": [{"kind": "banner", "item": "ranked_orbit"}],
+      "lunar": [{"kind": "title", "item": "ranked_lunar"}],
+      "solar": [{"kind": "ward", "item": "ranked_solar"}],
+      "stellar": [{"kind": "recall", "item": "ranked_stellar"}],
+      "galactic": [{"kind": "skin", "item": "ranked_galactic"}]
+    }
+  }
+}

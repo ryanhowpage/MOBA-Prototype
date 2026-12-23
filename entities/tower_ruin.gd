@@ -119,7 +119,7 @@ func start_recapture(champ, cell = null) -> bool:
 
 
 func _finish_recapture(champ, cell = null) -> void:
-	if not is_instance_valid(champ) or has_tower():
+	if not is_instance_valid(champ) or not champ.alive or why_cannot_recapture(champ, cell != null) != "":
 		return
 	var cost := cost_for(champ)
 	if cell != null:
@@ -130,6 +130,11 @@ func _finish_recapture(champ, cell = null) -> void:
 		cost = 0
 	elif not Game.pool.pay(champ, cost):
 		return
+	place_recaptured(champ, cost)
+
+
+## The Delta lesson can also complete this placement when the step is skipped.
+func place_recaptured(champ, cost: int) -> void:
 	var t := Tower.new()
 	t.configure(champ.team, origin_tier)
 	t.make_recaptured(self, next_strength())
