@@ -29,8 +29,11 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 				arms.append([Transform3D(Basis(Vector3.UP, TAU * i / 7.0) * Basis.from_scale(Vector3(5.0, 1.0, 5.0)), Vector3(0, 0.25, 0)), 0.02 * i, 0.32])
 			StrandFx.up(root, _spiral(), GAS, arms, 0.55, {"spin": 7.0, "swell": Vector2(1.0, 0.1)})
 			AbilityFx.flash(root, CHEST * sc, Color(GAS[2]), 1.6 * sc, 0.3)
+			PuffFx.burst(root, Color(DUST[0]), Color(GAS[0]), PuffFx.ring(9, 1.1 * sc, 0.6 * sc, -0.8, 1.2), 0.6, 0.5)
 		_:
-			pass
+			# A lick of gas stands up off the disc.
+			StrandFx.up(root, StrandFx.arc(1.4), GAS, [[Transform3D(Basis(Vector3.RIGHT, 1.1) * Basis.from_scale(Vector3.ONE * 0.95 * sc), Vector3(0, 0.95 * sc, 0)), 0.0, 0.3],
+					[Transform3D(Basis(Vector3.UP, 2.3) * Basis(Vector3.RIGHT, 0.9) * Basis.from_scale(Vector3.ONE * 0.8 * sc), Vector3(0, 0.95 * sc, 0)), 0.05, 0.22]], 0.4, {"draw_time": 0.1})
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
