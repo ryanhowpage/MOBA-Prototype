@@ -76,7 +76,7 @@ const STYLES := {
 	"gyre": ["vortex", "bloom", "spiral"],
 	"hawser": ["helix", "sink", "crater"],
 	"hush": ["shell", "blink", "glitch"],
-	"infall": ["orbit", "sink", "implode"],
+	"infall": ["halo", "sink", "implode"],
 	"ion": ["arcs", "blink", "detonate"],
 	"keel": ["pulse", "sink", "dissolve"],
 	"kessler": ["orbit", "shatter", "detonate"],

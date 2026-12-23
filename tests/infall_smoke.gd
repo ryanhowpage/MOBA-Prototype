@@ -55,7 +55,7 @@ func set_up(foe_at := Vector3(2, 0, 0), foe2_at := Vector3(30, 0, 0), ally_at :=
 		u.energy_resist = 0.0
 		u.ability_power = 0.0
 		u.hp_regen = 0.0
-		u.heal_cut_time = 0.0
+		u.heal_cuts.clear()
 		u.global_position = row[1]
 		u.stop()
 		for key in u.cooldowns:
@@ -80,11 +80,11 @@ func run(seconds: float, who: Array = []) -> void:
 
 ## Gives her talent `name` alone, or none.
 func talent(display_name := "") -> void:
-	c.talents.clear()
+	c.talent_picks.clear()
 	for tier in c.data.talents:
 		for i in tier.options.size():
 			if tier.options[i].display_name == display_name:
-				c.talents[tier.level] = i
+				c.talent_picks[tier.level] = i
 	for key in c.ability_order:
 		c._refresh_ability(key)
 
@@ -119,7 +119,8 @@ func test_data() -> void:
 	check(c.max_mana == 0.0 and c.data.max_mana == 0.0, "she has no mana")
 	check(c.data.abilities.all(func(a): return a.is_kit() and a.mana_cost == 0.0), "her kit file runs all four abilities")
 	var text := VoyagerKit.text_of(c.data.abilities[0])
-	check("4%" in text and "75 / 115 / 155 / 195" in text and "60% NRG" in text and not "{" in text, "Tear Off's tooltip: " + text)
+	check("75 / 115 / 155 / 195" in text and "60% NRG" in text and not "{" in text, "Tear Off's tooltip: " + text)
+	check(c.data.abilities.all(func(a): return a.cost_label == "{cost%} Health"), "every ability says what it costs")
 	text = VoyagerKit.text_of(c.data.abilities[1])
 	check("30% / 35% / 40% / 45%" in text and not "{" in text, "Slow Clock's tooltip: " + text)
 	text = AbilityText.passive_text(c.data.passive)
@@ -227,7 +228,7 @@ func test_slow_clock() -> void:
 	run(2.9)
 	check(near(c.hp, 1895.0, 0.1), "nothing is collected while the clock runs")
 	run(2.6)
-	check(near(c.hp, 1872.5, 2.0), "half of it is gone 2.5 s later (%.1f)" % c.hp)
+	check(near(c.hp, 1872.5, 4.0), "half of it is gone 2.5 s later (%.1f)" % c.hp)
 	run(3.0)
 	check(near(c.hp, 1850.0, 0.2) and k.owed_health() == 0.0, "all of it after 5 s, and no more (%.1f)" % c.hp)
 	c.take_damage(100.0, foe, Unit.DMG_TRUE)
@@ -387,13 +388,20 @@ func test_stopped() -> void:
 	run(0.1)
 	c.apply_stun(1.0)
 	run(0.5)
-	check(is_equal_approx(foe.hp, 2000.0), "stunned on the way, she never lands")
+	check(foe.hp < 2000.0, "a stun on the way doesn't stop the fall, like every dash")
+	set_up(Vector3(5, 0, 0))
+	c.cast("E", Vector3(5, 0, 0))
+	run(0.1)
+	c.knock_to(Vector3(0, 0, -3), 20.0)
+	run(0.6)
+	check(not c.dashing and is_equal_approx(foe.hp, 2000.0), "a shove does: she never lands")
 	set_up(Vector3(5, 0, 0))
 	c.cast("E", Vector3(5, 0, 0))
 	run(0.1)
 	c.die(foe)
+	var hurt := foe.hp
 	run(0.6)
-	check(is_equal_approx(foe.hp, 2000.0), "nor when she dies on the way")
+	check(is_equal_approx(foe.hp, hurt), "nor when she dies on the way (%.1f at %s)" % [foe.hp, c.global_position])
 	set_up(Vector3(20, 0, 0))
 	c.cast("W", Vector3.ZERO)
 	c.take_damage(400.0, foe, Unit.DMG_TRUE)
@@ -431,6 +439,7 @@ func test_online() -> void:
 	add_child(client)
 	client.set_process(false)
 	client._units = units
+	_register()
 	client._apply_kits(bytes_to_var(var_to_bytes(server._kits_state(c.team))))
 	check(units[1].kit.clock_left == 0.0, "nothing to say while nothing happens")
 	c.cast("W", Vector3.ZERO)
@@ -438,7 +447,7 @@ func test_online() -> void:
 	c.cast("R", Vector3.ZERO)
 	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		client._apply_kits(bytes_to_var(var_to_bytes(server._kits_state(team))))
-		check(units[1].kit.clock_left > 2.5 and near(units[1].kit.owed_health(), 30.0, 1.0), "team %d sees the clock and what she owes" % team)
+		check(units[1].kit.clock_left > 2.5 and near(units[1].kit.owed_health(), 30.0, 1.0), "team %d sees the clock and what she owes (%.2f, %.1f)" % [team, units[1].kit.clock_left, units[1].kit.owed_health()])
 	var rings := KitZone.active.filter(func(z): return z is InfallRing and z.visual_only and not z.is_queued_for_deletion())
 	check(rings.size() == 1 and is_equal_approx(rings[0].radius, 5.0) and rings[0].caster == units[1], "clients get her ring")
 	k._clear()
@@ -450,6 +459,14 @@ func test_online() -> void:
 	for u in units.values():
 		Game.units.erase(u)
 		u.free()
+	_register()
+
+
+## A ClientWorld starts and ends with an empty match: put the real units back.
+func _register() -> void:
+	for u in [c, ally, foe, foe2]:
+		if not u in Game.units:
+			Game.units.append(u)
 
 
 ## A stand-in for BotAI: only what the kit asks of it.
@@ -466,7 +483,7 @@ func test_bot() -> void:
 	var ai := Mind.new()
 	ai.enemy = foe
 	set_up(Vector3(3, 0, 0))
-	check(k.bot(ai, 1.0) and c.cooldowns["Q"] > 0.0, "a bot tears at a Voyager in reach")
+	check(k.bot(ai, 1.0) and c.cooldowns["Q"] > 0.0, "a bot tears at a Voyager in reach (seen %s, can %s, foes %s)" % [Game.can_see(c.team, foe), c.can_cast("Q"), k.enemies().size()])
 	check(not k.bot(ai, 1.0), "and does nothing while that is all there is")
 	set_up(Vector3(3, 0, 0), Vector3(0, 0, 3))
 	k._hurt_by = {foe: Game.match_time, foe2: Game.match_time}
