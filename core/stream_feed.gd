@@ -11,7 +11,7 @@ extends Node
 
 const HOST := "127.0.0.1"
 const PORT := 47833
-const EVERY_S := 0.5
+const INTERVAL_MS := 500
 ## Tooltips go in every this many packets: they change far less often, and
 ## only while the app answers, so players without it never pay for them.
 const TIPS_EVERY := 4
@@ -24,12 +24,13 @@ const FORMAT := 1
 
 var active := false
 var _udp := PacketPeerUDP.new()
-var _wait := 0.0
+var _next_send_ms := 0
 var _sent := 0
 ## Packets left until the app counts as closed; any answer from it resets this.
 var _heard := 0
 ## The winning team of the current match, -1 until it ends.
 var _winner := -1
+var _result := {}
 
 
 func _ready() -> void:
@@ -44,7 +45,7 @@ func _ready() -> void:
 func start(port := PORT) -> void:
 	_udp.close()
 	active = _udp.connect_to_host(HOST, port) == OK
-	_wait = 0.0
+	_next_send_ms = 0
 	_sent = 0
 	_heard = 0
 	set_process(active)
@@ -56,11 +57,11 @@ func stop() -> void:
 	_udp.close()
 
 
-func _process(delta: float) -> void:
-	_wait -= delta
-	if _wait > 0.0:
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if now < _next_send_ms:
 		return
-	_wait = EVERY_S
+	_next_send_ms = now + INTERVAL_MS
 	var packet := snapshot()
 	_heard = maxi(0, _heard - 1)
 	while _udp.get_available_packet_count() > 0:
@@ -75,6 +76,9 @@ func _process(delta: float) -> void:
 
 func _on_match_ended(winner_team: int) -> void:
 	_winner = winner_team
+	# Top Plays take over the live world before the next packet may be due.
+	if active and FrameLog.current_phase() == "online match":
+		_result = _match_info()
 
 
 ## What the app gets. "phase" is FrameLog's: menu, lobby, loading, match,
@@ -82,14 +86,17 @@ func _on_match_ended(winner_team: int) -> void:
 func snapshot() -> Dictionary:
 	if not Game.game_over:
 		_winner = -1
+		_result = {}
 	var out := {
 		"v": FORMAT,
 		"channel": BuildChannel.id(),
 		"version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"phase": FrameLog.current_phase(),
 	}
+	if out.phase != "online match":
+		_result = {}
 	if out.phase in ["match", "online match", "practice", "tutorial", "replay"]:
-		out["match"] = _match_info()
+		out["match"] = _match_info() if _result.is_empty() else _result.duplicate(true)
 	return out
 
 
