@@ -12,7 +12,8 @@ CHIME = 1318.5   # what a light answers with: the same bell, three octaves up
 
 def bronze(r, f=BRONZE, d=2.0, hard=0.45, ring=1.2):
     """The bell struck: the casting, its hum an octave down, the clapper's knock."""
-    hum = tone(np.full(n_of(d), f / 2)) * decay(d, 0.5 * ring, 0.02) * 0.4
+    # Faded out over its last half, or the end of it would click.
+    hum = tone(np.full(n_of(d), f / 2)) * decay(d, 0.5 * ring, 0.02) * line(d, (0, 1), (d * 0.5, 1), (d, 0)) * 0.4
     return mix(strike(r, "bell", f, d, hard, ring, 0.002), hum, strike(r, "iron", f * 2.3, 0.12, 0.8, 0.12) * 0.25,
                smack(r, 0.04, 600, 5200, 0.007) * 0.35)
 
@@ -139,3 +140,16 @@ def fall(r):
     down = mix(thump(0.45, 125, 48, 0.11), cloth(r, 0.4, 1.0) * 0.7, strike(r, "iron", 240, 0.4, 0.6, 0.35) * 0.35)
     last = mix(bronze(r, BRONZE, 1.2, 0.35, 0.7), at(strike(r, "bell", BRONZE, 0.6, 0.15, 0.4, 0.002), 0.2) * 0.4)
     return room(r, mix(at(cloth(r, 0.4, 0.9), 0.2) * 0.4, at(knees, 0.6) * 0.75, at(down, 1.3), at(last, 1.34) * 0.45), "deck")
+
+
+@sound("champions/knell_attack", "attack")
+def staff(r):
+    # The older name for a basic attack: the clapper against the rim, up close.
+    return room(r, mix(strike(r, "bell", BRONZE * 3, 0.5, 0.7, 0.3, 0.002), smack(r, 0.04, 700, 6000, 0.008) * 0.5, cloth(r, 0.15, 0.6) * 0.4), "tight")
+
+
+@sound("champions/knell_death", "land")
+def death(r):
+    # One last stroke with nobody left to answer it, and the lantern goes out.
+    low = mix(bronze(r, BRONZE * 0.75, 1.5, 0.3, 1.0), strike(r, "bell", BRONZE * 1.5, 1.2, 0.3, 0.6, 0.002) * 0.4)
+    return room(r, mix(low, at(gas(r, 0.6, 1700, 0.6, [(0, 0), (0.08, 0.7), (0.6, 0)]), 0.5) * 0.3), "hangar", 0.28)

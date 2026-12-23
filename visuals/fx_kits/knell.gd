@@ -89,10 +89,10 @@ func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
 	var hoops := []
 	var across := Basis(Vector3.RIGHT, PI / 2.0)
 	for i in 3:
-		hoops.append([Transform3D(across * Basis.from_scale(Vector3.ONE * (0.3 - 0.07 * i)), Vector3(0, 0, -0.24 * i)), 0.0, 0.11 - 0.02 * i])
+		hoops.append([Transform3D(across * Basis.from_scale(Vector3.ONE * (0.36 - 0.08 * i)), Vector3(0, 0, -0.24 * i)), 0.0, 0.17 - 0.03 * i])
 	StrandFx.up(node, StrandFx.hoop(), GOLD, hoops, HandShots.FLIGHT, {"taper": 0.0, "wriggle": 0.03, "wriggle_size": 5.0})
-	node.add_child(AbilityFx.sprite(Color(Color(GOLD[1]), 0.6), 0.34, "dot", Vector3.ZERO))
-	HandShots.streak(node, GOLD, 0.9, 0.16)
+	node.add_child(AbilityFx.sprite(Color(Color(GOLD[1]), 0.9), 0.6, "dot", Vector3.ZERO))
+	HandShots.streak(node, GOLD, 1.2, 0.26)
 
 
 func loose(f: Node3D, _rec: Dictionary, _u) -> void:
@@ -243,8 +243,10 @@ static func candle(z: KnellKit.Candle, _delta: float) -> void:
 
 static func candle_model() -> Node3D:
 	if _wax_mat == null:
-		_wax_mat = ArtDirection.add_ink(ArtDirection.paint_mat(WAX, "linen"))
-		_dish_mat = ArtDirection.add_ink(ArtDirection.paint_mat(BRONZE, "brushed"))
+		_wax_mat = ArtDirection.paint_mat(WAX, "linen")
+		_dish_mat = ArtDirection.paint_mat(BRONZE, "brushed")
+		for m in [_wax_mat, _dish_mat]:
+			ArtDirection.add_ink(m)
 	var out := Node3D.new()
 	out.name = "CandleModel"
 	for row in [[0.34, 0.4, 0.09, 0.045, true], [0.12, 0.17, 0.08, 0.13, true], [0.155, 0.175, 0.72, 0.52, false], [0.17, 0.155, 0.1, 0.86, false]]:

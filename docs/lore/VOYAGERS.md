@@ -556,6 +556,20 @@ Now it walks into fights the same way and makes sure the enemy only looks at it.
 
 **Kit:** Siren Pulse slows a line of enemies, Red Light braces and pays back part of the damage it soaked, All Hands charges and taunts the first enemy Voyager it hits, and Red Alert taunts everyone around it after a short warning. Enemies it taunts take more damage from its allies (Drawn Fire). Stepping out of the Red Alert ring during the warning is the counterplay.
 
+## Knell, The Bell Keeper
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Enchanter | Drifter | Low Grove, a garden moon of Aylum | None yet |
+
+**In-game lore:** A bell keeper from Aylum's garden moons who can ring a fallen ally back to life, if her team can hold the ground around them.
+
+Every person who dies on Aylum's garden moons is rung three times by the keeper of the nearest bell. The bell at Low Grove was cast in 2835 from the hull of the ark Orchard, and the caster melted in a part he did not recognize: the wake ring, which sent the electric pulse that restarted the hearts of 8,000 frozen sleepers when the ark arrived. Rung hard and close, the bell sends the same pulse.
+
+Knell learned that on July 4, 3790, during the dry fever, when she rang for her brother Tomas four minutes after his heart stopped and he sat up and asked for water. She rang for thirty-one more people that summer. Nineteen stood up. The seven Grove Mothers (Aylum's elders) told her to stop, because a debt that large could never be repaid to one person. She left Low Grove with the bell on a pole. Tomas keeps the empty tower swept.
+
+**Ties:** Tomas, her brother; the seven Grove Mothers of Aylum
+
 ## Lagrange, The Still Point
 
 | Class | Faction | Base | Bonds |
