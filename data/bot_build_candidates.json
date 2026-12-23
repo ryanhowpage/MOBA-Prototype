@@ -7946,6 +7946,86 @@
       "recommended": false
     }
   ],
+  "wingman": [
+    {
+      "id": "a567a64ed91c41de",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "couriers_halo",
+        "chrono_charm",
+        "amplifier_array",
+        "mask_of_marples"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "b9a7265d4c85e826",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "zenith_orb",
+        "signal_jammer",
+        "pulsar_focus",
+        "codito_cloak",
+        "umbral_lens"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a56158ebc6adb050",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "couriers_halo",
+        "chrono_charm",
+        "amplifier_array",
+        "fracture_emitter"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "b3765282056d4a54",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "zenith_orb",
+        "signal_jammer",
+        "pulsar_focus",
+        "arc_cartridge",
+        "umbral_lens"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "01f9e9c8521c5152",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "couriers_halo",
+        "chrono_charm",
+        "nova_lattice",
+        "mask_of_marples"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "0a3e644ec9e14665",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "nebula_veil",
+        "chrono_charm",
+        "amplifier_array",
+        "mask_of_marples"
+      ],
+      "recommended": false
+    }
+  ],
   "zerus": [
     {
       "id": "0480f932db52c5c8",

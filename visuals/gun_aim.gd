@@ -70,6 +70,10 @@ const ROWS := {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
 		"casts": {"Q": [0.05, 0.1]},
 	},
+	"wingman": {
+		"guns": [{"node": "_gun_r", "barrel": FORWARD}, {"node": "_gun_l", "barrel": FORWARD}],
+		"casts": {"Q": [0.05, 0.3]},
+	},
 	"tachyon": {
 		"guns": [
 			{"node": "_guns[1]", "barrel": FORWARD, "arm": "arm_r"},

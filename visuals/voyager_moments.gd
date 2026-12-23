@@ -124,6 +124,7 @@ const STYLES := {
 	"vesper": ["stack", "blink", "ascend"],
 	"vigil": ["cage", "shatter", "freeze"],
 	"wane": ["beam", "fold", "eclipse"],
+	"wingman": ["beam", "launch", "spiral"],
 	"zerus": ["shell", "implode", "spiral"],}
 
 ## A Voyager's style: {chan, out, death}. Voyagers without a row (a brand-new
