@@ -125,6 +125,7 @@ var _perf_counter: PerfCounter = null
 
 
 func _ready() -> void:
+	FirstMatches.leave()
 	Game.reset()
 	add_to_group(AudioSettings.LEAVE_GROUP)
 	_boot.call_deferred()

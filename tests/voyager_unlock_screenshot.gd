@@ -19,6 +19,8 @@ class TestProfile extends ProfileScreen:
 
 const Fixture := preload("res://tests/fixtures/accounts/test_signer.gd")
 
+## Free for now on the made-up account: the week's eight, then the new one.
+const FREE := ["comet", "torque", "bloom", "ion", "kite", "zerus", "keel", "umbra", "klaxon"]
 var _dir := "user://"
 var _failures := 0
 
@@ -75,14 +77,13 @@ static func sign_in(changes := {}) -> void:
 	AccountSession._loaded = false
 	AccountSession._claims = {}
 	var starters := ["vesper", "corona", "rivet", "glass", "rime", "cordon", "lumen", "regolith"]
-	var rotation := ["comet", "torque", "bloom", "ion", "kite", "zerus", "keel", "umbra"]
 	var locked := []
 	for c in ChampionSelect.find_champions():
 		var id := AccountProgress.voyager_id(c)
-		if id not in starters and id not in rotation and id != "klaxon":
+		if id not in starters and id not in FREE:
 			locked.append(id)
 	AccountProgress.state = {"level": 7.0, "into": 175.0, "need": 310.0, "keys": 2.0, "credits": 300.0, "unlocks": true, "everything": false,
-		"open": {"starters": starters, "rotation": rotation, "new": ["klaxon"], "rotation_ends": 0}, "locked": locked,
+		"open": {"starters": starters, "rotation": FREE.slice(0, 8), "new": FREE.slice(8), "rotation_ends": 0}, "locked": locked,
 		"owned": starters + ["photon", "breach"], "as_new": false,
 		"badges": [{"id": "creator", "note": ""}, {"id": "developer", "note": ""}, {"id": "contributor", "note": "Sound"}, {"id": "tester", "note": ""}, {"id": "founder", "note": ""}],
 		"badge": {"id": "creator", "note": ""},

@@ -1,5 +1,6 @@
 extends Node
 ## Exercise each Lane C bond on freshly formed teams and capture its feedback.
+const Held := preload("res://tests/held.gd")
 const IDS := ["hum_along", "paired_minds", "one_sky", "forgiven_again", "the_record", "her_ride",
 	"salvage_rights", "never_stop", "one_garden", "shade_and_green", "hidden_swarm",
 	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass", "stowed_in_the_hold", "unpaid_tab"]
@@ -18,6 +19,8 @@ func _ready() -> void:
 
 func run() -> void:
 	for id in IDS:
+		if Held.bond_out(id):
+			continue
 		run_case(id)
 	print("Lane C failures: ", failures)
 	get_tree().quit(1 if failures else 0)

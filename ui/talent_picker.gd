@@ -12,6 +12,8 @@ const CARD_W := WIDTH - PAD * 2.0
 
 var champ = null
 var _side: Label
+var _about: Label
+var _marks_shown := false
 var _cards: Array = []
 var _tier_shown := -1
 ## Keybinds.version the cards were drawn for.
@@ -21,6 +23,12 @@ var _keys_shown := -1
 func _ready() -> void:
 	var v := build_panel(self, "Choose A Talent")
 	_side = v.get_meta("side")
+	_about = DarkRelay.label("Talents change how one ability works. Pick one, it lasts all match.", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Without a width it asks for one line per letter while the panel is hidden.
+	_about.custom_minimum_size.x = CARD_W
+	_about.size.x = CARD_W
+	v.add_child(_about)
 	for i in 2:
 		var card := PickCard.new()
 		card.action = "talent_%d" % (i + 1)
@@ -57,10 +65,10 @@ static func build_panel(panel: PanelContainer, title: String) -> VBoxContainer:
 
 func _process(_delta: float) -> void:
 	var tier: TalentTier = null
-	if champ != null and is_instance_valid(champ) and champ.alive and not Game.game_over:
+	if champ != null and is_instance_valid(champ) and champ.alive and not Game.game_over and not FirstMatches.hides("talents"):
 		tier = champ.pending_talent_tier()
 	visible = tier != null
-	if tier == null or (tier.level == _tier_shown and Keybinds.version == _keys_shown):
+	if tier == null or (tier.level == _tier_shown and Keybinds.version == _keys_shown and Display.recommended_picks == _marks_shown):
 		return
 	_keys_shown = Keybinds.version
 	_show_tier(tier)
@@ -69,6 +77,17 @@ func _process(_delta: float) -> void:
 func _show_tier(tier: TalentTier) -> void:
 	_tier_shown = tier.level
 	_side.text = "Level %d" % tier.level
+	# The recommended option is marked and comes first; each keeps its key.
+	_marks_shown = Display.recommended_picks
+	_about.visible = _marks_shown
+	var best := Recommended.talent(champ.data, tier) if _marks_shown else -1
+	for i in _cards.size():
+		_cards[i].recommended = i == best
+	var column: Node = _cards[0].get_parent()
+	for i in _cards.size():
+		column.move_child(_cards[i], -1)
+	if best > 0:
+		column.move_child(_cards[best], _cards[0].get_index())
 	for i in _cards.size():
 		var card: PickCard = _cards[i]
 		card.visible = i < tier.options.size()
