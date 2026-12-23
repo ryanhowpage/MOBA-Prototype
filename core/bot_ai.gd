@@ -797,7 +797,7 @@ func _think_lane(hp_ratio: float) -> void:
 		else:
 			champ.order_move(_hold_position())
 		return
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and _tower_covers(t, champ.global_position, champ.radius) and (not is_instance_valid(t.attack_target) or t.ramp_stage() >= 1) and _minions_tanking(t) < 2:
 			if _siege_structure() != t or not _try_siege(hp_ratio):
 				champ.order_move(_hold_position())
@@ -1680,7 +1680,7 @@ func _hold_position() -> Vector3:
 		s = _push_s - 6.0
 	else:
 		s = _own_front_tower_progress(l) - 2.0
-	for e in Game.enemies_of(t):
+	for e in Game.enemy_towers_of(t):
 		if e is Tower and l.distance_to(e.global_position) < 8.0:
 			var safe: float = e.attack_range + e.radius + champ.radius + 1.0
 			var ts: float = l.team_progress(t, e.global_position)
@@ -1729,7 +1729,7 @@ func _tower_dive_ok(e, hp_ratio: float) -> bool:
 		return false
 	var margin: float = champ.radius + 0.5
 	var spot := _attack_spot(e)
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if not t is Tower:
 			continue
 		if _tower_covers(t, e.global_position, 1.0) or _tower_covers(t, spot, margin) or _tower_covers(t, champ.global_position, margin):
@@ -1746,7 +1746,7 @@ func _tower_dive_ok(e, hp_ratio: float) -> bool:
 func _outside_tower_spot(e) -> Vector3:
 	var best = null
 	var best_d := INF
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and t.alive and (_tower_covers(t, e.global_position, 1.0) or _tower_covers(t, champ.global_position, champ.radius + 0.5)):
 			var d: float = Game.flat_dist(t.global_position, champ.global_position)
 			if d < best_d:
@@ -1767,7 +1767,7 @@ func _tower_attack_safe(e, hp_ratio: float) -> bool:
 
 
 func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
-	return _in_tower_range(Game.enemies_of(champ.team), p, margin)
+	return _in_tower_range(Game.enemy_towers_of(champ.team), p, margin)
 
 
 func _in_tower_range(candidates: Array, p: Vector3, margin: float) -> bool:
@@ -1790,7 +1790,7 @@ func defers_last_hits() -> bool:
 ## True if `p` is out of every enemy tower's reach, or the tower covering
 ## it is busy shooting its minions (not this bot).
 func _tower_safe(p: Vector3, margin: float) -> bool:
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and t.alive and Game.flat_dist(p, t.global_position) <= t.attack_range + t.radius + margin:
 			if t.attack_target == champ or _minions_tanking(t) < 2:
 				return false
@@ -1903,7 +1903,7 @@ func _in_beast_gust(beast: RelayBeast, p: Vector3) -> bool:
 ## from that teammate. Returns true if it moved.
 func _dodge_tower_splash() -> bool:
 	var r := TowerRules.get_rules()
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if not (t is Tower and t.alive and t.splash_ready()):
 			continue
 		var tgt = t.attack_target
@@ -1922,7 +1922,7 @@ func _dodge_tower_splash() -> bool:
 
 ## An enemy tower that is shooting at it, or null.
 func _tower_on_me():
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and t.alive and t.attack_target == champ:
 			return t
 	return null
@@ -6166,7 +6166,7 @@ func _tower_detour(dest: Vector3) -> Vector3:
 	var ahead: Vector3 = me.move_toward(dest, 6.0)
 	var block = null
 	var block_d := INF
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if not (is_instance_valid(t) and t is Tower and t.alive):
 			continue
 		var c: Vector3 = t.global_position

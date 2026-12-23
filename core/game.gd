@@ -55,6 +55,8 @@ var units: Array = []
 ## The Voyagers in `units`, in the same order. Checks that run every frame for
 ## every Voyager loop over these ten instead of every minion and tower.
 var voyagers: Array = []
+## Towers in `units`, in the same order (enemy_towers_of).
+var towers: Array = []
 ## False on the dedicated server (set by DedicatedServer.start_server), which
 ## has no screen: units skip health bars, name plates and model animation,
 ## and idle particles never start. Only presentation reads it; the
@@ -268,6 +270,7 @@ func clear_world_references() -> void:
 	jammers.clear()
 	units.clear()
 	voyagers.clear()
+	towers.clear()
 	player = null
 	camera = null
 	world = null
@@ -326,6 +329,8 @@ func register(u) -> void:
 		units.append(u)
 		if u is Champion:
 			voyagers.append(u)
+		elif u is Tower:
+			towers.append(u)
 		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
@@ -334,6 +339,7 @@ func register(u) -> void:
 func unregister(u) -> void:
 	units.erase(u)
 	voyagers.erase(u)
+	towers.erase(u)
 	# Clear Practice Range attackers before their object keys become invalid.
 	if u.is_champion:
 		for other in units:
@@ -343,6 +349,15 @@ func unregister(u) -> void:
 	if is_walk_structure(u):
 		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]
+
+
+## The towers among enemies_of(team), without walking every unit.
+func enemy_towers_of(team: int) -> Array:
+	var out := []
+	for t in towers:
+		if is_instance_valid(t) and t.alive and t.targetable and t.team != team:
+			out.append(t)
+	return out
 
 
 ## Living, targetable units that are not on `team`.

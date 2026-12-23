@@ -2754,7 +2754,8 @@ func _build_tick_view() -> void:
 	for peer_id in _spectators:
 		if _spectators[peer_id].get("welcomed", false):
 			teams_wanted[-1] = true
-	if _rec != null and _rec_view.get("welcomed", false):
+	# The recorder only looks every RECORD_EVERY ticks (_server_tick).
+	if _rec != null and _tick % RECORD_EVERY == 0 and _rec_view.get("welcomed", false):
 		teams_wanted[-1] = true
 	if teams_wanted.is_empty():
 		return
