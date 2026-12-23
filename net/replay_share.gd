@@ -3,7 +3,8 @@ extends Node
 ## Lets players download a server's replays (--replay-share). A tiny
 ## read-only web server on TCP, on the same port number as the game's UDP
 ## port, answering two requests:
-##   GET /replays          -> JSON list [{name, bytes}], newest first
+##   GET /replays          -> JSON list [{name, bytes} and the header fields in LISTED],
+##                            newest first
 ##   GET /replays/<name>   -> that .rrep file
 ## and, only for a request carrying the server's referee password
 ## (bundled server_admin.cfg or --admin-password) in an X-Relay-Key header,
@@ -26,6 +27,8 @@ const REQUEST_TIMEOUT := 5.0
 const SEND_IDLE_TIMEOUT := 10.0
 const SEND_SLICE := 64 * 1024
 const NAME_PATTERN := "^replay_[A-Za-z0-9_\\-]+\\.rrep$"
+## What the list says about each replay, from its header.
+const LISTED := ["protocol", "build", "map", "team_size", "team_count", "team_names"]
 const DLOG_PATTERN := "^replay_[A-Za-z0-9_\\-]+\\.dlog$"
 
 var dir := "user://replays"
@@ -37,6 +40,8 @@ var decisions_path := ""
 ## Required in the X-Relay-Key header for /dlogs; empty = /dlogs is off.
 var access_key := ""
 var _server := TCPServer.new()
+## Each listed file's row from its header, by name: a finished file never changes.
+var _headers := {}
 ## {peer: StreamPeerTCP, request: String, age: float, file: FileAccess, left: int}
 var _conns: Array = []
 
@@ -46,6 +51,9 @@ func listen(port: int, replay_dir: String) -> Error:
 	dir = replay_dir
 	var err := _server.listen(port)
 	if err == OK:
+		# Read the headers now, not in the middle of a match.
+		for f in ReplayRecorder.list(dir):
+			_about(f)
 		print("ReplayShare: serving replays from %s on TCP %d" % [ProjectSettings.globalize_path(dir), port])
 	else:
 		push_warning("ReplayShare: could not open TCP port %d (error %d)" % [port, err])
@@ -109,7 +117,7 @@ func _answer(c: Dictionary) -> bool:
 		for f in ReplayRecorder.list(dir):
 			if f.path == recording_path:
 				continue
-			rows.append({"name": f.name, "bytes": f.bytes})
+			rows.append(_about(f))
 		_reply(c.peer, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
 		return false
 	if path.begins_with("/replays/"):
@@ -129,6 +137,19 @@ func _answer(c: Dictionary) -> bool:
 		return _answer_dlogs(c, path)
 	_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
 	return false
+
+
+## A replay's row in the list: its name and size, and what its header says, so a
+## viewer knows before downloading whether their version can play it.
+func _about(f: Dictionary) -> Dictionary:
+	if not _headers.has(f.name):
+		var h := ReplaySummary.header(f.path)
+		var kept := {}
+		for key in LISTED:
+			if h.has(key):
+				kept[key] = h[key]
+		_headers[f.name] = kept
+	return _headers[f.name].merged({"name": f.name, "bytes": f.bytes}, true)
 
 
 func _answer_dlogs(c: Dictionary, path: String) -> bool:
