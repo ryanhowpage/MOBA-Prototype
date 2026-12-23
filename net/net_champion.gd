@@ -318,7 +318,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return pad_locked() or stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
+	return pad_locked() or carry != null or fright_time > 0.0 or stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -546,6 +546,10 @@ func pending_charge_keys(ack: int) -> Dictionary:
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
+	if can_leave_carry() or _kit_recast_open(key):
+		# Let out, or a kit's second press: the server draws what happens.
+		net.send_cast(key, target_point)
+		return true
 	_cancel_predicted_swing()
 	var surfacing := shark != null and shark.ready_to_surface(self)
 	var a: AbilityData = inactive_abilities[key] if surfacing else abilities.get(key)
