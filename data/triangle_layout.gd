@@ -36,6 +36,13 @@ extends MapLayout
 @export var corner_cut := 70.0
 
 
+## Brush that crosses one of the wedge's edges (the strip across each jungle's
+## mouth to the Reactor, the patch behind each lane's middle), given whole on
+## blue's side and only turned for red and green, so each stays one cloud
+## instead of two halves meeting on the edge.
+@export var axis_clouds: Array[PackedVector2Array] = []
+
+
 ## Turn angle (radians) for `team`: blue 0, red a third of a turn, green two thirds.
 static func team_angle(team: int) -> float:
 	return -TAU / 3.0 * float(team)
@@ -76,6 +83,21 @@ func all_images(pieces: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	for poly in pieces:
 		out.append_array(zone_images(poly))
+	return out
+
+
+## Every brush cloud on the map: the wedge pieces' six images, then each of
+## axis_clouds turned for the three teams.
+func all_clouds() -> Array[PackedVector2Array]:
+	var out := all_images(clouds)
+	for poly in axis_clouds:
+		for t in 3:
+			var img := PackedVector2Array()
+			for v in poly:
+				img.append(turn(v, t))
+			if not Geometry2D.is_polygon_clockwise(img):
+				img.reverse()
+			out.append(img)
 	return out
 
 

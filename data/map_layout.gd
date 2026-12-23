@@ -95,6 +95,9 @@ extends Resource
 ## Voyager who walks over a lit node gets repair_node_heal_pct of their max
 ## health and mana back; it relights repair_node_respawn seconds later.
 @export var repair_nodes := PackedVector2Array()
+## Extra Repair Nodes, each copied only to red's side, (-x, -z), for a pocket
+## that has no mirror image across the middle lane.
+@export var side_repair_nodes := PackedVector2Array()
 @export var repair_node_first_spawn := 180.0
 @export var repair_node_respawn := 90.0
 @export var repair_node_heal_pct := 0.15
@@ -125,7 +128,7 @@ extends Resource
 ## sight through them. Keep each one star-shaped around its middle.
 @export var clouds: Array[PackedVector2Array] = []
 ## Brush that straddles the river (Relay Prime: the strips across it by the
-## mid crossing), each copied only to red's side, (-x, -z), so it stays one
+## mid crossing and just before each side lane's corner), each copied only to red's side, (-x, -z), so it stays one
 ## cloud instead of two halves meeting on the river line.
 @export var river_clouds: Array[PackedVector2Array] = []
 @export var wall_thickness := 0.8

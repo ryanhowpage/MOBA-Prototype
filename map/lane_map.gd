@@ -41,6 +41,10 @@ const MINION_SPAWN_X := 39.0 * LENGTH_SCALE
 ## unseen beside the wave. Blue's north patch as (x from, x to, z from, z to);
 ## the others are its mirror images across the lane and the middle.
 const BRUSH := Vector4(-29.0, -21.0, 5.0, 9.6)
+## Brush beside each flank camp: a strip that fills the way in between the
+## cover block and the rim wall, mostly outside the Beacon's reveal, so a
+## Voyager can wait by the camp unseen. Laid out and mirrored like BRUSH.
+const FLANK_BRUSH := Vector4(-11.3, -7.7, 10.3, 17.5)
 ## The lighter plaza round each base (the deck shader), centered on the core:
 ## 15.2 m, 1.6x the first plaza, so it takes in the core towers, the core and
 ## the fountain and stops just behind the base wall.
@@ -157,7 +161,7 @@ static func build(parent: Node3D) -> Dictionary:
 	return result
 
 
-## The Spire's four brush patches (BRUSH mirrored), into Game.clouds for
+## The Spire's eight brush patches (BRUSH and FLANK_BRUSH mirrored), into Game.clouds for
 ## vision and drawn like Relay Prime's clouds.
 static func _brush(parent: Node3D) -> void:
 	var clouds: Array[PackedVector2Array] = []
@@ -177,6 +181,15 @@ static func _brush(parent: Node3D) -> void:
 				var a := TAU * (i + 0.5) / 8.0
 				poly.append(Vector2(cx + cos(a) * hx * 1.08, cz + sin(a) * hz * 1.08))
 			clouds.append(poly)
+	for sx in [1.0, -1.0]:
+		for sz in [1.0, -1.0]:
+			# Square ends, so the strip meets the cover block and the rim.
+			var a := Vector2(FLANK_BRUSH.x * sx, FLANK_BRUSH.z * sz)
+			var b := Vector2(FLANK_BRUSH.y * sx, FLANK_BRUSH.w * sz)
+			var strip := PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)])
+			if not Geometry2D.is_polygon_clockwise(strip):
+				strip.reverse()
+			clouds.append(strip)
 	Game.clouds = clouds
 	var root := Node3D.new()
 	root.name = "SpireBrush"

@@ -210,7 +210,7 @@ static func _terrain(parent: Node3D, layout: TriangleLayout, base_walls := Packe
 	if not blocks.is_empty():
 		Game.walls = LaneWalls.new(base_walls, layout.wall_thickness, PackedVector3Array(), layout.corner_cut, blocks)
 		DeltaLook.blocks(root, layout, blocks)
-	var clouds := layout.all_images(layout.clouds)
+	var clouds := layout.all_clouds()
 	Game.clouds = clouds
 	DeltaLook.clouds(root, clouds)
 
