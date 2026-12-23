@@ -180,6 +180,9 @@ func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred(SERVER_SCENE)
 		return
+	if SpectatorApp.on():
+		get_tree().change_scene_to_file.call_deferred(SpectatorApp.HOME_SCENE)
+		return
 	FirstMatches.leave()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()

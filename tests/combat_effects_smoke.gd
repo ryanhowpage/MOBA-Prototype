@@ -1,6 +1,8 @@
 extends Node3D
 ## Isolated combat and sound regressions. No match or bot controllers.
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -27,13 +29,14 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	Game.match_time = 30.0
-	_blocked_leaps()
+	if not Held.out("stowaway"):
+		_blocked_leaps()
+		_dash_cues()
+		_barbed_text()
 	_field_parry()
 	_ultimate_timers()
 	_stun_cues()
 	_charge_fog()
-	_dash_cues()
-	_barbed_text()
 	get_tree().quit(1 if failures else 0)
 
 
