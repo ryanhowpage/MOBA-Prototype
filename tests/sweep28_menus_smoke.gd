@@ -20,6 +20,7 @@ func _run() -> void:
 	await _summary()
 	await _payout()
 	await _short_match()
+	await _guest()
 	get_tree().quit(_failures)
 
 
@@ -156,3 +157,11 @@ func _short_match() -> void:
 	screen._process(0.1)
 	_check(screen._xp_phase == "none", "W43: the wait message ends before results close")
 	screen.free()
+
+
+func _guest() -> void:
+	AccountSession._token = ""
+	var profile := ProfileScreen.new()
+	add_child(profile)
+	_check("when one is running" in profile._season.get_child(0).text, "W45: a guest is not promised an active season")
+	profile.free()

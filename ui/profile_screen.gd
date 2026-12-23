@@ -534,7 +534,7 @@ func _show_season(state: Dictionary) -> void:
 	_season_key = key
 	_free_children(_season)
 	if not season is Dictionary:
-		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else "Sign in with Discord in the launcher to join the season.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else "Sign in with Discord in the launcher to see the season when one is running.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
 	var head := HBoxContainer.new()
 	var title := DarkRelay.title_label(season.name, DarkRelay.FS_TITLE)
