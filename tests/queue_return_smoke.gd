@@ -14,6 +14,7 @@ func _ready() -> void:
 	substitute()
 	late_load()
 	draft_grace()
+	expected_match()
 	print("queue_return_smoke: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
 
@@ -175,3 +176,39 @@ func draft_grace() -> void:
 		check(s.cancelled == ([] if back else ["draft", ["missing"]]), "ordinary loaders get their normal deadline")
 		s.ranked.free()
 		s.free()
+
+
+class HelloServer extends DedicatedServer:
+	var result := ""
+
+	func _disconnect_account(_peer_id: int, why: String) -> void:
+		result = why
+
+	func _check_join_build(_peer_id: int, _build: String, _data_hash: String) -> bool:
+		result = "ordinary handshake"
+		return false
+
+
+func expected_match() -> void:
+	var s := HelloServer.new()
+	s.name = "HelloFixture"
+	var path := NodePath(str(get_path()) + "/HelloFixture")
+	get_tree().set_multiplayer(LocalRPC.new(), path)
+	add_child(s)
+	s.is_server = true
+	for current in ["", "other", "assigned"]:
+		if current != "":
+			s.ranked = RankedMatch.new(RankedMatch.UNRANKED)
+			s.ranked.id = current
+		s._pending[7] = 0.0
+		s.result = ""
+		s.rpc_hello(s.PROTOCOL_VERSION, "Pilot", "", "", "", "", "assigned")
+		check(s.result == ("ordinary handshake" if current == "assigned" else "That match is no longer running."), "queue hello on " + current)
+		if s.ranked != null:
+			s.ranked.free()
+			s.ranked = null
+	s._pending[7] = 0.0
+	s.rpc_hello(s.PROTOCOL_VERSION)
+	check(s.result == "ordinary handshake", "ordinary joins unchanged")
+	s.free()
+	get_tree().set_multiplayer(null, path)

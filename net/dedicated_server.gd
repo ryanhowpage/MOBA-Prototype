@@ -4667,7 +4667,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "") -> void:
+func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "", match_id := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -4676,6 +4676,9 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	_pending.erase(peer_id)
 	if version != PROTOCOL_VERSION:
 		_reject_version(peer_id, version)
+		return
+	if match_id != "" and (ranked == null or ranked.id != match_id or ranked.over):
+		_disconnect_account(peer_id, MATCH_GONE)
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
@@ -5723,6 +5726,8 @@ func _notification(what: int) -> void:
 ## Connects to a server. Listen for `lobby_received` and `draft_received`
 ## (send_ready, send_lock...), then wait for `welcomed`.
 var _join_generation := 0
+const MATCH_GONE := "That match is no longer running."
+var expected_match := ""
 var _join_ticket := ""
 ## host:port of the server we joined, for a fresh ticket (refresh_ticket).
 var _joined := ""
@@ -5767,6 +5772,7 @@ func leave() -> void:
 	if is_server:
 		return
 	_join_generation += 1
+	expected_match = ""
 	_join_ticket = ""
 	replaying = false
 	if multiplayer.multiplayer_peer != null and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
@@ -5818,6 +5824,8 @@ func _on_connected() -> void:
 	var name_hint := AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
 	if want_spectate:
 		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
+	elif expected_match != "":
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket, expected_match)
 	else:
 		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
 

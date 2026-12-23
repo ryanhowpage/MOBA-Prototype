@@ -71,6 +71,7 @@ var _at := 0
 ## by itself. A match we left waits for the Rejoin button.
 var _expecting := false
 var _joining := ""
+var _joining_match := ""
 var _join_wait := 0.0
 var _leaving_queue := false
 ## Seconds until leaving the queue is tried again after it failed.
@@ -255,8 +256,22 @@ func _process(delta: float) -> void:
 
 ## Joins the match in `state` (also the Rejoin button).
 func join() -> void:
-	_joining = str(queue().get("address", ""))
+	_joining_match = str(queue().get("match", ""))
+	_joining = str(queue().get("address", "")) if _joining_match != "" else ""
 	_join_wait = 0.0
+
+
+## Drop a stale Rejoin until a fresh answer confirms the assignment.
+func match_gone(id: String) -> void:
+	if id == "" or queue().get("match", "") != id:
+		return
+	_shown = _sent
+	_expecting = false
+	_joining = ""
+	_joining_match = ""
+	state.queue = {"state": "idle", "mode": queue_mode(), "searching": 0}
+	_look_in = 0.0
+	changed.emit()
 
 
 ## The main menu does the connecting, so a player in the Practice Range or a
@@ -266,8 +281,9 @@ func _try_join(delta: float) -> void:
 	if scene == null:
 		return
 	if scene is MainMenu:
-		if scene.join_ranked(_joining):
+		if scene.join_ranked(_joining, _joining_match):
 			_joining = ""
+			_joining_match = ""
 		return
 	_join_wait -= delta
 	if _join_wait <= 0.0:

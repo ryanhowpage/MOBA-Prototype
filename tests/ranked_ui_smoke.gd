@@ -128,6 +128,10 @@ func _run() -> void:
 	await _frames(2)
 	_check(_client._joining == "" and _menu._join_box.visible and _menu._connect_target == "127.0.0.1:9", "from the main menu, closing what covers it")
 	_check(not _menu.get_children().any(func(c: Node) -> bool: return c is ProfileScreen), "the profile closed")
+	_check(_menu._net.expected_match == "m", "the connection carries the accepted match ID")
+	_menu._on_rejected(DedicatedServer.MATCH_GONE)
+	_check(_client.queue_state() == "idle" and _client._look_in == 0.0 and not overlay._bar.visible, "a stale assignment hides Rejoin until the next poll")
+	_check(_menu._net.expected_match == "" and _menu._status.text.contains(DedicatedServer.MATCH_GONE), "rejection explains why and clears the join ID")
 	_menu._leave_join()
 	_check(_menu._play_box.visible, "leaving the connection goes back to Play")
 
