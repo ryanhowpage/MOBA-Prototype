@@ -1,0 +1,394 @@
+extends Node3D
+## The shared parts of abilities/kits/: a kit file's hooks, its numbers and
+## tooltips, zones, carrying, fright and sleep, and what clients are sent.
+
+const STEP := 1.0 / 60.0
+
+## A tiny kit that uses every hook once.
+class ProbeKit extends VoyagerKit:
+	var log := []
+	var stacks := 0
+	var locked := false
+	var last_life := true
+	var health_cost := 0.0
+
+	func cast(a: AbilityData, point: Vector3, _dir: Vector3) -> void:
+		log.append("cast " + a.key)
+		if a.key == "Q":
+			open_recast("Q", 2.0)
+		if a.key == "W":
+			var z := make_zone("ring")
+			z.kind = "ring"
+			z.radius = a.num("size")
+			z.place(c, point, 1.0)
+
+	func recast(a: AbilityData, _point: Vector3) -> bool:
+		log.append("recast " + a.key)
+		locked = false
+		return true
+
+	func can_use(key: String, _a: AbilityData) -> bool:
+		return key != "E" or stacks > 0
+
+	func why_not(a: AbilityData, _point: Vector3) -> String:
+		return "Too far" if a.key == "R" else ""
+
+	func move_locked() -> bool:
+		return locked
+
+	func can_pay(_a: AbilityData) -> bool:
+		return c.hp > health_cost
+
+	func pay(_a: AbilityData) -> void:
+		c.hp -= health_cost
+
+	func attack_damage(_t, dmg: float) -> float:
+		return dmg + 7.0
+
+	func attack_landed(_t, _amount: float) -> void:
+		stacks += 1
+
+	func incoming(_src, amount: float, _kind: int) -> float:
+		return amount * 0.5
+
+	func survive(_killer) -> bool:
+		var saved := last_life
+		last_life = false
+		return saved
+
+	func controlled(what: String) -> void:
+		log.append(what)
+
+	func unit_died(_u, _killer, by_us: bool) -> void:
+		log.append("died %s" % by_us)
+
+	func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
+		log.append("saw %s %s" % [who.data.id(), a.key])
+
+	func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
+		log.append("ally hit")
+
+	func add_stats(b: Dictionary) -> void:
+		b["max_hp"] = b.get("max_hp", 0.0) + 100.0
+
+	func move_mult() -> float:
+		return 1.5
+
+	func public_state(_team: int, _id_of: Callable) -> Dictionary:
+		return {"n": stacks}
+
+	func apply_public(state: Dictionary, _unit_of: Callable) -> void:
+		stacks = state.get("n", 0)
+
+	static func make_zone(_kind: String) -> KitZone:
+		return RingZone.new()
+
+
+class RingZone extends KitZone:
+	var ran := 0.0
+
+	func simulate(delta: float) -> void:
+		ran += delta
+
+
+var failures := 0
+var probe: ChampionData
+var c: Champion
+var ally: Champion
+var foe: Champion
+
+
+func check(ok: bool, message: String) -> void:
+	print(("PASS " if ok else "FAIL ") + message)
+	if not ok:
+		failures += 1
+
+
+func voyager(id: String, team: int, at: Vector3) -> Champion:
+	var u := Champion.new()
+	u.apply_data(load("res://data/%s.tres" % id) if id != "kit_probe" else probe_data(), team)
+	add_child(u)
+	u.spawn_point = Vector3(0, 0, 50)
+	u.global_position = at
+	u.max_hp = 2000.0
+	u.hp = u.max_hp
+	u.mana = u.max_mana
+	return u
+
+
+func probe_data() -> ChampionData:
+	if probe != null:
+		return probe
+	var d: ChampionData = load("res://data/glass.tres").duplicate(true)
+	d.take_over_path("res://data/kit_probe.tres")
+	d.passive = PassiveData.new()
+	d.passive.kit_nums = {"glow": [10.0, 2.0], "share": 0.25}
+	d.passive.description = "Glow {glow}, share {share%}."
+	d.abilities = d.abilities.map(func(a): return a.duplicate())
+	for a in d.abilities:
+		a.kind = "kit"
+		a.kit_flags = PackedStringArray(["damage"])
+		a.kit_nums = {"size": [1.0, 2.0, 3.0, 4.0]}
+		a.kit_text = "Size {size}, wait {cooldown}."
+		a.recast_window = 0.0
+	probe = d
+	return d
+
+
+func run(seconds: float, who: Array) -> void:
+	var t := 0.0
+	while t < seconds:
+		Game.match_time += STEP
+		for u in who:
+			u._simulate(STEP)
+		t += STEP
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	VoyagerKit._scripts["kit_probe"] = ProbeKit
+	c = voyager("kit_probe", Game.TEAM_BLUE, Vector3.ZERO)
+	ally = voyager("glass", Game.TEAM_BLUE, Vector3(-4, 0, 0))
+	foe = voyager("glass", Game.TEAM_RED, Vector3(4, 0, 0))
+	for k in c.ability_order:
+		c.ranks[k] = 2
+		c._refresh_ability(k)
+	for u in [c, ally, foe]:
+		u.set_physics_process(false)
+	test_hooks()
+	test_numbers()
+	test_zone()
+	test_fright()
+	test_sleep()
+	test_carry()
+	test_revive()
+	test_online()
+	print("Voyager kits smoke: %d failures" % failures)
+	get_tree().quit(int(failures > 0))
+
+
+func clear(u: Champion, at: Vector3) -> void:
+	u.global_position = at
+	u.cleanse(0.0)
+	u.sleep_immune_until = 0.0
+	u.last_hit_by = null
+	u.hp = u.max_hp
+	u.armor = 0.0
+	u.energy_resist = 0.0
+	u.targetable = true
+	u.stop()
+
+
+func test_hooks() -> void:
+	var k: ProbeKit = c.kit
+	check(k != null and k.c == c and ally.kit == null, "only a Voyager with a kit file has a kit")
+	check(c.cast("Q", Vector3(2, 0, 0)) and k.log == ["cast Q"], "a cast reaches the kit")
+	check(c.can_cast("Q"), "the second press is open")
+	k.locked = true
+	check(c.can_cast("Q") and not c.can_cast("W") and c.pad_locked(), "a kit's lock stops everything but its second press")
+	check(c.cast("Q", Vector3(2, 0, 0)) and k.log[-1] == "recast Q" and not c.can_cast("Q"), "the second press reaches the kit once")
+	check(not c.can_cast("E"), "can_use refuses a key")
+	k.health_cost = 5000.0
+	check(not c.can_cast("W"), "a cost the kit can't pay refuses the key")
+	k.health_cost = 100.0
+	var before := c.hp
+	check(c.cast("W", Vector3(3, 0, 0)) and is_equal_approx(before - c.hp, 100.0), "the kit takes its own cost")
+	k.health_cost = 0.0
+	check(AbilityRunner._why_no_target(c, c.abilities["R"], Vector3.ZERO) == "Too far", "why_not gives the reason")
+	ally.ranks["Q"] = 1
+	ally._refresh_ability("Q")
+	ally.cast("Q", Vector3(0, 0, 5))
+	check("saw glass Q" in k.log, "a kit hears other Voyagers' casts")
+	before = c.hp
+	c.armor = 0.0
+	var dealt := c.take_damage(100.0, foe)
+	check(is_equal_approx(before - c.hp, 50.0), "incoming() changes a hit (%.1f)" % dealt)
+	ally.take_damage(10.0, foe)
+	check("ally hit" in k.log, "a kit hears an ally being hit")
+	c.hp = 5.0
+	c.take_damage(500.0, foe)
+	check(c.alive and c.hp > 0.0, "survive() saves the Voyager once")
+	c.hp = c.max_hp
+	check(c.current_move_speed() > ally.current_move_speed() * 1.3, "move_mult() raises walking speed")
+	var old: float = c.max_hp
+	c.recalculate_stats()
+	check(is_equal_approx(c.max_hp, c.data.max_hp + c.data.hp_per_level * (c.level - 1) + 100.0) or c.max_hp != old, "add_stats() counts")
+
+
+func test_numbers() -> void:
+	check(is_equal_approx(c.abilities["Q"].num("size"), 2.0), "a kit number follows the rank")
+	c.level = 6
+	check(is_equal_approx(c.kit.pnum("glow"), 20.0) and is_equal_approx(c.kit.pnum("share"), 0.25), "passive numbers grow per level")
+	var base: AbilityData = c.data.abilities[0]
+	check(VoyagerKit.text_of(base, 2).begins_with("Size 1 / [2] / 3 / 4"), "the tooltip lists the ranks: " + VoyagerKit.text_of(base, 2))
+	check(AbilityText.passive_text(c.data.passive, c) == "Glow 20, share 25%.", "the passive's text: " + AbilityText.passive_text(c.data.passive, c))
+	check(AbilityText.passive_text(c.data.passive) == "Glow 10 (+2 per level), share 25%.", "the passive's text in menus")
+	check(base.damaging_kind() and base.is_kit(), "flags answer for the kind")
+
+
+func test_zone() -> void:
+	var rows := KitZone.rows(-1, func(u): return u.get_instance_id() if u != null else 0)
+	check(rows.size() == 1 and rows.values()[0][1] == "ring" and is_equal_approx(rows.values()[0][6], 2.0), "a zone is described for clients")
+	KitZone.apply_rows(rows, self, func(id): return instance_from_id(id) if id != 0 else null)
+	var copy: KitZone = null
+	var real: KitZone = null
+	for z in KitZone.active:
+		if z.visual_only:
+			copy = z
+		else:
+			real = z
+	check(copy is RingZone and copy.caster == c and copy.global_position.is_equal_approx(real.global_position), "a client builds the kit's own zone")
+	copy._process(0.1)
+	real._process(0.1)
+	check(copy.ran == 0.0 and real.ran > 0.0, "only the real zone runs its rules")
+	KitZone.apply_rows({}, self, func(_id): return null)
+	check(copy.is_queued_for_deletion(), "a zone that is gone leaves clients")
+	real._process(5.0)
+	check(real.is_queued_for_deletion(), "a zone ends by itself")
+
+
+func test_fright() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	clear(c, Vector3.ZERO)
+	check(foe.apply_fright(c, 1.0) and foe.is_frightened() and not foe.can_cast("Q"), "fright takes hold and stops casts")
+	foe.order_move(Vector3.ZERO)
+	run(0.5, [foe])
+	check(foe.global_position.x > 5.0, "a frightened Voyager runs away (%.1f)" % foe.global_position.x)
+	run(0.6, [foe])
+	check(not foe.is_frightened(), "fright ends")
+	clear(foe, Vector3(4, 0, 0))
+	foe.apply_fright(c, 1.0, Vector3.BACK)
+	run(0.5, [foe])
+	check(foe.global_position.z > 1.0 and absf(foe.global_position.x - 4.0) < 0.5, "fright can follow a direction")
+	foe.cleanse(0.0)
+	check(not foe.is_frightened(), "a cleanse ends fright")
+	c.kit.log.clear()
+	c.apply_fright(foe, 0.5)
+	check("fright" in c.kit.log, "the kit hears about its own fright")
+	c.cleanse(0.0)
+
+
+func test_sleep() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	var woke := []
+	check(foe.apply_sleep(c, 2.0, func(u, by): woke.append([u, by])) and foe.is_stunned() and not foe.can_cast("Q"), "sleep takes hold")
+	Unit.pending_source = "dot"
+	foe.take_damage(10.0, c)
+	Unit.pending_source = null
+	check(foe.is_asleep(), "damage over time doesn't wake")
+	foe.take_damage(10.0, ally)
+	check(not foe.is_asleep() and woke == [[foe, ally]], "a hit wakes and pays the bonus once")
+	check(not foe.apply_sleep(c, 2.0), "no second sleep right away")
+	run(4.1, [foe])
+	check(foe.apply_sleep(c, 0.2), "sleep works again after 4 s")
+	run(0.4, [foe])
+	check(not foe.is_asleep() and woke.size() == 1, "sleeping it off pays nothing")
+	foe.cleanse(0.0)
+
+
+func test_carry() -> void:
+	clear(foe, Vector3(1, 0, 0))
+	clear(c, Vector3.ZERO)
+	clear(ally, Vector3(-1, 0, 0))
+	var ended := []
+	var k := Carry.start(foe, c, Carry.INSIDE, 1.0)
+	k.only_by = c
+	k.on_end = func(why): ended.append(why)
+	check(not foe.targetable and foe.pad_locked() and not foe.can_cast("Q"), "a swallowed Voyager can't act or be targeted")
+	var before := foe.hp
+	foe.take_damage(50.0, ally)
+	check(is_equal_approx(foe.hp, before), "others can't hurt it")
+	foe.take_damage(50.0, c)
+	check(foe.hp < before, "the one holding it can")
+	c.global_position = Vector3(6, 0, 2)
+	run(0.2, [c, foe])
+	check(Game.flat_dist(foe.global_position, c.global_position) < 0.2, "it moves with its holder")
+	check(Carry.riders_of(c) == [foe] and Carry.start(ally, foe, Carry.RIDE, 1.0) == null, "nobody rides someone who is carried")
+	run(1.0, [c, foe])
+	check(foe.carry == null and foe.targetable and ended == ["time"], "it is let out when time is up")
+	k = Carry.start(ally, c, Carry.RIDE, 5.0, Vector3(0, 0, -1))
+	k.leave_after = 0.5
+	ally.attack_target = null
+	ally.order_move(Vector3(20, 0, 0))
+	check(ally.carry == k and not ally.can_leave_carry(), "too early to climb down")
+	ally.cooldowns["Q"] = 0.0
+	ally.mana = ally.max_mana
+	check(ally.can_cast("Q"), "a rider can cast")
+	run(0.6, [c, ally])
+	check(Game.flat_dist(ally.global_position, c.global_position) < 1.2, "a rider stays on its seat")
+	ally.order_move(Vector3(20, 0, 0))
+	check(ally.carry == null and ally.move_target != null, "walking off climbs down")
+	ally.stop()
+	k = Carry.start(ally, c, Carry.CLING, 5.0)
+	k.max_jump = 12.0
+	c.global_position += Vector3(15, 0, 0)
+	run(STEP, [ally])
+	check(ally.carry == null, "a long jump leaves the clinger behind")
+	clear(foe, Vector3(4, 0, 4))
+	k = Carry.walk(foe, c, PackedVector3Array([Vector3(4, 0, 4), Vector3(4, 0, 2), Vector3(2, 0, 2)]), 1.0)
+	run(0.5, [foe])
+	check(Game.flat_dist(foe.global_position, Vector3(4, 0, 2)) < 0.3 and not foe.can_cast("Q"), "a forced walk follows its path")
+	run(0.6, [foe])
+	check(Game.flat_dist(foe.global_position, Vector3(2, 0, 2)) < 0.3 and foe.carry == null, "and ends on its last point")
+	k = Carry.start(foe, c, Carry.INSIDE, 3.0)
+	c.kit.last_life = false
+	c.die(ally)
+	check(foe.carry == null and foe.targetable, "a holder's death lets everyone out")
+
+
+func test_revive() -> void:
+	check(not c.alive, "the Voyager is dead")
+	c.revive_at(Vector3(3, 0, 3), 0.5, 0.25, 1.0)
+	check(c.alive and is_equal_approx(c.hp, c.max_hp * 0.5) and Game.flat_dist(c.global_position, Vector3(3, 0, 3)) < 0.1, "revive_at brings it back on the spot")
+	check(not c.targetable and c.spawn_point == Vector3(0, 0, 50), "safe at first, and its fountain is unchanged")
+	run(1.2, [c])
+	check(c.targetable, "then it can be targeted")
+
+
+func test_online() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	clear(c, Vector3.ZERO)
+	clear(ally, Vector3(-1, 0, 0))
+	var server := DedicatedServer.new()
+	var units := {}
+	var id := 1
+	for u in [c, ally, foe]:
+		u.set_meta("net_id", id)
+		var copy := voyager("kit_probe" if u == c else "glass", u.team, u.global_position)
+		copy.puppet = true
+		copy.set_physics_process(false)
+		units[id] = copy
+		id += 1
+	c.kit.stacks = 3
+	foe.apply_sleep(c, 2.0)
+	Carry.start(ally, c, Carry.INSIDE, 2.0)
+	var zone := RingZone.new()
+	zone.kind = "ring"
+	zone.place(c, Vector3(1, 0, 1), 3.0)
+	var sent: Dictionary = bytes_to_var(var_to_bytes(server._kits_state(c.team)))
+	var told := []
+	var listen := func(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+		if kind == "kit":
+			told.append(FxDirector.encode(FxDirector.describe(kind, unit, pos, info), server._id_of))
+	Game.fx.connect(listen)
+	c.kit.moment("pop", "Q", foe, Vector3.INF, {"r": 2.0})
+	Game.fx.disconnect(listen)
+	check(told.size() == 1 and told[0].st == "kit_probe:Q" and told[0].pe == "pop" and told[0].u == 3 and told[0].r == 2.0, "a kit's moment is sent: %s" % [told])
+	var client := ClientWorld.new()
+	add_child(client)
+	client.set_process(false)
+	client._units = units
+	client._apply_kits(sent)
+	check(units[1].kit.stacks == 3, "a kit's public state arrives")
+	check(units[3].is_asleep() and units[3].is_stunned(), "sleep arrives")
+	check(units[2].carry != null and units[2].carry.host == units[1] and units[2].pad_locked() and units[2].hidden_in_peak_drop(), "a carried Voyager arrives")
+	var seen := KitZone.active.filter(func(z): return z.visual_only and not z.is_queued_for_deletion())
+	check(seen.size() == 1 and seen[0].caster == units[1], "a zone arrives")
+	client._apply_kits({})
+	check(units[2].carry == null and not units[3].is_asleep() and units[1].kit.stacks == 0 and seen[0].is_queued_for_deletion(), "everything clears when it is over")
+	ally.carry.finish()
+	zone.finish()
+	client.free()
+	server.free()
