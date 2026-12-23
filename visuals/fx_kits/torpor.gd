@@ -155,6 +155,7 @@ static func mend(root: Node3D, sc: float) -> void:
 func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 	if rec.ground != "cocoon":
 		return
+	root.set_meta("cocoon", true)
 	var shell := GrowFx.ring(5, 0.70 * sc, Vector3(1.45, 1.95, 1.0) * sc, -0.20, 0.10, 0.06)
 	GrowFx.up(root, GrowFx.petal(), WING, CREAM, shell, life, {"soft": true, "glow": 0.35, "veins": 0.9, "bands": 0.5, "shut": 0.9, "open_time": 0.35, "sway": 0.0, "solid": 0.30,
 		"heart": Color(Color(MINT[1]), 0.5)})
@@ -187,14 +188,49 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	scales(root, 14, {"pos": Vector3(0, 0.3, 0)})
 
 
+# ------------------------------------------------------------ kit moments
+
+## What her kit file reports as it happens (abilities/kits/torpor_kit.gd).
+## Long Winter's own snowfall is drawn by its zone, so r_land adds nothing.
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	if what == "glide":
+		if AbilityFx._ok(u) and AbilityFx.viewer_sees(u):
+			dash(u, rec)
+		return
+	if target == null:
+		return
+	var sc := AbilityFx._scale(target)
+	match what:
+		"passive":
+			struck(ev, u, target, root, rec)
+		"wake":
+			woken(root, sc)
+		"dust":
+			hit(root, rec, sc, target, u)
+		"w_mend":
+			mend(root, sc)
+		"w_break":
+			unwind(root, sc, target)
+
+
+## The cocoon beaten open: what was wound around them goes, in torn threads.
+static func unwind(root: Node3D, sc: float, u) -> void:
+	for n in u.get_children():
+		if n.has_meta("cocoon"):
+			n.queue_free()
+	StrandFx.up(root, StrandFx.helix(1.2, 1.7), SILK, [[Transform3D(Basis.from_scale(Vector3(0.9, 1.4, 0.9) * sc), Vector3(0, 0.2, 0)), 0.0, 0.1]], 0.5,
+		{"climb": -0.6, "swell": Vector2(1.0, 2.0), "wisp": 0.8})
+	scales(root, 18, {"speed": 2.6, "damping": 2.0})
+
+
 # ------------------------------------------------------------ Long Winter
 
 ## The first flakes, and a pale ring closing, while it gets ready to fall.
 func warn(area, tel: Node3D, _rec: Dictionary) -> void:
-	_gather(tel, area.radius, area.delay)
+	gather(tel, area.radius, area.delay)
 
 
-func _gather(at: Node3D, r: float, secs: float) -> void:
+func gather(at: Node3D, r: float, secs: float) -> void:
 	if secs <= 0.0:
 		return
 	flakes(at, 26, {"ring": [0.2, r * 0.92], "sphere": 0.0, "pos": Vector3(0, 3.4, 0), "dir": Vector3.DOWN, "spread": 12.0, "speed": 3.0, "damping": 0.0, "life": secs + 0.2})
@@ -210,18 +246,18 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 		return
 	var r: float = field.ability.radius
 	var wait: float = field.ability.delay
-	_gather(zone, r, wait)
+	gather(zone, r, wait)
 	var storm := Node3D.new()
 	zone.add_child(storm)
 	if wait <= 0.0:
-		_fall(storm, r, field.ability.duration)
+		fall(storm, r, field.ability.duration)
 	else:
 		storm.get_tree().create_timer(wait, false).timeout.connect(func() -> void:
 			if is_instance_valid(storm) and storm.is_inside_tree():
-				_fall(storm, r, field.ability.duration))
+				fall(storm, r, field.ability.duration))
 
 
-func _fall(root: Node3D, r: float, life: float) -> void:
+func fall(root: Node3D, r: float, life: float) -> void:
 	snow(root, PuffFx.disc(16, r * 0.85, 1.5, 0.8) + PuffFx.ring(14, r * 0.55, 1.0, 2.2, 0.4), 1.2, 0.5)
 	VeilFx.raise(root, ["6F978E", "CFEFE4", "FFFFFF"], r * 0.97, 2.1, life + 0.3, {"spin": 0.55, "climb": -0.55, "cover": 0.30, "thick": 0.42, "flare": -0.06, "glow": 0.1, "grain": Vector2(2.4, 1.5)})
 	var bed := []
@@ -282,6 +318,16 @@ func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
 	node.add_child(fly)
 	HandShots.threads(node, MINT, 3, 0.09, 1.0, 0.12, {"wisp": 0.45})
 	scales(node, 14, {"sphere": 0.1, "pos": Vector3.ZERO, "life": 0.5, "speed": 0.3, "world": true, "once": false, "gravity": Vector3(0, -1.2, 0)})
+
+
+## One small moth sitting in the air by a dusted enemy, for as long as the dust lasts.
+static func settled_moth() -> Node3D:
+	var m := MeshInstance3D.new()
+	m.mesh = moth()
+	m.scale = Vector3.ONE * 0.42
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.material_override = _moth_mat()
+	return m
 
 
 static func _moth_mat() -> ShaderMaterial:

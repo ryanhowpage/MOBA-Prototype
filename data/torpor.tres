@@ -19,7 +19,6 @@ cooldown = 8
 cooldown_per_rank = -0.5
 cast_range = 6.5
 mana_cost = 45
-kit_text = "Beat your wings to damage, slow and dust enemies in front of you."
 cone_angle = 50.0
 slow_pct = 0.25
 slow_duration = 1
@@ -28,7 +27,7 @@ slow_duration = 1
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Cocoon"
-kind = "ally_shield"
+kind = "kit"
 damage = 90
 damage_per_rank = 35
 ap_ratio = 0.45
@@ -36,48 +35,55 @@ cooldown = 13
 cooldown_per_rank = -0.5
 cast_range = 7
 mana_cost = 55
-kit_text = "Shield an ally. If the shield is not broken, what is left turns into healing."
 duration = 3
+kit_flags = PackedStringArray("at_cursor")
+kit_nums = {"mend": 0.5}
+kit_text = "Wrap an ally Voyager within {cast_range} m, or yourself, in a shield of {damage} (+{ap_ratio%} NRG) for {duration} s. If it is not broken by then, {mend%} of what is left of it heals them."
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Drift"
-kind = "dash"
+kind = "kit"
 damage = 0
 cooldown = 17
 cooldown_per_rank = -1
 cast_range = 6
 mana_cost = 50
-kit_text = "Glide over walls to a spot, dusting enemies you pass. The ally nearest your landing speeds up."
 speed = 11
 radius = 4
 move_speed_pct = 0.2
 duration = 2
+kit_flags = PackedStringArray("moves", "at_cursor")
+kit_nums = {"reach": 0.8}
+kit_text = "Glide up to {cast_range} m, over walls. Enemy Voyagers you pass over are dusted. The ally Voyager nearest your landing, within {radius} m, gains {move_speed_pct%} move speed for {duration} s."
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Long Winter"
-kind = "field"
+kind = "kit"
 damage = 0
 damage_type = "energy"
 cooldown = 110
 cooldown_per_rank = -15
 cast_range = 9
 mana_cost = 100
-kit_text = "Call down snow. Enemy Voyagers who stay in it fall asleep, and the hit that wakes them deals bonus damage."
 radius = 4.5
 delay = 0.75
 duration = 3
 slow_pct = 0.2
+kit_flags = PackedStringArray("damage", "at_cursor")
+kit_nums = {"sleep_after": 1.5, "sleep": [1.75, 2.0, 2.25], "wake": [120.0, 200.0, 280.0], "wake_ratio": 0.5}
+kit_text = "After {delay} s, snow falls within {radius} m of the spot for {duration} s and slows enemies in it by {slow_pct%}. Enemy Voyagers who spend {sleep_after} s in it fall asleep for {sleep} s. The hit that wakes them deals {wake} (+{wake_ratio%} NRG) bonus energy damage."
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Wing Dust"
-description = "Your attacks and abilities dust enemy Voyagers. The third dust slows them, then puts them to sleep. The hit that wakes them deals bonus energy damage."
+description = "Your attacks and abilities leave dust on enemy Voyagers for {lasts} s. At {hits} dusts they are slowed by {slow%} for {slow_time} s, then fall asleep for {sleep} s. Damage wakes them, and the hit that does deals {wake} (+{wake_ratio%} NRG) bonus energy damage. Works on each target once every {rest} s."
 trigger = "always"
 effect = ""
+kit_nums = {"hits": 3, "lasts": 6.0, "slow": 0.25, "slow_time": 1.0, "sleep": 1.25, "wake": [40.0, 8.0], "wake_ratio": 0.2, "rest": 12.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -91,6 +97,7 @@ script = ExtResource("t_opt")
 display_name = "Fine Dust"
 description = "Wing Dust lasts 9 s on a target."
 bot_weight = 1.0
+passive_mods = {"lasts": 3.0}
 
 [sub_resource type="Resource" id="talent_tier_10"]
 script = ExtResource("t_tier")
@@ -109,6 +116,7 @@ script = ExtResource("t_opt")
 display_name = "Warm Silk"
 description = "Cocoon turns 80% of what is left into healing."
 bot_weight = 1.0
+ability_mods = {"W": {"mend": 0.3}}
 
 [sub_resource type="Resource" id="talent_tier_15"]
 script = ExtResource("t_tier")
@@ -127,6 +135,7 @@ script = ExtResource("t_opt")
 display_name = "Deep Sleep"
 description = "Wing Dust's sleep lasts 0.4 s longer."
 bot_weight = 1.0
+passive_mods = {"sleep": 0.4}
 
 [sub_resource type="Resource" id="talent_tier_20"]
 script = ExtResource("t_tier")
@@ -138,6 +147,7 @@ script = ExtResource("t_opt")
 display_name = "Hard Winter"
 description = "Long Winter puts enemies to sleep after 1.2 s inside."
 bot_weight = 1.0
+ability_mods = {"R": {"sleep_after": -0.3}}
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
