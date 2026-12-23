@@ -72,6 +72,9 @@ class ProbeKit extends VoyagerKit:
 	func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
 		log.append("ally hit")
 
+	func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
+		log.append("ally attack")
+
 	func add_stats(b: Dictionary) -> void:
 		b["max_hp"] = b.get("max_hp", 0.0) + 100.0
 
@@ -169,6 +172,7 @@ func _ready() -> void:
 	test_numbers()
 	test_zone()
 	test_fright()
+	test_energy_cut()
 	test_sleep()
 	test_carry()
 	test_revive()
@@ -279,6 +283,17 @@ func test_fright() -> void:
 	c.cleanse(0.0)
 
 
+func test_energy_cut() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	foe.energy_resist = 100.0
+	var before: float = c.damage_after_resist(100.0, foe, Unit.DMG_ENERGY)
+	foe.apply_energy_cut(0.2, 0.5)
+	foe.apply_energy_cut(0.1, 0.5)
+	check(is_equal_approx(before, 50.0) and is_equal_approx(ally.damage_after_resist(100.0, foe, Unit.DMG_ENERGY), 10000.0 / 180.0), "an energy resist cut helps the whole team")
+	run(0.6, [foe])
+	check(foe.energy_cut() == 0.0, "and runs out")
+
+
 func test_sleep() -> void:
 	clear(foe, Vector3(4, 0, 0))
 	var woke := []
@@ -341,6 +356,15 @@ func test_carry() -> void:
 	check(Game.flat_dist(foe.global_position, Vector3(4, 0, 2)) < 0.3 and not foe.can_cast("Q"), "a forced walk follows its path")
 	run(0.6, [foe])
 	check(Game.flat_dist(foe.global_position, Vector3(2, 0, 2)) < 0.3 and foe.carry == null, "and ends on its last point")
+	k = Carry.walk(foe, c, PackedVector3Array([Vector3(2, 0, 2), Vector3(8, 0, 2)]), 2.0)
+	var purge := SpellData.new()
+	purge.kind = "cleanse"
+	foe.spells = [purge]
+	check(foe.why_cannot_spell(0) == "", "a cleansing spell works during a forced walk: " + foe.why_cannot_spell(0))
+	purge.kind = "blink"
+	check(foe.why_cannot_spell(0) == "Not while held", "other spells don't")
+	foe.cleanse(0.0)
+	check(foe.carry == null, "a cleanse ends the walk")
 	k = Carry.start(foe, c, Carry.INSIDE, 3.0)
 	c.kit.last_life = false
 	c.die(ally)
@@ -369,6 +393,9 @@ func test_attacks() -> void:
 	run(1.0, [c])
 	check(k.stacks > 0 and foe.hp < foe.max_hp, "and lets go again")
 	c.stop()
+	ally.projectile_speed = 0.0
+	ally._release_attack(foe)
+	check("ally attack" in k.log, "a kit hears an ally's attack land")
 	var zone := RingZone.new()
 	zone.foil = true
 	zone.radius = 1.0

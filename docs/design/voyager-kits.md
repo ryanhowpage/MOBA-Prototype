@@ -60,7 +60,7 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 
 ## Hooks In The Fight
 
-`tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
+`tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `ally_attack_landed`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
 
 `c.revive_at(point, hp_share, mana_share, safe_seconds)` brings a dead Voyager back on a spot.
 
@@ -75,6 +75,8 @@ target.apply_sleep(c, 2.0, func(u, by): AbilityRunner.hit(c, u, bonus, a))
 - Tenacity shortens both. Cleanse ends both. Both return true when they took hold.
 - A frightened unit can't attack or cast. It never runs onto an enemy fountain.
 - Sleep counts as a stun. The next hit wakes the target, and then runs the callable for the bonus. Damage over time doesn't wake it. After waking, nothing puts that unit to sleep again for 4 seconds.
+
+`target.apply_energy_cut(share, seconds)` lowers Energy Resist for everyone who hits the target, as `apply_shred` does for Kinetic Resist.
 
 ## Carrying
 
@@ -93,7 +95,7 @@ if k != null:
 | `CLING` | The same, but holding on by choice: let go when the holder goes into stasis |
 | `PATH` | `Carry.walk(who, by, points, seconds)`: a forced walk along points |
 
-It ends by itself when time runs out or either Voyager dies. Nobody can ride someone who is being carried. A rider who may leave does so with any ability key, or by walking when they are `RIDE` or `CLING`. `Carry.riders_of(c)` lists who `c` holds.
+It ends by itself when time runs out or either Voyager dies. A cleanse ends a `PATH` walk, and System Purge can be used during one. Nobody can ride someone who is being carried. A rider who may leave does so with any ability key, or by walking when they are `RIDE` or `CLING`. `Carry.riders_of(c)` lists who `c` holds.
 
 ## Things On The Ground
 

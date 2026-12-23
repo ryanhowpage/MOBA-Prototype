@@ -2581,7 +2581,7 @@ func can_use_active(index: int) -> bool:
 	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := active_item(index)
-	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or stow_left > 0.0:
+	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or is_frightened() or stow_left > 0.0:
 		return false
 	return inventory.active_cooldown(it) <= 0.0
 
@@ -2678,13 +2678,15 @@ func spell_cooldown(index: int) -> float:
 ## abilities: silence doesn't stop them, and System Purge works while
 ## stunned. Revive works only while dead; every other spell only while alive.
 func why_cannot_spell(index: int) -> String:
-	if pad_locked():
-		return "Launching"
+	var s := spell(index)
+	# A cleanse ends a forced walk (Carry.PATH), so it works during one.
+	var walked := carry != null and carry.mode == Carry.PATH
+	if pad_locked() and not (walked and s != null and s.kind == "cleanse"):
+		return "Not while held" if carry != null else "Launching"
 	if hard_over_winding():
 		return "Winding up Hard Over"
 	if alert_time > 0.0:
 		return "Winding up Red Alert"
-	var s := spell(index)
 	if s == null:
 		return "No spell on that key"
 	if spell_cooldown(index) > 0.0:
@@ -2703,6 +2705,8 @@ func why_cannot_spell(index: int) -> String:
 		return "In stasis"
 	if is_stunned() and s.kind != "cleanse":
 		return "Stunned"
+	if is_frightened() and s.kind != "cleanse":
+		return "Frightened"
 	if s.kind == "blink" and is_grounded():
 		return "Grounded"
 	if is_channeling() and s.kind == "transit":
@@ -4302,6 +4306,8 @@ func _on_attack_landed(target, amount: float) -> void:
 		sapper.attack(self, target)
 	if kit != null and is_instance_valid(target):
 		kit.attack_landed(target, amount)
+	if is_instance_valid(target) and target.team != team:
+		VoyagerKit.note_ally_attack(self, target, amount)
 	_last_hit_crit = false
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
@@ -4914,6 +4920,8 @@ func _on_death(killer) -> void:
 	sight_cap_time = 0.0
 	blind_time = 0.0
 	shred_time = 0.0
+	energy_cut_time = 0.0
+	energy_cut_share = 0.0
 	shred_stacks = 0
 	shred_pct_per = 0.0
 	grounded_time = 0.0
