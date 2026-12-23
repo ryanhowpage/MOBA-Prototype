@@ -47,7 +47,7 @@ func _ready() -> void:
 	_face.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_face.shaded = false
 	_face.render_priority = 2
-	_face.position.y = 3.95
+	_face.position.y = 4.45
 	_beam = AbilityFx.Spin.new()
 	_beam.rate = 7.0
 	_beam.position = Vector3(0, 1.75, 0)

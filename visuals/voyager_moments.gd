@@ -56,7 +56,7 @@ const STYLES := {
 	"cinder": ["fountain", "shatter", "burnout"],
 	"coil": ["arcs", "implode", "implode"],
 	"comet": ["rain", "launch", "spiral"],
-	"compactor": ["stack", "implode", "crater"],
+	"compactor": ["stack", "implode", "implode"],
 	"cordon": ["shell", "fold", "shatter"],
 	"corona": ["halo", "bloom", "detonate"],
 	"corvid": ["orbit", "blink", "scatter"],

@@ -44,6 +44,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_steam(root, PuffFx.ring(5, 0.5 * sc, 0.8 * sc, 1.1, 0.8), 0.5, 0.3)
 		"press_zone":
 			_steam(root, PuffFx.ring(8, 0.7 * sc, 1.0 * sc, 1.4, 0.8), 0.8)
+		"bitten_ring":
+			_steam(root, PuffFx.ring(5, 0.4 * sc, 0.6 * sc, 1.2, 0.9), 0.5, 0.3)
 
 
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:

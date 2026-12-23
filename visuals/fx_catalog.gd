@@ -126,7 +126,7 @@ const RECIPES := {
 	"compactor:Q": ["A8A02A", "FFE27A", "scrap", "pressed_square", "kit", "scrap_cube"],
 	"compactor:W": ["BDB83A", "D8E04A", "scrap", "open_hatch", "kit", ""],
 	"compactor:E": ["8F8A22", "F4EFA0", "scrap", "toothed_doors", "kit", ""],
-	"compactor:R": ["C9BC2C", "FF9A3C", "scrap", "press_zone", "kit", ""],
+	"compactor:R": ["C9BC2C", "FFAC3C", "scrap", "press_zone", "kit", ""],
 	"passive:compactor": ["9C9826", "D8E04A", "scrap", "bitten_ring", "kit", ""],
 	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
 	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
