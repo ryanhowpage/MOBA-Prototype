@@ -152,14 +152,17 @@ func _run_play(run: Array) -> Dictionary:
 	var score: float = KILL_POINTS[mini(n, 5)]
 	var notes := []
 	var odds := 0
+	var facing := 0
+	var helpers := 0
 	var bounty := 0
 	for k in run:
-		odds = maxi(odds, k.enemies - k.allies - 1)
+		if k.enemies - k.allies - 1 > odds:
+			facing = k.enemies
+			helpers = k.allies
+			odds = facing - helpers - 1
 		bounty += k.shutdown
 	if odds > 0:
 		score += 14.0 * odds
-		var facing: int = run.map(func(k: Dictionary) -> int: return k.enemies).max()
-		var helpers: int = run.map(func(k: Dictionary) -> int: return k.allies).min()
 		notes.append("Won A %d On %d" % [helpers + 1, facing])
 	if last.wiped:
 		score += 25.0

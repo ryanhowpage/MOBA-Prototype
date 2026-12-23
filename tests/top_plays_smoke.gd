@@ -29,6 +29,7 @@ func _ready() -> void:
 	_pause_seek()
 	_oversize()
 	_credit()
+	_odds()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -325,6 +326,16 @@ func _credit() -> void:
 	state.apply([8.0, "_roster", [{"diff": [[1, 14, ""]]}]])
 	finder.watch([9.0, "_died", [5, 1, 0]], state)
 	_check(finder.kills.back().player == "" and finder._runs().size() == 2, "W54: bot takeover gets no human bonus or inherited run")
+
+
+func _odds() -> void:
+	var finder := TopPlays.new()
+	var state := _index().state_at(5.0)
+	finder.watch([10.0, "_died", [4, 1, 0]], state)
+	finder.watch([11.0, "_died", [5, 1, 0]], state)
+	finder.kills[0].merge({"allies": 0, "enemies": 1}, true)
+	finder.kills[1].merge({"allies": 1, "enemies": 3}, true)
+	_check("Won A 2 On 3" in finder.best()[0].detail, "W55: both sides of the odds come from the same kill")
 
 
 func _check(ok: bool, what: String) -> bool:
