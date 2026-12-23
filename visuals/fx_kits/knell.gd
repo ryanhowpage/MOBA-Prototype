@@ -121,6 +121,8 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, _rec: Diction
 					_climb(on, AbilityFx._scale(u), WARM, 0.8)
 		"echo":
 			WaveFx.roll(root, GOLD, [[1.2, 1.1, 0.0]], 0.5, {"swell": Vector2(0.25, 1.0), "waves": 10.0, "depth": 0.35, "veil": 0.4})
+		"snuffed", "burnt_out":
+			PuffFx.burst(root, Color("6E675C"), Color("CFC6B4"), PuffFx.ring(4, 0.1, 0.4, 0.15, 1.4), 1.0, 0.45)
 		"broken":
 			WaveFx.roll(root, FAINT, [[2.4, 0.9, 0.0]], 0.45, {"swell": Vector2(1.0, 0.5), "waves": 9.0, "harsh": 1.0})
 		"stroke5":
@@ -223,16 +225,15 @@ static func toll(z: KnellKit.Ring, _delta: float) -> void:
 static func candle(z: KnellKit.Candle, _delta: float) -> void:
 	var look: Dictionary = z.get_meta("look", {})
 	if look.is_empty():
-		z.add_child(candle_model())
 		look.fire = FlameFx.light(z, FLAME, [[Vector3(0, 0.98, 0), 0.4, 0.75, 0.0]], 3600.0, Vector2.ZERO, false)
 		look.halo = AbilityFx.sprite(Color(Color(FLAME[1]), 0.4), 1.5, "dot", Vector3(0, 1.2, 0))
 		z.add_child(look.halo)
-		look.floor = AbilityFx.ground_decal(z, Vector3.ZERO, FxCatalog.recipe("knell:W"), z.radius, Color(WARM[1]), "candle_glow")
+		look.floor = AbilityFx.ground_decal(z, Vector3.ZERO, FxCatalog.recipe("knell:W"), z.reach(), Color(WARM[1]), "candle_glow")
 		AbilityFx.mark_zone(look.floor, z.team, null)
 		look.floor.set_shader_parameter("edge_color", Color(WARM[1]))
 		z.set_meta("look", look)
-	var kept := 1.0 - float(z.info.get("h", 0)) / maxf(float(z.info.get("n", 3)), 1.0)
-	var near_end := clampf(z.left / 0.6, 0.0, 1.0)
+	var kept := clampf(z.hp / maxf(z.max_hp, 1.0), 0.0, 1.0)
+	var near_end := clampf(z.life / 0.6, 0.0, 1.0)
 	look.fire.scale = Vector3.ONE * lerpf(0.45, 1.0, kept)
 	look.fire.position.y = 0.98 * (1.0 - look.fire.scale.y)
 	look.fire.power = near_end

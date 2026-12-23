@@ -82,12 +82,10 @@ func _set_candle(a: AbilityData, point: Vector3) -> void:
 	var at := Game.clamp_near(c.global_position, c.global_position + to.limit_length(a.cast_range))
 	var z := Candle.new()
 	z.kind = "candle"
-	z.radius = a.radius
+	z.info = {"r": a.radius}
 	z.cut = a.num("cut")
 	z.warmth = a.num("warmth")
-	z.hits = int(a.num("hits"))
-	z.info = {"h": 0, "n": z.hits}
-	z.place(c, at, a.duration)
+	z.place(c, at, a.duration, int(a.num("hits")))
 
 
 # --------------------------------------------------------------- Call Back
@@ -157,6 +155,10 @@ func _call_back() -> void:
 	_over = null
 	_ringing = null
 	who.revive_at(at.global_position, a.num("health"), a.num("mana"), a.num("safe"))
+	who.worth_share = a.num("worth")
+	who.worth_until = Game.match_time + a.num("worth_seconds")
+	if a.num("boost") > 0.0:
+		who.apply_damage_boost(a.num("boost"), a.num("boost_seconds"))
 	_again[who] = Game.match_time + a.num("again")
 	Relics.on_support(c, who, "heal")
 	moment("stroke%d" % STROKES, "R", who, at.global_position, {"n": STROKES, "px": c.global_position.x, "pz": c.global_position.z})
@@ -344,9 +346,11 @@ static func make_zone(what: String) -> KitZone:
 	match what:
 		"light":
 			return Light.new()
-		"candle":
-			return Candle.new()
 	return Ring.new()
+
+
+static func make_prop(_what: String) -> KitProp:
+	return Candle.new()
 
 
 # ----------------------------------------------------- things on the ground
@@ -430,13 +434,20 @@ class Ring extends KitZone:
 		KnellFx.toll(self, delta)
 
 
-## Allies beside it take less damage. Enemies put it out with basic attacks.
-class Candle extends KitZone:
+## Allies beside it take less damage. Enemy Voyagers put it out with basic
+## attacks.
+class Candle extends KitProp:
 	const TICK := 0.25
 	var cut := 0.0
 	var warmth := 0.0
-	var hits := 3
 	var _next := 0.0
+
+	func _init() -> void:
+		unit_name = "Candle"
+
+	## How far its light reaches.
+	func reach() -> float:
+		return info.get("r", 3.0)
 
 	func simulate(delta: float) -> void:
 		_next -= delta
@@ -444,10 +455,17 @@ class Candle extends KitZone:
 			return
 		_next += TICK
 		for u in Game.units:
-			if is_instance_valid(u) and u.alive and u.is_champion and u.team == team and holds(u):
+			if is_instance_valid(u) and u.alive and u.is_champion and u.team == team and Game.flat_dist(global_position, u.global_position) <= reach() + u.radius:
 				u.apply_damage_cut(cut, TICK + 0.15)
 				if warmth > 0.0:
-					u.heal(u.max_hp * warmth * TICK, caster)
+					u.heal(u.max_hp * warmth * TICK, owner_champ if is_instance_valid(owner_champ) else null)
+
+	func ended(killer) -> void:
+		if is_instance_valid(owner_champ):
+			owner_champ.kit.moment("snuffed" if killer != null else "burnt_out", "W", null, global_position)
+
+	func build() -> void:
+		add_child(KnellFx.candle_model())
 
 	func present(delta: float) -> void:
 		KnellFx.candle(self, delta)
