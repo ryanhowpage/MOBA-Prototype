@@ -2,7 +2,8 @@ class_name LiveTape
 extends RefCounted
 ## Everything a watching client has been sent this match, kept in memory so any
 ## moment can be shown again while the match goes on (net/instant_replay.gd).
-## The entries are a replay's: [seconds, method, args]. DedicatedServer starts
+## The entries are a replay's, [seconds, method, args], packed to save memory
+## (net/packed_messages.gd). DedicatedServer starts
 ## one with each match in the Relay Spectator and offers it every message that
 ## changes the match; pings and chat pass it by.
 ##
@@ -19,7 +20,14 @@ var on_air := false
 ## Seconds into the tape of the first units on the map, or -1.
 var start := -1.0
 var _feeding := false
+## The first and the newest snapshot, [seconds, method, [server tick]].
+var _first_shot := []
+var _last_shot := []
 var _t0 := Time.get_ticks_msec()
+
+
+func _init() -> void:
+	index.packed = PackedMessages.new()
 
 
 ## Seconds since the tape started: where live is.
@@ -36,8 +44,11 @@ func holds(method: StringName, args: Array) -> bool:
 		end()
 		return false
 	index.add([now(), method, args])
-	if start < 0.0 and method == &"_snapshot":
-		start = now()
+	if method == &"_snapshot":
+		_last_shot = [now(), method, [args[0]]]
+		if start < 0.0:
+			start = now()
+			_first_shot = _last_shot
 	# The series score, the phase and the referee's settings are always live.
 	return on_air and method != &"_lobby"
 
@@ -56,6 +67,11 @@ func feed(net: DedicatedServer, m: Array) -> void:
 	_feeding = true
 	net.callv(m[1], m[2])
 	_feeding = false
+
+
+## Server ticks per second of tape.
+func tick_rate() -> float:
+	return ReplayPlayer.tick_rate([_first_shot, _last_shot])
 
 
 ## The kills so far, oldest first (TopPlays.kills).
