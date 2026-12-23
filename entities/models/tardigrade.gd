@@ -142,10 +142,10 @@ func _build() -> void:
 	motion_body = _chest
 	motion_style({
 		"breath_rate": 1.0, "breath": 0.8, "sway_rate": 0.42, "sway": 0.7,
-		"fidget": "wobble", "fidget_every": 8.6, "fidget_len": 2.1,
+		"fidget": "stretch", "fidget_every": 8.6, "fidget_len": 2.1,
 		"bounce": 0.35, "hip_roll": 0.8, "swagger": 1.5, "nod": 0.35,
 		"atk_lean": 1.1, "atk_follow": 2.9,
-		"cast_snap": 2.4, "cast_accent": "lean", "cast_amp": 0.6,
+		"cast_snap": 2.4, "cast_accent": "hop", "cast_amp": 0.6,
 	})
 
 
