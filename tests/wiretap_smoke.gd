@@ -86,6 +86,8 @@ func reset() -> void:
 	kit.recordings.clear()
 	kit.active = 0
 	kit.fast_until = 0.0
+	kit.bite = false
+	kit.bite_ready_at = 0.0
 	kit._pressed_at = -1.0
 	kit._is_bot = false
 	kit.tick(STEP)
@@ -121,6 +123,7 @@ func _ready() -> void:
 		u.set_process(false)
 	test_list()
 	test_recording()
+	test_sound_bite()
 	test_copies()
 	test_playback()
 	test_two_tracks()
@@ -206,6 +209,86 @@ func test_recording() -> void:
 class Blind extends RefCounted:
 	func is_visible_to(_team, _u) -> bool:
 		return false
+
+
+## What `foe` loses to one Say Again and its repeat, with or without a bite.
+func say_again_deals(with_bite: bool) -> float:
+	reset()
+	foe.armor = 0.0
+	foe.energy_resist = 0.0
+	c.ability_power = 100.0
+	kit.bite = with_bite
+	c.cast("Q", foe.global_position)
+	run(2.2)
+	var lost := foe.max_hp - foe.hp
+	c.recalculate_stats()
+	foe.recalculate_stats()
+	foe.max_hp = 4000.0
+	return lost
+
+
+func test_sound_bite() -> void:
+	reset()
+	foe.global_position = Vector3(14.5, 0, 0)
+	foe.cast("Q", Vector3(20, 0, 0))
+	check(not kit.bite, "a basic ability 14.5 m away leaves no Sound Bite")
+	reset()
+	ally.cast("Q", Vector3(6, 0, 0))
+	check(not kit.bite, "an ally's leaves none")
+	var real = Game.vision
+	Game.vision = Blind.new()
+	foe.cast("Q", foe.global_position)
+	check(not kit.bite, "one out of sight leaves none")
+	Game.vision = real
+	for key in ["Q", "W", "E"]:
+		reset()
+		foe.cast(key, foe.global_position)
+		check(kit.bite and moments("bite").size() == 1 and moments("bite")[0].unit == foe and kit.counter_text() == "1", "an enemy's %s leaves a Sound Bite" % key)
+	foe2.global_position = Vector3(6, 0, 3)
+	foe2.cast("Q", Vector3(9, 0, 0))
+	check(moments("bite").size() == 1, "Wiretap holds one")
+	kit.bite = false
+	clear(foe2, Vector3(6, 0, 3))
+	Game.match_time += 5.8
+	foe2.cast("Q", Vector3(9, 0, 0))
+	check(not kit.bite, "a new one waits until 6 s after the last")
+	clear(foe2, Vector3(6, 0, 3))
+	Game.match_time += 0.3
+	foe2.cast("Q", Vector3(9, 0, 0))
+	check(kit.bite, "then it can be taken")
+	# Level 1, 6 and 18, at 100 NRG.
+	var was := c.level
+	for at in [[1, 25.0], [6, 40.0], [18, 76.0]]:
+		c.level = at[0]
+		c.recalculate_stats()
+		learn(c, 4)
+		var plain := say_again_deals(false)
+		var more := say_again_deals(true) - plain
+		check(plain > 0.0 and is_equal_approx(more, at[1]) and not kit.bite and moments("bite_hit").size() == 1, "at level %d it adds %d once over both pulses: %s" % [at[0], at[1], more])
+	c.level = was
+	c.recalculate_stats()
+	learn(c, 4)
+	# The first pulse misses, the repeat hits.
+	reset()
+	kit.bite = true
+	foe.global_position = Vector3(5, 0, 5)
+	c.cast("Q", Vector3(5, 0, 0))
+	run(0.8)
+	check(kit.bite, "a miss keeps it")
+	foe.global_position = Vector3(5, 0, 0)
+	run(1.0)
+	check(not kit.bite and foe.hp < foe.max_hp, "the repeat uses it")
+	reset()
+	kit.bite = true
+	foe.global_position = Vector3(3, 0, 0)
+	c.cast("W", foe.global_position)
+	run(0.8)
+	check(foe.hp < foe.max_hp and kit.bite, "Busy Signal doesn't use it")
+	kit.record("corona")
+	kit.tick(STEP)
+	c.cast("R", foe.global_position)
+	run(1.6)
+	check(kit.bite, "nor does a played ultimate")
 
 
 # ---------------------------------------------------------------- playback
@@ -488,6 +571,7 @@ func test_online() -> void:
 	reset()
 	kit.record("corona")
 	kit.record("shear")
+	kit.bite = true
 	c.cast("E", Vector3.ZERO)
 	c.cast("Q", foe.global_position)
 	var server := DedicatedServer.new()
@@ -513,6 +597,7 @@ func test_online() -> void:
 	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		client._apply_kits(sent[team])
 		var k: WiretapKit = units[1].kit
+		check(k.bite, "team %d sees the Sound Bite's light" % team)
 		check(tape(k) == "corona,shear" and k.active == 1 and k.plate_text() == "Molten Rush" and k.fast_until > Game.match_time, "team %d sees both recordings: %s %s %s" % [team, tape(k), k.active, k.fast_until - Game.match_time])
 	check(KitZone.active.any(func(z): return z.visual_only and z is WiretapKit.Echo and z.dir.x > 0.9 and z.caster == units[1]), "the repeat's mark arrives")
 	client._apply_kits(fewer)
@@ -522,7 +607,7 @@ func test_online() -> void:
 	units[1].kit._sync_slot()
 	check(units[1].abilities.R.kind == "ram", "a new rank keeps it there")
 	client._apply_kits({})
-	check(units[1].abilities.R.is_kit() and units[1].kit.plate_text() == "", "it clears when it is used")
+	check(units[1].abilities.R.is_kit() and units[1].kit.plate_text() == "" and not units[1].kit.bite, "it clears when it is used")
 	client.free()
 	Game.world = self
 	Game.vision = null

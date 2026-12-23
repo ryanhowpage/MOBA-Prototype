@@ -379,6 +379,24 @@ func tapes(c, recordings: Array[String], active: int, fast: bool, _delta: float)
 			c.set_meta(&"wiretap_tape", t)
 
 
+## The light on the head reel's housing while Wiretap holds a Sound Bite.
+func bite_light(c, on: bool) -> void:
+	var m = c.model
+	if m == null or not is_instance_valid(m) or m.get("_dial") == null:
+		return
+	var lamp = m._dial.get_node_or_null(^"BiteLight")
+	if lamp == null:
+		if not on:
+			return
+		lamp = Node3D.new()
+		lamp.name = "BiteLight"
+		lamp.position = Vector3(0.2, 0.25, 0.06)
+		m._dial.add_child(lamp)
+		StrandFx.up(lamp, _square(), LINE, [[StrandFx.facing(Vector3.ZERO, 0.27), 0.0, 0.12]], 600000.0, {"taper": 0.0, "strength": 1.5})
+		blocks(lamp, [[Vector3(0, -0.07, 0), Vector3.ONE * 0.15, 0.0]], 600000.0)
+	lamp.visible = on and c.alive
+
+
 static var _paint: StandardMaterial3D
 
 
@@ -413,6 +431,17 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, _rec: Diction
 			if target != null:
 				screen(target, null, Vector3(0, _over(target), 0), 0.7, float(ev.get("dur", 3.0)), {"turn": 6.0})
 				_wave_in(target, AbilityFx._scale(target))
+		"bite":
+			if target != null:
+				_wave_in(target, 0.6 * AbilityFx._scale(target))
+		"bite_hit":
+			# The scrap of someone else's sound bursts out of the target.
+			_frames(root, Vector3.ZERO, 1.1, LINE)
+			var bits := []
+			for i in 7:
+				var a := TAU * i / 7.0 + 0.4
+				bits.append([Vector3(cos(a) * 0.7, 0.9 + 0.5 * RiseFx.odd(i * 5), sin(a) * 0.7), Vector3.ONE * (0.14 + 0.12 * RiseFx.odd(i * 3)), 0.02 * i])
+			blocks(root, bits, 0.36, 2.0)
 		"blocked":
 			if target != null:
 				var own := FxCatalog.champion_id(target)

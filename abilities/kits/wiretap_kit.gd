@@ -1,7 +1,8 @@
 class_name WiretapKit
 extends VoyagerKit
 ## Wiretap, the Tape Machine. It records the ultimate of an enemy Voyager that
-## goes off near it and plays it back once as its own.
+## goes off near it and plays it back once as its own. An enemy's Q, W or E
+## leaves a Sound Bite instead, which the next Say Again to hit a Voyager uses.
 ##
 ## A held recording takes Playback's place in the R slot: a copy of the
 ## recorded ultimate with Playback's rank, cooldown, mana and share, its KIN
@@ -36,6 +37,9 @@ static var _ultimates := {}
 ## Voyager ids of the ultimates held, oldest first, and which one plays next.
 var recordings: Array[String] = []
 var active := 0
+## A Sound Bite waits for Say Again, and the match time the next can be taken.
+var bite := false
+var bite_ready_at := 0.0
 ## Match time when Fast Forward runs out.
 var fast_until := 0.0
 ## Playback as its ranks and talents make it, without a recording in its place.
@@ -65,7 +69,10 @@ static func ultimate_of(id: String) -> AbilityData:
 # --------------------------------------------------------------- recording
 
 func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
-	if a.key != "R" or who.team == c.team or who.data == null or Game.flat_dist(c.global_position, who.global_position) > pnum("reach") or not Game.can_see(c.team, who):
+	if not a.key in ["Q", "W", "E", "R"] or who.team == c.team or who.data == null or Game.flat_dist(c.global_position, who.global_position) > pnum("reach") or not Game.can_see(c.team, who):
+		return
+	if a.key != "R":
+		_take_bite(who)
 		return
 	var id := who.data.id()
 	if can_record(id):
@@ -73,6 +80,25 @@ func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
 		moment("passive", "passive", who, Vector3.INF, {"n": CAN_RECORD.find(id), "dur": pnum("sign")})
 	else:
 		moment("blocked", "passive", who, Vector3.INF, {"dur": pnum("sign")})
+
+
+## A basic ability leaves one Sound Bite, at most every "bite_gap" seconds.
+func _take_bite(who: Champion) -> void:
+	if bite or Game.match_time < bite_ready_at:
+		return
+	bite = true
+	bite_ready_at = Game.match_time + pnum("bite_gap")
+	moment("bite", "passive", who)
+
+
+## Say Again hit a Voyager, with its pulse or a repeat: the Sound Bite goes too.
+func ability_hit(t) -> void:
+	var by = Unit.pending_hit_ability
+	if not bite or not t is Champion or not t.alive or not by is AbilityData or by.key != "Q":
+		return
+	bite = false
+	moment("bite_hit", "passive", t)
+	t.take_damage_as(c.data.passive, pnum("bite") + pnum("bite_nrg") * c.ability_power, c, Unit.DMG_ENERGY)
 
 
 ## Puts `id`'s ultimate on tape. The newest one plays next and pushes out the oldest.
@@ -325,6 +351,8 @@ func public_state(_team: int, _id_of: Callable) -> Dictionary:
 	if not recordings.is_empty():
 		out["r"] = recordings.map(func(id): return CAN_RECORD.find(id))
 		out["a"] = active
+	if bite:
+		out["b"] = 1
 	if fast_until > Game.match_time:
 		out["f"] = snappedf(fast_until, 0.01)
 	return out
@@ -336,6 +364,7 @@ func apply_public(state: Dictionary, _unit_of: Callable) -> void:
 		if i >= 0 and i < CAN_RECORD.size():
 			recordings.append(CAN_RECORD[i])
 	active = clampi(int(state.get("a", 0)), 0, maxi(0, recordings.size() - 1))
+	bite = state.has("b")
 	fast_until = state.get("f", 0.0)
 	_sync_slot()
 
@@ -345,11 +374,17 @@ func present(delta: float) -> void:
 		# A new rank or talent rebuilds the slot without the recording.
 		_sync_slot()
 	FxKit.of("wiretap").tapes(c, recordings, active, fast_until > Game.match_time, delta)
+	FxKit.of("wiretap").bite_light(c, bite)
 
 
 ## The recording's name, for both teams.
 func plate_text() -> String:
 	return ultimate_of(recordings[active]).display_name if active < recordings.size() else ""
+
+
+## A held Sound Bite counts on the passive's icon.
+func counter_text() -> String:
+	return "1" if bite else ""
 
 
 static func make_zone(_kind: String) -> KitZone:

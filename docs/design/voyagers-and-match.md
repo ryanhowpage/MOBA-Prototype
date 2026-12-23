@@ -209,6 +209,7 @@ Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyag
 ## Wiretap's recordings
 
 - **Recording.** Wiretap records an enemy Voyager's ultimate when it is used within 14 m and in Wiretap's sight. It holds one, or two with the Two Tracks talent. Both teams see the recording's name on Wiretap's nameplate and its icon at the hip. Dying doesn't erase it.
+- **Sound Bite.** An enemy Voyager's Q, W or E within the same 14 m and sight leaves a Sound Bite, at most once every 6 s. Wiretap holds one, and a green light on the head reel shows it to both teams. The first Say Again pulse or repeat to hit an enemy Voyager uses it up for 15 (+3 per level) (+10% NRG) bonus energy damage.
 - **Playback.** The copy has the original's look, warning and range. It deals 80 / 90 / 100% of the damage, healing and shields, and its KIN scaling uses NRG. Its cooldown and mana cost are Playback's own.
 - **What can't be recorded.** An ultimate that needs its owner's body, pet, stance or meter stays off the tape. Its icon then shows crossed out over that enemy. The list of the ultimates that can be recorded is `CAN_RECORD` in `abilities/kits/wiretap_kit.gd`, and Playback's tooltip names them.
 - **Adding a Voyager.** Add the id to `CAN_RECORD` only when the ultimate runs from its data file alone. `wiretap_smoke` casts every copy, and `-- audit only=<id>` prints it next to its owner's.

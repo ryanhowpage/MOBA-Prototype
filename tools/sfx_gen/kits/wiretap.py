@@ -151,6 +151,20 @@ def recording(r):
     return cut(room(r, mix(key(r, 0.9), at(hiss(r, 0.5, 0.3), 0.05), at(beep, 0.12), at(beep, 0.26) * 0.8, at(key(r, 0.4), 0.46)), "tight"), 0.7, 0.2)
 
 
+@sound("champions/wiretap_bite", "soft")
+def sound_bite(r):
+    # A scrap caught on the tape: one light key and a chirp cut short.
+    chirp = tone(glide(0.07, TONE * 1.5, TONE * 2.2)) * line(0.07, (0, 0), (0.004, 1), (0.062, 0.8), (0.07, 0)) * 0.35
+    return cut(room(r, mix(key(r, 0.5), at(speaker(chirp), 0.05)), "tight"), 0.26, 0.08)
+
+
+@sound("champions/wiretap_bite_hit", "hit", 2)
+def bite_played(r):
+    # The scrap comes back at them, twice as fast and torn by the speaker.
+    scrap = mix(reel(r, 0.16, 2.6, 1.3, 0.8), at(busy(r, 700 * r.uniform(0.96, 1.04), 0.07), 0.03) * 0.8)
+    return cut(room(r, mix(speaker(scrap, 3.0), thump(0.12, 230, 95, 0.03), smack(r, 0.04, 1200, 7000, 0.006) * 0.6), "tight"), 0.34, 0.1)
+
+
 @sound("champions/wiretap_fall", "land")
 def fall(r):
     # The reel runs down, it goes to its knees at 0.6 s and its head drops at 1.3 s, and the loose tape flaps round once or twice more.

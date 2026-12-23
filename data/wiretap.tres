@@ -79,10 +79,10 @@ mana_cost = 100
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Recording"
-description = "When an enemy Voyager uses their ultimate within {reach} m and in sight of Wiretap, it records it. It holds one recording, shown to both teams, until it is used or a newer one replaces it."
+description = "When an enemy Voyager uses their ultimate within {reach} m and in sight of Wiretap, it records it. It holds one recording, shown to both teams, until it is used or a newer one replaces it. Their Q, W or E leaves a Sound Bite instead, at most once every {bite_gap} s: the next Say Again to hit an enemy Voyager uses it up to deal {bite} (+{bite_nrg%} NRG) bonus energy damage."
 trigger = "always"
 effect = "recording"
-kit_nums = {"reach": 14.0, "tracks": 1, "sign": 3.0}
+kit_nums = {"reach": 14.0, "tracks": 1, "sign": 3.0, "bite": [15.0, 3.0], "bite_nrg": 0.1, "bite_gap": 6.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
