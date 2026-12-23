@@ -31,7 +31,7 @@ const spectator = dgram.createSocket("udp4");
 spectator.on("message", (bytes, from) => {
   const m = JSON.parse(bytes);
   if (m.do) castOrders.push(m.do);
-  if (watching) spectator.send(JSON.stringify({ v: 1, ok: !refuse, ...watching }), from.port, from.address);
+  if (watching) spectator.send(JSON.stringify({ v: 1, did: m.do, ok: !refuse, ...watching }), from.port, from.address);
 });
 const wait = ms => new Promise(f => setTimeout(f, ms));
 const ready = {
@@ -132,6 +132,21 @@ app.listen(0, "127.0.0.1", async () => {
   got.length = 0; refuse = true;
   fire("keyDown", "castfight"); await wait(150);
   assert.ok(got.some(m => m.event === "showAlert" && m.context === "castfight"), "an order that can't be done shows");
+  refuse = false;
+  // A Multi Action's keys never appear on the page.
+  for (const id of ids.filter(id => id.startsWith("cast"))) fire("willDisappear", id);
+  watching = null;
+  await wait(1200);
+  got.length = 0; castOrders.length = 0;
+  fire("keyDown", "castkill"); await wait(700);
+  assert.ok(got.some(m => m.event === "showAlert" && m.context === "castkill"), "a press nobody answers shows");
+  watching = { live: true, on_air: false, speed: "0.5x", kills: 2, auto: true, clean: false, fight: "", cameras: [] };
+  got.length = 0; castOrders.length = 0;
+  fire("keyDown", "castkill"); fire("keyDown", "castspeed"); await wait(700);
+  assert.deepEqual(castOrders, ["kill", "speed"]);
+  assert.ok(!got.some(m => m.event === "showAlert"), "a Multi Action works with no caster key on the page");
+  fire("willAppear", "castauto"); await wait(200);
+  has("castauto", "On");
   watching = null;
   await wait(4300);
   has("castauto", "No Match Open");

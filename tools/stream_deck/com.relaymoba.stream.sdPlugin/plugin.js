@@ -13,6 +13,7 @@ const { NAMES, COLOR, svg } = require("./face.js");
 const APP = process.env.RELAY_STREAM_APP || "http://127.0.0.1:47841";
 const CAST_PORT = Number(process.env.RELAY_SPECTATOR_PORT || 47834);
 const HOLD_MS = 1000;
+const ANSWER_MS = 500; // how long the Spectator has to answer a press
 const isCast = id => id.startsWith("cast");
 const SCENES = new Set(["starting", "gameplay", "claude", "both", "demo", "tools", "break", "ending"]);
 
@@ -25,7 +26,7 @@ let portrait = { id: "", data: "" };
 let deck;
 let cast = null; // The Relay Spectator's last answer, null while no match is open in it
 let unanswered = 0;
-let castPressed = null; // the caster key waiting for its answer
+let castPressed = []; // caster keys waiting for their answer, { context, what, timer }
 
 const send = message => { if (deck.readyState === WebSocket.OPEN) deck.send(JSON.stringify(message)); };
 
@@ -55,8 +56,8 @@ caster.on("message", (bytes, from) => {
   if (s.v !== 1 || !Array.isArray(s.cameras)) return;
   cast = s;
   unanswered = 0;
-  if (castPressed && !s.ok) send({ event: "showAlert", context: castPressed });
-  castPressed = null;
+  const press = s.did && castPressed.find(p => p.what === s.did);
+  if (press) answered(press, s.ok);
   drawAll();
 });
 const tellCaster = what => caster.send(JSON.stringify({ v: 1, do: what }), CAST_PORT, "127.0.0.1");
@@ -64,10 +65,18 @@ function askCaster() {
   if (unanswered++ >= 2 && cast) { cast = null; drawAll(); }
   tellCaster("");
 }
+// A press inside a Multi Action has no key on the page to have asked first, so
+// the order always goes out and silence is what shows as a failure.
 function pressCast(context, id) {
-  if (!cast) return send({ event: "showAlert", context });
-  castPressed = context;
-  tellCaster(id.slice(4));
+  const press = { context, what: id.slice(4) };
+  press.timer = setTimeout(() => answered(press, false), ANSWER_MS);
+  castPressed.push(press);
+  tellCaster(press.what);
+}
+function answered(press, ok) {
+  clearTimeout(press.timer);
+  castPressed = castPressed.filter(p => p !== press);
+  if (!ok) send({ event: "showAlert", context: press.context });
 }
 
 // What a key looks like now, for svg() in face.js.
@@ -162,6 +171,7 @@ function onEvent(m) {
       if (!NAMES[id]) return;
       keys.set(m.context, { id, shown: "", timer: null, holding: false });
       draw(m.context);
+      if (isCast(id)) tellCaster("");
       return;
     case "willDisappear":
       if (key) clearTimeout(key.timer);

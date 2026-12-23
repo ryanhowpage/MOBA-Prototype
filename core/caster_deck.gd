@@ -37,8 +37,10 @@ func _process(_delta: float) -> void:
 		var json := JSON.new()
 		if json.parse(bytes.get_string_from_utf8()) != OK or not json.data is Dictionary or int(json.data.get("v", 0)) != FORMAT:
 			continue
-		var done := order(str(json.data.get("do", "")))
+		var what := str(json.data.get("do", ""))
+		var done := order(what)
 		var out := state()
+		out["did"] = what
 		out["ok"] = done
 		_udp.set_dest_address(_udp.get_packet_ip(), _udp.get_packet_port())
 		_udp.put_packet(JSON.stringify(out).to_utf8_buffer())
