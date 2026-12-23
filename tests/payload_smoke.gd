@@ -48,6 +48,16 @@ func _ready() -> void:
 
 	# Laser Designator: the 3rd landed attack paints; the strike follows the unit.
 	for i in 3:
+		if i == 2:
+			var buoy := NullBuoy.new()
+			buoy.configure(t.team, t, load("res://data/items/null_buoy.tres"))
+			add_child(buoy)
+			buoy.position = t.position
+			c._release_attack(buoy)
+			for shot in get_children().filter(func(n): return n is Projectile and not n.is_queued_for_deletion()):
+				shot._process(1.0)
+			check(buoy.hp == buoy.max_hp - 1 and c.attack_counter == 2 and strikes().is_empty(), "a ward takes one hit without spending Laser Designator")
+			buoy.free()
 		c._release_attack(t)
 		check(c.attack_counter == i and strikes().is_empty(), "Laser Designator waits for impact")
 		for p in get_children().filter(func(n): return n is Projectile and not n.is_queued_for_deletion()):
