@@ -51,13 +51,28 @@ var _surrender: SurrenderVote = null
 func _ready() -> void:
 	Game.reset()
 	LeavePrompt.preload_menu()
+	if FirstMatches.current > 0:
+		FirstMatches.current = FirstMatches.stage()
 	if Game.picked_champion == null:
-		var select := ChampionSelect.new()
-		select.setup = SETUP
-		select.confirmed.connect(_on_champion_confirmed.bind(select))
-		add_child(select)
+		_open_select()
 		return
 	_start_match()
+
+
+## Voyager select: the short one for a new player's first match, else the full
+## one. `marked` is the Voyager picked when it opens.
+func _open_select(marked := FirstMatches.take_mark()) -> void:
+	var short := FirstMatches.hides("voyagers")
+	var select: Node = FirstMatchSelect.new() if short else ChampionSelect.new()
+	select.marked = marked
+	if not short:
+		select.setup = SETUP
+	select.confirmed.connect(_on_champion_confirmed.bind(select))
+	select.all_options_pressed.connect(func(voyager: String) -> void:
+		FirstMatches.skip()
+		select.queue_free()
+		_open_select(voyager))
+	add_child(select)
 
 
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
@@ -254,6 +269,10 @@ func change_voyager() -> void:
 ## The post-game Play Again button and the restart key: the same match again
 ## with the same pick.
 func play_again() -> void:
+	# The plan's later matches open new choices on Voyager select.
+	if FirstMatches.current > 0 and FirstMatches.stage() > maxi(2, FirstMatches.current):
+		change_voyager()
+		return
 	_reload_match()
 
 
