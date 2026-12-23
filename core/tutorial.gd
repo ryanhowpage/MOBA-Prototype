@@ -179,6 +179,8 @@ func _continue() -> void:
 	elif trigger == "finish":
 		Game.picked_champion = null
 		Game.picked_spire_lineup = []
+		FirstMatches.after_lesson = PlayerProfile.lesson_voyager()
+		FirstMatches.begin()
 		MatchLoading.change(self, "res://main.tscn", "Voyager Select", func(message): push_warning(str(message)))
 
 

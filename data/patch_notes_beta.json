@@ -1,8 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-23","title":"Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
+		{"date":"2026-12-23","title":"A plan for new players' first matches; recommended talents and relics; Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
 			"New: FPS And Ping Counter. A small, faint line in the bottom-left corner of a match shows your frame rate and, online, your ping. Turn it off or on in Settings > Video or with Shift+F2.",
+			"New: First Matches Plan. New players start with Play > Start Here: The Basics, then four 5v5 matches against bots that bring in the game a little at a time. Match 1 has eight easy Voyagers, one next step at a time, your lane drawn on the minimap and a shop that shows the next item to buy. Match 2 adds every Voyager, talents and the full shop. Match 3 adds spells, relics, the Jammer, Ordnance and objective timers. Match 4 is the normal game. Nothing is locked: click I've Played Before or Show All Options to skip it. If you have played before, nothing changes. Settings turns the plan on or off.",
+			"New: Recommended Picks. One talent at each level, and one relic after the Relay Gate, now carry a green Recommended mark, for anyone who wants a quick choice. Turn the marks off in Settings.",
 			"Bivouac: Pressurized now works while Bivouac is above 60% health, down from 70%.",
 			"Bivouac: Bounce now deals 30 energy damage to enemies where Bivouac lands. Before, it dealt none.",
 			"Ferrite: Ferrous Skin now gives +3 Kinetic Resist and Energy Resist for each enemy Voyager nearby, up to +12. It was +2, up to +10.",
@@ -16,7 +18,8 @@
 			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out.",
 			"Systems: The DEV server moved to a faster machine. The DEV client switches to it by itself.",
 			"Systems: Online, your own Voyager no longer gets pulled along or sideways when you turn or when a speed buff starts.",
-			"Systems: The match server does less work per update, which eases the sliding in online 5v5 matches once the waves are out."
+			"Systems: The match server does less work per update, which eases the sliding in online 5v5 matches once the waves are out.",
+			"Systems: After The Basics, Voyager select opens on the Voyager you just learned. Before, it opened on the first one in the list."
 		]},
 		{"date":"2026-12-22","title":"A Death Recap; a tutorial for The Delta; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[
 			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
