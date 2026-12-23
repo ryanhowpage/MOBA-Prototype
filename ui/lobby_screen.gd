@@ -862,6 +862,8 @@ func _needs_key(path: String) -> bool:
 func _send_hover(path: String) -> void:
 	if not _needs_key(path) or net.draft_state.get("phase") == Draft.PHASE_BAN:
 		net.send_hover(path)
+	else:
+		net.send_hover("") # A private selection replaces any public hover.
 
 
 ## Spends a Voyager Key on the chosen Voyager. The first press asks, the
