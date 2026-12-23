@@ -70,6 +70,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Ferrite | Engage (melee) | Kestrel | Ore Throw: skillshot | Polarity Shield: shield that slows magnetized enemies who hit you | Rail Slide: dash to an enemy your abilities hit |
 | Goobler | Fighter | Drifter | Intercept Course: send the Pickler leaping at an enemy; slows | Solar Flare: speed the Pickler up; its rams slow | Docking Burn: recall the Pickler and shield you both, or rebuild it |
 | Gyre | Warden | Kestrel | Squall: cone that knocks back | Storm Wall: wrap an ally in a storm that pushes enemies out | Eye of the Storm: dash to an ally and shield you both |
+| Torpor | Warden / Enchanter | Drifter | Wingbeat: cone that slows and dusts | Cocoon: shield an ally; half of what is left of it heals them | Drift: glide over walls, dust enemies below and speed up an ally where you land |
 | Kessler | Mage | Kestrel | Shrapnel Burst: delayed circle that cuts healing | Scrap Field: zone that cuts healing and shielding | Clear Orbit: cleanse and shield an ally with your scrap shards |
 | Lagrange | Engage (melee) | Halcyon | Lock Point: buoy that pulls enemies in and slows them | Co-Orbit: shield an ally anywhere on the map | Mooring Line: reel yourself forward and knock up the first Voyager you reach |
 | Lodestar | Enchanter | Halcyon | Starline: slowing skillshot that shields the first ally it passes | Guiding Link: link an ally to cut their damage taken; recast to reel them in | Polaris Ward: shield an ally and clear slows |

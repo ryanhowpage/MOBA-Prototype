@@ -242,7 +242,8 @@ func _bot_winter(foes: Array) -> bool:
 
 
 ## Wingbeat goes to whoever is closest to an allied Marksman, or else to the
-## closest enemy. Never onto a sleeper: it would wake them.
+## closest enemy. A sleeper is left alone until just before they would wake
+## anyway: then the gust pays the bonus for waking them.
 func _bot_gust_target(foes: Array):
 	var a: AbilityData = c.abilities["Q"]
 	var guard = c
@@ -253,7 +254,7 @@ func _bot_gust_target(foes: Array):
 	var best = null
 	var best_d := INF
 	for e in foes:
-		if e.is_asleep() or Game.flat_dist(e.global_position, c.global_position) > a.cast_range - 0.5:
+		if e.sleep_time > 0.35 or Game.flat_dist(e.global_position, c.global_position) > a.cast_range - 0.5:
 			continue
 		var d: float = Game.flat_dist(e.global_position, guard.global_position)
 		if d < best_d:

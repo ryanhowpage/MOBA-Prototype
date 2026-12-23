@@ -480,6 +480,8 @@ func test_bot() -> void:
 	c.cooldowns["W"] = 60.0
 	c.kit.bot(ai, 1.0)
 	check(c.cooldowns["Q"] <= 0.0 and foe.is_asleep(), "it doesn't wake a sleeper with Wingbeat")
+	run(2.75)
+	check(c.kit.bot(ai, 1.0) and c.cooldowns["Q"] > 0.0, "until they are about to wake: then the gust pays the bonus")
 	reset(Vector3(2, 0, 0))
 	for key in ["Q", "W", "R"]:
 		c.cooldowns[key] = 60.0

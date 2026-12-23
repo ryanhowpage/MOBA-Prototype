@@ -32,26 +32,48 @@ static func snow(root: Node3D, puffs: Array, life: float, thick := 0.5, look := 
 
 ## Scales off her wings: small glints that hang, then sink.
 static func scales(root: Node3D, amount: int, opts := {}) -> CPUParticles3D:
-	return AbilityFx.particles(root, {"tex": "petal", "col": Color(0.85, 1.12, 1.0, 0.95), "sphere": 0.3, "pos": Vector3(0, 0.9, 0), "amount": amount, "life": 1.0,
-		"speed": 0.9, "spread": 180.0, "damping": 1.0, "gravity": Vector3(0, -0.9, 0), "size": 0.1, "spin": true, "once": true}.merged(opts, true))
+	return _bits(root, opts, {"tex": "petal", "col": Color(0.85, 1.12, 1.0, 0.95), "sphere": 0.3, "pos": Vector3(0, 0.9, 0), "amount": amount, "life": 1.0,
+		"speed": 0.9, "spread": 180.0, "damping": 1.0, "gravity": Vector3(0, -0.9, 0), "size": 0.1, "spin": true, "once": true})
+
+
+## A ring or a box to start from takes the place of the usual ball.
+static func _bits(root: Node3D, opts: Dictionary, base: Dictionary) -> CPUParticles3D:
+	if opts.has("ring") or opts.has("box"):
+		base.erase("sphere")
+	return AbilityFx.particles(root, base.merged(opts, true))
 
 
 static func flakes(root: Node3D, amount: int, opts := {}) -> CPUParticles3D:
-	return AbilityFx.particles(root, {"tex": "flake", "col": Color(DOWN, 0.95), "sphere": 0.3, "pos": Vector3(0, 0.9, 0), "amount": amount, "life": 0.9,
-		"speed": 1.4, "spread": 180.0, "damping": 0.8, "gravity": Vector3(0, -1.2, 0), "size": 0.2, "spin": true, "once": true}.merged(opts, true))
+	return _bits(root, opts, {"tex": "flake", "col": Color(DOWN, 0.95), "sphere": 0.3, "pos": Vector3(0, 0.9, 0), "amount": amount, "life": 0.9,
+		"speed": 1.4, "spread": 180.0, "damping": 0.8, "gravity": Vector3(0, -1.2, 0), "size": 0.2, "spin": true, "once": true})
 
 
-## A pale moth: a furred body and four broad wings.
+## A pale moth: a furred body and four broad round wings, an eye on each.
 static func moth() -> ArrayMesh:
 	return RiseFx._made("moth", func(st: SurfaceTool) -> void:
+		st.set_uv(Vector2.ZERO) # A mesh keeps UVs only if its first point has one.
 		SwarmFx._bug(st, [Vector2(0.0, -0.34), Vector2(0.09, -0.2), Vector2(0.13, 0.0), Vector2(0.15, 0.14), Vector2(0.0, 0.32)], [0.2, 0.6, 0.6, 0.9])
 		for s in [-1.0, 1.0]:
-			for w: Array in [[Vector3(0.05, 0.06, 0.18), Vector3(0.95, 0.1, 0.42), Vector3(0.82, 0.09, -0.06), Vector3(0.05, 0.05, -0.04)],
-					[Vector3(0.05, 0.05, 0.02), Vector3(0.72, 0.07, -0.08), Vector3(0.46, 0.06, -0.5), Vector3(0.04, 0.05, -0.2)]]:
-				for k: int in [0, 1, 2, 0, 2, 3]:
-					st.set_normal(Vector3.UP)
-					st.set_color(Color(0, 0, 1))
-					st.add_vertex(w[k] * Vector3(s, 1, 1)))
+			# Each wing: a fan from the shoulder, [length, width, angle, height].
+			for w: Array in [[0.98, 0.36, 0.42, 0.10], [0.70, 0.30, -0.62, 0.05]]:
+				var rim: Array[Vector2] = []
+				for k in 11:
+					var a := PI * k / 10.0
+					rim.append(Vector2(0.52 - 0.48 * cos(a), 0.5 + 0.5 * sin(a) * (0.55 + 0.45 * smoothstep(0.0, 0.7, 0.52 - 0.48 * cos(a)))))
+				for k in 10:
+					for low in [1.0, -1.0]:
+						for uv: Vector2 in [Vector2(0.0, 0.5), rim[k], rim[k + 1]]:
+							var at := Vector2(uv.x * w[0], (uv.y - 0.5) * low * 2.0 * w[1]).rotated(w[2])
+							st.set_normal(Vector3.UP)
+							st.set_color(Color(0, 0, 1))
+							st.set_uv(Vector2(uv.x, 0.5 + (uv.y - 0.5) * low))
+							st.add_vertex(Vector3((0.05 + at.x) * s, w[3], at.y + 0.06)))
+
+
+## `count` of them turning around `root`.
+static func moths(root: Node3D, count: int, r: float, size: float, life: float, look: Dictionary) -> void:
+	var swarm := SwarmFx.circle(root, moth(), CREAM, Color(MINT[1]), count, r, size, life, look)
+	swarm.mat.shader = preload("res://visuals/fx_kits/torpor_swarm.gdshader")
 
 
 ## Two pairs of wings made of pale light, standing behind `root` and swinging
@@ -87,10 +109,11 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 		"long_winter":
 			# She rises out of a ring of lifted snow, moths going up with her.
 			snow(root, PuffFx.ring(12, 0.8 * sc, 0.8 * sc, 1.0, 1.9), 1.1, 0.5, {"rise": 0.7})
-			SwarmFx.circle(root, moth(), CREAM, Color(MINT[1]), 7, 1.2 * sc, 0.34, 1.35, {"high": 0.7, "climb": 1.5, "laps": 0.55, "glow": 0.8, "wide": Vector2(0.7, 1.5) * sc})
+			moths(root, 7, 1.2 * sc, 0.30, 1.35, {"high": 0.7, "climb": 1.5, "laps": 0.5, "glow": 1.0, "wide": Vector2(0.7, 1.5) * sc})
 			StrandFx.up(root, StrandFx.helix(1.5, 0.7), MINT, [[Transform3D(Basis.from_scale(Vector3(1.0, 2.3, 1.0) * sc), Vector3.ZERO), 0.0, 0.12]], 1.0,
 				{"climb": 0.5, "wisp": 0.5, "draw_time": 0.4})
 		_:
+			snow(root, PuffFx.ring(5, 0.35 * sc, 0.4 * sc, 0.8, 0.9), 0.5, 0.35)
 			scales(root, 10)
 
 
@@ -101,11 +124,11 @@ func cone(cone_, root: Node3D, _rec: Dictionary) -> bool:
 	var half := deg_to_rad(float(cone_.angle) * 0.5)
 	_clap(root, 1.75, 0.55)
 	var puffs := []
-	for i in 26:
+	for i in 32:
 		var odd := RiseFx.odd(i * 3 + 1)
 		var a := half * 0.86 * (2.0 * RiseFx.odd(i * 7 + 2) - 1.0)
 		var way := Vector3(sin(a), 0, cos(a))
-		var start := 0.6 + far * 0.5 * odd
+		var start := 0.6 + far * 0.62 * odd
 		puffs.append([way * start + Vector3(0, 0.35 + 0.5 * RiseFx.odd(i * 5), 0), way * far * (1.55 - 0.9 * odd) + Vector3(0, 0.4, 0), 0.65 + 0.7 * odd, 0.05 + 0.10 * odd])
 	snow(root, puffs, 0.75, 0.5, {"drag": 3.2})
 	# The front of the gust, one arc chasing another.
@@ -114,7 +137,7 @@ func cone(cone_, root: Node3D, _rec: Dictionary) -> bool:
 		arcs.append([Transform3D(Basis.from_scale(Vector3(far, 1, far) * (0.95 - 0.17 * i)), Vector3(0, 0.45 + 0.22 * i, 0)), 0.03 + 0.05 * i, 0.34 - 0.06 * i])
 	StrandFx.up(root, StrandFx.arc(half * 1.9), MINT, arcs, 0.5, {"swell": Vector2(0.18, 1.0), "wisp": 0.55, "strength": 0.75})
 	for k in 2:
-		var bits := {"box": Vector3(0.5, 0.35, 0.2), "sphere": 0.0, "pos": Vector3(0, 1.0, 0.5), "dir": Vector3(0, 0.05, 1), "spread": rad_to_deg(half) * 0.9,
+		var bits := {"box": Vector3(0.5, 0.35, 0.2), "pos": Vector3(0, 1.0, 0.5), "dir": Vector3(0, 0.05, 1), "spread": rad_to_deg(half) * 0.9,
 			"speed": far * 1.75, "damping": far * 1.5, "life": 0.95}
 		if k == 0:
 			flakes(root, 26, bits)
@@ -138,13 +161,14 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			line.sag = 0.25
 	snow(root, PuffFx.ring(7, 0.75 * sc, 0.4 * sc, -0.6, 0.6), 0.7, 0.35)
 	scales(root, 14)
+	AbilityFx.aura(u, rec, float(rec.get("dur", 3.0)))
 	return true
 
 
 ## The cocoon opens: the silk comes apart upward and the light under it soaks in.
 static func mend(root: Node3D, sc: float) -> void:
 	StrandFx.up(root, StrandFx.helix(2.0, 1.5), SILK, [[Transform3D(Basis.from_scale(Vector3(0.8, 1.9, 0.8) * sc), Vector3(0, 0.1, 0)), 0.0, 0.1]], 0.8,
-		{"climb": 1.2, "swell": Vector2(0.9, 1.5), "wisp": 0.5})
+		{"climb": 1.2, "swell": Vector2(0.9, 1.15), "wisp": 0.5})
 	GrowFx.shine(root, Color(MINT[1]), 1.2 * sc, 0.9, 0.5)
 	AbilityFx.particles(root, {"tex": "dot", "col": Color(0.7, 1.25, 1.05), "ring": [0.2, 0.6 * sc], "pos": Vector3(0, 0.3, 0), "amount": 18, "life": 0.9, "speed": 1.7,
 		"dir": Vector3.UP, "spread": 12.0, "size": 0.12, "once": true})
@@ -156,14 +180,15 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 	if rec.ground != "cocoon":
 		return
 	root.set_meta("cocoon", true)
-	var shell := GrowFx.ring(5, 0.70 * sc, Vector3(1.45, 1.95, 1.0) * sc, -0.20, 0.10, 0.06)
-	GrowFx.up(root, GrowFx.petal(), WING, CREAM, shell, life, {"soft": true, "glow": 0.35, "veins": 0.9, "bands": 0.5, "shut": 0.9, "open_time": 0.35, "sway": 0.0, "solid": 0.30,
-		"heart": Color(Color(MINT[1]), 0.5)})
+	# The husk: six long leaves of silk closing over them, open enough to see who it is.
+	var shell := GrowFx.ring(6, 0.62 * sc, Vector3(1.25, 2.0, 1.0) * sc, -0.12, 0.08, 0.05)
+	GrowFx.up(root, GrowFx.petal(), WING, CREAM, shell, life, {"soft": true, "glow": 0.5, "veins": 1.0, "bands": 0.6, "shut": 0.75, "open_time": 0.35, "sway": 0.0, "solid": 0.34,
+		"heart": Color(Color(MINT[1]), 0.6)})
 	var turns := []
-	for i in 3:
-		var tilt := Basis(Vector3.UP, TAU * i / 3.0) * Basis(Vector3.RIGHT, 0.14)
-		turns.append([Transform3D(tilt * Basis.from_scale(Vector3(0.82, 1.75 - 0.15 * i, 0.82) * sc), Vector3(0, 0.12, 0)), 0.06 * i, 0.085 * sc])
-	StrandFx.up(root, StrandFx.helix(3.0, 0.55), SILK, turns, life, {"spin": 0.8, "draw_time": 0.45, "taper": 0.2, "strength": 0.8})
+	for i in 4:
+		var tilt := Basis(Vector3.UP, TAU * i / 4.0) * Basis(Vector3.RIGHT, 0.16)
+		turns.append([Transform3D(tilt * Basis.from_scale(Vector3(0.80, 1.95 - 0.12 * i, 0.80) * sc), Vector3(0, 0.1, 0)), 0.06 * i, 0.13 * sc])
+	StrandFx.up(root, StrandFx.helix(2.5, 0.55), SILK, turns, life, {"spin": 0.7, "draw_time": 0.45, "taper": 0.15, "strength": 1.1})
 
 
 ## Drift: moth dust sifts down from where she glides.
@@ -171,13 +196,14 @@ func dash(u, _rec: Dictionary) -> bool:
 	return WakeFx.behind(u, 0.7, func(root: Node3D, way: Vector3, n: int) -> void:
 		var side := way.cross(Vector3.UP)
 		var veil := []
-		for i in 4:
-			var odd := RiseFx.odd(n * 5 + i)
-			veil.append([side * (i - 1.5) * 0.55 + Vector3(0, 1.0 + 0.5 * odd, 0), side * (i - 1.5) * 0.7 + Vector3(0, -0.8, 0) + way * 0.8, 0.55 + 0.35 * odd, 0.04 * i])
-		snow(root, veil, 0.95, 0.42, {"rise": -0.45})
-		scales(root, 12, {"box": Vector3(0.9, 0.2, 0.5), "sphere": 0.0, "pos": Vector3(0, 1.35, 0), "speed": 0.4, "gravity": Vector3(0, -1.5, 0), "life": 1.15})
+		for i in 5:
+			var odd := RiseFx.odd(n * 7 + i * 3)
+			var across := (RiseFx.odd(n * 5 + i * 11) - 0.5) * 2.4
+			veil.append([side * across + way * (odd - 0.5) * 0.9 + Vector3(0, 0.5 + 1.1 * RiseFx.odd(n + i * 5), 0), side * across * 0.5 + Vector3(0, -0.7, 0) + way * 1.1, 0.5 + 0.75 * odd, 0.09 * RiseFx.odd(i + n * 3)])
+		snow(root, veil, 0.95, 0.36, {"rise": -0.4})
+		scales(root, 14, {"box": Vector3(0.9, 0.3, 0.6), "pos": Vector3(0, 1.35, 0), "speed": 0.5, "gravity": Vector3(0, -1.5, 0), "life": 1.15, "size": 0.14})
 		if n % 2 == 0:
-			flakes(root, 4, {"box": Vector3(0.8, 0.2, 0.4), "sphere": 0.0, "pos": Vector3(0, 1.3, 0), "speed": 0.4, "life": 1.1}), 1.25) != null
+			flakes(root, 4, {"box": Vector3(0.8, 0.2, 0.4), "pos": Vector3(0, 1.3, 0), "speed": 0.4, "life": 1.1}), 1.25) != null
 
 
 ## An ability reaching an enemy: dust settling on them.
@@ -233,10 +259,10 @@ func warn(area, tel: Node3D, _rec: Dictionary) -> void:
 func gather(at: Node3D, r: float, secs: float) -> void:
 	if secs <= 0.0:
 		return
-	flakes(at, 26, {"ring": [0.2, r * 0.92], "sphere": 0.0, "pos": Vector3(0, 3.4, 0), "dir": Vector3.DOWN, "spread": 12.0, "speed": 3.0, "damping": 0.0, "life": secs + 0.2})
+	flakes(at, 26, {"ring": [0.2, r * 0.92], "pos": Vector3(0, 3.4, 0), "dir": Vector3.DOWN, "spread": 12.0, "speed": 3.0, "damping": 0.0, "life": secs + 0.2})
 	StrandFx.up(at, StrandFx.hoop(), MINT, [[Transform3D(Basis.from_scale(Vector3(r * 0.95, 1, r * 0.95)), Vector3(0, 0.2, 0)), 0.0, 0.22]], secs + 0.25,
 		{"taper": 0.0, "wisp": 0.6, "strength": 0.7, "draw_time": secs})
-	SwarmFx.circle(at, moth(), CREAM, Color(MINT[1]), 5, r * 0.6, 0.5, secs + 0.3, {"high": 1.9, "deep": 0.6, "laps": 0.4, "glow": 0.8})
+	moths(at, 5, r * 0.6, 0.3, secs + 0.3, {"high": 1.9, "deep": 0.6, "laps": 0.3, "glow": 1.0})
 
 
 ## A column of falling snow that lies on the deck, a slow wall of cold air
@@ -259,28 +285,30 @@ func fill(field, zone: Node3D, rec: Dictionary) -> void:
 
 func fall(root: Node3D, r: float, life: float) -> void:
 	snow(root, PuffFx.disc(16, r * 0.85, 1.5, 0.8) + PuffFx.ring(14, r * 0.55, 1.0, 2.2, 0.4), 1.2, 0.5)
-	VeilFx.raise(root, ["6F978E", "CFEFE4", "FFFFFF"], r * 0.97, 2.1, life + 0.3, {"spin": 0.55, "climb": -0.55, "cover": 0.30, "thick": 0.42, "flare": -0.06, "glow": 0.1, "grain": Vector2(2.4, 1.5)})
+	VeilFx.raise(root, ["6F978E", "CFEFE4", "FFFFFF"], r * 0.97, 2.3, life + 0.3, {"spin": 0.45, "climb": -0.6, "cover": 0.42, "thick": 0.5, "flare": -0.05, "glow": 0.12, "grain": Vector2(2.4, 1.5)})
+	# Drifts lying on the deck, and cold haze hanging above them.
 	var bed := []
-	for i in int(life * 9.0):
+	var many := int(life * 16.0)
+	for i in many:
 		var odd := RiseFx.odd(i * 5 + 1)
 		var a := i * 2.39996
-		bed.append([Vector3(sin(a), 0, cos(a)) * r * 0.86 * sqrt(RiseFx.odd(i * 3 + 2)) + Vector3(0, 0.12, 0), Vector3(cos(a), 0, -sin(a)) * 0.6, 1.0 + 0.6 * odd, maxf(life - 1.5, 0.1) * i / (life * 9.0)])
-	snow(root, bed, 1.6, 0.34, {"rise": 0.08, "drag": 0.8})
-	for k in 2:
-		var fall := {"ring": [0.0, r * 0.93], "sphere": 0.0, "pos": Vector3(0, 4.6, 0), "dir": Vector3(0.12, -1, 0.05), "spread": 9.0, "speed": 3.6 - 1.2 * k, "damping": 0.0,
-			"gravity": Vector3.ZERO, "life": 1.25 + 0.6 * k, "once": false, "size": 0.26 - 0.11 * k}
-		var p: CPUParticles3D = flakes(root, 70, fall) if k == 0 else scales(root, 60, fall)
-		p.preprocess = 0.0
-		root.get_tree().create_timer(maxf(life - 0.7, 0.1), false).timeout.connect(func() -> void:
+		var high := 0.12 if i % 3 > 0 else 1.0 + 0.7 * odd
+		bed.append([Vector3(sin(a), 0, cos(a)) * r * 0.86 * sqrt(RiseFx.odd(i * 3 + 2)) + Vector3(0, high, 0), Vector3(cos(a), 0, -sin(a)) * 0.8, 0.9 + 0.9 * odd, maxf(life - 1.5, 0.1) * i / many])
+	snow(root, bed, 1.7, 0.32, {"rise": 0.06, "drag": 0.8})
+	for k in 3:
+		var down := {"ring": [0.0, r * 0.93], "pos": Vector3(0, 4.4, 0), "dir": Vector3(0.14, -1, 0.05), "spread": 8.0, "speed": [3.9, 3.1, 2.4][k], "damping": 0.0,
+			"gravity": Vector3.ZERO, "life": [1.25, 1.6, 2.0][k], "once": false, "size": [0.34, 0.20, 0.13][k]}
+		var p: CPUParticles3D = scales(root, 60, down) if k == 2 else flakes(root, [46, 90][k], down)
+		root.get_tree().create_timer(maxf(life - 0.9, 0.1), false).timeout.connect(func() -> void:
 			if is_instance_valid(p):
 				p.emitting = false)
-	SwarmFx.circle(root, moth(), CREAM, Color(MINT[1]), 9, r * 0.62, 0.55, life, {"high": 2.0, "deep": 1.0, "laps": 0.22, "glow": 0.8})
+	moths(root, 12, r * 0.62, 0.3, life, {"high": 2.0, "deep": 1.0, "laps": 0.16, "glow": 1.0})
 
 
 ## The same storm if it arrives as a landing instead of a field.
 func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	snow(root, PuffFx.disc(16, area.radius * 0.8, 1.4, 1.0), 1.1, 0.5)
-	flakes(root, 40, {"ring": [0.0, area.radius * 0.9], "sphere": 0.0, "pos": Vector3(0, 3.0, 0), "dir": Vector3.DOWN, "spread": 10.0, "speed": 3.0})
+	flakes(root, 40, {"ring": [0.0, area.radius * 0.9], "pos": Vector3(0, 3.0, 0), "dir": Vector3.DOWN, "spread": 10.0, "speed": 3.0})
 
 
 # -------------------------------------------------------------- Wing Dust
@@ -290,9 +318,9 @@ func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 func struck(_ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> bool:
 	var sc := AbilityFx._scale(target)
 	snow(root, PuffFx.ring(10, 1.15 * sc, 0.6 * sc, -1.0, 0.5), 1.0, 0.45)
-	scales(root, 26, {"ring": [0.6 * sc, 0.9 * sc], "sphere": 0.0, "pos": Vector3(0, 1.5 * sc, 0), "speed": 0.4, "life": 1.3})
+	scales(root, 26, {"ring": [0.6 * sc, 0.9 * sc], "pos": Vector3(0, 1.5 * sc, 0), "speed": 0.4, "life": 1.3})
 	var over := Node3D.new()
-	over.position.y = 2.75 * sc
+	over.position.y = 3.7 * sc
 	root.add_child(over)
 	shut_eye(over, 1.1 * sc, 1.2, 0.05)
 	return true
@@ -324,7 +352,7 @@ func bolt(node: Node3D, _rec: Dictionary, _u) -> void:
 static func settled_moth() -> Node3D:
 	var m := MeshInstance3D.new()
 	m.mesh = moth()
-	m.scale = Vector3.ONE * 0.42
+	m.scale = Vector3.ONE * 0.5
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.material_override = _moth_mat()
 	return m
