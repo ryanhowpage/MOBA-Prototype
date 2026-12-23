@@ -2,119 +2,105 @@
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
-[ext_resource type="Script" path="res://abilities/geyser_passive.gd" id="3_passive"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
 [ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
 [ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Crackline"
-kind = "crackline"
-damage = 70
-damage_per_rank = 35
-bonus_ad_ratio = 0
-damage_type = "energy"
-bonus_hp_damage = 0.05
-cooldown = 11
-cooldown_per_rank = -0.5
-mana_cost = 50
-cast_range = 8
-kit_text = "After one second the line erupts, knocking enemies up for 0.75 s."
-width = 1.5
-delay = 1
-geyser_knockup = 0.75
+display_name = "Hang On"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "moves")
+kit_nums = {"claws": 0.35}
+kit_text = "Lunge {cast_range} m and grab the first enemy Voyager you reach, then cling to them for {duration} s. You move with them, even through dashes and blinks, and slow them by {slow_pct%}. Your claws deal {damage} (+{max_hp_ratio%} max health) kinetic damage over the hold. Recast to let go early."
+cooldown = 13.0
+mana_cost = 45.0
+damage = 60.0
+damage_per_rank = 35.0
+max_hp_ratio = 0.04
+damage_type = "kinetic"
+cast_range = 4.5
+speed = 15.0
+duration = 1.25
+slow_pct = 0.25
+slow_pct_per_rank = 0.05
+slow_duration = 0.35
+cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Steam Mantle"
-kind = "steam_mantle"
-damage = 15
-damage_per_rank = 7
-bonus_ad_ratio = 0
-damage_type = "energy"
-bonus_hp_damage = 0.01
-cooldown = 14
-cooldown_per_rank = -1
-mana_cost = 50
-cast_range = 0
-kit_text = "Shield yourself for three seconds and scald nearby enemies each second while shielded."
-radius = 2
-duration = 3
-self_shield = 80
-self_shield_per_rank = 40
-bonus_hp_ratio = 0.08
+display_name = "Soak"
+kind = "kit"
+kit_nums = {"heal": [50.0, 80.0, 110.0, 140.0], "missing": 0.08, "cut": 0.15}
+kit_text = "Drink from your harness tank for {duration} s, healing {heal} (+{missing%} of your missing health) over that time. You can move and attack while you drink, and you take {cut%} less damage until it ends."
+cooldown = 17.0
+mana_cost = 55.0
+damage = 0.0
+duration = 2.0
+cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Blowhole"
-kind = "blowhole"
-damage = 50
-damage_per_rank = 25
-bonus_ad_ratio = 0
-damage_type = "energy"
-bonus_hp_damage = 0.04
-cooldown = 15
-cooldown_per_rank = -1
-mana_cost = 50
-cast_range = 4
-kit_text = "Rise out of reach for 0.75 s, then land and slow nearby enemies."
-radius = 1.5
-duration = 0.75
-slow_pct = 0.3
-slow_duration = 1
+display_name = "Belly Flop"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "moves", "at_cursor")
+kit_nums = {"air": 0.45, "shield": 0.0, "shield_time": 2.5}
+kit_text = "Hop up to {cast_range} m and land on your stomach. Every enemy within {radius} m takes {damage} (+{max_hp_ratio%} max health) kinetic damage and is slowed by {slow_pct%} for {slow_duration} s."
+cooldown = 14.0
+mana_cost = 45.0
+damage = 50.0
+damage_per_rank = 30.0
+max_hp_ratio = 0.03
+damage_type = "kinetic"
+cast_range = 5.0
+radius = 2.0
+slow_pct = 0.35
+slow_duration = 1.25
+cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
-display_name = "Cryovolcano"
-kind = "cryovolcano"
-damage = 60
-damage_per_rank = 30
-bonus_ad_ratio = 0
-damage_type = "energy"
-bonus_hp_damage = 0.04
-cooldown = 120
-cooldown_per_rank = -10
-mana_cost = 100
-cast_range = 8
-kit_text = "Three rings erupt from the center outward. Each hits its own band and can knock an enemy up for 0.5 s."
-radius = 6
-delay = 0.5
-geyser_knockup = 0.5
+display_name = "Cannonball"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "moves")
+kit_nums = {"cut": 0.5, "speed_start": 3.6, "speed_end": 7.0, "faster": 0.0, "shove": 1.6}
+kit_text = "Curl up and roll toward the cursor for up to {duration} s, speeding up as you go. While rolling you take {cut%} less damage and shove enemies out of your way. When you stop, hit a wall or recast, you uncurl: every enemy within {radius} m takes {damage} (+{max_hp_ratio%} max health) kinetic damage and is knocked up for {stun_duration} s."
+cooldown = 110.0
+mana_cost = 100.0
+damage = 150.0
+damage_per_rank = 100.0
+max_hp_ratio = 0.06
+damage_type = "kinetic"
+cast_range = 16.0
+radius = 3.0
+duration = 3.0
+stun_duration = 1.0
+knockup = true
+cooldown_per_rank = -15.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
-display_name = "Thin Crust"
-description = "Each cast leaves a crack that erupts after 1.25 s, damaging enemies and knocking them up for 0.5 s."
-trigger = "always"
-effect = "thin_crust"
-crack_delay = 1.25
-crust_cap_s = 6
-ring_cap = 2
-window_s = 4
-window_max_s = 2
-crust_damage = 30.0
-crust_damage_per_level = 3.0
-crust_bonus_hp = 0.03
-crust_radius = 1.5
-crust_knockup = 0.5
+display_name = "Dry Spell"
+description = "A blow that would kill you curls you into a dried-out ball for {seconds} s instead. The ball can't act and has its own health: {ball%} of your max health. If it lasts, you uncurl with {wake%} of your max health. If enemies break it, you die. Cooldown {cooldown_1} / {cooldown_7} / {cooldown_13} s at levels 1 / 7 / 13, shown to both teams. It can't trigger while Cannonball is rolling."
+kit_nums = {"seconds": 3.0, "ball": 0.3, "wake": 0.25, "cooldown_1": 240.0, "cooldown_7": 210.0, "cooldown_13": 180.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Long Crack"
-ability_mods = {"Q":{"cast_range":2}}
-description = "Crackline's line is 10 m long."
+display_name = "Long Claws"
+description = "Hang On reaches 1 m farther."
+ability_mods = {"Q": {"cast_range": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
-display_name = "Quick Crack"
-passive_mods = {"crack_delay":-0.25}
-description = "Thin Crust erupts after one second."
-bot_weight = 1.0
+display_name = "Hooked Claws"
+description = "Hang On holds 0.25 s longer."
+ability_mods = {"Q": {"duration": 0.25}}
+bot_weight = 0.9
 
 [sub_resource type="Resource" id="talent_tier_10"]
 script = ExtResource("t_tier")
@@ -123,16 +109,16 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Scalding Mantle"
-ability_mods = {"W":{"damage_amp_pct":0.5}}
-description = "Steam Mantle's scalds deal 50% more damage."
-bot_weight = 1.0
+display_name = "Deep Drink"
+description = "Soak heals another 4% of your missing health."
+ability_mods = {"W": {"missing": 0.04}}
+bot_weight = 0.9
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
-display_name = "Thick Mantle"
-ability_mods = {"W":{"self_shield":60,"bonus_hp_ratio":0.03}}
-description = "Steam Mantle shields for 60 (+3% bonus health) more."
+display_name = "Full Belly"
+description = "Belly Flop also shields you for 6% of your max health for 2.5 s."
+ability_mods = {"E": {"shield": 0.06}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_15"]
@@ -142,16 +128,16 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "High Jet"
-ability_mods = {"E":{"cast_range":2}}
-description = "Blowhole reaches 6 m."
-bot_weight = 1.0
+display_name = "Splash Zone"
+description = "Belly Flop lands 0.75 m wider."
+ability_mods = {"E": {"radius": 0.75}}
+bot_weight = 0.9
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Hot Landing"
-ability_mods = {"E":{"geyser_landing_knockup":0.4}}
-description = "Blowhole's landing also knocks enemies up for 0.4 s (counts toward the knock-up limits)."
+display_name = "Thick Hide"
+description = "Soak blocks 25% of damage instead of 15%."
+ability_mods = {"W": {"cut": 0.1}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -161,17 +147,17 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
-display_name = "Big Eruption"
-ability_mods = {"R":{"radius":1}}
-description = "Cryovolcano's zone grows to 7 m, and each ring reaches farther."
+display_name = "Tough As Moss"
+description = "Dry Spell uncurls you with 45% of your max health."
+passive_mods = {"wake": 0.2}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
-display_name = "Frost Haze"
-ability_mods = {"R":{"field_slow_pct":0.3,"slow_field_duration":2}}
-description = "After the last ring, enemies in the zone are slowed by 30% for 2 s."
-bot_weight = 1.0
+display_name = "Downhill"
+description = "Cannonball rolls 1 s longer and 20% faster."
+ability_mods = {"R": {"duration": 1.0, "faster": 0.2}}
+bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_25"]
 script = ExtResource("t_tier")
@@ -180,34 +166,35 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.365, 0.478, 0.169, 1)
 display_name = "Tardigrade"
+champion_class = "Tank"
+secondary_class = "Fighter"
+color_tint = Color(0.365, 0.478, 0.169, 1)
+color_mark = "waves"
 title = "The Water Bear"
-champion_class = "Engage"
-secondary_class = "Warden"
-faction = "Drifter"
-color_mark = "checks"
-lore = "Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep."
-backstory = "Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back. He doesn't speak. He just walks where the ground is thin, and the ground does the talking."
-description = "Crack the ground and lift groups of enemies with delayed eruptions."
-max_hp = 670
-hp_per_level = 106
-hp_regen = 1.8
-max_mana = 350
-mana_per_level = 25
-mana_regen = 3.75
+faction = "Home"
+lore = "A 400 kg water bear thawed out of the Wayfinder's reserve ice. He clings to one enemy at a time, drinks the crew's water, and curls into a dried-out ball instead of dying."
+backstory = "In April 2019 the lander Beresheet crashed in the Sea of Serenity on Earth's Moon with a few thousand tardigrades aboard (eight-legged animals half a millimeter long, which can dry out completely and come back to life in water). Some fell into a crack that led to a warm salt pool under the plain. They bred there for 1,792 years with nothing to eat them, and each generation was a little larger than the last.\n\nIn 3811 the ice mine at Serenity Well cut the Wayfinder's reserve water from that pool, and tank three was loaded as a solid block. It stayed frozen until November 2, 3812, when Bivouac thawed it for cleaning at Anvil and found 400 kg of animal asleep inside. Tardigrade ate eleven days of rations, slept against the galley heater, and on November 9 stood on a leaking air hatch for two hours until Summit could weld it shut. Capcom has since added him to the crew list as cargo."
+description = "Sticky tank who hangs on to one enemy and refuses to die. Grab a target with Hang On, stay in the fight with Soak, and roll through their team with Cannonball. A killing blow only dries you out: protect the ball for 3 s and you are back."
+max_hp = 720.0
+hp_per_level = 112.0
+hp_regen = 2.0
+max_mana = 350.0
+mana_per_level = 25.0
+mana_regen = 3.8
 mana_regen_per_level = 0.18
-attack_damage = 58
-ad_per_level = 3.3
+attack_damage = 57.0
+ad_per_level = 3.0
 attack_speed = 0.64
-attack_range = 1.4
-projectile_speed = 0
-armor = 32
-armor_per_level = 4.5
-energy_resist = 32
-energy_resist_per_level = 1.75
-move_speed = 3.6
+attack_range = 1.5
+windup_fraction = 0.22
+projectile_speed = 0.0
+armor = 34.0
+armor_per_level = 4.7
+energy_resist = 32.0
+energy_resist_per_level = 2.0
+move_speed = 3.55
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
-skill_priority = PackedStringArray("Q", "W", "E")
+skill_priority = PackedStringArray("Q", "E", "W")
 talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
