@@ -1,6 +1,9 @@
 """Run on a dedicated training host. A STOP file pauses at the next vector step."""
 import argparse
 import math
+import os
+import socket
+import threading
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
@@ -12,11 +15,14 @@ from stable_baselines3.common.vec_env import SubprocVecEnv
 
 from eval_lane import PAIRS, ROSTER, load_actor
 from export_lane_policy import export
-from lane_env import LaneEnv, ROOT
+from lane_env import LaneEnv, ROOT, hold_port
 
 
 def make_policy(env, seed, log_dir=None):
-    return PPO("MlpPolicy", env, device="cpu", n_steps=250, batch_size=50, seed=seed,
+    # Small batches with no limit on policy change killed every unit in the actor's
+    # second layer during the 5M run of 2026-12-21, so it stopped reading the game.
+    return PPO("MlpPolicy", env, device="cpu", n_steps=500, batch_size=250, seed=seed,
+               learning_rate=1e-4, target_kl=0.03,
                tensorboard_log=log_dir, verbose=1,
                policy_kwargs={"net_arch": [64, 32], "activation_fn": torch.nn.ReLU})
 
@@ -52,7 +58,7 @@ def initialize_policy(model, path):
             params[key] = expanded
         model.policy.load_state_dict(params)
         return
-    layers = [*model.policy.mlp_extractor.policy_net[::2], model.policy.action_net]
+    layers = actor_layers(model)
     with torch.no_grad():
         for index, (layer, params) in enumerate(zip(layers, actor["layers"])):
             weights, bias = params["w"], params["b"]
@@ -64,6 +70,80 @@ def initialize_policy(model, path):
             else:
                 layer.weight.copy_(torch.as_tensor(weights.T))
             layer.bias.copy_(torch.as_tensor(bias))
+
+
+def actor_layers(model):
+    return [*model.policy.mlp_extractor.policy_net[::2], model.policy.action_net]
+
+
+def networks(model):
+    extractor = model.policy.mlp_extractor
+    return {"actor": actor_layers(model), "critic": [*extractor.value_net[::2], model.policy.value_net]}
+
+
+def active_units(layers, obs):
+    """Which hidden ReLU units fire for at least one of the observations."""
+    result = []
+    with torch.no_grad():
+        for layer in layers[:-1]:
+            obs = torch.relu(layer(obs))
+            result.append((obs > 0).any(0))
+    return result
+
+
+def revive_units(model, layers, active):
+    """Give silent units fresh inputs and zero outputs, so the policy is unchanged for now."""
+    state = model.policy.optimizer.state
+    count = 0
+    with torch.no_grad():
+        for layer, following, alive in zip(layers, layers[1:], active):
+            dead = ~alive
+            count += int(dead.sum())
+            if not dead.any():
+                continue
+            fresh = torch.empty_like(layer.weight)
+            torch.nn.init.orthogonal_(fresh, 2 ** 0.5)
+            layer.weight[dead] = fresh[dead]
+            layer.bias[dead] = 0
+            following.weight[:, dead] = 0
+            for param, index in ((layer.weight, dead), (layer.bias, dead), (following.weight, (slice(None), dead))):
+                for key in ("exp_avg", "exp_avg_sq"):
+                    if key in state.get(param, {}):
+                        state[param][key][index] = 0
+    return count
+
+
+class LiveUnits(BaseCallback):
+    """Revive hidden units that stayed silent for a whole window of rollouts."""
+    def __init__(self, window=20, critic_warmup=0):
+        super().__init__()
+        self.window = window
+        self.critic_warmup = critic_warmup
+        self.rollouts = 0
+        self.active = {}
+
+    def _on_training_start(self):
+        self.start = self.model.num_timesteps
+
+    def _on_rollout_end(self):
+        # Runs before the update, while the buffer still holds this rollout.
+        # A new critic (JSON start) learns first, so its guesses can't spoil the actor.
+        learning = self.model.num_timesteps - self.start > self.critic_warmup
+        for layer in actor_layers(self.model):
+            layer.requires_grad_(learning)
+        obs = torch.as_tensor(self.model.rollout_buffer.observations)
+        obs = obs.reshape(-1, obs.shape[-1])
+        self.rollouts += 1
+        for name, layers in networks(self.model).items():
+            now = active_units(layers, obs)
+            seen = self.active.get(name)
+            self.active[name] = now if seen is None else [a | b for a, b in zip(seen, now)]
+            if self.rollouts % self.window == 0:
+                dead = revive_units(self.model, layers, self.active.pop(name))
+                self.logger.record(f"lane/{name}_units_revived", dead)
+
+    def _on_step(self):
+        return True
 
 
 class SavePool(BaseCallback):
@@ -79,7 +159,12 @@ class SavePool(BaseCallback):
         step = self.model.num_timesteps
         temp = self.directory / "writing.zip"
         self.model.save(temp)
-        temp.replace(self.directory / "latest.zip")
+        with temp.open("rb+") as saved:
+            os.fsync(saved.fileno())
+        latest = self.directory / "latest.zip"
+        if latest.exists():
+            latest.replace(self.directory / "previous.zip")
+        temp.replace(latest)
         if step >= self.warmup:
             export(self.model, self.directory / f"snapshot-{step:012}.json")
             for old in sorted(self.directory.glob("snapshot-*.json"))[:-8]:
@@ -102,6 +187,39 @@ class SavePool(BaseCallback):
         return not (self.directory / "STOP").exists()
 
 
+def load_run(directory):
+    """The newest readable save. A power cut can damage the last one."""
+    for path in directory.glob("snapshot-*.json"):
+        try:
+            load_actor(path.read_bytes())
+        except Exception:
+            print(f"Dropping a damaged opponent, {path.name}", flush=True)
+            path.unlink()
+    for name in ("latest.zip", "previous.zip"):
+        try:
+            return PPO.load(directory / name, device="cpu")
+        except Exception as error:
+            print(f"Can't read {name}: {error}", flush=True)
+    raise SystemExit("This run has no readable save")
+
+
+# Added to --port: held for as long as a trainer runs, so two can't share a run folder.
+LOCK_OFFSET = 18
+
+
+def exit_with(port):
+    """End this process as soon as the job that started it is gone, however it ended."""
+    parent = socket.create_connection(("127.0.0.1", port))
+
+    def watch():
+        try:
+            parent.recv(1)
+        except OSError:
+            pass
+        os._exit(3)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--godot", default="godot")
@@ -122,25 +240,36 @@ def main():
     parser.add_argument("--interval", type=int, default=10_000)
     parser.add_argument("--save-every", type=int, metavar="N",
                         help="Save a numbered PPO checkpoint every N timesteps at the next vector step")
+    parser.add_argument("--critic-warmup", type=int, default=0, metavar="N",
+                        help="Train only the critic for the first N steps (use with a JSON --init)")
+    parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     start = parser.add_mutually_exclusive_group()
     start.add_argument("--init", type=Path, metavar="POLICY",
                        help="Initialize a new run from a lane actor JSON or PPO ZIP")
     start.add_argument("--resume", type=Path, help="prior run directory")
     args = parser.parse_args()
-    if not 1 <= args.envs <= args.free_slots or not 1 <= args.port <= 65536 - args.envs:
+    if not 1 <= args.envs <= min(args.free_slots, LOCK_OFFSET) or not 1 <= args.port <= 65535 - LOCK_OFFSET:
         parser.error("Reserve enough free Godot slots and consecutive TCP ports")
     if not math.isfinite(args.episode_minutes) or min(args.steps, args.interval, args.episode_minutes) <= 0 or args.warmup < 0 or args.seed < 0:
         parser.error("Invalid training lengths")
+    if args.critic_warmup < 0:
+        parser.error("--critic-warmup can't be negative")
     if args.save_every is not None and args.save_every < 1:
         parser.error("--save-every requires a positive timestep interval")
     if not 0 <= args.rule_share <= 1:
         parser.error("--rule-share must be between 0 and 1")
+    if args.parent_port:
+        exit_with(args.parent_port)
+    try:
+        lock = hold_port(args.port + LOCK_OFFSET)
+    except OSError:
+        raise SystemExit("Another trainer is still running on these ports")
     torch.set_num_threads(1)
     directory = args.resume or ROOT / ".rl-runs" / datetime.now(timezone.utc).strftime("%Y-%m-%d/%H%M%S")
     directory.mkdir(parents=True, exist_ok=bool(args.resume))
     if (directory / "STOP").exists():
         parser.error("Remove STOP before resuming")
-    model = PPO.load(directory / "latest.zip", device="cpu") if args.resume else None
+    model = load_run(directory) if args.resume else None
     offset = model.num_timesteps if model else 0
     workers = [partial(LaneEnv, args.godot, args.port + i, args.matchup or args.matchups, args.episode_minutes,
                        directory, args.warmup, args.envs, offset, rule_share=args.rule_share) for i in range(args.envs)]
@@ -163,10 +292,16 @@ def main():
         callback = SavePool(directory, args.interval, args.warmup, args.save_every)
         callback.last = offset
         print(f"Run directory {directory}", flush=True)
-        model.learn(args.steps, callback=callback, reset_num_timesteps=False, tb_log_name="lane")
+        model.learn(args.steps, callback=[callback, LiveUnits(critic_warmup=args.critic_warmup)], reset_num_timesteps=False, tb_log_name="lane")
         callback.save()
-    finally:
-        env.close()
+    except BaseException:
+        # A polite close waits for a reply that a broken worker may never send.
+        # Each Godot quits by itself when its worker's connection drops.
+        for process in env.processes:
+            process.terminate()
+        raise
+    env.close()
+    lock.close()
 
 
 if __name__ == "__main__":
