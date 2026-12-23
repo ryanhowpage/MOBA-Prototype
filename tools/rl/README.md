@@ -32,7 +32,7 @@ For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batc
 
 Use `--save-every N` to keep numbered PPO checkpoints at the first vector step reaching each N-timestep boundary. Use `--init POLICY` with a matching schema or an earlier, smaller lane roster. New Voyager inputs start with zero weights. A PPO ZIP transfers both actor and critic and restores the optimizer when the schema matches exactly. An exported actor JSON initializes the actor only.
 
-`run_training.py` does a whole unattended job: smoke test, training, export, a 10-seed evaluation, a 3-seed evaluation of the starting policy, and a `status.json` it refreshes every 30 minutes in the publish folder. It continues where it stopped when you run the same command again, so a logon task can restart it. A STOP file in the work folder pauses it.
+`run_training.py` does a whole unattended job: smoke test, training, export, a 10-seed evaluation, a 3-seed evaluation of the starting policy, and a `status.json` it refreshes every 30 minutes in the publish folder. It continues where it stopped when you run the same command again, so a logon task can restart it. A STOP file in the work folder pauses it. It restarts a trainer that crashes or stands still for 10 minutes, gives up after three failures without a new save, and never leaves a trainer behind when it ends. It uses local ports up to 30 above `--port`.
 
 Every 20 rollouts the trainer revives hidden units that never fired in that time (`lane/actor_units_revived` and `lane/critic_units_revived` in TensorBoard). A steady high count means the run is unhealthy. With a JSON `--init`, add `--critic-warmup 50000`: the export has no critic, so the new one learns before the actor starts to change.
 

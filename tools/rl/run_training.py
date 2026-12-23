@@ -5,11 +5,11 @@ Create DIR/STOP in the work folder to pause. Remove it and run the same command 
 """
 import argparse
 import json
+import os
 import re
-import shutil
-import socket
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -17,7 +17,7 @@ from pathlib import Path
 from queue import Queue
 
 from eval_lane import PAIRS, markdown, rule_farming
-from lane_env import ROOT
+from lane_env import ROOT, hold_port
 
 HERE = Path(__file__).resolve().parent
 VALUES = re.compile(r"\|\s+(\w+)\s+\|\s+([-\d.e+]+)\s+\|")
@@ -38,14 +38,32 @@ def widen_actor(actor, names):
     old = actor["obs_names"]
     if [name for name in names if name in old] != old:
         raise ValueError("The starting policy has inputs the lane scene no longer sends")
-    index = {name: i for i, name in enumerate(old)}
     first = actor["layers"][0]
-    empty = [0.0] * len(first["b"])
-    return dict(actor, obs_names=names,
-                mean=[actor["mean"][index[n]] if n in index else 0.0 for n in names],
-                std=[actor["std"][index[n]] if n in index else 1.0 for n in names],
-                layers=[dict(first, w=[first["w"][index[n]] if n in index else empty for n in names]),
-                        *actor["layers"][1:]])
+
+    def fill(values, empty):
+        # Some names appear twice, so inputs are matched by order, never looked up by name.
+        kept = iter(values)
+        return [next(kept) if name in old else empty for name in names]
+    return dict(actor, obs_names=names, mean=fill(actor["mean"], 0.0), std=fill(actor["std"], 1.0),
+                layers=[dict(first, w=fill(first["w"], [0.0] * len(first["b"]))), *actor["layers"][1:]])
+
+
+def write(path, text, tries=5):
+    """Replace a file in one step. On Windows a sync or virus scan can hold it for a moment."""
+    temp = path.with_name(path.name + ".tmp")
+    for left in reversed(range(tries)):
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with temp.open("w", encoding="utf8") as out:
+                out.write(text)
+                out.flush()
+                os.fsync(out.fileno())  # a power cut must not leave an empty file
+            temp.replace(path)
+            return
+        except OSError:
+            if not left:
+                raise
+            time.sleep(1)
 
 
 class Runner:
@@ -59,17 +77,16 @@ class Runner:
 
     def save(self, **values):
         self.state.update(values)
-        temp = self.state_path.with_suffix(".tmp")
-        temp.write_text(json.dumps(self.state, indent=1))
-        temp.replace(self.state_path)
+        write(self.state_path, json.dumps(self.state, indent=1))
 
     def publish(self, stage, **values):
-        self.args.publish.mkdir(parents=True, exist_ok=True)
         status = dict(stage=stage, at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **values)
         print(json.dumps(status), flush=True)
-        temp = self.args.publish / "status.tmp"
-        temp.write_text(json.dumps(status, indent=1))
-        temp.replace(self.args.publish / "status.json")
+        try:
+            write(self.args.publish / "status.json", json.dumps(status, indent=1))
+        except OSError as error:
+            # Only a report: the next one tries again.
+            print(f"Could not write status.json: {error}", flush=True)
 
     def paused(self):
         if self.stop.exists():
@@ -105,24 +122,20 @@ class Runner:
             envs = self.state.get("envs") if done else a.workers
             command = self.python("train_lane.py", "--godot", a.godot, "--envs", envs, "--free-slots", envs,
                                   "--port", a.port, "--steps", left, "--rule-share", a.rule_share,
-                                  "--save-every", 500_000, "--seed", a.seed)
-            command += ["--resume", self.state["run"]] if done else [
-                "--init", a.init.resolve(), "--critic-warmup", a.critic_warmup]
+                                  "--save-every", 500_000, "--seed", a.seed, "--parent-port", a.port + 19,
+                                  "--critic-warmup", max(0, a.critic_warmup - done))
+            command += ["--resume", self.state["run"]] if done else ["--init", a.init.resolve()]
+            if done:
+                (Path(self.state["run"]) / "STOP").unlink(missing_ok=True)
             with log.open("a", encoding="utf8") as out:
                 offset = out.tell()
                 process = subprocess.Popen(list(map(str, command)), cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
-                told = 0.
-                while process.poll() is None:
-                    time.sleep(5)
-                    text = self.tail(log, offset)
-                    found = re.findall(r"^Run directory (.+)$", text, re.M)
-                    if found and not done:
-                        self.save(run=found[-1].strip(), envs=envs)
-                    if self.stop.exists() and self.state.get("run"):
-                        (Path(self.state["run"]) / "STOP").touch()
-                    if time.time() - told > a.status_minutes * 60 and VALUES.search(text):
-                        told = time.time()
-                        self.publish("training", workers=envs, target=a.steps, **dict(VALUES.findall(text)))
+                try:
+                    self.watch(process, log, offset, done, envs)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                    process.wait()
             if self.state.get("run"):
                 (Path(self.state["run"]) / "STOP").unlink(missing_ok=True)
             self.paused()
@@ -134,6 +147,28 @@ class Runner:
                 if failures == 3:
                     raise SystemExit("Training stopped early three times, see train.log")
                 time.sleep(30)
+
+    def watch(self, process, log, offset, done, envs):
+        """Follow one trainer until it ends. A log that stands still means it hangs."""
+        told = 0.
+        size, grew = 0, time.time()
+        while process.poll() is None:
+            time.sleep(5)
+            if log.stat().st_size != size:
+                size, grew = log.stat().st_size, time.time()
+            elif time.time() - grew > self.args.hang_minutes * 60:
+                self.publish("restarting", part="training", steps=self.steps(), reason="no progress")
+                process.kill()
+                return
+            text = self.tail(log, offset)
+            found = re.findall(r"^Run directory (.+)$", text, re.M)
+            if found and not done and self.state.get("run") != found[-1].strip():
+                self.save(run=found[-1].strip(), envs=envs)
+            if self.stop.exists() and self.state.get("run"):
+                (Path(self.state["run"]) / "STOP").touch()
+            if time.time() - told > self.args.status_minutes * 60 and VALUES.search(text):
+                told = time.time()
+                self.publish("training", workers=envs, target=self.args.steps, **dict(VALUES.findall(text)))
 
     @staticmethod
     def tail(path, offset, size=20_000):
@@ -170,18 +205,30 @@ class Runner:
         self.paused()
         report = merge_reports([json.loads((out / p.replace(",", "-") / "eval.json").read_text())
                                 for p in self.args.pairs])
-        (self.args.publish / f"eval-{name}.json").write_text(json.dumps(report))
-        (self.args.publish / f"eval-{name}.md").write_text(markdown(report), encoding="utf8")
+        write(self.args.publish / f"eval-{name}.json", json.dumps(report))
+        write(self.args.publish / f"eval-{name}.md", markdown(report))
         return report["rule_farming"]["Overall"]["policy"]
 
     def run(self):
         # Held until this process ends, so a second start can't share the run or its ports.
-        self.lock = socket.socket()
+        # Trainers connect to it and stop when it goes away.
         try:
-            self.lock.bind(("127.0.0.1", self.args.port + 19))
-            self.lock.listen(1)
+            lock = hold_port(self.args.port + 19)
         except OSError:
             raise SystemExit("This training job is already running")
+        trainers = []
+
+        def accept():
+            while True:
+                trainers.append(lock.accept()[0])
+        threading.Thread(target=accept, daemon=True).start()
+        try:
+            self.job()
+        except Exception as error:
+            self.publish("failed", steps=self.steps(), reason=f"{type(error).__name__}: {error}"[:500])
+            raise
+
+    def job(self):
         self.paused()
         self.smoke()
         self.train()
@@ -190,13 +237,12 @@ class Runner:
         if not policy.exists():
             subprocess.run(self.python("export_lane_policy.py", run / "latest.zip", "--output", policy),
                            cwd=ROOT, check=True)
-        self.args.publish.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(policy, self.args.publish / policy.name)
+        write(self.args.publish / policy.name, policy.read_text())
         after = self.evaluate("trained", policy, self.args.seeds)
         start = self.work / "start_policy.json"
         if not start.exists():
             names = json.loads(policy.read_text())["obs_names"]
-            start.write_text(json.dumps(widen_actor(json.loads(self.args.init.read_text()), names)))
+            write(start, json.dumps(widen_actor(json.loads(self.args.init.read_text()), names)))
         before = self.evaluate("start", start, self.args.start_seeds)
         self.publish("done", cs_per_min=after, start_cs_per_min=before, steps=self.steps())
 
@@ -217,6 +263,7 @@ def main():
     parser.add_argument("--start-seeds", type=int, default=3)
     parser.add_argument("--eval-minutes", type=float, default=10)
     parser.add_argument("--status-minutes", type=float, default=30)
+    parser.add_argument("--hang-minutes", type=float, default=10, help="Restart a trainer whose log stands still")
     parser.add_argument("--pairs", nargs="+", choices=PAIRS, default=PAIRS)
     Runner(parser.parse_args()).run()
 
