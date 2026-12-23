@@ -12,11 +12,17 @@ static var _meshes := {}
 class Thrown extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## Roughly how high the pieces fly.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -38,6 +44,7 @@ static func fling(root: Node3D, mesh: Mesh, low: Color, high: Color, count: int,
 	var size: float = opts.get("size", 0.2)
 	var life: float = opts.get("life", 0.9)
 	var aim: Vector3 = opts.get("aim", Vector3.ZERO)
+	var ends := 0.0
 	for i in count:
 		var odd := RiseFx.odd(i * 3 + count)
 		var a := TAU * (i + 0.8 * odd) / count
@@ -49,11 +56,14 @@ static func fling(root: Node3D, mesh: Mesh, low: Color, high: Color, count: int,
 		var big := size * (0.6 + 0.8 * RiseFx.odd(i * 11 + 4))
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * big), at + side * float(opts.get("ring", 0.15))))
 		mm.set_instance_color(i, Color(v.x, v.y, v.z, at.y))
-		mm.set_instance_custom_data(i, Color(float(opts.get("delay", 0.0)) + 0.05 * odd, life * (0.75 + 0.35 * odd), RiseFx.odd(i + 9), opts.get("heat", 0.6)))
+		var when := Color(float(opts.get("delay", 0.0)) + 0.05 * odd, life * (0.75 + 0.35 * odd), RiseFx.odd(i + 9), opts.get("heat", 0.6))
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 	var n := Thrown.new()
 	n.name = "Thrown"
 	n.tall = at.y + up_v * up_v / (2.0 * float(opts.get("gravity", 14.0)))
 	n.multimesh = mm
+	n.ends = ends
 	n.custom_aabb = AABB(at - Vector3(4, 2, 4), Vector3(8, 7, 8))
 	n.mat = ShaderMaterial.new()
 	n.mat.shader = SHADER

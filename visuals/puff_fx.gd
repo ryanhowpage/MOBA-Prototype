@@ -12,11 +12,17 @@ const SHADER := preload("res://visuals/shaders/fx_puff.gdshader")
 class Cloud extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it reaches off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -33,15 +39,19 @@ static func burst(root: Node3D, low: Color, high: Color, puffs: Array, life: flo
 	mm.instance_count = puffs.size()
 	var drag := maxf(look.get("drag", 3.0), 0.01)
 	var reach := AABB()
+	var ends := 0.0
 	for i in puffs.size():
 		var p: Array = puffs[i]
 		var size: float = p[2]
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3(size, 0, 0), p[1], Vector3(0, 0, 1)), p[0]))
-		mm.set_instance_custom_data(i, Color(p[3], life * (0.8 + 0.4 * RiseFx.odd(i * 5 + 3)), RiseFx.odd(i * 3 + 1), thick))
+		var when := Color(p[3], life * (0.8 + 0.4 * RiseFx.odd(i * 5 + 3)), RiseFx.odd(i * 3 + 1), thick)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		reach = reach.expand(p[0]).expand(p[0] + p[1] / drag)
 	var cloud := Cloud.new()
 	cloud.name = "Puffs"
 	cloud.multimesh = mm
+	cloud.ends = ends
 	cloud.custom_aabb = reach.grow(2.0)
 	cloud.tall = reach.end.y + 0.3
 	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

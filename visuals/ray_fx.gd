@@ -16,6 +16,8 @@ static var _quad: QuadMesh
 class Rays extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	var life := 1.0
 	var glow: StandardMaterial3D
 	## How high it reaches off the deck.
@@ -27,6 +29,10 @@ class Rays extends MultiMeshInstance3D:
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 		if glow != null:
 			glow.albedo_color.a = GLOW * minf(power, 1.0) * minf(age / 0.06, 1.0) * (1.0 - smoothstep(0.3, 1.0, age / life))
@@ -46,17 +52,21 @@ static func light(root: Node3D, colors: Array, rays: Array, life: float, opts :=
 	mm.mesh = _quad
 	mm.instance_count = rays.size()
 	var reach := AABB(rays[0][0] if not rays.is_empty() else Vector3.ZERO, Vector3.ZERO)
+	var ends := 0.0
 	for i in rays.size():
 		var r: Array = rays[i]
 		var way: Vector3 = r[1]
 		var far := maxf(way.length(), 0.01)
 		var turn := Basis(Quaternion(Vector3.UP, way / far)) if way.normalized().dot(Vector3.UP) > -0.999 else Basis(Vector3.RIGHT, PI)
 		mm.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(r[2], far, r[2])), r[0]))
-		mm.set_instance_custom_data(i, Color(r[3] if r.size() > 3 else 0.0, maxf(life, 0.05), RiseFx.odd(i + 3) * 9.0, 0))
+		var when := Color(r[3] if r.size() > 3 else 0.0, maxf(life, 0.05), RiseFx.odd(i + 3) * 9.0, 0)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		reach = reach.expand(r[0]).expand(r[0] + way)
 	var out := Rays.new()
 	out.name = "Rays"
 	out.multimesh = mm
+	out.ends = maxf(ends, life)
 	out.custom_aabb = reach.grow(1.5)
 	out.tall = reach.end.y
 	out.life = maxf(life, 0.05)

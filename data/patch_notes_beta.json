@@ -67,6 +67,7 @@
 			"Truss: Other players now see Truss's blueprint match the full length of Blast Wall with Long Wall.",
 			"Fracture Emitter: Fracture Emitter's full ring now blinks before the first Fault Line stack expires.",
 			"Hullbreaker Lance: Selling Hullbreaker Lance no longer hides the mark while the enemy Voyager's Kinetic Resist is reduced.",
+			"Systems: Big team fights ask less of your computer. Ability effects stop running once they have burnt out, and the minimap and score bar no longer redraw more often than you can see. Nothing looks different.",
 			"Systems: Minions and Voyagers now walk cleanly around towers, gates and other structures instead of bumping into them.",
 			"Systems: The game has a new name, The Relay, and a new logo and icon: the relay gate from the main menu.",
 			"Systems: The Salvage drones that spawn at 6:00 on Relay Prime now come in packs of three instead of four, so the first objective is quicker and safer to take. Each drone is as tough as before, and the salvage pays the same.",

@@ -17,6 +17,8 @@ static var _quad: QuadMesh
 class Orbs extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it reaches off the deck.
 	var tall := 0.0
 	var power := 1.0:
@@ -26,6 +28,10 @@ class Orbs extends MultiMeshInstance3D:
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -44,14 +50,18 @@ static func hang(root: Node3D, kind: int, colors: Array, orbs: Array, life: floa
 	var swell: Vector2 = look.get("swell", Vector2.ONE)
 	var far := maxf(swell.x, swell.y) * float(look.get("reach", 2.6))
 	var box := AABB(orbs[0][0] if not orbs.is_empty() else Vector3.ZERO, Vector3.ZERO)
+	var ends := 0.0
 	for i in orbs.size():
 		var o: Array = orbs[i]
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * float(o[1])), o[0]))
-		mm.set_instance_custom_data(i, Color(o[2] if o.size() > 2 else 0.0, maxf(life, 0.05), RiseFx.odd(i * 3 + kind + 1), o[3] if o.size() > 3 else 0.6))
+		var when := Color(o[2] if o.size() > 2 else 0.0, maxf(life, 0.05), RiseFx.odd(i * 3 + kind + 1), o[3] if o.size() > 3 else 0.6)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		box = box.merge(AABB(o[0], Vector3.ZERO).grow(float(o[1]) * far))
 	var out := Orbs.new()
 	out.name = "Orbs"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = box
 	out.tall = box.end.y
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

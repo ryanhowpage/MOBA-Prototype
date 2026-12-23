@@ -14,6 +14,8 @@ static var _meshes := {}
 class Panes extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it stands off the deck.
 	var tall := 0.0
 	## Turns the whole set about its up axis (radians a second).
@@ -25,6 +27,10 @@ class Panes extends MultiMeshInstance3D:
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 		if spin != 0.0:
 			rotate_object_local(Vector3.UP, spin * delta)
@@ -40,13 +46,17 @@ static func up(root: Node3D, mesh: Mesh, colors: Array, pieces: Array, life: flo
 	mm.mesh = mesh
 	mm.instance_count = pieces.size()
 	var reach := AABB()
+	var ends := 0.0
 	for i in pieces.size():
 		mm.set_instance_transform(i, pieces[i][0])
-		mm.set_instance_custom_data(i, Color(pieces[i][1], RiseFx.piece_life(life, i), RiseFx.odd(i * 3 + 5), 0))
+		var when := Color(pieces[i][1], RiseFx.piece_life(life, i), RiseFx.odd(i * 3 + 5), 0)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		reach = reach.merge(pieces[i][0] * mesh.get_aabb())
 	var out := Panes.new()
 	out.name = "Panes"
 	out.multimesh = mm
+	out.ends = ends
 	var spin: float = look.get("spin", 0.0)
 	var wide := reach.size.length() * 0.5 if spin != 0.0 else 0.4
 	out.custom_aabb = reach.grow(wide + float(look.get("gather", 0.0)) + float(look.get("fly", 0.0)) * 0.6)

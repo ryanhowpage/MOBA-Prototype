@@ -15,11 +15,17 @@ static var _quad: QuadMesh
 class Bolts extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it reaches off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -37,14 +43,18 @@ static func strike(root: Node3D, colors: Array, bolts: Array, life: float, flick
 	mm.mesh = _quad
 	mm.instance_count = bolts.size()
 	var reach := AABB(bolts[0][0] if not bolts.is_empty() else Vector3.ZERO, Vector3.ZERO)
+	var ends := 0.0
 	for i in bolts.size():
 		var b: Array = bolts[i]
 		mm.set_instance_transform(i, _span(b[0], b[1], b[2]))
-		mm.set_instance_custom_data(i, Color(b[3] if b.size() > 3 else 0.0, maxf(life * (0.8 + 0.4 * RiseFx.odd(i * 7 + 1)), 0.05), RiseFx.odd(i * 3 + 5), flicker))
+		var when := Color(b[3] if b.size() > 3 else 0.0, maxf(life * (0.8 + 0.4 * RiseFx.odd(i * 7 + 1)), 0.05), RiseFx.odd(i * 3 + 5), flicker)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		reach = reach.expand(b[0]).expand(b[1])
 	var out := Bolts.new()
 	out.name = "Bolts"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = reach.grow(1.0)
 	out.tall = reach.end.y
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

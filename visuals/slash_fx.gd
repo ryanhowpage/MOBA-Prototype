@@ -15,11 +15,17 @@ static var _meshes := {}
 class Cuts extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it reaches off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -34,14 +40,18 @@ static func cut(root: Node3D, colors: Array, wide: float, cuts: Array, life: flo
 	mm.mesh = mesh
 	mm.instance_count = cuts.size()
 	var box := AABB()
+	var ends := 0.0
 	for i in cuts.size():
 		mm.set_instance_transform(i, cuts[i][0])
-		mm.set_instance_custom_data(i, Color(cuts[i][1], maxf(life, 0.05), RiseFx.odd(i * 5 + 1), cuts[i][2]))
+		var when := Color(cuts[i][1], maxf(life, 0.05), RiseFx.odd(i * 5 + 1), cuts[i][2])
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		var here: AABB = cuts[i][0] * mesh.get_aabb()
 		box = here if i == 0 else box.merge(here)
 	var out := Cuts.new()
 	out.name = "Cuts"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = box.grow(0.5)
 	out.tall = box.end.y
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
