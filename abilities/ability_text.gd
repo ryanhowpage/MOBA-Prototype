@@ -288,6 +288,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Every mark on every enemy within %s m of you detonates at once. Each mark deals %s damage plus a third of your Mark detonation." % [rad, dmg]
 		"rail_slide":
 			s = "Dashes to the enemy nearest the cursor within %s m that you hit with an ability in the last 6 s, refreshing that window." % rng
+			if a.deals_damage():
+				s += " Deals %s damage when you reach them." % dmg
 		"slip":
 			s = "Dashes %s m toward the cursor, hitting every enemy you pass through for %s damage." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dmg]
 			if _field(a, "reset_on_takedown", false):
@@ -408,7 +410,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if a.leap_seconds > 0.0 and a.damage == 0.0:
 				s = "Leaps up to %s m, affecting enemies within %s m of the landing." % [rng, rad]
 			else:
-				s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
+				s = "%s up to %s m, then hits every enemy within %s m of where you land for %s damage." % ["Leaps" if a.leap_seconds > 0.0 else "Dashes", rng, rad, dmg]
 		"dash":
 			if _field(a, "backward", false):
 				s = "Dashes %s m away from the cursor." % rng

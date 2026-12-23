@@ -249,10 +249,10 @@ Level 1 stats: HP 690, Mana 350, KIN 55, Attack speed 0.62, Range 1.4, K.Res 35,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Pressurized | While above 70% health, take 15% less damage. | | |
+| Passive | Pressurized | While above 60% health, take 15% less damage. | | |
 | Q | Burst Seal | Fires a shot up to 6 m that hits every enemy in its line for 60 / 90 / 120 / 150 (+40% NRG +4% bonus health) energy damage. Slows by 30% for 1.5 s. | 45 | 9 / 8.5 / 8 / 7.5 |
 | W | Patch | Shields the ally nearest the cursor within 7 m (or you) for 110 / 150 / 190 / 230 (+40% NRG +6% bonus health) for 2.5 s. | 50 | 13 / 12.5 / 12 / 11.5 |
-| E | Bounce | Leaps up to 5 m, affecting enemies within 2 m of the landing. Knocks up for 0.5 s (they can't move, attack or cast). | 50 | 14 / 13 / 12 / 11 |
+| E | Bounce | Leaps up to 5 m, then hits every enemy within 2 m of where you land for 30 energy damage. Knocks up for 0.5 s (they can't move, attack or cast). | 50 | 14 / 13 / 12 / 11 |
 | R | Inflate | After 0.3 s, raises a 5 m dome around you for 5 s. It has 600 / 900 / 1200 health plus 25% of your bonus health. Allied Voyagers inside take 30% less damage. Breaking it pushes enemies to its edge over 1 s. | 100 | 110 / 95 / 80 |
 
 | Talent level | Choices |
@@ -724,10 +724,10 @@ Level 1 stats: HP 650, Mana 330, KIN 60, Attack speed 0.65, Range 1.5, K.Res 32,
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Ferrous Skin | Ferrite gets +2 Kinetic Resist and Energy Resist for each enemy Voyager within 6 m, up to +10. Enemies hit by his abilities stay magnetized for 6 s. Polarity Shield can slow those enemies, Rail Slide can dash to them and Slam hits only them. | | |
+| Passive | Ferrous Skin | Ferrite gets +3 Kinetic Resist and Energy Resist for each enemy Voyager within 8 m, up to +12. Enemies hit by his abilities stay magnetized for 6 s. Polarity Shield can slow those enemies, Rail Slide can dash to them and Slam hits only them. | | |
 | Q | Ore Throw | Fires a shot up to 8 m that hits the first enemy for 80 / 110 / 140 / 170 (+40% NRG) energy damage. | 45 | 7 / 6.5 / 6 / 5.5 |
 | W | Polarity Shield | Shields you for 100 / 140 / 180 / 220 (+40% NRG) for 3 s. While it lasts, enemies you hit with an ability in the last 6 s who hit you are slowed by 25% for 1.5 s. | 50 | 14 / 13 / 12 / 11 |
-| E | Rail Slide | Dashes to the enemy nearest the cursor within 10 m that you hit with an ability in the last 6 s, refreshing that window. | 45 | 13 / 12 / 11 / 10 |
+| E | Rail Slide | Dashes to the enemy nearest the cursor within 10 m that you hit with an ability in the last 6 s, refreshing that window. Deals 30 energy damage when you reach them. | 45 | 13 / 12 / 11 / 10 |
 | R | Slam | After 0.5 s, blasts a 8 m circle around you for 150 / 250 / 350 (+60% NRG) energy damage, but only hits enemies you hit with an ability in the last 6 s. Stuns for 1 s. | 100 | 100 / 85 / 70 |
 
 | Talent level | Choices |

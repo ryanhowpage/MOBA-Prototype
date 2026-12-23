@@ -194,6 +194,21 @@ func _ferrite() -> void:
 	_check(e1.hp < h1 and stunned, "Slam hits and stuns the magnetized enemy (%d -> %d)" % [int(h1), int(e1.hp)])
 	_check(absf(e2.hp - h2) < 0.01, "Slam leaves an enemy who isn't magnetized alone")
 
+	# Rail Slide: hits the enemy it reaches once, through resists, and
+	# magnetizes it again.
+	var slide: AbilityData = p.abilities["E"]
+	_place(e1, p.global_position + Vector3(5, 0, 0))
+	Magnetize.apply(p, e1, 1.0)
+	var resist: float = e1.energy_resist
+	e1.energy_resist = 0.0
+	var h3: float = e1.hp
+	AbilityRunner.execute(p, slide, e1.global_position)
+	await _wait(0.6)
+	_check(slide.damage == 30.0 and absf(h3 - e1.hp - slide.damage) < 1.0, "Rail Slide deals its 30 damage once on arrival (%.1f)" % (h3 - e1.hp))
+	_check(Magnetize.is_on(e1, p) and float(e1.get_meta(Magnetize.META).until) - Game.match_time > 4.0, "and refreshes the magnetize window")
+	_check(AbilityText.effect(slide).contains("Deals 30 energy damage"), "Rail Slide's tooltip gives its damage")
+	e1.energy_resist = resist
+
 	# Polarity Shield: magnetized attackers are slowed, others aren't.
 	e1.stun_time = 0.0
 	e1.slow_time = 0.0
