@@ -560,11 +560,11 @@ const RECIPES := {
 	"cinder:R": ["FFA310", "FFDC60", "cinders", "burnout", "kit", ""],
 	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "afterburn", "kit", ""],
 	# Maser: microwave green, leaning to blue so it never reads as green team.
-	"maser:Q": ["2CF0A2", "E8FFF5", "notes", "long_pulse", "kit", ""],
+	"maser:Q": ["2CF0A8", "E8FFF5", "notes", "long_pulse", "kit", ""],
 	"maser:W": ["1CC487", "B8FFE4", "notes", "held_note", "kit", ""],
 	"maser:E": ["17A874", "8CFFD6", "notes", "kick_pulse", "kit", ""],
 	"maser:R": ["5CFFC4", "FFFFFF", "notes", "standing", "kit", ""],
-	"passive:maser": ["2CF0A2", "C8FFE8", "notes", "in_phase", "kit", ""],
+	"passive:maser": ["2CF0A8", "C8FFE8", "notes", "in_phase", "kit", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
 	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "set_mirror", "kit", ""],

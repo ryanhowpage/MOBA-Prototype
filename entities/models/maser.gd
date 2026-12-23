@@ -143,10 +143,12 @@ func _pose(delta: float) -> void:
 	# Side-on behind the fork, feet apart, the helmet square to the front.
 	torso.rotation.y = torso.rotation.y * 0.4 - BLADE
 	head.rotation.y = BLADE
-	leg_l.rotation.x -= 0.16 * still
-	leg_r.rotation.x += 0.13 * still
-	leg_l.rotation.z += 0.05 * still
-	leg_r.rotation.z -= 0.07 * still
+	leg_l.rotation.x -= 0.045 * still
+	leg_r.rotation.x += 0.045 * still
+	leg_l.rotation.y -= 0.12 * still
+	leg_r.rotation.y -= 0.5 * still
+	leg_l.rotation.z += 0.1 * still
+	leg_r.rotation.z -= 0.12 * still
 	hips.position.y -= 0.012 * still
 	hips.position.z -= 0.045 * kick
 	# The note runs through their hands: loose on the first hit, still at five.
@@ -306,6 +308,10 @@ func _hold(arm: Node3D, up: Node3D, fore: Node3D, fist: Node3D, hand: Node3D, gr
 		palm = Transform3D(Basis.IDENTITY, Vector3(0, -UPPER - FORE, 0)).interpolate_with(palm, w)
 	up.transform = upper
 	fore.transform = upper.affine_inverse() * lower
+	if w >= 1.0:
+		# The elbow only hinges. Written as one angle, or a bend past a right
+		# angle reads as two half turns that flip sign.
+		fore.rotation = Vector3(atan2(fore.basis.y.z, fore.basis.y.y), 0.0, 0.0)
 	fist.transform = lower.affine_inverse() * palm
 	hand.transform = palm
 

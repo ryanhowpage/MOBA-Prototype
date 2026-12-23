@@ -4,7 +4,7 @@ extends FxKit
 ## prongs, a ripple on the deck, and one wave that stands still between two
 ## people for as long as it holds.
 
-const GREEN := ["087A58", "2CF0A2", "E8FFF5"]
+const GREEN := ["087A58", "2CF0A8", "E8FFF5"]
 const WAVE := preload("res://visuals/fx_kits/maser_wave.gdshader")
 ## Where the fork sits, in the Voyager's own space.
 const FORK := Vector3(-0.2, 1.3, 0.9)

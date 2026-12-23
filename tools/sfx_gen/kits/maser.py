@@ -137,3 +137,18 @@ def fall(r):
     body = mix(strike(r, "plate", 190, 0.4, 0.5, 0.4), thump(0.35, 125, 48, 0.1), cloth(r, 0.3, 0.6))
     ring = mix(strike(r, "steel", FORK, 1.0, 0.9, 0.5), at(strike(r, "steel", FORK, 0.6, 0.9, 0.3), 0.16) * 0.5, at(strike(r, "steel", FORK, 0.4, 0.9, 0.2), 0.27) * 0.3, crystal(r, 1240, 0.4) * 0.4)
     return room(r, mix(sag, at(body, 0.7), at(ring, 0.95)), "deck")
+
+
+@sound("champions/maser_attack")
+def shot(r):
+    # One plain pulse: the snap of the prongs and a short falling beam.
+    return room(r, mix(crack(r, 0.45), beam(r, 0.22, glide(0.22, FORK * 2, FORK, 0.7), [(0, 1), (0.05, 0.7), (0.22, 0)], 0.5), at(prongs(r, FORK, 0.4), 0.02) * 0.45), "deck")
+
+
+@sound("champions/maser_death", "land")
+def silence(r):
+    # The note breaks into its two halves, which drift apart and go out one after the other.
+    d = 1.1
+    low = beam(r, d, glide(d, FORK, FORK * 0.4, 1.4), [(0, 0.9), (0.4, 0.5), (d, 0)], 0.35)
+    high = beam(r, 0.6, glide(0.6, FORK * 1.5, FORK * 1.7), [(0, 0.7), (0.25, 0.4), (0.6, 0)], 0.15)
+    return room(r, mix(crack(r, 0.5) * 0.6, low, high * 0.5, at(crystal(r, 988, 0.5), 0.55) * 0.35), "deck")
