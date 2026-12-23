@@ -60,7 +60,7 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 
 ## Hooks In The Fight
 
-`tick`, `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
+`tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `ally_attack_landed`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
 
 `c.revive_at(point, hp_share, mana_share, safe_seconds)` brings a dead Voyager back on a spot.
 
@@ -110,6 +110,7 @@ z.place(c, point, 8.0)
 - It syncs by itself. The kit needs `static func make_zone(kind) -> KitZone` so clients build the right class. Put small extra state in `info`.
 - `always_seen = true` shows it to both teams. Otherwise enemies need sight of the spot.
 - `host` makes it move with a unit.
+- `throws_off(by, target)` returning true makes a basic attack miss. It is asked as the attack is fired. Check the attacker, the target and the distance, and call the kit's `moment` so players see the miss.
 
 ## What Players See
 

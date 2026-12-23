@@ -4266,6 +4266,19 @@ func _attack_info(t, info: Dictionary) -> void:
 		info["gun"] = strafe_gun
 
 
+func attack_ready(t) -> bool:
+	return kit == null or kit.can_attack(t)
+
+
+## This attack was thrown off (KitZone.throws_off), so nothing that rides on it
+## lands either. `now`: it would have landed at once, with no shot to follow.
+func discard_lost_attack(now: bool) -> void:
+	if now:
+		_discard_parried_attack()
+	else:
+		_instant_parried = true
+
+
 func _discard_parried_attack() -> void:
 	_instant_parried = true
 	_charged_bonus = 0.0
@@ -4289,6 +4302,8 @@ func _on_attack_landed(target, amount: float) -> void:
 		sapper.attack(self, target)
 	if kit != null and is_instance_valid(target):
 		kit.attack_landed(target, amount)
+	if is_instance_valid(target) and target.team != team:
+		VoyagerKit.note_ally_attack(self, target, amount)
 	_last_hit_crit = false
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
