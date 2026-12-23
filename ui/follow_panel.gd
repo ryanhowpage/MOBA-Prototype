@@ -28,10 +28,12 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-## What the ability's icon says: "" when ready (or not known), the seconds left,
-## or null for one with no rank yet.
+## What the ability's icon says: "" when ready, the seconds left, or null for
+## one with no rank yet or when nothing is known.
 static func cooldown_text(row: Dictionary, key: String, now: float) -> Variant:
-	var at := float(row.get(key, 0.0))
+	if not row.has(key):
+		return null
+	var at := float(row[key])
 	if at == WatchFeed.UNLEARNED:
 		return null
 	var left := at - now
@@ -83,7 +85,7 @@ func _ability(r: Rect2, key: String) -> void:
 	var state = cooldown_text(cooldowns, key, Game.match_time)
 	var icon: Texture2D = AbilityIcons.champion(champ.data, a) if a != null else null
 	if icon != null:
-		draw_texture_rect(icon, r, false, Color.WHITE if state is String and state == "" else Color(0.32, 0.34, 0.42))
+		draw_texture_rect(icon, r, false, Color.WHITE if cooldowns.is_empty() or (state is String and state == "") else Color(0.32, 0.34, 0.42))
 	if state is String and state != "":
 		_text(DarkRelay.display_font(true), Vector2(r.position.x, r.get_center().y + 9), state, 24, DarkRelay.SIGNAL, r.size.x)
 	draw_rect(r, DarkRelay.UI_LINE if state is String and state == "" else DarkRelay.HULL_EDGE, false, 1.0)

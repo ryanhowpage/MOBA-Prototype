@@ -827,7 +827,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	if state.has("cooldowns"):
-		watch_cooldowns = WatchFeed.read_cooldowns(state.cooldowns, Game.match_time)
+		watch_cooldowns = WatchFeed.read_cooldowns(state.cooldowns, state.get("cooldowns_at", Game.match_time))
 	if state.has("objectives"):
 		watch_objectives = state.objectives
 	for id in state.get("torque_spins", {}):
@@ -2376,6 +2376,7 @@ func rewind_to(state: ReplayState) -> void:
 	if not state.props.is_empty():
 		_on_props(state.props)
 	watch_cooldowns = {}
+	watch_objectives = []
 	if not state.watch.is_empty():
 		_on_watch(state.watch)
 	_on_snapshot(state.tick, state.rows.values(), {})

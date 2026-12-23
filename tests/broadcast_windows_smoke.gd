@@ -56,6 +56,12 @@ func _feed() -> void:
 	_check(FollowPanel.cooldown_text(row, "Q", 60.0) == "" and FollowPanel.cooldown_text(row, "W", 60.0) == "3"
 		and FollowPanel.cooldown_text(row, "E", 71.5) == "0.5" and FollowPanel.cooldown_text(row, "R", 60.0) == null,
 		"ready, waiting and unlearned abilities read right")
+	_check(FollowPanel.cooldown_text({}, "Q", 60.0) == null, "an ability nothing is known about doesn't read as ready")
+	var state := ReplayState.new()
+	state.apply([1.0, "_watch", [{"match_time": 60.0, "cooldowns": sent, "objectives": [["Salvage Drones", 90.0]]}]])
+	state.apply([1.1, "_watch", [{"match_time": 60.2}]])
+	_check(state.watch.match_time == 60.2 and state.watch.get("cooldowns_at", 0.0) == 60.0 and state.watch.get("cooldowns") == sent
+		and state.watch.get("objectives", []).size() == 1, "a jump in a replay keeps the newest cooldowns and objectives")
 	_check(ObjectiveBoard.state_text(["Salvage Drones", 0.0], 50.0) == "Up" and ObjectiveBoard.state_text(["Relay Leviathan", 125.0], 60.0) == "1:05",
 		"an objective is up or counts down")
 
