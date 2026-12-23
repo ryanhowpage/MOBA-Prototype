@@ -116,9 +116,8 @@ var fixed_rate := 0.0
 var _stage := {}
 ## Plays the Top Plays behind the results, once they've been opened.
 var _clips: ClipPlayer = null
-## The ping readout (_add_ping_label) and seconds until it next updates.
-var _ping_label: Label = null
-var _ping_wait := 0.0
+## The FPS and ping line (ui/perf_counter.gd).
+var _perf_counter: PerfCounter = null
 
 
 func _ready() -> void:
@@ -387,7 +386,6 @@ func _process(delta: float) -> void:
 	_last_render_usec = now
 	var k := 1.0 - exp(-SMOOTHING * render_delta)
 	_move_player(delta)
-	_update_ping_label(delta)
 	if _clock >= 0.0:
 		_clock += render_delta * _rate
 	var render_tick := _clock - _interp_delay_ticks(render_delta)
@@ -735,36 +733,15 @@ func _build_player_view() -> void:
 	controller.hud = _hud
 	_hud.minimap_move.connect(controller.minimap_move)
 	_hud.team_buff_pressed.connect(controller.start_team_buff)
-	_add_ping_label()
+	_add_perf_counter()
 
 
-## Small round-trip readout in the bottom-left corner, so a laggy
-## connection is visible instead of just felt.
-func _add_ping_label() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 5
-	add_child(layer)
-	_ping_label = Label.new()
-	_ping_label.anchor_top = 1.0
-	_ping_label.anchor_bottom = 1.0
-	_ping_label.offset_left = 8.0
-	_ping_label.offset_top = -22.0
-	_ping_label.add_theme_font_size_override("font_size", 12)
-	_ping_label.modulate = Color(DarkRelay.SIGNAL, 0.7)
-	_ping_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_ping_label)
-
-
-func _update_ping_label(delta: float) -> void:
-	if _ping_label == null:
-		return
-	_ping_wait -= delta
-	if _ping_wait > 0.0:
-		return
-	_ping_wait = 0.5
-	var ms := roundi(net.round_trip_ms())
-	_ping_label.text = "Ping %d ms" % ms
-	_ping_label.modulate = Color(DarkRelay.CRIT_ATTACK if ms > 120 else DarkRelay.SIGNAL, 0.75)
+## The FPS and ping line in the bottom-left corner, so a laggy connection is
+## visible instead of just felt.
+func _add_perf_counter() -> void:
+	_perf_counter = PerfCounter.new()
+	_perf_counter.net = net
+	add_child(_perf_counter)
 
 
 ## Spectator: free camera over the middle of the map, and the spectator HUD.
@@ -2409,8 +2386,8 @@ func open_clips() -> ClipPlayer:
 		_hud.hide()
 	if _spec_hud != null:
 		_spec_hud.hide()
-	if _ping_label != null:
-		_ping_label.hide()
+	if _perf_counter != null:
+		_perf_counter.hide()
 	_clips = ClipPlayer.new()
 	_clips.world = self
 	add_child(_clips)

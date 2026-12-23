@@ -1192,6 +1192,7 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("toggle_perf_counter", KEY_F2, false, false, true)
 	_add_key("pause_match", KEY_F9)
 	_add_key("surrender", KEY_F, true)
 	_add_key("surrender_no", KEY_F, true, false, true)
