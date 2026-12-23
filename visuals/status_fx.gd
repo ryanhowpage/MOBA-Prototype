@@ -445,18 +445,61 @@ static func _charged_stacks(u: Champion) -> bool:
 
 
 ## Snapshot bits for the statuses the server's flags didn't carry before.
+## The server calls this for every unit it sends, up to 60 times a second, so
+## it reads the timers directly instead of building active()'s dictionary.
+## Keep each line in step with active(); tests/status_flags_smoke compares them.
 static func extra_flags(u) -> int:
-	var on := active(u)
+	if u == null or not is_instance_valid(u) or not u.alive:
+		return 0
 	var f := 0
-	for pair in [["haste", FLAG_HASTE], ["jammed", FLAG_JAMMED], ["burn", FLAG_BURN], ["wounds", FLAG_WOUNDS],
-			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
-			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
-			["sight_capped", FLAG_SIGHT_CAPPED], ["grounded", FLAG_GROUNDED], ["shredded", FLAG_SHREDDED],
-			["marked", FLAG_MARKED], ["branded", FLAG_BRANDED],
-			["frenzied", FLAG_FRENZIED], ["hunted", FLAG_HUNTED], ["enlarged", FLAG_ENLARGED],
-			["flocked", FLAG_FLOCKED], ["scattered", FLAG_SCATTERED]]:
-		if on.has(pair[0]):
-			f |= pair[1]
+	var now: float = Game.match_time
+	if u.haste_time > 0.0:
+		f |= FLAG_HASTE
+	if u.jam_time > 0.0:
+		f |= FLAG_JAMMED
+	if u.burn_time > 0.0:
+		f |= FLAG_BURN
+	if u.revealed_until > now:
+		f |= FLAG_REVEALED
+	if u.guard_time > 0.0:
+		f |= FLAG_GUARDED
+	if u.cc_immune_time > 0.0:
+		f |= FLAG_IMMUNE
+	if u.leash_time > 0.0:
+		f |= FLAG_LEASHED
+	if u.sight_cap_time > 0.0:
+		f |= FLAG_SIGHT_CAPPED
+	if u.grounded_time > 0.0:
+		f |= FLAG_GROUNDED
+	if u.shred_time > 0.0:
+		f |= FLAG_SHREDDED
+	if u.mark_time > 0.0:
+		f |= FLAG_MARKED
+	if u.brand_time > 0.0:
+		f |= FLAG_BRANDED
+	if u.hunted_time > 0.0:
+		f |= FLAG_HUNTED
+	if u.flock_stacks > 0.0:
+		f |= FLAG_FLOCKED
+	if u.scatter_time > 0.0:
+		f |= FLAG_SCATTERED
+	if u is Champion:
+		if u.timed_stats.has("hot_mags"):
+			f |= FLAG_HASTE
+		if u.empower_time > 0.0:
+			f |= FLAG_EMPOWERED
+		if u.amplify_time > 0.0:
+			f |= FLAG_AMPLIFIED
+		if u.hot_time > 0.0:
+			f |= FLAG_REGEN
+		# A full healing block (Full Eclipse) shows as its own look, not as wounds.
+		if (u.wounded_time > 0.0 or (not u.puppet and u.heal_cut_pct() > 0.0)) and u.heal_block_time <= 0.0:
+			f |= FLAG_WOUNDS
+	elif u is Pet:
+		if u.frenzy_time > 0.0:
+			f |= FLAG_FRENZIED
+		if u.grow_time > 0.0:
+			f |= FLAG_ENLARGED
 	return f
 
 
