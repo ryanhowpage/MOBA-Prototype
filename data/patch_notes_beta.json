@@ -7,6 +7,7 @@
 			"New: A second tutorial, on The Delta. In 11 steps it covers your two lanes, relay cells and rebuilding a tower, talents, the Reactor, a three-team fight and knocking a team out. Play > Tutorial now opens Choose A Lesson, where you pick The Basics or The Delta and a Voyager. You can't lose, you can skip any step, and each lesson keeps its own Finished mark, saved to your account.",
 			"New: Match History, in the Collection and your Profile. It lists your last 50 online matches; click one for everyone's scoreboard, builds, damage and other stats. Watch Replay plays a match while the server still has its recording and your game is on the same version. Matches you already played signed in are there too.",
 			"New: Orchestral music. The 8-bit title, match, victory and defeat tracks are replaced by strings, horns, choir and war drums, all built on one new theme.",
+			"Wards: The bar over a ward now shows the hits it can still take, one block per hit, and a block goes dark with each hit. A thin line under it shows the time it has left. Before, the bar only showed time, so a ward one hit from breaking could look almost full.",
 			"New: Play > Unranked finds you a 5v5 match on Relay Prime, alone or in a party of up to five (invite friends by name, or from the friends list). Everyone accepts when the match is found. If the queue is short, bots fill the empty seats after three minutes. It needs a Discord sign-in.",
 			"Unranked: If you leave a match, a bot plays for you and you can rejoin from the main menu. Staying away for more than 5 minutes means a wait before your next match.",
 			"Play > Online is now called Custom Match and works as before. If the unranked queue needs the server while people are still in the lobby, they get two minutes to start.",
@@ -107,12 +108,14 @@
 			"Systems: Bots no longer give up on a contested Salvage pit just as their last teammate arrives.",
 			"Systems: Bots can now answer a tower defense call right after calling off a push.",
 			"Systems: Jungle bots now check back on camps they found empty after an enemy cleared them out of sight.",
+			"Systems: On Relay Prime, the brush beside the middle lane now reaches the walls on both sides, at the river and at the jungle openings near the outer towers. There are no more open gaps to slip or see through.",
 			"Systems: Voyagers no longer make walking sounds. Footsteps and the gear that rattled with each step are gone.",
 			"Systems: In fullscreen matches, the mouse no longer slips onto a second monitor when you pan the camera at the screen edge. Alt+Tab still frees it.",
 			"Systems: When you respawn, an unlocked camera now jumps back to your Voyager. It stays unlocked.",
 			"Systems: Voyagers walk smoothly. Bodies, legs, coats and gear no longer jolt at every step. Perihelion showed it most.",
 			"Systems: Voyagers stand more smoothly too. Heads, hands and gear no longer jerk during idle moves such as Klaxon's twitch or Summit's look around.",
 			"Systems: Other players' walks no longer stutter online when your frame rate changes from one frame to the next.",
+			"Fixed: Astronaut's Charged Glove, Vigil's empowered attack and Tachyon's echoes took an extra hit off wards. Every basic attack now takes exactly one.",
 			"Streaming: While you play, the game can hand your match info (map, Voyager, score, items and abilities) to a stream app on the same PC. The game only sends it to your own computer, and it never includes names, accounts or lobby codes."
 		]},
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for all 78 Voyagers, two minions, every structure and every jungle camp and monster; new relic, Team Ordnance and Voyager ability icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[

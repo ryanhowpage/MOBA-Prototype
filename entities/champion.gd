@@ -3517,7 +3517,7 @@ func _release_attack(t) -> void:
 			# status flag bit left for it).
 			Game.emit_fx("passive", self, null, {"effect": "charged_on"})
 	var charged := 0.0
-	if p != null and p.trigger == "charged_attack" and t != null and not t.is_structure and passive_cooldown_left <= 0.0:
+	if p != null and p.trigger == "charged_attack" and t != null and not t.is_structure and not t.is_ward and passive_cooldown_left <= 0.0:
 		charged = p.amount_for(self)
 		passive_cooldown_left = p.cooldown
 		Game.emit_fx("passive", self, null, {"target": t})
@@ -3541,10 +3541,12 @@ func _release_attack(t) -> void:
 			fire = false
 	# Echo Round and Causality Loop: the attack hits again a beat later.
 	var echoes := []
-	if empower_ability != null and empower_ability.echo_share > 0.0:
-		echoes.append([empower_ability.echo_share, empower_ability.echo_delay, empower_ability])
-	if replay_ability != null and loop_time > 0.0 and replay_ability.replay_share > 0.0:
-		echoes.append([replay_ability.replay_share, replay_ability.echo_delay, replay_ability])
+	# A ward takes one hit per attack. Echo Round is still spent below.
+	if not t.is_ward:
+		if empower_ability != null and empower_ability.echo_share > 0.0:
+			echoes.append([empower_ability.echo_share, empower_ability.echo_delay, empower_ability])
+		if replay_ability != null and loop_time > 0.0 and replay_ability.replay_share > 0.0:
+			echoes.append([replay_ability.replay_share, replay_ability.echo_delay, replay_ability])
 	attack_echoes = echoes
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
@@ -4131,7 +4133,7 @@ func _mark_bonus(target) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.effect != "mark_target" or target == null or not is_instance_valid(target):
 		return
-	if not target.alive or target.marked_by != self or target.mark_time <= 0.0:
+	if not target.alive or target.is_ward or target.marked_by != self or target.mark_time <= 0.0:
 		return
 	var dealt: float = target.take_damage_as(p, target.max_hp * p.target_max_hp_ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
@@ -4146,7 +4148,7 @@ func _mark_bonus(target) -> void:
 func _spellblade_hit(target) -> void:
 	if spellblade_time <= 0.0 or target == null or not is_instance_valid(target):
 		return
-	if not target.alive or target.team == team:
+	if not target.alive or target.team == team or target.is_ward:
 		return
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.effect != "spellblade":
