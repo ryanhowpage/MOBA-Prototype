@@ -181,6 +181,13 @@ const RECIPES := {
 	"flyby:E": ["7D64E0", "CFCBFF", "orbits", "", "implode", ""],
 	"flyby:R": ["4B3A8F", "C8C4FF", "orbits", "vortex", "crown", ""],
 	"passive:flyby": ["8D74F0", "B6A4FF", "orbits", "", "spiral", ""],
+	# Wingman (Voyager Test): racing orange tracers, pale foil and formation
+	# lines ("tracers").
+	"wingman:Q": ["FF9A3D", "FFF2D8", "tracers", "marker", "kit", "burst_line"],
+	"wingman:W": ["E8DCC0", "FFB866", "tracers", "foil", "kit", ""],
+	"wingman:E": ["E08A3C", "FFF6E6", "tracers", "formation", "kit", ""],
+	"wingman:R": ["FFB866", "FFFFFF", "tracers", "scramble", "kit", ""],
+	"passive:wingman": ["F0903A", "FFE0B0", "tracers", "cover", "kit", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "piton", "kit", ""],
 	"drogue:W": ["8892A4", "FFEAA0", "reentry", "blackout", "kit", ""],

@@ -127,6 +127,29 @@ def scramble(r):
     return room(r, mix(click(r), at(click(r), 0.08), at(siren, 0.03), own, *five, at(blast(r, 0.8, 110, 40, 0.2), 0.7) * 0.5), "hangar", 0.16)
 
 
+@sound("champions/wingman_paid", "soft")
+def paid_out(r):
+    # An ally takes the mark: the sight snaps shut, a round goes in, the marker's two notes turn over.
+    ring = mix(strike(r, "bell", 1760, 0.35, 0.8, 0.18), at(strike(r, "bell", 1320, 0.4, 0.8, 0.2), 0.06))
+    return room(r, mix(click(r), at(smack(r, 0.06, 400, 6000, 0.012), 0.03) * 1.2, at(thud(0.18, 170, 65, 0.05), 0.03), at(ring, 0.05) * 0.5), "tight")
+
+
+@sound("champions/wingman_miss", "soft")
+def shot_astray(r):
+    # A round goes wide through the strips and whines off.
+    d = 0.32
+    away = tone(glide(d, 2100, 700, 0.8), shape="tri") * line(d, (0, 0), (0.03, 0.5), (d, 0)) * 0.3
+    return room(r, mix(foil(r, 0.3, [(0, 420), (0.3, 60)]) * 1.1, away, whoosh(r, 0.25, 800, 3600, 0.3) * 0.5), "tight")
+
+
+@sound("champions/wingman_block", "hit")
+def takes_the_hit(r):
+    # The little fighter puts its belly in the way: a tin bang, bits, and the engine catching itself.
+    hull = mix(strike(r, "plate", 430, 0.35, 0.95, 0.45), strike(r, "steel", 980, 0.25, 0.8, 0.3) * 0.5)
+    return room(r, mix(smack(r, 0.08, 250, 5000, 0.018) * 1.3, hull, thud(0.2, 150, 60, 0.05), at(casing(r, 1.2), 0.14) * 0.3,
+                       at(engine(r, 0.4, line(0.4, (0, 210), (0.15, 330), (0.4, 290)), [(0, 0), (0.1, 1), (0.4, 0)], 0.8), 0.06) * 0.5), "deck")
+
+
 @sound("champions/wingman_fall", "land")
 def fall(r):
     # Both engines cough and run down, the belly meets the deck at 1.0 s and grinds to a stop.
