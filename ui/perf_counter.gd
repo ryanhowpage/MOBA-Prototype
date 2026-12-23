@@ -1,8 +1,9 @@
 class_name PerfCounter
 extends CanvasLayer
 ## A tiny, faint "144 FPS  32 ms" line in the bottom-left corner of a match, in
-## the strip under the minimap and the item bar where nothing else sits. The
-## ping shows only while connected to a server. Settings > Video > FPS And Ping
+## the strip under the minimap. On small views (about 1366 px wide or less) it
+## runs over the bottom edge of the item bar. The ping shows only while
+## connected to a server. Settings > Video > FPS And Ping
 ## Counter or the toggle_perf_counter key turns it off. Pure presentation.
 
 const UPDATE_SECONDS := 0.5

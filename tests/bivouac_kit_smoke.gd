@@ -151,10 +151,10 @@ func _ready() -> void:
 	for k in c.ability_order:
 		c.ranks[k] = 1
 		c._refresh_ability(k)
-	c.hp = c.max_hp * 0.71
-	check(c.passive_active and is_equal_approx(c.take_damage(10.0, enemy, Unit.DMG_TRUE), 8.5), "Pressurized reduces damage at 71%")
-	c.hp = c.max_hp * 0.69
-	check(not c.passive_active and is_equal_approx(c.take_damage(10.0, enemy, Unit.DMG_TRUE), 10.0), "no reduction at 69%")
+	c.hp = c.max_hp * 0.61
+	check(c.passive_active and is_equal_approx(c.take_damage(10.0, enemy, Unit.DMG_TRUE), 8.5), "Pressurized reduces damage at 61%")
+	c.hp = c.max_hp * 0.59
+	check(not c.passive_active and is_equal_approx(c.take_damage(10.0, enemy, Unit.DMG_TRUE), 10.0), "no reduction at 59%")
 	c.max_hp += 200.0
 	c.ability_power = 50.0
 	enemy.energy_resist = 0.0
@@ -182,7 +182,7 @@ func _ready() -> void:
 	for n in get_children():
 		if n is AreaEffect:
 			n._process(0.01)
-	check(is_equal_approx(c.position.x, 5.0) and not c.dashing and is_equal_approx(far.stun_time, 0.5) and first_hp == far.hp, "Bounce lands, knocks up nearby enemies and deals zero damage")
+	check(is_equal_approx(c.position.x, 5.0) and not c.dashing and is_equal_approx(far.stun_time, 0.5) and is_equal_approx(first_hp - far.hp, 30.0), "Bounce lands, knocks up nearby enemies and deals 30 damage")
 	AbilityRunner.execute(c, c.abilities.E, c.position)
 	c._tick_dash(0.2)
 	check(c.dashing and is_equal_approx(c.position.x, 5.0), "a stationary hop stays airborne at its origin")
@@ -205,7 +205,7 @@ func _ready() -> void:
 	AbilityRunner.hit(enemy, dome, 100.0, c.abilities.Q)
 	check(is_equal_approx(dome.hp, 550.0) and not dome.is_slowed(), "enemy ability damages shell without resists or slow")
 	var tip := AbilityText.effect(c.abilities.E).to_lower()
-	check(tip.contains("knocks up") and not tip.contains("stuns") and not tip.contains("damage"), "Bounce describes knockup without damage")
+	check(tip.contains("knocks up") and not tip.contains("stuns") and tip.contains("30 energy damage"), "Bounce describes its knockup and 30 energy damage")
 	var controller := PlayerController.new()
 	controller.champ = enemy
 	var rim := dome.position + Vector3.FORWARD * dome.radius

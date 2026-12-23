@@ -15,6 +15,7 @@ module.exports = {
   claude: '<path d="M34 34h52v52h-52zM96 34h14v18h-14zM96 64h14v22h-14zM46 50h28M46 62h20"/>',
   both: '<path d="M34 34h28v56h-28zM72 34h38v34h-38zM72 80h38"/>',
   demo: '<path d="M34 34h52v52h-52zM96 34h14v30h-14zM96 76h14"/>',
+  tools: '<path d="M34 34h76v52h-76zM54 34v52M66 74v-10M80 74v-24M94 74v-16"/>',
   break: '<path d="M58 38v44M86 38v44"/>',
   ending: '<path d="M46 96v-64h48l-10 16l10 16h-48"/>',
 };

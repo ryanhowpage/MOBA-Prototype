@@ -122,9 +122,12 @@ func TestRealOBS(t *testing.T) {
 		t.Fatalf("no window %q in %+v", title, e.windows)
 		return ""
 	}
-	claude, demo := pick("Claude"), pick("Demo")
+	claude, demo, tools := pick("Claude"), pick("Demo"), ""
+	if stills != "" {
+		tools = pick("Tools")
+	}
 	must("windows", e.change(func(s *settings) error {
-		s.Claude, s.Demo, s.Game, s.Camera, s.CameraOn = claude, demo, demo, "", false
+		s.Claude, s.Demo, s.Tools, s.Game, s.Camera, s.CameraOn = claude, demo, tools, demo, "", false
 		return nil
 	}))
 	for _, s := range sceneOrder {
@@ -207,6 +210,9 @@ func TestRealOBS(t *testing.T) {
 	}
 	if !enabled(sceneBoth, srcDemo) {
 		t.Fatal("a picked window must show")
+	}
+	if enabled(sceneTools, srcTools) != (tools != "") {
+		t.Fatal("Design Tools shows when it is picked")
 	}
 	if e.set.musicFile != "" {
 		must("music off", e.change(func(s *settings) error { s.Music = false; return nil }))

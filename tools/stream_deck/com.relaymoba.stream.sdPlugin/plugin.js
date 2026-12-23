@@ -10,7 +10,7 @@ const { NAMES, COLOR, svg } = require("./face.js");
 
 const APP = process.env.RELAY_STREAM_APP || "http://127.0.0.1:47841";
 const HOLD_MS = 1000;
-const SCENES = new Set(["starting", "gameplay", "claude", "both", "demo", "break", "ending"]);
+const SCENES = new Set(["starting", "gameplay", "claude", "both", "demo", "tools", "break", "ending"]);
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^-+/, "")] = process.argv[i + 1];

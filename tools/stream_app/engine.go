@@ -153,8 +153,8 @@ func (e *engine) apply() error {
 	return nil
 }
 
-func sources(s settings) [11]string {
-	return [11]string{s.Claude, s.Demo, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn), s.MicDevice, fmt.Sprint(s.Music), fmt.Sprint(s.MusicVolume)}
+func sources(s settings) [12]string {
+	return [12]string{s.Claude, s.Demo, s.Tools, s.Game, s.Camera, s.Channel, s.ChatURL, s.AlertsURL, fmt.Sprint(s.CameraOn), s.MicDevice, fmt.Sprint(s.Music), fmt.Sprint(s.MusicVolume)}
 }
 
 // run keeps the app connected to OBS and its picture of OBS up to date.
@@ -430,7 +430,7 @@ func (e *engine) poll(c *obsClient, slow bool) error {
 }
 
 // findWindows refreshes the lists of windows and cameras, and connects the
-// Claude and game windows by itself when they open.
+// Claude, Design Tools and game windows by itself when they open.
 func (e *engine) findWindows(c *obsClient) error {
 	wins, err := choices(c, srcDemo, kind.windowField)
 	if err != nil {
@@ -458,10 +458,15 @@ func (e *engine) findWindows(c *obsClient) error {
 	open := func(v string) bool {
 		return slices.ContainsFunc(wins, func(w choice) bool { return sameWindow(v, w.Value) })
 	}
-	claude, game := set.Claude, set.Game
+	claude, tools, game := set.Claude, set.Tools, set.Game
 	if claude != neverShow && !open(claude) {
 		if w := findClaude(wins); w != "" {
 			claude = w
+		}
+	}
+	if tools != neverShow && !open(tools) {
+		if w := findTools(wins); w != "" {
+			tools = w
 		}
 	}
 	if game != neverShow && !open(game) {
@@ -469,8 +474,8 @@ func (e *engine) findWindows(c *obsClient) error {
 			game = w
 		}
 	}
-	if claude != set.Claude || game != set.Game {
-		return e.change(func(s *settings) error { s.Claude, s.Game = claude, game; return nil })
+	if claude != set.Claude || tools != set.Tools || game != set.Game {
+		return e.change(func(s *settings) error { s.Claude, s.Tools, s.Game = claude, tools, game; return nil })
 	}
 	return nil
 }
@@ -846,7 +851,7 @@ func (e *engine) follow(n news, now time.Time) {
 		e.leftMatch = now
 	}
 	on, scene := e.set.FollowMatch && e.obsState == obsReady, e.scene
-	if n.entered && on && (scene == sceneClaude || scene == sceneBoth || scene == sceneDemo) {
+	if n.entered && on && (scene == sceneClaude || scene == sceneBoth || scene == sceneDemo || scene == sceneTools) {
 		e.beforeMatch = scene
 		go e.showInstead(scene, sceneGame)
 	} else if n.left {
