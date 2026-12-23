@@ -93,6 +93,9 @@ func _voyager(d: ChampionData, id: String) -> void:
 		while (p.dashing or p.pad_locked()) and settle < 180:
 			await _frames(1)
 			settle += 1
+		for held in [ally, enemy]:
+			if held.carry != null:
+				held.carry.finish("test")  # still riding from the key before
 		_put(p, at)
 		_put(ally, at + Vector3(0, 0, 2.0))
 		enemy.stun_time = 0.0
