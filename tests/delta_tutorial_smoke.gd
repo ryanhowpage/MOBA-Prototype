@@ -78,6 +78,7 @@ func _check_data() -> void:
 	var r: ReactorRules = load("res://data/reactor_rules.tres")
 	var mode: ModeRules = load("res://data/modes/delta.tres")
 	check(text.reactor.contains("opens at %d:%02d" % [int(r.open_seconds) / 60, int(r.open_seconds) % 60]), "the Reactor's opening time matches its rules")
+	check(text.reward.contains("skips ahead to the next Reactor fight"), "the card explains the clock jump")
 	check(text.reward.contains("%d gold" % r.gold_each) and text.reward.contains("%d more each second" % int(r.gold_per_sec)) and r.waves == 4
 		and text.reward.contains("%d%% more" % roundi(r.structure_damage_bonus * 100)) and text.reward.contains("%d minutes" % int(r.reform_seconds / 60)),
 		"the Reactor's rewards match its rules")
@@ -281,11 +282,20 @@ func _skip_through() -> void:
 		return
 	for number in range(1, 11):
 		var id := scene.step_id
+		if id == "talent":
+			var camp := scene._camp
+			for monster in camp.monsters.duplicate():
+				if is_instance_valid(monster) and monster.alive:
+					monster.die(scene.player)
+			check(not camp.is_alive() and camp.known_spawn_at[Game.TEAM_BLUE] > Game.match_time, "a cleared camp has a known return")
 		scene.lesson.skip.pressed.emit()
 		for i in 3:
 			await get_tree().process_frame
 		check(scene.index == number, "Skip Step leaves step %d (%s)" % [number, id])
 		match id:
+			"talent":
+				var camp := scene._camp
+				check(not camp.is_alive() and absf(camp.known_spawn_at[Game.TEAM_BLUE] - Game.match_time - camp._timer) < 0.5, "clock skip keeps the camp timer aligned")
 			"cell":
 				check(scene.player.carried_cell != null, "skipping the camp hands you the Power Cell")
 			"reactor":

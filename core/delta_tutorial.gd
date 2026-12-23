@@ -401,7 +401,15 @@ func _reactor() -> CaptureReactor:
 
 ## The clock only ever jumps ahead.
 func _clock_to(seconds: float) -> void:
-	Game.match_time = maxf(Game.match_time, seconds)
+	var skipped := seconds - Game.match_time
+	if skipped <= 0.0:
+		return
+	# Camps count real play seconds. Move only the return times teams already know.
+	for camp in Game.map_info.camps:
+		for team in camp.known_spawn_at.size():
+			if camp.known_spawn_at[team] > Game.match_time:
+				camp.known_spawn_at[team] += skipped
+	Game.match_time = seconds
 
 
 # ------------------------------------------------------------ relay cell
