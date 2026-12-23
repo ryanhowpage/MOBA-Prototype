@@ -153,8 +153,8 @@ func _build() -> void:
 		"breath_rate": 1.0, "breath": 0.8, "sway_rate": 0.42, "sway": 0.7,
 		"fidget": "dip", "fidget_every": 8.6, "fidget_len": 2.1,
 		"bounce": 0.35, "hip_roll": 0.8, "swagger": 1.5, "nod": 0.35,
-		"atk_lean": 1.1, "atk_follow": 2.9,
-		"cast_snap": 2.4, "cast_accent": "hop", "cast_amp": 0.6,
+		"atk_lean": 0.0, "atk_twist": 0.0, "atk_recoil": 0.0, "atk_follow": 2.6,
+		"cast_snap": 2.4, "cast_accent": "hop", "cast_amp": 0.0,
 	})
 
 
@@ -198,7 +198,78 @@ func _shapes() -> void:
 		(pair[0] as Node3D).scale = Vector3.ONE * (lerpf(0.55, 1.0, ease01((w - 0.3) / 0.7)) if w > 0.3 else 0.001)
 
 
+# Save the interrupted pose once, before the shared model clears its attack
+# or changes cast key. Interpolate from that fixed pose, never the last blend.
+var _joints: Array[Node3D] = []
+var _source: Array[Transform3D] = []
+var _blend_left := 0.0
+var _prev_cast := ""
+var _prev_pulse := 0.0
+var _landing := 0.0
+var _dry := false
+const REST_ARMS := [Vector3(-0.24, 0.12, 0), Vector3(0.17, 0.1, 0), Vector3(0.2, 0, 0), Vector3(-0.17, 0, 0)]
+var _reach: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+
+
+func _remember() -> void:
+	if _joints.is_empty():
+		_joints.assign([_frame, _body, _chest, head, _snout, _pack_l, _pack_r, _whisker_l, _whisker_r])
+		_joints.append_array(_arms)
+		_joints.append_array(_fores)
+		_joints.append_array(_legs)
+		_source.resize(_joints.size())
+	for i in _joints.size():
+		_source[i] = _joints[i].transform
+
+
+func _blend_from_source(w: float) -> void:
+	for i in _joints.size():
+		var joint := _joints[i]
+		joint.transform = _source[i].interpolate_with(joint.transform, w)
+
+
+## The hip slides inside the folds, taking up the part of a step the short
+## leg cannot swing through. Compensate for the actual arc of this sole.
+func _plant(i: int, weight: float) -> void:
+	var lp := leg_pose(TAU * BEAT[i])
+	var sole := _sole(i)
+	var back := sin(lp.x) * hip_height * step_scale * weight
+	# Keep pitch proportional to travel through mid-swing. Aiming at the
+	# sole with atan2 would whip the short rear legs through vertical.
+	var angle := back * TREAD / hip_height
+	var leg := _legs[i]
+	leg.rotation = Vector3(angle, 0.0, (0.09 if i % 2 == 0 else -0.09) * lp.y * weight)
+	var arc := leg.basis * sole
+	# More travel pulls the skin apart where the rear legs meet the belly.
+	leg.position = _leg_rest(i) + Vector3(0.0, sole.y - arc.y + 0.105 * lp.y * weight, sole.z - arc.z - back * 0.63)
+
+
+func _rest_arm(i: int, side: float) -> void:
+	var upper := i < 2
+	var shoulder := _at(0.38 * side, -0.2, 1.32) if upper else _at(0.45 * side, 0.02, 0.98)
+	var elbow := _at(0.62 * side, -0.42, 1.15) if upper else _at(0.74 * side, -0.2, 0.8)
+	_arms[i].position = shoulder - _at(0, 0.1, 0.95)
+	_fores[i].position = elbow - shoulder
+
+
 func _pose(delta: float) -> void:
+	if dying:
+		if death_t == 0.0:
+			_remember()
+			_blend_left = 0.0
+			_landing = 0.0
+			_prev_pulse = 0.0
+			_cling_w = 0.0
+			_drink_w = 0.0
+			_stretch = 0.0
+		return
+	var start := cast_pulse > 0.0 and (cast_key != _prev_cast or cast_pulse > _prev_pulse)
+	if start and (_prev_pulse > 0.0 or _landing > 0.0):
+		_remember()
+		_blend_left = 0.09
+		_landing = 0.0
+	_prev_cast = cast_key
+	_prev_pulse = cast_pulse
 	var still := idle_weight()
 	var run := minf(stride_scale, 1.0)
 	var t := cast_t()
@@ -211,6 +282,12 @@ func _pose(delta: float) -> void:
 	var ball := _form == Form.BALL
 	if not _driven and env > 0.0 and cast_key == "R":
 		ball = t < 0.8
+	if ball:
+		_dry = false
+	elif _form == Form.HUSK:
+		_dry = true
+	elif not _driven and _ball_w >= 1.0:
+		_stretch = 1.0
 	_ball_w = move_toward(_ball_w, 1.0 if ball and not dying else 0.0, delta / CURL_TIME)
 	_husk_w = move_toward(_husk_w, 1.0 if _form == Form.HUSK and not dying else 0.0, delta / CURL_TIME)
 	_shapes()
@@ -225,7 +302,7 @@ func _pose(delta: float) -> void:
 		var beat := pow(maxf(0.0, sin(time * TAU)), 8.0)
 		_husk.scale *= 1.0 + 0.035 * beat
 		_husk.rotation = Vector3(0, 0, 0.03 * sin(time * 2.1))
-	# The low half: he lumbers, rolling over each planted pair of feet.
+	# The cargo lags a footfall, then swings past the belly on its way back.
 	var roll := sin(gait_phase) * run
 	var dip := pow(absf(sin(gait_phase - 0.3)), 3.0) * run
 	var body_rot := Vector3(0.02 * breathe * still, 0.07 * roll, 0.06 * roll)
@@ -233,107 +310,139 @@ func _pose(delta: float) -> void:
 	var chest_rot := Vector3(deg_to_rad(-4.0) + 0.05 * breathe * still + 0.08 * run, 0.05 * sin(time * 0.42) * still - 0.12 * roll, -0.05 * roll)
 	var head_rot := Vector3(deg_to_rad(4.0) - 0.04 * breathe * still, 0.22 * sin(time * 0.55) * still + 0.06 * roll, 0.05 * sin(time * 0.8) * still)
 	var mouth := 1.0 + 0.04 * sin(time * 2.0) * still
-	# Arms: [forward pitch, spread, forearm pitch] per arm, spread outward.
-	var arms := [Vector3(-0.24, 0.12, 0), Vector3(0.17, 0.1, 0), Vector3(0.2, 0, 0), Vector3(-0.17, 0, 0)]
+	var rub := flourish() * (1.0 - maxf(_drink_w, _cling_w))
+	var scrub := sin(flourish_t() * TAU * 3.0) * rub
+	var sway := sin(gait_phase - 0.72) * run
+	var swell := 0.0
+	if time > 0.0:
+		swell = 0.035 * breathe * still
+		body_off += Vector3(0.055 * sway, 0.02 * breathe * still - 0.012 * dip, 0.025 * scrub)
+		body_rot.z += 0.055 * sway - 0.09 * rub
+		chest_rot += Vector3(0.12 * scrub, 0.37 * rub, -0.32 * rub + 0.17 * scrub)
+		head_rot += Vector3(-0.16 * rub, -0.27 * rub, 0.18 * scrub)
+	var arms := _reach
 	for i in 4:
-		# Kneading the air in turn at rest, paddling as he walks.
 		var ph := time * 1.3 + i * 1.7
-		arms[i] += Vector3(0.13 * sin(ph), 0.05 * cos(ph), 0.2 * sin(ph - 0.7)) * still
-		var stroke := sin(gait_phase + (0.0 if i in [0, 3] else PI))
-		arms[i] += Vector3(0.34 * stroke, 0.0, 0.2 * cos(gait_phase + (0.0 if i in [0, 3] else PI))) * run
-	# Legs: diagonal pairs.
-	for i in 4:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var lp := leg_pose(TAU * BEAT[i])
-		# Swing the sole back under him, and let the hip give so it stays on the
-		# floor.
-		var sole := _sole(i)
-		var swing := lp.x * hip_height * TREAD / Vector2(sole.z, sole.y).length()
-		_legs[i].rotation = Vector3(swing, 0.0, 0.0)
-		_legs[i].position = _leg_rest(i) + Vector3(0, sole.y * (1.0 - cos(swing)) + sole.z * sin(swing) + lp.y * 0.09, 0)
-		_legs[i].rotation.z = 0.1 * lp.y * side
-	# Attack: rears up and rakes one side's claws down and across.
+		arms[i] = REST_ARMS[i] + Vector3(0.13 * sin(ph), 0.05 * cos(ph), 0.2 * sin(ph - 0.7)) * still
+		var stroke := gait_phase + TAU * BEAT[i]
+		arms[i] += Vector3(0.32 * sin(stroke), 0.09 * cos(stroke), 0.17 * cos(stroke)) * run
+		if time > 0.0:
+			var press := pow(maxf(0.0, sin(ph - 0.7)), 3.0) * still * ease01(time / 0.35)
+			arms[i] += Vector3(0.25, -0.22, 0.31) * press
+			arms[i] += (Vector3(-0.92, 0.63, -0.36) if i % 2 == 0 else Vector3(0.13, 0.3, 0.31)) * rub
+		_plant(i, 1.0 - _cling_w)
+	# Load one shoulder, then put both claws of that side out on the hit.
+	# Hold the reach through the first rendered frame, rake across and down.
 	var wind := ease01(windup_blend) * (1.0 - ease01(attack_kick * 3.0))
-	var hit := sin(PI * minf(attack_kick * 1.05, 1.0)) if attack_kick > 0.0 else 0.0
-	var side_next := -_rake if winding_up else _rake
-	chest_rot += Vector3(-0.3 * wind + 0.3 * hit, (0.3 * wind - 0.42 * hit) * side_next, 0)
-	body_off.z += 0.1 * hit - 0.05 * wind
-	mouth += 0.22 * wind
+	var hit := ease01(attack_kick / 0.83)
+	var rake := ease01((0.91 - attack_kick) / 0.42) * ease01(attack_kick / 0.45)
+	var lead := _rake if attack_kick > 0.0 and not winding_up else -_rake
+	var step := hit * (1.0 - run) * (1.0 - env * ease01(t / 0.2))
+	_frame.position.z += 0.4 * step
+	body_off += Vector3(0.09 * lead, 0.075, 0.28) * hit
+	body_off.z -= 0.07 * wind
+	body_rot += Vector3(-0.16 * wind + 0.27 * hit, -0.21 * hit * lead, 0.08 * wind * lead)
+	chest_rot += Vector3(-0.29 * wind + 0.39 * hit + 0.18 * rake, (0.38 * wind - 0.19 * hit - 0.22 * rake) * lead, -0.16 * lead * rake)
+	head_rot += Vector3(-0.45 * hit, (0.24 * hit - 0.26 * wind) * lead, 0.0)
+	mouth += 0.22 * wind + 0.12 * hit
 	for i in 4:
 		var side := 1.0 if i % 2 == 0 else -1.0
-		var lead := 1.0 if side == side_next else 0.3
-		arms[i] += Vector3((-1.05 * wind + 0.75 * hit) * lead, (0.35 * wind - 0.45 * hit) * lead, (-0.5 * wind + 0.35 * hit) * lead)
-	# Abilities.
+		# The soft shoulder unrolls from the chest on the reaching side.
+		# Lean over the feet without adding to the 40 cm step.
+		var brace := (0.14 - 0.048 * side * lead) * hit * (1.0 - run)
+		var sole := _sole(i)
+		var planted := _legs[i].basis * sole
+		_legs[i].rotation.x += brace / hip_height
+		_legs[i].position += planted - _legs[i].basis * sole
+		_rest_arm(i, side)
+		if side == lead:
+			_arms[i].position += Vector3(0.09 * side, 0.17, 0.17) * hit * (1.0 - rake) * (0.33 if i < 2 else 0.16)
+			_fores[i].position.z += 0.225 * hit * (1.0 - rake)
+			arms[i] += Vector3(-1.12, 0.47, -0.46) * wind
+			var reach := Vector3(-1.03, -0.05, 0.43) if i < 2 else Vector3(-1.0, -0.15, 0.36)
+			arms[i] = arms[i].lerp(reach, hit)
+			arms[i] += Vector3(0.96, -0.54, 0.32) * rake
+		else:
+			arms[i] += Vector3(-0.32, 0.25, -0.22) * wind + Vector3(0.49, 0.8, 0.33) * hit
+	# Open first even when he connects point blank. The grip replaces the
+	# cast's clamp, so a real grab never doubles the pose.
 	var hop := 0.0
-	_water_mat.emission_energy_multiplier = 0.7
-	if env > 0.0:
-		match cast_key:
-			"Q":
-				# Hang On: arms thrown wide, then all four clamp shut.
-				var open := ease01(t / 0.14)
-				var shut := ease01((t - 0.14) / 0.12)
-				chest_rot.x += lerpf(-0.28 * open, 0.3, shut) * env
-				body_off.z += lerpf(0.0, 0.2, open) * env
-				mouth += 0.35 * open * (1.0 - shut) * env
-				for i in 4:
-					arms[i] += Vector3(lerpf(-0.45 * open, 0.1, shut), lerpf(0.85 * open, -0.6, shut), lerpf(-0.3 * open, 0.35, shut)) * env
-			"W":
-				_slosh(env * ease01(t / 0.2), t * 0.45)
-				head_rot.x -= 0.6 * env
-				chest_rot.x -= 0.3 * env
-				mouth += 0.12 * sin(t * 26.0) * env
-				arms[0] += Vector3(-0.85, -0.2, -0.75) * env
-			"E":
-				# Belly Flop: a squat, a spread-eagled hop, flat on his stomach.
-				var squat := ease01(t / 0.12) * (1.0 - ease01((t - 0.12) / 0.1))
-				var air := sin(PI * clampf((t - 0.14) / 0.46, 0.0, 1.0))
-				var flat := ease01((t - 0.5) / 0.1) * (1.0 - ease01((t - 0.78) / 0.22))
-				hop = 0.5 * air
-				body_off.y -= 0.1 * squat + 0.12 * flat
-				body_rot.x += 0.3 * air + 0.12 * flat
-				chest_rot.x += -0.3 * squat + 0.15 * air + 0.62 * flat
-				head_rot.x -= 0.35 * flat
-				for i in 4:
-					arms[i] += Vector3(-0.55 * air - 0.62 * flat, 0.75 * maxf(air, flat), -0.35 * air)
-					var side := 1.0 if i % 2 == 0 else -1.0
-					_legs[i].rotation.z += 0.55 * maxf(air, flat) * side
-					_legs[i].rotation.x += 0.4 * air
-			"R":
-				# Cannonball: everything tucks in on the way to the ball.
-				var tuck := 1.0 - ease01((t - 0.8) / 0.2)
-				chest_rot.x += 0.7 * tuck * env
-				head_rot.x += 0.6 * tuck * env
-	# Holding on: the arms stay shut and scratch in turn.
-	if _cling_w > 0.0:
-		chest_rot.x += 0.26 * _cling_w
-		head_rot.x += (0.12 + 0.1 * sin(time * 17.0)) * _cling_w
-		mouth += 0.12 * sin(time * 17.0) * _cling_w
+	var grab := env if cast_key == "Q" else 0.0
+	var open := ease01(t / 0.14) * (1.0 - ease01((t - 0.16) / 0.17)) * grab
+	var grip := maxf(grab, _cling_w) * (ease01((t - 0.16) / 0.17) if grab > 0.0 else 1.0)
+	var drag := grip * _cling_w
+	chest_rot.x += -0.28 * open + 0.29 * grip
+	body_off.z += 0.15 * open + 0.19 * grip
+	body_off.y -= 0.08 * drag
+	body_rot.x -= 0.15 * drag
+	head_rot.x += (0.12 + 0.055 * sin(time * 17.0)) * drag
+	mouth += 0.35 * open + 0.12 * sin(time * 17.0) * drag
+	for i in 4:
+		var scratch := sin(time * 15.0 - i * PI * 0.5) * drag
+		arms[i] += Vector3(-0.46, 1.02, -0.34) * open
+		arms[i] += Vector3(0.12, -0.53, 0.21) * grip + Vector3(0.25, 0.07, 0.31) * scratch
+		_legs[i].rotation.x += (0.74 + 0.09 * sin(time * 9.0 + i)) * drag
+	# Soak travels from the mouth to the gut. Keep both striking arms free.
+	var drink := maxf(_drink_w, env * ease01(t / 0.22) if cast_key == "W" else 0.0)
+	var sip := drink * (1.0 - maxf(wind, hit))
+	var throat := time * 9.0
+	_slosh(drink, time)
+	head_rot.x += (-0.59 + 0.13 * sin(throat)) * sip - 0.12 * (drink - sip)
+	chest_rot.x += (-0.23 + 0.09 * sin(throat - 0.95)) * sip
+	mouth += (0.17 + 0.18 * sin(throat)) * drink
+	swell += 0.065 * (0.5 + 0.5 * sin(throat - 2.0)) * drink
+	arms[0] += Vector3(-0.78, -0.24, -0.6) * sip
+	arms[3] += Vector3(0.17, 0.43, 0.11) * sip
+	# The kit lands at 0.45 s, exactly when the cast pulse runs out.
+	# Let the soft belly recoil once after contact.
+	var flying := cast_key == "E" and cast_pulse > 0.0
+	if flying:
+		_landing = 0.32
+	else:
+		_landing = maxf(0.0, _landing - delta)
+	if _landing > 0.0:
+		var squat := ease01(t / 0.1) * (1.0 - ease01((t - 0.1) / 0.12)) if flying else 0.0
+		var air := sin(PI * clampf((t - 0.1) / 0.9, 0.0, 1.0)) if flying else 0.0
+		var settle := 1.0 - _landing / 0.32
+		var flat := ease01((t - 0.59) / 0.41) if flying else ease01(_landing / 0.28)
+		var wobble := cos(settle * TAU) * flat
+		var fan := ease01(t / 0.23) if flying else flat
+		hop = 0.42 * air
+		body_off.y -= 0.075 * squat + 0.16 * flat
+		body_rot.x += 0.32 * air + 0.21 * flat
+		chest_rot.x += -0.32 * squat + 0.16 * air + 0.58 * flat
+		head_rot.x -= 0.45 * flat
+		swell += 0.11 * flat + 0.075 * wobble
 		for i in 4:
-			var claw := sin(time * 21.0 + i * PI * 0.5)
-			arms[i] += Vector3(0.12 + 0.22 * claw, -0.55, 0.3 + 0.3 * claw) * _cling_w
-	# Drinking: head back, one claw on the hose, gulping.
-	if _drink_w > 0.0:
-		_slosh(_drink_w, time)
-		chest_rot.x -= 0.2 * _drink_w
-		head_rot.x += (-0.45 + 0.09 * sin(time * 9.0)) * _drink_w
-		mouth += 0.14 * sin(time * 9.0) * _drink_w
-		arms[0] += Vector3(-0.8, -0.2, -0.75) * _drink_w
-	# Out of a ball: a long stretch with every limb out.
-	if _stretch > 0.0:
-		var reach := sin(PI * _stretch)
-		chest_rot.x -= 0.34 * reach
-		head_rot.x -= 0.25 * reach
-		hop += 0.06 * reach
-		for i in 4:
-			arms[i] += Vector3(-0.5 * reach, 0.6 * reach, -0.3 * reach)
-	# Curled part of the way: fold toward the middle.
+			var side := 1.0 if i % 2 == 0 else -1.0
+			arms[i] += Vector3(-0.63 * fan, 0.93 * fan, -0.34 * air)
+			_legs[i].rotation.z += 0.64 * fan * side
+			_legs[i].rotation.x += 0.41 * air
+	# Dry Spell folds in a ripple from the rear feet to the whiskers.
+	# Cannonball pulls all eight in together and bursts open on release.
 	var curl := maxf(_ball_w, _husk_w)
-	chest_rot.x += 0.8 * curl
-	head_rot.x += 0.8 * curl
+	var tuck := ease01(curl / 0.68)
+	var reach := ease01((1.0 - _stretch) / 0.34) * ease01(_stretch / 0.62)
+	var shake := sin((1.0 - _stretch) * TAU * 2.7) * reach if _dry else 0.0
+	if _dry:
+		reach *= 0.37
+	chest_rot += Vector3(0.86 * tuck - 0.48 * reach, 0.24 * shake, 0.28 * shake)
+	head_rot += Vector3(0.64 * tuck - 0.25 * reach, -0.37 * shake, -0.2 * shake)
+	body_off.y += 0.085 * reach - 0.14 * tuck
+	body_rot.x += 0.19 * tuck - 0.12 * reach
+	hop += 0.1 * reach
+	mouth += 0.34 * reach
+	for i in 4:
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var fold := ease01((curl - (3 - i) * 0.1) / 0.38) if _dry else tuck
+		var fold_arm := ease01((curl - (3 - i) * 0.1 - 0.14) / 0.29) if _dry else tuck
+		arms[i] += Vector3(0.79, -0.53, 0.77) * fold_arm + Vector3(-0.89, 0.98, -0.34) * reach
+		_legs[i].rotation += Vector3(-0.87 * fold, 0.0, (0.39 * reach - 0.23 * fold) * side)
 	if stunned:
 		head_rot.z += 0.16 * sin(time * 6.0)
 		for i in 4:
 			arms[i] += Vector3(0.35, 0, 0.3)
+	_body.scale = Vector3(1.0 + swell, 1.0 + 0.65 * swell - 0.21 * maxf(0.0, _landing / 0.32) * ease01((t - 0.59) / 0.41), 1.0 - 0.3 * swell)
 	_body.position = _at(0, 0.55, 0.6) + body_off
 	_body.rotation = body_rot
 	_chest.rotation = chest_rot
@@ -350,9 +459,12 @@ func _pose(delta: float) -> void:
 		var lag := gait_wave(-0.8)
 		_whisker_l.rotation = Vector3(0.16 * feel + 0.2 * lag, 0.14 * sin(time * 2.3), 0.0)
 		_whisker_r.rotation = Vector3(0.16 * sin(time * 3.1 + 1.1) + 0.2 * lag, -0.14 * sin(time * 2.3 + 0.6), 0.0)
-		var jolt := 0.06 * lag + 0.12 * hop
+		var jolt := 0.105 * lag + 0.12 * hop + 0.24 * scrub - 0.17 * shake
 		_pack_l.rotation = Vector3(0.0, 0.0, 0.03 * run + jolt)
 		_pack_r.rotation = Vector3(0.0, 0.0, -0.03 * run + jolt)
+	if _blend_left > 0.0:
+		_blend_left = maxf(0.0, _blend_left - delta)
+		_blend_from_source(ease01(1.0 - _blend_left / 0.09))
 	_beacon_mat.emission_energy_multiplier = 2.6 if fposmod(time, 1.4) < 0.3 else 0.8
 
 
@@ -381,18 +493,30 @@ func _death_extra(d: float) -> void:
 	var rear := sin(PI * clampf(d / 0.34, 0.0, 1.0))
 	var fall := ease01((d - 0.16) / 0.34)
 	var bounce := sin(PI * clampf((d - 0.5) / 0.16, 0.0, 1.0)) * 0.12
-	var curl := ease01((d - 0.6) / 0.4)
-	var tip := (1.38 * fall - bounce) * death_side
+	var curl := ease01((d - 0.56) / 0.34)
+	var tip := (1.43 * fall - bounce) * death_side
 	rotation = Vector3(-0.22 * rear, 0.25 * fall * death_side, -tip)
 	scale = Vector3.ONE
-	# He turns about the feet, so lift him by what his flank needs.
-	position = Vector3(-0.3 * fall * death_side, 0.42 * fall, 0.0)
-	_chest.rotation = Vector3(-0.4 * rear + 0.35 * curl, 0, 0)
-	head.rotation = Vector3(-0.3 * rear + 0.5 * curl, 0, 0)
+	position = Vector3(-0.3 * fall * death_side, 0.43 * fall + 0.24 * bounce, 0.0)
+	_body.position = _at(0, 0.55, 0.6)
+	_body.rotation = Vector3(0.14 * curl, 0.0, 0.0)
+	_body.scale = Vector3.ONE
+	_chest.rotation = Vector3(-0.4 * rear + 0.44 * curl, 0, 0)
+	head.rotation = Vector3(-0.3 * rear + 0.53 * curl, 0, 0)
 	for i in 4:
 		var side := 1.0 if i % 2 == 0 else -1.0
-		var twitch := 0.2 * sin(d * 60.0 + i * 2.0) * sin(PI * clampf((d - 0.45) / 0.35, 0.0, 1.0))
-		_arms[i].rotation = Vector3(-0.9 * rear + 0.75 * curl + twitch, (0.5 * rear - 0.5 * curl) * side, 0)
+		var twitch := 0.0
+		if i >= 2 and side != death_side:
+			twitch = 0.54 * sin(PI * clampf((d - 0.83) / 0.095, 0.0, 1.0))
+		_rest_arm(i, side)
+		_arms[i].rotation = Vector3(-0.9 * rear + 0.75 * curl, (0.5 * rear - 0.5 * curl) * side, 0)
 		_fores[i].rotation = Vector3(-0.4 * rear + 0.9 * curl, 0, 0)
-		_legs[i].rotation = Vector3(-0.7 * curl + twitch, 0, 0.25 * fall * side)
+		_legs[i].position = _leg_rest(i)
+		_legs[i].rotation = Vector3(-0.7 * curl + twitch, 0, (0.25 * fall + twitch) * side)
 	_snout.scale = Vector3.ONE * (1.0 - 0.25 * curl)
+	_whisker_l.rotation = Vector3(0.26 * curl, 0.0, 0.0)
+	_whisker_r.rotation = _whisker_l.rotation
+	_pack_l.rotation = Vector3(0.0, 0.0, bounce)
+	_pack_r.rotation = _pack_l.rotation
+	if d < 0.15:
+		_blend_from_source(ease01(d / 0.15))
