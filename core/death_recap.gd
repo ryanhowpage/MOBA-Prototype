@@ -33,6 +33,8 @@ const PLAIN_ATTACKS := "Attacks"
 
 ## Hits taken, oldest first: [time, who key, who, source, kind, amount].
 var _hits: Array = []
+## A threshold execute ended the fight after the final damage was dealt.
+var executed := false
 
 
 ## Notes `amount` damage of type `kind` from `src` on Voyager `victim`.
@@ -56,6 +58,7 @@ func note(src, victim, amount: float, kind: int, from) -> void:
 
 func clear() -> void:
 	_hits.clear()
+	executed = false
 
 
 ## The recap of the death happening now, credited to `killer` (may be null).
@@ -108,7 +111,7 @@ func build(killer) -> Dictionary:
 			overflow.append_array(r.sources)
 		rest.sources = _by_kind(overflow)
 		rows = rows.slice(0, MAX_ROWS - 1) + [rest]
-	return {"by": by, "total": kinds[0] + kinds[1] + kinds[2], "kinds": kinds, "rows": rows,
+	return {"by": by, "executed": executed, "total": kinds[0] + kinds[1] + kinds[2], "kinds": kinds, "rows": rows,
 		"seconds": snappedf(float(_hits[-1][0]) - float(_hits[first][0]), 0.1)}
 
 
