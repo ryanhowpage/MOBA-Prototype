@@ -361,6 +361,14 @@ var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
 var _route_distance := INF
+## A moving goal can cross the center line as a unit walks. Hold the
+## chosen side while rounding the same connected set of footprints.
+var _bypass_side := 0.0
+var _bypass_from := Vector3.INF
+var _bypass_version := -1
+var _bypass_goal := Vector3.INF
+var _bypass_radius := -1.0
+var _bypass_group := PackedInt32Array()
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -1719,6 +1727,15 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	if d < 0.001:
 		return
 	var dir := to / d
+	var start := Vector2(global_position.x, global_position.z)
+	var heading := Vector2(dir.x, dir.z)
+	var hit := Game.structure_ahead(start, heading, d, radius)
+	if hit >= 0:
+		var steer := _bypass_direction(start, heading, d, target, hit)
+		dir = Vector3(steer.x, 0.0, steer.y)
+		target = global_position + dir * d
+	else:
+		_bypass_version = -1
 	var speed := current_move_speed()
 	if self is Champion and self.clutch_time > 0.0 and TorqueKit.toward_enemy(self, dir):
 		speed *= 1.0 + self.abilities.W.move_speed_pct
@@ -1734,6 +1751,77 @@ func _move_toward(target: Vector3, delta: float) -> void:
 				break
 	global_position = next
 	face_point(target)
+
+
+## Match the direct approach until the route intersects a padded footprint.
+## Then walk the tangent, choosing the same side until the path opens.
+func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit: int) -> Vector2:
+	if _bypass_version != Game.walk_obstacle_version or _bypass_radius != radius \
+			or target.distance_to(_bypass_goal) > 1.0 or global_position.distance_to(_bypass_from) > 1.0 \
+			or not _bypass_group.has(hit):
+		_bypass_group = Game.structure_group(hit, radius)
+		_bypass_version = Game.walk_obstacle_version
+		_bypass_radius = radius
+		var center := Vector2.ZERO
+		for i in _bypass_group:
+			var circle := Game._walk_circles[i]
+			center += Vector2(circle.x, circle.y)
+		var side := (center / _bypass_group.size() - a).cross(dir)
+		_bypass_side = -1.0 if side < -0.0001 else 1.0
+		if absf(side) < 0.0001 and self is Minion and self.lane != null:
+			_bypass_side = -1.0 if (self.team == self.lane.team_a) == (self.lane_z > 0.0) else 1.0
+		if not _bypass_clear(a, dir, _bypass_side) and _bypass_clear(a, dir, -_bypass_side):
+			_bypass_side *= -1.0
+	_bypass_goal = target
+	_bypass_from = global_position
+	var aim := _tangent(a, hit, _bypass_side)
+	if _bypass_group.size() > 1:
+		# A Blast Wall or two pylons too close to fit through. Follow
+		# the outermost tangent on the chosen side of the entire row.
+		for i in _bypass_group:
+			var circle := Game._walk_circles[i]
+			var rel := Vector2(circle.x, circle.y) - a
+			if rel.dot(aim) > 0.0 and absf(rel.cross(aim)) < Game.steer_radius(circle, radius) - 0.001:
+				aim = _tangent(a, i, _bypass_side)
+	else:
+		# A diagonal through an open gate can meet the second pylon
+		# before the first is clear. Respect the nearer tangent too.
+		var other := Game.structure_ahead(a, aim, minf(d, 1.0), radius, hit)
+		if other >= 0:
+			var c := Game._walk_circles[other]
+			var v := Vector2(c.x, c.y) - a
+			aim = _tangent(a, other, -1.0 if v.cross(aim) < 0.0 else 1.0)
+	return aim
+
+
+func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
+	var normal := Vector2(-dir.y, dir.x) * side
+	var outer := -INF
+	var edge := Vector2.ZERO
+	for i in _bypass_group:
+		var c := Game._walk_circles[i]
+		var p := Vector2(c.x, c.y) + normal * Game.steer_radius(c, radius)
+		if p.dot(normal) > outer:
+			outer = p.dot(normal)
+			edge = p
+	# Check both shoulders of the turn as well as its widest point.
+	# A rock just beyond the apex can otherwise trap the walker on exit.
+	var entry := edge - dir * minf(1.4, maxf(0.0, (edge - a).dot(dir)))
+	var exit := edge + dir * 1.4
+	if Game.walls != null and (Game.walls.crosses(a, entry, radius) or Game.walls.crosses(entry, exit, radius)):
+		return false
+	return Game.spot_clear(Vector3(edge.x, 0.0, edge.y), radius) \
+		and Game.spot_clear(Vector3(entry.x, 0.0, entry.y), radius) \
+		and Game.spot_clear(Vector3(exit.x, 0.0, exit.y), radius)
+
+
+func _tangent(a: Vector2, i: int, side: float) -> Vector2:
+	var c := Game._walk_circles[i]
+	var toward := Vector2(c.x, c.y) - a
+	var length := maxf(0.001, toward.length())
+	var axis := toward / length
+	var sine := minf(1.0, Game.steer_radius(c, radius) / length)
+	return axis * sqrt(maxf(0.0, 1.0 - sine * sine)) + Vector2(-axis.y, axis.x) * (side * sine)
 
 
 ## Where to walk this frame to reach `target`: the target itself, or a

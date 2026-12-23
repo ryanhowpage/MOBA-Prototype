@@ -595,7 +595,13 @@ func _lane_walk_point() -> Vector3:
 		var last: Vector3 = lane.team_point(team, end)
 		return last + d * 6.0 + lane.normal_at(lane.progress(last)) * lane_z
 	var target: Vector3 = lane.team_point(team, ts + ahead)
-	return target + lane.normal_at(lane.progress(target)) * lane_z
+	target += lane.normal_at(lane.progress(target)) * lane_z
+	# A moving look-ahead point is not an order to stop at the near rim.
+	# Look beyond a tower before the destination solver pushes it sideways.
+	if Game.near_structure(target, radius + 0.55):
+		target = lane.team_point(team, ts + ahead + 4.5)
+		target += lane.normal_at(lane.progress(target)) * lane_z
+	return target
 
 
 func _pick_target():
