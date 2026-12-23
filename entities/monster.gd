@@ -265,7 +265,7 @@ func _tick_pulse(delta: float) -> void:
 	_pulse_left = -1.0
 	var dmg := attack_damage * camp_data.pulse_damage_mult
 	for u in Game.units.duplicate():
-		if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == team:
+		if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == team or u.is_ward:
 			continue
 		if Game.flat_dist(u.global_position, _pulse_at) <= camp_data.pulse_radius + u.radius:
 			u.take_damage(dmg, self, DMG_KINETIC)

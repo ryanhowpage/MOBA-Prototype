@@ -51,6 +51,10 @@ func _sentinel() -> Monster:
 
 func _pulse() -> void:
 	var mon := _sentinel()
+	var ward := Ward.new()
+	ward.configure(Game.TEAM_BLUE, null, load("res://data/items/scout_ward.tres"))
+	add_child(ward)
+	var hits := ward.hp
 	var runner := _fighter(Vector3(1.8, 0, 0))
 	var inside := _fighter(Vector3(-3, 0, 0))
 	mon.attack_target = runner
@@ -61,6 +65,11 @@ func _pulse() -> void:
 		mon._simulate(1.0 / 60.0)
 	_check(mon.position.x > 0.5 and runner.hp == 1000, "V3 chasing cannot hit outside the pulse ring")
 	_check(inside.hp < 1000, "V3 the trailing edge of the original ring still hurts")
+	_check(ward.hp == hits, "Sentinel pulse ignores a Scout Ward")
+	var before := inside.hp
+	SalvageHauler.slam(mon, inside.global_position)
+	_check(ward.hp == hits and inside.hp < before, "Hauler slam hurts units but ignores a Scout Ward")
+	ward.free()
 	mon.free()
 	runner.free()
 	inside.free()
