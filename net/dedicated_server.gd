@@ -524,6 +524,7 @@ var _ranked_id := ""
 ## --unranked-queue or --unranked-queue=false; without either, the always-on
 ## LIVE and DEV servers offer themselves (_takes_queue).
 var _queue_flag := ""
+var _lobby_defaults := {}
 ## Ticks (ms) until which the lobby is kept for a match from the queue.
 var _queue_hold_until := 0
 var _held_labels := {}
@@ -935,6 +936,22 @@ func _read_args() -> void:
 				# one, like the autopilot's Flashpoint) must never be banned.
 				draft_rules.bot_ban_top = 0
 				draft_rules.results_time = minf(draft_rules.results_time, 10.0)
+	_lobby_defaults = {"map": map_id, "size": team_size, "draft": comp.draft_format, "series": comp.series_length,
+		"team_names": comp.team_names.duplicate(), "pauses": comp.pauses_always}
+
+
+## A temporary custom lobby must not take a shared server out of the queue.
+func _restore_empty_lobby() -> void:
+	if phase != PHASE_LOBBY or ranked != null or _account_replacement or not _peers.is_empty() or not _spectators.is_empty() \
+			or not _held_seats.is_empty() or not _referees.is_empty() or comp.event_match != "" \
+			or _lobby_defaults.is_empty() or accounts == null or not _takes_queue():
+		return
+	comp.set_rules(_lobby_defaults)
+	comp.reset_series()
+	Game.team_labels = comp.team_names.duplicate()
+	map_id = _lobby_defaults.map
+	team_size = _lobby_defaults.size
+	_build_seats()
 
 
 ## Called by server_main.gd every time its scene is ready (at boot, and after
@@ -1845,6 +1862,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 				print("DedicatedServer: nobody left to watch the bot match; back to the lobby")
 				_back_to_lobby.call_deferred()
 				return
+		_restore_empty_lobby()
 		_update_countdown()
 		_broadcast_lobby()
 		return
@@ -1900,6 +1918,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		print("DedicatedServer: everyone left the match; back to the lobby")
 		_back_to_lobby.call_deferred()
 		return
+	_restore_empty_lobby()
 	_update_countdown()
 	_broadcast_lobby()
 	print("DedicatedServer: peer %d left; a bot takes their seat" % peer_id)
@@ -4491,6 +4510,7 @@ func _back_to_lobby() -> void:
 	_watch_bots = _watch_series
 	if _watch_bots:
 		print("DedicatedServer: Watch Bots series continues (game %d)" % (comp.series_wins.reduce(func(a, b): return a + b, 0) + 1))
+	_restore_empty_lobby()
 	_update_countdown()
 	get_tree().reload_current_scene()
 
