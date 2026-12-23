@@ -43,6 +43,9 @@ var _clock := 0.0
 ## 1 ring on his back, 0 gone.
 var _ring_shown := 1.0
 var _tail_swing := 0.0
+var _push_l := 0.0
+var _push_r := 0.0
+var _sink := 0.0
 var _fall_spin := 0.0
 
 
@@ -132,8 +135,8 @@ func _pose(delta: float) -> void:
 	# Rest: weight on one leg, a hand half raised, the other loose behind him.
 	arm_l.rotation += Vector3(-0.42, 0.0, 0.30) * still
 	arm_r.rotation += Vector3(0.14, 0.0, -0.24) * still
-	leg_l.rotation += Vector3(-0.10, 0.0, 0.05) * still
-	leg_r.rotation += Vector3(0.10, 0.0, -0.05) * still
+	leg_l.rotation += Vector3(-0.045, 0.0, 0.05) * still
+	leg_r.rotation += Vector3(0.045, 0.0, -0.05) * still
 	torso.rotation.y += 0.12 * still
 	head.rotation += Vector3(0.10, -0.2 + 0.12 * sin(time * 0.55), 0.06) * still
 	# Now and then he lifts the left forearm to read its dial.
@@ -253,16 +256,25 @@ func _pose(delta: float) -> void:
 	# Coat tails: trail behind the walk, swing out of a turn, stay off the legs.
 	var trail := 0.10 + 0.30 * move_blend + 0.05 * sin(time * 1.1) * still
 	_tail_swing = lerpf(_tail_swing, trail, 1.0 - exp(-delta * 7.0)) if delta > 0.0 else trail
-	var push_l := maxf(0.0, leg_l.rotation.x - 0.05) * 0.72
-	var push_r := maxf(0.0, leg_r.rotation.x - 0.05) * 0.72
-	var sink := maxf(0.0, hip_height - hips.position.y - 0.08)
-	_tail_l.rotation = Vector3(_tail_swing + push_l + sink * 1.7, 0.0, 0.05 + 0.10 * run + 0.35 * sink)
-	_tail_r.rotation = Vector3(_tail_swing + push_r + sink * 1.7, 0.0, -0.05 - 0.10 * run - 0.35 * sink)
+	# Cloth gives: each tail follows the leg behind it a moment late, without
+	# the snap of a leg that turns round.
+	var follow := 1.0 - exp(-delta * 8.5) if delta > 0.0 else 1.0
+	_push_l = lerpf(_push_l, _ease_off(leg_l.rotation.x) * 0.66, follow)
+	_push_r = lerpf(_push_r, _ease_off(leg_r.rotation.x) * 0.66, follow)
+	_sink = lerpf(_sink, maxf(0.0, hip_height - hips.position.y - 0.08), follow)
+	var sink := _sink
+	_tail_l.rotation = Vector3(_tail_swing + _push_l + sink * 1.7, 0.0, 0.05 + 0.10 * run + 0.35 * sink)
+	_tail_r.rotation = Vector3(_tail_swing + _push_r + sink * 1.7, 0.0, -0.05 - 0.10 * run - 0.35 * sink)
 
 	if not dying:
 		_glow_mat.emission_energy_multiplier = glow
 	if stunned:
 		head.rotation.z += sin(time * 5.0) * 0.12
+
+
+## How far a leg turned `x` back pushes the cloth: never negative, no corner at 0.
+static func _ease_off(x: float) -> float:
+	return 0.5 * (x + sqrt(x * x + 0.02))
 
 
 func _death_extra(d: float) -> void:
