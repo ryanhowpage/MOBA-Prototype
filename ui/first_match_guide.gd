@@ -60,6 +60,9 @@ func _process(delta: float) -> void:
 		_pick_for_player()
 		if card != null:
 			_update()
+	# In a small window the shop reaches the card; the shop says what to buy.
+	if card != null:
+		card.modulate.a = 0.0 if hud._shop.visible and hud._shop.get_global_rect().intersects(card.get_global_rect()) else 1.0
 
 
 func _pick_for_player() -> void:
