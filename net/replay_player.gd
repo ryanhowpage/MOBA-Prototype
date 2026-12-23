@@ -158,6 +158,12 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	if not Keybinds.replay_shortcut(event):
+		return
+	# Honor spectator shortcuts saved before replay keys were reserved.
+	for row in Keybinds.ACTIONS:
+		if row[3] == "spectate" and Keybinds.pressed(event, row[0]):
+			return
 	match event.physical_keycode:
 		KEY_K:
 			set_paused(not _paused)
