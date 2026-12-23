@@ -40,6 +40,12 @@ def attack(r):
     return room(r, mix(whoosh(r, 0.26, 260, 1300, 0.35) * 0.7, at(scoop(r, f, 0.7, 0.45), 0.05), at(coal(r, 0.2, [(0, 40), (0.2, 5)]), 0.09) * 0.35), "tight")
 
 
+@sound("champions/stoker_attack", "attack")
+def attack_plain(r):
+    # Heard where an attack's own look isn't known: the same swing, once.
+    return attack(r)
+
+
 @sound("champions/stoker_q")
 def shovel_load(r):
     # Bites into the pile, heaves the load up, and the blade catches (0.2 s).
@@ -130,3 +136,13 @@ def fall(r):
     spill = coal(r, 0.9, [(0, 80), (0.3, 40), (0.9, 3)], 800, [(0, 1), (0.9, 0.3)]) * 0.7
     out = mix(gas(r, 1.2, 1300, 0.7, [(0, 0.9), (0.4, 0.5), (1.2, 0)]) * 0.35, fire(r, 1.1, 0.8, [(0, 0.8), (1.1, 0)]) * 0.5)
     return room(r, mix(at(knees, 0.45), at(clatter, 0.8) * 0.7, at(body, 1.0), at(spill, 1.05), at(out, 1.1)), "deck")
+
+
+@sound("champions/stoker_death", "land")
+def furnace_out(r):
+    # Without the fall: the furnace coughs, the draft drops and the fire goes out.
+    d = 1.3
+    cough = mix(ignite(r, 0.35, 0.8), thump(0.35, 130, 45, 0.11), scoop(r, 240, 0.7, 0.8) * 0.6)
+    sink = tone(glide(d, 150, 52, 0.7)) * line(d, (0, 0.5), (d, 0))
+    out = mix(fire(r, d, 1.1, [(0, 1), (0.5, 0.4), (d, 0)]), gas(r, d, glide(d, 2400, 700), 0.8, [(0, 0.2), (0.3, 1), (d, 0)]) * 0.5)
+    return room(r, mix(cough, sink, at(out, 0.08)), "deck")

@@ -75,7 +75,7 @@ func _build() -> void:
 		"breath_rate": 1.7, "breath": 1.5, "sway_rate": 0.8, "sway": 0.9,
 		"fidget": "settle", "fidget_every": 7.0, "fidget_len": 1.8, "bounce": 0.7,
 		"hip_roll": 0.5, "swagger": 1.0, "nod": 0.3, "tilt": 0.2, "atk_lean": 0.5,
-		"atk_twist": 0.0, "atk_follow": 3.0, "cast_snap": 2.6, "cast_accent": "lean",
+		"atk_twist": 0.0, "atk_follow": 3.0, "cast_snap": 2.6, "cast_accent": "twist",
 		"cast_amp": 0.3,
 	})
 	head.position += Vector3(0, 0.02, 0.05)

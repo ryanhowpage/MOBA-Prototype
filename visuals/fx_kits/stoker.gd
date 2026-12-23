@@ -201,11 +201,13 @@ func bed(z) -> void:
 		lumps.material_override = glow.hot if pass_ == 1 else crust
 		lumps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		glow.add_child(lumps)
+	# The fire sits mid-bed, so its glow fills the cone and not the floor behind him.
+	var mid := Vector3(0, 0, far * 0.58)
 	var tongues := []
 	for i in 15:
-		tongues.append([spots[i * 3 + 1], 0.34 + 0.16 * RiseFx.odd(i), 0.42 + 0.4 * RiseFx.odd(i * 3), 0.0])
-	glow.fire = FlameFx.light(glow, FIRE, tongues, 60.0, Vector2(sin(half) * far * 0.7, far * 0.45))
-	glow.fire.position.z = 0.0
+		tongues.append([spots[i * 3 + 1] - mid, 0.34 + 0.16 * RiseFx.odd(i), 0.42 + 0.4 * RiseFx.odd(i * 3), 0.0])
+	glow.fire = FlameFx.light(glow, FIRE, tongues, 60.0, Vector2(sin(half) * far * 0.6, far * 0.36))
+	glow.fire.position = mid
 	# Who it belongs to, and the dots that say it slows.
 	var hostile := AbilityFx.is_hostile(z.team)
 	var edge := DarkRelay.glow_mat(Game.team_color(z.team), 2.4 if hostile else 1.5)
