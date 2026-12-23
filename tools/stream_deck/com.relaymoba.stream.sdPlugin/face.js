@@ -6,7 +6,7 @@ const icons = require("./icons.js");
 
 const NAMES = {
   match: "Match", live: "Go Live", hide: "Hide Screen", clip: "Save Clip", record: "Record", mic: "Mic", game: "Game Sound", step: "Next Step",
-  starting: "Starting Soon", gameplay: "Gameplay", claude: "Claude Big", both: "Claude + Demo", demo: "Demo Big", break: "Break", ending: "Ending",
+  starting: "Starting Soon", gameplay: "Gameplay", claude: "Claude Big", both: "Claude + Demo", demo: "Demo Big", tools: "Design Tools", break: "Break", ending: "Ending",
 };
 const COLOR = { back: "#121829", on: "#7650E8", red: "#C9353B", ink: "#E8ECF4", dim: "#77829C" };
 
