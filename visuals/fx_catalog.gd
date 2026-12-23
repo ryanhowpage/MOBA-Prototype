@@ -121,6 +121,13 @@ const RECIPES := {
 	"coupler:E": ["98A83A", "F2FFD0", "chain", "drawbar", "kit", ""],
 	"coupler:R": ["C3D84A", "FFFFFF", "chain", "rail_bed", "kit", ""],
 	"passive:coupler": ["657030", "E5FF5A", "chain", "slack_links", "kit", ""],
+	# Compactor: trash-truck yellow-green over dark iron, with hazard orange
+	# on the ultimate.
+	"compactor:Q": ["A8A02A", "FFE27A", "scrap", "pressed_square", "kit", "scrap_cube"],
+	"compactor:W": ["BDB83A", "D8E04A", "scrap", "open_hatch", "kit", ""],
+	"compactor:E": ["8F8A22", "F4EFA0", "scrap", "toothed_doors", "kit", ""],
+	"compactor:R": ["C9BC2C", "FF9A3C", "scrap", "press_zone", "kit", ""],
+	"passive:compactor": ["9C9826", "D8E04A", "scrap", "bitten_ring", "kit", ""],
 	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
 	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
 	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.

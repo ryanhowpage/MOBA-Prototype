@@ -1,62 +1,170 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
 [ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
-[sub_resource type="Resource" id="q"]
+[sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Scrap Cube"
-kind = "skillshot"
-damage_type = "kinetic"
+kind = "kit"
 damage = 65
 damage_per_rank = 35
+max_hp_ratio = 0.03
+damage_type = "kinetic"
 cooldown = 9
 cooldown_per_rank = -0.5
 mana_cost = 45
 cast_range = 8
-width = 0.9
 speed = 18
+width = 0.9
 slow_pct = 0.3
 slow_duration = 1.5
+kit_flags = PackedStringArray("damage", "line")
+kit_nums = {"cube_size": 0.6, "cube_time": 8.0, "eat_refund": 0.4, "eat_shield": 0.05, "eat_shield_time": 2.5}
+kit_text = "Spit out a cube of pressed scrap that hits the first enemy for {damage} (+{max_hp_ratio%} max health) kinetic damage and slows it by {slow_pct%} for {slow_duration} s. The cube then lies on the ground for {cube_time} s. Walk over it to eat it: gain a shield of {eat_shield%} max health for {eat_shield_time} s and get {eat_refund%} of the cooldown back."
 
-[sub_resource type="Resource" id="w"]
+[sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Climb In"
-kind = "shield"
+kind = "kit"
 damage = 0
 cooldown = 24
 cooldown_per_rank = -2
 mana_cost = 60
 cast_range = 3
+duration = 2.5
+speed = 16
+kit_nums = {"heal_share": 0.0, "leave_after": 0.5, "shield": [80.0, 120.0, 160.0, 200.0], "shield_hp": 0.05, "shield_time": 2.5, "toss": 5.0}
+kit_text = "Swallow an allied Voyager for up to {duration} s. They can't be hit and can't act while inside. Press again to spit them up to {toss} m toward the cursor. They can climb out by pressing any ability after {leave_after} s. They leave with a shield of {shield} (+{shield_hp%} of Compactor's max health) for {shield_time} s."
 
-[sub_resource type="Resource" id="e"]
+[sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Snap Shut"
-kind = "area"
-damage_type = "kinetic"
+kind = "kit"
 damage = 60
 damage_per_rank = 35
+max_hp_ratio = 0.03
+damage_type = "kinetic"
 cooldown = 11
 cooldown_per_rank = -1
 mana_cost = 45
 cast_range = 3.5
+cone_angle = 70
+pull_distance = 1.5
+speed = 14
+kit_flags = PackedStringArray("damage", "cone")
+kit_text = "Throw both doors open and slam them. Enemies in front take {damage} (+{max_hp_ratio%} max health) kinetic damage and are dragged {pull_distance} m closer."
 
-[sub_resource type="Resource" id="r"]
+[sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Full Load"
-kind = "area"
-damage_type = "kinetic"
+kind = "kit"
 damage = 150
 damage_per_rank = 100
+max_hp_ratio = 0.06
+damage_type = "kinetic"
 cooldown = 120
 cooldown_per_rank = -15
 mana_cost = 100
 cast_range = 3
+delay = 0.5
+duration = 1.5
+duration_per_rank = 0.25
+speed = 16
+kit_flags = PackedStringArray("damage")
+kit_nums = {"break_share": 0.1, "empty_bin": 0.0, "empty_bin_time": 5.0, "hold_slow": 0.2, "out_slow": 0.4, "out_slow_time": 1.5, "toss": 4.0}
+kit_text = "After {delay} s, swallow the enemy Voyager nearest the cursor for {duration} s. They can't act while inside, and only the press can hurt them: it deals {damage} (+{max_hp_ratio%} max health) kinetic damage. Compactor is {hold_slow%} slower while it holds them, then spits them up to {toss} m and slows them by {out_slow%} for {out_slow_time} s. Press again while holding to choose where they land. Stunning Compactor, knocking it up or dealing {break_share%} of its max health frees them early."
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Nothing Wasted"
+description = "Enemy minions, monsters and Voyagers that die within {reach} m feed Compactor. A minion or monster heals it for {small_heal%} of its max health, at most once every {wait} s. A Voyager heals it for {voyager_heal%}."
+trigger = "always"
+effect = "nothing_wasted"
+kit_nums = {"reach": 5.0, "small_heal": 0.015, "voyager_heal": 0.08, "wait": 0.5}
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Second Helping"
+description = "Eating a Scrap Cube returns 60% of its cooldown."
+ability_mods = {"Q": {"eat_refund": 0.2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Hard Pack"
+description = "Scrap Cube slows by 45%."
+ability_mods = {"Q": {"slow_pct": 0.15}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Wide Doors"
+description = "Snap Shut's cone is 100° wide."
+ability_mods = {"E": {"cone_angle": 30}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Heavy Hinge"
+description = "Snap Shut also stuns for 0.5 s."
+ability_mods = {"E": {"stun_duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Padded Bin"
+description = "The ally inside Climb In heals 10% of their max health."
+ability_mods = {"W": {"heal_share": 0.1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Long Toss"
+description = "Climb In spits the ally 3 m farther."
+ability_mods = {"W": {"toss": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Locked Doors"
+description = "Freeing a teammate from Full Load takes 16% of Compactor's max health."
+ability_mods = {"R": {"break_share": 0.06}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Empty Bin"
+description = "A takedown on a Voyager held in the last 5 s returns half of Full Load's cooldown."
+ability_mods = {"R": {"empty_bin": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
@@ -67,7 +175,29 @@ champion_class = "Tank"
 secondary_class = "Warden"
 faction = "Kestrel"
 color_mark = "teeth"
+lore = "Compactor held six dock workers in its airtight hopper for fifty minutes while their bay stood open to space."
+backstory = "Compactor pressed scrap plate into cubes on Dock Three at Anvil, the hollowed asteroid where Kestrel lives, for forty-one years. On March 6, 3806 the dock's outer door tore off its track while a shift of six was working without suits. The hopper on a compactor is airtight, because hot scrap burns in open air. The machine picked up all six workers, closed its doors, and stood in vacuum for fifty minutes until the bay was sealed.
+
+Shift lead Dunya Orlo, the last one it picked up, went to the Shift Assembly, Kestrel's elected council of work crews, the next week and asked for the machine to be paid. The vote was 212 to 9. Compactor draws a loader's wage, which it spends on lamp oil, and it has never again been left alone on a night shift."
+description = "Swallow an ally to carry them out of trouble, or an enemy to take them out of the fight. Eat the cubes from Scrap Cube to stay healthy, and drag enemies in with Snap Shut."
 max_hp = 710
-move_speed = 3.5
+hp_per_level = 110
+hp_regen = 1.8
+max_mana = 350
+mana_per_level = 25
+mana_regen = 3.75
+mana_regen_per_level = 0.18
+attack_damage = 58
+ad_per_level = 3.1
+attack_speed = 0.6
 attack_range = 1.6
-abilities = [SubResource("q"), SubResource("w"), SubResource("e"), SubResource("r")]
+projectile_speed = 0
+armor = 37
+armor_per_level = 4.9
+energy_resist = 31
+energy_resist_per_level = 1.9
+move_speed = 3.5
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

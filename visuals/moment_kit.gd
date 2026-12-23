@@ -14,7 +14,7 @@ const STUFF := {
 	"bivouac": ["air", "tile"], "bloom": ["life", "petal"], "breach": ["fire", "casing"],
 	"bulkhead": ["metal", "plate"], "cadence": ["volt", "arrow"], "capcom": ["light", "arrow"],
 	"chorus": ["void", "note"], "cinder": ["fire", "rock"], "coil": ["volt", "link"],
-	"comet": ["ice", "crystal"], "cordon": ["glass", "tile"], "corona": ["fire", "star"],
+	"comet": ["ice", "crystal"], "compactor": ["metal", "tile"], "cordon": ["glass", "tile"], "corona": ["fire", "star"],
 	"corvid": ["metal", "bird"], "coupler": ["metal", "link"], "crucible": ["fire", "crate"],
 	"drogue": ["fire", "scrap"], "drone_druid": ["life", "leaf"], "drydock": ["metal", "rivet"],
 	"epoch": ["light", "cog"], "equinox": ["void", "star"], "ferrite": ["metal", "spike"],

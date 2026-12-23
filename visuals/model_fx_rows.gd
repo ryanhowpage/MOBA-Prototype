@@ -319,6 +319,12 @@ const ROWS := {
 	},
 
 	# --- Smoke, steam, frost and spores ----------------------------------------
+	"compactor": {
+		"fx": [
+			{"kind": "gas", "on": "torso", "at": Vector3(0.25, 1.42, -0.555), "n": 6, "size": Vector3(0.12, 0.85, 0.45), "up": 0.8, "col": EXHAUST, "power": [0.6, 0.3, 0.1, 0.4, 0.8], "set": {"life": 1.7, "dense": 0.45}},
+			{"kind": "gas", "on": "torso", "at": Vector3(-0.25, 1.42, -0.555), "n": 6, "size": Vector3(0.12, 0.85, 0.45), "up": 0.8, "col": EXHAUST, "power": [0.6, 0.3, 0.1, 0.4, 0.8], "set": {"life": 1.7, "dense": 0.45}},
+		],
+	},
 	"coupler": {
 		"fx": [
 			{"kind": "gas", "on": "_flap", "at": Vector3(0, 0.02, 0.07), "n": 9, "size": Vector3(0.14, 1.0, 0.55), "up": 0.8, "col": EXHAUST, "power": [0.8, 0.3, 0.0, 0.2, 0.7], "set": {"life": 1.9, "dense": 0.55}},
