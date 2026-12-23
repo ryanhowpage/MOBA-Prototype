@@ -413,7 +413,7 @@ def cannon(b, torso):
         ends = ring_f if way is front else ring_b
 
         def rule(co, ends=ends):
-            x = smoothstep(.30, .02, (co - ends).length)
+            x = smoothstep(.50, .02, (co - ends).length)
             return {torso: 1 - x, g: x}
         b.add(vm.ribbon(pts, nrm, .044, .012), LEATHER_I, rule, at="torso")
     b.add(k.block(.060, .038, .016, .004), GOLD_I, torso, at="torso", local=k.place(*COAT.on(.052, .490, .030)) @ rot(z=-48), flat=True)

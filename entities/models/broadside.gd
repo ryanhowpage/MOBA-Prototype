@@ -86,9 +86,9 @@ func _build() -> void:
 	lean = 0.08
 	motion_style({
 		"breath_rate": 1.9, "breath": 0.9, "sway_rate": 0.9, "sway": 0.5,
-		"fidget": "look", "fidget_every": 8.0, "fidget_len": 2.4, "bounce": 0.25,
+		"fidget": "chest", "fidget_every": 8.0, "fidget_len": 2.4, "bounce": 0.25,
 		"hip_roll": 0.15, "swagger": 0.8, "nod": -0.3, "crouch": 0.1, "atk_lean": 0.0,
-		"atk_recoil": 0.9, "atk_twist": 0.0, "atk_follow": 2.8, "cast_snap": 3.0, "cast_accent": "brace",
+		"atk_recoil": 0.9, "atk_twist": 0.0, "atk_follow": 2.8, "cast_snap": 3.0, "cast_accent": "lean",
 		"cast_amp": 0.4,
 	})
 	var brass := DarkRelay.hull_mat(Color("C9923A"))
@@ -402,7 +402,7 @@ func _death_extra(d: float) -> void:
 	# Resting place in model space, on the floor beside her.
 	var chest := hips.transform * torso.transform
 	var held := chest * _gun.transform
-	var rest := Transform3D(Basis(Vector3.UP, 0.55) * Basis(Vector3.BACK, 1.1 * fall), Vector3(-0.72, 0.13, 0.05))
+	var rest := Transform3D(Basis(Vector3.UP, -0.15) * Basis(Vector3.BACK, 0.5 * fall), Vector3(-0.66, 0.13, -0.80))
 	# The body tips back about its feet: undo that so the cannon stays level.
 	var lying := transform.basis.orthonormalized().inverse()
 	rest = Transform3D(lying, lying * -Vector3(0, position.y, 0)) * rest
