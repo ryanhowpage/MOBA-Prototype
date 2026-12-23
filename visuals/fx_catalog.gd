@@ -77,6 +77,12 @@ const RECIPES := {
 	"klaxon:E": ["BB2872", "FFF6A3", "notes", "all_hands", "kit", ""],
 	"klaxon:R": ["EE388B", "FFD150", "notes", "red_alert", "kit", ""],
 	"passive:klaxon": ["A52666", "FF4BA0", "notes", "drawn_fire", "kit", ""],
+	# Matriarch: Vael's violet dust with stars in it, and torn deck ("dusk").
+	"matriarch:Q": ["8E5CF0", "E9A0FF", "dusk", "hind_kick", "kit", ""],
+	"matriarch:W": ["A468FF", "FFE3FF", "dusk", "trumpet", "kit", ""],
+	"matriarch:E": ["7B4FD8", "FFD9A0", "dusk", "ride", "kit", ""],
+	"matriarch:R": ["6A3FD0", "F3B8FF", "dusk", "stampede", "kit", ""],
+	"passive:matriarch": ["9A78E8", "F3D9FF", "dusk", "chase", "kit", ""],
 	# Payload (DEV): ordnance olive with designator red ("designator"):
 	# red reticles, ground spots and sky columns.
 	"drone_druid:R": ["C9D94A", "4E6B2A", "hive", "hive", "kit", ""],
