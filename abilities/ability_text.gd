@@ -599,11 +599,11 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"gather":
 			s = "Pulls all your debris within %s m to you. Each piece deals %s damage to every enemy along its path, and you collect it as it arrives." % [rng, dmg]
 		"belt_lend":
-			s = "Moves your orbiting belt to the ally nearest the cursor within %s m for %s s. Its shards stop enemy ability shots and attacks aimed at them instead of you." % [rng, dur]
+			s = "Moves your orbiting belt to the ally nearest the cursor within %s m for %s s. Its shards stop enemy ability shots and ranged attacks aimed at them instead of you." % [rng, dur]
 		"belt_grow":
 			s = "For %s s your belt grows to %d shards on a ring %s m wide around you, shielding every ally inside. Each enemy skillshot or homing ability shot that crosses into the ring breaks a shard and stops." % [dur, a.belt_shards, _n(a.belt_radius * 2.0)]
 			if a.belt_attack_gap > 0.0:
-				s += " So does an enemy Voyager's attack on an ally or you, once every %s s." % _n(a.belt_attack_gap)
+				s += " So does an enemy Voyager's ranged attack on an ally or you, once every %s s." % _n(a.belt_attack_gap)
 		"storm":
 			if a.storm_push_every > 0.0:
 				s = "Wraps the ally nearest the cursor within %s m (or you) in a %s m storm for %s s. Every %s s, enemies inside are pushed to its edge and take %s damage." % [rng, rad, dur, _n(a.storm_push_every), dmg]
