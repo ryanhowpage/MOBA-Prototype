@@ -1,7 +1,13 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-23","title":"Oort's belt also stops ranged attacks and homing shots; a lighting fix","notes":[
+		{"date":"2026-12-23","title":"Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; a lighting fix","notes":[
+			"Bivouac: Pressurized now works while Bivouac is above 60% health, down from 70%.",
+			"Bivouac: Bounce now deals 30 energy damage to enemies where Bivouac lands. Before, it dealt none.",
+			"Ferrite: Ferrous Skin now gives +3 Kinetic Resist and Energy Resist for each enemy Voyager nearby, up to +12. It was +2, up to +10.",
+			"Ferrite: Ferrous Skin now counts enemy Voyagers within 8 m, up from 6 m.",
+			"Ferrite: Base health regeneration is now 2.8, up from 1.8.",
+			"Ferrite: Rail Slide now deals 30 energy damage to the enemy Ferrite reaches. Before, it dealt none.",
 			"Oort: Belt now also stops one ranged attack from an enemy Voyager every 4 s, when it is aimed at Oort or an allied Voyager. It uses up a shard. Tower and minion shots still get through.",
 			"Oort: Belt also stops homing ability shots, such as Beepis's Long Haul and Orrery's planet shots.",
 			"Oort: Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts.",
