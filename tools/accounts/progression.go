@@ -423,7 +423,7 @@ type earned struct {
 	Season *seasonEarned `json:"season,omitempty"`
 }
 
-func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys, credits int) (earned, error) {
+func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys, credits int, rewardAt int64) (earned, error) {
 	st, e := s.progress(tx, a, channel)
 	if e != nil {
 		return earned{}, e
@@ -440,7 +440,7 @@ func (s *service) earn(tx *sql.Tx, a account, channel string, xp, keys, credits 
 			out.Credits += spare * s.prog.CreditsPerKey
 		}
 	}
-	if out.Season, e = s.earnSeason(tx, a, channel, xp); e != nil {
+	if out.Season, e = s.earnSeason(tx, a, channel, xp, rewardAt); e != nil {
 		return earned{}, e
 	}
 	if out.Season != nil {
@@ -467,7 +467,7 @@ type xpPart struct {
 
 // awardMatch pays one player's XP for a reported match, inside the
 // transaction that stores the match, so a repeated report never pays twice.
-func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) error {
+func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult, rewardAt int64) error {
 	x := s.prog.XP
 	minutes := m.Duration / 60
 	if p.Left || p.idle() || minutes < x.MinMinutes {
@@ -494,7 +494,7 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 	firstWin := false
 	if won {
 		parts = append(parts, xpPart{"win", x.Win})
-		res, e := tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at) VALUES(?,?,'first_win',?,?) ON CONFLICT DO NOTHING", a.ID, channel, fmt.Sprint(s.prog.day(now)), now)
+		res, e := tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at) VALUES(?,?,'first_win',?,?) ON CONFLICT DO NOTHING", a.ID, channel, fmt.Sprint(s.prog.day(rewardAt)), now)
 		if e != nil {
 			return e
 		}
@@ -536,7 +536,7 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 	if e != nil {
 		return e
 	}
-	done, e := s.advanceMissions(tx, a, channel, m.Map, p, won)
+	done, e := s.advanceMissions(tx, a, channel, m.Map, p, won, rewardAt)
 	if e != nil {
 		return e
 	}
@@ -544,7 +544,7 @@ func (s *service) awardMatch(tx *sql.Tx, m report, team int, p playerResult) err
 		parts = append(parts, xpPart{"missions", done.XP})
 		total += done.XP
 	}
-	got, e := s.earn(tx, a, channel, total, done.Keys, done.Credits+mastery.Credits)
+	got, e := s.earn(tx, a, channel, total, done.Keys, done.Credits+mastery.Credits, rewardAt)
 	if e != nil {
 		return e
 	}
@@ -595,7 +595,7 @@ func (s *service) myProgress(w http.ResponseWriter, r *http.Request) error {
 	// Opening the screen is what deals the day's missions.
 	var out map[string]any
 	e = s.transact(r.Context(), func(tx *sql.Tx) error {
-		if e := s.dealMissions(tx, a, channel); e != nil {
+		if e := s.dealMissions(tx, a, channel, s.now().Unix()); e != nil {
 			return e
 		}
 		out, e = s.progressReply(tx, a, channel)

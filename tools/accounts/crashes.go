@@ -24,6 +24,10 @@ import (
 const crashSchema = `
 CREATE TABLE IF NOT EXISTS crashes(id INTEGER PRIMARY KEY,received_at INTEGER NOT NULL,cause TEXT NOT NULL,place TEXT NOT NULL,report TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS crashes_received ON crashes(received_at);
+CREATE TABLE IF NOT EXISTS crash_submissions(
+	submission_id TEXT PRIMARY KEY,
+	crash_id INTEGER NOT NULL REFERENCES crashes(id) ON DELETE CASCADE
+);
 `
 
 const (
@@ -37,6 +41,8 @@ const (
 
 // crashReport has the fields of the launcher's crashReport.
 type crashReport struct {
+	SubmissionID string `json:"submission_id,omitempty"`
+
 	Channel  string `json:"channel"`
 	Build    string `json:"build"`
 	Launcher string `json:"launcher"`
@@ -48,7 +54,12 @@ type crashReport struct {
 	Note     string `json:"note"`
 }
 
+var submissionIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
+
 func (c *crashReport) valid() bool {
+	if c.SubmissionID != "" && !submissionIDPattern.MatchString(c.SubmissionID) {
+		return false
+	}
 	if c.Channel != "main" && c.Channel != "beta" && c.Channel != "vtest" {
 		return false
 	}
@@ -115,10 +126,29 @@ func (s *service) reportCrash(w http.ResponseWriter, r *http.Request) error {
 	}
 	cause, place := c.signature()
 	e = s.transact(r.Context(), func(tx *sql.Tx) error {
-		if _, e := tx.Exec("INSERT INTO crashes(received_at,cause,place,report) VALUES(?,?,?,?)", s.now().Unix(), cause, place, text); e != nil {
+		// Transactions take the SQLite write lock up front. A retry after a
+		// lost response succeeds without adding another report.
+		if c.SubmissionID != "" {
+			var id int64
+			err := tx.QueryRow("SELECT crash_id FROM crash_submissions WHERE submission_id=?", c.SubmissionID).Scan(&id)
+			if err != sql.ErrNoRows {
+				return err
+			}
+		}
+		res, e := tx.Exec("INSERT INTO crashes(received_at,cause,place,report) VALUES(?,?,?,?)", s.now().Unix(), cause, place, text)
+		if e != nil {
 			return e
 		}
-		_, e := tx.Exec("DELETE FROM crashes WHERE id<=(SELECT MAX(id) FROM crashes)-?", crashRows)
+		if c.SubmissionID != "" {
+			id, err := res.LastInsertId()
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec("INSERT INTO crash_submissions(submission_id,crash_id) VALUES(?,?)", c.SubmissionID, id); err != nil {
+				return err
+			}
+		}
+		_, e = tx.Exec("DELETE FROM crashes WHERE id<=(SELECT MAX(id) FROM crashes)-?", crashRows)
 		return e
 	})
 	if e == nil {

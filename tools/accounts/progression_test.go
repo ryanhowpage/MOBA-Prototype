@@ -49,6 +49,11 @@ var matchNumber = 0
 // against one other player.
 func (f *fixture) play(instance, id string, winner int, minutes float64, change func(me, other map[string]any)) string {
 	f.t.Helper()
+	return f.playAt(instance, id, winner, minutes, change, f.time)
+}
+
+func (f *fixture) playAt(instance, id string, winner int, minutes float64, change func(me, other map[string]any), finished time.Time) string {
+	f.t.Helper()
 	matchNumber++
 	clear(f.s.limits)
 	match := fmt.Sprintf("00000000-0000-4000-8000-%012d", matchNumber)
@@ -57,7 +62,7 @@ func (f *fixture) play(instance, id string, winner int, minutes float64, change 
 	if change != nil {
 		change(me, other)
 	}
-	report := map[string]any{"match_id": match, "instance": instance, "map": "prime", "build": "x", "finished_at": f.time.UTC().Format(time.RFC3339), "team_size": 5, "duration_seconds": minutes * 60, "winner": winner, "protocol": 1,
+	report := map[string]any{"match_id": match, "instance": instance, "map": "prime", "build": "x", "finished_at": finished.UTC().Format(time.RFC3339), "team_size": 5, "duration_seconds": minutes * 60, "winner": winner, "protocol": 1,
 		"teams": []any{map[string]any{"team": 0, "players": []any{me}}, map[string]any{"team": 1, "players": []any{other}}}}
 	expect(f.t, f.request("POST", "/v1/matches", "", report), 201)
 	expect(f.t, f.request("POST", "/v1/matches", "", report), 200)
@@ -98,6 +103,12 @@ func TestProgressionData(t *testing.T) {
 	p, e := loadProgression(progressionJSON)
 	if e != nil {
 		t.Fatal(e)
+	}
+	for kind, id := range map[string]string{"daily": "towers_3", "weekly": "towers_15", "season": "s1_3a"} {
+		m, ok := p.mission(kind, id)
+		if !ok || m.Metric != "towers" || !strings.Contains(m.Text, "Towers Or Gates") {
+			t.Fatal("structure mission", kind, m)
+		}
 	}
 	classes := map[string]int{}
 	for _, v := range p.Voyagers {
@@ -150,6 +161,31 @@ func TestProgressionData(t *testing.T) {
 	}
 	if len(p.locked("main", start)) != 0 {
 		t.Fatal("main must stay open until unlocks go LIVE")
+	}
+}
+
+func TestMatchXPAfterReset(t *testing.T) {
+	for _, tc := range []struct {
+		delay time.Duration
+		want  int
+	}{
+		{2 * time.Minute, 600},
+		{48 * time.Hour, 600},
+		{48*time.Hour + time.Second, 500},
+		{-24 * time.Hour, 500},
+	} {
+		t.Run(tc.delay.String(), func(t *testing.T) {
+			f := setup(t, true)
+			f.time = time.Date(2027, 1, 11, 9, 1, 0, 0, time.UTC)
+			f.noMissions()
+			a := f.player()
+			f.playAt("beta", a.Account.ID, 0, 30, nil, f.time.Add(-tc.delay))
+			f.time = f.time.Add(30 * time.Minute)
+			f.play("beta", a.Account.ID, 0, 30, nil)
+			if got := f.progress("GET", devProgress, a.JWT, nil, 200).XP; got != tc.want {
+				t.Fatalf("got %d XP, want %d", got, tc.want)
+			}
+		})
 	}
 }
 

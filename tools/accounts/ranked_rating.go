@@ -253,7 +253,7 @@ func (s *service) rankedPlayer(q queryOne, id, channel string, season int) (rank
 }
 
 func writeRanked(tx *sql.Tx, id, channel string, season int, p rankedPlayer) error {
-	_, e := tx.Exec("INSERT INTO ranked_players(account_id,channel,season,"+rankedColumns+") VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(account_id,channel,season) DO UPDATE SET rating=excluded.rating,uncertainty=excluded.uncertainty,rank=excluded.rank,peak=excluded.peak,matches=excluded.matches,wins=excluded.wins", id, channel, season, p.Rating, p.Uncertainty, p.Rank, p.Peak, p.Matches, p.Wins, p.Placements)
+	_, e := tx.Exec("INSERT INTO ranked_players(account_id,channel,season,"+rankedColumns+") VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(account_id,channel,season) DO UPDATE SET rating=excluded.rating,uncertainty=excluded.uncertainty,rank=excluded.rank,peak=excluded.peak,rewarded=CASE WHEN excluded.peak>ranked_players.peak THEN 0 ELSE ranked_players.rewarded END,matches=excluded.matches,wins=excluded.wins", id, channel, season, p.Rating, p.Uncertainty, p.Rank, p.Peak, p.Matches, p.Wins, p.Placements)
 	return e
 }
 

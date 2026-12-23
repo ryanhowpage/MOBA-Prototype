@@ -92,6 +92,7 @@ type App struct {
 	push        func(View)  // sends the view to the window
 	runMu       sync.Mutex  // guards the last-run record on disk
 	crash       crashReport // what Send Report would send, guarded by mu
+	crashQueue  []pendingCrash
 	// noCrashReports is Don't Ask Again, guarded by mu.
 	noCrashReports bool
 }

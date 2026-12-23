@@ -239,10 +239,9 @@ func (p *progression) mission(kind, id string) (mission, bool) {
 // missionsOf lists the unfinished daily missions, the ones dealt today, this
 // week's three and the running season's. Missions that left progression.json
 // are skipped.
-func (s *service) missionsOf(q queryAll, a account, channel string) (daily, weekly, season []missionRow, e error) {
-	now := s.now().Unix()
+func (s *service) missionsOf(q queryAll, a account, channel string, now int64) (daily, weekly, season []missionRow, e error) {
 	daily, weekly, season = []missionRow{}, []missionRow{}, []missionRow{}
-	running := s.prog.Season.ends(channel, now) != 0
+	chapters := int64(len(s.prog.Season.open(channel, now)))
 	e = rowsOf(q, func(r *sql.Rows) error {
 		var row missionRow
 		var id, seen string
@@ -260,14 +259,14 @@ func (s *service) missionsOf(q queryAll, a account, channel string) (daily, week
 		case "weekly":
 			weekly = append(weekly, row)
 		case "season":
-			if running {
+			if row.Period <= chapters {
 				season = append(season, row)
 			}
 		default:
 			daily = append(daily, row)
 		}
 		return nil
-	}, "SELECT kind,period,mission,progress,seen,done_at FROM missions WHERE account_id=? AND channel=? AND (kind='season' OR kind='weekly' AND period=? OR kind='daily' AND (done_at=0 OR period=?)) ORDER BY period,mission", a.ID, channel, s.prog.week(now), s.prog.day(now))
+	}, "SELECT kind,period,mission,progress,seen,done_at FROM missions WHERE account_id=? AND channel=? AND (kind='season' OR kind='weekly' AND period=? OR kind='daily' AND period<=? AND (done_at=0 OR period=?)) ORDER BY period,mission", a.ID, channel, s.prog.week(now), s.prog.day(now), s.prog.day(now))
 	return daily, weekly, season, e
 }
 
@@ -287,10 +286,9 @@ func deal(list []mission, n int, seed string, skip []string) []string {
 
 // dealMissions gives the account today's daily missions (while fewer than
 // daily_waiting are open), this week's three and the season's open chapters.
-func (s *service) dealMissions(tx *sql.Tx, a account, channel string) error {
-	now := s.now().Unix()
+func (s *service) dealMissions(tx *sql.Tx, a account, channel string, now int64) error {
 	day, week := s.prog.day(now), s.prog.week(now)
-	daily, weekly, _, e := s.missionsOf(tx, a, channel)
+	daily, weekly, _, e := s.missionsOf(tx, a, channel, now)
 	if e != nil {
 		return e
 	}
@@ -344,7 +342,7 @@ func (s *service) swapMission(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	return s.change(w, r, func(tx *sql.Tx, a account, channel string) error {
-		if e := s.dealMissions(tx, a, channel); e != nil {
+		if e := s.dealMissions(tx, a, channel, s.now().Unix()); e != nil {
 			return e
 		}
 		left, e := s.swapsLeft(tx, a, channel)
@@ -354,7 +352,7 @@ func (s *service) swapMission(w http.ResponseWriter, r *http.Request) error {
 		if left < 1 {
 			return fail(409, "no_swaps", "You already swapped a mission today.")
 		}
-		daily, _, _, e := s.missionsOf(tx, a, channel)
+		daily, _, _, e := s.missionsOf(tx, a, channel, s.now().Unix())
 		if e != nil {
 			return e
 		}
@@ -392,12 +390,12 @@ type missionsEarned struct {
 // advanceMissions counts one finished match toward the open missions. It
 // reports the weekly Key when the last one of the week is done, and hands
 // over what a finished season chapter gives.
-func (s *service) advanceMissions(tx *sql.Tx, a account, channel, world string, p playerResult, won bool) (missionsEarned, error) {
+func (s *service) advanceMissions(tx *sql.Tx, a account, channel, world string, p playerResult, won bool, rewardAt int64) (missionsEarned, error) {
 	out := missionsEarned{Texts: []string{}}
-	if e := s.dealMissions(tx, a, channel); e != nil {
+	if e := s.dealMissions(tx, a, channel, rewardAt); e != nil {
 		return out, e
 	}
-	daily, weekly, season, e := s.missionsOf(tx, a, channel)
+	daily, weekly, season, e := s.missionsOf(tx, a, channel, rewardAt)
 	if e != nil {
 		return out, e
 	}
@@ -409,7 +407,7 @@ func (s *service) advanceMissions(tx *sql.Tx, a account, channel, world string, 
 			class = v.Class
 		}
 	}
-	rotation := s.prog.open(channel, now).Rotation
+	rotation := s.prog.open(channel, rewardAt).Rotation
 	left := 0
 	chapters := map[int64]int{} // missions still open in each chapter
 	for _, m := range slices.Concat(daily, weekly, season) {
@@ -470,7 +468,7 @@ func (s *service) advanceMissions(tx *sql.Tx, a account, channel, world string, 
 	if left > 0 || len(weekly) == 0 {
 		return out, nil
 	}
-	res, e := tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at) VALUES(?,?,'weekly',?,?) ON CONFLICT DO NOTHING", a.ID, channel, fmt.Sprint(s.prog.week(now)), now)
+	res, e := tx.Exec("INSERT INTO progress_ledger(account_id,channel,kind,ref,at) VALUES(?,?,'weekly',?,?) ON CONFLICT DO NOTHING", a.ID, channel, fmt.Sprint(s.prog.week(rewardAt)), now)
 	if e != nil {
 		return out, e
 	}
@@ -641,7 +639,7 @@ func (s *service) rewards(q queryAll, a account, st progressState, channel strin
 	if e != nil {
 		return nil, e
 	}
-	daily, weekly, inSeason, e := s.missionsOf(q, a, channel)
+	daily, weekly, inSeason, e := s.missionsOf(q, a, channel, s.now().Unix())
 	if e != nil {
 		return nil, e
 	}

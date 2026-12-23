@@ -370,7 +370,8 @@
 	function renderCrash(c) {
 		const panel = $("crashPanel");
 		if (!c) { if (panel.open) panel.close(); return; }
-		if (panel.dataset.id !== c.id) {
+		const nextQuestion = panel.dataset.id !== c.id;
+		if (nextQuestion) {
 			panel.dataset.id = c.id;
 			$("crashNote").value = "";
 			$("crashNever").checked = false;
@@ -382,7 +383,8 @@
 		$("crashMessage").textContent = c.message || "";
 		$("crashSend").textContent = c.sending ? "Sending" : c.message ? "Try Again" : "Send Report";
 		for (const id of ["crashSend", "crashSkip", "crashNote", "crashNever"]) $(id).disabled = !!c.sending;
-		if (!panel.open && !$("profilePanel").open) { panel.showModal(); $("crashNote").focus(); } // so a stray Enter never sends
+		if (!panel.open && !$("profilePanel").open) { panel.showModal(); $("crashNote").focus(); }
+		else if (panel.open && nextQuestion) $("crashNote").focus(); // a stray Enter must not send the next report
 	}
 	function openCrashText(open) {
 		$("crashText").hidden = !open;

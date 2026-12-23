@@ -42,6 +42,7 @@ const NOTES := {
 	"pair_missed": "You left the queue because someone in your party didn't accept.",
 	"gone": "You left the queue because the game lost contact with the account service.",
 	"closed": "The queue closed for now.",
+	"update": "Update the game in the launcher to queue.",
 	"pair_left": "Someone in your party left the queue.",
 	"no_server": "No match server was free. You are back in the queue.",
 }
@@ -156,6 +157,10 @@ func refresh() -> bool:
 ## Runs "queue", "leave", "accept" or "pair". Returns "" or why it failed.
 func act(action: String, body := {}) -> String:
 	note = ""
+	if action == "queue":
+		body = body.merged({"protocol": DedicatedServer.PROTOCOL_VERSION}, true)
+	if action == "leave":
+		body = {"reason": "decline" if queue_state() == "found" else "cancel"}
 	var error := await _call(HTTPClient.METHOD_POST, action, body)
 	note = error if error != "" else note
 	changed.emit()
@@ -176,7 +181,10 @@ func _call(method: HTTPClient.Method, path: String, body := {}) -> String:
 	_sent += 1
 	var number := _sent
 	var text := JSON.stringify(body) if method == HTTPClient.METHOD_POST else ""
-	var reply := await AccountSession.request(self, method, "/v1/ranked/%s?channel=%s" % [path, BuildChannel.id()], text, REPLY_LIMIT)
+	var url := "/v1/ranked/%s?channel=%s" % [path, BuildChannel.id()]
+	if path == "me": # Only the leader sends a queue request. Check party members too.
+		url += "&protocol=%d" % DedicatedServer.PROTOCOL_VERSION
+	var reply := await AccountSession.request(self, method, url, text, REPLY_LIMIT)
 	if reply.code == 200 and valid(reply.data):
 		# A slow, older answer never replaces a newer one.
 		if number > _shown or me != _owner:

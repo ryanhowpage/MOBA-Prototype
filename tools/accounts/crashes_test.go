@@ -64,6 +64,30 @@ func TestCrashReports(t *testing.T) {
 	}
 }
 
+func TestCrashSubmissionRetry(t *testing.T) {
+	f := setup(t, true)
+	data := map[string]any{"channel": "main", "submission_id": strings.Repeat("a", 22)}
+	// Discard the first response, just as if the connection had dropped.
+	f.request("POST", "/v1/crashes", "", data)
+	expect(t, f.request("POST", "/v1/crashes", "", data), 201)
+	data["submission_id"] = strings.Repeat("b", 22)
+	expect(t, f.request("POST", "/v1/crashes", "", data), 201)
+	delete(data, "submission_id")
+	for range 2 {
+		expect(t, f.request("POST", "/v1/crashes", "", data), 201)
+	}
+	var n int
+	if err := f.s.db.QueryRow("SELECT COUNT(*) FROM crashes").Scan(&n); err != nil || n != 4 {
+		t.Fatalf("got %d reports, want four: %v", n, err)
+	}
+	if _, err := f.s.db.Exec("DELETE FROM crashes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.db.QueryRow("SELECT COUNT(*) FROM crash_submissions").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("retained %d retry IDs: %v", n, err)
+	}
+}
+
 func TestCrashReportLimits(t *testing.T) {
 	f := setup(t, true)
 	post := func() int {

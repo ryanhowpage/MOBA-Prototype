@@ -122,17 +122,22 @@ func writeLog(t *testing.T, text string) {
 
 func TestCrashIsSentOnlyWhenAsked(t *testing.T) {
 	var got []crashReport
+	var firstID string
 	fail := true
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/crashes" || r.Header.Get("Authorization") != "" {
 			t.Errorf("%s with sign-in %q", r.URL.Path, r.Header.Get("Authorization"))
 		}
+		var c crashReport
+		json.NewDecoder(r.Body).Decode(&c)
 		if fail {
+			firstID = c.SubmissionID
 			w.WriteHeader(502)
 			return
 		}
-		var c crashReport
-		json.NewDecoder(r.Body).Decode(&c)
+		if firstID == "" || c.SubmissionID != firstID {
+			t.Errorf("retry changed submission ID: %q -> %q", firstID, c.SubmissionID)
+		}
 		got = append(got, c)
 		w.WriteHeader(201)
 		w.Write([]byte("{}"))
@@ -174,7 +179,7 @@ func TestCrashIsSentOnlyWhenAsked(t *testing.T) {
 	}
 	// The player saw everything that was sent.
 	r := got[0]
-	for _, s := range []string{r.Build, r.Launcher, r.Windows, r.Graphics, r.Memory, r.Exit, r.Log} {
+	for _, s := range []string{r.SubmissionID, r.Build, r.Launcher, r.Windows, r.Graphics, r.Memory, r.Exit, r.Log} {
 		if !strings.Contains(c.Text, s) {
 			t.Errorf("%q was not shown", s)
 		}
@@ -195,6 +200,48 @@ func TestCrashIsSentOnlyWhenAsked(t *testing.T) {
 	a.gameClosed(main, 3)
 	if a.View().Crash != nil {
 		t.Fatal("asked again after Don't Ask Again")
+	}
+}
+
+func TestCrashQuestionsStayInOrder(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var report crashReport
+		if err := json.NewDecoder(r.Body).Decode(&report); err != nil || report.Channel != "beta" || report.Note != "second" {
+			t.Errorf("wrong crash sent: %+v, %v", report, err)
+		}
+		w.WriteHeader(201)
+		w.Write([]byte("{}"))
+	}))
+	defer srv.Close()
+	a, _ := crashApp(t, srv.URL)
+	ask := func(channel string) {
+		a.askAboutCrash(gameRun{Channel: channel, Started: time.Now()}, "3", time.Now())
+	}
+	ask("main")
+	first := a.View().Crash
+	ask("beta")
+	if first == nil || a.View().Crash != first {
+		t.Fatal("second report replaced the active question")
+	}
+	a.SkipCrash(first.ID, false)
+	second := a.View().Crash
+	if second == nil || second.ID == first.ID || !strings.HasPrefix(second.When, "DEV ") {
+		t.Fatalf("next question: %+v", second)
+	}
+	ask("main")
+	a.SendCrash(second.ID, "second", false)
+	third := a.View().Crash
+	if third == nil || third.ID == second.ID || !strings.HasPrefix(third.When, "Main ") {
+		t.Fatalf("next after sending: %+v", third)
+	}
+	ask("beta")
+	a.SkipCrash(first.ID, true)
+	if a.View().Crash != third || a.noCrashReports {
+		t.Fatal("stale answer dismissed a later question")
+	}
+	a.SkipCrash(third.ID, true)
+	if a.View().Crash != nil || len(a.crashQueue) != 0 || !a.noCrashReports {
+		t.Fatal("Don't Ask Again left queued reports")
 	}
 }
 
