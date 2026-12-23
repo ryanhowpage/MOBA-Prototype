@@ -156,7 +156,8 @@ class GraceServer extends DedicatedServer:
 
 
 func draft_grace() -> void:
-	for back in [false, true]:
+	for status in ["absent", "loading", "loaded"]:
+		var back: bool = status != "absent"
 		var s := GraceServer.new()
 		s.ranked = RankedMatch.new()
 		s.ranked.players = {"missing": {}, "present": {}}
@@ -169,9 +170,9 @@ func draft_grace() -> void:
 		s._ranked_process(40.0)
 		check(s.cancelled.is_empty(), "no early draft penalty")
 		if back:
-			s._peers[7] = {"account": "missing", "loaded": true}
+			s._peers[7] = {"account": "missing", "loaded": status == "loaded"}
 		s._ranked_process(1.0)
-		check(s.cancelled == ([] if back else ["draft", ["missing"]]), "draft grace carries through load, back=" + str(back))
+		check(s.cancelled == ([] if back else ["draft", ["missing"]]), "draft grace during load: " + status)
 		s._ranked_process(45.0)
 		check(s.cancelled == ([] if back else ["draft", ["missing"]]), "ordinary loaders get their normal deadline")
 		s.ranked.free()

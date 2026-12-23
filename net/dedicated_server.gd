@@ -2275,7 +2275,8 @@ func _ranked_process(delta: float) -> void:
 				_call_off("draft", gone, "The match was called off because a player left the draft.")
 		PHASE_MATCH:
 			if ranked.rules.needs_everyone:
-				var gone := ranked.tick_draft(delta, _accounts_here(true), true)
+				# Reconnecting ends draft absence. Control still waits for rpc_loaded.
+				var gone := ranked.tick_draft(delta, _accounts_here(), true)
 				if not gone.is_empty():
 					_call_off("draft", gone, "The match was called off because a player left the draft.")
 					return
