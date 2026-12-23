@@ -165,7 +165,9 @@ func _pose(delta: float) -> void:
 		_start_cape = _cape.rotation
 		_start_dish = _dish.rotation
 		_start_rod = _rod_mat.emission_energy_multiplier
-	if (cast_pulse > _previous_pulse and _previous_pulse > 0.0) or stunned != _was_stunned:
+	if dying:
+		_blend_left = 0.0
+	elif (cast_pulse > _previous_pulse and _previous_pulse > 0.0) or stunned != _was_stunned:
 		_remember()
 		_blend_left = BLEND
 	_previous_pulse = cast_pulse
