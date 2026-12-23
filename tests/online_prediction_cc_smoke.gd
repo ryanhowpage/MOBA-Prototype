@@ -17,6 +17,9 @@ class RecordingServer extends DedicatedServer:
 	func round_trip_ms() -> float:
 		return 50.0
 
+	func last_round_trip_ms() -> float:
+		return 50.0
+
 	func send_move(_point: Vector3) -> void:
 		pass
 
