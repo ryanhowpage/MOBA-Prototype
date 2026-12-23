@@ -60,7 +60,7 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 
 ## Hooks In The Fight
 
-`tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
+`tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `ally_attack_landed`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
 
 `c.revive_at(point, hp_share, mana_share, safe_seconds)` brings a dead Voyager back on a spot.
 

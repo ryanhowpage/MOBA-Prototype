@@ -199,6 +199,11 @@ func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
 	pass
 
 
+## An allied Voyager's basic attack landed on enemy `target`.
+func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
+	pass
+
+
 ## Multiplies walking speed.
 func move_mult() -> float:
 	return 1.0
@@ -346,3 +351,9 @@ static func note_ally_hit(ally: Champion, by: Champion, amount: float) -> void:
 	for u in Game.units:
 		if u is Champion and u != ally and u.team == ally.team and u.kit != null and u.alive:
 			u.kit.ally_hit(ally, by, amount)
+
+
+static func note_ally_attack(ally: Champion, target, amount: float) -> void:
+	for u in Game.units:
+		if u is Champion and u != ally and u.team == ally.team and u.kit != null and u.alive:
+			u.kit.ally_attack_landed(ally, target, amount)

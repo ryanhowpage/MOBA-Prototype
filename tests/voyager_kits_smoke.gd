@@ -72,6 +72,9 @@ class ProbeKit extends VoyagerKit:
 	func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
 		log.append("ally hit")
 
+	func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
+		log.append("ally attack")
+
 	func add_stats(b: Dictionary) -> void:
 		b["max_hp"] = b.get("max_hp", 0.0) + 100.0
 
@@ -369,6 +372,9 @@ func test_attacks() -> void:
 	run(1.0, [c])
 	check(k.stacks > 0 and foe.hp < foe.max_hp, "and lets go again")
 	c.stop()
+	ally.projectile_speed = 0.0
+	ally._release_attack(foe)
+	check("ally attack" in k.log, "a kit hears an ally's attack land")
 	var zone := RingZone.new()
 	zone.foil = true
 	zone.radius = 1.0

@@ -4302,6 +4302,8 @@ func _on_attack_landed(target, amount: float) -> void:
 		sapper.attack(self, target)
 	if kit != null and is_instance_valid(target):
 		kit.attack_landed(target, amount)
+	if is_instance_valid(target) and target.team != team:
+		VoyagerKit.note_ally_attack(self, target, amount)
 	_last_hit_crit = false
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
