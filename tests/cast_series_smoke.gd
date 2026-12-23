@@ -68,7 +68,7 @@ func _game(game: int) -> bool:
 	said = await _press("auto")
 	_check(said.get("auto", false) and hud.director, "game %d: its Auto Camera key works" % game)
 	said = await _press("cam2")
-	_check(said.get("ok", false) and said.get("did", "") == "auto" and not hud.director, "game %d: its camera key works" % game)
+	_check(said.get("ok", false) and said.get("did", "") == "cam2" and not hud.director, "game %d: its camera key works" % game)
 	_check(not (await _press("back")).get("ok", true) and not (await _press("nonsense")).get("ok", true), "game %d: an order that can't be done is refused" % game)
 	await _wait(6.0)
 	await _press("speed")
