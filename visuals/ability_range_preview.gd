@@ -152,7 +152,9 @@ func _build() -> void:
 		_range_ring(self, reach)
 	_shape = Node3D.new()
 	add_child(_shape)
-	if a.kind in ["cone", "spanner_swing"] and a.rectangle_width <= 0.0:
+	if a.is_kit():
+		_kit_shape(a, reach)
+	elif a.kind in ["cone", "spanner_swing"] and a.rectangle_width <= 0.0:
 		_shape.add_child(_fan(reach, a.cone_angle))
 	elif a.kind in LINE_KINDS or a.rectangle_width > 0.0:
 		var w := a.rectangle_width if a.rectangle_width > 0.0 else maxf(a.width, 0.4)
@@ -173,6 +175,52 @@ func _build() -> void:
 		var r := a.ally_radius if a.ally_radius > 0.0 else a.radius
 		if r > 0.0:
 			_shape.add_child(_disc(r))
+
+
+## A kit ability's shape, from its kit_flags: "aim_line" is a strip as wide as
+## `width` (or twice `radius`), "aim_cone" a fan of cone_angle, "at_cursor" a
+## circle at the aim point; "aim_back" turns a strip or fan around. With none of
+## them, a circle of `radius` around the Voyager.
+func _kit_shape(a: AbilityData, reach: float) -> void:
+	var shapes: Array = champ.kit.aim_shapes(a) if champ.kit != null else []
+	for s in shapes:
+		var size: Vector2 = s.size
+		var turn := Node3D.new()
+		turn.rotation.y = float(s.get("yaw", 0.0))
+		_shape.add_child(turn)
+		var at := float(s.get("at", 0.0))
+		var part: MeshInstance3D
+		match str(s.shape):
+			"strip":
+				part = _plane(size)
+				at += size.y * 0.5
+			"fan":
+				part = _fan(size.y, size.x)
+			_:
+				part = _disc(size.x)
+				if at < 0.0:
+					_area_disc = part
+					at = reach
+		part.position.z = at
+		turn.add_child(part)
+	if not shapes.is_empty():
+		return
+	var holder := Node3D.new()
+	_shape.add_child(holder)
+	if "aim_cone" in a.kit_flags or "cone" in a.kit_flags:
+		holder.add_child(_fan(reach if reach > 0.0 else a.radius, a.cone_angle))
+	elif "aim_line" in a.kit_flags or "line" in a.kit_flags:
+		var strip := _plane(Vector2(a.width if a.width > 0.0 else maxf(a.radius * 2.0, 0.4), reach))
+		strip.position.z = reach * 0.5
+		holder.add_child(strip)
+	elif "at_cursor" in a.kit_flags and a.radius > 0.0:
+		_area_disc = _disc(a.radius)
+		_area_disc.position.z = reach
+		_shape.add_child(_area_disc)
+	elif a.radius > 0.0:
+		holder.add_child(_disc(a.radius))
+	if "aim_back" in a.kit_flags:
+		holder.rotation.y = PI
 
 
 ## Transfer Orbit: each of the Voyager's Moorings gets a filled circle of its
