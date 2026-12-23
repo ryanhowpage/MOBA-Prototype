@@ -411,8 +411,10 @@ func died(_killer) -> void:
 	primed.clear()
 	hurt.clear()
 	if not walking.is_empty() and is_instance_valid(walking.t) and walking.t.carry == walking.k:
+		# Only his own stun ends with him; a longer one from someone else stays.
+		if walking.t.stun_time <= walking.k.left + 0.1:
+			walking.t.stun_time = 0.0
 		walking.k.finish("broken")
-		walking.t.stun_time = 0.0
 	walking = {}
 
 

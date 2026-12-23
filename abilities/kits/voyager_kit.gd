@@ -172,9 +172,10 @@ func respawned() -> void:
 	pass
 
 
-## Stunned, asleep, frightened, rooted, knocked, put in stasis, or swallowed or
-## walked off by an enemy: drop channels and holds. `what`: "stun", "sleep",
-## "fright", "root", "knock", "stasis", "carry".
+## Stunned, asleep, frightened, taunted, rooted, knocked, put in stasis, inside
+## someone (friend or enemy) or walked off by an enemy: drop channels and
+## holds. `what`: "stun", "sleep", "fright", "taunt", "root", "knock",
+## "stasis", "carry".
 func controlled(_what: String) -> void:
 	pass
 

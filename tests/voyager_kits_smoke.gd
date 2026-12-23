@@ -198,6 +198,7 @@ func _ready() -> void:
 	test_fright()
 	test_energy_cut()
 	test_sleep()
+	test_carry_edges()
 	test_carry()
 	test_revive()
 	test_attacks()
@@ -426,6 +427,51 @@ func test_carry() -> void:
 	c.kit.last_life = false
 	c.die(ally)
 	check(foe.carry == null and foe.targetable, "a holder's death lets everyone out")
+
+
+## What the batch review found: friends' grabs, taunts, blinks and deaths.
+func test_carry_edges() -> void:
+	clear(foe, Vector3(1, 0, 0))
+	clear(c, Vector3.ZERO)
+	clear(ally, Vector3(-1, 0, 0))
+	var log: Array = c.kit.log
+	log.clear()
+	c.apply_taunt(foe, 0.3)
+	check("taunt" in log, "a taunt reaches the kit")
+	c.cleanse(0.0)
+	log.clear()
+	var k := Carry.start(c, ally, Carry.INSIDE, 1.0)
+	check("carry" in log, "so does being taken in by a friend")
+	k.finish("test")
+	k = Carry.start(foe, c, Carry.INSIDE, 3.0)
+	check(Carry.start(c, ally, Carry.RIDE, 1.0) == null, "a friend can't pick up someone who holds a Voyager inside")
+	k.finish("test")
+	k = Carry.start(ally, c, Carry.CLING, 3.0)
+	Carry.start(c, foe, Carry.INSIDE, 1.0)
+	check(ally.carry == null and c.carry != null, "whoever rides along drops off when the host is swallowed")
+	c.carry.finish("test")
+	k = Carry.start(ally, c, Carry.RIDE, 3.0)
+	ally.teleport_to(Vector3(-6, 0, 0))
+	run(0.1, [c, ally])
+	check(ally.carry == null and Game.flat_dist(ally.global_position, Vector3(-6, 0, 0)) < 0.2, "a rider who blinks is off the seat")
+	k = Carry.start(foe, c, Carry.INSIDE, 3.0)
+	k.only_by = c
+	foe.die(c)
+	run(0.1, [foe])
+	foe.revive_now()
+	check(foe.alive and foe.targetable and foe.carry == null, "killed inside, it comes back as a normal target")
+	foe.die(c)
+	foe.revive_at(Vector3(5, 0, 0), 1.0, 1.0, 1.0)
+	foe.die(c)
+	foe.revive_now()
+	check(foe.targetable, "so does one who dies in the safe second after a revive")
+	clear(foe, Vector3(1, 0, 0))
+	foe.apply_sleep(c, 2.0, func(u, _by): u.take_damage(500.0, c))
+	foe.hp = 20.0
+	var had := ally.kills
+	foe.take_damage(100.0, ally)
+	check(not foe.alive and ally.kills == had + 1, "a killing hit on a sleeper is the hitter's kill")
+	foe.revive_now()
 
 
 func test_revive() -> void:

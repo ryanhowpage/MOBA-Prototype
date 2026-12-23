@@ -143,7 +143,7 @@ func _ring_on(delta: float) -> void:
 	# The strokes are spread so that the last one lands as the ally stands up.
 	while _strokes < STROKES - 1 and _over.rung >= float(_strokes) / (STROKES - 1):
 		_strokes += 1
-		moment("stroke%d" % _strokes, "R", null, _over.global_position, {"n": _strokes, "dur": ring_total / (STROKES - 1), "px": c.global_position.x, "pz": c.global_position.z})
+		moment("stroke%d" % _strokes, "R", null, _over.global_position, {"n": _strokes, "dur": ring_total / (STROKES - 1)})
 	if ring_left <= 0.0:
 		_call_back()
 
@@ -161,7 +161,7 @@ func _call_back() -> void:
 		who.apply_damage_boost(a.num("boost"), a.num("boost_seconds"))
 	_again[who] = Game.match_time + a.num("again")
 	Relics.on_support(c, who, "heal")
-	moment("stroke%d" % STROKES, "R", who, at.global_position, {"n": STROKES, "px": c.global_position.x, "pz": c.global_position.z})
+	moment("stroke%d" % STROKES, "R", who, at.global_position, {"n": STROKES})
 	at.finish()
 
 

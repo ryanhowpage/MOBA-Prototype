@@ -307,7 +307,7 @@ static func tick_windup(c, delta: float) -> bool:
 		return false
 	var a: AbilityData = c.orbit_ability
 	var t = c.orbit_target
-	if not c.alive or c.is_stunned() or c.is_silenced() or c.knocked or a == null:
+	if not c.alive or c.is_stunned() or c.is_silenced() or c.is_frightened() or c.knocked or a == null:
 		cancel_windup(c, true)
 		return false
 	if t != null and (not is_instance_valid(t) or not t.alive):

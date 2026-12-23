@@ -269,6 +269,18 @@ func load_up(on: Champion, at := Vector3(2, 0, 0)) -> void:
 
 func test_full_load() -> void:
 	reset()
+	load_up(foe)
+	foe.hp = 30.0
+	run(1.0)
+	check(not foe.alive, "a press can kill")
+	foe.revive_now()
+	check(foe.targetable and foe.carry == null, "and they come back as a normal target")
+	reset()
+	load_up(foe)
+	c.apply_fright(foe2, 0.1)
+	check(kit.holding == CompactorKit.NOBODY and foe.targetable, "fright frees them")
+	c.cleanse(0.0)
+	reset()
 	check(not c.cast("R", foe.global_position), "nobody in range, no cast")
 	foe.global_position = Vector3(2, 0, 0)
 	check(c.cast("R", foe.global_position) and foe.targetable, "Full Load winds up first")

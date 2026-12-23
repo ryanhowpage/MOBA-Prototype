@@ -25,8 +25,9 @@ var _drawn := {}
 
 # --------------------------------------------------------------- Wing Dust
 
-func attack_landed(t, _amount: float) -> void:
-	add_dust(t)
+func attack_landed(t, amount: float) -> void:
+	if amount > 0.0:
+		add_dust(t)
 
 
 func ability_hit(t) -> void:
@@ -150,6 +151,8 @@ func _drift(a: AbilityData, point: Vector3) -> void:
 
 
 func _landed(a: AbilityData) -> void:
+	if glide == null:
+		glide = {}
 	_dust_below()
 	glide = null
 	var best = null
@@ -192,10 +195,6 @@ func tick(_delta: float) -> void:
 
 
 func died(_killer) -> void:
-	glide = null
-
-
-func controlled(_what: String) -> void:
 	glide = null
 
 

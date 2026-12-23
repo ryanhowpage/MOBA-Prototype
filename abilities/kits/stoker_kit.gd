@@ -147,23 +147,25 @@ func attack_landed(t, _amount: float) -> void:
 		return
 	var a: AbilityData = c.abilities["Q"]
 	var far: float = _swing.reach
+	# Kept here: a reflected hit can kill him before the arc is through.
+	var share: float = _swing.share
 	var dir: Vector3 = t.global_position - c.global_position
 	dir.y = 0.0
 	dir = dir.normalized() if dir.length() > 0.01 else c.global_basis.z
-	moment("swing", "Q", null, c.global_position, {"r": far, "px": dir.x, "pz": dir.z, "n": _swing.share})
+	moment("swing", "Q", null, c.global_position, {"r": far, "px": dir.x, "pz": dir.z, "n": share})
 	if t.alive and not t.is_ward:
-		_burn(t, a)
+		_burn(t, a, share)
 	for u in Game.enemies_of(c.team):
 		if u != t and u.alive and u.targetable and u.is_proc_target() and ConeEffect.covers(c.global_position, dir, far, a.cone_angle, u.global_position, u.radius):
-			_burn(u, a)
+			_burn(u, a, share)
 	_swing = {}
 	_set_reach()
 
 
-func _burn(u, a: AbilityData) -> void:
+func _burn(u, a: AbilityData, share: float) -> void:
 	if u is Champion:
 		_scorched[u] = Game.match_time
-	AbilityRunner.hit(c, u, load_damage(u) * _swing.share, a)
+	AbilityRunner.hit(c, u, load_damage(u) * share, a)
 
 
 # -------------------------------------------------------------------- Coal

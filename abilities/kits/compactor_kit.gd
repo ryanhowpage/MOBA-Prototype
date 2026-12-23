@@ -40,7 +40,8 @@ var _show: CompactorHoldFx
 
 func held() -> Champion:
 	for u in Carry.riders_of(c):
-		return u
+		if u.carry.mode == Carry.INSIDE:
+			return u
 	return null
 
 
@@ -196,6 +197,10 @@ func _let_go(u: Champion, why: String) -> void:
 		u.apply_slow(_load.num("out_slow"), _load.num("out_slow_time"))
 		_put_out(u, _load.num("toss"), _load.speed, true)
 	else:
+		if why == "fountain":
+			# Set down on the side away from the fountain, not deeper into it.
+			var pad: Vector3 = Game.map_info.get(c.team, {}).get("fountain", c.spawn_point)
+			_aim = c.global_position * 2.0 - pad
 		_put_out(u, 0.0, _load.speed, true)
 
 

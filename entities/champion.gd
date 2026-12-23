@@ -1229,6 +1229,9 @@ func teleport_to(at: Vector3) -> void:
 	# teleports are not blinks.
 	if not puppet and not Construct.barriers.is_empty() and alive and Game.flat_dist(global_position, at) <= 12.0:
 		at = Construct.clip_blink(global_position, at)
+	# A blink takes a rider off; nobody is pulled back into the seat.
+	if carry != null and not puppet and not carry.locks():
+		carry.finish("leave")
 	super.teleport_to(at)
 	reset_model_motion()
 
@@ -2196,7 +2199,7 @@ func hard_over_winding() -> bool:
 ## the locks a kit puts on itself, so a roll or a hold can be let go early.
 func _kit_recast_open(key: String) -> bool:
 	return kit != null and _recast_until.get(key, 0.0) > Game.match_time and abilities.has(key) and abilities[key].is_kit() \
-		and alive and not in_stasis() and not knocked and not is_stunned() and not is_silenced() and not is_taunted() \
+		and alive and not in_stasis() and not knocked and not is_stunned() and not is_silenced() and not is_taunted() and not is_frightened() \
 		and not (carry != null and carry.locks()) and not (is_grounded() and abilities[key].recast_moves_caster()) \
 		and kit.can_use(key, abilities[key])
 
@@ -5046,6 +5049,11 @@ func _respawn() -> void:
 	mana = max_mana
 	_last_pos = spawn_point
 	visible = true
+	# Whatever hid them (inside someone, just called back) ended with the death.
+	if carry != null:
+		carry.finish("rider")
+	safe_until = 0.0
+	targetable = true
 	Game.emit_fx("respawn", self)
 	ReactorPage.on_respawn(self)
 	if kit != null:

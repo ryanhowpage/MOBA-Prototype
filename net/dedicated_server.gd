@@ -327,7 +327,7 @@ signal disconnected
 ## 200: Voyager Test only: Sapper, Gemini (the twin unit), Airlock, Launchpad and
 ##      Flyby state and effects. Far above DEV's numbers so the two never look
 ##      compatible; take DEV's next free number when these Voyagers join DEV.
-const PROTOCOL_VERSION := 200
+const PROTOCOL_VERSION := 201
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).

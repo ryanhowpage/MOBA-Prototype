@@ -50,6 +50,12 @@ static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector
 	# Nobody rides someone who is being carried: no chains, no circles.
 	if by is Champion and by.carry != null:
 		return null
+	var hostile: bool = by.team != who.team
+	var riders := riders_of(who)
+	# A friend can't pick up someone who is holding somebody inside. An enemy's
+	# grab makes them let go first (controlled, below).
+	if not hostile and riders.any(func(u): return u.carry.mode == INSIDE):
+		return null
 	var k := Carry.new()
 	k.rider = who
 	k.host = by
@@ -65,8 +71,11 @@ static func start(who: Champion, by, how: int, seconds: float, at_seat := Vector
 	who.cancel_charge()
 	who.end_beam_channel()
 	who.carry = k
-	if by.team != who.team and k.locks():
+	if k.locks():
 		who._kit_controlled("carry")
+	for u in riders:
+		if k.locks() and u.carry != null and u.carry.host == who:
+			u.carry.finish("host")
 	if how == INSIDE:
 		who.targetable = false
 	k.follow()

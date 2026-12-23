@@ -1089,16 +1089,16 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)
 	_after_hit(dealt, src, kind)
-	if sleep_time > 0.0 and dealt > 0.0 and src != null and not (Unit.pending_source is String and Unit.pending_source == "dot"):
-		_woken_by(src)
-		if not alive:
-			return dealt
 	if hp <= 0.0 and alive and _on_lethal(source):
 		# Saved (Mirage's Shimmer): it stays at 1 health.
 		hp = maxf(hp, 1.0)
 	if hp <= 0.0:
 		hp = 0.0
 		die(source)
+		return dealt
+	# Last, so a killing hit is its own kill and not the wake-up bonus's.
+	if sleep_time > 0.0 and dealt > 0.0 and src != null and not (Unit.pending_source is String and Unit.pending_source == "dot"):
+		_woken_by(src)
 	return dealt
 
 
@@ -1235,6 +1235,8 @@ func apply_taunt(src, duration: float) -> void:
 			(self as Champion).end_beam_channel()
 	taunt_by = src
 	taunt_time = maxf(taunt_time, cc_duration(duration))
+	if self is Champion:
+		(self as Champion)._kit_controlled("taunt")
 	cancel_attack()
 	mark_cc(src, taunt_time, true)
 	if KlaxonKit.owns(src):
