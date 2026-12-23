@@ -1892,6 +1892,8 @@ func _on_effects(effects: Array) -> void:
 					FrameLog.note_event(ev)
 				if ev.e in ["cast", "channel_cancel"]:
 					_remote_beam_pose(ev)
+				if ev.e == "monster_died":
+					JungleCamp.note_death(ev)
 				if ev.e == "red_alert_result":
 					var ring := get_node_or_null("RedAlert%d" % int(ev.ring_id)) as AreaEffect
 					if ring != null:

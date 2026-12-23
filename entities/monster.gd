@@ -9,6 +9,10 @@ var home := Vector3.ZERO
 var leash_radius := 9.0
 ## The camp it belongs to (entities/jungle_camp.gd); camp-mates aggro together.
 var camp = null
+## Online puppets: the camp it was first seen at, and whether the server said
+## it died (the puppet can outlive that by a moment). See JungleCamp.
+var seen_camp = null
+var fell := false
 var _resetting := false
 var _model_id := "minor_a"
 var _lead := false

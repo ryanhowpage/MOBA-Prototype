@@ -415,13 +415,19 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 	# Brush stays off the lane plating and (Relay Prime) out of the river
 	# where it meets a lane, so nobody standing on a lane or in a river mouth
 	# goes invisible. Brush out in the river (away from lanes) is on purpose,
-	# and so are the strips across the river by the mid crossing.
+	# and so are the strips across the river (MapLayout.river_clouds): by the
+	# mid crossing, and just before each side lane's corner.
 	# Edges are sampled every 0.5 m, so a patch can't cross a lane between
 	# its corners.
 	var on_lane := 0
 	var river_half := -1.0
+	var strips := []
 	if map == "prime":
-		river_half = (Game.map_info["layout"] as MapLayout).river_width * 0.5
+		var layout: MapLayout = Game.map_info["layout"]
+		river_half = layout.river_width * 0.5
+		for poly in layout.river_clouds:
+			strips.append(poly)
+			strips.append(PackedVector2Array(Array(poly).map(func(v: Vector2) -> Vector2: return -v)))
 	for poly in Game.clouds:
 		for i in poly.size():
 			var a: Vector2 = poly[i]
@@ -436,12 +442,10 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 					if d < l.width * 0.5:
 						on_lane += 1
 						print("  %s: brush at %s is on the %s lane" % [map, p, l.name])
-					# Ryan (12/10): on Relay Prime the river mouths at the mid
-					# crossing get a brush strip on purpose, so only the side
-					# lanes' mouths must stay clear.
+					# The mid crossing's mouths may hold jungle brush too.
 					if l.name != "Middle":
 						near_lane = near_lane or d < l.width * 0.5 + RIVER_MOUTH
-				if river_half > 0.0 and near_lane and absf(q.x - q.y) * 0.70710678 < river_half:
+				if river_half > 0.0 and not strips.has(poly) and near_lane and absf(q.x - q.y) * 0.70710678 < river_half:
 					on_lane += 1
 					print("  %s: brush at %s is in a river mouth" % [map, p])
 	_check(on_lane == 0, "%s: no brush patch reaches onto a lane%s" % [map, " or a river mouth" if river_half > 0.0 else ""])
@@ -471,9 +475,10 @@ func _side_brush_flush(map: String) -> void:
 	_check(gaps == 0, "%s: the side lane and river brush reaches its walls" % map)
 
 
-## Relay Prime: every brush patch by the middle lane fills its opening. Going
-## along the lane from the patch's middle, at every depth, the brush only
-## ends inside a wall, so there is no open strip between the two.
+## Relay Prime: every brush patch by the middle lane fills its opening, and so
+## do the strips across the river before the side lanes' corners. Going along
+## the middle lane's direction from the patch's middle, at every depth, the
+## brush only ends inside a wall, so there is no open strip between the two.
 func _mid_brush_flush(map: String) -> void:
 	if map != "prime":
 		return
@@ -491,7 +496,7 @@ func _mid_brush_flush(map: String) -> void:
 			near = minf(near, absf(v.dot(off)))
 			far = maxf(far, absf(v.dot(off)))
 			mid += v.dot(along) / poly.size()
-		if near > 9.0:
+		if near > 9.0 and not (near > 70.0 and absf(mid) < 1.0):
 			continue
 		patches += 1
 		var side := signf(poly[0].dot(off))
@@ -505,7 +510,7 @@ func _mid_brush_flush(map: String) -> void:
 					gaps += 1
 					print("  %s: open ground beside the brush at %s" % [map, p])
 			depth += 0.25
-	_check(patches == 6 and gaps == 0, "%s: all %d mid lane brush patches reach the walls on both sides" % [map, patches])
+	_check(patches == 8 and gaps == 0, "%s: all %d mid lane and river brush patches reach the walls on both sides" % [map, patches])
 
 
 ## Behind each base (toward the deck's corner) the wall leaves no walled-off

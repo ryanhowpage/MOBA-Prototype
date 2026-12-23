@@ -106,15 +106,6 @@ static func beacon_sees(team: int, p: Vector2) -> bool:
 	return false
 
 
-func _really_up() -> bool:
-	if data != null:
-		return is_alive()
-	for u in Game.units:
-		if is_instance_valid(u) and u is Monster and u.alive and u.model_id() == "prism_koi" and u.get_meta("net_seen", true) and in_half(Vector2(u.global_position.x, u.global_position.z)):
-			return true
-	return false
-
-
 func _on_monster_died(m, killer) -> void:
 	super(m, killer)
 	if not is_instance_valid(killer) or not Game.is_team(killer.team):
