@@ -74,8 +74,8 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 1.7, "breath": 1.5, "sway_rate": 0.8, "sway": 0.9,
 		"fidget": "settle", "fidget_every": 7.0, "fidget_len": 1.8, "bounce": 0.7,
-		"hip_roll": 0.5, "swagger": 1.0, "nod": 0.3, "tilt": 0.2, "atk_lean": 0.5,
-		"atk_twist": 0.0, "atk_follow": 3.0, "cast_snap": 2.6, "cast_accent": "twist",
+		"hip_roll": 0.5, "swagger": 1.0, "nod": 0.3, "tilt": 0.2, "atk_lean": 0.0,
+		"atk_twist": 0.0, "atk_follow": 2.4, "cast_snap": 2.6, "cast_accent": "twist",
 		"cast_amp": 0.3,
 	})
 	head.position += Vector3(0, 0.02, 0.05)
@@ -136,9 +136,68 @@ func _lay(at: Vector3, along: Vector3, face: Vector3, w := 1.0) -> void:
 	_shovel.transform = to if w >= 1.0 else _shovel.transform.interpolate_with(to, w)
 
 
-func _pose(_delta: float) -> void:
+# The shared player clears attack and cast weights before the first fall
+# frame. Keep the outgoing pose for that transition and for interrupted casts.
+var _last_cast := ""
+var _last_pulse := 0.0
+var _from_hips: Transform3D
+var _from_torso: Transform3D
+var _from_head: Basis
+var _from_shovel: Transform3D
+var _from_scuttle: Transform3D
+var _from_door := 0.0
+var _from_free := 0.0
+var _from_hand: Vector3
+var _from_slide := 0.0
+var _from_leg_l: Basis
+var _from_leg_r: Basis
+var _cut := false
+var _cold := 0.0
+
+
+func _remember_pose() -> void:
+	_from_hips = hips.transform
+	_from_torso = torso.transform
+	_from_head = head.basis
+	_from_shovel = _shovel.transform
+	_from_scuttle = _scuttle.transform
+	_from_door = _door.rotation.y
+	_from_free = _free
+	_from_hand = _free_at
+	_from_slide = _slide
+	_from_leg_l = leg_l.basis
+	_from_leg_r = leg_r.basis
+
+
+func _blend_from(w: float) -> void:
+	hips.transform = _from_hips.interpolate_with(hips.transform, w)
+	torso.transform = _from_torso.interpolate_with(torso.transform, w)
+	head.basis = _from_head.slerp(head.basis, w)
+	_shovel.transform = _from_shovel.interpolate_with(_shovel.transform, w)
+	_scuttle.transform = _from_scuttle.interpolate_with(_scuttle.transform, w)
+	_door.rotation.y = lerpf(_from_door, _door.rotation.y, w)
+	_free_at = _from_hand.lerp(_free_at, w)
+	_free = lerpf(_from_free, _free, w)
+	_slide = lerpf(_from_slide, _slide, w)
+	leg_l.basis = _from_leg_l.slerp(leg_l.basis, w)
+	leg_r.basis = _from_leg_r.slerp(leg_r.basis, w)
+
+
+func _pose(delta: float) -> void:
+	if dying and death_t == 0.0:
+		_remember_pose()
+	elif cast_pulse > 0.0 and (cast_key != _last_cast or cast_pulse > _last_pulse):
+		_cut = _last_pulse > 0.0
+		if _cut:
+			_remember_pose()
+	_last_cast = cast_key
+	_last_pulse = cast_pulse
 	pose_humanoid()
+	_pack.position = Vector3(0, 0.50, -0.36)
+	_pack.rotation = Vector3.ZERO
+	_scuttle.position = Vector3(0.33, 0.06, 0.02)
 	_free = 0.0
+	_free_at = Vector3.ZERO
 	_slide = 0.0
 	_lay(Vector3(0.03, 0.34, 0.36), Vector3(0.80, 0.62, 0.10), Vector3(-0.12, -0.05, 1.0))
 	_door.rotation = Vector3.ZERO
@@ -158,86 +217,117 @@ func _pose(_delta: float) -> void:
 	# Loaded or burning, the edge is white hot and he swings with all of it.
 	var k := _kit()
 	var hot_now := k != null and k.hot()
-	_big = 1.0 if hot_now else maxf(_big - _delta * 3.0, 0.0)
+	if hot_now or attack_kick <= 0.0:
+		_big = 1.0 if hot_now else 0.0
 	if hot_now:
 		hot += 2.2
 	if k != null and k.burning > 0.0:
 		fire += 2.5
 	elif k != null and k.cold > 0.0:
 		fire = 0.25
-	# A furnace on the back: he leans into its weight.
-	torso.rotation.x += 0.07
-	head.rotation.x -= 0.05
+	_cold = move_toward(_cold, 1.0 if k != null and k.cold > 0.0 else 0.0, delta * 2.8)
 	var pace := minf(stride_scale, 1.0)
 	var roll := sin(gait_phase - 0.42) * pace
 	var thump := sin(2.0 * gait_phase - 0.81) * pace
-	var breath := sin(1.7 * time) * idle_weight()
-	_shovel.position += Vector3(0.012 * roll, 0.012 * thump + 0.006 * breath, 0.0)
-	_shovel.rotation.z += 0.05 * roll + 0.012 * breath
-	_apron.rotation = Vector3(0.0, 0.0, 0.12 * roll)
-	_scuttle.rotation = Vector3(0.28 * sin(gait_phase - 0.9) * pace, 0.0, 0.06 + 0.10 * pace)
+	var breath := sin(1.7 * time) * idle_weight() if not dying else 0.0
+	var hitch := flourish() if not dying else 0.0
+	var hoist := hitch * sin((flourish_t() - 0.30) * TAU)
+	var sag := _cold * idle_weight() if not dying else 0.0
+	torso.rotation.x += 0.07 + 0.10 * pace - 0.05 * breath - 0.17 * hoist + 0.23 * sag
+	torso.rotation.z += 0.07 * roll - 0.10 * hitch
+	head.rotation.x += -0.05 - 0.10 * pace + 0.12 * sag + 0.10 * hoist
+	_pack.position.y += 0.10 * hoist + 0.015 * breath - 0.025 * thump
+	_pack.rotation.z = -0.065 * roll + 0.08 * hitch
+	_shovel.position += Vector3(0.015 * roll, 0.09 * pace + 0.014 * thump + 0.025 * breath + 0.05 * hoist - 0.06 * sag, -0.028 * pace)
+	_shovel.rotation.z += 0.045 * roll + 0.045 * breath - 0.22 * hitch + 0.24 * sag
+	_apron.rotation.z = 0.17 * roll
+	_scuttle.rotation = Vector3(0.38 * sin(gait_phase - 0.9) * pace, 0.0, 0.06 + 0.10 * pace)
 
 	# The swing: the blade drops back past his left hip on the wind-up and
 	# comes round flat to his right as the hit lands.
-	var hit := ease01(attack_kick / 0.8)
-	var back := windup_blend * (1.0 - ease01(attack_kick / 0.4))
-	_swing(back, hit, ease01((1.0 - attack_kick) / 0.5), _big)
+	var cast_in := ease01(cast_t() / 0.16) * cast_env()
+	var hit := ease01(attack_kick / 0.62)
+	var back := windup_blend * (1.0 - hit)
+	var swing := 1.0 - cast_in if cast_key != "Q" else 1.0
+	_swing(back * swing, hit * swing, ease01((0.91 - attack_kick) / 0.40), _big)
 	hot += 1.2 * back + 1.6 * hit
 
 	var t := cast_t()
-	var env := cast_env()
+	var env := ease01(t / 0.10) * cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
 			# The load catches: he heaves the blade back over his shoulder,
 			# ready for the swing, which is the attack itself.
-			if attack_kick <= 0.0:
-				_swing(env, 0.0, 0.0, 1.0)
-			_brace(env)
+			var lift := env * (1.0 - hit) * (1.0 - back)
+			var heave := ease01((t - 0.05) / 0.15)
+			_lay(Vector3(0.11, 0.24 + 0.24 * heave, 0.32), Vector3(0.9, -0.20 + 0.62 * heave, -0.56 * heave), Vector3(0.32, 0.50, 1.0), lift)
+			torso.rotation.y += (0.15 + 0.57 * heave) * lift
+			torso.rotation.x += (0.32 - 0.46 * heave) * lift
+			head.rotation.y -= 0.52 * lift
+			_brace(lift * (1.0 - 0.52 * heave))
 			hot += 3.0 * env
 			fire += 0.8 * env
 		"W":
 			# Dig in, then heave: the blade comes up from the floor and stops
 			# dead at chest height while the coals fly on.
-			var heave := ease01((t - 0.02) / 0.26)
-			var at := Vector3(0.05, 0.10, 0.42).lerp(Vector3(-0.02, 0.44, 0.56), heave)
-			var along := Vector3(0.45, -0.75, 0.75).slerp(Vector3(0.10, 0.30, 1.0).normalized(), heave) if heave > 0.0 else Vector3(0.45, -0.75, 0.75)
+			var fling := ease01((t - 0.09) / 0.11)
+			var tip := ease01((t - 0.20) / 0.30)
+			var at := Vector3(0.13, 0.31, 0.34).lerp(Vector3(0.04, 0.55 - 0.16 * tip, 0.50), fling)
+			var along := Vector3(0.48, -0.54, 0.80).lerp(Vector3(0.15 - 0.52 * tip, 0.50 - 0.40 * tip, 1.0), fling)
 			_lay(at, along, Vector3(0.0, 1.0, 0.25), env)
-			torso.rotation.x += lerpf(0.36, 0.04, heave) * env
-			torso.rotation.y += lerpf(0.30, -0.16, heave) * env
-			head.rotation.y -= lerpf(0.22, -0.10, heave) * env
+			_slide = lerpf(_slide, -0.17, env)
+			torso.rotation.x += (0.43 - 0.55 * fling + 0.18 * tip) * env
+			torso.rotation.y += (0.32 - 0.49 * fling - 0.22 * tip) * env
+			head.rotation.y -= (0.22 - 0.32 * fling) * env
 			_load.scale = Vector3.ONE * maxf(1.0 - ease01((t - 0.10) / 0.06) * minf(cast_pulse * 8.0, 1.0), 0.001)
 			_brace(env)
 			hot += 1.5 * env
 		"E":
 			# One haul on the whistle chain, elbow down, chest out.
-			var pull := ease01(t / 0.22)
+			var pull := ease01((t - 0.08) / 0.12)
+			var drive := ease01((t - 0.21) / 0.32)
 			_free = env
-			_free_at = Vector3(0.44, 0.88, -0.02).lerp(Vector3(0.42, 0.52, 0.10), pull)
-			_lay(Vector3(-0.16, 0.24, 0.34), Vector3(0.62, 0.70, 0.34), Vector3(-0.2, 0.0, 1.0), env)
-			torso.rotation.x += (-0.16 + 0.12 * pull) * env
-			torso.rotation.z -= 0.10 * pull * env
+			_free_at = Vector3(0.36, 0.85, -0.25).lerp(Vector3(0.56, 0.34, 0.12), pull)
+			_lay(Vector3(-0.24, 0.45, 0.30), Vector3(-0.38, 0.87, 0.28), Vector3(-0.2, 0.0, 1.0), env)
+			torso.rotation.x += (-0.10 - 0.20 * pull + 0.62 * drive) * env
+			torso.rotation.z -= 0.20 * pull * env
+			torso.rotation.y -= (0.34 - 0.56 * drive) * env
 			head.rotation.x -= 0.16 * env
 			_whistle.rotation.x = 0.5 * pull * env
 			fire += 1.6 * env
 		"R":
 			# Door open, the scuttle tipped in over the shoulder, then the
 			# shovel driven down as everything catches.
-			var toss := ease01(t / 0.30)
-			var slam := ease01((t - 0.42) / 0.16)
-			_door.rotation.y = 1.9 * ease01(t / 0.10) * env
-			_free = env * (1.0 - slam)
-			_free_at = Vector3(0.46, 0.30, 0.18).lerp(Vector3(0.40, 0.92, -0.10), toss)
-			_scuttle.rotation.x -= 0.5 * sin(PI * clampf(t / 0.4, 0.0, 1.0)) * env
-			_lay(Vector3(-0.20, 0.26, 0.36).lerp(Vector3(0.02, 0.42, 0.40), slam),
-				Vector3(0.40, 0.90, 0.20).lerp(Vector3(0.14, 1.0, 0.16), slam), Vector3(-0.2, 0.0, 1.0), env)
-			torso.rotation.x += (-0.20 * toss + 0.42 * slam) * env
-			torso.rotation.y += 0.22 * toss * (1.0 - slam) * env
-			head.rotation.x -= 0.24 * toss * (1.0 - slam) * env
+			var toss := ease01((t - 0.055) / 0.145)
+			var slam := ease01((t - 0.31) / 0.22)
+			var pour := toss * (1.0 - slam)
+			_door.rotation.y = -2.15 * env * (1.0 - 0.32 * slam)
+			_free = env * (1.0 - ease01((t - 0.53) / 0.17))
+			torso.rotation.x += (-0.33 * toss + 0.74 * slam) * env
+			torso.rotation.y += (0.55 * pour - 0.24 * slam) * env
+			head.rotation.x -= 0.31 * pour * env
+			var bucket := Vector3(0.33, 0.06, 0.02).lerp(torso.transform * Vector3(0.37, 1.04, -0.34), pour)
+			bucket.x += 0.32 * sin(PI * pour)
+			_scuttle.position = _scuttle.position.lerp(bucket, env)
+			_scuttle.rotation.x -= 2.35 * ease01((pour - 0.52) / 0.48) * env
+			_free_at = torso.transform.affine_inverse() * _scuttle.position + Vector3(0.05, 0.10, 0.04)
+			_lay(Vector3(-0.28, 0.52, 0.34).lerp(Vector3(-0.08, 0.42, 0.34), slam),
+				Vector3(-0.50, 0.82, 0.20).lerp(Vector3(0.46, 0.22, 0.9), slam), Vector3(-0.2, 0.0, 1.0), env)
 			_brace(env * slam)
 			fire += 4.0 * env
 			hot += 3.0 * env * slam
+	if _cut and cast_pulse > 0.0 and t < 0.14:
+		_blend_from(ease01(t / 0.14))
 	_fire_mat.emission_energy_multiplier = fire
 	_hot_mat.emission_energy_multiplier = hot
+	if dying:
+		# The base pose keeps breathing after death. Give the fall a fixed
+		# destination, independent of the clock and the last stride.
+		hips.position = Vector3(0, hip_height, 0)
+		hips.rotation = Vector3.ZERO
+		torso.rotation = Vector3.ZERO
+		leg_l.position.y = 0.0
+		leg_r.position.y = 0.0
 	_apron_on_legs()
 	_hold()
 
@@ -246,16 +336,31 @@ func _pose(_delta: float) -> void:
 ## from 0 to 1 (`go`). `big` 0 is an attack, 1 is Shovel Load.
 func _swing(back: float, hit: float, go: float, big: float) -> void:
 	if back > 0.0:
-		_lay(Vector3(0.16, 0.30, 0.28), Vector3(1.0, 0.28 - 0.2 * big, -0.50), Vector3(0.35, 0.1, 1.0), back)
-		torso.rotation.y += (0.50 + 0.25 * big) * back
-		torso.rotation.x += 0.06 * back
-		head.rotation.y -= (0.42 + 0.15 * big) * back
+		_lay(Vector3(0.16, 0.30, 0.28), Vector3(1.0, 0.18 - 0.26 * big, -0.50), Vector3(0.35, 0.1, 1.0), back)
+		hips.rotation.y += 0.18 * back
+		torso.rotation.y += (0.36 + 0.22 * big) * back
+		torso.rotation.x += 0.10 * back
+		head.rotation.y -= (0.45 + 0.15 * big) * back
 	if hit > 0.0:
-		var a := lerpf(-0.55, 0.75 + 0.2 * big, go)
-		_lay(Vector3(-0.06 - 0.10 * sin(a), 0.30 - 0.05 * big, 0.42), Vector3(-sin(a), 0.02, cos(a)), Vector3(-cos(a), 0.25, -sin(a)), hit)
-		torso.rotation.y += lerpf(0.35, -0.45 - 0.2 * big, go) * hit
-		torso.rotation.x += (0.16 + 0.10 * big) * hit
-		head.rotation.y -= lerpf(0.30, -0.38 - 0.15 * big, go) * hit
+		# Lead with the belt. Keep the cutting edge level through contact,
+		# then let the blade carry the shoulders round past the other knee.
+		var arc := (1.28 + 0.38 * big) * go
+		var dip := 0.60 + 0.08 * big
+		var pitch := lerpf(dip, 0.20, go)
+		var turn := -0.17 - (0.48 + 0.17 * big) * go
+		hips.rotation.y -= 0.17 * hit
+		torso.rotation.y += (turn + 0.17) * hit
+		torso.rotation.x = lerpf(torso.rotation.x, pitch, hit)
+		head.rotation += Vector3(-0.65 * pitch, -0.78 * turn, 0) * hit
+		var frame := Basis(Vector3.RIGHT, -pitch)
+		var along := frame * Vector3(sin(-arc - turn), 0.02 - 0.10 * big, cos(-arc - turn))
+		var at := frame * Vector3(0.16, 0.22 - 0.05 * big, 0.98)
+		at = at.lerp(Vector3(-0.14, 0.43, 0.30), go)
+		_lay(at, along, Vector3(-cos(arc + turn), 0.18, -sin(arc + turn)), hit)
+		_slide = lerpf(-0.32, -0.12, go) * hit
+	var plant := 0.34 * back + hit * (1.0 - 0.38 * go)
+	hips.position.z += 0.40 * plant * (1.0 - move_blend)
+	_brace(plant)
 
 
 ## Knees bent, left foot ahead, the feet kept on the floor.
@@ -283,6 +388,11 @@ func _motion() -> void:
 func _hold() -> void:
 	if _grip_l == null:
 		return
+	# A low carry can put the rear palm just beyond full extension.
+	# Draw the handle in with the shoulder instead of losing the grip.
+	if time > 0.0 and not dying:
+		var reach := _shovel.transform * Vector3(0, GRIP_R, 0) - arm_r.position
+		_shovel.position += reach.limit_length(LIMB * 1.985 + 0.045) - reach
 	var shaft := _shovel.transform
 	_bend(arm_r, _reach_r, _fore_r, _grip_r, shaft * Vector3(0, GRIP_R, 0), ELBOW_R)
 	_bend(arm_l, _reach_l, _fore_l, _grip_l, (shaft * Vector3(0, GRIP_L + _slide, 0)).lerp(_free_at, _free), ELBOW_L)
@@ -326,6 +436,8 @@ func _death_extra(d: float) -> void:
 	# The mask is proud of the chest: chin up, and room for the apron and belt.
 	head.rotation.x = -0.55 * down
 	position.y += 0.07 * down
+	var release := ease01(d / 0.32)
+	_blend_from(release)
 	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
 	var chest := body * hips.transform * torso.transform
 	var fall := ease01((d - 0.10) / 0.42)
@@ -334,10 +446,12 @@ func _death_extra(d: float) -> void:
 	at.origin.y += 0.22 * sin(PI * fall) + 0.05 * sin(PI * clampf((d - 0.52) / 0.12, 0.0, 1.0))
 	_shovel.transform = chest.affine_inverse() * at
 	_load.scale = Vector3.ONE * maxf(1.0 - ease01((d - 0.35) / 0.15), 0.001)
-	_door.rotation.y = 1.7 * ease01((d - 0.52) / 0.16) - 0.15 * sin(PI * clampf((d - 0.68) / 0.12, 0.0, 1.0))
-	_free = ease01((d - 0.08) / 0.3)
-	_bend(arm_l, _reach_l, _fore_l, _grip_l, (_shovel.transform * Vector3(0, GRIP_L, 0)).lerp(Vector3(0.66, 1.00, 0.10), _free), ELBOW_L)
-	_bend(arm_r, _reach_r, _fore_r, _grip_r, (_shovel.transform * Vector3(0, GRIP_R, 0)).lerp(Vector3(-0.60, 1.08, 0.10), _free), ELBOW_R)
+	_door.rotation.y -= 1.85 * ease01((d - 0.52) / 0.16) - 0.15 * sin(PI * clampf((d - 0.68) / 0.12, 0.0, 1.0))
+	var spread := ease01((d - 0.08) / 0.3)
+	var palm := (_shovel.transform * Vector3(0, GRIP_L + _slide, 0)).lerp(_free_at, _free)
+	_bend(arm_l, _reach_l, _fore_l, _grip_l, palm.lerp(Vector3(0.66, 1.00, 0.10), spread), ELBOW_L)
+	_bend(arm_r, _reach_r, _fore_r, _grip_r, (_shovel.transform * Vector3(0, GRIP_R, 0)).lerp(Vector3(-0.60, 1.08, 0.10), spread), ELBOW_R)
 	_apron.rotation.x = 0.0
+	_hot_mat.emission_energy_multiplier = 1.3 * (1.0 - down)
 	_fire_mat.emission_energy_multiplier = 1.4 * (1.0 - ease01((d - 0.3) / 0.6))
 	_slot_mat.emission_energy_multiplier = 2.0 * (1.0 - ease01((d - 0.5) / 0.4))
