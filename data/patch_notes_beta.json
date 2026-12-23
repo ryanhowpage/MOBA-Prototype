@@ -18,6 +18,7 @@
 			"Systems: After The Basics, Voyager select opens on the Voyager you just learned. Before, it opened on the first one in the list.",
 			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out.",
 			"Systems: The DEV server moved to a faster machine. The DEV client switches to it by itself.",
+			"Systems: Fixed the shop's build guides: Railcharge pierces on every 4th attack, not every 5th, and Phase Drive brings your abilities back sooner after a takedown. It doesn't hide you.",
 			"Systems: Online, your own Voyager no longer gets pulled along or sideways when you turn or when a speed buff starts.",
 			"Systems: The match server does less work per update, which eases the sliding in online 5v5 matches once the waves are out.",
 			"Systems: The match server does about a fifth less work when all ten seats are players, so full lobbies run smoother."
