@@ -41,6 +41,7 @@ var roster := true
 var _tower_peak := [0, 0, 0]
 ## Any team has a tournament name, so the name tabs show.
 var _named := false
+var _rate := RedrawRate.new(20.0)
 
 
 ## The bar's size for the teams in play.
@@ -55,7 +56,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 func _clock_text() -> String:

@@ -54,6 +54,7 @@ var _art: Texture2D = null
 ## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
 var _fog := MinimapFog.new()
 var _fog_on := false
+var _rate := RedrawRate.new(30.0)
 
 
 func _ready() -> void:
@@ -75,7 +76,8 @@ func _process(delta: float) -> void:
 		_steering = false
 	if _drawing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_stroke()
-	queue_redraw()
+	if _rate.due(_dragging_camera or _steering or _drawing):
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
