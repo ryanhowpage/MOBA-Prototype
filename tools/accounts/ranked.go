@@ -1496,6 +1496,9 @@ func (s *service) rateMatch(tx *sql.Tx, m report) error {
 		}
 	}
 	_, e = tx.Exec("UPDATE ranked_matches SET state='done',ended_at=?,note='' WHERE id=?", now, id)
+	if e == nil && season < s.rules.Season.Number {
+		return s.payRankedSeasons(tx)
+	}
 	return e
 }
 

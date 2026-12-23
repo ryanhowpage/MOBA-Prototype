@@ -532,6 +532,27 @@ func TestRankedSeasons(t *testing.T) {
 	}
 }
 
+func TestLateSeasonWin(t *testing.T) {
+	f := rankedSetup(t, 10)
+	match := f.play()
+	f.s.rules.Season.Number = 2
+	if e := f.s.transact(context.Background(), func(tx *sql.Tx) error {
+		for _, id := range f.id {
+			if e := writeRanked(tx, id, "dev", 1, rankedPlayer{Rating: 1949, Uncertainty: .3, Rank: 3, Peak: 3, Matches: 20, Placements: 10}); e != nil {
+				return e
+			}
+		}
+		return f.s.payRankedSeasons(tx)
+	}); e != nil {
+		t.Fatal(e)
+	}
+	f.report(match, 0, nil)
+	var n int
+	if e := f.s.db.QueryRow("SELECT COUNT(*) FROM owned_items WHERE item='s1_ranked_galactic'").Scan(&n); e != nil || n != 5 {
+		t.Fatalf("%d Galactic rewards after late win, %v", n, e)
+	}
+}
+
 func TestRankedEntry(t *testing.T) {
 	f := rankedSetup(t, 1)
 	c := f.s.rules.Channels["dev"]
