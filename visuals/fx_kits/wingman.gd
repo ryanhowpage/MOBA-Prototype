@@ -1,11 +1,11 @@
 extends FxKit
-## Wingman's effects: orange tracers and muzzle sparks, foil strips that turn
+## Wingman's effects: amber tracers and muzzle sparks, foil strips that turn
 ## in the light, dotted formation lines, and little fighters that come down out
 ## of the sky, one for every ally.
 
-const TRACER := ["A8400A", "FF9A3D", "FFF2D8"]
-const LINE := ["8A4A18", "FFC27A", "FFF6E6"]
-const FOIL := Color("D9D3C4")
+const TRACER := ["A8560A", "FFAD3D", "FFF4D8"]
+const LINE := ["8A5518", "FFCB7A", "FFF6E6"]
+const FOIL := Color("F4EBD6")
 const FOIL_LIT := Color("FFF1D2")
 const SMOKE := [Color("4A4540"), Color("C9C0B2")]
 const PAINT := Color("F2DFB4")
@@ -142,7 +142,7 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			PilotFx.sparks(root, Color(TRACER[1]), Vector3(0, 2.2, 0) * sc, Vector3.UP, 18, 6.0, 0.16)
 			PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(10, 0.6 * sc, 0.85 * sc, 3.2, 0.6), 0.9, 0.45)
 		_:
-			PilotFx.sparks(root, Color(TRACER[1]), Vector3(0, 1.0, 0.8) * sc, Vector3(0, 0.2, 1), 6, 4.0, 0.1)
+			_flash(root, Vector3(0, 1.0, 0.8) * sc, Vector3(0, 0.6, 0.8), sc)
 
 
 ## Marker Burst: both guns hammer for as long as the line lasts.
@@ -176,7 +176,7 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 	RayFx.light(f, TRACER, [[Vector3(0, 0, -0.9) * sc, Vector3(0, 0, 2.2) * sc, 0.26 * sc, 0.0]], 0.22, {"flow": 18.0, "taper": 0.8})
 
 
-## A shield from him is a ring of orange dots closing on the ally: a formation.
+## A shield from him is a ring of amber dots closing on the ally: a formation.
 func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:
 	StrandFx.up(root, StrandFx.hoop(), LINE, [[Transform3D(Basis.from_scale(Vector3(0.95, 1, 0.95) * sc), Vector3(0, 0.25, 0)), 0.0, 0.16], [Transform3D(Basis.from_scale(Vector3(0.8, 1, 0.8) * sc), Vector3(0, 1.0, 0)), 0.07, 0.12]],
 		0.55, {"swell": Vector2(1.7, 1.0), "taper": 0.0, "beads": 14.0, "bead_speed": 0.6, "bead_power": 1.2})
@@ -251,11 +251,13 @@ func foil(zone) -> Node3D:
 	var life: float = maxf(zone.total, 0.5) + 0.3
 	for i in 3:
 		BeltFx.ring(look, strip(), FOIL, FOIL_LIT, 26 - 6 * i, zone.radius * (0.86 - 0.24 * i), life,
-			{"size": 0.36, "high_at": 0.75 + 0.55 * i, "rough_r": 0.4, "rough_y": 0.5, "speed": 0.9 + 0.35 * i, "from": 0.25, "open": 0.3, "shut": 0.3, "spin": 5.0, "bob": 0.15, "metal": 0.8, "glow": 0.35})
+			{"size": 0.36, "high_at": 0.75 + 0.55 * i, "rough_r": 0.4, "rough_y": 0.5, "speed": 0.9 + 0.35 * i, "from": 0.25, "open": 0.3, "shut": 0.3, "spin": 5.0, "bob": 0.15, "metal": 0.35, "glow": 1.1})
 	AbilityFx.particles(look, {"tex": "star", "col": FOIL_LIT, "pos": Vector3(0, 1.1, 0), "sphere": zone.radius * 0.8, "dir": Vector3.UP, "spread": 180.0, "speed": 0.3,
 		"amount": 26, "life": 0.5, "size": 0.16})
 	var deck := AbilityFx.ground_decal(look, Vector3.ZERO, FxCatalog.recipe("wingman:W"), zone.radius, Game.team_color(zone.team), "foil")
 	AbilityFx.mark_zone(deck, zone.team, null)
+	# It hurts nobody: the rim is pale foil, not the color of damage.
+	deck.set_shader_parameter("edge_color", FOIL_LIT)
 	deck.set_shader_parameter("intensity", 0.7)
 	look.set_meta(&"deck", deck)
 	return look
@@ -298,10 +300,10 @@ func present(kit, delta: float) -> void:
 			_aim_sight(n, wanted[key], delta)
 	if kit.on_wing() and AbilityFx._ok(kit.c.carry.host) and not is_instance_valid(kit.line):
 		var rider: Champion = kit.c
-		kit.line = StrandFx.cord(rider, kit.c.carry.host, 600.0, LINE, [], 0.13)
+		kit.line = StrandFx.cord(rider, kit.c.carry.host, 600.0, LINE, [], 0.24)
 		if kit.line != null:
-			kit.line.from_up = 0.95
-			kit.line.to_up = 0.95
+			kit.line.from_up = 1.75
+			kit.line.to_up = 1.95
 			kit.line.held = kit.on_wing
 			for l in kit.line.lines:
 				l.mat.set_shader_parameter("beads", 6.0)

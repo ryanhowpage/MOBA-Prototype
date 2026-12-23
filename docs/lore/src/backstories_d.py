@@ -107,6 +107,7 @@ BACK = {
 		"Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. The colonists lived by its edge, worked in its cold and told stories about it. When the star finally failed, the shadow stood up.",
 		"He follows the fight the way an eclipse follows an orbit: closer and closer until the light goes out, and everything behind him is safe in the dark. He soaks up the glare that heals his enemies and gives it to his own side as a shield, and he has never explained whose side that is.",
 	]),
+"wingman": dict(base="Corsa, the Free Port", ties="Ines Corrow and her daughter Tamsin", story=['Wingman flew second seat for the racer Ines Corrow for eleven seasons in Corsa, the free port inside a hollow comet where pilots race for prize money. The job of the second is to fly half a length behind the leader and block anyone who dives at them. At the Needle, on August 19, 3804, he saw a gap, left her wing and won by four tenths of a second. The pilot he should have blocked clipped her engine at the last turn. Corrow died before the rescue tug reached her.', 'He gave the prize to her daughter Tamsin and had her number, 2, painted over his own. He takes work from anyone who needs a second and asks for one thing in the contract: he does not lead. He has flown 340 jobs since the Needle and has not left a wing on any of them.']),
 "kessler": dict(
 	base="Kestrel salvage crews in the debris belts above both stations",
 	ties="Kestrel's salvagers fly her patterns; she thinks the cascade that made the belts is still going, just slowly.",

@@ -1063,6 +1063,20 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 
 **Ties:** Shares the dark with Solstice; Hush's silence follows Wane's shadow.
 
+## Wingman, The Second Seat
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Warden | Drifter | Corsa, the Free Port | None yet |
+
+**In-game lore:** A pilot in a tiny fighter who locks onto one ally's wing and flies with them. He left a wing once, to win a race, and the racer he should have covered died at the last turn. He has flown 340 jobs since and has not left a wing on any of them.
+
+Wingman flew second seat for the racer Ines Corrow for eleven seasons in Corsa, the free port inside a hollow comet where pilots race for prize money. The job of the second is to fly half a length behind the leader and block anyone who dives at them. At the Needle, on August 19, 3804, he saw a gap, left her wing and won by four tenths of a second. The pilot he should have blocked clipped her engine at the last turn. Corrow died before the rescue tug reached her.
+
+He gave the prize to her daughter Tamsin and had her number, 2, painted over his own. He takes work from anyone who needs a second and asks for one thing in the contract: he does not lead. He has flown 340 jobs since the Needle and has not left a wing on any of them.
+
+**Ties:** Ines Corrow and her daughter Tamsin
+
 ## Summit, The Highpoint Surveyor
 
 | Class | Faction | Base | Bonds |
