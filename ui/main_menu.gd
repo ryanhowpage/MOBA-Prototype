@@ -57,7 +57,9 @@ const BETA_SERVER := "64.177.126.159"
 const BETA_SERVER_PORT := 7778
 ## The LIVE server. The main client's Join screen starts filled in with it
 ## when the player has no saved address yet.
-const LIVE_SERVER := "149.28.122.181"
+const LIVE_SERVER := "64.177.8.184"
+## Where the LIVE server used to be: a saved one of these gives way to LIVE_SERVER.
+const OLD_LIVE_SERVERS: Array[String] = ["149.28.122.181"]
 const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
 ## How long Host Game keeps retrying its own server. A slow or busy computer
@@ -1465,12 +1467,18 @@ func _load_config() -> void:
 	if _is_beta_client() and BETA_SERVER != "" and str(cfg.get_value("join", "beta_server_seen", "")) != BETA_SERVER:
 		_address.text = BETA_SERVER
 		_port.value = BETA_SERVER_PORT
-	# Main client, nothing saved yet: start on the LIVE server.
-	if not _is_beta_client() and _address.text == "":
+	# Main client, nothing saved yet or saved before the LIVE server moved:
+	# start on the LIVE server.
+	if not _is_beta_client() and starts_on_live(_address.text):
 		_address.text = LIVE_SERVER
 		_port.value = LIVE_SERVER_PORT
 	if _address.text == "":
 		_address.text = "127.0.0.1"
+
+
+## True if the main client's saved address `saved` gives way to LIVE_SERVER.
+static func starts_on_live(saved: String) -> bool:
+	return saved == "" or saved in OLD_LIVE_SERVERS
 
 
 ## True in the DEV client (exported with a DEV preset; see BuildChannel).
