@@ -102,13 +102,9 @@ extends Resource
 @export var repair_node_respawn := 90.0
 @export var repair_node_heal_pct := 0.15
 @export var repair_node_radius := 1.2
-## Names of the four jungle quarters, in the order Terrain._quadrants copies
-## them: blue's west quarter (between the top and middle lanes), blue's south
-## (middle and bottom), red's east and red's north. A ping in a quarter with
-## nothing nearer to name says its name ("Danger: Drill Yard"). Empty: none.
-@export var quarter_names := PackedStringArray()
-## Where each quarter's landmark stands (map/looks/prime_landmarks.gd), in
-## blue's west quadrant and copied like the blocks: the middle of a big rock.
+## Where each jungle quarter's landmark stands (map/looks/prime_landmarks.gd),
+## in blue's west quadrant and copied like the blocks: the middle of a big
+## rock. Zero: none.
 @export var landmark_spot := Vector2.ZERO
 @export_group("Terrain")
 ## Asteroid rocks that block walking, as (x, z, radius), in blue's west

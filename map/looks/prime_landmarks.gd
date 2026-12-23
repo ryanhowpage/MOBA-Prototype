@@ -1,11 +1,9 @@
 class_name PrimeLandmarks
 extends RefCounted
 ## Relay Prime's four jungle landmarks: one on the big rock in the middle of
-## each jungle quarter, so players can tell the quarters apart at a glance and
-## call them by name. Drill Yard (left), Dish Field (top), Tank Farm (right)
-## and Cargo Deck (bottom); each has its name painted on its pad. The names
-## live in the layout (MapLayout.quarter_names), and pings use them
-## (core/pings.gd).
+## each jungle quarter, so players can tell the quarters apart at a glance: a
+## drill rig (left), receiver dishes (top), fuel tanks (right) and a container
+## yard (bottom). Scenery only: they have no names in the game (Ryan, 12/22).
 ##
 ## Pure presentation. A landmark is part of its rock's own mesh (one draw
 ## call, PrimeShaders.SOLID, fogged like the rest of the block's top), stands
@@ -21,7 +19,6 @@ const PAD_CLEAR := 0.9
 
 const PAD := Color("4B4F61")
 const PAD_DARK := Color("383B4A")
-const PAINT := Color("C9C3B4")
 const AMBER := Color("F0A040")
 const BONE := Color("B4AD9C")
 const RUST := Color("7D5A3C")
@@ -29,13 +26,11 @@ const PLUM := Color("66547A")
 const SLATE := Color("4D5C78")
 const HOLE := Color("08080C")
 
-static var _letters := {}
-
 
 ## Which quarter's landmark stands on block `poly` (0 left, 1 bottom, 2 right,
 ## 3 top, Terrain._quadrants' order), or -1.
 static func quarter_on(layout: MapLayout, poly: PackedVector2Array) -> int:
-	if layout.quarter_names.size() < 4:
+	if layout.landmark_spot == Vector2.ZERO:
 		return -1
 	var spots := Terrain._quadrants(layout.landmark_spot)
 	for i in 4:
@@ -50,12 +45,13 @@ static func build(st: SurfaceTool, layout: MapLayout, q: int, h: float) -> void:
 	# Local +z points down the screen, so every pad reads the same way up.
 	var at := Transform3D(Basis(), Vector3(spot.x, h + PAD_Y, spot.y))
 	_pad(st, at, h)
+	# The pieces are laid out round a point a little above the pad's middle.
+	at.origin.z += 0.9
 	match q:
 		0: _drill_yard(st, at)
 		1: _cargo_deck(st, at)
 		2: _tank_farm(st, at)
 		3: _dish_field(st, at)
-	_sign(st, at * Transform3D(Basis(), Vector3(0, 0.02, 3.75)), layout.quarter_names[q])
 
 
 ## The pad: a round plate in two tones with a worn painted edge.
@@ -258,38 +254,3 @@ static func _container(st: SurfaceTool, at: Transform3D, p: Vector3, size: Vecto
 		PrimeLook._box(st, at, p + Vector3(x, size.y + 0.01, 0), Vector3(0.07, 0.05, size.z * 0.86), c.darkened(0.25))
 	for x in [-0.5, 0.5]:
 		PrimeLook._box(st, at, p + Vector3(size.x * x, size.y * 0.5, 0), Vector3(0.09, size.y + 0.04, size.z + 0.05), c.darkened(0.4))
-
-
-## `text` painted flat on the pad, reading up the screen, centered on `at`.
-static func _sign(st: SurfaceTool, at: Transform3D, text: String) -> void:
-	for tri: PackedVector2Array in _letter_tris(text.to_upper()):
-		PrimeLook._tri(st, at * Vector3(tri[0].x, 0, tri[0].y), at * Vector3(tri[1].x, 0, tri[1].y), at * Vector3(tri[2].x, 0, tri[2].y),
-			Color(PAINT, 0.1), Vector3.UP)
-
-
-## The letters as flat triangles (x across, y down the screen), kept for the
-## next match.
-static func _letter_tris(text: String) -> Array:
-	if _letters.has(text):
-		return _letters[text]
-	var mesh := TextMesh.new()
-	mesh.font = load("res://art/fonts/ChakraPetch-Bold.ttf")
-	mesh.text = text
-	mesh.font_size = 64
-	mesh.pixel_size = 0.0135
-	mesh.depth = 0.0
-	mesh.curve_step = 6.0
-	var out := []
-	var arr := mesh.get_mesh_arrays()
-	if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_VERTEX] != null:
-		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var idx = arr[Mesh.ARRAY_INDEX]
-		var count: int = idx.size() if idx != null else v.size()
-		for i in range(0, count, 3):
-			var tri := PackedVector2Array()
-			for k in 3:
-				var p: Vector3 = v[idx[i + k]] if idx != null else v[i + k]
-				tri.append(Vector2(p.x, -p.y))
-			out.append(tri)
-	_letters[text] = out
-	return out

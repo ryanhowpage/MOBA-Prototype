@@ -1,8 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-28","title":"More brush on all three maps; landmarks and names for Relay Prime's jungle; Repair Nodes and camp countdowns on the minimap","notes":[
-			"New: Relay Prime's four jungle quarters have landmarks and names: Drill Yard on the left, Dish Field at the top, Tank Farm on the right and Cargo Deck at the bottom. A ping on open jungle floor now says which one you mean, such as Danger: Drill Yard.",
+		{"date":"2026-12-28","title":"More brush on all three maps; landmarks in Relay Prime's jungle; Repair Nodes and camp countdowns on the minimap","notes":[
+			"New: Each of Relay Prime's four jungle quarters has its own landmark on its biggest rock, so you can tell them apart: a drill rig on the left, dishes at the top, fuel tanks on the right and containers at the bottom.",
 			"New: The minimap shows Repair Nodes, lit or used, and counts down the last 60 seconds before a camp or a node is back. It only shows what your team has seen, so an enemy who clears a camp unseen doesn't give it away.",
 			"Relay Prime: Brush now crosses the river from wall to wall just before the top and bottom lanes. The Prism Koi stays out of it.",
 			"Relay Prime: Two more Repair Nodes, one in the empty pocket beside the bottom lane and one beside the top lane.",
