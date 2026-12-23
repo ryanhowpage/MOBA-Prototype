@@ -5852,9 +5852,11 @@ func round_trip_ms() -> float:
 	return _peer_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
 
 
-## Client: the newest single round trip measurement in ms, without the
-## averaging of round_trip_ms.
-func last_round_trip_ms() -> float:
+## Client: the round trip without its slow moments, in ms. ENet sets this once
+## every few seconds to the lowest that round_trip_ms reached meanwhile, so one
+## hitch such as loading doesn't raise it, and a connection that really gets
+## slower shows here some seconds later.
+func steady_round_trip_ms() -> float:
 	return _peer_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME)
 
 

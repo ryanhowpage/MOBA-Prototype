@@ -1,19 +1,11 @@
 extends Node
 ## Online, our own Voyager is only pulled toward the server when it really
 ## stood somewhere else (ClientWorld.path_offset), not when it walked the same
-## path a moment sooner or later, and one slow moment on the connection does
-## not throw off the round trip it compares with (ClientWorld._round_trip).
+## path a moment sooner or later.
 ##   godot --headless --path . res://tests/prediction_path_smoke.tscn
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var failures := 0
-
-
-class PingServer extends DedicatedServer:
-	var last_ms := 50.0
-
-	func last_round_trip_ms() -> float:
-		return last_ms
 
 
 func check(ok: bool, label: String) -> void:
@@ -45,21 +37,5 @@ func _ready() -> void:
 	var pull := ClientWorld.path_offset(path, Vector3(1.0, 0, 0.6), 200000, last)
 	check(pull.z > 0.5 and absf(pull.x) < 0.01, "the pull points at the server's place")
 	check(ClientWorld.path_offset([], Vector3(1, 0, 0), 0, Vector3.ZERO).is_equal_approx(Vector3(1, 0, 0)), "without a path it measures from where we stand")
-
-	var client := ClientWorld.new()
-	var net := PingServer.new()
-	client.net = net
-	for ms in [50.0, 52.0, 400.0, 48.0, 51.0]:
-		net.last_ms = ms
-		client._rtt_sampled_usec = -1000000
-		client._round_trip()
-	check(absf(client._round_trip() - 51.0) < 0.1, "one slow moment leaves the round trip alone (%.0f ms)" % client._round_trip())
-	for i in ClientWorld.RTT_SAMPLES:
-		net.last_ms = 90.0
-		client._rtt_sampled_usec = -1000000
-		client._round_trip()
-	check(is_equal_approx(client._round_trip(), 90.0), "a connection that got slower is followed")
-	client.free()
-	net.free()
 	print("ALL PASSED" if failures == 0 else "%d FAILED" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
