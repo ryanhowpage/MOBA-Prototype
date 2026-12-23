@@ -78,6 +78,9 @@ func next(delta: float) -> Array:
 			return []
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		# Both the count and the indices refer only to transferable clips.
+		clips = clips.filter(func(clip: PackedByteArray) -> bool:
+			return pieces(clip.size()) <= MAX_PIECES)
 		for i in clips.size():
 			for part in pieces(clips[i].size()):
 				_left.append([i, part])

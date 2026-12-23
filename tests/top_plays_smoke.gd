@@ -27,6 +27,7 @@ func _ready() -> void:
 	_early_parts()
 	_pause_clip()
 	_pause_seek()
+	_oversize()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -288,6 +289,25 @@ func _pause_seek() -> void:
 	Game.paused = false
 	var ward: Dictionary = after.spawns()[0]
 	_check(ward.life == 75.0 and ward.rl == 5.0 and ix.state_at(50.0).spawns()[0].life == 85.0, "W51: timers only age during active play")
+	net.free()
+
+
+func _oversize() -> void:
+	var reel := TopPlaysReel.new()
+	var large := PackedByteArray()
+	large.resize(TopPlaysReel.PIECE * TopPlaysReel.MAX_PIECES + 1)
+	var small := TopPlays.pack(_index().plays[0], ReplayState.new(), [])
+	reel.clips = [large, small]
+	reel.start("")
+	while not WorkerThreadPool.is_task_completed(reel._task):
+		OS.delay_msec(1)
+	var piece := reel.next(1.0)
+	var net := DedicatedServer.new()
+	net._match_over(0, [], 30, 100, true)
+	if not piece.is_empty():
+		net.callv("_top_play", piece)
+	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "W53: skip oversized clips before numbering")
+	reel.cancel()
 	net.free()
 
 
