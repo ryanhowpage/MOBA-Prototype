@@ -13,6 +13,7 @@
 			"Oort: Belt also stops homing ability shots, such as Beepis's Long Haul and Orrery's planet shots.",
 			"Oort: Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts.",
 			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out.",
+			"Systems: The DEV server moved to a faster machine. The DEV client switches to it by itself.",
 			"Systems: The match server does less work per update, which eases the sliding in online 5v5 matches once the waves are out."
 		]},
 		{"date":"2026-12-22","title":"A Death Recap; a tutorial for The Delta; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[
