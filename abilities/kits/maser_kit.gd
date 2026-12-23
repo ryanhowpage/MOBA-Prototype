@@ -192,8 +192,9 @@ func attack_landed(t, amount: float) -> void:
 	last = t
 	var before := count
 	count = mini(count + 1, int(pnum("steps")))
-	if count > before:
-		moment("passive_phase_%d" % ceili(5.0 * count / pnum("steps")), "passive", t)
+	# Every attack draws its beam; only a new step sounds.
+	var step := ceili(5.0 * count / pnum("steps"))
+	moment("passive_phase_%d" % step if count > before else "in_phase", "passive", t, Vector3.INF, {"n": step})
 
 
 func controlled(what: String) -> void:
@@ -240,7 +241,7 @@ func bot(ai, _hp_ratio: float) -> bool:
 	var near_gap: float = Game.flat_dist(c.global_position, near.global_position) if near != null else INF
 	# Kick away from a melee enemy, but never back into a tower's reach.
 	if near != null and near_gap <= 2.5 and near.projectile_speed <= 0.0 and c.can_cast("E"):
-		var away: Vector3 = c.global_position - c.global_position.direction_to(near.global_position) * num("E", "cast_range")
+		var away: Vector3 = c.global_position - c.global_position.direction_to(near.global_position) * c.abilities["E"].cast_range
 		if not ai._in_enemy_tower_range(away, 0.0) and c.cast("E", near.global_position):
 			return true
 	if c.can_cast("R") and _bot_wave(foe):
@@ -341,7 +342,7 @@ func _draw_beams() -> void:
 	for l in locks:
 		if is_instance_valid(l.to) and not _drawn.has(l.to):
 			var to = l.to
-			var beam = FxKit.of("maser:R").hold(c, to, num("R", "duration") - l.t, func() -> bool: return _tied_to(to), l.power)
+			var beam = FxKit.of("maser:R").hold(c, to, c.abilities["R"].duration - l.t, func() -> bool: return _tied_to(to), l.power)
 			if beam != null:
 				_drawn[to] = beam
 

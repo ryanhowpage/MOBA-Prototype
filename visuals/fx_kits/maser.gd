@@ -50,7 +50,7 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 	var n := int(life / 0.45)
 	for i in n:
 		out.append([Transform3D(Basis.from_scale(Vector3(0.62, 1, 0.62) * sc), Vector3(0, 0.15 * sc, 0)), 0.45 * i, 0.09])
-	StrandFx.up(root, StrandFx.hoop(), GREEN, out, 0.9, {"climb": 1.5, "swell": Vector2(1.1, 0.75), "taper": 0.0, "strength": 0.75})
+	StrandFx.up(root, StrandFx.hoop(), GREEN, out, 0.9, {"climb": 1.5, "swell": Vector2(1.15, 0.85), "taper": 0.0, "strength": 1.1})
 
 
 ## Long Pulse held: hoops close on the prongs one after another, faster as
@@ -81,7 +81,7 @@ static func pulse(a: Vector3, b: Vector3, wide: float, throat := 0.0, full := 1.
 	RayFx.light(root, GREEN, [[Vector3.ZERO, way, wide * 1.3, 0.0], [Vector3.ZERO, way, wide * 0.5, 0.0]], life,
 			{"tip": 0.03, "foot": 0.0, "boil": 0.35, "flow": 16.0, "throat": thin, "open_by": clampf(1.4 / far, 0.02, 0.6)})
 	# The wave itself, wound round the light.
-	wave(root, way, wide * 0.55, far / 1.6, life * 1.1, 26.0)
+	Wave.along(root, way, wide * 0.55, far / 1.6, life * 1.1, 26.0)
 	var turned := Basis(Quaternion(Vector3.UP, dir)) if dir.dot(Vector3.UP) > -0.99 else Basis.IDENTITY
 	var hoops := []
 	for i in int(lerpf(3.0, 6.0, full)):
@@ -114,8 +114,10 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, src) -> void:
 ## The kit's own moments: a step of In Phase on `target`, Hold The Note
 ## running, and Standing Wave snapping.
 func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
-	if what.begins_with("passive_phase_"):
-		_step(root, clampi(int(what.get_slice("_", 2)), 1, 5), u, target)
+	if what == "in_phase" or what.begins_with("passive_phase_"):
+		var n := clampi(int(ev.get("n", 1)), 1, 5)
+		_shot(u, target, n)
+		_step(root, n, u, target)
 	elif what == "note" and AbilityFx._ok(u) and AbilityFx.viewer_sees(u):
 		var life := float(ev.get("dur", 4.0))
 		var body := AbilityFx.attach_root(u, life + 1.0)
@@ -125,6 +127,22 @@ func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictiona
 		var at := _chest(root)
 		_across(at, Vector3.UP, [[0.75, 0.0], [0.45, 0.05]], 0.32)
 		_sparks(at, Vector3.ZERO, 11, 0.55)
+
+
+## The beam of an attack that just landed, from the fork to `target`: thicker
+## and with a taller wave for each attack in a row.
+func _shot(u, target, n: int) -> void:
+	if not AbilityFx._ok(u) or not AbilityFx._ok(target) or not AbilityFx.viewer_sees(u):
+		return
+	var tip: Variant = GunShots.muzzle(u)
+	var a: Vector3 = tip if tip != null else u.global_position + FORK.rotated(Vector3.UP, u.rotation.y)
+	var way: Vector3 = target.global_position + Vector3(0, 1.05, 0) - a
+	var root := AbilityFx.spawn_root(a, 0.5)
+	if root == null or way.length() < 0.3:
+		return
+	RayFx.light(root, GREEN, [[Vector3.ZERO, way, 0.13 + 0.05 * n, 0.0]], 0.2 + 0.02 * n,
+			{"tip": 0.02, "foot": 0.0, "boil": 0.2, "flow": 12.0})
+	Wave.along(root, way, 0.07 + 0.035 * n, maxf(2.0, roundf(way.length() / 0.8)), 0.24 + 0.03 * n, 18.0)
 
 
 ## One hoop per attack in a row, and a bright one at the top.
@@ -178,63 +196,63 @@ static func _sparks(root: Node3D, at: Vector3, count: int, size: float) -> void:
 	RayFx.light(root, GREEN, rays, 0.26, {"tip": 0.7, "taper": 0.6, "boil": 0.2})
 
 
-## A flat band of wave along `way` under `root`: `high` meters to each side
-## and `turns` half waves long. `run` slides it along; 0 makes it stand still
-## and swing in place between fixed points.
-static func wave(root: Node3D, way: Vector3, high: float, turns: float, life: float, run := 0.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = "Wave"
-	mi.mesh = _band()
-	var mat := ShaderMaterial.new()
-	mat.shader = WAVE
-	mat.set_shader_parameter("body", Color(GREEN[1]))
-	mat.set_shader_parameter("heart", Color(GREEN[2]))
-	mat.set_shader_parameter("high", high)
-	mat.set_shader_parameter("turns", turns)
-	mat.set_shader_parameter("run", run)
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.extra_cull_margin = high + 1.0
-	root.add_child(mi)
-	_lay(mi, way)
-	if life > 0.0:
-		var tw := mi.create_tween()
-		tw.tween_property(mat, "shader_parameter/power", 0.0, life).from(1.0)
-		tw.tween_callback(mi.queue_free)
-	return mi
+## The green wave itself, as a ribbon bent by maser_wave.gdshader.
+class Wave:
+	## A flat band of wave along `way` under `root`: `high` meters to each side
+	## and `turns` half waves long. `run` slides it along; 0 makes it stand still
+	## and swing in place between fixed points.
+	static func along(root: Node3D, way: Vector3, high: float, turns: float, life: float, run := 0.0) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.name = "Wave"
+		mi.mesh = _band()
+		var mat := ShaderMaterial.new()
+		mat.shader = WAVE
+		mat.set_shader_parameter("body", Color(GREEN[1]))
+		mat.set_shader_parameter("heart", Color(GREEN[2]))
+		mat.set_shader_parameter("high", high)
+		mat.set_shader_parameter("turns", turns)
+		mat.set_shader_parameter("run", run)
+		mat.set_shader_parameter("power", 1.0)
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = high + 1.0
+		root.add_child(mi)
+		lay(mi, way)
+		if life > 0.0:
+			var tw := mi.create_tween()
+			tw.tween_property(mat, "shader_parameter/power", 0.0, life).from(1.0)
+			tw.tween_callback(mi.queue_free)
+		return mi
 
+	## Lays a wave along `way` from its own place.
+	static func lay(mi: MeshInstance3D, way: Vector3) -> void:
+		var far := maxf(way.length(), 0.05)
+		var dir := way / far if way.length() > 0.05 else Vector3.BACK
+		var side := Vector3.UP.cross(dir)
+		side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+		mi.basis = Basis(side, dir.cross(side), dir * far)
 
-## Lays a wave along `way` from its own place.
-static func _lay(mi: MeshInstance3D, way: Vector3) -> void:
-	var far := maxf(way.length(), 0.05)
-	var dir := way / far if way.length() > 0.05 else Vector3.BACK
-	var side := Vector3.UP.cross(dir)
-	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
-	mi.basis = Basis(side, dir.cross(side), dir * far)
+	static var _strip: ArrayMesh
 
-
-static var _strip: ArrayMesh
-
-
-## Two crossed ribbons one unit long down +Z; the shader bends and widens them.
-static func _band() -> ArrayMesh:
-	if _strip != null:
+	## Two crossed ribbons one unit long down +Z; the shader bends and widens them.
+	static func _band() -> ArrayMesh:
+		if _strip != null:
+			return _strip
+		const STEPS := 96
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for ribbon in 2:
+			for i in STEPS + 1:
+				for s in 2:
+					st.set_uv(Vector2(float(i) / STEPS, s))
+					st.set_uv2(Vector2(ribbon, 0))
+					st.add_vertex(Vector3(0, 0, float(i) / STEPS))
+			var b := ribbon * (STEPS + 1) * 2
+			for i in STEPS:
+				for k: int in [0, 1, 2, 2, 1, 3]:
+					st.add_index(b + i * 2 + k)
+		_strip = st.commit()
 		return _strip
-	const STEPS := 96
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ribbon in 2:
-		for i in STEPS + 1:
-			for s in 2:
-				st.set_uv(Vector2(float(i) / STEPS, s))
-				st.set_uv2(Vector2(ribbon, 0))
-				st.add_vertex(Vector3(0, 0, float(i) / STEPS))
-		var b := ribbon * (STEPS + 1) * 2
-		for i in STEPS:
-			for k: int in [0, 1, 2, 2, 1, 3]:
-				st.add_index(b + i * 2 + k)
-	_strip = st.commit()
-	return _strip
 
 
 ## Standing Wave's beam between `from` and `to` for up to `life` seconds.
@@ -275,7 +293,7 @@ class Lock extends Node3D:
 	func _ready() -> void:
 		if power >= 1.0:
 			_hum = Audio.play_at("champions/maser_r_hum", from.global_position)
-		_wave = wave(self, Vector3.BACK, 0.2, 4.0, 0.0)
+		_wave = Wave.along(self, Vector3.BACK, 0.2, 4.0, 0.0)
 		_core = RayFx.light(self, GREEN, [[Vector3.ZERO, Vector3(0, 1, 0), 0.22, 0.0]], 600.0, {"tip": 0.01, "foot": 0.0, "boil": 0.25, "flow": 3.0})
 		for i in 9:
 			var k := AbilityFx.sprite(Color(GREEN[2]), 0.34, "dot", Vector3.ZERO)
@@ -315,13 +333,13 @@ class Lock extends Node3D:
 		var full := clampf(_t / maxf(life, 0.1), 0.0, 1.0)
 		var show := (1.0 - _gone / 0.2 if _gone > 0.0 else 1.0) * lerpf(0.75, 1.2, full) * power
 		var turns := maxf(1.0, roundf(far / NODE))
-		_lay(_wave, way)
+		Wave.lay(_wave, way)
 		var m: ShaderMaterial = _wave.material_override
 		m.set_shader_parameter("turns", turns)
-		m.set_shader_parameter("high", lerpf(0.16, 0.34, full) * power)
+		m.set_shader_parameter("high", lerpf(0.2, 0.42, full) * power)
 		m.set_shader_parameter("power", show)
 		var up := Basis(Quaternion(Vector3.UP, way.normalized())) if way.normalized().dot(Vector3.UP) > -0.99 else Basis.IDENTITY
-		var wide := lerpf(0.75, 1.5, full) * power
+		var wide := lerpf(1.0, 1.9, full) * power
 		_core.basis = up * Basis.from_scale(Vector3(wide, maxf(way.length(), 0.05), wide))
 		_core.power = show * 0.85
 		for i in _knots.size():

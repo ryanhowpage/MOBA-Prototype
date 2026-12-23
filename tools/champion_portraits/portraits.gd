@@ -38,7 +38,7 @@ const RIM := Color(0.62, 0.66, 0.78)
 const YAW := 24.0
 const SPLASH_YAW := 16.0
 ## Voyagers whose weapon would cover them at SPLASH_YAW.
-const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0}
+const SPLASH_YAWS := {"maser": 40.0, "photon": -30.0, "sable": -30.0, "shear": -12.0}
 
 var _vp: SubViewport
 var _cam: Camera3D
