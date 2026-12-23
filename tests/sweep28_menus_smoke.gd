@@ -17,6 +17,7 @@ func _run() -> void:
 	await _hover()
 	await _report()
 	await _drag()
+	await _summary()
 	get_tree().quit(_failures)
 
 
@@ -92,3 +93,9 @@ func _drag() -> void:
 		InputMap.action_add_event("camera_drag", event)
 	edit.free()
 	cam.free()
+
+
+func _summary() -> void:
+	var table := MatchTable.new()
+	_check(table.has_method("_team_totals") and table.call("_team_totals", 1, 9.0, 1) == "1 kill   ·   9 gold   ·   1 tower takedown" and table.call("_team_totals", 0, 9.0, 2) == "0 kills   ·   9 gold   ·   2 tower takedowns", "W44: singular and plural team totals")
+	table.free()
