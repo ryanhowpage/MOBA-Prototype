@@ -7,6 +7,8 @@ const icons = require("./icons.js");
 const NAMES = {
   match: "Match", live: "Go Live", hide: "Hide Screen", clip: "Save Clip", record: "Record", mic: "Mic", game: "Game Sound", step: "Next Step",
   starting: "Starting Soon", gameplay: "Gameplay", claude: "Claude Big", both: "Claude + Demo", demo: "Demo Big", tools: "Design Tools", break: "Break", ending: "Ending",
+  castauto: "Auto Camera", castfight: "Go To Fight", castkill: "Replay Kill", castrecent: "Replay 10s", castspeed: "Replay Speed", castback: "Back To Live", castclean: "Clean Shot",
+  castcam1: "Camera 1", castcam2: "Camera 2", castcam3: "Camera 3", castcam4: "Camera 4",
 };
 const COLOR = { back: "#121829", on: "#7650E8", red: "#C9353B", ink: "#E8ECF4", dim: "#77829C" };
 

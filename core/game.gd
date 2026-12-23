@@ -1244,6 +1244,9 @@ func _setup_input() -> void:
 	_add_key("spectate_gold_graph", KEY_I)
 	for i in Keybinds.SPECTATE_CAMERAS.size():
 		_add_key(Keybinds.SPECTATE_CAMERAS[i], [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
+	_add_key("spectate_replay_recent", KEY_Z)
+	_add_key("spectate_replay_kill", KEY_X)
+	_add_key("spectate_live", KEY_Q)
 	_add_key("spectate_control", KEY_C)
 	_add_key("spectate_scoreboard", KEY_TAB)
 	_add_key("spectate_hide_hud", KEY_U)

@@ -1,15 +1,19 @@
 "use strict";
 // Relay Stream's Stream Deck plugin. Stream Deck starts this file and talks to
 // it over a WebSocket; this file asks the Relay Stream app on the same PC what
-// is going on and tells it what a key press should do. It never talks to
-// anything else.
+// is going on and tells it what a key press should do. The caster keys (ids
+// that begin with "cast") do the same with The Relay Spectator
+// (core/caster_deck.gd in the game). It never talks to anything else.
 const fs = require("node:fs");
 const path = require("node:path");
+const dgram = require("node:dgram");
 const { spawn } = require("node:child_process");
 const { NAMES, COLOR, svg } = require("./face.js");
 
 const APP = process.env.RELAY_STREAM_APP || "http://127.0.0.1:47841";
+const CAST_PORT = Number(process.env.RELAY_SPECTATOR_PORT || 47834);
 const HOLD_MS = 1000;
+const isCast = id => id.startsWith("cast");
 const SCENES = new Set(["starting", "gameplay", "claude", "both", "demo", "tools", "break", "ending"]);
 
 const args = {};
@@ -19,8 +23,52 @@ const keys = new Map(); // context -> { id, shown, timer, holding }
 let state = null; // the app's last answer, null while it is closed
 let portrait = { id: "", data: "" };
 let deck;
+let cast = null; // The Relay Spectator's last answer, null while no match is open in it
+let unanswered = 0;
+let castPressed = null; // the caster key waiting for its answer
 
 const send = message => { if (deck.readyState === WebSocket.OPEN) deck.send(JSON.stringify(message)); };
+
+// A caster key: the Spectator answers every packet with how things stand.
+function castFace(id, s) {
+  if (!s) return { status: "No Match Open", dim: true };
+  const replays = s.live ? {} : { status: "Not Live", dim: true };
+  switch (id) {
+    case "castauto": return s.auto ? { status: "On", back: COLOR.on } : { status: "Off" };
+    case "castfight": return s.fight ? { status: s.fight.split(", ").pop(), back: COLOR.on } : { status: "No Fight", dim: true };
+    case "castkill": return s.live && !s.kills ? { status: "No Kills Yet", dim: true } : replays;
+    case "castrecent": return replays;
+    case "castspeed": return s.speed ? { status: s.speed } : replays;
+    case "castback": return s.on_air ? { status: "Replay On", back: COLOR.red } : { status: s.live ? "Live" : "Not Live", dim: true };
+    case "castclean": return s.clean ? { status: "On", back: COLOR.on } : { status: "Off" };
+  }
+  const camera = s.cameras[Number(id.slice(-1)) - 1];
+  return camera ? { status: camera } : { status: "Not Saved", dim: true };
+}
+
+const caster = dgram.createSocket("udp4");
+caster.on("error", () => {}); // refused while the Spectator is closed
+caster.on("message", (bytes, from) => {
+  if (from.address !== "127.0.0.1" || from.port !== CAST_PORT) return;
+  let s;
+  try { s = JSON.parse(bytes); } catch { return; }
+  if (s.v !== 1 || !Array.isArray(s.cameras)) return;
+  cast = s;
+  unanswered = 0;
+  if (castPressed && !s.ok) send({ event: "showAlert", context: castPressed });
+  castPressed = null;
+  drawAll();
+});
+const tellCaster = what => caster.send(JSON.stringify({ v: 1, do: what }), CAST_PORT, "127.0.0.1");
+function askCaster() {
+  if (unanswered++ >= 2 && cast) { cast = null; drawAll(); }
+  tellCaster("");
+}
+function pressCast(context, id) {
+  if (!cast) return send({ event: "showAlert", context });
+  castPressed = context;
+  tellCaster(id.slice(4));
+}
 
 // What a key looks like now, for svg() in face.js.
 function face(id, s) {
@@ -51,7 +99,7 @@ function face(id, s) {
 function draw(context) {
   const key = keys.get(context);
   if (!key) return;
-  const picture = svg(key.id, key.holding ? { name: state && state.live ? "End Stream" : "", status: "Keep Holding", back: COLOR.on } : face(key.id, state));
+  const picture = svg(key.id, key.holding ? { name: state && state.live ? "End Stream" : "", status: "Keep Holding", back: COLOR.on } : isCast(key.id) ? castFace(key.id, cast) : face(key.id, state));
   if (picture === key.shown) return;
   key.shown = picture;
   send({ event: "setImage", context, payload: { image: "data:image/svg+xml," + encodeURIComponent(picture), target: 0 } });
@@ -128,7 +176,8 @@ function onEvent(m) {
         draw(m.context);
         return;
       }
-      if (NAMES[id]) run(m.context, id);
+      if (isCast(id)) pressCast(m.context, id);
+      else if (NAMES[id]) run(m.context, id);
       return;
     case "keyUp":
       if (key && key.holding) {
@@ -146,7 +195,11 @@ deck = new WebSocket("ws://127.0.0.1:" + args.port);
 deck.onopen = () => {
   send({ event: args.registerEvent, uuid: args.pluginUUID });
   look();
-  setInterval(() => { if (keys.size) look(); }, 1000);
+  setInterval(() => {
+    const ids = [...keys.values()].map(k => k.id);
+    if (ids.some(isCast)) askCaster();
+    if (ids.some(id => !isCast(id))) look();
+  }, 1000);
 };
 deck.onmessage = e => { try { onEvent(JSON.parse(e.data)); } catch (err) { log(err); } };
 deck.onclose = () => process.exit(0);

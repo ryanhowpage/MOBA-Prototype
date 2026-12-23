@@ -8,7 +8,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).parent
 PLUGIN = HERE / "com.relaymoba.stream.sdPlugin"
 IMG = PLUGIN / "img"
-VERSION = "1.3.0.0"
+VERSION = "1.4.0.0"
 
 # id, name, tooltip. The order is the order in the Stream Deck list.
 ACTIONS = [
@@ -28,6 +28,18 @@ ACTIONS = [
     ("tools", "Design Tools", "Shows Relay Design Tools large, with your camera and chat beside it."),
     ("break", "Break", "Shows the Break scene."),
     ("ending", "Ending", "Shows the Ending scene."),
+    # For The Relay Spectator (core/caster_deck.gd), which needs no Relay Stream app.
+    ("castauto", "Auto Camera", "The Relay Spectator: the camera follows the biggest fight by itself."),
+    ("castfight", "Go To Fight", "The Relay Spectator: goes to the fight that is forming."),
+    ("castkill", "Replay Kill", "The Relay Spectator: shows the last kill again on the broadcast."),
+    ("castrecent", "Replay 10s", "The Relay Spectator: shows the last 10 seconds again on the broadcast."),
+    ("castspeed", "Replay Speed", "The Relay Spectator: replays at 0.25x, 0.5x or 1x."),
+    ("castback", "Back To Live", "The Relay Spectator: ends a replay."),
+    ("castclean", "Clean Shot", "The Relay Spectator: hides every panel, or brings them back."),
+    ("castcam1", "Camera 1", "The Relay Spectator: goes to your first saved camera."),
+    ("castcam2", "Camera 2", "The Relay Spectator: goes to your second saved camera."),
+    ("castcam3", "Camera 3", "The Relay Spectator: goes to your third saved camera."),
+    ("castcam4", "Camera 4", "The Relay Spectator: goes to your fourth saved camera."),
 ]
 
 
@@ -47,7 +59,7 @@ def main():
     manifest = {
         "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
         "UUID": "com.relaymoba.stream", "Name": "Relay Stream", "Version": VERSION, "Author": "Relay",
-        "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app on the same PC.",
+        "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app and The Relay Spectator on the same PC.",
         "Category": "Relay Stream", "CategoryIcon": "img/category", "Icon": "img/plugin",
         "CodePath": "plugin.js", "Nodejs": {"Version": "24"}, "SDKVersion": 2,
         "Software": {"MinimumVersion": "7.1"}, "OS": [{"Platform": "windows", "MinimumVersion": "10"}],
