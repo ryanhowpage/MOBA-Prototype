@@ -97,7 +97,8 @@ static func _pose_of(m: ChampionModel) -> PackedFloat32Array:
 static func _diff(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
 	var d := 0.0
 	for i in mini(a.size(), b.size()):
-		d = maxf(d, absf(a[i] - b[i]))
+		# Three angles come first for each joint: PI and -PI are the same turn.
+		d = maxf(d, absf(angle_difference(a[i], b[i])) if i % 9 < 3 else absf(a[i] - b[i]))
 	return d
 
 
