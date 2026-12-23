@@ -40,6 +40,10 @@ func minion(kind: String, at: Vector3, hp := 10.0) -> Minion:
 	return m
 
 
+func beds() -> Array:
+	return KitZone.active.filter(func(z): return not z.is_queued_for_deletion())
+
+
 func run(seconds: float, who := [s]) -> void:
 	var t := 0.0
 	while t < seconds - 0.0001:
@@ -64,6 +68,8 @@ func fresh(talents := {}) -> void:
 	for z in KitZone.active.duplicate():
 		z.free()
 	for u in [s, foe, ally]:
+		if not u in Game.units:
+			Game.register(u)
 		u.alive = true
 		u.cleanse(0.0)
 		u.stop()
@@ -220,7 +226,7 @@ func test_coals() -> void:
 	s.stop()
 	run(4.2)
 	check(is_equal_approx(5000.0 - foe.hp, 4.0 * 32.0), "and burn for 4 s (%.1f)" % (5000.0 - foe.hp))
-	check(KitZone.active.is_empty() and is_equal_approx(s.armor, armor), "then they go out, and his resists with them")
+	check(beds().is_empty() and is_equal_approx(s.armor, armor), "then they go out, and his resists with them")
 	fresh()
 	s.cast("W", Vector3(3, 0, 0))
 	run(STEP)
@@ -287,9 +293,9 @@ func test_talents() -> void:
 	fresh({15: 1})
 	s.cast("W", Vector3(3, 0, 0))
 	run(5.5)
-	check(not KitZone.active.is_empty(), "Deep Bed lasts 6 s")
+	check(not beds().is_empty(), "Deep Bed lasts 6 s")
 	run(0.7)
-	check(KitZone.active.is_empty(), "and no longer")
+	check(beds().is_empty(), "and no longer")
 	fresh({20: 0})
 	var ten := s.tenacity
 	s.cast("E", Vector3(1, 0, 0))
@@ -363,19 +369,21 @@ func test_online() -> void:
 		copy.puppet = true
 		units[id] = copy
 		id += 1
+	var sent: Dictionary = bytes_to_var(var_to_bytes(server._kits_state(foe.team)))
+	kit.burning = 0.0
+	kit.cold = 3.0
+	var later: Dictionary = bytes_to_var(var_to_bytes(server._kits_state(foe.team)))
 	var client := ClientWorld.new()
 	add_child(client)
 	client.set_process(false)
 	client._units = units
-	client._apply_kits(bytes_to_var(var_to_bytes(server._kits_state(foe.team))))
+	client._apply_kits(sent)
 	var far: StokerKit = units[1].kit
 	check(far.coal == 37 and far.plate_text() == "37 Coal" and far.counter_text() == "37", "enemies see his Coal")
 	check(far.hot() and far.burning > 7.0 and far.steam > 2.0 and units[1].attack_range > 1.6, "and that his shovel is hot")
-	var beds := KitZone.active.filter(func(z): return z.visual_only)
-	check(beds.size() == 1 and beds[0] is StokerKit.CoalBed and beds[0].covers(units[1]) and beds[0].dir.is_equal_approx(Vector3(1, 0, 0)), "the coals lie the same way on a client")
-	kit.burning = 0.0
-	kit.cold = 3.0
-	client._apply_kits(bytes_to_var(var_to_bytes(server._kits_state(foe.team))))
+	var far_beds := beds().filter(func(z): return z.visual_only)
+	check(far_beds.size() == 1 and far_beds[0] is StokerKit.CoalBed and far_beds[0].covers(units[1]) and far_beds[0].dir.is_equal_approx(Vector3(1, 0, 0)), "the coals lie the same way on a client")
+	client._apply_kits(later)
 	units[1].ranks["Q"] = 1
 	check(not far.can_use("Q", null) and not far.hot(), "a client knows the furnace is cold")
 	client.free()
@@ -394,7 +402,7 @@ func test_bot() -> void:
 	check(kit.bot(ai, 1.0) and kit.burning > 0.0, "a bot burns the pile with a Voyager in reach")
 	kit.burning = 0.0
 	var second := voyager("glass", Game.TEAM_RED, Vector3(0, 0, 2))
-	check(kit.bot(ai, 1.0) and not KitZone.active.is_empty(), "throws coals under two enemies")
+	check(kit.bot(ai, 1.0) and not beds().is_empty(), "throws coals under two enemies")
 	second.free()
 	s.cooldowns["R"] = 50.0
 	s.cooldowns["W"] = 50.0

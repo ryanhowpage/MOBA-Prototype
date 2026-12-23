@@ -221,7 +221,7 @@ func _bot_farm(ai, hp_ratio: float) -> bool:
 	for u in ai._visible_enemies():
 		if u.is_champion or not (u is Minion or u.is_monster) or not u.targetable or not ai._tower_safe(u.global_position, 0.5):
 			continue
-		var gap := Game.flat_dist(c.global_position, u.global_position) - reach() - u.radius
+		var gap: float = Game.flat_dist(c.global_position, u.global_position) - reach() - u.radius
 		if gap > 1.5 or (gap > 0.0 and coal >= BOT_COAL):
 			continue
 		var left: float = ai._hp_after_allied_hits(u, windup) if u is Minion else u.hp

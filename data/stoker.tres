@@ -22,7 +22,7 @@ cast_range = 0.0
 radius = 2.2
 cone_angle = 140.0
 duration = 5.0
-kit_flags = PackedStringArray("damage")
+kit_flags = PackedStringArray("damage", "area")
 kit_nums = {"mana_back": 0.0}
 kit_text = "Your next attack within {duration} s comes out at once and swings the hot shovel in a wide arc. It deals {damage} (+Coal) (+{ap_ratio%} NRG) bonus energy damage to every enemy within {radius} m in front of you."
 
@@ -43,7 +43,7 @@ cone_angle = 60.0
 duration = 4.0
 slow_pct = 0.25
 slow_duration = 0.6
-kit_flags = PackedStringArray("damage")
+kit_flags = PackedStringArray("damage", "area", "aim_cone")
 kit_nums = {"resist": [20.0, 25.0, 30.0, 35.0]}
 kit_text = "Throw hot coals in a cone for {duration} s. Enemies on them take {damage} (+{ap_ratio%} NRG) energy damage per second and are slowed by {slow_pct%}. You have +{resist} Kinetic Resist and Energy Resist while you stand on them."
 
