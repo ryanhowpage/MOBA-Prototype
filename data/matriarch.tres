@@ -22,7 +22,7 @@ cone_angle = 80
 knockback = 3
 max_hp_ratio = 0.03
 kit_flags = PackedStringArray("damage", "aim_cone", "aim_back", "area")
-kit_text = "Kicks out behind her, away from where you aim. Enemies in a {cone_angle}° cone at her back, up to {cast_range} m away, take {damage} (+{max_hp_ratio%} max health) kinetic damage and are knocked back {knockback} m."
+kit_text = "Kicks out behind her, away from where you aim. Enemies in an {cone_angle}° cone at her back, up to {cast_range} m away, take {damage} (+{max_hp_ratio%} max health) kinetic damage and are knocked back {knockback} m."
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")

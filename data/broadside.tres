@@ -167,6 +167,7 @@ color_tint = Color(0.600, 0.400, 0.100, 1)
 display_name = "Broadside"
 title = "The Gunnery Officer"
 champion_class = "Marksman"
+secondary_class = "Mage"
 faction = "Halcyon"
 color_mark = "teeth"
 lore = "Broadside turned a cruiser sideways against orders and fired all forty-eight of its guns at once. She kept one of them."
