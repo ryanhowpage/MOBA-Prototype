@@ -467,6 +467,8 @@ var _rec: ReplayRecorder = null
 var _reel: TopPlaysReel = null
 var _orders: PlayerOrderLog
 var _rec_view := {}
+## True while a caster watches (_build_tick_view).
+var _casters_watch := false
 ## Effects since the last look of the recorder and the casters.
 var _slow_effects: Array = []
 const RECORDER_ID := -1000
@@ -2016,7 +2018,7 @@ func _note_person(p: Dictionary, champ) -> void:
 ## only one who can. In a tournament-format lobby the bots run the
 ## tournament draft (one ban at a time, reserves, fearless locks).
 func _may_watch_bots(peer_id: int) -> bool:
-	if ranked != null or phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id):
+	if ranked != null or phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id) or _only_watches(peer_id):
 		return false
 	return _referees.is_empty() or _referees.has(peer_id)
 
@@ -2759,8 +2761,10 @@ func _build_tick_view() -> void:
 	# Team -1: spectators see every unit. Casters and the recorder only look
 	# every RECORD_EVERY ticks (_server_tick).
 	var look := _tick % RECORD_EVERY == 0
+	_casters_watch = false
 	for peer_id in _spectators:
 		var sp: Dictionary = _spectators[peer_id]
+		_casters_watch = _casters_watch or sp.get("caster", false)
 		if sp.get("welcomed", false) and (look or not sp.get("caster", false)):
 			teams_wanted[-1] = true
 	if _rec != null and look and _rec_view.get("welcomed", false):
@@ -2888,6 +2892,11 @@ func _advance_view(view: SentView, known: Dictionary, team: int) -> void:
 	view.packets = []
 	var buf := PackedByteArray()
 	var full := _tick % FULL_EVERY == 0
+	if _casters_watch:
+		# A caster looks only every few ticks: whole rows on their first look
+		# after each mark. The recorder loses no packets and does without, to
+		# keep replays small, unless it shares a caster's view.
+		full = _tick / FULL_EVERY != view.before / FULL_EVERY
 	var last_rows := view.last
 	var last2_rows := view.last2
 	for u in _team_view.get(team, []):
@@ -4532,6 +4541,12 @@ func _sees_live(peer_id: int) -> bool:
 	return _referees.has(peer_id) or (ranked == null and _is_caster(peer_id))
 
 
+## A caster who came in without the server's password takes no seat and starts
+## nothing.
+func _only_watches(peer_id: int) -> bool:
+	return _spectators.get(peer_id, {}).get("watch_only", false)
+
+
 func _is_caster(peer_id: int) -> bool:
 	return _spectators.get(peer_id, {}).get("caster", false)
 
@@ -4913,6 +4928,8 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	_spectators[peer_id] = _new_spectator(nm, Time.get_ticks_msec())
 	_spectators[peer_id]["asked"] = player_name
 	_spectators[peer_id].merge(identity, true)
+	# In without the password: watching is all they may do (_only_watches).
+	_spectators[peer_id]["watch_only"] = comp.check_password(pw) == "wrong"
 	print("DedicatedServer: peer %d (%s) spectates (%s)" % [peer_id, nm, phase])
 	var joining_match := (phase == PHASE_MATCH or phase == PHASE_RESULTS) and world != null
 	if joining_match:
@@ -5001,11 +5018,11 @@ func _check_join_build(peer_id: int, build: String, data_hash: String) -> bool:
 
 
 ## Checks a newcomer's password (Competition.check_password): refuses them
-## on a wrong one, unless they are an approved caster, and marks them a referee
-## on the admin password.
+## on a wrong one, unless they are an approved caster at a tournament match, and
+## marks them a referee on the admin password.
 func _password_ok(peer_id: int, pw: String, caster := false) -> bool:
 	var verdict := comp.check_password(pw)
-	if verdict == "wrong" and not caster:
+	if verdict == "wrong" and not (caster and comp.event_match != ""):
 		print("DedicatedServer: peer %d gave a wrong password" % peer_id)
 		_reject.rpc_id(peer_id, "Wrong password for this server.")
 		# Give the refusal a moment to arrive before the connection closes.
@@ -5173,7 +5190,7 @@ func rpc_lobby_seat(team: int, seat: int) -> void:
 	if is_server and _spectators.has(multiplayer.get_remote_sender_id()):
 		# A spectator clicking a free seat stops watching and plays.
 		var sid := multiplayer.get_remote_sender_id()
-		if not _spend_lobby_token(_spectators[sid]):
+		if not _spend_lobby_token(_spectators[sid]) or _only_watches(sid):
 			return
 		if phase == PHASE_LOBBY and team >= 0 and team < _seats.size() and seat >= 0 \
 				and seat < _seats[team].size() and _seats[team][seat] == 0:
@@ -5221,7 +5238,7 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_update_countdown()
 		_broadcast_lobby()
 		print("DedicatedServer: %s moves to the spectators" % p.name)
-	elif not on and _spectators.has(peer_id):
+	elif not on and _spectators.has(peer_id) and not _only_watches(peer_id):
 		var seat := _free_seat_for_newcomer()
 		if seat.is_empty():
 			_notice.rpc_id(peer_id, "Every seat has a player.", DarkRelay.UI_LINE)

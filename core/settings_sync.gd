@@ -39,6 +39,7 @@ const MENU_SCENE := "res://menu.tscn"
 const DRAFT_PATH := "user://draft_tool.json"
 const BUILDS_PATH := "user://item_builds.cfg"
 const KEYBINDS_PATH := "user://keybinds.cfg"
+const FIRST_MATCH := "profile/profile/first_match"
 const PROFILE_PATH := "user://profile.cfg"
 
 ## Entries copied as they are: name -> [file, {section: [keys]}]. No keys
@@ -46,9 +47,9 @@ const PROFILE_PATH := "user://profile.cfg"
 const FILES := {
 	"audio": ["user://audio_settings.cfg", {"volume": []}],
 	"cursor": ["user://cursor_settings.cfg", {"cursor": []}],
-	"display": ["user://display_settings.cfg", {"combat_text": [], "camera": [], "controls": [], "minimap": [], "team_colors": []}],
+	"display": ["user://display_settings.cfg", {"combat_text": [], "camera": [], "controls": [], "minimap": [], "team_colors": [], "help": []}],
 	"hud": ["user://hud.cfg", {"controls": ["expanded"]}],
-	"profile": [PROFILE_PATH, {"profile": ["tutorial_done", "tutorial_delta_done", "tutorial_last_voyager"]}],
+	"profile": [PROFILE_PATH, {"profile": ["tutorial_done", "tutorial_delta_done", "tutorial_last_voyager", "first_match", "first_match_picked", "first_match_voyager"]}],
 	"bots": ["user://bot_setup.cfg", {"bots": ["random_voyagers"]}],
 }
 const DRAFT_KEYS := ["lists", "plans", "ai_list"]
@@ -367,6 +368,16 @@ static func merge(base: Dictionary, local: Dictionary, cloud: Dictionary, builds
 			out.erase(k)
 		else:
 			out[k] = here
+	# The first matches plan moved on both here and on another computer: the
+	# further one counts, unless Settings just started it again here.
+	var there = cloud.get(FIRST_MATCH)
+	var plan = local.get(FIRST_MATCH)
+	var by_hand := FIRST_MATCH + "_picked"
+	if there != null and plan != null and not same(there, base.get(FIRST_MATCH)) \
+			and same(local.get(by_hand), base.get(by_hand)) and int(unpack(there)) > int(unpack(plan)):
+		for k in [FIRST_MATCH, by_hand, FIRST_MATCH + "_voyager"]:
+			if cloud.has(k):
+				out[k] = cloud[k]
 	return out
 
 
@@ -381,6 +392,9 @@ static func link(local: Dictionary, cloud: Dictionary, mine: bool) -> Dictionary
 			if not cloud.has(k):
 				if not mine and k.begins_with("profile/profile/tutorial_"):
 					out[k] = pack("" if k.ends_with("last_voyager") else false)
+				elif not mine and k.begins_with(FIRST_MATCH):
+					# An account that already holds settings has played before.
+					out[k] = pack({FIRST_MATCH: 1 if cloud.is_empty() else FirstMatches.DONE, FIRST_MATCH + "_picked": false}.get(k, ""))
 				else:
 					out[k] = local[k]
 		elif mine:

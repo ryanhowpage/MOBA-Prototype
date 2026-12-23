@@ -79,7 +79,7 @@ func apply(m: Array) -> void:
 		"_props":
 			props = args[0]
 		"_watch":
-			watch = args[0]
+			watch = WatchFeed.carry(watch, args[0])
 			match_seconds = float(watch.get("match_time", match_seconds))
 		"_match_over":
 			over = true

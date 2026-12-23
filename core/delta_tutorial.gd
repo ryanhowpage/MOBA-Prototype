@@ -65,6 +65,7 @@ var _live := false  ## The last step: a normal match from here on.
 
 
 func _ready() -> void:
+	FirstMatches.leave()
 	steps = _lesson_data.steps
 	_borrow_picks()
 	if Game.picked_champion == null:
