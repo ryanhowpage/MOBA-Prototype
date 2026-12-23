@@ -49,9 +49,9 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 1.7, "breath": 1.2, "sway_rate": 0.8, "sway": 1.2,
 		"fidget": "nod", "fidget_every": 8.0, "fidget_len": 2.6,
-		"bounce": 0.35, "hip_roll": 0.4, "swagger": 0.5, "nod": 0.25, "tilt": 0.1,
-		"atk_lean": 0.4, "atk_twist": 0.35, "atk_recoil": 0.1, "atk_follow": 3.0,
-		"cast_snap": 2.2, "cast_accent": "dip", "cast_amp": 0.6,
+		"bounce": 0.0, "hip_roll": 0.0, "swagger": 0.5, "nod": 0.25, "tilt": 0.0,
+		"atk_lean": 0.0, "atk_twist": 0.0, "atk_recoil": 0.0, "atk_follow": 3.0,
+		"cast_snap": 2.2, "cast_accent": "dip", "cast_amp": 0.0,
 	})
 	var dark := paint2()
 	var bronze := ArtDirection.trim_mat(Color("A56C34"))
@@ -97,109 +97,194 @@ func update_state(delta: float, speed: float, max_speed: float, is_winding: bool
 	super(delta, speed, max_speed, is_winding, is_stunned)
 
 
+# Capture a cut once. Interpolate from that pose, never from the last blended frame.
+var _joints: Array[Node3D] = []
+var _source: Array[Transform3D] = []
+var _prev_cast := 0.0
+var _prev_key := ""
+var _blend_start := -1.0
+var _shaft := Basis.IDENTITY
+var _chime := Vector3.ZERO
+var _base_y := 0.0
+var _start_shaft := Basis.IDENTITY
+var _start_chime := Vector3.ZERO
+var _start_y := 0.0
+var _start_l := Vector3.ZERO
+var _start_r := Vector3.ZERO
+
+
+func _capture() -> void:
+	for i in _joints.size():
+		_source[i] = _joints[i].transform
+	_start_l = arm_l.rotation
+	_start_r = arm_r.rotation
+	_start_shaft = _shaft
+	_start_chime = _chime
+	_start_y = _base_y
+	_blend_start = time
+
+
+func _blend_body(k: float) -> void:
+	# Keep the actual shoulder pitch past vertical. The elbow reads that angle.
+	arm_l.rotation = _start_l.lerp(arm_l.rotation, k)
+	arm_r.rotation = _start_r.lerp(arm_r.rotation, k)
+	for i in _joints.size():
+		_joints[i].transform = _source[i].interpolate_with(_joints[i].transform, k)
+
+
 func _pose(_delta: float) -> void:
+	if _joints.is_empty():
+		_joints = [hips, torso, head, hand_l, leg_l, leg_r, _panel, _cords_l, _cords_r, _lantern, _hood_back]
+		_source.resize(_joints.size())
+	var new_cast := cast_pulse > 0.0 and (cast_key != _prev_key or cast_pulse > _prev_cast)
+	var busy := _prev_cast > 0.0 or attack_kick > 0.0 or windup_blend > 0.0
+	if (dying and death_t == 0.0) or (new_cast and busy):
+		_capture()
+	_prev_cast = cast_pulse
+	_prev_key = cast_key
 	pose_humanoid()
-	var fl := 0.0 if dying else flourish()
-	var free := 1.0 - ease01(death_t / 0.5) if dying else 1.0
 	var lag := sin(gait_phase - 0.7) * stride_scale
 	var late := sin(gait_phase - 1.2) * stride_scale
-	var hit := ease01(attack_kick / 0.88)
-	var draw := ease01(windup_blend) * (1.0 - hit)
-	var follow := sin(PI * attack_kick)
-	var t := cast_t()
-	var w := cast_env() if cast_pulse > 0.0 else 0.0
-	# Standing: the staff planted beside her, her left hand low and open.
-	# Walking: it lifts and swings forward with the off foot.
+	var fl := 0.0 if dying else flourish() * (1.0 - _ring_w)
 	var walk := move_blend
 	arm_r.rotation = Vector3(-0.5 - 0.2 * walk - 0.10 * lag, 0.0, -0.46)
 	arm_l.rotation = Vector3(-0.42 + 0.2 * lag * arm_swing / 0.3 - 0.35 * fl, 0.0, 0.3 + 0.1 * fl)
-	# How the staff leans (x forward, z toward her left) and how far the bell
-	# swings from plumb.
-	var tip := Vector3(0.05 * walk + 0.06 * lag, CROOK_YAW, 0.0)
-	var swing := 0.05 * sin(time * 1.6) * free + 0.24 * late
-	var side := 0.03 * sin(time * 1.1 + 0.6) * free
-	var clap := 0.0
+	if time == 0.0:
+		_cloth(lag, late, 0.0, 0.0)
+		return
+	var t := cast_t()
+	var w := cast_env() if cast_pulse > 0.0 else 0.0
+	var lead := ease01(t / 0.2) * w
+	var trail := sin(PI * ease01((t - 0.16) / 0.74))
+	var free := (1.0 - lead) * (1.0 - _ring_w)
+	var release := ease01((1.0 - attack_kick) / 0.21)
+	var hit := ease01(attack_kick / 0.82) * release * free
+	var draw := maxf(1.0 - release, ease01(windup_blend) * (1.0 - ease01(attack_kick / 0.3))) * free
+	var follow := sin(PI * attack_kick) * free
+	var breath := sin(time * 1.7) * idle_weight() if not dying else 0.0
+	var answer := sin(TAU * (flourish_t() - 0.18)) * fl
+	var tip := Vector3(0.0, CROOK_YAW, 0.0)
+	var swing := 0.035 * breath + 0.3 * answer - 0.31 * late
+	var side := 0.025 * breath - 0.09 * lag
+	var clap := -0.16 * answer + 0.12 * lag
 	var glow := 0.0
-	# Basic attack: pulls the staff back, tips it at the target, the bell
-	# throws one bright note.
-	_arm(arm_r, Vector3(-0.72, 0.0, -0.5), draw)
-	_arm(arm_r, Vector3(-1.15, 0.0, -0.5), hit)
-	tip.x += -0.3 * draw + 0.34 * hit
-	swing += -0.5 * draw + 1.0 * hit - 0.5 * follow
-	clap += 0.5 * hit
-	glow += 1.6 * hit
-	arm_l.rotation.x -= 0.4 * draw
-	torso.rotation.y += -0.22 * draw + 0.3 * hit
+	var lift := 0.0
+	# Settle over the staff. The shoulder leads the hood into the bow.
+	hand_l.rotation = Vector3.ZERO
+	torso.rotation.z += 0.085 * idle_weight() + 0.035 * lag
+	torso.rotation.x += 0.16 * fl + 0.025 * breath
+	head.rotation.x += 0.22 * fl - 0.02 * breath
+	head.rotation.y -= 0.24 * fl
+	arm_r.rotation.x = -0.46 - 0.22 * walk + 0.24 * step - 0.12 * fl
+	arm_l.rotation.x -= 0.17 * step + 0.17 * fl
+	arm_l.rotation.z += 0.12 * fl
+	# A short dip at release. The shell travels on after the crook checks.
+	_arm(arm_r, Vector3(-0.86, -0.24, -0.67), draw)
+	_arm(arm_r, Vector3(-1.28 + 0.27 * follow, 0.15, -0.46), hit)
+	arm_l.rotation.x -= 0.61 * draw
+	arm_l.rotation.z += 0.48 * hit
+	torso.rotation.y += -0.32 * draw + 0.44 * hit
+	torso.rotation.x += -0.09 * draw + 0.26 * hit
+	head.rotation.y -= 0.27 * hit
+	tip.x += -0.24 * draw + 0.52 * hit - 0.28 * follow
+	tip.z += 0.14 * draw + 0.09 * hit
+	swing += -0.43 * draw + 1.03 * hit - 0.82 * follow
+	clap += 0.43 * hit - 0.5 * follow
+	glow += 1.8 * attack_kick * free
+	lift += 0.11 * draw + 0.14 * hit
 	if w > 0.0:
-		var lead := ease01(t / 0.16) * w
-		var trail := sin(PI * ease01((t - 0.15) / 0.7))
 		match cast_key:
 			"Q":
-				# Toll: back, then a wide tip that rolls the bell over.
-				var roll := ease01((t - 0.10) / 0.26)
-				_arm(arm_r, Vector3(-1.05 - 0.5 * roll, 0.0, -0.8 + 0.25 * roll), lead)
-				_arm(arm_l, Vector3(-0.5, 0.0, 1.25), lead)
-				tip.x += (-0.22 + 0.46 * roll) * lead
-				tip.z += (0.3 - 0.42 * roll) * lead
-				torso.rotation.y += (-0.35 + 0.65 * roll) * lead
-				torso.rotation.x += 0.12 * roll * lead
-				swing += (-0.8 + 2.3 * roll - 1.5 * trail) * lead
-				clap += (0.7 * sin(roll * TAU)) * lead
-				glow += 3.0 * lead
+				# Tip back, then roll the mouth up and out. Strike at t = 0.2.
+				var pull := ease01(t / 0.08) * w
+				var roll := ease01((t - 0.08) / 0.12)
+				var toll := roll * w
+				var recoil := sin(PI * ease01((t - 0.2) / 0.49))
+				_arm(arm_r, Vector3(-1.02 - 0.62 * roll, 0.05, -0.94 + 0.34 * roll), pull)
+				_arm(arm_l, Vector3(-0.42 - 0.33 * trail, -0.18, 1.34), lead)
+				torso.rotation.y += -0.34 * pull + 0.86 * toll
+				torso.rotation.x += 0.19 * lead
+				head.rotation.y -= 0.31 * lead
+				tip.x += -0.29 * pull + (0.81 - 0.37 * recoil) * toll
+				tip.z += (0.4 - 0.28 * roll) * pull
+				swing += -0.31 * pull + (3.03 - 3.27 * recoil) * toll
+				side += -0.4 * toll
+				clap += 0.52 * toll * cos(TAU * (t - 0.2) * 2.15)
+				glow += 4.1 * toll
+				lift += 0.2 * pull
 			"W":
-				# Candle: down on one knee, the left hand sets it on the deck.
-				var down := ease01(t / 0.24) * w
-				hips.position.y -= 0.36 * down
-				leg_l.rotation.x -= 0.5 * down
-				leg_r.rotation.x += 0.35 * down
-				torso.rotation.x += 0.62 * down
-				head.rotation.x += 0.2 * down
-				_arm(arm_l, Vector3(-1.05, 0.0, 0.1), down)
-				_arm(arm_r, Vector3(-1.75, 0.0, -0.4), down)
-				tip.x += 0.06 * down
-				swing += 0.3 * trail * w
+				# Front knee folds, left palm places the light and peels away.
+				var down := lead * (1.0 - walk)
+				hips.position.y -= 0.49 * down
+				hips.position.z += 0.1 * down
+				leg_l.rotation.x -= 1.13 * down
+				leg_r.rotation.x += 0.74 * down
+				torso.rotation.x += (1.16 - 0.1 * trail) * lead
+				torso.rotation.z -= 0.27 * lead
+				head.rotation.x -= 0.21 * lead
+				_arm(arm_l, Vector3(-1.26 + 0.15 * trail, 0.0, 0.19), lead)
+				hand_l.rotation.x = 0.54 * lead
+				_arm(arm_r, Vector3(-1.94, 0.0, -0.64), lead)
+				tip.x -= 0.13 * lead
+				tip.z += 0.12 * lead
+				swing += (0.62 - 1.02 * trail) * lead
+				glow += 1.2 * lead
 			"E":
-				# Carry Them: the open hand goes out to the ally.
-				var reach := ease01(t / 0.2) * w
-				_arm(arm_l, Vector3(-1.62 + 0.2 * trail, 0.0, 0.12 + 0.3 * trail), reach)
-				torso.rotation.y -= 0.34 * reach
-				torso.rotation.x += 0.14 * reach
-				hips.position.z += 0.05 * reach
-				tip.x -= 0.08 * reach
-				swing += 0.25 * trail * w
-				glow += 1.0 * lead
-			"R":
-				# Call Back: the first great swing, taken up by the ringing.
-				_raise(lead * (1.0 - _ring_w))
-				tip.x += -0.1 * lead
-				swing += 1.1 * sin(t * TAU) * lead
-				clap += 0.6 * sin(t * TAU + 0.8) * lead
-				glow += 4.0 * lead
-	if _ring_w > 0.0:
-		var beat := sin(_ring_time * RING_RATE)
-		_raise(_ring_w)
-		tip.x += 0.13 * beat * _ring_w
-		tip.z += 0.05 * _ring_w
-		torso.rotation.x += 0.05 * beat * _ring_w
-		swing += 1.15 * sin(_ring_time * RING_RATE - 0.5) * _ring_w
-		clap += 0.6 * sin(_ring_time * RING_RATE - 1.4) * _ring_w
-		glow += (3.0 + 2.0 * absf(beat)) * _ring_w
-	# A walk keeps its own smooth rise and fall; only a cast holds the whole foot up.
-	if w > 0.0 and not dying:
-		_plant_feet(w)
-	_cloth(lag, late, follow, w)
-	# The rest pose keeps the plain transforms: the mesh is fitted to them.
-	if time > 0.0 and not dying:
-		_hold(tip, swing, side, clap)
-	_visor_mat.emission_energy_multiplier = 2.4 + 0.5 * glow
-	_ring_mat.emission_energy_multiplier = 1.4 + glow
+				# Unfurl the palm toward the ally, then gather the sleeve.
+				_arm(arm_l, Vector3(-1.68 - 0.19 * trail, -0.28, 0.81 - 0.5 * trail), lead)
+				hand_l.rotation = Vector3(-0.34, 1.47, 0.21) * lead
+				_arm(arm_r, Vector3(-0.72, 0.0, -0.8), lead)
+				torso.rotation.y -= 0.46 * lead
+				torso.rotation.x += 0.22 * lead
+				head.rotation.y += 0.28 * lead
+				hips.position.z += 0.065 * lead * (1.0 - walk)
+				tip.x -= 0.19 * lead
+				tip.z += 0.24 * lead
+				side += (-0.47 + 0.67 * trail) * lead
+				glow += 1.8 * lead
+	# One high call for a heal. Over a fallen ally she rings three times.
+	var call := lead if cast_key == "R" else 0.0
+	var channel := ease01(_ring_w)
+	var raised := call + (1.0 - call) * channel
+	if raised > 0.0:
+		var phase := _ring_time * TAU * 3.0 / 2.5
+		var weight := ease01(_ring_time / 2.35)
+		var beat := lerpf(sin(TAU * t), sin(phase), channel)
+		var echo := lerpf(sin(TAU * t - 0.56), sin(phase - 0.56), channel)
+		_raise(raised, beat)
+		tip.x += (0.14 + 0.24 * beat) * raised
+		tip.z += (0.24 + (0.17 + 0.065 * weight) * beat) * raised
+		swing += (1.02 + 0.51 * weight) * echo * raised
+		side -= (0.46 + 0.32 * weight) * echo * raised
+		clap += 0.53 * lerpf(sin(TAU * t - 1.25), sin(phase - 1.25), channel) * raised
+		lift += (0.74 + 0.11 * beat) * raised
+		glow += (2.9 + 3.4 * echo * echo + weight) * raised
+	if lead > 0.0 and not dying:
+		_plant_feet(lead * (1.0 - walk))
+	_cloth(lag, late, follow, lead)
+	var sweep := 0.13 * side - 0.08 * swing
+	_lantern.rotation.x -= 0.52 * torso.rotation.x + 0.09 * answer
+	_hood_back.rotation.x += 0.18 * fl + 0.17 * follow + 0.12 * trail * lead
+	_cords_l.rotation.z += sweep
+	_cords_r.rotation.z += sweep
+	_panel.rotation.x -= 0.39 * lead if cast_key == "W" else 0.0
+	if not dying:
+		var blend := ease01((time - _blend_start) / 0.085)
+		if blend < 1.0:
+			_blend_body(blend)
+		var action := maxf(maxf(hit, draw), maxf(lead, raised))
+		_hold(tip, swing, side, clap, lift, action, blend)
+		_visor_mat.emission_energy_multiplier = 2.4 + 0.5 * glow
+		_ring_mat.emission_energy_multiplier = 1.4 + glow
 
 
-## Both arms up, the staff lifted off the deck.
-func _raise(k: float) -> void:
-	_arm(arm_r, Vector3(-1.75, 0.0, -0.42), k)
-	_arm(arm_l, Vector3(-1.35, 0.0, 0.75), k)
-	head.rotation.x -= 0.18 * k
+func _raise(k: float, beat: float) -> void:
+	_arm(arm_r, Vector3(-2.41 - 0.23 * beat, 0.0, -0.52), k)
+	_arm(arm_l, Vector3(-1.67 + 0.28 * beat, 0.2, 1.04 + 0.26 * beat), k)
+	torso.rotation.x -= (0.14 + 0.09 * beat) * k
+	torso.rotation.z += (0.16 * beat - 0.09) * k
+	head.rotation.x -= 0.34 * k
+	hand_l.rotation.y += 1.22 * k
 
 
 func _cloth(lag: float, late: float, follow: float, w: float) -> void:
@@ -221,45 +306,58 @@ func _wrist() -> Transform3D:
 	return arm * hand_r.transform
 
 
-## Stands the staff in her fist leaning by `tip` whatever the arm does, its foot
-## never under the deck, and hangs the bell `swing` (forward) and `side` radians
-## off plumb.
-func _hold(tip: Vector3, swing: float, side: float, clap: float) -> void:
+## While the left boot bears weight the ferrule travels back at ground speed.
+## The return joins that line with matching speed and acceleration at both ends.
+func _hold(tip: Vector3, swing: float, side: float, clap: float, lift: float, action: float, blend: float) -> void:
 	var wrist := _wrist()
 	var at := wrist * GRIP
-	var lean_by := Basis.from_euler(tip)
-	var foot := at.y - STAFF_FOOT * lean_by.y.y
-	# Too low for its length: the shaft slides up through the fist.
-	var up := lean_by.y * maxf(0.0, -foot) / maxf(lean_by.y.y, 0.3)
-	_grip.transform = wrist.affine_inverse() * Transform3D(lean_by, at)
-	_staff.transform = wrist.affine_inverse() * Transform3D(lean_by, at + up)
-	_plumb(lean_by, swing, side, clap)
+	var p := wrapf(gait_phase, -PI, PI)
+	var u := maxf(0.0, (absf(p) - 0.87) / (PI - 0.87))
+	var back := p / PI - signf(p) * u * u * u * (2.0 - u)
+	var foot := Vector3(-0.57, 0.14 * u * u * u * (10.0 - 15.0 * u + 6.0 * u * u) * stride_scale, 0.43 - step_length() * back)
+	var planted := Basis(Quaternion(Vector3.UP, (at - foot).normalized())) * Basis(Vector3.UP, CROOK_YAW)
+	_shaft = planted.slerp(Basis.from_euler(tip), action)
+	_base_y = foot.y * (1.0 - action) + lift
+	_chime = Vector3(swing, side, clap)
+	if blend < 1.0:
+		_shaft = _start_shaft.slerp(_shaft, blend)
+		_base_y = lerpf(_start_y, _base_y, blend)
+		_chime = _start_chime.lerp(_chime, blend)
+	# Slide the shaft through the closed grip along its own axis only.
+	var slide := STAFF_FOOT - (at.y - _base_y) / _shaft.y.y
+	_grip.transform = wrist.affine_inverse() * Transform3D(_shaft, at)
+	_staff.transform = wrist.affine_inverse() * Transform3D(_shaft, at + _shaft.y * slide)
+	_plumb(_shaft, _chime.x, _chime.y, _chime.z)
 
 
-func _plumb(staff_basis: Basis, swing: float, side: float, clap: float) -> void:
-	_bell.basis = staff_basis.inverse() * Basis.from_euler(Vector3(-swing, 0.0, side))
+func _plumb(staff_basis: Basis, swing: float, side: float, clap: float, yaw := 0.0) -> void:
+	_bell.basis = staff_basis.inverse() * Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(-swing, 0.0, side))
 	_clapper.rotation = Vector3(-clap, 0.0, 0.0)
 
 
-## The staff stays up a moment longer than she does, then goes over to her
-## right and the bell rolls to a stop.
+## Catch the interrupted pose, let the knees go first, then release the shaft.
 func _death_extra(d: float) -> void:
+	var release := ease01(d / 0.22)
+	if release < 1.0:
+		_blend_body(release)
 	var root := transform * _wrist()
-	var fall := ease01((d - 0.22) / 0.42)
+	var at := root * GRIP
+	var fall := ease01((d - 0.23) / 0.44)
 	fall *= fall
-	var bounce := sin(PI * clampf((d - 0.64) / 0.14, 0.0, 1.0)) * 0.05
-	var b := Basis(Vector3.BACK, (PI * 0.5 - 0.03) * fall - bounce)
-	var foot := Vector3(-0.62, 0.03, 0.34)
-	var stood := Transform3D(b, foot + b * Vector3(0, STAFF_FOOT, 0))
-	var held := Transform3D(Basis.IDENTITY, root * GRIP)
-	var k := ease01(d / 0.2)
-	var at := held.interpolate_with(stood, k)
-	# The bell's lip, not the shaft, is what meets the deck.
-	at.origin.y += 0.17 * fall
-	_staff.transform = root.affine_inverse() * at
-	_bell.basis = b.inverse() * Basis(Vector3.BACK, (PI * 0.5 + 0.2 * sin(d * 16.0) * (1.0 - d)) * fall) * Basis(Vector3.RIGHT, 0.5 * sin(d * 11.0) * (1.0 - fall) * ease01(d / 0.1))
-	_grip.transform = Transform3D(Basis.IDENTITY, GRIP)
-	_lantern.rotation.x = 0.3 * ease01((d - 0.4) / 0.3)
+	var knock := sin(PI * ease01((d - 0.67) / 0.14))
+	var tilt := 1.484 * fall - 0.065 * knock
+	# Fall diagonally behind her right shoulder, leaving the bell in view.
+	var yaw := -1.23 * ease01((d - 0.12) / 0.48)
+	var b := _start_shaft.slerp(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, tilt), release)
+	var base := at - b.y * ((at.y - _start_y) / b.y.y)
+	var foot := base.lerp(Vector3(-0.48, 0.025, 0.62), release)
+	_staff.transform = root.affine_inverse() * Transform3D(b, foot + b.y * STAFF_FOOT)
+	_grip.transform = Transform3D(root.basis.inverse() * b, GRIP)
+	var last := sin(PI * ease01((d - 0.15) / 0.52))
+	var chime := _start_chime.lerp(Vector3(0.76 * last, tilt + 0.17 * knock, -0.43 * last + 0.23 * knock), release)
+	_plumb(b, chime.x, chime.y, chime.z, yaw)
+	_lantern.rotation.x += 0.3 * ease01((d - 0.4) / 0.3)
+	_hood_back.rotation.x += 0.27 * ease01((d - 0.42) / 0.47)
 
 
 ## Keeps both feet on or above the floor (the script's legs have no knees; the
