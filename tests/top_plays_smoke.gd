@@ -24,6 +24,7 @@ func _ready() -> void:
 	_check_plays()
 	_check_clip()
 	_check_reel()
+	_early_parts()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -217,6 +218,31 @@ func _check_reel() -> void:
 	none.start("")
 	OS.delay_msec(50)
 	_check(none.next(1.0) == [0, 0, 0, 0, PackedByteArray()] and none.next(1.0).is_empty(), "a match without plays says so once")
+
+
+func _early_parts() -> void:
+	var net := DedicatedServer.new()
+	var p: Dictionary = _index().plays[0]
+	var bytes := TopPlays.pack(p, ReplayState.new(), [])
+	net._top_play(0, 1, 0, 2, bytes.slice(0, 10))
+	net._match_over(0, [], 30, 100, true)
+	net._top_play(0, 1, 1, 2, bytes.slice(10))
+	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "W46: result between two clip pieces")
+	net._welcome(1, 0)
+	net._top_play(0, 1, 0, 1, bytes)
+	_check(net.top_plays.is_empty(), "early clips wait for the result")
+	net._match_over(0, [], 30, 100, true)
+	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "W46: complete early clip")
+	net._welcome(1, 0)
+	net._top_play(0, 1, 0, 1, bytes)
+	net._welcome(1, 0)
+	net._match_over(0, [], 30, 100, true)
+	_check(net.top_plays.is_empty() and net.top_plays_coming, "new welcome drops buffered pieces")
+	net._welcome(1, 0)
+	net._top_play(0, 0, 0, 0, PackedByteArray())
+	net._match_over(0, [], 30, 100, true)
+	_check(not net.top_plays_coming, "W46: empty reel before result")
+	net.free()
 
 
 func _check(ok: bool, what: String) -> bool:

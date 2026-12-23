@@ -6325,6 +6325,13 @@ func _match_over(team: int, stats: Array, results_seconds: float, duration: floa
 	final_stats = stats
 	results_time = results_seconds
 	winner_team = team
+	# Channel 3 can beat the result on channel 0. A welcome clears the
+	# entire pieces dictionary, including anything waiting for this result.
+	var early: Array = _top_play_pieces.get("early", [])
+	_top_play_pieces.erase("early")
+	if plays:
+		for piece in early:
+			_top_play(piece[0], piece[1], piece[2], piece[3], piece[4])
 	match_over.emit(team)
 
 
@@ -6332,7 +6339,12 @@ func _match_over(team: int, stats: Array, results_seconds: float, duration: floa
 ## (net/top_plays_reel.gd). A `count` of 0: the match had none.
 @rpc("authority", "call_remote", "reliable", 3)
 func _top_play(index: int, count: int, part: int, parts: int, bytes: PackedByteArray) -> void:
-	if winner_team < 0 or replaying:
+	if replaying or bytes.size() > TopPlaysReel.PIECE:
+		return
+	if winner_team < 0:
+		var early: Array = _top_play_pieces.get_or_add("early", [])
+		if early.size() < TopPlays.COUNT * TopPlaysReel.MAX_PIECES:
+			early.append([index, count, part, parts, bytes])
 		return
 	if count <= 0:
 		top_plays_coming = false
