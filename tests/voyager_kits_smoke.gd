@@ -11,6 +11,10 @@ class ProbeKit extends VoyagerKit:
 	var locked := false
 	var last_life := true
 	var health_cost := 0.0
+	var loaded := true
+
+	func can_attack(_t) -> bool:
+		return loaded
 
 	func cast(a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 		log.append("cast " + a.key)
@@ -68,6 +72,9 @@ class ProbeKit extends VoyagerKit:
 	func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
 		log.append("ally hit")
 
+	func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
+		log.append("ally attack")
+
 	func add_stats(b: Dictionary) -> void:
 		b["max_hp"] = b.get("max_hp", 0.0) + 100.0
 
@@ -86,6 +93,10 @@ class ProbeKit extends VoyagerKit:
 
 class RingZone extends KitZone:
 	var ran := 0.0
+	var foil := false
+
+	func throws_off(by, target) -> bool:
+		return foil and by.team != team and holds(target)
 
 	func simulate(delta: float) -> void:
 		ran += delta
@@ -161,9 +172,11 @@ func _ready() -> void:
 	test_numbers()
 	test_zone()
 	test_fright()
+	test_energy_cut()
 	test_sleep()
 	test_carry()
 	test_revive()
+	test_attacks()
 	test_online()
 	print("Voyager kits smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
@@ -270,6 +283,17 @@ func test_fright() -> void:
 	c.cleanse(0.0)
 
 
+func test_energy_cut() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	foe.energy_resist = 100.0
+	var before: float = c.damage_after_resist(100.0, foe, Unit.DMG_ENERGY)
+	foe.apply_energy_cut(0.2, 0.5)
+	foe.apply_energy_cut(0.1, 0.5)
+	check(is_equal_approx(before, 50.0) and is_equal_approx(ally.damage_after_resist(100.0, foe, Unit.DMG_ENERGY), 10000.0 / 180.0), "an energy resist cut helps the whole team")
+	run(0.6, [foe])
+	check(foe.energy_cut() == 0.0, "and runs out")
+
+
 func test_sleep() -> void:
 	clear(foe, Vector3(4, 0, 0))
 	var woke := []
@@ -332,6 +356,15 @@ func test_carry() -> void:
 	check(Game.flat_dist(foe.global_position, Vector3(4, 0, 2)) < 0.3 and not foe.can_cast("Q"), "a forced walk follows its path")
 	run(0.6, [foe])
 	check(Game.flat_dist(foe.global_position, Vector3(2, 0, 2)) < 0.3 and foe.carry == null, "and ends on its last point")
+	k = Carry.walk(foe, c, PackedVector3Array([Vector3(2, 0, 2), Vector3(8, 0, 2)]), 2.0)
+	var purge := SpellData.new()
+	purge.kind = "cleanse"
+	foe.spells = [purge]
+	check(foe.why_cannot_spell(0) == "", "a cleansing spell works during a forced walk: " + foe.why_cannot_spell(0))
+	purge.kind = "blink"
+	check(foe.why_cannot_spell(0) == "Not while held", "other spells don't")
+	foe.cleanse(0.0)
+	check(foe.carry == null, "a cleanse ends the walk")
 	k = Carry.start(foe, c, Carry.INSIDE, 3.0)
 	c.kit.last_life = false
 	c.die(ally)
@@ -345,6 +378,39 @@ func test_revive() -> void:
 	check(not c.targetable and c.spawn_point == Vector3(0, 0, 50), "safe at first, and its fountain is unchanged")
 	run(1.2, [c])
 	check(c.targetable, "then it can be targeted")
+
+
+func test_attacks() -> void:
+	clear(c, Vector3.ZERO)
+	clear(foe, Vector3(1, 0, 0))
+	var k: ProbeKit = c.kit
+	k.stacks = 0
+	k.loaded = false
+	c.attack_target = foe
+	run(1.5, [c])
+	check(k.stacks == 0 and foe.hp == foe.max_hp and c.attack_target == foe, "can_attack holds fire")
+	k.loaded = true
+	run(1.0, [c])
+	check(k.stacks > 0 and foe.hp < foe.max_hp, "and lets go again")
+	c.stop()
+	ally.projectile_speed = 0.0
+	ally._release_attack(foe)
+	check("ally attack" in k.log, "a kit hears an ally's attack land")
+	var zone := RingZone.new()
+	zone.foil = true
+	zone.radius = 1.0
+	zone.place(c, Vector3.ZERO, 30.0)
+	for speed in [0.0, 20.0]:
+		foe.projectile_speed = speed
+		foe.attack_range = 5.0
+		c.hp = c.max_hp
+		foe._release_attack(c)
+		for shot in get_children().filter(func(n): return n is Projectile):
+			check(shot.lost, "the shot is marked as thrown off")
+			while is_instance_valid(shot) and not shot.is_queued_for_deletion():
+				shot._physics_process(STEP) if shot.has_method("_physics_process") else shot._process(STEP)
+		check(is_equal_approx(c.hp, c.max_hp), "a zone throws an attack off (shot speed %d)" % speed)
+	zone.finish()
 
 
 func test_online() -> void:

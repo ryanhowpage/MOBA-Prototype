@@ -119,6 +119,11 @@ func tick(_delta: float) -> void:
 	pass
 
 
+## False holds the next attack (reloading). It also runs on clients.
+func can_attack(_t) -> bool:
+	return true
+
+
 ## The damage an attack on `t` is about to carry, before resists.
 func attack_damage(_t, dmg: float) -> float:
 	return dmg
@@ -191,6 +196,11 @@ func voyager_cast(_who: Champion, _a: AbilityData, _point: Vector3) -> void:
 
 ## An allied Voyager was hit by enemy Voyager `by` (Wingman covers them).
 func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
+	pass
+
+
+## An allied Voyager's basic attack landed on enemy `target`.
+func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
 	pass
 
 
@@ -341,3 +351,9 @@ static func note_ally_hit(ally: Champion, by: Champion, amount: float) -> void:
 	for u in Game.units:
 		if u is Champion and u != ally and u.team == ally.team and u.kit != null and u.alive:
 			u.kit.ally_hit(ally, by, amount)
+
+
+static func note_ally_attack(ally: Champion, target, amount: float) -> void:
+	for u in Game.units:
+		if u is Champion and u != ally and u.team == ally.team and u.kit != null and u.alive:
+			u.kit.ally_attack_landed(ally, target, amount)

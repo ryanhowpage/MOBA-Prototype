@@ -92,6 +92,19 @@ func holds(t) -> bool:
 	return Game.flat_dist(global_position, t.global_position) <= radius + t.radius
 
 
+## True makes `by`'s basic attack on `target` miss, judged as it is fired.
+## Say so with a moment() of your own.
+func throws_off(_by, _target) -> bool:
+	return false
+
+
+static func attack_lost(by, target) -> bool:
+	for z in active:
+		if not z.visual_only and not z.is_queued_for_deletion() and z.throws_off(by, target):
+			return true
+	return false
+
+
 func seen_by(viewer: int) -> bool:
 	return viewer < 0 or viewer == team or always_seen or Game.vision == null or Game.vision.point_seen(viewer, Vector2(global_position.x, global_position.z), radius)
 
