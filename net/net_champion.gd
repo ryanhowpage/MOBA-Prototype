@@ -175,7 +175,7 @@ func _predict_windup(delta: float) -> void:
 				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
 		return
 	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \
-			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target):
+			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target) or not attack_ready(attack_target):
 		return
 	var period := _attack_period()
 	var now := Time.get_ticks_usec()

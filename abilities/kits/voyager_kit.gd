@@ -119,6 +119,11 @@ func tick(_delta: float) -> void:
 	pass
 
 
+## False holds the next attack (reloading). It also runs on clients.
+func can_attack(_t) -> bool:
+	return true
+
+
 ## The damage an attack on `t` is about to carry, before resists.
 func attack_damage(_t, dmg: float) -> float:
 	return dmg

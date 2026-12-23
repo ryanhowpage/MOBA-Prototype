@@ -11,6 +11,10 @@ class ProbeKit extends VoyagerKit:
 	var locked := false
 	var last_life := true
 	var health_cost := 0.0
+	var loaded := true
+
+	func can_attack(_t) -> bool:
+		return loaded
 
 	func cast(a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 		log.append("cast " + a.key)
@@ -86,6 +90,10 @@ class ProbeKit extends VoyagerKit:
 
 class RingZone extends KitZone:
 	var ran := 0.0
+	var foil := false
+
+	func throws_off(by, target) -> bool:
+		return foil and by.team != team and holds(target)
 
 	func simulate(delta: float) -> void:
 		ran += delta
@@ -164,6 +172,7 @@ func _ready() -> void:
 	test_sleep()
 	test_carry()
 	test_revive()
+	test_attacks()
 	test_online()
 	print("Voyager kits smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
@@ -345,6 +354,36 @@ func test_revive() -> void:
 	check(not c.targetable and c.spawn_point == Vector3(0, 0, 50), "safe at first, and its fountain is unchanged")
 	run(1.2, [c])
 	check(c.targetable, "then it can be targeted")
+
+
+func test_attacks() -> void:
+	clear(c, Vector3.ZERO)
+	clear(foe, Vector3(1, 0, 0))
+	var k: ProbeKit = c.kit
+	k.stacks = 0
+	k.loaded = false
+	c.attack_target = foe
+	run(1.5, [c])
+	check(k.stacks == 0 and foe.hp == foe.max_hp and c.attack_target == foe, "can_attack holds fire")
+	k.loaded = true
+	run(1.0, [c])
+	check(k.stacks > 0 and foe.hp < foe.max_hp, "and lets go again")
+	c.stop()
+	var zone := RingZone.new()
+	zone.foil = true
+	zone.radius = 1.0
+	zone.place(c, Vector3.ZERO, 30.0)
+	for speed in [0.0, 20.0]:
+		foe.projectile_speed = speed
+		foe.attack_range = 5.0
+		c.hp = c.max_hp
+		foe._release_attack(c)
+		for shot in get_children().filter(func(n): return n is Projectile):
+			check(shot.lost, "the shot is marked as thrown off")
+			while is_instance_valid(shot) and not shot.is_queued_for_deletion():
+				shot._physics_process(STEP) if shot.has_method("_physics_process") else shot._process(STEP)
+		check(is_equal_approx(c.hp, c.max_hp), "a zone throws an attack off (shot speed %d)" % speed)
+	zone.finish()
 
 
 func test_online() -> void:

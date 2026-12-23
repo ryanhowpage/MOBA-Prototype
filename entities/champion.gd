@@ -4266,6 +4266,19 @@ func _attack_info(t, info: Dictionary) -> void:
 		info["gun"] = strafe_gun
 
 
+func attack_ready(t) -> bool:
+	return kit == null or kit.can_attack(t)
+
+
+## This attack was thrown off (KitZone.throws_off), so nothing that rides on it
+## lands either. `now`: it would have landed at once, with no shot to follow.
+func discard_lost_attack(now: bool) -> void:
+	if now:
+		_discard_parried_attack()
+	else:
+		_instant_parried = true
+
+
 func _discard_parried_attack() -> void:
 	_instant_parried = true
 	_charged_bonus = 0.0
