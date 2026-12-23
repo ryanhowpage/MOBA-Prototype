@@ -363,6 +363,26 @@ func TestFullMatchFromParties(t *testing.T) {
 	if got = fullMatch(append(near, entry(4, 1800)), 5, 400); len(got) != 6 {
 		t.Fatal("picked", len(got))
 	}
+	// The nearest ten span 910 points. The oldest can take both 1960s.
+	g := unrankedSetup(t, 0)
+	for i, rating := range []float64{1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1050, 1960, 1960} {
+		id, since := fmt.Sprint(i), int64(20)
+		if i == 0 {
+			since = 0
+		}
+		g.s.ranked.waiting[rankedKey("dev", id)] = &rankedEntry{channel: "dev", mode: modeUnranked, accounts: []string{id}, rating: rating, since: since}
+	}
+	teams, ok := g.s.pickMatch("dev", modeUnranked, 5, 20)
+	if !ok || len(teams[0])+len(teams[1]) != 10 {
+		t.Fatal("missed a full match within the oldest player's spread")
+	}
+	for _, team := range teams {
+		for _, p := range team {
+			if p.rating == 1050 {
+				t.Fatal("included the outlier")
+			}
+		}
+	}
 	// A big queue must not slow the service down.
 	f := unrankedSetup(t, 0)
 	for i := range 500 {

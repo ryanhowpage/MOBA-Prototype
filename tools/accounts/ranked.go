@@ -644,6 +644,37 @@ func fullMatch(near []*rankedEntry, size int, limit float64) []*rankedEntry {
 					low, high = min(low, entry.rating), max(high, entry.rating)
 				}
 			}
+			if picked != nil && high-low > limit && best == nil {
+				// Any fitting group has a lowest rating at or below the
+				// anchor. Try each such window before rejecting the shape.
+				for _, floor := range near {
+					if floor.rating > near[0].rating {
+						continue
+					}
+					group := []*rankedEntry{}
+					lo, hi := near[0].rating, near[0].rating
+					for n, count := range need {
+						for _, entry := range bySize[n] {
+							if entry.rating < floor.rating || entry.rating-floor.rating > limit {
+								continue
+							}
+							group = append(group, entry)
+							lo, hi = min(lo, entry.rating), max(hi, entry.rating)
+							count--
+							if count == 0 {
+								break
+							}
+						}
+						if count > 0 {
+							break
+						}
+					}
+					if len(group) == len(picked) {
+						picked, low, high = group, lo, hi
+						break
+					}
+				}
+			}
 			if picked != nil && (high-low < closest || best == nil && high-low <= closest) {
 				best, closest = picked, high-low
 			}
