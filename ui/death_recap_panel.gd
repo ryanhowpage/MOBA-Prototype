@@ -205,7 +205,7 @@ func _draw_row(r: Dictionary, y: float, most: int) -> void:
 	var total_w := bold.get_string_size(total, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_BODY).x
 	draw_string(bold, Vector2(x + NAME_W - total_w, mid), total, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 	var name_room := NAME_W - total_w - 10.0
-	var tag := "Killing Blow · Executed" if recap.get("executed", false) else "Killing Blow"
+	var tag := "Executed" if recap.get("executed", false) else "Killing Blow"
 	var tag_w := bold.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_MICRO).x + 12.0
 	if r.last:
 		name_room -= tag_w + 8.0
