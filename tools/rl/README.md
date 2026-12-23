@@ -1,6 +1,6 @@
 # Lane self-play
 
-Only the headless lane scene uses the bridge, and only with `--rl-port`. Use a dedicated training machine or cloud worker. Do not train on PC2. No policy is loaded in matches.
+Only the headless lane scene uses the bridge, and only with `--rl-port`. Long runs go on PC2, beside its bot sims, with `run_training.py`. Do not train on the main PC. No policy is loaded in matches.
 
 ## Setup
 
