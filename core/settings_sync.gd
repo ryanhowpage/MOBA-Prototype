@@ -356,7 +356,10 @@ static func link(local: Dictionary, cloud: Dictionary, mine: bool) -> Dictionary
 	for k in local:
 		if not _is_list(k):
 			if not cloud.has(k):
-				out[k] = local[k]
+				if not mine and k.begins_with("profile/profile/tutorial_"):
+					out[k] = pack("" if k.ends_with("last_voyager") else false)
+				else:
+					out[k] = local[k]
 		elif mine:
 			out[k] = _join(k, null, local[k], cloud.get(k)) if cloud.has(k) else local[k]
 		elif not cloud.has(k) and not k.begins_with("builds/"):

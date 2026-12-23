@@ -388,6 +388,8 @@ func _both_changed() -> void:
 ## A friend signs in on this computer, then the first player comes back.
 func _switching() -> void:
 	_fresh("a_five")
+	PlayerProfile.finish_lesson("basics", "kite")
+	PlayerProfile.finish_lesson("delta", "kite")
 	SavedBuilds.save_build("kite", _build("Synced"))
 	var s := _node()
 	await s.step()
@@ -399,6 +401,8 @@ func _switching() -> void:
 	_sign_in("a_friend")
 	s = _node()
 	await s.step()
+	_check(not PlayerProfile.lesson_done("basics") and not PlayerProfile.lesson_done("delta") and PlayerProfile.lesson_voyager() == "", "W20: a new player's lessons start empty")
+	_check(not Sync.unpack(_cloud.a_friend.data["profile/profile/tutorial_done"]) and not Sync.unpack(_cloud.a_friend.data["profile/profile/tutorial_delta_done"]) and Sync.unpack(_cloud.a_friend.data["profile/profile/tutorial_last_voyager"]) == "", "W20: no other player's lessons uploaded")
 	_check(_cloud_names("a_friend", "kite").is_empty() and _names("kite").is_empty(), "a friend's new account starts without the player's builds")
 	s.free()
 	_sign_in("a_five")
