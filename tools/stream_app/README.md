@@ -1,6 +1,6 @@
 # Relay Stream
 
-Ryan's stream app: one window that runs OBS Studio for streams of The Relay and of its development. `RelayStream.exe` needs no installer; OBS Studio 30.2 or newer has to be on the PC.
+Ryan's stream app: one window that runs OBS Studio for streams of The Relay and of its development. `RelayStream.exe` needs no installer; OBS Studio 31 or newer has to be on the PC (30.2 works, but a 4:3 camera then sticks out of its box on Gameplay).
 
 - `obs.go`, `scenes.go`: talks to OBS over obs-websocket and builds the scene collection "The Relay Stream". Other collections are never changed. Raise `layoutVersion` when a source moves.
 - `remote.go`: turns OBS's remote control on in its settings file, with a password, before starting OBS.

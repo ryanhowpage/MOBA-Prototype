@@ -199,25 +199,51 @@ func (k cardKeys) send(client *http.Client, url, message string) error {
 	}
 	var o obj
 	json.Unmarshal(answer, &o)
-	if got.StatusCode == http.StatusUnauthorized || got.StatusCode == http.StatusForbidden {
-		return errors.New("Twitch refused the extension's keys. Check the client ID, the secret and the channel number")
-	}
-	return fmt.Errorf("Twitch answered %d: %s", got.StatusCode, strings.TrimSpace(str(o, "message")))
+	return refusal(got.StatusCode, strings.TrimSpace(str(o, "message")))
 }
 
-// runCards sends the cards while the stream is live.
+// refusal says which of the three values to look at, and Twitch's own words.
+func refusal(code int, said string) error {
+	words := ""
+	if said != "" {
+		words = fmt.Sprintf(" (Twitch says: %.120s)", said)
+	}
+	low := strings.ToLower(said)
+	switch {
+	case code != http.StatusUnauthorized && code != http.StatusForbidden:
+		return fmt.Errorf("Twitch answered %d%s", code, words)
+	case strings.Contains(low, "client-id") || strings.Contains(low, "client id"):
+		return errors.New("Twitch doesn't know this client ID. Copy it from the extension's page in the console: it comes after /extensions/ in the address" + words)
+	case strings.Contains(low, "channel") || strings.Contains(low, "broadcaster"):
+		return errors.New("Twitch refused the channel number. Copy it again from the extension's setup page" + words)
+	case strings.Contains(low, "jwt") || strings.Contains(low, "signature") || strings.Contains(low, "secret"):
+		return errors.New("Twitch refused the secret. Copy the newest one from the extension's Secret Keys page, and check the client ID" + words)
+	}
+	return errors.New("Twitch refused the extension's keys. Check the client ID, the secret and the channel number" + words)
+}
+
+// runCards sends the cards while the stream is live. Before that it sends an
+// empty set once, so wrong keys show up before a stream and not during it.
 func (e *engine) runCards(url string) {
 	client := &http.Client{Timeout: 8 * time.Second}
 	n, last, sent, wait := 0, "", time.Time{}, cardsEvery
+	var good, tried cardKeys
 	for range time.Tick(time.Second) {
 		k, on := e.cardKeys()
+		if k != tried {
+			tried, last, wait = k, "", cardsEvery
+			e.mu.Lock()
+			e.cardsNote = ""
+			e.mu.Unlock()
+		}
 		e.mu.Lock()
 		c, live := e.obs, e.live && e.obsState == obsReady
 		if !on || !live {
-			e.cardsNote, e.cardsLive = "", false
+			e.cardsLive = false
 		}
+		e.cardsGood = on && k == good
 		e.mu.Unlock()
-		if !on || !live {
+		if !on || !live && k == good {
 			last = ""
 			continue
 		}
@@ -225,7 +251,10 @@ func (e *engine) runCards(url string) {
 		if since < wait {
 			continue
 		}
-		cards := e.cards(c)
+		cards := []card{}
+		if live {
+			cards = e.cards(c)
+		}
 		raw, _ := json.Marshal(cards)
 		if string(raw) == last && since < cardsAgain {
 			continue
@@ -242,12 +271,13 @@ func (e *engine) runCards(url string) {
 		}
 		sent, last, wait = time.Now(), string(raw), cardsEvery
 		note := ""
-		if err != nil {
+		if good = k; err != nil {
+			good = cardKeys{}
 			// Keep trying, but don't hammer Twitch with what it refuses.
 			note, last, wait = err.Error(), "", 30*time.Second
 		}
 		e.mu.Lock()
-		e.cardsNote, e.cardsLive = note, err == nil && len(cards) > 0
+		e.cardsNote, e.cardsLive, e.cardsGood = note, err == nil && len(cards) > 0, err == nil
 		e.mu.Unlock()
 	}
 }

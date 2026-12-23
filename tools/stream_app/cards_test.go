@@ -11,7 +11,9 @@ import (
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -96,5 +98,61 @@ func TestCardsRequest(t *testing.T) {
 	code = http.StatusUnauthorized
 	if err := k.send(twitch.Client(), twitch.URL, "hi"); err == nil || strings.Contains(err.Error(), k.secret) {
 		t.Fatal(err)
+	}
+}
+
+func TestCardsRefusal(t *testing.T) {
+	for said, want := range map[string]string{"JWT could not be verified": "secret", "wrong channel requested": "channel number", "": "client ID, the secret and",
+		"Must provide a valid Client-ID or OAuth token": "know this client ID"} {
+		if got := refusal(http.StatusForbidden, said).Error(); !strings.Contains(got, want) || !strings.Contains(got, said) {
+			t.Errorf("%q: %s", said, got)
+		}
+	}
+	if got := refusal(500, "Oops").Error(); got != "Twitch answered 500 (Twitch says: Oops)" {
+		t.Error(got)
+	}
+}
+
+// Keys are checked as soon as they are in, without a stream.
+func TestCardsCheckedBeforeAStream(t *testing.T) {
+	var sent atomic.Int32
+	twitch := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		sent.Add(1)
+		if r.Header.Get("Client-Id") != "abcdefghijklmnopqrstuvwxyz0123" {
+			rw.WriteHeader(http.StatusForbidden)
+			rw.Write([]byte(`{"message":"JWT could not be verified"}`))
+			return
+		}
+		rw.WriteHeader(http.StatusNoContent)
+	}))
+	defer twitch.Close()
+	e := newEngine(filepath.Join(t.TempDir(), "s.json"), "")
+	keys := func(client string) {
+		e.mu.Lock()
+		e.set.Cards, e.set.CardsClient, e.set.CardsSecret, e.set.CardsChannel = true, client, "a2V5", "12345"
+		e.mu.Unlock()
+	}
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		for range 80 {
+			e.mu.Lock()
+			good := ok()
+			e.mu.Unlock()
+			if good {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatal(what, e.cardsNote)
+	}
+	keys("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
+	go e.runCards(twitch.URL)
+	wait("wrong keys must say so", func() bool { return strings.Contains(e.cardsNote, "secret") && !e.cardsGood })
+	keys("abcdefghijklmnopqrstuvwxyz0123")
+	wait("new keys are tried at once", func() bool { return e.cardsNote == "" && e.cardsGood })
+	n := sent.Load()
+	time.Sleep(3 * time.Second)
+	if sent.Load() != n {
+		t.Fatal("good keys are checked once")
 	}
 }

@@ -69,6 +69,7 @@ type engine struct {
 	leftMatch              time.Time
 	cardsNote              string
 	cardsLive              bool
+	cardsGood              bool // Twitch took the keys
 	bufferMine             bool // this app started OBS's replay buffer, so it may stop it
 	hotkey                 bool
 	wake                   chan struct{} // makes run look at OBS now
@@ -277,7 +278,7 @@ func (e *engine) build(c *obsClient, reset bool) error {
 	if err = e.soundReady(ready); err != nil {
 		return err
 	}
-	if err = buildScenes(c, set, e.base, reset || set.Layout != layoutVersion, made, muted); err != nil {
+	if err = buildScenes(c, set, e.base, reset || set.Layout == 0, set.Layout < layoutVersion, made, muted); err != nil {
 		return err
 	}
 	e.applied = []settings{set}

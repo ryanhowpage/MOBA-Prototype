@@ -3,6 +3,12 @@
 package main
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -130,6 +136,64 @@ func TestRealOBS(t *testing.T) {
 		must("preview", err)
 		os.WriteFile(filepath.Join(pictures, "obs-"+pages[s]+".jpg"), raw, 0o644)
 	}
+	// A 4:3 camera fills its wide box and stays inside it.
+	pink := image.NewUniform(color.RGBA{255, 0, 255, 255})
+	face := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	draw.Draw(face, face.Bounds(), pink, image.Point{}, draw.Src)
+	file, err := os.Create(filepath.Join(t.TempDir(), "camera.png"))
+	must("camera picture", err)
+	must("camera picture", png.Encode(file, face))
+	file.Close()
+	must("camera", e.change(func(s *settings) error { s.Camera, s.CameraOn = file.Name(), true; return nil }))
+	// Gameplay is the scene whose frame has nothing to hide a camera that is too big.
+	for _, p := range layout[sceneGame] {
+		if p.source != srcCamera {
+			continue
+		}
+		must("camera scene", e.show(sceneGame))
+		time.Sleep(1200 * time.Millisecond)
+		raw, err := e.preview()
+		must("preview", err)
+		os.WriteFile(filepath.Join(pictures, "obs-camera.jpg"), raw, 0o644)
+		shot, err := jpeg.Decode(bytes.NewReader(raw))
+		must("preview picture", err)
+		k := float64(shot.Bounds().Dx()) / 1920
+		camera := func(x, y float64) bool {
+			r, g, b, _ := shot.At(int(x*k), int(y*k)).RGBA()
+			return r > 0xC000 && g < 0x4000 && b > 0xC000
+		}
+		midX, midY := p.x+p.w/2, p.y+p.h/2
+		for _, off := range []float64{10, -10} { // just inside, then just outside
+			for _, at := range [][2]float64{{p.x + off, midY}, {p.x + p.w - off, midY}, {midX, p.y + off}, {midX, p.y + p.h - off}} {
+				if camera(at[0], at[1]) != (off > 0) {
+					t.Errorf("the camera doesn't fill its box exactly, see %v", at)
+				}
+			}
+		}
+	}
+	// Setups from before the crop get it, and nothing else of theirs moves.
+	transform := func(source string, set obj) obj {
+		id, err := c.call("GetSceneItemId", obj{"sceneName": sceneGame, "sourceName": source})
+		must("item", err)
+		ref := obj{"sceneName": sceneGame, "sceneItemId": id["sceneItemId"]}
+		if set != nil {
+			ref["sceneItemTransform"] = set
+			_, err = c.call("SetSceneItemTransform", ref)
+			must("move", err)
+		}
+		got, err := c.call("GetSceneItemTransform", ref)
+		must("transform", err)
+		o, _ := got["sceneItemTransform"].(map[string]any)
+		return o
+	}
+	transform(srcCamera, obj{"cropToBounds": false})
+	transform(srcChat, obj{"positionX": 50})
+	e.set.Layout = 1
+	must("update", e.do(order{Action: "set_up"}))
+	if !yes(transform(srcCamera, nil), "cropToBounds") || num(transform(srcChat, nil), "positionX") != 50 {
+		t.Fatal("an update must crop the camera and leave the rest", transform(srcCamera, nil), transform(srcChat, nil))
+	}
+	must("no camera", e.change(func(s *settings) error { s.Camera, s.CameraOn = "", false; return nil }))
 	must("back to dev", e.show(sceneBoth))
 	// Review of PR 1171: the window goes when it is cleared, a hidden screen
 	// stays hidden whatever the match does, and a missing scene comes back
