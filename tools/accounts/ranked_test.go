@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -188,6 +189,55 @@ func TestRankedShipsClosed(t *testing.T) {
 			t.Fatalf("%s must ship closed: %s", channel, w.Body)
 		}
 		expect(t, f.request("POST", "/v1/ranked/queue?channel="+channel, in.JWT, nil), 403)
+	}
+}
+
+func TestStatusDuringHandoff(t *testing.T) {
+	f := rankedSetup(t, 1)
+	a, err := f.s.getAccount(f.s.db, f.id[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := f.s.ranked
+	q.mu.Lock()
+	// Stop the reader exactly at the queue lock, as if finishStart held it.
+	result := make(chan string, 1)
+	go func() {
+		reply, err := f.s.rankedReply(a, "dev")
+		if err != nil {
+			result <- err.Error()
+			return
+		}
+		result <- reply["queue"].(map[string]any)["state"].(string)
+	}()
+	stack := make([]byte, 1<<20)
+	for until := time.Now().Add(3 * time.Second); ; runtime.Gosched() {
+		dump := string(stack[:runtime.Stack(stack, true)])
+		blocked := false
+		for _, g := range strings.Split(dump, "\n\n") {
+			if strings.Contains(g, "(*service).rankedReply(") && strings.Contains(g, "sync.Mutex.Lock") {
+				blocked = true
+				break
+			}
+		}
+		if blocked {
+			break
+		}
+		if time.Now().After(until) {
+			q.mu.Unlock()
+			t.Fatal("status did not reach the handoff lock")
+		}
+	}
+	_, err = f.s.db.Exec("INSERT INTO ranked_matches(id,channel,season,state,created_at) VALUES('handoff','dev',1,'live',1)")
+	if err == nil {
+		_, err = f.s.db.Exec("INSERT INTO ranked_seats(match_id,account_id,team,seat) VALUES('handoff',?,0,0)", a.ID)
+	}
+	q.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state := <-result; state != "ready" {
+		t.Fatal("handoff returned", state)
 	}
 }
 
@@ -479,6 +529,27 @@ func TestRankedSeasons(t *testing.T) {
 	var n int
 	if e := f.s.db.QueryRow("SELECT COUNT(*) FROM owned_items WHERE account_id=? AND item LIKE 's1_ranked_%'", id).Scan(&n); e != nil || n != 4 {
 		t.Fatalf("%d rewards for Stellar, %v", n, e)
+	}
+}
+
+func TestLateSeasonWin(t *testing.T) {
+	f := rankedSetup(t, 10)
+	match := f.play()
+	f.s.rules.Season.Number = 2
+	if e := f.s.transact(context.Background(), func(tx *sql.Tx) error {
+		for _, id := range f.id {
+			if e := writeRanked(tx, id, "dev", 1, rankedPlayer{Rating: 1949, Uncertainty: .3, Rank: 3, Peak: 3, Matches: 20, Placements: 10}); e != nil {
+				return e
+			}
+		}
+		return f.s.payRankedSeasons(tx)
+	}); e != nil {
+		t.Fatal(e)
+	}
+	f.report(match, 0, nil)
+	var n int
+	if e := f.s.db.QueryRow("SELECT COUNT(*) FROM owned_items WHERE item='s1_ranked_galactic'").Scan(&n); e != nil || n != 5 {
+		t.Fatalf("%d Galactic rewards after late win, %v", n, e)
 	}
 }
 

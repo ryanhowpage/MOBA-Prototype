@@ -56,7 +56,8 @@ func update(delta: float, half: Vector2) -> bool:
 	for s in FogOverlay.collect_sources(vt, blk):
 		var o := Vector2(s.x, s.y)
 		var r: float = s.z
-		var flags := int(s.w + 0.5)
+		var flags := int(s.w)
+		var touch := SightBlockers.CLOUD_TOUCH + (s.w - flags) * 16.0
 		var structure := flags >= 512
 		var src_cloud := flags % 256 - 1
 		var sees_true := flags >= 256 and not structure
@@ -74,7 +75,7 @@ func update(delta: float, half: Vector2) -> bool:
 				if d > r:
 					continue
 				if not structure:
-					if has_clouds and not sees_true and d > SightBlockers.CLOUD_TOUCH:
+					if has_clouds and not sees_true and d > touch:
 						var here := blk.cloud_at(p)
 						if here >= 0 and here != src_cloud:
 							continue

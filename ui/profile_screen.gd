@@ -42,6 +42,10 @@ var _season_key := ""
 var _banner: TextureRect
 var _title_line: Label
 var _page_tabs: Array[Button] = []
+var _retry_at := 0
+var _loading := false
+var _reset_at := INF
+var _countdown_at := INF
 
 
 func _ready() -> void:
@@ -55,18 +59,59 @@ func _ready() -> void:
 	_load.call_deferred()
 
 
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree() or _busy or _loading:
+		return
+	var now := Time.get_unix_time_from_system()
+	if now >= _reset_at or (_retry_at > 0 and Time.get_ticks_msec() >= _retry_at):
+		_reset_at = INF
+		_season_key = ""
+		_load()
+	elif now >= _countdown_at:
+		_update_timers(AccountProgress.current())
+
+
+func _update_timers(state: Dictionary) -> void:
+	var now := Time.get_unix_time_from_system()
+	_countdown_at = INF if state.is_empty() else now + 60.0
+	var deadlines := []
+	if state.get("missions") is Dictionary:
+		deadlines.append_array([state.missions.day_ends, state.missions.week_ends])
+	if state.get("season") is Dictionary:
+		deadlines.append(state.season.ends)
+		for chapter: Dictionary in state.season.get("chapters", []):
+			# Open chapters stay in the response for the whole season.
+			if chapter.opens > now:
+				deadlines.append(chapter.opens)
+	_reset_at = INF
+	for deadline: float in deadlines:
+		# The PC may reach a reset before the service. Give it time to catch up.
+		if deadline <= now:
+			if _retry_at == 0:
+				_retry_at = Time.get_ticks_msec() + RETRY_MS
+		else:
+			_reset_at = minf(_reset_at, deadline)
+	_show_missions(state)
+	_show_season(state)
+
+
 func _load() -> void:
+	if _loading:
+		return
+	_retry_at = 0
 	if not AccountSession.signed_in():
 		_say("Sign in with Discord in the launcher to earn levels and Voyager Keys.")
 		_show_state()
 		return
-	if AccountProgress.current().is_empty():
-		_say("Loading your profile…")
-		_show_state()
+	_loading = true
 	var ok := await AccountProgress.refresh(self)
+	_loading = false
 	if not is_inside_tree():
 		return
-	_say("" if ok else "The account service didn't answer. Try again in a moment.")
+	if not ok:
+		_retry_at = Time.get_ticks_msec() + RETRY_MS
+	loading_text = LOADING if ok else RETRYING
+	_say("" if ok else RETRYING)
 	_show_state()
 
 
@@ -221,6 +266,15 @@ func _build_pages() -> Control:
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 		tabs.add_child(b)
 		_page_tabs.append(b)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(gap)
+	var history := _button("Match History", func() -> void: add_child(MatchHistoryScreen.new()))
+	history.name = "MatchHistoryButton"
+	history.tooltip_text = NewContent.tag_feature(MatchHistoryScreen.TIP, "match_history")
+	history.custom_minimum_size.x = 150
+	history.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
+	tabs.add_child(history)
 	_status = _wrapped(DarkRelay.FS_SMALL, DarkRelay.WARN)
 	_status.hide()
 	col.add_child(_status)
@@ -264,7 +318,7 @@ func _show_state() -> void:
 	_title_line.text = Cosmetics.item_name("title", AccountProgress.worn_style("title"))
 	_title_line.visible = _title_line.text != ""
 	# The Creator's account shows no level and needs no Keys.
-	var hidden: bool = state.get("no_level", false)
+	var hidden: bool = state.get("no_level", false) or (state.is_empty() and AccountSession.signed_in())
 	for part: Control in [_level_row, _bar, _wallet]:
 		part.visible = not hidden
 	_level.text = "Level %d" % state.get("level", 1)
@@ -278,8 +332,7 @@ func _show_state() -> void:
 	_dev_box.visible = BuildChannel.is_dev() and not state.is_empty()
 	_as_new.set_pressed_no_signal(state.get("as_new", false))
 	_as_new.disabled = _busy
-	_show_missions(state)
-	_show_season(state)
+	_update_timers(state)
 
 
 static func last_match_text(last: Dictionary) -> String:
@@ -375,7 +428,7 @@ func _show_missions(state: Dictionary) -> void:
 		c.queue_free()
 	var all = state.get("missions")
 	if not all is Dictionary:
-		_missions.add_child(DarkRelay.label("Sign in with Discord in the launcher to get missions.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		_missions.add_child(DarkRelay.label(_missing("Sign in with Discord in the launcher to get missions."), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
 	_missions.add_child(_mission_column("Daily", "Three new ones each day, up to six can wait. +%d XP each. You can swap one a day." % all.daily_xp, all.day_ends, all.daily, int(all.get("swaps", 0)) > 0))
 	_missions.add_child(_mission_column("Weekly", "Finish all three for %s." % ProfileChip.keys_text(int(all.weekly_keys)), all.week_ends, all.weekly))
@@ -392,7 +445,8 @@ func _mission_column(title: String, note: String, ends: float, list: Array, swap
 	var name_label := DarkRelay.title_label(title, DarkRelay.FS_TITLE)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_label)
-	head.add_child(DarkRelay.label("New in " + time_left(ends - Time.get_unix_time_from_system()), DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+	var left := ends - Time.get_unix_time_from_system()
+	head.add_child(DarkRelay.label("New in " + time_left(left) if left > 0 else "Refreshing…", DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	col.add_child(head)
 	var about := _wrapped(DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	about.text = note
@@ -413,7 +467,7 @@ func _chapter_column(season: Dictionary) -> Control:
 	var shut: bool = chapter.opens > now
 	var about := "%s A new chapter each week, open until the season ends. +%d XP a mission." % ["Opens in %s." % time_left(chapter.opens - now) if shut else "Finish them all for %s." % reward_name(chapter.reward), season.mission_xp]
 	var col := _mission_column("Season", about, season.ends, chapter.missions)
-	col.get_child(0).get_child(1).text = "Ends in " + time_left(season.ends - now)
+	col.get_child(0).get_child(1).text = _season_time(season.ends)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", DarkRelay.SP_1)
 	for i in chapters.size():
@@ -487,6 +541,11 @@ func _mission_card(mission: Dictionary, can_swap := false) -> Control:
 	return card
 
 
+static func _season_time(ends: float) -> String:
+	var left := ends - Time.get_unix_time_from_system()
+	return "Ends in " + time_left(left) if left > 0 else "Ended"
+
+
 ## "3 days", "5 hours" or "12 minutes".
 static func time_left(seconds: float) -> String:
 	for unit: Array in [[86400.0, "day"], [3600.0, "hour"]]:
@@ -519,19 +578,19 @@ func _show_season(state: Dictionary) -> void:
 	var season = state.get("season")
 	if season is Dictionary and _tier_page < 0:
 		_tier_page = clampi(int(season.tier) / TIERS_SHOWN, 0, (int(season.tiers) - 1) / TIERS_SHOWN)
-	var key := str([_tier_page, season.xp, season.id] if season is Dictionary else [state.is_empty()])
+	var key := str([_tier_page, season.xp, season.id, _season_time(season.ends)] if season is Dictionary else [state.is_empty(), _missing("")])
 	if key == _season_key:
 		return
 	_season_key = key
 	_free_children(_season)
 	if not season is Dictionary:
-		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else "Sign in with Discord in the launcher to join the season.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else _missing("Sign in with Discord in the launcher to see the season when one is running."), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
 	var head := HBoxContainer.new()
 	var title := DarkRelay.title_label(season.name, DarkRelay.FS_TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	head.add_child(DarkRelay.label("Ends in " + time_left(season.ends - Time.get_unix_time_from_system()), DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
+	head.add_child(DarkRelay.label(_season_time(season.ends), DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	_season.add_child(head)
 	var tier := int(season.tier)
 	var line := HBoxContainer.new()

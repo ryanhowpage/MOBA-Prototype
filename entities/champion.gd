@@ -38,6 +38,10 @@ var cs := 0
 ## Physical finisher before environmental kill credit is resolved.
 var death_finisher: Unit
 var last_kill_credited := false
+## Hits taken in the current fight, and the summary of the last death
+## (core/death_recap.gd). Online the server sends the summary to its owner.
+var recap := DeathRecap.new()
+var last_recap := {}
 var kills := 0
 var deaths := 0
 ## Ansible's Paired: the ally her abilities buffed last (CrewPassives).
@@ -3061,7 +3065,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"bonus_damage":
 			if t_ok:
 				var before: float = target.hp
-				var dealt: float = target.take_damage(amt, self, p.damage_type_id())
+				var dealt: float = target.take_damage_as(p, amt, self, p.damage_type_id())
 				if p.heal_share > 0.0:
 					var lost := clampf(before - target.hp, 0.0, dealt)
 					var healed_from := hp
@@ -3101,7 +3105,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
 					continue
-				e.take_damage(attack_damage, self, attack_damage_type)
+				e.take_damage_as(p, attack_damage, self, attack_damage_type)
 				if e.is_proc_target():
 					hits += 1
 			if hits > 0:
@@ -3118,7 +3122,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
 					continue
-				e.take_damage(amt, self, p.damage_type_id())
+				e.take_damage_as(p, amt, self, p.damage_type_id())
 		"shield_allies", "heal_allies":
 			for u in Game.units:
 				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
@@ -3158,7 +3162,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 			for e in Game.enemies_of(team):
 				if is_instance_valid(e) and e.alive and e.is_champion \
 						and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
-					e.take_damage(amt, self, p.damage_type_id())
+					e.take_damage_as(p, amt, self, p.damage_type_id())
 	if p.reveal_duration > 0.0 and t_ok:
 		target.reveal_to(team, p.reveal_duration)
 
@@ -3596,7 +3600,7 @@ func _release_attack(t) -> void:
 			# status flag bit left for it).
 			Game.emit_fx("passive", self, null, {"effect": "charged_on"})
 	var charged := 0.0
-	if p != null and p.trigger == "charged_attack" and t != null and not t.is_structure and passive_cooldown_left <= 0.0:
+	if p != null and p.trigger == "charged_attack" and t != null and not t.is_structure and not t.is_ward and passive_cooldown_left <= 0.0:
 		charged = p.amount_for(self)
 		passive_cooldown_left = p.cooldown
 		Game.emit_fx("passive", self, null, {"target": t})
@@ -3620,10 +3624,12 @@ func _release_attack(t) -> void:
 			fire = false
 	# Echo Round and Causality Loop: the attack hits again a beat later.
 	var echoes := []
-	if empower_ability != null and empower_ability.echo_share > 0.0:
-		echoes.append([empower_ability.echo_share, empower_ability.echo_delay, empower_ability])
-	if replay_ability != null and loop_time > 0.0 and replay_ability.replay_share > 0.0:
-		echoes.append([replay_ability.replay_share, replay_ability.echo_delay, replay_ability])
+	# A ward takes one hit per attack. Echo Round is still spent below.
+	if not t.is_ward:
+		if empower_ability != null and empower_ability.echo_share > 0.0:
+			echoes.append([empower_ability.echo_share, empower_ability.echo_delay, empower_ability])
+		if replay_ability != null and loop_time > 0.0 and replay_ability.replay_share > 0.0:
+			echoes.append([replay_ability.replay_share, replay_ability.echo_delay, replay_ability])
 	attack_echoes = echoes
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
@@ -4187,7 +4193,7 @@ func _on_attack_landed(target, amount: float) -> void:
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null
-	if amount > 0.0 and p != null and p.effect == "designator" and is_instance_valid(target) and not target.is_structure:
+	if amount > 0.0 and p != null and p.effect == "designator" and is_instance_valid(target) and not target.is_structure and not target.is_ward:
 		if _count_passive_attack(p):
 			_fire_passive(p, target)
 	if amount > 0.0 and VelaKit.owns(self):
@@ -4214,7 +4220,7 @@ func _on_attack_landed(target, amount: float) -> void:
 		inventory.on_attack_landed(target, amount, crit)
 	if bonus > 0.0:
 		if target != null and is_instance_valid(target) and target.alive and target.team != team:
-			target.take_damage(bonus, self, p.damage_type_id())
+			target.take_damage_as(p, bonus, self, p.damage_type_id())
 			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
 				target.apply_slow(p.slow_pct, p.duration)
 				target.mark_cc(self, p.duration, false)
@@ -4241,9 +4247,9 @@ func _mark_bonus(target) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.effect != "mark_target" or target == null or not is_instance_valid(target):
 		return
-	if not target.alive or target.marked_by != self or target.mark_time <= 0.0:
+	if not target.alive or target.is_ward or target.marked_by != self or target.mark_time <= 0.0:
 		return
-	var dealt: float = target.take_damage(target.max_hp * p.target_max_hp_ratio, self, p.damage_type_id())
+	var dealt: float = target.take_damage_as(p, target.max_hp * p.target_max_hp_ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
 		heal(dealt * p.heal_share, self)
 	# "spellblade_hit" tells effects and sound the charge was spent.
@@ -4256,14 +4262,14 @@ func _mark_bonus(target) -> void:
 func _spellblade_hit(target) -> void:
 	if spellblade_time <= 0.0 or target == null or not is_instance_valid(target):
 		return
-	if not target.alive or target.team == team:
+	if not target.alive or target.team == team or target.is_ward:
 		return
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.effect != "spellblade":
 		return
 	spellblade_time = 0.0
 	var ratio: float = p.structure_hp_ratio if target.is_structure else p.target_max_hp_ratio
-	var dealt: float = target.take_damage(target.max_hp * ratio, self, p.damage_type_id())
+	var dealt: float = target.take_damage_as(p, target.max_hp * ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
 		heal(dealt * p.heal_share, self)
 	# "spellblade_hit" tells effects and sound the charge was spent.
@@ -4359,7 +4365,7 @@ func _tick_item_burn(delta: float) -> void:
 		Unit.pending_source = "dot"
 		var old_origin = AirlockKit.effect_origin
 		AirlockKit.effect_origin = global_position
-		take_damage(amount, src, DMG_ENERGY)
+		take_damage_as(src.inventory.find_effect("burn") if src != null and src.get("inventory") != null else null, amount, src, DMG_ENERGY)
 		AirlockKit.effect_origin = old_origin
 		Unit.pending_source = was_source
 
@@ -4570,6 +4576,8 @@ func die(killer) -> void:
 	var decoy_kill: bool = death_finisher is Decoy and is_instance_valid(death_finisher.maker)
 	var pet_kill: bool = death_finisher is Pet and is_instance_valid(death_finisher.owner_champ)
 	last_kill_credited = credited != death_finisher and not (decoy_kill or pet_kill)
+	last_recap = recap.build(credited)
+	recap.clear()
 	super.die(credited)
 
 
@@ -4842,7 +4850,7 @@ func note_flock_hit(target) -> void:
 		target.flock_by = null
 		var bonus := p.amount_for(self) + p.missing_hp_share * maxf(0.0, target.max_hp - target.hp)
 		Game.emit_fx("passive", self, null, {"target": target, "flock_pop": true})
-		target.take_damage(bonus, self, p.damage_type_id())
+		target.take_damage_as(p, bonus, self, p.damage_type_id())
 		if p.pop_shield_share > 0.0:
 			grant_shield(bonus * p.pop_shield_share, p.pop_shield_duration, self)
 		if p.reveal_duration > 0.0 and is_instance_valid(target):
@@ -5012,7 +5020,7 @@ func _flux_hit(target) -> void:
 		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
 		var to := Vector3(global_position.x - target.global_position.x, 0.0, global_position.z - target.global_position.z)
 		var dist: float = minf(p.pull_distance, to.length() - (radius + target.radius + 0.3))
-		target.take_damage(p.amount_for(self), self, p.damage_type_id())
+		target.take_damage_as(p, p.amount_for(self), self, p.damage_type_id())
 		if target.alive and dist > 0.05:
 			target.knock_to(target.global_position + to.normalized() * dist, 12.0)
 			target.mark_cc(self, 0.2, false)
@@ -5069,7 +5077,7 @@ func _mirror_bounce(target, amount: float) -> void:
 		if next == null:
 			break
 		LightBeam.flash_between(self, from, next.global_position, style)
-		next.take_damage(amount * p.bounce_share, self, attack_damage_type)
+		next.take_damage_as(p, amount * p.bounce_share, self, attack_damage_type)
 		done.append(next)
 		from = next.global_position
 
@@ -5109,7 +5117,7 @@ func _after_hit(dealt: float, src, kind: int) -> void:
 	var was_crit := Unit.pending_crit
 	Unit.pending_source = null
 	Unit.pending_crit = Crits.NONE
-	src.take_damage(back, self, DMG_ENERGY)
+	src.take_damage_as(data.passive, back, self, DMG_ENERGY)
 	Unit.pending_source = was_source
 	Unit.pending_crit = was_crit
 	Champion._reflecting = false
@@ -5358,7 +5366,7 @@ func _roadmap_hit(target, from_ability: bool) -> void:
 				# A full set: this hit detonates it.
 				StackMarks.consume(self, target)
 				Game.emit_fx("passive", self, null, {"target": target, "effect": "detonate"})
-				target.take_damage(p.amount_for(self), self, p.damage_type_id())
+				target.take_damage_as(p, p.amount_for(self), self, p.damage_type_id())
 			elif from_ability:
 				StackMarks.add(self, target, 1, p.count, p.duration)
 		"magnetize":

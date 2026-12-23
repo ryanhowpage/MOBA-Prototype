@@ -49,7 +49,7 @@ func (s *service) adminIdentity(r *http.Request) (account, error) {
 	return a, e
 }
 
-var page = template.Must(template.New("admin").Parse(`<!doctype html><html lang="en"><title>Relay Accounts</title><main><h1>Relay Accounts</h1><p><a href="/admin/cup">Tournament Signups</a></p><form action="/admin"><label>Account ID, display name or Discord username <input name="q" value="{{.Query}}"></label> <button>Search</button></form>{{range .Rows}}<section><h2>{{.Name}}</h2><p>{{.ID}} · {{.Discord}}{{if .Until}} · Ban ends (Unix seconds, -1 permanent): {{.Until}} · {{.Reason}}{{end}}</p><form method="post"><input type="hidden" name="id" value="{{.ID}}"><label>Reason <input name="reason"></label><label>Duration <select name="duration"><option>1d</option><option>7d</option><option>30d</option><option>permanent</option></select></label><button formaction="/admin/api/ban">Ban</button> <button formaction="/admin/api/unban">Unban</button><label>New name <input name="name"></label><button formaction="/admin/api/rename">Force Rename</button> <button formaction="/admin/api/signout">Sign Out Everywhere</button><label>DEV Access <select name="override"><option value="auto" {{if eq .Override "auto"}}selected{{end}}>Auto From Role</option><option value="always" {{if eq .Override "always"}}selected{{end}}>Always</option><option value="never" {{if eq .Override "never"}}selected{{end}}>Never</option></select></label> <button formaction="/admin/api/dev-access">Save DEV Access</button><p>Badges: {{if .Badges}}{{.Badges}}{{else}}None{{end}}</p><label>Badge <select name="badge"><option value="developer">Developer</option><option value="contributor">Contributor</option></select></label><label>Contributor work, such as Sound <input name="note" maxlength="20"></label><button formaction="/admin/api/give-badge">Give Badge</button> <button formaction="/admin/api/take-badge">Take Badge</button></form></section>{{end}}</main></html>`))
+var page = template.Must(template.New("admin").Parse(`<!doctype html><html lang="en"><title>Relay Accounts</title><main><h1>Relay Accounts</h1><p><a href="/admin/reports">Player Reports ({{.Waiting}} waiting)</a> · <a href="/admin/cup">Tournament Signups</a> · <a href="/admin/crashes">Crash Reports</a></p><form action="/admin"><label>Account ID, display name or Discord username <input name="q" value="{{.Query}}"></label> <button>Search</button></form>{{range .Rows}}<section><h2>{{.Name}}</h2><p>{{.ID}} · {{.Discord}}{{if .Until}} · Ban ends (Unix seconds, -1 permanent): {{.Until}} · {{.Reason}}{{end}}</p><form method="post"><input type="hidden" name="id" value="{{.ID}}"><label>Reason <input name="reason"></label><label>Duration <select name="duration"><option>1d</option><option>7d</option><option>30d</option><option>permanent</option></select></label><button formaction="/admin/api/ban">Ban</button> <button formaction="/admin/api/unban">Unban</button><label>New name <input name="name"></label><button formaction="/admin/api/rename">Force Rename</button> <button formaction="/admin/api/signout">Sign Out Everywhere</button><label>DEV Access <select name="override"><option value="auto" {{if eq .Override "auto"}}selected{{end}}>Auto From Role</option><option value="always" {{if eq .Override "always"}}selected{{end}}>Always</option><option value="never" {{if eq .Override "never"}}selected{{end}}>Never</option></select></label> <button formaction="/admin/api/dev-access">Save DEV Access</button><p>Badges: {{if .Badges}}{{.Badges}}{{else}}None{{end}}</p><label>Badge <select name="badge"><option value="developer">Developer</option><option value="contributor">Contributor</option></select></label><label>Contributor work, such as Sound <input name="note" maxlength="20"></label><button formaction="/admin/api/give-badge">Give Badge</button> <button formaction="/admin/api/take-badge">Take Badge</button><p><label>To delete this account for good, type its display name <input name="confirm" autocomplete="off"></label> <button formaction="/admin/api/delete">Delete Account</button></p></form></section>{{end}}</main></html>`))
 
 func (s *service) adminPage(w http.ResponseWriter, r *http.Request) error {
 	if _, e := r.Cookie("ra_session"); e != nil {
@@ -70,8 +70,12 @@ func (s *service) adminPage(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
+	waiting, e := count(s.db, "SELECT COUNT(DISTINCT target_id) FROM reports WHERE handled_at=0")
+	if e != nil {
+		return e
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	return page.Execute(w, map[string]any{"Query": q, "Rows": rows})
+	return page.Execute(w, map[string]any{"Query": q, "Rows": rows, "Waiting": waiting})
 }
 func (s *service) adminSearch(w http.ResponseWriter, r *http.Request) error {
 	if _, e := s.adminIdentity(r); e != nil {
@@ -84,7 +88,7 @@ func (s *service) adminSearch(w http.ResponseWriter, r *http.Request) error {
 	return e
 }
 
-type actionArgs struct{ ID, Reason, Duration, Name, Override, Badge, Note string }
+type actionArgs struct{ ID, Reason, Duration, Name, Override, Badge, Note, Confirm string }
 
 func (s *service) audit(actor, op, id string) error {
 	f, e := os.OpenFile(filepath.Join(s.cfg.dir, "admin.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
@@ -96,7 +100,7 @@ func (s *service) audit(actor, op, id string) error {
 }
 func (s *service) act(ctx context.Context, actor, op string, in actionArgs) error {
 	return s.transact(ctx, func(tx *sql.Tx) error {
-		a, e := getAccount(tx, in.ID)
+		a, e := s.getAccount(tx, in.ID)
 		if errors.Is(e, sql.ErrNoRows) {
 			return fail(404, "not_found", "Account not found.")
 		}
@@ -128,6 +132,11 @@ func (s *service) act(ctx context.Context, actor, op string, in actionArgs) erro
 		case "rename":
 			e = renameAccount(tx, a.ID, in.Name, now)
 		case "signout":
+		case "delete":
+			if strings.TrimSpace(in.Confirm) != a.Name {
+				return fail(400, "confirm", "Type the player's display name to delete the account. Nothing was deleted.")
+			}
+			e = s.deleteAccount(tx, a)
 		default:
 			return bad()
 		}
@@ -162,9 +171,15 @@ func (s *service) adminAction(w http.ResponseWriter, r *http.Request) error {
 	if r.ParseForm() != nil {
 		return bad()
 	}
-	in := actionArgs{r.PostForm.Get("id"), r.PostForm.Get("reason"), r.PostForm.Get("duration"), r.PostForm.Get("name"), r.PostForm.Get("override"), r.PostForm.Get("badge"), r.PostForm.Get("note")}
+	in := actionArgs{r.PostForm.Get("id"), r.PostForm.Get("reason"), r.PostForm.Get("duration"), r.PostForm.Get("name"), r.PostForm.Get("override"), r.PostForm.Get("badge"), r.PostForm.Get("note"), r.PostForm.Get("confirm")}
+	if r.PathValue("action") == "delete" && (s.ranked.has(in.ID) || s.social.playing(in.ID, s.now().Unix())) {
+		return errPlaying
+	}
 	if e = s.act(r.Context(), a.ID, r.PathValue("action"), in); e != nil {
 		return e
+	}
+	if r.PathValue("action") == "delete" {
+		s.social.forget(in.ID)
 	}
 	http.Redirect(w, r, "/admin", 303)
 	return nil
@@ -203,6 +218,8 @@ func (s *service) cli(args []string) error {
 		in.Reason = strings.Join(args[3:], " ")
 	case "rename":
 		in.Name = strings.Join(args[2:], " ")
+	case "delete":
+		return errors.New("delete accounts on the admin page: only the running service knows who is in a queue")
 	case "give-badge", "take-badge":
 		if len(args) < 3 {
 			return errors.New("usage: admin give-badge|take-badge ID developer|contributor [WORK]")

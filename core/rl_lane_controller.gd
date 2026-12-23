@@ -160,6 +160,10 @@ func get_obs() -> Dictionary:
 			values.append(int(champion.data == voyager))
 	values.append(actor.current_move_speed() / 10.0)
 	assert(values.size() == obs_names.size())
+	# Fight odds alone reach 50, every other input stays near 1. One huge input
+	# can push hidden units out of use for good.
+	for i in values.size():
+		values[i] = clampf(values[i], -10.0, 10.0)
 	return {"obs": Array(values)}
 
 

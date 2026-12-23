@@ -15,6 +15,8 @@ static var _quad: QuadMesh
 class Rifts extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it reaches off the deck.
 	var tall := 0.0
 	var power := 1.0:
@@ -24,6 +26,10 @@ class Rifts extends MultiMeshInstance3D:
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -49,17 +55,21 @@ static func _made(root: Node3D, colors: Array, tears: Array, life: float, look: 
 	mm.instance_count = tears.size()
 	var reach := AABB(tears[0][0] if not tears.is_empty() else Vector3.ZERO, Vector3.ZERO)
 	var wide := 0.0
+	var ends := 0.0
 	for i in tears.size():
 		var r: Array = tears[i]
 		var way: Vector3 = r[2] if not look.has("disc") else Vector3.UP * r[1]
 		var far := maxf(way.length(), 0.01)
 		mm.set_instance_transform(i, Transform3D(turned(way / far) * Basis.from_scale(Vector3(r[1], far, r[1])), r[0]))
-		mm.set_instance_custom_data(i, Color(r[3] if r.size() > 3 else 0.0, maxf(life, 0.05), RiseFx.odd(i * 3 + 5), 0))
+		var when := Color(r[3] if r.size() > 3 else 0.0, maxf(life, 0.05), RiseFx.odd(i * 3 + 5), 0)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		reach = reach.expand(r[0]).expand(r[0] + way)
 		wide = maxf(wide, r[1])
 	var out := Rifts.new()
 	out.name = "Rifts"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = reach.grow(wide * 1.5 + 0.5)
 	out.tall = reach.end.y
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

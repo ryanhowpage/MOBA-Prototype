@@ -9,8 +9,10 @@ extends Node
 ## this protocol and timed messages; ReplayPlayer opens the online match
 ## scene as a spectator (no Voyager of our own, the spectator HUD), puppets
 ## appear and move as the recording plays, speeding up changes
-## Engine.time_scale, nothing is sent to a server, and leaving stops the
-## replay and resets the speed.
+## Engine.time_scale, nothing is sent to a server, jumping back, ahead and
+## off the end shows the same units, health and deaths the recording has there
+## with sound and speed back to normal, and leaving stops the replay and
+## resets the speed.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -34,7 +36,7 @@ func _start() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--replay-dir="):
 			_dir = a.get_slice("=", 1)
-	get_tree().create_timer(60.0, true, false, true).timeout.connect(func() -> void:
+	get_tree().create_timer(120.0, true, false, true).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
 	var files := ReplayRecorder.list(_dir)
@@ -90,9 +92,10 @@ func _start() -> void:
 		var spectator: SpectatorHud = hud[0]
 		await _until(func(): return spectator._board.size.y > 0.0, 2.0)
 		var board := spectator._board.get_global_rect()
-		var strip := player._strip.get_global_rect()
+		var strip := player._bar.get_global_rect()
 		_check(board.has_area() and strip.has_area() and board.end.y < strip.position.y,
 			"scoreboard %s clears the playback controls %s" % [board, strip])
+		_check(spectator._minimap.get_global_rect().end.y <= strip.position.y, "the minimap stays above them too")
 		_check(spectator._help.get_global_rect().end.y <= board.position.y, "spectator help %s stays above the scoreboard %s" % [spectator._help.get_global_rect(), board])
 	_press(KEY_BRACKETRIGHT)
 	_check(Engine.time_scale > 1.0, "] speeds up (%.1fx)" % Engine.time_scale)
@@ -110,9 +113,18 @@ func _start() -> void:
 	var t: float = player._time
 	await get_tree().create_timer(0.6, true, false, true).timeout
 	_check(is_equal_approx(player._time, t), "K pauses the replay")
+	await _check_jumps(player)
 	player.set_paused(false)
 	player._process(player._length - player.time() + 1.0)
 	_check(player.is_done() and is_equal_approx(player.time(), player._length), "the elapsed clock stops at the end of the recording")
+	_check(Game.game_over, "the match is over at the end of the recording")
+	player.set_paused(true)
+	player.set_paused(false)
+	await _until(func(): return player._landing < 0.0, 10.0)
+	_check(not Game.game_over and player.time() < player._start + 5.0, "playing again at the end starts over (%.1f s)" % player.time())
+	# Leaving in the middle of a jump while paused.
+	player.set_paused(true)
+	player.seek(player.length() * 0.6)
 	var world := get_tree().current_scene as ClientWorld
 	if world != null:
 		world.leave_match()
@@ -121,6 +133,82 @@ func _start() -> void:
 	_check(not net.replaying and get_tree().root.get_node_or_null(ReplayPlayer.NODE_NAME) == null and Engine.time_scale == 1.0,
 		"leaving stops the replay and resets the speed")
 	_finish()
+
+
+## Jumps around the recording and compares the units on screen with it.
+func _check_jumps(player: ReplayPlayer) -> void:
+	await _until(func(): return player._index.plays != null and player._index._keys.size() >= int(player._length / 10.0) - 1, 10.0)
+	player.set_paused(false)
+	player.set_speed(2)
+	var start := player._start
+	var end := player._length
+	# Headless runs may start muted.
+	var muted := AudioServer.is_bus_mute(0)
+	var kept := _puppets().filter(func(u): return u is Champion)
+	for t in [end * 0.8, start + 4.0, end * 0.5, end * 0.5 - 1.0, start - 5.0, end * 0.7]:
+		player.seek(t)
+		var used := {}
+		for r in player._index.state_at(maxf(start, clampf(t, start, end) - ReplayPlayer.PRE_ROLL)).roster:
+			used[r[0]] = r[11].keys()
+		_check(kept.all(func(u): return u.seen_spells.keys() == used.get(u.get_meta("net_id"), [])), "only spells used by then are shown")
+		var goal := clampf(t, start, end)
+		_check(is_equal_approx(player.time(), goal), "a jump to %.1f s aims there (%.1f)" % [t, player.time()])
+		# Paused the moment it lands, so the clock can't run on.
+		await _until(func(): return player._landing < 0.0, 10.0)
+		player.set_paused(true)
+		_check(player._time >= goal and player._time < goal + 1.5, "it lands there (%.1f s)" % player._time)
+		_check(AudioServer.is_bus_mute(0) == muted, "sound is back as it was")
+		_compare(player, "at %.1f s" % player._time)
+		player.set_paused(false)
+		_check(Engine.time_scale == 1.0, "it plays on at normal speed")
+	_check(_puppets().filter(func(u): return u is Champion) == kept, "the Voyagers stay the same ones through every jump")
+	# A jump during a jump, and one while paused.
+	player.set_paused(true)
+	player.seek(end * 0.6)
+	player.seek(end * 0.3)
+	await _until(func(): return player._landing < 0.0, 10.0)
+	_check(player.is_paused() and Engine.time_scale == 0.0 and absf(player._time - end * 0.3) < 1.5 and AudioServer.is_bus_mute(0) == muted,
+		"a jump while paused stays paused there (%.1f s)" % player._time)
+	_compare(player, "after two jumps in a row")
+	_check(await _until(func(): return player._veil.modulate.a <= 0.0, 2.0), "the picture clears up while paused")
+	var from := player.time()
+	_press(KEY_J)
+	_press(KEY_L)
+	_check(absf(player.time() - clampf(maxf(start, from - ReplayPlayer.STEP) + ReplayPlayer.STEP, start, end)) < 0.01, "J and L in quick succession count from where the jump goes (%.1f, %.1f)" % [player.time(), from])
+	await _until(func(): return player._landing < 0.0, 10.0)
+	player.seek(end * 0.3)
+	await _until(func(): return player._landing < 0.0, 10.0)
+	_press(KEY_L)
+	_check(absf(player.time() - end * 0.3 - ReplayPlayer.STEP) < 1.5 or player.time() == end, "L goes ten seconds ahead")
+	_press(KEY_J)
+	await _until(func(): return player._landing < 0.0, 10.0)
+	_check(absf(player._time - end * 0.3) < 2.5, "J goes ten seconds back (%.1f s)" % player._time)
+
+
+## The units in the world against the recording at this moment.
+func _compare(player: ReplayPlayer, when: String) -> void:
+	var world := get_tree().current_scene as ClientWorld
+	var state := ReplayState.new()
+	for i in player._next:
+		state.apply(player.messages[i])
+	var shown := {}
+	for id in world._units:
+		if is_instance_valid(world._units[id]) and not world._units[id].is_queued_for_deletion():
+			shown[id] = world._units[id]
+	var missing := state.units.keys().filter(func(id): return not shown.has(id))
+	var extra := shown.keys().filter(func(id): return not state.units.has(id))
+	_check(missing.is_empty() and extra.is_empty(), "%s the same %d units are there (missing %s, extra %s)" % [when, state.units.size(), missing, extra])
+	var wrong := []
+	for id in state.rows:
+		var u = shown.get(id)
+		if u == null or not state.units.has(id):
+			continue
+		var row: Array = state.rows[id]
+		var alive := int(row[6]) & DedicatedServer.FLAG_ALIVE != 0
+		if u.alive != alive or (alive and absf(u.hp - float(row[4])) > 1.0):
+			wrong.append([id, u.name, u.alive, alive, u.hp, row[4]])
+	_check(wrong.is_empty(), "%s health and deaths match (%s)" % [when, wrong.slice(0, 4)])
+	_check(absf(Game.match_time - state.match_seconds) < 1.5, "%s the match clock matches (%.1f, %.1f)" % [when, Game.match_time, state.match_seconds])
 
 
 func _puppets() -> Array:

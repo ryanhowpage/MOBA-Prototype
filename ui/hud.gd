@@ -36,6 +36,8 @@ var _bond_timer := Timer.new()
 var _quest_item: ItemData = null
 var _scores: Scoreboard
 var _respawn: Label
+## What killed you, while dead (ui/death_recap_panel.gd).
+var _death_recap := DeathRecapPanel.new()
 ## Pair synergies of the player's champion: lit while active.
 var _bonds: BondBar
 var _combo_flashes := {}
@@ -251,6 +253,7 @@ func _ready() -> void:
 	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
 	_respawn.visible = false
 	_respawn.visibility_changed.connect(_place_feed)
+	add_child(_death_recap)
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
 	_items.slot_sell_pressed.connect(_on_slot_sell_pressed)
@@ -259,6 +262,8 @@ func _ready() -> void:
 	_scores = Scoreboard.new()
 	_scores.champ = champ
 	_scores.visible = false
+	Reports.sent.clear()
+	tree_exiting.connect(Social.close_report)
 	add_child(_scores)
 	_anchor(_scores, 0.5, 0.5, 0.5, 0.5, -Scoreboard.WIDTH / 2.0, -100, Scoreboard.WIDTH / 2.0, 100)
 
@@ -498,6 +503,7 @@ func controls_sections() -> Array:
 			[_ks(["spell_1", "spell_2"]), "Utility Spells"],
 			[_ks(["talent_1", "talent_2", "talent_3", "talent_4"]), "Talent Or Stat Point"],
 			[_k("toggle_range"), "Attack Range"], [_k("toggle_last_hit_helper"), "Last-Hit Helper"],
+			[_k("death_recap"), "Death Recap (While Dead)"],
 		]],
 		["Items And Base", [
 			[_k("recall"), "Recall"], [_k("base_teleport"), "Base Teleport"],
@@ -936,6 +942,61 @@ func _place_respawn_stack(screen: Vector2) -> void:
 		_anchor(_bond_banner, 0, 0, 0, 0, bx, box_y - 28.0, bx + text_w, box_y - 2.0)
 
 
+## The death_recap key: opens or closes the full recap while dead.
+func toggle_death_recap() -> void:
+	if is_instance_valid(champ) and not champ.alive and not champ.last_recap.is_empty():
+		_death_recap.open = not _death_recap.open
+
+
+## Shows the recap over the ability bar while dead. The strip hides where it
+## would cover something else; the full recap, opened on purpose, only makes
+## way for the shop and the scoreboard.
+func _update_death_recap(dead: bool) -> void:
+	var p := _death_recap
+	if not dead:
+		p.open = false
+	if not dead or champ.last_recap.is_empty() or _overlay_open or (Game.is_eliminated(champ.team) and not p.open):
+		p.visible = false
+		return
+	p.show_recap(champ.last_recap)
+	var screen := get_viewport().get_visible_rect().size
+	var bottom := _panel.get_global_rect().position.y - 8.0
+	for c: Control in [_bonds, _relic_picker]:
+		if c != null and c.visible and (c != _bonds or c.get_child_count() > 0):
+			bottom = minf(bottom, c.get_global_rect().position.y - 4.0)
+	var top := _respawn.get_global_rect().end.y + 6.0
+	var h := p.height_for(bottom - top)
+	var k := 1.0
+	# Free width at this height, between the pickers and Buy Next on the left
+	# and the ally portraits and minimap.
+	var span := _announcement_span(8.0, screen.x - 8.0, bottom - h, bottom)
+	for c: Control in [_talents, _stat_points, _quick_buy]:
+		if c.is_visible_in_tree() and c.get_global_rect().end.y > bottom - h and c.get_global_rect().position.y < bottom:
+			span.x = maxf(span.x, c.get_global_rect().end.x + 8.0)
+	if p.open:
+		if span.y - span.x < DeathRecapPanel.WIDTH * 0.75:
+			span = Vector2(8.0, screen.x - 8.0)
+		k = clampf(minf((bottom - top) / h, (span.y - span.x) / DeathRecapPanel.WIDTH), 0.6, 1.0)
+	else:
+		k = minf(1.0, (span.y - span.x) / DeathRecapPanel.WIDTH)
+		if k < 0.75:
+			p.visible = false
+			return
+	var w := DeathRecapPanel.WIDTH * k
+	var at := Vector2(clampf(_panel.get_global_rect().get_center().x - w * 0.5, span.x, maxf(span.x, span.y - w)), bottom - h * k).round()
+	p.place(at, h, k)
+	var rect := Rect2(at, Vector2(w, h * k))
+	var fits := true
+	if not p.open:
+		fits = at.y >= top
+		for c: Control in [_feed, _help_scroll, _objectives, _buffs, _bond_banner]:
+			if c != null and c.visible and c.get_global_rect().intersects(rect):
+				fits = false
+	if _shop.visible and _shop.get_global_rect().intersects(rect):
+		fits = false
+	p.visible = fits
+
+
 func _announcement_limit(screen: Vector2) -> float:
 	var limit := screen.y + _objective_status.offset_top - 8.0
 	if _relic_picker != null and _relic_picker.visible:
@@ -1108,7 +1169,7 @@ func _process(_delta: float) -> void:
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open() \
-			and not (get_viewport().gui_get_focus_owner() is LineEdit)
+			and not (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit)
 	# The talent and stat pickers share the chat's corner: the closed log waits.
 	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:
@@ -1120,6 +1181,8 @@ func _process(_delta: float) -> void:
 	if overlay != _overlay_open:
 		_overlay_open = overlay
 		_refresh_side_panels()
+	if _scores.visible:
+		_scores.reporting = online and Reports.look(DedicatedServer.instance(get_tree()))
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
@@ -1137,6 +1200,7 @@ func _process(_delta: float) -> void:
 		if _respawn.visible and previous != _respawn.text:
 			_place_feed()
 	_respawn.visible = dead
+	_update_death_recap(dead)
 	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
 	if is_instance_valid(champ.carried_cell):
 		var cell = champ.carried_cell
@@ -1324,6 +1388,11 @@ func _watch_quest() -> void:
 	_quest_item = held
 
 
+## The scoreboard keeps the final numbers (ClientWorld.open_clips).
+func freeze_scores() -> void:
+	_scores.freeze()
+
+
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 	if _feed != null and text != "":
 		_feed.add_line(text, col)
@@ -1466,6 +1535,8 @@ func mouse_over_ui() -> bool:
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
 		return true
+	if _scores.over_flag():
+		return true
 	# The open chat box (closed, its log lets clicks through).
 	if _chat != null and _chat.is_open() and _chat.get_global_rect().has_point(m):
 		return true
@@ -1534,9 +1605,9 @@ func _on_match_ended(winner_team: int) -> void:
 
 
 ## Once the screen is in the tree: the account XP the match paid.
-func _follow_xp(screen: PostGameScreen) -> void:
+func _follow_xp(screen: PostGameScreen, match_id: String) -> void:
 	if is_instance_valid(screen):
-		screen.follow_account()
+		screen.follow_account(match_id)
 
 
 ## Builds the post-game screen. Offline the stats come from the simulation
@@ -1569,10 +1640,18 @@ func _show_post_game(winner_team: int) -> void:
 		_post_game.from_queue = net.queue_mode() != ""
 		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
 			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
+	_post_game.reporting = Reports.look(net)
+	if net != null:
+		for r: Dictionary in rows:
+			for u in Game.units:
+				if is_instance_valid(u) and u.is_champion and u.get_meta("net_id", -1) == int(r.id):
+					r.player = Reports.player_of(u)
+					r.person = Reports.person_on(u)
+					r.left = u.player_name == ""
 	_post_game.set_rows(rows)
 	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)
 	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty() and mine[0].card[2] > 0:
-		_follow_xp.call_deferred(_post_game)
+		_follow_xp.call_deferred(_post_game, net.lobby.get("report", {}).get("match", ""))
 	var scene := get_tree().get_first_node_in_group(AudioSettings.LEAVE_GROUP)
 	_post_game.can_change_voyager = scene != null and scene.has_method("can_change_voyager") and scene.can_change_voyager()
 	if scene != null:
@@ -1586,11 +1665,23 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	# The Top Plays hide the HUD (ClientWorld.open_clips): what belongs to the
+	# results moves to a layer of its own.
+	if net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty()):
+		var results := CanvasLayer.new()
+		results.name = "Results"
+		results.layer = layer
+		add_child(results)
+		for c: Control in [dim, _post_game, _scores, _chat, _note]:
+			if c != null:
+				c.reparent(results, false)
+		_post_game.dimmer = dim
+		_post_game.follow_top_plays(net)
 	# Post-game chat ("gg") stays usable: the chat box, then the note box,
 	# go back on top of the results.
 	if _chat != null:
-		move_child(_chat, get_child_count() - 1)
+		_chat.move_to_front()
 	if _note != null:
-		move_child(_note, get_child_count() - 1)
+		_note.move_to_front()
 	_post_game.visibility_changed.connect(func() -> void:
 		dim.visible = _post_game.visible)

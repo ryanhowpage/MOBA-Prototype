@@ -101,6 +101,10 @@ func _ready() -> void:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
 	else:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
+	if net != null and net.replaying:
+		# Clear of the replay's bar.
+		_minimap.offset_top -= ReplayPlayer.STRIP_HEIGHT
+		_minimap.offset_bottom -= ReplayPlayer.STRIP_HEIGHT
 
 	_feed = KillFeed.new()
 	_feed.centered = false
@@ -594,6 +598,27 @@ func _on_match_ended(winner_team: int) -> void:
 	results_layer.layer = layer + 1
 	add_child(results_layer)
 	results_layer.add_child(_post_game)
+	if net != null and not net.replaying:
+		_post_game.follow_top_plays(net)
+	if _post_game.plays != null:
+		# The plays hide this HUD, but not the scoreboard over the results.
+		_scores.reparent(results_layer, false)
+
+
+## The scoreboard keeps the final numbers (ClientWorld.open_clips).
+func freeze_scores() -> void:
+	_scores.freeze()
+
+
+## A replay jumped to another moment: what this HUD gathered after it is gone.
+func rewound() -> void:
+	if _post_game != null:
+		_post_game.get_parent().queue_free()
+		_post_game = null
+	_feed.clear_lines()
+	while not gold_history.is_empty() and float(gold_history.back()[0]) > Game.match_time:
+		gold_history.pop_back()
+	_gold_left = 0.0
 
 
 # --------------------------------------------------------------- helpers

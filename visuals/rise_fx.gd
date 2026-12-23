@@ -13,12 +13,24 @@ static var _meshes := {}
 class Pieces extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it stands off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
+
+
+## The later of `so_far` and the end of a piece whose shader reads `when` as
+## red its delay and green its life, with a frame to spare.
+static func over_by(so_far: float, when: Color) -> float:
+	return maxf(so_far, when.r + maxf(when.g, 0.05) + 0.05)
 
 
 ## Raises `pieces` of `mesh` under `root` for `life` seconds each, colored
@@ -31,13 +43,17 @@ static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array,
 	mm.mesh = mesh
 	mm.instance_count = pieces.size()
 	var reach := AABB()
+	var ends := 0.0
 	for i in pieces.size():
 		mm.set_instance_transform(i, pieces[i][0])
 		reach = reach.merge(pieces[i][0] * mesh.get_aabb())
-		mm.set_instance_custom_data(i, Color(pieces[i][1], piece_life(life, i), 0, 0))
+		var when := Color(pieces[i][1], piece_life(life, i), 0, 0)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 	var out := Pieces.new()
 	out.name = "Rise"
 	out.multimesh = mm
+	out.ends = ends
 	# A little room for the overshoot as it bursts up.
 	out.custom_aabb = reach.grow(0.3)
 	out.tall = reach.end.y

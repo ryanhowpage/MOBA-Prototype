@@ -52,7 +52,7 @@ func _ask() -> float:
 	if not server.is_open_to_queue():
 		_lobby_left = -1.0
 		return ASK_RETRY
-	var ask := {"address": server.public_address(), "instance": server.accounts.instance_name, "idle": server.is_free_for_queue()}
+	var ask := {"address": server.public_address(), "instance": server.accounts.instance_name, "idle": server.is_free_for_queue(), "protocol": DedicatedServer.PROTOCOL_VERSION}
 	var reply := await server.accounts.fetch("/v1/ranked/servers", JSON.stringify(ask))
 	if not is_inside_tree():
 		return INF

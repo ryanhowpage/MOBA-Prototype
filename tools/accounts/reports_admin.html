@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Player Reports</title>
+<style>
+body{background:#0a0c1a;color:#eef1fb;font:15px/1.5 system-ui,sans-serif;margin:0 auto;padding:24px;max-width:1180px}
+h1{font-size:24px;margin:6px 0 2px}.dim{color:#8a92b8}a{color:#4fc3f7;margin-right:12px}[hidden]{display:none!important}
+.tabs{display:flex;gap:8px;margin:14px 0 18px}
+button,select,input{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid #2a2f5c;background:#191d40;color:#eef1fb}
+button{cursor:pointer}button.on{background:#4fc3f7;color:#06121c;border-color:#4fc3f7;font-weight:600}
+button.warn{background:#ff5d73;color:#1c060a;border:0;font-weight:600}
+.case{background:#10142c;border:1px solid #2a2f5c;border-radius:12px;padding:18px 20px;margin-bottom:14px;overflow-wrap:anywhere}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:8px}.top h2{font-size:20px;margin:0}.top .when{margin-left:auto}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:#2a2f5c;font-size:13px;margin:0 6px 4px 0}.pill.r{background:#4a1d2c;color:#ffa3b0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;margin-top:14px}
+h3{font-size:13px;color:#8a92b8;margin:0 0 6px;font-weight:600}.rep{padding:8px 0;border-top:1px solid #232852}
+.match{margin-bottom:16px}.flag{color:#ffc857}.chat{background:#0a0c1a;border-radius:8px;padding:10px 12px;font-size:14px;margin-top:8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid #232852}.bar input{flex:1;min-width:180px}
+#err{color:#ff5d73}
+</style></head><body>
+<a href="/admin">Accounts</a><a href="/admin/cup">Tournament Signups</a>
+<h1>Player Reports</h1><div class="dim" id="sum">Loading...</div>
+<div class="tabs"><button id="open" class="on">Waiting</button><button id="done">Handled</button></div>
+<div id="err"></div><div id="list"></div>
+<script>
+const $ = id => document.getElementById(id);
+const REASONS = {chat: "Abusive Chat", away: "Left Or Went AFK", griefing: "Losing On Purpose", cheating: "Cheating", name: "Offensive Name", other: "Something Else"};
+const TEAMS = ["Blue Team", "Red Team", "Green Team"];
+let handled = false, shown = "";
+// Everything a player typed goes in as text, never as HTML.
+function el(tag, cls, ...kids) {
+	const n = document.createElement(tag);
+	if (cls) n.className = cls;
+	n.append(...kids.filter(k => k !== null && k !== ""));
+	return n;
+}
+const day = at => new Date(at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const title = s => s.charAt(0).toUpperCase() + s.slice(1);
+const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+function matchBox(c, m) {
+	const box = el("div", "match");
+	box.append(el("h3", "", `What the match shows · ${title(m.map || "Map")} · ${clock(m.duration_seconds)} · ${day(m.finished_at)}`));
+	const line = el("div", "", `${title(m.voyager)}, ${TEAMS[m.team] || "Team " + (m.team + 1)}, ${m.won ? "won" : "lost"}. ${m.replaced ? "" : `${m.kills} / ${m.deaths} / ${m.assists}. `}`);
+	if (m.replaced) line.append(el("span", "flag", "They left, and someone else took their seat."));
+	if (m.left) line.append(el("span", "flag", "Not there at the end. "));
+	if (m.idle) line.append(el("span", "flag", "Did nothing all match."));
+	box.append(line);
+	const chat = el("div", "chat");
+	for (const l of m.chat) chat.append(el("div", "", el("span", "dim", clock(l.t) + (l.all ? " All  " : " Team  ")), l.text));
+	box.append(m.chat.length ? chat : el("div", "dim", "No chat from them is saved for this match."));
+	return box;
+}
+function caseBox(c) {
+	const box = el("div", "case");
+	const from = new Set(c.reports.map(r => r.reporter)).size;
+	box.append(el("div", "top", el("h2", "", c.name), c.reported_name !== c.name ? el("span", "flag", "Reported as " + c.reported_name) : "", el("span", "dim", "Discord: " + c.discord),
+		el("span", "dim when", `${plural(c.reports.length, "report")} from ${plural(from, "player")} · newest ${day(c.reports[0].at)}`)));
+	const counts = {};
+	for (const r of c.reports) counts[r.reason] = (counts[r.reason] || 0) + 1;
+	const pills = el("div", "");
+	for (const k in counts) pills.append(el("span", "pill r", `${REASONS[k] || k} × ${counts[k]}`));
+	if (c.banned_until === -1 || c.banned_until * 1000 > Date.now()) pills.append(el("span", "pill r", c.banned_until === -1 ? "Banned for good" : "Banned until " + day(c.banned_until)));
+	if (!handled) for (const o of c.earlier.length ? c.earlier : ["No earlier penalties"]) pills.append(el("span", "pill", c.earlier.length ? "Earlier: " + o : o));
+	box.append(pills);
+	const said = el("div", "", el("h3", "", "What players said"));
+	for (const r of c.reports) said.append(el("div", "rep", el("b", "", r.reporter), " ",
+		el("span", "dim", `${r.match ? (r.ally ? "same team" : "enemy team") : "no finished match on record together"} · ${REASONS[r.reason] || r.reason} · ${day(r.at)}${r.outcome ? " · " + r.outcome : ""}`),
+		el("div", r.note ? "" : "dim", r.note || "No note")));
+	const facts = el("div", "");
+	for (const m of c.matches) facts.append(matchBox(c, m));
+	box.append(el("div", "cols", said, facts));
+	if (!handled) {
+		const why = el("input"), how = el("select");
+		why.placeholder = "Ban reason (the player sees it)"; why.maxLength = 200;
+		for (const [v, t] of [["1d", "1 day"], ["7d", "7 days"], ["30d", "30 days"], ["permanent", "For good"]]) { const o = el("option", "", t); o.value = v; how.append(o); }
+		const button = (text, cls, fn) => { const b = el("button", cls, text); b.onclick = fn; return b; };
+		const send = (action, extra) => act(action, {ID: c.id, Reports: c.reports.map(r => r.id), ...extra});
+		box.append(el("div", "bar", button("Dismiss", "", () => send("dismiss")), why, how,
+			button("Ban", "warn", () => {
+				if (!why.value.trim()) { $("err").textContent = "Write a ban reason first."; why.focus(); return; }
+				if (confirm(`Ban ${c.name} (${how.selectedOptions[0].text})?`)) send("ban", {Reason: why.value, Duration: how.value});
+			}),
+			button("Force Rename", "", () => { const n = prompt("New name for " + c.name); if (n) send("rename", {Name: n}); })));
+	}
+	return box;
+}
+async function act(action, data) {
+	$("err").textContent = "";
+	const r = await fetch("/admin/reports/api/" + action, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+	if (!r.ok) { const b = await r.json().catch(() => ({})); $("err").textContent = b.message || "That did not work (" + r.status + ")."; }
+	if (r.ok || r.status === 409) load(true);
+}
+async function load(force) {
+	const tab = handled;
+	const r = await fetch("/admin/reports/api/list?handled=" + (tab ? 1 : 0));
+	if (tab !== handled) return;
+	if (r.status === 401) { location.href = "/admin/reports"; return; }
+	if (!r.ok) { $("err").textContent = "Could not load the reports (" + r.status + ")."; return; }
+	const text = await r.text();
+	// Redrawing would wipe a reason being typed, so only when something changed.
+	if (!force && (text === shown || document.activeElement.tagName === "INPUT")) return;
+	shown = text;
+	const cases = JSON.parse(text);
+	$("sum").textContent = handled ? "Reports you have handled." : `${plural(cases.length, "player")} waiting. Nothing happens to a player until you press a button here.`;
+	$("list").replaceChildren(...cases.map(caseBox));
+	if (!cases.length) $("list").append(el("div", "dim", handled ? "Nothing handled yet." : "No reports are waiting."));
+}
+function tab(on) { handled = on; $("open").className = on ? "" : "on"; $("done").className = on ? "on" : ""; $("err").textContent = ""; load(true); }
+$("open").onclick = () => tab(false);
+$("done").onclick = () => tab(true);
+load(true); setInterval(load, 30000);
+</script></body></html>

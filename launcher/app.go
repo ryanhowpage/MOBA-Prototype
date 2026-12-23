@@ -61,6 +61,8 @@ type View struct {
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
+	// Crash asks about a crash report; nil when there is nothing to ask.
+	Crash *CrashView `json:"crash"`
 }
 
 // VersionRow is one entry of the version list: State is what pressing the
@@ -87,12 +89,19 @@ type App struct {
 	othersBusy  bool              // checkOthers is running, guarded by mu
 	othersAgain bool              // and should run once more when it's done
 	betaCode    string
-	push        func(View) // sends the view to the window
+	push        func(View)  // sends the view to the window
+	runMu       sync.Mutex  // guards the last-run record on disk
+	crash       crashReport // what Send Report would send, guarded by mu
+	crashQueue  []pendingCrash
+	// noCrashReports is Don't Ask Again, guarded by mu.
+	noCrashReports bool
 }
 
 type prefs struct {
 	Channel  string `json:"channel"`
 	BetaCode string `json:"beta_code,omitempty"`
+	// NoCrashReports is set by Don't Ask Again on the crash question.
+	NoCrashReports bool `json:"no_crash_reports,omitempty"`
 }
 
 func baseURL(dir string) string {
@@ -128,9 +137,11 @@ func NewApp(dir string) *App {
 		a.view.ArtBase = url
 	}
 	for _, id := range channelIDs {
-		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id)}
+		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id),
+			Started: a.gameStarted, Exited: a.gameClosed}
 	}
 	p := a.loadPrefs()
+	a.noCrashReports = p.NoCrashReports
 	if updater.ValidCode(p.BetaCode) {
 		a.manualCode = p.BetaCode
 		a.setBetaCode(p.BetaCode)
@@ -172,7 +183,7 @@ func (a *App) loadPrefs() prefs {
 func (a *App) savePrefs(channel string) {
 	os.MkdirAll(filepath.Dir(a.prefPath()), 0o755)
 	a.mu.Lock()
-	b, _ := json.Marshal(prefs{Channel: channel, BetaCode: a.manualCode})
+	b, _ := json.Marshal(prefs{Channel: channel, BetaCode: a.manualCode, NoCrashReports: a.noCrashReports})
 	a.mu.Unlock()
 	os.WriteFile(a.prefPath(), b, 0o644)
 }
@@ -633,6 +644,7 @@ func (a *App) InstallDir() string {
 // watchGame re-checks once the game we launched closes.
 func (a *App) watchGame() {
 	for range time.Tick(time.Second) {
+		a.checkLastRuns()
 		if !a.channelMu.TryLock() {
 			continue
 		}

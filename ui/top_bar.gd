@@ -41,6 +41,7 @@ var roster := true
 var _tower_peak := [0, 0, 0]
 ## Any team has a tournament name, so the name tabs show.
 var _named := false
+var _rate := RedrawRate.new(20.0)
 
 
 ## The bar's size for the teams in play.
@@ -55,7 +56,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 func _clock_text() -> String:
@@ -82,7 +84,7 @@ func _draw() -> void:
 	# Destroyed towers are freed, so remember the most each team has had.
 	_named = false
 	for team in Game.teams():
-		_named = _named or Game.team_name(team) != Game.TEAM_NAMES[team]
+		_named = _named or Game.team_name(team) != Game.side_name(team)
 		_tower_peak[team] = maxi(_tower_peak[team], towers[team])
 	if not roster or get_viewport_rect().size.x < ROSTER_MIN_WIDTH:
 		teams = [[], [], []]

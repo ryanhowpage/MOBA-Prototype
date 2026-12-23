@@ -28,6 +28,18 @@ class LauncherNews(unittest.TestCase):
         self.assertEqual(news.shorten(long, 110), "New models for every Voyager, minion and structure.")
         self.assertLessEqual(len(news.shorten("word " * 60, 110)), 110)
 
+    def test_features_only_from_latest_patch(self):
+        entries = [
+            {"patch": "2", "date": "2026-12-22", "heading": "New", "notes": ["Fresh change."]},
+            {"patch": "1", "date": "2026-12-22", "heading": "Old", "notes": ["Older patch."]},
+            {"patch": "2", "date": "2026-12-21", "heading": "Earlier", "notes": ["Older day."]},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d, "notes.json")
+            path.write_text(json.dumps({"entries": entries}), encoding="utf-8")
+            page, _ = news.build_news(path, str(REPO))
+        self.assertEqual([f["title"] for f in page["features"]], ["New"])
+
     def test_real_notes(self):
         for name in ("patch_notes.json", "patch_notes_beta.json"):
             page, pictures = news.build_news(str(REPO / "data" / name), str(REPO))

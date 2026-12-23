@@ -241,10 +241,16 @@ var muted := false
 ## Tests, renders and captures never play through the speakers, whatever the
 ## saved volume says. Sounds still start, so tests can check them.
 var silent_run := false
+## A replay is on its way to another moment (net/replay_player.gd): silent for
+## that long, whatever the volume settings do meanwhile.
+var hushed := false:
+	set(on):
+		hushed = on
+		_apply_volumes()
 ## Track names the match asks for; a file must exist in audio/music/ to play.
 var music_track := ""
 
-## Footsteps and body hums (core/body_sounds.gd).
+## The hums some Voyagers carry (core/body_sounds.gd).
 var bodies: BodySounds
 ## The running noise of haulers, drones, gates and cores (core/world_hums.gd).
 var hums: WorldHums
@@ -366,7 +372,7 @@ func _apply_volumes() -> void:
 			continue
 		var v: float = volumes.get(b, 1.0)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
-		AudioServer.set_bus_mute(i, v <= 0.001 or (b == "Master" and (muted or silent_run)))
+		AudioServer.set_bus_mute(i, v <= 0.001 or (b == "Master" and (muted or silent_run or hushed)))
 
 
 func load_settings() -> void:
@@ -599,7 +605,7 @@ func warm_match_intro() -> void:
 ## Include form changes, passive cues and cast variants, which share the
 ## champion filename prefix. _sfx keeps these in the playback cache.
 func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray) -> void:
-	for own in ["attacks/" + id, "attacks/hit_" + id] + BodySounds.sounds_of(id):
+	for own in ["attacks/" + id, "attacks/hit_" + id, BodySounds._hum_file(id)]:
 		take_of(own)
 	for file in files:
 		if file.begins_with(id + "_") and file.ends_with(".wav"):

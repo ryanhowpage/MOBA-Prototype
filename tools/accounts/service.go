@@ -59,6 +59,8 @@ type service struct {
 	ranked         *rankedQueue
 	limits         map[string]bucket
 	sweep          time.Time
+	crashes        crashSenders
+	reportsMu      sync.Mutex
 }
 
 func list(s string) map[string]bool {
@@ -87,11 +89,11 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(progressionSchema + rewardsSchema + seasonSchema); e != nil {
+	if _, e = db.Exec(progressionSchema + rewardsSchema + seasonSchema + crashSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -260,11 +262,12 @@ func (s *service) routes() http.Handler {
 		k, _ := s.credentials()
 		respond(w, 200, map[string]string{"box_pub": base64.StdEncoding.EncodeToString(k.boxPub[:])})
 	})
-	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/me/settings": s.settings, "PUT /v1/me/settings": s.saveSettings, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
+	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/me/matches/{id}": s.matchDetails, "GET /v1/me/settings": s.settings, "PUT /v1/me/settings": s.saveSettings, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "POST /v1/crashes": s.reportCrash, "GET /admin/crashes": s.adminCrashes, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
 		mux.HandleFunc(route, handle(fn))
 	}
 	s.progressionRoutes(mux)
 	s.socialRoutes(mux)
+	s.reportsRoutes(mux)
 	s.rankedRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -280,6 +283,9 @@ func (s *service) routes() http.Handler {
 		} else if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
 			// Clients in the queue ask every few seconds, often two in one home.
 			allowed = s.allowAt("ranked:"+remote(r), 150)
+		} else if strings.HasPrefix(r.URL.Path, "/v1/me/matches") {
+			// Clicking through Match History asks once per match.
+			allowed = s.allowAt("matches:"+remote(r), 90)
 		} else {
 			allowed = s.allow(remote(r), auth)
 		}

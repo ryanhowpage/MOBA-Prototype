@@ -18,7 +18,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 ## Provisioning and releases
 
 1. Configure DNS for `accounts.relaymoba.com` and register `https://accounts.relaymoba.com/auth/discord/callback` as the Discord redirect. Set the Actions secret `DISCORD_CLIENT_SECRET`. The public client ID is in `deploy/accounts/accounts.env`.
-2. The DEV workflow tests the module, builds a static Linux/amd64 binary and publishes the `accounts` prerelease. On a new Ubuntu 24.04 host use `deploy/accounts/cloud-init-accounts.sh` as user data after that release is available. It installs the unprivileged service and the root updater. Set `ACCOUNTS_ADMIN_DISCORD_IDS` and `ACCOUNTS_SERVER_IPS` to the intended comma-separated IDs and source IPs in the tracked environment file. Empty lists grant no access. The match endpoint checks the actual network peer.
+2. The DEV workflow tests the module, builds a static Linux/amd64 binary and publishes the `accounts` prerelease. The same files go to the servers' private storage address (`deploy/server/README.md`, "Where servers download from"). On a new Ubuntu 24.04 host use `deploy/accounts/cloud-init-accounts.sh` as user data, with `export MOBA_FILES=<that address>` added at the top, after a release is available. An existing host moves from the GitHub release to the storage when `deploy/accounts/use-storage.sh` is run on it once as root. It installs the unprivileged service and the root updater. Set `ACCOUNTS_ADMIN_DISCORD_IDS` and `ACCOUNTS_SERVER_IPS` to the intended comma-separated IDs and source IPs in the tracked environment file. Empty lists grant no access. The match endpoint checks the actual network peer.
 3. Claude retrieves the base64 `box_pub` value from the HTTPS box-key endpoint into `data/accounts/box.pub` and the full keys JSON into `data/accounts/keys.json`. Verify these public keys against the host before committing. The service generates both private keys on the host. They stay under `/var/lib/relay-accounts`.
 4. With the public box key present, Actions encrypts the Discord credential as a NaCl anonymous sealed box. Only the sealed bytes are uploaded. The updater polls every two minutes, verifies the binary checksum, installs config and binary atomically per file, and probes HTTPS health. If a replacement fails health checks it restores the previous binary and config. The sealed file reloads on SIGHUP or within 30 seconds. To rotate the Discord credential in Actions, update the secret and run the DEV workflow again.
 5. Confirm `/healthz` reports `ready` and the expected build SHA. Coordinate launcher and game compatibility before enforcing account login. The local tests do not provision a host, request an ACME certificate or use a real Discord account.
@@ -31,7 +31,8 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /v1/auth/redeem | One-use handoff code and verifier yield account, session JWT, refresh token and expiry. |
 | POST /v1/session, POST /v1/logout | Rotate or revoke a refresh token. Reuse of a revoked token invalidates the account's remaining refresh tokens. |
 | GET /v1/me, POST /v1/me/name | Bearer session retrieves the profile or changes its unique display name. Renaming returns fresh credentials. |
-| GET /v1/me/matches | Bearer session retrieves the newest 20 results by default, up to 50. |
+| GET /v1/me/matches | Bearer session retrieves the newest 20 results by default, up to 50. `details=1` adds the player's level, CS, build, MVP or ACE badge, finishing place, network protocol and replay file name. |
+| GET /v1/me/matches/{id} | Bearer session retrieves the full scoreboard of one of its own matches, with each signed-in player's current name. Other matches answer 404. |
 | GET /v1/me/settings, PUT /v1/me/settings | Bearer session loads or saves the game's settings, item builds and Reactor pages for `?channel=main` or `?channel=dev` (separate copies). The body is `{rev, data}`, at most 256 KB; `rev` is the last one the client saw (0 for none), and a 409 returns the newer copy to merge. The service never reads `data`. |
 | GET /v1/me/progress | Bearer session retrieves the account's level, XP, Voyager Keys, Credits, unlocked Voyagers, badges, missions, Voyager mastery, skins and newest paid match for `?channel=main` or `?channel=dev` (separate progress). |
 | POST /v1/me/unlock | Spends a Voyager Key: body `{voyager}`. 409 without a Key or when the Voyager is already owned. |
@@ -44,13 +45,17 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | POST /v1/social | Bearer session says what the player is doing (`{status, map, size, players, seats, protocol, server, open, full}`) and gets their friends, requests, lobby invites and blocked players back; `full` adds players from recent matches. The game calls it every 4 to 40 seconds. |
 | POST /v1/social/{action} | One change, answered with the same list: `request` (`{name}` or `{id}`), `accept`, `decline`, `cancel`, `remove`, `block`, `unblock`, `invite`, `dismiss` (all `{id}`), `hidden` (`{on}`), `discord` (the answer's `url` is Discord's permission page) and `discord-off`. |
+| POST /v1/reports | Bearer session with `?channel=` reports a player: `{name or id, reason, note, match}`, with `match` the id the game server gave its players, or empty. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
 | GET /v1/ranked/me, POST /v1/ranked/queue, /leave, /accept, /pair | Bearer session with `?channel=`: the player's ranked standing, queue, pair, match and last result in one reply, and the actions that change it. See Ranked. |
 | POST /v1/ranked/servers | Allowlisted game servers with an empty lobby ask for an unranked match every three seconds. |
 | GET /v1/ranked/top | Public top ten of the last rank for a channel. |
 | GET /v1/ranked/matches/{id}, POST .../cancel | Allowlisted game servers read a ranked match's seats, or end one that never got going and name who left. |
+| POST /v1/crashes | The launcher sends a crash report the player agreed to: `{channel, build, launcher, windows, graphics, memory, exit, log, note}`, at most 64 KB, five a minute and 20 a day per IP. No sign-in, and neither the account nor the IP is stored. |
+| GET /admin/crashes | Discord-authenticated crash report list, grouped by crash. Reports are deleted after 90 days, and only the newest 1,000 are kept (`crashes.go`). |
 | GET /admin | Discord-authenticated administrative search and account actions. |
+| GET /admin/reports | Discord-authenticated list of player reports, with buttons to dismiss them, ban or rename. |
 | GET /cup/v1/event, GET /cup/v1/teams | Public tournament signup state and the entered teams (no Discord names). |
 | POST /cup/v1/teams | Register a team; returns a private edit token. GET, PUT and DELETE /cup/v1/teams/{id} with that token view, edit and withdraw; POST .../checkin checks in; PUT .../logo uploads a logo. |
 | GET /admin/cup | Discord-authenticated tournament signup list: every team, place, players and Discord names, check-in, CSV and teams.json download, open or close signups, remove a team, finalize the field. |
@@ -59,11 +64,11 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 
 ## Levels, unlocks and badges
 
-`progression.json` holds every number: XP per match, what a level costs, Keys, the starters, the weekly rotation, and one line per Voyager (`id` as in `data/<id>.tres`, `class`, and `added` for the date a new one arrives, which opens it to everyone for `new_open_days`). `tests/voyager_unlock_smoke.gd` fails when a Voyager is missing. `progression.go` pays XP when a match report arrives and writes every change to `progress_ledger`, so a report sent twice pays once.
+`progression.json` holds every number: XP per match, what a level costs, Keys, the starters, the weekly rotation, and one line per Voyager (`id` as in `data/<id>.tres`, `class`, and `added` for the date a new one arrives, which opens it to everyone for `new_open_days`). `"held": true` keeps a Voyager that is on DEV off LIVE: no free week, no Key. Replace it with an `added` day when that Voyager goes LIVE. `tests/voyager_unlock_smoke.gd` fails when a Voyager is missing. `progression.go` pays XP when a match report arrives and writes every change to `progress_ledger`, so a report sent twice pays once.
 
 - `enforce` turns locked Voyagers on per channel. While it is false for a channel, levels and Keys still count but everything is open.
 - `founders_before` is the date unlocks go LIVE (empty: not yet). Accounts made before it keep every Voyager and get the Founder badge.
-- Developer and Contributor badges are given on the admin page or with `give-badge`. DEV Tester comes from the Discord role. Creator belongs to the first ID in `ACCOUNTS_ADMIN_DISCORD_IDS`; that account shows no level to anyone. Creators, developers and testers have every Voyager, new ones included.
+- Developer and Contributor badges are given on the admin page or with `give-badge`. DEV Tester comes from the Discord role, and the Creator always has it (unless DEV Access is set to Never on the admin page). Creator belongs to the first ID in `ACCOUNTS_ADMIN_DISCORD_IDS`; that account shows no level to anyone. Creators, developers and testers have every Voyager, new ones included.
 - Join tickets carry the channel, level, unlocked Voyagers, worn badge, skins, title, banner and ward look, so a game server checks picks without asking the service. A server that hasn't reached the service yet locks nothing.
 
 ### Missions, mastery and skins
@@ -87,6 +92,14 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 
 Discord friends: Find Discord Friends in the game sends the player through Discord's permission page for `identify relationships.read`, apart from the launcher's sign-in. The service then reads their Discord friends (`GET /users/@me/relationships`), adds the ones who have a Relay account and forgets the rest: ids of people without an account are never stored. It reads the list again every six hours while the player is online. Someone removed or blocked in the game isn't added again. The Discord refresh token is stored encrypted, and Turn Off deletes it. The scope needs the Social SDK switched on for the app in Discord's developer portal (done 2026-12-22). `DISCORD_FRIENDS=off` hides the button; a box's updater refuses new settings in `accounts.env`, so change `discordFriendsDefault` instead.
 
+## Player reports
+
+`reports.go` keeps what players send from Report A Player. An administrator reads them at `/admin/reports`, grouped by the reported player, and picks Dismiss, Ban or Force Rename. Nothing penalizes anyone by itself, and the reported player isn't told.
+
+- Reasons: `chat`, `away`, `griefing`, `cheating`, `name`, `other`. A note of up to 300 characters is optional. Ten reports a day per player, and one per player and match.
+- In a match, the game server gives signed-in players its id and the accounts of the others who signed in; only those can be reported. The report names that match, and the page shows how the reported player did, whether they left, and what they typed once the result arrives. If either of them wasn't in it, the report loses the match. A leaver whose seat went to someone else is listed in the result's `replaced`. From the friends list, a report gets the last match the two shared in the past week, if any.
+- Game servers send the typed chat of a match with its result. It is stored apart from the result and deleted after 14 days. If someone in that match was reported, it stays until 30 days after the last of those reports was handled. Chat on the results screen comes after the result, so it isn't in it.
+
 ## Account administration
 
 Run the CLI as the service user with the same state directory, for example `sudo -u relay-accounts /usr/local/bin/relay-accounts admin list`.
@@ -101,6 +114,8 @@ admin give-badge ACCOUNT developer|contributor [WORK]
 admin take-badge ACCOUNT developer|contributor
 admin rotate-key
 ```
+
+Deleting an account is on the admin page only, because just the running service knows who is in a queue: type the player's display name next to Delete Account. Check that the request comes from the Discord account it names. It removes every row that names the account (`delete.go` finds the tables through their foreign keys, so a new table needs `REFERENCES accounts(id)`), takes its id out of the stored match results and deletes its chat lines. Matches stay for the others who played them. It refuses while the player is in a queue, a party or a match, while a ban runs, and for the Creator. `admin.log` keeps the id. Daily backups lose the account when they expire. Playtest notes, Feedback posts, crash reports, replays and tournament signups aren't tied to an account: remove those by hand when the player asks.
 
 Changes are recorded in `admin.log`. Grant or remove Discord admin IDs in the environment file. The admin flag updates at sign-in. Signing key rotation retains older public keys for existing sessions. The running service loads the new signer within 30 seconds or on SIGHUP. Publish refreshed public keys for game servers before relying on the new signer.
 

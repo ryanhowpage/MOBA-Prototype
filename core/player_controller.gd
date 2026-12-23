@@ -99,7 +99,8 @@ func _input(event: InputEvent) -> void:
 			and event.is_action_released("ability_" + champ.charging_key.to_lower()):
 		champ.release_charge(cam.mouse_ground_point() if cam != null else null)
 	# Typing in a text box (the shop search) is not a ping.
-	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+	var focus := get_viewport().gui_get_focus_owner()
+	if event is InputEventKey and (focus is LineEdit or focus is TextEdit):
 		return
 	if (aimed_calldown >= 0 or (hud != null and hud._buffs != null and hud._buffs.choosing_lane)) and (event.is_action_pressed("main_menu") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)):
 		cancel_calldown()
@@ -448,6 +449,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		start_team_buff(_team_buff_key(event))
 	elif Keybinds.pressed(event, "toggle_last_hit_helper"):
 		Game.last_hit_helper = not Game.last_hit_helper
+	elif Keybinds.pressed(event, "death_recap"):
+		if hud != null:
+			hud.toggle_death_recap()
 	elif Keybinds.pressed(event, "toggle_range"):
 		_show_range = not _show_range
 		champ.set_range_ring_visible(_show_range)

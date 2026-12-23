@@ -38,13 +38,13 @@ func _show_state() -> void:
 ## What the player doesn't have yet says which season tier gives it.
 func _show_styles(state: Dictionary) -> void:
 	var styles = state.get("styles")
-	var key := str([styles, _busy, state.is_empty()])
+	var key := str([styles, _busy, state.is_empty(), _missing("")])
 	if key == _styles_key:
 		return
 	_styles_key = key
 	_free_children(_styles)
 	if not styles is Dictionary:
-		_styles.add_child(DarkRelay.label("Sign in with Discord in the launcher to wear titles, banners, ward looks and map looks.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		_styles.add_child(DarkRelay.label(_missing("Sign in with Discord in the launcher to wear titles, banners, ward looks and map looks."), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
 	var tiers := ProfileScreen._season_tiers(state)
 	if state.get("season") is Dictionary:

@@ -55,6 +55,7 @@
  "delta_elimination_smoke": 16.5,
  "delta_look_smoke": 5.5,
  "delta_online_smoke": 14.4,
+ "delta_tutorial_smoke": 75.0,
  "dome_targeting_smoke": 3.3,
  "draft_smoke": 4.6,
  "drogue_bot_smoke": 7.0,

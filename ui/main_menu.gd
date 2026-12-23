@@ -344,7 +344,7 @@ func _build() -> void:
 	tutorial.name = "TutorialButton"
 	_tutorial_button = tutorial
 	SettingsSync.applied.connect(_mark_tutorial)
-	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
+	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With Guided Offline Lessons: The Basics And The Delta", "delta_tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
@@ -884,19 +884,15 @@ func open_practice_range() -> void:
 	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range", show_load_error)
 
 
+## Play > Tutorial: the Choose A Lesson window (ui/lesson_picker.gd).
 func open_tutorial() -> void:
-	var picker := PopupMenu.new()
-	picker.name = "TutorialPicker"
+	if has_node("LessonPicker"):
+		return
+	var picker := LessonPicker.new()
+	picker.started.connect(func(scene: String, caption: String, voyager: ChampionData) -> void:
+		Game.picked_champion = voyager
+		MatchLoading.change(self, scene, caption, show_load_error))
 	add_child(picker)
-	for id in Tutorial.VOYAGERS:
-		var d: ChampionData = load("res://data/%s.tres" % id)
-		picker.add_icon_item(AbilityIcons.portrait(d), "%s · %s" % [d.display_name, d.champion_class])
-		picker.set_item_icon_max_width(picker.item_count - 1, 36)
-	picker.index_pressed.connect(func(i: int) -> void:
-		Game.picked_champion = load("res://data/%s.tres" % Tutorial.VOYAGERS[i])
-		MatchLoading.change(self, "res://tutorial.tscn", "Tutorial", show_load_error))
-	picker.popup_hide.connect(picker.queue_free)
-	picker.popup_centered()
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
@@ -950,13 +946,13 @@ func _uncover() -> void:
 		if other != null and not other.is_queued_for_deletion():
 			return
 	for c in get_children():
-		if (c is ItemsScreen or c is ProfileScreen or c is QueueScreen) and not c.is_queued_for_deletion():
+		if (c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
 	_chip.show_state(AccountProgress.current())
 
 
-## The account's settings arrived (core/settings_sync.gd): the tutorial may
+## The account's settings arrived (core/settings_sync.gd): the lessons may
 ## have been finished on another computer.
 func _mark_tutorial() -> void:
 	_tutorial_button.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
@@ -970,6 +966,7 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 		_collection.name = "Collection"
 		_collection.closed.connect(_on_collection_closed)
 		_collection.profile_pressed.connect(open_profile)
+		_collection.history_pressed.connect(open_match_history)
 		add_child(_collection)
 	_menu_center.visible = false
 	# The Collection is opaque: stop drawing the 3D scene behind it.
@@ -979,14 +976,22 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
 func open_profile() -> void:
-	var profile := ProfileScreen.new()
+	_open_from_collection(ProfileScreen.new())
+
+
+## Opens Match History (ui/match_history_screen.gd) over the menu.
+func open_match_history() -> void:
+	_open_from_collection(MatchHistoryScreen.new())
+
+
+func _open_from_collection(screen: AccountPage) -> void:
 	if _collection != null and _collection.visible:
-		# Hidden, so its pages don't take the Profile's keys. Back returns to it.
+		# Hidden, so its pages don't take the screen's keys. Back returns to it.
 		_collection.hide()
-		profile.closed.connect(func() -> void:
+		screen.connect("closed", func() -> void:
 			_collection.show()
 			_collection.refresh())
-	_cover_with(profile)
+	_cover_with(screen)
 
 
 ## Opens the Ranked screen (ui/ranked_screen.gd) over the menu.
@@ -1009,21 +1014,21 @@ func _show_ranked() -> void:
 
 ## Connects to our match from a queue ("host:port"), closing whatever covers the
 ## menu. Returns false while the menu is still setting up.
-func join_ranked(address: String) -> bool:
+func join_ranked(address: String, match_id: String) -> bool:
 	var split := address.rfind(":")
 	if _net == null or split < 1:
 		return _net != null
 	MatchLoading.cancel(self)
 	_cancel_connect()
 	for c in get_children():
-		if c is ItemsScreen or c is ProfileScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
+		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
 			c.queue_free()
 	close_collection()
 	_show_join()
 	_net.match_name = ""
 	_net.want_spectate = false
 	_net.join_password = ""
-	_connect_to(address.left(split), int(address.substr(split + 1)))
+	_connect_to(address.left(split), int(address.substr(split + 1)), match_id)
 	return true
 
 
@@ -1232,9 +1237,11 @@ func is_covered() -> bool:
 	return not _art.visible
 
 
-func _connect_to(address: String, port: int) -> void:
+func _connect_to(address: String, port: int, match_id := "") -> void:
 	var spectate := _net.want_spectate
 	var err := _net.start_client(address, port)
+	if err == OK:
+		_net.expected_match = match_id
 	if err != OK:
 		_status.text = "Couldn't Start Connecting (Error %d)." % err
 		return
@@ -1323,6 +1330,8 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _on_rejected(reason: String) -> void:
+	if reason == DedicatedServer.MATCH_GONE:
+		RankedClient.instance(get_tree()).match_gone(_net.expected_match)
 	_fail("The Server Said: " + reason)
 
 

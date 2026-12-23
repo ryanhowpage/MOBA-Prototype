@@ -237,7 +237,7 @@ func _even_scales() -> void:
 	var rate := (ability.scales_rate if ability != null else 0.24) * TICK
 	if theirs > mine + amount:
 		var cut: float = minf(theirs - mine - amount, rate) * target.max_hp
-		target.take_damage(cut, src, Unit.DMG_TRUE)
+		target.take_damage_as(ability, cut, src, Unit.DMG_TRUE)
 		Game.emit_fx("ability_hit", target, null, {"ability": ability, "source": src})
 	elif mine > theirs + amount:
 		src.hp = maxf(1.0, src.hp - minf(mine - theirs - amount, rate) * src.max_hp)

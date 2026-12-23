@@ -58,6 +58,32 @@ func (f *fixture) sync(p sessionResult, data fields) socialState {
 
 func id(p sessionResult) fields { return fields{"id": p.Account.ID} }
 
+func TestBlockedRequestsLeaveRoom(t *testing.T) {
+	f := setup(t, true)
+	a, b, c := f.as("1", "Ada"), f.as("2", "Bix"), f.as("3", "Cyd")
+	if _, e := f.s.db.Exec(`WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n<?)
+		INSERT INTO accounts(id,discord_id,discord_username,avatar,display_name,display_name_lower,created_at,last_login_at)
+		SELECT 'hidden'||n,'hidden'||n,'hidden'||n,'','Hidden'||n,'hidden'||n,1,1 FROM numbers`, 4*maxRequests); e != nil {
+		t.Fatal(e)
+	}
+	for _, q := range []string{
+		"INSERT INTO friend_blocks SELECT ?,id,1 FROM accounts WHERE id LIKE 'hidden%'",
+		"INSERT INTO friend_requests SELECT id,?,2 FROM accounts WHERE id LIKE 'hidden%'",
+	} {
+		if _, e := f.s.db.Exec(q, a.Account.ID); e != nil {
+			t.Fatal(e)
+		}
+	}
+	f.act(b, "request", id(a), 200)
+	if got := f.sync(a, inMenu).Incoming; len(got) != 1 || got[0].Name != "Bix" {
+		t.Fatal("visible requests", got)
+	}
+	if _, e := f.s.db.Exec("DELETE FROM friend_blocks WHERE account_id=?", a.Account.ID); e != nil {
+		t.Fatal(e)
+	}
+	f.act(c, "request", id(a), 409)
+}
+
 func TestFriendRequests(t *testing.T) {
 	f := setup(t, true)
 	a, b, c := f.as("1", "Ada"), f.as("2", "Bix"), f.as("3", "Cyd")

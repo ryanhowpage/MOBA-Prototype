@@ -25,17 +25,21 @@ static func hang(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Arra
 	mm.instance_count = pieces.size()
 	var wide := 0.0
 	var tall := 0.0
+	var ends := 0.0
 	for i in pieces.size():
 		var p: Array = pieces[i]
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(p[3]), Vector3.ZERO))
 		mm.set_instance_color(i, Color(p[0], p[1], RiseFx.odd(i * 3 + 5), 0))
-		mm.set_instance_custom_data(i, Color(p[4], maxf(life, 0.05), RiseFx.odd(i * 7 + 2), p[2]))
+		var when := Color(p[4], maxf(life, 0.05), RiseFx.odd(i * 7 + 2), p[2])
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		wide = maxf(wide, p[0] + p[3].length())
 		tall = maxf(tall, p[1] + p[3].length() * 0.5)
 	wide *= maxf(maxf(look.get("from_r", 1.0), look.get("to_r", 1.0)), 1.0)
 	var out := RiseFx.Pieces.new()
 	out.name = "Orbit"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = AABB(Vector3(-wide, -1.0, -wide), Vector3(wide * 2.0, tall + 3.0, wide * 2.0))
 	out.tall = tall
 	out.mat = ShaderMaterial.new()

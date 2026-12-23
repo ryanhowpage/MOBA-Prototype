@@ -1,0 +1,282 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.relaymoba.stream",
+  "Name": "Relay Stream",
+  "Version": "1.2.0.0",
+  "Author": "Relay",
+  "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app on the same PC.",
+  "Category": "Relay Stream",
+  "CategoryIcon": "img/category",
+  "Icon": "img/plugin",
+  "CodePath": "plugin.js",
+  "Nodejs": {
+    "Version": "24"
+  },
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.relaymoba.stream.match",
+      "Name": "Match",
+      "Tooltip": "Your Voyager and score while you play.",
+      "Icon": "img/match-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "img/match"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.live",
+      "Name": "Go Live",
+      "Tooltip": "Hold for a second to go live, or to end the stream. Shows how long you have been live.",
+      "Icon": "img/live-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/live"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.hide",
+      "Name": "Hide Screen",
+      "Tooltip": "Covers the whole picture at once. Press again to go back.",
+      "Icon": "img/hide-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/hide"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.clip",
+      "Name": "Save Clip",
+      "Tooltip": "Saves the last 30 seconds of a match.",
+      "Icon": "img/clip-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/clip"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.record",
+      "Name": "Record",
+      "Tooltip": "Starts or stops recording.",
+      "Icon": "img/record-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/record"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.mic",
+      "Name": "Mic",
+      "Tooltip": "Turns your microphone on or off for viewers.",
+      "Icon": "img/mic-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/mic"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.game",
+      "Name": "Game Sound",
+      "Tooltip": "Turns the game's sound on or off for viewers.",
+      "Icon": "img/game-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/game"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.step",
+      "Name": "Next Step",
+      "Tooltip": "Ticks off the current step on the development scenes.",
+      "Icon": "img/step-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/step"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.starting",
+      "Name": "Starting Soon",
+      "Tooltip": "Shows the Starting Soon scene.",
+      "Icon": "img/starting-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/starting"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.gameplay",
+      "Name": "Gameplay",
+      "Tooltip": "Shows the Gameplay scene.",
+      "Icon": "img/gameplay-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/gameplay"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.claude",
+      "Name": "Claude Big",
+      "Tooltip": "Shows the Claude window large, with your camera and chat beside it.",
+      "Icon": "img/claude-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/claude"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.both",
+      "Name": "Claude + Demo",
+      "Tooltip": "Shows Claude and your demo side by side.",
+      "Icon": "img/both-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/both"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.demo",
+      "Name": "Demo Big",
+      "Tooltip": "Shows your demo large, with Claude beside it.",
+      "Icon": "img/demo-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/demo"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.break",
+      "Name": "Break",
+      "Tooltip": "Shows the Break scene.",
+      "Icon": "img/break-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/break"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.ending",
+      "Name": "Ending",
+      "Tooltip": "Shows the Ending scene.",
+      "Icon": "img/ending-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/ending"
+        }
+      ]
+    }
+  ]
+}

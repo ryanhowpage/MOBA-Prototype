@@ -22,7 +22,8 @@ const MENU_SCENE := "res://menu.tscn"
 const LAYER := 45
 const REPLY_LIMIT := 524288
 ## Scenes that are a game of their own, and what a player there is doing.
-const OFFLINE_SCENES := {"res://main.tscn": "bots", "res://practice.tscn": "practice", "res://tutorial.tscn": "tutorial"}
+const OFFLINE_SCENES := {"res://main.tscn": "bots", "res://practice.tscn": "practice", "res://tutorial.tscn": "tutorial",
+	"res://delta_tutorial.tscn": "tutorial"}
 ## Seconds between looks (the service calls a player offline after a few
 ## missed ones, statusSeconds in friends.go).
 const GAPS := {"menu": 8.0, "queue": 8.0, "lobby": 8.0, "draft": 12.0, "practice": 12.0, "bots": 12.0, "tutorial": 12.0, "watching": 40.0, "match": 40.0}
@@ -65,6 +66,7 @@ var _join_target := ""
 var _layer: CanvasLayer
 var _panel: FriendsPanel = null
 var _toast: FriendToast = null
+var _report: ReportWindow = null
 
 
 func _ready() -> void:
@@ -443,6 +445,47 @@ func _still_waiting(kind: String, who: Dictionary) -> bool:
 func _on_toast_gone(toast: Control) -> void:
 	if _toast == toast:
 		_toast = null
+
+
+# ------------------------------------------------------------- reporting
+
+## Opens the report window for a player: {id, name}, and from a match its id
+## ("match"), their Voyager and team.
+func open_report(who: Dictionary) -> void:
+	if not _on:
+		return
+	close_report()
+	_report = ReportWindow.new(who)
+	_layer.add_child(_report)
+	Audio.play_ui("ui_open")
+
+
+func close_report() -> void:
+	if is_instance_valid(_report):
+		_report.queue_free()
+	_report = null
+
+
+## Sends a report to the account service, then blocks the player if asked, also
+## when the window has closed meanwhile. Returns {refused, block_refused}: each
+## "" or what to tell the player.
+func send_report(who: Dictionary, reason: String, note: String, block := false) -> Dictionary:
+	var out := {"refused": await _send_report(who, reason, note), "block_refused": ""}
+	if block:
+		out.block_refused = await act("block", {"id": who.id})
+	return out
+
+
+func _send_report(who: Dictionary, reason: String, note: String) -> String:
+	if not _on:
+		return "Sign In With Discord In The Launcher First."
+	var reply := await _request("/v1/reports?channel=%s" % BuildChannel.id(), JSON.stringify({"id": who.id, "reason": reason, "note": note, "match": who.get("match", "")}))
+	var data: Dictionary = reply.data if reply.data is Dictionary else {}
+	if reply.code == 201 or data.get("error", "") == "reported":
+		if who.get("match", "") != "":
+			Reports.sent[who.id] = true
+		return "" if reply.code == 201 else title_case(str(data.get("message", "")))
+	return title_case(data.message) if data.get("message") is String else NO_ANSWER
 
 
 # -------------------------------------------------------------- joining

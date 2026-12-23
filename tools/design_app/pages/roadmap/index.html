@@ -1,56 +1,62 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Main, DEV and roadmap</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<title>Main, DEV And Roadmap</title>
+<link rel="stylesheet" href="../theme/theme.css">
 <style>
-/* VOICE a daily status board for the game's owner: finding first, then the three lanes
-   IDEA the release pipeline as three lanes of the Relay map: roadmap feeds DEV, DEV feeds main
-   PICTURE three lane gates with their counts, chevrons showing which way content flows
-   COLOUR the game's own: deep hull night, team blue for main, nebula amber for DEV, slate for planned
-   TYPE Chakra Petch (the game's chamfered UI) + IBM Plex Sans
-   LAYOUT title and gates across the top, three columns below that stack on phones */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0e1a);--panel:light-dark(#f3f5fa,#121829);--ink:light-dark(#0d1220,#e8ecf6);--soft:light-dark(#4a5368,#9aa4bd);--line:light-dark(#d9deea,#252d44);--main:light-dark(#2457d6,#5c8dff);--beta:light-dark(#9a6a00,#f0b93a);--plan:light-dark(#5b6478,#8f9ab3);--red:light-dark(#d4372c,#ff5c4f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* The daily status board: the finding first, then main, DEV and the roadmap side by side.
+   This block works without theme.css too, because the page is also copied and printed on its own. */
+:root{color-scheme:dark;--void:#0B0F1A;--panel:#121829;--raise:#1A2236;--line:#222C45;--edge:#2A3550;--ink:#E8ECF4;--soft:#A7B1C6;--main:#8FB2FF;--dev:#FFC94A;--plan:#C3AEFF;--onC:#0B0F1A;--red:#FF7A72;--display:"Chakra Petch",Inter,sans-serif}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Chakra Petch","IBM Plex Sans",sans-serif;margin:0;line-height:1.08}
-h1{font-size:clamp(28px,4vw,44px);text-wrap:balance;max-width:26ch}
-.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-.top{background:var(--panel);border-bottom:1px solid var(--line)}
-.meta{color:var(--soft);font-size:14px;margin:10px 0 0}
-.gates{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr) 40px minmax(0,1fr);align-items:stretch;margin-top:26px}
-.gate{position:relative;padding:18px 18px 16px;background:var(--bg);border:1px solid var(--line);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
-.gate::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:var(--c)}
-.gate b{display:block;font:700 clamp(34px,4.5vw,54px)/1 "Chakra Petch",sans-serif;color:var(--c);margin-top:6px}
-.gate h2{font-size:20px}
-.gate span{display:block;color:var(--soft);font-size:14px;margin-top:4px}
+body{margin:0;background:var(--void);color:var(--ink);font:400 14px/1.5 Inter,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;line-height:1.12}
+.band{padding:24px 24px 40px}
+.wrap{max-width:1500px;margin:0 auto;padding:0}
+.top{display:block;min-height:0;padding-bottom:26px;background:var(--void);border-bottom:1px solid var(--line)}
+.top h1{font-size:28px;max-width:44ch;white-space:normal;text-wrap:balance}
+.meta{color:var(--soft);font-size:13px;margin:10px 0 0}
+.gates{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 44px minmax(0,1fr);align-items:stretch;margin-top:22px}
+.gate{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-content:center;padding:16px 20px;background:var(--panel);border:1px solid var(--line);border-radius:12px;corner-shape:bevel;overflow:hidden}
+.gate::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
+.gate b{grid-row:1/3;align-self:center;min-width:1.1em;text-align:center;font:700 56px/1 var(--display);color:var(--c)}
+.gate h2{font-size:18px;align-self:end}
+.gate span{display:block;color:var(--soft);font-size:13px;margin-top:3px}
 .chev{display:grid;place-items:center;color:var(--soft)}
-.chev svg{width:28px;height:28px}
-.g1{--c:var(--main)}.g2{--c:var(--beta)}.g3{--c:var(--plan)}
-.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
-.col>h2{font-size:22px;padding-bottom:8px;border-bottom:3px solid var(--c);margin-bottom:6px}
-.col>p.lede{color:var(--soft);font-size:14px;margin:0 0 10px}
-.grp{padding:12px 0;border-bottom:1px solid var(--line)}
-.grp h3{font-size:17px;margin-bottom:6px;display:flex;gap:8px;align-items:baseline}
-.ct{font:600 13px "IBM Plex Sans",sans-serif;color:var(--bg);background:var(--c);padding:0 7px;border-radius:3px}
+.chev svg{width:26px;height:26px}
+.g1{--c:var(--main)}.g2{--c:var(--dev)}.g3{--c:var(--plan)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.col{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:0 0 12px 12px;padding:16px 18px}
+.col>h2{font-size:19px;margin-bottom:6px}
+.col>p.lede{color:var(--soft);font-size:13px;margin:0 0 6px}
+.grp{padding:12px 0;border-top:1px solid var(--line)}
+.grp h3{font-size:15.5px;margin-bottom:5px;display:flex;gap:9px;align-items:center;justify-content:space-between}
+.ct{font:700 13px/20px Inter,sans-serif;color:var(--onC);background:var(--c);padding:0 7px;border-radius:4px;corner-shape:bevel}
 ul{list-style:none;margin:0;padding:0}
-li{font-size:15px;padding:4px 0 4px 0;line-height:1.4}
-.pr{display:inline-block;min-width:3.4em;color:var(--soft);font-variant-numeric:tabular-nums;font-size:13px;font-weight:600}
+li{padding:4px 0;line-height:1.45}
+.pr{display:inline-block;min-width:3.6em;color:var(--soft);font-variant-numeric:tabular-nums;font-size:13px;font-weight:600}
 .when,.cls{color:var(--soft);font-size:13px;margin-left:8px;white-space:nowrap}
-.sub{display:block;color:var(--soft);font-size:14px}
-details summary{cursor:pointer;color:var(--c);font-weight:600;font-size:14px;padding:6px 0;min-height:32px}
-details summary:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.sub{display:block;color:var(--soft);font-size:13px;margin-top:2px}
+details summary{cursor:pointer;color:#4FC3F7;font-weight:600;font-size:14px;padding:6px 0;min-height:32px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"";display:inline-block;width:7px;height:7px;margin:0 10px 2px 2px;border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg)}
+details[open]>summary::before{transform:rotate(45deg)}
+details summary:focus-visible{outline:2px solid #4FC3F7;outline-offset:2px}
 .scrap s{color:var(--red)}
 .scrap p{margin:0}
-.empty{color:var(--soft)}
-.plan{margin-top:36px}.plan h2{font-size:24px;margin-bottom:6px;padding-bottom:8px;border-bottom:3px solid var(--plan)}.plan table{border-collapse:collapse;width:100%;font-size:15px}.plan th,.plan td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}.plan th{font-size:14px;color:var(--soft)}.plan td.n{text-align:right;font-variant-numeric:tabular-nums}.plan td.dt{white-space:nowrap}.plan td:last-child{min-width:14em}.st{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:3px;color:var(--bg);background:var(--plan)}.st-next{background:var(--beta)}.st-done{background:var(--main)}.st-in-progress{background:var(--beta)}
-.rel{margin-top:20px;border-left:4px solid var(--beta);background:var(--bg);padding:14px 18px;max-width:980px}.rel h2{font-size:20px;margin-bottom:6px}.rel ul{list-style:disc;padding-left:20px}.rel li{font-size:15px;padding:2px 0}.sub2{margin:6px 0 0;font-size:14px;color:var(--soft)}.rel a{color:var(--main)}
-.note{color:var(--soft);font-size:14px;max-width:80ch}
-@page{size:A4 landscape;margin:10mm}@media print{.cols{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:14px}.band{padding:12px 8px}li{font-size:12px;padding:2px 0}.gate b{font-size:34px}}
-@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.gates{grid-template-columns:minmax(0,1fr)}.chev{height:30px}.chev svg{transform:rotate(90deg)}}
+.empty{color:var(--soft);padding:0;text-align:left}
+.plan{margin-top:26px}.plan h2{font-size:22px;margin-bottom:12px}
+.plan table{border-collapse:separate;border-spacing:0;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.plan th,.plan td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid var(--line)}.plan tr:last-child td{border-bottom:0}
+.plan th{font-size:13px;color:var(--soft);background:none}.plan td.n{text-align:right;font:700 18px/1.2 var(--display);color:var(--soft)}.plan td.dt{white-space:nowrap;font-weight:600}.plan td:last-child{min-width:14em}
+.st{display:inline-block;font-size:12px;line-height:20px;font-weight:700;padding:0 8px;border-radius:4px;corner-shape:bevel;color:var(--onC);background:var(--soft)}
+.st-done{background:#6BF08A}.st-next{background:var(--main)}.st-in-progress{background:var(--dev)}.st-not-started{background:var(--raise);color:var(--soft);box-shadow:inset 0 0 0 1px var(--edge)}
+.rel{margin-top:18px;border:1px solid var(--line);border-left:3px solid var(--dev);background:var(--panel);padding:14px 18px}.rel h2{font-size:17px;margin-bottom:6px}
+.rel ul{columns:2;column-gap:36px}.rel li{padding:4px 0 4px 16px;position:relative;break-inside:avoid}.rel li::before{content:"";position:absolute;left:0;top:12px;width:6px;height:6px;background:var(--dev);transform:rotate(45deg)}
+.sub2{margin:6px 0 0;font-size:13px;color:var(--soft)}.rel a{color:#4FC3F7}
+.note{color:var(--soft);font-size:13px;max-width:80ch;margin-top:18px}
+@page{size:A4 landscape;margin:10mm}
+@media print{:root{color-scheme:light;--void:#fff;--panel:#fff;--raise:#eef1f7;--line:#ccd3e2;--edge:#aab4c9;--ink:#0d1220;--soft:#4a5368;--main:#2457d6;--dev:#9a6a00;--plan:#6a4fc0;--onC:#fff;--red:#c0302a}.st-done{background:#1d7a4a}.cols{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px}.band{padding:12px 8px}li{font-size:12px;padding:2px 0}.gate b{font-size:34px}.col{break-inside:auto}}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}.rel ul{columns:1}.gate{grid-template-columns:minmax(0,1fr)}.gate b{grid-row:auto;text-align:left;font-size:42px;order:-1}.gate h2{margin-top:6px}.gates{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr) 30px minmax(0,1fr)}}
+@media(max-width:640px){.band{padding:16px}.top h1{font-size:23px}.gates{grid-template-columns:minmax(0,1fr)}.chev{height:30px}.chev svg{transform:rotate(90deg)}.plan table{display:block;overflow-x:auto}}
 </style></head><body>
 <header class="band top"><div class="wrap">
 <h1>LIVE jumps two patches to 0.17 with the visual overhaul and Reactor; DEV already has a full visual redo</h1>

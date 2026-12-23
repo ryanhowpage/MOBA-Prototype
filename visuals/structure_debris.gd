@@ -33,6 +33,8 @@ const EMBER := Color("FF7A3D")
 var kind := "tower"
 ## True once the crumble finished (chunks at rest).
 var settled := false
+## The match clock when it fell (replays drop it when they rewind past that).
+var born := Game.match_time
 ## Where every rubble piece rests once settled (the MultiMesh's transforms;
 ## kept here too because a headless MultiMesh stores none).
 var pieces: Array[Transform3D] = []
@@ -98,6 +100,13 @@ static func crumble(world: Node, u) -> StructureDebris:
 	NpcFx.death(world, pos, "tower", u.team_color, 1.0 if k != "core" else 1.6)
 	Audio.play_at("world/rubble_crumble", pos, 3.0 if k == "core" else 0.0)
 	return d
+
+
+## The same rubble with the dust already settled (a replay jumped past the fall).
+static func leave(world: Node, u) -> void:
+	var d := crumble(world, u)
+	if d != null and not d.settled:
+		d._finish()
 
 
 ## True while a structure near `pos` is still crumbling (a TowerRuin waits

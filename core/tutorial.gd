@@ -15,7 +15,6 @@ var marker := 0
 var last_hits := 0
 var casts := {}
 var recalled := false
-var bought_starter := false
 var starters_before := 0
 var basic_takedown := false
 var shop: ShopPanel
@@ -63,20 +62,24 @@ func can_change_voyager() -> bool:
 	return false
 
 
+## Fills in {key:action}, {ability:Q}, {passive} and {team:0} (the team's name
+## in the player's color set).
 static func render_prompt(prompt: String, voyager: ChampionData) -> String:
 	var tokens := RegEx.new()
-	tokens.compile("\\{(key|ability):([^}]+)\\}")
+	tokens.compile("\\{(key|ability|team):([^}]+)\\}")
 	for token in tokens.search_all(prompt):
 		var value := ""
 		if token.get_string(1) == "key":
 			value = Keybinds.labels(token.get_string(2))
+		elif token.get_string(1) == "team":
+			value = Game.side_name(int(token.get_string(2)))
 		else:
 			for ability in voyager.abilities:
 				if ability.key == token.get_string(2):
 					value = ability.display_name
 					break
 		prompt = prompt.replace(token.get_string(), value)
-	if voyager.passive != null:
+	if voyager != null and voyager.passive != null:
 		prompt = prompt.replace("{passive}", voyager.passive.display_name + ": " + voyager.passive.description)
 	return prompt
 
@@ -140,7 +143,7 @@ func advance() -> void:
 			rival.position = Vector3(8, 0, 0)
 		"finish":
 			clear_bots()
-			PlayerProfile.finish_tutorial(player.data.resource_path.get_file().get_basename())
+			PlayerProfile.finish_lesson("basics", player.data.resource_path.get_file().get_basename())
 	lesson.present(index + 1, steps.size(), step.title, render_prompt(step.prompt, player.data), trigger)
 
 
@@ -201,10 +204,13 @@ func _on_fx(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 	if kind == "cast" and trigger in ["casts", "ultimate"]:
 		casts[info.get("key", "")] = true
 	elif kind == "item_buy" and trigger == "purchase":
-		bought_starter = _starter_count() > starters_before
-		# A non-starter buy refills the gold so a starter is still affordable.
-		if not bought_starter:
-			player.gold = maxi(player.gold, 600)
+		# Only the gold actually spent after the lesson's refill is refundable.
+		if _starter_count() <= starters_before and player.gold < 600:
+			var history: Array = player.inventory._undo
+			if not history.is_empty():
+				var purchase: Dictionary = history.back()
+				purchase.gold_change = mini(0, purchase.gold_change + 600 - player.gold)
+			player.gold = 600
 	elif kind == "recall_done" and trigger == "healed":
 		recalled = true
 
@@ -240,7 +246,7 @@ func _process(delta: float) -> void:
 			if casts.has("R"):
 				advance()
 		"purchase":
-			if bought_starter and not shop.visible:
+			if not shop.visible and _starter_count() > starters_before:
 				advance()
 		"healed":
 			if recalled and player.at_fountain() and player.hp >= player.max_hp:

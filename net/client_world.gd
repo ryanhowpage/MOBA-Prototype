@@ -109,6 +109,14 @@ var _rate_from_usec := 0
 ## (fading at LATE_DECAY), and the draw delay it sets, in ticks.
 var _late_peak := 0.0
 var _interp_ticks := -1.0
+## Replays and Top Plays: server ticks per recorded second. The wall clock
+## can't measure it, because playback speeds up, slows down and jumps. 0: a
+## live match, so measure it.
+var fixed_rate := 0.0
+## What was in the world when the match opened (rewind_to keeps it).
+var _stage := {}
+## Plays the Top Plays behind the results, once they've been opened.
+var _clips: ClipPlayer = null
 ## The ping readout (_add_ping_label) and seconds until it next updates.
 var _ping_label: Label = null
 var _ping_wait := 0.0
@@ -252,6 +260,8 @@ func _boot() -> void:
 				return
 	_finish_loading(loading)
 	_build_screen = null
+	for n in get_children():
+		_stage[n.get_instance_id()] = true
 	_started = true
 
 
@@ -263,8 +273,10 @@ func _physics_process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	# R restarts an offline match; online the server starts the next one.
 	# Not while typing (post-game chat): the R must reach the text box.
-	if Game.game_over and Keybinds.pressed(event, "restart") and not (get_viewport().gui_get_focus_owner() is LineEdit):
-		get_viewport().set_input_as_handled()
+	if Game.game_over and Keybinds.pressed(event, "restart"):
+		var focus := get_viewport().gui_get_focus_owner()
+		if not (focus is LineEdit or focus is TextEdit):
+			get_viewport().set_input_as_handled()
 
 
 ## Online there is no Voyager select mid-match (the server runs the draft).
@@ -531,6 +543,9 @@ func _bind_beam(id: int, caster) -> void:
 func _apply_recall(u, d: Dictionary) -> void:
 	if u is Champion and u != player and d.has("rl"):
 		u.recall_left = d.rl
+	# Replays know how long it has been going on.
+	if u is Champion and d.has("recalling"):
+		u.recall_left = maxf(0.1, u.recall_duration() - float(d.recalling))
 
 
 func _make_unit(d: Dictionary):
@@ -682,7 +697,7 @@ func _make_champion(id: int, team: int, path: String, spawn: Vector2, pos: Vecto
 	if data == null:
 		push_warning("ClientWorld: unknown Voyager %s" % path)
 		return null
-	var mine := id == net.my_champ_id
+	var mine := id == net.my_champ_id and _clips == null
 	var c: Champion = NetChampion.new() if mine else Champion.new()
 	# Before the model is built, so it is built in this look.
 	c.set_meta("skin", skin)
@@ -1064,7 +1079,9 @@ func _apply_motion_flags(u, flags: int, flags2: int) -> void:
 ## Late packets pull it back only a little, so arrival jitter is averaged out.
 func _sync_clock(tick: int) -> void:
 	var now := Time.get_ticks_usec()
-	if _rate_from_tick < 0:
+	if fixed_rate > 0.0:
+		_rate = fixed_rate
+	elif _rate_from_tick < 0:
 		_rate_from_tick = tick
 		_rate_from_usec = now
 	elif now - _rate_from_usec > 2000000 and tick > _rate_from_tick:
@@ -1227,6 +1244,7 @@ func _apply_private(me: Dictionary) -> void:
 	c.assists = me.get("assists", 0)
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
+	c.last_recap = me.get("recap", {})
 	if is_instance_valid(c.pet):
 		c.pet.respawn_left = float(me.get("pet_respawn", 0.0))
 	c.recall_left = me.recall_left
@@ -2442,6 +2460,156 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	Game.unit_died.emit(victim, killer)
 
 
+# ------------------------------------------------------------ rewinding
+
+## Unit kinds rewind_to() may leave standing when they're in both moments.
+## Everything else carries a clock or a one-way change of its own (a ward's
+## life, a Hauler pack's survivor), so it is built again as it was.
+const REWIND_KEEPS := ["champion", "minion", "tower", "core", "gate", "fountain_turret"]
+
+
+## Shows the match as it was at another moment of its recording. The map and
+## the Voyagers stay; other units come and go to match `state`, and effects in
+## flight are dropped. Replays only: nothing here asks the server.
+func rewind_to(state: ReplayState) -> void:
+	# The Top Plays run behind the results of a match that stays over.
+	Game.game_over = _clips != null
+	var ahead := state.match_seconds > Game.match_time
+	Game.match_time = state.match_seconds
+	Game.eliminated = state.watch.get("eliminated", []).duplicate()
+	_calldown_warnings_seen.clear()
+	_samples_by_id.clear()
+	_beams.clear()
+	_strikes.clear()
+	_clock = -1.0
+	_synced_tick = -1
+	_rate_from_tick = -1
+	_late_peak = 0.0
+	_interp_ticks = -1.0
+	for id in _units.keys():
+		var u = _units[id]
+		if not is_instance_valid(u):
+			_units.erase(id)
+			_targets.erase(id)
+			continue
+		if u is Champion:
+			_settle_champion(u, state.rows.get(id, []))
+			continue
+		var d: Dictionary = state.units.get(id, {})
+		if d.is_empty() or d.kind not in REWIND_KEEPS:
+			_units.erase(id)
+			_targets.erase(id)
+			# It fell on the way here.
+			if ahead and u.is_structure and u.alive:
+				StructureDebris.leave(self, u)
+			remove_child(u)
+			u.queue_free()
+	_clear_effects(state.match_seconds)
+	_on_spawned(state.spawns())
+	_apply_roster(state.roster)
+	if not state.props.is_empty():
+		_on_props(state.props)
+	if not state.watch.is_empty():
+		_on_watch(state.watch)
+	_on_snapshot(state.tick, state.rows.values(), {})
+	Game.invalidate_walk_obstacles()
+	if _spec_hud != null and _clips == null:
+		_spec_hud.rewound()
+
+
+## The Top Plays' player. The first call turns the finished match into a stage
+## for them: the live match stops reaching it, everyone is shown the way a
+## spectator sees them, our own Voyager included, and the HUD makes way.
+func open_clips() -> ClipPlayer:
+	if _clips != null:
+		return _clips
+	for from: Signal in [net.units_spawned, net.units_gone, net.snapshot_received, net.roster_received, net.effects_received,
+			net.combat_text_received, net.unit_died, net.props_received, net.watch_received,
+			net.ping_received, net.stroke_received, net.announce_received]:
+		for c in from.get_connections():
+			if c.callable.get_object() == self:
+				from.disconnect(c.callable)
+	Game.spectating = true
+	Game.spectate_team = -1
+	# The Voyagers stay as they ended the match, out of sight, for the HUD and
+	# the scoreboard. The clips build their own.
+	if _hud != null:
+		_hud.freeze_scores()
+	if _spec_hud != null:
+		_spec_hud.freeze_scores()
+	for id in _units.keys():
+		var u = _units[id]
+		if u is Champion and is_instance_valid(u):
+			_units.erase(id)
+			_targets.erase(id)
+			Game.unregister(u)
+			u.process_mode = Node.PROCESS_MODE_DISABLED
+			u.hide()
+	player = null
+	Game.player = null
+	if Game.vision is ClientVision:
+		_stage.erase(Game.vision.get_instance_id())
+		Game.vision.queue_free()
+		Game.vision = Vision.new()
+		add_child(Game.vision)
+		_stage[Game.vision.get_instance_id()] = true
+	if Game.camera is CameraRig:
+		Game.camera.follow = null
+		Game.camera.set_process(false)
+		Game.camera.set_process_unhandled_input(false)
+	if _hud != null:
+		_hud.hide()
+	if _spec_hud != null:
+		_spec_hud.hide()
+	if _ping_label != null:
+		_ping_label.hide()
+	_clips = ClipPlayer.new()
+	_clips.world = self
+	add_child(_clips)
+	return _clips
+
+
+## The unit the server calls `id`, or null.
+func unit(id: int):
+	var u = _units.get(id)
+	return u if is_instance_valid(u) else null
+
+
+## Puts a kept Voyager in the state its row says, without dying or respawning.
+func _settle_champion(c: Champion, row: Array) -> void:
+	c.recall_left = -1.0
+	c.beam_channel_left = 0.0
+	c.respawn_left = 0.0
+	c.remove_meta(MarkFx.META)
+	# The roster names the spells used by then.
+	c.seen_spells.clear()
+	if row.is_empty() or int(row[6]) & DedicatedServer.FLAG_ALIVE == 0:
+		c.alive = false
+		c.hp = 0.0
+	if c.is_dying():
+		c._end_death_anim()
+
+
+## Frees shots, zones and passing effects. The rubble of a structure that had
+## already fallen by `match_seconds` stays.
+func _clear_effects(match_seconds: float) -> void:
+	_cells.clear()
+	_samples.clear()
+	_drop = null
+	for n in get_children():
+		if n is LastSeen:
+			n.forget()
+		if not n is Node3D or n is Camera3D or n is Unit or n is Jammer or _stage.has(n.get_instance_id()):
+			continue
+		if n is TowerRuin or (n is StructureDebris and n.born <= match_seconds):
+			continue
+		# Freed at the end of the frame: until then it must not look for
+		# units that are already gone.
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+		n.hide()
+		n.queue_free()
+
+
 # ------------------------------------------------------------ match flow
 
 func _on_match_over(winner_team: int) -> void:
@@ -2451,7 +2619,12 @@ func _on_match_over(winner_team: int) -> void:
 
 ## The server started the next match and gave us a champion again.
 func _show_notice(text: String, col: Color) -> void:
-	if _hud != null:
+	text = TeamColors.local_text(text, col)
+	col = TeamColors.local_color(col)
+	if _clips != null:
+		# The HUD is hidden: the results show it.
+		_clips.noticed.emit(text, col)
+	elif _hud != null:
 		_hud.notice(text, col)
 	elif _spec_hud != null:
 		_spec_hud.notice(text, col)

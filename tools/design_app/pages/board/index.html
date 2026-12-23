@@ -4,173 +4,139 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Voyager Release Board</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../theme/theme.css">
 <style>
-/*
-VOICE: a working planning tool, calm and exact, with a flight-deck feel.
-IDEA: a launch-schedule board in mission control, with crew tags pinned by date and readiness.
-PICTURE: the board itself: months across, readiness bands up the side, draggable Voyager tags.
-COLOR and TYPE: cobalt band, white board, coral accent, class colors on tags; Chakra Petch titles, IBM Plex Sans body.
-LAYOUT: title band, then the board full width, then a sorted list with Copy and Reset.
-*/
-:root{color-scheme:light dark;
---bg:light-dark(#f4f5f8,#0c0f1a);--card:light-dark(#ffffff,#151a2b);--ink:light-dark(#121624,#e8ebf4);
---mute:light-dark(#5a6178,#9aa2bb);--line:light-dark(#dfe2ea,#252c47);--band:light-dark(#2340e0,#1a2c9e);
---acc:light-dark(#e2452b,#ff7a5f);--zone:light-dark(#f7f8fc,#11162a);--zone2:light-dark(#eef1fb,#151b33)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Chakra Petch","IBM Plex Sans",sans-serif;line-height:1.05;margin:0}
-header{background:var(--band);color:#fff;padding:clamp(22px,3.5vw,40px) max(4vw,14px) clamp(56px,6vw,80px)}
-header h1{font-size:clamp(30px,4.5vw,44px);text-wrap:balance}
-header p{margin:8px 0 0;max-width:70ch;opacity:.92}
-main{max-width:1280px;margin:calc(-1 * clamp(40px,5vw,60px)) auto 0;padding:0 max(3vw,10px) 48px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2vw,22px);box-shadow:0 18px 40px -26px rgba(10,20,80,.45)}
-.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-right:auto}
-.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-button{font:600 15px/1 "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--band);background:transparent;color:var(--ink);cursor:pointer}
-button.go{background:var(--acc);border-color:var(--acc);color:#fff}
-button:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,.tag:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.sync{font-size:13px;color:var(--mute);min-height:1.3em}
-.wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px}
-.ylab{display:grid;grid-template-rows:repeat(5,1fr) 104px;font-size:12.5px;color:var(--mute);text-align:right;width:92px}
-.ylab span{display:flex;align-items:center;justify-content:flex-end;line-height:1.2;padding-right:2px}
-.scroll{overflow-x:auto;padding-bottom:4px}
-#board{--tray:104px;position:relative;height:660px;min-width:860px;border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.zone{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}
-.zone:nth-child(odd){background:var(--zone)}.zone:nth-child(even){background:var(--zone2)}
-.mcol{position:absolute;top:0;bottom:var(--tray);border-left:1px solid var(--line)}
-.mcol b{position:absolute;bottom:4px;left:5px;font:600 12px "IBM Plex Sans",sans-serif;color:var(--mute);white-space:nowrap}
-.now{position:absolute;top:0;bottom:var(--tray);width:2px;background:var(--acc);opacity:.7}
-.now span{position:absolute;top:4px;left:5px;font-size:12px;font-weight:600;color:var(--acc);white-space:nowrap}
-.tag{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:99px;background:var(--card);border:2px solid var(--c);font-size:13.5px;font-weight:600;white-space:nowrap;cursor:grab;box-shadow:0 4px 10px -6px rgba(0,0,0,.5);z-index:2}
-.tag i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
-.tag small{font-weight:500;color:var(--mute)}
-.tag.prop{border-style:dashed}
-.tag.drag{cursor:grabbing;z-index:5;box-shadow:0 10px 22px -8px rgba(0,0,0,.6)}
-.tray{position:absolute;left:0;right:0;bottom:0;height:var(--tray);border-top:2px solid var(--acc);background:repeating-linear-gradient(135deg,transparent 0 10px,color-mix(in srgb,var(--acc) 9%,transparent) 10px 20px)}
-.tray b{position:absolute;left:10px;top:6px;font:700 14px "Chakra Petch",sans-serif;color:var(--acc)}
-.tray span{position:absolute;right:10px;top:7px;font-size:12px;color:var(--mute)}
-.tag.scrap{opacity:.75;border-style:dashed}
-tr.scrap td{color:var(--mute)}tr.scrap b{text-decoration:line-through}
-.tip{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:var(--card);font-size:12.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-150%)}
-.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
-section.card{margin-top:18px}
-h2{font-size:24px;margin-bottom:10px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-th{font-size:13px;color:var(--mute);font-weight:600}
-td.n{text-align:right;white-space:nowrap}
-td input{width:100%;font:15px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--zone);border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-.add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.add input,.add select{font:16px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--zone);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
-.add input{flex:1 1 180px}
-.x{min-height:36px;padding:0 10px;font-size:13px;border-color:var(--line)}
-.ov{position:fixed;inset:0;background:rgba(8,12,30,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow-y:auto}.ov.on{display:flex}
-.kit{background:var(--card);color:var(--ink);border-radius:14px;border-top:6px solid var(--c);max-width:720px;width:100%;padding:clamp(16px,3vw,28px);box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
-.kit h3{font:700 clamp(24px,3.5vw,32px)/1.05 "Chakra Petch",sans-serif;margin:0}
-.kit .sub{color:var(--mute);font-size:14px;margin:4px 0 12px}
-.kit table{font-size:14.5px}.kit td:first-child{font-weight:700;width:68px;color:var(--c)}.kit td b{display:block}
-.kit .row2{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-.status{font-size:14px;color:var(--mute);min-height:1.4em;margin:8px 0 0}
-@media(max-width:600px){.ylab{width:62px;font-size:11px}#board{height:600px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}}
-#plan-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;border:0;padding:12px 0}
-#plan-fields label{display:grid;gap:4px;align-content:start}
-#plan-fields textarea{min-height:5em;resize:vertical;font:inherit}
-#plan-fields input,#plan-fields textarea,#plan-fields select{box-sizing:border-box;width:100%;padding:6px}
+/* Voyagers pinned to a calendar: months across, how ready the design is up the side. */
+.wrap{padding-top:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.tl{display:grid;grid-template-columns:116px minmax(0,1fr)}
+#ylab{position:relative;font-size:13px;font-weight:600;color:var(--soft)}
+#ylab span{position:absolute;left:0;right:6px}#ylab .on{color:var(--ink)}#ylab .out{color:var(--red)}
+.scroll{overflow-x:auto;scrollbar-width:thin}
+#board{--tray:52px;position:relative;min-width:880px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lane{position:absolute;left:0;right:0;background:var(--panel)}
+.lane.over{background:#1A2645}
+.mcol{position:absolute;top:0;bottom:calc(var(--tray) + 4px);border-left:1px solid var(--track)}
+.mcol b{position:absolute;top:2px;left:7px;font-size:13px;font-weight:600;color:var(--soft);white-space:nowrap}
+.cup{position:absolute;background:rgba(118,80,232,.42)}
+.cup span{position:absolute;bottom:14px;left:calc(100% + 8px);font-weight:600;font-size:13px;color:var(--violet);white-space:nowrap}
+.now{position:absolute;width:2px;background:var(--ink)}
+.now span{position:absolute;bottom:14px;right:8px;font-size:13px;font-weight:600;white-space:nowrap}
+.tag{position:absolute;width:264px;height:52px;display:flex;align-items:center;gap:10px;padding:0 12px 0 6px;border:1px solid #34415F;border-left:3px solid var(--c);border-radius:0 8px 8px 0;background:#1C2538;cursor:grab;line-height:1.3;color:var(--ink);font-size:14px;z-index:2;white-space:nowrap;font-weight:400}
+.tag.flip{border-left-width:1px;border-right:3px solid var(--c);border-radius:8px 0 0 8px}
+.tag:hover{border-color:#50618C;border-left-color:var(--c)}
+.tag .pic{width:40px;height:40px;pointer-events:none}.tag .who{flex:1;overflow:hidden}
+.tag .who b,.tag .dt{display:block;font:700 16px/1.2 var(--display)}.tag .dt{font-size:15px}
+.tag small{display:block;font-size:13px;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+.tag.warn{--c:var(--amber)}.tag.warn small{color:var(--amber)}
+.tag[aria-current=true]{background:var(--sel);border-color:var(--cyan);border-left-color:var(--c)}
+.tag.prop{border-style:dashed}.tag.scrap{height:40px;width:150px;border-left-width:1px;border-color:#7A3A40;background:#2C1A22}.tag.scrap .pic{width:30px;height:30px}.tag.scrap :is(small,.dt){display:none}
+.tag.drag{cursor:grabbing;z-index:5;box-shadow:0 14px 26px -8px #000}
+.pic.none{display:grid;place-items:center;background:color-mix(in srgb,var(--k) 45%,#11131C);font:700 17px var(--display);color:#fff}
+.tray{position:absolute;left:0;right:0;bottom:0;height:var(--tray);border:1px dashed #7A3A40;background:#21141B;color:#FFB3AE;font-size:13px;display:flex;align-items:center;justify-content:flex-end;padding:0 14px}
+.tip{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:var(--void);font-weight:600;font-size:13px;padding:4px 10px;border-radius:5px;white-space:nowrap;transform:translate(0,-34px)}
+#pick{margin-top:16px;padding:0;display:grid;grid-template-columns:300px minmax(200px,1fr) auto;overflow:hidden;min-height:176px;background:#0E1630;border-color:var(--edge)}
+#pick .art{position:relative;height:100%;min-height:176px;overflow:hidden;background:color-mix(in srgb,var(--k) 30%,#11131C)}#pick .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+#pick .txt{padding:16px 22px;display:flex;flex-direction:column;gap:4px}#pick h2{font-size:30px}#pick .txt p{color:var(--soft)}
+#pick textarea{margin-top:auto;width:100%;min-height:58px;resize:none}
+#pick .do{padding:16px 22px 16px 0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;max-width:480px}
+#pick .set{display:flex;flex-wrap:wrap;gap:12px}#pick .set input,#pick .set select{font-weight:600;background-color:var(--void)}#pick .warn input{border-color:var(--amber)}
+#pick .bt{display:flex;flex-wrap:wrap;gap:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
+#list h2,#plan h2{margin-bottom:0}.hd{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}.hd .end{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+#rows td{white-space:nowrap}#rows td:nth-child(5){white-space:normal;width:40%}#rows input{width:100%;min-height:34px}#rows .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:9px}
+#rows tr.scrap td{color:var(--dim)}#rows tr.scrap b{text-decoration:line-through}
+.status{font-size:13px;color:var(--soft);min-height:1.5em;margin-top:8px}
+#addf{display:flex;flex-wrap:wrap;gap:8px}#addf[hidden]{display:none}#addbar{padding:12px var(--pad);border-bottom:1px solid var(--line);background:var(--side)}
+#plan-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;border:0;padding:0;margin:0 0 14px}
+#plan-fields label{display:grid;gap:5px;align-content:start;font-size:13px;color:var(--soft)}#plan-fields .long{grid-column:span 2}#plan-fields .txt{grid-column:span 3}#plan-fields .full{grid-column:1/-1}
+#plan-fields :is(input,select,textarea){width:100%}#plan-fields textarea{min-height:62px;field-sizing:content;max-height:300px}
+/* posters */
+.pscroll{overflow-x:auto;scrollbar-width:thin}#posters{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.poster{position:absolute;top:0;border:2px solid #34415F;border-radius:14px;corner-shape:bevel;overflow:hidden;background:var(--void);cursor:grab}
+.poster:hover{border-color:#50618C}.poster.warn{border-color:var(--amber)}.poster.prop{border-style:dashed}.poster.drag{z-index:4;cursor:grabbing;box-shadow:0 22px 40px -10px #000}.poster:focus-visible{outline-offset:-5px}
+.poster .art{position:absolute;inset:0 0 28% 0;background:color-mix(in srgb,var(--k) 38%,#11131C);display:grid;place-items:center;font:700 96px var(--display);color:rgba(255,255,255,.3)}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.poster .art::after{content:"";position:absolute;inset:60% 0 0;background:linear-gradient(180deg,rgba(11,15,26,0),var(--void))}
+.poster .flag{position:absolute;left:0;top:0;background:var(--amber);color:#1A1200;font-weight:700;font-size:13px;padding:6px 14px}
+.poster .in{position:absolute;left:18px;right:18px;bottom:16px}.poster h2{font-size:29px}.poster p{font-size:14px;color:#D5DBEA;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps{display:flex;gap:4px;margin:12px 0 8px}.steps i{flex:1;height:6px;background:var(--track)}.steps i.on{background:var(--even)}
+.poster .ft{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--soft)}.poster .ft b{font:700 20px var(--display);color:var(--ink)}.poster.warn .ft b{color:var(--amber)}
+#posters svg{position:absolute;left:0;overflow:visible}#paxis{position:absolute;left:0;right:0;height:74px}
+#paxis u{position:absolute;top:0;left:0;right:0;height:4px;background:#34415F}#paxis .c{position:absolute;top:-8px;height:20px;background:#7650E8}#paxis .t{position:absolute;top:-12px;width:3px;height:28px;background:#fff}
+#paxis b{position:absolute;top:20px;border-left:1px solid #34415F;padding-left:7px;font-weight:600;font-size:13px;color:var(--soft);white-space:nowrap}#paxis em{position:absolute;top:50px;transform:translateX(-50%);font:600 13px var(--body);white-space:nowrap}
+/* released */
+.rel{margin-bottom:30px}.rel .note{margin:6px 0 14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.rc{padding:0;overflow:hidden}.rc .im{position:relative;height:138px;background:linear-gradient(120deg,#1B2747,#11131C);overflow:hidden}.rc img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block}
+.rc .im .tag2{position:absolute;right:10px;top:10px;background:rgba(11,15,26,.86);font-weight:600;font-size:12.5px;padding:3px 10px;border-radius:5px}.tag2.live{color:var(--green)}.tag2.hold{color:var(--amber)}
+.rc .in{padding:12px 16px 14px}.rc h3{font-size:19px}.rc p{font-size:13px;color:var(--soft);margin-top:3px}.rc p.w{color:var(--ink)}
+@media(max-width:1080px){#pick{grid-template-columns:220px minmax(0,1fr)}#pick .do{grid-column:1/-1;padding:0 22px 16px;max-width:none}}
+@media(max-width:820px){.tl{grid-template-columns:84px minmax(0,1fr)}#ylab{font-size:12.5px}#plan-fields{grid-template-columns:1fr 1fr}#plan-fields :is(.long,.txt){grid-column:1/-1}
+#pick{grid-template-columns:minmax(0,1fr)}#pick .do{padding:0 16px 16px}}
 </style>
 </head>
 <body>
-<header>
-<h1>Voyager Release Board</h1>
-<p>Drag a Voyager left or right to set its release date, and up or down to set how ready its design is. Changes save automatically. Arrow keys move a selected tag too.</p>
+<header class="top">
+<h1>Release Board</h1>
+<div class="seg" id="views" role="group" aria-label="View"><button type="button" data-view="board" aria-pressed="true">Board</button><button type="button" data-view="posters" aria-pressed="false">Posters</button><button type="button" data-view="released" aria-pressed="false">Released</button></div>
+<div class="acts"><span class="say" id="sync">Loading saved positions…</span><button type="button" id="undo" disabled>Undo</button><button type="button" class="go" id="add" aria-expanded="false" aria-controls="addbar">Add A Voyager</button></div>
 </header>
-<main>
-<div class="card">
- <div class="tools">
-  <div class="legend" id="legend"></div>
-  <button type="button" id="undo" disabled>Undo</button>
- </div>
- <div class="wrap">
-  <div class="ylab" id="ylab"></div>
-  <div class="scroll"><div id="board" aria-label="Release board"></div></div>
- </div>
- <p class="hint">Readiness runs bottom to top: Idea, Kit sketched, Design PDF, Approved, Ready to build. Drop a tag in the striped strip at the bottom to mark it to be scrapped; drag it back up to restore it. Select a tag to edit its plan.</p>
- <p class="sync" id="sync">Loading saved positions…</p>
-</div>
-
-<section class="card">
-<h2>Released 15 To 17 Dec</h2>
-<p class="hint" style="margin:0 0 10px">All seven are on DEV. Sharkbite, Geyser, Coupler and Hawser reached LIVE with Patch 0.16 (21 Dec). Stowaway, Torque and Klaxon stay on DEV until their LIVE release on Mon 4 Jan. The five tags on the board (Sapper, Gemini, Airlock, Launchpad and Flyby) are built and on Voyager Test; their dates are placeholders. Checked against the repo on 21 Dec.</p>
-<table><thead><tr><th>Voyager</th><th>Class</th><th>Faction</th><th>PR</th><th>LIVE</th></tr></thead><tbody>
-<tr><td>Sharkbite, The Repo Shark</td><td>Fighter / Assassin</td><td>Drifter</td><td>921</td><td>Patch 0.16</td></tr>
-<tr><td>Geyser, The Ice Moon</td><td>Engage / Warden</td><td>Drifter</td><td>895, 896</td><td>Patch 0.16</td></tr>
-<tr><td>Coupler, The Freight Link</td><td>Engage / Tank</td><td>Halcyon</td><td>895, 896</td><td>Patch 0.16</td></tr>
-<tr><td>Hawser, The Mooring Rigger</td><td>Fighter / Warden</td><td>Halcyon</td><td>895, 896</td><td>Patch 0.16</td></tr>
-<tr><td>Stowaway, The Hidden Passenger</td><td>Assassin</td><td>Drifter</td><td>628</td><td>4 Jan</td></tr>
-<tr><td>Torque, The Drill Rig</td><td>Fighter / Tank</td><td>Kestrel</td><td>628</td><td>4 Jan</td></tr>
-<tr><td>Klaxon, The Alarm</td><td>Engage / Tank</td><td>Kestrel</td><td>628</td><td>4 Jan</td></tr>
-</tbody></table>
-</section>
-<section class="card">
-<h2>Released 6 Dec</h2>
-<p class="hint" style="margin:0 0 10px">These seven are on DEV and LIVE (promoted to main 8 Dec, PR 706, protocol 106). Bonds were redone on 14 Dec to follow the lore (PR 879): 65 on DEV, 60 on LIVE. Healing and shield cuts never stack: only the strongest applies.</p>
-<table><thead><tr><th>Voyager</th><th>Class</th><th>Faction</th><th>PR</th><th>Notes</th></tr></thead><tbody>
-<tr><td>Umbra, The Eclipse</td><td>Warden</td><td>Drifter</td><td>581</td><td>Rework approved 5 Dec</td></tr>
-<tr><td>Kessler, The Cascade</td><td>Mage</td><td>Kestrel</td><td>581, 592</td><td>Rework approved 5 Dec; mana tuned</td></tr>
-<tr><td>Truss, Field Engineer</td><td>Mage</td><td>Halcyon</td><td>584, 597, 598</td><td>Turrets: no camp pulls, 6 m sight, head tracks its target</td></tr>
-<tr><td>Vela, Solar-wind Gunner</td><td>Marksman</td><td>Halcyon</td><td>583</td><td>Passive Trade Wind</td></tr>
-<tr><td>Roche, The Tidal Limit</td><td>Enchanter</td><td>Halcyon</td><td>586, 600</td><td>Buffed 6 Dec: Tidal Tithe 25%, Fracture Line 80 base</td></tr>
-<tr><td>Payload, The Orbital Spotter</td><td>Marksman</td><td>Kestrel</td><td>582</td><td>Ult Danger Close</td></tr>
-<tr><td>Drogue, The Drop-Pod Jumper</td><td>Assassin</td><td>Drifter</td><td>582, 599</td><td>Bots no longer dive to their deaths with Drop and Ripcord</td></tr>
-</tbody></table>
-</section>
-<section class="card">
- <h2>Released 1 To 2 Dec</h2>
- <p class="hint" style="margin:0 0 10px">These five are built and in the game, on DEV and LIVE. The bonds listed are the first set, replaced by the lore bonds on 14 Dec. The bot-sim column is the 2 Dec snapshot; current win rates are on the Voyager And Item Review tab. Checked against the repo on 13 Dec.</p>
- <table class="stack"><thead><tr><th>Voyager</th><th>Class</th><th>Came from</th><th>First bonds (replaced 14 Dec)</th><th>Bot sims (2 Dec)</th><th>Notes</th></tr></thead><tbody>
- <tr><td data-l="Voyager"><span class="dot" style="background:#e2452b"></span><b>Strafe</b></td><td data-l="Class">Marksman</td><td data-l="Came from">New (Kit A), PR 408</td><td data-l="First bonds">Paid Escort (Keel), Pinned For The Kill (Monolith). PR 426</td><td data-l="Bot sims">30% (135 games)</td><td data-l="Notes">Weak in bot games. Ryan chose to leave her as is and watch real players.</td></tr>
- <tr><td data-l="Voyager"><span class="dot" style="background:#7b4fe0"></span><b>Zerus</b></td><td data-l="Class">Mage</td><td data-l="Came from">New, shapeshifting mage</td><td data-l="First bonds">Dust Wranglers (Goobler), Sample Jar (Astronaut), Skimmer Run (Beepis). PR 424</td><td data-l="Bot sims">47% (17 decided games)</td><td data-l="Notes">Max mana 400.</td></tr>
- <tr><td data-l="Voyager"><span class="dot" style="background:#7b4fe0"></span><b>Epoch</b></td><td data-l="Class">Mage</td><td data-l="Came from">Redesign of T-Minus</td><td data-l="First bonds">On The Count (Capcom), Calendar And Clock (Solstice). PR 428</td><td data-l="Bot sims">57% (21 games)</td><td data-l="Notes">The Master Clock.</td></tr>
- <tr><td data-l="Voyager"><span class="dot" style="background:#1f8fbf"></span><b>Summit</b></td><td data-l="Class">Engage</td><td data-l="Came from">Redesign of Apogee, PR 401</td><td data-l="First bonds">Beacon (Capcom), First Footprints (Astronaut)</td><td data-l="Bot sims">58%</td><td data-l="Notes">The Highpoint Surveyor.</td></tr>
- <tr><td data-l="Voyager"><span class="dot" style="background:#2f7d4f"></span><b>Bivouac</b></td><td data-l="Class">Tank</td><td data-l="Came from">Redesign of Hab</td><td data-l="First bonds">Base Camp (Capcom), Patch Kit (Drydock), First Night (Astronaut)</td><td data-l="Bot sims">Not run yet</td><td data-l="Notes">The Shelter Specialist.</td></tr>
- </tbody></table>
- <p class="hint">PR 424 also added three bonds between existing Voyagers: Junk Mail (Goobler and Beepis), First Contact (Astronaut and Beepis) and Home Team (Astronaut and Goobler). </p>
-</section>
-
-<section class="card">
- <h2>Release Order</h2>
- <table class="stack"><thead><tr><th>Voyager</th><th>Class</th><th>Release</th><th>Readiness</th><th>Notes</th><th></th></tr></thead><tbody id="rows"></tbody></table>
- <form class="add" id="addf">
-  <input id="aname" maxlength="24" placeholder="Add a Voyager (name)" aria-label="New Voyager name">
+<div id="addbar" hidden><form id="addf">
+  <input id="aname" maxlength="24" placeholder="Voyager Name" aria-label="New Voyager name">
   <select id="acls" aria-label="Class"></select>
-  <button type="submit">Add</button>
- </form>
- <div class="add">
-  <button type="button" class="go" id="copy">Copy Schedule</button>
-  <button type="button" id="reset">Reset To Starting Layout</button>
+  <button type="submit" class="go">Add</button>
+</form></div>
+<main class="wrap">
+<div data-in="board">
+ <div class="tl"><div id="ylab"></div><div class="scroll"><div id="board" aria-label="Release board"></div></div></div>
+ <section class="panel" id="pick" aria-label="Selected Voyager"></section>
+ <div class="two">
+ <section class="panel" id="list"><div class="hd"><h2>Release Order</h2><div class="legend" id="legend"></div><div class="end"><button type="button" class="sm" id="copy">Copy Schedule</button><button type="button" class="sm" id="reset">Reset To Starting Layout</button></div></div>
+ <div class="tw"><table><thead><tr><th>Voyager</th><th>Class</th><th>Release</th><th>Readiness</th><th>Notes</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <p class="status" id="status" role="status"></p></section>
+ <section class="panel" id="plan"><div class="hd"><h2>Plan Sheet</h2><select id="plan-select" aria-label="Voyager"></select><button type="button" class="sm" id="prev">Previous</button><button type="button" class="sm" id="next">Next</button>
+ <div class="end"><button type="button" class="sm" id="plan-copy">Copy</button><button type="button" class="sm" id="plan-send" hidden>Send To Claude</button><button type="button" id="plan-save" class="sm go">Save</button></div></div>
+ <fieldset id="plan-fields" aria-label="Plan"></fieldset>
+ <p class="status" id="plan-status" role="status"></p></section>
  </div>
- <p class="status" id="status"></p>
-</section>
-<section class="card" id="plan">
- <h2>Plan Sheet</h2>
- <div class="tools"><label>Voyager <select id="plan-select"></select></label>
- <button id="prev">Previous</button><button id="next">Next</button></div>
- <fieldset id="plan-fields"></fieldset>
- <div class="add"><button id="plan-save" class="go">Save</button><button id="plan-copy">Copy</button><button id="plan-send" hidden>Send To Claude</button></div>
- <p class="status" id="plan-status" role="status"></p>
-</section>
+</div>
+<div data-in="posters" hidden><div class="pscroll"><div id="posters" aria-label="Upcoming Voyagers"></div></div></div>
+<div data-in="released" hidden>
+<section class="rel"><h2>Dec 15 To 17, 2026</h2><p class="note">All seven are on DEV. Sharkbite, Geyser, Coupler and Hawser reached LIVE with Patch 0.16 (Dec 21). Stowaway, Torque and Klaxon stay on DEV until after the Delta Cup ends on Mar 20.</p><div class="cards">
+<article class="panel rc"><div class="im"><img src="../art/splash/sharkbite.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Sharkbite</h3><p class=w>The Repo Shark</p><p>Fighter / Assassin · Drifter</p><p>PR 921</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/geyser.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Geyser</h3><p class=w>The Ice Moon</p><p>Engage / Warden · Drifter</p><p>PR 895, 896</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/coupler.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Coupler</h3><p class=w>The Freight Link</p><p>Engage / Tank · Halcyon</p><p>PR 895, 896</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/hawser.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Hawser</h3><p class=w>The Mooring Rigger</p><p>Fighter / Warden · Halcyon</p><p>PR 895, 896</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/stowaway.jpg" alt="" loading="lazy"><span class="tag2 hold">After The Delta Cup</span></div><div class="in"><h3>Stowaway</h3><p class=w>The Hidden Passenger</p><p>Assassin · Drifter</p><p>PR 628</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/torque.jpg" alt="" loading="lazy"><span class="tag2 hold">After The Delta Cup</span></div><div class="in"><h3>Torque</h3><p class=w>The Drill Rig</p><p>Fighter / Tank · Kestrel</p><p>PR 628</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/klaxon.jpg" alt="" loading="lazy"><span class="tag2 hold">After The Delta Cup</span></div><div class="in"><h3>Klaxon</h3><p class=w>The Alarm</p><p>Engage / Tank · Kestrel</p><p>PR 628</p></div></article>
+</div></section>
+<section class="rel"><h2>Dec 6, 2026</h2><p class="note">These seven are on DEV and LIVE (promoted to main Dec 8, PR 706, protocol 106). Bonds were redone on Dec 14 to follow the lore (PR 879): 65 on DEV, 60 on LIVE. Healing and shield cuts never stack: only the strongest applies.</p><div class="cards">
+<article class="panel rc"><div class="im"><img src="../art/splash/umbra.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Umbra</h3><p class=w>The Eclipse</p><p>Warden · Drifter</p><p>PR 581</p><p>Rework approved Dec 5</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/kessler.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Kessler</h3><p class=w>The Cascade</p><p>Mage · Kestrel</p><p>PR 581, 592</p><p>Rework approved Dec 5; mana tuned</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/truss.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Truss</h3><p class=w>Field Engineer</p><p>Mage · Halcyon</p><p>PR 584, 597, 598</p><p>Turrets: no camp pulls, 6 m sight, head tracks its target</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/vela.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Vela</h3><p class=w>Solar-wind Gunner</p><p>Marksman · Halcyon</p><p>PR 583</p><p>Passive Trade Wind</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/roche.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Roche</h3><p class=w>The Tidal Limit</p><p>Enchanter · Halcyon</p><p>PR 586, 600</p><p>Buffed Dec 6: Tidal Tithe 25%, Fracture Line 80 base</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/payload.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Payload</h3><p class=w>The Orbital Spotter</p><p>Marksman · Kestrel</p><p>PR 582</p><p>Ult Danger Close</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/drogue.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Drogue</h3><p class=w>The Drop-Pod Jumper</p><p>Assassin · Drifter</p><p>PR 582, 599</p><p>Bots no longer dive to their deaths with Drop and Ripcord</p></div></article>
+</div></section>
+<section class="rel"><h2>Dec 1 To 2, 2026</h2><p class="note">These five are on DEV and LIVE. The bonds listed are the first set, replaced by the lore bonds on Dec 14. Win rates are the Dec 2 snapshot; current ones are on the Voyager And Item Review tab. PR 424 also added three bonds between existing Voyagers: Junk Mail (Goobler and Beepis), First Contact (Astronaut and Beepis) and Home Team (Astronaut and Goobler).</p><div class="cards">
+<article class="panel rc"><div class="im"><img src="../art/splash/strafe.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Strafe</h3><p class=w>Marksman</p><p>New (Kit A), PR 408</p><p>First bonds: Paid Escort (Keel), Pinned For The Kill (Monolith). PR 426</p><p>Bot games: 30% (135 games)</p><p>Weak in bot games. Ryan chose to leave her as is and watch real players.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/zerus.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Zerus</h3><p class=w>Mage</p><p>New, shapeshifting mage</p><p>First bonds: Dust Wranglers (Goobler), Sample Jar (Astronaut), Skimmer Run (Beepis). PR 424</p><p>Bot games: 47% (17 decided games)</p><p>Max mana 400.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/epoch.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Epoch</h3><p class=w>Mage</p><p>Redesign of T-Minus</p><p>First bonds: On The Count (Capcom), Calendar And Clock (Solstice). PR 428</p><p>Bot games: 57% (21 games)</p><p>The Master Clock.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/summit.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Summit</h3><p class=w>Engage</p><p>Redesign of Apogee, PR 401</p><p>First bonds: Beacon (Capcom), First Footprints (Astronaut)</p><p>Bot games: 58%</p><p>The Highpoint Surveyor.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/bivouac.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Bivouac</h3><p class=w>Tank</p><p>Redesign of Hab</p><p>First bonds: Base Camp (Capcom), Patch Kit (Drydock), First Night (Astronaut)</p><p>Bot games: Not run yet</p><p>The Shelter Specialist.</p></div></article>
+</div></section>
+</div>
 </main>
 <script src="../bridge.js"></script>
 <script>
 {
 const CLS={Marksman:"#e2452b",Fighter:"#d98a00",Mage:"#7b4fe0",Assassin:"#c2338a",Tank:"#2f7d4f",Engage:"#1f8fbf",Warden:"#5a6b8c",Enchanter:"#1aa39a"};
 const START=Date.UTC(2026,11,1),END=Date.UTC(2027,11,31),DAY=864e5,SPAN=(END-START)/DAY;
-const BANDS=["Idea","Kit sketched","Design PDF","Approved","Ready to build"];
+const BANDS=["Idea","Kit Sketched","Design PDF","Approved","Ready To Build"];
 const d=(y,m,dd)=>(Date.UTC(y,m-1,dd)-START)/DAY;
 const SEED=[].map(r=>({id:r[0],name:r[1],cls:r[2],x:r[3],y:r[4],note:r[5]}));
 // Roster sketch 7 Dec (Ryan: 4 Fighters, 2 Assassins, 5 Engage). Dates are placeholders; drag to plan.
@@ -194,19 +160,75 @@ const RELEASED=new Set(["strafe","apogee","tminus","hab","summit","epoch","bivou
 function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,64),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),...(o.plan&&typeof o.plan==="object"?{plan:Object.fromEntries([...fields.map(([key])=>key),"updated"].filter(key=>typeof o.plan[key]==="string").map(key=>[key,o.plan[key]]))}:{}),prop:!!o.prop,cls2:String(o.cls2||""),timing:String(o.timing||""),scrap:!!o.scrap,note:String(o.note||"").slice(0,120)})):null}
 $("legend").innerHTML=Object.entries(CLS).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("");
 $("acls").innerHTML=Object.keys(CLS).map(k=>`<option>${k}</option>`).join("");
-$("ylab").innerHTML=BANDS.slice().reverse().map(b=>`<span>${b}</span>`).join("")+`<span style="color:var(--acc);font-weight:600">To be scrapped</span>`;
-const B=$("board");
-function grid(){
- let h=BANDS.map((b,i)=>`<div class="zone" style="top:calc((100% - var(--tray)) * ${(4-i)*0.2});height:calc((100% - var(--tray)) * .2)"></div>`).join("");
- for(let m=0;m<13;m++){const t=(Date.UTC(2026,11+m,1)-START)/DAY;const lab=new Date(Date.UTC(2026,11+m,1)).toLocaleDateString("en-US",{month:"short",year:"2-digit",timeZone:"UTC"});h+=`<div class="mcol" style="left:${t/SPAN*100}%"><b>${lab}</b></div>`}
- const now=clamp((Date.now()-START)/DAY,0,SPAN);h+=`<div class="now" style="left:${now/SPAN*100}%"><span>Today</span></div>`;
- return h+`<div class="tray"><b>To be scrapped</b><span>Drop here</span></div>`}
-const pos=o=>{if(!o.scrap)return`left:${o.x/SPAN*100}%;top:calc((100% - var(--tray)) * ${(100-o.y)/100})`;const i=list.filter(v=>v.scrap).indexOf(o);return`left:${80+(i%7)*118}px;top:calc(100% - var(--tray) + ${i<7?46:80}px)`};
+const B=$("board"),P=$("posters"),W=264,ROW=58,TOP=30;
+const CUP=[d(2027,3,12),d(2027,3,21)],AFTER_CUP=d(2027,3,22),early=o=>!o.scrap&&o.x<CUP[1];
+const ART=new Set(["gemini","launchpad","airlock","sapper","flyby"]),FOCUS={gemini:"53%",launchpad:"52%",airlock:"49%",sapper:"44%"};
+const NOW=clamp((Date.now()-START)/DAY,0,SPAN),day=x=>fmt(x).replace(/, 2026|, 2027/,""),both=o=>o.cls+(o.cls2?" / "+o.cls2:"");
+const MONTHS=Array.from({length:13},(_,m)=>[(Date.UTC(2026,11+m,1)-START)/DAY,new Date(Date.UTC(2026,11+m,1)).toLocaleDateString("en-US",{month:"short",...(m===1?{year:"numeric"}:{}),timeZone:"UTC"})]);
+const face=(o,cls="")=>ART.has(o.id)?`<img class="pic ${cls}" src="art/${o.id}.webp" alt="" draggable="false">`:`<span class="pic none ${cls}" style="--k:${CLS[o.cls]}">${esc(o.name.charAt(0))}</span>`;
+const lane=o=>Math.min(4,Math.floor(o.y/20));
+let selected="",view="board",lanes=[];
+// Cards start at their date. Ones that would overlap move down a row, and a lane is as tall as its rows.
+function layout(){
+ const wide=B.clientWidth||880,at=new Map();let y=TOP;lanes=[];
+ for(let i=4;i>=0;i--){const ends=[];
+  for(const o of list.filter(o=>!o.scrap&&lane(o)===i).sort((a,b)=>a.x-b.x)){const x=o.x/SPAN*wide,flip=x+W>wide,left=flip?x-W:x;let row=ends.findIndex(e=>e<=left);if(row<0)row=ends.length;ends[row]=left+W+8;at.set(o,{left,top:y+6+row*ROW,flip})}
+  const h=Math.max(44,ends.length*ROW+6);lanes.push({i,y,h,n:ends.length});y+=h+4}
+ list.filter(o=>o.scrap).forEach((o,i)=>at.set(o,{left:8+i*158,top:y+6}));
+ return{at,end:y-4,high:y+52}}
+// A drop keeps the readiness % unless it lands in another lane, then takes that lane's middle.
+function yAt(py,y){const l=lanes.find(l=>py<l.y+l.h+4)||lanes[4];return l.i===Math.min(4,Math.floor(y/20))?y:l.i*20+10}
+function renderBoard(){const L=layout();B.style.height=L.high+"px";
+ $("ylab").innerHTML=lanes.map(l=>`<span class="${l.n?"on":""}" style="top:${l.y+12}px">${BANDS[l.i]}</span>`).join("")+`<span class="out" style="top:${L.end+19}px">To Be Scrapped</span>`;
+ const X=v=>v/SPAN*100+"%",tall=`top:${TOP}px;height:${L.end-TOP}px`;
+ B.innerHTML=lanes.map(l=>`<div class="lane" data-lane="${l.i}" style="top:${l.y}px;height:${l.h}px"></div>`).join("")+MONTHS.map(([x,t])=>`<div class="mcol" style="left:${X(x)}"><b>${t}</b></div>`).join("")
+ +`<div class="cup" style="left:${X(CUP[0])};width:${X(CUP[1]-CUP[0])};${tall}"><span>Delta Cup, Mar 12 To 20</span></div><div class="now" style="left:${X(NOW)};${tall}"><span>Today</span></div>`
+ +`<div class="tray">${list.some(o=>o.scrap)?"Drag back up to restore":"Drop a Voyager here to scrap it"}</div>`
+ +list.map(o=>{const p=L.at.get(o);return`<div class="tag${o.prop?" prop":""}${o.scrap?" scrap":""}${p.flip?" flip":""}${early(o)?" warn":""}" tabindex="0" role="button" aria-current="${o.id===selected}" aria-label="${esc(o.name)}: ${o.scrap?"to be scrapped":esc(fmt(o.x))+", "+esc(band(o.y))+(early(o)?", before the Delta Cup ends":"")}" data-id="${esc(o.id)}" style="--c:${early(o)?"var(--amber)":CLS[o.cls]};left:${p.left}px;top:${p.top}px">${face(o)}<span class="who"><b>${esc(o.name)}</b><small>${early(o)?"Before The Cup Ends":esc(both(o))}</small></span><span class="dt">${esc(day(o.x))}</span></div>`}).join("")}
+function renderPick(){const o=list.find(v=>v.id===selected),box=$("pick");box.hidden=!o;if(!o)return;
+ const kit=Object.hasOwn(KITS,o.id)?KITS[o.id]:{},iso=x=>new Date(START+x*DAY).toISOString().slice(0,10),shown=[o.id,o.name,o.cls,o.cls2].join("|");
+ // Same Voyager as before: update the fields where they are, so typing, focus and a press in progress survive.
+ if(box.dataset.shown!==shown){box.dataset.shown=shown;box.dataset.id=o.id;box.style.setProperty("--k",CLS[o.cls]);
+ box.innerHTML=`<div class="art">${ART.has(o.id)?`<img src="art/${o.id}.webp" alt="">`:""}</div><div class="txt"><h2>${esc(o.name)}</h2><p>${esc(both(o))}${kit.title?" · "+esc(kit.title):""}</p>${kit.summary?`<p>${esc(kit.summary)}</p>`:""}<textarea data-note="${esc(o.id)}" maxlength="120" aria-label="Notes for ${esc(o.name)}" placeholder="Notes">${esc(o.note)}</textarea></div>
+ <div class="do"><div class="set"><label><span class="cap">Release Date</span><input type="date" id="pdate" min="${iso(0)}" max="${iso(SPAN)}"></label><label><span class="cap">Readiness</span><select id="pready">${BANDS.map((b,i)=>`<option value="${i}">${b}</option>`).join("")}</select></label></div>
+ <p class="hi" id="pearly" style="font-size:13px;font-weight:600">This date is before the Delta Cup ends on Mar 20.</p>
+ <div class="bt"><button type="button" class="go" data-cup="1">Move After The Cup</button><button type="button" data-kit="${esc(o.id)}">Open Kit</button>${SHEETS[o.id]?`<a class="btn" href="${SHEETS[o.id]}" target="_blank" rel="noopener">Sheet</a>`:""}<button type="button" class="bad" data-scrap="${esc(o.id)}"></button></div></div>`}
+ const date=$("pdate"),note=box.querySelector("textarea");
+ if(!typed)date.value=iso(o.x);if(note!==document.activeElement)note.value=o.note;
+ $("pready").value=lane(o);date.disabled=$("pready").disabled=!!o.scrap;
+ date.parentNode.classList.toggle("warn",early(o));$("pearly").hidden=box.querySelector("[data-cup]").hidden=!early(o);
+ box.querySelector("[data-scrap]").textContent=o.scrap?"Restore":"Scrap"}
+// A date typed by hand changes part by part, so it counts once the field is left or Enter is pressed.
+let typed=false,keyed=false;
+function commitDate(){if(!typed)return false;typed=keyed=false;const o=list.find(v=>v.id===$("pick").dataset.id),x=Math.round((Date.parse($("pdate").value)-START)/DAY);
+ if(o&&x>=0&&x<=SPAN&&x!==o.x){snap();o.x=x;o.prop=false;save()}return true}
+$("pick").addEventListener("keydown",e=>{if(e.target.id!=="pdate")return;if(e.key==="Enter"){if(commitDate())render()}else keyed=true});
+$("pick").addEventListener("focusout",e=>{if(e.target.id==="pdate"){keyed=false;if(commitDate())render()}});
+document.addEventListener("pointerdown",e=>{if(e.target.id!=="pdate"&&commitDate())addEventListener("pointerup",()=>setTimeout(()=>{if(!drag&&!slide)render()}),{once:true})},true);
+// Posters: art first, each one tied by a line to its day on the calendar below.
+let PX=null;
+function renderPosters(){const rows=list.filter(o=>!o.scrap).sort((a,b)=>a.x-b.x),room=P.parentNode.clientWidth;if(!room)return;
+ const w=clamp((room-16*(rows.length-1))/Math.max(1,rows.length),210,300),total=Math.max(room,rows.length*(w+16)-16),high=clamp(innerHeight-72-14-40-184,380,560);
+ PX={w,total,high,rows};P.style.width=total+"px";P.style.height=high+184+"px";
+ P.innerHTML=(rows.length?rows.map((o,i)=>{const kit=Object.hasOwn(KITS,o.id)?KITS[o.id]:{},fact=(o.note.match(/: ([^.]+)\. /)||[])[1]||kit.title||"";return`<div class="poster${early(o)?" warn":""}${o.prop?" prop":""}" tabindex="0" role="button" data-id="${esc(o.id)}" aria-label="${esc(o.name)}, ${esc(fmt(o.x))}, ${esc(band(o.y))}${early(o)?", before the Delta Cup ends":""}" style="left:${i*(w+16)}px;width:${w}px;height:${high}px;--k:${CLS[o.cls]}"><div class="art">${ART.has(o.id)?`<img src="art/${o.id}.webp" alt="" draggable="false" style="object-position:${FOCUS[o.id]||"50%"} 50%">`:esc(o.name.charAt(0))}</div>${early(o)?'<span class="flag">Before The Cup Ends</span>':""}<div class="in"><h2>${esc(o.name)}</h2><p>${esc(both(o))}</p><p>${esc(fact.charAt(0).toUpperCase()+fact.slice(1))}&nbsp;</p><div class="steps">${BANDS.map((_,k)=>`<i class="${k<=lane(o)?"on":""}"></i>`).join("")}</div><div class="ft"><span>${esc(band(o.y))}</span><b>${esc(day(o.x))}</b></div></div></div>`}).join(""):'<p class="empty">No upcoming Voyagers. Add one to start.</p>')
+ +`<svg aria-hidden="true" width="${total}" height="110" style="top:${high}px" fill="none"></svg><div id="paxis" style="top:${high+100}px"><u></u><i class="c" style="left:${CUP[0]/SPAN*100}%;width:${(CUP[1]-CUP[0])/SPAN*100}%"></i><i class="t" style="left:${NOW/SPAN*100}%"></i>${MONTHS.map(([x,t])=>`<b style="left:${x/SPAN*100}%">${t}</b>`).join("")}<em style="left:max(24px,${NOW/SPAN*100}%)">Today</em><em style="left:${(CUP[0]+CUP[1])/2/SPAN*100}%;color:var(--violet)">Delta Cup, Mar 12 To 20</em></div>`;
+ lines()}
+function lines(o,dx=0){P.querySelector("svg").innerHTML=PX.rows.map((v,i)=>{const a=i*(PX.w+16)+PX.w/2+(v===o?dx:0),b=v.x/SPAN*PX.total,c=early(v)?"var(--amber)":"var(--even)";return`<path d="M${a} 0V22L${b} 76V96" stroke="${c}" stroke-width="2"/><circle cx="${b}" cy="102" r="6" fill="${c}"/>`}).join("")}
+let slide=null;
+P.addEventListener("pointerdown",e=>{const t=e.target.closest(".poster");if(!t||slide||e.button)return;const o=list.find(v=>v.id===t.dataset.id);slide={o,t,id:e.pointerId,at:e.clientX,x:o.x,was:JSON.stringify(list),moved:false};t.setPointerCapture(e.pointerId)});
+P.addEventListener("pointermove",e=>{if(!slide||e.pointerId!==slide.id)return;const dx=e.clientX-slide.at;if(!slide.moved&&Math.abs(dx)<5)return;slide.moved=true;const{o,t}=slide;t.classList.add("drag");t.style.transform=`translateX(${dx}px)`;o.x=Math.round(clamp(slide.x+dx/PX.total*SPAN,0,SPAN));o.prop=false;t.querySelector(".ft b").textContent=day(o.x);t.classList.toggle("warn",early(o));lines(o,dx)});
+function drop(e){if(!slide||e.pointerId!==slide.id)return;const{o,moved,was}=slide;slide=null;if(e.type==="pointercancel"){/* the browser took the touch to scroll */if(moved){Object.assign(o,JSON.parse(was).find(v=>v.id===o.id));render()}}else if(!moved){setView("board");selectPlan(o.id);B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus({preventScroll:true})}else{if(JSON.stringify(list)!==was)snap(was);render();save()}drainInbox()}
+P.addEventListener("pointerup",drop);P.addEventListener("pointercancel",drop);
+P.addEventListener("keydown",e=>{const t=e.target.closest(".poster");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(e.key==="Enter"){setView("board");selectPlan(o.id);return}const k={ArrowLeft:-7,ArrowRight:7}[e.key];if(!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k*(e.shiftKey?4:1),0,SPAN);render();save();P.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
+function setView(v){view=v;document.querySelectorAll("#views button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===v));document.querySelectorAll("[data-in]").forEach(x=>x.hidden=x.dataset.in!==v);if(v!=="released")render()}
+$("views").addEventListener("click",e=>{if(e.target.dataset.view)setView(e.target.dataset.view)});
+let sized=0;addEventListener("resize",()=>{clearTimeout(sized);sized=setTimeout(()=>{if(!drag&&!slide&&view!=="released")render()},120)});
+document.addEventListener("error",e=>{if(e.target.matches&&e.target.matches(".rc img"))e.target.remove()},true);
 function render(){
- B.innerHTML=grid()+list.map(o=>`<div class="tag${o.prop?" prop":""}${o.scrap?" scrap":""}" tabindex="0" role="slider" aria-label="${esc(o.name)}: ${o.scrap?"to be scrapped":esc(fmt(o.x))+", "+esc(band(o.y))}" data-id="${esc(o.id)}" style="--c:${CLS[o.cls]};${pos(o)}"><i></i>${esc(o.name)} <small>${esc(o.cls)}</small></div>`).join("");
  const rows=list.slice().sort((a,b)=>(Number(!!a.scrap)-Number(!!b.scrap))||(a.x-b.x));
- $("rows").innerHTML=rows.map(o=>`<tr class="${o.scrap?"scrap":""}"><td><span class="dot" style="background:${CLS[o.cls]}"></span><b>${esc(o.name)}</b></td><td>${esc(o.cls)}</td><td class="n">${o.scrap?"To be scrapped":esc(fmt(o.x))}</td><td>${o.scrap?"":esc(band(o.y))+" ("+Math.round(o.y)+"%)"}</td><td><input data-note="${esc(o.id)}" value="${esc(o.note)}" maxlength="120" aria-label="Notes for ${esc(o.name)}"></td><td style="white-space:nowrap"><button type="button" class="x" data-kit="${esc(o.id)}">Kit</button>${SHEETS[o.id]?` <a class="x" style="display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-size:13px;font-weight:600" href="${SHEETS[o.id]}" target="_blank" rel="noopener">Sheet</a>`:""} <button type="button" class="x" data-scrap="${esc(o.id)}">${o.scrap?"Restore":"Scrap"}</button> <button type="button" class="x" data-del="${esc(o.id)}">Remove</button></td></tr>`).join("");
- renderPlan(rows);
+ $("rows").innerHTML=rows.map(o=>`<tr class="${o.scrap?"scrap":""}"><td><span class="dot" style="background:${CLS[o.cls]}"></span><b>${esc(o.name)}</b></td><td>${esc(both(o))}</td><td class="${early(o)?"hi":""}">${o.scrap?"To Be Scrapped":esc(fmt(o.x))}</td><td>${o.scrap?"":esc(band(o.y))+" ("+Math.round(o.y)+"%)"}</td><td><input data-note="${esc(o.id)}" value="${esc(o.note)}" maxlength="120" aria-label="Notes for ${esc(o.name)}"></td><td><button type="button" class="sm" data-kit="${esc(o.id)}">Kit</button>${SHEETS[o.id]?` <a class="btn sm" href="${SHEETS[o.id]}" target="_blank" rel="noopener">Sheet</a>`:""} <button type="button" class="sm" data-scrap="${esc(o.id)}">${o.scrap?"Restore":"Scrap"}</button> <button type="button" class="sm bad" data-del="${esc(o.id)}">Remove</button></td></tr>`).join("");
+ renderPlan(rows);renderPick();
+ if(view==="posters")renderPosters();else renderBoard();
  $("undo").disabled=!hist.length;
 }
 function snap(previous=JSON.stringify(list)){hist.push(previous);if(hist.length>50)hist.shift()}
@@ -217,34 +239,35 @@ function save(requireLocal=false){
  if(ref){clearTimeout(saveT);saveT=setTimeout(()=>{ref.set({items:list,updated:new Date().toISOString()}).then(()=>{$("sync").textContent="Saved to your board. Claude can read it too."}).catch(()=>{$("sync").textContent="Couldn't save to the board just now; kept on this device."})},400)}
 }
 let drag=null;
-B.addEventListener("pointerdown",e=>{if(drag)return;const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;snap();drag={o,t,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
-B.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;drag.o.prop=false;drag.t.classList.remove("prop");const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||104,ph=r.height-T,py=e.clientY-r.top;
- drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left)/r.width,0,1)*SPAN);drag.o.y=Math.round(clamp(1-py/ph,0,1)*100)}
- drag.t.classList.toggle("scrap",drag.o.scrap);drag.t.style.left=clamp(e.clientX-r.left,0,r.width)+"px";drag.t.style.top=clamp(py,0,r.height)+"px";
+B.addEventListener("pointerdown",e=>{if(drag)return;const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;const r=B.getBoundingClientRect();snap();drag={o,t,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,dx:e.clientX-r.left-t.offsetLeft,dy:e.clientY-r.top-t.offsetTop,x:o.x,y:o.y,moved:false};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
+B.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;drag.o.prop=false;drag.t.classList.remove("prop","flip");const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||52,ph=r.height-T,py=e.clientY-r.top;
+ drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left-drag.dx)/r.width,0,1)*SPAN);drag.o.y=yAt(py,drag.y)}else{drag.o.x=drag.x;drag.o.y=drag.y}
+ drag.t.classList.toggle("scrap",drag.o.scrap);drag.t.style.left=clamp(e.clientX-r.left-drag.dx,0,r.width)+"px";drag.t.style.top=clamp(py-drag.dy,0,r.height)+"px";
  let tip=B.querySelector(".tip");if(!tip){tip=document.createElement("div");tip.className="tip";B.appendChild(tip)}
- tip.textContent=drag.o.scrap?"To be scrapped":`${fmt(drag.o.x)} · ${band(drag.o.y)}`;tip.style.left=drag.t.style.left;tip.style.top=drag.t.style.top});
-function end(e){if(!drag||e.pointerId!==drag.pointerId)return;const clicked=!drag.moved&&e.type==="pointerup";const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();if(clicked){selectPlan(id,true);drainInbox();return}render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
+ tip.textContent=drag.o.scrap?"To Be Scrapped":`${fmt(drag.o.x)} · ${band(drag.o.y)}`;tip.style.left=drag.t.style.left;tip.style.top=drag.t.style.top});
+function end(e){if(!drag||e.pointerId!==drag.pointerId)return;const clicked=!drag.moved&&e.type==="pointerup";const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();if(clicked){selectPlan(id);const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox();return}selected=id;render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
 B.addEventListener("pointerup",end);B.addEventListener("pointercancel",end);B.addEventListener("lostpointercapture",end);
 // iPad Safari: pointer events alone can lose a drag to page scrolling or the long-press menu inside the
 // Design Tools frame, so block the native touch gesture on tags and while a tag is being dragged.
 B.addEventListener("touchstart",e=>{if(e.target.closest(".tag"))e.preventDefault()},{passive:false});
 B.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
-B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&e.key==="Enter"){e.preventDefault();selectPlan(o.id,true);return}if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);o.y=clamp(o.y+k[1],0,100);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
+B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&e.key==="Enter"){e.preventDefault();selectPlan(o.id);return}if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);if(k[1])o.y=clamp((Math.min(4,Math.floor(o.y/20))+Math.sign(k[1]))*20+10,10,90);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
 const slots=["Passive","Q","W","E","R"];
 const fields=[
- ["name","Name"],["cls","Primary class"],["cls2","Secondary class"],["timing","Release timing"],
- ["summary","Role summary","long"],
- ...slots.flatMap(slot=>[[slot+"Name",slot+" name"],[slot+"Text",slot+" text","long"]]),
- ["stats","Base stats notes","long"],["lore","Lore notes","long"],["questions","Open questions","long"]
+ ["name","Name"],["cls","Primary Class"],["cls2","Secondary Class"],["timing","Release Timing"],
+ ["summary","Role Summary","long"],
+ ...slots.flatMap(slot=>[[slot+"Name",slot+" Name"],[slot+"Text",slot+" Text","long"]]),
+ ["stats","Base Stats Notes","long"],["lore","Lore Notes","long"],["questions","Open Questions","long"]
 ];
 const picker=$("plan-select"), inputs={}, feedback=$("plan-status");
-let selected="", dirty=false, pending=false;
+let dirty=false, pending=false;
 for(const [key,title,kind] of fields){
  const label=document.createElement("label");
  label.textContent=title;
  const input=document.createElement(key==="timing"?"select":kind==="long"?"textarea":"input");
- if(key==="timing") for(const t of ["Not set","Within The Week","Two Weeks","More Than Two Weeks"])input.add(new Option(t,t));
+ if(key==="timing") for(const t of ["Not set","Within The Week","Two Weeks","More Than Two Weeks"])input.add(new Option(t==="Not set"?"Not Set":t,t));
  if(key==="name")input.maxLength=80;
+ if(kind==="long")label.className=key.endsWith("Text")?"txt":/summary|questions/.test(key)?"full":"long";
  label.appendChild(input);
  $("plan-fields").appendChild(label);
  inputs[key]=input;
@@ -255,7 +278,7 @@ function renderPlan(rows){
  const card=rows.find(o=>o.id===selected)||rows[0];
  const old=selected;
  selected=card?.id||"";
- picker.replaceChildren(...rows.map(o=>new Option(o.name+(o.scrap?" (scrapped)":""),o.id)));
+ picker.replaceChildren(...rows.map(o=>new Option(o.name+(o.scrap?" (Scrapped)":""),o.id)));
  picker.value=selected;
  $("prev").disabled=picker.selectedIndex<=0;
  $("next").disabled=picker.selectedIndex<0||picker.selectedIndex>=rows.length-1;
@@ -266,7 +289,7 @@ function renderPlan(rows){
  dirty=false;
  const kit=card&&Object.hasOwn(KITS,card.id)?KITS[card.id]:{};
  const defaults={name:card?.name,cls:card?.cls,cls2:card?.cls2,timing:card?.timing||"Not set",
-  summary:[kit.title,kit.summary].filter(Boolean).join(" — "),questions:kit.notes};
+  summary:[kit.title,kit.summary].filter(Boolean).join(": "),questions:kit.notes};
  for(const [slot,name,description] of kit.abilities||[]){
   defaults[slot+"Name"]=name;
   defaults[slot+"Text"]=description;
@@ -313,12 +336,14 @@ $("plan-send").onclick=async()=>{
  finally{pending=false;$("plan-send").disabled=!selected}
 };
 $("undo").addEventListener("click",()=>{const p=hist.pop();if(!p)return;dirty=false;list=JSON.parse(p);render();save()});
-$("rows").addEventListener("change",e=>{const id=e.target.dataset.note;if(!id)return;const o=list.find(v=>v.id===id);if(o){snap();o.note=e.target.value.slice(0,120);render();save()}});
-$("rows").addEventListener("click",e=>{const kid=e.target.dataset.kit;if(kid){selectPlan(kid,true);return}const sid=e.target.dataset.scrap;if(sid){const o=list.find(v=>v.id===sid);if(o){snap();o.scrap=!o.scrap;render();save();$("status").textContent=o.scrap?`${o.name} moved to be scrapped.`:`${o.name} restored to the board.`}return}const id=e.target.dataset.del;if(!id)return;snap();list=list.filter(v=>v.id!==id);render();save();$("status").textContent="Removed. Undo brings it back."});
-$("addf").addEventListener("submit",e=>{e.preventDefault();const n=$("aname").value.trim();if(!n)return;let id=n.toLowerCase().replace(/[^a-z0-9]+/g,"")||"v";while(list.some(v=>v.id===id))id+="x";snap();list.push({id,name:n.slice(0,24),cls:$("acls").value,x:Math.round(SPAN/2),y:10,note:""});$("aname").value="";render();save();$("status").textContent=`Added ${n} in the middle of the board. Drag it into place.`});
+for(const box of [$("rows"),$("pick")])box.addEventListener("change",e=>{const me=list.find(v=>v.id===box.dataset.id);if(e.target.id==="pdate"){typed=true;if(!keyed&&matchMedia("(pointer:fine)").matches&&commitDate())render();return}if(e.target.id==="pready"){snap();me.y=e.target.value*20+10;me.prop=false;render();save();return}
+ const id=e.target.dataset.note;if(!id)return;const o=list.find(v=>v.id===id);if(o){snap();o.note=e.target.value.slice(0,120);render();save()}});
+for(const box of [$("rows"),$("pick")])box.addEventListener("click",e=>{if(e.target.dataset.cup){const o=list.find(v=>v.id===box.dataset.id);snap();o.x=AFTER_CUP;o.prop=false;render();save();return}const kid=e.target.dataset.kit;if(kid){selectPlan(kid,true);return}const sid=e.target.dataset.scrap;if(sid){const o=list.find(v=>v.id===sid);if(o){snap();o.scrap=!o.scrap;render();save();$("status").textContent=o.scrap?`${o.name} moved to To Be Scrapped.`:`${o.name} restored to the board.`}return}const id=e.target.dataset.del;if(!id)return;snap();list=list.filter(v=>v.id!==id);render();save();$("status").textContent="Removed. Undo brings it back."});
+$("addf").addEventListener("submit",e=>{e.preventDefault();const n=$("aname").value.trim();if(!n)return;let id=n.toLowerCase().replace(/[^a-z0-9]+/g,"")||"v";while(list.some(v=>v.id===id))id+="x";snap();list.push({id,name:n.slice(0,24),cls:$("acls").value,x:Math.round(SPAN/2),y:10,note:""});$("aname").value="";selected=id;$("addbar").hidden=true;$("add").setAttribute("aria-expanded",false);if(view!=="board")setView("board");render();save();$("status").textContent=`Added ${n} in the middle of the board. Drag it into place.`});
+$("add").addEventListener("click",()=>{const open=$("addbar").hidden;$("addbar").hidden=!open;$("add").setAttribute("aria-expanded",open);if(open)$("aname").focus()});
 $("reset").addEventListener("click",()=>{snap();list=SEED.map(o=>({...o}));render();save();$("status").textContent="Reset to the starting layout. Undo reverses it."});
 $("copy").addEventListener("click",async()=>{const sc=list.filter(o=>o.scrap);const text=["VOYAGER RELEASE BOARD"].concat(list.filter(o=>!o.scrap).sort((a,b)=>a.x-b.x).map(o=>`${fmt(o.x)} | ${o.name} (${o.cls}) | ${band(o.y)} ${Math.round(o.y)}%${o.note?" | "+o.note:""}`)).concat(sc.length?["","TO BE SCRAPPED"].concat(sc.map(o=>`${o.name} (${o.cls})${o.note?" | "+o.note:""}`)):[]).join("\n");
- try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Paste it into the project chat."}catch(e){$("status").textContent="Copy was blocked here; the schedule is below the board in the Release order table."}});
+ try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Paste it into the project chat."}catch(e){$("status").textContent="Copy was blocked here; the schedule is below the board in the Release Order table."}});
 try{const s=sanitize(JSON.parse(localStorage.getItem("voyager-board")||"null"));if(s)list=s}catch(e){}
 try{if(!localStorage.getItem("voyager-board-mig-20261206")){for(const [id,n] of Object.entries(NOTES_20261206)){const o=list.find(v=>v.id===id);if(o&&(!o.note||/^(Anti-heal option, shelved 30 Nov|Season [24] plan)$/.test(o.note)))o.note=n}if(!list.some(v=>v.id==="truss")&&SEED.some(v=>v.id==="truss"))list.push({...SEED.find(v=>v.id==="truss")});localStorage.setItem("voyager-board",JSON.stringify(list));localStorage.setItem("voyager-board-mig-20261206","1")}}catch(e){}
 const NOTES_20261206B={"roche": "Holds the anti-heal slot. Ult Tidal Rupture, E Tidebind. Design PDF v3 next", "umbra": "Rework approved 5 Dec. Review change applied (W 18 s)", "kessler": "Rework approved 5 Dec. Review change applied (2 ult hits per enemy)", "payload": "Approved 5 Dec, building now. Kestrel; ult Danger Close", "drogue": "Approved 5 Dec, building now. Drifter; W Radar Blackout, E Ripcord", "vela": "Design in progress. Passive Trade Wind", "truss": "v2 5 Dec: drone, he/him. Dug In, lasting turrets, Hot Coils; wall stops first skillshot, blocks allies"};
@@ -330,7 +355,7 @@ render();lastJson=JSON.stringify(list);
 const inboxKey="voyager-board-inbox";
 let boardReady=false;
 function drainInbox(){
- if(!boardReady||drag)return;
+ if(!boardReady||drag||slide)return;
  try{
   const inbox=JSON.parse(localStorage.getItem(inboxKey)||"[]");
   if(!Array.isArray(inbox)||!inbox.length)return;
@@ -363,7 +388,7 @@ const timer=setTimeout(()=>{$("sync").textContent="Saving on this device only."}
  if(!db){ready();clearTimeout(timer);$("sync").textContent="Saving on this device only.";return}
  ref=db.doc("board/main");
  ref.onSnapshot(snapD=>{clearTimeout(timer);const v=snapD&&(snapD.data?snapD.data():snapD);const s=v&&sanitize(v.items);
-  if(s){const j=JSON.stringify(s);if(!drag&&j!==JSON.stringify(list)){list=s;lastJson=j;render()}$("sync").textContent="Synced with your saved board."}
+  if(s){const j=JSON.stringify(s);if(!drag&&!slide&&j!==JSON.stringify(list)){list=s;lastJson=j;render()}$("sync").textContent="Synced with your saved board."}
   else{$("sync").textContent="Starting layout. Your first move saves it.";}
   ready();
  },()=>{ready();clearTimeout(timer);$("sync").textContent="Couldn't reach the saved board; saving on this device."});

@@ -341,6 +341,7 @@ func tick(c, delta: float) -> void:
 		if not parried and u.alive and u.targetable and u.is_champion and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold \
 				and not u._on_lethal(c):
 			Game.emit_fx("passive", c, u.global_position, {"effect": "execute", "target": u})
+			u.recap.executed = true
 			u.die(c)
 	for u in assists.keys():
 		if not is_instance_valid(u) or Game.match_time > assists[u]:

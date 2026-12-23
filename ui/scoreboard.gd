@@ -12,6 +12,8 @@ extends Control
 ## leads, and by how much (over the next-richest team).
 
 const WIDTH := 960.0
+## Added on the right for the report flags (online).
+const FLAG_COL := 32.0
 const ROW_H := 40.0
 const TITLE_H := 34.0
 const SUMMARY_H := 66.0
@@ -34,6 +36,13 @@ const NAME_X := 64.0
 const EVEN_GOLD := 100
 
 var champ = null
+## What freeze() kept, or empty while the match is live.
+var _final := {}
+## Online: a flag beside every other player opens the report window.
+var reporting := false
+
+## [Rect2, person (Reports.person_on), Voyager] per report flag drawn this frame.
+var _flag_boxes: Array = []
 
 
 ## Item boxes drawn this frame: [Rect2, ItemData, owner], for hover tooltips.
@@ -61,14 +70,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		var h := _height()
-		if not is_equal_approx(size.y, h):
+		var w := WIDTH + (FLAG_COL if reporting else 0.0)
+		if not is_equal_approx(size.y, h) or not is_equal_approx(size.x, w):
 			# Stay centered on screen as rows come and go.
 			offset_top = -h / 2.0
 			offset_bottom = h / 2.0
-			size = Vector2(WIDTH, h)
+			offset_left = -w / 2.0
+			offset_right = w / 2.0
+			size = Vector2(w, h)
 		var view := get_viewport_rect().size
 		pivot_offset = size * 0.5
-		scale = Vector2.ONE * minf(1.0, minf((view.x - 16.0) / WIDTH, (view.y - 16.0) / h))
+		scale = Vector2.ONE * minf(1.0, minf((view.x - 16.0) / w, (view.y - 16.0) / h))
 		queue_redraw()
 
 
@@ -113,7 +125,29 @@ static func display_teams() -> Array:
 	return order.filter(func(t) -> bool: return Game.teams().has(t))
 
 
+## Keeps showing the match as it is now: its Top Plays are about to run on the
+## same map (ClientWorld.open_clips, which leaves these Voyagers alone).
+func freeze() -> void:
+	var gold := [0, 0, 0]
+	var towers := [0, 0, 0]
+	_final = {"teams": _teams(gold, towers), "gold": gold, "towers": towers, "used": _enemy_calldowns()}
+
+
+## Team calldowns the enemy has used, as our own Voyager knows them.
+func _enemy_calldowns() -> Array:
+	if not _final.is_empty():
+		return _final.used
+	if not is_instance_valid(Game.player):
+		return []
+	var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")
+	return st.get("enemy", []).duplicate() if st is Dictionary else []
+
+
 func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
+	if not _final.is_empty():
+		gold.assign(_final.gold)
+		towers.assign(_final.towers)
+		return _final.teams
 	var teams := [[], [], []]
 	for u in Game.units:
 		if not is_instance_valid(u) or not Game.is_team(u.team):
@@ -128,9 +162,8 @@ func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
 
 func _height() -> float:
 	var rows := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
-			rows += 1
+	for team in _teams():
+		rows += team.size()
 	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 
@@ -138,6 +171,7 @@ func _draw() -> void:
 	_item_boxes.clear()
 	_spell_boxes.clear()
 	_module_boxes.clear()
+	_flag_boxes.clear()
 	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var gold := [0, 0, 0]
@@ -146,18 +180,17 @@ func _draw() -> void:
 	# Title, and the map in play top right.
 	draw_string(DarkRelay.display_font(), Vector2(20, 26), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SUB, Color(1, 1, 1))
 	draw_string(font, Vector2(0, 25), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 20, 13, COL_DIM)
-	if is_instance_valid(Game.player):
-		var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")
-		if st is Dictionary and not st.get("enemy", []).is_empty():
-			draw_string(font, Vector2(136, 25), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
-			var x := 210.0
-			for id in st.enemy:
-				var icon := TeamBuffBar.icon_for(id)
-				if icon != null:
-					draw_texture_rect(icon, Rect2(x, 11, 18, 18), false, COL_DIM)
-				else:
-					draw_string(font, Vector2(x, 25), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
-				x += 21.0
+	var used := _enemy_calldowns()
+	if not used.is_empty():
+		draw_string(font, Vector2(136, 25), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
+		var x := 210.0
+		for id in used:
+			var icon := TeamBuffBar.icon_for(id)
+			if icon != null:
+				draw_texture_rect(icon, Rect2(x, 11, 18, 18), false, COL_DIM)
+			else:
+				draw_string(font, Vector2(x, 25), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
+			x += 21.0
 	var kills := [0, 0, 0]
 	for t in Game.teams():
 		for c in teams[t]:
@@ -283,6 +316,16 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 		var name_w := minf(DarkRelay.ui_font(600).get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, name_room)
 		BadgeIcon.draw_on(self, badge, Rect2(NAME_X + name_w + 3, y + 3, 18, 18))
 	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	var player := Reports.player_of(c)
+	if player != "":
+		# Who plays it, over the class: the respawn timer still shows.
+		var shown := player if c.player_name != "" else player + " (left)"
+		sub = shown if c.alive else shown + "  ·  " + sub
+		var person := Reports.person_on(c)
+		if reporting and not me and not person.is_empty():
+			var flag := Rect2(size.x - 42, y + 8, 24, 24)
+			_flag_boxes.append([flag, person, c])
+			Reports.draw_flag(self, flag, person, flag.has_point(get_local_mouse_position()))
 	draw_string(font, Vector2(NAME_X, y + 33), sub, HORIZONTAL_ALIGNMENT_LEFT, room, 12, COL_DIM)
 	if c.bond_badges:
 		var sub_w := minf(font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, room)
@@ -380,9 +423,36 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 		x += w + 4
 
 
+## The report flag at this spot as [Rect2, person, Voyager], or [].
+func flag_at(at: Vector2) -> Array:
+	for f in _flag_boxes:
+		if (f[0] as Rect2).has_point(at):
+			return f
+	return []
+
+
+## True while the mouse is on a flag, so the click doesn't move the Voyager.
+func over_flag() -> bool:
+	return visible and not flag_at(get_local_mouse_position()).is_empty()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var flag := flag_at(event.position)
+	if flag.is_empty():
+		return
+	accept_event()
+	if not Reports.was_sent(flag[1]):
+		Social.open_report(flag[1].merged({"voyager": flag[2].data, "team": flag[2].team}))
+
+
 ## Hovering an item box shows the item's name, owner (and whether they are
 ## an enemy), each stat on its own line, what the item does and its price.
 func _get_tooltip(at_position: Vector2) -> String:
+	var flag := flag_at(at_position)
+	if not flag.is_empty():
+		return Reports.tooltip(flag[1])
 	for b in _item_boxes:
 		if (b[0] as Rect2).has_point(at_position):
 			var it: ItemData = b[1]

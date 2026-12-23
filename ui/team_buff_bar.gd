@@ -21,6 +21,7 @@ static func icon_for(id: String) -> Texture2D:
 
 
 var _panel: StyleBoxFlat
+var _rate := RedrawRate.new(60.0)
 
 
 func _ready() -> void:
@@ -30,7 +31,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if _rate.due():
+		queue_redraw()
 
 
 func _state() -> Dictionary:

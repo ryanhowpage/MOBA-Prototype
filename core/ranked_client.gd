@@ -42,6 +42,7 @@ const NOTES := {
 	"pair_missed": "You left the queue because someone in your party didn't accept.",
 	"gone": "You left the queue because the game lost contact with the account service.",
 	"closed": "The queue closed for now.",
+	"update": "Update the game in the launcher to queue.",
 	"pair_left": "Someone in your party left the queue.",
 	"no_server": "No match server was free. You are back in the queue.",
 }
@@ -67,10 +68,21 @@ var _sent := 0
 var _shown := 0
 ## Ticks (ms) when `state` arrived, to count down between answers.
 var _at := 0
+var _offer_until := 0.0
+var offer_dismissed := false
+
+
+## A starting reply can omit the original deadline. Allow ten seconds
+## beyond both that deadline and the last good answer before offering Back.
+func offer_stalled() -> bool:
+	return queue_state() in ["found", "starting"] and now() >= maxf(_offer_until, float(state.get("now", 0))) + 10.0
+
+
 ## True from an offer until its match is joined: only then does the game join
 ## by itself. A match we left waits for the Rejoin button.
 var _expecting := false
 var _joining := ""
+var _joining_match := ""
 var _join_wait := 0.0
 var _leaving_queue := false
 ## Seconds until leaving the queue is tried again after it failed.
@@ -145,6 +157,10 @@ func refresh() -> bool:
 ## Runs "queue", "leave", "accept" or "pair". Returns "" or why it failed.
 func act(action: String, body := {}) -> String:
 	note = ""
+	if action == "queue":
+		body = body.merged({"protocol": DedicatedServer.PROTOCOL_VERSION}, true)
+	if action == "leave":
+		body = {"reason": "decline" if queue_state() == "found" else "cancel"}
 	var error := await _call(HTTPClient.METHOD_POST, action, body)
 	note = error if error != "" else note
 	changed.emit()
@@ -165,7 +181,10 @@ func _call(method: HTTPClient.Method, path: String, body := {}) -> String:
 	_sent += 1
 	var number := _sent
 	var text := JSON.stringify(body) if method == HTTPClient.METHOD_POST else ""
-	var reply := await AccountSession.request(self, method, "/v1/ranked/%s?channel=%s" % [path, BuildChannel.id()], text, REPLY_LIMIT)
+	var url := "/v1/ranked/%s?channel=%s" % [path, BuildChannel.id()]
+	if path == "me": # Only the leader sends a queue request. Check party members too.
+		url += "&protocol=%d" % DedicatedServer.PROTOCOL_VERSION
+	var reply := await AccountSession.request(self, method, url, text, REPLY_LIMIT)
 	if reply.code == 200 and valid(reply.data):
 		# A slow, older answer never replaces a newer one.
 		if number > _shown or me != _owner:
@@ -191,6 +210,11 @@ func apply(data: Dictionary) -> void:
 	state = data
 	_at = Time.get_ticks_msec()
 	var q: Dictionary = data.queue
+	if q.state not in ["found", "starting"] or before not in ["found", "starting"]:
+		_offer_until = 0.0
+		offer_dismissed = false
+	if float(q.get("until", 0)) > 0:
+		_offer_until = float(q.until)
 	if q.get("note") is String and NOTES.has(q.note):
 		note = NOTES[q.note]
 	if q.state in ["found", "starting"]:
@@ -255,8 +279,22 @@ func _process(delta: float) -> void:
 
 ## Joins the match in `state` (also the Rejoin button).
 func join() -> void:
-	_joining = str(queue().get("address", ""))
+	_joining_match = str(queue().get("match", ""))
+	_joining = str(queue().get("address", "")) if _joining_match != "" else ""
 	_join_wait = 0.0
+
+
+## Drop a stale Rejoin until a fresh answer confirms the assignment.
+func match_gone(id: String) -> void:
+	if id == "" or queue().get("match", "") != id:
+		return
+	_shown = _sent
+	_expecting = false
+	_joining = ""
+	_joining_match = ""
+	state.queue = {"state": "idle", "mode": queue_mode(), "searching": 0}
+	_look_in = 0.0
+	changed.emit()
 
 
 ## The main menu does the connecting, so a player in the Practice Range or a
@@ -266,8 +304,9 @@ func _try_join(delta: float) -> void:
 	if scene == null:
 		return
 	if scene is MainMenu:
-		if scene.join_ranked(_joining):
+		if scene.join_ranked(_joining, _joining_match):
 			_joining = ""
+			_joining_match = ""
 		return
 	_join_wait -= delta
 	if _join_wait <= 0.0:

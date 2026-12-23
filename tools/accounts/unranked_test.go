@@ -35,6 +35,41 @@ func (f *rankedFixture) queueUnranked(players ...int) {
 	}
 }
 
+func TestQueueProtocol(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	server := func(version int) {
+		f.server("POST", "/v1/ranked/servers", map[string]any{"address": "192.0.2.9:7778", "instance": "beta", "idle": true, "protocol": version}, 200)
+	}
+	server(146)
+	f.queueUnranked(0) // Before 147 a missing field still works.
+	server(147)
+	f.tick()
+	if q := f.me(0).Queue; q.State != "idle" || q.Note != "update" {
+		t.Fatalf("legacy client at rollout: %+v", q)
+	}
+	f.call(0, "POST", "queue", map[string]any{"mode": "unranked"}, 409)
+	f.call(0, "POST", "queue", map[string]any{"mode": "unranked", "protocol": 146}, 409)
+	f.party(0, 1)
+	current := map[string]any{"mode": "unranked", "protocol": 147}
+	f.call(0, "POST", "queue", current, 409)
+	expect(t, f.request("GET", "/v1/ranked/me?channel=dev&protocol=146", f.jwt[1], nil), 200)
+	f.call(0, "POST", "queue", current, 409)
+	expect(t, f.request("GET", "/v1/ranked/me?channel=dev&protocol=147", f.jwt[1], nil), 200)
+	f.call(0, "POST", "queue", current, 200)
+	f.s.rules.Unranked.BotsAfterSeconds = 0
+	f.tick()
+	f.call(0, "POST", "accept", nil, 200)
+	server(148)
+	f.call(1, "POST", "accept", nil, 409) // Before the next tick.
+	f.tick()
+	for i := range f.jwt {
+		r := f.me(i)
+		if r.Queue.State != "idle" || r.Queue.Note != "update" || r.Unranked.Until != 0 {
+			t.Fatalf("offer across update: %+v", r)
+		}
+	}
+}
+
 // wait lets time pass while everyone's game and the server stay in touch.
 func (f *rankedFixture) wait(d time.Duration, idle bool) {
 	f.t.Helper()
@@ -188,6 +223,27 @@ func TestUnrankedNeedsFreeServer(t *testing.T) {
 	}
 }
 
+func TestCancelCrossesOffer(t *testing.T) {
+	f := unrankedSetup(t, 3)
+	f.ask(true)
+	f.queueUnranked(0, 1, 2)
+	since := f.me(0).Queue.Since
+	f.wait(190*time.Second, true)
+	f.call(0, "POST", "accept", nil, 200)
+	got := f.call(1, "POST", "leave", map[string]string{"reason": "cancel"}, 200)
+	if got.Queue.State != "idle" || got.Unranked.Penalty != "" || got.Queue.Note == "kept" {
+		t.Fatalf("cancel should leave without a wait: %+v", got)
+	}
+	if q := f.me(0).Queue; q.State != "queued" || q.Since != since {
+		t.Fatalf("accepted player lost their place: %+v", q)
+	}
+	f.tick()
+	got = f.call(2, "POST", "leave", map[string]string{"reason": "decline"}, 200)
+	if got.Unranked.Penalty != "skip" {
+		t.Fatal("explicit decline must still count")
+	}
+}
+
 func TestUnrankedMissedAccept(t *testing.T) {
 	f := unrankedSetup(t, 3)
 	f.ask(true)
@@ -252,6 +308,24 @@ func TestMatchEmptied(t *testing.T) {
 	f.server("POST", "/v1/ranked/matches/"+match+"/cancel", map[string]any{"reason": "empty", "away": map[string]float64{f.id[0]: 420, f.id[1]: 60}}, 200)
 	if a, b := f.me(0), f.me(1); a.Penalty != "left" || b.Penalty != "" || a.Last.Outcome != "left" {
 		t.Fatalf("ranked: %v, %+v then %+v", before, a, b)
+	}
+}
+
+func TestInviteFromDepartedLeader(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	f.me(1)
+	f.call(0, "POST", "pair", map[string]string{"action": "invite", "name": "Pilot B"}, 200)
+	if f.me(1).Pair.Invite == "" {
+		t.Fatal("missing live invite")
+	}
+	f.time = f.time.Add(30 * time.Second)
+	f.tick()
+	if f.me(1).Pair.Invite != "" {
+		t.Fatal("offline leader still advertised")
+	}
+	f.call(1, "POST", "pair", map[string]string{"action": "accept"}, 409)
+	if len(f.me(1).Pair.Members) != 0 {
+		t.Fatal("party created with an offline leader")
 	}
 }
 
@@ -323,6 +397,26 @@ func TestFullMatchFromParties(t *testing.T) {
 	}
 	if got = fullMatch(append(near, entry(4, 1800)), 5, 400); len(got) != 6 {
 		t.Fatal("picked", len(got))
+	}
+	// The nearest ten span 910 points. The oldest can take both 1960s.
+	g := unrankedSetup(t, 0)
+	for i, rating := range []float64{1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1050, 1960, 1960} {
+		id, since := fmt.Sprint(i), int64(20)
+		if i == 0 {
+			since = 0
+		}
+		g.s.ranked.waiting[rankedKey("dev", id)] = &rankedEntry{channel: "dev", mode: modeUnranked, accounts: []string{id}, rating: rating, since: since}
+	}
+	teams, ok := g.s.pickMatch("dev", modeUnranked, 5, 20)
+	if !ok || len(teams[0])+len(teams[1]) != 10 {
+		t.Fatal("missed a full match within the oldest player's spread")
+	}
+	for _, team := range teams {
+		for _, p := range team {
+			if p.rating == 1050 {
+				t.Fatal("included the outlier")
+			}
+		}
 	}
 	// A big queue must not slow the service down.
 	f := unrankedSetup(t, 0)

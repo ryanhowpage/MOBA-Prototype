@@ -20,8 +20,6 @@ extends Control
 
 ## Margin around the playable ground that the minimap also shows (meters).
 const MARGIN := Vector2(4.0, 4.0)
-const COL_BLUE := Color(0.3, 0.55, 1.0)
-const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GROUND := DarkRelay.VOID
 const COL_LANE := DarkRelay.HULL
 const SWEEP_SECONDS := 4.0
@@ -56,6 +54,7 @@ var _art: Texture2D = null
 ## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
 var _fog := MinimapFog.new()
 var _fog_on := false
+var _rate := RedrawRate.new(30.0)
 
 
 func _ready() -> void:
@@ -77,7 +76,8 @@ func _process(delta: float) -> void:
 		_steering = false
 	if _drawing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_stroke()
-	queue_redraw()
+	if _rate.due(_dragging_camera or _steering or _drawing):
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -375,7 +375,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		elif u is SignalBeacon:
 			_diamond(p, 5.0, col)
 		elif "is_ward" in u and u.is_ward:
-			_diamond(p, 4.0, Color(1.0, 0.9, 0.4) if u.team == champ_team() else col)
+			_diamond(p, 4.0, TeamColors.own_ward() if u.team == champ_team() else col)
 		else:
 			draw_circle(p, 2.2, col.lightened(0.15))
 
@@ -438,13 +438,19 @@ func _champ_mark(c, is_me: bool) -> void:
 		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
 		# team-colored ring (white ring for you).
 		draw_circle(p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+		if is_me and TeamColors.is_pale(_team_color(c.team)):
+			draw_arc(p, PORTRAIT_RADIUS + 1.75, 0.0, TAU, 24, Color(0, 0, 0), 1.0)
 		draw_circle(p, PORTRAIT_RADIUS + 1.5, _team_color(c.team))
 		draw_colored_polygon(_circle_points(p, PORTRAIT_RADIUS), Color(1, 1, 1), _circle_uvs(), tex)
 		return
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
-	draw_circle(p, 5.0, _team_color(c.team))
+	var col := _team_color(c.team)
+	var pale := TeamColors.is_pale(col)
+	if is_me and pale:
+		draw_circle(p, 5.8, Color(0, 0, 0))
+	draw_circle(p, 5.0, col)
 	var font := get_theme_default_font()
-	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(1, 1, 1))
+	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(0, 0, 0) if pale else Color(1, 1, 1))
 
 
 ## Radius (px) of a Voyager portrait on the minimap.

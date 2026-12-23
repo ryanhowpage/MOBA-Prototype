@@ -62,6 +62,8 @@ func answer(path: String, data: Dictionary) -> Dictionary:
 	calls.append([action, data])
 	if not broken.is_empty():
 		return broken
+	if path.begins_with("/v1/reports"):
+		return {"code": 201, "data": {"ok": true}}
 	var id: String = data.get("id", "")
 	var extra := {}
 	match action:

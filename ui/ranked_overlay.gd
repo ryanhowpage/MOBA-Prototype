@@ -26,6 +26,7 @@ var _found_title := DarkRelay.title_label("", DarkRelay.FS_HERO, DarkRelay.GOLD)
 var _found_text := DarkRelay.label("", DarkRelay.FS_SUB)
 var _count_bar := ProgressBar.new()
 var _pips := HBoxContainer.new()
+var _back := Button.new()
 var _accept := Button.new()
 var _decline := Button.new()
 
@@ -127,7 +128,12 @@ func _build_found() -> void:
 	_decline.name = "RankedDecline"
 	_decline.tooltip_text = "Leaves the queue. You wait a few minutes before you can queue again."
 	_decline.pressed.connect(func() -> void: client.act("leave"))
-	for b: Button in [_accept, _decline]:
+	_back.name = "RankedBack"
+	_back.text = "Back To Menu"
+	_back.pressed.connect(func() -> void:
+		client.offer_dismissed = true
+		_show_state())
+	for b: Button in [_accept, _decline, _back]:
 		# No keyboard focus: a key pressed in a match must not answer.
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size.y = DarkRelay.H_LG
@@ -163,7 +169,8 @@ func _show_state() -> void:
 	var net: DedicatedServer = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
 	var online := net != null and net.is_client()
 	var rejoin: bool = q.state == "ready"
-	_found.visible = q.state in ["found", "starting"]
+	var stalled := client.offer_stalled()
+	_found.visible = q.state in ["found", "starting"] and not (stalled and client.offer_dismissed)
 	var invite := _invite()
 	# The Ranked and Unranked screens show the queue and the party themselves.
 	_bar.visible = not online and (not client.watching and (q.state == "queued" or invite != "") or rejoin)
@@ -175,6 +182,15 @@ func _show_state() -> void:
 			_bar_button.text = "Join"
 		_bar_decline.visible = invite != ""
 	if not _found.visible:
+		return
+	_back.visible = stalled
+	_pips.visible = not stalled
+	if stalled:
+		_found_title.text = "Match Status Unknown"
+		_found_text.text = "The Account Service Didn't Answer. Still Checking…"
+		_accept.hide()
+		_decline.hide()
+		_count_bar.hide()
 		return
 	var accepted: bool = q.get("accepted", false)
 	var needed := int(q.get("needed", 10))

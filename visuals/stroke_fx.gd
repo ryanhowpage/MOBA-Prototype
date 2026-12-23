@@ -15,11 +15,17 @@ static var _meshes := {}
 class Strokes extends MultiMeshInstance3D:
 	var mat: ShaderMaterial
 	var age := 0.0
+	## When its last piece is over (RiseFx.over_by). It stops then: nothing draws or runs it.
+	var ends := INF
 	## How high it reaches off the deck.
 	var tall := 0.0
 
 	func _process(delta: float) -> void:
 		age += delta
+		if age > ends:
+			layers = 0
+			set_process(false)
+			return
 		mat.set_shader_parameter("age", age)
 
 
@@ -34,14 +40,18 @@ static func sweep(root: Node3D, colors: Array, wide: float, thick: float, stroke
 	mm.mesh = mesh
 	mm.instance_count = strokes.size()
 	var reach := AABB()
+	var ends := 0.0
 	for i in strokes.size():
 		mm.set_instance_transform(i, strokes[i][0])
-		mm.set_instance_custom_data(i, Color(strokes[i][1], maxf(life, 0.05), RiseFx.odd(i * 3 + 1), 0))
+		var when := Color(strokes[i][1], maxf(life, 0.05), RiseFx.odd(i * 3 + 1), 0)
+		mm.set_instance_custom_data(i, when)
+		ends = RiseFx.over_by(ends, when)
 		var box: AABB = strokes[i][0] * mesh.get_aabb()
 		reach = box if i == 0 else reach.merge(box)
 	var out := Strokes.new()
 	out.name = "Strokes"
 	out.multimesh = mm
+	out.ends = ends
 	out.custom_aabb = reach.grow(0.2)
 	out.tall = reach.end.y
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

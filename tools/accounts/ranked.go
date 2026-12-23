@@ -75,6 +75,7 @@ type queueServer struct {
 	channel, address string
 	idle             bool // nobody is in its lobby
 	seen             int64
+	protocol         int
 	match            string // given to it
 	taken            bool   // and it has asked for the seats
 	held             bool   // kept for the offer that is out now
@@ -92,6 +93,7 @@ type rankedQueue struct {
 	mu      sync.Mutex
 	waiting map[string]*rankedEntry
 	seen    map[string]int64
+	client  map[string]int // protocol from queue requests and party members' status polls
 	parties map[string]*queueParty
 	invites map[string]rankedInvite // by who was invited
 	notes   map[string]string       // why someone left the queue, shown once
@@ -107,7 +109,7 @@ func (s *service) openRanked() error {
 		return e
 	}
 	s.rules = rules
-	s.ranked = &rankedQueue{waiting: map[string]*rankedEntry{}, seen: map[string]int64{}, parties: map[string]*queueParty{}, servers: map[string]*queueServer{}, invites: map[string]rankedInvite{}, notes: map[string]string{}, hold: map[string]int64{}}
+	s.ranked = &rankedQueue{waiting: map[string]*rankedEntry{}, seen: map[string]int64{}, client: map[string]int{}, parties: map[string]*queueParty{}, servers: map[string]*queueServer{}, invites: map[string]rankedInvite{}, notes: map[string]string{}, hold: map[string]int64{}}
 	s.ranked.start = s.startRankedMatch
 	// Match servers get a minute to show up again after this service restarts.
 	s.ranked.sweep = s.now().Unix() + 60
@@ -195,11 +197,35 @@ func (s *service) startRankedMatch(ctx context.Context, channel, match string) (
 // stops counting on it. They ask every three seconds.
 const serverGoneSeconds = 12
 
+// During a rollout, offer matches on the newest active server version.
+func (q *rankedQueue) protocol(channel string, now int64) int {
+	version := 0
+	for _, server := range q.servers {
+		if server.channel == channel && now-server.seen <= serverGoneSeconds {
+			version = max(version, server.protocol)
+		}
+	}
+	return version
+}
+
+func (q *rankedQueue) compatible(entry *rankedEntry, version int) bool {
+	if entry.mode == modeUnranked && version > 0 {
+		for _, id := range entry.accounts {
+			client := q.client[rankedKey(entry.channel, id)]
+			if client != version && (client != 0 || version >= 147) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // freeServer finds a running server with an empty lobby, nil if there is none.
 func (q *rankedQueue) freeServer(channel string, now int64) *queueServer {
+	version := q.protocol(channel, now)
 	var best *queueServer
 	for _, server := range q.servers {
-		if server.channel == channel && server.idle && server.match == "" && now-server.seen <= serverGoneSeconds && (best == nil || server.address < best.address) {
+		if server.channel == channel && server.protocol == version && server.idle && server.match == "" && now-server.seen <= serverGoneSeconds && (best == nil || server.address < best.address) {
 			best = server
 		}
 	}
@@ -209,8 +235,9 @@ func (q *rankedQueue) freeServer(channel string, now int64) *queueServer {
 // heldServer finds the server that was kept for the offer that is out, nil if
 // it is gone.
 func (q *rankedQueue) heldServer(channel string, now int64) *queueServer {
+	version := q.protocol(channel, now)
 	for _, server := range q.servers {
-		if server.channel == channel && server.held && server.match == "" && now-server.seen <= serverGoneSeconds {
+		if server.channel == channel && server.protocol == version && server.held && server.match == "" && now-server.seen <= serverGoneSeconds {
 			return server
 		}
 	}
@@ -219,7 +246,8 @@ func (q *rankedQueue) heldServer(channel string, now int64) *queueServer {
 
 // startUnrankedMatch gives the match to the server kept for it, or to another
 // free one, and waits until that server has asked for the seats.
-func (s *service) startUnrankedMatch(channel, match string) (string, error) {
+func (s *service) startUnrankedMatch(o *rankedOffer, match string) (string, error) {
+	channel := o.channel
 	q := s.ranked
 	q.mu.Lock()
 	server := q.heldServer(channel, s.now().Unix())
@@ -227,6 +255,12 @@ func (s *service) startUnrankedMatch(channel, match string) (string, error) {
 		server = q.freeServer(channel, s.now().Unix())
 	}
 	if server != nil {
+		for _, entry := range o.entries() {
+			if !q.compatible(entry, server.protocol) {
+				q.mu.Unlock()
+				return "", errors.New("queue protocol changed during handoff")
+			}
+		}
 		server.match, server.taken = match, false
 	}
 	q.mu.Unlock()
@@ -236,6 +270,10 @@ func (s *service) startUnrankedMatch(channel, match string) (string, error) {
 	for range 100 {
 		time.Sleep(150 * time.Millisecond)
 		q.mu.Lock()
+		if server.match != match {
+			q.mu.Unlock()
+			return "", errors.New("queue server changed during handoff")
+		}
 		taken := server.taken
 		q.mu.Unlock()
 		if taken {
@@ -244,6 +282,9 @@ func (s *service) startUnrankedMatch(channel, match string) (string, error) {
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if server.match != match {
+		return "", errors.New("queue server changed during handoff")
+	}
 	if server.taken {
 		return server.address, nil
 	}
@@ -262,6 +303,7 @@ func (s *service) queueServerAsk(w http.ResponseWriter, r *http.Request) error {
 	var input struct {
 		Address, Instance string
 		Idle              bool
+		Protocol          int
 	}
 	if e := body(w, r, &input); e != nil {
 		return e
@@ -284,9 +326,12 @@ func (s *service) queueServerAsk(w http.ResponseWriter, r *http.Request) error {
 		server = &queueServer{address: input.Address}
 		q.servers[input.Address] = server
 	}
-	if server.taken {
-		server.match, server.taken = "", false // it is done with that one
+	// A replacement server at the same address must never inherit an
+	// assignment made for a different build.
+	if server.taken || server.protocol != input.Protocol {
+		server.match, server.taken = "", false
 	}
+	server.protocol = input.Protocol
 	server.channel, server.idle, server.seen = channel, input.Idle, now
 	wanted := false
 	if !input.Idle && q.freeServer(channel, now) == nil {
@@ -444,6 +489,18 @@ func (s *service) rankedTick(ctx context.Context) error {
 	defer q.mu.Unlock()
 	var failed error
 	for _, entry := range q.waiting {
+		if (entry.offer == nil || !entry.offer.starting) && !q.compatible(entry, q.protocol(entry.channel, now)) {
+			if entry.offer != nil {
+				if e := s.breakOffer(ctx, entry.offer, nil); e != nil {
+					return e
+				}
+			}
+			q.leaveQueue(entry)
+			for _, id := range entry.accounts {
+				q.notes[rankedKey(entry.channel, id)] = "update"
+			}
+			continue
+		}
 		if entry.offer != nil {
 			continue
 		}
@@ -499,6 +556,7 @@ func (s *service) rankedTick(ctx context.Context) error {
 	for k, at := range q.seen {
 		if now-at > 600 && q.waiting[k] == nil {
 			delete(q.seen, k)
+			delete(q.client, k)
 			delete(q.notes, k)
 			q.leaveParty(k)
 		}
@@ -644,6 +702,37 @@ func fullMatch(near []*rankedEntry, size int, limit float64) []*rankedEntry {
 					low, high = min(low, entry.rating), max(high, entry.rating)
 				}
 			}
+			if picked != nil && high-low > limit && best == nil {
+				// Any fitting group has a lowest rating at or below the
+				// anchor. Try each such window before rejecting the shape.
+				for _, floor := range near {
+					if floor.rating > near[0].rating {
+						continue
+					}
+					group := []*rankedEntry{}
+					lo, hi := near[0].rating, near[0].rating
+					for n, count := range need {
+						for _, entry := range bySize[n] {
+							if entry.rating < floor.rating || entry.rating-floor.rating > limit {
+								continue
+							}
+							group = append(group, entry)
+							lo, hi = min(lo, entry.rating), max(hi, entry.rating)
+							count--
+							if count == 0 {
+								break
+							}
+						}
+						if count > 0 {
+							break
+						}
+					}
+					if len(group) == len(picked) {
+						picked, low, high = group, lo, hi
+						break
+					}
+				}
+			}
 			if picked != nil && (high-low < closest || best == nil && high-low <= closest) {
 				best, closest = picked, high-low
 			}
@@ -748,7 +837,7 @@ func (s *service) finishStart(o *rankedOffer, id string) {
 	var address string
 	var e error
 	if o.mode == modeUnranked {
-		address, e = s.startUnrankedMatch(o.channel, id)
+		address, e = s.startUnrankedMatch(o, id)
 	} else {
 		address, e = s.ranked.start(context.Background(), o.channel, id)
 	}
@@ -852,10 +941,6 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 	if e != nil {
 		return nil, e
 	}
-	match, e := currentMatch(s.db, a.ID, channel)
-	if e != nil {
-		return nil, e
-	}
 	hours := s.rules.Hours
 	out := map[string]any{
 		"open": why == "", "closed": why, "message": message, "change_at": change, "now": now,
@@ -866,6 +951,11 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 	q, k := s.ranked, rankedKey(channel, a.ID)
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	// finishStart moves a player from waiting to live under this same lock.
+	match, e := currentMatch(s.db, a.ID, channel)
+	if e != nil {
+		return nil, e
+	}
 	q.seen[k] = now
 	searching := map[string]int{} // every player has their own key
 	for _, entry := range q.waiting {
@@ -898,7 +988,7 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 	out["queue"] = queue
 	pair := map[string]any{"friend": "", "leader": true, "invite": "", "members": []string{}}
 	name := func(id string) string {
-		other, e := getAccount(s.db, id)
+		other, e := s.getAccount(s.db, id)
 		if e != nil {
 			return "a friend"
 		}
@@ -913,7 +1003,7 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 			}
 		}
 		pair["members"], pair["leader"] = members, a.ID == p.members[0]
-	} else if invite, ok := q.invites[k]; ok && now < invite.until {
+	} else if invite, ok := q.invites[k]; ok && now < invite.until && now-q.seen[rankedKey(channel, invite.from)] <= s.rules.Queue.GoneSeconds {
 		pair["invite"] = name(invite.from)
 	}
 	out["pair"] = pair
@@ -925,6 +1015,10 @@ func (s *service) rankedStatus(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
+	protocol, _ := strconv.Atoi(r.URL.Query().Get("protocol"))
+	s.ranked.mu.Lock()
+	s.ranked.client[rankedKey(channel, a.ID)] = protocol
+	s.ranked.mu.Unlock()
 	out, e := s.rankedReply(a, channel)
 	if e == nil {
 		respond(w, 200, out)
@@ -965,7 +1059,7 @@ func (s *service) mayQueue(id, channel, mode string, other bool) (rankedPlayer, 
 	if e != nil {
 		return p, e
 	}
-	account, e := getAccount(s.db, id)
+	account, e := s.getAccount(s.db, id)
 	if e != nil {
 		return p, e
 	}
@@ -1012,7 +1106,10 @@ func waitText(seconds int64) string {
 // rankedJoin queues a player and their party. The body names the queue; without
 // one it is ranked.
 func (s *service) rankedJoin(_ context.Context, a account, channel string, r *http.Request, w http.ResponseWriter) error {
-	input := struct{ Mode string }{modeRanked}
+	input := struct {
+		Mode     string
+		Protocol int
+	}{Mode: modeRanked}
 	if r.ContentLength != 0 {
 		if e := body(w, r, &input); e != nil {
 			return e
@@ -1050,6 +1147,10 @@ func (s *service) rankedJoin(_ context.Context, a account, channel string, r *ht
 		accounts = slices.Clone(party.members)
 	}
 	entry := &rankedEntry{channel: channel, mode: mode, accounts: accounts, since: now}
+	q.client[k] = input.Protocol
+	if !q.compatible(entry, q.protocol(channel, now)) {
+		return fail(409, "update", "Update the game in the launcher to queue.")
+	}
 	players := []rankedPlayer{}
 	for i, id := range accounts {
 		p, e := s.mayQueue(id, channel, mode, i > 0)
@@ -1073,7 +1174,13 @@ func (s *service) rankedJoin(_ context.Context, a account, channel string, r *ht
 	return nil
 }
 
-func (s *service) rankedLeave(ctx context.Context, a account, channel string, _ *http.Request, _ http.ResponseWriter) error {
+func (s *service) rankedLeave(ctx context.Context, a account, channel string, r *http.Request, w http.ResponseWriter) error {
+	var input struct{ Reason string }
+	if r.ContentLength != 0 {
+		if e := body(w, r, &input); e != nil {
+			return e
+		}
+	}
 	q := s.ranked
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -1085,7 +1192,15 @@ func (s *service) rankedLeave(ctx context.Context, a account, channel string, _ 
 		if o.starting || o.accepted[a.ID] {
 			return fail(409, "starting", "Your match is already starting.")
 		}
-		return s.breakOffer(ctx, o, []string{a.ID}) // declined
+		if input.Reason != "cancel" { // Explicit decline or an older client.
+			return s.breakOffer(ctx, o, []string{a.ID})
+		}
+		// The offer crossed a Leave Queue request. Preserve everyone else's
+		// original queue time, then remove the cancelling party as usual.
+		if e := s.breakOffer(ctx, o, nil); e != nil {
+			return e
+		}
+		delete(q.notes, rankedKey(channel, a.ID))
 	}
 	q.leaveQueue(entry)
 	for _, id := range entry.accounts {
@@ -1096,7 +1211,7 @@ func (s *service) rankedLeave(ctx context.Context, a account, channel string, _ 
 	return nil
 }
 
-func (s *service) rankedAccept(_ context.Context, a account, channel string, _ *http.Request, _ http.ResponseWriter) error {
+func (s *service) rankedAccept(ctx context.Context, a account, channel string, _ *http.Request, _ http.ResponseWriter) error {
 	q := s.ranked
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -1105,6 +1220,17 @@ func (s *service) rankedAccept(_ context.Context, a account, channel string, _ *
 		return fail(409, "no_offer", "That match is no longer waiting.")
 	}
 	o := entry.offer
+	if !o.starting && o.mode == modeUnranked {
+		version := q.protocol(channel, s.now().Unix())
+		for _, member := range o.entries() {
+			if !q.compatible(member, version) {
+				if e := s.breakOffer(ctx, o, nil); e != nil {
+					return e
+				}
+				return fail(409, "update", "Update the game in the launcher to queue.")
+			}
+		}
+	}
 	o.accepted[a.ID] = true
 	if o.starting || len(o.accepted) < o.players() {
 		return nil
@@ -1165,7 +1291,7 @@ func (s *service) rankedPairing(_ context.Context, a account, channel string, r 
 		delete(q.invites, k)
 		fk := rankedKey(channel, invite.from)
 		party := q.parties[fk]
-		if !ok || now >= invite.until || q.waiting[fk] != nil || party != nil && (party.members[0] != invite.from || len(party.members) >= s.rules.Unranked.Party) {
+		if !ok || now >= invite.until || now-q.seen[fk] > s.rules.Queue.GoneSeconds || q.waiting[fk] != nil || party != nil && (party.members[0] != invite.from || len(party.members) >= s.rules.Unranked.Party) {
 			return fail(409, "no_invite", "That invite has run out.")
 		}
 		q.leaveParty(k)
@@ -1450,6 +1576,9 @@ func (s *service) rateMatch(tx *sql.Tx, m report) error {
 		}
 	}
 	_, e = tx.Exec("UPDATE ranked_matches SET state='done',ended_at=?,note='' WHERE id=?", now, id)
+	if e == nil && season < s.rules.Season.Number {
+		return s.payRankedSeasons(tx)
+	}
 	return e
 }
 

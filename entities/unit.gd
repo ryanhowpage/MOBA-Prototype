@@ -61,6 +61,10 @@ static var pending_crit := 0
 ## attack lands (on-hit effects included), null otherwise. Set and restored
 ## around the call, like pending_crit.
 static var pending_source = null
+## What the hit landing right now came from, when pending_source doesn't say
+## it (a passive, item, relic or burn). Only the Death Recap reads it
+## (core/death_recap.gd); set it with take_damage_as.
+static var hit_from = null
 ## The AbilityData whose hit is resolving its follow-ups (passive procs from
 ## AbilityRunner.notify_hit). A kill landed by such a proc still counts for
 ## that ability's kill reset. Set and restored around the call.
@@ -223,6 +227,8 @@ var stasis_time := 0.0
 var burn_dps := 0.0
 var burn_time := 0.0
 var burn_source = null
+## The ability or spell that placed the burn (DeathRecap).
+var burn_from = null
 var burn_damage_type := DMG_KINETIC
 var _burn_tick := 0.0
 
@@ -357,6 +363,14 @@ var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
 var _route_distance := INF
+## A moving goal can cross the center line as a unit walks. Hold the
+## chosen side while rounding the same connected set of footprints.
+var _bypass_side := 0.0
+var _bypass_from := Vector3.INF
+var _bypass_version := -1
+var _bypass_goal := Vector3.INF
+var _bypass_radius := -1.0
+var _bypass_group := PackedInt32Array()
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -831,7 +845,7 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 ## Burn: `total` damage of type `kind` (kinetic unless given) over
 ## `duration` seconds from `src`, dealt in half-second ticks. A new burn
 ## replaces the old one. Structures don't burn.
-func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC, from = null) -> void:
 	if AirlockKit.blocked(src, self):
 		return
 	if not alive or duration <= 0.0 or is_structure:
@@ -839,6 +853,7 @@ func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> 
 	burn_dps = total / duration
 	burn_time = duration
 	burn_source = src
+	burn_from = from
 	burn_damage_type = kind
 	_burn_tick = 0.0
 
@@ -855,7 +870,7 @@ func _tick_burn(delta: float) -> void:
 		Unit.pending_source = "dot"
 		var old_origin = AirlockKit.effect_origin
 		AirlockKit.effect_origin = global_position
-		take_damage(amount, src, burn_damage_type)
+		take_damage_as(burn_from, amount, src, burn_damage_type)
 		AirlockKit.effect_origin = old_origin
 		Unit.pending_source = was_source
 
@@ -912,6 +927,17 @@ func preview_damage(amount: float, src: Unit, kind: int) -> float:
 	if _split_active():
 		amount *= 1.0 - split_share
 	return src.damage_after_resist(amount, self, kind)
+
+
+## take_damage, naming what the hit came from for the Death Recap: an
+## AbilityData, PassiveData, ItemData, RelicData or SpellData, or a String (see
+## DeathRecap). It changes nothing about the damage.
+func take_damage_as(from, amount: float, source, kind: int = DMG_KINETIC) -> float:
+	var was = Unit.hit_from
+	Unit.hit_from = from
+	var dealt := take_damage(amount, source, kind)
+	Unit.hit_from = was
+	return dealt
 
 
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
@@ -995,6 +1021,11 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
 	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
+	if is_champion and self is Champion:
+		self.recap.note(src, self, reported, kind, Unit.hit_from)
+	if not _taking_redirect:
+		# Named once: hits this one sets off (thorns, reflects) are their own.
+		Unit.hit_from = null
 	if reported > 0.0 and is_instance_valid(Game.synergies):
 		Game.synergies.on_damage_dealt(src, self, reported)
 	hp -= dmg
@@ -1763,6 +1794,15 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	if d < 0.001:
 		return
 	var dir := to / d
+	var start := Vector2(global_position.x, global_position.z)
+	var heading := Vector2(dir.x, dir.z)
+	var hit := Game.structure_ahead(start, heading, d, radius)
+	if hit >= 0:
+		var steer := _bypass_direction(start, heading, d, target, hit)
+		dir = Vector3(steer.x, 0.0, steer.y)
+		target = global_position + dir * d
+	else:
+		_bypass_version = -1
 	var speed := current_move_speed()
 	if self is Champion and self.clutch_time > 0.0 and TorqueKit.toward_enemy(self, dir):
 		speed *= 1.0 + self.abilities.W.move_speed_pct
@@ -1778,6 +1818,77 @@ func _move_toward(target: Vector3, delta: float) -> void:
 				break
 	global_position = AirlockKit.clip(global_position, next)
 	face_point(target)
+
+
+## Match the direct approach until the route intersects a padded footprint.
+## Then walk the tangent, choosing the same side until the path opens.
+func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit: int) -> Vector2:
+	if _bypass_version != Game.walk_obstacle_version or _bypass_radius != radius \
+			or target.distance_to(_bypass_goal) > 1.0 or global_position.distance_to(_bypass_from) > 1.0 \
+			or not _bypass_group.has(hit):
+		_bypass_group = Game.structure_group(hit, radius)
+		_bypass_version = Game.walk_obstacle_version
+		_bypass_radius = radius
+		var center := Vector2.ZERO
+		for i in _bypass_group:
+			var circle := Game._walk_circles[i]
+			center += Vector2(circle.x, circle.y)
+		var side := (center / _bypass_group.size() - a).cross(dir)
+		_bypass_side = -1.0 if side < -0.0001 else 1.0
+		if absf(side) < 0.0001 and self is Minion and self.lane != null:
+			_bypass_side = -1.0 if (self.team == self.lane.team_a) == (self.lane_z > 0.0) else 1.0
+		if not _bypass_clear(a, dir, _bypass_side) and _bypass_clear(a, dir, -_bypass_side):
+			_bypass_side *= -1.0
+	_bypass_goal = target
+	_bypass_from = global_position
+	var aim := _tangent(a, hit, _bypass_side)
+	if _bypass_group.size() > 1:
+		# A Blast Wall or two pylons too close to fit through. Follow
+		# the outermost tangent on the chosen side of the entire row.
+		for i in _bypass_group:
+			var circle := Game._walk_circles[i]
+			var rel := Vector2(circle.x, circle.y) - a
+			if rel.dot(aim) > 0.0 and absf(rel.cross(aim)) < Game.steer_radius(circle, radius) - 0.001:
+				aim = _tangent(a, i, _bypass_side)
+	else:
+		# A diagonal through an open gate can meet the second pylon
+		# before the first is clear. Respect the nearer tangent too.
+		var other := Game.structure_ahead(a, aim, minf(d, 1.0), radius, hit)
+		if other >= 0:
+			var c := Game._walk_circles[other]
+			var v := Vector2(c.x, c.y) - a
+			aim = _tangent(a, other, -1.0 if v.cross(aim) < 0.0 else 1.0)
+	return aim
+
+
+func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
+	var normal := Vector2(-dir.y, dir.x) * side
+	var outer := -INF
+	var edge := Vector2.ZERO
+	for i in _bypass_group:
+		var c := Game._walk_circles[i]
+		var p := Vector2(c.x, c.y) + normal * Game.steer_radius(c, radius)
+		if p.dot(normal) > outer:
+			outer = p.dot(normal)
+			edge = p
+	# Check both shoulders of the turn as well as its widest point.
+	# A rock just beyond the apex can otherwise trap the walker on exit.
+	var entry := edge - dir * minf(1.4, maxf(0.0, (edge - a).dot(dir)))
+	var exit := edge + dir * 1.4
+	if Game.walls != null and (Game.walls.crosses(a, entry, radius) or Game.walls.crosses(entry, exit, radius)):
+		return false
+	return Game.spot_clear(Vector3(edge.x, 0.0, edge.y), radius) \
+		and Game.spot_clear(Vector3(entry.x, 0.0, entry.y), radius) \
+		and Game.spot_clear(Vector3(exit.x, 0.0, exit.y), radius)
+
+
+func _tangent(a: Vector2, i: int, side: float) -> Vector2:
+	var c := Game._walk_circles[i]
+	var toward := Vector2(c.x, c.y) - a
+	var length := maxf(0.001, toward.length())
+	var axis := toward / length
+	var sine := minf(1.0, Game.steer_radius(c, radius) / length)
+	return axis * sqrt(maxf(0.0, 1.0 - sine * sine)) + Vector2(-axis.y, axis.x) * (side * sine)
 
 
 ## Where to walk this frame to reach `target`: the target itself, or a
@@ -1859,7 +1970,8 @@ func _build_bar() -> void:
 	var sq := QuadMesh.new()
 	sq.size = Vector2(bar_width, 0.13)
 	_shield_fill.mesh = sq
-	_shield_fill.material_override = make_overlay_mat(Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
+	_shield_fill.material_override = make_overlay_mat(
+		TeamColors.SHIELD_ON_PALE if TeamColors.is_pale(team_color) else Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
 

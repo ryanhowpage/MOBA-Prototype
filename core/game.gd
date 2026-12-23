@@ -29,15 +29,13 @@ const TEAM_NEUTRAL := 3
 ## Every player team, in id order. Per-team arrays are sized to this, so they
 ## work in either mode; loops over the teams in play use teams() instead.
 const TEAMS := [TEAM_BLUE, TEAM_RED, TEAM_GREEN]
+## The names every machine agrees on; what this player reads is side_name().
 const TEAM_NAMES := ["Blue", "Red", "Green"]
-## Team colors by id. Neutral uses NEUTRAL_COLOR.
-const TEAM_COLORS := [Color(0.3, 0.55, 1.0), Color(1.0, 0.32, 0.28), Color(0.45, 0.9, 0.5)]
 
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 65.6  # The Spire: end walls behind the walled bases and fountain pads (map/lane_map.gd)
 const MAP_HALF_Z := 17.5  # The Spire: 35 m between the clamp lines (was 22), room beside the lane
-const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
 
 ## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
 ## by the match setup before anything spawns.
@@ -294,6 +292,8 @@ func use_recommended_reactor_page() -> void:
 
 func reset() -> void:
 	clear_world_references()
+	# The next world is built in the color set picked in Settings.
+	Display.apply_team_colors()
 	spectating = false
 	spectate_team = -1
 	match_time = 0.0
@@ -602,6 +602,83 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 	return push_out_of_rocks(p, radius, from)
 
 
+func _ensure_rock_grid() -> void:
+	if _rock_grid == null:
+		var boxes: Array[Rect2] = []
+		for o in _walk_circles:
+			var r := o.z + ROCK_GRID_REACH + 0.01
+			boxes.append(Rect2(o.x - r, o.y - r, r * 2.0, r * 2.0))
+		_rock_grid = ShapeGrid.new(boxes)
+
+
+const STEER_MARGIN := 0.08
+
+
+## Keep the extra clearance from closing a physically passable gate.
+func steer_radius(c: Vector3, radius: float) -> float:
+	var size := c.z + radius
+	if is_equal_approx(c.z, LaneGate.PYLON_WALK_RADIUS) and size < LaneGate.PYLON_OFFSET:
+		return size + minf(STEER_MARGIN, (LaneGate.PYLON_OFFSET - size) * 0.8)
+	return size + STEER_MARGIN
+
+
+func near_structure(p: Vector3, radius: float) -> bool:
+	_refresh_walk_circles()
+	var i := _first_rock_inside(p, radius)
+	return i >= obstacles.size() and i < _walk_circles.size()
+
+
+## Local steering considers structures, not terrain rocks. The midpoint
+## query covers the next few metres within the existing grid padding.
+func structure_ahead(a: Vector2, dir: Vector2, distance: float, radius: float, skip := -1) -> int:
+	_refresh_walk_circles()
+	if _walk_circles.size() == obstacles.size():
+		return -1
+	_ensure_rock_grid()
+	var reach := minf(distance, 2.0 * maxf(0.0, ROCK_GRID_REACH - radius - STEER_MARGIN))
+	var nearest := INF
+	var hit := -1
+	# The grid returns indices in order, terrain before structures.
+	var candidates := _rock_grid.candidates(a + dir * (0.5 * reach))
+	var first := obstacles.size()
+	if candidates.is_empty() or candidates[-1] < first:
+		return -1
+	for i in candidates:
+		if i < first or i == skip:
+			continue
+		var c := _walk_circles[i]
+		var v := Vector2(c.x, c.y) - a
+		var along := v.dot(dir)
+		if along <= 0.0 or along - c.z - radius - STEER_MARGIN >= minf(nearest, reach):
+			continue
+		var size := steer_radius(c, radius) - 0.001
+		if (v - dir * minf(along, reach)).length_squared() >= size * size:
+			continue
+		# The destination itself may be on the rim. Accept an approach
+		# from this side, but still route to a goal on the far side.
+		if along >= distance:
+			continue
+		nearest = along - size
+		hit = i
+	return hit
+
+
+## Connected footprints act as one barrier for a walker of this size.
+func structure_group(hit: int, radius: float) -> PackedInt32Array:
+	var group := PackedInt32Array([hit])
+	var k := 0
+	while k < group.size():
+		var c := _walk_circles[group[k]]
+		k += 1
+		for i in _rock_grid.candidates(Vector2(c.x, c.y)):
+			if i < obstacles.size() or group.has(i):
+				continue
+			var other := _walk_circles[i]
+			if Vector2(c.x - other.x, c.y - other.y).length() <= c.z + other.z + 2.0 * radius:
+				group.append(i)
+	return group
+
+
 ## Index of the first rock (in `obstacles` order) that `p` is inside, for a
 ## unit of `radius`, or _walk_circles.size() if none. The push loops above start
 ## there: rocks before it leave `p` alone, so skipping them changes nothing,
@@ -613,12 +690,7 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 		return 0
 	if radius > ROCK_GRID_REACH:
 		return 0
-	if _rock_grid == null:
-		var boxes: Array[Rect2] = []
-		for o in _walk_circles:
-			var r := o.z + ROCK_GRID_REACH + 0.01
-			boxes.append(Rect2(o.x - r, o.y - r, r * 2.0, r * 2.0))
-		_rock_grid = ShapeGrid.new(boxes)
+	_ensure_rock_grid()
 	for i in _rock_grid.candidates(Vector2(p.x, p.z)):
 		var o := _walk_circles[i]
 		var d := (Vector2(p.x, p.z) - Vector2(o.x, o.y)) if sliding else Vector2(p.x - o.x, p.z - o.y)
@@ -739,18 +811,28 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Color for a team (blue, red, green, or neutral gold for monsters).
+## Color for a team, or for neutral monsters, in the player's color set
+## (core/team_colors.gd; Classic is blue, red, green and gold).
 func team_color(t: int) -> Color:
-	if t >= 0 and t < TEAM_COLORS.size():
-		return TEAM_COLORS[t]
-	return NEUTRAL_COLOR
+	return TeamColors.color(t)
 
 
-## "Blue", "Red" or "Green" ("Neutral" for anything else).
+func neutral_color() -> Color:
+	return TeamColors.color(TEAM_NEUTRAL)
+
+
+## The team's color name in the player's color set ("Blue", "Red", "Green" in
+## Classic), whatever a tournament calls the team.
+func side_name(t: int) -> String:
+	return TeamColors.name_of(t)
+
+
+## A tournament's name for the team, or its color name ("Neutral" for anything
+## that isn't a team).
 func team_name(t: int) -> String:
 	if t >= 0 and t < team_labels.size() and str(team_labels[t]) != "":
 		return team_labels[t]
-	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
+	return side_name(t)
 
 
 ## The name of the map this match plays (The Delta, Relay Prime or The Spire).
@@ -1087,6 +1169,7 @@ func _setup_input() -> void:
 	_add_key("toggle_range", KEY_C)
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
+	_add_key("death_recap", KEY_N)
 	_add_key("toggle_shop", KEY_P)
 	# Item slots 1-6 (drink a consumable or fire an item's active). Each slot
 	# is its own action so a keybind menu can remap them later.

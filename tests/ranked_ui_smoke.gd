@@ -9,6 +9,11 @@ const RankedServer := preload("res://tests/ranked_server.gd")
 
 ## The lobby screen without a server behind it.
 class TestLobby extends LobbyScreen:
+	var left := false
+
+	func _back_to_menu(_notice: String) -> void:
+		left = true
+
 	func _boot() -> void:
 		pass
 
@@ -118,6 +123,14 @@ func _run() -> void:
 	_check(_client._joining == "" and overlay._bar.visible and overlay._bar_button.text == "Rejoin", "a running match offers Rejoin")
 	_give(answer({"queue": {"state": "starting", "until": 0, "accepted": true, "count": 10, "needed": 10}}))
 	_check(overlay._found.visible and not overlay._accept.visible, "the server is starting")
+	_client._at -= 11000
+	overlay._show_state()
+	var back := overlay._found.find_child("RankedBack", true, false) as Button
+	_check(back != null and back.is_visible_in_tree(), "W8: stalled start has a way out")
+	if back != null:
+		back.pressed.emit()
+		overlay._show_state()
+		_check(not overlay._found.visible and _client._expecting, "W8: dismissal keeps polling for a ready match")
 	_give(answer({"queue": {"state": "ready", "match": "m", "address": "127.0.0.1:9"}}))
 	_check(_client._joining == "127.0.0.1:9", "a match we accepted is joined by itself")
 	_menu.open_profile()
@@ -128,6 +141,10 @@ func _run() -> void:
 	await _frames(2)
 	_check(_client._joining == "" and _menu._join_box.visible and _menu._connect_target == "127.0.0.1:9", "from the main menu, closing what covers it")
 	_check(not _menu.get_children().any(func(c: Node) -> bool: return c is ProfileScreen), "the profile closed")
+	_check(_menu._net.expected_match == "m", "the connection carries the accepted match ID")
+	_menu._on_rejected(DedicatedServer.MATCH_GONE)
+	_check(_client.queue_state() == "idle" and _client._look_in == 0.0 and not overlay._bar.visible, "a stale assignment hides Rejoin until the next poll")
+	_check(_menu._net.expected_match == "" and _menu._status.text.contains(DedicatedServer.MATCH_GONE), "rejection explains why and clears the join ID")
 	_menu._leave_join()
 	_check(_menu._play_box.visible, "leaving the connection goes back to Play")
 
@@ -192,6 +209,21 @@ func _check_draft() -> void:
 	await _frames(2)
 	lobby._refresh()
 	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._waiting_count.text == "10 of 10 here" and not lobby._settings_row.visible and not lobby._comp_row.visible, "nothing to press while the ten arrive")
+	net.lobby.seats[0][0].peer = 0
+	lobby._refresh()
+	await _frames(2)
+	var vacant: Control = lobby._team_boxes[0].seats.get_child(0)
+	_check(vacant.mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND and vacant.tooltip_text != "Move to this seat", "W28: a queue seat is assigned")
+	net.lobby.seats[0][0].peer = 1
+	net.spectating = true
+	lobby._leave()
+	_check(lobby.left and lobby.get_node_or_null("LeavePrompt") == null, "W27: spectators leave without a penalty warning")
+	net.spectating = false
+	lobby._leave()
+	var prompt := lobby.get_node("LeavePrompt") as LeavePrompt
+	_check("45 seconds" not in prompt.message, "W14: no draft deadline while players arrive")
+	prompt.free()
+	lobby._refresh()
 	await _shot("arriving")
 	net.lobby.phase = DedicatedServer.PHASE_DRAFT
 	lobby._on_draft(net.draft_state)
@@ -199,7 +231,7 @@ func _check_draft() -> void:
 	_check(card.tooltip_text.contains("a week after") and card.modulate.a < 1.0 and not lobby._reserve_line.visible, "a new Voyager is held back, and no pick reserve shows")
 	await _shot("draft")
 	lobby._leave()
-	_check(lobby.get_node_or_null("LeavePrompt") != null, "leaving a ranked draft asks first")
+	_check("45 seconds" in lobby.get_node("LeavePrompt").message, "W14: leaving a ranked draft explains the deadline")
 	await _shot("leave_draft")
 	lobby.free()
 

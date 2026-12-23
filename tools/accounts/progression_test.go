@@ -49,6 +49,11 @@ var matchNumber = 0
 // against one other player.
 func (f *fixture) play(instance, id string, winner int, minutes float64, change func(me, other map[string]any)) string {
 	f.t.Helper()
+	return f.playAt(instance, id, winner, minutes, change, f.time)
+}
+
+func (f *fixture) playAt(instance, id string, winner int, minutes float64, change func(me, other map[string]any), finished time.Time) string {
+	f.t.Helper()
 	matchNumber++
 	clear(f.s.limits)
 	match := fmt.Sprintf("00000000-0000-4000-8000-%012d", matchNumber)
@@ -57,7 +62,7 @@ func (f *fixture) play(instance, id string, winner int, minutes float64, change 
 	if change != nil {
 		change(me, other)
 	}
-	report := map[string]any{"match_id": match, "instance": instance, "map": "prime", "build": "x", "finished_at": f.time.UTC().Format(time.RFC3339), "team_size": 5, "duration_seconds": minutes * 60, "winner": winner, "protocol": 1,
+	report := map[string]any{"match_id": match, "instance": instance, "map": "prime", "build": "x", "finished_at": finished.UTC().Format(time.RFC3339), "team_size": 5, "duration_seconds": minutes * 60, "winner": winner, "protocol": 1,
 		"teams": []any{map[string]any{"team": 0, "players": []any{me}}, map[string]any{"team": 1, "players": []any{other}}}}
 	expect(f.t, f.request("POST", "/v1/matches", "", report), 201)
 	expect(f.t, f.request("POST", "/v1/matches", "", report), 200)
@@ -98,6 +103,12 @@ func TestProgressionData(t *testing.T) {
 	p, e := loadProgression(progressionJSON)
 	if e != nil {
 		t.Fatal(e)
+	}
+	for kind, id := range map[string]string{"daily": "towers_3", "weekly": "towers_15", "season": "s1_3a"} {
+		m, ok := p.mission(kind, id)
+		if !ok || m.Metric != "towers" || !strings.Contains(m.Text, "Towers Or Gates") {
+			t.Fatal("structure mission", kind, m)
+		}
 	}
 	classes := map[string]int{}
 	for _, v := range p.Voyagers {
@@ -145,11 +156,36 @@ func TestProgressionData(t *testing.T) {
 			t.Fatal("locked", got)
 		}
 	}
-	if len(seen) != len(p.Voyagers)-8 {
+	if len(seen) != len(p.Voyagers)-8-heldVoyagers(p) {
 		t.Fatal("six weeks must show every Voyager", len(seen))
 	}
 	if len(p.locked("main", start)) != 0 {
 		t.Fatal("main must stay open until unlocks go LIVE")
+	}
+}
+
+func TestMatchXPAfterReset(t *testing.T) {
+	for _, tc := range []struct {
+		delay time.Duration
+		want  int
+	}{
+		{2 * time.Minute, 600},
+		{48 * time.Hour, 600},
+		{48*time.Hour + time.Second, 500},
+		{-24 * time.Hour, 500},
+	} {
+		t.Run(tc.delay.String(), func(t *testing.T) {
+			f := setup(t, true)
+			f.time = time.Date(2027, 1, 11, 9, 1, 0, 0, time.UTC)
+			f.noMissions()
+			a := f.player()
+			f.playAt("beta", a.Account.ID, 0, 30, nil, f.time.Add(-tc.delay))
+			f.time = f.time.Add(30 * time.Minute)
+			f.play("beta", a.Account.ID, 0, 30, nil)
+			if got := f.progress("GET", devProgress, a.JWT, nil, 200).XP; got != tc.want {
+				t.Fatalf("got %d XP, want %d", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -284,7 +320,7 @@ func TestBadgesAndTesters(t *testing.T) {
 	if v.Badge.ID != "creator" || !v.Everything || len(v.Badges) != 3 {
 		t.Fatal("creator, tester and founder", v.Badges)
 	}
-	boss, _ := getAccount(f.s.db, admin.Account.ID)
+	boss, _ := f.s.getAccount(f.s.db, admin.Account.ID)
 	if c, e := f.s.ticketFor(boss, "main"); e != nil || c.Level != 0 || !c.Everything || !v.NoLevel {
 		t.Fatal("the Creator shows no level", c, e)
 	}
@@ -334,7 +370,7 @@ func TestBadgesAndTesters(t *testing.T) {
 	if c := act("give-badge", url.Values{"badge": {"developer"}}); c != 303 {
 		t.Fatal(c)
 	}
-	if v = f.progress("GET", mainProgress, b.JWT, nil, 200); v.Badge.ID != "developer" || !v.Everything || len(v.Owned) != total {
+	if v = f.progress("GET", mainProgress, b.JWT, nil, 200); v.Badge.ID != "developer" || !v.Everything || len(v.Owned) != total-heldVoyagers(f.s.prog) {
 		t.Fatal("developers have every Voyager", v)
 	}
 	if v = f.progress("POST", "/v1/me/badge?channel=main", b.JWT, map[string]string{"badge": "none"}, 200); v.Badge.ID != "" || len(v.Badges) != 2 {
@@ -369,7 +405,7 @@ func TestNewVoyager(t *testing.T) {
 	f.s.prog = p
 	a := f.player()
 	v := f.progress("GET", mainProgress, a.JWT, nil, 200)
-	if v.Badge.ID != "founder" || len(v.Owned) != len(p.Voyagers)-1 {
+	if v.Badge.ID != "founder" || len(v.Owned) != len(p.Voyagers)-1-heldVoyagers(p) {
 		t.Fatal("founders keep every Voyager from before", len(v.Owned))
 	}
 	if v.Open.has("nova") || slices.Contains(p.locked("main", f.time.Unix()), "nova") {
@@ -417,5 +453,57 @@ func TestCosmeticsAndLevel(t *testing.T) {
 	f.s.db.QueryRow("SELECT (SELECT COUNT(*) FROM owned_items),(SELECT COUNT(*) FROM progress_ledger WHERE kind='ranked_season')").Scan(&owned, &noted)
 	if owned != 1 || noted != 1 {
 		t.Fatal("given once", owned, noted)
+	}
+}
+
+func heldVoyagers(p *progression) (n int) {
+	for _, v := range p.Voyagers {
+		if v.Held {
+			n++
+		}
+	}
+	return
+}
+
+// A held Voyager is on DEV only: LIVE never offers, locks or opens it.
+func TestHeldVoyager(t *testing.T) {
+	f := setup(t, true)
+	raw := strings.Replace(string(progressionJSON), `"main": false`, `"main": true`, 1)
+	p, e := loadProgression([]byte(raw))
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.s.prog = p
+	a := f.player()
+	owned := f.progress("GET", mainProgress, a.JWT, nil, 200).Owned
+	held := 0
+	for _, v := range p.Voyagers {
+		if !v.Held {
+			continue
+		}
+		held++
+		seen := false
+		for week := range int64(60) {
+			now := f.time.Unix() + week*7*86400
+			if p.open("main", now).has(v.ID) || slices.Contains(p.locked("main", now), v.ID) {
+				t.Fatal(v.ID, "is on LIVE in week", week)
+			}
+			seen = seen || p.open("dev", now).has(v.ID)
+		}
+		if !seen || slices.Contains(owned, v.ID) {
+			t.Fatal(v.ID, "belongs on DEV only")
+		}
+	}
+	if held == 0 {
+		t.Skip("no Voyager is held right now")
+	}
+	for _, bad := range []string{`"held": true, "added": "2027-04-01"`, ``} {
+		text := strings.Replace(raw, `"held": true`, bad, 1)
+		if bad == "" {
+			text = strings.Replace(raw, `{"id": "vesper", "class": "marksman"}`, `{"id": "vesper", "class": "marksman", "held": true}`, 1)
+		}
+		if _, e := loadProgression([]byte(text)); e == nil {
+			t.Fatal("held and out at once")
+		}
 	}
 }

@@ -103,7 +103,7 @@ GitHub Actions does the normal publishing:
 | What | Workflow | When |
 | --- | --- | --- |
 | Main (LIVE) | `publish-launcher.yml` | Every push to `main` that changes the game (docs, the relay bot and `deploy/` don't count), while `main_auto_publish=true` in `.github/launcher-publish.cfg`. By hand: channel `main` with `PUBLISH MAIN` typed to confirm |
-| DEV BUILD | `dev-daily-publish.yml` | Once a day at 6 AM ET (11:00 UTC) if DEV changed. For an urgent fix, run it with force on, or run `publish-launcher.yml` with channel `beta` and mode `publish` |
+| DEV BUILD | `dev-daily-publish.yml` | After every merge to `beta/nebula-touched` that changes the game, together with the DEV server; merges close together share one update. A daily check at 6 AM ET (11:00 UTC) catches anything missed. By hand: run it with force on, or run `publish-launcher.yml` with channel `beta` and mode `publish` |
 | Voyager Test | `voyager-test.yml` | When `.github/voyager-test.cfg` changes, or by hand |
 | The launcher itself | `publish-launcher-app.yml` | When `const Version` in `launcher/app.go` changes on DEV or `main` |
 
@@ -165,6 +165,26 @@ shown when a build has no pictures of its own.
 
 To try a launcher before it is released, run `RelayLauncher.exe -preview`: it
 skips updating itself to the published one.
+
+### Crash reports
+
+When a game the launcher started ends with an error, the window asks whether to
+send a report (`crash.go`). If the launcher was closed while the game ran, it
+looks for the engine's crash text in the game's log the next time it opens.
+Nothing is sent unless the player presses **Send Report**, and **Show The Full
+Report** shows everything that would go.
+
+A report holds the build, the exit code, the Windows version, the graphics card,
+the memory size, the error and crash lines of the game's log, and the player's
+own note. The rest of the log is never sent, because a game that hosts a match
+logs chat and player names there. Names, sign-in tokens, addresses and folder
+paths are taken out of what is left. `crash_test.go` holds a log with all of
+these in it: add to it when the game starts logging something new.
+
+Reports go to the account service without a sign-in (`POST /v1/crashes`) and
+show at `accounts.relaymoba.com/admin/crashes`. **Don't Ask Again** saves
+`no_crash_reports` in `games/launcher-prefs.json`; delete it there to be asked
+again.
 
 ### The news page
 

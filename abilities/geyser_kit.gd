@@ -122,7 +122,7 @@ func nearby(c, pos: Vector3, radius: float) -> Array:
 func damage(c, u, a: AbilityData, mult := 1.0) -> bool:
 	var amount := AbilityRunner.scaled_damage(c, a) * mult
 	if u.can_parry_hit(c):
-		u.take_damage(amount, c, AbilityRunner.damage_type_of(a))
+		u.take_damage_as(a, amount, c, AbilityRunner.damage_type_of(a))
 		return false
 	AbilityRunner.hit(c, u, amount, a)
 	return true
@@ -179,7 +179,7 @@ func _erupt(c, event: Dictionary) -> void:
 			amount *= 1.0 + float(spring.get("bonus_damage_pct", 0.0)) / 100.0
 			for u in nearby(c, pos, p.crust_radius):
 				var parried: bool = u.can_parry_hit(c)
-				u.take_damage(amount, c, Unit.DMG_ENERGY)
+				u.take_damage_as(p, amount, c, Unit.DMG_ENERGY)
 				if parried:
 					continue
 				if not spring.is_empty():

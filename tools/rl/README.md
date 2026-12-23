@@ -1,6 +1,6 @@
 # Lane self-play
 
-Only the headless lane scene uses the bridge, and only with `--rl-port`. Use a dedicated training machine or cloud worker. Do not train on PC2. No policy is loaded in matches.
+Only the headless lane scene uses the bridge, and only with `--rl-port`. Long runs go on PC2, beside its bot sims, with `run_training.py`. Do not train on the main PC. No policy is loaded in matches.
 
 ## Setup
 
@@ -28,9 +28,13 @@ python tools/rl/export_lane_policy.py .rl-runs/DATE/TIME/latest.zip
 
 Replace DATE/TIME with the UTC directory printed by the trainer. The exporter defaults to data/bot_lane_policy.json. Both the run tree and this output are ignored by Git. Only load trusted checkpoints. TensorBoard reads the run directory.
 
-For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 250 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with probability set by `--rule-share` (default 0.3). Active episodes finish with the same opponent. Each worker independently randomizes the learner seat and which Voyager starts on blue at every reset. Both seats observe positions relative to their own side. The default pool includes every ordered lane-roster pairing, including mirrors. To restrict it, pass blue,red pairs such as `--matchups payload,rivet rivet,rivet`. The legacy `--matchup payload,rivet` still randomizes the sides of that pair. Default length is ten game minutes, subject to the lane scene's tower and death limits.
+For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 500 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with probability set by `--rule-share` (default 0.3). Active episodes finish with the same opponent. Each worker independently randomizes the learner seat and which Voyager starts on blue at every reset. Both seats observe positions relative to their own side. The default pool includes every ordered lane-roster pairing, including mirrors. To restrict it, pass blue,red pairs such as `--matchups payload,rivet rivet,rivet`. The legacy `--matchup payload,rivet` still randomizes the sides of that pair. Default length is ten game minutes, subject to the lane scene's tower and death limits.
 
 Use `--save-every N` to keep numbered PPO checkpoints at the first vector step reaching each N-timestep boundary. Use `--init POLICY` with a matching schema or an earlier, smaller lane roster. New Voyager inputs start with zero weights. A PPO ZIP transfers both actor and critic and restores the optimizer when the schema matches exactly. An exported actor JSON initializes the actor only.
+
+`run_training.py` does a whole unattended job: smoke test, training, export, a 10-seed evaluation, a 3-seed evaluation of the starting policy, and a `status.json` it refreshes every 30 minutes in the publish folder. It continues where it stopped when you run the same command again, so a logon task can restart it. A STOP file in the work folder pauses it. It restarts a trainer that crashes or stands still for 10 minutes, gives up after three failures without a new save, and never leaves a trainer behind when it ends. It uses local ports up to 30 above `--port`.
+
+Every 20 rollouts the trainer revives hidden units that never fired in that time (`lane/actor_units_revived` and `lane/critic_units_revived` in TensorBoard). A steady high count means the run is unhealthy. With a JSON `--init`, add `--critic-warmup 50000`: the export has no critic, so the new one learns before the actor starts to change.
 
 Create an empty STOP file inside the run directory to save and exit on the next vector step. Unfinished rollout samples are discarded. Remove STOP and add --resume .rl-runs/DATE/TIME to the same command with the same worker count and matchup. Steps are additional. Optimizer, policy, global count and snapshot pool persist. Episodes restart with fresh seeds.
 

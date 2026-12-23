@@ -124,6 +124,10 @@ type Channel struct {
 	BaseURL    string // server address, ending in "/"
 	InstallDir string
 	Client     *http.Client
+	// Started and Exited, when set, are told about every game Launch starts:
+	// just before it can end, and with its exit code once it has.
+	Started func(c *Channel)
+	Exited  func(c *Channel, code int)
 
 	Manifest    *Manifest // set by Check
 	Needed      []File    // files Check found missing or changed
@@ -371,8 +375,14 @@ func (c *Channel) Launch(env ...string) error {
 	c.mu.Lock()
 	c.proc = cmd.Process
 	c.mu.Unlock()
+	if c.Started != nil {
+		c.Started(c)
+	}
 	go func() {
 		_ = cmd.Wait()
+		if c.Exited != nil {
+			c.Exited(c, cmd.ProcessState.ExitCode())
+		}
 		c.mu.Lock()
 		c.proc = nil
 		c.mu.Unlock()

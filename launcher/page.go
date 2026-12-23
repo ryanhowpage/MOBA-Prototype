@@ -19,6 +19,7 @@ var assets embed.FS
 var links = map[string]string{
 	"website": "https://relaymoba.com/",
 	"discord": "https://discord.gg/hCCgKKyq9p",
+	"privacy": "https://relaymoba.com/privacy/",
 }
 
 // pageHTML is ui.html with its assets written in as data: addresses, because

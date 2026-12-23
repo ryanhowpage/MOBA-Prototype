@@ -375,7 +375,7 @@ static func plate_bounce(photon, target, amount: float, reach: float, share: flo
 	var style := "passive:" + FxCatalog.champion_id(photon)
 	LightBeam.flash_between(photon, photon.global_position, plate, style)
 	LightBeam.flash_between(photon, plate, next.global_position, style)
-	next.take_damage(amount * share * (1.0 + b.data.params.bonus_damage_pct / 100.0), photon, photon.attack_damage_type)
+	next.take_damage_as("bond", amount * share * (1.0 + b.data.params.bonus_damage_pct / 100.0), photon, photon.attack_damage_type)
 	return true
 
 
