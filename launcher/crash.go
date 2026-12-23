@@ -152,7 +152,7 @@ func (a *App) askAboutCrash(run gameRun, exit string, at time.Time) {
 	raw, _ := readLog(run)
 	scrub := a.scrubber()
 	pc := pcInfo(scrub(graphicsCard(raw)))
-	report := crashReport{SubmissionID: randomText(16), Channel: run.Channel, Build: run.Build, Launcher: strings.TrimSpace(flavor + " " + appVersion()), Exit: exit,
+	report := crashReport{SubmissionID: randomText(16), Channel: run.Channel, Build: run.Build, Launcher: strings.TrimSpace(appFlavor() + " " + appVersion()), Exit: exit,
 		Windows: pc.windows, Graphics: pc.graphics, Memory: pc.memory, Log: errorLines(raw, scrub)}
 	view := &CrashView{ID: report.SubmissionID, Title: "The Game Crashed", Text: report.text()}
 	did := "stopped working"

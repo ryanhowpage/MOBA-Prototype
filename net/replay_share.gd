@@ -19,8 +19,8 @@ extends Node
 ## (net/replay_fetch.gd) uses it.
 ##
 ## Small on purpose: a few connections at a time, each dropped if its
-## request doesn't arrive within REQUEST_TIMEOUT, files sent a slice per
-## frame so the game tick never waits on a slow download.
+## request doesn't arrive within REQUEST_TIMEOUT, files and lists sent a slice
+## per frame so the game tick never waits on a slow download.
 
 const MAX_CONNECTIONS := 4
 const REQUEST_TIMEOUT := 5.0
@@ -42,7 +42,8 @@ var access_key := ""
 var _server := TCPServer.new()
 ## Each listed file's row from its header, by name: a finished file never changes.
 var _headers := {}
-## {peer: StreamPeerTCP, request: String, age: float, file: FileAccess, left: int}
+## {peer: StreamPeerTCP, request: String, age: float, left: int (bytes still to
+## send), and what they come from: file: FileAccess, or body: PackedByteArray}
 var _conns: Array = []
 
 
@@ -73,7 +74,7 @@ func _process(delta: float) -> void:
 		if _conns.size() >= MAX_CONNECTIONS:
 			peer.disconnect_from_host()
 		else:
-			_conns.append({"peer": peer, "request": "", "age": 0.0, "file": null, "left": 0})
+			_conns.append({"peer": peer, "request": "", "age": 0.0, "file": null, "body": PackedByteArray(), "left": 0})
 	for c in _conns.duplicate():
 		if not _step(c, delta):
 			_close(c)
@@ -86,7 +87,7 @@ func _step(c: Dictionary, delta: float) -> bool:
 	peer.poll()
 	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return false
-	if c.file != null:
+	if c.left > 0:
 		var before: int = c.left
 		if not _send_slice(c):
 			return false
@@ -109,8 +110,7 @@ func _answer(c: Dictionary) -> bool:
 	var first: String = c.request.get_slice("\n", 0).strip_edges()
 	var parts := first.split(" ")
 	if parts.size() < 2 or parts[0] != "GET":
-		_reply(c.peer, 405, "text/plain", "GET only".to_utf8_buffer())
-		return false
+		return _reply(c, 405, "text/plain", "GET only".to_utf8_buffer())
 	var path := parts[1].get_slice("?", 0).uri_decode()
 	if path == "/replays" or path == "/replays/":
 		var rows := []
@@ -118,25 +118,21 @@ func _answer(c: Dictionary) -> bool:
 			if f.path == recording_path:
 				continue
 			rows.append(_about(f))
-		_reply(c.peer, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
-		return false
+		return _reply(c, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
 	if path.begins_with("/replays/"):
 		var file_name := path.trim_prefix("/replays/")
 		if not valid_name(file_name) or dir + "/" + file_name == recording_path:
-			_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
-			return false
+			return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
 		var f := FileAccess.open(dir + "/" + file_name, FileAccess.READ)
 		if f == null:
-			_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
-			return false
-		_head(c.peer, 200, "application/octet-stream", f.get_length(), file_name)
+			return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
+		c.peer.put_data(_head(200, "application/octet-stream", f.get_length(), file_name))
 		c.file = f
 		c.left = f.get_length()
 		return _send_slice(c)
 	if path == "/dlogs" or path == "/dlogs/" or path.begins_with("/dlogs/"):
 		return _answer_dlogs(c, path)
-	_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
-	return false
+	return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
 
 
 ## A replay's row in the list: its name and size, and what its header says, so a
@@ -148,31 +144,29 @@ func _about(f: Dictionary) -> Dictionary:
 		for key in LISTED:
 			if h.has(key):
 				kept[key] = h[key]
+		if kept.is_empty():
+			return {"name": f.name, "bytes": f.bytes}
 		_headers[f.name] = kept
 	return _headers[f.name].merged({"name": f.name, "bytes": f.bytes}, true)
 
 
 func _answer_dlogs(c: Dictionary, path: String) -> bool:
 	if not key_matches(access_key, header_value(c.request, "x-relay-key")):
-		_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
-		return false
+		return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
 	if path == "/dlogs" or path == "/dlogs/":
 		var rows := []
 		for f in list_dlogs(dir):
 			if f.path == decisions_path:
 				continue
 			rows.append({"name": f.name, "bytes": f.bytes})
-		_reply(c.peer, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
-		return false
+		return _reply(c, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
 	var file_name := path.trim_prefix("/dlogs/")
 	if not valid_dlog_name(file_name) or dir + "/" + file_name == decisions_path:
-		_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
-		return false
+		return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
 	var f := FileAccess.open(dir + "/" + file_name, FileAccess.READ)
 	if f == null:
-		_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
-		return false
-	_head(c.peer, 200, "application/octet-stream", f.get_length(), file_name)
+		return _reply(c, 404, "text/plain", "not found".to_utf8_buffer())
+	c.peer.put_data(_head(200, "application/octet-stream", f.get_length(), file_name))
 	c.file = f
 	c.left = f.get_length()
 	return _send_slice(c)
@@ -230,14 +224,16 @@ static func _transfer_active(c: Dictionary, delta: float, before: int) -> bool:
 func _send_slice(c: Dictionary) -> bool:
 	if c.left <= 0:
 		return false
-	var chunk: PackedByteArray = c.file.get_buffer(mini(SEND_SLICE, c.left))
+	var size := mini(SEND_SLICE, c.left)
+	var from: int = c.body.size() - c.left
+	var chunk: PackedByteArray = c.file.get_buffer(size) if c.file != null else c.body.slice(from, from + size)
 	if chunk.is_empty():
 		return false
 	var res: Array = c.peer.put_partial_data(chunk)
 	var sent: int = res[1] if res[0] == OK else -1
 	if sent < 0:
 		return false
-	if sent < chunk.size():
+	if sent < chunk.size() and c.file != null:
 		# The socket is full: rewind what didn't go and try next frame.
 		c.file.seek(c.file.get_position() - (chunk.size() - sent))
 	c.left -= sent
@@ -249,17 +245,19 @@ static func valid_name(file_name: String) -> bool:
 	return RegEx.create_from_string(NAME_PATTERN).search(file_name) != null
 
 
-func _head(peer: StreamPeerTCP, code: int, kind: String, length: int, file_name := "") -> void:
+static func _head(code: int, kind: String, length: int, file_name := "") -> PackedByteArray:
 	var status: String = {200: "OK", 404: "Not Found", 405: "Method Not Allowed"}.get(code, "OK")
 	var h := "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %d\r\nConnection: close\r\n" % [code, status, kind, length]
 	if file_name != "":
 		h += "Content-Disposition: attachment; filename=\"%s\"\r\n" % file_name
-	peer.put_data((h + "\r\n").to_ascii_buffer())
+	return (h + "\r\n").to_ascii_buffer()
 
 
-func _reply(peer: StreamPeerTCP, code: int, kind: String, body: PackedByteArray) -> void:
-	_head(peer, code, kind, body.size())
-	peer.put_data(body)
+## Starts sending a whole answer; true while some of it is left for later frames.
+func _reply(c: Dictionary, code: int, kind: String, body: PackedByteArray) -> bool:
+	c.body = _head(code, kind, body.size()) + body
+	c.left = c.body.size()
+	return _send_slice(c)
 
 
 func _close(c: Dictionary) -> void:

@@ -12,8 +12,8 @@ import (
 
 func asSpectator(t *testing.T) {
 	t.Helper()
-	flavor = "spectator"
-	t.Cleanup(func() { flavor = "" })
+	spectator.Store(true)
+	t.Cleanup(func() { spectator.Store(false) })
 }
 
 // The Spectator app offers a build only when it has the spectator screens,
