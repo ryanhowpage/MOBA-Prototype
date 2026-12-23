@@ -75,6 +75,13 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return bad()
 	}
+	// Keep the reported time for history, but bound how far a retry
+	// can reach back for rewards.
+	received := s.now()
+	rewardAt := at
+	if at.After(received) || at.Before(received.Add(-48*time.Hour)) {
+		rewardAt = received
+	}
 	created := false
 	e = s.transact(r.Context(), func(tx *sql.Tx) error {
 		raw, chat, e := forgetMissing(tx, m, raw, chat)
@@ -97,7 +104,7 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 				}
 				_, e = tx.Exec("INSERT INTO match_players SELECT ?,id,?,?,?,?,?,? FROM accounts WHERE id=? ON CONFLICT(match_id,account_id) DO NOTHING", m.ID, t.Team, p.Name, t.Team == m.Winner, p.Kills, p.Deaths, p.Assists, p.Account)
 				if e == nil {
-					e = s.awardMatch(tx, m, t.Team, p)
+					e = s.awardMatch(tx, m, t.Team, p, rewardAt.Unix())
 				}
 				if e != nil {
 					return e
