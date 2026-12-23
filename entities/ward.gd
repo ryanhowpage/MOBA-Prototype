@@ -184,8 +184,66 @@ func _process(delta: float) -> void:
 		_head.rotation.y = fmod(_head.rotation.y + delta * TAU / SWEEP_SECS, TAU)
 
 
-## The health bar shows time left instead of hits left, since hits are few.
-func _bar_fill_ratio(health_ratio: float) -> float:
-	if max_life > 0.0 and max_life < INF:
-		return clampf(life / max_life, 0.0, 1.0)
-	return health_ratio
+## The bar over a ward: one block per hit it takes to break (a spent one goes
+## dark), over a thin line for the time it has left if it runs out.
+const HIT_GAP := 0.04
+const TIME_COLOR := Color(0.92, 0.94, 0.98, 0.9)
+
+var _hit_blocks: Array[MeshInstance3D] = []
+var _time_line: MeshInstance3D = null
+
+
+func _build_bar() -> void:
+	super._build_bar()
+	# The blocks replace the plain fill.
+	_bar_fill.visible = false
+	if max_life < INF:
+		_bar_quad(Vector2(bar_width + 0.08, 0.1), Color(0, 0, 0, 0.75), 0, Vector3(0, -0.14, 0))
+		_time_line = _bar_quad(Vector2(bar_width, 0.045), TIME_COLOR, 1, Vector3(0, -0.14, 0))
+
+
+func _bar_quad(size: Vector2, col: Color, layer: int, at: Vector3) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = size
+	m.mesh = q
+	m.material_override = make_overlay_mat(col, bar_priority + layer)
+	m.position = at
+	_bar_root.add_child(m)
+	return m
+
+
+## One block for each hit. Redone if the number of hits changes (online it
+## arrives with the first snapshot).
+func _build_hit_blocks(count: int) -> void:
+	for b in _hit_blocks:
+		b.queue_free()
+	_hit_blocks.clear()
+	var w := (bar_width - HIT_GAP * (count - 1)) / count
+	for i in count:
+		_hit_blocks.append(_bar_quad(Vector2(w, 0.13), _bar_color(), 1,
+			Vector3(-bar_width * 0.5 + w * 0.5 + i * (w + HIT_GAP), 0, 0)))
+
+
+## Hits this ward can still take.
+func hits_left() -> int:
+	return maxi(0, ceili(hp - 0.001))
+
+
+func _update_bar() -> void:
+	super._update_bar()
+	if _bar_root == null:
+		return
+	var count := maxi(1, roundi(max_hp))
+	if _hit_blocks.size() != count:
+		_build_hit_blocks(count)
+	var col := _bar_color()
+	for i in count:
+		var mat := _hit_blocks[i].material_override as StandardMaterial3D
+		var want := col if i < hits_left() else Color(col.darkened(0.75), 0.6)
+		if mat.albedo_color != want:
+			mat.albedo_color = want
+	if _time_line != null:
+		var r := clampf(life / max_life, 0.0, 1.0) if max_life > 0.0 else 0.0
+		_time_line.scale.x = maxf(r, 0.001)
+		_time_line.position.x = -(1.0 - r) * bar_width * 0.5
