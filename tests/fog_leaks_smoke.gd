@@ -69,6 +69,37 @@ func _clear(ct: CombatText) -> void:
 		ct._drop(p)
 
 
+## An online client, whose server sends only the monsters its team can see: a
+## camp seen going down counts down, and one that is only pulled off its spot
+## and back stops counting. The same for someone watching every team.
+func _client_camp() -> void:
+	var data: CampData = Game.map_info["layout"].minor_camp
+	for team in [Game.TEAM_BLUE, -1]:
+		var who := "a player" if team >= 0 else "a spectator"
+		var c := JungleCamp.new()
+		c.setup(data, false)
+		c.data = null
+		Game.world.add_child(c)
+		c.global_position = Game.player.global_position + Vector3(0, 0, 2)  # Down the open path.
+		var was: float = Game.match_time
+		Game.match_time = data.first_spawn_seconds - 5.0
+		c.shown_up(team)
+		_check(is_equal_approx(c.back_in(team), 5.0), "%s sees the first spawn coming" % who)
+		Game.match_time = data.first_spawn_seconds + 20.0
+		var m := Monster.new()
+		m.configure(data, true)
+		Game.world.add_child(m)
+		m.global_position = c.global_position + Vector3(9.5, 0, 0)
+		_check(c.shown_up(team) and c.back_in(team) < 0.0, "%s sees a pulled camp as up" % who)
+		m.global_position = c.global_position + Vector3(30, 0, 0)
+		_check(not c.shown_up(team) and is_equal_approx(c.back_in(team), data.respawn_seconds), "%s who sees it go down gets a countdown" % who)
+		m.global_position = c.global_position
+		_check(c.shown_up(team) and c.back_in(team) < 0.0, "which stops if it turns out to be up")
+		m.free()
+		c.free()
+		Game.match_time = was
+
+
 func _run() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
@@ -219,6 +250,7 @@ func _run() -> void:
 	if camp != null:
 		Game.match_time = maxf(Game.match_time, camp.data.first_spawn_seconds + 1.0)
 		camp._spawn()
+		camp._timer = camp.data.respawn_seconds
 		await _frames(2)
 		_check(camp.is_alive() and camp.shown_up(Game.TEAM_BLUE), "the camp is up and blue's icon is full")
 		for m in camp.monsters.duplicate():
@@ -228,6 +260,8 @@ func _run() -> void:
 		_check(not camp.is_alive(), "red cleared it in fog")
 		_check(camp.shown_up(Game.TEAM_BLUE), "blue's icon stays full: blue didn't see it")
 		_check(not camp.shown_up(Game.TEAM_RED), "red's icon empties: red cleared it")
+		_check(camp.back_in(Game.TEAM_RED) > camp.data.respawn_seconds - 2.0, "red's minimap counts down to its return (%.1f s)" % camp.back_in(Game.TEAM_RED))
+		_check(camp.back_in(Game.TEAM_BLUE) < 0.0, "blue's shows no countdown")
 		_put(me, camp.global_position + Vector3(2, 0, 0))
 		Game.vision.rebuild()
 		await _frames(2)
@@ -236,6 +270,7 @@ func _run() -> void:
 		Game.vision.rebuild()
 		await _frames(2)
 		_check(not camp.shown_up(Game.TEAM_BLUE), "and stays empty after blue walks away")
+		_check(camp.back_in(Game.TEAM_BLUE) < 0.0, "blue saw it empty but not when it fell: still no countdown")
 		# Blue knows the respawn time and stays in fog past it: its icon
 		# refills; red clearing the new spawn in fog must not empty it again.
 		camp.known_spawn_at[Game.TEAM_BLUE] = Game.match_time + 1.0
@@ -249,6 +284,8 @@ func _run() -> void:
 		await _frames(2)
 		_check(not camp.is_alive() and camp.shown_up(Game.TEAM_BLUE),
 			"red clearing the respawned camp in fog doesn't empty blue's icon")
+		_check(camp.back_in(Game.TEAM_BLUE) < 0.0, "or start a countdown")
+		_client_camp()
 
 	print("\n== Online: a homing hop fired from fog")
 	_put(me, near)

@@ -301,6 +301,23 @@ func _draw_ground(scale_x: float) -> void:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 
 
+## Repair Nodes (lit or used), and the seconds until each empty camp and used
+## node is back. Only what the viewer's team knows: a camp or node an enemy
+## took unseen looks untouched and shows no number.
+func _draw_returns() -> void:
+	var team := Game.viewer_team()
+	var font := get_theme_default_font()
+	for node in Game.map_info.get("repair_nodes", []):
+		if is_instance_valid(node):
+			var p := to_map(node.global_position)
+			var left: float = node.known_for(team) - Game.match_time
+			MinimapIcons.repair_node(self, p, left <= 0.0)
+			MinimapIcons.countdown(self, font, p, left)
+	for camp in Game.map_info.get("camps", []):
+		if is_instance_valid(camp):
+			MinimapIcons.countdown(self, font, to_map(camp.global_position), camp.back_in(team))
+
+
 ## Everything over the ground: pits, camps, fog, units, pings, the camera box.
 func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	# Objective pits.
@@ -315,10 +332,11 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		if not is_instance_valid(camp):
 			continue
 		CampIcons.draw(self, to_map(camp.global_position), camp)
-	# Fog of war: unseen ground is shaded, under every mark.
+	# Fog of war: unseen ground is shaded, under every mark but the camps'.
 	if _fog_on and _fog.texture != null:
 		# A lighter shade over the painted art, so unseen ground still shows it.
 		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, ART_FOG if _art != null else 1.0))
+	_draw_returns()
 	for jammer in Game.jammers:
 		if Game.match_time < Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
 			continue

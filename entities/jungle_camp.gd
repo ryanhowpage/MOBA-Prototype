@@ -27,6 +27,8 @@ var known_spawn_at := [-1.0, -1.0, -1.0]
 ## Seconds a cleared camp takes to come back, kept for online clients after
 ## `data` is dropped.
 var respawn_s := 0.0
+## Match second of the camp's first spawn, kept the same way.
+var first_s := 0.0
 ## Per team, for the minimap (shown_up): whether the camp was up the last
 ## time that team saw its spot, and the match second it looked.
 var _seen_up := [true, true, true]
@@ -34,7 +36,14 @@ var _seen_at := [-1.0, -1.0, -1.0]
 ## How far from the camp a live monster still counts as the camp being up
 ## on an online client (the server owns the monsters; they can be pulled
 ## off their spot).
-const CLIENT_CAMP_REACH := 8.0
+## Past every camp's leash (9 to 10 m), so pulling one never reads as a clear.
+const CLIENT_CAMP_REACH := 10.5
+## The same three for someone watching every team on an online client, where
+## the server says nothing about empty camps: up when last looked at, when
+## that was, and the match second it comes back (-1 if unknown).
+var _watch_up := true
+var _watch_at := -1.0
+var _watch_back := -1.0
 var monsters: Array = []
 var _timer := 0.0
 
@@ -90,7 +99,9 @@ func setup(d: CampData, major: bool) -> void:
 	_timer = d.first_spawn_seconds
 	_pending_count = d.count
 	respawn_s = d.respawn_seconds
+	first_s = d.first_spawn_seconds
 	known_spawn_at = [d.first_spawn_seconds, d.first_spawn_seconds, d.first_spawn_seconds]
+	_watch_back = d.first_spawn_seconds
 
 
 func _ready() -> void:
@@ -133,18 +144,44 @@ func is_alive() -> bool:
 ## never told an enemy cleared it. A `team` outside the match (spectating
 ## everything) sees the truth.
 func shown_up(team: int) -> bool:
-	if team < 0 or team >= known_spawn_at.size():
-		return _really_up()
 	var now: float = Game.match_time
+	if team < 0 or team >= known_spawn_at.size():
+		var there := _really_up()
+		if data == null:
+			if there:
+				_watch_back = -1.0
+			elif _watch_up and _watch_at >= 0.0 and now >= _watch_at and now - _watch_at <= 1.0:
+				_watch_back = now + respawn_s
+			_watch_up = there
+			_watch_at = now
+		return there
 	if _spot_seen(team):
 		var up := _really_up()
 		if data == null and not up and _seen_up[team] and _seen_at[team] >= 0.0 and _seen_at[team] >= now - 1.0:
 			# Online: we just watched it go down, so we know when it's back.
 			known_spawn_at[team] = now + respawn_s
+		elif data == null and up:
+			known_spawn_at[team] = -1.0
 		_seen_up[team] = up
 		_seen_at[team] = now
 		return up
 	return _believed_up(team, now)
+
+
+## Seconds until `team` expects the empty camp back, for the minimap: -1 when
+## it doesn't know (an enemy cleared it unseen) or believes it is up. Never
+## says more than known_spawn_at. Ask shown_up first, which notes what is seen.
+func back_in(team: int) -> float:
+	var at := _watch_back
+	if team >= 0 and team < known_spawn_at.size():
+		at = known_spawn_at[team]
+	elif data != null:
+		return -1.0 if is_alive() else maxf(0.0, _timer)
+	var left: float = at - Game.match_time
+	# A replay that jumped back past the clear knows nothing about it.
+	if at < 0.0 or left <= 0.0 or (at > first_s and left > respawn_s):
+		return -1.0
+	return left
 
 
 ## What `team` believes about the camp while it can't see the spot: empty
