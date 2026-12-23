@@ -34,8 +34,9 @@ const STUFF := {
 	"stowaway": ["metal", "crate"], "strafe": ["fire", "casing"], "summit": ["ice", "rock"],
 	"tachyon": ["volt", "arrow"], "torque": ["metal", "nut"], "truss": ["metal", "girder"],
 	"umbra": ["void", "star"], "vela": ["light", "petal"], "vesper": ["light", "casing"],
-	"vigil": ["glass", "crystal"], "wane": ["void", "drop"], "wiretap": ["volt", "tile"], "zerus": ["void", "shard"],
+	"vigil": ["glass", "crystal"], "wane": ["void", "drop"], "zerus": ["void", "shard"],
 	"sapper": ["fire", "bolt"], "gemini": ["light", "link"], "airlock": ["air", "plate"],
+	"wiretap": ["volt", "tile"],
 	"launchpad": ["fire", "girder"], "flyby": ["void", "arrow"],
 }
 ## A fallback per matter-less Voyager (a brand-new one).
