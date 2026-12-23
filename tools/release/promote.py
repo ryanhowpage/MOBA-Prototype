@@ -2,18 +2,21 @@
 """Builds a promotion branch: DEV's exact files on top of main, minus the
 Voyagers that are being held off LIVE. Nothing is pushed or published.
 
-    python3 tools/release/promote.py --branch promote/dec28 --notes live-notes.json
+    python3 tools/release/promote.py --branch promote/dec28 --notes live-notes.json --leave-out 1215 1220
 
 What it commits, in order:
   1. A merge commit of main and DEV that takes DEV's files whole. A plain
      `git merge` is wrong here: main already "has" the held Voyagers' first
      merge, so git would quietly leave parts of DEV out.
-  2. The hold. Every Voyager marked `"held": true` in
+  2. One revert for each DEV pull request named with --leave-out: work that is
+     on DEV but not meant for this patch. The next promotion takes DEV's files
+     whole again, so it brings that work along by itself.
+  3. The hold. Every Voyager marked `"held": true` in
      tools/accounts/progression.json loses its data, art, sounds, models,
      effects, bonds, skins, builds and NEW badge. Shared code stays exactly as
      DEV tested it: a kit script without its data file can never be picked.
      progression.json stays too, because the account service reads DEV's copy.
-  3. LIVE's own protocol number (DEV's + 1) and the LIVE patch notes.
+  4. LIVE's own protocol number (DEV's + 1) and the LIVE patch notes.
 
 NEVER merge the branch, or main, back into DEV: the hold would delete the
 held Voyagers there. When they ship, remove their "held" marks on DEV first.
@@ -37,6 +40,7 @@ NEW = "data/new_content.json"
 BUILDS = "data/items/champion_builds.tres"
 BOT_BUILDS = "data/bot_build_candidates.json"
 NOTES = "data/patch_notes.json"
+BETA_NOTES = "data/patch_notes_beta.json"
 SERVER = "net/dedicated_server.gd"
 # Where a held Voyager's own files live. abilities/<id>_kit.gd stays: shared
 # code names those classes.
@@ -122,11 +126,56 @@ def leftovers(ids: list[str]) -> list[str]:
 	return out
 
 
-def set_protocol() -> int:
+def commits_of(prs: list[int], dev: str, last: str) -> list[tuple[list[str], str]]:
+	"""The commits (with their parents) and titles of these pull requests on DEV, newest first."""
+	todo, found = [], set()
+	for line in git("log", "--first-parent", "--format=%H %P\t%s", "%s..%s" % (last, dev)).splitlines():
+		hashes, title = line.split("\t", 1)
+		number = re.search(r"\(#(\d+)\)$|^Merge pull request #(\d+) ", title)
+		if number and int(number[1] or number[2]) in prs:
+			todo.append((hashes.split(), title))
+			found.add(int(number[1] or number[2]))
+	missing = set(prs) - found
+	if missing:
+		sys.exit("Not on DEV since the last promotion, so there is nothing to leave out: %s" % sorted(missing))
+	return todo
+
+
+def leave_out(todo: list[tuple[list[str], str]]) -> None:
+	for hashes, title in todo:
+		parent = ["-m", "1"] if len(hashes) > 2 else []
+		subprocess.run(["git", "revert", "--no-commit", *parent, hashes[0]], cwd=ROOT, capture_output=True)
+		for path in git("diff", "--name-only", "--diff-filter=U").splitlines():
+			# LIVE never shows DEV's notes, and set_protocol() writes the number.
+			if path == BETA_NOTES:
+				git("checkout", "--ours", "--", path)
+				git("add", path)
+			elif path == SERVER and only_protocol_clashes():
+				write(path, re.sub(r"^<<<<<<< .*?\n(.*?)^(?:\|{7} .*?^)?=======\n.*?^>>>>>>> .*?\n", r"\1", read(path), flags=re.S | re.M))
+				git("add", path)
+		clash = git("diff", "--name-only", "--diff-filter=U")
+		if clash:
+			sys.exit("Can't leave out \"%s\": later work on DEV changed the same lines in\n%s\nIf that work belongs with it, "
+				"leave it out too (--leave-out takes several numbers). Start over with a new branch name after `git reset --hard`." % (title, clash))
+		git("commit", "-q", "-m", "Leave out of LIVE: %s" % title)
+		print("Left out: " + title)
+
+
+def only_protocol_clashes() -> bool:
+	"""True when nothing but the protocol number and its history clashes."""
+	inside = False
+	for line in read(SERVER).splitlines():
+		if line.startswith(("<<<<<<< ", ">>>>>>> ")):
+			inside = line.startswith("<")
+		elif inside and not re.match(r"=======$|\|{7}|## |const PROTOCOL_VERSION := \d+$", line):
+			return False
+	return True
+
+
+def set_protocol(dev: int) -> int:
 	text = read(SERVER)
-	dev = int(re.search(r"^const PROTOCOL_VERSION := (\d+)", text, re.M).group(1))
 	patch = re.search(r'^config/version="(.*)"', read("project.godot"), re.M).group(1)
-	line = "## %d: Patch %s on LIVE (main only: DEV %d without the held Voyagers).\n" % (dev + 1, patch, dev)
+	line = "## %d: Patch %s on LIVE (main only: DEV %d minus what is held).\n" % (dev + 1, patch, dev)
 	write(SERVER, re.sub(r"^const PROTOCOL_VERSION := \d+", line + "const PROTOCOL_VERSION := %d" % (dev + 1), text, flags=re.M))
 	print("LIVE speaks protocol %d (DEV has %d; its follow-up PR must go to %d)." % (dev + 1, dev, dev + 2))
 	return dev + 1
@@ -150,6 +199,7 @@ def main() -> None:
 	p.add_argument("--dev", default="origin/beta/nebula-touched", help="DEV commit to promote")
 	p.add_argument("--main", default="origin/main")
 	p.add_argument("--notes", help="JSON file with the LIVE notes entries")
+	p.add_argument("--leave-out", nargs="+", type=int, default=[], metavar="PR", help="DEV pull requests that wait for a later patch")
 	p.add_argument("--check", action="store_true", help="only look for leftovers of a hold")
 	a = p.parse_args()
 	if not a.check:
@@ -164,12 +214,15 @@ def main() -> None:
 		for c in git("log", "--format=%h %s", "%s..%s" % (last, main_)).splitlines():
 			print("On main since the last promotion, check DEV has it: " + c)
 		merge = git("commit-tree", dev + "^{tree}", "-p", main_, "-p", dev, "-m", "Merge DEV %s into main for Patch %s" % (dev[:8], patch))
+		waiting = commits_of(a.leave_out, dev, last)
 		git("checkout", "-q", "-b", a.branch, merge)
+		dev_protocol = int(re.search(r"^const PROTOCOL_VERSION := (\d+)", read(SERVER), re.M).group(1))
+		leave_out(waiting)
 		ids = held_ids()
 		if ids:
 			hold(ids)
 			git("commit", "-q", "-m", "Hold %s off LIVE" % ", ".join(ids))
-		set_protocol()
+		set_protocol(dev_protocol)
 		if a.notes:
 			add_notes(a.notes)
 		git("commit", "-q", "-a", "-m", "Patch %s: LIVE protocol number and notes" % patch)
