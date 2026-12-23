@@ -165,7 +165,7 @@ func NewApp(dir string) *App {
 	if private(p.Channel) && a.betaCode != "" {
 		a.view.Channel = p.Channel
 	}
-	a.view.Version, a.view.App = appVersion(), flavor
+	a.view.Version, a.view.App = appVersion(), appFlavor()
 	return a
 }
 

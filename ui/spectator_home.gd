@@ -7,6 +7,8 @@ extends Control
 
 const DIRECTORY_PORT := 7780
 const REFRESH_SECONDS := 5.0
+## How often to ask the server for newly recorded replays.
+const SHARED_SECONDS := 60.0
 const CONNECT_TIMEOUT := 8.0
 const REPLAY_DIR := "user://replays"
 const MAX_REPLAYS := 30
@@ -36,6 +38,7 @@ var _address := LineEdit.new()
 var _password := LineEdit.new()
 var _file_dialog: FileDialog
 var _next_look := 0.0
+var _next_shared := SHARED_SECONDS
 var _connect_left := -1.0
 var _target := ""
 var _fetch: ReplayFetch
@@ -81,6 +84,9 @@ func _process(delta: float) -> void:
 	if _next_look <= 0.0:
 		_next_look = REFRESH_SECONDS
 		_look_for_matches()
+	_next_shared -= delta
+	if _next_shared <= 0.0 and not is_busy():
+		_look_for_shared()
 	if _connect_left >= 0.0:
 		_connect_left -= delta
 		if _connect_left < 0.0:
@@ -420,13 +426,18 @@ func _on_disconnected() -> void:
 
 func _look_for_replays() -> void:
 	_show_replays()
-	if replay_host != "":
-		_shared_http.request("http://%s:%d/replays" % [replay_host, replay_port])
+	_look_for_shared()
 	var files := ReplayRecorder.list(REPLAY_DIR).slice(0, MAX_REPLAYS)
 	files = files.filter(func(f: Dictionary) -> bool: return not _summaries.has(_key(f)))
 	if files.is_empty() or _task >= 0:
 		return
 	_task = WorkerThreadPool.add_task(_read_summaries.bind(files), false, "Replay list")
+
+
+func _look_for_shared() -> void:
+	_next_shared = SHARED_SECONDS
+	if replay_host != "" and _shared_http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		_shared_http.request("http://%s:%d/replays" % [replay_host, replay_port])
 
 
 ## On a worker thread: a long list of long matches takes a second or two.
@@ -453,7 +464,13 @@ static func _key(f: Dictionary) -> String:
 
 func _on_shared(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	var rows = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else null
-	_shared = rows.filter(func(r) -> bool: return r is Dictionary and ReplayShare.valid_name(str(r.get("name", "")))) if rows is Array else []
+	if not rows is Array:
+		return
+	rows = rows.filter(func(r) -> bool: return r is Dictionary and ReplayShare.valid_name(str(r.get("name", ""))))
+	# Rebuilding an unchanged list would drop the keyboard focus and hover.
+	if rows == _shared:
+		return
+	_shared = rows
 	_show_replays()
 
 
