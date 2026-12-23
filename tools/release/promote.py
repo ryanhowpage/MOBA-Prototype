@@ -31,6 +31,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +40,7 @@ SKINS = "data/voyager_skins.json"
 NEW = "data/new_content.json"
 BUILDS = "data/items/champion_builds.tres"
 BOT_BUILDS = "data/bot_build_candidates.json"
+TALENTS = "data/recommended_talents.json"
 NOTES = "data/patch_notes.json"
 BETA_NOTES = "data/patch_notes_beta.json"
 SERVER = "net/dedicated_server.gd"
@@ -103,17 +105,33 @@ def hold(ids: list[str]) -> None:
 	cut_lines(BUILDS, r'^"(%s)": ' % any_id)
 	for i in ids:
 		cut_block(BOT_BUILDS, i)
-	git("add", SKINS, NEW, BUILDS, BOT_BUILDS)
-	print("Held %s: removed %d files and their lines in %s." % (", ".join(names), len(files), ", ".join([SKINS, NEW, BUILDS, BOT_BUILDS])))
+	if (ROOT / TALENTS).exists():
+		cut_lines(TALENTS, r'^\s*"(%s)": ' % any_id)
+	git("add", *named_in())
+	print("Held %s: removed %d files and their lines in %s." % (", ".join(names), len(files), ", ".join(named_in())))
+	# An id that starts another file's name ("ion" and "ion_lance") would show up here.
+	for folder, count in sorted(Counter(str(Path(f).parent) for f in files).items()):
+		print("  %4d in %s" % (count, folder))
+
+
+def named_in() -> list[str]:
+	"""The shared data files with a line for each Voyager."""
+	return [p for p in [SKINS, NEW, BUILDS, BOT_BUILDS, TALENTS] if (ROOT / p).exists()]
+
+
+def missing_on_dev() -> list[str]:
+	"""Held Voyagers without their data. DEV must have them all: a missing one
+	means main or a promotion branch was merged back into DEV."""
+	return [i for i in held_ids() if not (ROOT / ("data/%s.tres" % i)).exists()]
 
 
 def leftovers(ids: list[str]) -> list[str]:
 	"""What would still let a held Voyager show up in the LIVE game."""
 	out = ["file: " + f for f in own_files(ids)]
-	for path in [SKINS, NEW, BUILDS, BOT_BUILDS]:
+	for path in named_in():
 		if re.search(r"\b(%s)\b" % "|".join(ids), read(path), re.I):
 			out.append("still named in " + path)
-	for path in [SKINS, NEW, BOT_BUILDS, NOTES]:
+	for path in [p for p in named_in() if p.endswith(".json")] + [NOTES]:
 		json.loads(read(path))
 	for f in git("ls-files", "data", "map", "items", "*.tscn").splitlines():
 		if f.endswith((".tres", ".tscn", ".cfg")) and (ROOT / f).exists() and re.search(r"res://[^\"]*/(%s)[_.]" % "|".join(ids), read(f)):
@@ -201,7 +219,14 @@ def main() -> None:
 	p.add_argument("--notes", help="JSON file with the LIVE notes entries")
 	p.add_argument("--leave-out", nargs="+", type=int, default=[], metavar="PR", help="DEV pull requests that wait for a later patch")
 	p.add_argument("--check", action="store_true", help="only look for leftovers of a hold")
+	p.add_argument("--check-dev", action="store_true", help="fail if DEV lost a held Voyager (runs on pull requests to DEV)")
 	a = p.parse_args()
+	if a.check_dev:
+		gone = missing_on_dev()
+		if gone:
+			sys.exit("DEV lost held Voyagers: %s. Was main or a promotion branch merged into DEV? Tests skip them, so this is the only warning." % ", ".join(gone))
+		print("DEV has every held Voyager: %s." % (", ".join(held_ids()) or "none held"))
+		return
 	if not a.check:
 		if not a.branch:
 			p.error("--branch is required")
