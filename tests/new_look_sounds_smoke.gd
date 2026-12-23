@@ -7,6 +7,7 @@ extends Node
 ## Voyager and stop with it, and that the number of players stays capped.
 ## Exits 1 on any failure.
 
+const Held := preload("res://tests/held.gd")
 const NEW := ["albedo", "ballast", "breach", "cadence", "cinder", "comet", "cordon", "corona", "coupler", "drogue", "drydock", "equinox",
 			"flashpoint", "geyser", "glass", "gyre", "hawser", "hush", "keel", "klaxon", "lodestar", "meridian", "mirage", "null",
 			"oort", "orrery", "payload", "perihelion", "photon", "rime", "rivet", "rover", "sable", "salvor", "solstice", "spall",
@@ -246,6 +247,8 @@ func _impacts() -> void:
 			"perihelion:Q", "drogue:Q", "cordon:Q", "photon:R", "lodestar:Q", "cadence:Q", "cadence:E", "vela:Q", "coupler:Q", "coupler:E", "hawser:W", "hawser:R",
 			"oort:Q", "gyre:R", "solstice:Q", "solstice:Q/night", "solstice:Q/dual", "orrery:W", "wane:Q", "hush:Q", "glass:Q", "glass:R", "sable:W", "vigil:E",
 			"spall:Q"]:
+		if Held.out(st.get_slice(":", 0)):
+			continue
 		_heard.clear()
 		Audio.play_net_event({"e": "ability_hit", "unit": foe, "st": st, "x": foe.global_position.x, "z": foe.global_position.z})
 		_check(_heard == ["champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()] or _heard.has("champions/%s_impact" % st.replace(":", "_").replace("/", "_").to_lower()), "%s bursts on its target %s" % [st, _heard])
@@ -349,6 +352,8 @@ func _charged() -> void:
 func _falls() -> void:
 	var foe = _enemy()
 	for id in NEW:
+		if Held.out(id):
+			continue
 		_check(Audio._sfx("champions/%s_fall" % id) != null, "%s's body has a fall" % id)
 	var was = foe.data
 	foe.data = load("res://data/rime.tres")

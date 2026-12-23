@@ -8,6 +8,7 @@ extends Node3D
 ## past the target and is gone afterwards. Prints PASS/FAIL lines; exits 1 on
 ## any failure.
 
+const Held := preload("res://tests/held.gd")
 const TARGET_AT := Vector3(1.4, 0, 1.9)
 
 var _failures := 0
@@ -36,9 +37,9 @@ func _run() -> void:
 			melee.append(file.get_basename())
 	_check(melee.size() > 30, "found %d melee Voyagers" % melee.size())
 	for id in AttackFx.STYLES:
-		_check(ResourceLoader.exists("res://data/%s.tres" % id), "STYLES: %s is a Voyager" % id)
+		_check(ResourceLoader.exists("res://data/%s.tres" % id) or Held.out(id), "STYLES: %s is a Voyager" % id)
 	for id in AttackFx.HEIGHTS:
-		_check(ResourceLoader.exists("res://data/%s.tres" % id), "HEIGHTS: %s is a Voyager" % id)
+		_check(ResourceLoader.exists("res://data/%s.tres" % id) or Held.out(id), "HEIGHTS: %s is a Voyager" % id)
 	var target := _voyager("rivet", Game.TEAM_RED, TARGET_AT)
 	var styles := {}
 	for id in melee:

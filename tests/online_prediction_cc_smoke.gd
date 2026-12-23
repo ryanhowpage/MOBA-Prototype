@@ -6,6 +6,8 @@ extends Node3D
 ##   godot --headless --path . res://tests/online_prediction_cc_smoke.tscn
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
+
 var failures := 0
 
 
@@ -128,16 +130,17 @@ func _ready() -> void:
 	check(me.position.x < origin.x, "the server enables the wave's push when it sees the player")
 	me.position = origin
 	creep.free()
-	var rider := NetChampion.new()
-	rider.apply_data(load("res://data/stowaway.tres"), me.team)
-	rider.puppet = true
-	add_child(rider)
-	rider.net = client.net
-	rider.ranks.R = 1
-	rider._recast_until["R"] = Game.match_time + 5.0
-	check(rider.cast("R", Vector3.ZERO) and client.net.last_cast_key == "R", "Breakout sends its recast to the server")
-	check(rider._predicted_fx.is_empty(), "Breakout waits for the server burst before playing its recast cue")
-	rider.free()
+	if not Held.out("stowaway"):
+		var rider := NetChampion.new()
+		rider.apply_data(load("res://data/stowaway.tres"), me.team)
+		rider.puppet = true
+		add_child(rider)
+		rider.net = client.net
+		rider.ranks.R = 1
+		rider._recast_until["R"] = Game.match_time + 5.0
+		check(rider.cast("R", Vector3.ZERO) and client.net.last_cast_key == "R", "Breakout sends its recast to the server")
+		check(rider._predicted_fx.is_empty(), "Breakout waits for the server burst before playing its recast cue")
+		rider.free()
 	me.pet = Pet.new()
 	me.pet.respawn_left = 4.5
 	var reboot := client.net._private_state(me)

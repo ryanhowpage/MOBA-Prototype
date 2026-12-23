@@ -296,7 +296,11 @@ func _ready() -> void:
 	_help_box.minimum_size_changed.connect(_place_feed)
 	_help_scroll.visibility_changed.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
-	_load_help_state()
+	if FirstMatches.current != 1:
+		_load_help_state()
+	else:
+		# The Next Step card stands in for the Basics reminder.
+		_set_help_expanded(false)
 	# Settings > Camera: the alert key hint shows only while that option is on.
 	Display.camera_option_changed.connect(_on_camera_option_changed)
 
@@ -320,6 +324,12 @@ func _ready() -> void:
 	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
+	if FirstMatches.current > 0 and Game.practice == null and not online:
+		_refresh_side_panels()
+		var guide := FirstMatchGuide.new()
+		guide.hud = self
+		guide.champ = champ
+		add_child(guide)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -587,7 +597,7 @@ func _refresh_side_panels() -> void:
 		_sync_help_box()
 	for c in [_objectives]:
 		if c != null and is_instance_valid(c):
-			c.visible = not _overlay_open
+			c.visible = not _overlay_open and not FirstMatches.hides("timers")
 	if _corner != null:
 		_corner.visible = not _overlay_open
 		_controls_button.visible = not Game.game_over
@@ -1186,7 +1196,7 @@ func _process(_delta: float) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
-		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
+		_buffs.visible = not overlay and not FirstMatches.hides("ordnance") and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
 	_watch_quest()
 	var dead: bool = not champ.alive and not Game.game_over
@@ -1601,6 +1611,8 @@ func _on_slot_dropped(from: int, to: int) -> void:
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
 	_help_box.hide()
+	if champ != null and is_instance_valid(champ) and Game.practice == null:
+		FirstMatches.finish(champ.data.resource_path.get_file().get_basename())
 	_show_post_game(winner_team)
 
 
@@ -1641,6 +1653,8 @@ func _show_post_game(winner_team: int) -> void:
 		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
 			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
 	_post_game.reporting = Reports.look(net)
+	if not online and FirstMatches.current > 0:
+		_post_game.next_match = FirstMatches.stage()
 	if net != null:
 		for r: Dictionary in rows:
 			for u in Game.units:
