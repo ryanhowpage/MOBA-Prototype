@@ -42,6 +42,9 @@ var show_teleports := false
 var calldown_click := Callable()
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
+## World points of the way to walk, dashed in gold with a ring at the end (a new
+## player's first match, ui/first_match_guide.gd). Empty draws nothing.
+var guide_path := PackedVector3Array()
 var _dragging_camera := false
 var _steering := false
 ## Ctrl + left-drag: the stroke being drawn (world x/z points), while drawing.
@@ -254,6 +257,29 @@ func _draw() -> void:
 	else:
 		_draw_ground(scale_x)
 	_draw_marks(scale_x, pits)
+	if guide_path.size() > 1:
+		_draw_guide()
+
+
+## The dashes keep their length around the lane's corners.
+func _draw_guide() -> void:
+	const DASH := 8.0
+	const GAP := 6.0
+	var walked := 0.0
+	for i in guide_path.size() - 1:
+		var a := to_map(guide_path[i])
+		var b := to_map(guide_path[i + 1])
+		var length := a.distance_to(b)
+		var s := 0.0
+		while s < length:
+			var into := fposmod(walked + s, DASH + GAP)
+			var on := into < DASH
+			var e := minf(length, s + (DASH if on else DASH + GAP) - into + 0.01)
+			if on:
+				draw_line(a.lerp(b, s / length), a.lerp(b, e / length), DarkRelay.GOLD, 4.0)
+			s = e
+		walked += length
+	draw_arc(to_map(guide_path[-1]), 9.0, 0.0, TAU, 32, DarkRelay.GOLD, 3.0, true)
 
 
 ## The drawn map, when there is no painted art: flat ground, the deck or
