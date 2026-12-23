@@ -445,9 +445,13 @@ var slot: String:
 ## Numbers for a kit in abilities/kits/: name -> one value, or one per rank.
 ## Talents may raise them by name. Read them with num().
 @export var kit_nums: Dictionary = {}
+## What it costs instead of mana, for the tooltip and its key ("{cost%} Health").
+@export var cost_label := ""
 ## What a kit ability does, for the rules that ask: "damage" (it deals
 ## damage), "moves" (it moves the caster: grounded blocks it), "recast_moves"
-## (its second press does) and "at_cursor" (it lands on a spot).
+## (its second press does), "area" (it hits everyone in an area) and
+## "at_cursor" (it lands on a spot). "aim_line", "aim_cone" and "aim_back" draw
+## its aim (AbilityRangePreview).
 @export var kit_flags := PackedStringArray()
 ## Airlock: displacement distances, Chill Cut and Pressure Drop talent bonuses.
 @export var push_distance := 0.0

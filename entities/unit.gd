@@ -276,11 +276,17 @@ var drawn_fire_source = null
 var drawn_fire_time := 0.0
 var taunt_by = null
 var taunt_time := 0.0
+## Energy resist cut by a kit (apply_energy_cut).
+var energy_cut_share := 0.0
+var energy_cut_time := 0.0
 ## Frightened: runs from fright_from (or along fright_dir) and can't attack
 ## or cast while fright_time lasts.
 var fright_time := 0.0
 var fright_from := Vector3.ZERO
 var fright_dir := Vector3.ZERO
+## Share of extra damage it takes from everyone until the fright ends. Set it
+## after apply_fright, which clears it.
+var fright_frail := 0.0
 ## Asleep: stunned until sleep_time runs out or a hit wakes it. After waking it
 ## can't be put to sleep again until sleep_immune_until (match time).
 var sleep_time := 0.0
@@ -382,6 +388,7 @@ var _bypass_goal := Vector3.INF
 var _bypass_radius := -1.0
 var _bypass_group := PackedInt32Array()
 var _shield_fill: MeshInstance3D
+var _owed_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
 var _clear_version := -1
@@ -515,6 +522,7 @@ func _tick_status(delta: float) -> bool:
 		if taunt_time <= 0.0 or taunt_by == null or not is_instance_valid(taunt_by) or not taunt_by.alive:
 			taunt_time = 0.0
 			taunt_by = null
+	energy_cut_time = maxf(0.0, energy_cut_time - delta)
 	if fright_time > 0.0:
 		fright_time = maxf(0.0, fright_time - delta)
 	if sleep_time > 0.0:
@@ -680,7 +688,7 @@ func attack_reach_bonus() -> float:
 func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0.0) -> float:
 	match kind:
 		DMG_ENERGY:
-			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
+			return Unit.mitigate(amount, t.energy_resist * (1.0 - t.energy_cut()) + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
 	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
@@ -744,7 +752,7 @@ func _tick_combat(delta: float) -> void:
 	if attack_target != null:
 		if in_attack_range(attack_target):
 			face_point(attack_target.global_position)
-			if _attack_cooldown <= 0.0:
+			if _attack_cooldown <= 0.0 and attack_ready(attack_target):
 				var period := 1.0 / current_attack_speed()
 				_windup_left = period * windup_fraction
 				_attack_cooldown = period
@@ -764,6 +772,12 @@ func _tick_combat(delta: float) -> void:
 
 func _attack_damage_against(_t) -> float:
 	return attack_damage
+
+
+## False holds the next attack while this unit stays in range (a kit that is
+## reloading).
+func attack_ready(_t) -> bool:
+	return true
 
 
 ## Adds extra keys to an attack's "attack" event (towers: their ramp stage).
@@ -823,6 +837,11 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 	_attack_info(t, attack_info)
 	Game.emit_fx("attack", self, null, attack_info)
 	expose_from_cloud()
+	var lost := KitZone.attack_lost(self, t)
+	if lost and self is Champion:
+		(self as Champion).discard_lost_attack(projectile_speed <= 0.0 or instant)
+	if lost and (projectile_speed <= 0.0 or instant):
+		return
 	if projectile_speed <= 0.0 or instant:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
@@ -845,6 +864,7 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		p.crit = crit
 		p.echoes = echoes
 		_setup_projectile(p)
+		p.lost = lost
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
 
@@ -906,6 +926,8 @@ func _modified_damage(amount: float, src) -> float:
 		amount *= AirlockKit.damage_mult(src, self)
 	if belay_time > 0.0:
 		amount *= 0.8
+	if fright_time > 0.0:
+		amount *= 1.0 + fright_frail
 	if src != null and not _taking_redirect:
 		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
@@ -1000,7 +1022,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	elif kind == DMG_TRUE:
 		dmg = amount
 	else:
-		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
+		dmg = Unit.mitigate(amount, (energy_resist * (1.0 - energy_cut()) if kind == DMG_ENERGY else armor) + bonus_resist())
 	if drawn_fire_time > 0.0 and is_instance_valid(drawn_fire_source) and src is Champion and src != drawn_fire_source and src.team == drawn_fire_source.team:
 		# A Truss construct credits its maker, even when the maker is elsewhere.
 		if not (pending_source is AbilityData and TrussKit.handles(pending_source.kind)):
@@ -1232,6 +1254,7 @@ func apply_fright(src, duration: float, dir := Vector3.ZERO) -> bool:
 	fright_from = src.global_position
 	fright_dir = Vector3(dir.x, 0.0, dir.z).normalized() if not dir.is_zero_approx() else Vector3.ZERO
 	fright_time = maxf(fright_time, cc_duration(duration))
+	fright_frail = 0.0
 	cancel_attack()
 	_on_fright()
 	mark_cc(src, fright_time, true)
@@ -1505,6 +1528,22 @@ func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) 
 	shred_time = maxf(shred_time, duration)
 
 
+## Cuts `share` of this unit's energy resist for `seconds`, for everyone who
+## hits it. The strongest cut and the longest time win.
+func apply_energy_cut(share: float, seconds: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
+	if not alive or in_stasis() or is_structure or share <= 0.0 or seconds <= 0.0:
+		return
+	energy_cut_share = clampf(maxf(share, energy_cut()), 0.0, 0.9)
+	energy_cut_time = maxf(energy_cut_time, seconds)
+
+
+## Share of energy resist cut right now (0-0.9).
+func energy_cut() -> float:
+	return energy_cut_share if energy_cut_time > 0.0 else 0.0
+
+
 ## Gives `amount` bonus armor and energy resist for `duration` seconds
 ## (the larger of this and any bonus already running).
 func apply_resist_bonus(amount: float, duration: float) -> void:
@@ -1756,6 +1795,8 @@ func is_jammed() -> bool:
 func cleanse(immunity: float) -> void:
 	if not alive:
 		return
+	if self is Champion and (self as Champion).carry != null and (self as Champion).carry.mode == Carry.PATH:
+		(self as Champion).carry.finish("broken")
 	if knocked and hostile_knock:
 		knocked = false
 	stun_time = 0.0
@@ -2101,6 +2142,18 @@ func _update_bar() -> void:
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
+	var owed := minf(owed_health(), hp) / max_hp
+	if owed > 0.0 and _owed_fill == null:
+		_owed_fill = MeshInstance3D.new()
+		var oq := QuadMesh.new()
+		oq.size = Vector2(bar_width, 0.13)
+		_owed_fill.mesh = oq
+		_owed_fill.material_override = make_overlay_mat(Color(0, 0, 0, 0.55), bar_priority + 2)
+		_bar_root.add_child(_owed_fill)
+	if _owed_fill != null:
+		_owed_fill.visible = owed > 0.0
+		_owed_fill.scale.x = maxf(owed, 0.001)
+		_owed_fill.position.x = -bar_width * 0.5 + bar_width * (health_ratio - owed * 0.5)
 	if shield > 0.0:
 		var s := clampf(shield / max_hp, 0.0, 1.0 - health_ratio)
 		_shield_fill.visible = s > 0.0
@@ -2108,6 +2161,12 @@ func _update_bar() -> void:
 		_shield_fill.position.x = -bar_width * 0.5 + bar_width * health_ratio + bar_width * s * 0.5
 	else:
 		_shield_fill.visible = false
+
+
+## Health this unit is about to lose (a kit that puts damage off): the dark end
+## of its bar.
+func owed_health() -> float:
+	return 0.0
 
 
 func _bar_color() -> Color:
