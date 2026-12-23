@@ -111,4 +111,4 @@ func _show_state() -> void:
 	for b in _filter_buttons:
 		b.visible = signed_in
 	_count.text = "%d Of %d Skins Owned" % [yours, total] if signed_in else "%d Skins" % total
-	_hint.text = "Pick one to see it on the model." if signed_in else "Pick one to see it on the model. Sign in with Discord in the launcher to earn and wear them."
+	_hint.text = "Pick one to see it on the model." if signed_in else _missing("Pick one to see it on the model. Sign in with Discord in the launcher to earn and wear them.")

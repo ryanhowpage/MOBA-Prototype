@@ -8,9 +8,18 @@ extends Control
 ## The account changed from here, so other pages on screen should draw again.
 signal changed
 
+const LOADING := "Loading…"
+const RETRYING := "The account service didn't answer. Trying again…"
+const RETRY_MS := 5000
+
+var loading_text := LOADING
 var _busy := false
 ## Where the outcome of the last change shows.
 var _status: Label
+
+
+func _missing(guest: String) -> String:
+	return loading_text if AccountSession.signed_in() else guest
 
 
 func _show_state() -> void:

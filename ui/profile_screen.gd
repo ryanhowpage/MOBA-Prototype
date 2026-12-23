@@ -42,6 +42,8 @@ var _season_key := ""
 var _banner: TextureRect
 var _title_line: Label
 var _page_tabs: Array[Button] = []
+var _retry_at := 0
+var _loading := false
 
 
 func _ready() -> void:
@@ -55,18 +57,28 @@ func _ready() -> void:
 	_load.call_deferred()
 
 
+func _process(_delta: float) -> void:
+	if is_visible_in_tree() and not _busy and _retry_at > 0 and Time.get_ticks_msec() >= _retry_at:
+		_load()
+
+
 func _load() -> void:
+	if _loading:
+		return
+	_retry_at = 0
 	if not AccountSession.signed_in():
 		_say("Sign in with Discord in the launcher to earn levels and Voyager Keys.")
 		_show_state()
 		return
-	if AccountProgress.current().is_empty():
-		_say("Loading your profile…")
-		_show_state()
+	_loading = true
 	var ok := await AccountProgress.refresh(self)
+	_loading = false
 	if not is_inside_tree():
 		return
-	_say("" if ok else "The account service didn't answer. Try again in a moment.")
+	if not ok:
+		_retry_at = Time.get_ticks_msec() + RETRY_MS
+	loading_text = LOADING if ok else RETRYING
+	_say("" if ok else RETRYING)
 	_show_state()
 
 
@@ -273,7 +285,7 @@ func _show_state() -> void:
 	_title_line.text = Cosmetics.item_name("title", AccountProgress.worn_style("title"))
 	_title_line.visible = _title_line.text != ""
 	# The Creator's account shows no level and needs no Keys.
-	var hidden: bool = state.get("no_level", false)
+	var hidden: bool = state.get("no_level", false) or (state.is_empty() and AccountSession.signed_in())
 	for part: Control in [_level_row, _bar, _wallet]:
 		part.visible = not hidden
 	_level.text = "Level %d" % state.get("level", 1)
@@ -384,7 +396,7 @@ func _show_missions(state: Dictionary) -> void:
 		c.queue_free()
 	var all = state.get("missions")
 	if not all is Dictionary:
-		_missions.add_child(DarkRelay.label("Sign in with Discord in the launcher to get missions.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		_missions.add_child(DarkRelay.label(_missing("Sign in with Discord in the launcher to get missions."), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
 	_missions.add_child(_mission_column("Daily", "Three new ones each day, up to six can wait. +%d XP each. You can swap one a day." % all.daily_xp, all.day_ends, all.daily, int(all.get("swaps", 0)) > 0))
 	_missions.add_child(_mission_column("Weekly", "Finish all three for %s." % ProfileChip.keys_text(int(all.weekly_keys)), all.week_ends, all.weekly))
@@ -528,13 +540,13 @@ func _show_season(state: Dictionary) -> void:
 	var season = state.get("season")
 	if season is Dictionary and _tier_page < 0:
 		_tier_page = clampi(int(season.tier) / TIERS_SHOWN, 0, (int(season.tiers) - 1) / TIERS_SHOWN)
-	var key := str([_tier_page, season.xp, season.id] if season is Dictionary else [state.is_empty()])
+	var key := str([_tier_page, season.xp, season.id] if season is Dictionary else [state.is_empty(), _missing("")])
 	if key == _season_key:
 		return
 	_season_key = key
 	_free_children(_season)
 	if not season is Dictionary:
-		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else "Sign in with Discord in the launcher to see the season when one is running.", DarkRelay.FS_BODY, DarkRelay.TEXT_2))
+		_season.add_child(DarkRelay.label("No season is running right now." if not state.is_empty() else _missing("Sign in with Discord in the launcher to see the season when one is running."), DarkRelay.FS_BODY, DarkRelay.TEXT_2))
 		return
 	var head := HBoxContainer.new()
 	var title := DarkRelay.title_label(season.name, DarkRelay.FS_TITLE)

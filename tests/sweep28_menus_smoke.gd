@@ -21,6 +21,7 @@ func _run() -> void:
 	await _payout()
 	await _short_match()
 	await _guest()
+	await _offline()
 	get_tree().quit(_failures)
 
 
@@ -164,4 +165,30 @@ func _guest() -> void:
 	var profile := ProfileScreen.new()
 	add_child(profile)
 	_check("when one is running" in profile._season.get_child(0).text, "W45: a guest is not promised an active season")
+	profile.free()
+
+
+func _offline() -> void:
+	preload("res://tests/voyager_unlock_screenshot.gd").sign_in()
+	var fresh := AccountProgress.current()
+	_answers = [{}, {}, fresh, fresh]
+	_check(_service.listen(0, "127.0.0.1") == OK, "retry fixture starts")
+	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:%d" % _service.get_local_port())
+	AccountProgress.state = {}
+	var profile := ProfileScreen.new()
+	add_child(profile)
+	var collection := CollectionScreen.new()
+	add_child(collection)
+	collection.open(CollectionScreen.STYLES)
+	var styles := collection.page(CollectionScreen.STYLES) as StylesPage
+	_check(not profile._level_row.visible and profile._missions.get_child(0).text == "Loading…" and styles._styles.get_child(0).text == "Loading…", "W41: loading without a fake level or sign-in prompts")
+	await get_tree().create_timer(2.0).timeout
+	var retry := "The account service didn't answer. Trying again…"
+	_check(profile._missions.get_child(0).text == retry and styles._styles.get_child(0).text == retry, "W41: failed requests explain the retry")
+	var sent := AccountProgress._sent
+	await get_tree().create_timer(5.5).timeout
+	_check(AccountProgress._sent >= sent + 2 and _answers.is_empty() and profile._level_row.visible, "W41: both visible screens retry")
+	_service.stop()
+	_answers.clear()
+	collection.free()
 	profile.free()
