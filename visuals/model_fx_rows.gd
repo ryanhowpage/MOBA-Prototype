@@ -154,6 +154,13 @@ const ROWS := {
 				"power": [0.5, 0.5, 0.3, 0.4, 0.9]},
 		],
 	},
+	"wingman": {
+		"fx": [
+			# The fighter's two engines burn all the time, hard on Form Up and Scramble.
+			{"kind": "jet", "each": ["_engine_l", "_engine_r"], "at": Vector3(0, 0, -0.27), "dir": Vector3(0, 0, -1), "size": Vector3(0.15, 0.42, 1), "grow": 0.4, "col": FIRE,
+				"power": [0.55, 0.45, 0.1, 0.1, 0.5], "keys": {"W": 1.0, "E": 1.6, "R": 2.2}},
+		],
+	},
 
 	# --- Suns and fire -------------------------------------------------------
 	"magnetar": {
