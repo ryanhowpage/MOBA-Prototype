@@ -219,6 +219,10 @@ func _check_draft() -> void:
 	lobby._leave()
 	_check(lobby.left and lobby.get_node_or_null("LeavePrompt") == null, "W27: spectators leave without a penalty warning")
 	net.spectating = false
+	lobby._leave()
+	var prompt := lobby.get_node("LeavePrompt") as LeavePrompt
+	_check("45 seconds" not in prompt.message, "W14: no draft deadline while players arrive")
+	prompt.free()
 	lobby._refresh()
 	await _shot("arriving")
 	net.lobby.phase = DedicatedServer.PHASE_DRAFT
@@ -227,7 +231,7 @@ func _check_draft() -> void:
 	_check(card.tooltip_text.contains("a week after") and card.modulate.a < 1.0 and not lobby._reserve_line.visible, "a new Voyager is held back, and no pick reserve shows")
 	await _shot("draft")
 	lobby._leave()
-	_check(lobby.get_node_or_null("LeavePrompt") != null, "leaving a ranked draft asks first")
+	_check("45 seconds" in lobby.get_node("LeavePrompt").message, "W14: leaving a ranked draft explains the deadline")
 	await _shot("leave_draft")
 	lobby.free()
 

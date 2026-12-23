@@ -1200,7 +1200,10 @@ func _leave() -> void:
 	prompt.name = "LeavePrompt"
 	prompt.message = "Leave the unranked match?\nA bot drafts for you. You can rejoin from the main menu, but if you\ndon't, you wait before you can queue again."
 	if _is_ranked():
-		prompt.message = "Leave the ranked match?\nIf you aren't back in 45 seconds, the match is called off for\neveryone, you lose points and you wait before you can queue again."
+		var deadline := "If you aren't back in 45 seconds"
+		if net.lobby.get("phase") == DedicatedServer.PHASE_LOBBY:
+			deadline = "If you don't return in time"
+		prompt.message = "Leave the ranked match?\n%s, the match is called off for\neveryone, you lose points and you wait before you can queue again." % deadline
 	prompt.confirmed.connect(_back_to_menu.bind(""))
 	prompt.quit_action = net.leave
 	add_child(prompt)
