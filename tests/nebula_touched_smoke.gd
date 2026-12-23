@@ -94,7 +94,7 @@ func _check_data() -> void:
 						if ab.key == k:
 							a = ab
 					for f in opt.ability_mods[k]:
-						if a == null or not (f in a):
+						if a == null or not (f in a or a.kit_nums.has(f)):
 							bad_talents.append("%s.%s" % [k, f])
 		_check(bad_talents.is_empty(), "%s's talents change real fields %s" % [d.display_name, "" if bad_talents.is_empty() else str(bad_talents)])
 
