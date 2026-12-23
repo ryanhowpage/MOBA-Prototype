@@ -102,7 +102,8 @@ func TestCardsRequest(t *testing.T) {
 }
 
 func TestCardsRefusal(t *testing.T) {
-	for said, want := range map[string]string{"JWT could not be verified": "secret", "wrong channel requested": "channel number", "": "client ID, the secret and"} {
+	for said, want := range map[string]string{"JWT could not be verified": "secret", "wrong channel requested": "channel number", "": "client ID, the secret and",
+		"Must provide a valid Client-ID or OAuth token": "know this client ID"} {
 		if got := refusal(http.StatusForbidden, said).Error(); !strings.Contains(got, want) || !strings.Contains(got, said) {
 			t.Errorf("%q: %s", said, got)
 		}

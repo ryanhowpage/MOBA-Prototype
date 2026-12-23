@@ -212,6 +212,8 @@ func refusal(code int, said string) error {
 	switch {
 	case code != http.StatusUnauthorized && code != http.StatusForbidden:
 		return fmt.Errorf("Twitch answered %d%s", code, words)
+	case strings.Contains(low, "client-id") || strings.Contains(low, "client id"):
+		return errors.New("Twitch doesn't know this client ID. Copy it from the extension's page in the console: it comes after /extensions/ in the address" + words)
 	case strings.Contains(low, "channel") || strings.Contains(low, "broadcaster"):
 		return errors.New("Twitch refused the channel number. Copy it again from the extension's setup page" + words)
 	case strings.Contains(low, "jwt") || strings.Contains(low, "signature") || strings.Contains(low, "secret"):
