@@ -147,6 +147,10 @@ func _doors(open: float) -> void:
 
 
 func _pose(delta: float) -> void:
+	if dying:
+		if death_t == 0.0 or _shutdown.is_empty():
+			_freeze_press()
+		return
 	pose_humanoid()
 	leg_l.position.z = -sin(leg_l.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	leg_r.position.z = -sin(leg_r.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
@@ -166,39 +170,60 @@ func _pose(delta: float) -> void:
 		return
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	var free := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - _hold_blend)
+	var safe := ease01(_hold_blend) if holding == 1 else 0.0
+	var busy := maxf(windup_blend, maxf(attack_kick, cast_pulse))
+	var free := still * (1.0 - ease01(busy * 2.5)) * (1.0 - _hold_blend)
 	var wave := gait_wave()
-	var lag := gait_wave(-0.7)
-	# A heavy box on short legs: it rolls over each planted foot.
-	torso.rotation.z += 0.075 * wave * run
-	hips.position.y -= 0.008 * wave * wave * run
+	var lag := gait_wave(-0.68)
+	var land := gait_wave(-0.21)
+	var stomp := land * land * (1.0 - 0.76 * safe)
+	var chatter := lag * lag * (1.0 - safe)
+	# The short pistons take the load first, the loose metal catches up.
+	torso.rotation.z += 0.082 * wave * run * (1.0 - 0.82 * safe)
+	torso.rotation.x += 0.046 * stomp
+	hips.position.y -= 0.007 * stomp
 	var breath := sin(time * 1.3) * free
-	arm_l.rotation = Vector3(-0.22 - 0.2 * wave * run - 0.05 * breath, 0.0, 0.05 + 0.05 * run + 0.03 * breath)
-	arm_r.rotation = Vector3(-0.22 + 0.2 * wave * run - 0.05 * breath, 0.0, -0.05 - 0.05 * run - 0.03 * breath)
-	hand_l.rotation.x = 0.1 * lag * run
-	hand_r.rotation.x = -0.1 * lag * run
-	head.rotation.y += 0.16 * sin(time * 0.62) * free
-	# It chews on nothing now and then, and the doors rattle as it walks.
-	var bite := pow(maxf(0.0, sin(time * 1.05)), 6.0) * (0.5 + 0.5 * sin(time * 9.5))
-	var open := 0.05 + 0.1 * bite * free + 0.035 * absf(lag) * run
-	_cube.position.y += 0.012 * absf(wave) * run
-	_cube.rotation.z = 0.05 * lag * run
-	_can.rotation = Vector3(-0.3 * lag * run - 0.08 * run, 0.0, 0.24 * lag * run + 0.05 * sin(time * 1.7) * still)
+	arm_l.rotation = Vector3(-0.26 - 0.25 * wave * run - 0.07 * breath, 0.0, 0.11 + 0.05 * run + 0.04 * breath)
+	arm_r.rotation = Vector3(-0.26 + 0.25 * wave * run - 0.07 * breath, 0.0, -0.11 - 0.05 * run - 0.04 * breath)
+	hand_l.rotation.x = 0.14 * lag * run
+	hand_r.rotation.x = -0.14 * lag * run
+	head.rotation.y += 0.26 * sin(time * 0.84) * free
+	head.rotation.x -= 0.055 * stomp
+	var bite := pow(0.5 + 0.5 * sin(time * 2.72), 3.0) * free
+	var open := 0.04 + 0.24 * bite + 0.095 * chatter
+	_ram.position.z += 0.06 * bite
+	_cube.position.y += 0.035 * chatter - 0.044 * bite
+	_cube.rotation.z = 0.08 * lag * run
+	_can.rotation = Vector3(-0.39 * lag * run - 0.11 * run, 0.0, 0.26 * lag * run + 0.08 * sin(time * 1.7) * still)
+	var f := flourish() * (1.0 - _hold_blend)
+	if f > 0.0:
+		# A reluctant scrap: shake it loose, take a big bite and latch.
+		var u := flourish_t()
+		var shake := sin(TAU * 3.0 * u) * f
+		var close := ease01((u - 0.48) / 0.13)
+		head.rotation.z += 0.17 * shake
+		_cube.rotation.x += 0.27 * shake
+		_cube.position.y += (0.13 * shake - 0.22 * close * f)
+		torso.rotation.x += (0.37 * close - 0.17) * f
+		arm_l.rotation.z += 0.42 * f
+		arm_r.rotation.z -= 0.42 * f
+		open = lerpf(open, 0.85 * (1.0 - close), f)
 	open = _slap(open)
-	if _chew_t < 0.5 and not dying:
+	if _chew_t < 0.5:
 		var u := _chew_t / 0.5
 		open = maxf(open, 0.55 * absf(sin(TAU * u)) * (1.0 - u * 0.5))
 		_cube.position.y += 0.05 * sin(PI * u)
 	var warn := 0.25
-	if _hold_blend > 0.0 and not dying:
+	if _hold_blend > 0.0:
 		open = _hold(open)
 		warn = lerpf(warn, 2.6 if holding == 2 else 1.4, _hold_blend)
-	if _spit_t < 0.55 and not dying:
+	if _spit_t < 0.55:
 		open = _spit(open)
-	if cast_pulse > 0.0 and not dying:
+	if cast_pulse > 0.0:
 		open = _cast_pose(open)
 		if cast_key == "R":
-			warn = 2.6
+			warn = lerpf(warn, 2.6, cast_env())
+	_ram.position.z = clampf(_ram.position.z, -0.27, -0.27 + RAM_TRAVEL)
 	_doors(open)
 	_turn += delta * (2.0 + 9.0 * clampf(warn - 0.25, 0.0, 1.0))
 	_warn.rotation.y = _turn
@@ -212,111 +237,151 @@ func _pose(delta: float) -> void:
 	_level_foot(leg_r, _foot_r)
 
 
-## Attack: the right plate goes up behind it and comes down flat in front.
+## The right plate rises behind the hopper. Plant the front boot and
+## turn the shoulder through the swing so the fingers reach on release.
 func _slap(open: float) -> float:
-	var hit := ease01(attack_kick / 0.8)
-	var cock := ease01(windup_blend) * (1.0 - hit)
-	var drop := sin(PI * ease01((1.0 - attack_kick) / 0.8))
-	_arm(arm_r, Vector3(-2.75, 0.0, -0.18), cock)
-	_arm(arm_l, Vector3(-0.7, 0.0, 0.3), cock)
-	hand_r.rotation.x = lerpf(hand_r.rotation.x, -0.4, cock)
-	_arm(arm_r, Vector3(-1.3 + 0.5 * drop, 0.0, 0.12), hit)
-	_arm(arm_l, Vector3(0.35, 0.0, 0.3), hit)
-	hand_r.rotation.x = lerpf(hand_r.rotation.x, 1.25 - 0.5 * drop, hit)
-	torso.rotation.x += 0.2 * hit - 0.1 * cock
-	torso.rotation.y += 0.3 * hit - 0.22 * cock
-	head.rotation.y -= 0.24 * hit - 0.16 * cock
-	hips.position.y -= 0.04 * hit
-	return open + 0.3 * hit
+	if windup_blend <= 0.0 and attack_kick <= 0.0:
+		return open
+	var yield_to_cast := ease01(cast_t() / 0.14) * cast_env() if cast_pulse > 0.0 else 0.0
+	var free := (1.0 - _hold_blend) * (1.0 - yield_to_cast)
+	var hit := ease01(attack_kick / 0.78) * free
+	var cock := ease01(windup_blend) * (1.0 - ease01(attack_kick * 2.0)) * free
+	var follow := ease01((0.86 - attack_kick) / 0.38)
+	var step_in := (0.4 * hit + 0.11 * cock) * idle_weight()
+	hips.position.z += step_in
+	hips.position.y -= 0.065 * hit
+	leg_l.rotation.x += 0.95 * step_in
+	leg_r.rotation.x -= 1.18 * step_in
+	torso.rotation.x += (0.96 - 0.10 * follow) * hit - 0.22 * cock
+	torso.rotation.y += (0.58 + 0.17 * follow) * hit - 0.36 * cock
+	head.rotation.y += 0.22 * cock - 0.46 * hit
+	head.rotation.x -= 0.34 * hit
+	_arm(arm_r, Vector3(-2.87, -0.12, -0.31), cock)
+	_arm(arm_l, Vector3(-0.72, -0.21, 0.32), cock)
+	_arm(arm_l, Vector3(0.42, 0.0, 0.53), hit)
+	# Keep the plate level in world pitch even as the shoulders roll.
+	var flat := Basis.from_euler(Vector3(-1.24 + 0.16 * follow, -0.095, 0.26))
+	var reach := (hips.basis * torso.basis).inverse() * flat
+	arm_r.basis = arm_r.basis.slerp(reach, hit)
+	hand_r.rotation.x -= 0.38 * cock
+	hand_r.rotation.x += (0.08 + 0.16 * follow) * hit
+	_cube.position.y += 0.09 * sin(PI * follow) * hit
+	_can.rotation.x -= 0.5 * hit
+	return open + 0.16 * hit
 
 
-## Carrying somebody: arms wrapped over the doors, which strain against them.
+## The same arms cradle an ally or fight to keep a struggling load in.
 func _hold(open: float) -> float:
 	var w := ease01(_hold_blend)
-	var hug := 1.0 if holding == 2 else 0.55
-	_arm(arm_l, Vector3(-1.0, -0.62 * hug, 0.02), w)
-	_arm(arm_r, Vector3(-1.0, 0.62 * hug, -0.02), w)
-	hand_l.rotation = hand_l.rotation.lerp(Vector3(0.2, -0.9 * hug, 0.0), w)
-	hand_r.rotation = hand_r.rotation.lerp(Vector3(0.2, 0.9 * hug, 0.0), w)
-	torso.rotation.x += 0.05 * w
-	var jolt := 0.0
-	if holding == 2:
-		# They are kicking in there.
-		jolt = maxf(0.0, sin(time * 21.0) * sin(time * 7.3))
-		torso.rotation.z += 0.035 * sin(time * 17.0) * w
-	if _press_t < 0.35:
-		var u := _press_t / 0.35
-		var squeeze := sin(PI * u)
-		_ram.position.z += RAM_TRAVEL * squeeze * w
-		torso.rotation.x += 0.1 * squeeze * w
-		hips.position.y -= 0.05 * squeeze * w
-		_cube.position.y += 0.05 * squeeze * w
-		jolt = 0.0
-	return lerpf(open, 0.02 + 0.1 * jolt, w)
+	var enemy := holding == 2
+	var strain := pow(0.5 + 0.5 * sin(time * 15.0), 3.0) if enemy else 0.0
+	var squeeze := 0.0
+	if _press_t < 0.38:
+		squeeze = ease01(_press_t / 0.095) * (1.0 - ease01((_press_t - 0.12) / 0.26))
+		strain *= 1.0 - squeeze
+	var hug := (0.61 + 0.21 * squeeze - 0.19 * strain) if enemy else 0.49
+	_arm(arm_l, Vector3(-1.09, -hug, 0.05), w)
+	_arm(arm_r, Vector3(-1.09, hug, -0.05), w)
+	hand_l.rotation = hand_l.rotation.lerp(Vector3(0.2, -1.09, 0.0), w)
+	hand_r.rotation = hand_r.rotation.lerp(Vector3(0.2, 1.09, 0.0), w)
+	torso.rotation.x += (0.05 + 0.21 * squeeze - 0.09 * strain) * w
+	torso.rotation.z += 0.09 * strain * w
+	head.rotation.x += (0.13 + 0.17 * squeeze) * w
+	_ram.position.z = lerpf(_ram.position.z, -0.27 + RAM_TRAVEL * squeeze, w)
+	hips.position.y -= 0.078 * squeeze * w
+	leg_l.rotation.z += 0.22 * squeeze * w
+	leg_r.rotation.z -= 0.22 * squeeze * w
+	_cube.position.y += (0.09 * strain - 0.12 * squeeze) * w
+	_can.rotation.x -= 0.32 * squeeze * w
+	return lerpf(open, 0.19 * strain, w)
 
 
-## Letting somebody out: the doors burst open and the ram shoves.
+## Let the doors clear the ejector before it fires.
 func _spit(open: float) -> float:
 	var u := _spit_t / 0.55
-	var burst := ease01(u / 0.12) * (1.0 - ease01((u - 0.55) / 0.45))
-	_ram.position.z += RAM_TRAVEL * burst
-	torso.rotation.x -= 0.2 * burst
-	_arm(arm_l, Vector3(-0.35, 0.0, 0.95), burst)
-	_arm(arm_r, Vector3(-0.35, 0.0, -0.95), burst)
-	return lerpf(open, 1.75, burst)
+	var burst := ease01(u / 0.14) * (1.0 - ease01((u - 0.43) / 0.57))
+	var punch := ease01((u - 0.07) / 0.14) * (1.0 - ease01((u - 0.32) / 0.44))
+	_ram.position.z = lerpf(_ram.position.z, -0.27 + RAM_TRAVEL, punch)
+	torso.rotation.x -= 0.29 * punch
+	_arm(arm_l, Vector3(-0.35 + 0.39 * punch, 0.0, 1.11), burst)
+	_arm(arm_r, Vector3(-0.35 + 0.39 * punch, 0.0, -1.11), burst)
+	return lerpf(open, 1.86, burst)
 
 
-## The ability poses, over the walk and idle. Returns how far the doors open.
 func _cast_pose(open: float) -> float:
 	var t := cast_t()
-	var w := ease01(t / 0.1) * cast_env()
+	var w := ease01(t / 0.18) * cast_env()
+	var plant := idle_weight() * w
 	match cast_key:
 		"Q":
-			# Doors pop, the ram kicks the cube out, and it rocks back.
-			var pop := ease01(t / 0.08) * (1.0 - ease01((t - 0.5) / 0.4))
-			var shove := ease01(t / 0.12) * (1.0 - ease01((t - 0.3) / 0.4))
-			_ram.position.z += RAM_TRAVEL * shove
-			torso.rotation.x -= 0.24 * sin(PI * ease01(t / 0.7)) * w
-			_arm(arm_l, Vector3(-0.1, 0.0, 0.72), w)
-			_arm(arm_r, Vector3(-0.1, 0.0, -0.72), w)
-			# The next cube drops in from the top and a new one settles.
-			_cube.position.y -= 0.34 * sin(PI * ease01(t / 0.9))
-			return lerpf(open, 1.5, pop)
+			# Unlock the mouth just ahead of the ram, then recoil on the heels.
+			var pop := ease01(t / 0.13) * (1.0 - ease01((t - 0.43) / 0.38))
+			var punch := ease01((t - 0.06) / 0.13) * (1.0 - ease01((t - 0.29) / 0.44))
+			var recoil := ease01((t - 0.14) / 0.17) * (1.0 - ease01((t - 0.31) / 0.57))
+			_ram.position.z += RAM_TRAVEL * punch
+			torso.rotation.x -= 0.12 * pop + 0.24 * recoil
+			hips.position.z -= 0.13 * recoil * idle_weight()
+			leg_l.rotation.x -= 0.28 * recoil * idle_weight()
+			leg_r.rotation.x += 0.18 * recoil * idle_weight()
+			_arm(arm_l, Vector3(-0.43 + 0.83 * recoil, 0.0, 0.79), w)
+			_arm(arm_r, Vector3(-0.43 + 0.83 * recoil, 0.0, -0.79), w)
+			head.rotation.x += 0.27 * recoil
+			_cube.position.y -= 0.35 * sin(PI * ease01(t / 0.88))
+			_can.rotation.x += 0.52 * recoil
+			return lerpf(open, 1.78, pop)
 		"W":
-			# Kneels, opens up, scoops with both plates, closes gently.
-			var scoop := ease01((t - 0.15) / 0.4)
-			hips.position.y -= 0.12 * w
-			torso.rotation.x += 0.16 * w
-			_arm(arm_l, Vector3(-1.05, lerpf(0.35, -0.55, scoop), lerpf(0.55, 0.05, scoop)), w)
-			_arm(arm_r, Vector3(-1.05, lerpf(-0.35, 0.55, scoop), lerpf(-0.55, -0.05, scoop)), w)
-			hand_l.rotation = hand_l.rotation.lerp(Vector3(0.0, -1.1 * scoop, 0.0), w)
-			hand_r.rotation = hand_r.rotation.lerp(Vector3(0.0, 1.1 * scoop, 0.0), w)
-			return lerpf(open, 1.45 * (1.0 - ease01((t - 0.45) / 0.35)), w)
+			# Scoop low, draw both plates up to the hatch, close gently.
+			var scoop := ease01((t - 0.17) / 0.43)
+			var bow := 1.0 - 0.82 * scoop
+			hips.position.y -= 0.15 * plant * bow
+			torso.rotation.x += (0.42 * bow - 0.15 * scoop) * w
+			head.rotation.x += 0.27 * w
+			leg_l.rotation.z += 0.33 * plant
+			leg_r.rotation.z -= 0.33 * plant
+			var lift := lerpf(-0.89, -1.35, scoop)
+			var fold := lerpf(0.32, -0.64, scoop)
+			_arm(arm_l, Vector3(lift, fold, 0.44 * bow), w)
+			_arm(arm_r, Vector3(lift, -fold, -0.44 * bow), w)
+			hand_l.rotation.y = -1.17 * scoop * w
+			hand_r.rotation.y = 1.17 * scoop * w
+			return lerpf(open, 1.6 * (1.0 - ease01((t - 0.38) / 0.36)), w)
 		"E":
-			# Everything flung wide, then slammed together.
-			var wide := ease01(t / 0.16)
-			var slam := ease01((t - 0.24) / 0.12)
-			var ring := sin(PI * clampf((t - 0.36) / 0.3, 0.0, 1.0))
-			_arm(arm_l, Vector3(-1.2, lerpf(0.75, -0.62, slam), lerpf(0.6, 0.0, slam)), w)
-			_arm(arm_r, Vector3(-1.2, lerpf(-0.75, 0.62, slam), lerpf(-0.6, 0.0, slam)), w)
-			hand_l.rotation = hand_l.rotation.lerp(Vector3(0.0, -1.4, 0.0), w)
-			hand_r.rotation = hand_r.rotation.lerp(Vector3(0.0, 1.4, 0.0), w)
-			torso.rotation.x += (0.24 * slam - 0.16 * wide * (1.0 - slam)) * w
-			hips.position.z += 0.1 * slam * w
-			hips.position.y -= 0.05 * slam * w
-			_cube.position.y += 0.07 * ring * w
-			return lerpf(open, 1.9 * wide * (1.0 - slam) + 0.06 * ring, w)
+			# Arms clear the doors first. The latch hits, the lamps ring.
+			var slam := ease01((t - 0.23) / 0.15)
+			var ring := clampf((t - 0.38) / 0.5, 0.0, 1.0)
+			var shock := sin(TAU * 2.0 * ring) * (1.0 - ring)
+			var span := lerpf(0.84, -0.65, slam)
+			_arm(arm_l, Vector3(-1.24, span, 0.84 * (1.0 - slam)), w)
+			_arm(arm_r, Vector3(-1.24, -span, -0.84 * (1.0 - slam)), w)
+			hand_l.rotation.y = -1.41 * w
+			hand_r.rotation.y = 1.41 * w
+			torso.rotation.x += lerpf(-0.21, 0.34, slam) * w
+			hips.position.z += 0.14 * slam * plant
+			hips.position.y -= 0.058 * slam * w
+			head.rotation.z += 0.23 * shock
+			_cube.position.y += 0.13 * sin(PI * ring)
+			_can.rotation.z -= 0.42 * shock
+			return lerpf(open, 2.03 * (1.0 - slam) + 0.12 * shock * shock, w)
 		"R":
-			# Rears back with the doors gaping, then drops over the target.
-			var gape := ease01(t / 0.2)
-			var gulp := ease01((t - 0.55) / 0.13)
-			_arm(arm_l, Vector3(lerpf(-2.1, -1.0, gulp), lerpf(0.2, -0.6, gulp), lerpf(0.5, 0.02, gulp)), w)
-			_arm(arm_r, Vector3(lerpf(-2.1, -1.0, gulp), lerpf(-0.2, 0.6, gulp), lerpf(-0.5, -0.02, gulp)), w)
-			torso.rotation.x += (lerpf(-0.26, 0.42, gulp)) * gape * w
-			head.rotation.x += 0.2 * gulp * w
-			hips.position.z += 0.26 * gulp * w
-			hips.position.y -= 0.07 * gulp * w
-			return lerpf(open, 2.0 * gape * (1.0 - ease01((t - 0.6) / 0.14)), w)
+			# Rear up, drop the whole hopper over the target, then clamp
+			# at the kit's half-second swallow. The hold takes over here.
+			var dive := ease01((t - 0.18) / 0.32)
+			var latch := ease01((t - 0.51) / 0.16)
+			var gather := lerpf(-2.39, -1.12, dive)
+			var spread := lerpf(0.44, -0.66, latch)
+			_arm(arm_l, Vector3(gather, spread, 0.73 * (1.0 - latch)), w)
+			_arm(arm_r, Vector3(gather, -spread, -0.73 * (1.0 - latch)), w)
+			hand_l.rotation.y = -1.03 * latch * w
+			hand_r.rotation.y = 1.03 * latch * w
+			torso.rotation.x += lerpf(-0.35, 0.69, dive) * w
+			head.rotation.x += (0.23 - 0.48 * dive) * w
+			hips.position.z += 0.37 * dive * plant
+			hips.position.y -= 0.1 * dive * plant
+			leg_l.rotation.x += 0.49 * dive * plant
+			leg_r.rotation.x -= 0.54 * dive * plant
+			_cube.position.y += 0.15 * sin(PI * dive) * w
+			_can.rotation.x -= 0.68 * dive * w
+			return lerpf(open, 2.09 * (1.0 - latch), w)
 	return open
 
 
@@ -335,35 +400,63 @@ func _level_foot(leg: Node3D, foot: Node3D) -> void:
 	foot.rotation.x = -bend * lerpf(1.0, smoothstep(SculptedBody.SINK_FREE, 0.09, sink), run)
 
 
-## Death: it sits down on its own legs, the doors swing open and the lamps
-## gutter out.
+## Capture once before pose_humanoid resets an interrupted step or slap.
+var _shutdown: Dictionary = {}
+
+
+func _freeze_press() -> void:
+	_shutdown.clear()
+	for part_node in [hips, torso, head, arm_l, arm_r, hand_l, hand_r, leg_l, leg_r, _foot_l, _foot_r, _can, _cube, _door_l, _door_r, _ram]:
+		_shutdown[part_node] = part_node.transform
+
+
+func _settle(node: Node3D, angles: Vector3, weight: float) -> void:
+	var start: Transform3D = _shutdown[node]
+	node.basis = start.basis.slerp(Basis.from_euler(angles), weight)
+
+
+## The pistons bleed down, the latch gives, then the loose scrap rolls
+## against one lip. No running clock advances after the machine stops.
 func _death_extra(d: float) -> void:
 	scale = Vector3.ONE
 	rotation = Vector3.ZERO
 	position = Vector3.ZERO
-	var sit := ease01(d / 0.34)
-	var tip := ease01((d - 0.34) / 0.3)
-	var thud := sin(PI * clampf((d - 0.32) / 0.12, 0.0, 1.0))
-	hips.position = Vector3(0, hip_height - 0.36 * sit + 0.03 * thud, -0.06 * sit)
-	hips.rotation = Vector3.ZERO
-	leg_l.rotation = Vector3(-1.3 * sit, 0.22 * sit, 0.0)
-	leg_r.rotation = Vector3(-1.3 * sit, -0.22 * sit, 0.0)
-	leg_l.position.y = 0.0
-	leg_r.position.y = 0.0
-	torso.rotation = Vector3(0.24 * tip - 0.04 * thud, 0.0, 0.07 * tip * death_side)
-	head.rotation = Vector3(0.3 * tip, 0.0, 0.05 * tip)
-	arm_l.rotation = Vector3(-0.35 * sit - 0.24 * tip, 0.0, 0.24 * sit)
-	arm_r.rotation = Vector3(-0.35 * sit - 0.24 * tip, 0.0, -0.24 * sit)
-	hand_l.rotation = Vector3(0.45 * tip, 0.0, 0.0)
-	hand_r.rotation = Vector3(0.45 * tip, 0.0, 0.0)
-	var swing := ease01((d - 0.4) / 0.22)
-	_door_l.rotation.y = 1.5 * swing + 0.12 * sin(d * 24.0) * swing * (1.0 - d)
-	_door_r.rotation.y = -1.15 * swing + 0.1 * sin(d * 21.0) * swing * (1.0 - d)
-	_cube.position = Vector3(0, 1.33 - 0.1 * tip + 0.05 * thud, -0.04)
-	_cube.rotation.x = 0.14 * tip
-	_can.rotation = Vector3(-0.24 * tip + 0.4 * thud, 0.0, 0.0)
-	var left := 1.0 - ease01(d / 0.8)
-	var gutter := 1.0 if sin(d * 47.0) + sin(d * 31.0) > -0.5 else 0.15
-	_lamp_mat.emission_energy_multiplier = 1.8 * left * gutter
-	_warn_mat.emission_energy_multiplier = 0.4 * left
-	_bay_mat.emission_energy_multiplier = 1.2 * left
+	var loose := ease01(d / 0.24)
+	var sit := ease01((d - 0.1) / 0.33)
+	var thud := sin(PI * clampf((d - 0.43) / 0.13, 0.0, 1.0))
+	var tip := ease01((d - 0.42) / 0.29)
+	var side := float(death_side)
+	var start: Transform3D = _shutdown[hips]
+	hips.position = start.origin.lerp(Vector3(0, hip_height - 0.36 * sit + 0.044 * thud, -0.13 * sit), loose)
+	_settle(hips, Vector3.ZERO, loose)
+	_settle(torso, Vector3(-0.14 * sit + 0.39 * tip, 0.0, 0.11 * tip * side), loose)
+	_settle(head, Vector3(0.39 * tip + 0.1 * thud, -0.14 * side, 0.14 * tip * side), loose)
+	_settle(leg_l, Vector3(-1.3 * sit, 0.22 * sit, 0.0), loose)
+	_settle(leg_r, Vector3(-1.3 * sit, -0.22 * sit, 0.0), loose)
+	var left: Transform3D = _shutdown[leg_l]
+	var right: Transform3D = _shutdown[leg_r]
+	leg_l.position = left.origin.lerp(Vector3(left.origin.x, 0, 0), loose)
+	leg_r.position = right.origin.lerp(Vector3(right.origin.x, 0, 0), loose)
+	_settle(_foot_l, Vector3.ZERO, loose)
+	_settle(_foot_r, Vector3.ZERO, loose)
+	_settle(arm_l, Vector3(-0.35 * sit - 0.24 * tip, 0.0, 0.37 * sit), loose)
+	_settle(arm_r, Vector3(-0.42 * sit - 0.16 * tip, 0.0, -0.45 * sit), loose)
+	_settle(hand_l, Vector3(0.45 * tip, 0.0, 0.0), loose)
+	_settle(hand_r, Vector3(0.37 * tip, 0.0, 0.0), loose)
+	var swing := ease01((d - 0.28) / 0.28)
+	var swing_r := ease01((d - 0.39) / 0.27)
+	_settle(_door_l, Vector3(0, 1.57 + 0.35 * sin(d * 29.0) * (1.0 - d), 0), swing)
+	_settle(_door_r, Vector3(0, -1.27 + 0.49 * sin(d * 24.0) * (1.0 - d), 0), swing_r)
+	var ram_start: Transform3D = _shutdown[_ram]
+	_ram.position.z = lerpf(ram_start.origin.z, -0.27, loose)
+	var roll := ease01((d - 0.44) / 0.38)
+	var cube_start: Transform3D = _shutdown[_cube]
+	_cube.position = cube_start.origin.lerp(Vector3(-0.1 * side * roll, 1.33 - 0.1 * roll + 0.12 * thud, -0.04 + 0.13 * roll), loose)
+	_settle(_cube, Vector3(0.31 * roll, 0.16 * side * roll, 0.43 * side * roll), loose)
+	_settle(_can, Vector3(-0.24 * tip + 0.52 * thud, 0.0, 0.0), loose)
+	# The five lenses share one material. Lose power in five pulses.
+	var power := clampf((d - 0.09) / 0.65, 0.0, 1.0)
+	var flicker := 1.0 - 0.86 * pow(sin(PI * 5.0 * power), 4.0)
+	_lamp_mat.emission_energy_multiplier = 1.8 * (1.0 - power) * flicker
+	_warn_mat.emission_energy_multiplier = 0.4 * (1.0 - ease01(d / 0.23))
+	_bay_mat.emission_energy_multiplier = 1.2 * (1.0 - ease01(d / 0.9))
