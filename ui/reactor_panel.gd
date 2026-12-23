@@ -250,6 +250,7 @@ static func set_strain(p: Dictionary, id: String, data = null) -> String:
 # --- Building ---
 
 func _ready() -> void:
+	add_to_group(SettingsSync.EDITORS)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if voyager != null:
 		champion_class = voyager.champion_class
@@ -440,7 +441,9 @@ func _center() -> void:
 		return
 	var s := _box.get_combined_minimum_size()
 	_box.size = s
-	_box.position = ((size - s) * 0.5).floor()
+	var fit := minf(1.0, minf(size.x / s.x, size.y / s.y))
+	_box.scale = Vector2.ONE * fit
+	_box.position = ((size - s * fit) * 0.5).floor()
 
 
 func _option(width: float, tip: String) -> OptionButton:
@@ -468,6 +471,7 @@ func _button(text: String) -> Button:
 # --- Page slots ---
 
 func _load_slot(s: int) -> void:
+	_finish_rename()
 	slot = s if s >= 0 and s < pages.size() else -1
 	_selected_slot = slot
 	if slot < 0:
@@ -498,6 +502,7 @@ func _free_name() -> String:
 
 
 func _add_page(from: Dictionary, name: String) -> bool:
+	_finish_rename()
 	if pages.size() >= ReactorPage.rules().page_slots:
 		_hint_text("You have %d pages already. Delete one to make another." % ReactorPage.rules().page_slots, true)
 		return false
@@ -508,15 +513,18 @@ func _add_page(from: Dictionary, name: String) -> bool:
 
 
 func _new_page() -> void:
+	_finish_rename()
 	_add_page(ReactorPage.recommended(champion_class), _free_name())
 
 
 func _copy_page() -> void:
+	_finish_rename()
 	var base := "Recommended" if slot < 0 else String(pages[slot].get("name", "Page"))
 	_add_page(page, (base + " Copy").left(24))
 
 
 func _delete_page() -> void:
+	_finish_rename()
 	if _selected_slot < 0:
 		return
 	pages.remove_at(_selected_slot)
@@ -722,6 +730,6 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()

@@ -71,12 +71,12 @@ cooldown_per_rank = -20.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Afterburn"
-description = "Cinder's dashes leave a burning trail for 3 s that deals 18 (+3 per level after 1) kinetic damage to enemies on it each second. Standing in her own trail recharges Re-Entry 50% faster."
+description = "Cinder's dashes leave a burning trail for 3 s that deals 19 (+3.3 per level after 1) kinetic damage to enemies on it each second. Standing in her own trail recharges Re-Entry 50% faster."
 trigger = "always"
 effect = "afterburn"
 duration = 3.0
-amount = 18.0
-amount_per_level = 3.0
+amount = 19.0
+amount_per_level = 3.3
 damage_type = "kinetic"
 trail_width = 1.6
 recharge_key = "E"

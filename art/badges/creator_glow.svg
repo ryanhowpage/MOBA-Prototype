@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 400 400"><defs>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".35" stop-color="#ffd54f"/><stop offset=".62" stop-color="#d69a1c"/><stop offset="1" stop-color="#7d4d06"/></linearGradient>
+<linearGradient id="g2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#c98a14"/><stop offset="1" stop-color="#5e3903"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#b87a10"/></linearGradient>
+<linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c98a14"/><stop offset="1" stop-color="#6d4304"/></linearGradient>
+<radialGradient id="sp" cx=".5" cy=".42" r=".65"><stop offset="0" stop-color="#5b3fb0"/><stop offset=".5" stop-color="#24164f"/><stop offset="1" stop-color="#0a0718"/></radialGradient>
+<radialGradient id="hot"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#e9fbff"/><stop offset=".55" stop-color="#4fc3f7" stop-opacity=".75"/><stop offset="1" stop-color="#4fc3f7" stop-opacity="0"/></radialGradient>
+<radialGradient id="warm"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe082"/><stop offset="1" stop-color="#ff9d2e" stop-opacity="0"/></radialGradient>
+<linearGradient id="ring" x1="0" x2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset=".5" stop-color="#fff3c4"/><stop offset="1" stop-color="#b99bff"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#4fc3f7" stop-opacity="0"/><stop offset=".5" stop-color="#bfeeff"/><stop offset="1" stop-color="#4fc3f7" stop-opacity="0"/></linearGradient>
+</defs><path d="M226 111a32 32 0 0 1 0 34" fill="none" stroke="#7fe0ff" stroke-width="7" stroke-linecap="round" opacity="1"></path><path d="M174 111a32 32 0 0 0 0 34" fill="none" stroke="#7fe0ff" stroke-width="7" stroke-linecap="round" opacity="1"></path><path d="M246 98a54 54 0 0 1 0 60" fill="none" stroke="#7fe0ff" stroke-width="7" stroke-linecap="round" opacity="0.8"></path><path d="M154 98a54 54 0 0 0 0 60" fill="none" stroke="#7fe0ff" stroke-width="7" stroke-linecap="round" opacity="0.8"></path><circle cx="200" cy="128" r="52" fill="url(#hot)"/></svg>

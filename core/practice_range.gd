@@ -84,9 +84,10 @@ func _start_match() -> void:
 	if not await loading.step(54, "Preparing Training Dummies"):
 		return
 
-	player = _spawn_champion(Game.picked_champion, Game.TEAM_BLUE)
+	player = _spawn_champion(Game.picked_champion, Game.TEAM_BLUE, Vector3.ZERO, AccountProgress.worn_skin(Game.picked_champion))
 	player.is_player = true
 	player.player_name = PlayerProfile.player_name()
+	player.set_meta("ward_look", AccountProgress.worn_style("ward"))
 	player.relic_loadout = Relics.default_loadout(player.data.champion_class)
 	give_spells(player, Game.picked_spells)
 	ReactorPage.assign(player, {} if self is Tutorial else Game.picked_reactor_page)
@@ -111,6 +112,7 @@ func _start_match() -> void:
 	hud.champ = player
 	hud.enemy = dummies[0]
 	add_child(hud)
+	add_child(PerfCounter.new())
 	controller.hud = hud
 	synergies = Synergies.new()
 	add_child(synergies)
@@ -155,7 +157,7 @@ func _prepare_session(hud: Hud) -> void:
 	add_child(panel)
 
 
-## The deck: the Spire's nebula floor and center strip, a docking pad at
+## The arena: the Spire's deck and center strip, a docking pad at
 ## each end (no turrets), a firing line and range rulers by the dummies,
 ## one lane for the bots, and the Spire's rim wall.
 func _build_arena() -> void:
@@ -846,6 +848,8 @@ func _send_range_wave() -> void:
 func kill_all_minions() -> void:
 	for u in Game.units.duplicate():
 		if is_instance_valid(u) and u is Minion:
+			if is_instance_valid(u.stow_rider) and u.stow_rider.stow_carrier == u:
+				StowawayKit.leave(u.stow_rider, false)
 			_remove_range_unit(u)
 
 

@@ -26,9 +26,10 @@ extends RefCounted
 ## Roles: "paint", "paint2", "trim" (the NpcLook body materials restyle()
 ## painted, by color), "part:<path or name>" (the material of that part of
 ## the model, so glow, team light and hit flashes carry over), "rgb:RRGGBB"
-## (a matte color, ink outlined); "+metal" adds a metal finish to a painted
-## role. Painted surfaces shade by the ambient occlusion baked into their
-## vertex colors.
+## (a matte color, ink outlined; "+plain" leaves the outline off for marks
+## lying on another piece); "+metal" adds a metal finish to a painted role.
+## Painted surfaces shade by the ambient occlusion baked into their vertex
+## colors.
 ##
 ## Usage: build the model, NpcLook.restyle() it, then apply(model, id, look)
 ## once, before the model is cached or batched.
@@ -74,7 +75,7 @@ static func apply(model: Node3D, id: String, look: Array = []) -> bool:
 	var pieces: Array = res.get_meta("pieces", [])
 	if pieces.is_empty():
 		return false
-	if res.get_meta("signature", "") != SculptedBody.signature(model, followed_paths(pieces)):
+	if not SculptedBody.matches(res.get_meta("signature", ""), model, followed_paths(pieces)):
 		push_warning("NpcSculpt: %s model changed since its meshes were built; rebuild them" % id)
 		return false
 	# Resolve everything by path before the tree changes.
@@ -157,7 +158,8 @@ static func material(model: Node3D, role: String, look: Array = []) -> Material:
 		var sm := ArtDirection.trim_mat(Color(base.substr(4)))
 		sm.metallic = 0.05
 		sm.roughness = 0.6
-		ArtDirection.add_ink(sm, look[3] if look.size() > 3 else ArtDirection.INK_WIDTH)
+		if not "plain" in bits:
+			ArtDirection.add_ink(sm, look[3] if look.size() > 3 else ArtDirection.INK_WIDTH)
 		mat = sm
 	if not (mat is StandardMaterial3D):
 		return mat

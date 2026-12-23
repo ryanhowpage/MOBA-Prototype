@@ -48,6 +48,13 @@ func _settle(d: StructureDebris, limit := 6.0) -> float:
 func _run() -> void:
 	Game.map_id = MatchSetup.MAP_SPIRE
 	var tw := _tower(Vector3(10, 0, 4))
+	# An energy shield still fading out when the structure falls.
+	var bubble := MeshInstance3D.new()
+	bubble.mesh = SphereMesh.new()
+	var bubble_mat := ShaderMaterial.new()
+	bubble_mat.shader = AbilityFx.BUBBLE_SHADER
+	bubble.material_override = bubble_mat
+	tw.add_child(bubble)
 	var d := StructureDebris.crumble(self, tw)
 	_check(d != null and d.kind == "tower", "a tower leaves debris")
 	_check(not tw.visible, "the tower itself is hidden once its shell takes over")
@@ -58,6 +65,7 @@ func _run() -> void:
 		for mi in shell.get_children():
 			if mi.get_aabb().size.y < 0.15:
 				has_ring = true
+	_check(shell != null and not shell.get_children().any(func(mi): return mi.mesh == bubble.mesh), "a shield bubble is not copied")
 	_check(not has_ring, "flat rings and the range marker are not copied")
 	_check(StructureDebris.busy_near(get_tree(), Vector3(10, 0, 4)), "busy while crumbling")
 	var took := _settle(d)
