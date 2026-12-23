@@ -22,6 +22,7 @@ func _run() -> void:
 	await _short_match()
 	await _guest()
 	await _offline()
+	await _reset()
 	get_tree().quit(_failures)
 
 
@@ -192,3 +193,27 @@ func _offline() -> void:
 	_answers.clear()
 	collection.free()
 	profile.free()
+
+
+func _reset() -> void:
+	preload("res://tests/voyager_unlock_screenshot.gd").sign_in()
+	var state := AccountProgress.current()
+	var boundary := Time.get_unix_time_from_system() + 1.5
+	state.missions.day_ends = boundary
+	state.season.chapters[2].opens = boundary
+	var fresh := state.duplicate(true)
+	fresh.missions.day_ends += 86400
+	fresh.missions.daily[0].text = "New Daily"
+	_answers = [state, fresh]
+	_check(_service.listen(0, "127.0.0.1") == OK, "profile fixture starts")
+	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:%d" % _service.get_local_port())
+	var profile := ProfileScreen.new()
+	profile._chapter = 2
+	add_child(profile)
+	await get_tree().create_timer(2.5).timeout
+	_check(_answers.is_empty() and AccountProgress.current().missions.daily[0].text == "New Daily", "W33: one refresh for simultaneous resets")
+	_check("Opens in" not in profile._missions.get_child(2).get_child(3).text, "W33: newly open chapter")
+	profile.free()
+	_service.stop()
+	_answers.clear()
+	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:1")
