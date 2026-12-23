@@ -1937,6 +1937,13 @@ func _on_effects(effects: Array) -> void:
 					if ev.get("emp", false) and player.projectile_speed <= 0.0:
 						Audio.play_charged_hit(player, player.global_position)
 					continue
+				if ev.get("e") == "belt_stop":
+					# Oort's belt stopped this attack: its drawn copy must not land.
+					for child in get_children():
+						if child is Projectile and not child.belt_stopped and child.source == ev.src and child.target == ev.unit:
+							child.belt_stopped = true
+							break
+					continue
 				if ev.get("e") == "hooked" and ev.get("st") == "monolith:E" and ev.get("src") != null:
 					for child in get_children():
 						if child is Skillshot and child.fx_style == "monolith:E" and child.caster == ev.src:

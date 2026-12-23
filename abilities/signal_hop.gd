@@ -67,6 +67,11 @@ func _process(delta: float) -> void:
 	var to := aim - global_position
 	var d := to.length()
 	var step := speed * delta
+	# An enemy Oort's orbiting shard stops it (and breaks), and a chain ends.
+	if mode != "heal" and not OrbitBelt.belts.is_empty() \
+			and OrbitBelt.blocks(team, global_position, aim if d <= step + 0.15 else global_position + to / d * step, 0.0, visual_only):
+		queue_free()
+		return
 	if d <= step + 0.15:
 		global_position = aim
 		_pop()
