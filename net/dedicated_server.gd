@@ -5096,14 +5096,17 @@ func _watch_state() -> Dictionary:
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	var reveals := {}
 	var respawns := {}
+	var voyagers := {}
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.has_meta("net_id"):
 			continue
+		if u.is_champion and not u.is_pet:
+			voyagers[_id_of(u)] = u
 		if u.revealed_until > Game.match_time:
 			reveals[_id_of(u)] = u.reveal_team_until.duplicate()
 		if u is Champion and not u.alive:
 			respawns[_id_of(u)] = u.respawn_left
-	return {"caps": _sight_caps(-1), "reveals": reveals, "respawns": respawns,
+	var out := {"caps": _sight_caps(-1), "reveals": reveals, "respawns": respawns,
 		"reactor_effects": _reactor_effects(-1),
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
@@ -5112,6 +5115,10 @@ func _watch_state() -> Dictionary:
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
+	if _tick % WatchFeed.EVERY == 0:
+		out["cooldowns"] = WatchFeed.cooldowns(voyagers)
+		out["objectives"] = WatchFeed.objectives()
+	return out
 
 
 ## The held tournament seat a reconnecting `name` takes: its own, or one
