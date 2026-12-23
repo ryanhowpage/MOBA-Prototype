@@ -744,7 +744,7 @@ func _tick_combat(delta: float) -> void:
 	if attack_target != null:
 		if in_attack_range(attack_target):
 			face_point(attack_target.global_position)
-			if _attack_cooldown <= 0.0:
+			if _attack_cooldown <= 0.0 and attack_ready(attack_target):
 				var period := 1.0 / current_attack_speed()
 				_windup_left = period * windup_fraction
 				_attack_cooldown = period
@@ -764,6 +764,12 @@ func _tick_combat(delta: float) -> void:
 
 func _attack_damage_against(_t) -> float:
 	return attack_damage
+
+
+## False holds the next attack while this unit stays in range (a kit that is
+## reloading).
+func attack_ready(_t) -> bool:
+	return true
 
 
 ## Adds extra keys to an attack's "attack" event (towers: their ramp stage).
@@ -823,6 +829,11 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 	_attack_info(t, attack_info)
 	Game.emit_fx("attack", self, null, attack_info)
 	expose_from_cloud()
+	var lost := KitZone.attack_lost(self, t)
+	if lost and self is Champion:
+		(self as Champion).discard_lost_attack(projectile_speed <= 0.0 or instant)
+	if lost and (projectile_speed <= 0.0 or instant):
+		return
 	if projectile_speed <= 0.0 or instant:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
@@ -845,6 +856,7 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		p.crit = crit
 		p.echoes = echoes
 		_setup_projectile(p)
+		p.lost = lost
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
 
