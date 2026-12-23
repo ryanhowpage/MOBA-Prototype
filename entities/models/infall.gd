@@ -187,22 +187,78 @@ func _limb(side: float, shoulder: Vector3, elbow: Vector3, w: float) -> void:
 	f.rotation = f.rotation.lerp(elbow, clampf(w, 0.0, 1.0))
 
 
+# Keep a pose only at a cut. The rest of the transition is evaluated
+# against that fixed pose, including when death interrupts a lunge.
+var _joints: Array[Node3D] = []
+var _from: Array[Transform3D] = []
+var _stone_start := Transform3D.IDENTITY
+var _last_cast := ""
+var _cut := false
+var _drift := 0.0
+var _drag := 0.0
+var _tow := 0.0
+var _clock_hold := 0.0
+var _ring_hold := 0.0
+
+
+func _capture_pose() -> void:
+	if _joints.is_empty():
+		_joints.assign([_body, torso, head, arm_l, arm_r, _fore_l, _fore_r, hand_l, hand_r, _disc])
+		_joints.append_array(_tail)
+		_joints.append_array(_cable)
+		_from.resize(_joints.size())
+	for i in _joints.size():
+		_from[i] = _joints[i].transform
+
+
+func _blend_pose(weight: float) -> void:
+	if weight < 1.0:
+		for i in _joints.size():
+			_joints[i].transform = _from[i].interpolate_with(_joints[i].transform, weight)
+
+
 func _pose(delta: float) -> void:
 	_read_kit()
+	if dying:
+		if death_t == 0.0:
+			_capture_pose()
+			_stone_start = _body.transform * _disc.transform * _rocks.transform
+		return
+	if time == 0.0 or delta == 0.0:
+		_drag = 0.0
+		_tow = 0.0
+		_drift = 0.0
+		_clock_hold = 0.0
+		_ring_hold = 0.0
+		_last_cast = ""
+		_cut = false
+	if cast_pulse > 0.0 and cast_key != _last_cast:
+		_cut = _last_cast != ""
+		if _cut:
+			_capture_pose()
+	_last_cast = cast_key if cast_pulse > 0.0 else ""
+	_clock_hold = move_toward(_clock_hold, _slow, delta * 5.0)
+	_ring_hold = move_toward(_ring_hold, _wide, delta * 3.4)
 	var still := idle_weight()
 	var sc := minf(stride_scale, 1.0)
 	var t := cast_t()
 	var w := cast_env() if cast_pulse > 0.0 and not dying else 0.0
-	var clock := ease01(_slow / 0.4)
+	var clock := ease01(_clock_hold)
+	var ring := ease01(_ring_hold)
+	var drift_delta := delta * (1.0 - 0.88 * clock)
+	_drift += drift_delta
+	_drag = lerpf(_drag, move_blend, 1.0 - exp(-drift_delta * 8.5))
+	_tow = lerpf(_tow, _drag, 1.0 - exp(-drift_delta * 6.0))
 	# Everything loose on her crawls while Slow Clock runs.
 	var pace := lerpf(1.0, 0.12, clock) + 0.5 * move_blend + 1.4 * attack_kick
 	if w > 0.0 and cast_key == "Q":
 		pace += 5.0 * w
 	if w > 0.0 and cast_key == "R" or _wide > 0.0:
-		pace += 1.2
+		pace += 1.2 * (1.0 - clock)
+	pace *= 1.0 - 0.8 * clock
 	_pace = lerpf(_pace, pace, 1.0 - exp(-delta * 9.0))
 	_turn = fposmod(_turn + delta * 1.5 * _pace, TAU * 100.0)
-	var beat := time * 1.6
+	var beat := _drift * 1.6
 	var bob := sin(beat) * still
 	# Hovering: she leans into the way she moves and the cone trails after.
 	_body.position = Vector3(0, WAIST + 0.03 + 0.03 * bob * (1.0 - 0.8 * clock) - 0.02 * sc, 0.0)
@@ -228,39 +284,86 @@ func _pose(delta: float) -> void:
 	_fore_r.rotation = Vector3(-1.15 + 0.06 * bob + 0.35 * move_blend, 0, 0.30)
 	hand_l.rotation = Vector3(0.35, 0, 0)
 	hand_r.rotation = Vector3(0.25, 0, 0)
+	if time > 0.0:
+		var look := flourish() * (1.0 - clock) * (1.0 - ring)
+		var bank := sin(beat * 1.24) * _drag
+		var curl := sin(beat * 0.68)
+		var wake := 1.0 - 0.8 * clock
+		torso.rotation.y = 0.05 * still * sin(beat * 0.34)
+		_body.position.x = 0.045 * curl * still + 0.12 * bank
+		_body.position.y += 0.045 * bob + 0.048 * sin(beat * 1.45) * _drag - 0.042 * look
+		_body.rotation = Vector3(0.40 * move_blend * wake, -0.16 * bank, -0.16 * bank + 0.048 * curl * still)
+		torso.rotation += Vector3(0.24, 0.42, -0.16) * look
+		head.rotation = Vector3(0.08 * bob - 0.36 * move_blend * wake, 0.32 * sin(beat * 0.39) * still, 0.05 * curl)
+		head.rotation += Vector3(0.62, 0.21, 0.28) * ease01(look * 1.5)
+		arm_l.rotation += Vector3(-0.15 * look, 0.0, 0.12 * curl + 0.33 * _drag)
+		_fore_l.rotation.x -= 0.48 * look
+		arm_r.rotation += Vector3(-0.55 * look, 0.16 * look, -0.45 * look - 0.18 * _tow)
+		disc_tilt = TILT + Vector3(0.08 * sin(beat * 0.56) - 0.16 * _drag, 0, 0.085 * cos(beat * 0.44) + 0.21 * look) * ease01(time / 0.32)
+		disc_size = 1.0 + 0.024 * sin(beat * 1.42)
+		tail_x = 0.64 * _drag - 1.04 * (_tow - _drag)
+		tail_z = 0.30 * curl * still + 0.36 * bank
+		cable_x = 0.65 * _tow - 0.45 * (_drag - _tow) + 0.12 * sin(beat - 0.8) * ease01(time / 0.32)
+		cable_z = -0.16 * cos(beat - 0.9) * _tow
+		tail_sway = 0.17 * (1.0 - 0.42 * _drag) * ease01(time / 0.32)
+	# The held forms survive the cast pulse. Give a new action both hands.
+	var hold := (1.0 - maxf(attack_kick, windup_blend)) * (1.0 - w * ease01(t / 0.16))
+	var open := ring * hold
+	var suspended := clock * hold
+	if open > 0.0:
+		var tide := sin(beat * 1.3)
+		_limb(1.0, Vector3(-1.82 + 0.24 * tide, 0, 1.22), Vector3(-0.78, 0, 0.24), open)
+		_limb(-1.0, Vector3(-1.82 - 0.24 * tide, 0, -1.22), Vector3(-0.78, 0, -0.24), open)
+		_body.position.y += (0.14 + 0.05 * tide) * open
+		_body.rotation.z += 0.11 * tide * open
+		disc_tilt = disc_tilt.lerp(Vector3(-0.14, 0, -0.14 * tide), open)
+		disc_size += (0.49 + 0.055 * tide) * open
+		head.rotation.x -= 0.24 * open
+	if suspended > 0.0:
+		_limb(1.0, Vector3(-1.38, 0, 0.97), Vector3(-1.98, 0, -0.06), suspended)
+		_limb(-1.0, Vector3(-1.38, 0, -0.97), Vector3(-1.98, 0, 0.06), suspended)
+		_body.position.y += 0.10 * suspended
+		disc_tilt = disc_tilt.lerp(Vector3(-0.05, 0, 0.02), suspended)
 	# Attack: the arm goes back into the gas, then rakes it across.
 	var kick := attack_kick
-	var free := 1.0 - w
+	var free := 1.0 - ease01(t / 0.16) * w
 	var wind := ease01(windup_blend) * (1.0 - ease01(kick / 0.32)) * free
-	var hit := ease01(kick / 0.8) * free
-	var sweep := 1.0 - kick
-	_limb(-1.0, Vector3(0.55, 0.2, -0.95), Vector3(-0.75, 0, 0.2), wind)
-	_limb(-1.0, Vector3(-1.32, lerpf(-0.45, 0.65, ease01(sweep * 2.2)), 0.12), Vector3(-0.30, 0, 0.1), hit)
-	_limb(1.0, Vector3(-0.75, 0, 0.35), Vector3(-1.2, 0, -0.2), wind)
-	_limb(1.0, Vector3(0.45, 0, 0.75), Vector3(-0.5, 0, 0), hit)
-	torso.rotation.y += -0.45 * wind + lerpf(-0.2, 0.62, ease01(sweep * 2.2)) * hit
-	torso.rotation.x += 0.12 * hit
-	_body.position.z += -0.05 * wind + 0.13 * hit
-	disc_tilt += Vector3(0.10, 0, -0.22) * wind + Vector3(0.16, 0, 0.20) * hit
-	tail_x += -0.12 * wind + 0.25 * hit
-	tail_z += 0.12 * hit
-	cable_x += 0.3 * hit
+	var hit := ease01(kick / 0.74) * free
+	var sweep := ease01((1.0 - kick) / 0.57)
+	var rake := ease01((kick - 0.36) / 0.49) * free
+	_limb(-1.0, Vector3(0.86, 0.12, -0.94), Vector3(-0.86, 0, 0.23), wind)
+	_limb(-1.0, Vector3(-1.21, -0.12 + 0.74 * sweep, 0.20), Vector3(-0.16 - 0.46 * sweep, 0, 0.06), hit)
+	_limb(1.0, Vector3(-0.96, 0, 0.32), Vector3(-1.34, 0, -0.35), wind)
+	_limb(1.0, Vector3(0.68, 0, 1.04), Vector3(-0.42, 0, 0), hit)
+	torso.rotation.y += -0.76 * wind + (0.36 + 0.72 * sweep) * hit
+	torso.rotation.x += 0.38 * hit - 0.08 * wind
+	head.rotation.y -= 0.64 * torso.rotation.y
+	head.rotation.x -= 0.24 * hit
+	_body.position.z += (-0.09 * wind + 0.39 * hit) * (1.0 - move_blend)
+	_body.position.y += 0.065 * wind - 0.048 * hit
+	disc_tilt += Vector3(0.18, 0, -0.46) * wind + Vector3(0.20, 0, 0.38) * hit
+	tail_x += -0.21 * wind + 0.46 * hit
+	tail_z += -0.24 * wind + 0.32 * hit
+	cable_x += 0.44 * hit
 	if w > 0.0:
 		match cast_key:
 			"Q":
 				# Tear Off: from behind the right hip, low through the gas and
 				# out across the front, the whole body unwinding after it.
 				var reach := ease01(t / 0.10)
-				var rip := ease01((t - 0.10) / 0.30)
-				_limb(-1.0, Vector3(lerpf(0.35, -1.12, rip), lerpf(0.35, 0.72, rip), lerpf(-1.15, 0.42, rip)),
+				var rip := ease01((t - 0.065) / 0.16)
+				var unwind := ease01((t - 0.12) / 0.31)
+				_limb(-1.0, Vector3(lerpf(0.87, -1.38, rip), lerpf(0.15, 0.51, rip), lerpf(-0.94, 0.44, rip)),
 						Vector3(lerpf(-0.55, -0.22, rip), 0, 0), reach * w)
 				_limb(1.0, Vector3(0.55, 0, 0.95), Vector3(-0.45, 0, 0), reach * w)
-				torso.rotation.y += lerpf(-0.62, 0.75, rip) * w
-				torso.rotation.x += 0.24 * rip * w
-				head.rotation.y -= lerpf(-0.35, 0.42, rip) * w
+				torso.rotation.y += lerpf(-0.83, 1.12, unwind) * reach * w
+				torso.rotation.x += 0.32 * rip * w
+				_body.rotation.z += (0.23 - 0.51 * unwind) * reach * w
+				_body.position.x += (-0.13 + 0.32 * unwind) * reach * w
+				head.rotation.y -= lerpf(-0.48, 0.67, unwind) * reach * w
 				_body.position.y -= 0.06 * reach * w
-				disc_tilt += Vector3(0.26 * rip, 0, lerpf(-0.30, 0.24, rip)) * w
-				tail_z += lerpf(0.20, -0.30, rip) * w
+				disc_tilt += Vector3(0.26 * rip, 0, lerpf(-0.42, 0.34, rip)) * reach * w
+				tail_z += lerpf(0.24, -0.52, unwind) * reach * w
 				gap = ease01((t - 0.12) / 0.12) * (1.0 - ease01((t - 0.55) / 0.45))
 				gap_at = lerpf(-1.9, 1.1, rip)
 				power += 1.1 * w
@@ -268,9 +371,9 @@ func _pose(delta: float) -> void:
 				hand_r.rotation = Vector3(-0.35, 0, 0) * w
 			"W":
 				# Slow Clock: hands snap up and stop dead, with not a tremble.
-				var snap := ease01(t / 0.12)
-				_limb(1.0, Vector3(-1.05, 0, 0.95), Vector3(-1.75, 0, 0.1), snap * w)
-				_limb(-1.0, Vector3(-1.05, 0, -0.95), Vector3(-1.75, 0, -0.1), snap * w)
+				var snap := ease01(t / 0.16)
+				_limb(1.0, Vector3(-1.45, 0, 0.92), Vector3(-2.22, 0, -0.14), snap * w)
+				_limb(-1.0, Vector3(-1.45, 0, -0.92), Vector3(-2.22, 0, 0.14), snap * w)
 				hand_l.rotation = Vector3(-0.5, 0, 0) * snap * w
 				hand_r.rotation = Vector3(-0.5, 0, 0) * snap * w
 				torso.rotation.x -= 0.10 * snap * w
@@ -282,50 +385,61 @@ func _pose(delta: float) -> void:
 			"E":
 				# Drop In: she tips over and falls head first, then swings
 				# upright as she lands.
-				var tip := ease01(t / 0.16) * (1.0 - ease01((t - 0.62) / 0.30))
+				var tip := ease01(t / 0.20) * (1.0 - ease01((t - 0.47) / 0.36))
 				var land := ease01((t - 0.62) / 0.12) * (1.0 - ease01((t - 0.76) / 0.24))
-				_body.rotation.x += 1.22 * tip
-				_body.position.y += 0.12 * tip - 0.20 * land
+				_body.rotation.x += (1.38 + 0.29 * ease01(t / 0.55)) * tip - 0.24 * land
+				_body.position.y += (0.24 - 0.38 * ease01(t / 0.60)) * tip - 0.08 * land
+				_body.position.z += 0.30 * tip * (1.0 - move_blend)
+				_body.rotation.z -= 0.22 * tip
 				_limb(1.0, Vector3(-2.55, 0, 0.35), Vector3(-0.30, 0, 0), tip)
 				_limb(-1.0, Vector3(-2.55, 0, -0.35), Vector3(-0.30, 0, 0), tip)
 				_limb(1.0, Vector3(-0.35, 0, 1.15), Vector3(-0.55, 0, 0), land)
 				_limb(-1.0, Vector3(-0.35, 0, -1.15), Vector3(-0.55, 0, 0), land)
 				head.rotation.x -= 0.62 * tip
-				tail_x += 0.12 * tip - 0.42 * land
+				tail_x += 0.08 * tip - 0.68 * land
 				disc_tilt = disc_tilt.lerp(Vector3(-0.55, 0, 0), tip)
 				disc_size -= 0.18 * tip
 				disc_size += 0.28 * land
-				cable_x += 0.35 * tip
+				cable_x += -0.28 * tip - 0.45 * land
 				power += 0.5 * tip + 0.9 * land
 				glow += 1.2 * tip
 			"R":
 				# Point Of No Return: a slow gather, then both arms go up and
 				# the disc spreads flat and wide.
 				var gather := ease01(t / 0.18) * (1.0 - ease01((t - 0.20) / 0.16))
-				var rise := ease01((t - 0.18) / 0.26)
+				var rise := ease01((t - 0.06) / 0.34)
+				var spread := ease01((t - 0.035) / 0.17) * w
 				_limb(1.0, Vector3(-0.85, 0, -0.35), Vector3(-1.45, 0, -0.2), gather)
 				_limb(-1.0, Vector3(-0.85, 0, 0.35), Vector3(-1.45, 0, 0.2), gather)
-				_limb(1.0, Vector3(-2.62, 0, 0.62), Vector3(-0.28, 0, 0), rise * w)
-				_limb(-1.0, Vector3(-2.62, 0, -0.62), Vector3(-0.28, 0, 0), rise * w)
+				_limb(1.0, Vector3(-2.77, 0, 0.95 - 0.46 * rise), Vector3(-0.28, 0, 0), rise * w)
+				_limb(-1.0, Vector3(-2.77, 0, -0.95 + 0.46 * rise), Vector3(-0.28, 0, 0), rise * w)
 				torso.rotation.x += 0.30 * gather - 0.20 * rise * w
 				head.rotation.x += 0.25 * gather - 0.30 * rise * w
 				_body.position.y += -0.12 * gather + 0.22 * rise * w
 				disc_tilt = disc_tilt.lerp(Vector3.ZERO, rise * w)
-				disc_size += -0.25 * gather + 0.75 * rise * w
+				disc_size += -0.14 * gather + 0.90 * spread
 				power += 1.0 * rise * w
 				glow += 1.8 * rise * w
 				tail_x -= 0.10 * rise * w
-	if _wide > 0.0 and not dying:
-		disc_size += 0.18 * ease01(_wide / 0.4)
-		power += 0.35
+	if ring > 0.0:
+		disc_size += 0.12 * ring
+		power += 0.35 * ring
 	if stunned:
 		head.rotation += Vector3(0.24, 0, sin(time * 6.0) * 0.10)
 		torso.rotation.x += 0.10
 		disc_tilt.z += 0.18 * sin(time * 5.0)
-	_disc.position.y = disc_y
+	# The leading rim is her weapon. Draw the carrier out around the
+	# trailing edge so the gas still passes through her palm on contact.
+	_disc.position = Vector3(0, disc_y, 0)
+	if rake > 0.0:
+		var arc := 0.68 * sweep
+		disc_tilt = disc_tilt.lerp(Vector3(-_body.rotation.x - 0.035, arc, 0.06), rake)
+		_disc.position += Vector3(sin(arc), 0, cos(arc)) * (1.16 * rake)
+
 	_disc.rotation = disc_tilt
 	_disc.scale = Vector3.ONE * maxf(disc_size, 0.01)
-	_rocks.rotation.y = _turn
+	_disc.scale.z += 1.61 * rake
+	_rocks.transform = Transform3D(Basis(Vector3.UP, _turn), Vector3.ZERO)
 	_gas_mat.set_shader_parameter("turn", _turn)
 	_gas_mat.set_shader_parameter("power", power)
 	_gas_mat.set_shader_parameter("gap", gap)
@@ -335,14 +449,16 @@ func _pose(delta: float) -> void:
 	# Each link of the cone and the cable follows a little later than the last.
 	for i in 4:
 		var lag := beat * 0.9 - i * 0.75
-		var run := gait_phase - i * 0.7
+		var run := beat * 1.24 - i * 0.7
 		_tail[i].rotation = Vector3(tail_x * (0.55 if i == 0 else 0.4) + tail_sway * (0.6 * cos(lag) if time > 0.0 else 0.0),
 				0, tail_z * 0.4 + tail_sway * (sin(lag) * still + sin(run) * sc if time > 0.0 else 0.0))
 	for i in 3:
 		var lag := beat * 0.7 - i * 0.9
-		var loose := (1.0 - 0.9 * clock) if time > 0.0 else 0.0
+		var loose := ease01(time / 0.32) if time > 0.0 else 0.0
 		_cable[i].rotation = Vector3(cable_x * (0.7 if i == 0 else 0.35) + 0.05 * sin(lag) * loose,
-				0, cable_z + (0.08 * cos(lag) + 0.10 * sin(gait_phase - 0.5 * i) * sc) * loose)
+				0, cable_z + (0.15 * cos(lag) + 0.14 * sin(beat * 1.24 - 0.5 * i) * _tow) * loose)
+	if _cut and cast_pulse > 0.0:
+		_blend_pose(ease01(t / 0.18))
 
 
 ## Seconds left of the two timed abilities (0 on a model with no Voyager).
@@ -382,14 +498,22 @@ func _death_extra(d: float) -> void:
 	hand_l.rotation = Vector3.ZERO
 	hand_r.rotation = Vector3.ZERO
 	# The cone buckles, then lies out along the floor in a slack curl.
-	var slack := [0.02, 0.05, 0.06, 0.07]
 	for i in 4:
 		var buckle := sin(PI * clampf((d - 0.12 - i * 0.03) / 0.40, 0.0, 1.0))
-		_tail[i].rotation = Vector3((0.55 if i % 2 == 0 else -0.75) * buckle + slack[i] * fall, 0, 0.30 * fall * death_side * (1.0 if i > 0 else 0.2))
+		_tail[i].rotation = Vector3((0.98 if i % 2 == 0 else -1.32) * buckle + (0.025 + 0.015 * i) * fall, 0, 0.42 * fall * death_side * (1.0 if i > 0 else 0.2))
 	for i in 3:
 		_cable[i].rotation = Vector3(0.55 if i == 0 else 0.22, 0, 0.30 * death_side) * fall
+	_disc.position = Vector3.ZERO
 	_disc.rotation = TILT.lerp(Vector3.ZERO, gone)
 	_disc.scale = Vector3.ONE * maxf(1.0 + 0.22 * seize - 0.96 * gone, 0.02)
 	_gas_mat.set_shader_parameter("power", (1.0 + 1.4 * seize) * (1.0 - gone))
 	_window_mat.emission_energy_multiplier = 2.0 * (1.0 - 0.85 * ease01((d - 0.35) / 0.4))
 	_strand_mat.emission_energy_multiplier = 1.5 * (1.0 - ease01((d - 0.1) / 0.5))
+	_blend_pose(ease01(d / 0.19))
+	# Release the stones in model space before the carrier contracts.
+	# They bounce once and stay scattered around the fallen suit.
+	var drop := clampf((d - 0.09) / 0.31, 0.0, 1.0)
+	var scatter := _stone_start.interpolate_with(Transform3D(Basis(Vector3.UP, _turn + 0.45), Vector3.ZERO), ease01(drop))
+	scatter.origin.y = lerpf(_stone_start.origin.y, 0.036, drop * drop)
+	scatter.origin.y += 0.11 * sin(PI * clampf((d - 0.40) / 0.13, 0.0, 1.0))
+	_rocks.transform = (_body.transform * _disc.transform).affine_inverse() * scatter
