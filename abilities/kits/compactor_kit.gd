@@ -470,10 +470,7 @@ func _bot_fetch_cube(ai) -> bool:
 
 
 func _damage_by(u: Champion) -> float:
-	var total := 0.0
-	for v in MatchStats.of(u).damage_to_champions:
-		total += v
-	return total
+	return u.stats.damage_to_champions_total() if u.stats != null else 0.0
 
 
 func _friends_near(r: float) -> int:

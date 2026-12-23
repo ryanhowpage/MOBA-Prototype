@@ -1688,6 +1688,84 @@
       "recommended": false
     }
   ],
+  "compactor": [
+    {
+      "id": "c07e5bbe4058cd89",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "colossus_frame"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "0695b342d66320fb",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "lifeline_rig",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "recovery_matrix"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "dc67d8e2aef72e5f",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "lifeline_rig",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "b056d379fb18b433",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "polarity_edge",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "88e315e38fa222c7",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "lifeline_rig",
+        "interceptor_harness",
+        "colossus_frame",
+        "gravlock_bulwark",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "957609be1028700c",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "last_stand_aegis",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    }
+  ],
   "cordon": [
     {
       "id": "68e9eb8673c548b4",

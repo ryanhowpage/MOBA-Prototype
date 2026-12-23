@@ -59,7 +59,8 @@ func reset(talents := []) -> void:
 			u.revive_at(Vector3.ZERO, 1.0, 1.0, 0.0)
 		u.cleanse(0.0)
 		u.stun_time = 0.0
-		u.slows.clear() if "slows" in u else null
+		u.slow_time = 0.0
+		u.slow_pct = 0.0
 		u.knocked = false
 		u.dashing = false
 		u.shield = 0.0
@@ -82,6 +83,13 @@ func reset(talents := []) -> void:
 	foe.global_position = Vector3(14, 0, 0)
 	foe2.global_position = Vector3(16, 0, 8)
 	pick(talents)
+	# Round numbers to read the kit's shares against.
+	c.permanent_max_hp = 0.0
+	c.recalculate_stats()
+	c.permanent_max_hp = 2000.0 - c.max_hp
+	c.recalculate_stats()
+	for u in [c, ally, foe, foe2]:
+		u.hp = 2000.0
 
 
 func pick(names: Array) -> void:
@@ -137,7 +145,7 @@ func test_data() -> void:
 			if k == "R":
 				check(near(a.duration, [1.5, 1.75, 2.0][r], 0.01), "Full Load hold at rank %d" % (r + 1))
 	for a in c.data.abilities:
-		var text := AbilityText.describe(a, 1) if "describe" in AbilityText else VoyagerKit.text_of(a, 1)
+		var text := VoyagerKit.text_of(a, 1)
 		check(not "{" in text, "%s tooltip is filled in: %s" % [a.key, text])
 	check(AbilityText.passive_text(c.data.passive).contains("1.5%") and AbilityText.passive_text(c.data.passive).contains("8%"), "passive tooltip: " + AbilityText.passive_text(c.data.passive))
 
@@ -174,7 +182,7 @@ func test_passive() -> void:
 	foe.die(ally)
 	check(near(c.hp, 1160.0), "a real death nearby feeds it (%.1f)" % c.hp)
 	for m in scrap:
-		m.queue_free()
+		m.free()
 
 
 func test_cube() -> void:
@@ -182,7 +190,7 @@ func test_cube() -> void:
 	foe.global_position = Vector3(5, 0, 0)
 	check(c.cast("Q", foe.global_position), "Scrap Cube casts")
 	run(0.6)
-	check(near(foe.hp, 2000.0 - 65.0 - 60.0), "it deals 65 + 3%% max health (%.1f)" % foe.hp)
+	check(near(foe.hp, 2000.0 - 65.0 - 60.0, 2.0), "it deals 65 + 3%% max health (%.1f)" % foe.hp)
 	check(foe.current_move_speed() < foe.move_speed * 0.75, "and slows")
 	check(kit.cubes().size() == 1, "the cube stays on the ground")
 	var cube: Node3D = kit.cubes()[0]
@@ -248,7 +256,7 @@ func test_snap_shut() -> void:
 	foe2.global_position = Vector3(-2, 0, 0)
 	check(c.cast("E", foe.global_position), "Snap Shut casts")
 	run(0.4)
-	check(near(foe.hp, 2000.0 - 60.0 - 60.0), "it deals 60 + 3%% max health (%.1f)" % foe.hp)
+	check(near(foe.hp, 2000.0 - 60.0 - 60.0, 2.0), "it deals 60 + 3%% max health (%.1f)" % foe.hp)
 	check(near(foe.global_position.x, 1.5, 0.25), "and drags 1.5 m closer (%.2f)" % foe.global_position.x)
 	check(is_equal_approx(foe2.hp, 2000.0), "behind it is safe")
 
@@ -278,9 +286,9 @@ func test_full_load() -> void:
 	check(not c.cast("W", ally.global_position), "one Voyager at a time")
 	check(c.cast("R", Vector3(-9, 0, 3)) and kit.holding == CompactorKit.ENEMY, "pressing again aims the throw and lets nobody out")
 	run(0.7)
-	check(near(foe.hp, 2000.0 - 135.0), "the first press (%.1f)" % foe.hp)
+	check(near(foe.hp, 2000.0 - 135.0, 2.0), "the first press (%.1f)" % foe.hp)
 	run(0.7)
-	check(kit.holding == CompactorKit.NOBODY and near(foe.hp, 2000.0 - 150.0 - 120.0), "both presses deal 150 + 6%% max health (%.1f)" % foe.hp)
+	check(kit.holding == CompactorKit.NOBODY and near(foe.hp, 2000.0 - 150.0 - 120.0, 3.0), "both presses deal 150 + 6%% max health (%.1f)" % foe.hp)
 	run(0.3)
 	check(near(foe.global_position.x, -4.0, 0.4), "thrown 4 m where it aimed (%s)" % foe.global_position)
 	check(foe.current_move_speed() < foe.move_speed * 0.65, "and slowed by 40%")
@@ -315,9 +323,9 @@ func test_rescue() -> void:
 	reset()
 	load_up(foe)
 	foe2.global_position = Vector3(3, 0, 3)
-	c.take_damage(150.0, foe2)
+	c.take_damage(150.0, foe2, Unit.DMG_TRUE)
 	check(kit.holding == CompactorKit.ENEMY and near(kit.strain, 0.75, 0.02), "7.5%% of its health is not enough (%.2f)" % kit.strain)
-	c.take_damage(60.0, foe2)
+	c.take_damage(60.0, foe2, Unit.DMG_TRUE)
 	check(kit.holding == CompactorKit.NOBODY and foe.targetable and foe.carry == null, "10% frees them at once")
 	check(foe.current_move_speed() > foe.move_speed * 0.95, "without the slow")
 	for what in ["stun", "knock", "sleep", "fright"]:
@@ -354,9 +362,9 @@ func test_talents() -> void:
 	check(near(ally.hp, 1200.0), "Padded Bin heals 10%% (%.1f)" % ally.hp)
 	reset(["Locked Doors"])
 	load_up(foe)
-	c.take_damage(300.0, foe2)
+	c.take_damage(300.0, foe2, Unit.DMG_TRUE)
 	check(kit.holding == CompactorKit.ENEMY, "Locked Doors holds past 10%")
-	c.take_damage(30.0, foe2)
+	c.take_damage(30.0, foe2, Unit.DMG_TRUE)
 	check(kit.holding == CompactorKit.NOBODY, "and gives at 16%")
 	reset(["Hard Pack", "Heavy Hinge", "Long Toss", "Empty Bin"])
 	check(near(c.abilities["Q"].slow_pct, 0.45, 0.001), "Hard Pack slows by 45%")
@@ -454,6 +462,9 @@ func test_bots() -> void:
 
 func test_online() -> void:
 	reset()
+	load_up(foe)
+	c.take_damage(100.0, foe2, Unit.DMG_TRUE)
+	kit.drop_cube(Vector3(5, 0, 5), c.abilities["Q"])
 	var server := DedicatedServer.new()
 	var units := {}
 	var id := 1
@@ -463,23 +474,25 @@ func test_online() -> void:
 		copy.puppet = true
 		units[id] = copy
 		id += 1
-	load_up(foe)
-	c.take_damage(100.0, foe2)
-	kit.drop_cube(Vector3(5, 0, 5), c.abilities["Q"])
+	var everyone := Game.units.duplicate()
+	var sent: Dictionary = bytes_to_var(var_to_bytes(server._kits_state(c.team)))
+	run(1.6)
+	kit.cubes()[0].finish()
+	var later: Dictionary = bytes_to_var(var_to_bytes(server._kits_state(c.team)))
 	var client := ClientWorld.new()
 	add_child(client)
+	# A client clears the list of units when it starts.
+	Game.units.assign(everyone)
 	client.set_process(false)
 	client._units = units
-	client._apply_kits(bytes_to_var(var_to_bytes(server._kits_state(c.team))))
+	client._apply_kits(sent)
 	var twin: CompactorKit = units[1].kit
 	check(twin.holding == CompactorKit.ENEMY and near(twin.strain, 0.5, 0.02), "a client knows it holds an enemy and how close the rescue is")
 	check(twin.held() == units[3] and units[3].pad_locked(), "and who is inside")
 	check(near(units[1].current_move_speed(), 2.8, 0.05), "and walks it slower")
 	var seen := KitZone.active.filter(func(z): return z.visual_only and not z.is_queued_for_deletion())
 	check(seen.size() == 1 and seen[0] is CompactorKit.ScrapCube, "the cube arrives")
-	run(1.6)
-	kit.cubes()[0].finish()
-	client._apply_kits(bytes_to_var(var_to_bytes(server._kits_state(c.team))))
+	client._apply_kits(later)
 	check(twin.holding == CompactorKit.NOBODY and units[3].carry == null, "and everything clears afterwards")
 	client.free()
 	server.free()

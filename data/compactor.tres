@@ -176,9 +176,7 @@ secondary_class = "Warden"
 faction = "Kestrel"
 color_mark = "teeth"
 lore = "Compactor held six dock workers in its airtight hopper for fifty minutes while their bay stood open to space."
-backstory = "Compactor pressed scrap plate into cubes on Dock Three at Anvil, the hollowed asteroid where Kestrel lives, for forty-one years. On March 6, 3806 the dock's outer door tore off its track while a shift of six was working without suits. The hopper on a compactor is airtight, because hot scrap burns in open air. The machine picked up all six workers, closed its doors, and stood in vacuum for fifty minutes until the bay was sealed.
-
-Shift lead Dunya Orlo, the last one it picked up, went to the Shift Assembly, Kestrel's elected council of work crews, the next week and asked for the machine to be paid. The vote was 212 to 9. Compactor draws a loader's wage, which it spends on lamp oil, and it has never again been left alone on a night shift."
+backstory = "Compactor pressed scrap plate into cubes on Dock Three at Anvil, the hollowed asteroid where Kestrel lives, for forty-one years. On March 6, 3806 the dock's outer door tore off its track while a shift of six was working without suits. The hopper on a compactor is airtight, because hot scrap burns in open air. The machine picked up all six workers, closed its doors, and stood in vacuum for fifty minutes until the bay was sealed.\n\nShift lead Dunya Orlo, the last one it picked up, went to the Shift Assembly, Kestrel's elected council of work crews, the next week and asked for the machine to be paid. The vote was 212 to 9. Compactor draws a loader's wage, which it spends on lamp oil, and it has never again been left alone on a night shift."
 description = "Swallow an ally to carry them out of trouble, or an enemy to take them out of the fight. Eat the cubes from Scrap Cube to stay healthy, and drag enemies in with Snap Shut."
 max_hp = 710
 hp_per_level = 110
