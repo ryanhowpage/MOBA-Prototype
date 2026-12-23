@@ -55,6 +55,7 @@ const VOYAGERS := {
 	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
 	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light",
+	"tardigrade": "home",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -112,6 +113,8 @@ const OWN := {
 	"airlock": [Color("E4EAED"), Color("20252B"), Color("A8E2F5"), 0.2, Color("66798A")],    # gloss white, door steel
 	"launchpad": [Color("A9A69B"), Color("292825"), Color("F2C230"), 0.2, Color("5B5852")],  # concrete, safety yellow
 	"flyby": [Color("413C80"), Color("1A192B"), Color("C8C4FF"), 0.45, Color("C6CCD8")],     # deep indigo, silver
+	# Batch 12.
+	"tardigrade": [Color("6F8C34"), Color("2B2420"), Color("E9DCB4"), 0.9, Color("C4561A")],  # moss hide, claw ivory, harness orange
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
@@ -124,6 +127,7 @@ const SURFACE := {
 	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
 	"sharkbite": "scale", "flashpoint": "canvas",
 	"sapper": "quilt", "airlock": "plates", "launchpad": "brushed", "flyby": "carbon",
+	"tardigrade": "scale",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {
