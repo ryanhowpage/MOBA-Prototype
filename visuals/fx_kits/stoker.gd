@@ -4,8 +4,8 @@ extends FxKit
 ## out of the chimneys, and Burn The Pile sets fire to the lot.
 
 ## Edge, body and heart: a coal fire, redder than a gas flame.
-const FIRE := ["B83208", "FF7A1E", "FFD98A"]
-const HOT := ["F06A14", "FFB347", "FFF6DC"]
+const FIRE := ["C46A0A", "FF9A1E", "FFE3A0"]
+const HOT := ["F0900F", "FFC24A", "FFF6DC"]
 const STEAM := [Color("B9C4CC"), Color("F4F8FA")]
 const COAL := Color("1C1613")
 
@@ -169,7 +169,7 @@ func bed(z) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 14:
 		for p in [[0.0, 0.0], [lerpf(-half, half, (i + 1) / 14.0), far], [lerpf(-half, half, i / 14.0), far]]:
-			st.set_color(Color(0.42, 0.10, 0.02, 0.62) if p[1] == 0.0 else Color(0.20, 0.05, 0.02, 0.5))
+			st.set_color(Color(0.42, 0.20, 0.03, 0.62) if p[1] == 0.0 else Color(0.20, 0.09, 0.02, 0.5))
 			st.add_vertex(Vector3(sin(p[0]) * p[1], 0.03, cos(p[0]) * p[1]))
 	var floor_mat := StandardMaterial3D.new()
 	floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
