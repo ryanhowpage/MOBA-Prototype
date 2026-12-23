@@ -57,9 +57,9 @@ const BETA_SERVER := "64.177.126.159"
 const BETA_SERVER_PORT := 7778
 ## The LIVE server. The main client's Join screen starts filled in with it
 ## when the player has no saved address yet.
-const LIVE_SERVER := "149.28.122.181"
+const LIVE_SERVER := "64.177.8.184"
 ## Where the LIVE server used to be: a saved one of these gives way to LIVE_SERVER.
-const OLD_LIVE_SERVERS: Array[String] = []
+const OLD_LIVE_SERVERS: Array[String] = ["149.28.122.181"]
 const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
 ## How long Host Game keeps retrying its own server. A slow or busy computer

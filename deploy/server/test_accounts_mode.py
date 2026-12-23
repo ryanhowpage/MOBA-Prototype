@@ -71,7 +71,7 @@ class AccountsModeTests(unittest.TestCase):
             self.assertEqual(code, 0, text)
             lines = self.env.read_text().splitlines()
             self.assertEqual(sorted(lines), sorted(["# a note", f"ACCOUNTS_MODE={mode}", "PORT=7777", "MAP=prime",
-                "EXTRA_ARGS=--a --b", "ACCOUNTS_INSTANCE=main", "ACCOUNTS_AUDIENCE=149.28.122.181"]))
+                "EXTRA_ARGS=--a --b", "ACCOUNTS_INSTANCE=main", "ACCOUNTS_AUDIENCE=64.177.8.184"]))
             self.assertIn(f"are {mode} on the running server and {mode} in", self.run_script()[1])
         before = (self.root / "invocation").read_text()
         self.assertIn("already off", self.run_script("off")[1])
