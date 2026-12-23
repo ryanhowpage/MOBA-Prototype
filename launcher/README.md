@@ -6,7 +6,14 @@ side by side next to the launcher (`games\main`, `games\beta`), so switching
 never re-downloads anything. Players get the launcher once (it fits on
 Discord) and it keeps itself and the game up to date from then on.
 
-What it does when you press the button:
+The launcher checks for game updates when it opens, when you switch versions,
+when the game closes, and every five minutes while idle. It checks again when
+you press the main button. If **Play** finds a new build, it shows **Update**
+and the download size. Press **Update** to install the latest build, then
+**Play** to start it. If the server does not respond within eight seconds,
+you can still play the installed game.
+
+How installation works
 
 1. Reads the channel's manifest from the update server: the build's version,
    patch notes, and every file with its size and SHA-256 hash.
@@ -16,7 +23,7 @@ What it does when you press the button:
 4. Refuses to swap files while that version of the game is running.
 5. Moves the new files into place, removes files the old build had and the new
    one doesn't (never settings, replays or anything else it didn't install),
-   then starts the game.
+   then offers **Play**.
 
 If the server can't be reached, **Play Installed** still starts what's there.
 **Verify Game Files** re-hashes every installed file of the picked version and

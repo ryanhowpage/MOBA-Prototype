@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
@@ -22,9 +23,8 @@ import (
 	"relaylauncher/updater"
 )
 
-// Pressing the button on an out-of-date install only updates; the game
-// starts on the next press (Play).
-func TestUpdateDoesNotLaunch(t *testing.T) {
+func testGame(t *testing.T) (string, []string) {
+	t.Helper()
 	exe := "#!/bin/sh\nexit 0\n"
 	var args []string
 	if runtime.GOOS == "windows" {
@@ -35,6 +35,13 @@ func TestUpdateDoesNotLaunch(t *testing.T) {
 		exe = string(bin)
 		args = []string{"-test.run=^$"}
 	}
+	return exe, args
+}
+
+// Pressing the button on an out-of-date install only updates; the game
+// starts on the next press (Play).
+func TestUpdateDoesNotLaunch(t *testing.T) {
+	exe, args := testGame(t)
 	sum := sha256.Sum256([]byte(exe))
 	sha := hex.EncodeToString(sum[:])
 	m := updater.Manifest{Format: 1, Channel: "beta", Version: "b1", Exe: "Game.exe", Args: args,
@@ -632,5 +639,200 @@ func TestAccountDEVAccess(t *testing.T) {
 				t.Fatal("installed files were removed")
 			}
 		})
+	}
+}
+
+// The first manifest request can be held while a second request finishes.
+type buildServer struct {
+	version atomic.Int32
+	pause   atomic.Bool
+	asked   chan struct{}
+	release chan struct{}
+}
+
+func installedApp(t *testing.T) (*App, *buildServer) {
+	t.Helper()
+	exe, args := testGame(t)
+	sum := sha256.Sum256([]byte(exe))
+	game := updater.File{Path: "Game.exe", Size: int64(len(exe)), SHA256: hex.EncodeToString(sum[:])}
+	b := &buildServer{asked: make(chan struct{}), release: make(chan struct{})}
+	b.version.Store(1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, game.SHA256) {
+			io.WriteString(w, exe)
+			return
+		}
+		if r.URL.Path != "/channels/main/manifest.json" {
+			for i := 1; i <= 4; i++ {
+				data := strings.Repeat("x", i)
+				h := sha256.Sum256([]byte(data))
+				if strings.HasSuffix(r.URL.Path, hex.EncodeToString(h[:])) {
+					io.WriteString(w, data)
+					return
+				}
+			}
+			http.NotFound(w, r)
+			return
+		}
+		n := int(b.version.Load())
+		if b.pause.Swap(false) {
+			close(b.asked)
+			select {
+			case <-b.release:
+			case <-time.After(5 * time.Second):
+				return
+			case <-r.Context().Done():
+				return
+			}
+		}
+		if n == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		v := strconv.Itoa(n)
+		h := sha256.Sum256([]byte(strings.Repeat("x", n)))
+		json.NewEncoder(w).Encode(updater.Manifest{Format: 1, Channel: "main", Version: v, Exe: game.Path, Args: args,
+			Notes: []updater.Note{{Title: v}}, News: &updater.News{Headline: v},
+			Files: []updater.File{game, {Path: "build.txt", Size: int64(n), SHA256: hex.EncodeToString(h[:])}}})
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.Refresh()
+	a.Press()
+	if v := a.View(); v.Button != "Play" || v.Installed != "1" {
+		t.Fatalf("setup: %+v", v)
+	}
+	return a, b
+}
+
+func TestPlayOffersUpdateAndInstallChecksAgain(t *testing.T) {
+	a, b := installedApp(t)
+	c := a.channels["main"]
+	b.version.Store(2)
+	a.Press()
+	if v := a.View(); v.Button != "Update" || !v.CanPress || v.Installed != "1" || v.Latest != "2" || !strings.Contains(v.Status, updater.SizeText(2)) || !strings.Contains(v.Status, "newer") || c.Running() {
+		t.Fatalf("stale play: %+v", v)
+	}
+	b.version.Store(3)
+	a.Press()
+	got, err := os.ReadFile(filepath.Join(c.InstallDir, "build.txt"))
+	if v := a.View(); err != nil || string(got) != "xxx" || v.Installed != "3" || v.Latest != "3" || v.Button != "Play" || c.Running() {
+		t.Fatalf("stale update: %+v, file %q, %v", v, got, err)
+	}
+	b.version.Store(4)
+	a.Press()
+	b.version.Store(3)
+	a.Press()
+	if v := a.View(); v.Button != "Play" || v.Busy || c.Running() {
+		t.Fatalf("withdrawn update launched: %+v", v)
+	}
+}
+
+func TestDisconnectedPlay(t *testing.T) {
+	a, _ := installedApp(t)
+	c := a.channels["main"]
+	a.mu.Lock()
+	c.BaseURL = ""
+	a.mu.Unlock()
+	a.Press()
+	if v := a.View(); v.Button != "Running" {
+		t.Fatalf("disconnected Play: %+v", v)
+	}
+	waitForExit(t, c)
+}
+
+func TestOfflinePlayAndUpdate(t *testing.T) {
+	a, b := installedApp(t)
+	b.version.Store(2)
+	a.Press()
+	b.version.Store(0)
+	a.Press()
+	if v := a.View(); v.Button != "Play Installed" || !v.CanPress || !v.Bad || v.Busy {
+		t.Fatalf("unpublished update: %+v", v)
+	}
+	a.Press()
+	if v := a.View(); v.Button != "Running" {
+		t.Fatalf("offline Play Installed: %+v", v)
+	}
+	waitForExit(t, a.channels["main"])
+}
+
+func TestPlayManifestTimeout(t *testing.T) {
+	a, b := installedApp(t)
+	a.manifestTimeout = 150 * time.Millisecond
+	b.pause.Store(true)
+	defer close(b.release)
+	start := time.Now()
+	a.Press()
+	select {
+	case <-b.asked:
+	default:
+		t.Fatal("Play skipped the manifest")
+	}
+	if v := a.View(); v.Button != "Running" || time.Since(start) > 3*time.Second {
+		t.Fatalf("slow Play: %+v after %s", v, time.Since(start))
+	}
+	waitForExit(t, a.channels["main"])
+}
+
+func TestQuietCheck(t *testing.T) {
+	a, b := installedApp(t)
+	before := a.View()
+	a.quietCheck()
+	if !reflect.DeepEqual(before, a.View()) {
+		t.Fatal("unchanged check replaced the install message")
+	}
+	b.version.Store(0)
+	a.quietCheck()
+	if !reflect.DeepEqual(before, a.View()) {
+		t.Fatal("failed check changed the view")
+	}
+	a.Refresh()
+	if a.View().Button != "Play Installed" {
+		t.Fatal("expected offline play")
+	}
+	b.version.Store(1)
+	a.quietCheck()
+	if v := a.View(); v.Button != "Play" || v.Bad {
+		t.Fatalf("did not recover: %+v", v)
+	}
+	b.version.Store(2)
+	a.quietInterval = 10 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); a.watchUpdates(ctx) }()
+	defer func() { cancel(); <-done }()
+	for end := time.Now().Add(3 * time.Second); a.View().Button != "Update" && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	v := a.View()
+	if v.Button != "Update" || v.Busy || v.Latest != "2" || v.News == nil || v.News.Headline != "2" || len(v.Notes) != 1 || v.Notes[0].Title != "2" || !strings.Contains(v.Versions[0].State, updater.SizeText(2)) {
+		t.Fatalf("quiet update: %+v", v)
+	}
+}
+
+func TestPressDuringQuietCheck(t *testing.T) {
+	a, b := installedApp(t)
+	b.version.Store(2)
+	b.pause.Store(true)
+	done := make(chan struct{})
+	go func() { defer close(done); a.quietCheck() }()
+	select {
+	case <-b.asked:
+	case <-time.After(3 * time.Second):
+		close(b.release)
+		t.Fatal("probe did not start")
+	}
+	if v := a.View(); v.Button != "Play" || v.Busy || v.News == nil || v.News.Headline != "1" {
+		t.Errorf("probe flickered: %+v", v)
+	}
+	b.version.Store(3)
+	a.Press()
+	pressed := a.View()
+	close(b.release)
+	<-done
+	if pressed.Button != "Update" || pressed.Latest != "3" || !reflect.DeepEqual(pressed, a.View()) {
+		t.Fatalf("click dropped or stale result applied: %+v -> %+v", pressed, a.View())
 	}
 }
