@@ -132,11 +132,11 @@ def fall(r):
     # Both engines cough and run down, the belly meets the deck at 1.0 s and grinds to a stop.
     d = 1.05
     die = engine(r, d, line(d, (0, 190), (0.3, 150), (0.5, 170), (d, 48)), [(0, 1), (0.25, 0.7), (0.34, 0.1), (0.42, 0.8), (0.62, 0.2), (0.7, 0.55), (d, 0)], 0.8)
-    coughs = mix(*[at(mix(smack(r, 0.06, 200, 1800, 0.016), ignite(r, 0.2, 0.4)), t) * k for t, k in ((0.1, 0.8), (0.36, 0.9), (0.66, 0.6))])
+    coughs = mix(*[at(mix(smack(r, 0.06, 200, 1800, 0.016), ignite(r, 0.2, 0.4)), t) * k for t, k in ((0.1, 0.45), (0.36, 0.55), (0.66, 0.4))])
     slam = mix(blast(r, 0.6, 120, 46, 0.13), strike(r, "plate", 210, 0.6, 0.9, 0.7), strike(r, "steel", 540, 0.4, 0.8, 0.4) * 0.5, smack(r, 0.1, 200, 4000, 0.02))
     scrape = bp(white(r, 0.6), 600, 3400) * slow(r, 0.6, 45, 0.15, 1.0) * line(0.6, (0, 1), (0.6, 0)) * 0.7
     bits = mix(*[at(casing(r, 1.5), 1.15 + 0.13 * i) * (0.4 - 0.07 * i) for i in range(4)])
-    return room(r, mix(die, coughs, whoosh(r, 0.6, 900, 260, 0.5) * 0.4, at(slam, 1.0) * 1.2, at(scrape, 1.04), bits, at(gas(r, 0.6, 2200, 0.7), 1.2) * 0.35), "deck")
+    return room(r, mix(die, coughs, whoosh(r, 0.6, 900, 260, 0.5) * 0.4, at(slam, 1.0) * 1.7, at(scrape, 1.04), bits, at(gas(r, 0.6, 2200, 0.7), 1.2) * 0.35), "deck")
 
 
 @sound("bodies/wingman_loop", "loop", 1, True)
