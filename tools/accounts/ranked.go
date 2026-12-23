@@ -914,7 +914,7 @@ func (s *service) rankedReply(a account, channel string) (map[string]any, error)
 			}
 		}
 		pair["members"], pair["leader"] = members, a.ID == p.members[0]
-	} else if invite, ok := q.invites[k]; ok && now < invite.until {
+	} else if invite, ok := q.invites[k]; ok && now < invite.until && now-q.seen[rankedKey(channel, invite.from)] <= s.rules.Queue.GoneSeconds {
 		pair["invite"] = name(invite.from)
 	}
 	out["pair"] = pair
@@ -1180,7 +1180,7 @@ func (s *service) rankedPairing(_ context.Context, a account, channel string, r 
 		delete(q.invites, k)
 		fk := rankedKey(channel, invite.from)
 		party := q.parties[fk]
-		if !ok || now >= invite.until || q.waiting[fk] != nil || party != nil && (party.members[0] != invite.from || len(party.members) >= s.rules.Unranked.Party) {
+		if !ok || now >= invite.until || now-q.seen[fk] > s.rules.Queue.GoneSeconds || q.waiting[fk] != nil || party != nil && (party.members[0] != invite.from || len(party.members) >= s.rules.Unranked.Party) {
 			return fail(409, "no_invite", "That invite has run out.")
 		}
 		q.leaveParty(k)

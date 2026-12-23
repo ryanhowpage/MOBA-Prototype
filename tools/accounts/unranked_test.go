@@ -276,6 +276,24 @@ func TestMatchEmptied(t *testing.T) {
 	}
 }
 
+func TestInviteFromDepartedLeader(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	f.me(1)
+	f.call(0, "POST", "pair", map[string]string{"action": "invite", "name": "Pilot B"}, 200)
+	if f.me(1).Pair.Invite == "" {
+		t.Fatal("missing live invite")
+	}
+	f.time = f.time.Add(30 * time.Second)
+	f.tick()
+	if f.me(1).Pair.Invite != "" {
+		t.Fatal("offline leader still advertised")
+	}
+	f.call(1, "POST", "pair", map[string]string{"action": "accept"}, 409)
+	if len(f.me(1).Pair.Members) != 0 {
+		t.Fatal("party created with an offline leader")
+	}
+}
+
 func TestPartyBlocked(t *testing.T) {
 	f := unrankedSetup(t, 2)
 	f.me(1)
