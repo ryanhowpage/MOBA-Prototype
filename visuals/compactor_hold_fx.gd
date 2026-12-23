@@ -42,12 +42,10 @@ func _ready() -> void:
 	_bar_mat = dial(WARN, true)
 	_bar_mat.render_priority = 2
 	_bar.material_override = _bar_mat
-	_bar.position.y = 3.35
 	_face = Sprite3D.new()
 	_face.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_face.shaded = false
 	_face.render_priority = 2
-	_face.position.y = 4.45
 	_beam = AbilityFx.Spin.new()
 	_beam.rate = 7.0
 	_beam.position = Vector3(0, 1.75, 0)
@@ -78,8 +76,15 @@ func follow(c: Champion, who: Champion, holding: int, strain: float) -> bool:
 	_ring_mat.set_shader_parameter("back", Game.team_color(c.team))
 	_ring_mat.set_shader_parameter("col", WARN if enemy else FxCatalog.recipe("compactor:W").accent)
 	_ring.scale = Vector3.ONE * pop
+	# Stacked on the name plate, which keeps its size on screen as you zoom.
+	var plate: Label3D = c._name_label
+	var k := plate.scale.y if plate != null else 1.0
+	var top := (plate.position.y if plate != null else c.bar_height_offset + 0.35) + 0.32 * k
+	_bar.position.y = top
+	_bar.scale = Vector3(1.5, 0.2, 1.0) * k
+	_face.position.y = top + (0.55 if enemy else 0.4) * k
 	if _face.texture != null:
-		_face.pixel_size = 0.72 * pop / _face.texture.get_width()
+		_face.pixel_size = 0.72 * k * pop / _face.texture.get_width()
 	_bar.visible = enemy
 	_bar_mat.set_shader_parameter("fill", strain)
 	_beam.visible = enemy
