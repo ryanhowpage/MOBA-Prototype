@@ -52,7 +52,11 @@ func _run() -> void:
 
 	for f in DirAccess.get_files_at(_into) if DirAccess.dir_exists_absolute(_into) else []:
 		DirAccess.remove_absolute(_into + "/" + f)
-	var names := await ReplayFetch.names(self, "127.0.0.1", _port)
+	var names = await ReplayFetch.names(self, "127.0.0.1", _port)
+	if not names is Array:
+		_check(false, "the share returned a replay list")
+		_finish()
+		return
 	_check(rows is Array and names.size() == rows.size() and ReplayShare.valid_name(names[0]), "Match History sees the shared replays (%d)" % names.size())
 	var one := await _fetch(names[0])
 	_check(one == [1, ""] and FileAccess.file_exists(_into + "/" + names[0]), "one replay downloads by its name (%s)" % [one])

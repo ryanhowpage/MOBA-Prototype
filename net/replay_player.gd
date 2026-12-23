@@ -62,14 +62,34 @@ var _index := ReplayIndex.new()
 var _task := -1
 
 
-## Loads `path` and starts playing it. Returns "" or why it can't.
-static func play(tree: SceneTree, path: String, at := -1.0) -> String:
-	var data := ReplayRecorder.load_file(path)
+## Check before leaving the current connection or replacing a local copy.
+static func playback_error(data: Dictionary) -> String:
 	if data.is_empty():
 		return "That file isn't a replay this build can read."
 	var h: Dictionary = data.header
 	if int(h.get("protocol", -1)) != DedicatedServer.PROTOCOL_VERSION:
 		return "This replay was recorded with network protocol %s; this build is %d." % [h.get("protocol", "?"), DedicatedServer.PROTOCOL_VERSION]
+	var welcomed := false
+	for m in data.messages:
+		var args = m[2]
+		if m[1] == "_welcome":
+			if not (args is Array and args.size() >= 2 and args[0] == 0 and args[1] == -1):
+				break
+			welcomed = true
+		elif welcomed and m[1] == "_snapshot" and args is Array and args.size() == 2 \
+				and args[0] is int and args[1] is PackedByteArray \
+				and not DedicatedServer.unpack_rows(args[1], {}).is_empty():
+			return ""
+	return "This replay is incomplete. It has no playable opening."
+
+
+## Loads `path` and starts playing it. Returns "" or why it can't.
+static func play(tree: SceneTree, path: String, at := -1.0) -> String:
+	var data := ReplayRecorder.load_file(path)
+	var error := playback_error(data)
+	if error != "":
+		return error
+	var h: Dictionary = data.header
 	var old := tree.root.get_node_or_null(NODE_NAME)
 	if old != null:
 		old.free()
