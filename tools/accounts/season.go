@@ -154,8 +154,8 @@ type seasonEarned struct {
 
 // earnSeason adds XP to the pass and hands over what the new tiers give.
 // The caller pays the Credits. Nil while no season runs.
-func (s *service) earnSeason(tx *sql.Tx, a account, channel string, xp int) (*seasonEarned, error) {
-	x, now := &s.prog.Season, s.now().Unix()
+func (s *service) earnSeason(tx *sql.Tx, a account, channel string, xp int, now int64) (*seasonEarned, error) {
+	x := &s.prog.Season
 	if x.ends(channel, now) == 0 {
 		return nil, nil
 	}

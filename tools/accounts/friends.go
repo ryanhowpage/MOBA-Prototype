@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS friend_removed(account_id TEXT NOT NULL REFERENCES ac
 CREATE TABLE IF NOT EXISTS discord_links(account_id TEXT PRIMARY KEY REFERENCES accounts(id),refresh BLOB NOT NULL,synced_at INTEGER NOT NULL);
 `
 
+const visibleIncoming = "r.to_id=?1 AND NOT EXISTS(SELECT 1 FROM friend_blocks b WHERE b.account_id=?1 AND b.blocked_id=r.from_id)"
+
 const (
 	maxFriends      = 300
 	maxRequests     = 50
@@ -267,7 +269,7 @@ func (s *service) socialReply(a account, channel string, full bool) (map[string]
 	if e != nil {
 		return nil, e
 	}
-	incoming, e := s.people(channel, "SELECT a.id,a.display_name,r.at,'',0 FROM friend_requests r JOIN accounts a ON a.id=r.from_id WHERE r.to_id=?1 AND NOT EXISTS(SELECT 1 FROM friend_blocks b WHERE b.account_id=?1 AND b.blocked_id=r.from_id) ORDER BY r.at DESC", a.ID)
+	incoming, e := s.people(channel, "SELECT a.id,a.display_name,r.at,'',0 FROM friend_requests r JOIN accounts a ON a.id=r.from_id WHERE "+visibleIncoming+" ORDER BY r.at DESC", a.ID)
 	if e != nil {
 		return nil, e
 	}
@@ -532,7 +534,7 @@ func (s *service) changeFriend(tx *sql.Tx, me, other, action string) error {
 		if e != nil {
 			return e
 		}
-		in, e := count(tx, "SELECT COUNT(*) FROM friend_requests WHERE to_id=?", other)
+		in, e := count(tx, "SELECT COUNT(*) FROM friend_requests r WHERE "+visibleIncoming, other)
 		if e != nil {
 			return e
 		}

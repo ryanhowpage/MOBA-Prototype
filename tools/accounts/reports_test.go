@@ -63,6 +63,21 @@ func (f *fixture) finish(match string, a, b sessionResult, chat []any, replaced 
 		"teams": []any{map[string]any{"team": 0, "players": []any{row(a, false)}}, map[string]any{"team": 1, "players": []any{row(b, true)}}}}), 201)
 }
 
+func TestReportLatestSharedMatch(t *testing.T) {
+	f := setup(t, true)
+	a, b, c := f.as("1", "Ada"), f.as("2", "Bix"), f.as("3", "Cyd")
+	f.playChat(a, b, nil)
+	f.report(a, fields{"id": b.Account.ID, "reason": "chat"}, 201)
+	f.time = f.time.Add(time.Minute)
+	latest := matchID()
+	f.finish(latest, a, c, nil, fields{"account": b.Account.ID, "name": "Comet", "team": 1})
+	f.report(a, fields{"id": b.Account.ID, "reason": "chat"}, 201)
+	f.report(b, fields{"id": a.Account.ID, "reason": "chat"}, 201)
+	if n, e := count(f.s.db, "SELECT COUNT(*) FROM reports WHERE match_id=?", latest); e != nil || n != 2 {
+		t.Fatal("reports linked to latest match", n, e)
+	}
+}
+
 func TestReportPlayer(t *testing.T) {
 	f := setup(t, true)
 	admin := f.as("1234", "Boss")

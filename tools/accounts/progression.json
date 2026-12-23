@@ -119,7 +119,7 @@
       {"id": "win_1", "text": "Win A Match", "goal": 1, "metric": "win"},
       {"id": "wards_10", "text": "Place 10 Wards", "goal": 10, "metric": "wards_placed"},
       {"id": "assists_12", "text": "Get 12 Assists", "goal": 12, "metric": "assists"},
-      {"id": "towers_3", "text": "Help Destroy 3 Towers", "goal": 3, "metric": "towers"},
+      {"id": "towers_3", "text": "Help Destroy 3 Towers Or Gates", "goal": 3, "metric": "towers"},
       {"id": "objectives_2", "text": "Help Take 2 Map Objectives", "goal": 2, "metric": "objectives"},
       {"id": "farm_200", "text": "Defeat 200 Minions And Monsters", "goal": 200, "metric": "farm"},
       {"id": "rotation_1", "text": "Finish A Match With A Voyager From This Week's Rotation", "goal": 1, "metric": "match", "rotation": true},
@@ -139,7 +139,7 @@
       {"id": "assists_60", "text": "Get 60 Assists", "goal": 60, "metric": "assists"},
       {"id": "wards_50", "text": "Place 50 Wards", "goal": 50, "metric": "wards_placed"},
       {"id": "objectives_8", "text": "Help Take 8 Map Objectives", "goal": 8, "metric": "objectives"},
-      {"id": "towers_15", "text": "Help Destroy 15 Towers", "goal": 15, "metric": "towers"},
+      {"id": "towers_15", "text": "Help Destroy 15 Towers Or Gates", "goal": 15, "metric": "towers"},
       {"id": "takedowns_80", "text": "Get 80 Kills Or Assists", "goal": 80, "metric": "takedowns"},
       {"id": "damage_150000", "text": "Deal 150,000 Damage To Voyagers", "goal": 150000, "metric": "damage"},
       {"id": "monsters_200", "text": "Defeat 200 Jungle Monsters", "goal": 200, "metric": "monsters"},
@@ -216,7 +216,7 @@
         {"id": "s1_2c", "text": "Get 40 Assists", "goal": 40, "metric": "assists"}
       ]},
       {"name": "Heavy Lifting", "reward": {"kind": "credits", "credits": 150}, "missions": [
-        {"id": "s1_3a", "text": "Help Destroy 15 Towers", "goal": 15, "metric": "towers"},
+        {"id": "s1_3a", "text": "Help Destroy 15 Towers Or Gates", "goal": 15, "metric": "towers"},
         {"id": "s1_3b", "text": "Help Take 8 Map Objectives", "goal": 8, "metric": "objectives"},
         {"id": "s1_3c", "text": "Defeat 800 Minions And Monsters", "goal": 800, "metric": "farm"}
       ]},
