@@ -648,6 +648,7 @@ type buildServer struct {
 	pause   atomic.Bool
 	asked   chan struct{}
 	release chan struct{}
+	broken  atomic.Bool // game file downloads fail
 }
 
 func installedApp(t *testing.T) (*App, *buildServer) {
@@ -658,6 +659,10 @@ func installedApp(t *testing.T) (*App, *buildServer) {
 	b := &buildServer{asked: make(chan struct{}), release: make(chan struct{})}
 	b.version.Store(1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if b.broken.Load() && strings.HasPrefix(r.URL.Path, "/objects/") {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, game.SHA256) {
 			io.WriteString(w, exe)
 			return
@@ -834,5 +839,46 @@ func TestPressDuringQuietCheck(t *testing.T) {
 	<-done
 	if pressed.Button != "Update" || pressed.Latest != "3" || !reflect.DeepEqual(pressed, a.View()) {
 		t.Fatalf("click dropped or stale result applied: %+v -> %+v", pressed, a.View())
+	}
+}
+
+// Damage that keeps a file's size and time is only seen by Verify, so Try
+// Again after a failed repair must look for it the same way.
+func TestTryAgainFinishesRepair(t *testing.T) {
+	a, b := installedApp(t)
+	c := a.channels["main"]
+	file := filepath.Join(c.InstallDir, "build.txt")
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("y"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(file, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	b.broken.Store(true)
+	a.Verify()
+	if v := a.View(); v.Button != "Try Again" {
+		t.Fatalf("failed repair: %+v", v)
+	}
+	b.broken.Store(false)
+	a.Press()
+	got, _ := os.ReadFile(file)
+	if v := a.View(); string(got) != "x" || v.Button != "Play" || v.Busy || c.Running() {
+		t.Fatalf("not repaired: file %q, %+v", got, v)
+	}
+}
+
+func TestMissingFileIsNotANewerBuild(t *testing.T) {
+	a, _ := installedApp(t)
+	c := a.channels["main"]
+	if err := os.Remove(filepath.Join(c.InstallDir, "build.txt")); err != nil {
+		t.Fatal(err)
+	}
+	a.Press()
+	if v := a.View(); v.Button != "Update" || strings.Contains(v.Status, "newer") || c.Running() {
+		t.Fatalf("missing file: %+v", v)
 	}
 }

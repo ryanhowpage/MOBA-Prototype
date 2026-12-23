@@ -83,23 +83,26 @@ type App struct {
 	manifestTimeout time.Duration
 	quietInterval   time.Duration
 	channelMu       sync.Mutex // serializes channel operations with changes to account grants
-	manualCode      string
-	accounts        *accountClient
-	flowMu          sync.Mutex
-	cancelLogin     context.CancelFunc
-	mu              sync.Mutex
-	dir             string
-	channels        map[string]*updater.Channel
-	view            View
-	checkErr        map[string]error
-	rows            map[string]string // version list states by channel, guarded by mu
-	othersBusy      bool              // checkOthers is running, guarded by mu
-	othersAgain     bool              // and should run once more when it's done
-	betaCode        string
-	push            func(View)  // sends the view to the window
-	runMu           sync.Mutex  // guards the last-run record on disk
-	crash           crashReport // what Send Report would send, guarded by mu
-	crashQueue      []pendingCrash
+	// repair marks versions where Verify found damage it couldn't fix yet.
+	// Only a full re-hash finds it again. Guarded by channelMu.
+	repair      map[string]bool
+	manualCode  string
+	accounts    *accountClient
+	flowMu      sync.Mutex
+	cancelLogin context.CancelFunc
+	mu          sync.Mutex
+	dir         string
+	channels    map[string]*updater.Channel
+	view        View
+	checkErr    map[string]error
+	rows        map[string]string // version list states by channel, guarded by mu
+	othersBusy  bool              // checkOthers is running, guarded by mu
+	othersAgain bool              // and should run once more when it's done
+	betaCode    string
+	push        func(View)  // sends the view to the window
+	runMu       sync.Mutex  // guards the last-run record on disk
+	crash       crashReport // what Send Report would send, guarded by mu
+	crashQueue  []pendingCrash
 	// noCrashReports is Don't Ask Again, guarded by mu.
 	noCrashReports bool
 }
@@ -138,7 +141,7 @@ func baseURL(dir string) string {
 func NewApp(dir string) *App {
 	a := &App{
 		dir: dir, manifestTimeout: 8 * time.Second, quietInterval: 5 * time.Minute,
-		channels: map[string]*updater.Channel{}, checkErr: map[string]error{}, rows: map[string]string{},
+		repair: map[string]bool{}, channels: map[string]*updater.Channel{}, checkErr: map[string]error{}, rows: map[string]string{},
 	}
 	a.accounts = newAccountClient(dir)
 	a.view.Player = a.accounts.Player
@@ -507,6 +510,8 @@ func (a *App) checked(v *View, c *updater.Channel, result checkResult) {
 		v.Button, v.Status = "Play", "Up to date."
 	case have == "":
 		v.Button, v.Status = "Install", updater.SizeText(c.NeededBytes)+" to download."
+	case have == c.Manifest.Version:
+		v.Button, v.Status = "Update", "Some game files need repair. "+updater.SizeText(c.NeededBytes)+" to download."
 	default:
 		v.Button = "Update"
 		v.Status = "A newer build is available. " + updater.SizeText(c.NeededBytes) + " to download."
@@ -617,9 +622,16 @@ func (a *App) Press() {
 	}
 	play := v0.Button == "Play" || v0.Button == "Play Installed"
 	probe := a.probe(c)
-	err := probe.Check(nil)
+	check := probe.Check
+	if a.repair[id] {
+		check = probe.Verify
+	}
+	err := check(nil)
 	if err == nil {
 		useCheck(c, probe)
+		if len(probe.Needed) == 0 {
+			delete(a.repair, id)
+		}
 	}
 	result := describeCheck(probe, err, c.Running())
 	// A click authorizes one action. Never turn Play into a download
@@ -657,6 +669,7 @@ func (a *App) Press() {
 			a.showRetry(err)
 			return
 		}
+		delete(a.repair, id)
 		a.update(func(v *View) {
 			v.Busy, v.CanPress = false, true
 			v.Percent = 100
@@ -733,6 +746,7 @@ func (a *App) Verify() {
 		return
 	}
 	damaged := len(c.Needed)
+	a.repair[id] = damaged > 0
 	if damaged > 0 {
 		a.update(func(v *View) { v.Button = "Repairing" })
 		err = c.Update(func(done, total int64, text string) {
@@ -747,6 +761,7 @@ func (a *App) Verify() {
 			a.showRetry(err)
 			return
 		}
+		delete(a.repair, id)
 	} else if c.UpdateNeeded() {
 		// Files are fine but the record is behind the server: install the record.
 		_ = c.Update(nil)

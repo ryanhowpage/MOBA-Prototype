@@ -13,7 +13,7 @@ and the download size. Press **Update** to install the latest build, then
 **Play** to start it. If the server does not respond within eight seconds,
 you can still play the installed game.
 
-How installation works
+How installation works:
 
 1. Reads the channel's manifest from the update server: the build's version,
    patch notes, and every file with its size and SHA-256 hash.
