@@ -34,7 +34,7 @@ const STUFF := {
 	"sable": ["void", "shard"], "salvor": ["metal", "scrap"], "sharkbite": ["water", "spike"],
 	"shear": ["fire", "plate"], "solstice": ["light", "star"], "spall": ["rock", "slab"],
 	"stowaway": ["metal", "crate"], "strafe": ["fire", "casing"], "summit": ["ice", "rock"],
-	"tardigrade": ["water", "rock"],
+	"tardigrade": ["water","stoker": ["fire", "rock"],
 	"tachyon": ["volt", "arrow"], "torque": ["metal", "nut"], "torpor": ["ice", "petal"], "truss": ["metal", "girder"],
 	"umbra": ["void", "star"], "vela": ["light", "petal"], "vesper": ["light", "casing"],
 	"vigil": ["glass", "crystal"], "wane": ["void", "drop"], "zerus": ["void", "shard"],

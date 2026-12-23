@@ -116,6 +116,7 @@ const STYLES := {
 	"solstice": ["fountain", "bloom", "eclipse"],
 	"spall": ["rain", "shatter", "crater"],
 	"stowaway": ["cage", "fold", "dissolve"],
+	"stoker": ["shell", "pillar", "burnout"],
 	"strafe": ["pulse", "launch", "shatter"],
 	"summit": ["rain", "launch", "freeze"],
 	"tachyon": ["arcs", "blink", "glitch"],

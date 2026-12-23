@@ -63,6 +63,7 @@ const VOYAGERS := {
 	"maser": "light",
 	"wiretap": "signals",
 	"knell": "robes",
+	"stoker": "fire",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -132,6 +133,7 @@ const OWN := {
 	"maser": [Color("E6E9EA"), Color("262B31"), Color("1CC487"), 0.45, Color("FAFBF9")],     # pale suit, white panels, green piping
 	"wiretap": [Color("CDB48A"), Color("16181D"), Color("B4FF7A"), 0.9, Color("7C2432")],    # trench-coat tan, cable black, wine lining
 	"knell": [Color("7C9064"), Color("3C2C1E"), Color("FFE3A3"), 0.9, Color("52654A")],      # sage robe, moss over-robe
+	"stoker": [Color("4B443C"), Color("1B1816"), Color("C99A4A"), 0.45, Color("B4602F")],    # soot-black heat suit, copper
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
@@ -151,6 +153,7 @@ const SURFACE := {
 	"infall": "brushed",
 	"wiretap": "canvas",
 	"knell": "linen",
+	"stoker": "canvas",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {

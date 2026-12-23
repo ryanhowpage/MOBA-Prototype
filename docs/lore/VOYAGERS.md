@@ -310,6 +310,20 @@ He keeps one launch code he never uses: the pod knows a way home he hasn't found
 
 **Ties:** The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.
 
+## Stoker, The Furnace Hand
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Drifter | Hibern and the Solar Tribe's nine pyrelights | None yet |
+
+**In-game lore:** Stoker feeds the Solar Tribe's pyrelights, the small artificial suns that warm frozen worlds, and has fed all nine of them by hand.
+
+The Solar Tribe lights small artificial suns, called pyrelights, to warm frozen worlds. A pyrelight needs a heap of pressed star-ash bricks burning at its core before it will catch, and someone has to feed that heap by hand, because no machine survives the last hour. Stoker has fed all nine. At Hibern on November 14, 3809 the feed cart melted with forty bricks left, and he carried them in one at a time.
+
+He keeps a lump of ash from each of the nine in his scuttle. Three days after the Hibern light caught, a Nivalis child sent word that his town's ice floor had opened and his grandmother's house was gone. Stoker wrote back, and has paid for the house in monthly parts since. When Perihelion asked him to light a tenth sun he asked her who lives there first.
+
+**Ties:** The Solar Tribe's pyrelight crews
+
 ## Thrum, Keeper of the Swarm
 
 | Class | Faction | Base | Bonds |
