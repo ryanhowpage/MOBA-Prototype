@@ -77,6 +77,7 @@ const ACTIONS := [
 	["toggle_shop", "Shop", "Interface", "match"],
 	["scoreboard", "Scoreboard (Hold)", "Interface", "match"],
 	["toggle_controls", "Controls Reminder", "Interface", "match"],
+	["toggle_perf_counter", "FPS And Ping Counter", "Interface", "match"],
 	["pause_match", "Pause / Resume (Online Tournament)", "Interface", "match"],
 	["surrender", "Surrender: Start Vote / Vote Yes", "Interface", "match"],
 	["surrender_no", "Surrender: Vote No", "Interface", "match"],

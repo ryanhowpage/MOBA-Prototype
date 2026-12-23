@@ -112,6 +112,7 @@ func _start_match() -> void:
 	hud.champ = player
 	hud.enemy = dummies[0]
 	add_child(hud)
+	add_child(PerfCounter.new())
 	controller.hud = hud
 	synergies = Synergies.new()
 	add_child(synergies)
