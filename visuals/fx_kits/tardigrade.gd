@@ -119,7 +119,7 @@ func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	var hoops := []
 	for i in int(life / 0.5):
 		hoops.append([Transform3D(Basis.from_scale(Vector3.ONE * 1.0 * sc), Vector3(0, 0.1, 0)), 0.5 * i, 0.16 * sc])
-	StrandFx.up(on, StrandFx.hoop(), StrandFx.tint(rec.color), hoops, 0.9, {"climb": 1.7, "swell": Vector2(1.05, 0.7), "taper": 0.0, "beads": 6.0, "bead_speed": 0.6, "strength": 0.75})
+	StrandFx.up(on, StrandFx.hoop(), StrandFx.tint(rec.accent), hoops, 0.9, {"climb": 1.7, "swell": Vector2(1.05, 0.7), "taper": 0.0, "beads": 6.0, "bead_speed": 0.6, "strength": 0.75})
 
 
 ## Belly Flop's shield: dust baked hard round him.
