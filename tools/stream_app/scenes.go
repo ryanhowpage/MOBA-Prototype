@@ -215,6 +215,9 @@ func buildScenes(c *obsClient, set settings, base string, reset, recrop, fresh b
 					if err == nil && muted[p.source] {
 						_, err = c.call("SetInputMute", obj{"inputName": p.source, "inputMuted": true})
 					}
+					if err == nil && p.source == srcMusic {
+						err = setMusicVolume(c, set) // it may start playing right here
+					}
 				}
 				if err != nil {
 					return err
@@ -290,6 +293,13 @@ func sourceSettings(source, scene string, set settings, base string, have []stri
 	return kind.browser, kind.browserSettings(base+"/overlay/"+pages[scene]+".html", 1920, 1080), true
 }
 
+func setMusicVolume(c *obsClient, set settings) error {
+	// The ear hears half the slider as about half as loud.
+	v := float64(set.MusicVolume) / 100
+	_, err := c.call("SetInputVolume", obj{"inputName": srcMusic, "inputVolumeMul": v * v})
+	return err
+}
+
 func musicSettings(set settings) obj {
 	return obj{"is_local_file": true, "local_file": set.musicFile, "looping": true, "restart_on_activate": true}
 }
@@ -356,9 +366,7 @@ func applySources(c *obsClient, set settings, before []settings, base string) er
 		}
 	}
 	if changed(func(v settings) string { return fmt.Sprint(v.MusicVolume) }) {
-		// The ear hears half the slider as about half as loud.
-		v := float64(set.MusicVolume) / 100
-		if _, err := c.call("SetInputVolume", obj{"inputName": srcMusic, "inputVolumeMul": v * v}); err != nil && obsCode(err) != obsNotFound {
+		if err := setMusicVolume(c, set); err != nil && obsCode(err) != obsNotFound {
 			return err
 		}
 	}

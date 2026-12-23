@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -89,12 +90,18 @@ func placeMusic(dir string) string {
 	if err != nil {
 		return ""
 	}
-	path := filepath.Join(dir, "idle-music.ogg")
-	if there, err := os.Stat(path); err == nil && there.Size() == int64(len(raw)) {
-		return path
+	// OBS keeps the file open, so new music gets a new name.
+	path := filepath.Join(dir, fmt.Sprintf("idle-music-%.4x.ogg", sha256.Sum256(raw)))
+	if there, err := os.Stat(path); err != nil || there.Size() != int64(len(raw)) {
+		if os.MkdirAll(dir, 0o700) != nil || os.WriteFile(path, raw, 0o600) != nil {
+			return ""
+		}
 	}
-	if os.MkdirAll(dir, 0o700) != nil || os.WriteFile(path, raw, 0o600) != nil {
-		return ""
+	old, _ := filepath.Glob(filepath.Join(dir, "idle-music*.ogg"))
+	for _, f := range old {
+		if f != path {
+			os.Remove(f) // one still in use goes the next time
+		}
 	}
 	return path
 }
