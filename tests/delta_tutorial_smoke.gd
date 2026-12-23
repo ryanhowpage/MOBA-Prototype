@@ -254,6 +254,14 @@ func _check_edges(id: String) -> void:
 		"rebuild":
 			await get_tree().process_frame
 			check(scene._goal() == scene.ruin.global_position, "the arrow points at the ruin while you carry the cell")
+			var spot := me.global_position
+			me.global_position = me.spawn_point
+			var before: int = Game.pool.available(me.team)
+			for i in 2:
+				var message: String = Game.team_systems.interact_notice(me)
+				check(message.contains("marked ruin") and me.carried_cell != null and Game.pool.available(me.team) == before, "the lesson cell cannot be cashed in")
+				scene._hold_cell()
+			me.global_position = spot
 			var cell = me.carried_cell
 			me.die(null)
 			await get_tree().process_frame

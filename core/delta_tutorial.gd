@@ -231,6 +231,7 @@ func _enter_step() -> void:
 			for r in Game.team_systems.ruins:
 				if r.lane == Game.lanes[TO_RED] and r.origin_team == BLUE:
 					ruin = r
+			Game.team_systems.lesson_ruin = ruin
 			_hold_cell()
 		"talent":
 			PracticeRange._raise_to(player, maxi(player.level, int(_lesson_data.talent_level)))
@@ -255,6 +256,7 @@ func _leave_step(skipped: bool) -> void:
 				m.node.queue_free()
 			_marks.clear()
 		"rebuild":
+			Game.team_systems.lesson_ruin = null
 			_clear_cells()
 		"reactor":
 			if skipped and not _reactor().holds(BLUE):
