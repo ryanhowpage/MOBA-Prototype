@@ -64,16 +64,16 @@ func _build() -> void:
 	death_style = "kneel"
 	kneel_pitch = 0.55
 	humanoid({"hip": 0.92, "hip_w": 0.095, "leg_w": 0.1, "torso_w": 0.31, "torso_h": 0.54, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.58})
-	stride = 0.5
+	stride = 0.455
 	arm_swing = 0.0
-	lean = 0.14
+	lean = 0.19
 	# Motion: loose cable under a heavy coat. Barely breathes, sweeps its head
 	# round like something listening, walks light with a sway in the hips.
 	motion_style({
 		"breath_rate": 1.1, "breath": 0.45, "sway_rate": 0.85, "sway": 1.25,
 		"fidget": "scan", "fidget_every": 5.6, "fidget_len": 2.1,
-		"bounce": 0.12, "hip_roll": 0.42, "swagger": 1.15, "nod": -0.1,
-		"atk_lean": 0.22, "atk_twist": 0.34, "atk_follow": 3.3,
+		"bounce": 0.38, "hip_roll": 0.54, "swagger": 1.38, "nod": -0.38,
+		"atk_lean": 0.46, "atk_twist": 0.55, "atk_follow": 2.95,
 		"cast_snap": 2.7, "cast_accent": "rise", "cast_amp": 0.4,
 	})
 	head.position = Vector3(0, 0.66, 0)
@@ -130,8 +130,55 @@ func on_revive() -> void:
 	_speed = 0.0
 
 
+# A cast can be interrupted halfway through a reach. Keep just the pose
+# at that instant, before the shared rig resets the shoulders and feet.
+var _held_parts: Array[Node3D] = []
+var _held_pose: Array[Transform3D] = []
+var _last_cast := ""
+var _last_pulse := 0.0
+var _last_kick := 0.0
+var _stop_angle := 0.0
+var _stop_speed := 0.0
+
+
+func _hold_pose() -> void:
+	if _held_parts.is_empty():
+		_held_parts = [hips, torso, head, leg_l, leg_r, arm_l, arm_r, _fore_l, _fore_r,
+			hand_l, hand_r, _jaw_l, _jaw_r, _recorder, _coat_l, _coat_r, _coat_b,
+			_tails[0], _tails[1], _tips[0], _tips[1], _aerial]
+	_held_pose.clear()
+	for part in _held_parts:
+		_held_pose.append(part.transform)
+
+
+func _release_pose(weight: float) -> void:
+	if weight >= 1.0:
+		_held_pose.clear()
+		return
+	for i in _held_pose.size():
+		var joint := _held_parts[i]
+		joint.transform = _held_pose[i].interpolate_with(joint.transform, weight)
+
+
 func _pose(delta: float) -> void:
+	if dying and death_t == 0.0:
+		_hold_pose()
+		_stop_angle = _spin
+		_stop_speed = _speed
+		_listen = 0.0
+		_stream = 0.0
+	elif not dying and cast_pulse > 0.0 and (cast_key != _last_cast or cast_pulse > _last_pulse):
+		if _last_pulse > 0.0 or _last_kick > 0.0:
+			_hold_pose()
+	_last_cast = cast_key
+	_last_pulse = cast_pulse
+	_last_kick = attack_kick
 	pose_humanoid()
+	if dying:
+		# The shared kneel adds its drop and pitch to this still base.
+		hips.position = Vector3(0, hip_height, 0)
+		torso.rotation = Vector3.ZERO
+		return
 	# The mesh is bound with the arms straight and held off the coat.
 	if time == 0.0 and attack_kick == 0.0 and windup_blend == 0.0 and cast_pulse == 0.0:
 		arm_l.rotation = Vector3(0, 0, 0.55)
@@ -143,92 +190,128 @@ func _pose(delta: float) -> void:
 	var still := idle_weight()
 	var pace := minf(stride_scale, 1.0)
 	_listen = move_toward(_listen, 0.0, delta / 1.6)
-	var hear := ease01(_listen * 3.0) * ease01((1.0 - _listen) * 6.0 + 0.25)
-	var tick := sin(time * 0.9)
+	var hear := ease01(_listen * 4.0) * ease01((1.0 - _listen) * 7.0)
+	var quiet := still * (1.0 - hear)
+	var tick := sin(time * 0.9) * quiet
+	var tune := flourish() * (1.0 - hear)
+	var ft := flourish_t()
+	# Ratchet across three stations, overshoot the last one, then lock.
+	var clicks := -0.24 + 0.24 * ease01((ft - 0.26) / 0.04) + 0.30 * ease01((ft - 0.43) / 0.045)
+	clicks += 0.28 * ease01((ft - 0.61) / 0.04) - 0.35 * ease01((ft - 0.76) / 0.055)
 
 	# Hands: the clamp held up like a torch, the left resting on the keys, both
 	# swinging loose on the move.
-	var rh := CLAMP_AT + Vector3(0.012 * tick, 0.014 * sin(time * 1.3), 0.0) * still
-	var lh := KEYS_AT + Vector3(0, 0.006 * absf(sin(time * 2.3)), 0) * still
-	rh += Vector3(0.02, -0.07 + 0.02 * absf(step), 0.02 + 0.07 * step) * pace
-	lh = lh.lerp(Vector3(0.30, 0.16, 0.05 - 0.22 * step), pace)
+	var rh := CLAMP_AT + Vector3(0.022 * tick, 0.018 * sin(time * 1.3) * quiet, 0.0)
+	var lh := KEYS_AT + Vector3(0, 0.008 * absf(sin(time * 2.3)), 0) * quiet
+	rh += Vector3(-0.032, 0.07, 0.045) * tune
+	rh += Vector3(-0.025, -0.085 + 0.055 * step * step, -0.10 + 0.135 * step) * pace
+	lh = lh.lerp(Vector3(0.34, 0.20 + 0.065 * step * step, 0.08 - 0.235 * step), pace)
 	var aim := Vector3(-0.12, 1.0, 0.18)
-	var open := 0.05 + 0.03 * tick * still
+	var open := 0.05 + 0.03 * tick
 	var spin := 0.5
 	var glow := 1.0
 	var stream := pace * (0.35 + 0.65 * clampf((stride_scale - 1.0) / 0.12, 0.0, 1.0))
-	head.rotation += Vector3(-0.03, 0.05 * sin(time * 0.45), 0.07 * sin(time * 0.62)) * still
+	head.rotation += Vector3(-0.05, 0.05 * sin(time * 0.45), 0.07 * sin(time * 0.62)) * quiet
+	head.rotation += Vector3(-0.12, clicks, -0.46 * clicks) * tune
+	torso.rotation.y += 0.17 * clicks * tune
+	head.rotation.y += 0.11 * step
+	head.rotation.x -= 0.09 * pace
 
 	# Listening: the head turns to the sound, a hand cupped beside the reel.
 	if hear > 0.0:
-		lh = lh.lerp(Vector3(0.36, 0.90, 0.13), hear)
-		head.rotation.z -= 0.22 * hear
-		head.rotation.y += 0.16 * hear
-		spin = lerpf(spin, 15.0, hear)
+		var cup := sin(PI * ease01((1.0 - _listen) * 7.0))
+		lh = lh.lerp(Vector3(0.31, 0.91, 0.16), hear) + Vector3(0.18, 0.02, 0.14) * cup
+		rh = rh.lerp(Vector3(-0.43, 0.16, 0.22), hear)
+		aim = aim.slerp(Vector3(-0.4, 0.44, 0.8), hear)
+		torso.rotation = torso.rotation.lerp(Vector3(-0.035, -0.27, -0.09), hear)
+		head.rotation = head.rotation.lerp(Vector3(-0.16, 0.38, -0.30), hear)
+		# Hold the listening pose even if the shared idle scan comes due.
+		var scan := cos(PI * ft) * ease01(flourish() * 2.0) * hear
+		torso.rotation.y += 0.15 * scan
+		head.rotation.y += 0.40 * scan
+		spin = lerpf(spin, 18.0, hear)
 		glow += 0.9 * hear
 	_rec_mat.emission_energy_multiplier = 0.5 + 2.0 * maxf(hear, 0.0)
 
 	# Basic attack: draw the clamp back, then jab it at the target.
 	var kick := attack_kick
-	var wind := windup_blend * (1.0 - ease01(kick / 0.42))
-	var hit := ease01(kick / 0.8)
-	rh = rh.lerp(Vector3(-0.30, 0.56, 0.10), wind).lerp(Vector3(-0.10, 0.60, 0.545), hit)
-	aim = aim.slerp(Vector3(0.05, 0.12, 1.0), maxf(wind * 0.75, hit))
-	open += 0.34 * wind - 0.05 * hit
-	glow += 0.5 * hit
-	spin += 4.0 * hit
+	var wind := ease01(windup_blend) * (1.0 - ease01(kick / 0.36))
+	var hit := ease01(kick / 0.74)
+	var kickback := sin(PI * ease01((0.85 - kick) / 0.43))
+	var chamber := Vector3(-0.49, 0.55, 0.03)
+	rh = rh.lerp(chamber, wind).lerp(Vector3(-0.29, 0.52 + 0.11 * kickback, 0.57 - 0.13 * kickback), hit)
+	lh = lh.lerp(Vector3(0.37, 0.27, 0.28), wind).lerp(Vector3(0.42, 0.24, -0.19), hit)
+	torso.rotation += Vector3(-0.085, -0.22, 0.09) * wind + Vector3(0.16, 0.17, -0.09) * hit
+	head.rotation += Vector3(0.04, 0.38, -0.13) * wind - Vector3(0.1, 0.34, 0.0) * hit
+	aim = aim.slerp(Vector3(0.38, -0.025, 0.92), wind)
+	aim = aim.slerp(Vector3(-0.35, 0.13 + 0.28 * kickback, 0.93), hit)
+	open += 0.36 * wind - 0.045 * hit + 0.12 * kickback
+	glow += 0.8 * hit
+	spin += 5.0 * hit
 
 	var t := cast_t()
 	var w := ease01(t / 0.16) * cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Clamp straight out from the shoulder; it jumps twice.
-			var jump := sin(PI * clampf(t / 0.28, 0.0, 1.0)) + 0.7 * sin(PI * clampf((t - 0.42) / 0.3, 0.0, 1.0))
-			rh = rh.lerp(Vector3(-0.09, 0.64, 0.55 - 0.13 * jump), w)
-			lh = lh.lerp(Vector3(0.40, 0.42, -0.16), w)
-			aim = aim.slerp(Vector3(0.02, 0.16 + 0.22 * jump, 1.0), w)
-			open = lerpf(open, 0.42 - 0.2 * jump, w)
-			torso.rotation.y += 0.42 * w
-			head.rotation.y -= 0.36 * w
-			leg_l.rotation.x -= 0.2 * w
-			leg_r.rotation.x += 0.26 * w
+			# Two separate kinks in the cable: a hard jab, reset, then echo.
+			var jump := sin(PI * ease01((t - 0.15) / 0.28)) + 0.86 * sin(PI * ease01((t - 0.48) / 0.30))
+			rh = rh.lerp(Vector3(-0.27, 0.61 + 0.14 * jump, 0.56 - 0.18 * jump), w)
+			lh = lh.lerp(Vector3(0.53, 0.39 - 0.09 * jump, -0.15), w)
+			aim = aim.slerp(Vector3(-0.33, 0.15 + 0.38 * jump, 0.95), w)
+			open = lerpf(open, 0.48 - 0.35 * jump, w)
+			torso.rotation += Vector3(0.17 - 0.22 * jump, 0.34 - 0.12 * jump, -0.18) * w
+			head.rotation += Vector3(-0.10 - 0.13 * jump, -0.30, 0.20) * w
+			hips.position.z += (0.065 - 0.08 * jump) * w
 			spin += 8.0 * w
-			glow += 0.6 * w * jump
+			glow += 1.1 * w * jump
 		"W":
-			# Up, then slap: the whole body drops onto the key.
-			var up := ease01(t / 0.14)
-			var slap := ease01((t - 0.18) / 0.12)
-			var at := Vector3(0.42, 0.55, 0.30).lerp(KEYS_AT + Vector3(0.0, -0.015, 0.03), slap)
+			# Strike the recorder first. The burst throws the lens back a beat later.
+			var up := ease01(t / 0.095)
+			var slap := ease01((t - 0.095) / 0.105)
+			var shock := sin(PI * ease01((t - 0.20) / 0.49))
+			var down := sin(PI * ease01((t - 0.08) / 0.32))
+			var at := Vector3(0.52, 0.55, 0.31).lerp(KEYS_AT + Vector3(0, -0.01, 0.02), slap)
 			lh = lh.lerp(at, up * cast_env())
-			rh = rh.lerp(Vector3(-0.42, 0.62, 0.05), w)
-			aim = aim.slerp(Vector3(-0.35, 1.0, -0.2), w)
-			torso.rotation.z -= 0.15 * slap * w
-			torso.rotation.x += 0.14 * slap * w
-			head.rotation.z -= 0.14 * slap * w
-			hips.position.y -= 0.035 * sin(PI * clampf((t - 0.18) / 0.4, 0.0, 1.0)) * w
-			glow -= 0.5 * slap * w
+			rh = rh.lerp(Vector3(-0.59, 0.44 + 0.26 * shock, 0.06 - 0.18 * shock), w)
+			aim = aim.slerp(Vector3(-0.58, 0.85, -0.18), w)
+			torso.rotation += Vector3(0.31 * down - 0.18 * shock, 0.28 * slap, -0.27 * slap + 0.11 * shock) * w
+			head.rotation += Vector3(0.22 * down - 0.55 * shock, -0.32 * shock, 0.38 * shock) * w
+			lh = lh.lerp(torso.basis.inverse() * KEYS_AT, slap * w)
+			hips.position.y -= 0.065 * down
+			glow += (1.25 * shock - 0.55 * down) * w
+			spin += 6.0 * shock
 		"E":
-			# Head down and gone, arms swept back.
-			torso.rotation.x += 0.42 * w
-			head.rotation.x -= 0.34 * w
-			lh = lh.lerp(Vector3(0.36, 0.26, -0.32), w)
-			rh = rh.lerp(Vector3(-0.38, 0.28, -0.28), w)
-			aim = aim.slerp(Vector3(-0.3, 0.2, -1.0), w)
-			stream = maxf(stream, w)
+			# The shoulders lead. One hand skims the keys before both trail.
+			var launch := sin(PI * ease01(t / 0.47))
+			torso.rotation += Vector3(0.45 + 0.17 * launch, -0.29 + 0.15 * launch, 0.19) * w
+			head.rotation += Vector3(-0.39, 0.25, -0.15) * w
+			hips.position.y -= 0.05 * launch
+			lh = lh.lerp(Vector3(0.40, 0.26, -0.36 + 0.55 * launch), w)
+			rh = rh.lerp(Vector3(-0.46, 0.33, -0.43), w)
+			aim = aim.slerp(Vector3(-0.37, 0.20, -0.94), w)
+			stream = maxf(stream, 1.22 * w)
 			spin += 22.0 * w
 		"R":
-			# The clamp goes up and shuts; the reel runs backward.
-			var lift := ease01(t / 0.2)
-			var snap := ease01((t - 0.24) / 0.06)
-			rh = rh.lerp(Vector3(-0.44, 0.93, 0.22), lift * cast_env())
-			lh = lh.lerp(Vector3(0.43, 0.36, 0.22), w)
-			aim = aim.slerp(Vector3(-0.18, 1.0, 0.12), w)
-			open = lerpf(open, 0.5 * (1.0 - snap), w)
-			torso.rotation.x -= 0.16 * w
-			head.rotation.x -= 0.1 * w
-			spin = lerpf(spin, -30.0, w)
-			glow += 1.4 * snap * w
-			stream = maxf(stream, 0.45 * w)
+			# Throw the jaws open above the shoulder, bite down, then haul
+			# the stolen sound across the body like a live wire.
+			var lift := ease01(t / 0.155) * cast_env()
+			var snap := ease01((t - 0.145) / 0.055)
+			var yank := ease01((t - 0.18) / 0.2)
+			var ring := sin(PI * ease01((t - 0.2) / 0.37))
+			var sweep := sin(PI * ease01(t / 0.18))
+			var high := Vector3(-0.53 - 0.18 * sweep, 0.98, 0.13)
+			var pull := Vector3(-0.49 - 0.12 * ring, 0.73 + 0.08 * ring, 0.36)
+			rh = rh.lerp(high.lerp(pull, yank), lift)
+			lh = lh.lerp(Vector3(0.58, 0.32 + 0.35 * yank, -0.10 + 0.32 * ring), lift)
+			aim = aim.slerp(Vector3(-0.47 + 0.36 * yank, 1.0, 0.10 + 0.67 * yank), lift)
+			open = lerpf(open, 0.58 * (1.0 - snap) + 0.06 * ring, lift)
+			torso.rotation += Vector3(-0.31 + 0.24 * yank, -0.40 + 0.78 * yank, 0.24 - 0.44 * yank) * lift
+			head.rotation += Vector3(-0.12 + 0.26 * yank, 0.33 - 0.69 * yank, -0.22 + 0.49 * yank) * lift
+			hips.position.x += (0.045 - 0.10 * yank) * lift
+			hips.position.y -= 0.055 * ring * lift
+			spin = lerpf(spin, -28.0 - 9.0 * ring, lift)
+			glow += (1.3 * snap + 1.6 * ring) * lift
+			stream = maxf(stream, (0.65 + 0.55 * ring) * lift)
 	if stunned:
 		spin = 0.0
 		glow = 0.45 + 0.3 * absf(sin(time * 23.0))
@@ -245,10 +328,12 @@ func _pose(delta: float) -> void:
 	hand_l.rotation = Vector3(-0.45, 0, 0) * (1.0 - pace)
 	_jaw_l.rotation = Vector3(0, open, 0)
 	_jaw_r.rotation = Vector3(0, -open, 0)
-	_recorder.rotation = Vector3(0.05 * step, 0, 0.05 * absf(step))
+	_recorder.rotation = Vector3(0.05 * step, 0, 0.05 * step * step)
 
 	_stream = lerpf(_stream, stream, 1.0 - exp(-delta * 7.0))
 	_cloth(hit - wind)
+	if not _held_pose.is_empty():
+		_release_pose(ease01(t / 0.16) if cast_pulse > 0.0 else 1.0)
 
 
 func _turn_reels(delta: float) -> void:
@@ -262,17 +347,22 @@ func _cloth(turn: float) -> void:
 	var pace := minf(stride_scale, 1.0)
 	var trail := sin(gait_phase - 0.71) * pace
 	var roll := sin(gait_phase - 1.07) * pace
-	var drift := 0.025 * sin(1.4 * time) * idle_weight()
+	var drift := 0.025 * sin(1.4 * time) * idle_weight() * (1.0 - ease01(_listen * 4.0))
 	var fly := _stream
-	var flap := sin(time * 13.0) * 0.05 * fly
-	_coat_l.rotation = Vector3(0.10 * fly + 0.13 * trail + drift, -0.08 * turn, 0.05 * pace + 0.12 * fly + 0.05 * roll)
-	_coat_r.rotation = Vector3(0.10 * fly - 0.13 * trail + drift, -0.08 * turn, -0.05 * pace - 0.12 * fly + 0.05 * roll)
-	_coat_b.rotation = Vector3(0.12 * pace + 0.50 * fly + drift + flap, -0.12 * turn, 0.1 * roll)
+	var flap := sin(time * 13.0) * 0.075 * fly
+	var flare := 0.17 * fly + 0.085 * trail * trail
+	_coat_l.rotation = Vector3(0.24 * fly + 0.19 * trail + drift, -0.14 * turn, 0.05 * pace + flare + 0.07 * roll)
+	_coat_r.rotation = Vector3(0.24 * fly - 0.19 * trail + drift, -0.14 * turn, -0.05 * pace - flare + 0.07 * roll)
+	_coat_b.rotation = Vector3(0.16 * pace + 0.72 * fly + drift + flap, -0.12 * turn, 0.1 * roll)
 	for i in 2:
 		var o := 1.7 * i
-		var wave := sin(time * (2.0 + 9.0 * fly) + o)
-		_tails[i].rotation = Vector3(0.72 * fly + 0.05 * wave, 0.10 * sin(time * 1.1 + o) - 0.1 * turn, 0.09 * roll + 0.04 * wave)
-		_tips[i].rotation = Vector3(0.25 * fly + 0.16 * sin(time * (2.0 + 9.0 * fly) + o - 1.1), 0.12 * wave, 0.0)
+		# Crossfade fixed frequencies so a change of speed never jumps phase.
+		var fast := minf(fly, 1.0)
+		var loose := 1.0 - ease01(_listen * 4.0)
+		var wave := lerpf(sin(time * 2.0 + o), sin(time * 11.0 + o), fast) * loose
+		var tip := lerpf(sin(time * 2.0 + o - 1.1), sin(time * 11.0 + o - 1.1), fast) * loose
+		_tails[i].rotation = Vector3(0.91 * fly + 0.10 * wave, 0.12 * wave - 0.18 * turn, 0.17 * roll + 0.07 * wave)
+		_tips[i].rotation = Vector3(0.32 * fly + 0.23 * tip, 0.16 * wave, 0.13 * tip)
 	_aerial.rotation = Vector3(-0.10 * fly + 0.03 * sin(2.0 * gait_phase) * pace, 0, 0.05 * roll + 0.02 * sin(time * 2.7))
 
 
@@ -298,7 +388,9 @@ func _reach(arm: Node3D, fore: Node3D, target: Vector3, pole: Vector3) -> void:
 ## Turns the right wrist so the clamp points along `dir` (torso space).
 func _point_clamp(dir: Vector3) -> void:
 	var d := (arm_r.basis * _fore_r.basis).inverse() * dir
-	var bend := clampf(atan2(-d.y, d.z), -0.7, 1.5)
+	# The clamp's handle sits across the palm. Allow the extra wrist
+	# extension at full reach so the jaws don't dip below the shot.
+	var bend := clampf(atan2(-d.y, d.z), -0.7, 2.06)
 	hand_r.basis = Basis(Vector3.RIGHT, bend) * Basis(Vector3.UP, clampf(asin(clampf(d.x, -1.0, 1.0)), -0.7, 0.7))
 
 
@@ -341,22 +433,36 @@ func _place_cord(p: PackedVector3Array) -> void:
 
 
 func _death_extra(d: float) -> void:
-	# The reels run down as the knees fold; the lens flickers out.
-	var fall := ease01(d / 0.45)
-	_speed = lerpf(-16.0, 0.0, ease01(d / 0.75))
-	_turn_reels(get_process_delta_time() if is_inside_tree() else 0.016)
-	head.rotation += Vector3(0.25 * fall, 0, 0.35 * ease01((d - 0.3) / 0.4) * death_side)
-	_reach(arm_l, _fore_l, Vector3(0.24, 0.10, 0.22).lerp(Vector3(0.30, 0.06, 0.10), fall), Vector3(0.6, -0.2, -0.7))
-	_reach(arm_r, _fore_r, Vector3(-0.31, 0.40, 0.32).lerp(Vector3(-0.30, 0.10, 0.16), fall), Vector3(-0.6, -0.2, -0.7))
-	hand_r.rotation = Vector3(0.9 * fall, 0, 0)
+	# Integrate a smooth stop from the actual winding direction at death.
+	var u := minf(d / 0.72, 1.0)
+	_spin = _stop_angle
+	_speed = _stop_speed
+	_turn_reels(DEATH_TIME * 0.72 * (u - u * u * u + 0.5 * u * u * u * u))
+	_speed = _stop_speed * (1.0 - ease01(u))
+	var fall := ease01(d / 0.46)
+	var slump := ease01((d - 0.39) / 0.42)
+	var catch := sin(PI * ease01((d - 0.14) / 0.34))
+	head.rotation += Vector3(0.19 * fall - 0.24 * catch, -0.24 * slump, (0.45 * slump - 0.23 * catch) * death_side)
+	_reach(arm_l, _fore_l, KEYS_AT.lerp(Vector3(0.38, 0.09, 0.17), fall), Vector3(0.6, -0.2, -0.7))
+	_reach(arm_r, _fore_r, CLAMP_AT.lerp(Vector3(-0.43, 0.13, 0.26), fall), Vector3(-0.6, -0.2, -0.7))
+	_point_clamp(Vector3(-0.50, 0.78 - 1.17 * fall, 0.72).normalized())
+	hand_l.rotation = Vector3(-0.4 + 0.6 * fall, 0, 0)
+	_jaw_l.rotation.y = 0.08 + 0.37 * fall
+	_jaw_r.rotation.y = -_jaw_l.rotation.y
+	_recorder.rotation = Vector3(0.0, 0.0, -0.20 * fall)
+	_aerial.rotation = Vector3(-0.45 * catch + 0.22 * slump, 0.0, -0.29 * slump)
 	var fan := sin(PI * ease01(d / 0.7))
-	_coat_l.rotation = Vector3(-0.22 * fall, 0, 0.18 * fall + 0.16 * fan)
-	_coat_r.rotation = Vector3(-0.22 * fall, 0, -0.18 * fall - 0.16 * fan)
-	_coat_b.rotation = Vector3(0.12 * fall + 0.22 * fan, 0, 0)
+	_coat_l.rotation = Vector3(-0.22 * fall, 0, 0.18 * fall + 0.28 * fan)
+	_coat_r.rotation = Vector3(-0.22 * fall, 0, -0.18 * fall - 0.28 * fan)
+	_coat_b.rotation = Vector3(0.12 * fall + 0.34 * fan, 0, 0)
+	# One loose strand whips over the shoulder, the other catches on the spool.
 	for i in 2:
-		_tails[i].rotation = Vector3(0.6 * fall - 0.3 * fan, 0, 0)
-		_tips[i].rotation = Vector3(0.5 * fall, 0, 0)
-	var out := 1.0 - ease01((d - 0.45) / 0.35)
-	_lens_mat.emission_energy_multiplier = LENS_GLOW * out * (1.0 if d < 0.4 else 0.6 + 0.4 * sin(d * 90.0))
+		var spill := ease01((d - 0.24 - 0.10 * i) / 0.43)
+		var drop := ease01((d - 0.51 - 0.08 * i) / 0.35)
+		_tails[i].rotation = Vector3((2.7 - 1.65 * i) * spill, 0.25 * fan, -0.51 * spill)
+		_tips[i].rotation = Vector3(1.54 * drop - 0.32 * fan, 0.44 * spill, 0.28 * drop)
+	var out := 1.0 - ease01((d - 0.38) / 0.33)
+	_lens_mat.emission_energy_multiplier = LENS_GLOW * out * (1.0 - 0.74 * catch)
 	_screen_mat.emission_energy_multiplier = 0.8 * out
 	_rec_mat.emission_energy_multiplier = 0.5 * out
+	_release_pose(ease01(d / 0.16))
