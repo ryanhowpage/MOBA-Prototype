@@ -1,0 +1,186 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Hind Kick"
+kind = "kit"
+damage = 75
+damage_per_rank = 40
+damage_type = "kinetic"
+cooldown = 10
+cooldown_per_rank = -0.5
+mana_cost = 45
+cast_range = 3
+cone_angle = 80
+knockback = 3
+kit_text = "Kicks out behind her. Enemies in a cone at her back are damaged and knocked away."
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Trumpet"
+kind = "kit"
+damage = 55
+damage_per_rank = 30
+damage_type = "energy"
+cooldown = 16
+cooldown_per_rank = -1
+mana_cost = 55
+cast_range = 0
+radius = 3
+delay = 0.5
+kit_text = "Rears up for 0.5 s, then stamps and trumpets. Enemy Voyagers close by are frightened: they run away from her and can't attack or cast. Damage does not end it."
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Ride Along"
+kind = "kit"
+damage = 50
+damage_per_rank = 30
+damage_type = "kinetic"
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 7
+width = 1.6
+speed = 13
+kit_text = "Runs forward in a straight line and damages enemies she passes. The first allied Voyager in her path is lifted into her seat and rides to the end; they can attack and cast from her back."
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Stampede"
+kind = "kit"
+damage = 150
+damage_per_rank = 100
+damage_type = "energy"
+cooldown = 115
+cooldown_per_rank = -15
+mana_cost = 100
+cast_range = 13
+width = 5
+delay = 0.6
+speed = 14
+kit_text = "After 0.6 s a herd of dust elephants charges out from behind her in the direction she aims. Enemies are hit once and frightened, and they run the way the herd is running."
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Run Them Down"
+description = "While you chase an enemy Voyager who is moving away from you within 10 m, move 12% faster and your attacks on them deal 15 (+4 per level after 1) (+1.5% max health) bonus energy damage."
+trigger = "always"
+effect = "kit"
+amount = 15
+amount_per_level = 4
+radius = 10
+move_speed_pct = 0.12
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Kick"
+description = "Hind Kick knocks enemies 1 m farther."
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Road"
+description = "Run Them Down gives 18% move speed."
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Long Call"
+description = "Trumpet reaches 3.75 m."
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Second Rider"
+description = "Ride Along picks up two allied Voyagers."
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Ringing Ears"
+description = "Trumpet also slows by 30% for 1.5 s once the fright ends."
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Open Range"
+description = "Ride Along runs 2.5 m farther."
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Whole Herd"
+description = "Stampede is 2 m wider."
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Blind Panic"
+description = "Enemies frightened by Stampede take 10% more damage until it ends."
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.42, 0.247, 0.627, 1)
+color_mark = "teeth"
+display_name = "Matriarch"
+title = "The Last Of The Herd"
+champion_class = "Tank"
+secondary_class = "Engage"
+faction = "Drifter"
+lore = "An elephant with the night sky in her ears, who frightens enemies into running, then runs them down."
+backstory = "Aylum's elephants descend from frozen embryos carried on the ark Orchard, and they haul water between the garden domes. On May 30, 3791 the grove-barge Saltgrass was moving a herd of fourteen between two garden moons when its steering failed and it drifted into Vael (the living cloud of charged dust at the galaxy's edge). The hold's outer door cracked. Matriarch, the old cow who led the herd, set her head against the inner door and held it shut for nineteen days, so the six keepers on the other side could breathe. The lock bar broke her right tusk. Vael's dust replaces a living body a grain at a time, and it reached her ears first.\n\nAll six keepers lived. The other thirteen elephants died of the cold behind her. She walked out through the cracked door and has lived around the Hollow (the abandoned stations where people changed by Vael gather) ever since. Null tried to put a chain on her in 3799 and has a dent the width of a tusk in his chest plate. She kept the riding seat, and she carries newly changed people from the wrecks to the Hollow in it. When she charges, the dust behind her takes the shape of the thirteen."
+description = "Frighten enemies with Trumpet and Stampede, then run them down. Ride Along carries an ally into the fight."
+max_hp = 690
+hp_per_level = 110
+hp_regen = 2
+max_mana = 350
+mana_per_level = 25
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 58
+ad_per_level = 3
+attack_speed = 0.62
+attack_range = 1.6
+windup_fraction = 0.2
+projectile_speed = 0
+armor = 34
+armor_per_level = 4.7
+energy_resist = 34
+energy_resist_per_level = 2.1
+move_speed = 3.8
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("W", "Q", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
