@@ -25,6 +25,9 @@ var _barrage: Barrage
 ## Clients: a barrage is running (it decides what her keys do).
 var _calling := false
 var _walks := false
+## Where she faced on the last frame. Casting turns her to the cursor, and her
+## slide still goes to the left or right of how she stood.
+var _facing := 0.0
 
 
 # ---------------------------------------------------------------- the rack
@@ -135,7 +138,7 @@ func _both_sides(a: AbilityData, dir: Vector3) -> void:
 func _slide(a: AbilityData, point: Vector3) -> void:
 	load_shells(int(a.num("loads")))
 	var target = c.attack_target
-	var yaw := c.rotation.y
+	var yaw := _facing
 	if target != null and is_instance_valid(target):
 		var to: Vector3 = target.global_position - c.global_position
 		yaw = atan2(to.x, to.z)
@@ -191,6 +194,7 @@ func move_mult() -> float:
 
 func tick(delta: float) -> void:
 	holds = rack_size()
+	_facing = c.rotation.y
 	if not c.alive:
 		return
 	if calling() and (AbilityRunner.windup_broken(c) or c.is_frightened() or c.is_taunted()):
@@ -344,7 +348,7 @@ func _side_aim(ai) -> Vector3:
 ## A side to slide to that gets away from `melee` and not under a tower.
 func _slide_from(ai, melee) -> Vector3:
 	var a: AbilityData = c.abilities["E"]
-	var yaw := c.rotation.y
+	var yaw := _facing
 	if c.attack_target != null and is_instance_valid(c.attack_target):
 		var to: Vector3 = c.attack_target.global_position - c.global_position
 		yaw = atan2(to.x, to.z)

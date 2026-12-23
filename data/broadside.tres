@@ -22,6 +22,7 @@ cast_range = 7
 width = 2
 speed = 24
 pierce = true
+strict_shot_range = true
 slow_pct = 0.2
 slow_duration = 1.5
 kit_text = "Turns side-on and fires a volley to her left and to her right at once, straight across the way she aims. Nothing goes forward. Each line is {cast_range} m long and {width} m wide. Enemies hit take {damage} (+{bonus_ad_ratio%} bonus KIN) kinetic damage and are slowed by {slow_pct%} for {slow_duration} s."
