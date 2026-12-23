@@ -787,7 +787,7 @@ func _covered(group: Array) -> bool:
 
 
 func _under_tower(p: Vector3, radius: float) -> bool:
-	for tower in Game.enemies_of(team):
+	for tower in Game.enemy_towers_of(team):
 		if tower is Tower and Game.flat_dist(p, tower.global_position) <= tower.attack_range + tower.radius + radius:
 			return true
 	return false
