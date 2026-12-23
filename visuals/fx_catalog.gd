@@ -473,7 +473,7 @@ const RECIPES := {
 	# Knell (Voyager Test): bell gold and candlelight.
 	"knell:Q": ["FFC65C", "FFF1C9", "embers", "toll_ring", "kit", ""],
 	"knell:W": ["FFD995", "FFB84A", "embers", "candle_glow", "kit", ""],
-	"knell:E": ["FFCF78", "FFF6DC", "embers", "carried", "kit", ""],
+	"knell:E": ["FFF0D2", "FFC65C", "embers", "carried", "kit", ""],
 	"knell:R": ["FFE3A3", "FFC65C", "embers", "called_back", "kit", ""],
 	"passive:knell": ["FFE0A8", "FFFFFF", "embers", "left_on", "kit", ""],
 
