@@ -64,7 +64,7 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 
 ## Levels, unlocks and badges
 
-`progression.json` holds every number: XP per match, what a level costs, Keys, the starters, the weekly rotation, and one line per Voyager (`id` as in `data/<id>.tres`, `class`, and `added` for the date a new one arrives, which opens it to everyone for `new_open_days`). `tests/voyager_unlock_smoke.gd` fails when a Voyager is missing. `progression.go` pays XP when a match report arrives and writes every change to `progress_ledger`, so a report sent twice pays once.
+`progression.json` holds every number: XP per match, what a level costs, Keys, the starters, the weekly rotation, and one line per Voyager (`id` as in `data/<id>.tres`, `class`, and `added` for the date a new one arrives, which opens it to everyone for `new_open_days`). `"held": true` keeps a Voyager that is on DEV off LIVE: no free week, no Key. Replace it with an `added` day when that Voyager goes LIVE. `tests/voyager_unlock_smoke.gd` fails when a Voyager is missing. `progression.go` pays XP when a match report arrives and writes every change to `progress_ledger`, so a report sent twice pays once.
 
 - `enforce` turns locked Voyagers on per channel. While it is false for a channel, levels and Keys still count but everything is open.
 - `founders_before` is the date unlocks go LIVE (empty: not yet). Accounts made before it keep every Voyager and get the Founder badge.
@@ -114,6 +114,8 @@ admin give-badge ACCOUNT developer|contributor [WORK]
 admin take-badge ACCOUNT developer|contributor
 admin rotate-key
 ```
+
+Deleting an account is on the admin page only, because just the running service knows who is in a queue: type the player's display name next to Delete Account. Check that the request comes from the Discord account it names. It removes every row that names the account (`delete.go` finds the tables through their foreign keys, so a new table needs `REFERENCES accounts(id)`), takes its id out of the stored match results and deletes its chat lines. Matches stay for the others who played them. It refuses while the player is in a queue, a party or a match, while a ban runs, and for the Creator. `admin.log` keeps the id. Daily backups lose the account when they expire. Playtest notes, Feedback posts, crash reports, replays and tournament signups aren't tied to an account: remove those by hand when the player asks.
 
 Changes are recorded in `admin.log`. Grant or remove Discord admin IDs in the environment file. The admin flag updates at sign-in. Signing key rotation retains older public keys for existing sessions. The running service loads the new signer within 30 seconds or on SIGHUP. Publish refreshed public keys for game servers before relying on the new signer.
 

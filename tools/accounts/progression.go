@@ -41,6 +41,9 @@ type progressionVoyager struct {
 	// Voyagers that were there before unlocks.
 	Added string `json:"added"`
 	added time.Time
+	// Held keeps a Voyager that is on DEV off LIVE until someone gives it an
+	// added day instead.
+	Held bool `json:"held"`
 }
 
 type progression struct {
@@ -99,6 +102,9 @@ func loadProgression(raw []byte) (*progression, error) {
 			return nil, fmt.Errorf("invalid progression Voyager %q", v.ID)
 		}
 		seen[v.ID] = true
+		if v.Held && (v.Added != "" || slices.Contains(p.Starters, v.ID)) {
+			return nil, fmt.Errorf("%q can't be held and also out", v.ID)
+		}
 		if v.Added != "" {
 			at, e := time.Parse(time.DateOnly, v.Added)
 			if e != nil {
@@ -169,7 +175,7 @@ func (p *progression) weekEnds(now int64) int64 {
 
 // released is false for a Voyager that LIVE doesn't have yet.
 func (v progressionVoyager) released(channel string, now int64) bool {
-	return channel == "dev" || v.added.IsZero() || v.added.Unix() <= now
+	return channel == "dev" || !v.Held && (v.added.IsZero() || v.added.Unix() <= now)
 }
 
 type openVoyagers struct {
