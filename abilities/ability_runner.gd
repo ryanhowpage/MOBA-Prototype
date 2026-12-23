@@ -1287,7 +1287,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"belt_grow":
 			var belt = caster.get("belt")
 			if belt != null:
-				belt.grow(a.belt_shards, a.belt_radius, a.duration)
+				belt.grow(a.belt_shards, a.belt_radius, a.duration, a.belt_attack_gap)
 				for u in Game.units:
 					if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team \
 							and Game.flat_dist(u.global_position, caster.global_position) <= a.belt_radius:

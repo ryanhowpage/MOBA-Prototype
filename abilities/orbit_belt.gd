@@ -12,6 +12,11 @@ extends Node3D
 ## a while (Heliopause) with its own shards, which don't regrow; when it ends
 ## the normal shards are back as they were.
 ##
+## Homing ability shots (SignalHop) break shards the same way. A basic attack
+## does too when a Voyager fires it at a Voyager on the belt's side, at most
+## one every attack_gap seconds (blocks_attack()), so attacks alone never use
+## up the shards kept for skillshots. Other attacks (towers, minions) pass.
+##
 ## The server (and offline play) runs the logic. An online client builds a
 ## visual_only copy whose state follows the owner's passive events
 ## ("belt_break", "belt_lend", "belt_grow"; apply_event()). Its drawn shots
@@ -35,6 +40,9 @@ var team := 0
 var count := 3
 var radius := 1.5
 var regrow_time := 8.0
+## Seconds between two basic attacks the belt stops (0 = stops none), and the
+## same while the big ring is up.
+var attack_gap := 0.0
 var visual_only := false
 var fx_style := ""
 ## Match time each normal shard regrows at (0 = whole).
@@ -44,6 +52,9 @@ var _big_until := 0.0
 var _big_count := 8
 var _big_radius := 3.0
 var _big_left := 0
+var _big_attack_gap := 0.0
+## Match time the belt last stopped a basic attack.
+var _attack_at := -INF
 var _spin := 0.0
 var _was_up := true
 var _root: Node3D
@@ -88,6 +99,7 @@ static func attach(champ, p: PassiveData) -> OrbitBelt:
 	b.count = maxi(1, p.count)
 	b.radius = p.belt_radius
 	b.regrow_time = p.regrow_time
+	b.attack_gap = p.belt_attack_gap
 	b.visual_only = champ.puppet
 	b.name = "OrbitBelt"
 	champ.add_child(b)
@@ -142,8 +154,10 @@ func lend(ally, secs: float) -> void:
 		_event("belt_lend", ally, {"dur": secs})
 
 
-## Heliopause: `shards` shards on a ring `r` out for `secs` seconds.
-func grow(shards: int, r: float, secs: float) -> void:
+## Heliopause: `shards` shards on a ring `r` out for `secs` seconds, stopping
+## a basic attack every `gap` seconds (0 = none).
+func grow(shards: int, r: float, secs: float, gap := 0.0) -> void:
+	_big_attack_gap = gap
 	_big_count = maxi(1, shards)
 	_big_left = _big_count
 	_big_radius = r
@@ -159,6 +173,7 @@ func reset() -> void:
 	_regrow_at.fill(0.0)
 	_lend_until = 0.0
 	_big_until = 0.0
+	_attack_at = -INF
 	host = owner_unit
 
 
@@ -234,16 +249,63 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, half_w: float, vi
 		if b.alive_count() <= 0:
 			continue
 		var c: Vector3 = b.center()
-		var r: float = b.active_radius() + half_w
-		if Game.flat_dist(from, c) <= r:
-			continue
-		if _seg_dist(c, from, to) > r:
+		if not _enters(c, b.active_radius() + half_w, from, to):
 			continue
 		b._stop(to)
 		if not visual:
 			b.break_one()
 		return true
 	return false
+
+
+## True if a basic attack by `source` at `target` moving from `from` to `to`
+## crosses into the belt of an enemy of `source` that can stop it; a shard
+## breaks. Only a Voyager's attack on a Voyager of the belt's own team counts,
+## so standing beside minions doesn't cost anyone last hits. A decoy counts as
+## the Voyager it copies, or the belt would give it away.
+static func blocks_attack(source, target, from: Vector3, to: Vector3) -> bool:
+	if not _is_voyager(source) or not _is_voyager(target):
+		return false
+	for b in belts:
+		if not is_instance_valid(b) or b.visual_only or b.team != target.team or b.team == source.team or not b.is_up():
+			continue
+		if b.alive_count() <= 0 or not b.attack_ready():
+			continue
+		if not _enters(b.center(), b.active_radius(), from, to):
+			continue
+		b._attack_at = Game.match_time
+		b._stop(to)
+		b.break_one()
+		# Online clients' drawn copy of the attack must not land.
+		Game.emit_fx("belt_stop", target, null, {"source": source})
+		return true
+	return false
+
+
+## An online client's drawn attack that the server says a belt stopped: true
+## (with the burst) once it crosses into a drawn belt on `target`'s side.
+static func stops_drawn(target, from: Vector3, to: Vector3) -> bool:
+	for b in belts:
+		if is_instance_valid(b) and b.visual_only and b.team == target.team and b.is_up() \
+				and _enters(b.center(), b.active_radius(), from, to):
+			b._stop(to)
+			return true
+	return false
+
+
+## True once enough time has passed since the last basic attack it stopped.
+func attack_ready() -> bool:
+	var gap := _big_attack_gap if is_big() else attack_gap
+	return gap > 0.0 and Game.match_time - _attack_at >= gap
+
+
+static func _is_voyager(u) -> bool:
+	return u != null and is_instance_valid(u) and (u.is_champion or u is Decoy)
+
+
+## True if the step from `from` to `to` enters the circle `r` around `c`.
+static func _enters(c: Vector3, r: float, from: Vector3, to: Vector3) -> bool:
+	return Game.flat_dist(from, c) > r and _seg_dist(c, from, to) <= r
 
 
 static func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:

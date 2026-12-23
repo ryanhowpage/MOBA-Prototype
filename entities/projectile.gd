@@ -29,6 +29,8 @@ var strafe_true_shot := false
 var empower_ability: AbilityData = null
 var charged_bonus := 0.0
 var visual_only := false
+## Online: the server says an enemy Oort's belt stopped this drawn attack.
+var belt_stopped := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
 ## the splash it deals around the target (meters, share of its damage).
@@ -236,7 +238,18 @@ func _process(delta: float) -> void:
 	var to := aim - global_position
 	var d := to.length()
 	var step := speed * delta
-	if d <= step + HIT_MARGIN:
+	var landing := d <= step + HIT_MARGIN
+	# An enemy Oort's orbiting shard stops a Voyager's attack (and breaks).
+	if not OrbitBelt.belts.is_empty():
+		var next := aim if landing else global_position + to / d * step
+		if (belt_stopped and OrbitBelt.stops_drawn(target, global_position, next)) if visual_only \
+				else OrbitBelt.blocks_attack(source, target, global_position, next):
+			queue_free()
+			return
+	if landing and belt_stopped:
+		queue_free()
+		return
+	if landing:
 		if target is RelayBeast and not target.targetable:
 			queue_free()
 			return

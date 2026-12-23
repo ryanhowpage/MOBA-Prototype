@@ -13,6 +13,7 @@ extends Node
 ## 3. The client's ClientWorld._on_effects builds the matching visual-only
 ##    node (a storm on the right ally, a trail between the right ends), and
 ##    a puppet Oort's belt follows the server's lend, grow and break events.
+## It also checks which basic attacks and homing shots the belt stops.
 ## Visual-only nodes never deal damage or move anyone.
 ## No network sockets: it calls the server and client halves directly.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -256,6 +257,135 @@ func _test_oort() -> void:
 	OrbitBelt.blocks(enemy.team, c + Vector3(-6, 1, 0), c + Vector3(-2.5, 1, 0), 0.3, true)
 	_check(belt.alive_count() == before, "a shot drawn on the client doesn't break a shard there")
 	p.puppet = false
+	belt.visual_only = false
+	belt.reset()
+	await _test_belt_attacks(p, ally, enemy, belt)
+
+
+## A basic attack of 40 from `from` at `to`, 8 m away unless `at` says where.
+func _attack(from, to, at := Vector3.INF) -> Projectile:
+	var shot := Projectile.new()
+	shot.setup(from, to, 40.0, 28.0, Color.WHITE)
+	Game.world.add_child(shot)
+	shot.global_position = (to.global_position + Vector3(8, 0, 0) if at == Vector3.INF else at) + Vector3.UP
+	return shot
+
+
+func _belt_stops() -> Array:
+	return _collect().filter(func(f): return f.get("k", "") == "ev" and f.get("e", "") == "belt_stop")
+
+
+## Which basic attacks and homing shots Oort's belt stops, and how often.
+func _test_belt_attacks(p, ally, enemy, belt: OrbitBelt) -> void:
+	for u in _champs(Game.TEAM_BLUE) + _champs(Game.TEAM_RED):
+		u.process_mode = Node.PROCESS_MODE_DISABLED
+	belt.process_mode = Node.PROCESS_MODE_ALWAYS
+	_place(p, Vector3(-40, 0, 14))
+	_place(ally, Vector3(-40, 0, 30))
+	_place(enemy, Vector3(-25, 0, 14))
+	belt.reset()
+	_check(is_equal_approx(belt.attack_gap, 4.0), "the belt stops an attack every 4 s")
+	await _frames(2)
+	_collect()
+	# One attack is stopped, the next lands, and a shard is kept back.
+	var hp: float = p.hp
+	_attack(enemy, p)
+	await _wait(0.5)
+	_check(p.hp == hp and belt.alive_count() == 2, "a shard stops an enemy Voyager's attack")
+	var stops := _belt_stops()
+	_check(stops.size() == 1 and int(stops[0].get("u", 0)) == p.get_meta("net_id") and int(stops[0].get("s", 0)) == enemy.get_meta("net_id"),
+		"the server tells clients whose attack was stopped")
+	_attack(enemy, p)
+	await _wait(0.5)
+	_check(p.hp < hp and belt.alive_count() == 2, "the next attack within 4 s lands and breaks nothing")
+	belt._attack_at = Game.match_time - 4.0
+	hp = p.hp
+	_attack(enemy, p)
+	await _wait(0.5)
+	_check(p.hp == hp and belt.alive_count() == 1, "after 4 s another is stopped")
+	# Attacks alone, however fast, always leave a shard for a skillshot.
+	belt.reset()
+	var least := 3
+	for i in 200:
+		var c: Vector3 = belt.center()
+		OrbitBelt.blocks_attack(enemy, p, c + Vector3(3, 0, 0), c)
+		least = mini(least, belt.alive_count())
+		# Every clock the belt keeps moves back 0.1 s, as if 0.1 s passed.
+		belt._attack_at -= 0.1
+		for k in belt._regrow_at.size():
+			belt._regrow_at[k] -= 0.1
+	_check(least == 1, "20 s of nonstop attacks never empty the belt (fewest shards %d)" % least)
+	# Whose attacks, and at whom.
+	var center: Vector3 = belt.center()
+	var out := center + Vector3(3, 0, 0)
+	var tower = Game.units.filter(func(u): return u is Tower and u.team == Game.TEAM_RED)[0]
+	var mine := Minion.new()
+	mine.configure("caster", Game.TEAM_BLUE)
+	var theirs := Minion.new()
+	theirs.configure("caster", Game.TEAM_RED)
+	belt.reset()
+	_check(not OrbitBelt.blocks_attack(tower, p, out, center), "tower shots pass")
+	_check(not OrbitBelt.blocks_attack(theirs, p, out, center), "minion shots pass")
+	_check(not OrbitBelt.blocks_attack(enemy, mine, out, center), "an attack on a minion beside Oort passes")
+	_check(not OrbitBelt.blocks_attack(ally, enemy, out, center), "an ally's own attack passes")
+	_check(not OrbitBelt.blocks_attack(enemy, p, center + Vector3(1, 0, 0), center), "an attack from inside the ring passes")
+	_check(belt.alive_count() == 3, "and none of those breaks a shard")
+	mine.free()
+	theirs.free()
+	var decoy := Decoy.new()
+	decoy.team = Game.TEAM_BLUE
+	_check(OrbitBelt.blocks_attack(enemy, decoy, out, center), "an attack on a decoy is stopped like one on a Voyager")
+	decoy.free()
+	# Lend Belt: the ally is covered, Oort isn't.
+	belt.reset()
+	belt.lend(ally, 4.0)
+	hp = ally.hp
+	_attack(enemy, ally)
+	await _wait(0.5)
+	_check(ally.hp == hp and belt.alive_count() == 2, "a lent belt stops an attack on the ally")
+	belt.reset()
+	# Heliopause: one a second.
+	belt.grow(8, 3.0, 5.0, p.abilities.R.belt_attack_gap)
+	out = center + Vector3(5, 0, 0)
+	var first := OrbitBelt.blocks_attack(enemy, p, out, center)
+	var second := OrbitBelt.blocks_attack(enemy, p, out, center)
+	belt._attack_at -= 1.0
+	_check(first and not second and OrbitBelt.blocks_attack(enemy, p, out, center) and belt.alive_count() == 6,
+		"Heliopause stops an attack every 1 s")
+	# Homing ability shots: always stopped; a heal bouncing through isn't.
+	belt.reset()
+	var arrived := [0]
+	var arrive := func(_t): arrived[0] += 1
+	SignalHop.launch(enemy, p.global_position + Vector3(8, 1, 0), p, null, 20.0, arrive, "hit", "beepis:R")
+	SignalHop.launch(enemy, p.global_position + Vector3(8, 1, 0), p, null, 20.0, arrive, "hit", "beepis:R")
+	await _wait(0.7)
+	_check(arrived[0] == 0 and belt.alive_count() == 1, "homing ability shots each break a shard and stop")
+	SignalHop.launch(enemy, p.global_position + Vector3(8, 1, 0), p, null, 20.0, arrive, "heal", "cadence:Q")
+	await _wait(0.7)
+	_check(arrived[0] == 1 and belt.alive_count() == 1, "a heal passes")
+	# Client: only the attack the server names stops at the drawn belt.
+	belt.reset()
+	belt.visual_only = true
+	var drawn: Array = []
+	for i in 2:
+		var shot := Projectile.new()
+		shot.setup(enemy, p, 0.0, 28.0, Color.WHITE)
+		shot.visual_only = true
+		shot.process_mode = Node.PROCESS_MODE_DISABLED
+		_client.add_child(shot)
+		shot.global_position = p.global_position + Vector3(8, 1, 0)
+		drawn.append(shot)
+	_client._on_effects([stops[0]])
+	_check(drawn[0].belt_stopped and not drawn[1].belt_stopped, "the client marks one drawn attack as stopped")
+	var steps := 0
+	while not drawn[0].is_queued_for_deletion() and steps < 100:
+		drawn[0]._process(0.02)
+		steps += 1
+	_check(Game.flat_dist(drawn[0].global_position, center) > belt.active_radius(), "it ends at the ring")
+	for i in 100:
+		if not drawn[1].is_queued_for_deletion():
+			drawn[1]._process(0.02)
+	_check(Game.flat_dist(drawn[1].global_position, center) < 1.0 and belt.alive_count() == 3, "the other flies on to its target")
 	belt.visual_only = false
 	belt.reset()
 
