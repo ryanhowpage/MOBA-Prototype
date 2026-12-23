@@ -47,9 +47,9 @@ restart() {
         current=$(systemctl show "$UNIT" -p InvocationID --value)
         if [[ -n "$current" && "$current" != "$old" ]] && systemctl is-active --quiet "$UNIT"; then
             log=$(journalctl -u "$UNIT" "_SYSTEMD_INVOCATION_ID=$current" -o cat)
-            # The server falls back to no accounts when it can't reach the service.
+            # The server falls back to no accounts when its build holds no keys.
             if grep -qF "Running with accounts off" <<< "$log"; then
-                echo "The server couldn't reach the account service." >&2
+                echo "The server's build has no sign-in keys." >&2
                 return 1
             fi
             if grep -qF "listening on UDP $PORT," <<< "$log"; then return 0; fi
@@ -74,11 +74,11 @@ if [[ "$now" == "$MODE" && "$(setting ACCOUNTS_MODE "$ENV_FILE")" == "$MODE" ]];
     echo "Accounts are already $MODE. Nothing changed."
     exit 0
 fi
-[[ ! -e "$ROOT/opt/moba/main/pending.sha256" ]] || die "A new build is being installed. Try again in a few minutes. Nothing changed."
-
 # No match may start on another port between the check and the restart.
 exec 9> "$STATUS/allocate.lock"
 flock -w 30 9 || die "The server is busy starting a match. Try again in a minute. Nothing changed."
+# Asked only now, because a deploy can start while this waits for the lock.
+[[ ! -e "$ROOT/opt/moba/main/pending.sha256" ]] || die "A new build is being installed. Try again in a few minutes. Nothing changed."
 extra=$(systemctl list-units --state=active,activating --no-legend --plain 'moba-match@*.service')
 [[ -z "$extra" ]] || die "A match is running on this box. Try again when it is over. Nothing changed."
 if systemctl is-active --quiet "$UNIT"; then
@@ -86,6 +86,8 @@ if systemctl is-active --quiet "$UNIT"; then
     [[ "$count" == 0 ]] || die "$count on the server right now. Try again when it is empty. Nothing changed."
 fi
 
+# Finish, or undo, even when the connection to the box drops.
+trap '' HUP PIPE
 backup=$ENV_FILE.before-accounts
 cp -p "$ENV_FILE" "$backup"
 next=$(mktemp "$ENV_FILE.XXXXXX")
@@ -104,7 +106,7 @@ if restart && [[ "$(running)" == "$MODE" ]]; then
     echo "To go back: moba-accounts ${now:-off}"
     exit 0
 fi
-echo "The server didn't come up with accounts $MODE. Putting the old settings back." >&2
 cp -p "$backup" "$ENV_FILE"
+echo "The server didn't come up with accounts $MODE. Putting the old settings back." >&2 || true
 restart || die "The server didn't come back with the old settings either. Look at: journalctl -u $UNIT -n 50"
 die "The old settings are back and the server takes players. Accounts did not change."

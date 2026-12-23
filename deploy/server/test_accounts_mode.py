@@ -1,8 +1,10 @@
 """Runs accounts-mode.sh on a made-up box: python3 deploy/server/test_accounts_mode.py"""
+import fcntl
 import json
 import os
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -98,6 +100,20 @@ class AccountsModeTests(unittest.TestCase):
         (self.root / "matches").unlink()
         self.write("opt/moba/main/pending.sha256", "x")
         self.refused()
+
+    def test_refuses_a_deploy_that_starts_while_it_waits(self):
+        lock = open(self.root / "run/moba/allocate.lock", "w")
+        self.addCleanup(lock.close)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
+        def deploy():
+            self.write("opt/moba/main/pending.sha256", "x")
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+        timer = threading.Timer(1, deploy)
+        timer.start()
+        self.refused()
+        timer.join()
 
     def test_bad_word_and_wrong_box(self):
         self.assertIn("Usage", self.run_script("on")[1])
