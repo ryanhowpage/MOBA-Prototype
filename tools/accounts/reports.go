@@ -96,7 +96,10 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 		}
 		match := in.Match
 		if match == "" {
-			e = tx.QueryRow("SELECT m.id FROM matches m JOIN match_players a ON a.match_id=m.id JOIN match_players b ON b.match_id=m.id WHERE a.account_id=? AND b.account_id=? AND m.finished_at>=? ORDER BY m.finished_at DESC LIMIT 1", a.ID, in.ID, now-recentMatch).Scan(&match)
+			e = tx.QueryRow(`SELECT id FROM matches
+				WHERE id IN (SELECT match_id FROM match_players WHERE account_id=?1 UNION SELECT match_id FROM match_replaced WHERE account_id=?1)
+				AND id IN (SELECT match_id FROM match_players WHERE account_id=?2 UNION SELECT match_id FROM match_replaced WHERE account_id=?2)
+				AND finished_at>=?3 ORDER BY finished_at DESC LIMIT 1`, a.ID, in.ID, now-recentMatch).Scan(&match)
 			if e != nil && !errors.Is(e, sql.ErrNoRows) {
 				return e
 			}
