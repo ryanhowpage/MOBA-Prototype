@@ -360,7 +360,7 @@ const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "bur
 
 
 static func is_area_hit(a: AbilityData) -> bool:
-	return a.kind in AREA_KINDS or a.zone_radius > 0.0
+	return a.kind in AREA_KINDS or a.zone_radius > 0.0 or "area" in a.kit_flags
 
 
 static func _places_at_cursor(a: AbilityData) -> bool:
