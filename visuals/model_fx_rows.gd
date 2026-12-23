@@ -108,6 +108,25 @@ const ROWS := {
 		],
 	},
 
+	# --- The twelve of December 23 --------------------------------------------
+	"stoker": {
+		"fx": [
+			# A furnace that never goes out: fire at both chimney mouths.
+			{"kind": "flame", "each": ["_stack_l", "_stack_r"], "at": Vector3(0, -0.07, 0), "n": 3, "ring": 0.03, "size": Vector3(0.20, 0.40, 1), "up": 0.7,
+				"grow": 0.4, "paint": "_flame_mat", "power": [0.8, 0.15, 0.2, 0.3, 0.3], "keys": {"Q": 1.3, "E": 0.5, "R": 2.4}},
+			{"kind": "gas", "each": ["_stack_l", "_stack_r"], "at": Vector3(0, 0.15, 0), "n": 4, "size": Vector3(0.10, 0.75, 0.36), "up": 0.7, "col": SMOKE,
+				"power": [0.6, 0.2, 0.0, 0.1, 0.4], "set": {"life": 1.7, "dense": 0.4}},
+			# Full Steam: white jets from the same two mouths.
+			{"kind": "gas", "each": ["_stack_l", "_stack_r"], "at": Vector3(0, 0.0, 0), "n": 9, "size": Vector3(0.12, 1.4, 0.7), "up": 0.4, "col": STEAM,
+				"power": [0.0], "keys": {"E": 1.6}, "set": {"life": 0.9, "dense": 0.7}},
+			# Sparks off the coal on the blade, and out of the open door.
+			{"kind": "mote", "on": "_load", "at": Vector3(0, 0, 0.05), "n": 7, "size": Vector3(0.030, 0.45, 0.16), "up": -0.5, "paint": "_flame_mat",
+				"power": [0.5, 0.1, 0.5, 0.8, 0.6], "keys": {"W": 1.6}, "set": {"life": 0.9}},
+			{"kind": "flame", "on": "_fire", "at": Vector3(0, -0.08, 0), "dir": Vector3(0, 0.5, -1), "n": 5, "ring": 0.11, "size": Vector3(0.24, 0.5, 1), "up": 0.7,
+				"grow": 0.3, "paint": "_flame_mat", "power": [0.0], "keys": {"R": 2.0}},
+		],
+	},
+
 	# --- The post-Cup five ---------------------------------------------------
 	"launchpad": {
 		"hide": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]", "_jet"],
