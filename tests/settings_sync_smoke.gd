@@ -17,6 +17,10 @@ var _puts := 0
 class TestSync extends Sync:
 	var test: Node
 	var menu := true
+	var fail_audio := false
+
+	func _write_config(cfg: ConfigFile, path: String) -> Error:
+		return ERR_CANT_CREATE if fail_audio and path == Sync.FILES.audio[0] else cfg.save(path)
 
 	func _process(_delta: float) -> void:
 		pass
@@ -263,6 +267,7 @@ func _run() -> void:
 	await _interrupted()
 	await _both_changed()
 	await _switching()
+	await _failed_write()
 	_joining()
 	_sign_in("")
 	_swap("a", "real")
@@ -410,6 +415,26 @@ func _switching() -> void:
 	await s.step()
 	s.free()
 	_check(_names("kite") == ["Synced"] and _backed_up().has("Never Sent"), "a build that never went up is still in a backup")
+
+
+func _failed_write() -> void:
+	_fresh("a_disk")
+	_volume(0.9)
+	var s := _node()
+	await s.step()
+	var key := "audio/volume/SFX"
+	_cloud.a_disk.data[key] = Sync.pack(0.3)
+	_cloud.a_disk.rev += 1
+	s.fail_audio = true
+	s._next_load = 0
+	await s.step()
+	_check(s.status != Sync.Status.SAVED and s._rev < 0 and Sync.same(s._base[key], Sync.pack(0.9)), "W18: failed local save blocks uploads and preserves baseline")
+	Keybinds.bind("recall", 0, _key(KEY_Y))
+	s.fail_audio = false
+	s._next_load = 0
+	await s.step()
+	_check(is_equal_approx(Audio.get_volume("SFX"), 0.3) and Sync.same(_cloud.a_disk.data[key], Sync.pack(0.3)) and _cloud.a_disk.data.has("keybinds"), "W18: retry retains cloud sound and local key change")
+	s.free()
 
 
 func _joining() -> void:
