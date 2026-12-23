@@ -33,6 +33,7 @@ func _ready() -> void:
 		await _one(what, made[what])
 	_glows()
 	await _vent()
+	await _lights()
 	_redraw_rate()
 	print("RESULT: %d failure(s)" % _failed)
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -75,9 +76,9 @@ func _one(what: String, build: Callable) -> void:
 		_check(await _pixels() == 0, "%s have nothing left to show when they stop" % what)
 	fx.set_process(true)
 	fx._process(fx.ends - 0.001 - fx.age)
-	_check(fx.is_processing() and fx.layers != 0, "%s run until their last piece is over" % what)
+	_check(fx.is_processing(), "%s run until their last piece is over" % what)
 	fx._process(0.01)
-	_check(not fx.is_processing() and fx.layers == 0, "%s stop then" % what)
+	_check(not fx.is_processing(), "%s stop then" % what)
 	root.free()
 
 
@@ -124,8 +125,57 @@ func _vent() -> void:
 		ran += 0.02
 	_check(ran > secs * 0.6 and ran < secs + 1.0, "a vent's steam lasts as long as the vent (%.2f of %.2f s)" % [ran, secs])
 	cloud._process(0.02)
-	_check(cloud.layers == 0, "and stops after it")
+	_check(not cloud.is_processing(), "and stops after it")
 	root.free()
+
+
+class LightErrors extends Logger:
+	var count := 0
+
+	func _log_error(_fn: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _kind: int, _trace: Array[ScriptBacktrace]) -> void:
+		if "unpair" in code + rationale:
+			count += 1
+
+
+## Every kind stops in the light of a lamp, still in the middle of its life:
+## it goes out of the picture, and the lamp can leave after it without Godot
+## having lost track of what it shone on.
+func _lights() -> void:
+	var errors := LightErrors.new()
+	OS.add_logger(errors)
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 5.0
+	lamp.position = Vector3(0, 2, 0)
+	_view.add_child(lamp)
+	var root := Node3D.new()
+	_view.add_child(root)
+	var all := []
+	var made := _effects()
+	for what in made:
+		var fx = made[what].call(root)
+		fx.set_process(false)
+		fx._process(LIFE * 0.4)
+		all.append(fx)
+	await _frames(5)
+	var seen := DisplayServer.get_name() != "headless"
+	_check(not seen or await _pixels() > 0, "the lamp shines on every kind")
+	for fx in all:
+		fx.ends = fx.age
+		fx._process(0.001)
+	_check(not seen or await _pixels() == 0, "stopping takes them out of the picture")
+	lamp.position.x = 0.5
+	await _frames(5)
+	root.free()
+	await _frames(5)
+	lamp.free()
+	await _frames(5)
+	_check(errors.count == 0, "and their lamp leaves cleanly (%d errors)" % errors.count)
+	OS.remove_logger(errors)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
 
 
 ## Panels that redraw all the time do so at a limited rate (ui/redraw_rate.gd).

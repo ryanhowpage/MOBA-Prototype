@@ -19,11 +19,11 @@
   <select id="secondary" required></select>
   <p class="err">Choose a secondary class different from the primary.</p>
  </div>
- <div class="q" id="f-t"><div class="hd"><span class="num">3</span><label for="theme">Primary Theme</label><span class="hint">One of three themes for the primary class.</span></div>
+ <div class="q" id="f-t"><div class="hd"><span class="num">3</span><label for="theme">Primary Theme</label><span class="hint">What drives the kit. One of six for the primary class.</span></div>
   <select id="theme" required></select><p class="wait" id="w-theme">Choose the primary class first.</p>
   <p class="err">Choose a primary theme.</p>
  </div>
- <div class="q" id="f-t2"><div class="hd"><span class="num">4</span><label for="theme2">Secondary Theme</label><span class="hint">One of three themes for the secondary class.</span></div>
+ <div class="q" id="f-t2"><div class="hd"><span class="num">4</span><label for="theme2">Secondary Theme</label><span class="hint">What it borrows. One of six for the secondary class.</span></div>
   <select id="theme2" required></select><p class="wait" id="w-theme2">Choose the secondary class first.</p>
   <p class="err">Choose a secondary theme.</p>
  </div>
@@ -58,7 +58,7 @@
   <li>You get that proposal as a PDF with tables, per the Voyager design rule.</li>
   <li>Nothing is built until you approve the PDF. Then it follows the new Voyager standard (unique model, abilities, animations, SFX, icons, a skin, bot AI, balance pass, online sync) and lands on DEV first. Claude makes the kit, model, icons, effects and sounds and reviews it; Astra makes the animations.</li>
  </ol>
- <p class="hint" style="margin-top:10px">Class counts and theme examples come from the 78 Voyagers on the DEV build as of 21 Dec 2026. Each class offers three themes; examples name DEV Voyagers that already lean that way.</p>
+ <p class="hint" style="margin-top:10px">Class counts and theme examples come from the 78 Voyagers on the DEV build as of 23 Dec 2026. Each class offers six themes; examples name DEV Voyagers that already lean that way. New classes are for designing only: relics, filters and the shop treat such a Voyager as the class named on its card.</p>
 </details>
 </div>
 </div>
@@ -74,27 +74,145 @@ const CLASSES=[
  ["Fighter",10,"Durable melee damage; wins extended duels."],
  ["Assassin",9,"Picks off isolated targets with burst and escapes."],
  ["Marksman",9,"Sustained ranged auto-attack damage that scales late."],
- ["Engage",11,"Starts fights: dives in and locks down groups."]];
-const FACE={Enchanter:"lodestar",Warden:"keel",Tank:"monolith",Mage:"corona",Fighter:"perihelion",Assassin:"null",Marksman:"vesper",Engage:"ferrite"};
+ ["Engage",11,"Starts fights: dives in and locks down groups."],
+ // Design classes: only this form and the Release Board know them. In the game such a Voyager counts as the class at the end.
+ ["Skirmisher",null,"Wins quick melee duels by dashing and dodging, not by being tough.","Fighter"],
+ ["Juggernaut",null,"Slow and very hard to stop: huge health, heavy hits, no dash or blink.","Tank"],
+ ["Siegebreaker",null,"Takes towers and side lanes, and makes the enemy come to answer.","Fighter"],
+ ["Battlemage",null,"Walks into the fight and wears enemies down with close-range spells.","Mage"],
+ ["Artillery",null,"Hits from far beyond normal range, but is weak up close.","Mage"],
+ ["Summoner",null,"Fights through pets, drones and turrets.","Mage"],
+ ["Controller",null,"Decides where fights happen with slows, roots and stuns; damage comes second.","Mage"],
+ ["Catcher",null,"Grabs one enemy who strays too far, so the team can finish them.","Engage"]];
+const FACE={Enchanter:"lodestar",Warden:"keel",Tank:"monolith",Mage:"corona",Fighter:"perihelion",Assassin:"null",Marksman:"vesper",Engage:"ferrite",
+ Skirmisher:"equinox",Juggernaut:"torque",Siegebreaker:"spall",Battlemage:"magnetar",Artillery:"quasar",Summoner:"truss",Controller:"ion",Catcher:"salvor"};
+// The game class a design class counts as, or "" for a class the game already has.
+const counts=c=>c[3]||"";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
-const clsOpts=ph=>opt("",ph)+CLASSES.map(c=>opt(c[0],`${c[0]} (${c[1]} on DEV)`)).join("");
+const clsOpts=ph=>opt("",ph)+CLASSES.map(c=>opt(c[0],c[0])).join("");
 $("primary").innerHTML=clsOpts("Choose a primary class");
 $("secondary").innerHTML=clsOpts("Choose a secondary class");
+// Themes: name, what it means, and who already plays that way on DEV.
 const CT={
- Enchanter:[["Life link","Heals and buffs flow along a tether to one bonded ally; keeping the link alive is the skill test.","Ansible, Lodestar"],["Empowerment","Turns allies into bigger threats: attack speed, ability haste and damage amps instead of raw healing.",""],["Cleanse and ward","Answers crowd control: removes debuffs, grants short immunity windows and punishes the enemy's best combo.","Roche's Turn the Tide"]],
- Warden:[["Bodyguard","Redirects or splits damage taken by a protected ally, standing in as a living shield.","Keel"],["Perimeter","Places barriers, fences and repel zones that divers must break through to reach the backline.","Meridian's fence"],["Retaliation","Punishes anyone who hits a protected ally with slows, stuns or reflected damage.","Klaxon's Red Light (Engage)"]],
- Tank:[["Juggernaut","Builds momentum while moving; becomes unstoppable and hard to peel once rolling.","Torque (Fighter / Tank)"],["Damage storage","Banks a share of damage taken and releases it later as a shockwave, heal or shield.",""],["Taunt and provoke","Forces enemies to attack or chase it, pulling focus away from fragile allies.","Klaxon (Engage / Tank)"]],
- Mage:[["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane"],["Summons and constructs","Fights through drones, turrets or a companion that act on their own.","Goobler (the Pickler), Truss's turrets"],["Artillery","Very long-range skill shots and siege spells that punish enemies from off-screen.",""]],
- Fighter:[["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)"],["Drain sustain","Heals off every hit and ability; wins long trades by out-sustaining the opponent.",""],["Stance switching","Swaps between two modes (for example offense and defense) that change every ability.","Sharkbite; Solstice and Zerus as Mages"]],
- Assassin:[["Stealth and ambush","Vanishes, repositions unseen and opens fights with a guaranteed first strike.","Null, Stowaway"],["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null, Sharkbite"],["Shield and resist breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)"]],
- Marksman:[["Kiting","Moves while shooting; dashes and speed boosts reward perfect spacing.",""],["Siege pressure","Bonus damage to towers and structures; pushes lanes fast and forces rotations.",""],["Ammo rhythm","Fires from a limited magazine; reload timing and the last shot in the clip matter.",""]],
- Engage:[["Pull and displace","Hooks, knockbacks and pulls that drag enemies out of position into the team.","Coupler, Geyser (knock-ups)"],["Global presence","Joins fights across the map: long-range ults, teleports, map-wide drops.","Parsec's jump, Astronaut's samples"],["Terrain shaping","Builds or breaks walls, ramps and cover to trap groups and change paths mid-fight.","Drydock's wall, Meridian's fence"]]};
-const cls=n=>CLASSES.find(c=>c[0]===n);const thm=(c,n)=>(CT[c]||[]).find(t=>t[0]===n);
+ Enchanter:[
+  ["Life link","Heals and buffs flow along a tether to one bonded ally; keeping the link alive is the skill test.","Ansible, Lodestar"],
+  ["Empowerment","Turns allies into bigger threats: attack speed, ability haste and damage amps instead of raw healing.",""],
+  ["Cleanse and ward","Answers crowd control: removes debuffs, grants short immunity windows and punishes the enemy's best combo.","Roche's Turn the Tide"],
+  ["Tempo","Speeds allies up and slows chasers, so the team picks every chase and escape.","Chorus, Cadence"],
+  ["Sanctuary","Marks out ground where allies are healed, hidden or harder to kill while they stay.","Mirage's Oasis"],
+  ["Siphon","Steals healing, shields or stats from enemies and hands them to allies.","Roche"]],
+ Warden:[
+  ["Bodyguard","Redirects or splits damage taken by a protected ally, standing in as a living shield.","Keel"],
+  ["Perimeter","Places barriers, fences and repel zones that divers must break through to reach the backline.","Meridian's fence"],
+  ["Retaliation","Punishes anyone who hits a protected ally with slows, stuns or reflected damage.","Klaxon's Red Light (Engage)"],
+  ["Dash denial","Stops or punishes dashes and blinks near the allies it guards.","Crucible, Gyre, Meridian's Fence"],
+  ["Shot blocker","Catches enemy skillshots before they reach the team.","Oort's ice shards"],
+  ["Rescue","Pulls caught allies out, or moves the whole team to safety.","Astronaut's Lifeline, Keel's Tow Cable"]],
+ Tank:[
+  ["Momentum","Builds speed and power while moving; becomes hard to stop once rolling.","Q.U.I.N.N."],
+  ["Damage storage","Banks a share of damage taken and releases it later as a shockwave, heal or shield.","Torque's Flywheel (Fighter)"],
+  ["Taunt and provoke","Forces enemies to attack or chase it, pulling focus away from fragile allies.","Klaxon (Engage / Tank)"],
+  ["Gravity well","Drags enemies close and makes it costly to walk away.","Monolith"],
+  ["Mirror plating","Sends damage or skillshots back at whoever fired them.","Albedo"],
+  ["Growing bulk","Gets tougher the longer the fight lasts or the more enemies crowd it.","Accretor, Ferrite's Ferrous Skin (Engage)"]],
+ Mage:[
+  ["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane"],
+  ["Delayed burst","Sets up damage that lands later, so enemies see it coming and have to react.","Epoch's clocks"],
+  ["Chain reaction","Spells jump between enemies or set each other off when they are close together.","Kessler"],
+  ["Two forms","Swaps between two sets of spells and has to pick the right one for the moment.","Solstice, Zerus"],
+  ["Sight denial","Shrinks or blinds enemy sight, so the team fights from the dark.","Wane's Nightfall"],
+  ["Spell weaving","The order of its spells changes what the next one does.",""]],
+ Fighter:[
+  ["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)"],
+  ["Drain sustain","Heals off every hit and ability; wins long trades by out-sustaining the opponent.",""],
+  ["Stance switching","Swaps between two modes (for example offense and defense) that change every ability.","Sharkbite; Solstice and Zerus as Mages"],
+  ["Comeback","Gets more dangerous as its own health drops below the enemy's.","Equinox"],
+  ["Battle partner","Fights beside a companion that attacks, guards or shares the hit.","Goobler's Pickler, Sharkbite's Jarvis"],
+  ["Long reach","Fights from a few steps back and is rewarded for hitting with the tip of the weapon.","Hawser"]],
+ Assassin:[
+  ["Stealth and ambush","Vanishes, repositions unseen and opens fights with a guaranteed first strike.","Null, Stowaway"],
+  ["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null, Sharkbite"],
+  ["Shield and resist breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)"],
+  ["Afterimages","Leaves copies or a way back, so enemies never know where it really is.","Redshift"],
+  ["Isolation","Hits hardest when its target has no ally close by.","Hush's Dead Signal"],
+  ["Takedown resets","Each takedown readies the next strike, so one kill can become three.","Hush's Signal Jump"]],
+ Marksman:[
+  ["Kiting","Moves while shooting; dashes and speed boosts reward perfect spacing.","Vela, Kite"],
+  ["Trick shots","Attacks bounce, split or bend around things it places first.","Photon's mirrors"],
+  ["Ammo rhythm","Fires from a limited magazine; reload timing and the last shot in the clip matter.","Strafe's Slide Step reload"],
+  ["Called strikes","Paints targets or ground for heavy shots that land a moment later.","Payload"],
+  ["Ramp-up","Starts slow and gets stronger with every hit on the same target.","Spall (resist shred)"],
+  ["Heavy shot","Fires single, heavy shots that hurt from far away.","Vesper's Longshot"]],
+ Engage:[
+  ["Pull and displace","Hooks, knockbacks and pulls that drag enemies out of position into the team.","Coupler, Geyser (knock-ups)"],
+  ["Global presence","Joins fights across the map: long-range ults, teleports, map-wide drops.","Parsec's jump, Astronaut's samples"],
+  ["Terrain shaping","Builds or breaks walls, ramps and cover to trap groups and change paths mid-fight.","Drydock's wall, Meridian's fence"],
+  ["Delayed eruptions","Marks the ground first, then knocks up whoever stayed on it.","Geyser"],
+  ["Charge-up","The longer or straighter it travels, the harder it lands.","Comet"],
+  ["Linked crowd control","Ties enemies together, so what hits one hits the others.","Coupler"]],
+ Skirmisher:[
+  ["Parry and riposte","Turns a well-timed block into a stronger strike back.","Equinox's Parry (Fighter)"],
+  ["Flanking","Hits harder and moves faster when striking from the side or behind.","Drogue's Pod Spike (Assassin)"],
+  ["Dash chains","Every hit readies the next dash, so good aim keeps it moving.",""],
+  ["Sworn duel","Names one Voyager as its rival and hits them harder until the duel is over.","Perihelion's Orbit Lock (Fighter)"],
+  ["Evasion","Dodges attacks for short moments instead of soaking them.",""],
+  ["Tempo theft","Steals speed or attack speed with each hit, so long duels tip its way.",""]],
+ Juggernaut:[
+  ["Unstoppable march","Walks through slows, stuns and knockbacks for a short time.","Torque's Clutch (Fighter)"],
+  ["Heavy swings","Big, slow strikes that hit hardest at full wind-up or at the edge.",""],
+  ["Outnumbered","Grows stronger for each enemy nearby, so ganging up on it is a risk.","Ferrite's Ferrous Skin (Engage)"],
+  ["Drag in","Makes up for having no dash by pulling targets into reach.","Torque's Lug Wrench (Fighter)"],
+  ["Breakable plates","Wears plates that shatter one by one; losing them changes how it fights.",""],
+  ["Last stand","Refuses to die for a few seconds, or turns missing health into damage.",""]],
+ Siegebreaker:[
+  ["Demolition","Plants charges on towers that blow up unless the enemy comes to stop it.",""],
+  ["Wave engine","Clears minion waves fast, or makes its own wave much stronger.","Thrum (Enchanter)"],
+  ["Battering ram","Soaks tower shots while its team and minions do the damage.",""],
+  ["Forward base","Sets up an outpost near enemy towers that heals, shields or resupplies.",""],
+  ["Long siege","Chips at towers from outside their range, slowly but safely.",""],
+  ["Bait","Draws several enemies to one lane and lives long enough to get away.",""]],
+ Battlemage:[
+  ["Burning aura","Damages everyone close by, all the time, for as long as it stays in the fight.",""],
+  ["Overheat","Casting builds heat: hot spells hit harder, but too much locks them out.",""],
+  ["Spell drain","Heals from ability damage, and heals more the more enemies it hits.",""],
+  ["Cast and strike","Each ability charges the next basic attack.","Vigil (Fighter)"],
+  ["Mana shield","Pays for damage with mana, so its spells and its safety share one pool.",""],
+  ["Quick casting","Very short cooldowns reward a steady rhythm over one big combo.",""]],
+ Artillery:[
+  ["Charged beam","Holding the shot longer makes it reach farther and hit harder.",""],
+  ["Bombardment","Marks an area, and the shells land after a warning everyone can see.","Payload's Danger Close (Marksman)"],
+  ["Siege mode","Plants itself to gain range, and can't move until it packs up.",""],
+  ["Spotter","Needs eyes on the target: probes, flares or allies mark who it can hit.",""],
+  ["Bent shots","Shots curve or bounce around walls to reach hidden enemies.","Quasar's Lensing (Mage)"],
+  ["Long flight","Shots do more the farther they travel and almost nothing up close.",""]],
+ Summoner:[
+  ["One companion","A single strong pet with its own health that follows orders.","Goobler's Pickler (Fighter)"],
+  ["Swarm","Many small helpers that die easily and are easy to replace.",""],
+  ["Turret nest","Builds a position and fights best inside it.","Truss (Mage)"],
+  ["Wave commander","Raises, strengthens and directs lane minions.","Thrum (Enchanter)"],
+  ["Sacrifice","Spends its own summons for healing, shields or an explosion.",""],
+  ["Shared body","Trades places or shares health with its summon.",""]],
+ Controller:[
+  ["Lockdown","Chains slows into roots and stuns on whoever gets hit first.","Ion (Mage)"],
+  ["Slow field","Turns ground into mud: enemies can cross it, but not in time.","Rime (Tank)"],
+  ["Silence","Stops enemies from casting at the moment they need it.","Capcom, Cadence (Enchanters)"],
+  ["Grouping","Drags scattered enemies together for its team to hit.","Magnetar's Attract (Mage)"],
+  ["Rule zones","Makes an area with its own rule, such as no dashes or no healing.","Crucible, Umbra (Wardens)"],
+  ["Hidden traps","Lays traps ahead of time and wins by guessing where enemies will walk.","Truss's mines (Mage)"]],
+ Catcher:[
+  ["Hook","Lands one long skillshot that drags an enemy to the team.","Salvor (Engage), Monolith (Tank)"],
+  ["Leash","Ties itself to a target; keeping them on the line earns the root or stun.","Astronaut's Safety Tether (Warden)"],
+  ["Swap","Trades places with an enemy, leaving them where it stood.",""],
+  ["Wall pin","Hits far harder when the target is thrown into a wall or another enemy.","Astronaut's Momentum Shot (Warden)"],
+  ["Hunter's mark","Reveals one enemy and gets faster while chasing them.",""],
+  ["Fake opening","Looks like an easy target, and punishes whoever steps up to hit it.",""]]};
+const cls=n=>CLASSES.find(c=>c[0]===n);const as=n=>counts(cls(n))&&` (new design class; counts as ${counts(cls(n))} in the game)`;
+const thm=(c,n)=>(CT[c]||[]).find(t=>t[0]===n);
 function fillTheme(sel,c,ph){const cur=sel.value,list=CT[c]||[];sel.innerHTML=opt("",c?ph:"Choose the class first")+list.map(t=>opt(t[0],t[0])).join("");sel.disabled=!c;if(list.some(t=>t[0]===cur))sel.value=cur}
 const big=s=>s.replace(/(^| )[a-z]/g,c=>c.toUpperCase());
-const clsInfo=n=>{const c=cls(n);return{text:c[2],more:`${c[1]} On DEV`,pic:`../art/portraits/${FACE[n]}.webp`}};
+const clsInfo=n=>{const c=cls(n);return{text:c[2],more:counts(c)?`New: Counts As ${counts(c)}`:`${c[1]} On DEV`,pic:`../art/portraits/${FACE[n]}.webp`}};
 const thmInfo=c=>n=>{const t=thm(c,n);return{name:big(n),text:t[1],more:t[2]&&`Already on DEV: ${t[2]}`}};
 let proposal=null, sending=false;
 window.addEventListener("design-bridge-ready",()=>{$("send").hidden=false});
@@ -160,8 +278,8 @@ $("vf").addEventListener("submit",e=>{
  if(bad.length){$(bad[0]).querySelector(".choice,textarea").focus();return}
  const tc=thm(p,t),tc2=thm(s,t2);
  const text=["NEW VOYAGER REQUEST",
-  `Primary Class: ${p}`,
-  `Secondary Class: ${s}`,
+  `Primary Class: ${p}${as(p)}`,
+  `Secondary Class: ${s}${as(s)}`,
   `Primary Theme (${p}): ${big(t)} (${tc[1]})`,
   `Secondary Theme (${s}): ${big(t2)} (${tc2[1]})`,
   `Design Quirk: ${q}`,

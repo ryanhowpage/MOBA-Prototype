@@ -23,7 +23,7 @@ class Strokes extends MultiMeshInstance3D:
 	func _process(delta: float) -> void:
 		age += delta
 		if age > ends:
-			layers = 0
+			RiseFx.stop_drawing(self)
 			set_process(false)
 			return
 		mat.set_shader_parameter("age", age)
