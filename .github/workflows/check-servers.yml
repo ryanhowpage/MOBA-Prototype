@@ -47,4 +47,13 @@ jobs:
             --address="$host" --port=7777 | tee smoke.log
           # Reaching the server and being seated in its lobby is what matters here;
           # the later draft checks assume a --quick-draft test server.
-          grep -q "PASS  the lobby seats us" smoke.log
+          if grep -q "PASS  the lobby seats us" smoke.log; then
+            echo "::notice::LIVE seated a client."
+          # This check has no Discord account. A server that needs one says so
+          # only after it accepted our version and build, so it is up.
+          elif grep -q "rejected us: Sign in with Discord" smoke.log; then
+            echo "::notice::LIVE answered and asks for a Discord sign-in."
+          else
+            echo "::error::LIVE didn't answer as it should."
+            exit 1
+          fi
