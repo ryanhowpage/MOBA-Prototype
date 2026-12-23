@@ -327,6 +327,36 @@ func TestReportsAndBackup(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+func TestMatchHistoryChannel(t *testing.T) {
+	f := setup(t, true)
+	a := f.player()
+	main := f.play("main", a.Account.ID, 0, 30, nil)
+	dev := f.play("beta", a.Account.ID, 1, 30, nil)
+	const path = "/v1/me/matches"
+	for query, want := range map[string][]string{
+		"":                        {dev, main},
+		"?channel=dev":            {dev},
+		"?channel=main&limit=1":   {main},
+		"?channel=main&details=1": {main},
+	} {
+		w := f.request("GET", path+query, a.JWT, nil)
+		expect(t, w, 200)
+		var rows []map[string]any
+		if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != len(want) {
+			t.Fatal(query, w.Body.String())
+		}
+		for i, id := range want {
+			if rows[i]["match_id"] != id {
+				t.Fatal(query, rows)
+			}
+		}
+	}
+	expect(t, f.request("GET", path+"?channel=nope", a.JWT, nil), 400)
+	expect(t, f.request("GET", path+"/"+dev+"?channel=main", a.JWT, nil), 404)
+	expect(t, f.request("GET", path+"/"+dev+"?channel=dev", a.JWT, nil), 200)
+	expect(t, f.request("GET", path+"/"+dev, a.JWT, nil), 200)
+}
+
 func TestMatchHistoryRejoined(t *testing.T) {
 	for _, winner := range []int{1, 0} {
 		f := setup(t, true)

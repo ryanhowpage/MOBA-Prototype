@@ -14,7 +14,7 @@ const EMPTY_ROW := {"name": "", "champion": "", "class": "", "level": 0, "kills"
 
 ## The newest matches, newest first, or null when the service didn't answer.
 static func fetch_list(parent: Node):
-	var reply := await AccountSession.request(parent, HTTPClient.METHOD_GET, "/v1/me/matches?details=1&limit=%d" % LIMIT, "", 262144)
+	var reply := await AccountSession.request(parent, HTTPClient.METHOD_GET, "/v1/me/matches?details=1&limit=%d&channel=%s" % [LIMIT, BuildChannel.id()], "", 262144)
 	if reply.code != 200 or not reply.data is Array:
 		return null
 	return reply.data.filter(func(m) -> bool: return m is Dictionary and m.has("match_id"))
@@ -23,7 +23,7 @@ static func fetch_list(parent: Node):
 ## One match's {winner, teams}, or {} when the service didn't answer. Your team
 ## comes first.
 static func fetch_match(parent: Node, id: String) -> Dictionary:
-	var reply := await AccountSession.request(parent, HTTPClient.METHOD_GET, "/v1/me/matches/" + id, "", 262144)
+	var reply := await AccountSession.request(parent, HTTPClient.METHOD_GET, "/v1/me/matches/" + id + "?channel=" + BuildChannel.id(), "", 262144)
 	return tidy(reply.data) if reply.code == 200 and reply.data is Dictionary and reply.data.get("teams") is Array else {}
 
 

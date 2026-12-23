@@ -134,10 +134,18 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 	}
 	return e
 }
+
+// Match instanceChannel. Older clients omit the channel and see both.
+const historyChannel = " AND (?='' OR CASE m.instance WHEN 'beta' THEN 'dev' ELSE 'main' END=?)"
+
 func (s *service) history(w http.ResponseWriter, r *http.Request) error {
 	a, e := s.identity(s.db, bearer(r))
 	if e != nil {
 		return e
+	}
+	channel := r.URL.Query().Get("channel")
+	if channel != "" && !settingsChannels[channel] {
+		return bad()
 	}
 	limit := 20
 	if raw := r.URL.Query().Get("limit"); raw != "" {
@@ -149,7 +157,7 @@ func (s *service) history(w http.ResponseWriter, r *http.Request) error {
 	}
 	// The game's Match History asks for details; the launcher's short list doesn't.
 	details := r.URL.Query().Get("details") == "1"
-	rows, e := s.db.Query("SELECT m.id,finished_at,map,team_size,duration_seconds,won,voyager,kills,deaths,assists,protocol,CASE WHEN ? THEN result_json ELSE '' END FROM matches m JOIN match_players p ON p.match_id=m.id WHERE p.account_id=? ORDER BY finished_at DESC,m.id DESC LIMIT ?", details, a.ID, limit)
+	rows, e := s.db.Query("SELECT m.id,finished_at,map,team_size,duration_seconds,won,voyager,kills,deaths,assists,protocol,CASE WHEN ? THEN result_json ELSE '' END FROM matches m JOIN match_players p ON p.match_id=m.id WHERE p.account_id=?"+historyChannel+" ORDER BY finished_at DESC,m.id DESC LIMIT ?", details, a.ID, channel, channel, limit)
 	if e != nil {
 		return e
 	}
@@ -252,8 +260,12 @@ func (s *service) matchDetails(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
+	channel := r.URL.Query().Get("channel")
+	if channel != "" && !settingsChannels[channel] {
+		return bad()
+	}
 	var raw string
-	e = s.db.QueryRow("SELECT result_json FROM matches m JOIN match_players p ON p.match_id=m.id WHERE m.id=? AND p.account_id=?", r.PathValue("id"), a.ID).Scan(&raw)
+	e = s.db.QueryRow("SELECT result_json FROM matches m JOIN match_players p ON p.match_id=m.id WHERE m.id=? AND p.account_id=?"+historyChannel, r.PathValue("id"), a.ID, channel, channel).Scan(&raw)
 	if e == sql.ErrNoRows {
 		return fail(404, "not_found", "That match isn't in your history.")
 	}
