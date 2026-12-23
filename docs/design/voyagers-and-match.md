@@ -52,6 +52,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that stuns | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Hair Trigger: speed boost |
 | Wane | Mage | Halcyon | Lightless Bolt: skillshot | Shade Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |
+| Wiretap | Mage / Enchanter | Drifter | Say Again: pulse that hits the first enemy, then fires again from the same spot 1 s later | Busy Signal: delayed circle that silences | Fast Forward: speed boost; a Say Again cast in that time repeats at once. Playback uses the last enemy ultimate Wiretap saw within 14 m, or a wide wave of static when nothing is recorded |
 | Vigil | Fighter (melee) | Halcyon | Close the Gap: dash in, hits where you land; half cooldown back on a hit | Breakwater: empowered next attack | Shard Lash: skillshot that slows |
 | Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: blink and strike the nearest enemy within 3 m. A Voyager takedown within 3 s restores one use. Long Feedback (level 20) extends Q to 10 m. |
 | Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
@@ -189,6 +190,13 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 
 Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
 
+## Wiretap's recordings
+
+- **Recording.** Wiretap records an enemy Voyager's ultimate when it is used within 14 m and in Wiretap's sight. It holds one, or two with the Two Tracks talent. Both teams see the recording's name on Wiretap's nameplate and its icon at the hip. Dying doesn't erase it.
+- **Playback.** The copy has the original's look, warning and range. It deals 80 / 90 / 100% of the damage, healing and shields, and its KIN scaling uses NRG. Its cooldown and mana cost are Playback's own.
+- **What can't be recorded.** An ultimate that needs its owner's body, pet, stance or meter stays off the tape. Its icon then shows crossed out over that enemy. The list of the ultimates that can be recorded is `CAN_RECORD` in `abilities/kits/wiretap_kit.gd`, and Playback's tooltip names them.
+- **Adding a Voyager.** Add the id to `CAN_RECORD` only when the ultimate runs from its data file alone. `wiretap_smoke` casts every copy, and `-- audit only=<id>` prints it next to its owner's.
+
 ## Recognizing Voyager weapons
 
 - **Blades.** Null wears a broad forearm blade with hooks along the back. Shear's plasma blade has a sawtooth spine, while Redshift carries a wide light blade with a hilt. Hush fights with two guarded daggers. Equinox carries pointed swords with pommels.
@@ -253,4 +261,5 @@ Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather a
 | Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
 | Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
 | Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
+| Wiretap | A tape reel for a head, a tan trench coat with wine lapels and a take-up reel on the back. A green screen at the hip shows the ultimate it has recorded. |
 | Klaxon, Hawser, Sharkbite | Klaxon has amber trim on charcoal, Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |

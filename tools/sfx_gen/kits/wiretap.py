@@ -110,22 +110,32 @@ def fast_forward(r):
 
 @sound("champions/wiretap_r", "ult")
 def playback(r):
-    # Clamp shut, the head reel spins backward to a dead stop, and PLAY: the big sound comes up out of an old speaker.
-    back = reel(r, 0.5, 4.6, 1.1, 0.6)[::-1]
-    chord = mix(*[strike(r, "glass", TONE * m, 1.5, 0.4, 0.8, 0.004) * g for m, g in ((0.5, 1.0), (0.75, 0.8), (1.0, 0.7), (1.5, 0.35))])
-    played = speaker(mix(chord, boom(r, 1.0, 160, 60, 0.25), whoosh(r, 0.9, 300, 2600, 0.3) * 0.7), 3.0)
+    # Clamp shut, the head reel spins backward to a dead stop, and PLAY. The recorded ultimate's own sound follows at once,
+    # through an old speaker (visuals/fx_kits/wiretap.gd), so this one stays short and out of its way.
+    back = reel(r, 0.34, 4.8, 1.1, 0.75)[::-1]
     shut = mix(strike(r, "steel", 980, 0.3, 0.9, 0.4) * 0.6, key(r))
-    return cut(room(r, mix(shut, at(back, 0.04), at(key(r, 1.2), 0.5), at(boom(r, 0.8, 125, 44, 0.2), 0.52) * 0.8, at(played, 0.53) * 1.2, at(hiss(r, 1.4, 0.3), 0.5)), "cave", 0.16), 2.4, 0.8)
+    return cut(room(r, mix(shut, at(back, 0.03), at(key(r, 1.3), 0.36), at(thump(0.3, 150, 55, 0.08), 0.36), at(hiss(r, 0.55, 0.34), 0.3)), "deck", 0.14), 1.0, 0.35)
 
 
 @sound("champions/wiretap_r_static", "ult")
 def playback_static(r):
-    # Nothing on the tape: the same clamp and reel, then a wide roar of static with the line howling in it.
-    back = reel(r, 0.3, 3.6, 1.0, 0.5)[::-1]
+    # Nothing on the tape: a wide roar of static with the line howling in it. It plays on top of the clamp and the reel.
     d = 1.1
     roar = drive(bp(white(r, d), 300, 6000) * (0.55 + 0.45 * slow(r, d, 26)), 2.4) * line(d, (0, 0), (0.012, 1), (0.45, 0.7), (d, 0)) * 0.7
     howl = tone(glide(d, 1400, 260)) * line(d, (0, 0), (0.02, 0.5), (d, 0)) * 0.35
-    return cut(room(r, mix(key(r), at(back, 0.03) * 0.7, at(mix(roar, howl, boom(r, 0.8, 130, 42, 0.22), arc(r, 0.7, 0.7) * 0.4), 0.3)), "deck", 0.2), 1.8, 0.6)
+    return cut(room(r, mix(roar, howl, boom(r, 0.8, 130, 42, 0.22), arc(r, 0.7, 0.7) * 0.4), "deck", 0.2), 1.6, 0.6)
+
+
+@sound("champions/wiretap_switched", "soft")
+def other_track(r):
+    # Two Tracks: one key up, the other down, a scrap of tape between.
+    return cut(room(r, mix(key(r, 0.8), at(reel(r, 0.12, 2.4, 3.4, 0.5), 0.05), at(key(r, 1.1), 0.16)), "tight"), 0.4, 0.12)
+
+
+@sound("champions/wiretap_blocked", "soft")
+def not_on_tape(r):
+    # That one won't record: the key springs back up and the line gives one flat low tone.
+    return cut(room(r, mix(key(r, 0.8), at(busy(r, 235, 0.2), 0.09) * 0.8, at(key(r, 0.35), 0.31)), "tight"), 0.5, 0.15)
 
 
 @sound("champions/wiretap_passive", "soft")

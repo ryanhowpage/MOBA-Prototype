@@ -36,6 +36,7 @@ const ROWS := {
 	"kessler": ["hand_r", Vector3(0, -0.08, 0.1), 1.1],
 	"orrery": ["hand", FINGERS, 1.0],
 	"wane": ["hand", FINGERS, 1.3],
+	"wiretap": ["_clamp", Vector3(0, 0, 0.22), 1.0],
 	"ansible": ["hand", FINGERS, 1.1],
 	"cadence": ["_lyre", Vector3(0, 0.2, 0), 1.2],
 	"lodestar": ["hand", FINGERS, 1.3],

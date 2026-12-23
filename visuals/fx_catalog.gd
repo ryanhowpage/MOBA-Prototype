@@ -223,6 +223,14 @@ const RECIPES := {
 	"wane:E": ["FB9CFF", "F4F4F4", "dusk", "starfall", "kit", ""],
 	"wane:R": ["401A70", "CA9CFF", "dusk", "eleventh_hour", "kit", ""],
 	"passive:wane": ["8C4FD8", "E8ECF4", "dusk", "", "crown", ""],
+
+	# Wiretap: phosphor green, square pulses and tape. The recordings it plays
+	# keep their owner's row (fx_key).
+	"wiretap:Q": ["B4FF7A", "F4FFE6", "static", "call_back", "kit", "dial_pulse"],
+	"wiretap:W": ["9BEB62", "E9FFD6", "static", "busy_cells", "kit", ""],
+	"wiretap:E": ["C6FF94", "8A6048", "rails", "fast_forward", "kit", ""],
+	"wiretap:R": ["86E052", "F4FFE6", "static", "reel_plan", "kit", "noise_wall"],
+	"passive:wiretap": ["B4FF7A", "8A6048", "static", "", "crown", ""],
 	# Lodestar: warm gold starlight on the "stars" motif.
 	"lodestar:Q": ["FFF48A", "FFFFFF", "stars", "starline", "kit", "guide_star"],
 	"lodestar:W": ["FFED5A", "FFF4C8", "stars", "guiding", "kit", ""],

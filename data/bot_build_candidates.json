@@ -7708,6 +7708,99 @@
       "recommended": false
     }
   ],
+  "wiretap": [
+    {
+      "id": "c08cd2be3ade04f6",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "blazing_codex",
+        "nightfall_shard",
+        "chrono_charm",
+        "fracture_emitter",
+        "hardlight_cocoon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "9dbb7f31b1064313",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "chrono_charm",
+        "lifeline_rig",
+        "pyre_matrix",
+        "blazing_codex",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "d94e89772e253f8b",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "starlight_censer",
+        "signal_jammer",
+        "chrono_charm",
+        "clarity_relay",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "f9f5745817ede4ac",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "clarity_relay",
+        "nightfall_shard",
+        "chrono_charm",
+        "fracture_emitter",
+        "hardlight_cocoon"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "140410d230bf338c",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "chrono_charm",
+        "lifeline_rig",
+        "pyre_matrix",
+        "blazing_codex",
+        "leech_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "6ff8e7b08c3692d2",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "chrono_charm",
+        "lifeline_rig",
+        "pyre_matrix",
+        "wellspring_orb",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "bbd109b4875e9db9",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "blazing_codex",
+        "nightfall_shard",
+        "pyre_matrix",
+        "fracture_emitter",
+        "hardlight_cocoon"
+      ],
+      "recommended": false
+    }
+  ],
   "zerus": [
     {
       "id": "0480f932db52c5c8",

@@ -109,6 +109,11 @@
 		},
 		{
 			"kind": "voyager",
+			"name": "Wiretap",
+			"added": "2026-12-23"
+		},
+		{
+			"kind": "voyager",
 			"name": "Perihelion",
 			"added": "2026-11-30"
 		},
