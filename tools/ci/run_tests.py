@@ -94,6 +94,12 @@ ONLINE: dict[str, list[dict]] = {
 	"account_dev_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--expect-dev-reject")],
 	"account_dev_spectator_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator", "--expect-dev-reject")],
 	"account_spectator_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator")],
+	"caster_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1", "--test-caster-ticket",
+			"--password=pw", "--event-match=cup:1", "--spectator-delay=30", "--quick-draft", "--team-size=1"),
+		run(t("caster_online_smoke"), "--spectator")],
+	"casters_only_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1",
+			"--password=pw", "--event-match=cup:1"),
+		run(t("account_online_client"), "--spectator", "--expect-casters-only")],
 	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
 	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
 	"account_required_guest": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest", "--expect-reject")],
@@ -245,7 +251,7 @@ SERVER_ONLY = {
 	"server_smoke", "client_smoke", "combat_text_online_smoke", "delta_online_smoke",
 	"map_choice_smoke", "team_buff_online_smoke", "restart_smoke", "spectator_smoke",
 	"replay_smoke", "replay_share_smoke", "tournament_online_smoke", "watch_bots_smoke",
-	"spectator_home_smoke",
+	"spectator_home_smoke", "caster_online_smoke",
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.
