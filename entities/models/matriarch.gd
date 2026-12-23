@@ -21,6 +21,8 @@ const MID := 0.05
 const EYE := Color(0.86, 0.66, 1.0)
 const RIM := Color(0.98, 0.78, 1.0)
 const STAR := Color(1.0, 0.95, 1.0)
+## The same three lights in Dawn Herd (a skin with the glow feature).
+const DAWN: Array[Color] = [Color(1.0, 0.74, 0.36), Color(1.0, 0.85, 0.5), Color(1.0, 0.96, 0.84)]
 ## Front left, front right, back left, back right.
 const FRONT_L := 0
 const FRONT_R := 1
@@ -86,9 +88,10 @@ func _build() -> void:
 	stride = 0.42
 	step_scale = 1.35
 	foot_lift = 0.08
-	_eye_mat = DarkRelay.glow_mat(EYE, 2.6)
-	_rim_mat = DarkRelay.glow_mat(RIM, 1.7)
-	_star_mat = DarkRelay.glow_mat(STAR, 2.4)
+	var dawn: bool = VoyagerSkins.entry(voyager_id, skin_id).get("features", {}).get("glow", false)
+	_eye_mat = DarkRelay.glow_mat(DAWN[0] if dawn else EYE, 2.6)
+	_rim_mat = DarkRelay.glow_mat(DAWN[1] if dawn else RIM, 1.7)
+	_star_mat = DarkRelay.glow_mat(DAWN[2] if dawn else STAR, 2.4)
 	var hide_dark := DarkRelay.hull_mat(ArtDirection.trim(voyager_id))
 	var glass := DarkRelay.hull_mat(ArtDirection.paint2(voyager_id, tint))
 	var blanket := accent_mat()
