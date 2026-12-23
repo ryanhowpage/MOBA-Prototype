@@ -97,11 +97,16 @@ func _note_death(at: float, args: Array, state: ReplayState) -> void:
 			allies += 1
 		else:
 			enemies += 1
+	var player := str(killer.get("ign", ""))
+	for entry in state.roster:
+		if entry.size() > 14 and entry[0] == by:
+			player = str(entry[14]) # Empty means a bot took the seat.
+			break
 	var alive_now := int(row[6]) & DedicatedServer.FLAG_ALIVE != 0
 	kills.append({"at": at, "clock": state.match_seconds, "by": by, "team": int(killer.team), "victim": int(args[0]),
 		"victim_team": int(victim.team), "shutdown": int(args[2]), "hp": float(row[4]) / maxf(1.0, float(row[5])) if alive_now else 0.0,
 		"allies": allies, "enemies": enemies, "x": center.x, "z": center.y, "wiped": wiped, "units": units,
-		"name": str(killer.name), "player": str(killer.get("ign", "")), "data": str(killer.get("data", ""))})
+		"name": str(killer.name), "player": player, "data": str(killer.get("data", ""))})
 
 
 ## The best plays, best first, none of them overlapping.
@@ -132,7 +137,7 @@ func _runs() -> Array:
 	var runs := []
 	for k in kills:
 		var run: Array = open.get(k.by, [])
-		if run.is_empty() or k.at - run.back().at > CHAIN:
+		if run.is_empty() or k.at - run.back().at > CHAIN or k.player != run.back().player:
 			run = []
 			open[k.by] = run
 			runs.append(run)

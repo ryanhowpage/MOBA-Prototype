@@ -28,6 +28,7 @@ func _ready() -> void:
 	_pause_clip()
 	_pause_seek()
 	_oversize()
+	_credit()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -309,6 +310,21 @@ func _oversize() -> void:
 	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "W53: skip oversized clips before numbering")
 	reel.cancel()
 	net.free()
+
+
+func _credit() -> void:
+	var state := _index().state_at(5.0)
+	state.units[1].ign = "A"
+	var finder := TopPlays.new()
+	var row := [1]
+	row.resize(15)
+	row[14] = "B"
+	state.apply([6.0, "_roster", [{"full": [row]}]])
+	finder.watch([7.0, "_died", [4, 1, 0]], state)
+	_check(finder.kills.back().player == "B", "W54: the replacement gets the kill")
+	state.apply([8.0, "_roster", [{"diff": [[1, 14, ""]]}]])
+	finder.watch([9.0, "_died", [5, 1, 0]], state)
+	_check(finder.kills.back().player == "" and finder._runs().size() == 2, "W54: bot takeover gets no human bonus or inherited run")
 
 
 func _check(ok: bool, what: String) -> bool:
