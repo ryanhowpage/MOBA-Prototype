@@ -45,6 +45,12 @@ def attack(r):
                        at(strike(r, "glass", 1318.5 * r.uniform(0.98, 1.02), 0.35, 0.25, 0.10), 0.03) * 0.4), "tight")
 
 
+@sound("champions/torpor_attack", "attack")
+def attack_plain(r):
+    # Played where a Voyager's attack has no unit to follow (previews).
+    return attack(r)
+
+
 @sound("attacks/hit_torpor", "hit", 2)
 def attack_hit(r):
     return room(r, mix(bp(pink(r, 0.14), 260, 1900) * decay(0.14, 0.035, 0.002) * 2.6, thud(0.18, 170, 85, 0.045, 1.2) * 0.8, dust(r, 0.3, None, 70) * 1.3), "tight")
@@ -121,6 +127,13 @@ def wing_dust(r):
 def wake(r):
     # The blow that ends the dream: the bell breaks.
     return room(r, mix(ice_crack(r, 0.12, 1100, 1.1, 8), strike(r, "glass", 660, 0.5, 0.9, 0.35) * 0.7, thud(0.28, 165, 58, 0.075), shards(r, 0.5, [(0, 90), (0.5, 8)], 2300) * 0.7), "tight")
+
+
+@sound("champions/torpor_death", "ult")
+def death(r):
+    # The moment she is beaten, before the body goes down: the bell in her sound cracks and slides out of tune.
+    bend = lambda f: tone(line(0.9, (0, f), (0.15, f * 0.99), (0.9, f * 0.72))) * decay(0.9, 0.24, 0.003)
+    return room(r, mix(ice_crack(r, 0.16, 820, 1.0, 9) * 0.8, bend(1108.7) * 0.5, at(bend(880.0), 0.10) * 0.45, at(flap(r, 0.4, 90, 480, 0.35), 0.05) * 0.9, at(dust(r, 0.7, None, 70), 0.08) * 1.1), "cave", 0.18)
 
 
 @sound("champions/torpor_fall", "land")
