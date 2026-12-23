@@ -27,7 +27,8 @@ kit_text = "Place a candle that heals {heal} every second. Holds {candles}. {sha
 
 - Read them in the kit with `a.num("heal")` (the copy handed to `cast` is already at the caster's rank with talents) or `num("Q", "heal")`.
 - `kind = "kit"` sends the ability to the kit file. Any other kind runs as it always has, so a plain skillshot needs no code. Don't add new kinds.
-- `kit_flags`: `damage` (it deals damage), `moves` (it moves the caster, so Grounded blocks it), `recast_moves` (its second press does), `at_cursor` (it lands on a spot, not in a direction).
+- `kit_flags`: `damage` (it deals damage), `moves` (it moves the caster, so Grounded blocks it), `recast_moves` (its second press does), `area` (it hits everyone in an area, for item effects that care), `at_cursor` (it lands on a spot, not in a direction). For the aim drawn while the key is held: `aim_line` (a strip `width` wide out to `cast_range`), `aim_cone` (`cone_angle`), `aim_back` (turned around). `at_cursor` draws a circle of `radius`. For anything else, `static func aim_shapes(a)` returns the shapes.
+- `cost_label = "{cost%} Health"` replaces the mana cost in the tooltip and on the key.
 - Talents raise kit numbers by name in `ability_mods`, like any field: `ability_mods = {"Q": {"candles": 1}}`.
 - Passives have `kit_nums` too: a number, or `[value, per level after 1]`. Read with `pnum("glow")`. Talents raise them in `passive_mods`.
 - Tooltips fill in `{name}` and `{name%}` in `kit_text` and in the passive's `description`, for kit numbers and for fields.
@@ -60,9 +61,9 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 
 ## Hooks In The Fight
 
-`tick`, `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
+`tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `ally_attack_landed`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
 
-`c.revive_at(point, hp_share, mana_share, safe_seconds)` brings a dead Voyager back on a spot.
+`c.revive_at(point, hp_share, mana_share, safe_seconds)` brings a dead Voyager back on a spot. `apply_damage_boost(pct, seconds)` gives any Voyager more damage for a while. `worth_share` with `worth_until` (match time) makes its next death pay less.
 
 ## Fright And Sleep
 
@@ -73,8 +74,11 @@ target.apply_sleep(c, 2.0, func(u, by): AbilityRunner.hit(c, u, bonus, a))
 ```
 
 - Tenacity shortens both. Cleanse ends both. Both return true when they took hold.
+- `target.fright_frail = 0.1` after `apply_fright` makes it take 10% more damage from everyone until the fright ends.
 - A frightened unit can't attack or cast. It never runs onto an enemy fountain.
-- Sleep counts as a stun. The next hit wakes the target, and then runs the callable for the bonus. Damage over time doesn't wake it. After waking, nothing puts that unit to sleep again for 4 seconds.
+- Sleep counts as a stun. The next hit wakes the target, and then runs the callable for the bonus. Damage over time doesn't wake it. Bots leave a sleeping Voyager alone unless they can finish it. After waking, nothing puts that unit to sleep again for 4 seconds.
+
+`target.apply_energy_cut(share, seconds)` lowers Energy Resist for everyone who hits the target, as `apply_shred` does for Kinetic Resist.
 
 ## Carrying
 
@@ -93,7 +97,7 @@ if k != null:
 | `CLING` | The same, but holding on by choice: let go when the holder goes into stasis |
 | `PATH` | `Carry.walk(who, by, points, seconds)`: a forced walk along points |
 
-It ends by itself when time runs out or either Voyager dies. Nobody can ride someone who is being carried. A rider who may leave does so with any ability key, or by walking when they are `RIDE` or `CLING`. `Carry.riders_of(c)` lists who `c` holds.
+It ends by itself when time runs out or either Voyager dies. A cleanse ends a `PATH` walk, and System Purge can be used during one. Nobody can ride someone who is being carried. A rider who may leave does so with any ability key, or by walking when they are `RIDE` or `CLING`. `Carry.riders_of(c)` lists who `c` holds.
 
 ## Things On The Ground
 
@@ -110,12 +114,15 @@ z.place(c, point, 8.0)
 - It syncs by itself. The kit needs `static func make_zone(kind) -> KitZone` so clients build the right class. Put small extra state in `info`.
 - `always_seen = true` shows it to both teams. Otherwise enemies need sight of the spot.
 - `host` makes it move with a unit.
+- `throws_off(by, target)` returning true makes a basic attack miss. It is asked as the attack is fired. Check the attacker, the target and the distance, and call the kit's `moment` so players see the miss.
+
+Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks, one hit each. Place it with `prop.place(c, point, seconds, hits)`. Override `build()`, `simulate(delta)`, `present(delta)` and `ended(killer)`, and give the kit `static func make_prop(kind) -> KitProp`. It pays nothing.
 
 ## What Players See
 
 - `public_state(team, id_of)` is what anyone who sees this Voyager may know (stacks, a shield's strength). Keep it to a few numbers. `apply_public` sets the same fields on the client. When the state stops coming, it gets `{}` once.
 - `private_state` and `apply_private` are for the owner only (a hidden timer, a recorded ultimate).
-- `present(delta)` runs every frame offline and on clients. Draw rings and counters there, from the fields `apply_public` sets. `plate_text()` adds a few words to the name plate.
+- `present(delta)` runs every frame offline and on clients. Draw rings and counters there, from the fields `apply_public` sets. `plate_text()` adds a few words to the name plate. `counter_text()` puts a count on the passive's icon and the scoreboard. `score_text()` replaces the class line on the scoreboard. `owed_health()` darkens the end of the health bar.
 - `moment("pop", "Q", target, point, {"r": 2.0})` shows one thing once, for everyone who sees it, online too. `visuals/fx_kits/<id>.gd` draws it in `moment(what, ev, u, target, root, rec)`, and `audio/sfx/champions/<id>_pop.wav` plays. Extra numbers may be `r`, `dur`, `n`, `px`, `pz`.
 - The cast itself already sends its effect and sound. Don't send a moment for it.
 
