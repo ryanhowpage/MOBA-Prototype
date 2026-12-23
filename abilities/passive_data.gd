@@ -208,6 +208,9 @@ extends Resource
 ##                abilities/combo_tracker.gd).
 ## dug_in (with "always"): bonus max health and NRG per own construct nearby
 ##                (Truss; abilities/truss_kit.gd, stack_nrg fields below).
+## Numbers for a kit in abilities/kits/: name -> a value, or [value, per level
+## after 1]. Talents raise them by name (passive_mods). See VoyagerKit.pnum.
+@export var kit_nums: Dictionary = {}
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
