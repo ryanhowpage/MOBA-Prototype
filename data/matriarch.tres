@@ -20,7 +20,9 @@ mana_cost = 45
 cast_range = 3
 cone_angle = 80
 knockback = 3
-kit_text = "Kicks out behind her. Enemies in a cone at her back are damaged and knocked away."
+max_hp_ratio = 0.03
+kit_flags = PackedStringArray("damage", "aim_cone", "aim_back", "area")
+kit_text = "Kicks out behind her, away from where you aim. Enemies in a {cone_angle}° cone at her back, up to {cast_range} m away, take {damage} (+{max_hp_ratio%} max health) kinetic damage and are knocked back {knockback} m."
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -36,7 +38,10 @@ mana_cost = 55
 cast_range = 0
 radius = 3
 delay = 0.5
-kit_text = "Rears up for 0.5 s, then stamps and trumpets. Enemy Voyagers close by are frightened: they run away from her and can't attack or cast. Damage does not end it."
+max_hp_ratio = 0.03
+kit_flags = PackedStringArray("damage", "area")
+kit_nums = {"fright": [0.6, 0.7, 0.8, 0.9], "ringing": 0.0, "ringing_time": 1.5}
+kit_text = "Rears up for {delay} s, then stamps and trumpets. Enemies within {radius} m take {damage} (+{max_hp_ratio%} max health) energy damage. Enemy Voyagers hit are frightened for {fright} s: they run away from her and can't attack or cast. Damage doesn't end it."
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
@@ -52,7 +57,10 @@ mana_cost = 50
 cast_range = 7
 width = 1.6
 speed = 13
-kit_text = "Runs forward in a straight line and damages enemies she passes. The first allied Voyager in her path is lifted into her seat and rides to the end; they can attack and cast from her back."
+max_hp_ratio = 0.02
+kit_flags = PackedStringArray("damage", "moves", "aim_line", "area")
+kit_nums = {"riders": 1, "ally_speed": 0.2, "ally_speed_time": 2.0}
+kit_text = "Runs {cast_range} m in a straight line. Enemies she passes take {damage} (+{max_hp_ratio%} max health) kinetic damage. The first allied Voyager in her path is lifted into her seat and rides to the end, able to attack and cast. They can step off early by moving, and get +{ally_speed%} move speed for {ally_speed_time} s afterward."
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
@@ -69,29 +77,31 @@ cast_range = 13
 width = 5
 delay = 0.6
 speed = 14
-kit_text = "After 0.6 s a herd of dust elephants charges out from behind her in the direction she aims. Enemies are hit once and frightened, and they run the way the herd is running."
+max_hp_ratio = 0.05
+kit_flags = PackedStringArray("damage", "aim_line", "area")
+kit_nums = {"fright": [1.25, 1.5, 1.75], "panic": 0.0}
+kit_text = "After {delay} s, a herd of dust elephants charges out from behind her in the direction you aim, {cast_range} m long and {width} m wide. Each enemy takes {damage} (+{max_hp_ratio%} max health) energy damage once and is frightened for {fright} s, running the way the herd runs."
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Run Them Down"
-description = "While you chase an enemy Voyager who is moving away from you within 10 m, move 12% faster and your attacks on them deal 15 (+4 per level after 1) (+1.5% max health) bonus energy damage."
+description = "Chasing an enemy Voyager who is moving away from you within {reach} m gives you +{speed%} move speed. Your attacks on them deal {bonus} (+{health%} max health) bonus energy damage."
 trigger = "always"
 effect = "kit"
-amount = 15
-amount_per_level = 4
-radius = 10
-move_speed_pct = 0.12
+kit_nums = {"bonus": [15.0, 4.0], "health": 0.015, "speed": 0.12, "reach": 10.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Long Kick"
 description = "Hind Kick knocks enemies 1 m farther."
+ability_mods = {"Q": {"knockback": 1.0}}
 bot_weight = 1
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Long Road"
 description = "Run Them Down gives 18% move speed."
+passive_mods = {"speed": 0.06}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_10"]
@@ -103,12 +113,14 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 script = ExtResource("t_opt")
 display_name = "Long Call"
 description = "Trumpet reaches 3.75 m."
+ability_mods = {"W": {"radius": 0.75}}
 bot_weight = 1
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Second Rider"
 description = "Ride Along picks up two allied Voyagers."
+ability_mods = {"E": {"riders": 1}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_15"]
@@ -120,12 +132,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 script = ExtResource("t_opt")
 display_name = "Ringing Ears"
 description = "Trumpet also slows by 30% for 1.5 s once the fright ends."
+ability_mods = {"W": {"ringing": 0.3}}
 bot_weight = 1
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Open Range"
 description = "Ride Along runs 2.5 m farther."
+ability_mods = {"E": {"cast_range": 2.5}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -137,12 +151,14 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 script = ExtResource("t_opt")
 display_name = "Whole Herd"
 description = "Stampede is 2 m wider."
+ability_mods = {"R": {"width": 2.0}}
 bot_weight = 1
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Blind Panic"
 description = "Enemies frightened by Stampede take 10% more damage until it ends."
+ability_mods = {"R": {"panic": 0.1}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_25"]

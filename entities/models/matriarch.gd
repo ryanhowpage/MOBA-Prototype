@@ -99,7 +99,7 @@ func _build() -> void:
 		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.6,
 		"bounce": 0.35, "hip_roll": 0.3, "swagger": 1.25, "nod": 0.35,
 		"atk_lean": 0.25, "atk_follow": 2.9,
-		"cast_snap": 2.1, "cast_accent": "lean", "cast_amp": 0.2,
+		"cast_snap": 2.1, "cast_accent": "sway", "cast_amp": 0.2,
 	})
 	_ball(Vector3(0, 0.80, 1.55), Vector3(0.56, 0.44, 0.60), mat_hull, _body)
 	_ball(Vector3(0, 0.15, 1.30), Vector3(0.60, 0.78, 0.55), mat_hull, _body)
@@ -208,6 +208,14 @@ func on_revive() -> void:
 ## Where Ride Along's rider sits, in the model's space.
 func seat_xform() -> Transform3D:
 	return BlendedBody.model_xform(self, _seat)
+
+
+## Trumpet rears for as long as its wind-up, so the stamp lands with the
+## fright; Ride Along's run is a little longer than a plain cast.
+func on_cast(kind: String) -> void:
+	super.on_cast(kind)
+	if not dying and cast_key in ["W", "E"]:
+		cast_len = 0.72 if cast_key == "W" else 0.6
 
 
 func _pose(delta: float) -> void:
