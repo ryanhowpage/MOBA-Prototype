@@ -58,10 +58,10 @@ func _build() -> void:
 	foot_lift = 0.07
 	motion_style({
 		"breath_rate": 1.3, "breath": 1.1, "sway_rate": 0.55, "sway": 0.7,
-		"fidget": "tilt", "fidget_every": 5.4, "fidget_len": 1.3, "bounce": 0.7,
+		"fidget": "rock", "fidget_every": 5.4, "fidget_len": 1.3, "bounce": 0.7,
 		"hip_roll": 0.62, "swagger": 0.5, "nod": 0.12, "tilt": 0.35, "crouch": 0.02,
 		"atk_lean": 0.5, "atk_twist": 0.3, "atk_recoil": 0.1, "atk_follow": 2.7,
-		"cast_snap": 2.0, "cast_accent": "brace", "cast_amp": 0.2,
+		"cast_snap": 2.0, "cast_accent": "recoil", "cast_amp": 0.2,
 	})
 	_lamp_mat = DarkRelay.glow_mat(LAMP, 2.0)
 	_warn_mat = DarkRelay.glow_mat(WARN, 1.0)
