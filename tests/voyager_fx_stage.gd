@@ -174,6 +174,7 @@ func _film(id: String) -> void:
 		ally.hp = ally.max_hp * 0.5
 		# Off their own fountain, so abilities that fly to an ally can pick them.
 		ally.spawn_point = Vector3(40, 0, 40)
+		p.spawn_point = ally.spawn_point
 		p.face_point(enemy.global_position)
 		enemy.face_point(p.global_position)
 		if key.length() == 2 and p.zerus != null:
