@@ -380,7 +380,7 @@ extends Resource
 var slot: String:
 	get: return key
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert", "close_pass", "delta_v", "retroburn", "escape_velocity", "flame_trench", "pad_down", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "rendezvous", "crossover", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "homing_beacon") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert", "close_pass", "delta_v", "retroburn", "escape_velocity", "flame_trench", "pad_down", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "rendezvous", "crossover", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "homing_beacon", "kit") var kind: String = "skillshot"
 ## Drone Druid form number used by cast visuals, icons and sounds.
 @export var brood_slot := 0
 @export var brood_health_pct := 0.0
@@ -442,6 +442,13 @@ var slot: String:
 @export var brood_shield_ratio := 0.0
 @export var brood_splash_pct := 0.0
 @export_multiline var kit_text := ""
+## Numbers for a kit in abilities/kits/: name -> one value, or one per rank.
+## Talents may raise them by name. Read them with num().
+@export var kit_nums: Dictionary = {}
+## What a kit ability does, for the rules that ask: "damage" (it deals
+## damage), "moves" (it moves the caster: grounded blocks it), "recast_moves"
+## (its second press does) and "at_cursor" (it lands on a spot).
+@export var kit_flags := PackedStringArray()
 ## Airlock: displacement distances, Chill Cut and Pressure Drop talent bonuses.
 @export var push_distance := 0.0
 @export var dash_distance := 0.0
@@ -1321,12 +1328,12 @@ func deals_damage() -> bool:
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return kind in ["close_pass", "escape_velocity", "flame_trench", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return "damage" in kit_flags or kind in ["close_pass", "escape_velocity", "flame_trench", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["light_delay", "close_pass", "retroburn", "escape_velocity", "ignition", "go_for_launch", "blast_jump", "vent_drag", "stow", "jump_ship", "all_hands", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole"] \
+	return "moves" in kit_flags or kind in ["light_delay", "close_pass", "retroburn", "escape_velocity", "ignition", "go_for_launch", "blast_jump", "vent_drag", "stow", "jump_ship", "all_hands", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0) \
 		or (kind == "splitter" and not strict_shot_range) or (kind == "rendezvous" and self_shield <= 0.0)  # Gemini Near Q lunge, Far W hop
 
@@ -1336,7 +1343,7 @@ func is_mobility() -> bool:
 ## (Stow's recast is handled in StowawayKit.recast: grounded, it can only
 ## leave the minion in place, never hop.)
 func recast_moves_caster() -> bool:
-	return kind in ["undock", "breakout", "javelin_of_jarvis", "engage_dash", "reform", "waypoint", "pet_heel"]
+	return "recast_moves" in kit_flags or kind in ["undock", "breakout", "javelin_of_jarvis", "engage_dash", "reform", "waypoint", "pet_heel"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
@@ -1354,12 +1361,33 @@ func is_burst() -> bool:
 	return burst_window > 0.0 and charges > 1
 
 
+## Run by the Voyager's own file in abilities/kits/ (kind "kit").
+func is_kit() -> bool:
+	return kind == "kit"
+
+
+## A kit number (kit_nums) at this copy's rank.
+func num(field: String, fallback := 0.0) -> float:
+	var v = kit_nums.get(field, fallback)
+	return float(v[0]) if v is Array else float(v)
+
+
+## The kit number at rank `r`, before talents (tooltips list every rank).
+func num_at(field: String, r: int) -> float:
+	var v = kit_nums.get(field, 0.0)
+	return float(v[clampi(r, 1, v.size()) - 1]) if v is Array else float(v)
+
+
 ## A copy of this ability with rank `r` applied (rank 0 is shown as rank 1).
 ## Talent modifiers (field -> amount) are added on top: numbers add (an int
 ## field stays an int), and a bool amount sets the field (pierce = true).
 func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	var c: AbilityData = duplicate()
 	var n := float(maxi(r, 1) - 1)
+	if not kit_nums.is_empty():
+		c.kit_nums = {}
+		for k in kit_nums:
+			c.kit_nums[k] = num_at(k, maxi(r, 1))
 	c.gemini_attack_bonus += gemini_bonus_per_rank * n
 	c.strike_mult = strike_mult + strike_mult_per_rank * n
 	c.charges = charges + charges_per_rank * int(n)
@@ -1413,6 +1441,9 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 		c.night_variant = night_variant.at_rank(r, mods)
 	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n
 	for f in mods:
+		if kit_nums.has(f):
+			c.kit_nums[f] = float(c.kit_nums[f]) + float(mods[f])
+			continue
 		if not (f in c):
 			continue
 		var cur = c.get(f)
