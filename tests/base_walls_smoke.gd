@@ -91,6 +91,7 @@ func _map(map: String) -> void:
 	_lane_plating(map, bases)
 	_brush_clear(map, bases)
 	_mid_brush_flush(map)
+	_side_brush_flush(map)
 	_no_pocket(map, bases)
 	_tier2_midpoint(map)
 	_prime_lanes_out(map)
@@ -444,6 +445,30 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 					on_lane += 1
 					print("  %s: brush at %s is in a river mouth" % [map, p])
 	_check(on_lane == 0, "%s: no brush patch reaches onto a lane%s" % [map, " or a river mouth" if river_half > 0.0 else ""])
+
+
+## Relay Prime's jungle brush in blue's west quarter (the other quarters are
+## copies): the three side lane openings are filled from wall to wall, and the
+## river patch lies along its wall.
+func _side_brush_flush(map: String) -> void:
+	if map != "prime":
+		return
+	var layout: MapLayout = Game.map_info["layout"]
+	var walls := Terrain.drawn_blocks(Terrain.mirrored_blocks(layout), layout.wall_thickness * 0.5)
+	var in_wall := func(p: Vector2) -> bool:
+		return walls.any(func(w: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, w))
+	var gaps := 0
+	for i in 4:
+		# Every edge that should lie in a wall: both ends of an opening's
+		# patch (edges 0 and 2), or the river patch's wall side (edge 0).
+		var poly := layout.clouds[i]
+		for e in ([0, 2] if i < 3 else [0]):
+			for k in 21:
+				var p: Vector2 = poly[e].lerp(poly[e + 1], k / 20.0)
+				if not in_wall.call(p):
+					gaps += 1
+					print("  %s: the edge of brush patch %d is open at %s" % [map, i, p])
+	_check(gaps == 0, "%s: the side lane and river brush reaches its walls" % map)
 
 
 ## Relay Prime: every brush patch by the middle lane fills its opening. Going
