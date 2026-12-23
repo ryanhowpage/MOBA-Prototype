@@ -137,6 +137,11 @@ func (a *App) takeRun(channel string) (gameRun, bool) {
 	return run, ok
 }
 
+type pendingCrash struct {
+	report crashReport
+	view   *CrashView
+}
+
 func (a *App) askAboutCrash(run gameRun, exit string, at time.Time) {
 	a.mu.Lock()
 	off := a.noCrashReports
@@ -155,15 +160,38 @@ func (a *App) askAboutCrash(run gameRun, exit string, at time.Time) {
 		view.Title, did = "The Game Closed Unexpectedly", "closed without being asked to"
 	}
 	view.When = fmt.Sprintf("%s %s %s.", updater.Label(run.Channel), did, clock(at, time.Now()))
-	a.update(func(v *View) { a.crash, v.Crash = report, view })
+	a.update(func(v *View) {
+		if a.noCrashReports {
+			return
+		}
+		if v.Crash != nil {
+			a.crashQueue = append(a.crashQueue, pendingCrash{report, view})
+			return
+		}
+		a.crash, v.Crash = report, view
+	})
+}
+
+// nextCrash is called with mu held after the active question is answered.
+func (a *App) nextCrash(v *View) {
+	a.crash, v.Crash = crashReport{}, nil
+	if a.noCrashReports || len(a.crashQueue) == 0 {
+		a.crashQueue = nil
+		return
+	}
+	next := a.crashQueue[0]
+	a.crashQueue[0] = pendingCrash{}
+	a.crashQueue = a.crashQueue[1:]
+	a.crash, v.Crash = next.report, next.view
 }
 
 // SendCrash sends the report the window is showing, with the player's note.
 func (a *App) SendCrash(id, note string, never bool) {
-	a.mu.Lock()
-	report := a.crash
-	a.mu.Unlock()
-	if !a.changeCrash(id, func(c *CrashView) { c.Sending, c.Message = true, "" }) {
+	var report crashReport
+	if !a.changeCrash(id, func(c *CrashView) {
+		report = a.crash
+		c.Sending, c.Message = true, ""
+	}) {
 		return
 	}
 	if never {
@@ -184,7 +212,7 @@ func (a *App) SendCrash(id, note string, never bool) {
 	}
 	a.update(func(v *View) {
 		if v.Crash != nil && v.Crash.ID == id {
-			v.Crash = nil
+			a.nextCrash(v)
 		}
 		if !v.Busy {
 			v.Status, v.Bad = "Crash report sent. Thank you!", false
@@ -194,14 +222,20 @@ func (a *App) SendCrash(id, note string, never bool) {
 
 // SkipCrash closes the question. The report is dropped, not kept for later.
 func (a *App) SkipCrash(id string, never bool) {
-	if never {
-		a.stopCrashReports()
-	}
+	var channel string
 	a.update(func(v *View) {
-		if v.Crash != nil && v.Crash.ID == id && !v.Crash.Sending {
-			v.Crash, a.crash = nil, crashReport{}
+		if v.Crash == nil || v.Crash.ID != id || v.Crash.Sending {
+			return
 		}
+		if never {
+			a.noCrashReports = true
+			channel = v.Channel
+		}
+		a.nextCrash(v)
 	})
+	if channel != "" {
+		a.savePrefs(channel)
+	}
 }
 
 // changeCrash edits the question if it is still the one the player answered
@@ -226,6 +260,7 @@ func (a *App) changeCrash(id string, change func(*CrashView)) (ok bool) {
 func (a *App) stopCrashReports() {
 	a.mu.Lock()
 	a.noCrashReports = true
+	a.crashQueue = nil
 	channel := a.view.Channel
 	a.mu.Unlock()
 	a.savePrefs(channel)
