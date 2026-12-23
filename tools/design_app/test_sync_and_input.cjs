@@ -189,8 +189,23 @@ test('Send To Claude accepts what both request forms write', () => {
     const code = html.slice(start, html.indexOf('.join("\\n");', start) + 12);
     const text = vm.runInNewContext(code + ';text', {
       F: [['cat', 'Category'], ['timing', 'Release Timing']], $: id => ({value: id === 'timing' ? 'Two Weeks' : 'Theme'}),
-      p: 'Tank', s: 'Mage', t: 'a', t2: 'b', tc: [], tc2: [], q: 'One quirk', rt: 'Two Weeks', big: String});
+      p: 'Tank', s: 'Mage', t: 'a', t2: 'b', tc: [], tc2: [], q: 'One quirk', rt: 'Two Weeks', big: String, as: () => ''});
     assert.match(text, new RegExp(pattern, 'm'), form);
+  }
+});
+
+test('the New Voyager form and the Release Board know the same classes', () => {
+  const form = read('pages/new-voyager/index.html'), board = read('pages/board/index.html');
+  const cut = (html, from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)) + to.length);
+  const {CLASSES, FACE, CT} = vm.runInNewContext(cut(form, 'const CLASSES=[', '};') + cut(form, 'const CT={', ']]};') + ';({CLASSES, FACE, CT})');
+  const colors = vm.runInNewContext(cut(board, 'const CLS={', '};') + ';CLS');
+  assert.equal(Object.keys(colors).sort().join(), CLASSES.map(c => c[0]).sort().join());
+  const game = CLASSES.filter(c => !c[3]).map(c => c[0]);
+  assert.equal(game.length, 8);
+  for (const [name, , , countsAs] of CLASSES) {
+    assert.ok(!countsAs || game.includes(countsAs), name);
+    assert.ok(FACE[name], name);
+    assert.equal(new Set(CT[name].map(t => t[0])).size, 6, name);
   }
 });
 
