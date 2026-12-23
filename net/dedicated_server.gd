@@ -324,7 +324,8 @@ signal disconnected
 ## 147: a player from the queue names their match in rpc_hello.
 ## 148: "recap" says when an execute ended the fight, and its Others row
 ##      lists damage by type.
-const PROTOCOL_VERSION := 148
+## 149: Patch 0.18 on LIVE (main only: DEV 148 minus what is held).
+const PROTOCOL_VERSION := 149
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
