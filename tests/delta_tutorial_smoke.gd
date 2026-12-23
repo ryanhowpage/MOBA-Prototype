@@ -78,6 +78,7 @@ func _check_data() -> void:
 	var r: ReactorRules = load("res://data/reactor_rules.tres")
 	var mode: ModeRules = load("res://data/modes/delta.tres")
 	check(text.reactor.contains("opens at %d:%02d" % [int(r.open_seconds) / 60, int(r.open_seconds) % 60]), "the Reactor's opening time matches its rules")
+	check(text.reward.contains("skips to the next Reactor fight"), "the card explains the clock jump")
 	check(text.reward.contains("%d gold" % r.gold_each) and text.reward.contains("%d more each second" % int(r.gold_per_sec)) and r.waves == 4
 		and text.reward.contains("%d%% more" % roundi(r.structure_damage_bonus * 100)) and text.reward.contains("%d minutes" % int(r.reform_seconds / 60)),
 		"the Reactor's rewards match its rules")
@@ -253,6 +254,14 @@ func _check_edges(id: String) -> void:
 		"rebuild":
 			await get_tree().process_frame
 			check(scene._goal() == scene.ruin.global_position, "the arrow points at the ruin while you carry the cell")
+			var spot := me.global_position
+			me.global_position = me.spawn_point
+			var before: int = Game.pool.available(me.team)
+			for i in 2:
+				var message: String = Game.team_systems.interact_notice(me)
+				check(message.contains("marked ruin") and me.carried_cell != null and Game.pool.available(me.team) == before, "the lesson cell cannot be cashed in")
+				scene._hold_cell()
+			me.global_position = spot
 			var cell = me.carried_cell
 			me.die(null)
 			await get_tree().process_frame
@@ -281,11 +290,28 @@ func _skip_through() -> void:
 		return
 	for number in range(1, 11):
 		var id := scene.step_id
+		if id == "talent":
+			var camp := scene._camp
+			for monster in camp.monsters.duplicate():
+				if is_instance_valid(monster) and monster.alive:
+					monster.die(scene.player)
+			check(not camp.is_alive() and camp.known_spawn_at[Game.TEAM_BLUE] > Game.match_time, "a cleared camp has a known return")
 		scene.lesson.skip.pressed.emit()
 		for i in 3:
 			await get_tree().process_frame
 		check(scene.index == number, "Skip Step leaves step %d (%s)" % [number, id])
 		match id:
+			"rebuild":
+				check(scene.ruin.has_tower() and scene.ruin.holder == Game.TEAM_BLUE and scene.ruin.paid == 0 and Game.team_systems.cells.is_empty(), "skipping restores the free Blue tower and spends the cell")
+				var me := scene.player
+				me.global_position = me.spawn_point
+				var ts = Game.team_systems
+				var gold: int = Game.pool.available(me.team)
+				ts.spawn_cell("power", me.global_position).carry(me)
+				check(ts.interact(me) == "" and me.carried_cell == null and Game.pool.available(me.team) == gold + ts.rules.cell_cash_pool, "ordinary Power Cells can still be cashed in after the lesson step")
+			"talent":
+				var camp := scene._camp
+				check(not camp.is_alive() and absf(camp.known_spawn_at[Game.TEAM_BLUE] - Game.match_time - camp._timer) < 0.5, "clock skip keeps the camp timer aligned")
 			"cell":
 				check(scene.player.carried_cell != null, "skipping the camp hands you the Power Cell")
 			"reactor":

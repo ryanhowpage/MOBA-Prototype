@@ -1014,7 +1014,7 @@ func _show_ranked() -> void:
 
 ## Connects to our match from a queue ("host:port"), closing whatever covers the
 ## menu. Returns false while the menu is still setting up.
-func join_ranked(address: String) -> bool:
+func join_ranked(address: String, match_id: String) -> bool:
 	var split := address.rfind(":")
 	if _net == null or split < 1:
 		return _net != null
@@ -1028,7 +1028,7 @@ func join_ranked(address: String) -> bool:
 	_net.match_name = ""
 	_net.want_spectate = false
 	_net.join_password = ""
-	_connect_to(address.left(split), int(address.substr(split + 1)))
+	_connect_to(address.left(split), int(address.substr(split + 1)), match_id)
 	return true
 
 
@@ -1237,9 +1237,11 @@ func is_covered() -> bool:
 	return not _art.visible
 
 
-func _connect_to(address: String, port: int) -> void:
+func _connect_to(address: String, port: int, match_id := "") -> void:
 	var spectate := _net.want_spectate
 	var err := _net.start_client(address, port)
+	if err == OK:
+		_net.expected_match = match_id
 	if err != OK:
 		_status.text = "Couldn't Start Connecting (Error %d)." % err
 		return
@@ -1328,6 +1330,8 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _on_rejected(reason: String) -> void:
+	if reason == DedicatedServer.MATCH_GONE:
+		RankedClient.instance(get_tree()).match_gone(_net.expected_match)
 	_fail("The Server Said: " + reason)
 
 

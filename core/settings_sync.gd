@@ -62,7 +62,7 @@ const SAVE_GAP := 15.0
 const RELOAD_SECONDS := 300.0
 const RETRY_MAX := 300.0
 
-enum Status { OFF, SIGNED_OUT, WORKING, SAVED, WAITING, TOO_LARGE }
+enum Status { OFF, SIGNED_OUT, WORKING, SAVED, WAITING, TOO_LARGE, LOCAL_ERROR }
 
 var status := Status.SIGNED_OUT
 var _account := ""   ## Account the files belong to ("" before the first sync).
@@ -109,7 +109,9 @@ func set_on(on: bool) -> void:
 	if on == _on:
 		return
 	_on = on
-	_save_state()
+	if not _save_state():
+		_local_error()
+		return
 	_rev = -1
 	_next_load = 0.0
 	_check_left = 0.0
@@ -127,6 +129,8 @@ func status_text() -> String:
 			return "Saved to your account."
 		Status.WAITING:
 			return "Can't reach your account right now. Your changes are safe on this computer and will be saved later."
+		Status.LOCAL_ERROR:
+			return "Couldn't save settings on this computer. Check the folder permissions and free space. Sync will retry."
 		Status.TOO_LARGE:
 			return "Too many saved builds or draft plans to fit on your account. They are safe on this computer."
 	return "Sign in with Discord in the launcher to use this."
@@ -197,14 +201,17 @@ func _sync() -> void:
 	var merged: Dictionary
 	if _account == me:
 		merged = merge(_base, local, _doc, _builds_read())
-		if _loses_page(local, merged):
-			_back_up()
 	else:
-		_back_up()
 		merged = link(local, _doc, _account == "")
-	if apply(merged, local):
+	if (_account != me or _loses_page(local, merged)) and not _back_up():
+		_local_error()
+		return
+	var result := apply(merged, local)
+	if result == Apply.FAILED or not _remember(me):
+		_local_error()
+		return
+	if result == Apply.CHANGED:
 		applied.emit()
-	_account = me
 	# A file from this very second may still change within it: look again.
 	_seen = _stamps()
 	var clock := int(Time.get_unix_time_from_system())
@@ -213,7 +220,6 @@ func _sync() -> void:
 			_seen[path] = -1
 	_retry = 0.0
 	_next_load = _now() + RELOAD_SECONDS
-	_remember()
 	await _save(merged)
 
 
@@ -243,7 +249,9 @@ func _save(merged: Dictionary) -> bool:
 		_rev = int(reply.data.get("rev", _rev + 1))
 		_doc = merged
 		_retry = 0.0
-		_remember()
+		if not _remember(_account):
+			_local_error()
+			return false
 		_set_status(Status.SAVED)
 		return true
 	if reply.code == 409:
@@ -256,20 +264,35 @@ func _save(merged: Dictionary) -> bool:
 
 
 ## Notes what the account holds, so later changes here can be told apart.
-func _remember() -> void:
-	_base = {}
+func _remember(owner: String) -> bool:
+	var base := {}
 	for k in _doc:
 		if known(k):
-			_base[k] = _doc[k]
-	_save_state()
+			base[k] = _doc[k]
+	if not _save_state(owner, base):
+		return false
+	_account = owner
+	_base = base
+	return true
 
 
-func _save_state() -> void:
+func _local_error() -> void:
+	# Never treat an unwritten cloud value as a new edit on this computer.
+	_rev = -1
+	_next_load = _now() + SAVE_GAP
+	_set_status(Status.LOCAL_ERROR)
+
+
+func _save_state(owner := _account, base := _base) -> bool:
 	var cfg := ConfigFile.new()
-	cfg.set_value("sync", "account", _account)
+	cfg.set_value("sync", "account", owner)
 	cfg.set_value("sync", "on", _on)
-	cfg.set_value("sync", "base", _base)
-	cfg.save(STATE_PATH)
+	cfg.set_value("sync", "base", base)
+	return _write_config(cfg, STATE_PATH) == OK
+
+
+func _write_config(cfg: ConfigFile, path: String) -> Error:
+	return cfg.save(path)
 
 
 func _request(method: HTTPClient.Method, body := "") -> Dictionary:
@@ -356,7 +379,10 @@ static func link(local: Dictionary, cloud: Dictionary, mine: bool) -> Dictionary
 	for k in local:
 		if not _is_list(k):
 			if not cloud.has(k):
-				out[k] = local[k]
+				if not mine and k.begins_with("profile/profile/tutorial_"):
+					out[k] = pack("" if k.ends_with("last_voyager") else false)
+				else:
+					out[k] = local[k]
 		elif mine:
 			out[k] = _join(k, null, local[k], cloud.get(k)) if cloud.has(k) else local[k]
 		elif not cloud.has(k) and not k.begins_with("builds/"):
@@ -496,9 +522,12 @@ static func collect() -> Dictionary:
 	return out
 
 
+enum Apply { UNCHANGED, CHANGED, FAILED }
+
+
 ## Writes the entries of `merged` that differ from `local` to the files and
-## has the game read them again. False when nothing differs.
-static func apply(merged: Dictionary, local: Dictionary) -> bool:
+## has the game read them again.
+func apply(merged: Dictionary, local: Dictionary) -> Apply:
 	var changed := {}
 	for k in merged:
 		if known(k) and not (local.has(k) and same(merged[k], local[k])):
@@ -507,7 +536,7 @@ static func apply(merged: Dictionary, local: Dictionary) -> bool:
 				changed[k] = value
 	var removed := local.keys().filter(func(k): return k.begins_with("builds/") and not merged.has(k))
 	if changed.is_empty() and removed.is_empty():
-		return false
+		return Apply.UNCHANGED
 	var cfgs := {}
 	var open := func(path: String) -> ConfigFile:
 		if not cfgs.has(path):
@@ -543,43 +572,60 @@ static func apply(merged: Dictionary, local: Dictionary) -> bool:
 	for k in removed:
 		open.call(BUILDS_PATH).set_value(SavedBuilds.SECTION, k.trim_prefix("builds/"), null)
 	for path in cfgs:
-		cfgs[path].save(path)
+		if _write_config(cfgs[path], path) != OK:
+			return Apply.FAILED
+		# A later write can fail. The retry skips files already up to date.
+		_reload_file(path)
 	if not draft.is_empty():
 		var old = JSON.parse_string(FileAccess.get_file_as_string(DRAFT_PATH)) if FileAccess.file_exists(DRAFT_PATH) else null
 		var whole: Dictionary = old if old is Dictionary else {"version": 1}
 		whole.merge(draft, true)
 		var f := FileAccess.open(DRAFT_PATH, FileAccess.WRITE)
-		if f != null:
-			f.store_string(JSON.stringify(whole, "\t"))
-			f.close()
-	# The profile, HUD, bot and draft files are read when they are needed.
-	if cfgs.has(FILES.audio[0]):
+		if f == null:
+			return Apply.FAILED
+		f.store_string(JSON.stringify(whole, "\t"))
+		f.close()
+	var written := collect()
+	for k in changed:
+		if not same(written.get(k), merged[k]):
+			return Apply.FAILED
+	for k in removed:
+		if written.has(k):
+			return Apply.FAILED
+	return Apply.CHANGED
+
+
+## The profile, HUD, bot and draft files are read when they are needed.
+func _reload_file(path: String) -> void:
+	if path == FILES.audio[0]:
 		Audio.load_settings()
-	if cfgs.has(FILES.cursor[0]):
+	elif path == FILES.cursor[0]:
 		GameCursor.reload()
-	if cfgs.has(FILES.display[0]):
+	elif path == FILES.display[0]:
 		Display.load_settings()
-	if cfgs.has(KEYBINDS_PATH):
+	elif path == KEYBINDS_PATH:
 		Keybinds.reset_all(false)
 		Keybinds.load_saved()
-	if cfgs.has(BUILDS_PATH):
+	elif path == BUILDS_PATH:
 		SavedBuilds.reload_builds()
-	return true
 
 
 ## Copies this computer's files to a new folder before an account's copy first
 ## replaces them, and drops the oldest folders past BACKUPS_KEPT.
-static func _back_up() -> void:
+static func _back_up() -> bool:
 	var files := _paths().filter(func(path): return FileAccess.file_exists(path))
 	if files.is_empty():
-		return
+		return true
 	var dir := BACKUP_DIR.path_join("%d" % int(Time.get_unix_time_from_system() * 1000.0))
-	DirAccess.make_dir_recursive_absolute(dir)
+	if DirAccess.make_dir_recursive_absolute(dir) != OK:
+		return false
 	for path in files:
-		DirAccess.copy_absolute(path, dir.path_join(path.get_file()))
+		if DirAccess.copy_absolute(path, dir.path_join(path.get_file())) != OK:
+			return false
 	var kept := Array(DirAccess.get_directories_at(BACKUP_DIR))
 	kept.sort()
 	for old in kept.slice(0, maxi(kept.size() - BACKUPS_KEPT, 0)):
 		for f in DirAccess.get_files_at(BACKUP_DIR.path_join(old)):
 			DirAccess.remove_absolute(BACKUP_DIR.path_join(old).path_join(f))
 		DirAccess.remove_absolute(BACKUP_DIR.path_join(old))
+	return true

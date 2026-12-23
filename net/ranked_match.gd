@@ -121,9 +121,10 @@ func tick_lobby(delta: float, here: Array) -> Array:
 
 
 ## Returns the accounts gone too long from the draft.
-func tick_draft(delta: float, here: Array) -> Array:
+func tick_draft(delta: float, here: Array, carry_only := false) -> Array:
 	var out := []
-	for account in players:
+	# During world loading only a disconnect from the draft has this deadline.
+	for account in (_dropped.keys() if carry_only else players.keys()):
 		if account in here:
 			_dropped.erase(account)
 			continue

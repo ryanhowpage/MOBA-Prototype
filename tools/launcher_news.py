@@ -114,7 +114,7 @@ def build_news(notes_path, repo):
         "headline": headline(first),
         "patch": first.get("patch", ""),
         "date": first.get("date", ""),
-        "features": features(entries),
+        "features": features(day),
         "voyagers": fresh,
         "hero": [{"name": n, "image": ids[n]} for n in hero],
     }

@@ -34,6 +34,7 @@ signal objective_soon(kind)
 signal siege_started(team)
 
 var rules: TeamRules
+var lesson_ruin: TowerRuin = null
 var ruins: Array = []
 ## Relay cells on the map (on the ground or carried).
 var cells: Array = []
@@ -578,6 +579,10 @@ func use_cell(champ) -> String:
 			return "Can't plant right now"
 		return ""
 	# Power Cell.
+	if is_instance_valid(lesson_ruin):
+		if lesson_ruin.why_cannot_recapture(champ, true) != "":
+			return "Use this Power Cell at the marked ruin."
+		return "" if lesson_ruin.start_recapture(champ, cell) else "Cannot rebuild right now"
 	if champ.at_fountain():
 		Game.pool.add(champ.team, rules.cell_cash_pool)
 		cell.consume()

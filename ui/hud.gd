@@ -1605,9 +1605,9 @@ func _on_match_ended(winner_team: int) -> void:
 
 
 ## Once the screen is in the tree: the account XP the match paid.
-func _follow_xp(screen: PostGameScreen) -> void:
+func _follow_xp(screen: PostGameScreen, match_id: String) -> void:
 	if is_instance_valid(screen):
-		screen.follow_account()
+		screen.follow_account(match_id)
 
 
 ## Builds the post-game screen. Offline the stats come from the simulation
@@ -1651,7 +1651,7 @@ func _show_post_game(winner_team: int) -> void:
 	_post_game.set_rows(rows)
 	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)
 	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty() and mine[0].card[2] > 0:
-		_follow_xp.call_deferred(_post_game)
+		_follow_xp.call_deferred(_post_game, net.lobby.get("report", {}).get("match", ""))
 	var scene := get_tree().get_first_node_in_group(AudioSettings.LEAVE_GROUP)
 	_post_game.can_change_voyager = scene != null and scene.has_method("can_change_voyager") and scene.can_change_voyager()
 	if scene != null:

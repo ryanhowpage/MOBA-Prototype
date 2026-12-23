@@ -70,6 +70,18 @@ func _run() -> void:
 		_check(details.table._get_tooltip(Vector2(30, tips[0][0].get_center().y)).contains("Damage to Voyagers"), "a row has its breakdown")
 	screen.pick(1)
 	_check(details.replay.disabled and details.replay.tooltip_text.contains("no longer"), "a replay the server deleted")
+	screen._asked_server = false
+	screen._retrying = true
+	screen._show_replay()
+	_check(screen._status.text.contains("Trying again") and details.replay.disabled, "failed list lookup is retried")
+	screen._retrying = false
+	screen._asked_server = true
+	screen._shared.append(data.list[1].replay)
+	screen._show_replay()
+	_check(not details.replay.disabled and not screen._status.visible, "a later list enables the replay")
+	screen._unreadable[data.list[1].replay] = true
+	screen._show_replay()
+	_check(details.replay.text == "Download Again" and not details.replay.disabled, "bad local file offers a fresh download")
 	screen.pick(2)
 	_check(screen._list.get_children().filter(func(r: MatchRow) -> bool: return r.button_pressed).size() == 1, "one match is lit in the list")
 	await _shot("delta")

@@ -111,7 +111,12 @@ func _draw_team(t: Dictionary, y: float) -> void:
 		towers += int(r.towers)
 	var x := EDGE + bold.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_BODY).x + 14.0
 	var won := "Winner   ·   " if int(t.team) == int(details.winner) else ""
-	draw_string(DarkRelay.ui_font(), Vector2(x, y + 20), "%s%d kills   ·   %s gold   ·   %d tower takedowns" % [won, kills, PostGameScreen.fmt(gold), towers], HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	draw_string(DarkRelay.ui_font(), Vector2(x, y + 20), won + _team_totals(kills, gold, towers), HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+
+
+func _team_totals(kills: int, gold: float, towers: int) -> String:
+	return "%d %s   ·   %s gold   ·   %d %s" % [kills, "kill" if kills == 1 else "kills",
+		PostGameScreen.fmt(gold), towers, "tower takedown" if towers == 1 else "tower takedowns"]
 
 
 func _draw_row(r: Dictionary, xs: PackedFloat32Array, y: float, i: int) -> void:

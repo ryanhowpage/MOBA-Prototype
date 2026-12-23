@@ -272,8 +272,10 @@ func _physics_process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	# R restarts an offline match; online the server starts the next one.
 	# Not while typing (post-game chat): the R must reach the text box.
-	if Game.game_over and Keybinds.pressed(event, "restart") and not (get_viewport().gui_get_focus_owner() is LineEdit):
-		get_viewport().set_input_as_handled()
+	if Game.game_over and Keybinds.pressed(event, "restart"):
+		var focus := get_viewport().gui_get_focus_owner()
+		if not (focus is LineEdit or focus is TextEdit):
+			get_viewport().set_input_as_handled()
 
 
 ## Online there is no Voyager select mid-match (the server runs the draft).

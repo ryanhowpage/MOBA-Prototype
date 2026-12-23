@@ -110,11 +110,13 @@ static func last_match() -> Dictionary:
 
 ## Waits for the match that just ended to pay XP. Returns it, or {} when it
 ## paid none.
-static func after_match(parent: Node) -> Dictionary:
-	var before: String = last_match().get("match_id", "")
-	# Without an earlier answer to compare with, only a match from the last
-	# few minutes can be this one.
-	var since := 0.0 if not current().is_empty() else Time.get_unix_time_from_system() - 300.0
+static func after_match(parent: Node, match_id: String) -> Dictionary:
+	# Reports can arrive out of order. Only the lobby's report ID identifies this match.
+	if match_id.is_empty():
+		return {}
+	var last := last_match()
+	if last.get("match_id") == match_id:
+		return last
 	for wait: float in RESULT_WAITS:
 		if not is_instance_valid(parent) or not parent.is_inside_tree():
 			return {}
@@ -122,8 +124,8 @@ static func after_match(parent: Node) -> Dictionary:
 		if not is_instance_valid(parent) or not parent.is_inside_tree():
 			return {}
 		await refresh(parent)
-		var last := last_match()
-		if last.get("match_id", "") != "" and last.match_id != before and float(last.get("at", 0)) >= since:
+		last = last_match()
+		if last.get("match_id") == match_id:
 			return last
 	return {}
 

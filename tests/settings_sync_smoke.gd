@@ -17,6 +17,10 @@ var _puts := 0
 class TestSync extends Sync:
 	var test: Node
 	var menu := true
+	var fail_path := ""
+
+	func _write_config(cfg: ConfigFile, path: String) -> Error:
+		return ERR_CANT_CREATE if path == fail_path else cfg.save(path)
 
 	func _process(_delta: float) -> void:
 		pass
@@ -263,6 +267,7 @@ func _run() -> void:
 	await _interrupted()
 	await _both_changed()
 	await _switching()
+	await _failed_write()
 	_joining()
 	_sign_in("")
 	_swap("a", "real")
@@ -388,6 +393,8 @@ func _both_changed() -> void:
 ## A friend signs in on this computer, then the first player comes back.
 func _switching() -> void:
 	_fresh("a_five")
+	PlayerProfile.finish_lesson("basics", "kite")
+	PlayerProfile.finish_lesson("delta", "kite")
 	SavedBuilds.save_build("kite", _build("Synced"))
 	var s := _node()
 	await s.step()
@@ -399,6 +406,8 @@ func _switching() -> void:
 	_sign_in("a_friend")
 	s = _node()
 	await s.step()
+	_check(not PlayerProfile.lesson_done("basics") and not PlayerProfile.lesson_done("delta") and PlayerProfile.lesson_voyager() == "", "W20: a new player's lessons start empty")
+	_check(not Sync.unpack(_cloud.a_friend.data["profile/profile/tutorial_done"]) and not Sync.unpack(_cloud.a_friend.data["profile/profile/tutorial_delta_done"]) and Sync.unpack(_cloud.a_friend.data["profile/profile/tutorial_last_voyager"]) == "", "W20: no other player's lessons uploaded")
 	_check(_cloud_names("a_friend", "kite").is_empty() and _names("kite").is_empty(), "a friend's new account starts without the player's builds")
 	s.free()
 	_sign_in("a_five")
@@ -406,6 +415,43 @@ func _switching() -> void:
 	await s.step()
 	s.free()
 	_check(_names("kite") == ["Synced"] and _backed_up().has("Never Sent"), "a build that never went up is still in a backup")
+
+
+func _failed_write() -> void:
+	_fresh("a_disk")
+	_volume(0.9)
+	var s := _node()
+	await s.step()
+	var key := "audio/volume/SFX"
+	_cloud.a_disk.data[key] = Sync.pack(0.3)
+	_cloud.a_disk.rev += 1
+	s.fail_path = Sync.FILES.audio[0]
+	s._next_load = 0
+	await s.step()
+	_check(s.status != Sync.Status.SAVED and s._rev < 0 and Sync.same(s._base[key], Sync.pack(0.9)), "W18: failed local save blocks uploads and preserves baseline")
+	Keybinds.bind("recall", 0, _key(KEY_Y))
+	s.fail_path = ""
+	s._next_load = 0
+	await s.step()
+	_check(is_equal_approx(Audio.get_volume("SFX"), 0.3) and Sync.same(_cloud.a_disk.data[key], Sync.pack(0.3)) and _cloud.a_disk.data.has("keybinds"), "W18: retry retains cloud sound and local key change")
+	# Audio succeeds before a second file fails. A retry sees the new value
+	# on disk and won't load audio again, so the running game must already agree.
+	_cloud.a_disk.data[key] = Sync.pack(0.6)
+	_cloud.a_disk.data["profile/profile/tutorial_done"] = Sync.pack(true)
+	_cloud.a_disk.rev += 1
+	s.fail_path = Sync.PROFILE_PATH
+	s._next_load = 0
+	await s.step()
+	_check(s.status == Sync.Status.LOCAL_ERROR and Sync.same(Sync.collect()[key], Sync.pack(0.6))
+		and is_equal_approx(Audio.get_volume("SFX"), 0.6), "W18: reload audio even when the next file fails")
+	s.fail_path = ""
+	s._next_load = 0
+	await s.step()
+	Audio.set_volume("UI", 0.25)
+	Audio.save_settings()
+	await s.settle()
+	_check(s.status == Sync.Status.SAVED and Sync.same(_cloud.a_disk.data[key], Sync.pack(0.6)), "W18: editing another slider after retry keeps the newer SFX")
+	s.free()
 
 
 func _joining() -> void:

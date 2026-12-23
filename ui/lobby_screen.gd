@@ -862,6 +862,8 @@ func _needs_key(path: String) -> bool:
 func _send_hover(path: String) -> void:
 	if not _needs_key(path) or net.draft_state.get("phase") == Draft.PHASE_BAN:
 		net.send_hover(path)
+	else:
+		net.send_hover("") # A private selection replaces any public hover.
 
 
 ## Spends a Voyager Key on the chosen Voyager. The first press asks, the
@@ -1189,7 +1191,7 @@ func _open_match() -> void:
 
 ## Leaving the draft of a match from a queue has a price, so it asks first.
 func _leave() -> void:
-	if net == null or not _from_queue():
+	if net == null or not _from_queue() or net.spectating or net.replaying:
 		_back_to_menu("")
 		return
 	if get_node_or_null("LeavePrompt") != null:
@@ -1198,7 +1200,10 @@ func _leave() -> void:
 	prompt.name = "LeavePrompt"
 	prompt.message = "Leave the unranked match?\nA bot drafts for you. You can rejoin from the main menu, but if you\ndon't, you wait before you can queue again."
 	if _is_ranked():
-		prompt.message = "Leave the ranked match?\nIf you aren't back in 45 seconds, the match is called off for\neveryone, you lose points and you wait before you can queue again."
+		var deadline := "If you aren't back in 45 seconds"
+		if net.lobby.get("phase") == DedicatedServer.PHASE_LOBBY:
+			deadline = "If you don't return in time"
+		prompt.message = "Leave the ranked match?\n%s, the match is called off for\neveryone, you lose points and you wait before you can queue again." % deadline
 	prompt.confirmed.connect(_back_to_menu.bind(""))
 	prompt.quit_action = net.leave
 	add_child(prompt)
@@ -1512,7 +1517,7 @@ func _draw_teams(drafting: bool) -> void:
 					box_seat.tooltip_text += "\n" + badge_title
 				if account.size() > 3 and Cosmetics.item_name("title", account[3]) != "":
 					box_seat.tooltip_text += "\n" + Cosmetics.item_name("title", account[3])
-			var can_move: bool = not drafting and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
+			var can_move: bool = not drafting and not _from_queue() and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
 				box_seat.tooltip_text = "Move to this seat"
 				box_seat.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

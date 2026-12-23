@@ -27,6 +27,9 @@ const SIDE_BUTTON_H := 56.0
 const SIDE_FONT := 20
 
 var tab := -1
+var _retry_at := 0
+var _loading := false
+var _loading_text := AccountPage.LOADING
 var _pages := {}
 var _tab_buttons: Array[Button] = []
 var _margin: MarginContainer
@@ -56,10 +59,27 @@ func open(index := VOYAGERS) -> void:
 	refresh()
 
 
+func _process(_delta: float) -> void:
+	if is_visible_in_tree() and _retry_at > 0 and Time.get_ticks_msec() >= _retry_at:
+		refresh()
+
+
 func refresh() -> void:
 	_show_state()
-	if AccountSession.signed_in() and await AccountProgress.refresh(self) and is_inside_tree():
-		_show_state()
+	if _loading:
+		return
+	_retry_at = 0
+	if not AccountSession.signed_in():
+		return
+	_loading = true
+	var ok := await AccountProgress.refresh(self)
+	_loading = false
+	if not is_inside_tree():
+		return
+	if not ok:
+		_retry_at = Time.get_ticks_msec() + AccountPage.RETRY_MS
+	_loading_text = AccountPage.LOADING if ok else AccountPage.RETRYING
+	_show_state()
 
 
 func close() -> void:
@@ -103,6 +123,7 @@ func _make_page(index: int) -> Control:
 		_:
 			made = DraftTool.new()
 	if made is AccountPage:
+		made.loading_text = _loading_text
 		made.changed.connect(_show_state)
 	# These pages catch Esc themselves, after their own pop-ups and text boxes.
 	if made.has_signal("closed"):
@@ -238,4 +259,5 @@ func _show_state() -> void:
 	_credits.text = "%d Credits" % int(state.get("credits", 0))
 	for made: Control in _pages.values():
 		if made is AccountPage:
+			made.loading_text = _loading_text
 			made._show_state()

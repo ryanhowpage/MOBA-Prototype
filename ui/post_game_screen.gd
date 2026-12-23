@@ -89,6 +89,7 @@ var next_draft_in := -1.0
 
 ## "" (no strip), "wait", "none" or "done": the XP this match paid.
 var _xp_phase := ""
+var _xp_until := 0
 var _xp := {}
 var _xp_time := 0.0
 
@@ -258,9 +259,13 @@ func _drop_plays() -> void:
 
 
 ## Shows the account XP this match paid, once the account service has it.
-func follow_account() -> void:
+func follow_account(match_id: String) -> void:
+	if match_seconds < 8 * 60:
+		_xp_phase = "short"
+		return
 	_xp_phase = "wait"
-	var last := await AccountProgress.after_match(self)
+	_xp_until = Time.get_ticks_usec() + 20000000
+	var last := await AccountProgress.after_match(self, match_id)
 	if not is_inside_tree():
 		return
 	_xp = last
@@ -303,6 +308,8 @@ func _process(delta: float) -> void:
 	_last_usec = now
 	if next_draft_in > 0.0:
 		next_draft_in = maxf(0.0, next_draft_in - delta)
+	if _xp_phase == "wait" and now >= _xp_until:
+		_xp_phase = "none" # The poll continues in case the report arrives late.
 	if _xp_phase == "done":
 		_xp_time += delta
 	if visible:
@@ -455,7 +462,12 @@ func _draw_xp(font: Font, y: float) -> void:
 	var bold := DarkRelay.ui_font(700)
 	var base := y + XP_H * 0.5 + 5.0
 	if _xp_phase != "done":
-		_text(font, Vector2(20, base), "Adding up your account XP…" if _xp_phase == "wait" else "No account XP from this match.", 14, COL_DIM)
+		var message := "No account XP from this match."
+		if _xp_phase == "wait":
+			message = "Adding up your account XP…"
+		elif _xp_phase == "short":
+			message = "Matches under 8 minutes give no account XP."
+		_text(font, Vector2(20, base), message, 14, COL_DIM)
 		return
 	var state := AccountProgress.current()
 	var x := 20.0

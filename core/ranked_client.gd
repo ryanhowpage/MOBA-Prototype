@@ -67,10 +67,21 @@ var _sent := 0
 var _shown := 0
 ## Ticks (ms) when `state` arrived, to count down between answers.
 var _at := 0
+var _offer_until := 0.0
+var offer_dismissed := false
+
+
+## A starting reply can omit the original deadline. Allow ten seconds
+## beyond both that deadline and the last good answer before offering Back.
+func offer_stalled() -> bool:
+	return queue_state() in ["found", "starting"] and now() >= maxf(_offer_until, float(state.get("now", 0))) + 10.0
+
+
 ## True from an offer until its match is joined: only then does the game join
 ## by itself. A match we left waits for the Rejoin button.
 var _expecting := false
 var _joining := ""
+var _joining_match := ""
 var _join_wait := 0.0
 var _leaving_queue := false
 ## Seconds until leaving the queue is tried again after it failed.
@@ -191,6 +202,11 @@ func apply(data: Dictionary) -> void:
 	state = data
 	_at = Time.get_ticks_msec()
 	var q: Dictionary = data.queue
+	if q.state not in ["found", "starting"] or before not in ["found", "starting"]:
+		_offer_until = 0.0
+		offer_dismissed = false
+	if float(q.get("until", 0)) > 0:
+		_offer_until = float(q.until)
 	if q.get("note") is String and NOTES.has(q.note):
 		note = NOTES[q.note]
 	if q.state in ["found", "starting"]:
@@ -255,8 +271,22 @@ func _process(delta: float) -> void:
 
 ## Joins the match in `state` (also the Rejoin button).
 func join() -> void:
-	_joining = str(queue().get("address", ""))
+	_joining_match = str(queue().get("match", ""))
+	_joining = str(queue().get("address", "")) if _joining_match != "" else ""
 	_join_wait = 0.0
+
+
+## Drop a stale Rejoin until a fresh answer confirms the assignment.
+func match_gone(id: String) -> void:
+	if id == "" or queue().get("match", "") != id:
+		return
+	_shown = _sent
+	_expecting = false
+	_joining = ""
+	_joining_match = ""
+	state.queue = {"state": "idle", "mode": queue_mode(), "searching": 0}
+	_look_in = 0.0
+	changed.emit()
 
 
 ## The main menu does the connecting, so a player in the Practice Range or a
@@ -266,8 +296,9 @@ func _try_join(delta: float) -> void:
 	if scene == null:
 		return
 	if scene is MainMenu:
-		if scene.join_ranked(_joining):
+		if scene.join_ranked(_joining, _joining_match):
 			_joining = ""
+			_joining_match = ""
 		return
 	_join_wait -= delta
 	if _join_wait <= 0.0:

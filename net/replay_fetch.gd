@@ -53,18 +53,18 @@ func start_one(server_host: String, server_port: int, file_name: String, replay_
 	_next()
 
 
-## The names of the replays a server shares now, or [] when it doesn't answer.
-static func names(parent: Node, server_host: String, server_port: int) -> Array:
+## The names of the replays a server shares now, or null when it doesn't answer.
+static func names(parent: Node, server_host: String, server_port: int) -> Variant:
 	var http := HTTPRequest.new()
 	http.timeout = 8.0
 	parent.add_child(http)
 	if http.request("http://%s:%d/replays" % [server_host, server_port]) != OK:
 		http.queue_free()
-		return []
+		return null
 	var reply: Array = await http.request_completed
 	http.queue_free()
 	var rows = JSON.parse_string(reply[3].get_string_from_utf8()) if reply[0] == HTTPRequest.RESULT_SUCCESS and reply[1] == 200 else null
-	return rows.filter(func(r) -> bool: return r is Dictionary).map(func(r: Dictionary) -> String: return str(r.get("name", ""))) if rows is Array else []
+	return rows.filter(func(r) -> bool: return r is Dictionary).map(func(r: Dictionary) -> String: return str(r.get("name", ""))) if rows is Array else null
 
 
 func _url(path: String) -> String:
@@ -111,7 +111,14 @@ func _on_file(result: int, code: int, _headers: PackedStringArray, _body: Packed
 		DirAccess.remove_absolute(part)
 		_done("Downloading %s Failed." % file_name)
 		return
-	if DirAccess.rename_absolute(part, dir + "/" + file_name) != OK:
+	var path := dir.path_join(file_name)
+	if FileAccess.file_exists(path):
+		var problem := ReplayPlayer.playback_error(ReplayRecorder.load_file(part))
+		if problem != "":
+			DirAccess.remove_absolute(part)
+			_done(problem)
+			return
+	if DirAccess.rename_absolute(part, path) != OK:
 		DirAccess.remove_absolute(part)
 		_done("Couldn't Save %s." % file_name)
 		return

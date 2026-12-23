@@ -98,6 +98,10 @@ func _test_names() -> void:
 	_check(TeamColors.local_text("Ana is Blue, Bo is Red. Ana drafts first.", DarkRelay.UI_LINE) == "Ana is Blue, Bo is Orange. Ana drafts first.", "side lines are translated")
 	_check(TeamColors.local_text("Red used Red Alert", classic[1]) == "Orange used Red Alert", "Red Alert keeps its name")
 	_check(TeamColors.local_color(classic[1]) == Game.team_color(1) and TeamColors.local_color(DarkRelay.WARN) == DarkRelay.WARN, "server team colors are translated, others kept")
+	_check(TeamColors.local_text("Blue is Blue, Red is Red. Red drafts first.", DarkRelay.UI_LINE) == "Blue is Blue, Orange is Orange. Orange drafts first.", "W35: unnamed side and first drafter agree")
+	Game.team_labels = ["Red Giants", "", ""]
+	_check(TeamColors.local_text("Red Giants is Blue, Red is Red. Red Giants drafts first.", DarkRelay.UI_LINE) == "Red Giants is Blue, Orange is Orange. Red Giants drafts first.", "W35: preserve a named side beside an unnamed one")
+	_check(TeamColors.local_text("Red captured the Reactor", classic[1]) == "Orange captured the Reactor", "W35: partially named tournament")
 	Game.team_labels = ["Sun", "Red Giants", ""]
 	_check(TeamColors.local_text("Red Giants won", classic[1]) == "Red Giants won" and Game.team_name(1) == "Red Giants", "tournament names stay")
 	_check(TeamColors.local_text("Red Giants Killed The Salvage Hauler", ThreeLaneMap.PIT_GLOW) == "Red Giants Killed The Salvage Hauler", "in objective lines too")

@@ -58,7 +58,7 @@ func _start() -> void:
 	_check(not got.has("tips"), "tooltips stop when the app stops answering")
 	listener.close()
 	# Nobody listening: sending must stay harmless.
-	StreamFeed._wait = 0.0
+	StreamFeed._next_send_ms = 0
 	for i in 3:
 		StreamFeed._process(1.0)
 	var t0 := Time.get_ticks_usec()
@@ -102,7 +102,7 @@ func _check_tips(sent: Array) -> void:
 func _next(listener: PacketPeerUDP) -> Dictionary:
 	while listener.get_available_packet_count() > 0:
 		listener.get_packet()
-	StreamFeed._wait = 0.0
+	StreamFeed._next_send_ms = 0
 	for i in 300:
 		await get_tree().process_frame
 		if listener.get_available_packet_count() > 0:

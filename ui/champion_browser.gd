@@ -1343,7 +1343,7 @@ func _fill_skins() -> void:
 	_skin_action.visible = signed_in
 	if not signed_in:
 		_skin_act.show()
-		_skin_hint.text = "Sign in with Discord in the launcher to earn and wear skins."
+		_skin_hint.text = _missing("Sign in with Discord in the launcher to earn and wear skins.")
 		return
 	var now := SkinCard.status(state, d, _look)
 	_skin_act.visible = now.kind != "worn"

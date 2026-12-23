@@ -8,6 +8,7 @@ signal closed
 
 const TIP := "Your online matches: scoreboards, builds, damage and replays"
 const REPLAY_DIR := "user://replays"
+const SERVER_RETRYING := "The server isn't answering. Trying again…"
 const DOWNLOADING := "Downloading the replay…"
 
 var _margin: MarginContainer
@@ -22,6 +23,8 @@ var _known := {}
 ## Replay files the DEV server has, once it answered.
 var _shared: Array = []
 var _asked_server := false
+var _retrying := false
+var _unreadable := {}
 var _fetch: ReplayFetch
 
 
@@ -119,13 +122,26 @@ func _load() -> void:
 		_say("The account service didn't answer. Try again in a moment.")
 		return
 	show_list(found)
-	if BuildChannel.is_dev():
-		var names := await ReplayFetch.names(self, MainMenu.BETA_SERVER, MainMenu.BETA_SERVER_PORT)
-		if not is_inside_tree():
+	if BuildChannel.is_dev() and not found.is_empty():
+		_load_replays()
+	else:
+		_asked_server = true
+		_show_replay()
+
+
+func _load_replays() -> void:
+	while is_inside_tree() and not _leaving():
+		var names = await ReplayFetch.names(self, MainMenu.BETA_SERVER, MainMenu.BETA_SERVER_PORT)
+		if not is_inside_tree() or _leaving():
 			return
-		_shared = names
-	_asked_server = true
-	_show_replay()
+		_retrying = names == null
+		if not _retrying:
+			_shared = names
+			_asked_server = true
+		_show_replay()
+		if not _retrying:
+			return
+		await get_tree().create_timer(4.0).timeout
 
 
 func show_list(found: Array) -> void:
@@ -152,8 +168,8 @@ func pick(i: int) -> void:
 	var entry: Dictionary = _matches[i]
 	var id: String = entry.match_id
 	_details.show_match(entry.merged(_known.get(id, {"teams": []})))
-	_show_replay()
 	_say("" if _fetch == null else DOWNLOADING)
+	_show_replay()
 	if _known.has(id):
 		return
 	var found := await MatchHistory.fetch_match(self, id)
@@ -181,7 +197,11 @@ func replay_problem(entry: Dictionary) -> String:
 		return "This match wasn't recorded."
 	if int(entry.get("protocol", 0)) != DedicatedServer.PROTOCOL_VERSION:
 		return "This match was played on another version of the game, so its replay can't play here."
-	if not FileAccess.file_exists(REPLAY_DIR.path_join(file)) and file not in _shared:
+	if (not FileAccess.file_exists(REPLAY_DIR.path_join(file)) or file in _unreadable) and file not in _shared:
+		if _retrying:
+			return SERVER_RETRYING
+		if file in _unreadable and _asked_server:
+			return "The local replay can't be read and no replacement is available."
 		return "Looking for the replay…" if not _asked_server else "The server no longer has this replay."
 	return ""
 
@@ -193,13 +213,21 @@ func _show_replay() -> void:
 		_details.show_replay("Downloading…", "A replay is on its way.")
 		return
 	var why := replay_problem(_matches[_selected])
-	_details.show_replay("Watch Replay" if why == "" else "No Replay", why)
+	var replace: bool = _matches[_selected].get("replay", "") in _unreadable
+	var label := "Download Again" if replace else "Watch Replay"
+	_details.show_replay(label if why == "" else "No Replay", why)
+	if why == SERVER_RETRYING:
+		_say(why)
+	elif _status.text == SERVER_RETRYING:
+		_say("")
 
 
 func _watch() -> void:
 	var file: String = _matches[_selected].replay
-	if FileAccess.file_exists(REPLAY_DIR.path_join(file)):
+	if FileAccess.file_exists(REPLAY_DIR.path_join(file)) and file not in _unreadable:
 		_play(file)
+		return
+	if not BuildChannel.is_dev() or file not in _shared:
 		return
 	_fetch = ReplayFetch.new()
 	add_child(_fetch)
@@ -211,6 +239,8 @@ func _watch() -> void:
 
 func _on_downloaded(_count: int, error: String, file: String) -> void:
 	_fetch = null
+	if error == "":
+		_unreadable.erase(file)
 	# A replay closes any connection first, so one that arrives as this screen
 	# goes away must not start: the player may be joining a match.
 	if _leaving():
@@ -238,4 +268,8 @@ func _leaving() -> bool:
 
 
 func _play(file: String) -> void:
-	_say(ReplayPlayer.play(get_tree(), REPLAY_DIR.path_join(file)))
+	var error := ReplayPlayer.play(get_tree(), REPLAY_DIR.path_join(file))
+	if error != "" and BuildChannel.is_dev():
+		_unreadable[file] = true
+		_show_replay()
+	_say(error)

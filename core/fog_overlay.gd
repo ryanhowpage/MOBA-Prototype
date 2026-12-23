@@ -47,7 +47,8 @@ static var tinted: Array = []
 ## sight and 0 where it isn't. Runs once per refresh, for the sight picture
 ## (SIGHT_SHADER), never per screen pixel. fog_sources[i] = (x, z, radius,
 ## flags): flags = cloud number + 1 (0 = none), +256 with true sight, +512 for
-## a structure (plain circle). fog_mask_rect = (x, z of the mask's corner, its
+## a structure (plain circle). The fractional part stores the source radius
+## divided by 16 for brush touch distance. fog_mask_rect = (x, z of the mask's corner, its
 ## size, 1 if the map has walls).
 const SIGHT_GLSL := """
 uniform vec4 fog_sources[128];
@@ -111,11 +112,11 @@ float fog_lit(vec2 p) {
 		if (d > s.z) { continue; }
 		float l = 1.0 - smoothstep(s.z - 1.4, s.z, d);
 		if (l <= lit) { continue; }
-		int flags = int(s.w + 0.5);
+		int flags = int(s.w);
 		if (flags < 512) {
 			int src_cloud = flags % 256;
 			bool true_sight = flags >= 256;
-			if (here_cloud > 0 && here_cloud != src_cloud && !true_sight && d > fog_touch) { continue; }
+			if (here_cloud > 0 && here_cloud != src_cloud && !true_sight && d > fog_touch + fract(s.w) * 16.0) { continue; }
 			if (walls && fog_blocked(p, s.xy)) { continue; }
 		}
 		lit = l;
@@ -235,8 +236,8 @@ static func source_flags(u, blk: SightBlockers) -> float:
 	var p := Vector2(u.global_position.x, u.global_position.z)
 	var f := float(blk.cloud_at(p) + 1) if not blk.clouds.is_empty() else 0.0
 	if u.true_sight:
-		f += 256.0
-	return f
+		return f + 256.0
+	return f + minf(u.radius / 16.0, 0.999)
 
 
 ## Points the sight picture at this map's blocker picture (once per map).

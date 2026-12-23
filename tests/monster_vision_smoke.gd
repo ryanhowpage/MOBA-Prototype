@@ -23,6 +23,7 @@ func _run() -> void:
 	Game.vision = Vision.new()
 	add_child(Game.vision)
 	_beacon()
+	_cloud_touch()
 	Game.presentation = true
 	_ward()
 	_death()
@@ -51,6 +52,10 @@ func _sentinel() -> Monster:
 
 func _pulse() -> void:
 	var mon := _sentinel()
+	var ward := Ward.new()
+	ward.configure(Game.TEAM_BLUE, null, load("res://data/items/scout_ward.tres"))
+	add_child(ward)
+	var hits := ward.hp
 	var runner := _fighter(Vector3(1.8, 0, 0))
 	var inside := _fighter(Vector3(-3, 0, 0))
 	mon.attack_target = runner
@@ -61,6 +66,11 @@ func _pulse() -> void:
 		mon._simulate(1.0 / 60.0)
 	_check(mon.position.x > 0.5 and runner.hp == 1000, "V3 chasing cannot hit outside the pulse ring")
 	_check(inside.hp < 1000, "V3 the trailing edge of the original ring still hurts")
+	_check(ward.hp == hits, "Sentinel pulse ignores a Scout Ward")
+	var before := inside.hp
+	SalvageHauler.slam(mon, inside.global_position)
+	_check(ward.hp == hits and inside.hp < before, "Hauler slam hurts units but ignores a Scout Ward")
+	ward.free()
 	mon.free()
 	runner.free()
 	inside.free()
@@ -124,6 +134,22 @@ func _beacon() -> void:
 	Game.clouds.pop_back()
 	Game.map_info.erase("koi")
 	koi.free()
+
+
+func _cloud_touch() -> void:
+	var source := Ward.new()
+	source.configure(Game.TEAM_BLUE, null, load("res://data/items/scout_ward.tres"))
+	SightBlockers.current() # flush the previous fixture before adding another cloud
+	add_child(source)
+	source.position = Vector3(18.35, 0, 21)
+	Game.clouds.append(PackedVector2Array([Vector2(20, 20), Vector2(24, 20), Vector2(24, 22), Vector2(20, 22)]))
+	Game.vision.rebuild()
+	var mini := MinimapFog.new()
+	mini.update(1.0, Vector2(72, 72))
+	_check(Game.vision.point_seen(Game.TEAM_BLUE, Vector2(21, 21)) and mini._img.get_pixel(46, 46).a == 0, "ward radius extends brush touch to 2.65 m")
+	_check(not Game.vision.point_seen(Game.TEAM_BLUE, Vector2(23, 21)) and mini._img.get_pixel(47, 46).a > 0, "deeper brush stays dark")
+	Game.clouds.pop_back()
+	source.free()
 
 
 func _ward() -> void:

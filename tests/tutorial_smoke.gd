@@ -61,7 +61,20 @@ func _ready() -> void:
 		var old := ConfigFile.new()
 		var existed := old.load(PlayerProfile.CONFIG_PATH) == OK
 		for i in 11:
-			if scene.trigger == "dummy":
+			if scene.trigger == "purchase":
+				var me := scene.player
+				scene.shop.visible = true
+				var before := me.gold
+				for attempt in 2:
+					check(me.order_buy("iron_edge") and me.gold == before, "the practice component stays free")
+					check(me.order_undo() and me.gold == before, "undo cannot mint lesson gold")
+				check(me.order_buy("apprentice_tome") and me.order_undo(), "buy then undo a starter")
+				scene.shop.visible = false
+				scene._process(0.0)
+				check(scene.trigger == "purchase", "undoing the starter keeps the task open")
+				if scene.trigger == "purchase":
+					scene.lesson.skip.pressed.emit()
+			elif scene.trigger == "dummy":
 				scene.dummy.defeated.emit(scene.player, "double_shot")
 				scene._process(0.0)
 			else:

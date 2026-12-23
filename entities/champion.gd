@@ -4079,7 +4079,7 @@ func _on_attack_landed(target, amount: float) -> void:
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null
-	if amount > 0.0 and p != null and p.effect == "designator" and is_instance_valid(target) and not target.is_structure:
+	if amount > 0.0 and p != null and p.effect == "designator" and is_instance_valid(target) and not target.is_structure and not target.is_ward:
 		if _count_passive_attack(p):
 			_fire_passive(p, target)
 	if amount > 0.0 and VelaKit.owns(self):
