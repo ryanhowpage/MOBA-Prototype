@@ -1,6 +1,16 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-28","title":"More brush on all three maps; landmarks and names for Relay Prime's jungle; Repair Nodes and camp countdowns on the minimap","notes":[
+			"New: Relay Prime's four jungle quarters have landmarks and names: Drill Yard on the left, Dish Field at the top, Tank Farm on the right and Cargo Deck at the bottom. A ping on open jungle floor now says which one you mean, such as Danger: Drill Yard.",
+			"New: The minimap shows Repair Nodes, lit or used, and counts down the last 60 seconds before a camp or a node is back. It only shows what your team has seen, so an enemy who clears a camp unseen doesn't give it away.",
+			"Relay Prime: Brush now crosses the river from wall to wall just before the top and bottom lanes. The Prism Koi stays out of it.",
+			"Relay Prime: Two more Repair Nodes, one in the empty pocket beside the bottom lane and one beside the top lane.",
+			"Relay Prime: The Salvage drone pit is now a scrapyard, with rusty plates, a raised edge and a landing ring for each drone.",
+			"The Delta: The three ways from the jungles to the Reactor now have brush from wall to wall instead of two small patches. The wide paths from the lanes stay open.",
+			"The Delta: A new brush patch sits behind the middle of each lane, on the strip by the edge of the map.",
+			"The Spire: Brush now grows beside both flank camps, between the cover blocks and the edge of the map."
+		]},
 		{"date":"2026-12-22","title":"A Death Recap; a tutorial for The Delta; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[
 			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
 			"New: Top Plays. After an online match, the results open on the best moments of the match, up to three, played back in the game itself. Click a card or press Space to change plays, and Full Screen hides everything else for clips and streams. The scoreboard is on the next tab. Matches against bots offline have no Top Plays yet.",

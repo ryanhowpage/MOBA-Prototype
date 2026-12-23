@@ -99,6 +99,10 @@ Inward ticks break up the dashed team line around each fountain pad. A similar l
 
 **Relay Prime jungle routes.** In each quadrant, follow the side lane, cut through the camps or run along the river. Large walls separate these routes. Leave the side lane through a gap in the wall and check the brush just inside. The old passage behind the lane is gone. Look for the Overclock Sentinel, Scrap scouts and Raider pack in clearings along the lane route. The minimap shows the revised walls and openings.
 
+**Relay Prime landmarks.** The big rock in the middle of each jungle quarter carries a landmark with its name painted on the pad: **Drill Yard** (left), **Dish Field** (top), **Tank Farm** (right) and **Cargo Deck** (bottom). A ping on open jungle floor names the quarter ("Danger: Drill Yard"). The names are `quarter_names` in `data/map/three_lane.tres` and the art is `map/looks/prime_landmarks.gd`.
+
+**Minimap timers.** Repair Nodes show as a small cross, filled while lit. Under an empty camp or a used node the minimap counts down its last 60 seconds. It shows only what your team knows: something an enemy took unseen looks untouched.
+
 Jungle blocks stop vision at their visible edges. Fog of war follows the same boundary, so units just behind the edge stay hidden unless another source reveals them.
 
 Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on the single lane.
