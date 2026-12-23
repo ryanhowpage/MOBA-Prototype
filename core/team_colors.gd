@@ -90,8 +90,27 @@ static func local_text(text: String, c: Color) -> String:
 	var names: Array = SETS[current].names
 	if names == classic:
 		return text
+	# First Selection names both sides and repeats the first drafter.
+	# Only substitute fallback names, never words inside a custom name.
+	if text.ends_with(" drafts first."):
+		var sides := []
+		for t in 2:
+			var label := str(Game.team_labels[t])
+			sides.append(label if label != "" else classic[t])
+		for first in 2:
+			if text == "%s is Blue, %s is Red. %s drafts first." % [sides[0], sides[1], sides[first]]:
+				return "%s is %s, %s is %s. %s drafts first." % [Game.team_name(0), names[0], Game.team_name(1), names[1], Game.team_name(first)]
 	var labeled := Game.team_labels.any(func(label) -> bool: return str(label) != "")
 	var about_teams := _classic_team(c) >= 0 or c.is_equal_approx(ThreeLaneMap.PIT_GLOW)
+	# A partially named tournament still uses the default name for the
+	# other team's objectives. Protect a custom prefix such as Red Giants.
+	if labeled and about_teams:
+		for t in classic.size():
+			if str(Game.team_labels[t]) != "" or names[t] == classic[t]:
+				continue
+			if text.begins_with(classic[t] + " ") or text.begins_with(classic[t] + "'s "):
+				if not Game.team_labels.any(func(label) -> bool: return str(label) != "" and text.begins_with(str(label) + " ")):
+					text = names[t] + text.substr(classic[t].length())
 	for t in classic.size():
 		if names[t] != classic[t]:
 			var word := "\\b%s\\b(?! Alert)" if about_teams and not labeled \
