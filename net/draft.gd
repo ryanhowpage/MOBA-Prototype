@@ -275,9 +275,11 @@ func set_human(team: int, seat: int, human: bool, peer := 0, player_name := "") 
 	s.name = player_name if human else ""
 	if not human:
 		s.hover = null
-		s.spells = []
-		s.reactor_page = {}
-		s.locked = {}
+		# A queue substitute still plays for the same account.
+		if not s.get("reserved", false):
+			s.spells = []
+			s.reactor_page = {}
+			s.locked = {}
 	if phase == PHASE_BAN or phase == PHASE_PICK:
 		_plan_bots(true)
 	changed.emit()
@@ -457,7 +459,7 @@ func set_reactor_page(team: int, seat: int, page: Dictionary) -> String:
 func reactor_page_for(team: int, seat: int) -> Dictionary:
 	var entry: Dictionary = seats[team][seat]
 	var champ = entry.pick if entry.pick != null else entry.hover
-	return ReactorPage.legal_or_recommended(entry.reactor_page if entry.human else {}, champ)
+	return ReactorPage.legal_or_recommended(entry.reactor_page if entry.human or entry.get("reserved", false) else {}, champ)
 
 
 func reactor_pages() -> Array:
@@ -713,7 +715,7 @@ func _bot_act(slot: Dictionary) -> void:
 		else:
 			_apply(slot, c)
 		return
-	_apply(slot, _bot_choice(slot.team))
+	_apply(slot, _bot_choice(slot.team, slot.seat))
 
 
 ## A Voyager for a bot team to ban: one of the `rules.bot_ban_top` strongest
@@ -775,7 +777,7 @@ func _skip_ban(slot: Dictionary) -> void:
 ## (DraftRules.bot_learned_draft): drawn by its odds from the team's and the
 ## enemies' picks so far. Without it: random, preferring a class the team
 ## doesn't have yet. Either way it sometimes completes a pair bond first.
-func _bot_choice(team: int) -> ChampionData:
+func _bot_choice(team: int, seat: int) -> ChampionData:
 	var have := {}
 	for s in team_size:
 		var p = seats[team][s].pick
@@ -783,14 +785,22 @@ func _bot_choice(team: int) -> ChampionData:
 			have[p.champion_class] = true
 	var fresh: Array = []
 	var any: Array = []
+	var hovered := []
 	for c in pool:
 		# Never take a Voyager a teammate is hovering, or one the team
 		# played earlier in a fearless series.
-		if not is_free(c) or _hovered_on(team, c) or _locked(team, c):
+		if not is_free(c) or _locked(team, c) or _needs_key(team, seat, c):
+			continue
+		if _hovered_on(team, c):
+			if seats[team][seat].get("reserved", false):
+				hovered.append(c)
 			continue
 		any.append(c)
 		if not have.has(c.champion_class):
 			fresh.append(c)
+	# A hover is a preference. Never discard the substitute's only legal pick.
+	if any.is_empty() and not hovered.is_empty():
+		any = hovered
 	var from := fresh if not fresh.is_empty() else any
 	# Sometimes complete a pair bond with a Voyager the team already has.
 	var chance: float = rules.bot_bond_chance if rules != null else 0.0

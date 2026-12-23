@@ -1904,6 +1904,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		world.give_bot(champ)
 		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
+		if ranked != null:
+			draft.seats[p.team][p.seat].reserved = true
 		draft.set_human(p.team, p.seat, false)
 		if _human_count() == 0 and not _account_replacement:
 			print("DedicatedServer: everyone left the draft; back to the lobby")
