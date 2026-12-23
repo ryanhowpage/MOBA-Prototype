@@ -33,6 +33,8 @@ const PLAIN_ATTACKS := "Attacks"
 
 ## Hits taken, oldest first: [time, who key, who, source, kind, amount].
 var _hits: Array = []
+## A threshold execute ended the fight after the final damage was dealt.
+var executed := false
 
 
 ## Notes `amount` damage of type `kind` from `src` on Voyager `victim`.
@@ -56,6 +58,7 @@ func note(src, victim, amount: float, kind: int, from) -> void:
 
 func clear() -> void:
 	_hits.clear()
+	executed = false
 
 
 ## The recap of the death happening now, credited to `killer` (may be null).
@@ -101,11 +104,14 @@ func build(killer) -> Dictionary:
 		return ka if ka != kb else a.total > b.total)
 	if rows.size() > MAX_ROWS:
 		var rest := {"name": "Others", "team": Game.TEAM_NEUTRAL, "voyager": "", "total": 0, "last": false, "sources": []}
+		var overflow := []
 		for r in rows.slice(MAX_ROWS - 1):
 			rest.total += r.total
 			rest.last = rest.last or r.last
+			overflow.append_array(r.sources)
+		rest.sources = _by_kind(overflow)
 		rows = rows.slice(0, MAX_ROWS - 1) + [rest]
-	return {"by": by, "total": kinds[0] + kinds[1] + kinds[2], "kinds": kinds, "rows": rows,
+	return {"by": by, "executed": executed, "total": kinds[0] + kinds[1] + kinds[2], "kinds": kinds, "rows": rows,
 		"seconds": snappedf(float(_hits[-1][0]) - float(_hits[first][0]), 0.1)}
 
 
@@ -114,13 +120,17 @@ static func _capped(sources: Array) -> Array:
 	if sources.size() <= MAX_SOURCES:
 		return sources
 	var out := sources.slice(0, MAX_SOURCES - 3)
+	return out + _by_kind(sources.slice(MAX_SOURCES - 3))
+
+
+static func _by_kind(sources: Array) -> Array:
 	var rest := {}
-	for s in sources.slice(MAX_SOURCES - 3):
+	for s in sources:
 		if not rest.has(s[4]):
 			rest[s[4]] = [OTHER, "Other Effects", "", 0, s[4], 0]
 		rest[s[4]][3] += s[3]
 		rest[s[4]][5] += s[5]
-	return out + rest.values()
+	return rest.values()
 
 
 ## [name, team, Voyager file name] of `u`. Minions of a team count as one.

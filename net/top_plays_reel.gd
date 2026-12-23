@@ -78,6 +78,9 @@ func next(delta: float) -> Array:
 			return []
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		# Both the count and the indices refer only to transferable clips.
+		clips = clips.filter(func(clip: PackedByteArray) -> bool:
+			return pieces(clip.size()) <= MAX_PIECES)
 		for i in clips.size():
 			for part in pieces(clips[i].size()):
 				_left.append([i, part])
@@ -97,21 +100,29 @@ static func pieces(bytes: int) -> int:
 
 
 func _cut() -> void:
-	for p in _plays:
-		if _stop:
-			return
-		var mark: Array = _starts[p.at]
-		var from := maxf(0.0, p.from - ReplayPlayer.PRE_ROLL)
-		var state: ReplayState = mark[0].copy()
-		var messages := []
-		ReplayRecorder.read(_path, func(list: Array) -> bool:
-			for m in list:
-				if m[0] <= from:
-					state.apply(m)
-				elif m[0] <= p.to:
-					messages.append(m)
-				else:
-					return false
-			return not _stop, mark[1])
-		state.time = from
-		clips.append(TopPlays.pack(p, state, messages))
+	for play in _plays:
+		var p: Dictionary = play
+		while not _stop and not p.is_empty() and _starts.has(p.at):
+			var clip := _pack_play(p)
+			if pieces(clip.size()) <= MAX_PIECES and clip.decode_u32(0) <= RefereeTimeline.MAX_RAW:
+				clips.append(clip)
+				break
+			p = _finder.shorter_run(p)
+
+
+func _pack_play(p: Dictionary) -> PackedByteArray:
+	var mark: Array = _starts[p.at]
+	var from := maxf(0.0, p.from - ReplayPlayer.PRE_ROLL)
+	var state: ReplayState = mark[0].copy()
+	var messages := []
+	ReplayRecorder.read(_path, func(list: Array) -> bool:
+		for m in list:
+			if m[0] <= from:
+				state.apply(m)
+			elif m[0] <= p.to:
+				messages.append(m)
+			else:
+				return false
+		return not _stop, mark[1])
+	state.time = from
+	return TopPlays.pack(p, state, messages)

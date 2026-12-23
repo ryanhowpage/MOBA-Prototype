@@ -113,10 +113,11 @@ func _process(delta: float) -> void:
 	_last_usec = now
 	if index < 0 or Game.world != world:
 		return
-	if _running and not _paused:
+	# Finish the hidden lead-in even if pause was requested while opening.
+	if _running and (_landing or not _paused):
 		var clip: Dictionary = clips[index]
 		# delta is already scaled by Engine.time_scale.
-		_time += delta
+		_time = minf(_time + delta, clip.play.from) if _paused else _time + delta
 		var list: Array = clip.messages
 		while _next < list.size() and list[_next][0] <= _time:
 			_feed(list[_next])

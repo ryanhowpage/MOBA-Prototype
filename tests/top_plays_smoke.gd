@@ -24,6 +24,13 @@ func _ready() -> void:
 	_check_plays()
 	_check_clip()
 	_check_reel()
+	_early_parts()
+	_pause_clip()
+	_pause_seek()
+	_oversize()
+	_credit()
+	_odds()
+	_long_run()
 	print("RESULT: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -217,6 +224,170 @@ func _check_reel() -> void:
 	none.start("")
 	OS.delay_msec(50)
 	_check(none.next(1.0) == [0, 0, 0, 0, PackedByteArray()] and none.next(1.0).is_empty(), "a match without plays says so once")
+
+
+func _early_parts() -> void:
+	var net := DedicatedServer.new()
+	var p: Dictionary = _index().plays[0]
+	var bytes := TopPlays.pack(p, ReplayState.new(), [])
+	net._top_play(0, 1, 0, 2, bytes.slice(0, 10))
+	net._match_over(0, [], 30, 100, true)
+	net._top_play(0, 1, 1, 2, bytes.slice(10))
+	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "W46: result between two clip pieces")
+	net._welcome(1, 0)
+	net._top_play(0, 1, 0, 1, bytes)
+	_check(net.top_plays.is_empty(), "early clips wait for the result")
+	net._match_over(0, [], 30, 100, true)
+	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "W46: complete early clip")
+	net._welcome(1, 0)
+	net._top_play(0, 1, 0, 1, bytes)
+	net._welcome(1, 0)
+	net._match_over(0, [], 30, 100, true)
+	_check(net.top_plays.is_empty() and net.top_plays_coming, "new welcome drops buffered pieces")
+	net._welcome(1, 0)
+	net._top_play(0, 0, 0, 0, PackedByteArray())
+	net._match_over(0, [], 30, 100, true)
+	_check(not net.top_plays_coming, "W46: empty reel before result")
+	net.free()
+
+
+class ClipWorld extends ClientWorld:
+	func rewind_to(_state: ReplayState) -> void:
+		pass
+
+
+func _pause_clip() -> void:
+	var old := Game.world
+	var player := ClipPlayer.new()
+	player.world = ClipWorld.new()
+	Game.world = player.world
+	player.clips = [{"state": ReplayState.new(), "play": {"from": 2.0, "to": 10.0}, "rate": 60.0, "messages": []}]
+	player.play(0)
+	player.set_paused(true)
+	player._process(2.1)
+	_check(not player.is_landing() and not Audio.hushed and Engine.time_scale == 0.0 and player.is_idle(), "W47: pause lands on a visible frame")
+	player.set_paused(false)
+	_check(Engine.time_scale == 1.0, "W47: resuming restores playback speed")
+	player.stop()
+	Game.world = old
+	player.world.free()
+	player.free()
+
+
+func _pause_seek() -> void:
+	var ix := ReplayIndex.new()
+	ix.messages = [[25.0, "_spawn", [[{"id": 1, "life": 90.0, "rl": 20.0}]]],
+		[30.0, "_lobby", [{"comp": {"paused": true}}]],
+		[35.0, "_lobby", [{"comp": {"paused": true}}]],
+		[60.0, "_lobby", [{"comp": {"paused": false}}]], [75.0, "_watch", [{}]]]
+	ix.build()
+	var net := DedicatedServer.new()
+	Game.paused = false
+	net.load_replay_state(ix.state_at(35.0))
+	_check(Game.paused, "W50: seek into a pause")
+	Game.paused = true
+	var after := ix.state_at(70.0)
+	net.load_replay_state(after)
+	_check(not Game.paused, "W50: seek beyond resume with no newer lobby message")
+	Game.paused = false
+	var ward: Dictionary = after.spawns()[0]
+	_check(ward.life == 75.0 and ward.rl == 5.0 and ix.state_at(50.0).spawns()[0].life == 85.0, "W51: timers only age during active play")
+	net.free()
+
+
+func _oversize() -> void:
+	var reel := TopPlaysReel.new()
+	var large := PackedByteArray()
+	large.resize(TopPlaysReel.PIECE * TopPlaysReel.MAX_PIECES + 1)
+	var small := TopPlays.pack(_index().plays[0], ReplayState.new(), [])
+	reel.clips = [large, small]
+	reel.start("")
+	while not WorkerThreadPool.is_task_completed(reel._task):
+		OS.delay_msec(1)
+	var piece := reel.next(1.0)
+	var net := DedicatedServer.new()
+	net._match_over(0, [], 30, 100, true)
+	if not piece.is_empty():
+		net.callv("_top_play", piece)
+	_check(net.top_plays.size() == 1 and not net.top_plays_coming, "W53: skip oversized clips before numbering")
+	reel.cancel()
+	net.free()
+
+
+func _credit() -> void:
+	var state := _index().state_at(5.0)
+	state.units[1].ign = "A"
+	var finder := TopPlays.new()
+	var row := [1]
+	row.resize(15)
+	row[14] = "B"
+	state.apply([6.0, "_roster", [{"full": [row]}]])
+	finder.watch([7.0, "_died", [4, 1, 0]], state)
+	_check(finder.kills.back().player == "B", "W54: the replacement gets the kill")
+	state.apply([8.0, "_roster", [{"diff": [[1, 14, ""]]}]])
+	finder.watch([9.0, "_died", [5, 1, 0]], state)
+	_check(finder.kills.back().player == "" and finder._runs().size() == 2, "W54: bot takeover gets no human bonus or inherited run")
+
+
+func _odds() -> void:
+	var finder := TopPlays.new()
+	var state := _index().state_at(5.0)
+	finder.watch([10.0, "_died", [4, 1, 0]], state)
+	finder.watch([11.0, "_died", [5, 1, 0]], state)
+	finder.kills[0].merge({"allies": 0, "enemies": 1}, true)
+	finder.kills[1].merge({"allies": 1, "enemies": 3}, true)
+	_check("Won A 2 On 3" in finder.best()[0].detail, "W55: both sides of the odds come from the same kill")
+
+
+func _long_run() -> void:
+	var finder := TopPlays.new()
+	var state := _index().state_at(5.0)
+	for i in 3:
+		state.match_seconds = 10.0 + i * 9.0
+		finder.watch([state.match_seconds, "_died", [4 + i, 1, 0]], state)
+	var play: Dictionary = finder.best()[0]
+	_check(play.title == "Triple Kill" and play.at == 10.0 and play.from <= play.at and play.to >= 28.0, "W52: include the first kill in a long Triple Kill")
+	state.match_seconds = 37.5
+	finder.watch([37.5, "_died", [4, 1, 0]], state)
+	play = finder.best()[0]
+	var ix := _index()
+	var bytes := TopPlays.pack(play, ix.state_at(maxf(0.0, play.from - ReplayPlayer.PRE_ROLL)), _messages)
+	_check(play.to - play.from == 30.0 and play.from <= play.at, "W52: 30-second fixture packs to %d bytes" % bytes.size())
+	state.match_seconds = 46.5
+	finder.watch([46.5, "_died", [5, 1, 0]], state)
+	play = finder.best()[0]
+	_check(play.from <= play.at and play.at == 19.0 and play.clock == 19.0 and play.kills == 4 and play.title == "Quadra Kill", "W52: drop and recount kills beyond 30 seconds")
+	_large_run()
+
+
+func _large_run() -> void:
+	var rec := ReplayRecorder.new()
+	rec.reel = TopPlaysReel.new()
+	var dir := OS.get_cache_dir().path_join("relay_large_run_%d" % OS.get_process_id())
+	if not _check(rec.open(dir, {}), "open oversized run fixture"):
+		return
+	var noise := PackedByteArray()
+	noise.resize(1000000)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 52
+	for i in range(0, noise.size(), 4):
+		noise.encode_u32(i, rng.randi())
+	var reel := rec.reel
+	var messages := _messages.slice(0, 4)
+	messages.append_array([[10.0, "_died", [4, 1, 500]], [10.1, "_effects", [noise]], [19.5, "_died", [5, 1, 0]]])
+	for m in messages:
+		rec._chunk.append(m)
+		reel.watch(m)
+	rec.flush()
+	reel.start(rec.path)
+	while not WorkerThreadPool.is_task_completed(reel._task):
+		OS.delay_msec(1)
+	var piece := reel.next(1.0)
+	var clip := TopPlays.unpack(piece[4]) if not piece.is_empty() else {}
+	_check(not clip.is_empty() and clip.play.title == "Solo Kill" and clip.play.kills == 1 and clip.play.at == 19.5 and "Bounty" not in clip.play.detail, "W52: recut an oversized run and rescore the retained kill")
+	rec.close()
+	DirAccess.remove_absolute(rec.path)
+	DirAccess.remove_absolute(dir)
 
 
 func _check(ok: bool, what: String) -> bool:

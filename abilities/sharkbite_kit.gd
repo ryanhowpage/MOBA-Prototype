@@ -356,6 +356,8 @@ func finish_bite(c, u, a: AbilityData) -> void:
 	var n := cash_hit(c, u, a)
 	if not parried and u.alive and u.targetable and u.hp < u.max_hp * (a.execute_threshold + a.per_stack_execute * n) and not u._on_lethal(c):
 		fx(c, "execute", u)
+		if u is Champion:
+			u.recap.executed = true
 		u.die(c)
 	if not u.alive:
 		var maximum: float = c.passive_value("duration")
