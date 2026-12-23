@@ -22,6 +22,21 @@ static func cooldowns(ids: Dictionary) -> PackedInt32Array:
 	return out
 
 
+## `now` (a _watch message) with the newest cooldowns and objectives from
+## `before`, since only some messages carry them. "cooldowns_at" is the match
+## second the cooldowns were read.
+static func carry(before: Dictionary, now: Dictionary) -> Dictionary:
+	var out := now.duplicate()
+	if now.has("cooldowns"):
+		out.cooldowns_at = now.get("match_time", 0.0)
+	elif before.has("cooldowns"):
+		out.cooldowns = before.cooldowns
+		out.cooldowns_at = before.cooldowns_at
+	if not now.has("objectives") and before.has("objectives"):
+		out.objectives = before.objectives
+	return out
+
+
 static func _left(c, key: String) -> int:
 	if not c.abilities.has(key):
 		return 0
