@@ -4282,9 +4282,6 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		shark.hit_landed(self, target)
 	if amount > 0.0 and TorqueKit.owns(self):
 		spin_combat_at = Game.match_time
-	if shark != null and amount > 0.0:
-		shark.combat(self, target)
-		shark.hit_landed(self, target)
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.note_combat(self, target)
 	if not is_instance_valid(target) or not target.is_proc_target(true):
