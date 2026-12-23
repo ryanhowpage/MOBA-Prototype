@@ -651,6 +651,15 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.scan, 0.0, d.max_life)
 			u.life = d.life
 			u.sight_radius = 0.0
+		"kit_prop":
+			var made := VoyagerKit.script_of(str(d.get("kit", "")))
+			u = made.call("make_prop", str(d.get("prop", ""))) if made != null else KitProp.new()
+			u.kit_id = str(d.get("kit", ""))
+			u.kind = str(d.get("prop", ""))
+			u.info = d.get("info", {})
+			u.configure_prop(team, null, d.max_life, int(d.max_hp))
+			u.life = d.life
+			u.sight_radius = d.sight
 		"mooring":
 			u = MooringBuoy.new()
 			u.configure_mooring(team, null, d.max_life, d.sight, d.max_hp)
@@ -2133,6 +2142,8 @@ func _apply_kits(got: Dictionary) -> void:
 		var held: Array = states.get(id, [0.0, 0.0])
 		u.fright_time = held[0]
 		u.sleep_time = held[1]
+		if u is KitProp and got.get("p", {}).has(id):
+			u.info = got.p[id]
 		if not u is Champion:
 			continue
 		if u == player and (held[0] > 0.0 or carried.has(id)) and u.carry == null:

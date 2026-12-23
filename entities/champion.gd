@@ -324,6 +324,12 @@ var kit: VoyagerKit
 ## Set while something else moves this Voyager: swallowed, riding, clinging or
 ## walked along a path (abilities/kits/carry.gd).
 var carry: Carry
+## More damage dealt for a while (apply_damage_boost).
+var damage_boost := 0.0
+var damage_boost_until := 0.0
+## A death before worth_until pays only this share of kill gold and XP.
+var worth_share := 1.0
+var worth_until := 0.0
 ## The model is hidden because someone swallowed this Voyager.
 var _model_held := false
 ## Just called back to life: untargetable until this match time (revive_at).
@@ -4672,12 +4678,32 @@ func _incoming_kind_mult(kind: int) -> float:
 	return inventory.incoming_mult(kind) if inventory != null else 1.0
 
 
+## Deals `pct` more damage for `seconds` (the stronger boost and the longer
+## time win).
+func apply_damage_boost(pct: float, seconds: float) -> void:
+	if not alive or pct <= 0.0 or seconds <= 0.0:
+		return
+	damage_boost = maxf(pct, damage_boost if Game.match_time < damage_boost_until else 0.0)
+	damage_boost_until = maxf(damage_boost_until, Game.match_time + seconds)
+
+
+func owed_health() -> float:
+	return kit.owed_health() if kit != null else 0.0
+
+
+## The share of the usual kill gold and XP this Voyager's death pays now.
+func worth_mult() -> float:
+	return worth_share if Game.match_time < worth_until else 1.0
+
+
 func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
 	var mult: float = DuelKits.outgoing_mult(self, target)
 	if kit != null:
 		mult *= kit.outgoing_mult(target)
+	if Game.match_time < damage_boost_until:
+		mult *= 1.0 + damage_boost
 	if shark != null:
 		mult *= shark.outgoing_mult(self, target)
 	if inventory != null:
@@ -4922,6 +4948,7 @@ func _on_death(killer) -> void:
 	shred_time = 0.0
 	energy_cut_time = 0.0
 	energy_cut_share = 0.0
+	damage_boost_until = 0.0
 	shred_stacks = 0
 	shred_pct_per = 0.0
 	grounded_time = 0.0

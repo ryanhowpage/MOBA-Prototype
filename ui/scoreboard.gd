@@ -302,6 +302,9 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 	var base := y + 26
 	_draw_portrait(font, c, Rect2(COLS[0], y + 3, PORTRAIT, PORTRAIT))
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
+	var counter: String = c.kit.counter_text() if c is Champion and c.kit != null else ""
+	if counter != "":
+		name_text += "  %s" % counter
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:
