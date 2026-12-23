@@ -13,6 +13,7 @@ func _ready() -> void:
 	empty_custom()
 	substitute()
 	late_load()
+	draft_grace()
 	print("queue_return_smoke: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
 
@@ -144,3 +145,33 @@ func late_load() -> void:
 	Game.units.erase(pilot)
 	s.free()
 	get_tree().set_multiplayer(null, path)
+
+
+class GraceServer extends DedicatedServer:
+	var cancelled := []
+
+	func _call_off(reason: String, who: Array, _message: String) -> void:
+		cancelled = [reason, who]
+
+
+func draft_grace() -> void:
+	for back in [false, true]:
+		var s := GraceServer.new()
+		s.ranked = RankedMatch.new()
+		s.ranked.players = {"missing": {}, "present": {}}
+		s.ranked.is_loaded = true
+		s.phase = s.PHASE_DRAFT
+		s._peers[9] = {"account": "present", "loaded": false}
+		s._ranked_process(4.0)
+		s.phase = s.PHASE_MATCH
+		s._load_left = 60.0
+		s._ranked_process(40.0)
+		check(s.cancelled.is_empty(), "no early draft penalty")
+		if back:
+			s._peers[7] = {"account": "missing", "loaded": true}
+		s._ranked_process(1.0)
+		check(s.cancelled == ([] if back else ["draft", ["missing"]]), "draft grace carries through load, back=" + str(back))
+		s._ranked_process(45.0)
+		check(s.cancelled == ([] if back else ["draft", ["missing"]]), "ordinary loaders get their normal deadline")
+		s.ranked.free()
+		s.free()

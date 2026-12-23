@@ -1877,6 +1877,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
 	if ranked != null and ranked.rules.needs_everyone and phase == PHASE_DRAFT and draft != null:
+		# Track even a departure between the final tick and the deferred match start.
+		ranked.tick_draft(0.0, _accounts_here())
 		# The seat stays a player's: they come back or the match is called off.
 		draft.set_human(p.team, p.seat, true, 0, p.name)
 		_broadcast_lobby()
@@ -2271,6 +2273,11 @@ func _ranked_process(delta: float) -> void:
 			if not gone.is_empty():
 				_call_off("draft", gone, "The match was called off because a player left the draft.")
 		PHASE_MATCH:
+			if ranked.rules.needs_everyone:
+				var gone := ranked.tick_draft(delta, _accounts_here(true), true)
+				if not gone.is_empty():
+					_call_off("draft", gone, "The match was called off because a player left the draft.")
+					return
 			if world == null or _load_left >= 0.0 or Game.game_over or comp.paused:
 				return
 			match ranked.tick_match(delta, _accounts_here(true), Game.match_time):
