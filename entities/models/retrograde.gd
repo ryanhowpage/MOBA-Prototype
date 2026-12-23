@@ -59,8 +59,8 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 1.7, "breath": 0.7, "sway_rate": 0.8, "sway": 1.35,
 		"fidget": "scan", "fidget_every": 7.4, "fidget_len": 2.3,
-		"bounce": 0.12, "hip_roll": 0.18, "swagger": 1.25, "nod": -0.3, "crouch": 0.24,
-		"atk_lean": 0.42, "atk_twist": 0.95, "atk_follow": 3.4,
+		"bounce": 0.0, "hip_roll": 0.18, "swagger": 1.25, "nod": -0.3, "crouch": 0.24,
+		"atk_lean": 0.0, "atk_twist": 0.0, "atk_recoil": 0.0, "atk_follow": 2.55,
 		"cast_snap": 2.7, "cast_accent": "sway", "cast_amp": 0.34,
 	})
 	_glow_mat = DarkRelay.glow_mat(VIOLET, 1.7)
@@ -117,11 +117,45 @@ func on_revive() -> void:
 	ring_away = false
 
 
+# Keep the exact pose interrupted by a kill. The shared update clears
+# attacks, casts and gait before asking the model for its first death frame.
+var _last_hips: Transform3D
+var _last_chest: Transform3D
+var _last_head: Transform3D
+var _last_left: Transform3D
+var _last_right: Transform3D
+var _last_leg_l: Transform3D
+var _last_leg_r: Transform3D
+var _last_tail_l: Transform3D
+var _last_tail_r: Transform3D
+var _last_band: Basis
+var _last_ring: Transform3D
+var _previous_pulse := 0.0
+var _interrupt := Vector3.ZERO
+
+
 func _pose(delta: float) -> void:
+	if dying:
+		if death_t == 0.0:
+			_last_hips = hips.transform
+			_last_chest = torso.transform
+			_last_head = head.transform
+			_last_left = arm_l.transform
+			_last_right = arm_r.transform
+			_last_leg_l = leg_l.transform
+			_last_leg_r = leg_r.transform
+			_last_tail_l = _tail_l.transform
+			_last_tail_r = _tail_r.transform
+			_last_band = _band.basis
+			_last_ring = hips.transform * torso.transform * _halo.transform
+		return
+	# Carry only the interrupted displacement through the next cast's entry.
+	if cast_pulse > _previous_pulse:
+		_interrupt = hips.position if _previous_pulse > 0.0 else Vector3.ZERO
+	_previous_pulse = cast_pulse
 	pose_humanoid()
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	var hush := 1.0 - ease01(death_t / 0.5) if dying else 1.0
 	var spin_rate := 0.55 + 1.6 * run
 	var clock_rate := 1.0
 	var size := 1.0
@@ -141,109 +175,160 @@ func _pose(delta: float) -> void:
 	head.rotation += Vector3(0.10, -0.2 + 0.12 * sin(time * 0.55), 0.06) * still
 	# Now and then he lifts the left forearm to read its dial.
 	var read := flourish()
-	_arm(arm_l, Vector3(-1.32, 0.0, -0.34), read)
-	head.rotation += Vector3(0.22, 0.30, 0.0) * read
-	# Walk: a low, even prowl, hands trailing behind like the coat.
-	arm_l.rotation += Vector3(0.24, 0.0, 0.16) * run
-	arm_r.rotation += Vector3(0.24, 0.0, -0.16) * run
-	head.rotation.x -= 0.12 * run
+	var study := ease01((flourish_t() - 0.18) / 0.38) * read
+	_arm(arm_l, Vector3(-1.56, -0.44, -0.32), read)
+	_arm(arm_r, Vector3(0.46, 0.0, -0.55), read)
+	head.rotation += Vector3(0.36, 0.44, -0.16) * study
+	torso.rotation.y -= 0.37 * read
+	askew += 0.48 * study
+	up += 0.12 * read
+	if time > 0.0:
+		var drift := sin(time * 1.25) * still
+		flat += 0.15 * drift
+		arm_l.rotation.x -= 0.16 * drift * (1.0 - read)
+		torso.rotation.z += 0.045 * drift
+	# Prowl under the ring, shoulders level and wrists streaming behind.
+	arm_l.rotation += Vector3(0.43, 0.0, 0.26) * run
+	arm_r.rotation += Vector3(0.43, 0.0, -0.26) * run
+	head.rotation.x -= 0.19 * run
+	torso.rotation.x += 0.11 * run
+	flat -= 0.22 * run
 
-	# Attack: the ring comes round his right side and saws across the front.
-	if not dying and (windup_blend > 0.0 or attack_kick > 0.0):
-		var clear := 1.0 - ease01(cast_t() / 0.16) * cast_env()
-		var wind := ease01(windup_blend) * (1.0 - attack_kick) * clear
-		var hit := ease01(attack_kick / 0.75) * clear
-		turn = 1.25 * wind + PI * 1.04 * hit
-		out += 0.30 * wind + 0.62 * hit
-		up += 0.10 * wind - 0.06 * hit
-		flat = lerpf(flat, -1.32, maxf(0.35 * wind, hit))
-		askew *= 1.0 - maxf(wind, hit)
-		spin_rate += 9.0 * wind + 26.0 * hit
-		_arm(arm_r, Vector3(-0.35, 0.0, -1.35), wind)
-		_arm(arm_r, Vector3(-1.52, 0.0, -0.10), hit)
-		_arm(arm_l, Vector3(0.55, 0.0, 0.55), maxf(wind, hit))
-		leg_l.rotation.x -= 0.34 * hit * (1.0 - run)
-		leg_r.rotation.x += 0.30 * hit * (1.0 - run)
-		hips.position.y -= 0.05 * hit * (1.0 - run)
-		glow += 1.4 * hit
+	# Lead with the right palm. Pass the near rim through the target line,
+	# then carry the disc all the way around the other shoulder.
+	var casting := ease01(cast_t() / 0.16) * cast_env() if cast_pulse > 0.0 else 0.0
+	var release := 1.0 - attack_kick
+	var wind := ease01(windup_blend) * (1.0 - ease01(attack_kick * 3.0)) * (1.0 - casting)
+	var sweep := ease01(attack_kick / 0.46) * (1.0 - casting)
+	var cross := ease01((release - 0.09) / 0.52)
+	var contact := (1.0 - ease01((release - 0.14) / 0.39)) * sweep
+	var drive := (1.0 - run) * contact
+	if wind + sweep > 0.0:
+		turn = 1.70 * wind - (PI - 1.85 * cross) * sweep
+		out += 0.52 * wind + 0.62 * sweep + 1.20 * contact
+		up += 0.06 * wind - 0.25 * contact + 0.14 * cross * sweep
+		flat = lerpf(flat, -1.49, 0.63 * wind + sweep)
+		askew *= 1.0 - maxf(wind, sweep)
+		spin_rate += 7.0 * wind + 22.0 * sweep
+		torso.rotation += Vector3(0.14, -0.46, 0.12) * wind
+		torso.rotation += Vector3(0.32 * contact, (0.19 + 0.73 * cross) * sweep, -0.13 * sweep)
+		head.rotation.y -= torso.rotation.y * 0.65 * maxf(wind, sweep)
+		_arm(arm_r, Vector3(-0.58, 0.0, -1.43), wind)
+		_arm(arm_r, Vector3(-1.82 + 0.62 * cross, 0.24 + 0.64 * cross, -0.10), sweep)
+		_arm(arm_l, Vector3(-0.82, 0.0, -0.48), wind)
+		_arm(arm_l, Vector3(0.80, 0.0, 0.85), sweep)
+		hips.position.z += 0.32 * drive - 0.06 * wind * (1.0 - run)
+		leg_l.rotation.x -= 0.42 * drive
+		leg_r.rotation.x += 0.39 * drive
+		hips.position.y -= 0.073 * drive
+		glow += 1.7 * sweep
 
 	if cast_pulse > 0.0:
 		var t := cast_t()
 		var w := ease01(t / 0.12) * cast_env()
 		match cast_key:
 			"Q":
-				# Hand to the ring behind his shoulder, then the whip forward.
-				var whip := ease01((t - 0.10) / 0.18)
-				turn = lerpf(turn, 1.5, w * whip)
-				out += 0.3 * w * whip
+				var whip := ease01((t - 0.055) / 0.14)
+				var pull := ease01(t / 0.065) * cast_env()
+				turn = lerpf(turn, 1.35 + 1.52 * whip, pull)
+				out += (0.38 + 0.60 * whip) * pull
+				flat = lerpf(flat, -1.36, pull)
 				spin_rate += 24.0 * w
-				_arm(arm_r, Vector3(lerpf(-3.0, -1.28, whip), 0.0, lerpf(-0.42, -0.06, whip)), w)
-				_arm(arm_l, Vector3(lerpf(-1.25, 0.65, whip), 0.0, 0.42), w)
-				torso.rotation += Vector3(lerpf(-0.16, 0.34, whip), lerpf(-0.55, 0.50, whip), 0.0) * w
-				leg_l.rotation.x -= 0.46 * whip * w
-				leg_r.rotation.x += 0.40 * whip * w
-				hips.position.y -= 0.09 * whip * w
+				_arm(arm_r, Vector3(-2.82 + 1.0 * whip, 0.28 * whip, -0.95 + 0.88 * whip), pull)
+				_arm(arm_l, Vector3(-1.12 + 1.96 * whip, 0.0, 0.72), pull)
+				torso.rotation += Vector3(-0.13 + 0.48 * whip, -0.58 + 0.92 * whip, -0.16 * whip) * pull
+				var throw_step := whip * w * (1.0 - run)
+				leg_l.rotation.x -= 0.41 * throw_step
+				leg_r.rotation.x += 0.38 * throw_step
+				hips.position += Vector3(0.0, -0.07, 0.22) * throw_step
 			"W":
 				# Arrives folded up small, then opens like a hand let go.
 				var open := ease01((t - 0.18) / 0.55)
-				var fold := (1.0 - open) * ease01(cast_pulse * 6.0)
-				hips.position.y -= 0.40 * fold
-				leg_r.position.y += 0.15 * fold
+				var fold := (1.0 - open) * w
+				hips.position.y -= 0.27 * fold
+				leg_r.position.y += 0.045 * fold
 				hips.rotation.y -= 1.5 * fold
-				leg_l.rotation.x -= 1.05 * fold
-				leg_r.rotation.x -= 0.45 * fold
+				leg_l.rotation.x -= 0.84 * fold
+				leg_r.rotation.x -= 0.69 * fold
 				torso.rotation.x += 0.72 * fold
 				head.rotation.x += 0.42 * fold
-				_arm(arm_l, Vector3(-1.18, 0.0, -0.86), fold)
-				_arm(arm_r, Vector3(-1.18, 0.0, 0.86), fold)
+				_arm(arm_l, Vector3(-1.15, -0.81, -0.25), fold)
+				_arm(arm_r, Vector3(-1.06, 0.81, 0.25), fold)
 				var flare := sin(PI * open) * w
 				_arm(arm_l, Vector3(-0.55, 0.0, 1.30), flare)
 				_arm(arm_r, Vector3(-0.55, 0.0, -1.30), flare)
-				size = lerpf(0.55, 1.0, open)
-				spin_rate = -14.0 * w  # the only time it turns forward
+				size += 0.23 * flare - 0.45 * fold
+				up += 0.19 * flare
+				torso.rotation.x -= 0.32 * flare
+				spin_rate -= 14.0 * w  # the only time it turns forward
 				clock_rate += 30.0 * w
 				glow += 2.0 * w
 			"E":
 				# A low slide, leaning back, arms crossed over the clock.
-				hips.position.y -= 0.34 * w
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.0, w)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.62, w)
+				var glide := w * (1.0 - ease01((t - 0.24) / 0.6) * 0.24)
+				hips.position.y -= 0.36 * glide
+				hips.position.z += 0.19 * glide * (1.0 - run)
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.13, glide)
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.82, glide)
 				leg_r.rotation.z -= 0.16 * w
-				leg_r.position.y += 0.15 * w
-				torso.rotation.x = lerpf(torso.rotation.x, -0.34, w)
-				torso.rotation.y += 0.32 * w
+				leg_r.position.y += 0.035 * glide
+				torso.rotation.x = lerpf(torso.rotation.x, -0.56, glide)
+				torso.rotation.y += (0.76 - 0.52 * t) * glide
 				head.rotation.x += 0.34 * w
-				_arm(arm_l, Vector3(-1.28, 0.0, -0.74), w)
-				_arm(arm_r, Vector3(-1.28, 0.0, 0.74), w)
+				_arm(arm_l, Vector3(-1.65, -0.98, -0.14), w)
+				_arm(arm_r, Vector3(-1.36, 0.98, 0.14), w)
 				flat -= 0.45 * w
 				up += 0.12 * w
 				spin_rate += 18.0 * w
 			"R":
 				# One hand out, turning the dial back; the ring opens wide.
 				var grip := ease01(t / 0.14) * cast_env()
-				var dial := TAU * 0.8 * ease01((t - 0.10) / 0.7)
-				_arm(arm_r, Vector3(-1.62 + 0.30 * cos(dial), 0.0, -0.02 + 0.34 * sin(dial)), grip)
-				_arm(arm_l, Vector3(0.42, 0.0, 0.95), grip)
-				torso.rotation += Vector3(-0.10, 0.34, 0.0) * grip
+				var dial := PI * 0.90 * ease01((t - 0.10) / 0.64)
+				# Roll about the reaching arm, not the hanging shoulder.
+				var key := Basis(Vector3.BACK, dial) * Basis(Vector3.RIGHT, -1.94)
+				arm_r.basis = arm_r.basis.slerp(key, grip)
+				_arm(arm_l, Vector3(0.24, 0.0, 1.42), grip)
+				torso.rotation += Vector3(-0.10, -0.24 + 0.36 * t, 0.0) * grip
 				leg_l.rotation.x += 0.26 * grip
 				leg_r.rotation.x -= 0.30 * grip
 				head.rotation.x += 0.16 * grip
-				size = 1.0 + 0.34 * grip
-				up += 0.16 * grip
+				size = 1.0 + (0.40 + 0.27 * ease01(t / 0.68)) * grip
+				up += 0.24 * grip
+				flat += 0.26 * grip
 				out += 0.06 * grip
 				askew *= 1.0 - grip
 				spin_rate += 14.0 * grip
 				clock_rate += 34.0 * grip
 				glow += 2.6 * grip
 
+		if t < 0.12 and _interrupt != Vector3.ZERO:
+			hips.position = _interrupt.lerp(hips.position, ease01(t / 0.12))
+
 	# Return Path took the ring: gone from his back until it is home.
-	var want := 0.0 if ring_away and not dying else 1.0
+	var want := 0.0 if ring_away else 1.0
 	_ring_shown = move_toward(_ring_shown, want, delta * (9.0 if want < 1.0 else 5.0))
 	size *= ease01(_ring_shown)
+	if not ring_away and _ring_shown < 1.0:
+		var catch := sin(PI * _ring_shown) * (1.0 - casting) * (1.0 - maxf(wind, sweep))
+		_arm(arm_r, Vector3(-1.90, -0.45, -0.54), catch)
+		torso.rotation += Vector3(-0.20, -0.36, 0.0) * catch
+		turn += 1.1 * catch
+		out += 0.32 * catch
+		up += 0.18 * catch
+		glow += 1.35 * catch
 
-	_spin = fposmod(_spin + spin_rate * hush * delta, TAU)
-	_clock += clock_rate * hush * delta
+	_spin = fposmod(_spin + spin_rate * delta, TAU)
+	_clock += clock_rate * delta
 	_place_ring(turn, out, up, flat, askew, size)
+	# Aim in model space so shoulder twist and the walking gait cannot
+	# divert the blade. Strike targets stand 2.8 m away including radii.
+	if sweep + wind > 0.0:
+		var orbit := Basis(Vector3.UP, turn)
+		var aim := orbit * Vector3(0.0, up, -out)
+		var plane := orbit * Basis(Vector3.RIGHT, flat) * Basis(Vector3.BACK, _spin)
+		var local := torso.transform.affine_inverse() * Transform3D(hips.basis.inverse(), Vector3.ZERO)
+		var aimed := Transform3D(local.basis * plane * maxf(size, 0.001), local * aim)
+		_halo.transform = _halo.transform.interpolate_with(aimed, maxf(wind, sweep))
 	# Everything on him turns the wrong way: counter-clockwise from the front.
 	_hand_min.rotation.z = _clock * 1.6 + 0.7
 	_hand_hour.rotation.z = _clock * 0.32 + 1.9
@@ -254,7 +339,7 @@ func _pose(delta: float) -> void:
 	_band.basis = Basis.from_euler(BAND_TILT + Vector3(0.05 * sin(time * 0.9), 0.0, 0.04 * sin(time * 0.62))) * Basis(Vector3.UP, _clock * 0.9)
 
 	# Coat tails: trail behind the walk, swing out of a turn, stay off the legs.
-	var trail := 0.10 + 0.30 * move_blend + 0.05 * sin(time * 1.1) * still
+	var trail := 0.10 + 0.50 * move_blend + 0.26 * sweep + 0.05 * sin(time * 1.1) * still
 	_tail_swing = lerpf(_tail_swing, trail, 1.0 - exp(-delta * 7.0)) if delta > 0.0 else trail
 	# Cloth gives: each tail follows the leg behind it a moment late, without
 	# the snap of a leg that turns round.
@@ -266,8 +351,10 @@ func _pose(delta: float) -> void:
 	_tail_l.rotation = Vector3(_tail_swing + _push_l + sink * 1.7, 0.0, 0.05 + 0.10 * run + 0.35 * sink)
 	_tail_r.rotation = Vector3(_tail_swing + _push_r + sink * 1.7, 0.0, -0.05 - 0.10 * run - 0.35 * sink)
 
-	if not dying:
-		_glow_mat.emission_energy_multiplier = glow
+	var ripple := 0.13 * sin(gait_phase - 0.9) * run
+	_tail_l.rotation.z += ripple + 0.24 * sweep
+	_tail_r.rotation.z += ripple - 0.24 * sweep
+	_glow_mat.emission_energy_multiplier = glow
 	if stunned:
 		head.rotation.z += sin(time * 5.0) * 0.12
 
@@ -278,29 +365,44 @@ static func _ease_off(x: float) -> float:
 
 
 func _death_extra(d: float) -> void:
-	# The clocks have stopped. The ring lets go, drops on its edge, rolls off
-	# to one side and tips over flat; he goes down like a stopped pendulum.
-	var side := death_side
-	var drop := ease01(d / 0.20)
-	var roll := ease01((d - 0.12) / 0.48)
-	var tip := ease01((d - 0.44) / 0.26)
-	var hop := sin(PI * clampf((d - 0.20) / 0.12, 0.0, 1.0)) * 0.07 + sin(PI * clampf((d - 0.70) / 0.12, 0.0, 1.0)) * 0.04
-	var travel := 1.35 * roll
-	var at := Vector3(travel * side, lerpf(lerpf(1.48, 0.58, drop), 0.05, tip) + hop, -0.42 - 0.30 * roll - 0.30 * tip)
-	var lie := Basis(Vector3.RIGHT, -PI * 0.5 * tip) * Basis(Vector3.BACK, _spin - travel / 0.52 * side)
-	var on_torso := (transform * hips.transform * torso.transform).affine_inverse() * Transform3D(lie, at)
-	_halo.transform = _halo.transform.interpolate_with(on_torso, ease01(d / 0.12))
-	# Stiff arms, and the planet's ring turns flat so it lies on the floor.
-	var fall := ease01((d - 0.25) / 0.45)
-	_arm(arm_l, Vector3(-0.30, 0.0, 0.62), fall)
-	_arm(arm_r, Vector3(-0.10, 0.0, -0.95), fall)
-	torso.rotation.x *= 1.0 - fall
-	head.rotation = Vector3(0.10 * fall, 0.0, 0.34 * side * fall)
-	_band.basis = _band.basis.orthonormalized().slerp(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)), fall)
-	leg_l.rotation = Vector3(0.0, 0.0, 0.10 * fall)
-	leg_r.rotation = Vector3(-0.12 * fall, 0.0, -0.08 * fall)
-	hips.position.y = hip_height
-	rotation.x = -PI * 0.5 * fall
+	# The clockwork seizes; straighten once, tip as a unit and rebound.
+	var lock := ease01(d / 0.23)
+	var fall := ease01((d - 0.23) / 0.46)
+	var rebound := sin(PI * clampf((d - 0.69) / 0.13, 0.0, 1.0))
+	rotation.x = 0.09 * lock * (1.0 - fall) - PI * 0.5 * fall + 0.045 * rebound
 	position.y = 0.17 * fall
-	for t in [_tail_l, _tail_r]:
-		t.rotation = Vector3(lerpf(t.rotation.x, -0.06, fall), 0.0, (0.20 if t == _tail_l else -0.20) * fall)
+	hips.transform = _last_hips.interpolate_with(Transform3D(Basis.IDENTITY, Vector3.UP * hip_height), lock)
+	torso.transform = _last_chest
+	torso.rotation *= 1.0 - lock
+	head.transform = _last_head
+	head.rotation = head.rotation.lerp(Vector3(0.10, 0.0, 0.34 * death_side), lock)
+	_band.basis = _last_band.slerp(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)), fall)
+	arm_l.transform = _last_left
+	arm_r.transform = _last_right
+	_arm(arm_l, Vector3(-0.30, 0.0, 0.62), lock)
+	_arm(arm_r, Vector3(-0.10, 0.0, -0.95), lock)
+	leg_l.transform = _last_leg_l
+	leg_r.transform = _last_leg_r
+	leg_l.position.y *= 1.0 - lock
+	leg_r.position.y *= 1.0 - lock
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(0.0, 0.0, 0.10), lock)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.12, 0.0, -0.08), lock)
+	_tail_l.transform = _last_tail_l
+	_tail_r.transform = _last_tail_r
+	_tail_l.rotation = _tail_l.rotation.lerp(Vector3(-0.06, 0.0, 0.20), fall)
+	_tail_r.rotation = _tail_r.rotation.lerp(Vector3(-0.06, 0.0, -0.20), fall)
+
+	# Detach in model space after the parent transforms are final. The
+	# vertical projection of the radius keeps the tipping rim on the floor.
+	var drop := clampf(d / 0.23, 0.0, 1.0)
+	var roll := ease01((d - 0.13) / 0.52)
+	var tip := PI * 0.5 * ease01((d - 0.46) / 0.27)
+	var hop := 0.075 * sin(PI * clampf((d - 0.23) / 0.12, 0.0, 1.0))
+	hop += 0.035 * sin(PI * clampf((d - 0.73) / 0.10, 0.0, 1.0))
+	var travel := 1.21 * roll * death_side
+	var at := Vector3(travel, 0.035 + 0.54 * cos(tip) + hop, -0.42 - 0.48 * roll)
+	at.y = lerpf(_last_ring.origin.y, at.y, drop * drop)
+	var lie := Basis(Vector3.RIGHT, -tip) * Basis(Vector3.BACK, _spin - travel / 0.55)
+	var loose := _last_ring.interpolate_with(Transform3D(lie, at), ease01(drop))
+	loose.origin.y = at.y
+	_halo.transform = (transform * hips.transform * torso.transform).affine_inverse() * loose
