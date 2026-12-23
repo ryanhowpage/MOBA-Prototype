@@ -31,6 +31,8 @@ class Fire extends MultiMeshInstance3D:
 		age += delta
 		if age > ends:
 			layers = 0
+			if glow != null:
+				glow.albedo_color.a = 0.0  # a child, so it has its own layers
 			set_process(false)
 			return
 		mat.set_shader_parameter("age", age)

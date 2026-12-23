@@ -31,6 +31,7 @@ func _ready() -> void:
 	var made := _effects()
 	for what in made:
 		await _one(what, made[what])
+	_glows()
 	await _vent()
 	_redraw_rate()
 	print("RESULT: %d failure(s)" % _failed)
@@ -91,6 +92,20 @@ func _pixels() -> int:
 			if c.a > 0.01 or c.r + c.g + c.b > 0.03:
 				n += 1
 	return n
+
+
+## The light on the deck goes out too, even when one slow frame jumps from the
+## middle of an effect to past its end.
+func _glows() -> void:
+	var root := Node3D.new()
+	_view.add_child(root)
+	for fx in [FlameFx.light(root, COLORS, [[Vector3.ZERO, 1.0, 1.6, 0.0]], LIFE),
+			RayFx.light(root, COLORS, [[Vector3.ZERO, Vector3.UP, 0.6]], LIFE, {"floor": 1.0})]:
+		fx._process(0.15)
+		_check(fx.glow != null and fx.glow.albedo_color.a > 0.0, "%s lights the deck" % fx.name)
+		fx._process(fx.ends)
+		_check(fx.glow != null and fx.glow.albedo_color.a == 0.0, "%s leaves no light behind after a slow frame" % fx.name)
+	root.free()
 
 
 ## A vent keeps throwing the puffs of one cloud, so the cloud lasts as long.
