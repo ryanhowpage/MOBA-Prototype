@@ -538,6 +538,12 @@ const RECIPES := {
 	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "third_round", "kit", ""],
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
+	# Torpor (Voyager Test): moth-dust mint and silk white, everything soft.
+	"torpor:Q": ["7FE0C4", "F6F1E4", "wingdust", "wingbeat", "kit", ""],
+	"torpor:W": ["CFE8D8", "FFFFFF", "wingdust", "cocoon", "kit", ""],
+	"torpor:E": ["9FEBD2", "E6E2D6", "wingdust", "drift", "kit", ""],
+	"torpor:R": ["BFF5E2", "FFFFFF", "wingdust", "long_winter", "kit", ""],
+	"passive:torpor": ["A8EED8", "F6F1E4", "wingdust", "wing_dust", "kit", ""],
 	# and growth each get their own look.
 	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "comet", "kit", "snowball"],
 	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "comet_tow", "kit", ""],
