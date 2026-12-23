@@ -15,7 +15,6 @@ var marker := 0
 var last_hits := 0
 var casts := {}
 var recalled := false
-var bought_starter := false
 var starters_before := 0
 var basic_takedown := false
 var shop: ShopPanel
@@ -205,10 +204,13 @@ func _on_fx(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 	if kind == "cast" and trigger in ["casts", "ultimate"]:
 		casts[info.get("key", "")] = true
 	elif kind == "item_buy" and trigger == "purchase":
-		bought_starter = _starter_count() > starters_before
-		# A non-starter buy refills the gold so a starter is still affordable.
-		if not bought_starter:
-			player.gold = maxi(player.gold, 600)
+		# Only the gold actually spent after the lesson's refill is refundable.
+		if _starter_count() <= starters_before and player.gold < 600:
+			var history: Array = player.inventory._undo
+			if not history.is_empty():
+				var purchase: Dictionary = history.back()
+				purchase.gold_change = mini(0, purchase.gold_change + 600 - player.gold)
+			player.gold = 600
 	elif kind == "recall_done" and trigger == "healed":
 		recalled = true
 
@@ -244,7 +246,7 @@ func _process(delta: float) -> void:
 			if casts.has("R"):
 				advance()
 		"purchase":
-			if bought_starter and not shop.visible:
+			if not shop.visible and _starter_count() > starters_before:
 				advance()
 		"healed":
 			if recalled and player.at_fountain() and player.hp >= player.max_hp:
