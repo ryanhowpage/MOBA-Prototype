@@ -648,6 +648,8 @@ var _rows_now := {}
 var _team_view := {}
 var _visible_ids := {}
 var _private_by_team := {}
+## Server: team -> the SentView its viewers share (_view_changes).
+var _shared_views := {}
 var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
@@ -1062,14 +1064,14 @@ func attach_world(w) -> void:
 		p.loaded = false
 		p.erase("awaiting_control")
 		p.load_pct = 0
+	_shared_views.clear()
 	for peer_id in _peers.keys():
 		var p: Dictionary = _peers[peer_id]
 		p.champ = null
 		p.known = {}
-		p.last = {}
-		p.last2 = {}
+		p.erase("view")
 		p.private_last = {}
-		p.private_last2 = {}
+		p.erase("private_changed")
 		_assign_champion(peer_id, true)
 	# Looks are final now: someone who takes over a bot later plays it as is,
 	# because everyone's screen has already built it.
@@ -2731,8 +2733,9 @@ func _id_of(u) -> int:
 
 ## Builds this tick's shared view data once for every peer: each unit's
 ## quantized row, and per team the units it is sent (its own and the enemies
-## it sees; team -1, for spectators, every unit). _send_view then only diffs and packs per peer, so ten players
-## cost little more than one. Packed rows are shared too (_packed_row).
+## it sees; team -1, for spectators, every unit). What changed since the last
+## tick is worked out once per team too (_view_changes), so ten players cost
+## little more than one. Packed rows are shared as well (_packed_row).
 func _build_tick_view() -> void:
 	_rows_now.clear()
 	_caps_by_team.clear()
@@ -2793,7 +2796,9 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	_send_units(peer_id, p, -1 if Game.is_eliminated(champ.team) else champ.team, effects)
 	if _tick % COMBAT_TEXT_EVERY == 0:
 		_send_combat_text(peer_id)
-	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
+	# Teams take turns, so ten players' own data never falls on one tick, and
+	# teammates still share what their team knows.
+	if (_tick + maxi(champ.team, 0)) % PRIVATE_EVERY == 0 or p.get("private_now", false):
 		p.private_now = false
 		_send_private(peer_id, p, champ)
 
@@ -2803,22 +2808,90 @@ func _send_spectator_view(peer_id: int, sp: Dictionary, effects: Array) -> void:
 	_send_units(peer_id, sp, -1, effects)
 
 
+## What viewers of one team were last sent, and what changed for them this tick.
+## Teammates are sent the same units, so those who have followed the match for
+## the same ticks hold the same SentView and it is worked out only once.
+class SentView:
+	var team := -2
+	## The tick it was last brought up to date, and the one before that.
+	var tick := -1
+	var before := -1
+	## Ticks in a row it has followed this team.
+	var age := 0
+	## Net id -> the unit's row on the last tick and the one before it.
+	var last := {}
+	var last2 := {}
+	var spawns := []
+	var gone := PackedInt32Array()
+	var packets: Array[PackedByteArray] = []
+
+
 ## Spawn, gone, effect and snapshot messages for `peer_id` seeing what
 ## `team` sees (-1: everything, for spectators). `p` holds what this peer
-## was sent before (known, last, last2).
+## was sent before (known, view).
 func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void:
-	var packets: Array[PackedByteArray] = []
+	var view := _view_changes(p, team)
+	if not view.spawns.is_empty():
+		_send(peer_id, &"_spawn", [view.spawns])
+		_tally("spawn", view.spawns)
+	if not view.gone.is_empty():
+		_send(peer_id, &"_gone", [view.gone])
+		_tally("gone", view.gone)
+	var seen_fx := _effects_for(peer_id, team, effects, p.known)
+	if not seen_fx.is_empty():
+		_send(peer_id, &"_effects", [seen_fx])
+		_tally("effects", seen_fx)
+	for packet in view.packets:
+		_send(peer_id, &"_snapshot", [_tick, packet])
+		_tally("snapshot", packet)
+
+
+## What `p` has to be sent this tick to see what `team` sees.
+func _view_changes(p: Dictionary, team: int) -> SentView:
+	var view: SentView = p.get("view")
+	var shared: SentView = _shared_views.get(team)
+	if view == null and p.known.is_empty() and shared != null and shared.tick == _tick and shared.age == 1 and shared.before == -1:
+		# Joined on the same tick as a teammate: the same first view.
+		view = shared
+	elif view == null or p.view_tick != (view.before if view.tick == _tick else view.tick) \
+			or (view.tick == _tick and view.team != team):
+		# New here, or left out of a tick its teammates were sent.
+		view = SentView.new()
+	elif view != shared and view.team == team and view.age >= 2:
+		# Both followed the last two ticks, so both hold the same rows by now.
+		if shared != null and shared.age >= 2 and (shared.before if shared.tick == _tick else shared.tick) == view.tick:
+			view = shared
+		elif shared == null or shared.tick < view.tick:
+			_shared_views[team] = view
+	if view.tick != _tick:
+		_advance_view(view, p.known, team)
+		if view.before == -1 and p.known.is_empty() and (shared == null or shared.tick < _tick - 1):
+			_shared_views[team] = view
+	p.view = view
+	p.view_tick = _tick
+	p.known = _visible_ids.get(team, {})
+	return view
+
+
+## Brings `view` from its last tick to this one. `known`: the units its
+## viewers have on their screens.
+func _advance_view(view: SentView, known: Dictionary, team: int) -> void:
+	view.age = view.age + 1 if view.team == team and view.tick == _tick - 1 else 1
+	view.team = team
+	view.before = view.tick
+	view.tick = _tick
+	# New containers: delayed viewers and the recorder keep the old ones.
+	view.spawns = []
+	view.gone = PackedInt32Array()
+	view.packets = []
 	var buf := PackedByteArray()
 	var full := _tick % FULL_EVERY == 0
-	var now_known: Dictionary = _visible_ids.get(team, {})
-	var spawns := []
-	var known: Dictionary = p.known
-	var last_rows: Dictionary = p.last
-	var last2_rows: Dictionary = p.last2
+	var last_rows := view.last
+	var last2_rows := view.last2
 	for u in _team_view.get(team, []):
 		var id: int = u.get_meta("net_id")
 		if not known.has(id):
-			spawns.append(_describe_once(id, u))
+			view.spawns.append(_describe_once(id, u))
 		var row: Array = _rows_now[id]
 		var last = last_rows.get(id)
 		var last2 = last2_rows.get(id)
@@ -2831,32 +2904,18 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 		if mask != 0:
 			var bytes := _packed_row(row, mask)
 			if buf.size() + bytes.size() > SNAPSHOT_BYTES:
-				packets.append(buf)
+				view.packets.append(buf)
 				buf = PackedByteArray()
 			buf.append_array(bytes)
 		last2_rows[id] = last if last != null else row
 		last_rows[id] = row
-	var gone := PackedInt32Array()
+	var now_known: Dictionary = _visible_ids.get(team, {})
 	for id in known:
 		if not now_known.has(id):
-			gone.append(id)
+			view.gone.append(id)
 			last_rows.erase(id)
 			last2_rows.erase(id)
-	p.known = now_known
-	if not spawns.is_empty():
-		_send(peer_id, &"_spawn", [spawns])
-		_tally("spawn", spawns)
-	if not gone.is_empty():
-		_send(peer_id, &"_gone", [gone])
-		_tally("gone", gone)
-	var seen_fx := _effects_for(peer_id, team, effects, now_known)
-	if not seen_fx.is_empty():
-		_send(peer_id, &"_effects", [seen_fx])
-		_tally("effects", seen_fx)
-	packets.append(buf)
-	for packet in packets:
-		_send(peer_id, &"_snapshot", [_tick, packet])
-		_tally("snapshot", packet)
+	view.packets.append(buf)
 
 
 ## _pack_row, shared by every peer this tick that needs the same fields of
@@ -2980,29 +3039,43 @@ func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	state["charge_ack"] = p.get("charge_ack", 0)
 	if state.has("druid_brood"):
 		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
-	var sends: int = p.get("private_sends", 0)
-	p.private_sends = sends + 1
-	var last: Dictionary = p.get("private_last", {})
-	var last2: Dictionary = p.get("private_last2", {})
-	var out := {}
-	if last.is_empty() or last2.is_empty() or sends % PRIVATE_FULL_EVERY == 0:
-		out = state.duplicate()
-		out["_whole"] = true
-	else:
-		# Keys that changed in the last two sends go out again, so one lost
-		# packet can't leave the client with a stale value until a whole one.
-		for k in state:
-			if _key_changed(state, last, k) or _key_changed(state, last2, k):
-				out[k] = state[k]
-	p.private_last2 = last
-	p.private_last = state
-	out["_seq"] = sends
+	var out := _private_changes(p, state)
 	if _private_needs_reliable(out):
 		# Transport only. A large delta still merges by key, never as a whole.
 		_private_full.rpc_id(peer_id, out)
 	else:
 		_private.rpc_id(peer_id, out)
 	_tally("private", out)
+
+
+## The keys of `state` that `p` has to be sent, and remembers `state` as sent.
+static func _private_changes(p: Dictionary, state: Dictionary) -> Dictionary:
+	var sends: int = p.get("private_sends", 0)
+	p.private_sends = sends + 1
+	var last: Dictionary = p.get("private_last", {})
+	var changed := {}
+	for k in state:
+		var v = state[k]
+		var old = last.get(k)
+		if typeof(old) != typeof(v) or old != v or (old == null and not last.has(k)):
+			changed[k] = true
+	var out := {}
+	if last.is_empty() or not p.has("private_changed") or sends % PRIVATE_FULL_EVERY == 0:
+		out = state.duplicate()
+		out["_whole"] = true
+	else:
+		# Keys that changed in the last two sends go out again, so one lost
+		# packet can't leave the client with a stale value until a whole one.
+		var before: Dictionary = p.private_changed
+		for k in state:
+			if changed.has(k) or before.has(k):
+				out[k] = state[k]
+	# The first send has nothing before it, so the second goes out whole too.
+	if not last.is_empty():
+		p.private_changed = changed
+	p.private_last = state
+	out["_seq"] = sends
+	return out
 
 
 ## Allow for RPC framing even before the node path is cached. Encoding the
@@ -3014,15 +3087,23 @@ func _private_needs_reliable(out: Dictionary) -> bool:
 	return out.has("_whole") or var_to_bytes([get_path(), &"_private", out]).size() > PRIVATE_MTU
 
 
-static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
-	return not last.has(k) or typeof(last[k]) != typeof(state[k]) or last[k] != state[k]
-
-
 ## A snapshot row rounded to what the wire carries:
 ## [id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2, appearance]. Health and
 ## shield are whole points, rounded up so a living unit never shows 0. Mana
 ## is the share of a champion's mana left, in 1/255ths (0 for other units).
 static func _quantize_row(id: int, u) -> Array:
+	if u is Minion and StatusFx.is_plain(u):
+		var m := u as Minion
+		var at := m.global_position
+		return [id, roundi(at.x * POS_SCALE), roundi(at.z * POS_SCALE),
+			roundi(wrapf(m.rotation.y, -PI, PI) * ANGLE_SCALE), _points(m.hp), maxi(1, roundi(m.max_hp)),
+			FLAG_ALIVE | (FLAG_TARGETABLE if m.targetable else 0) | (FLAG_WINDING_UP if m.is_winding_up() else 0),
+			_points(m.shield), 0, 0, StatusFx.TELEPORT_PARITY_BIT if m.teleport_parity else 0, 0]
+	return _full_row(id, u)
+
+
+## The row for any unit, asking about every status it could have.
+static func _full_row(id: int, u) -> Array:
 	return [id, roundi(u.global_position.x * POS_SCALE), roundi(u.global_position.z * POS_SCALE),
 		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), _points(u.hp), maxi(1, roundi(u.max_hp)), _flags_of(u),
 		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u), StatusFx.extra_flags2(u), _appearance_byte(u)]
@@ -4547,14 +4628,14 @@ func _back_to_lobby() -> void:
 	world = null
 	_load_left = -1.0
 	phase = PHASE_LOBBY
+	_shared_views.clear()
 	for peer_id in _peers:
 		var p: Dictionary = _peers[peer_id]
 		p.champ = null
 		p.known = {}
-		p.last = {}
-		p.last2 = {}
+		p.erase("view")
 		p.private_last = {}
-		p.private_last2 = {}
+		p.erase("private_changed")
 		p.ready = false
 		p.loaded = false
 	for peer_id in _spectators:
@@ -4761,7 +4842,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 		_held_seats.erase(held_name)
 	_players_joined += 1
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
-		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
+		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "tokens": ORDER_BURST,
 		"asked": asked, "joined_at": Time.get_ticks_msec()}
 	_peers[peer_id].merge(identity, true)
 	if rejoining:
@@ -4944,8 +5025,7 @@ func _new_spectator(nm: String, joined_at: float) -> Dictionary:
 
 func _reset_spectator(sp: Dictionary) -> void:
 	sp.known = {}
-	sp.last = {}
-	sp.last2 = {}
+	sp.erase("view")
 	# The welcome clears the client's roster, so the next one goes out whole.
 	sp.roster_last = {}
 	sp.erase("last_props")
@@ -4977,7 +5057,7 @@ func _spectator_to_player(peer_id: int, seat: Array) -> void:
 	var sp: Dictionary = _spectators[peer_id]
 	_spectators.erase(peer_id)
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
-		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": sp.tokens,
+		"name": sp.name, "known": {}, "tokens": sp.tokens,
 		"asked": sp.get("asked", sp.name), "joined_at": Time.get_ticks_msec()}
 	if sp.has("account"):
 		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued, "progress": sp.get("progress", {}), "caster": sp.get("caster", false)})
