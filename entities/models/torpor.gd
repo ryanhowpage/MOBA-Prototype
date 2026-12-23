@@ -44,10 +44,10 @@ func _build() -> void:
 	lean = 0.12
 	motion_style({
 		"breath_rate": 1.5, "breath": 0.8, "sway_rate": 0.8, "sway": 0.8,
-		"fidget": "tilt", "fidget_every": 5.5, "fidget_len": 1.6,
+		"fidget": "sigh", "fidget_every": 5.5, "fidget_len": 1.6,
 		"bounce": 0.15, "hip_roll": 0.15, "swagger": 0.6, "nod": 0.1, "crouch": 0.0,
 		"atk_lean": 0.4, "atk_twist": 0.35, "atk_follow": 3.6,
-		"cast_snap": 2.6, "cast_accent": "rise", "cast_amp": 0.4,
+		"cast_snap": 2.6, "cast_accent": "dip", "cast_amp": 0.4,
 	})
 	var mint := paint2()
 	head.position = Vector3(0, 0.74, 0.04)
