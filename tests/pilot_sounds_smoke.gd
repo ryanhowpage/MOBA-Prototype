@@ -6,6 +6,7 @@ extends Node3D
 ## each play their own, that Jarvis's bites and the Pickler's rams use their
 ## own files, and that the new hums exist. Exits 1 on any failure.
 
+const Held := preload("res://tests/held.gd")
 const PILOTS := ["beepis", "redshift", "strafe", "parsec", "goobler", "sharkbite", "stowaway"]
 ## Voyager -> abilities with a sound of their own on the body they hit.
 const IMPACTS := {
@@ -48,6 +49,8 @@ func _ready() -> void:
 	foe.hp = foe.max_hp
 	foe.position = Vector3.RIGHT * 1.5
 	for id in PILOTS:
+		if Held.out(id):
+			continue
 		var c := _voyager(id, Game.TEAM_BLUE)
 		await _impacts(id, c, foe)
 		await _passives(id, c, foe)

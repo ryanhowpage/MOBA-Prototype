@@ -110,7 +110,7 @@ func _case_8() -> void:
 
 func _case_9() -> void:
 	var c := _hero("shear")
-	var k := _hero("klaxon", 1)
+	var k := _hero("parsec", 1)
 	c.start_recall()
 	c.apply_taunt(k, 1.0)
 	_check(c.is_taunted() and not c.is_recalling(), "C9 Taunt interrupts Recall")
