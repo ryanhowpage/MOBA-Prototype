@@ -77,6 +77,10 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 	}
 	created := false
 	e = s.transact(r.Context(), func(tx *sql.Tx) error {
+		raw, chat, e := forgetMissing(tx, m, raw, chat)
+		if e != nil {
+			return e
+		}
 		res, e := tx.Exec("INSERT INTO matches VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", m.ID, m.Instance, at.Unix(), m.Map, m.Size, m.Duration, m.Winner, m.Protocol, m.Build, string(raw))
 		if e != nil {
 			return e
@@ -233,6 +237,9 @@ func (s *service) matchDetails(w http.ResponseWriter, r *http.Request) error {
 			account, _ := p["account"].(string)
 			person, _ := p["human"].(bool)
 			shown := map[string]any{"player": names[account], "you": account == a.ID, "bot": account == "" && !person}
+			if gone, _ := p["deleted"].(bool); gone {
+				shown["player"], shown["bot"] = "Deleted Player", false
+			}
 			for _, key := range shownStats {
 				if v, ok := p[key]; ok {
 					shown[key] = v

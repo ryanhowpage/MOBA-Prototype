@@ -145,7 +145,7 @@ func TestProgressionData(t *testing.T) {
 			t.Fatal("locked", got)
 		}
 	}
-	if len(seen) != len(p.Voyagers)-8 {
+	if len(seen) != len(p.Voyagers)-8-heldVoyagers(p) {
 		t.Fatal("six weeks must show every Voyager", len(seen))
 	}
 	if len(p.locked("main", start)) != 0 {
@@ -334,7 +334,7 @@ func TestBadgesAndTesters(t *testing.T) {
 	if c := act("give-badge", url.Values{"badge": {"developer"}}); c != 303 {
 		t.Fatal(c)
 	}
-	if v = f.progress("GET", mainProgress, b.JWT, nil, 200); v.Badge.ID != "developer" || !v.Everything || len(v.Owned) != total {
+	if v = f.progress("GET", mainProgress, b.JWT, nil, 200); v.Badge.ID != "developer" || !v.Everything || len(v.Owned) != total-heldVoyagers(f.s.prog) {
 		t.Fatal("developers have every Voyager", v)
 	}
 	if v = f.progress("POST", "/v1/me/badge?channel=main", b.JWT, map[string]string{"badge": "none"}, 200); v.Badge.ID != "" || len(v.Badges) != 2 {
@@ -369,7 +369,7 @@ func TestNewVoyager(t *testing.T) {
 	f.s.prog = p
 	a := f.player()
 	v := f.progress("GET", mainProgress, a.JWT, nil, 200)
-	if v.Badge.ID != "founder" || len(v.Owned) != len(p.Voyagers)-1 {
+	if v.Badge.ID != "founder" || len(v.Owned) != len(p.Voyagers)-1-heldVoyagers(p) {
 		t.Fatal("founders keep every Voyager from before", len(v.Owned))
 	}
 	if v.Open.has("nova") || slices.Contains(p.locked("main", f.time.Unix()), "nova") {
@@ -417,5 +417,57 @@ func TestCosmeticsAndLevel(t *testing.T) {
 	f.s.db.QueryRow("SELECT (SELECT COUNT(*) FROM owned_items),(SELECT COUNT(*) FROM progress_ledger WHERE kind='ranked_season')").Scan(&owned, &noted)
 	if owned != 1 || noted != 1 {
 		t.Fatal("given once", owned, noted)
+	}
+}
+
+func heldVoyagers(p *progression) (n int) {
+	for _, v := range p.Voyagers {
+		if v.Held {
+			n++
+		}
+	}
+	return
+}
+
+// A held Voyager is on DEV only: LIVE never offers, locks or opens it.
+func TestHeldVoyager(t *testing.T) {
+	f := setup(t, true)
+	raw := strings.Replace(string(progressionJSON), `"main": false`, `"main": true`, 1)
+	p, e := loadProgression([]byte(raw))
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.s.prog = p
+	a := f.player()
+	owned := f.progress("GET", mainProgress, a.JWT, nil, 200).Owned
+	held := 0
+	for _, v := range p.Voyagers {
+		if !v.Held {
+			continue
+		}
+		held++
+		seen := false
+		for week := range int64(60) {
+			now := f.time.Unix() + week*7*86400
+			if p.open("main", now).has(v.ID) || slices.Contains(p.locked("main", now), v.ID) {
+				t.Fatal(v.ID, "is on LIVE in week", week)
+			}
+			seen = seen || p.open("dev", now).has(v.ID)
+		}
+		if !seen || slices.Contains(owned, v.ID) {
+			t.Fatal(v.ID, "belongs on DEV only")
+		}
+	}
+	if held == 0 {
+		t.Skip("no Voyager is held right now")
+	}
+	for _, bad := range []string{`"held": true, "added": "2027-04-01"`, ``} {
+		text := strings.Replace(raw, `"held": true`, bad, 1)
+		if bad == "" {
+			text = strings.Replace(raw, `{"id": "vesper", "class": "marksman"}`, `{"id": "vesper", "class": "marksman", "held": true}`, 1)
+		}
+		if _, e := loadProgression([]byte(text)); e == nil {
+			t.Fatal("held and out at once")
+		}
 	}
 }

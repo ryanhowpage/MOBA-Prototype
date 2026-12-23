@@ -71,6 +71,12 @@ jobs:
               echo "::notice::BETA server answered on try $try."
               exit 0
             fi
+            # A server that needs a Discord account says so only after it accepted
+            # our version and build, so it is up.
+            if grep -q "rejected us: Sign in with Discord" smoke.log; then
+              echo "::notice::DEV server answered on try $try and asks for a Discord sign-in."
+              exit 0
+            fi
             echo "Try $try: not seated yet (the server may be installing a new build)."
             grep -E "^(FAIL)" smoke.log | head -3 || true
             sleep 45
