@@ -83,6 +83,11 @@ func _score(a: String, b: String, kinds: Dictionary) -> float:
 	# "kit" is each Voyager's own drawing (visuals/fx_kits/), not a shared form.
 	var own: bool = p[4] == "kit" and a.get_slice(":", 0) != b.get_slice(":", 0)
 	s += 0.10 if p[4] == q[4] and not own else 0.0
+	# Kind "kit" says nothing about the look: only the same colors, motif, form
+	# and named ground together read alike.
+	if ka == "kit" and kb == "kit":
+		s += 0.10 if p[3] != "" and p[3] == q[3] else 0.0
+		return snappedf(s, 0.01)
 	s += 0.15 if ka == kb else 0.0
 	if ka in ZONE and kb in ZONE:
 		s += 0.20 if (p[3] if p[3] != "" else "rings") == (q[3] if q[3] != "" else "rings") else 0.0
