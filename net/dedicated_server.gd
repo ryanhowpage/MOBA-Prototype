@@ -321,7 +321,8 @@ signal disconnected
 ## 145: lobby state "report": the match's id and the signed-in players in it
 ##      (core/reports.gd).
 ## 146: Top Plays after a match (_top_play, and `plays` on _match_over).
-const PROTOCOL_VERSION := 146
+## 147: a player from the queue names their match in rpc_hello.
+const PROTOCOL_VERSION := 147
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
