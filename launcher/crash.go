@@ -44,6 +44,8 @@ type CrashView struct {
 // crashReport is what the account service gets (tools/accounts/crashes.go).
 // CrashView.Text must show every field, so add new ones to text() too.
 type crashReport struct {
+	SubmissionID string `json:"submission_id,omitempty"`
+
 	Channel  string `json:"channel"`
 	Build    string `json:"build"`
 	Launcher string `json:"launcher"`
@@ -60,8 +62,8 @@ func (r crashReport) text() string {
 	if log == "" {
 		log = "The game wrote no error before it closed."
 	}
-	return fmt.Sprintf("Game: %s, build %s\nLauncher: %s\nWindows: %s\nGraphics: %s\nMemory: %s\nExit code: %s\n\n%s",
-		updater.Label(r.Channel), r.Build, r.Launcher, r.Windows, r.Graphics, r.Memory, r.Exit, log)
+	return fmt.Sprintf("Report ID: %s\nGame: %s, build %s\nLauncher: %s\nWindows: %s\nGraphics: %s\nMemory: %s\nExit code: %s\n\n%s",
+		r.SubmissionID, updater.Label(r.Channel), r.Build, r.Launcher, r.Windows, r.Graphics, r.Memory, r.Exit, log)
 }
 
 const (
@@ -145,9 +147,9 @@ func (a *App) askAboutCrash(run gameRun, exit string, at time.Time) {
 	raw, _ := readLog(run)
 	scrub := a.scrubber()
 	pc := pcInfo(scrub(graphicsCard(raw)))
-	report := crashReport{Channel: run.Channel, Build: run.Build, Launcher: Version, Exit: exit,
+	report := crashReport{SubmissionID: randomText(16), Channel: run.Channel, Build: run.Build, Launcher: Version, Exit: exit,
 		Windows: pc.windows, Graphics: pc.graphics, Memory: pc.memory, Log: errorLines(raw, scrub)}
-	view := &CrashView{ID: randomText(6), Title: "The Game Crashed", Text: report.text()}
+	view := &CrashView{ID: report.SubmissionID, Title: "The Game Crashed", Text: report.text()}
 	did := "stopped working"
 	if !strings.Contains(raw, crashMark) && !strings.HasPrefix(exit, "0x") {
 		view.Title, did = "The Game Closed Unexpectedly", "closed without being asked to"

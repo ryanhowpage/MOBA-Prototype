@@ -122,17 +122,22 @@ func writeLog(t *testing.T, text string) {
 
 func TestCrashIsSentOnlyWhenAsked(t *testing.T) {
 	var got []crashReport
+	var firstID string
 	fail := true
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/crashes" || r.Header.Get("Authorization") != "" {
 			t.Errorf("%s with sign-in %q", r.URL.Path, r.Header.Get("Authorization"))
 		}
+		var c crashReport
+		json.NewDecoder(r.Body).Decode(&c)
 		if fail {
+			firstID = c.SubmissionID
 			w.WriteHeader(502)
 			return
 		}
-		var c crashReport
-		json.NewDecoder(r.Body).Decode(&c)
+		if firstID == "" || c.SubmissionID != firstID {
+			t.Errorf("retry changed submission ID: %q -> %q", firstID, c.SubmissionID)
+		}
 		got = append(got, c)
 		w.WriteHeader(201)
 		w.Write([]byte("{}"))
@@ -174,7 +179,7 @@ func TestCrashIsSentOnlyWhenAsked(t *testing.T) {
 	}
 	// The player saw everything that was sent.
 	r := got[0]
-	for _, s := range []string{r.Build, r.Launcher, r.Windows, r.Graphics, r.Memory, r.Exit, r.Log} {
+	for _, s := range []string{r.SubmissionID, r.Build, r.Launcher, r.Windows, r.Graphics, r.Memory, r.Exit, r.Log} {
 		if !strings.Contains(c.Text, s) {
 			t.Errorf("%q was not shown", s)
 		}
