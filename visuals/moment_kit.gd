@@ -12,6 +12,7 @@ const STUFF := {
 	"accretor": ["rock", "rock"], "albedo": ["glass", "tile"], "ansible": ["volt", "link"],
 	"astronaut": ["light", "star"], "ballast": ["metal", "weight"], "beepis": ["volt", "casing"],
 	"bivouac": ["air", "tile"], "bloom": ["life", "petal"], "breach": ["fire", "casing"],
+	"broadside": ["fire", "plate"],
 	"bulkhead": ["metal", "plate"], "cadence": ["volt", "arrow"], "capcom": ["light", "arrow"],
 	"chorus": ["void", "note"], "cinder": ["fire", "rock"], "coil": ["volt", "link"],
 	"comet": ["ice", "crystal"], "cordon": ["glass", "tile"], "corona": ["fire", "star"],

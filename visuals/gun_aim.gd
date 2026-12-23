@@ -43,6 +43,11 @@ const ROWS := {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
 		"casts": {"Q": [0.05, 0.1], "R": [0.04, 0.11]},
 	},
+	# Her model puts both hands back on the cannon itself (hold_gun).
+	"broadside": {
+		"guns": [{"node": "_gun", "barrel": FORWARD}],
+		"casts": {},
+	},
 	"payload": {
 		"guns": [{"node": "_rifle", "barrel": DOWN, "arm": "arm_r", "other": "arm_l"}],
 		"casts": {"Q": [0.3, 0.45], "R": [0.3, 0.55]},

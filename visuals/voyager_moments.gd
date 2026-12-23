@@ -49,6 +49,7 @@ const STYLES := {
 	"bivouac": ["shell", "sink", "dissolve"],
 	"bloom": ["helix", "bloom", "scatter"],
 	"breach": ["pulse", "shatter", "detonate"],
+	"broadside": ["cage", "launch", "burnout"],
 	"bulkhead": ["cage", "fold", "shatter"],
 	"cadence": ["pulse", "blink", "spiral"],
 	"capcom": ["stack", "launch", "beacon"],

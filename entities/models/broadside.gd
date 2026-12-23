@@ -67,11 +67,15 @@ var _loaded := SHELLS
 var _reload := -1.0
 ## The breech's heat after a shot, for the glow in the muzzle.
 var _heat := 0.0
+## Fresh Rack's glow in the muzzle, 0 to 1.
+var _hot := 0.0
 ## Which way she slides on Hard To Port: 1 to her left, -1 to her right.
 var _slide := 1.0
 var _last_at := Vector3.INF
 ## Wide feet and a low body while Rolling Barrage lasts (0..1).
 var _calling := 0.0
+## Seconds between two rows of the barrage (the kit sets it: more rows, shorter).
+var row_time := ROW_TIME
 
 
 func _build() -> void:
@@ -119,10 +123,11 @@ func _build() -> void:
 
 
 ## The kit's state: shells in the rack, and the reload from 0 to 1 (below 0
-## when she isn't loading).
-func show_rack(count: int, reload: float) -> void:
+## when she isn't loading). `hot`: Fresh Rack is on, and the barrel glows.
+func show_rack(count: int, reload: float, hot := false) -> void:
 	_loaded = count
 	_reload = reload
+	_hot = move_toward(_hot, float(hot), 0.05)
 
 
 func on_attack() -> void:
@@ -151,6 +156,7 @@ func on_revive() -> void:
 	_reload = -1.0
 	_loaded = SHELLS
 	_heat = 0.0
+	_hot = 0.0
 	_calling = 0.0
 	_last_at = Vector3.INF
 
@@ -196,7 +202,7 @@ func _pose(delta: float) -> void:
 			_calling = 0.0
 	for i in _shells.size():
 		_shells[i].visible = i < _loaded
-	_muzzle_mat.emission_energy_multiplier = 0.9 + 3.2 * _heat * _heat + 0.6 * aim
+	_muzzle_mat.emission_energy_multiplier = 0.9 + 3.2 * _heat * _heat + 0.6 * aim + 1.8 * _hot
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.1
 	hold_gun()
@@ -289,7 +295,7 @@ func _cast_pose(blade: float) -> void:
 			# Rolling Barrage: feet planted wide, left arm up; it drops for
 			# every row and climbs again.
 			_calling = ease01(t / 0.08) * (1.0 - ease01((t - 0.90) / 0.10))
-			var beat := fposmod(t * cast_len, ROW_TIME) / ROW_TIME
+			var beat := fposmod(t * cast_len, row_time) / row_time
 			var drop := ease01(beat / 0.26) * (1.0 - ease01((beat - 0.42) / 0.5))
 			_loose_l = _calling
 			_free_l = Vector3(lerpf(-3.0, -1.55, drop), 0.0, lerpf(0.12, -0.12, drop))

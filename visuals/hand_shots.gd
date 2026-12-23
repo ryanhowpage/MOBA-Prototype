@@ -1,6 +1,7 @@
 class_name HandShots
 extends RefCounted
-## Basic attacks that leave a hand, a staff or a lantern. Ryan, December 21:
+## Basic attacks that leave a hand, a staff or a lantern (and Broadside's
+## closed cannon, whose shell is drawn the same way). Ryan, December 21:
 ## a bolt from a hand must not be just a ball that comes out of it. Each
 ## Voyager here throws something of its own, drawn by its kit
 ## (visuals/fx_kits/<id>.gd): bolt() in flight with its trail, loose() as it
@@ -16,6 +17,7 @@ const FINGERS := Vector3(0, -0.12, 0)
 const ROWS := {
 	"oort": ["_gauntlet", Vector3(0, -0.22, 0), 1.2],
 	"gyre": ["hand", Vector3(0, -0.16, 0), 1.1],
+	"broadside": ["_gun", Vector3(0, 0, 0.86), 0.9],
 	"astronaut": ["hand", FINGERS, 1.2],
 	"kite": ["_drones", Vector3(0.75, 0, 0), 1.4],
 	"bloom": ["hand", FINGERS, 1.1],
