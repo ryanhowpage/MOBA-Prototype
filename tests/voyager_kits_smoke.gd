@@ -13,6 +13,15 @@ class ProbeKit extends VoyagerKit:
 	var health_cost := 0.0
 	var loaded := true
 
+	func counter_text() -> String:
+		return str(stacks)
+
+	func owed_health() -> float:
+		return 50.0
+
+	static func aim_shapes(a: AbilityData) -> Array:
+		return [{"shape": "strip", "size": Vector2(2, 6), "yaw": PI / 2}, {"shape": "strip", "size": Vector2(2, 6), "yaw": -PI / 2}] if "two" in a.kit_flags else []
+
 	func can_attack(_t) -> bool:
 		return loaded
 
@@ -72,6 +81,9 @@ class ProbeKit extends VoyagerKit:
 	func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
 		log.append("ally hit")
 
+	func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
+		log.append("ally attack")
+
 	func add_stats(b: Dictionary) -> void:
 		b["max_hp"] = b.get("max_hp", 0.0) + 100.0
 
@@ -83,6 +95,9 @@ class ProbeKit extends VoyagerKit:
 
 	func apply_public(state: Dictionary, _unit_of: Callable) -> void:
 		stacks = state.get("n", 0)
+
+	static func make_prop(_kind: String) -> KitProp:
+		return Post.new()
 
 	static func make_zone(_kind: String) -> KitZone:
 		return RingZone.new()
@@ -97,6 +112,17 @@ class RingZone extends KitZone:
 
 	func simulate(delta: float) -> void:
 		ran += delta
+
+
+class Post extends KitProp:
+	var ran := 0.0
+	var why = "none"
+
+	func simulate(delta: float) -> void:
+		ran += delta
+
+	func ended(killer) -> void:
+		why = killer
 
 
 var failures := 0
@@ -167,12 +193,16 @@ func _ready() -> void:
 		u.set_physics_process(false)
 	test_hooks()
 	test_numbers()
+	test_screens()
 	test_zone()
 	test_fright()
+	test_energy_cut()
 	test_sleep()
 	test_carry()
 	test_revive()
 	test_attacks()
+	test_prop()
+	test_worth()
 	test_online()
 	print("Voyager kits smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
@@ -237,6 +267,30 @@ func test_numbers() -> void:
 	check(base.damaging_kind() and base.is_kit(), "flags answer for the kind")
 
 
+func test_screens() -> void:
+	var a: AbilityData = c.data.abilities[0].duplicate()
+	a.kit_nums = {"cost": 0.04}
+	a.cost_label = "{cost%} Health"
+	check(AbilityText.cost_text(a).begins_with("4% Health"), "a cost that isn't mana: " + AbilityText.cost_text(a))
+	c.global_position = Vector3.ZERO
+	a.cast_range = 8.0
+	for row in [["aim_line"], ["aim_cone"], ["at_cursor"], [""]]:
+		a.kit_flags = PackedStringArray([row[0]])
+		a.radius = 2.0
+		a.cone_angle = 60.0
+		var p := AbilityRangePreview.new()
+		p.setup(c, a)
+		add_child(p)
+		check(p._shape.find_children("*", "MeshInstance3D", true, false).size() == 1, "aiming shows a shape (%s)" % row[0])
+		p.free()
+	var p := AbilityRangePreview.new()
+	a.kit_flags = PackedStringArray(["two"])
+	p.setup(c, a)
+	add_child(p)
+	check(p._shape.find_children("*", "MeshInstance3D", true, false).size() == 2, "aim_shapes draws its own")
+	p.free()
+
+
 func test_zone() -> void:
 	var rows := KitZone.rows(-1, func(u): return u.get_instance_id() if u != null else 0)
 	check(rows.size() == 1 and rows.values()[0][1] == "ring" and is_equal_approx(rows.values()[0][6], 2.0), "a zone is described for clients")
@@ -277,6 +331,17 @@ func test_fright() -> void:
 	c.apply_fright(foe, 0.5)
 	check("fright" in c.kit.log, "the kit hears about its own fright")
 	c.cleanse(0.0)
+
+
+func test_energy_cut() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	foe.energy_resist = 100.0
+	var before: float = c.damage_after_resist(100.0, foe, Unit.DMG_ENERGY)
+	foe.apply_energy_cut(0.2, 0.5)
+	foe.apply_energy_cut(0.1, 0.5)
+	check(is_equal_approx(before, 50.0) and is_equal_approx(ally.damage_after_resist(100.0, foe, Unit.DMG_ENERGY), 10000.0 / 180.0), "an energy resist cut helps the whole team")
+	run(0.6, [foe])
+	check(foe.energy_cut() == 0.0, "and runs out")
 
 
 func test_sleep() -> void:
@@ -341,6 +406,15 @@ func test_carry() -> void:
 	check(Game.flat_dist(foe.global_position, Vector3(4, 0, 2)) < 0.3 and not foe.can_cast("Q"), "a forced walk follows its path")
 	run(0.6, [foe])
 	check(Game.flat_dist(foe.global_position, Vector3(2, 0, 2)) < 0.3 and foe.carry == null, "and ends on its last point")
+	k = Carry.walk(foe, c, PackedVector3Array([Vector3(2, 0, 2), Vector3(8, 0, 2)]), 2.0)
+	var purge := SpellData.new()
+	purge.kind = "cleanse"
+	foe.spells = [purge]
+	check(foe.why_cannot_spell(0) == "", "a cleansing spell works during a forced walk: " + foe.why_cannot_spell(0))
+	purge.kind = "blink"
+	check(foe.why_cannot_spell(0) == "Not while held", "other spells don't")
+	foe.cleanse(0.0)
+	check(foe.carry == null, "a cleanse ends the walk")
 	k = Carry.start(foe, c, Carry.INSIDE, 3.0)
 	c.kit.last_life = false
 	c.die(ally)
@@ -369,6 +443,9 @@ func test_attacks() -> void:
 	run(1.0, [c])
 	check(k.stacks > 0 and foe.hp < foe.max_hp, "and lets go again")
 	c.stop()
+	ally.projectile_speed = 0.0
+	ally._release_attack(foe)
+	check("ally attack" in k.log, "a kit hears an ally's attack land")
 	var zone := RingZone.new()
 	zone.foil = true
 	zone.radius = 1.0
@@ -384,6 +461,48 @@ func test_attacks() -> void:
 				shot._physics_process(STEP) if shot.has_method("_physics_process") else shot._process(STEP)
 		check(is_equal_approx(c.hp, c.max_hp), "a zone throws an attack off (shot speed %d)" % speed)
 	zone.finish()
+
+
+func _described(u) -> Dictionary:
+	var server := DedicatedServer.new()
+	var d: Dictionary = server._describe(u)
+	server.free()
+	return d
+
+
+func test_prop() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	var post := Post.new()
+	post.kind = "post"
+	post.info = {"lit": 2}
+	post.place(c, Vector3(3, 0, 0), 5.0, 2)
+	post._simulate(STEP)
+	check(post.ran > 0.0 and post.alive and not post.stealthed, "a prop runs its rules")
+	AbilityRunner.hit(foe, post, 100.0, foe.abilities["Q"])
+	check(post.hits_left() == 2, "abilities don't break it")
+	foe.projectile_speed = 0.0
+	var gold: float = foe.gold
+	foe._release_attack(post)
+	check(post.hits_left() == 1, "an attack takes one hit")
+	post.set_meta("net_id", 77)
+	var row: Dictionary = bytes_to_var(var_to_bytes(_described(post)))
+	check(row.get("kind") == "kit_prop" and row.kit == "kit_probe" and row.prop == "post" and row.info.lit == 2, "a prop is described for clients")
+	foe._release_attack(post)
+	check(not post.alive and post.why == foe and foe.gold == gold, "it breaks and pays nothing")
+
+
+func test_worth() -> void:
+	clear(foe, Vector3(4, 0, 0))
+	var xp: float = c.xp
+	check(is_equal_approx(foe.worth_mult(), 1.0), "a Voyager is worth the full reward")
+	foe.worth_share = 0.5
+	foe.worth_until = Game.match_time + 20.0
+	check(is_equal_approx(foe.worth_mult(), 0.5), "or less for a while")
+	var before: float = c.outgoing_damage_mult(foe)
+	c.apply_damage_boost(0.3, 1.0)
+	check(is_equal_approx(c.outgoing_damage_mult(foe), before * 1.3), "a damage boost counts")
+	Game.match_time += 1.1
+	check(is_equal_approx(c.outgoing_damage_mult(foe), before) and c.xp == xp, "and ends")
 
 
 func test_online() -> void:
