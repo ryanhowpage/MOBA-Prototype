@@ -6,8 +6,8 @@ shader_type spatial;
 // edge (0) to the outer one (1).
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled;
 
-uniform vec4 deep : source_color = vec4(0.62, 0.16, 0.02, 1.0);
-uniform vec4 mid : source_color = vec4(1.0, 0.48, 0.12, 1.0);
+uniform vec4 deep : source_color = vec4(0.62, 0.22, 0.02, 1.0);
+uniform vec4 mid : source_color = vec4(1.0, 0.60, 0.12, 1.0);
 uniform vec4 hot : source_color = vec4(1.0, 0.90, 0.68, 1.0);
 uniform float age = 0.0;
 // Seconds the front takes to cross, and seconds the gas lasts behind it.

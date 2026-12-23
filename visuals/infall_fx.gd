@@ -6,7 +6,7 @@ extends Node3D
 ## her next ability could leave her almost dead. Also the look of her ring.
 
 ## Outer glow, the gas, the hottest light.
-const GAS := [Color("9e2905"), Color("ff7a1f"), Color("ffe6ad")]
+const GAS := [Color("9a3805"), Color("ff9a1e"), Color("ffe9b2")]
 const TEAR := preload("res://visuals/shaders/infall_tear.gdshader")
 const RING := preload("res://visuals/shaders/infall_ring.gdshader")
 const SHELL := preload("res://visuals/shaders/infall_shell.gdshader")

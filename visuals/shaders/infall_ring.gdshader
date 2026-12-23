@@ -5,8 +5,8 @@ shader_type spatial;
 // The mesh is a square in XZ, `size` meters from its middle to its side.
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled;
 
-uniform vec4 deep : source_color = vec4(0.62, 0.16, 0.02, 1.0);
-uniform vec4 mid : source_color = vec4(1.0, 0.48, 0.12, 1.0);
+uniform vec4 deep : source_color = vec4(0.62, 0.22, 0.02, 1.0);
+uniform vec4 mid : source_color = vec4(1.0, 0.60, 0.12, 1.0);
 uniform vec4 hot : source_color = vec4(1.0, 0.90, 0.68, 1.0);
 uniform vec4 team_color : source_color = vec4(0.3, 0.6, 1.0, 1.0);
 uniform float hostile = 0.0;

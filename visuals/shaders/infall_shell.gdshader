@@ -4,7 +4,7 @@ shader_type spatial;
 // more there are. A faint clock hand of light goes round far too slowly.
 render_mode unshaded, blend_premul_alpha, cull_back, depth_draw_never, shadows_disabled;
 
-uniform vec4 glow : source_color = vec4(1.0, 0.48, 0.12, 1.0);
+uniform vec4 glow : source_color = vec4(1.0, 0.60, 0.12, 1.0);
 // 0 to 1: how much of the shell is up, and how full of marks it is.
 uniform float up = 1.0;
 uniform float marks = 0.0;

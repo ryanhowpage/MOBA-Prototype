@@ -31,7 +31,7 @@ const CABLE_AT := [Vector3(0, 1.24, -0.27), Vector3(0.03, 0.90, -0.55), Vector3(
 const DISC_IN := 0.33
 const DISC_OUT := 0.76
 ## The default look's gas (deep, middle, hot) and window, then Blue Shift's.
-const HOT := [Color("a82c06"), Color("ff7a1e"), Color("ffe2a8"), Color("ff8f2e")]
+const HOT := [Color("a23c06"), Color("ff9a1e"), Color("ffe8b0"), Color("ffa22e")]
 const BLUE := [Color("2f63b8"), Color("8fc6ff"), Color("f2faff"), Color("2f7dff")]
 
 var _body: Node3D

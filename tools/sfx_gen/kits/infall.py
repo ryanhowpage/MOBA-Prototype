@@ -27,6 +27,7 @@ def rip(r, d, amp=None):
     return mix(threads * 1.1, body * 0.9)[:n_of(d)] * line(d, *(amp or [(0, 1), (d * 0.8, 0.9), (d, 0)]))
 
 
+@sound("champions/infall_attack", "attack")
 @sound("attacks/infall", "attack", 3)
 def attack(r):
     # A gloved fist with a wisp of the disc behind it.
@@ -73,7 +74,7 @@ def drop_land(r):
 @sound("champions/infall_r", "ult")
 def point_of_no_return(r):
     # A boom that never lands: each low note slides under the next, still going down as it fades.
-    d = 2.3
+    d = 1.9
     t = tt(d)
     under = np.zeros(n_of(d))
     for i in range(5):
@@ -83,13 +84,21 @@ def point_of_no_return(r):
         under += (np.sin(ph) + 0.6 * np.sin(2 * ph) + 0.35 * np.sin(3 * ph)) * np.sin(math.pi * p) ** 1.5
     never = drive(under * 0.6, 1.8) * line(d, (0, 0), (0.05, 1), (1.4, 0.7), (d, 0))
     edge = at(mix(gas(r, 1.0, 2100, 0.8, [(0, 0), (0.12, 1), (1.0, 0)], 0.6), rip(r, 0.3) * 0.6), 0.34)
-    return room(r, mix(suck(r, 0.36, 110, 2200, 2.0) * 1.2, disc_gas(r, 2.0, 1.4, [(0, 0.4), (0.4, 1), (2.0, 0)]) * 1.5, at(mix(boom(r, 1.0, 120, 40, 0.25) * 1.1, never * 1.0), 0.3), edge * 1.0), "hangar", 0.18)
+    return room(r, mix(suck(r, 0.36, 110, 2200, 2.0) * 1.2, disc_gas(r, 1.8, 1.4, [(0, 0.4), (0.4, 1), (1.8, 0)]) * 1.5, at(mix(boom(r, 1.0, 120, 40, 0.25) * 1.1, never * 1.0), 0.3), edge * 1.0), "hangar", 0.18)
 
 
 @sound("champions/infall_r_cross", "land")
 def crossed_out(r):
     # Someone left the ring: the edge snaps at them and takes its price.
     return room(r, mix(rip(r, 0.1) * 1.2, smack(r, 0.08, 500, 6500, 0.016), boom(r, 0.8, 135, 38, 0.2) * 1.1, at(falling(r, 0.8, 587, 0.25, None, 1.2), 0.03) * 0.9, at(gas(r, 0.5, 2600, 0.7, [(0, 1), (0.5, 0)], 0.6), 0.03) * 0.6), "hangar", 0.14)
+
+
+@sound("champions/infall_death", "ult")
+def death(r):
+    # The burn goes out: the gas is let go and the falling note finally gets to the bottom.
+    d = 1.3
+    going = disc_gas(r, d, 2.6, [(0, 0.6), (0.12, 1), (d, 0)]) * slow(r, d, 7, 0.2, 1.0)
+    return room(r, mix(suck(r, 0.25, 160, 1800, 1.6) * 0.7, at(boom(r, 0.9, 110, 34, 0.24), 0.2) * 1.1, going * 1.1, at(falling(r, 1.1, 392, 0.2, None, 1.4), 0.1) * 0.9), "cave", 0.18)
 
 
 @sound("champions/infall_fall", "land")

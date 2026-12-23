@@ -3,7 +3,7 @@ extends FxKit
 ## clocks that run too slowly, and things that fall. What stays with her (the
 ## shell, the burn's edge) and her ring are in visuals/infall_fx.gd.
 
-const GAS := ["A82C04", "FF7F22", "FFE9B8"]
+const GAS := ["A23C04", "FF9C22", "FFEBBA"]
 const DUST := ["3A2A22", "8A6E58"]
 const RED := ["7A0808", "FF2A1C", "FFB09A"]
 const CHEST := Vector3(0, 1.1, 0)
