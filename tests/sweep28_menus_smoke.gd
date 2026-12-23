@@ -15,6 +15,7 @@ func _check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	await _hover()
+	await _report()
 	get_tree().quit(_failures)
 
 
@@ -38,3 +39,32 @@ func _hover() -> void:
 	_check(net.hovers == ["open", "", "locked"], "W23: locked selection clears the pick hover but can still be banned")
 	lobby.free()
 	net.free()
+
+
+class InputWorld extends ClientWorld:
+	func _ready() -> void:
+		pass
+
+	func _exit_tree() -> void:
+		pass
+
+
+func _report() -> void:
+	var world := InputWorld.new()
+	add_child(world)
+	world.set_process(false)
+	world.set_physics_process(false)
+	var note := TextEdit.new()
+	add_child(note)
+	note.grab_focus()
+	Game.game_over = true
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_R
+	key.keycode = KEY_R
+	key.unicode = 114
+	key.pressed = true
+	get_viewport().push_input(key)
+	_check(note.text == "r", "W24: Restart reaches the report text box")
+	Game.game_over = false
+	note.free()
+	world.free()
