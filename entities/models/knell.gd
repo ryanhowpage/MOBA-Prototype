@@ -51,7 +51,7 @@ func _build() -> void:
 		"fidget": "nod", "fidget_every": 8.0, "fidget_len": 2.6,
 		"bounce": 0.35, "hip_roll": 0.4, "swagger": 0.5, "nod": 0.25, "tilt": 0.1,
 		"atk_lean": 0.4, "atk_twist": 0.35, "atk_recoil": 0.1, "atk_follow": 3.0,
-		"cast_snap": 2.2, "cast_accent": "lean", "cast_amp": 0.6,
+		"cast_snap": 2.2, "cast_accent": "dip", "cast_amp": 0.6,
 	})
 	var dark := paint2()
 	var bronze := ArtDirection.trim_mat(Color("A56C34"))
