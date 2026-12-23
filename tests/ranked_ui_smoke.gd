@@ -9,6 +9,11 @@ const RankedServer := preload("res://tests/ranked_server.gd")
 
 ## The lobby screen without a server behind it.
 class TestLobby extends LobbyScreen:
+	var left := false
+
+	func _back_to_menu(_notice: String) -> void:
+		left = true
+
 	func _boot() -> void:
 		pass
 
@@ -196,6 +201,17 @@ func _check_draft() -> void:
 	await _frames(2)
 	lobby._refresh()
 	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._waiting_count.text == "10 of 10 here" and not lobby._settings_row.visible and not lobby._comp_row.visible, "nothing to press while the ten arrive")
+	net.lobby.seats[0][0].peer = 0
+	lobby._refresh()
+	await _frames(2)
+	var vacant: Control = lobby._team_boxes[0].seats.get_child(0)
+	_check(vacant.mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND and vacant.tooltip_text != "Move to this seat", "W28: a queue seat is assigned")
+	net.lobby.seats[0][0].peer = 1
+	net.spectating = true
+	lobby._leave()
+	_check(lobby.left and lobby.get_node_or_null("LeavePrompt") == null, "W27: spectators leave without a penalty warning")
+	net.spectating = false
+	lobby._refresh()
 	await _shot("arriving")
 	net.lobby.phase = DedicatedServer.PHASE_DRAFT
 	lobby._on_draft(net.draft_state)

@@ -1189,7 +1189,7 @@ func _open_match() -> void:
 
 ## Leaving the draft of a match from a queue has a price, so it asks first.
 func _leave() -> void:
-	if net == null or not _from_queue():
+	if net == null or not _from_queue() or net.spectating or net.replaying:
 		_back_to_menu("")
 		return
 	if get_node_or_null("LeavePrompt") != null:
@@ -1512,7 +1512,7 @@ func _draw_teams(drafting: bool) -> void:
 					box_seat.tooltip_text += "\n" + badge_title
 				if account.size() > 3 and Cosmetics.item_name("title", account[3]) != "":
 					box_seat.tooltip_text += "\n" + Cosmetics.item_name("title", account[3])
-			var can_move: bool = not drafting and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
+			var can_move: bool = not drafting and not _from_queue() and seat.peer == 0 and _phase() == DedicatedServer.PHASE_LOBBY
 			if can_move:
 				box_seat.tooltip_text = "Move to this seat"
 				box_seat.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
