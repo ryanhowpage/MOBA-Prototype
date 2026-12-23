@@ -19,6 +19,7 @@ func _run() -> void:
 	await _drag()
 	await _summary()
 	await _payout()
+	await _short_match()
 	get_tree().quit(_failures)
 
 
@@ -139,3 +140,19 @@ func _payout() -> void:
 	_answers.clear()
 	_service.stop()
 	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:1")
+
+
+func _short_match() -> void:
+	var screen := PostGameScreen.new()
+	add_child(screen)
+	screen.match_seconds = 479
+	screen.follow_account("short")
+	_check(screen._xp_phase == "short", "W43: short matches explain XP immediately")
+	screen.match_seconds = 480
+	screen.follow_account("long")
+	_check(screen._xp_phase == "wait", "W43: eligible results start by waiting")
+	if "_xp_until" in screen:
+		screen.set("_xp_until", 1)
+	screen._process(0.1)
+	_check(screen._xp_phase == "none", "W43: the wait message ends before results close")
+	screen.free()
