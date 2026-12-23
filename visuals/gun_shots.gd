@@ -19,6 +19,8 @@ extends RefCounted
 ## nothing from the gun (Vesper's mine) are left out on purpose. "dim" lowers
 ## the steady glow of the gun's own lit parts, {material variable: share kept},
 ## so the light that travels stands out from them.
+## "turns" names the model script's two variables with the number of the gun
+## that fires next and of the one that fired last, for guns that take turns.
 ## "flash" names the model script's own muzzle flashes: they shrink to the
 ## barrel's width.
 ## "attack" is how many of the guns one basic attack lights (1 when left out;
@@ -52,6 +54,28 @@ const ROWS := {
 			"color": Color("FFE66B"), "shot": "beam", "radius": 0.055, "exit": 0.05}],
 		"dim": {"_barrel_mat": 0.35},
 		"casts": {"R": [2.4, 0.8]},
+	},
+	# A light gun under each wing, open between the rings of its cooling
+	# jacket. They take turns; both hammer for Marker Burst.
+	"wingman": {
+		"guns": [
+			{"node": "_gun_r", "path": [Vector3(0, 0, 0.19), Vector3(0, 0, 0.62)],
+				"openings": [Vector3(0, 0, 0.259), Vector3(0, 0, 0.331), Vector3(0, 0, 0.403), Vector3(0, 0, 0.478)],
+				"color": Color("FFB24A"), "shot": "slug", "radius": 0.034, "bore": 0.025, "exit": 0.05},
+			{"node": "_gun_l", "path": [Vector3(0, 0, 0.19), Vector3(0, 0, 0.62)],
+				"openings": [Vector3(0, 0, 0.259), Vector3(0, 0, 0.331), Vector3(0, 0, 0.403), Vector3(0, 0, 0.478)],
+				"color": Color("FFB24A"), "shot": "slug", "radius": 0.034, "bore": 0.025, "exit": 0.05},
+		],
+		"turns": ["_next_gun", "_fired"],
+		"casts": {"Q": [1.5, 0.05]},
+	},
+	# The tuning fork: the light runs up the open gap between its prongs.
+	"maser": {
+		"guns": [{"node": "_fork", "path": [Vector3(0, 0, 0.36), Vector3(0, 0, 1.12)],
+			"openings": [Vector3(0, 0, 0.5), Vector3(0, 0, 0.72), Vector3(0, 0, 0.96)],
+			"color": Color("2CF0A2"), "shot": "beam", "radius": 0.06, "exit": 0.05}],
+		"dim": {"_rod_mat": 0.6},
+		"casts": {"Q": [2.4, 0.03], "E": [1.8, 0.05], "R": [2.0, 0.12]},
 	},
 	# Two machine pistols, the hot barrel open between the shroud's rings:
 	# the Right gun, then the Left.
@@ -539,4 +563,7 @@ func _firing(next: bool) -> Array:
 		var c := _model.get_parent()
 		var loop: Variant = c.get("loop_time") if c != null else null
 		return [0, 1] if loop != null and float(loop) > 0.0 else [1]
+	var turns: Array = ROWS[_model.voyager_id].get("turns", [])
+	if not turns.is_empty():
+		return [int(_model.get(turns[0 if next else 1]))]
 	return range(_guns.size())

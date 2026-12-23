@@ -43,6 +43,11 @@ const ROWS := {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
 		"casts": {"Q": [0.05, 0.1], "R": [0.04, 0.11]},
 	},
+	# Her model puts both hands back on the cannon itself (hold_gun).
+	"broadside": {
+		"guns": [{"node": "_gun", "barrel": FORWARD}],
+		"casts": {},
+	},
 	"payload": {
 		"guns": [{"node": "_rifle", "barrel": DOWN, "arm": "arm_r", "other": "arm_l"}],
 		"casts": {"Q": [0.3, 0.45], "R": [0.3, 0.55]},
@@ -60,6 +65,10 @@ const ROWS := {
 		"casts": {"Q": [0.05, 0.1]},
 		"attack": false,
 	},
+	"maser": {
+		"guns": [{"node": "_fork", "barrel": FORWARD}],
+		"casts": {"Q": [0.05, 0.1], "R": [0.12, 0.6]},
+	},
 	# Only the Far half shoots; in Near the launcher hangs at the side.
 	"gemini": {
 		"guns": [{"node": "_launcher", "barrel": FORWARD, "arm": "arm_l"}],
@@ -69,6 +78,10 @@ const ROWS := {
 	"spall": {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
 		"casts": {"Q": [0.05, 0.1]},
+	},
+	"wingman": {
+		"guns": [{"node": "_gun_r", "barrel": FORWARD}, {"node": "_gun_l", "barrel": FORWARD}],
+		"casts": {"Q": [0.05, 0.3]},
 	},
 	"tachyon": {
 		"guns": [

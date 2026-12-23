@@ -12,7 +12,7 @@ Voyagers spawn and respawn clear of the fountain turret. The health readout caps
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
-**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 78 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so check it for current numbers; the table below is a short hand-kept summary of every Voyager's basic abilities (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV. Stowaway, Torque and Klaxon are on DEV and reach LIVE after the Delta Cup.
+**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 78 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so check it for current numbers; the table below is a short hand-kept summary of every Voyager's basic abilities (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby, and the 12 of December 23 (Tardigrade, Compactor, Matriarch, Wingman, Torpor, Broadside, Maser, Retrograde, Infall, Wiretap, Knell and Stoker), are on the Voyager Test branch only. They join the kit reference when they merge to DEV. Stowaway, Torque and Klaxon are on DEV and reach LIVE after the Delta Cup.
 
 When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
 
@@ -31,6 +31,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Truss | Mage | Halcyon | Arc Turret: build a turret that pulses, then zaps nearby enemies until destroyed (up to 2) | Blast Wall: a wall that blocks walking, dashes and blinks for everyone and stops the first skillshot | Tripwire: throw a hidden mine (2 charges) that slows. R Keystone: a pylon whose field slows enemies and powers up his constructs; passive Dug In: bonus health and NRG near his constructs, and 25% cheaper and faster paid ruin rebuilds |
 | Epoch | Mage | Home | Second Hand: sets a clock on the first hit | Wind Up: adds time and a chime | Leap Second: blinks clear. Midnight strikes nearby clocks |
 | Payload | Marksman | Kestrel | Paint: up to three delayed ground strikes (every 3rd attack also paints a target) | Overwatch: attack speed, and every strike lands sooner | Evac: dash away behind a slow zone. Danger Close drops a beam from orbit after a 1.5 s warning |
+| Broadside | Marksman / Mage | Halcyon | Both Sides: a volley to her left and right at once, never forward; slows | Fresh Rack: reload at once and attack faster until that rack is empty | Hard To Port: slide left or right and load two shells. Attacks burst and the fifth shell bursts wide, then she reloads for 1.5 s. Rolling Barrage walks six rows of shells away from her |
 | Thrum | Enchanter / Mage | Drifter | Brood Shift: cycle the three broods (melee, caster, cannon) | Strengthen nearby melee or caster minions, or claim allied cannons | Focus a Voyager with nearby minions. R spawns a minion of the current brood anywhere on the map |
 | Drogue | Assassin (melee) | Drifter | Pod Spike: short line strike that hits again from behind | Radar Blackout: unseen, next attack slows | Ripcord: shake off slows and dash. Drop lands on one enemy Voyager from out of sight |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
@@ -52,6 +53,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that stuns | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Hair Trigger: speed boost |
 | Wane | Mage | Halcyon | Lightless Bolt: skillshot | Shade Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |
+| Wiretap | Mage / Enchanter | Drifter | Say Again: pulse that hits the first enemy, then fires again from the same spot 1 s later | Busy Signal: delayed circle that silences | Fast Forward: speed boost; a Say Again cast in that time repeats at once. Playback uses the last enemy ultimate Wiretap saw within 14 m, or a wide wave of static when nothing is recorded |
 | Vigil | Fighter (melee) | Halcyon | Close the Gap: dash in, hits where you land; half cooldown back on a hit | Breakwater: empowered next attack | Shard Lash: skillshot that slows |
 | Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: blink and strike the nearest enemy within 3 m. A Voyager takedown within 3 s restores one use. Long Feedback (level 20) extends Q to 10 m. |
 | Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
@@ -70,10 +72,14 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Ferrite | Engage (melee) | Kestrel | Ore Throw: skillshot | Polarity Shield: shield that slows magnetized enemies who hit you | Rail Slide: dash to an enemy your abilities hit |
 | Goobler | Fighter | Drifter | Intercept Course: send the Pickler leaping at an enemy; slows | Solar Flare: speed the Pickler up; its rams slow | Docking Burn: recall the Pickler and shield you both, or rebuild it |
 | Gyre | Warden | Kestrel | Squall: cone that knocks back | Storm Wall: wrap an ally in a storm that pushes enemies out | Eye of the Storm: dash to an ally and shield you both |
+| Torpor | Warden / Enchanter | Drifter | Wingbeat: cone that slows and dusts | Cocoon: shield an ally; half of what is left of it heals them | Drift: glide over walls, dust enemies below and speed up an ally where you land |
 | Kessler | Mage | Kestrel | Shrapnel Burst: delayed circle that cuts healing | Scrap Field: zone that cuts healing and shielding | Clear Orbit: cleanse and shield an ally with your scrap shards |
 | Lagrange | Engage (melee) | Halcyon | Lock Point: buoy that pulls enemies in and slows them | Co-Orbit: shield an ally anywhere on the map | Mooring Line: reel yourself forward and knock up the first Voyager you reach |
 | Lodestar | Enchanter | Halcyon | Starline: slowing skillshot that shields the first ally it passes | Guiding Link: link an ally to cut their damage taken; recast to reel them in | Polaris Ward: shield an ally and clear slows |
+| Knell | Enchanter / Warden | Drifter | Toll: a slow ring that heals allies and hurts enemies as it passes | Candle: a light on the ground; allies near it take less damage until it burns out or enemies knock it over | Carry Them: shield an ally and speed them up. Allies who fall near her leave a light; Call Back rings one back to life there, unless she is interrupted |
 | Magnetar | Mage | Kestrel | Field Line: skillshot that leaves a slowing line | Repulse: knock nearby enemies away | Attract: delayed circle that pulls enemies together |
+| Matriarch | Tank / Engage (melee) | Drifter | Hind Kick: kick behind her that knocks enemies away | Trumpet: after 0.5 s, frighten nearby enemy Voyagers into running from her | Ride Along: run forward through enemies and carry the first ally in her path. Stampede sends a herd down a lane; enemies it hits run the way it runs |
+| Maser | Marksman | Halcyon | Long Pulse: hold to charge a beam through every enemy in the line | Hold The Note: attack speed, and In Phase keeps its count between targets | Kick Pulse: blast that slows everyone close and throws Maser back |
 | Meridian | Warden (melee) | Halcyon | Draw Route: line that cuts damage taken by allies on it | Waypoint: marker you can blink to; both ends send out a shockwave | Fence: line that stops enemy dashes |
 | Mirage | Enchanter | Drifter | Heat Haze: shield an ally | Double: decoy of an ally that taunts and attacks | Heat Fade: speed boost that lets skillshots pass through you |
 | Oort | Warden | Drifter | Fling Shard: skillshot that slows | Lend Belt: move your shot-blocking belt to an ally | Glide: dash that leaves a slowing trail |
@@ -83,22 +89,28 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Photon | Marksman | Halcyon | Place Mirror: mirror that bounces your attacks (2 charges) | Focus: attack speed, and one more bounce per attack | Lightstep: blink to a mirror |
 | Quasar | Mage | Drifter | Pulse: 10 m beam after a short delay | Lensing: lens that bends the next Pulse | Recoil: blink away from the cursor and burst where you stood |
 | Redshift | Assassin (melee) | Drifter | Slip: dash through enemies; a takedown resets it | Blur: speed boost | Recall Image: swap places with your afterimage |
+| Retrograde | Assassin / Mage (melee) | Home | Return Path: a bladed ring that flies out, turns and comes back to wherever he is, hitting both ways | Take It Back: return to where he was 3 s ago and heal part of the damage taken since | Cut Ahead: dash through enemies, hitting everyone he passes |
 | Sable | Assassin (melee) | Halcyon | Cut: cone strike that marks | Throw: skillshot that marks | Night Step: dash to a marked enemy |
 | Sharkbite | Fighter / Assassin (melee) | Drifter | Javelin of Jarvis: skillshot you can dash to | Circling: camouflage, then a lunging attack | Fin Hop: hop that bounces off units. A full Shark Bar lets him ride Jarvis with a second set of abilities |
 | Solstice | Mage | Halcyon | Sunbolt: skillshot; slows at Night | Noon: burning zone by Day, delayed root at Night | Twilight: blink, burst and swap between Day and Night |
+| Stoker | Fighter / Tank (melee) | Drifter | Shovel Load: the next attack swings in a wide arc. Last hits with it add Coal, which makes it hit harder for the rest of the match | Scatter Coals: burning cone that slows enemies and toughens him while he stands on it | Full Steam: shed slows, speed up and reach farther. Burn The Pile turns every attack into a Shovel Load |
 | Strafe | Marksman | Drifter | Slide Step: dash that loads both guns | Hot Mags: attack speed and firing on the move | Pin Down: knockback burst that stuns against walls |
 | Tachyon | Marksman | Kestrel | Echo Round: empowered attack that hits twice | Lead Shot: delayed circle that reveals | Step Back: dash away from the cursor |
+| Tardigrade | Tank (melee) | Home | Hang On: lunge, grab the first enemy Voyager and ride along clawing and slowing them | Soak: heal over 2 s and take less damage while you drink | Belly Flop: hop to a spot; damage and slow around you |
 | Umbra | Warden (melee) | Drifter | Crescent Snap: cone that slows and cuts healing | Totality: spend your Eclipse shield to cleanse and shield allies | Eclipse Step: dash to an enemy to knock it up, or to an ally to help it |
+| Wingman | Warden / Marksman | Drifter | Marker Burst: line shot that marks an enemy for an ally's next attack | Foil Cloud: 3 m cloud on an ally that makes attacks from range miss | Form Up: fly to an ally, shield them and stay on their wing |
 | Zerus | Mage | Drifter | Dust Bank: lingering zone that slows | Veil Ring: ring whose edge damages and slows | Inversion: collapse your fields to pull and root. Phase Change swaps to a melee form with its own Q, W and E |
 | Klaxon | Engage / Tank (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts on impact. Parry blocks its taunt and Drawn Fire mark. Red Alert taunts nearby Voyagers and grants resists. |
 | Torque | Fighter / Tank (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him and stuns it on arrival. Parry blocks both effects. Redline releases spin with each attack. |
 | Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion within reach of both Stowaway and her target |
 | Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked enemies toward each other. Runaway Train drags a chain of Voyagers behind him. |
+| Compactor | Tank / Warden (melee) | Kestrel | Scrap Cube: skillshot that slows and leaves a cube to eat for a shield | Climb In: swallow an ally, carry them and spit them out with a shield | Snap Shut: cone that drags enemies in. Full Load swallows an enemy Voyager for up to 2 s; their team can break them out |
 | Sapper | Fighter (melee) | Drifter | Shaped Charge plants a directional blast. | Blast Jump slows enemies on landing. | Blast Mat guards his front. Controlled Demolition plants a fuse that each hit shortens. |
 | Airlock | Assassin / Engage (melee) | Kestrel | Pressure Cut slashes a line and slows cut-off Voyagers. | Overpressure pushes other enemies away from its target. | Vent Drag carries the target past its allies. Outer Door seals a duel inside a two-way barrier. |
 | Flyby | Engage / Fighter (melee) | Halcyon | Close Pass dashes through an enemy. | Delta-V boosts move and attack speed. | Retroburn flips her back and shields her. Escape Velocity kicks an enemy Voyager along her approach line. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
+| Infall | Mage / Tank (melee) | Kestrel | Tear Off sweeps a strip of her disc across an arc and returns its health cost on a Voyager. | Slow Clock puts off part of the damage she takes. | Drop In falls to a spot and slows. Point Of No Return is a ring that hits whoever leaves it. Abilities cost health; Hot Disc burns and heals her. |
 
 
 Wane’s Lightless Bolt reaches 13.5 m and flies at 22.5 m/s.
@@ -120,6 +132,11 @@ Monolith’s Dense Core passive slows enemies within 2.5 m by 10%, gaining 5 per
 - Hollow Signal (1600, Breach Knife + Tempo Chip; 25 KIN, 150 health, 15 haste): 25% of that hit again if the target has no ally within 5 m.
 
 You can carry one (`unique_group = "starless"`). The Voyager panel shows STARLESS when one is ready (offline; online it isn't shown yet). Tune them in `data/items/<id>.tres` (`effect = "starless"`). Test: `godot --headless --path . res://tests/starless_items_smoke.tscn`. `tests/nebula_touched_smoke.tscn` checks the new effects in a match, including Dead Air and Dead Signal. For the online mark smoke, run `tests/hush_online_server.tscn` with `-- --port=7787 --quick-draft --map=prime`, then `tests/hush_online_client.tscn` with `-- --port=7787`.
+
+**Retrograde.** Everything he does uses where people walked in the last few seconds (`abilities/kits/retrograde_kit.gd`). Only spots his team could see are kept, so a path never shows anyone in the fog.
+- **Retraced Steps (passive).** He alone sees boot prints along the path every enemy Voyager within 12 m walked in the last 3 s. On a path he moves 15% faster, and his next ability hit on its owner deals bonus energy damage (once every 4 s per enemy).
+- **Walk It Back (R).** The enemy walks backward along their own path for 1 s: up to 3 s of it at rank 3 and 25 m at most. It counts as a stun, so tenacity makes the walk quicker and anything that removes stuns ends it. It stops at the edge of a fountain and can't undo a respawn, a base teleport or a Relay Transit.
+- **The warning.** While Walk It Back is ready and he is within 8 m, an enemy sees a violet line on the floor to the spot he could send them to.
 
 **Chorus.** Harmonics alternates between Resonance, which shields Chorus and nearby allies for 3 s, and Dissonance, which damages nearby enemy Voyagers. Both reach 7 m, have a 1 s cooldown and scale from 40 + 7 per level + 25% NRG. At rank one, Uplink lasts 4 s on an 8 s cooldown, Patch Note costs 50 mana on a 10 s cooldown and Feedback costs 35 mana.
 
@@ -189,6 +206,13 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 
 Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
 
+## Wiretap's recordings
+
+- **Recording.** Wiretap records an enemy Voyager's ultimate when it is used within 14 m and in Wiretap's sight. It holds one, or two with the Two Tracks talent. Both teams see the recording's name on Wiretap's nameplate and its icon at the hip. Dying doesn't erase it.
+- **Playback.** The copy has the original's look, warning and range. It deals 80 / 90 / 100% of the damage, healing and shields, and its KIN scaling uses NRG. Its cooldown and mana cost are Playback's own.
+- **What can't be recorded.** An ultimate that needs its owner's body, pet, stance or meter stays off the tape. Its icon then shows crossed out over that enemy. The list of the ultimates that can be recorded is `CAN_RECORD` in `abilities/kits/wiretap_kit.gd`, and Playback's tooltip names them.
+- **Adding a Voyager.** Add the id to `CAN_RECORD` only when the ultimate runs from its data file alone. `wiretap_smoke` casts every copy, and `-- audit only=<id>` prints it next to its owner's.
+
 ## Recognizing Voyager weapons
 
 - **Blades.** Null wears a broad forearm blade with hooks along the back. Shear's plasma blade has a sawtooth spine, while Redshift carries a wide light blade with a hilt. Hush fights with two guarded daggers. Equinox carries pointed swords with pommels.
@@ -253,4 +277,7 @@ Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather a
 | Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
 | Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
 | Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
+| Matriarch | A gray elephant on four legs, the largest body on the roster, with violet night-sky ears, glass tusks and a red riding blanket. |
+| Retrograde | A small banded planet in a tilted ring instead of a head, and a bladed ring floating behind his back. |
+| Wiretap | A tape reel for a head, a tan trench coat with wine lapels and a take-up reel on the back. A green screen at the hip shows the ultimate it has recorded. |
 | Klaxon, Hawser, Sharkbite | Klaxon has amber trim on charcoal, Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |

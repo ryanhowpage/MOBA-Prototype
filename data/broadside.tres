@@ -1,0 +1,196 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Both Sides"
+kind = "kit"
+damage = 65
+damage_per_rank = 35
+bonus_ad_ratio = 0.8
+damage_type = "kinetic"
+cooldown = 9
+cooldown_per_rank = -0.5
+mana_cost = 45
+cast_range = 7
+width = 2
+speed = 24
+pierce = true
+strict_shot_range = true
+slow_pct = 0.2
+slow_duration = 1.5
+kit_text = "Turns side-on and fires a volley to her left and to her right at once, straight across the way she aims. Nothing goes forward. Each line is {cast_range} m long and {width} m wide. Enemies hit take {damage} (+{bonus_ad_ratio%} bonus KIN) kinetic damage and are slowed by {slow_pct%} for {slow_duration} s."
+kit_flags = PackedStringArray("damage")
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Fresh Rack"
+kind = "kit"
+damage = 0.0
+cooldown = 15
+cooldown_per_rank = -1
+mana_cost = 40
+cast_range = 0.0
+attack_speed_pct = 0.4
+attack_speed_pct_per_rank = 0.1
+kit_text = "Reloads at once. Until that rack is empty, she attacks {attack_speed_pct%} faster."
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Hard To Port"
+kind = "kit"
+damage = 0.0
+cooldown = 12
+cooldown_per_rank = -1
+mana_cost = 40
+cast_range = 3.5
+speed = 14
+kit_text = "Slides {cast_range} m to her left or right, never forward or back, and loads {loads} shells. She goes to the side the cursor is on."
+kit_nums = {"loads": 2}
+kit_flags = PackedStringArray("moves")
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Rolling Barrage"
+kind = "kit"
+damage = 110
+damage_per_rank = 60
+bonus_ad_ratio = 0.45
+damage_type = "kinetic"
+cooldown = 100
+cooldown_per_rank = -10
+mana_cost = 100
+cast_range = 15
+width = 5
+duration = 2
+slow_pct = 0.3
+slow_duration = 1
+kit_text = "Plants her feet for {duration} s and calls {rows} rows of shells that land one after another, walking away from her, from {starts} m to {cast_range} m out and {width} m wide. Each row deals {damage} (+{bonus_ad_ratio%} bonus KIN) kinetic damage and slows by {slow_pct%} for {slow_duration} s. An enemy can be hit by up to {max_rows} rows. Cast again to stop."
+kit_nums = {"rows": 6, "starts": 3.0, "depth": 3.0, "max_rows": 3, "walk": 0.0}
+kit_flags = PackedStringArray("damage")
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+trigger = "kit"
+display_name = "Five In The Rack"
+description = "Attacks fire shells that burst, dealing {share%} KIN to other enemies within {blast} m of the target. She holds {shells} shells. The last one deals {last_share%} KIN to every enemy within {last_blast} m, and then she reloads for {reload} s. She also reloads after {idle_reload} s without attacking. The burst can't crit or set off on-hit effects, and deals {structure_share%} damage to structures. Attack speed doesn't shorten the reload."
+kit_nums = {"shells": 5, "share": 0.5, "blast": 1.25, "last_share": 1.0, "last_blast": 2.0, "reload": 1.5, "idle_reload": 2.5, "structure_share": 0.5, "heavy_slow": 0.0, "heavy_time": 1.0}
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Guns"
+description = "Both Sides fires 2 m farther."
+ability_mods = {"Q": {"cast_range": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Hands"
+description = "The reload takes 0.4 s less."
+passive_mods = {"reload": -0.4}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Grapeshot"
+description = "Shells burst 0.35 m wider."
+passive_mods = {"blast": 0.35}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Extra Slide"
+description = "Hard To Port holds 2 charges."
+ability_mods = {"E": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Sixth Shell"
+description = "The rack holds 6 shells."
+passive_mods = {"shells": 1}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Heavy Shells"
+description = "The last shell in the rack slows by 30% for 1 s."
+passive_mods = {"heavy_slow": 0.3}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Full Fleet"
+description = "Rolling Barrage calls 8 rows and reaches 19 m."
+ability_mods = {"R": {"cast_range": 4, "rows": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Walking Fire"
+description = "She can walk at 50% speed during Rolling Barrage."
+ability_mods = {"R": {"walk": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.600, 0.400, 0.100, 1)
+display_name = "Broadside"
+title = "The Gunnery Officer"
+champion_class = "Marksman"
+faction = "Halcyon"
+color_mark = "teeth"
+lore = "Broadside turned a cruiser sideways against orders and fired all forty-eight of its guns at once. She kept one of them."
+backstory = "Broadside commanded the port guns on the Castellan cruiser Concord (Castellan is the neutral navy that keeps the trade lanes open). On February 11, 3805 the Brannock raiders rammed Concord at Gunpost Five and wrecked her forward guns. Fleet orders say a cruiser faces the enemy at all times. Broadside took the bridge from a stunned captain, turned the ship sideways and fired all forty-eight side guns at once. Four raider ships broke up and the fifth surrendered.\n\nGrand Admiral Voss sat on her trial for leaving formation. The panel fined her one month's pay, promoted her, and rewrote the order, which now carries her initials in the margin. She kept one gun from the port deck as a carry weapon. It has five shells in its rack because that is how many she had left when the raiders gave up."
+description = "Marksman whose every shell bursts. Five In The Rack makes her attacks hit an area, but she has five shells and then has to reload. Both Sides fires left and right at once and never forward, Fresh Rack reloads at once and fires faster, Hard To Port slides sideways and loads two shells, and Rolling Barrage walks rows of shells away from her while she stands still. Catch her while she reloads."
+max_hp = 580
+hp_per_level = 92
+hp_regen = 1.5
+max_mana = 320
+mana_per_level = 24
+mana_regen = 3.4
+mana_regen_per_level = 0.16
+attack_damage = 60
+ad_per_level = 3
+attack_speed = 0.62
+attack_range = 5.4
+windup_fraction = 0.14
+projectile_speed = 26
+armor = 23
+armor_per_level = 3.9
+energy_resist = 28
+energy_resist_per_level = 1
+move_speed = 3.75
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

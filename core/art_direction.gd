@@ -37,10 +37,12 @@ const VOYAGERS := {
 	"astronaut": "home", "capcom": "home", "summit": "home", "bivouac": "home", "rover": "home",
 	"epoch": "celestial", "solstice": "celestial", "equinox": "celestial", "orrery": "celestial",
 	"corona": "celestial", "umbra": "celestial", "tachyon": "celestial",
+	"tardigrade": "home",
 	"flashpoint": "fire", "perihelion": "fire", "cinder": "fire", "drogue": "fire", "crucible": "fire",
 	"cordon": "light", "albedo": "light", "photon": "light", "lodestar": "light", "meridian": "light",
 	"cadence": "light", "vela": "light", "coupler": "light", "hawser": "light",
 	"keel": "officers", "vesper": "officers", "lagrange": "officers", "payload": "officers",
+	"broadside": "officers",
 	"rivet": "industry", "shear": "industry", "drydock": "industry", "regolith": "industry",
 	"breach": "industry", "bulkhead": "industry", "ballast": "industry", "salvor": "industry",
 	"truss": "industry", "klaxon": "industry", "torque": "industry",
@@ -54,7 +56,16 @@ const VOYAGERS := {
 	"bloom": "robes", "drone_druid": "robes", "mirage": "robes",
 	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
-	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light",
+	"sapper": "pilots", "gemini": "home", "airlock": "industry", "launchpad": "home", "flyby": "light", "infall": "gravity",
+	"compactor": "industry",
+	"matriarch": "nebula",
+	"wingman": "pilots",
+	"torpor": "ice",
+	"maser": "light",
+	"retrograde": "celestial",
+	"wiretap": "signals",
+	"stoker": "fire",
+	"knell": "robes",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -90,6 +101,7 @@ const OWN := {
 	"equinox": [Color("E4DCCB"), Color("2E2A3A"), Color("F6E3A1"), 0.45, Color("33395C")],  # day ivory, night blue-black
 	"umbra": [Color("45414C"), Color("1E1B24"), Color("F6E3A1"), 0.45, Color("C9A45C")],    # eclipse charcoal, corona gold
 	"tachyon": [Color("E2E4E8"), Color("2E2A3A"), Color("F6E3A1"), 0.45, Color("6D4BC8")],  # white, violet streaks
+	"tardigrade": [Color("6F8C34"), Color("2B2420"), Color("E9DCB4"), 0.9, Color("C4561A")],  # moss hide, claw ivory, harness orange
 	# Bodies that used to sit too close to a team color.
 	"klaxon": [Color("43454C"), Color("1C1D21"), Color("FFB347"), 0.2, Color("E0A030")],    # graphite, amber hazard
 	"hawser": [Color("B59B6E"), Color("2A2722"), Color("9FE6E0"), 0.45, Color("2F6B66")],   # rope tan, sea green
@@ -111,7 +123,22 @@ const OWN := {
 	"gemini": [Color("E2DFD6"), Color("2A2F3B"), Color("FFD166"), 0.45, Color("33497A")],    # capsule white, mission navy
 	"airlock": [Color("E4EAED"), Color("20252B"), Color("A8E2F5"), 0.2, Color("66798A")],    # gloss white, door steel
 	"launchpad": [Color("A9A69B"), Color("292825"), Color("F2C230"), 0.2, Color("5B5852")],  # concrete, safety yellow
+	"infall": [Color("5A5D66"), Color("1C1E24"), Color("FFA24A"), 0.35, Color("3A3C45")],    # black diving suit, worn plate
 	"flyby": [Color("413C80"), Color("1A192B"), Color("C8C4FF"), 0.45, Color("C6CCD8")],     # deep indigo, silver
+	# Batch 12.
+	"compactor": [Color("BDB024"), Color("34362E"), Color("E8E4D2"), 0.2, Color("9BA0A4")],   # worn yellow-green, press steel
+	# Matriarch: elephant gray, violet glass, riding blanket red.
+	"matriarch": [Color("8B8794"), Color("5D5968"), Color("A8432F"), 0.9, Color("C9A6FF")],
+	# Batch 12.
+	"wingman": [Color("F2DFB4"), Color("2B2E35"), Color("FFB866"), 0.45, Color("C4561C")],    # racing cream, burnt orange
+	"torpor": [Color("E6E2D6"), Color("3E4A52"), Color("BFF5E2"), 0.9, Color("8FCDB9")],     # moth white, slate, mint
+	"broadside": [Color("2B3860"), Color("17181C"), Color("D9A441"), 0.3, Color("8E2430")],  # navy greatcoat, red lining, gold
+	"maser": [Color("E6E9EA"), Color("262B31"), Color("1CC487"), 0.45, Color("FAFBF9")],     # pale suit, white panels, green piping
+	# The batch of twelve (December 2026).
+	"retrograde": [Color("6A379E"), Color("17142A"), Color("C39A4A"), 0.45, Color("E8DFCA")],  # dark violet, ivory, brass
+	"wiretap": [Color("CDB48A"), Color("16181D"), Color("B4FF7A"), 0.9, Color("7C2432")],    # trench-coat tan, cable black, wine lining
+	"stoker": [Color("4B443C"), Color("1B1816"), Color("C99A4A"), 0.45, Color("B4602F")],    # soot-black heat suit, copper
+	"knell": [Color("7C9064"), Color("3C2C1E"), Color("FFE3A3"), 0.9, Color("52654A")],      # sage robe, moss over-robe
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
@@ -120,10 +147,19 @@ const SURFACE := {
 	"glass": "hex", "hush": "linen", "null": "hex", "sable": "canvas", "spall": "brushed",
 	"vigil": "brushed", "wane": "linen", "beepis": "carbon", "redshift": "carbon", "kite": "canvas",
 	"kessler": "brushed", "payload": "canvas", "coil": "brushed", "equinox": "plates", "umbra": "hex",
+	"tardigrade": "scale",
 	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
 	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
 	"sharkbite": "scale", "flashpoint": "canvas",
 	"sapper": "quilt", "airlock": "plates", "launchpad": "brushed", "flyby": "carbon",
+	"compactor": "brushed",
+	"torpor": "frost",
+	"broadside": "canvas",
+	"maser": "linen",
+	"infall": "brushed",
+	"wiretap": "canvas",
+	"stoker": "canvas",
+	"knell": "linen",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {

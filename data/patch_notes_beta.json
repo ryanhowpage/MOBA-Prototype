@@ -1,6 +1,23 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-23","title":"Voyager Test: 12 new Voyagers","notes":[
+			"New Voyager: Tardigrade, The Water Bear (Tank, The Star Command), hangs on to an enemy with Hang On, rolls through a team with Cannonball and dries out into a ball instead of dying. Survive as the ball and he gets back up.",
+			"New Voyager: Compactor, The Scrap Eater (Tank, Kestrel), swallows an enemy with Full Load to take them out of a fight, or carries an ally through one with Climb In.",
+			"New Voyager: Matriarch, The Last Of The Herd (Tank, Vael), frightens enemies into running with Trumpet and Stampede, runs them down, and gives an ally a seat on her back with Ride Along.",
+			"New Voyager: Wingman, The Second Seat (Warden, Corsa), locks on to an ally with Form Up, flies beside them and shoots whoever shoots at them.",
+			"New Voyager: Torpor, The Winter Moth (Warden, Nivalis), puts anyone who dives her team to sleep with Wing Dust, and wraps an ally in a Cocoon.",
+			"New Voyager: Broadside, The Gunnery Officer (Marksman, Castellan), fires five exploding shells and then has to reload. Rolling Barrage walks a line of shells across a lane.",
+			"New Voyager: Maser, The Tuning Fork (Marksman, Halcyon), attacks with a beam of energy damage that gets stronger the longer it stays on one target.",
+			"New Voyager: Retrograde, The Backward Orbit (Assassin, The Scions of Time), follows the path you walked. Walk It Back makes you walk it again, backward.",
+			"New Voyager: Infall, The Long Fall (Mage, Ouros), has no mana. Her spells cost health, and Hot Disc earns it back in close fights.",
+			"New Voyager: Wiretap, The Tape Machine (Mage, The Lattice), records an enemy's ultimate and plays it back at them with Playback.",
+			"New Voyager: Knell, The Bell Keeper (Enchanter, Aylum), rings a fallen ally back to life with Call Back, if her team can hold the ground around them.",
+			"New Voyager: Stoker, The Furnace Hand (Fighter, The Solar Tribe), hits harder for the rest of the match with every last hit from Shovel Load.",
+			"New: Fright. A frightened Voyager runs away and can't attack or cast until it ends. Damage doesn't end it.",
+			"New: Sleep. A sleeping Voyager can't act. Damage wakes them.",
+			"Each of the 12 comes with a skin."
+		]},
 		{"date":"2026-12-22","title":"A Death Recap; a tutorial for The Delta; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[
 			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
 			"New: Top Plays. After an online match, the results open on the best moments of the match, up to three, played back in the game itself. Click a card or press Space to change plays, and Full Screen hides everything else for clips and streams. The scoreboard is on the next tab. Matches against bots offline have no Top Plays yet.",

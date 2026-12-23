@@ -213,6 +213,7 @@ ONLINE: dict[str, list[dict]] = {
 	"signal_beacon_online": [srv(t("signal_beacon_online_server"), "--map=prime", "--team-size=5"),
 		run(t("signal_beacon_online_client"))],
 	"bivouac_online": [srv(t("bivouac_online_server"), "--map=prime"), run(t("bivouac_online_client"))],
+	"knell_online": [srv(t("knell_online_server"), "--map=prime"), run(t("knell_online_client"))],
 	"hush_online": [srv(t("hush_online_server"), "--map=prime"), run(t("hush_online_client"))],
 	"roche_online": [srv(t("roche_online_server"), "--map=prime"), run(t("roche_online_client"))],
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],

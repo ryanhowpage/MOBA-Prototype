@@ -1,0 +1,204 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Tear Off"
+kind = "kit"
+damage_type = "energy"
+damage = 75
+damage_per_rank = 40
+ap_ratio = 0.6
+cooldown = 6
+cooldown_per_rank = -0.5
+cast_range = 4
+cone_angle = 120
+mana_cost = 0
+kit_flags = PackedStringArray("damage", "cone")
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.04, "heal": 0.0}
+kit_text = "Rip a strip off the disc and sweep it across a {cone_angle}° arc, dealing {damage} (+{ap_ratio%} NRG) energy damage. Hitting an enemy Voyager returns the health it cost."
+
+[sub_resource type="Resource" id="w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Slow Clock"
+kind = "kit"
+cooldown = 18
+cooldown_per_rank = -1
+cast_range = 0
+duration = 3
+mana_cost = 0
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.05, "share": [0.3, 0.35, 0.4, 0.45], "pay": 5.0}
+kit_text = "For {duration} s, {share%} of the damage you take is put off. When the clock runs out, you pay it over {pay} s. A takedown wipes what is left."
+
+[sub_resource type="Resource" id="e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Drop In"
+kind = "kit"
+damage_type = "energy"
+damage = 60
+damage_per_rank = 30
+ap_ratio = 0.45
+cooldown = 14
+cooldown_per_rank = -1
+cast_range = 5
+radius = 2.2
+speed = 14
+slow_pct = 0.35
+slow_duration = 1.5
+mana_cost = 0
+kit_flags = PackedStringArray("damage", "moves", "at_cursor")
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.05}
+kit_text = "Fall sideways to a spot. Enemies within {radius} m of where you land take {damage} (+{ap_ratio%} NRG) energy damage and are slowed by {slow_pct%} for {slow_duration} s."
+
+[sub_resource type="Resource" id="r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Point Of No Return"
+kind = "kit"
+damage_type = "energy"
+damage = 150
+damage_per_rank = 100
+ap_ratio = 0.6
+cooldown = 110
+cooldown_per_rank = -15
+cast_range = 0
+radius = 5
+duration = 4
+slow_pct = 0.5
+slow_duration = 1.5
+mana_cost = 0
+kit_flags = PackedStringArray("damage")
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.08}
+kit_text = "Draw a {radius} m ring that stays where you cast it for {duration} s. Inside, Hot Disc reaches everyone and burns twice as hard. An enemy Voyager who walks, dashes or blinks out takes {damage} (+{ap_ratio%} NRG) energy damage and is slowed by {slow_pct%} for {slow_duration} s, once."
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3_passive")
+display_name = "Hot Disc"
+trigger = "always"
+damage_type = "energy"
+description = "Infall has no mana. Her abilities cost health, but never her last point. The disc around her burns enemies within {reach} m for {burn} (+{nrg%} NRG) energy damage per second. She heals for {heal%} of what it deals to Voyagers and {heal_others%} of what it deals to anyone else."
+kit_nums = {"burn": [8.0, 2.0], "nrg": 0.08, "reach": 3.0, "heal": 0.6, "heal_others": 0.2, "ring": 2.0}
+
+[sub_resource type="Resource" id="opt0"]
+script = ExtResource("t_opt")
+display_name = "Wide Disc"
+description = "Hot Disc reaches 3.5 m."
+ability_mods = {}
+passive_mods = {"reach": 0.5}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt1"]
+script = ExtResource("t_opt")
+display_name = "Thin Strip"
+description = "Tear Off reaches 1 m farther."
+ability_mods = {"Q": {"cast_range": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier1"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("opt0"), SubResource("opt1")]
+
+[sub_resource type="Resource" id="opt2"]
+script = ExtResource("t_opt")
+display_name = "Long Second"
+description = "Slow Clock lasts 1 second longer."
+ability_mods = {"W": {"duration": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt3"]
+script = ExtResource("t_opt")
+display_name = "Paid In Full"
+description = "Tear Off heals her for 3% of max health when it hits a Voyager."
+ability_mods = {"Q": {"heal": 0.03}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier3"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("opt2"), SubResource("opt3")]
+
+[sub_resource type="Resource" id="opt4"]
+script = ExtResource("t_opt")
+display_name = "Free Fall"
+description = "Drop In reaches 2 m farther."
+ability_mods = {"E": {"cast_range": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt5"]
+script = ExtResource("t_opt")
+display_name = "Hard Fall"
+description = "Drop In slows by 55%."
+ability_mods = {"E": {"slow_pct": 0.2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier5"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("opt4"), SubResource("opt5")]
+
+[sub_resource type="Resource" id="opt6"]
+script = ExtResource("t_opt")
+display_name = "Wider Ring"
+description = "Point Of No Return is 1.5 m wider."
+ability_mods = {"R": {"radius": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt7"]
+script = ExtResource("t_opt")
+display_name = "No Way Out"
+description = "The hit for leaving Point Of No Return also stuns for 0.75 seconds."
+ability_mods = {"R": {"stun_duration": 0.75}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier7"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("opt6"), SubResource("opt7")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Infall"
+title = "The Long Fall"
+champion_class = "Mage"
+secondary_class = "Tank"
+faction = "Kestrel"
+color_tint = Color(0.859, 0.52, 0.078, 1)
+color_mark = "dots"
+lore = "Infall dove toward the black hole beneath Ouros for a five-day job, and her own station cut the cable. She climbed back in five days of her time; 172 years had passed for everyone else."
+backstory = "Time runs slower close to a black hole. Ouros is built around two of them, and the Still Court (its ruling elders) sends divers down on cables to service the clocks that keep the stations in step. Infall went down on June 12, 3640 for a five-day job. On her third day the winch crew cut the cable, under orders, because her radio had begun picking up a voice. She climbed back on her suit's jets in two more days of her time. It was 3812. Everyone who had known her was dead.
+
+The voice was a distress call from the back half of the ark Constance, cut loose by the first people of Ouros in 2810 with 1,214 aboard, still falling and still alive because so little time has passed for them. The Court has denied it for a thousand years. Infall came back stretched, burning and missing nothing of her memory, and she reads the call aloud in the Court's hall every morning."
+description = "A close-range battle mage with no mana. Her abilities cost health, and the disc of hot gas around her earns it back."
+max_hp = 620
+hp_per_level = 100
+hp_regen = 2.2
+max_mana = 0
+mana_per_level = 0
+mana_regen = 0
+attack_damage = 53
+ad_per_level = 3
+attack_speed = 0.62
+attack_range = 2.2
+projectile_speed = 0
+armor = 27
+armor_per_level = 4.2
+energy_resist = 33
+energy_resist_per_level = 1.4
+move_speed = 3.75
+abilities = [SubResource("q"), SubResource("w"), SubResource("e"), SubResource("r")]
+passive = SubResource("passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("tier1"), SubResource("tier3"), SubResource("tier5"), SubResource("tier7")]

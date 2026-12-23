@@ -108,6 +108,25 @@ const ROWS := {
 		],
 	},
 
+	# --- The twelve of December 23 --------------------------------------------
+	"stoker": {
+		"fx": [
+			# A furnace that never goes out: fire at both chimney mouths.
+			{"kind": "flame", "each": ["_stack_l", "_stack_r"], "at": Vector3(0, -0.07, 0), "n": 3, "ring": 0.03, "size": Vector3(0.20, 0.40, 1), "up": 0.7,
+				"grow": 0.4, "paint": "_flame_mat", "power": [0.8, 0.15, 0.2, 0.3, 0.3], "keys": {"Q": 1.3, "E": 0.5, "R": 2.4}},
+			{"kind": "gas", "each": ["_stack_l", "_stack_r"], "at": Vector3(0, 0.15, 0), "n": 4, "size": Vector3(0.10, 0.75, 0.36), "up": 0.7, "col": SMOKE,
+				"power": [0.6, 0.2, 0.0, 0.1, 0.4], "set": {"life": 1.7, "dense": 0.4}},
+			# Full Steam: white jets from the same two mouths.
+			{"kind": "gas", "each": ["_stack_l", "_stack_r"], "at": Vector3(0, 0.0, 0), "n": 9, "size": Vector3(0.12, 1.4, 0.7), "up": 0.4, "col": STEAM,
+				"power": [0.0], "keys": {"E": 1.6}, "set": {"life": 0.9, "dense": 0.7}},
+			# Sparks off the coal on the blade, and out of the open door.
+			{"kind": "mote", "on": "_load", "at": Vector3(0, 0, 0.05), "n": 7, "size": Vector3(0.030, 0.45, 0.16), "up": -0.5, "paint": "_flame_mat",
+				"power": [0.5, 0.1, 0.5, 0.8, 0.6], "keys": {"W": 1.6}, "set": {"life": 0.9}},
+			{"kind": "flame", "on": "_fire", "at": Vector3(0, -0.08, 0), "dir": Vector3(0, 0.5, -1), "n": 5, "ring": 0.11, "size": Vector3(0.24, 0.5, 1), "up": 0.7,
+				"grow": 0.3, "paint": "_flame_mat", "power": [0.0], "keys": {"R": 2.0}},
+		],
+	},
+
 	# --- The post-Cup five ---------------------------------------------------
 	"launchpad": {
 		"hide": ["_flames[0]", "_flames[1]", "_flames[2]", "_flames[3]", "_jet"],
@@ -132,6 +151,15 @@ const ROWS := {
 				"power": [0.0], "keys": {"W": 1.8, "R": 1.2}, "set": {"life": 1.4, "dense": 0.35}},
 		],
 	},
+	"matriarch": {
+		"fx": [
+			# The torn edges of her night-sky ears shed stars and thin dust.
+			{"kind": "mote", "each": ["_ear_tip_l", "_ear_tip_r"], "at": Vector3(0, -0.1, -0.1), "dir": Vector3(0, 0.2, -1), "n": 6, "size": Vector3(0.04, 0.6, 0.6), "up": -0.25,
+				"col": ["8F6BE0", "E9A0FF", "FFF2FF"], "power": [0.7, 0.4, 0.3, 0.3, 0.6], "set": {"life": 1.8}},
+			{"kind": "gas", "each": ["_ear_tip_l", "_ear_tip_r"], "at": Vector3(0, -0.15, -0.1), "dir": Vector3(0, 0.1, -1), "n": 4, "ring": 0.25, "size": Vector3(0.14, 0.5, 0.42), "up": 0.2,
+				"col": VOID_GAS, "power": [0.5, 0.4, 0.2, 0.2, 0.4], "set": {"life": 1.8, "dense": 0.3}},
+		],
+	},
 	"gemini": {
 		"fx": [
 			# The pack's two bells puff on Rendezvous.
@@ -152,6 +180,13 @@ const ROWS := {
 				"power": [0.5, 0.5, 0.3, 0.4, 0.9]},
 			{"kind": "jet", "on": "_rings[1]", "at": Vector3(-0.238, 0, 0.07), "dir": Vector3(0, 0, 1), "size": Vector3(0.1, 0.24, 1), "grow": 0.35, "col": VIOLET_JET,
 				"power": [0.5, 0.5, 0.3, 0.4, 0.9]},
+		],
+	},
+	"wingman": {
+		"fx": [
+			# The fighter's two engines burn all the time, hard on Form Up and Scramble.
+			{"kind": "jet", "each": ["_engine_l", "_engine_r"], "at": Vector3(0, 0, -0.27), "dir": Vector3(0, 0, -1), "size": Vector3(0.15, 0.42, 1), "grow": 0.4, "col": FIRE,
+				"power": [0.55, 0.45, 0.1, 0.1, 0.5], "keys": {"W": 1.0, "E": 1.6, "R": 2.2}},
 		],
 	},
 
@@ -319,6 +354,12 @@ const ROWS := {
 	},
 
 	# --- Smoke, steam, frost and spores ----------------------------------------
+	"compactor": {
+		"fx": [
+			{"kind": "gas", "on": "torso", "at": Vector3(0.25, 1.42, -0.555), "n": 6, "size": Vector3(0.12, 0.85, 0.45), "up": 0.8, "col": EXHAUST, "power": [0.6, 0.3, 0.1, 0.4, 0.8], "set": {"life": 1.7, "dense": 0.45}},
+			{"kind": "gas", "on": "torso", "at": Vector3(-0.25, 1.42, -0.555), "n": 6, "size": Vector3(0.12, 0.85, 0.45), "up": 0.8, "col": EXHAUST, "power": [0.6, 0.3, 0.1, 0.4, 0.8], "set": {"life": 1.7, "dense": 0.45}},
+		],
+	},
 	"coupler": {
 		"fx": [
 			{"kind": "gas", "on": "_flap", "at": Vector3(0, 0.02, 0.07), "n": 9, "size": Vector3(0.14, 1.0, 0.55), "up": 0.8, "col": EXHAUST, "power": [0.8, 0.3, 0.0, 0.2, 0.7], "set": {"life": 1.9, "dense": 0.55}},
@@ -516,6 +557,17 @@ const ROWS := {
 			# Jarvis's thrusters, while the two of them ride.
 			{"kind": "jet", "on": "_body", "at": Vector3(0.455, -0.235, -0.91), "dir": Vector3.FORWARD, "size": Vector3(0.3, 0.7, 1), "col": ["0C8FB0", "4FE4F0", "F0FFFF"]},
 			{"kind": "jet", "on": "_body", "at": Vector3(-0.455, -0.235, -0.91), "dir": Vector3.FORWARD, "size": Vector3(0.3, 0.7, 1), "col": ["0C8FB0", "4FE4F0", "F0FFFF"]},
+		],
+	},
+	"knell": {
+		"fx": [
+			# One candle in the lantern on her shoulder. It leans up when she casts.
+			{"kind": "flame", "on": "_lantern", "at": Vector3(0.002, 0.092, 0), "n": 3, "ring": 0.006, "size": Vector3(0.044, 0.085, 1), "up": 1.0, "trail": 0.0, "col": SUN,
+				"power": [1.0, 0.0, 0.1, 0.2, 0.5], "keys": {"R": 0.9}},
+			{"kind": "orb", "on": "_lantern", "at": Vector3(0, 0.115, 0), "size": Vector3(0.1, 0, 0), "extra": 0.6, "col": SUN, "power": [0.6, 0.0, 0.1, 0.2, 0.5]},
+			# Warm sparks fall out of the bell when it sounds.
+			{"kind": "mote", "on": "_bell", "at": Vector3(0, -0.44, 0), "n": 8, "ring": 0.14, "size": Vector3(0.05, 0.45, 0.3), "up": -0.3, "col": SUN,
+				"power": [0.0, 0.0, 0.0, 0.7, 0.4], "keys": {"Q": 1.3, "R": 1.5}, "set": {"life": 1.2}},
 		],
 	},
 }

@@ -30,7 +30,7 @@ const SWING_DEG := 110.0
 ## How a melee Voyager's weapon travels in its attack animation. Anyone not
 ## listed slashes from side to side.
 const STYLES := {
-	"ballast": "chop", "bivouac": "chop", "coupler": "chop", "meridian": "chop",
+	"ballast": "chop", "bivouac": "chop", "compactor": "chop", "coupler": "chop", "meridian": "chop",
 	"redshift": "chop", "rivet": "chop", "salvor": "chop", "sapper": "chop", "summit": "chop",
 	"torque": "chop", "vigil": "chop",
 	"breach": "thrust", "bulkhead": "thrust", "coil": "thrust", "drydock": "thrust", "hawser": "thrust",

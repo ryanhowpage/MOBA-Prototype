@@ -1,0 +1,200 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Shovel Load"
+kind = "kit"
+damage_type = "energy"
+damage = 25.0
+damage_per_rank = 15.0
+ap_ratio = 0.35
+cooldown = 7.0
+cooldown_per_rank = -1.0
+mana_cost = 25.0
+cast_range = 0.0
+radius = 2.2
+cone_angle = 140.0
+duration = 5.0
+kit_flags = PackedStringArray("damage", "area")
+kit_nums = {"mana_back": 0.0}
+kit_text = "Your next attack within {duration} s comes out at once and swings the hot shovel in a wide arc. It deals {damage} (+Coal) (+{ap_ratio%} NRG) bonus energy damage to every enemy within {radius} m in front of you."
+
+[sub_resource type="Resource" id="w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Scatter Coals"
+kind = "kit"
+damage_type = "energy"
+damage = 20.0
+damage_per_rank = 12.0
+ap_ratio = 0.12
+cooldown = 14.0
+cooldown_per_rank = -1.0
+mana_cost = 55.0
+cast_range = 4.5
+cone_angle = 60.0
+duration = 4.0
+slow_pct = 0.25
+slow_duration = 0.6
+kit_flags = PackedStringArray("damage", "area", "aim_cone")
+kit_nums = {"resist": [20.0, 25.0, 30.0, 35.0]}
+kit_text = "Throw hot coals in a cone for {duration} s. Enemies on them take {damage} (+{ap_ratio%} NRG) energy damage per second and are slowed by {slow_pct%}. You have +{resist} Kinetic Resist and Energy Resist while you stand on them."
+
+[sub_resource type="Resource" id="e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Full Steam"
+kind = "kit"
+cooldown = 17.0
+cooldown_per_rank = -1.0
+mana_cost = 45.0
+cast_range = 0.0
+duration = 2.5
+move_speed_pct = 0.25
+move_speed_pct_per_rank = 0.05
+kit_nums = {"extra_reach": 0.8, "tenacity": 0.0}
+kit_text = "Vent steam to shed slows and move {move_speed_pct%} faster for {duration} s. Your next Shovel Load in that time reaches {extra_reach} m farther."
+
+[sub_resource type="Resource" id="r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Burn The Pile"
+kind = "kit"
+damage_type = "energy"
+cooldown = 110.0
+cooldown_per_rank = -15.0
+mana_cost = 100.0
+cast_range = 0.0
+duration = 8.0
+damage_cut_pct = 0.1
+damage_cut_pct_per_rank = 0.05
+kit_nums = {"share": [0.45, 0.55, 0.65], "cold": 4.0}
+kit_text = "For {duration} s, every attack counts as a Shovel Load at {share%} strength and you take {damage_cut_pct%} less damage. Then your furnace is cold: Shovel Load can't be used for {cold} s. You lose no Coal."
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3_passive")
+display_name = "Coal"
+trigger = "always"
+effect = "stats"
+description = "Killing something with Shovel Load adds Coal for the rest of the match: {small} for a minion or small monster, {large} for a large one. A takedown on a Voyager Shovel Load hit in the last 10 s adds {voyager}. Each Coal adds {per_coal} damage to Shovel Load ({structure_share%} of that against structures). Everyone can see your Coal."
+kit_nums = {"per_coal": 1.2, "small": 1.0, "large": 3.0, "voyager": 4.0, "structure_share": 0.5}
+
+[sub_resource type="Resource" id="opt0"]
+script = ExtResource("t_opt")
+display_name = "Big Shovel"
+description = "Shovel Load's arc reaches 2.7 m."
+ability_mods = {"Q": {"radius": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt1"]
+script = ExtResource("t_opt")
+display_name = "Clean Grate"
+description = "Shovel Load gives its mana back when it kills something."
+ability_mods = {"Q": {"mana_back": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("opt0"), SubResource("opt1")]
+
+[sub_resource type="Resource" id="opt2"]
+script = ExtResource("t_opt")
+display_name = "Slag"
+description = "Scatter Coals slows by 40%."
+ability_mods = {"W": {"slow_pct": 0.15}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt3"]
+script = ExtResource("t_opt")
+display_name = "Deep Bed"
+description = "Scatter Coals lasts 2 s longer."
+ability_mods = {"W": {"duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("opt2"), SubResource("opt3")]
+
+[sub_resource type="Resource" id="opt4"]
+script = ExtResource("t_opt")
+display_name = "Open Valve"
+description = "Full Steam also gives 30% tenacity while it lasts."
+ability_mods = {"E": {"tenacity": 0.3}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt5"]
+script = ExtResource("t_opt")
+display_name = "Banked Heat"
+description = "Shovel Load heals you for 15% of its damage to Voyagers."
+ability_mods = {"Q": {"drain_pct": 0.15}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("opt4"), SubResource("opt5")]
+
+[sub_resource type="Resource" id="opt6"]
+script = ExtResource("t_opt")
+display_name = "Second Reserve"
+description = "Burn The Pile lasts 3 s longer."
+ability_mods = {"R": {"duration": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="opt7"]
+script = ExtResource("t_opt")
+display_name = "White Ash"
+description = "Voyager takedowns give 8 Coal instead of 4."
+passive_mods = {"voyager": 4.0}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="tier25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("opt6"), SubResource("opt7")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Stoker"
+title = "The Furnace Hand"
+champion_class = "Fighter"
+secondary_class = "Tank"
+faction = "Drifter"
+color_tint = Color(0.490196, 0.203922, 0.07451, 1)
+color_mark = "peaks"
+lore = "Stoker feeds the Solar Tribe's pyrelights, the small artificial suns that warm frozen worlds, and has fed all nine of them by hand."
+backstory = "The Solar Tribe lights small artificial suns, called pyrelights, to warm frozen worlds. A pyrelight needs a heap of pressed star-ash bricks burning at its core before it will catch, and someone has to feed that heap by hand, because no machine survives the last hour. Stoker has fed all nine. At Hibern on November 14, 3809 the feed cart melted with forty bricks left, and he carried them in one at a time.
+
+He keeps a lump of ash from each of the nine in his scuttle. Three days after the Hibern light caught, a Nivalis child sent word that his town's ice floor had opened and his grandmother's house was gone. Stoker wrote back, and has paid for the house in monthly parts since. When Perihelion asked him to light a tenth sun he asked her who lives there first."
+description = "A furnace worker with a coal shovel. Every last hit makes his shovel hit harder for the rest of the match."
+max_hp = 650.0
+hp_per_level = 102.0
+hp_regen = 1.8
+max_mana = 320.0
+mana_per_level = 24.0
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 60.0
+ad_per_level = 3.3
+attack_speed = 0.64
+attack_range = 1.6
+windup_fraction = 0.22
+projectile_speed = 0.0
+armor = 28.0
+armor_per_level = 4.2
+energy_resist = 32.0
+energy_resist_per_level = 1.6
+move_speed = 3.65
+abilities = [SubResource("q"), SubResource("w"), SubResource("e"), SubResource("r")]
+passive = SubResource("passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("tier10"), SubResource("tier15"), SubResource("tier20"), SubResource("tier25")]

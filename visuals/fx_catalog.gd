@@ -72,11 +72,30 @@ const RECIPES := {
 	"passive:epoch": ["4DFFF7", "D9C95A", "clockwork", "hour_struck", "kit", ""],
 	"passive:epoch/clock": ["6FFFF9", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DFFF7", "clockwork", "", "nova", ""],
+	# Retrograde: soft violet after-images, ivory and brass clock parts that run
+	# backward (visuals/retrograde_fx.gd draws his ring and the paths he sees).
+	"retrograde:Q": ["A97CFF", "E8DFCA", "clockwork", "thrown_ring", "kit", ""],
+	"retrograde:W": ["C3A2FF", "F4ECFF", "clockwork", "old_spot", "kit", ""],
+	"retrograde:E": ["8E62F2", "D2BCFF", "clockwork", "split_dial", "kit", ""],
+	"retrograde:R": ["B58CFF", "C39A4A", "clockwork", "backward_dial", "kit", ""],
+	"passive:retrograde": ["9C78F0", "E9DCFF", "clockwork", "boot_prints", "kit", ""],
+	# Stoker: coal fire, furnace red to orange, with white steam ("slag").
+	"stoker:Q": ["FF9A14", "FFE3A0", "slag", "shovel_arc", "kit", ""],
+	"stoker:W": ["D98A12", "FFC65A", "slag", "coal_bed", "kit", ""],
+	"stoker:E": ["F1E4C8", "FFA63A", "slag", "steam_vent", "kit", ""],
+	"stoker:R": ["FF950A", "FFF0C8", "slag", "furnace_grate", "kit", ""],
+	"passive:stoker": ["C27C1E", "FFCF7A", "slag", "coal_lumps", "kit", ""],
 	"klaxon:Q": ["CE3481", "FF4BA0", "notes", "siren_pulse", "kit", "wave"],
 	"klaxon:W": ["8F1D53", "FFE44A", "notes", "red_light", "kit", ""],
 	"klaxon:E": ["BB2872", "FFF6A3", "notes", "all_hands", "kit", ""],
 	"klaxon:R": ["EE388B", "FFD150", "notes", "red_alert", "kit", ""],
 	"passive:klaxon": ["A52666", "FF4BA0", "notes", "drawn_fire", "kit", ""],
+	# Matriarch: Vael's violet dust with stars in it, and torn deck ("dusk").
+	"matriarch:Q": ["8E5CF0", "E9A0FF", "dusk", "hind_kick", "kit", ""],
+	"matriarch:W": ["A468FF", "FFE3FF", "dusk", "trumpet", "kit", ""],
+	"matriarch:E": ["7B4FD8", "FFD9A0", "dusk", "ride", "kit", ""],
+	"matriarch:R": ["6A3FD0", "F3B8FF", "dusk", "stampede", "kit", ""],
+	"passive:matriarch": ["9A78E8", "F3D9FF", "dusk", "chase", "kit", ""],
 	# Payload (DEV): ordnance olive with designator red ("designator"):
 	# red reticles, ground spots and sky columns.
 	"drone_druid:R": ["C9D94A", "4E6B2A", "hive", "hive", "kit", ""],
@@ -100,6 +119,12 @@ const RECIPES := {
 	"passive:payload": ["909A5B", "FF308C", "designator", "uplink", "kit", ""],
 	"passive:payload/paint": ["B6C078", "FF308C", "designator", "lock_on", "kit", ""],
 	"passive:payload/strike": ["E8F0C0", "FF308C", "designator", "kill_box", "kit", ""],
+	# Broadside: brass shells, gold powder fire and pale gun smoke.
+	"broadside:Q": ["D9962E", "FFF8EC", "tracers", "gun_deck", "kit", "volley"],
+	"broadside:W": ["E0A038", "FFDC78", "tracers", "fresh_rack", "kit", ""],
+	"broadside:E": ["C98A3A", "AEB6C4", "tracers", "skid_marks", "kit", ""],
+	"broadside:R": ["E8A02C", "FFF8EC", "tracers", "firing_table", "kit", ""],
+	"passive:broadside": ["D08E30", "FFE2A8", "tracers", "shell_rack", "kit", ""],
 	"torque:Q": ["7A6512", "FFDF00", "rivets", "spanner_swing", "kit", ""],
 	"torque:W": ["AA8C0F", "FFE232", "rivets", "clutch", "kit", ""],
 	"torque:E": ["D7B521", "FFF178", "rivets", "lug_wrench", "kit", ""],
@@ -121,6 +146,13 @@ const RECIPES := {
 	"coupler:E": ["98A83A", "F2FFD0", "chain", "drawbar", "kit", ""],
 	"coupler:R": ["C3D84A", "FFFFFF", "chain", "rail_bed", "kit", ""],
 	"passive:coupler": ["657030", "E5FF5A", "chain", "slack_links", "kit", ""],
+	# Compactor: trash-truck yellow-green over dark iron, with hazard orange
+	# on the ultimate.
+	"compactor:Q": ["A8A02A", "FFE27A", "scrap", "pressed_square", "kit", "scrap_cube"],
+	"compactor:W": ["BDB83A", "D8E04A", "scrap", "open_hatch", "kit", ""],
+	"compactor:E": ["8F8A22", "F4EFA0", "scrap", "toothed_doors", "kit", ""],
+	"compactor:R": ["C9BC2C", "FFAC3C", "scrap", "press_zone", "kit", ""],
+	"passive:compactor": ["9C9826", "D8E04A", "scrap", "bitten_ring", "kit", ""],
 	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
 	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
 	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.
@@ -181,6 +213,13 @@ const RECIPES := {
 	"flyby:E": ["7D64E0", "CFCBFF", "orbits", "", "implode", ""],
 	"flyby:R": ["4B3A8F", "C8C4FF", "orbits", "vortex", "crown", ""],
 	"passive:flyby": ["8D74F0", "B6A4FF", "orbits", "", "spiral", ""],
+	# Wingman (Voyager Test): racing amber tracers, pale foil and formation
+	# lines ("tracers").
+	"wingman:Q": ["FFAD3D", "FFF2D8", "tracers", "marker", "kit", "burst_line"],
+	"wingman:W": ["E8DCC0", "FFC466", "tracers", "foil", "kit", ""],
+	"wingman:E": ["E09C3C", "FFF6E6", "tracers", "formation", "kit", ""],
+	"wingman:R": ["FFC466", "FFFFFF", "tracers", "scramble", "kit", ""],
+	"passive:wingman": ["F0A43A", "FFE0B0", "tracers", "cover", "kit", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FFCA3D", "reentry", "piton", "kit", ""],
 	"drogue:W": ["8892A4", "FFEAA0", "reentry", "blackout", "kit", ""],
@@ -223,6 +262,14 @@ const RECIPES := {
 	"wane:E": ["FB9CFF", "F4F4F4", "dusk", "starfall", "kit", ""],
 	"wane:R": ["401A70", "CA9CFF", "dusk", "eleventh_hour", "kit", ""],
 	"passive:wane": ["8C4FD8", "E8ECF4", "dusk", "", "crown", ""],
+
+	# Wiretap: phosphor green, square pulses and tape. The recordings it plays
+	# keep their owner's row (fx_key).
+	"wiretap:Q": ["B4FF7A", "F4FFE6", "signal", "call_back", "kit", "dial_pulse"],
+	"wiretap:W": ["9BEB62", "E9FFD6", "static", "busy_cells", "kit", ""],
+	"wiretap:E": ["E4FFB0", "A89484", "wake", "fast_forward", "kit", ""],
+	"wiretap:R": ["98E84C", "A89484", "panels", "reel_plan", "kit", "noise_wall"],
+	"passive:wiretap": ["B4FF7A", "A89484", "static", "", "crown", ""],
 	# Lodestar: warm gold starlight on the "stars" motif.
 	"lodestar:Q": ["FFF48A", "FFFFFF", "stars", "starline", "kit", "guide_star"],
 	"lodestar:W": ["FFED5A", "FFF4C8", "stars", "guiding", "kit", ""],
@@ -470,6 +517,12 @@ const RECIPES := {
 	"kite:E": ["E0FF6A", "FFFFFF", "drones", "recoil_ring", "kit", ""],
 	"kite:R": ["C2FF6A", "FFD26A", "drones", "strafe_box", "kit", ""],
 	"passive:kite": ["D1FF90", "FFFFFF", "drones", "wingwash", "kit", ""],
+	# Knell (Voyager Test): bell gold and candlelight.
+	"knell:Q": ["FFC65C", "FFF1C9", "embers", "toll_ring", "kit", ""],
+	"knell:W": ["FFD995", "FFB84A", "embers", "candle_glow", "kit", ""],
+	"knell:E": ["FFF0D2", "FFC65C", "embers", "carried", "kit", ""],
+	"knell:R": ["FFE3A3", "FFC65C", "embers", "called_back", "kit", ""],
+	"passive:knell": ["FFE0A8", "FFFFFF", "embers", "left_on", "kit", ""],
 
 	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "triage_glint", "kit", "prism_star"],
 	"lumen:W": ["C0F6FF", "C0FFC4", "nanites", "nanite_mend", "kit", ""],
@@ -538,6 +591,12 @@ const RECIPES := {
 	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "third_round", "kit", ""],
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
+	# Torpor (Voyager Test): moth-dust mint and silk white, everything soft.
+	"torpor:Q": ["7FE0C4", "F6F1E4", "wingdust", "wingbeat", "kit", ""],
+	"torpor:W": ["CFE8D8", "FFFFFF", "wingdust", "cocoon", "kit", ""],
+	"torpor:E": ["9FEBD2", "E6E2D6", "wingdust", "drift", "kit", ""],
+	"torpor:R": ["BFF5E2", "FFFFFF", "wingdust", "long_winter", "kit", ""],
+	"passive:torpor": ["A8EED8", "F6F1E4", "wingdust", "wing_dust", "kit", ""],
 	# and growth each get their own look.
 	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "comet", "kit", "snowball"],
 	"oort:W": ["C8E8FF", "7FDBE8", "icebelt", "comet_tow", "kit", ""],
@@ -559,6 +618,12 @@ const RECIPES := {
 	"cinder:E": ["FFC950", "FFF0C0", "cinders", "reentry_bow", "kit", "bow_shock"],
 	"cinder:R": ["FFA310", "FFDC60", "cinders", "burnout", "kit", ""],
 	"passive:cinder": ["FFC248", "FFE0B0", "cinders", "afterburn", "kit", ""],
+	# Maser: microwave green, leaning to blue so it never reads as green team.
+	"maser:Q": ["2CF0A8", "E8FFF5", "notes", "long_pulse", "kit", ""],
+	"maser:W": ["1CC487", "B8FFE4", "notes", "held_note", "kit", ""],
+	"maser:E": ["17A874", "8CFFD6", "notes", "kick_pulse", "kit", ""],
+	"maser:R": ["5CFFC4", "FFFFFF", "notes", "standing", "kit", ""],
+	"passive:maser": ["2CF0A8", "C8FFE8", "notes", "in_phase", "kit", ""],
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
 	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "set_mirror", "kit", ""],
@@ -593,6 +658,11 @@ const RECIPES := {
 	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "recoil", "kit", ""],
 	"quasar:R": ["A86BFF", "F0E8FF", "jets", "jets", "kit", ""],
 	"passive:quasar": ["C296FF", "FFFFFF", "jets", "feed", "kit", ""],
+	"infall:Q": ["FFA42B", "FFE6B0", "embers", "torn", "kit", ""],
+	"infall:W": ["E09434", "FFD090", "embers", "soft_clock", "kit", ""],
+	"infall:E": ["F59E26", "D8B49A", "embers", "fall_in", "kit", ""],
+	"infall:R": ["FF9B1A", "FFF0D0", "embers", "last_ring", "kit", ""],
+	"passive:infall": ["F0A23C", "FFD79A", "embers", "hot_disc", "kit", ""],
 
 	# Solstice: sky blue with sun gold by Day, deep moon blue by Night
 	# ("/night" recipes), both together in her dual stance ("/dual").
@@ -605,6 +675,13 @@ const RECIPES := {
 	"solstice:R": ["947FFF", "FFEC60", "solar", "longest_day", "kit", ""],
 	"passive:solstice": ["B0D4FF", "FFF5A0", "solar", "season", "kit", ""],
 
+	# Tardigrade: green claw marks and shock rings, Moon dust, and the water
+	# he carries.
+	"tardigrade:Q": ["C4DC5A", "F2E8C6", "bite", "claw_rake", "kit", ""],
+	"tardigrade:W": ["CFF5EE", "B9DC62", "vent", "wet_ring", "kit", ""],
+	"tardigrade:E": ["B8AE97", "B9DC62", "foam", "belly_print", "kit", ""],
+	"tardigrade:R": ["96E35A", "F4FFD0", "moonchips", "roll_track", "kit", ""],
+	"passive:tardigrade": ["D0E89A", "D6CDB0", "cargo", "dry_husk", "kit", ""],
 	# Summit (DEV): Home climber's warm gold with glacier white and rope red
 	# on the "scree" motif (rock chunks and snow). Rockfall's rings, Axe
 	# Drop's crack, Bound's chevrons, Peak Drop's beacon reticle; Second

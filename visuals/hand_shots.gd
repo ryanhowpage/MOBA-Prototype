@@ -1,6 +1,7 @@
 class_name HandShots
 extends RefCounted
-## Basic attacks that leave a hand, a staff or a lantern. Ryan, December 21:
+## Basic attacks that leave a hand, a staff or a lantern (and Broadside's
+## closed cannon, whose shell is drawn the same way). Ryan, December 21:
 ## a bolt from a hand must not be just a ball that comes out of it. Each
 ## Voyager here throws something of its own, drawn by its kit
 ## (visuals/fx_kits/<id>.gd): bolt() in flight with its trail, loose() as it
@@ -16,6 +17,7 @@ const FINGERS := Vector3(0, -0.12, 0)
 const ROWS := {
 	"oort": ["_gauntlet", Vector3(0, -0.22, 0), 1.2],
 	"gyre": ["hand", Vector3(0, -0.16, 0), 1.1],
+	"broadside": ["_gun", Vector3(0, 0, 0.86), 0.9],
 	"astronaut": ["hand", FINGERS, 1.2],
 	"kite": ["_drones", Vector3(0.75, 0, 0), 1.4],
 	"bloom": ["hand", FINGERS, 1.1],
@@ -34,11 +36,14 @@ const ROWS := {
 	"quasar": ["hand", FINGERS, 1.5],
 	"epoch": ["hand", FINGERS, 0.7],
 	"kessler": ["hand_r", Vector3(0, -0.08, 0.1), 1.1],
+	"knell": ["_bell", Vector3(0, -0.25, 0), 0.9],
 	"orrery": ["hand", FINGERS, 1.0],
 	"wane": ["hand", FINGERS, 1.3],
+	"wiretap": ["_clamp", Vector3(0, 0, 0.22), 1.0],
 	"ansible": ["hand", FINGERS, 1.1],
 	"cadence": ["_lyre", Vector3(0, 0.2, 0), 1.2],
 	"lodestar": ["hand", FINGERS, 1.3],
+	"torpor": ["hand", FINGERS, 1.1],
 }
 ## The way a bolt's trail runs: Y along it, from the nose back.
 const BACK := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
