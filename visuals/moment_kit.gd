@@ -25,6 +25,7 @@ const STUFF := {
 	"lagrange": ["void", "drop"], "lodestar": ["light", "star"], "lumen": ["light", "drop"],
 	"matriarch": ["glass", "star"],
 	"magnetar": ["volt", "spike"], "meridian": ["light", "nut"], "mirage": ["air", "petal"],
+	"maser": ["light", "note"],
 	"monolith": ["void", "slab"], "null": ["void", "shard"], "oort": ["ice", "rock"],
 	"orrery": ["light", "drop"], "parsec": ["air", "star"], "payload": ["fire", "casing"],
 	"perihelion": ["fire", "star"], "photon": ["light", "shard"], "quasar": ["light", "bolt"],

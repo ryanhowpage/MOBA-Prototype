@@ -4613,6 +4613,86 @@
       "recommended": false
     }
   ],
+  "maser": [
+    {
+      "id": "170a95c82fdd4168",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "storm_bow",
+        "codito_cloak",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "b79e7e6cb64cfea7",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "void_siphon",
+        "chrono_charm",
+        "pulsar_focus",
+        "arc_cartridge"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "1e68ba4f4ecf3a84",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "surge_bracer",
+        "codito_cloak",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "ccde391f179c2ad6",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "riot_gauntlet",
+        "codito_cloak",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "c4bb44c18e00f952",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "storm_bow",
+        "hardlight_cocoon",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "8a3514689ff4635e",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "void_siphon",
+        "chrono_charm",
+        "pulsar_focus",
+        "leech_core"
+      ],
+      "recommended": false
+    }
+  ],
   "meridian": [
     {
       "id": "0492dd2b64d23f76",

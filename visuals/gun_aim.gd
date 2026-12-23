@@ -60,6 +60,10 @@ const ROWS := {
 		"casts": {"Q": [0.05, 0.1]},
 		"attack": false,
 	},
+	"maser": {
+		"guns": [{"node": "_fork", "barrel": FORWARD}],
+		"casts": {"Q": [0.05, 0.1], "R": [0.12, 0.6]},
+	},
 	# Only the Far half shoots; in Near the launcher hangs at the side.
 	"gemini": {
 		"guns": [{"node": "_launcher", "barrel": FORWARD, "arm": "arm_l"}],

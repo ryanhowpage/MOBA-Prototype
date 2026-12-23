@@ -626,6 +626,20 @@ All six keepers lived. The other thirteen elephants died of the cold behind her.
 
 **Ties:** Null tried to put a chain on her in 3799 and still has the dent in his chest plate.
 
+## Maser, The Tuning Fork
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Halcyon's Fourth Tower | None yet |
+
+**In-game lore:** Maser kept a freezing liner warm for nine hours with a docking beacon, steering it by hand until its crystal cracked. They carry the good half between the prongs of the fork.
+
+A maser is a laser that uses microwaves instead of light. Halcyon's Fourth Tower kept one as a docking beacon for 260 years. On January 23, 3799 the liner Amity lost its reactor 4,000 km from the tower with 38 people aboard and enough heat for twenty minutes. Maser, the tower's junior beam technician, turned the beacon on the liner's hull and steered it by hand for nine hours so the metal stayed warm. The crystal inside cracked in the last hour. The 38 were taken off alive.
+
+Queen Ilse ordered a new beacon for the tower and gave Maser the cracked crystal. They cut the good half into a rod and built the fork around it. Photon, who keeps the kingdom's mirrors, spent a winter teaching them to shoot, and still complains that Maser listens to the beam instead of looking at it.
+
+**Ties:** Photon and Queen Ilse
+
 ## Meridian, Chief cartographer
 
 | Class | Faction | Base | Bonds |
