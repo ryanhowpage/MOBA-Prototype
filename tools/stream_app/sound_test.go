@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -151,5 +152,21 @@ func TestHalfAppliedChange(t *testing.T) {
 	f.refuse, f.set = nil, nil
 	if err := pick("A"); err != nil || len(f.set) != 1 || f.set[0] != srcCamera {
 		t.Fatal("going back sets the camera again:", err, f.set)
+	}
+}
+
+func TestMusicFile(t *testing.T) {
+	dir := t.TempDir()
+	old := filepath.Join(dir, "idle-music.ogg")
+	os.WriteFile(old, []byte("before"), 0o600)
+	path := placeMusic(dir)
+	if path == "" {
+		t.Skip("build.sh makes the music")
+	}
+	if _, err := os.Stat(old); err == nil || path == old {
+		t.Fatal("new music needs a new name, and the old file goes")
+	}
+	if again := placeMusic(dir); again != path {
+		t.Fatal(again)
 	}
 }
