@@ -9,7 +9,7 @@ const read = path => fs.readFileSync(__dirname + '/' + path, 'utf8').replaceAll(
 function worker() {
   const scope = 'https://example.invalid/tools/';
   const stores = new Map(), listeners = {}, downloads = [];
-  let files, failure;
+  let files, failure, drops = 0;
   const caches = {
     async open(name) {
       if (!stores.has(name)) {
@@ -35,6 +35,7 @@ function worker() {
       const path = String(url.url || url).slice(scope.length);
       downloads.push(path);
       assert.ok(path in files, path);
+      if (drops && path !== 'manifest.json') { drops--; throw TypeError('network'); }
       return new Response(files[path]);
     }
   };
@@ -51,6 +52,7 @@ function worker() {
       downloads.length = 0;
     },
     replace(path, body) { files[path] = body; },
+    drop(count) { drops = count; },
     async page(path) {
       let response;
       listeners.fetch({request: {method: 'GET', url: scope + path}, respondWith(p) { response = p; }});
@@ -168,4 +170,42 @@ test('only the captured finger can move or end a board drag', () => {
   send('pointerup',1,590);
   assert.equal(list[0].scrap,true);
   assert.equal(saves,1);
+});
+
+test('a dropped download is tried again, but not forever', async () => {
+  const w = worker();
+  w.publish('one', {'a/index.html': 'a1', 'b/index.html': 'b1'});
+  w.drop(3);
+  await assert.rejects(w.sync(), /network/);
+  w.drop(2);
+  assert.equal((await w.sync()).changed, true);
+  assert.equal(await w.page('b/'), 'b1');
+});
+
+test('Send To Claude accepts what both request forms write', () => {
+  const pattern = read('app/relay_windows.go').match(/var timing = regexp\.MustCompile\(`\(\?m\)(.*?)`\)/)[1];
+  for (const form of ['new-item', 'new-voyager']) {
+    const html = read(`pages/${form}/index.html`), start = html.indexOf('const text=[');
+    const code = html.slice(start, html.indexOf('.join("\\n");', start) + 12);
+    const text = vm.runInNewContext(code + ';text', {
+      F: [['cat', 'Category'], ['timing', 'Release Timing']], $: id => ({value: id === 'timing' ? 'Two Weeks' : 'Theme'}),
+      p: 'Tank', s: 'Mage', t: 'a', t2: 'b', tc: [], tc2: [], q: 'One quirk', rt: 'Two Weeks', big: String});
+    assert.match(text, new RegExp(pattern, 'm'), form);
+  }
+});
+
+test('a poster drag the browser takes over for scrolling changes nothing', () => {
+  const html = read('pages/board/index.html'), start = html.indexOf('let slide=null;');
+  const listeners = {}, list = [{id: 'a', x: 50, prop: true}];
+  let saves = 0;
+  const ctx = {list, PX: {total: 100}, SPAN: 100, P: {addEventListener(k, f) { listeners[k] = f; }}, snap() {}, render() {},
+    save() { saves++; }, drainInbox() {}, clamp: (x, a, b) => Math.max(a, Math.min(x, b)), day: String, early: () => false, lines() {}};
+  vm.runInNewContext(html.slice(start, html.indexOf('P.addEventListener("keydown"', start)), ctx);
+  const poster = {dataset: {id: 'a'}, style: {}, classList: {add() {}, toggle() {}}, setPointerCapture() {}, querySelector: () => ({})};
+  const send = (type, clientX) => listeners[type]({type, clientX, pointerId: 1, target: {closest: () => poster}});
+  send('pointerdown', 0); send('pointermove', 20); assert.equal(list[0].x, 70);
+  send('pointercancel', 20);
+  assert.deepEqual([list[0].x, list[0].prop, saves], [50, true, 0]);
+  send('pointerdown', 0); send('pointermove', 20); send('pointerup', 20);
+  assert.deepEqual([list[0].x, saves], [70, 1]);
 });

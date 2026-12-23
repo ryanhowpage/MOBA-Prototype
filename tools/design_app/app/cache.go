@@ -124,6 +124,29 @@ func (c *cache) start(seed fs.FS) error {
 	return err
 }
 
+// download fetches one file. One dropped download must not undo a whole sync, so it tries up to three times.
+func (c *cache) download(name string, limit int64) (data []byte, err error) {
+	u := url.URL{Path: name}
+	for range 3 {
+		var res *http.Response
+		if res, err = c.client.Get(c.source + u.EscapedPath()); err != nil {
+			continue
+		}
+		data, err = io.ReadAll(io.LimitReader(res.Body, limit))
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			err = fmt.Errorf("%s: %s", name, res.Status)
+			if res.StatusCode < 500 {
+				return nil, err
+			}
+		}
+		if err == nil {
+			return data, nil
+		}
+	}
+	return nil, err
+}
+
 func (c *cache) serve(w http.ResponseWriter, r *http.Request) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -184,14 +207,10 @@ func (c *cache) syncPages() (bool, error) {
 		}
 		data, err := os.ReadFile(filepath.Join(c.root, old.Dir, local))
 		if err != nil || !verified(data, e) {
-			u := url.URL{Path: name}
-			res, err := c.client.Get(c.source + u.EscapedPath())
-			if err != nil {
+			if data, err = c.download(name, e.Size+1); err != nil {
 				return false, err
 			}
-			data, err = io.ReadAll(io.LimitReader(res.Body, e.Size+1))
-			res.Body.Close()
-			if res.StatusCode != 200 || err != nil || !verified(data, e) {
+			if !verified(data, e) {
 				return false, fmt.Errorf("could not verify %s", name)
 			}
 		}

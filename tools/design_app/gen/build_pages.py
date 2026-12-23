@@ -158,6 +158,54 @@ def refresh_art(out):
     save_page_data(path, source, start, end, data)
 
 
+def refresh_review_art(out):
+    """Voyager And Item Review: the ability icons of every kit."""
+    path = out / "review" / "index.html"
+    source, start, end, data = page_data(path)
+    for card in data["v"]:
+        portrait = card.get("por")
+        fill_voyager_art(card)
+        card["por"] = portrait  # The weekly rebuild already picked it.
+    save_page_data(path, source, start, end, data)
+
+
+def rework_icons(path):
+    """Voyager Rework Sheet: passive and ability icons next to voyagers.json, by "<Voyager file>_<key>".
+
+    A file of its own, so a Sync only downloads it again when the art changes."""
+    icons = {}
+    for name in json.loads(path.read_text(encoding="utf-8"))["files"]:
+        ident = name.removesuffix(".tres")
+        for key in ("passive", "q", "w", "e", "r"):
+            uri = art_uri(f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1", size=ABILITY_SIZE)
+            if uri:
+                icons[f"{ident}_{key}"] = uri
+    path.with_name("icons.json").write_text(json.dumps(icons), encoding="utf-8")
+
+
+ART_FILES = (  # folder, source type, name in the pages, format, size, quality
+    ("splash", ".jpg", ".jpg", "JPEG", (960, 540), 80),
+    ("portraits", ".png", ".webp", "WEBP", (96, 96), 82),
+    ("items", ".png", ".webp", "WEBP", (80, 80), 82),
+)
+
+
+def copy_art(out):
+    """Pictures the pages load as files: art/<folder>/<id>, shrunk when Pillow is installed (as they are otherwise)."""
+    for name, source, target, kind, size, quality in ART_FILES:
+        folder = out / "art" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        for path in sorted((ROOT / "art" / name).glob("*" + source)):
+            destination = folder / (path.stem + target)
+            try:
+                from PIL import Image
+                image = Image.open(path).convert("RGB" if kind == "JPEG" else "RGBA")
+                image.thumbnail(size, Image.LANCZOS)
+                image.save(destination, kind, quality=quality)
+            except ImportError:
+                shutil.copyfile(path, destination)
+
+
 def refresh_item_icons(icons, items=(), replace=True):
     """Item icons from DEV art/items/ for every icon key and every listed item
     (items added from a snapshot get one too). replace=False only fills gaps."""
@@ -324,6 +372,8 @@ def add_web_shell(out):
 
     The tab list comes from app/tabs.json, the same file the Windows app embeds."""
     shutil.copytree(APP / "web", out, dirs_exist_ok=True)
+    (out / "theme").mkdir(exist_ok=True)
+    shutil.copyfile(APP / "app/logo.svg", out / "theme/logo.svg")  # The Windows app embeds the same file.
     tabs = json.loads((APP / "app/tabs.json").read_text(encoding="utf-8"))
     shell = out / "index.html"
     source = shell.read_text(encoding="utf-8")
@@ -347,7 +397,7 @@ def refresh_class_counts(path):
     block = re.sub(r'\["(\w+)",\d+,', lambda m: f'["{m.group(1)}",{counts.get(m.group(1), 0)},', page[start:end])
     page = page[:start] + block + page[end:]
     page = re.sub(r"Class counts and theme examples come from the \d+ Voyagers on the DEV build as of [^.]*\.",
-                  f"Class counts come from the {sum(counts.values())} Voyagers on DEV and refresh with every DEV build; theme examples date from 30 Nov 2026.", page)
+                  f"Class counts come from the {sum(counts.values())} Voyagers on DEV and refresh with every DEV build; theme examples date from Nov 30, 2026.", page)
     path.write_text(page, encoding="utf-8")
 
 
@@ -378,9 +428,12 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
         if dev is not None:
             refresh_build_creator(out / "build-creator" / "index.html", dev, live)
     refresh_art(out)
+    refresh_review_art(out)
+    copy_art(out)
     # Rework sheets: after the codex refresh, so they pick up the fresh ability text and item icons.
     subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
                     out / "rework/voyagers.json", "--codex", out / "voyager-codex/index.html"], check=True)
+    rework_icons(out / "rework/voyagers.json")
     subprocess.run([sys.executable, APP / "gen/item_rework_data.py", ROOT,
                     out / "item-rework/items.json", out / "item-codex/index.html"], check=True)
     refresh_class_counts(out / "new-voyager/index.html")
