@@ -21,7 +21,7 @@ class Pieces extends MultiMeshInstance3D:
 	func _process(delta: float) -> void:
 		age += delta
 		if age > ends:
-			layers = 0
+			RiseFx.stop_drawing(self)
 			set_process(false)
 			return
 		mat.set_shader_parameter("age", age)
@@ -31,6 +31,13 @@ class Pieces extends MultiMeshInstance3D:
 ## red its delay and green its life, with a frame to spare.
 static func over_by(so_far: float, when: Color) -> float:
 	return maxf(so_far, when.r + maxf(when.g, 0.05) + 0.05)
+
+
+## Takes a burnt-out effect out of the picture, but not its children: embers
+## and smoke may still be flying. Never do that with `layers = 0`: Godot then
+## loses track of the lights that shone on it, and reports it when they go.
+static func stop_drawing(fx: GeometryInstance3D) -> void:
+	RenderingServer.instance_set_visible(fx.get_instance(), false)
 
 
 ## Raises `pieces` of `mesh` under `root` for `life` seconds each, colored

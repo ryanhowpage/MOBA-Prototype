@@ -134,7 +134,9 @@
 <script src="../bridge.js"></script>
 <script>
 {
-const CLS={Marksman:"#e2452b",Fighter:"#d98a00",Mage:"#7b4fe0",Assassin:"#c2338a",Tank:"#2f7d4f",Engage:"#1f8fbf",Warden:"#5a6b8c",Enchanter:"#1aa39a"};
+const CLS={Marksman:"#e2452b",Fighter:"#d98a00",Mage:"#7b4fe0",Assassin:"#c2338a",Tank:"#2f7d4f",Engage:"#1f8fbf",Warden:"#5a6b8c",Enchanter:"#1aa39a",
+ // design classes of the New Voyager form
+ Skirmisher:"#e8b84a",Juggernaut:"#7f9f3a",Siegebreaker:"#b06a3b",Battlemage:"#a86be8",Artillery:"#4f6fe0",Summoner:"#3fa86f",Controller:"#5aa9d6",Catcher:"#d9688a"};
 const START=Date.UTC(2026,11,1),END=Date.UTC(2027,11,31),DAY=864e5,SPAN=(END-START)/DAY;
 const BANDS=["Idea","Kit Sketched","Design PDF","Approved","Ready To Build"];
 const d=(y,m,dd)=>(Date.UTC(y,m-1,dd)-START)/DAY;
@@ -158,7 +160,6 @@ let list=SEED.map(o=>({...o})),hist=[],db=null,ref=null,saveT=null,lastJson="";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const RELEASED=new Set(["strafe","apogee","tminus","hab","summit","epoch","bivouac","zerus","payload","drogue","truss","umbra","kessler","vela","roche","sharkbite","geyser","coupler","hawser","stowaway","torque","klaxon"]);
 function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,64),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),...(o.plan&&typeof o.plan==="object"?{plan:Object.fromEntries([...fields.map(([key])=>key),"updated"].filter(key=>typeof o.plan[key]==="string").map(key=>[key,o.plan[key]]))}:{}),prop:!!o.prop,cls2:String(o.cls2||""),timing:String(o.timing||""),scrap:!!o.scrap,note:String(o.note||"").slice(0,120)})):null}
-$("legend").innerHTML=Object.entries(CLS).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("");
 $("acls").innerHTML=Object.keys(CLS).map(k=>`<option>${k}</option>`).join("");
 const B=$("board"),P=$("posters"),W=264,ROW=58,TOP=30;
 const CUP=[d(2027,3,12),d(2027,3,21)],AFTER_CUP=d(2027,3,22),early=o=>!o.scrap&&o.x<CUP[1];
@@ -225,6 +226,7 @@ $("views").addEventListener("click",e=>{if(e.target.dataset.view)setView(e.targe
 let sized=0;addEventListener("resize",()=>{clearTimeout(sized);sized=setTimeout(()=>{if(!drag&&!slide&&view!=="released")render()},120)});
 document.addEventListener("error",e=>{if(e.target.matches&&e.target.matches(".rc img"))e.target.remove()},true);
 function render(){
+ $("legend").innerHTML=Object.entries(CLS).filter(([k])=>list.some(o=>o.cls===k)).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("");
  const rows=list.slice().sort((a,b)=>(Number(!!a.scrap)-Number(!!b.scrap))||(a.x-b.x));
  $("rows").innerHTML=rows.map(o=>`<tr class="${o.scrap?"scrap":""}"><td><span class="dot" style="background:${CLS[o.cls]}"></span><b>${esc(o.name)}</b></td><td>${esc(both(o))}</td><td class="${early(o)?"hi":""}">${o.scrap?"To Be Scrapped":esc(fmt(o.x))}</td><td>${o.scrap?"":esc(band(o.y))+" ("+Math.round(o.y)+"%)"}</td><td><input data-note="${esc(o.id)}" value="${esc(o.note)}" maxlength="120" aria-label="Notes for ${esc(o.name)}"></td><td><button type="button" class="sm" data-kit="${esc(o.id)}">Kit</button>${SHEETS[o.id]?` <a class="btn sm" href="${SHEETS[o.id]}" target="_blank" rel="noopener">Sheet</a>`:""} <button type="button" class="sm" data-scrap="${esc(o.id)}">${o.scrap?"Restore":"Scrap"}</button> <button type="button" class="sm bad" data-del="${esc(o.id)}">Remove</button></td></tr>`).join("");
  renderPlan(rows);renderPick();
