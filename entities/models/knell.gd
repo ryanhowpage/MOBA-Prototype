@@ -184,8 +184,9 @@ func _pose(_delta: float) -> void:
 		swing += 1.15 * sin(_ring_time * RING_RATE - 0.5) * _ring_w
 		clap += 0.6 * sin(_ring_time * RING_RATE - 1.4) * _ring_w
 		glow += (3.0 + 2.0 * absf(beat)) * _ring_w
-	if time > 0.0 and not dying:
-		_plant_feet()
+	# A walk keeps its own smooth rise and fall; only a cast holds the whole foot up.
+	if w > 0.0 and not dying:
+		_plant_feet(w)
 	_cloth(lag, late, follow, w)
 	# The rest pose keeps the plain transforms: the mesh is fitted to them.
 	if time > 0.0 and not dying:
@@ -203,7 +204,7 @@ func _raise(k: float) -> void:
 
 func _cloth(lag: float, late: float, follow: float, w: float) -> void:
 	robe.rotation = Vector3(-0.07 * move_blend, 0.0, 0.05 * lag)
-	_panel.rotation = Vector3(-0.10 * move_blend - 0.10 * absf(lag) - 0.06 * w, 0.0, 0.05 * late)
+	_panel.rotation = Vector3(-0.10 * move_blend - 0.10 * lag * lag - 0.06 * w, 0.0, 0.05 * late)
 	_cords_l.rotation = Vector3(0.22 * late - 0.1 * follow, 0.0, 0.05 * lag)
 	_cords_r.rotation = Vector3(-0.22 * late - 0.1 * follow, 0.0, 0.05 * lag)
 	_lantern.rotation = Vector3(0.05 * late, 0.0, 0.05 * lag)
@@ -263,10 +264,10 @@ func _death_extra(d: float) -> void:
 
 ## Keeps both feet on or above the floor (the script's legs have no knees; the
 ## mesh folds its own).
-func _plant_feet() -> void:
+func _plant_feet(share: float) -> void:
 	if cast_key == "W" and cast_pulse > 0.0:
 		return
-	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
+	hips.position.y = lerpf(hips.position.y, maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r))), share)
 
 
 func _leg_reach(leg: Node3D) -> float:
