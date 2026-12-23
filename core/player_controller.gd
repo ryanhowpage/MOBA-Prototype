@@ -578,7 +578,7 @@ func _process(_delta: float) -> void:
 		return
 	if Audio.settings_open():
 		return
-	if champ.is_charging() and champ.abilities[champ.charging_key].kind == "ram" and cam != null \
+	if champ.is_charging() and champ.abilities[champ.charging_key].kind in ["ram", "kit"] and cam != null \
 			and Input.is_action_pressed("ability_" + champ.charging_key.to_lower()):
 		champ.update_charge_aim(cam.mouse_ground_point())
 	# Channeling a beam (Quasar's ultimate): the beam follows the cursor.

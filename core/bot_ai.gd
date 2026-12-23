@@ -1329,6 +1329,11 @@ func _pick_enemy():
 		var d: float = Game.flat_dist(champ.global_position, e.global_position)
 		if d > awareness_range:
 			continue
+		# Leave a sleeping Voyager asleep, unless this bot can finish it.
+		if e.is_asleep() and e.sleep_time > 0.3 and _burst(e, 2.0) < e.hp + e.shield:
+			if champ.attack_target == e:
+				champ.attack_target = null
+			continue
 		var reach: float = champ.attack_range + champ.radius + e.radius
 		# Effective HP favors squishier targets. In reach, also prioritize
 		# a wounded Voyager without discounting the cost of a tower dive.

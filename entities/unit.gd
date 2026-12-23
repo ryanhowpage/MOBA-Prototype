@@ -284,6 +284,9 @@ var energy_cut_time := 0.0
 var fright_time := 0.0
 var fright_from := Vector3.ZERO
 var fright_dir := Vector3.ZERO
+## Share of extra damage it takes from everyone until the fright ends. Set it
+## after apply_fright, which clears it.
+var fright_frail := 0.0
 ## Asleep: stunned until sleep_time runs out or a hit wakes it. After waking it
 ## can't be put to sleep again until sleep_immune_until (match time).
 var sleep_time := 0.0
@@ -385,6 +388,7 @@ var _bypass_goal := Vector3.INF
 var _bypass_radius := -1.0
 var _bypass_group := PackedInt32Array()
 var _shield_fill: MeshInstance3D
+var _owed_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
 var _clear_version := -1
@@ -922,6 +926,8 @@ func _modified_damage(amount: float, src) -> float:
 		amount *= AirlockKit.damage_mult(src, self)
 	if belay_time > 0.0:
 		amount *= 0.8
+	if fright_time > 0.0:
+		amount *= 1.0 + fright_frail
 	if src != null and not _taking_redirect:
 		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
@@ -1248,6 +1254,7 @@ func apply_fright(src, duration: float, dir := Vector3.ZERO) -> bool:
 	fright_from = src.global_position
 	fright_dir = Vector3(dir.x, 0.0, dir.z).normalized() if not dir.is_zero_approx() else Vector3.ZERO
 	fright_time = maxf(fright_time, cc_duration(duration))
+	fright_frail = 0.0
 	cancel_attack()
 	_on_fright()
 	mark_cc(src, fright_time, true)
@@ -2135,6 +2142,18 @@ func _update_bar() -> void:
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
+	var owed := minf(owed_health(), hp) / max_hp
+	if owed > 0.0 and _owed_fill == null:
+		_owed_fill = MeshInstance3D.new()
+		var oq := QuadMesh.new()
+		oq.size = Vector2(bar_width, 0.13)
+		_owed_fill.mesh = oq
+		_owed_fill.material_override = make_overlay_mat(Color(0, 0, 0, 0.55), bar_priority + 2)
+		_bar_root.add_child(_owed_fill)
+	if _owed_fill != null:
+		_owed_fill.visible = owed > 0.0
+		_owed_fill.scale.x = maxf(owed, 0.001)
+		_owed_fill.position.x = -bar_width * 0.5 + bar_width * (health_ratio - owed * 0.5)
 	if shield > 0.0:
 		var s := clampf(shield / max_hp, 0.0, 1.0 - health_ratio)
 		_shield_fill.visible = s > 0.0
@@ -2142,6 +2161,12 @@ func _update_bar() -> void:
 		_shield_fill.position.x = -bar_width * 0.5 + bar_width * health_ratio + bar_width * s * 0.5
 	else:
 		_shield_fill.visible = false
+
+
+## Health this unit is about to lose (a kit that puts damage off): the dark end
+## of its bar.
+func owed_health() -> float:
+	return 0.0
 
 
 func _bar_color() -> Color:

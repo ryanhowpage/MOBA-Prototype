@@ -53,6 +53,8 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 
 static func cost_text(a: AbilityData, rank := 0, uses_mana := true) -> String:
 	var cooldown := "Cooldown %s s" % _ranked(a, "cooldown", "cooldown_per_rank", rank)
+	if a.cost_label != "":
+		return "%s    %s" % [VoyagerKit.cost_of(a, rank), cooldown]
 	if not uses_mana or a.kind in SharkbiteKit.KINDS:
 		return cooldown
 	return "Mana %s    %s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), cooldown]
