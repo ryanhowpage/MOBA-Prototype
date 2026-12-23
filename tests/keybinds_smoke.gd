@@ -123,17 +123,20 @@ func _run() -> void:
 			"B switches the broadcast overlay, in the Spectator keys")
 	_check(Keybinds.scope_of("spectate_vision") == "spectate" and Keybinds.conflict("spectate_vision", Keybinds.binding("ping")) == "",
 			"spectate keys are their own scope: V is vision and ping without a clash")
-	Keybinds.bind("ping", 0, _ev(KEY_J), false)
+	Keybinds.bind("ping", 0, _ev(KEY_M), false)
 	Keybinds.bind("scoreboard", 0, _ev(KEY_K), false)
 	_check(Keybinds.label("spectate_vision") == "V" and Keybinds.label("spectate_scoreboard") == "Tab",
 			"rebinding the player's ping and scoreboard leaves the spectator's keys alone")
 	var note := Keybinds.bind("spectate_vision", 0, _ev(KEY_J), false)
-	_check(_phys("spectate_vision") == KEY_J and _phys("ping") == KEY_J and note == "",
+	_check(_phys("spectate_vision") == KEY_V and note.contains("reserved for replay controls"),
+			"J is refused with the reason and leaves V bound (%s)" % note)
+	note = Keybinds.bind("spectate_vision", 0, _ev(KEY_M), false)
+	_check(_phys("spectate_vision") == KEY_M and _phys("ping") == KEY_M and note == "",
 			"a spectate key can take a key the player uses (%s)" % note)
-	note = Keybinds.bind("spectate_director", 0, _ev(KEY_J), false)
-	_check(_phys("spectate_director") == KEY_J and _phys("spectate_vision") == KEY_O and note.contains("Vision"),
+	note = Keybinds.bind("spectate_director", 0, _ev(KEY_M), false)
+	_check(_phys("spectate_director") == KEY_M and _phys("spectate_vision") == KEY_O and note.contains("Vision"),
 			"two spectate keys swap like any other (%s)" % note)
-	_check(Keybinds.pressed(_ev(KEY_J), "spectate_director") and not Keybinds.pressed(_ev(KEY_J), "spectate_vision"),
+	_check(Keybinds.pressed(_ev(KEY_M), "spectate_director") and not Keybinds.pressed(_ev(KEY_M), "spectate_vision"),
 			"the swapped key presses the new action")
 	for a in ["ping", "scoreboard", "spectate_vision", "spectate_director"]:
 		Keybinds.reset_action(a, false)
