@@ -61,9 +61,6 @@ const CORRECTION_FAST := 28.0
 ## after the moment it should show (path_offset).
 const MATCH_EARLIER := 0.07
 const MATCH_LATER := 0.05
-## Round trip measurements kept for _round_trip, and the seconds between them.
-const RTT_SAMPLES := 9
-const RTT_SAMPLE_TIME := 0.25
 ## Seconds of our champion's drawn positions kept to compare with snapshots.
 const HISTORY_TIME := 1.0
 
@@ -95,9 +92,6 @@ var _history: Array = []
 ## Server position minus where we were drawn when the server was there,
 ## still to be eased out.
 var _correction := Vector3.ZERO
-## The latest round trip measurements in ms, oldest first (_round_trip).
-var _rtt_samples: Array[float] = []
-var _rtt_sampled_usec := 0
 ## 5v5 props drawn from the server's props message.
 var _ruins: Array = []
 var _drop: SalvageDrop = null
@@ -494,27 +488,11 @@ func _move_player(delta: float) -> void:
 ## path we drew around that time; the difference is eased out over the next
 ## frames (_move_player), which keeps prediction honest without jerks.
 func _reconcile(server: Vector3) -> void:
-	var lag := (_round_trip() + 500.0 / float(Engine.physics_ticks_per_second)) * 1000.0
+	var lag := (net.steady_round_trip_ms() + 500.0 / float(Engine.physics_ticks_per_second)) * 1000.0
 	if player.has_method("order_delay"):
 		lag += player.order_delay() * 1000000.0  # a move held after a swing
 	var off := path_offset(_history, server, Time.get_ticks_usec() - int(lag), player.global_position)
 	_correction = off if off.length() > CORRECTION_DEADBAND else Vector3.ZERO
-
-
-## The round trip in ms: the median of the latest measurements, one every
-## RTT_SAMPLE_TIME. The connection's own running average stays high for many
-## seconds after one slow moment (loading, a hitch), and a wrong round trip
-## drags our champion sideways at every turn.
-func _round_trip() -> float:
-	var now := Time.get_ticks_usec()
-	if _rtt_samples.is_empty() or now - _rtt_sampled_usec >= int(RTT_SAMPLE_TIME * 1000000.0):
-		_rtt_sampled_usec = now
-		_rtt_samples.append(net.last_round_trip_ms())
-		if _rtt_samples.size() > RTT_SAMPLES:
-			_rtt_samples.pop_front()
-	var sorted := _rtt_samples.duplicate()
-	sorted.sort()
-	return sorted[sorted.size() / 2]
 
 
 ## How far `server` is from the path in `history` ([usec, Vector3], oldest
