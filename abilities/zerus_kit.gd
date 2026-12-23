@@ -495,7 +495,8 @@ func present(c) -> void:
 			continue
 		var id := Vector3(f.pos.x, f.end, f.pos.z)
 		active[id] = true
-		if not _rings.has(id):
+		# A jump in a replay clears the map, rings included.
+		if not is_instance_valid(_rings.get(id)):
 			var ring := ZerusFx.DustField.new()
 			ring.name = "ZerusField"
 			Game.world.add_child(ring)
@@ -504,7 +505,8 @@ func present(c) -> void:
 			_rings[id] = ring
 	for id in _rings.keys():
 		if not active.has(id):
-			_rings[id].queue_free()
+			if is_instance_valid(_rings[id]):
+				_rings[id].queue_free()
 			_rings.erase(id)
 
 	var target = tether.get("target")
