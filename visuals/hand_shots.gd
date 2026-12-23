@@ -39,6 +39,7 @@ const ROWS := {
 	"ansible": ["hand", FINGERS, 1.1],
 	"cadence": ["_lyre", Vector3(0, 0.2, 0), 1.2],
 	"lodestar": ["hand", FINGERS, 1.3],
+	"torpor": ["hand", FINGERS, 1.1],
 }
 ## The way a bolt's trail runs: Y along it, from the nose back.
 const BACK := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))

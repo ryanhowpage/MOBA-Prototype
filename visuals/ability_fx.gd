@@ -89,6 +89,8 @@ const MOTIFS := {
 	"icebelt": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -0.4, 0), "size": 0.17, "life": 1.1, "speed": 1.3, "spin": true, "damping": 0.6},
 	# Gyre: cloud rings flung outward in a spin.
 	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
+	# Torpor: wing scales that hang in the air and sink, with a flake among them.
+	"wingdust": {"tex": "petal", "tex2": "flake", "g": Vector3(0, -0.8, 0), "size": 0.11, "life": 1.3, "speed": 0.7, "spin": true, "damping": 1.2},
 	# Cinder: hot streaks of slag that fall fast.
 	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
 	# Photon: fast prism shards of light. Albedo: broad white glare frames.

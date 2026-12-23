@@ -59,6 +59,7 @@ const VOYAGERS := {
 	"compactor": "industry",
 	"matriarch": "nebula",
 	"wingman": "pilots",
+	"torpor": "ice",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -123,6 +124,7 @@ const OWN := {
 	"matriarch": [Color("8B8794"), Color("5D5968"), Color("A8432F"), 0.9, Color("C9A6FF")],
 	# Batch 12.
 	"wingman": [Color("F2DFB4"), Color("2B2E35"), Color("FFB866"), 0.45, Color("C4561C")],    # racing cream, burnt orange
+	"torpor": [Color("E6E2D6"), Color("3E4A52"), Color("BFF5E2"), 0.9, Color("8FCDB9")],     # moth white, slate, mint
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
@@ -137,6 +139,7 @@ const SURFACE := {
 	"sharkbite": "scale", "flashpoint": "canvas",
 	"sapper": "quilt", "airlock": "plates", "launchpad": "brushed", "flyby": "carbon",
 	"compactor": "brushed",
+	"torpor": "frost",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {

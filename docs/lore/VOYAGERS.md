@@ -994,6 +994,21 @@ In 3811 the ice mine at Serenity Well cut the Wayfinder's reserve water from tha
 
 **Ties:** Bivouac thawed him out; Summit and Capcom share a ship with him.
 
+## Torpor, The Winter Moth
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Warden | Drifter | Vault Two-Eleven on Hibern, Nivalis | None yet |
+
+**In-game lore:** A winter moth from the ice moon Skadi. For eleven days she beat her wings over ninety freezing sleepers to keep them alive, and she has watched over people ever since.
+
+Winter moths are native to Skadi, one of the fourteen ice moons of Hibern where Nivalis lives. They sleep through 150-year winters, and the dust on their wings slows the heart of anything that breathes it to four beats a minute. Vault keepers have mixed it into the air of the sleeper vaults (the frozen halls where most of Nivalis waits out the winter) since 3021, because it lets a sleeper last twice as long on the same power.
+
+In November 3809 the Solar Tribe lit an artificial sun beside Hibern. The thaw cut power to Vault Two-Eleven, and ninety sleepers began to wake in halls with no heat and no food. Torpor was roosting in the vault's roof, awake 140 years early herself. She beat her wings over the ninety for eleven days without stopping, until keeper Sigrun Hald restored the power. All ninety lived. Hald gave her the vault's key, and she has kept watch over people ever since.
+
+**Ties:** Keeper Sigrun Hald gave her the vault's key; the ninety sleepers she kept alive still send word every year.
+
+
 ## Torque, The Drill Rig
 
 | Class | Faction | Base | Bonds |

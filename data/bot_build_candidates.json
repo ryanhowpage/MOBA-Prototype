@@ -7316,6 +7316,86 @@
       "recommended": false
     }
   ],
+  "torpor": [
+    {
+      "id": "f88bed9141d034d8",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "blazing_codex",
+        "couriers_halo",
+        "signal_jammer"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "8b4c00c3e1bbfb87",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "zenith_orb",
+        "signal_jammer",
+        "nebula_veil",
+        "hardlight_cocoon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "d53de7d80e2c7b0e",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "zenith_orb",
+        "signal_jammer",
+        "arc_cartridge",
+        "hardlight_cocoon"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "65d1c52a4b1c037f",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "fracture_emitter",
+        "couriers_halo",
+        "signal_jammer"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "84edd2aacd52e921",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "blazing_codex",
+        "ion_lance",
+        "signal_jammer"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "6040d8a306e51c12",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "blazing_codex",
+        "coolant_halo",
+        "signal_jammer"
+      ],
+      "recommended": false
+    }
+  ],
   "torque": [
     {
       "id": "ca521ecaa73f27ed",
