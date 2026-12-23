@@ -277,8 +277,9 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 
 ## An objective pit: a sunken hex pad with a glowing neutral rim and a label.
 ## The Relay gate's pit (`relay`) gets the Relay floor (the same plate as the
-## arena, see RelayArena.floor_material) and a raised outer lip, so it never
-## reads as lane or jungle deck. Both are visual only: units walk over them.
+## arena, see RelayArena.floor_material), the Salvage drones' pit a scrapyard
+## floor (PrimeLook.salvage_material), and both a raised outer lip, so they
+## never read as lane or jungle deck. All visual only: units walk over them.
 static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay := false) -> void:
 	var pad := MeshInstance3D.new()
 	var hex := CylinderMesh.new()
@@ -288,11 +289,12 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	hex.height = 0.04
 	pad.mesh = hex
 	pad.position = pos + Vector3(0, 0.02, 0)
-	pad.material_override = RelayArena.floor_material(r, true) if relay else Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
-	if relay:
-		pad.name = "RelayPitFloor"
-		_pit_lip(parent, pos, r)
+	pad.material_override = RelayArena.floor_material(r, true) if relay else PrimeLook.salvage_material(r)
+	pad.name = "RelayPitFloor" if relay else "SalvagePitFloor"
+	_pit_lip(parent, pos, r, "RelayPitEdge" if relay else "SalvagePitEdge")
 	parent.add_child(pad)
+	if not relay:
+		PrimeLook.scrap(parent, pos, r)
 
 	var rim := MeshInstance3D.new()
 	var ring := TorusMesh.new()
@@ -328,11 +330,11 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	parent.add_child(l)
 
 
-## The Relay gate pit's edge: a low hex lip just outside the pad, its top
-## glowing, so the pit reads as sunk into the deck. Visual only.
-static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
+## A pit's edge: a low hex lip just outside the pad, its top glowing, so the
+## pit reads as sunk into the deck. Visual only.
+static func _pit_lip(parent: Node3D, pos: Vector3, r: float, node_name: String) -> void:
 	var lip := MeshInstance3D.new()
-	lip.name = "RelayPitEdge"
+	lip.name = node_name
 	var ring := TorusMesh.new()
 	ring.ring_segments = 6
 	ring.rings = 6

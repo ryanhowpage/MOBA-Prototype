@@ -237,6 +237,16 @@ func _run_offline() -> void:
 	_check(main.get_children().filter(func(n): return n is PingMarker).size() == markers_before, "enemy pings draw nothing for us")
 	_check(pings.for_team(me.team).all(func(p): return p.team == me.team), "the minimap only gets our team's pings")
 
+	# A ping on empty jungle floor names its quarter (Relay Prime).
+	var quarters := {Vector3(-37, 0, 12): "Drill Yard", Vector3(-12, 0, 37): "Cargo Deck", Vector3(37, 0, -12): "Tank Farm", Vector3(12, 0, -37): "Dish Field"}
+	for q: Vector3 in quarters:
+		_check(Pings.place_name(q) == quarters[q], "%s is in the %s (%s)" % [q, quarters[q], Pings.place_name(q)])
+	var core_spot: Vector2 = (Game.map_info["layout"] as MapLayout).core
+	for q: Vector3 in [Vector3.ZERO, Vector3(20, 0, 20), Vector3(-20, 0, 20), Vector3(core_spot.x, 0, core_spot.y), Vector3(200, 0, -10)]:
+		_check(Pings.place_name(q) == "", "no quarter name on a lane, in the river, in a base or off the map (%s: '%s')" % [q, Pings.place_name(q)])
+	var warned := pings.place(me.team, Pings.DANGER, Vector3(-37, 0, 12), "Mate")
+	_check(Pings.feed_text(warned) == "Mate  Danger: Drill Yard", "the feed says where the danger is (%s)" % Pings.feed_text(warned))
+
 	# Bots answer.
 	await _wait(pings.rules.lifetime + 0.2)
 	var bots: Array = main.get_children().filter(func(n): return n is BotAI and n.champ.team == me.team)

@@ -337,7 +337,8 @@ func since(serial: int, team: int) -> Array:
 
 
 ## Name of the unit `team` can see nearest `pos` (within name_radius), for
-## "Danger: Beepis". Empty when there is none. `by` (the pinger) is skipped.
+## "Danger: Beepis", else of the jungle quarter `pos` is in ("Danger: Drill
+## Yard"). Empty when there is neither. `by` (the pinger) is skipped.
 func label_near(team: int, pos: Vector3, by = null) -> String:
 	var best = null
 	var best_d: float = rules.name_radius
@@ -353,10 +354,47 @@ func label_near(team: int, pos: Vector3, by = null) -> String:
 			best_d = d
 			best = u
 	if best == null:
-		return ""
+		return place_name(pos)
 	if best.is_champion and best.team == team and best != by:
 		return best.unit_name + " (ally)"
 	return best.unit_name
+
+
+## The jungle quarter `pos` is in, on a map that names them (Relay Prime,
+## MapLayout.quarter_names); "" on a lane, in the river, in a base or on
+## other maps.
+static func place_name(pos: Vector3) -> String:
+	var layout := Game.map_info.get("layout") as MapLayout
+	if layout == null or layout.quarter_names.size() < 4 or layout is TriangleLayout:
+		return ""
+	var p := Vector2(pos.x, pos.z)
+	if absf(p.x - p.y) * 0.70710678 < layout.river_width * 0.5:
+		return ""
+	for l in Game.lanes:
+		if l.distance_to(pos) < l.width * 0.5:
+			return ""
+	for t in Game.teams():
+		if Game.flat_dist(pos, layout.world(layout.base_center(), t)) < layout.base_wall_radius:
+			return ""
+	# Between the rim and a side lane is no one's jungle.
+	if Game.lanes.size() == 3 and not Geometry2D.is_point_in_polygon(p, _side_lane_loop()):
+		return ""
+	# The order Terrain._quadrants copies blue's west quarter in.
+	var blue := p.x < p.y
+	if p.x + p.y < 0.0:
+		return layout.quarter_names[0 if blue else 3]
+	return layout.quarter_names[1 if blue else 2]
+
+
+## The ground the top and bottom lanes go round, as one polygon.
+static func _side_lane_loop() -> PackedVector2Array:
+	var loop := PackedVector2Array()
+	for q in Game.lanes[0].points:
+		loop.append(Vector2(q.x, q.z))
+	var back: PackedVector3Array = Game.lanes[2].points
+	for i in range(back.size() - 1, -1, -1):
+		loop.append(Vector2(back[i].x, back[i].z))
+	return loop
 
 
 static func feed_text(ping: Dictionary) -> String:
