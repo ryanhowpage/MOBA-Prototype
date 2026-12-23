@@ -26,6 +26,8 @@ const MAX_BODY_JOLT := 20.0
 const MAX_PART_JOLT := 40.0
 ## Parts that blink or tick on purpose.
 const JOLT_EXEMPT := {"umbra": ["_stars"], "sable": ["_specks"], "epoch": ["_core_mesh", "halo_minute"], "ion": ["_arc"], "coil": ["_arc"]}
+## Walk on four legs kept in `_legs`, with soles in `_feet` and a BEAT.
+const ON_FOUR := ["matriarch", "tardigrade"]
 
 var _failures := 0
 
@@ -69,6 +71,10 @@ func _walk(n: String, data: ChampionData, speed: float) -> void:
 	var m := _spawn(data)
 	if n == "geyser":
 		_walk_crawler(n, m, speed)
+		m.free()
+		return
+	if n in ON_FOUR:
+		_walk_on_four(n, m, speed)
 		m.free()
 		return
 	var walked := 0.0
@@ -167,6 +173,45 @@ func _walk_crawler(n: String, m: ChampionModel, speed: float) -> void:
 		_check(cadence >= MIN_CADENCE and cadence <= MAX_CADENCE, "%s at a normal walk takes %.1f steps a second" % [n, cadence])
 
 
+## Four legs that keep their own time: each planted foot stays put while the
+## body passes over it, and there is always one on the ground.
+func _walk_on_four(n: String, m: ChampionModel, speed: float) -> void:
+	var feet: Array = m.get("_feet")
+	var before := []
+	var slip := 0.0
+	var planted_way := 0.0
+	var fewest := feet.size()
+	var steps := 0
+	var last_sign := 0.0
+	for i in int(3.0 / DT):
+		m.position.z += speed * DT
+		m.update_state(DT, speed, speed, false, false)
+		var now := []
+		var down := 0
+		for k in feet.size():
+			var at: Vector3 = feet[k].global_position
+			var on: bool = m.leg_pose(TAU * m.BEAT[k]).y <= 0.0
+			now.append([at, on])
+			down += int(on)
+			if on and i > int(1.0 / DT) and before[k][1]:
+				slip += absf(at.z - before[k][0].z)
+				planted_way += speed * DT
+		before = now
+		if i <= int(1.0 / DT):
+			continue
+		fewest = mini(fewest, down)
+		var s := signf(sin(m.gait_phase))
+		if s != last_sign and last_sign != 0.0:
+			steps += 1
+		last_sign = s
+	_check(fewest >= 1, "%s at %.1f m/s always has a foot down (%d)" % [n, speed, fewest])
+	var ratio := slip / maxf(planted_way, 0.001)
+	_check(ratio <= MAX_SLIP + 1.0 - 1.0 / m.step_scale, "%s at %.1f m/s keeps its planted feet still (slip %.0f%% of distance)" % [n, speed, ratio * 100.0])
+	if is_equal_approx(speed, 3.8):
+		var cadence := steps / 2.0
+		_check(cadence >= MIN_CADENCE and cadence <= MAX_CADENCE, "%s at a normal walk takes %.1f steps a second" % [n, cadence])
+
+
 ## Walks at `speed` and measures how suddenly the sculpted body and each of
 ## its parts change speed from one frame to the next.
 func _smooth(n: String, data: ChampionData, speed: float) -> void:
@@ -184,8 +229,10 @@ func _smooth(n: String, data: ChampionData, speed: float) -> void:
 			continue
 		var row := PackedVector3Array()
 		for b in count:
-			# A point off the joint shows turning as well.
-			row.append(body.skeleton.get_bone_pose(b) * (body.joint_at[b] + Vector3.ONE * 0.15))
+			# A point off the joint shows turning as well. Legs that are
+			# plain parts have their joint at their own pivot.
+			var joint: Vector3 = Vector3.ZERO if n in ON_FOUR and body.kinds[b] == "" else body.joint_at[b]
+			row.append(body.skeleton.get_bone_pose(b) * (joint + Vector3.ONE * 0.15))
 		points.append(row)
 	var rises: Array[float] = []
 	var worst := 0.0

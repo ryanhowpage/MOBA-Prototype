@@ -24,6 +24,11 @@ const HUSK := Color("8A8050")
 const STRAP := Color("C4561A")
 const CLAW := Color("E9DCB4")
 const HIP := 0.42
+## When each leg steps, as a share of the stride: diagonal pairs.
+const BEAT: Array[float] = [0.0, 0.5, 0.5, 0.0]
+## How much of the ground he covers each planted foot takes up. The rest is
+## slip: a full stride would fold legs this short flat.
+const TREAD := 0.73
 ## Middle and radius of the rolled-up ball.
 const BALL_Y := 0.53
 const BALL_R := 0.53
@@ -44,6 +49,8 @@ var _arms: Array[Node3D] = []
 var _fores: Array[Node3D] = []
 ## Middle left, middle right, back left, back right.
 var _legs: Array[Node3D] = []
+## The sole of each leg: walk_cycle_smoke measures them against the ground.
+var _feet: Array[Node3D] = []
 var _ball: Node3D
 var _husk: Node3D
 var _beacon_mat: StandardMaterial3D
@@ -139,10 +146,12 @@ func _build() -> void:
 	_whisker_r = pivot(_at(-0.13, -0.81, 1.55) - head_at, head)
 	_pack_l = pivot(_at(0.54, 0.56, 0.96) - body_at, _body)
 	_pack_r = pivot(_at(-0.54, 0.56, 0.96) - body_at, _body)
+	for i in 4:
+		_feet.append(pivot(_sole(i), _legs[i]))
 	motion_body = _chest
 	motion_style({
 		"breath_rate": 1.0, "breath": 0.8, "sway_rate": 0.42, "sway": 0.7,
-		"fidget": "stretch", "fidget_every": 8.6, "fidget_len": 2.1,
+		"fidget": "dip", "fidget_every": 8.6, "fidget_len": 2.1,
 		"bounce": 0.35, "hip_roll": 0.8, "swagger": 1.5, "nod": 0.35,
 		"atk_lean": 1.1, "atk_follow": 2.9,
 		"cast_snap": 2.4, "cast_accent": "hop", "cast_amp": 0.6,
@@ -235,9 +244,13 @@ func _pose(delta: float) -> void:
 	# Legs: diagonal pairs.
 	for i in 4:
 		var side := 1.0 if i % 2 == 0 else -1.0
-		var lp := leg_pose(0.0 if i in [0, 3] else PI)
-		_legs[i].rotation = Vector3(lp.x * 0.85, 0.0, 0.0)
-		_legs[i].position = _leg_rest(i) + Vector3(0, lp.y * 0.09, 0)
+		var lp := leg_pose(TAU * BEAT[i])
+		# Swing the sole back under him, and let the hip give so it stays on the
+		# floor.
+		var sole := _sole(i)
+		var swing := lp.x * hip_height * TREAD / Vector2(sole.z, sole.y).length()
+		_legs[i].rotation = Vector3(swing, 0.0, 0.0)
+		_legs[i].position = _leg_rest(i) + Vector3(0, sole.y * (1.0 - cos(swing)) + sole.z * sin(swing) + lp.y * 0.09, 0)
 		_legs[i].rotation.z = 0.1 * lp.y * side
 	# Attack: rears up and rakes one side's claws down and across.
 	var wind := ease01(windup_blend) * (1.0 - ease01(attack_kick * 3.0))
@@ -351,6 +364,12 @@ func _slosh(w: float, beat: float) -> void:
 func _leg_rest(i: int) -> Vector3:
 	var side := 1.0 if i % 2 == 0 else -1.0
 	return _at(0.34 * side, 0.45, 0.5) if i < 2 else _at(0.22 * side, 1.05, 0.44)
+
+
+## Where leg `i` meets the floor, from its hip.
+func _sole(i: int) -> Vector3:
+	var side := 1.0 if i % 2 == 0 else -1.0
+	return (_at(0.56 * side, 0.4, 0.13) if i < 2 else _at(0.36 * side, 1.12, 0.12)) - _leg_rest(i)
 
 
 ## Death: he rears with his arms up, keels over on his side with a bounce, and
