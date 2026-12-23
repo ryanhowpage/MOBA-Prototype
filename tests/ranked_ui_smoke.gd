@@ -123,6 +123,14 @@ func _run() -> void:
 	_check(_client._joining == "" and overlay._bar.visible and overlay._bar_button.text == "Rejoin", "a running match offers Rejoin")
 	_give(answer({"queue": {"state": "starting", "until": 0, "accepted": true, "count": 10, "needed": 10}}))
 	_check(overlay._found.visible and not overlay._accept.visible, "the server is starting")
+	_client._at -= 11000
+	overlay._show_state()
+	var back := overlay._found.find_child("RankedBack", true, false) as Button
+	_check(back != null and back.is_visible_in_tree(), "W8: stalled start has a way out")
+	if back != null:
+		back.pressed.emit()
+		overlay._show_state()
+		_check(not overlay._found.visible and _client._expecting, "W8: dismissal keeps polling for a ready match")
 	_give(answer({"queue": {"state": "ready", "match": "m", "address": "127.0.0.1:9"}}))
 	_check(_client._joining == "127.0.0.1:9", "a match we accepted is joined by itself")
 	_menu.open_profile()
