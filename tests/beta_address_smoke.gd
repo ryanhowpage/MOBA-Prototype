@@ -44,6 +44,8 @@ func _run() -> void:
 	_check(MainMenu.starts_on_live("") and not MainMenu.starts_on_live("10.0.0.9") and not MainMenu.starts_on_live(MainMenu.LIVE_SERVER),
 		"main client: only an empty address starts on LIVE by itself")
 	_check(MainMenu.OLD_LIVE_SERVERS.all(MainMenu.starts_on_live), "main client: a saved old LIVE address gives way to the new one")
+	_check(([MainMenu.LIVE_SERVER, MainMenu.BETA_SERVER] + MainMenu.OLD_LIVE_SERVERS).all(func(ip): return Social.official(ip + ":7777"))
+		and not Social.official("10.0.0.9:7777"), "friends can join a lobby on the new, the old and the DEV server without an invite")
 	var probe: Node = await _open_menu()
 	if not probe._is_beta_client():
 		probe.queue_free()
