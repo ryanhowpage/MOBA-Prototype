@@ -140,8 +140,8 @@ func TestDeleteAccount(t *testing.T) {
 		t.Fatal("late chat", lines, e)
 	}
 	// The row of someone who had left early, with a card.
-	raw, e := forgetInResult([]byte(`{"n":12345678901234567,"teams":[{"players":[{"account":"x","name":"Vesper","human":false,"card":["creator","note",3]},{"account":"y","card":["k"]}]}]}`), "x")
-	if e != nil || string(raw) != `{"n":12345678901234567,"teams":[{"players":[{"account":"","deleted":true,"human":false,"name":"Vesper"},{"account":"y","card":["k"]}]}]}` {
+	raw, e := forgetInResult([]byte(`{"n":12345678901234567,"ranked":{"away":{"x":40,"y":2}},"teams":[{"players":[{"account":"x","name":"Vesper","human":false,"card":["creator","note",3]},{"account":"y","card":["k"]}]}]}`), "x")
+	if e != nil || string(raw) != `{"n":12345678901234567,"ranked":{"away":{"y":2}},"teams":[{"players":[{"account":"","deleted":true,"human":false,"name":"Vesper"},{"account":"y","card":["k"]}]}]}` {
 		t.Fatal(string(raw), e)
 	}
 	if len(f.sync(b, fields{"status": "menu"}).Friends) != 0 {

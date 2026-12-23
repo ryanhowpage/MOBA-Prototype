@@ -168,6 +168,7 @@ func forgetAccount(v any, id string) {
 			v["deleted"] = true
 			delete(v, "card")
 		}
+		delete(v, id) // a queue match keeps its seconds away by account
 		for key, value := range v {
 			if value == any(id) {
 				v[key] = ""
