@@ -131,7 +131,18 @@ var _last_tail_r: Transform3D
 var _last_band: Basis
 var _last_ring: Transform3D
 var _previous_pulse := 0.0
-var _interrupt := Vector3.ZERO
+const BLEND := 0.13
+var _joints: Array[Node3D] = []
+var _from: Array[Transform3D] = []
+var _blend_left := 0.0
+
+
+func _remember() -> void:
+	if _joints.is_empty():
+		_joints.assign([hips, torso, head, arm_l, arm_r, leg_l, leg_r, _halo])
+		_from.resize(_joints.size())
+	for i in _joints.size():
+		_from[i] = _joints[i].transform
 
 
 func _pose(delta: float) -> void:
@@ -148,10 +159,13 @@ func _pose(delta: float) -> void:
 			_last_tail_r = _tail_r.transform
 			_last_band = _band.basis
 			_last_ring = hips.transform * torso.transform * _halo.transform
+			_blend_left = 0.0
+			_previous_pulse = 0.0
 		return
-	# Carry only the interrupted displacement through the next cast's entry.
-	if cast_pulse > _previous_pulse:
-		_interrupt = hips.position if _previous_pulse > 0.0 else Vector3.ZERO
+	# A cast that cuts into a swing or another cast starts from that pose.
+	if cast_pulse > _previous_pulse and (_previous_pulse > 0.0 or windup_blend > 0.0 or attack_kick > 0.0):
+		_remember()
+		_blend_left = BLEND
 	_previous_pulse = cast_pulse
 	pose_humanoid()
 	var run := minf(stride_scale, 1.0)
@@ -301,9 +315,6 @@ func _pose(delta: float) -> void:
 				clock_rate += 34.0 * grip
 				glow += 2.6 * grip
 
-		if t < 0.12 and _interrupt != Vector3.ZERO:
-			hips.position = _interrupt.lerp(hips.position, ease01(t / 0.12))
-
 	# Return Path took the ring: gone from his back until it is home.
 	var want := 0.0 if ring_away else 1.0
 	_ring_shown = move_toward(_ring_shown, want, delta * (9.0 if want < 1.0 else 5.0))
@@ -329,6 +340,11 @@ func _pose(delta: float) -> void:
 		var local := torso.transform.affine_inverse() * Transform3D(hips.basis.inverse(), Vector3.ZERO)
 		var aimed := Transform3D(local.basis * plane * maxf(size, 0.001), local * aim)
 		_halo.transform = _halo.transform.interpolate_with(aimed, maxf(wind, sweep))
+	if _blend_left > 0.0:
+		_blend_left = maxf(0.0, _blend_left - delta)
+		var share := ease01(1.0 - _blend_left / BLEND)
+		for i in _joints.size():
+			_joints[i].transform = _from[i].interpolate_with(_joints[i].transform, share)
 	# Everything on him turns the wrong way: counter-clockwise from the front.
 	_hand_min.rotation.z = _clock * 1.6 + 0.7
 	_hand_hour.rotation.z = _clock * 0.32 + 1.9

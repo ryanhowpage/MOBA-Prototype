@@ -132,7 +132,15 @@ func on_cast(kind: String) -> void:
 # death save the last live rig before ChampionModel resets the gait.
 var _barrel_turn := Vector3.ZERO
 var _previous_pulse := 0.0
-var _entry := Vector3.ZERO
+# The pose a new cast or a stun cut short, and how long it still shows through.
+const BLEND := 0.12
+var _joints: Array[Node3D] = []
+var _from: Array[Transform3D] = []
+var _from_at := Vector3.ZERO
+var _from_turn := Vector3.ZERO
+var _fork_at := Vector3.ZERO
+var _blend_left := 0.0
+var _was_stunned := false
 var _stock := 0.0
 var _cape_lift := 0.0
 var _start_hips: Transform3D
@@ -157,9 +165,11 @@ func _pose(delta: float) -> void:
 		_start_cape = _cape.rotation
 		_start_dish = _dish.rotation
 		_start_rod = _rod_mat.emission_energy_multiplier
-	if cast_pulse > _previous_pulse:
-		_entry = hips.position if _previous_pulse > 0.0 else Vector3.ZERO
+	if (cast_pulse > _previous_pulse and _previous_pulse > 0.0) or stunned != _was_stunned:
+		_remember()
+		_blend_left = BLEND
 	_previous_pulse = cast_pulse
+	_was_stunned = stunned
 	pose_humanoid()
 	if dying:
 		return
@@ -296,13 +306,20 @@ func _pose(delta: float) -> void:
 	leg_l.rotation.z += 0.29 * brace
 	leg_r.rotation.z -= 0.23 * brace
 	hips.position.y -= 0.063 * brace
-	if cast_pulse > 0.0 and cast_t() < 0.16 and _entry != Vector3.ZERO:
-		hips.position = _entry.lerp(hips.position, ease01(cast_t() / 0.16))
 	if stunned:
 		pitch += 0.35
 		at = LOW
 		head.rotation.z = sin(time * 6.0) * 0.12
-	_place_fork(at, Vector3(pitch, swing, roll))
+	var turned := Vector3(pitch, swing, roll)
+	if _blend_left > 0.0:
+		_blend_left = maxf(0.0, _blend_left - delta)
+		var share := ease01(1.0 - _blend_left / BLEND)
+		for i in _joints.size():
+			_joints[i].transform = _from[i].interpolate_with(_joints[i].transform, share)
+		at = _from_at.lerp(at, share)
+		turned = _from_turn.lerp(turned, share)
+	_fork_at = at
+	_place_fork(at, turned)
 	for i in _collars.size():
 		# Hold The Note: the collars run up the prongs, one after the other.
 		var rest: float = COLLARS[i]
@@ -313,6 +330,16 @@ func _pose(delta: float) -> void:
 	_slit_mat.emission_energy_multiplier = slit
 	_cape_lift = lerpf(_cape_lift, lift, 1.0 - exp(-delta * 17.0)) if delta > 0.0 else lift
 	_trail(run, kick, _cape_lift)
+
+
+func _remember() -> void:
+	if _joints.is_empty():
+		_joints.assign([hips, torso, head, leg_l, leg_r])
+		_from.resize(_joints.size())
+	for i in _joints.size():
+		_from[i] = _joints[i].transform
+	_from_at = _fork_at
+	_from_turn = _barrel_turn
 
 
 ## Puts the fork at `at` (chest space), pointing where the Voyager faces but

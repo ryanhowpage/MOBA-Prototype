@@ -203,6 +203,7 @@ func _shapes() -> void:
 var _joints: Array[Node3D] = []
 var _source: Array[Transform3D] = []
 var _blend_left := 0.0
+var _shelled := false
 var _prev_cast := ""
 var _prev_pulse := 0.0
 var _landing := 0.0
@@ -225,6 +226,9 @@ func _remember() -> void:
 func _blend_from_source(w: float) -> void:
 	for i in _joints.size():
 		var joint := _joints[i]
+		# Killed as the ball or the husk, the body is back at full size at once.
+		if _shelled and joint == _frame:
+			continue
 		joint.transform = _source[i].interpolate_with(joint.transform, w)
 
 
@@ -256,6 +260,7 @@ func _pose(delta: float) -> void:
 	if dying:
 		if death_t == 0.0:
 			_remember()
+			_shelled = _ball_w > 0.0 or _husk_w > 0.0
 			_blend_left = 0.0
 			_landing = 0.0
 			_prev_pulse = 0.0
@@ -263,6 +268,7 @@ func _pose(delta: float) -> void:
 			_drink_w = 0.0
 			_stretch = 0.0
 		return
+	_shelled = false
 	var start := cast_pulse > 0.0 and (cast_key != _prev_cast or cast_pulse > _prev_pulse)
 	if start and (_prev_pulse > 0.0 or _landing > 0.0):
 		_remember()

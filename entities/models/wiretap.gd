@@ -121,7 +121,8 @@ func _build() -> void:
 ## Called when the passive picks up an enemy ultimate: a hand goes up to
 ## listen and the head reel spins up.
 func listen() -> void:
-	_listen = 1.0
+	# A second sound in a row keeps the hand up instead of raising it again.
+	_listen = maxf(_listen, 1.0 - minf(_listen * 4.0, 1.0) / 7.0)
 
 
 func on_revive() -> void:
@@ -324,7 +325,7 @@ func _pose(delta: float) -> void:
 
 	_reach(arm_l, _fore_l, lh, Vector3(0.75, -0.25, -0.7))
 	_reach(arm_r, _fore_r, rh, Vector3(-0.7, -0.45, -0.6))
-	_point_clamp(aim.normalized())
+	_point_clamp(aim.normalized(), delta)
 	hand_l.rotation = Vector3(-0.45, 0, 0) * (1.0 - pace)
 	_jaw_l.rotation = Vector3(0, open, 0)
 	_jaw_r.rotation = Vector3(0, -open, 0)
@@ -385,12 +386,22 @@ func _reach(arm: Node3D, fore: Node3D, target: Vector3, pole: Vector3) -> void:
 	fore.rotation = Vector3(-acos(clampf(-f.dot(y), -1.0, 1.0)), 0, 0)
 
 
+## How fast a cast may turn the right wrist (radians a second).
+const WRIST_RATE := 20.0
+var _bend := 0.0
+
+
 ## Turns the right wrist so the clamp points along `dir` (torso space).
-func _point_clamp(dir: Vector3) -> void:
+func _point_clamp(dir: Vector3, delta := 0.0) -> void:
 	var d := (arm_r.basis * _fore_r.basis).inverse() * dir
 	# The clamp's handle sits across the palm. Allow the extra wrist
 	# extension at full reach so the jaws don't dip below the shot.
 	var bend := clampf(atan2(-d.y, d.z), -0.7, 2.06)
+	# A cast can carry the aim round behind the hand, from one limit to the
+	# other. Turn the wrist through instead of flipping it.
+	if delta > 0.0 and cast_pulse > 0.0:
+		bend = move_toward(_bend, bend, WRIST_RATE * delta)
+	_bend = bend
 	hand_r.basis = Basis(Vector3.RIGHT, bend) * Basis(Vector3.UP, clampf(asin(clampf(d.x, -1.0, 1.0)), -0.7, 0.7))
 
 

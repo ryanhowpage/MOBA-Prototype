@@ -22,6 +22,8 @@ const GRIP_L := 0.14
 const LIMB := 0.33
 const ELBOW_R := Vector3(-1.0, -0.55, -0.7)
 const ELBOW_L := Vector3(1.0, -0.8, -0.25)
+## How fast the left elbow may swing round the arm (radians a second).
+const ELBOW_RATE := 15.0
 ## The Coal count at which the door glows its brightest.
 const FULL_GLOW := 150.0
 ## What burns in him: the slot, the furnace, the hot edge and the flames, by skin.
@@ -58,6 +60,8 @@ var _flame_mat: StandardMaterial3D
 ## far it has left it (0 on the shaft, 1 at `_free_at`).
 var _free_at := Vector3.ZERO
 var _free := 0.0
+var _elbow_side := Vector3.ZERO
+var _dt := 0.0
 var _slide := 0.0
 ## How much of Shovel Load's bigger swing the attack uses (0 to 1).
 var _big := 0.0
@@ -184,6 +188,7 @@ func _blend_from(w: float) -> void:
 
 
 func _pose(delta: float) -> void:
+	_dt = delta
 	if dying and death_t == 0.0:
 		_remember_pose()
 	elif cast_pulse > 0.0 and (cast_key != _last_cast or cast_pulse > _last_pulse):
@@ -411,6 +416,8 @@ func _bend(arm: Node3D, reach: Node3D, fore: Node3D, grip: Node3D, target: Vecto
 		d = full
 	var palm := from + dir * d
 	var side := (out - dir * out.dot(dir)).normalized()
+	if arm == arm_l:
+		side = _ease_elbow(dir, side)
 	var elbow := from + dir * d * 0.5 + side * sqrt(maxf(LIMB * LIMB - d * d * 0.25, 0.0))
 	arm.rotation = Vector3.ZERO
 	var upper := Transform3D(_limb_basis(from - elbow, side), from)
@@ -421,6 +428,19 @@ func _bend(arm: Node3D, reach: Node3D, fore: Node3D, grip: Node3D, target: Vecto
 	wrist.y = 0.0
 	wrist = wrist.normalized() if wrist.length() > 0.01 else Vector3.BACK
 	grip.transform = Transform3D(Basis(Vector3.UP.cross(wrist), Vector3.UP, wrist), held * palm)
+
+
+## The left hand passes right over the way its elbow points (whistle, scuttle),
+## where that way flips. Carry the last one along and turn it at a set rate.
+func _ease_elbow(way: Vector3, side: Vector3) -> Vector3:
+	var dir := way.normalized()
+	var last := _elbow_side - dir * _elbow_side.dot(dir)
+	if time > 0.0 and last.length() > 0.05 and dir != Vector3.ZERO:
+		last = last.normalized()
+		var turn := last.signed_angle_to(side, dir)
+		side = last.rotated(dir, clampf(turn, -ELBOW_RATE * _dt, ELBOW_RATE * _dt))
+	_elbow_side = side
+	return side
 
 
 ## +Y up the limb, +Z toward the side the elbow points to.

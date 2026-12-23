@@ -358,6 +358,10 @@ func _death_extra(d: float) -> void:
 	_plumb(b, chime.x, chime.y, chime.z, yaw)
 	_lantern.rotation.x += 0.3 * ease01((d - 0.4) / 0.3)
 	_hood_back.rotation.x += 0.27 * ease01((d - 0.42) / 0.47)
+	# Killed mid-toll the bell is still lit from the call: let it go out too.
+	var out := ease01(d / 0.6)
+	for m: StandardMaterial3D in [_ring_mat, _visor_mat]:
+		m.emission_energy_multiplier = lerpf(m.emission_energy_multiplier, minf(m.emission_energy_multiplier, 0.35), out)
 
 
 ## Keeps both feet on or above the floor (the script's legs have no knees; the

@@ -150,7 +150,13 @@ func _pose(delta: float) -> void:
 	if dying:
 		if death_t == 0.0 or _shutdown.is_empty():
 			_freeze_press()
+			_blend_left = 0.0
+			_prev_pulse = 0.0
 		return
+	if cast_pulse > _prev_pulse and _prev_pulse > 0.0:
+		_remember()
+		_blend_left = BLEND
+	_prev_pulse = cast_pulse
 	pose_humanoid()
 	leg_l.position.z = -sin(leg_l.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
 	leg_r.position.z = -sin(leg_r.rotation.x) * hip_height * (step_scale - 1.0) if stride_scale > 0.0 else 0.0
@@ -225,6 +231,11 @@ func _pose(delta: float) -> void:
 			warn = lerpf(warn, 2.6, cast_env())
 	_ram.position.z = clampf(_ram.position.z, -0.27, -0.27 + RAM_TRAVEL)
 	_doors(open)
+	if _blend_left > 0.0:
+		_blend_left = maxf(0.0, _blend_left - delta)
+		var w := ease01(1.0 - _blend_left / BLEND)
+		for i in _joints.size():
+			_joints[i].transform = _from[i].interpolate_with(_joints[i].transform, w)
 	_turn += delta * (2.0 + 9.0 * clampf(warn - 0.25, 0.0, 1.0))
 	_warn.rotation.y = _turn
 	_warn_mat.emission_energy_multiplier = warn * (0.75 + 0.35 * sin(_turn * 2.0))
@@ -262,7 +273,8 @@ func _slap(open: float) -> float:
 	# Keep the plate level in world pitch even as the shoulders roll.
 	var flat := Basis.from_euler(Vector3(-1.24 + 0.16 * follow, -0.095, 0.26))
 	var reach := (hips.basis * torso.basis).inverse() * flat
-	arm_r.basis = arm_r.basis.slerp(reach, hit)
+	if hit > 0.0:
+		arm_r.basis = arm_r.basis.slerp(reach, hit)
 	hand_r.rotation.x -= 0.38 * cock
 	hand_r.rotation.x += (0.08 + 0.16 * follow) * hit
 	_cube.position.y += 0.09 * sin(PI * follow) * hit
@@ -398,6 +410,22 @@ func _level_foot(leg: Node3D, foot: Node3D) -> void:
 	var rise := over - SculptedBody.SINK_GIVE * tanh(over / SculptedBody.SINK_GIVE)
 	var bend := acos(clampf(1.0 - rise / reach, 0.0, 1.0))
 	foot.rotation.x = -bend * lerpf(1.0, smoothstep(SculptedBody.SINK_FREE, 0.09, sink), run)
+
+
+# The pose a new cast cut short, and how long it still shows through.
+const BLEND := 0.1
+var _joints: Array[Node3D] = []
+var _from: Array[Transform3D] = []
+var _blend_left := 0.0
+var _prev_pulse := 0.0
+
+
+func _remember() -> void:
+	if _joints.is_empty():
+		_joints.assign([hips, torso, head, arm_l, arm_r, hand_l, hand_r, leg_l, leg_r, _can, _cube, _door_l, _door_r, _ram])
+		_from.resize(_joints.size())
+	for i in _joints.size():
+		_from[i] = _joints[i].transform
 
 
 ## Capture once before pose_humanoid resets an interrupted step or slap.

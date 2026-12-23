@@ -436,7 +436,10 @@ func _death_extra(d: float) -> void:
 	var height := lerpf(HOVER, 0.45, drop * drop) + 0.15 * pitch + 0.1 * bounce
 	var at := Vector3(0.15 * death_side * skid, height, 0.1 * drop + 0.42 * skid)
 	var turn := Vector3(pitch, 0.46 * death_side * skid, bank * death_side)
-	_ship.transform = _wreck_start.interpolate_with(Transform3D(Basis.from_euler(turn), at), recover)
+	# Unwind the last attitude toward level, two fixed ends, and lay the crash
+	# over it. Chasing the moving pose would switch to the shorter way round.
+	_ship.basis = Basis.from_euler(turn) * _wreck_start.basis.slerp(Basis.IDENTITY, recover)
+	_ship.position = _wreck_start.origin.lerp(at, recover)
 	_ship.position.y += 0.07 * cough
 	_ship.rotate_object_local(Vector3.RIGHT, -0.095 * cough)
 	_wing_l.rotation = Vector3(0, 0, 0.14 * bounce - 0.035 * tip)

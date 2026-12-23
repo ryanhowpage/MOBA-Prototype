@@ -195,6 +195,7 @@ var _stone_start := Transform3D.IDENTITY
 var _last_cast := ""
 var _cut := false
 var _drift := 0.0
+var _still := 1.0
 var _drag := 0.0
 var _tow := 0.0
 var _clock_hold := 0.0
@@ -239,7 +240,9 @@ func _pose(delta: float) -> void:
 	_last_cast = cast_key if cast_pulse > 0.0 else ""
 	_clock_hold = move_toward(_clock_hold, _slow, delta * 5.0)
 	_ring_hold = move_toward(_ring_hold, _wide, delta * 3.4)
-	var still := idle_weight()
+	# A stun drops the idle weight at once. Let her settle into it.
+	_still = move_toward(_still, idle_weight(), delta * 7.0) if delta > 0.0 and time > 0.0 else idle_weight()
+	var still := _still
 	var sc := minf(stride_scale, 1.0)
 	var t := cast_t()
 	var w := cast_env() if cast_pulse > 0.0 and not dying else 0.0

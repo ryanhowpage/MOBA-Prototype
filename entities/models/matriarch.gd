@@ -305,7 +305,7 @@ func _pose(delta: float) -> void:
 	var curl := 0.11 * sin(time * 1.13) * still - 0.095 * sniff + 0.038 * sin(beat - 0.95) * run
 	# --- attack: the head drops and turns, then the tusks hook up and across
 	var planted := 1.0 - ease01(run)
-	var free := planted * (1.0 - ease01(cast_t() * 5.0) if cast_pulse > 0.0 else 1.0)
+	var free := planted * (1.0 - ease01(cast_t() * 5.0) * cast_env())
 	var wind := ease01(windup_blend) * (1.0 - ease01(attack_kick * 4.0)) * free
 	var hook := ease01(attack_kick * 1.38) * free
 	var toss := sin(PI * clampf((1.0 - attack_kick) * 1.48, 0.0, 1.0)) * free if attack_kick > 0.0 else 0.0
@@ -340,7 +340,7 @@ func _pose(delta: float) -> void:
 				pitch += 0.53 * kick - 0.065 * gather - 0.054 * settle
 				off += Vector3(0, 0.166 * kick - 0.05 * gather - 0.038 * settle, 0.105 * kick)
 				for i in range(BACK_L, BACK_R + 1):
-					lifts[i] = Vector3(0, 0.19 * gather + 1.08 * kick, 0.16 * gather - 0.89 * kick)
+					lifts[i] += Vector3(0, 0.19 * gather + 1.08 * kick, 0.16 * gather - 0.89 * kick)
 					roll_foot[i] = 1.25 * kick
 				nod -= 0.38 * kick - 0.14 * gather
 				ear += 0.6 * kick
@@ -376,7 +376,7 @@ func _pose(delta: float) -> void:
 				var lift := ease01(t / 0.16) * (1.0 - ease01((t - 0.17) / 0.095))
 				var slam := brace * sin(PI * clampf((t - 0.24) / 0.24, 0.0, 1.0))
 				call = brace * ease01((t - 0.10) / 0.24) * (1.0 - ease01((t - 0.72) / 0.28))
-				lifts[FRONT_L] = Vector3(0, 0.45 * lift, 0.27 * lift + 0.11 * call)
+				lifts[FRONT_L] += Vector3(0, 0.45 * lift, 0.27 * lift + 0.11 * call)
 				roll_foot[FRONT_L] = 0.73 * lift
 				tilt += 0.11 * lift - 0.05 * slam
 				pitch += 0.085 * slam - 0.045 * lift
@@ -438,8 +438,8 @@ func _pose(delta: float) -> void:
 
 ## Front feet drawn up under the chest as she rears (`k` 0..1).
 func _rear(k: float, lifts: Array[Vector3], roll_foot: Array[float]) -> void:
-	lifts[FRONT_L] = Vector3(0, 0.74, 0.16) * k
-	lifts[FRONT_R] = Vector3(0, 0.62, 0.06) * k
+	lifts[FRONT_L] += Vector3(0, 0.74, 0.16) * k
+	lifts[FRONT_R] += Vector3(0, 0.62, 0.06) * k
 	roll_foot[FRONT_L] = 0.9 * k
 	roll_foot[FRONT_R] = 0.7 * k
 
