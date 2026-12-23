@@ -57,6 +57,10 @@ const CORRECTION_DEADBAND := 0.15
 const CORRECTION := 12.0
 ## The same while we dash or are far off (1/s).
 const CORRECTION_FAST := 28.0
+## A snapshot matches the path we drew up to this many seconds before and
+## after the moment it should show (path_offset).
+const MATCH_EARLIER := 0.07
+const MATCH_LATER := 0.05
 ## Seconds of our champion's drawn positions kept to compare with snapshots.
 const HISTORY_TIME := 1.0
 
@@ -481,22 +485,46 @@ func _move_player(delta: float) -> void:
 
 
 ## A snapshot put our champion at `server`. The server was there about a
-## round trip after we gave the orders we had drawn then, so compare with
-## where we were drawn that long ago; the difference is eased out over the
-## next frames (_move_player), which keeps prediction honest without jerks.
+## round trip after we gave the orders we had drawn then, so compare with the
+## path we drew around that time; the difference is eased out over the next
+## frames (_move_player), which keeps prediction honest without jerks.
 func _reconcile(server: Vector3) -> void:
-	var lag := (net.round_trip_ms() + 500.0 / float(Engine.physics_ticks_per_second)) * 1000.0
+	var lag := (net.steady_round_trip_ms() + 500.0 / float(Engine.physics_ticks_per_second)) * 1000.0
 	if player.has_method("order_delay"):
 		lag += player.order_delay() * 1000000.0  # a move held after a swing
-	var at := Time.get_ticks_usec() - int(lag)
-	var past: Vector3 = player.global_position
-	for i in range(_history.size() - 1, -1, -1):
-		if _history[i][0] <= at:
-			past = _history[i][1]
-			break
-		past = _history[i][1]
-	var off := Vector3(server.x - past.x, 0.0, server.z - past.z)
+	var off := path_offset(_history, server, Time.get_ticks_usec() - int(lag), player.global_position)
 	_correction = off if off.length() > CORRECTION_DEADBAND else Vector3.ZERO
+
+
+## How far `server` is from the path in `history` ([usec, Vector3], oldest
+## first) as drawn around `at`: MATCH_EARLIER before it to MATCH_LATER after
+## it. A place we were a few hundredths of a second sooner or later is only
+## timing (the round trip is an estimate, and a speed buff starts and ends on
+## our screen a round trip after the server's), and pulling us along our own
+## path for it reads as sliding. `now` stands in for an empty history.
+static func path_offset(history: Array, server: Vector3, at: int, now: Vector3) -> Vector3:
+	var to := Vector2(server.x, server.z)
+	var best := Vector2(now.x, now.z)
+	var best_d := INF
+	var from := at - int(MATCH_EARLIER * 1000000.0)
+	var until := at + int(MATCH_LATER * 1000000.0)
+	for i in range(history.size() - 1, -1, -1):
+		var older: Array = history[i]
+		if older[0] > until and i > 0 and history[i - 1][0] >= until:
+			continue
+		# The stretch from this point to the next newer one, or the point alone.
+		var a := Vector2(older[1].x, older[1].z)
+		var b := a
+		if i + 1 < history.size() and history[i + 1][0] <= until:
+			b = Vector2(history[i + 1][1].x, history[i + 1][1].z)
+		var p := Geometry2D.get_closest_point_to_segment(to, a, b)
+		var d := p.distance_squared_to(to)
+		if d < best_d:
+			best_d = d
+			best = p
+		if older[0] <= from:
+			break
+	return Vector3(to.x - best.x, 0.0, to.y - best.y)
 
 
 # ------------------------------------------------------------------ units

@@ -53,7 +53,7 @@ const CONFIG_PATH := "user://client.cfg"
 ## The BETA test server in the cloud (its own Vultr box; the address is also in
 ## deploy/server/beta-host.txt on main). The BETA client's Join screen starts
 ## filled in with it. Empty on a client that has no such server.
-const BETA_SERVER := "64.177.120.206"
+const BETA_SERVER := "64.177.126.159"
 const BETA_SERVER_PORT := 7778
 ## The LIVE server. The main client's Join screen starts filled in with it
 ## when the player has no saved address yet.

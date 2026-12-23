@@ -6033,11 +6033,23 @@ func refresh_ticket() -> bool:
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
 func round_trip_ms() -> float:
+	return _peer_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
+
+
+## Client: the round trip without its slow moments, in ms. ENet sets this once
+## every few seconds to the lowest that round_trip_ms reached meanwhile, so one
+## hitch such as loading doesn't raise it, and a connection that really gets
+## slower shows here some seconds later.
+func steady_round_trip_ms() -> float:
+	return _peer_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME)
+
+
+func _peer_statistic(what: ENetPacketPeer.PeerStatistic) -> float:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if enet == null or is_server:
 		return 0.0
 	var peer := enet.get_peer(1)
-	return float(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if peer != null else 0.0
+	return float(peer.get_statistic(what)) if peer != null else 0.0
 
 
 func _on_server_gone() -> void:
