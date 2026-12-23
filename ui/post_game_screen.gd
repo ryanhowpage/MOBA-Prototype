@@ -258,9 +258,9 @@ func _drop_plays() -> void:
 
 
 ## Shows the account XP this match paid, once the account service has it.
-func follow_account() -> void:
+func follow_account(match_id: String) -> void:
 	_xp_phase = "wait"
-	var last := await AccountProgress.after_match(self)
+	var last := await AccountProgress.after_match(self, match_id)
 	if not is_inside_tree():
 		return
 	_xp = last

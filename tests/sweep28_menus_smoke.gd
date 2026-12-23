@@ -18,6 +18,7 @@ func _run() -> void:
 	await _report()
 	await _drag()
 	await _summary()
+	await _payout()
 	get_tree().quit(_failures)
 
 
@@ -99,3 +100,42 @@ func _summary() -> void:
 	var table := MatchTable.new()
 	_check(table.has_method("_team_totals") and table.call("_team_totals", 1, 9.0, 1) == "1 kill   ·   9 gold   ·   1 tower takedown" and table.call("_team_totals", 0, 9.0, 2) == "0 kills   ·   9 gold   ·   2 tower takedowns", "W44: singular and plural team totals")
 	table.free()
+
+
+var _service := TCPServer.new()
+var _socket: StreamPeerTCP
+var _request := ""
+var _answers := []
+
+
+func _process(_delta: float) -> void:
+	if _answers.is_empty():
+		return
+	if _socket == null and _service.is_connection_available():
+		_socket = _service.take_connection()
+		_request = ""
+	if _socket == null:
+		return
+	_socket.poll()
+	_request += _socket.get_utf8_string(_socket.get_available_bytes())
+	if "\r\n\r\n" not in _request:
+		return
+	var body := JSON.stringify(_answers.pop_front()).to_utf8_buffer()
+	var header := "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % body.size()
+	_socket.put_data(header.to_utf8_buffer() + body)
+	_socket = null
+
+
+func _payout() -> void:
+	_check(_service.listen(0, "127.0.0.1") == OK, "local progress fixture starts")
+	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:%d" % _service.get_local_port())
+	preload("res://tests/voyager_unlock_screenshot.gd").sign_in()
+	for id in ["A", "B"]:
+		var reply := AccountProgress.current().duplicate(true)
+		reply.last.match_id = id
+		_answers.append(reply)
+	var payout := await AccountProgress.after_match(self, "B")
+	_check(payout.get("match_id") == "B", "W19: wait through A's late payout for match B")
+	_answers.clear()
+	_service.stop()
+	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:1")
