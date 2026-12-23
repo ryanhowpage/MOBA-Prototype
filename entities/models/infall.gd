@@ -350,11 +350,12 @@ func _read_kit() -> void:
 	_slow = 0.0
 	_wide = 0.0
 	var c = get_parent()
-	if c == null or dying or not c.has_method("kit_view"):
+	if dying or not c is Champion or not c.kit is InfallKit:
 		return
-	var v: Dictionary = c.kit_view()
-	_slow = float(v.get("clock", 0.0))
-	_wide = float(v.get("ring", 0.0))
+	_slow = 1.0 if c.kit.clock_left > 0.0 else 0.0
+	for z in KitZone.active:
+		if z is InfallRing and z.caster == c and z.left > 0.0:
+			_wide = 1.0
 
 
 func _death_pose(_d: float) -> void:

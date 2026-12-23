@@ -10,7 +10,7 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Tear Off"
-kind = "infall_q"
+kind = "kit"
 damage_type = "energy"
 damage = 75
 damage_per_rank = 40
@@ -20,25 +20,30 @@ cooldown_per_rank = -0.5
 cast_range = 4
 cone_angle = 120
 mana_cost = 0
-kit_text = "Rip a strip off the disc and sweep it in front of you. Hitting an enemy Voyager returns the health it cost."
+kit_flags = PackedStringArray("damage", "cone")
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.04, "heal": 0.0}
+kit_text = "Rip a strip off the disc and sweep it across a {cone_angle}° arc, dealing {damage} (+{ap_ratio%} NRG) energy damage. Hitting an enemy Voyager returns the health it cost."
 
 [sub_resource type="Resource" id="w"]
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Slow Clock"
-kind = "infall_w"
+kind = "kit"
 cooldown = 18
 cooldown_per_rank = -1
 cast_range = 0
 duration = 3
 mana_cost = 0
-kit_text = "Put off part of the damage you take and pay it over 5 seconds afterward instead. A takedown wipes what is left."
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.05, "share": [0.3, 0.35, 0.4, 0.45], "pay": 5.0}
+kit_text = "For {duration} s, {share%} of the damage you take is put off. When the clock runs out, you pay it over {pay} s. A takedown wipes what is left."
 
 [sub_resource type="Resource" id="e"]
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Drop In"
-kind = "infall_e"
+kind = "kit"
 damage_type = "energy"
 damage = 60
 damage_per_rank = 30
@@ -47,16 +52,20 @@ cooldown = 14
 cooldown_per_rank = -1
 cast_range = 5
 radius = 2.2
+speed = 14
 slow_pct = 0.35
 slow_duration = 1.5
 mana_cost = 0
-kit_text = "Fall sideways to a spot. Enemies where you land are damaged and slowed."
+kit_flags = PackedStringArray("damage", "moves", "at_cursor")
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.05}
+kit_text = "Fall sideways to a spot. Enemies within {radius} m of where you land take {damage} (+{ap_ratio%} NRG) energy damage and are slowed by {slow_pct%} for {slow_duration} s."
 
 [sub_resource type="Resource" id="r"]
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Point Of No Return"
-kind = "infall_r"
+kind = "kit"
 damage_type = "energy"
 damage = 150
 damage_per_rank = 100
@@ -69,23 +78,25 @@ duration = 4
 slow_pct = 0.5
 slow_duration = 1.5
 mana_cost = 0
-kit_text = "Draw a ring that stays where you cast it. Inside, Hot Disc reaches everyone and burns twice as hard. An enemy Voyager who walks, dashes or blinks out takes a heavy hit and is slowed, once."
+kit_flags = PackedStringArray("damage")
+cost_label = "{cost%} Health"
+kit_nums = {"cost": 0.08}
+kit_text = "Draw a {radius} m ring that stays where you cast it for {duration} s. Inside, Hot Disc reaches everyone and burns twice as hard. An enemy Voyager who walks, dashes or blinks out takes {damage} (+{ap_ratio%} NRG) energy damage and is slowed by {slow_pct%} for {slow_duration} s, once."
 
 [sub_resource type="Resource" id="passive"]
 script = ExtResource("3_passive")
 display_name = "Hot Disc"
 trigger = "always"
-effect = "infall"
 damage_type = "energy"
-description = "Infall has no mana; her abilities cost health. The disc around her burns enemies within 3 m for 8 (+2 per level after 1) (+8% NRG) energy damage per second. She heals for 60% of what it deals to Voyagers and 20% of what it deals to anyone else."
-amount = 8
-amount_per_level = 2
+description = "Infall has no mana. Her abilities cost health, but never her last point. The disc around her burns enemies within {reach} m for {burn} (+{nrg%} NRG) energy damage per second. She heals for {heal%} of what it deals to Voyagers and {heal_others%} of what it deals to anyone else."
+kit_nums = {"burn": [8.0, 2.0], "nrg": 0.08, "reach": 3.0, "heal": 0.6, "heal_others": 0.2, "ring": 2.0}
 
 [sub_resource type="Resource" id="opt0"]
 script = ExtResource("t_opt")
 display_name = "Wide Disc"
 description = "Hot Disc reaches 3.5 m."
 ability_mods = {}
+passive_mods = {"reach": 0.5}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="opt1"]
@@ -111,7 +122,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Paid In Full"
 description = "Tear Off heals her for 3% of max health when it hits a Voyager."
-ability_mods = {}
+ability_mods = {"Q": {"heal": 0.03}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="tier3"]
