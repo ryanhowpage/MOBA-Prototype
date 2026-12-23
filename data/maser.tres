@@ -10,23 +10,32 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Long Pulse"
-kind = "beam"
-damage = 50
-damage_per_rank = 30
-bonus_ad_ratio = 0.5
-ap_ratio = 0.35
+kind = "kit"
+kit_flags = PackedStringArray("damage")
+kit_nums = {"tap": [50.0, 80.0, 110.0, 140.0], "drag": 0.3, "broken": 0.5}
+kit_text = "Hold to charge for up to {charge_time} s, then release a beam through every enemy in a line for {tap} energy damage (+50% bonus KIN) (+35% NRG). A full charge deals double and reaches {cast_range} m instead of {charge_min_range} m. Maser walks {drag%} slower while charging. A stun stops the charge and puts Long Pulse on half its cooldown."
+damage = 100
+damage_per_rank = 60
+bonus_ad_ratio = 1.0
+ap_ratio = 0.7
 damage_type = "energy"
 cooldown = 10
 cooldown_per_rank = -0.5
 mana_cost = 50
-cast_range = 7
+cast_range = 11
+charge_time = 1.25
+charge_min_share = 0.5
+charge_min_range = 7
+radius = 0.4
 width = 0.8
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Hold The Note"
-kind = "haste"
+kind = "kit"
+kit_nums = {"clean": 0}
+kit_text = "Gain {attack_speed_pct%} attack speed for {duration} s. In Phase does not reset when Maser changes targets while this lasts."
 damage = 0
 cooldown = 15
 cooldown_per_rank = -1
@@ -40,7 +49,9 @@ duration = 4
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Kick Pulse"
-kind = "dash"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "moves")
+kit_text = "Fire a short blast at the floor for {damage} energy damage (+40% NRG) to enemies within {radius} m, slowing them by {slow_pct%} for {slow_duration} s. It throws Maser {cast_range} m backward, away from the cursor."
 damage = 50
 damage_per_rank = 25
 ap_ratio = 0.4
@@ -49,6 +60,7 @@ cooldown = 15
 cooldown_per_rank = -1
 mana_cost = 45
 cast_range = 3.5
+speed = 15
 radius = 3
 slow_pct = 0.4
 slow_duration = 1.25
@@ -57,7 +69,10 @@ slow_duration = 1.25
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Standing Wave"
-kind = "burn"
+kind = "kit"
+kit_flags = PackedStringArray("damage")
+kit_nums = {"leash": 9, "cut": 0.2, "pair": 0, "pair_reach": 5}
+kit_text = "Lock a beam onto an enemy Voyager for up to {duration} s. It deals {damage} energy damage (+25% bonus KIN) (+30% NRG) each second on its own while Maser moves and attacks, and lowers their Energy Resist step by step, up to {cut%}. It breaks if they get more than {leash} m away or a wall comes between them."
 damage = 70
 damage_per_rank = 40
 bonus_ad_ratio = 0.25
@@ -72,22 +87,25 @@ duration = 4
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "In Phase"
-description = "Maser's attacks are beams that deal energy damage. Each attack in a row on the same target hits harder. Attacking something else starts the count again."
+description = "Maser's attacks are beams that deal energy damage (+{nrg%} NRG), or kinetic damage to structures. Each attack in a row on the same target makes the next one hit {step%} harder, up to {steps} times. Attacking something else starts the count again."
 trigger = "always"
 effect = ""
 damage_type = "energy"
+kit_nums = {"nrg": 0.25, "step": 0.06, "steps": 5}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Tuned Rod"
 description = "In Phase goes up to +42%."
 bot_weight = 1.0
+passive_mods = {"steps": 2}
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Fast Charge"
 description = "Long Pulse charges 0.35 s faster."
 bot_weight = 1.0
+ability_mods = {"Q": {"charge_time": -0.35}}
 
 [sub_resource type="Resource" id="talent_tier_10"]
 script = ExtResource("t_tier")
@@ -99,7 +117,7 @@ script = ExtResource("t_opt")
 display_name = "Broad Beam"
 description = "Long Pulse's beam is twice as wide."
 bot_weight = 1.0
-ability_mods = {"Q": {"width": 0.8}}
+ability_mods = {"Q": {"width": 0.8, "radius": 0.4}}
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
@@ -125,6 +143,7 @@ script = ExtResource("t_opt")
 display_name = "Clean Signal"
 description = "Hold The Note also removes slows from Maser."
 bot_weight = 1.0
+ability_mods = {"W": {"clean": 1}}
 
 [sub_resource type="Resource" id="talent_tier_20"]
 script = ExtResource("t_tier")
@@ -136,12 +155,14 @@ script = ExtResource("t_opt")
 display_name = "Perfect Pitch"
 description = "Standing Wave lowers Energy Resist by up to 35%."
 bot_weight = 1.0
+ability_mods = {"R": {"cut": 0.15}}
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Harmonic Pair"
 description = "Standing Wave also locks onto a second enemy Voyager near the first for 60% damage."
 bot_weight = 1.0
+ability_mods = {"R": {"pair": 0.6}}
 
 [sub_resource type="Resource" id="talent_tier_25"]
 script = ExtResource("t_tier")

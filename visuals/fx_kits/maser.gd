@@ -111,23 +111,41 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, src) -> void:
 		_across(root, Vector3.UP, [[0.7 * sc, 0.0]], 0.3)
 
 
-## In Phase going up a step on `target`: one hoop per attack in a row, and a
-## bright one at the top.
-func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
-	var n := clampi(int(str(ev.get("pe", "phase_1")).get_slice("_", 1)), 1, 5)
+## The kit's own moments: a step of In Phase on `target`, Hold The Note
+## running, and Standing Wave snapping.
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	if what.begins_with("passive_phase_"):
+		_step(root, clampi(int(what.get_slice("_", 2)), 1, 5), u, target)
+	elif what == "note" and AbilityFx._ok(u) and AbilityFx.viewer_sees(u):
+		var life := float(ev.get("dur", 4.0))
+		var body := AbilityFx.attach_root(u, life + 1.0)
+		if body != null:
+			aura(body, rec, life, AbilityFx._scale(u))
+	elif what == "r_break":
+		var at := _chest(root)
+		_across(at, Vector3.UP, [[0.75, 0.0], [0.45, 0.05]], 0.32)
+		_sparks(at, Vector3.ZERO, 11, 0.55)
+
+
+## One hoop per attack in a row, and a bright one at the top.
+func _step(root: Node3D, n: int, u, target) -> void:
 	var way := Vector3.UP
 	if AbilityFx._ok(u) and AbilityFx._ok(target):
 		way = (target.global_position - u.global_position) * Vector3(1, 0, 1)
-	var at := Node3D.new()
-	at.position.y = 1.05
-	root.add_child(at)
+	var at := _chest(root)
 	var rings := []
 	for i in n:
 		rings.append([0.34 + 0.1 * i, 0.03 * i])
 	_across(at, way, rings, 0.3 + 0.03 * n)
 	if n == 5:
 		_sparks(at, Vector3.ZERO, 6, 0.3)
-	return true
+
+
+static func _chest(root: Node3D) -> Node3D:
+	var at := Node3D.new()
+	at.position.y = 1.05
+	root.add_child(at)
+	return at
 
 
 # ---------------------------------------------------------------- pieces
@@ -252,8 +270,11 @@ class Lock extends Node3D:
 	var _wave: MeshInstance3D
 	var _core: RayFx.Rays
 	var _knots: Array[MeshInstance3D] = []
+	var _hum: AudioStreamPlayer3D
 
 	func _ready() -> void:
+		if power >= 1.0:
+			_hum = Audio.play_at("champions/maser_r_hum", from.global_position)
 		_wave = wave(self, Vector3.BACK, 0.2, 4.0, 0.0)
 		_core = RayFx.light(self, GREEN, [[Vector3.ZERO, Vector3(0, 1, 0), 0.22, 0.0]], 600.0, {"tip": 0.01, "foot": 0.0, "boil": 0.25, "flow": 3.0})
 		for i in 9:
@@ -266,12 +287,18 @@ class Lock extends Node3D:
 		_t += delta
 		if _gone <= 0.0 and (_t > life or not StrandFx.Cord._tied(from) or not StrandFx.Cord._tied(to) or (not held.is_null() and (not held.is_valid() or not held.call()))):
 			_gone = 0.001
+			if is_instance_valid(_hum):
+				_hum.stop()
+				_hum.queue_free()
 		if _gone > 0.0:
 			_gone += delta
 			if _gone > 0.2 or not AbilityFx._ok(from) or not AbilityFx._ok(to):
 				queue_free()
 				return
 		_follow(delta)
+		if is_instance_valid(_hum):
+			_hum.global_position = global_position
+			_hum.stream_paused = not visible
 
 	func _follow(_delta: float) -> void:
 		visible = AbilityFx._ok(from) and AbilityFx._ok(to) and AbilityFx.viewer_sees(from) and AbilityFx.viewer_sees(to)
