@@ -87,7 +87,7 @@ func _build() -> void:
 	hip_height = 0.94
 	stride = 0.42
 	step_scale = 1.35
-	foot_lift = 0.08
+	foot_lift = 0.10
 	var dawn: bool = VoyagerSkins.entry(voyager_id, skin_id).get("features", {}).get("glow", false)
 	_eye_mat = DarkRelay.glow_mat(DAWN[0] if dawn else EYE, 2.6)
 	_rim_mat = DarkRelay.glow_mat(DAWN[1] if dawn else RIM, 1.7)
@@ -102,9 +102,9 @@ func _build() -> void:
 	motion_style({
 		"breath_rate": 1.0, "breath": 0.75, "sway_rate": 0.55, "sway": 0.5,
 		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.6,
-		"bounce": 0.35, "hip_roll": 0.3, "swagger": 1.25, "nod": 0.35,
+		"bounce": 0.14, "hip_roll": 0.12, "swagger": 1.09, "nod": 0.14,
 		"atk_lean": 0.25, "atk_follow": 2.9,
-		"cast_snap": 2.1, "cast_accent": "sway", "cast_amp": 0.2,
+		"cast_snap": 2.1, "cast_accent": "sway", "cast_amp": 0.05,
 	})
 	_ball(Vector3(0, 0.80, 1.55), Vector3(0.56, 0.44, 0.60), mat_hull, _body)
 	_ball(Vector3(0, 0.15, 1.30), Vector3(0.60, 0.78, 0.55), mat_hull, _body)
@@ -223,96 +223,169 @@ func on_cast(kind: String) -> void:
 		cast_len = 0.72 if cast_key == "W" else 0.6
 
 
+# One forefoot stamps while the trunk opens into a straight call.
+const CALL: Array[float] = [-0.91, -0.43, -0.19, -0.02, 0.10, 0.24, 0.38]
+
+# Reused IK targets in model space.
+var _lifts: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _roll_foot: Array[float] = [0.0, 0.0, 0.0, 0.0]
+
+
+# Keep the last pose on a cut. The blend uses elapsed seconds, never a
+# fraction of the previous frame, and the same buffers serve every cut.
+var _cut_joints: Array[Node3D] = []
+var _cut_from: Array[Transform3D] = []
+var _last_pulse := 0.0
+var _blend_left := 0.0
+
+
+func _remember_pose() -> void:
+	if _cut_joints.is_empty():
+		_cut_joints.assign([_body, _neck, head, _ear_l, _ear_r, _ear_tip_l, _ear_tip_r, _lamp_l, _lamp_r])
+		_cut_joints.append_array(_trunk)
+		_cut_joints.append_array(_tail)
+		_cut_joints.append_array(_legs)
+		_cut_joints.append_array(_shins)
+		_cut_joints.append_array(_feet)
+		_cut_from.resize(_cut_joints.size())
+	for i in _cut_joints.size():
+		_cut_from[i] = _cut_joints[i].transform
+
+
+func _blend_pose(weight: float) -> void:
+	if weight >= 1.0:
+		return
+	for i in _cut_joints.size():
+		_cut_joints[i].transform = _cut_from[i].interpolate_with(_cut_joints[i].transform, weight)
+
+
 func _pose(delta: float) -> void:
+	if dying:
+		if death_t <= 0.0:
+			_remember_pose()
+		_last_pulse = 0.0
+		_blend_left = 0.0
+		return
+	if _last_pulse > 0.0 and cast_pulse > _last_pulse:
+		_remember_pose()
+		_blend_left = 0.085
+	_last_pulse = cast_pulse
 	var still := idle_weight()
 	var run := minf(stride_scale, 1.0)
+	var ride := 0.0
+	if cast_key == "E" and cast_pulse > 0.0:
+		ride = ease01(cast_t() / 0.16) * (1.0 - ease01((cast_t() - 0.73) / 0.27))
 	_chase = move_toward(_chase, 1.0 if chasing and not dying else 0.0, delta * 3.5)
-	var gone := _chase * run
-	var breath := sin(time * 1.0)
+	var gone := _chase * run * (1.0 - ride)
+	var breath := sin(time)
+	var rock := flourish() * sin(TAU * flourish_t())
+	var sniff := pow(maxf(0.0, sin(time * 1.32 - 0.55)), 3.0) * still
+	var beat := gait_phase * 2.0
 	# --- the body, the neck and the head
 	var pitch := 0.0
 	var turn := 0.0
-	var tilt := 0.03 * gait_wave(0.6)
-	var off := Vector3(0, -0.02 - 0.02 * run + 0.012 * sin(2.0 * gait_phase) * run, 0)
-	var nod := 0.05 * sin(2.0 * gait_phase + 0.8) * run + 0.04 * breath * still + 0.16 * gone
-	var look := 0.16 * sin(time * 0.43) * still
-	var ear := 0.12 + 0.14 * sin(time * 1.15) * still + 0.08 * sin(2.0 * gait_phase) * run
-	var ear_lag := 0.12 + 0.14 * sin(time * 1.15 - 0.35) * still + 0.08 * sin(2.0 * gait_phase - 0.4) * run
+	var tilt := 0.022 * gait_wave(0.6) - 0.078 * rock
+	var off := Vector3(0.074 * rock, -0.02 - 0.049 * run + 0.008 * sin(beat) * run - 0.025 * gone, 0)
+	var nod := 0.084 * sin(beat + 0.68) * run + 0.039 * breath * still + 0.18 * gone + 0.15 * sniff
+	var look := 0.14 * sin(time * 0.43) * still + 0.20 * rock + 0.048 * gait_wave(0.2)
+	var ear := 0.14 + 0.32 * sin(time * 1.48) * still + 0.14 * sin(beat - 0.48) * run
+	var ear_lag := 0.14 + 0.32 * sin(time * 1.48 - 0.42) * still + 0.14 * sin(beat - 0.69) * run
 	var glow := 1.0
 	# How far each foot leaves its place in the walk: offset (m) and share.
-	var lifts: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	var roll_foot: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var lifts := _lifts
+	var roll_foot := _roll_foot
+	lifts.fill(Vector3.ZERO)
+	roll_foot.fill(0.0)
+	var call := 0.0
 	# --- the trunk: how much of each pose it holds
 	var up := 0.0
 	var tuck := gone
 	var back := 0.0
-	var trunk_turn := 0.07 * sin(time * 0.8) * still + 0.05 * gait_wave(1.0)
-	var curl := 0.10 * sin(time * 0.62) * still
+	var trunk_turn := 0.085 * sin(time * 0.8) * still + 0.056 * gait_wave(-0.55) + 0.15 * flourish() * sin(TAU * flourish_t() - 0.88)
+	var curl := 0.11 * sin(time * 1.13) * still - 0.095 * sniff + 0.038 * sin(beat - 0.95) * run
 	# --- attack: the head drops and turns, then the tusks hook up and across
-	var wind := ease01(windup_blend) * (1.0 - ease01(attack_kick * 4.0))
-	var hook := ease01(attack_kick * 1.5)
-	var toss := sin(PI * clampf((1.0 - attack_kick) * 1.7, 0.0, 1.0)) if attack_kick > 0.0 else 0.0
-	nod += 0.42 * wind - 0.40 * toss + 0.16 * hook
-	look += -0.34 * wind + 0.42 * toss
-	pitch += 0.09 * wind - 0.07 * toss
-	off.z += -0.05 * wind + 0.12 * hook
+	var planted := 1.0 - ease01(run)
+	var free := planted * (1.0 - ease01(cast_t() * 5.0) if cast_pulse > 0.0 else 1.0)
+	var wind := ease01(windup_blend) * (1.0 - ease01(attack_kick * 4.0)) * free
+	var hook := ease01(attack_kick * 1.38) * free
+	var toss := sin(PI * clampf((1.0 - attack_kick) * 1.48, 0.0, 1.0)) * free if attack_kick > 0.0 else 0.0
+	nod += 0.45 * wind - 0.52 * toss + 0.25 * hook
+	look += -0.31 * wind + 0.32 * toss - 0.085 * hook
+	pitch += 0.12 * wind + 0.17 * hook - 0.15 * toss
+	turn += -0.095 * wind + 0.08 * toss
+	off.y -= 0.038 * wind + 0.026 * hook
+	# Step under the blow, then reach from the base of the neck.
+	off.z += 0.095 * wind + 0.40 * hook
+	_neck.position.z = (at(0, -0.55, 1.78) - at(0, 0.15, 1.45)).z + 0.093 * hook
+	head.position.z = (at(0, -0.92, 2.0) - at(0, -0.55, 1.78)).z + 0.106 * hook
+	lifts[FRONT_L] = Vector3(0, 0.09 * wind, 0.18 * wind + 0.42 * hook)
+	lifts[FRONT_R] = Vector3(0, 0, 0.29 * hook)
+	lifts[BACK_R].z = 0.145 * hook
+	lifts[BACK_L].z = 0.09 * hook
 	ear += 0.35 * wind
 	ear_lag += 0.35 * wind
 	tuck = maxf(tuck, 0.55 * maxf(wind, hook))
 	glow += 0.6 * hook
 	if cast_pulse > 0.0 and not dying:
 		var t := cast_t()
-		var w := cast_env()
+		# Ease a displaced stance away as the travelling gait takes over.
+		# Ride Along is itself a running cast.
+		var brace := lerpf(1.0, planted, ease01((t - 0.21) / 0.32))
 		match cast_key:
 			"Q":
 				# Hind Kick: weight onto the front legs, both back feet out.
-				var gather := ease01(t / 0.12) * (1.0 - ease01((t - 0.12) / 0.10))
-				var kick := ease01((t - 0.10) / 0.12) * (1.0 - ease01((t - 0.42) / 0.40))
-				pitch += 0.36 * kick - 0.06 * gather
-				off += Vector3(0, 0.10 * kick - 0.05 * gather, 0.10 * kick)
-				for i in [BACK_L, BACK_R]:
-					lifts[i] = Vector3(0, 0.10 * gather + 0.62 * kick, 0.10 * gather - 0.60 * kick)
+				var gather := ease01(t / 0.085) * (1.0 - ease01((t - 0.085) / 0.09))
+				var kick := brace * ease01((t - 0.07) / 0.13) * (1.0 - ease01((t - 0.37) / 0.44))
+				var settle := brace * sin(PI * clampf((t - 0.72) / 0.28, 0.0, 1.0))
+				pitch += 0.53 * kick - 0.065 * gather - 0.054 * settle
+				off += Vector3(0, 0.166 * kick - 0.05 * gather - 0.038 * settle, 0.105 * kick)
+				for i in range(BACK_L, BACK_R + 1):
+					lifts[i] = Vector3(0, 0.19 * gather + 1.08 * kick, 0.16 * gather - 0.89 * kick)
 					roll_foot[i] = 1.25 * kick
-				nod -= 0.30 * kick
+				nod -= 0.38 * kick - 0.14 * gather
 				ear += 0.6 * kick
 				ear_lag += 0.6 * kick
 				tuck = maxf(tuck, 0.6 * kick)
 				glow += kick
 			"W":
 				# Trumpet: up on the back legs, ears wide, trunk high, then down.
-				var rise := ease01(t / 0.30) * (1.0 - ease01((t - 0.62) / 0.14))
-				var stamp := sin(PI * clampf((t - 0.70) / 0.30, 0.0, 1.0))
+				# Contact is 0.50 s into the 0.72 s animation, at the fright.
+				var contact := 0.50 / cast_len
+				var rise := brace * ease01(t / 0.38) * (1.0 - ease01((t - 0.49) / (contact - 0.49)))
+				var stamp := brace * sin(PI * clampf((t - 0.65) / 0.29, 0.0, 1.0))
 				_rear(rise, lifts, roll_foot)
-				pitch += -0.52 * rise + 0.09 * stamp
-				off += Vector3(0, 0.20 * rise - 0.05 * stamp, -0.12 * rise)
-				nod += 0.20 * rise + 0.12 * stamp
+				pitch += -0.64 * rise + 0.08 * stamp
+				off += Vector3(0, 0.23 * rise - 0.055 * stamp, -0.18 * rise)
+				nod += 0.07 * rise + 0.22 * stamp
 				ear -= 0.75 * maxf(rise, stamp)
 				ear_lag -= 0.75 * maxf(rise, stamp)
-				up = maxf(rise, stamp * 0.8)
+				up = brace * ease01((t - 0.07) / 0.32) * (1.0 - ease01((t - 0.61) / 0.39))
 				glow += 1.4 * maxf(rise, stamp)
 			"E":
 				# Ride Along: a low charge with the trunk swung back to the seat.
-				var go := ease01(t / 0.12) * w
-				pitch += 0.05 * go
+				var go := ease01(t / 0.24) * (1.0 - ease01((t - 0.68) / 0.32))
+				pitch += 0.025 * go
+				trunk_turn += 0.11 * sin(TAU * t) * go
 				back = go
 				nod -= 0.12 * go
 				ear += 0.75 * go
 				ear_lag += 0.75 * go
 				glow += 0.7 * go
 			"R":
-				# Stampede: one great stamp, then the call.
-				var lift := ease01(t / 0.22) * (1.0 - ease01((t - 0.30) / 0.10))
-				var call := ease01((t - 0.36) / 0.14) * w
-				var jolt := sin(PI * clampf((t - 0.38) / 0.22, 0.0, 1.0))
-				_rear(lift * 0.75, lifts, roll_foot)
-				pitch += -0.40 * lift + 0.10 * jolt
-				off += Vector3(0, 0.15 * lift - 0.06 * jolt, -0.09 * lift)
-				nod += 0.14 * lift - 0.16 * call
-				up = maxf(call, lift * 0.5)
-				ear -= 0.8 * maxf(lift, call)
-				ear_lag -= 0.8 * maxf(lift, call)
-				trunk_turn += 0.05 * sin(time * 34.0) * call
-				glow += 2.0 * maxf(lift * 0.5, call)
+				# Stampede stays low. Wind onto the right, then strike with the left.
+				var lift := ease01(t / 0.16) * (1.0 - ease01((t - 0.17) / 0.095))
+				var slam := brace * sin(PI * clampf((t - 0.24) / 0.24, 0.0, 1.0))
+				call = brace * ease01((t - 0.10) / 0.24) * (1.0 - ease01((t - 0.72) / 0.28))
+				lifts[FRONT_L] = Vector3(0, 0.45 * lift, 0.27 * lift + 0.11 * call)
+				roll_foot[FRONT_L] = 0.73 * lift
+				tilt += 0.11 * lift - 0.05 * slam
+				pitch += 0.085 * slam - 0.045 * lift
+				off += Vector3(-0.08 * lift, -0.07 * slam, 0.115 * call)
+				nod += 0.23 * lift - 0.19 * call + 0.075 * slam
+				ear -= 0.72 * call - 0.23 * lift
+				ear_lag -= 0.75 * call - 0.20 * lift
+				trunk_turn *= 1.0 - call
+				glow += 2.0 * call
 	if stunned:
 		nod += 0.22
 		look += 0.10 * sin(time * 6.0)
@@ -341,20 +414,23 @@ func _pose(delta: float) -> void:
 	head.rotation = Vector3(nod * 0.55 - pitch * 0.25, look * 0.6, -tilt)
 	_ear_l.rotation = Vector3(0, ear, -0.05 * run)
 	_ear_r.rotation = Vector3(0, -ear_lag, 0.05 * run)
-	var flap := 0.16 * sin(time * 1.15 - 1.0) * still + 0.10 * sin(2.0 * gait_phase - 1.0) * run if time > 0.0 else 0.0
+	var flap := 0.23 * sin(time * 1.48 - 1.0) * still + 0.16 * sin(beat - 1.52) * run if time > 0.0 else 0.0
 	_ear_tip_l.rotation = Vector3(0, flap + 0.30 * gone, 0)
 	_ear_tip_r.rotation = Vector3(0, -flap - 0.30 * gone, 0)
-	_pose_trunk(up, tuck, back, trunk_turn, curl)
+	_pose_trunk(up, tuck, back, trunk_turn, curl, call)
 	_tail[0].rotation = Vector3(0.10 * run + 0.35 * gone + 0.4 * up, 0, 0.16 * sin(time * 1.3) * still + 0.12 * gait_wave(0.4))
 	_tail[1].rotation = Vector3(0.08 * run + 0.25 * gone, 0, 0.22 * sin(time * 1.3 - 0.7) * still + 0.16 * gait_wave(-0.4))
 	if time <= 0.0:
 		_tail[0].rotation = Vector3.ZERO
 		_tail[1].rotation = Vector3.ZERO
 	# The lamps hang plumb and swing after the step.
-	var swing := Vector3(-pitch + 0.12 * sin(2.0 * gait_phase - 0.6) * run, 0, -tilt + 0.10 * gait_wave(-0.5))
+	var swing := Vector3(-pitch + 0.043 * sin(beat - 0.6) * run, 0, -tilt + 0.038 * gait_wave(-0.5))
 	_lamp_l.rotation = swing if time > 0.0 else Vector3.ZERO
 	_lamp_r.rotation = swing if time > 0.0 else Vector3.ZERO
-	_pose_legs(lifts, roll_foot)
+	_pose_legs(lifts, roll_foot, ride)
+	if _blend_left > 0.0:
+		_blend_left = maxf(0.0, _blend_left - delta)
+		_blend_pose(ease01(1.0 - _blend_left / 0.085))
 	_eye_mat.emission_energy_multiplier = 2.0 * (0.8 + 0.2 * glow)
 	_rim_mat.emission_energy_multiplier = 1.6 * (0.7 + 0.3 * glow) + 0.2 * sin(time * 1.7) * still
 	_star_mat.emission_energy_multiplier = 2.0 * (0.8 + 0.2 * glow)
@@ -369,24 +445,42 @@ func _rear(k: float, lifts: Array[Vector3], roll_foot: Array[float]) -> void:
 
 
 ## The trunk between its resting hang and the three held poses.
-func _pose_trunk(up: float, tuck: float, back: float, side: float, curl: float) -> void:
+func _pose_trunk(up: float, tuck: float, back: float, side: float, curl: float, call := 0.0) -> void:
 	var total := maxf(1.0, up + tuck + back)
 	for i in _trunk.size():
 		var x := (TRUNK_UP[i] * up + TRUNK_TUCK[i] * tuck + TRUNK_BACK[i] * back) / total
-		_trunk[i].rotation = Vector3(x + curl * (0.4 + 0.15 * i) * (1.0 - minf(up + back, 1.0)), 0, side * (0.6 + 0.12 * i))
+		if time > 0.0 and not dying:
+			# The sniff and swing reach the sensitive tip last.
+			x += 0.04 * sin(time * 2.55 - 0.58 * i) * (i / 6.0) * idle_weight() * (1.0 - maxf(call, maxf(up, back)))
+		if call > 0.0:
+			x = lerpf(x, CALL[i] + 0.024 * sin(time * 24.0 - 0.68 * i), call)
+		_trunk[i].rotation = Vector3(x + curl * (0.4 + 0.15 * i) * (1.0 - minf(up + back + call, 1.0)), 0, side * (0.6 + 0.12 * i))
 
 
 ## Plants the four feet and folds each leg to reach its own: the feet keep
 ## to the ground at walking speed whatever the body does above them.
-func _pose_legs(lifts: Array[Vector3], roll_foot: Array[float]) -> void:
+func _pose_legs(lifts: Array[Vector3], roll_foot: Array[float], ride: float) -> void:
 	var inv := _body.transform.affine_inverse()
+	var half_step := step_length() * 0.5 * (1.0 + 0.055 * _chase)
 	for i in 4:
-		var step_at := leg_pose(TAU * BEAT[i])
+		# Slow across the ground, quicker underneath. Both harmonics have
+		# continuous speed and acceleration at the change of support.
+		var step_phase: float = gait_phase + TAU * BEAT[i]
+		var support := cos(step_phase)
+		var reach := sin(step_phase) * (0.80 - 0.16 * support)
+		var lift := pow((1.0 - support) * 0.5, 3.5) * minf(1.0, stride_scale * 1.5)
 		var spot := _foot_rest[i]
-		spot.z -= sin(step_at.x) * hip_height
-		spot.y += step_at.y * foot_lift
+		if time > 0.0 and stride_scale > 0.0:
+			spot.z -= reach * half_step
+			spot.y += lift * (foot_lift + 0.035 * _chase)
+		if ride > 0.0:
+			# The dash can arrive as a teleport. The lift still gets two
+			# running strides even when there is no measured walking speed.
+			var phase := TAU * (cast_t() * 2.0 + BEAT[i])
+			var stride_at := Vector3(0, 0.2 * pow(maxf(0.0, -cos(phase)), 2.0), -0.43 * sin(phase))
+			spot = spot.lerp(_foot_rest[i] + stride_at, ride)
 		spot += lifts[i]
-		_reach(i, inv * spot, -_body.rotation.x + step_at.y * 0.45 + roll_foot[i])
+		_reach(i, inv * spot, -_body.rotation.x + lift * 0.36 + roll_foot[i])
 
 
 ## Two-bone reach in the side view: the knee always bends forward. `sole` is
@@ -398,15 +492,27 @@ func _reach(i: int, to: Vector3, sole: float) -> void:
 	var l := clampf(Vector2(d.y, d.z).length(), absf(a - b) + 0.02, (a + b) * 0.9995)
 	# Near full stretch the knee gives a little instead of snapping straight,
 	# and the foot rolls up onto its edge.
-	var firm := a + b - GIVE
-	if time > 0.0 and Vector2(d.y, d.z).length() > firm:
-		l = a + b - GIVE * exp((firm - Vector2(d.y, d.z).length()) / GIVE)
+	if time > 0.0:
+		# Round off the last few centimetres of extension on both sides
+		# of the limit so that the shin does not jerk at toe-off.
+		var soft := GIVE * 0.52
+		var spare := a + b - Vector2(d.y, d.z).length()
+		l = maxf(absf(a - b) + 0.02, a + b - soft * log(1.0 + exp(spare / soft)))
 	var way := _ang(d)
 	var thigh := way + acos(clampf((a * a + l * l - b * b) / (2.0 * a * l), -1.0, 1.0))
 	var knee := Vector2(sin(thigh), -cos(thigh)) * a
 	var tip := Vector2(sin(way), -cos(way)) * l
 	var shin := atan2(tip.x - knee.x, -(tip.y - knee.y))
 	var x := _bone_ang[i].x - thigh
+	# The upper leg is skinned into the flank. Fold the shin under it
+	# rather than pulling the shoulder skin along with a high knee.
+	if time > 0.0:
+		var limit := 0.63 if i >= BACK_L else 0.73
+		var curve := 0.14
+		var rounded := x - curve * (log(1.0 + exp((x - limit) / curve)) - log(1.0 + exp((-x - limit) / curve)))
+		var give := limit - 0.49
+		var folded := signf(x) * (0.49 + give * tanh((absf(x) - 0.49) / give)) if absf(x) > 0.49 else x
+		x = lerpf(folded, rounded, minf(1.0, stride_scale * 1.5))
 	var x2 := _bone_ang[i].y - shin - x
 	_legs[i].rotation = Vector3(x, 0, 0)
 	_shins[i].rotation = Vector3(x2, 0, 0)
@@ -416,29 +522,36 @@ func _reach(i: int, to: Vector3, sole: float) -> void:
 ## Death: the front knees go first and the chest meets the floor, then the
 ## great body rolls onto its side, the trunk trailing and the lights going out.
 func _death_pose(d: float) -> void:
-	var kneel := ease01(d / 0.34)
-	var fall := ease01((d - 0.28) / 0.36)
-	var land := sin(PI * clampf((d - 0.62) / 0.16, 0.0, 1.0))
+	var kneel := ease01(d / 0.32)
+	var thud := sin(PI * clampf((d - 0.27) / 0.15, 0.0, 1.0))
+	var fall := ease01((d - 0.31) / 0.355)
+	var land := sin(PI * clampf((d - 0.65) / 0.145, 0.0, 1.0))
 	var s := death_side
 	position = Vector3(0, -0.04 * ease01((d - 0.85) / 0.15), 0)
 	rotation = Vector3.ZERO
 	scale = Vector3.ONE
 	# Rolled over, her middle lies half a body's width above the floor.
-	_body.position = at(0, 0.15, 1.45).lerp(Vector3(-0.30 * s, 0.47 + 0.03 * land, 0.0), fall) + Vector3(0, -0.24 * kneel * (1.0 - fall), 0.06 * kneel)
-	_body.rotation = Vector3(0.30 * kneel * (1.0 - fall), 0.10 * fall * s, 1.42 * fall * s)
+	_body.position = at(0, 0.15, 1.45).lerp(Vector3(-0.30 * s, 0.47 + 0.03 * land, 0.0), fall) + Vector3(0, -0.31 * kneel * (1.0 - fall) - 0.039 * thud, 0.06 * kneel)
+	_body.rotation = Vector3(0.30 * kneel * (1.0 - fall), 0.10 * fall * s, (1.45 * fall - 0.045 * land) * s)
+	_neck.position.z = (at(0, -0.55, 1.78) - at(0, 0.15, 1.45)).z
+	head.position.z = (at(0, -0.92, 2.0) - at(0, -0.55, 1.78)).z
 	_neck.rotation = Vector3(0.25 * kneel - 0.05 * fall, 0, 0.10 * fall * s)
 	head.rotation = Vector3(0.20 * kneel, 0.0, 0.14 * fall * s)
 	# The ear underneath folds flat; the other drapes over her neck.
-	_ear_l.rotation = Vector3(0, lerpf(0.4, 1.15, fall), 0)
-	_ear_r.rotation = Vector3(0, -lerpf(0.4, 1.15, fall), 0)
-	_ear_tip_l.rotation = Vector3(0, 0.25 * fall, 0)
-	_ear_tip_r.rotation = Vector3(0, -0.25 * fall, 0)
-	var tuck := 0.35 * kneel
-	_pose_trunk(0.0, tuck, 0.0, 0.05 * fall * s, 0.0)
+	var drape := ease01((d - 0.62) / 0.29)
+	var flutter := 0.29 * sin(PI * clampf((d - 0.71) / 0.26, 0.0, 1.0))
+	var low_ear := 0.34 + 0.81 * fall
+	var high_ear := 0.34 - 0.25 * fall + 0.93 * drape
+	_ear_l.rotation = Vector3(0, low_ear if s < 0 else high_ear, 0)
+	_ear_r.rotation = Vector3(0, -low_ear if s > 0 else -high_ear, 0)
+	_ear_tip_l.rotation = Vector3(0, 0.25 * fall + (flutter if s > 0 else 0.0), 0)
+	_ear_tip_r.rotation = Vector3(0, -0.25 * fall - (flutter if s < 0 else 0.0), 0)
+	var tuck := 0.46 * kneel - 0.17 * ease01((d - 0.58) / 0.23)
+	_pose_trunk(0.0, tuck, 0.0, 0.11 * fall * s, 0.0)
 	_tail[0].rotation = Vector3(0.1, 0, -0.25 * fall * s)
 	_tail[1].rotation = Vector3(0.1, 0, -0.35 * fall * s)
-	_lamp_l.rotation = Vector3(0, 0, -1.42 * fall * s)
-	_lamp_r.rotation = Vector3(0, 0, -1.42 * fall * s)
+	_lamp_l.rotation = Vector3(-_body.rotation.x, 0, -_body.rotation.z)
+	_lamp_r.rotation = Vector3(-_body.rotation.x, 0, -_body.rotation.z)
 	var inv := _body.transform.affine_inverse()
 	for i in 4:
 		var front := i < 2
@@ -449,3 +562,4 @@ func _death_pose(d: float) -> void:
 		var loose := _hip_at[i] + Vector3(0, -0.70 + 0.06 * low, (0.20 if front else 0.02) + 0.12 * low)
 		var to := planted.lerp(loose, fall)
 		_reach(i, to, lerpf(-_body.rotation.x + (0.8 * kneel if front else 0.0), 0.25, fall))
+	_blend_pose(ease01(d / 0.16))
