@@ -331,6 +331,13 @@ func test_fright() -> void:
 	c.apply_fright(foe, 0.5)
 	check("fright" in c.kit.log, "the kit hears about its own fright")
 	c.cleanse(0.0)
+	c.kit.locked = true
+	check(c.apply_fright(foe, 0.5), "fright reaches a Voyager in its own kit's lock")
+	var k := Carry.start(c, foe, Carry.INSIDE, 1.0)
+	check(k != null and "carry" in c.kit.log, "so does being swallowed")
+	k.finish()
+	c.kit.locked = false
+	c.cleanse(0.0)
 
 
 func test_energy_cut() -> void:

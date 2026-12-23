@@ -13,8 +13,9 @@ extends RefCounted
 ##             gradients and small details follow along,
 ##     "pattern": optional surface pattern of the body (ArtDirection.SURFACE_TILE),
 ##     "finish": optional [metallic, roughness] of the painted parts,
-##     "features": reserved for later tiers; a name this build doesn't know
-##             is ignored.
+##     "features": extras; a name this build doesn't know is ignored.
+##             "glow": true says the swap recolors the Voyager's own lights
+##             too (team light always stays).
 ##   }
 ## An empty or unknown skin id, or another Voyager's, is the default look.
 ## Never rename an id once it is on DEV: accounts store it.
