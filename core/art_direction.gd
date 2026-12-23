@@ -61,6 +61,7 @@ const VOYAGERS := {
 	"wingman": "pilots",
 	"torpor": "ice",
 	"maser": "light",
+	"wiretap": "signals",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -128,6 +129,7 @@ const OWN := {
 	"wingman": [Color("F2DFB4"), Color("2B2E35"), Color("FFB866"), 0.45, Color("C4561C")],    # racing cream, burnt orange
 	"torpor": [Color("E6E2D6"), Color("3E4A52"), Color("BFF5E2"), 0.9, Color("8FCDB9")],     # moth white, slate, mint
 	"maser": [Color("E6E9EA"), Color("262B31"), Color("1CC487"), 0.45, Color("FAFBF9")],     # pale suit, white panels, green piping
+	"wiretap": [Color("CDB48A"), Color("16181D"), Color("B4FF7A"), 0.9, Color("7C2432")],    # trench-coat tan, cable black, wine lining
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
@@ -145,6 +147,7 @@ const SURFACE := {
 	"torpor": "frost",
 	"maser": "linen",
 	"infall": "brushed",
+	"wiretap": "canvas",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {

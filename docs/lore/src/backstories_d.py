@@ -94,6 +94,13 @@ BACK = {
 		"Wane was a navigator on Halcyon's watch during the Darkening, when the station lost every light for twelve hours. She stayed at her post and stared into the nebula through the dark viewport the whole time, trying to see the corridor without instruments. Somewhere in the eleventh hour, it stared back.",
 		"Wane now sees the dark as light and charts routes no instrument can find. Halcyon quietly keeps her off the reactor deck, because whenever she goes near it the lights flicker. She is one of the Nebula-Touched. Solstice shares her night, and Hush is the only one she talks to about what she sees.",
 	]),
+"wiretap": dict(
+	base="Relay 88, then wherever its reels are",
+	ties="Took its reels back after Ion sold them; plays Vael's first word to anyone who says Vael can't be understood.",
+	story=[
+		"Pilar Sunde, a technician on Earth's Relay 88, built a backup recorder out of magnetic tape in 2961 because tape survives radiation that wipes everything else. When Earth went silent in 3012 the relay kept running, and so did the tape. It has recorded every call that crossed that relay for 851 years. The Lattice (the network of minds that grew out of Earth's abandoned relays) uses it to settle arguments about who said what.",
+		"In 3806 the pirate Ion cut out both reels and sold them to a Halcyon collector. The recorder had woken up some time in the 3500s and had never told anyone. It wound itself a body out of the relay's telephone cable, put on the trench coat Sunde had left in her locker, walked onto a freighter, and took its reels back from the collector's wall. The tapes hold the first word Vael ever spoke, learned from a weather report. Wiretap plays it back when someone claims Vael can't be understood.",
+	]),
 "lagrange": dict(
 	base="Halcyon's buoy keepers, at the corridor's still points",
 	ties="Answers distress calls from every Halcyon crew; works with Meridian and Lodestar on buoy positions.",

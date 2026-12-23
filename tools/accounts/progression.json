@@ -110,6 +110,7 @@
     {"id": "vigil_long_vigil", "voyager": "vigil", "tier": 0},
     {"id": "wane_new_moon", "voyager": "wane", "tier": 0},
     {"id": "wingman_night_race", "voyager": "wingman", "tier": 0},
+    {"id": "wiretap_mixtape", "voyager": "wiretap", "tier": 0},
     {"id": "zerus_fuel_thief", "voyager": "zerus", "tier": 0},
     {"id": "rivet_first_light", "voyager": "rivet", "tier": 0, "season": "s1"},
     {"id": "cordon_first_light", "voyager": "cordon", "tier": 0, "season": "s1"},
@@ -341,6 +342,7 @@
     {"id": "vigil", "class": "fighter"},
     {"id": "wane", "class": "mage"},
     {"id": "wingman", "class": "warden"},
+    {"id": "wiretap", "class": "mage"},
     {"id": "zerus", "class": "mage"}
   ]
 }

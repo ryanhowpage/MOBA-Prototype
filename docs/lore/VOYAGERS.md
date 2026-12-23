@@ -1134,6 +1134,20 @@ He gave the prize to her daughter Tamsin and had her number, 2, painted over his
 
 **Ties:** Ines Corrow and her daughter Tamsin
 
+## Wiretap, The Tape Machine
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Drifter | Relay 88, then wherever its reels are | None yet |
+
+**In-game lore:** A spy built from telephone cable, with a tape reel for a head, that records an enemy's ultimate and plays it back at them.
+
+Pilar Sunde, a technician on Earth's Relay 88, built a backup recorder out of magnetic tape in 2961 because tape survives radiation that wipes everything else. When Earth went silent in 3012 the relay kept running, and so did the tape. It has recorded every call that crossed that relay for 851 years. The Lattice (the network of minds that grew out of Earth's abandoned relays) uses it to settle arguments about who said what.
+
+In 3806 the pirate Ion cut out both reels and sold them to a Halcyon collector. The recorder had woken up some time in the 3500s and had never told anyone. It wound itself a body out of the relay's telephone cable, put on the trench coat Sunde had left in her locker, walked onto a freighter, and took its reels back from the collector's wall. The tapes hold the first word Vael ever spoke, learned from a weather report. Wiretap plays it back when someone claims Vael can't be understood.
+
+**Ties:** Took its reels back after Ion sold them; plays Vael's first word to anyone who says Vael can't be understood.
+
 ## Summit, The Highpoint Surveyor
 
 | Class | Faction | Base | Bonds |
