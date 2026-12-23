@@ -21,6 +21,7 @@
 			"Oort: Belt now also stops one ranged attack from an enemy Voyager every 4 s, when it is aimed at Oort or an allied Voyager. It uses up a shard. Tower and minion shots still get through.",
 			"Oort: Belt also stops homing ability shots, such as Beepis's Long Haul and Orrery's planet shots.",
 			"Oort: Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts.",
+			"Torque: Fixed a hidden animation error that filled the game's log each time Torque swung his spanner after walking.",
 			"Systems: The launcher now checks for updates every five minutes while idle and again before you play or install, so leaving it open no longer makes you miss a new build.",
 			"Systems: After The Basics, Voyager select opens on the Voyager you just learned. Before, it opened on the first one in the list.",
 			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out.",
