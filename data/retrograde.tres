@@ -10,86 +10,184 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Return Path"
-kind = "return_path"
-damage = 50
-damage_per_rank = 25
+kind = "kit"
+kit_flags = PackedStringArray("damage")
+kit_text = "Retrograde throws his ring. It flies out {cast_range} m, turns and comes back to wherever he is. It hits enemies both ways for {damage} (+{ap_ratio%} NRG) energy damage each time."
+kit_nums = {"return_bonus": 0.0}
+damage = 50.0
+damage_per_rank = 25.0
 ap_ratio = 0.35
 damage_type = "energy"
-cooldown = 8
+cooldown = 8.0
 cooldown_per_rank = -0.5
-cast_range = 7
-mana_cost = 35
+cast_range = 7.0
+rectangle_width = 1.6
+mana_cost = 35.0
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Take It Back"
-kind = "take_it_back"
-cooldown = 20
-cooldown_per_rank = -2
-cast_range = 0
-mana_cost = 50
+kind = "kit"
+kit_text = "Retrograde returns to where he was {seconds} s ago and heals {heal%} of the damage he took since then. A faint copy always shows him the spot."
+kit_nums = {"seconds": 3.0, "heal": [0.25, 0.3, 0.35, 0.4], "clean": 0.0}
+cooldown = 20.0
+cooldown_per_rank = -2.0
+cast_range = 0.0
+mana_cost = 50.0
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Cut Ahead"
-kind = "cut_ahead"
-damage = 60
-damage_per_rank = 30
+kind = "kit"
+kit_flags = PackedStringArray("damage", "moves")
+kit_text = "Retrograde dashes up to {cast_range} m through enemies. Everyone he passes takes {damage} (+{ap_ratio%} NRG) energy damage."
+damage = 60.0
+damage_per_rank = 30.0
 ap_ratio = 0.45
 damage_type = "energy"
-cooldown = 11
-cooldown_per_rank = -1
-cast_range = 5
-mana_cost = 35
+cooldown = 11.0
+cooldown_per_rank = -1.0
+cast_range = 5.0
+rectangle_width = 1.4
+speed = 20.0
+mana_cost = 35.0
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Walk It Back"
-kind = "walk_it_back"
-damage = 150
-damage_per_rank = 100
+kind = "kit"
+kit_flags = PackedStringArray("damage")
+kit_text = "After {delay} s, the enemy Voyager nearest the cursor walks backward along the path they took in the last {seconds} s ({limit} m at most). It takes {walk} s and they can't act on the way. Dashes and blinks are undone too. They take {damage} (+{ap_ratio%} NRG) energy damage, {far_bonus%} more for every meter, up to {far_cap%} more. It stops at the edge of a fountain, and it can't undo a respawn, a base teleport or a Relay Transit. Anything that removes stuns ends it."
+kit_nums = {"seconds": [2.0, 2.5, 3.0], "walk": 1.0, "limit": 25.0, "far_bonus": 0.05, "far_cap": 0.5, "refund": 0.0, "refund_window": 4.0}
+damage = 150.0
+damage_per_rank = 100.0
 ap_ratio = 0.7
 damage_type = "energy"
-cooldown = 100
-cooldown_per_rank = -15
-cast_range = 6
-mana_cost = 100
+delay = 0.35
+cooldown = 100.0
+cooldown_per_rank = -15.0
+cast_range = 6.0
+mana_cost = 100.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Retraced Steps"
-description = "See the path every nearby enemy Voyager walked. Standing on one makes Retrograde faster, and his next ability that hits its owner deals bonus energy damage."
+description = "Retrograde sees the path every enemy Voyager within {sight} m walked in the last {seconds} s. While he stands on one he moves {haste%} faster, and his next ability that hits its owner deals {bonus} (+{nrg%} NRG) bonus energy damage, once every {rest} s per enemy."
 trigger = "always"
-effect = "retraced_steps"
-amount = 30
-amount_per_level = 6
-radius = 12
+effect = "stats"
+damage_type = "energy"
+kit_nums = {"sight": 12.0, "seconds": 3.0, "haste": 0.15, "bonus": [30.0, 6.0], "nrg": 0.2, "rest": 4.0, "path_width": 1.2, "memory": 1.5}
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Wide Ring"
+description = "Return Path's ring is 50% wider."
+ability_mods = {"Q": {"rectangle_width": 0.8}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Older Footprints"
+description = "Retraced Steps shows the last 4 s."
+passive_mods = {"seconds": 1.0}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Clean Slate"
+description = "Take It Back also removes slows and roots, and can be used while rooted."
+ability_mods = {"W": {"clean": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Sharp Return"
+description = "Return Path deals 25% more on the way back."
+ability_mods = {"Q": {"return_bonus": 0.25}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Cut Twice"
+description = "Cut Ahead holds 2 charges."
+ability_mods = {"E": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Undo Button"
+description = "Take It Back's cooldown is 4 s shorter."
+ability_mods = {"W": {"cooldown": -4.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Long Way Home"
+description = "Walk It Back undoes 1 s more of movement."
+ability_mods = {"R": {"seconds": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Never Happened"
+description = "A takedown on the enemy you walked back within 4 s returns 60% of Walk It Back's cooldown."
+ability_mods = {"R": {"refund": 0.6}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.352941, 0.227451, 0.627451, 1)
 display_name = "Retrograde"
-title = "The Backward Orbit"
 champion_class = "Assassin"
 secondary_class = "Mage"
-faction = "Home"
+color_tint = Color(0.352941, 0.227451, 0.627451, 1)
 color_mark = "dial_ticks"
-lore = "placeholder"
-description = "placeholder"
-max_hp = 555
-hp_per_level = 89
-max_mana = 320
-attack_damage = 58
-armor = 24
-armor_per_level = 3.7
-energy_resist = 32
-energy_resist_per_level = 1.3
+title = "The Backward Orbit"
+faction = "Home"
+lore = "Retrograde takes people back from cliffs, airlocks and bad decisions, three seconds at a time. He was a ferry pilot once. Nine more seconds would have saved everyone aboard, and three is all the Chronarchs can give him."
+backstory = "Retrograde was a ferry pilot. On October 3, 3655 he read a docking chart upside down and flew the ferry Lark into Tamarind Station. Eighty-eight people died, and nine more seconds of braking would have saved all of them. Epoch, who speaks for the Chronarchs (the first civilization, who now live on as the motion of orbits and clocks), found him in the wreck and offered to remake him. He accepted because he believed he would be sent back to fix it.\n\nThe Chronarchs can turn a small thing back along its own path for three seconds and no longer, because beyond that the orbits around it start to slip. Three is not nine. Retrograde has carried out their work for 157 years, taking people back from cliffs, airlocks and bad decisions. He keeps the Lark's flight recorder on his belt and has stopped forty-one crashes with less than three seconds to spare."
+description = "Assassin who follows the path you walked. Retraced Steps shows where enemies have been and rewards him for standing there. Return Path throws his ring out and back. Cut Ahead dashes through enemies. Take It Back returns him to where he was 3 s ago and undoes part of the damage. Walk It Back makes an enemy Voyager walk their own path backward."
+max_hp = 555.0
+hp_per_level = 89.0
+hp_regen = 1.5
+max_mana = 300.0
+mana_per_level = 24.0
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 58.0
+ad_per_level = 3.3
+attack_speed = 0.7
 attack_range = 1.7
-projectile_speed = 0
+windup_fraction = 0.2
+projectile_speed = 0.0
+armor = 24.0
+armor_per_level = 3.7
+energy_resist = 32.0
+energy_resist_per_level = 1.3
 move_speed = 3.95
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
 skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
