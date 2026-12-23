@@ -104,6 +104,12 @@ func TestProgressionData(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	for kind, id := range map[string]string{"daily": "towers_3", "weekly": "towers_15", "season": "s1_3a"} {
+		m, ok := p.mission(kind, id)
+		if !ok || m.Metric != "towers" || !strings.Contains(m.Text, "Towers Or Gates") {
+			t.Fatal("structure mission", kind, m)
+		}
+	}
 	classes := map[string]int{}
 	for _, v := range p.Voyagers {
 		if slices.Contains(p.Starters, v.ID) {
