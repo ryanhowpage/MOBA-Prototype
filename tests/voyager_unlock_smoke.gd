@@ -6,6 +6,7 @@ extends Node
 ## account service's answer, and that tools/accounts/progression.json knows
 ## every Voyager. Exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
 const Signer := preload("res://tests/fixtures/accounts/test_signer.gd")
 
 var _failures := 0
@@ -150,7 +151,8 @@ func _test_catalog() -> void:
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/accounts/progression.json"))
 	var known := {}
 	for v in catalog.voyagers:
-		known[v.id] = v["class"]
+		if not Held.out(v.id):
+			known[v.id] = v["class"]
 	var wrong := []
 	for c: ChampionData in _pool:
 		var id := AccountProgress.voyager_id(c)
@@ -167,6 +169,8 @@ func _test_skins() -> void:
 	var known := VoyagerSkins.catalog().duplicate()
 	var season_skins: Array = catalog.season.rewards.filter(func(r) -> bool: return r.kind == "skin").map(func(r) -> String: return r.id)
 	for skin in catalog.skins:
+		if Held.out(skin.voyager):
+			continue
 		var here: Dictionary = known.get(skin.id, {})
 		if skin.has("season") != (skin.id in season_skins):
 			wrong.append(skin.id + " (season)")

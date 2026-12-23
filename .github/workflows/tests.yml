@@ -45,6 +45,12 @@ jobs:
       - name: Run tests
         run: .\tools\ci\pc_tests.ps1
 
+      # The tests skip a held Voyager that is missing, as on LIVE. On DEV that
+      # means main or a promotion branch was merged back by mistake.
+      - name: Check DEV still has the held Voyagers
+        if: github.base_ref == 'beta/nebula-touched'
+        run: python tools/release/promote.py --check-dev
+
       - name: Run event service tests
         run: python -m unittest discover -s deploy/events -p 'test_*.py' -v
 
@@ -124,6 +130,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
+      # The tests skip a held Voyager that is missing, as on LIVE. On DEV that
+      # means main or a promotion branch was merged back by mistake.
+      - name: Check DEV still has the held Voyagers
+        if: github.base_ref == 'beta/nebula-touched'
+        run: python3 tools/release/promote.py --check-dev
 
       # Delta Cup format engine, event service and the stream standings feed
       # (the page check uses the runner's Google Chrome).
