@@ -167,7 +167,7 @@ func tick() -> void:
 ## its own copy of them.
 func _can_apply() -> bool:
 	var scene := get_tree().current_scene
-	return scene != null and scene.scene_file_path == MENU_SCENE and not Audio.settings_open() \
+	return scene != null and scene.scene_file_path in [MENU_SCENE, SpectatorApp.HOME_SCENE] and not Audio.settings_open() \
 			and get_tree().get_node_count_in_group(EDITORS) == 0
 
 
