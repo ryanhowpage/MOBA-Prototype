@@ -16,7 +16,7 @@
 			"New Voyager: Stoker, The Furnace Hand (Fighter, The Solar Tribe), hits harder for the rest of the match with every last hit from Shovel Load.",
 			"New: Fright. A frightened Voyager runs away and can't attack or cast until it ends. Damage doesn't end it.",
 			"New: Sleep. A sleeping Voyager can't act. The next hit wakes them.",
-			"Each of the 12 comes with a skin."
+			"Each of the 12 comes with a skin and its own animations for walking, attacking, every ability and dying."
 		]},
 		{"date":"2026-12-23","title":"Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
 			"New: FPS And Ping Counter. A small, faint line in the bottom-left corner of a match shows your frame rate and, online, your ping. Turn it off or on in Settings > Video or with Shift+F2.",
