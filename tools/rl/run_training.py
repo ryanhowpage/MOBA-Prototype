@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -78,6 +79,7 @@ class Runner:
     def train(self):
         a = self.args
         log = self.work / "train.log"
+        failures = 0
         while not self.state.get("trained"):
             self.paused()
             done = self.steps()
@@ -109,9 +111,14 @@ class Runner:
             if self.state.get("run"):
                 (Path(self.state["run"]) / "STOP").unlink(missing_ok=True)
             self.paused()
+            if self.steps() > done:
+                failures = 0
             if process.returncode or self.steps() <= done:
-                self.publish("failed", part="training", steps=self.steps(), code=process.returncode)
-                raise SystemExit("Training stopped early, see train.log")
+                failures += 1
+                self.publish("failed", part="training", steps=self.steps(), code=process.returncode, tries=failures)
+                if failures == 3:
+                    raise SystemExit("Training stopped early three times, see train.log")
+                time.sleep(30)
 
     @staticmethod
     def tail(path, offset, size=20_000):
@@ -153,6 +160,13 @@ class Runner:
         return report["rule_farming"]["Overall"]["policy"]
 
     def run(self):
+        # Held until this process ends, so a second start can't share the run or its ports.
+        self.lock = socket.socket()
+        try:
+            self.lock.bind(("127.0.0.1", self.args.port + 19))
+            self.lock.listen(1)
+        except OSError:
+            raise SystemExit("This training job is already running")
         self.paused()
         self.smoke()
         self.train()
