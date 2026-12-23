@@ -10,9 +10,6 @@ fi
 mkdir -p build
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o build/RelayLauncher.exe .
 ls -l build/RelayLauncher.exe
-# RelaySpectator.exe: the same app for casters (flavor.go).
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w -X main.flavor=spectator" -o build/RelaySpectator.exe .
-ls -l build/RelaySpectator.exe
 # RelayPublish.exe: the publish tool for PCs without Python.
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o build/RelayPublish.exe ./cmd/relaypublish
 ls -l build/RelayPublish.exe
