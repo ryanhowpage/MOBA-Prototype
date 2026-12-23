@@ -30,9 +30,9 @@ class Rays extends MultiMeshInstance3D:
 	func _process(delta: float) -> void:
 		age += delta
 		if age > ends:
-			layers = 0
+			RiseFx.stop_drawing(self)
 			if glow != null:
-				glow.albedo_color.a = 0.0  # a child, so it has its own layers
+				glow.albedo_color.a = 0.0  # a child, so it still shows
 			set_process(false)
 			return
 		mat.set_shader_parameter("age", age)
