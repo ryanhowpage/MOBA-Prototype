@@ -177,6 +177,10 @@ func on_revive() -> void:
 ## around it; once hidden, a shape shrinks to a point inside the one that is out.
 func _shapes() -> void:
 	var gone := maxf(_ball_w, _husk_w)
+	if sculpted != null:
+		# The distance levels drop the ball and the husk: they lie inside the
+		# body when the mesh is made. Draw every triangle while one is out.
+		sculpted.body.lod_bias = 128.0 if gone > 0.0 else 1.0
 	var fold := lerpf(1.0, 0.5, ease01(gone / 0.75)) if gone < 0.75 else 0.001
 	_frame.scale = Vector3.ONE * fold
 	_frame.position = Vector3(0, BALL_Y * (1.0 - fold) * 0.6, 0)

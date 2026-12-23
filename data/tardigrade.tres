@@ -87,6 +87,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Dry Spell"
+trigger = "always"
 description = "A blow that would kill you curls you into a dried-out ball for {seconds} s instead. The ball can't act and has its own health: {ball%} of your max health. If it lasts, you uncurl with {wake%} of your max health. If enemies break it, you die. Cooldown {cooldown_1} / {cooldown_7} / {cooldown_13} s at levels 1 / 7 / 13, shown to both teams. It can't trigger while Cannonball is rolling."
 kit_nums = {"seconds": 3.0, "ball": 0.3, "wake": 0.25, "cooldown_1": 240.0, "cooldown_7": 210.0, "cooldown_13": 180.0}
 

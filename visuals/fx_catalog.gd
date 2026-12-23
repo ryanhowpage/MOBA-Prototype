@@ -605,6 +605,12 @@ const RECIPES := {
 	"solstice:R": ["947FFF", "FFEC60", "solar", "longest_day", "kit", ""],
 	"passive:solstice": ["B0D4FF", "FFF5A0", "solar", "season", "kit", ""],
 
+	# Tardigrade: green claw marks, Moon dust and the water he carries.
+	"tardigrade:Q": ["B9DC62", "F2E8C6", "scree", "claw_rake", "kit", ""],
+	"tardigrade:W": ["A9D65A", "D2F5EC", "vent", "wet_ring", "kit", ""],
+	"tardigrade:E": ["9FB45C", "E4DCC0", "foam", "belly_print", "kit", ""],
+	"tardigrade:R": ["B4EB48", "F4FFD0", "scree", "roll_track", "kit", ""],
+	"passive:tardigrade": ["D0E89A", "D6CDB0", "cargo", "dry_husk", "kit", ""],
 	# Summit (DEV): Home climber's warm gold with glacier white and rope red
 	# on the "scree" motif (rock chunks and snow). Rockfall's rings, Axe
 	# Drop's crack, Bound's chevrons, Peak Drop's beacon reticle; Second

@@ -114,6 +114,7 @@ const STYLES := {
 	"strafe": ["pulse", "launch", "shatter"],
 	"summit": ["rain", "launch", "freeze"],
 	"tachyon": ["arcs", "blink", "glitch"],
+	"tardigrade": ["shell", "launch", "scatter"],
 	"torque": ["vortex", "pillar", "short"],
 	"truss": ["stack", "fold", "shatter"],
 	"umbra": ["cage", "sink", "eclipse"],
