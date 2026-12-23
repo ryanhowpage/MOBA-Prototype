@@ -368,7 +368,7 @@ static func _places_at_cursor(a: AbilityData) -> bool:
 		return not a.drop_all
 	if a.kind == "haste":
 		return a.zone_radius > 0.0
-	return TrussKit.handles(a.kind) or DroneDruidKit.is_spawn(a) or a.kind in [
+	return "at_cursor" in a.kit_flags or TrussKit.handles(a.kind) or DroneDruidKit.is_spawn(a) or a.kind in [
 		"area", "field", "reveal", "beacon", "wall", "meridian_line", "waypoint",
 		"mirror", "dome", "delayed_shot", "lens", "cryovolcano", "dust_bank", "veil_ring", "paint"]
 
@@ -386,6 +386,10 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 
 
 static func _why_no_target(caster, a: AbilityData, point: Vector3) -> String:
+	if VoyagerKit.runs(caster, a):
+		var no: String = caster.kit.why_not(a, point)
+		if no != "":
+			return no
 	if a == null:
 		return "Nothing to use"
 	if a.kind in ["overpressure", "vent_drag", "outer_door"] and AirlockKit.pick(caster, point, a.cast_range) == null:
@@ -482,6 +486,11 @@ static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_cha
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if VoyagerKit.runs(caster, a):
+		if caster.kit.recast(a, point):
+			ReactorPage.on_ability_cast(caster, a)
+			return true
+		return false
 	if a.kind in ["blast_mat", "shaped_charge"]:
 		if caster.sapper.blow(caster, a):
 			ReactorPage.on_ability_cast(caster, a)
@@ -870,6 +879,9 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 	var dir := cast_direction(caster, point)
 	var facing := Vector3(sin(caster.rotation.y), 0, cos(caster.rotation.y)) if a.kind == "escape_velocity" else dir
 	caster.face_point(origin + dir)
+	if VoyagerKit.runs(caster, a):
+		caster.kit.cast(a, point, dir)
+		return
 
 	match a.kind:
 		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":

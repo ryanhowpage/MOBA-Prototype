@@ -136,3 +136,8 @@ func inspection_entries() -> Array:
 		if ability != null:
 			entries.append(ability)
 	return entries
+
+
+## "glass" for data/glass.tres: the id files, icons and effects are named by.
+func id() -> String:
+	return resource_path.get_file().get_basename()

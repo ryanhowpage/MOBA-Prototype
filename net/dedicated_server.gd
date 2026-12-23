@@ -3351,6 +3351,7 @@ func _team_kit_state(team: int) -> Dictionary:
 		"geyser": _geyser_state(team), "hawser": _hawser_state(team),
 		"breach_surges": _breach_surges(team),
 		"reactor_effects": _reactor_effects(team),
+		"kits": _kits_state(team),
 	}
 
 
@@ -3365,7 +3366,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"flyby": _flyby_state(c.team), "launchpad": _launchpad_state(c.team), "airlock": _airlock_marks(c.team), "airlock_doors": _airlock_doors(), "gemini": _gemini_state(c.team), "sapper": _sapper_state(c.team), "sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "marks": _mark_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"kits": shared.kits, "flyby": _flyby_state(c.team), "launchpad": _launchpad_state(c.team), "airlock": _airlock_marks(c.team), "airlock_doors": _airlock_doors(), "gemini": _gemini_state(c.team), "sapper": _sapper_state(c.team), "sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "marks": _mark_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recap": c.last_recap if not c.alive else {},
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
@@ -3423,6 +3424,13 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		state["solar"] = c.vela_solar_stacks
 	if RocheKit.owns(c):
 		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
+	if c.kit != null:
+		state["kit_own"] = c.kit.private_state()
+		var open := {}
+		for k in c._recast_until:
+			if c._recast_until[k] > Game.match_time:
+				open[k] = c._recast_until[k]
+		state["kit_recasts"] = open
 	if c.sapper != null:
 		state["sapper_recasts"] = [c._recast_until.get("Q", 0.0), c._recast_until.get("E", 0.0)]
 	if c.flyby != null:
@@ -3737,6 +3745,44 @@ func _launchpad_state(team: int) -> Dictionary:
 func _launchpad_zone(n: LaunchpadZone) -> Dictionary:
 	return {"k": "launchpad", "id": n.get_instance_id(), "mode": n.mode, "team": n.team, "st": n.fx_style,
 		"x": n.global_position.x, "z": n.global_position.z, "dir": n.dir, "r": n.radius, "total": n.delay, "left": n.time_left()}
+
+
+## What `team` may know of the kits in abilities/kits/ (-1: everything): "v"
+## each Voyager's public_state, "c" who is carried by whom, "s" who is
+## frightened or asleep (seconds left), "z" the zones. Empty parts are left out.
+func _kits_state(team: int) -> Dictionary:
+	var out := {}
+	var kits := {}
+	var carried := {}
+	var states := {}
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.has_meta("net_id"):
+			continue
+		if not u is Champion and u.fright_time <= 0.0 and u.sleep_time <= 0.0:
+			continue
+		if team >= 0 and u.team != team and not Game.can_see(team, u):
+			continue
+		if u.fright_time > 0.0 or u.sleep_time > 0.0:
+			states[_id_of(u)] = [snappedf(u.fright_time, 0.01), snappedf(u.sleep_time, 0.01)]
+		if not u is Champion:
+			continue
+		if u.carry != null:
+			var h = u.carry.host
+			carried[_id_of(u)] = u.carry.describe(_id_of, is_instance_valid(h) and (team < 0 or h.team == team or Game.can_see(team, h)))
+		if u.kit != null:
+			var row: Dictionary = u.kit.public_state(team, _id_of)
+			if not row.is_empty():
+				kits[_id_of(u)] = row
+	var zones := KitZone.rows(team, _id_of)
+	if not kits.is_empty():
+		out.v = kits
+	if not carried.is_empty():
+		out.c = carried
+	if not states.is_empty():
+		out.s = states
+	if not zones.is_empty():
+		out.z = zones
+	return out
 
 
 func _flyby_state(team: int) -> Array:
@@ -5097,7 +5143,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "flyby": _flyby_state(-1), "launchpad": _launchpad_state(-1), "airlock": [], "airlock_doors": _airlock_doors(), "gemini": _gemini_state(-1), "sapper": _sapper_state(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "status_buffs": _status_buff_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "kits": _kits_state(-1), "flyby": _flyby_state(-1), "launchpad": _launchpad_state(-1), "airlock": [], "airlock_doors": _airlock_doors(), "gemini": _gemini_state(-1), "sapper": _sapper_state(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "status_buffs": _status_buff_state(-1), "marks": _mark_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

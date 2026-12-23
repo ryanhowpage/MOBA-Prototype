@@ -814,6 +814,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	_apply_buffs(state.get("status_buffs", {}))
 	_apply_marks(state.get("marks", {}))
+	_apply_kits(state.get("kits", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
 	if state.has("sapper"):
@@ -1261,6 +1262,10 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_broods(me.get("broods", {}))
 	_apply_buffs(me.get("status_buffs", {}))
 	_apply_marks(me.get("marks", {}))
+	_apply_kits(me.get("kits", {}))
+	if c.kit != null:
+		c._recast_until = me.get("kit_recasts", {}).duplicate()
+		c.kit.apply_private(me.get("kit_own", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
 	if me.has("sapper"):
@@ -2109,6 +2114,40 @@ func _apply_sharkbite(swimmers: Dictionary) -> void:
 			c._recast_until.Q = row.until
 		else:
 			c._recast_until.erase("Q")
+
+
+func _unit_or_null(id: int):
+	var u = _units.get(id)
+	return u if is_instance_valid(u) else null
+
+
+## The other side of DedicatedServer._kits_state.
+func _apply_kits(got: Dictionary) -> void:
+	var kits: Dictionary = got.get("v", {})
+	var carried: Dictionary = got.get("c", {})
+	var states: Dictionary = got.get("s", {})
+	for id in _units:
+		var u = _units[id]
+		if not is_instance_valid(u):
+			continue
+		var held: Array = states.get(id, [0.0, 0.0])
+		u.fright_time = held[0]
+		u.sleep_time = held[1]
+		if not u is Champion:
+			continue
+		if u == player and (held[0] > 0.0 or carried.has(id)) and u.carry == null:
+			player.clear_move_intent()
+		u.carry = Carry.from_row(u, carried[id], _unit_or_null) if carried.has(id) else null
+		if u.kit != null:
+			if kits.has(id):
+				u.kit.apply_public(kits[id], _unit_or_null)
+				u.set_meta("kit_state", true)
+			elif u.has_meta("kit_state"):
+				u.remove_meta("kit_state")
+				u.kit.apply_public({}, _unit_or_null)
+	KitZone.apply_rows(got.get("z", {}), self, _unit_or_null)
+
+
 func _apply_sapper(mats: Array) -> void:
 	for u in _units.values():
 		if u is Champion and u.sapper != null:

@@ -31,7 +31,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"nightmarked", "magnetized",
 	"river_current", "overclocked",
 	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey", "fortified", "reinforced", "surging",
-	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle"]
+	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle",
+	"frightened", "asleep"]
 
 ## Statuses that come in stacks: MarkFx draws them, with their count.
 const MARKS := ["nightmarked", "flocked", "shredded"]
@@ -45,6 +46,7 @@ const SOLID := ["stun", "slow", "rooted", "haste", "grounded"]
 const SIGNS := {
 	"silence": ["mute", 1],
 	"taunted": ["bang", 1],
+	"frightened": ["bang", 1],
 	"eclipsed": ["eclipse", 1],
 	"marked": ["cross", 1],
 	"drop_marked": ["down", 1],
@@ -200,6 +202,7 @@ const COLORS := {
 	"drop_marked": Color("FFBE3D"),
 	"stowed": Color("E07BFF"), "stow_carrying": Color("C45BE6"),
 	"red_light": Color("C62970"), "drawn_fire": Color("FF58A4"),
+	"frightened": Color("C7F03A"), "asleep": Color("A9B8FF"),
 	"taunted": Color("FFAC3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FFFEC"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"brood": Color("A6E83A"), "brood_prey": Color("E6EE5A"),
@@ -315,8 +318,12 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 			on["brood"] = true
 	elif u.is_champion and u.get_meta("druid_focus_end", 0.0) > Game.match_time:
 		on["brood_prey"] = true
-	if u.is_stunned():
+	if u.is_asleep():
+		on["asleep"] = true
+	elif u.is_stunned():
 		on["stun"] = true
+	if u.is_frightened():
+		on["frightened"] = true
 	if u.is_slowed():
 		on["slow"] = true
 	if u.is_silenced():
@@ -1091,6 +1098,20 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "slash", "col": c, "box": Vector3(0.2, 0.1, 0.2), "pos": head + Vector3(0, 2.5, 0), "amount": 6,
 				"life": 0.5, "speed": 5.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.3})
 			n.add_child(Pulse.new())
+		"frightened":
+			# Nerves shaken loose: sharp sparks thrown off the head, and dust
+			# kicked up behind the running feet.
+			_emit(n, {"tex": "shard", "col": c, "ring": [0.35 * sc, 0.45 * sc], "pos": head - Vector3(0, 0.45, 0), "amount": 9,
+				"life": 0.35, "speed": 1.8, "dir": Vector3.UP, "spread": 60.0, "size": 0.2})
+			_emit(n, {"tex": "smoke", "col": Color(0.75, 0.8, 0.6, 0.4), "add": false, "ring": [0.2 * sc, 0.4 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 8, "life": 0.6, "speed": 0.4, "dir": Vector3.UP, "size": 0.4, "grow": 1.8, "world": true})
+		"asleep":
+			# Slow rings let go from the head, one breath at a time, and a soft
+			# drift settling round the body.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.8), "pos": head - Vector3(0, 0.35, 0), "amount": 2, "life": 1.8,
+				"speed": 0.35, "dir": Vector3.UP, "size": 0.42, "grow": 1.8, "world": true})
+			_emit(n, {"tex": "dot", "col": c, "ring": [0.45 * sc, 0.7 * sc], "pos": chest, "amount": 10,
+				"life": 1.8, "speed": 0.15, "dir": Vector3.DOWN, "size": 0.12})
 		"taunted":
 			# Parsec's Bulwark: an angry ring at the feet; this unit can only go
 			# for the taunter.

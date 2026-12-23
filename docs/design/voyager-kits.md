@@ -1,0 +1,129 @@
+# Voyager Kit Files
+
+_How to give a Voyager its own rules in one file, without new branches in Champion, AbilityRunner, the bots or the netcode. The code is `abilities/kits/voyager_kit.gd`; its comments are the full list of hooks. `tests/voyager_kits_smoke.gd` has a tiny kit that uses most of them._
+
+A Voyager in `data/<id>.tres` whose file `abilities/kits/<id>_kit.gd` exists gets one in `Champion.kit`. Nothing registers it. Voyagers without a file have `kit == null` and work as before.
+
+## The Files Of One Voyager
+
+| What | Where | Found by |
+| --- | --- | --- |
+| Rules, bots, what clients are sent | `abilities/kits/<id>_kit.gd` | id |
+| Stats, numbers, tooltips, talents | `data/<id>.tres` | id |
+| Effects | `visuals/fx_kits/<id>.gd` and `.gdshader` | id |
+| Sounds | `audio/sfx/champions/<id>_<name>.wav` | id |
+| Tests | `tests/<id>_smoke.gd` and `.tscn` | name |
+
+## Numbers
+
+Abilities keep using the usual fields (`damage`, `cooldown`, `cast_range`, `radius`, `slow_pct`...). Anything else goes in `kit_nums`: one number, or one per rank.
+
+```
+kind = "kit"
+kit_flags = PackedStringArray("damage", "at_cursor")
+kit_nums = {"candles": 3, "heal": [40.0, 65.0, 90.0, 115.0], "share": 0.3}
+kit_text = "Place a candle that heals {heal} every second. Holds {candles}. {share%} goes to you."
+```
+
+- Read them in the kit with `a.num("heal")` (the copy handed to `cast` is already at the caster's rank with talents) or `num("Q", "heal")`.
+- `kind = "kit"` sends the ability to the kit file. Any other kind runs as it always has, so a plain skillshot needs no code. Don't add new kinds.
+- `kit_flags`: `damage` (it deals damage), `moves` (it moves the caster, so Grounded blocks it), `recast_moves` (its second press does), `at_cursor` (it lands on a spot, not in a direction).
+- Talents raise kit numbers by name in `ability_mods`, like any field: `ability_mods = {"Q": {"candles": 1}}`.
+- Passives have `kit_nums` too: a number, or `[value, per level after 1]`. Read with `pnum("glow")`. Talents raise them in `passive_mods`.
+- Tooltips fill in `{name}` and `{name%}` in `kit_text` and in the passive's `description`, for kit numbers and for fields.
+
+## Casting
+
+```gdscript
+class_name KnellKit
+extends VoyagerKit
+
+func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
+	match a.key:
+		"Q":
+			for u in Game.units.duplicate():
+				if u.alive and u.targetable and u.team != c.team and Game.flat_dist(u.global_position, point) <= a.radius + u.radius:
+					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
+			moment("toll", "Q", null, point, {"r": a.radius})
+			open_recast("Q", a.num("window"))
+
+func recast(a: AbilityData, point: Vector3) -> bool:
+	return true
+```
+
+- Mana and cooldown are already spent when `cast` runs. `can_use` greys the key out, `why_not` refuses one cast with a reason, `can_pay` and `pay` handle costs that aren't mana.
+- `AbilityRunner.hit` applies damage, the ability's slow, stun and the rest, and the hooks for items and talents. Use it for every ability hit.
+- The shared effect nodes (`Skillshot`, `AreaEffect`, `ConeEffect`, `FieldEffect`, `Construct`...) can be used from a kit and already sync.
+- `open_recast` and `close_recast` control the second press; clients are told.
+- `move_locked()` returning true stops orders, attacks and casts, and the usual walking. Move the Voyager in `tick`. An open second press still works, so a roll can be ended early.
+- `can_use`, `can_pay`, `why_not` and `move_locked` also run on the player's client. They may only read what `apply_public` or `apply_private` set.
+
+## Hooks In The Fight
+
+`tick`, `can_attack` (false holds fire, for a reload; also runs on clients), `attack_damage`, `attack_released`, `attack_landed`, `ability_hit`, `outgoing_mult`, `incoming`, `damaged`, `survive`, `died`, `respawned`, `controlled`, `unit_died`, `takedown`, `voyager_cast`, `ally_hit`, `move_mult`, `add_stats`. They run on the server and offline, never on clients. Call `c.recalculate_stats()` when `add_stats` would answer differently.
+
+`c.revive_at(point, hp_share, mana_share, safe_seconds)` brings a dead Voyager back on a spot.
+
+## Fright And Sleep
+
+```gdscript
+target.apply_fright(c, 1.25)                # runs away from c
+target.apply_fright(c, 1.0, dir)            # runs along dir
+target.apply_sleep(c, 2.0, func(u, by): AbilityRunner.hit(c, u, bonus, a))
+```
+
+- Tenacity shortens both. Cleanse ends both. Both return true when they took hold.
+- A frightened unit can't attack or cast. It never runs onto an enemy fountain.
+- Sleep counts as a stun. The next hit wakes the target, and then runs the callable for the bonus. Damage over time doesn't wake it. After waking, nothing puts that unit to sleep again for 4 seconds.
+
+## Carrying
+
+```gdscript
+var k := Carry.start(ally, c, Carry.RIDE, 4.0, Vector3(0, 0, -0.8))   # rider, holder, mode, seconds, seat
+if k != null:
+	k.leave_after = 0.5      # the rider may step off after this
+	k.max_jump = 12.0        # a longer jump leaves them behind
+	k.on_end = func(reason): ...
+```
+
+| Mode | Rider |
+| --- | --- |
+| `INSIDE` | Hidden, untargetable, can't act. Only `only_by` can damage them |
+| `RIDE` | Visible, attacks and casts, can't walk |
+| `CLING` | The same, but holding on by choice: let go when the holder goes into stasis |
+| `PATH` | `Carry.walk(who, by, points, seconds)`: a forced walk along points |
+
+It ends by itself when time runs out or either Voyager dies. Nobody can ride someone who is being carried. A rider who may leave does so with any ability key, or by walking when they are `RIDE` or `CLING`. `Carry.riders_of(c)` lists who `c` holds.
+
+## Things On The Ground
+
+Extend `KitZone` (`abilities/kits/kit_zone.gd`) for a candle, a ring, a cloud or a cube:
+
+```gdscript
+var z := CandleZone.new()
+z.kind = "candle"
+z.radius = a.radius
+z.place(c, point, 8.0)
+```
+
+- `simulate(delta)` holds the rules (server and offline). `present(delta)` draws, everywhere there is a picture. `finish()` ends it.
+- It syncs by itself. The kit needs `static func make_zone(kind) -> KitZone` so clients build the right class. Put small extra state in `info`.
+- `always_seen = true` shows it to both teams. Otherwise enemies need sight of the spot.
+- `host` makes it move with a unit.
+- `throws_off(by, target)` returning true makes a basic attack miss. It is asked as the attack is fired. Check the attacker, the target and the distance, and call the kit's `moment` so players see the miss.
+
+## What Players See
+
+- `public_state(team, id_of)` is what anyone who sees this Voyager may know (stacks, a shield's strength). Keep it to a few numbers. `apply_public` sets the same fields on the client. When the state stops coming, it gets `{}` once.
+- `private_state` and `apply_private` are for the owner only (a hidden timer, a recorded ultimate).
+- `present(delta)` runs every frame offline and on clients. Draw rings and counters there, from the fields `apply_public` sets. `plate_text()` adds a few words to the name plate.
+- `moment("pop", "Q", target, point, {"r": 2.0})` shows one thing once, for everyone who sees it, online too. `visuals/fx_kits/<id>.gd` draws it in `moment(what, ev, u, target, root, rec)`, and `audio/sfx/champions/<id>_pop.wav` plays. Extra numbers may be `r`, `dur`, `n`, `px`, `pz`.
+- The cast itself already sends its effect and sound. Don't send a moment for it.
+
+## Bots
+
+`bot(ai, hp_ratio)` is asked before the usual ability code. Return true after casting. `ai.enemy`, `ai._enemy_valid()` and `ai._predict(seconds)` give the target. `bot_urgent(ai)` runs before anything else, also while `move_locked()`: use it to let go early or steer.
+
+## Checks To Write
+
+Every ability and talent, death in the middle of each one, a stun in the middle of each one, and what a client is sent (`test_online` in `tests/voyager_kits_smoke.gd` shows how). Add no protocol numbers.
