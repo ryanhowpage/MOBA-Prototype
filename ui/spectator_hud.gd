@@ -65,6 +65,8 @@ var _follow_panel: FollowPanel
 var _objectives: ObjectiveBoard
 ## The Relay Spectator's Control Window, or null in the game itself.
 var control: ControlWindow
+## The Relay Spectator, live matches: shows moments again. Null otherwise.
+var replay: InstantReplay
 var _app := SpectatorApp.on()
 var net: DedicatedServer
 var _status: Label
@@ -159,6 +161,11 @@ func _ready() -> void:
 	if _app:
 		for hint in [_top, _status, _help]:
 			hint.hide()
+		if net != null and not net.replaying:
+			replay = InstantReplay.new()
+			replay.hud = self
+			replay.net = net
+			add_child(replay)
 		control = ControlWindow.new()
 		control.hud = self
 		add_child(control)
@@ -204,12 +211,16 @@ func _process(delta: float) -> void:
 		_help_width = _help.get_minimum_size().x
 	_place_board()
 	_place_stream()
-	_follow_panel.visible = following != null
+	# A replay goes out with the score bar and its own notes only.
+	var airing := replay != null and replay.on_air()
+	for panel: Control in [_board, _minimap, _feed]:
+		panel.visible = not airing
+	_follow_panel.visible = following != null and not airing
 	_follow_panel.champ = following
 	var world := get_parent() as ClientWorld
 	if world != null:
 		_follow_panel.cooldowns = world.watch_cooldowns.get(following.get_meta("net_id", 0), {}) if following != null else {}
-		_objectives.rows = world.watch_objectives
+		_objectives.rows = world.watch_objectives if not airing else []
 	var shot := "following " + _name_of(following) if following != null else "free camera"
 	if director:
 		shot = "auto director" + (", " + _name_of(following) if following != null else "")

@@ -620,6 +620,8 @@ var my_champ_id := 0
 var my_team := -1
 ## Client: ask to join as a spectator on the next connect (main menu sets it).
 var want_spectate := false
+## The Relay Spectator: what this match sent us so far, for instant replays.
+var tape: LiveTape = null
 ## Client: a replay (net/replay_player.gd) is feeding this node instead of a
 ## server. Nothing is sent; leave() ends the replay.
 var replaying := false
@@ -5913,6 +5915,7 @@ func leave() -> void:
 
 
 func _clear_client_state() -> void:
+	tape = null
 	load_holding = false
 	load_round = 0
 	_next_load_send = 0
@@ -6180,13 +6183,16 @@ func rpc_use_spell(index: int, pos: Vector2) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _lobby(info: Dictionary) -> void:
+	if tape != null and tape.holds(&"_lobby", [info]):
+		return
 	lobby = info
 	if info.get("results_left", -1.0) >= 0.0:
 		results_time = info.results_left
 	spectating = info.get("spectator", false)
 	var c: Dictionary = info.get("comp", {})
 	Game.team_labels = c.get("team_names", ["", "", ""]).duplicate()
-	Game.paused = bool(c.get("paused", false))
+	if tape == null or not tape.on_air:
+		Game.paused = bool(c.get("paused", false))
 	if info.get("phase", "") == PHASE_LOBBY:
 		# Back in the lobby: the last match and draft are over.
 		my_champ_id = 0
@@ -6227,6 +6233,7 @@ func _voyager_locks(paths: PackedStringArray) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _welcome(champ_id: int, team: int, round_id := 0, holding := false, progress := PackedByteArray()) -> void:
+	tape = LiveTape.new() if champ_id == 0 and not replaying and SpectatorApp.on() else null
 	load_round = round_id
 	load_holding = holding
 	seat_load_progress = progress
@@ -6265,6 +6272,8 @@ func _ranked_over(message: String) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _spawn(spawns: Array) -> void:
+	if tape != null and tape.holds(&"_spawn", [spawns]):
+		return
 	for d in spawns:
 		known_units[d.id] = d
 	units_spawned.emit(spawns)
@@ -6272,6 +6281,8 @@ func _spawn(spawns: Array) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _gone(ids: PackedInt32Array) -> void:
+	if tape != null and tape.holds(&"_gone", [ids]):
+		return
 	for id in ids:
 		known_units.erase(id)
 		_snap_rows.erase(id)
@@ -6283,6 +6294,8 @@ func _gone(ids: PackedInt32Array) -> void:
 ## messages; each holds whole rows. `me` is empty except in private updates.
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _snapshot(tick: int, packed: PackedByteArray) -> void:
+	if tape != null and tape.holds(&"_snapshot", [tick, packed]):
+		return
 	last_snapshot_tick = tick
 	if sim_jitter_ms > 0.0:
 		# Testing only (--sim-jitter=MS): hand the snapshot on after a random
@@ -6388,18 +6401,24 @@ func _private_full(me: Dictionary) -> void:
 ## Spectators: the clock, knocked out teams and pool gold (_watch_state).
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _watch(state: Dictionary) -> void:
+	if tape != null and tape.holds(&"_watch", [state]):
+		return
 	last_watch_state = state
 	watch_received.emit(state)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _roster(msg: Dictionary) -> void:
+	if tape != null and tape.holds(&"_roster", [msg]):
+		return
 	last_roster = merge_roster(last_roster, msg)
 	roster_received.emit(last_roster)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _effects(effects: Array) -> void:
+	if tape != null and tape.holds(&"_effects", [effects]):
+		return
 	if _awaiting_world:
 		_remember_world_event(&"effects", [effects])
 	effects_received.emit(effects)
@@ -6416,6 +6435,8 @@ func _combat_text_rpc(data: PackedInt32Array) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _died(victim_id: int, killer_id: int, shutdown: int) -> void:
+	if tape != null and tape.holds(&"_died", [victim_id, killer_id, shutdown]):
+		return
 	if _awaiting_world:
 		_remember_world_event(&"died", [victim_id, killer_id, shutdown])
 	unit_died.emit(victim_id, killer_id, shutdown)
@@ -6423,12 +6444,16 @@ func _died(victim_id: int, killer_id: int, shutdown: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _props(props: Dictionary) -> void:
+	if tape != null and tape.holds(&"_props", [props]):
+		return
 	last_props = props
 	props_received.emit(props)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _notice(text: String, color: Color) -> void:
+	if tape != null and tape.holds(&"_notice", [text, color]):
+		return
 	if _awaiting_world:
 		_remember_world_event(&"notice", [text, color])
 	notice_received.emit(text, color)
@@ -6461,6 +6486,8 @@ func _stroke(points: PackedVector2Array, sender: String) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _match_over(team: int, stats: Array, results_seconds: float, duration: float, plays := false) -> void:
+	if tape != null:
+		tape.end()
 	top_plays_coming = plays
 	final_match_seconds = duration
 	final_stats = stats

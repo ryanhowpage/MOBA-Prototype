@@ -2384,6 +2384,16 @@ func rewind_to(state: ReplayState) -> void:
 		_spec_hud.rewound()
 
 
+## An instant replay has caught up with the match: back to the server's own pace.
+func resume_live() -> void:
+	fixed_rate = 0.0
+	_clock = -1.0
+	_synced_tick = -1
+	_rate_from_tick = -1
+	_late_peak = 0.0
+	_interp_ticks = -1.0
+
+
 ## The Top Plays' player. The first call turns the finished match into a stage
 ## for them: the live match stops reaching it, everyone is shown the way a
 ## spectator sees them, our own Voyager included, and the HUD makes way.
