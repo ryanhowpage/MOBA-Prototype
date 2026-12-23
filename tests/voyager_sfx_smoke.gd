@@ -95,12 +95,13 @@ func _voyager(d: ChampionData, id: String) -> void:
 			settle += 1
 		_put(p, at)
 		_put(ally, at + Vector3(0, 0, 2.0))
-		_put(enemy, at + Vector3(4.0, 0, 0))
 		enemy.stun_time = 0.0
 		p.stun_time = 0.0
 		p.cooldowns[k] = 0.0
 		p.mana = p.max_mana
 		var a: AbilityData = p.abilities[k]
+		var gap := minf(4.0, a.cast_range * 0.7) if a.is_kit() and a.cast_range > 0.0 else 4.0
+		_put(enemy, at + Vector3(gap, 0, 0))
 		if a.kind in ["lug_wrench", "controlled_demolition"]:
 			_put(enemy, at + Vector3.RIGHT * 1.5)
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
