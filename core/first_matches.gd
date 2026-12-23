@@ -95,6 +95,13 @@ static func begin() -> void:
 	Game.picked_random_bots = false
 
 
+## Everything outside the plan's own matches opens with this: the main menu,
+## online, the Practice Range and the lessons. Nothing is hidden there.
+static func leave() -> void:
+	current = 0
+	after_lesson = ""
+
+
 ## A match against bots or online ended. The plan's own match opens the next
 ## one; any other match means the player no longer needs it.
 static func finish(voyager := "") -> void:

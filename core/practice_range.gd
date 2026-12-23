@@ -53,6 +53,7 @@ var panel = null
 
 
 func _ready() -> void:
+	FirstMatches.leave()
 	Game.use_recommended_reactor_page()
 	Game.reset()
 	LeavePrompt.preload_menu()

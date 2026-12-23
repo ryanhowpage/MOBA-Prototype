@@ -7,6 +7,7 @@ extends Node
 ## 3. Every talent choice has one recommended option and every item of the easy
 ##    Voyagers' builds has plain words.
 
+const S := preload("res://core/settings_sync.gd")
 const PROFILE := PlayerProfile.CONFIG_PATH
 const TRACES := ["user://hud.cfg", "user://item_builds.cfg"]
 
@@ -31,6 +32,8 @@ func _start() -> void:
 	await _selects()
 	for n in [1, 2, 3, 0]:
 		await _match(n)
+	await _elsewhere()
+	_sync()
 	_finish()
 
 
@@ -310,3 +313,49 @@ func _first(hud: Hud, me: Champion, guide: FirstMatchGuide, simple: SimpleShop) 
 	(simple.find_child("FullShop", true, false) as LinkButton).pressed.emit()
 	await _frames(3)
 	_check(_find("SimpleShop") == null and hud._shop._search.is_visible_in_tree(), "the full shop is one click away")
+
+
+## A new player who leaves match 1 finds every choice everywhere else.
+func _elsewhere() -> void:
+	_on_match(1)
+	var menu := MainMenu.new()
+	add_child(menu)
+	await _frames()
+	_check(FirstMatches.current == 0 and FirstMatches.stage() == 1, "back on the main menu nothing is hidden, and match 1 still waits")
+	menu.queue_free()
+	await _frames()
+	for scene: String in ["res://practice.tscn", "res://delta_tutorial.tscn", "res://online.tscn"]:
+		_on_match(1)
+		if scene.contains("online"):
+			var world := ClientWorld.new()
+			world._ready()
+			_check(FirstMatches.current == 0, "online never uses the plan")
+			world.free()
+			FirstMatches.finish("rime")
+			_check(FirstMatches.stage() == 0, "a finished online match ends the plan")
+			continue
+		Game.picked_champion = load("res://data/vesper.tres")
+		var place: Node = load(scene).instantiate()
+		add_child(place)
+		for i in 600:
+			await _frames(1)
+			if _find("Hud") != null:
+				break
+		var hud: Hud = _find("Hud")
+		_check(hud != null and FirstMatches.current == 0 and _find("SimpleShop") == null and _find("FirstMatchGuide") == null, "%s has the full shop and every choice" % scene.get_file())
+		place.queue_free()
+		await _frames(4)
+		Game.reset()
+
+
+## The plan's place when two computers or two accounts meet (SettingsSync).
+func _sync() -> void:
+	var key := S.FIRST_MATCH
+	var hand := key + "_picked"
+	var at := func(n: int, by_hand := false) -> Dictionary: return {key: S.pack(n), hand: S.pack(by_hand)}
+	var read := func(d: Dictionary) -> int: return S.unpack(d[key])
+	_check(read.call(S.merge({}, {key: S.pack(1)}, at.call(3))) == 3, "a computer that never played doesn't restart the account's plan")
+	_check(read.call(S.merge(at.call(2), at.call(4), at.call(3))) == 4, "the further computer counts")
+	_check(read.call(S.merge(at.call(2), at.call(3), at.call(2))) == 3, "a finished match goes to the account")
+	_check(read.call(S.merge(at.call(3), at.call(1, true), at.call(5))) == 1, "turned on again in Settings, it starts over")
+	_check(read.call(S.link(at.call(3), {}, false)) == 1 and read.call(S.link(at.call(3), {"audio/volume/SFX": S.pack(0.5)}, false)) == FirstMatches.DONE, "another account on this computer doesn't get the first one's place")
