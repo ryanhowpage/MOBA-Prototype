@@ -188,6 +188,27 @@ func TestUnrankedNeedsFreeServer(t *testing.T) {
 	}
 }
 
+func TestCancelCrossesOffer(t *testing.T) {
+	f := unrankedSetup(t, 3)
+	f.ask(true)
+	f.queueUnranked(0, 1, 2)
+	since := f.me(0).Queue.Since
+	f.wait(190*time.Second, true)
+	f.call(0, "POST", "accept", nil, 200)
+	got := f.call(1, "POST", "leave", map[string]string{"reason": "cancel"}, 200)
+	if got.Queue.State != "idle" || got.Unranked.Penalty != "" || got.Queue.Note == "kept" {
+		t.Fatalf("cancel should leave without a wait: %+v", got)
+	}
+	if q := f.me(0).Queue; q.State != "queued" || q.Since != since {
+		t.Fatalf("accepted player lost their place: %+v", q)
+	}
+	f.tick()
+	got = f.call(2, "POST", "leave", map[string]string{"reason": "decline"}, 200)
+	if got.Unranked.Penalty != "skip" {
+		t.Fatal("explicit decline must still count")
+	}
+}
+
 func TestUnrankedMissedAccept(t *testing.T) {
 	f := unrankedSetup(t, 3)
 	f.ask(true)

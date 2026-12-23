@@ -1074,7 +1074,13 @@ func (s *service) rankedJoin(_ context.Context, a account, channel string, r *ht
 	return nil
 }
 
-func (s *service) rankedLeave(ctx context.Context, a account, channel string, _ *http.Request, _ http.ResponseWriter) error {
+func (s *service) rankedLeave(ctx context.Context, a account, channel string, r *http.Request, w http.ResponseWriter) error {
+	var input struct{ Reason string }
+	if r.ContentLength != 0 {
+		if e := body(w, r, &input); e != nil {
+			return e
+		}
+	}
 	q := s.ranked
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -1086,7 +1092,15 @@ func (s *service) rankedLeave(ctx context.Context, a account, channel string, _ 
 		if o.starting || o.accepted[a.ID] {
 			return fail(409, "starting", "Your match is already starting.")
 		}
-		return s.breakOffer(ctx, o, []string{a.ID}) // declined
+		if input.Reason != "cancel" { // Explicit decline or an older client.
+			return s.breakOffer(ctx, o, []string{a.ID})
+		}
+		// The offer crossed a Leave Queue request. Preserve everyone else's
+		// original queue time, then remove the cancelling party as usual.
+		if e := s.breakOffer(ctx, o, nil); e != nil {
+			return e
+		}
+		delete(q.notes, rankedKey(channel, a.ID))
 	}
 	q.leaveQueue(entry)
 	for _, id := range entry.accounts {

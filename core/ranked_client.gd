@@ -156,6 +156,8 @@ func refresh() -> bool:
 ## Runs "queue", "leave", "accept" or "pair". Returns "" or why it failed.
 func act(action: String, body := {}) -> String:
 	note = ""
+	if action == "leave":
+		body = {"reason": "decline" if queue_state() == "found" else "cancel"}
 	var error := await _call(HTTPClient.METHOD_POST, action, body)
 	note = error if error != "" else note
 	changed.emit()
