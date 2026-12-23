@@ -21,6 +21,7 @@ var camp_data: CampData = null
 var _attacks_since_pulse := 0
 ## Seconds until a started pulse deals its damage, or -1.
 var _pulse_left := -1.0
+var _pulse_at := Vector3.ZERO
 
 
 func configure(d: CampData, lead: bool) -> void:
@@ -125,15 +126,29 @@ func show_death() -> void:
 	if _death_shown or not Game.presentation:
 		return
 	_death_shown = true
+	if camp_data != null and not is_visible_in_tree():
+		return
 	var world := get_parent()
-	NpcFx.death(world, global_position, model_id(), DarkRelay.NEBULA, radius)
+	NpcFx.death(world, global_position, model_id(), death_color(), radius)
 	var a := MonsterAnim.of(self)
 	if a != null and world != null and is_visible_in_tree():
 		a.die_in(world)
 
 
-func _think(delta: float) -> void:
+## The color of its death burst.
+func death_color() -> Color:
+	return DarkRelay.NEBULA
+
+
+func _tick_status(delta: float) -> bool:
+	if not super(delta):
+		return false
+	# The pulse warning keeps counting down even when a stun skips _think.
 	_tick_pulse(delta)
+	return alive
+
+
+func _think(delta: float) -> void:
 	if _resetting:
 		_pulse_left = -1.0
 		_attacks_since_pulse = 0
@@ -234,7 +249,8 @@ func _on_attack_landed(t, dealt: float) -> void:
 	if _attacks_since_pulse >= camp_data.pulse_every:
 		_attacks_since_pulse = 0
 		_pulse_left = camp_data.pulse_delay
-		Game.emit_fx("sentinel_pulse", self, global_position, {"r": camp_data.pulse_radius, "delay": camp_data.pulse_delay, "model": model_id(), "radius": radius})
+		_pulse_at = global_position
+		Game.emit_fx("sentinel_pulse", self, _pulse_at, {"r": camp_data.pulse_radius, "delay": camp_data.pulse_delay, "model": model_id(), "radius": radius})
 		var a := SentinelAnim.of_sentinel(self)
 		if a != null:
 			a.pulse()
@@ -244,12 +260,12 @@ func _tick_pulse(delta: float) -> void:
 	if _pulse_left < 0.0:
 		return
 	_pulse_left -= delta
-	if _pulse_left > 0.0:
+	if _pulse_left > 0.0 and not is_zero_approx(_pulse_left):
 		return
 	_pulse_left = -1.0
 	var dmg := attack_damage * camp_data.pulse_damage_mult
 	for u in Game.units.duplicate():
-		if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == team:
+		if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == team or u.is_ward:
 			continue
-		if Game.flat_dist(u.global_position, global_position) <= camp_data.pulse_radius + u.radius:
+		if Game.flat_dist(u.global_position, _pulse_at) <= camp_data.pulse_radius + u.radius:
 			u.take_damage(dmg, self, DMG_KINETIC)

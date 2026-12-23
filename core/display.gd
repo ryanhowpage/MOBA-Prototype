@@ -24,6 +24,10 @@ signal menu_background_changed(choice: int)
 ## Settings > Gameplay > Minimap size, side or icons changed (ui/hud.gd
 ## re-lays the minimap, ui/minimap.gd redraws).
 signal minimap_layout_changed
+## Settings > Gameplay > Team Colors changed.
+signal team_colors_changed
+## The FPS and ping counter was switched on or off (ui/perf_counter.gd).
+signal perf_counter_changed(on: bool)
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -103,6 +107,8 @@ var ambient_occlusion := true
 ## default; turning it off saves a little GPU time on slower cards.
 var map_atmosphere := true
 var ui_scale := UI_SCALE_AUTO
+## Settings > Video > FPS And Ping Counter (ui/perf_counter.gd).
+var perf_counter := true
 var menu_background := MENU_BG_3D
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
@@ -135,6 +141,8 @@ var settings_path := SETTINGS_PATH
 ## Settings (F10) > Combat text turns them off.
 var damage_numbers := true
 var gold_popups := true
+## Mark the recommended talent and relic in their pickers (core/recommended.gd).
+var recommended_picks := true
 var brightness := 1.0
 var antialiasing := AA_DEFAULT
 ## Settings > Camera switches, key -> bool (see CAMERA_OPTIONS).
@@ -149,6 +157,9 @@ var attack_move_on_press := false
 var minimap_scale := 100
 var minimap_side := "right"
 var minimap_portraits := true
+## Settings > Gameplay > Colorblind And Team Colors: one of TeamColors.IDS.
+## TeamColors.current is the set in use, which follows between matches.
+var team_colors := TeamColors.CLASSIC
 ## Settings > Gameplay > Camera > Edge Pan Speed (1.0 is the old speed).
 var edge_pan_speed := 1.0
 ## False on a headless server or in --headless tests (no window to change).
@@ -193,6 +204,12 @@ func set_damage_numbers(on: bool) -> void:
 ## sound still plays; the Interface volume sets it).
 func set_gold_popups(on: bool) -> void:
 	gold_popups = on
+	save_settings()
+
+
+## Turns the green Recommended tags on or off and saves it.
+func set_recommended_picks(on: bool) -> void:
+	recommended_picks = on
 	save_settings()
 
 
@@ -328,9 +345,38 @@ func set_minimap_portraits(on: bool) -> void:
 	minimap_layout_changed.emit()
 
 
+## Picks the team color set and saves it. In a match it waits for the next one
+## (see team_colors_waiting).
+func set_team_colors(id: String) -> void:
+	if not id in TeamColors.IDS:
+		return
+	team_colors = id
+	save_settings()
+	if Game.units.is_empty():
+		apply_team_colors()
+	team_colors_changed.emit()
+
+
+## Puts the picked set in use. Game.reset() calls it before a world is built.
+func apply_team_colors() -> void:
+	if not OS.has_feature("dedicated_server"):
+		TeamColors.use(team_colors)
+
+
+## True while the match on screen still shows the set picked before it.
+func team_colors_waiting() -> bool:
+	return team_colors != TeamColors.current
+
+
 func set_edge_pan_speed(v: float) -> void:
 	edge_pan_speed = clampf(v, EDGE_PAN_MIN, EDGE_PAN_MAX)
 	save_settings()
+
+
+func set_perf_counter(on: bool) -> void:
+	perf_counter = on
+	save_settings()
+	perf_counter_changed.emit(on)
 
 
 func set_map_atmosphere(on: bool) -> void:
@@ -428,6 +474,14 @@ func set_camera_option(key: String, on: bool) -> void:
 	camera_option_changed.emit(key, on)
 
 
+## Read each setting independently so one malformed entry cannot stop loading.
+static func setting(cfg: ConfigFile, section: String, key: String, fallback: Variant) -> Variant:
+	var value = cfg.get_value(section, key, fallback)
+	if fallback is float or fallback is int:
+		return value if (value is int or value is float) and is_finite(float(value)) else fallback
+	return value if typeof(value) == typeof(fallback) else fallback
+
+
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	for row in CAMERA_OPTIONS:
@@ -439,45 +493,54 @@ func load_settings() -> void:
 	minimap_scale = 100
 	minimap_side = "right"
 	minimap_portraits = true
+	recommended_picks = true
 	edge_pan_speed = 1.0
+	team_colors = TeamColors.CLASSIC
 	var loaded := cfg.load(settings_path) == OK
-	fps_cap = int(cfg.get_value("display", "fps_cap", 0))
+	fps_cap = int(setting(cfg, "display", "fps_cap", 0))
 	if fps_cap not in FPS_CAPS:
 		fps_cap = 0
-	vsync = bool(cfg.get_value("display", "vsync", true))
-	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
-	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
+	vsync = bool(setting(cfg, "display", "vsync", true))
+	render_scale = clampi(int(setting(cfg, "display", "render_scale", 100)), 50, 100)
+	shadow_quality = clampi(int(setting(cfg, "display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
 	# Before Post-Processing there was only an Ambient Occlusion checkbox:
 	# off becomes Off, on becomes High.
-	var old_ao := bool(cfg.get_value("display", "ambient_occlusion", true))
-	post_quality = clampi(int(cfg.get_value("display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
+	var old_ao := bool(setting(cfg, "display", "ambient_occlusion", true))
+	post_quality = clampi(int(setting(cfg, "display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
 	ambient_occlusion = post_quality != POST_OFF
-	menu_background = clampi(int(cfg.get_value("display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
-	map_atmosphere = bool(cfg.get_value("display", "map_atmosphere", true))
+	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
+	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
+	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
-	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
-	ui_scale = int(cfg.get_value("display", "ui_scale_pick", UI_SCALE_AUTO if old_scale == 100 else old_scale))
+	var old_scale := int(setting(cfg, "display", "ui_scale", 100))
+	ui_scale = int(setting(cfg, "display", "ui_scale_pick", UI_SCALE_AUTO if old_scale == 100 else old_scale))
 	if ui_scale not in UI_SCALES:
 		ui_scale = UI_SCALE_AUTO
 	if loaded:
 		for row in CAMERA_OPTIONS:
-			camera_options[row[0]] = bool(cfg.get_value("camera", row[0], row[3]))
-		var place := str(cfg.get_value("camera", "portrait_place", "minimap"))
+			camera_options[row[0]] = bool(setting(cfg, "camera", row[0], row[3]))
+		var place := str(setting(cfg, "camera", "portrait_place", "minimap"))
 		portrait_place = place if place in PORTRAIT_PLACES else "minimap"
-		mode = clampi(int(cfg.get_value("display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
-		damage_numbers = bool(cfg.get_value("combat_text", "damage_numbers", true))
-		gold_popups = bool(cfg.get_value("combat_text", "gold_popups", true))
-		brightness = clampf(float(cfg.get_value("display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-		antialiasing = clampi(int(cfg.get_value("display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
+		mode = clampi(int(setting(cfg, "display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
+		damage_numbers = bool(setting(cfg, "combat_text", "damage_numbers", true))
+		gold_popups = bool(setting(cfg, "combat_text", "gold_popups", true))
+		recommended_picks = bool(setting(cfg, "help", "recommended_picks", true))
+		brightness = clampf(float(setting(cfg, "display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+		antialiasing = clampi(int(setting(cfg, "display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
 		for k in CAST_KEYS:
-			cast_modes[k] = clampi(int(cfg.get_value("controls", "cast_" + k.to_lower(), CAST_QUICK)), CAST_QUICK, CAST_NORMAL)
-		attack_move_on_press = bool(cfg.get_value("controls", "attack_move_on_press", false))
-		minimap_scale = clampi(int(cfg.get_value("minimap", "scale", 100)), MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
-		var side := str(cfg.get_value("minimap", "side", "right"))
+			cast_modes[k] = clampi(int(setting(cfg, "controls", "cast_" + k.to_lower(), CAST_QUICK)), CAST_QUICK, CAST_NORMAL)
+		attack_move_on_press = bool(setting(cfg, "controls", "attack_move_on_press", false))
+		minimap_scale = clampi(int(setting(cfg, "minimap", "scale", 100)), MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
+		var side := str(setting(cfg, "minimap", "side", "right"))
 		minimap_side = side if side in MINIMAP_SIDES else "right"
-		minimap_portraits = bool(cfg.get_value("minimap", "portraits", true))
-		edge_pan_speed = clampf(float(cfg.get_value("camera", "edge_pan_speed", 1.0)), EDGE_PAN_MIN, EDGE_PAN_MAX)
+		minimap_portraits = bool(setting(cfg, "minimap", "portraits", true))
+		var colors := str(setting(cfg, "team_colors", "set", TeamColors.CLASSIC))
+		team_colors = colors if colors in TeamColors.IDS else TeamColors.CLASSIC
+		edge_pan_speed = clampf(float(setting(cfg, "camera", "edge_pan_speed", 1.0)), EDGE_PAN_MIN, EDGE_PAN_MAX)
+	if Game.units.is_empty():
+		apply_team_colors()
+	team_colors_changed.emit()
 
 
 func save_settings() -> void:
@@ -490,12 +553,14 @@ func save_settings() -> void:
 	cfg.set_value("display", "post_quality", post_quality)
 	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "map_atmosphere", map_atmosphere)
+	cfg.set_value("display", "perf_counter", perf_counter)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
 	cfg.set_value("display", "antialiasing", antialiasing)
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
+	cfg.set_value("help", "recommended_picks", recommended_picks)
 	for key in camera_options:
 		cfg.set_value("camera", key, camera_options[key])
 	cfg.set_value("camera", "portrait_place", portrait_place)
@@ -506,4 +571,5 @@ func save_settings() -> void:
 	cfg.set_value("minimap", "scale", minimap_scale)
 	cfg.set_value("minimap", "side", minimap_side)
 	cfg.set_value("minimap", "portraits", minimap_portraits)
+	cfg.set_value("team_colors", "set", team_colors)
 	cfg.save(settings_path)

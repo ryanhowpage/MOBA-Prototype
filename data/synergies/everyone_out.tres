@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/klaxon.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/torque.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "everyone_out"
+display_name = "Everyone Out"
+description = "The alarm that walked every worker out, and the one who wouldn't leave the flywheel. Torque drops below the threshold within range of Klaxon. Klaxon's All Hands is ready at once and can charge to Torque's side, taunting enemies within the radius of him."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "Kestrel"
+params = {"health_threshold_pct": 35.0, "range_m": 14.0, "taunt_radius_m": 3.0, "cooldown_s": 60.0}

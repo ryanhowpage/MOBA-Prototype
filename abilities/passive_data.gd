@@ -174,9 +174,11 @@ extends Resource
 ##                it again for ally_cooldown seconds. You get the speed too
 ##                whenever it fires (Keel's Full Escort).
 ## orbit_belt (with "always"): `count` shards orbit belt_radius meters out
-##                (abilities/orbit_belt.gd). Each enemy skillshot that would
-##                cross into the ring breaks one shard and stops; a broken
-##                shard regrows after regrow_time seconds (Oort's Belt).
+##                (abilities/orbit_belt.gd). Each enemy skillshot or homing
+##                ability shot that would cross into the ring breaks one shard
+##                and stops, and so does an enemy Voyager's basic attack every
+##                belt_attack_gap seconds; a broken shard regrows after
+##                regrow_time seconds (Oort's Belt).
 ## afterburn (with "always"): every dash leaves a burning trail along its
 ##                path for `duration` seconds (abilities/trail_zone.gd).
 ##                Enemies on it take `amount` (+ per level, + ratios) damage a
@@ -214,7 +216,7 @@ extends Resource
 ## Manifest drops one extra cycling crate near the caster after each spell.
 @export var bonus_crate_radius := 0.0
 
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -293,6 +295,12 @@ extends Resource
 ## range_mult times its range (R is never boosted).
 @export var out_of_combat := 6.0
 @export var range_mult := 2.0
+## free_ride (Stowaway, trigger always): heals ride_regen_pct of max health
+## per second while inside a minion; her first attack or Gut Hook within
+## exit_crit_window s of leaving one crits for exit_crit_mult.
+@export var ride_regen_pct := 0.02
+@export var exit_crit_window := 3.0
+@export var exit_crit_mult := 1.6
 @export var second_shot_share := 0.5
 @export var second_shot_delay := 0.15
 ## mark_target / spellblade: share of that bonus damage healed back.
@@ -366,6 +374,9 @@ extends Resource
 ## orbit_belt: ring radius and seconds for a broken shard to regrow.
 @export var belt_radius := 1.5
 @export var regrow_time := 8.0
+## orbit_belt: seconds between two enemy Voyager basic attacks the belt stops
+## (0 = it stops none).
+@export var belt_attack_gap := 0.0
 ## afterburn: trail width, and how much faster recharge_key recharges while
 ## you stand in your own trail (0.5 = 50%).
 @export var trail_width := 1.6

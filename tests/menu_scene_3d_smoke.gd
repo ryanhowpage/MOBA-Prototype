@@ -8,7 +8,7 @@ extends Node
 ## load), a featured Voyager stands on it with a Title Case caption, it swaps
 ## to a different Voyager, the background follows Settings > Video > Menu
 ## Background both ways without moving the menu, the scene stops drawing
-## behind the Voyager browser, and the select pedestal shows, recolors and
+## behind the Collection, and the select pedestal shows, recolors and
 ## clears a Voyager. Prints PASS/FAIL lines and exits with code 1 if anything
 ## failed.
 
@@ -124,9 +124,9 @@ func _begin() -> void:
 	_check(play.get_global_rect() == before, "swapping the background never moves the menu")
 	if scene != null:
 		_check(scene.get_index() < menu._menu_center.get_index(), "the swapped background sits under the menu")
-		menu.open_champions()
+		menu.open_collection()
 		await _frames(2)
-		_check(not scene._world.visible, "the 3D scene stops drawing behind the Voyager browser")
+		_check(not scene._world.visible, "the 3D scene stops drawing behind the Collection")
 		_check(get_viewport().get_camera_3d() == null, "no 3D camera draws behind the browser, not even a leftover one")
 		# Switching the background while the browser is open starts it hidden.
 		Display.set_menu_background(Display.MENU_BG_CLIPS)
@@ -135,7 +135,7 @@ func _begin() -> void:
 		await _frames(2)
 		scene = menu.get_node_or_null("MenuScene") as MenuScene3D
 		_check(scene != null and not scene._world.visible, "a 3D scene swapped in behind the browser starts hidden")
-		menu.close_champions()
+		menu.close_collection()
 		await _frames(2)
 		_check(scene != null and scene._world.visible, "it draws again when the browser closes")
 		# Patch Notes and Items are opaque too.
@@ -145,14 +145,14 @@ func _begin() -> void:
 		(menu.get_node("PatchNotes") as PatchNotesScreen).close()
 		await _frames(2)
 		_check(scene != null and scene._world.visible, "it draws again when Patch Notes closes")
-		menu._cover_with(ItemsScreen.new())
+		menu.open_profile()
 		await _frames(2)
-		_check(scene != null and not scene._world.visible, "the 3D scene stops drawing behind Items")
+		_check(scene != null and not scene._world.visible, "the 3D scene stops drawing behind the Profile")
 		for c in menu.get_children():
-			if c is ItemsScreen:
+			if c is ProfileScreen:
 				c.close()
 		await _frames(2)
-		_check(scene != null and scene._world.visible, "it draws again when Items closes")
+		_check(scene != null and scene._world.visible, "it draws again when the Profile closes")
 		# The deck, light column and dust cast no shadows; the far models use lighter detail.
 		var casters := PackedStringArray()
 		for g in scene._world.get_children():

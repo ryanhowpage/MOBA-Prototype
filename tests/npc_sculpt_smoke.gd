@@ -26,6 +26,7 @@ func _ready() -> void:
 		_one(id)
 	_stale()
 	_game_copies()
+	_walls()
 	print("npc_sculpt_smoke: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -113,6 +114,42 @@ func _stale() -> void:
 		_check(j.has_meta("npc_sculpt") and j.get_node_or_null("CaptureRing") != null,
 			"jammer: a wider capture ring keeps the sculpt")
 		j.free()
+
+
+## Walls and the Dry Dock are drawn from repeated pieces: whatever the length,
+## the copies end where the wall ends and stay cheap.
+func _walls() -> void:
+	NpcSculpt.enabled = true
+	for id in WallMarkerModels.IDS:
+		_check(id in Catalog.IDS and NpcSculpt.has_mesh(id), "%s has a sculpted set" % id)
+	for w in [["scaffold_bay", WallMarkerModels.SCAFFOLD_BAY, 5.0], ["scaffold_bay", WallMarkerModels.SCAFFOLD_BAY, 8.0],
+			["survey_bay", WallMarkerModels.SURVEY_BAY, 4.0], ["survey_bay", WallMarkerModels.SURVEY_BAY, 6.0]]:
+		var at := WallMarkerModels.bay_places(w[1], w[2])
+		var box := _copies_bounds(w[0], at)
+		_check(absf(box.position.x + w[2] * 0.5) < 0.2 and absf(box.end.x - w[2] * 0.5) < 0.2,
+			"%s: %d bays span a %.0f m wall (%.2f to %.2f)" % [w[0], at.size(), w[2], box.position.x, box.end.x])
+	for sill in [false, true]:
+		var size := _copies_bounds("dock_sill" if sill else "dock_post", WallMarkerModels.dock_places(5.0, sill)).size
+		_check(minf(size.x, size.z) > 9.8 and maxf(size.x, size.z) < 11.0, "the Dry Dock fits its 5 m circle (%s)" % size)
+	var root := Node3D.new()
+	add_child(root)
+	WallMarkerModels.add_wall(root, "scaffold_bay", "scaffold_post", WallMarkerModels.SCAFFOLD_BAY, 8.0, Color.YELLOW, Color.WHITE, Color.BLUE)
+	_check(root.get_child_count() > 0 and root.get_child_count() <= 12, "an 8 m wall takes %d draws" % root.get_child_count())
+	root.free()
+
+
+## What copies of a wall piece cover. (A headless run keeps no MultiMesh
+## transforms, so this measures from the places themselves.)
+func _copies_bounds(id: String, at: Array[Transform3D]) -> AABB:
+	var out := AABB()
+	var first := true
+	for part in WallMarkerModels._parts(id, Color.YELLOW, Color.WHITE, Color.BLUE):
+		var corners: PackedVector3Array = part[0].get_faces()
+		for t in at:
+			for p in t * part[2] * corners:
+				out = AABB(p, Vector3.ZERO) if first else out.expand(p)
+				first = false
+	return out
 
 
 ## The game's own copies (cached, instanced, batched) draw the sculpt, in

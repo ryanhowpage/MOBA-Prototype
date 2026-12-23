@@ -34,6 +34,7 @@ signal objective_soon(kind)
 signal siege_started(team)
 
 var rules: TeamRules
+var lesson_ruin: TowerRuin = null
 var ruins: Array = []
 ## Relay cells on the map (on the ground or carried).
 var cells: Array = []
@@ -563,6 +564,8 @@ func nearest_cell(p: Vector3, max_dist: float, viewer := -1):
 func _finish_cell_pickup(champ, cell) -> void:
 	if not is_instance_valid(cell) or cell.carrier != null or not champ.alive or champ.carried_cell != null:
 		return
+	if Game.flat_dist(champ.global_position, cell.global_position) > rules.cell_pickup_range + champ.radius:
+		return
 	cell.carry(champ)
 
 
@@ -576,6 +579,10 @@ func use_cell(champ) -> String:
 			return "Can't plant right now"
 		return ""
 	# Power Cell.
+	if is_instance_valid(lesson_ruin):
+		if lesson_ruin.why_cannot_recapture(champ, true) != "":
+			return "Use this Power Cell at the marked ruin."
+		return "" if lesson_ruin.start_recapture(champ, cell) else "Cannot rebuild right now"
 	if champ.at_fountain():
 		Game.pool.add(champ.team, rules.cell_cash_pool)
 		cell.consume()
@@ -861,7 +868,7 @@ func _calldown_impact(e: Dictionary) -> void:
 		var damage: float = b.damage + b.damage_per_level * e.level
 		if not pod and not u.is_champion and not dome:
 			damage *= b.unit_fraction
-		var dealt: float = u.take_damage(damage, e.caller, Unit.DMG_ENERGY)
+		var dealt: float = u.take_damage_as(b.display_name, damage, e.caller, Unit.DMG_ENERGY)
 		e.stats["damage"] = float(e.stats.get("damage", 0.0)) + dealt
 		if not u.alive:
 			e.stats["kills"] = int(e.stats.get("kills", 0)) + 1

@@ -76,37 +76,14 @@ func _blind_wards() -> void:
 			u.blind_time = maxf(u.blind_time, life)
 
 
-## Lit Hull look: a small painted probe drone (body, two vanes, a lens that
-## pulses while it scans) with a lit team band, hovering over a turning
-## gimbal of scan pips. The scanned area keeps its sight-shaped outline.
+## The probe (SharedGear.scan_probe): its eye pulses while it scans and its
+## sensor ring turns. The scanned area keeps its sight-shaped outline.
 func _build_visual() -> void:
-	var look: Array = PropLook.GEAR
-	var probe := Node3D.new()
+	var probe := SharedGear.scan_probe(team_color)
 	probe.name = "Probe"
 	probe.position.y = 1.5
 	add_child(probe)
-	var paint := PropLook.body(look[0], 0.025)
-	var trim := PropLook.trim(look[1], 0.025)
-	PropLook.part(probe, PropLook.ball(0.2), paint).scale = Vector3(1.0, 0.8, 1.0)
-	PropLook.part(probe, PropLook.cyl(0.205, 0.205, 0.05), PropLook.team_light(team_color), Vector3.ZERO, Vector3.ZERO, false)
-	for side in [-1.0, 1.0]:
-		PropLook.part(probe, PropLook.box(Vector3(0.26, 0.04, 0.14)), trim, Vector3(side * 0.3, 0.02, 0), Vector3(0, 0, side * -12.0))
-	_orb_mat = PropLook.light(DarkRelay.SIGNAL)
-	PropLook.part(probe, PropLook.ball(0.07, 12), _orb_mat, Vector3(0, -0.15, 0), Vector3.ZERO, false)
-	var gimbal := Node3D.new()
-	gimbal.name = "Gimbal"
-	probe.add_child(gimbal)
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.31
-	torus.outer_radius = 0.36
-	torus.rings = 40
-	torus.ring_segments = 8
-	PropLook.part(gimbal, torus, trim, Vector3(0, -0.05, 0))
-	var pip := PropLook.light(DarkRelay.SIGNAL)
-	for k in 3:
-		var a := TAU * k / 3.0
-		PropLook.part(gimbal, PropLook.ball(0.04, 10), pip, Vector3(cos(a) * 0.335, -0.05, sin(a) * 0.335), Vector3.ZERO, false)
-	PropLook.soften(probe, 0.45)
+	_orb_mat = SharedGear.mat(probe, "Lens")
 	PropLook.motes(probe, DarkRelay.SIGNAL, {"pos": Vector3(0, -0.2, 0), "sphere": 0.1, "amount": 6, "speed": 0.5, "dir": Vector3.DOWN, "life": 1.2, "size": 0.06})
 
 	# The scanned circle, shown to both teams once it arms.

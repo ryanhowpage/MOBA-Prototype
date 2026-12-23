@@ -6,6 +6,7 @@ extends Node
 
 
 func _ready() -> void:
+	SculptedBody.enabled = false
 	var src := "/tmp/bodies"
 	var ids: Array = []
 	for arg in OS.get_cmdline_user_args():

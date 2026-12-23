@@ -50,6 +50,36 @@ func TestDiscordRoleAndDevChannel(t *testing.T) {
 	}
 }
 
+// The Creator keeps DEV access when Discord says no role, or drops the grant.
+func TestCreatorAlwaysHasDev(t *testing.T) {
+	f := setup(t, true)
+	f.s.cfg.creator = "1234"
+	f.roleCase.Store("without")
+	creator := f.login()
+	if !creator.Account.Dev {
+		t.Fatal("the Creator needs the Discord role")
+	}
+	expect(t, f.request("GET", "/v1/dev-channel", creator.JWT, nil), 200)
+	if _, err := f.s.mayQueue(creator.Account.ID, "dev", modeUnranked, false); err != nil {
+		t.Fatal("the Creator can't queue on DEV:", err)
+	}
+	f.roleCase.Store("invalid")
+	f.time = f.time.Add(7 * time.Hour)
+	creator = f.take(f.request("POST", "/v1/session", "", map[string]string{"refresh_token": creator.Refresh}))
+	if !creator.Account.Dev {
+		t.Fatal("the Creator lost DEV access with the Discord grant")
+	}
+	if err := f.s.act(context.Background(), "admin", "dev-access", actionArgs{ID: creator.Account.ID, Override: "never"}); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, f.request("GET", "/v1/dev-channel", creator.JWT, nil), 403)
+	f.discordID.Store("5678")
+	f.roleCase.Store("without")
+	if f.login().Account.Dev {
+		t.Fatal("someone else got DEV access without the role")
+	}
+}
+
 func TestDiscordRefresh(t *testing.T) {
 	for _, tc := range []struct {
 		kind        string
@@ -114,7 +144,7 @@ func TestIdentifyOnlyMigration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, err := getAccount(s.db, "old")
+		a, err := s.getAccount(s.db, "old")
 		if err != nil || a.Dev || !a.Reauth {
 			t.Fatalf("legacy account after migration: %+v, %v", a, err)
 		}

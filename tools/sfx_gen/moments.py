@@ -39,8 +39,10 @@ import zlib
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build  # noqa: E402
+from studio import loudness  # noqa: E402
 from synth import (SR, at, drive, echo, env, fm, highpass, lowpass, lp2,  # noqa: E402
-                   mix, osc, perc, phase, space, sweep, write, crush)
+                   mix, normalize, osc, perc, phase, space, sweep, write, crush)
 
 CHANNELS = ["beam", "helix", "orbit", "rain", "stack", "vortex", "pulse", "cage", "halo",
             "shell", "fountain", "arcs"]
@@ -495,9 +497,12 @@ def death(form):
 
 # ------------------------------------------------------------------- main
 
-def emit(path, x):
-    """Writes `x`, with a gentle top cut so sparks and hiss never get shrill."""
-    write(path, lowpass(x, 10000))
+def emit(path, x, peak=0.89):
+    """Writes `x`, with a gentle top cut so sparks and hiss never get shrill.
+    Sounds remade for the new look belong to their kit (build.py) and are left."""
+    if "/".join(os.path.normpath(path)[:-4].split(os.sep)[-2:]) in build.owned():
+        return
+    write(path, lowpass(x, 10000), peak)
 
 
 def main():
@@ -526,7 +531,9 @@ def main():
         for f in DEATHS:
             a, b = death(f)
             emit(os.path.join(mdir, "death_%s_fall.wav" % f), a)
-            emit(os.path.join(mdir, "death_%s_gone.wav" % f), b)
+            # No death's last beat rings out louder than an ultimate.
+            over = max(0.0, loudness(normalize(lowpass(b, 10000), 0.89)) + 10.0)
+            emit(os.path.join(mdir, "death_%s_gone.wav" % f), b, 0.89 * 10 ** (-over / 20))
     print("done")
 
 

@@ -115,31 +115,15 @@ func shown() -> bool:
 	return vt < 0 or vt == team
 
 
-## Lit Hull look: a clear vial with a glowing sample, painted end caps with
-## an ink outline, slow motes rising off it, and an NpcCue marker on the
-## ground so it reads from a distance (only the owner's team sees it).
+## A clear vial in brass caps with a glowing sample inside
+## (PlacedGear.astronaut_sample), slow motes rising off it, and an NpcCue
+## marker on the ground so it reads from a distance (only the owner's team
+## sees it).
 func _build_visual() -> void:
-	_body = Node3D.new()
+	var tc := Game.team_color(team)
+	var glow := PlacedGear.sample_glow(tc)
+	_body = PlacedGear.astronaut_sample(tc)
 	add_child(_body)
-	var glow := Game.team_color(team).lerp(Color(0.6, 1.0, 0.9), 0.5)
-	var vial := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.14
-	cyl.bottom_radius = 0.14
-	cyl.height = 0.5
-	cyl.radial_segments = 20
-	vial.mesh = cyl
-	var glass := DarkRelay.glow_mat(Color(0.85, 0.95, 1.0), 0.3)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color.a = 0.3
-	vial.material_override = glass
-	vial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_body.add_child(vial)
-	PropLook.part(_body, PropLook.ball(0.1), PropLook.light(glow, ArtDirection.CORE_ENERGY), Vector3.ZERO, Vector3.ZERO, false)
-	var cap := PropLook.trim(PropLook.GEAR[1], 0.02)
-	PropLook.part(_body, PropLook.cyl(0.16, 0.16, 0.08), cap, Vector3(0, 0.29, 0))
-	PropLook.part(_body, PropLook.cyl(0.16, 0.13, 0.06), cap, Vector3(0, -0.28, 0))
-	PropLook.part(_body, PropLook.cyl(0.165, 0.165, 0.03), PropLook.light(glow), Vector3(0, 0.235, 0), Vector3.ZERO, false)
 	PropLook.motes(_body, glow, {"sphere": 0.2, "amount": 6, "speed": 0.3, "life": 1.4, "size": 0.07})
 	NpcCue.marker(self, 0.6, Color(glow, 0.6), 0, 0.05, 0.15)
 

@@ -4,6 +4,8 @@ _Hosting, joining, the dedicated server, lobbies and online-only rules. Moved ou
 
 ## Online play
 
+The December 21 evening promotion put Patch 0.17 on main with protocol 134. DEV moved to protocol 135 for Patch 0.18. Use the same channel for the client and dedicated server. Stowaway, Torque and Klaxon remain on DEV.
+
 Matches can also run on a dedicated server that friends join. The server runs
 the whole simulation; each game only draws what the server says its team can
 see, and sends orders. Empty seats are bots, and a bot takes over from anyone
@@ -12,10 +14,11 @@ everyone goes back to the lobby (same seats) for the next draft.
 
 The online loading card shows the spells and relics chosen in the current draft. When spectating, the overall progress bar also waits for the spectator client to finish building the map. During play, a Homing Beacon crate following a Voyager obeys the viewer’s fog of war.
 
-- **Join:** Multiplayer, type the server's address and port, press Join.
+- **Join:** Play > Online, type the server's address and port, press Join.
   The live server is **149.28.122.181**, port **7777**; it runs main only.
-  The DEV server is hosted locally on Ryan's PC (port **7778**). For another
-  server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
+  The DEV server is a separate cloud box (port **7778**) that updates once a
+  day. It takes the DEV client only, signed in with Discord through the
+  launcher by someone with the DEV Tester role. For another server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
@@ -37,13 +40,13 @@ The online loading card shows the spells and relics chosen in the current draft.
   for empty seats; when your timer runs out you get the Voyager you were
   hovering, or a random one. Timers and ban counts are in
   `data/draft_rules.tres`.
-- **Your name:** the top of the Multiplayer screen holds your in-game name
+- **Your name:** the top of the Online screen holds your in-game name
   (3 to 16 letters, digits, spaces, `-`, `_` or `.`), checked as you type and
   saved to `user://profile.cfg`. It shows in the lobby and draft and floats over
   your Voyager instead of the Voyager's name (offline too); bots show their
   Voyager's name marked "(Bot)". The server cleans names up and numbers
   duplicates ("Ryan 2"). Test: `godot --headless --path . res://tests/player_names_smoke.tscn`.
-- **Tournaments and scrims (DEV):** a server started with competition
+- **Tournaments and scrims:** a server started with competition
   options runs organized matches. `--tournament` turns on the tournament
   draft (one ban at a time, seen by everyone, in two phases around the
   picks: in 5v5 bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks
@@ -51,7 +54,7 @@ The online loading card shows the spells and relics chosen in the current draft.
   `--series=3` (or 5) plays a best-of series and counts wins in the lobby;
   `--team-names=Comets,Void Eaters` names the teams (shown everywhere instead
   of Blue / Red / Green); `--password=X` keeps strangers out (type it in the
-  Multiplayer screen's Password field); `--admin-password=Y` makes whoever
+  Online screen's Password field); `--admin-password=Y` makes whoever
   joins with it a **referee**, who can change every lobby setting, start, and
   pause or resume at any time (with no referee online the lobby leader holds
   lobby settings rights). In the lobby the competition row sets the draft (Standard
@@ -96,7 +99,7 @@ The online loading card shows the spells and relics chosen in the current draft.
   `res://tests/competition_smoke.tscn` (offline) and
   `res://tests/tournament_online_smoke.tscn` (see its header for the server
   line).
-- **Spectate (DEV):** Multiplayer, type the address and port, press
+- **Spectate:** Play > Online, type the address and port, press
   **Spectate** instead of Join. Spectators take no seat, don't count toward
   Ready, the lobby leader or the draft, and can't give orders. In the lobby a
   player can press **Spectate** to hand their seat to a bot, and a spectator
@@ -113,7 +116,7 @@ The online loading card shows the spells and relics chosen in the current draft.
   take up to 4 (`--max-spectators=N`, 0 to 16). Test: start a server, a
   `client_smoke` with `--stay=45` and `res://tests/spectator_smoke.tscn`
   (see the network smoke tests below).
-- **Broadcast tools (DEV):** a spectator also has **O**, the auto
+- **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to
   another fight once the shot has run 4 s and the new fight is clearly
@@ -123,15 +126,16 @@ The online loading card shows the spells and relics chosen in the current draft.
   `--spectator-delay=SECONDS` (up to 600) makes spectators see the match that
   many seconds late, so a stream can't be used to cheat; the lobby and draft
   aren't delayed.
-- **Replays (DEV):** a server started with `--record` saves every match as a
+- **Replays:** a server started with `--record` saves every match as a
   replay file (`--replay-dir`, default the server's `user://replays`; files
   end in `.rrep`). Copy them into your own game's replays folder and open
-  Multiplayer > **Replays**: the list shows the newest first, and a click
+  Play > Online > **Replays**: the list shows the newest first, and a click
   plays one in the spectator view with every spectator tool. **K** pauses,
-  **[** and **]** change the speed (0.25x to 8x), Esc leaves. There's no
-  rewind yet: speed up to skip ahead. A replay plays only on a build with
+  **J** and **L** go ten seconds back or ahead, **[** and **]** change the
+  speed (0.25x to 8x), Esc leaves. Drag the bar at the bottom to any moment;
+  its gold stars are the match's Top Plays (`net/top_plays.gd`). A replay plays only on a build with
   the same network protocol it was recorded on. **Record Replays Of Hosted Games**
-  (a checkbox under Host game, remembered) records the games you host
+  (a checkbox under Host Game On This Port, remembered) records the games you host
   straight into your replays folder. **Get Replays From The DEV Server**
   on the Replays screen downloads the cloud DEV server's newest 20 matches
   (it runs with `--record --replay-share`). A server started with
@@ -139,10 +143,11 @@ The online loading card shows the spells and relics chosen in the current draft.
   port number (only replay files, never the match being recorded), and
   `--replay-keep=N` (default 200, 0 keeps all) deletes the oldest. Test:
   `res://tests/replay_share_smoke.tscn` (see its header). Test: record one (see
-  `res://tests/replay_smoke.tscn`'s header), then run that test.
+  `res://tests/replay_smoke.tscn`'s header), then run that test;
+  `res://tests/top_plays_smoke.tscn` checks jumps and Top Plays without a match.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its Voyager, level, gold and items.
-- **Host game:** Multiplayer > Host game starts a server in the background on
+- **Host game:** Play > Online > Host Game On This Port starts a server in the background on
   that port with the map and team size picked above the button, and joins it. Friends join
   your address. Leaving the match or closing the game stops the server.
   Windows asks to allow the game through the firewall the first time.
@@ -163,7 +168,7 @@ Project > Export > Windows Desktop, or from a terminal:
 That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
 console window, handy for running a server). `build/` is not committed.
 
-> **DEV branch (`beta/nebula-touched`).** This branch builds both clients. The "Windows Desktop" and "Linux" presets export the main client (Ryan's Relay, `build/windows/MOBA.exe`, Join starts on the LIVE server). The "Windows Desktop DEV" and "Linux DEV" presets add the custom feature `dev` and export the DEV BUILD (`build/windows-beta/MOBA-BETA.exe`, Join starts on the DEV server and uses a separate settings folder): `godot --headless --path . --export-release "Windows Desktop DEV" build/windows-beta/MOBA-BETA.exe`. From a checkout, add `-- --channel=dev` to run as the DEV client. See `core/build_channel.gd`.
+> **DEV branch (`beta/nebula-touched`).** This branch builds both clients. The "Windows Desktop" and "Linux" presets export the main client (The Relay, `build/windows/MOBA.exe`, Join starts on the LIVE server). The "Windows Desktop DEV" and "Linux DEV" presets add the custom feature `dev` and export the DEV BUILD (`build/windows-beta/MOBA-BETA.exe`, Join starts on the DEV server and uses a separate settings folder): `godot --headless --path . --export-release "Windows Desktop DEV" build/windows-beta/MOBA-BETA.exe`. From a checkout, add `-- --channel=dev` to run as the DEV client. See `core/build_channel.gd`.
 
 **Network smoke tests (optional):** start a server, then run as many clients
 as you like:

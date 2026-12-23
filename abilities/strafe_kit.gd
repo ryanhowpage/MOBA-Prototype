@@ -55,7 +55,7 @@ static func landed(c, t, gun: String, true_shot: bool) -> void:
 	if t.alive and gun != "R":
 		t.apply_shred(p.shred_pct, 1, int(c.passive_value("shred_max_stacks")), p.duration)
 	if true_shot and t.alive and not t.is_structure and not t.is_ward:
-		t.take_damage(p.tally_true * t.max_hp, c, Unit.DMG_TRUE)
+		t.take_damage_as(p, p.tally_true * t.max_hp, c, Unit.DMG_TRUE)
 
 
 static func takedown(c) -> void:
