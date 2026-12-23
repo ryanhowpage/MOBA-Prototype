@@ -93,7 +93,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema + casterSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
