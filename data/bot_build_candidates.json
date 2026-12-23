@@ -7078,6 +7078,86 @@
       "recommended": false
     }
   ],
+  "tardigrade": [
+    {
+      "id": "d3923053e4f6cb0c",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "lifeline_rig",
+        "frostbound_hull",
+        "recovery_matrix"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "bbdc36061bff457d",
+      "items": [
+        "duelists_blade",
+        "plated_greaves",
+        "rending_edge",
+        "riot_gauntlet",
+        "leech_furnace",
+        "pursuit_servos",
+        "unyielding_core"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "fd395b28419762aa",
+      "items": [
+        "duelists_blade",
+        "plated_greaves",
+        "rending_edge",
+        "riot_gauntlet",
+        "sword_of_snow",
+        "pursuit_servos",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "1d5dd5b55bd567c9",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "rending_edge",
+        "lifeline_rig",
+        "frostbound_hull",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "192594a33454d7bb",
+      "items": [
+        "duelists_blade",
+        "plated_greaves",
+        "rending_edge",
+        "riot_gauntlet",
+        "leech_furnace",
+        "pursuit_servos",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "be8c39b8ac4d1513",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "lifeline_rig",
+        "sword_of_snow",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    }
+  ],
   "torque": [
     {
       "id": "ca521ecaa73f27ed",

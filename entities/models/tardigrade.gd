@@ -33,7 +33,7 @@ const CURL_TIME := 0.18
 const S := 0.85
 const FORWARD := 0.25
 ## Portrait framing (tools/champion_portraits): the raised front half.
-var portrait_span := 1.75
+var portrait_span := 1.35
 
 ## Everything that folds away when he curls up: legs, body, chest, head, arms.
 var _frame: Node3D

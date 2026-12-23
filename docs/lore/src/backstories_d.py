@@ -9,6 +9,13 @@ BACK = {
 	story=["Before a Home ship can land on a new world, someone has to carry its beacon to the highest point. Summit climbs ahead of the landing party with the beacon strapped to a pack and an axe in hand. At the Prime Gate there was no peak to climb. Summit took the beacon up anyway and marked the landing site on the way down."],
 ),
 "bivouac": dict(base="Prime Gate", ties="Builds shelter for both stations.", story=["Home sends Bivouac ahead of the ships whenever a crossing will leave people in need of shelter. At the Prime Gate, the order was to build a camp large enough for the crossing. Bivouac counted the people on both stations before deciding how many beds to lay out."]),
+"tardigrade": dict(
+	base="The Wayfinder's number three water tank",
+	ties="Bivouac thawed him out; Summit and Capcom share a ship with him.",
+	story=[
+		"In April 2019 the lander Beresheet crashed in the Sea of Serenity on Earth's Moon with a few thousand tardigrades aboard (eight-legged animals half a millimeter long, which can dry out completely and come back to life in water). Some fell into a crack that led to a warm salt pool under the plain. They bred there for 1,792 years with nothing to eat them, and each generation was a little larger than the last.",
+		"In 3811 the ice mine at Serenity Well cut the Wayfinder's reserve water from that pool, and tank three was loaded as a solid block. It stayed frozen until November 2, 3812, when Bivouac thawed it for cleaning at Anvil and found 400 kg of animal asleep inside. Tardigrade ate eleven days of rations, slept against the galley heater, and on November 9 stood on a leaking air hatch for two hours until Summit could weld it shut. Capcom has since added him to the crew list as cargo.",
+	]),
 "rivet": dict(
 	base="Kestrel's docking bay",
 	ties="Same shift as Shear for ten years; Bloom patches Rivet's dents with moss.",

@@ -966,6 +966,20 @@ Her rounds land a beat before she pulls the trigger, and she has been trying to 
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
 
+## Tardigrade, The Water Bear
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Tank | Home | The Wayfinder's number three water tank | None yet |
+
+**In-game lore:** A 400 kg water bear thawed out of the Wayfinder's reserve ice. He clings to one enemy at a time, drinks the crew's water, and curls into a dried-out ball instead of dying.
+
+In April 2019 the lander Beresheet crashed in the Sea of Serenity on Earth's Moon with a few thousand tardigrades aboard (eight-legged animals half a millimeter long, which can dry out completely and come back to life in water). Some fell into a crack that led to a warm salt pool under the plain. They bred there for 1,792 years with nothing to eat them, and each generation was a little larger than the last.
+
+In 3811 the ice mine at Serenity Well cut the Wayfinder's reserve water from that pool, and tank three was loaded as a solid block. It stayed frozen until November 2, 3812, when Bivouac thawed it for cleaning at Anvil and found 400 kg of animal asleep inside. Tardigrade ate eleven days of rations, slept against the galley heater, and on November 9 stood on a leaking air hatch for two hours until Summit could weld it shut. Capcom has since added him to the crew list as cargo.
+
+**Ties:** Bivouac thawed him out; Summit and Capcom share a ship with him.
+
 ## Torque, The Drill Rig
 
 | Class | Faction | Base | Bonds |

@@ -88,6 +88,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Solstice | Mage | Halcyon | Sunbolt: skillshot; slows at Night | Noon: burning zone by Day, delayed root at Night | Twilight: blink, burst and swap between Day and Night |
 | Strafe | Marksman | Drifter | Slide Step: dash that loads both guns | Hot Mags: attack speed and firing on the move | Pin Down: knockback burst that stuns against walls |
 | Tachyon | Marksman | Kestrel | Echo Round: empowered attack that hits twice | Lead Shot: delayed circle that reveals | Step Back: dash away from the cursor |
+| Tardigrade | Tank (melee) | Home | Hang On: lunge, grab the first enemy Voyager and ride along clawing and slowing them | Soak: heal over 2 s and take less damage while you drink | Belly Flop: hop to a spot; damage and slow around you |
 | Umbra | Warden (melee) | Drifter | Crescent Snap: cone that slows and cuts healing | Totality: spend your Eclipse shield to cleanse and shield allies | Eclipse Step: dash to an enemy to knock it up, or to an ally to help it |
 | Zerus | Mage | Drifter | Dust Bank: lingering zone that slows | Veil Ring: ring whose edge damages and slows | Inversion: collapse your fields to pull and root. Phase Change swaps to a melee form with its own Q, W and E |
 | Klaxon | Engage / Tank (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts on impact. Parry blocks its taunt and Drawn Fire mark. Red Alert taunts nearby Voyagers and grants resists. |
