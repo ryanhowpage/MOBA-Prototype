@@ -72,6 +72,13 @@ const RECIPES := {
 	"passive:epoch": ["4DFFF7", "D9C95A", "clockwork", "hour_struck", "kit", ""],
 	"passive:epoch/clock": ["6FFFF9", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DFFF7", "clockwork", "", "nova", ""],
+	# Retrograde: soft violet after-images, ivory and brass clock parts that run
+	# backward (visuals/retrograde_fx.gd draws his ring and the paths he sees).
+	"retrograde:Q": ["A97CFF", "E8DFCA", "clockwork", "thrown_ring", "kit", ""],
+	"retrograde:W": ["C3A2FF", "F4ECFF", "clockwork", "old_spot", "kit", ""],
+	"retrograde:E": ["8E62F2", "D2BCFF", "clockwork", "split_dial", "kit", ""],
+	"retrograde:R": ["B58CFF", "C39A4A", "clockwork", "backward_dial", "kit", ""],
+	"passive:retrograde": ["9C78F0", "E9DCFF", "clockwork", "boot_prints", "kit", ""],
 	"klaxon:Q": ["CE3481", "FF4BA0", "notes", "siren_pulse", "kit", "wave"],
 	"klaxon:W": ["8F1D53", "FFE44A", "notes", "red_light", "kit", ""],
 	"klaxon:E": ["BB2872", "FFF6A3", "notes", "all_hands", "kit", ""],

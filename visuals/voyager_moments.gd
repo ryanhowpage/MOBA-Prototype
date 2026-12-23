@@ -99,6 +99,7 @@ const STYLES := {
 	"quasar": ["fountain", "launch", "beacon"],
 	"redshift": ["rain", "blink", "dissolve"],
 	"regolith": ["pulse", "sink", "crater"],
+	"retrograde": ["helix", "implode", "spiral"],
 	"rime": ["shell", "shatter", "freeze"],
 	"rivet": ["stack", "shatter", "short"],
 	"roche": ["vortex", "bloom", "dissolve"],
