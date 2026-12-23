@@ -62,7 +62,8 @@ func reset() -> void:
 		u.cleanse(0.0)
 		u.cc_immune_time = 0.0
 		u.stun_time = 0.0
-		u.root_time = 0.0
+		u.root_until = 0.0
+		u.knocked = false
 		u.stop()
 		u.cancel_dash()
 		u.global_position = spots[i]
@@ -71,10 +72,10 @@ func reset() -> void:
 		u.max_hp = 5000.0
 		u.hp = 5000.0
 		u.shield = 0.0
-		u._shields.clear() if "_shields" in u else null
 		u.armor = 0.0
 		u.energy_resist = 0.0
 		u.crit_chance = 0.0
+		u.hp_regen = 0.0
 		u.damage_cut_time = 0.0
 		u.damage_cut = 0.0
 		u.targetable = true
@@ -123,7 +124,7 @@ func _ready() -> void:
 	Game.world = self
 	Game.fx.connect(_heard)
 	c = voyager("wingman", Game.TEAM_BLUE)
-	leader = voyager("glass", Game.TEAM_BLUE)
+	leader = voyager("photon", Game.TEAM_BLUE)
 	other = voyager("rivet", Game.TEAM_BLUE)
 	foe = voyager("glass", Game.TEAM_RED)
 	foe2 = voyager("rivet", Game.TEAM_RED)
@@ -193,7 +194,7 @@ func test_marker_burst() -> void:
 	hurt = lost(foe, func(): leader._release_attack(foe))
 	check(is_equal_approx(hurt, 100.0), "the attack after it is a plain one")
 	k.ability_hit(foe)
-	check(k.marks.is_empty(), "nothing but the burst marks")
+	check(k.marks.is_empty(), "nothing but the burst marks (%s)" % [k._bursts])
 	reset()
 	c.cast("Q", foe.global_position)
 	run(3.6)
@@ -222,7 +223,7 @@ func test_foil_cloud() -> void:
 	check(Game.flat_dist(clouds[0].global_position, leader.global_position) < 0.1, "the cloud moves with the ally")
 	check(is_zero_approx(lost(leader, _attack.bind(foe, leader))), "and still works there")
 	var tower := Tower.new()
-	tower.team = Game.TEAM_RED
+	tower.configure(Game.TEAM_RED)
 	add_child(tower)
 	tower.set_process(false)
 	tower.global_position = Vector3(2, 0, -4)
@@ -296,9 +297,9 @@ func test_breaking_off() -> void:
 	var ways := {
 		"a stun": func(): c.apply_stun(0.5),
 		"a root": func(): c.apply_root(0.5),
-		"a knock-up": func(): c.apply_knockback(Vector3(1, 0, 0), 2.0, 0.3),
+		"a knock-up": func(): c.apply_knockup(0.5),
 		"a long teleport": func(): leader.global_position += Vector3(13, 0, 0),
-		"the ally's fountain": func(): leader.global_position = leader.spawn_point,
+		"the ally's fountain": func(): leader.global_position = leader.spawn_point + Vector3(Champion.FOUNTAIN_RADIUS - 1.0, 0, 0),
 		"the ally's death": func(): leader.die(foe),
 		"his own death": func(): c.die(foe),
 	}
@@ -308,7 +309,7 @@ func test_breaking_off() -> void:
 			if what == "the ally's fountain":
 				# Close enough that it isn't a long jump as well.
 				for u in [c, leader]:
-					u.global_position += leader.spawn_point + Vector3(9, 0, 0)
+					u.global_position += leader.spawn_point + Vector3(Champion.FOUNTAIN_RADIUS + 5.0, 0, 0)
 			c.cast("E", leader.global_position)
 			run(0.05 if on_the_way else 0.6)
 			check(k.on_wing(), "on the wing before %s" % what)
@@ -333,10 +334,12 @@ func test_scramble() -> void:
 	check(k.escorts.has(leader) and not k.escorts.has(other) and not k.escorts.has(c), "every ally within 10 m gets a fighter")
 	check(leader.shield > 119.0, "and a shield (%.0f)" % leader.shield)
 	c.global_position = Vector3(-30, 0, 0)
+	foe.global_position = Vector3(3, 0, 0)
 	leader.take_damage(200.0, foe)
 	check(k._shots.size() == 1, "the fighter fires Cover Fire far from Wingman")
 	check(is_equal_approx(lost(foe, run.bind(0.3)), k.pnum("damage") + 0.2 * c.ability_power), "for the same damage")
 	reset()
+	foe.global_position = Vector3(2, 0, 2)
 	c.cast("R", Vector3.ZERO)
 	leader.take_damage(200.0, foe)
 	other.take_damage(200.0, foe)
@@ -393,11 +396,11 @@ func test_talents() -> void:
 	check(c.cast("E", leader.global_position), "Quick Join: Form Up reaches 11 m")
 	reset()
 	pick(20, 1)
-	var speed := leader.current_move_speed() if leader.has_method("current_move_speed") else leader.move_speed
+	var speed := leader.current_move_speed()
 	c.cast("E", leader.global_position)
 	run(0.6)
-	var now := leader.current_move_speed() if leader.has_method("current_move_speed") else leader.move_speed
-	check(leader._hastes.size() > 0 or now > speed, "Fuel Share: the ally is faster")
+	var now := leader.current_move_speed()
+	check(is_equal_approx(now, speed * 1.12), "Fuel Share: the ally is 12% faster")
 	c.cast("E", Vector3.ZERO)
 	run(0.3)
 	check(leader._hastes.is_empty(), "until he leaves")
@@ -480,6 +483,13 @@ func test_bots() -> void:
 func test_online() -> void:
 	reset()
 	var server := DedicatedServer.new()
+	pick(25, 1)
+	c.cast("Q", foe.global_position)
+	run(0.5)
+	c.cast("R", Vector3.ZERO)
+	c.cast("W", leader.global_position)
+	c.cast("E", leader.global_position)
+	run(0.1)
 	var units := {}
 	for i in everyone.size():
 		var u: Champion = everyone[i]
@@ -488,31 +498,20 @@ func test_online() -> void:
 		copy.puppet = true
 		copy.global_position = u.global_position
 		units[i + 1] = copy
-	pick(25, 1)
-	c.cast("Q", foe.global_position)
-	run(0.5)
-	c.cast("R", Vector3.ZERO)
-	c.cast("W", leader.global_position)
-	c.cast("E", leader.global_position)
-	run(0.1)
+	var sent: Dictionary = bytes_to_var(var_to_bytes(server._kits_state(c.team)))
+	check(not c.kit.public_state(foe.team, server._id_of).is_empty(), "enemies who see them are told too")
 	var client := ClientWorld.new()
 	add_child(client)
 	client.set_process(false)
 	client._units = units
-	client._apply_kits(bytes_to_var(var_to_bytes(server._kits_state(c.team))))
+	client._apply_kits(sent)
 	var copy_kit: WingmanKit = units[1].kit
 	check(copy_kit.marks.has(units[4]), "marks reach clients")
 	check(copy_kit.escorts.size() == 2 and copy_kit.escorts[units[2]].blocks == 1, "fighters reach clients")
 	check(copy_kit.on_wing() and units[1].carry.host == units[2], "Form Up reaches clients")
 	var clouds := KitZone.active.filter(func(z): return z.visual_only and z is WingmanKit.FoilCloud and not z.is_queued_for_deletion())
 	check(clouds.size() == 1 and clouds[0].host == units[2], "the cloud reaches clients")
-	c.kit.marks.clear()
-	c.kit.escorts.clear()
-	c.carry.finish("test")
-	for z in KitZone.active.duplicate():
-		if not z.visual_only:
-			z.free()
-	client._apply_kits(server._kits_state(c.team))
+	client._apply_kits({})
 	check(copy_kit.marks.is_empty() and copy_kit.escorts.is_empty() and not copy_kit.on_wing() and clouds[0].is_queued_for_deletion(), "and everything clears")
 	client.free()
 	server.free()
