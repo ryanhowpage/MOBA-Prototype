@@ -1,0 +1,164 @@
+class_name KitZone
+extends Node3D
+## Something a kit puts on the ground or hangs on a unit: a candle, a ring, a
+## cube, a cloud. The kit extends this (or uses it as it is), adds it with
+## place(), and it is sent to clients by itself: no lines in the netcode.
+##
+## Clients build it with the kit's make_zone(kind), then call sync() with each
+## snapshot. `visual_only` is true there, so simulate() never runs.
+
+## Every living zone on this machine.
+static var active: Array[KitZone] = []
+static var _serial := 0
+
+## The Voyager id whose kit this is ("knell") and the zone's name ("candle").
+var kit_id := ""
+var kind := ""
+var serial := 0
+var caster = null
+var team := 0
+var radius := 1.0
+## Seconds left, and how long it lives in all.
+var left := 1.0
+var total := 1.0
+## Flat direction, for zones that have one.
+var dir := Vector3.ZERO
+## The unit it moves with, or null.
+var host = null
+## Small extra state for the picture (charges left, hits taken).
+var info := {}
+## Both teams see it wherever it is; else enemies need sight of its center.
+var always_seen := false
+var visual_only := false
+
+
+## Puts the zone into the match. Set the fields first.
+func place(owner: Champion, at: Vector3, seconds: float) -> KitZone:
+	caster = owner
+	team = owner.team
+	kit_id = owner.data.id()
+	left = seconds
+	total = seconds
+	_serial += 1
+	serial = _serial
+	owner.get_parent().add_child(self)
+	global_position = Vector3(at.x, 0.0, at.z)
+	return self
+
+
+func _enter_tree() -> void:
+	active.append(self)
+
+
+func _exit_tree() -> void:
+	active.erase(self)
+
+
+func _process(delta: float) -> void:
+	if Game.paused:
+		return
+	if host != null:
+		if is_instance_valid(host) and host.alive:
+			global_position = Vector3(host.global_position.x, 0.0, host.global_position.z)
+		elif not visual_only:
+			finish()
+			return
+	left = maxf(0.0, left - delta)
+	if not visual_only and not Game.game_over:
+		simulate(delta)
+		if left <= 0.0 and not is_queued_for_deletion():
+			finish()
+	if Game.presentation:
+		present(delta)
+
+
+## The zone's rules. Server and offline only.
+func simulate(_delta: float) -> void:
+	pass
+
+
+## Its picture, everywhere there is one.
+func present(_delta: float) -> void:
+	pass
+
+
+## Ends it. Override to add a last effect, then call super.
+func finish() -> void:
+	queue_free()
+
+
+## True when `t` stands in it.
+func holds(t) -> bool:
+	return Game.flat_dist(global_position, t.global_position) <= radius + t.radius
+
+
+## True makes `by`'s basic attack on `target` miss, judged as it is fired.
+## Say so with a moment() of your own.
+func throws_off(_by, _target) -> bool:
+	return false
+
+
+static func attack_lost(by, target) -> bool:
+	for z in active:
+		if not z.visual_only and not z.is_queued_for_deletion() and z.throws_off(by, target):
+			return true
+	return false
+
+
+func seen_by(viewer: int) -> bool:
+	return viewer < 0 or viewer == team or always_seen or Game.vision == null or Game.vision.point_seen(viewer, Vector2(global_position.x, global_position.z), radius)
+
+
+func describe(viewer: int, id_of: Callable) -> Array:
+	var on: bool = host != null and is_instance_valid(host) and (viewer < 0 or viewer == host.team or Game.can_see(viewer, host))
+	return [kit_id, kind, id_of.call(caster) if is_instance_valid(caster) and (viewer < 0 or viewer == team or Game.can_see(viewer, caster)) else 0, team,
+		snappedf(global_position.x, 0.01), snappedf(global_position.z, 0.01), snappedf(radius, 0.01),
+		snappedf(left, 0.01), snappedf(total, 0.01), snappedf(dir.x, 0.001), snappedf(dir.z, 0.001),
+		id_of.call(host) if on else 0, info]
+
+
+## The client's side of describe().
+func sync(row: Array, unit_of: Callable) -> void:
+	kit_id = row[0]
+	kind = row[1]
+	caster = unit_of.call(row[2])
+	team = row[3]
+	host = unit_of.call(row[11])
+	if host == null:
+		global_position = Vector3(row[4], 0.0, row[5])
+	radius = row[6]
+	left = row[7]
+	total = row[8]
+	dir = Vector3(row[9], 0.0, row[10])
+	info = row[12]
+
+
+## Every zone team `viewer` may see, by serial.
+static func rows(viewer: int, id_of: Callable) -> Dictionary:
+	var out := {}
+	for z in active:
+		if not z.visual_only and not z.is_queued_for_deletion() and z.serial > 0 and z.seen_by(viewer):
+			out[z.serial] = z.describe(viewer, id_of)
+	return out
+
+
+## Brings a client's zones in line with `rows`. New ones go under `parent`.
+static func apply_rows(got: Dictionary, parent: Node, unit_of: Callable) -> void:
+	var have := {}
+	for z in active.duplicate():
+		if not z.visual_only or z.serial == 0:
+			continue
+		if got.has(z.serial):
+			have[z.serial] = z
+		elif not z.is_queued_for_deletion():
+			z.finish()
+	for id in got:
+		var z: KitZone = have.get(id)
+		if z == null:
+			var s := VoyagerKit.script_of(got[id][0])
+			z = s.call("make_zone", got[id][1]) if s != null else KitZone.new()
+			z.visual_only = true
+			z.serial = id
+			z.kind = got[id][1]
+			parent.add_child(z)
+		z.sync(got[id], unit_of)

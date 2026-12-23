@@ -18,7 +18,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
 	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
-	"npc_move", "npc_impact", "relic", "bond", "reactor"]
+	"npc_move", "npc_impact", "relic", "bond", "reactor", "kit"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -159,6 +159,16 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		return ev
 	if kind == "bond":
 		ev.merge({"bond": info.bond, "template": info.template, "label": info.label, "count": int(info.get("count", 0)), "src": info.partner, "tgt": info.get("target")}, true)
+		return ev
+	if kind == "kit":
+		# A kit's own moment (VoyagerKit.moment): its name, what key it belongs
+		# to, the other unit, a point and plain numbers.
+		ev["st"] = "%s:%s" % [FxCatalog.champion_id(src), info.get("key", "")] if str(info.get("key", "")) != "passive" else "passive:" + FxCatalog.champion_id(src)
+		ev["pe"] = str(info.get("name", ""))
+		ev["tgt"] = info.get("target")
+		for k in ["r", "dur", "n", "px", "pz"]:
+			if info.has(k):
+				ev[k] = info[k]
 		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
@@ -504,6 +514,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			var viewer := Game.viewer_team()
 			if ev.template == "rescue" and is_instance_valid(ev.get("src")) and (viewer < 0 or ev.src.team == viewer):
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
+		"kit":
+			AbilityFx.kit_moment(ev)
 		"relic":
 			RelicFx.play(ev)
 		"reactor":

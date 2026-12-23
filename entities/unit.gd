@@ -276,6 +276,16 @@ var drawn_fire_source = null
 var drawn_fire_time := 0.0
 var taunt_by = null
 var taunt_time := 0.0
+## Frightened: runs from fright_from (or along fright_dir) and can't attack
+## or cast while fright_time lasts.
+var fright_time := 0.0
+var fright_from := Vector3.ZERO
+var fright_dir := Vector3.ZERO
+## Asleep: stunned until sleep_time runs out or a hit wakes it. After waking it
+## can't be put to sleep again until sleep_immune_until (match time).
+var sleep_time := 0.0
+var sleep_immune_until := 0.0
+var _sleep_wake := Callable()
 ## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
 ## blocked and its source stunned for parry_stun.
 var parry_time := 0.0
@@ -408,7 +418,7 @@ func _process(delta: float) -> void:
 		_simulate(delta)
 		# Landing from a dash, blink or knockback inside a rock, or past the
 		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
-		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true:
+		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true and get("carry") == null:
 			_collide_with_units(delta)
 			_push_out_of_rocks()
 		if not AirlockKit.doors.is_empty() and was_alive and alive:
@@ -427,6 +437,12 @@ func _simulate(delta: float) -> void:
 		_tick_knock(delta)
 		return
 	if stunned or is_stunned():
+		return
+	if fright_time > 0.0:
+		attack_target = null
+		move_target = null
+		if move_speed > 0.0 and not is_rooted():
+			_run_frightened(delta)
 		return
 	if taunt_time > 0.0 and taunt_by != null:
 		attack_target = taunt_by
@@ -499,6 +515,12 @@ func _tick_status(delta: float) -> bool:
 		if taunt_time <= 0.0 or taunt_by == null or not is_instance_valid(taunt_by) or not taunt_by.alive:
 			taunt_time = 0.0
 			taunt_by = null
+	if fright_time > 0.0:
+		fright_time = maxf(0.0, fright_time - delta)
+	if sleep_time > 0.0:
+		sleep_time = maxf(0.0, sleep_time - delta)
+		if sleep_time <= 0.0:
+			_end_sleep()
 	if scatter_time > 0.0:
 		scatter_time = maxf(0.0, scatter_time - delta)
 		if scatter_time <= 0.0:
@@ -722,7 +744,7 @@ func _tick_combat(delta: float) -> void:
 	if attack_target != null:
 		if in_attack_range(attack_target):
 			face_point(attack_target.global_position)
-			if _attack_cooldown <= 0.0:
+			if _attack_cooldown <= 0.0 and attack_ready(attack_target):
 				var period := 1.0 / current_attack_speed()
 				_windup_left = period * windup_fraction
 				_attack_cooldown = period
@@ -742,6 +764,12 @@ func _tick_combat(delta: float) -> void:
 
 func _attack_damage_against(_t) -> float:
 	return attack_damage
+
+
+## False holds the next attack while this unit stays in range (a kit that is
+## reloading).
+func attack_ready(_t) -> bool:
+	return true
 
 
 ## Adds extra keys to an attack's "attack" event (towers: their ramp stage).
@@ -801,6 +829,11 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 	_attack_info(t, attack_info)
 	Game.emit_fx("attack", self, null, attack_info)
 	expose_from_cloud()
+	var lost := KitZone.attack_lost(self, t)
+	if lost and self is Champion:
+		(self as Champion).discard_lost_attack(projectile_speed <= 0.0 or instant)
+	if lost and (projectile_speed <= 0.0 or instant):
+		return
 	if projectile_speed <= 0.0 or instant:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
@@ -823,6 +856,7 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		p.crit = crit
 		p.echoes = echoes
 		_setup_projectile(p)
+		p.lost = lost
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
 
@@ -1045,6 +1079,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)
 	_after_hit(dealt, src, kind)
+	if sleep_time > 0.0 and dealt > 0.0 and src != null and not (Unit.pending_source is String and Unit.pending_source == "dot"):
+		_woken_by(src)
+		if not alive:
+			return dealt
 	if hp <= 0.0 and alive and _on_lethal(source):
 		# Saved (Mirage's Shimmer): it stays at 1 health.
 		hp = maxf(hp, 1.0)
@@ -1193,6 +1231,86 @@ func apply_taunt(src, duration: float) -> void:
 		LoreBondsV.taunted(src, self)
 
 
+## Frightens this unit for `duration` seconds: it runs away from `src`, or
+## along `dir` when one is given, and can't attack or cast. Damage doesn't end
+## it. True when it took hold.
+func apply_fright(src, duration: float, dir := Vector3.ZERO) -> bool:
+	if AirlockKit.blocked(src, self) or src == null:
+		return false
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or move_speed <= 0.0:
+		return false
+	if self is Champion and (self as Champion).pad_locked():
+		return false
+	fright_from = src.global_position
+	fright_dir = Vector3(dir.x, 0.0, dir.z).normalized() if not dir.is_zero_approx() else Vector3.ZERO
+	fright_time = maxf(fright_time, cc_duration(duration))
+	cancel_attack()
+	_on_fright()
+	mark_cc(src, fright_time, true)
+	Game.emit_fx("frightened", self, null, {"source": src, "dur": fright_time})
+	return true
+
+
+func is_frightened() -> bool:
+	return fright_time > 0.0
+
+
+func _on_fright() -> void:
+	pass
+
+
+## One frame of running away. It stops at a fountain's edge and at walls.
+func _run_frightened(delta: float) -> void:
+	var away := fright_dir
+	if away == Vector3.ZERO:
+		away = global_position - fright_from
+		away.y = 0.0
+		away = away.normalized() if away.length() > 0.05 else Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	var before := global_position
+	_move_toward(Game.clamp_to_map(global_position + away * 3.0), delta)
+	if self is Champion and Champion.on_enemy_pad(team, global_position):
+		global_position = before
+
+
+## Puts this unit to sleep for `duration` seconds. The next hit wakes it
+## (damage over time doesn't) and calls `on_wake` with (unit, source), after
+## that hit's own damage. True when it took hold.
+func apply_sleep(src, duration: float, on_wake := Callable()) -> bool:
+	if AirlockKit.blocked(src, self) or src == null:
+		return false
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or Game.match_time < sleep_immune_until:
+		return false
+	sleep_time = maxf(sleep_time, cc_duration(duration))
+	_sleep_wake = on_wake
+	cancel_attack()
+	_on_stunned()
+	mark_cc(src, sleep_time, true)
+	Game.emit_fx("asleep", self, null, {"source": src, "dur": sleep_time})
+	return true
+
+
+func is_asleep() -> bool:
+	return sleep_time > 0.0
+
+
+## Seconds after waking in which nothing puts a unit to sleep again.
+const SLEEP_REST := 4.0
+
+func _end_sleep() -> void:
+	sleep_time = 0.0
+	_sleep_wake = Callable()
+	sleep_immune_until = Game.match_time + SLEEP_REST
+
+
+## A hit landed on a sleeping unit.
+func _woken_by(src) -> void:
+	var then := _sleep_wake
+	_end_sleep()
+	Game.emit_fx("woken", self, null, {"source": src})
+	if then.is_valid():
+		then.call(self, src)
+
+
 func is_taunted() -> bool:
 	return taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by)
 
@@ -1232,7 +1350,7 @@ func in_stasis() -> bool:
 ## and crowd control, unable to move, attack or cast. Effects already on it
 ## keep running out.
 func enter_stasis(duration: float) -> void:
-	if self is Champion and not (self as Champion).pad_flight.is_empty():
+	if self is Champion and (not (self as Champion).pad_flight.is_empty() or (self as Champion)._swallowed()):
 		return
 	if not alive or is_structure or duration <= 0.0:
 		return
@@ -1544,7 +1662,7 @@ func is_silenced() -> bool:
 
 
 func is_stunned() -> bool:
-	return stun_time > 0.0
+	return stun_time > 0.0 or sleep_time > 0.0
 
 
 func is_slowed() -> bool:
@@ -1653,6 +1771,9 @@ func cleanse(immunity: float) -> void:
 	if knocked and hostile_knock:
 		knocked = false
 	stun_time = 0.0
+	fright_time = 0.0
+	if sleep_time > 0.0:
+		_end_sleep()
 	slow_time = 0.0
 	silence_time = 0.0
 	leash_time = 0.0
@@ -1670,7 +1791,7 @@ func cleanse(immunity: float) -> void:
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
 func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) -> void:
-	if AirlockKit.blocked(null, self) or (self is Champion and not (self as Champion).pad_flight.is_empty()):
+	if AirlockKit.blocked(null, self) or (self is Champion and (not (self as Champion).pad_flight.is_empty() or ((self as Champion).carry != null and (self as Champion).carry.locks()))):
 		return
 	if hostile and (cc_immune_time > 0.0 or belay_time > 0.0):
 		return
