@@ -35,6 +35,41 @@ func (f *rankedFixture) queueUnranked(players ...int) {
 	}
 }
 
+func TestQueueProtocol(t *testing.T) {
+	f := unrankedSetup(t, 2)
+	server := func(version int) {
+		f.server("POST", "/v1/ranked/servers", map[string]any{"address": "192.0.2.9:7778", "instance": "beta", "idle": true, "protocol": version}, 200)
+	}
+	server(146)
+	f.queueUnranked(0) // Before 147 a missing field still works.
+	server(147)
+	f.tick()
+	if q := f.me(0).Queue; q.State != "idle" || q.Note != "update" {
+		t.Fatalf("legacy client at rollout: %+v", q)
+	}
+	f.call(0, "POST", "queue", map[string]any{"mode": "unranked"}, 409)
+	f.call(0, "POST", "queue", map[string]any{"mode": "unranked", "protocol": 146}, 409)
+	f.party(0, 1)
+	current := map[string]any{"mode": "unranked", "protocol": 147}
+	f.call(0, "POST", "queue", current, 409)
+	expect(t, f.request("GET", "/v1/ranked/me?channel=dev&protocol=146", f.jwt[1], nil), 200)
+	f.call(0, "POST", "queue", current, 409)
+	expect(t, f.request("GET", "/v1/ranked/me?channel=dev&protocol=147", f.jwt[1], nil), 200)
+	f.call(0, "POST", "queue", current, 200)
+	f.s.rules.Unranked.BotsAfterSeconds = 0
+	f.tick()
+	f.call(0, "POST", "accept", nil, 200)
+	server(148)
+	f.call(1, "POST", "accept", nil, 409) // Before the next tick.
+	f.tick()
+	for i := range f.jwt {
+		r := f.me(i)
+		if r.Queue.State != "idle" || r.Queue.Note != "update" || r.Unranked.Until != 0 {
+			t.Fatalf("offer across update: %+v", r)
+		}
+	}
+}
+
 // wait lets time pass while everyone's game and the server stay in touch.
 func (f *rankedFixture) wait(d time.Duration, idle bool) {
 	f.t.Helper()
