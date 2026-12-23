@@ -8,7 +8,7 @@ signal closed
 
 const TIP := "Your online matches: scoreboards, builds, damage and replays"
 const REPLAY_DIR := "user://replays"
-const RETRYING := "The server isn't answering. Trying again…"
+const SERVER_RETRYING := "The server isn't answering. Trying again…"
 const DOWNLOADING := "Downloading the replay…"
 
 var _margin: MarginContainer
@@ -199,7 +199,7 @@ func replay_problem(entry: Dictionary) -> String:
 		return "This match was played on another version of the game, so its replay can't play here."
 	if (not FileAccess.file_exists(REPLAY_DIR.path_join(file)) or file in _unreadable) and file not in _shared:
 		if _retrying:
-			return RETRYING
+			return SERVER_RETRYING
 		if file in _unreadable and _asked_server:
 			return "The local replay can't be read and no replacement is available."
 		return "Looking for the replay…" if not _asked_server else "The server no longer has this replay."
@@ -216,9 +216,9 @@ func _show_replay() -> void:
 	var replace: bool = _matches[_selected].get("replay", "") in _unreadable
 	var label := "Download Again" if replace else "Watch Replay"
 	_details.show_replay(label if why == "" else "No Replay", why)
-	if why == RETRYING:
+	if why == SERVER_RETRYING:
 		_say(why)
-	elif _status.text == RETRYING:
+	elif _status.text == SERVER_RETRYING:
 		_say("")
 
 
