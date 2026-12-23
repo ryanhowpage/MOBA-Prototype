@@ -257,6 +257,8 @@ func _leave_step(skipped: bool) -> void:
 			_marks.clear()
 		"rebuild":
 			Game.team_systems.lesson_ruin = null
+			if skipped and is_instance_valid(ruin) and not ruin.has_tower():
+				ruin.place_recaptured(player, 0)
 			_clear_cells()
 		"reactor":
 			if skipped and not _reactor().holds(BLUE):

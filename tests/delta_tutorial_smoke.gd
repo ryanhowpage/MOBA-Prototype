@@ -301,6 +301,14 @@ func _skip_through() -> void:
 			await get_tree().process_frame
 		check(scene.index == number, "Skip Step leaves step %d (%s)" % [number, id])
 		match id:
+			"rebuild":
+				check(scene.ruin.has_tower() and scene.ruin.holder == Game.TEAM_BLUE and scene.ruin.paid == 0 and Game.team_systems.cells.is_empty(), "skipping restores the free Blue tower and spends the cell")
+				var me := scene.player
+				me.global_position = me.spawn_point
+				var ts = Game.team_systems
+				var gold: int = Game.pool.available(me.team)
+				ts.spawn_cell("power", me.global_position).carry(me)
+				check(ts.interact(me) == "" and me.carried_cell == null and Game.pool.available(me.team) == gold + ts.rules.cell_cash_pool, "ordinary Power Cells can still be cashed in after the lesson step")
 			"talent":
 				var camp := scene._camp
 				check(not camp.is_alive() and absf(camp.known_spawn_at[Game.TEAM_BLUE] - Game.match_time - camp._timer) < 0.5, "clock skip keeps the camp timer aligned")
