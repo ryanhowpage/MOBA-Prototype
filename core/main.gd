@@ -178,6 +178,7 @@ func _start_match() -> void:
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
+	add_child(PerfCounter.new())
 	# The HUD receives squad formation callouts during the initial rebuild.
 	add_child(Synergies.new())
 	if Game.practice == null:

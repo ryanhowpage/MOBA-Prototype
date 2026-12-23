@@ -397,7 +397,7 @@ def refresh_class_counts(path):
     block = re.sub(r'\["(\w+)",\d+,', lambda m: f'["{m.group(1)}",{counts.get(m.group(1), 0)},', page[start:end])
     page = page[:start] + block + page[end:]
     page = re.sub(r"Class counts and theme examples come from the \d+ Voyagers on the DEV build as of [^.]*\.",
-                  f"Class counts come from the {sum(counts.values())} Voyagers on DEV and refresh with every DEV build; theme examples date from Nov 30, 2026.", page)
+                  f"Class counts come from the {sum(counts.values())} Voyagers on DEV and refresh with every DEV build; theme examples date from Dec 23, 2026.", page)
     path.write_text(page, encoding="utf-8")
 
 

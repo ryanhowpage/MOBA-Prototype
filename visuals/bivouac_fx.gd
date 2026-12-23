@@ -19,7 +19,7 @@ extends RefCounted
 ##                 reading hp / max_hp and the popped / deflated signals
 ##                 (all guarded, so a dome without them still draws).
 ##   Passive       SeamGlow: seams glowing while Pressurized is on
-##                 (champion.passive_active, else health above 70%), a hex
+##                 (champion.passive_active, else health above 60%), a hex
 ##                 ripple where each hit lands, and a hiss puff when it turns off.
 ## Colors stay in Bivouac's warm cream and amber hue with safety-orange tape.
 
@@ -471,7 +471,7 @@ class HexShell extends Node3D:
 ## The passive's seam glow on Bivouac: air under pressure running round the
 ## suit's seams while Pressurized is on, with a wisp off the valves now and
 ## then, a hex ripple where each hit lands, and two jets when it turns off. Reads champ.passive_active when the kit has it, else health
-## above 70%. Works on puppets too (health and the flag come from the server).
+## above 60%. Works on puppets too (health and the flag come from the server).
 class SeamGlow extends Node3D:
 	var champ: Node3D
 	var rec := {}
@@ -503,7 +503,7 @@ class SeamGlow extends Node3D:
 		var hp = champ.get("hp")
 		if mh == null or hp == null or float(mh) <= 0.0:
 			return true
-		return float(hp) / float(mh) > 0.7
+		return float(hp) / float(mh) > 0.6
 
 	func _process(delta: float) -> void:
 		if not is_instance_valid(champ):

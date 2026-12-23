@@ -76,6 +76,14 @@ func _pace_only(a: AbilityData) -> bool:
 func _health_only(a: AbilityData) -> bool:
 	return (a.bonus_hp_damage > 0.0 or a.max_hp_ratio > 0.0) and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
 
+## Flat damage with no ratio at all in a kit whose other damage is all energy
+## (Bivouac's Bounce, Ferrite's Rail Slide): energy, like the rest of the kit.
+func _flat_in_energy_kit(a: AbilityData, d: ChampionData) -> bool:
+	if a.damage_type != "energy" or a.ap_ratio > 0.0 or a.ad_ratio > 0.0 or a.bonus_ad_ratio > 0.0:
+		return false
+	var others := d.abilities.filter(func(o): return o != a and o.deals_damage())
+	return not others.is_empty() and others.all(func(o): return o.ap_ratio > o.ad_ratio + o.bonus_ad_ratio)
+
 func _check_data() -> void:
 	print("\n== Voyager and ability data")
 	for d in ChampionSelect.find_champions():
@@ -89,7 +97,7 @@ func _check_data() -> void:
 				continue
 			if a.damage_type == "auto":
 				untagged.append(a.display_name)
-			elif a.damage_type != "true" and not a.display_name in ENERGY_BY_DESIGN and not _pace_only(a) and not _health_only(a) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
+			elif a.damage_type != "true" and not a.display_name in ENERGY_BY_DESIGN and not _pace_only(a) and not _health_only(a) and not _flat_in_energy_kit(a, d) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
 				wrong.append(a.display_name)
 		var p: PassiveData = d.passive
 		if p != null and p.effect == "bonus_damage" and p.damage_type == "auto":

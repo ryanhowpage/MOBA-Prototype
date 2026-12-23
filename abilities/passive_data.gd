@@ -174,9 +174,11 @@ extends Resource
 ##                it again for ally_cooldown seconds. You get the speed too
 ##                whenever it fires (Keel's Full Escort).
 ## orbit_belt (with "always"): `count` shards orbit belt_radius meters out
-##                (abilities/orbit_belt.gd). Each enemy skillshot that would
-##                cross into the ring breaks one shard and stops; a broken
-##                shard regrows after regrow_time seconds (Oort's Belt).
+##                (abilities/orbit_belt.gd). Each enemy skillshot or homing
+##                ability shot that would cross into the ring breaks one shard
+##                and stops, and so does an enemy Voyager's basic attack every
+##                belt_attack_gap seconds; a broken shard regrows after
+##                regrow_time seconds (Oort's Belt).
 ## afterburn (with "always"): every dash leaves a burning trail along its
 ##                path for `duration` seconds (abilities/trail_zone.gd).
 ##                Enemies on it take `amount` (+ per level, + ratios) damage a
@@ -384,6 +386,9 @@ extends Resource
 ## orbit_belt: ring radius and seconds for a broken shard to regrow.
 @export var belt_radius := 1.5
 @export var regrow_time := 8.0
+## orbit_belt: seconds between two enemy Voyager basic attacks the belt stops
+## (0 = it stops none).
+@export var belt_attack_gap := 0.0
 ## afterburn: trail width, and how much faster recharge_key recharges while
 ## you stand in your own trail (0.5 = 50%).
 @export var trail_width := 1.6

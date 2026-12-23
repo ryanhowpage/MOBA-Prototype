@@ -8,7 +8,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).parent
 PLUGIN = HERE / "com.relaymoba.stream.sdPlugin"
 IMG = PLUGIN / "img"
-VERSION = "1.2.0.0"
+VERSION = "1.3.0.0"
 
 # id, name, tooltip. The order is the order in the Stream Deck list.
 ACTIONS = [
@@ -25,6 +25,7 @@ ACTIONS = [
     ("claude", "Claude Big", "Shows the Claude window large, with your camera and chat beside it."),
     ("both", "Claude + Demo", "Shows Claude and your demo side by side."),
     ("demo", "Demo Big", "Shows your demo large, with Claude beside it."),
+    ("tools", "Design Tools", "Shows Relay Design Tools large, with your camera and chat beside it."),
     ("break", "Break", "Shows the Break scene."),
     ("ending", "Ending", "Shows the Ending scene."),
 ]

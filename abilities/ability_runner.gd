@@ -1376,7 +1376,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 		"belt_grow":
 			var belt = caster.get("belt")
 			if belt != null:
-				belt.grow(a.belt_shards, a.belt_radius, a.duration)
+				belt.grow(a.belt_shards, a.belt_radius, a.duration, a.belt_attack_gap)
 				for u in Game.units:
 					if AirlockKit.blocked(caster, u):
 						continue
@@ -1477,7 +1477,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 		"rail_slide":
 			var t = Magnetize.nearest(caster, point, a.cast_range)
 			if t != null:
-				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, t, a))
+				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, t, a), a.deals_damage())
 		"slip":
 			var dest := origin + dir * a.cast_range
 			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), func(): AbilityRunner._slip_land(caster, origin, a))
@@ -2348,11 +2348,16 @@ static func nightfall(caster, a: AbilityData) -> void:
 	caster.set("marks_paused", false)
 
 
-## Rail Slide: arrived beside a magnetized enemy; refresh its charge.
+## Rail Slide: arrived beside a magnetized enemy; hit it and refresh its
+## charge. The hit itself magnetizes (Champion._roadmap_hit), like his others.
 static func _rail_slide_land(caster, t, a: AbilityData) -> void:
 	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
 		return
 	caster.face_point(t.global_position)
+	if a.deals_damage():
+		if t.targetable:
+			hit(caster, t, scaled_damage(caster, a), a)
+		return
 	var p = caster.data.passive if caster.get("data") != null and caster.data != null else null
 	Magnetize.apply(caster, t, p.duration if p != null and p.duration > 0.0 else 4.0)
 	Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})

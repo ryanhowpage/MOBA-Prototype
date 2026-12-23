@@ -26,6 +26,8 @@ signal menu_background_changed(choice: int)
 signal minimap_layout_changed
 ## Settings > Gameplay > Team Colors changed.
 signal team_colors_changed
+## The FPS and ping counter was switched on or off (ui/perf_counter.gd).
+signal perf_counter_changed(on: bool)
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -105,6 +107,8 @@ var ambient_occlusion := true
 ## default; turning it off saves a little GPU time on slower cards.
 var map_atmosphere := true
 var ui_scale := UI_SCALE_AUTO
+## Settings > Video > FPS And Ping Counter (ui/perf_counter.gd).
+var perf_counter := true
 var menu_background := MENU_BG_3D
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
@@ -361,6 +365,12 @@ func set_edge_pan_speed(v: float) -> void:
 	save_settings()
 
 
+func set_perf_counter(on: bool) -> void:
+	perf_counter = on
+	save_settings()
+	perf_counter_changed.emit(on)
+
+
 func set_map_atmosphere(on: bool) -> void:
 	map_atmosphere = on
 	map_atmosphere_changed.emit(on)
@@ -491,6 +501,7 @@ func load_settings() -> void:
 	ambient_occlusion = post_quality != POST_OFF
 	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
+	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
 	var old_scale := int(setting(cfg, "display", "ui_scale", 100))
@@ -532,6 +543,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "post_quality", post_quality)
 	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "map_atmosphere", map_atmosphere)
+	cfg.set_value("display", "perf_counter", perf_counter)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)

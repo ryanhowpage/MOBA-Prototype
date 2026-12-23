@@ -50,6 +50,7 @@ The in-match Controls list shows punctuation keys by their printed symbols. Look
 | F10 | Settings: Video (windowed or fullscreen, UI Scale with Auto by default), Audio (volume per bus, mute), Gameplay, and Controls (every binding listed; Edit Key Bindings remaps every key above) |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right). It's open in your first match, then remembers your choice (`user://hud.cfg`) |
+| Shift + F2 | Show or hide the FPS and ping counter, a small faint line in the bottom-left corner (also under Settings > Video). Ping shows only in online matches |
 | (mouse) | During a match the cursor stays inside the game window, windowed or fullscreen, so edge panning and clicks near the edge never land on another window. Alt+Tab (or the game losing focus) frees it; coming back confines it again; leaving the match frees it |
 | F3 | Playtest note: type a line about what just happened and press Enter; it's sent with a screenshot (see [Playtest notes](#playtest-notes-f3)) |
 

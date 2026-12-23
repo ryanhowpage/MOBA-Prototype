@@ -164,7 +164,9 @@ extends Resource
 ##             cast_range for `duration` seconds (Oort's Lend Belt).
 ## belt_grow: for `duration` seconds the caster's belt grows to belt_shards
 ##             shards on a ring belt_radius meters out; every enemy skillshot
-##             that crosses into it from outside breaks one (Oort's Heliopause).
+##             that crosses into it from outside breaks one, and so does an enemy
+##             Voyager's basic attack every belt_attack_gap seconds (Oort's
+##             Heliopause).
 ## storm:      wraps the ally nearest the cursor within cast_range (or the
 ##             caster) in a storm of `radius` for `duration` seconds
 ##             (abilities/ally_storm.gd). With storm_push_every 0 enemies who
@@ -278,8 +280,9 @@ extends Resource
 ##             share of the caster's Mark detonation, and the marks are spent
 ##             (Sable's Nightfall).
 ## rail_slide: dashes at `speed` to the enemy nearest the cursor within
-##             cast_range that the caster has magnetized (Magnetize), and
-##             refreshes the charge on it (Ferrite's Rail Slide).
+##             cast_range that the caster has magnetized (Magnetize), hits
+##             it for `damage` on arrival and refreshes the charge on it
+##             (Ferrite's Rail Slide).
 ## slip:       dashes cast_range toward the cursor, hitting every enemy within
 ##             `width` of the path once for `damage` (Redshift's Slip).
 ## image_swap: swaps places with the caster's afterimage (entities/
@@ -932,6 +935,8 @@ var slot: String:
 ## belt_grow: shards and ring radius while it lasts.
 @export var belt_shards := 8
 @export var belt_radius := 3.0
+## belt_grow: seconds between two basic attacks the big ring stops (0 = none).
+@export var belt_attack_gap := 0.0
 ## storm: 0 pushes out every enemy who enters; above 0, every this many
 ## seconds enemies inside are pushed to the rim and take `damage`.
 @export var storm_push_every := 0.0
@@ -1332,7 +1337,7 @@ func deals_damage() -> bool:
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return "damage" in kit_flags or kind in ["close_pass", "escape_velocity", "flame_trench", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return "damage" in kit_flags or kind in ["close_pass", "escape_velocity", "flame_trench", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "rail_slide"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.

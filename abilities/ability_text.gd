@@ -309,6 +309,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Every mark on every enemy within %s m of you detonates at once. Each mark deals %s damage plus a third of your Mark detonation." % [rad, dmg]
 		"rail_slide":
 			s = "Dashes to the enemy nearest the cursor within %s m that you hit with an ability in the last 6 s, refreshing that window." % rng
+			if a.deals_damage():
+				s += " Deals %s damage when you reach them." % dmg
 		"slip":
 			s = "Dashes %s m toward the cursor, hitting every enemy you pass through for %s damage." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dmg]
 			if _field(a, "reset_on_takedown", false):
@@ -429,7 +431,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if a.leap_seconds > 0.0 and a.damage == 0.0:
 				s = "Leaps up to %s m, affecting enemies within %s m of the landing." % [rng, rad]
 			else:
-				s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
+				s = "%s up to %s m, then hits every enemy within %s m of where you land for %s damage." % ["Leaps" if a.leap_seconds > 0.0 else "Dashes", rng, rad, dmg]
 		"dash":
 			if _field(a, "backward", false):
 				s = "Dashes %s m away from the cursor." % rng
@@ -620,9 +622,11 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"gather":
 			s = "Pulls all your debris within %s m to you. Each piece deals %s damage to every enemy along its path, and you collect it as it arrives." % [rng, dmg]
 		"belt_lend":
-			s = "Moves your orbiting belt to the ally nearest the cursor within %s m for %s s. Its shards stop enemy skillshots aimed at them instead of you." % [rng, dur]
+			s = "Moves your orbiting belt to the ally nearest the cursor within %s m for %s s. Its shards stop enemy ability shots and ranged attacks aimed at them instead of you." % [rng, dur]
 		"belt_grow":
-			s = "For %s s your belt grows to %d shards on a ring %s m wide around you, shielding every ally inside. Each enemy skillshot that crosses into the ring breaks a shard and stops." % [dur, a.belt_shards, _n(a.belt_radius * 2.0)]
+			s = "For %s s your belt grows to %d shards on a ring %s m wide around you, shielding every ally inside. Each enemy skillshot or homing ability shot that crosses into the ring breaks a shard and stops." % [dur, a.belt_shards, _n(a.belt_radius * 2.0)]
+			if a.belt_attack_gap > 0.0:
+				s += " So does an enemy Voyager's ranged attack on an ally or you, once every %s s." % _n(a.belt_attack_gap)
 		"storm":
 			if a.storm_push_every > 0.0:
 				s = "Wraps the ally nearest the cursor within %s m (or you) in a %s m storm for %s s. Every %s s, enemies inside are pushed to its edge and take %s damage." % [rng, rad, dur, _n(a.storm_push_every), dmg]

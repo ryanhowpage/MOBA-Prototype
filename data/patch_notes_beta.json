@@ -18,6 +18,19 @@
 			"New: Sleep. A sleeping Voyager can't act. The next hit wakes them.",
 			"Each of the 12 comes with a skin."
 		]},
+		{"date":"2026-12-23","title":"Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
+			"New: FPS And Ping Counter. A small, faint line in the bottom-left corner of a match shows your frame rate and, online, your ping. Turn it off or on in Settings > Video or with Shift+F2.",
+			"Bivouac: Pressurized now works while Bivouac is above 60% health, down from 70%.",
+			"Bivouac: Bounce now deals 30 energy damage to enemies where Bivouac lands. Before, it dealt none.",
+			"Ferrite: Ferrous Skin now gives +3 Kinetic Resist and Energy Resist for each enemy Voyager nearby, up to +12. It was +2, up to +10.",
+			"Ferrite: Ferrous Skin now counts enemy Voyagers within 8 m, up from 6 m.",
+			"Ferrite: Base health regeneration is now 2.8, up from 1.8.",
+			"Ferrite: Rail Slide now deals 30 energy damage to the enemy Ferrite reaches. Before, it dealt none.",
+			"Oort: Belt now also stops one ranged attack from an enemy Voyager every 4 s, when it is aimed at Oort or an allied Voyager. It uses up a shard. Tower and minion shots still get through.",
+			"Oort: Belt also stops homing ability shots, such as Beepis's Long Haul and Orrery's planet shots.",
+			"Oort: Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts.",
+			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out."
+		]},
 		{"date":"2026-12-22","title":"A Death Recap; a tutorial for The Delta; fixes for the new look: warnings, shields and effects now match what hits you, dashes near rocks, and menus at large UI scales; account levels, Voyager Keys, missions, skins, a season pass and badges; an unranked 5v5 queue; a friends list; reporting players","notes":[
 			"New: Death Recap. When you die, a strip over your ability bar shows who killed you, which of their abilities hit you and for how much. Press N, or click Full Recap, to see everyone who hurt you and the damage by type. It works online and offline.",
 			"New: Top Plays. After an online match, the results open on the best moments of the match, up to three, played back in the game itself. Click a card or press Space to change plays, and Full Screen hides everything else for clips and streams. The scoreboard is on the next tab. Matches against bots offline have no Top Plays yet.",
