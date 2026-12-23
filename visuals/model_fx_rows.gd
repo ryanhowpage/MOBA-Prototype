@@ -540,4 +540,15 @@ const ROWS := {
 			{"kind": "jet", "on": "_body", "at": Vector3(-0.455, -0.235, -0.91), "dir": Vector3.FORWARD, "size": Vector3(0.3, 0.7, 1), "col": ["0C8FB0", "4FE4F0", "F0FFFF"]},
 		],
 	},
+	"knell": {
+		"fx": [
+			# One candle in the lantern on her shoulder. It leans up when she casts.
+			{"kind": "flame", "on": "_lantern", "at": Vector3(0.002, 0.092, 0), "n": 3, "ring": 0.006, "size": Vector3(0.044, 0.085, 1), "up": 1.0, "trail": 0.0, "col": SUN,
+				"power": [1.0, 0.0, 0.1, 0.2, 0.5], "keys": {"R": 0.9}},
+			{"kind": "orb", "on": "_lantern", "at": Vector3(0, 0.115, 0), "size": Vector3(0.1, 0, 0), "extra": 0.6, "col": SUN, "power": [0.6, 0.0, 0.1, 0.2, 0.5]},
+			# Warm sparks fall out of the bell when it sounds.
+			{"kind": "mote", "on": "_bell", "at": Vector3(0, -0.44, 0), "n": 8, "ring": 0.14, "size": Vector3(0.05, 0.45, 0.3), "up": -0.3, "col": SUN,
+				"power": [0.0, 0.0, 0.0, 0.7, 0.4], "keys": {"Q": 1.3, "R": 1.5}, "set": {"life": 1.2}},
+		],
+	},
 }

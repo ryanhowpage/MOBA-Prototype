@@ -62,6 +62,7 @@ const VOYAGERS := {
 	"torpor": "ice",
 	"maser": "light",
 	"wiretap": "signals",
+	"knell": "robes",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -130,6 +131,7 @@ const OWN := {
 	"torpor": [Color("E6E2D6"), Color("3E4A52"), Color("BFF5E2"), 0.9, Color("8FCDB9")],     # moth white, slate, mint
 	"maser": [Color("E6E9EA"), Color("262B31"), Color("1CC487"), 0.45, Color("FAFBF9")],     # pale suit, white panels, green piping
 	"wiretap": [Color("CDB48A"), Color("16181D"), Color("B4FF7A"), 0.9, Color("7C2432")],    # trench-coat tan, cable black, wine lining
+	"knell": [Color("7C9064"), Color("3C2C1E"), Color("FFE3A3"), 0.9, Color("52654A")],      # sage robe, moss over-robe
 }
 
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
@@ -148,6 +150,7 @@ const SURFACE := {
 	"maser": "linen",
 	"infall": "brushed",
 	"wiretap": "canvas",
+	"knell": "linen",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {

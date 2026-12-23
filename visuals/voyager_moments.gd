@@ -83,6 +83,7 @@ const STYLES := {
 	"kessler": ["orbit", "shatter", "detonate"],
 	"kite": ["helix", "launch", "ascend"],
 	"klaxon": ["pulse", "blink", "short"],
+	"knell": ["pulse", "bloom", "freeze"],
 	"lagrange": ["orbit", "fold", "implode"],
 	"launchpad": ["beam", "launch", "burnout"],
 	"lodestar": ["halo", "launch", "ascend"],

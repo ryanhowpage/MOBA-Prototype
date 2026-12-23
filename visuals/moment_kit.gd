@@ -42,6 +42,7 @@ const STUFF := {
 	"wiretap": ["volt", "tile"],
 	"launchpad": ["fire", "girder"], "flyby": ["void", "arrow"],
 	"wingman": ["air", "casing"],
+	"knell": ["light", "lamp"],
 }
 ## A fallback per matter-less Voyager (a brand-new one).
 const PLAIN := ["light", "shard"]

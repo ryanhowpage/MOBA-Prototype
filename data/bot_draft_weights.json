@@ -4469,6 +4469,7 @@
 		"ion": 0.0692,
 		"keel": -0.0192,
 		"kessler": 0.0968,
+		"knell": 0.0,
 		"kite": 0.3033,
 		"lagrange": 0.1458,
 		"lodestar": -0.0521,
