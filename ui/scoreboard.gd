@@ -319,6 +319,8 @@ func _draw_row(font: Font, c, y: float, i: int) -> void:
 		var name_w := minf(DarkRelay.ui_font(600).get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, name_room)
 		BadgeIcon.draw_on(self, badge, Rect2(NAME_X + name_w + 3, y + 3, 18, 18))
 	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	if c.alive and c is Champion and c.kit != null and c.kit.score_text() != "":
+		sub = c.kit.score_text()
 	var player := Reports.player_of(c)
 	if player != "":
 		# Who plays it, over the class: the respawn timer still shows.

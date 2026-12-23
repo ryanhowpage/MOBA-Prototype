@@ -283,6 +283,12 @@ func counter_text() -> String:
 	return ""
 
 
+## Words for the scoreboard in place of the class line, for both teams ("Dry
+## Spell 154 s"), or "".
+func score_text() -> String:
+	return ""
+
+
 ## Health it is about to lose: the dark end of its health bars.
 func owed_health() -> float:
 	return 0.0

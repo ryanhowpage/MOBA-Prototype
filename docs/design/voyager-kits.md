@@ -122,7 +122,7 @@ Enemies can break a `KitProp` (`abilities/kits/kit_prop.gd`) with basic attacks,
 
 - `public_state(team, id_of)` is what anyone who sees this Voyager may know (stacks, a shield's strength). Keep it to a few numbers. `apply_public` sets the same fields on the client. When the state stops coming, it gets `{}` once.
 - `private_state` and `apply_private` are for the owner only (a hidden timer, a recorded ultimate).
-- `present(delta)` runs every frame offline and on clients. Draw rings and counters there, from the fields `apply_public` sets. `plate_text()` adds a few words to the name plate. `counter_text()` puts a count on the passive's icon and the scoreboard. `owed_health()` darkens the end of the health bar.
+- `present(delta)` runs every frame offline and on clients. Draw rings and counters there, from the fields `apply_public` sets. `plate_text()` adds a few words to the name plate. `counter_text()` puts a count on the passive's icon and the scoreboard. `score_text()` replaces the class line on the scoreboard. `owed_health()` darkens the end of the health bar.
 - `moment("pop", "Q", target, point, {"r": 2.0})` shows one thing once, for everyone who sees it, online too. `visuals/fx_kits/<id>.gd` draws it in `moment(what, ev, u, target, root, rec)`, and `audio/sfx/champions/<id>_pop.wav` plays. Extra numbers may be `r`, `dur`, `n`, `px`, `pz`.
 - The cast itself already sends its effect and sound. Don't send a moment for it.
 
