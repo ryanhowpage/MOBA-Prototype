@@ -90,6 +90,7 @@ func _map(map: String) -> void:
 	_openings(map, bases)
 	_lane_plating(map, bases)
 	_brush_clear(map, bases)
+	_mid_brush_flush(map)
 	_no_pocket(map, bases)
 	_tier2_midpoint(map)
 	_prime_lanes_out(map)
@@ -443,6 +444,43 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 					on_lane += 1
 					print("  %s: brush at %s is in a river mouth" % [map, p])
 	_check(on_lane == 0, "%s: no brush patch reaches onto a lane%s" % [map, " or a river mouth" if river_half > 0.0 else ""])
+
+
+## Relay Prime: every brush patch by the middle lane fills its opening. Going
+## along the lane from the patch's middle, at every depth, the brush only
+## ends inside a wall, so there is no open strip between the two.
+func _mid_brush_flush(map: String) -> void:
+	if map != "prime":
+		return
+	var layout: MapLayout = Game.map_info["layout"]
+	var walls := Terrain.drawn_blocks(Terrain.mirrored_blocks(layout), layout.wall_thickness * 0.5)
+	var along := Vector2(1, -1).normalized()  # The middle lane's direction.
+	var off := Vector2(1, 1).normalized()
+	var patches := 0
+	var gaps := 0
+	for poly in Game.clouds:
+		var near := INF
+		var far := 0.0
+		var mid := 0.0
+		for v in poly:
+			near = minf(near, absf(v.dot(off)))
+			far = maxf(far, absf(v.dot(off)))
+			mid += v.dot(along) / poly.size()
+		if near > 9.0:
+			continue
+		patches += 1
+		var side := signf(poly[0].dot(off))
+		var depth := near + 0.45  # Past the walls' rounded corners.
+		while depth < far:
+			for dir in [-1.0, 1.0]:
+				var p: Vector2 = along * mid + off * side * depth
+				while Geometry2D.is_point_in_polygon(p, poly):
+					p += along * dir * 0.05
+				if not walls.any(func(w: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, w)):
+					gaps += 1
+					print("  %s: open ground beside the brush at %s" % [map, p])
+			depth += 0.25
+	_check(patches == 6 and gaps == 0, "%s: all %d mid lane brush patches reach the walls on both sides" % [map, patches])
 
 
 ## Behind each base (toward the deck's corner) the wall leaves no walled-off
