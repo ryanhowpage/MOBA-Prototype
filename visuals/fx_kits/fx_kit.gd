@@ -180,6 +180,19 @@ func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bo
 	return false
 
 
+## Something its kit file reported with VoyagerKit.moment(): `what` is the name
+## it gave. `root` stands where it happened for moment_life(what) seconds. `u`
+## is the Voyager and `target` the other unit; either may be null or unseen.
+## `ev` carries r, dur, n, px and pz when the kit sent them.
+func moment(_what: String, _ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> void:
+	pass
+
+
+## How long the root of moment(`what`) stays.
+func moment_life(_what: String) -> float:
+	return 2.0
+
+
 ## A LightBeam firing from `a` to `b` (Photon's Laser and her bounces), drawn
 ## `w` thick. True when this is the whole picture instead of the plain beam.
 func lit(_beam, _a: Vector3, _b: Vector3, _w: float, _rec: Dictionary) -> bool:

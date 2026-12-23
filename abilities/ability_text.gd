@@ -66,6 +66,8 @@ static func summary(a: AbilityData) -> String:
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null, refill_jarvis := false) -> String:
 	if a != null and not a.kit_text.is_empty():
+		if not short and a.is_kit():
+			return VoyagerKit.text_of(a, rank, learned)
 		if not short and a.kind in SharkbiteKit.KINDS:
 			return _sharkbite_text(a, rank, learned, refill_jarvis)
 		if not short and a.kind in ["shaped_charge", "blast_jump", "blast_mat", "controlled_demolition"]:
@@ -893,6 +895,8 @@ static func passive_text(p, champ = null) -> String:
 		return p.description
 	if p == null:
 		return ""
+	if p is PassiveData and not p.kit_nums.is_empty():
+		return VoyagerKit.passive_text_of(p, champ)
 	if p.get("effect") == "feeding_time":
 		var r: Dictionary = p.shark_rules
 		var duration: float = champ.passive_value("duration") if champ is Champion else p.duration

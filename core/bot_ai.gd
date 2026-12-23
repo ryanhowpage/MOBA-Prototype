@@ -204,6 +204,9 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
+	if champ.kit != null and champ.alive and champ.kit.bot_urgent(self):
+		note = "ability"
+		return true
 	if champ.pad_locked() or champ.hard_over_winding():
 		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
@@ -314,6 +317,9 @@ func _think_common() -> bool:
 	if champ.launchpad != null and _enemy_valid() and _launchpad_decision():
 		return true
 	if champ.flyby != null and _enemy_valid() and _flyby_decision():
+		return true
+	if champ.kit != null and champ.kit.bot(self, hp_ratio):
+		note = "ability"
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
