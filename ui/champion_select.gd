@@ -25,6 +25,8 @@ extends CanvasLayer
 ## step through them).
 
 signal confirmed(pick: ChampionData, team_size: int)
+## A new player wants every option, with `voyager` (its id) picked.
+signal all_options_pressed(voyager: String)
 
 const FACTION_COLORS := {"Halcyon": DarkRelay.UI_LINE, "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const DATA_DIR := "res://data/"
@@ -136,6 +138,13 @@ var reactor_page := {}
 var reactor_slot := -1
 ## Off in tests: the Reactor reads and writes no saved pages.
 var reactor_saves := true
+## Voyager id picked when the screen opens ("" for the match setup's).
+var marked := ""
+## Matches 2 and 3 of a new player's plan (core/first_matches.gd): what the
+## game sets for them stays off this screen. The link on the bottom bar ends
+## the plan and brings every option back.
+var _guided := false
+var _all_options: LinkButton
 var _reactor_tile: Button
 var _reactor_panel: ReactorPanel = null
 ## Card under the mouse (-1 for none) and the floating card beside it.
@@ -157,6 +166,12 @@ func _ready() -> void:
 		_team_size = clampi(setup.team_size, 1, setup.max_team_size())
 		if setup.blue_team.size() > 0:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
+	for i in _champions.size():
+		if marked != "" and _champions[i].resource_path.get_file().get_basename() == marked:
+			_selected = i
+	_guided = not online and FirstMatches.hides("bots")
+	if _guided:
+		reactor_saves = false
 	if Game.picked_team_size > 0 and setup != null:
 		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
 	if not online:
@@ -184,6 +199,12 @@ func _ready() -> void:
 	_refresh()
 	_layout.call_deferred()
 	get_viewport().size_changed.connect(_layout)
+	if _guided and marked != "":
+		# The rows have their heights a frame later: bring the marked card up.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_inside_tree():
+			_grid_scroll.ensure_control_visible(_cards[_selected])
 
 
 ## Every ChampionData resource in res://data/, sorted by name.
@@ -277,7 +298,7 @@ func _build() -> void:
 	options.add_theme_constant_override("separation", 8)
 	bar.add_child(options)
 	var mode_box := HBoxContainer.new()
-	mode_box.visible = not online
+	mode_box.visible = not online and not _guided
 	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
 	_mode_pick = _dropdown(152.0, "Team size and map")
@@ -380,6 +401,8 @@ func _build() -> void:
 	_filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	options.add_child(_filler)
 	_show_lineup(false)
+	if _guided:
+		_add_guide(options)
 
 	_start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
 	_start.focus_mode = Control.FOCUS_NONE
@@ -404,6 +427,32 @@ func _build() -> void:
 	hover_layer.layer = layer + 1
 	add_child(hover_layer)
 	hover_layer.add_child(_hover_card)
+
+
+## What the game sets for a new player, and the link to every option, before
+## the Start button.
+func _add_guide(options: HBoxContainer) -> void:
+	var rest := DarkRelay.label(FirstMatches.set_for_you(), DarkRelay.FS_BODY, DarkRelay.TEXT_2)
+	options.add_child(rest)
+	options.move_child(rest, _lineup.get_index())
+	var note := DarkRelay.label("✓ Set For You", DarkRelay.FS_SUB - 1, DarkRelay.GOOD)
+	options.add_child(note)
+	options.move_child(note, rest.get_index())
+	_all_options = LinkButton.new()
+	_all_options.name = "AllOptions"
+	_all_options.text = "Show All Options"
+	_all_options.tooltip_text = "Ends the first matches plan and opens the normal Voyager select. Settings can bring it back."
+	_all_options.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	_all_options.focus_mode = Control.FOCUS_NONE
+	_all_options.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_all_options.add_theme_font_size_override("font_size", 16)
+	_all_options.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	_all_options.pressed.connect(func() -> void:
+		all_options_pressed.emit(_champions[_selected].resource_path.get_file().get_basename()))
+	options.add_child(_all_options)
+	_board.allies.hide()
+	_board.opponents.hide()
+	_reactor_tile.hide()
 
 
 ## Fits the screen to the window (1280x720 and up). The screen is laid out
@@ -855,7 +904,7 @@ func _confirm() -> void:
 ## The Jammer pick runs before an offline 5v5 match on Relay Prime, once the
 ## Jammer objective exists (its rules, data/jammer_rules.tres).
 func _jammer_applies() -> bool:
-	return not online and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
+	return not online and not FirstMatches.hides("jammer") and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
 		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
 
 
@@ -1019,7 +1068,8 @@ func _refresh() -> void:
 		spell_ids = Spells.default_ids(pick.champion_class)
 	_spell_picker.set_class(pick.champion_class)
 	_spell_picker.show_ids(spell_ids)
-	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online
+	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online and not FirstMatches.hides("relics")
+	_spell_picker.visible = not FirstMatches.hides("spells")
 	_sync_relic_picks()
 	_sync_reactor(pick)
 	_detail.display(pick)
@@ -1037,12 +1087,17 @@ func _refresh() -> void:
 		return
 	var spire_mode := _is_spire_mode()
 	_start.disabled = not spire_mode and _filter.empty.visible
-	_board.allies.visible = not spire_mode
-	_board.opponents.visible = not spire_mode
+	_board.allies.visible = not spire_mode and not _guided
+	_board.opponents.visible = not spire_mode and not _guided
 	_random_box.visible = not spire_mode
 	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
 	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
 	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
+	if _guided:
+		_header.title.text = "Match %d Of %d  ·  5v5  ·  %s" % [FirstMatches.current, FirstMatches.LAST, MatchSetup.map_title(map_id)]
+		_mode_status.text = "Pick any Voyager. The rest is set for you."
+		if marked != "" and pick.resource_path.get_file().get_basename() == marked:
+			_mode_status.text = "%s is marked from last time. Pick any Voyager you like." % pick.display_name
 	if spire_mode:
 		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
 		_show_lineup(true)
@@ -1070,7 +1125,8 @@ func _refresh() -> void:
 	for i in _cards.size():
 		var taken := assigned.has(_champions[i].resource_path)
 		_cards[i].modulate.a = 0.35 if taken else 1.0
-		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else ""))
+		var last: bool = _guided and marked != "" and _champions[i].resource_path.get_file().get_basename() == marked
+		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else (" · Last Played" if last else "")))
 	var opponents := red.duplicate()
 	if _three():
 		opponents.append_array(lineups[Game.TEAM_GREEN])
@@ -1080,7 +1136,7 @@ func _refresh() -> void:
 		names.append(syn.display_name)
 		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
 		bonds.append("%s (%s)" % [syn.display_name, members])
-	_show_lineup(not random_bots and not bonds.is_empty())
+	_show_lineup(not random_bots and not bonds.is_empty() and not _guided)
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [DarkRelay.GOLD.to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 

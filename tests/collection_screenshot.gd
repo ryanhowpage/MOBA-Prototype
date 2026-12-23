@@ -61,7 +61,7 @@ func _run() -> void:
 	await _shot("collection_wall_unowned", 60)
 	browser.clear_filters()
 	browser.show_page()
-	for id in ["epoch", "rivet", "comet", "klaxon", "drone_druid", "sharkbite"]:
+	for id in ["epoch", "rivet", "comet", "coupler", "drone_druid", "sharkbite"]:
 		_pick(browser, id)
 		await _shot("collection_page_" + id, 60)
 		_check(_fits(browser._name) and _fits(browser._stats) and browser._stats.get_global_rect().end.x <= browser._kit.global_position.x, "%s: the left side fits (%s)" % [id, browser._ident.get_global_rect()])

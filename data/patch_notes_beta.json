@@ -1,13 +1,15 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-23","title":"Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
+		{"date":"2026-12-23","title":"A plan for new players' first matches; recommended talents and relics; Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
 			"New: The Relay Spectator, a separate app for casters. It opens straight to a list of live DEV matches and recorded replays. It is still being built.",
-			"New: Approved casters watch custom and tournament matches with no delay, on a lighter feed that slows the match server less. They don't need the server's password. Tournament matches can be watched live only by casters and referees.",
+			"New: Approved casters watch custom and tournament matches with no delay, on a lighter feed that slows the match server less. Tournament matches can be watched live only by them and referees, and they don't need the password to watch.",
 			"New: The Relay Spectator opens a second window, the Control Window, for picking players and cameras, jumping on the map and seeing where a fight is forming. The main window stays clean for a stream. C opens it again, and F1 to F4 go to saved cameras.",
 			"New: Spectators see the followed Voyager's ability cooldowns and items, and when each objective comes back.",
 			"Fix: The last item slot on the spectator scoreboard no longer sits on the panel's edge.",
 			"New: FPS And Ping Counter. A small, faint line in the bottom-left corner of a match shows your frame rate and, online, your ping. Turn it off or on in Settings > Video or with Shift+F2.",
+			"New: First Matches Plan. New players start with Play > Start Here: The Basics, then four 5v5 matches against bots that bring in the game a little at a time. Match 1 has eight easy Voyagers, one next step at a time, your lane drawn on the minimap and a shop that shows the next item to buy. Match 2 adds every Voyager, talents and the full shop. Match 3 adds spells, relics, the Jammer, Ordnance and objective timers. Match 4 is the normal game. Nothing is locked: click I've Played Before or Show All Options to skip it. If you have played before, nothing changes. Settings turns the plan on or off.",
+			"New: Recommended Picks. One talent at each level, and one relic after the Relay Gate, now carry a green Recommended mark, for anyone who wants a quick choice. The recommended talent is listed first and keeps its key. Turn the marks off in Settings.",
 			"Bivouac: Pressurized now works while Bivouac is above 60% health, down from 70%.",
 			"Bivouac: Bounce now deals 30 energy damage to enemies where Bivouac lands. Before, it dealt none.",
 			"Ferrite: Ferrous Skin now gives +3 Kinetic Resist and Energy Resist for each enemy Voyager nearby, up to +12. It was +2, up to +10.",
@@ -18,6 +20,7 @@
 			"Oort: Belt also stops homing ability shots, such as Beepis's Long Haul and Orrery's planet shots.",
 			"Oort: Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts.",
 			"Systems: The launcher now checks for updates every five minutes while idle and again before you play or install, so leaving it open no longer makes you miss a new build.",
+			"Systems: After The Basics, Voyager select opens on the Voyager you just learned. Before, it opened on the first one in the list.",
 			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out.",
 			"Systems: The DEV server moved to a faster machine. The DEV client switches to it by itself.",
 			"Systems: Fixed the shop's build guides: Railcharge pierces on every 4th attack, not every 5th, and Phase Drive brings your abilities back sooner after a takedown. It doesn't hide you.",

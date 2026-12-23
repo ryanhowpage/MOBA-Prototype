@@ -1,6 +1,8 @@
 extends Node
 ## Gameplay-independent checks on the geometry and lifetime of effect nodes.
 
+const Held := preload("res://tests/held.gd")
+
 class Actor extends Node3D:
 	var radius := 0.55
 	var shield := 0.0
@@ -102,6 +104,8 @@ func _run() -> void:
 	Game.world.add_child(caster)
 	for spec in [["klaxon", "R", 5.0], ["drydock", "R", 5.0], ["roche", "R", 7.0],
 			["ballast", "W", 3.0], ["breach", "E", 0.0], ["spall", "E", 0.0]]:
+		if Held.out(spec[0]):
+			continue
 		caster.data = load("res://data/%s.tres" % spec[0])
 		var a: AbilityData
 		for ab in caster.data.abilities:
