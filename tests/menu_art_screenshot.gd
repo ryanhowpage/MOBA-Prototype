@@ -40,6 +40,11 @@ func _begin() -> void:
 		"all %d teamfight clips load" % MenuKeyArt.CLIPS.size())
 	_check(art.front_player().is_playing(), "a clip is playing")
 	art.set_process(false)   # no crossfades during the measurement
+	for i in 3:
+		art._next()
+		_check(art._back.get_index() < art._front.get_index() and art._front.get_index() < art._band.get_index(),
+			"clip change %d: the new clip is over the old one and under the menu's shade" % (i + 1))
+	await get_tree().create_timer(MenuKeyArt.FADE + 0.3).timeout
 	for sz in SIZES:
 		get_window().size = sz
 		await _frames(4)

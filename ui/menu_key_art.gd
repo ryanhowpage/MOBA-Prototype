@@ -170,7 +170,9 @@ func _next() -> void:
 	var old := _front
 	_front = _back
 	_back = old
-	move_child(_front, _back.get_index() + 1)
+	# Only the old clip moves, to just above the backdrop: moving the new one
+	# up would put it over the shade and the caption too.
+	move_child(_back, 1)
 	_start(_front, _index)
 	_front.modulate.a = 0.0
 	_caption.modulate.a = 0.0

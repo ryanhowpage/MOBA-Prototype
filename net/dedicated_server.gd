@@ -125,6 +125,8 @@ signal disconnected
 ## 37: the passive counters in the player's own state for the HUD's P box:
 ##     "acount" (attack_counter, Beepis's pips), "sleft" (passive_stack_left,
 ##     the stack timer bar) and "pcd" (passive_cooldown_left).
+## 38: the roster is the original 24 Voyagers, so older ALPHA builds with 33
+##     can't join (nothing sent has changed).
 const PROTOCOL_VERSION := 38
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
