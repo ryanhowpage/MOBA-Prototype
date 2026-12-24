@@ -24,6 +24,8 @@
 			"Oort: Belt now also stops one ranged attack from an enemy Voyager every 4 s, when it is aimed at Oort or an allied Voyager. It uses up a shard. Tower and minion shots still get through.",
 			"Oort: Belt also stops homing ability shots, such as Beepis's Long Haul and Orrery's planet shots.",
 			"Oort: Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts.",
+			"Tournaments: Finished event lobbies close after a minute empty so the next round can start. Event matches now check that everyone has the right build.",
+			"Tournaments: The Grand Final starts with the upper bracket winner ahead 1-0. Recreated lobbies keep the series score and each team's Fearless locks. The victory message lists the winner's score first.",
 			"Torque: Fixed a hidden animation error that filled the game's log each time Torque swung his spanner after walking.",
 			"Zerus: Fixed an error, and a rare crash, when you jump in a replay while one of Zerus's dust fields is on the ground.",
 			"Systems: Casters and spectators now see the full broadcast draft board with team names and the series score during bans and picks.",

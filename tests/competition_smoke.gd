@@ -47,6 +47,7 @@ func _ready() -> void:
 	_test_names_and_passwords()
 	_test_pauses()
 	_test_series_and_results()
+	_test_event_series()
 	_test_integrity()
 	_test_bug_remake()
 	_test_delta_result()
@@ -341,6 +342,64 @@ func _selection_server(holder: int) -> DedicatedServer:
 	server.comp.selection_team = holder
 	server._seats = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]
 	return server
+
+
+func _test_event_series() -> void:
+	var server := _selection_server(0)
+	var c := server.comp
+	server.idle_timeout = 300
+	c.series_over = true
+	_check(server._idle_exit_seconds() == 300, "finished custom lobbies keep their timeout")
+	c.series_over = false
+	c.read_arg("series-wins", "1,0")
+	c.read_arg("start-wins", "1,0")
+	c.read_arg("event-match", "cup:GF")
+	c.read_arg("series", "5")
+	_check(c.restore_event_series(2) and c.series_wins == [1, 0, 0] and c.state().games == 0, "Grand Final starts at 1-0 in game one")
+	_check(server._idle_exit_seconds() == 300, "unfinished events keep their timeout")
+	c.on_match_won(0)
+	_check(not c.series_over, "upper winner still needs one game")
+	server._swap_sides()
+	_check(c.on_match_won(1) == "Wolves wins the series 3-0" and c.series_over and c.games_played == 2, "side swap carries the lead to Red and ends the final in two games")
+	_check(server._idle_exit_seconds() == 60, "empty finished event exits after one minute")
+	for connections in [server._peers, server._referees, server._spectators, server._held_seats, server._pending]:
+		connections[10] = true
+		_check(server._idle_exit_seconds() == 0, "occupied event cannot exit")
+		connections.clear()
+	c.reset_series()
+	_check(c.series_wins == [0, 1, 0] and c.games_played == 0 and not c.series_over, "referee reset retains only the head start on its current side")
+	server.free()
+
+	server = _selection_server(1)
+	c = server.comp
+	c.read_arg("event-match", "cup:GF")
+	c.read_arg("series", "5")
+	c.read_arg("series-wins", "1,2")
+	c.read_arg("start-wins", "0,1")
+	_check(c.restore_event_series(2) and c.games_played == 2, "a recreated final excludes the awarded win from the game number")
+	c.reset_series()
+	_check(c.series_wins == [0, 1, 0] and c.games_played == 0, "reset removes played wins but keeps the final advantage")
+	server.free()
+
+	server = _selection_server(1)
+	c = server.comp
+	c.read_arg("event-match", "cup:US1")
+	c.read_arg("series", "3")
+	c.read_arg("series-wins", "1,1")
+	c.read_arg("used-voyagers", "torque,glass:vigil,keel")
+	_check(c.restore_event_series(2) and c.state().games == 2 and c.series_wins == [1, 1, 0], "recreate resumes game three at 1-1")
+	server._swap_sides()
+	_check(c.used_voyagers == [["res://data/vigil.tres", "res://data/keel.tres"], ["res://data/torque.tres", "res://data/glass.tres"], []], "fearless locks follow both teams")
+	_check(c.on_match_won(1) == "Wolves wins the series 2-1", "winner's score is first")
+	c.reset_series()
+	_check(c.used_voyagers == [[], [], []] and c.series_wins == [0, 0, 0], "a fresh best of three clears games and locks")
+	for invalid in ["-1,1", "1.5,1", "1", "2,1"]:
+		c.read_arg("series-wins", invalid)
+		_check(not c.restore_event_series(2), "reject bad series score " + invalid)
+	c.read_arg("series-wins", "1,1")
+	c.read_arg("used-voyagers", "../glass:keel")
+	_check(not c.restore_event_series(2) and c.series_wins == [0, 0, 0], "malformed locks cannot partially restore a score")
+	server.free()
 
 
 func _test_first_selection() -> void:
