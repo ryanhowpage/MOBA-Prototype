@@ -43,6 +43,10 @@ func cast(a: AbilityData, _point: Vector3, dir: Vector3) -> void:
 			_standing_wave(a, _point)
 
 
+func playing() -> bool:
+	return not locks.is_empty()
+
+
 func why_not(a: AbilityData, point: Vector3) -> String:
 	if a.key == "R" and _aimed(point, a.cast_range) == null:
 		return "No enemy Voyager in range"
@@ -146,7 +150,8 @@ func _aimed(point: Vector3, reach: float):
 
 func tick(delta: float) -> void:
 	# In Phase: only the shot that leaves for a structure is kinetic.
-	c.attack_damage_type = Unit.DMG_ENERGY
+	if not is_guest():
+		c.attack_damage_type = Unit.DMG_ENERGY
 	note = maxf(note - delta, 0.0)
 	if not is_instance_valid(last):
 		last = null
@@ -200,7 +205,7 @@ func attack_landed(t, amount: float) -> void:
 func controlled(what: String) -> void:
 	if what == "stasis":
 		locks.clear()
-	if c.charging_key == "Q" and what in BREAKS_PULSE:
+	if not is_guest() and c.charging_key == "Q" and what in BREAKS_PULSE:
 		var q: AbilityData = c.abilities["Q"]
 		c.cancel_charge()
 		c.cooldowns["Q"] = c.cooldown_after_haste(q) * q.num("broken")
@@ -214,7 +219,7 @@ func died(_killer) -> void:
 
 
 func move_mult() -> float:
-	return 1.0 - num("Q", "drag") if c.charging_key == "Q" else 1.0
+	return 1.0 - num("Q", "drag") if not is_guest() and c.charging_key == "Q" else 1.0
 
 
 # -------------------------------------------------------------------- bots
@@ -323,6 +328,9 @@ func apply_public(state: Dictionary, unit_of: Callable) -> void:
 
 
 func present(delta: float) -> void:
+	if is_guest():
+		_draw_beams()
+		return
 	c.attack_damage_type = Unit.DMG_ENERGY
 	_charging = _charging + delta if c.charging_key == "Q" and c.alive else 0.0
 	var m = c.model
@@ -342,7 +350,7 @@ func _draw_beams() -> void:
 	for l in locks:
 		if is_instance_valid(l.to) and not _drawn.has(l.to):
 			var to = l.to
-			var beam = FxKit.of("maser:R").hold(c, to, c.abilities["R"].duration - l.t, func() -> bool: return _tied_to(to), l.power)
+			var beam = FxKit.of("maser:R").hold(c, to, ult().duration - l.t, func() -> bool: return _tied_to(to), l.power)
 			if beam != null:
 				_drawn[to] = beam
 

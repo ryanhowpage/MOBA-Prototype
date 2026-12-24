@@ -164,7 +164,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "kit":
 		# A kit's own moment (VoyagerKit.moment): its name, what key it belongs
 		# to, the other unit, a point and plain numbers.
-		ev["st"] = "%s:%s" % [FxCatalog.champion_id(src), info.get("key", "")] if str(info.get("key", "")) != "passive" else "passive:" + FxCatalog.champion_id(src)
+		var whose := str(info.get("id", FxCatalog.champion_id(src)))
+		ev["st"] = "%s:%s" % [whose, info.get("key", "")] if str(info.get("key", "")) != "passive" else "passive:" + whose
 		ev["pe"] = str(info.get("name", ""))
 		ev["tgt"] = info.get("target")
 		for k in ["r", "dur", "n", "px", "pz"]:

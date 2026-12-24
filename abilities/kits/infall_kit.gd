@@ -63,6 +63,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			ring.radius = a.radius
 			ring.always_seen = true
 			ring.ability = a
+			ring.kit_id = id()
 			ring.place(c, c.global_position, a.duration)
 
 
@@ -123,9 +124,10 @@ func tick(delta: float) -> void:
 	_count_owed()
 
 
-## Hot Disc: once for everyone close to her, twice inside her ring.
+## Hot Disc: once for everyone close to her, twice inside her ring. A guest has
+## no disc of its own: only the ring burns.
 func _burn() -> void:
-	if c.in_stasis() or not c.targetable:
+	if c.in_stasis() or (not c.targetable and not is_guest()):
 		return
 	var each := (pnum("burn") + pnum("nrg") * c.ability_power) * BURN_STEP
 	var reach := pnum("reach")
@@ -135,18 +137,20 @@ func _burn() -> void:
 	Unit.pending_source = "dot"
 	for u in enemies():
 		var inside := lit != null and lit.holds(u)
-		if not inside and Game.flat_dist(u.global_position, c.global_position) > reach + u.radius:
+		if not inside and (is_guest() or Game.flat_dist(u.global_position, c.global_position) > reach + u.radius):
 			continue
 		# Drifting past a camp doesn't wake it.
 		if u.is_monster and u.attack_target == null and c.attack_target != u:
 			continue
 		var had: float = u.hp + u.shield
-		var dealt: float = u.take_damage_as(c.data.passive, each * (pnum("ring") if inside else 1.0), c, Unit.DMG_ENERGY)
+		var dealt: float = u.take_damage_as(passive(), each * (pnum("ring") if inside else 1.0), c, Unit.DMG_ENERGY)
 		back += minf(dealt, had) * pnum("heal" if u is Champion else "heal_others")
 		if not c.alive:
 			break
 	Unit.pending_source = was
-	c.heal(back, c)
+	# The disc gives back what her spells cost her. A guest paid in mana.
+	if not is_guest():
+		c.heal(back, c)
 
 
 ## Slow Clock keeps part of the hit. It is collected before resists again, so
@@ -282,6 +286,8 @@ func apply_public(state: Dictionary, _unit_of: Callable) -> void:
 
 
 func present(delta: float) -> void:
+	if is_guest():
+		return
 	if _fx == null or not is_instance_valid(_fx):
 		_fx = InfallFx.new()
 		_fx.kit = self

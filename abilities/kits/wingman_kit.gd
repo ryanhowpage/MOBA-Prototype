@@ -74,6 +74,10 @@ func recast(_a: AbilityData, _point: Vector3) -> bool:
 	return true
 
 
+func playing() -> bool:
+	return not escorts.is_empty()
+
+
 func why_not(a: AbilityData, point: Vector3) -> String:
 	if a.key == "E" and _wing_for(a, point) == null:
 		return "No allied Voyager in range"
@@ -177,7 +181,7 @@ func _fly(delta: float) -> void:
 
 ## True while he is on (or on his way to) an ally's wing.
 func on_wing() -> bool:
-	return c.carry != null and c.carry.mode == Carry.CLING
+	return not is_guest() and c.carry != null and c.carry.mode == Carry.CLING
 
 
 func controlled(what: String) -> void:
@@ -188,7 +192,7 @@ func controlled(what: String) -> void:
 # -------------------------------------------------------------- simulation
 
 func tick(delta: float) -> void:
-	if on_wing():
+	if on_wing() and not is_guest():
 		_fly(delta)
 	for s in _shots.duplicate():
 		s[1] -= delta
@@ -236,7 +240,7 @@ func ally_hit(ally: Champion, by: Champion, _amount: float) -> void:
 		return
 	if Game.match_time < _next_cover(by):
 		return
-	if Game.match_time >= _cover_at and _can_shoot() and Game.flat_dist(ally.global_position, c.global_position) <= pnum("reach") + ally.radius \
+	if not is_guest() and Game.match_time >= _cover_at and _can_shoot() and Game.flat_dist(ally.global_position, c.global_position) <= pnum("reach") + ally.radius \
 			and _in_shot(c, by):
 		_cover_at = Game.match_time + pnum("every")
 		_shoot(c, by)
@@ -268,7 +272,7 @@ func _shoot(from: Champion, t: Champion) -> void:
 
 func _hit_with_cover(t) -> void:
 	if is_instance_valid(t) and t.alive and t.targetable:
-		t.take_damage_as(c.data.passive, pnum("damage") + pnum("nrg") * c.ability_power, c, Unit.DMG_ENERGY)
+		t.take_damage_as(passive(), pnum("damage") + pnum("nrg") * c.ability_power, c, Unit.DMG_ENERGY)
 
 
 # ------------------------------------------------------------ Marker Burst

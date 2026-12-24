@@ -113,6 +113,9 @@ class Steps:
 # -------------------------------------------------------------------- steps
 
 func _follow() -> void:
+	if is_guest() and not c.kit.on_tape(id()):
+		steps.clear()
+		return
 	var seen_now := {}
 	for u in Game.units:
 		if not is_instance_valid(u) or not u is Champion or u.is_ward or (u != c and u.team == c.team):
@@ -207,9 +210,13 @@ func can_use(key: String, _a: AbilityData) -> bool:
 	# Take It Back moves him, so Grounded stops it. That is asked here and not
 	# with the "moves" flag: with Clean Slate it is the way out of a root, which
 	# grounds as well.
-	if key == "W" and c.is_grounded():
+	if not is_guest() and key == "W" and c.is_grounded():
 		return num("W", "clean") > 0.0 and c.grounded_time <= 0.0
 	return true
+
+
+func playing() -> bool:
+	return not winding.is_empty() or not walking.is_empty()
 
 
 func why_not(a: AbilityData, point: Vector3) -> String:
@@ -288,8 +295,9 @@ func tick(delta: float) -> void:
 		on_path = false
 		threat = 0.0
 		return
-	_read_paths()
-	threat = num("R", "seconds") if c.ability_rank("R") > 0 and c.cooldowns.get("R", 1.0) <= 0.0 and c.mana >= c.abilities["R"].mana_cost else 0.0
+	if not is_guest():
+		_read_paths()
+		threat = num("R", "seconds") if c.ability_rank("R") > 0 and c.cooldowns.get("R", 1.0) <= 0.0 and c.mana >= c.abilities["R"].mana_cost else 0.0
 	if not cut.is_empty():
 		_cut_step()
 	if not winding.is_empty():
@@ -618,9 +626,9 @@ func apply_public(state: Dictionary, _unit_of: Callable) -> void:
 func present(delta: float) -> void:
 	if c.puppet:
 		_follow()
-		if c == Game.player:
+		if c == Game.player and not is_guest():
 			_read_paths()
-	if not Game.presentation or not c.is_inside_tree():
+	if is_guest() or not Game.presentation or not c.is_inside_tree():
 		return
 	if c.model != null and "ring_away" in c.model:
 		c.model.ring_away = ring_out()

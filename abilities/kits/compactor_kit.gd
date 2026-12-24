@@ -48,12 +48,18 @@ func held() -> Champion:
 # ----------------------------------------------------------------- casting
 
 func can_use(key: String, _a: AbilityData) -> bool:
+	if is_guest() and key != "R":
+		return true
 	match key:
 		"W":
 			return windup <= 0.0 and holding != ENEMY
 		"R":
 			return windup <= 0.0 and holding != ALLY
 	return true
+
+
+func playing() -> bool:
+	return windup > 0.0 or _drag_wait > 0.0 or holding != NOBODY
 
 
 func why_not(a: AbilityData, point: Vector3) -> String:
@@ -161,6 +167,8 @@ func _swallow() -> void:
 		if not is_instance_valid(u) or not u.alive or u.carry != null:
 			c.cooldowns["R"] = 0.0
 			c.mana = minf(c.max_mana, c.mana + _load.mana_cost)
+			if is_guest():
+				c.kit.put_back(id())
 		return
 	if u.cc_immune_time > 0.0 or u.dashing or u.knocked or AirlockKit.blocked(c, u) \
 			or Game.flat_dist(c.global_position, u.global_position) > _load.cast_range + LEEWAY + u.radius:
@@ -324,7 +332,7 @@ func takedown(victim) -> void:
 
 ## Nothing Wasted.
 func unit_died(u, _killer, _by_us: bool) -> void:
-	if not c.alive or not is_instance_valid(u) or u.team == c.team or not (u is Minion or u.is_monster or u is Champion):
+	if is_guest() or not c.alive or not is_instance_valid(u) or u.team == c.team or not (u is Minion or u.is_monster or u is Champion):
 		return
 	if Game.flat_dist(c.global_position, u.global_position) > pnum("reach") + u.radius:
 		return

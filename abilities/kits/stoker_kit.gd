@@ -35,6 +35,8 @@ var _swing := {}
 var worn := {}
 ## Voyager -> when Shovel Load last hit them.
 var _scorched := {}
+## Shovel Load as a guest swings it (Wiretap playing Burn The Pile).
+var guest_load: AbilityData = null
 
 
 # ----------------------------------------------------------------- casting
@@ -60,7 +62,13 @@ func cast(a: AbilityData, _point: Vector3, dir: Vector3) -> void:
 				c.add_timed_stats("open_valve", {"tenacity": a.num("tenacity")}, a.duration)
 		"R":
 			burning = a.duration
+			if is_guest():
+				guest_load = c.kit.shovel_load()
 	_set_reach()
+
+
+func playing() -> bool:
+	return burning > 0.0
 
 
 func can_use(key: String, _a: AbilityData) -> bool:
@@ -70,6 +78,9 @@ func can_use(key: String, _a: AbilityData) -> bool:
 # -------------------------------------------------------------- simulation
 
 func tick(delta: float) -> void:
+	if is_guest():
+		burning = maxf(0.0, burning - delta)
+		return
 	_swing = {}
 	loaded = maxf(0.0, loaded - delta)
 	steam = maxf(0.0, steam - delta)
@@ -96,7 +107,7 @@ func add_stats(b: Dictionary) -> void:
 
 
 func incoming(_src, amount: float, _kind: int) -> float:
-	return amount * (1.0 - c.abilities["R"].damage_cut_pct) if burning > 0.0 else amount
+	return amount * (1.0 - ult().damage_cut_pct) if burning > 0.0 else amount
 
 
 func died(_killer) -> void:
@@ -122,6 +133,8 @@ func reach() -> float:
 
 ## A loaded attack may start as soon as its target is inside the arc.
 func _set_reach() -> void:
+	if is_guest():
+		return
 	c.attack_range = maxf(c.data.attack_range, reach() - c.radius) if hot() else c.data.attack_range
 
 
@@ -143,6 +156,10 @@ func attack_released(t) -> void:
 
 
 func attack_landed(t, _amount: float) -> void:
+	if is_guest():
+		if burning > 0.0:
+			_swing_from_afar(t)
+		return
 	if _swing.is_empty():
 		return
 	var a: AbilityData = c.abilities["Q"]
@@ -162,6 +179,21 @@ func attack_landed(t, _amount: float) -> void:
 	_set_reach()
 
 
+## A guest attacks from range and owns no Coal: the arc starts right in front of
+## whoever the attack hit, as if Stoker stood there.
+func _swing_from_afar(t) -> void:
+	var a := guest_load
+	var dir: Vector3 = t.global_position - c.global_position
+	dir.y = 0.0
+	dir = dir.normalized() if dir.length() > 0.01 else c.global_basis.z
+	var from: Vector3 = t.global_position - dir * (t.radius + c.radius)
+	var share := num("R", "share")
+	moment("swing", "Q", null, from, {"r": a.radius, "px": dir.x, "pz": dir.z, "n": share})
+	for u in Game.enemies_of(c.team):
+		if u.alive and not u.is_ward and (u == t or (u.targetable and u.is_proc_target() and ConeEffect.covers(from, dir, a.radius, a.cone_angle, u.global_position, u.radius))):
+			AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a) * share, a)
+
+
 func _burn(u, a: AbilityData, share: float) -> void:
 	if u is Champion:
 		_scorched[u] = Game.match_time
@@ -171,7 +203,7 @@ func _burn(u, a: AbilityData, share: float) -> void:
 # -------------------------------------------------------------------- Coal
 
 func unit_died(u, _killer, by_us: bool) -> void:
-	if not by_us or _swing.is_empty() or u.team == c.team or not (u is Minion or u.is_monster):
+	if is_guest() or not by_us or _swing.is_empty() or u.team == c.team or not (u is Minion or u.is_monster):
 		return
 	var big: bool = u.is_lead() if u is Monster else u.is_monster or not u.kind in ["melee", "caster"]
 	_gain(int(pnum("large" if big else "small")), u.global_position)
@@ -245,6 +277,8 @@ func _bot_farm(ai, hp_ratio: float) -> bool:
 # -------------------------------------------------------- shown on clients
 
 func public_state(_team: int, _id_of: Callable) -> Dictionary:
+	if is_guest():
+		return {"r": snappedf(burning, 0.1)} if burning > 0.0 else {}
 	return {"n": coal, "q": snappedf(loaded, 0.1), "e": snappedf(steam, 0.1), "r": snappedf(burning, 0.1), "c": snappedf(cold, 0.1)}
 
 
@@ -267,7 +301,7 @@ func counter_text() -> String:
 
 
 func present(_delta: float) -> void:
-	if AbilityFx.enabled():
+	if AbilityFx.enabled() and not is_guest():
 		FxKit.of("passive:stoker").wear(self)
 
 

@@ -6,6 +6,8 @@ extends Node3D
 
 const STEP := 1.0 / 60.0
 ## Seconds each copied ultimate gets to do its work.
+## Ultimates that show in the attacks that follow.
+const BY_ATTACK := ["stoker", "torque", "strafe", "vela"]
 const LONGEST := 5.0
 const SPEEDUP := 15.0
 
@@ -83,6 +85,7 @@ func reset() -> void:
 	clear(ally, Vector3(-3, 0, 3))
 	clear(foe, Vector3(5, 0, 0))
 	clear(foe2, Vector3(20, 0, 20))
+	kit.died(null)
 	kit.recordings.clear()
 	kit.active = 0
 	kit.fast_until = 0.0
@@ -653,6 +656,8 @@ func try_out(who: Champion, id: String) -> Dictionary:
 	for u in [who, ally, foe, foe2]:
 		u.set_process(true)
 	out.cast = who.cast("R", ally.global_position if a.kind == "quantum_pair" else foe.global_position)
+	if id in BY_ATTACK:
+		who.attack_target = foe
 	var left := LONGEST
 	while left > 0.0:
 		await get_tree().process_frame
@@ -685,7 +690,7 @@ func test_every_ultimate() -> void:
 			continue
 		var got := await try_out(c, id)
 		var shows: bool = got.damage > 0.0 or got.held > 0.0 or got.healed > 0.0 or got.shield > 0.0 or got.speed > 0.0 or got.moved > 1.0 or got.things > 0 or got.gave
-		check(got.cast and shows and kit.recordings.is_empty() and c.abilities.R.is_kit(), "%s's ultimate runs with Wiretap as the caster" % id)
+		check(got.cast and shows and kit.recordings.is_empty() and (kit.live == id or not c.abilities.R.has_meta(&"fx_key")), "%s's ultimate runs with Wiretap as the caster" % id)
 		if audit:
 			print("  copy  %s" % [got])
 			var owner_of := voyager(id, Game.TEAM_BLUE, Vector3.ZERO)

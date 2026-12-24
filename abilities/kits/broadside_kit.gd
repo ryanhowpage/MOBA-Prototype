@@ -50,7 +50,7 @@ func start_reload() -> void:
 
 
 func can_attack(_t) -> bool:
-	return shells > 0 and not calling()
+	return (shells > 0 or is_guest()) and not calling()
 
 
 func attack_released(t) -> void:
@@ -117,6 +117,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			_slide(a, point)
 		"R":
 			_barrage = Barrage.new()
+			_barrage.kit_id = id()
 			_barrage.fire(c, a, dir)
 			open_recast("R", a.duration)
 
@@ -160,6 +161,10 @@ func recast(a: AbilityData, _point: Vector3) -> bool:
 	return false
 
 
+func playing() -> bool:
+	return calling()
+
+
 ## True while Rolling Barrage lands.
 func calling() -> bool:
 	return _calling if c.puppet else is_instance_valid(_barrage) and not _barrage.is_queued_for_deletion()
@@ -199,6 +204,8 @@ func tick(delta: float) -> void:
 		return
 	if calling() and (AbilityRunner.windup_broken(c) or c.is_frightened() or c.is_taunted()):
 		stop_barrage()
+	if is_guest():
+		return
 	if reload_left > 0.0:
 		reload_left = maxf(0.0, reload_left - delta)
 		if reload_left <= 0.0:
@@ -220,6 +227,8 @@ func died(_killer) -> void:
 
 
 func respawned() -> void:
+	if is_guest():
+		return
 	_flying.clear()
 	quick = 0
 	shells = rack_size()
@@ -231,6 +240,8 @@ func respawned() -> void:
 # ---------------------------------------------------------- what others see
 
 func public_state(_team: int, _id_of: Callable) -> Dictionary:
+	if is_guest():
+		return {"b": 2 if _on_foot() else 1} if calling() else {}
 	return {"n": shells, "m": holds, "r": snappedf(reload_left / maxf(pnum("reload"), 0.01), 0.02),
 		"q": quick, "b": 0 if not calling() else 2 if _on_foot() else 1}
 
@@ -446,7 +457,7 @@ class Barrage extends KitZone:
 			if absf(off.dot(dir)) <= info.d * 0.5 + u.radius and absf(off.dot(across)) <= info.w * 0.5 + u.radius:
 				_hits[u] = _hits.get(u, 0) + 1
 				AbilityRunner.hit(caster, u, damage, ability)
-		caster.kit.moment("row", "R", null, mid, {"n": i, "r": info.w * 0.5, "px": dir.x, "pz": dir.z})
+		kit().moment("row", "R", null, mid, {"n": i, "r": info.w * 0.5, "px": dir.x, "pz": dir.z})
 
 
 	## Whether `u` stands in the strip of `a` cast from `from` along `toward`.

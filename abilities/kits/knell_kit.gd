@@ -28,6 +28,10 @@ func is_ringing() -> bool:
 	return ring_left > 0.0
 
 
+func playing() -> bool:
+	return is_ringing()
+
+
 func move_locked() -> bool:
 	return is_ringing()
 
@@ -103,14 +107,15 @@ func light_at(point: Vector3) -> Light:
 			best_d = d
 	if best == null:
 		return null
-	var reach: float = c.abilities.R.cast_range
+	var reach: float = ult().cast_range
 	var ally = AbilityRunner.ally_target(c, point, reach)
 	if ally == c:
 		return best if best_d <= PICK or Game.flat_dist(c.global_position, best.global_position) <= reach else null
 	return best if best_d <= PICK and best_d <= Game.flat_dist(ally.global_position, point) else null
 
 
-## Her lights that still burn, on the server and on clients.
+## Her lights that still burn, on the server and on clients. Wiretap leaves its
+## own while it holds this recording.
 func lights() -> Array:
 	return KitZone.active.filter(func(z): return z is Light and z.team == c.team and z.caster == c and not z.is_queued_for_deletion())
 
@@ -131,7 +136,8 @@ func _ring_for_the_living(a: AbilityData, point: Vector3) -> void:
 	t.heal(AbilityRunner.ally_amount(c, t, a.num("heal") + a.num("heal_nrg") * c.ability_power), c)
 	Relics.on_support(c, t, "heal")
 	Game.emit_fx("buffed", t, null, {"ability": a, "source": c})
-	c.refund_cooldown_share(a, 1.0 - a.num("heal_cooldown"))
+	if not is_guest():
+		c.refund_cooldown_share(a, 1.0 - a.num("heal_cooldown"))
 
 
 func _ring_on(delta: float) -> void:
@@ -171,7 +177,8 @@ func _stop_ringing() -> void:
 	if _ringing == null:
 		return
 	ring_left = 0.0
-	c.refund_cooldown_share(_ringing, _ringing.num("refund"))
+	if not is_guest():
+		c.refund_cooldown_share(_ringing, _ringing.num("refund"))
 	if is_instance_valid(_over):
 		_over.rung = 0.0
 		moment("broken", "R", null, _over.global_position)
@@ -214,6 +221,9 @@ func unit_died(u, _killer, _by_us: bool) -> void:
 			old.finish()
 	var z := Light.new()
 	z.kind = "light"
+	z.kit_id = id()
+	# Touching a light is Knell's own; for a guest it only marks the spot.
+	z.touched = is_guest()
 	z.radius = pnum("touch")
 	z.fallen = u
 	z.always_seen = true
@@ -386,8 +396,8 @@ class Light extends KitZone:
 			return
 		if not touched and caster.alive and holds(caster):
 			touched = true
-			caster.kit.touch(self)
-		rested = Game.match_time < caster.kit._again.get(fallen, 0.0)
+			kit().touch(self)
+		rested = Game.match_time < kit()._again.get(fallen, 0.0)
 
 	func describe(viewer: int, id_of: Callable) -> Array:
 		info = {"w": id_of.call(fallen) if is_instance_valid(fallen) else 0, "t": touched, "s": rested, "r": snappedf(rung, 0.01)}

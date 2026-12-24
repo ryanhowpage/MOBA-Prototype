@@ -53,6 +53,7 @@ func cast(a: AbilityData, _point: Vector3, dir: Vector3) -> void:
 		"R":
 			var herd := Herd.new()
 			herd.kind = "herd"
+			herd.kit_id = id()
 			herd.ability = a
 			herd.damage = AbilityRunner.scaled_damage(c, a)
 			herd.dir = dir
@@ -96,6 +97,8 @@ func _stamp() -> void:
 # -------------------------------------------------------------- simulation
 
 func tick(delta: float) -> void:
+	if is_guest():
+		return
 	_track_prey()
 	_tick_ringing()
 	if _trumpet != null:
@@ -340,7 +343,7 @@ func apply_public(state: Dictionary, _unit_of: Callable) -> void:
 
 
 func present(_delta: float) -> void:
-	if c.model == null:
+	if c.model == null or is_guest():
 		return
 	if "chasing" in c.model:
 		c.model.chasing = chasing

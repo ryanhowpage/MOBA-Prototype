@@ -39,7 +39,7 @@ func simulate(_delta: float) -> void:
 func _crossed(u) -> void:
 	if not is_instance_valid(caster):
 		return
-	caster.kit.moment("r_cross", "R", u, u.global_position, {"px": global_position.x, "pz": global_position.z, "r": radius})
+	kit().moment("r_cross", "R", u, u.global_position, {"px": global_position.x, "pz": global_position.z, "r": radius})
 	AbilityRunner.hit(caster, u, AbilityRunner.scaled_damage(caster, ability), ability)
 
 

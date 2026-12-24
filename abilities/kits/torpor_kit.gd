@@ -83,7 +83,7 @@ func _woke(t, _by, key: String) -> void:
 		amount = pnum("wake") + pnum("wake_ratio") * c.ability_power
 	moment("wake", key, t)
 	var was = Unit.pending_source
-	Unit.pending_source = c.abilities["R"] if key == "R" else c.data.passive
+	Unit.pending_source = ult() if key == "R" else c.data.passive
 	t.take_damage(amount, c, Unit.DMG_ENERGY)
 	Unit.pending_source = was
 
@@ -102,6 +102,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 				at = c.global_position + dir * a.cast_range
 			var z := SnowZone.new()
 			z.kind = "snow"
+			z.kit_id = id()
 			z.radius = a.radius
 			z.delay = a.delay
 			z.rules = a
@@ -382,7 +383,7 @@ class SnowZone extends KitZone:
 			return
 		if not _fell:
 			_fell = true
-			caster.kit.moment("r_land", "R", null, global_position, {"r": radius})
+			kit().moment("r_land", "R", null, global_position, {"r": radius})
 		var enough := rules.num("sleep_after")
 		for u in Game.units.duplicate():
 			if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == team or u.is_structure or not holds(u):
@@ -391,7 +392,7 @@ class SnowZone extends KitZone:
 			if not u.is_champion or u.is_asleep():
 				continue
 			inside[u] = inside.get(u, 0.0) + delta
-			if inside[u] >= enough - 0.001 and u.apply_sleep(caster, rules.num("sleep"), caster.kit._woke.bind("R")):
+			if inside[u] >= enough - 0.001 and u.apply_sleep(caster, rules.num("sleep"), kit()._woke.bind("R")):
 				inside[u] = 0.0
 
 	## Enemy Voyagers in the snow and how close to sleep each is.
@@ -428,20 +429,20 @@ class SnowZone extends KitZone:
 			return
 		visible = Game.viewer_sees_landing(team, global_position)
 		var rec := FxCatalog.recipe("torpor:R")
-		var kit := FxKit.of(rec.key)
+		var look := FxKit.of(rec.key)
 		if _mat == null:
 			_mat = AbilityFx.ground_decal(self, Vector3.ZERO, rec, radius, AbilityFx.STUN_EDGE, rec.ground)
 			var rim := AbilityData.new()
 			rim.stun_duration = 1.0
 			AbilityFx.mark_zone(_mat, team, rim)
-			kit.gather(self, radius, delay - (total - left))
+			look.gather(self, radius, delay - (total - left))
 		_mat.set_shader_parameter("progress", clampf((total - left) / maxf(delay, 0.01), 0.0, 1.0))
 		_mat.set_shader_parameter("fade", clampf(left / 0.4, 0.0, 1.0))
 		if snowing() and not has_node("Snowfall"):
 			var fall := Node3D.new()
 			fall.name = "Snowfall"
 			add_child(fall)
-			kit.fall(fall, radius, left)
+			look.fall(fall, radius, left)
 		_show_rings(rec)
 
 	## A pale ring under each enemy inside, brighter the sleepier they get.

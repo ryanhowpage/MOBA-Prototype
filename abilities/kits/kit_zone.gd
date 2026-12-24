@@ -32,11 +32,13 @@ var always_seen := false
 var visual_only := false
 
 
-## Puts the zone into the match. Set the fields first.
+## Puts the zone into the match. Set the fields first, with kit_id for a zone a
+## guest kit may place (Wiretap playing a recorded ultimate).
 func place(owner: Champion, at: Vector3, seconds: float) -> KitZone:
 	caster = owner
 	team = owner.team
-	kit_id = owner.data.id()
+	if kit_id == "":
+		kit_id = owner.data.id()
 	left = seconds
 	total = seconds
 	_serial += 1
@@ -44,6 +46,11 @@ func place(owner: Champion, at: Vector3, seconds: float) -> KitZone:
 	owner.get_parent().add_child(self)
 	global_position = Vector3(at.x, 0.0, at.z)
 	return self
+
+
+## The rules it follows: its caster's own kit, or the guest that placed it.
+func kit() -> VoyagerKit:
+	return VoyagerKit.of(caster, kit_id)
 
 
 func _enter_tree() -> void:

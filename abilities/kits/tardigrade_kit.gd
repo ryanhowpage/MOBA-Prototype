@@ -73,7 +73,8 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			_let_go("cast")
 			_hop(a, point, dir)
 		"R":
-			_let_go("cast")
+			if not is_guest():
+				_let_go("cast")
 			_r = a
 			rolling = true
 			roll_dir = dir
@@ -93,6 +94,10 @@ func recast(a: AbilityData, _point: Vector3) -> bool:
 		_stop_roll(true)
 		return true
 	return false
+
+
+func playing() -> bool:
+	return is_rolling()
 
 
 func move_locked() -> bool:
@@ -284,6 +289,10 @@ func _stop_roll(burst: bool) -> void:
 func controlled(what: String) -> void:
 	if husk > 0.0:
 		return
+	if is_guest():
+		if what != "root":
+			_stop_roll(false)
+		return
 	_stop_hop()
 	if what != "root":
 		_let_go(what)
@@ -357,6 +366,9 @@ func _drop_all() -> void:
 
 
 func died(_killer) -> void:
+	if is_guest():
+		_stop_roll(false)
+		return
 	_drop_all()
 	husk = 0.0
 
@@ -448,7 +460,7 @@ func public_state(_team: int, _id_of: Callable) -> Dictionary:
 	var doing := (Doing.ROLL if rolling else 0) | (Doing.SOAK if soak > 0.0 else 0) | (Doing.CLING if held != null else 0)
 	if doing != 0:
 		out.d = doing
-	if c.passive_cooldown_left > 0.0:
+	if c.passive_cooldown_left > 0.0 and not is_guest():
 		out.cd = ceili(c.passive_cooldown_left)
 	return out
 
@@ -472,7 +484,7 @@ func score_text() -> String:
 
 
 func present(delta: float) -> void:
-	if c._cd_label != null and c.alive and husk <= 0.0 and dry_left() > 0.0:
+	if not is_guest() and c._cd_label != null and c.alive and husk <= 0.0 and dry_left() > 0.0:
 		# Under his health bar, for both teams, after the cooldowns Champion
 		# writes there afresh every frame.
 		c._cd_label.text = ("%s  Dry Spell %d" % [c._seen_cooldown_text(), ceili(dry_left())]).strip_edges()

@@ -9,22 +9,31 @@ extends VoyagerKit
 ## scaling turned into NRG. Aiming, holding to charge, bots and clients then
 ## treat it as the ability it is, and the metas "fx_key" and "icon_id" keep its
 ## owner's effects and icon. With nothing recorded R is Playback's own static.
+##
+## Most ultimates run on shared ability code with any caster. One whose rules
+## are in its owner's kit file runs through a guest of that kit (VoyagerKit.
+## is_guest). One whose rules are written for its owner in shared code borrows
+## what they need for as long as it runs (WiretapLoan). Either way a copy brings
+## the ultimate only, never its owner's passive or other abilities.
 
-## Every ultimate that can be recorded: those that run on shared ability code
-## with any caster. A recording is sent to clients as its place in this list,
-## and Playback's tooltip names the same Voyagers (tests/wiretap_smoke.gd
-## checks that and casts each one).
+## Every ultimate that can be recorded. A recording is sent to clients as its
+## place in this list, so add new ones at the end. Playback's tooltip names the
+## same Voyagers (tests/wiretap_smoke.gd checks that and casts each one).
 const CAN_RECORD := ["accretor", "albedo", "ansible", "astronaut", "ballast", "beepis", "bivouac", "bloom", "breach", "bulkhead",
 	"capcom", "chorus", "cinder", "coil", "comet", "cordon", "corona", "corvid", "crucible", "drogue",
 	"drydock", "equinox", "flashpoint", "glass", "gyre", "hush", "ion", "keel", "kessler", "kite",
 	"lagrange", "lodestar", "lumen", "magnetar", "meridian", "mirage", "monolith", "null", "orrery", "parsec",
 	"payload", "perihelion", "photon", "quasar", "redshift", "regolith", "rime", "rivet", "roche", "rover",
-	"salvor", "shear", "spall", "summit", "tachyon", "truss", "vesper", "vigil", "wane"]
+	"salvor", "shear", "spall", "summit", "tachyon", "truss", "vesper", "vigil", "wane",
+	"broadside", "compactor", "infall", "knell", "maser", "matriarch", "retrograde", "stoker", "tardigrade", "torpor", "wingman"]
 ## What Playback's share changes: damage, healing and shields.
 const SHARED_FIELDS := ["damage", "ap_ratio", "resist_ratio", "pace_ratio", "max_hp_ratio", "target_max_hp_ratio", "missing_hp_ratio",
 	"bonus_hp_damage", "bonus_hp_ratio", "self_shield", "self_shield_ap_ratio", "self_shield_hp_ratio", "self_shield_per_target",
 	"burn_flat", "trail_dps", "line_burst", "line_burst_ap_ratio", "line_burst_pace_ratio", "crate_heal", "crate_shield", "crate_per_rank",
 	"dome_hp", "dome_hp_per_rank", "dome_hp_ratio", "ring_heal_pct", "shatter_cap", "shatter_ap_ratio", "replay_share", "scales_rate", "lifesteal_buff_pct"]
+## The same for ultimates and passives whose numbers are in kit_nums.
+const SHARED_NUMS := {"knell": ["heal", "heal_nrg"], "torpor": ["wake", "wake_ratio"], "wingman": ["shield", "shield_nrg"]}
+const SHARED_PASSIVE_NUMS := {"infall": ["burn", "nrg"], "wingman": ["damage", "nrg"]}
 ## Playback is spent once, so what would hand its cooldown back or let it be
 ## pressed again stays with the original.
 const ONE_USE := {"burst_window": 0.0, "burst_gap": 0.0, "charges": 1, "takedown_reset_window": 0.0, "refund_on_hit": 0.0, "refund_on_kill": 0.0,
@@ -51,6 +60,15 @@ var _press_point := Vector3.ZERO
 var _playing := false
 ## A bot never needs the wait: it always has the next recording in the slot.
 var _is_bot := false
+## The recorded ultimate that is still running, and the ability it runs as. It
+## holds the R slot until it is over.
+var live := ""
+var _live_copy: AbilityData
+## Voyager id -> its kit as a guest here (as_kit). Kept for the match: what a
+## recording left on the ground may outlast it.
+var _guests := {}
+## The window that waits for a second press is this kit's, not a recording's.
+var _choice_open := false
 
 
 static func can_record(id: String) -> bool:
@@ -74,7 +92,8 @@ func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
 	if a.key != "R":
 		_take_bite(who)
 		return
-	var id := who.data.id()
+	# An enemy Wiretap's Playback is the ultimate it plays.
+	var id := str(a.get_meta(&"fx_key", who.data.id() + ":R")).get_slice(":", 0)
 	if can_record(id):
 		record(id)
 		moment("passive", "passive", who, Vector3.INF, {"n": CAN_RECORD.find(id), "dur": pnum("sign")})
@@ -105,11 +124,16 @@ func ability_hit(t) -> void:
 func record(id: String) -> void:
 	recordings.erase(id)
 	recordings.append(id)
-	while recordings.size() > maxi(1, int(pnum("tracks"))):
+	while recordings.size() > _tracks():
 		recordings.pop_front()
 	active = recordings.size() - 1
 	_pressed_at = -1.0
 	_sync_slot()
+
+
+## What Playback pays of the original's damage, healing and shields.
+func share() -> float:
+	return _own.num("share") * (1.0 + _own.num("more"))
 
 
 ## `id`'s ultimate as Playback plays it now.
@@ -120,19 +144,108 @@ func copy_of(id: String) -> AbilityData:
 	a.display_name = "Playback: " + from.display_name
 	a.cooldown = _own.cooldown
 	a.mana_cost = _own.mana_cost
-	# Playback's tooltip reads its own numbers from whatever is in the slot.
-	a.kit_nums = _own.kit_nums
+	a.cost_label = ""
+	for field in ONE_USE:
+		a.set(field, ONE_USE[field])
+	shrink(a)
+	if a.is_kit():
+		for field in SHARED_NUMS.get(id, []):
+			a.kit_nums[field] = a.num(field) * share()
+	else:
+		a.kit_nums = _own.kit_nums
+	a.set_meta(&"fx_key", id + ":R")
+	# Playback's tooltip reads its own numbers from here.
+	a.set_meta(&"own", _own)
+	return a
+
+
+## Turns `a`'s KIN scaling into NRG and pays Playback's share of it.
+func shrink(a: AbilityData) -> void:
 	a.ap_ratio += a.ad_ratio + a.bonus_ad_ratio
 	a.ad_ratio = 0.0
 	a.bonus_ad_ratio = 0.0
 	a.attack_crit = false
-	for field in ONE_USE:
-		a.set(field, ONE_USE[field])
-	var share := _own.num("share") * (1.0 + _own.num("more"))
 	for field in SHARED_FIELDS:
-		a.set(field, a.get(field) * share)
-	a.set_meta(&"fx_key", id + ":R")
-	return a
+		a.set(field, a.get(field) * share())
+
+
+# ------------------------------------------------------------------ guests
+
+func as_kit(id: String) -> VoyagerKit:
+	if id == c.data.id():
+		return self
+	if not _guests.has(id):
+		var s := script_of(id)
+		if s == null:
+			return null
+		var k: VoyagerKit = s.new()
+		k.c = c
+		k.guest_of = id
+		k.guest_passive = load("res://data/%s.tres" % id).passive.duplicate()
+		k.guest_passive.kit_nums = k.guest_passive.kit_nums.duplicate(true)
+		_guests[id] = k
+	return _guests[id]
+
+
+## The guest gets `a` to play, and its passive's damage at Playback's share.
+func _hand_over(id: String, a: AbilityData) -> void:
+	var k := as_kit(id)
+	k.tape = a
+	k.guest_share = share()
+	var from: Dictionary = load("res://data/%s.tres" % id).passive.kit_nums
+	for field in SHARED_PASSIVE_NUMS.get(id, []):
+		var v = from[field]
+		k.guest_passive.kit_nums[field] = v.map(func(n): return n * share()) if v is Array else v * share()
+
+
+## The guest whose ultimate is running, or null.
+func _guest() -> VoyagerKit:
+	var k: VoyagerKit = _guests.get(live)
+	return k if k != null and k.playing() else null
+
+
+func on_tape(id: String) -> bool:
+	return live == id or recordings.has(id)
+
+
+func put_back(id: String) -> void:
+	if recordings.size() < _tracks():
+		recordings.append(id)
+		active = recordings.size() - 1
+
+
+## Shovel Load at the rank of Say Again, for Burn The Pile.
+func shovel_load() -> AbilityData:
+	for from in load("res://data/stoker.tres").abilities:
+		if from.key == "Q":
+			var a: AbilityData = from.at_rank(maxi(1, c.ability_rank("Q")))
+			# Not "Q": it must not count as Say Again.
+			a.key = "R"
+			shrink(a)
+			a.set_meta(&"fx_key", "stoker:Q")
+			return a
+	return null
+
+
+func _tracks() -> int:
+	return maxi(1, int(pnum("tracks")))
+
+
+## A played ultimate that isn't over at once keeps the slot from here on.
+func _go_live(id: String, a: AbilityData) -> void:
+	live = id
+	_live_copy = a
+	if a.is_kit():
+		_hand_over(id, a)
+
+
+func _still_running() -> bool:
+	return _guests.has(live) and _guests[live].playing()
+
+
+func _end_live() -> void:
+	live = ""
+	_live_copy = null
 
 
 ## Keeps the R slot in line with what is on tape. Runs on clients too.
@@ -142,7 +255,16 @@ func _sync_slot() -> void:
 		return
 	if not now.has_meta(&"tape"):
 		_own = now
-	if _own == null or _slot_busy():
+	if _own == null:
+		return
+	if live != "":
+		# A new rank or talent rebuilt the slot in the middle of it.
+		if now != _live_copy:
+			_live_copy.set_meta(&"tape", live + " runs")
+			_live_copy.set_meta(&"icon_id", live + "_r")
+			c.abilities["R"] = _live_copy
+		return
+	if _slot_busy():
 		return
 	var next := recordings[active] if active < recordings.size() else ""
 	var swap := next != "" and (recordings.size() == 1 or _is_bot or _playing)
@@ -155,6 +277,8 @@ func _sync_slot() -> void:
 	var a: AbilityData = copy_of(next) if swap else _own.duplicate()
 	a.set_meta(&"tape", want)
 	a.set_meta(&"icon_id", next + "_r")
+	if swap and a.is_kit():
+		_hand_over(next, a)
 	c.abilities["R"] = a
 
 
@@ -166,6 +290,9 @@ func _slot_busy() -> bool:
 # ----------------------------------------------------------------- casting
 
 func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
+	if a.has_meta(&"fx_key"):
+		_guests[live].cast(a, point, dir)
+		return
 	match a.key:
 		"Q":
 			_run(a, "skillshot", point)
@@ -190,7 +317,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			if active < recordings.size():
 				# Two Tracks before the second press could open: play at once.
 				var b := copy_of(recordings[active])
-				_spend()
+				_spend(b)
 				AbilityRunner.execute(c, b.charged(b.charge_time) if b.is_charged() else b, point)
 			else:
 				var noise := _as_kind(a, "wave")
@@ -215,12 +342,13 @@ func _as_kind(a: AbilityData, kind: String) -> AbilityData:
 ## The recorded ultimate left the slot: it is off the tape now.
 func pay(a: AbilityData) -> void:
 	if a.key == "R" and a.has_meta(&"fx_key"):
-		_spend()
+		_spend(a)
 
 
-func _spend() -> void:
+func _spend(a: AbilityData) -> void:
 	if active >= recordings.size():
 		return
+	_go_live(recordings[active], a)
 	moment("played", "R", null, c.global_position, {"n": CAN_RECORD.find(recordings[active])})
 	recordings.remove_at(active)
 	active = maxi(0, recordings.size() - 1)
@@ -232,6 +360,8 @@ func _spend() -> void:
 ## recording. Neither press costs anything yet, so both answer false and tick()
 ## casts what is chosen.
 func recast(a: AbilityData, point: Vector3) -> bool:
+	if a.has_meta(&"fx_key"):
+		return _guests.has(live) and _guests[live].recast(a, point)
 	if a.key != "R":
 		return false
 	if _pressed_at >= 0.0:
@@ -244,14 +374,45 @@ func recast(a: AbilityData, point: Vector3) -> bool:
 	return false
 
 
-func tick(_delta: float) -> void:
-	while recordings.size() > maxi(1, int(pnum("tracks"))):
+func keeps_recast(a: AbilityData) -> bool:
+	return a.has_meta(&"fx_key") and _guests.has(live) and _guests[live].keeps_recast(a)
+
+
+func why_not(a: AbilityData, point: Vector3) -> String:
+	if a.key != "R" or recordings.is_empty():
+		return ""
+	if a.has_meta(&"fx_key"):
+		return as_kit(recordings[active]).why_not(a, point)
+	# Two recordings and no choice yet: the one that plays decides.
+	var b := copy_of(recordings[active])
+	if b.is_kit():
+		_hand_over(recordings[active], b)
+	return AbilityRunner.why_no_target(c, b, point)
+
+
+func can_use(key: String, a: AbilityData) -> bool:
+	var k := _guest()
+	return k == null or k.can_use(key, a)
+
+
+func move_locked() -> bool:
+	var k := _guest()
+	return k != null and k.move_locked()
+
+
+func tick(delta: float) -> void:
+	for k in _guests.values():
+		k.tick(delta)
+	if live != "" and not _still_running():
+		_end_live()
+	while recordings.size() > _tracks():
 		recordings.pop_front()
 	active = clampi(active, 0, maxi(0, recordings.size() - 1))
 	_playing = _playing and c.is_charging()
 	if _pressed_at >= 0.0 and Game.match_time - _pressed_at >= DOUBLE_PRESS:
 		_pressed_at = -1.0
 		close_recast("R")
+		_choice_open = false
 		_playing = true
 		_sync_slot()
 		c.cast("R", _press_point)
@@ -263,20 +424,77 @@ func tick(_delta: float) -> void:
 ## While two recordings wait and R is ready, presses go to recast().
 func _keep_choice_open() -> void:
 	var r: AbilityData = c.abilities.get("R")
-	var ready: bool = r != null and r.is_kit() and recordings.size() > 1 and not _is_bot and c.alive \
+	var ready: bool = r != null and r.is_kit() and not r.has_meta(&"fx_key") and recordings.size() > 1 and not _is_bot and c.alive \
 		and c.ability_rank("R") > 0 and c.cooldowns.get("R", 0.0) <= 0.0 and c.mana >= r.mana_cost
 	if not ready:
-		close_recast("R")
+		if _choice_open:
+			close_recast("R")
+		_choice_open = false
 		_pressed_at = -1.0
 	elif c._recast_until.get("R", 0.0) < Game.match_time + 1.0:
 		open_recast("R", 2.0)
+		_choice_open = true
 
 
-func controlled(_what: String) -> void:
+func controlled(what: String) -> void:
 	_pressed_at = -1.0
+	for k in _guests.values():
+		k.controlled(what)
 
 
-func died(_killer) -> void:
+func respawned() -> void:
+	for k in _guests.values():
+		k.respawned()
+
+
+func damaged(amount: float, src) -> void:
+	var k := _guest()
+	if k != null:
+		k.damaged(amount, src)
+
+
+func incoming(src, amount: float, kind: int) -> float:
+	var k := _guest()
+	return k.incoming(src, amount, kind) if k != null else amount
+
+
+func outgoing_mult(t) -> float:
+	var k := _guest()
+	return k.outgoing_mult(t) if k != null else 1.0
+
+
+func can_attack(t) -> bool:
+	var k := _guest()
+	return k == null or k.can_attack(t)
+
+
+func attack_landed(t, amount: float) -> void:
+	var k := _guest()
+	if k != null:
+		k.attack_landed(t, amount)
+
+
+func move_mult() -> float:
+	var k := _guest()
+	return k.move_mult() if k != null else 1.0
+
+
+func ally_hit(ally: Champion, by: Champion, amount: float) -> void:
+	var k := _guest()
+	if k != null:
+		k.ally_hit(ally, by, amount)
+
+
+## Knell's Call Back needs to know where allies fell while it is on tape.
+func unit_died(u, killer, by_us: bool) -> void:
+	for id in recordings:
+		if script_of(id) != null:
+			as_kit(id).unit_died(u, killer, by_us)
+
+
+func died(killer) -> void:
+	for k in _guests.values():
+		k.died(killer)
 	_pressed_at = -1.0
 	_playing = false
 	fast_until = 0.0
@@ -346,8 +564,17 @@ func _bot_listen(ai, hp_ratio: float) -> bool:
 
 # -------------------------------------------------------- shown on clients
 
-func public_state(_team: int, _id_of: Callable) -> Dictionary:
+func public_state(team: int, id_of: Callable) -> Dictionary:
 	var out := {}
+	if live != "":
+		out["p"] = CAN_RECORD.find(live)
+	var guests := {}
+	for id in _guests:
+		var row: Dictionary = _guests[id].public_state(team, id_of)
+		if not row.is_empty():
+			guests[CAN_RECORD.find(id)] = row
+	if not guests.is_empty():
+		out["g"] = guests
 	if not recordings.is_empty():
 		out["r"] = recordings.map(func(id): return CAN_RECORD.find(id))
 		out["a"] = active
@@ -358,7 +585,7 @@ func public_state(_team: int, _id_of: Callable) -> Dictionary:
 	return out
 
 
-func apply_public(state: Dictionary, _unit_of: Callable) -> void:
+func apply_public(state: Dictionary, unit_of: Callable) -> void:
 	recordings.clear()
 	for i in state.get("r", []):
 		if i >= 0 and i < CAN_RECORD.size():
@@ -366,13 +593,35 @@ func apply_public(state: Dictionary, _unit_of: Callable) -> void:
 	active = clampi(int(state.get("a", 0)), 0, maxi(0, recordings.size() - 1))
 	bite = state.has("b")
 	fast_until = state.get("f", 0.0)
+	_apply_live(CAN_RECORD[state.p] if state.has("p") else "")
+	var guests: Dictionary = state.get("g", {})
+	for i in guests:
+		as_kit(CAN_RECORD[i]).apply_public(guests[i], unit_of)
+	for id in _guests:
+		if not guests.has(CAN_RECORD.find(id)):
+			_guests[id].apply_public({}, unit_of)
 	_sync_slot()
+
+
+## The client's side of _go_live and _end_live.
+func _apply_live(id: String) -> void:
+	if id == live:
+		return
+	if live != "":
+		_end_live()
+	if id != "":
+		if _own == null:
+			_sync_slot()
+		var a: AbilityData = c.abilities["R"]
+		_go_live(id, a if a.get_meta(&"fx_key", "") == id + ":R" else copy_of(id))
 
 
 func present(delta: float) -> void:
 	if c.puppet:
 		# A new rank or talent rebuilds the slot without the recording.
 		_sync_slot()
+	for k in _guests.values():
+		k.present(delta)
 	FxKit.of("wiretap").tapes(c, recordings, active, fast_until > Game.match_time, delta)
 	FxKit.of("wiretap").bite_light(c, bite)
 
@@ -385,6 +634,13 @@ func plate_text() -> String:
 ## A held Sound Bite counts on the passive's icon.
 func counter_text() -> String:
 	return "1" if bite else ""
+
+
+## Aiming a recorded ultimate looks like aiming the original.
+static func aim_shapes(a: AbilityData) -> Array:
+	if not a.has_meta(&"fx_key") or not a.is_kit():
+		return []
+	return script_of(str(a.get_meta(&"fx_key")).get_slice(":", 0)).aim_shapes(a)
 
 
 static func make_zone(_kind: String) -> KitZone:

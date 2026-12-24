@@ -14,6 +14,15 @@ const FOLDER := "res://abilities/kits/%s_kit.gd"
 
 ## The Voyager this kit belongs to.
 var c: Champion
+## Set when `c` is a Wiretap playing this kit's recorded ultimate: the Voyager
+## whose kit this is. Such a guest runs the ultimate and nothing else, so every
+## part of a kit that isn't its ultimate asks is_guest() first.
+var guest_of := ""
+## A guest's ultimate as Playback plays it, and the passive its numbers are in.
+var tape: AbilityData = null
+var guest_passive: PassiveData = null
+## What Playback pays of the original's numbers. `tape` already has it applied.
+var guest_share := 1.0
 
 static var _scripts := {}
 
@@ -41,14 +50,62 @@ static func runs(who, a: AbilityData) -> bool:
 	return who is Champion and who.kit != null and a != null and a.is_kit()
 
 
+# ----------------------------------------------------------- as a guest
+
+func is_guest() -> bool:
+	return guest_of != ""
+
+
+## The Voyager whose kit this is, which isn't `c` for a guest.
+func id() -> String:
+	return guest_of if is_guest() else c.data.id()
+
+
+## This kit's ultimate at its rank: the slot's, or a guest's copy of it.
+func ult() -> AbilityData:
+	return tape if is_guest() else c.abilities["R"]
+
+
+func passive() -> PassiveData:
+	return guest_passive if is_guest() else c.data.passive
+
+
+## True while the ultimate is still going, so Wiretap's R slot has to wait.
+func playing() -> bool:
+	return false
+
+
+## The kit that runs Voyager `id`'s rules for `c`: this one, or a guest of it.
+func as_kit(_id: String) -> VoyagerKit:
+	return self
+
+
+## Whether Wiretap holds or plays `id`'s ultimate. A guest that has to watch the
+## match ahead of its cast only does so while this is true.
+func on_tape(_id: String) -> bool:
+	return true
+
+
+## A guest's ultimate fizzled before it began: Wiretap keeps the recording.
+func put_back(_id: String) -> void:
+	pass
+
+
+## The kit with Voyager `id`'s rules on `u`, or null.
+static func of(u, id: String) -> VoyagerKit:
+	return u.kit.as_kit(id) if u is Champion and u.kit != null else null
+
+
 # ---------------------------------------------------------------- numbers
 
 ## A number from the passive's kit_nums, with talents: a plain number, or
 ## [base, per level after 1].
 func pnum(field: String) -> float:
-	var p: PassiveData = c.data.passive
+	var p: PassiveData = passive()
 	var v = p.kit_nums.get(field, 0.0)
 	var n: float = float(v[0]) + float(v[1]) * (c.level - 1) if v is Array else float(v)
+	if is_guest():
+		return n
 	for opt in c.picked_talents():
 		n += float(opt.passive_mods.get(field, 0.0))
 	return n
@@ -56,6 +113,8 @@ func pnum(field: String) -> float:
 
 ## A number from ability `key` at its current rank, with talents.
 func num(key: String, field: String) -> float:
+	if is_guest():
+		return tape.num(field) if key == "R" and tape != null else 0.0
 	return c.abilities[key].num(field) if c.abilities.has(key) else 0.0
 
 
@@ -223,6 +282,8 @@ func add_stats(_b: Dictionary) -> void:
 ## `extra` may hold r, dur, n, px and pz (plain numbers).
 func moment(what: String, key: String, on = null, at := Vector3.INF, extra := {}) -> void:
 	var info := {"name": what, "key": key, "source": c, "target": on}
+	if is_guest():
+		info["id"] = guest_of
 	info.merge(extra)
 	# Seen where `on` is seen, or by sight of the spot; never through the
 	# caster, who may be in fog.
@@ -321,6 +382,9 @@ static func make_prop(_kind: String) -> KitProp:
 ## {cast_range} and any other AbilityData field works too. Every rank is
 ## listed, the current one in brackets, unless `learned` has a talent on it.
 static func text_of(a: AbilityData, rank := 0, learned: AbilityData = null) -> String:
+	if learned != null and learned.has_meta(&"own"):
+		# A recording is in the slot; the tooltip is still Playback's.
+		learned = learned.get_meta(&"own")
 	return _fill(a.kit_text, a, rank, learned)
 
 

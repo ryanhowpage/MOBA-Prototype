@@ -206,9 +206,10 @@ func _undo(ev: Dictionary, u, root: Node3D) -> void:
 	var from := root.global_position
 	var to := Vector3(float(ev.get("px", from.x)), 0.0, float(ev.get("pz", from.z)))
 	var path := PackedVector3Array([from])
-	var steps = u.kit.steps.get(u) if u.get("kit") is RetrogradeKit else null
+	var his := VoyagerKit.of(u, "retrograde") as RetrogradeKit
+	var steps = his.steps.get(u) if his != null else null
 	if steps != null and u.abilities.has("W"):
-		var got: Array = steps.pieces(u.kit.num("W", "seconds"))
+		var got: Array = steps.pieces(his.num("W", "seconds"))
 		if not got.is_empty():
 			# The jump itself is a step by now: start where it left from.
 			for p in got[0]:
@@ -270,8 +271,9 @@ func _walk(ev: Dictionary, u, target, root: Node3D) -> void:
 		], dur + 0.2, {"taper": 0.0, "beads": 6.0, "bead_speed": 3.0})
 		_hand(dial, 1.1, 2.0, dur)
 	var path := PackedVector3Array([here])
-	if u != null and is_instance_valid(u) and u.get("kit") is RetrogradeKit and u.abilities.has("R"):
-		path = u.kit.route(target, u.kit.num("R", "seconds"), u.kit.num("R", "limit"))
+	var his := VoyagerKit.of(u, "retrograde") as RetrogradeKit if is_instance_valid(u) else null
+	if his != null and u.abilities.has("R"):
+		path = his.route(target, his.num("R", "seconds"), his.num("R", "limit"))
 	if path[-1].distance_to(end) > 0.05:
 		path.append(end)
 	var far := RetrogradeKit.length_of(path)
