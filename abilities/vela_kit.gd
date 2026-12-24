@@ -36,9 +36,7 @@ static func bonus_attack_speed(c) -> float:
 
 ## Move speed multiplier bonus: Trade Wind plus Solar Sail stacks.
 static func move_bonus(c) -> float:
-	if not owns(c):
-		return 0.0
-	var tw := minf(c.passive_value("tw_cap"), bonus_attack_speed(c) * c.passive_value("tw_ms_per_as"))
+	var tw := minf(c.passive_value("tw_cap"), bonus_attack_speed(c) * c.passive_value("tw_ms_per_as")) if owns(c) else 0.0
 	var solar := 0.0
 	if c.vela_solar_stacks > 0 and solar_on(c):
 		solar = c.vela_solar_stacks * c.abilities.R.move_speed_pct
@@ -47,10 +45,8 @@ static func move_bonus(c) -> float:
 
 ## Extra attack reach: Full Sail (when ready) and Solar Sail (while active).
 static func reach_bonus(c) -> float:
-	if not owns(c):
-		return 0.0
 	var r := 0.0
-	if c.vela_sail_ready:
+	if c.vela_sail_ready and owns(c):
 		r += c.passive_value("sail_range")
 	if solar_on(c):
 		r += c.abilities.R.attack_range_bonus

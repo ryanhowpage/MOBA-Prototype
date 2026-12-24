@@ -209,7 +209,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
 	if kind == "passive" or kind.begins_with("recall_") or kind.begins_with("teleport_"):
-		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
+		ev["st"] = "passive:" + (FxCatalog.playing_id(unit) if kind == "passive" else FxCatalog.champion_id(unit))
 		if kind.begins_with("teleport_"):
 			ev["tk"] = info.get("kind", "base")
 			if info.has("dur"):

@@ -49,8 +49,8 @@ var _fetch_partner: WeakRef
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
 	ability = ab
-	if c is Champion and c.shark != null and ab != null and ab.kind in ["javelin_of_jarvis", "blood_trail"]:
-		_shark_life = c.shark.life
+	if c is Champion and c.shark_kit() != null and ab != null and ab.kind in ["javelin_of_jarvis", "blood_trail"]:
+		_shark_life = c.shark_kit().life
 	caster = c
 	team = c.team
 	dir = d
@@ -203,7 +203,7 @@ func _advance_shot(delta: float) -> void:
 				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
 			var landed := true
 			if shark_shot and _shark_owner_valid():
-				caster.shark.shot_hit(caster, e, ability, dmg, global_position)
+				caster.shark_kit().shot_hit(caster, e, ability, dmg, global_position)
 			elif snag and _snag_owner != null and is_instance_valid(caster) and _snag_owner.get_ref() == caster and caster.hawser.shot_serial == _snag_serial:
 				caster.hawser.snag_hit(caster, e, _traveled, dmg, ability)
 			else:
@@ -252,7 +252,7 @@ func _advance_shot(delta: float) -> void:
 
 
 func _shark_owner_valid() -> bool:
-	return not _reflected and is_instance_valid(caster) and caster is Champion and caster.shark != null and caster.alive and caster.shark.life == _shark_life
+	return not _reflected and is_instance_valid(caster) and caster is Champion and caster.shark_kit() != null and caster.alive and caster.shark_kit().life == _shark_life
 
 
 ## Order contacts by entry along this frame's segment. Hook lunges stop on

@@ -52,6 +52,8 @@ func run(seconds: float) -> void:
 		for u in get_children():
 			if u is Champion:
 				u._simulate(STEP)
+				if u.clocks != null:
+					u.clocks.tick(u, STEP)
 			elif u.has_method("_process") and not u.is_queued_for_deletion():
 				u._process(STEP)
 		t += STEP
@@ -70,6 +72,10 @@ func clear(u: Champion, at: Vector3) -> void:
 	u._hastes.clear()
 	u.haste_time = 0.0
 	u.dashing = false
+	u.knocked = false
+	u.taunt_time = 0.0
+	u.fright_time = 0.0
+	u.root_until = 0.0
 	u.hp_regen = 0.0
 	u.move_target = null
 	u.attack_target = null
@@ -78,6 +84,8 @@ func clear(u: Champion, at: Vector3) -> void:
 
 
 func reset() -> void:
+	kit.died(null)
+	kit._end_live()
 	for n in get_children():
 		if not n is Champion:
 			n.free()
@@ -85,7 +93,6 @@ func reset() -> void:
 	clear(ally, Vector3(-3, 0, 3))
 	clear(foe, Vector3(5, 0, 0))
 	clear(foe2, Vector3(20, 0, 20))
-	kit.died(null)
 	kit.recordings.clear()
 	kit.active = 0
 	kit.fast_until = 0.0
@@ -135,6 +142,11 @@ func _ready() -> void:
 	test_fast_forward()
 	test_cut_short()
 	test_online()
+	test_interrupted()
+	test_borrowing_online()
+	test_breakout()
+	test_second_gemini()
+	test_bots()
 	await test_every_ultimate()
 	print("Wiretap smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
@@ -151,25 +163,20 @@ func moments(what: String) -> Array:
 # --------------------------------------------------------------- recording
 
 func test_list() -> void:
-	var text := VoyagerKit.text_of(c.data.abilities[3])
-	var wrong := []
+	var missing := []
 	for path in DirAccess.get_files_at("res://data"):
 		if not path.ends_with(".tres"):
 			continue
 		var d = load("res://data/" + path)
-		if not d is ChampionData:
-			continue
-		var id: String = d.id()
-		var listed := (text.get_slice("Can record: ", 1).trim_suffix(".") + ",").contains(d.display_name + ",")
-		if listed != WiretapKit.can_record(id):
+		if d is ChampionData and WiretapKit.can_record(d.id()) == (d.id() == "wiretap"):
+			missing.append(d.id())
+	check(missing.is_empty(), "every Voyager's ultimate but Wiretap's own can be recorded: %s" % [missing])
+	var wrong := []
+	for id in WiretapKit.CAN_RECORD:
+		var a := WiretapKit.ultimate_of(id)
+		if a == null or a.key != "R" or AbilityIcons.by_id(WiretapKit.icon_of(id)) == null or not FxCatalog.RECIPES.has(WiretapKit.owner_of(id) + ":" + WiretapKit.key_of(id)):
 			wrong.append(id)
-		if WiretapKit.can_record(id):
-			var a := WiretapKit.ultimate_of(id)
-			if a == null or a.is_kit() or a.recast_window > 0.0:
-				wrong.append(id + " can't be copied")
-	check(wrong.is_empty(), "Playback's tooltip lists the %d ultimates it can record: %s" % [WiretapKit.CAN_RECORD.size(), wrong])
-	for id in ["goobler", "drone_druid", "sharkbite", "zerus", "solstice", "gemini", "wiretap", "strafe"]:
-		check(not WiretapKit.can_record(id), "%s can't be recorded" % id)
+	check(wrong.is_empty(), "each of the %d recordings has its ultimate, icon and effects: %s" % [WiretapKit.CAN_RECORD.size(), wrong])
 
 
 func test_recording() -> void:
@@ -200,13 +207,59 @@ func test_recording() -> void:
 	check(kit.recordings.is_empty(), "an ultimate out of sight isn't recorded")
 	Game.vision = real
 	reset()
-	var strafe := voyager("strafe", Game.TEAM_RED, Vector3(4, 0, 0))
-	learn(strafe, 3)
-	strafe.set_process(false)
+	# Thrum has an ultimate for each brood and Sharkbite one for each form.
+	for i in 3:
+		var thrum := voyager("drone_druid", Game.TEAM_RED, Vector3(4, 0, 0))
+		learn(thrum, 3)
+		thrum.set_process(false)
+		DroneDruidKit.shift(thrum, i)
+		kit.recordings.clear()
+		thrum.cast("R", Vector3.ZERO)
+		check(tape(kit) == "drone_druid:R%d" % (i + 1), "Thrum's brood %d is recorded as itself: %s" % [i + 1, tape(kit)])
+		kit.tick(STEP)
+		check(c.abilities.R.kind == DroneDruidKit.SPAWN_KINDS[i], "and plays as itself")
+		thrum.free()
+	reset()
+	var shark := voyager("sharkbite", Game.TEAM_RED, Vector3(2, 0, 0))
+	learn(shark, 3)
+	shark.set_process(false)
+	shark.cast("R", Vector3.ZERO)
+	check(tape(kit) == "sharkbite", "Blood Trail is recorded: %s" % tape(kit))
+	shark.shark.form(shark, "jarvis")
+	for k in shark.cooldowns:
+		shark.cooldowns[k] = 0.0
+	shark.cast("R", Vector3.ZERO)
+	check(tape(kit) == "sharkbite:CR", "and Last Bite, from Jarvis: %s" % tape(kit))
+	shark.free()
+	# Zerus and Thrum cast theirs too often to push anything out.
+	reset()
+	var zerus := voyager("zerus", Game.TEAM_RED, Vector3(4, 0, 0))
+	learn(zerus, 3)
+	zerus.set_process(false)
 	kit.record("corona")
-	strafe.cast("R", Vector3.ZERO)
-	check(tape(kit) == "corona" and moments("blocked").size() == 1, "one that can't be recorded shows it, and leaves the tape alone")
-	strafe.free()
+	zerus.cast("R", Vector3.ZERO)
+	check(tape(kit) == "corona", "Phase Change leaves a held recording alone")
+	kit.recordings.clear()
+	zerus.cooldowns.R = 0.0
+	zerus.zerus.pending.clear()
+	zerus.cast("R", Vector3.ZERO)
+	check(tape(kit) == "zerus", "but fills an empty tape: %s" % tape(kit))
+	zerus.free()
+	# A Wiretap records the ultimate another Wiretap plays.
+	reset()
+	var other := voyager("wiretap", Game.TEAM_RED, Vector3(4, 0, 0))
+	learn(other, 3)
+	other.set_process(false)
+	for id in ["corona", "epoch", "sharkbite:CR", "drone_druid:R3", "stoker"]:
+		kit.recordings.clear()
+		other.kit.died(null)
+		other.kit._end_live()
+		clear(other, Vector3(2, 0, 0))
+		other.kit.recordings.assign([id])
+		other.kit._sync_slot()
+		other.cast("R", Vector3.ZERO)
+		check(tape(kit) == id, "an enemy Wiretap's %s is recorded as the original: %s" % [id, tape(kit)])
+	other.free()
 
 
 class Blind extends RefCounted:
@@ -622,6 +675,191 @@ func test_online() -> void:
 	talents([])
 
 
+# ------------------------------------------ cut short in the middle, and after
+
+## What is left on Wiretap that an ultimate should have taken with it.
+func left_over() -> Array:
+	var out := []
+	for field in ["sapper", "flyby", "coupler", "geyser", "hawser", "launchpad", "gemini", "clocks", "belt", "pet", "borrowed_shark", "borrowed_passive"]:
+		if c.get(field) != null:
+			out.append(field)
+	for field in ["redline_time", "alert_time", "eclipse_dome_until", "stow_bursts_left", "stow_until"]:
+		if c.get(field) > (Game.match_time if field.ends_with("until") else 0.0):
+			out.append(field)
+	if c.is_borrower() or kit.live != "":
+		out.append("live " + kit.live)
+	if c.timed_stats.has("twin_overclock") or c.timed_stats.has("solar_sail"):
+		out.append("timed stats")
+	if not c.pad_flight.is_empty() or c.carry != null or c.dashing or kit.move_locked():
+		out.append("held")
+	if c.alive and (not c.targetable or c.in_stasis()):
+		out.append("untargetable")
+	if c.alive and kit.recordings.is_empty() and c.abilities.R.has_meta(&"fx_key"):
+		out.append("slot")
+	return out
+
+
+## Every ultimate, with Wiretap killed, stunned or knocked up while it runs, or
+## left to finish, and the slot, the abilities and the borrowed parts after it.
+func test_interrupted() -> void:
+	for how in ["ends", "death", "stun", "knock-up", "taunt"]:
+		var wrong := []
+		for id in WiretapKit.CAN_RECORD:
+			for wait in ([0.0] if how == "ends" else [0.1, 0.6]):
+				reset()
+				foe.global_position = Vector3(2, 0, 0)
+				foe.max_hp = 40000.0
+				foe.hp = foe.max_hp
+				kit.record(id)
+				kit.tick(STEP)
+				if not c.cast("R", ally.global_position if id == "quasar" else foe.global_position):
+					if id != "ansible":
+						wrong.append(id + " not cast")
+					continue
+				run(wait)
+				match how:
+					"death":
+						c.die(foe)
+						c.respawn_left = 60.0
+					"stun":
+						c.apply_stun(0.5)
+					"knock-up":
+						c.apply_knockup(0.5)
+					"taunt":
+						c.apply_taunt(foe, 0.5)
+				var left := 24.0
+				while left > 0.0 and (left > 21.0 or not left_over().is_empty()):
+					run(0.5)
+					left -= 0.5
+				if not left_over().is_empty():
+					wrong.append("%s keeps %s" % [id, left_over()])
+				if how == "ends":
+					clear(c, Vector3.ZERO)
+					for key in ["Q", "W", "E"]:
+						if not c.cast(key, foe.global_position):
+							wrong.append("%s blocks %s" % [id, key])
+				foe.max_hp = 4000.0
+		check(wrong.is_empty(), "nothing is left of any ultimate after: %s: %s" % [how, wrong])
+	c.respawn_left = 0.0
+	clear(c, Vector3.ZERO)
+	c.visible = true
+
+
+## A client puts the same parts on its copy of Wiretap, and takes them off.
+func test_borrowing_online() -> void:
+	var server := DedicatedServer.new()
+	var wrong := []
+	var copy := voyager("wiretap", c.team, Vector3.ZERO)
+	copy.puppet = true
+	copy.set_process(false)
+	learn(copy, 3)
+	for id in WiretapKit.CAN_RECORD:
+		if not WiretapKit.owner_of(id) in WiretapLoan.IDS:
+			continue
+		reset()
+		foe.global_position = Vector3(2, 0, 0)
+		c.set_meta("net_id", 1)
+		foe.set_meta("net_id", 2)
+		kit.record(id)
+		kit.tick(STEP)
+		copy.kit.apply_public(bytes_to_var(var_to_bytes(kit.public_state(c.team, server._id_of))), func(_i): return foe)
+		if copy.abilities.R.kind != c.abilities.R.kind:
+			wrong.append(id + " slot")
+		c.cast("R", foe.global_position)
+		copy.kit.apply_public(bytes_to_var(var_to_bytes(kit.public_state(c.team, server._id_of))), func(_i): return foe)
+		for field in ["borrowing", "sapper", "flyby", "coupler", "geyser", "hawser", "launchpad", "gemini", "clocks", "belt", "borrowed_shark"]:
+			var here = c.get(field)
+			var there = copy.get(field)
+			if (here == there) if here is String else ((here == null) == (there == null)):
+				continue
+			wrong.append("%s %s" % [id, field])
+		copy.kit.apply_public({}, func(_i): return foe)
+		if copy.is_borrower() or copy.belt != null or copy.abilities.R.has_meta(&"fx_key"):
+			wrong.append(id + " stays")
+	check(wrong.is_empty(), "a client borrows and returns what the server does: %s" % [wrong])
+	copy.free()
+	server.free()
+
+
+## Stowaway's Breakout: a mark, then a burst out of a minion near it.
+func test_breakout() -> void:
+	reset()
+	foe.global_position = Vector3(0, 0, 10)
+	kit.record("stowaway")
+	kit.tick(STEP)
+	check(c.cast("R", foe.global_position) and StowawayKit.mark_target(c) == foe, "a copied Breakout marks its target")
+	run(0.3)
+	check(not c.cast("R", foe.global_position), "Breakout needs a minion near the target")
+	var m := Minion.new()
+	m.configure("caster", Game.TEAM_RED)
+	m.acquire_range = 0.0
+	add_child(m)
+	m.global_position = Vector3(0, 0, 6)
+	m.set_process(false)
+	var before := foe.hp
+	check(c.cast("R", foe.global_position), "the recast bursts out of a minion near the target")
+	run(1.0)
+	check(before - foe.hp > 50.0 and Game.flat_dist(c.global_position, foe.global_position) < 2.5, "Breakout lands on the target (%.0f)" % (before - foe.hp))
+	run(1.5)
+	check(left_over().is_empty(), "Breakout is spent after its burst: %s" % [left_over()])
+
+
+## Gemini's twin: Wiretap can fold back into it while it stands.
+func test_second_gemini() -> void:
+	reset()
+	kit.record("gemini")
+	kit.tick(STEP)
+	check(c.cast("R", foe.global_position), "Wiretap splits like Gemini")
+	run(1.0)
+	var half = c.gemini.half
+	check(is_instance_valid(half), "a twin fights beside Wiretap")
+	run(20.0)
+	check(left_over().is_empty() and (not is_instance_valid(half) or half.is_queued_for_deletion()), "the twin leaves when the ultimate ends: %s" % [left_over()])
+
+
+## Recordings the shared bot saves for a moment this test doesn't set up: an
+## ally in trouble, a far enemy, a crowd, a minion beside the target.
+const BOT_WAITS := ["accretor", "albedo", "ansible", "astronaut", "bivouac", "bloom", "cadence", "chorus", "cordon", "equinox",
+	"keel", "lagrange", "lodestar", "lumen", "orrery", "parsec", "stowaway", "summit"]
+
+
+## Bots play every other recording in a plain fight at close or middle range.
+func test_bots() -> void:
+	var never := []
+	for id in WiretapKit.CAN_RECORD:
+		if id in BOT_WAITS:
+			continue
+		var played := false
+		for at in [Vector3(2, 0, 0), Vector3(6, 0, 0)]:
+			for health in [0.9, 0.5, 0.2]:
+				if played:
+					break
+				reset()
+				foe.global_position = at
+				foe2.global_position = at + Vector3(0.5, 0, 1.6)
+				c.hp = c.max_hp * health
+				foe.hp = foe.max_hp * 0.3
+				ally.hp = ally.max_hp * 0.3
+				ally.global_position = Vector3(-1, 0, 1)
+				kit.record(id)
+				kit.tick(STEP)
+				var ai := BotAI.new()
+				ai.champ = c
+				ai.enemy = foe
+				for i in 12:
+					if not kit.bot(ai, health):
+						ai._try_abilities(health)
+					run(0.25)
+					if not id in kit.recordings:
+						played = true
+						break
+				ai.free()
+		if not played:
+			never.append(id)
+	check(never.is_empty(), "bots play what they record: %s" % [never])
+	reset()
+
+
 # ----------------------------------------------------- every copied ultimate
 
 func _process(delta: float) -> void:
@@ -668,7 +906,7 @@ func try_out(who: Champion, id: String) -> Dictionary:
 		out.shield = maxf(out.shield, maxf(ally.shield, who.shield))
 		out.speed = maxf(out.speed, maxf(who.haste_time, ally.haste_time))
 		out.moved = maxf(out.moved, who.global_position.length())
-		out.gave = seen.any(func(e): return e.kind in ["buffed", "guarded"])
+		out.gave = seen.any(func(e): return e.kind in ["buffed", "guarded"] or e.info.get("effect") == "mark")
 		out.things = maxi(out.things, get_children().filter(func(n): return not n is Champion).size())
 	for u in [who, ally, foe, foe2]:
 		u.set_process(false)
@@ -693,10 +931,16 @@ func test_every_ultimate() -> void:
 		check(got.cast and shows and kit.recordings.is_empty() and (kit.live == id or not c.abilities.R.has_meta(&"fx_key")), "%s's ultimate runs with Wiretap as the caster" % id)
 		if audit:
 			print("  copy  %s" % [got])
-			var owner_of := voyager(id, Game.TEAM_BLUE, Vector3.ZERO)
+			var owner_of := voyager(WiretapKit.owner_of(id), Game.TEAM_BLUE, Vector3.ZERO)
 			owner_of.set_process(false)
 			learn(owner_of, 4)
+			if WiretapKit.key_of(id) in ["R2", "R3"]:
+				DroneDruidKit.shift(owner_of, int(WiretapKit.key_of(id)[1]) - 1)
+			if id == "sharkbite:CR":
+				owner_of.shark.form(owner_of, "jarvis")
+				owner_of.shark.ride_left = 30.0
 			print("  owner %s" % [await try_out(owner_of, id)])
 			owner_of.free()
+			await get_tree().process_frame
 	Engine.time_scale = 1.0
 	set_process(false)

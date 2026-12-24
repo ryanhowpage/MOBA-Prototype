@@ -14,7 +14,7 @@ func try_knockup(c, target: Unit, duration: float, source: String, ring_hits := 
 		return false
 	var id := target.get_instance_id()
 	var now := Game.match_time
-	var caps = c.data.passive
+	var caps = c.rules()
 	if source == "crust" and now - float(crust_at.get(id, -INF)) < caps.crust_cap_s:
 		return false
 	if source == "ring" and ring_hits.get(id, 0) >= caps.ring_cap:
@@ -67,6 +67,8 @@ func warning(c, pos: Vector3, radius: float, delay: float, style: String) -> voi
 	Game.world.add_child(area)
 
 func crack(c, pos: Vector3) -> void:
+	if c.is_borrower():
+		return
 	var delay: float = c.passive_value("crack_delay")
 	var r: float = c.data.passive.crust_radius
 	warning(c, pos, r, delay, "passive:geyser")
@@ -129,7 +131,7 @@ func damage(c, u, a: AbilityData, mult := 1.0) -> bool:
 
 func prune_history(c) -> void:
 	var now := Game.match_time
-	var caps = c.data.passive
+	var caps = c.rules()
 	for id in recent.keys():
 		if recent[id].is_empty() or now - float(recent[id].back().at) >= caps.window_s:
 			recent.erase(id)

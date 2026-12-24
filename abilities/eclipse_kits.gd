@@ -91,7 +91,7 @@ static func _penumbra_pulse(c) -> void:
 ## dome stands.
 static func eclipse_cap(c) -> float:
 	var bonus: float = c.bonus_health()
-	var cap: float = c.passive_value("cap") + c.passive_value("cap_hp_ratio") * bonus
+	var cap: float = c.rule("cap") + c.rule("cap_hp_ratio") * bonus
 	if c.eclipse_dome_until > Game.match_time and c.eclipse_dome_cap > 0.0:
 		cap = maxf(cap, c.eclipse_dome_cap + c.eclipse_dome_cap_ratio * bonus)
 	return cap
@@ -105,7 +105,7 @@ static func add_eclipse(c, amount: float) -> void:
 	var before: float = c.shield
 	# Through add_shield: cuts apply and pay their owner; a locked gain
 	# doesn't refresh the fade timer.
-	var gained: float = c.add_shield(amount, c.passive_value("fade_after"), c, eclipse_cap(c), false)
+	var gained: float = c.add_shield(amount, c.rule("fade_after"), c, eclipse_cap(c), false)
 	if before <= 0.0 and gained > 0.0:
 		Game.emit_fx("passive", c, null, {"effect": "penumbra"})
 
@@ -123,7 +123,7 @@ static var _splashing := false
 static func on_cut(owner, target, prevented: float, shield_gain: bool, key := "") -> void:
 	if prevented <= 0.0 or owner.puppet:
 		return
-	if is_umbra(owner):
+	if is_umbra(owner) or (owner is Champion and owner.borrowing == "umbra"):
 		if not shield_gain and (key == "penumbra" or key == "full_eclipse"):
 			add_eclipse(owner, prevented)
 	elif is_kessler(owner):

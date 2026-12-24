@@ -112,9 +112,11 @@ static func tick_flight(u, delta: float) -> void:
 	if not is_instance_valid(c):
 		return
 	var p: PassiveData = c.data.passive
-	u.apply_damage_cut(p.amount, p.duration)
-	u.pad_attack_until = Game.match_time + p.duration
-	u.pad_passive = p
+	# Clear the Pad comes with Launchpad, not with his ultimate on tape.
+	if p.effect == "clear_the_pad":
+		u.apply_damage_cut(p.amount, p.duration)
+		u.pad_attack_until = Game.match_time + p.duration
+		u.pad_passive = p
 	Game.emit_fx("passive", c, u.global_position, {"effect": "pad_land", "target": u})
 	if f.ability.kind == "pad_down":
 		LoreBondsV.pad_landed(c, u)

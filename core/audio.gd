@@ -519,11 +519,13 @@ func _on_player_gone(p, sound: String) -> void:
 
 ## The champion's own sound for `slot` (q, w, e, r, attack, death) as a
 ## sound name ("champions/beepis_q"), or "" if it has none. Made by
-## tools/sfx_gen/champions.py; the ability-kind sounds are the fallback.
-func champion_sound(champ, slot: String) -> String:
+## tools/sfx_gen/champions.py; the ability-kind sounds are the fallback. `id`:
+## another Voyager's sound, for an ultimate Wiretap borrowed.
+func champion_sound(champ, slot: String, id := "") -> String:
 	if slot == "":
 		return ""
-	var id := voice_id(champ)
+	if id == "":
+		id = voice_id(champ)
 	if id == "":
 		return ""
 	var name := "champions/%s_%s" % [id, slot]
@@ -763,7 +765,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_npc_move(kind, unit, pos, info)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
-			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
+			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.playing_id(unit), "pe": pe}):
 				play_zerus_passive(pe, pos, info.get("target"), float(info.get("dur", ZerusFx.SHELL_DELAY)), bool(info.get("decay", false)), true)
 			else:
 				play_passive(unit, pe, pos, info)
@@ -980,7 +982,7 @@ func play_truss(kind: String, unit, pos: Vector3) -> void:
 
 
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
-	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
+	if pe in ["clock", "strike"] and FxCatalog.playing_id(unit) == "epoch":
 		if _heard_at(info.get("target"), pos):
 			_play_epoch_clock(pe, pos, info)
 		return
@@ -993,17 +995,18 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	# Geyser: only Thin Crust's crack (soft creak) and eruption sound here;
 	# Crackline, Blowhole and Cryovolcano's eruptions are timed into his cast
 	# sounds, so their warning and ring events stay quiet.
-	if voice_id(unit) == "geyser" and not pe in ["crack", "erupt"]:
+	var id: String = unit.borrowing if unit is Champion and unit.is_borrower() else voice_id(unit)
+	if id == "geyser" and not pe in ["crack", "erupt"]:
 		return
 	var own := ""
-	if voice_id(unit) == "sharkbite" and pe in ["surface", "dive", "execute"]:
-		own = champion_sound(unit, pe)
+	if id == "sharkbite" and pe in ["surface", "dive", "execute"]:
+		own = champion_sound(unit, pe, id)
 	elif pe.begins_with("horizon_tick_"):
-		own = champion_sound(unit, pe)
+		own = champion_sound(unit, pe, id)
 	elif pe != "":
-		own = champion_sound(unit, "passive_" + pe)
+		own = champion_sound(unit, "passive_" + pe, id)
 	if own == "":
-		own = champion_sound(unit, "passive")
+		own = champion_sound(unit, "passive", id)
 	if own != "":
 		play_at(own, pos, 0.0, "passive_proc")
 

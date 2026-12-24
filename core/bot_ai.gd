@@ -119,7 +119,7 @@ var _sapper_threat_until := 0.0
 func _ready() -> void:
 	if is_instance_valid(champ):
 		champ.set_meta("route_bot", weakref(self))
-		if champ.sapper != null:
+		if champ.sapper != null and not champ.is_borrower():
 			Game.fx.connect(_notice_sapper_threat)
 		if champ.data != null and champ.data.passive != null and champ.data.passive.effect == "afterimage":
 			champ.health_damage_taken.connect(_record_ranged_hit)
@@ -295,37 +295,37 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
-	if champ.sapper != null and _enemy_valid() and hp_ratio < 0.3 and champ.can_cast("W"):
+	if champ.sapper != null and not champ.is_borrower() and _enemy_valid() and hp_ratio < 0.3 and champ.can_cast("W"):
 		var escape: Vector3 = champ.global_position.move_toward(champ.spawn_point, champ.abilities.W.cast_range)
 		if champ.cast("W", escape):
 			return true
-	if champ.gemini != null and _gemini_escape(hp_ratio):
+	if champ.gemini != null and not champ.is_borrower() and _gemini_escape(hp_ratio):
 		return true
-	if champ.flyby != null and hp_ratio < 0.4 and _enemy_valid() and champ.cast("E", enemy.global_position):
+	if champ.flyby != null and not champ.is_borrower() and hp_ratio < 0.4 and _enemy_valid() and champ.cast("E", enemy.global_position):
 		return true
 	if _try_disengage(hp_ratio):
 		return true
-	if champ.sapper != null and _enemy_valid() and _sapper_decision():
+	if champ.sapper != null and not champ.is_borrower() and _enemy_valid() and _sapper_decision():
 		return true
-	if champ.gemini != null and _gemini_decision(hp_ratio):
+	if champ.gemini != null and not champ.is_borrower() and _gemini_decision(hp_ratio):
 		return true
 	if AirlockKit.belongs(champ) and _enemy_valid() and AirlockKit.bot_cast(champ, enemy):
 		note = "ability"
 		return true
 	if _enemy_valid() and not LaunchpadZone.active.is_empty() and _use_allied_pad():
 		return true
-	if champ.launchpad != null and _enemy_valid() and _launchpad_decision():
+	if champ.launchpad != null and not champ.is_borrower() and _enemy_valid() and _launchpad_decision():
 		return true
-	if champ.flyby != null and _enemy_valid() and _flyby_decision():
+	if champ.flyby != null and not champ.is_borrower() and _enemy_valid() and _flyby_decision():
 		return true
 	if champ.kit != null and champ.kit.bot(self, hp_ratio):
 		note = "ability"
 		return true
-	if champ.coupler != null and _enemy_valid() and _coupler_decision():
+	if champ.coupler != null and not champ.is_borrower() and _enemy_valid() and _coupler_decision():
 		return true
-	if champ.geyser != null and _enemy_valid() and enemy.is_champion and _geyser_decision():
+	if champ.geyser != null and not champ.is_borrower() and _enemy_valid() and enemy.is_champion and _geyser_decision():
 		return true
-	if champ.hawser != null and _enemy_valid() and enemy.is_champion:
+	if champ.hawser != null and not champ.is_borrower() and _enemy_valid() and enemy.is_champion:
 		if _hawser_decision():
 			return true
 	if _try_attack_dome():

@@ -69,6 +69,8 @@ static func emit(c, effect: String, u = null, pos = null, duration := 0.0, back 
 
 ## A new cast replaces the pending hammer blow.
 func arm(c) -> void:
+	if c.is_borrower():
+		return
 	hammer_left = c.data.passive.duration
 	emit(c, "hammer_ready")
 
@@ -83,6 +85,8 @@ func attack(c, u) -> void:
 			c.heal(dealt * c.data.passive.heal_share, c)
 		emit(c, "hammer", u)
 	shorten(c, u)
+	if c.is_borrower():
+		return
 	if c.ranks.get("Q", 0) == 0:
 		return
 	var q: AbilityData = c.abilities.Q

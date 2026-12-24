@@ -3442,7 +3442,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 			if c._recast_until[k] > Game.match_time:
 				open[k] = c._recast_until[k]
 		state["kit_recasts"] = open
-	if c.sapper != null:
+	if c.sapper != null and not c.is_borrower():
 		state["sapper_recasts"] = [c._recast_until.get("Q", 0.0), c._recast_until.get("E", 0.0)]
 	if c.flyby != null:
 		state["flyby_recast"] = c.flyby.second_until
@@ -3454,7 +3454,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		state["paint_left"] = c.payload_paint_left
 	if TorqueKit.owns(c):
 		state["spin"] = roundi(c.spin)
-	if KlaxonKit.owns(c):
+	if KlaxonKit.owns(c) or c.kit is WiretapKit:
 		state["alert_time"] = c.alert_time
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)

@@ -405,7 +405,7 @@ static func _why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		var reason: String = caster.zerus.blocked(caster, a, point)
 		if reason != "":
 			return reason
-	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
+	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up() and not a.has_meta(&"tape"):
 		return "%s offline" % caster.pet_name()
 	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
@@ -419,7 +419,7 @@ static func _why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No ally in range"
 	if a.kind == "belt_lend" and (ally_target(caster, point, a.cast_range) == caster or caster.get("belt") == null):
 		return "No ally in range"
-	if a.kind == "belt_grow" and caster.get("belt") == null:
+	if a.kind == "belt_grow" and caster.get("belt") == null and not a.has_meta(&"tape"):
 		return "No belt"
 	if a.kind == "quantum_pair" and CrewPassives.pair_target(caster, point, a) == null:
 		return "No ally in range"
@@ -441,6 +441,8 @@ static func _why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No mirror in range"
 	if a.kind == "mark_step" and StackMarks.nearest_marked(caster, point, a.cast_range) == null:
 		return "No marked enemy in range"
+	if a.kind == "nightfall" and a.has_meta(&"tape"):
+		return "" if not WiretapLoan.in_reach(caster, a.radius).is_empty() else "No enemy in range"
 	if a.kind == "nightfall" and StackMarks.marked_enemies(caster, caster.global_position, a.radius).is_empty():
 		return "No marked enemy in range"
 	if a.kind == "rail_slide" and Magnetize.nearest(caster, point, a.cast_range) == null:
@@ -885,11 +887,11 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 
 	match a.kind:
 		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
-			caster.shark.cast(caster, a, point)
+			caster.shark_kit().cast(caster, a, point)
 		"siren_pulse", "red_light", "all_hands", "red_alert":
 			KlaxonKit.execute(caster, a, point, dir)
 		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
-			caster.shark.cast(caster, a, point)
+			caster.shark_kit().cast(caster, a, point)
 		"whipcrack", "snag", "belay", "hard_over":
 			caster.hawser.cast(caster, a, dir)
 		"shaped_charge", "blast_jump", "blast_mat", "controlled_demolition":
@@ -2335,7 +2337,7 @@ static func _mark_step_land(caster, t, a: AbilityData) -> void:
 static func nightfall(caster, a: AbilityData) -> void:
 	var per := scaled_damage(caster, a)
 	var share := 0.0
-	var p = caster.data.passive if caster.get("data") != null and caster.data != null else null
+	var p = caster.rules() if caster is Champion else null
 	if p != null and p.trigger == "stack_marks":
 		share = p.amount_for(caster) / float(maxi(p.count, 1))
 	caster.set("marks_paused", true)

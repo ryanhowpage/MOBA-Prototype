@@ -68,6 +68,15 @@ func gain_amount(c, amount: float) -> void:
 		full_left = c.data.passive.shark_rules.full_delay
 		fx(c, "bar_full")
 
+## The part of tick() an ultimate Wiretap plays needs.
+func tick_ultimate(c, delta: float) -> void:
+	trail_left = maxf(0.0, trail_left - delta)
+	if bite_left > 0.0:
+		bite_left -= delta
+		if bite_left <= 0.0 and is_instance_valid(victim) and victim.alive:
+			finish_bite(c, victim, bite_a)
+
+
 func tick(c, delta: float) -> void:
 	var rules: Dictionary = c.data.passive.shark_rules
 	if is_instance_valid(stuck):
@@ -79,7 +88,6 @@ func tick(c, delta: float) -> void:
 				stuck = null
 	lunge_left = maxf(0.0, lunge_left - delta)
 	speed_left = maxf(0.0, speed_left - delta)
-	trail_left = maxf(0.0, trail_left - delta)
 	spent_left = maxf(0.0, spent_left - delta)
 	if dive_left > 0.0:
 		dive_left -= delta
@@ -92,10 +100,7 @@ func tick(c, delta: float) -> void:
 				ReactorPage.move_self(c, dive_point)
 			for u in nearby(c, c.global_position, dive_a.radius):
 				cash_hit(c, u, dive_a)
-	if bite_left > 0.0:
-		bite_left -= delta
-		if bite_left <= 0.0 and is_instance_valid(victim) and victim.alive:
-			finish_bite(c, victim, bite_a)
+	tick_ultimate(c, delta)
 	if c.shark_form == "jarvis":
 		ride_left = maxf(0.0, ride_left - delta)
 		bar = 100.0 * ride_left / c.passive_value("duration")
@@ -308,9 +313,11 @@ func pull(c, a: AbilityData) -> bool:
 func shot_hit(c, target, a: AbilityData, damage: float, point: Vector3) -> void:
 	if _resolve_parry(c, target, a, damage):
 		return
-	mark(c, target, int(a.residue_gain))
+	if not c.is_borrower():
+		mark(c, target, int(a.residue_gain))
 	if a.kind == "blood_trail":
-		gain(c, "blood_trail")
+		if not c.is_borrower():
+			gain(c, "blood_trail")
 		target.reveal_to(c.team, a.duration)
 		quarry = target
 		trail_left = a.duration
@@ -342,7 +349,7 @@ func move_mult(c) -> float:
 		if is_instance_valid(c.attack_target):
 			aim = c.attack_target.global_position
 		if aim != null and (aim - c.global_position).dot(quarry.global_position - c.global_position) > 0.0:
-			mult += float(c.base_abilities.R.move_speed_pct)
+			mult += float((c.abilities if c.is_borrower() else c.base_abilities).R.move_speed_pct)
 	return mult
 
 func finish_bite(c, u, a: AbilityData) -> void:
@@ -359,7 +366,7 @@ func finish_bite(c, u, a: AbilityData) -> void:
 		if u is Champion:
 			u.recap.executed = true
 		u.die(c)
-	if not u.alive:
+	if not u.alive and not c.is_borrower():
 		var maximum: float = c.passive_value("duration")
 		if c.shark_form == "jarvis":
 			ride_left = maximum if c.passive_value("shark_refill") > 0.0 else minf(maximum, ride_left + a.takedown_extension)

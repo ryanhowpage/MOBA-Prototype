@@ -884,6 +884,11 @@ static func champion_id(c) -> String:
 	return d.resource_path.get_file().get_basename()
 
 
+## The same, but the owner's while Wiretap plays an ultimate it borrowed.
+static func playing_id(c) -> String:
+	return c.borrowing if c is Champion and c.is_borrower() else champion_id(c)
+
+
 ## The recipe key for passive `st` ("passive:chorus") when it fired effect
 ## `pe`: its own variant ("passive:chorus/damage_enemies") if the table has
 ## one, else `st`. Lets a passive with two effects (Chorus's chords) or a

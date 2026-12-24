@@ -32,6 +32,8 @@ static func pick(c, a: AbilityData, point: Vector3) -> Unit:
 	return best
 
 func prime_assist(c, target = null) -> void:
+	if c.is_borrower():
+		return
 	assist_left = c.data.passive.flyby_attack_window
 	c.apply_haste(c.passive_value("move_speed_pct"), 0, c.data.passive.duration, true)
 	Game.emit_fx("passive", c, null, {"effect":"assist", "target":target})
@@ -43,7 +45,7 @@ func sweep(c, end: Vector3, orbiting := false) -> void:
 			if not u.is_champion or not eligible(u):
 				continue
 			# The R approach and orbit follow the surface of the target collider.
-			var reach: float = c.data.passive.radius + (u.radius if orbiting and u == orbit_target else 0.0)
+			var reach: float = c.rules().radius + (u.radius if orbiting and u == orbit_target else 0.0)
 			if AbilityRunner._seg_dist(last_pos, end, u.global_position) <= reach:
 				dash_assisted = true
 				prime_assist(c, u)
@@ -224,5 +226,5 @@ static func flight_step(u, start: Vector3) -> void:
 			u.mark_cc(c, stun, true)
 		Game.emit_fx("passive", c, u.global_position, {"effect":"kick_land", "target":u, "wall":flight.wall})
 		u.flyby_flight = {}
-		if flight.get("followup", false) and c.alive and c.flyby.orbit_target == u:
+		if flight.get("followup", false) and c.alive and c.flyby != null and c.flyby.orbit_target == u:
 			c.flyby.kick(c, a, true)

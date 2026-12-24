@@ -33,7 +33,7 @@ static func distance(c, target) -> float:
 
 
 static func tipped(c, d: float, length: float) -> bool:
-	return d >= length - c.data.passive.tip_width and d <= length + 0.0001
+	return not c.is_borrower() and d >= length - c.data.passive.tip_width and d <= length + 0.0001
 
 
 static func tip_mult(c) -> float:

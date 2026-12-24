@@ -205,7 +205,7 @@ static func screen(parent: Node3D, pic: Texture2D, at: Vector3, size: float, lif
 
 
 static func icon_of(id: String) -> Texture2D:
-	return AbilityIcons.by_id(id + "_r")
+	return AbilityIcons.by_id(WiretapKit.icon_of(id))
 
 
 static func _name_at(ev: Dictionary) -> String:

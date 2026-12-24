@@ -91,12 +91,15 @@ func _exit_tree() -> void:
 
 ## Sets up a belt for `champ` from its passive (PassiveData with effect
 ## "orbit_belt") and adds it as the champion's child.
-static func attach(champ, p: PassiveData) -> OrbitBelt:
+## Without `shards` it only ever holds Heliopause's ring (WiretapLoan).
+static func attach(champ, p: PassiveData, shards := true) -> OrbitBelt:
 	var b := OrbitBelt.new()
 	b.owner_unit = champ
 	b.host = champ
 	b.team = champ.team
-	b.count = maxi(1, p.count)
+	b.count = maxi(1, p.count) if shards else 0
+	if not shards:
+		b.fx_style = "passive:oort"
 	b.radius = p.belt_radius
 	b.regrow_time = p.regrow_time
 	b.attack_gap = p.belt_attack_gap

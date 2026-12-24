@@ -103,17 +103,17 @@ static func nearest_team_lane(team: int, point: Vector3):
 			best = lane
 	return best
 
-static func spawn(c, point: Vector3) -> void:
+## `a`: the hatching ability, his own R or a copy on tape.
+static func spawn(c, point: Vector3, a: AbilityData) -> void:
 	point = Game.clamp_to_map(point)
 	var m := Minion.new()
-	m.configure(KINDS[c.druid_brood], c.team)
+	m.configure(KINDS[SPAWN_KINDS.find(a.kind)], c.team)
 	m.set_lane(nearest_team_lane(c.team, point))
 	m.lane_z = randf_range(-1.2, 1.2)
 	m.gold_value = roundi(m.gold_value * Game.mode_rules().minion_gold_mult)
 	m.druid_spawn_owner = c
-	var r = c.abilities.get("R")
-	var growth: float = r.brood_health_pct if r != null else 0.0
-	var power: float = r.brood_damage_pct if r != null else 0.0
+	var growth: float = a.brood_health_pct
+	var power: float = a.brood_damage_pct
 	var maturity := maturity(c)
 	m.max_hp *= (1.0 + growth) * (1.0 + maturity)
 	m.hp = m.max_hp
@@ -128,9 +128,8 @@ static func execute(c, a: AbilityData, point: Vector3) -> void:
 		shift(c, (c.druid_brood + 1) % 3)
 		return
 	if is_spawn(a):
-		spawn(c, point)
-		if a.brood_extra_spawn:
-			spawn(c, point)
+		for i in int(a.get_meta(&"brood", 2 if a.brood_extra_spawn else 1)):
+			spawn(c, point, a)
 		return
 	var target = focus_target(c, point) if a.key == "E" else null
 	for m in nearby(c):

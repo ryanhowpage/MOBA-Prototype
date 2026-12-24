@@ -65,7 +65,7 @@ func die(_killer) -> void:
 func end() -> void:
 	alive = false
 	targetable = false
-	if is_instance_valid(pilot) and pilot.gemini.half == self:
+	if is_instance_valid(pilot) and pilot.gemini != null and pilot.gemini.half == self:
 		pilot.gemini.half = null
 		pilot._recast_until.erase("R")
 	queue_free()

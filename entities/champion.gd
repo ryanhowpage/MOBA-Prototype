@@ -1112,6 +1112,32 @@ func set_range_ring_visible(v: bool) -> void:
 ## Strike the Hour keeps one independent set of clocks per caster.
 var clocks: ClockMarks
 
+## While Wiretap plays an ultimate whose rules are written for its owner
+## (WiretapLoan): the owner's id, its passive's numbers and, for Sharkbite, his
+## kit. The other kits (sapper, flyby, ...) go in their own fields, and whatever
+## belongs to the owner's passive and other abilities asks is_borrower() first.
+var borrowing := ""
+var borrowed_passive: PassiveData
+var borrowed_shark: SharkbiteKit
+
+
+func is_borrower() -> bool:
+	return borrowing != ""
+
+
+## The passive an ultimate's rules read: the owner's while one is borrowed.
+func rules() -> PassiveData:
+	return borrowed_passive if is_borrower() else data.passive
+
+
+## rules()'s value of `field`. Talents count for this Voyager's own passive only.
+func rule(field: String) -> float:
+	return float(borrowed_passive.get(field)) if is_borrower() else passive_value(field)
+
+
+func shark_kit() -> SharkbiteKit:
+	return borrowed_shark if borrowed_shark != null else shark
+
 
 var _airlock_view_left := 0.0
 
@@ -1693,12 +1719,11 @@ func current_move_speed() -> float:
 	var s := super.current_move_speed()
 	if kit != null:
 		s *= kit.move_mult()
-	if shark != null:
-		s *= shark.move_mult(self)
+	if shark_kit() != null:
+		s *= shark_kit().move_mult(self)
 	if timed_stats.has("twin_overclock"):
 		s *= 1.0 + abilities.R.move_speed_pct
-	if VelaKit.owns(self):
-		s *= 1.0 + VelaKit.move_bonus(self)
+	s *= 1.0 + VelaKit.move_bonus(self)
 	if zerus != null:
 		s *= zerus.move_mult(self)
 	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
@@ -2238,14 +2263,14 @@ func can_cast(key: String) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		# Grounded blocks a moving recast but keeps its window open.
 		return not (is_grounded() and (a.recast_moves_caster() or a.kind == "undock"))
-	if gemini != null:
+	if gemini != null and not is_borrower():
 		if key == "E" and is_instance_valid(gemini.half):
 			return false
 		if is_grounded() and ((key == "Q" and not gemini.far) or (key == "W" and gemini.far)):
 			return false
 	if is_grounded() and a.is_mobility():
 		return false
-	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
+	if a.kind in ["pet_leap", "pet_grow"] and not pet_up() and not a.has_meta(&"tape"):
 		return false
 	if a.is_burst():
 		if _burst_until.has(key) and not is_burst_recast(key):
@@ -3953,7 +3978,7 @@ func recalculate_stats() -> void:
 	elif zerus != null or shark != null:
 		attack_range = data.attack_range
 		projectile_speed = data.projectile_speed
-	if gemini != null:
+	if gemini != null and not is_borrower():
 		attack_range = data.form_attack_range + passive_value("gemini_far_range_bonus") if gemini.far else data.attack_range
 		projectile_speed = data.projectile_speed if gemini.far else 0.0
 		if not gemini.far:
@@ -4141,7 +4166,7 @@ func heal(amount: float, source = null, from_lifesteal := false) -> void:
 func attack_reach_bonus() -> float:
 	if shark != null and shark.lunge_left > 0.0:
 		return maxf(0.0, abilities.W.cast_range - attack_range)
-	if hawser != null:
+	if hawser != null and not is_borrower():
 		return HawserKit.reach(self, "E" if belay_time > 0.0 else "attack") - data.attack_range
 	var r := VelaKit.reach_bonus(self)
 	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
@@ -4256,12 +4281,12 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 	if pad_passive != null and t.is_proc_target() and Game.match_time < pad_attack_until:
 		pad_released = pad_passive
 		pad_passive = null
-	if hawser != null:
+	if hawser != null and not is_borrower():
 		dmg = hawser.attack(self, t, dmg)
 	if kit != null:
 		dmg = kit.attack_damage(t, dmg)
 		kit.attack_released(t)
-	if gemini != null and t.is_proc_target(true) and not t.is_ward:
+	if gemini != null and not is_borrower() and t.is_proc_target(true) and not t.is_ward:
 		# Towers and cores take Co-Pilot and Handoff; a ward loses 1 health per hit, so a second hit would double up.
 		gemini_attack = gemini.prepare(self, dmg)
 		dmg = gemini_attack.damage
@@ -4337,7 +4362,7 @@ func _on_attack_landed(target, amount: float) -> void:
 	if amount > 0.0 and p != null and p.effect == "designator" and is_instance_valid(target) and not target.is_structure and not target.is_ward:
 		if _count_passive_attack(p):
 			_fire_passive(p, target)
-	if amount > 0.0 and VelaKit.owns(self):
+	if amount > 0.0:
 		VelaKit.attack_landed(self, target)
 	if redline_time > 0.0:
 		TorqueKit.attack_landed(self, target)

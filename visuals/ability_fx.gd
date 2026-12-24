@@ -242,7 +242,8 @@ static func cast(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var st: String = ev.get("st", "")
+	var rec := FxCatalog.recipe(st, ev.get("ak", ""))
 	var ak: String = ev.get("ak", "")
 	# A hidden leaper can still warn a viewer who sees its destination.
 	var team := Game.viewer_team()
@@ -263,19 +264,19 @@ static func cast(ev: Dictionary) -> void:
 	if EpochFx.cast(ev, u, rec):
 		return
 	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
-	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
+	if st.begins_with("geyser:") and GeyserFx.cast(ev, u, rec):
 		return
 	# Sapper, Gemini, Airlock, Launchpad and Flyby (Voyager Test) draw their
 	# own (visuals/<id>_fx.gd).
-	if SapperFx.is_sapper(u) and SapperFx.cast(ev, u, rec):
+	if st.begins_with("sapper:") and SapperFx.cast(ev, u, rec):
 		return
-	if GeminiFx.is_gemini(u) and GeminiFx.cast(ev, u, rec):
+	if st.begins_with("gemini:") and GeminiFx.cast(ev, u, rec):
 		return
-	if AirlockFx.is_airlock(u) and AirlockFx.cast(ev, u, rec):
+	if st.begins_with("airlock:") and AirlockFx.cast(ev, u, rec):
 		return
-	if LaunchpadFx.is_launchpad(u) and LaunchpadFx.cast(ev, u, rec):
+	if st.begins_with("launchpad:") and LaunchpadFx.cast(ev, u, rec):
 		return
-	if FlybyFx.is_flyby(u) and FlybyFx.cast(ev, u, rec):
+	if st.begins_with("flyby:") and FlybyFx.cast(ev, u, rec):
 		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)

@@ -16,20 +16,29 @@ extends VoyagerKit
 ## what they need for as long as it runs (WiretapLoan). Either way a copy brings
 ## the ultimate only, never its owner's passive or other abilities.
 
-## Every ultimate that can be recorded. A recording is sent to clients as its
-## place in this list, so add new ones at the end. Playback's tooltip names the
-## same Voyagers (tests/wiretap_smoke.gd checks that and casts each one).
+## Every ultimate that can be recorded: the Voyager's id, with the key of its
+## effects and icon where it has several (Thrum's broods, Sharkbite on Jarvis).
+## A recording is sent to clients as its place in this list, so add new ones at
+## the end. tests/wiretap_smoke.gd checks that nobody is missing and casts each.
 const CAN_RECORD := ["accretor", "albedo", "ansible", "astronaut", "ballast", "beepis", "bivouac", "bloom", "breach", "bulkhead",
 	"capcom", "chorus", "cinder", "coil", "comet", "cordon", "corona", "corvid", "crucible", "drogue",
 	"drydock", "equinox", "flashpoint", "glass", "gyre", "hush", "ion", "keel", "kessler", "kite",
 	"lagrange", "lodestar", "lumen", "magnetar", "meridian", "mirage", "monolith", "null", "orrery", "parsec",
 	"payload", "perihelion", "photon", "quasar", "redshift", "regolith", "rime", "rivet", "roche", "rover",
 	"salvor", "shear", "spall", "summit", "tachyon", "truss", "vesper", "vigil", "wane",
-	"broadside", "compactor", "infall", "knell", "maser", "matriarch", "retrograde", "stoker", "tardigrade", "torpor", "wingman"]
+	"broadside", "compactor", "infall", "knell", "maser", "matriarch", "retrograde", "stoker", "tardigrade", "torpor", "wingman",
+	"airlock", "cadence", "coupler", "drone_druid:R1", "drone_druid:R2", "drone_druid:R3", "epoch", "ferrite", "flyby", "gemini",
+	"geyser", "goobler", "hawser", "klaxon", "launchpad", "oort", "sable", "sapper", "sharkbite", "sharkbite:CR",
+	"solstice", "stowaway", "strafe", "torque", "umbra", "vela", "zerus"]
+## Ultimates cast again within seconds: one only fills an empty tape.
+const QUICK := ["drone_druid", "zerus"]
+## Minions a Thrum ultimate on tape hatches, being one of his quick ones.
+const BROOD := 3
 ## What Playback's share changes: damage, healing and shields.
 const SHARED_FIELDS := ["damage", "ap_ratio", "resist_ratio", "pace_ratio", "max_hp_ratio", "target_max_hp_ratio", "missing_hp_ratio",
 	"bonus_hp_damage", "bonus_hp_ratio", "self_shield", "self_shield_ap_ratio", "self_shield_hp_ratio", "self_shield_per_target",
 	"burn_flat", "trail_dps", "line_burst", "line_burst_ap_ratio", "line_burst_pace_ratio", "crate_heal", "crate_shield", "crate_per_rank",
+	"gun_kin", "sapper_structure_damage", "sapper_hp_share", "eclipse_gain", "eclipse_gain_hp_ratio", "eclipse_cap", "eclipse_cap_hp_ratio",
 	"dome_hp", "dome_hp_per_rank", "dome_hp_ratio", "ring_heal_pct", "shatter_cap", "shatter_ap_ratio", "replay_share", "scales_rate", "lifesteal_buff_pct"]
 ## The same for ultimates and passives whose numbers are in kit_nums.
 const SHARED_NUMS := {"knell": ["heal", "heal_nrg"], "torpor": ["wake", "wake_ratio"], "wingman": ["shield", "shield_nrg"]}
@@ -38,6 +47,16 @@ const SHARED_PASSIVE_NUMS := {"infall": ["burn", "nrg"], "wingman": ["damage", "
 ## pressed again stays with the original.
 const ONE_USE := {"burst_window": 0.0, "burst_gap": 0.0, "charges": 1, "takedown_reset_window": 0.0, "refund_on_hit": 0.0, "refund_on_kill": 0.0,
 	"takedown_refund": 0.0, "refresh_on_takedown": 0.0, "kill_reset": false, "reset_on_takedown": false, "recast_window": 0.0, "replant_window": 0.0}
+## What a single ultimate loses or gains on tape: Ferrite's needs no magnetized
+## targets, and takedowns pay nothing back.
+const ON_TAPE := {"ferrite": {"magnetized_only": false}, "stowaway": {"mark_takedown_refund": 0.0, "takedown_camo": 0.0},
+	"sharkbite:CR": {"takedown_extension": 0.0}}
+## A borrowed ultimate gives back what it borrowed this long after it is over,
+## when its last shots, throws and effects have landed.
+const LINGER := 1.0
+## Borrowed ultimates the shared bot has no rule for.
+const BOT_PLAYS := ["airlock", "corvid", "coupler", "drone_druid", "epoch", "flyby", "gemini", "geyser", "goobler", "hawser", "launchpad",
+	"sable", "sapper", "sharkbite", "zerus"]
 ## Two Tracks: how long the first press waits for a second one.
 const DOUBLE_PRESS := 0.3
 
@@ -64,6 +83,8 @@ var _is_bot := false
 ## holds the R slot until it is over.
 var live := ""
 var _live_copy: AbilityData
+## Seconds since a borrowed ultimate was last doing something.
+var _quiet := 0.0
 ## Voyager id -> its kit as a guest here (as_kit). Kept for the match: what a
 ## recording left on the ground may outlast it.
 var _guests := {}
@@ -71,17 +92,48 @@ var _guests := {}
 var _choice_open := false
 
 
+## Whether Voyager `id`'s ultimate can be recorded.
 static func can_record(id: String) -> bool:
-	return CAN_RECORD.has(id)
+	return CAN_RECORD.any(func(track): return owner_of(track) == id)
 
 
-## Voyager `id`'s ultimate as its data has it.
-static func ultimate_of(id: String) -> AbilityData:
-	if not _ultimates.has(id):
-		for a in load("res://data/%s.tres" % id).abilities:
+## The Voyager whose ultimate a recording is.
+static func owner_of(track: String) -> String:
+	return track.get_slice(":", 0)
+
+
+## "R", or the key of its effects and icon for one of several.
+static func key_of(track: String) -> String:
+	return track.get_slice(":", 1) if track.contains(":") else "R"
+
+
+## The recording `who` leaves by casting `a`. An enemy Wiretap's Playback is the
+## ultimate it plays.
+static func track_of(who: Champion, a: AbilityData) -> String:
+	if a.has_meta(&"fx_key"):
+		var key := str(a.get_meta(&"fx_key"))
+		return key.trim_suffix(":R")
+	var id := who.data.id()
+	if a.brood_slot > 0:
+		return "%s:R%d" % [id, a.brood_slot]
+	return id + ":CR" if a.kind == "last_bite" else id
+
+
+## The recorded ultimate as its owner's data has it.
+static func ultimate_of(track: String) -> AbilityData:
+	if not _ultimates.has(track):
+		var d: ChampionData = load("res://data/%s.tres" % owner_of(track))
+		for a in d.abilities:
 			if a.key == "R":
-				_ultimates[id] = a
-	return _ultimates[id]
+				_ultimates[track] = a
+		match key_of(track):
+			"CR":
+				_ultimates[track] = _ultimates[track].form_variant
+			"R2":
+				_ultimates[track] = d.brood_variants[0]
+			"R3":
+				_ultimates[track] = d.brood_variants[3]
+	return _ultimates[track]
 
 
 # --------------------------------------------------------------- recording
@@ -92,9 +144,10 @@ func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
 	if a.key != "R":
 		_take_bite(who)
 		return
-	# An enemy Wiretap's Playback is the ultimate it plays.
-	var id := str(a.get_meta(&"fx_key", who.data.id() + ":R")).get_slice(":", 0)
-	if can_record(id):
+	var id := track_of(who, a)
+	if owner_of(id) in QUICK and not recordings.is_empty():
+		return
+	if CAN_RECORD.has(id):
 		record(id)
 		moment("passive", "passive", who, Vector3.INF, {"n": CAN_RECORD.find(id), "dur": pnum("sign")})
 	else:
@@ -147,13 +200,21 @@ func copy_of(id: String) -> AbilityData:
 	a.cost_label = ""
 	for field in ONE_USE:
 		a.set(field, ONE_USE[field])
+	var changes: Dictionary = ON_TAPE.get(id, {})
+	for field in changes:
+		a.set(field, changes[field])
 	shrink(a)
+	if a.cable_rules.has("collision_damage"):
+		a.cable_rules = a.cable_rules.duplicate()
+		a.cable_rules.collision_damage *= share()
+	if a.brood_slot > 0:
+		a.set_meta(&"brood", BROOD)
 	if a.is_kit():
 		for field in SHARED_NUMS.get(id, []):
 			a.kit_nums[field] = a.num(field) * share()
 	else:
 		a.kit_nums = _own.kit_nums
-	a.set_meta(&"fx_key", id + ":R")
+	a.set_meta(&"fx_key", owner_of(id) + ":" + key_of(id))
 	# Playback's tooltip reads its own numbers from here.
 	a.set_meta(&"own", _own)
 	return a
@@ -235,17 +296,31 @@ func _tracks() -> int:
 func _go_live(id: String, a: AbilityData) -> void:
 	live = id
 	_live_copy = a
+	_quiet = 0.0
 	if a.is_kit():
 		_hand_over(id, a)
+	elif owner_of(id) in WiretapLoan.IDS:
+		WiretapLoan.start(c, owner_of(id), a, share())
 
 
-func _still_running() -> bool:
-	return _guests.has(live) and _guests[live].playing()
+func _still_running(delta: float) -> bool:
+	if not c.is_borrower():
+		return _guests.has(live) and _guests[live].playing()
+	WiretapLoan.tick(c, c.borrowing, delta)
+	_quiet = 0.0 if WiretapLoan.running(c, c.borrowing) else _quiet + delta
+	return _quiet < LINGER
 
 
 func _end_live() -> void:
+	if c.is_borrower():
+		WiretapLoan.stop(c, c.borrowing)
 	live = ""
 	_live_copy = null
+
+
+## The file name of a recording's icon.
+static func icon_of(track: String) -> String:
+	return owner_of(track) + "_" + key_of(track).to_lower()
 
 
 ## Keeps the R slot in line with what is on tape. Runs on clients too.
@@ -261,7 +336,7 @@ func _sync_slot() -> void:
 		# A new rank or talent rebuilt the slot in the middle of it.
 		if now != _live_copy:
 			_live_copy.set_meta(&"tape", live + " runs")
-			_live_copy.set_meta(&"icon_id", live + "_r")
+			_live_copy.set_meta(&"icon_id", icon_of(live))
 			c.abilities["R"] = _live_copy
 		return
 	if _slot_busy():
@@ -276,7 +351,7 @@ func _sync_slot() -> void:
 		return
 	var a: AbilityData = copy_of(next) if swap else _own.duplicate()
 	a.set_meta(&"tape", want)
-	a.set_meta(&"icon_id", next + "_r")
+	a.set_meta(&"icon_id", icon_of(next))
 	if swap and a.is_kit():
 		_hand_over(next, a)
 	c.abilities["R"] = a
@@ -310,9 +385,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 		"W":
 			_run(a, "area", point)
 		"E":
-			c.apply_haste(a.move_speed_pct, 0.0, a.duration, true)
-			fast_until = Game.match_time + a.duration
-			Game.emit_fx("buffed", c, null, {"ability": a, "source": c})
+			fast_forward(a)
 		"R":
 			if active < recordings.size():
 				# Two Tracks before the second press could open: play at once.
@@ -325,6 +398,14 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 				noise.ap_ratio = a.num("static_nrg") * (1.0 + a.num("more"))
 				AbilityRunner.execute(c, noise, point)
 				moment("r_static", "R")
+
+
+## Fast Forward, for allies too while Cadence's Open Channel plays.
+func fast_forward(a: AbilityData) -> void:
+	fast_until = Game.match_time + a.duration
+	for u in [c] + CrewPassives.broadcast_allies(c, [c]):
+		u.apply_haste(a.move_speed_pct, 0.0, a.duration, true)
+		Game.emit_fx("buffed", u, null, {"ability": a, "source": c})
 
 
 ## One of the kit's abilities run by shared code of another kind.
@@ -391,6 +472,9 @@ func why_not(a: AbilityData, point: Vector3) -> String:
 
 
 func can_use(key: String, a: AbilityData) -> bool:
+	# The slot still holds the ultimate that is running: only its recast is left.
+	if key == "R" and live != "" and c._recast_until.get("R", 0.0) <= Game.match_time:
+		return false
 	var k := _guest()
 	return k == null or k.can_use(key, a)
 
@@ -403,7 +487,7 @@ func move_locked() -> bool:
 func tick(delta: float) -> void:
 	for k in _guests.values():
 		k.tick(delta)
-	if live != "" and not _still_running():
+	if live != "" and not _still_running(delta):
 		_end_live()
 	while recordings.size() > _tracks():
 		recordings.pop_front()
@@ -522,6 +606,8 @@ func bot(ai, hp_ratio: float) -> bool:
 			return c.cast("E", c.global_position)
 		if recordings.is_empty() and c.can_cast("R") and _in_static(foe.global_position) >= 2:
 			return c.cast("R", foe.global_position)
+		if _bot_play(ai, foe, dist, hp_ratio):
+			return true
 		if dist <= c.abilities.W.cast_range and c.can_cast("W"):
 			return c.cast("W", ai._predict(c.abilities.W.delay))
 		if dist <= q.cast_range - 0.3 and c.can_cast("Q"):
@@ -529,6 +615,41 @@ func bot(ai, hp_ratio: float) -> bool:
 	elif foe.is_proc_target() and dist <= c.abilities.Q.cast_range - 0.3 and c.mana > c.max_mana * 0.6 and c.can_cast("Q"):
 		return c.cast("Q", foe.global_position)
 	return _bot_listen(ai, hp_ratio)
+
+
+## Plays a recording that only its owner's bot knows how to use. The shared bot
+## (BotAI) plays the others once they are in the slot.
+func _bot_play(ai, foe, dist: float, hp_ratio: float) -> bool:
+	if live == "gemini" and hp_ratio < 0.25 and is_instance_valid(c.gemini.half):
+		return c.cast("R", c.gemini.half.global_position)
+	var r: AbilityData = c.abilities.R
+	if recordings.is_empty() or live != "" or not r.has_meta(&"fx_key") or not c.can_cast("R"):
+		return false
+	var id := owner_of(recordings[active])
+	if not r.is_kit() and not id in BOT_PLAYS:
+		return false
+	if id == "knell":
+		return _bot_call_back(r)
+	var own_spot := r.cast_range <= 0.0
+	var reach := minf(maxf(r.cast_range, r.radius) if maxf(r.cast_range, r.radius) > 0.0 else c.attack_range, 10.0)
+	if dist > reach or hp_ratio < (0.45 if r.is_mobility() else 0.2):
+		return false
+	var at: Vector3 = c.global_position if own_spot else ai._predict(r.delay + (dist / r.speed if r.speed > 0.0 else 0.0))
+	return AbilityRunner.why_no_target(c, r, at) == "" and c.cast("R", at)
+
+
+## Call Back: a fallen ally's light in reach, else an ally who is badly hurt.
+func _bot_call_back(r: AbilityData) -> bool:
+	var spots := []
+	for light in as_kit("knell").lights():
+		spots.append(light.global_position)
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and u.alive and u.team == c.team and u.hp < u.max_hp * 0.4:
+			spots.append(u.global_position)
+	for at in spots:
+		if Game.flat_dist(c.global_position, at) <= r.cast_range and AbilityRunner.why_no_target(c, r, at) == "" and c.cast("R", at):
+			return true
+	return false
 
 
 ## Enemy Voyagers a line of static toward `point` would cross.
@@ -613,7 +734,7 @@ func _apply_live(id: String) -> void:
 		if _own == null:
 			_sync_slot()
 		var a: AbilityData = c.abilities["R"]
-		_go_live(id, a if a.get_meta(&"fx_key", "") == id + ":R" else copy_of(id))
+		_go_live(id, a if str(a.get_meta(&"tape", "")).begins_with(id + " ") and a.has_meta(&"fx_key") else copy_of(id))
 
 
 func present(delta: float) -> void:
