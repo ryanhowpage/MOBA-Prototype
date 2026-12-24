@@ -115,7 +115,20 @@ func _begin() -> void:
 	var before := play.get_global_rect()
 	Display.set_menu_background(Display.MENU_BG_CLIPS)
 	await _frames(3)
-	_check(menu.get_node_or_null("KeyArt") is MenuKeyArt, "Fight Clips swaps in the clip background")
+	var art := menu.get_node_or_null("KeyArt") as MenuKeyArt
+	_check(art != null, "Fight Clips swaps in the clip background")
+	if art != null:
+		art.set_process(false)
+		var bottom := art.get_child(art._band.get_index() + 1) as TextureRect
+		_check(bottom != null and art.clip_count() > 0, "Fight Clips has a bottom shade and a playable clip")
+		if bottom != null and art.clip_count() > 0:
+			for change in range(1, 5):
+				art._next()
+				var front := art._front.get_index()
+				_check(art._back.get_index() < front and front < art._band.get_index()
+					and front < bottom.get_index() and front < art._caption.get_index(),
+					"Fight Clips change %d keeps the new clip above the old one and below both shades and the caption" % change)
+				await get_tree().create_timer(MenuKeyArt.FADE + 0.1).timeout
 	_check(not is_instance_valid(scene) or scene.is_queued_for_deletion(), "the 3D scene is freed")
 	Display.set_menu_background(Display.MENU_BG_3D)
 	await _frames(3)
