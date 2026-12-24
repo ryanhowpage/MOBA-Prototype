@@ -1341,7 +1341,7 @@ func (s *service) rankedTop(w http.ResponseWriter, r *http.Request) error {
 // rankedRoster tells a match server who plays where. The server asks again
 // every half minute (data/ranked_rules.tres), which shows it is still running.
 func (s *service) rankedRoster(w http.ResponseWriter, r *http.Request) error {
-	if !s.gameServer(remote(r)) {
+	if !s.matchServer(remote(r)) {
 		return fail(403, "forbidden", "A registered game server is required.")
 	}
 	id := r.PathValue("match")
@@ -1407,7 +1407,7 @@ func (s *service) rankedRoster(w http.ResponseWriter, r *http.Request) error {
 // players named lose a few points and wait. When a match emptied out, those
 // who were away long enough count as leavers. Nobody else's rating changes.
 func (s *service) rankedCancel(w http.ResponseWriter, r *http.Request) error {
-	if !s.gameServer(remote(r)) {
+	if !s.matchServer(remote(r)) {
 		return fail(403, "forbidden", "A registered game server is required.")
 	}
 	var input struct {

@@ -171,9 +171,9 @@ How it works:
 - It installs itself with `deploy/server/cloud-init-extra.sh`, which must be on the channel's branch (or in the storage, once that is in use), together with a published build. It may report as soon as its address is known; it needs no line in `ACCOUNTS_SERVER_IPS`.
 - It only plays matches from the queue: everybody else is refused. The always-on servers get matches first.
 - Vultr bills every hour begun, so a free server stays until minute `remove_at_minute` of its paid hour and is deleted then if nobody waits. It is never deleted while a match is live or being accepted.
-- One that isn't up after `boot_minutes`, or stays silent for `lost_minutes` outside a match, is deleted too. The next order waits `retry_minutes` after a failure.
-- No new server is ordered once this month's hours reach `month_dollars`. Servers already running finish their matches, so the total can end slightly above it.
-- Every five minutes the list is compared with Vultr's. Only servers with the tag `relay-extra` and a matching label are ever deleted.
+- One that isn't up after `boot_minutes`, or is neither free nor sends anything about a match for `lost_minutes`, is deleted too. The next order waits `retry_minutes` after a failure.
+- No new server is ordered once this month's hours reach `month_dollars`. A free server is then deleted at the end of its paid hour even if players wait. Only matches still being played can take the total above it.
+- Every five minutes the list is compared with Vultr's. Only servers whose label is on our list, or that have both the tag `relay-extra` and such a label, are ever deleted.
 
 `/admin/servers` shows each one with how long it took to start, its hours and its cost, and has a button that rents one DEV server as a test. The test button needs the key but not the limit. Set `dollars_per_hour` together with `plan`; it is only used for these sums. Replays and logs of an extra server are deleted with it.
 

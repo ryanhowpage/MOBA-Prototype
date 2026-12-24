@@ -23,7 +23,7 @@ type fakeVultr struct {
 	posts   int
 	refuse  bool // answers 400
 	lose    bool // creates the server, but the answer gets lost
-	noIP    bool
+	noTag   bool // forgets the tags
 }
 
 func (v *fakeVultr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,6 +58,9 @@ func (v *fakeVultr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		data, _ := base64.StdEncoding.DecodeString(in.Data)
 		x := vultrInstance{ID: fmt.Sprint("id-", v.posts), IP: "0.0.0.0", Label: in.Label, Tags: in.Tags}
+		if v.noTag {
+			x.Tags = nil
+		}
 		v.list[x.ID], v.data[x.ID] = x, string(data)
 		if v.lose {
 			w.WriteHeader(502)
@@ -68,10 +71,8 @@ func (v *fakeVultr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		respond(w, 404, map[string]any{"error": "instance not found", "status": 404})
 	case r.Method == "GET":
 		x := v.list[id]
-		if !v.noIP {
-			x.IP = "192.0.2." + fmt.Sprint(100+len(strings.TrimPrefix(id, "id-"))+v.posts)
-			v.list[id] = x
-		}
+		x.IP = "192.0.2." + fmt.Sprint(100+len(strings.TrimPrefix(id, "id-"))+v.posts)
+		v.list[id] = x
 		respond(w, 200, map[string]any{"instance": x})
 	case r.Method == "DELETE":
 		v.deletes = append(v.deletes, id)
@@ -478,5 +479,69 @@ func TestExtraAdmin(t *testing.T) {
 	f.pass(51*time.Minute, func() { f.fromAny(ip) })
 	if x := f.only(); x.State != extraGone || x.Note != "not_needed" || x.hours(0, 0) != 1 {
 		t.Fatalf("%+v", x)
+	}
+}
+
+// A server is kept while it reports about a match, even one that this service
+// gave up on after a gap in contact or because it runs so long.
+func TestExtraExpiredMatch(t *testing.T) {
+	f := extraSetup(t, 2, 1)
+	f.queueUnranked(0, 1)
+	f.pass(time.Minute, nil)
+	ip := f.only().IP
+	f.from(ip, 200)
+	f.extra()
+	now := f.time.Unix()
+	if _, e := f.s.db.Exec("INSERT INTO ranked_matches(id,channel,season,state,created_at,seen_at,address) VALUES('m','dev',0,'live',?,?,?)", now, now, ip+":7778"); e != nil {
+		t.Fatal(e)
+	}
+	beat := func() {
+		r := httptest.NewRequest("GET", "/v1/ranked/matches/m", nil)
+		r.RemoteAddr = ip + ":4000"
+		f.s.routes().ServeHTTP(httptest.NewRecorder(), r)
+	}
+	f.pass(270*time.Second, nil) // no contact
+	var state string
+	if e := f.s.db.QueryRow("SELECT state FROM ranked_matches WHERE id='m'").Scan(&state); e != nil || state != "expired" {
+		t.Fatal(state, e)
+	}
+	f.pass(3*time.Hour, beat)
+	if x := f.only(); x.State != extraReady {
+		t.Fatalf("deleted during a match: %+v", x)
+	}
+	f.pass(6*time.Minute, nil)
+	if x := f.only(); x.State != extraGone || x.Note != "lost" {
+		t.Fatalf("kept after it went silent: %+v", x)
+	}
+}
+
+// Past the month's limit a free server goes even if players still wait.
+func TestExtraMonthLimitStops(t *testing.T) {
+	f := extraSetup(t, 2, 1)
+	f.s.rules.Extra.MonthDollars = 0.05
+	f.s.rules.Unranked.BotsAfterSeconds = 1 << 40 // these two never get a match
+	f.queueUnranked(0, 1)
+	f.pass(time.Minute, nil)
+	ip := f.only().IP
+	f.pass(3*time.Hour, func() { f.fromAny(ip) })
+	x := f.only()
+	spent, _ := f.s.extraSpent(f.time.Unix())
+	if x.State != extraGone || x.Note != "month_limit" || x.hours(0, 0) != 2 || spent > 0.05 || f.v.posts != 1 {
+		t.Fatalf("%+v spent %f, %d orders", x, spent, f.v.posts)
+	}
+}
+
+// A server whose tag got lost at Vultr is still tracked and deleted.
+func TestExtraWithoutTag(t *testing.T) {
+	f := extraSetup(t, 2, 1)
+	f.v.noTag = true
+	f.queueUnranked(0, 1)
+	f.pass(10*time.Minute, nil)
+	if x := f.only(); x.State != extraStarting {
+		t.Fatalf("lost track of it: %+v", x)
+	}
+	f.pass(6*time.Minute, nil)
+	if x := f.only(); x.State != extraGone || x.Note != "never_ready" || len(f.v.list) != 1 {
+		t.Fatalf("still rented: %+v", x)
 	}
 }

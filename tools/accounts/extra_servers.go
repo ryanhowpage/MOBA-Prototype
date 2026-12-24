@@ -47,7 +47,8 @@ const (
 )
 
 // Everything this service rents carries the tag and a label that starts with
-// it. It never deletes a server without both.
+// it. It only deletes a server whose label is on its list, or one that has
+// both.
 const extraTag = "relay-extra"
 
 const extraOS = "Ubuntu 24.04 LTS x64"
@@ -85,6 +86,9 @@ type extraServers struct {
 	sweep   int64            // next comparison with Vultr's own list
 	started int64
 	warned  int64
+
+	heardMu sync.Mutex // taken last, holds nothing else
+	heard   map[string]int64
 }
 
 type extraServer struct {
@@ -95,7 +99,7 @@ type extraServer struct {
 
 func (s *service) openExtra() error {
 	now := s.now().Unix()
-	s.extra = &extraServers{api: "https://api.vultr.com", client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, since: map[string]int64{}, alive: map[string]int64{}, started: now}
+	s.extra = &extraServers{api: "https://api.vultr.com", client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, since: map[string]int64{}, alive: map[string]int64{}, heard: map[string]int64{}, started: now}
 	_, e := s.db.Exec(extraSchema)
 	return e
 }
@@ -110,6 +114,27 @@ func (s *service) gameServer(ip string) bool {
 	}
 	channel, _ := s.extraAt(ip)
 	return channel != ""
+}
+
+// matchServer is gameServer for calls about a match. They show that a rented
+// server is still playing one, even one this service has given up on.
+func (s *service) matchServer(ip string) bool {
+	if s.cfg.servers[ip] {
+		return true
+	}
+	if !s.gameServer(ip) {
+		return false
+	}
+	s.extra.heardMu.Lock()
+	defer s.extra.heardMu.Unlock()
+	s.extra.heard[ip] = s.now().Unix()
+	return true
+}
+
+func (s *service) heardAt(ip string) int64 {
+	s.extra.heardMu.Lock()
+	defer s.extra.heardMu.Unlock()
+	return s.extra.heard[ip]
 }
 
 // extraAt finds the rented server with this address, "" if there is none.
@@ -138,9 +163,8 @@ type vultrInstance struct {
 	Tags  []string `json:"tags"`
 }
 
-func (v vultrInstance) ours() bool {
-	return slices.Contains(v.Tags, extraTag) && strings.HasPrefix(v.Label, extraTag+"-")
-}
+func (v vultrInstance) labeled() bool { return strings.HasPrefix(v.Label, extraTag+"-") }
+func (v vultrInstance) tagged() bool  { return slices.Contains(v.Tags, extraTag) }
 
 // vultrError is an answer that says no. Any other error leaves open whether
 // the call did something.
@@ -200,7 +224,8 @@ func (s *service) vultr(ctx context.Context, method, path string, in, out any) e
 	return json.Unmarshal(b, out)
 }
 
-// vultrOurs lists the servers this service rented, by label.
+// vultrOurs lists the servers with one of our labels. It reads the whole
+// account, so a server whose tag got lost is still found.
 func (s *service) vultrOurs(ctx context.Context) (map[string]vultrInstance, error) {
 	out, cursor := map[string]vultrInstance{}, ""
 	for range 20 {
@@ -208,14 +233,14 @@ func (s *service) vultrOurs(ctx context.Context) (map[string]vultrInstance, erro
 			Instances []vultrInstance `json:"instances"`
 			Meta      struct{ Links struct{ Next string } }
 		}
-		if e := s.vultr(ctx, "GET", "/v2/instances?"+url.Values{"tag": {extraTag}, "per_page": {"100"}, "cursor": {cursor}}.Encode(), nil, &page); e != nil {
+		if e := s.vultr(ctx, "GET", "/v2/instances?"+url.Values{"per_page": {"100"}, "cursor": {cursor}}.Encode(), nil, &page); e != nil {
 			return nil, e
 		}
 		if page.Instances == nil {
 			return nil, errors.New("Vultr sent no server list")
 		}
 		for _, v := range page.Instances {
-			if v.ours() {
+			if v.labeled() {
 				out[v.Label] = v
 			}
 		}
@@ -257,7 +282,7 @@ func (s *service) vultrDelete(ctx context.Context, id, label string) error {
 	if e != nil {
 		return e
 	}
-	if got.Instance.ID != id || got.Instance.Label != label || !got.Instance.ours() {
+	if got.Instance.ID != id || got.Instance.Label != label || !got.Instance.labeled() {
 		return fmt.Errorf("server %s isn't the rented server %s, so it was left alone", id, label)
 	}
 	if e = s.vultr(ctx, "DELETE", "/v2/instances/"+url.PathEscape(id), nil, nil); isStatus(e, 404) {
@@ -531,6 +556,9 @@ func (s *service) extraStep(ctx context.Context, x *extraServer, now int64) erro
 	}
 	x.State, x.Ended = extraGone, now
 	delete(s.extra.alive, x.Label)
+	s.extra.heardMu.Lock()
+	delete(s.extra.heard, x.IP)
+	s.extra.heardMu.Unlock()
 	log.Printf("extra server %s: deleted (%s), %.0f hours", x.Label, x.Note, x.hours(0, now))
 	return s.saveExtra(x)
 }
@@ -571,14 +599,22 @@ func (s *service) extraDone(x *extraServer, now int64) (why string, e error) {
 	if busy || free {
 		s.extra.alive[x.Label] = now
 	}
-	need, _ := s.extraNeed(x.Channel, now)
 	switch {
 	case busy:
 	case free:
-		if need == 0 && (now-x.Created)%3600 >= rules.RemoveAtMinute*60 {
-			why = "not_needed"
+		if (now-x.Created)%3600 < rules.RemoveAtMinute*60 {
+			break // this hour is paid
 		}
-	case now-max(s.extra.alive[x.Label], x.Ready, s.extra.started) >= rules.LostMinutes*60:
+		spent, e := s.extraSpent(now)
+		if e != nil {
+			return "", e
+		}
+		if need, _ := s.extraNeed(x.Channel, now); need == 0 {
+			why = "not_needed"
+		} else if spent+x.Price > rules.MonthDollars {
+			why = "month_limit" // even if players wait
+		}
+	case now-max(s.extra.alive[x.Label], s.heardAt(x.IP), x.Ready, s.extra.started) >= rules.LostMinutes*60:
 		why = "lost"
 	}
 	if why != "" {
@@ -637,6 +673,10 @@ func (s *service) extraSweep(ctx context.Context, now int64) error {
 		failed = errors.Join(failed, s.saveExtra(x))
 	}
 	for label, v := range theirs {
+		if !v.tagged() {
+			log.Printf("extra server %s: not on our list and without our tag, so it was left alone: check it at Vultr", label)
+			continue
+		}
 		log.Printf("extra server %s: not on our list, deleting it", label)
 		failed = errors.Join(failed, s.vultrDelete(ctx, v.ID, label))
 	}
