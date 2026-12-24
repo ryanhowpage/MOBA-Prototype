@@ -122,8 +122,12 @@ func _test_catalog() -> void:
 		if seen.has(sig):
 			dupes.append("%s = %s" % [k, seen[sig]])
 		seen[sig] = k
-		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not AbilityFx.GROUNDS.has(r[3])) \
-				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not r[5] in AbilityFx.SHAPES):
+		var kit := FxKit.of(k)
+		var own_ground: bool = kit != null and r[3] in kit.grounds
+		var own_shape: bool = kit != null and r[5] in kit.shapes
+		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not own_ground and not AbilityFx.GROUNDS.has(r[3])) \
+				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not own_shape and not r[5] in AbilityFx.SHAPES) \
+				or (r[4] == "kit" and not own_ground and (kit == null or kit.plain)):
 			bad.append(k)
 	_check(dupes.is_empty(), "all %d recipes are different %s" % [FxCatalog.RECIPES.size(), dupes])
 	_check(bad.is_empty(), "every recipe uses a known motif, ground, form and shape %s" % [bad])
@@ -403,6 +407,16 @@ func _test_statuses() -> void:
 		await _frames(2)
 		_set_status(who, id, true)
 		await _frames(2)
+		if id in StatusFx.MARKS:
+			await _wait(0.1)
+			# Marks stand on the unit with their count (MarkFx).
+			var kind: String = {"flocked": "flock", "shredded": "shred"}[id]
+			var marks: MarkFx = fx.get_node_or_null("MarkFx")
+			_check(marks != null and marks.count_of(kind) > 0, "%s stands on the unit, one piece per stack" % id)
+			_set_status(who, id, false)
+			await _wait(0.1)
+			_check(marks != null and marks.count_of(kind) == 0, "%s goes when it ends" % id)
+			continue
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:

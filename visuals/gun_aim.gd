@@ -46,22 +46,9 @@ const ROWS := {
 		"guns": [{"node": "_rifle", "barrel": DOWN, "arm": "arm_r", "other": "arm_l"}],
 		"casts": {"Q": [0.3, 0.45], "R": [0.3, 0.55]},
 	},
-	"goobler": {
-		"guns": [{"node": "_launcher", "barrel": DOWN, "arm": "arm_r"}],
-		"casts": {"Q": [0.07, 0.13]},
-	},
 	"truss": {
 		"guns": [{"node": "_driver", "barrel": FORWARD}],
 		"casts": {},
-	},
-	"drydock": {
-		"guns": [{"node": "hand_r", "barrel": DOWN, "arm": "arm_r", "other": "arm_l"}],
-		"casts": {"Q": [0.05, 0.1]},
-		"attack": false,
-	},
-	"spall": {
-		"guns": [{"node": "_gun", "barrel": FORWARD}],
-		"casts": {"Q": [0.05, 0.1]},
 	},
 	"tachyon": {
 		"guns": [

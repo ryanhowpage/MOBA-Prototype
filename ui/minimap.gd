@@ -15,8 +15,10 @@ extends Control
 const MARGIN := Vector2(4.0, 4.0)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GROUND := Color(0.06, 0.06, 0.12)
-const COL_LANE := Color("222C42")
+const COL_GROUND := DarkRelay.VOID
+const COL_LANE := DarkRelay.HULL
+## How much of the fog shade (ui/minimap_fog.gd) goes over the painted art.
+const ART_FOG := 0.8
 const SWEEP_SECONDS := 4.0
 ## How long the ring marking a minimap move order stays (seconds).
 const MOVE_MARK_SECONDS := 0.6
@@ -36,16 +38,25 @@ var _dragging_camera := false
 var _steering := false
 var _move_mark := Vector2.ZERO
 var _move_mark_left := 0.0
+## Painted art of the map in play (ui/minimap_art.gd); null draws the map.
+var _art: Texture2D = null
+## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
+var _fog := MinimapFog.new()
+var _fog_on := false
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	world_half = Game.map_half + MARGIN
+	_art = MinimapArt.for_current_map(world_half)
+	# The art is bigger than the minimap: sample its mipmaps so it stays smooth.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(delta: float) -> void:
 	_move_mark_left = maxf(0.0, _move_mark_left - delta)
+	_fog_on = _fog.update(delta, world_half)
 	# A release outside the window (or a lost focus) never reaches _gui_input.
 	if _dragging_camera and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_camera_drag()
@@ -141,8 +152,19 @@ func _visible(u) -> bool:
 
 func _draw() -> void:
 	var scale_x := size.x / (world_half.x * 2.0)
-	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	var pits: Dictionary = Game.map_info.get("pits", {})
+	if _art != null:
+		# The painted map already shows the deck, river, lanes, rocks and walls.
+		draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
+	else:
+		_draw_ground(scale_x, pits)
+	_draw_marks(scale_x, pits)
+
+
+## The drawn map, when there is no painted art: flat ground, the deck or
+## river, lanes, rocks and walls.
+func _draw_ground(scale_x: float, pits: Dictionary) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	var layout_in_play = Game.map_info.get("layout")
 	# Triangle (3v3v3): the deck's outline instead of a river.
 	if layout_in_play is TriangleLayout:
@@ -174,6 +196,10 @@ func _draw() -> void:
 		var ww := maxf(1.5, Game.walls.half * 2.0 * scale_x)
 		for w in Game.walls.segments:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
+
+
+## Everything over the ground: pits, camps, fog, units, pings, the camera box.
+func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	# Objective pits.
 	var pit_spots: Array = []
 	for key in ["salvage", "relay"]:
@@ -197,9 +223,13 @@ func _draw() -> void:
 		var c := to_map(camp.global_position)
 		var r := 3.0 if camp.is_major else 2.0
 		if camp.is_alive():
-			draw_circle(c, r, Color(Game.NEUTRAL_COLOR, 0.75))
+			draw_circle(c, r, Color(Game.neutral_color(), 0.75))
 		else:
-			draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
+			draw_arc(c, r, 0.0, TAU, 10, Color(Game.neutral_color(), 0.35), 1.0)
+	# Fog of war: unseen ground is shaded, under every mark.
+	if _fog_on and _fog.texture != null:
+		# A lighter shade over the painted art, so unseen ground still shows it.
+		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, ART_FOG if _art != null else 1.0))
 	# Fountains.
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})
@@ -225,7 +255,7 @@ func _draw() -> void:
 			draw_rect(r, Color(0, 0, 0), false, 1.0)
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
-			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), DarkRelay.SIGNAL)
 		elif "is_ward" in u and u.is_ward:
 			_diamond(p, 4.0, Color(1.0, 0.9, 0.4) if u.team == champ_team() else col)
 		else:
@@ -268,7 +298,14 @@ func champ_team() -> int:
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
 	if c.carried_cell != null and is_instance_valid(c.carried_cell):
-		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
+		draw_arc(p, PORTRAIT_RADIUS + 4.0, 0.0, TAU, 20, c.carried_cell.color(), 2.0)
+	var tex: Texture2D = AbilityIcons.portrait(c.data) if c.get("data") is ChampionData else null
+	if tex != null:
+		# The Voyager's face in a team-colored ring (white ring for you).
+		draw_circle(p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+		draw_circle(p, PORTRAIT_RADIUS + 1.5, _team_color(c.team))
+		draw_colored_polygon(_circle_points(p, PORTRAIT_RADIUS), Color(1, 1, 1), _circle_uvs(), tex)
+		return
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	draw_circle(p, 5.0, _team_color(c.team))
 	var font := get_theme_default_font()
@@ -326,3 +363,26 @@ func _draw_sweep() -> void:
 	for i in 6:
 		var a := 0.22 * (1.0 - i / 6.0)
 		draw_line(Vector2(x - i * 3.0, 0), Vector2(x - i * 3.0, size.y), Color(DarkRelay.UI_LINE, a), 2.0)
+
+
+## Radius (px) of a Voyager portrait on the minimap.
+const PORTRAIT_RADIUS := 8.0
+const _CIRCLE_SIDES := 18
+static var _uvs := PackedVector2Array()
+
+
+func _circle_points(center: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in _CIRCLE_SIDES:
+		var a := TAU * i / _CIRCLE_SIDES
+		pts.append(center + Vector2(cos(a), sin(a)) * r)
+	return pts
+
+
+static func _circle_uvs() -> PackedVector2Array:
+	if _uvs.is_empty():
+		for i in _CIRCLE_SIDES:
+			var a := TAU * i / _CIRCLE_SIDES
+			# A little zoomed in, so the face fills the circle.
+			_uvs.append(Vector2(0.5, 0.45) + Vector2(cos(a), sin(a)) * 0.42)
+	return _uvs

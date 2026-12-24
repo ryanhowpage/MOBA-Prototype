@@ -154,17 +154,6 @@ const ROWS := {
 				"power": [0.55, 0.0, 0.5, 0.6, 0.5]},
 		],
 	},
-	"crucible": {
-		"fx": [
-			# Molten metal in the ladles and behind the grill.
-			{"kind": "flame", "each": ["hand_l", "hand_r"], "at": Vector3(0, -0.12, 0.04), "n": 3, "ring": 0.07, "size": Vector3(0.2, 0.34, 1), "up": 1.0, "col": FIRE,
-				"power": [0.7, 0.0, 0.5, 0.4, 0.5]},
-			{"kind": "mote", "each": ["hand_l", "hand_r"], "at": Vector3(0, -0.12, 0.04), "n": 4, "ring": 0.06, "size": Vector3(0.035, 0.5, 0.2), "up": -0.5, "col": SPARKS,
-				"power": [0.4, 0.1, 0.5, 0.8, 1.0], "set": {"life": 0.9}},
-			{"kind": "gas", "on": "torso", "at": Vector3(0, 0.55, 0.27), "dir": Vector3(0, 0.6, 0.35), "n": 5, "ring": 0.1, "size": Vector3(0.16, 0.55, 0.3), "up": 0.9,
-				"col": ["7A2606", "FF8A2A", "FFE08AB0"], "power": [0.6, 0.0, 0.1, 0.2, 0.9], "set": {"life": 1.0, "dense": 0.3, "glow": 0.85}},
-		],
-	},
 	"drogue": {
 		"fx": [
 			{"kind": "gas", "each": ["leg_l", "leg_r"], "at": Vector3(0, -0.66, -0.08), "dir": Vector3(0, 0.7, -0.4), "n": 5, "size": Vector3(0.1, 0.7, 0.36), "up": 0.9,
@@ -193,12 +182,6 @@ const ROWS := {
 			{"kind": "orb", "on": "_lamp", "scaled": true, "size": Vector3(0.15, 0, 0), "extra": 0.9, "col": ["8FA0D8", "D4DEFF", "FFFFFF"], "power": [0.9, 0.0, 0.2, 0.3, 0.6]},
 		],
 	},
-	"lodestar": {
-		"fx": [
-			{"kind": "orb", "on": "_star", "scaled": true, "size": Vector3(0.14, 0, 0), "extra": 1.3, "col": SUN, "power": [0.9, 0.0, 0.3, 0.3, 0.6]},
-			{"kind": "mote", "on": "_star", "n": 7, "size": Vector3(0.04, 0.35, 0.34), "up": -0.4, "col": SUN, "power": [0.6, 0.0, 0.2, 0.3, 0.9], "set": {"life": 1.2}},
-		],
-	},
 	"orrery": {
 		"fx": [
 			{"kind": "orb", "on": "torso", "at": Vector3(0, 0.38, 0.17), "size": Vector3(0.13, 0, 0), "extra": 0.8, "col": SUN, "power": [0.9, 0.0, 0.2, 0.3, 0.5]},
@@ -219,21 +202,6 @@ const ROWS := {
 			# Cold nitrogen thrusters: a hard white jet that turns to mist.
 			{"kind": "jet", "each": ["_vents[0]", "_vents[1]"], "at": Vector3(0, -0.09, 0), "size": Vector3(0.17, 0.32, 1), "grow": 0.5, "of": "*", "most": 2.0, "col": ["8FB0DC", "DCEBFF", "FFFFFF"], "power": [0.9]},
 			{"kind": "gas", "each": ["_vents[0]", "_vents[1]"], "n": 5, "size": Vector3(0.09, 0.6, 0.32), "of": "*", "most": 1.6, "col": ["B4C6DA", "F4FAFF", "FFFFFF00"], "power": [0.8], "set": {"life": 0.8, "dense": 0.5}},
-		],
-	},
-	"goobler": {
-		"hide": ["_jets[0]", "_jets[1]", "_jets[2]", "_jets[3]"],
-		"fx": [
-			{"kind": "jet", "each": ["_jets[0]", "_jets[1]", "_jets[2]", "_jets[3]"], "at": Vector3(0, -0.08, 0), "size": Vector3(0.18, 0.36, 1), "grow": 0.5, "of": "*", "most": 1.9,
-				"paint": "_jet_mat", "power": [0.9, 0.2, 0.0, 0.0, 0.2]},
-		],
-	},
-	"pickler": {
-		"fx": [
-			{"kind": "jet", "on": "_body", "at": Vector3(0.082, -0.075, -0.386), "dir": Vector3.FORWARD, "size": Vector3(0.12, 0.3, 1), "grow": 0.5, "col": GOLD_JET, "power": [0.6, 0.6, 0.0, 0.4, 0.8]},
-			{"kind": "jet", "on": "_body", "at": Vector3(-0.082, -0.075, -0.386), "dir": Vector3.FORWARD, "size": Vector3(0.12, 0.3, 1), "grow": 0.5, "col": GOLD_JET, "power": [0.6, 0.6, 0.0, 0.4, 0.8]},
-			{"kind": "orb", "on": "_body", "at": Vector3(0, 0.13, 0.055), "size": Vector3(0.12, 0, 0), "extra": 1.0, "paint": "_core_mat", "power": [0.9, 0.0, 0.3, 0.3, 0.5]},
-			{"kind": "mote", "on": "_body", "at": Vector3(0, 0.15, 0.055), "n": 5, "size": Vector3(0.035, 0.4, 0.15), "up": -0.4, "paint": "_core_mat", "power": [0.6, 0.0, 0.3, 0.3, 0.8]},
 		],
 	},
 	"parsec": {
@@ -289,12 +257,6 @@ const ROWS := {
 			{"kind": "flame", "each": ["_cap_l", "_cap_r"], "at": Vector3(0, 0.0, 0.035), "n": 2, "ring": 0.015, "size": Vector3(0.12, 0.26, 1), "up": 0.6, "col": FIRE, "power": [0.0, 0.0, 0.3, 0.5, 0.9]},
 		],
 	},
-	"drydock": {
-		"fx": [
-			{"kind": "mote", "on": "hand_r", "at": Vector3(0, -0.14, 0.02), "dir": Vector3(0, -0.6, 0.5), "n": 9, "size": Vector3(0.048, 0.45, 0.35), "up": 0.7, "col": ["FF9A1F", "FFD87A", "FFFFFF"],
-				"power": [0.35, 0.0, 0.4, 0.9, 1.2], "set": {"life": 0.5, "streak": 0.7}},
-		],
-	},
 	"comet": {
 		"hide": ["_coma", "_streamers[0]", "_streamers[1]", "_streamers[2]", "_streamers[3]", "_streamers[4]", "_streamers[5]", "_streamers[6]", "_streamers[7]", "_streamers[8]"],
 		"fx": [
@@ -344,32 +306,6 @@ const ROWS := {
 		"fx": [
 			{"kind": "gas", "each": ["leg_l", "leg_r"], "at": Vector3(0, -0.4, -0.1), "dir": Vector3(0, 0.5, -0.8), "n": 4, "size": Vector3(0.08, 0.5, 0.3), "up": 0.8, "col": STEAM,
 				"power": [0.0, 0.4, 0.5, 0.6, 0.9], "set": {"life": 0.9, "dense": 0.45}},
-		],
-	},
-	"spall": {
-		"hide": ["_dust[0]", "_dust[1]", "_dust[2]", "_dust[3]", "_dust[4]"],
-		"fx": [
-			# Violet ore dust out of the pack's vent, and off the round in the rifle.
-			{"kind": "gas", "on": "torso", "at": Vector3(0.082, 0.545, -0.222), "dir": Vector3(0.2, 0.45, -0.9), "n": 5, "size": Vector3(0.03, 0.42, 0.26), "up": 0.4, "paint": "_crystal_mat",
-				"power": [0.55, 0.1, 0.1, 0.5, 0.8], "set": {"life": 1.7, "dense": 0.4, "glow": 0.35}},
-			{"kind": "mote", "on": "torso", "at": Vector3(0.082, 0.545, -0.222), "dir": Vector3(0.2, 0.45, -0.9), "n": 7, "ring": 0.03, "size": Vector3(0.035, 0.45, 0.3), "up": 0.4, "paint": "_crystal_mat",
-				"power": [0.6, 0.2, 0.1, 0.5, 0.8], "set": {"life": 1.8}},
-			{"kind": "mote", "on": "_gun", "of": "_crystal", "at": Vector3(0, 0, 1.64), "n": 7, "ring": 0.04, "size": Vector3(0.04, 0.32, 0.22), "up": 0.5, "paint": "_crystal_mat",
-				"power": [0.8, 0.0, 0.5, 0.6, 0.6], "set": {"life": 1.1}},
-		],
-	},
-	"vigil": {
-		"fx": [
-			# The crystal grown down her arm sheds light.
-			{"kind": "mote", "on": "hand_r", "at": Vector3(0, -0.08, 0), "n": 12, "ring": 0.16, "size": Vector3(0.065, 0.5, 0.24), "up": 0.7, "paint": "_crystal_mat",
-				"power": [1.0, 0.0, 0.3, 0.6, 0.8], "set": {"life": 1.5}},
-			{"kind": "mote", "on": "arm_r", "at": Vector3(0, -0.3, 0), "n": 9, "ring": 0.17, "size": Vector3(0.055, 0.45, 0.2), "up": 0.7, "paint": "_crystal_mat",
-				"power": [0.9, 0.0, 0.2, 0.4, 0.6], "set": {"life": 1.7}},
-			{"kind": "gas", "on": "hand_r", "at": Vector3(0, -0.02, 0), "n": 5, "size": Vector3(0.12, 0.4, 0.34), "up": 0.8, "paint": "_crystal_mat",
-				"power": [0.5, 0.0, 0.1, 0.3, 0.6], "set": {"life": 1.8, "dense": 0.2, "glow": 0.5}},
-			# The watch lamp on her belt burns behind its cage.
-			{"kind": "flame", "on": "_lamp", "at": Vector3(-0.03, -0.142, -0.01), "n": 6, "ring": 0.04, "size": Vector3(0.058, 0.1, 1), "up": 1.0, "trail": 0.0, "col": FIRE, "power": [1.0, 0.0, 0.0, 0.1, 0.2]},
-			{"kind": "orb", "on": "_lamp", "at": Vector3(-0.03, -0.105, -0.01), "size": Vector3(0.12, 0, 0), "extra": 0.6, "col": SUN, "power": [0.6, 0.0, 0.0, 0.1, 0.2]},
 		],
 	},
 
@@ -432,21 +368,6 @@ const ROWS := {
 		"fx": [
 			{"kind": "orb", "on": "_gimbal", "size": Vector3(0.2, 0, 0), "extra": 1.0, "col": ["6A34B0", "C79AF0", "FFF6FF"], "power": [0.9, 0.0, 0.3, 0.3, 0.5]},
 			{"kind": "mote", "on": "_gimbal", "n": 7, "ring": 0.1, "size": Vector3(0.035, 0.5, 0.35), "up": -0.5, "col": ["6A34B0", "C79AF0", "FFF6FF"], "power": [0.6, 0.0, 0.2, 0.4, 0.9], "set": {"life": 1.4}},
-		],
-	},
-	"wane": {
-		"hide": ["_motes[0]", "_motes[1]", "_motes[2]", "_motes[3]", "_motes[4]", "_motes[5]"],
-		"fx": [
-			{"kind": "orb", "each": ["_motes[0]", "_motes[2]", "_motes[4]"], "size": Vector3(0.05, 0, 0), "extra": 1.2, "col": ["5A2BB8", "B08CFF", "F6F0FF"], "power": [0.9, 0.0, 0.1, 0.1, 0.4]},
-			{"kind": "mote", "each": ["_motes[0]", "_motes[2]", "_motes[4]"], "n": 5, "size": Vector3(0.032, 0.1, 0.1), "trail": 0.9, "col": ["5A2BB8", "B08CFF", "F6F0FF"], "power": [0.8], "set": {"life": 0.9}},
-		],
-	},
-	"hush": {
-		"hide": ["_static[0]", "_static[1]", "_static[2]", "_static[3]", "_static[4]", "_static[5]"],
-		"fx": [
-			{"kind": "arc", "on": "_cups[0]", "to": "_cups[1]", "at": Vector3(0, -0.12, 0.2), "to_at": Vector3(0, -0.12, 0.2), "size": Vector3(0.2, 0, 0), "col": ["1F9CA8", "8CF6FF", "F4FFFF"], "power": [0.45, 0.0, 0.3, 0.3, 0.8]},
-			{"kind": "mote", "on": "torso", "at": Vector3(0, 0.38, 0.26), "n": 9, "ring": 0.12, "size": Vector3(0.042, 0.3, 0.34), "up": 0.0, "col": ["1F9CA8", "8CF6FF", "FFFFFF"], "power": [0.8, 0.0, 0.3, 0.4, 0.9],
-				"set": {"life": 0.5, "streak": 0.8}},
 		],
 	},
 	"null": {

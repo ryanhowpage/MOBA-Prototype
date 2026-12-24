@@ -89,13 +89,6 @@ const ROWS := {
 		"casts": {"Q": [1.5, 0.3], "R": [2.2, 0.5]},
 	},
 	# A hook launcher: three charge coils between its rails.
-	"goobler": {
-		"guns": [{"node": "_launcher", "path": [Vector3(0, 0.05, 0.1), Vector3(0, -0.25, 0.1)],
-			"openings": [Vector3(0, 0.02, 0.1), Vector3(0, -0.05, 0.1), Vector3(0, -0.12, 0.1)],
-			"color": Color("FFD34D"), "shot": "slug", "radius": 0.055, "exit": 0.04}],
-		"dim": {"_coil_mat": 0.3},
-		"casts": {"Q": [1.6, 0.07]},
-	},
 	# A rivet driver: the arc runs up the grooves between the barrel's fins.
 	"truss": {
 		"guns": [{"node": "_driver", "path": [Vector3(0.062, -0.18, 0.33), Vector3(0.062, -0.18, 0.52)],
@@ -106,22 +99,8 @@ const ROWS := {
 	# A mining rifle: the light runs round the dark core between the shroud's
 	# five pale clamps, is hidden in the steel barrel, and shows again where
 	# the jaws hold the crystal. Mother Lode is lobbed with the muzzle up.
-	"spall": {
-		"guns": [{"node": "_gun", "path": [Vector3(0, 0, 0.42), Vector3(0, 0, 0.96), Vector3(0, 0, 1.0), Vector3(0, 0, 1.5), Vector3(0, 0, 1.6)],
-			"openings": [Vector3(0, 0, 0.527), Vector3(0, 0, 0.619), Vector3(0, 0, 0.711), Vector3(0, 0, 0.803), Vector3(0, 0, 0.91),
-				Vector3(0, 0, 1.56)],
-			"color": Color("CA9CFF"), "shot": "slug", "radius": [0.045, 0.045, 0.02, 0.02, 0.045], "exit": 0.07}],
-		"casts": {"Q": [1.7, 0.05], "R": [2.2, 0.09]},
-	},
 	# A bolt gun: past the six rivets of its drum and out of the spark guard.
 	# The basic attack is a weld by hand, so only the bolt lights it.
-	"drydock": {
-		"guns": [{"node": "hand_r", "path": [Vector3(0, -0.12, 0), Vector3(0, -0.3, 0)],
-			"openings": [Vector3(0, -0.178, 0), Vector3(0, -0.225, 0), Vector3(0, -0.265, 0)],
-			"color": Color("FFE93A"), "shot": "slug", "radius": 0.045, "bore": 0.028, "exit": 0.04}],
-		"attack": 0,
-		"casts": {"Q": [1.6, 0.05]},
-	},
 }
 
 

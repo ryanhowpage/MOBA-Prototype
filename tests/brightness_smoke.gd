@@ -1,7 +1,8 @@
 extends Node
 ## Headless test for the match lighting and the Brightness setting. Run:
 ##   godot --headless --path . res://tests/brightness_smoke.tscn
-## Checks the brighter default lighting (key 1.05, ambient 0.8, glow as before),
+## Checks the Lit Hull match lighting (map/map_look.gd: AgX, key, fill, ambient,
+## glow),
 ## that Display.set_brightness clamps to 70%..140% and saves, that a running
 ## match's environment follows the setting at once, and that the Settings
 ## panel (F10) has a Brightness slider wired to it.
@@ -54,10 +55,22 @@ func _run() -> void:
 	if envs.is_empty():
 		return
 	var env: Environment = envs[0].environment
-	_check(is_equal_approx(env.ambient_light_energy, 0.8), "ambient light is 0.8 (was 0.6)")
-	_check(is_equal_approx(env.glow_intensity, 0.9) and is_equal_approx(env.glow_hdr_threshold, 1.0), "glow is unchanged, so effects bloom the same")
-	var suns := get_tree().root.find_children("*", "DirectionalLight3D", true, false)
-	_check(suns.size() >= 1 and is_equal_approx(suns[0].light_energy, 1.05), "key light is 1.05 (was 0.85)")
+	_check(is_equal_approx(env.ambient_light_energy, MapLook.AMBIENT_ENERGY), "ambient light uses the map look's energy")
+	_check(env.tonemap_mode == Environment.TONE_MAPPER_AGX, "AgX tone mapping")
+	_check(env.glow_enabled and is_equal_approx(env.glow_intensity, 0.6) and is_equal_approx(env.glow_hdr_threshold, 1.3), "glow blooms only self-lit parts")
+	var suns: Array = []
+	var fills: Array = []
+	for l in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		(fills if l.name == "FillLight" else suns).append(l)
+	_check(suns.size() >= 1 and is_equal_approx(suns[0].light_energy, MapLook.KEY_ENERGY), "key light uses the map look's energy")
+	_check(fills.size() == 1 and not fills[0].shadow_enabled, "one shadowless cool fill light")
+	if not suns.is_empty():
+		var previous := Display.shadow_quality
+		Display.set_shadow_quality(0)
+		_check(not suns[0].shadow_enabled, "Off disables match shadows")
+		Display.set_shadow_quality(1)
+		_check(suns[0].shadow_enabled, "Low enables match shadows")
+		Display.set_shadow_quality(previous)
 	_check(env.adjustment_enabled and is_equal_approx(env.adjustment_brightness, 1.0), "default brightness is 100%")
 	Display.set_brightness(1.25)
 	_check(is_equal_approx(env.adjustment_brightness, 1.25), "the match follows the Brightness setting at once")

@@ -133,8 +133,6 @@ static func _own_rows(u: Champion, out: Array) -> void:
 				n = mini(n, full - 1)
 		if n > 0 and KINDS.has(id):
 			out.append([id, mini(n, full), full, left, u])
-		if u.sample_rush_stacks > 0 and u.sample_rush_left > 0.0:
-			out.append(["samples", u.sample_rush_stacks, maxi(p.sample_rush_max_stacks, 1), u.sample_rush_left, u])
 	var inv: Inventory = u.inventory
 	if inv == null:
 		return

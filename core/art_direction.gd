@@ -37,23 +37,23 @@ const VOYAGERS := {
 	"astronaut": "home", "capcom": "home", "summit": "home", "bivouac": "home", "rover": "home",
 	"epoch": "celestial", "solstice": "celestial", "equinox": "celestial", "orrery": "celestial",
 	"corona": "celestial", "umbra": "celestial", "tachyon": "celestial",
-	"flashpoint": "fire", "perihelion": "fire", "cinder": "fire", "drogue": "fire", "crucible": "fire",
-	"cordon": "light", "albedo": "light", "photon": "light", "lodestar": "light", "meridian": "light",
+	"flashpoint": "fire", "perihelion": "fire", "cinder": "fire", "drogue": "fire",
+	"cordon": "light", "albedo": "light", "photon": "light", "meridian": "light",
 	"cadence": "light", "vela": "light", "coupler": "light", "hawser": "light",
 	"keel": "officers", "vesper": "officers", "lagrange": "officers", "payload": "officers",
-	"rivet": "industry", "shear": "industry", "drydock": "industry", "regolith": "industry",
+	"rivet": "industry", "shear": "industry", "regolith": "industry",
 	"breach": "industry", "bulkhead": "industry", "ballast": "industry", "salvor": "industry",
 	"truss": "industry", "klaxon": "industry", "torque": "industry",
 	"magnetar": "gravity", "monolith": "gravity", "ferrite": "gravity", "accretor": "gravity",
 	"coil": "gravity", "kessler": "gravity", "roche": "gravity", "quasar": "gravity",
 	"oort": "ice", "comet": "ice", "rime": "ice", "gyre": "ice", "geyser": "ice",
 	"chorus": "signals", "ansible": "signals", "lumen": "signals", "ion": "signals",
-	"kite": "signals", "corvid": "signals",
+	"kite": "signals",
 	"beepis": "pilots", "redshift": "pilots", "strafe": "pilots", "parsec": "pilots",
-	"goobler": "pilots", "pickler": "pilots", "sharkbite": "pilots", "stowaway": "pilots",
+	"sharkbite": "pilots", "stowaway": "pilots",
 	"bloom": "robes", "drone_druid": "robes", "mirage": "robes",
-	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
-	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
+	"null": "nebula", "glass": "nebula", "sable": "nebula",
+	"zerus": "nebula",
 }
 
 ## Voyagers with their own hand-picked palette instead of the faction's
@@ -72,12 +72,8 @@ const OWN := {
 	# Dec 19 touch-up batch (19 Voyagers).
 	# Vael: each its own scheme instead of one shared flat purple.
 	"glass": [Color("4A4858"), Color("1E1C26"), Color("C9A8FF"), 0.9, Color("6FC2B4")],    # smoked glass, iridescent teal
-	"hush": [Color("6C6662"), Color("231F27"), Color("B48CFF"), 0.9, Color("D3CBBE")],     # warm-gray wraps, bone
 	"null": [Color("34414A"), Color("16161F"), Color("B48CFF"), 0.9, Color("C9CEDF")],     # void slate, silver
 	"sable": [Color("5A4A42"), Color("1E1A18"), Color("B48CFF"), 0.9, Color("BC9A62")],    # sable brown coat, brass
-	"spall": [Color("8C7C68"), Color("2A2530"), Color("B48CFF"), 0.9, Color("9A7ACF")],    # stone ochre, lilac shards
-	"vigil": [Color("3F6E78"), Color("1A2124"), Color("B48CFF"), 0.9, Color("E2DCCB")],    # deep teal, ivory
-	"wane": [Color("B6B2CC"), Color("2E2C44"), Color("B48CFF"), 0.9, Color("3E3D63")],     # moon-silver robe, midnight
 	# Flat single-color bodies.
 	"beepis": [Color("E6E2DC"), Color("2C2833"), Color("FFD166"), 0.45, Color("3FA7A0")],  # white, teal panels
 	"redshift": [Color("45404A"), Color("1E1B22"), Color("FFD166"), 0.45, Color("D9733B")], # charcoal, ember orange
@@ -96,7 +92,6 @@ const OWN := {
 	# Kestrel crew (Ryan 12/19): no longer all the same mustard yellow.
 	"rivet": [Color("6D6B64"), Color("2A2826"), Color("F2C230"), 0.2, Color("D9A62A")],    # warm steel, hazard yellow
 	"shear": [Color("6B4B35"), Color("2B2522"), Color("FFB347"), 0.2, Color("B79A6E")],    # leather apron, tan canvas
-	"drydock": [Color("6A6B3E"), Color("24251A"), Color("E9E2D0"), 0.2, Color("D8CFB4")],  # olive drab, cream
 	"regolith": [Color("8A5A3C"), Color("2E2420"), Color("E9E2D0"), 0.25, Color("8F8D86")], # rust ore, rock gray
 	"breach": [Color("3C3C3F"), Color("1A1A1C"), Color("F2C230"), 0.2, Color("E0B030")],   # charcoal, hazard yellow
 	"bulkhead": [Color("8E8C86"), Color("2C2B29"), Color("E9E2D0"), 0.15, Color("E07A2E")], # concrete, safety orange
@@ -110,10 +105,10 @@ const OWN := {
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
 const SURFACE := {
 	"parsec": "carbon", "rime": "quilt", "bloom": "linen", "zerus": "canvas", "comet": "frost",
-	"glass": "hex", "hush": "linen", "null": "hex", "sable": "canvas", "spall": "brushed",
-	"vigil": "brushed", "wane": "linen", "beepis": "carbon", "redshift": "carbon", "kite": "canvas",
+	"glass": "hex", "null": "hex", "sable": "canvas",
+	"beepis": "carbon", "redshift": "carbon", "kite": "canvas",
 	"kessler": "brushed", "payload": "canvas", "coil": "brushed", "equinox": "plates", "umbra": "hex",
-	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
+	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "regolith": "canvas",
 	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
 	"sharkbite": "scale", "flashpoint": "canvas",
 }

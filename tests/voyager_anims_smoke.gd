@@ -29,7 +29,7 @@ func _start() -> void:
 	for f in DirAccess.get_files_at("res://entities/models/"):
 		if f.ends_with(".gd") and f != "champion_model.gd" and ResourceLoader.exists("res://data/" + f.get_basename() + ".tres"):
 			ANIMATED.append(f.get_basename())
-	_check(ANIMATED.size() >= 33, "found %d Voyager models" % ANIMATED.size())
+	_check(ANIMATED.size() == 24, "found %d Voyager models" % ANIMATED.size())
 	for n in ANIMATED:
 		_test_model(n)
 	await _test_match()
@@ -163,9 +163,9 @@ func _test_match() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
-	var vd: ChampionData = load("res://data/vigil.tres")
+	var vd: ChampionData = load("res://data/breach.tres")
 	setup.blue_team = [vd]
-	setup.red_team = [load("res://data/corvid.tres")]
+	setup.red_team = [load("res://data/vesper.tres")]
 	Game.picked_champion = vd
 	Game.picked_team_size = 1
 	get_tree().change_scene_to_file("res://main.tscn")

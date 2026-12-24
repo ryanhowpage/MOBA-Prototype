@@ -35,10 +35,8 @@ const ROWS := {
 	"epoch": ["hand", FINGERS, 0.7],
 	"kessler": ["hand_r", Vector3(0, -0.08, 0.1), 1.1],
 	"orrery": ["hand", FINGERS, 1.0],
-	"wane": ["hand", FINGERS, 1.3],
 	"ansible": ["hand", FINGERS, 1.1],
 	"cadence": ["_lyre", Vector3(0, 0.2, 0), 1.2],
-	"lodestar": ["hand", FINGERS, 1.3],
 }
 ## The way a bolt's trail runs: Y along it, from the nose back.
 const BACK := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))

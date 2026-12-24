@@ -64,7 +64,6 @@ const MOTIFS := {
 	"gravity": {"tex": "ring", "tex2": "dot", "g": Vector3.ZERO, "size": 0.26, "life": 0.9, "speed": 0.6, "radial": -3.0, "grow": 0.3},
 	"void": {"tex": "dot", "tex2": "ring", "dark": true, "g": Vector3.ZERO, "size": 0.2, "life": 0.55, "speed": 1.6, "radial": -6.0},
 	"frost": {"tex": "flake", "tex2": "dot", "g": Vector3(0, -1.2, 0), "size": 0.17, "life": 1.0, "speed": 1.1, "spin": true},
-	"steam": {"tex": "smoke", "tex2": "spark", "dark": true, "g": Vector3(0, 1.4, 0), "size": 0.32, "life": 1.0, "speed": 1.0, "grow": 2.0},
 	"scrap": {"tex": "link", "tex2": "spark", "g": Vector3(0, -5, 0), "size": 0.15, "life": 0.8, "speed": 2.6, "spin": true},
 	"molten": {"tex": "spark", "tex2": "dot", "g": Vector3(0, -9, 0), "size": 0.09, "life": 0.7, "speed": 5.0},
 	"scope": {"tex": "cross", "tex2": "dot", "g": Vector3.ZERO, "size": 0.24, "life": 0.5, "speed": 0.3, "grow": 0.5},
@@ -74,76 +73,23 @@ const MOTIFS := {
 	"grit": {"tex": "shard", "tex2": "dot", "dark2": true, "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.9, "speed": 2.8, "spin": true},
 	"slag": {"tex": "hex", "tex2": "smoke", "dark2": true, "g": Vector3(0, -2, 0), "size": 0.2, "life": 1.0, "speed": 1.4, "grow": 1.2},
 	"comet": {"tex": "flake", "tex2": "spark", "g": Vector3(0, -0.5, 0), "size": 0.15, "life": 0.7, "speed": 3.0, "spin": true, "damping": 2.0},
-	"field": {"tex": "chevron", "tex2": "dot", "g": Vector3.ZERO, "size": 0.18, "life": 0.7, "speed": 1.6, "radial": -4.0, "spin": true},
-	"survey": {"tex": "cross", "tex2": "dot", "g": Vector3(0, 0.2, 0), "size": 0.18, "life": 0.9, "speed": 0.8, "grow": 1.3},
-	# Capcom: comm-link chevrons rising like a signal.
-	"signal": {"tex": "chevron", "tex2": "dot", "g": Vector3(0, 1.2, 0), "size": 0.16, "life": 0.8, "speed": 1.2},
-	# Q.U.I.N.N.: grit off the treads (his kit draws the clouds).
-	"dust": {"tex": "shard", "tex2": "dot", "dark": true, "dark2": true, "g": Vector3(0, -8, 0), "size": 0.1, "life": 0.6, "speed": 2.8, "spin": true},
-	# Accretor: hull fragments pulled inward.
-	"accrete": {"tex": "shard", "tex2": "square", "g": Vector3.ZERO, "size": 0.15, "life": 0.8, "speed": 2.4, "spin": true, "radial": -4.0},
-	# Oort: drifting ice shards and flakes that hang in the air.
-	"icebelt": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -0.4, 0), "size": 0.17, "life": 1.1, "speed": 1.3, "spin": true, "damping": 0.6},
-	# Gyre: cloud rings flung outward in a spin.
-	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
 	# Cinder: hot streaks of slag that fall fast.
 	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
 	# Photon: fast prism shards of light. Albedo: broad white glare frames.
 	# Mirage: slow rising heat haze.
 	"prism": {"tex": "shard", "tex2": "star", "g": Vector3(0, 0.2, 0), "size": 0.13, "life": 0.45, "speed": 4.2, "spin": true},
-	"glare": {"tex": "frame", "tex2": "star", "g": Vector3.ZERO, "size": 0.26, "life": 0.5, "speed": 1.1, "grow": 2.2},
 	"haze": {"tex": "smoke", "tex2": "petal", "g": Vector3(0, 0.9, 0), "size": 0.24, "life": 1.3, "speed": 0.6, "damping": 1.0, "grow": 1.8},
-	# Tachyon: clock-tick frames and crosshairs that stall in the air.
-	"chrono": {"tex": "frame", "tex2": "cross", "g": Vector3.ZERO, "size": 0.16, "life": 0.6, "speed": 2.6, "spin": true, "damping": 2.5},
 	# Quasar: fast sparks jetting outward with bright star cores.
 	"jets": {"tex": "spark", "tex2": "star", "g": Vector3.ZERO, "size": 0.12, "life": 0.45, "speed": 6.0, "radial": 4.0},
-	# Solstice: slow-rising sun stars and frost-like moon flakes.
-	"solar": {"tex": "star", "tex2": "flake", "g": Vector3(0, 0.8, 0), "size": 0.2, "life": 1.1, "speed": 1.2, "spin": true, "grow": 1.3},
-	# Ansible: paired link glyphs drawn toward each other.
-	"entangle": {"tex": "link", "tex2": "dot", "g": Vector3.ZERO, "size": 0.17, "life": 0.7, "speed": 1.4, "radial": -2.5, "spin": true},
-	# Cadence: carrier chevrons riding out on rings.
-	"carrier": {"tex": "chevron", "tex2": "ring", "g": Vector3(0, 0.3, 0), "size": 0.18, "life": 0.6, "speed": 1.6, "grow": 1.8},
-	# Orrery: little worlds and orbit rings flung outward.
-	"orbits": {"tex": "dot", "tex2": "ring", "g": Vector3.ZERO, "size": 0.16, "life": 0.9, "speed": 1.1, "radial": 2.0},
 	# Roadmap Voyagers (BETA): Sable's night blades, Ferrite's iron filings,
 	# Redshift's red-shifted streaks.
 	"nightblade": {"tex": "slash", "tex2": "star", "g": Vector3(0, -0.3, 0), "size": 0.2, "life": 0.6, "speed": 2.4, "spin": true},
-	"filings": {"tex": "square", "tex2": "ring", "g": Vector3.ZERO, "size": 0.08, "life": 0.7, "speed": 2.0, "radial": -4.0, "spin": true},
 	# Lagrange: amber marker buoys that stop dead and hold station.
 	"moorings": {"tex": "plus", "tex2": "ring", "g": Vector3.ZERO, "size": 0.2, "life": 1.2, "speed": 1.4, "damping": 3.0, "grow": 0.8},
-	# Bivouac: soft cream foam puffs that swell and settle, orange tape specks.
-	"foam": {"tex": "smoke", "tex2": "dot", "g": Vector3(0, -1.6, 0), "size": 0.26, "life": 0.9, "speed": 2.0, "grow": 1.8, "damping": 1.6},
-	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
-	# Summit: chunky scree that drops hard, with snow flakes drifting after it.
-	"scree": {"tex": "square", "tex2": "flake", "g": Vector3(0, -9, 0), "size": 0.17, "life": 1.0, "speed": 3.4, "spin": true, "damping": 0.4},
-	# Strafe: short muzzle streaks with brass casings tumbling out and down.
-	# Payload: designator crosshair glints and red dots.
-	"designator": {"tex": "cross", "tex2": "dot", "g": Vector3(0, -2, 0), "size": 0.12, "life": 0.6, "speed": 2.0, "grow": 1.6},
-	# Thrum: wax flakes off the comb and drops of honey light.
-	"hive": {"tex": "hex", "tex2": "dot", "g": Vector3(0, 0.5, 0), "size": 0.13, "life": 0.9, "speed": 1.7, "spin": true, "damping": 1.4},
-	# Stowaway: crate splinters tumbling out, magenta knife slashes.
-	"cargo": {"tex": "square", "tex2": "slash", "g": Vector3(0, -7, 0), "size": 0.13, "life": 0.7, "speed": 3.2, "spin": true, "damping": 0.8},
-	# Drogue: re-entry embers streaking down, scorched slashes.
-	"reentry": {"tex": "spark", "tex2": "slash", "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.5, "speed": 5.0, "damping": 1.2},
-	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
-	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
-	# small dial rings.
-	"clockwork": {"tex": "hand", "tex2": "ring", "g": Vector3(0, -0.5, 0), "size": 0.2, "life": 0.8, "speed": 2.4, "spin": true, "damping": 3.5},
-	# Zerus: violet Shroud dust that hangs and drifts back in, with dark
-	# smoke behind it.
-	"shroud": {"tex": "dot", "tex2": "smoke", "dark2": true, "g": Vector3(0, 0.15, 0), "size": 0.13, "life": 1.3, "speed": 1.2, "damping": 1.6, "radial": -1.5, "grow": 1.5},
-	# Roche: moon-ring chips drawn inward like a tide, with silver dust.
-	"moonchips": {"tex": "square", "tex2": "dot", "g": Vector3(0, -1.2, 0), "size": 0.11, "life": 1.0, "speed": 1.8, "spin": true, "radial": -2.2, "damping": 0.8},
 	# Vela: pale foil sail scraps caught on the solar wind, gold glints, light
 	# and floaty, streaming off rather than falling.
 	# Hawser: braided cable links flicked off the line, steel-cyan sparks.
 	"cable": {"tex": "link", "tex2": "slash", "g": Vector3(0, -3, 0), "size": 0.12, "life": 0.55, "speed": 3.6, "spin": true, "damping": 2.0},
-	# Coupler: heavy chain links shaken loose, lime sparks and rust grit.
-	"chain": {"tex": "link", "tex2": "spark", "g": Vector3(0, -6, 0), "size": 0.16, "life": 0.7, "speed": 3.0, "spin": true, "damping": 1.6},
-	"bite": {"tex": "tri", "tex2": "dot", "g": Vector3(0, -4.5, 0), "size": 0.15, "life": 0.7, "speed": 2.9, "spin": true, "damping": 1.2},
-	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
-	# Geyser: white vent steam billows with ice-cyan frost shards thrown through them.
-	"vent": {"tex": "smoke", "tex2": "dot", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`). A Voyager kit adds its own
@@ -509,12 +455,6 @@ static func passive(ev: Dictionary) -> void:
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
-	if pe.begins_with("horizon_tick_"):
-		var aura = u.find_child("EventHorizon", true, false)
-		var target = ev.get("tgt")
-		if u.puppet and aura != null and is_instance_valid(target):
-			aura._inside[target] = float(clampi(pe.get_slice("_", 2).to_int() - 1, 0, 3))
-		return
 	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.get("st", ""), pe))
 	var sc := _scale(u)
 	var root := attach_root(u, 1.4)
@@ -687,28 +627,6 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			# so it stays small).
 			root.queue_free()
 			heal_cue(u, rec, t, 0.6)
-			return true
-		"decoy_feedback":
-			# Mirage's Feedback ticks on whoever hit the decoy: a lick of glare.
-			root.queue_free()
-			if viewer_sees(t):
-				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.8)
-				if g != null:
-					FxKit.of("mirage").feedback(g, _scale(t))
-			return true
-		"route_toll":
-			# Meridian's Toll ticks on the enemy, not on the Voyager (who may be
-			# far away): a small spark on whoever paid.
-			root.queue_free()
-			if _ok(t):
-				var tsc := _scale(t)
-				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * tsc, 0), 0.8)
-				if hit != null:
-					flash(hit, Vector3.ZERO, rec.color, 0.7 * tsc, 0.2)
-					burst(hit, Vector3.ZERO, rec, 0.4)
-				var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.6)
-				if g != null:
-					shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
 			return true
 		"shield_allies":
 			if rec.form == "kit":
@@ -951,16 +869,6 @@ static func passive_idle(champ, key: String) -> Node3D:
 	var kit := FxKit.of(key)
 	if kit != null:
 		kit.idle(root, rec, champ)
-	if key == "passive:monolith" and champ.get("data") != null and champ.data.passive != null \
-			and float(champ.data.passive.slow_aura_radius) > 0.0:
-		# Event Horizon: the stacking slow aura (DEV rework).
-		var eh := EventHorizon.new()
-		eh.name = "EventHorizon"
-		eh.champ = champ
-		eh.radius = float(champ.data.passive.slow_aura_radius)
-		eh.rec = FxCatalog.recipe("passive:monolith/event_horizon")
-		eh.position = Vector3(0, 0.0, 0)
-		root.add_child(eh)
 	return root
 
 
@@ -1095,23 +1003,6 @@ static func dress_cone(cone) -> void:
 	fill.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fill.vertex_color_use_as_albedo = true
 	fill.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if cone.ability != null and cone.ability.band_width > 0.0:
-		# Clip a second fan to the strip so it narrows at the caster's feet.
-		var width: float = cone.ability.band_width * 0.5
-		for i in segs:
-			var a0 := -half + 2.0 * half * i / segs
-			var a1 := -half + 2.0 * half * (i + 1) / segs
-			var p0 := Vector3(clampf(sin(a0) * length, -width, width), 0.07, cos(a0) * length)
-			var p1 := Vector3(clampf(sin(a1) * length, -width, width), 0.07, cos(a1) * length)
-			st.set_color(Color(rec.accent, 0.95))
-			st.add_vertex(Vector3(0, 0.07, 0))
-			st.add_vertex(p1)
-			st.add_vertex(p0)
-		var shoulder_z := minf(length * cos(half), width / tan(half))
-		for side in [-1.0, 1.0]:
-			st.add_vertex(Vector3(0, 0.07, 0))
-			st.add_vertex(Vector3(side * minf(width, sin(half) * length), 0.07, shoulder_z))
-			st.add_vertex(Vector3(side * minf(width, sin(half) * length), 0.07, cos(half) * length))
 	var wedge := _mesh(root, st.commit(), fill, Vector3.ZERO, Vector3.ZERO)
 	# Team band on both straight edges and along the arc; a dotted slow rim
 	# just inside the arc when it slows.
@@ -1158,7 +1049,7 @@ static func dress_area(area) -> void:
 	var stuns: bool = area.ability != null and area.ability.stun_duration > 0.0
 	var tel := Telegraph.new()
 	tel.area = area
-	tel.visible = area.show_all or Game.viewer_sees_landing(area.team, area.global_position)
+	tel.visible = area.visual_only or Game.viewer_sees_landing(area.team, area.global_position)
 	area.add_child(tel)
 	tel.mat = ground_decal(tel, Vector3.ZERO, rec, area.radius, STUN_EDGE if stuns else DAMAGE_EDGE, rec.ground if rec.ground != "" else "rings")
 	mark_zone(tel.mat, area.team, area.ability)
@@ -1183,7 +1074,7 @@ static func dress_area(area) -> void:
 ## shockwave, the ground pattern flashing, the motif bursting up and, for
 ## pillar-form recipes, a column of light.
 static func area_land(area) -> void:
-	if not area.show_all and not Game.viewer_sees_landing(area.team, area.global_position):
+	if not area.visual_only and not Game.viewer_sees_landing(area.team, area.global_position):
 		return
 	var rec := FxCatalog.recipe(area.fx_style, "area")
 	var r: float = area.radius
@@ -1572,9 +1463,7 @@ static func grav_well(pos: Vector3, team: int, ability, radius: float, duration 
 
 static func _dress_grav_well(field) -> void:
 	if is_instance_valid(field) and field.is_inside_tree() and not field.is_queued_for_deletion():
-		var well := grav_well(field.global_position, field.team, field.ability, field.ability.radius, field.ability.duration)
-		if well != null and field.ability.follow_caster:
-			well.follow_unit = field.caster
+		grav_well(field.global_position, field.team, field.ability, field.ability.radius, field.ability.duration)
 
 
 ## Mass Shell's speed burst (Monolith's W, DEV rework): a violet slipstream
@@ -2517,7 +2406,7 @@ class Telegraph extends Node3D:
 		if mat == null or area == null or not is_instance_valid(area):
 			return
 		mat.set_shader_parameter("progress", clampf(area._time / maxf(area.delay, 0.01), 0.0, 1.0))
-		visible = not area._fired and (area.show_all or Game.viewer_sees_landing(area.team, area.global_position))
+		visible = not area._fired and (area.visual_only or Game.viewer_sees_landing(area.team, area.global_position))
 
 
 ## Fades a FieldEffect's zone in over its delay and starts its motes.
@@ -2656,175 +2545,3 @@ class FadeTrail extends Node3D:
 		if glow != null:
 			glow.scale = Vector3.ONE * (0.4 + 0.6 * k)
 			glow.transparency = 1.0 - k
-
-
-## Event Horizon (Monolith's passive, DEV rework): a vortex ring on the
-## ground as far as the slow reaches, and a ring under each enemy Voyager
-## inside it that thickens, brightens and gains a pip at every step of the
-## slow (10%, 15%, 20%, 25%). The ring under Monolith grows with the
-## strongest slow it is applying. Offline reads this caster's actual slow.
-## Puppets time exposure between replicated tier events.
-class EventHorizon extends Node3D:
-	const SCAN := 0.1
-	var champ: Node3D
-	var radius := 2.5
-	var rec: Dictionary
-	var mat: ShaderMaterial
-	var motes: CPUParticles3D
-	## The strongest tier on any enemy inside (0 to 4).
-	var level := 0
-	var _inside := {}
-	var _marks := {}
-	var _scan := 0.0
-
-	func _ready() -> void:
-		mat = AbilityFx.ground_decal(self, Vector3.ZERO, rec, radius, rec.accent, rec.ground)
-		var rim := AbilityData.new()
-		rim.slow_pct = 0.1
-		AbilityFx.mark_zone(mat, champ.team, rim)
-		var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
-		s["ring"] = [radius * 0.85, radius]
-		s["ring_axis"] = Vector3.UP
-		s["pos"] = Vector3(0, 0.12, 0)
-		s["radial"] = -radius * 1.6
-		s["speed"] = 0.05
-		s["gravity"] = Vector3.ZERO
-		s["life"] = 0.8
-		s["amount"] = 6
-		s["world"] = false
-		motes = AbilityFx.particles(self, s)
-		motes.tangential_accel_min = 3.0
-		motes.tangential_accel_max = 3.0
-		_apply_level()
-
-	## The slow `e` is under from Event Horizon (0 when outside).
-	func slow_on(e) -> float:
-		if not champ.puppet:
-			return float(e.proximity_slows.get(champ, 0.0))
-		if not _inside.has(e):
-			return 0.0
-		return minf(0.10 + 0.05 * floorf(_inside[e]), 0.25)
-
-	func _process(delta: float) -> void:
-		if champ == null or not is_instance_valid(champ):
-			_clear()
-			queue_free()
-			return
-		for e in _inside:
-			_inside[e] += delta
-		_scan -= delta
-		if _scan > 0.0:
-			return
-		_scan = SCAN
-		var shown: bool = champ.get("alive") != false and champ.is_visible_in_tree()
-		visible = shown
-		var c: Vector3 = champ.global_position
-		var still := {}
-		if shown:
-			for e in Game.units:
-				if not AbilityFx._ok(e) or e.team == champ.team or e.get("is_champion") != true or e.get("alive") == false:
-					continue
-				# Only enemies the viewer can see: the ring must not find
-				# one hiding in fog, a cloud or stealth.
-				if not AbilityFx.viewer_sees(e):
-					continue
-				if Game.flat_dist(c, e.global_position) <= radius:
-					still[e] = _inside.get(e, 0.0)
-		_inside = still
-		var top := 0
-		for e in _marks.keys():
-			if not _inside.has(e) or not is_instance_valid(e):
-				if is_instance_valid(_marks[e]):
-					_marks[e].queue_free()
-				_marks.erase(e)
-		for e in _inside:
-			var tier := AbilityFx.event_horizon_tier(slow_on(e))
-			top = maxi(top, tier)
-			if not _marks.has(e):
-				var m := HorizonMark.new()
-				m.unit = e
-				m.rec = rec
-				if not AbilityFx.spawn_into_world(m, e.global_position):
-					continue
-				_marks[e] = m
-			_marks[e].set_tier(tier)
-		if top != level:
-			level = top
-			_apply_level()
-
-	func _apply_level() -> void:
-		var k := float(level) / 4.0
-		mat.set_shader_parameter("intensity", 0.35 + 0.65 * k)
-		mat.set_shader_parameter("spin", -0.5 - 2.0 * k)
-		mat.set_shader_parameter("edge_width", 0.04 + 0.05 * k)
-		mat.set_shader_parameter("color", rec.color.lerp(rec.accent, k * 0.5))
-		motes.amount = 6 + 6 * level
-
-	func _clear() -> void:
-		for e in _marks:
-			if is_instance_valid(_marks[e]):
-				_marks[e].queue_free()
-		_marks.clear()
-
-	func _exit_tree() -> void:
-		_clear()
-
-
-## The ring under an enemy Voyager inside Event Horizon: follows it, and
-## shows the slow's tier (1 to 4) as width, brightness and orbiting pips.
-## A step up snaps a small ring in on the enemy.
-class HorizonMark extends Node3D:
-	var unit: Node3D
-	var rec: Dictionary
-	var tier := 0
-	var _ring: ShaderMaterial
-	var _pips: Node3D
-	var _sc := 1.0
-
-	func _ready() -> void:
-		_sc = AbilityFx._scale(unit)
-		var mi := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(2, 2)
-		mi.mesh = pm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_ring = ShaderMaterial.new()
-		_ring.shader = AbilityFx.RING_SHADER
-		_ring.set_shader_parameter("radius", 0.85)
-		mi.material_override = _ring
-		mi.position = Vector3(0, 0.09, 0)
-		mi.scale = Vector3(0.95 * _sc, 1.0, 0.95 * _sc)
-		add_child(mi)
-		var spin := AbilityFx.Spin.new()
-		spin.rate = 2.5
-		spin.position = Vector3(0, 0.15, 0)
-		add_child(spin)
-		_pips = spin
-
-	func set_tier(t: int) -> void:
-		if t == tier:
-			return
-		var up := t > tier
-		tier = t
-		var k := float(t) / 4.0
-		_ring.set_shader_parameter("color", rec.color.lerp(rec.accent, k))
-		_ring.set_shader_parameter("width", 0.06 + 0.05 * float(t))
-		_ring.set_shader_parameter("alpha", 0.45 + 0.55 * k)
-		for c in _pips.get_children():
-			c.queue_free()
-		for i in t:
-			var a := float(i) * TAU / 4.0
-			var pip := AbilityFx.sprite(rec.accent, 0.22 * _sc, "hex", Vector3(cos(a), 0.0, sin(a)) * 0.8 * _sc)
-			_pips.add_child(pip)
-		_pips.rate = 1.5 + 1.0 * float(t)
-		if up and t > 1:
-			var root := AbilityFx.spawn_root(Vector3(global_position.x, 0.0, global_position.z), 0.5)
-			if root != null:
-				AbilityFx.collapse_ring(root, Vector3(0, 0.05, 0), rec.accent, 1.3 * _sc, 0.25, 0.06 + 0.02 * float(t))
-
-	func _process(_delta: float) -> void:
-		if unit == null or not is_instance_valid(unit) or not unit.is_inside_tree():
-			queue_free()
-			return
-		global_position = Vector3(unit.global_position.x, 0.0, unit.global_position.z)
-		visible = unit.is_visible_in_tree()

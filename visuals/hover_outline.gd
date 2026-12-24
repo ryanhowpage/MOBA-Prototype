@@ -17,7 +17,7 @@ extends Node
 ## simulation.
 
 const SHADER := preload("res://visuals/shaders/hover_outline.gdshader")
-## Extra pick reach past a unit's radius, shared with PlayerController.
+## Extra pick reach past a unit's radius, matching PlayerController.PICK_SLACK.
 const PICK_SLACK := 0.7
 ## Meshes flatter than this (ground rings, team discs) are not outlined.
 const MIN_HEIGHT := 0.12
@@ -34,73 +34,25 @@ static var _chained := {}
 var _saved := {}
 
 
-## The unit under the cursor that should be outlined for a viewer on `team`,
-## or null. `p` is the mouse's ground point and `lean` the cursor ray's tilt
-## (CameraRig.mouse_ray_lean), so a click on a unit's head still counts as
-## on it. `exclude` (the player's own Voyager) is never picked. Enemies win
-## over allies; after that the unit whose body edge is nearest the cursor
-## wins, so a big unit (tower, core) isn't lost to a minion beside it.
-static func pick(units: Array, team: int, p: Vector3, exclude = null, lean := Vector3.ZERO, only_champs := false):
+## The unit at ground point `p` that should be outlined for a viewer on
+## `team`, or null. `exclude` (the player's own Voyager) is never picked.
+## Enemies win over allies; after that the nearest centre wins.
+static func pick(units: Array, team: int, p: Vector3, exclude = null):
 	var best = null
-	var best_score := INF
+	var best_d := INF
 	var best_enemy := false
-	var tilt := Vector2(lean.x, lean.z).length()
 	for u in units:
-		# Runs every frame over every unit, so the ones nowhere near the cursor
-		# go first, before the sight checks.
-		if u == null or not is_instance_valid(u) or not u.is_inside_tree():
-			continue
-		var at: Vector3 = u.global_position
-		var reach: float = u.radius + PICK_SLACK + pick_height(u) * tilt + 0.01
-		if absf(at.x - p.x) > reach or absf(at.z - p.z) > reach:
-			continue
 		if not outlinable(u, team) or u == exclude:
 			continue
-		# The Voyagers-only key (core/player_controller.gd): other enemies are skipped.
-		if only_champs and u.team != team and not (u.is_champion):
-			continue
-		var d := pick_distance(u, p, lean)
-		if not within_pick_radius(u, d):
+		var d: float = Game.flat_dist(p, u.global_position)
+		if d > u.radius + PICK_SLACK:
 			continue
 		var enemy: bool = u.team != team
-		var score := pick_score(u, d)
-		if (enemy and not best_enemy) or (enemy == best_enemy and score < best_score):
+		if (enemy and not best_enemy) or (enemy == best_enemy and d < best_d):
 			best = u
-			best_score = score
+			best_d = d
 			best_enemy = enemy
 	return best
-
-
-static func within_pick_radius(u, distance: float) -> bool:
-	return distance <= u.radius + PICK_SLACK
-
-
-## Ground distance from `u` to the cursor ray (ground point `p`, tilt `lean`)
-## anywhere between the ground and the top of its body (pick_height), so the
-## whole standing model is clickable, not only its feet.
-static func pick_distance(u, p: Vector3, lean := Vector3.ZERO) -> float:
-	var c: Vector3 = u.global_position
-	var h := pick_height(u)
-	if h <= 0.0 or lean == Vector3.ZERO:
-		return Game.flat_dist(p, c)
-	var a := Vector2(p.x, p.z)
-	var ab := Vector2(lean.x, lean.z) * h
-	var ac := Vector2(c.x, c.z) - a
-	var t := clampf(ac.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-	return (a + ab * t).distance_to(Vector2(c.x, c.z))
-
-
-## Height of `u`'s body for picking: three quarters of its health bar height
-## (the bar floats above the model). Shelter Domes pick by their rim only.
-static func pick_height(u) -> float:
-	var bar = u.get("bar_height_offset")
-	return maxf(0.0, float(bar) * 0.75) if bar != null else 0.0
-
-
-## Ranks units within pick reach: how far the cursor is outside the unit's
-## body (negative when on it). Lower is better.
-static func pick_score(u, distance: float) -> float:
-	return distance - u.radius
 
 
 ## True if `u` may wear an outline for a viewer on `team`: alive, targetable,
@@ -158,10 +110,10 @@ func set_target(u) -> void:
 		mi.material_overlay = outline_mat(own)
 
 
-## Gives each mesh its own overlay back, unless something else has changed it
-## since (a Voyager that falls while outlined has dropped its silhouette).
 func _clear() -> void:
 	for mi in _saved:
+		# Unless something else has changed it since (a Voyager that falls
+		# while outlined has dropped its silhouette).
 		if is_instance_valid(mi) and mi.material_overlay == outline_mat(_saved[mi]):
 			mi.material_overlay = _saved[mi]
 	_saved.clear()
@@ -170,11 +122,11 @@ func _clear() -> void:
 
 ## Called each frame by PlayerController with the mouse's ground point, or
 ## null when the mouse is over the HUD (no outline then).
-func update(p, lean := Vector3.ZERO, only_champs := false) -> void:
+func update(p) -> void:
 	if viewer == null or not is_instance_valid(viewer) or p == null or Game.game_over:
 		set_target(null)
 		return
-	set_target(pick(Game.units, viewer.team, p, viewer, lean, only_champs))
+	set_target(pick(Game.units, viewer.team, p, viewer))
 
 
 func _exit_tree() -> void:
