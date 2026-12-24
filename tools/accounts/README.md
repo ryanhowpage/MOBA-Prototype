@@ -162,7 +162,7 @@ The queues and parties live in memory, so an update of this service empties the 
 
 One small server holds one full 5v5. When the unranked queue needs more, this service rents servers at Vultr by the hour and deletes them again (`extra_servers.go`). It ships switched off. Renting needs both:
 
-1. The Actions secret `VULTR_API_KEY`, sealed like `DISCORD_CLIENT_SECRET`. A Vultr key can do anything its user can, so use a sub-user that may only view, deploy and manage servers, and allow only this server's IP in the key's Access Control.
+1. The Actions secret `VULTR_API_KEY`, sealed like `DISCORD_CLIENT_SECRET`. A Vultr key can do anything its user can, so make a service user for it (Manage Organization, Users), attach a permission policy that allows only Create, Delete, List and Read under Instances, and allow only this server's IP in that user's Access Control List.
 2. A limit above zero for the channel in `extra_servers.max` (`ranked.json`).
 
 How it works:
@@ -172,7 +172,7 @@ How it works:
 - It only plays matches from the queue: everybody else is refused. The always-on servers get matches first.
 - Vultr bills every hour begun, so a free server stays until minute `remove_at_minute` of its paid hour and is deleted then if nobody waits. It is never deleted while a match is live or being accepted.
 - One that isn't up after `boot_minutes`, or is neither free nor sends anything about a match for `lost_minutes`, is deleted too. The next order waits `retry_minutes` after a failure.
-- No new server is ordered once this month's hours reach `month_dollars`. A free server is then deleted at the end of its paid hour even if players wait. Only matches still being played can take the total above it.
+- No new server is ordered once this month's hours reach `month_dollars`. A free server is then deleted at the end of its paid hour even if players wait. Matches still being played can take the total above it, and so can several free servers that each begin one more hour just below the limit, by a few cents.
 - Every five minutes the list is compared with Vultr's. Only servers whose label is on our list, or that have both the tag `relay-extra` and such a label, are ever deleted.
 
 `/admin/servers` shows each one with how long it took to start, its hours and its cost, and has a button that rents one DEV server as a test. The test button needs the key but not the limit. Set `dollars_per_hour` together with `plan`; it is only used for these sums. Replays and logs of an extra server are deleted with it.
