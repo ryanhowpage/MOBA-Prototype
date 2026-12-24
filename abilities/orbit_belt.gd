@@ -33,6 +33,10 @@ const Oort := preload("res://visuals/fx_kits/oort.gd")
 
 ## Every live belt, for blocks().
 static var belts: Array = []
+## Sims branch only: OORT_OLD=1 plays the belt as before PR 1203.
+static var old_rules := OS.get_environment("OORT_OLD") == "1"
+static var stopped_shots := 0
+static var stopped_attacks := 0
 
 var owner_unit = null
 var host = null
@@ -254,6 +258,7 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, half_w: float, vi
 		b._stop(to)
 		if not visual:
 			b.break_one()
+			stopped_shots += 1
 		return true
 	return false
 
@@ -264,7 +269,7 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, half_w: float, vi
 ## so standing beside minions doesn't cost anyone last hits. A decoy counts as
 ## the Voyager it copies, or the belt would give it away.
 static func blocks_attack(source, target, from: Vector3, to: Vector3) -> bool:
-	if not _is_voyager(source) or not _is_voyager(target):
+	if old_rules or not _is_voyager(source) or not _is_voyager(target):
 		return false
 	for b in belts:
 		if not is_instance_valid(b) or b.visual_only or b.team != target.team or b.team == source.team or not b.is_up():
@@ -276,6 +281,7 @@ static func blocks_attack(source, target, from: Vector3, to: Vector3) -> bool:
 		b._attack_at = Game.match_time
 		b._stop(to)
 		b.break_one()
+		stopped_attacks += 1
 		# Online clients' drawn copy of the attack must not land.
 		Game.emit_fx("belt_stop", target, null, {"source": source})
 		return true

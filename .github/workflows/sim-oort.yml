@@ -1,0 +1,71 @@
+name: Oort belt sims
+on:
+  push:
+    branches: ["sims/oort-belt-20261224"]
+    paths: [".github/workflows/sim-oort.yml"]
+permissions:
+  contents: write
+env:
+  GODOT_VERSION: "4.7.1"
+  SIM_PROGRESS_PUBLISH: "0"
+jobs:
+  sims:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+        arm: [new, old]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-${{ env.GODOT_VERSION }}-editor
+
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-editor
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-editor/godot
+          chmod +x ~/godot-editor/godot
+
+      - name: Import assets
+        run: timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1 || (tail -40 import.log; exit 1)
+
+      - name: Run sims
+        env:
+          OORT_OLD: ${{ matrix.arm == 'old' && '1' || '0' }}
+        run: |
+          first=$(( 24001 + ${{ matrix.chunk }} * 2 ))
+          python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 2 --first $first \
+            --jobs 4 --minutes 55 --timeout 4200 --feature oort --solo \
+            --out sim-${{ matrix.arm }}-${{ matrix.chunk }}.json --label "Oort ${{ matrix.arm }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sim-${{ matrix.arm }}-${{ matrix.chunk }}
+          path: sim-*.json
+  collect:
+    needs: sims
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/dl
+      - run: |
+          mkdir -p sim-results
+          cp /tmp/dl/*/sim-*.json sim-results/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sim-results && git commit -qm "Oort belt sim results" && git push -q

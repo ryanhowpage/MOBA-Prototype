@@ -709,6 +709,7 @@ func _report(wall_s: float) -> String:
 		"reactor_captures": Game.reactor().captures.slice(0, nt) if Game.reactor() != null else [],
 		"towers_lost": _towers_lost.slice(0, nt),
 		"structures_lost": _structures_lost.slice(0, nt),
+		"belt_shots": OrbitBelt.stopped_shots, "belt_attacks": OrbitBelt.stopped_attacks, "belt_old": OrbitBelt.old_rules,
 		"first_structure_min": snappedf(_first_structure / 60.0, 0.1) if _first_structure >= 0.0 else -1,
 		"structures_left": structures_left,
 		"kills_converted": _kills_converted(),
