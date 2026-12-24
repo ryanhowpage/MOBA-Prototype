@@ -324,7 +324,9 @@ signal disconnected
 ## 147: a player from the queue names their match in rpc_hello.
 ## 148: "recap" says when an execute ended the fight, and its Others row
 ##      lists damage by type.
-const PROTOCOL_VERSION := 148
+## 149: relay cells are stored by the team: "cells" counts in the private and
+##      watch state, a "cell_stored" effect, and no cells in the props.
+const PROTOCOL_VERSION := 149
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -3463,7 +3465,7 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		"move_speed": c.current_move_speed(),
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
-		# Stored Power and Signal Cells. Additive: older clients ignore it.
+		# Stored Power and Signal Cells, this team's own only.
 		"cells": Game.pool.cell_counts(c.team) if Game.pool != null else [],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
