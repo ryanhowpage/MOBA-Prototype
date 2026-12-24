@@ -3,17 +3,17 @@
 package main
 
 import (
-	_ "embed"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 )
 
-//go:embed ui.html
-var uiHTML string
+// The page is laid out at this size (ui.html) and scaled to the window.
+const pageWidth, pageHeight = 1120, 680
 
 const webview2Download = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 
@@ -25,28 +25,30 @@ func main() {
 	dir := filepath.Dir(exe)
 	app := NewApp(dir)
 
-	dataPath := filepath.Join(os.Getenv("LOCALAPPDATA"), "RyansRelayLauncher")
+	dataPath := filepath.Join(os.Getenv("LOCALAPPDATA"), dataFolder())
+	width, height := windowSize()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:  dataPath,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Ryan's Relay Launcher " + Version,
-			Width:  900,
-			Height: 580,
+			Title:  appTitle() + " " + appVersion(),
+			Width:  uint(width),
+			Height: uint(height),
 			IconId: 1,
 			Center: true,
 		},
 	})
 	if w == nil {
 		// No WebView2 runtime (rare on Windows 10/11): send them to Microsoft's installer.
-		ans := message("Ryan's Relay Launcher needs Microsoft Edge WebView2, which is missing on this PC.\n\nOpen Microsoft's download page now?", windows.MB_YESNO|windows.MB_ICONWARNING)
+		ans := message(appTitle()+" needs Microsoft Edge WebView2, which is missing on this PC.\n\nOpen Microsoft's download page now?", windows.MB_YESNO|windows.MB_ICONWARNING)
 		if ans == 6 { // IDYES
 			openPath(webview2Download)
 		}
 		return
 	}
 	defer w.Destroy()
-	w.SetSize(900, 580, webview2.HintFixed)
+	w.SetSize(width, height, webview2.HintFixed)
+	centerWindow(uintptr(w.Window()))
 
 	app.push = func(v View) {
 		b, _ := json.Marshal(v)
@@ -62,19 +64,71 @@ func main() {
 	w.Bind("launcherPress", func() { go app.Press() })
 	w.Bind("launcherVerify", func() { go app.Verify() })
 	w.Bind("launcherCode", func(code string) { go app.EnterCode(code) })
+	w.Bind("launcherCrashSend", func(id, note string, never bool) { go app.SendCrash(id, note, never) })
+	w.Bind("launcherCrashSkip", func(id string, never bool) { go app.SkipCrash(id, never) })
 	w.Bind("launcherOpenFolder", func() { openPath(app.InstallDir()) })
-	w.SetHtml(uiHTML)
+	w.Bind("launcherLink", func(name string) {
+		if url := links[name]; url != "" {
+			openPath(url)
+		}
+	})
+	w.SetHtml(pageHTML())
+	// -preview keeps this exe instead of updating to the published launcher,
+	// so a new launcher can be tried before it is released.
+	preview := len(os.Args) > 1 && os.Args[1] == "-preview"
 	go func() {
-		if app.Start(true) {
+		if app.Start(!preview) {
 			w.Dispatch(func() { w.Terminate() })
 		}
 	}()
 	w.Run()
 }
 
+var user32 = windows.NewLazySystemDLL("user32.dll")
+
+type rect struct{ Left, Top, Right, Bottom int32 }
+
+// workArea is the main screen without its taskbar.
+func workArea() (r rect, ok bool) {
+	const getWorkArea = 0x30 // SPI_GETWORKAREA
+	n, _, _ := user32.NewProc("SystemParametersInfoW").Call(getWorkArea, 0, uintptr(unsafe.Pointer(&r)), 0)
+	return r, n != 0
+}
+
+// windowSize is the page's size on this screen: grown by the Windows display
+// scale, and shrunk (keeping its shape) when the desktop is too small for it.
+func windowSize() (int, int) {
+	scale := 1.0
+	if f := user32.NewProc("GetDpiForSystem"); f.Find() == nil {
+		if dpi, _, _ := f.Call(); dpi > 0 {
+			scale = float64(dpi) / 96
+		}
+	}
+	fit := scale
+	if r, ok := workArea(); ok {
+		// Leave room for the window's title bar and borders.
+		fit = min(fit, (float64(r.Right-r.Left)-20*scale)/pageWidth, (float64(r.Bottom-r.Top)-48*scale)/pageHeight)
+	}
+	return int(pageWidth * fit), int(pageHeight * fit)
+}
+
+// centerWindow puts the window, title bar included, in the middle of the
+// desktop, so its bottom row is never behind the taskbar.
+func centerWindow(hwnd uintptr) {
+	area, ok := workArea()
+	var win rect
+	if n, _, _ := user32.NewProc("GetWindowRect").Call(hwnd, uintptr(unsafe.Pointer(&win))); !ok || n == 0 {
+		return
+	}
+	x := area.Left + (area.Right-area.Left-(win.Right-win.Left))/2
+	y := area.Top + max(0, (area.Bottom-area.Top-(win.Bottom-win.Top))/2)
+	const noSizeNoZOrderNoActivate = 0x1 | 0x4 | 0x10
+	user32.NewProc("SetWindowPos").Call(hwnd, 0, uintptr(x), uintptr(y), 0, 0, noSizeNoZOrderNoActivate)
+}
+
 func message(text string, flags uint32) int32 {
 	t, _ := windows.UTF16PtrFromString(text)
-	c, _ := windows.UTF16PtrFromString("Ryan's Relay Launcher")
+	c, _ := windows.UTF16PtrFromString(appTitle())
 	r, _ := windows.MessageBox(0, t, c, flags)
 	return r
 }

@@ -53,6 +53,7 @@ func _ready() -> void:
 	check(c.cast("E", Vector3.ZERO) and c.zerus.fields.is_empty() and t.is_rooted() and t.knocked, "inversion pulls and roots once then clears fields")
 	c.zerus.make_field(c, c.abilities.Q, Vector3.ZERO)
 	c.zerus.make_field(c, c.abilities.W, Vector3.RIGHT * 11)
+	check_rings_after_jump(c)
 	check(c.cast("R", Vector3.ZERO), "phase change accepted")
 	Game.match_time += 0.26
 	c.zerus.tick(c, 0)
@@ -392,3 +393,22 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 func shatter_now(c: Champion, target: Champion, n: int) -> void:
 	c.zerus.shells[target] = {"a": c.abilities.E, "n": n, "at": Game.match_time}
 	c.zerus.tick(c, 0)
+
+
+## A jump in a replay frees everything on the map, field rings included
+## (ClientWorld._clear_effects).
+func check_rings_after_jump(c) -> void:
+	c.zerus.present(c)
+	var rings: Dictionary = c.zerus._rings
+	check(rings.size() == 2, "each field has a ring")
+	for ring in rings.values():
+		ring.free()
+	c.zerus.present(c)
+	check(rings.size() == 2 and rings.values().all(func(r) -> bool: return is_instance_valid(r)), "after a jump they get new ones")
+	for ring in rings.values():
+		ring.free()
+	var fields: Array = c.zerus.fields.duplicate()
+	c.zerus.fields.clear()
+	c.zerus.present(c)
+	check(rings.is_empty(), "and rings that are already gone are forgotten")
+	c.zerus.fields.append_array(fields)

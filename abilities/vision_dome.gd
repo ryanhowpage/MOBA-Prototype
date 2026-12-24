@@ -190,6 +190,12 @@ func _build_visual() -> void:
 	var m := AbilityFx.ground_decal(holder, Vector3.ZERO, rec, radius, tc, rec.ground if rec.ground != "" else "rings")
 	AbilityFx.mark_zone(m, team, ability)
 	m.set_shader_parameter("spin", 0.4 if conceal else 1.2)
+	# A Voyager's own effects draw what stands in it; the ground's team band
+	# and the rim stay, so everyone sees where it ends and whose it is.
+	var kit := FxKit.of(rec.key)
+	if kit != null and kit.dress(self, _root, rec):
+		_add_rim(tc)
+		return
 	# The dome itself: a soft shell, bright and milky for White Out, a warm
 	# shimmering haze for Oasis.
 	_shell = MeshInstance3D.new()
@@ -207,15 +213,19 @@ func _build_visual() -> void:
 	_shell.material_override = _shell_mat
 	_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root.add_child(_shell)
+	_add_rim(_accent)
+	_raise_flash.call_deferred()
+
+
+func _add_rim(col: Color) -> void:
 	var rim := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = radius - 0.1
 	tm.outer_radius = radius + 0.1
 	rim.mesh = tm
-	rim.material_override = DarkRelay.glow_mat(_accent, 2.4)
+	rim.material_override = DarkRelay.glow_mat(col, 2.4)
 	rim.position.y = 0.08
 	_root.add_child(rim)
-	_raise_flash.call_deferred()
 
 
 func _raise_flash() -> void:

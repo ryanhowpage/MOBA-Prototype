@@ -21,6 +21,8 @@ import re
 import sys
 import numpy as np
 from synth import *  # noqa: F401,F403
+import build
+import synth
 import vfx_voice
 
 SLOTS = ["q", "w", "e", "r", "attack", "death"]
@@ -3815,6 +3817,13 @@ def main():
     # (cast flash, projectile head, ground pattern, hue), so it sounds the way
     # it looks and no two abilities sound alike (tools/sfx_gen/vfx_voice.py).
     recipes = vfx_voice.load_recipes(root)
+    # Sounds remade for the new look belong to their kit (build.py) now.
+    done = build.owned()
+
+    def write(path, *a):
+        if "champions/" + os.path.basename(path)[:-4] not in done:
+            synth.write(path, *a)
+
     for cid, P in PROFILES.items():
         if only and cid not in only:
             continue

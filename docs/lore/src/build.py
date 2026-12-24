@@ -133,7 +133,7 @@ def sync_data():
 
 # ---------------------------------------------------------------- markdown
 def write_voyagers_md():
-	L = ["# Ryan's Relay: Voyager backstories", "",
+	L = ["# The Relay: Voyager backstories", "",
 		"Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen "
 		"shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). "
 		"Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in "
@@ -163,7 +163,7 @@ def write_voyagers_md():
 
 
 def write_consistency_md():
-	L = ["# Ryan's Relay: lore consistency review", "",
+	L = ["# The Relay: lore consistency review", "",
 		"Contradictions and loose ends found across the in-game lore, bonds, README, primer, the concept dossier page "
 		"and the Lagrange design, with their fixes. Reviewed 30 November 2026 against `beta/nebula-touched`; "
 		"Ryan approved the fixes the same day and the in-game ones shipped on BETA (see the BETA patch notes).", "",
@@ -232,7 +232,7 @@ def build_pdf(path):
 	class Doc(BaseDocTemplate):
 		def __init__(self, fn, **kw):
 			super().__init__(fn, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=16 * mm,
-				bottomMargin=16 * mm, title="Ryan's Relay: World Bible", author="Ryan's Relay", **kw)
+				bottomMargin=16 * mm, title="The Relay: World Bible", author="The Relay", **kw)
 			fr = Frame(self.leftMargin, self.bottomMargin, self.width, self.height, id="f")
 			self.addPageTemplates([PageTemplate(id="p", frames=[fr], onPage=self.deco)])
 			self.n = 0
@@ -247,7 +247,7 @@ def build_pdf(path):
 			c.saveState()
 			c.setFont("Sans", 7.5)
 			c.setFillColor(colors.HexColor("#7A7890"))
-			c.drawString(16 * mm, 9 * mm, "Ryan's Relay · World Bible · BETA (beta/nebula-touched) · 30 November 2026")
+			c.drawString(16 * mm, 9 * mm, "The Relay · World Bible · BETA (beta/nebula-touched) · 30 November 2026")
 			c.drawRightString(A4[0] - 16 * mm, 9 * mm, str(d.page))
 			c.setStrokeColor(VIOLET)
 			c.setLineWidth(1.2)

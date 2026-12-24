@@ -2,21 +2,21 @@
 
 Every doc in the repository, sorted by type. Docs that belong to one tool,
 the launcher or a server stay next to that code and are linked here.
-Last sorted 2026-12-15. Project files outside the repo follow the same types; the move map is in the project's `docs-sort` folder.
+Last checked against DEV 2026-12-21. Project files outside the repo follow the same types; the move map is in the project's `docs-sort` folder.
 
 ## Guides (playing and running the game)
 
 | Doc | What it covers |
 | --- | --- |
 | [Running And Testing](guides/running-and-testing.md) | Opening the project, running it, every optional test and check |
-| [Draft Tool](guides/draft-tool.md) | Plan pick and ban order, share tier lists and practice a series |
+| [Draft Tool](guides/draft-tool.md) | Plan pick and ban order, share tier lists, practice a series and draft live against a friend |
 | [Controls](guides/controls.md) | Keys and mouse, chat, pings, minimap drawing, F3 playtest notes and feedback |
 
 ## Design (gameplay, maps, Voyagers, items)
 
 | Doc | What it covers |
 | --- | --- |
-| [Gameplay Design Reference](design/gameplay.md) | Latest kit, build and objective changes (Jammers, Hauler, Leviathan, relics) |
+| [Gameplay Design Reference](design/gameplay.md) | Latest kit, build and objective changes (Jammers, Hauler, Leviathan, relics, bots) |
 | [Maps And Modes](design/maps-and-modes.md) | Relay Prime (5v5), The Delta (3v3v3), The Spire, 5v5 team systems |
 | [Voyagers And The Match](design/voyagers-and-match.md) | Voyager roster table, units, objectives, match flow |
 | [Voyager Kit Reference](design/kit-reference.md) | Every Voyager on DEV: passive, Q/W/E/R, talents, level 1 stats, in tooltip wording (generated) |
@@ -54,6 +54,7 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 | --- | --- |
 | [Online Play](ops/online-play.md) | Hosting, joining, the dedicated server, lobbies |
 | [Patch Numbers](ops/patch-numbers.md) | Numeric patch labels (0.01, 0.02...) and the promotion bump steps |
+| [Tests On The Second PC](ops/tests-on-pc.md) | Running the GitHub tests on Ryan's second PC once the repository is private |
 | [Dedicated server](../deploy/server/README.md) | LIVE/DEV/event server setup, deploys, playtest notes |
 | [Tournament bracket server](../deploy/events/README-bracket.md) | Delta Cup bracket and admin pages |
 | [Launcher](../launcher/README.md) | Launcher app, update channels, publishing |
@@ -68,14 +69,14 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 
 | Doc | What it covers |
 | --- | --- |
-| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 131 (2026-12-20), so check the code or the Kit and Item References for anything newer |
+| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 135 (2026-12-21) and the game is staying on Godot (Ryan, 2026-12-18), so check the code or the Kit and Item References for anything newer |
 
 ## Contributor Rules
 
 | Doc | What it covers |
 | --- | --- |
-| [CLAUDE.md](../CLAUDE.md) | Design rules, layout and conventions every contributor follows |
-| [Agent roles](../.claude/agents/) | game-client, items and ui agent briefs (refreshed 2026-12-15) |
+| [CLAUDE.md](../CLAUDE.md) | Design rules, who does what, layout and conventions every contributor follows |
+| [Agent roles](../.claude/agents/) | game-client, items and ui agent briefs (refreshed 2026-12-21) |
 
 ## Archive
 

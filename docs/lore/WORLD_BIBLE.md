@@ -1,6 +1,6 @@
-# Ryan's Relay: World Bible
+# The Relay: World Bible
 
-Canon reference for the setting of Ryan's Relay. It sits on top of the in-game text: when this file and a Voyager's in-game lore line disagree, the in-game line wins until Ryan approves a fix (see `CONSISTENCY.md`). Nothing here changes kits, stats or balance. Backstories for every Voyager are in `VOYAGERS.md`.
+Canon reference for the setting of The Relay. It sits on top of the in-game text: when this file and a Voyager's in-game lore line disagree, the in-game line wins until Ryan approves a fix (see `CONSISTENCY.md`). Nothing here changes kits, stats or balance. Backstories for every Voyager are in `VOYAGERS.md`.
 
 Last reviewed: 30 November 2026, against `beta/nebula-touched` (58 Voyagers, Lagrange included).
 
@@ -14,7 +14,7 @@ That one fact is the engine of every story in the game. Each Voyager is a person
 
 ## 2. The narrator and the main characters
 
-The story of Ryan's Relay is told by **Astronaut**, and centers on five **main characters**, all from the original roster of 24. The other Voyagers are the wider cast: they matter, but the big story moves through these six.
+The story of The Relay is told by **Astronaut**, and centers on five **main characters**, all from the original roster of 24. The other Voyagers are the wider cast: they matter, but the big story moves through these six.
 
 ### The narrator: Astronaut
 

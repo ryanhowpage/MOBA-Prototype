@@ -101,23 +101,16 @@ func _press_role(screen: ItemsScreen, id: String, role: String) -> void:
 
 
 func _run() -> void:
-	# 1. Menu button.
+	# 1. Collection tab.
 	get_tree().change_scene_to_file("res://menu.tscn")
 	await _frames(5)
 	var menu := get_tree().current_scene
-	var open_btn: Button = null
-	for b in menu.find_children("*", "Button", true, false):
-		if b.text == "Items And Builds":
-			open_btn = b
-	_check(open_btn != null, "main menu has an Items and builds button")
-	if open_btn == null:
-		_finish()
-		return
-	open_btn.pressed.emit()
+	menu.open_collection()
+	menu._collection._tab_buttons[CollectionScreen.ITEMS].pressed.emit()
 	await _frames(3)
 	var found := menu.find_children("*", "ItemsScreen", true, false)
 	var screen: ItemsScreen = found[0] if not found.is_empty() else null
-	_check(screen != null, "the button opens the items screen")
+	_check(screen != null, "the Collection's Items And Builds tab opens the items screen")
 	if screen == null:
 		_finish()
 		return
@@ -146,6 +139,17 @@ func _run() -> void:
 	screen._apply_filters()
 	_check((screen._tiles[sample.id] as Button).visible and _visible_tiles(screen) < all, "search finds %s" % sample.display_name)
 	# Stat text is searched too ("NRG" finds Energy items).
+	screen._search.text = "health nrg"
+	screen._apply_filters()
+	var multi := _visible_tiles(screen)
+	var chips := ShopPanel.stat_chips()
+	var expected := Shop.all_items().filter(func(it): return ShopPanel.matches_search(it, "health nrg", chips))
+	_check(multi > 0 and multi == expected.size() and expected.all(func(it): return screen._tiles[it.id].visible),
+			"health nrg shows the same items as the match shop")
+	screen._search.text = "nrg health"
+	screen._apply_filters()
+	_check(_visible_tiles(screen) == multi and expected.all(func(it): return screen._tiles[it.id].visible),
+			"search combines words in either order")
 	screen._search.text = "nrg"
 	screen._apply_filters()
 	var nrg_items := Shop.all_items().filter(func(it): return it.stat("ability_power") != 0.0)
@@ -289,6 +293,30 @@ func _run() -> void:
 	# Dropping a tile on the empty build list adds it.
 	var empty_at := screen._start_sources.find({"kind": "empty", "index": -1})
 	screen._on_start_picked(empty_at)
+	screen.add_item(Shop.get_item("ruby_shard"))
+	screen.add_item(Shop.get_item("quarantine_field"))
+	_check(screen._total.text == "1500 g" and screen._step_costs == [400, 1100], "the curve and total credit Vital Cell once")
+	var first_row := screen._rows.get_child(1)
+	var second_row := screen._rows.get_child(2)
+	var upgrade_price := false
+	for label in second_row.find_children("*", "Label", true, false):
+		if label.text == "1100":
+			upgrade_price = true
+	_check(upgrade_price, "V59 upgrade row shows the remaining cost")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	first_row.gui_input.emit(press)
+	_check(first_row.is_inside_tree() and screen._active_row == 0, "V58 pressing a row keeps the drag source alive")
+	# A loaded build can list an item twice (the editor says so until it is fixed).
+	var health: float = Shop.get_item("quarantine_field").max_hp + Shop.get_item("ruby_shard").max_hp
+	screen.build_ids.assign(["ruby_shard", "quarantine_field", "quarantine_field"])
+	screen._refresh_build()
+	_check(screen._total.text == "3000 g" and screen._step_costs == [400, 1100, 1500], "a repeated item is paid for at each step")
+	screen.build_ids.assign(["ruby_shard", "quarantine_field", "ruby_shard"])
+	screen._refresh_build()
+	_check(screen._total.text == "1900 g" and _grid_has(screen, "%d" % health), "a used-up component gives no stats when it is listed again")
+	screen._on_start_picked(empty_at)
 	var drop_item: ItemData = Shop.items_by_tier("completed")[0]
 	_check(screen._can_drop_new(Vector2.ZERO, {"item": drop_item.id}), "the empty build list accepts a dragged tile")
 	screen._drop_new(Vector2.ZERO, {"item": drop_item.id})
@@ -298,7 +326,18 @@ func _run() -> void:
 	# A saved build that names a removed item still loads, without it.
 	var stale := {"name": "Stale", "custom": true, "start": [["iron_buckler", ""]], "core": [["no_such_item", ""], ["iron_edge", ""]], "flex": []}
 	var stale_cfg := ConfigFile.new()
-	stale_cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(data), [stale])
+	stale.core.append("broken")
+	stale_cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(data), ["broken", stale])
+	stale_cfg.save(TEST_FILE)
+	SavedBuilds.reload_builds()
+	var clean_paths := SavedBuilds.paths_for(data)
+	_check(clean_paths.size() == 1 and clean_paths[0].core.size() == 2, "malformed builds and picks are dropped individually")
+	var bad_start := {"name": "Bad Start", "custom": true, "start": ["broken", ["iron_buckler", ""]], "core": [["iron_edge", ""]], "flex": []}
+	var bad_cfg := ConfigFile.new()
+	bad_cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(data), [bad_start])
+	bad_cfg.save(TEST_FILE)
+	SavedBuilds.reload_builds()
+	_check(SavedBuilds.paths_for(data)[0].start == [["iron_buckler", ""]], "a broken entry in Starting Buy leaves the valid pick")
 	stale_cfg.save(TEST_FILE)
 	SavedBuilds.reload_builds()
 	screen._on_champion_picked(0)
@@ -397,3 +436,11 @@ func _run() -> void:
 	SavedBuilds.delete_build(SavedBuilds.champion_id(data), 0)
 	_check(SavedBuilds.paths_for(data).is_empty(), "Delete removes it")
 	_finish()
+
+
+## True when a tile of the editor's stat grid shows `text`.
+func _grid_has(screen, text: String) -> bool:
+	for tile in screen._stat_grid.get_children():
+		if not tile.is_queued_for_deletion() and tile.find_children("*", "Label", true, false).any(func(l): return l.text == text):
+			return true
+	return false

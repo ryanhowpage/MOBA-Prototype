@@ -42,7 +42,7 @@ const AMBIENCE_SLOT := "map_ambience"
 ## Per-map looks. dust: mote color, count, size, drift velocity (m/s), rise;
 ## shaft: tint, count, strength; ripple: tint (alpha = strength) or none;
 ## creature: which kind flies or swims here; sound: the map's quiet ambient
-## loop (tools/sfx_gen/world.py), one non-positional player in Audio.
+## loop (tools/sfx_gen/kits/maps.py), one non-positional player in Audio.
 const THEMES := {
 	MatchSetup.MAP_PRIME: {
 		"sound": "world/atmo_prime",
@@ -59,7 +59,7 @@ const THEMES := {
 		"dust": Color(1.0, 0.66, 0.36, 0.8), "dust_count": 200, "dust_size": 0.085,
 		"wind": Vector3(0.22, 0.16, 0.1),
 		"streaks": 0,
-		"shaft": Color(1.0, 0.84, 0.64), "shafts": 10, "shaft_strength": 0.17,
+		"shaft": Color(1.0, 0.82, 0.6), "shafts": 10, "shaft_strength": 0.08,
 		"ripple": Color(1.0, 0.9, 0.72, 0.9),
 		"creature": "gull",
 		"seed": 23,
@@ -69,7 +69,7 @@ const THEMES := {
 		"dust": Color(0.85, 0.94, 1.0, 0.75), "dust_count": 220, "dust_size": 0.08,
 		"wind": Vector3(1.6, -0.05, 0.55),
 		"streaks": 36,
-		"shaft": Color(0.78, 0.88, 1.0), "shafts": 6, "shaft_strength": 0.21,
+		"shaft": Color(0.78, 0.88, 1.0), "shafts": 6, "shaft_strength": 0.15,
 		"ripple": Color(0, 0, 0, 0),
 		"creature": "whale",
 		"seed": 37,
@@ -102,6 +102,10 @@ const WAKE_SCAN := 0.1
 const DRIP_EVERY := 0.2
 ## Drips land within this far of the spot the camera looks at.
 const DRIP_NEAR := 16.0
+## Relay Prime: rings that would be smaller than this (meters across) between
+## the water's edges are left out, and how far a pit's lip reaches past its floor.
+const RIPPLE_MIN := 0.7
+const PIT_LIP := 0.6
 
 const DUST_SHADER := """
 shader_type spatial;
@@ -546,29 +550,25 @@ func _build_ripples() -> void:
 	_ripples.visible_instance_count = 0
 
 
-## Where water ripples may form: Relay Prime's river (cut off where the map
-## cuts it, under the top and bottom lanes), or on the Delta, shallow coolant
+## Where water ripples may form: Relay Prime's open river (no lane and no
+## objective pit, which cover it), or on the Delta, shallow coolant
 ## puddles beside the feet of some light shafts (coolant drips from above).
 func _water_polygons() -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	if map_id == MatchSetup.MAP_PRIME and river_half > 0.0:
-		var hl := 200.0
-		var a := Vector2(1, 1).normalized()
-		var n := Vector2(-a.y, a.x) * river_half * 0.92
-		var strip := PackedVector2Array([-a * hl - n, a * hl - n, a * hl + n, -a * hl + n])
-		var clip := Game.map_bounds
-		if Game.lanes.size() == 3:
-			var loop := PackedVector2Array()
-			for v in Game.lanes[0].points:
-				loop.append(Vector2(v.x, v.z))
-			var back: PackedVector3Array = Game.lanes[2].points
-			for k in range(back.size() - 1, -1, -1):
-				loop.append(Vector2(back[k].x, back[k].z))
-			var cut := Geometry2D.intersect_polygons(clip, loop)
-			if cut.size() == 1:
-				clip = cut[0]
-		for part in Geometry2D.intersect_polygons(strip, clip):
-			out.append(part)
+		out = ThreeLaneMap.river_water(river_half * 0.92)
+		# The two objective pits are solid floors laid over the river.
+		var pits: Dictionary = info.get("pits", {})
+		for key in ["salvage", "relay"]:
+			if not pits.has(key):
+				continue
+			var pad := PackedVector2Array()
+			for k in 16:
+				pad.append(Vector2(pits[key].x, pits[key].z) + Vector2.from_angle(TAU * k / 16.0) * (pits.radius + PIT_LIP))
+			var open: Array[PackedVector2Array] = []
+			for part in out:
+				open.append_array(Geometry2D.clip_polygons(part, pad))
+			out = open
 	elif map_id == MatchSetup.MAP_DELTA:
 		_puddle_spots.clear()
 		for spot in _shaft_spots:
@@ -607,6 +607,9 @@ func _build_puddles() -> void:
 
 func _spawn_ripple(at: Vector3, size: float, strength: float) -> void:
 	if _ripples == null:
+		return
+	size = _ring_size(Vector2(at.x, at.z), size)
+	if size <= 0.0:
 		return
 	var i := _ripple_next
 	_ripple_next = (_ripple_next + 1) % RIPPLE_POOL
@@ -687,10 +690,39 @@ func _on_water(p: Vector2) -> bool:
 	return false
 
 
+## How wide a ring at `p` may grow (m), up to `size`: on Relay Prime it stays
+## whole on the open river, never spreading over a lane, bank or pit. 0 where
+## there is no room for one.
+func _ring_size(p: Vector2, size: float) -> float:
+	if river_half <= 0.0:
+		return size
+	size = minf(size, _water_room(p) * 2.0)
+	return size if size >= RIPPLE_MIN else 0.0
+
+
+## Meters from `p` to the nearest edge of the water it is in; 0 off the water.
+func _water_room(p: Vector2) -> float:
+	for poly in _waters:
+		if Geometry2D.is_point_in_polygon(p, poly):
+			return _edge_dist(p, poly)
+	return 0.0
+
+
 ## A random point on the water near `near` (the camera's focus; anywhere
 ## when it is Vector3.INF), or Vector3.INF when none is in view.
 func _random_water_point(near: Vector3) -> Vector3:
-	var poly: PackedVector2Array = _waters[_rng.randi() % _waters.size()]
+	var first := _rng.randi() % _waters.size()
+	if river_half <= 0.0:
+		return _random_point_in(_waters[first], near)
+	# The river is cut into stretches: take one that is in view.
+	for k in _waters.size():
+		var p := _random_point_in(_waters[(first + k) % _waters.size()], near)
+		if p != Vector3.INF:
+			return p
+	return Vector3.INF
+
+
+func _random_point_in(poly: PackedVector2Array, near: Vector3) -> Vector3:
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for v in poly:
@@ -769,18 +801,18 @@ func _build_gulls() -> void:
 	_add_flock(mesh, rows, Color(0.42, 0.4, 0.38), Color(1.0, 0.62, 0.3), 1.1, 5.5, 0.22, 0.0)
 
 
-## Sky whales: two long silhouettes swimming slowly through the void beside
-## the deck, outside the rim, with a row of faint lights down each flank.
-## (The Spire's nebula is drawn at deck level, so they swim just above it.)
+## Sky whales: two long silhouettes swimming slowly through the open sky
+## below the deck, past its struts and above the cloud sea (SpireLook), with a
+## row of faint lights down each flank.
 func _build_whales() -> void:
 	var mesh := _whale_mesh()
 	var rows := []
 	var side := Game.map_half.y
 	for i in 2:
-		var z := (side + _rng.randf_range(9.0, 13.0)) * (1.0 if i == 0 else -1.0)
+		var z := (side + _rng.randf_range(17.0, 21.0)) * (1.0 if i == 0 else -1.0)
 		rows.append({"kind": "cruise", "z": z, "span": Game.map_half.x + 50.0,
 			"speed": _rng.randf_range(2.2, 3.0) * (1.0 if i == 0 else -1.0), "phase": _rng.randf(),
-			"y": _rng.randf_range(1.2, 2.0), "bob": 0.5, "scale": _rng.randf_range(0.85, 1.05), "seed": _rng.randf()})
+			"y": _rng.randf_range(-15.0, -12.0), "bob": 0.8, "scale": _rng.randf_range(1.5, 1.8), "seed": _rng.randf()})
 	_add_flock(mesh, rows, Color(0.15, 0.17, 0.23), Color(0.6, 0.85, 1.0), 1.1, 0.45, 0.0, 0.45)
 
 

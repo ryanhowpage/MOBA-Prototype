@@ -8,6 +8,38 @@ func _total_xp(champ) -> float:
 	return total
 
 
+## Every propeller of `unit`'s model turns its blades while it flies, winds up
+## and slams: `count` rotors, each carrying a drawn mesh.
+func _propellers(unit: Node, count: int, what: String) -> void:
+	var rig: NpcModels.Rig = null
+	for ch in unit.get_children():
+		if ch is NpcModels.Rig:
+			rig = ch
+	_check(rig != null and rig.is_processing(), "%s has a running model" % what)
+	if rig == null:
+		return
+	var rotors := rig._anims.filter(func(a): return a[1] == "spin").map(func(a): return a[0])
+	_check(rotors.size() == count, "%s has %d propellers (%d)" % [what, count, rotors.size()])
+	var pose := MonsterAnim.of(unit)
+	for move in ["flying", "winding up", "slamming"]:
+		if move != "flying" and pose == null:
+			continue
+		var turning := 0
+		for rotor in rotors:
+			var blades: Array = rotor.get_children().filter(func(n): return n is MeshInstance3D and n.mesh != null)
+			if blades.is_empty():
+				continue
+			var body: Node3D = rotor.get_parent()
+			var before: Vector3 = body.global_basis.inverse() * blades[0].global_basis.x
+			rig._process(0.05)
+			if pose != null:
+				pose._pose(1.0 if move == "slamming" else 0.0, 1.0 if move == "winding up" else 0.0, 0.0)
+			var after: Vector3 = body.global_basis.inverse() * blades[0].global_basis.x
+			if before.angle_to(after) > 0.1:
+				turning += 1
+		_check(turning == count, "%s: every propeller spins while %s (%d of %d)" % [what, move, turning, count])
+
+
 func _run() -> void:
 	await _start_match()
 	var ts: TeamSystems = Game.team_systems
@@ -26,6 +58,7 @@ func _run() -> void:
 		ts._spawn_drones()
 		for drone in ts.drones:
 			var was_final: bool = drone.is_last
+			_propellers(drone, 1, "the last drone" if was_final else "a drone")
 			var monsters_before := me.stats.monsters
 			drone.take_damage(1e7, brood if was_final else me)
 			_check(me.stats.monsters == monsters_before + 1, "drone finisher receives monster credit")
@@ -41,6 +74,7 @@ func _run() -> void:
 	ts._process(0.1)
 	var ship := ts.hauler
 	_check(is_instance_valid(ship) and ts.drones_alive() == 0 and ts.drone_packs_spawned == packs_before, "the next drone slot spawns the Hauler instead of a drone pack")
+	_propellers(ship, 4, "the Hauler")
 	_check(ship.home == Game.map_info.pits.salvage and ship.global_position == Game.map_info.pits.salvage, "the Hauler docks at the drone pack's pit")
 	_check(ts.drone_timer < 0.0 and ObjectiveTimers.known(me.team).filter(func(e): return e["kind"] in ["drones", "hauler"]).is_empty(), "no drone or Hauler timer while the Hauler is up")
 	_check(ship.max_hp == 6300 and ship.armor == 40 and ship.energy_resist == 40, "spawn scales by full minutes after 12:00")
@@ -81,6 +115,7 @@ func _run() -> void:
 		_check(allies[i].gold == gold[i] + 150, "each allied Voyager receives 150 gold")
 		_check(_total_xp(allies[i]) == xp[i] + 300, "each allied Voyager receives 300 XP")
 	var escort := ts.allied_hauler
+	_propellers(escort, 4, "a captured Hauler")
 	_check(escort.lane.name == "Middle" and escort.global_position == Game.map_info[me.team].fountain, "lane tie sends the Hauler mid from fountain")
 	_check(escort.max_hp == 4725 and escort.armor == 30 and escort.energy_resist == 30 and escort.attack_damage == 67.5, "allied ship has 75 percent stats")
 	var top = Game.lanes[0]
@@ -98,6 +133,7 @@ func _run() -> void:
 	var ruin: TowerRuin = ts.ruins.back()
 	foe.gold += ruin.next_cost()
 	var original_towers := SpectatorScoreboard._towers_left(foe.team)
+	foe.global_position = ruin.global_position
 	ruin._finish_recapture(foe)
 	_check(SpectatorScoreboard._towers_left(foe.team) == original_towers, "spectator tower total excludes recaptured ruins")
 	_check(ts.hauler_lane(me.team) == top, "a rebuilt Red tower on a Blue ruin plus one original Red tower sends the Hauler Top")
