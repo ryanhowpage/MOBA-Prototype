@@ -15,11 +15,9 @@ const FADE := 1.6
 
 ## Clip, then its caption: the map, then the Voyagers on each side.
 const CLIPS := [
-	["res://art/menu/loops/prime_01_drones.ogv", "Relay Prime   ·   Lumen, Cordon, Breach   Vs   Flashpoint, Bloom, Corona"],
-	["res://art/menu/loops/delta_01_three_teams.ogv", "The Delta   ·   Lumen, Cordon   Vs   Bloom   Vs   Glass, Coil"],
-	["res://art/menu/loops/prime_02_tower.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
-	["res://art/menu/loops/prime_03_lane.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
-	["res://art/menu/loops/prime_04_takedown.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
+	["res://art/menu/loops/prime_01_bend.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
+	["res://art/menu/loops/delta_01_three_teams.ogv", "The Delta   ·   Cordon   Vs   Bloom   Vs   Glass, Coil"],
+	["res://art/menu/loops/prime_02_corner.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
 ]
 
 ## The menu column this art sits behind; the readability band follows its width.
@@ -91,7 +89,7 @@ func _make_band() -> TextureRect:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.3, 0.5, 0.7, 1.0])
 	var c := DarkRelay.VOID
-	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.66), Color(c, 0.8), Color(c, 0.66), Color(c, 0.0)])
+	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.84), Color(c, 0.92), Color(c, 0.84), Color(c, 0.0)])
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	gt.width = 256
