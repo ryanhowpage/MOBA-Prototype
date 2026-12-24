@@ -22,11 +22,17 @@ var _visor: StandardMaterial3D
 ## Seconds Mirror Plate's glow stays on after a W cast (drawn from the cast,
 ## so it shows online too).
 var _plate_glow := 0.0
+# Swing pivots for the sculpted mesh: the folded sail behind the hips and the
+# two halves of the front tabard, one on each thigh.
+var _sail: Node3D
+var _tab_l: Node3D
+var _tab_r: Node3D
 
 
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
+	kneel_pitch = 0.7  # his skirt plates tear in a deeper slump
 	humanoid({"hip": 0.94, "hip_w": 0.17, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.16})
 	stride = 0.45
 	step_scale = 1.1
@@ -80,6 +86,9 @@ func _build() -> void:
 		part(box(0.24, 0.36, 0.02), _mirror, Vector3(0, 0.18, 0), Vector3.ZERO, Vector3.ONE, p)
 		part(box(0.26, 0.03, 0.03), mat_team, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, p)
 		_panel_nodes.append(p)
+	_sail = pivot(Vector3(0, 0.08, -0.19), hips)
+	_tab_l = pivot(Vector3(-0.09, 0.03, 0.17), leg_l)
+	_tab_r = pivot(Vector3(0.09, 0.03, 0.17), leg_r)
 
 
 func on_cast(kind: String) -> void:
@@ -91,18 +100,59 @@ func on_cast(kind: String) -> void:
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	_plate_glow = maxf(0.0, _plate_glow - delta)
-	# Shield held up in front; the right fist hammers down on an attack.
-	arm_l.rotation = Vector3(-0.9, 0, -0.1)
-	_shield.rotation = Vector3(0.9, 0, 0)
-	arm_r.rotation.x -= windup_blend * 1.3 - attack_kick * 0.6
+	# Carry the guard against the stride. The hammer hand comes up high,
+	# strikes on release, then follows through below the line of the blow.
+	var live := 1.0 - ease01(death_t / 0.3) if dying else 1.0
+	var breath := sin(time * 1.4) * idle_weight() * live
+	var guard := 0.1 * gait_wave(-0.3) + 0.055 * breath
+	var kick := attack_kick
+	var wind := windup_blend * (1.0 - kick)
+	var follow := 4.0 * kick * (1.0 - kick)
+	arm_l.rotation = Vector3(-0.9 - guard - 0.16 * wind + 0.2 * kick, 0, -0.1 + 0.38 * kick)
+	_shield.rotation = Vector3(0.9 + guard * 0.75, 0, 0)
+	_arm(arm_r, Vector3(-2.57, -0.16, -0.39), wind)
+	_arm(arm_r, Vector3(-1.64, 0.09, -0.1), kick)
+	arm_r.rotation.x -= 0.19 * follow
+	torso.rotation.y += 0.29 * (kick - wind)
+	torso.rotation.x += 0.18 * kick + 0.12 * follow - 0.08 * wind
+	head.rotation.y -= 0.19 * (kick - wind)
+	if time > 0.0 and kick > 0.0 and not dying:
+		# Throw the free gauntlet from the shoulder. Compensate for the
+		# lean and twist MotionStyle adds after this pose.
+		var punch := ease01(kick / 0.87)
+		if cast_pulse > 0.0:
+			punch *= 1.0 - ease01(cast_t() / 0.12) * cast_env()
+		var pitch := 0.81
+		var yaw := 0.58
+		torso.rotation.x = lerpf(torso.rotation.x, pitch - 0.7 * (0.12 * wind + 0.14 * kick), punch)
+		torso.rotation.y = lerpf(torso.rotation.y, yaw - 0.3 * (0.4 * kick - 0.3 * wind), punch)
+		head.rotation.x -= 0.61 * punch
+		head.rotation.y -= 0.31 * punch
+		var chest := Basis.from_euler(Vector3(pitch, yaw, 0))
+		var level_fist := chest.transposed() * Basis(Vector3.RIGHT, -PI * 0.5)
+		# Keep the raised-arm Euler branch so the sculpted elbow stays straight.
+		var aim := level_fist.get_euler()
+		aim = Vector3(-PI - aim.x, wrapf(aim.y + PI, -PI, PI), wrapf(aim.z + PI, -PI, PI))
+		_arm(arm_r, aim, punch)
+		# Keep the shield tucked beside the leading shoulder and the
+		# rear boot at its original depth while the right foot advances.
+		arm_l.rotation.x -= 0.64 * punch
+		var plant := punch * (1.0 - move_blend)
+		hips.position.z += 0.4 * plant
+		leg_l.rotation.x += asin(0.4 * plant / hip_height)
+		leg_r.rotation.x -= 0.23 * plant
+		var rear := hip_height * cos(leg_l.rotation.x) + 0.25 * sin(leg_l.rotation.x)
+		var lead := hip_height * cos(leg_r.rotation.x) - 0.11 * sin(leg_r.rotation.x)
+		hips.position.y = lerpf(hips.position.y, maxf(rear, lead), plant)
 	var fan := 1.0
 	var fold := 0.0
+	var sweep := 0.0
 	var raise := 0.0
 	var orbit := 0.0
 	var flash := 0.0
 	# Chest out at rest: the reflector panels fan proudly wider and gleam.
-	var proud := _flourish()
-	fan += 0.35 * proud
+	var proud := _flourish() * live
+	fan += 0.35 * proud - 0.16 * wind + 0.31 * follow
 	flash = 0.4 * proud
 	if cast_pulse > 0.0:
 		var t := cast_t()
@@ -111,88 +161,125 @@ func _pose(delta: float) -> void:
 			"Q":
 				# Flash: steps in and bashes the shield face out at the front,
 				# right fist cocked back; the panels snap wide as it flashes.
-				var bash := ease01(t / 0.07)
-				_arm(arm_l, Vector3(-1.5, 0.45, -0.15), bash * w)
-				_shield.rotation = _shield.rotation.lerp(Vector3(1.5, -0.45, 0.0), bash * w)
-				_arm(arm_r, Vector3(0.5, 0.0, -0.3), bash * w)
-				torso.rotation.y -= 0.3 * bash * w
-				torso.rotation.x += 0.12 * bash * w
-				leg_l.rotation.x -= 0.4 * bash * w
-				leg_r.rotation.x += 0.25 * bash * w
-				fan = 1.0 + 0.9 * bash * w
-				flash = bash * (1.0 - ease01((t - 0.1) / 0.3))
+				var bash := ease01(t / 0.14) * w
+				var push := bash * (1.0 - 0.22 * ease01((t - 0.16) / 0.25))
+				_arm(arm_l, Vector3(-1.81, 0.34, 0.04), push)
+				_shield.rotation.x = lerpf(_shield.rotation.x, 1.64, push)
+				_arm(arm_r, Vector3(0.55, 0.0, -0.36), bash)
+				torso.rotation.y -= 0.38 * push
+				torso.rotation.x += 0.21 * push
+				head.rotation.y += 0.32 * push
+				leg_l.rotation.x -= 0.34 * bash * (1.0 - move_blend)
+				leg_r.rotation.x += 0.27 * bash * (1.0 - move_blend)
+				fan = lerpf(fan, 1.81, ease01((t - 0.04) / 0.17) * w)
+				flash = bash * (1.0 - ease01((t - 0.14) / 0.26))
 			"W":
-				# Mirror Plate: drops to a crouch and drives the shield's edge
-				# into the floor square in front; the panels wrap round him.
-				var plant := ease01(t / 0.1)
-				hips.position.y -= (0.05 * plant * w) * (1.0 - move_blend)
-				leg_l.rotation.x -= 0.5 * plant * w
-				leg_r.rotation.x += 0.35 * plant * w
-				torso.rotation.x += 0.3 * plant * w
-				_arm(arm_l, Vector3(-0.85, -0.3, -0.25), plant * w)
-				_shield.rotation = _shield.rotation.lerp(Vector3(0.6, 0.3, 0.0), plant * w)
-				_arm(arm_r, Vector3(-1.0, 0.0, 0.45), plant * w)
-				fold = plant * w
+				# Drop the shield shoulder, keeping the forearm nearly vertical
+				# as the point comes down. The reflectors close behind the hit.
+				var plant := ease01(t / 0.18) * w
+				hips.position.y -= 0.028 * plant * (1.0 - move_blend)
+				leg_l.rotation.x -= 0.33 * plant * (1.0 - move_blend)
+				leg_r.rotation.x += 0.27 * plant * (1.0 - move_blend)
+				torso.rotation = torso.rotation.lerp(Vector3(0.89, -0.14, -0.89 + 0.19 * move_blend), plant)
+				head.rotation = head.rotation.lerp(Vector3(-0.48, 0.12, 0.38), plant)
+				var planted := torso.basis.inverse() * Basis(Vector3.RIGHT, -0.2)
+				arm_l.basis = arm_l.basis.orthonormalized().slerp(planted.orthonormalized(), plant)
+				_shield.rotation.x = lerpf(_shield.rotation.x, 0.4, plant)
+				_arm(arm_r, Vector3(-0.85, 0.0, -0.29), plant)
+				fold = ease01((t - 0.06) / 0.23) * w
 			"E":
-				# Step In: a long stride into a low shoulder charge, shield
-				# tucked to the chest, the panels swept flat behind.
-				var go := ease01(t / 0.08)
-				torso.rotation.x += 0.45 * go * w
-				torso.rotation.y += 0.35 * go * w
-				hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.75, go * w)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, go * w)
-				_arm(arm_l, Vector3(-1.2, 0.6, 0.3), go * w)
-				_arm(arm_r, Vector3(0.4, 0.0, -0.2), go * w)
-				fan = lerpf(1.0, 0.35, go * w)
+				# Lead with the shield shoulder, trailing the free fist.
+				var go := ease01(t / 0.15) * w
+				torso.rotation.x += 0.48 * go
+				torso.rotation.y -= 0.43 * go
+				head.rotation = head.rotation.lerp(Vector3(-0.32, 0.32, 0.0), go)
+				hips.position.y -= 0.029 * go * (1.0 - move_blend)
+				leg_l.rotation.x -= 0.43 * go * (1.0 - move_blend)
+				leg_r.rotation.x += 0.36 * go * (1.0 - move_blend)
+				_arm(arm_l, Vector3(-1.34, 0.18, 0.12), go)
+				_arm(arm_r, Vector3(0.74, 0.0, -0.34), go)
+				fan = lerpf(fan, 0.42, go)
+				sweep = ease01((t - 0.04) / 0.17) * w
 			"R":
 				# White Out: the shield thrust high overhead, face to the sky,
 				# knees braced and the free fist clenched at the hip; the panels
 				# flare into a halo that wheels round him as the dome holds.
-				var up := ease01(t / 0.1)
-				var brace := ease01((t - 0.05) / 0.1)
-				_arm(arm_l, Vector3(-2.9, 0.0, -0.2), up * w)
-				_shield.rotation = _shield.rotation.lerp(Vector3(1.33, 0.0, 0.0), up * w)
-				_arm(arm_r, Vector3(0.25, 0.0, -0.35), up * w)
-				hips.position.y -= (0.05 * brace * w) * (1.0 - move_blend)
-				leg_l.rotation.z = 0.15 * brace * w
-				leg_r.rotation.z = -0.15 * brace * w
-				torso.rotation.x -= 0.1 * up * w
-				head.rotation.x -= 0.3 * up * w
-				raise = up * w
-				fan = 1.0 + 1.5 * up * w
-				orbit = TAU * 0.5 * ease01((t - 0.1) / 0.8) * w
-				flash = up * w
+				var up := ease01(t / 0.19) * w
+				var brace := ease01(t / 0.12) * w
+				var crown := ease01((t - 0.08) / 0.24) * w
+				_arm(arm_l, Vector3(-2.94, 0.0, 0.12), up)
+				_shield.rotation.x = lerpf(_shield.rotation.x, 1.46, up)
+				_arm(arm_r, Vector3(0.2, 0.0, -0.55), brace)
+				hips.position.y -= 0.03 * brace * (1.0 - move_blend)
+				leg_l.rotation.z = 0.21 * brace
+				leg_r.rotation.z = -0.21 * brace
+				torso.rotation.x -= 0.1 * up
+				head.rotation.x -= 0.32 * up
+				raise = crown
+				fan = lerpf(fan, 2.28, crown)
+				orbit = TAU * ease01((t - 0.05) / 0.91)
+				flash = up
+	_seat_shield()
+	# Folded sailcloth trails the greaves and catches up after a strike.
+	var trail := ease01((cast_t() - 0.09) / 0.26) * ease01(cast_pulse * 2.4)
+	var drag := 0.25 * follow + 0.24 * trail + 0.36 * sweep
+	_sail.rotation = Vector3(0.23 * stride_scale + 0.08 * gait_wave(-0.7) + drag + 0.05 * breath,
+			0.13 * gait_wave(-0.55) + 0.14 * follow, 0.09 * gait_wave(-0.85))
+	var hem := -0.1 * stride_scale - 0.14 * trail - 0.08 * follow
+	_tab_l.rotation = Vector3(hem + 0.12 * gait_wave(-0.52), 0.0, 0.08 * drag)
+	_tab_r.rotation = Vector3(hem - 0.12 * gait_wave(-0.52), 0.0, -0.08 * drag)
 	for i in _panel_nodes.size():
 		var p := _panel_nodes[i]
 		var off := i - 1.5
 		var x := off * 0.36 * fan
 		var y := 0.08 - absf(off) * 0.12 + raise * (0.35 - absf(off) * 0.05)
-		var z := 0.0
+		var z := -sweep * (0.08 + 0.11 * absf(off))
 		var yaw := off * -16.0 * fan
 		if fold > 0.0:
 			# Wrapped round to the sides and front of him.
-			x = lerpf(x, signf(off) * 0.55, fold)
-			z = lerpf(0.0, 0.25 + absf(off) * 0.12, fold)
+			x = lerpf(x, signf(off) * (0.54 + absf(off) * 0.08), fold)
+			z = lerpf(0.0, 0.18 + absf(off) * 0.32, fold)
 			yaw = lerpf(yaw, signf(off) * -80.0, fold)
-		if orbit != 0.0:
-			# The halo wheels round the shield, about the panel pivot's axis.
-			var a := atan2(y - 0.2, x) + orbit
-			var r := Vector2(x, y - 0.2).length()
-			x = cos(a) * r
-			y = 0.2 + sin(a) * r
-		p.position = Vector3(x, y + sin(time * 1.7 + i) * 0.03, z)
-		p.rotation_degrees = Vector3(0, yaw, 0)
+		if raise > 0.0:
+			# Split the two pairs into opposite arcs before they wheel.
+			var a := orbit + off * PI * 0.5
+			x = lerpf(x, sin(a) * 0.94, raise)
+			y = lerpf(y, -0.25 + cos(a) * 0.7, raise)
+			z -= 0.24 * raise
+			yaw = lerpf(yaw, -22.0 * sin(a), raise)
+		p.position = Vector3(x, y + sin(time * 1.7 + i) * 0.03 * live, z)
+		p.rotation_degrees = Vector3(-106.0 * sweep, yaw, -off * (7.0 * proud + 11.0 * follow))
 	var lit := maxf(maxf(cast_pulse, flash), minf(_plate_glow, 1.0))
-	_mirror.emission_energy_multiplier = 1.0 + lit * 4.0 + flash * 4.0 + sin(time * 2.0) * 0.2
+	_mirror.emission_energy_multiplier = 1.0 + lit * 4.0 + flash * 4.0 + sin(time * 2.0) * 0.2 * live
 	_visor.emission_energy_multiplier = 2.6 + windup_blend * 1.2 + cast_pulse * 3.0
+
+
+# Rotate around the middle of the sculpted rear handle in arm space.
+func _seat_shield() -> void:
+	var grip := Vector3(-0.1, -0.15, -0.098)
+	var rest := Basis(Vector3.RIGHT, 0.9) * grip
+	_shield.position = Vector3(0.1, -0.35, 0.16) + (rest - _shield.basis * grip)
 
 
 ## Death: the mirror shield slips in the grip and swings face-down, and the
 ## reflector panels fold shut behind the shoulders one after another.
 func _death_extra(d: float) -> void:
-	var slip := ease01((d - 0.1) / 0.45)
-	_shield.rotation = _shield.rotation.lerp(Vector3(0.1, 0.4, 0.5), slip)
+	# Let go as the knees give. Land the mirror in model space so the
+	# final slump cannot drive the point underground or drag it along.
+	var still := ease01(d / 0.38)
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.55, still)
+	var frame := transform * hips.transform * torso.transform * arm_l.transform
+	var slip := ease01((d - 0.16) / 0.38)
+	var shield := frame * _shield.transform
+	var flat := Basis(Vector3.UP, -0.38) * Basis(Vector3.RIGHT, PI * 0.5)
+	shield.basis = shield.basis.orthonormalized().slerp(flat, slip)
+	shield.origin = shield.origin.lerp(Vector3(0.78, 0.08, 0.62), slip)
+	var tip := shield * Vector3(0, -0.66, 0.06)
+	shield.origin.y += maxf(0.015 - tip.y, 0.0)
+	_shield.transform = frame.affine_inverse() * shield
+	_sail.rotation.x = lerpf(_sail.rotation.x, 0.69, still)
+	_tab_l.rotation.x = lerpf(_tab_l.rotation.x, 0.22, still)
+	_tab_r.rotation.x = lerpf(_tab_r.rotation.x, 0.16, still)
 	for i in _panel_nodes.size():
 		var shut := ease01((d - 0.08 * i) / 0.4)
 		var p := _panel_nodes[i]

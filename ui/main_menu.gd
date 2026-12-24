@@ -1,15 +1,15 @@
 class_name MainMenu
 extends Control
-## Play opens bot matches, Online and Practice Range. Collection opens the
-## Voyager browser, Items And Builds and the Draft Tool. Patch Notes, Settings, Feedback
-## and Quit are available directly. BuildInfo appears in the lower left.
+## Play opens bot matches, Online and Practice Range. Collection opens
+## ui/collection_screen.gd over the menu: Voyagers, Skins, Styles, Items And
+## Builds and the Draft Tool. Patch Notes, Settings, Feedback and Quit are
+## available directly. BuildInfo appears in the lower left.
 ##
 ## Play Vs Bots opens the map dropdown and remembers the choice in
 ## user://client.cfg. Online opens the match directory, with direct
 ## connections and hosting below it. The lobby and draft lead to the
 ## online match (net/client.tscn). Joining a match
 ## already in progress skips the lobby: the server hands us a bot's champion.
-## Champions opens the champion browser (ui/champion_browser.gd) over the menu.
 ## Host game starts a dedicated server in the background (a headless copy of
 ## this game) on the map and team size picked beside it, and joins it;
 ## friends join the host's address. In the lobby the host can change both
@@ -32,7 +32,7 @@ extends Control
 ## Started with `-- --server` (for example `MOBA.exe --headless -- --server
 ## --port=7777`), it skips the menu and runs a dedicated server instead.
 
-## The Official Ryan's Relay Discord invite (the Discord icon button).
+## The Official Relay Discord invite (the Discord icon button).
 const DISCORD_INVITE := "https://discord.gg/hCCgKKyq9p"
 const COL_DISCORD := Color("8EA1FF")
 ## The game's website (the Relay logo button opposite the Discord button).
@@ -53,11 +53,13 @@ const CONFIG_PATH := "user://client.cfg"
 ## The BETA test server in the cloud (its own Vultr box; the address is also in
 ## deploy/server/beta-host.txt on main). The BETA client's Join screen starts
 ## filled in with it. Empty on a client that has no such server.
-const BETA_SERVER := "64.177.120.206"
+const BETA_SERVER := "64.177.126.159"
 const BETA_SERVER_PORT := 7778
 ## The LIVE server. The main client's Join screen starts filled in with it
 ## when the player has no saved address yet.
-const LIVE_SERVER := "149.28.122.181"
+const LIVE_SERVER := "64.177.8.184"
+## Where the LIVE server used to be: a saved one of these gives way to LIVE_SERVER.
+const OLD_LIVE_SERVERS: Array[String] = ["149.28.122.181"]
 const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
 ## How long Host Game keeps retrying its own server. A slow or busy computer
@@ -67,7 +69,11 @@ const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
 const LOGO_FADE := 1.4
 ## Height of the logo on the menu, in pixels at the base 1600 x 900 window.
-const LOGO_HEIGHT := 112.0
+const LOGO_HEIGHT := 208.0
+## The smallest the logo gets, in short windows and at large UI scales.
+const LOGO_MIN_HEIGHT := 112.0
+## Height the Online page needs around the logo and its list of matches.
+const JOIN_REST := 268.0
 
 ## A glint of light that crosses the logo every few seconds. Shader only, so
 ## the label itself never moves or resizes.
@@ -95,9 +101,23 @@ static var notice := ""
 var _net: DedicatedServer = null
 var _main_box: VBoxContainer
 var _play_box := VBoxContainer.new()
-var _collection_box := VBoxContainer.new()
 var _play_button: Button
+var _tutorial_button: Button
+var _practice_button: Button
+var _play_back: Button
+## New players (core/first_matches.gd): the card on top of the Play list and
+## the link that ends the plan.
+var _start_here := StartHereCard.new()
+var _played_before: LinkButton
 var _collection_button: Button
+## Play > Unranked and Play > Ranked. Each is hidden while its queue is
+## switched off (RankedClient.available).
+var _unranked_button: Button
+var _ranked_button: Button
+var _online_button: Button
+## Your level, badge and Keys, top right. Hidden without an account.
+var _chip := ProfileChip.new()
+var _friends := FriendsButton.new()
 var _join_box: VBoxContainer
 var _direct := VBoxContainer.new()
 var _direct_toggle: Button
@@ -135,25 +155,37 @@ var _host_wait_left := -1.0
 var _menu_center: ScrollContainer
 ## The Online panel's scroll area (name, match directory, Direct Connect).
 var _join_scroll: ScrollContainer
-var _browser: ChampionBrowser = null
+## What the Online panel scrolls; the panel is as tall as this needs.
+var _join_body: VBoxContainer
+var _collection: CollectionScreen = null
 ## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
 var _art: Control
 var _column: Control
 var _space: MenuSpaceFX
 var _title: TextureRect
-## The small "DEV BUILD" tag under the logo (BETA client only), else null.
+## Window title. It is set here because project.godot's config/name still says
+## "Ryan's Relay": the settings and replays folder is named after it.
+const GAME_TITLE := "The Relay"
 ## Window title the BETA client shows; players know it as the DEV BUILD.
-const DEV_BUILD_TITLE := "Ryan's Relay DEV BUILD"
+const DEV_BUILD_TITLE := "The Relay DEV BUILD"
+## The small "DEV BUILD" tag under the logo (BETA client only), else null.
 var _beta_tag: Label = null
 
 
 ## Left margin of the menu column at 100% UI scale.
 const MENU_LEFT := 120
+## Width of the Online and Replays panels' lists, and the shortest Online list.
+const PANEL_W := 520.0
+const JOIN_MIN_H := 240.0
 
 func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred(SERVER_SCENE)
 		return
+	if SpectatorApp.on():
+		get_tree().change_scene_to_file.call_deferred(SpectatorApp.HOME_SCENE)
+		return
+	FirstMatches.leave()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()
 	_load_config()
@@ -174,6 +206,14 @@ func _setup_net() -> void:
 	_net.welcomed.connect(_on_welcomed)
 	_net.rejected.connect(_on_rejected)
 	_net.disconnected.connect(_on_disconnected)
+	var ranked := RankedClient.instance(get_tree())
+	ranked.changed.connect(_show_ranked)
+	_show_ranked()
+	if ranked.open_screen == RankedMatch.RANKED:
+		open_ranked()
+	elif ranked.open_screen == RankedMatch.UNRANKED:
+		open_unranked()
+	ranked.refresh()
 	if not _cli_join_checked:
 		_cli_join_checked = true
 		for arg in OS.get_cmdline_user_args():
@@ -190,6 +230,7 @@ func _setup_net() -> void:
 				_show_join()
 				_on_connect(arg.begins_with("--spectate="))
 				return
+	join_friend()
 
 
 func _build() -> void:
@@ -219,6 +260,15 @@ func _build() -> void:
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.add_child(middle)
 	add_child(_version_label())
+	add_child(_chip)
+	_chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
+	_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_chip.pressed.connect(open_profile)
+	_refresh_chip.call_deferred()
+	add_child(_friends)
+	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, DarkRelay.SP_4)
+	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_friends.offset_top = _chip.offset_top + _chip.custom_minimum_size.y + DarkRelay.SP_2
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -226,16 +276,12 @@ func _build() -> void:
 	_art.set("column", col)
 	_column = col
 
-	# The logo (RelayLogo, direction C), drawn from SVG at twice its size so
-	# it stays sharp on big windows.
+	# The logo (RelayLogo). _fit_logo sizes and draws it.
 	var title := TextureRect.new()
 	title.name = "Logo"
-	title.texture = RelayLogo.lockup_texture(LOGO_HEIGHT * 2.0)
 	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var logo_size := RelayLogo.lockup_size()
-	title.custom_minimum_size = Vector2(LOGO_HEIGHT * logo_size.x / logo_size.y, LOGO_HEIGHT)
-	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glint := ShaderMaterial.new()
 	glint.shader = Shader.new()
@@ -244,8 +290,13 @@ func _build() -> void:
 	title.material = glint
 	_title = title
 	title.resized.connect(_on_title_resized)
+	title.item_rect_changed.connect(_fit_chip)
+	resized.connect(_fit_chip)
+	_fit_logo()
+	get_viewport().size_changed.connect(_fit_logo)
 	col.add_child(title)
 	_space.ring_from = title
+	get_window().title = GAME_TITLE
 	if _is_beta_client():
 		# Players see the BETA client as the DEV BUILD. Its project name stays
 		# "Ryan's Relay BETA" (project.godot's ".dev" override) so the settings
@@ -254,7 +305,7 @@ func _build() -> void:
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
 		_beta_tag.text = "D E V   B U I L D"
-		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_beta_tag.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		_beta_tag.add_theme_font_override("font", DarkRelay.display_font(true))
 		_beta_tag.add_theme_color_override("font_color", DarkRelay.WARN)
@@ -271,10 +322,9 @@ func _build() -> void:
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
-	for box in [_play_box, _collection_box]:
-		box.add_theme_constant_override("separation", 12)
-		box.hide()
-		col.add_child(box)
+	_play_box.add_theme_constant_override("separation", 12)
+	_play_box.hide()
+	col.add_child(_play_box)
 	col.add_child(_single_map)
 	_play_button = _button("Play", func(): _show_list(_play_box))
 	# Play is the screen's one primary action.
@@ -282,27 +332,46 @@ func _build() -> void:
 	_play_button.add_theme_font_override("font", DarkRelay.display_font(true))
 	_play_button.add_theme_font_size_override("font_size", 28)
 	_play_button.custom_minimum_size.y = 64
-	_collection_button = _button("Collection", func(): _show_list(_collection_box))
+	_collection_button = _button("Collection", open_collection)
+	_feature_tip(_collection_button, "Your Voyagers, Skins And Styles, Item Builds And The Draft Tool", "collection")
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
+	_unranked_button = _button("Unranked", open_unranked)
+	_unranked_button.name = "UnrankedButton"
+	_unranked_button.tooltip_text = NewContent.tag_feature("Find A 5v5 Match, Alone Or With Up To Four Friends", "unranked")
+	_unranked_button.hide()
+	_play_box.add_child(_unranked_button)
+	_ranked_button = _button("Ranked", open_ranked)
+	_ranked_button.name = "RankedButton"
+	_ranked_button.tooltip_text = NewContent.tag_feature("Climb From Orbit To Galactic In Full 5v5 Matches, Alone Or With A Friend", "ranked")
+	_ranked_button.hide()
+	_play_box.add_child(_ranked_button)
 	_play_box.add_child(_single_player_button())
-	_play_box.add_child(_button("Online", _show_join))
+	_online_button = _button("Online", _show_join)
+	_play_box.add_child(_online_button)
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
+	_practice_button = practice
 	_play_box.add_child(practice)
 	var tutorial := _button("Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial", open_tutorial)
 	tutorial.name = "TutorialButton"
-	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
-	_play_box.add_child(_button("Back", _show_main))
-	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
-		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
-	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: _cover_with(ItemsScreen.new())),
-		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
-	var draft_tool := _button("Draft Tool", open_draft_tool)
-	draft_tool.name = "DraftToolButton"
-	_collection_box.add_child(_feature_tip(draft_tool,
-		"Plan Picks And Bans, Make Tier Lists And Run Mock Drafts Against A Draft AI", "draft_tool"))
-	_collection_box.add_child(_button("Back", _show_main))
+	_tutorial_button = tutorial
+	SettingsSync.applied.connect(_mark_tutorial)
+	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With Guided Offline Lessons: The Basics And The Delta", "delta_tutorial"))
+	_play_back = _button("Back", _show_main)
+	_play_box.add_child(_play_back)
+	_start_here.pressed.connect(_go_start_here)
+	_played_before = LinkButton.new()
+	_played_before.name = "PlayedBefore"
+	_played_before.text = "I've Played Before"
+	_played_before.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	_played_before.tooltip_text = "Go Straight To The Normal Game With Every Option. Settings Can Bring This Back."
+	_played_before.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+	_played_before.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	_played_before.pressed.connect(func() -> void:
+		FirstMatches.skip()
+		_show_list(_play_box))
+	_fill_play_box()
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
 	# The shortcut lives in the tooltip, not on the button.
@@ -358,15 +427,16 @@ func _build() -> void:
 	_join_box.add_child(matches_panel)
 	var scroll_matches := ScrollContainer.new()
 	_join_scroll = scroll_matches
-	scroll_matches.custom_minimum_size = Vector2(520, _join_list_height())
-	get_viewport().size_changed.connect(func() -> void:
-		scroll_matches.custom_minimum_size.y = _join_list_height())
+	scroll_matches.custom_minimum_size = Vector2(PANEL_W, JOIN_MIN_H)
+	get_viewport().size_changed.connect(_fit_join_panel)
 	scroll_matches.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	matches_panel.add_child(scroll_matches)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
 	scroll_matches.add_child(body)
+	_join_body = body
+	body.minimum_size_changed.connect(_fit_join_panel)
 	# Name first, inside the panel, then the match directory.
 	for n: Control in [name_caption, _name, _name_hint]:
 		body.add_child(n)
@@ -414,6 +484,7 @@ func _build() -> void:
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
 	_direct_toggle = CheckButton.new()
 	_direct_toggle.text = "Direct Connect / Host (LAN)"
+	_direct_toggle.custom_minimum_size.y = DarkRelay.H_MD
 	_direct_toggle.toggled.connect(_on_direct_toggled)
 	body.add_child(_direct_toggle)
 	_direct.add_theme_constant_override("separation", 8)
@@ -439,16 +510,22 @@ func _build() -> void:
 	_port.value = DedicatedServer.DEFAULT_PORT
 	_port.custom_minimum_size = Vector2(360, 40)
 	_direct.add_child(_port)
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_direct.add_child(join_row)
 	_connect = _button("Join", _on_connect)
-	_direct.add_child(_connect)
+	DarkRelay.make_primary(_connect)
 	_spectate = _button("Spectate", _on_spectate)
 	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "spectate")
-	_direct.add_child(_spectate)
+	for action: Button in [_connect, _spectate]:
+		action.custom_minimum_size.x = 0
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		join_row.add_child(action)
 	_host = _button("Host Game On This Port", _on_host)
 	_direct.add_child(_host)
 	_host_record = CheckBox.new()
 	_host_record.text = "Record Replays Of Hosted Games"
-	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Multiplayer > Replays)", "record_replays")
+	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Online > Replays)", "record_replays")
 	_host_record.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_direct.add_child(_host_record)
 	_address.text_changed.connect(_directory.set_host)
@@ -469,7 +546,7 @@ func _build() -> void:
 	replay_panel.add_theme_stylebox_override("panel", panel_style)
 	_replay_box.add_child(replay_panel)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(460, 260)
+	scroll.custom_minimum_size = Vector2(PANEL_W, 260)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	replay_panel.add_child(scroll)
 	_replay_list = VBoxContainer.new()
@@ -500,10 +577,41 @@ func _build() -> void:
 	col.add_child(_status)
 
 
-## The Online panel's list height: as tall as the window allows (logo,
-## footer and status take the rest), between 300 and 620 pixels.
+## Fits the Online panel to what it holds, up to the height the window
+## allows. While it is open it only grows, so a match leaving the list never
+## moves the Join buttons under the cursor.
+func _fit_join_panel() -> void:
+	if _join_scroll == null or _join_body == null:
+		return
+	var open := _join_scroll.custom_minimum_size.y if _join_box.visible else JOIN_MIN_H
+	var wanted := maxf(open, _join_body.get_combined_minimum_size().y)
+	_join_scroll.custom_minimum_size.y = minf(wanted, _join_list_height())
+
+
+## The most the Online panel's list can take: as tall as the window allows
+## (logo, footer and status take the rest), between JOIN_MIN_H and 620 pixels.
 func _join_list_height() -> float:
-	return clampf(get_viewport().get_visible_rect().size.y - 380.0, 300.0, 620.0)
+	var room := get_viewport().get_visible_rect().size.y - JOIN_REST - _logo_height()
+	return clampf(room, JOIN_MIN_H, 620.0)
+
+
+## The logo's height for this window: full size when there is room, smaller in
+## a short view (a small window or a large UI scale) so the buttons under it
+## stay on screen.
+func _logo_height() -> float:
+	var room := get_viewport().get_visible_rect().size.y - JOIN_REST - JOIN_MIN_H
+	return clampf(room, LOGO_MIN_HEIGHT, LOGO_HEIGHT)
+
+
+## Sizes the logo for the window and redraws it from SVG at twice that size,
+## so it stays sharp on big windows.
+func _fit_logo() -> void:
+	var height := roundf(_logo_height())
+	if is_equal_approx(_title.custom_minimum_size.y, height):
+		return
+	var ratio := RelayLogo.logo_size()
+	_title.custom_minimum_size = Vector2(height * ratio.x / ratio.y, height)
+	_title.texture = RelayLogo.logo_texture(height * 2.0)
 
 
 ## A soft dark falloff from the left edge, behind the logo and the menu
@@ -524,6 +632,13 @@ void fragment() {
 }"""
 	r.material = mat
 	return r
+
+
+## Keeps the account chip off the logo in small windows.
+func _fit_chip() -> void:
+	var space := size.x - 2.0 * DarkRelay.SP_4 - (_title.global_position.x - global_position.x + _title.size.x)
+	_chip.fit(space)
+	_friends.fit(space)
 
 
 ## Keeps the logo's glint sweeping across its whole width.
@@ -564,10 +679,11 @@ func _feature_tip(b: Control, tip: String, feature: String) -> Control:
 
 
 ## The Discord button: a small square with the Discord icon that opens the
-## Official Ryan's Relay Discord invite in the player's browser.
+## Official Relay Discord invite in the player's browser.
 func _discord_button() -> Button:
 	var b := Button.new()
 	b.name = "DiscordButton"
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
 	b.icon = discord_icon(DISCORD_ICON)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -577,7 +693,7 @@ func _discord_button() -> Button:
 	b.add_theme_color_override("icon_pressed_color", COL_DISCORD.darkened(0.2))
 	b.add_theme_color_override("icon_focus_color", COL_DISCORD)
 	b.pressed.connect(open_discord)
-	_feature_tip(b, "Join Our Discord: Opens The Official Ryan's Relay Discord In Your Browser (News, Playtests And Feedback)", "discord")
+	_feature_tip(b, "Join Our Discord: Opens The Official Relay Discord In Your Browser (News, Playtests And Feedback)", "discord")
 	return b
 
 
@@ -591,6 +707,7 @@ static func discord_icon(px: int) -> Texture2D:
 func _website_button() -> Button:
 	var b := Button.new()
 	b.name = "WebsiteButton"
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
 	# The logo keeps its own colors; hover only brightens it.
 	b.icon = RelayLogo.mark_texture(WEBSITE_ICON)
@@ -627,6 +744,9 @@ const SINGLE_MAPS := [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP
 const SINGLE_MAP_MODES := {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 To 5v5"}
 
 
+const MAP_CARD_H := 88
+
+
 func _single_player_button() -> Button:
 	var b := _button("Play Vs Bots", _show_single_maps)
 	b.tooltip_text = "Play Offline Against Bots: Click, Then Pick A Map"
@@ -636,34 +756,52 @@ func _single_player_button() -> Button:
 	_single_map.add_theme_constant_override("separation", 12)
 	_single_map.hide()
 	for id: String in SINGLE_MAPS:
-		var m := _button("", _on_single_map_picked.bind(id))
-		m.name = "Map_" + id
-		m.custom_minimum_size.y = 64
-		m.tooltip_text = "Play %s (%s) Against Bots" % [MatchSetup.map_title(id), SINGLE_MAP_MODES[id]]
-		var lines := VBoxContainer.new()
-		lines.set_anchors_preset(Control.PRESET_FULL_RECT)
-		lines.alignment = BoxContainer.ALIGNMENT_CENTER
-		lines.add_theme_constant_override("separation", 0)
-		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		m.add_child(lines)
-		for part in [[MatchSetup.map_title(id), 22, DarkRelay.TRUE_TEXT], [SINGLE_MAP_MODES[id], 15, Color(DarkRelay.UI_LINE, 0.9)]]:
-			var l := Label.new()
-			l.text = part[0]
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.add_theme_font_size_override("font_size", part[1])
-			l.add_theme_color_override("font_color", part[2])
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lines.add_child(l)
-		_single_map.add_child(m)
+		_single_map.add_child(_map_card(id))
 	_single_map.add_child(_button("Back", func() -> void: _show_list(_play_box)))
 	return b
+
+
+## One map to play: its name and mode on the left, a line drawing of its
+## lanes and bases (MapGlyph) on the right.
+func _map_card(id: String) -> Button:
+	var m := _button("", _on_single_map_picked.bind(id))
+	m.name = "Map_" + id
+	m.custom_minimum_size.y = MAP_CARD_H
+	m.tooltip_text = "Play %s (%s) Against Bots" % [MatchSetup.map_title(id), SINGLE_MAP_MODES[id]]
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.add_theme_constant_override("margin_left", DarkRelay.SP_5)
+	pad.add_theme_constant_override("margin_right", DarkRelay.SP_2)
+	pad.add_theme_constant_override("margin_top", DarkRelay.SP_1)
+	pad.add_theme_constant_override("margin_bottom", DarkRelay.SP_1)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(pad)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(line)
+	var lines := VBoxContainer.new()
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.add_theme_constant_override("separation", 0)
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(lines)
+	var title := DarkRelay.title_label(MatchSetup.map_title(id), DarkRelay.FS_TITLE)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(title)
+	var mode := DarkRelay.label(SINGLE_MAP_MODES[id], DarkRelay.FS_BODY, DarkRelay.TEXT_2)
+	mode.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(mode)
+	var picture := MapGlyph.new(id)
+	picture.name = "MapGlyph"
+	picture.custom_minimum_size.x = 190
+	line.add_child(picture)
+	return m
 
 
 ## Swaps the Play list for the three map buttons, the last map picked focused.
 func _show_single_maps() -> void:
 	_main_box.hide()
 	_play_box.hide()
-	_collection_box.hide()
 	_single_map.show()
 	var focus := _single_map.get_node_or_null("Map_" + _single_choice) as Button
 	(focus if focus != null else _single_map.get_child(0) as Button).grab_focus()
@@ -723,7 +861,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave_join()
 		elif _single_map.visible:
 			_show_list(_play_box)
-		elif _play_box.visible or _collection_box.visible:
+		elif _play_box.visible:
 			_show_main()
 
 
@@ -761,6 +899,8 @@ func _open_offline(id: String) -> void:
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_map = id if id != MatchSetup.MAP_DELTA else ""
 	Game.picked_champion = null
+	if id == MatchSetup.MAP_PRIME:
+		FirstMatches.begin()
 	MatchLoading.change(self, OFFLINE_SCENE, "Voyager Select", show_load_error)
 
 
@@ -772,25 +912,69 @@ func open_practice_range() -> void:
 	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range", show_load_error)
 
 
+## Play > Tutorial: the Choose A Lesson window (ui/lesson_picker.gd).
 func open_tutorial() -> void:
-	var picker := PopupMenu.new()
-	picker.name = "TutorialPicker"
+	if has_node("LessonPicker"):
+		return
+	var picker := LessonPicker.new()
+	picker.started.connect(func(scene: String, caption: String, voyager: ChampionData) -> void:
+		Game.picked_champion = voyager
+		MatchLoading.change(self, scene, caption, show_load_error))
 	add_child(picker)
-	for id in Tutorial.VOYAGERS:
-		var d: ChampionData = load("res://data/%s.tres" % id)
-		picker.add_icon_item(AbilityIcons.portrait(d), "%s · %s" % [d.display_name, d.champion_class])
-		picker.set_item_icon_max_width(picker.item_count - 1, 36)
-	picker.index_pressed.connect(func(i: int) -> void:
-		Game.picked_champion = load("res://data/%s.tres" % Tutorial.VOYAGERS[i])
-		MatchLoading.change(self, "res://tutorial.tscn", "Tutorial", show_load_error))
-	picker.popup_hide.connect(picker.queue_free)
-	picker.popup_centered()
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
 func _exit_tree() -> void:
+	for n: Node in [_start_here, _played_before]:
+		if n != null and n.get_parent() == null:
+			n.queue_free()
 	if Display.menu_background_changed.is_connected(_on_menu_background_changed):
 		Display.menu_background_changed.disconnect(_on_menu_background_changed)
+
+
+## Lays out the Play list. While a new player is on the first matches plan,
+## Start Here is on top and the smaller choices share rows.
+func _fill_play_box() -> void:
+	var n := FirstMatches.stage()
+	for b: Control in [_start_here, _practice_button, _tutorial_button, _play_back, _played_before]:
+		if b.get_parent() != null:
+			b.get_parent().remove_child(b)
+	for c in _play_box.get_children():
+		if c is HBoxContainer:
+			_play_box.remove_child(c)
+			c.queue_free()
+	for b: Button in [_practice_button, _tutorial_button, _play_back]:
+		b.custom_minimum_size = Vector2(400, 52) if n == 0 else Vector2(0, 44 if b == _play_back else 52)
+		b.add_theme_font_size_override("font_size", 20 if n == 0 else 17)
+	if n == 0:
+		for b: Button in [_practice_button, _tutorial_button, _play_back]:
+			_play_box.add_child(b)
+		return
+	_start_here.show_match(n, n == 1 and not PlayerProfile.lesson_done("basics"))
+	_play_box.add_child(_start_here)
+	_play_box.move_child(_start_here, 0)
+	for pair: Array in [[_practice_button, _tutorial_button], [_play_back, _played_before]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", DarkRelay.SP_3)
+		for b: Control in pair:
+			# An empty half keeps both sides as wide; the link sits in its middle.
+			var half: Container = CenterContainer.new() if b == _played_before else MarginContainer.new()
+			half.custom_minimum_size.x = 194
+			half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			half.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			half.add_child(b)
+			row.add_child(half)
+		_play_box.add_child(row)
+
+
+## Start Here: The Basics first if it isn't finished, then the plan's next match.
+func _go_start_here() -> void:
+	if FirstMatches.stage() == 1 and not PlayerProfile.lesson_done("basics"):
+		var last := PlayerProfile.lesson_voyager()
+		Game.picked_champion = load("res://data/%s.tres" % (last if last in Tutorial.VOYAGERS else Tutorial.VOYAGERS[0]))
+		MatchLoading.change(self, LessonPicker.LESSONS[0].scene, LessonPicker.LESSONS[0].title, show_load_error)
+	else:
+		_open_offline(MatchSetup.MAP_PRIME)
 
 
 ## The menu's background for Settings > Video > Menu Background.
@@ -831,43 +1015,118 @@ func _cover_with(screen: Control) -> void:
 func _uncover() -> void:
 	if not is_inside_tree() or not is_instance_valid(_art):
 		return
-	if _browser != null and _browser.visible:
+	if _collection != null and _collection.visible:
 		return
 	for n in ["PatchNotes"]:
 		var other := get_node_or_null(n)
 		if other != null and not other.is_queued_for_deletion():
 			return
 	for c in get_children():
-		if c is ItemsScreen and not c.is_queued_for_deletion():
+		if (c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen) and not c.is_queued_for_deletion():
 			return
 	_art.visible = true
+	_chip.show_state(AccountProgress.current())
 
 
-func open_champions() -> void:
-	if _browser == null:
-		_browser = ChampionBrowser.new()
-		_browser.name = "ChampionBrowser"
-		_browser.closed.connect(close_champions)
-		add_child(_browser)
-	_browser.visible = true
+## The account's settings arrived (core/settings_sync.gd): the lessons may
+## have been finished on another computer.
+func _mark_tutorial() -> void:
+	_tutorial_button.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
+	_fill_play_box()
+
+
+## Opens the Collection (ui/collection_screen.gd) over the menu at `tab`
+## (CollectionScreen.TABS). It stays built while hidden.
+func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
+	if _collection == null:
+		_collection = CollectionScreen.new()
+		_collection.name = "Collection"
+		_collection.closed.connect(_on_collection_closed)
+		_collection.profile_pressed.connect(open_profile)
+		_collection.history_pressed.connect(open_match_history)
+		add_child(_collection)
 	_menu_center.visible = false
-	# The browser is opaque: stop drawing the 3D scene behind it.
+	# The Collection is opaque: stop drawing the 3D scene behind it.
 	_art.visible = false
+	_collection.open(tab)
 
 
-## Opens the Draft Tool (ui/draft_tool.gd) over the menu.
-func open_draft_tool() -> void:
-	_cover_with(DraftTool.new())
+## Opens the Profile screen (ui/profile_screen.gd) over the menu.
+func open_profile() -> void:
+	_open_from_collection(ProfileScreen.new())
 
 
-## Closes the champion browser and shows the menu buttons again.
-func close_champions() -> void:
-	if _browser != null:
-		_browser.visible = false
+## Opens Match History (ui/match_history_screen.gd) over the menu.
+func open_match_history() -> void:
+	_open_from_collection(MatchHistoryScreen.new())
+
+
+func _open_from_collection(screen: AccountPage) -> void:
+	if _collection != null and _collection.visible:
+		# Hidden, so its pages don't take the screen's keys. Back returns to it.
+		_collection.hide()
+		screen.connect("closed", func() -> void:
+			_collection.show()
+			_collection.refresh())
+	_cover_with(screen)
+
+
+## Opens the Ranked screen (ui/ranked_screen.gd) over the menu.
+func open_ranked() -> void:
+	_cover_with(RankedScreen.new())
+
+
+## Opens the Unranked screen (ui/unranked_screen.gd) over the menu.
+func open_unranked() -> void:
+	_cover_with(UnrankedScreen.new())
+
+
+func _show_ranked() -> void:
+	var client := RankedClient.instance(get_tree())
+	_ranked_button.visible = client.available()
+	_unranked_button.visible = client.available(RankedMatch.UNRANKED)
+	# With a queue next to it, "Online" is the place for your own matches.
+	_online_button.text = "Custom Match" if _unranked_button.visible else "Online"
+
+
+## Connects to our match from a queue ("host:port"), closing whatever covers the
+## menu. Returns false while the menu is still setting up.
+func join_ranked(address: String, match_id: String) -> bool:
+	var split := address.rfind(":")
+	if _net == null or split < 1:
+		return _net != null
+	MatchLoading.cancel(self)
+	_cancel_connect()
+	for c in get_children():
+		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
+			c.queue_free()
+	close_collection()
+	_show_join()
+	_net.match_name = ""
+	_net.want_spectate = false
+	_net.join_password = ""
+	_connect_to(address.left(split), int(address.substr(split + 1)), match_id)
+	return true
+
+
+func _refresh_chip() -> void:
+	_chip.show_state(AccountProgress.current())
+	if await AccountProgress.refresh(self) and is_inside_tree():
+		_chip.show_state(AccountProgress.current())
+
+
+## Closes the Collection, which shows the menu buttons again.
+func close_collection() -> void:
+	if _collection != null:
+		_collection.close()
+
+
+func _on_collection_closed() -> void:
 	_art.visible = true
 	_menu_center.visible = true
-	if _collection_box.visible:
-		_collection_box.get_child(0).grab_focus()
+	_chip.show_state(AccountProgress.current())
+	if _main_box.visible:
+		_collection_button.grab_focus()
 
 
 ## The Patch notes screen (ui/patch_notes_screen.gd) over the menu: every
@@ -891,8 +1150,12 @@ func _show_list(box: VBoxContainer) -> void:
 	_main_box.hide()
 	_single_map.hide()
 	_play_box.visible = box == _play_box
-	_collection_box.visible = box == _collection_box
-	box.get_child(0).grab_focus()
+	if box == _play_box:
+		_fill_play_box()
+	if _start_here.is_visible_in_tree():
+		_start_here.go.grab_focus()
+	else:
+		box.get_child(0).grab_focus()
 
 
 func _leave_join() -> void:
@@ -901,17 +1164,15 @@ func _leave_join() -> void:
 	_join_box.hide()
 	_status.text = ""
 	_show_list(_play_box)
-	_play_box.get_child(1).grab_focus()
+	_online_button.grab_focus()
 
 
 func _show_main() -> void:
 	MatchLoading.cancel(self)
-	var opener := _collection_button if _collection_box.visible else _play_button
 	_play_box.hide()
-	_collection_box.hide()
 	_single_map.hide()
 	_main_box.show()
-	opener.grab_focus()
+	_play_button.grab_focus()
 
 
 const REPLAY_DIR := "user://replays"
@@ -928,6 +1189,7 @@ func _show_replays() -> void:
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.custom_minimum_size.x = 420
 		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		_replay_list.add_child(empty)
 	for f in files.slice(0, 40):
 		var b := Button.new()
@@ -966,9 +1228,11 @@ func _fetch_replays() -> void:
 
 func _show_join() -> void:
 	_play_box.hide()
-	_collection_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
+	# The last visit's match list doesn't count: the new one is on its way.
+	_directory.panel.hide()
+	_fit_join_panel()
 	_join_box.visible = true
 	_refresh_directory_host()
 	_connect.disabled = false
@@ -1030,7 +1294,36 @@ func _on_connect(spectate := false, match_name := "", directory_port := 0) -> vo
 		return
 	var port := directory_port if directory_port > 0 else int(_port.value)
 	_save_config(_address.text, int(_port.value))
+	_connect_to(address, port)
+
+
+## Joins the lobby of the friend picked in the friends list or a pop-up, if
+## there is one (core/social.gd). The server fields keep what they had.
+func join_friend() -> void:
+	if _net == null:
+		return
+	var target: String = Social.take_join_target()
+	if target == "":
+		return
+	_cancel_connect()
+	_show_join()
+	_net.match_name = ""
+	_net.join_password = ""
+	var split := target.rfind(":")
+	_net.want_spectate = false
+	_connect_to(target.left(split).trim_prefix("[").trim_suffix("]"), int(target.substr(split + 1)))
+
+
+## True while a full-window screen (Voyagers, Profile, Items) covers the menu.
+func is_covered() -> bool:
+	return not _art.visible
+
+
+func _connect_to(address: String, port: int, match_id := "") -> void:
+	var spectate := _net.want_spectate
 	var err := _net.start_client(address, port)
+	if err == OK:
+		_net.expected_match = match_id
 	if err != OK:
 		_status.text = "Couldn't Start Connecting (Error %d)." % err
 		return
@@ -1119,6 +1412,8 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _on_rejected(reason: String) -> void:
+	if reason == DedicatedServer.MATCH_GONE:
+		RankedClient.instance(get_tree()).match_gone(_net.expected_match)
 	_fail("The Server Said: " + reason)
 
 
@@ -1172,12 +1467,18 @@ func _load_config() -> void:
 	if _is_beta_client() and BETA_SERVER != "" and str(cfg.get_value("join", "beta_server_seen", "")) != BETA_SERVER:
 		_address.text = BETA_SERVER
 		_port.value = BETA_SERVER_PORT
-	# Main client, nothing saved yet: start on the LIVE server.
-	if not _is_beta_client() and _address.text == "":
+	# Main client, nothing saved yet or saved before the LIVE server moved:
+	# start on the LIVE server.
+	if not _is_beta_client() and starts_on_live(_address.text):
 		_address.text = LIVE_SERVER
 		_port.value = LIVE_SERVER_PORT
 	if _address.text == "":
 		_address.text = "127.0.0.1"
+
+
+## True if the main client's saved address `saved` gives way to LIVE_SERVER.
+static func starts_on_live(saved: String) -> bool:
+	return saved == "" or saved in OLD_LIVE_SERVERS
 
 
 ## True in the DEV client (exported with a DEV preset; see BuildChannel).

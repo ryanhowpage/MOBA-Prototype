@@ -25,7 +25,7 @@ class Refusal(Exception):
 
 
 OPTION_TYPES = {"spectator_delay": (int, float), "official": bool, "tournament": bool, "series": int, "team_names": list,
-                "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int}
+                "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int, "ranked_match": str}
 
 
 def match_options(body):
@@ -46,6 +46,8 @@ def match_options(body):
             value = ",".join(value)
         elif key == "event_match" and not re.fullmatch(r"[A-Za-z0-9:_-]{1,40}", value):
             raise Refusal(400, "Invalid event_match")
+        elif key == "ranked_match" and not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", value):
+            raise Refusal(400, "Invalid ranked_match")
         elif key == "first_team" and (body["map"] == "delta" or value not in (0, 1)):
             raise Refusal(400, "Invalid first_team")
         elif key == "series" and value not in (1, 3, 5):
@@ -80,8 +82,9 @@ class Lobby:
         self.ports = range(first, last + 1)
         self.cap = int(settings.get("MAX_MATCHES", 2))
         # Existing installations may retain the old two-match setting.
-        # Only the managed one-vCPU instances have a single-match ceiling.
-        if settings.get("INST") in ("main", "beta"):
+        # Only the managed one-vCPU instances have a single-match ceiling;
+        # a larger box rented for ranked sets RANKED_HOST=true to lift it.
+        if settings.get("INST") in ("main", "beta") and settings.get("RANKED_HOST") != "true":
             self.cap = min(self.cap, 1)
         self.directory = Path(settings.get("STATUS_DIR", "/run/moba"))
         self.systemctl = [settings["SYSTEMCTL"]] if "SYSTEMCTL" in settings else ["sudo", "-n", "/usr/bin/systemctl"]
@@ -242,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refusal(400, "Invalid Body Length")
             self.connection.settimeout(5)
             body = json.loads(self.rfile.read(length))
-            if isinstance(body, dict) and "event_match" in body and not event_auth:
+            if isinstance(body, dict) and {"event_match", "ranked_match"} & body.keys() and not event_auth:
                 raise Refusal(403, "Event Key Required")
             if not event_auth:
                 lobby.rate_limit(self.client_address[0])

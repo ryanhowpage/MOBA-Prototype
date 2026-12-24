@@ -19,7 +19,32 @@ var _key := "ref"
 
 
 func _ready() -> void:
+	var transfer := {"age": 9.0, "left": 12}
+	_check(ReplayShare._transfer_active(transfer, 2.0, 13) and transfer.age == 0.0, "Progress resets the send timeout")
+	_check(not ReplayShare._transfer_active(transfer, ReplayShare.SEND_IDLE_TIMEOUT, 12), "Stalled downloads release their slots")
+	_slow_reader()
 	_run.call_deferred()
+
+
+## Someone who asks for a long list and never reads it can't hold up the match.
+func _slow_reader() -> void:
+	var server := TCPServer.new()
+	server.listen(0, "127.0.0.1")
+	var reader := StreamPeerTCP.new()
+	reader.connect_to_host("127.0.0.1", server.get_local_port())
+	while not server.is_connection_available():
+		OS.delay_msec(1)
+	var share := ReplayShare.new()
+	var body := PackedByteArray()
+	body.resize(16 * 1024 * 1024)
+	var c := {"peer": server.take_connection(), "request": "", "age": 0.0, "file": null, "left": 0}
+	var from := Time.get_ticks_msec()
+	var sending := share._reply(c, 200, "application/json", body)
+	for i in 100:
+		sending = sending and share._step(c, 0.01)
+	var took := Time.get_ticks_msec() - from
+	_check(sending and c.left > 0 and took < 1000, "a viewer who doesn't read the list never stalls the server (%d ms for 100 frames)" % took)
+	share.free()
 
 
 func _run() -> void:
@@ -49,6 +74,23 @@ func _run() -> void:
 
 	for f in DirAccess.get_files_at(_into) if DirAccess.dir_exists_absolute(_into) else []:
 		DirAccess.remove_absolute(_into + "/" + f)
+	var names = await ReplayFetch.names(self, "127.0.0.1", _port)
+	if not names is Array:
+		_check(false, "the share returned a replay list")
+		_finish()
+		return
+	_check(rows is Array and names.size() == rows.size() and ReplayShare.valid_name(names[0]), "Match History sees the shared replays (%d)" % names.size())
+	var one := await _fetch(names[0])
+	_check(one == [1, ""] and FileAccess.file_exists(_into + "/" + names[0]), "one replay downloads by its name (%s)" % [one])
+	var gone := await _fetch("replay_gone.rrep")
+	_check(gone[0] == 0 and gone[1] != "" and not FileAccess.file_exists(_into + "/replay_gone.rrep"), "a replay that is gone says so (%s)" % [gone])
+	DirAccess.remove_absolute(_into + "/" + names[0])
+	var closed := ReplayFetch.new()
+	add_child(closed)
+	closed.start_one("127.0.0.1", _port, names[0], _into)
+	FileAccess.open(_into + "/" + names[0] + ".part", FileAccess.WRITE).store_string("half")
+	closed.free()
+	_check(DirAccess.get_files_at(_into).is_empty(), "closing mid-download leaves no half file")
 	var got := await _fetch()
 	_check(got[1] == "" and got[0] == (rows.size() if rows is Array else -1),
 		"ReplayFetch downloads every replay (%d, %s)" % [got[0], got[1]])
@@ -89,14 +131,17 @@ func _check_dlogs() -> void:
 		_check(r[0] == 404, "%s is refused (%d)" % [path, r[0]])
 
 
-func _fetch() -> Array:
+func _fetch(only := "") -> Array:
 	var f := ReplayFetch.new()
 	add_child(f)
 	var out := [-1, "no answer"]
 	f.finished.connect(func(n: int, e: String) -> void:
 		out[0] = n
 		out[1] = e)
-	f.start("127.0.0.1", _port, _into)
+	if only != "":
+		f.start_one("127.0.0.1", _port, only, _into)
+	else:
+		f.start("127.0.0.1", _port, _into)
 	while out[1] == "no answer":
 		await get_tree().process_frame
 	return out

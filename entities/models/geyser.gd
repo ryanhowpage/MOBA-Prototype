@@ -38,6 +38,12 @@ var _jet_mat: StandardMaterial3D
 ## Frost crust that seals the shell on death.
 var _frost: MeshInstance3D
 var _frost_mat: StandardMaterial3D
+## Loose pieces of the sculpted model: his two feelers (on the head), the
+## settlers' survey tag on the broken drill bit in his shell, and his tail.
+var _feeler_l: Node3D
+var _feeler_r: Node3D
+var _tag: Node3D
+var _tail: Node3D
 
 
 func _build() -> void:
@@ -136,6 +142,12 @@ func _build() -> void:
 	_frost_mat = glass_mat(Color(0.85, 0.95, 1.0), 0.0, 0.25)
 	_frost = part(sphere(0.6, 18), _frost_mat, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1.05, 0.7, 1.25), _body)
 	_frost.visible = false
+	# Pivots for the sculpted model's loose pieces. Keep them last: a node in
+	# the middle would renumber the ones after it.
+	_feeler_l = pivot(Vector3(0.10, 0.10, 0.10), head)
+	_feeler_r = pivot(Vector3(-0.10, 0.10, 0.10), head)
+	_tag = pivot(Vector3(-0.575, 0.52, 0.262), _body)
+	_tail = pivot(Vector3(0, 0.05, -0.62), _body)
 
 
 ## A glowing crack segment on the dome between two points given in dome
@@ -170,7 +182,8 @@ func _pose(delta: float) -> void:
 	var run := minf(stride_scale, 1.0)
 	var breathe := sin(time * 1.7)
 	# Body: rides low, bobs on every step of the skitter, breathes when idle.
-	_body.position = Vector3(0, HIP + absf(gait_wave()) * 0.03 + breathe * 0.012 * still, 0)
+	var wave := sin(gait_phase)
+	_body.position = Vector3(0, HIP + wave * wave * stride_scale * 0.03 + breathe * 0.012 * still, 0)
 	_body.rotation = Vector3(0, 0, gait_wave() * 0.03)
 	head.rotation = Vector3(0, sin(time * 0.6) * 0.15 * still, 0)
 	_vent_motion(run, still)
@@ -178,8 +191,12 @@ func _pose(delta: float) -> void:
 	# Signs (side = -1 left, +1 right): rotation.y * side > 0 swings the foot
 	# back, rotation.z * side > 0 raises the thigh, shin rotation.z * side < 0
 	# folds the foot in under the body.
+	var swing := wave * walk_stride() * minf(stride_scale, 1.3)
 	for i in _legs.size():
-		var lp := leg_pose(0.0 if _tripod[i] == 0 else PI)
+		var first := _tripod[i] == 0
+		var lp := leg_pose(0.0 if first else PI)
+		# Round the tripod's turn without changing its reach at contact.
+		lp.x = lerpf(lp.x, swing if first else -swing, 0.45)
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var row := i / 2
 		_legs[i].rotation = Vector3(0, (-deg_to_rad(22.0 - 22.0 * row) + lp.x * 0.9) * side, lp.y * 0.35 * side)
@@ -188,52 +205,53 @@ func _pose(delta: float) -> void:
 	var vent_flow := 0.35 + 0.3 * still
 	var flap_open := 0.15 + 0.15 * still
 	# Attack: the front pair rears back on the windup and stabs down on release.
-	var rear := windup_blend * (1.0 - attack_kick)
-	var stab := sin(PI * attack_kick)
+	var rear := ease01(windup_blend) * (1.0 - ease01(attack_kick * 3.0))
+	var stab := ease01(attack_kick * 1.35)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		_legs[i].rotation.z += (0.9 * rear - 0.3 * stab) * side
-		_legs[i].rotation.y -= 0.3 * stab * side
-		_shins[i].rotation.z += (0.3 * rear - 0.45 * stab) * side
+		_legs[i].rotation.z += (0.81 * rear - 0.14 * stab) * side
+		_legs[i].rotation.y -= 0.48 * stab * side
+		_shins[i].rotation.z += (0.3 * rear - 0.16 * stab) * side
 	_body.rotation.x -= 0.18 * rear - 0.1 * stab
 	# The whole shell rocks back on the windup and lunges into the stab.
 	if not dying:
-		_body.rotation.x -= 0.3 * rear - 0.25 * stab
+		_body.rotation.x -= 0.3 * rear - 0.08 * stab
 		_body.position.z += -0.1 * rear + 0.3 * stab
-		_body.position.y += 0.05 * rear
+		_body.position.y += 0.05 * rear + 0.05 * stab
 	crack += 1.2 * windup_blend
 	# Abilities.
 	_mantle.visible = false
 	_jet.visible = false
 	if cast_pulse > 0.0 and not dying:
 		var t := cast_t()
-		var w := cast_env()
+		var w := ease01(t / 0.08) * cast_env()
 		match cast_key:
 			"Q":
 				# Crackline: both front legs high, then slammed into the ground.
-				var up := ease01(t / 0.15)
-				var slam := ease01((t - 0.15) / 0.1)
+				var up := ease01(t / 0.085)
+				var slam := ease01((t - 0.085) / 0.105)
 				for i in 2:
 					var side := -1.0 if i == 0 else 1.0
-					_legs[i].rotation.z += lerpf(1.1 * up, -0.4, slam) * side * w
-					_shins[i].rotation.z += lerpf(0.4 * up, -0.5, slam) * side * w
+					_legs[i].rotation.z += lerpf(0.88 * up, -0.08, slam) * side * w
+					_shins[i].rotation.z += lerpf(0.34 * up, -0.12, slam) * side * w
 				_body.rotation.x += lerpf(-0.3 * up, 0.18, slam) * w
-				_body.position.y -= 0.06 * slam * w
+				_body.position.z += 0.14 * slam * w
+				_body.position.y += 0.045 * sin(PI * slam) * w
 				crack += 2.5 * slam * w
 			"W":
 				# Steam Mantle: vents fly open and a white dome wraps the shell.
-				flap_open = lerpf(flap_open, 1.3, w)
+				flap_open = lerpf(flap_open, 0.79, w)
 				vent_flow = lerpf(vent_flow, 2.5, w)
 				_mantle.visible = true
-				var grow := ease01(t / 0.3)
+				var grow := ease01(t / 0.19)
 				_mantle.scale = Vector3(1.0, 0.7, 1.15) * lerpf(0.6, 1.05, grow)
 				_mantle_mat.albedo_color.a = 0.35 * w
 				_body.position.y -= 0.05 * w
 			"E":
 				# Blowhole: crouch, ride the steam column up, legs tucked, drop back.
 				var crouch := 1.0 - ease01(t / 0.12)
-				var air := sin(PI * clampf((t - 0.08) / 0.8, 0.0, 1.0))
-				_body.position.y += -0.12 * crouch * w + 0.55 * air
+				var air := ease01((t - 0.07) / 0.13) * (1.0 - ease01((t - 0.42) / 0.44))
+				_body.position.y += -0.12 * crouch * w + 0.55 * air + 0.06 * sin(PI * t) * air
 				for i in _legs.size():
 					var side := -1.0 if i % 2 == 0 else 1.0
 					_legs[i].rotation.z -= 0.35 * air * side
@@ -245,24 +263,42 @@ func _pose(delta: float) -> void:
 				vent_flow = lerpf(vent_flow, 2.0, air)
 			"R":
 				# Cryovolcano: rears up high on the back legs, then stamps down.
-				var up := ease01(t / 0.25)
-				var stamp := ease01((t - 0.3) / 0.1)
+				var up := ease01(t / 0.095)
+				var stamp := ease01((t - 0.095) / 0.105)
 				var lift := up * (1.0 - stamp)
 				_body.rotation.x -= 0.55 * lift * w
-				_body.position.y += 0.15 * lift * w - 0.08 * stamp * w
+				_body.position.y += 0.22 * lift * w - 0.045 * stamp * w + 0.09 * sin(PI * ease01((t - 0.2) / 0.25))
 				for i in 4:
 					var side := -1.0 if i % 2 == 0 else 1.0
-					_legs[i].rotation.z += (1.0 * lift - 0.35 * stamp) * side * w
+					_legs[i].rotation.z += (0.84 * lift - 0.08 * stamp) * side * w
 				crack += (2.0 * up + 3.5 * stamp) * w
 				vent_flow = lerpf(vent_flow, 3.0, w)
-				flap_open = lerpf(flap_open, 1.1, w)
+				flap_open = lerpf(flap_open, 0.89, w)
 	# Dip flourish: as the shell squats, the legs splay up out of its way
 	# and the vents gush.
 	var squat := ease01(2.0 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend))
 	for i in _legs.size():
 		var side := -1.0 if i % 2 == 0 else 1.0
 		_legs[i].rotation.z += 0.22 * squat * side
-	flap_open += 0.6 * squat
+	# Limit the combined step, attack and spell lifts, including overlaps.
+	for i in 2:
+		_legs[i].rotation.z = clampf(_legs[i].rotation.z, -0.92, 0.92)
+	if time > 0.0:
+		# The survey tag hangs ahead of the right middle knee. Turn it
+		# forward as the joint rises, countering the shell's pitch.
+		var knee := clampf(-_legs[2].rotation.z, 0.0, 1.0)
+		var lag := gait_wave(-0.82)
+		var flick := sin(PI * attack_kick)
+		var twitch := sin(time * 3.6)
+		var pulse := sin(PI * cast_t()) * cast_env() if cast_pulse > 0.0 else 0.0
+		_tag.rotation = Vector3(clampf(-_body.rotation.x - 0.21 - knee * 0.56 + 0.10 * lag
+			- 0.26 * flick, -0.95, -0.04), 0.0, -_body.rotation.z + 0.09 * twitch)
+		_tail.rotation = Vector3(0.12 * breathe + 0.46 * pulse - 0.29 * flick,
+			0.32 * lag + 0.14 * sin(time * 1.7 - 0.7), 0.0)
+		var fold := 0.34 * rear - 0.44 * stab + 0.3 * pulse
+		_feeler_l.rotation = Vector3(fold + 0.18 * twitch, 0.13 * breathe + 0.2 * lag, 0.0)
+		_feeler_r.rotation = Vector3(fold + 0.18 * sin(time * 3.6 - 0.8), -0.15 * breathe + 0.2 * lag, 0.0)
+	flap_open += 0.48 * squat
 	vent_flow += 1.5 * squat
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
@@ -272,7 +308,7 @@ func _pose(delta: float) -> void:
 	for p in _puffs:
 		var mi: MeshInstance3D = p[0]
 		var m: StandardMaterial3D = p[1]
-		var ph := fposmod(time * (0.55 + 0.35 * vent_flow) + float(p[3]), 1.0)
+		var ph := fposmod(time * 0.78 + 0.16 * (vent_flow - 0.65) + float(p[3]), 1.0)
 		mi.position = Vector3(sin(ph * 5.0 + float(p[2])) * 0.03, 0.18 + ph * (0.35 + 0.25 * vent_flow), 0)
 		mi.scale = Vector3.ONE * (0.6 + 1.8 * ph) * (0.7 + 0.2 * minf(vent_flow, 2.0))
 		m.albedo_color.a = 0.0 if dying else (0.45 * sin(PI * ph) * minf(vent_flow, 1.5))
@@ -296,13 +332,14 @@ func _vent_motion(run: float, still: float) -> void:
 	var shudder := sin(time * 40.0) * 0.03 * vent
 	# On the shell (everything hangs from it), so the model's own root stays
 	# free for the death fall.
+	var bounce := sin(2.0 * ph)
 	_body.rotation += Vector3(
-		(-0.15 * press + 0.1 * vent) * still + 0.07 * sin(2.0 * ph) * run,
+		(-0.15 * press + 0.1 * vent) * still + 0.07 * bounce * run,
 		0.3 * sin(time * 0.35) * still + 0.14 * sin(ph) * run,
 		shudder * still + 0.08 * cos(ph) * run)
 	_body.position += Vector3(
 		0.04 * sin(ph) * run,
-		(0.08 * press - 0.05 * vent) * still + 0.035 * absf(sin(2.0 * ph)) * run,
+		(0.08 * press - 0.05 * vent) * still + 0.028 * bounce * bounce * run,
 		0.0)
 
 
@@ -311,6 +348,14 @@ func _vent_motion(run: float, still: float) -> void:
 func _death_extra(d: float) -> void:
 	var fold := ease01(d / 0.5)
 	var freeze := ease01((d - 0.35) / 0.5)
+	_feeler_l.rotation = _feeler_l.rotation.lerp(Vector3(0.75, -0.36, 0.0), fold)
+	_feeler_r.rotation = _feeler_r.rotation.lerp(Vector3(0.75, 0.36, 0.0), fold)
+	_tail.rotation *= 1.0 - fold
+	_tag.rotation = _tag.rotation.lerp(Vector3(-0.35, 0.0, 0.0), fold)
+	_body.position.y = lerpf(_body.position.y, HIP, fold)
+	head.rotation *= 1.0 - fold
+	for flap in _vent_flaps:
+		flap.rotation.x = lerpf(flap.rotation.x, 0.58, freeze)
 	# A last burst of steam lifts the shell before it sinks, turning, into
 	# the crust.
 	var burst := sin(PI * clampf(d / 0.3, 0.0, 1.0))

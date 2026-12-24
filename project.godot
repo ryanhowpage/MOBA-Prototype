@@ -16,7 +16,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="Ryan's Relay"
 config/name.dev="Ryan's Relay BETA"
-config/version="0.17"
+config/version="0.18"
 config/description="Positionless 5v5 MOBA prototype: offline testing with bots, and online matches on a dedicated server."
 run/main_scene="res://menu.tscn"
 config/icon="res://icon.png"
@@ -29,7 +29,10 @@ Game="*res://core/game.gd"
 Audio="*res://core/audio.gd"
 Display="*res://core/display.gd"
 FrameLog="*res://core/frame_log.gd"
+StreamFeed="*res://core/stream_feed.gd"
 GameCursor="*res://core/game_cursor.gd"
+SettingsSync="*res://core/settings_sync.gd"
+Social="*res://core/social.gd"
 
 [display]
 

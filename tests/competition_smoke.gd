@@ -14,6 +14,16 @@ extends Node
 ## holds it next game.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+class ResultsServer extends DedicatedServer:
+	var updates: Array = []
+
+	func _admin_sender() -> int:
+		return 7
+
+	func _broadcast_lobby() -> void:
+		updates.append(_lobby_state(7))
+
+
 var _failures := 0
 var _rules: DraftRules
 var _pool: Array
@@ -22,6 +32,13 @@ var _pool: Array
 func _ready() -> void:
 	_rules = load("res://data/draft_rules.tres")
 	_pool = ChampionSelect.find_champions()
+	_test_disconnect_resume()
+	_test_abandoned_tournament()
+	_test_jammer_remake()
+	_test_delayed_results()
+	_test_drain_returns()
+	_test_role_budget()
+	_test_disconnect_banner()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -204,7 +221,9 @@ func _test_series_and_results() -> void:
 	_check(not c.series_over, "1-0 is not over in a best of 3")
 	var line := c.on_match_won(0)
 	_check(c.series_over and line.begins_with("Comets wins the series"), "2-0 wins it: %s" % line)
+	c.selection_team = 1
 	c.on_draft_start()
+	_check(c.selection_team == 1, "New series honors the lobby's First Selection")
 	_check(c.series_wins[0] == 0 and not c.series_over, "the next draft starts a new series")
 	c.results_dir = "user://test_results"
 	var path := c.write_result({"winner": 0, "teams": []})
@@ -367,3 +386,154 @@ func _test_first_selection() -> void:
 	c.series_length = 3
 	c.on_match_won(0)
 	_check(c.selection_team == 1, "the series loser holds First Selection next game")
+
+
+func _test_disconnect_resume() -> void:
+	var server := DedicatedServer.new()
+	server._leader = 12
+	server.comp.draft_format = Competition.FORMAT_TOURNAMENT
+	server.comp.try_pause(1, "Red", false)
+	_check(server._request_resume(12, 0) != "" and server.comp.resume_left < 0.0, "The opposing leader cannot resume an official team pause")
+	server.comp.on_match_start()
+	server.comp.draft_format = Competition.FORMAT_STANDARD
+	server.comp.pauses_always = true
+	server.comp.try_pause(1, "Red", false)
+	_check(server._request_resume(12, 0) != "", "The opposing leader must wait in an unofficial match")
+	server.comp.pause_elapsed = server.comp.pause_min
+	_check(server._request_resume(12, 0) == "", "The opposing leader can resume after the wait")
+	server.comp.on_match_start()
+	server.comp.try_pause(-1, "Disconnected", true)
+	_check(server._request_resume(13, 1) != "", "A teammate cannot lift a disconnect pause")
+	server._referees[15] = true
+	_check(server._request_resume(12, 0) != "", "A present referee keeps control")
+	server._referees.clear()
+	_check(server._request_resume(12, 0) == "" and server.comp.resume_left > 0.0, "Leader resumes without a referee")
+	server.free()
+
+
+func _test_abandoned_tournament() -> void:
+	var server := DedicatedServer.new()
+	server._held_seats["Bob"] = [1, 0]
+	server._occupied_ms = 100
+	var end := 100 + DedicatedServer.EMPTY_TOURNAMENT_GRACE_MS
+	_check(not server._abandoned_tournament(end - 1), "Hold seats during reconnect grace")
+	_check(server._abandoned_tournament(end), "Release an abandoned tournament after grace")
+	server._spectators[42] = {}
+	_check(not server._abandoned_tournament(end), "A viewer keeps the tournament alive")
+	server._spectators.clear()
+	server._peers[12] = {}
+	_check(not server._abandoned_tournament(end), "A player keeps the tournament alive")
+	server.free()
+
+
+func _test_jammer_remake() -> void:
+	var server := DedicatedServer.new()
+	server._match_jammers = {0: 1, 1: 3}
+	var first := server._drafted_setup()
+	first.jammer_spot.clear()
+	_check(server._drafted_setup().jammer_spot == {0: 1, 1: 3}, "Remake keeps both Jammer placements")
+	server.free()
+
+
+func _test_delayed_results() -> void:
+	var server := ResultsServer.new()
+	server.spectator_delay = 60.0
+	_check(server._results_wait(10.0) == 10.0, "No viewer needs a delay")
+	server._spectators[42] = {}
+	_check(server._results_wait(10.0) >= 65.0, "Delayed viewers receive the result before the lobby")
+	server._referees[42] = true
+	_check(server._results_wait(10.0) == 10.0, "Referees watch live")
+	_check(not server._is_delayed(42) and not server._is_delayed(7), "Only delayed viewers get a shorter countdown")
+	server._referees.clear()
+	server.draft_rules = DraftRules.new()
+	server.is_server = true
+	server.phase = DedicatedServer.PHASE_RESULTS
+	server._restart_left = server._results_wait(server.draft_rules.results_time)
+	server._spectators.clear()
+	server._referees[7] = true
+	server.rpc_lobby_rules({"spectator_delay": 120.0})
+	_check(server.spectator_delay == 60.0, "A referee cannot move queued results past the lobby deadline")
+	server.updates.clear()
+	server._server_tick(0.1)
+	var panel := PostGameScreen.new()
+	var client := DedicatedServer.new()
+	client.results_time = 65.0
+	panel.next_draft_in = client.results_time
+	if panel.has_method("follow_results"):
+		panel.call("follow_results", client)
+	for update in server.updates:
+		client._lobby(update)
+	_check(is_equal_approx(panel.next_draft_in, server._restart_left) and is_equal_approx(client.results_time, server._restart_left), "Open and loading results screens get the shorter wait")
+	panel.free()
+	client.free()
+	server.phase = DedicatedServer.PHASE_LOBBY
+	server.rpc_lobby_rules({"spectator_delay": 120.0})
+	_check(server.spectator_delay == 120.0, "Delay can change again in the lobby")
+	_check(server._restart_left <= server.draft_rules.results_time, "The countdown shortens when delayed viewers leave")
+	server.free()
+
+
+func _test_drain_returns() -> void:
+	var server := DedicatedServer.new()
+	server.phase = DedicatedServer.PHASE_MATCH
+	server._seats = [[0], [0]]
+	server._remember_departure({"team": 1, "seat": 0, "account": "a", "name": "Ana"}, false)
+	server._remember_departure({"name": "Viewer"}, true)
+	_check(server._return_seat("account:a") == [1, 0], "A returning account gets its old seat")
+	_check(server._return_seat("guest:ana").is_empty(), "A matching name cannot take an account seat")
+	_check(server._return_watchers.has("guest:viewer") and not server._return_watchers.has("guest:new"), "Only previous viewers can return")
+	server._peers[3] = {"team": -1, "seat": -1}
+	server._take_seat(3, 1, 0)
+	_check(server._return_seats.is_empty(), "Reusing a seat cancels its old return")
+	server._seats = [[0, 0], [0]]
+	server._remember_departure({"team": 0, "seat": 0, "asked": "Ana", "name": "Ana"}, false)
+	server._remember_departure({"team": 0, "seat": 1, "asked": "Ana", "name": "Ana 2"}, false)
+	_check(server._return_seat("guest:ana") == [0, 0], "The first of two same-named guests gets a seat")
+	server._forget_return_seat([0, 0])
+	_check(server._return_seat("guest:ana") == [0, 1], "A guest whose name got a number can return")
+	server._forget_return_seat([0, 1])
+	_check(server._return_seat("guest:ana").is_empty(), "A returned player leaves no seat for a stranger")
+	server._remember_departure({"team": 0, "seat": 1, "asked": "", "name": "Player 4"}, false)
+	_check(server._return_seat(DedicatedServer._return_key("", "")) == [0, 1], "A guest with no name can return")
+	server.free()
+
+
+class QuietLobby extends DedicatedServer:
+	func _broadcast_lobby() -> void:
+		pass
+
+
+func _test_role_budget() -> void:
+	var lobby := QuietLobby.new()
+	add_child(lobby)
+	lobby.is_server = true
+	lobby.phase = DedicatedServer.PHASE_LOBBY
+	lobby._seats = [[0], [0]]
+	# Local RPC calls use sender zero.
+	lobby._spectators[0] = lobby._new_spectator("Viewer", 0.0)
+	lobby._spectators[0].tokens = 2.5
+	lobby.rpc_lobby_seat(0, 0)
+	_check(lobby._peers.get(0, {}).get("tokens") == 1.5, "Taking a seat preserves the remaining budget")
+	lobby.rpc_lobby_spectate(true)
+	_check(lobby._spectators.get(0, {}).get("tokens") == 0.5, "Spectating preserves the remaining budget")
+	lobby.rpc_lobby_spectate(false)
+	_check(lobby._spectators.has(0), "Switching back waits for a token")
+	lobby.is_server = false
+	lobby.free()
+	var entry := {"tokens": 1.5}
+	_check(DedicatedServer._spend_lobby_token(entry) and entry.tokens == 0.5, "Lobby switches spend one token")
+	_check(not DedicatedServer._spend_lobby_token(entry) and entry.tokens == 0.5, "No switch with less than one token")
+
+
+func _test_disconnect_banner() -> void:
+	var server := DedicatedServer.new()
+	server._pause_for_disconnect("Ana")
+	server.lobby = {"comp": server.comp.state()}
+	var banner := PauseBanner.new()
+	banner.net = server
+	add_child(banner)
+	banner._process(0.0)
+	_check(banner._sub.text.begins_with("Ana Disconnected (") and not banner._sub.text.contains("Referee Ana"), "Disconnect has its own banner line")
+	banner.free()
+	server.free()
+	Game.paused = false

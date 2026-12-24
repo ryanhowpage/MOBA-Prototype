@@ -130,7 +130,11 @@ func _start() -> void:
 			2: setup.green_team = _picks[team]
 	Game.picked_champion = setup.blue_team[0]
 	get_tree().change_scene_to_file("res://main.tscn")
-	await _frames(3)
+	# The match builds over several frames behind the loading screen.
+	for i in 900:
+		await get_tree().process_frame
+		if Game.player != null and get_tree().root.find_children("*", "MatchLoading", true, false).is_empty():
+			break
 	if Game.player == null or Game.world == null:
 		print("CAPTURE FAIL: the match did not start")
 		get_tree().quit(1)

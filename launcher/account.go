@@ -309,7 +309,7 @@ func (a *App) syncAccountView(msg string) bool {
 	code := a.accounts.DevCode
 	p := a.accounts.Player
 	a.accounts.mu.Unlock()
-	switched := false
+	switched, unlocked := false, false
 	a.update(func(v *View) {
 		if !p.Dev || p.ID == "" || !updater.ValidCode(code) {
 			code = ""
@@ -317,6 +317,7 @@ func (a *App) syncAccountView(msg string) bool {
 		if a.manualCode != "" {
 			code = a.manualCode
 		}
+		unlocked = code != "" && code != a.betaCode
 		a.setBetaCode(code)
 		if code == "" && private(v.Channel) {
 			v.Channel = "main"
@@ -331,6 +332,9 @@ func (a *App) syncAccountView(msg string) bool {
 	})
 	if switched {
 		a.savePrefs("main")
+	}
+	if unlocked {
+		go a.checkOthers() // fill in the rows that just appeared
 	}
 	return switched
 }
@@ -366,6 +370,15 @@ func (a *App) cancelSignIn() {
 	}
 }
 func (a *App) signOut() {
+	a.mu.Lock()
+	a.signingOut++
+	a.revision++
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		a.signingOut--
+		a.mu.Unlock()
+	}()
 	// Cancel before clearing the account. The callback checks its context
 	// under c.mu, so any save already in progress is cleared below.
 	a.cancelSignIn()

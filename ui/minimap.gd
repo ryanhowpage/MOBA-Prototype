@@ -20,8 +20,6 @@ extends Control
 
 ## Margin around the playable ground that the minimap also shows (meters).
 const MARGIN := Vector2(4.0, 4.0)
-const COL_BLUE := Color(0.3, 0.55, 1.0)
-const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GROUND := DarkRelay.VOID
 const COL_LANE := DarkRelay.HULL
 const SWEEP_SECONDS := 4.0
@@ -44,6 +42,9 @@ var show_teleports := false
 var calldown_click := Callable()
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
+## World points of the way to walk, dashed in gold with a ring at the end (a new
+## player's first match, ui/first_match_guide.gd). Empty draws nothing.
+var guide_path := PackedVector3Array()
 var _dragging_camera := false
 var _steering := false
 ## Ctrl + left-drag: the stroke being drawn (world x/z points), while drawing.
@@ -56,6 +57,7 @@ var _art: Texture2D = null
 ## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
 var _fog := MinimapFog.new()
 var _fog_on := false
+var _rate := RedrawRate.new(30.0)
 
 
 func _ready() -> void:
@@ -77,7 +79,8 @@ func _process(delta: float) -> void:
 		_steering = false
 	if _drawing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_stroke()
-	queue_redraw()
+	if _rate.due(_dragging_camera or _steering or _drawing):
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -254,6 +257,29 @@ func _draw() -> void:
 	else:
 		_draw_ground(scale_x)
 	_draw_marks(scale_x, pits)
+	if guide_path.size() > 1:
+		_draw_guide()
+
+
+## The dashes keep their length around the lane's corners.
+func _draw_guide() -> void:
+	const DASH := 8.0
+	const GAP := 6.0
+	var walked := 0.0
+	for i in guide_path.size() - 1:
+		var a := to_map(guide_path[i])
+		var b := to_map(guide_path[i + 1])
+		var length := a.distance_to(b)
+		var s := 0.0
+		while s < length:
+			var into := fposmod(walked + s, DASH + GAP)
+			var on := into < DASH
+			var e := minf(length, s + (DASH if on else DASH + GAP) - into + 0.01)
+			if on:
+				draw_line(a.lerp(b, s / length), a.lerp(b, e / length), DarkRelay.GOLD, 4.0)
+			s = e
+		walked += length
+	draw_arc(to_map(guide_path[-1]), 9.0, 0.0, TAU, 32, DarkRelay.GOLD, 3.0, true)
 
 
 ## The drawn map, when there is no painted art: flat ground, the deck or
@@ -375,7 +401,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		elif u is SignalBeacon:
 			_diamond(p, 5.0, col)
 		elif "is_ward" in u and u.is_ward:
-			_diamond(p, 4.0, Color(1.0, 0.9, 0.4) if u.team == champ_team() else col)
+			_diamond(p, 4.0, TeamColors.own_ward() if u.team == champ_team() else col)
 		else:
 			draw_circle(p, 2.2, col.lightened(0.15))
 
@@ -438,13 +464,19 @@ func _champ_mark(c, is_me: bool) -> void:
 		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
 		# team-colored ring (white ring for you).
 		draw_circle(p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+		if is_me and TeamColors.is_pale(_team_color(c.team)):
+			draw_arc(p, PORTRAIT_RADIUS + 1.75, 0.0, TAU, 24, Color(0, 0, 0), 1.0)
 		draw_circle(p, PORTRAIT_RADIUS + 1.5, _team_color(c.team))
 		draw_colored_polygon(_circle_points(p, PORTRAIT_RADIUS), Color(1, 1, 1), _circle_uvs(), tex)
 		return
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
-	draw_circle(p, 5.0, _team_color(c.team))
+	var col := _team_color(c.team)
+	var pale := TeamColors.is_pale(col)
+	if is_me and pale:
+		draw_circle(p, 5.8, Color(0, 0, 0))
+	draw_circle(p, 5.0, col)
 	var font := get_theme_default_font()
-	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(1, 1, 1))
+	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(0, 0, 0) if pale else Color(1, 1, 1))
 
 
 ## Radius (px) of a Voyager portrait on the minimap.
