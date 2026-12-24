@@ -218,7 +218,7 @@ func enemies_of(team: int) -> Array:
 
 ## True if `team` can see `u` through the fog of war. A team always sees its own units.
 func can_see(team: int, u) -> bool:
-	if vision == null or u.team == team or team == TEAM_NEUTRAL:
+	if team < 0 or vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
 	return vision.is_visible_to(team, u)
 
@@ -463,11 +463,27 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Color for a team (blue, red, green, or neutral gold for monsters).
 func team_color(t: int) -> Color:
 	if t >= 0 and t < TEAM_COLORS.size():
 		return TEAM_COLORS[t]
 	return NEUTRAL_COLOR
+
+
+## Neutral monsters and objectives.
+func neutral_color() -> Color:
+	return NEUTRAL_COLOR
+
+
+## The team whose sight this screen shows: the player's, or -1 (sees
+## everything) with no player.
+func viewer_team() -> int:
+	return player.team if player != null and is_instance_valid(player) else -1
+
+
+## True if this screen may show a landing marker at `point` for `owner_team`.
+func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
+	var team := viewer_team()
+	return team < 0 or team == owner_team or vision == null or vision.point_seen(team, Vector2(point.x, point.z))
 
 
 ## "Blue", "Red" or "Green" ("Neutral" for anything else).

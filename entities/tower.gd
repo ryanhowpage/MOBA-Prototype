@@ -22,6 +22,7 @@ func apply_overload(seconds: float, mult_dmg: float, mult_range: float) -> void:
 	overload_time = seconds
 	attack_damage = _base_damage * mult_dmg
 	attack_range = _base_range * mult_range
+	_refresh_range_ring()
 
 
 func _simulate(delta: float) -> void:
@@ -30,6 +31,7 @@ func _simulate(delta: float) -> void:
 		if overload_time <= 0.0:
 			attack_damage = _base_damage
 			attack_range = _base_range
+			_refresh_range_ring()
 	super._simulate(delta)
 
 
@@ -69,50 +71,14 @@ func configure(t: int) -> void:
 
 
 func _build_visual() -> void:
-	var base := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.6, 4.2, 1.6)
-	base.mesh = box
-	base.position.y = 2.1
-	var hull := DarkRelay.hull_mat()
-	DarkRelay.add_rim(hull, team_color, 0.06, 2.0)
-	base.material_override = hull
-	add_child(base)
-
-	# Hex pad the turret stands on.
-	var pad := MeshInstance3D.new()
-	var hex := CylinderMesh.new()
-	hex.radial_segments = 6
-	hex.top_radius = 1.5
-	hex.bottom_radius = 1.3
-	hex.height = 0.25
-	pad.mesh = hex
-	pad.position.y = 0.15
-	var pad_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	DarkRelay.add_rim(pad_mat, team_color, 0.05, 1.6)
-	pad.material_override = pad_mat
-	add_child(pad)
-
-	var orb := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.5
-	sph.height = 1.0
-	orb.mesh = sph
-	orb.position.y = 4.7
-	orb.material_override = DarkRelay.glow_mat(team_color, 3.0)
-	add_child(orb)
-
-	# Faint ring on the ground showing the tower's reach.
-	_range_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	var reach := attack_range + radius
-	ring.inner_radius = reach - 0.06
-	ring.outer_radius = reach + 0.06
-	_range_ring.mesh = ring
-	_range_ring.position.y = 0.03
-	_range_ring.scale.y = 0.05
-	_range_ring.material_override = make_ground_mat(Color(team_color, 0.28))
-	add_child(_range_ring)
+	# Lit Hull: painted body with an ink edge; the team reads from the orb
+	# and a lit collar near the top (visuals/structure_models.gd).
+	var model := StructureModels.tower(team_color)
+	add_child(model)
+	StructureModels.finish(model, "tower", team_color)
+	# The tower's reach: a dashed edge with inward chevrons (NpcCue), no
+	# motes since it shows all match.
+	_range_ring = NpcCue.marker(self, attack_range + radius, Color(team_color, 0.6), 0, 0.03, 0.05)
 
 
 func _think(_delta: float) -> void:
@@ -184,7 +150,22 @@ func _attack_damage_against(t) -> float:
 	return attack_damage
 
 
-## Visual only: smoke and embers as the tower falls (visuals/npc_fx.gd).
-func _on_death(killer) -> void:
-	NpcFx.death(get_parent(), global_position, "tower", team_color, 1.0)
-	super(killer)
+## The shot leaves: offline the model kicks here; online the server's
+## "attack" event calls play_strike() (FxDirector.play).
+func _release_attack(t) -> void:
+	super._release_attack(t)
+	play_strike()
+
+
+## Visual only: the model's kick as a shot leaves (visuals/tower_anim.gd).
+func play_strike() -> void:
+	var a := TowerAnim.of(self)
+	if a != null:
+		a.strike()
+
+
+func _refresh_range_ring() -> void:
+	if not is_instance_valid(_range_ring):
+		return
+	_range_ring.mesh = NpcCue._disc(attack_range + radius, 0.12)
+	NpcCue.set_marker_color(_range_ring, Color(1.0, 0.72, 0.25, 0.9) if overload_time > 0.0 else Color(team_color, 0.6))

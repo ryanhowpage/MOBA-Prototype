@@ -13,7 +13,8 @@ extends RefCounted
 ## A mesh is left alone when merging could change how it looks or behaves:
 ## it has a name (gameplay may look it up, e.g. a model's "Eye"), a script,
 ## children, no material_override, a transparent or billboard material, a
-## mirrored transform, an instance-level transparency or overlay, or a
+## mirrored transform, an instance-level transparency or overlay, a scaled
+## mesh with object-space triplanar texture, or a
 ## ShaderMaterial not listed in `world_space_shaders` (shaders that read local
 ## VERTEX would draw differently once merged). A material with a next_pass
 ## (the style's rim outline grows along normals in object space) is merged
@@ -39,6 +40,7 @@ static func merge(root: Node3D, moving: Array = [], cell := 0.0, world_space_sha
 		mi.material_override = first.material_override
 		mi.cast_shadow = first.cast_shadow
 		mi.layers = first.layers
+		mi.lod_bias = first.lod_bias
 		anchor.add_child(mi)
 		for it in items:
 			var old: MeshInstance3D = it[0]
@@ -63,7 +65,7 @@ static func _collect(node: Node, anchor: Node3D, xf: Transform3D, moving: Array,
 		var cxf := xf * n.transform
 		if n is MeshInstance3D:
 			if _mergeable(n, cxf, shaders):
-				var key := [anchor.get_instance_id(), _signature(n.material_override), n.cast_shadow, n.layers]
+				var key := [anchor.get_instance_id(), _signature(n.material_override), n.cast_shadow, n.layers, n.lod_bias]
 				if cell > 0.0:
 					key.append(floori(cxf.origin.x / cell))
 					key.append(floori(cxf.origin.z / cell))
@@ -96,7 +98,14 @@ static func _mergeable(mi: MeshInstance3D, xf: Transform3D, shaders: Array) -> b
 	var sm: StandardMaterial3D = mat
 	if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
 		return false
-	if sm.uv1_triplanar or sm.uv2_triplanar or sm.grow:
+	# Object-space triplanar texture (the Lit Hull surface detail,
+	# ArtDirection.add_detail) is a tiling pattern with no fixed place, so it
+	# may merge: it is then laid out in the anchor's space instead of each
+	# part's, which looks the same. World-space triplanar is left alone.
+	if sm.uv2_triplanar or sm.grow or sm.uv1_world_triplanar:
+		return false
+	if sm.uv1_triplanar and not xf.basis.get_scale().is_equal_approx(Vector3.ONE):
+		# A scaled part would change the pattern's size once merged.
 		return false
 	if sm.next_pass != null:
 		var scl := xf.basis.get_scale()
@@ -115,7 +124,8 @@ static func _signature(m: Material) -> String:
 	var parts := [sm.albedo_color, sm.albedo_texture, sm.roughness, sm.metallic, sm.emission_enabled,
 		sm.emission, sm.emission_energy_multiplier, sm.emission_texture, sm.cull_mode, sm.shading_mode,
 		sm.transparency, sm.grow, sm.grow_amount, sm.no_depth_test, sm.disable_receive_shadows,
-		sm.vertex_color_use_as_albedo, sm.normal_enabled, sm.rim_enabled, sm.render_priority]
+		sm.vertex_color_use_as_albedo, sm.vertex_color_is_srgb, sm.normal_enabled, sm.rim_enabled, sm.render_priority,
+		sm.uv1_triplanar, sm.uv1_scale, sm.uv1_offset, sm.uv1_triplanar_sharpness]
 	var sig := "std:" + str(parts)
 	if sm.next_pass != null:
 		sig += "|" + _signature(sm.next_pass)
@@ -128,8 +138,12 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var tangents := PackedFloat32Array()
 	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
 	var with_tangents := true
+	# Vertex colors (sculpted pieces carry baked shading in them) are kept
+	# when any part has them; parts without get white, which draws unchanged.
+	var with_colors := false
 	for it in items:
 		var mesh: Mesh = it[0].mesh
 		for s in mesh.get_surface_count():
@@ -138,6 +152,8 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 				return null
 			if a[Mesh.ARRAY_TANGENT] == null or (a[Mesh.ARRAY_TANGENT] as PackedFloat32Array).is_empty():
 				with_tangents = false
+			if a[Mesh.ARRAY_COLOR] != null and not (a[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty():
+				with_colors = true
 	for it in items:
 		var mesh: Mesh = it[0].mesh
 		var xf: Transform3D = it[1]
@@ -156,6 +172,13 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 			else:
 				for i in v.size():
 					uvs.append(Vector2.ZERO)
+			if with_colors:
+				var c = a[Mesh.ARRAY_COLOR]
+				if c != null and (c as PackedColorArray).size() == v.size():
+					colors.append_array(c)
+				else:
+					for i in v.size():
+						colors.append(Color.WHITE)
 			if with_tangents:
 				var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
 				for i in v.size():
@@ -175,7 +198,8 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	if with_tangents:
 		arrays[Mesh.ARRAY_TANGENT] = tangents
+	if with_colors:
+		arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
+	# With distance LODs: merged models are mostly seen from far above.
+	return ArtDirection.lod_mesh(arrays)

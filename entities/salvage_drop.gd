@@ -4,6 +4,9 @@ extends Node3D
 ## up with a short channel (G) that damage cancels; it fades after a while if
 ## nobody does. Picking it up pays the team (core/team_systems.gd).
 
+## Salvage gold: its lights, marker and label.
+const GOLD := Color(1, 0.85, 0.3)
+
 var rules: TeamRules
 var time_left := 45.0
 ## Called with the champion who finished the pickup.
@@ -14,27 +17,26 @@ var _taken := false
 var _spin: Node3D
 
 
+## The crate (SharedGear.salvage_crate) turning on one corner, a glint of
+## sparks off it, and a gold NpcCue marker showing where to stand.
 func _ready() -> void:
 	time_left = rules.drop_lifetime
 	_spin = Node3D.new()
 	add_child(_spin)
-	var crate := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.9, 0.9, 0.9)
-	crate.mesh = box
-	crate.position.y = 0.9
-	crate.rotation = Vector3(0.6, 0.0, 0.6)
-	var mat := DarkRelay.hull_mat()
-	DarkRelay.add_rim(mat, Color(1, 0.85, 0.3), 0.07, 3.0)
-	crate.material_override = mat
-	_spin.add_child(crate)
+	if Game.presentation:
+		var crate := SharedGear.salvage_crate(GOLD)
+		crate.position.y = 0.9
+		crate.rotation = Vector3(0.6, 0.0, 0.6)
+		_spin.add_child(crate)
+		PropLook.motes(crate, GOLD, {"sphere": 0.6, "amount": 8, "speed": 0.6, "life": 1.0, "size": 0.12, "tex": "spark"})
+		NpcCue.marker(self, rules.drop_pickup_range, Color(GOLD, 0.6), 6, 0.04, 0.15)
 	var l := Label3D.new()
 	l.text = "SALVAGE  [G]"
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.font_size = 40
 	l.pixel_size = 0.01
 	l.outline_size = 8
-	l.modulate = Color(1, 0.85, 0.3)
+	l.modulate = GOLD
 	l.position.y = 2.2
 	add_child(l)
 

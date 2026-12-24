@@ -1,6 +1,6 @@
 class_name DarkRelay
 extends RefCounted
-## The "Ryan's Relay" look, in its "neon nebula" style: dark matte shapes that
+## The game's look, in its "neon nebula" style: dark matte shapes that
 ## sink into space until a glowing edge outlines them. Holds the palette and
 ## the material helpers every visual uses. Presentation only: nothing here
 ## touches the simulation.
@@ -18,9 +18,147 @@ const CRIT_ATTACK := Color("FFC94A") ## Attack crit numbers and sparks.
 const CRIT_SPELL := Color("5FF2E6")  ## Spell crit numbers and sparks.
 const MANA := Color("7FE3FF")      ## Mana bars over champions (paler than blue team).
 const STATIC_CLOUD := Color("3FB8A8") ## Static clouds (the map's brush).
+## Floating combat text (visuals/combat_text.gd).
+const KINETIC_TEXT := Color("FF8F3F") ## Kinetic damage numbers.
+const ENERGY_TEXT := Color("B583FF")  ## Energy damage numbers.
+const TRUE_TEXT := Color("F4F6FA")    ## True damage numbers.
+const HURT_TEXT := Color("FF5A52")    ## Damage your own Voyager takes.
+const HEAL_TEXT := Color("6BF08A")    ## Heals.
+const SHIELD_TEXT := Color("BFE6FF")  ## Shields.
+const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
 
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)
+
+## --- UI design system (Dec 2026 overhaul) -------------------------------
+## One set of tokens for the HUD, shop, Voyager select and menus. Use these
+## instead of new literal colors, sizes or radii. Cyan (UI_LINE) only ever
+## means "clickable or focused"; team colors only ever mean a team (shown as
+## an edge, never a fill); NEBULA is decoration only.
+const TEXT_2 := Color("A7B1C6")    ## Secondary labels.
+const TEXT_3 := Color("6C7790")    ## Hints, units, disabled text.
+const INSET := Color("121A2B")     ## Wells: slots, rows, text fields.
+const GOOD := Color("6BF08A")      ## Owned, ready, heals, "At Your Fountain".
+const BAD := Color("FF5A52")       ## Errors, can't afford.
+const WARN := Color("FFC94A")      ## DEV badge, warnings.
+const GOLD := Color("FFD54F")      ## Currency and learnable points.
+
+## Type scale at 1080p (Display's UI scale multiplies it). Seven steps.
+const FS_MICRO := 11    ## Caps labels, keycaps.
+const FS_SMALL := 13    ## Stat labels, hints.
+const FS_BODY := 15     ## Default text, rows, buttons.
+const FS_SUB := 18      ## Section headers, menu buttons.
+const FS_TITLE := 22    ## Panel titles.
+const FS_DISPLAY := 30  ## Timer, screen titles, gold.
+const FS_HERO := 44     ## Victory / defeat, the logo line.
+
+## Spacing on a 4 px grid.
+const SP_1 := 4
+const SP_2 := 8
+const SP_3 := 12
+const SP_4 := 16
+const SP_5 := 24
+const SP_6 := 32
+const SP_7 := 48
+
+## Chamfer sizes (corner_detail 1, so corners are cut, not rounded).
+const R_CHIP := 3
+const R_CTL := 6
+const R_PANEL := 10
+
+## Control heights.
+const ICON_BUTTON := &"IconButton"
+const H_SM := 28
+const H_MD := 36
+const H_LG := 48
+
+static var _fonts := {}
+
+
+## Inter (OFL, art/fonts) at `weight` (100-900), with tabular numbers so
+## changing values don't jitter. The UI font for everything you read.
+static func ui_font(weight := 500) -> Font:
+	var key := "ui%d" % weight
+	if not _fonts.has(key):
+		var base: Font = load("res://art/fonts/Inter-Variable.ttf")
+		if base == null:
+			# Missing font file: fall back to Godot's built-in font.
+			return ThemeDB.fallback_font if ThemeDB.fallback_font != null else SystemFont.new()
+		var f := FontVariation.new()
+		f.base_font = base
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+		f.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+		_fonts[key] = f
+	return _fonts[key]
+
+
+## Chakra Petch (OFL, art/fonts): titles and numbers you glance at (timer,
+## gold, cooldowns, level). SemiBold by default, Bold with `bold`.
+static func display_font(bold := false) -> Font:
+	var key := "display_bold" if bold else "display"
+	if not _fonts.has(key):
+		var f: Font = load("res://art/fonts/ChakraPetch-Bold.ttf" if bold else "res://art/fonts/ChakraPetch-SemiBold.ttf")
+		if f == null:
+			return ui_font(700)
+		_fonts[key] = f
+	return _fonts[key]
+
+
+## A display-font label (panel and screen titles, big numbers).
+static func title_label(text: String, font_size := FS_TITLE, col = null) -> Label:
+	var l := label(text, font_size, col)
+	l.add_theme_font_override("font", display_font())
+	return l
+
+
+## A small caps label ("COMPLETED", "STATS"): Inter bold 11, TEXT_3.
+static func caps_label(text: String, col = null) -> Label:
+	var l := label(text.to_upper(), FS_MICRO, TEXT_3 if col == null else col)
+	l.add_theme_font_override("font", ui_font(700))
+	return l
+
+
+## A window panel (shop, settings, scoreboard: anything opened on purpose):
+## the panel fill with a cyan border and a thicker cyan top edge.
+static func window_style(chamfer := R_PANEL) -> StyleBoxFlat:
+	var box := panel_style(Color(UI_LINE, 0.35), 1, chamfer)
+	box.border_width_top = 2
+	box.shadow_color = Color(0, 0, 0, 0.45)
+	box.shadow_size = 12
+	box.shadow_offset = Vector2(0, 6)
+	return box
+
+
+## A well (rows, slots, fields): one step darker than a panel, no border.
+static func inset_style(chamfer := R_CTL) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = INSET
+	box.set_corner_radius_all(chamfer)
+	box.corner_detail = 1
+	box.set_content_margin_all(SP_2)
+	return box
+
+
+## Makes `b` the screen's one primary action: cyan fill, dark text.
+static func make_primary(b: Button) -> void:
+	_style_button(b, Color("4FC3F7"), Color("9BE2FF"), Color("7FD6FF"), Color("3BA9E0"), Color("06121E"))
+
+
+static func _style_button(b: Button, fill: Color, border: Color, hover: Color, pressed: Color, text: Color) -> void:
+	b.add_theme_stylebox_override("normal", _button_box(fill, border))
+	b.add_theme_stylebox_override("hover", _button_box(hover, Color(UI_LINE, 0.8) if fill.a < 0.1 else border.lightened(0.2)))
+	b.add_theme_stylebox_override("pressed", _button_box(pressed, border))
+	b.add_theme_stylebox_override("hover_pressed", _button_box(pressed, border))
+	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, text if c != "font_hover_color" or fill.a >= 0.1 else Color.WHITE)
+
+## Relay Prime's lighter map palette (MapLayout.light_palette): a pale steel
+## deck and lane plating so units, towers and ability circles read clearly for
+## spectators, with darker jungle blocks and walls for contrast.
+const LIGHT_DECK := Color("4C5872")       ## Deck plating (the shader brightens it).
+const LIGHT_RIVER := Color("5A4C92")      ## River depth.
+const LIGHT_RIVER_FLOW := Color("9C88E0") ## River current.
+const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95)
 
 
 ## Dark matte body. `tint` shades it a little so shapes still differ.
@@ -81,6 +219,67 @@ static func label(text: String, font_size: int, col = null) -> Label:
 	return l
 
 
+## Tooltip text size and the widest a tooltip grows before it wraps.
+const TOOLTIP_FONT := 16
+const TOOLTIP_MAX_W := 620.0
+
+
+## A readable tooltip body: `text` at TOOLTIP_FONT, wrapped at TOOLTIP_MAX_W
+## (narrower when every line is short), with `icon` beside it if given.
+## The text is styled by TooltipFormat (bold title and numbers, current rank
+## in gold, KIN/NRG/heal/shield/crowd control colored); the plain text stays
+## in the "plain_text" meta. Return it from a Control's _make_custom_tooltip.
+static func tooltip(text: String, icon: Texture2D = null) -> Control:
+	# Recently added content (core/new_content.gd): the NEW badge on top.
+	if NewContent.has_tag(text):
+		return NewContent.wrap(tooltip(NewContent.strip(text), icon))
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", TOOLTIP_FONT)
+	l.add_theme_font_size_override("bold_font_size", TOOLTIP_FONT)
+	l.add_theme_font_size_override("italics_font_size", TOOLTIP_FONT)
+	l.add_theme_constant_override("line_separation", 4)
+	l.add_theme_color_override("default_color", TooltipFormat.COL_BODY)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.set_meta("plain_text", text)
+	l.text = TooltipFormat.bbcode(text)
+	var font := ThemeDB.fallback_font
+	var widest := 0.0
+	var lines := text.split("\n")
+	for i in lines.size():
+		# The title is drawn bigger (and may carry a key badge).
+		var fs := TooltipFormat.TITLE_SIZE if i == 0 else TOOLTIP_FONT
+		widest = maxf(widest, font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + (24.0 if i == 0 else 0.0))
+	l.custom_minimum_size.x = minf(widest + 12.0, TOOLTIP_MAX_W)
+	if icon == null:
+		return l
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var pic := AbilityIcons.rect(icon, 56)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(pic)
+	row.add_child(l)
+	return row
+
+
+## Gives every tooltip in the game a solid dark panel and larger text (the
+## engine default is small and see-through over the map). Display calls it
+## once at startup.
+static func style_tooltips() -> void:
+	var th := ThemeDB.get_default_theme()
+	if th == null:
+		return
+	var box := panel_style(Color(UI_LINE, 0.8), 1, 6)
+	box.bg_color = Color(UI_BG, 0.97)
+	box.set_content_margin_all(10)
+	th.set_stylebox("panel", "TooltipPanel", box)
+	th.set_font_size("font_size", "TooltipLabel", TOOLTIP_FONT)
+	th.set_color("font_color", "TooltipLabel", Color(0.95, 0.96, 1.0))
+
+
 ## Solid fill of every button (never see-through, so text stays readable
 ## over the animated menu art and the map).
 const BUTTON_FILL := Color("1A2236")
@@ -95,6 +294,106 @@ const BUTTON_DISABLED := Color("151B29")
 ## overrides keep them.
 static func ui_theme() -> Theme:
 	var t := Theme.new()
+	# Inter everywhere by default; screens that set their own size keep it.
+	t.default_font = ui_font()
+	t.default_font_size = FS_BODY
+	t.set_font("bold_font", "RichTextLabel", ui_font(700))
+	t.set_font("normal_font", "RichTextLabel", ui_font(450))
+	t.set_color("font_color", "Label", SIGNAL)
+	# Text fields: a dark well that lights its edge when focused.
+	for type in ["LineEdit", "TextEdit"]:
+		var field := inset_style()
+		field.border_color = HULL_EDGE
+		field.set_border_width_all(1)
+		field.content_margin_left = SP_3
+		field.content_margin_right = SP_3
+		t.set_stylebox("normal", type, field)
+		var focus := field.duplicate()
+		focus.border_color = UI_LINE
+		t.set_stylebox("focus", type, focus)
+		var ro := field.duplicate()
+		ro.bg_color = Color(INSET, 0.6)
+		t.set_stylebox("read_only", type, ro)
+		t.set_color("font_color", type, SIGNAL)
+		t.set_color("font_placeholder_color", type, TEXT_3)
+		t.set_color("caret_color", type, UI_LINE)
+		t.set_color("selection_color", type, Color(UI_LINE, 0.3))
+	# Drop-down lists and right-click menus.
+	var popup := panel_style(Color(UI_LINE, 0.35), 1, R_CTL)
+	popup.bg_color = Color("0E1322")
+	popup.set_content_margin_all(SP_1)
+	t.set_stylebox("panel", "PopupMenu", popup)
+	var popup_hover := _button_box(BUTTON_HOVER, Color(UI_LINE, 0.0))
+	popup_hover.set_border_width_all(0)
+	t.set_stylebox("hover", "PopupMenu", popup_hover)
+	t.set_color("font_color", "PopupMenu", SIGNAL)
+	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	t.set_color("font_disabled_color", "PopupMenu", TEXT_3)
+	# Scroll bars: a thin track with a hull grabber that turns cyan on hover.
+	for type in ["VScrollBar", "HScrollBar"]:
+		var track := StyleBoxFlat.new()
+		track.bg_color = Color(INSET, 0.7)
+		track.set_corner_radius_all(3)
+		track.set_content_margin_all(3)
+		t.set_stylebox("scroll", type, track)
+		var grab := StyleBoxFlat.new()
+		grab.bg_color = HULL_EDGE.lightened(0.15)
+		grab.set_corner_radius_all(3)
+		t.set_stylebox("grabber", type, grab)
+		var grab_hi := grab.duplicate()
+		grab_hi.bg_color = Color(UI_LINE, 0.7)
+		t.set_stylebox("grabber_highlight", type, grab_hi)
+		t.set_stylebox("grabber_pressed", type, grab_hi)
+	# Sliders (volume, sensitivity): inset rail, cyan fill up to the handle.
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = INSET
+	rail.border_color = HULL_EDGE
+	rail.set_border_width_all(1)
+	rail.set_corner_radius_all(3)
+	rail.content_margin_top = 3
+	rail.content_margin_bottom = 3
+	t.set_stylebox("slider", "HSlider", rail)
+	var fill := rail.duplicate()
+	fill.bg_color = Color(UI_LINE, 0.75)
+	fill.border_color = UI_LINE
+	t.set_stylebox("grabber_area", "HSlider", fill)
+	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	# Tabs: an underline strip, cyan under the open tab.
+	var tab_off := StyleBoxFlat.new()
+	tab_off.bg_color = Color(0, 0, 0, 0)
+	tab_off.content_margin_left = SP_3
+	tab_off.content_margin_right = SP_3
+	tab_off.content_margin_top = SP_2
+	tab_off.content_margin_bottom = SP_2
+	var tab_on := tab_off.duplicate()
+	tab_on.border_color = UI_LINE
+	tab_on.border_width_bottom = 2
+	var tab_hover := tab_off.duplicate()
+	tab_hover.bg_color = Color(BUTTON_HOVER, 0.5)
+	# Keyboard focus: a quiet outline (the engine default is a white box).
+	var tab_focus := StyleBoxFlat.new()
+	tab_focus.draw_center = false
+	tab_focus.border_color = Color(UI_LINE, 0.45)
+	tab_focus.set_border_width_all(1)
+	tab_focus.set_corner_radius_all(R_CHIP)
+	tab_focus.corner_detail = 1
+	for type in ["TabContainer", "TabBar"]:
+		t.set_stylebox("tab_unselected", type, tab_off)
+		t.set_stylebox("tab_hovered", type, tab_hover)
+		t.set_stylebox("tab_selected", type, tab_on)
+		t.set_stylebox("tab_focus", type, tab_focus)
+		t.set_color("font_unselected_color", type, TEXT_2)
+		t.set_color("font_hovered_color", type, Color.WHITE)
+		t.set_color("font_selected_color", type, UI_LINE)
+	var rule := StyleBoxLine.new()
+	rule.color = HULL_EDGE
+	t.set_stylebox("separator", "HSeparator", rule)
+	var tab_panel := StyleBoxFlat.new()
+	tab_panel.bg_color = Color(0, 0, 0, 0)
+	tab_panel.border_color = HULL_EDGE
+	tab_panel.border_width_top = 1
+	tab_panel.set_content_margin_all(SP_3)
+	t.set_stylebox("panel", "TabContainer", tab_panel)
 	for type in ["Button", "OptionButton", "MenuButton"]:
 		t.set_stylebox("normal", type, _button_box(BUTTON_FILL, HULL_EDGE))
 		t.set_stylebox("hover", type, _button_box(BUTTON_HOVER, Color(UI_LINE, 0.8)))
@@ -110,7 +409,58 @@ static func ui_theme() -> Theme:
 		t.set_color("font_hover_pressed_color", type, UI_LINE)
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(SIGNAL, 0.4))
+	# Buttons that hold only a picture or one character: the same box with
+	# no side room, so the picture fills it (`b.theme_type_variation = DarkRelay.ICON_BUTTON`).
+	t.add_type(ICON_BUTTON)
+	t.set_type_variation(ICON_BUTTON, "Button")
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var tight: StyleBoxFlat = t.get_stylebox(state, "Button").duplicate()
+		tight.set_content_margin_all(SP_1)
+		t.set_stylebox(state, ICON_BUTTON, tight)
+	t.set_constant("arrow_margin", "OptionButton", SP_3)
+	# Check boxes: the engine's unchecked box is nearly invisible on the dark
+	# panels, so both states get an outlined box in the HUD line color.
+	for type in ["CheckBox"]:
+		t.set_icon("unchecked", type, _check_icon(false, false))
+		t.set_icon("checked", type, _check_icon(true, false))
+		t.set_icon("unchecked_disabled", type, _check_icon(false, true))
+		t.set_icon("checked_disabled", type, _check_icon(true, true))
 	return t
+
+
+## An 18 px check box icon: an outlined square, filled with a tick when on.
+static func _check_icon(on: bool, disabled: bool) -> Texture2D:
+	var line := UI_LINE.to_html(false)
+	var line_a := 0.45 if disabled else 1.0
+	var fill_a := 0.3 if disabled else 0.9
+	var tick := UI_BG.to_html(false)
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18">'
+	if on:
+		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#%s" fill-opacity="%.2f" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, fill_a, line, line_a]
+		svg += '<path d="M4.8 9.4 L7.8 12.2 L13.4 5.8" fill="none" stroke="#%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' % tick
+	else:
+		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#0b0f1a" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, line_a]
+	svg += '</svg>'
+	var img := Image.new()
+	img.load_svg_from_string(svg, 1.0)
+	return ImageTexture.create_from_image(img)
+
+
+## A 14 px line glyph for small icon buttons: "up", "down" (chevrons),
+## "close" (a cross) or "lock" (a padlock), drawn in the button text color. Buttons dim it when disabled.
+static func glyph_icon(kind: String) -> Texture2D:
+	var paths := {
+		"up": "M3 9.5 L7 5 L11 9.5",
+		"down": "M3 4.5 L7 9 L11 4.5",
+		"close": "M3.5 3.5 L10.5 10.5 M10.5 3.5 L3.5 10.5",
+		"lock": "M3 6.5 H11 V12 H3 Z M4.8 6.5 V4.4 A2.2 2.2 0 0 1 9.2 4.4 V6.5",
+	}
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14">'
+	svg += '<path d="%s" fill="none" stroke="#%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' % [paths.get(kind, paths["close"]), SIGNAL.to_html(false)]
+	svg += '</svg>'
+	var img := Image.new()
+	img.load_svg_from_string(svg, 1.0)
+	return ImageTexture.create_from_image(img)
 
 
 static func _button_box(fill: Color, border: Color) -> StyleBoxFlat:
@@ -120,5 +470,8 @@ static func _button_box(fill: Color, border: Color) -> StyleBoxFlat:
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(6)
 	box.corner_detail = 1
-	box.set_content_margin_all(4)
+	# Room at the sides, so a label never touches the button's edge.
+	box.set_content_margin_all(SP_1)
+	box.content_margin_left = SP_3
+	box.content_margin_right = SP_3
 	return box

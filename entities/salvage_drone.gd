@@ -43,15 +43,30 @@ func _build_visual() -> void:
 
 ## Builds (or rebuilds) the drone model: see visuals/npc_models.gd.
 func _swap_model() -> void:
-	if _model != null:
+	var turning := _model != null
+	if turning:
+		remove_child(_model)
 		_model.queue_free()
 	_model = NpcModels.salvage_drone(is_last)
 	add_child(_model)
+	if turning:
+		# Turning gold in the middle of a fight: no second flight in.
+		var a := MonsterAnim.of(self)
+		if a != null:
+			a._enter = -1.0
 
 
-## Visual only: scrap burst, or the gold fountain from the last drone.
 func _on_death(_killer) -> void:
-	var c := NpcModels.LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
-	NpcFx.death(get_parent(), global_position, "salvage_last" if is_last else "salvage", c, radius)
+	Game.emit_fx("monster_died", self, global_position, {"model": model_id(), "lead": false, "radius": radius})
+	show_death()
 	queue_free()
 
+
+## Which drone this is, for its effects ("salvage" or "salvage_last"). It has
+## no camp, so the "monster_died" event carries this to online clients.
+func model_id() -> String:
+	return "salvage_last" if is_last else "salvage"
+
+
+func death_color() -> Color:
+	return NpcModels.LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)

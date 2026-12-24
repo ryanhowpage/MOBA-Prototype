@@ -18,7 +18,7 @@ var rules: TeamRules
 var time_left := 60.0
 ## The champion carrying it, or null while it lies on the ground.
 var carrier = null
-var _orb: MeshInstance3D
+var _orb: Node3D
 var _label: Label3D
 var _t := 0.0
 
@@ -26,12 +26,11 @@ var _t := 0.0
 func _ready() -> void:
 	time_left = rules.cell_lifetime
 	var col := color()
-	_orb = MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(0.6, 0.9, 0.6)
-	_orb.mesh = prism
-	_orb.material_override = DarkRelay.glow_mat(col, 3.0)
+	_orb = Node3D.new()
 	add_child(_orb)
+	if Game.presentation:
+		_orb.add_child(SharedGear.relay_cell(kind, col))
+		PropLook.motes(_orb, col, {"sphere": 0.35, "amount": 8, "speed": 0.4, "life": 1.4})
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 36

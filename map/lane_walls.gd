@@ -236,7 +236,7 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 	# the corner's bisector. Inward corners are never on a shortest path.
 	for poly in blocks:
 		var n := poly.size()
-		var ccw := _signed_area(poly) > 0.0
+		var ccw := signed_area(poly) > 0.0
 		for i in n:
 			var prev := poly[(i + n - 1) % n]
 			var v := poly[i]
@@ -285,7 +285,7 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 					_dist[ri + j] = v
 
 
-static func _signed_area(poly: PackedVector2Array) -> float:
+static func signed_area(poly: PackedVector2Array) -> float:
 	var a := 0.0
 	for i in poly.size():
 		a += poly[i].cross(poly[(i + 1) % poly.size()])

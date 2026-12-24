@@ -65,47 +65,70 @@ func _simulate(delta: float) -> void:
 		die(null)
 
 
-func _build_visual() -> void:
-	var stick := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.06
-	cyl.bottom_radius = 0.1
-	cyl.height = 0.8
-	stick.mesh = cyl
-	stick.position.y = 0.4
-	stick.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	add_child(stick)
+## Lens glow at rest and at the top of a sensor ping (team light, so it may
+## reach ArtDirection.GLOW_CAP but never past it; buoys that reuse _orb_mat
+## for a non-team lamp follow the same cap).
+const LENS_REST := 1.1
+## Seconds the sensor head takes for one full sweep.
+const SWEEP_SECS := 6.0
+## A ward this young (seconds since placed) plays its deploy when it appears:
+## anything older is one that just came into sight, already standing.
+const DEPLOY_WINDOW := 1.0
 
-	var orb := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.2
-	sph.height = 0.4
-	orb.mesh = sph
-	orb.position.y = 0.95
-	_orb_mat = DarkRelay.glow_mat(team_color, 2.0)
-	orb.material_override = _orb_mat
-	add_child(orb)
+var _head: Node3D
+var _model: Node3D
+var _legs: Array = []
+var _sight_mat: ShaderMaterial
+
+
+## The sentry (its lens sweeps and flashes on each sensor ping, a slow signal
+## mote leaves its antenna) on a lit team ring. Team color only as light.
+func _build_visual() -> void:
+	_model = _gear()
+	_model.name = "Model"
+	add_child(_model)
+	for k in 3:
+		_legs.append(_model.get_node("Leg%d" % k))
+	_head = _model.get_node("Head")
+	_orb_mat = SharedGear.mat(_model, "Lens")
+	var tip: Vector3 = (_head.get_node("Tip") as Node3D).position
+	AbilityFx.particles(_head, {"tex": "dot", "col": Color(team_color.lightened(0.35), 0.7), "amount": 2, "life": 2.4,
+		"speed": 0.3, "dir": Vector3.UP, "spread": 12.0, "size": 0.08, "pos": tip + Vector3(0, 0.02, 0)}).name = "Signal"
+	add_child(ArtDirection.team_ring(team, team_color, 0.3))
 
 	# Your own team sees what the ward sees: its sight cut by the terrain.
 	var p = Game.player
 	if p != null and is_instance_valid(p) and p.team == team:
 		_ring = MeshInstance3D.new()
+		_ring.name = "SightCue"
 		_ring.position.y = 0.09
-		var rm := make_ground_mat(Color(team_color, 0.22))
-		rm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_ring.material_override = rm
+		_sight_mat = SightCue.material(Color(team_color, 0.8), 0.0, 0.18)
+		_ring.material_override = _sight_mat
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_ring)
 		_shape_ring.call_deferred()
+	if max_life - life < DEPLOY_WINDOW:
+		_deploy()
 
 
-## Draws the ring along the edge of what this ward sees from where it
-## stands (it never moves, so once is enough).
+## Draws the sight outline along the edge of what this ward sees from where
+## it stands (it never moves, so once is enough), with a few motes rising
+## off it.
 func _shape_ring() -> void:
 	if _ring == null or not is_instance_valid(self):
 		return
 	var o := Vector2(global_position.x, global_position.z)
 	var poly := SightBlockers.current().visibility_polygon(o, sight_radius)
-	_ring.mesh = Ward.outline_mesh(poly, o, 0.1)
+	_ring.mesh = SightCue.mesh(poly, o)
+	var col := team_color
+	if not _ring.material_override is ShaderMaterial:
+		# A subclass's own flat ring material (the Mooring Buoy's amber):
+		# keep its color, drawn in the sight cue style.
+		var flat := _ring.material_override as StandardMaterial3D
+		if flat != null:
+			col = Color(flat.albedo_color, 1.0)
+		_ring.material_override = SightCue.material(Color(col, 0.8), 0.0, 0.18)
+	SightCue.edge_motes(_ring, poly, o, col, 6)
 
 
 ## A thin flat band along `poly` (ground points), in local space around `o`,
@@ -126,14 +149,17 @@ static func outline_mesh(poly: PackedVector2Array, o: Vector2, width: float) -> 
 	return st.commit()
 
 
-## Visual only: the buoy's light flashes once every PING_EVERY seconds.
+## Visual only: the sensor head sweeps and its lens flashes once every
+## PING_EVERY seconds.
 func _process(delta: float) -> void:
 	super._process(delta)
 	if _orb_mat == null:
 		return
 	_ping = fmod(_ping + delta, PING_EVERY)
 	var flash := maxf(0.0, 1.0 - _ping / 0.35)
-	_orb_mat.emission_energy_multiplier = 1.6 + 4.0 * flash
+	_orb_mat.emission_energy_multiplier = LENS_REST + (ArtDirection.GLOW_CAP - LENS_REST) * flash
+	if _head != null:
+		_head.rotation.y = fmod(_head.rotation.y + delta * TAU / SWEEP_SECS, TAU)
 
 
 ## The health bar shows time left instead of hits left, since hits are few.
@@ -143,3 +169,38 @@ func _update_bar() -> void:
 		var r := clampf(life / max_life, 0.0, 1.0)
 		_bar_fill.scale.x = maxf(r, 0.001)
 		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+
+
+## The ward's model with its moving nodes (see SharedGear.vision_ward).
+func _gear() -> Node3D:
+	return SharedGear.vision_ward(team_color)
+
+
+## Visual only: the ward being placed. It drops in with its legs folded,
+## they snap open as it lands, dust kicks up, a team shock ring with sparks
+## runs out, and its sight outline grows out from it. Shown only where the
+## ward is: it is a child of the ward, so it hides with it in the fog.
+func _deploy() -> void:
+	_model.position.y = 0.7
+	_model.scale = Vector3.ONE * 0.6
+	for leg in _legs:
+		leg.rotation.x = deg_to_rad(4.0)
+	var tw := _model.create_tween().set_parallel()
+	tw.tween_property(_model, "position:y", 0.0, 0.22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_model, "scale", Vector3.ONE, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	for leg in _legs:
+		tw.tween_property(leg, "rotation:x", deg_to_rad(SharedGear.LEG_SPLAY), 0.16).set_delay(0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.chain().tween_callback(_landed)
+	if _ring != null:
+		_ring.scale = Vector3(0.05, 1.0, 0.05)
+		_ring.create_tween().tween_property(_ring, "scale", Vector3.ONE, 0.55).set_delay(0.22) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+func _landed() -> void:
+	if not Game.presentation or not is_inside_tree():
+		return
+	AbilityFx.particles(self, {"tex": "smoke", "col": Color(0.62, 0.64, 0.7, 0.45), "amount": 8, "life": 0.6, "once": true,
+		"ring": [0.15, 0.3], "radial": 2.5, "speed": 0.3, "size": 0.3, "add": false, "grow": 1.6, "pos": Vector3(0, 0.05, 0)})
+	AbilityFx.shock_ring(self, Vector3.ZERO, team_color, 1.3, 0.45, 0.08)
+	_ping = 0.0

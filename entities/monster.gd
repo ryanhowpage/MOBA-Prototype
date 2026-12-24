@@ -41,20 +41,17 @@ func configure(d: CampData, lead: bool) -> void:
 
 func _build_visual() -> void:
 	# Model per camp (see visuals/npc_models.gd); a camp can override its data's.
-	var id := _model_id
-	if camp != null and camp.model_id != "":
-		id = camp.model_id
+	var id := model_id()
 	var model := NpcModels.jungle(id, _lead and id != "major")
 	model.scale = Vector3.ONE * radius
 	add_child(model)
 
 
-## Visual only: the death burst for this camp's creature (visuals/npc_fx.gd).
 func _on_death(killer) -> void:
-	var id := _model_id
-	if camp != null and camp.model_id != "":
-		id = camp.model_id
-	NpcFx.death(get_parent(), global_position, id, DarkRelay.NEBULA, radius)
+	# Online clients learn of the death from this event (the puppet just
+	# leaves the snapshot): FxDirector.play draws it, core/audio.gd sounds it.
+	Game.emit_fx("monster_died", self, global_position, {"model": model_id(), "lead": _lead, "radius": radius})
+	show_death()
 	super(killer)
 
 
@@ -85,7 +82,7 @@ func _think(delta: float) -> void:
 
 
 func _on_damaged(_amount: float, source) -> void:
-	NpcFx.hit(get_parent(), global_position, DarkRelay.NEBULA, radius)
+	# The hit burst comes from the "hit" event (visuals/camp_fx.gd).
 	if source == null or not is_instance_valid(source) or source.team == team:
 		return
 	if _resetting:
@@ -102,3 +99,56 @@ func take_aggro(u) -> void:
 		return
 	if attack_target == null or not is_instance_valid(attack_target) or not attack_target.alive:
 		attack_target = u
+		if u != null and camp is JungleCamp:
+			Game.emit_fx("monster_aggro", self, global_position, {"model": model_id(), "lead": _lead, "radius": radius})
+
+
+## The model id it uses: its camp's override first, else its data's. Fx and
+## sounds key off this ("raider", "minor_c"...); online it is sent to clients.
+func model_id() -> String:
+	# (A Salvage drone is a Monster too, but its `camp` is TeamSystems.)
+	if camp is JungleCamp and camp.model_id != "":
+		return camp.model_id
+	return _model_id
+
+
+## True for the big first monster of its camp.
+func is_lead() -> bool:
+	return _lead
+
+
+## The attack fires: offline the model strikes here; online the server's
+## "attack" event calls play_strike() (FxDirector.play).
+func _release_attack(t) -> void:
+	super(t)
+	play_strike()
+
+
+## Visual only: the model's strike (visuals/monster_anim.gd).
+func play_strike() -> void:
+	var a := MonsterAnim.of(self)
+	if a != null:
+		a.strike()
+
+
+var _death_shown := false
+
+
+## Visual only: the death burst (visuals/npc_fx.gd) and the model collapsing
+## where it fell (it outlives the unit for a moment). Shown once.
+func show_death() -> void:
+	if _death_shown or not Game.presentation:
+		return
+	_death_shown = true
+	if camp is JungleCamp and not is_visible_in_tree():
+		return
+	var world := get_parent()
+	NpcFx.death(world, global_position, model_id(), death_color(), radius)
+	var a := MonsterAnim.of(self)
+	if a != null and world != null and is_visible_in_tree():
+		a.die_in(world)
+
+
+## The color of its death burst.
+func death_color() -> Color:
+	return DarkRelay.NEBULA

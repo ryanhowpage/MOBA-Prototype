@@ -2,7 +2,9 @@ class_name AudioSettings
 extends CanvasLayer
 ## The Settings panel, opened and closed with F10 (Esc also closes it).
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
-## switch) and a Brightness slider for the match picture. Audio: one slider per bus (Master, Effects, Interface, Music,
+## switch), a Brightness slider for the match picture and the graphics
+## options (antialiasing, shadows, post-processing, 3D resolution, map
+## atmosphere). Audio: one slider per bus (Master, Effects, Interface, Music,
 ## Voice) and a mute box. Controls: the Key bindings window
 ## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
 ## straight away and volumes when the panel closes. Owned by the Audio
@@ -15,6 +17,9 @@ var _sliders := {}
 var _mute: CheckBox
 var _display_mode: OptionButton
 var _brightness: HSlider
+## The graphics dropdowns: [OptionButton, func returning the option in use].
+var _picks: Array = []
+const RENDER_SCALES := [100, 90, 80, 70, 60, 50]
 
 
 func _ready() -> void:
@@ -83,6 +88,19 @@ func _ready() -> void:
 		Display.set_brightness(v)
 		bright_value.text = "%d%%" % roundi(v * 100.0))
 
+	_pick(box, "Antialiasing", Display.AA_NAMES, func() -> int: return Display.antialiasing, Display.set_antialiasing,
+		"Smooths jagged edges. Lower it first if the game runs slowly.")
+	_pick(box, "Shadows", Display.SHADOW_NAMES, func() -> int: return Display.shadow_quality, Display.set_shadow_quality,
+		"Shadows cast by Voyagers, towers and walls.")
+	_pick(box, "Post-Processing", Display.POST_NAMES, func() -> int: return Display.post_quality, Display.set_post_quality,
+		"Contact shadows and the ink outline. Off is fastest.")
+	_pick(box, "3D Resolution", RENDER_SCALES.map(func(p: int) -> String: return "%d%%" % p),
+		func() -> int: return maxi(0, RENDER_SCALES.find(Display.render_scale)),
+		func(i: int) -> void: Display.set_render_scale(RENDER_SCALES[i]),
+		"Draws the match smaller and scales it up. Menus and the HUD stay sharp.")
+	_pick(box, "Map Atmosphere", ["Off", "On"], func() -> int: return int(Display.map_atmosphere),
+		func(i: int) -> void: Display.set_map_atmosphere(i == 1), "Drifting dust, light shafts, ripples and creatures on each map.")
+
 	box.add_child(_heading("Audio"))
 
 	var grid := GridContainer.new()
@@ -126,6 +144,28 @@ func _ready() -> void:
 	_panel.visible = false
 
 
+
+## A labeled dropdown row. `current` returns the option in use, `pick` takes
+## the one chosen.
+func _pick(box: Node, text: String, names: Array, current: Callable, pick: Callable, tip: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	row.add_child(l)
+	var o := OptionButton.new()
+	for n in names:
+		o.add_item(n)
+	o.select(current.call())
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.tooltip_text = tip
+	o.item_selected.connect(func(i: int) -> void: pick.call(i))
+	row.add_child(o)
+	_picks.append([o, current])
+
+
 func _heading(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -157,6 +197,8 @@ func set_open(open: bool) -> void:
 		_mute.set_pressed_no_signal(Audio.muted)
 		_display_mode.select(Display.mode)
 		_brightness.set_value_no_signal(Display.brightness)
+		for p in _picks:
+			p[0].select(p[1].call())
 		# Center it on the screen (anchors alone keep its top-left corner there).
 		_panel.reset_size()
 		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5

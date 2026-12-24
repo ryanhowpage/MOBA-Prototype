@@ -7,6 +7,10 @@ extends Unit
 
 ## The lane it guards (map/lane.gd).
 var lane = null
+## The two pylons stand this far either side of the center, across the lane,
+## each a PYLON_SIZE square.
+const PYLON_OFFSET := 1.4
+const PYLON_SIZE := 0.7
 
 
 func configure(t: int, hp_value: float, armor_value: float) -> void:
@@ -28,23 +32,9 @@ func configure(t: int, hp_value: float, armor_value: float) -> void:
 
 
 func _build_visual() -> void:
-	var hull := DarkRelay.hull_mat()
-	DarkRelay.add_rim(hull, team_color, 0.06, 2.0)
-	for side in [-1.0, 1.0]:
-		var pylon := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.7, 3.0, 0.7)
-		pylon.mesh = box
-		pylon.position = Vector3(side * 1.4, 1.5, 0)
-		pylon.material_override = hull
-		add_child(pylon)
-	var bar := MeshInstance3D.new()
-	var beam := BoxMesh.new()
-	beam.size = Vector3(2.8, 0.25, 0.25)
-	bar.mesh = beam
-	bar.position.y = 2.6
-	bar.material_override = DarkRelay.glow_mat(team_color, 3.0)
-	add_child(bar)
+	var model := StructureModels.lane_gate(team_color, PYLON_SIZE, PYLON_OFFSET)
+	add_child(model)
+	StructureModels.finish(model, "lane_gate", team_color)
 
 
 ## In a 3v3v3 final duel gates take more damage (Game.structure_damage_taken_mult).

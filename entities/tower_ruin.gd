@@ -20,6 +20,7 @@ var paid := 0
 var _label: Label3D
 var _ruin_model: Node3D
 var _base_model: Node3D
+var _was_standing := false
 var _base_team := -1
 
 
@@ -28,6 +29,9 @@ func _ready() -> void:
 	# (models in visuals/npc_models.gd).
 	_ruin_model = NpcModels.tower_ruin("destroyed")
 	add_child(_ruin_model)
+	# The stump waits for the falling tower's dust (StructureDebris); the
+	# next _refresh shows it.
+	_ruin_model.visible = false
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 40
@@ -131,7 +135,12 @@ func _refresh() -> void:
 	if _label == null:
 		return
 	var standing := has_tower()
-	_ruin_model.visible = not standing
+	_ruin_model.visible = not standing and not StructureDebris.busy_near(get_tree(), global_position)
+	if standing != _was_standing:
+		# A recaptured tower hides the old tower's rubble; losing it again
+		# brings the rubble back (or new rubble replaces it).
+		_was_standing = standing
+		StructureDebris.show_near(get_tree(), global_position, not standing)
 	if standing and _base_team != holder:
 		if _base_model != null:
 			_base_model.queue_free()

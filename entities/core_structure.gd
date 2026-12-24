@@ -6,6 +6,12 @@ extends Unit
 
 var _crystal_mat: StandardMaterial3D
 var _pulse := 0.0
+## Visual only: the shield dome shown while the core can't be hit. Driven by
+## `targetable`, which the server syncs to online clients.
+var _shield: MeshInstance3D
+var _shield_mat: ShaderMaterial
+var _shield_ring: MeshInstance3D
+var _shield_fade := 1.0
 
 
 func configure(t: int) -> void:
@@ -27,42 +33,19 @@ func configure(t: int) -> void:
 
 
 func _build_visual() -> void:
-	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.2
-	cyl.bottom_radius = 2.0
-	cyl.height = 3.0
-	mi.mesh = cyl
-	mi.position.y = 1.5
-	var cage := DarkRelay.hull_mat()
-	DarkRelay.add_rim(cage, team_color, 0.07, 1.8)
-	mi.material_override = cage
-	add_child(mi)
-
-	# The light column inside the cage.
-	var column := MeshInstance3D.new()
-	var col_mesh := CylinderMesh.new()
-	col_mesh.top_radius = 0.35
-	col_mesh.bottom_radius = 0.35
-	col_mesh.height = 3.6
-	column.mesh = col_mesh
-	column.position.y = 1.9
-	column.material_override = DarkRelay.glow_mat(team_color.lightened(0.3), 3.0)
-	add_child(column)
-
-	var crystal := MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(1.2, 1.6, 1.2)
-	crystal.mesh = prism
-	crystal.position.y = 3.8
-	_crystal_mat = DarkRelay.glow_mat(team_color, 2.0)
-	crystal.material_override = _crystal_mat
-	add_child(crystal)
+	# A painted cage around a light column, the crystal on top and a lit
+	# collar at its base (visuals/structure_models.gd).
+	var model := StructureModels.core(team_color)
+	add_child(model)
+	_crystal_mat = (model.get_node("Crystal") as MeshInstance3D).material_override as StandardMaterial3D
+	StructureModels.finish(model, "core", team_color)
+	_build_shield()
 
 
 ## Visual only: the reactor pulses faster and brighter as it is damaged.
 func _process(delta: float) -> void:
 	super._process(delta)
+	_update_shield(delta)
 	if _crystal_mat == null or not alive:
 		return
 	var damage := 1.0 - clampf(hp / max_hp, 0.0, 1.0)
@@ -85,3 +68,50 @@ func _on_death(killer) -> void:
 	else:
 		Game.end_match(Game.destroyer_team(self, killer))
 	visible = false
+
+
+## Visual only: a translucent dome over the core and a bright ring on the
+## ground, in team color, shown while the core can't be hit.
+func _build_shield() -> void:
+	_shield = MeshInstance3D.new()
+	var dome := SphereMesh.new()
+	dome.radius = 3.3
+	dome.height = 5.2
+	dome.is_hemisphere = true
+	dome.radial_segments = 48
+	dome.rings = 16
+	_shield.mesh = dome
+	# The same rim-lit shell as Voyager shields (visuals/shaders/fx_bubble):
+	# clear in the middle, so the core inside stays readable.
+	_shield_mat = ShaderMaterial.new()
+	_shield_mat.shader = AbilityFx.BUBBLE_SHADER
+	_shield_mat.set_shader_parameter("color", team_color.lightened(0.25))
+	_shield_mat.set_shader_parameter("power", 1.2)
+	_shield_mat.set_shader_parameter("hex", 0.7)
+	_shield.material_override = _shield_mat
+	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shield)
+
+	# Lit Hull cue: a dashed team edge with inward ticks and motes, like
+	# the other ground markers, instead of a bare glowing ring.
+	_shield_ring = NpcCue.marker(self, 3.3, Color(team_color.lightened(0.2), 0.8), 8, 0.04, 0.1)
+	_shield_ring.name = "ShieldEdge"
+	_update_shield(0.0)
+
+
+## Visual only: shows the dome while the core is protected, shimmering
+## slowly, and fades it out over half a second once the core opens.
+func _update_shield(delta: float) -> void:
+	if _shield == null:
+		return
+	var want := 1.0 if alive and not targetable else 0.0
+	if want < 0.5 and _shield_fade >= 1.0 and delta > 0.0 and alive:
+		Audio.play_at("structures/core_open", global_position)
+	_shield_fade = move_toward(_shield_fade, want, delta * 2.0) if delta > 0.0 else want
+	var on := _shield_fade > 0.01
+	_shield.visible = on
+	_shield_ring.visible = on and want > 0.5
+	if on:
+		var shimmer := 0.12 * sin(_pulse * 0.6)
+		_shield_mat.set_shader_parameter("alpha", (0.85 + shimmer) * _shield_fade)
+		_shield.scale = Vector3.ONE * (1.0 + 0.25 * (1.0 - _shield_fade))

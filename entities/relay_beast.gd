@@ -93,16 +93,12 @@ func _start_slam(at: Vector3) -> void:
 	_slam_at = Vector3(at.x, 0.0, at.z)
 	cancel_attack()
 	face_point(_slam_at)
-	_ring = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = rules.beast_slam_radius
-	disc.bottom_radius = rules.beast_slam_radius
-	disc.height = 0.04
-	_ring.mesh = disc
-	_ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
-	get_parent().add_child(_ring)
-	_ring.global_position = _slam_at + Vector3(0, 0.06, 0)
-	Game.emit_fx("beast_slam_windup", self, _slam_at, {"radius": rules.beast_slam_radius})
+	_ring = NpcCue.warning_disc(get_parent(), _slam_at, rules.beast_slam_radius, DarkRelay.NEBULA.lightened(0.2), rules.beast_slam_windup)
+	# Online clients draw the ring from this event (visuals/fx_director.gd).
+	Game.emit_fx("beast_slam_windup", self, _slam_at, {"radius": rules.beast_slam_radius,
+		"r": rules.beast_slam_radius, "duration": rules.beast_slam_windup})
+	# The model rears up for it (visuals/leviathan_anim.gd).
+	Game.emit_fx("npc_move", self, _slam_at, {"mv": "slam", "dur": rules.beast_slam_windup})
 
 
 func _land_slam() -> void:
@@ -111,6 +107,8 @@ func _land_slam() -> void:
 		if Game.flat_dist(f.global_position, _slam_at) <= rules.beast_slam_radius + f.radius:
 			f.take_damage(rules.beast_slam_damage, self, DMG_ENERGY)
 	NpcFx.death(get_parent(), _slam_at, "relay_beast", DarkRelay.NEBULA, 1.2)
+	Game.emit_fx("beast_slam", self, _slam_at, {"r": rules.beast_slam_radius})
+	Game.emit_fx("npc_impact", self, _slam_at, {"mv": "slam"})
 
 
 func _clear_ring() -> void:

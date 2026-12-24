@@ -2,17 +2,25 @@ extends ChampionModel
 ## Regolith, Engage: the widest silhouette in the game, a boxy salvaged mining
 ## mech with a small lit cab, a clamp arm on its left and a spiral drill on its
 ## right, on heavy stub legs. It rocks side to side as it walks, spins the
-## drill up during a wind-up and rams it forward on release, and slams down
-## with a shockwave ring on a cast.
+## drill up during a wind-up and rams it forward on release. Each ability has
+## its own pose, and the charges and the slam send out a shockwave ring.
 
 var _body: Node3D
 var _leg_l: Node3D
 var _leg_r: Node3D
 var _drill_arm: Node3D
 var _drill: Node3D
+var _rev := 0.0
 var _clamp_arm: Node3D
 var _jaw_a: Node3D
 var _jaw_b: Node3D
+# Loose pieces of the sculpted mesh, for the animators.
+var _ore: Node3D
+var _cap_l: Node3D
+var _cap_r: Node3D
+var _beacon: Node3D
+var _lantern: Node3D
+var _chain: Node3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 
@@ -34,6 +42,16 @@ func _build() -> void:
 			_leg_r = leg
 
 	_body = pivot(Vector3(0, 0.62, 0))
+	# Motion: a slow engine breath and a wide side-to-side rock as it walks;
+	# now and then the hull wobbles while the drill revs up. Rams lean in
+	# and follow through; every spell braces it low and wide.
+	motion_body = _body
+	motion_style({
+		"breath_rate": 1.3, "breath": 0.8, "sway_rate": 0.9, "sway": 1.6,
+		"fidget": "wobble", "fidget_every": 8.0, "fidget_len": 2.0, "bounce": 0.35,
+		"hip_roll": 0.9, "swagger": 0.5, "tilt": 0.6, "atk_lean": 0.6, "atk_twist": 0.3,
+		"atk_follow": 3.0, "cast_snap": 2.0, "cast_accent": "brace", "cast_amp": 1.4,
+	})
 	part(box(1.25, 0.72, 0.92), mat_hull, Vector3(0, 0.4, 0), Vector3.ZERO, Vector3.ONE, _body)
 	part(box(1.05, 0.14, 0.8), mat_trim, Vector3(0, 0.82, -0.03), Vector3.ZERO, Vector3.ONE, _body)
 	# Team stripes down both flanks, so the wide body reads at a glance.
@@ -73,35 +91,62 @@ func _build() -> void:
 	_ring = part(torus(0.9, 1.0, 32), _ring_mat, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
 	_ring.visible = false
 
+	# Pivots of the sculpted mesh's loose pieces, after every older node: the
+	# ore in the bin, the rain caps on the exhausts (hinged at their back
+	# edge), the turning beacon, the lantern on its hook and the tow chain.
+	_ore = pivot(Vector3(0, 0.86, -0.25), _body)
+	_cap_l = pivot(Vector3(0.47, 1.3, -0.36), _body)
+	_cap_r = pivot(Vector3(-0.47, 1.3, -0.36), _body)
+	_beacon = pivot(Vector3(-0.1, 1.3, 0.04), _body)
+	_lantern = pivot(Vector3(0.42, 0.64, 0.53), _body)
+	_chain = pivot(Vector3(0, 0.03, 0.52), _body)
 
-func _pose(delta: float) -> void:
+
+func _pose(_delta: float) -> void:
 	var l := leg_pose(0.0)
 	var r := leg_pose(PI)
-	var idle := sin(time * 1.6) * (1.0 - minf(stride_scale, 1.0))
+	var idle := sin(time * 1.6) * idle_weight()
 	# Heavy stomp: the body drops onto each planted foot and rolls toward it.
-	_body.position.y = 0.62 + absf(cos(gait_phase)) * 0.05 * stride_scale + idle * 0.01
-	_body.rotation.z = -cos(gait_phase) * 0.06 * minf(stride_scale, 1.0)
-	_leg_l.position.y = 0.62 + l.y * 0.14
-	_leg_r.position.y = 0.62 + r.y * 0.14
+	var roll := cos(gait_phase)
+	_body.position.y = 0.62 + roll * roll * 0.05 * stride_scale + idle * 0.01
+	_body.rotation.z = -roll * 0.06 * minf(stride_scale, 1.0)
+	_leg_l.position.y = gait_hip() + l.y * 0.14
+	_leg_r.position.y = gait_hip() + r.y * 0.14
 	_leg_l.rotation.x = l.x
 	_leg_r.rotation.x = r.x
 
+	if time > 0.0:
+		# Long treads roll through the step. Translate the stub along the
+		# chassis rail by the remaining stride that ankle rotation cannot cover.
+		_leg_l.position.z = -sin(l.x) * hip_height * (step_scale - 1.0)
+		_leg_r.position.z = -sin(r.x) * hip_height * (step_scale - 1.0)
+		var pace := minf(stride_scale, 1.0)
+		var transfer := cos(gait_phase - 0.27) * pace
+		var landing := sin(gait_phase - 0.21)
+		var stamp := landing * landing * pace
+		_body.position.x = 0.072 * transfer
+		_body.position.y -= 0.054 * stamp
+		_body.rotation.z -= 0.055 * transfer
+		_fittings(pace, stamp, transfer)
+
 	# Drill idles slowly, screams during the wind-up.
-	_drill.rotation.z += delta * (3.0 + windup_blend * 30.0 + attack_kick * 20.0)
-	_drill_arm.position.z = 0.05 + windup_blend * -0.1 + attack_kick * 0.45
-	_drill_arm.rotation.y = attack_kick * 0.25
+	var hit := ease01(attack_kick / 0.82)
+	var wind := windup_blend * (1.0 - ease01(attack_kick / 0.4))
+	var coast := sin(PI * ease01((1.0 - attack_kick) / 0.51))
+	_drill.rotation.z = 3.0 * time + 1.5 * flourish() + TAU * (wind - 2.0 * attack_kick)
+	_drill_arm.position.z = 0.05 + -0.14 * wind + 0.42 * hit - 0.085 * coast
+	_drill_arm.rotation.y = 0.32 * hit - 0.13 * wind
 	# Clamp opens while winding up and snaps shut on release.
-	var open := windup_blend * 0.45
+	var open := wind * 0.41 - hit * 0.15
 	_jaw_a.rotation.y = open
 	_jaw_b.rotation.y = -open
 
-	# Cast: a heavy slam and an expanding ring.
-	var slam := ease01(cast_pulse * 2.0 - 1.0)
-	_body.position.y -= slam * 0.18
-	_ring.visible = cast_pulse > 0.0
+	# Cast: the shockwave ring for the landings (Ram Boost, Seismic Charge,
+	# Core Drill); Ore Plating has none.
+	_ring.visible = cast_pulse > 0.0 and cast_key != "E"
 	if _ring.visible:
 		var grow := 1.0 - cast_pulse
-		var s := 0.6 + grow * 2.4
+		var s := 0.6 + grow * (3.4 if cast_key == "R" else 2.4)
 		_ring.scale = Vector3(s, 0.05, s)
 		_ring_mat.albedo_color.a = cast_pulse
 		_ring_mat.emission_energy_multiplier = 3.0 * cast_pulse
@@ -109,27 +154,138 @@ func _pose(delta: float) -> void:
 	# Joints only the ability poses move start from rest each frame.
 	_body.rotation.x = 0.0
 	_body.rotation.y = 0.0
+	_body.position.z = 0.0
 	_drill_arm.rotation.x = 0.0
-	_clamp_arm.rotation.y = 0.0
-	# Each ability has its own pose over the cast pulse, on top of the slam.
+	_drill_arm.position.y = 0.5
+	_clamp_arm.rotation = Vector3.ZERO
+	_clamp_arm.position = Vector3(0.72, 0.5, 0.05)
+	_leg_l.rotation.z = 0.0
+	_leg_r.rotation.z = 0.0
+	if time > 0.0:
+		_body.rotation.x += 0.12 * hit - 0.11 * wind
+		_body.rotation.y += 0.16 * hit - 0.17 * wind
+		_body.position.z += 0.14 * hit - 0.08 * wind
+		_body.position.y -= 0.049 * coast
+		_clamp_arm.rotation.y += 0.35 * hit
+		_clamp_arm.position.z -= 0.17 * hit
+		_drill_arm.rotation.x += 0.08 * coast - 0.16 * wind
+		_chain.rotation.x -= 0.4 * coast
+		_lantern.rotation.x += 0.25 * hit
+		_ore.position.y += 0.041 * coast
+	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()
+	var recoil := sin(PI * ease01((t - 0.19) / 0.39)) * env
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Ram Boost: head down, drill thrust forward, charging.
-			_body.rotation.x += 0.45 * env
-			_drill_arm.position.z += 0.5 * env
+			# Ram Boost: head down in a charging stride, the drill rammed out
+			# ahead and turned in to the centre line, the clamp tucked back.
+			var go := ease01(t / 0.18)
+			_body.rotation.x += (0.39 - 0.11 * recoil) * go * env
+			_body.position.z += 0.2 * go * env
+			_drill_arm.position.z += (0.51 - 0.14 * recoil) * go * env
+			_chain.rotation.x -= 0.46 * go * env
+			_lantern.rotation.z -= 0.34 * recoil
+			_drill_arm.rotation.y += 0.3 * go * env
+			_drill.rotation.z += TAU * 2.0 * ease01(t)
+			_clamp_arm.rotation.y += 0.6 * go * env
+			_clamp_arm.position.z -= 0.15 * go * env
+			_leg_l.rotation.x -= 0.38 * go * env
+			_leg_r.rotation.x += 0.34 * go * env
+			_leg_l.position.y += 0.1 * go * env
+			_leg_r.position.y += 0.09 * go * env
 		"W":
-			# Seismic Charge: the drill arm hoisted high, then plunged down.
-			var down := ease01((t - 0.3) / 0.12)
-			_drill_arm.rotation.x += lerpf(-1.3, 0.6, down) * env
-			_body.rotation.x += 0.2 * down * env
+			# Seismic Charge: the drill hoisted overhead, then plunged into
+			# the ground as the whole rig drops onto spread legs, the clamp
+			# thrown up for balance.
+			var down := ease01((t - 0.08) / 0.12)
+			var lift := ease01(t / 0.08)
+			_drill_arm.rotation.x += lerpf(-1.35 * lift, 0.73 - 0.15 * recoil, down) * env
+			_drill_arm.position.y += 0.15 * lift * (1.0 - down) * env
+			_body.position.y -= (0.15 - 0.055 * recoil) * down * env
+			_ore.position.y += 0.078 * recoil
+			_lantern.rotation.x -= 0.51 * recoil
+			_chain.rotation.x += 0.45 * recoil
+			_body.rotation.x += 0.18 * down * env
+			_clamp_arm.rotation.x -= 0.9 * down * env
+			_clamp_arm.position.y += 0.15 * down * env
+			_leg_l.rotation.z += 0.3 * down * env
+			_leg_r.rotation.z -= 0.3 * down * env
+			_leg_l.position.y += 0.05 * down * env
+			_leg_r.position.y += 0.05 * down * env
 		"E":
-			# Ore Plating: the clamp swings across the chest, body hunched.
-			_clamp_arm.rotation.y -= 0.9 * env
-			_body.rotation.x += 0.15 * env
-			_body.position.y -= 0.08 * env
+			# Ore Plating: both arms swing in and forward into a guard in
+			# front of the hull, the clamp jaws snapped shut, the rig hunched
+			# low and braced.
+			var guard := ease01(t / 0.19)
+			_clamp_arm.rotation.y -= 0.75 * guard * env
+			_clamp_arm.position.z += 0.4 * guard * env
+			_clamp_arm.position.y += 0.18 * guard * env
+			_drill_arm.rotation.y += 0.75 * guard * env
+			_drill_arm.position.z += 0.4 * guard * env
+			_jaw_a.rotation.y = -0.15 * guard * env
+			_jaw_b.rotation.y = 0.15 * guard * env
+			_body.rotation.x += (0.18 + 0.09 * recoil) * guard * env
+			_cap_l.rotation.x -= 0.37 * recoil
+			_cap_r.rotation.x -= 0.37 * recoil
+			_body.position.y -= 0.12 * guard * env
+			_leg_l.rotation.z += 0.18 * guard * env
+			_leg_r.rotation.z -= 0.18 * guard * env
+			_leg_l.position.y += 0.03 * guard * env
+			_leg_r.position.y += 0.03 * guard * env
 		"R":
-			# Core Drill: the whole rig spins once round the screaming drill.
-			_body.rotation.y += TAU * ease01(t * 1.4) * env
-			_drill.rotation.z += delta * 40.0 * env
+			# Core Drill: leaps up and spins the whole rig round the
+			# screaming drill held straight out, then crashes down.
+			var hop := sin(PI * clampf(t / 0.56, 0.0, 1.0))
+			var launch := ease01(t / 0.16) * env
+			var impact := sin(PI * ease01((t - 0.56) / 0.29))
+			_body.rotation.y += TAU * ease01(t / 0.56)
+			_body.position.y += 0.35 * hop - 0.11 * impact
+			_ore.position.y += 0.082 * impact
+			_chain.rotation.x -= 0.53 * impact
+			_lantern.rotation.z += 0.61 * hop
+			_leg_l.position.y += 0.35 * hop
+			_leg_r.position.y += 0.35 * hop
+			_leg_l.rotation.x -= 0.35 * hop
+			_leg_r.rotation.x -= 0.35 * hop
+			_drill_arm.position.z += 0.45 * launch
+			_drill_arm.rotation.y += 0.16 * launch
+			_drill.rotation.z += TAU * 3.0 * ease01(t)
+			_clamp_arm.rotation.x -= 0.5 * hop
+
+
+func _fittings(pace: float, stamp: float, transfer: float) -> void:
+	var exhaust := 0.5 + 0.5 * sin(13.0 * time)
+	var rattle := sin(gait_phase * 2.0 - 1.24) * pace
+	var jolt := pow(absf(sin(gait_phase - 0.69)), 10.0) * pace
+	_ore.position.y = 0.86 + 0.043 * jolt
+	_ore.rotation.z = 0.045 * transfer
+	_cap_l.rotation.x = 0.23 - 0.46 * exhaust - 0.27 * stamp
+	_cap_r.rotation.x = -0.23 + 0.46 * exhaust - 0.27 * stamp
+	_beacon.rotation.y = 3.6 * time
+	_lantern.rotation = Vector3(0.21 * rattle, 0.0, -0.32 * transfer)
+	_chain.rotation.x = 0.23 * rattle + 0.035 * sin(2.6 * time)
+
+
+## Death: the drill winds down and droops, the clamp arm sags and its jaws
+## fall open.
+func _death_extra(d: float) -> void:
+	var sag := ease01(d / 0.6)
+	_drill_arm.rotation.x = 0.4 * sag
+	_clamp_arm.rotation.x = 0.35 * sag
+	_clamp_arm.rotation.z = -0.25 * sag
+	_jaw_a.rotation.y = 0.6 * sag
+	_jaw_b.rotation.y = -0.6 * sag
+	# Integrate a linear rundown analytically, then lock both shafts.
+	var start := time - d * DEATH_TIME
+	var u := minf(d, 0.62)
+	var run := start + DEATH_TIME * u * (1.0 - u / 1.24)
+	var stop := ease01((d - 0.62) / 0.34)
+	_drill.rotation.z = lerp_angle(3.0 * run, 0.0, stop)
+	_beacon.rotation.y = lerp_angle(3.6 * run, 0.0, stop)
+	_cap_l.rotation.x = lerpf(_cap_l.rotation.x, deg_to_rad(34.0), sag)
+	_cap_r.rotation.x = lerpf(_cap_r.rotation.x, deg_to_rad(34.0), sag)
+	_ore.position.y = 0.86 + 0.05 * sin(PI * sag)
+	_lantern.rotation = Vector3(-0.4 * sag, 0.0, 0.38 * sin(TAU * sag))
+	_chain.rotation.x = -0.35 * sag
+	_body.position.y = lerpf(_body.position.y, 0.62, sag)

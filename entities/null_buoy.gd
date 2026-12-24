@@ -42,16 +42,20 @@ func _simulate(delta: float) -> void:
 			u.blind_time = maxf(u.blind_time, BLIND_REFRESH)
 
 
+## The buoy's own model (SharedGear.null_buoy) in place of the ward's, and an
+## NpcCue marker on the ground in the owner's color, so everyone can spot it
+## from a distance and see whose it is.
 func _build_visual() -> void:
 	super._build_visual()
-	# A wide, slow halo so everyone can spot it from a distance.
-	var halo := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.55
-	ring.outer_radius = 0.7
-	halo.mesh = ring
-	halo.position.y = 0.95
-	halo.rotation.x = PI / 2.0
-	halo.material_override = DarkRelay.glow_mat(team_color, 2.5)
-	add_child(halo)
+	NpcCue.marker(self, 0.9, Color(team_color, 0.6), 4, 0.05, 0.12)
 
+
+func _gear() -> Node3D:
+	return SharedGear.null_buoy(team_color)
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	var halo := get_node_or_null("Model/NullHalo") as Node3D
+	if halo != null:
+		halo.rotation.y += delta * 0.6

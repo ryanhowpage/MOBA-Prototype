@@ -12,6 +12,12 @@ var _rings: Array[MeshInstance3D] = []
 var _ring_mats: Array[StandardMaterial3D] = []
 var _ring_age: Array[float] = [9.0, 9.0, 9.0]
 var _ring_next := 0
+var _petals: Array[Node3D] = []
+## Loose parts of the sculpted mesh, free to swing: the signal flags on each
+## end of the yardarm and the cut trunk cable on the pod.
+var _flags_l: Node3D
+var _flags_r: Node3D
+var _trunk: Node3D
 
 
 func _build() -> void:
@@ -23,6 +29,17 @@ func _build() -> void:
 	disc_mat.albedo_color.a = 0.35
 	part(torus(0.3, 0.38, 24), disc_mat, Vector3(0, 0.04, 0), Vector3.ZERO, Vector3(1, 0.04, 1))
 	_mast = pivot(Vector3(0, HOVER, 0))
+	# Motion: the mast hums with a quick shallow pulse and drifts on its
+	# hover, bobbing with the stride; now and then it tilts as if listening.
+	# Attacks knock it back a touch; every spell lifts it.
+	motion_body = _mast
+	motion_style({
+		"breath_rate": 3.0, "breath": 1.5, "sway_rate": 1.6, "sway": 1.5,
+		"fidget": "tilt", "fidget_every": 6.5, "fidget_len": 1.8,
+		"bounce": 0.6, "swagger": 1.4, "tilt": 0.5,
+		"atk_lean": 0.3, "atk_recoil": 0.4, "atk_follow": 5.0,
+		"cast_snap": 3.0, "cast_accent": "rise",
+	})
 	part(sphere(0.24, 12), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.7, 1), _mast)
 	part(torus(0.2, 0.25, 16), mat_team, Vector3(0, 0, 0), Vector3.ZERO, Vector3(1, 0.4, 1), _mast)
 	part(cyl(0.05, 0.08, 1.3, 8), mat_hull, Vector3(0, 0.75, 0), Vector3.ZERO, Vector3.ONE, _mast)
@@ -34,6 +51,7 @@ func _build() -> void:
 	for i in 3:
 		var petal := pivot(Vector3.ZERO, _crown)
 		petal.rotation.y = TAU * i / 3.0
+		_petals.append(petal)
 		part(cyl(0.26, 0.05, 0.06, 12), mat_hull, Vector3(0, 0.12, 0.24), Vector3(40, 0, 0), Vector3.ONE, petal)
 		part(cyl(0.015, 0.015, 0.2, 4), mat_tint, Vector3(0, 0.08, 0.12), Vector3(55, 0, 0), Vector3.ONE, petal)
 	for i in 3:
@@ -43,6 +61,10 @@ func _build() -> void:
 		r.visible = false
 		_rings.append(r)
 		_ring_mats.append(m)
+	# Last, so the numbering of the nodes above stays the same.
+	_flags_l = pivot(Vector3(0.236, 1.016, 0), _mast)
+	_flags_r = pivot(Vector3(-0.236, 1.016, 0), _mast)
+	_trunk = pivot(Vector3(-0.173, -0.09, -0.1), _mast)
 
 
 func on_attack() -> void:
@@ -63,7 +85,17 @@ func _emit_ring() -> void:
 func _pose(delta: float) -> void:
 	_mast.position.y = HOVER + sin(time * 2.0) * 0.06
 	_mast.rotation.x = move_blend * 0.15 + sin(time * 1.3) * 0.02
-	_crown.rotation.y += delta * (0.6 + cast_pulse * 6.0)
+	# How fast each ability whirls the crown (Patch Note holds it still to
+	# aim at the ally; Uplink whirls it fastest).
+	var whirl := 6.0
+	match cast_key:
+		"Q":
+			whirl = 14.0
+		"W":
+			whirl = -0.6
+		"E":
+			whirl = 2.0
+	_crown.rotation.y += delta * (0.6 + cast_pulse * whirl) * (1.0 - ease01(death_t / 0.48))
 	_node_mat.emission_energy_multiplier = 2.0 + windup_blend * 3.0 + cast_pulse * 4.0 + sin(time * 3.0) * 0.4
 	for i in _rings.size():
 		_ring_age[i] += delta
@@ -77,34 +109,114 @@ func _pose(delta: float) -> void:
 
 	# Joints only the ability poses move start from rest each frame.
 	_crown.rotation.x = 0.0
+	_crown.rotation.z = 0.0
+	_crown.position.y = 1.45
 	_mast.rotation.z = 0.0
+	_mast.position.z = 0.0
 	_crown.scale = Vector3.ONE
-	# Each ability has its own pose over the cast pulse.
+	for p in _petals:
+		p.rotation.x = 0.0
+	if time <= 0.0 or dying:
+		return
+
+	# A listening tilt, then a little ripple around the three receivers.
+	var listen := flourish()
+	var beat := time * 3.6
+	var bank := move_blend * sin(time * 3.1)
+	var wind := windup_blend
+	var hit := attack_kick
+	var recoil := sin(PI * hit)
+	_mast.position.y += 0.035 * move_blend * sin(beat) - 0.095 * wind + 0.085 * hit
+	_mast.rotation.z = 0.12 * bank - 0.08 * listen
+	_mast.rotation.x += 0.09 * move_blend - 0.17 * wind + 0.24 * hit - 0.095 * recoil
+	_mast.position.z = -0.07 * wind + 0.10 * hit - 0.09 * recoil
+	_crown.rotation.x = -0.08 * move_blend + 0.13 * listen + 0.12 * hit
+	_crown.rotation.z = -0.08 * bank - 0.16 * listen
+	_crown.position.y += 0.025 * sin(beat - 0.7) + 0.07 * listen - 0.05 * wind + 0.10 * hit
+	var spread := 0.065 - 0.12 * wind + 0.31 * hit
+	var flutter := 0.045 + listen * 0.10
+	var phase := beat
+	var flare := hit * 0.22 + 0.09 * recoil
 	var t := cast_t()
 	var env := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Uplink: the mast springs up and the crown whirls.
-			_mast.position.y += 0.3 * sin(PI * clampf(t / 0.6, 0.0, 1.0))
-			_crown.rotation.y += delta * 12.0 * env
+			# Uplink: launch the narrow, spinning array up its telescoping neck.
+			var launch := ease01(t / 0.23) * env
+			var overshoot := sin(PI * clampf(t / 0.42, 0.0, 1.0))
+			_mast.position.y += 0.20 * launch + 0.085 * overshoot
+			_crown.position.y += 0.21 * ease01(t / 0.29) * env
+			_crown.scale = Vector3.ONE * (1.0 - 0.15 * launch)
+			spread = lerpf(spread, -0.11, launch)
+			flutter = lerpf(flutter, 0.035, launch)
+			phase += t * 29.0 * env
+			flare += 0.26 * launch
 		"W":
-			# Patch Note: the mast bows toward the ally it mends.
-			_mast.rotation.x += 0.4 * env
-			_crown.rotation.x += 0.3 * env
+			# Patch Note: reach sideways, then level the receiver at the ally.
+			var reach := ease01(t / 0.24) * env
+			var aim := ease01(t / 0.34) * env
+			_mast.rotation.z += 0.52 * reach
+			_mast.rotation.x += 0.12 * reach
+			_mast.position.y += 0.08 * reach
+			_crown.rotation.z -= 0.39 * aim
+			_crown.rotation.x += 0.30 * aim
+			spread = lerpf(spread, 0.34, aim)
+			flare += 0.19 * reach
 		"E":
-			# Feedback: rears back, then snaps forward as the blast leaves.
-			var snap := ease01((t - 0.25) / 0.12)
-			_mast.rotation.x += lerpf(-0.35, 0.3, snap) * env
-			_crown.scale = Vector3.ONE * (1.0 + 0.4 * snap * env)
+			# Feedback: draw back, thrust the horn forward, then kick back.
+			var rear := ease01(t / 0.14)
+			var blast := ease01((t - 0.14) / 0.17)
+			var kick := ease01((t - 0.32) / 0.27)
+			_mast.rotation.x += (-0.26 * rear + 0.66 * blast - 0.33 * kick) * env
+			_mast.position.z += (0.15 * blast - 0.33 * kick) * env
+			_mast.position.y += 0.075 * rear * env
+			_crown.rotation.x += 0.39 * blast * env
+			_crown.position.y += 0.11 * blast * env
+			_crown.scale = Vector3.ONE * (1.0 + (0.37 * blast - 0.17 * kick) * env)
+			spread = lerpf(spread, -0.13, blast * env)
+			flutter *= 1.0 - blast * env
+			flare += 0.32 * blast * env
 		"R":
-			# Broadcast: rises high, the crown opening wide and swaying.
-			_mast.position.y += 0.45 * env
-			_mast.rotation.z += sin(time * 6.0) * 0.08 * env
-			_crown.scale = Vector3.ONE * (1.0 + 0.6 * env)
+			# Broadcast: the whole array rises, unfurls and pulses twice.
+			var up := ease01(t / 0.19) * env
+			var open := ease01(t / 0.29) * env
+			var wave := sin(t * 16.0)
+			_mast.position.y += 0.32 * up
+			_mast.rotation.z += 0.16 * wave * up
+			_crown.position.y += 0.16 * open
+			_crown.scale = Vector3.ONE * (1.0 + (0.48 - 0.10 * wave) * open)
+			spread = lerpf(spread, 0.38 + 0.09 * wave, open)
+			flare += (0.36 + 0.09 * wave) * up
+
+	# Keep the rim of each dish in its own 120-degree sector.
+	for i in _petals.size():
+		_petals[i].rotation.x = maxf(-0.15, spread + flutter * sin(phase - TAU * i / 3.0))
+	for ring in _rings:
+		ring.position.y = _crown.position.y
+	# The flags can stream aft and out, but never swing in across the horns.
+	var trail := 0.44 * move_blend + 0.14 * recoil
+	_flags_l.rotation = Vector3(trail + 0.12 * sin(beat), 0.0, 0.09 + flare + 0.07 * sin(beat))
+	_flags_r.rotation = Vector3(trail + 0.13 * sin(beat - 1.1), 0.0, -0.09 - flare - 0.07 * cos(beat))
+	_trunk.rotation = Vector3(0.09 * sin(beat - 1.4) + 0.25 * move_blend + flare, 0.18 * bank, 0.08 * cos(beat))
 
 
-## Death: the mast loses its hover, drops onto its pod and the crown stops.
+## The generic power-down lowers the entire model, including the hover disc.
+## Keep the disc level and let the pod land on its bottom emitter instead.
 func _death_extra(d: float) -> void:
-	var fall := ease01(d / 0.45)
-	_mast.position.y = lerpf(HOVER, 0.12, fall)
-	_crown.scale = Vector3.ONE * (1.0 - 0.3 * fall)
+	position.y = 0.0
+	rotation = Vector3.ZERO
+	scale = Vector3.ONE
+	var drop := clampf((d - 0.08) / 0.28, 0.0, 1.0)
+	var bounce := sin(PI * clampf((d - 0.36) / 0.20, 0.0, 1.0))
+	var sag := ease01((d - 0.31) / 0.35)
+	var shudder := sin((d - 0.36) * 31.0) * (1.0 - ease01((d - 0.36) / 0.5)) * drop
+	_mast.position.y = lerpf(HOVER, 0.252, drop * drop) + 0.065 * bounce + 0.045 * sag
+	_mast.rotation = Vector3(0.85 * sag, 0.0, 0.06 * shudder * death_side)
+	_crown.position.y = 1.45 - 0.095 * sag
+	_crown.rotation.x = 0.32 * sag - 0.12 * shudder
+	_crown.scale = Vector3.ONE * (1.0 - 0.14 * sag)
+	for i in _petals.size():
+		_petals[i].rotation.x = 0.48 * ease01((d - 0.35 - i * 0.07) / 0.27)
+	_flags_l.rotation = Vector3(0.12 * shudder, 0.0, 0.28 * bounce + 0.05 * sag)
+	_flags_r.rotation = Vector3(-0.09 * shudder, 0.0, -0.23 * bounce)
+	_trunk.rotation = Vector3(0.25 * drop - 0.09 * sag + 0.15 * bounce, 0.0, 0.0)

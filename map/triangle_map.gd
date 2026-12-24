@@ -36,6 +36,9 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 	Game.tower_early_seconds = layout.tower_early_seconds
 
 	_ground(parent, layout)
+	FogOverlay.tinted.clear()
+	_rim(parent, layout)
+	DeltaLook.light(parent)
 
 	# Lanes: one per edge, lane i from team i's end to team i + 1's.
 	var lanes: Array = []
@@ -46,7 +49,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		lane.team_a = ends[0]
 		lane.team_b = ends[1]
 		lanes.append(lane)
-		_lane_strip(parent, lane)
+		_lane_strip(parent, lane, i)
 	Game.lanes = lanes
 
 	var result := {"layout": layout, "lanes": lanes}
@@ -162,18 +165,16 @@ static func deck_outline(layout: TriangleLayout) -> PackedVector3Array:
 	return out
 
 
-## The nebula far below, and a triangular deck of hull plating to stand on.
+## The nebula far below, and a triangular deck of hull plating to stand on
+## (DeltaLook.deck_material, with a plaza round each base).
 static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
+	if not Game.presentation:
+		return  # The dedicated server draws nothing.
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Game.floor_size
 	ground.mesh = plane
-	var neb := ShaderMaterial.new()
-	neb.shader = Shader.new()
-	neb.shader.code = LaneMap.NEBULA_SHADER
-	neb.set_shader_parameter("void_col", DarkRelay.VOID)
-	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
-	ground.material_override = neb
+	ground.material_override = DeltaLook.abyss_material()
 	ground.position.y = Terrain.NEBULA_DEPTH
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ground)
@@ -182,16 +183,16 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
-	# A fan from the center (the outline is convex); drawn from both sides.
+	# A fan from the center (the outline is convex), wound clockwise seen
+	# from above so the deck faces up and takes the sun on its top side.
 	for i in c.size():
-		for p in [Vector3.ZERO, c[i], c[(i + 1) % c.size()]]:
+		for p in [Vector3.ZERO, c[(i + 1) % c.size()], c[i]]:
 			st.set_uv(Vector2(p.x, p.z) * 0.1)
 			st.add_vertex(p)
 	var deck := MeshInstance3D.new()
+	deck.name = "DeltaDeck"
 	deck.mesh = st.commit()
-	var deck_mat := DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.25))
-	deck_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	deck.material_override = deck_mat
+	deck.material_override = DeltaLook.deck_material(layout)
 	deck.position.y = -0.02
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(deck)
@@ -207,90 +208,86 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 		rim.mesh = box
 		rim.position = (a + b) * 0.5 + Vector3(0, 0.05, 0)
 		rim.rotation.y = atan2(-d.z, d.x)
-		rim.material_override = DarkRelay.glow_mat(DarkRelay.NEBULA, 1.6)
+		rim.material_override = DarkRelay.glow_mat(DeltaLook.EMBER.darkened(0.45), 0.3)
 		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rim)
+	DeltaLook.apron(parent, c)
 
 
-## Lane plating as on the 5v5 map. The edge strips take the color of the end
-## of the lane they are nearer, with the signal-white line at the midpoint.
-static func _lane_strip(parent: Node3D, lane: Lane) -> void:
-	var mid := lane.point_at(lane.length() * 0.5)
-	var axis := lane.points[lane.points.size() - 1] - lane.points[0]
-	axis = axis.normalized()
-	for i in range(1, lane.points.size()):
-		var a := lane.points[i - 1]
-		var b := lane.points[i]
+## Radius of the lighter plaza round each base, in meters.
+const DECK_PLAZA_RADIUS := 19.2
+
+
+## Lane plating as on the 5v5 map: one unbroken ribbon per lane with round
+## bends (map/lane_ribbon.gd). The edge strips take the color of the end of
+## the lane they are nearer, with the signal-white line at the midpoint.
+static func _lane_strip(parent: Node3D, lane: Lane, index: int) -> void:
+	if not Game.presentation:
+		return  # The dedicated server draws nothing.
+	var mi := MeshInstance3D.new()
+	mi.name = "LaneStrip%d" % index
+	mi.mesh = LaneRibbon.mesh(lane.points, lane.width, lane.width * 0.5)
+	mi.position.y = 0.01 + 0.002 * index
+	mi.material_override = DeltaLook.lane_material(lane)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+## A low hull wall along the deck's edge with glowing pylons at the corners
+## and along each side, so the edge of the map reads at a glance.
+static func _rim(root: Node3D, layout: TriangleLayout) -> void:
+	if not Game.presentation:
+		return  # The dedicated server draws nothing.
+	var c := deck_outline(layout)
+	var body := DeltaLook.wall_material(0.7, 0.8)
+	var pylon_mat := DarkRelay.hull_mat(DeltaLook.COPING.darkened(0.2))
+	var tip_mat := DarkRelay.glow_mat(DeltaLook.EMBER, 1.5)  # Glow budget.
+	# The wall: a sculpted hull ring (MapSculpt) 0.5 m inside the edge, on the deck.
+	var n := c.size()
+	var ins: Array[Vector2] = []
+	for i in n:
+		var d := c[(i + 1) % n] - c[i]
+		var inn := Vector2(-d.z, d.x).normalized()
+		var mid := (c[i] + c[(i + 1) % n]) * 0.5
+		if inn.dot(Vector2(-mid.x, -mid.z)) < 0.0:
+			inn = -inn
+		ins.append(inn)
+	var loop := PackedVector2Array()
+	for i in n:
+		var o := (ins[(i - 1 + n) % n] + ins[i]).normalized()
+		loop.append(Vector2(c[i].x, c[i].z) + o * 0.5 / maxf(o.dot(ins[i]), 0.35))
+	var wall_meshes := MapSculpt.ring_meshes(loop, 0.7, 0.8, [])
+	var pylon := MapSculpt.pylon(0.45, 0.28, 1.4)
+	var tip_mesh := SphereMesh.new()
+	tip_mesh.radius = 0.16
+	tip_mesh.height = 0.32
+	for i in n:
+		var a := c[i]
+		var b := c[(i + 1) % n]
 		var d := b - a
-		var seg := d.length()
-		var full := seg + lane.width
-		var mi := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(full, lane.width)
-		mi.mesh = plane
-		mi.position = (a + b) * 0.5 + Vector3(0, 0.01 + 0.002 * i, 0)
-		mi.rotation.y = atan2(-d.z, d.x)
-		var mat := ShaderMaterial.new()
-		mat.shader = Shader.new()
-		mat.shader.code = LANE_SHADER
-		mat.set_shader_parameter("hull_col", DarkRelay.HULL)
-		mat.set_shader_parameter("seam_col", DarkRelay.VOID)
-		mat.set_shader_parameter("a_col", Game.team_color(lane.team_a))
-		mat.set_shader_parameter("b_col", Game.team_color(lane.team_b))
-		mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
-		mat.set_shader_parameter("mid_point", Vector2(mid.x, mid.z))
-		mat.set_shader_parameter("axis", Vector2(axis.x, axis.z))
-		mat.set_shader_parameter("seg_len", full)
-		mat.set_shader_parameter("half_width", lane.width * 0.5)
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
-
-
-## ThreeLaneMap's lane shader, with the team split taken along the lane's own
-## axis (`axis`, through `mid_point`) instead of across the 5v5 river.
-const LANE_SHADER := """
-shader_type spatial;
-render_mode shadows_disabled;
-
-uniform vec3 hull_col : source_color;
-uniform vec3 seam_col : source_color;
-uniform vec3 a_col : source_color;
-uniform vec3 b_col : source_color;
-uniform vec3 mid_col : source_color;
-uniform vec2 mid_point = vec2(0.0);
-uniform vec2 axis = vec2(1.0, 0.0);
-uniform float seg_len = 10.0;
-uniform float half_width = 4.5;
-varying vec3 world_pos;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	vec2 l = (UV - 0.5) * vec2(seg_len, half_width * 2.0);
-	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
-	vec2 cell = floor(l / plate);
-	vec2 f = fract(l / plate);
-	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
-	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
-	col = mix(col, seam_col, seam * 0.8);
-	float edge = abs(l.y);
-	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
-	float side = dot(world_pos.xz - mid_point, axis);
-	vec3 team = side < 0.0 ? a_col : b_col;
-	float fade = smoothstep(0.0, 6.0, abs(side));
-	vec3 glow = team * strip * fade * 1.1;
-	glow += mid_col * (1.0 - smoothstep(0.06, 0.12, abs(side))) * 0.9;
-	ALBEDO = col;
-	ROUGHNESS = 0.55;
-	METALLIC = 0.3;
-	EMISSION = glow;
-}
-"""
+		var inward := Vector3(ins[i].x, 0.0, ins[i].y)
+		var w := MeshInstance3D.new()
+		w.name = "DeckRim%d" % i
+		w.mesh = wall_meshes[i]
+		w.material_override = body
+		# Its far LODs hold slivers that the wall shader turns into NaN pixels,
+		# which glow as white blobs. The ring is small, so keep it whole.
+		w.lod_bias = 128.0
+		root.add_child(w)
+		var steps := maxi(1, int(d.length() / 14.0))
+		for k in steps:
+			var p := a.lerp(b, float(k) / steps) + inward * 0.5
+			var pyl := MeshInstance3D.new()
+			pyl.mesh = pylon
+			pyl.material_override = pylon_mat
+			pyl.position = p + Vector3(0, 0.7, 0)
+			root.add_child(pyl)
+			var tip := MeshInstance3D.new()
+			tip.mesh = tip_mesh
+			tip.material_override = tip_mat
+			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tip.position = p + Vector3(0, 1.5, 0)
+			root.add_child(tip)
 
 
 static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:

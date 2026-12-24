@@ -4,8 +4,9 @@ extends RefCounted
 ## gold for attack crits and cyan for spell crits, a flash and spark ring on
 ## the target, and a crit sound. Presentation only; FxDirector calls pop()
 ## for the "crit" event, offline from Game.fx and online from the server's
-## event stream, so both look the same. Only crits are numbered, so the
-## screen stays readable.
+## event stream, so both look the same. With combat text's damage numbers on
+## (visuals/combat_text.gd) the number is left to it; off, crits are still
+## numbered here.
 
 const LIFE := 0.9
 ## Font size of a crit dealt or taken by your own champion, and of anyone else's.
@@ -18,7 +19,8 @@ static func pop(ev: Dictionary) -> void:
 	if u == null or not is_instance_valid(u) or not u.is_inside_tree():
 		return
 	var me = Game.player
-	if me != null and is_instance_valid(me) and not Game.can_see(me.team, u):
+	var team := Game.viewer_team()
+	if team >= 0 and not Game.can_see(team, u):
 		return
 	var spell := int(ev.get("ck", Crits.ATTACK)) == Crits.SPELL
 	var col: Color = DarkRelay.CRIT_SPELL if spell else DarkRelay.CRIT_ATTACK
@@ -41,6 +43,8 @@ static func _number(root: Node3D, amount: int, col: Color, mine: bool, sc: float
 	l.text = "%d!" % amount
 	l.font_size = SIZE_MINE if mine else SIZE_OTHER
 	l.outline_size = 14
+	# Design system: numbers you glance at are in the display face.
+	l.font = DarkRelay.display_font(true)
 	l.modulate = col.lightened(0.15)
 	l.outline_modulate = Color(DarkRelay.VOID, 0.9)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED

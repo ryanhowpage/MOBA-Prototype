@@ -110,6 +110,9 @@ func _build_visual() -> void:
 	# Model per kind (bulwark, lancet, siege crawler): see visuals/npc_models.gd.
 	var model := NpcModels.lane_creep(kind, team_color)
 	model.scale = Vector3.ONE * radius
+	# Lit Hull: minions wear the fleet paint; the team reads from this lit
+	# ground ring (solid blue, notched red, dashed green) and their glow.
+	model.add_child(NpcLook.minion_ring(team, team_color))
 	add_child(model)
 
 
@@ -119,7 +122,10 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
-	NpcFx.death(get_parent(), global_position, kind, team_color, radius)
+	# Online clients learn of the death from this event (their puppets
+	# never die): FxDirector.play draws it, core/audio.gd sounds it.
+	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius})
+	show_death()
 	super(killer)
 
 
@@ -239,3 +245,33 @@ func _bar_color() -> Color:
 		if hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type):
 			return Color(1, 1, 1)
 	return team_color.lightened(0.15)
+
+
+## The attack fires: offline the model strikes here; online the server's
+## "attack" event calls play_strike() (FxDirector.play).
+func _release_attack(t) -> void:
+	super(t)
+	play_strike()
+
+
+## Visual only: the model's strike (melee lunge, caster cast, cannon recoil).
+func play_strike() -> void:
+	var a := CreepAnim.of(self)
+	if a != null:
+		a.strike()
+
+
+var _death_shown := false
+
+
+## Visual only: the death burst, and the model collapsing where it fell
+## (it outlives the unit for a moment). Shown once.
+func show_death() -> void:
+	if _death_shown or not Game.presentation:
+		return
+	_death_shown = true
+	var world := get_parent()
+	NpcFx.death(world, global_position, kind, team_color, radius)
+	var a := CreepAnim.of(self)
+	if a != null and world != null and is_visible_in_tree():
+		a.die_in(world)

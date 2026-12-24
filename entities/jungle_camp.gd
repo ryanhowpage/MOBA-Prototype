@@ -32,17 +32,9 @@ func setup(d: CampData, major: bool) -> void:
 
 
 func _ready() -> void:
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
+	# The camp spot: dashed edge, inward chevrons and a few circling motes.
 	var r := 2.4 if is_major else 1.8
-	torus.inner_radius = r - 0.06
-	torus.outer_radius = r + 0.06
-	ring.mesh = torus
-	ring.scale.y = 0.05
-	ring.position.y = 0.03
-	ring.material_override = Unit.make_ground_mat(Color(Game.NEUTRAL_COLOR, 0.35 if is_major else 0.22))
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
+	NpcCue.marker(self, r, Color(Game.neutral_color(), 0.8 if is_major else 0.6), 6 if is_major else 4)
 
 
 func _process(delta: float) -> void:
@@ -92,6 +84,7 @@ func _spawn() -> void:
 		m.global_position = m.home
 		m.face_point(Vector3.ZERO)
 		monsters.append(m)
+		Game.emit_fx("monster_spawn", m, m.home, {"model": m.model_id(), "lead": m.is_lead(), "radius": m.radius})
 
 
 func _on_monster_died(m, killer) -> void:
