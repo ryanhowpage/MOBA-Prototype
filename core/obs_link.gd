@@ -26,6 +26,7 @@ const SCENES := [WAITING, DRAFT, MATCH, REPLAY, RESULTS]
 const PICTURE := "The Relay Broadcast Window"
 const SOUND := "The Relay Sound"
 const MIC := "Caster Microphone"
+const LEFT := "Set up stopped, as OBS moved to another scene collection. Press Set Up Scenes to finish"
 const RETRY_SECONDS := 3.0
 const ANSWER_SECONDS := 10.0
 ## obs-websocket's numbers: a wrong password, "not ready" (it is switching
@@ -56,6 +57,8 @@ var _password := ""
 var _next_id := 0
 var _waiting := {}
 var _moment := ""
+## The caster opened another collection while the scenes were being made.
+var _left_ours := false
 
 
 static func instance(tree: SceneTree) -> ObsLink:
@@ -131,7 +134,17 @@ func _exit_tree() -> void:
 
 
 ## To the scene of this moment, unless the caster has OBS on one of their own.
+## Asks OBS first: its scene events only come once a transition has ended.
 func _switch() -> void:
+	var ws := _ws
+	var got := await _call("GetCurrentProgramScene")
+	if _ws != ws or setting_up:
+		return
+	if not got.ok:
+		_look_later()
+		return
+	scene = str(got.data.get("currentProgramSceneName", ""))
+	# The moment may have changed again while OBS answered: go to the newest.
 	if scene in SCENES and _moment in scenes and scene != _moment:
 		_ask("SetCurrentProgramScene", {"sceneName": _moment})
 	_tell()
@@ -219,6 +232,10 @@ func _on_event(kind: String, data: Dictionary) -> void:
 		"CurrentProgramSceneChanged":
 			scene = str(data.get("sceneName", ""))
 			_tell()
+		"CurrentSceneCollectionChanging":
+			# Names the collection OBS is leaving.
+			if data.get("sceneCollectionName", "") == COLLECTION:
+				_left_ours = true
 		"SceneListChanged", "SceneNameChanged", "SceneCreated", "SceneRemoved", "CurrentSceneCollectionChanged":
 			if not setting_up:
 				_look()
@@ -228,15 +245,29 @@ func _on_event(kind: String, data: Dictionary) -> void:
 
 ## Asks OBS which scenes it has and which one is on.
 func _look() -> void:
+	var ws := _ws
 	var list := await _call("GetSceneCollectionList")
 	var got := await _call("GetSceneList")
+	if _ws != ws:
+		return
 	if not list.ok or not got.ok:
+		_look_later()
 		return
 	collection = str(list.data.get("currentSceneCollectionName", ""))
 	scenes = got.data.get("scenes", []).map(func(s: Dictionary) -> String: return str(s.get("sceneName", "")))
 	scene = str(got.data.get("currentProgramSceneName", ""))
 	ready_to_switch = true
 	_tell()
+
+
+## OBS gave no proper answer: no switching until it does.
+func _look_later() -> void:
+	ready_to_switch = false
+	_moment = ""
+	var ws := _ws
+	get_tree().create_timer(RETRY_SECONDS, true, false, true).timeout.connect(func() -> void:
+		if _ws == ws and ws != null and not ready_to_switch:
+			_look())
 
 
 func _tell() -> void:
@@ -342,7 +373,10 @@ func _set_up() -> String:
 		return list.why
 	if list.data.get("currentSceneCollectionName", "") != COLLECTION:
 		for output in ["GetStreamStatus", "GetRecordStatus"]:
-			if (await _call(output)).data.get("outputActive", false):
+			var status := await _call(output)
+			if not status.ok:
+				return "OBS didn't say whether it is live or recording. Press Set Up Scenes again"
+			if status.data.get("outputActive", false):
 				return "OBS is live or recording. Stop that first, then press Set Up Scenes"
 		fresh = not COLLECTION in list.data.get("sceneCollections", [])
 		var opened := await _call("CreateSceneCollection" if fresh else "SetCurrentSceneCollection", {"sceneCollectionName": COLLECTION})
@@ -356,6 +390,7 @@ func _set_up() -> String:
 			await get_tree().create_timer(0.25, true, false, true).timeout
 		if not list.ok or list.data.get("currentSceneCollectionName", "") != COLLECTION:
 			return "OBS didn't open the Relay scenes"
+	_left_ours = false
 	var got := await _call("GetSceneList")
 	var video := await _call("GetVideoSettings")
 	var kinds := await _call("GetInputKindList")
@@ -363,45 +398,76 @@ func _set_up() -> String:
 	for reply in [got, video, kinds, made]:
 		if not reply.ok:
 			return reply.why
-	var have: Array = got.data.scenes.map(func(s: Dictionary) -> String: return s.sceneName)
+	var have := {}
+	for s: Dictionary in got.data.scenes:
+		have[s.sceneName] = _scene_key(s.sceneName, s)
 	var inputs: Array = made.data.inputs.map(func(i: Dictionary) -> String: return i.inputName)
 	var size := Vector2(video.data.baseWidth, video.data.baseHeight)
 	for s: String in SCENES:
 		if s in have:
-			continue
-		var problem := await _make_scene(s, inputs, kinds.data.inputKinds, size)
+			# An empty one is left from a set up that stopped halfway.
+			var items := await _call("GetSceneItemList", have[s])
+			if not items.ok:
+				return items.why
+			if not items.data.get("sceneItems", []).is_empty():
+				continue
+		var problem := await _make_scene(s, have.get(s, {}), inputs, kinds.data.inputKinds, size)
 		if problem != "":
 			return problem
+	if not await _ours_open():
+		return LEFT
 	if fresh:
 		await _call("SetCurrentProgramScene", {"sceneName": WAITING})
-		# OBS starts a new collection with one empty scene.
-		for s in have:
-			if not s in SCENES:
-				await _call("RemoveScene", {"sceneName": s})
+		# OBS starts a new collection with one empty scene. Removed by its ID
+		# only: a caster's own collection can have a scene with the same name.
+		for s: String in have:
+			if not s in SCENES and have[s].has("sceneUuid"):
+				await _call("RemoveScene", have[s])
+	if not await _ours_open():
+		return LEFT
 	return await _pick_window()
 
 
-func _make_scene(s: String, inputs: Array, kinds: Array, size: Vector2) -> String:
-	var created := await _call("CreateScene", {"sceneName": s})
-	if not created.ok:
-		return created.why
+## Whether COLLECTION is still the open one, and has been all along.
+func _ours_open() -> bool:
+	var list := await _call("GetSceneCollectionList")
+	return list.ok and not _left_ours and list.data.get("currentSceneCollectionName", "") == COLLECTION
+
+
+## How requests name a scene: by its ID, which no other collection shares, or by
+## name in an OBS too old to give one.
+static func _scene_key(s: String, told: Dictionary) -> Dictionary:
+	return {"sceneUuid": told.sceneUuid} if told.has("sceneUuid") else {"sceneName": s}
+
+
+## Makes the scene `s` and fills it, or fills the empty one that `key` names.
+func _make_scene(s: String, key: Dictionary, inputs: Array, kinds: Array, size: Vector2) -> String:
+	if not await _ours_open():
+		return LEFT
+	if key.is_empty():
+		var created := await _call("CreateScene", {"sceneName": s})
+		if not created.ok:
+			return created.why
+		key = _scene_key(s, created.data)
 	for source: Array in sources():
 		if not source[1] in kinds:
 			if source[0] == PICTURE:
 				return "This OBS can't capture windows. Install OBS Studio again from obsproject.com"
 			continue
+		if _left_ours:
+			return LEFT
 		var item: Dictionary
 		if source[0] in inputs:
-			item = await _call("CreateSceneItem", {"sceneName": s, "sourceName": source[0]})
+			item = await _call("CreateSceneItem", key.merged({"sourceName": source[0]}))
 		else:
-			item = await _call("CreateInput", {"sceneName": s, "inputName": source[0], "inputKind": source[1], "inputSettings": source[2]})
+			item = await _call("CreateInput", key.merged({"inputName": source[0], "inputKind": source[1], "inputSettings": source[2]}))
 			inputs.append(source[0])
 		if not item.ok:
 			return item.why
 		if source[0] == PICTURE:
-			await _call("SetSceneItemTransform", {"sceneName": s, "sceneItemId": int(item.data.sceneItemId), "sceneItemTransform": {
+			await _call("SetSceneItemTransform", key.merged({"sceneItemId": int(item.data.sceneItemId), "sceneItemTransform": {
 				"positionX": 0, "positionY": 0, "alignment": 5, "boundsType": "OBS_BOUNDS_SCALE_INNER", "boundsAlignment": 0,
-				"boundsWidth": size.x, "boundsHeight": size.y}})
+				"boundsWidth": size.x, "boundsHeight": size.y}}))
 	return ""
 
 

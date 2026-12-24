@@ -80,6 +80,33 @@ func _set_up() -> void:
 	await _link.set_up()
 	_check("live or recording" in _link.note and _obs.collections.size() == 1, "no set up while OBS is live")
 	_obs.live = false
+	for output in ["GetStreamStatus", "GetRecordStatus"]:
+		_obs.refused = [output]
+		await _link.set_up()
+		_check("didn't say" in _link.note and _obs.collections.size() == 1, "no set up when %s fails" % output)
+	_obs.refused = []
+
+	# The caster opens their own collection right before the last step.
+	_obs.collections.Mine["Scene"] = []
+	_obs.before = {"RemoveScene": func() -> void: _obs.open_collection("Mine")}
+	await _link.set_up()
+	_check(_obs.scenes() == ["My Stream", "Scene"] and _obs.collection == "Mine" and "another scene collection" in _link.note, "a caster's scene with the same name as OBS's empty one stays")
+	_obs.collections.erase(ObsLink.COLLECTION)
+	_obs.before = {"CreateInput": func() -> void: _obs.open_collection("Mine")}
+	await _link.set_up()
+	_check(_obs.collections.Mine == {"My Stream": [], "Scene": []}, "nothing is added to a collection opened halfway (%s)" % _link.note)
+	_obs.collections.erase(ObsLink.COLLECTION)
+
+	# A set up that stops halfway is finished by the next one.
+	_obs.refused = ["CreateInput"]
+	await _link.set_up()
+	_check(_obs.items.get("Waiting") == [], "a set up that fails halfway leaves an empty scene")
+	_obs.refused = []
+	await _link.set_up()
+	_check(ObsLink.SCENES.all(func(s: String) -> bool: return ObsLink.PICTURE in _obs.items.get(s, [])), "and the next one fills it")
+	_obs.collections.erase(ObsLink.COLLECTION)
+	_obs.open_collection("Mine")
+	await _wait(0.3)
 	await _link.set_up()
 	_check(_obs.collection == ObsLink.COLLECTION and _obs.scenes() == ObsLink.SCENES, "Set Up Scenes makes a collection with the five scenes (%s)" % [_obs.scenes()])
 	_check(_obs.items.values().all(func(list: Array) -> bool: return ObsLink.PICTURE in list and ObsLink.MIC in list), "each has the picture and the microphone")
@@ -100,18 +127,29 @@ func _follows() -> void:
 	_net.tape.on_air = false
 	Engine.time_scale = 1.0
 	_check(await _until(func() -> bool: return _obs.program == "Match", 3.0), "and back to Match when it ends")
+	_net.tape.on_air = true
+	await _until(func() -> bool: return _obs.program == "Replay", 3.0)
+	await _wait(0.1)
+	_net.tape.on_air = false
+	await _wait(0.8)
+	_check(_obs.program == "Match", "a replay that ends during the transition goes back to Match too")
 	_obs.pick("Draft")
-	await _wait(0.4)
+	await _wait(0.7)
 	_check(_obs.program == "Draft", "a scene the caster picks stays until the next moment")
 	_obs.add_scene("Caster Desk")
 	_obs.pick("Caster Desk")
 	await _wait(0.2)
 	_net.lobby = {"phase": "results"}
-	await _wait(0.4)
+	await _wait(0.8)
 	_check(_obs.program == "Caster Desk" and "Caster Desk" in _link.note, "the caster's own scene is never switched away (%s)" % _link.note)
 	_obs.pick("Results")
 	_net.lobby = {"phase": "draft"}
 	_check(await _until(func() -> bool: return _obs.program == "Draft", 3.0), "picking a Relay scene hands OBS back")
+	_obs.refused = ["GetSceneList"]
+	_obs.add_scene("Extra")
+	await _until(func() -> bool: return not _link.ready_to_switch, 2.0)
+	_obs.refused = []
+	_check(await _until(func() -> bool: return _link.ready_to_switch, 5.0), "it asks again when OBS gave no answer")
 	_obs.remove_scene("Match")
 	await _wait(0.3)
 	_net.lobby = {"phase": "match"}
@@ -137,15 +175,16 @@ func _real() -> void:
 		return _check(false, "links to the real OBS (%s)" % _link.note)
 	await _link.set_up()
 	print("SAID ", _link.note)
-	_check(_link.collection == ObsLink.COLLECTION and ObsLink.SCENES.all(func(s: String) -> bool: return s in _link.scenes) and _link.scenes.size() == 5,
+	_check(_link.collection == ObsLink.COLLECTION and ObsLink.SCENES.all(func(s: String) -> bool: return s in _link.scenes),
 		"the real OBS has the five scenes (%s)" % [_link.scenes])
 	for step in [["draft", "Draft"], ["match", "Match"], ["results", "Results"], ["lobby", "Waiting"]]:
 		_net.lobby = {"phase": step[0]}
 		_check(await _until(func() -> bool: return _link.scene == step[1], 5.0), "the real OBS goes to %s" % step[1])
 	var items := await _link._call("GetSceneItemList", {"sceneName": "Match"})
 	print("ITEMS ", items.data.get("sceneItems", []).map(func(i: Dictionary) -> String: return "%s %s" % [i.sourceName, i.sceneItemTransform.boundsWidth]))
+	var had := _link.scenes
 	await _link.set_up()
-	_check(_link.scenes.size() == 5, "a second set up changes nothing")
+	_check(_link.scenes == had, "a second set up changes nothing")
 
 
 func _write(file: String, enabled: bool) -> void:
@@ -186,6 +225,11 @@ class FakeObs extends Node:
 	var password := PASSWORD
 	var port := 0
 	var live := false
+	## Seconds a transition takes. OBS tells of a new scene once it has ended.
+	var transition := 0.5
+	## Requests that fail, and what to do right before one: {request: Callable}.
+	var refused := []
+	var before := {}
 	var made := 0
 	var collection := "Mine"
 	var collections := {"Mine": {"My Stream": []}}
@@ -216,7 +260,26 @@ class FakeObs extends Node:
 
 	func pick(s: String) -> void:
 		program = s
-		_event("CurrentProgramSceneChanged", {"sceneName": s})
+		await get_tree().create_timer(transition, true, false, true).timeout
+		if program == s:
+			_event("CurrentProgramSceneChanged", {"sceneName": s})
+
+	func open_collection(c: String) -> void:
+		_event("CurrentSceneCollectionChanging", {"sceneCollectionName": collection})
+		collection = c
+		program = scenes()[0]
+		_event("CurrentSceneCollectionChanged", {"sceneCollectionName": c})
+
+	## No two collections share a scene's ID.
+	func uuid(s: String) -> String:
+		return collection + "/" + s
+
+	## The scene a request names, or "" when it isn't in the open collection.
+	func named(d: Dictionary) -> String:
+		for s: String in scenes():
+			if d.get("sceneUuid", "") == uuid(s) or d.get("sceneName", "") == s:
+				return s
+		return ""
 
 	func add_scene(s: String) -> void:
 		items[s] = []
@@ -252,11 +315,21 @@ class FakeObs extends Node:
 					"requestStatus": {"result": data != null, "code": 100 if data != null else 600}, "responseData": data})
 
 	func _do(what: String, d: Dictionary) -> Variant:
+		if before.has(what):
+			var act: Callable = before[what]
+			before.erase(what)
+			act.call()
+		if what in refused:
+			return null
 		match what:
 			"GetSceneCollectionList":
 				return {"currentSceneCollectionName": collection, "sceneCollections": collections.keys()}
 			"GetSceneList":
-				return {"currentProgramSceneName": program, "scenes": scenes().map(func(s: String) -> Dictionary: return {"sceneName": s})}
+				return {"currentProgramSceneName": program, "scenes": scenes().map(func(s: String) -> Dictionary: return {"sceneName": s, "sceneUuid": uuid(s)})}
+			"GetCurrentProgramScene":
+				return {"currentProgramSceneName": program}
+			"GetSceneItemList":
+				return {"sceneItems": items[named(d)]} if named(d) != "" else null
 			"GetStreamStatus", "GetRecordStatus":
 				return {"outputActive": live}
 			"GetVideoSettings":
@@ -267,23 +340,27 @@ class FakeObs extends Node:
 				return {"inputs": inputs.keys().map(func(s: String) -> Dictionary: return {"inputName": s})}
 			"CreateSceneCollection":
 				made += 1
-				collection = d.sceneCollectionName
-				collections[collection] = {"Scene": []}
+				collections[d.sceneCollectionName] = {"Scene": []}
 				inputs = {}
-				pick("Scene")
+				open_collection(d.sceneCollectionName)
 			"SetCurrentSceneCollection":
-				collection = d.sceneCollectionName
+				open_collection(d.sceneCollectionName)
 			"CreateScene":
 				made += 1
 				add_scene(d.sceneName)
+				return {"sceneUuid": uuid(d.sceneName)}
 			"RemoveScene":
 				made += 1
-				remove_scene(d.sceneName)
+				if named(d) == "":
+					return null
+				remove_scene(named(d))
 			"CreateInput", "CreateSceneItem":
+				if named(d) == "":
+					return null
 				made += 1
 				var n: String = d.get("inputName", d.get("sourceName", ""))
 				inputs[n] = true
-				items[d.sceneName].append(n)
+				items[named(d)].append(n)
 				_next += 1
 				return {"sceneItemId": _next}
 			"SetSceneItemTransform":
