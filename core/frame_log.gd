@@ -15,8 +15,11 @@ extends Node
 ## draw (rendering, and any wait for the screen or graphics card), between
 ## (the engine's frame end, sound and Windows messages), input (key, mouse
 ## and button handlers), physics (physics ticks and network messages) and
-## start (what waits on process_frame). A frame without a physics tick has
-## its network messages counted in the part before it.
+## start (what waits on process_frame, and calls that input or network
+## messages deferred). A frame without a physics tick has its network
+## messages counted in the part before it. If the log is switched on in the
+## middle of a session, code already waiting on physics_frame or
+## process_frame runs before the mark and counts in the part before too.
 ## A second thread that only wakes every few milliseconds tells a frozen PC
 ## from a busy game: when it was held up too ("whole_game_paused"), Windows
 ## had stopped the whole program, not one piece of our code.
