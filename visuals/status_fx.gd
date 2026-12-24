@@ -515,7 +515,7 @@ static func extra_flags(u) -> int:
 ## minions, most of the time, so the server can skip asking about each status.
 ## tests/shared_snapshot_smoke.gd checks it against the full answer.
 static func is_plain(m: Minion) -> bool:
-	return m.alive and not m.knocked and m.stun_time <= 0.0 and m.slow_time <= 0.0 and m.proximity_slows.is_empty() \
+	return m.alive and not m.knocked and m.stun_time <= 0.0 and m.sleep_time <= 0.0 and m.fright_time <= 0.0 and m.slow_time <= 0.0 and m.proximity_slows.is_empty() \
 		and m.silence_time <= 0.0 and m.blind_time <= 0.0 and m.stasis_time <= 0.0 \
 		and m.haste_time <= 0.0 and m.jam_time <= 0.0 and m.burn_time <= 0.0 and m.guard_time <= 0.0 \
 		and m.cc_immune_time <= 0.0 and m.leash_time <= 0.0 and m.sight_cap_time <= 0.0 and m.grounded_time <= 0.0 \
