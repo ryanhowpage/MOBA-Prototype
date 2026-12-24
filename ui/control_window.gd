@@ -25,6 +25,13 @@ var _save: Button
 var _fight: Button
 var _fight_who = null
 var _look_left := 0.0
+var _replay_panel: Control
+var _timeline := ReplayTimeline.new()
+var _last_kill: Button
+var _recent: Button
+var _speeds: Array[Button] = []
+var _air: Button
+var _back: Button
 
 
 func _init() -> void:
@@ -33,7 +40,7 @@ func _init() -> void:
 	force_native = true
 	title = "Control Window · " + SpectatorApp.TITLE
 	size = START_SIZE
-	min_size = Vector2i(1180, 700)
+	min_size = Vector2i(1180, 780)
 	disable_3d = true
 
 
@@ -129,6 +136,37 @@ func _build() -> void:
 	side.add_child(DarkRelay.caps_label("Fight Forming"))
 	_fight = _button(side, func() -> void: hud.set_follow(_fight_who))
 	DarkRelay.make_primary(_fight)
+	if hud.replay != null:
+		_build_replay(all)
+
+
+## The row along the bottom: pick a moment, put it on the air, go back.
+func _build_replay(parent: Control) -> void:
+	var replay := hud.replay
+	var box := _panel(parent, "", 0)
+	_replay_panel = box.get_parent()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", DarkRelay.SP_2)
+	box.add_child(head)
+	var caps: Label = box.get_child(0)
+	caps.text = "INSTANT REPLAY"
+	caps.reparent(head)
+	caps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_recent = _button(head, replay.pick_recent)
+	_recent.text = "Last 10 Seconds"
+	_last_kill = _button(head, replay.pick_last_kill)
+	_last_kill.text = "Last Kill"
+	for s: float in InstantReplay.SPEEDS:
+		var b := _button(head, replay.set_speed.bind(s), true)
+		b.text = InstantReplay.speed_text(s)
+		_speeds.append(b)
+	_air = _button(head, replay.play)
+	_air.text = "Play On Broadcast"
+	_back = _button(head, replay.back_to_live)
+	_back.text = "Back To Live"
+	DarkRelay.make_primary(_back)
+	_timeline.replay = replay
+	box.add_child(_timeline)
 
 
 func _panel(parent: Control, text: String, width: float) -> VBoxContainer:
@@ -163,7 +201,16 @@ func _button(parent: Control, action: Callable, toggles := false) -> Button:
 func _process(delta: float) -> void:
 	if not visible or hud == null:
 		return
-	_clock.text = "%s %d:%02d" % ["Replay" if hud.net != null and hud.net.replaying else "Live", int(Game.match_time) / 60, int(Game.match_time) % 60]
+	var airing := hud.replay != null and hud.replay.on_air()
+	_clock.text = "%s %d:%02d" % ["Replay" if airing or (hud.net != null and hud.net.replaying) else "Live", int(Game.match_time) / 60, int(Game.match_time) % 60]
+	if hud.replay != null:
+		var can := hud.replay.ready_to_play()
+		_recent.disabled = not can
+		_last_kill.disabled = not can or hud.replay.kills().is_empty()
+		_air.disabled = not can
+		_back.disabled = not airing
+		for i in _speeds.size():
+			_speeds[i].set_pressed_no_signal(is_equal_approx(hud.replay.speed, InstantReplay.SPEEDS[i]))
 	_show_players()
 	_look_left -= delta
 	if _look_left > 0.0:
