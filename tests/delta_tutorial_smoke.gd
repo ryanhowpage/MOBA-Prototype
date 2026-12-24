@@ -140,7 +140,7 @@ func _play(pick: String) -> void:
 			scene.skip_step()
 		match id:
 			"rebuild":
-				check(TeamCells.stored(Game.TEAM_BLUE, "power") == 0 and scene.ruin.has_tower() and scene.ruin.holder == Game.TEAM_BLUE, "the ruin holds a Blue tower and the cell is spent")
+				check(Game.team_systems.cells.is_empty() and scene.ruin.has_tower() and scene.ruin.holder == Game.TEAM_BLUE, "the ruin holds a Blue tower and the cell is spent")
 			"talent":
 				check(me.level == 10 and me.talent_picks.has(10), "the level 10 talent is taken")
 			"reactor":
@@ -188,7 +188,17 @@ func _pilot(id: String, me: Champion) -> void:
 					me.order_move(m.at)
 					break
 		"cell":
-			if Game.flat_dist(me.global_position, scene._camp.global_position) > 6.0:
+			if me.is_channeling():
+				return
+			var cell = null
+			for c in ts.cells:
+				cell = c
+			if cell != null:
+				if Game.flat_dist(me.global_position, cell.global_position) > 1.5:
+					me.order_move(cell.global_position)
+				else:
+					ts.interact(me)
+			elif Game.flat_dist(me.global_position, scene._camp.global_position) > 6.0:
 				me.order_move(scene._camp.global_position)  # no orders on what the fog hides
 			elif scene._camp.is_alive():
 				for m in scene._camp.monsters:
@@ -243,18 +253,19 @@ func _check_edges(id: String) -> void:
 			check(me.level == 9 and me.open_talent_tier() == null, "no amount of camps opens the talent before its step")
 		"rebuild":
 			await get_tree().process_frame
-			check(scene._goal() == scene.ruin.global_position, "the arrow points at the ruin with the cell stored")
+			check(scene._goal() == scene.ruin.global_position, "the arrow points at the ruin while you carry the cell")
 			var spot := me.global_position
 			me.global_position = me.spawn_point
 			var before: int = Game.pool.available(me.team)
 			for i in 2:
-				var message: String = Game.team_systems.interact(me)
-				check(message.contains("marked ruin") and TeamCells.stored(me.team, "power") == 1 and Game.pool.available(me.team) == before, "the lesson cell cannot be cashed in")
+				var message: String = Game.team_systems.interact_notice(me)
+				check(message.contains("marked ruin") and me.carried_cell != null and Game.pool.available(me.team) == before, "the lesson cell cannot be cashed in")
 				scene._hold_cell()
 			me.global_position = spot
+			var cell = me.carried_cell
 			me.die(null)
 			await get_tree().process_frame
-			check(TeamCells.stored(me.team, "power") == 1 and scene._goal() == scene.ruin.global_position, "the cell stays stored when you fall, and the arrow stays on the ruin")
+			check(is_instance_valid(cell) and cell.carrier == null and scene._goal() == cell.global_position, "the arrow points at the cell you dropped when you fell")
 			me.respawn_left = 0.0
 			await get_tree().process_frame
 		"fight":
@@ -291,18 +302,18 @@ func _skip_through() -> void:
 		check(scene.index == number, "Skip Step leaves step %d (%s)" % [number, id])
 		match id:
 			"rebuild":
-				check(scene.ruin.has_tower() and scene.ruin.holder == Game.TEAM_BLUE and scene.ruin.paid == 0 and TeamCells.stored(Game.TEAM_BLUE, "power") == 0, "skipping restores the free Blue tower and spends the cell")
+				check(scene.ruin.has_tower() and scene.ruin.holder == Game.TEAM_BLUE and scene.ruin.paid == 0 and Game.team_systems.cells.is_empty(), "skipping restores the free Blue tower and spends the cell")
 				var me := scene.player
 				me.global_position = me.spawn_point
 				var ts = Game.team_systems
 				var gold: int = Game.pool.available(me.team)
-				ts.store_cell("power", me, me.global_position)
-				check(ts.interact(me) == "" and TeamCells.stored(me.team, "power") == 0 and Game.pool.available(me.team) == gold + ts.rules.cell_cash_pool, "ordinary Power Cells can still be cashed in after the lesson step")
+				ts.spawn_cell("power", me.global_position).carry(me)
+				check(ts.interact(me) == "" and me.carried_cell == null and Game.pool.available(me.team) == gold + ts.rules.cell_cash_pool, "ordinary Power Cells can still be cashed in after the lesson step")
 			"talent":
 				var camp := scene._camp
 				check(not camp.is_alive() and absf(camp.known_spawn_at[Game.TEAM_BLUE] - Game.match_time - camp._timer) < 0.5, "clock skip keeps the camp timer aligned")
 			"cell":
-				check(TeamCells.stored(Game.TEAM_BLUE, "power") == 1, "skipping the camp stores the Power Cell")
+				check(scene.player.carried_cell != null, "skipping the camp hands you the Power Cell")
 			"reactor":
 				check(Game.team_systems.reactor.holds(Game.TEAM_BLUE), "skipping the capture still gives Blue the Reactor")
 			"fight":

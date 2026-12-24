@@ -236,6 +236,8 @@ var mirror_focus_bounces := 0
 ## shielded it, and ally -> match time it can be saved again.
 var _shimmer_shielded := {}
 var _shimmer_ready := {}
+## The relay cell this champion carries (5v5), or null. Slows, blocks recall.
+var carried_cell = null
 var channel_time := 0.0
 var channel_label := ""
 ## "base" (base teleport) or "transit" (Relay Transit) while the channel is a
@@ -1586,6 +1588,7 @@ func _collide_with_units(delta: float) -> void:
 		Minion.apply_crowd_push(self, Minion.crowd_push(self), delta)
 
 
+## Carrying a relay cell slows you (TeamRules.carrier_slow).
 func current_move_speed() -> float:
 	var s := super.current_move_speed()
 	if shark != null:
@@ -1598,6 +1601,8 @@ func current_move_speed() -> float:
 		s *= zerus.move_mult(self)
 	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
 		s *= 1.0 + sample_rush_move_pct()
+	if carried_cell != null and Game.rules != null:
+		s *= 1.0 - Game.rules.carrier_slow
 	return s
 
 
@@ -1982,7 +1987,7 @@ func recall_duration() -> float:
 func start_recall() -> void:
 	if alert_time > 0.0 or hard_over_winding():
 		return
-	if not alive or dashing or recall_left >= 0.0 or stow_left > 0.0:
+	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
 	if in_stasis() or is_stunned() or knocked or is_taunted() or is_silenced():
 		return
