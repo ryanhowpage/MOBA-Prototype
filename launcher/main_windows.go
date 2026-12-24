@@ -25,13 +25,13 @@ func main() {
 	dir := filepath.Dir(exe)
 	app := NewApp(dir)
 
-	dataPath := filepath.Join(os.Getenv("LOCALAPPDATA"), "RyansRelayLauncher")
+	dataPath := filepath.Join(os.Getenv("LOCALAPPDATA"), dataFolder())
 	width, height := windowSize()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:  dataPath,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "The Relay Launcher " + Version,
+			Title:  appTitle() + " " + appVersion(),
 			Width:  uint(width),
 			Height: uint(height),
 			IconId: 1,
@@ -40,7 +40,7 @@ func main() {
 	})
 	if w == nil {
 		// No WebView2 runtime (rare on Windows 10/11): send them to Microsoft's installer.
-		ans := message("The Relay Launcher needs Microsoft Edge WebView2, which is missing on this PC.\n\nOpen Microsoft's download page now?", windows.MB_YESNO|windows.MB_ICONWARNING)
+		ans := message(appTitle()+" needs Microsoft Edge WebView2, which is missing on this PC.\n\nOpen Microsoft's download page now?", windows.MB_YESNO|windows.MB_ICONWARNING)
 		if ans == 6 { // IDYES
 			openPath(webview2Download)
 		}
@@ -128,7 +128,7 @@ func centerWindow(hwnd uintptr) {
 
 func message(text string, flags uint32) int32 {
 	t, _ := windows.UTF16PtrFromString(text)
-	c, _ := windows.UTF16PtrFromString("The Relay Launcher")
+	c, _ := windows.UTF16PtrFromString(appTitle())
 	r, _ := windows.MessageBox(0, t, c, flags)
 	return r
 }

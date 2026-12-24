@@ -45,6 +45,10 @@ var _combo_flashes := {}
 var _bond_fires := {}
 var _post_game: PostGameScreen
 var _objective_status := Label.new()
+## Seconds the G prompt shows after your team stores a Signal Cell.
+const SIGNAL_HINT_SECONDS := 10.0
+var _signals_seen := 0
+var _signal_hint_until := 0.0
 var _recall: ProgressBar
 var _help_scroll := ScrollContainer.new()
 var _controls_top := HELP_TOP
@@ -296,7 +300,11 @@ func _ready() -> void:
 	_help_box.minimum_size_changed.connect(_place_feed)
 	_help_scroll.visibility_changed.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
-	_load_help_state()
+	if FirstMatches.current != 1:
+		_load_help_state()
+	else:
+		# The Next Step card stands in for the Basics reminder.
+		_set_help_expanded(false)
 	# Settings > Camera: the alert key hint shows only while that option is on.
 	Display.camera_option_changed.connect(_on_camera_option_changed)
 
@@ -320,6 +328,12 @@ func _ready() -> void:
 	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
+	if FirstMatches.current > 0 and Game.practice == null and not online:
+		_refresh_side_panels()
+		var guide := FirstMatchGuide.new()
+		guide.hud = self
+		guide.champ = champ
+		add_child(guide)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -587,7 +601,7 @@ func _refresh_side_panels() -> void:
 		_sync_help_box()
 	for c in [_objectives]:
 		if c != null and is_instance_valid(c):
-			c.visible = not _overlay_open
+			c.visible = not _overlay_open and not FirstMatches.hides("timers")
 	if _corner != null:
 		_corner.visible = not _overlay_open
 		_controls_button.visible = not Game.game_over
@@ -1186,7 +1200,7 @@ func _process(_delta: float) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
-		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
+		_buffs.visible = not overlay and not FirstMatches.hides("ordnance") and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
 	_watch_quest()
 	var dead: bool = not champ.alive and not Game.game_over
@@ -1201,11 +1215,19 @@ func _process(_delta: float) -> void:
 			_place_feed()
 	_respawn.visible = dead
 	_update_death_recap(dead)
-	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
-	if is_instance_valid(champ.carried_cell):
-		var cell = champ.carried_cell
-		var action := "plant" if cell.kind == "signal" else "use at a ruin, allied tower or fountain"
-		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), maxi(0, ceili(cell.time_left)), Keybinds.labels("interact"), action]
+	_objective_status.text = ""
+	if champ.is_channeling():
+		_objective_status.text = champ.channel_label
+	elif champ.alive and not champ.is_recalling():
+		var action := TeamCells.action_at(champ)
+		var cell_use := TeamCells.prompt(action)
+		var signals := TeamCells.stored(champ.team, "signal")
+		if signals > _signals_seen:
+			_signal_hint_until = Game.match_time + SIGNAL_HINT_SECONDS
+		_signals_seen = signals
+		# A beacon can go down almost anywhere: say so only for a while.
+		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
+			_objective_status.text = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = champ.recall_duration()
@@ -1243,6 +1265,15 @@ func _connect_team_systems() -> void:
 	ts.buff_started.connect(func(t, b, who, point):
 		if b.id != "supply_pod" or Game.viewer_sees_landing(t, point):
 			notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
+	ts.cell_stored.connect(func(t, kind, count, kept):
+		if t == Game.viewer_team():
+			notice(TeamCells.stored_notice(kind, count, kept), TeamCells.color(kind)))
+	ts.cell_spent.connect(func(who, action):
+		if who.team == Game.viewer_team():
+			notice(TeamCells.spent_notice(who, action), TeamCells.color("signal" if action == "plant" else "power")))
+	ts.cell_missed.connect(func(who, kind):
+		if who == Game.player:
+			notice(TeamCells.missed_notice(kind), TeamCells.color(kind)))
 	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 
@@ -1601,6 +1632,8 @@ func _on_slot_dropped(from: int, to: int) -> void:
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
 	_help_box.hide()
+	if champ != null and is_instance_valid(champ) and Game.practice == null:
+		FirstMatches.finish(champ.data.resource_path.get_file().get_basename())
 	_show_post_game(winner_team)
 
 
@@ -1641,6 +1674,8 @@ func _show_post_game(winner_team: int) -> void:
 		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
 			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
 	_post_game.reporting = Reports.look(net)
+	if not online and FirstMatches.current > 0:
+		_post_game.next_match = FirstMatches.stage()
 	if net != null:
 		for r: Dictionary in rows:
 			for u in Game.units:

@@ -12,7 +12,8 @@ extends Node
 ## ui/friends_panel.gd) and the pop-up for a new invite or request
 ## (ui/friend_toast.gd). Pop-ups never show in an online draft or match.
 ##
-## Without a sign-in (no launcher, a server, tests) it does nothing.
+## Without a sign-in (no launcher, a server, tests) and in the Spectator app it
+## does nothing.
 
 ## The list was read again, or what the panel should say changed.
 signal changed
@@ -40,6 +41,8 @@ var outgoing: Array = []
 var blocked: Array = []
 var recent: Array = []
 var invites: Array = []
+## Invites to captain drafts: a friend and the draft's code.
+var draft_invites: Array = []
 ## Friends see this player as offline.
 var appear_offline := false
 var discord := {"available": false, "linked": false}
@@ -60,7 +63,7 @@ var _sent := 0
 var _shown := 0
 var _told := {}          ## What the service last heard (doing()).
 var _discord_until := 0.0
-var _known_invites := {} ## id -> server, so each pops up once.
+var _known_invites := {} ## id -> server or draft code, so each pops up once.
 var _known_requests := {}
 var _join_target := ""
 var _layer: CanvasLayer
@@ -80,7 +83,7 @@ func _ready() -> void:
 
 ## Starts looking, for a signed-in player.
 func begin() -> void:
-	_on = AccountSession.signed_in()
+	_on = AccountSession.signed_in() and not SpectatorApp.on()
 	_wait = 0.0
 	if _layer == null:
 		_layer = CanvasLayer.new()
@@ -218,7 +221,8 @@ static func shareable(server: String) -> bool:
 
 ## The Relay's own servers: friends can join a lobby there without an invite.
 static func official(server: String) -> bool:
-	return server.left(server.rfind(":")) in [MainMenu.BETA_SERVER, MainMenu.LIVE_SERVER]
+	var host := server.left(server.rfind(":"))
+	return host in [MainMenu.BETA_SERVER, MainMenu.LIVE_SERVER] or host in MainMenu.OLD_LIVE_SERVERS
 
 
 ## "" when friends can be invited to where the player is, or why not.
@@ -247,7 +251,7 @@ func clear_for_match() -> void:
 
 ## True in an online draft or match, where nothing may pop up.
 func _playing() -> bool:
-	return doing().status in ["draft", "match", "watching"]
+	return CaptainDrafts.playing() or doing().status in ["draft", "match", "watching"]
 
 
 # ------------------------------------------------------------- the list
@@ -265,7 +269,7 @@ func online_count() -> int:
 
 ## Requests and invites waiting for an answer.
 func waiting_count() -> int:
-	return incoming.size() + invites.size()
+	return incoming.size() + invites.size() + draft_invites.size()
 
 
 ## True when the player with this name is blocked (their chat is hidden).
@@ -352,6 +356,7 @@ func _take(data: Dictionary) -> void:
 	outgoing = data.outgoing
 	blocked = data.blocked
 	invites = data.invites
+	draft_invites = data.drafts.filter(func(d) -> bool: return d is Dictionary and d.get("id") is String and d.get("name") is String and d.get("code") is String) if data.get("drafts") is Array else []
 	if data.get("recent") is Array:
 		recent = data.recent
 	appear_offline = data.get("hidden", false) == true
@@ -412,6 +417,9 @@ func _announce(first: bool) -> void:
 	for i in invites:
 		if _known_invites.get(i.id, "") != i.server:
 			fresh = {"kind": "invite", "who": i}
+	for i in draft_invites:
+		if _known_invites.get("draft " + i.id, "") != i.code:
+			fresh = {"kind": "draft", "who": i}
 	var asked := {}
 	for r in incoming:
 		if not first and not _known_requests.has(r.id):
@@ -428,6 +436,8 @@ func _announce(first: bool) -> void:
 	_known_invites = {}
 	for i in invites:
 		_known_invites[i.id] = i.server
+	for i in draft_invites:
+		_known_invites["draft " + i.id] = i.code
 	if fresh.is_empty() or _panel != null:
 		return
 	if _toast != null:
@@ -439,12 +449,37 @@ func _announce(first: bool) -> void:
 
 
 func _still_waiting(kind: String, who: Dictionary) -> bool:
-	return (invites if kind == "invite" else incoming).any(func(p: Dictionary) -> bool: return p.id == who.id)
+	return {"invite": invites, "draft": draft_invites, "request": incoming}[kind].any(func(p: Dictionary) -> bool: return p.id == who.id)
 
 
 func _on_toast_gone(toast: Control) -> void:
 	if _toast == toast:
 		_toast = null
+
+
+# ------------------------------------------------------- captain drafts
+
+## Opens the captain draft a friend asked the player to. Returns "" or why
+## it can't.
+func join_draft(who: Dictionary) -> String:
+	var scene := get_tree().current_scene
+	if not scene is MainMenu or _playing() or CaptainDrafts.current != null:
+		return "Go Back To The Main Menu First."
+	forget_draft(who)
+	close_panel()
+	scene.open_captain_draft(who.code)
+	return ""
+
+
+## Says no to a captain draft.
+func dismiss_draft(who: Dictionary) -> void:
+	forget_draft(who)
+	_request("/v1/drafts/%s/dismiss?channel=%s" % [who.code, BuildChannel.id()], "{}")
+
+
+func forget_draft(who: Dictionary) -> void:
+	draft_invites = draft_invites.filter(func(i: Dictionary) -> bool: return i.code != who.code)
+	changed.emit()
 
 
 # ------------------------------------------------------------- reporting

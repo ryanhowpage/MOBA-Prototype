@@ -2,9 +2,9 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.relaymoba.stream",
   "Name": "Relay Stream",
-  "Version": "1.3.0.0",
+  "Version": "1.4.0.0",
   "Author": "Relay",
-  "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app on the same PC.",
+  "Description": "Runs your stream of The Relay from your Stream Deck. Works with the Relay Stream app and The Relay Spectator on the same PC.",
   "Category": "Relay Stream",
   "CategoryIcon": "img/category",
   "Icon": "img/plugin",
@@ -292,6 +292,193 @@
       "States": [
         {
           "Image": "img/ending"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castauto",
+      "Name": "Auto Camera",
+      "Tooltip": "The Relay Spectator: the camera follows the biggest fight by itself.",
+      "Icon": "img/castauto-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castauto"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castfight",
+      "Name": "Go To Fight",
+      "Tooltip": "The Relay Spectator: goes to the fight that is forming.",
+      "Icon": "img/castfight-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castfight"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castkill",
+      "Name": "Replay Kill",
+      "Tooltip": "The Relay Spectator: shows the last kill again on the broadcast.",
+      "Icon": "img/castkill-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castkill"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castrecent",
+      "Name": "Replay 10s",
+      "Tooltip": "The Relay Spectator: shows the last 10 seconds again on the broadcast.",
+      "Icon": "img/castrecent-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castrecent"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castspeed",
+      "Name": "Replay Speed",
+      "Tooltip": "The Relay Spectator: replays at 0.25x, 0.5x or 1x.",
+      "Icon": "img/castspeed-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castspeed"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castback",
+      "Name": "Back To Live",
+      "Tooltip": "The Relay Spectator: ends a replay.",
+      "Icon": "img/castback-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castback"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castclean",
+      "Name": "Clean Shot",
+      "Tooltip": "The Relay Spectator: hides every panel, or brings them back.",
+      "Icon": "img/castclean-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castclean"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam1",
+      "Name": "Camera 1",
+      "Tooltip": "The Relay Spectator: goes to your first saved camera.",
+      "Icon": "img/castcam1-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam1"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam2",
+      "Name": "Camera 2",
+      "Tooltip": "The Relay Spectator: goes to your second saved camera.",
+      "Icon": "img/castcam2-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam2"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam3",
+      "Name": "Camera 3",
+      "Tooltip": "The Relay Spectator: goes to your third saved camera.",
+      "Icon": "img/castcam3-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam3"
+        }
+      ]
+    },
+    {
+      "UUID": "com.relaymoba.stream.castcam4",
+      "Name": "Camera 4",
+      "Tooltip": "The Relay Spectator: goes to your fourth saved camera.",
+      "Icon": "img/castcam4-list",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "img/castcam4"
         }
       ]
     }

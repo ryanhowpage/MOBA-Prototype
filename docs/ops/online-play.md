@@ -15,7 +15,7 @@ everyone goes back to the lobby (same seats) for the next draft.
 The online loading card shows the spells and relics chosen in the current draft. When spectating, the overall progress bar also waits for the spectator client to finish building the map. During play, a Homing Beacon crate following a Voyager obeys the viewer’s fog of war.
 
 - **Join:** Play > Online, type the server's address and port, press Join.
-  The live server is **149.28.122.181**, port **7777**; it runs main only.
+  The live server is **64.177.8.184**, port **7777**; it runs main only.
   The DEV server is a separate cloud box (port **7778**) that updates once a
   day. It takes the DEV client only, signed in with Discord through the
   launcher by someone with the DEV Tester role. For another server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
@@ -116,6 +116,33 @@ The online loading card shows the spells and relics chosen in the current draft.
   take up to 4 (`--max-spectators=N`, 0 to 16). Test: start a server, a
   `client_smoke` with `--stay=45` and `res://tests/spectator_smoke.tscn`
   (see the network smoke tests below).
+- **The Relay Spectator:** the casters' app starts the game with
+  `-- --spectator` (`core/spectator_app.gd`). The main window stays clean for
+  OBS, and a second one, the **Control Window** (`ui/control_window.gd`, **C**
+  opens it again), has the players, a map to jump on, four saved cameras
+  (**F1** to **F4**, `core/shot_finder.gd`) and the place where a fight is
+  forming. Messages for the caster show there, never on the stream. Every
+  spectator also sees the followed Voyager's cooldowns and when each objective
+  comes back (`net/watch_feed.gd`). Tests: `broadcast_windows_smoke`,
+  `instant_replay_smoke`.
+- **Instant replay:** the app keeps everything a live match sends it on a tape
+  (`net/live_tape.gd`), so the Control Window's bottom row can put any earlier
+  moment on the air in the real 3D match (`net/instant_replay.gd`): Last 10
+  Seconds, Last Kill, or a click on the timeline, then Play On Broadcast. Live
+  messages wait on the tape meanwhile, and the match catches up when the moment
+  ends or on Back To Live. The match result ends a replay at once.
+  **Z**, **X** and **Q** do the same from the keyboard.
+- **Stream Deck:** during a match the app listens on 127.0.0.1:47834
+  (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
+  Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
+  a bot series cast from the home screen to the last result with those orders.
+- **OBS link:** the app switches the scenes of the OBS Studio on the same
+  computer (`core/obs_link.gd`, obs-websocket): Waiting, Draft, Match, Replay
+  and Results. Link OBS and Set Up Scenes are on the app's home screen; the
+  scenes go in a collection of their own, "The Relay Broadcast". It switches
+  only when the moment changes, and never away from a scene of the caster's
+  own. It needs OBS 31 or newer with its WebSocket server on. Test:
+  `obs_link_smoke` (`--real-obs` runs it against an open OBS).
 - **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to

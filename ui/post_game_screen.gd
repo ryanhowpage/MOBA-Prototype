@@ -122,6 +122,11 @@ var _notice := ["", Color.WHITE, 0]
 ## Single player: show the Change Voyager button (off in the Practice Range).
 var can_change_voyager := true
 
+## A new player's next match (core/first_matches.gd), 0 outside the plan. From
+## 2 on, a short summary opens in the table's place.
+var next_match := 0
+var _summary: FirstMatchResults = null
+
 ## Single player footer buttons (the restart and champion_select keys and
 ## Esc still work).
 signal play_again_pressed
@@ -134,7 +139,25 @@ func _ready() -> void:
 	_compute_best()
 	if not online:
 		_build_buttons()
+	if next_match > 1:
+		_build_summary()
 	fit_screen()
+
+
+func _build_summary() -> void:
+	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == me_id)
+	_summary = FirstMatchResults.make(mine[0] if not mine.is_empty() else {}, next_match)
+	add_child(_summary)
+	var back := _button(_buttons, "Show Summary", "PostGameSummary", "Back to how you did and what your next match adds.")
+	_buttons.move_child(back, 0)
+	back.hide()
+	var swap := func(table: bool) -> void:
+		_summary.visible = not table
+		back.visible = table
+		fit_screen()
+		queue_redraw()
+	_summary.table_pressed.connect(swap.bind(true))
+	back.pressed.connect(swap.bind(false))
 
 
 func _build_buttons() -> void:
@@ -146,6 +169,11 @@ func _build_buttons() -> void:
 	add_child(row)
 	var again := _button(row, "Play Again", "PostGamePlayAgain", "Same Voyager, new match. Key: %s" % Keybinds.label("restart"))
 	DarkRelay.make_primary(again)
+	if next_match > 1:
+		again.text = "Play Match %d" % next_match
+		again.custom_minimum_size.x = 240
+		if next_match > 2:
+			again.tooltip_text = "Opens Voyager select with your new choices. Key: %s" % Keybinds.label("restart")
 	again.pressed.connect(func() -> void: play_again_pressed.emit())
 	if can_change_voyager:
 		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "Back to Voyager select. Key: %s" % Keybinds.label("champion_select"))
@@ -188,6 +216,10 @@ func fit_screen() -> void:
 	position = ((view - size) * 0.5).round()
 	if plays != null:
 		plays.fit(_s)
+	if _summary != null:
+		_summary.scale = Vector2.ONE * _s
+		_summary.position = Vector2(FirstMatchResults.SIDE, HERO_H + 16.0) * _s
+		_summary.size = Vector2(_w - FirstMatchResults.SIDE * 2.0, h - HERO_H - FOOT_H - 24.0)
 	if _buttons != null:
 		var want := _buttons.get_combined_minimum_size()
 		_buttons.size = want
@@ -415,7 +447,7 @@ func _draw() -> void:
 	draw_style_box(box, Rect2(0, 0, _w, h))
 	var font := get_theme_default_font()
 	_draw_hero(font)
-	if plays == null or plays.tab == TopPlaysView.SCOREBOARD:
+	if (plays == null or plays.tab == TopPlaysView.SCOREBOARD) and (_summary == null or not _summary.visible):
 		_draw_table(font, HERO_H + (TopPlaysView.TAB_H if plays != null else 0.0))
 	if _xp_phase != "":
 		_draw_xp(font, h - FOOT_H - XP_H)

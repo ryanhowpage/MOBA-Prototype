@@ -32,6 +32,8 @@ var locked := true
 ## is bound to other actions, so only spectators get it), and Ctrl+Shift+wheel
 ## zooms over the much wider SPECTATOR_ZOOM range.
 var key_pan := false
+## Whether the mouse at the edge of the screen moves the camera.
+var edge_pan := true
 var zoom := 1.0
 ## The mouse wheel's zoom range, and the spectators' Ctrl+Shift+wheel range.
 const ZOOM_RANGE := Vector2(0.6, 1.5)
@@ -66,6 +68,15 @@ var _drag_last = null
 func look_at_point(p: Vector3) -> void:
 	_focus = Game.clamp_to_map(p)
 	_apply()
+
+
+func looking_at() -> Vector3:
+	return _focus
+
+
+## Moves the camera as if the ground were pulled by `m` (meters).
+func drag_by(m: Vector2) -> void:
+	look_at_point(_focus - Vector3(m.x, 0.0, m.y))
 
 
 ## Puts ground point `p` at screen point `spot`, at zoom `z` (Top Plays, which
@@ -194,11 +205,15 @@ func _process(delta: float) -> void:
 		var m := vp.get_mouse_position()
 		var vsize := vp.get_visible_rect().size
 		var pan := Vector3.ZERO
-		if m.x <= EDGE_PAN_MARGIN:
+		if not edge_pan:
+			pass
+		elif m.x <= EDGE_PAN_MARGIN:
 			pan.x -= 1.0
 		elif m.x >= vsize.x - EDGE_PAN_MARGIN:
 			pan.x += 1.0
-		if m.y <= EDGE_PAN_MARGIN:
+		if not edge_pan:
+			pass
+		elif m.y <= EDGE_PAN_MARGIN:
 			pan.z -= 1.0
 		elif m.y >= vsize.y - EDGE_PAN_MARGIN:
 			pan.z += 1.0

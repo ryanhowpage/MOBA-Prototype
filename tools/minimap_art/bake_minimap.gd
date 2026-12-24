@@ -56,7 +56,7 @@ func _start() -> void:
 	for u in Game.units:
 		if is_instance_valid(u) and u is Node3D:
 			u.visible = false
-	for g in ["relay_cells", "tower_ruins", "no_minimap"]:
+	for g in ["tower_ruins", "no_minimap"]:
 		for n in get_tree().get_nodes_in_group(g):
 			if n is Node3D:
 				n.visible = false

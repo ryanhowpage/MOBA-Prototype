@@ -42,6 +42,9 @@ var show_teleports := false
 var calldown_click := Callable()
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
+## World points of the way to walk, dashed in gold with a ring at the end (a new
+## player's first match, ui/first_match_guide.gd). Empty draws nothing.
+var guide_path := PackedVector3Array()
 var _dragging_camera := false
 var _steering := false
 ## Ctrl + left-drag: the stroke being drawn (world x/z points), while drawing.
@@ -225,10 +228,7 @@ func _visible(u) -> bool:
 	if champ == null or not is_instance_valid(champ):
 		# A spectator showing one team's vision sees that team's minimap.
 		var vt := Game.viewer_team()
-		return vt < 0 or ("carried_cell" in u and u.carried_cell != null) or Game.can_see(vt, u)
-	# A relay cell carrier shows on the enemy minimap.
-	if "carried_cell" in u and u.carried_cell != null:
-		return true
+		return vt < 0 or Game.can_see(vt, u)
 	if Game.has_method("can_see"):
 		return Game.viewer_team() < 0 or Game.can_see(champ.team, u)
 	return true
@@ -254,6 +254,29 @@ func _draw() -> void:
 	else:
 		_draw_ground(scale_x)
 	_draw_marks(scale_x, pits)
+	if guide_path.size() > 1:
+		_draw_guide()
+
+
+## The dashes keep their length around the lane's corners.
+func _draw_guide() -> void:
+	const DASH := 8.0
+	const GAP := 6.0
+	var walked := 0.0
+	for i in guide_path.size() - 1:
+		var a := to_map(guide_path[i])
+		var b := to_map(guide_path[i + 1])
+		var length := a.distance_to(b)
+		var s := 0.0
+		while s < length:
+			var into := fposmod(walked + s, DASH + GAP)
+			var on := into < DASH
+			var e := minf(length, s + (DASH if on else DASH + GAP) - into + 0.01)
+			if on:
+				draw_line(a.lerp(b, s / length), a.lerp(b, e / length), DarkRelay.GOLD, 4.0)
+			s = e
+		walked += length
+	draw_arc(to_map(guide_path[-1]), 9.0, 0.0, TAU, 32, DarkRelay.GOLD, 3.0, true)
 
 
 ## The drawn map, when there is no painted art: flat ground, the deck or
@@ -328,15 +351,6 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 			continue
 		JammerModel.draw_minimap(self, to_map(jammer.position), Game.team_color(jammer.team),
 			jammer.progress, Game.team_color(1 - jammer.team), jammer.captured)
-	for cell in get_tree().get_nodes_in_group("relay_cells"):
-		if not is_instance_valid(cell):
-			continue
-		if cell.hidden_carrier_team >= 0:
-			var cp := to_map(cell.global_position)
-			draw_arc(cp, 8.5, 0.0, TAU, 16, cell.color(), 2.0)
-			draw_circle(cp, 5.0, _team_color(cell.hidden_carrier_team) if Game.is_team(cell.hidden_carrier_team) else Color(0.6, 0.6, 0.6))
-		elif cell.carrier == null and Game.viewer_sees_landing(-1, cell.global_position):
-			_diamond(to_map(cell.global_position), 4.0, cell.color())
 	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
 		if ruin.visible and not ruin.remote_standing and not ruin.has_tower():
 			draw_arc(to_map(ruin.global_position), 4.0, 0, TAU, 12, Color.LIGHT_GRAY, 1.5)
@@ -431,9 +445,6 @@ func champ_team() -> int:
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
 	var tex: Texture2D = _portrait_of(c) if Display.minimap_portraits else null
-	# A carried Relay Cell: a ring in its color just outside the mark.
-	if c is Champion and is_instance_valid(c.carried_cell):
-		draw_arc(p, PORTRAIT_RADIUS + 4.5 if tex != null else 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	if tex != null:
 		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
 		# team-colored ring (white ring for you).

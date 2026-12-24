@@ -175,7 +175,7 @@ func _ranked_net(phase: String) -> DedicatedServer:
 	net.lobby = {"ranked": "m", "queue_mode": "ranked", "first_team": 0, "comp": {"draft": "tournament", "series": 1}, "phase": phase, "map": MatchSetup.MAP_PRIME,
 		"team_size": 5, "team_count": 2, "seats": seats, "you": 1, "leader": 1, "admin": false, "team": 0, "seat": 0}
 	net.draft_state = {"tournament": true, "phase": Draft.PHASE_PICK, "teams": draft, "bans": [[], []], "active": [[0, 0, -1]], "picking_team": 0, "banning_team": -1,
-		"reserve": [0.0, 0.0], "team_locks": [[], []], "turn": 3, "turns": 10, "held": ["res://data/klaxon.tres"]}
+		"reserve": [0.0, 0.0], "team_locks": [[], []], "turn": 3, "turns": 10, "held": ["res://data/hawser.tres"]}
 	return net
 
 
@@ -227,7 +227,7 @@ func _check_draft() -> void:
 	await _shot("arriving")
 	net.lobby.phase = DedicatedServer.PHASE_DRAFT
 	lobby._on_draft(net.draft_state)
-	var card: Control = lobby._cards["res://data/klaxon.tres"]
+	var card: Control = lobby._cards["res://data/hawser.tres"]
 	_check(card.tooltip_text.contains("a week after") and card.modulate.a < 1.0 and not lobby._reserve_line.visible, "a new Voyager is held back, and no pick reserve shows")
 	await _shot("draft")
 	lobby._leave()

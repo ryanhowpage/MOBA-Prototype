@@ -8,6 +8,7 @@ extends Node
 ## 1920x1080; and Esc and Back, from the page to the wall to the menu.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
 const Account := preload("res://tests/voyager_unlock_screenshot.gd")
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080)]
 
@@ -462,10 +463,13 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	var access := br._shown.map(func(i: int) -> String: return ChampionBrowser.PART_OF[AccountProgress.access(AccountProgress.voyager_id(br.champions()[i]))])
 	var sorted := access.duplicate()
 	sorted.sort_custom(func(a: String, b: String) -> bool: return ChampionBrowser.PARTS.find(a) < ChampionBrowser.PARTS.find(b))
-	_check(access == sorted and access.count("Owned") == 10 and access.count("Free") == 9, "the grid lists yours, then free ones, then locked ones (%d, %d, %d)" % ChampionBrowser.PARTS.map(func(p: String) -> int: return access.count(p)))
+	# The made-up account has nine free Voyagers, some of them held off LIVE.
+	var gone := Held.ids().filter(Held.out)
+	var free: int = 9 - gone.filter(func(id: String) -> bool: return id in Account.FREE).size()
+	_check(access == sorted and access.count("Owned") == 10 and access.count("Free") == free, "the grid lists yours, then free ones, then locked ones (%d, %d, %d)" % ChampionBrowser.PARTS.map(func(p: String) -> int: return access.count(p)))
 	_check(br._shown.all(func(i: int) -> bool: return br._cards[i].get_parent() == br._grids[br._part[i]]), "each card sits under its heading")
 	_check(range(br._shown.size()).all(func(at_place: int) -> bool: return br._strip.get_child(at_place) == br._tiles[br._shown[at_place]]), "the strip has the same order")
-	_check(br._count.text == "19 Of %d Open To You" % br.champions().size(), "the count says how many you can play (%s)" % br._count.text)
+	_check(br._count.text == "%d Of %d Open To You" % [10 + free, br.champions().size()], "the count says how many you can play (%s)" % br._count.text)
 	br.select(br._shown[9])
 	await _key(KEY_RIGHT)
 	_check(br.champion() == br.champions()[br._shown[10]] and br._part[br._selected] == "Free", "Right goes from your last Voyager to the first free one")

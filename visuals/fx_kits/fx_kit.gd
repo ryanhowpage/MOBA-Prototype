@@ -56,6 +56,11 @@ static func of(key: String) -> FxKit:
 	return _kits[key]
 
 
+## Extra geometry beyond cast(), confined to the loading screen's stand-in.
+func warm_extra(_target: Node3D, _rec: Dictionary) -> void:
+	pass
+
+
 ## The cast itself, at the caster's feet. A passive going off draws it too.
 func cast(_root: Node3D, _rec: Dictionary, _sc: float) -> void:
 	pass

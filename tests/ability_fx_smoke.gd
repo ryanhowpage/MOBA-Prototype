@@ -19,6 +19,8 @@ extends Node
 ##    effect event survives encode() / decode() unchanged.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const Held := preload("res://tests/held.gd")
+
 ## Statuses only a pet carries: checked on a pet instead of a champion.
 var _status_koi: PrismKoiCamp
 
@@ -124,7 +126,10 @@ func _test_catalog() -> void:
 	var seen := {}
 	var dupes := []
 	var bad := []
-	for k in FxCatalog.RECIPES:
+	var gone: Array = Held.ids().filter(Held.out)
+	for k: String in FxCatalog.RECIPES:
+		if k.trim_prefix("passive:").get_slice("/", 0).get_slice(":", 0) in gone:
+			continue
 		var r: Array = FxCatalog.RECIPES[k]
 		var sig := str(r)
 		if seen.has(sig):

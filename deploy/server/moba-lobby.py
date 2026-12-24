@@ -25,11 +25,18 @@ class Refusal(Exception):
 
 
 OPTION_TYPES = {"spectator_delay": (int, float), "official": bool, "tournament": bool, "series": int, "team_names": list,
-                "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int, "ranked_match": str}
+                "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int, "ranked_match": str,
+                "series_wins": list, "start_wins": list, "used_voyagers": list}
 
 
 def match_options(body):
     options = {}
+    if {"series_wins", "start_wins", "used_voyagers"} & body.keys():
+        if not body.get("event_match") or body.get("ranked_match") or body.get("tournament") is not True:
+            raise Refusal(400, "Series state requires a tournament event")
+        sides = 3 if body["map"] == "delta" else 2
+        if type(body.get("team_names")) is not list or len(body["team_names"]) != sides:
+            raise Refusal(400, "Missing event teams")
     for key, expected in OPTION_TYPES.items():
         if key not in body:
             continue
@@ -39,7 +46,20 @@ def match_options(body):
                 raise Refusal(400, "Invalid spectator_delay")
         elif type(value) is not expected:
             raise Refusal(400, f"Invalid {key}")
-        if key == "team_names":
+        if key in ("series_wins", "start_wins"):
+            if len(value) != sides or not all(type(n) is int and 0 <= n <= body.get("series", 1) // 2 for n in value):
+                raise Refusal(400, f"Invalid {key}")
+            if key == "start_wins" and any(a > b for a, b in zip(value, body.get("series_wins", [0] * sides))):
+                raise Refusal(400, "Starting wins exceed current wins")
+            value = ",".join(map(str, value))
+        elif key == "used_voyagers":
+            if (len(value) != sides or body.get("fearless") is not True or
+                    any(type(row) is not list or len(row) > 20 or
+                        not all(type(n) is str and re.fullmatch(r"[a-z0-9_]{1,40}", n) for n in row)
+                        for row in value)):
+                raise Refusal(400, "Invalid used_voyagers")
+            value = ":".join(",".join(row) for row in value)
+        elif key == "team_names":
             if len(value) > (3 if body["map"] == "delta" else 2) or not all(
                     isinstance(n, str) and re.fullmatch(r"[a-zA-Z0-9 ._'&-]{0,20}", n) for n in value):
                 raise Refusal(400, "Invalid team_names")

@@ -94,6 +94,18 @@ ONLINE: dict[str, list[dict]] = {
 	"account_dev_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--expect-dev-reject")],
 	"account_dev_spectator_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator", "--expect-dev-reject")],
 	"account_spectator_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator")],
+	"caster_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1", "--test-caster-ticket",
+			"--password=pw", "--event-match=cup:1", "--spectator-delay=30", "--quick-draft", "--team-size=1"),
+		run(t("caster_online_smoke"), "--spectator")],
+	"caster_no_password_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1", "--test-caster-ticket",
+			"--password=pw", "--event-match=cup:1", "--quick-draft", "--team-size=1"),
+		run(t("caster_online_smoke"), "--spectator", "--no-password")],
+	"caster_wrong_password": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1", "--test-caster-ticket",
+			"--password=pw"),
+		run(t("account_online_client"), "--spectator", "--expect-wrong-password")],
+	"casters_only_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1",
+			"--password=pw", "--event-match=cup:1"),
+		run(t("account_online_client"), "--spectator", "--expect-casters-only")],
 	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
 	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
 	"account_required_guest": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest", "--expect-reject")],
@@ -152,6 +164,9 @@ ONLINE: dict[str, list[dict]] = {
 		wait(r"moves to the spectators"), bg(t("client_smoke"), "--stay=40"),
 	],
 	"watch_bots_smoke": [srv(SERVER), run(t("watch_bots_smoke"))],
+	"broadcast_windows_smoke": [srv(SERVER, "--map=prime"), run(t("broadcast_windows_smoke"), "--spectator")],
+	"instant_replay_smoke": [srv(SERVER, "--map=prime"), run(t("instant_replay_smoke"), "--spectator")],
+	"cast_series_smoke": [srv(QUICK_END, "--map=prime", "--team-size=2", "--series=3", "--end-after=25"), run(t("cast_series_smoke"), "--spectator")],
 	# client_smoke only plays the match being recorded (its own checks stop
 	# when the quick-end server ends the match), so it runs in the background
 	# and the test waits for the server to save the replay.
@@ -167,6 +182,12 @@ ONLINE: dict[str, list[dict]] = {
 		bg(t("client_smoke"), "--stay=25"),
 		wait(r"DedicatedServer: replay saved"),
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
+	],
+	"spectator_home_smoke": [
+		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share"),
+		bg(t("client_smoke"), "--stay=25"),
+		wait(r"DedicatedServer: replay saved"),
+		run(t("spectator_home_smoke"), "--spectator"),
 	],
 	"tournament_online_smoke": [
 		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
@@ -240,6 +261,8 @@ SERVER_ONLY = {
 	"server_smoke", "client_smoke", "combat_text_online_smoke", "delta_online_smoke",
 	"map_choice_smoke", "team_buff_online_smoke", "restart_smoke", "spectator_smoke",
 	"replay_smoke", "replay_share_smoke", "tournament_online_smoke", "watch_bots_smoke",
+	"spectator_home_smoke", "caster_online_smoke", "broadcast_windows_smoke",
+	"instant_replay_smoke", "cast_series_smoke",
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.

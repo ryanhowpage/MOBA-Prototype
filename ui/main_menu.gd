@@ -57,7 +57,9 @@ const BETA_SERVER := "64.177.126.159"
 const BETA_SERVER_PORT := 7778
 ## The LIVE server. The main client's Join screen starts filled in with it
 ## when the player has no saved address yet.
-const LIVE_SERVER := "149.28.122.181"
+const LIVE_SERVER := "64.177.8.184"
+## Where the LIVE server used to be: a saved one of these gives way to LIVE_SERVER.
+const OLD_LIVE_SERVERS: Array[String] = ["149.28.122.181"]
 const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
 ## How long Host Game keeps retrying its own server. A slow or busy computer
@@ -101,6 +103,12 @@ var _main_box: VBoxContainer
 var _play_box := VBoxContainer.new()
 var _play_button: Button
 var _tutorial_button: Button
+var _practice_button: Button
+var _play_back: Button
+## New players (core/first_matches.gd): the card on top of the Play list and
+## the link that ends the plan.
+var _start_here := StartHereCard.new()
+var _played_before: LinkButton
 var _collection_button: Button
 ## Play > Unranked and Play > Ranked. Each is hidden while its queue is
 ## switched off (RankedClient.available).
@@ -174,6 +182,10 @@ func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred(SERVER_SCENE)
 		return
+	if SpectatorApp.on():
+		get_tree().change_scene_to_file.call_deferred(SpectatorApp.HOME_SCENE)
+		return
+	FirstMatches.leave()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()
 	_load_config()
@@ -339,13 +351,27 @@ func _build() -> void:
 	_play_box.add_child(_online_button)
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
+	_practice_button = practice
 	_play_box.add_child(practice)
 	var tutorial := _button("Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial", open_tutorial)
 	tutorial.name = "TutorialButton"
 	_tutorial_button = tutorial
 	SettingsSync.applied.connect(_mark_tutorial)
 	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With Guided Offline Lessons: The Basics And The Delta", "delta_tutorial"))
-	_play_box.add_child(_button("Back", _show_main))
+	_play_back = _button("Back", _show_main)
+	_play_box.add_child(_play_back)
+	_start_here.pressed.connect(_go_start_here)
+	_played_before = LinkButton.new()
+	_played_before.name = "PlayedBefore"
+	_played_before.text = "I've Played Before"
+	_played_before.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	_played_before.tooltip_text = "Go Straight To The Normal Game With Every Option. Settings Can Bring This Back."
+	_played_before.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+	_played_before.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	_played_before.pressed.connect(func() -> void:
+		FirstMatches.skip()
+		_show_list(_play_box))
+	_fill_play_box()
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
 	# The shortcut lives in the tooltip, not on the button.
@@ -873,6 +899,8 @@ func _open_offline(id: String) -> void:
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_map = id if id != MatchSetup.MAP_DELTA else ""
 	Game.picked_champion = null
+	if id == MatchSetup.MAP_PRIME:
+		FirstMatches.begin()
 	MatchLoading.change(self, OFFLINE_SCENE, "Voyager Select", show_load_error)
 
 
@@ -897,8 +925,56 @@ func open_tutorial() -> void:
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
 func _exit_tree() -> void:
+	for n: Node in [_start_here, _played_before]:
+		if n != null and n.get_parent() == null:
+			n.queue_free()
 	if Display.menu_background_changed.is_connected(_on_menu_background_changed):
 		Display.menu_background_changed.disconnect(_on_menu_background_changed)
+
+
+## Lays out the Play list. While a new player is on the first matches plan,
+## Start Here is on top and the smaller choices share rows.
+func _fill_play_box() -> void:
+	var n := FirstMatches.stage()
+	for b: Control in [_start_here, _practice_button, _tutorial_button, _play_back, _played_before]:
+		if b.get_parent() != null:
+			b.get_parent().remove_child(b)
+	for c in _play_box.get_children():
+		if c is HBoxContainer:
+			_play_box.remove_child(c)
+			c.queue_free()
+	for b: Button in [_practice_button, _tutorial_button, _play_back]:
+		b.custom_minimum_size = Vector2(400, 52) if n == 0 else Vector2(0, 44 if b == _play_back else 52)
+		b.add_theme_font_size_override("font_size", 20 if n == 0 else 17)
+	if n == 0:
+		for b: Button in [_practice_button, _tutorial_button, _play_back]:
+			_play_box.add_child(b)
+		return
+	_start_here.show_match(n, n == 1 and not PlayerProfile.lesson_done("basics"))
+	_play_box.add_child(_start_here)
+	_play_box.move_child(_start_here, 0)
+	for pair: Array in [[_practice_button, _tutorial_button], [_play_back, _played_before]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", DarkRelay.SP_3)
+		for b: Control in pair:
+			# An empty half keeps both sides as wide; the link sits in its middle.
+			var half: Container = CenterContainer.new() if b == _played_before else MarginContainer.new()
+			half.custom_minimum_size.x = 194
+			half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			half.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			half.add_child(b)
+			row.add_child(half)
+		_play_box.add_child(row)
+
+
+## Start Here: The Basics first if it isn't finished, then the plan's next match.
+func _go_start_here() -> void:
+	if FirstMatches.stage() == 1 and not PlayerProfile.lesson_done("basics"):
+		var last := PlayerProfile.lesson_voyager()
+		Game.picked_champion = load("res://data/%s.tres" % (last if last in Tutorial.VOYAGERS else Tutorial.VOYAGERS[0]))
+		MatchLoading.change(self, LessonPicker.LESSONS[0].scene, LessonPicker.LESSONS[0].title, show_load_error)
+	else:
+		_open_offline(MatchSetup.MAP_PRIME)
 
 
 ## The menu's background for Settings > Video > Menu Background.
@@ -956,6 +1032,7 @@ func _uncover() -> void:
 ## have been finished on another computer.
 func _mark_tutorial() -> void:
 	_tutorial_button.text = "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
+	_fill_play_box()
 
 
 ## Opens the Collection (ui/collection_screen.gd) over the menu at `tab`
@@ -972,6 +1049,12 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 	# The Collection is opaque: stop drawing the 3D scene behind it.
 	_art.visible = false
 	_collection.open(tab)
+
+
+## Opens the captain draft with this code (a friend's invite, core/social.gd).
+func open_captain_draft(code: String) -> void:
+	open_collection(CollectionScreen.DRAFT)
+	(_collection.page(CollectionScreen.DRAFT) as DraftTool).join_captain_draft(code)
 
 
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
@@ -1073,7 +1156,12 @@ func _show_list(box: VBoxContainer) -> void:
 	_main_box.hide()
 	_single_map.hide()
 	_play_box.visible = box == _play_box
-	box.get_child(0).grab_focus()
+	if box == _play_box:
+		_fill_play_box()
+	if _start_here.is_visible_in_tree():
+		_start_here.go.grab_focus()
+	else:
+		box.get_child(0).grab_focus()
 
 
 func _leave_join() -> void:
@@ -1385,12 +1473,18 @@ func _load_config() -> void:
 	if _is_beta_client() and BETA_SERVER != "" and str(cfg.get_value("join", "beta_server_seen", "")) != BETA_SERVER:
 		_address.text = BETA_SERVER
 		_port.value = BETA_SERVER_PORT
-	# Main client, nothing saved yet: start on the LIVE server.
-	if not _is_beta_client() and _address.text == "":
+	# Main client, nothing saved yet or saved before the LIVE server moved:
+	# start on the LIVE server.
+	if not _is_beta_client() and starts_on_live(_address.text):
 		_address.text = LIVE_SERVER
 		_port.value = LIVE_SERVER_PORT
 	if _address.text == "":
 		_address.text = "127.0.0.1"
+
+
+## True if the main client's saved address `saved` gives way to LIVE_SERVER.
+static func starts_on_live(saved: String) -> bool:
+	return saved == "" or saved in OLD_LIVE_SERVERS
 
 
 ## True in the DEV client (exported with a DEV preset; see BuildChannel).

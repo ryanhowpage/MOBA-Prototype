@@ -510,6 +510,23 @@ static func extra_flags(u) -> int:
 	return f
 
 
+## True when neither snapshot status word has anything to say about minion `m`
+## beyond the basics (alive, targetable, winding up, teleport parity): most
+## minions, most of the time, so the server can skip asking about each status.
+## tests/shared_snapshot_smoke.gd checks it against the full answer.
+static func is_plain(m: Minion) -> bool:
+	return m.alive and not m.knocked and m.stun_time <= 0.0 and m.slow_time <= 0.0 and m.proximity_slows.is_empty() \
+		and m.silence_time <= 0.0 and m.blind_time <= 0.0 and m.stasis_time <= 0.0 \
+		and m.haste_time <= 0.0 and m.jam_time <= 0.0 and m.burn_time <= 0.0 and m.guard_time <= 0.0 \
+		and m.cc_immune_time <= 0.0 and m.leash_time <= 0.0 and m.sight_cap_time <= 0.0 and m.grounded_time <= 0.0 \
+		and m.shred_time <= 0.0 and m.mark_time <= 0.0 and m.brand_time <= 0.0 and m.hunted_time <= 0.0 \
+		and m.flock_stacks <= 0 and m.scatter_time <= 0.0 and m.drawn_fire_time <= 0.0 and m.taunt_time <= 0.0 \
+		and m.parry_time <= 0.0 and m.linked_time <= 0.0 and m.harmony_time <= 0.0 and m.broadcast_time <= 0.0 \
+		and m.orbit_spin_time <= 0.0 and m.marks_time <= 0.0 and m.magnet_time <= 0.0 and m.overclock_time <= 0.0 \
+		and m.redline_time <= 0.0 and m.drop_marked_until <= 0.0 and m.stow_carry_left <= 0.0 \
+		and m.revealed_until <= Game.match_time
+
+
 ## Snapshot bits for the statuses in FLAGS2 (the second status word).
 static func extra_flags2(u) -> int:
 	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:

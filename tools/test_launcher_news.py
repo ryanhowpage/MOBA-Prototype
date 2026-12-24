@@ -74,6 +74,9 @@ class LauncherNews(unittest.TestCase):
     def test_published_build(self):
         root, manifest = self.publish_build()
         self.assertEqual([f["path"] for f in manifest["files"]], ["Game.exe"])  # art isn't installed
+        # The Spectator app opens DEV builds, and not Main yet.
+        self.assertEqual(manifest["features"], [])
+        self.assertEqual(publish.build_features(str(REPO), "beta"), ["spectator"])
         for v in manifest["news"]["hero"] + manifest["news"]["voyagers"]:
             data = (root / "objects" / v["image"][:2] / v["image"]).read_bytes()
             self.assertEqual(data[:2], b"\xff\xd8")

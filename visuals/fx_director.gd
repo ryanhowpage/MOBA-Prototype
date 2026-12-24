@@ -31,9 +31,10 @@ const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start
 ## effects and sounds match the creature.
 ## The camp monsters' own moves go the same way: the Raider pack's frenzy,
 ## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
+## cell_stored: a cleared major camp's relay cell rises as its team stores it.
 ## belt_stop: Oort's belt stopped a basic attack, so its drawn copy mustn't land.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
-	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed", "red_alert_result", "belt_stop"]
+	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed", "red_alert_result", "belt_stop", "cell_stored"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -175,6 +176,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
+	if kind == "cell_stored":
+		ev["team"] = info.team
+		ev["cell"] = info.cell
 	if kind.begins_with("truss_"):
 		# Truss's constructs (visuals/truss_fx.gd): the bolt's target and the
 		# pulse or blast radius.
@@ -518,6 +522,11 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
 		"kit":
 			AbilityFx.kit_moment(ev)
+		"cell_stored":
+			if Game.world != null:
+				RelayCell.show_stored(Game.world, str(ev.cell), Vector3(float(ev.x), 0.0, float(ev.z)))
+			if int(ev.team) == Game.viewer_team():
+				Audio.play_ui("ui_confirm", -4.0)
 		"relic":
 			RelicFx.play(ev)
 		"reactor":
