@@ -2,6 +2,565 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "The Relay",
+			"title": "New: The Relay",
+			"order": 0,
+			"notes": [
+				"The game has a new name, The Relay, with a new logo and icon."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Player Accounts",
+			"title": "New: Player Accounts",
+			"order": 1,
+			"notes": [
+				"Sign in with Discord from the launcher to have an account. It is optional: you can keep playing without one.",
+				"Finished online matches earn account XP. Each level gives a Voyager Key, and once you hold three Keys, each new one becomes 100 Credits. Every Voyager is free to play, and nothing you earn makes you stronger in a match.",
+				"Your Profile (your name at the top right of the main menu) shows your level, missions, badges and match history.",
+				"Your key bindings, settings, item builds, Reactor pages, draft plans and tier lists are saved to your account and follow you to another computer. Window and graphics settings stay on each computer."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Skins, Mastery And Missions",
+			"title": "New: Skins, Mastery And Missions",
+			"order": 2,
+			"notes": [
+				"Every Voyager has a first skin. Reach Mastery 3 with a Voyager to get it for free, or open it with 500 Credits, which you earn by playing.",
+				"The XP you earn with a Voyager raises your mastery with them, up to rank 5. Each rank gives Credits, their skin or a title.",
+				"You get three daily missions and three weekly ones. Each daily gives 60 XP, and finishing all three weeklies gives a Voyager Key.",
+				"Titles, banners, ward looks and map looks are in Collection > Styles. A map look changes the light on your own screen only."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Friends And Reports",
+			"title": "New: Friends And Reports",
+			"order": 3,
+			"notes": [
+				"Signed in, you have a friends list on the main menu. Add players by name, from recent matches or from Discord, see who is online, and invite them to your lobby.",
+				"Report a player with the flag beside their name on the scoreboard or the post-game screen. A person reads every report. So that reports can be checked, online match chat is kept for 14 days, or until 30 days after a report about it is dealt with."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Match History",
+			"title": "New: Match History",
+			"order": 4,
+			"notes": [
+				"The Collection and your Profile list your last 50 online matches, with everyone's scoreboard, builds and damage. Watch Replay plays a match while the server still has its recording and your game is on the same version."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Death Recap",
+			"title": "New: Death Recap",
+			"order": 5,
+			"notes": [
+				"When you die, a strip over your ability bar shows who killed you, which abilities hit you and for how much. Press N for everyone who hurt you and the damage by type."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Top Plays",
+			"title": "New: Top Plays",
+			"order": 6,
+			"notes": [
+				"After an online match, the results open on up to three of its best moments, played back in the game. In a replay, gold stars mark them, and you can now jump to any moment by dragging the bar or pressing J and L."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "The Delta Tutorial",
+			"title": "New: The Delta Tutorial",
+			"order": 7,
+			"notes": [
+				"A second tutorial teaches The Delta in 11 steps: two lanes, relay cells, rebuilding a tower, the Reactor and knocking a team out. Play > Tutorial now lets you choose a lesson."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Colorblind And Team Colors",
+			"title": "New: Colorblind And Team Colors",
+			"order": 8,
+			"notes": [
+				"Settings > Gameplay has three new color sets: Red-Green Colorblind, Blue-Yellow Colorblind and High Contrast. They change health bars, the minimap, towers, lane lights and the scoreboard on your own screen."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Orchestral Music",
+			"title": "New: Orchestral Music",
+			"order": 9,
+			"notes": [
+				"Strings, horns, choir and war drums replace the 8-bit title, match, victory and defeat tracks."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Models, Effects And Sounds",
+			"title": "New: Models, Effects And Sounds",
+			"order": 10,
+			"notes": [
+				"New models for every Voyager, minion, jungle monster, objective, ward and structure, and new animations for many of them.",
+				"New 3D effects for every ability, item, relic, utility spell, Reactor Module, recall and death. Fire, smoke and gas on models now move for real.",
+				"New sounds for every Voyager's attack, abilities and death, and for the jungle, structures and maps. Voyagers no longer make walking sounds.",
+				"New icons for abilities, items, relics, utility spells, Team Ordnance and the Reactor.",
+				"Guns point along the shot and fire from the barrel, and Voyagers who cast from a hand, staff or lantern throw a bolt of their own.",
+				"Every mark, stack and status shows on the unit it is on: what hurts it on the right, what helps it on the left."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Map Art",
+			"title": "New: Map Art",
+			"order": 11,
+			"notes": [
+				"Relay Prime has plated steel lanes and a sunken river, The Delta is an old furnace deck, and The Spire is a frozen comms station. Fog of war is now a clean, dark shade with a soft edge."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "New",
+			"heading": "Menus",
+			"title": "New: Menus",
+			"order": 12,
+			"notes": [
+				"The Collection is one screen with Voyagers, Skins, Styles, Items And Builds and the Draft Tool, and every Voyager has a full-screen page.",
+				"The top scoreboard, Tab scoreboard, post-game screen, Settings, Controls list and the talent pop-up are redrawn and easier to read.",
+				"A small FPS and ping counter sits in the bottom-left corner. Turn it off in Settings > Video or with Shift+F2."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Astronaut",
+			"title": "Voyagers: Astronaut",
+			"order": 13,
+			"notes": [
+				"Charged Glove's bonus stays with its own shot even when an earlier shot misses."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Ballast",
+			"title": "Voyagers: Ballast",
+			"order": 14,
+			"notes": [
+				"Dead Weight deals 40 / 52 / 64 / 76 (+23% NRG) damage per second (was 35 / 45 / 55 / 65 +20% NRG). The talent that adds damage to it adds 17 (was 15)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Bivouac",
+			"title": "Voyagers: Bivouac",
+			"order": 15,
+			"notes": [
+				"Pressurized works while Bivouac is above 60% health (was 70%).",
+				"Bounce deals 30 energy damage to enemies where Bivouac lands (was none)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Bloom",
+			"title": "Voyagers: Bloom",
+			"order": 16,
+			"notes": [
+				"Spore Cloud deals 23 / 29 / 35 / 41 (+23% NRG) damage per second (was 20 / 25 / 30 / 35 +20% NRG). The talent that adds damage to it adds 12 (was 10)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Bulkhead",
+			"title": "Voyagers: Bulkhead",
+			"order": 17,
+			"notes": [
+				"Pressure Leak deals 29 / 35 / 41 / 47 (+18% NRG) damage per second (was 25 / 30 / 35 / 40 +15% NRG).",
+				"Decompression deals 33 / 50 / 67 (+22% NRG) damage per second (was 30 / 45 / 60 +20% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Cinder",
+			"title": "Voyagers: Cinder",
+			"order": 18,
+			"notes": [
+				"Afterburn trails deal 19 (+3.3 per level) damage per second (was 18 +3 per level)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Corona",
+			"title": "Voyagers: Corona",
+			"order": 19,
+			"notes": [
+				"Sunspot deals 52 / 64 / 76 / 88 (+29% NRG) damage per second (was 45 / 55 / 65 / 75 +25% NRG). The talent that adds damage to it adds 17 (was 15).",
+				"Afterglow deals 17 (+4.7 per level, +18% NRG) bonus damage (was 15 +4 per level, +15% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Equinox",
+			"title": "Voyagers: Equinox",
+			"order": 20,
+			"notes": [
+				"Parry blocks everything that comes with the hit it stops: stuns, slows, pulls, knockbacks, empowered effects and item effects. Burn ticks no longer use it up."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Ferrite",
+			"title": "Voyagers: Ferrite",
+			"order": 21,
+			"notes": [
+				"Ferrous Skin gives +3 Kinetic Resist and Energy Resist for each enemy Voyager nearby, up to +12 (was +2, up to +10), and counts them within 8 m (was 6 m).",
+				"Base health regeneration is 2.8 (was 1.8).",
+				"Rail Slide deals 30 energy damage to the enemy Ferrite reaches (was none)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Goobler",
+			"title": "Voyagers: Goobler",
+			"order": 22,
+			"notes": [
+				"Docking Burn cancels the Pickler's leap, and Intercept Course no longer chases a target that got far away."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Ion",
+			"title": "Voyagers: Ion",
+			"order": 23,
+			"notes": [
+				"Static Field deals 51 / 68 / 85 / 102 (+40% NRG) damage per second (was 45 / 60 / 75 / 90 +35% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Kessler",
+			"title": "Voyagers: Kessler",
+			"order": 24,
+			"notes": [
+				"Scrap Field deals 23 / 35 / 47 / 59 (+18% NRG) damage per second (was 20 / 30 / 40 / 50 +15% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Kite",
+			"title": "Voyagers: Kite",
+			"order": 25,
+			"notes": [
+				"Swarm Barrage deals 88 / 123 / 158 (+58% KIN) damage per second (was 75 / 105 / 135 +50% KIN)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Lodestar",
+			"title": "Voyagers: Lodestar",
+			"order": 26,
+			"notes": [
+				"North Star applies her heal and shield power to allies."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Oort",
+			"title": "Voyagers: Oort",
+			"order": 27,
+			"notes": [
+				"Belt also stops one ranged attack from an enemy Voyager every 4 s when it is aimed at Oort or an allied Voyager. It uses up a shard. Tower and minion shots still get through.",
+				"Belt also stops homing ability shots, such as Beepis's Long Haul.",
+				"Heliopause stops an enemy Voyager's ranged attack every 1 s while it lasts."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Orrery",
+			"title": "Voyagers: Orrery",
+			"order": 28,
+			"notes": [
+				"Spin hits each enemy at most once every 0.6 s across all her planets. It deals 40 / 60 / 80 / 100 (+50% NRG) damage per hit (was 20 / 30 / 40 / 50 +25% NRG), and Sharp Spin adds 30 per hit (was 15)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Perihelion",
+			"title": "Voyagers: Perihelion",
+			"order": 29,
+			"notes": [
+				"Heat Flare deals 47 / 70 / 93 / 116 (+35% KIN) damage per second (was 40 / 60 / 80 / 100 +30% KIN)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Quasar",
+			"title": "Voyagers: Quasar",
+			"order": 30,
+			"notes": [
+				"Quasar deals 157 / 222 / 287 (+49% NRG) damage per second (was 145 / 205 / 265 +45% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Redshift",
+			"title": "Voyagers: Redshift",
+			"order": 31,
+			"notes": [
+				"You can't cast Light Delay while grounded or rooted, and a stun or Stasis at landing cancels the blink."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Rime",
+			"title": "Voyagers: Rime",
+			"order": 32,
+			"notes": [
+				"Cryo Field deals 34 / 46 / 58 / 70 (+23% NRG) damage per second (was 30 / 40 / 50 / 60 +20% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Shear",
+			"title": "Voyagers: Shear",
+			"order": 33,
+			"notes": [
+				"Molten Rush's burning path deals 34 / 50 / 66 damage per second (was 32 / 47 / 62)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Solstice",
+			"title": "Voyagers: Solstice",
+			"order": 34,
+			"notes": [
+				"Noon by Day deals 50 / 73 / 96 / 119 (+29% NRG) damage per second (was 43 / 63 / 83 / 103 +25% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Voyagers",
+			"heading": "Wane",
+			"title": "Voyagers: Wane",
+			"order": 35,
+			"notes": [
+				"Shade Pool deals 23 / 34 / 45 / 56 (+14% NRG) damage per second (was 20 / 30 / 40 / 50 +12% NRG)."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Items",
+			"heading": "Spell Drain",
+			"title": "Items: Spell Drain",
+			"order": 36,
+			"notes": [
+				"Heals for one-third of its normal rate on ability burns."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Items",
+			"heading": "Pathfinder's Pouch",
+			"title": "Items: Pathfinder's Pouch",
+			"order": 37,
+			"notes": [
+				"No longer awards minion gold or quest progress for a destroyed Pickler."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Damage Zones",
+			"title": "Systems: Damage Zones",
+			"order": 38,
+			"notes": [
+				"Zones, trails and beams no longer deal an extra tick as they expire. The higher zone numbers above make up for it, so a full cast deals about the same damage as before."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Recall And Channels",
+			"title": "Systems: Recall And Channels",
+			"order": 39,
+			"notes": [
+				"You can't start Recall during Stasis, a stun, a knock-up, a taunt or a silence, and a silence cancels one in progress.",
+				"Relay Cell and Salvage pickups and ruin recaptures must be finished in range.",
+				"Shields, slows and other timed effects keep counting down during Recall and channels, and crowd control wears off during Stasis."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Relay Prime",
+			"title": "Systems: Relay Prime",
+			"order": 40,
+			"notes": [
+				"The Salvage drones at 6:00 come in packs of three instead of four. The salvage pays the same.",
+				"Brush reaches the walls in the middle lane, at the jungle openings and along the river."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Movement",
+			"title": "Systems: Movement",
+			"order": 41,
+			"notes": [
+				"Voyagers and minions walk cleanly around towers and gates, and dashes aimed into rocks travel straight to clear ground.",
+				"When you respawn, an unlocked camera jumps to your Voyager and stays unlocked.",
+				"In fullscreen matches the mouse no longer slips onto a second monitor."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Wards",
+			"title": "Systems: Wards",
+			"order": 42,
+			"notes": [
+				"The bar over a ward shows the hits it can still take, with its time as a thin line. Every basic attack now takes exactly one hit, and Overclock Sentinel and Salvage Hauler slams no longer damage wards."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Online Play",
+			"title": "Systems: Online Play",
+			"order": 43,
+			"notes": [
+				"LIVE plays on a new, faster server. The game switches to its address by itself.",
+				"Your own Voyager no longer slides or gets pulled along when you turn or speed up, and the server does less work per update.",
+				"Rejoining or spectating shows walls, mirrors and beams for the time they have left.",
+				"Online matches show who plays each Voyager, including players who left."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Performance",
+			"title": "Systems: Performance",
+			"order": 44,
+			"notes": [
+				"Matches load and run faster."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Bots",
+			"title": "Systems: Bots",
+			"order": 45,
+			"notes": [
+				"Bots stay for a contested Salvage pit, answer a tower call after a push, and check back on camps cleared out of sight."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Streaming",
+			"title": "Systems: Streaming",
+			"order": 46,
+			"notes": [
+				"The game can hand your match info (map, Voyager, score, items and abilities) to a stream app on the same PC. It never includes names, accounts or lobby codes."
+			]
+		},
+		{
+			"date": "2026-12-28",
+			"patch": "0.18",
+			"group": "Systems",
+			"heading": "Bug Fixes",
+			"title": "Systems: Bug Fixes",
+			"order": 47,
+			"notes": [
+				"Dozens of other fixes to abilities, warnings, tooltips, the shop, replays, tournaments and menus at large UI scales.",
+				"The shop's build guides now describe Railcharge (pierces on every 4th attack) and Phase Drive correctly.",
+				"Jumping in a replay while a Zerus field is down no longer causes errors or a crash."
+			]
+		},
+		{
 			"date": "2026-12-21",
 			"patch": "0.17",
 			"group": "New",
