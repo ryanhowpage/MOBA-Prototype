@@ -111,6 +111,18 @@ static func speed_text(s: float) -> String:
 	return "%sx" % str(s).trim_suffix(".0")
 
 
+## One press from a key or a Stream Deck: pick and play.
+func play_recent() -> void:
+	pick_recent()
+	play()
+
+
+func play_last_kill() -> void:
+	if not kills().is_empty():
+		pick_last_kill()
+		play()
+
+
 func set_speed(s: float) -> void:
 	speed = s
 	if on_air():
