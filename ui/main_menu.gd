@@ -1051,6 +1051,12 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 	_collection.open(tab)
 
 
+## Opens the captain draft with this code (a friend's invite, core/social.gd).
+func open_captain_draft(code: String) -> void:
+	open_collection(CollectionScreen.DRAFT)
+	(_collection.page(CollectionScreen.DRAFT) as DraftTool).join_captain_draft(code)
+
+
 ## Opens the Profile screen (ui/profile_screen.gd) over the menu.
 func open_profile() -> void:
 	_open_from_collection(ProfileScreen.new())

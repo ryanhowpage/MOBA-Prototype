@@ -10,6 +10,11 @@ extends Control
 ## The player picked `choice`: "blue", "red", "first" or "second".
 signal chosen(choice: String)
 
+## Names to show instead of the teams' (captain drafts: nobody has a side yet),
+## and whether the choice runs on a clock.
+var names: Array = []
+var timed := true
+
 var _labels := {"blue": Game.side_name(0) + " Side", "red": Game.side_name(1) + " Side", "first": "Draft First", "second": "Draft Second"}
 var _hints := {"blue": "Play from the %s base" % Game.side_name(0), "red": "Play from the %s base" % Game.side_name(1),
 	"first": "Make the first pick of the draft", "second": "Pick second, and answer their first pick"}
@@ -102,13 +107,13 @@ func display(sel: Dictionary, can_choose: bool) -> void:
 	var first := str(sel.get("first", ""))
 	if int(sel.get("stage", 1)) == 1:
 		_who.text = "[center]%s holds First Selection[/center]" % _team_bb(holder)
-		_prompt.text = ("Choose a side or the draft order. %s gets the other choice." % Game.team_name(other)) if can_choose \
-			else "%s is choosing a side or the draft order. %s gets the other choice." % [Game.team_name(holder), Game.team_name(other)]
+		_prompt.text = ("Choose a side or the draft order. %s gets the other choice." % _name_of(other)) if can_choose \
+			else "%s is choosing a side or the draft order. %s gets the other choice." % [_name_of(holder), _name_of(other)]
 	else:
 		var took := ("takes the %s" % _labels[first]) if first in ["blue", "red"] else ("chooses to %s" % _labels[first].to_lower())
 		_who.text = "[center]%s %s[/center]" % [_team_bb(holder), took]
 		var what := "the draft order" if first in ["blue", "red"] else "a side"
-		_prompt.text = ("Your team chooses %s." % what) if can_choose else "%s is choosing %s." % [Game.team_name(chooser), what]
+		_prompt.text = (("You choose %s." if not names.is_empty() else "Your team chooses %s.") % what) if can_choose else "%s is choosing %s." % [_name_of(chooser), what]
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for key in _buttons:
 		var b: Button = _buttons[key]
@@ -125,8 +130,14 @@ func _process(delta: float) -> void:
 
 
 func _draw_clock() -> void:
-	_clock.text = "0:%02d" % ceili(_left)
+	_clock.text = "0:%02d" % ceili(_left) if timed else ""
+
+
+func _name_of(t: int) -> String:
+	return names[t] if t < names.size() else Game.team_name(t)
 
 
 func _team_bb(t: int) -> String:
+	if not names.is_empty():
+		return "[b]%s[/b]" % names[t].replace("[", "[lb]")
 	return "[b][color=#%s]%s[/color][/b]" % [VoyagerSelectLayout.team_color(t).lightened(0.25).to_html(false), Game.team_name(t)]
