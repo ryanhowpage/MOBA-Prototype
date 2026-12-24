@@ -325,7 +325,7 @@ func (s *service) socialReply(a account, channel string, full bool) (map[string]
 			}
 		}
 	}
-	out["friends"], out["invites"] = friends, invites
+	out["friends"], out["invites"], out["drafts"] = friends, invites, s.draftInvites(a.ID, list)
 	return out, nil
 }
 
