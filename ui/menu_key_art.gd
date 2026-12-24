@@ -201,7 +201,8 @@ func _next() -> void:
 	var old := _front
 	_front = _back
 	_back = old
-	move_child(_front, _back.get_index() + 1)
+	# Keep the old clip just above the backdrop so neither player climbs past the shades and caption.
+	move_child(_back, 1)
 	_start(_front, _index)
 	_front.modulate.a = 0.0
 	_caption.modulate.a = 0.0
