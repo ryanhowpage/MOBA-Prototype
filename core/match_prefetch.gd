@@ -53,6 +53,8 @@ static func paths(rows: Array, map_id: String) -> PackedStringArray:
 					ids.append(id)
 	for id in ids:
 		out.append(SculptedBody.DIR + id + ".res")
+	out.append("res://visuals/fx_kits/spell.gd")
+	out.append("res://visuals/fx_kits/item.gd")
 	for id in ids:
 		out.append("res://visuals/fx_kits/%s.gd" % id)
 	for id in CREATURES:

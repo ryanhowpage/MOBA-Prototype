@@ -289,6 +289,7 @@ func warm(rows: Array) -> bool:
 		_warm_mesh(stage, mix_material(mix))
 	# What recalls, deaths and Reactor Modules are drawn with.
 	MomentKit.warm(stage)
+	_warm_utilities(stage, looks)
 	# Shaders built in code rather than loaded from visuals/shaders/.
 	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
 		var mat := ShaderMaterial.new()
@@ -301,6 +302,25 @@ func warm(rows: Array) -> bool:
 	ArtDirection.finish_lods()
 	MatchPrefetch.collect()
 	return await step(100, "Ready")
+
+## Visible to the local viewer, but never registered as a unit. Attachments
+## disappear with the stage. A null source skips links into the live world.
+class WarmTarget extends Node3D:
+	var team := Game.viewer_team()
+	var radius := 0.55
+
+
+static func _warm_utilities(stage: Node3D, seen: Dictionary) -> void:
+	# Enemy and bot loadouts may still be unknown.
+	for key: String in FxCatalog.RECIPES:
+		if not (key.begins_with("spell:") or key.begins_with("item:")):
+			continue
+		var target := WarmTarget.new()
+		stage.add_child(target)
+		var rec := FxCatalog.recipe(key)
+		_warm_recipe(target, rec, seen)
+		FxKit.of(key).warm_extra(target, rec)
+
 
 ## Build presentation geometry directly in the private viewport. Running casts on
 ## real units here would also play sounds, register zones and change the match.

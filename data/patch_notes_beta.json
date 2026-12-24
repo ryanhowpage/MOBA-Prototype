@@ -26,6 +26,7 @@
 			"Torque: Fixed a hidden animation error that filled the game's log each time Torque swung his spanner after walking.",
 			"Zerus: Fixed an error, and a rare crash, when you jump in a replay while one of Zerus's dust fields is on the ground.",
 			"Systems: The DEV client's slow-frame log now records which part of the frame a freeze came from, and whether the whole PC paused. It stays on your own PC in the frame_logs folder, and Settings > Video > Log Slow Frames turns it off.",
+			"Systems: The game no longer freezes for a moment the first time someone uses a utility spell, which often happened right after the first jungle camps appeared.",
 			"Systems: The launcher now checks for updates every five minutes while idle and again before you play or install, so leaving it open no longer makes you miss a new build.",
 			"Systems: After The Basics, Voyager select opens on the Voyager you just learned. Before, it opened on the first one in the list.",
 			"Systems: Fixed a hidden lighting error left by ability effects that had burnt out.",
