@@ -42,6 +42,7 @@ overload_damage_mult = 1.5
 overload_range_mult = 1.5
 cell_cash_pool = 150
 cell_use_range = 4.0
+cell_use_pause = 0.75
 plant_channel = 1.0
 beacon_seconds = 90.0
 beacon_sight = 16.0

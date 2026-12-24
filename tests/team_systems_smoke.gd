@@ -475,8 +475,35 @@ func _run() -> void:
 	var dmg0 := mid_outer.attack_damage
 	var rng0 := mid_outer.attack_range
 	_check(ts.interact(me) == "" and mid_outer.overload_time > 0.0 and TeamCells.stored(blue, "power") == 1, "G next to an allied tower overloads it")
-	_check(ts.interact(me) != "" and TeamCells.stored(blue, "power") == 1, "a second G there doesn't waste the other cell")
+	ts.store_cell("signal", me, me.global_position)
+	_check(ts.interact(me) == "" and not me.is_channeling() and pool.cell_counts(blue) == [1, 1], "a double press spends one cell, not the Signal Cell too")
+	await _wait(rules.cell_use_pause + 0.1)
+	_check(ts.interact(me) == "" and me.is_channeling(), "after the pause G plants the Signal Cell")
+	me.cancel_recall()
+	pool.set_cell_counts(blue, [2, 0])
+	_teleport(me, me.spawn_point)
+	await _frames()
+	me.cancel_recall()
+	ts.interact(me)
+	ts.interact(me)
+	_check(TeamCells.stored(blue, "power") == 1, "a double press in the fountain cashes one Power Cell")
 	pool.set_cell_counts(blue, [0, 0])
+	# A bot's channel never spends a cell a teammate earned.
+	var missed := []
+	var on_missed := func(who, kind): missed.append([who, kind])
+	ts.cell_missed.connect(on_missed)
+	ts.store_cell("signal", spender, me.global_position)
+	ts._finish_plant(me, true)
+	_check(TeamCells.stored(blue, "signal") == 0 and TeamCells.stored(Game.TEAM_RED, "signal") == 1 and missed == [[me, "signal"]], "a plant with no cell left tells its player")
+	pool.set_cell_counts(Game.TEAM_RED, [0, 0])
+	pool.cells[blue]["signal"] = [spender]
+	pool.cells[blue]["power"] = [spender]
+	ts._finish_plant(me, true)
+	_check(pool.cell_counts(blue) == [1, 1] and ts.team_beacons(blue).is_empty() and not pool.spend_cell(me, "power", true), "a bot's use leaves cells a teammate earned")
+	_check(pool.spend_cell(me, "power"), "a player may spend them")
+	ts.cell_missed.disconnect(on_missed)
+	pool.set_cell_counts(blue, [0, 0])
+	await _wait(rules.cell_use_pause + 0.1)
 	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > rules.overload_seconds - 10.0, "the tower is overloaded: +50%% damage and range for %d s" % int(rules.overload_seconds))
 	_check((DedicatedServer._flags_of(mid_outer) & DedicatedServer.FLAG_UNIT_MODE) != 0, "the online snapshot marks an overloaded tower")
 	mid_outer.overload_time = 0.05

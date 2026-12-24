@@ -52,10 +52,11 @@ func earned_cell(champ, kind: String) -> bool:
 
 
 ## Spends one of `champ`'s team's cells: one `champ` earned if there is one,
-## else the oldest. False if none is left.
-func spend_cell(champ, kind: String) -> bool:
+## else the oldest. False if none is left. With `own_only`, a cell a teammate
+## earned is never spent (bots).
+func spend_cell(champ, kind: String, own_only := false) -> bool:
 	var list: Array = cells[champ.team][kind]
-	if list.is_empty():
+	if list.is_empty() or (own_only and not earned_cell(champ, kind)):
 		return false
 	var at := 0
 	for i in list.size():

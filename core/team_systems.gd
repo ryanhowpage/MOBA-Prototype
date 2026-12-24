@@ -35,6 +35,8 @@ signal objective_soon(kind)
 signal cell_stored(team, kind, count, kept)
 ## `champ` spent one of its team's cells (`action`: TeamCells.action_at).
 signal cell_spent(champ, action)
+## `champ` finished a channel, but a teammate had spent the last `kind` cell.
+signal cell_missed(champ, kind)
 ## `team` won a late Relay gate fight and starts the Leviathan siege.
 signal siege_started(team)
 
@@ -43,6 +45,8 @@ var lesson_ruin: TowerRuin = null
 var ruins: Array = []
 ## Planted Signal Cell beacons.
 var beacons: Array = []
+## Voyager instance id -> match time until which G does nothing (interact).
+var _cell_pause := {}
 
 ## Salvage drones. False on modes without them (ModeRules.salvage_drones):
 ## then drone_timer stays INF and second_pack_time() stands in for the
@@ -418,9 +422,16 @@ func interact(champ) -> String:
 			if why_drop == "":
 				drop.start_pickup(champ)
 			return why_drop
+	# Overload and cash are instant: a double press must not spend another cell
+	# or the gold for a ruin.
+	if Game.match_time < float(_cell_pause.get(champ.get_instance_id(), 0.0)):
+		return ""
 	var action := TeamCells.action_at(champ)
 	if not action.is_empty():
-		return use_cell(champ, action)
+		var why_cell := use_cell(champ, action)
+		if why_cell == "" and action.action in ["cash", "overload"]:
+			_cell_pause[champ.get_instance_id()] = Game.match_time + rules.cell_use_pause
+		return why_cell
 	var r = nearest_ruin(champ.global_position, rules.recapture_range + champ.radius)
 	if r != null:
 		var why: String = r.why_cannot_recapture(champ)
@@ -557,7 +568,7 @@ func _cell_earner(killer, p: Vector3):
 ## Spends a stored cell as `action` says (TeamCells.action_at). Returns why
 ## not, or "" when it worked or its channel started. A channel spends the
 ## cell when it ends, so a cancelled one costs nothing.
-func use_cell(champ, action: Dictionary) -> String:
+func use_cell(champ, action: Dictionary, own_only := false) -> String:
 	if not champ.can_start_interaction():
 		return "Cannot use a cell right now"
 	# The Delta lesson's cell is for its ruin only.
@@ -565,22 +576,25 @@ func use_cell(champ, action: Dictionary) -> String:
 		return "Use this Power Cell at the marked ruin."
 	match action.action:
 		"rebuild":
-			return "" if action.target.start_recapture(champ, true) else action.target.why_cannot_recapture(champ, true)
+			return "" if action.target.start_recapture(champ, true, own_only) else action.target.why_cannot_recapture(champ, true)
 		"plant":
-			return "" if champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ)) else "Can't plant right now"
+			return "" if champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ, own_only)) else "Can't plant right now"
 		"cash":
-			if Game.pool.spend_cell(champ, "power"):
+			if Game.pool.spend_cell(champ, "power", own_only):
 				Game.pool.add(champ.team, rules.cell_cash_pool)
 				cell_spent.emit(champ, "cash")
 		"overload":
-			if Game.pool.spend_cell(champ, "power"):
+			if Game.pool.spend_cell(champ, "power", own_only):
 				action.target.apply_overload(rules.overload_seconds, rules.overload_damage_mult, rules.overload_range_mult)
 				cell_spent.emit(champ, "overload")
 	return ""
 
 
-func _finish_plant(champ) -> void:
-	if not is_instance_valid(champ) or not champ.alive or not Game.pool.spend_cell(champ, "signal"):
+func _finish_plant(champ, own_only := false) -> void:
+	if not is_instance_valid(champ) or not champ.alive:
+		return
+	if not Game.pool.spend_cell(champ, "signal", own_only):
+		cell_missed.emit(champ, "signal")
 		return
 	var b := SignalBeacon.new()
 	b.configure(champ.team, rules)

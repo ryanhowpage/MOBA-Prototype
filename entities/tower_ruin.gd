@@ -107,24 +107,27 @@ func why_cannot_recapture(champ, free := false) -> String:
 
 
 ## Starts the recapture channel for `champ`. Returns true if it started.
-## `free`: a stored Power Cell pays, spent when the channel ends.
-func start_recapture(champ, free := false) -> bool:
+## `free`: a stored Power Cell pays, spent when the channel ends (`own_only`:
+## only one `champ` earned, TeamPool.spend_cell).
+func start_recapture(champ, free := false, own_only := false) -> bool:
 	if why_cannot_recapture(champ, free) != "":
 		return false
 	var duration := rules.recapture_channel
 	if not free and TrussKit.owns(champ):
 		duration *= champ.passive_value("ruin_channel_mult")
-	return champ.start_channel(duration, "Recapturing", _finish_recapture.bind(champ, free))
+	return champ.start_channel(duration, "Recapturing", _finish_recapture.bind(champ, free, own_only))
 
 
-func _finish_recapture(champ, free := false) -> void:
+func _finish_recapture(champ, free := false, own_only := false) -> void:
 	if not is_instance_valid(champ) or not champ.alive or why_cannot_recapture(champ, free) != "":
 		return
 	var cost := cost_for(champ)
 	if free:
 		# Power Cell: free at this flip's tier; the flip count still goes up.
 		# A teammate may have spent the last one meanwhile.
-		if not Game.pool.spend_cell(champ, "power"):
+		if not Game.pool.spend_cell(champ, "power", own_only):
+			if Game.team_systems != null:
+				Game.team_systems.cell_missed.emit(champ, "power")
 			return
 		cost = 0
 	elif not Game.pool.pay(champ, cost):

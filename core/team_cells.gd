@@ -96,6 +96,11 @@ static func stored_notice(kind: String, count: int, kept: bool) -> String:
 	return "Your team stored a %s (%d / %d)" % [display_name(kind), count, most]
 
 
+## What a player reads when their channel ends with no cell left to spend.
+static func missed_notice(kind: String) -> String:
+	return "A teammate used the last %s" % display_name(kind)
+
+
 ## What a team reads when `champ` spends a cell.
 static func spent_notice(champ, action: String) -> String:
 	var did: String = {"rebuild": "rebuilt a tower with a Power Cell", "overload": "overloaded a tower with a Power Cell",

@@ -78,6 +78,9 @@ extends Resource
 @export var cell_cash_pool := 150
 ## How close to a ruin or tower you must be to use a Power Cell on it.
 @export var cell_use_range := 4.0
+## Seconds after overloading a tower or cashing in before G spends anything
+## else for that Voyager, so a double press uses one cell.
+@export var cell_use_pause := 0.75
 ## Signal Cell: planted as a beacon that reveals an area and is a teleport
 ## destination. Enemies can destroy it.
 @export var plant_channel := 1.0

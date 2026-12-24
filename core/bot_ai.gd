@@ -5236,22 +5236,22 @@ func _use_own_cell() -> bool:
 	if ts == null or Game.pool == null:
 		return false
 	if Game.pool.earned_cell(champ, "signal") and not champ.at_fountain():
-		return ts.use_cell(champ, {"kind": "signal", "action": "plant", "target": null}) == ""
+		return ts.use_cell(champ, {"kind": "signal", "action": "plant", "target": null}, true) == ""
 	if not Game.pool.earned_cell(champ, "power"):
 		return false
 	var ruin = ts.nearest_ruin(champ.global_position, 18.0, true)
 	if is_instance_valid(ruin):
 		if Game.flat_dist(champ.global_position, ruin.global_position) <= ts.rules.cell_use_range + champ.radius:
-			return ts.use_cell(champ, {"kind": "power", "action": "rebuild", "target": ruin}) == ""
+			return ts.use_cell(champ, {"kind": "power", "action": "rebuild", "target": ruin}, true) == ""
 		champ.order_move(ruin.global_position)
 		return true
 	var tower = _nearest_allied_tower()
 	if tower != null:
 		if Game.flat_dist(champ.global_position, tower.global_position) <= ts.rules.cell_use_range + tower.radius + champ.radius - 0.5:
-			return ts.use_cell(champ, {"kind": "power", "action": "overload", "target": tower}) == ""
+			return ts.use_cell(champ, {"kind": "power", "action": "overload", "target": tower}, true) == ""
 		champ.order_move(tower.global_position)
 	elif champ.at_fountain():
-		return ts.use_cell(champ, {"kind": "power", "action": "cash", "target": null}) == ""
+		return ts.use_cell(champ, {"kind": "power", "action": "cash", "target": null}, true) == ""
 	else:
 		champ.order_move(champ.spawn_point)
 	return true

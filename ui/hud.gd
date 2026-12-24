@@ -1271,6 +1271,9 @@ func _connect_team_systems() -> void:
 	ts.cell_spent.connect(func(who, action):
 		if who.team == Game.viewer_team():
 			notice(TeamCells.spent_notice(who, action), TeamCells.color("signal" if action == "plant" else "power")))
+	ts.cell_missed.connect(func(who, kind):
+		if who == Game.player:
+			notice(TeamCells.missed_notice(kind), TeamCells.color(kind)))
 	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 

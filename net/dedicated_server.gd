@@ -1062,6 +1062,7 @@ func attach_world(w) -> void:
 				_notice_all(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 		ts.cell_stored.connect(func(t, kind, count, kept): _notice_team(t, TeamCells.stored_notice(kind, count, kept), TeamCells.color(kind)))
 		ts.cell_spent.connect(func(who, action): _notice_team(who.team, TeamCells.spent_notice(who, action), TeamCells.color("signal" if action == "plant" else "power")))
+		ts.cell_missed.connect(func(who, kind): _notice_champ(who, TeamCells.missed_notice(kind), TeamCells.color(kind)))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.siege_started.connect(func(t): _notice_all(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
@@ -3933,6 +3934,13 @@ func _props_for_watcher(sp: Dictionary, props: Dictionary) -> Dictionary:
 func _notice_team(team: int, text: String, color: Color) -> void:
 	for peer_id in _team_peers(team):
 		_notice.rpc_id(peer_id, text, color)
+
+
+## A notice only the player of `champ` gets.
+func _notice_champ(champ, text: String, color: Color) -> void:
+	for peer_id in _team_peers(champ.team):
+		if _peers[peer_id].champ == champ:
+			_notice.rpc_id(peer_id, text, color)
 
 
 func _notice_all(text: String, color: Color) -> void:
