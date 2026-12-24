@@ -43,6 +43,14 @@ func run() error {
 	if key := strings.TrimSpace(os.Getenv("RANKED_LOBBY_KEY")); key != "" {
 		fields["ranked_lobby_key"] = key
 	}
+	// Lets the account service rent extra match servers (extra_servers.go).
+	if key := strings.TrimSpace(os.Getenv("VULTR_API_KEY")); key != "" {
+		fields["vultr_api_key"] = key
+	}
+	// Where those servers download their setup and builds, once the repository is private.
+	if files := strings.TrimSpace(os.Getenv("SERVER_FILES")); files != "" {
+		fields["server_files"] = files
+	}
 	plain, e := json.Marshal(fields)
 	if e != nil {
 		return e

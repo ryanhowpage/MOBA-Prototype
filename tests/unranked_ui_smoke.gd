@@ -90,6 +90,8 @@ func _run() -> void:
 	await _shot("queued")
 	_give(answer({"queue": queued}, {"server_free": false}))
 	_check(screen._status.text.contains("server is busy"), "a busy server is no secret")
+	_give(answer({"queue": queued}, {"server_free": false, "server_starting": true}))
+	_check(screen._status.text.contains("another one is starting"), "players hear that an extra server is on its way (%s)" % screen._status.text)
 	screen.close()
 	await _frames(3)
 	_check(overlay._bar.visible and overlay._bar_text.text.begins_with("In Unranked Queue 1:0") and not overlay._bar_decline.visible, "the queue bar shows elsewhere (%s)" % overlay._bar_text.text)

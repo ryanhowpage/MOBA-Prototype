@@ -101,6 +101,7 @@ type rankedRules struct {
 			ForgetDays   int64   `json:"forget_days"`
 		}
 	}
+	Extra   extraRules `json:"extra_servers"`
 	Rewards struct {
 		MinMatches int                       `json:"min_matches"`
 		ByRank     map[string][]rankedReward `json:"by_rank"`
@@ -120,6 +121,9 @@ func loadRanked(raw []byte) (*rankedRules, error) {
 	r.zone = zone
 	if len(r.Ranks) < 2 || r.Season.Number < 1 || r.Rating.PerSD <= 0 || r.Rating.Floor <= 0 || r.StepPoints <= 0 || len(r.Leaver.BansMinutes) == 0 || len(r.Unranked.Leaver.WaitsMinutes) == 0 || r.Unranked.Party < 1 || r.Unranked.Party > 5 || r.Unranked.MinPlayers < 1 || r.Hours.From >= r.Hours.To || r.Hours.To > 24 {
 		return nil, errors.New("invalid ranked numbers")
+	}
+	if e := r.Extra.check(); e != nil {
+		return nil, e
 	}
 	for i, rank := range r.Ranks {
 		if rank.ID == "" || i > 0 && rank.From <= r.Ranks[i-1].From {
