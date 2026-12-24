@@ -829,6 +829,9 @@ static func _configure_transport(peer: ENetMultiplayerPeer) -> void:
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
+	if not comp.restore_event_series(3 if map_id == MatchSetup.MAP_DELTA else 2):
+		push_error("DedicatedServer: invalid event series options")
+		return ERR_INVALID_PARAMETER
 	# An old lobby can race the default server or a departing unit's
 	# ExecStopPost. Decline that extra before it binds or reports ready.
 	if single_match_box(OS.get_executable_path(), status_file) and extra_match_port(port):
@@ -1219,6 +1222,14 @@ func _abandoned_tournament(now: int) -> bool:
 		and _referees.is_empty() and now - _occupied_ms >= EMPTY_TOURNAMENT_GRACE_MS
 
 
+func _idle_exit_seconds() -> int:
+	if idle_timeout <= 0 or _human_count() > 0 or not _spectators.is_empty() or not _referees.is_empty() or not _held_seats.is_empty():
+		return 0
+	if comp.event_match != "" and comp.series_over:
+		return mini(60, idle_timeout) if _pending.is_empty() else 0
+	return idle_timeout
+
+
 func _process(delta: float) -> void:
 	if not is_server:
 		_flush()
@@ -1248,9 +1259,11 @@ func _process(delta: float) -> void:
 		if now - _occupied_ms >= 1000 and _pending.is_empty():
 			print("DedicatedServer: drained, exiting")
 			_quit_clean()
-	elif idle_timeout > 0 and now - _occupied_ms >= idle_timeout * 1000:
-		print("DedicatedServer: idle for %d s, exiting" % idle_timeout)
-		_quit_clean()
+	else:
+		var timeout := _idle_exit_seconds()
+		if timeout > 0 and now - _occupied_ms >= timeout * 1000:
+			print("DedicatedServer: idle for %d s, exiting" % timeout)
+			_quit_clean()
 	# The queue sends players here once the status is out, so not before the
 	# server knows who they are.
 	if status_file != "" and (ranked == null or ranked.is_loaded) and (now >= _status_due or phase != _reported_phase):
@@ -1722,7 +1735,7 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 
 
 func _swap_sides() -> void:
-	for sides in [_seats, comp.team_names, comp.series_wins, comp.used_voyagers, comp.pauses_used, comp.pause_seconds_used]:
+	for sides in [_seats, comp.team_names, comp.series_wins, comp.start_wins, comp.used_voyagers, comp.pauses_used, comp.pause_seconds_used]:
 		var blue = sides[0]
 		sides[0] = sides[1]
 		sides[1] = blue
@@ -4455,6 +4468,8 @@ func _on_match_ended(team: int) -> void:
 		_reel = _rec.reel
 		_reel.start(_rec.path)
 	var series_line := comp.on_match_won(team, _match_picks)
+	if comp.event_match != "" and comp.series_over:
+		restart_idle_clock()
 	if series_line != "":
 		_notice_everyone(series_line, Game.team_color(team))
 	var result_rows := rows.duplicate(true)
@@ -4646,7 +4661,7 @@ func _back_to_lobby() -> void:
 	_watch_series = _watch_series and not comp.series_over and _human_count() == 0 and not _spectators.is_empty()
 	_watch_bots = _watch_series
 	if _watch_bots:
-		print("DedicatedServer: Watch Bots series continues (game %d)" % (comp.series_wins.reduce(func(a, b): return a + b, 0) + 1))
+		print("DedicatedServer: Watch Bots series continues (game %d)" % (comp.games_played + 1))
 	_restore_empty_lobby()
 	_update_countdown()
 	get_tree().reload_current_scene()

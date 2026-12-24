@@ -198,7 +198,10 @@ It never shares a machine with LIVE or DEV.
 - **Settings:** `event.env` lives in the repository and replaces the box's
   copy whenever `cloud-init-event.sh` runs (as root, it is safe to rerun).
   `LOBBY_MAX_MATCHES` in it becomes `MAX_MATCHES` in `/etc/moba/lobby.env`;
-  it starts at 6 (one match per vCPU, two spare) until the capacity test.
+  it allows 10 processes. Four finished Cup lobbies can drain while four
+  new games play alongside the default match, with one slot spare. The 16
+  extra UDP ports cover the nine possible extra processes. A finished event
+  series closes after 60 seconds empty. Unfinished series keep the normal timeout.
 - **Capacity test:** first boot puts `server_capacity.sh` in
   `/home/moba`. With no players on the box:
 
@@ -206,9 +209,9 @@ It never shares a machine with LIVE or DEV.
   sudo -u moba bash -c 'cd ~ && bash server_capacity.sh --max 10 --out ~/capacity.json'
   ```
 
-  Set `LOBBY_MAX_MATCHES` in `event.env` to the CAPACITY_BOTS_ONLY result
-  minus one (headroom for real players and spectators), merge, and rerun
-  `cloud-init-event.sh` as root on the box.
+  Check the result against the number of simultaneous live games, allowing
+  headroom for players and spectators. The process cap also includes idle
+  lobbies between rounds.
 - **Replays:** `event.env` records every match and shares the newest 500
   on TCP 7777.
 
