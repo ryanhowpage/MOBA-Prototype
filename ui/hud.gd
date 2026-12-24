@@ -87,12 +87,12 @@ func _ready() -> void:
 	_talents = TalentPicker.new()
 	_talents.champ = champ
 	add_child(_talents)
-	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -8 - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -8)
+	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -8, 16 + TalentPicker.WIDTH, -8)
 	# Leftover skill points buy stats, in the same spot (never both at once).
 	_stat_points = StatPointPicker.new()
 	_stat_points.champ = champ
 	add_child(_stat_points)
-	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -8 - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -8)
+	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -8, 16 + TalentPicker.WIDTH, -8)
 
 	_items = InventoryBar.new()
 	_items.champ = champ

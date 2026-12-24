@@ -30,7 +30,7 @@ const DATA_DIR := "res://data/"
 const CARD_SIZE := Vector2(178, 0)
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
-const GRID_VISIBLE_ROWS := 2
+const GRID_VISIBLE_ROWS := 3
 ## Space kept free on each side of the Bots rows.
 const BOTS_MARGIN := 16.0
 ## Windows shorter than this get tighter gaps between sections.
@@ -313,7 +313,7 @@ func _build() -> void:
 
 ## Fits the screen to the window (1280x720 and up): as many card columns
 ## as fit across (up to GRID_COLUMNS), bot pickers side by side or stacked,
-## and the champion window two rows tall, or one if the screen is short.
+## and the champion window up to three rows tall, fewer if the screen is short.
 ## Runs on start and whenever the window is resized.
 func _layout() -> void:
 	if _grid == null or _cards.is_empty():
@@ -342,15 +342,18 @@ func _layout() -> void:
 	# Short windows (720p): tighter gaps between sections so Start stays on screen.
 	_col.add_theme_constant_override("separation", 6 if win.y < SHORT_WINDOW_H else 10)
 	_size_grid_window(card_w, card_h)
-	# Too tall for the window with two rows of cards: show one.
-	await get_tree().process_frame
-	var tall: float = _col.get_combined_minimum_size().y
-	var rows := _visible_rows
-	if _visible_rows > 1 and tall > win.y:
-		rows = 1
-	elif _visible_rows == 1 and tall + card_h + _grid.get_theme_constant("v_separation") <= win.y:
-		rows = GRID_VISIBLE_ROWS
-	if rows != _visible_rows:
+	# Too tall for the window: show a row of cards fewer, down to one. Room
+	# to spare: a row more, up to GRID_VISIBLE_ROWS.
+	for i in GRID_VISIBLE_ROWS - 1:
+		await get_tree().process_frame
+		var tall: float = _col.get_combined_minimum_size().y
+		var rows := _visible_rows
+		if tall > win.y:
+			rows = maxi(1, _visible_rows - 1)
+		elif tall + card_h + _grid.get_theme_constant("v_separation") <= win.y:
+			rows = mini(GRID_VISIBLE_ROWS, _visible_rows + 1)
+		if rows == _visible_rows:
+			break
 		_visible_rows = rows
 		_size_grid_window(card_w, card_h)
 
@@ -381,14 +384,24 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	card.add_child(box)
 
 	var swatch := VoyagerSwatch.of(d)
-	swatch.custom_minimum_size = Vector2(0, 16)
+	swatch.custom_minimum_size = Vector2(0, 5)
 	box.add_child(swatch)
 
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(head)
+	head.add_child(VoyagerSwatch.face(d, 46))
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(names)
 	var name_label := DarkRelay.label(d.display_name, 19)
-	box.add_child(name_label)
-	var cls := DarkRelay.label("%s · %s" % [d.champion_class, d.faction], 13)
+	names.add_child(name_label)
+	var cls := DarkRelay.label("%s · %s" % [d.champion_class, d.faction], 11)
 	cls.add_theme_color_override("font_color", COL_DIM)
-	box.add_child(cls)
+	names.add_child(cls)
 
 	# Abilities are on the hover card (scroll to step through), which keeps
 	# the cards short enough for the bot and relic rows to fit below.

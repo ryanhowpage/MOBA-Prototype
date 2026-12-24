@@ -27,6 +27,18 @@ static func of(d) -> VoyagerSwatch:
 	return s
 
 
+## Voyager `d`'s portrait, `side` pixels square, for cards and lists.
+static func face(d, side: int) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = AbilityIcons.small(AbilityIcons.portrait(d), side)
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.custom_minimum_size = Vector2(side, side)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, color)

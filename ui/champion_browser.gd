@@ -242,6 +242,7 @@ func _make_row(i: int, d: ChampionData) -> PanelContainer:
 	var swatch := VoyagerSwatch.of(d)
 	swatch.custom_minimum_size = Vector2(6, 0)
 	line.add_child(swatch)
+	line.add_child(VoyagerSwatch.face(d, 36))
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
 	names.mouse_filter = Control.MOUSE_FILTER_IGNORE

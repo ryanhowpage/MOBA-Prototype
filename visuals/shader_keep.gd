@@ -13,7 +13,7 @@ extends RefCounted
 ## most one material per distinct feature set (a hundred or so), not one per
 ## effect.
 ##
-## MatchLoading.warm starts it (rendered clients only; headless servers and
+## EffectWarmup starts it (rendered clients only; headless servers and
 ## tests never draw).
 
 ## Feature-set key -> the one material kept for it.

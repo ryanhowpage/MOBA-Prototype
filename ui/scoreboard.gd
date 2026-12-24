@@ -33,6 +33,7 @@ var champ = null
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Draw over the rest of the HUD (the controls reminder, the item bar).
 	z_index = 10
@@ -237,11 +238,13 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	if me:
 		draw_rect(Rect2(6, y, size.x - 12, ROW_H), Color(1, 1, 1, 0.07))
 	var base := y + 22
-	draw_circle(Vector2(COLS[0] + 8, y + ROW_H / 2.0), 7.0, col)
+	var face := Rect2(COLS[0] - 2, y + (ROW_H - 24.0) / 2.0, 24, 24)
+	draw_texture_rect(AbilityIcons.face(c.data), face, false, Color.WHITE if c.alive else Color(0.36, 0.36, 0.42))
+	draw_rect(face, col, false, 1.5)
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
-	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
+	draw_string(font, Vector2(COLS[0] + 30, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
 	var sub: String = c.data.champion_class if c.alive else "respawn %d" % int(ceilf(c.respawn_left))
-	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
+	var sub_x: float = COLS[0] + 30 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:

@@ -87,6 +87,7 @@ func _boot() -> void:
 		return
 	Game.world = self
 	FxDirector.attach(self, true)
+	EffectWarmup.attach(self)
 	_build_environment()
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any

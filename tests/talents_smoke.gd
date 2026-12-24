@@ -300,7 +300,7 @@ func _check_match() -> void:
 	coil.talent_picks.erase(25)
 	coil.skill_points = 1
 	await _frames(2)
-	_check(picker.visible and picker._texts[0].text == coil.talent_tiers()[3].options[0].description, "the talent picker shows what each option does")
+	_check(picker.visible and picker._cards[0].body == coil.talent_tiers()[3].options[0].description, "the talent picker shows what each option does")
 	picker.queue_free()
 
 	print("\n== Online")

@@ -40,7 +40,7 @@ const COL_DISCORD := Color("8EA1FF")
 ## The game's website (the Relay logo button opposite the Discord button).
 const WEBSITE_URL := "https://relaymoba.com"
 ## The logo fills most of its square (its ring has a soft glow at the edge).
-const WEBSITE_ICON := 40
+const WEBSITE_ICON := 28
 ## The Discord button is a square as tall as the menu buttons, with the icon inside.
 const DISCORD_SIZE := 48
 const DISCORD_ICON := 28
