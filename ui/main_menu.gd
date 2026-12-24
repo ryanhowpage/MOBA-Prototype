@@ -105,8 +105,8 @@ var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
 var _space: MenuSpaceFX
 var _title: TextureRect
-## The small "BETA" tag under the logo (BETA client only), else null.
-var _beta_tag: Label = null
+## The small "ALPHA" tag under the logo (ALPHA client only), else null.
+var _alpha_tag: Label = null
 
 
 func _ready() -> void:
@@ -169,19 +169,19 @@ func _build() -> void:
 	title.resized.connect(_on_title_resized)
 	col.add_child(title)
 	_space.ring_from = title
-	if String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA"):
-		_beta_tag = Label.new()
-		_beta_tag.name = "BetaTag"
-		_beta_tag.text = "B E T A"
-		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_beta_tag.add_theme_font_size_override("font_size", 16)
-		_beta_tag.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-		_beta_tag.add_theme_color_override("font_outline_color", DarkRelay.VOID)
-		_beta_tag.add_theme_constant_override("outline_size", 6)
-		col.add_child(_beta_tag)
+	if String(ProjectSettings.get_setting("application/config/name", "")).ends_with("ALPHA"):
+		_alpha_tag = Label.new()
+		_alpha_tag.name = "AlphaTag"
+		_alpha_tag.text = "A L P H A"
+		_alpha_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_alpha_tag.add_theme_font_size_override("font_size", 16)
+		_alpha_tag.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+		_alpha_tag.add_theme_color_override("font_outline_color", DarkRelay.VOID)
+		_alpha_tag.add_theme_constant_override("outline_size", 6)
+		col.add_child(_alpha_tag)
 	if first_menu:
 		# Opacity only: the logo keeps its place from the first frame.
-		for n: Control in [title, _beta_tag]:
+		for n: Control in [title, _alpha_tag]:
 			if n != null:
 				n.modulate.a = 0.0
 				create_tween().tween_property(n, "modulate:a", 1.0, LOGO_FADE).set_delay(0.25).set_trans(Tween.TRANS_SINE)

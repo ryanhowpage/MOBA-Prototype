@@ -2,6 +2,17 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-24",
+			"title": "ALPHA: the current graphics, on the original 24 Voyagers",
+			"notes": [
+				"New look for every Voyager, minion, monster, tower, ability effect and icon, and for all three maps, matching the current game.",
+				"The HUD, talent cards, scoreboard, minimap and Voyager select have the current look, with Voyager portraits.",
+				"The roster is back to the original 24 Voyagers.",
+				"Kits, items, map layouts, rules and sounds have not changed.",
+				"ALPHA keeps its own settings, separate from the main game's."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "Main menu: website button shows the Relay logo",
 			"notes": [
