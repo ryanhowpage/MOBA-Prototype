@@ -176,7 +176,15 @@ func _ready() -> void:
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
-	_help.modulate = Color(1, 1, 1, 0.75)
+	# A dark plate behind it, so it reads over the pale lanes too.
+	var plate := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.25), 1, 6)
+	plate.bg_color = Color(DarkRelay.UI_BG, 0.72)
+	plate.content_margin_left = 10
+	plate.content_margin_right = 10
+	plate.content_margin_top = 5
+	plate.content_margin_bottom = 6
+	_help.add_theme_stylebox_override("normal", plate)
+	_help.modulate = Color(1, 1, 1, 0.85)
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
 	_set_help_expanded(_load_help_expanded())
