@@ -2,7 +2,7 @@ extends "res://net/server_main.gd"
 ## Test-only server (tests/signal_beacon_online_server.tscn -- --quick-draft
 ## --map=prime --team-size=5 --port=N) for tests/signal_beacon_online_client.tscn:
 ## the real server, plus a Signal Cell planted for the first player who joins:
-## 3 s into the match it hands them a Signal Cell and plants it, as G does,
+## 3 s into the match it stores a Signal Cell for their team and plants it, as G does,
 ## 25 m toward the map's middle (out of their own sight).
 
 
@@ -29,15 +29,14 @@ func _plant() -> void:
 	var ts = Game.team_systems
 	if ts == null or not is_instance_valid(champ):
 		return
-	var cell: RelayCell = ts.spawn_cell("signal", champ.global_position)
-	cell.carry(champ)
+	ts.store_cell("signal", champ, champ.global_position)
 	# Plant it away from the player, where only the beacon sees.
 	var toward: Vector3 = -champ.global_position
 	toward.y = 0.0
 	var spot := Game.clamp_to_map(champ.global_position + toward.normalized() * 25.0)
 	var at: Vector3 = champ.global_position
 	champ.global_position = spot
-	ts._finish_plant(champ, cell)
+	ts._finish_plant(champ)
 	champ.global_position = at
 	champ._last_pos = at
 	print("TEST SERVER: planted a Signal beacon at %s" % spot)

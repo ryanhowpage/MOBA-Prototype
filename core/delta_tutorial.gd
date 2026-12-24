@@ -299,20 +299,16 @@ func _process(delta: float) -> void:
 			if _marks.all(func(m: Dictionary) -> bool: return m.done):
 				_complete_step()
 		"cell":
-			_keep_cells()
-			if _carries_cell():
+			if TeamCells.stored(BLUE, "power") > 0:
 				_complete_step()
-			elif not _camp.is_alive() and Game.team_systems.cells.is_empty():
-				# The cell was used up some other way: the camp comes back.
+			elif not _camp.is_alive():
+				# Another team took the cell: the camp comes back.
 				_camp_empty += delta
 				if _camp_empty >= 1.0:
 					_respawn_camp()
 		"rebuild":
-			_keep_cells()
 			if ruin == null or ruin.has_tower():
 				_complete_step()
-			elif player.alive and not player.is_channeling():
-				_hold_cell()
 		"talent":
 			if player.open_talent_tier() == null:
 				_complete_step()
@@ -359,15 +355,8 @@ func _goal() -> Variant:
 					at = m.at
 		"cell":
 			at = _camp.global_position
-			var dropped = _loose_cell()
-			if dropped != null:
-				at = dropped.global_position
 		"rebuild":
-			# If you fall, the cell stays where you dropped it.
-			var dropped = _loose_cell()
-			if dropped != null:
-				at = dropped.global_position
-			elif is_instance_valid(ruin):
+			if is_instance_valid(ruin):
 				at = ruin.global_position
 		"reactor":
 			at = _reactor().global_position
@@ -386,8 +375,8 @@ func _goal() -> Variant:
 func _card_top() -> float:
 	if _match_hud == null or _match_hud._objectives == null:
 		return 0.0
-	var rows: int = _match_hud._objectives.entries().size()
-	return 0.0 if rows == 0 else 8.0 + 26.0 + rows * ObjectiveTimersPanel.ROW_H + DarkRelay.SP_2
+	var tall: float = _match_hud._objectives.height()
+	return 0.0 if tall == 0.0 else 8.0 + tall + DarkRelay.SP_2
 
 
 func _show_checks() -> void:
@@ -419,29 +408,8 @@ func _clock_to(seconds: float) -> void:
 
 # ------------------------------------------------------------ relay cell
 
-func _carries_cell() -> bool:
-	return is_instance_valid(player.carried_cell) and player.carried_cell.kind == "power"
-
-
-## The Power Cell lying on the ground, or null.
-func _loose_cell():
-	for c in Game.team_systems.cells:
-		if is_instance_valid(c) and c.kind == "power" and c.carrier == null:
-			return c
-	return null
-
-
 func _clear_cells() -> void:
-	for c in Game.team_systems.cells.duplicate():
-		if is_instance_valid(c):
-			c.consume()
-
-
-## A cell doesn't fade while its steps run.
-func _keep_cells() -> void:
-	for c in Game.team_systems.cells:
-		if is_instance_valid(c):
-			c.time_left = c.rules.cell_lifetime
+	Game.pool.set_cell_counts(BLUE, [0, 0])
 
 
 func _respawn_camp() -> void:
@@ -451,14 +419,10 @@ func _respawn_camp() -> void:
 	_camp._timer = _camp.data.respawn_seconds
 
 
-## Hands the player a Power Cell when none is left (the step before was
-## skipped, or the cell went into a standing tower or the fountain).
+## Stores a Power Cell when there is none (the step before was skipped).
 func _hold_cell() -> void:
-	if _carries_cell() or Game.team_systems.cells.any(func(c) -> bool: return is_instance_valid(c) and c.kind == "power"):
-		return
-	if is_instance_valid(player.carried_cell):
-		player.carried_cell.consume()
-	Game.team_systems.spawn_cell("power", player.global_position).carry(player)
+	if TeamCells.stored(BLUE, "power") == 0:
+		Game.pool.store_cell(BLUE, "power", player)
 
 
 ## Spending the point on an ability can't lock the talent step.

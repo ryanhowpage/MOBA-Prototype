@@ -1058,6 +1058,8 @@ func attach_world(w) -> void:
 				_notice_all(TeamSystems.gate_timeout_notice(), ThreeLaneMap.PIT_GLOW)
 			else:
 				_notice_all(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
+		ts.cell_stored.connect(func(t, kind, count, kept): _notice_team(t, TeamCells.stored_notice(kind, count, kept), TeamCells.color(kind)))
+		ts.cell_spent.connect(func(who, action): _notice_team(who.team, TeamCells.spent_notice(who, action), TeamCells.color("signal" if action == "plant" else "power")))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.siege_started.connect(func(t): _notice_all(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
@@ -3461,6 +3463,8 @@ func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Diction
 		"move_speed": c.current_move_speed(),
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
+		# Stored Power and Signal Cells. Additive: older clients ignore it.
+		"cells": Game.pool.cell_counts(c.team) if Game.pool != null else [],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"breach_surges": shared.breach_surges, "reactor_effects": shared.reactor_effects,
@@ -3812,20 +3816,6 @@ func _props_state() -> Dictionary:
 	var drop := []
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
-	# Relay cells: [x, z, kind (0 power, 1 signal), seconds left, carrier net
-	# id or 0, carrier team or -1]. Spectators get all of them; _props_for
-	# keeps a player's to carried cells (carriers show to enemies, as offline)
-	# and ground cells their team can see.
-	var cells := []
-	for c in ts.cells:
-		if not is_instance_valid(c):
-			continue
-		var carrier_id := 0
-		var carrier_team := -1
-		if c.carrier != null and is_instance_valid(c.carrier):
-			carrier_id = _id_of(c.carrier)
-			carrier_team = c.carrier.team
-		cells.append([c.global_position.x, c.global_position.z, 0 if c.kind == "power" else 1, c.time_left, carrier_id, carrier_team])
 	var koi := []
 	for c in Game.map_info.get("koi", []):
 		koi.append([c.owner_team, c.current_until, c.beacon_until, c.death_spot])
@@ -3834,7 +3824,7 @@ func _props_state() -> Dictionary:
 	var repair := []
 	for n in Game.map_info.get("repair_nodes", []):
 		repair.append(n.ready_at if is_instance_valid(n) else 0.0)
-	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair, "reactor_marks": _reactor_marks()}
+	return {"ruins": ruins, "drop": drop, "koi": koi, "repair": repair, "reactor_marks": _reactor_marks()}
 
 
 ## Reactor Strain Loud Engine: Voyagers enemies see on their minimap only,
@@ -3891,12 +3881,10 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	if Game.is_eliminated(champ.team):
 		return _props_for_watcher(peer, props)
 	var out := props
-	if props.has("cells"):
+	var drop: Array = props.get("drop", [])
+	if not drop.is_empty() and not _point_seen(champ.team, Vector3(drop[0], 0, drop[1])):
 		out = props.duplicate()
-		out["cells"] = _cells_seen(champ.team, props["cells"])
-		var drop: Array = props.get("drop", [])
-		if not drop.is_empty() and not _point_seen(champ.team, Vector3(drop[0], 0, drop[1])):
-			out["drop"] = []
+		out["drop"] = []
 	if props.has("repair"):
 		if out == props:
 			out = props.duplicate()
@@ -3939,23 +3927,10 @@ func _props_for_watcher(sp: Dictionary, props: Dictionary) -> Dictionary:
 	return out
 
 
-## The relay cell rows (_props_state) `team` may know about: every carried
-## cell (a carrier shows on the enemy minimap) and ground cells it can see.
-func _cells_seen(team: int, rows: Array) -> Array:
-	var seen := []
-	for row in rows:
-		if int(row[4]) == 0:
-			if _point_seen(team, Vector3(row[0], 0.0, row[1])):
-				seen.append(row)
-			continue
-		var carrier = _units_by_id.get(row[4])
-		if int(row[5]) == team or (is_instance_valid(carrier) and Game.can_see(team, carrier)):
-			seen.append(row)
-		else:
-			var hidden: Array = row.duplicate()
-			hidden[4] = 0
-			seen.append(hidden)
-	return seen
+## A notice only `team`'s players get.
+func _notice_team(team: int, text: String, color: Color) -> void:
+	for peer_id in _team_peers(team):
+		_notice.rpc_id(peer_id, text, color)
 
 
 func _notice_all(text: String, color: Color) -> void:
@@ -4289,7 +4264,7 @@ func _collect_effects() -> Array:
 	_live_effects = live
 	for ev in _new_fx_events:
 		var u = ev.get("unit")
-		var team := int(ev.get("team", -1)) if ev.e in FxCatalog.CALLDOWNS else -1
+		var team := int(ev.get("team", -1)) if ev.e in FxCatalog.CALLDOWNS or ev.e == "cell_stored" else -1
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
@@ -5093,9 +5068,11 @@ func _spectator_to_player(peer_id: int, seat: Array) -> void:
 func _watch_state() -> Dictionary:
 	var pool := []
 	var unlocked := []
+	var cells := []
 	for t in Game.TEAMS.size():
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
+		cells.append(Game.pool.cell_counts(t) if Game.pool != null else [])
 	var reveals := {}
 	var respawns := {}
 	var voyagers := {}
@@ -5683,7 +5660,7 @@ func rpc_forge_pick(index: int) -> void:
 		c.order_forge_pick(index)
 
 
-## G: recapture a ruin or pick up the salvage (5v5). The answer comes back
+## G: recapture a ruin, use a stored relay cell or pick up the salvage. The answer comes back
 ## as a notice when it didn't work.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_interact() -> void:
@@ -5694,7 +5671,7 @@ func rpc_interact() -> void:
 		return
 	var why := "Nothing to interact with here"
 	if Game.team_systems != null:
-		why = Game.team_systems.interact_notice(c)
+		why = Game.team_systems.interact(c)
 	if why != "":
 		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 

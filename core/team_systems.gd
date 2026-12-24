@@ -30,14 +30,17 @@ signal gate_fight_ended(winner)
 ## A neutral objective is coming up in TeamRules.objective_warning_seconds:
 ## `kind` is "drones" or "gate". See soon_notice().
 signal objective_soon(kind)
+## `team` cleared a major camp: its cell is stored, or lost (`kept` false) if
+## the store is full. `count` is how many of that kind it has now.
+signal cell_stored(team, kind, count, kept)
+## `champ` spent one of its team's cells (`action`: TeamCells.action_at).
+signal cell_spent(champ, action)
 ## `team` won a late Relay gate fight and starts the Leviathan siege.
 signal siege_started(team)
 
 var rules: TeamRules
 var lesson_ruin: TowerRuin = null
 var ruins: Array = []
-## Relay cells on the map (on the ground or carried).
-var cells: Array = []
 ## Planted Signal Cell beacons.
 var beacons: Array = []
 
@@ -403,38 +406,29 @@ func nearest_ruin(p: Vector3, max_dist: float, empty_only := false):
 	return best
 
 
-## G: interact with what's nearest to `champ`. Returns a message for the HUD
-## ("" when something started).
-func interact_notice(champ) -> String:
-	var power: bool = is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power"
-	var result := interact(champ)
-	if result == "" and power and champ.carried_cell == null:
-		return "Power Cell cashed in for team gold" if champ.at_fountain() else "Allied tower overloaded"
-	return result
-
-
+## G: interact with what's nearest to `champ`: salvage, then a stored Power
+## Cell where one works, then a ruin for gold, then a stored Signal Cell.
+## Returns why not, or "" when it worked or started.
 func interact(champ) -> String:
 	if not champ.can_start_interaction():
 		return "Cannot interact right now"
-	if champ.carried_cell != null and is_instance_valid(champ.carried_cell):
-		return use_cell(champ)
-	var cell = nearest_cell(champ.global_position, rules.cell_pickup_range + champ.radius, champ.team)
-	if cell != null:
-		if not champ.start_channel(rules.cell_pickup_channel, "Picking up", _finish_cell_pickup.bind(champ, cell)):
-			return "Can't pick it up right now"
-		return ""
 	if drop != null and is_instance_valid(drop):
 		if Game.flat_dist(champ.global_position, drop.global_position) <= rules.drop_pickup_range + champ.radius:
 			var why_drop: String = drop.why_cannot_pick_up(champ)
 			if why_drop == "":
 				drop.start_pickup(champ)
 			return why_drop
+	var action := TeamCells.action_at(champ)
+	if not action.is_empty():
+		return use_cell(champ, action)
 	var r = nearest_ruin(champ.global_position, rules.recapture_range + champ.radius)
 	if r != null:
 		var why: String = r.why_cannot_recapture(champ)
 		if why == "":
 			r.start_recapture(champ)
 		return why
+	if TeamCells.stored(champ.team, "power") > 0:
+		return "Use a Power Cell at a ruin, an allied tower or your fountain"
 	return "Nothing to interact with here"
 
 
@@ -496,8 +490,6 @@ func why_cannot_teleport(champ) -> String:
 		return "Base teleport opens when the second Salvage drone pack spawns"
 	if not champ.at_fountain():
 		return "Teleport only from inside your fountain"
-	if champ.carried_cell != null:
-		return "Can't teleport while carrying a relay cell"
 	if teleport_destinations(champ.team).is_empty():
 		return "No beacon to teleport to: plant a Signal Cell" if not (rules.teleport_to_towers or rules.teleport_to_ruins) else "No teleport destination"
 	return ""
@@ -534,80 +526,61 @@ func _finish_teleport(champ, dest: Vector3, target: WeakRef) -> void:
 
 # ------------------------------------------------------------- relay cells
 
-## A major camp was cleared: its cell drops at `p`.
-func spawn_cell(kind: String, p: Vector3) -> RelayCell:
-	var c := RelayCell.new()
-	c.kind = kind
-	c.rules = rules
-	Game.world.add_child(c)
-	c.global_position = p
-	cells.append(c)
-	return c
+## `killer` cleared a major camp at `p`: its team stores the cell. Nobody
+## gets it if no team landed the last hit.
+func store_cell(kind: String, killer, p: Vector3) -> void:
+	if killer == null or not is_instance_valid(killer) or not Game.is_team(killer.team):
+		return
+	var team: int = killer.team
+	var kept := Game.pool.store_cell(team, kind, _cell_earner(killer, p))
+	if kept:
+		Game.emit_fx("cell_stored", null, p, {"team": team, "cell": kind})
+	cell_stored.emit(team, kind, TeamCells.stored(team, kind), kept)
 
 
-## The cell lying on the ground closest to `p` within `max_dist`, or null.
-func nearest_cell(p: Vector3, max_dist: float, viewer := -1):
+## The Voyager a cell counts as earned by: the killer, a pet's owner, or the
+## closest teammate when something else landed the last hit. A bot spends the
+## cells it earned and leaves the rest to its team (BotAI._use_own_cell).
+func _cell_earner(killer, p: Vector3):
+	if killer.is_pet and is_instance_valid(killer.owner_champ):
+		return killer.owner_champ
+	if killer is Champion:
+		return killer
 	var best = null
-	var best_d := max_dist
-	for c in cells:
-		if not is_instance_valid(c) or c.is_queued_for_deletion() or c.carrier != null:
-			continue
-		if viewer >= 0 and Game.vision != null and not Game.vision.point_seen(viewer, Vector2(c.global_position.x, c.global_position.z)):
-			continue
-		var d := Game.flat_dist(p, c.global_position)
-		if d <= best_d:
-			best_d = d
-			best = c
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and u.alive and u.team == killer.team \
+				and (best == null or Game.flat_dist(u.global_position, p) < Game.flat_dist(best.global_position, p)):
+			best = u
 	return best
 
 
-func _finish_cell_pickup(champ, cell) -> void:
-	if not is_instance_valid(cell) or cell.carrier != null or not champ.alive or champ.carried_cell != null:
-		return
-	if Game.flat_dist(champ.global_position, cell.global_position) > rules.cell_pickup_range + champ.radius:
-		return
-	cell.carry(champ)
-
-
-## G while carrying: use the cell where you stand. Returns "" on success.
-func use_cell(champ) -> String:
+## Spends a stored cell as `action` says (TeamCells.action_at). Returns why
+## not, or "" when it worked or its channel started. A channel spends the
+## cell when it ends, so a cancelled one costs nothing.
+func use_cell(champ, action: Dictionary) -> String:
 	if not champ.can_start_interaction():
 		return "Cannot use a cell right now"
-	var cell = champ.carried_cell
-	if cell.kind == "signal":
-		if not champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ, cell)):
-			return "Can't plant right now"
-		return ""
-	# Power Cell.
-	if is_instance_valid(lesson_ruin):
-		if lesson_ruin.why_cannot_recapture(champ, true) != "":
-			return "Use this Power Cell at the marked ruin."
-		return "" if lesson_ruin.start_recapture(champ, cell) else "Cannot rebuild right now"
-	if champ.at_fountain():
-		Game.pool.add(champ.team, rules.cell_cash_pool)
-		cell.consume()
-		return ""
-	var r = nearest_ruin(champ.global_position, rules.cell_use_range + champ.radius, true)
-	if r != null:
-		return "" if r.start_recapture(champ, cell) else r.why_cannot_recapture(champ, true)
-	var t = _allied_tower_near(champ)
-	if t != null:
-		t.apply_overload(rules.overload_seconds, rules.overload_damage_mult, rules.overload_range_mult)
-		cell.consume()
-		return ""
-	return "Use a Power Cell at a ruin, an allied tower or your fountain"
+	# The Delta lesson's cell is for its ruin only.
+	if is_instance_valid(lesson_ruin) and action.kind == "power" and action.target != lesson_ruin:
+		return "Use this Power Cell at the marked ruin."
+	match action.action:
+		"rebuild":
+			return "" if action.target.start_recapture(champ, true) else action.target.why_cannot_recapture(champ, true)
+		"plant":
+			return "" if champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ)) else "Can't plant right now"
+		"cash":
+			if Game.pool.spend_cell(champ, "power"):
+				Game.pool.add(champ.team, rules.cell_cash_pool)
+				cell_spent.emit(champ, "cash")
+		"overload":
+			if Game.pool.spend_cell(champ, "power"):
+				action.target.apply_overload(rules.overload_seconds, rules.overload_damage_mult, rules.overload_range_mult)
+				cell_spent.emit(champ, "overload")
+	return ""
 
 
-func _allied_tower_near(champ):
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u is Tower and u.team == champ.team:
-			if Game.flat_dist(u.global_position, champ.global_position) <= rules.cell_use_range + u.radius + champ.radius:
-				return u
-	return null
-
-
-func _finish_plant(champ, cell) -> void:
-	if not is_instance_valid(cell) or cell.carrier != champ:
+func _finish_plant(champ) -> void:
+	if not is_instance_valid(champ) or not champ.alive or not Game.pool.spend_cell(champ, "signal"):
 		return
 	var b := SignalBeacon.new()
 	b.configure(champ.team, rules)
@@ -615,7 +588,7 @@ func _finish_plant(champ, cell) -> void:
 	b.global_position = Vector3(champ.global_position.x, 0.0, champ.global_position.z)
 	beacons.append(b)
 	b.tree_exiting.connect(func(): beacons.erase(b), CONNECT_ONE_SHOT)
-	cell.consume()
+	cell_spent.emit(champ, "plant")
 
 
 ## Beacons `team` has standing (base-teleport destinations).
