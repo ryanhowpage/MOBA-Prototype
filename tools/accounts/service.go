@@ -50,6 +50,8 @@ type service struct {
 	signupWebhook  string
 	betaCode       string
 	rankedLobbyKey string
+	vultrAPIKey    string
+	serverFiles    string // where new servers download their setup, "" = GitHub
 	tokenCipher    cipher.AEAD
 	roleRefresh    [64]sync.Mutex
 	cup            *cup
@@ -58,6 +60,7 @@ type service struct {
 	drafts         *drafts
 	rules          *rankedRules
 	ranked         *rankedQueue
+	extra          *extraServers
 	limits         map[string]bucket
 	sweep          time.Time
 	crashes        crashSenders
@@ -117,6 +120,10 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
+	if e = s.openExtra(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if e = s.openRanked(); e != nil {
 		db.Close()
 		return nil, e
@@ -127,7 +134,7 @@ func openService(cfg config) (*service, error) {
 func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey = "", "", "", ""
+	s.secret, s.signupWebhook, s.betaCode, s.rankedLobbyKey, s.vultrAPIKey, s.serverFiles = "", "", "", "", "", ""
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -141,11 +148,17 @@ func (s *service) reloadSecrets() {
 		Webhook string `json:"signup_webhook"`
 		Code    string `json:"relay_beta_code"`
 		Lobby   string `json:"ranked_lobby_key"`
+		Vultr   string `json:"vultr_api_key"`
+		Files   string `json:"server_files"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
 		s.betaCode = strings.TrimSpace(v.Code)
 		s.rankedLobbyKey = strings.TrimSpace(v.Lobby)
+		s.vultrAPIKey = strings.TrimSpace(v.Vultr)
+		if filesAddress.MatchString(v.Files) {
+			s.serverFiles = v.Files
+		}
 		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
 			s.signupWebhook = v.Webhook
 		}
