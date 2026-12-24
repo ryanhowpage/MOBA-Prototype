@@ -141,11 +141,10 @@ func _run() -> void:
 	for i in 2:
 		major._spawn()
 		await _frames(1)
-		var before := get_tree().root.find_children("*", "RelayCell", true, false).size()
+		Game.pool.set_cell_counts(Game.TEAM_RED, [0, 0])
 		for m in major.monsters.duplicate():
 			if is_instance_valid(m) and m.alive:
 				m.die(red)
 		await _frames(1)
-		var cells := get_tree().root.find_children("*", "", true, false).filter(func(n): return n is RelayCell)
-		kinds.append(cells[cells.size() - 1].kind if cells.size() > 0 else "")
-	_check(kinds == ["power", "signal"], "red's major camp drops a Power Cell, then a Signal Cell (%s)" % str(kinds))
+		kinds.append_array(TeamCells.KINDS.filter(func(k): return TeamCells.stored(Game.TEAM_RED, k) == 1))
+	_check(kinds == ["power", "signal"], "red's major camp gives a Power Cell, then a Signal Cell (%s)" % str(kinds))

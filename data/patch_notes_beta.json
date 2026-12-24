@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-23","title":"A plan for new players' first matches; recommended talents and relics; Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
+		{"date":"2026-12-23","title":"Your team stores Power and Signal Cells; a plan for new players' first matches; recommended talents and relics; Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
+			"New: Your team now stores Power Cells and Signal Cells. Clear a major jungle camp and its cell goes straight to your team: nothing to pick up, no slower walk, no 60-second timer, and you can recall and teleport as usual. A team stores up to 2 of each, and any teammate can spend one with G. A Power Cell rebuilds a fallen tower for free, overloads an allied tower, or pays 150 team gold at your fountain. A Signal Cell plants a beacon where you stand. The top-left panel shows how many you have. Enemies can't take a stored cell, so take the camp first.",
 			"New: The Relay Spectator, a separate app for casters. It opens straight to a list of live DEV matches and recorded replays. It is still being built.",
 			"New: Approved casters watch custom and tournament matches with no delay, on a lighter feed that slows the match server less. Tournament matches can be watched live only by them and referees, and they don't need the password to watch.",
 			"New: The Relay Spectator opens a second window, the Control Window, for picking players and cameras, jumping on the map and seeing where a fight is forming. The main window stays clean for a stream. C opens it again, and F1 to F4 go to saved cameras.",

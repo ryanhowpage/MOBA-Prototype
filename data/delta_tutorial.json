@@ -10,8 +10,8 @@
 	"steps": [
 		{"id": "rivals", "title": "Meet Your Rivals", "prompt": "You play for {team:0}. {team:1} and {team:2} are both your enemies, and they fight each other too. Hold {key:scoreboard} to see all three teams."},
 		{"id": "lanes", "title": "Guard Two Lanes", "prompt": "One of your lanes leads to {team:1} and the other leads to {team:2}. Right-click to walk to the marker in each lane."},
-		{"id": "cell", "title": "Take A Relay Cell", "prompt": "Defeat the Hull crawler in your jungle. It drops a Power Cell. Stand by the cell and press {key:interact} to pick it up."},
-		{"id": "rebuild", "title": "Rebuild A Tower", "prompt": "Your outer tower has fallen. Carry the Power Cell to its ruin and press {key:interact}. The cell pays for the new tower."},
+		{"id": "cell", "title": "Earn A Power Cell", "prompt": "Defeat the Hull crawler in your jungle. Your team stores the Power Cell it holds, so there is nothing to pick up."},
+		{"id": "rebuild", "title": "Rebuild A Tower", "prompt": "Your outer tower has fallen. Go to its ruin and press {key:interact}. Your stored Power Cell pays for the new tower."},
 		{"id": "talent", "title": "Pick A Talent", "prompt": "You reached level 10. Click one of the two talents at the bottom left. Talents come at levels 10, 15, 20 and 25, and your choice lasts all match."},
 		{"id": "reactor", "title": "Capture The Reactor", "prompt": "The Reactor opens at 8:00. Stand in its ring with your allies until it fills. It only charges while no enemy Voyager is inside."},
 		{"id": "reward", "title": "Know Your Reward", "prompt": "Your whole team earned 150 gold and now earns 1 more each second. Your next four waves are stronger, and you deal 15% more damage to structures for 3 minutes. Continue skips to the next Reactor fight."},

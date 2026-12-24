@@ -407,11 +407,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif Keybinds.pressed(event, "recall"):
 		_awaiting_attack_move = false
 		_cancel_aim()
-		if is_instance_valid(champ.carried_cell):
-			if hud != null:
-				hud.notice("Cannot recall while carrying a Relay Cell")
-		else:
-			champ.start_recall()
+		champ.start_recall()
 	elif Keybinds.pressed(event, "base_teleport"):
 		_awaiting_attack_move = false
 		_cancel_aim()
@@ -432,10 +428,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif hud != null:
 			hud.notice("Base Teleport is unavailable on this map")
 	elif Keybinds.pressed(event, "interact"):
-		# 5v5: recapture a ruin or pick up a drone drop (core/team_systems.gd).
+		# Salvage, stored relay cells and ruins (core/team_systems.gd).
 		if Game.team_systems != null:
-			var why: String = Game.team_systems.interact_notice(champ)
-			if hud != null:
+			var why: String = Game.team_systems.interact(champ)
+			if hud != null and why != "":
 				hud.notice(why)
 		elif champ.has_method("order_interact"):
 			champ.order_interact()  # online: the server answers with a notice
