@@ -82,6 +82,22 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			ItemProcFx.draw(id, root, rec, sc)
 
 
+func warm_extra(target: Node3D, rec: Dictionary) -> void:
+	help(target, rec, 1.0, target, null)
+	# Skip world-space placement of hits and arrivals.
+	if _id(rec) in ItemProcFx.ON_HOLDER:
+		ItemProcFx.draw(_id(rec), target, rec, 1.0)
+	else:
+		_deck_hit(target, rec, 1.0, target, null)
+	match _id(rec):
+		"survey_drone":
+			_survey(target, rec.color, rec.accent)
+		"phase_blinker":
+			_phase_in(target, rec.color, rec.accent, 1.0)
+		"grapnel_launcher", "ion_lance":
+			acted({}, target, target, rec)
+
+
 ## The rest of the cast: where it is aimed, how far it reaches.
 func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	if not AbilityFx.viewer_sees(u):
@@ -118,9 +134,9 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			if _id(rec) == "phase_blinker" and not AbilityFx.viewer_sees(u) and (left_seen or u.get("stealthed") == true):
 				return
 			if _id(rec) == "survey_drone":
-				_survey(dest, c, a)
+				_survey(AbilityFx.spawn_root(dest, 1.7), c, a)
 			else:
-				_phase_in(dest, c, a, sc)
+				_phase_in(AbilityFx.spawn_root(dest, 1.2), c, a, sc)
 
 
 ## An effect reaching `u`: the haste, the stasis, the guard, the cleanse. It
@@ -171,6 +187,11 @@ func hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 		ItemProcFx.draw(id, on, rec, sc)
 		return
 	root.global_position.y = 0.0
+	_deck_hit(root, rec, sc, u, src)
+
+
+func _deck_hit(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
+	var id := _id(rec)
 	if id == "ion_lance":
 		_ion_hit(root, rec, sc, _way(u, src))
 	elif id == "grapnel_launcher":
@@ -333,8 +354,7 @@ func _ion_hit(root: Node3D, rec: Dictionary, sc: float, way: Vector3) -> void:
 
 
 ## The drone's arrival: a ring of light combs the ground as far as it will see.
-func _survey(at: Vector3, c: Color, a: Color) -> void:
-	var root := AbilityFx.spawn_root(at, 1.7)
+func _survey(root: Node3D, c: Color, a: Color) -> void:
 	if root == null:
 		return
 	var data := _active("survey_drone")
@@ -368,8 +388,7 @@ func _phase_out(root: Node3D, c: Color, a: Color, sc: float) -> void:
 
 
 ## ...and opens again where they come out.
-func _phase_in(at: Vector3, c: Color, a: Color, sc: float) -> void:
-	var root := AbilityFx.spawn_root(at, 1.2)
+func _phase_in(root: Node3D, c: Color, a: Color, sc: float) -> void:
 	if root == null:
 		return
 	PaneFx.up(root, PaneFx.shard(), _glass(c), PaneFx.splinters(13, Vector3(0, 1.0 * sc, 0), 0.55 * sc, 0.05), 0.6, {"fly": 1.8, "glass": 0.75})
