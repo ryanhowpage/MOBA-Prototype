@@ -1,0 +1,31 @@
+{
+ "sims": [
+  {
+   "roster_seed": 24010,
+   "swapped": false,
+   "error": "timeout"
+  },
+  {
+   "roster_seed": 24009,
+   "swapped": true,
+   "error": "timeout"
+  },
+  {
+   "roster_seed": 24009,
+   "swapped": false,
+   "error": "timeout"
+  },
+  {
+   "roster_seed": 24010,
+   "swapped": true,
+   "error": "timeout"
+  }
+ ],
+ "per_team_per_game": {},
+ "side_wins": [
+  0,
+  0
+ ],
+ "table": [],
+ "items": []
+}
