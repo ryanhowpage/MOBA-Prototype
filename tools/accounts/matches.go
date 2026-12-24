@@ -56,7 +56,7 @@ type report struct {
 }
 
 func (s *service) match(w http.ResponseWriter, r *http.Request) error {
-	if !s.cfg.servers[remote(r)] {
+	if !s.gameServer(remote(r)) {
 		return fail(403, "forbidden", "A registered game server is required.")
 	}
 	raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 512<<10))

@@ -29,6 +29,11 @@
     "missed_accept": {"wait_minutes": 1, "forget_hours": 2},
     "leaver": {"waits_minutes": [5, 15, 60, 240], "forget_days": 7}
   },
+  "extra_servers": {
+    "max": {"dev": 0, "main": 0},
+    "plan": "vhf-1c-2gb", "region": "ord", "dollars_per_hour": 0.018, "month_dollars": 10,
+    "wait_seconds": 20, "boot_minutes": 15, "lost_minutes": 5, "retry_minutes": 10, "remove_at_minute": 50
+  },
   "rewards": {
     "min_matches": 15,
     "by_rank": {
