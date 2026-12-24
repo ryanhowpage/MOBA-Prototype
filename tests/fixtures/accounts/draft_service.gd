@@ -11,6 +11,11 @@ var state := {}
 var rows: Array = []
 ## Every call as [path, data], newest last.
 var calls: Array = []
+## Frames until an answer comes, and the calls that started before the last one
+## had its answer.
+var slow := 1
+var overlaps: Array = []
+var _open := 0
 ## Forced answer: {code, data}.
 var broken := {}
 
@@ -86,7 +91,12 @@ func win(captain: int) -> void:
 
 
 func answer(method: int, path: String, data: Dictionary) -> Dictionary:
-	await Engine.get_main_loop().process_frame
+	if _open > 0:
+		overlaps.append(path)
+	_open += 1
+	for i in slow:
+		await Engine.get_main_loop().process_frame
+	_open -= 1
 	calls.append([path, data])
 	if not broken.is_empty():
 		return broken.duplicate(true)

@@ -34,6 +34,9 @@ var _drawn := ""
 ## The game shown after a draft, or -1 for the last one.
 var _shown_game := -1
 var _notice := ""
+## Actions on their way to the service: a second press would act on whatever
+## comes next.
+var _sending := {}
 var _notice_left := 0.0
 var _notice_line: Label
 var _seen_phase := ""
@@ -207,8 +210,12 @@ func _clear(page: Control) -> void:
 
 ## Sends a change. What the service answers shows for a few seconds.
 func _act(action: String, data := {}, thanks := "") -> void:
+	if _sending.has(action) and action != "invite":
+		return
+	_sending[action] = true
 	Audio.play_ui("ui_click")
 	var why: String = await drafts.act(action, data)
+	_sending.erase(action)
 	if is_inside_tree() and (why != "" or thanks != ""):
 		say(why if why != "" else thanks, why != "")
 
@@ -626,7 +633,7 @@ func _draw_turn() -> void:
 	_turn_sub.add_theme_color_override("font_color", DarkRelay.WARN if _notice != "" else DarkRelay.TEXT_2)
 	_lock.visible = drafts.me() >= 0
 	_plans.visible = drafts.me() >= 0
-	_lock.disabled = not mine or id == ""
+	_lock.disabled = not mine or id == "" or _sending.has("lock")
 	_lock.text = "%s %s" % ["Ban" if ban else "Lock In", store.by_id[id].display_name] if mine and id != "" else "Ban" if mine and ban else "Lock In"
 
 
@@ -675,7 +682,7 @@ func hover(id: String) -> void:
 
 
 func lock_in() -> void:
-	if drafts.turn() != drafts.me() or drafts.me() < 0 or board.hover == "" or _lock.disabled:
+	if drafts.turn() != drafts.me() or drafts.me() < 0 or board.hover == "" or _sending.has("lock"):
 		return
 	# Until the service answers, so a second press doesn't take the next turn.
 	_lock.disabled = true

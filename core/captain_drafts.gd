@@ -18,8 +18,9 @@ signal ended(why: String)
 const FORMATS := {"t5": "5v5 · Relay Prime", "t4": "4v4", "t3": "3v3"}
 const TIMERS := {"tournament": "Tournament", "fast": "Fast", "none": "No Timer"}
 const NO_SIGN_IN := "Sign In With Discord In The Launcher First."
-## Seconds between looks, by phase: a second while anything can happen.
-const GAPS := {"next": 2.0, "result": 2.0, "done": 10.0}
+## Seconds between looks, by phase: a second while anything can happen. The
+## service counts someone as gone after 10 without one (draftAwayMs).
+const GAPS := {"next": 2.0, "result": 2.0, "done": 5.0}
 const GAP := 1.0
 const REPLY_LIMIT := 65536
 
@@ -42,7 +43,12 @@ var hover := ""
 var stand_in := Callable()
 
 var _wait := 0.0
+## A look is on its way.
 var _busy := false
+## Changes on their way, and whether the last leave still is. Every call opens
+## its own connection, so calls that must arrive in order wait for each other.
+var _acting := 0
+var _leaving := false
 var _told := ""
 ## Calls are numbered so a slow, older answer never replaces a newer one.
 var _sent := 0
@@ -56,7 +62,7 @@ func _process(delta: float) -> void:
 	if code == "":
 		return
 	_wait -= delta
-	if not _busy and (_wait <= 0.0 or _told != hover):
+	if not _busy and _acting == 0 and (_wait <= 0.0 or _told != hover):
 		look()
 
 
@@ -144,6 +150,7 @@ static func series_name(best: int, fearless: bool) -> String:
 
 ## Reads the player's own drafts. Returns "" or what to tell them.
 func look_up() -> String:
+	await _left()
 	var reply := await _request(HTTPClient.METHOD_GET, "", {})
 	if reply.code != 200 or not reply.data is Dictionary or not reply.data.get("drafts") is Array:
 		return _why(reply)
@@ -167,6 +174,7 @@ func join(with_code: String) -> String:
 func _open(path: String, data: Dictionary) -> String:
 	if not AccountSession.signed_in() and not stand_in.is_valid():
 		return NO_SIGN_IN
+	await _left()
 	var reply := await _request(HTTPClient.METHOD_POST, path, data)
 	if not _good(reply):
 		return _why(reply)
@@ -225,7 +233,9 @@ func act(action: String, data := {}) -> String:
 	_sent += 1
 	var number := _sent
 	var asked := code
+	_acting += 1
 	var reply := await _request(HTTPClient.METHOD_POST, "/%s/%s" % [code, action], data)
+	_acting -= 1
 	if asked != code:
 		return ""
 	if not _good(reply):
@@ -240,10 +250,22 @@ func act(action: String, data := {}) -> String:
 
 ## Leaves the draft. The code brings a captain back.
 func leave() -> void:
+	if code == "":
+		return
 	var left := code
+	_leaving = true
 	_close("")
-	if left != "":
-		await _request(HTTPClient.METHOD_POST, "/%s/leave" % left, {})
+	# A look that arrived after this would keep the player "here".
+	while _busy or _acting > 0:
+		await get_tree().process_frame
+	await _request(HTTPClient.METHOD_POST, "/%s/leave" % left, {})
+	_leaving = false
+
+
+## Waits until the service has heard about the last leave.
+func _left() -> void:
+	while _leaving:
+		await get_tree().process_frame
 
 
 func _close(why: String) -> void:

@@ -135,7 +135,15 @@ func _run() -> void:
 	await _look()
 	_check(_service.calls[-1] == ["/K7RQ4M", {"hover": ids[1]}] and screen._lock.text.begins_with("Ban ") and not screen._lock.disabled, "the service hears what you look at")
 	_check(screen.board.steps[1].team == 1 and screen.board.hover == ids[1], "and your step shows it")
+	_service.slow = 12
+	_service.overlaps.clear()
 	await _press(screen, screen._lock.text)
+	_check(screen._lock.disabled, "Lock In waits for the service")
+	screen.lock_in()
+	await _frames(40)
+	_service.slow = 1
+	_check(_service.calls.filter(func(c: Array) -> bool: return c[0].ends_with("/lock")).size() == 1 and screen._notice == "", "so a second press sends nothing and shows no error")
+	_check(not "/K7RQ4M" in _service.overlaps, "and no look overtakes it")
 	_check(_service.state.games[0].steps == [ids[0], ids[1]] and _page.drafts.hover == "", "the ban is locked in")
 	_service.lock(ids[2])
 	await _look()
@@ -208,7 +216,14 @@ func _run() -> void:
 	await _press(screen, "Stay")
 	_check(screen._over_kind == "" and _page.screen == screen, "Stay stays")
 	screen.ask_to_leave()
+	_service.slow = 8
+	_service.overlaps.clear()
+	_page.drafts.look()
 	await _press(screen, "Save And Leave")
+	_page.drafts.look_up()
+	await _frames(60)
+	_service.slow = 1
+	_check(_service.overlaps.is_empty() and _service.calls.slice(-3).map(func(c: Array) -> String: return c[0]).has("/K7RQ4M/leave"), "a leave waits for the last look, and what comes next waits for the leave")
 	_check(_page.screen == null and _service.calls.any(func(c: Array) -> bool: return c[0] == "/K7RQ4M/leave") and CaptainDrafts.current == null, "leaving goes back to the tab")
 
 	# --- joining with a code
