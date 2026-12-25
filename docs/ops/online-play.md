@@ -123,14 +123,7 @@ The online loading card shows the spells and relics chosen in the current draft.
   (**F1** to **F4**, `core/shot_finder.gd`) and the place where a fight is
   forming. Messages for the caster show there, never on the stream. Every
   spectator also sees the followed Voyager's cooldowns and when each objective
-  comes back (`net/watch_feed.gd`). Tests: `broadcast_windows_smoke`,
-  `instant_replay_smoke`.
-- **Instant replay:** the app keeps everything a live match sends it on a tape
-  (`net/live_tape.gd`), so the Control Window's bottom row can put any earlier
-  moment on the air in the real 3D match (`net/instant_replay.gd`): Last 10
-  Seconds, Last Kill, or a click on the timeline, then Play On Broadcast. Live
-  messages wait on the tape meanwhile, and the match catches up when the moment
-  ends or on Back To Live. The match result ends a replay at once.
+  comes back (`net/watch_feed.gd`). Test: `broadcast_windows_smoke`.
 - **Broadcast tools:** a spectator also has **O**, the auto
   director, which follows the Voyager in the biggest fight (enemy Voyagers
   close by count most, then allies and missing health) and only cuts to
