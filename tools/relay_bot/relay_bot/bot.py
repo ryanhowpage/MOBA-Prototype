@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import shutil
 import time
 import traceback
 
@@ -270,7 +271,8 @@ class RelayKeeper(discord.Client):
     async def guides_loop(self) -> None:
         try:
             await asyncio.to_thread(self.guide_files.pull)
-            self.ok("guides")
+            free = shutil.disk_usage(self.guide_files.path).free / 1e9
+            self.health["guides"] = f"ok at {utcnow():%H:%M} UTC, {free:.1f} GB disk free"
         except Exception as e:  # keep the loop alive; report a repeating problem only once
             if self.health.get("guides", "ok").startswith("ok"):
                 await self.report("guides", e)
@@ -335,7 +337,9 @@ class RelayKeeper(discord.Client):
                         await self.matchboard.refresh(self.matchboard.state(), repost=True)
                     result = f"board posted in #{ch.name}"
                 elif kind == "guide_board":
-                    # Post or update the Voyager guide board (guides.py) from the guides branch.
+                    # Post or update the Voyager guide board (guides.py) from the newest guide files.
+                    if not await asyncio.to_thread(self.guide_files.current):
+                        raise ValueError("the newest guide files are still downloading; try again in a few minutes")
                     result = await gd.post_board(self, layout.channel(g, op["channel"]))
                 elif kind == "set_avatar":
                     img = (self.mailbox.path / op["file"]).resolve()

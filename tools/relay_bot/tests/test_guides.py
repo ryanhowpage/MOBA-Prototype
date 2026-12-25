@@ -62,12 +62,17 @@ class GuideTests(unittest.IsolatedAsyncioTestCase):
         git("commit", "-qm", "a")
         files = gd.GuideFiles(self.dir.parent / "copy", self.dir.as_uri())
         files.pull()
+        self.assertTrue(files.current())
         self.assertEqual(len(gd.Guides(files.path).check()["voyagers"]), 2)
         self.write([voyager("quasar")])
         git("rm", "-q", "--cached", "bloom-q.webp")
         git("add", "index.json", "quasar-q.webp")
-        git("commit", "-q", "--amend", "-m", "b")  # a rewritten branch works too
+        git("commit", "-q", "--amend", "-m", "b")  # rewritten history works too
+        self.assertFalse(files.current())
+        for lock in ("shallow.lock", "index.lock"):  # left by a git that was killed
+            (files.path / ".git" / lock).touch()
         files.pull()
+        self.assertTrue(files.current())
         self.assertTrue((files.path / "quasar-q.webp").is_file())
         self.assertFalse((files.path / "bloom-q.webp").exists())
 
