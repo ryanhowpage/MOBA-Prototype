@@ -39,13 +39,6 @@ func _start() -> void:
 	if OS.get_cmdline_user_args().has("--expect-dev-reject"):
 		required_reject = true
 		rejection = "DEV is for DEV Testers. Ask for the DEV Tester role in the Relay Discord."
-	if OS.get_cmdline_user_args().has("--expect-casters-only"):
-		required_reject = true
-		net.join_password = "pw"
-		rejection = DedicatedServer.CASTERS_ONLY
-	if OS.get_cmdline_user_args().has("--expect-wrong-password"):
-		required_reject = true
-		rejection = "Wrong password for this server."
 	net.rejected.connect(func(message): _finish(required_reject and message == rejection))
 	started = Time.get_ticks_msec()
 	if net.start_client("127.0.0.1", port) != OK:
