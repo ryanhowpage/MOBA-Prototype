@@ -6,6 +6,7 @@
 			"Fixed: Strafe's guns now point at her target when she shoots while walking with Hot Mags.",
 			"Fixed: Broadside's own team now sees and hears her Rolling Barrage shells land far out in the fog.",
 			"Fixed: Maser's and Infall's teams now see and hear Standing Wave break or Last Ring tear when the target blinks into the fog.",
+			"Fixed: Wiretap's static, played when Playback has nothing recorded, now sounds where Wiretap stands.",
 			"Fixed: Compactor and Stoker no longer jump out of pose for a moment when they die.",
 			"Fixed: In online matches, your own basic attack no longer sounds twice when your connection is very quick or your Voyager picks its own target."
 		]},
