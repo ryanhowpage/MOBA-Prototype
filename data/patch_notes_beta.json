@@ -8,7 +8,7 @@
 			"Fixed: Maser's and Infall's teams now see and hear Standing Wave break or Last Ring tear when the target blinks into the fog.",
 			"Fixed: Wiretap's static, played when Playback has nothing recorded, now sounds where Wiretap stands.",
 			"Fixed: Compactor and Stoker no longer jump out of pose for a moment when they die.",
-			"Fixed: In online matches, your own basic attack no longer sounds twice when your connection is very quick or your Voyager picks its own target."
+			"Fixed: In online matches, your own basic attack no longer sounds twice after a dash, after an attack speed buff ends, or when your Voyager picks its own target."
 		]},
 		{"date":"2026-12-24","title":"Fight Clips menu fix","notes":[
 			"Fix: With Menu Background set to Fight Clips, the menu's shade and caption no longer disappear behind the video when the fight changes.",
