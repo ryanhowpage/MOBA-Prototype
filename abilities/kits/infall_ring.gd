@@ -41,7 +41,7 @@ func _crossed(u) -> void:
 		return
 	var ring := {"px": global_position.x, "pz": global_position.z, "r": radius}
 	kit().moment("r_cross", "R", u, u.global_position, ring)
-	if not Game.can_see(team, u):
+	if kit().lost_sight(u):
 		# They blinked out into the fog: her team sees the ring tear where they
 		# went through it, not where they are.
 		var out: Vector3 = u.global_position - global_position
