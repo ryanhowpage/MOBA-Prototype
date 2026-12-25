@@ -8,6 +8,8 @@ var _side_l: Node3D  ## The soft left fin.
 var _side_r: Node3D  ## The right one.
 var _mouth: Node3D  ## The round mouth.
 var _crown: Node3D  ## The small gold crown.
+## What it brings out for its recall and death (SkinProps), hidden until then.
+var props := {}
 
 
 func _build() -> void:
@@ -18,3 +20,8 @@ func _build() -> void:
 	_side_r = pivot(Vector3(-0.34, -0.08, 0.05), motion_body)
 	_mouth = pivot(Vector3(0, -0.22, 0.4), motion_body)
 	_crown = pivot(Vector3(0, 0.38, 0.12), motion_body)
+
+
+func setup(champion_tint: Color, team_col: Color) -> void:
+	super(champion_tint, team_col)
+	props = SkinProps.add(self)

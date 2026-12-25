@@ -7,6 +7,8 @@ var _jaw: Node3D  ## Its lower jaw.
 var _wing_l: Node3D  ## The left wing, at its shoulder.
 var _wing_r: Node3D  ## The right one.
 var _tail: Node3D  ## The tail.
+## What it brings out for its recall and death (SkinProps), hidden until then.
+var props := {}
 
 
 func _build() -> void:
@@ -16,3 +18,8 @@ func _build() -> void:
 	_wing_l = pivot(Vector3(0.36, 0.9, -0.42), motion_body)
 	_wing_r = pivot(Vector3(-0.36, 0.9, -0.42), motion_body)
 	_tail = pivot(Vector3(0, 0.35, -0.55), motion_body)
+
+
+func setup(champion_tint: Color, team_col: Color) -> void:
+	super(champion_tint, team_col)
+	props = SkinProps.add(self)
