@@ -16,6 +16,8 @@ var _last := Vector3.INF
 var _n := 0
 var _t := 0.0
 var _dashed := false
+## The skin it is drawn in: a drop comes long after ToneKit has let go of it.
+var _skin := SkinKit.painting
 
 
 ## Behind `u` until its dash ends.
@@ -77,4 +79,7 @@ func _leave(at: Vector3, way: Vector3) -> void:
 		return
 	var root := AbilityFx.spawn_root(at, life)
 	if root != null:
+		var was := SkinKit.painting
+		SkinKit.painting = _skin
 		drop.call(root, way, _n)
+		SkinKit.painting = was
