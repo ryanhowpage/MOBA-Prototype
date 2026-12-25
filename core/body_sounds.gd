@@ -12,7 +12,9 @@ extends Node
 ## Audio's own voice limit, so a hum never pushes out an ability.
 ##
 ## A Voyager has a hum when the file bodies/<id>_loop.wav exists (its own kit
-## in tools/sfx_gen/kits/ makes it).
+## in tools/sfx_gen/kits/ makes it). A higher tier skin may bring its own,
+## bodies/<skin>_loop.wav, and its kit may set `hum_at_rest`: heard only while
+## the Voyager stands still.
 
 const HUMS := 3
 ## How far from the middle of the screen hums are heard (meters).
@@ -25,6 +27,7 @@ var _scan_left := 0.0
 var _hums: Array[AudioStreamPlayer3D] = []
 var _hum_of: Array = []  # the unit each hum player follows, or null
 var _hum_name: Array = []  # the sound each hum player plays
+var _still: Array[float] = []  # how long each of them has stood still
 
 
 static func _hum_file(id: String) -> String:
@@ -32,18 +35,29 @@ static func _hum_file(id: String) -> String:
 
 
 ## The hum of `model` as it is now: its skin's own (skins/<skin>_loop, and
-## _loop_2 and _loop_3 for a Flagship's later forms), else its Voyager's.
+## _loop_2 and _loop_3 for a Flagship's later forms, or bodies/<skin>_loop), else
+## its Voyager's.
 static func _hum_of_model(model: ChampionModel) -> String:
 	if model.skin_id != "":
 		for f in range(model.form, 0, -1):
 			var own := "skins/%s_loop%s" % [model.skin_id, "" if f == 1 else "_%d" % f]
 			if Audio._sfx(own) != null:
 				return own
-	return _hum_file(model.voyager_id)
+	return _hum_file(_voice(model))
 
 
 static func has_hum(id: String) -> bool:
 	return Audio._sfx(_hum_file(id)) != null
+
+
+## Whose hum model `m` has: its skin's, else its Voyager's.
+static func _voice(m: ChampionModel) -> String:
+	return m.skin_id if m.skin_id != "" and has_hum(m.skin_id) else m.voyager_id
+
+
+static func _rests(m: ChampionModel) -> bool:
+	var kit := SkinKit.of(m.skin_id) if _voice(m) == m.skin_id else null
+	return kit != null and kit.get("hum_at_rest") == true
 
 
 func _ready() -> void:
@@ -51,6 +65,7 @@ func _ready() -> void:
 		_hums.append(_player())
 		_hum_of.append(null)
 		_hum_name.append("")
+		_still.append(0.0)
 
 
 func _player() -> AudioStreamPlayer3D:
@@ -128,6 +143,7 @@ func _start_hum(i: int) -> void:
 		_hum_of[i] = null
 		return
 	p.volume_db = HUM_DB - 40.0
+	_still[i] = 0.0
 	p.global_position = u.global_position + Vector3.UP
 	# Two of the same Voyager don't hum in step.
 	p.play(randf() * p.stream.get_length())
@@ -143,8 +159,11 @@ func _hum(i: int, delta: float) -> void:
 	var u = _hum_of[i]
 	var on: bool = is_instance_valid(u) and _body(u) != null and Audio.hears(u)
 	if on:
-		p.global_position = u.global_position + Vector3.UP
-		p.volume_db = move_toward(p.volume_db, HUM_DB, FADE_DB_PER_S * delta)
+		var here: Vector3 = u.global_position + Vector3.UP
+		_still[i] = 0.0 if p.global_position.distance_to(here) > 0.5 * delta else _still[i] + delta
+		p.global_position = here
+		var hushed: bool = _rests(u.model) and _still[i] < 0.4
+		p.volume_db = move_toward(p.volume_db, HUM_DB - (40.0 if hushed else 0.0), FADE_DB_PER_S * delta)
 		return
 	p.volume_db -= FADE_DB_PER_S * 2.0 * delta
 	if p.volume_db < HUM_DB - 40.0:
