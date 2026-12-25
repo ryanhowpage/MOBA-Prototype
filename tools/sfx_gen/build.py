@@ -12,6 +12,9 @@ generator, registered with @sound(name, kind, takes, loop):
          and the game picks one at random, never the same twice in a row
   loop   seamless loop (its .wav.import gets loop_mode 2)
 
+A higher tier skin's sounds are a kit in kits/skins/, one file per skin, named
+"skins/<skin id>_<slot>" (visuals/skin_kit.gd).
+
 champions.py and moments.py skip every file a kit owns.
 """
 import importlib
@@ -45,6 +48,11 @@ def load_kits():
     for f in sorted(os.listdir(os.path.join(HERE, "kits"))):
         if f.endswith(".py") and not f.startswith("_"):
             importlib.import_module("kits." + f[:-3])
+    # A higher tier skin's own sounds: kits/skins/<skin id>.py.
+    skins = os.path.join(HERE, "kits", "skins")
+    for f in sorted(os.listdir(skins)) if os.path.isdir(skins) else []:
+        if f.endswith(".py") and not f.startswith("_"):
+            importlib.import_module("kits.skins." + f[:-3])
     return SOUNDS
 
 
