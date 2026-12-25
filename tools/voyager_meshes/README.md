@@ -83,7 +83,7 @@ built from the Voyager's default one. Each skin is a few files named by its id
 - `visuals/skins/<skin id>.gd`: glow, effect colors, recall and death, forms, kill effect.
 - `visuals/fx_kits/skins/<skin id>.gd`: ability effects of its own, extending the Voyager's kit.
 - `entities/models/skins/<skin id>.gd`: poses of its own, extending the Voyager's model.
-- `audio/sfx/skins/<skin id>_<slot>.wav`: sounds in place of `champions/<voyager id>_<slot>.wav`.
+- `audio/sfx/skins/<skin id>_<slot>.wav`: sounds in place of `champions/<voyager id>_<slot>.wav`. A Flagship can add `_2` and `_3` for its later forms. They are made in `tools/sfx_gen/kits/skins/<skin id>.py`; test with `tests/skin_sounds_smoke.tscn`.
 
 Build, then photograph next to the default look:
 
