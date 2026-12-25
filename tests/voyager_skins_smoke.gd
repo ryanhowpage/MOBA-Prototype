@@ -5,12 +5,19 @@ extends Node
 ## catalog and the Voyager's current mesh, that a skinned model has the same
 ## parts, size and glowing lights as the default one but other paint, that an
 ## empty, unknown or borrowed skin id gives the default look, and that decoys
-## and afterimages copy the skin.
+## and afterimages copy the skin. A higher tier skin has a body of its own
+## instead of a bake: that it fits the model, stays in budget, shows team light
+## and goes dark on death, in every form, and that its kit names real things.
 ##   godot --headless --path . res://tests/voyager_skins_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SPLASH_DIR := "res://art/splash/skins/"
 const TEAM := Color(0.3, 0.55, 1.0)
+const MAX_TRIANGLES := 25500
+const MAX_SURFACES := 24
+## Effects keep this far (degrees of hue) from red 3 and green 127, or nearly gray.
+const TEAM_HUES := [3.0, 127.0]
+const HUE_ROOM := 25.0
 var _failures := 0
 
 
@@ -48,6 +55,9 @@ func _ready() -> void:
 
 
 func _wearing(d: ChampionData, id: String, plain: ChampionModel) -> void:
+	if int(VoyagerSkins.catalog()[id]["tier"]) > 0:
+		_higher_tier(d, id)
+		return
 	var path := VoyagerSkins.DIR + id + ".res"
 	if not ResourceLoader.exists(path):
 		_check(false, "%s has baked colors (run tools/voyager_skins/bake.tscn)" % id)
@@ -83,6 +93,38 @@ func _wearing(d: ChampionData, id: String, plain: ChampionModel) -> void:
 	_check(ink_kept, "%s: outlines stay" % id)
 	_check(_glow_after_death(m), "%s: every glow fades on death" % id)
 	m.free()
+
+
+func _higher_tier(d: ChampionData, id: String) -> void:
+	var kit := SkinKit.of(id)
+	_check(kit != null, "%s: has a kit (visuals/skins/%s.gd)" % [id, id])
+	if kit == null:
+		return
+	_check(kit.forms == (3 if int(VoyagerSkins.catalog()[id]["tier"]) == 4 else 1), "%s: %d form(s)" % [id, kit.forms])
+	_check(kit.kill == "" or ResourceLoader.exists(KillFlash.path(kit.kill)), "%s: its kill effect is there" % id)
+	for key in kit.colors:
+		for i in mini(2, kit.colors[key].size()):
+			var c := Color(str(kit.colors[key][i]))
+			var clear := c.s < 0.35
+			if not clear:
+				clear = TEAM_HUES.all(func(h: float) -> bool: return absf(wrapf(c.h * 360.0 - h, -180.0, 180.0)) >= HUE_ROOM)
+			_check(clear, "%s: %s color %s can't be taken for a team's" % [id, key, kit.colors[key][i]])
+	for f in range(1, kit.forms + 1):
+		var m := ChampionModel.create(d, TEAM, id)
+		add_child(m)
+		m.set_form(f)
+		var what := id if f == 1 else "%s form %d" % [id, f]
+		_check(m.sculpted != null and m.form == f, "%s: its mesh is there and fits the model (tools/voyager_meshes/skin.sh)" % what)
+		if m.sculpted != null:
+			var mesh := m.sculpted.body.mesh as ArrayMesh
+			var triangles := 0
+			for s in mesh.get_surface_count():
+				triangles += mesh.surface_get_array_index_len(s) / 3
+			_check(triangles <= MAX_TRIANGLES and mesh.get_surface_count() <= MAX_SURFACES,
+					"%s: %d triangles, %d surfaces" % [what, triangles, mesh.get_surface_count()])
+			_check(Array(mesh.get_meta("roles")).any(func(r: String) -> bool: return r.begins_with("team")), "%s: shows its team" % what)
+			_check(_glow_after_death(m), "%s: every glow fades on death" % what)
+		m.free()
 
 
 ## Whether every glowing paint of the drawn body goes dark when it dies.

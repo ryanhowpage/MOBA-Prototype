@@ -76,12 +76,18 @@ class Emitter:
 ## Builds what Voyager `id` gives off, or returns null if it has no row (or
 ## there is no screen to draw on).
 static func attach(m: ChampionModel, id: String) -> ModelFx:
-	if not on or not AbilityFx.enabled() or not ModelFxRows.ROWS.has(id):
+	var row: Dictionary = ModelFxRows.ROWS.get(id, {})
+	var kit := SkinKit.of(m.skin_id)
+	if kit != null and kit.body_fx != null:
+		row = kit.body_fx
+	if kit != null and m.form <= kit.body_fx_forms.size():
+		row = kit.body_fx_forms[m.form - 1]
+	if not on or not AbilityFx.enabled() or row.is_empty():
 		return null
 	var fx := ModelFx.new()
 	fx.name = "ModelFx"
 	fx.model = m
-	fx._build(ModelFxRows.ROWS[id])
+	fx._build(row)
 	m.add_child(fx)
 	fx.update(0.0)
 	return fx
@@ -105,7 +111,7 @@ func _build(row: Dictionary) -> void:
 		_hide(find(model, path))
 	# Emitters that share a material and a piece count share a draw.
 	var draws := {}
-	for spec: Dictionary in row.fx:
+	for spec: Dictionary in row.get("fx", []):
 		if spec.has("paint") and not model.get(spec.paint) is StandardMaterial3D:
 			push_warning("ModelFx: %s has no material %s" % [model.voyager_id, spec.paint])
 			continue

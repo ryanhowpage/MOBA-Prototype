@@ -24,12 +24,15 @@ extends RefCounted
 ##   "roles":  each surface's material: "hull", "trim", "tint", "core",
 ##             "team", "paint2", "accent", "var:<name>" or "var:<name>[i]" (a
 ##             material the model keeps in a variable), "rgb:RRGGBB" (a matte
-##             color); "+ink" adds the ink outline, "+metal" a metal finish.
+##             color), "glow:RRGGBB" (a light of its own), "ghost:RRGGBB" (one
+##             you can see through), "glass:RRGGBB" (clear glass); "+ink" adds
+##             the ink outline, "+metal" a metal finish.
 ##   "keep":   paths of the model's mesh parts that keep drawing (effects
 ##             such as Chorus's sound rings); every other part is hidden.
 ##   "signature": SculptedBody.signature() of the model it was built for.
 
 const DIR := "res://art/voyager_meshes/"
+## Bodies of higher tier skins are in DIR/skins, named by skin id.
 ## Off draws every Voyager from its parts again (comparisons, tests).
 static var enabled := true
 
@@ -74,6 +77,8 @@ var kept_below: PackedByteArray = []
 var kept_base: Array[Transform3D] = []
 var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
+## The mesh's own lights ("glow:" and "ghost:"), which go out with the model.
+var lights: Array[StandardMaterial3D] = []
 ## How straight (0..1) an arm is held whatever its angle: node -> share. GunAim
 ## sets it for an arm that aims, so the gun doesn't dip with the elbow.
 var stiff: Dictionary = {}
@@ -207,6 +212,8 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	sb.body.skin = skin
 	for s in roles.size():
 		sb.body.set_surface_override_material(s, material(m, roles[s]))
+		if roles[s].begins_with("glow:") or roles[s].begins_with("ghost:"):
+			sb.lights.append(sb.body.get_surface_override_material(s))
 	sb.skeleton.add_child(sb.body)
 	sb.body.skeleton = NodePath("..")
 	var keep: PackedStringArray = mesh.get_meta("keep", PackedStringArray())
@@ -284,6 +291,18 @@ static func material(m: ChampionModel, role: String) -> Material:
 		elif v is Array and idx < v.size():
 			mat = v[idx] as Material
 		shared = true
+	elif base.begins_with("glow:"):
+		mat = DarkRelay.glow_mat(Color(base.substr(5)), ArtDirection.CORE_ENERGY)
+	elif base.begins_with("ghost:"):
+		mat = DarkRelay.glow_mat(Color(Color(base.substr(6)), 0.4), 0.55)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif base.begins_with("glass:"):
+		mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(Color(base.substr(6)), 0.2)
+		mat.roughness = 0.15
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		return mat
 	elif base.begins_with("rgb:"):
 		mat = ArtDirection.trim_mat(Color(base.substr(4)))
 		(mat as StandardMaterial3D).metallic = 0.05

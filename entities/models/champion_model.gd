@@ -15,6 +15,9 @@ extends Node3D
 ## Height: about 2 m tall for a person, so the health bar at 2.7 m clears it.
 
 const MODEL_DIR := "res://entities/models/"
+## Model scripts of higher tier skins, by skin id: each extends its Voyager's
+## and only adds pivots (last in _build()) or moves differently.
+const SKIN_DIR := MODEL_DIR + "skins/"
 
 ## Signature tint from the champion data, and the team color for edges.
 var tint := Color.WHITE
@@ -25,6 +28,8 @@ var voyager_id := ""
 ## The skin this model wears (data/voyager_skins.json), "" for the default
 ## look. Set by create(), before the model is built.
 var skin_id := ""
+## Which of its skin's forms it shows (SkinKit.forms), 1 for everyone else.
+var form := 1
 
 ## Animation inputs, set by update_state() every frame.
 var time := 0.0
@@ -179,6 +184,10 @@ static func create(data: ChampionData, team_col: Color, skin_id := "") -> Champi
 	var path := MODEL_DIR + id + ".gd"
 	if not ResourceLoader.exists(path):
 		return null
+	if VoyagerSkins.entry(id, skin_id).is_empty():
+		skin_id = ""
+	elif ResourceLoader.exists(SKIN_DIR + skin_id + ".gd"):
+		path = SKIN_DIR + skin_id + ".gd"
 	var script: Script = load(path)
 	var m: ChampionModel = script.new()
 	m.voyager_id = id
@@ -203,7 +212,10 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	_build()
 	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
-	sculpted = SculptedBody.attach(self, voyager_id)
+	var kit := SkinKit.of(skin_id)
+	if kit != null:
+		kit.relight(self)
+	sculpted = SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id))
 	if skin_id != "":
 		VoyagerSkins.wear(self, skin_id)
 	if sculpted == null:
@@ -211,6 +223,36 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
+
+
+## Shows form `f` of a skin that has several (SkinKit.forms): another body on
+## the same joints, so whatever it is doing carries on.
+func set_form(f: int) -> void:
+	var kit := SkinKit.of(skin_id)
+	if kit == null or sculpted == null:
+		return
+	f = clampi(f, 1, kit.forms)
+	if f == form or not SculptedBody.has_mesh(VoyagerSkins.mesh_of(voyager_id, skin_id, f)):
+		return
+	form = f
+	var old := sculpted
+	var now := SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id, f))
+	if now == null:
+		return
+	sculpted = now
+	old.skeleton.free()
+	if fx != null:
+		fx.free()
+	gun_shots = GunShots.attach(self, voyager_id)
+	gun_aim = GunAim.attach(self, voyager_id)
+	fx = ModelFx.attach(self, voyager_id)
+	VoyagerSkins.wear(self, skin_id, false)
+	_on_form()
+
+
+## For a skin's own model script: what else changes with `form`.
+func _on_form() -> void:
+	pass
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -381,7 +423,7 @@ func on_death() -> void:
 	if gun_shots != null:
 		gun_shots.stop()
 	_death_glow.clear()
-	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team]:
+	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team] + (sculpted.lights if sculpted != null else []):
 		if m != null and not _death_glow.has(m):
 			_death_glow[m] = m.emission_energy_multiplier
 

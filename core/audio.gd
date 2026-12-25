@@ -520,6 +520,9 @@ func champion_sound(champ, slot: String) -> String:
 	if id == "":
 		return ""
 	var name := "champions/%s_%s" % [id, slot]
+	var skin := VoyagerSkins.worn(champ)
+	if skin != "" and _sfx("skins/%s_%s" % [skin, slot]) != null:
+		return "skins/%s_%s" % [skin, slot]
 	return name if _sfx(name) != null else ""
 
 
@@ -605,6 +608,9 @@ func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray)
 	for file in files:
 		if file.begins_with(id + "_") and file.ends_with(".wav"):
 			_sfx("champions/" + file.get_basename())
+	for skin: String in SkinKit.in_match(id):
+		for slot in ["q", "w", "e", "r", "attack", "death", "fall", "passive"]:
+			_sfx("skins/%s_%s" % [skin, slot])
 	for a in abilities:
 		_sfx(cast_mix_key(a.kind))
 	for key in ["attack_melee", "attack_ranged", "hit", "hit_champion", "passive_proc", "cast_ult"]:
@@ -1029,10 +1035,15 @@ func play_shell_burst(unit, pos: Vector3) -> void:
 
 ## champions/<id>_<key>_<part> for the effect key `st` ("keel:E"), if there is
 ## such a file, else "".
-func _ability_part(st: String, part: String) -> String:
+func _ability_part(st: String, part: String, by = null) -> String:
 	if st == "" or not st.contains(":") or st.begins_with("passive:"):
 		return ""
-	var own := "champions/%s_%s" % [st.replace(":", "_").replace("/", "_").to_lower(), part]
+	var slot := st.get_slice(":", 1).replace("/", "_").to_lower() + "_" + part
+	var id := st.get_slice(":", 0)
+	var own := "skins/%s_%s" % [SkinKit.worn_as(id, by), slot]
+	if _sfx(own) != null:
+		return own
+	own = "champions/%s_%s" % [id, slot]
 	return own if _sfx(own) != null else ""
 
 
@@ -1076,8 +1087,8 @@ func play_stun(unit, st: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
 	if st != "" and st.contains(":") and not st.begins_with("passive:"):
-		var own := "champions/%s_stun" % st.replace(":", "_").replace("/", "_").to_lower()
-		if _sfx(own) != null:
+		var own := _ability_part(st, "stun")
+		if own != "":
 			play_at(own, pos, 0.0, "stun_hit")
 			return
 	play_at("stun_hit", pos)
@@ -1473,8 +1484,8 @@ func play_charge(unit, key: String) -> void:
 func play_effect_cue(unit, st: String, pe: String, pos: Vector3) -> bool:
 	if not enabled or pe == "" or st == "" or not st.contains(":") or st.begins_with("passive:"):
 		return false
-	var name := "champions/%s_%s" % [st.replace(":", "_").replace("/", "_").to_lower(), pe]
-	if _sfx(name) == null:
+	var name := _ability_part(st, pe, unit)
+	if name == "":
 		return false
 	if _heard(unit):
 		play_at(name, pos)
@@ -1491,7 +1502,7 @@ func play_heal(unit, st: String, pos: Vector3) -> void:
 	if st.begins_with("item:"):
 		play_item_proc(unit, st, pos)
 		return
-	var name := "champions/%s_heal" % st.replace(":", "_").replace("/", "_").to_lower()
+	var name := _ability_part(st, "heal", unit)
 	if _sfx(name) != null:
 		play_at(name, pos)
 
@@ -1499,7 +1510,7 @@ func play_heal(unit, st: String, pos: Vector3) -> void:
 func play_trail(caster, fx_style: String, pos: Vector3) -> void:
 	if not enabled or fx_style == "" or not fx_style.contains(":"):
 		return
-	var name := "champions/%s_trail" % fx_style.replace(":", "_").replace("/", "_").to_lower()
+	var name := _ability_part(fx_style, "trail", caster)
 	if _sfx(name) == null or not _heard_at(caster, pos):
 		return
 	play_at(name, pos)
@@ -1846,6 +1857,8 @@ func voyager_attack_sound(unit) -> String:
 	for v in ATTACK_VARIANTS:
 		if champion_sound(unit, v) != "":
 			return ""
+	if champion_sound(unit, "attack").begins_with("skins/"):
+		return ""
 	var name := "attacks/" + id
 	return name if _sfx(name) != null else ""
 

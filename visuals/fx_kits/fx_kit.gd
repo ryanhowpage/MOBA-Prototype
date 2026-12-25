@@ -56,6 +56,13 @@ static func of(key: String) -> FxKit:
 	return _kits[key]
 
 
+## The kit that draws recipe `rec`: its skin's own (SkinKit.effects), else its
+## Voyager's.
+static func for_rec(rec: Dictionary) -> FxKit:
+	var own: FxKit = SkinKit.effects(rec.skin) if rec.has("skin") else null
+	return own if own != null else of(rec.get("key", ""))
+
+
 ## Extra geometry beyond cast(), confined to the loading screen's stand-in.
 func warm_extra(_target: Node3D, _rec: Dictionary) -> void:
 	pass

@@ -227,6 +227,7 @@ func _process(delta: float) -> void:
 			if speed > 30.0:
 				speed = 0.0
 		_model_last_pos = pos
+		SkinKit.match_form(self)
 		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
 	if _label != null:
 		_label.text = "%s  Lv %d" % [_name, _level]

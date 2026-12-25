@@ -233,6 +233,12 @@ static func mark_zone(m: ShaderMaterial, team: int, a) -> void:
 
 # ------------------------------------------------------------------ events
 
+## Whose ability event `ev` is: the caster if it names one, else the unit it
+## happens on.
+static func _from(ev: Dictionary):
+	return ev.src if is_instance_valid(ev.get("src")) else ev.get("unit")
+
+
 ## A cast: the form flash at the caster plus what its kind adds (dash trails,
 ## blink arrival, self-buff auras...; Relay Transit's channel is RecallFx's). `ev` is an FxDirector
 ## event: {unit, st (recipe key), ak (ability kind), px/pz (aim), dur, rng, dl}.
@@ -240,7 +246,7 @@ static func cast(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
 	var ak: String = ev.get("ak", "")
 	# A hidden leaper can still warn a viewer who sees its destination.
 	var team := Game.viewer_team()
@@ -268,7 +274,7 @@ static func cast(ev: Dictionary) -> void:
 	if root == null:
 		return
 	cast_form(root, rec, _scale(u))
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.acted(ev, u, root, rec)
 		if not kit.plain:
@@ -360,24 +366,24 @@ static func buff(ev: Dictionary) -> void:
 	var pe_key := str(ev.get("st", "")) + "/" + str(ev.get("pe", ""))
 	if ev.get("e", "") == "buffed" and ev.has("pe") and FxCatalog.RECIPES.has(pe_key):
 		# A buff with its own look (Breach Surge's stacking aura).
-		surge_aura(u, FxCatalog.recipe(pe_key), int(ev.get("n", 1)), float(ev.get("sd", 5.0)))
+		surge_aura(u, FxCatalog.recipe(pe_key, "", _from(ev)), int(ev.get("n", 1)), float(ev.get("sd", 5.0)))
 		return
 	if ev.get("e", "") in ["healed", "buffed"] and FxCatalog.RECIPES.has(str(ev.get("st", "")) + "/heal"):
 		# An ability with its own heal cue (Cutting Torch Dash's pass heal,
 		# sent as "healed" or "buffed").
-		heal_cue(u, FxCatalog.recipe(str(ev.st) + "/heal"), ev.get("tgt"))
+		heal_cue(u, FxCatalog.recipe(str(ev.st) + "/heal", "", _from(ev)), ev.get("tgt"))
 		return
 	if ev.get("st", "") == "bivouac:W" and ev.get("e", "") in ["shielded", "buffed", ""]:
 		# Patch: the hex panel flies to the ally and a hex shell holds.
-		BivouacFx.patch_throw(ev.get("src"), u, FxCatalog.recipe("bivouac:W"), float(ev.get("dur", BivouacFx.W_SHIELD)))
+		BivouacFx.patch_throw(ev.get("src"), u, FxCatalog.recipe("bivouac:W", "", _from(ev)), float(ev.get("dur", BivouacFx.W_SHIELD)))
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
 	var src = ev.get("src")
 	var sc := _scale(u)
 	var root := attach_root(u, 1.6)
 	if root == null:
 		return
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if rec.key == "chorus:Q" and ev.get("e") == "buffed":
 		aura(u, rec, float(ev.get("dur", 1.5)), "haste")
 	rec["cue"] = str(ev.get("e", ""))
@@ -445,7 +451,7 @@ static func impact(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
 	var sc := _scale(u)
 	var root := spawn_root(u.global_position + Vector3(0, 1.0 * sc, 0), 1.2)
 	if root == null:
@@ -453,7 +459,7 @@ static func impact(ev: Dictionary) -> void:
 	if ev.get("e", "") == "band_hit":
 		flash(root, Vector3.ZERO, rec.accent, 0.65 * sc, 0.18)
 		return
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null and not kit.plain:
 		kit.hit(root, rec, sc, u, ev.get("src"))
 		return
@@ -485,8 +491,8 @@ static func impact(ev: Dictionary) -> void:
 ## A hook or a reel pulling `ev.unit` in: what the Voyager's own kit ties it with.
 static func caught(ev: Dictionary) -> void:
 	var u = ev.get("unit")
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
-	var kit := FxKit.of(rec.key)
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
+	var kit := FxKit.for_rec(rec)
 	if kit != null and _ok(u) and _ok(ev.get("src")) and viewer_sees(u) and viewer_sees(ev.src):
 		kit.caught(rec, u, ev.src)
 
@@ -595,13 +601,13 @@ static func passive(ev: Dictionary) -> void:
 			beam_fx.name = "TidebindBeam"
 			beam_fx.caster = u
 			beam_fx.shot = target
-			beam_fx.color = FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe)).accent
+			beam_fx.color = FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe), "", ev.get("unit")).accent
 			beam_fx.held = true
 			beam_fx.remaining = float(ev.dur) if ev.has("dur") else u.abilities.E.duration
 			u.add_child(beam_fx)
 			# Roche's kit ties its own line, which lets go when this node does.
-			var line_rec := FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe))
-			var kit := FxKit.of(line_rec.key)
+			var line_rec := FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe), "", ev.get("unit"))
+			var kit := FxKit.for_rec(line_rec)
 			if kit != null and kit.tether(beam_fx, line_rec):
 				beam_fx.mesh = null
 		return
@@ -611,7 +617,7 @@ static func passive(ev: Dictionary) -> void:
 		if u.puppet and aura != null and is_instance_valid(target):
 			aura._inside[target] = float(clampi(pe.get_slice("_", 2).to_int() - 1, 0, 3))
 		return
-	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.get("st", ""), pe))
+	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.get("st", ""), pe), "", ev.get("unit"))
 	var sc := _scale(u)
 	var root := attach_root(u, 1.4)
 	if root == null:
@@ -654,7 +660,7 @@ static func passive(ev: Dictionary) -> void:
 	var on = ev.get("tgt")
 	if _struck(ev, u, on, rec):
 		return
-	if FxKit.of(rec.key) != null and _ok(on) and on != u and not viewer_sees(on):
+	if FxKit.for_rec(rec) != null and _ok(on) and on != u and not viewer_sees(on):
 		# Nothing may point at an enemy the viewer can't see.
 		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
@@ -686,7 +692,7 @@ static func passive(ev: Dictionary) -> void:
 ## target's feet. True when that is the whole picture. Never on a target the
 ## viewer can't see.
 static func _struck(ev: Dictionary, u, target, rec: Dictionary) -> bool:
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit == null or not _ok(target) or target == u or not viewer_sees(target):
 		return false
 	var at: Vector3 = target.global_position
@@ -735,7 +741,7 @@ static func stun_cue(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(str(ev.get("st", "")) + "/stun")
+	var rec := FxCatalog.recipe(str(ev.get("st", "")) + "/stun", "", _from(ev))
 	var sc := _scale(u)
 	var root := attach_root(u, 0.8)
 	if root == null:
@@ -1019,7 +1025,7 @@ static func reset(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
 	var sc := _scale(u)
 	var root := attach_root(u, 1.2)
 	if root == null:
@@ -1036,7 +1042,7 @@ static func latch(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
 	var at := Vector3(float(ev.get("x", u.global_position.x)), 0.0, float(ev.get("z", u.global_position.z)))
 	var wall := spawn_root(at, 1.0)
 	if wall != null:
@@ -1118,7 +1124,7 @@ static func _ability_of(u, key: String):
 ## The always-on look of a passive that never "fires" (stat passives such as
 ## Keel's Full Escort): a faint idle shimmer on the champion, kept for life.
 static func passive_idle(champ, key: String) -> Node3D:
-	var rec := FxCatalog.recipe(key)
+	var rec := FxCatalog.recipe(key, "", champ)
 	var sc := _scale(champ)
 	var root := Node3D.new()
 	root.name = "PassiveIdle"
@@ -1128,7 +1134,7 @@ static func passive_idle(champ, key: String) -> Node3D:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["col"] = Color(rec.color, 0.55)
 	particles(root, s)
-	var kit := FxKit.of(key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.idle(root, rec, champ)
 	if key == "passive:bivouac":
@@ -1144,7 +1150,7 @@ static func passive_idle(champ, key: String) -> Node3D:
 		eh.name = "EventHorizon"
 		eh.champ = champ
 		eh.radius = float(champ.data.passive.slow_aura_radius)
-		eh.rec = FxCatalog.recipe("passive:monolith/event_horizon")
+		eh.rec = FxCatalog.recipe("passive:monolith/event_horizon", "", champ)
 		eh.position = Vector3(0, 0.0, 0)
 		root.add_child(eh)
 	return root
@@ -1156,7 +1162,7 @@ static func passive_idle(champ, key: String) -> Node3D:
 ## team-colored halo, a world-space trail in its motif, a muzzle flash and,
 ## for hooks and grapples, the tether back to the caster.
 static func dress_shot(shot) -> void:
-	var rec := FxCatalog.recipe(shot.fx_style, shot.ability.kind if shot.ability != null else "skillshot")
+	var rec := FxCatalog.recipe(shot.fx_style, shot.ability.kind if shot.ability != null else "skillshot", shot)
 	var w: float = maxf(shot.width, MIN_SHOT_WIDTH)
 	var hostile := is_hostile(shot.team)
 	var head := Node3D.new()
@@ -1172,7 +1178,7 @@ static func dress_shot(shot) -> void:
 		rec["team"] = shot.team
 		_shape(look, rec, w)
 	var tc := Game.team_color(shot.team)
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	var front: bool = rec.shape == "front" or (kit != null and rec.shape in kit.fronts)
 	if front:
 		# A wide wave front: the team halo is a glowing band along its foot
@@ -1259,7 +1265,7 @@ static func dress_cone(cone) -> void:
 		# Axe Drop draws its own crack (summit_axe_strike), whatever shape
 		# the simulation uses for its hit box.
 		return
-	var rec := FxCatalog.recipe(cone.fx_style, "cone")
+	var rec := FxCatalog.recipe(cone.fx_style, "cone", cone)
 	var hostile := is_hostile(cone.team)
 	var tc := Game.team_color(cone.team)
 	var length: float = cone.length
@@ -1268,7 +1274,7 @@ static func dress_cone(cone) -> void:
 	if root == null:
 		return
 	root.rotation.y = cone.rotation.y
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	var own := kit != null and kit.cone(cone, root, rec)
 	# The wedge: a triangle fan on the ground, local +Z forward.
 	var segs := clampi(int(cone.angle / 6.0), 6, 24)
@@ -1354,7 +1360,7 @@ static func dress_area(area) -> void:
 		"summit:R":
 			summit_peak_mark(area)
 			return
-	var rec := FxCatalog.recipe(area.fx_style, "area")
+	var rec := FxCatalog.recipe(area.fx_style, "area", area)
 	var stuns: bool = area.ability != null and area.ability.stun_duration > 0.0
 	var tel := Telegraph.new()
 	tel.area = area
@@ -1369,7 +1375,7 @@ static func dress_area(area) -> void:
 		EpochFx.wind_up_dial(tel, area)
 	elif area.fx_style == "vesper:W":
 		PlacedGear.lay_mine(tel, area)
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.warn(area, tel, rec)
 	var s := motif_spec(rec, "aura", 1.0, true)
@@ -1399,9 +1405,9 @@ static func area_land(area) -> void:
 			return
 		"bivouac:E":
 			# Bounce's own landing shockwave, only when the hop really lands.
-			BivouacFx.landing_shock(area.global_position, FxCatalog.recipe("bivouac:E"), area.radius)
+			BivouacFx.landing_shock(area.global_position, FxCatalog.recipe("bivouac:E", "area", area), area.radius)
 			return
-	var rec := FxCatalog.recipe(area.fx_style, "area")
+	var rec := FxCatalog.recipe(area.fx_style, "area", area)
 	var r: float = area.radius
 	var root := spawn_root(area.global_position, 1.4)
 	if root == null:
@@ -1412,7 +1418,7 @@ static func area_land(area) -> void:
 	mark_zone(gm, area.team, area.ability)
 	if rec.form != "kit":
 		gm.set_shader_parameter("edge_color", rec.accent)
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.land(area, root, rec, gm)
 	if kit == null or kit.motes:
@@ -1443,7 +1449,7 @@ static func dress_field(field) -> void:
 		# Field position is assigned after add_child, both locally and on puppets.
 		_dress_grav_well.call_deferred(field)
 		return
-	var rec := FxCatalog.recipe(field.fx_style, "field")
+	var rec := FxCatalog.recipe(field.fx_style, "field", field)
 	var r: float = field.ability.radius
 	var z := FieldGlow.new()
 	z.field = field
@@ -1459,7 +1465,7 @@ static func dress_field(field) -> void:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["world"] = false
 	z.motes = particles(z, s)
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.fill(field, z, rec)
 		z.motes.visible = kit.motes
@@ -1538,7 +1544,7 @@ static func summit_lob(u, dest: Vector3, rec: Dictionary, secs: float) -> void:
 ## into the core so they hit as it lands. The core size comes from
 ## summit_inner_radius (talents included).
 static func summit_rockfall_mark(area) -> void:
-	var rec := FxCatalog.recipe("summit:Q", "area")
+	var rec := FxCatalog.recipe("summit:Q", "area", area)
 	var r: float = area.radius
 	var core := minf(summit_inner_radius(area), r)
 	var mark := SummitMark.new()
@@ -1575,7 +1581,7 @@ static func summit_rockfall_mark(area) -> void:
 ## with rock chunks bouncing out, while scree skitters and snow settles over
 ## the slow rim.
 static func summit_rockfall_land(area) -> void:
-	var rec := FxCatalog.recipe("summit:Q", "area")
+	var rec := FxCatalog.recipe("summit:Q", "area", area)
 	var r: float = area.radius
 	var core := minf(summit_inner_radius(area), r)
 	var root := spawn_root(area.global_position, 2.2)
@@ -1645,7 +1651,7 @@ static func summit_axe_strike(ev: Dictionary) -> void:
 	var root := spawn_root(origin, 1.2)
 	if root != null:
 		root.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
-		_summit_crack(root, FxCatalog.recipe("summit:W", "cone"), ev.rng, ev.width, _scale(ev.get("unit")))
+		_summit_crack(root, FxCatalog.recipe("summit:W", "cone", ev.get("unit")), ev.rng, ev.width, _scale(ev.get("unit")))
 
 
 ## The Axe Drop crack under `root` (facing -Z): the hit area's faint fill, a
@@ -1744,7 +1750,7 @@ static func summit_bound_marker(dest: Vector3, team: int, rec: Dictionary, air: 
 ## Bound's landing (the AreaEffect its engage_dash lands with): a crest of
 ## packed snow the size of the stun, and crampon marks.
 static func summit_bound_land(area) -> void:
-	var rec := FxCatalog.recipe("summit:E", "area")
+	var rec := FxCatalog.recipe("summit:E", "area", area)
 	var r: float = area.radius if area.radius > 0.0 else 1.8
 	var root := spawn_root(area.global_position, 1.6)
 	if root == null:
@@ -1802,7 +1808,7 @@ static func summit_peak_rise(u, rec: Dictionary, secs := 1.5) -> void:
 ## ring the whole time), then a gold 3 m beacon circle with hazard rim for
 ## everyone, and Summit's shadow growing in the middle as the fall nears.
 static func summit_peak_mark(area) -> void:
-	var rec := FxCatalog.recipe("summit:R", "area")
+	var rec := FxCatalog.recipe("summit:R", "area", area)
 	var r: float = area.radius
 	var mark := SummitMark.new()
 	mark.area = area
@@ -1833,7 +1839,7 @@ static func summit_peak_mark(area) -> void:
 ## Peak Drop's landing: an axe-first impact that drives a ring of snowcapped
 ## peaks up through the deck, the size of the knock-up circle.
 static func summit_peak_land(area) -> void:
-	var rec := FxCatalog.recipe("summit:R", "area")
+	var rec := FxCatalog.recipe("summit:R", "area", area)
 	var r: float = area.radius if area.radius > 0.0 else 3.0
 	var root := spawn_root(area.global_position, 2.2)
 	if root == null:
@@ -2070,7 +2076,7 @@ static func cast_form(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	var chest := Vector3(0, 1.0 * sc, 0)
 	match rec.form:
 		"kit":
-			var kit := FxKit.of(rec.key)
+			var kit := FxKit.for_rec(rec)
 			if kit != null:
 				kit.cast(root, rec, sc)
 		"ring":
@@ -2143,7 +2149,7 @@ static func shell_burst(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""), _from(ev))
 	var sc := _scale(u)
 	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
 	if root == null:
@@ -2179,8 +2185,8 @@ static func singularity_drag(parent: Node3D, rec: Dictionary, r: float, delay: f
 static func gravity_hook_pull(caster, target) -> void:
 	if not _ok(caster) or not _ok(target):
 		return
-	var rec := FxCatalog.recipe("monolith:E", "hook")
-	var lunge := FxCatalog.recipe("monolith:E/lunge", "hook")
+	var rec := FxCatalog.recipe("monolith:E", "hook", caster)
+	var lunge := FxCatalog.recipe("monolith:E/lunge", "hook", caster)
 	var tsc := _scale(target)
 	var csc := _scale(caster)
 	# The taut line, a hard flash where it bit, and a ring folding in on them.
@@ -2247,10 +2253,10 @@ static func event_horizon_tier(slow_pct: float) -> int:
 ## vortex stays on the ground for `duration` seconds with a dotted slow rim
 ## (mark_zone), motes spiraling in, then fades. The replicated field owns its timing.
 static func grav_well(pos: Vector3, team: int, ability, radius: float, duration := 1.5) -> GravWell:
-	var rec := FxCatalog.recipe("monolith:Q/well", "area")
 	var w := GravWell.new()
 	w.duration = maxf(duration, 0.1)
 	w.team = team
+	var rec := FxCatalog.recipe("monolith:Q/well", "area", w)
 	w.visible = Game.viewer_sees_landing(team, pos)
 	if not spawn_into_world(w, Vector3(pos.x, 0.0, pos.z)):
 		return null
@@ -2292,7 +2298,7 @@ static func _dress_grav_well(field) -> void:
 static func speed_trail(u, duration := 2.5) -> Node3D:
 	if not _ok(u):
 		return null
-	var rec := FxCatalog.recipe("monolith:W/speed", "haste")
+	var rec := FxCatalog.recipe("monolith:W/speed", "haste", u)
 	var sc := _scale(u)
 	var f := FadeTrail.new()
 	f.target = u
@@ -2449,7 +2455,7 @@ static func ground_decal(root: Node3D, pos: Vector3, rec: Dictionary, radius: fl
 	mi.mesh = pm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
-	var kit := FxKit.of(rec.get("key", ""))
+	var kit := FxKit.for_rec(rec)
 	if kit != null and pattern in kit.grounds:
 		m.shader = kit.shader
 		m.set_shader_parameter("pattern", kit.grounds.find(pattern))
@@ -2579,7 +2585,7 @@ static func sprite(col: Color, size: float, tex_kind: String, pos: Vector3) -> M
 
 ## A trail that follows `u` while it dashes, in the recipe's motif.
 static func dash_trail(u, rec: Dictionary) -> void:
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null and _ok(u) and kit.dash(u, rec):
 		return
 	var f := Follow.new()
@@ -2621,7 +2627,7 @@ static func aura(u, rec: Dictionary, life: float, ak := "") -> void:
 	var root := attach_root(u, life + 1.0)
 	if root == null:
 		return
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit == null or kit.motes:
 		var s := motif_spec(rec, "aura", sc)
 		s["pos"] = Vector3(0, 0.15, 0)
@@ -2836,7 +2842,7 @@ static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 ## The projectile head for `rec.shape`, built under `head` (local +Z forward).
 static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
-	var kit := FxKit.of(rec.get("key", ""))
+	var kit := FxKit.for_rec(rec)
 	if kit != null and rec.shape in kit.shapes:
 		kit.head(head, rec, w)
 		return
