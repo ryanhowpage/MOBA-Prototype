@@ -3,7 +3,7 @@
 Full plate over the old suit: a flat-topped helm whose cross slit shows the
 gold visor, a horsehair plume, a ridged breastplate, layered shoulders, a star
 tabard, a cape cut to hang over the life-support pack, a curved star shield and
-a longsword. The sword hand and the shield are pivots of their own
+a longsword. What hangs loose or leaves the body is on a pivot of its own
 (entities/models/skins/astronaut_last_knight.gd).
 """
 
@@ -118,8 +118,9 @@ def helm(s, b):
     for side in (-1, 1):
         for i, (a, y) in enumerate(((22, -.05), (32, -.05), (42, -.05), (24, -.085), (34, -.085), (27, -.12))):
             p = helm_at(a * side, y, .001)
-            pen.add(vm.ellipsoid(.0085, .0085, .003, 6, 4), SLOT, k.place(p, Vector((p.x, 0, p.z))))
+            pen.add(vm.ellipsoid(.0085, .0085, .003, 5, 3), SLOT, k.place(p, Vector((p.x, 0, p.z))))
     # The plume: strands of horsehair out of a gold socket.
+    hair = s.on("_plume", like="head")
     pen.add(vm.lathe([(.062, .200), (.050, .226), (.030, .250), (.040, .268), (.026, .276)], 14), GOLD, tr(0, 0, -.01))
     for i in range(11):
         t = i / 10 * 2 - 1
@@ -128,7 +129,7 @@ def helm(s, b):
                (t * .085, .262 - .030 * far, -.300 * far), (t * .070, .262 - .210 * far, -.330 * far)]
         smooth = _curve([Vector(p) for p in pts], 3)
         m = len(smooth) - 1
-        pen.add(vm.tube(smooth, .02, 6, [.014 + .024 * math.sin(math.pi * min(1, (j / m) ** .8)) * (1 - .4 * j / m) - .010 * (j == m) for j in range(m + 1)]), ("D0303F", "B32433", "E2485A")[i % 3])
+        hair.add(vm.tube(smooth, .02, 6, [.014 + .024 * math.sin(math.pi * min(1, (j / m) ** .8)) * (1 - .4 * j / m) - .010 * (j == m) for j in range(m + 1)]), ("D0303F", "B32433", "E2485A")[i % 3])
 
 
 def _curve(pts, per):
@@ -177,13 +178,13 @@ def chest(s, b):
 
 
 def tabard(s, b):
-    hips, legs = b.bone("hips"), (b.bone("leg_l", "thigh"), b.bone("leg_r", "thigh"))
+    hung, legs = b.bone("_tabard"), (b.bone("leg_l", "thigh"), b.bone("leg_r", "thigh"))
 
     def swing(co):
-        t = .55 * smoothstep(-.10, -.45, co.y)
+        t = .55 * smoothstep(-.15, -.50, co.y)
         left = smoothstep(-.12, .12, co.x)
-        return {hips: 1 - t, legs[0]: t * left, legs[1]: t * (1 - left)}
-    pen = s.on("hips", swing)
+        return {hung: 1 - t, legs[0]: t * left, legs[1]: t * (1 - left)}
+    pen = s.on("_tabard", swing, like="hips")
     us = [-1, -.89, -.6, -.3, 0, .3, .6, .89, 1]
     ys = [.075, -.02, -.12, -.23, -.34, -.45, -.525, -.55]
     rows = [[(u * lerp(.135, .178, j / 7), y - (.13 * (1 - abs(u)) if j > 5 else .06 * (1 - abs(u)) if j == 5 else 0), .212 + .030 * (1 - u * u) + .014 * math.sin(u * 7) * j / 7 + .03 * j / 7) for j, y in enumerate(ys)] for u in us]
@@ -192,31 +193,29 @@ def tabard(s, b):
     pen.add(star(8, .118, .050, .026), GOLD, tr(0, -.285, .264) @ rot(x=-4), flat=True)
 
 
-def cape(s, b):
+def cape(s):
     """Falls from the shoulders and out over the pack, so nothing pokes through."""
-    torso, hips = b.bone("torso"), b.bone("hips")
-
     def at(u, t, off=0.0):
         w = lerp(.285, .560, math.sqrt(t))
         x = u * w
-        pack = smoothstep(.41, .23, abs(x)) * smoothstep(0, .035, t)
-        z = .125 + .280 * pack + .10 * smoothstep(.0, .3, t) * (1 - pack) + .17 * t * t + .026 * math.sin(u * 10.5) * smoothstep(.25, 1, t) + off
-        return Vector((x, .752 - 1.49 * max(0, t - .033) + .04 * u * u * (1 - t), -z))
+        pack = smoothstep(.41 + .5 * t * t, .23 - .16 * t * t, abs(x)) * smoothstep(0, .035, t)
+        z = .125 + .280 * pack + .10 * smoothstep(.0, .3, t) * (1 - pack) + .17 * t * t + .026 * math.cos(u * 8.4) * smoothstep(.25, 1, t) + off
+        return Vector((x, .752 - 1.49 * max(0, t - .033) + .05 * -u * u * (1 - t), -z))
     ts = [0, .015, .035, .06, .13, .22, .32, .42, .52, .62, .72, .82, .90, .955, .96, 1]
-    us = [-1, -.955, -.95] + [lerp(-.86, .86, i / 14) for i in range(15)] + [.95, .955, 1]
+    us = [-1, -.955, -.95] + [lerp(-.86, .86, i / 12) for i in range(13)] + [.95, .955, 1]
     rows = [[at(u, t) for t in ts] for u in us]
     out, back = k.shell(rows, .014)
     red, gold = rgb("A3263A"), rgb("E2B244")
     # Gold along the hem and the edges: found by where a point sits on the cape.
     def paint(co):
         t = (.752 - co.y) / 1.49 + .033
-        side = (.788 - co.y) / 1.526 + .033
+        side = (.7561 - co.y) / 1.445
         w = lerp(.285, .560, math.sqrt(max(side, 0)))
         return gold if t > .9575 or abs(co.x) > w * .952 else red
-    pen = s.on("torso", lambda co: {torso: 1 - .8 * smoothstep(.20, -.45, co.y), hips: .8 * smoothstep(.20, -.45, co.y)})
+    pen = s.on("_cape", like="torso")
     pen.add(out, paint)
     pen.add(back, DEEP + "n")
-    band = [[at(u, t, .016) for t in (.845, .872)] for u in [lerp(-.737, .737, i / 24) for i in range(25)]]
+    band = [[at(u, t, .016) for t in (.845, .872)] for u in [lerp(-.717, .717, i / 20) for i in range(21)]]
     pen.add(vm.merge(*k.shell(band, .012)), "team")
     big = star(8, .185, .078, .034, .006)
     pen.add(big, GOLD, tr(0, .22, -.428) @ rot(y=180), flat=True)
@@ -265,7 +264,7 @@ def sword(s):
     pen.add(k.block(.030, .090, .118, .010), STEEL, tr(-.070, .010, 0), flat=True)
     for i in range(4):
         pen.add(k.block(.026, .030, .024, .006), STEEL, tr(-.046, -.052, .046 - i * .031) @ rot(z=30), flat=True)
-    hold = rot(z=38)
+    pen, hold = s.on("_sword"), rot(z=38)
     pen.add(vm.cylinder(.024, .021, .240, 10), LEATHER, hold @ tr(0, 0, -.115) @ rot(x=90))
     for i in range(6):
         pen.add(vm.torus(.0235, .0045, 10, 4), "6E4A32", hold @ tr(0, 0, -.095 + i * .034) @ rot(x=90))
@@ -329,7 +328,7 @@ def build(b):
     helm(s, b)
     chest(s, b)
     tabard(s, b)
-    cape(s, b)
+    cape(s)
     for side, x in ((1, "l"), (-1, "r")):
         shoulder(s, "arm_" + x, side)
         leg(s, b, "leg_" + x, side)

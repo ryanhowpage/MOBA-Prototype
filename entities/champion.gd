@@ -1234,6 +1234,8 @@ func _update_model(delta: float) -> void:
 	_model_was_dashing = dashing
 	if SkinKit.grow(self):
 		_xray_checked = false
+	if model.acts_recall:
+		model.set_recall(is_recalling(), recall_left, recall_duration())
 	model.update_state(delta, moving, current_move_speed(), winding, is_stunned())
 
 

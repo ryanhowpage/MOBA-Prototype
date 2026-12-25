@@ -68,6 +68,10 @@ class Skin:
         path = os.path.join(HERE, "skins/designs", self.id + ("_%d" % form if self.entry["tier"] == 4 else "") + ".json")
         with open(path, encoding="utf-8") as f:
             self.design = json.load(f)
+        with open(os.path.join(HERE, "skins/designs/hang.json"), encoding="utf-8") as f:
+            hang = json.load(f).get(self.id, {})
+        # Part number -> the pivots of entities/models/skins/<skin>.gd it swings on (left and right for a mirrored one).
+        self.hang = {i: pivot.split("|") for pivot, parts in hang.get(str(form), hang).items() if isinstance(parts, list) for i in parts}
 
     # ---------------------------------------------------------------- the Voyager's own pieces
     def body(self, drop=(), keep=None, change=None):
@@ -127,10 +131,15 @@ class Skin:
         return False
 
     # ---------------------------------------------------------------- new pieces
-    def on(self, node, weights=None):
+    def on(self, node, weights=None, like=None):
         """Where to add pieces: `node`'s own space, moving with it (and bending
-        with its knee or elbow)."""
-        return Pen(self.b, node, weights if weights is not None else self.moves(node))
+        with its knee or elbow). `like` names another node to place them by:
+        s.on("_cape", like="torso") takes torso coordinates and swings with the
+        cape's pivot."""
+        pen = Pen(self.b, node, weights if weights is not None else self.moves(node))
+        if like is not None:
+            pen.place = self.b.mat(node).inverted() @ self.b.mat(like)
+        return pen
 
     def moves(self, node):
         path = self.b.path(node)
@@ -150,12 +159,14 @@ class Skin:
                 continue
             if change is not None and change(i, p) is False:
                 continue
-            self.part(p)
+            self.part(p, self.hang.get(i, ()))
 
-    def part(self, p):
+    def part(self, p, pivots=()):
         """One part as the designs write them: {on, s: shape, a: sizes, c: color,
         p: place, r: turn, k: scale, mir, ring, at, axis, arc, from}."""
-        pen = self.on(named(p["on"]))
+        at = named(p["on"])
+        pivots = [q for q in pivots if q in self.b.joints]
+        pens = [self.on(q, like=at) for q in pivots] or [self.on(at)]
         scale = p.get("k", 1.0)
         scale = scale if isinstance(scale, list) else [scale] * 3
         r = [math.radians(x) for x in p["r"]]
@@ -172,6 +183,7 @@ class Skin:
             for side in (1, -1) if p.get("mir") else (1,):
                 m1 = (vm.scl(-1, 1, 1) if side < 0 else Matrix.Identity(4)) @ m
                 bm, flat = shape(p["s"], p["a"], p["c"])
+                pen = pens[-1 if side < 0 else 0]
                 pen.add(vm.moved(bm, m1), p["c"], flat=flat)
                 if p["s"] == "cape":
                     pen.add(vm.moved(cape_light(*p["a"]), m1), "team")
@@ -189,9 +201,12 @@ class Pen:
 
     def __init__(self, b, at, w):
         self.b, self.at, self.w = b, at, w
+        self.place = None
 
     def add(self, bm, color, local=None, flat=False, ao=True):
         role, paint = look(color)
+        if self.place is not None:
+            local = self.place @ local if local is not None else self.place
         lit = role.split(":")[0] in ("glow", "glass", "ghost") or role in ("team", "tint", "core") or role.startswith("var:")
         self.b.add(bm, role, self.w, at=self.at, local=local, ao=ao and not lit, flat=flat, color=paint)
         return self
