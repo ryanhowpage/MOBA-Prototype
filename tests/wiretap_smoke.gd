@@ -409,6 +409,7 @@ func test_playback() -> void:
 	var before := foe.hp
 	check(c.cast("R", Vector3(10, 0, 0)), "with nothing recorded R plays static")
 	run(0.9)
+	check(seen.any(func(e): return e.kind == "kit" and e.info.name == "r_static" and e.unit == c), "its noise comes from Wiretap")
 	check(foe2.hp < foe2.max_hp and is_equal_approx(before - foe.hp, 380.0 + 70.0), "static hits everyone on its line for 380 (+70%% NRG): %s" % (before - foe.hp))
 	reset()
 	foe.global_position = Vector3(12, 0, 0)
