@@ -2,7 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-24","title":"Fight Clips menu fix","notes":[
-			"Fix: With Menu Background set to Fight Clips, the menu's shade and caption no longer disappear behind the video when the fight changes."
+			"Fix: With Menu Background set to Fight Clips, the menu's shade and caption no longer disappear behind the video when the fight changes.",
+			"Fix: With Menu Background set to Fight Clips, the caption naming the map and the Voyagers now sits at the bottom right, where you can read it."
 		]},
 		{"date":"2026-12-23","title":"Your team stores Power and Signal Cells; draft live against a friend; a plan for new players' first matches; recommended talents and relics; Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
 			"New: Your team now stores Power Cells and Signal Cells. Clear a major jungle camp and its cell goes straight to your team: nothing to pick up, no slower walk, no 60-second timer, and you can recall and teleport as usual. A team stores up to 2 of each, and any teammate can spend one with G. A Power Cell rebuilds a fallen tower for free, overloads an allied tower, or pays 150 team gold at your fountain. A Signal Cell plants a beacon where you stand. The top-left panel shows how many you have. Enemies can't take a stored cell, so take the camp first.",
