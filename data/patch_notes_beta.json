@@ -1,8 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-25","title":"Strafe shoots on the move with attack-move","notes":[
-			"Strafe: During Hot Mags (W), attack-move now keeps her walking while she shoots the nearest enemy in range, minions included. When she reaches the spot you clicked, she stands and attacks as usual."
+		{"date":"2026-12-25","title":"Strafe's Hot Mags: attack-move keeps her walking, and her guns point at the target","notes":[
+			"Strafe: During Hot Mags (W), attack-move now keeps her walking while she shoots the nearest enemy in range, minions included. When she reaches the spot you clicked, she stands and attacks as usual.",
+			"Fixed: Strafe's guns now point at her target when she shoots while walking with Hot Mags."
 		]},
 		{"date":"2026-12-24","title":"Fight Clips menu fix","notes":[
 			"Fix: With Menu Background set to Fight Clips, the menu's shade and caption no longer disappear behind the video when the fight changes.",
