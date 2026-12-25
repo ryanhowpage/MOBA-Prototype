@@ -27,6 +27,9 @@ const LOOKS := {
 }
 ## The pieces GearAnim moves; the rest are moved by their own scripts.
 const MOVING := ["scan_probe", "signal_beacon", "supply_pod", "repair_node", "salvage_crate", "recon_satellite"]
+## The skins that bring their own ward, sculpted as "ward_<skin id>". Same size,
+## moving parts and team light as the plain one.
+const WARD_SKINS := ["corona_sun_king", "null_broken_idol", "regolith_dragonworks", "vesper_moon_hunter"]
 ## How far a ward's legs splay (degrees) once it stands.
 const LEG_SPLAY := 28.0
 ## The pickup radius (m) the Repair Node's pad is modeled for.
@@ -69,6 +72,8 @@ static func mat(model: Node3D, part: String) -> StandardMaterial3D:
 static func warm(root: Node3D) -> void:
 	for id: String in LOOKS:
 		root.add_child(build(id, Color.WHITE))
+	for look: String in WARD_SKINS:
+		root.add_child(vision_ward(Color.WHITE, look))
 
 
 # ------------------------------------------------------------ the models
@@ -76,9 +81,12 @@ static func warm(root: Node3D) -> void:
 ## The vision ward (Ward): a white sentry eye between two sensor plates on a
 ## folding tripod. "Head" sweeps, "Lens" flashes on each sensor ping, "Tip" is
 ## the antenna's light and "Leg0" to "Leg2" fold (rotation.x). `look` is the
-## ward look its owner wears (Cosmetics).
+## ward look its owner wears (Cosmetics): new colors, or for one that comes with
+## a skin a sculpt of its own on the same nodes (WARD_SKINS).
 static func vision_ward(team_color: Color, look := "") -> Node3D:
 	var root := _root("vision_ward")
+	if look in WARD_SKINS:
+		root.set_meta("sculpt", "ward_" + look)
 	var colors := Cosmetics.ward_colors(look)
 	if not colors.is_empty():
 		root.set_meta("look", colors + LOOKS["vision_ward"].slice(2))
@@ -349,7 +357,7 @@ static func _torus(inner: float, outer: float, rings: int, sides: int) -> TorusM
 static func _finish(root: Node3D) -> Node3D:
 	var id: String = root.get_meta("gear")
 	PropLook.soften(root, _look(root)[2])
-	NpcSculpt.apply(root, id, _look(root))
+	NpcSculpt.apply(root, root.get_meta("sculpt", id), _look(root))
 	if root.has_meta("look"):
 		_tint(root)
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):

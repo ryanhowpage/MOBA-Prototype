@@ -172,7 +172,12 @@ static func attach(m: ChampionModel, id: String) -> GunShots:
 func _make() -> void:
 	if not _guns.is_empty():
 		return
-	for gun in ROWS[_model.voyager_id].guns:
+	var skin := SkinKit.of(_model.skin_id)
+	for gun: Dictionary in ROWS[_model.voyager_id].guns:
+		if skin != null:
+			# A skin with effect colors of its own shoots in them too.
+			gun = gun.duplicate()
+			gun.color = skin.tone(gun.color)
 		var mount := Node3D.new()
 		mount.name = "GunMount%d" % _mounts.size()
 		_model.add_child(mount)

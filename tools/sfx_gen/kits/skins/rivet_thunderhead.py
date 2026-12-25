@@ -94,7 +94,7 @@ def fall(r):
     return room(r, mix(roll(r, 1.0, 0.5), at(cloth(r, 0.4, 1.0), 0.3) * 0.5, at(anvil(r, 330, 1.2), 0.98) * 1.2, at(body, 1.12) * 0.9, at(rain(r, 1.3, [(0, 40), (0.4, 110), (1.3, 10)]), 0.7) * 1.1, at(roll(r, 1.2, 0.6), 1.2)), "deck")
 
 
-@sound("bodies/rivet_thunderhead_loop", "loop", loop=True)
+@sound("skins/rivet_thunderhead_loop", "loop", loop=True)
 def rain_on_plate(r):
     # Heard only while he stands still: rain on the armor and a storm a long way off.
     d = 7.0
