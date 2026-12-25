@@ -15,7 +15,6 @@ const PARTS := {
 	"corona_sun_king": {"marble": []},
 	"flashpoint_wood_fired": {"oven": ["door"]},
 	"umbra_the_count": {"coffin": ["lid"], "dust": []},
-	"regolith_dragonworks": {"ore": []},
 	"vesper_moon_hunter": {"stag": ["neck", "leg_fl", "leg_fr", "leg_bl", "leg_br"]},
 	"sable_jackal_of_the_dead": {"doorway": ["leaf_l", "leaf_r"], "sand": []},
 	"strafe_quick_draw": {"sunset": []},
@@ -61,18 +60,8 @@ static func _build(id: String, r: Node3D, m: ChampionModel) -> void:
 		"sand":
 			_heap(r, _paint("D9B36A"), 0.5, 0.2)
 			_heap(r, _paint("EBCB87"), 0.3, 0.28)
-		"ore":
-			# A ring he can curl up in: low in the middle, higher at the rim.
-			for i in 22:
-				var a := i * 2.4
-				var far := 0.25 + 0.62 * sqrt((i + 0.5) / 22.0)
-				var size := 0.17 + 0.1 * _dice(i)
-				var rock := _part(r, _gem(size, 6), _paint(["5B6470", "6E5A48", "7A8794"][i % 3]), Vector3(cos(a) * far, size * 0.55 + 0.1 * far, sin(a) * far))
-				rock.rotation = Vector3(_dice(i + 40) * 3.0, _dice(i + 80) * 6.0, 0)
-				if i % 4 == 1:
-					_part(r, _gem(0.1, 5), _glow("FFC24A", 2.0), Vector3(cos(a) * far, size + 0.12, sin(a) * far), Vector3(20, i * 50, 15))
 		"stag":
-			_stag(r)
+			r.add_child(LightBeasts.stag())
 		"doorway":
 			_doorway(r)
 		"sunset":
@@ -183,32 +172,6 @@ static func _coffin(r: Node3D, m: ChampionModel) -> void:
 	_part(lid, _gem(0.09, 6), _glow("FF3048", 2.0), Vector3(-0.56, 1.52, 0.1))
 	# The team light stays in sight when it has closed over him.
 	_part(lid, ChampionModel.box(0.62, 0.035, 0.03), m.mat_team, Vector3(-0.56, 0.72, 0.07))
-
-
-## A stag made of light, 1.3 m at the shoulder, big enough to ride.
-static func _stag(r: Node3D) -> void:
-	var light := _glow("DCE8FF", 1.1)
-	var edge := _glow("9FC6FF", 1.8)
-	_part(r, ChampionModel.sphere(0.27, 16), light, Vector3(0, 1.02, 0.28), Vector3.ZERO, Vector3(0.85, 1.05, 1.1))
-	_part(r, ChampionModel.sphere(0.25, 16), light, Vector3(0, 1.02, -0.36), Vector3.ZERO, Vector3(0.88, 1.0, 1.1))
-	_part(r, ChampionModel.cyl(0.21, 0.23, 0.7, 14), light, Vector3(0, 1.03, -0.04), Vector3(90, 0, 0))
-	_part(r, _gem(0.09, 5), edge, Vector3(0, 1.17, -0.68), Vector3(-40, 0, 0))
-	for s in [-1.0, 1.0]:
-		for z in [0.34, -0.42]:
-			var leg := _pivot(r, "leg_%s%s" % ["f" if z > 0.0 else "b", "l" if s > 0.0 else "r"], Vector3(0.13 * s, 0.94, z))
-			_part(leg, ChampionModel.cyl(0.085, 0.045, 0.5, 8), light, Vector3(0, -0.24, 0))
-			_part(leg, ChampionModel.cyl(0.042, 0.03, 0.44, 8), light, Vector3(0, -0.68, 0))
-			_part(leg, ChampionModel.cyl(0.04, 0.055, 0.08, 8), edge, Vector3(0, -0.9, 0))
-	var neck := _pivot(r, "neck", Vector3(0, 1.14, 0.42))
-	_part(neck, ChampionModel.cyl(0.1, 0.17, 0.58, 10), light, Vector3(0, 0.24, 0.12), Vector3(28, 0, 0))
-	_part(neck, ChampionModel.sphere(0.12, 12), light, Vector3(0, 0.54, 0.3), Vector3.ZERO, Vector3(0.85, 0.9, 1.15))
-	_part(neck, ChampionModel.cyl(0.045, 0.085, 0.24, 10), light, Vector3(0, 0.5, 0.46), Vector3(100, 0, 0))
-	for s in [-1.0, 1.0]:
-		_part(neck, _gem(0.05, 5), light, Vector3(0.12 * s, 0.6, 0.22), Vector3(0, 0, -70 * s))
-		_part(neck, ChampionModel.cyl(0.018, 0.03, 0.44, 7), edge, Vector3(0.14 * s, 0.82, 0.2), Vector3(-10, 0, -32 * s))
-		_part(neck, ChampionModel.cyl(0.01, 0.02, 0.36, 7), edge, Vector3(0.27 * s, 1.14, 0.17), Vector3(0, 0, 8 * s))
-		_part(neck, ChampionModel.cyl(0.008, 0.016, 0.26, 7), edge, Vector3(0.2 * s, 0.97, 0.32), Vector3(50, 0, -15 * s))
-		_part(neck, ChampionModel.cyl(0.008, 0.016, 0.26, 7), edge, Vector3(0.35 * s, 1.02, 0.18), Vector3(0, 0, -60 * s))
 
 
 ## A stone doorway lying in the floor. Its leaves close it at rotation 0.
