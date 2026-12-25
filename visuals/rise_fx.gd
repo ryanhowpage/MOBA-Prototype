@@ -44,6 +44,8 @@ static func stop_drawing(fx: GeometryInstance3D) -> void:
 ## from `low` at the foot to `high` at the tip. With `trim` only the top above
 ## that height is `high`.
 static func up(root: Node3D, mesh: Mesh, low: Color, high: Color, pieces: Array, life: float, glow := 0.6, trim := 0.0) -> Pieces:
+	low = SkinKit.toned(low)
+	high = SkinKit.toned(high)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

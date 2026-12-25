@@ -18,8 +18,9 @@ def main():
     b = vm.Build(os.path.join(rigs, "skins", skin + ".json"))
     s = skinkit.Skin(b, skin + ".py", 1)
     s.design["hide"] = []
+    s.swap = skinkit.Swap({})
     print("number  functions @node  role  color  triangles  middle and size in the node's space")
-    for p in s.body(swap={}):
+    for p in s.body():
         co = [p["local"] @ v.co for v in p["bm"].verts]
         lo = [min(c[i] for c in co) for i in range(3)]
         hi = [max(c[i] for c in co) for i in range(3)]

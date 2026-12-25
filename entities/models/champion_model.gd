@@ -234,11 +234,11 @@ func set_form(f: int) -> void:
 	f = clampi(f, 1, kit.forms)
 	if f == form or not SculptedBody.has_mesh(VoyagerSkins.mesh_of(voyager_id, skin_id, f)):
 		return
-	form = f
 	var old := sculpted
-	var now := SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id, f))
+	var now := SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id, f), old)
 	if now == null:
 		return
+	form = f
 	sculpted = now
 	old.skeleton.free()
 	if fx != null:

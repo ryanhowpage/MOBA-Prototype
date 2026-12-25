@@ -102,6 +102,13 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 		return
 	_check(kit.forms == (3 if int(VoyagerSkins.catalog()[id]["tier"]) == 4 else 1), "%s: %d form(s)" % [id, kit.forms])
 	_check(kit.kill == "" or ResourceLoader.exists(KillFlash.path(kit.kill)), "%s: its kill effect is there" % id)
+	var fancy := int(VoyagerSkins.catalog()[id]["tier"]) >= 2
+	_check(not fancy or SkinKit.effects(id) != null, "%s: its effects are its own (tones, or a kit in visuals/fx_kits/skins)" % id)
+	_check(not fancy and kit.moments.is_empty() or kit.moments.size() == 3 and kit.moments[0] in VoyagerMoments.CHANNELS
+			and kit.moments[1] in VoyagerMoments.DEPARTS and kit.moments[2] in VoyagerMoments.DEATHS and kit.stuff.size() == 2, "%s: recall and death of its own" % id)
+	for i in kit.tones.size():
+		var c := Color(str(kit.tones[i]))
+		_check(kit.tone(c).is_equal_approx(c), "%s: tone %s can't be taken for a team's" % [id, kit.tones[i]])
 	for key in kit.colors:
 		for i in mini(2, kit.colors[key].size()):
 			var c := Color(str(kit.colors[key][i]))
@@ -112,9 +119,14 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 	for f in range(1, kit.forms + 1):
 		var m := ChampionModel.create(d, TEAM, id)
 		add_child(m)
+		var first := m.sculpted.body.mesh if m.sculpted != null else null
+		# In the middle of a stride, as it happens in a match.
+		for i in 20:
+			m.update_state(1.0 / 60.0, 3.0, 3.75, false, false)
 		m.set_form(f)
+		m.update_state(1.0 / 60.0, 3.0, 3.75, false, false)
 		var what := id if f == 1 else "%s form %d" % [id, f]
-		_check(m.sculpted != null and m.form == f, "%s: its mesh is there and fits the model (tools/voyager_meshes/skin.sh)" % what)
+		_check(m.sculpted != null and m.form == f and (f == 1 or m.sculpted.body.mesh != first), "%s: its mesh is there and fits the model (tools/voyager_meshes/skin.sh)" % what)
 		if m.sculpted != null:
 			var mesh := m.sculpted.body.mesh as ArrayMesh
 			var triangles := 0

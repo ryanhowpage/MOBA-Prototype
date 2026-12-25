@@ -13,7 +13,8 @@ extends RefCounted
 ##             change is in visuals/skins/<skin id>.gd (SkinKit),
 ##     "swap": {"RRGGBB": "RRGGBB"}: each main color of the default look and
 ##             what it becomes. Colors in between are blended, so shading,
-##             gradients and small details follow along,
+##             gradients and small details follow along. "swap2" and "swap3"
+##             are a Flagship's later forms,
 ##     "pattern": optional surface pattern of the body (ArtDirection.SURFACE_TILE),
 ##     "finish": optional [metallic, roughness] of the painted parts,
 ##     "features": reserved for later tiers; a name this build doesn't know
@@ -98,11 +99,12 @@ static func worn(unit) -> String:
 	return str(unit.get_meta("skin", "")) if unit is Object and is_instance_valid(unit) else ""
 
 
-## `c` as skin `skin_id` paints it: moved with the main colors nearest to it.
+## `c` as skin `skin_id` ("<skin id>#2" for its second form) paints it: moved with the main colors nearest to it.
 static func recolor(skin_id: String, c: Color) -> Color:
 	if not _anchors.has(skin_id):
 		var rows := []
-		var swap: Dictionary = catalog().get(skin_id, {}).get("swap", {})
+		var e: Dictionary = catalog().get(skin_id.get_slice("#", 0), {})
+		var swap: Dictionary = e.get("swap" + skin_id.get_slice("#", 1), {}) if skin_id.contains("#") else e.get("swap", {})
 		for from in swap:
 			var a := Color(str(from))
 			rows.append([_place(a), maxf(a.v, 0.02), Color(str(swap[from]))])
@@ -137,6 +139,8 @@ static func wear(m: ChampionModel, skin_id: String, parts := true) -> void:
 		return
 	var body := m.sculpted.body
 	var mesh := _mesh(skin_id, body.mesh)
+	if e.has("swap%d" % m.form):
+		skin_id += "#%d" % m.form
 	if mesh != null:
 		body.mesh = mesh
 	var roles: PackedStringArray = body.mesh.get_meta("roles", PackedStringArray())

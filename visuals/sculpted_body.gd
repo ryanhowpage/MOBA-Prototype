@@ -77,6 +77,8 @@ var kept_below: PackedByteArray = []
 var kept_base: Array[Transform3D] = []
 var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
+## Every mesh part the model itself is made of, hidden or kept.
+var _own_parts: Array[MeshInstance3D] = []
 ## The mesh's own lights ("glow:" and "ghost:"), which go out with the model.
 var lights: Array[StandardMaterial3D] = []
 ## How straight (0..1) an arm is held whatever its angle: node -> share. GunAim
@@ -155,8 +157,10 @@ static func followed_paths(bones: Array) -> PackedStringArray:
 
 
 ## Swaps the model's parts for its sculpted mesh. Returns null (and changes
-## nothing) when there is no mesh or the model no longer matches it.
-static func attach(m: ChampionModel, id: String) -> SculptedBody:
+## nothing) when there is no mesh or the model no longer matches it. `was` is
+## the body it takes over from (a skin changing form): the model is in the
+## middle of a pose then, and has more on it than its own parts.
+static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> SculptedBody:
 	if not has_mesh(id):
 		return null
 	var mesh: ArrayMesh = load(DIR + id + ".res")
@@ -164,7 +168,7 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	var roles: PackedStringArray = mesh.get_meta("roles", PackedStringArray())
 	if bones.is_empty() or roles.size() != mesh.get_surface_count():
 		return null
-	if not matches(mesh.get_meta("signature", ""), m, followed_paths(bones)):
+	if was == null and not matches(mesh.get_meta("signature", ""), m, followed_paths(bones)):
 		push_warning("SculptedBody: %s model changed since its mesh was built; rebuild it" % id)
 		return null
 	var sb := SculptedBody.new()
@@ -218,10 +222,15 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	sb.body.skeleton = NodePath("..")
 	var keep: PackedStringArray = mesh.get_meta("keep", PackedStringArray())
 	var kept: Array[Node] = []
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		if mi == sb.body:
-			continue
+	if was != null:
+		was.unbend()
+		sb._own_parts = was._own_parts
+	else:
+		sb._own_parts.assign(m.find_children("*", "MeshInstance3D", true, false))
+		sb._own_parts.erase(sb.body)
+	for mi in sb._own_parts:
 		if BlendedBody.index_path(m, mi) in keep:
+			(mi as MeshInstance3D).set_layer_mask(1)
 			kept.append(mi)
 			continue
 		# Keep the node (it may drive a bone) but stop drawing it.

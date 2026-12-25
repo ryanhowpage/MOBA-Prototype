@@ -64,19 +64,18 @@ class Skin:
         with open(os.path.join(HERE, "../../data/voyager_skins.json"), encoding="utf-8") as f:
             self.entry = json.load(f)["skins"][self.id]
         self.voyager = self.entry["voyager"]
-        self.swap = Swap(self.entry.get("swap", {}))
+        self.swap = Swap(self.entry.get("swap%d" % form, self.entry.get("swap", {})))
         path = os.path.join(HERE, "skins/designs", self.id + ("_%d" % form if self.entry["tier"] == 4 else "") + ".json")
         with open(path, encoding="utf-8") as f:
             self.design = json.load(f)
 
     # ---------------------------------------------------------------- the Voyager's own pieces
-    def body(self, drop=(), keep=None, change=None, swap=None):
+    def body(self, drop=(), keep=None, change=None):
         """Builds the Voyager's default body. `drop` and `keep` list pieces as
         pieces.py names them: "cab" (everything that function adds), "cab@head"
         (what it hangs on that node), "@head", or a piece's number. What the
         design hides is dropped as well. `change(p)`
-        may edit a piece ("role", "color") or return False to drop it. `swap`
-        ({"RRGGBB": "RRGGBB"}) replaces the skin's own colors, for a later form."""
+        may edit a piece ("role", "color") or return False to drop it."""
         mod = importlib.import_module("voyagers." + self.voyager)
         b, first, add = self.b, len(self.b.pieces), self.b.add
         here = os.path.abspath(mod.__file__)
@@ -99,7 +98,7 @@ class Skin:
             mod.build(b)
         finally:
             del b.add
-        paint = Swap(swap) if swap is not None else self.swap
+        paint = self.swap
         off = ["@" + named(n) for n in self.design["hide"]]
         drop = list(drop) + off
         gone = [b.path(n[1:]) for n in drop if isinstance(n, str) and n.startswith("@")]

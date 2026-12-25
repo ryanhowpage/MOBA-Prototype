@@ -34,6 +34,8 @@ static var _meshes := {}
 static var _mats := {}
 
 var model: ChampionModel
+## The skin whose tones color a row that is the Voyager's own, or null.
+var tones: SkinKit
 var _emitters: Array[Emitter] = []
 ## Effects that take the color of one of the model's own materials, which its
 ## script changes: [the effect's material, the model's material, color shown].
@@ -80,6 +82,7 @@ static func attach(m: ChampionModel, id: String) -> ModelFx:
 	var kit := SkinKit.of(m.skin_id)
 	if kit != null and kit.body_fx != null:
 		row = kit.body_fx
+	var own: bool = kit != null and (kit.body_fx != null or m.form <= kit.body_fx_forms.size())
 	if kit != null and m.form <= kit.body_fx_forms.size():
 		row = kit.body_fx_forms[m.form - 1]
 	if not on or not AbilityFx.enabled() or row.is_empty():
@@ -87,6 +90,9 @@ static func attach(m: ChampionModel, id: String) -> ModelFx:
 	var fx := ModelFx.new()
 	fx.name = "ModelFx"
 	fx.model = m
+	# The Voyager's own fire or gas, in the skin's colors.
+	if kit != null and not own and not kit.tones.is_empty():
+		fx.tones = kit
 	fx._build(row)
 	m.add_child(fx)
 	fx.update(0.0)
@@ -112,6 +118,9 @@ func _build(row: Dictionary) -> void:
 	# Emitters that share a material and a piece count share a draw.
 	var draws := {}
 	for spec: Dictionary in row.get("fx", []):
+		if spec.has("col") and tones != null:
+			spec = spec.duplicate()
+			spec.col = spec.col.map(func(c: String) -> String: return tones.tone(Color(c)).to_html())
 		if spec.has("paint") and not model.get(spec.paint) is StandardMaterial3D:
 			push_warning("ModelFx: %s has no material %s" % [model.voyager_id, spec.paint])
 			continue

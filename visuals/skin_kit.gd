@@ -22,13 +22,22 @@ const FX_DIR := "res://visuals/fx_kits/skins/"
 ## client knows about everyone, so all players see the same form.
 const FORM_LEVELS := [6, 12]
 
+## Red's and green's hue, and how far from them every effect stays.
+const TEAM_HUES := [3.0 / 360.0, 127.0 / 360.0]
+const HUE_ROOM := 27.0 / 360.0
+
 var skin_id := ""
+var _from := []
 ## Ability effect colors: {"Q": ["RRGGBB", "RRGGBB"]} is [color, accent] for
 ## recipe "<voyager>:Q" and every variant of it without an entry of its own
 ## ("Q/echo", "CQ"); "passive" is the passive's, also used by basic attacks,
 ## recall and death. A third to fifth item replace the recipe's ground, form
 ## and shape. Keep clear of the team hues (3 and 127 degrees, 30 either way).
 var colors := {}
+## Two colors ("RRGGBB") for all of its effects at once: what the Voyager's main
+## and second effect color become. Everything in between moves along, and light
+## stays light. `colors` above still wins where it has an entry.
+var tones := []
 ## How it recalls, departs and dies: [channel, departure, death], names from
 ## VoyagerMoments. Empty keeps the Voyager's own.
 var moments := []
@@ -46,6 +55,9 @@ var forms := 1
 ## Flagship: the shader of the screen effect its owner sees for a moment after
 ## taking down an enemy Voyager (visuals/skins/kills/<kill>.gdshader).
 var kill := ""
+
+## The skin whose effects are being drawn right now (ToneKit), or null.
+static var painting: SkinKit = null
 
 static var _kits := {}
 static var _fx := {}
@@ -70,12 +82,24 @@ static func of(id: String) -> SkinKit:
 	return _kits[id]
 
 
-## The skin's own ability effects, or null.
+## The skin's own ability effects: a kit of its own, or the Voyager's in the
+## skin's tones. Null when it has neither.
 static func effects(id: String) -> FxKit:
 	if not _fx.has(id):
 		var path := FX_DIR + id + ".gd"
-		_fx[id] = load(path).new() if id != "" and ResourceLoader.exists(path) else null
+		var fx: FxKit = load(path).new() if id != "" and ResourceLoader.exists(path) else null
+		var kit := of(id)
+		if kit != null and not kit.tones.is_empty():
+			if fx == null:
+				fx = FxKit.of(kit.voyager())
+			if fx != null:
+				fx = ToneKit.new(fx, kit)
+		_fx[id] = fx
 	return _fx[id]
+
+
+func voyager() -> String:
+	return str(VoyagerSkins.catalog().get(skin_id, {}).get("voyager", ""))
 
 
 ## Voyager `unit` is on the field: what its team's effects are drawn in.
@@ -156,10 +180,58 @@ static func dye(rec: Dictionary, by) -> Dictionary:
 		if kit.colors.has(k):
 			row = kit.colors[k]
 			break
+	if not kit.tones.is_empty():
+		rec.color = kit.tone(rec.color)
+		rec.accent = kit.tone(rec.accent)
 	var into := ["color", "accent", "ground", "form", "shape"]
 	for i in row.size():
 		rec[into[i]] = Color(row[i]) if i < 2 else row[i]
 	return rec
+
+
+## `c` in the skin being drawn, for the effect tools.
+static func toned(c: Color) -> Color:
+	return painting.tone(c) if painting != null else c
+
+
+## The same for a tool's list of colors, given as Colors or "RRGGBB".
+static func toned_all(list: Array) -> Array:
+	if painting == null:
+		return list
+	return list.map(func(c) -> Variant: return painting.tone(Color(c)) if c is String or c is Color else c)
+
+
+## Moves `c` from the Voyager's effect colors to this skin's (`tones`).
+func tone(c: Color) -> Color:
+	if tones.is_empty() or c.s < 0.12:
+		return c
+	if _from.is_empty():
+		var row: Array = FxCatalog.RECIPES.get("passive:" + voyager(), ["FFFFFF", "FFFFFF"])
+		_from = [Color(row[0]), Color(row[1])]
+	var to := Color(tones[0])
+	var was: Color = _from[0]
+	if _from[1].s > 0.2 and _hue_gap(c.h, _from[1].h) < _hue_gap(c.h, _from[0].h):
+		to = Color(tones[1])
+		was = _from[1]
+	# A color that is already the skin's stays put.
+	for t in tones:
+		if Color(t).s > 0.12 and _hue_gap(c.h, Color(t).h) < 0.01:
+			return c
+	var h := to.h
+	# Its place beside the main color, so a gradient stays one.
+	if was.s > 0.2:
+		h = to.h + clampf(wrapf(c.h - was.h, -0.5, 0.5) * 0.3, -0.04, 0.04)
+	var s := minf(c.s * clampf(to.s / maxf(was.s, 0.25), 0.1, 1.5), 1.0)
+	if s > 0.3:
+		for team in TEAM_HUES:
+			var off := wrapf(fposmod(h, 1.0) - team, -0.5, 0.5)
+			if absf(off) < HUE_ROOM:
+				h = team + HUE_ROOM * (1.0 if off >= 0.0 else -1.0)
+	return Color.from_hsv(fposmod(h, 1.0), s, c.v, c.a)
+
+
+static func _hue_gap(a: float, b: float) -> float:
+	return absf(wrapf(a - b, -0.5, 0.5))
 
 
 ## Turns every light of model `m` but the team's to this skin's glow, keeping

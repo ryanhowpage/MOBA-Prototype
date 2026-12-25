@@ -2392,12 +2392,14 @@ static func burst(root: Node3D, pos: Vector3, rec: Dictionary, sc := 1.0) -> voi
 
 ## A bright billboard flash that swells and fades.
 static func flash(root: Node3D, pos: Vector3, col: Color, size: float, life := 0.3) -> void:
+	col = SkinKit.toned(col)
 	particles(root, {"pos": pos, "col": col.lightened(0.3), "amount": 1, "life": life, "speed": 0.0,
 		"size": size, "grow_out": true, "once": true, "flash": true})
 
 
 ## An expanding shockwave ring on the ground.
 static func shock_ring(root: Node3D, pos: Vector3, col: Color, radius: float, life := 0.45, width := 0.1) -> MeshInstance3D:
+	col = SkinKit.toned(col)
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(2, 2)
@@ -2422,6 +2424,7 @@ static func shock_ring(root: Node3D, pos: Vector3, col: Color, radius: float, li
 ## shock_ring in reverse: a ring that starts `radius` wide and collapses
 ## onto its center (Monolith's Gravity Hook).
 static func collapse_ring(root: Node3D, pos: Vector3, col: Color, radius: float, life := 0.3, width := 0.1) -> MeshInstance3D:
+	col = SkinKit.toned(col)
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(2, 2)
@@ -2482,6 +2485,7 @@ static func ground_flash(root: Node3D, rec: Dictionary, radius: float, edge: Col
 
 ## A column of light that narrows and fades.
 static func pillar(root: Node3D, pos: Vector3, col: Color, height: float, radius: float, life := 0.5) -> void:
+	col = SkinKit.toned(col)
 	var mi := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = radius * 0.6
@@ -2507,6 +2511,7 @@ static func pillar(root: Node3D, pos: Vector3, col: Color, height: float, radius
 
 ## A fresnel shell that swells to `radius` and fades (hex lines with `hex`).
 static func nova(root: Node3D, pos: Vector3, col: Color, radius: float, life := 0.45, hex := 0.0) -> void:
+	col = SkinKit.toned(col)
 	var mi := MeshInstance3D.new()
 	var sph := SphereMesh.new()
 	sph.radius = 1.0
@@ -2536,6 +2541,7 @@ static func lock_target(u, aim: Vector3, rng: float):
 
 
 static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1) -> void:
+	col = SkinKit.toned(col)
 	var len := a.distance_to(b)
 	if len < 0.05:
 		return
@@ -2565,6 +2571,7 @@ static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1)
 
 ## A billboard sprite (halos, status icons) that stays until its parent goes.
 static func sprite(col: Color, size: float, tex_kind: String, pos: Vector3) -> MeshInstance3D:
+	col = SkinKit.toned(col)
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
