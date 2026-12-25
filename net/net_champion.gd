@@ -269,9 +269,13 @@ func consume_attack_echo() -> bool:
 	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
 		_attack_echoes.pop_front()
 	if _attack_echoes.is_empty():
-		# Not one of ours yet: the server is ahead of the swing we are winding up
-		# (it picked the target itself, or the connection is very quick).
-		_swing_heard = _pred_windup >= 0.0
+		# Not one of ours yet: the server is ahead of us (it picked the target
+		# itself, our dash ended later here, or the connection is very quick).
+		# A swing we are winding up is this one, and our next one waits as long
+		# as the server's.
+		if not StrafeKit.owns(self):
+			_swing_heard = _pred_windup >= 0.0
+			_pred_started_usec = now - int((_attack_period() * windup_fraction + net.round_trip_ms() / 2000.0) * 1000000.0)
 		return false
 	_attack_echoes.pop_front()
 	return true
