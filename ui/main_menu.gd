@@ -1043,6 +1043,9 @@ func _mark_tutorial() -> void:
 ## Opens the Collection (ui/collection_screen.gd) over the menu at `tab`
 ## (CollectionScreen.TABS). It stays built while hidden.
 func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
+	# A friend's draft invite can come while the Shop is open.
+	if _shop != null and _shop.visible:
+		_shop.close()
 	if _collection == null:
 		_collection = CollectionScreen.new()
 		_collection.name = "Collection"
@@ -1059,13 +1062,13 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 ## Opens the cosmetics Shop (ui/shop_screen.gd) over the menu. It stays built
 ## while hidden.
 func open_shop(tab := ShopScreen.FEATURED) -> void:
+	if _collection != null and _collection.visible:
+		_collection.close()
 	if _shop == null:
 		_shop = ShopScreen.new()
 		_shop.name = "Shop"
 		_shop.closed.connect(_on_shop_closed)
-		_shop.collection_pressed.connect(func() -> void:
-			_shop.close()
-			open_collection())
+		_shop.collection_pressed.connect(open_collection)
 		add_child(_shop)
 	_menu_center.visible = false
 	_art.visible = false

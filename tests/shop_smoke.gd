@@ -72,6 +72,15 @@ func _run() -> void:
 	(menu._shop.find_child("CollectionButton", true, false) as Button).pressed.emit()
 	await _settle()
 	_check(menu._collection.visible and not menu._shop.visible and not menu._art.visible, "Collection opens from the Shop")
+	menu.open_shop()
+	_check(menu._shop.visible and not menu._collection.visible, "opening the Shop closes the Collection")
+	# What accepting a friend's draft invite does (Social.join_draft).
+	menu.open_collection(CollectionScreen.DRAFT)
+	await _settle()
+	_check(menu._collection.visible and not menu._shop.visible and not menu._art.visible and not menu._menu_center.visible, "a draft invite replaces the open Shop")
+	_press_esc(menu._shop)
+	await _settle()
+	_check(not menu._collection.visible and not menu._shop.visible and menu._menu_center.visible, "Esc then goes back to the menu")
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(int(_failures > 0))
 
