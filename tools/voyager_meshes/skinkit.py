@@ -261,12 +261,11 @@ def hollow(b):
             continue
         tree = BVHTree.FromPolygons(verts, faces)
         for p in pieces:
-            flip = -1 if p["place"].determinant() < 0 else 1
             turn = p["place"].to_3x3().inverted().transposed()
             gone = []
             for f in p["bm"].faces:
                 f.normal_update()
-                out = (turn @ f.normal).normalized() * flip
+                out = (turn @ f.normal).normalized()
                 spots = [p["place"] @ f.calc_center_median()] + [(p["place"] @ v.co).lerp(p["place"] @ f.calc_center_median(), .1) for v in f.verts]
                 if all(tree.ray_cast(at + out * .0015, r)[0] is not None for at in spots for r in rays if r.dot(out) > .05):
                     gone.append(f)
