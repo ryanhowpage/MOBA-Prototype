@@ -20,6 +20,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from . import config as cfgmod
+from . import guides as gd
 from . import holds
 from . import layout
 from . import matches as mx
@@ -54,6 +55,7 @@ class RelayKeeper(discord.Client):
         self._mail_lock = asyncio.Lock()
         self._last_sent: list = []
         self.matchboard = MatchBoard(self)
+        self.guides = gd.Guides(self.mailbox.path / "guides")
         register_commands(self)
 
     # -- lifecycle ----------------------------------------------------------
@@ -62,6 +64,7 @@ class RelayKeeper(discord.Client):
         # Persistent buttons: the sign-up board and match cards keep working across restarts.
         self.add_view(LobbyView(self.matchboard))
         self.add_view(MatchView(self.matchboard))
+        self.add_dynamic_items(gd.VoyagerMenu, gd.AbilityButton)  # Voyager guides
 
     async def on_ready(self) -> None:
         guild = self.guild
@@ -320,6 +323,9 @@ class RelayKeeper(discord.Client):
                     async with self.matchboard.lock:
                         await self.matchboard.refresh(self.matchboard.state(), repost=True)
                     result = f"board posted in #{ch.name}"
+                elif kind == "guide_board":
+                    # Post or update the Voyager guide board (guides.py) from guides/index.json.
+                    result = await gd.post_board(self, layout.channel(g, op["channel"]))
                 elif kind == "set_avatar":
                     img = (self.mailbox.path / op["file"]).resolve()
                     if self.mailbox.path.resolve() not in img.parents:
