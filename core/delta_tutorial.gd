@@ -133,6 +133,7 @@ func _new_bot(champ, slot: int) -> BotAI:
 
 
 func _begin() -> void:
+	_match_hud.lesson_match = true
 	_return_picks()
 	player = Game.player
 	for c in Game.voyagers:
