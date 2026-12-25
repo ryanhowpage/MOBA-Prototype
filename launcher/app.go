@@ -92,7 +92,6 @@ type App struct {
 	cancelLogin context.CancelFunc
 	mu          sync.Mutex
 	dir         string
-	channelIDs  []string
 	channels    map[string]*updater.Channel
 	view        View
 	checkErr    map[string]error
@@ -141,7 +140,7 @@ func baseURL(dir string) string {
 // NewApp sets up every channel next to the launcher exe.
 func NewApp(dir string) *App {
 	a := &App{
-		channelIDs: appChannels(), dir: dir, manifestTimeout: 8 * time.Second, quietInterval: 5 * time.Minute,
+		dir: dir, manifestTimeout: 8 * time.Second, quietInterval: 5 * time.Minute,
 		repair: map[string]bool{}, channels: map[string]*updater.Channel{}, checkErr: map[string]error{}, rows: map[string]string{},
 	}
 	a.accounts = newAccountClient(dir)
@@ -150,7 +149,7 @@ func NewApp(dir string) *App {
 	if strings.HasPrefix(url, "http") {
 		a.view.ArtBase = url
 	}
-	for _, id := range a.channelIDs {
+	for _, id := range appChannels() {
 		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id), ExtraArgs: gameArgs(),
 			Started: a.gameStarted, Exited: a.gameClosed}
 	}
@@ -163,7 +162,7 @@ func NewApp(dir string) *App {
 		a.setBetaCode(a.accounts.DevCode)
 	}
 	a.view.Channel = "main"
-	if a.channels[p.Channel] != nil && private(p.Channel) && a.betaCode != "" {
+	if private(p.Channel) && a.betaCode != "" {
 		a.view.Channel = p.Channel
 	}
 	a.view.Version, a.view.App = appVersion(), appFlavor()
@@ -180,12 +179,8 @@ func (a *App) setBetaCode(code string) {
 		}
 	}
 	a.betaCode = code
-	if c := a.channels["beta"]; c != nil {
-		c.Path = updater.BetaPath(code)
-	}
-	if c := a.channels["vtest"]; c != nil {
-		c.Path = updater.VoyagerTestPath(code)
-	}
+	a.channels["beta"].Path = updater.BetaPath(code)
+	a.channels["vtest"].Path = updater.VoyagerTestPath(code)
 	a.view.BetaUnlocked = code != ""
 }
 
@@ -300,7 +295,7 @@ func (a *App) View() View {
 func (a *App) snapshot() View {
 	v := a.view
 	v.Versions = nil
-	for _, id := range a.channelIDs {
+	for _, id := range appChannels() {
 		if !private(id) || a.betaCode != "" {
 			v.Versions = append(v.Versions, VersionRow{id, updater.Label(id), a.rows[id]})
 		}
@@ -366,7 +361,7 @@ func (a *App) checkOthers() {
 }
 
 func (a *App) checkOthersOnce() {
-	for _, id := range a.channelIDs {
+	for _, id := range appChannels() {
 		a.mu.Lock()
 		c := a.channels[id]
 		probe := &updater.Channel{ID: id, Path: c.Path, BaseURL: c.BaseURL, InstallDir: c.InstallDir,

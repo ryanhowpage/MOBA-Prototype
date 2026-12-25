@@ -16,7 +16,7 @@ func init() { spectator.Store(flavor == "spectator") }
 
 // SpectatorVersion is the Spectator app's own version. Changing it publishes a
 // new one (.github/workflows/publish-launcher-app.yml).
-const SpectatorVersion = "0.1.1"
+const SpectatorVersion = "0.1.0"
 
 // spectatorFeature is in the manifest of every build that has the spectator
 // screens (tools/launcher_publish.py).
