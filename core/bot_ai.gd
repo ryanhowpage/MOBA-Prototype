@@ -59,6 +59,8 @@ var awareness_range := 16.0
 ## the one toward the weaker enemy team (see _group_lane()).
 @export var group_after_seconds := 1200.0
 const DECISION_INTERVAL := 0.2
+## Clutch's speed only lasts long enough to catch someone this close (meters).
+const CLUTCH_REACH := 6.0
 var _decide := 0.0
 var _ability_delay := 2.0
 var _next_ability_last_hit := -INF
@@ -1800,8 +1802,19 @@ func _attack_can_secure(m: Minion) -> bool:
 	return hp > 0.0 and hp <= _own_hit_damage(m)
 
 
+## Kinds with their own hit code that also strike minions and monsters: bots
+## use them on waves and camps like a plain skillshot or area. Dashes, hooks
+## and other control stay out, so a bot keeps them for fights.
+const FARM_KINDS := ["cone", "beam", "bounce_signal", "crackline", "delayed_shot", "gut_hook",
+		"pet_leap", "pod_spike", "siren_pulse", "spanner_swing", "whipcrack",
+		"arc_turret", "flare_aura", "lock_point", "paint", "planet_align"]
+## Of those, the ones that hit too late or too loosely to time a last hit.
+const NO_LAST_HIT_KINDS := ["arc_turret", "flare_aura", "lock_point", "paint", "planet_align"]
+
+
 func _farm_damage_spell(a: AbilityData) -> bool:
-	return not a.is_ultimate() and a.damage > 0.0 and a.kind in ["skillshot", "area", "field"] \
+	return not a.is_ultimate() and a.damage > 0.0 \
+		and (a.kind in ["skillshot", "area", "field"] or (a.kind in FARM_KINDS and not a.kind in NO_LAST_HIT_KINDS)) \
 		and a.cooldown <= tune.ability_last_hit_max_cd and a.charges == 1 and not a.is_charged() and not a.is_burst() \
 		and not a.is_mobility() and not a.recast_moves_caster() and a.self_shield <= 0.0 and a.pass_heal <= 0.0 \
 		and a.stun_duration <= 0.0 and a.root_duration <= 0.0 and a.silence_duration <= 0.0 and a.taunt_duration <= 0.0 \
@@ -1858,6 +1871,8 @@ func _try_ability_last_hit(only_key := "") -> bool:
 				if a.speed <= 0.0:
 					continue
 				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
+			elif a.kind == "bounce_signal":
+				landing = dist / maxf(a.speed, 0.1)
 			elif a.kind == "field":
 				damage *= FieldEffect.TICK
 			var left: float = _hp_after_allied_hits(m, landing) if tune.last_hit_lookahead else m.hp
@@ -3215,12 +3230,19 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if (hp_ratio < 0.4 and dist < 6.0) or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.0):
 					if _leap_away(enemy):
 						return true
+			"crackline":
+				# Against Voyagers _geyser_decision aims it; this is for monsters.
+				if enemy.is_monster and dist <= a.cast_range:
+					return champ.cast(k, enemy.global_position)
 			"spanner_swing":
+				if enemy.is_monster and _wave_in_range(a, enemy, dist):
+					return champ.cast(k, enemy.global_position)
 				var aim = TorqueKit.swing_aim(champ, a)
 				if aim != null:
 					return champ.cast(k, aim)
 			"clutch":
-				if enemy.is_champion and (dist > 3.0 or champ.is_slowed() or Game.match_time - champ.torque_stunned_until < 1.0):
+				# To close a gap it can cross in time, or to shake off a slow or stun.
+				if enemy.is_champion and ((dist > 3.0 and dist <= CLUTCH_REACH) or champ.is_slowed() or Game.match_time - champ.torque_stunned_until < 1.0):
 					return champ.cast(k, champ.global_position)
 			"lug_wrench":
 				var lowest = null
@@ -5636,19 +5658,37 @@ func _allied_minions_near(p: Vector3, r: float) -> int:
 	return n
 
 
+## True if `a`, aimed at `m` from `dist` meters away, would hit it.
 func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
 	if a.kind == "skillshot":
 		return dist <= a.cast_range
 	if a.kind in ["area", "field"]:
 		return dist <= (a.radius + m.radius - 0.2 if a.cast_range <= 0.0 else a.cast_range + a.radius * 0.5)
-	return false
+	if not a.kind in FARM_KINDS:
+		return false
+	match a.kind:
+		"flare_aura":
+			return dist <= a.radius + m.radius - 0.2
+		"planet_align":
+			return PlanetOrbiter.planets_of(champ).any(func(p): return Game.flat_dist(p.global_position, m.global_position) <= a.radius)
+		"lock_point":
+			# The buoy only stops early for a Voyager: it bursts at full range.
+			return absf(dist - a.cast_range) <= a.radius - 0.5
+		"arc_turret":
+			# A new turret at the limit takes down the oldest, so move only a far one.
+			var turrets := TrussBuild.of(champ, "turret")
+			return dist <= a.cast_range and (turrets.size() < maxi(a.max_builds, 1) \
+					or Game.flat_dist(turrets[0].global_position, m.global_position) > a.bolt_range)
+		"gut_hook":
+			return dist <= a.cast_range and not StowawayKit.stowed(champ)
+	return dist <= a.cast_range
 
 
 func _wave_point(a: AbilityData, m) -> Vector3:
 	return champ.global_position if a.cast_range <= 0.0 and a.kind != "skillshot" else m.global_position
 
 
-## A damage skillshot or area ability (never an ultimate, dash or charge)
+## An ability that damages waves (never an ultimate, dash or charge)
 ## aimed at minion `m`. Returns true if it cast.
 func _cast_on_wave(m) -> bool:
 	var dist: float = Game.flat_dist(champ.global_position, m.global_position)
