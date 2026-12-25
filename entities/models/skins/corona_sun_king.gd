@@ -140,6 +140,7 @@ func _pose(delta: float) -> void:
 
 func _recall_pose(w: float) -> void:
 	hips.scale = Vector3.ONE
+	hips.visible = true
 	_dwarf.visible = false
 	if _small != null:
 		_small.scale = Vector3.ONE
@@ -173,11 +174,18 @@ func _recall_pose(w: float) -> void:
 	var reach := arm_r.transform * hand_r.transform * _lantern.position
 	var target := anchor + Basis.from_euler(Vector3(lean_in - 0.68 * fold, -0.18 * bow, 0)) * reach
 	hips.scale = Vector3.ONE * (1.0 - 0.999 * fold * w)
+	_vanish()
 	hips.position = hips.position.lerp(target - hips.basis * (torso.transform * reach), w)
 	if recall_left < 0.73:
 		_dwarf.visible = true
 		_dwarf.position = target + Vector3.UP * (0.83 * rise)
 		_dwarf.scale = Vector3.ONE * maxf(0.001, w * ease01((0.73 - recall_left) / 0.22) * (1.85 - 0.95 * rise))
+
+
+## Nothing is left of her once she has folded up: the ink outline would stay
+## as a black dot, because it does not shrink with the body.
+func _vanish() -> void:
+	hips.visible = hips.scale.x > 0.02
 
 
 func _death_extra(d: float) -> void:
@@ -186,6 +194,7 @@ func _death_extra(d: float) -> void:
 	var shudder := sin(32.0 * d) * sin(PI * clampf(d / 0.52, 0.0, 1.0))
 	hips.rotation.z += 0.24 * shudder
 	hips.scale = Vector3.ONE * maxf(0.001, (1.0 + 0.09 * shudder) * (1.0 - fall))
+	_vanish()
 	hips.position = hips.position.lerp(Vector3(0, 0.72, 0.1), fall)
 	_cape.rotation = Vector3(0.1 + 0.55 * fall, 0, -0.2 * shudder)
 	_cape_low.rotation = Vector3(0.4 * fall, 0, 0.26 * shudder)
@@ -210,6 +219,7 @@ func on_revive() -> void:
 	_spin = 0.0
 	_crown.rotation = Vector3.ZERO
 	hips.scale = Vector3.ONE
+	hips.visible = true
 	_dwarf.visible = false
 	_hole_mat.set_shader_parameter("power", 1.0)
 	_ring_mat.set_shader_parameter("power", 1.0)
