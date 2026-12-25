@@ -337,10 +337,16 @@ func _build() -> void:
 	_collection_button = _button("Collection", open_collection)
 	_feature_tip(_collection_button, "Your Voyagers, Skins And Styles, Item Builds And The Draft Tool", "collection")
 	_main_box.add_child(_play_button)
-	_main_box.add_child(_collection_button)
 	_shop_button = _button("Shop", open_shop)
 	_feature_tip(_shop_button, "Skins, And Everything Else You Can Wear", "shop")
-	_main_box.add_child(_shop_button)
+	# Side by side, so the menu still fits a 720p window and large UI scales.
+	var yours := HBoxContainer.new()
+	yours.add_theme_constant_override("separation", 12)
+	for b: Button in [_collection_button, _shop_button]:
+		b.custom_minimum_size.x = 0
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		yours.add_child(b)
+	_main_box.add_child(yours)
 	_unranked_button = _button("Unranked", open_unranked)
 	_unranked_button.name = "UnrankedButton"
 	_unranked_button.tooltip_text = NewContent.tag_feature("Find A 5v5 Match, Alone Or With Up To Four Friends", "unranked")
