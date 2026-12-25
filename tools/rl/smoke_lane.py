@@ -50,7 +50,7 @@ def main():
                     break
             assert len(assignments) == 4
             obs, info = env.reset(seed=17)
-            assert info["learner_side"] == 1 and env.opponent is None and obs.shape == (len(env.schema["obs_names"]),) and env.action_space.n == 10
+            assert info["learner_side"] == 1 and env.opponent is None and obs.shape == (len(env.schema["obs_names"]),) and env.action_space.n == len(env.schema["actions"])
             if args.checkpoint:
                 model = PPO.load(args.checkpoint, device="cpu")
                 assert model.lane_schema == env.schema
@@ -69,7 +69,7 @@ def main():
                 np.testing.assert_allclose(probs, probabilities(policy, obs), atol=1e-5)
             for episode in range(2):
                 for step in range(155):
-                    obs, reward, ended, truncated, info = env.step(step % 10)
+                    obs, reward, ended, truncated, info = env.step(step % env.action_space.n)
                     assert np.isfinite(obs).all() and np.isfinite(reward)
                     if ended or truncated:
                         assert info["reason"] == "time" and 149 <= step <= 150

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
+import numpy as np
 import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
@@ -25,6 +26,9 @@ def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95):
                policy_kwargs={"net_arch": [64, 32], "activation_fn": torch.nn.ReLU})
 
 
+NEW_ACTION_LIKE = "last_hit"
+
+
 def initialize_policy(model, path):
     schema = model.lane_schema
     if path.suffix.lower() == ".json":
@@ -35,11 +39,11 @@ def initialize_policy(model, path):
         source = saved.lane_schema
     names = schema["obs_names"]
     previous = source["obs_names"]
-    identity = {f"{side}_{voyager}" for side in ("own", "rival") for voyager in ROSTER}
     added = set(names) - set(previous)
-    if (source["actions"] != schema["actions"] or
-            [name for name in names if name not in added] != previous or
-            not added <= identity):
+    new_actions = schema["actions"][len(source["actions"]):]
+    if (source["actions"] + new_actions != schema["actions"] or
+            new_actions and path.suffix.lower() != ".json" or
+            [name for name in names if name not in added] != previous):
         raise ValueError("Initial policy has incompatible observation or action ordering")
     columns = [i for i, name in enumerate(names) if name not in added]
     if path.suffix.lower() != ".json":
@@ -60,6 +64,11 @@ def initialize_policy(model, path):
     with torch.no_grad():
         for index, (layer, params) in enumerate(zip(layers, actor["layers"])):
             weights, bias = params["w"], params["b"]
+            if index == 2 and new_actions:
+                # A new action starts as a rarer choice wherever the policy already last-hits.
+                like = source["actions"].index(NEW_ACTION_LIKE)
+                weights = np.hstack([weights, np.repeat(weights[:, [like]], len(new_actions), axis=1)])
+                bias = np.append(bias, [bias[like] - 2.] * len(new_actions))
             if index == 0:
                 weights = weights / actor["std"][:, None]
                 bias = bias - actor["mean"] @ weights

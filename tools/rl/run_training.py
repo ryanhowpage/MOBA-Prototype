@@ -33,19 +33,27 @@ def merge_reports(reports):
     return result
 
 
-def widen_actor(actor, names):
-    """Give an older actor zero-weight inputs for the observations it never saw, as --init does."""
+def widen_actor(actor, names, actions=None):
+    """Fit an older actor to the lane scene: zero-weight inputs for the observations it never
+    saw, as --init does, and later actions it never picks."""
     old = actor["obs_names"]
     if [name for name in names if name in old] != old:
         raise ValueError("The starting policy has inputs the lane scene no longer sends")
     first = actor["layers"][0]
+    last = actor["layers"][-1]
+    extra = len(actions) - len(actor["actions"]) if actions else 0
+    if extra:
+        if actions[:-extra] != actor["actions"]:
+            raise ValueError("The starting policy has other actions than the lane scene")
+        last = dict(last, w=[row + [0.0] * extra for row in last["w"]], b=last["b"] + [-1e6] * extra)
+        actor = dict(actor, actions=actions)
 
     def fill(values, empty):
         # Some names appear twice, so inputs are matched by order, never looked up by name.
         kept = iter(values)
         return [next(kept) if name in old else empty for name in names]
     return dict(actor, obs_names=names, mean=fill(actor["mean"], 0.0), std=fill(actor["std"], 1.0),
-                layers=[dict(first, w=fill(first["w"], [0.0] * len(first["b"]))), *actor["layers"][1:]])
+                layers=[dict(first, w=fill(first["w"], [0.0] * len(first["b"]))), *actor["layers"][1:-1], last])
 
 
 def write(path, text, tries=5):
@@ -251,8 +259,8 @@ class Runner:
             return
         start = self.work / "start_policy.json"
         if not start.exists():
-            names = json.loads(policy.read_text())["obs_names"]
-            write(start, json.dumps(widen_actor(json.loads(self.args.init.read_text()), names)))
+            schema = json.loads(policy.read_text())
+            write(start, json.dumps(widen_actor(json.loads(self.args.init.read_text()), schema["obs_names"], schema["actions"])))
         before = self.evaluate("start", start, self.args.start_seeds)
         self.publish("done", cs_per_min=after, start_cs_per_min=before, steps=self.steps())
 

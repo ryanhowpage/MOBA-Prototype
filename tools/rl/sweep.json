@@ -1,10 +1,10 @@
 [
-	{"name": "tower", "reward": {"own_tower": -0.002}},
-	{"name": "horizon", "args": {"gamma": 0.997, "gae-lambda": 0.98}},
-	{"name": "melee", "args": {"focus": ["rivet", "comet"]}},
-	{"name": "cs", "reward": {"cs": 0.5}},
-	{"name": "tower-horizon", "reward": {"own_tower": -0.002}, "args": {"gamma": 0.997, "gae-lambda": 0.98}},
-	{"name": "all", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"gamma": 0.997, "gae-lambda": 0.98, "focus": ["rivet", "comet"]}},
-	{"name": "tower-melee", "reward": {"own_tower": -0.002}, "args": {"focus": ["rivet", "comet"]}},
-	{"name": "control"}
+	{"name": "senses", "reward": {"own_tower": -0.002}},
+	{"name": "senses-cs", "reward": {"own_tower": -0.002, "cs": 0.5}},
+	{"name": "senses-cs-safe", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}},
+	{"name": "senses-farm", "reward": {"own_tower": -0.002, "cs": 1.0, "gold": 0.005, "death": -5.0}},
+	{"name": "senses-cs-melee", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"focus": ["rivet", "comet"]}},
+	{"name": "senses-cs-rule", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"rule-share": 0.9}},
+	{"name": "senses-long", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"steps": 6000000}},
+	{"name": "senses-again", "reward": {"own_tower": -0.002}}
 ]
