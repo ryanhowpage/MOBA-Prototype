@@ -16,8 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from queue import Queue
 
-from eval_lane import PAIRS, markdown, rule_farming
-from lane_env import ROOT, hold_port
+from eval_lane import PAIRS, ROSTER, markdown, rule_farming
+from lane_env import ROOT, exit_with, hold_port
 
 HERE = Path(__file__).resolve().parent
 VALUES = re.compile(r"\|\s+(\w+)\s+\|\s+([-\d.e+]+)\s+\|")
@@ -123,7 +123,10 @@ class Runner:
             command = self.python("train_lane.py", "--godot", a.godot, "--envs", envs, "--free-slots", envs,
                                   "--port", a.port, "--steps", left, "--rule-share", a.rule_share,
                                   "--save-every", 500_000, "--seed", a.seed, "--parent-port", a.port + 19,
-                                  "--critic-warmup", max(0, a.critic_warmup - done))
+                                  "--critic-warmup", max(0, a.critic_warmup - done),
+                                  "--gamma", a.gamma, "--gae-lambda", a.gae_lambda)
+            command += ["--reward", a.reward.resolve()] if a.reward else []
+            command += ["--focus", *a.focus] if a.focus else []
             command += ["--resume", self.state["run"]] if done else ["--init", a.init.resolve()]
             if done:
                 (Path(self.state["run"]) / "STOP").unlink(missing_ok=True)
@@ -210,6 +213,8 @@ class Runner:
         return report["rule_farming"]["Overall"]["policy"]
 
     def run(self):
+        if self.args.parent_port:
+            exit_with(self.args.parent_port)
         # Held until this process ends, so a second start can't share the run or its ports.
         # Trainers connect to it and stop when it goes away.
         try:
@@ -239,6 +244,9 @@ class Runner:
                            cwd=ROOT, check=True)
         write(self.args.publish / policy.name, policy.read_text())
         after = self.evaluate("trained", policy, self.args.seeds)
+        if not self.args.start_seeds:
+            self.publish("done", cs_per_min=after, steps=self.steps())
+            return
         start = self.work / "start_policy.json"
         if not start.exists():
             names = json.loads(policy.read_text())["obs_names"]
@@ -259,8 +267,13 @@ def main():
     parser.add_argument("--seed", type=int, default=29)
     parser.add_argument("--rule-share", type=float, default=0.6)
     parser.add_argument("--critic-warmup", type=int, default=50_000)
+    parser.add_argument("--focus", nargs="+", choices=ROSTER, default=[])
+    parser.add_argument("--reward", type=Path)
+    parser.add_argument("--gamma", type=float, default=0.99)
+    parser.add_argument("--gae-lambda", type=float, default=0.95)
+    parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     parser.add_argument("--seeds", type=int, default=10)
-    parser.add_argument("--start-seeds", type=int, default=3)
+    parser.add_argument("--start-seeds", type=int, default=3, help="0 skips the starting policy")
     parser.add_argument("--eval-minutes", type=float, default=10)
     parser.add_argument("--status-minutes", type=float, default=30)
     parser.add_argument("--hang-minutes", type=float, default=10, help="Restart a trainer whose log stands still")

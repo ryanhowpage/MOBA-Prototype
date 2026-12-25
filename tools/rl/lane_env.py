@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import subprocess
+import threading
 from pathlib import Path
 
 import gymnasium as gym
@@ -33,11 +34,26 @@ def hold_port(port):
     return listener
 
 
+def exit_with(port):
+    """End this process as soon as the job that started it is gone, however it ended."""
+    parent = socket.create_connection(("127.0.0.1", port))
+
+    def watch():
+        try:
+            parent.recv(1)
+        except OSError:
+            pass
+        os._exit(3)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 class LaneBridge(GodotEnv):
-    def __init__(self, godot, port, matchup, minutes):
+    def __init__(self, godot, port, matchup, minutes, reward=None):
         self.command = [godot, "--headless", "--fixed-fps", "30", "--path", str(ROOT),
                         "res://tests/rl_lane.tscn", "--", f"--rl-port={port}",
                         f"--matchup={matchup}", f"--episode-minutes={minutes}"]
+        if reward:
+            self.command.append(f"--reward={Path(reward).resolve()}")
         self.process = self.connection = None
         try:
             super().__init__(port=port)
@@ -110,13 +126,15 @@ def probabilities(policy, obs):
 
 
 class LaneEnv(gym.Env):
-    def __init__(self, godot, port, matchup, minutes, directory, warmup, workers, offset=0, rule_share=0.3):
+    def __init__(self, godot, port, matchup, minutes, directory, warmup, workers, offset=0, rule_share=0.3,
+                 focus=(), reward=None):
         self.randomize_sides = isinstance(matchup, str)
         self.matchups = (matchup,) if self.randomize_sides else tuple(matchup)
         if not self.matchups or not 0 <= rule_share <= 1:
             raise ValueError("Expected at least one matchup and a rule share between 0 and 1")
         self.rule_share = rule_share
-        self.bridge = LaneBridge(godot, port, self.matchups[0], minutes)
+        self.bridge = LaneBridge(godot, port, self.matchups[0], minutes, reward)
+        self.focus = frozenset(focus)
         self.directory = Path(directory)
         self.warmup = warmup
         self.workers = workers
@@ -142,7 +160,11 @@ class LaneEnv(gym.Env):
         # Assign the Voyager pair independently of the learner's seat. Even a
         # fixed two-Voyager training matchup now exercises all four assignments.
         reverse_matchup = self.randomize_sides and bool(self.np_random.integers(2))
-        matchup = self.matchups[int(self.np_random.integers(len(self.matchups)))]
+        matchups = self.matchups
+        # Half of the episodes give the learner one of the Voyagers in focus.
+        if self.focus and self.np_random.random() < 0.5:
+            matchups = [m for m in matchups if m.split(",")[self.side] in self.focus]
+        matchup = matchups[int(self.np_random.integers(len(matchups)))]
         opponent_side = 1 - self.side
         response = self.bridge.begin(int(self.np_random.integers(2**31)),
                                      opponent_side if self.opponent is None else -1,

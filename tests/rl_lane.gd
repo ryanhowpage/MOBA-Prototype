@@ -231,7 +231,11 @@ var ticks := 0
 
 
 func _start_bridge(port: int) -> void:
-	var weights = JSON.parse_string(FileAccess.get_file_as_string(Agent.WEIGHTS))
+	var path := Agent.WEIGHTS
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--reward="):
+			path = arg.trim_prefix("--reward=")
+	var weights = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not weights is Dictionary or port < 1 or port > 65535:
 		get_tree().quit(1)
 		return

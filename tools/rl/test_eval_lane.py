@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import eval_lane as ev
+import run_sweep
 import run_training
 
 
@@ -142,6 +143,32 @@ class EvaluationTests(unittest.TestCase):
         loss.backward()
         self.assertGreater(float(layers[2].weight.grad.abs().sum()), 0)
         self.assertEqual(set(networks(model)), {"actor", "critic"})
+
+    def test_sweep_variants(self):
+        variants = run_sweep.load_variants(run_sweep.HERE / "sweep.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            sweep = run_sweep.Sweep(SimpleNamespace(work=Path(tmp), publish=Path(tmp) / "out", jobs=1, only=None,
+                                                    variants=run_sweep.HERE / "sweep.json"))
+            sweep.args.__dict__.update(godot="godot", init=Path("a.json"), workers=2, port=12000, steps=1, seed=41,
+                                       seeds=3, eval_minutes=10, status_minutes=30, pairs=None)
+            ports = set()
+            for variant in variants:
+                command = sweep.command(variant)
+                base = int(command[command.index("--port") + 1])
+                self.assertFalse(ports & set(range(base, base + 31)))
+                ports |= set(range(base, base + 31))
+                weights = json.loads((Path(tmp) / variant["name"] / "reward.json").read_text())
+                self.assertEqual(weights["own_tower"], variant.get("reward", {}).get("own_tower", 0.0))
+            self.assertNotIn(12000, ports)
+            self.assertEqual(sweep.ready({})["name"], "tower")
+            (Path(tmp) / "tower/STOP").touch()
+            self.assertEqual(sweep.ready({})["name"], "horizon")
+            (Path(tmp) / "jobs.txt").write_text("4")
+            self.assertEqual(sweep.jobs(), 4)
+            bad = Path(tmp) / "bad.json"
+            bad.write_text('[{"name": "x", "reward": {"towr": 1}}]')
+            with self.assertRaises(SystemExit):
+                run_sweep.load_variants(bad)
 
     def test_farming_rates(self):
         def row(side, seconds, cs, enemy_cs):
