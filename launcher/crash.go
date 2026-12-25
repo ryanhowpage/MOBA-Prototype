@@ -108,7 +108,7 @@ func (a *App) gameClosed(c *updater.Channel, code int) {
 // watching them. Their exit codes are gone, so only the engine's own crash text
 // counts. A game that still runs is left for later.
 func (a *App) checkLastRuns() {
-	for _, id := range appChannels() {
+	for _, id := range a.channelIDs {
 		if _, ok := a.readRun(id); !ok || a.channels[id].Running() {
 			continue
 		}
