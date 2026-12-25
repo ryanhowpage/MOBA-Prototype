@@ -274,7 +274,8 @@ func _slap(open: float) -> float:
 	var flat := Basis.from_euler(Vector3(-1.24 + 0.16 * follow, -0.095, 0.26))
 	var reach := (hips.basis * torso.basis).inverse() * flat
 	if hit > 0.0:
-		arm_r.basis = arm_r.basis.slerp(reach, hit)
+		# Plain turns only: the body may be squashed a little here.
+		arm_r.basis = arm_r.basis.orthonormalized().slerp(reach.orthonormalized(), hit)
 	hand_r.rotation.x -= 0.38 * cock
 	hand_r.rotation.x += (0.08 + 0.16 * follow) * hit
 	_cube.position.y += 0.09 * sin(PI * follow) * hit
