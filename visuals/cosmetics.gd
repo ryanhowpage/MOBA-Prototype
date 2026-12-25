@@ -6,6 +6,10 @@ extends RefCounted
 
 const CATALOG := "res://data/cosmetics.json"
 const KINDS := ["title", "banner", "ward", "map"]
+## The lowest skin tier (VoyagerSkins) that brings a style of each kind along. The
+## style has the skin's id, and whoever has the skin has it
+## (tools/accounts/season.go, stylesOf).
+const WITH_SKIN := {"title": 3, "banner": 3, "ward": 4}
 const KIND_NAMES := {"title": "Title", "banner": "Banner", "ward": "Ward Look", "map": "Map Look", "skin": "Skin", "credits": "Credits"}
 
 static var _catalog := {}
@@ -17,11 +21,21 @@ static func catalog() -> Dictionary:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
 		if d is Dictionary:
 			_catalog = d
+			# What comes with a skin waits for that skin.
+			for id: String in VoyagerSkins.every():
+				if not VoyagerSkins.catalog().has(id):
+					for kind: String in WITH_SKIN:
+						_catalog[kind].erase(id)
 	return _catalog
 
 
 static func entry(kind: String, id: String) -> Dictionary:
 	return catalog().get(kind, {}).get(id, {}) if kind in KINDS else {}
+
+
+## True for a style that comes with the higher tier skin of the same id.
+static func with_skin(kind: String, id: String) -> bool:
+	return kind in WITH_SKIN and VoyagerSkins.catalog().has(id)
 
 
 ## "Night Shift", "Rivet Ace", or "" for nothing or an unknown id.
@@ -72,7 +86,8 @@ static func draw_banner(on: CanvasItem, id: String, rect: Rect2, shade := 0.0) -
 		on.draw_rect(rect, Color(DarkRelay.VOID, shade))
 
 
-## The ward's [paint, trim] colors in look `id`, or [] for the default.
+## The ward's [paint, trim] colors in look `id`, or [] for the default and for
+## one that is a model of its own.
 static func ward_colors(id: String) -> Array:
 	var e := entry("ward", id)
-	return [Color(str(e.paint)), Color(str(e.trim))] if not e.is_empty() else []
+	return [Color(str(e.paint)), Color(str(e.trim))] if e.has("paint") else []

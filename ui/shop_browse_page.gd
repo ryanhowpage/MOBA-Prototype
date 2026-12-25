@@ -151,12 +151,13 @@ func _refilter() -> void:
 	_show_state()
 
 
-## Picks the offer with this id and scrolls to it.
-func open_offer(id: String) -> void:
+## Picks the offer with this id and scrolls to it. A skin's banner, title and
+## ward share its id, so a style needs its kind.
+func open_offer(id: String, kind := "") -> void:
 	_search.text = ""
 	set_chip(0)
 	for card in _cards:
-		if card.offer.id == id:
+		if card.offer.id == id and kind in ["", card.offer.kind]:
 			_pick(card)
 			await get_tree().process_frame
 			await get_tree().process_frame

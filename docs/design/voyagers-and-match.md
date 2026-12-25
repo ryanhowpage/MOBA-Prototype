@@ -221,6 +221,7 @@ Dock, Orbit, Deep Space and Flagship skins have a model of their own instead of 
 - Everyone in the match sees the same form, because it follows the Voyager's level.
 - Only the owner sees the kill effect. **Skin Effects On Kills** in Settings turns it off, and it never plays in tournament matches.
 - `data/voyager_skins.json` lists every higher tier skin. One appears in the game once its model is in `art/voyager_meshes/skins/`.
+- A Deep Space or Flagship skin brings a title and a banner, and a Flagship also brings a ward look. Each has the skin's id in `data/cosmetics.json` and stays hidden until the skin's model is in the game. The banner art is in `tools/banners/skins.py`, and the wards are `ward_<skin id>` in `tools/npc_meshes`. A ward keeps the team's lens and ring and the usual size.
 - `visuals/skin_kit.gd` lists the files a skin can have, and `tools/voyager_meshes/README.md` explains how to build one.
 
 ## Sharkbite in the Voyager browser

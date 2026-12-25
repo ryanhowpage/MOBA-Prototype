@@ -3,7 +3,8 @@
 Each is 640 x 200. Loading cards crop to the middle and the Profile shows the
 whole width, so the subject sits in the middle third and nothing important
 touches the edges. Plain shapes and gradients only: Godot's SVG reader has no
-filters. Names and ids: data/cosmetics.json.
+filters. Names and ids: data/cosmetics.json. skins.py draws the banners that
+come with a skin, named after it.
 """
 import math
 import pathlib
@@ -161,5 +162,8 @@ def wormhole():
     save("wormhole", defs, stars(41, 100) + f'<g transform="translate(320 100) rotate(-8)"><circle r="220" fill="url(#mouth)"/>{arms}{rings}<ellipse rx="66" ry="38" fill="url(#deep)"/></g>')
 
 
-for draw in (long_haul, comet_run, ice_ring, first_light, drone_swarm, solar_flare, asteroid_field, wormhole):
-    draw()
+if __name__ == "__main__":
+    for draw in (long_haul, comet_run, ice_ring, first_light, drone_swarm, solar_flare, asteroid_field, wormhole):
+        draw()
+    import skins  # the ones that come with a skin
+    skins.draw_all()

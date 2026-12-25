@@ -19,6 +19,7 @@ const IDS := [
 	"siege_walker", "delta_reactor", "spire_beacon",
 	"vision_ward", "null_buoy", "scan_probe", "signal_beacon", "supply_pod", "power_cell", "signal_cell",
 	"repair_node", "salvage_crate", "recon_satellite",
+	"ward_corona_sun_king", "ward_null_broken_idol", "ward_regolith_dragonworks", "ward_vesper_moon_hunter",
 ]
 const SharkModel := preload("res://entities/models/sharkbite.gd")
 ## The fx_catalog row whose colors each of WallMarkerModels' pieces wears.
@@ -49,6 +50,8 @@ static func _build(id: String) -> Array:
 		return [prop, KitProps.LOOK]
 	if PlacedGear.LOOKS.has(id):
 		return [PlacedGear.build(id, BLUE), PlacedGear.LOOKS[id]]
+	if id.begins_with("ward_"):
+		return [SharedGear.vision_ward(BLUE, id.trim_prefix("ward_")), SharedGear.LOOKS["vision_ward"]]
 	if SharedGear.LOOKS.has(id):
 		return [SharedGear.build(id, BLUE), SharedGear.LOOKS[id]]
 	match id:
