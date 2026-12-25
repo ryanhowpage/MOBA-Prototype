@@ -136,6 +136,11 @@ static func match_form(copy) -> void:
 		m.set_form(_forms.get([m.voyager_id, copy.team], 1))
 
 
+## The form `team`'s Voyager `id` shows now, for effects that grow with it.
+static func form_of(id: String, team: int) -> int:
+	return _forms.get([id, team], 1)
+
+
 ## A new match starts: nobody is on the field.
 static func clear_match() -> void:
 	_in_match.clear()
