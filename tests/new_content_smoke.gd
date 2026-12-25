@@ -6,7 +6,7 @@ extends Node
 ## tooltip text strips back to the original, an engine-style tooltip label
 ## and a custom one (DarkRelay.tooltip) with the marker get a NEW badge, the Voyager hover card shows the badge
 ## for a new Voyager only, and the main menu has a Discord button that opens
-## the Official Ryan's Relay invite.
+## the Official Relay invite.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -186,7 +186,7 @@ func _run() -> void:
 			_check(web.size == discord.size, "the website and Discord squares match")
 		_check(menu.WEBSITE_URL == "https://relaymoba.com", "it opens relaymoba.com")
 		_check(NewContent.has_tag(discord.tooltip_text), "its tooltip carries the NEW badge")
-	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Ryan's Relay invite")
+	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Relay invite")
 	menu.queue_free()
 	NewContent.now_override = 0.0
 

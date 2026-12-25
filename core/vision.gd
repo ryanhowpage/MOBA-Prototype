@@ -127,11 +127,12 @@ func _spotted(radius: float, stealthed: bool, reveal: float, p: Vector2, cloud: 
 	var cz := floori(p.y / CELL)
 	for x in range(cx - r, cx + r + 1):
 		for z in range(cz - r, cz + r + 1):
-			var cell := _cell_key(x, z)
-			if not grid.has(cell):
+			# _cell_key, written out: this runs for every unit and nearby cell.
+			var cell = grid.get(x * 65536 + z)
+			if cell == null:
 				continue
-			for i in grid[cell]:
-				var reach: float = sight[i] + radius
+			for i: int in cell:
+				var reach := sight[i] + radius
 				if stealthed and true_sight[i] == 0:
 					# A reveal radius of 0 (Sensor Buoys): only true sight finds it.
 					if reveal <= 0.0:

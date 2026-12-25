@@ -10,7 +10,12 @@ new mesh unchanged. On top it adds knees (bend as a foot lifts, fold in a
 deep crouch) and elbows (relax when the arm hangs). A sculpted mesh wins over
 a blended body (tools/blended_bodies).
 
-Pilot (Dec 2026): Astronaut, Keel, Chorus.
+All 78 Voyagers on DEV have a mesh in `art/voyager_meshes/`.
+
+**Who does it:** Claude threads (Opus 5.6) build the models here and Ryan approves
+each one. Astra then animates it in the model script and with
+[motion styles](../voyager_motion/README.md), without touching parts, pivots or
+rest transforms, because those are what the mesh is fitted to.
 
 ## Tools
 
@@ -61,6 +66,9 @@ Then redraw the Voyager's portraits (tools/champion_portraits).
 
 Save joins the pieces, bakes ambient occlusion into vertex colors with
 Cycles and writes the JSON the importer reads.
+
+A pet (the Pickler) builds the same way by its model id. List it with its owner in
+`any_model.gd`, since it has no data file of its own.
 
 ## When to rebuild
 

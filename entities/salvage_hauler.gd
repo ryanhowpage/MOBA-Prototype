@@ -45,6 +45,18 @@ func _on_damaged(amount: float, source) -> void:
 		next_slam = last_damage + 4.0
 
 
+func _simulate(delta: float) -> void:
+	if slam_at == null:
+		super(delta)
+		return
+	# Only finish the already announced slam while stunned.
+	if not _tick_status(delta):
+		return
+	if knocked:
+		_tick_knock(delta)
+	_think(delta)
+
+
 func _think(_delta: float) -> void:
 	attack_target = null
 	move_target = null
@@ -96,6 +108,6 @@ func is_winding_up() -> bool:
 static func slam(ship, at: Vector3) -> void:
 	Game.emit_fx("npc_impact", ship, at, {"mv": "hauler_slam", "r": SLAM_RADIUS})
 	for u in Game.units.duplicate():
-		if is_instance_valid(u) and u.alive and u.targetable and Game.is_team(u.team) and u.team != ship.team and Game.flat_dist(at, u.global_position) <= SLAM_RADIUS + u.radius:
+		if is_instance_valid(u) and u.alive and u.targetable and not u.is_ward and Game.is_team(u.team) and u.team != ship.team and Game.flat_dist(at, u.global_position) <= SLAM_RADIUS + u.radius:
 			var mult := 2.0 if u.is_structure and Game.is_team(ship.team) else 1.0
 			u.take_damage(ship.attack_damage * mult, ship, DMG_KINETIC)
