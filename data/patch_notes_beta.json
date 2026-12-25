@@ -1,7 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-25","title":"The Shop; Strafe's Hot Mags: attack-move keeps her walking, and her guns point at the target","notes":[
+		{"date":"2026-12-25","title":"62 new skins; The Shop; Strafe's Hot Mags: attack-move keeps her walking, and her guns point at the target","notes":[
+			"New: 62 new skins that change more than colors, one each for 62 Voyagers. They have their own models and loading screen art. DEV testers can wear them all; they are not for sale. The other 16 Voyagers get theirs next.",
+			"New: The first four top tier skins: Sun Eater Corona, Broken Idol Null, Dragonworks Regolith and Moon Hunter Vesper. They change form at levels 6 and 12, have their own ability effects and sounds, and mark your takedowns at the edge of your screen. Turn that last part off with Skin Effects On Kills in Settings. A banner, a title and a ward look come with each.",
 			"New: Shop, on the main menu. See this week's five skin picks, turn every skin around in 3D next to the default look, and buy basic skins with the Credits you earn by playing. Titles, banners, ward looks and map looks are there too, with what gives each one. Nothing in the Shop costs real money.",
 			"During the Delta lesson, Power Cell prompts now point only to the marked ruin.",
 			"Finishing the Delta lesson now keeps your place in Start Here.",

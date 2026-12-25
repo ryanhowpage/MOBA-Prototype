@@ -7,8 +7,9 @@ extends Node3D
 ## Exits 1 on any failure.
 
 const DIR := "res://audio/sfx/skins/"
-## Sounds a skin may add where its Voyager has none (or keeps it elsewhere).
-const ADDED := ["attack", "hit", "loop", "passive", "passive_feed_core"]
+## Sounds a skin can add to a Voyager that has none (or keeps it elsewhere):
+## most passives are quiet, and Quasar's charges and most hums are a skin's own.
+const EXTRA := ["attack", "hit", "loop", "passive", "passive_feed_core"]
 
 var _failures := 0
 
@@ -35,7 +36,7 @@ func _ready() -> void:
 			parts.resize(parts.size() - 1)
 		var slot := "_".join(parts)
 		var id: String = VoyagerSkins.catalog()[skin].voyager
-		_check(slot in ADDED or ResourceLoader.exists("res://audio/sfx/champions/%s_%s.wav" % [id, slot]), "%s stands in for one of %s's sounds" % [name, id])
+		_check(slot in EXTRA or ResourceLoader.exists("res://audio/sfx/champions/%s_%s.wav" % [id, slot]), "%s stands in for one of %s's sounds" % [name, id])
 		if not slots.has(skin):
 			slots[skin] = {}
 		slots[skin][slot] = true
