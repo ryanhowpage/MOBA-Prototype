@@ -191,10 +191,8 @@ func get_obs() -> Dictionary:
 
 
 func _timing(units: Array, wave: Array) -> Array:
-	var tower: Tower
-	for u in units:
-		if u is Tower and u.team == actor.team and (tower == null or _nearer(u, tower)):
-			tower = u
+	# The outer tower, whose fall ends the episode, even while the inner one is nearer.
+	var tower: Tower = own_tower if is_instance_valid(own_tower) else null
 	var values := [maxf(actor._attack_cooldown, 0.0), int(actor.is_winding_up()), tower.hp / maxf(tower.max_hp, 1.0) if tower != null else 0.0]
 	for i in 4:
 		var m: Minion = wave[i] if i < wave.size() else null
