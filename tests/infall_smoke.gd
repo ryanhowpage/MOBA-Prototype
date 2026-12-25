@@ -2,12 +2,13 @@ extends Node3D
 ## Infall: every ability and talent, what happens when she dies or is stopped in
 ## the middle of one, what clients are sent, and how a bot plays her.
 
-## Nobody sees any enemy.
+## The spot is in fog, but the target still counts as seen until the next
+## look around, as right after a blink.
 class Fog extends Node:
 	var serial := 0
 
 	func is_visible_to(_team: int, _u) -> bool:
-		return false
+		return true
 
 	func point_seen(_team: int, _p: Vector2, _pad := 0.0) -> bool:
 		return false

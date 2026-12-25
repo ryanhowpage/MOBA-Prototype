@@ -290,6 +290,13 @@ func moment(what: String, key: String, on = null, at := Vector3.INF, extra := {}
 	Game.emit_fx("kit", on, at if at.is_finite() else null, info)
 
 
+## True when our team can't see the spot where `u` is now, so a moment on them
+## won't reach us. Asked of the spot, because sight of a unit is only worked
+## out again after this tick: right after a blink they still count as seen.
+func lost_sight(u) -> bool:
+	return Game.vision != null and not Game.vision.point_seen(c.team, Vector2(u.global_position.x, u.global_position.z))
+
+
 # -------------------------------------------------------------------- bots
 
 ## One decision. Return true when it cast or ordered something.

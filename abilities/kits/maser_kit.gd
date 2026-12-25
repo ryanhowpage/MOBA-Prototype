@@ -168,7 +168,7 @@ func _hold(l: Dictionary, delta: float) -> void:
 	if not u.targetable or not _clear_to(u) or Game.flat_dist(u.global_position, c.global_position) > _wave.num("leash"):
 		locks.erase(l)
 		moment("r_break", "R", u)
-		if not Game.can_see(c.team, u):
+		if lost_sight(u):
 			# They got away into the fog: the wave snaps on our end too.
 			moment("r_break", "R", c)
 		return
