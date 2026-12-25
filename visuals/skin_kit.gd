@@ -136,8 +136,11 @@ static func match_form(copy) -> void:
 		m.set_form(_forms.get([m.voyager_id, copy.team], 1))
 
 
-## The form `team`'s Voyager `id` shows now, for effects that grow with it.
+## The form `team`'s Voyager `id` shows now, for effects and sounds that grow
+## with it. Without a team it is the only one on the field, if there is one.
 static func form_of(id: String, team: int) -> int:
+	if team < 0 and _in_match.get(id, {}).size() == 1:
+		team = _in_match[id].keys()[0]
 	return _forms.get([id, team], 1)
 
 
@@ -166,6 +169,11 @@ static func worn_as(id: String, by) -> String:
 	if here and by.get("team") != null and teams.has(by.team):
 		return teams[by.team]
 	return teams.values()[0] if teams.size() == 1 else ""
+
+
+## The skin `team`'s Voyager `id` wears, or "".
+static func worn_by_team(id: String, team: int) -> String:
+	return _in_match.get(id, {}).get(team, "")
 
 
 ## Paints recipe `rec` in the skin its caster wears.
