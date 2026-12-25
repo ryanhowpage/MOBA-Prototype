@@ -1211,8 +1211,15 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 
 ## The hit of an attack charged by W (Null's Void Edge, Vigil's Breakwater):
 ## it sends no ability hit of its own, so its impact sounds with the swing.
+## A Q like that (Rivet Slam) is heard when a skin has its own sound for it.
 func play_charged_hit(unit, pos: Vector3) -> void:
-	if not _heard(unit) or not unit.get("abilities") is Dictionary or not unit.abilities.has("W") or unit.abilities["W"].kind != "empower":
+	if not _heard(unit) or not unit.get("abilities") is Dictionary:
+		return
+	if unit.abilities.has("Q") and unit.abilities["Q"].kind == "empower":
+		var own := champion_sound(unit, "q_impact")
+		if own.begins_with("skins/"):
+			play_at(own, pos, 0.0, "ability_impact")
+	if not unit.abilities.has("W") or unit.abilities["W"].kind != "empower":
 		return
 	var hit := champion_sound(unit, "w_impact")
 	if hit != "":

@@ -113,7 +113,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	# from the server's event (play) and our own from the predicted swing.
 	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) \
 			and unit.get("is_champion") == true and not unit.puppet and Game.presentation and Game.can_see(Game.viewer_team(), unit):
-		AttackFx.swing(unit, info.get("target"))
+		AttackFx.swing(unit, info.get("target"), info.get("empowered", false))
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
 	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
@@ -534,7 +534,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, str(ev["gun"]))
 			elif ev.get("ml", false) and au != null and is_instance_valid(au) and au.puppet:
-				AttackFx.swing(au, ev.get("tgt"))
+				AttackFx.swing(au, ev.get("tgt"), ev.get("emp", false))
 		"shelter_end":
 			var id := int(ev.get("sid", 0))
 			if id > 0 and Game.world != null:

@@ -5,7 +5,8 @@ extends Node3D
 ## Checks that every Voyager named in AttackFx.STYLES and HEIGHTS exists, then
 ## swings each melee Voyager at a target: the effect starts at the height of
 ## its weapon, points at the target, moves the way its style says, never goes
-## past the target and is gone afterwards. Prints PASS/FAIL lines; exits 1 on
+## past the target and is gone afterwards. A blow charged by Rivet Slam also
+## draws the hit of the skin he wears, on its target. Prints PASS/FAIL lines; exits 1 on
 ## any failure.
 
 const Held := preload("res://tests/held.gd")
@@ -45,9 +46,27 @@ func _run() -> void:
 	for id in melee:
 		styles[await _swing(id, target)] = true
 	_check(styles.size() == 4, "all four styles are in use: %s" % [styles.keys()])
+	_charged(target)
 	target.queue_free()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _charged(target: Champion) -> void:
+	var u := _voyager("rivet", Game.TEAM_BLUE, Vector3.ZERO)
+	u.set_meta("skin", "rivet_thunderhead")
+	Game.player = u
+	AbilityFx.viewer_team = u.team
+	var drawn := func() -> int: return target.get_children().filter(func(c: Node) -> bool: return c.is_in_group("ability_fx")).size()
+	var was: int = drawn.call()
+	AttackFx.swing(u, target)
+	_check(drawn.call() == was, "a plain blow in a skin draws no charged hit")
+	AttackFx.swing(u, target, true)
+	_check(drawn.call() == was + 1, "a charged blow draws the skin's hit on its target")
+	u.set_meta("skin", "")
+	AttackFx.swing(u, target, true)
+	_check(drawn.call() == was + 1, "a charged blow in no skin stays as it was")
+	u.queue_free()
 
 
 func _voyager(id: String, team: int, at: Vector3) -> Champion:
