@@ -1,22 +1,32 @@
 extends "res://entities/models/vesper.gd"
 ## Moon Hunter (Flagship): Vesper with a bow round her cannon and a moon at her
-## back. Three pivots of its own, for the animators:
+## back. Pivots of its own, for the animators (_pose_bow, _pose_moon and the cape
+## in _pose() move them already; build on that or replace it):
 ##   _moon    the moon, behind her shoulders. It leans back, so the game camera
 ##            sees its face and it doesn't stand in front of her from behind.
 ##   _nock    where the bowstring is held, on the cannon. Sliding it back along
 ##            the barrel (-Z) draws the bow; the string follows.
+##   _limb_l  the bow's two blades, turning where they leave the clamp on the
+##   _limb_r  barrel (rotation.y): they flex as the string comes back.
+##   _cape    the cape, from under the mantle.
 ##   _shards  the ring of moon shards round the moon, from ultimate rank 3 on.
 
 const MOON_AT := Vector3(0, 1.0, -0.56)
 const MOON_LEAN := -0.36
+const CAPE_AT := Vector3(0, 0.625, -0.205)
+const LIMB_AT := Vector3(0.09, 0, 1.17)
 const NOCK_AT := Vector3(0, 0.075, 0.42)
 ## How far the string comes back at full draw (m).
 const DRAW := 0.27
+const FLEX := 0.17
 ## The level the ultimate can reach rank 3 at.
 const SHARDS_LEVEL := 18
 
 var _moon: Node3D
 var _nock: Node3D
+var _limb_l: Node3D
+var _limb_r: Node3D
+var _cape: Node3D
 var _shards: Node3D
 var _moon_mat: ShaderMaterial
 var _pull := 0.0
@@ -31,12 +41,17 @@ func _build() -> void:
 	_moon.rotation.x = MOON_LEAN
 	_nock = pivot(NOCK_AT, _gun)
 	_shards = pivot(Vector3.ZERO, _moon)
+	_limb_l = pivot(LIMB_AT, _gun)
+	_limb_r = pivot(LIMB_AT * Vector3(-1, 1, 1), _gun)
+	_cape = pivot(CAPE_AT, torso)
 
 
 func _pose(delta: float) -> void:
 	super(delta)
 	_pose_bow()
 	_pose_moon(delta)
+	# The cape swings the way her scarf does without the skin.
+	_cape.rotation = _scarf.rotation
 
 
 ## The string comes back with the wind-up and snaps home on the release.
@@ -55,6 +70,9 @@ func _pose_bow() -> void:
 	# It shivers after it is let go.
 	var ring := 0.05 * sin(time * 90.0) * attack_kick * attack_kick
 	_nock.position = NOCK_AT + Vector3(0, 0, -DRAW * _pull + ring)
+	var flex := FLEX * _pull - ring * 0.6
+	_limb_l.rotation.y = flex
+	_limb_r.rotation.y = -flex
 
 
 ## The moon hangs still in the air while she leans, and lines up behind the
@@ -93,3 +111,4 @@ func _death_extra(d: float) -> void:
 	_moon.transform = from.affine_inverse() * hang
 	_moon_mat.set_shader_parameter("power", 1.0 - 0.75 * set_)
 	_nock.position = NOCK_AT
+	_cape.rotation = _scarf.rotation

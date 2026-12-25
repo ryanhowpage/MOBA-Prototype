@@ -5,8 +5,8 @@ shader_type spatial;
 // sharp up close as the screen is.
 render_mode unshaded, cull_back;
 
-uniform vec4 lit : source_color = vec4(0.89, 0.93, 1.0, 1.0);
-uniform vec4 sea : source_color = vec4(0.46, 0.55, 0.82, 1.0);
+uniform vec4 lit : source_color = vec4(0.95, 0.975, 1.0, 1.0);
+uniform vec4 sea : source_color = vec4(0.50, 0.62, 0.92, 1.0);
 uniform vec4 rim : source_color = vec4(0.66, 0.80, 1.0, 1.0);
 // How bright it shines: 1 at rest, more while the ultimate goes.
 uniform float power = 1.0;
@@ -41,7 +41,7 @@ void fragment() {
 			+ crater(p, vec2(0.62, -0.28), 0.14) + crater(p, vec2(0.12, 0.70), 0.08) + crater(p, vec2(-0.18, 0.20), 0.07);
 	vec3 col = mix(lit.rgb, sea.rgb, dark * 0.75) * (1.0 + bumps);
 	// It is a ball: the light falls off toward the lower right.
-	col *= 0.80 + 0.26 * smoothstep(-0.9, 0.9, dot(p, vec2(-0.55, 0.65)));
+	col *= 0.92 + 0.28 * smoothstep(-0.9, 0.9, dot(p, vec2(-0.55, 0.65)));
 	col = mix(col, rim.rgb * 1.5, smoothstep(0.86, 1.0, r) * 0.8);
 	ALBEDO = col * (0.35 + 0.65 * power);
 }
