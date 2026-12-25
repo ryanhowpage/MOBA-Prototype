@@ -19,6 +19,7 @@ from run_training import write
 HERE = Path(__file__).resolve().parent
 PORTS = 40  # run_training.py uses up to 30 above its --port
 TRIES = 3
+MARK = "sweep"  # in the sweep's own STOP files, to tell them from ones made by hand
 
 
 def load_variants(path, only=None):
@@ -75,7 +76,9 @@ class Sweep:
 
     def jobs(self):
         try:
-            return max(0, int((self.work / "jobs.txt").read_text()))
+            raw = (self.work / "jobs.txt").read_bytes()
+            # Windows PowerShell 5 writes UTF-16 with "echo 1 > jobs.txt".
+            return max(0, int(raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")))
         except (OSError, ValueError):
             return self.args.jobs
 
@@ -134,6 +137,13 @@ class Sweep:
                     and time.time() >= self.retry_at.get(name, 0) and not (self.work / name / "STOP").exists()):
                 return variant
 
+    def release(self):
+        """Take back the sweep's own STOP files once the main one is gone."""
+        for variant in self.variants:
+            stop = self.work / variant["name"] / "STOP"
+            if stop.exists() and stop.read_bytes().strip() == MARK.encode():
+                stop.unlink()
+
     def open(self):
         """Whether a variant is still to finish, not counting one that failed or was paused by hand."""
         return any(self.stage(v["name"]) != "done" and self.tries.get(v["name"], 0) < TRIES
@@ -151,11 +161,6 @@ class Sweep:
             while True:
                 links.append(lock.accept()[0])
         threading.Thread(target=accept, daemon=True).start()
-        mark = "sweep"  # tells the sweep's own STOP files from ones made by hand
-        for variant in self.variants:
-            stop = self.work / variant["name"] / "STOP"
-            if not self.stop.exists() and stop.exists() and stop.read_text().strip() == mark:
-                stop.unlink()
         running = {}
         while True:
             for name, process in list(running.items()):
@@ -165,11 +170,13 @@ class Sweep:
                 if process.returncode:
                     self.tries[name] = self.tries.get(name, 0) + 1
                     self.retry_at[name] = time.time() + self.args.retry_seconds
+            if not self.stop.exists():
+                self.release()
             if self.stop.exists():
                 for name in running:
                     stop = self.work / name / "STOP"
                     if not stop.exists():
-                        stop.write_text(mark)
+                        stop.write_text(MARK)
                 if not running:
                     self.report(running)
                     return

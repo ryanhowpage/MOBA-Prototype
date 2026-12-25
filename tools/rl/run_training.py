@@ -104,7 +104,8 @@ class Runner:
 
     def smoke(self):
         if not self.state.get("smoke"):
-            subprocess.run(self.python("smoke_lane.py", "--godot", self.args.godot, "--port", self.args.port),
+            subprocess.run(self.python("smoke_lane.py", "--godot", self.args.godot, "--port", self.args.port,
+                                       "--parent-port", self.args.port + 19),
                            cwd=ROOT, check=True)
             self.save(smoke=True)
 
@@ -197,6 +198,7 @@ class Runner:
             try:
                 subprocess.run(self.python("eval_lane.py", "--godot", self.args.godot, "--policy", policy,
                                            "--seeds", seeds, "--port", port, "--pairs", pair,
+                                           "--parent-port", self.args.port + 19,
                                            "--minutes", self.args.eval_minutes, "--out", folder),
                                cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
             finally:

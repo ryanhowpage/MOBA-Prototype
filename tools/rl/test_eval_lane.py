@@ -165,6 +165,12 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual(sweep.ready({})["name"], "horizon")
             (Path(tmp) / "jobs.txt").write_text("4")
             self.assertEqual(sweep.jobs(), 4)
+            (Path(tmp) / "jobs.txt").write_bytes("3\r\n".encode("utf-16"))
+            self.assertEqual(sweep.jobs(), 3)
+            (Path(tmp) / "melee/STOP").write_text(run_sweep.MARK)
+            sweep.release()
+            self.assertFalse((Path(tmp) / "melee/STOP").exists())
+            self.assertTrue((Path(tmp) / "tower/STOP").exists())
             bad = Path(tmp) / "bad.json"
             bad.write_text('[{"name": "x", "reward": {"towr": 1}}]')
             with self.assertRaises(SystemExit):

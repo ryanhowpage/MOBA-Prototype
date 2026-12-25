@@ -9,7 +9,7 @@ from statistics import fmean
 
 import numpy as np
 
-from lane_env import ROOT, LaneBridge, probabilities
+from lane_env import ROOT, LaneBridge, exit_with, probabilities
 
 ROSTER = tuple(json.loads(Path(__file__).with_name("lane_roster.json").read_text(encoding="utf8")))
 PAIRS = tuple(f"{blue},{red}" for blue, red in itertools.product(ROSTER, repeat=2))
@@ -234,16 +234,22 @@ def main():
     parser.add_argument("--minutes", type=float, default=10, help="Shorten only for smoke tests")
     parser.add_argument("--pairs", choices=PAIRS, nargs="+", default=PAIRS, metavar="BLUE,RED",
                         help="Evaluate only these ordered roster pairs")
+    parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     args = parser.parse_args()
     args.pairs = list(dict.fromkeys(args.pairs))
     if not 0 < args.minutes <= 10 or args.seeds < 1 or args.seed < 0 or args.seed + args.seeds > 2**31:
         parser.error("Use 0 < minutes <= 10 and at least one nonnegative 31-bit seed")
+    if args.parent_port:
+        exit_with(args.parent_port)
     report = evaluate(args)
     data = json.dumps(report, indent=2, allow_nan=False)
     table = markdown(report)
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "eval.json").write_text(data + "\n", encoding="utf8")
     (args.out / "eval.md").write_text(table, encoding="utf8")
+    # Last and in one step: run_training.py takes this file as proof that the part is finished.
+    temp = args.out / "eval.json.tmp"
+    temp.write_text(data + "\n", encoding="utf8")
+    temp.replace(args.out / "eval.json")
     print(f"{len(report['games'])} games written to {args.out}")
 
 
