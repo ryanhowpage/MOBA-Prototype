@@ -82,7 +82,11 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 			"root": applied = partner.apply_root(duration)
 			"knockup": applied = partner.apply_knockup(duration)
 			"stun": partner.apply_stun(duration)
-			"slow": partner.apply_slow(strength, duration)
+			"slow":
+				# Torque's Redline makes him immune to slows.
+				applied = partner.redline_time <= 0.0
+				if applied:
+					partner.apply_slow(strength, duration)
 		partner.coupler_copying = false
 		if applied:
 			Game.emit_fx("passive", c, partner.global_position, {"effect": "slack", "target": partner})
@@ -168,7 +172,7 @@ func draw_arrive(c, a: AbilityData) -> void:
 	for u in partners_of(target):
 		if u.team == c.team:
 			continue
-		if u.belay_time <= 0.0:
+		if u.belay_time <= 0.0 and not u.can_parry_hit(c):
 			var dest: Vector3 = u.global_position.move_toward(target.global_position, a.pull_distance)
 			u.knock_to(HawserKit.clear_destination(u, dest), a.speed)
 			Game.emit_fx("passive", c, u.global_position, {"effect":"drawbar_pull", "target":u})

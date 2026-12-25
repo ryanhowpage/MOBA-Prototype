@@ -10,7 +10,10 @@ extends RefCounted
 ##
 ## Built like the other NpcModels (radius 1.0, origin, facing +Z). Parts the
 ## animation poses are registered with Rig.pose_part: "body", "head", "neck",
-## "claw", "leg_l", "leg_r", "shin_l", "shin_r", "satchel", "eye", "dish".
+## "claw", "leg_l", "leg_r", "shin_l", "shin_r", "satchel", "eye", "dish";
+## and on the sculpted mesh "tail", "wing_l", "wing_r", "foot_l", "foot_r",
+## "flap" (the satchel's), "jaw", "lid" (the eye's shutter), "grip",
+## "finger_l", "finger_r", and the lead's "mast" and "pennant".
 ## ScrapScoutAnim (visuals/scrap_scout_anim.gd) drives them.
 
 ## The scouts' amber sensor glow.
@@ -71,6 +74,7 @@ static func build(leader: bool) -> Node3D:
 		NpcModels._mi(mast, NpcModels._sph(0.035), amber, Vector3(0, 0.55, -0.11))
 		NpcModels._mi(mast, NpcModels._sph(0.025), amber, Vector3(0, 0.36, -0.08))
 		rig.anim(mast, "sway_z", 0.18, 3.3)
+		rig.pose_part("mast", mast)
 
 	# Salvage claw under the chest: an upper arm and a hooked two-finger grip.
 	var claw := NpcModels._pivot(torso, "Claw", Vector3(0, -0.05, 0.38))
@@ -97,6 +101,24 @@ static func build(leader: bool) -> Node3D:
 		# Shoulder plating over the chest pod.
 		for s in [-1.0, 1.0]:
 			NpcModels._mi(torso, NpcModels._box(0.12, 0.22, 0.4), rust, Vector3(s * 0.33, 0.26, 0.1), Vector3(-18, 0, s * -22.0))
+
+	# Pivots for the sculpted pieces that move on their own (bare: only the
+	# sculpted mesh draws them). They come last, so the parts above keep
+	# their places in the model.
+	rig.pose_part("tail", NpcModels._pivot(torso, "", Vector3(0, 0.2, -0.4)))
+	for s in [-1.0, 1.0]:
+		var side := "l" if s < 0.0 else "r"
+		rig.pose_part("wing_" + side, NpcModels._pivot(torso, "", Vector3(s * 0.3, 0.27, 0.2)))
+		rig.pose_part("foot_" + side, NpcModels._pivot(rig.parts["shin_" + side], "", Vector3(0, -0.45, 0.13)))
+	rig.pose_part("flap", NpcModels._pivot(satchel, "", Vector3(0, 0.14, 0.13) * crate))
+	rig.pose_part("jaw", NpcModels._pivot(head, "", Vector3(0, -0.06, 0.1)))
+	rig.pose_part("lid", NpcModels._pivot(head, "", Vector3(0, 0.04, 0.17)))
+	var grip := NpcModels._pivot(claw, "", Vector3(0, -0.15, 0.3))
+	rig.pose_part("grip", grip)
+	for s in [-1.0, 1.0]:
+		rig.pose_part("finger_l" if s < 0.0 else "finger_r", NpcModels._pivot(grip, "", Vector3(s * 0.05, -0.03, 0.02)))
+	if leader:
+		rig.pose_part("pennant", NpcModels._pivot(rig.parts["mast"], "", Vector3(0, 0.51, -0.1)))
 
 	rig.pose_part("body", torso)
 	rig.pose_part("neck", neck)

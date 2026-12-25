@@ -19,6 +19,7 @@ var preview: ChampionPreview
 ## How to step through the abilities, shown at the bottom of the card.
 var hint := "Scroll to see each ability"
 var _data: ChampionData
+var _anchor_rect: Rect2
 ## Index into _entries() of the ability on show. Kept when the hover moves to
 ## another champion, so you can compare everyone's Q (or passive) quickly.
 var _slot := 0
@@ -82,6 +83,12 @@ func _init() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.text = hint
 	box.add_child(_hint)
+
+
+func _ready() -> void:
+	# Wrapping the ability text can change the height after the initial placement.
+	resized.connect(_fit_card)
+	get_viewport().size_changed.connect(_fit_card)
 
 
 func _label(font_size: int, col := DarkRelay.SIGNAL) -> Label:
@@ -193,11 +200,21 @@ func _key_of(e) -> String:
 
 ## Beside the anchor: on its right, or its left near the screen edge.
 func _place(anchor: Rect2) -> void:
+	_anchor_rect = anchor
 	reset_size()
+	_fit_card()
+
+
+func _fit_card() -> void:
+	if not visible or not is_inside_tree():
+		return
 	var screen := get_viewport().get_visible_rect().size
-	var sz := get_combined_minimum_size()
+	var fit := (screen - Vector2(16, 16)) / size.max(Vector2.ONE)
+	scale = Vector2.ONE * clampf(minf(fit.x, fit.y), 0.01, 1.0)
+	var sz := size * scale
+	var anchor := _anchor_rect
 	var x := anchor.end.x + 8.0
 	if x + sz.x > screen.x - 8.0:
 		x = anchor.position.x - sz.x - 8.0
 	var y := clampf(anchor.get_center().y - sz.y * 0.5, 8.0, maxf(8.0, screen.y - sz.y - 8.0))
-	global_position = Vector2(x, y)
+	global_position = Vector2(clampf(x, 8.0, maxf(8.0, screen.x - sz.x - 8.0)), y)
