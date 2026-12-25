@@ -1937,6 +1937,10 @@ func _on_effects(effects: Array) -> void:
 						shooter.strafe_gun = ev.gun
 					if shooter.model != null and (ev.has("gun") or shooter.model.gun_shots != null):
 						shooter.model.on_attack()
+						# Hot Mags skips the wind-up. The puppet may still be
+						# turning into its walk when the attack packet arrives.
+						if ev.has("gun") and shooter.model.gun_aim != null and is_instance_valid(ev.get("tgt")):
+							shooter.model.gun_aim.moving_shot(ev.tgt.global_position - shooter.global_position, true)
 				if ev.has("form") and is_instance_valid(ev.unit) and ev.unit.get("zerus") != null:
 					ev.unit.zerus.change_form(ev.unit, ev.form)
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

@@ -3450,7 +3450,10 @@ func _tick_combat(delta: float) -> void:
 		var t = StrafeKit.moving_target(self)
 		if t != null:
 			_attack_cooldown = 1.0 / current_attack_speed()
+			var shot_dir: Vector3 = t.global_position - global_position
 			_release_attack(t)
+			if model != null and model.gun_aim != null:
+				model.gun_aim.moving_shot(shot_dir)
 	super._tick_combat(delta)
 
 

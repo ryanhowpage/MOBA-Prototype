@@ -40,8 +40,101 @@ func _ready() -> void:
 			_jumps(m, id)
 			_twins(m, id)
 		m.free()
+	if "strafe" in ids:
+		_hot_mags()
 	print("DONE: %d failures" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _hot_mags() -> void:
+	Game.reset()
+	var arena := Node3D.new()
+	add_child(arena)
+	Game.world = arena
+	for degrees in [0, 45, 90, 135, 180, -135]:
+		var c := Champion.new()
+		c.apply_data(load("res://data/strafe.tres"), Game.TEAM_BLUE)
+		arena.add_child(c)
+		var enemy := Champion.new()
+		enemy.apply_data(load("res://data/keel.tres"), Game.TEAM_RED)
+		arena.add_child(enemy)
+		enemy.max_hp = 1e6
+		enemy.hp = enemy.max_hp
+		for key in c.ability_order:
+			c.ranks[key] = 4
+			c._refresh_ability(key)
+		c.mana = 300
+		var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(degrees))
+		_check(c.cast("W", c.position), "Hot Mags activates")
+		var seen := {}
+		var worst := 0.0
+		var recovery := 0.0
+		var previous := {}
+		var age := 99
+		for frame in 180:
+			Game.match_time += DT
+			if frame == 95:
+				_check(c.cast("Q", c.position + Vector3.BACK * 2.0), "Slide Step activates")
+				c._tick_dash(1.0)
+			enemy.position = c.position + way * 3.0
+			c.order_move(c.position + Vector3.BACK * 3.0)
+			c._simulate(DT)
+			var aim := c.model.gun_aim
+			if aim._since == 0.0:
+				age = 0
+				seen[c.strafe_gun] = true
+			c._update_model(DT)
+			var shown := _facings(c.model)
+			if age > 0 and age < 18:
+				for joint in shown:
+					var facing: Quaternion = shown[joint]
+					recovery = maxf(recovery, rad_to_deg(facing.angle_to(previous[joint])))
+			previous = shown
+			if age < 3:
+				for i in 2:
+					if aim._fires(i, false):
+						var barrel := c.model.global_basis * (aim.drawn(i).basis * Vector3.DOWN)
+						worst = maxf(worst, rad_to_deg(barrel.angle_to(way)))
+				worst = maxf(worst, rad_to_deg(c.global_basis.z.angle_to(Vector3.BACK)))
+			age += 1
+		_check(recovery <= JUMP, "Hot Mags recovery at %d degrees: %.2f degrees per frame" % [degrees, recovery])
+		_check(seen.has_all(["L", "R", "both"]) and worst <= LIMIT,
+			"Hot Mags at %d degrees: %s, worst %.2f degrees" % [degrees, seen.keys(), worst])
+		for child in arena.get_children():
+			child.free()
+	# Decode the same event for the shooter and a spectator. The target
+	# despawns before the next pose, leaving only the release direction.
+	var world := ClientWorld.new()
+	for own in [true, false]:
+		var puppet := NetChampion.new()
+		puppet.apply_data(load("res://data/strafe.tres"), Game.TEAM_BLUE)
+		arena.add_child(puppet)
+		var target := Node3D.new()
+		arena.add_child(target)
+		target.position = Vector3.FORWARD * 3.0
+		world.player = puppet if own else null
+		world._units[1] = puppet
+		world._units[2] = target
+		world._on_effects([{"k":"ev", "e":"attack", "u":1, "t":2, "gun":"both", "team":0}])
+		target.free()
+		var m := puppet.model
+		m.update_state(DT, 4.0, 4.0, false, false)
+		for i in 2:
+			_check(rad_to_deg((m.gun_aim.drawn(i).basis * Vector3.DOWN).angle_to(Vector3.FORWARD)) <= LIMIT,
+				"Hot Mags event aims gun %d after despawn (own %s)" % [i, own])
+		m.update_state(DT, 0.0, 4.0, false, true)
+		_check(m.gun_aim.shot_direction == Vector3.ZERO, "Stun clears Hot Mags aim")
+		m.update_state(DT, 4.0, 4.0, false, false)
+		m.on_attack()
+		m.gun_aim.moving_shot(Vector3.LEFT)
+		m.on_death()
+		m.update_state(DT, 0.0, 4.0, false, false)
+		_check(m.gun_aim.shot_direction == Vector3.ZERO, "Death clears Hot Mags aim")
+		m.on_revive()
+		_check(m.gun_aim.shot_direction == Vector3.ZERO, "Revive keeps Hot Mags aim clear")
+		puppet.free()
+	world.free()
+	arena.free()
 
 
 func _run(m: ChampionModel, id: String) -> void:
