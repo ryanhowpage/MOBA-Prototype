@@ -302,6 +302,7 @@ func _ready() -> void:
 		add_child(bodies)
 		hums = WorldHums.new()
 		add_child(hums)
+		add_child(SkinCues.new())
 	if enabled:
 		_settings_panel = load("res://ui/audio_settings.gd").new()
 		add_child(_settings_panel)
