@@ -22,6 +22,8 @@ extends BotAI
 ## Level from which it takes the major camps (relay cells).
 @export var major_camp_level := 4
 
+## No dashes at camps with an enemy Voyager in sight this close (meters).
+const CAMP_DASH_SAFE_RANGE := 14.0
 var _river_target: PrismKoiCamp
 var _river_deadline := 0.0
 var _river_retry_at := {}
@@ -683,6 +685,9 @@ func _cast_on_monster(m) -> bool:
 				# drive through the monster from close range.
 				if dist <= a.cast_range and dist > 1.0:
 					return champ.cast(k, m.global_position)
+			"engage_dash", "slip":
+				if dist <= a.cast_range and dist > 1.0 and _camp_dash(a):
+					return champ.cast(k, m.global_position)
 			"fortify":
 				# Harden while a camp is hitting us (Accretor's Dense).
 				if champ.hp < champ.max_hp * 0.85 and dist < 4.0:
@@ -692,6 +697,13 @@ func _cast_on_monster(m) -> bool:
 				if dist <= a.cast_range and not Pickup.near(champ.global_position, a.cast_range, ["debris"], champ).is_empty():
 					return champ.cast(k, m.global_position)
 	return false
+
+
+## A dash worth spending on a camp: it hurts, is back soon, and isn't the stun
+## a gank opens with. Kept while an enemy Voyager is near.
+func _camp_dash(a: AbilityData) -> bool:
+	return a.damage > 0.0 and a.cooldown <= tune.ability_last_hit_max_cd and a.stun_duration <= 0.0 and not a.knockup \
+		and _enemy_champions_near(champ.global_position, CAMP_DASH_SAFE_RANGE) == 0
 
 
 # ------------------------------------------------------------- salvage
