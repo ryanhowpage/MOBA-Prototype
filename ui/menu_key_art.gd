@@ -8,7 +8,7 @@ extends Control
 ##
 ## A dark band behind the menu column, sized in pixels from the column's own
 ## width, keeps the menu text readable at any window size. A caption in the
-## bottom corner names the map and the Voyagers in the fight. Presentation only.
+## bottom-right corner names the map and the Voyagers in the fight. Presentation only.
 
 ## Seconds the crossfade between two clips takes.
 const FADE := 1.6
@@ -60,11 +60,16 @@ func _ready() -> void:
 	_caption.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.75))
 	_caption.add_theme_color_override("font_outline_color", Color(DarkRelay.VOID, 0.9))
 	_caption.add_theme_constant_override("outline_size", 6)
-	_caption.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_caption.position = Vector2(24, -40)
+	_caption.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_caption.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_caption.position = Vector2(-24, -40)
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
+	# The empty label already has a minimum width. Pin its right edge,
+	# not its initial left edge, before the first clip supplies text.
+	_caption.offset_right = -24.0
 	resized.connect(_layout)
 	_layout.call_deferred()
 	if _clips.is_empty():
