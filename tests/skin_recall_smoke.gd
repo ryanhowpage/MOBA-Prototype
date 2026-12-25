@@ -21,6 +21,10 @@ func _ready() -> void:
 	for id: String in VoyagerSkins.every():
 		if not ResourceLoader.exists(ChampionModel.SKIN_DIR + id + ".gd") or not (only.is_empty() or id in only):
 			continue
+		# Its moves can land before its model does.
+		if not ResourceLoader.exists("%sskins/%s.res" % [SculptedBody.DIR, id]):
+			print("  skip  %s has no model yet" % id)
+			continue
 		var probe := _make(id)
 		_check(probe.sculpted != null, "%s: its mesh fits the model" % id)
 		var props: Dictionary = probe.get("props") if probe.get("props") is Dictionary else {}
