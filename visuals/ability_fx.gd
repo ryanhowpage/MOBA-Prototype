@@ -1004,7 +1004,7 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				var tr := attach_root(t, 1.4)
 				if tr != null:
 					var tsc := _scale(t)
-					var kit := FxKit.of("keel")
+					var kit := FxKit.for_rec(rec)
 					if kit != null:
 						kit.help(tr, rec, tsc, t, u)
 					wings(tr, rec, tsc)
