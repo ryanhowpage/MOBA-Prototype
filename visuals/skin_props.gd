@@ -18,7 +18,7 @@ const PARTS := {
 	"sable_jackal_of_the_dead": {"doorway": ["leaf_l", "leaf_r"], "sand": []},
 	"strafe_quick_draw": {"sunset": []},
 	"zerus_plague_doctor": {"watch": ["cover"], "bag": ["flap_l", "flap_r"]},
-	"orrery_music_box": {"box": ["lid", "crank"]},
+	"orrery_music_box": {"box": ["lid"]},
 	"truss_toy_blocks": {"bricks": []},
 	"chorus_main_stage": {"spotlight": []},
 	"cadence_siren_song": {"wave": ["curl"]},
@@ -187,22 +187,17 @@ static func _doorway(r: Node3D) -> void:
 	_part(r, _gem(0.12, 6), _glow("6FFFF0", 1.6), Vector3(0, 0.2, 0.84))
 
 
-## The ballerina's music box, open, with its lid up behind her (closed at
-## rotation.x = PI / 2) and a crank on its side.
+## The box round the lid the ballerina stands on, its cover up behind her (closed at
+## rotation.x = PI / 2).
 static func _music_box(r: Node3D) -> void:
 	var wood := _paint("8A4A5E")
 	var gold := _paint("E3B04B", true)
-	_part(r, ChampionModel.cyl(0.82, 0.86, 0.14, 8), wood, Vector3(0, 0.07, 0))
-	_part(r, ChampionModel.torus(0.74, 0.82, 32), gold, Vector3(0, 0.15, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
-	_part(r, ChampionModel.cyl(0.5, 0.5, 0.03, 28), _paint("FFE8EE"), Vector3(0, 0.15, 0))
-	var lid := _pivot(r, "lid", Vector3(0, 0.16, -0.78))
+	_part(r, ChampionModel.cyl(0.82, 0.86, 0.05, 8), wood, Vector3(0, 0.025, 0))
+	_part(r, ChampionModel.torus(0.74, 0.82, 32), gold, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
+	var lid := _pivot(r, "lid", Vector3(0, 0.08, -0.78))
 	_part(lid, ChampionModel.cyl(0.8, 0.8, 0.08, 8), wood, Vector3(0, 0.8, 0), Vector3(90, 0, 0))
 	_part(lid, ChampionModel.cyl(0.66, 0.66, 0.02, 28), _paint("F7C6D4"), Vector3(0, 0.8, 0.05), Vector3(90, 0, 0))
 	_part(lid, ChampionModel.torus(0.44, 0.5, 28), gold, Vector3(0, 0.8, 0.06), Vector3(90, 0, 0), Vector3(1, 0.5, 1))
-	var crank := _pivot(r, "crank", Vector3(0.84, 0.09, 0))
-	_part(crank, ChampionModel.cyl(0.025, 0.025, 0.16, 8), gold, Vector3(0.08, 0, 0), Vector3(0, 0, 90))
-	_part(crank, ChampionModel.box(0.03, 0.24, 0.04), gold, Vector3(0.15, 0.1, 0))
-	_part(crank, ChampionModel.sphere(0.05, 10), _paint("FFF4F7"), Vector3(0.2, 0.21, 0))
 
 
 ## A wave standing behind her, its crest curling forward from "curl".
