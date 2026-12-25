@@ -521,8 +521,15 @@ func champion_sound(champ, slot: String) -> String:
 		return ""
 	var name := "champions/%s_%s" % [id, slot]
 	var skin := VoyagerSkins.worn(champ)
-	if skin != "" and _sfx("skins/%s_%s" % [skin, slot]) != null:
-		return "skins/%s_%s" % [skin, slot]
+	if skin != "":
+		# A form of a Flagship skin may sound different: <skin id>_3_<slot>.
+		var model = champ.get("model")
+		if is_instance_valid(model) and model is ChampionModel and model.form > 1:
+			var own := "skins/%s_%d_%s" % [skin, model.form, slot]
+			if _sfx(own) != null:
+				return own
+		if _sfx("skins/%s_%s" % [skin, slot]) != null:
+			return "skins/%s_%s" % [skin, slot]
 	return name if _sfx(name) != null else ""
 
 
@@ -609,8 +616,10 @@ func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray)
 		if file.begins_with(id + "_") and file.ends_with(".wav"):
 			_sfx("champions/" + file.get_basename())
 	for skin: String in SkinKit.in_match(id):
-		for slot in ["q", "w", "e", "r", "attack", "death", "fall", "passive"]:
+		for slot in ["q", "w", "e", "r", "attack", "death", "fall", "passive", "e_band", "r_recast", "r_quick", "r_final"]:
 			_sfx("skins/%s_%s" % [skin, slot])
+		for f in range(2, SkinKit.of(skin).forms + 1):
+			_sfx("skins/%s_%d_attack" % [skin, f])
 	for a in abilities:
 		_sfx(cast_mix_key(a.kind))
 	for key in ["attack_melee", "attack_ranged", "hit", "hit_champion", "passive_proc", "cast_ult"]:
@@ -766,7 +775,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_passive(unit, pe, pos, info)
 		"band_hit":
 			if _heard(unit):
-				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
+				play_at(_ability_part("null:E", "band", info.get("source")), pos, 0.0, "ability_impact")
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -925,7 +934,7 @@ func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> vo
 		var by_night := champion_sound(unit, key.to_lower() + "_night")
 		if by_night != "":
 			own = by_night
-	if own == "champions/null_r" and burst.has("bn"):
+	if burst.has("bn") and voice_id(unit) == "null" and key == "R":
 		_play_null_r(unit, burst, pos)
 		play_voice_for(unit, "ultimate")
 		return
@@ -952,10 +961,10 @@ func _play_null_r(unit, burst: Dictionary, pos: Vector3) -> void:
 	var bn := int(burst.get("bn", 1))
 	var bt := int(burst.get("bt", 1))
 	if bn <= 1:
-		play_at("champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+		play_at(champion_sound(unit, "r"), pos, 0.0, cast_mix_key("engage_dash"))
 	else:
 		var recast := champion_sound(unit, "r_quick" if burst.get("qc", false) else "r_recast")
-		var p = play_at(recast if recast != "" else "champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+		var p = play_at(recast if recast != "" else champion_sound(unit, "r"), pos, 0.0, cast_mix_key("engage_dash"))
 		if p != null:
 			p.pitch_scale = 1.0 + 0.08 * float(bn - 2)
 	if bn >= bt and bt > 1:
@@ -1391,7 +1400,7 @@ func play_net_event(ev: Dictionary) -> void:
 			play_status(ev.get("e", ""), u, pos)
 		"band_hit":
 			if _heard(u):
-				play_at("champions/null_e_band", pos, 0.0, "ability_impact")
+				play_at(_ability_part("null:E", "band", ev.get("src")), pos, 0.0, "ability_impact")
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)

@@ -11,6 +11,7 @@ extends RefCounted
 ##   entities/models/skins/<skin id>.gd          its model script, if it adds pivots or moves differently
 ##   visuals/fx_kits/skins/<skin id>.gd          its ability effects, extending the Voyager's own kit
 ##   audio/sfx/skins/<skin id>_<slot>.wav        a sound in place of champions/<voyager id>_<slot>.wav
+##   audio/sfx/skins/<skin id>_3_<slot>.wav      how that sounds in its third form (_2 in its second)
 ##   art/splash/skins/<skin id>.jpg              its loading screen art
 ## A skin with its own model shows up in the game once that model is there
 ## (VoyagerSkins.catalog), so an unfinished one is never seen.
