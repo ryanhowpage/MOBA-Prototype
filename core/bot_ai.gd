@@ -1873,6 +1873,9 @@ func _try_ability_last_hit(only_key := "") -> bool:
 				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
 			elif a.kind == "bounce_signal":
 				landing = dist / maxf(a.speed, 0.1)
+			elif a.kind == "pet_leap" and champ.pet_up():
+				# The pet crouches, then leaps from where it stands.
+				landing += Game.flat_dist(champ.pet.global_position, m.global_position) / Pet.LEAP_SPEED
 			elif a.kind == "field":
 				damage *= FieldEffect.TICK
 			var left: float = _hp_after_allied_hits(m, landing) if tune.last_hit_lookahead else m.hp

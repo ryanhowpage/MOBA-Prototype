@@ -44,6 +44,9 @@ func _run() -> void:
 			u.global_position = Vector3(60, 0, 60)
 	for row in CASES:
 		await _check_farm(row[0], row[1], row[2], row[3])
+	for row in [["perihelion", "Q", true], ["rivet", "W", true], ["redshift", "Q", true],
+			["breach", "Q", false], ["parsec", "Q", false], ["ballast", "Q", false], ["summit", "E", false]]:
+		await _check_camp_dash(row[0], row[1], row[2])
 	await _check_clutch()
 	print("Bot farm kinds: %d failure(s)" % failures)
 	get_tree().quit(1 if failures else 0)
@@ -104,6 +107,32 @@ func _check_farm(id: String, key: String, dist: float, wait: float) -> void:
 	c.free()
 	for build in get_tree().get_nodes_in_group("truss_build"):
 		build.free()
+
+
+## Short dashes without a stun go to camps; the ones ganks open with do not.
+func _check_camp_dash(id: String, key: String, used: bool) -> void:
+	var c := _spawn(id, Game.TEAM_BLUE, Vector3.ZERO)
+	c.level = 6
+	c.skill_points = 6
+	c.order_level_ability(key)
+	c.mana = c.max_mana
+	var monster := Monster.new()
+	monster.configure(load("res://data/map/minor_camp.tres"), false)
+	Game.world.add_child(monster)
+	monster.process_mode = Node.PROCESS_MODE_DISABLED
+	monster.global_position = Vector3(3, 0, 0)
+	var brain := JungleAI.new()
+	brain.champ = c
+	var foe := _spawn("glass", Game.TEAM_RED, Vector3(10, 0, 0))
+	foe.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().create_timer(0.3).timeout
+	var label := "%s's %s on a camp" % [c.data.display_name, c.abilities[key].display_name]
+	check(Game.can_see(c.team, foe) and c.can_cast(key) and not brain._cast_on_monster(monster), label + ": saved with an enemy Voyager near")
+	foe.free()
+	check(brain._cast_on_monster(monster) == used, label + (": used" if used else ": saved for ganks"))
+	brain.free()
+	monster.free()
+	c.free()
 
 
 func _check_clutch() -> void:
