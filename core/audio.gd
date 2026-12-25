@@ -781,7 +781,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
-				play_zerus_passive(pe, pos, info.get("target"), float(info.get("dur", ZerusFx.SHELL_DELAY)), bool(info.get("decay", false)), true)
+				play_zerus_passive(pe, pos, info.get("target"), float(info.get("dur", ZerusFx.SHELL_DELAY)), bool(info.get("decay", false)), true, -1, unit)
 			else:
 				play_passive(unit, pe, pos, info)
 		"band_hit":
@@ -821,7 +821,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if _heard_at(unit, pos):
 				play_at("champions/bivouac_" + str(info.fx_key), pos)
 		"truss_bolt", "truss_mine_blast":
-			play_truss(kind, unit, pos)
+			play_truss(kind, unit, pos, int(info.get("team", -1)))
 		"monolith_cue":
 			play_monolith_cue(unit, str(info.get("fx_key", "")), pos)
 		"hooked":
@@ -984,18 +984,20 @@ func _play_null_r(unit, burst: Dictionary, pos: Vector3) -> void:
 			play_at(fin, pos, 0.0, "cast_ult")
 
 
+## Truss's turret bolt (quiet: it fires every second) and mine blast, `unit`
+## or `team`'s own if that Truss wears a skin with its own.
+func play_truss(kind: String, unit, pos: Vector3, team := -1) -> void:
+	var here := unit != null and is_instance_valid(unit)
+	if kind == "truss_bolt":
+		if here and _heard(unit):
+			play_at(_ability_part("truss:bolt", "", unit, team), pos, -6.0, "champions/truss_bolt")
+	elif _heard_at(null, pos):
+		play_at(_ability_part("truss:mine", "", unit, team), pos, 0.0, "champions/truss_mine")
+
+
 ## A passive firing on `unit`: its own sound for effect `pe`
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
-## Truss's turret bolt (quiet: it fires every second) and mine blast.
-func play_truss(kind: String, unit, pos: Vector3) -> void:
-	if kind == "truss_bolt":
-		if unit != null and is_instance_valid(unit) and _heard(unit):
-			play_at("champions/truss_bolt", pos, -6.0)
-	elif _heard_at(null, pos):
-		play_at("champions/truss_mine", pos)
-
-
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
 		if _heard_at(info.get("target"), pos):
@@ -1022,7 +1024,10 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if own == "":
 		own = champion_sound(unit, "passive")
 	if own != "":
-		play_at(own, pos, 0.0, "passive_proc")
+		var p := play_at(own, pos, 0.0, "passive_proc")
+		if p != null and pe == "feed_core":
+			# Quasar in a skin that sings: each charge is a step above the last.
+			p.pitch_scale = pow(2.0, 5.0 / 12.0 * maxi(int(unit.get("passive_stacks")) - 1, 0))
 
 
 func _play_epoch_clock(pe: String, pos: Vector3, info: Dictionary) -> void:
@@ -1059,7 +1064,7 @@ func play_shell_burst(unit, pos: Vector3) -> void:
 func _ability_part(st: String, part: String, by = null, team := -1) -> String:
 	if st == "" or not st.contains(":") or st.begins_with("passive:"):
 		return ""
-	var slot := st.get_slice(":", 1).replace("/", "_").to_lower() + "_" + part
+	var slot := (st.get_slice(":", 1).replace("/", "_").to_lower() + "_" + part).trim_suffix("_")
 	var id := st.get_slice(":", 0)
 	if team < 0 and is_instance_valid(by) and by is Object and by.get("team") != null:
 		team = int(by.team)
@@ -1295,7 +1300,7 @@ func play_npc_move(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 ## skipped if the target died, went untargetable, entered stasis or went
 ## out of sight first (the simulation skips the shatter then too). `check_fog`: whether
 ## the team on screen must see the target (or the spot, if its puppet is gone).
-func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool, target_team := -1) -> void:
+func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool, target_team := -1, by = null) -> void:
 	if not enabled or (pe == "residue" and decay):
 		return
 	if pe == "crystallize" and dur > 0.0:
@@ -1319,7 +1324,7 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 			else (target_team >= 0 and target_team == Game.viewer_team()) or _heard_at(null, pos)
 		if not heard:
 			return
-	play_at("champions/zerus_passive_" + pe, pos)
+	play_at(_ability_part("zerus:passive", pe, by), pos, 0.0, "champions/zerus_passive_" + pe)
 
 
 ## Online: the sound for an effect event from the server (FxDirector.decode).
@@ -1339,7 +1344,7 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	if ZerusFx.is_target_passive(ev):
 		# Fog is checked on clients too: spectators get every Zerus event.
-		play_zerus_passive(str(ev.pe), event_pos, ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), true, int(ev.get("tt", -1)))
+		play_zerus_passive(str(ev.pe), event_pos, ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), true, int(ev.get("tt", -1)), ev.get("unit"))
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		if _heard_at(ev.get("unit"), event_pos):
@@ -1357,7 +1362,8 @@ func play_net_event(ev: Dictionary) -> void:
 			play_reactor(str(ev.get("mid", "")), ev.get("unit"), event_pos)
 		return
 	if ev.get("e") in ["truss_bolt", "truss_mine_blast"]:
-		play_truss(str(ev.e), ev.get("unit"), event_pos)
+		var from = ev.get("unit") if is_instance_valid(ev.get("unit")) else ev.get("src")
+		play_truss(str(ev.e), from, event_pos)
 		return
 	if ev.get("e") == "creep_died":
 		if _heard_at(null, event_pos):
@@ -1893,6 +1899,9 @@ func play_attack_hit(target, rec: Dictionary) -> void:
 		return
 	# A Voyager's own (attacks/hit_<id>), else the one for its shot's shape.
 	var own := "attacks/hit_" + str(rec.get("key", "")).trim_prefix("passive:")
+	var worn := "skins/%s_hit" % str(rec.get("skin", ""))
+	if _sfx(worn) != null:
+		own = worn
 	var has_own := _sfx(own) != null
 	var p := play_at(own if has_own else "attacks/hit_" + str(rec.get("shape", "")), target.global_position, 0.0, "attack_spark")
 	if p != null and not has_own:
