@@ -84,9 +84,6 @@ func (s *service) maintenance(ctx context.Context) {
 				e = s.dropOldChat(ctx)
 			}
 			if e == nil {
-				e = s.tidyDrafts(ctx)
-			}
-			if e == nil {
 				lastHour = hour
 			} else {
 				log.Print("account cleanup failed")
@@ -178,7 +175,6 @@ func run() error {
 		}
 	}()
 	go s.runRanked(ctx)
-	go s.runDrafts(ctx)
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.Signal(1))
 	defer signal.Stop(hup)
