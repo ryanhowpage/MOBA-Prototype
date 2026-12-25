@@ -66,6 +66,13 @@ func _ready() -> void:
 	var before := agent._score()
 	c.cs += 1
 	check(is_equal_approx(agent._score() - before, 0.2), "One own CS earns the configured bonus")
+	agent.weights.own_tower = -0.002
+	before = agent._score()
+	var tower: Tower = Game.lanes[0].structures[c.team][0]
+	tower.hp -= 500.0
+	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the actor's own tower costs the configured amount")
+	Game.lanes[0].structures[1 - c.team][0].hp -= 500.0
+	check(is_equal_approx(agent._score() - before, -1.0), "Damage to the rival's tower doesn't")
 	check(Agent.obs_names.size() == 84 and Agent.ACTIONS == ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall"], "Legacy lane schema")
 	agent.free()
 	get_tree().quit(1 if failures else 0)

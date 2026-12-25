@@ -1,0 +1,10 @@
+[
+	{"name": "tower", "reward": {"own_tower": -0.002}},
+	{"name": "horizon", "args": {"gamma": 0.997, "gae-lambda": 0.98}},
+	{"name": "melee", "args": {"focus": ["rivet", "comet"]}},
+	{"name": "cs", "reward": {"cs": 0.5}},
+	{"name": "tower-horizon", "reward": {"own_tower": -0.002}, "args": {"gamma": 0.997, "gae-lambda": 0.98}},
+	{"name": "all", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"gamma": 0.997, "gae-lambda": 0.98, "focus": ["rivet", "comet"]}},
+	{"name": "tower-melee", "reward": {"own_tower": -0.002}, "args": {"focus": ["rivet", "comet"]}},
+	{"name": "control"}
+]

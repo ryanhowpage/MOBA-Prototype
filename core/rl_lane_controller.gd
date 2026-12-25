@@ -22,6 +22,8 @@ var actor: Champion
 var rival: Champion
 var bot: BotAI
 var tower_taken := 0.0
+var own_tower: Tower
+var own_tower_damage := 0.0
 var previous := 0.0
 var rule := false
 var no_effect := {}
@@ -38,6 +40,8 @@ func bind_episode(helper: BotAI, opponent: Champion, use_rule: bool) -> void:
 	bot.set_physics_process(rule)
 	actor.health_damage_taken.connect(_on_damage)
 	tower_taken = 0.0
+	own_tower_damage = 0.0
+	own_tower = Game.lanes[0].structures[actor.team][0]
 	done = false
 	previous = _score()
 
@@ -54,11 +58,19 @@ static func total_xp(c: Champion) -> float:
 	return value
 
 
+## Health the actor's own outer tower has lost, to anyone. Losing it ends the episode.
+func own_tower_lost() -> float:
+	if is_instance_valid(own_tower):
+		own_tower_damage = own_tower.max_hp - clampf(own_tower.hp, 0.0, own_tower.max_hp)
+	return own_tower_damage
+
+
 func _score() -> float:
 	return weights.gold * (actor.stats.gold_earned - rival.stats.gold_earned) \
 		+ weights.xp * (total_xp(actor) - total_xp(rival)) \
 		+ float(weights.get("cs", 0.0)) * actor.cs + weights.kill * actor.kills + weights.death * actor.deaths \
-		+ weights.tower_dealt * actor.stats.damage_to_structures + weights.tower_taken * tower_taken
+		+ weights.tower_dealt * actor.stats.damage_to_structures + weights.tower_taken * tower_taken \
+		+ float(weights.get("own_tower", 0.0)) * own_tower_lost()
 
 
 func get_reward() -> float:
