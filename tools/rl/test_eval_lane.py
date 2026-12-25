@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import eval_lane as ev
+import run_sweep
 import run_training
 
 
@@ -107,6 +108,32 @@ class EvaluationTests(unittest.TestCase):
                     torch.testing.assert_close(target.policy.predict_values(new_obs),
                                                source.policy.predict_values(old_obs))
 
+    def test_initialize_new_actions(self):
+        import gymnasium as gym
+        import numpy as np
+        import torch
+        from export_lane_policy import export
+        from train_lane import initialize_policy, make_policy
+
+        def model_for(names, actions):
+            env = gym.Env()
+            env.observation_space = gym.spaces.Box(-1., 1., (len(names),), np.float32)
+            env.action_space = gym.spaces.Discrete(len(actions))
+            model = make_policy(env, 5)
+            model.lane_schema = dict(obs_names=names, actions=actions)
+            return model
+
+        source = model_for(["x", "y"], ["hold", "last_hit"])
+        target = model_for(["x", "y", "attack_cd"], ["hold", "last_hit", "hit_low"])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "old.json"
+            export(source, path)
+            initialize_policy(target, path)
+        old = source.policy.get_distribution(torch.tensor([[0.4, 0.2]])).distribution.logits[0]
+        new = target.policy.get_distribution(torch.tensor([[0.4, 0.2, 9.]])).distribution.logits[0]
+        self.assertAlmostEqual((new[1] - new[0]).item(), (old[1] - old[0]).item(), places=5)
+        self.assertAlmostEqual((new[2] - new[1]).item(), -2., places=5)
+
     def test_widen_actor_keeps_old_inputs(self):
         actor = {"obs_names": ["a", "b", "a"], "mean": [1, 2, 7], "std": [3, 4, 8],
                  "layers": [{"w": [[1, 2], [3, 4], [5, 6]], "b": [5, 6]}, {"w": [[1], [1]], "b": [0]}]}
@@ -117,6 +144,11 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(run_training.widen_actor(actor, actor["obs_names"]), actor)
         with self.assertRaises(ValueError):
             run_training.widen_actor(actor, ["b", "a", "a"])
+        old = json.loads(fixture())
+        more = run_training.widen_actor(old, ["x"], ["a", "b", "c"])
+        self.assertEqual(more["layers"][-1]["b"], [0, 0, -1e6])
+        self.assertEqual(len(more["layers"][-1]["w"][0]), 3)
+        ev.load_actor(json.dumps(more))
 
     def test_revive_silent_units(self):
         import gymnasium as gym
@@ -142,6 +174,39 @@ class EvaluationTests(unittest.TestCase):
         loss.backward()
         self.assertGreater(float(layers[2].weight.grad.abs().sum()), 0)
         self.assertEqual(set(networks(model)), {"actor", "critic"})
+
+    def test_sweep_variants(self):
+        variants = run_sweep.load_variants(run_sweep.HERE / "sweep.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            sweep = run_sweep.Sweep(SimpleNamespace(work=Path(tmp), publish=Path(tmp) / "out", jobs=1, only=None,
+                                                    variants=run_sweep.HERE / "sweep.json"))
+            sweep.args.__dict__.update(godot="godot", init=Path("a.json"), workers=2, port=12000, steps=1, seed=41,
+                                       seeds=3, eval_minutes=10, status_minutes=30, pairs=None)
+            ports = set()
+            for variant in variants:
+                command = sweep.command(variant)
+                base = int(command[command.index("--port") + 1])
+                self.assertFalse(ports & set(range(base, base + 31)))
+                ports |= set(range(base, base + 31))
+                weights = json.loads((Path(tmp) / variant["name"] / "reward.json").read_text())
+                self.assertEqual(weights["own_tower"], variant.get("reward", {}).get("own_tower", 0.0))
+            self.assertNotIn(12000, ports)
+            self.assertEqual(sweep.ready({}), variants[0])
+            by_hand, by_sweep = (Path(tmp) / v["name"] / "STOP" for v in variants[:2])
+            by_hand.touch()
+            self.assertEqual(sweep.ready({}), variants[1])
+            (Path(tmp) / "jobs.txt").write_text("4")
+            self.assertEqual(sweep.jobs(), 4)
+            (Path(tmp) / "jobs.txt").write_bytes("3\r\n".encode("utf-16"))
+            self.assertEqual(sweep.jobs(), 3)
+            by_sweep.write_text(run_sweep.MARK)
+            sweep.release()
+            self.assertFalse(by_sweep.exists())
+            self.assertTrue(by_hand.exists())
+            bad = Path(tmp) / "bad.json"
+            bad.write_text('[{"name": "x", "reward": {"towr": 1}}]')
+            with self.assertRaises(SystemExit):
+                run_sweep.load_variants(bad)
 
     def test_farming_rates(self):
         def row(side, seconds, cs, enemy_cs):

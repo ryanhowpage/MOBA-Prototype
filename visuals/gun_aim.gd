@@ -123,6 +123,11 @@ var _held := 1.0
 var _awake := 1.0
 ## Every node turned last frame, with the transform its script had given it.
 var _turned: Dictionary = {}
+## Hot Mags fires independently of the walk. Store the direction at
+## release, not the target node (it can disappear before the flash).
+var shot_direction := Vector3.ZERO
+var _turn_side := 1.0
+var _check_motion := false
 
 
 ## The aim for model `m`, or null when it has no gun in the table.
@@ -151,6 +156,19 @@ static func _node(m: ChampionModel, path: String) -> Node3D:
 func attacked() -> void:
 	_since = 0.0
 	_wind = 0.0
+	shot_direction = Vector3.ZERO
+
+
+func moving_shot(direction: Vector3, from_event := false) -> void:
+	if _model.voyager_id != "strafe" or _model.dying or _model.stunned:
+		return
+	direction.y = 0.0
+	# Online the attack can arrive before the first walking frame. Only
+	# commit the turn if the puppet is walking now or on its next pose.
+	_check_motion = from_event and _model.move_blend <= 0.01
+	shot_direction = direction.normalized()
+	var local := _model.global_basis.inverse() * shot_direction
+	_turn_side = signf(local.x) if absf(local.x) > 0.001 else (-1.0 if _fires(0, false) else 1.0)
 
 
 ## Puts back what apply() turned, before the model poses again.
@@ -165,6 +183,7 @@ func undo() -> void:
 ## Back on its feet: nothing turned, and nothing left of the last shot.
 func reset() -> void:
 	undo()
+	shot_direction = Vector3.ZERO
 	_since = INF
 	_wind = 0.0
 	_held = 1.0
@@ -173,6 +192,11 @@ func reset() -> void:
 
 ## Every frame, after the model is posed.
 func apply(delta: float) -> void:
+	if shot_direction != Vector3.ZERO:
+		var pin_down := _model.cast_key == "E" and _model.cast_pulse > 0.0 and _model.cast_t() * _model.cast_len < _since
+		if _model.dying or _model.stunned or _model.winding_up or pin_down or _since >= HOLD + 0.20 or (_check_motion and _model.move_blend <= 0.01):
+			shot_direction = Vector3.ZERO
+		_check_motion = false
 	if _model.dying:
 		_since = INF
 		_wind = 0.0
@@ -195,6 +219,10 @@ func apply(delta: float) -> void:
 		for n: Node3D in _model.get(stance.still):
 			_keep(n)
 			n.transform = Transform3D(Basis(Vector3.UP, -stance.blade * hold)) * n.transform
+	if shot_direction != Vector3.ZERO:
+		_moving_aim()
+		_since += delta
+		return
 	for i in _guns.size():
 		var w := _weight(i) * ChampionModel.ease01(_awake)
 		if hold > 0.0:
@@ -207,6 +235,35 @@ func apply(delta: float) -> void:
 			_model.sculpted.stiff[other] = hold
 		_reach(other, drawn(0) * stance.grip, hold, GIVE)
 	_since += delta
+
+
+## Split the turn across the chest, shoulder and wrist. The inside
+## arm stays out in front of the chest, even on a shot straight back.
+func _moving_aim() -> void:
+	var w := 1.0 - ChampionModel.ease01((_since - HOLD) / 0.20)
+	var target := (_model.global_basis.inverse() * shot_direction).normalized()
+	var yaw := atan2(target.x, target.z)
+	if absf(yaw) > PI * 0.85 and signf(yaw) != _turn_side:
+		yaw += TAU * _turn_side
+	var chest := clampf(yaw * 0.60, -1.52, 1.52)
+	var facing := BlendedBody.model_xform(_model, _model.torso).basis.z
+	var twist := chest - atan2(facing.x, facing.z)
+	_turn(_model.torso, Quaternion(Vector3.UP, twist * w))
+	_turn(_model.head, Quaternion(Vector3.UP, clampf(yaw - chest, -0.75, 0.75) * w))
+	for i in 2:
+		if not _fires(i, false):
+			continue
+		var arm := _model.arm_r if i == 0 else _model.arm_l
+		var hand := _model.hand_r if i == 0 else _model.hand_l
+		if _model.sculpted != null:
+			_model.sculpted.stiff[arm] = w
+		var inside := (i == 0) == (yaw > 0.0)
+		var reach := clampf(yaw - chest, -0.54, 0.54) if inside else (yaw - chest) * 0.74
+		var forward := FORWARD.rotated(Vector3.UP, chest * w + reach)
+		var axis := (BlendedBody.model_xform(_model, arm).basis * DOWN).normalized()
+		_turn(arm, Quaternion.IDENTITY.slerp(_between(axis, forward), w))
+		var barrel := (drawn(i).basis * DOWN).normalized()
+		_turn(hand, Quaternion.IDENTITY.slerp(_between(barrel, target), w))
 
 
 ## How much of the aim gun `i` holds right now, 0..1.

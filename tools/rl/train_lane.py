@@ -2,12 +2,11 @@
 import argparse
 import math
 import os
-import socket
-import threading
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
+import numpy as np
 import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
@@ -15,16 +14,19 @@ from stable_baselines3.common.vec_env import SubprocVecEnv
 
 from eval_lane import PAIRS, ROSTER, load_actor
 from export_lane_policy import export
-from lane_env import LaneEnv, ROOT, hold_port
+from lane_env import LaneEnv, ROOT, exit_with, hold_port
 
 
-def make_policy(env, seed, log_dir=None):
+def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95):
     # Small batches with no limit on policy change killed every unit in the actor's
     # second layer during the 5M run of 2026-12-21, so it stopped reading the game.
     return PPO("MlpPolicy", env, device="cpu", n_steps=500, batch_size=250, seed=seed,
-               learning_rate=1e-4, target_kl=0.03,
+               learning_rate=1e-4, target_kl=0.03, gamma=gamma, gae_lambda=gae_lambda,
                tensorboard_log=log_dir, verbose=1,
                policy_kwargs={"net_arch": [64, 32], "activation_fn": torch.nn.ReLU})
+
+
+NEW_ACTION_LIKE = "last_hit"
 
 
 def initialize_policy(model, path):
@@ -37,11 +39,11 @@ def initialize_policy(model, path):
         source = saved.lane_schema
     names = schema["obs_names"]
     previous = source["obs_names"]
-    identity = {f"{side}_{voyager}" for side in ("own", "rival") for voyager in ROSTER}
     added = set(names) - set(previous)
-    if (source["actions"] != schema["actions"] or
-            [name for name in names if name not in added] != previous or
-            not added <= identity):
+    new_actions = schema["actions"][len(source["actions"]):]
+    if (source["actions"] + new_actions != schema["actions"] or
+            new_actions and path.suffix.lower() != ".json" or
+            [name for name in names if name not in added] != previous):
         raise ValueError("Initial policy has incompatible observation or action ordering")
     columns = [i for i, name in enumerate(names) if name not in added]
     if path.suffix.lower() != ".json":
@@ -62,6 +64,11 @@ def initialize_policy(model, path):
     with torch.no_grad():
         for index, (layer, params) in enumerate(zip(layers, actor["layers"])):
             weights, bias = params["w"], params["b"]
+            if index == 2 and new_actions:
+                # A new action starts as a rarer choice wherever the policy already last-hits.
+                like = source["actions"].index(NEW_ACTION_LIKE)
+                weights = np.hstack([weights, np.repeat(weights[:, [like]], len(new_actions), axis=1)])
+                bias = np.append(bias, [bias[like] - 2.] * len(new_actions))
             if index == 0:
                 weights = weights / actor["std"][:, None]
                 bias = bias - actor["mean"] @ weights
@@ -207,19 +214,6 @@ def load_run(directory):
 LOCK_OFFSET = 18
 
 
-def exit_with(port):
-    """End this process as soon as the job that started it is gone, however it ended."""
-    parent = socket.create_connection(("127.0.0.1", port))
-
-    def watch():
-        try:
-            parent.recv(1)
-        except OSError:
-            pass
-        os._exit(3)
-    threading.Thread(target=watch, daemon=True).start()
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--godot", default="godot")
@@ -234,6 +228,12 @@ def main():
                       help="Use one pair and randomize its sides as in earlier runs")
     parser.add_argument("--rule-share", type=float, default=0.3,
                         help="Probability of a rule opponent when snapshots are available")
+    parser.add_argument("--focus", nargs="+", choices=ROSTER, default=[], metavar="VOYAGER",
+                        help="Give the learner one of these in half of the episodes")
+    parser.add_argument("--reward", type=Path, help="Reward weights to use instead of lane_reward.json")
+    parser.add_argument("--gamma", type=float, default=0.99,
+                        help="How much a reward one decision (0.2 s) later counts. 0.99 looks about 20 s ahead")
+    parser.add_argument("--gae-lambda", type=float, default=0.95)
     parser.add_argument("--episode-minutes", type=float, default=10.)
     parser.add_argument("--steps", type=int, default=100_000)
     parser.add_argument("--warmup", type=int, default=10_000)
@@ -258,6 +258,11 @@ def main():
         parser.error("--save-every requires a positive timestep interval")
     if not 0 <= args.rule_share <= 1:
         parser.error("--rule-share must be between 0 and 1")
+    if not 0 < args.gamma < 1 or not 0 <= args.gae_lambda <= 1:
+        parser.error("--gamma must be between 0 and 1")
+    if args.focus and (args.matchup or any(not any(pair.split(",")[side] in args.focus for pair in args.matchups)
+                                           for side in (0, 1))):
+        parser.error("--focus needs --matchups that hold its Voyagers on both sides")
     if args.parent_port:
         exit_with(args.parent_port)
     try:
@@ -272,14 +277,15 @@ def main():
     model = load_run(directory) if args.resume else None
     offset = model.num_timesteps if model else 0
     workers = [partial(LaneEnv, args.godot, args.port + i, args.matchup or args.matchups, args.episode_minutes,
-                       directory, args.warmup, args.envs, offset, rule_share=args.rule_share) for i in range(args.envs)]
+                       directory, args.warmup, args.envs, offset, rule_share=args.rule_share,
+                       focus=args.focus, reward=args.reward) for i in range(args.envs)]
     env = SubprocVecEnv(workers, start_method="spawn")
     try:
         env.seed(args.seed + offset)
         env.reset()
         schema = env.get_attr("schema")[0]
         if model is None:
-            model = make_policy(env, args.seed, str(directory))
+            model = make_policy(env, args.seed, str(directory), args.gamma, args.gae_lambda)
             model.lane_schema = schema
             if args.init:
                 initialize_policy(model, args.init)

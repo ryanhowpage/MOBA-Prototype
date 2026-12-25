@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import shutil
 import time
 import traceback
 
@@ -20,6 +21,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from . import config as cfgmod
+from . import guides as gd
 from . import holds
 from . import layout
 from . import matches as mx
@@ -54,6 +56,8 @@ class RelayKeeper(discord.Client):
         self._mail_lock = asyncio.Lock()
         self._last_sent: list = []
         self.matchboard = MatchBoard(self)
+        self.guide_files = gd.GuideFiles(f"{cfg.data_dir}/guides", cfg.mailbox_remote, cfg.ssh_key)
+        self.guides = gd.Guides(self.guide_files.path)
         register_commands(self)
 
     # -- lifecycle ----------------------------------------------------------
@@ -62,6 +66,7 @@ class RelayKeeper(discord.Client):
         # Persistent buttons: the sign-up board and match cards keep working across restarts.
         self.add_view(LobbyView(self.matchboard))
         self.add_view(MatchView(self.matchboard))
+        self.add_dynamic_items(gd.VoyagerMenu, gd.AbilityButton)  # Voyager guides
 
     async def on_ready(self) -> None:
         guild = self.guild
@@ -70,7 +75,7 @@ class RelayKeeper(discord.Client):
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
         await self.adopt_old_posts()
-        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop):
+        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop, self.guides_loop):
             if not loop.is_running():
                 loop.start()
 
@@ -261,6 +266,17 @@ class RelayKeeper(discord.Client):
             done += 1
         return done
 
+    # -- Voyager guide clips: their own branch and loop, so a big download never holds up posts ---
+    @tasks.loop(seconds=60)
+    async def guides_loop(self) -> None:
+        try:
+            await asyncio.to_thread(self.guide_files.pull)
+            free = shutil.disk_usage(self.guide_files.path).free / 1e9
+            self.health["guides"] = f"ok at {utcnow():%H:%M} UTC, {free:.1f} GB disk free"
+        except Exception as e:  # keep the loop alive; report a repeating problem only once
+            if self.health.get("guides", "ok").startswith("ok"):
+                await self.report("guides", e)
+
     # -- mailbox: server actions requested by threads -----------------------
     async def process_ops(self) -> int:
         """Run ops/*.json requests (see README). Each file moves to sent/ or failed/ with the result."""
@@ -320,6 +336,11 @@ class RelayKeeper(discord.Client):
                     async with self.matchboard.lock:
                         await self.matchboard.refresh(self.matchboard.state(), repost=True)
                     result = f"board posted in #{ch.name}"
+                elif kind == "guide_board":
+                    # Post or update the Voyager guide board (guides.py) from the newest guide files.
+                    if not await asyncio.to_thread(self.guide_files.current):
+                        raise ValueError("the newest guide files are still downloading; try again in a few minutes")
+                    result = await gd.post_board(self, layout.channel(g, op["channel"]))
                 elif kind == "set_avatar":
                     img = (self.mailbox.path / op["file"]).resolve()
                     if self.mailbox.path.resolve() not in img.parents:

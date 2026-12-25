@@ -446,8 +446,12 @@ static func gun_burst(u, gun: String) -> bool:
 	# Two frames on, once the arms have kicked back: a flash drawn on the
 	# frame of the shot would start where the muzzle was, not where it is.
 	var tree: SceneTree = u.get_tree()
+	var who: WeakRef = weakref(u)
+	# Bound arguments do not distinguish signal connections. Each shooter
+	# needs its own callback when several bursts arrive on the same frame.
+	var flash := func() -> void: _gun_flash(who, gun)
 	tree.process_frame.connect(func() -> void:
-		tree.process_frame.connect(_gun_flash.bind(weakref(u), gun), CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
+		tree.process_frame.connect(flash, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
 	return true
 
 
@@ -461,5 +465,8 @@ static func _gun_flash(who: WeakRef, gun: String) -> void:
 			continue
 		var at: Variant = GunShots.muzzle(u, 0 if right else 1)
 		if at != null:
-			var side: Vector3 = u.global_transform.basis.x.normalized() * (1.0 if right else -1.0)
-			StrafeGuns.muzzle(right, at, u.global_transform.basis.z.normalized(), side)
+			var dir: Vector3 = u.global_transform.basis.z.normalized()
+			if u.model != null and u.model.gun_aim != null and u.model.gun_aim.shot_direction != Vector3.ZERO:
+				dir = u.model.gun_aim.shot_direction
+			var side := Vector3.UP.cross(dir).normalized() * (1.0 if right else -1.0)
+			StrafeGuns.muzzle(right, at, dir, side)

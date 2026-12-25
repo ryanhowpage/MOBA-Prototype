@@ -45,6 +45,13 @@ func _ready() -> void:
 		var agent := Agent.new()
 		agent.actor = champions[seat]
 		agent.rival = champions[1 - seat]
+		agent.own_tower = towers[seat]
+		var wave := Game.units.filter(func(u): return u is Minion)
+		var weak: Minion = wave.filter(func(u): return u.team != seat and u.hp == 10.0)[0]
+		towers[seat].attack_target = weak
+		for u in wave:
+			if u.team == seat:
+				u.attack_target = weak
 		observations.append(agent.get_obs().obs)
 		agent.free()
 	for i in Agent.obs_names.size():
@@ -52,7 +59,8 @@ func _ready() -> void:
 	var row: Array = observations[0]
 	var expected := {"own_payload": 1.0, "own_rivet": 0.0, "rival_payload": 1.0, "rival_rivet": 0.0,
 			"own_move_speed": champions[0].current_move_speed() / 10.0, "own_range": champions[0].attack_range / 20.0,"tower_dx": 0.6, "tower_dz": 0.15, "tower_targeting": 1.0, "lane_distance_to_front_minion": 0.05,
-			"ally_1_dx": 0.05, "ally_1_dz": -0.05, "enemy_1_dx": 0.25, "enemy_1_dz": 0.05, "enemy_3_hp": -1.0}
+			"ally_1_dx": 0.05, "ally_1_dz": -0.05, "enemy_1_dx": 0.25, "enemy_1_dz": 0.05, "enemy_3_hp": -1.0,
+			"own_tower_hp": 1.0, "enemy_3_hits": -1.0, "enemy_1_own_tower": 1.0, "enemy_1_attackers": 0.4, "enemy_2_attackers": 0.0}
 	for key in expected:
 		check(is_equal_approx(row[Agent.obs_names.find(key)], expected[key]), key)
 	print("RL_MIRROR ", Agent.obs_names.size(), " observations, ", failures, " failures")

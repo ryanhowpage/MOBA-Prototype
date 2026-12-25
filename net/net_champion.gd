@@ -108,6 +108,8 @@ var _attack_echoes: Array = []
 ## The server's swing came first, so the one we are winding up was already
 ## heard and drawn: finish it in silence.
 var _swing_heard := false
+## Until when a Hot Mags we cast counts as on without the server's word (usec).
+var _hot_mags_expected_usec := 0
 
 
 func _process(delta: float) -> void:
@@ -269,9 +271,13 @@ func consume_attack_echo() -> bool:
 	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
 		_attack_echoes.pop_front()
 	if _attack_echoes.is_empty():
-		# Not one of ours yet: the server is ahead of the swing we are winding up
-		# (it picked the target itself, or the connection is very quick).
-		_swing_heard = _pred_windup >= 0.0
+		# Not one of ours yet: the server is ahead of us (it picked the target
+		# itself, our dash ended later here, or the connection is very quick).
+		# A swing we are winding up is this one, and our next one waits as long
+		# as the server's.
+		if not StrafeKit.owns(self):
+			_swing_heard = _pred_windup >= 0.0
+			_pred_started_usec = now - int((_attack_period() * windup_fraction + net.round_trip_ms() / 2000.0) * 1000000.0)
 		return false
 	_attack_echoes.pop_front()
 	return true
@@ -445,7 +451,8 @@ func order_attack_move(p: Vector3) -> void:
 	_ordered_usec = Time.get_ticks_usec()
 	var dest := Game.clamp_to_map(p)
 	var pick = null
-	if not knocked and not dashing and scatter_time <= 0.0:
+	# Hot Mags keeps walking past enemies, so there is no target to stand for.
+	if not knocked and not dashing and scatter_time <= 0.0 and not _shoots_walking():
 		pick = attack_move_candidate()
 		if pick != null and not pick.has_meta("net_id"):
 			pick = null
@@ -476,6 +483,12 @@ func order_attack_move(p: Vector3) -> void:
 		if net != null and seq == _amove_seq:
 			_amove_held = false
 			net.send_attack_move(dest))
+
+
+## Strafe's Hot Mags as we expect it on the server: on from the moment we cast
+## it, since the attack-move often follows before the server has answered.
+func _shoots_walking() -> bool:
+	return StrafeKit.shoots_walking(self) or Time.get_ticks_usec() < _hot_mags_expected_usec
 
 
 func clear_move_intent() -> void:
@@ -746,6 +759,8 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 			payload_paint_left = maxi(payload_paint_left - 1, 0)
 			if payload_paint_left <= 0:
 				_recast_until.erase(key)
+	if a.kind == "hot_mags":
+		_hot_mags_expected_usec = Time.get_ticks_usec() + int((hold_left() + net.round_trip_ms() / 1000.0 + 0.25) * 1000000.0)
 	if a.kind == "brood_shift":
 		DroneDruidKit.shift(self, (druid_brood + 1) % 3)
 	if zerus != null:

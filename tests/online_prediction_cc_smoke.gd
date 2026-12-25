@@ -291,7 +291,12 @@ func _ready() -> void:
 	me._predict_windup(0.0)
 	me._predict_windup(10.0)
 	check(me._attack_echoes.size() == 1 and me.consume_attack_echo(), "the next one sounds first here, and the server's is skipped")
+	me._pred_started_usec = 0
+	check(not me.consume_attack_echo(), "a server swing before we wind up is heard too")
+	me._predict_windup(0.0)
+	check(me._pred_windup < 0.0, "and we don't swing the same one again")
 	me.attack_target = null
+	me._pred_started_usec = 0
 	foe.position = Vector3(20, 0, 0)
 	me.clear_move_intent()
 	me.net = null
