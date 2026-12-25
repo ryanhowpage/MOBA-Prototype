@@ -1,6 +1,6 @@
 """Voyager guides: a channel that holds one message with menus, and a private guide per player.
 
-The files live on the mailbox repo's "guides" branch, which the bot keeps in its own folder. The
+The files live on the mailbox repo's "guides" branch, which the bot copies to its own folder. The
 clips come to hundreds of MB, so they stay out of the clone that every other post waits for.
 
 The board lists every Voyager in index.json. Picking one answers with a
@@ -38,19 +38,30 @@ MENUS = (("Tanks and Engage", ("Tank", "Engage")),
 
 
 class GuideFiles(Mailbox):
-    """A read-only copy of the mailbox's guides branch, newest commit only."""
+    """A read-only copy of the guide files, newest commit only."""
+    BRANCH = "guides"
     TIMEOUT = 1800  # the first download holds every clip
 
     def __init__(self, path, remote: str, ssh_key: str | None = None):
-        super().__init__(path, remote, ssh_key, branch="guides")
+        super().__init__(path, remote, ssh_key, branch=self.BRANCH)
+        if "GIT_SSH_COMMAND" in self.env:  # drop a dead connection after a minute, not at the timeout
+            self.env["GIT_SSH_COMMAND"] += " -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
     def pull(self) -> None:
         if not (self.path / ".git").is_dir():
             subprocess.run(["git", "init", "-q", str(self.path)], env=self.env, check=True,
                            capture_output=True, text=True, timeout=60)
+        # Only this method writes here, so a lock is left over from a git that was killed.
+        for lock in ("shallow.lock", "index.lock"):
+            (self.path / ".git" / lock).unlink(missing_ok=True)
         subprocess.run(["git", "-C", str(self.path), "fetch", "-q", "--depth", "1", self.remote, self.branch],
                        env=self.env, check=True, capture_output=True, text=True, timeout=self.TIMEOUT)
         self._git("reset", "-q", "--hard", "FETCH_HEAD")
+
+    def current(self) -> bool:
+        """Whether the copy is the newest commit."""
+        newest = self._git("ls-remote", self.remote, f"refs/heads/{self.branch}").stdout.split()
+        return bool(newest) and self._git("rev-parse", "HEAD", check=False).stdout.strip() == newest[0]
 
 
 class Guides:
