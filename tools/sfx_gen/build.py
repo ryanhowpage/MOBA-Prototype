@@ -12,6 +12,9 @@ generator, registered with @sound(name, kind, takes, loop):
          and the game picks one at random, never the same twice in a row
   loop   seamless loop (its .wav.import gets loop_mode 2)
 
+A higher tier skin's sounds are a kit in kits/skins/, one file per skin, named
+"skins/<skin id>_<slot>" (visuals/skin_kit.gd).
+
 champions.py and moments.py skip every file a kit owns.
 """
 import importlib
