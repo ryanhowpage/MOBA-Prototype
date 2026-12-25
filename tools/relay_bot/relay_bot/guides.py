@@ -24,6 +24,7 @@ from .mailbox import MAX_ATTACH
 
 log = logging.getLogger("relay_bot.guides")
 BOARD_KEY = "guides:board"
+MISSING = "That guide isn't available right now."
 MENU_MAX = 25  # Discord's limit for one menu
 # Two classes share a menu, so four menus cover the roster. A Voyager with two classes goes by the first.
 MENUS = (("Tanks and Engage", ("Tank", "Engage")),
@@ -39,10 +40,16 @@ class Guides:
         self.folder = pathlib.Path(folder)
 
     def load(self) -> dict:
-        data = json.loads((self.folder / "index.json").read_text(encoding="utf-8"))
+        return json.loads((self.folder / "index.json").read_text(encoding="utf-8"))
+
+    def check(self) -> dict:
+        """The guide list, once every file is there and every guide can be drawn. Clicks skip this,
+        so one bad guide never stops the others."""
+        data = self.load()
         for v in data["voyagers"]:
             for a in v["abilities"]:
                 self.path(a["clip"])
+                GuideView(v, a)
         return data
 
     def path(self, name: str) -> pathlib.Path:
@@ -63,6 +70,15 @@ class Guides:
             return None
         a = next((a for a in v["abilities"] if a["key"] == (key or "Q")), None)
         return (v, a) if a else None
+
+    def open(self, vid: str, key: str | None = None) -> tuple[ui.LayoutView, discord.File] | None:
+        """The message and clip for one ability, or None (with a log line) if they can't be shown."""
+        try:
+            found = self.find(vid, key)
+            return (GuideView(*found), self.file(found[1]["clip"])) if found else None
+        except (OSError, ValueError, KeyError) as e:
+            log.warning("guide %s %s: %s: %s", vid, key or "Q", type(e).__name__, e)
+            return None
 
 
 def menu_groups(voyagers: list[dict]) -> list[tuple[int, str, list[dict]]]:
@@ -98,15 +114,15 @@ class VoyagerMenu(ui.DynamicItem[ui.Select], template=r"guide:menu:(?P<n>\d)"):
         # Redrawing the board clears the pick, so the same Voyager can be picked again.
         try:
             await inter.response.edit_message(view=BoardView(guides.load()))
-        except (discord.HTTPException, OSError, ValueError) as e:
+        except (discord.HTTPException, OSError, ValueError, KeyError) as e:
             log.warning("board redraw failed: %s", e)
             if not inter.response.is_done():
                 await inter.response.defer()
-        found = guides.find(vid)
-        if found is None:
-            await inter.followup.send("That guide isn't available right now.", ephemeral=True)
+        guide = guides.open(vid)
+        if guide is None:
+            await inter.followup.send(MISSING, ephemeral=True)
             return
-        await inter.followup.send(view=GuideView(*found), file=guides.file(found[1]["clip"]), ephemeral=True)
+        await inter.followup.send(view=guide[0], file=guide[1], ephemeral=True)
 
 
 class AbilityButton(ui.DynamicItem[ui.Button], template=r"guide:show:(?P<vid>[a-z0-9_]+):(?P<key>Passive|[QWER])"):
@@ -120,13 +136,12 @@ class AbilityButton(ui.DynamicItem[ui.Button], template=r"guide:show:(?P<vid>[a-
         return cls(match["vid"], match["key"])
 
     async def callback(self, inter: discord.Interaction) -> None:
-        guides = inter.client.guides
         await inter.response.defer()
-        found = guides.find(self.vid, self.key)
-        if found is None:
-            await inter.followup.send("That guide isn't available right now.", ephemeral=True)
+        guide = inter.client.guides.open(self.vid, self.key)
+        if guide is None:
+            await inter.followup.send(MISSING, ephemeral=True)
             return
-        await inter.edit_original_response(view=GuideView(*found), attachments=[guides.file(found[1]["clip"])])
+        await inter.edit_original_response(view=guide[0], attachments=[guide[1]])
 
 
 class BoardView(ui.LayoutView):
@@ -159,7 +174,7 @@ class GuideView(ui.LayoutView):
 
 async def post_board(bot, ch: discord.TextChannel) -> str:
     """Post the board in a channel, or update the one already there. One board per channel."""
-    data = bot.guides.load()
+    data = bot.guides.check()
     view = BoardView(data)
     files = [bot.guides.file(data["banner"])] if data.get("banner") else []
     key = f"{BOARD_KEY}:{ch.id}"

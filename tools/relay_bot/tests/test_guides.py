@@ -73,7 +73,7 @@ class GuideTests(unittest.IsolatedAsyncioTestCase):
     async def test_missing_clip_or_outside_path_is_refused(self):
         (self.dir / "bloom-w.webp").unlink()
         with self.assertRaises(ValueError):
-            self.guides.load()
+            self.guides.check()
         (self.dir.parent / "secret.txt").write_text("x")
         with self.assertRaises(ValueError):
             self.guides.path("../secret.txt")
@@ -109,6 +109,21 @@ class GuideTests(unittest.IsolatedAsyncioTestCase):
         await gd.AbilityButton("gone", "Q").callback(inter)
         inter.edit_original_response.assert_not_awaited()
         self.assertTrue(inter.followup.send.await_args.kwargs["ephemeral"])
+
+    async def test_one_missing_clip_does_not_stop_other_guides(self):
+        (self.dir / "coupler-w.webp").unlink()
+        inter = self.interaction()
+        await gd.AbilityButton("bloom", "W").callback(inter)
+        inter.edit_original_response.assert_awaited_once()
+        inter = self.interaction()
+        await gd.AbilityButton("coupler", "W").callback(inter)
+        inter.edit_original_response.assert_not_awaited()
+        self.assertEqual(inter.followup.send.await_args.args, (gd.MISSING,))
+
+    async def test_a_bad_color_is_refused_when_posting(self):
+        self.write([voyager("bloom", "Enchanter") | {"color": "green"}])
+        with self.assertRaises(ValueError):
+            self.guides.check()
 
     async def test_handlers_survive_views_being_stored_and_replaced(self):
         store = ViewStore(MagicMock())
