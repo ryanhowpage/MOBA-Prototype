@@ -53,7 +53,7 @@ func _run() -> void:
 		_check(u.model.form == at[1], "level %d shows form %d" % at)
 		var stars = u.model._low_stars
 		_check((stars != null and stars.visible) == (at[0] == 18), "level %d %s stars at the feet" % [at[0], "has" if at[0] == 18 else "has no"])
-	_check(Audio.champion_sound(u, "attack") == "skins/%s_3_attack" % SKIN, "the last form's strikes ring")
+	_check(Audio.champion_sound(u, "attack") == "skins/%s_attack_3" % SKIN, "the last form's strikes ring")
 	_check(Audio.champion_sound(u, "q") == "skins/%s_q" % SKIN, "its spells sound the same in every form")
 	# Void Edge's strip of night lies on the blade as the mesh draws it.
 	var strip = load("res://visuals/fx_kits/skins/%s.gd" % SKIN).Strip.new()

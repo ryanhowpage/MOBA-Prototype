@@ -55,7 +55,7 @@ def attack(r):
 
 
 # Open Sky, the last form: the same stroke, and the glass under it rings.
-@sound(ID + "_3_attack", "attack", 3)
+@sound(ID + "_attack_3", "attack", 3)
 def attack_open(r):
     f = r.uniform(0.98, 1.03)
     n = float(r.choice([1174.7, 1318.5, 1568.0]))

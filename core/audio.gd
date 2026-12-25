@@ -520,16 +520,23 @@ func champion_sound(champ, slot: String) -> String:
 	if id == "":
 		return ""
 	var name := "champions/%s_%s" % [id, slot]
-	var skin := VoyagerSkins.worn(champ)
-	if skin != "":
-		# A form of a Flagship skin may sound different: <skin id>_3_<slot>.
-		var model = champ.get("model")
-		if is_instance_valid(model) and model is ChampionModel and model.form > 1:
-			var own := "skins/%s_%d_%s" % [skin, model.form, slot]
-			if _sfx(own) != null:
-				return own
-		if _sfx("skins/%s_%s" % [skin, slot]) != null:
-			return "skins/%s_%s" % [skin, slot]
+	var own := skin_sound(VoyagerSkins.worn(champ), slot, id, int(champ.get("team")) if champ.get("team") != null else -1)
+	if own != "":
+		return own
+	return name if _sfx(name) != null else ""
+
+
+## `skin`'s own sound for `slot`, "skins/<skin>_<slot>", or "" if it has none.
+## A skin that changes form (Flagship) may have one for its second and third
+## form too, "skins/<skin>_<slot>_2" and "_3"; a form without its own plays the
+## one before it. The form is the one `team`'s Voyager `id` shows now.
+func skin_sound(skin: String, slot: String, id: String, team: int) -> String:
+	if skin == "":
+		return ""
+	var name := "skins/%s_%s" % [skin, slot]
+	for form in range(SkinKit.form_of(id, team), 1, -1):
+		if _sfx("%s_%d" % [name, form]) != null:
+			return "%s_%d" % [name, form]
 	return name if _sfx(name) != null else ""
 
 
@@ -616,10 +623,14 @@ func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray)
 		if file.begins_with(id + "_") and file.ends_with(".wav"):
 			_sfx("champions/" + file.get_basename())
 	for skin: String in SkinKit.in_match(id):
-		for slot in ["q", "w", "e", "r", "attack", "death", "fall", "passive", "e_band", "r_recast", "r_quick", "r_final"]:
-			_sfx("skins/%s_%s" % [skin, slot])
-		for f in range(2, SkinKit.of(skin).forms + 1):
-			_sfx("skins/%s_%d_attack" % [skin, f])
+		var slots := ["attack", "death", "fall", "passive"]
+		for file in files:
+			if file.begins_with(id + "_") and file.ends_with(".wav") and not file.contains("_v"):
+				slots.append(file.get_basename().trim_prefix(id + "_"))
+		for slot in slots:
+			take_of("skins/%s_%s" % [skin, slot])
+			for form in range(2, SkinKit.of(skin).forms + 1):
+				take_of("skins/%s_%s_%d" % [skin, slot, form])
 	for a in abilities:
 		_sfx(cast_mix_key(a.kind))
 	for key in ["attack_melee", "attack_ranged", "hit", "hit_champion", "passive_proc", "cast_ult"]:
@@ -781,7 +792,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
 				play_at("champions/hush_e_hit", pos)
 			elif ability != null:
-				play_impact(unit, FxCatalog.key_for(info.get("source"), ability, info), pos)
+				play_impact(unit, FxCatalog.key_for(info.get("source"), ability, info), pos, info.get("source"))
 			elif str(info.get("fx_key", "")).begins_with("item:"):
 				play_item_proc(unit, str(info.fx_key), pos)
 		"rooted", "knocked_up", "cooldown_reset":
@@ -827,7 +838,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if team >= 0 and not Game.viewer_sees_landing(team, pos):
 				return
 			if (ability == null or ability.warning_lead <= 0.0) and _heard_at(unit, pos):
-				play_landing(FxCatalog.key_for(unit, ability, info) if ability != null else "", pos)
+				play_landing(FxCatalog.key_for(unit, ability, info) if ability != null else "", pos, team)
 		"ward_place":
 			if _heard(unit):
 				play_at("ward_place", pos)
@@ -934,7 +945,7 @@ func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> vo
 		var by_night := champion_sound(unit, key.to_lower() + "_night")
 		if by_night != "":
 			own = by_night
-	if burst.has("bn") and voice_id(unit) == "null" and key == "R":
+	if burst.has("bn") and key == "R" and voice_id(unit) == "null":
 		_play_null_r(unit, burst, pos)
 		play_voice_for(unit, "ultimate")
 		return
@@ -1043,14 +1054,17 @@ func play_shell_burst(unit, pos: Vector3) -> void:
 
 
 ## champions/<id>_<key>_<part> for the effect key `st` ("keel:E"), if there is
-## such a file, else "".
-func _ability_part(st: String, part: String, by = null) -> String:
+## such a file, else "". Its skin's own comes first: the skin is found by `by`
+## (who did it) or, where only that is known, by `team`.
+func _ability_part(st: String, part: String, by = null, team := -1) -> String:
 	if st == "" or not st.contains(":") or st.begins_with("passive:"):
 		return ""
 	var slot := st.get_slice(":", 1).replace("/", "_").to_lower() + "_" + part
 	var id := st.get_slice(":", 0)
-	var own := "skins/%s_%s" % [SkinKit.worn_as(id, by), slot]
-	if _sfx(own) != null:
+	if team < 0 and is_instance_valid(by) and by is Object and by.get("team") != null:
+		team = int(by.team)
+	var own := skin_sound(SkinKit.worn_by_team(id, team) if team >= 0 else SkinKit.worn_as(id, null), slot, id, team)
+	if own != "":
 		return own
 	own = "champions/%s_%s" % [id, slot]
 	return own if _sfx(own) != null else ""
@@ -1060,10 +1074,10 @@ func _ability_part(st: String, part: String, by = null) -> String:
 ## landing, else the generic one. Offline from Game.fx, online from the
 ## area's own puppet (abilities/area_effect.gd), so both hear it on the
 ## frame the circle lands, whatever talents did to its delay.
-func play_landing(st: String, pos: Vector3) -> void:
+func play_landing(st: String, pos: Vector3, team := -1) -> void:
 	if not enabled:
 		return
-	var own := _ability_part(st, "land")
+	var own := _ability_part(st, "land", null, team)
 	if own == "":
 		play_at("area_land", pos)
 		return
@@ -1077,10 +1091,10 @@ func play_landing(st: String, pos: Vector3) -> void:
 
 ## Ability `st` hitting `target`: champions/<id>_<key>_impact, for abilities
 ## that have one (a shard bursting on a body). The rest stay as they were.
-func play_impact(target, st: String, pos: Vector3) -> void:
+func play_impact(target, st: String, pos: Vector3, src = null) -> void:
 	if not enabled or not _heard(target):
 		return
-	var own := _ability_part(st, "impact")
+	var own := _ability_part(st, "impact", src)
 	if own != "":
 		play_at(own, pos, 0.0, "ability_impact")
 
@@ -1407,7 +1421,7 @@ func play_net_event(ev: Dictionary) -> void:
 			elif str(ev.get("st", "")).begins_with("item:"):
 				play_item_proc(u, str(ev.st), pos)
 			else:
-				play_impact(u, str(ev.get("st", "")), pos)
+				play_impact(u, str(ev.get("st", "")), pos, ev.get("src"))
 		"parried", "landed":
 			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":

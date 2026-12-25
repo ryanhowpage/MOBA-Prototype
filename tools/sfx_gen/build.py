@@ -45,10 +45,10 @@ def load_kits():
     for f in sorted(os.listdir(os.path.join(HERE, "kits"))):
         if f.endswith(".py") and not f.startswith("_"):
             importlib.import_module("kits." + f[:-3])
-    # A skin's sounds (audio/sfx/skins/<skin id>_<slot>.wav), one file per skin.
+    # Higher tier skins: skins/<skin>_<slot>, and _2 or _3 after it for a form's own.
     skins = os.path.join(HERE, "kits", "skins")
     for f in sorted(os.listdir(skins)) if os.path.isdir(skins) else []:
-        if f.endswith(".py"):
+        if f.endswith(".py") and not f.startswith("_"):
             importlib.import_module("kits.skins." + f[:-3])
     return SOUNDS
 

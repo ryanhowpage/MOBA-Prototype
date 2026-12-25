@@ -11,7 +11,7 @@ extends RefCounted
 ##   entities/models/skins/<skin id>.gd          its model script, if it adds pivots or moves differently
 ##   visuals/fx_kits/skins/<skin id>.gd          its ability effects, extending the Voyager's own kit
 ##   audio/sfx/skins/<skin id>_<slot>.wav        a sound in place of champions/<voyager id>_<slot>.wav
-##   audio/sfx/skins/<skin id>_3_<slot>.wav      how that sounds in its third form (_2 in its second)
+##   audio/sfx/skins/<skin id>_<slot>_2.wav      that sound from its second form on, _3 from its third
 ##   art/splash/skins/<skin id>.jpg              its loading screen art
 ## A skin with its own model shows up in the game once that model is there
 ## (VoyagerSkins.catalog), so an unfinished one is never seen.
@@ -137,6 +137,14 @@ static func match_form(copy) -> void:
 		m.set_form(_forms.get([m.voyager_id, copy.team], 1))
 
 
+## The form `team`'s Voyager `id` shows now, for effects and sounds that grow
+## with it. Without a team it is the only one on the field, if there is one.
+static func form_of(id: String, team: int) -> int:
+	if team < 0 and _in_match.get(id, {}).size() == 1:
+		team = _in_match[id].keys()[0]
+	return _forms.get([id, team], 1)
+
+
 ## A new match starts: nobody is on the field.
 static func clear_match() -> void:
 	_in_match.clear()
@@ -162,6 +170,11 @@ static func worn_as(id: String, by) -> String:
 	if here and by.get("team") != null and teams.has(by.team):
 		return teams[by.team]
 	return teams.values()[0] if teams.size() == 1 else ""
+
+
+## The skin `team`'s Voyager `id` wears, or "".
+static func worn_by_team(id: String, team: int) -> String:
+	return _in_match.get(id, {}).get(team, "")
 
 
 ## Paints recipe `rec` in the skin its caster wears.
