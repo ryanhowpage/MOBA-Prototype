@@ -522,14 +522,14 @@ func _seg_dist(p: Vector3) -> float:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, kind)
+	var rec := FxCatalog.recipe(fx_style, kind, self)
 	_col = rec.color
 	_accent = rec.accent
 	var tc := Game.team_color(team)
 	_root = Node3D.new()
 	add_child(_root)
 	_root.visible = _up or delay <= 0.0
-	var kit := FxKit.of(fx_style)
+	var kit := FxKit.for_rec(rec)
 	if kit != null and kit.dress(self, _root, rec):
 		return
 	match kind:
@@ -612,7 +612,9 @@ func _build_visual() -> void:
 			_root.rotation.y = atan2(bdir.x, bdir.z) + PI / 2.0
 			var panels := maxi(3, int(round(blen / TrussModel.PANEL)))
 			var pw := blen / float(panels)
-			var plain := TrussModel.wall_panel(tc, _col, _accent)
+			var plain := kit.model("wall", tc, rec) if kit != null else null
+			if plain == null:
+				plain = TrussModel.wall_panel(tc, _col, _accent)
 			for i in panels:
 				var panel: Node3D = plain.duplicate()
 				panel.name = "Panel%d" % i

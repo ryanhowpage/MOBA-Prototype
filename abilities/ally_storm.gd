@@ -151,7 +151,7 @@ func _animate() -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "storm")
+	var rec := FxCatalog.recipe(fx_style, "storm", self)
 	var spot := push_every > 0.0
 	_root = Node3D.new()
 	add_child(_root)
