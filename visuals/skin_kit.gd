@@ -271,7 +271,7 @@ func relight(m: ChampionModel) -> void:
 		if not mats.has(mi.material_override):
 			mats.append(mi.material_override)
 	for mat in mats:
-		if mat is StandardMaterial3D and mat.emission_enabled and mat != m.mat_team and mat != m.mat_hull:
+		if mat is StandardMaterial3D and mat.emission_enabled and mat != m.mat_team and mat != m.mat_hull and not mat.emission.is_equal_approx(m.team_color):
 			var was: Color = mat.emission
 			var now := c.lerp(Color.WHITE, clampf(0.65 - was.s, 0.0, 0.6)) * maxf(was.v, 0.5)
 			mat.emission = Color(now.r, now.g, now.b)
