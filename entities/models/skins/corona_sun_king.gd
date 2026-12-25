@@ -50,6 +50,8 @@ func _build() -> void:
 	_plain(part(plane, _ring_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _ring_b))
 	_dwarf = pivot(Vector3(0, 0.05, 0.1))
 	_dwarf.visible = false
+	_ring_a.visible = false
+	_ring_b.visible = false
 
 
 func _plain(mi: MeshInstance3D) -> void:
@@ -57,6 +59,8 @@ func _plain(mi: MeshInstance3D) -> void:
 
 
 func _on_form() -> void:
+	_ring_a.visible = form == 3
+	_ring_b.visible = form == 3
 	_sparks()
 	_seed()
 

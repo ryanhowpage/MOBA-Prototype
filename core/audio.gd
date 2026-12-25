@@ -609,7 +609,7 @@ func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray)
 		if file.begins_with(id + "_") and file.ends_with(".wav"):
 			_sfx("champions/" + file.get_basename())
 	for skin: String in SkinKit.in_match(id):
-		for slot in ["q", "w", "e", "r", "attack", "death", "fall", "passive"]:
+		for slot in ["q", "w", "e", "r", "attack", "death", "fall", "passive", "q_land", "w_land", "e_land", "r_land", "w_stun", "loop", "loop_2", "loop_3"]:
 			_sfx("skins/%s_%s" % [skin, slot])
 	for a in abilities:
 		_sfx(cast_mix_key(a.kind))

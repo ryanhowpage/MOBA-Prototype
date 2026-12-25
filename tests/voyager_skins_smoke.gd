@@ -136,6 +136,10 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 					"%s: %d triangles, %d surfaces" % [what, triangles, mesh.get_surface_count()])
 			_check(Array(mesh.get_meta("roles")).any(func(r: String) -> bool: return r.begins_with("team")), "%s: shows its team" % what)
 			_check(_glow_after_death(m), "%s: every glow fades on death" % what)
+		# A hum of its own (audio/sfx/skins/<skin>_loop, _loop_2, _loop_3) follows its form.
+		var hum := "skins/%s_loop%s" % [id, "" if f == 1 else "_%d" % f]
+		if Audio._sfx(hum) != null:
+			_check(BodySounds._hum_of_model(m) == hum and (Audio._sfx(hum) as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s: hums its own loop" % what)
 		m.free()
 
 

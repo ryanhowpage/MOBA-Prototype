@@ -24,10 +24,22 @@ const SCAN_EVERY := 0.25
 var _scan_left := 0.0
 var _hums: Array[AudioStreamPlayer3D] = []
 var _hum_of: Array = []  # the unit each hum player follows, or null
+var _hum_name: Array = []  # the sound each hum player plays
 
 
 static func _hum_file(id: String) -> String:
 	return "bodies/%s_loop" % id
+
+
+## The hum of `model` as it is now: its skin's own (skins/<skin>_loop, and
+## _loop_2 and _loop_3 for a Flagship's later forms), else its Voyager's.
+static func _hum_of_model(model: ChampionModel) -> String:
+	if model.skin_id != "":
+		for f in range(model.form, 0, -1):
+			var own := "skins/%s_loop%s" % [model.skin_id, "" if f == 1 else "_%d" % f]
+			if Audio._sfx(own) != null:
+				return own
+	return _hum_file(model.voyager_id)
 
 
 static func has_hum(id: String) -> bool:
@@ -38,6 +50,7 @@ func _ready() -> void:
 	for i in HUMS:
 		_hums.append(_player())
 		_hum_of.append(null)
+		_hum_name.append("")
 
 
 func _player() -> AudioStreamPlayer3D:
@@ -83,11 +96,12 @@ func _scan() -> void:
 	near.sort_custom(func(a, b) -> bool: return Game.flat_dist(here, a.global_position) < Game.flat_dist(here, b.global_position))
 	var hum := []
 	for u in near:
-		if hum.size() < HUMS and has_hum(u.model.voyager_id):
+		if hum.size() < HUMS and Audio._sfx(_hum_of_model(u.model)) != null:
 			hum.append(u)
-	# A hum stays on its own player for as long as its Voyager is near.
+	# A hum stays on its own player for as long as its Voyager is near and
+	# keeps its form: a new form's hum starts on another while this one fades.
 	for i in HUMS:
-		if _hum_of[i] != null and (not is_instance_valid(_hum_of[i]) or not hum.has(_hum_of[i])):
+		if _hum_of[i] != null and (not is_instance_valid(_hum_of[i]) or not hum.has(_hum_of[i]) or _hum_name[i] != _hum_of_model(_hum_of[i].model)):
 			_hum_of[i] = null
 		hum.erase(_hum_of[i])
 	for i in HUMS:
@@ -106,7 +120,8 @@ func _body(u) -> ChampionModel:
 
 func _start_hum(i: int) -> void:
 	var u = _hum_of[i]
-	var sound := _hum_file(u.model.voyager_id)
+	var sound := _hum_of_model(u.model)
+	_hum_name[i] = sound
 	var p := _hums[i]
 	p.stream = Audio.take_of(sound)
 	if p.stream == null:

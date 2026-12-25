@@ -163,6 +163,17 @@ static func worn_as(id: String, by) -> String:
 	return teams.values()[0] if teams.size() == 1 else ""
 
 
+## The form Voyager `id` shows as far as `by` can tell (see worn_as). A kit
+## reads it from `rec.skin_form`, for effects that grow with a Flagship skin.
+static func form_shown(id: String, by) -> int:
+	if is_instance_valid(by) and by is Object and by.get("team") != null and _forms.has([id, by.team]):
+		return _forms[[id, by.team]]
+	for k: Array in _forms:
+		if k[0] == id:
+			return _forms[k]
+	return 1
+
+
 ## Paints recipe `rec` in the skin its caster wears.
 static func dye(rec: Dictionary, by) -> Dictionary:
 	var key: String = rec.key
@@ -172,6 +183,7 @@ static func dye(rec: Dictionary, by) -> Dictionary:
 	if kit == null and effects(skin) == null:
 		return rec
 	rec["skin"] = skin
+	rec["skin_form"] = form_shown(bare.get_slice(":", 0).get_slice("/", 0), by)
 	if kit == null:
 		return rec
 	var slot := "passive" + bare.trim_prefix(bare.get_slice("/", 0)) if key.begins_with("passive:") else bare.get_slice(":", 1)
