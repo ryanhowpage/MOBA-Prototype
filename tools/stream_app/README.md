@@ -16,4 +16,4 @@ Settings and the window's data are in `%LOCALAPPDATA%\RelayStream`.
 
 Build with `./build.sh` (needs ffmpeg: it joins the game's four tracks for the idle scenes). Test with `go test .`; `obs_test.go` says how to run against a real OBS.
 
-`../stream_deck` is the Stream Deck plugin: `build.py` packs it, `test.js` tests it. Its caster keys talk to The Relay Spectator instead of this app (`core/caster_deck.gd`).
+`../stream_deck` is the Stream Deck plugin: `build.py` packs it, `test.js` tests it.
