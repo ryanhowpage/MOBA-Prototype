@@ -45,10 +45,6 @@ var _combo_flashes := {}
 var _bond_fires := {}
 var _post_game: PostGameScreen
 var _objective_status := Label.new()
-## Seconds the G prompt shows after your team stores a Signal Cell.
-const SIGNAL_HINT_SECONDS := 10.0
-var _signals_seen := 0
-var _signal_hint_until := 0.0
 var _recall: ProgressBar
 var _help_scroll := ScrollContainer.new()
 var _controls_top := HELP_TOP
@@ -1215,19 +1211,11 @@ func _process(_delta: float) -> void:
 			_place_feed()
 	_respawn.visible = dead
 	_update_death_recap(dead)
-	_objective_status.text = ""
-	if champ.is_channeling():
-		_objective_status.text = champ.channel_label
-	elif champ.alive and not champ.is_recalling():
-		var action := TeamCells.action_at(champ)
-		var cell_use := TeamCells.prompt(action)
-		var signals := TeamCells.stored(champ.team, "signal")
-		if signals > _signals_seen:
-			_signal_hint_until = Game.match_time + SIGNAL_HINT_SECONDS
-		_signals_seen = signals
-		# A beacon can go down almost anywhere: say so only for a while.
-		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
-			_objective_status.text = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
+	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
+	if is_instance_valid(champ.carried_cell):
+		var cell = champ.carried_cell
+		var action := "plant" if cell.kind == "signal" else "use at a ruin, allied tower or fountain"
+		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), maxi(0, ceili(cell.time_left)), Keybinds.labels("interact"), action]
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = champ.recall_duration()
@@ -1265,15 +1253,6 @@ func _connect_team_systems() -> void:
 	ts.buff_started.connect(func(t, b, who, point):
 		if b.id != "supply_pod" or Game.viewer_sees_landing(t, point):
 			notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
-	ts.cell_stored.connect(func(t, kind, count, kept):
-		if t == Game.viewer_team():
-			notice(TeamCells.stored_notice(kind, count, kept), TeamCells.color(kind)))
-	ts.cell_spent.connect(func(who, action):
-		if who.team == Game.viewer_team():
-			notice(TeamCells.spent_notice(who, action), TeamCells.color("signal" if action == "plant" else "power")))
-	ts.cell_missed.connect(func(who, kind):
-		if who == Game.player:
-			notice(TeamCells.missed_notice(kind), TeamCells.color(kind)))
 	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 
