@@ -26,7 +26,8 @@ extends RefCounted
 ##             material the model keeps in a variable), "rgb:RRGGBB" (a matte
 ##             color), "glow:RRGGBB" (a light of its own), "ghost:RRGGBB" (one
 ##             you can see through), "glass:RRGGBB" (clear glass); "+ink" adds
-##             the ink outline, "+metal" a metal finish.
+##             the ink outline, "+metal" a metal finish, "+bright" lifts a
+##             color that has to stay clear on a dark map (toy yellow).
 ##   "keep":   paths of the model's mesh parts that keep drawing (effects
 ##             such as Chorus's sound rings); every other part is hidden.
 ##   "signature": SculptedBody.signature() of the model it was built for.
@@ -333,6 +334,8 @@ static func material(m: ChampionModel, role: String) -> Material:
 		if "metal" in bits:
 			sm.metallic = 0.3
 			sm.roughness = 0.38
+		if "bright" in bits:
+			sm.albedo_color = Color(sm.albedo_color * 1.25, 1.0)
 		if "ink" in bits and sm.next_pass == null:
 			ArtDirection.add_ink(sm)
 	return sm

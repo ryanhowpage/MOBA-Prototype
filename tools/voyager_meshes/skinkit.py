@@ -152,6 +152,13 @@ class Skin:
                 continue
             self.part(p)
 
+    def light(self, node, at, wide, turn=(0, 0, 0), high=.045):
+        """A team light on a dark plate, facing back (-Z) before `turn`: for a
+        skin whose gear covers the one on the Voyager's own back."""
+        m = tr(*at) @ rot(*turn)
+        self.on(node).add(vm.moved(k.block(wide + .05, high + .04, .03, .008), m), "20242C", flat=True)
+        self.on(node).add(vm.moved(k.block(wide, high, .03, .008), m @ tr(0, 0, -.012)), "team", flat=True)
+
     def part(self, p):
         """One part as the designs write them: {on, s: shape, a: sizes, c: color,
         p: place, r: turn, k: scale, mir, ring, at, axis, arc, from}."""
@@ -184,7 +191,8 @@ def named(node):
 
 class Pen:
     """Adds pieces to one node. A color is "RRGGBB" and what follows it: m
-    metal, g glowing, c clear glass, a a see-through glow, n no outline.
+    metal, g glowing, c clear glass, a a see-through glow, n no outline, b
+    brighter than paint.
     Or a function of the point, or any material role ("hull+ink", "team")."""
 
     def __init__(self, b, at, w):
@@ -207,11 +215,11 @@ def look(color):
     hexed = len(h) >= 6 and all(x in "0123456789ABCDEFabcdef" for x in h[:6])
     if not hexed:
         return color, None
-    flags, base, c = h[6:], h[:6].upper(), rgb(h)
+    flags, base, c = h[6:], h[:6].upper(), rgb(h[:6])
     for f, kind in (("g", "glow:"), ("a", "ghost:"), ("c", "glass:")):
         if f in flags:
             return kind + base, None
-    return WHITE + ("+metal" if "m" in flags else "") + ("" if "n" in flags else "+ink"), lambda co: c
+    return WHITE + ("+metal" if "m" in flags else "") + ("+bright" if "b" in flags else "") + ("" if "n" in flags else "+ink"), lambda co: c
 
 
 def hollow(b):
