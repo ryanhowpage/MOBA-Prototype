@@ -26,7 +26,8 @@ extends RefCounted
 ##             material the model keeps in a variable), "rgb:RRGGBB" (a matte
 ##             color), "glow:RRGGBB" (a light of its own), "ghost:RRGGBB" (one
 ##             you can see through), "glass:RRGGBB" (clear glass); "+ink" adds
-##             the ink outline, "+metal" a metal finish.
+##             the ink outline, "+metal" a metal finish, "+bright" lifts a
+##             color that has to stay clear on a dark map (toy yellow).
 ##   "keep":   paths of the model's mesh parts that keep drawing (effects
 ##             such as Chorus's sound rings); every other part is hidden.
 ##   "signature": SculptedBody.signature() of the model it was built for.
@@ -94,6 +95,8 @@ var _tip_time := -1.0
 var _limb_cache := {}
 ## Bones whose share of the mesh is not drawn (stop_drawing).
 var _off := {}
+## Every pivot is hidden, and the mesh with them.
+var _gone := false
 ## The nodes the bones follow and everything between them and the model, each
 ## after its parent, so one pass places them all (bones share most of the way
 ## up). `_chain_up` is each node's parent in the list (-1: the model itself),
@@ -333,6 +336,8 @@ static func material(m: ChampionModel, role: String) -> Material:
 		if "metal" in bits:
 			sm.metallic = 0.3
 			sm.roughness = 0.38
+		if "bright" in bits:
+			sm.albedo_color = Color(sm.albedo_color * 1.25, 1.0)
 		if "ink" in bits and sm.next_pass == null:
 			ArtDirection.add_ink(sm)
 	return sm
@@ -451,9 +456,11 @@ func _sync_bones() -> void:
 		var up := BlendedBody.model_xform(model, part.get_parent())
 		part.transform = up.affine_inverse() * ride * straight[j].affine_inverse() * up * kept_base[k]
 		kept_written[k] = part.transform
+	var any := false
 	for i in xf.size():
 		var t := xf[i]
 		var drawn := shown[_driver_at[i]] == 1 and not _off.has(i)
+		any = any or drawn
 		if drawn and t.basis.determinant() != 0.0:
 			skeleton.set_bone_pose(i, t)
 			continue
@@ -463,6 +470,11 @@ func _sync_bones() -> void:
 		if s != Vector3.ZERO:
 			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
 		skeleton.set_bone_pose_scale(i, s if drawn else Vector3.ONE * 0.001)
+	# With every pivot hidden nothing may be left: the outline around a mesh
+	# shrunk to a point would still show as a black dot.
+	if any == _gone:
+		_gone = not any
+		body.visible = any
 
 
 ## Hides the share of the mesh that follows node `n`, or a node under it, for
