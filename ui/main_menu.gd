@@ -110,6 +110,7 @@ var _play_back: Button
 var _start_here := StartHereCard.new()
 var _played_before: LinkButton
 var _collection_button: Button
+var _shop_button: Button
 ## Play > Unranked and Play > Ranked. Each is hidden while its queue is
 ## switched off (RankedClient.available).
 var _unranked_button: Button
@@ -158,6 +159,7 @@ var _join_scroll: ScrollContainer
 ## What the Online panel scrolls; the panel is as tall as this needs.
 var _join_body: VBoxContainer
 var _collection: CollectionScreen = null
+var _shop: ShopScreen = null
 ## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
 var _art: Control
 var _column: Control
@@ -336,6 +338,9 @@ func _build() -> void:
 	_feature_tip(_collection_button, "Your Voyagers, Skins And Styles, Item Builds And The Draft Tool", "collection")
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
+	_shop_button = _button("Shop", open_shop)
+	_feature_tip(_shop_button, "Skins, And Everything Else You Can Wear", "shop")
+	_main_box.add_child(_shop_button)
 	_unranked_button = _button("Unranked", open_unranked)
 	_unranked_button.name = "UnrankedButton"
 	_unranked_button.tooltip_text = NewContent.tag_feature("Find A 5v5 Match, Alone Or With Up To Four Friends", "unranked")
@@ -1015,7 +1020,7 @@ func _cover_with(screen: Control) -> void:
 func _uncover() -> void:
 	if not is_inside_tree() or not is_instance_valid(_art):
 		return
-	if _collection != null and _collection.visible:
+	if _collection != null and _collection.visible or _shop != null and _shop.visible:
 		return
 	for n in ["PatchNotes"]:
 		var other := get_node_or_null(n)
@@ -1049,6 +1054,28 @@ func open_collection(tab := CollectionScreen.VOYAGERS) -> void:
 	# The Collection is opaque: stop drawing the 3D scene behind it.
 	_art.visible = false
 	_collection.open(tab)
+
+
+## Opens the cosmetics Shop (ui/shop_screen.gd) over the menu. It stays built
+## while hidden.
+func open_shop(tab := ShopScreen.FEATURED) -> void:
+	if _shop == null:
+		_shop = ShopScreen.new()
+		_shop.name = "Shop"
+		_shop.closed.connect(_on_shop_closed)
+		_shop.collection_pressed.connect(func() -> void:
+			_shop.close()
+			open_collection())
+		add_child(_shop)
+	_menu_center.visible = false
+	_art.visible = false
+	_shop.open(tab)
+
+
+func _on_shop_closed() -> void:
+	_on_collection_closed()
+	if _main_box.visible:
+		_shop_button.grab_focus()
 
 
 ## Opens the captain draft with this code (a friend's invite, core/social.gd).
@@ -1107,6 +1134,8 @@ func join_ranked(address: String, match_id: String) -> bool:
 		if c is ItemsScreen or c is ProfileScreen or c is MatchHistoryScreen or c is QueueScreen or c is DraftTool or c is PatchNotesScreen:
 			c.queue_free()
 	close_collection()
+	if _shop != null:
+		_shop.close()
 	_show_join()
 	_net.match_name = ""
 	_net.want_spectate = false

@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-25","title":"Strafe's Hot Mags: attack-move keeps her walking, and her guns point at the target","notes":[
+		{"date":"2026-12-25","title":"The Shop; Strafe's Hot Mags: attack-move keeps her walking, and her guns point at the target","notes":[
+			"New: Shop, on the main menu. See this week's five skin picks, turn every skin around in 3D next to the default look, and buy basic skins with the Credits you earn by playing. Titles, banners, ward looks and map looks are there too, with what gives each one. Nothing in the Shop costs real money.",
 			"Strafe: During Hot Mags (W), attack-move now keeps her walking while she shoots the nearest enemy in range, minions included. When she reaches the spot you clicked, she stands and attacks as usual.",
 			"Fixed: Strafe's guns now point at her target when she shoots while walking with Hot Mags."
 		]},
