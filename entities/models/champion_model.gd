@@ -61,6 +61,9 @@ var recalling := false
 var recall_t := 0.0
 var recall_left := 0.0
 var recall_w := 0.0
+## What its skin brings out for its own recall and death (SkinProps), by name;
+## empty for everyone else. Hidden until _recall_pose() or _death_extra() shows it.
+var props := {}
 
 ## Per-ability animations: ability key -> move, played over the cast pulse
 ## on top of the model's own pose (see _ability_pose for the moves). A move
@@ -234,6 +237,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
+	props = SkinProps.add(self)
 
 
 ## Shows form `f` of a skin that has several (SkinKit.forms): another body on

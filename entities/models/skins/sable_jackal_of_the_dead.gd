@@ -4,16 +4,9 @@ extends "res://entities/models/sable.gd"
 
 var _mask: Node3D  ## The whole jackal mask.
 var _apron: Node3D  ## The linen front panel.
-## What it brings out for its recall and death (SkinProps), hidden until then.
-var props := {}
 
 
 func _build() -> void:
 	super()
 	_mask = pivot(Vector3(0, 0.04, 0), head)
 	_apron = pivot(Vector3(0, 0.02, 0.2), hips)
-
-
-func setup(champion_tint: Color, team_col: Color) -> void:
-	super(champion_tint, team_col)
-	props = SkinProps.add(self)

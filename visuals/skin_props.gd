@@ -1,18 +1,13 @@
 class_name SkinProps
 extends RefCounted
 ## What a higher tier skin brings out for its own recall or death and puts away
-## again: The Count's coffin, Wood-Fired's oven, the Moon Hunter's stag. Its
-## model script asks for them once it is set up,
-##
-##   func setup(champion_tint: Color, team_col: Color) -> void:
-##       super(champion_tint, team_col)
-##       props = SkinProps.add(self)
-##
-## and from then on props["coffin"] is a Node3D that _recall_pose() and
-## _death_extra() show and move, with the pivots listed in PARTS under
-## props["coffin/lid"]. Added after setup, so the skin's mesh does not count
-## them as part of the body. Everything starts hidden, standing on the floor at
-## the model's feet and facing +Z. Presentation only: nothing here blocks,
+## again: The Count's coffin, Wood-Fired's oven, the Moon Hunter's stag.
+## ChampionModel.setup() asks for them last, so the skin's mesh does not count
+## them as part of the body, and keeps them in `props`: props["coffin"] is a
+## Node3D that the skin's model script (its _recall_pose() and
+## _death_extra()) shows and moves, and props["coffin/lid"] one of the pivots
+## listed in PARTS. Everything starts hidden, standing on the floor at the
+## model's feet and facing +Z. Presentation only: nothing here blocks,
 ## hides or marks anything in the match.
 
 ## Skin id -> {prop: its own pivots}.
