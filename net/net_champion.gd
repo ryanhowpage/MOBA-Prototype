@@ -105,6 +105,9 @@ var _snag_prediction_until := 0.0
 ## Swings we already played the attack sound for -> when to stop expecting
 ## the server's echo of each (usec); see consume_attack_echo.
 var _attack_echoes: Array = []
+## The server's swing came first, so the one we are winding up was already
+## heard and drawn: finish it in silence.
+var _swing_heard := false
 
 
 func _process(delta: float) -> void:
@@ -166,7 +169,7 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
-			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self):
+			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self) and not _swing_heard:
 				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
@@ -182,6 +185,7 @@ func _predict_windup(delta: float) -> void:
 	if now - _pred_started_usec < int(period * 1000000.0):
 		return
 	_pred_started_usec = now
+	_swing_heard = false
 	_pred_windup = period * windup_fraction
 	face_point(attack_target.global_position)
 	_faced_usec = now
@@ -265,6 +269,9 @@ func consume_attack_echo() -> bool:
 	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
 		_attack_echoes.pop_front()
 	if _attack_echoes.is_empty():
+		# Not one of ours yet: the server is ahead of the swing we are winding up
+		# (it picked the target itself, or the connection is very quick).
+		_swing_heard = _pred_windup >= 0.0
 		return false
 	_attack_echoes.pop_front()
 	return true

@@ -172,6 +172,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		for k in ["r", "dur", "n", "px", "pz"]:
 			if info.has(k):
 				ev[k] = info[k]
+		# On a bare spot: whose it is, so that team always gets it, also in fog.
+		if unit == null and src != null and is_instance_valid(src):
+			ev["tm"] = src.team
 		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team

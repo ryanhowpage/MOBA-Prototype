@@ -3,6 +3,17 @@ extends Node3D
 ## and all eight talents, a stun and a death in the middle of each, the bot's
 ## choices and what clients are sent.
 
+## Nobody sees any enemy.
+class Fog extends Node:
+	var serial := 0
+
+	func is_visible_to(_team: int, _u) -> bool:
+		return false
+
+	func point_seen(_team: int, _p: Vector2, _pad := 0.0) -> bool:
+		return false
+
+
 const STEP := 1.0 / 60.0
 
 var failures := 0
@@ -334,9 +345,20 @@ func test_standing_wave() -> void:
 	fresh()
 	c.cast("R", foe.global_position)
 	run(0.3)
+	var told := []
+	var listen := func(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
+		if kind == "kit" and info.name == "r_break":
+			told.append(unit)
+	Game.fx.connect(listen)
 	foe.targetable = false
+	var fog := Fog.new()
+	Game.vision = fog
 	run(0.1)
+	Game.vision = null
+	fog.free()
+	Game.fx.disconnect(listen)
 	check(k.locks.is_empty(), "it breaks when they can't be targeted")
+	check(told == [foe, c], "gone from sight, it snaps at Maser's end too: %s" % [told])
 	fresh()
 	c.cast("R", foe.global_position)
 	run(0.3)

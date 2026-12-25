@@ -2,6 +2,17 @@ extends Node3D
 ## Infall: every ability and talent, what happens when she dies or is stopped in
 ## the middle of one, what clients are sent, and how a bot plays her.
 
+## Nobody sees any enemy.
+class Fog extends Node:
+	var serial := 0
+
+	func is_visible_to(_team: int, _u) -> bool:
+		return false
+
+	func point_seen(_team: int, _p: Vector2, _pad := 0.0) -> bool:
+		return false
+
+
 const STEP := 1.0 / 60.0
 
 var failures := 0
@@ -326,9 +337,20 @@ func test_ring() -> void:
 	check(near(2000.0 - foe.hp, 210.0, 0.2), "only once")
 	foe2.global_position = Vector3(3, 0, 0)
 	run(0.1)
+	var told := []
+	var listen := func(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+		if kind == "kit" and info.name == "r_cross":
+			told.append([unit, pos])
+	Game.fx.connect(listen)
+	var fog := Fog.new()
+	Game.vision = fog
 	foe2.global_position = Vector3(20, 0, 0)
 	run(0.1)
+	Game.vision = null
+	fog.free()
+	Game.fx.disconnect(listen)
 	check(foe2.hp < 2000.0, "blinking out counts, for each Voyager")
+	check(told.size() == 2 and told[0][0] == foe2 and told[1][0] == null and told[1][1].x < 8.0, "gone from sight, her team sees the ring tear, not where they are: %s" % [told])
 
 	ring_with(Vector3(4, 0, 0))
 	ally.global_position = Vector3(1, 0, 0)

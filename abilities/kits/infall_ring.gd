@@ -39,7 +39,14 @@ func simulate(_delta: float) -> void:
 func _crossed(u) -> void:
 	if not is_instance_valid(caster):
 		return
-	kit().moment("r_cross", "R", u, u.global_position, {"px": global_position.x, "pz": global_position.z, "r": radius})
+	var ring := {"px": global_position.x, "pz": global_position.z, "r": radius}
+	kit().moment("r_cross", "R", u, u.global_position, ring)
+	if not Game.can_see(team, u):
+		# They blinked out into the fog: her team sees the ring tear where they
+		# went through it, not where they are.
+		var out: Vector3 = u.global_position - global_position
+		out.y = 0.0
+		kit().moment("r_cross", "R", null, global_position + out.normalized() * radius, ring)
 	AbilityRunner.hit(caster, u, AbilityRunner.scaled_damage(caster, ability), ability)
 
 

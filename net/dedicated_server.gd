@@ -4470,6 +4470,10 @@ func _collect_effects() -> Array:
 		var team := int(ev.get("team", -1)) if ev.e in FxCatalog.CALLDOWNS or ev.e == "cell_stored" else -1
 		if u != null and is_instance_valid(u):
 			team = u.team
+		elif ev.e == "kit":
+			# On a bare spot (a shell far out in the fog): the caster's own team
+			# always gets it, enemies by sight of the spot.
+			team = int(ev.get("tm", -1))
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
 		if ev.e == "bond":
 			e.bond_units = {"u": u, "s": ev.get("src"), "t": ev.get("tgt")}

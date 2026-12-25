@@ -587,6 +587,17 @@ func test_online() -> void:
 	c.kit.moment("pop", "Q", foe, Vector3.INF, {"r": 2.0})
 	Game.fx.disconnect(listen)
 	check(told.size() == 1 and told[0].st == "kit_probe:Q" and told[0].pe == "pop" and told[0].u == 3 and told[0].r == 2.0, "a kit's moment is sent: %s" % [told])
+	# A moment out on a bare spot, far from any friend: the caster's team still
+	# gets it, the others only by sight of the spot.
+	Game.fx.connect(server._on_game_fx)
+	server.is_server = true
+	server.world = self
+	server._new_fx_events.clear()
+	c.kit.moment("far", "Q", null, Vector3(90, 0, 90))
+	Game.fx.disconnect(server._on_game_fx)
+	var far := server._collect_effects().filter(func(e): return e.fx.get("pe") == "far")
+	server.world = null
+	check(far.size() == 1 and far[0].team == c.team, "a moment on a bare spot belongs to its caster's team: %s" % [far])
 	var client := ClientWorld.new()
 	add_child(client)
 	client.set_process(false)

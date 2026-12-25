@@ -435,7 +435,8 @@ var _shutdown: Dictionary = {}
 func _freeze_press() -> void:
 	_shutdown.clear()
 	for part_node in [hips, torso, head, arm_l, arm_r, hand_l, hand_r, leg_l, leg_r, _foot_l, _foot_r, _can, _cube, _door_l, _door_r, _ram]:
-		_shutdown[part_node] = part_node.transform
+		# Plain turns: _settle blends them, and a part may be stretched mid-move.
+		_shutdown[part_node] = Transform3D(part_node.basis.orthonormalized(), part_node.position)
 
 
 func _settle(node: Node3D, angles: Vector3, weight: float) -> void:
