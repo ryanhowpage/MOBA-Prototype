@@ -146,6 +146,9 @@ func _measure_server_period() -> void:
 		var gap := (now - _server_windup_usec) / 1000000.0
 		if _server_windup_usec > 0 and gap > 0.15 and gap < 3.0:
 			_server_period = gap if _server_period <= 0.0 else lerpf(_server_period, gap, 0.5)
+		elif gap >= 3.0:
+			# After a break the old cadence may be from a buff long gone.
+			_server_period = 0.0
 		_server_windup_usec = now
 	_server_winding = winding
 

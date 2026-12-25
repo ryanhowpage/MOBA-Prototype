@@ -295,6 +295,15 @@ func _ready() -> void:
 	check(not me.consume_attack_echo(), "a server swing before we wind up is heard too")
 	me._predict_windup(0.0)
 	check(me._pred_windup < 0.0, "and we don't swing the same one again")
+	# A cadence measured under an attack speed buff ends with the fight.
+	me._server_period = 0.6 / me.current_attack_speed()
+	me._server_windup_usec = Time.get_ticks_usec() - 20000000
+	me._server_winding = false
+	me._windup_left = 0.1
+	me._measure_server_period()
+	check(is_equal_approx(me._attack_period(), 1.0 / me.current_attack_speed()), "after a long break our swings keep our own attack speed")
+	me._windup_left = -1.0
+	me._server_winding = false
 	me.attack_target = null
 	me._pred_started_usec = 0
 	foe.position = Vector3(20, 0, 0)
