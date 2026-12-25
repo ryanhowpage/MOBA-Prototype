@@ -55,7 +55,8 @@ class RelayKeeper(discord.Client):
         self._mail_lock = asyncio.Lock()
         self._last_sent: list = []
         self.matchboard = MatchBoard(self)
-        self.guides = gd.Guides(self.mailbox.path / "guides")
+        self.guide_files = gd.GuideFiles(f"{cfg.data_dir}/guides", cfg.mailbox_remote, cfg.ssh_key)
+        self.guides = gd.Guides(self.guide_files.path)
         register_commands(self)
 
     # -- lifecycle ----------------------------------------------------------
@@ -73,7 +74,7 @@ class RelayKeeper(discord.Client):
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
         await self.adopt_old_posts()
-        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop):
+        for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop, self.match_loop, self.guides_loop):
             if not loop.is_running():
                 loop.start()
 
@@ -264,6 +265,16 @@ class RelayKeeper(discord.Client):
             done += 1
         return done
 
+    # -- Voyager guide clips: their own branch and loop, so a big download never holds up posts ---
+    @tasks.loop(seconds=60)
+    async def guides_loop(self) -> None:
+        try:
+            await asyncio.to_thread(self.guide_files.pull)
+            self.ok("guides")
+        except Exception as e:  # keep the loop alive; report a repeating problem only once
+            if self.health.get("guides", "ok").startswith("ok"):
+                await self.report("guides", e)
+
     # -- mailbox: server actions requested by threads -----------------------
     async def process_ops(self) -> int:
         """Run ops/*.json requests (see README). Each file moves to sent/ or failed/ with the result."""
@@ -324,7 +335,7 @@ class RelayKeeper(discord.Client):
                         await self.matchboard.refresh(self.matchboard.state(), repost=True)
                     result = f"board posted in #{ch.name}"
                 elif kind == "guide_board":
-                    # Post or update the Voyager guide board (guides.py) from guides/index.json.
+                    # Post or update the Voyager guide board (guides.py) from the guides branch.
                     result = await gd.post_board(self, layout.channel(g, op["channel"]))
                 elif kind == "set_avatar":
                     img = (self.mailbox.path / op["file"]).resolve()

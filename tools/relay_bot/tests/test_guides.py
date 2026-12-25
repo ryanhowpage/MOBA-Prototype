@@ -3,6 +3,7 @@
 """
 import json
 import pathlib
+import subprocess
 import sys
 import tempfile
 import types
@@ -52,6 +53,29 @@ class GuideTests(unittest.IsolatedAsyncioTestCase):
         inter.followup.send = AsyncMock()
         inter.edit_original_response = AsyncMock()
         return inter
+
+    async def test_files_come_from_the_guides_branch(self):
+        git = lambda *a: subprocess.run(["git", "-C", str(self.dir), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                        check=True, capture_output=True)
+        git("init", "-q", "-b", "guides")
+        git("add", "-A")
+        git("commit", "-qm", "a")
+        files = gd.GuideFiles(self.dir.parent / "copy", self.dir.as_uri())
+        files.pull()
+        self.assertEqual(len(gd.Guides(files.path).check()["voyagers"]), 2)
+        self.write([voyager("quasar")])
+        git("rm", "-q", "--cached", "bloom-q.webp")
+        git("add", "index.json", "quasar-q.webp")
+        git("commit", "-q", "--amend", "-m", "b")  # a rewritten branch works too
+        files.pull()
+        self.assertTrue((files.path / "quasar-q.webp").is_file())
+        self.assertFalse((files.path / "bloom-q.webp").exists())
+
+    async def test_a_failed_first_download_can_be_tried_again(self):
+        files = gd.GuideFiles(self.dir.parent / "copy", (self.dir.parent / "none").as_uri())
+        for _ in range(2):
+            with self.assertRaises(subprocess.CalledProcessError):
+                files.pull()
 
     async def test_board_lists_only_menus_with_voyagers(self):
         self.assertEqual(ids(gd.BoardView(self.guides.load())), ["guide:menu:0", "guide:menu:3"])

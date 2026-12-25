@@ -1,11 +1,14 @@
 """Voyager guides: a channel that holds one message with menus, and a private guide per player.
 
-The board lists every Voyager in guides/index.json of the mailbox. Picking one answers with a
+The files live on the mailbox repo's "guides" branch, which the bot keeps in its own folder. The
+clips come to hundreds of MB, so they stay out of the clone that every other post waits for.
+
+The board lists every Voyager in index.json. Picking one answers with a
 message only that player sees: a looping clip of one ability in the game's guide design, with
 buttons for the passive, Q, W, E and R. Nothing is kept in memory: the menu and button ids say
 what to show, so old guides keep working after a restart.
 
-guides/index.json (clips and the banner are files beside it):
+index.json (clips and the banner are files beside it):
   {"banner": "banner.png",
    "voyagers": [{"id": "bloom", "name": "Bloom", "class": "Enchanter", "color": "#94D961",
                  "abilities": [{"key": "Q", "name": "Graft", "text": "Heal an ally or yourself.",
@@ -16,11 +19,12 @@ from __future__ import annotations
 import json
 import logging
 import pathlib
+import subprocess
 
 import discord
 from discord import ui
 
-from .mailbox import MAX_ATTACH
+from .mailbox import MAX_ATTACH, Mailbox
 
 log = logging.getLogger("relay_bot.guides")
 BOARD_KEY = "guides:board"
@@ -33,8 +37,24 @@ MENUS = (("Tanks and Engage", ("Tank", "Engage")),
          ("Enchanters and Wardens", ("Enchanter", "Warden")))
 
 
+class GuideFiles(Mailbox):
+    """A read-only copy of the mailbox's guides branch, newest commit only."""
+    TIMEOUT = 1800  # the first download holds every clip
+
+    def __init__(self, path, remote: str, ssh_key: str | None = None):
+        super().__init__(path, remote, ssh_key, branch="guides")
+
+    def pull(self) -> None:
+        if not (self.path / ".git").is_dir():
+            subprocess.run(["git", "init", "-q", str(self.path)], env=self.env, check=True,
+                           capture_output=True, text=True, timeout=60)
+        subprocess.run(["git", "-C", str(self.path), "fetch", "-q", "--depth", "1", self.remote, self.branch],
+                       env=self.env, check=True, capture_output=True, text=True, timeout=self.TIMEOUT)
+        self._git("reset", "-q", "--hard", "FETCH_HEAD")
+
+
 class Guides:
-    """The guide list and its files, read from the mailbox folder each time so new ones show at once."""
+    """The guide list and its files, read from the folder each time so new ones show at once."""
 
     def __init__(self, folder: pathlib.Path):
         self.folder = pathlib.Path(folder)
