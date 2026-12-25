@@ -51,6 +51,17 @@ var cast_kind := ""
 var cast_key := ""
 var stunned := false
 
+## Recall, for a model that acts its own out (`acts_recall`, set in _build();
+## the higher tier skins do): Champion feeds it with set_recall(), so it plays
+## the same offline and online. `recall_t` counts the seconds since it began
+## and `recall_left` the seconds until it leaves: how long one takes varies.
+## `recall_w` eases to 1 as it starts and back to 0 when it is broken off.
+var acts_recall := false
+var recalling := false
+var recall_t := 0.0
+var recall_left := 0.0
+var recall_w := 0.0
+
 ## Per-ability animations: ability key -> move, played over the cast pulse
 ## on top of the model's own pose (see _ability_pose for the moves). A move
 ## can name an arm: "throw:l" throws with the left arm. Keys not listed
@@ -365,6 +376,9 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		torso.rotation.x += 0.08
 	if not dying and cast_pulse > 0.0 and ability_anims.has(cast_key):
 		_ability_pose(str(ability_anims[cast_key]))
+	if acts_recall:
+		recall_w = 0.0 if dying else move_toward(recall_w, 1.0 if recalling else 0.0, delta * 4.0)
+		_recall_pose(ease01(recall_w))
 	if not dying:
 		_motion()
 	if gun_aim != null:
@@ -383,6 +397,18 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		gun_shots.update(delta, winding_up)
 	if fx != null:
 		fx.update(delta)
+
+
+## Whether it is recalling now, with `left` of `total` seconds to go. Called by
+## the champion every frame, before update_state().
+func set_recall(on: bool, left: float, total: float) -> void:
+	if on:
+		recall_left = maxf(left, 0.0)
+		recall_t = maxf(total - left, 0.0)
+	elif recalling and recall_left < 0.35:
+		# It left: whoever stands at the fountain now has nothing to put away.
+		recall_w = 0.0
+	recalling = on
 
 
 func reset_gait() -> void:
@@ -446,6 +472,8 @@ func on_revive() -> void:
 	winding_up = false
 	windup_blend = 0.0
 	stunned = false
+	recalling = false
+	recall_w = 0.0
 	death_t = 0.0
 	_motion_undo()
 	_motion_nodes.clear()
@@ -471,6 +499,12 @@ func _build() -> void:
 
 ## Move the parts here from the animation inputs above.
 func _pose(_delta: float) -> void:
+	pass
+
+
+## Act out the recall here, over the pose of this frame, `w` strong (0 to 1).
+## Runs every frame with `acts_recall`, at 0 too, so props can be put away.
+func _recall_pose(_w: float) -> void:
 	pass
 
 
@@ -966,7 +1000,7 @@ func flourish() -> float:
 	if motion == null:
 		return 0.0
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w)
 
 
 ## 0..1 progress through the current idle flourish (0 with no style).
