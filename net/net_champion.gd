@@ -437,7 +437,8 @@ func order_attack_move(p: Vector3) -> void:
 	_ordered_usec = Time.get_ticks_usec()
 	var dest := Game.clamp_to_map(p)
 	var pick = null
-	if not knocked and not dashing and scatter_time <= 0.0:
+	# Hot Mags keeps walking past enemies, so there is no target to stand for.
+	if not knocked and not dashing and scatter_time <= 0.0 and not StrafeKit.shoots_walking(self):
 		pick = attack_move_candidate()
 		if pick != null and not pick.has_meta("net_id"):
 			pick = null
