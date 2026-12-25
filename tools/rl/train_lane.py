@@ -1,6 +1,7 @@
 """Run on a dedicated training host. A STOP file pauses at the next vector step."""
 import argparse
 import math
+import os
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
