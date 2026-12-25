@@ -430,14 +430,15 @@ func _run() -> void:
 		_check(attacks.size() > 0, "Voyagers' basic attacks are heard online (%d)" % attacks.size())
 		# Lane minions' attacks and deaths come from server events too (their
 		# puppets never fire or die themselves); cannons have their own shot.
+		var is_minion_death := func(x) -> bool: return String(x).begins_with("minions/") and String(x).ends_with("_death")
 		var t4 := 0.0
-		while not (_sounds.has("attack_melee") and _sounds.has("attack_ranged") and _sounds.has("cannon_shot") \
-				and _sounds.has("minion_death")) and t4 < 60.0:
+		while not (_sounds.has("minions/melee_attack") and _sounds.has("minions/caster_attack") and _sounds.has("cannon_shot") \
+				and _sounds.any(is_minion_death)) and t4 < 60.0:
 			await _wait(0.5)
 			t4 += 0.5
-		_check(_sounds.has("attack_melee") and _sounds.has("attack_ranged"), "minions' melee and caster attacks are heard online")
+		_check(_sounds.has("minions/melee_attack") and _sounds.has("minions/caster_attack"), "minions' melee and caster attacks are heard online")
 		_check(_sounds.has("cannon_shot"), "cannon minions fire with their own sound online")
-		_check(_sounds.has("minion_death"), "minion deaths are heard online")
+		_check(_sounds.any(is_minion_death), "minion deaths are heard online")
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
 		await _wait(_stay)

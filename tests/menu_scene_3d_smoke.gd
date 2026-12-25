@@ -8,7 +8,7 @@ extends Node
 ## load), a featured Voyager stands on it with a Title Case caption, it swaps
 ## to a different Voyager, the background follows Settings > Video > Menu
 ## Background both ways without moving the menu, the scene stops drawing
-## behind the Voyager browser, and the select pedestal shows, recolors and
+## behind the Collection, and the select pedestal shows, recolors and
 ## clears a Voyager. Prints PASS/FAIL lines and exits with code 1 if anything
 ## failed.
 
@@ -28,6 +28,14 @@ func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
 		_failures += 1
+
+
+func _check_clip_caption(art: MenuKeyArt, when: String) -> void:
+	var caption := art._caption.get_global_rect()
+	var window := get_viewport().get_visible_rect()
+	_check(window.encloses(caption) and caption.position.x >= window.size.x * 0.62
+		and is_equal_approx(caption.end.x, window.end.x - 24.0),
+		"Fight Clips caption %s stays clear of the backing and 24 px from the right edge (%s in %s)" % [when, caption, window])
 
 
 func _frames(n: int) -> void:
@@ -115,7 +123,30 @@ func _begin() -> void:
 	var before := play.get_global_rect()
 	Display.set_menu_background(Display.MENU_BG_CLIPS)
 	await _frames(3)
-	_check(menu.get_node_or_null("KeyArt") is MenuKeyArt, "Fight Clips swaps in the clip background")
+	var art := menu.get_node_or_null("KeyArt") as MenuKeyArt
+	_check(art != null, "Fight Clips swaps in the clip background")
+	if art != null:
+		art.set_process(false)
+		var bottom := art.get_child(art._band.get_index() + 1) as TextureRect
+		_check(bottom != null and art.clip_count() > 0, "Fight Clips has a bottom shade and a playable clip")
+		if bottom != null and art.clip_count() > 0:
+			# Headless starts at 64 x 64. Exercise two real menu sizes.
+			var original_size := get_window().size
+			get_window().size = Vector2i(1280, 720)
+			await _frames(3)
+			for change in range(1, 5):
+				art._next()
+				var front := art._front.get_index()
+				_check(art._back.get_index() < front and front < art._band.get_index()
+					and front < bottom.get_index() and front < art._caption.get_index(),
+					"Fight Clips change %d keeps the new clip above the old one and below both shades and the caption" % change)
+				await get_tree().create_timer(MenuKeyArt.FADE + 0.1).timeout
+				_check_clip_caption(art, "change %d" % change)
+			get_window().size = Vector2i(1920, 1080)
+			await _frames(3)
+			_check_clip_caption(art, "after resize")
+			get_window().size = original_size
+			await _frames(3)
 	_check(not is_instance_valid(scene) or scene.is_queued_for_deletion(), "the 3D scene is freed")
 	Display.set_menu_background(Display.MENU_BG_3D)
 	await _frames(3)
@@ -124,9 +155,9 @@ func _begin() -> void:
 	_check(play.get_global_rect() == before, "swapping the background never moves the menu")
 	if scene != null:
 		_check(scene.get_index() < menu._menu_center.get_index(), "the swapped background sits under the menu")
-		menu.open_champions()
+		menu.open_collection()
 		await _frames(2)
-		_check(not scene._world.visible, "the 3D scene stops drawing behind the Voyager browser")
+		_check(not scene._world.visible, "the 3D scene stops drawing behind the Collection")
 		_check(get_viewport().get_camera_3d() == null, "no 3D camera draws behind the browser, not even a leftover one")
 		# Switching the background while the browser is open starts it hidden.
 		Display.set_menu_background(Display.MENU_BG_CLIPS)
@@ -135,7 +166,7 @@ func _begin() -> void:
 		await _frames(2)
 		scene = menu.get_node_or_null("MenuScene") as MenuScene3D
 		_check(scene != null and not scene._world.visible, "a 3D scene swapped in behind the browser starts hidden")
-		menu.close_champions()
+		menu.close_collection()
 		await _frames(2)
 		_check(scene != null and scene._world.visible, "it draws again when the browser closes")
 		# Patch Notes and Items are opaque too.
@@ -145,14 +176,14 @@ func _begin() -> void:
 		(menu.get_node("PatchNotes") as PatchNotesScreen).close()
 		await _frames(2)
 		_check(scene != null and scene._world.visible, "it draws again when Patch Notes closes")
-		menu._cover_with(ItemsScreen.new())
+		menu.open_profile()
 		await _frames(2)
-		_check(scene != null and not scene._world.visible, "the 3D scene stops drawing behind Items")
+		_check(scene != null and not scene._world.visible, "the 3D scene stops drawing behind the Profile")
 		for c in menu.get_children():
-			if c is ItemsScreen:
+			if c is ProfileScreen:
 				c.close()
 		await _frames(2)
-		_check(scene != null and scene._world.visible, "it draws again when Items closes")
+		_check(scene != null and scene._world.visible, "it draws again when the Profile closes")
 		# The deck, light column and dust cast no shadows; the far models use lighter detail.
 		var casters := PackedStringArray()
 		for g in scene._world.get_children():

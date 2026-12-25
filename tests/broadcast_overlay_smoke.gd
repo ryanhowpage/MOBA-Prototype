@@ -149,10 +149,16 @@ func _test_draws() -> void:
 		var b := _board(d.state_for(-1))
 		b.comp = {"series": 3, "series_wins": [1, 0, 0], "games": 1, "team_names": ["Nebula Nine", "Static Wolves", "Ion Drift"]}
 		b.subtitle = "TEST"
-		b.size = Vector2(1920, 1080)
-		add_child(b)
+		# The lobby adds an unsized board to an already laid-out parent.
+		var host := Control.new()
+		host.size = Vector2(1920, 1080)
+		add_child(host)
+		host.add_child(b)
 		b.show_hint("B: lobby view")
 		await get_tree().process_frame
 		await get_tree().process_frame
 		_check(b.is_inside_tree() and not b.steps().steps.is_empty(), "%dv%d board draws mid-draft" % [spec[1], spec[1]])
-		b.queue_free()
+		_check(b.get_rect() == Rect2(Vector2.ZERO, host.size), "Draft board fills its parent")
+		host.size = Vector2(1280, 720)
+		_check(b.get_rect() == Rect2(Vector2.ZERO, host.size), "Draft board follows a resized parent")
+		host.queue_free()

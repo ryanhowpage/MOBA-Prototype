@@ -25,6 +25,19 @@ func _ready() -> void:
 	var salvor := spawn("salvor", 0)
 	var partner := spawn("null", 0)
 	var foe := spawn("glass", 1)
+	# Practice Range clears a Voyager while the rest of the match stays live.
+	var removed := spawn("glass", 1)
+	ion.note_assist(removed)
+	ion.note_assist(foe)
+	var objective := Unit.new()
+	add_child(objective)
+	objective.stat_hitters[removed] = Game.match_time
+	objective.stat_hitters[foe] = Game.match_time
+	removed.free()
+	check(ion.assist_marks.keys() == [foe] and objective.stat_hitters.keys() == [foe],
+			"clearing a Voyager removes only its assist and objective marks")
+	ion.assist_marks.clear()
+	objective.free()
 	foe.apply_leash(ion, 1.0, 6.0, 0.5)
 	check(foe.cc_by == ion and not foe.cc_was_stun, "intact leash credits its source")
 	salvor._fire_passive(salvor.data.passive, foe)

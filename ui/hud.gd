@@ -36,6 +36,8 @@ var _bond_timer := Timer.new()
 var _quest_item: ItemData = null
 var _scores: Scoreboard
 var _respawn: Label
+## What killed you, while dead (ui/death_recap_panel.gd).
+var _death_recap := DeathRecapPanel.new()
 ## Pair synergies of the player's champion: lit while active.
 var _bonds: BondBar
 var _combo_flashes := {}
@@ -43,9 +45,17 @@ var _combo_flashes := {}
 var _bond_fires := {}
 var _post_game: PostGameScreen
 var _objective_status := Label.new()
+## Seconds the G prompt shows after your team stores a Signal Cell.
+const SIGNAL_HINT_SECONDS := 10.0
+var _signals_seen := 0
+var _signal_hint_until := 0.0
 var _recall: ProgressBar
 var _help_scroll := ScrollContainer.new()
+var _controls_top := HELP_TOP
+## What the box holds: the Basics reminder text, or the full controls list.
+var _help_box := VBoxContainer.new()
 var _help: Label
+var _controls_card := ControlsCard.new()
 var _items: InventoryBar
 var _shop: ShopPanel
 ## Buy Next button and the quick-buy queue, over the item grid.
@@ -61,6 +71,9 @@ var _relic_picker: RelicPicker
 static var _playtest_notice_shown := false
 var _basics_tween: Tween
 var _help_expanded := false
+var _defer_controls := false
+var _respawn_stack_active := false
+var _placing_relic := false
 ## True while the Tab scoreboard or the post-game screen covers the middle of
 ## the screen: the controls reminder and the left side panels hide meanwhile.
 var _overlay_open := false
@@ -87,6 +100,8 @@ var _menu_button: Button
 ## Width of the controls reminder box (top right). Long lines wrap inside it,
 ## only between hints, never in the middle of one.
 const HELP_WIDTH := 430.0
+## Space between the box's edge and its text.
+const HELP_PAD := 12.0
 ## Longest hint, in letters, that stays on one line of the Controls list.
 const HINT_WHOLE_MAX := 52
 ## Top of the controls reminder box, under the corner buttons.
@@ -136,16 +151,19 @@ func _ready() -> void:
 	var pw := ChampionPanel.PANEL_SIZE.x / 2.0
 	_anchor(_panel, 0.5, 1.0, 0.5, 1.0, -pw, -8 - ChampionPanel.PANEL_SIZE.y, pw, -8)
 
-	# Talent choice, bottom left (clear of the panel at 1280 x 720).
+	# Talent choice, bottom left (clear of the panel at 1280 x 720). Both
+	# pickers grow up from their bottom edge to fit their cards.
 	_talents = TalentPicker.new()
 	_talents.champ = champ
 	add_child(_talents)
-	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -PICKER_BOTTOM)
+	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM, 16 + TalentPicker.WIDTH, -PICKER_BOTTOM)
 	# Leftover skill points buy stats, in the same spot (never both at once).
 	_stat_points = StatPointPicker.new()
 	_stat_points.champ = champ
 	add_child(_stat_points)
-	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -PICKER_BOTTOM)
+	for picker: Control in [_talents, _stat_points]:
+		picker.resized.connect(_fit_choices.bind(picker))
+	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM, 16 + TalentPicker.WIDTH, -PICKER_BOTTOM)
 
 	# Items: a 3 x 2 grid (plus the ward slot) right beside the ability panel,
 	# on its left, bottom-aligned with it, so items sit next to the abilities
@@ -207,15 +225,17 @@ func _ready() -> void:
 		_river_current.visible = false
 		add_child(_river_current)
 		_anchor(_river_current, 0.5, 1.0, 0.5, 1.0, -160, -153, 160, -127)
-	var bond_bottom := _panel.offset_top - 4.0
+	# Reserve the full bar height even if the window starts small and grows.
+	var bond_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 4.0
 	var bond_top := bond_bottom - BondBar.BondChip.H
 	# Online the server runs the team systems on every map but The Spire.
 	if Game.team_systems != null or (online and Game.map_id != MatchSetup.MAP_SPIRE):
 		_buffs = TeamBuffBar.new()
 		_buffs.champ = champ
 		add_child(_buffs)
-		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y + 18)
+		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
+		_buffs.visibility_changed.connect(_place_feed)
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
 		_relic_picker.visibility_changed.connect(_place_feed)
@@ -231,10 +251,13 @@ func _ready() -> void:
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_respawn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_respawn.add_theme_constant_override("line_spacing", 0)
 	_respawn.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
 	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
 	_respawn.visible = false
 	_respawn.visibility_changed.connect(_place_feed)
+	add_child(_death_recap)
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
 	_items.slot_sell_pressed.connect(_on_slot_sell_pressed)
@@ -243,6 +266,8 @@ func _ready() -> void:
 	_scores = Scoreboard.new()
 	_scores.champ = champ
 	_scores.visible = false
+	Reports.sent.clear()
+	tree_exiting.connect(Social.close_report)
 	add_child(_scores)
 	_anchor(_scores, 0.5, 0.5, 0.5, 0.5, -Scoreboard.WIDTH / 2.0, -100, Scoreboard.WIDTH / 2.0, 100)
 
@@ -252,29 +277,34 @@ func _ready() -> void:
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_help_scroll)
-	_help.reparent(_help_scroll)
-	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_scroll.add_child(_help_box)
+	_help.reparent(_help_box)
+	_help_box.add_child(_controls_card)
 	_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_help_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	# A see-through dark backing keeps the list readable over bright map
-	# areas, and its margin keeps the text clear of the scroll bar.
-	var help_box := StyleBoxFlat.new()
-	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
-	help_box.set_corner_radius_all(DarkRelay.R_CTL)
-	help_box.corner_detail = 1
-	help_box.content_margin_left = 8
-	help_box.content_margin_right = 10
-	help_box.content_margin_top = 4
-	help_box.content_margin_bottom = 4
+	# A dark panel keeps the list readable over the map, and its margin keeps
+	# the text clear of the scroll bar.
+	var help_box := DarkRelay.panel_style(DarkRelay.HULL_EDGE, 1, DarkRelay.R_CTL)
+	help_box.content_margin_left = HELP_PAD
+	help_box.content_margin_right = HELP_PAD
+	help_box.content_margin_top = 6
+	help_box.content_margin_bottom = 10
 	_help_scroll.add_theme_stylebox_override("panel", help_box)
 	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, HELP_TOP, -16, HELP_TOP)
-	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.visibility_changed.connect(_sync_help_box)
+	_help_box.visibility_changed.connect(_sync_help_box)
 	_build_corner_buttons()
-	_help.resized.connect(_place_feed)
+	_place_top_corners()
+	get_viewport().size_changed.connect(_place_top_corners)
+	_help_box.minimum_size_changed.connect(_place_feed)
 	_help_scroll.visibility_changed.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
-	_load_help_state()
+	if FirstMatches.current != 1:
+		_load_help_state()
+	else:
+		# The Next Step card stands in for the Basics reminder.
+		_set_help_expanded(false)
 	# Settings > Camera: the alert key hint shows only while that option is on.
 	Display.camera_option_changed.connect(_on_camera_option_changed)
 
@@ -298,6 +328,12 @@ func _ready() -> void:
 	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
+	if FirstMatches.current > 0 and Game.practice == null and not online:
+		_refresh_side_panels()
+		var guide := FirstMatchGuide.new()
+		guide.hud = self
+		guide.champ = champ
+		add_child(guide)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -326,6 +362,7 @@ func _ready() -> void:
 
 	Game.match_ended.connect(_on_match_ended)
 	_confine_mouse(get_window().has_focus())
+	add_child(MouseFence.new())
 	# Name the map in the feed as the match starts.
 	(func() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
@@ -339,6 +376,7 @@ func _ready() -> void:
 ## window or monitor. It is freed while the game is in the background (Alt+Tab
 ## or a click elsewhere frees it, coming back confines it again) and when the
 ## match ends and the HUD goes (menus, Voyager select).
+## MouseFence keeps renewing it in fullscreen, where Windows can drop it.
 func _confine_mouse(on: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -357,6 +395,21 @@ func _notification(what: int) -> void:
 
 func _on_camera_option_changed(_key: String, _on: bool) -> void:
 	_refresh_help_text()
+
+
+## Drop only the corners that would cover the score strip.
+func _place_top_corners() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var bar := TopBar.bar_size()
+	var room := (screen.x - bar.x) * 0.5 - 16.0
+	var drop := bar.y if ObjectiveTimersPanel.WIDTH > room else 0.0
+	_objectives.position.y = 8.0 + drop
+	if _buffs != null:
+		_buffs.position.y = 150.0 + drop
+	var buttons_drop := bar.y if _corner.get_combined_minimum_size().x > room else 0.0
+	_corner.position.y = 10.0 + buttons_drop
+	_controls_top = maxf(HELP_TOP + buttons_drop, bar.y + 8.0 if HELP_WIDTH > room else HELP_TOP)
+	_help_scroll.offset_top = _controls_top
 
 
 func _build_corner_buttons() -> void:
@@ -407,7 +460,7 @@ func toggle_controls() -> void:
 ## first-match Basics card or the full list. Folded, the Controls button
 ## stands in for it.
 func _sync_help_box() -> void:
-	_help_scroll.visible = _help.visible and (_help_expanded or _basics_tween != null)
+	_help_scroll.visible = not _defer_controls and _help_box.visible and (_help_expanded or _basics_tween != null)
 
 
 func _set_help_expanded(on: bool) -> void:
@@ -424,6 +477,9 @@ func _refresh_help_text() -> void:
 	_refresh_corner_tooltips()
 	if _help_scroll.is_inside_tree():
 		_sync_help_box()
+	# The Basics reminder is plain text; the full list is the card.
+	_help.visible = _basics_tween != null or not _help_expanded
+	_controls_card.visible = not _help.visible
 	if _basics_tween != null:
 		_help.text = _keep_hints_whole([
 			"Basics   Right-Click: Move / Attack",
@@ -435,30 +491,59 @@ func _refresh_help_text() -> void:
 	if not _help_expanded:
 		_help.text = _keep_hints_whole(["%s: Controls" % _k("toggle_controls")])
 		return
-	_help.text = _keep_hints_whole([
-		"Right-Click: Move / Attack   %s + Left-Click: Attack-Move   %s: Stop   %s (Hold): Voyagers Only" % [_k("attack_move"), _k("stop"), _k("target_champions_only")],
-		"%s: Abilities At Cursor   %s: Learn A Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
-				_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
-		"%s: Use The Item In That Slot (Drag Items To Rearrange)   %s: Ward" % [_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), _k("place_ward")],
-		"%s: Utility Spells   %s: Talent Or Stat Point" % [_ks(["spell_1", "spell_2"]),
-				_ks(["talent_1", "talent_2", "talent_3", "talent_4"])],
-		"%s: Recall   %s: Base Teleport" % [_k("recall"), _k("base_teleport")],
-		"%s: Recapture / Pick Up / Use Cell   %s: Last-Hit Helper" % [_k("interact"), _k("toggle_last_hit_helper")],
-		"Click The Strip To Buy Ordnance From Pool Gold   %s: Relic" % _k("relic_active"),
-		"%s: Shop (At Your Fountain Or While Dead)   %s (Hold): Scoreboard   %s: Attack Range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
-		"%s: Center Camera   %s: Camera Lock   Wheel: Zoom   %s / %s (Drag): Pan" % [_k("center_camera"), _k("toggle_camera_lock"),
-				_ks(["camera_pan_up", "camera_pan_down", "camera_pan_left", "camera_pan_right"]), _k("camera_drag")],
-		"%s (Hold) Or Ally Portrait: Look At An Ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
-				("   %s (Hold): Newest Alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
-		"Relay Prime 5v5: Hold The Enemy Jammer Ring After 8:30 To Unlock Team Ordnance.",
-		"Minimap: Left-Click / Drag To Look   Right-Click To Move   Ctrl + Drag: Draw For Your Team",
-		"%s (Hold) Or Alt + Left-Click (Drag): Ping Wheel   Tap: Quick Ping (Map Or Minimap)   Ping On An Enemy: Track It" % _k("ping"),
-		"Alt + Left-Click An Ability, Spell, Item Or Objective Timer: Tell Your Team Its Cooldown",
-		"%s: Team Chat   %s: All Chat   Click A Name In Chat: Mute" % [_k("chat_team"), _k("chat_all")],
-		"Menu Or %s: Settings And Key Bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],
-		"%s: Surrender Vote / Vote Yes   %s: Vote No" % [_k("surrender"), _k("surrender_no")],
-		"Controls Button: Hide This List",
-	])
+	# The card shows the list; the label keeps the same wording as plain text.
+	var sections := controls_sections()
+	_controls_card.set_sections(sections, HELP_WIDTH - 2.0 * HELP_PAD - 12.0)
+	_help.text = _keep_hints_whole(sections.map(func(section: Array) -> String:
+		return "   ".join(section[1].map(func(e: Array) -> String: return "%s: %s" % e))))
+
+
+## Every control with the player's own keys, as [title, [[keys, action], ...]]
+## per group, for the controls list.
+func controls_sections() -> Array:
+	var camera := [
+		[_k("center_camera"), "Center Camera"], [_k("toggle_camera_lock"), "Camera Lock"], ["Wheel", "Zoom"],
+		["%s / %s (Drag)" % [_ks(["camera_pan_up", "camera_pan_down", "camera_pan_left", "camera_pan_right"]), _k("camera_drag")], "Pan"],
+		["%s (Hold)" % _ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]), "Look At An Ally (Or Hold Their Portrait)"],
+	]
+	if Display.camera_option("alert_key"):
+		camera.append(["%s (Hold)" % _k("camera_alert"), "Newest Alert"])
+	return [
+		["Move And Fight", [
+			["Right-Click", "Move / Attack"], ["%s + Left-Click" % _k("attack_move"), "Attack-Move"],
+			[_k("stop"), "Stop"], ["%s (Hold)" % _k("target_champions_only"), "Voyagers Only"],
+			[_ks(["ability_q", "ability_w", "ability_e", "ability_r"]), "Abilities At Cursor"],
+			[_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"]), "Learn A Rank"],
+			[_ks(["spell_1", "spell_2"]), "Utility Spells"],
+			[_ks(["talent_1", "talent_2", "talent_3", "talent_4"]), "Talent Or Stat Point"],
+			[_k("toggle_range"), "Attack Range"], [_k("toggle_last_hit_helper"), "Last-Hit Helper"],
+			[_k("death_recap"), "Death Recap (While Dead)"],
+		]],
+		["Items And Base", [
+			[_k("recall"), "Recall"], [_k("base_teleport"), "Base Teleport"],
+			[_k("place_ward"), "Ward"], [_k("relic_active"), "Relic"],
+			[_k("toggle_shop"), "Shop (At Your Fountain Or While Dead)"],
+			[_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), "Use The Item In That Slot (Drag Items To Rearrange)"],
+			[_k("interact"), "Recapture / Pick Up / Use Cell"],
+		]],
+		["Team Ordnance (Relay Prime 5v5)", [
+			["Jammer", "Hold The Enemy Ring After 8:30 To Unlock It"],
+			["Click The Strip", "Buy Ordnance From Pool Gold"],
+		]],
+		["Camera And Minimap", camera + [
+			["Left-Click Minimap", "Look"], ["Right-Click Minimap", "Move"],
+			["Ctrl + Drag Minimap", "Draw For Your Team"],
+		]],
+		["Team", [
+			["%s (Hold) Or Alt + Left-Click" % _k("ping"), "Ping Wheel"],
+			["Tap %s" % _k("ping"), "Quick Ping (Ping An Enemy To Track It)"],
+			["Alt + Left-Click", "Tell Your Team An Ability, Item Or Timer"],
+			[_k("chat_team"), "Team Chat"], [_k("chat_all"), "All Chat"],
+			["Click A Name", "Mute In Chat"], [_k("scoreboard") + " (Hold)", "Scoreboard"],
+			[_k("surrender"), "Surrender Vote / Yes"], [_k("surrender_no"), "Vote No"],
+			[_k("main_menu"), "Menu: Settings, Key Bindings, %s, Leave" % ("Pause" if online else "Change Voyager")],
+		]],
+	]
 
 
 ## Joins the reminder's lines. Each line holds hints three spaces apart; the
@@ -481,7 +566,7 @@ func _load_help_state() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(HUD_CONFIG)
 	if cfg.has_section_key("controls", "expanded"):
-		_set_help_expanded(bool(cfg.get_value("controls", "expanded")))
+		_set_help_expanded(bool(Display.setting(cfg, "controls", "expanded", false)))
 		return
 	_save_help_expanded(false)
 	_show_basics()
@@ -511,11 +596,12 @@ func _refresh_side_panels() -> void:
 		return
 	var help_on := not _overlay_open and not (_shop != null and _shop.visible) and not Game.game_over
 	_feed.visible = help_on and not (_note != null and _note.is_open())
-	if _help.visible != help_on:
-		_help.visible = help_on
+	if _help_box.visible != help_on:
+		_help_box.visible = help_on
+		_sync_help_box()
 	for c in [_objectives]:
 		if c != null and is_instance_valid(c):
-			c.visible = not _overlay_open
+			c.visible = not _overlay_open and not FirstMatches.hides("timers")
 	if _corner != null:
 		_corner.visible = not _overlay_open
 		_controls_button.visible = not Game.game_over
@@ -563,30 +649,54 @@ func _place_minimap() -> void:
 	var want := base * (Display.minimap_scale / 100.0)
 	var screen := get_viewport().get_visible_rect().size
 	var left := Display.minimap_side == "left"
-	# Room between the screen edge and the item grid (left) or the panel (right).
-	var room := screen.x / 2.0 + _items.offset_left - 16.0 - 8.0 if left \
-		else screen.x / 2.0 + _panel.offset_left - 16.0 - 8.0
-	if want.x > room and room > 40.0:
-		want *= room / want.x
+	# Keep the usual centered bar while it fits. Reserve the map's corner
+	# before shrinking the panel and inventory together on narrow screens.
+	if want.x > screen.x * 0.25:
+		want *= screen.x * 0.25 / want.x
+	var panel := ChampionPanel.PANEL_SIZE
+	var grid := InventoryBar.GRID_SIZE
+	var start := 24.0 + want.x if left else 8.0
+	var end := screen.x - (8.0 if left else 24.0 + want.x)
+	var fit := clampf((end - start) / (grid.x + 8.0 + panel.x), 0.01, 1.0)
+	var panel_x := clampf((screen.x - panel.x * fit) * 0.5, start + (grid.x + 8.0) * fit, end - panel.x * fit)
+	var inventory_x := panel_x - (grid.x + 8.0) * fit
+	_place_bottom(_panel, panel, panel_x - screen.x * 0.5, fit)
+	_place_bottom(_items, grid, inventory_x - screen.x * 0.5, fit)
 	if left:
 		_anchor(_minimap, 0.0, 1.0, 0.0, 1.0, 16, -16 - want.y, 16 + want.x, -16)
 	else:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -16 - want.x, -16 - want.y, -16, -16)
-	# Pickers sit bottom left above the item bar line; over a left minimap
-	# they go above it instead.
-	var picker_bottom := PICKER_BOTTOM
-	if left:
-		picker_bottom = maxf(PICKER_BOTTOM, 16.0 + want.y + 8.0)
-		# Ally portraits in a row above a left minimap: the pickers go above them.
-		if Display.portrait_place == "minimap" and _portraits != null:
-			picker_bottom = maxf(picker_bottom, 16.0 + want.y + 6.0 + AllyPortraits.SIZE.y + 8.0)
-	if _talents != null:
-		var ts := TalentPicker.SIZE
-		_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ts.y, 16 + ts.x, -picker_bottom)
-	if _stat_points != null:
-		var ss := StatPointPicker.SIZE
-		_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ss.y, 16 + ss.x, -picker_bottom)
 	_place_portraits()
+	_fit_choices(_talents)
+	_fit_choices(_stat_points)
+
+
+## Refit when a tier's text changes the panel height, even without a resize.
+func _fit_choices(picker: Control) -> void:
+	if _minimap == null:
+		return
+	var screen := get_viewport().get_visible_rect().size
+	var top := TopBar.bar_size().y + 8.0
+	var x := 16.0
+	var bottom := 18.0 + InventoryBar.GRID_SIZE.y * _items.scale.y
+	if Display.minimap_side == "left":
+		var above := -_minimap.offset_top + 8.0
+		if Display.portrait_place == "minimap":
+			above += 6.0 + AllyPortraits.SIZE.y
+		if screen.y - above - top >= picker.size.y:
+			bottom = maxf(bottom, above)
+		else:
+			x = 24.0 + maxf(_minimap.size.x, AllyPortraits.SIZE.x)
+	var fit := minf((screen.y - bottom - top) / maxf(1.0, picker.size.y), (screen.x - x - 8.0) / TalentPicker.WIDTH)
+	picker.scale = Vector2.ONE * clampf(fit, 0.01, 1.0)
+	picker.pivot_offset = Vector2(0.0, picker.size.y)
+	picker.position = Vector2(x, screen.y - bottom - picker.size.y)
+
+
+func _place_bottom(c: Control, base: Vector2, x: float, fit: float) -> void:
+	var y := -8.0 - base.y * fit
+	c.scale = Vector2.ONE * fit
+	_anchor(c, 0.5, 1.0, 0.5, 1.0, x, y, x + base.x, y + base.y)
 
 
 func _on_minimap_layout_changed() -> void:
@@ -626,9 +736,46 @@ func _place_portraits() -> void:
 ## get narrower; on a window too narrow even for that they drop back to the
 ## middle of the screen, under the controls box, as before.
 func _place_feed() -> void:
-	if _feed == null:
+	if _feed == null or _placing_relic:
 		return
 	var screen := get_viewport().get_visible_rect().size
+	_bond_banner.scale = Vector2.ONE
+	if _objectives != null:
+		_objectives.scale = Vector2.ONE
+	if _respawn_stack_active:
+		_respawn_stack_active = false
+		var bond_y := screen.y - 12.0 - ChampionPanel.PANEL_SIZE.y - BondBar.BondChip.H
+		_bonds.position.y = bond_y
+		if _relic_picker != null:
+			_relic_picker.scale = Vector2.ONE
+			_set_relic_bottom(bond_y - screen.y)
+	var keep_center := false
+	if _respawn != null and _respawn.visible:
+		var compact := screen.x < 1280.0 and get_window().content_scale_factor > 1.0
+		var line := _respawn.get_theme_font("font").get_string_size(_respawn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40)
+		var font_size := 24 if line.x > 380.0 else 40
+		_respawn.add_theme_font_size_override("font_size", font_size)
+		var normal := Rect2(screen * 0.5 - Vector2(190, 160), Vector2(380, 60))
+		if compact and (_help_expanded or normal.position.y < TopBar.bar_size().y + 34.0 \
+				or normal.intersects(_objectives.get_rect()) or normal.end.y > _announcement_limit(screen) \
+				or (_buffs != null and _buffs.visible and normal.intersects(_buffs.get_rect()))):
+			_place_respawn_stack(screen)
+			return
+		keep_center = compact
+		# Keep the original center and height, leaving the Controls column clear.
+		var half := clampf(screen.x * 0.5 - HELP_WIDTH - 20.0, 190.0, 300.0)
+		_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -half, -160, half, -100)
+	if _defer_controls:
+		_defer_controls = false
+		_sync_help_box()
+	if _help_scroll.visible and _help_expanded and get_window().content_scale_factor > 1.0 \
+			and screen.x - 16.0 - HELP_WIDTH - 8.0 < screen.x * 0.5 + FEED_MIN_WIDTH * 0.5:
+		_place_controls_above_feed(screen)
+		return
+	_feed.scale = Vector2.ONE
+	_help_scroll.scale = Vector2.ONE
+	if _help_scroll.is_inside_tree():
+		_help_scroll.position = Vector2(screen.x - 16.0 - HELP_WIDTH, _controls_top)
 	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
 	var half_height := FEED_HEIGHT / 2.0
 	var center_y := screen.y * FEED_CENTER_Y
@@ -645,11 +792,7 @@ func _place_feed() -> void:
 	var bottom := center_y + half_height
 	# Stay above the relic picker, recall bar, objective status line (cell and
 	# ruin channels) and the minimap when they are under it.
-	var limit := screen.y + _objective_status.offset_top - 8.0
-	if _relic_picker != null and _relic_picker.visible:
-		limit = minf(limit, _relic_picker.position.y)
-	if _recall != null:
-		limit = minf(limit, screen.y + _recall.offset_top - 8.0)
+	var limit := _announcement_limit(screen)
 	if _minimap != null and _minimap.visible:
 		var map_left := _minimap.offset_left + (screen.x if _minimap.anchor_left > 0.5 else 0.0)
 		var map_right := _minimap.offset_right + (screen.x if _minimap.anchor_right > 0.5 else 0.0)
@@ -659,7 +802,15 @@ func _place_feed() -> void:
 		top = maxf(top_limit, limit - (bottom - top))
 		bottom = maxf(top + 1.0, limit)
 	var center_x := screen.x / 2.0
-	if _bond_banner.visible:
+	if keep_center and _bond_banner.visible:
+		# Use the gap above the centered countdown for the banner, and the
+		# free channel strip below it for the feed.
+		var y := _respawn.position.y - 30.0
+		_anchor(_bond_banner, 0, 0, 0, 0, center_x - 190.0, y, center_x + 190.0, y + 26.0)
+		top = _respawn.get_rect().end.y + 4.0
+		bottom = minf(limit, top + FEED_HEIGHT)
+		half_width = minf(half_width, 190.0)
+	elif _bond_banner.visible:
 		# Keep the feed and banner in one column to the left of an expanded
 		# help panel. On a narrow screen the column can move off center.
 		if _help_scroll != null and _help_scroll.visible:
@@ -691,14 +842,256 @@ func _place_feed() -> void:
 				bottom = maxf(top + 1.0, minf(limit, top + FEED_HEIGHT))
 	# The kill feed is placed once before the Controls box is built.
 	if _help != null and _help_scroll.visible:
+		# Even a collapsed scroll area needs room for its panel margins.
+		var beside := _help_scroll.get_rect().position.x >= center_x + half_width + 8.0
+		if not beside:
+			top = minf(bottom - 1.0, maxf(top, _help_scroll.offset_top + _help_scroll.get_combined_minimum_size().y + 8.0))
 		var help_bottom := top - 8.0
-		if _help_scroll.get_rect().position.x >= center_x + half_width + 8.0:
-			help_bottom = screen.y
+		if beside:
+			help_bottom = screen.y - 8.0
+			# Stop above the minimap and the ally portraits when they are below it.
+			for c in [_minimap, _portraits]:
+				if c != null and c.visible and c.get_rect().end.x > _help_scroll.get_rect().position.x and c.get_rect().position.y > screen.y * 0.4:
+					help_bottom = minf(help_bottom, c.get_rect().position.y - 8.0)
 		# The backing's top and bottom margins add to the text's height.
 		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
-		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
+		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help_box.get_combined_minimum_size().y + pad_y)
 	_feed.max_height = bottom - top
 	_anchor(_feed, 0, 0, 0, 0, center_x - half_width, top, center_x + half_width, bottom)
+
+
+## Use the designed height, not the transient minimum while card text wraps.
+## GROW_DIRECTION_BEGIN keeps the lower edge fixed as the cards settle.
+func _set_relic_bottom(offset: float) -> void:
+	_placing_relic = true
+	_relic_picker.offset_top = offset - RelicPicker.SIZE.y
+	_relic_picker.offset_bottom = offset
+	_placing_relic = false
+
+
+## While dead the recall strip is free. Stack the feed, banner, Controls
+## and countdown between the score strip and the bottom HUD, in that order.
+func _place_respawn_stack(screen: Vector2) -> void:
+	_respawn_stack_active = true
+	var top := TopBar.bar_size().y + 4.0
+	var bottom := minf(_panel.position.y, _items.position.y) - 2.0
+	var banner := 28.0 if _bond_banner.visible else 0.0
+	# Reclaim the gap above the scaled ability bar before fitting the relics.
+	_bonds.position.y = bottom - BondBar.BondChip.H - 2.0
+	if _bonds.visible and _bonds.get_child_count() > 0:
+		bottom = _bonds.position.y - 2.0
+	var picker := _relic_picker != null and _relic_picker.visible
+	var small := picker and screen.y < 480.0
+	var label_h := 32.0 if small else 60.0
+	if small:
+		_respawn.add_theme_font_size_override("font_size", 24)
+	if picker:
+		var p := _relic_picker
+		_set_relic_bottom(bottom - screen.y)
+		p.pivot_offset = Vector2(p.size.x * 0.5, p.size.y)
+		var available := bottom - top - banner - label_h - 50.0
+		p.scale = Vector2.ONE * clampf(minf(available / p.size.y, (screen.x - 16.0) / p.size.x), 0.1, 1.0)
+		bottom = p.get_global_rect().position.y - 2.0
+	var space := bottom - top - label_h - 4.0 - banner
+	var defer := space < 117.0
+	if _buffs != null and _buffs.visible:
+		var side := _announcement_span(_buffs.get_rect().end.x + 4.0, screen.x - 16.0, top, bottom)
+		defer = defer or side.y - side.x < HELP_WIDTH * 0.75
+	if defer != _defer_controls:
+		_defer_controls = defer
+		_sync_help_box()
+	var help := _help_scroll.visible
+	var fit := clampf((space - 42.0) / 100.0, 0.75, 1.0)
+	var box_h := minf(124.0, maxf(100.0, space - 54.0)) if help else 0.0
+	var room := maxf(1.0, space - box_h * fit)
+	var k := clampf(room / 54.0, 0.75, 1.0)
+	var feed_h := minf(FEED_HEIGHT, room / k)
+	var box_y := top + feed_h * k + banner + 2.0
+	var label_y := box_y + box_h * fit + 2.0
+	var span := _announcement_span(8.0, screen.x - 8.0, label_y, label_y + label_h)
+	if _buffs != null and _buffs.visible and label_y + label_h > _buffs.position.y and label_y < _buffs.get_rect().end.y:
+		span.x = maxf(span.x, _buffs.get_rect().end.x + 4.0)
+	if label_y < _objectives.position.y + _objectives.size.y * 0.75 + 4.0:
+		span.x = maxf(span.x, _objectives.position.x + _objectives.size.x * 0.75 + 4.0)
+	if span.y - span.x < 350.0:
+		_respawn.add_theme_font_size_override("font_size", 24)
+	var width := minf(600.0, span.y - span.x)
+	var x := clampf((screen.x - width) * 0.5, span.x, span.y - width)
+	_anchor(_respawn, 0, 0, 0, 0, x, label_y, x + width, label_y + label_h)
+	_help_scroll.scale = Vector2.ONE
+	var clear_y := label_y
+	if help:
+		var bounds := _announcement_span(8.0, screen.x - 16.0, box_y, label_y)
+		if _buffs != null and _buffs.visible and box_y < _buffs.get_rect().end.y and label_y > _buffs.position.y:
+			bounds.x = maxf(bounds.x, _buffs.get_rect().end.x + 4.0)
+		fit = minf(fit, (bounds.y - bounds.x) / HELP_WIDTH)
+		_help_scroll.scale = Vector2.ONE * fit
+		_help_scroll.position = Vector2(bounds.y - HELP_WIDTH * fit, box_y)
+		_help_scroll.offset_bottom = box_y + box_h
+		if _help_scroll.position.x < _objectives.get_rect().end.x + 4.0:
+			clear_y = box_y
+	# Keep the timers above the first row which needs their column.
+	_objectives.scale = Vector2.ONE * clampf((clear_y - _objectives.position.y - 4.0) / _objectives.size.y, 0.75, 1.0)
+	var left := _objectives.get_global_rect().end.x + 4.0
+	var right := _corner.get_rect().end.x - _corner.get_combined_minimum_size().x - 4.0
+	var feed_span := _announcement_span(left, right, top, box_y)
+	var w := minf(FEED_WIDTH, (feed_span.y - feed_span.x) / k)
+	var fx := clampf((screen.x - w * k) * 0.5, feed_span.x, feed_span.y - w * k)
+	_feed.scale = Vector2.ONE * k
+	_feed.max_height = feed_h
+	_anchor(_feed, 0, 0, 0, 0, fx, top, fx + w, top + feed_h)
+	if _bond_banner.visible:
+		# The banner sits below the corner buttons and can use their column.
+		var text_w := ceilf(_bond_banner.get_theme_font("font").get_string_size(_bond_banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_SUB).x) + 2.0
+		var bounds := _announcement_span(8.0, screen.x - 8.0, box_y - 28.0, box_y - 2.0)
+		if box_y - 28.0 < _objectives.get_global_rect().end.y:
+			var max_w := bounds.y - text_w * 0.75 - _objectives.position.x - 4.0
+			_objectives.scale = Vector2.ONE * clampf(max_w / _objectives.size.x, 0.75, _objectives.scale.x)
+			bounds.x = maxf(bounds.x, _objectives.get_global_rect().end.x + 4.0)
+		if _buffs != null and _buffs.visible and box_y > _buffs.position.y:
+			bounds.x = maxf(bounds.x, _buffs.get_rect().end.x + 4.0)
+		var scale_x := clampf((bounds.y - bounds.x) / text_w, 0.75, 1.0)
+		_bond_banner.scale = Vector2.ONE * scale_x
+		var bx := clampf((screen.x - text_w * scale_x) * 0.5, bounds.x, bounds.y - text_w * scale_x)
+		_anchor(_bond_banner, 0, 0, 0, 0, bx, box_y - 28.0, bx + text_w, box_y - 2.0)
+
+
+## The death_recap key: opens or closes the full recap while dead.
+func toggle_death_recap() -> void:
+	if is_instance_valid(champ) and not champ.alive and not champ.last_recap.is_empty():
+		_death_recap.open = not _death_recap.open
+
+
+## Shows the recap over the ability bar while dead. The strip hides where it
+## would cover something else; the full recap, opened on purpose, only makes
+## way for the shop and the scoreboard.
+func _update_death_recap(dead: bool) -> void:
+	var p := _death_recap
+	if not dead:
+		p.open = false
+	if not dead or champ.last_recap.is_empty() or _overlay_open or (Game.is_eliminated(champ.team) and not p.open):
+		p.visible = false
+		return
+	p.show_recap(champ.last_recap)
+	var screen := get_viewport().get_visible_rect().size
+	var bottom := _panel.get_global_rect().position.y - 8.0
+	for c: Control in [_bonds, _relic_picker]:
+		if c != null and c.visible and (c != _bonds or c.get_child_count() > 0):
+			bottom = minf(bottom, c.get_global_rect().position.y - 4.0)
+	var top := _respawn.get_global_rect().end.y + 6.0
+	var h := p.height_for(bottom - top)
+	var k := 1.0
+	# Free width at this height, between the pickers and Buy Next on the left
+	# and the ally portraits and minimap.
+	var span := _announcement_span(8.0, screen.x - 8.0, bottom - h, bottom)
+	for c: Control in [_talents, _stat_points, _quick_buy]:
+		if c.is_visible_in_tree() and c.get_global_rect().end.y > bottom - h and c.get_global_rect().position.y < bottom:
+			span.x = maxf(span.x, c.get_global_rect().end.x + 8.0)
+	if p.open:
+		if span.y - span.x < DeathRecapPanel.WIDTH * 0.75:
+			span = Vector2(8.0, screen.x - 8.0)
+		k = clampf(minf((bottom - top) / h, (span.y - span.x) / DeathRecapPanel.WIDTH), 0.6, 1.0)
+	else:
+		k = minf(1.0, (span.y - span.x) / DeathRecapPanel.WIDTH)
+		if k < 0.75:
+			p.visible = false
+			return
+	var w := DeathRecapPanel.WIDTH * k
+	var at := Vector2(clampf(_panel.get_global_rect().get_center().x - w * 0.5, span.x, maxf(span.x, span.y - w)), bottom - h * k).round()
+	p.place(at, h, k)
+	var rect := Rect2(at, Vector2(w, h * k))
+	var fits := true
+	if not p.open:
+		fits = at.y >= top
+		for c: Control in [_feed, _help_scroll, _objectives, _buffs, _bond_banner]:
+			if c != null and c.visible and c.get_global_rect().intersects(rect):
+				fits = false
+	if _shop.visible and _shop.get_global_rect().intersects(rect):
+		fits = false
+	p.visible = fits
+
+
+func _announcement_limit(screen: Vector2) -> float:
+	var limit := screen.y + _objective_status.offset_top - 8.0
+	if _relic_picker != null and _relic_picker.visible:
+		limit = minf(limit, _relic_picker.position.y)
+	if _recall != null:
+		limit = minf(limit, screen.y + _recall.offset_top - 8.0)
+	return limit
+
+
+## Leave the channel and recall strip free. If even two rows and a wrapped
+## announcement cannot fit above it, put Controls below the strip instead.
+func _place_controls_above_feed(screen: Vector2) -> void:
+	var box := _help_scroll
+	var pad := box.get_theme_stylebox("panel").get_minimum_size().y
+	var limit := _announcement_limit(screen)
+	var below := limit - _controls_top < 0.75 * 124.0 + 62.0
+	var hud_top := minf(_panel.position.y, _items.position.y) - 8.0
+	var banner_y := minf(_recall.get_rect().end.y + 4.0, hud_top - 26.0)
+	var y := maxf(_controls_top, _recall.get_rect().end.y + 8.0) if below else _controls_top
+	if below and _bond_banner.visible:
+		y = maxf(y, banner_y + 30.0)
+	var height := minf(100.0 if below else 124.0, _help_box.get_combined_minimum_size().y + pad)
+	var timers := _objectives.get_rect()
+	var available := _announcement_span(8.0, screen.x - 16.0, y, y + height + 8.0)
+	var left := available.x
+	var right := available.y
+	# Use the gap to the right of the timers, or the space below them.
+	if y < timers.end.y and right - timers.end.x - 8.0 >= HELP_WIDTH * 0.75:
+		left = maxf(left, timers.end.x + 8.0)
+	elif below:
+		y = maxf(y, timers.end.y + 4.0)
+	var fit := minf(1.0, (right - left) / HELP_WIDTH)
+	if below:
+		fit = minf(fit, (hud_top - y) / maxf(height, 1.0))
+	else:
+		fit = minf(fit, (limit - y - 62.0) / maxf(height, 1.0))
+	box.scale = Vector2.ONE * clampf(fit, 0.75, 1.0)
+	box.position = Vector2(right - HELP_WIDTH * box.scale.x, y)
+	box.offset_bottom = y + height
+	var top := TopBar.bar_size().y + 8.0 if below else box.get_global_rect().end.y + 8.0
+	if _respawn.visible:
+		top = maxf(top, _respawn.get_global_rect().end.y + 6.0)
+		# Dead players cannot recall. Use the free strip until the next panel.
+		if below and not _recall.visible and (_relic_picker == null or not _relic_picker.visible):
+			limit = minf(box.position.y, banner_y if _bond_banner.visible else hud_top) - 8.0
+	var room := maxf(1.0, limit - top)
+	# A VBox keeps at least its newest line, even when it wraps to two rows.
+	var k := clampf(room / 54.0, 0.75, 1.0)
+	_feed.scale = Vector2.ONE * k
+	_feed.max_height = clampf(room / k, 1.0, FEED_HEIGHT)
+	var start := timers.end.x + 8.0 if top < timers.end.y else 8.0
+	var end := screen.x - 8.0
+	if top < _corner.get_rect().end.y:
+		end = _corner.get_rect().end.x - _corner.get_combined_minimum_size().x - 8.0
+	var span := _announcement_span(start, end, top, top + _feed.max_height * k)
+	start = span.x
+	end = span.y
+	var feed_w := minf(FEED_WIDTH, maxf(1.0, end - start) / k)
+	var x := clampf((screen.x - feed_w * k) * 0.5, start, end - feed_w * k)
+	_anchor(_feed, 0, 0, 0, 0, x, top, x + feed_w, top + _feed.max_height)
+	if _bond_banner.visible:
+		var banner_left := timers.end.x + 8.0 if banner_y < timers.end.y else 8.0
+		var bounds := _announcement_span(banner_left, screen.x - 8.0, banner_y, banner_y + 26.0)
+		var width := minf(FEED_WIDTH, bounds.y - bounds.x)
+		var bx := clampf((screen.x - width) * 0.5, bounds.x, bounds.y - width)
+		_anchor(_bond_banner, 0, 0, 0, 0, bx, banner_y, bx + width, banner_y + 26.0)
+
+
+## The banner and feed cross different parts of the minimap and portrait row.
+func _announcement_span(left: float, right: float, top: float, bottom: float) -> Vector2:
+	for c: Control in [_minimap, _portraits]:
+		if c == null or not c.visible:
+			continue
+		var rect := c.get_global_rect()
+		if rect.position.y >= bottom or rect.end.y <= top:
+			continue
+		if rect.get_center().x < get_viewport().get_visible_rect().size.x * 0.5:
+			left = maxf(left, rect.end.x + 8.0)
+		else:
+			right = minf(right, rect.position.x - 8.0)
+	return Vector2(left, right)
 
 
 ## Fit the shop above the bottom HUD. Scale only when the scrollable
@@ -730,6 +1123,8 @@ func _fit_shop() -> void:
 	var grid := InventoryBar.GRID_SIZE
 	var left := maxf(0.0, screen.x / 2.0 + _items.offset_left)
 	var bar_bottom := minf(_items.offset_top, _panel.offset_top) - 6.0
+	_quick_buy.scale = _items.scale
+	_quick_buy.pivot_offset.y = QuickBuyBar.HEIGHT
 	_anchor(_quick_buy, 0.0, 1.0, 0.0, 1.0, left, bar_bottom - QuickBuyBar.HEIGHT, left + grid.x, bar_bottom)
 
 
@@ -752,8 +1147,8 @@ func _load_shop_size() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(HUD_CONFIG) != OK:
 		return
-	_shop_cols = clampi(int(cfg.get_value("shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
-	_shop_height = maxf(0.0, float(cfg.get_value("shop", "height", 0.0)))
+	_shop_cols = clampi(int(Display.setting(cfg, "shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
+	_shop_height = maxf(0.0, float(Display.setting(cfg, "shop", "height", 0.0)))
 
 
 ## Back to the default shop size (the shop's Reset Size button, double-click on an edge).
@@ -787,7 +1182,8 @@ func _process(_delta: float) -> void:
 		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
-	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open()
+	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open() \
+			and not (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit)
 	# The talent and stat pickers share the chat's corner: the closed log waits.
 	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:
@@ -799,23 +1195,39 @@ func _process(_delta: float) -> void:
 	if overlay != _overlay_open:
 		_overlay_open = overlay
 		_refresh_side_panels()
+	if _scores.visible:
+		_scores.reporting = online and Reports.look(DedicatedServer.instance(get_tree()))
 	if champ == null or not is_instance_valid(champ):
 		return
 	if _buffs != null:
-		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
+		_buffs.visible = not overlay and not FirstMatches.hides("ordnance") and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
 	_watch_quest()
-	_respawn.visible = not champ.alive and not Game.game_over
-	if _respawn.visible:
+	var dead: bool = not champ.alive and not Game.game_over
+	if dead:
+		var previous := _respawn.text
 		if Game.is_eliminated(champ.team):
 			_respawn.text = KillFeed.title_case("Your team is out. Watch the last two teams fight it out.")
 		else:
 			_respawn.text = KillFeed.title_case("Respawning in %d") % int(ceilf(champ.respawn_left))
-	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
-	if is_instance_valid(champ.carried_cell):
-		var cell = champ.carried_cell
-		var action := "plant" if cell.kind == "signal" else "use at a ruin, allied tower or fountain"
-		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), maxi(0, ceili(cell.time_left)), Keybinds.labels("interact"), action]
+		# A team can be eliminated while its countdown is already visible.
+		if _respawn.visible and previous != _respawn.text:
+			_place_feed()
+	_respawn.visible = dead
+	_update_death_recap(dead)
+	_objective_status.text = ""
+	if champ.is_channeling():
+		_objective_status.text = champ.channel_label
+	elif champ.alive and not champ.is_recalling():
+		var action := TeamCells.action_at(champ)
+		var cell_use := TeamCells.prompt(action)
+		var signals := TeamCells.stored(champ.team, "signal")
+		if signals > _signals_seen:
+			_signal_hint_until = Game.match_time + SIGNAL_HINT_SECONDS
+		_signals_seen = signals
+		# A beacon can go down almost anywhere: say so only for a while.
+		if cell_use != "" and (action.action != "plant" or Game.match_time < _signal_hint_until):
+			_objective_status.text = "[%s]  %s" % [Keybinds.labels("interact"), cell_use]
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = champ.recall_duration()
@@ -853,6 +1265,15 @@ func _connect_team_systems() -> void:
 	ts.buff_started.connect(func(t, b, who, point):
 		if b.id != "supply_pod" or Game.viewer_sees_landing(t, point):
 			notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
+	ts.cell_stored.connect(func(t, kind, count, kept):
+		if t == Game.viewer_team():
+			notice(TeamCells.stored_notice(kind, count, kept), TeamCells.color(kind)))
+	ts.cell_spent.connect(func(who, action):
+		if who.team == Game.viewer_team():
+			notice(TeamCells.spent_notice(who, action), TeamCells.color("signal" if action == "plant" else "power")))
+	ts.cell_missed.connect(func(who, kind):
+		if who == Game.player:
+			notice(TeamCells.missed_notice(kind), TeamCells.color(kind)))
 	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 
@@ -912,7 +1333,10 @@ func _update_bonds(delta: float) -> void:
 			if r[1] == "combo":
 				notice("%s!" % r[0], BondBar.GOLD)
 				Audio.play_ui("ui_confirm", -4.0)
+	var had_bonds := _bonds.visible and _bonds.get_child_count() > 0
 	_bonds.show_rows(rows, _combo_flashes)
+	if _respawn.visible and had_bonds != _bonds.visible:
+		_place_feed()
 
 
 ## Opens the ping wheel around screen point `at`.
@@ -959,7 +1383,7 @@ func minimap_point(m: Vector2):
 ## boxes, item slots and objective timer rows.
 func announce_under(m: Vector2) -> Dictionary:
 	if _panel != null and _panel.is_visible_in_tree() and _panel.get_global_rect().has_point(m):
-		var hit := _panel.announce_at(m - _panel.get_global_rect().position)
+		var hit := _panel.announce_at(_panel.get_global_transform().affine_inverse() * m)
 		if not hit.is_empty():
 			hit["label"] = ""
 			return hit
@@ -968,7 +1392,7 @@ func announce_under(m: Vector2) -> Dictionary:
 		if slot >= 0:
 			return {"kind": SmartPings.ITEM, "index": slot, "label": ""}
 	if _objectives != null and _objectives.is_visible_in_tree():
-		var label := _objectives.label_at(m - _objectives.get_global_rect().position)
+		var label := _objectives.label_at(_objectives.get_global_transform().affine_inverse() * m)
 		if label != "":
 			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": label}
 	return {}
@@ -993,6 +1417,11 @@ func _watch_quest() -> void:
 			notice("%s complete: %s%s unlocked" % [_quest_item.display_name,
 					("+%d gold, " % reward) if reward > 0 else "", w.display_name], DarkRelay.GOLD)
 	_quest_item = held
+
+
+## The scoreboard keeps the final numbers (ClientWorld.open_clips).
+func freeze_scores() -> void:
+	_scores.freeze()
 
 
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
@@ -1137,6 +1566,8 @@ func mouse_over_ui() -> bool:
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
 		return true
+	if _scores.over_flag():
+		return true
 	# The open chat box (closed, its log lets clicks through).
 	if _chat != null and _chat.is_open() and _chat.get_global_rect().has_point(m):
 		return true
@@ -1200,8 +1631,16 @@ func _on_slot_dropped(from: int, to: int) -> void:
 
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
-	_help.hide()
+	_help_box.hide()
+	if champ != null and is_instance_valid(champ) and Game.practice == null:
+		FirstMatches.finish(champ.data.resource_path.get_file().get_basename())
 	_show_post_game(winner_team)
+
+
+## Once the screen is in the tree: the account XP the match paid.
+func _follow_xp(screen: PostGameScreen, match_id: String) -> void:
+	if is_instance_valid(screen):
+		screen.follow_account(match_id)
 
 
 ## Builds the post-game screen. Offline the stats come from the simulation
@@ -1214,7 +1653,7 @@ func _show_post_game(winner_team: int) -> void:
 	else:
 		rows = MatchStats.summary_rows(winner_team)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(DarkRelay.VOID, 0.72)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_anchor(dim, 0, 0, 1, 1, 0, 0, 0, 0)
@@ -1230,8 +1669,24 @@ func _show_post_game(winner_team: int) -> void:
 		sizes[r.team] = sizes.get(r.team, 0) + 1
 	_post_game.map_name = MatchSetup.map_name(sizes.values().max() if not sizes.is_empty() else 1, Game.map_id)
 	if net != null:
-		_post_game.next_draft_in = net.results_time
+		_post_game.follow_results(net)
+		_post_game.from_queue = net.queue_mode() != ""
+		if not net.replaying and not net.spectating and net.queue_mode() == RankedMatch.RANKED:
+			_post_game.follow_ranked.call_deferred(net.lobby.ranked)
+	_post_game.reporting = Reports.look(net)
+	if not online and FirstMatches.current > 0:
+		_post_game.next_match = FirstMatches.stage()
+	if net != null:
+		for r: Dictionary in rows:
+			for u in Game.units:
+				if is_instance_valid(u) and u.is_champion and u.get_meta("net_id", -1) == int(r.id):
+					r.player = Reports.player_of(u)
+					r.person = Reports.person_on(u)
+					r.left = u.player_name == ""
 	_post_game.set_rows(rows)
+	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == _post_game.me_id)
+	if net != null and not net.replaying and not net.spectating and AccountSession.signed_in() and not mine.is_empty() and not mine[0].get("card", []).is_empty() and mine[0].card[2] > 0:
+		_follow_xp.call_deferred(_post_game, net.lobby.get("report", {}).get("match", ""))
 	var scene := get_tree().get_first_node_in_group(AudioSettings.LEAVE_GROUP)
 	_post_game.can_change_voyager = scene != null and scene.has_method("can_change_voyager") and scene.can_change_voyager()
 	if scene != null:
@@ -1245,13 +1700,23 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	# The Top Plays hide the HUD (ClientWorld.open_clips): what belongs to the
+	# results moves to a layer of its own.
+	if net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty()):
+		var results := CanvasLayer.new()
+		results.name = "Results"
+		results.layer = layer
+		add_child(results)
+		for c: Control in [dim, _post_game, _scores, _chat, _note]:
+			if c != null:
+				c.reparent(results, false)
+		_post_game.dimmer = dim
+		_post_game.follow_top_plays(net)
 	# Post-game chat ("gg") stays usable: the chat box, then the note box,
 	# go back on top of the results.
 	if _chat != null:
-		move_child(_chat, get_child_count() - 1)
+		_chat.move_to_front()
 	if _note != null:
-		move_child(_note, get_child_count() - 1)
-	var h := _post_game.height()
-	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
+		_note.move_to_front()
 	_post_game.visibility_changed.connect(func() -> void:
 		dim.visible = _post_game.visible)

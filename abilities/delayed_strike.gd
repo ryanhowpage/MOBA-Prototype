@@ -44,6 +44,9 @@ var fx_style := ""
 ## A Causality Loop replay (ability kind "replay"): counted by LoopTally.
 var loop := false
 var visual_only := false
+## point mode: a client's copy of a strike that really lands on the server, so
+## it sounds its own landing (net/client_world.gd), like AreaEffect.
+var sounds_landing := false
 ## unit mode: hit through AbilityRunner.hit, so it counts as ability damage
 ## (Payload's Laser Designator).
 var as_ability := false
@@ -149,6 +152,9 @@ func _process(delta: float) -> void:
 			BeamFx.delayed_land(self)
 		if not visual_only:
 			_land()
+		elif sounds_landing and Game.viewer_sees_landing(team, global_position):
+			# A client's copy never reports to Game.fx, so it sounds its own landing.
+			Audio.play_landing(fx_style, global_position)
 	if _landed and _time >= delay + LINGER:
 		queue_free()
 

@@ -24,9 +24,14 @@ var _gauntlet: Node3D
 var _gauntlet_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
 var _collar: Node3D
+var _collar_release := 0.0
 var _ring: Node3D
 var _crest: Array[Node3D] = []
 var _chains: Array[Node3D] = []
+## Hangs on the sculpted body: the ice tongs behind her left hip and the brass
+## comet on her belt.
+var _tongs: Node3D
+var _charm: Node3D
 
 
 func _build() -> void:
@@ -93,30 +98,53 @@ func _build() -> void:
 	part(prism(0.1, 0.24, 0.1), _gauntlet_mat, Vector3(0.07, -0.2, 0.03), Vector3(180, 0, 15), Vector3.ONE, _gauntlet)
 	part(prism(0.08, 0.2, 0.08), _gauntlet_mat, Vector3(-0.06, -0.19, -0.02), Vector3(180, 0, -12), Vector3.ONE, _gauntlet)
 	part(sphere(0.05, 8), mat_core, Vector3(0, -0.07, 0.1), Vector3.ZERO, Vector3.ONE, _gauntlet)
+	_tongs = pivot(Vector3(0.17, 0.17, -0.3), hips)
+	_charm = pivot(Vector3(0.09, 0.17, 0.27), hips)
 
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	# Attack: a short flick of the gauntlet.
-	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.6
-	arm_r.rotation.z -= windup_blend * 0.2
+	# The heavy ice fist trails the shoulder, then flicks out on contact.
+	var load_fist := ease01(windup_blend)
+	var strike := ease01(attack_kick * 1.32)
+	var follow := sin(attack_kick * PI)
+	_arm(arm_r, Vector3(-0.62, -0.35, -1.0), load_fist)
+	_arm(arm_l, Vector3(-1.05, 0.0, 0.32), load_fist)
+	_arm(arm_r, Vector3(-1.65 + 0.32 * follow, 0.0, 0.32 * follow), strike)
+	_arm(arm_l, Vector3(0.45, 0.0, 0.64), strike)
+	torso.rotation.y += 0.38 * strike - 0.32 * load_fist
+	torso.rotation.x += 0.18 * strike
 	var glow := 1.4 + windup_blend * 1.5 + attack_kick * 2.0
-	var visor := 1.6 + sin(time * 1.3) * 0.25
+	var visor := 1.6 + sin(time * 1.3) * 0.25 * (1.0 - death_t)
 	var collar_spin := time * 0.4
 	var crest_lift := 0.0
 	var ring_scale := 1.0
 	head.rotation = Vector3.ZERO
 	var t := cast_t()
-	var w := cast_env()
+	var w := ease01(t / 0.085) * cast_env()
+	if time > 0.0:
+		var heave := sin(time * 1.85)
+		var drag := gait_wave(-0.94)
+		var lag := sin(PI * t) * w
+		var loose := 1.0 - ease01(death_t / 0.72) if dying else 1.0
+		var rest := idle_weight() * (1.0 - load_fist) * (1.0 - strike) * (1.0 - w) * loose
+		hips.position.x += 0.028 * gait_wave(PI * 0.5)
+		torso.rotation.z += 0.06 * drag + 0.04 * heave * rest
+		head.rotation.y = -0.16 * drag + 0.18 * flourish() * loose
+		arm_r.rotation.x -= (0.24 + heave * 0.10) * rest
+		_tongs.rotation = Vector3(0.17 + 0.48 * drag + 0.35 * lag,
+			0.24 * follow, 0.12 * sin(time * 1.85 - 0.8) + 0.43 * lag) * loose
+		_charm.rotation = Vector3(-0.1 - 0.27 * gait_wave(-0.45) - 0.38 * follow,
+			0.0, 0.13 * heave - 0.34 * drag - 0.46 * lag) * loose
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
 			# Fling Shard: a low, crouched sidearm skip; the gauntlet whips
 			# flat from behind her hip out at the target, the mitt out wide.
-			var whip := ease01(t / 0.1)
+			var whip := ease01((t - 0.055) / 0.13)
 			hips.position.y -= (0.05 * w) * (1.0 - move_blend)
 			torso.rotation.x += 0.25 * w
-			torso.rotation.y += lerpf(0.7, -0.45, whip) * w
-			_arm(arm_r, Vector3(-1.25, lerpf(-1.4, 0.15, whip), 0.0), w)
+			torso.rotation.y += lerpf(-0.55, 0.52, whip) * w
+			_arm(arm_r, Vector3(lerpf(0.54, -1.54, whip), 0.0, lerpf(-1.1, 0.26, whip)), w)
 			_arm(arm_l, Vector3(-0.4, 0.0, 1.0), w)
 			leg_r.rotation.x -= 0.4 * w
 			leg_l.rotation.x += 0.3 * w
@@ -125,21 +153,22 @@ func _pose(_delta: float) -> void:
 		"W":
 			# Lend Belt: both hands cupped and offered out low in front, a
 			# small bow, the collar spinning up as the shards go.
-			var offer := ease01(t / 0.1)
+			var offer := ease01(t / 0.17)
 			_arm(arm_l, Vector3(-0.95, 0.0, -0.38), offer * w)
 			_arm(arm_r, Vector3(-0.95, 0.0, 0.38), offer * w)
 			torso.rotation.x += 0.25 * offer * w
 			head.rotation.x = 0.25 * offer * w
-			hips.position.y -= (0.04 * offer * w) * (1.0 - move_blend)
-			collar_spin += 2.5 * w
+			torso.rotation.x += 0.14 * sin(PI * t) * w
+			collar_spin += 2.5 * offer * w
 			glow += 1.5 * w
 		"E":
 			# Glide: a skater's push-off, crouched, the left leg pushed out
 			# wide to the side, the gauntlet swinging across her body and the
 			# mitt thrown back.
-			var push := ease01(t / 0.1)
+			var push := ease01(t / 0.16)
 			hips.position.y -= (0.05 * push * w) * (1.0 - move_blend)
-			hips.position.x -= 0.06 * push * w
+			hips.position.x -= 0.12 * push * w
+			torso.rotation.z += 0.26 * push * w
 			torso.rotation.x += 0.45 * push * w
 			torso.rotation.y += 0.3 * push * w
 			leg_l.rotation.z = 0.55 * push * w
@@ -152,7 +181,7 @@ func _pose(_delta: float) -> void:
 			# thrown out wide and level, palms up, pushing the edge of the
 			# system outward; the tow-ring on her back swells, the collar
 			# whirls and the crest lifts.
-			var sink := ease01(t / 0.12)
+			var sink := ease01(t / 0.18)
 			var grow := ease01(t / 0.6)
 			hips.position.y -= (0.04 * sink * w) * (1.0 - move_blend)
 			leg_l.rotation.x -= 0.32 * sink * w
@@ -161,17 +190,19 @@ func _pose(_delta: float) -> void:
 			_arm(arm_l, Vector3(-0.35, 0.0, 1.45), sink * w)
 			_arm(arm_r, Vector3(-0.35, 0.0, -1.45), sink * w)
 			head.rotation.x = -0.4 * sink * w
-			collar_spin += 9.0 * w
-			crest_lift = 0.08 * w
+			collar_spin += 9.0 * grow * w
+			crest_lift = 0.08 * sink * w
 			ring_scale = 1.0 + (0.4 + 0.5 * grow) * sink * w
 			visor += 3.0 * w
 			glow += 2.0 * w
+	if not dying:
+		_collar_release = collar_spin
 	_collar.rotation.y = collar_spin
 	_collar.position.y = 0.72
-	_ring.rotation.z = sin(time * 0.8) * 0.08 + cast_pulse * 0.6
+	_ring.rotation.z = sin(time * 0.8) * 0.08 + w * 0.6
 	_ring.scale = Vector3.ONE * ring_scale
 	for i in _crest.size():
-		_crest[i].position.y = 0.16 + crest_lift * (1.0 + i * 0.3)
+		_crest[i].position = Vector3(0, 0.16 + crest_lift * (1.0 + i * 0.3), 0.06 - i * 0.07)
 		_crest[i].rotation = Vector3.ZERO
 	# Idle flourish: the frozen chains swing as she shifts her weight.
 	var fw := flourish()
@@ -188,12 +219,26 @@ func _pose(_delta: float) -> void:
 ## The collar spins down and sags, the crest icicles snap off and drop and
 ## the chains swing loose (the glow fade dims the gauntlet).
 func _death_extra(d: float) -> void:
-	_collar.rotation.y += 3.0 * (1.0 - ease01(d))
+	_ring.rotation.z *= 1.0 - ease01(d / 0.7)
+	_collar.rotation.y = _collar_release + 1.9 * ease01(d / 0.78)
 	_collar.position.y = 0.72 - 0.06 * ease01(d / 0.6)
+	# Keep the flight in model space as the helmet pitches forward.
+	# Each piece departs its own socket and alternates sides.
+	var helmet := hips.transform * torso.transform * head.transform
+	var local := helmet.affine_inverse()
 	for i in _crest.size():
-		var fall := ease01((d - 0.1 * i) / 0.35)
-		_crest[i].position.y = 0.16 - 0.35 * fall
-		_crest[i].rotation.z = (0.8 + 0.3 * i) * fall * (1.0 if i % 2 == 0 else -1.0)
+		var flight := clampf((d - 0.035 * i) / 0.46, 0.0, 1.0)
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var socket := Vector3(0, 0.16, 0.06 - i * 0.07)
+		var start := helmet * socket
+		var rest := Vector3(side * (0.78 + 0.10 * i), 0.04 - position.y, 0.54 - 0.35 * i)
+		var point := start.lerp(rest, flight)
+		point.y = lerpf(start.y, rest.y, flight * flight) + 0.9 * flight * (1.0 - flight)
+		var bounce := clampf((d - 0.035 * i - 0.46) / 0.14, 0.0, 1.0)
+		point.y += 0.095 * sin(PI * bounce)
+		point.x += side * 0.14 * ease01(bounce)
+		_crest[i].position = local * point
+		_crest[i].basis = local.basis * Basis(Vector3.FORWARD, side * PI * 0.5 * flight)
 	for i in _chains.size():
 		_chains[i].rotation.z = sin(d * 14.0 + i * 1.7) * 0.5 * (1.0 - d)
 

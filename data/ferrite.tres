@@ -44,7 +44,8 @@ display_name = "Rail Slide"
 kind = "rail_slide"
 cooldown = 13.0
 mana_cost = 45.0
-damage = 0.0
+damage = 30.0
+damage_type = "energy"
 cast_range = 10.0
 speed = 22.0
 cooldown_per_rank = -1.0
@@ -70,13 +71,13 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Ferrous Skin"
-description = "Ferrite gets +2 Kinetic Resist and Energy Resist for each enemy Voyager within 6 m, up to +10. Enemies hit by his abilities stay magnetized for 6 s. Polarity Shield can slow those enemies, Rail Slide can dash to them and Slam hits only them."
+description = "Ferrite gets +3 Kinetic Resist and Energy Resist for each enemy Voyager within 8 m, up to +12. Enemies hit by his abilities stay magnetized for 6 s. Polarity Shield can slow those enemies, Rail Slide can dash to them and Slam hits only them."
 trigger = "magnetize"
 effect = "ferrous_skin"
 duration = 6.0
-radius = 6.0
-resist_per_enemy = 2.0
-resist_cap = 10.0
+radius = 8.0
+resist_per_enemy = 3.0
+resist_cap = 12.0
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -167,7 +168,7 @@ backstory = "Kestrel's miners woke Ferrite by accident in Year 40, drilling into
 description = "An engage tank who magnetizes, slides in and slams. Ore Throw magnetizes an enemy, Rail Slide dashes onto anyone magnetized, and Slam stuns every magnetized enemy around you. Polarity Shield slows magnetized attackers, and Ferrous Skin grows tougher the more enemies surround him."
 max_hp = 650.0
 hp_per_level = 105.0
-hp_regen = 1.8
+hp_regen = 2.8
 max_mana = 330.0
 mana_per_level = 24.0
 mana_regen = 3.6

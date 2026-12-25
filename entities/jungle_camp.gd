@@ -6,9 +6,9 @@ extends Node3D
 
 var data: CampData
 var is_major := false
-## Relay cell this camp drops when cleared ("power", "signal" or "").
+## Relay cell the team that clears this camp stores ("power", "signal" or "").
 var cell_kind := ""
-## 3v3v3: each team has one major camp, so it drops a Power Cell and a Signal
+## 3v3v3: each team has one major camp, so it gives a Power Cell and a Signal
 ## Cell in turn (set from TriangleLayout.alternate_cells).
 var alternate_cells := false
 ## Which model its monsters use (visuals/npc_models.gd); "" uses the data's.
@@ -96,7 +96,7 @@ func setup(d: CampData, major: bool) -> void:
 func _ready() -> void:
 	# The camp spot: dashed edge, inward chevrons and a few circling motes.
 	var r := 2.4 if is_major else 1.8
-	NpcCue.marker(self, r, Color(Game.NEUTRAL_COLOR, 0.8 if is_major else 0.6), 6 if is_major else 4)
+	NpcCue.marker(self, r, Color(Game.neutral_color(), 0.8 if is_major else 0.6), 6 if is_major else 4)
 
 
 func _process(delta: float) -> void:
@@ -226,7 +226,7 @@ func _on_monster_died(m, killer) -> void:
 	if not is_alive():
 		_note_cleared(m, killer)
 	if cell_kind != "" and not is_alive() and Game.team_systems != null:
-		Game.team_systems.spawn_cell(cell_kind, Vector3(m.global_position.x, 0.0, m.global_position.z))
+		Game.team_systems.store_cell(cell_kind, killer, Vector3(m.global_position.x, 0.0, m.global_position.z))
 		if alternate_cells:
 			cell_kind = "signal" if cell_kind == "power" else "power"
 

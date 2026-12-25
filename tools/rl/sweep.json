@@ -1,0 +1,10 @@
+[
+	{"name": "senses", "reward": {"own_tower": -0.002}},
+	{"name": "senses-cs", "reward": {"own_tower": -0.002, "cs": 0.5}},
+	{"name": "senses-cs-safe", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}},
+	{"name": "senses-farm", "reward": {"own_tower": -0.002, "cs": 1.0, "gold": 0.005, "death": -5.0}},
+	{"name": "senses-cs-melee", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"focus": ["rivet", "comet"]}},
+	{"name": "senses-cs-rule", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"rule-share": 0.9}},
+	{"name": "senses-long", "reward": {"own_tower": -0.002, "cs": 0.5}, "args": {"steps": 6000000}},
+	{"name": "senses-again", "reward": {"own_tower": -0.002}}
+]

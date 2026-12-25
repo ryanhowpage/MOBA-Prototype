@@ -21,12 +21,12 @@ extends RefCounted
 ##   gain  - multiplies the highlights: the highlight tint
 ##   sat   - saturation multiplier
 ## Relay Prime: warm lane light over cool steel shadows. The Spire: a cold,
-## crisp climb, violet in the shadows. The Delta: humid teal shadows, soft
-## warm-green highlights. Kept small so team colors stay true.
+## crisp climb, violet in the shadows. The Delta: sooty brown shadows, firelit
+## highlights. Kept small so team colors stay true.
 const GRADES := {
 	"prime": {"lift": Vector3(-0.006, 0.002, 0.016), "gain": Vector3(1.035, 1.01, 0.965), "sat": 1.03},
 	"spire": {"lift": Vector3(0.008, -0.004, 0.024), "gain": Vector3(0.975, 1.0, 1.04), "sat": 0.97},
-	"delta": {"lift": Vector3(-0.01, 0.012, 0.012), "gain": Vector3(1.01, 1.03, 0.97), "sat": 1.02},
+	"delta": {"lift": Vector3(0.01, 0.003, -0.006), "gain": Vector3(1.03, 1.005, 0.96), "sat": 1.0},
 	"": {"lift": Vector3(0.0, 0.0, 0.008), "gain": Vector3(1.01, 1.0, 0.99), "sat": 1.0},
 }
 ## Lookup table size per side.
@@ -39,6 +39,8 @@ const AO_LEVELS := {
 const SHADER := preload("res://visuals/shaders/post_outline.gdshader")
 
 static var _luts := {}
+## Map id -> [worker task, its layers once done], for tables started ahead.
+static var _ahead := {}
 
 
 ## The grade settings for map `id`.
@@ -69,6 +71,34 @@ static func lut(id: String) -> ImageTexture3D:
 		return _luts[key]
 	var n := LUT_SIZE
 	var layers: Array[Image] = []
+	if _ahead.has(key):
+		var job: Array = _ahead[key]
+		WorkerThreadPool.wait_for_task_completion(job[0])
+		layers.assign(job[1])
+		_ahead.erase(key)
+	else:
+		layers = _lut_layers(key)
+	var tex := ImageTexture3D.new()
+	tex.create(Image.FORMAT_RGB8, n, n, n, false, layers)
+	_luts[key] = tex
+	return tex
+
+
+## Starts working out map `id`'s table on a worker thread (MatchPrefetch), so
+## it is ready when the map asks for it.
+static func prepare(id: String) -> void:
+	var key: String = id if GRADES.has(id) else ""
+	if _luts.has(key) or _ahead.has(key):
+		return
+	var job := [-1, []]
+	job[0] = WorkerThreadPool.add_task(func() -> void: job[1] = _lut_layers(key), false, "Map grade")
+	_ahead[key] = job
+
+
+## The table's slices along blue.
+static func _lut_layers(key: String) -> Array[Image]:
+	var n := LUT_SIZE
+	var layers: Array[Image] = []
 	for zi in n:
 		var data := PackedByteArray()
 		data.resize(n * n * 3)
@@ -83,10 +113,7 @@ static func lut(id: String) -> ImageTexture3D:
 				data[i + 2] = int(round(c.b * 255.0))
 				i += 3
 		layers.append(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, data))
-	var tex := ImageTexture3D.new()
-	tex.create(Image.FORMAT_RGB8, n, n, n, false, layers)
-	_luts[key] = tex
-	return tex
+	return layers
 
 
 ## Puts map `id`'s grade on the match environment.

@@ -1,6 +1,6 @@
 # Lane self-play
 
-Only the headless lane scene uses the bridge, and only with `--rl-port`. Use a dedicated training machine or cloud worker. Do not train on PC2. No policy is loaded in matches.
+Only the headless lane scene uses the bridge, and only with `--rl-port`. Long runs go on PC2, beside its bot sims, and on PC3, with `run_sweep.py` or `run_training.py`. Do not train on the main PC. No policy is loaded in matches.
 
 ## Setup
 
@@ -28,9 +28,21 @@ python tools/rl/export_lane_policy.py .rl-runs/DATE/TIME/latest.zip
 
 Replace DATE/TIME with the UTC directory printed by the trainer. The exporter defaults to data/bot_lane_policy.json. Both the run tree and this output are ignored by Git. Only load trusted checkpoints. TensorBoard reads the run directory.
 
-For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 250 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with probability set by `--rule-share` (default 0.3). Active episodes finish with the same opponent. Each worker independently randomizes the learner seat and which Voyager starts on blue at every reset. Both seats observe positions relative to their own side. The default pool includes every ordered lane-roster pairing, including mirrors. To restrict it, pass blue,red pairs such as `--matchups payload,rivet rivet,rivet`. The legacy `--matchup payload,rivet` still randomizes the sides of that pair. Default length is ten game minutes, subject to the lane scene's tower and death limits.
+For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 500 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with probability set by `--rule-share` (default 0.3). Active episodes finish with the same opponent. Each worker independently randomizes the learner seat and which Voyager starts on blue at every reset. Both seats observe positions relative to their own side. The default pool includes every ordered lane-roster pairing, including mirrors. To restrict it, pass blue,red pairs such as `--matchups payload,rivet rivet,rivet`. The legacy `--matchup payload,rivet` still randomizes the sides of that pair. Default length is ten game minutes, subject to the lane scene's tower and death limits.
 
-Use `--save-every N` to keep numbered PPO checkpoints at the first vector step reaching each N-timestep boundary. Use `--init POLICY` with a matching schema or an earlier, smaller lane roster. New Voyager inputs start with zero weights. A PPO ZIP transfers both actor and critic and restores the optimizer when the schema matches exactly. An exported actor JSON initializes the actor only.
+Use `--save-every N` to keep numbered PPO checkpoints at the first vector step reaching each N-timestep boundary. Use `--init POLICY` with a matching schema or an earlier, smaller lane roster. New inputs start with zero weights. An exported actor JSON may also lack the newest actions: they start as rarer copies of last_hit. A PPO ZIP transfers both actor and critic and restores the optimizer when the schema matches exactly. An exported actor JSON initializes the actor only.
+
+`run_training.py` does a whole unattended job: smoke test, training, export, a 10-seed evaluation, a 3-seed evaluation of the starting policy, and a `status.json` it refreshes every 30 minutes in the publish folder. It continues where it stopped when you run the same command again, so a logon task can restart it. A STOP file in the work folder pauses it. It restarts a trainer that crashes or stands still for 10 minutes, gives up after three failures without a new save, and never leaves a trainer behind when it ends. It uses local ports up to 30 above `--port`.
+
+`run_sweep.py` runs several such jobs side by side, each with its own work folder, ports and seed, and ranks the finished ones in `leaderboard.md` in the publish folder. `sweep.json` lists the variants: `reward` overrides values of `lane_reward.json`, `args` sets options of `run_training.py`, such as `gamma` (how far ahead it plans) and `focus` (Voyagers the learner plays in at least half of the episodes). `--jobs` sets how many run at once, and a number in `jobs.txt` in the work folder changes that while it runs. Lowering it lets running jobs finish. `--only NAME...` splits one list over two PCs. A STOP file in the work folder pauses everything, one in a variant's folder pauses that variant. Every job stops when the sweep does, and the same command continues them all. The evaluation always scores last hits, so different rewards stay comparable. After switching to a new commit, import the project once (see Setup) before starting.
+
+```sh
+python tools/rl/run_sweep.py --godot GODOT --init bot_lane_policy.json --work DIR --publish DIR --jobs 1 --workers 2
+```
+
+The network is small and Godot takes most of the time, so training stays on the processor. A graphics card doesn't help.
+
+Every 20 rollouts the trainer revives hidden units that never fired in that time (`lane/actor_units_revived` and `lane/critic_units_revived` in TensorBoard). A steady high count means the run is unhealthy. With a JSON `--init`, add `--critic-warmup 50000`: the export has no critic, so the new one learns before the actor starts to change.
 
 Create an empty STOP file inside the run directory to save and exit on the next vector step. Unfinished rollout samples are discarded. Remove STOP and add --resume .rl-runs/DATE/TIME to the same command with the same worker count and matchup. Steps are additional. Optimizer, policy, global count and snapshot pool persist. Episodes restart with fresh seeds.
 
@@ -38,7 +50,7 @@ Create an empty STOP file inside the run directory to save and exit on the next 
 
 The GDScript TCP and AIController3D subset comes from [Godot RL Agents](https://github.com/edbeeching/godot_rl_agents_plugin/tree/998c357a0cd09b37f40a36d70c7867fc9f682338) (MIT, license alongside sync.gd). The training subset omits editor registration, globally named classes, inference, demo recording, sensors and C#. The scene drives Sync after six physics ticks or on termination. Reset supplies the seed and rule team and returns both schemas. Terminal observations precede reset.
 
-core/rl_lane_controller.gd uses the ordered Voyager IDs in `tools/rl/lane_roster.json` to build the 84 inputs (including own and rival Voyager identity, own attack range in 20 m units and own move speed in 10 m/s units) and ten actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. Reward uses earned gold and cumulative XP differences, kills, deaths, structure damage and tower health damage with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
+core/rl_lane_controller.gd uses the ordered Voyager IDs in `tools/rl/lane_roster.json` to build the 99 inputs (including own and rival Voyager identity, own attack range in 20 m units, own move speed in 10 m/s units, the attack cooldown in seconds, the own tower's health share and, for the four nearest enemy minions, how many own attacks they still take divided by 5 and who is hitting them) and twelve actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. The last_hit action shares the rule bot's attack forecast, walk-up, wait and miss roll. When the rival is hidden or out of range, Q/W/E may secure a minion with the selected key under the rule bot's farming checks. R never targets minions. `hit_low` and `hit_high` attack the enemy minion in reach with the least or the most health right away, to prepare a last hit or push. Reward uses own CS, earned gold and cumulative XP differences, kills, deaths, structure damage, damage taken from towers and health lost by the own outer tower (`own_tower`, off by default) with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
 
 ## Evaluate a format 2 export
 
@@ -70,3 +82,15 @@ differences. Tower HP lost includes minion damage. Each 95% Wilson interval
 covers the fraction of seeds with a strict advantage in that metric. Fewer
 deaths is better and ties are non-leads. These intervals do not estimate
 uncertainty in continuous means.
+
+The farming table pools CS and elapsed minutes across seats against the rule bot,
+overall and by focal Voyager. The 8.5 CS/min target is 85 last hits in ten
+minutes. Only games reaching ten minutes contribute to the mean number of enemy
+minions that died by that point. A missing ceiling means no games reached it.
+The no-effect table counts failed ability and last_hit choices, including
+unavailable actors, missing targets, cooldowns and insufficient mana.
+Waiting on a predicted last hit is intentional. A cast that misses after it
+was accepted still counts as a cast.
+
+Run the farming smoke with
+`godot --headless --path . res://tests/rl_lane_farming_smoke.tscn`.
