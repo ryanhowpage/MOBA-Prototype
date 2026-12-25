@@ -12,7 +12,9 @@ extends Node
 ## Audio's own voice limit, so a hum never pushes out an ability.
 ##
 ## A Voyager has a hum when the file bodies/<id>_loop.wav exists (its own kit
-## in tools/sfx_gen/kits/ makes it).
+## in tools/sfx_gen/kits/ makes it). A higher tier skin may bring its own,
+## bodies/<skin>_loop.wav, and its kit may set `hum_at_rest`: heard only while
+## the Voyager stands still.
 
 const HUMS := 3
 ## How far from the middle of the screen hums are heard (meters).
@@ -24,6 +26,7 @@ const SCAN_EVERY := 0.25
 var _scan_left := 0.0
 var _hums: Array[AudioStreamPlayer3D] = []
 var _hum_of: Array = []  # the unit each hum player follows, or null
+var _still: Array[float] = []  # how long each of them has stood still
 
 
 static func _hum_file(id: String) -> String:
@@ -34,10 +37,21 @@ static func has_hum(id: String) -> bool:
 	return Audio._sfx(_hum_file(id)) != null
 
 
+## Whose hum model `m` has: its skin's, else its Voyager's.
+static func _voice(m: ChampionModel) -> String:
+	return m.skin_id if m.skin_id != "" and has_hum(m.skin_id) else m.voyager_id
+
+
+static func _rests(m: ChampionModel) -> bool:
+	var kit := SkinKit.of(m.skin_id) if _voice(m) == m.skin_id else null
+	return kit != null and kit.get("hum_at_rest") == true
+
+
 func _ready() -> void:
 	for i in HUMS:
 		_hums.append(_player())
 		_hum_of.append(null)
+		_still.append(0.0)
 
 
 func _player() -> AudioStreamPlayer3D:
@@ -83,7 +97,7 @@ func _scan() -> void:
 	near.sort_custom(func(a, b) -> bool: return Game.flat_dist(here, a.global_position) < Game.flat_dist(here, b.global_position))
 	var hum := []
 	for u in near:
-		if hum.size() < HUMS and has_hum(u.model.voyager_id):
+		if hum.size() < HUMS and has_hum(_voice(u.model)):
 			hum.append(u)
 	# A hum stays on its own player for as long as its Voyager is near.
 	for i in HUMS:
@@ -106,13 +120,14 @@ func _body(u) -> ChampionModel:
 
 func _start_hum(i: int) -> void:
 	var u = _hum_of[i]
-	var sound := _hum_file(u.model.voyager_id)
+	var sound := _hum_file(_voice(u.model))
 	var p := _hums[i]
 	p.stream = Audio.take_of(sound)
 	if p.stream == null:
 		_hum_of[i] = null
 		return
 	p.volume_db = HUM_DB - 40.0
+	_still[i] = 0.0
 	p.global_position = u.global_position + Vector3.UP
 	# Two of the same Voyager don't hum in step.
 	p.play(randf() * p.stream.get_length())
@@ -128,8 +143,11 @@ func _hum(i: int, delta: float) -> void:
 	var u = _hum_of[i]
 	var on: bool = is_instance_valid(u) and _body(u) != null and Audio.hears(u)
 	if on:
-		p.global_position = u.global_position + Vector3.UP
-		p.volume_db = move_toward(p.volume_db, HUM_DB, FADE_DB_PER_S * delta)
+		var here: Vector3 = u.global_position + Vector3.UP
+		_still[i] = 0.0 if p.global_position.distance_to(here) > 0.5 * delta else _still[i] + delta
+		p.global_position = here
+		var hushed: bool = _rests(u.model) and _still[i] < 0.4
+		p.volume_db = move_toward(p.volume_db, HUM_DB - (40.0 if hushed else 0.0), FADE_DB_PER_S * delta)
 		return
 	p.volume_db -= FADE_DB_PER_S * 2.0 * delta
 	if p.volume_db < HUM_DB - 40.0:
