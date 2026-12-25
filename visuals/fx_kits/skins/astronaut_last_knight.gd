@@ -43,7 +43,6 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_star(root, Vector3(0, 2.3, 0) * sc, 0.9 * sc, 0.55)
 			StrandFx.up(root, StrandFx.hoop(), LIGHT, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.1 * sc), Vector3(0, 0.2, 0)), 0.0, 0.18 * sc]], 0.45, {"taper": 0.0, "climb": 1.6, "swell": Vector2(0.5, 1.0)})
 		"thrust":
-			StrandFx.up(root, StrandFx.arc(3.6), SILVER, [[Transform3D(Basis(Vector3.RIGHT, 0.2) * Basis.from_scale(Vector3.ONE * 1.15 * sc), Vector3(0, 1.1, 0.1) * sc), 0.0, 0.34 * sc]], 0.3, {"draw_time": 0.12})
 			_ringing(root, glove, 9)
 			PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(7, 0.45 * sc, 0.6 * sc, 2.0, 0.4), 0.55, 0.45)
 		"runway":
@@ -51,6 +50,14 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_star(root, Vector3(0, 2.7, 0) * sc, 1.7 * sc, 0.85, 0.05)
 			KeepFx.banners(root, [[Vector3(-1.05, 0, -0.35) * sc, 2.7 * sc, 0.03], [Vector3(1.05, 0, -0.35) * sc, 2.7 * sc, 0.08]], 1.1)
 			PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(11, 0.6 * sc, 0.8 * sc, 2.6, 0.5), 0.75, 0.5)
+
+
+## The arm's whole swing behind the shield, the way he faces.
+func acted(_ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
+	_own()
+	if rec.ground == "thrust":
+		var sc := AbilityFx._scale(u)
+		StrandFx.up(PilotFx.aimed(root, u.global_basis.z), StrandFx.arc(3.6), SILVER, [[Transform3D(Basis(Vector3.RIGHT, 0.2) * Basis.from_scale(Vector3.ONE * 1.15 * sc), Vector3(0, 1.1, 0.1) * sc), 0.0, 0.34 * sc]], 0.3, {"draw_time": 0.12})
 
 
 func head(node: Node3D, rec: Dictionary, w: float) -> void:
