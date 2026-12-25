@@ -12,7 +12,6 @@ extends RefCounted
 
 ## Skin id -> {prop: its own pivots}.
 const PARTS := {
-	"corona_sun_king": {"marble": []},
 	"flashpoint_wood_fired": {"oven": ["door"]},
 	"umbra_the_count": {"coffin": ["lid"], "dust": []},
 	"vesper_moon_hunter": {"stag": ["neck", "leg_fl", "leg_fr", "leg_bl", "leg_br"]},
@@ -47,9 +46,6 @@ static func add(m: ChampionModel) -> Dictionary:
 
 static func _build(id: String, r: Node3D, m: ChampionModel) -> void:
 	match id:
-		"marble":
-			_part(r, ChampionModel.sphere(0.06, 14), _glow("FFF6DC", 4.0), Vector3(0, 0.06, 0))
-			_part(r, ChampionModel.sphere(0.085, 14), _ghost("FFC24A", 0.3), Vector3(0, 0.06, 0))
 		"oven":
 			_oven(r)
 		"coffin":
