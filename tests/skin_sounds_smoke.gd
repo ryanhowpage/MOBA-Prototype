@@ -1,7 +1,7 @@
 extends Node3D
 ## Headless test for the higher tier skins' own sounds (audio/sfx/skins/):
 ##   godot --headless --path . res://tests/skin_sounds_smoke.tscn
-## Checks that every file belongs to a skin, one of its Voyager's sounds and one
+## Checks that every file belongs to a skin, one of its Voyager's sounds (or a hum) and one
 ## of its forms, that a Flagship's voice changes with its form, and that the
 ## other team's Voyager in no skin keeps its usual sounds.
 ## Exits 1 on any failure.
@@ -33,7 +33,7 @@ func _ready() -> void:
 			parts.resize(parts.size() - 1)
 		var slot := "_".join(parts)
 		var id: String = VoyagerSkins.catalog()[skin].voyager
-		_check(slot == "attack" or ResourceLoader.exists("res://audio/sfx/champions/%s_%s.wav" % [id, slot]), "%s stands in for one of %s's sounds" % [name, id])
+		_check(slot in ["attack", "loop"] or ResourceLoader.exists("res://audio/sfx/champions/%s_%s.wav" % [id, slot]), "%s stands in for one of %s's sounds" % [name, id])
 		if not slots.has(skin):
 			slots[skin] = {}
 		slots[skin][slot] = true
