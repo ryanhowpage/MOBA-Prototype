@@ -89,6 +89,8 @@ const MOTIFS := {
 	"icebelt": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -0.4, 0), "size": 0.17, "life": 1.1, "speed": 1.3, "spin": true, "damping": 0.6},
 	# Gyre: cloud rings flung outward in a spin.
 	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
+	# Torpor: wing scales that hang in the air and sink, with a flake among them.
+	"wingdust": {"tex": "petal", "tex2": "flake", "g": Vector3(0, -0.8, 0), "size": 0.11, "life": 1.3, "speed": 0.7, "spin": true, "damping": 1.2},
 	# Cinder: hot streaks of slag that fall fast.
 	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
 	# Photon: fast prism shards of light. Albedo: broad white glare frames.
@@ -240,7 +242,8 @@ static func cast(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var st: String = ev.get("st", "")
+	var rec := FxCatalog.recipe(st, ev.get("ak", ""))
 	var ak: String = ev.get("ak", "")
 	# A hidden leaper can still warn a viewer who sees its destination.
 	var team := Game.viewer_team()
@@ -261,7 +264,19 @@ static func cast(ev: Dictionary) -> void:
 	if EpochFx.cast(ev, u, rec):
 		return
 	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
-	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
+	if st.begins_with("geyser:") and GeyserFx.cast(ev, u, rec):
+		return
+	# Sapper, Gemini, Airlock, Launchpad and Flyby (Voyager Test) draw their
+	# own (visuals/<id>_fx.gd).
+	if st.begins_with("sapper:") and SapperFx.cast(ev, u, rec):
+		return
+	if st.begins_with("gemini:") and GeminiFx.cast(ev, u, rec):
+		return
+	if st.begins_with("airlock:") and AirlockFx.cast(ev, u, rec):
+		return
+	if st.begins_with("launchpad:") and LaunchpadFx.cast(ev, u, rec):
+		return
+	if st.begins_with("flyby:") and FlybyFx.cast(ev, u, rec):
 		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
@@ -491,6 +506,20 @@ static func caught(ev: Dictionary) -> void:
 		kit.caught(rec, u, ev.src)
 
 
+## A kit's own moment (VoyagerKit.moment): FxKit.moment draws it where it
+## happened.
+static func kit_moment(ev: Dictionary) -> void:
+	var rec := FxCatalog.recipe(ev.get("st", ""))
+	var kit := FxKit.of(rec.key)
+	if kit == null:
+		return
+	var root := spawn_root(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), kit.moment_life(str(ev.get("pe", ""))))
+	if root == null:
+		return
+	var tgt = ev.get("tgt")
+	kit.moment(str(ev.get("pe", "")), ev, ev.get("src"), tgt if _ok(tgt) and viewer_sees(tgt) else null, root, rec)
+
+
 ## Kinetic shape language: a spray of thin white-hot spark streaks, each
 ## stretched along its flight, thrown mostly along `push` (the way the hit
 ## travels; any direction when it is zero) and falling under gravity.
@@ -572,6 +601,10 @@ static func passive(ev: Dictionary) -> void:
 			return
 		if team >= 0 and u.team != team and not Game.can_see(team, u):
 			return
+	if SapperFx.is_world_passive(ev):
+		if SapperFx.viewer_sees(ev):
+			SapperFx.on_passive(ev, u)
+		return
 	if not _ok(u):
 		return
 	# Hawser's Snag line, Yank/Reel, tip sparks and Hard Over landings.
@@ -582,6 +615,11 @@ static func passive(ev: Dictionary) -> void:
 		return
 	# Geyser's cracks, Crackline, Blowhole and Cryovolcano rings.
 	if GeyserFx.on_passive(ev, u):
+		return
+	# Sapper's charges and blasts, Gemini's pilots, Airlock's vents and
+	# Outer Door, Launchpad's launches and Flyby's assists and kicks.
+	if SapperFx.on_passive(ev, u) or GeminiFx.on_passive(ev, u) or AirlockFx.on_passive(ev, u) \
+			or LaunchpadFx.on_passive(ev, u) or FlybyFx.on_passive(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":

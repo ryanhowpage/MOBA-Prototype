@@ -625,9 +625,17 @@ func _test_champion(d: ChampionData) -> void:
 	for k in p.ability_order:
 		var a: AbilityData = p.abilities[k]
 		var me := Vector3(-6, 0, 0)
+		for held in [ally, enemy]:
+			if held.carry != null:
+				held.carry.finish("test")  # still riding from the key before
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
-		_place(enemy, me + Vector3(1.5 if a.kind == "lug_wrench" else 4.0, 0, 0))
+		var gap := 4.0
+		if a.kind == "lug_wrench":
+			gap = 1.5
+		elif a.is_kit() and a.cast_range > 0.0:
+			gap = minf(gap, a.cast_range * 0.7)
+		_place(enemy, me + Vector3(gap, 0, 0))
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
 		p.mana = p.max_mana
@@ -649,8 +657,9 @@ func _test_champion(d: ChampionData) -> void:
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
 		var stow_minion: Minion = null
-		if a.kind in ["gut_hook", "jump_ship"]:
+		if a.kind in ["gut_hook", "jump_ship", "close_pass", "escape_velocity", "controlled_demolition", "outer_door"]:
 			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			enemy.knocked = false
 			_place(enemy, me + Vector3(1.6, 0, 0))
 			await get_tree().create_timer(0.3).timeout
 		if a.kind == "stow":
@@ -1238,6 +1247,10 @@ func _set_status(u, id: String, on: bool) -> void:
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
+		"frightened":
+			u.fright_time = t
+		"asleep":
+			u.sleep_time = t
 		"focused":
 			u.mirror_focus_time = t
 		"reflecting":

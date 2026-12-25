@@ -2,6 +2,16 @@
 
 Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 
+## Airlock, The Cold Door
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Kestrel | Kestrel Station Nine | None yet |
+
+**In-game lore:** Airlock was the outer door of Kestrel Station Nine, a security android wired into the hatch that decided which side of it each visitor ended up on.
+
+When raiders boarded the station, it held the door for nine hours and vented every one of them into space without losing a single crew member. Kestrel unbolted it from the hull and gave it legs; it has been doing the same job ever since, one boarder at a time.
+
 ## Accretor, The Gathering Orbit
 
 | Class | Faction | Base | Bonds |
@@ -115,6 +125,20 @@ Kestrel's boarding crews were built for one job: cutting into derelicts before r
 The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them.
 
 **Ties:** Goes through every hole Regolith cracks open; leaves stunned targets for Coil's magnets; Salvor has hauled Breach out of more wrecks than either will admit.
+
+## Broadside, The Gunnery Officer
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Gunpost Five and the Castellan cruiser Concord | None yet |
+
+**In-game lore:** Broadside turned a cruiser sideways against orders and fired all forty-eight of its guns at once. She kept one of them.
+
+Broadside commanded the port guns on the Castellan cruiser Concord (Castellan is the neutral navy that keeps the trade lanes open). On February 11, 3805 the Brannock raiders rammed Concord at Gunpost Five and wrecked her forward guns. Fleet orders say a cruiser faces the enemy at all times. Broadside took the bridge from a stunned captain, turned the ship sideways and fired all forty-eight side guns at once. Four raider ships broke up and the fifth surrendered.
+
+Grand Admiral Voss sat on her trial for leaving formation. The panel fined her one month's pay, promoted her, and rewrote the order, which now carries her initials in the margin. She kept one gun from the port deck as a carry weapon. It has five shells in its rack because that is how many she had left when the raiders gave up.
+
+**Ties:** Grand Admiral Voss, who fined her a month's pay and promoted her.
 
 ## Bulkhead, Living blast door
 
@@ -299,6 +323,20 @@ The Drifters found Drogue still strapped into a pod on a dead orbit, alive and c
 He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.
 
 **Ties:** The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.
+
+## Stoker, The Furnace Hand
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Drifter | Hibern and the Solar Tribe's nine pyrelights | None yet |
+
+**In-game lore:** Stoker feeds the Solar Tribe's pyrelights, the small artificial suns that warm frozen worlds, and has fed all nine of them by hand.
+
+The Solar Tribe lights small artificial suns, called pyrelights, to warm frozen worlds. A pyrelight needs a heap of pressed star-ash bricks burning at its core before it will catch, and someone has to feed that heap by hand, because no machine survives the last hour. Stoker has fed all nine. At Hibern on November 14, 3809 the feed cart melted with forty bricks left, and he carried them in one at a time.
+
+He keeps a lump of ash from each of the nine in his scuttle. Three days after the Hibern light caught, a Nivalis child sent word that his town's ice floor had opened and his grandmother's house was gone. Stoker wrote back, and has paid for the house in monthly parts since. When Perihelion asked him to light a tenth sun he asked her who lives there first.
+
+**Ties:** The Solar Tribe's pyrelight crews
 
 ## Thrum, Keeper of the Swarm
 
@@ -510,6 +548,28 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Launchpad, The Pad Crew
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Home | Pad 39B | None yet |
+
+**In-game lore:** Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.
+
+Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.
+
+When the last rocket left and the complex closed, the ground crew refused to scrap it; they bolted four hydraulic legs to the platform and taught it to walk. It still counts down out loud, and anyone standing near it when it reaches zero goes up with it.
+
+## Gemini, The Twin Capsule
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter / Marksman | Home | Star Command flight school | None yet |
+
+**In-game lore:** Gemini was the Star Command's first two-seat test capsule, and its two pilots were trained together from the first day of flight school.
+
+On re-entry the capsule broke up. The pilots came down sealed in one suit, holding one split lance, and the medics could not part them without killing both. They take turns now: one fights up close while the other watches the sky, and when it matters they let go of each other just long enough to win.
+
 ## Klaxon, The Alarm
 
 | Class | Faction | Base | Bonds |
@@ -523,6 +583,20 @@ Klaxon was the alarm system on a Kestrel refinery. When the refinery caught fire
 Now it walks into fights the same way and makes sure the enemy only looks at it.
 
 **Kit:** Siren Pulse slows a line of enemies, Red Light braces and pays back part of the damage it soaked, All Hands charges and taunts the first enemy Voyager it hits, and Red Alert taunts everyone around it after a short warning. Enemies it taunts take more damage from its allies (Drawn Fire). Stepping out of the Red Alert ring during the warning is the counterplay.
+
+## Knell, The Bell Keeper
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Enchanter | Drifter | Low Grove, a garden moon of Aylum | None yet |
+
+**In-game lore:** A bell keeper from Aylum's garden moons who can ring a fallen ally back to life, if her team can hold the ground around them.
+
+Every person who dies on Aylum's garden moons is rung three times by the keeper of the nearest bell. The bell at Low Grove was cast in 2835 from the hull of the ark Orchard, and the caster melted in a part he did not recognize: the wake ring, which sent the electric pulse that restarted the hearts of 8,000 frozen sleepers when the ark arrived. Rung hard and close, the bell sends the same pulse.
+
+Knell learned that on July 4, 3790, during the dry fever, when she rang for her brother Tomas four minutes after his heart stopped and he sat up and asked for water. She rang for thirty-one more people that summer. Nineteen stood up. The seven Grove Mothers (Aylum's elders) told her to stop, because a debt that large could never be repaid to one person. She left Low Grove with the bell on a pole. Tomas keeps the empty tower swept.
+
+**Ties:** Tomas, her brother; the seven Grove Mothers of Aylum
 
 ## Lagrange, The Still Point
 
@@ -579,6 +653,34 @@ Magnetar led Kestrel's field research team, studying the Hollow Star from a lab 
 Everything on the battlefield leans a little toward her. Compasses spin, loose bolts drift, and people who stand too close feel heavier. Kestrel keeps her away from the docks. Monolith is the only one whose own gravity holds steady near her, and Corvid uses Magnetar's pull to gather targets for her flock.
 
 **Ties:** Monolith's gravity and Magnetar's field collapse together; pulls targets into Corvid's flock.
+
+## Matriarch, The Last Of The Herd
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Tank | Drifter | The Hollow, the abandoned stations where people changed by Vael gather | None yet |
+
+**In-game lore:** An elephant with the night sky in her ears, who frightens enemies into running, then runs them down.
+
+Aylum's elephants descend from frozen embryos carried on the ark Orchard, and they haul water between the garden domes. On May 30, 3791 the grove-barge Saltgrass was moving a herd of fourteen between two garden moons when its steering failed and it drifted into Vael (the living cloud of charged dust at the galaxy's edge). The hold's outer door cracked. Matriarch, the old cow who led the herd, set her head against the inner door and held it shut for nineteen days, so the six keepers on the other side could breathe. The lock bar broke her right tusk. Vael's dust replaces a living body a grain at a time, and it reached her ears first.
+
+All six keepers lived. The other thirteen elephants died of the cold behind her. She walked out through the cracked door and has lived around the Hollow (the abandoned stations where people changed by Vael gather) ever since. Null tried to put a chain on her in 3799 and has a dent the width of a tusk in his chest plate. She kept the riding seat, and she carries newly changed people from the wrecks to the Hollow in it. When she charges, the dust behind her takes the shape of the thirteen.
+
+**Ties:** Null tried to put a chain on her in 3799 and still has the dent in his chest plate.
+
+## Maser, The Tuning Fork
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Halcyon's Fourth Tower | None yet |
+
+**In-game lore:** Maser kept a freezing liner warm for nine hours with a docking beacon, steering it by hand until its crystal cracked. They carry the good half between the prongs of the fork.
+
+A maser is a laser that uses microwaves instead of light. Halcyon's Fourth Tower kept one as a docking beacon for 260 years. On January 23, 3799 the liner Amity lost its reactor 4,000 km from the tower with 38 people aboard and enough heat for twenty minutes. Maser, the tower's junior beam technician, turned the beacon on the liner's hull and steered it by hand for nine hours so the metal stayed warm. The crystal inside cracked in the last hour. The 38 were taken off alive.
+
+Queen Ilse ordered a new beacon for the tower and gave Maser the cracked crystal. They cut the good half into a rod and built the fork around it. Photon, who keeps the kingdom's mirrors, spent a winter teaching them to shoot, and still complains that Maser listens to the beam instead of looking at it.
+
+**Ties:** Photon and Queen Ilse
 
 ## Meridian, Chief cartographer
 
@@ -934,6 +1036,35 @@ Her rounds land a beat before she pulls the trigger, and she has been trying to 
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
 
+## Tardigrade, The Water Bear
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Tank | Home | The Wayfinder's number three water tank | None yet |
+
+**In-game lore:** A 400 kg water bear thawed out of the Wayfinder's reserve ice. He clings to one enemy at a time, drinks the crew's water, and curls into a dried-out ball instead of dying.
+
+In April 2019 the lander Beresheet crashed in the Sea of Serenity on Earth's Moon with a few thousand tardigrades aboard (eight-legged animals half a millimeter long, which can dry out completely and come back to life in water). Some fell into a crack that led to a warm salt pool under the plain. They bred there for 1,792 years with nothing to eat them, and each generation was a little larger than the last.
+
+In 3811 the ice mine at Serenity Well cut the Wayfinder's reserve water from that pool, and tank three was loaded as a solid block. It stayed frozen until November 2, 3812, when Bivouac thawed it for cleaning at Anvil and found 400 kg of animal asleep inside. Tardigrade ate eleven days of rations, slept against the galley heater, and on November 9 stood on a leaking air hatch for two hours until Summit could weld it shut. Capcom has since added him to the crew list as cargo.
+
+**Ties:** Bivouac thawed him out; Summit and Capcom share a ship with him.
+
+## Torpor, The Winter Moth
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Warden | Drifter | Vault Two-Eleven on Hibern, Nivalis | None yet |
+
+**In-game lore:** A winter moth from the ice moon Skadi. For eleven days she beat her wings over ninety freezing sleepers to keep them alive, and she has watched over people ever since.
+
+Winter moths are native to Skadi, one of the fourteen ice moons of Hibern where Nivalis lives. They sleep through 150-year winters, and the dust on their wings slows the heart of anything that breathes it to four beats a minute. Vault keepers have mixed it into the air of the sleeper vaults (the frozen halls where most of Nivalis waits out the winter) since 3021, because it lets a sleeper last twice as long on the same power.
+
+In November 3809 the Solar Tribe lit an artificial sun beside Hibern. The thaw cut power to Vault Two-Eleven, and ninety sleepers began to wake in halls with no heat and no food. Torpor was roosting in the vault's roof, awake 140 years early herself. She beat her wings over the ninety for eleven days without stopping, until keeper Sigrun Hald restored the power. All ninety lived. Hald gave her the vault's key, and she has kept watch over people ever since.
+
+**Ties:** Keeper Sigrun Hald gave her the vault's key; the ninety sleepers she kept alive still send word every year.
+
+
 ## Torque, The Drill Rig
 
 | Class | Faction | Base | Bonds |
@@ -1031,6 +1162,34 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 
 **Ties:** Shares the dark with Solstice; Hush's silence follows Wane's shadow.
 
+## Wingman, The Second Seat
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Warden | Drifter | Corsa, the Free Port | None yet |
+
+**In-game lore:** A pilot in a tiny fighter who locks onto one ally's wing and flies with them. He left a wing once, to win a race, and the racer he should have covered died at the last turn. He has flown 340 jobs since and has not left a wing on any of them.
+
+Wingman flew second seat for the racer Ines Corrow for eleven seasons in Corsa, the free port inside a hollow comet where pilots race for prize money. The job of the second is to fly half a length behind the leader and block anyone who dives at them. At the Needle, on August 19, 3804, he saw a gap, left her wing and won by four tenths of a second. The pilot he should have blocked clipped her engine at the last turn. Corrow died before the rescue tug reached her.
+
+He gave the prize to her daughter Tamsin and had her number, 2, painted over his own. He takes work from anyone who needs a second and asks for one thing in the contract: he does not lead. He has flown 340 jobs since the Needle and has not left a wing on any of them.
+
+**Ties:** Ines Corrow and her daughter Tamsin
+
+## Wiretap, The Tape Machine
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Drifter | Relay 88, then wherever its reels are | None yet |
+
+**In-game lore:** A spy built from telephone cable, with a tape reel for a head, that records an enemy's ultimate and plays it back at them.
+
+Pilar Sunde, a technician on Earth's Relay 88, built a backup recorder out of magnetic tape in 2961 because tape survives radiation that wipes everything else. When Earth went silent in 3012 the relay kept running, and so did the tape. It has recorded every call that crossed that relay for 851 years. The Lattice (the network of minds that grew out of Earth's abandoned relays) uses it to settle arguments about who said what.
+
+In 3806 the pirate Ion cut out both reels and sold them to a Halcyon collector. The recorder had woken up some time in the 3500s and had never told anyone. It wound itself a body out of the relay's telephone cable, put on the trench coat Sunde had left in her locker, walked onto a freighter, and took its reels back from the collector's wall. The tapes hold the first word Vael ever spoke, learned from a weather report. Wiretap plays it back when someone claims Vael can't be understood.
+
+**Ties:** Took its reels back after Ion sold them; plays Vael's first word to anyone who says Vael can't be understood.
+
 ## Summit, The Highpoint Surveyor
 
 | Class | Faction | Base | Bonds |
@@ -1056,6 +1215,20 @@ Rockfall: A delayed rockfall stuns in its core and slows around it. Axe Drop: Sl
 Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does.
 
 Burst mage who lets damage build. Second Hand sets a clock on the first enemy hit, Wind Up adds time and a chime to every clock in a zone, Leap Second blinks you clear, and Midnight makes every clock in range strike at double strength.
+
+## Retrograde, The Backward Orbit
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Home | Wherever the Chronarchs send him | None yet |
+
+**In-game lore:** Retrograde takes people back from cliffs, airlocks and bad decisions, three seconds at a time. He was a ferry pilot once. Nine more seconds would have saved everyone aboard, and three is all the Chronarchs can give him.
+
+Retrograde was a ferry pilot. On October 3, 3655 he read a docking chart upside down and flew the ferry Lark into Tamarind Station. Eighty-eight people died, and nine more seconds of braking would have saved all of them. Epoch, who speaks for the Chronarchs (the first civilization, who now live on as the motion of orbits and clocks), found him in the wreck and offered to remake him. He accepted because he believed he would be sent back to fix it.
+
+The Chronarchs can turn a small thing back along its own path for three seconds and no longer, because beyond that the orbits around it start to slip. Three is not nine. Retrograde has carried out their work for 157 years, taking people back from cliffs, airlocks and bad decisions. He keeps the Lark's flight recorder on his belt and has stopped forty-one crashes with less than three seconds to spare.
+
+**Ties:** Epoch, who remade him, and the eighty-eight people of the ferry Lark.
 
 ## Bivouac, The Shelter Specialist
 
@@ -1102,3 +1275,34 @@ Jarvis was hull J-4 of the Castellan Admiralty's Shark-class, forty burrowing pu
 Jarvis woke up in the auction hangar and ran. Sharkbite chased it for nine hours through Corsa's racing tunnels and straight into the final of the 3807 Comet Cup. On the last lap he drove a harpoon through Jarvis's dorsal fin, snapped the tip off, climbed onto its back and crossed the line ahead of the whole field, Redshift included. The stewards disqualified them. Krell paid out on every bet anyway, because the crowd had never seen anything like it. Sharkbite ground the broken fin tip into a javelin head and called it the Javelin of Jarvis. Jarvis's pursuit logic, built to follow one target until the end, locked onto the robot riding it and has never let go.
 
 Now the two of them take bounties instead of debts. Sharkbite finds the target and marks it, the old notch habit turned into bite marks; when the Shark Bar fills, Jarvis surfaces and finishes the job. Strafe treats them as the only competition in Corsa worth watching. Redshift has asked for a Comet Cup rematch every year since 3807 and has been told no every year. Krell still lists Jarvis in the yard's ledger as 'on loan.'
+
+## Sapper, The Demolitionist
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Drifter | Drifter salvage yards | None yet |
+
+Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home. He was the one who walked back in to check the charges that didn't go off, and he never lost a crewmate to a late blast. He still walks in first. These days the stations shoot back.
+## Flyby, The Gravity Assist
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage / Fighter | Halcyon | Halcyon deep-space survey fleet | None yet |
+
+**In-game lore:** Flyby flew Halcyon's deep-space probes the hard way, with no fuel to spare and every course bent around a planet to steal its speed.
+
+On her last survey run she slingshot around three gas giants in eleven days and brought the probe home on fumes, a record no Halcyon pilot has matched. In a fight she does the same thing to people: she swings past, takes what she needs, and sends them where they don't want to go.
+
+## Infall, The Long Fall
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Kestrel | Ouros, over the black hole | None yet |
+
+**In-game lore:** Infall dove toward the black hole beneath Ouros for a five-day job, and her own station cut the cable. She climbed back in five days of her time; 172 years had passed for everyone else.
+
+Time runs slower close to a black hole. Ouros is built around two of them, and the Still Court (its ruling elders) sends divers down on cables to service the clocks that keep the stations in step. Infall went down on June 12, 3640 for a five-day job. On her third day the winch crew cut the cable, under orders, because her radio had begun picking up a voice. She climbed back on her suit's jets in two more days of her time. It was 3812. Everyone who had known her was dead.
+
+The voice was a distress call from the back half of the ark Constance, cut loose by the first people of Ouros in 2810 with 1,214 aboard, still falling and still alive because so little time has passed for them. The Court has denied it for a thousand years. Infall came back stretched, burning and missing nothing of her memory, and she reads the call aloud in the Court's hall every morning.
+
+**Ties:** The Still Court of Ouros denies the call she brought back.

@@ -8,7 +8,7 @@ const DASH_UNIT_GAP := 0.3
 
 ## Kinds that already shield (or give their self_shield their own way), so
 ## the generic cast-time self_shield in _apply_cast_buffs never doubles up.
-const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle"]
+const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle", "pad_down", "rendezvous", "blast_jump"]
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
@@ -55,7 +55,7 @@ static func true_hit(caster, target, amount: float, a: AbilityData) -> void:
 
 ## Returns false when a blocked hit must not apply follow-up effects.
 static func hit(caster, target, base: float, a: AbilityData) -> bool:
-	if not is_instance_valid(target):
+	if not is_instance_valid(target) or AirlockKit.blocked(caster, target):
 		return false
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null and target.is_proc_target(true) and not target.can_parry_hit(src):
@@ -87,6 +87,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> bool:
 	var parry_before: bool = target.can_parry_hit(src)
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
+	if dealt > 0 and src is Champion and src.sapper != null:
+		src.sapper.shorten(src, target)
 	Unit.pending_crit = Crits.NONE
 	if parry_before or not is_instance_valid(target) or not target.is_proc_target(true):
 		return false
@@ -102,7 +104,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> bool:
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
 		if target.cc_immune_time <= 0.0 and not target.in_stasis():
-			LoreBondsA.core_drill_stun(src, target)
+			LoreBondsW1.core_drill_stun(src, target)
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
 		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
@@ -300,12 +302,12 @@ static func _ally_extras(u, a: AbilityData) -> void:
 ## Who an ally ability lands on: the chosen ally `t`, the caster too with
 ## also_caster, and every allied champion within ally_radius of `t`.
 static func ally_recipients(caster, t, a: AbilityData) -> Array:
-	var out := [t]
+	var out := [] if AirlockKit.blocked(caster, t) else [t]
 	if a.also_caster and t != caster:
 		out.append(caster)
 	if a.ally_radius > 0.0:
 		for u in Game.units:
-			if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team) or out.has(u):
+			if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team) or out.has(u) or AirlockKit.separated(t.global_position, u.global_position):
 				continue
 			if Game.flat_dist(u.global_position, t.global_position) <= a.ally_radius + u.radius:
 				out.append(u)
@@ -327,7 +329,7 @@ static func ally_target(caster, point: Vector3, max_range: float, with_minions :
 	var best = caster
 	var best_d: float = Game.flat_dist(caster.global_position, point)
 	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.team == caster.team) or u == caster:
+		if not (is_instance_valid(u) and u.alive and u.team == caster.team) or u == caster or AirlockKit.blocked(caster, u):
 			continue
 		if not (u.is_champion or (with_minions and u is Minion)):
 			continue
@@ -358,22 +360,55 @@ const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "bur
 
 
 static func is_area_hit(a: AbilityData) -> bool:
-	return a.kind in AREA_KINDS or a.zone_radius > 0.0
+	return a.kind in AREA_KINDS or a.zone_radius > 0.0 or "area" in a.kit_flags
+
+
+static func _places_at_cursor(a: AbilityData) -> bool:
+	if a.kind == "supply_drop":
+		return not a.drop_all
+	if a.kind == "haste":
+		return a.zone_radius > 0.0
+	return "at_cursor" in a.kit_flags or TrussKit.handles(a.kind) or DroneDruidKit.is_spawn(a) or a.kind in [
+		"area", "field", "reveal", "beacon", "wall", "meridian_line", "waypoint",
+		"mirror", "dome", "delayed_shot", "lens", "cryovolcano", "dust_bank", "veil_ring", "paint"]
 
 
 ## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.
 ## Ally-only kinds need an ally in range.
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
+	if AirlockKit.doors.is_empty():
+		return _why_no_target(caster, a, point)
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = caster.global_position
+	var reason := _why_no_target(caster, a, point)
+	AirlockKit.effect_origin = previous
+	return reason
+
+
+static func _why_no_target(caster, a: AbilityData, point: Vector3) -> String:
+	if VoyagerKit.runs(caster, a):
+		var no: String = caster.kit.why_not(a, point)
+		if no != "":
+			return no
 	if a == null:
 		return "Nothing to use"
+	if a.kind in ["overpressure", "vent_drag", "outer_door"] and AirlockKit.pick(caster, point, a.cast_range) == null:
+		return "No enemy Voyager in range"
+	if not AirlockKit.doors.is_empty() and a.cast_range > 0.0 and _places_at_cursor(a):
+		var origin: Vector3 = caster.global_position
+		var ground := origin + (point - origin).limit_length(a.cast_range)
+		if AirlockKit.separated(origin, ground):
+			return "Outer Door blocks the target"
 	if a.brood_slot > 0 and a.key == "E" and DroneDruidKit.focus_target(caster, point) == null:
 		return "No enemy Voyager within 15 m"
 	if caster.get("zerus") != null:
 		var reason: String = caster.zerus.blocked(caster, a, point)
 		if reason != "":
 			return reason
-	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
+	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up() and not a.has_meta(&"tape"):
 		return "%s offline" % caster.pet_name()
+	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
+		return "No enemy Voyager in range"
 	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
 		return "No enemy in range"
 	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
@@ -384,7 +419,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No ally in range"
 	if a.kind == "belt_lend" and (ally_target(caster, point, a.cast_range) == caster or caster.get("belt") == null):
 		return "No ally in range"
-	if a.kind == "belt_grow" and caster.get("belt") == null:
+	if a.kind == "belt_grow" and caster.get("belt") == null and not a.has_meta(&"tape"):
 		return "No belt"
 	if a.kind == "quantum_pair" and CrewPassives.pair_target(caster, point, a) == null:
 		return "No ally in range"
@@ -394,6 +429,10 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No marked enemy in range"
 	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
+	if a.kind == "controlled_demolition" and SapperKit.pick(caster, point) == null:
+		return "No enemy Voyager or structure in range"
+	if a.kind in ["close_pass", "escape_velocity"] and FlybyKit.pick(caster, a, point) == null:
+		return "No enemy in range"
 	if a.kind == "drawbar" and caster.coupler.draw_pick(caster, point) == null:
 		return "No linked enemy Voyager in range"
 	if a.kind == "gather" and Pickup.near(caster.global_position, a.cast_range, ["debris"], caster).is_empty():
@@ -402,6 +441,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No mirror in range"
 	if a.kind == "mark_step" and StackMarks.nearest_marked(caster, point, a.cast_range) == null:
 		return "No marked enemy in range"
+	if a.kind == "nightfall" and a.has_meta(&"tape"):
+		return "" if not WiretapLoan.in_reach(caster, a.radius).is_empty() else "No enemy in range"
 	if a.kind == "nightfall" and StackMarks.marked_enemies(caster, caster.global_position, a.radius).is_empty():
 		return "No marked enemy in range"
 	if a.kind == "rail_slide" and Magnetize.nearest(caster, point, a.cast_range) == null:
@@ -447,6 +488,27 @@ static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_cha
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if VoyagerKit.runs(caster, a):
+		if caster.kit.recast(a, point):
+			ReactorPage.on_ability_cast(caster, a)
+			return true
+		return false
+	if a.kind in ["blast_mat", "shaped_charge"]:
+		if caster.sapper.blow(caster, a):
+			ReactorPage.on_ability_cast(caster, a)
+			caster.sapper.arm(caster)
+			return true
+		return false
+	if a.kind == "undock":
+		if caster.gemini.rejoin(caster):
+			ReactorPage.on_ability_cast(caster, a)
+			return true
+		return false
+	if a.kind == "escape_velocity":
+		if caster.flyby.recast(caster, a):
+			ReactorPage.on_ability_cast(caster, a)
+			return true
+		return false
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -803,6 +865,13 @@ const ALLY_BUFF_KINDS := ["haste", "ally_amplify", "ally_stasis", "ally_pull", "
 
 
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = caster.global_position
+	_execute(caster, a, point)
+	AirlockKit.effect_origin = previous
+
+
+static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 	a = LoreBondsA.cast_ability(caster, a, point)
 	if caster.get("zerus") != null and caster.zerus.cast(caster, a, point):
 		return
@@ -810,15 +879,31 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		Relics.on_ally_spell(caster)
 	var origin: Vector3 = caster.global_position
 	var dir := cast_direction(caster, point)
+	var facing := Vector3(sin(caster.rotation.y), 0, cos(caster.rotation.y)) if a.kind == "escape_velocity" else dir
 	caster.face_point(origin + dir)
+	if VoyagerKit.runs(caster, a):
+		caster.kit.cast(a, point, dir)
+		return
 
 	match a.kind:
+		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
+			caster.shark_kit().cast(caster, a, point)
 		"siren_pulse", "red_light", "all_hands", "red_alert":
 			KlaxonKit.execute(caster, a, point, dir)
 		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
-			caster.shark.cast(caster, a, point)
+			caster.shark_kit().cast(caster, a, point)
 		"whipcrack", "snag", "belay", "hard_over":
 			caster.hawser.cast(caster, a, dir)
+		"shaped_charge", "blast_jump", "blast_mat", "controlled_demolition":
+			caster.sapper.cast(caster, a, point, dir)
+		"splitter", "rendezvous", "crossover", "undock":
+			caster.gemini.cast(caster, a, dir)
+		"pressure_cut", "overpressure", "vent_drag", "outer_door":
+			AirlockKit.cast(caster, a, point, dir)
+		"flame_trench", "pad_down", "ignition", "go_for_launch":
+			caster.launchpad.cast(caster, a, point, dir)
+		"close_pass", "delta_v", "retroburn", "escape_velocity":
+			caster.flyby.cast(caster, a, point, dir, facing)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
 			caster.coupler.cast(caster, a, point, dir)
 		"crackline", "steam_mantle", "blowhole", "cryovolcano":
@@ -1044,6 +1129,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				reel_ally(caster, t, a)
 		"guard_allies":
 			for u in Game.units:
+				if AirlockKit.blocked(caster, u):
+					continue
 				if u == caster or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
 					continue
 				if Game.flat_dist(u.global_position, caster.global_position) > a.ally_radius + u.radius:
@@ -1092,6 +1179,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dash_to_unit(caster, t, a.speed, func(): AbilityRunner._guard_land(caster, t, a))
 		"ally_cleanse":
 			for u in Game.units:
+				if AirlockKit.blocked(caster, u):
+					continue
 				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
 					continue
 				if Game.flat_dist(u.global_position, origin) > a.radius + u.radius:
@@ -1242,6 +1331,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			supply_drop(caster, a, point)
 		"sight_boost":
 			for u in Game.units:
+				if AirlockKit.blocked(caster, u):
+					continue
 				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
 					continue
 				if u != caster and Game.flat_dist(u.global_position, caster.global_position) > a.ally_radius + u.radius:
@@ -1289,6 +1380,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if belt != null:
 				belt.grow(a.belt_shards, a.belt_radius, a.duration, a.belt_attack_gap)
 				for u in Game.units:
+					if AirlockKit.blocked(caster, u):
+						continue
 					if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team \
 							and Game.flat_dist(u.global_position, caster.global_position) <= a.belt_radius:
 						Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
@@ -1520,6 +1613,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			planet_spin(caster, a)
 		"grand_orrery":
 			for u in Game.units:
+				if AirlockKit.blocked(caster, u):
+					continue
 				if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team:
 					PlanetOrbiter.grant(caster, u, a.planets, a.duration, a)
 					Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
@@ -2092,7 +2187,7 @@ static func haste_zone(caster, origin: Vector3, dir: Vector3, point: Vector3, a:
 	var out := []
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team \
-				and Game.flat_dist(u.global_position, c) <= a.zone_radius + u.radius:
+				and not AirlockKit.separated(c, u.global_position) and Game.flat_dist(u.global_position, c) <= a.zone_radius + u.radius:
 			out.append(u)
 	var ring := AreaEffect.new()
 	ring.setup(caster, 0.0, a.zone_radius, 0.0, null)
@@ -2242,7 +2337,7 @@ static func _mark_step_land(caster, t, a: AbilityData) -> void:
 static func nightfall(caster, a: AbilityData) -> void:
 	var per := scaled_damage(caster, a)
 	var share := 0.0
-	var p = caster.data.passive if caster.get("data") != null and caster.data != null else null
+	var p = caster.rules() if caster is Champion else null
 	if p != null and p.trigger == "stack_marks":
 		share = p.amount_for(caster) / float(maxi(p.count, 1))
 	caster.set("marks_paused", true)

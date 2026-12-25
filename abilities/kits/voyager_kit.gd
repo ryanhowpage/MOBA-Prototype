@@ -1,0 +1,470 @@
+class_name VoyagerKit
+extends RefCounted
+## One Voyager's own rules, in one file: abilities/kits/<id>_kit.gd. A Voyager
+## whose file exists gets one in Champion.kit; every other Voyager has null.
+## Champion, AbilityRunner, the bots and the netcode call the methods below, so
+## a new Voyager needs no branches of its own in them. Override what the kit
+## needs. Guide with examples: docs/design/voyager-kits.md.
+##
+## The simulation hooks run on the server and offline. Online clients run only
+## the ones under "Shown on clients" (and can_use, why_not, move_locked and
+## recast_ready, which must read state that apply_public or apply_private set).
+
+const FOLDER := "res://abilities/kits/%s_kit.gd"
+
+## The Voyager this kit belongs to.
+var c: Champion
+## Set when `c` is a Wiretap playing this kit's recorded ultimate: the Voyager
+## whose kit this is. Such a guest runs the ultimate and nothing else, so every
+## part of a kit that isn't its ultimate asks is_guest() first.
+var guest_of := ""
+## A guest's ultimate as Playback plays it, and the passive its numbers are in.
+var tape: AbilityData = null
+var guest_passive: PassiveData = null
+## What Playback pays of the original's numbers. `tape` already has it applied.
+var guest_share := 1.0
+
+static var _scripts := {}
+
+
+## The kit for `owner`, or null when its Voyager has no kit file.
+static func make(owner: Champion) -> VoyagerKit:
+	var s := script_of(owner.data.id() if owner.data != null else "")
+	if s == null:
+		return null
+	var k: VoyagerKit = s.new()
+	k.c = owner
+	return k
+
+
+static func script_of(id: String) -> Script:
+	if not _scripts.has(id):
+		var path := FOLDER % id
+		_scripts[id] = load(path) if id != "" and ResourceLoader.exists(path) else null
+	return _scripts[id]
+
+
+## True when `a` is run by the kit of `who`: its kind is "kit". A kit Voyager's
+## other abilities run by their own kind, so a plain skillshot needs no code.
+static func runs(who, a: AbilityData) -> bool:
+	return who is Champion and who.kit != null and a != null and a.is_kit()
+
+
+# ----------------------------------------------------------- as a guest
+
+func is_guest() -> bool:
+	return guest_of != ""
+
+
+## The Voyager whose kit this is, which isn't `c` for a guest.
+func id() -> String:
+	return guest_of if is_guest() else c.data.id()
+
+
+## This kit's ultimate at its rank: the slot's, or a guest's copy of it.
+func ult() -> AbilityData:
+	return tape if is_guest() else c.abilities["R"]
+
+
+func passive() -> PassiveData:
+	return guest_passive if is_guest() else c.data.passive
+
+
+## True while the ultimate is still going, so Wiretap's R slot has to wait.
+func playing() -> bool:
+	return false
+
+
+## The kit that runs Voyager `id`'s rules for `c`: this one, or a guest of it.
+func as_kit(_id: String) -> VoyagerKit:
+	return self
+
+
+## Whether Wiretap holds or plays `id`'s ultimate. A guest that has to watch the
+## match ahead of its cast only does so while this is true.
+func on_tape(_id: String) -> bool:
+	return true
+
+
+## A guest's ultimate fizzled before it began: Wiretap keeps the recording.
+func put_back(_id: String) -> void:
+	pass
+
+
+## The kit with Voyager `id`'s rules on `u`, or null.
+static func of(u, id: String) -> VoyagerKit:
+	return u.kit.as_kit(id) if u is Champion and u.kit != null else null
+
+
+# ---------------------------------------------------------------- numbers
+
+## A number from the passive's kit_nums, with talents: a plain number, or
+## [base, per level after 1].
+func pnum(field: String) -> float:
+	var p: PassiveData = passive()
+	var v = p.kit_nums.get(field, 0.0)
+	var n: float = float(v[0]) + float(v[1]) * (c.level - 1) if v is Array else float(v)
+	if is_guest():
+		return n
+	for opt in c.picked_talents():
+		n += float(opt.passive_mods.get(field, 0.0))
+	return n
+
+
+## A number from ability `key` at its current rank, with talents.
+func num(key: String, field: String) -> float:
+	if is_guest():
+		return tape.num(field) if key == "R" and tape != null else 0.0
+	return c.abilities[key].num(field) if c.abilities.has(key) else 0.0
+
+
+# ----------------------------------------------------------------- casting
+
+## Runs one of the kit's abilities. `a` is at the caster's rank with talents;
+## `dir` is the flat direction to the cursor. Mana and cooldown are spent.
+func cast(_a: AbilityData, _point: Vector3, _dir: Vector3) -> void:
+	pass
+
+
+## A second press while Champion._recast_until (open_recast) is running.
+## Return false when it can't happen now; the window then stays open.
+func recast(_a: AbilityData, _point: Vector3) -> bool:
+	return false
+
+
+## True keeps the recast window open after a recast worked (several recasts).
+func keeps_recast(_a: AbilityData) -> bool:
+	return false
+
+
+## False refuses the key right now, on the server and on the client's bar.
+func can_use(_key: String, _a: AbilityData) -> bool:
+	return true
+
+
+## Why the cast can't happen at `point` ("No enemy Voyager in range"), or "".
+func why_not(_a: AbilityData, _point: Vector3) -> String:
+	return ""
+
+
+## While true the Voyager takes no orders, attacks or casts, and tick() moves
+## it (a roll, a channel). An open recast still works.
+func move_locked() -> bool:
+	return false
+
+
+## Opens `key` for a free second press for `seconds`.
+func open_recast(key: String, seconds: float) -> void:
+	c._recast_until[key] = Game.match_time + seconds
+
+
+func close_recast(key: String) -> void:
+	c._recast_until.erase(key)
+
+
+## Costs other than mana (health). Checked on clients too.
+func can_pay(_a: AbilityData) -> bool:
+	return true
+
+
+func pay(_a: AbilityData) -> void:
+	pass
+
+
+# -------------------------------------------------------------- simulation
+
+## Every simulated frame, alive or dead, before movement and attacks.
+func tick(_delta: float) -> void:
+	pass
+
+
+## False holds the next attack (reloading). It also runs on clients.
+func can_attack(_t) -> bool:
+	return true
+
+
+## The damage an attack on `t` is about to carry, before resists.
+func attack_damage(_t, dmg: float) -> float:
+	return dmg
+
+
+## The attack left (melee: is landing). Ammunition is spent here.
+func attack_released(_t) -> void:
+	pass
+
+
+## The attack landed for `amount` after resists (0 when it was parried).
+func attack_landed(_t, _amount: float) -> void:
+	pass
+
+
+## One of this Voyager's abilities hit `t`.
+func ability_hit(_t) -> void:
+	pass
+
+
+## Multiplies all damage this Voyager deals to `t`.
+func outgoing_mult(_t) -> float:
+	return 1.0
+
+
+## Changes a hit before resists and shields. Return what is left of it.
+func incoming(_src, amount: float, _kind: int) -> float:
+	return amount
+
+
+## Health was lost, after resists and shields.
+func damaged(_amount: float, _src) -> void:
+	pass
+
+
+## A hit would kill this Voyager. Return true to stay alive at 1 health.
+func survive(_killer) -> bool:
+	return false
+
+
+func died(_killer) -> void:
+	pass
+
+
+func respawned() -> void:
+	pass
+
+
+## Stunned, asleep, frightened, taunted, rooted, knocked, put in stasis, inside
+## someone (friend or enemy) or walked off by an enemy: drop channels and
+## holds. `what`: "stun", "sleep", "fright", "taunt", "root", "knock",
+## "stasis", "carry".
+func controlled(_what: String) -> void:
+	pass
+
+
+## Any unit died within the match (`by_us`: this Voyager gets the credit).
+func unit_died(_u, _killer, _by_us: bool) -> void:
+	pass
+
+
+## This Voyager got a kill or an assist on an enemy Voyager.
+func takedown(_victim) -> void:
+	pass
+
+
+## Another living Voyager cast `a` (Wiretap records ultimates).
+func voyager_cast(_who: Champion, _a: AbilityData, _point: Vector3) -> void:
+	pass
+
+
+## An allied Voyager was hit by enemy Voyager `by` (Wingman covers them).
+func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
+	pass
+
+
+## An allied Voyager's basic attack landed on enemy `target`.
+func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
+	pass
+
+
+## Multiplies walking speed.
+func move_mult() -> float:
+	return 1.0
+
+
+## Adds to the stats from items and talents ("armor", "attack_speed_pct",
+## "tenacity" and so on). Call c.recalculate_stats() when the answer changes.
+func add_stats(_b: Dictionary) -> void:
+	pass
+
+
+## Shows and plays something of the kit's own for everyone who can see it:
+## visuals/fx_kits/<id>.gd draws moment(`what`), and the sound is
+## audio/sfx/champions/<id>_<what>.wav. `key` ("Q", "W", "E", "R" or "passive")
+## picks its colors. It happens at `at`, or on `on` when no point is given.
+## `extra` may hold r, dur, n, px and pz (plain numbers).
+func moment(what: String, key: String, on = null, at := Vector3.INF, extra := {}) -> void:
+	var info := {"name": what, "key": key, "source": c, "target": on}
+	if is_guest():
+		info["id"] = guest_of
+	info.merge(extra)
+	# Seen where `on` is seen, or by sight of the spot; never through the
+	# caster, who may be in fog.
+	Game.emit_fx("kit", on, at if at.is_finite() else null, info)
+
+
+## True when our team can't see the spot where `u` is now, so a moment on them
+## won't reach us. Asked of the spot, because sight of a unit is only worked
+## out again after this tick: right after a blink they still count as seen.
+func lost_sight(u) -> bool:
+	return Game.vision != null and not Game.vision.point_seen(c.team, Vector2(u.global_position.x, u.global_position.z))
+
+
+# -------------------------------------------------------------------- bots
+
+## One decision. Return true when it cast or ordered something.
+## `ai` is the BotAI (ai.enemy, ai._enemy_valid(), ai._predict(seconds)).
+func bot(_ai, _hp_ratio: float) -> bool:
+	return false
+
+
+## A decision made before the bot thinks about anything else, also while
+## move_locked() (steering a roll, letting go early).
+func bot_urgent(_ai) -> bool:
+	return false
+
+
+# -------------------------------------------------------- shown on clients
+
+## What everyone who sees this Voyager may know, sent each snapshot. Keep it
+## small: numbers, bools and short arrays. {} sends nothing. `team` is the
+## viewer's team (-1 for spectators); never put a unit it can't see in here.
+## `id_of` turns a unit into the id clients know it by.
+func public_state(_team: int, _id_of: Callable) -> Dictionary:
+	return {}
+
+
+## The client's side of public_state. `unit_of` turns an id back into a unit
+## (or null). It gets {} once when the state stops being sent.
+func apply_public(_state: Dictionary, _unit_of: Callable) -> void:
+	pass
+
+
+## What only the owning player may know.
+func private_state() -> Dictionary:
+	return {}
+
+
+func apply_private(_state: Dictionary) -> void:
+	pass
+
+
+## Every frame wherever there is a picture: offline and on clients. Draw
+## rings, counters and trails here from the same fields apply_public sets.
+func present(_delta: float) -> void:
+	pass
+
+
+## A few words behind the name plate ("4/5"), or "".
+func plate_text() -> String:
+	return ""
+
+
+## A count for the passive's icon and the scoreboard ("37"), or "".
+func counter_text() -> String:
+	return ""
+
+
+## Words for the scoreboard in place of the class line, for both teams ("Dry
+## Spell 154 s"), or "".
+func score_text() -> String:
+	return ""
+
+
+## Health it is about to lose: the dark end of its health bars.
+func owed_health() -> float:
+	return 0.0
+
+
+## The ground shapes drawn while aiming `a`, when kit_flags can't say it. Each
+## is {"shape": "strip", "disc" or "fan", "size": Vector2(width, length), or
+## (radius, 0) for a disc, or (degrees, length) for a fan, "yaw": radians from
+## the aim, "at": meters along that direction where it starts (a disc: its
+## center, and -1 follows the cursor)}.
+static func aim_shapes(_a: AbilityData) -> Array:
+	return []
+
+
+## Builds the kit's ground object `kind` on a client (see KitZone.sync).
+static func make_zone(_kind: String) -> KitZone:
+	return KitZone.new()
+
+
+## Builds the kit's breakable object `kind` on a client (see KitProp).
+static func make_prop(_kind: String) -> KitProp:
+	return KitProp.new()
+
+
+# ---------------------------------------------------------------- tooltips
+
+## The ability's kit_text with its numbers filled in: {name} is the kit
+## number `name`, {name%} the same as a percent, and {damage}, {cooldown},
+## {cast_range} and any other AbilityData field works too. Every rank is
+## listed, the current one in brackets, unless `learned` has a talent on it.
+static func text_of(a: AbilityData, rank := 0, learned: AbilityData = null) -> String:
+	if learned != null and learned.has_meta(&"own"):
+		# A recording is in the slot; the tooltip is still Playback's.
+		learned = learned.get_meta(&"own")
+	return _fill(a.kit_text, a, rank, learned)
+
+
+## What the ability costs instead of mana ("4% Health"), or "".
+static func cost_of(a: AbilityData, rank := 0) -> String:
+	return _fill(a.cost_label, a, rank)
+
+
+static func _fill(text_in: String, a: AbilityData, rank := 0, learned: AbilityData = null) -> String:
+	var out := text_in
+	var find := RegEx.create_from_string("\\{(\\w+)(%?)\\}")
+	for m in find.search_all(text_in):
+		var field := m.get_string(1)
+		var scale := 100.0 if m.get_string(2) == "%" else 1.0
+		var shown := PackedStringArray()
+		for r in range(1, (3 if a.key == "R" else 4) + 1):
+			var at := a.at_rank(r)
+			var v: float = at.num(field) if a.kit_nums.has(field) else float(at.get(field)) if field in at else 0.0
+			var text := _short(v * scale) + m.get_string(2)
+			shown.append("[%s]" % text if r == rank else text)
+		var flat := true
+		for t in shown:
+			flat = flat and t.trim_prefix("[").trim_suffix("]") == shown[0].trim_prefix("[").trim_suffix("]")
+		if flat:
+			shown = PackedStringArray([shown[0].trim_prefix("[").trim_suffix("]")])
+		if learned != null and rank > 0:
+			var now: float = learned.num(field) if a.kit_nums.has(field) else float(learned.get(field)) if field in learned else 0.0
+			var plain := a.at_rank(rank)
+			var before: float = plain.num(field) if a.kit_nums.has(field) else float(plain.get(field)) if field in plain else 0.0
+			if not is_equal_approx(now, before):
+				shown = PackedStringArray([_short(now * scale) + m.get_string(2)])
+		out = out.replace(m.get_string(), " / ".join(shown))
+	return out
+
+
+## A passive's description with {name} and {name%} filled in from its kit_nums:
+## what it is for `champ` now, or "20 (+5 per level)" when nobody is playing it.
+static func passive_text_of(p: PassiveData, champ = null) -> String:
+	var out := p.description
+	var find := RegEx.create_from_string("\\{(\\w+)(%?)\\}")
+	for m in find.search_all(p.description):
+		var field := m.get_string(1)
+		var scale := 100.0 if m.get_string(2) == "%" else 1.0
+		var v = p.kit_nums.get(field, 0.0)
+		var text := ""
+		if champ is Champion and champ.kit != null:
+			text = _short(champ.kit.pnum(field) * scale) + m.get_string(2)
+		elif v is Array:
+			text = "%s%s (+%s%s per level)" % [_short(v[0] * scale), m.get_string(2), _short(v[1] * scale), m.get_string(2)]
+		else:
+			text = _short(v * scale) + m.get_string(2)
+		out = out.replace(m.get_string(), text)
+	return out
+
+
+static func _short(v: float) -> String:
+	return String.num(v, 2).trim_suffix(".0")
+
+
+## Tells every living Voyager's kit that `who` cast `a`.
+static func note_cast(who: Champion, a: AbilityData, point: Vector3) -> void:
+	for u in Game.units:
+		if u is Champion and u != who and u.kit != null and u.alive:
+			u.kit.voyager_cast(who, a, point)
+
+
+static func note_ally_hit(ally: Champion, by: Champion, amount: float) -> void:
+	for u in Game.units:
+		if u is Champion and u != ally and u.team == ally.team and u.kit != null and u.alive:
+			u.kit.ally_hit(ally, by, amount)
+
+
+static func note_ally_attack(ally: Champion, target, amount: float) -> void:
+	for u in Game.units:
+		if u is Champion and u != ally and u.team == ally.team and u.kit != null and u.alive:
+			u.kit.ally_attack_landed(ally, target, amount)

@@ -92,6 +92,86 @@
       "recommended": false
     }
   ],
+  "airlock": [
+    {
+      "id": "84e6978ecc2fef45",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "quantum_shiv",
+        "cycle_edge",
+        "rending_edge",
+        "arc_driver",
+        "bloodglass_edge"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "88831cd282af7a79",
+      "items": [
+        "scout_fins",
+        "ultralight_thrusters",
+        "arc_driver",
+        "armor_breaker",
+        "bloodglass_edge",
+        "quantum_shiv",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "41e45351ecd7322e",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "quantum_shiv",
+        "cycle_edge",
+        "primer_gauntlet",
+        "arc_driver",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "d3f2eadbb5d840a5",
+      "items": [
+        "scout_fins",
+        "ultralight_thrusters",
+        "arc_driver",
+        "armor_breaker",
+        "deadeye_scope",
+        "quantum_shiv",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "5aa3204d16e37ed3",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "quantum_shiv",
+        "cycle_edge",
+        "storm_bow",
+        "arc_driver",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "ba92a8c343d3aab8",
+      "items": [
+        "scout_fins",
+        "ultralight_thrusters",
+        "arc_driver",
+        "armor_breaker",
+        "slipguard_blade",
+        "quantum_shiv",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    }
+  ],
   "albedo": [
     {
       "id": "57e0423f455b1e11",
@@ -881,6 +961,86 @@
       "recommended": false
     }
   ],
+  "broadside": [
+    {
+      "id": "6eecef390a403eeb",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "armor_breaker",
+        "crimson_reaver",
+        "rending_edge",
+        "storm_bow",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a9962e9850c15377",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "cycle_edge",
+        "arc_driver",
+        "armor_breaker",
+        "rending_edge",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a8ef997cf03e9ac6",
+      "items": [
+        "duelists_blade",
+        "focus_greaves",
+        "cycle_edge",
+        "arc_driver",
+        "armor_breaker",
+        "shardglass_repeater",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "cd159dd3795db657",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "armor_breaker",
+        "deadeye_scope",
+        "rending_edge",
+        "storm_bow",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "97238b95d0ddecd6",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "armor_breaker",
+        "crimson_reaver",
+        "rending_edge",
+        "storm_bow",
+        "cutthroat_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "86f8856aa6d9b418",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "coup_blade",
+        "crimson_reaver",
+        "rending_edge",
+        "storm_bow",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    }
+  ],
   "bulkhead": [
     {
       "id": "d624f1bb65e3962d",
@@ -1604,6 +1764,84 @@
         "last_stand_aegis",
         "lifeline_rig",
         "reactive_ablative"
+      ],
+      "recommended": false
+    }
+  ],
+  "compactor": [
+    {
+      "id": "c07e5bbe4058cd89",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "colossus_frame"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "0695b342d66320fb",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "lifeline_rig",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "recovery_matrix"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "dc67d8e2aef72e5f",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "lifeline_rig",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "b056d379fb18b433",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "polarity_edge",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "88e315e38fa222c7",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "lifeline_rig",
+        "interceptor_harness",
+        "colossus_frame",
+        "gravlock_bulwark",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "957609be1028700c",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "last_stand_aegis",
+        "interceptor_harness",
+        "lattice_bastion",
+        "gravlock_bulwark",
+        "recovery_matrix"
       ],
       "recommended": false
     }
@@ -2732,6 +2970,155 @@
       "recommended": false
     }
   ],
+  "flyby": [
+    {
+      "id": "87f34d5644cc8b0a",
+      "items": [
+        "pathfinders_pouch",
+        "plated_greaves",
+        "rending_edge",
+        "bulwark_plate",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "6242d93802e9a12f",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "inertia_plating",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "e28fbbffa69d6219",
+      "items": [
+        "pathfinders_pouch",
+        "plated_greaves",
+        "crimson_scope",
+        "bulwark_plate",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "561dab49be221b20",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "quantum_shiv",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "fd4ca609a1210a5e",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "inertia_plating",
+        "slipguard_blade",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "a0fd992930c4d040",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "lifeline_rig",
+        "deadeye_scope",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    }
+  ],
+  "gemini": [
+    {
+      "id": "8bcf21942863a56b",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "storm_bow",
+        "armor_breaker",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "09ee775b91908402",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "crimson_reaver",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "faraday_shroud"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "32806960221c4ede",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "riot_gauntlet",
+        "armor_breaker",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "0e7f378e375db007",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "slipguard_blade",
+        "armor_breaker",
+        "last_stand_aegis",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7a735b067a41a9bb",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "reaper_coil",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "5872df25c148b27c",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "cycle_edge",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "faraday_shroud"
+      ],
+      "recommended": false
+    }
+  ],
   "geyser": [
     {
       "id": "5341a4d11cbfc76c",
@@ -3300,6 +3687,96 @@
       "recommended": false
     }
   ],
+  "infall": [
+    {
+      "id": "f3c725c8db664138",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "scorch_mantle",
+        "leech_core",
+        "thermite_codex",
+        "blazing_codex",
+        "hardlight_cocoon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "faebf4c040ec911e",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "leech_furnace",
+        "last_stand_aegis",
+        "scorch_mantle",
+        "recovery_matrix",
+        "frostbound_hull"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "80880c95803d22ac",
+      "items": [
+        "overcharge_greaves",
+        "blazing_codex",
+        "pyre_matrix",
+        "leech_core",
+        "chrono_charm",
+        "staticbloom_mantle"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "195baee385419775",
+      "items": [
+        "iron_buckler",
+        "roaming_greaves",
+        "leech_furnace",
+        "overflow_vessel",
+        "scorch_mantle",
+        "recovery_matrix",
+        "frostbound_hull"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "514f7dd4ab20e171",
+      "items": [
+        "overcharge_greaves",
+        "blazing_codex",
+        "pyre_matrix",
+        "leech_core",
+        "clarity_relay",
+        "staticbloom_mantle"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "1d330d4c4810a8d9",
+      "items": [
+        "overcharge_greaves",
+        "harmonic_conduit",
+        "pyre_matrix",
+        "leech_core",
+        "chrono_charm",
+        "staticbloom_mantle"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "a0024e60cd9d8970",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "scorch_mantle",
+        "leech_core",
+        "thermite_codex",
+        "blazing_codex",
+        "umbral_lens"
+      ],
+      "recommended": false
+    }
+  ],
   "ion": [
     {
       "id": "3b6fa6117d2fb5cb",
@@ -3737,6 +4214,99 @@
       "recommended": true
     }
   ],
+  "knell": [
+    {
+      "id": "daddc32ee97a8b49",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "chrono_charm",
+        "wellspring_orb",
+        "sanctum_lens",
+        "last_stand_aegis",
+        "mender_pylon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "870e03047f1ab0c8",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "blazing_codex",
+        "chrono_charm",
+        "coolant_halo",
+        "signal_jammer",
+        "nebula_veil"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "9290badb5ba13f1e",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "chrono_charm",
+        "wellspring_orb",
+        "stasis_projector"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "68dfa255288c5ff9",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "chrono_charm",
+        "leech_core",
+        "stasis_projector"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "6c4dfc3bef6e8caf",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "chrono_charm",
+        "wellspring_orb",
+        "umbral_lens",
+        "last_stand_aegis",
+        "mender_pylon"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "18a9d9f6aec0a918",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "chrono_charm",
+        "wellspring_orb",
+        "zenith_orb"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "9ffaa376bdc48c19",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "blazing_codex",
+        "leech_core",
+        "coolant_halo",
+        "signal_jammer",
+        "nebula_veil"
+      ],
+      "recommended": false
+    }
+  ],
   "lagrange": [
     {
       "id": "8be96d51a8da61b2",
@@ -3826,6 +4396,84 @@
         "snare_dynamo",
         "pyre_matrix",
         "inertia_plating"
+      ],
+      "recommended": false
+    }
+  ],
+  "launchpad": [
+    {
+      "id": "5f4f02ad23aef114",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "b011cdbafbb261e9",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "unyielding_core",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "55b1a2fe5749e0fc",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "static_primer",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "76a8d6ee3d046af6",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "mask_of_marples",
+        "unyielding_core",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7ca217077b64c43c",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "reservoir_plating",
+        "charge_beacon",
+        "lattice_bastion"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "6ca16e41c5c130c0",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "surge_bracer",
+        "charge_beacon",
+        "lattice_bastion"
       ],
       "recommended": false
     }
@@ -4144,6 +4792,166 @@
         "thermite_codex",
         "zenith_orb",
         "resonant_chime"
+      ],
+      "recommended": false
+    }
+  ],
+  "matriarch": [
+    {
+      "id": "89927d8d92e2fead",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "unyielding_core",
+        "colossus_frame"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "c1ad2a318fbfd788",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "charge_beacon",
+        "inertia_plating",
+        "lifeline_rig",
+        "gravlock_bulwark",
+        "reactive_ablative"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a30a0f2a94f9fce9",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "unyielding_core",
+        "quench_anchor"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "b6f28f171b986f04",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "unyielding_core",
+        "razorwire_plating"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "e00eef183e46cc49",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "charge_beacon",
+        "rustbloom_plating",
+        "lifeline_rig",
+        "gravlock_bulwark",
+        "reactive_ablative"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "c2a4a6cb203a46b7",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "leech_furnace",
+        "slipstream_mantle",
+        "colossus_frame"
+      ],
+      "recommended": false
+    }
+  ],
+  "maser": [
+    {
+      "id": "170a95c82fdd4168",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "storm_bow",
+        "codito_cloak",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "b79e7e6cb64cfea7",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "void_siphon",
+        "chrono_charm",
+        "pulsar_focus",
+        "arc_cartridge"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "1e68ba4f4ecf3a84",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "surge_bracer",
+        "codito_cloak",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "ccde391f179c2ad6",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "riot_gauntlet",
+        "codito_cloak",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "c4bb44c18e00f952",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "storm_bow",
+        "hardlight_cocoon",
+        "crimson_reaver",
+        "arc_cartridge",
+        "bloodglass_edge"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "8a3514689ff4635e",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "void_siphon",
+        "chrono_charm",
+        "pulsar_focus",
+        "leech_core"
       ],
       "recommended": false
     }
@@ -5404,6 +6212,86 @@
       "recommended": false
     }
   ],
+  "retrograde": [
+    {
+      "id": "9e19f8f378f5c3a3",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "nightfall_shard",
+        "zerus_blade",
+        "fracture_emitter",
+        "umbral_lens",
+        "void_siphon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "1b9896b54c104905",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "static_primer",
+        "leech_core",
+        "chrono_charm",
+        "last_stand_aegis",
+        "thermite_codex"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "23beb108a11ca765",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "static_primer",
+        "surge_bracer",
+        "chrono_charm",
+        "last_stand_aegis",
+        "thermite_codex"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "9e04af21fd1653b7",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "void_siphon",
+        "leech_core",
+        "chrono_charm",
+        "last_stand_aegis",
+        "thermite_codex"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "75df506a8eb535e0",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "static_primer",
+        "leech_core",
+        "chrono_charm",
+        "last_stand_aegis",
+        "scorch_mantle"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "e386c0448c50feb0",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "nightfall_shard",
+        "clarity_relay",
+        "fracture_emitter",
+        "umbral_lens",
+        "void_siphon"
+      ],
+      "recommended": false
+    }
+  ],
   "rime": [
     {
       "id": "8b490e9993bd311a",
@@ -5985,6 +6873,80 @@
       "recommended": false
     }
   ],
+  "sapper": [
+    {
+      "id": "0b761e2cb4f4aaf4",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "crimson_reaver",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "armor_breaker"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "67f740746964f311",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "abcaae4d44f1773a",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "rending_edge",
+        "crimson_reaver",
+        "polarity_edge",
+        "primer_gauntlet",
+        "armor_breaker"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "2ecafd481792cb60",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "storm_bow",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "aeb11ee4e289d6f3",
+      "items": [
+        "duelists_blade",
+        "fleet_greaves",
+        "coup_blade",
+        "crimson_reaver",
+        "riot_gauntlet",
+        "primer_gauntlet",
+        "armor_breaker"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "35ef0cf618b5a364",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "slipguard_blade"
+      ],
+      "recommended": false
+    }
+  ],
   "sharkbite": [
     {
       "id": "2f3097018c0849f2",
@@ -6367,6 +7329,86 @@
       "recommended": false
     }
   ],
+  "stoker": [
+    {
+      "id": "27a01f3c1350e9cd",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "static_primer",
+        "chrono_charm",
+        "signal_jammer",
+        "thermite_codex",
+        "nebula_veil"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "2a4d5e962319d89f",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "lifeline_rig",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "gravlock_bulwark",
+        "colossus_frame"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "e188f522b30b4dd1",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "static_primer",
+        "chrono_charm",
+        "signal_jammer",
+        "thermite_codex",
+        "wellspring_orb"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7d8dced0fe3b7432",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "static_primer",
+        "chrono_charm",
+        "signal_jammer",
+        "sanctum_lens",
+        "nebula_veil"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "7f33a533a0caf0ec",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "lifeline_rig",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "gravlock_bulwark",
+        "coolant_halo"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "aabbca7fe5690fbf",
+      "items": [
+        "leech_coil",
+        "focus_greaves",
+        "pulsar_focus",
+        "chrono_charm",
+        "signal_jammer",
+        "thermite_codex",
+        "nebula_veil"
+      ],
+      "recommended": false
+    }
+  ],
   "stowaway": [
     {
       "id": "2b73807250da367d",
@@ -6693,6 +7735,166 @@
         "armor_breaker",
         "last_stand_aegis",
         "spin_up_barrel"
+      ],
+      "recommended": false
+    }
+  ],
+  "tardigrade": [
+    {
+      "id": "d3923053e4f6cb0c",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "lifeline_rig",
+        "frostbound_hull",
+        "recovery_matrix"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "bbdc36061bff457d",
+      "items": [
+        "duelists_blade",
+        "plated_greaves",
+        "rending_edge",
+        "riot_gauntlet",
+        "leech_furnace",
+        "pursuit_servos",
+        "unyielding_core"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "fd395b28419762aa",
+      "items": [
+        "duelists_blade",
+        "plated_greaves",
+        "rending_edge",
+        "riot_gauntlet",
+        "sword_of_snow",
+        "pursuit_servos",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "1d5dd5b55bd567c9",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "rending_edge",
+        "lifeline_rig",
+        "frostbound_hull",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "192594a33454d7bb",
+      "items": [
+        "duelists_blade",
+        "plated_greaves",
+        "rending_edge",
+        "riot_gauntlet",
+        "leech_furnace",
+        "pursuit_servos",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "be8c39b8ac4d1513",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "lifeline_rig",
+        "sword_of_snow",
+        "recovery_matrix"
+      ],
+      "recommended": false
+    }
+  ],
+  "torpor": [
+    {
+      "id": "f88bed9141d034d8",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "blazing_codex",
+        "couriers_halo",
+        "signal_jammer"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "8b4c00c3e1bbfb87",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "zenith_orb",
+        "signal_jammer",
+        "nebula_veil",
+        "hardlight_cocoon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "d53de7d80e2c7b0e",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "zenith_orb",
+        "signal_jammer",
+        "arc_cartridge",
+        "hardlight_cocoon"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "65d1c52a4b1c037f",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "fracture_emitter",
+        "couriers_halo",
+        "signal_jammer"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "84edd2aacd52e921",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "blazing_codex",
+        "ion_lance",
+        "signal_jammer"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "6040d8a306e51c12",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "blazing_codex",
+        "coolant_halo",
+        "signal_jammer"
       ],
       "recommended": false
     }
@@ -7323,6 +8525,179 @@
         "blazing_codex",
         "thermite_codex",
         "ion_lance"
+      ],
+      "recommended": false
+    }
+  ],
+  "wingman": [
+    {
+      "id": "a567a64ed91c41de",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "couriers_halo",
+        "chrono_charm",
+        "amplifier_array",
+        "mask_of_marples"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "b9a7265d4c85e826",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "zenith_orb",
+        "signal_jammer",
+        "pulsar_focus",
+        "codito_cloak",
+        "umbral_lens"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "a56158ebc6adb050",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "couriers_halo",
+        "chrono_charm",
+        "amplifier_array",
+        "fracture_emitter"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "b3765282056d4a54",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "zenith_orb",
+        "signal_jammer",
+        "pulsar_focus",
+        "arc_cartridge",
+        "umbral_lens"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "01f9e9c8521c5152",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "couriers_halo",
+        "chrono_charm",
+        "nova_lattice",
+        "mask_of_marples"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "0a3e644ec9e14665",
+      "items": [
+        "medic_satchel",
+        "focus_greaves",
+        "stasis_projector",
+        "nebula_veil",
+        "chrono_charm",
+        "amplifier_array",
+        "mask_of_marples"
+      ],
+      "recommended": false
+    }
+  ],
+  "wiretap": [
+    {
+      "id": "c08cd2be3ade04f6",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "blazing_codex",
+        "nightfall_shard",
+        "chrono_charm",
+        "fracture_emitter",
+        "hardlight_cocoon"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "9dbb7f31b1064313",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "chrono_charm",
+        "lifeline_rig",
+        "pyre_matrix",
+        "blazing_codex",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "d94e89772e253f8b",
+      "items": [
+        "pathfinders_pouch",
+        "focus_greaves",
+        "starlight_censer",
+        "signal_jammer",
+        "chrono_charm",
+        "clarity_relay",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "f9f5745817ede4ac",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "clarity_relay",
+        "nightfall_shard",
+        "chrono_charm",
+        "fracture_emitter",
+        "hardlight_cocoon"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "140410d230bf338c",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "chrono_charm",
+        "lifeline_rig",
+        "pyre_matrix",
+        "blazing_codex",
+        "leech_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "6ff8e7b08c3692d2",
+      "items": [
+        "leech_coil",
+        "overcharge_greaves",
+        "chrono_charm",
+        "lifeline_rig",
+        "pyre_matrix",
+        "wellspring_orb",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "bbd109b4875e9db9",
+      "items": [
+        "apprentice_tome",
+        "focus_greaves",
+        "blazing_codex",
+        "nightfall_shard",
+        "pyre_matrix",
+        "fracture_emitter",
+        "hardlight_cocoon"
       ],
       "recommended": false
     }

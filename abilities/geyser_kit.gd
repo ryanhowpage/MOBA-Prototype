@@ -14,7 +14,7 @@ func try_knockup(c, target: Unit, duration: float, source: String, ring_hits := 
 		return false
 	var id := target.get_instance_id()
 	var now := Game.match_time
-	var caps = c.data.passive
+	var caps = c.rules()
 	if source == "crust" and now - float(crust_at.get(id, -INF)) < caps.crust_cap_s:
 		return false
 	if source == "ring" and ring_hits.get(id, 0) >= caps.ring_cap:
@@ -67,6 +67,8 @@ func warning(c, pos: Vector3, radius: float, delay: float, style: String) -> voi
 	Game.world.add_child(area)
 
 func crack(c, pos: Vector3) -> void:
+	if c.is_borrower():
+		return
 	var delay: float = c.passive_value("crack_delay")
 	var r: float = c.data.passive.crust_radius
 	warning(c, pos, r, delay, "passive:geyser")
@@ -79,7 +81,7 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var pos := origin + (point - origin).limit_length(a.cast_range)
 	match a.kind:
 		"crackline":
-			pos = origin + dir * a.cast_range
+			pos = AirlockKit.clip(origin, origin + dir * a.cast_range)
 			queue_event("line", a.delay, pos, {"start": origin, "ability": a})
 			fx(c, "line", pos, {"dur": a.delay, "r": a.width, "sx": origin.x, "sz": origin.z})
 		"steam_mantle":
@@ -115,7 +117,7 @@ func landed(c) -> void:
 func nearby(c, pos: Vector3, radius: float) -> Array:
 	var out := []
 	for u in Game.enemies_of(c.team):
-		if u.targetable and not u.is_structure and not u.is_ward and Game.flat_dist(u.global_position, pos) <= radius:
+		if u.targetable and not u.is_structure and not u.is_ward and not AirlockKit.separated(pos, u.global_position) and Game.flat_dist(u.global_position, pos) <= radius:
 			out.append(u)
 	return out
 
@@ -129,7 +131,7 @@ func damage(c, u, a: AbilityData, mult := 1.0) -> bool:
 
 func prune_history(c) -> void:
 	var now := Game.match_time
-	var caps = c.data.passive
+	var caps = c.rules()
 	for id in recent.keys():
 		if recent[id].is_empty() or now - float(recent[id].back().at) >= caps.window_s:
 			recent.erase(id)
@@ -164,6 +166,10 @@ func tick(c, delta: float) -> void:
 		resolve(c, event)
 
 func resolve(c, event: Dictionary) -> void:
+	var origin: Vector3 = event.get("start", event.pos)
+	AirlockKit.at_origin(origin, _erupt.bind(c, event))
+
+func _erupt(c, event: Dictionary) -> void:
 	var pos: Vector3 = event.pos
 	var a: AbilityData = event.get("ability")
 	match event.kind:
@@ -183,12 +189,14 @@ func resolve(c, event: Dictionary) -> void:
 				try_knockup(c, u, p.crust_knockup, "crust")
 		"line":
 			fx(c, "line_erupt", pos, {"r": a.width, "sx": event.start.x, "sz": event.start.z})
-			var axis: Vector3 = event.start.direction_to(pos)
-			for u in nearby(c, event.start, a.cast_range + a.width):
+			var end := AirlockKit.clip(event.start, pos)
+			var axis: Vector3 = event.start.direction_to(end)
+			var length := Game.flat_dist(event.start, end)
+			for u in nearby(c, event.start, length + a.width):
 				var p: Vector3 = u.global_position
 				p.y = pos.y
 				var along := axis.dot(p - Vector3(event.start))
-				if along >= 0.0 and along <= a.cast_range and p.distance_to(event.start + axis * along) <= a.width * 0.5:
+				if along >= 0.0 and along <= length and p.distance_to(event.start + axis * along) <= a.width * 0.5:
 					if damage(c, u, a):
 						try_knockup(c, u, a.geyser_knockup, "line")
 		"ring":

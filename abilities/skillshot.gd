@@ -49,8 +49,8 @@ var _fetch_partner: WeakRef
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
 	ability = ab
-	if c is Champion and c.shark != null and ab != null and ab.kind in ["javelin_of_jarvis", "blood_trail"]:
-		_shark_life = c.shark.life
+	if c is Champion and c.shark_kit() != null and ab != null and ab.kind in ["javelin_of_jarvis", "blood_trail"]:
+		_shark_life = c.shark_kit().life
 	caster = c
 	team = c.team
 	dir = d
@@ -89,12 +89,20 @@ func _dress() -> void:
 
 
 func _process(delta: float) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_advance_shot(delta)
+	AirlockKit.effect_origin = previous
+
+
+func _advance_shot(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
 	var hitch := ability != null and ability.kind == "hitch_chain"
 	var shark_shot := ability != null and ability.kind in ["blood_trail", "javelin_of_jarvis"]
 	var snag := ability != null and ability.kind == "snag"
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
+	var splitter := ability != null and ability.kind == "splitter"
 	var pin_down := ability != null and ability.kind == "pin_down"
 	var candidates: Array = []
 	var strict_range := ability != null and ability.strict_shot_range
@@ -103,10 +111,15 @@ func _process(delta: float) -> void:
 	var fetching: bool = is_instance_valid(fetch_ally) and fetch_ally.alive
 	if _pinned != null:
 		step = minf(step, _pin_left)
-	elif hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
+	elif splitter or hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
+	var end := before + dir * step
+	var clipped := AirlockKit.clip(before, end)
+	var hit_door := not clipped.is_equal_approx(end)
+	if hit_door:
+		step = before.distance_to(clipped)
 	# Pinned travel checks contacts later, after shields and barriers.
-	var sweep := hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot
+	var sweep := splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot
 	if not visual_only and (_pinned == null or sweep):
 		candidates = Game.enemies_of(team)
 		# Sail Shot (Vela): falloff goes by order along the shot, so enemies
@@ -141,6 +154,9 @@ func _process(delta: float) -> void:
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
 	if _pinned != null:
+		if hit_door:
+			_pin(_pinned, null)
+			return
 		_pin_step(before, step)
 		return
 	for e in candidates:
@@ -187,7 +203,7 @@ func _process(delta: float) -> void:
 				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
 			var landed := true
 			if shark_shot and _shark_owner_valid():
-				caster.shark.shot_hit(caster, e, ability, dmg, global_position)
+				caster.shark_kit().shot_hit(caster, e, ability, dmg, global_position)
 			elif snag and _snag_owner != null and is_instance_valid(caster) and _snag_owner.get_ref() == caster and caster.hawser.shot_serial == _snag_serial:
 				caster.hawser.snag_hit(caster, e, _traveled, dmg, ability)
 			else:
@@ -226,7 +242,7 @@ func _process(delta: float) -> void:
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
 		_done()
 		return
-	if _traveled >= max_range:
+	if hit_door or _traveled >= max_range:
 		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
 			caster.shark.stick(caster, null, global_position, ability.duration)
 		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
@@ -236,7 +252,7 @@ func _process(delta: float) -> void:
 
 
 func _shark_owner_valid() -> bool:
-	return not _reflected and is_instance_valid(caster) and caster is Champion and caster.shark != null and caster.alive and caster.shark.life == _shark_life
+	return not _reflected and is_instance_valid(caster) and caster is Champion and caster.shark_kit() != null and caster.alive and caster.shark_kit().life == _shark_life
 
 
 ## Order contacts by entry along this frame's segment. Hook lunges stop on

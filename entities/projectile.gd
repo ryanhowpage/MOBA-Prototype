@@ -13,7 +13,10 @@ var damage_type := Unit.DMG_KINETIC
 ## The attack was a critical hit (rolled when it was fired; damage already
 ## includes the multiplier).
 var crit := false
+## Landing passive captured when this attack was released.
+var pad_slow: PassiveData
 ## A second round deals damage without repeating attack callbacks.
+var gemini_attack: Dictionary = {}
 var follow_up := false
 var speed := 20.0
 var color := Color.WHITE
@@ -28,6 +31,8 @@ var strafe_true_shot := false
 ## so a shot that fizzles or hits a barrier takes its on-hit with it.
 var empower_ability: AbilityData = null
 var charged_bonus := 0.0
+## Fired into a zone that throws attacks off (KitZone.throws_off): no damage.
+var lost := false
 var visual_only := false
 ## Online: the server says an enemy Oort's belt stopped this drawn attack.
 var belt_stopped := false
@@ -231,6 +236,13 @@ func _pose_minion_shot(to: Vector3, d: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_advance_shot(delta)
+	AirlockKit.effect_origin = previous
+
+
+func _advance_shot(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive or (follow_up and not target.targetable):
 		queue_free()
 		return
@@ -239,9 +251,12 @@ func _process(delta: float) -> void:
 	var d := to.length()
 	var step := speed * delta
 	var landing := d <= step + HIT_MARGIN
+	var next := aim if landing else global_position.move_toward(aim, step)
+	if not AirlockKit.clip(global_position, next).is_equal_approx(next):
+		queue_free()
+		return
 	# An enemy Oort's orbiting shard stops a Voyager's attack (and breaks).
 	if not OrbitBelt.belts.is_empty():
-		var next := aim if landing else global_position + to / d * step
 		if (belt_stopped and OrbitBelt.stops_drawn(target, global_position, next)) if visual_only \
 				else OrbitBelt.blocks_attack(source, target, global_position, next):
 			queue_free()
@@ -266,7 +281,7 @@ func _process(delta: float) -> void:
 				StrafeGuns.hit(_visual, GunShots.landing(_visual.global_position, target), to)
 		elif _look == "bolt" and AbilityFx.enabled() and Game.world != null and AbilityFx.viewer_sees(target):
 			NpcFx.hit(Game.world, target.global_position, color, 0.5 + 0.1 * maxi(ramp_stage, 0))
-		if visual_only:
+		if visual_only or lost:
 			queue_free()
 			return
 		var src = source if (source != null and is_instance_valid(source)) else null
@@ -282,6 +297,10 @@ func _process(delta: float) -> void:
 			if charged_bonus > 0.0 and src is Champion:
 				src._charged_bonus = charged_bonus
 			src._on_attack_landed(target, dealt)
+			if not gemini_attack.is_empty():
+				GeminiKit.landed(src, target, gemini_attack)
+			if pad_slow != null and dealt > 0.0:
+				LaunchpadKit.passive_slow(src, target, pad_slow)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():

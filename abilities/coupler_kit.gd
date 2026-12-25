@@ -60,7 +60,7 @@ static func direct_owners(u) -> Dictionary:
 		c.coupler.prune(c, 0.0)
 		for link in links_of(c):
 			var partner = link.b if link.a == u else (link.a if link.b == u else null)
-			if partner != null and (not by_partner.has(partner) or c.passive_value("amount") > by_partner[partner].passive_value("amount")):
+			if partner != null and (not by_partner.has(partner) or c.rule("amount") > by_partner[partner].rule("amount")):
 				by_partner[partner] = c
 	return by_partner
 
@@ -75,7 +75,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 		var c = owners[partner]
 		if not eligible(partner) or not is_instance_valid(c):
 			continue
-		var duration: float = seconds * c.passive_value("amount")
+		var duration: float = seconds * c.rule("amount")
 		var applied := true
 		partner.coupler_copying = true
 		match effect:

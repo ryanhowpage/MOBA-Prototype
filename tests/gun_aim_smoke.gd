@@ -34,6 +34,9 @@ func _ready() -> void:
 		var m := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
 		add_child(m)
 		_check(m.gun_aim != null, "%s has its gun aim" % id)
+		# A form that puts the gun away (Gemini's Near) has no aim to check.
+		if GunAim.ROWS[id].has("when"):
+			m.set(GunAim.ROWS[id].when, true)
 		if m.gun_aim != null:
 			_run(m, id)
 			_down(m, id)

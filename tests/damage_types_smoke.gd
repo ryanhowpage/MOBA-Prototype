@@ -16,7 +16,12 @@ extends Node
 
 # Approved Zerus design v2 gives this Mage/Assassin hybrid Assassin resist growth.
 ## Klaxon (Engage/Tank) keeps the approved design PDF's 33 +2.0 (between the two classes).
-const VOYAGER_RESIST := {"Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25], "Klaxon": [33.0, 2.0]}
+const VOYAGER_RESIST := {"Gemini": [30.0, 1.4], "Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25], "Sharkbite": [30.0, 1.25], "Klaxon": [33.0, 2.0], "Flyby": [32.0, 1.6],
+	# Batch 12, from the approved designs.
+	"Compactor": [31.0, 1.9], "Matriarch": [34.0, 2.1], "Wingman": [30.0, 1.5], "Torpor": [32.0, 1.6],
+	"Maser": [30.0, 1.1], "Retrograde": [32.0, 1.3], "Infall": [33.0, 1.4], "Stoker": [32.0, 1.6]}
+## Energy by design although their KIN ratio is the higher one.
+const ENERGY_BY_DESIGN := ["Long Pulse"]
 const CLASS_RESIST := {
 	"Tank": [32.0, 2.0], "Engage": [32.0, 1.75], "Fighter": [32.0, 1.5],
 	"Warden": [30.0, 1.75], "Assassin": [30.0, 1.25], "Mage": [30.0, 1.0],
@@ -66,10 +71,10 @@ func _run() -> void:
 func _pace_only(a: AbilityData) -> bool:
 	return a.pace_ratio > 0.0 and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
 
-## Scales with bonus health alone (Geyser): no KIN or NRG ratio to infer a
-## type from, so the data's own tag stands (energy, by design).
+## Scales with health alone (Geyser, Matriarch): no KIN or NRG ratio to infer
+## a type from, so the data's own tag stands (energy, by design).
 func _health_only(a: AbilityData) -> bool:
-	return a.bonus_hp_damage > 0.0 and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
+	return (a.bonus_hp_damage > 0.0 or a.max_hp_ratio > 0.0) and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
 
 ## Flat damage with no ratio at all in a kit whose other damage is all energy
 ## (Bivouac's Bounce, Ferrite's Rail Slide): energy, like the rest of the kit.
@@ -92,7 +97,7 @@ func _check_data() -> void:
 				continue
 			if a.damage_type == "auto":
 				untagged.append(a.display_name)
-			elif a.damage_type != "true" and not _pace_only(a) and not _health_only(a) and not _flat_in_energy_kit(a, d) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
+			elif a.damage_type != "true" and not a.display_name in ENERGY_BY_DESIGN and not _pace_only(a) and not _health_only(a) and not _flat_in_energy_kit(a, d) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
 				wrong.append(a.display_name)
 		var p: PassiveData = d.passive
 		if p != null and p.effect == "bonus_damage" and p.damage_type == "auto":

@@ -100,10 +100,14 @@ var _server_windup_usec := 0
 ## Effect keys of casts we already drew ourselves -> when to stop expecting
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
+var _sapper_recast_guard := {}
 var _snag_prediction_until := 0.0
 ## Swings we already played the attack sound for -> when to stop expecting
 ## the server's echo of each (usec); see consume_attack_echo.
 var _attack_echoes: Array = []
+## The server's swing came first, so the one we are winding up was already
+## heard and drawn: finish it in silence.
+var _swing_heard := false
 ## Until when a Hot Mags we cast counts as on without the server's word (usec).
 var _hot_mags_expected_usec := 0
 
@@ -142,6 +146,9 @@ func _measure_server_period() -> void:
 		var gap := (now - _server_windup_usec) / 1000000.0
 		if _server_windup_usec > 0 and gap > 0.15 and gap < 3.0:
 			_server_period = gap if _server_period <= 0.0 else lerpf(_server_period, gap, 0.5)
+		elif gap >= 3.0:
+			# After a break the old cadence may be from a buff long gone.
+			_server_period = 0.0
 		_server_windup_usec = now
 	_server_winding = winding
 
@@ -158,7 +165,7 @@ func _attack_period() -> float:
 ## Starts or advances the predicted wind-up (see _pred_windup). Swings come
 ## no faster than our attack speed allows, as on the server.
 func _predict_windup(delta: float) -> void:
-	if knocked:
+	if knocked or pad_locked():
 		_cancel_predicted_swing()
 		return
 	if _pred_windup >= 0.0:
@@ -167,7 +174,7 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
-			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self):
+			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self) and not _swing_heard:
 				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
@@ -176,13 +183,14 @@ func _predict_windup(delta: float) -> void:
 				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
 		return
 	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \
-			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target):
+			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target) or not attack_ready(attack_target):
 		return
 	var period := _attack_period()
 	var now := Time.get_ticks_usec()
 	if now - _pred_started_usec < int(period * 1000000.0):
 		return
 	_pred_started_usec = now
+	_swing_heard = false
 	_pred_windup = period * windup_fraction
 	face_point(attack_target.global_position)
 	_faced_usec = now
@@ -266,6 +274,13 @@ func consume_attack_echo() -> bool:
 	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
 		_attack_echoes.pop_front()
 	if _attack_echoes.is_empty():
+		# Not one of ours yet: the server is ahead of us (it picked the target
+		# itself, our dash ended later here, or the connection is very quick).
+		# A swing we are winding up is this one, and our next one waits as long
+		# as the server's.
+		if not StrafeKit.owns(self):
+			_swing_heard = _pred_windup >= 0.0
+			_pred_started_usec = now - int((_attack_period() * windup_fraction + net.round_trip_ms() / 2000.0) * 1000000.0)
 		return false
 	_attack_echoes.pop_front()
 	return true
@@ -319,7 +334,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
+	return pad_locked() or carry != null or fright_time > 0.0 or stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -352,7 +367,7 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if stow_left > 0.0:
+	if pad_locked() or stow_left > 0.0:
 		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
@@ -391,7 +406,7 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
-	if stow_left > 0.0:
+	if pad_locked() or stow_left > 0.0:
 		return
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
@@ -421,7 +436,7 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
-	if stow_left > 0.0:
+	if pad_locked() or stow_left > 0.0:
 		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
@@ -499,6 +514,8 @@ func _clear_stop_intent() -> void:
 
 
 func stop() -> void:
+	if pad_locked():
+		return
 	_clear_stop_intent()
 	if net != null:
 		net.send_stop()
@@ -552,6 +569,10 @@ func pending_charge_keys(ack: int) -> Dictionary:
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
+	if can_leave_carry() or _kit_recast_open(key):
+		# Let out, or a kit's second press: the server draws what happens.
+		net.send_cast(key, target_point)
+		return true
 	_cancel_predicted_swing()
 	var surfacing := shark != null and shark.ready_to_surface(self)
 	var a: AbilityData = inactive_abilities[key] if surfacing else abilities.get(key)
@@ -585,8 +606,15 @@ func cast(key: String, target_point: Vector3) -> bool:
 		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
 		_send_predicted_cast(key, target_point, shift_request, pending)
+	if a.kind in ["shaped_charge", "blast_mat"]:
+		_sapper_recast_guard[key] = Time.get_ticks_usec() + int((wait + net.round_trip_ms() / 1000.0 + 0.25) * 1000000)
+	if recasting and a.kind in ["shaped_charge", "blast_mat", "escape_velocity"]:
+		_recast_until.erase(key)
+		return true
 	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis", "breakout"]):
 		return true # The server sends the form change or recast effect.
+	if recasting and a.kind == "undock":
+		return true # Rejoin: the server sends the blink; R's cooldown keeps running.
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
@@ -723,6 +751,8 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	elif a.kind != "snag" and not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
+	if a.kind in ["shaped_charge", "blast_mat"]:
+		_recast_until[key] = Game.match_time + a.recast_window
 	if a.kind == "paint" and a.recast_window > 0.0:
 		# Paint: open the recast window now; the server's private state corrects it.
 		if _recast_until.get(key, 0.0) <= Game.match_time:
@@ -748,6 +778,17 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	if AbilityFx.enabled():
 		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
 		FxDirector.play(ev, true)  # The model already posed above.
+
+
+func sync_sapper_recast(key: String, until: float) -> void:
+	# A snapshot emitted before the order can otherwise undo either tap.
+	if _sapper_recast_guard.get(key, 0) > Time.get_ticks_usec():
+		return
+	_sapper_recast_guard.erase(key)
+	if until > Game.match_time:
+		_recast_until[key] = until
+	else:
+		_recast_until.erase(key)
 
 
 func use_active(index: int, target_point: Vector3) -> bool:
@@ -890,6 +931,8 @@ func order_pick_relic(index: int) -> bool:
 
 
 func start_recall() -> void:
+	if pad_locked():
+		return
 	if alive and not is_recalling():
 		_clear_stop_intent()
 		net.send_recall()
@@ -898,6 +941,8 @@ func start_recall() -> void:
 ## T then a click (5v5): base teleport to the destination nearest `p`. The
 ## server checks it and answers with a notice if it didn't start.
 func order_base_teleport(p: Vector3) -> void:
+	if pad_locked():
+		return
 	if alive:
 		_clear_stop_intent()
 		net.send_base_teleport(p)
@@ -906,6 +951,8 @@ func order_base_teleport(p: Vector3) -> void:
 ## G (5v5): recapture a ruin or pick up the salvage. The server checks range
 ## and gold and answers with a notice if it didn't work.
 func order_interact() -> void:
+	if pad_locked():
+		return
 	if alive:
 		_clear_stop_intent()
 		net.send_interact()

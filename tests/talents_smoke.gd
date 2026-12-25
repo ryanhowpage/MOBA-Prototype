@@ -95,7 +95,10 @@ func _check_data() -> void:
 						continue
 					for f in opt.ability_mods[key]:
 						var v = opt.ability_mods[key][f]
-						var cur = probe.get(f)
+						# A kit number may be one value or one per rank.
+						var cur = base.kit_nums.get(f, probe.get(f))
+						if cur is Array:
+							cur = float(cur[0])
 						if cur == null:
 							problems.append("%s: AbilityData has no field %s" % [opt.display_name, f])
 						elif (typeof(cur) == TYPE_BOOL) != (typeof(v) == TYPE_BOOL):
@@ -107,7 +110,7 @@ func _check_data() -> void:
 					var with := base.at_rank(4, mods)
 					var changed := false
 					for f in mods:
-						if plain.get(f) != with.get(f):
+						if plain.get(f) != with.get(f) or plain.kit_nums.get(f) != with.kit_nums.get(f):
 							changed = true
 					if not changed:
 						problems.append("%s: does nothing to %s" % [opt.display_name, key])
@@ -133,7 +136,7 @@ func _changes_passive(d: ChampionData, opt: TalentOption) -> bool:
 	if d.passive == null or opt.passive_mods.is_empty():
 		return false
 	for f in opt.passive_mods:
-		var cur = d.passive.get(f)
+		var cur = d.passive.kit_nums.get(f, d.passive.get(f))
 		if cur == null or typeof(cur) == TYPE_BOOL or float(opt.passive_mods[f]) == 0.0:
 			return false
 	return true

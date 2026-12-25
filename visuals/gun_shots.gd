@@ -19,10 +19,13 @@ extends RefCounted
 ## nothing from the gun (Vesper's mine) are left out on purpose. "dim" lowers
 ## the steady glow of the gun's own lit parts, {material variable: share kept},
 ## so the light that travels stands out from them.
+## "turns" names the model script's two variables with the number of the gun
+## that fires next and of the one that fired last, for guns that take turns.
 ## "flash" names the model script's own muzzle flashes: they shrink to the
 ## barrel's width.
 ## "attack" is how many of the guns one basic attack lights (1 when left out;
-## 0 for a weapon that only an ability fires). "at" picks one gun when the
+## 0 for a weapon that only an ability fires). "when" names the model script's
+## variable that says the gun is in use, for a Voyager who also fights without it. "at" picks one gun when the
 ## model script keeps them in an array.
 ## Beepis's own script drives its laser (entities/models/beepis.gd), because
 ## Charged Slug and Courier's Rhythm change it.
@@ -36,6 +39,14 @@ const ROWS := {
 		"dim": {"_charge_mat": 0.22},
 		"casts": {"Q": [1.7, 0.05], "R": [2.3, 0.05]},
 	},
+	# A coil cage behind a fat barrel. Only the Far half shoots.
+	"gemini": {
+		"guns": [{"node": "_launcher", "path": [Vector3(0, 0.172, 0.18), Vector3(0, 0.172, 0.412)],
+			"openings": [Vector3(0, 0.172, 0.217), Vector3(0, 0.172, 0.251)],
+			"color": Color("6FA8FF"), "shot": "plasma", "radius": 0.05, "bore": 0.046, "exit": 0.05}],
+		"when": "_far",
+		"casts": {"Q": [1.8, 0.05]},
+	},
 	# A beaded glass barrel in a brass cage: the light fills the glass.
 	"photon": {
 		"guns": [{"node": "_rifle", "path": [Vector3(0, 0.02, 0.3), Vector3(0, 0.02, 0.93)],
@@ -43,6 +54,28 @@ const ROWS := {
 			"color": Color("FFE66B"), "shot": "beam", "radius": 0.055, "exit": 0.05}],
 		"dim": {"_barrel_mat": 0.35},
 		"casts": {"R": [2.4, 0.8]},
+	},
+	# A light gun under each wing, open between the rings of its cooling
+	# jacket. They take turns; both hammer for Marker Burst.
+	"wingman": {
+		"guns": [
+			{"node": "_gun_r", "path": [Vector3(0, 0, 0.19), Vector3(0, 0, 0.62)],
+				"openings": [Vector3(0, 0, 0.259), Vector3(0, 0, 0.331), Vector3(0, 0, 0.403), Vector3(0, 0, 0.478)],
+				"color": Color("FFB24A"), "shot": "slug", "radius": 0.034, "bore": 0.025, "exit": 0.05},
+			{"node": "_gun_l", "path": [Vector3(0, 0, 0.19), Vector3(0, 0, 0.62)],
+				"openings": [Vector3(0, 0, 0.259), Vector3(0, 0, 0.331), Vector3(0, 0, 0.403), Vector3(0, 0, 0.478)],
+				"color": Color("FFB24A"), "shot": "slug", "radius": 0.034, "bore": 0.025, "exit": 0.05},
+		],
+		"turns": ["_next_gun", "_fired"],
+		"casts": {"Q": [1.5, 0.05]},
+	},
+	# The tuning fork: the light runs up the open gap between its prongs.
+	"maser": {
+		"guns": [{"node": "_fork", "path": [Vector3(0, 0, 0.36), Vector3(0, 0, 1.12)],
+			"openings": [Vector3(0, 0, 0.5), Vector3(0, 0, 0.72), Vector3(0, 0, 0.96)],
+			"color": Color("2CF0A2"), "shot": "beam", "radius": 0.06, "exit": 0.05}],
+		"dim": {"_rod_mat": 0.6},
+		"casts": {"Q": [2.4, 0.03], "E": [1.8, 0.05], "R": [2.0, 0.12]},
 	},
 	# Two machine pistols, the hot barrel open between the shroud's rings:
 	# the Right gun, then the Left.
@@ -210,6 +243,8 @@ static func _guns_of(u: Variant) -> Array:
 	if m == null:
 		return []
 	if m.gun_shots != null:
+		if not m.gun_shots._in_use():
+			return []
 		m.gun_shots._make()
 		return m.gun_shots._guns
 	return [m.get("_laser")] if m.get("_laser") is GunCharge else []
@@ -462,15 +497,21 @@ func stop() -> void:
 		g.stop()
 
 
+## False while the Voyager fights without the gun ("when").
+func _in_use() -> bool:
+	var when: String = ROWS[_model.voyager_id].get("when", "")
+	return when == "" or bool(_model.get(when))
+
+
 func attacked() -> void:
-	if not _attacks:
+	if not (_attacks and _in_use()):
 		return
 	_make()
 	_fire = true
 
 
 func cast(key: String) -> void:
-	if not _casts.has(key):
+	if not (_casts.has(key) and _in_use()):
 		return
 	_make()
 	var c: Array = _casts[key]
@@ -480,7 +521,7 @@ func cast(key: String) -> void:
 
 ## Every frame, after the model is posed. `winding` is an attack winding up.
 func update(delta: float, winding: bool) -> void:
-	winding = winding and _attacks
+	winding = winding and _attacks and _in_use()
 	if winding:
 		_make()
 	_follow()
@@ -522,4 +563,7 @@ func _firing(next: bool) -> Array:
 		var c := _model.get_parent()
 		var loop: Variant = c.get("loop_time") if c != null else null
 		return [0, 1] if loop != null and float(loop) > 0.0 else [1]
+	var turns: Array = ROWS[_model.voyager_id].get("turns", [])
+	if not turns.is_empty():
+		return [int(_model.get(turns[0 if next else 1]))]
 	return range(_guns.size())

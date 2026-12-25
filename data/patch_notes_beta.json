@@ -6,11 +6,35 @@
 			"Finishing the Delta lesson now keeps your place in Start Here.",
 			"The Relay Spectator no longer crashes when you sign in, enter a DEV tester code or restart with a saved code.",
 			"Strafe: During Hot Mags (W), attack-move now keeps her walking while she shoots the nearest enemy in range, minions included. When she reaches the spot you clicked, she stands and attacks as usual.",
-			"Fixed: Strafe's guns now point at her target when she shoots while walking with Hot Mags."
+			"Fixed: Strafe's guns now point at her target when she shoots while walking with Hot Mags.",
+			"Fixed: Broadside's own team now sees and hears her Rolling Barrage shells land far out in the fog.",
+			"Fixed: Maser's and Infall's teams now see and hear Standing Wave snap, or Point Of No Return tear, when the target blinks into the fog.",
+			"Fixed: Wiretap's static, played when Playback has nothing recorded, now sounds where Wiretap stands.",
+			"Fixed: Compactor and Stoker no longer jump out of pose for a moment when they die, or when Compactor attacks.",
+			"Fixed: In online matches, your own basic attack no longer sounds twice after a dash, after an attack speed buff ends, or when your Voyager picks its own target."
 		]},
 		{"date":"2026-12-24","title":"Fight Clips menu fix","notes":[
 			"Fix: With Menu Background set to Fight Clips, the menu's shade and caption no longer disappear behind the video when the fight changes.",
 			"Fix: With Menu Background set to Fight Clips, the caption naming the map and the Voyagers now sits at the bottom right, where you can read it."
+		]},
+		{"date":"2026-12-23","title":"Voyager Test: 12 new Voyagers","notes":[
+			"New Voyager: Tardigrade, The Water Bear (Tank, The Star Command), hangs on to an enemy with Hang On, rolls through a team with Cannonball and dries out into a ball instead of dying. Survive as the ball and he gets back up.",
+			"New Voyager: Compactor, The Scrap Eater (Tank, Kestrel), swallows an enemy with Full Load to take them out of a fight, or carries an ally through one with Climb In.",
+			"New Voyager: Matriarch, The Last Of The Herd (Tank, Vael), frightens enemies into running with Trumpet and Stampede, runs them down, and gives an ally a seat on her back with Ride Along.",
+			"New Voyager: Wingman, The Second Seat (Warden, Corsa), locks on to an ally with Form Up, flies beside them and shoots whoever shoots at them.",
+			"New Voyager: Torpor, The Winter Moth (Warden, Nivalis), puts anyone who dives her team to sleep with Wing Dust, and wraps an ally in a Cocoon.",
+			"New Voyager: Broadside, The Gunnery Officer (Marksman, Castellan), fires five exploding shells and then has to reload. Rolling Barrage walks a line of shells across a lane.",
+			"New Voyager: Maser, The Tuning Fork (Marksman, Halcyon), attacks with a beam of energy damage that gets stronger the longer it stays on one target.",
+			"New Voyager: Retrograde, The Backward Orbit (Assassin, The Scions of Time), follows the path you walked. Walk It Back makes you walk it again, backward.",
+			"New Voyager: Infall, The Long Fall (Mage, Ouros), has no mana. Her spells cost health, and Hot Disc earns it back in close fights.",
+			"New Voyager: Wiretap, The Tape Machine (Mage, The Lattice), records an enemy's ultimate and plays it back at them with Playback.",
+			"New Voyager: Knell, The Bell Keeper (Enchanter, Aylum), rings a fallen ally back to life with Call Back, if her team can hold the ground around them.",
+			"New Voyager: Stoker, The Furnace Hand (Fighter, The Solar Tribe), hits harder for the rest of the match with every last hit from Shovel Load.",
+			"Wiretap: Playback can now record every other Voyager's ultimate, 94 in all. It was 59. A copy brings the ultimate without its owner's passive or other abilities.",
+			"Wiretap: Thrum and Zerus use their ultimates every few seconds, so Wiretap records those only while the tape is empty, and they play stronger.",
+			"New: Fright. A frightened Voyager runs away and can't attack or cast until it ends. Damage doesn't end it.",
+			"New: Sleep. A sleeping Voyager can't act. The next hit wakes them.",
+			"Each of the 12 comes with a skin and its own animations for walking, attacking, every ability and dying."
 		]},
 		{"date":"2026-12-23","title":"Your team stores Power and Signal Cells; draft live against a friend; a plan for new players' first matches; recommended talents and relics; Bivouac and Ferrite buffs; Oort's belt also stops ranged attacks and homing shots; an FPS and ping counter; a lighting fix","notes":[
 			"New: Your team now stores Power Cells and Signal Cells. Clear a major jungle camp and its cell goes straight to your team: nothing to pick up, no slower walk, no 60-second timer, and you can recall and teleport as usual. A team stores up to 2 of each, and any teammate can spend one with G. A Power Cell rebuilds a fallen tower for free, overloads an allied tower, or pays 150 team gold at your fountain. A Signal Cell plants a beacon where you stand. The top-left panel shows how many you have. Enemies can't take a stored cell, so take the camp first.",
@@ -980,6 +1004,24 @@
 			"Fixed: spectators kept hearing menu music after the match started. The in-game music now starts when the match loads.",
 			"Leaving a match no longer stutters: the old match is cleaned up over several frames instead of one.",
 			"Music resumes when you leave a finished match, and the menu track no longer cuts in briefly between scenes."
+		]},
+		{"date":"2026-12-15","title":"Voyager Test: Sapper, Gemini, Airlock, Launchpad and Flyby","notes":[
+			"New Voyager: Sapper, The Demolitionist (Fighter, Drifter), sticks charges with his hammer swings, blows open a cone with Shaped Charge and brings down Voyagers and towers with a timed Controlled Demolition.",
+			"New Voyager: Gemini, The Twin Capsule (Fighter, Home), two pilots in one suit who swap between a close Near form and a ranged Far form, empower the hit after each swap and Undock to fight from both ranges at once.",
+			"New Voyager: Airlock, The Cold Door (Assassin, Kestrel), blasts a target's allies away with Overpressure, drags it off with Vent Drag and seals the duel inside Outer Door, a ring nothing can cross.",
+			"New Voyager: Launchpad, The Pad Crew (Engage, Home), drops launch pads that throw allies into the fight, blasts in with Ignition and takes his whole team with him on Go for Launch.",
+			"New Voyager: Flyby, The Gravity Assist (Engage, Halcyon), dashes past enemies for speed and bonus hits, then loops behind a carry with Escape Velocity and kicks them into her team.",
+			"Gravity Assist and kick impacts now respect target eligibility. An interrupted orbit releases Flyby immediately, and visible victims see kick impacts even when Flyby is in fog.",
+			"New: Deep Bore. Regolith's Core Drill stun sets up Torque's next Spanner Swing against that Voyager. Within 3 s it releases stored spin and deals 25% bonus damage. Cooldown 20 s.",
+			"New: Doors Shut. Klaxon's Red Alert refreshes Bulkhead's Seal Off when they are within 12 m.",
+			"New: Everyone Out. When Torque falls below 35% health within 14 m, Klaxon's All Hands refreshes. Aim it at Torque to charge to his side and taunt enemies within 3 m of him. Cooldown 60 s.",
+			"New: Stowed in the Hold. After Parsec Provokes an enemy Voyager, Stowaway's next Jump Ship on that target within 3 s deals 20% bonus damage and adds 0.5 s of silence. Cooldown 12 s.",
+			"New: Nobody Saw Her. When Klaxon and Stowaway face each other, taking part in the rival's takedown grants 40 bonus gold and 10% move speed for 30 s.",
+			"New: Twin Launch lets Launchpad ready Gemini's Undock by casting Go for Launch nearby.",
+			"New: Slingshot primes Flyby's Gravity Assist when she lands from Launchpad's pad.",
+			"New: Blast and Bore lets Sapper and Torque crack an enemy Voyager by hitting them within two seconds of each other.",
+			"New: Cold Open lets Airlock follow Klaxon's taunt within 5 s with a stronger Pressure Cut that treats the target as cut off.",
+			"New: Gemini and Launchpad count toward Wayfinder Crew, the Star Command squad bond."
 		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"Bot training: lane self-play now trains six Voyagers.",

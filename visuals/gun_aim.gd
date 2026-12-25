@@ -20,6 +20,7 @@ extends RefCounted
 ##              sideways part, so both hands stay where they were on it.
 ## Row options:
 ##   "attack":  false when the basic attack doesn't fire the gun.
+##   "when":    the model script's variable that says the gun is in use.
 ##   "stance":  a long gun held in both hands at all times: {"grip": where the
 ##              other hand holds it (gun space), "blade": how far the chest
 ##              turns side-on (radians), "level": 0..1, how much of the aim it
@@ -42,6 +43,11 @@ const ROWS := {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
 		"casts": {"Q": [0.05, 0.1], "R": [0.04, 0.11]},
 	},
+	# Her model puts both hands back on the cannon itself (hold_gun).
+	"broadside": {
+		"guns": [{"node": "_gun", "barrel": FORWARD}],
+		"casts": {},
+	},
 	"payload": {
 		"guns": [{"node": "_rifle", "barrel": DOWN, "arm": "arm_r", "other": "arm_l"}],
 		"casts": {"Q": [0.3, 0.45], "R": [0.3, 0.55]},
@@ -59,9 +65,23 @@ const ROWS := {
 		"casts": {"Q": [0.05, 0.1]},
 		"attack": false,
 	},
+	"maser": {
+		"guns": [{"node": "_fork", "barrel": FORWARD}],
+		"casts": {"Q": [0.05, 0.1], "R": [0.12, 0.6]},
+	},
+	# Only the Far half shoots; in Near the launcher hangs at the side.
+	"gemini": {
+		"guns": [{"node": "_launcher", "barrel": FORWARD, "arm": "arm_l"}],
+		"casts": {"Q": [0.05, 0.1]},
+		"when": "_far",
+	},
 	"spall": {
 		"guns": [{"node": "_gun", "barrel": FORWARD}],
 		"casts": {"Q": [0.05, 0.1]},
+	},
+	"wingman": {
+		"guns": [{"node": "_gun_r", "barrel": FORWARD}, {"node": "_gun_l", "barrel": FORWARD}],
+		"casts": {"Q": [0.05, 0.3]},
 	},
 	"tachyon": {
 		"guns": [
@@ -249,6 +269,8 @@ func _moving_aim() -> void:
 ## How much of the aim gun `i` holds right now, 0..1.
 func _weight(i: int) -> float:
 	var w := 0.0
+	if _row.has("when") and not _model.get(_row.when):
+		return w
 	if _row.get("attack", true):
 		if _wind > 0.0 and _fires(i, true):
 			w = ChampionModel.ease01(_wind * 1.5)

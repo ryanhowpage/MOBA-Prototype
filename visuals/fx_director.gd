@@ -18,7 +18,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
 	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
-	"npc_move", "npc_impact", "relic", "bond", "reactor"]
+	"npc_move", "npc_impact", "relic", "bond", "reactor", "kit"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -162,6 +162,20 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "bond":
 		ev.merge({"bond": info.bond, "template": info.template, "label": info.label, "count": int(info.get("count", 0)), "src": info.partner, "tgt": info.get("target")}, true)
 		return ev
+	if kind == "kit":
+		# A kit's own moment (VoyagerKit.moment): its name, what key it belongs
+		# to, the other unit, a point and plain numbers.
+		var whose := str(info.get("id", FxCatalog.champion_id(src)))
+		ev["st"] = "%s:%s" % [whose, info.get("key", "")] if str(info.get("key", "")) != "passive" else "passive:" + whose
+		ev["pe"] = str(info.get("name", ""))
+		ev["tgt"] = info.get("target")
+		for k in ["r", "dur", "n", "px", "pz"]:
+			if info.has(k):
+				ev[k] = info[k]
+		# On a bare spot: whose it is, so that team always gets it, also in fog.
+		if unit == null and src != null and is_instance_valid(src):
+			ev["tm"] = src.team
+		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
@@ -202,7 +216,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
 	if kind == "passive" or kind.begins_with("recall_") or kind.begins_with("teleport_"):
-		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
+		ev["st"] = "passive:" + (FxCatalog.playing_id(unit) if kind == "passive" else FxCatalog.champion_id(unit))
 		if kind.begins_with("teleport_"):
 			ev["tk"] = info.get("kind", "base")
 			if info.has("dur"):
@@ -221,7 +235,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["n"] = int(info.stacks)
 			# Epoch's strikes: Midnight's strength multiplier ("mult"). Zerus's
 			# Residue: "decay" marks a stack fading, which plays no gain sound.
-			# Geyser's Crackline: where the line starts ("sx", "sz").
+			# Geyser's Crackline: where the line starts ("sx", "sz"); a
+			# landing or blast point some kits send ("px", "pz").
 			for k in ["n", "dur", "r", "mult", "decay", "wall", "sx", "sz", "px", "pz"]:
 				if info.has(k):
 					ev[k] = info[k]
@@ -265,6 +280,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# The caster's own reach and width, talents included (puppets of
 			# other players don't know their talent picks): Wide Nozzle's
 			# foam cone, Witching Hour's Midnight telegraph. Additive keys.
+			if a.kind == "crossover" and info.has("n"):
+				ev["n"] = info.n
 			if a.radius > 0.0:
 				ev["ar"] = a.radius
 			if a.width > 0.0:
@@ -389,6 +406,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))
 	var p = info.get("point")
+	if kind == "cast" and a is AbilityData and a.kind == "shaped_charge" and p is Vector3:
+		p = unit.global_position + AbilityRunner.cast_direction(unit, p) * a.cast_range
 	if kind == "cast" and a is AbilityData and a.brood_slot > 0 and a.key == "E" and p is Vector3:
 		ev["tgt"] = DroneDruidKit.focus_target(caster, p)
 	if kind == "cast" and a is AbilityData and a.kind == "target_shot" and p is Vector3:
@@ -504,6 +523,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			var viewer := Game.viewer_team()
 			if ev.template == "rescue" and is_instance_valid(ev.get("src")) and (viewer < 0 or ev.src.team == viewer):
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
+		"kit":
+			AbilityFx.kit_moment(ev)
 		"cell_stored":
 			if Game.world != null:
 				RelayCell.show_stored(Game.world, str(ev.cell), Vector3(float(ev.x), 0.0, float(ev.z)))

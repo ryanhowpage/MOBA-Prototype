@@ -101,6 +101,10 @@ func _process(delta: float) -> void:
 
 
 func _tick() -> void:
+	AirlockKit.at_origin(global_position, _tick_from_center)
+
+
+func _tick_from_center() -> void:
 	if slow_pct <= 0.0 and dps <= 0.0:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
@@ -134,7 +138,7 @@ func covers(p: Vector3, r := 0.0) -> bool:
 	var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
 	var ap := Vector3(p.x - a.x, 0.0, p.z - a.z)
 	var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-	return (ap - ab * t).length() <= width * 0.5 + r
+	return not AirlockKit.separated(global_position, p) and (ap - ab * t).length() <= width * 0.5 + r
 
 
 ## `caster`'s live trails.

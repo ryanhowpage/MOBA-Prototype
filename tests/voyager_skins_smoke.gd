@@ -43,6 +43,7 @@ func _ready() -> void:
 			_wearing(d, id, plain)
 		plain.free()
 	_fallbacks()
+	_gemini_twin()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -64,6 +65,8 @@ func _wearing(d: ChampionData, id: String, plain: ChampionModel) -> void:
 			"%s: same parts and size" % id)
 	var painted := 0
 	var glow_same := true
+	# "glow": the skin recolors its own lights; team light still stays.
+	var own_glow: bool = VoyagerSkins.entry(d.resource_path.get_file().get_basename(), id).get("features", {}).get("glow", false)
 	var ink_kept := true
 	for s in a.mesh.get_surface_count():
 		var x := a.get_surface_override_material(s) as StandardMaterial3D
@@ -71,7 +74,8 @@ func _wearing(d: ChampionData, id: String, plain: ChampionModel) -> void:
 		if x == null or y == null:
 			continue
 		ink_kept = ink_kept and (x.next_pass == null) == (y.next_pass == null)
-		if x.emission_enabled and not str(b.mesh.get_meta("roles")[s]).begins_with("hull"):
+		var role := str(b.mesh.get_meta("roles")[s])
+		if x.emission_enabled and not role.begins_with("hull") and (role == "core" or not own_glow):
 			glow_same = glow_same and x.emission.is_equal_approx(y.emission) and x.albedo_color.is_equal_approx(y.albedo_color)
 		elif not x.albedo_color.is_equal_approx(y.albedo_color):
 			painted += 1
@@ -128,3 +132,19 @@ func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
 		_failures += 1
+
+
+## Gemini's Far half (Undock) wears the skin of the Gemini it left.
+func _gemini_twin() -> void:
+	var id: String = VoyagerSkins.of("gemini")[0]
+	var meshes := []
+	for skin in ["", id]:
+		var pilot := Champion.new()
+		pilot.set_meta("skin", skin)
+		var twin := GeminiTwin.new()
+		twin.pilot = pilot
+		twin._build_visual()
+		meshes.append(twin.model.sculpted.body.mesh)
+		twin.free()
+		pilot.free()
+	_check(meshes[0] != meshes[1], "Gemini's Far half wears the skin of the half that left")

@@ -1,0 +1,200 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Marker Burst"
+kind = "kit"
+kit_flags = PackedStringArray("damage")
+damage = 60.0
+damage_per_rank = 30.0
+ap_ratio = 0.45
+damage_type = "energy"
+cooldown = 8.0
+cooldown_per_rank = -0.5
+cast_range = 9.0
+mana_cost = 45.0
+speed = 26.0
+width = 0.7
+strict_shot_range = true
+kit_nums = {"ally_bonus": [30.0, 50.0, 70.0, 90.0], "ally_nrg": 0.2, "ally_speed": 0.2, "ally_speed_time": 1.5, "mark_time": 3.0}
+kit_text = "Fires a bright line that hits the first enemy for {damage} (+{ap_ratio%} NRG) energy damage and marks them for {mark_time} s. The next allied Voyager to attack them deals {ally_bonus} (+{ally_nrg%} NRG) bonus energy damage and gains {ally_speed%} move speed for {ally_speed_time} s."
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Foil Cloud"
+kind = "kit"
+damage = 0.0
+damage_per_rank = 0.0
+cooldown = 22.0
+cooldown_per_rank = -2.0
+cast_range = 7.0
+mana_cost = 60.0
+radius = 3.0
+duration = 1.0
+duration_per_rank = 0.25
+kit_nums = {"safe_range": 3.0}
+kit_text = "Drops a {radius} m cloud of foil on an ally or on Wingman for {duration} s. It moves with them. Basic attacks fired at allied Voyagers inside from more than {safe_range} m away miss. It does not stop abilities or towers."
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Form Up"
+kind = "kit"
+kit_flags = PackedStringArray("moves")
+damage = 0.0
+damage_per_rank = 0.0
+cooldown = 16.0
+cooldown_per_rank = -1.0
+cast_range = 8.0
+mana_cost = 50.0
+speed = 20.0
+duration = 4.0
+duration_per_rank = 1.0
+kit_nums = {"shield": [70.0, 100.0, 130.0, 160.0], "shield_nrg": 0.4, "shield_time": 2.5, "max_jump": 12.0, "hold": 0.4, "ally_cut": 0.0, "ally_speed": 0.0}
+kit_text = "Flies to an allied Voyager and locks onto their wing for {duration} s. He moves with them, even through dashes and blinks, and can still attack and cast. On arrival the ally gets a {shield} (+{shield_nrg%} NRG) shield for {shield_time} s. Recast to break off. Stunning, rooting or knocking up Wingman breaks it. He does not follow into a fountain or through a teleport longer than {max_jump} m."
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Scramble"
+kind = "kit"
+damage = 0.0
+damage_per_rank = 0.0
+cooldown = 115.0
+cooldown_per_rank = -15.0
+cast_range = 0.0
+mana_cost = 100.0
+radius = 10.0
+duration = 6.0
+duration_per_rank = 1.0
+kit_nums = {"shield": [120.0, 200.0, 280.0], "shield_nrg": 0.5, "blocks": 0.0}
+kit_text = "Calls a small fighter to every allied Voyager within {radius} m for {duration} s. Each fighter flies with its ally, shields them for {shield} (+{shield_nrg%} NRG) and gives them Cover Fire."
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Cover Fire"
+description = "When an enemy Voyager damages an allied Voyager within {reach} m of Wingman, he fires a free shot at that enemy for {damage} (+{nrg%} NRG) energy damage. The shot reaches {range} m and is ready every {every} s."
+trigger = "always"
+effect = "stats"
+damage_type = "energy"
+kit_nums = {"damage": [15.0, 4.0], "nrg": 0.2, "every": 1.5, "reach": 5.0, "range": 7.0, "gap": 0.5, "flight": 0.12}
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Burst"
+description = "Marker Burst flies 2 m farther."
+bot_weight = 1.0
+ability_mods = {"Q": {"cast_range": 2.0}}
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Itchy Trigger"
+description = "Cover Fire can fire once every 1.1 s."
+bot_weight = 1.0
+passive_mods = {"every": -0.4}
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Thick Foil"
+description = "Foil Cloud lasts 0.5 s longer."
+bot_weight = 1.0
+ability_mods = {"W": {"duration": 0.5}}
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Wing To Wing"
+description = "The ally takes 10% less damage while Wingman is on their wing."
+bot_weight = 1.0
+ability_mods = {"E": {"ally_cut": 0.1}}
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Quick Join"
+description = "Form Up reaches 3 m farther."
+bot_weight = 1.0
+ability_mods = {"E": {"cast_range": 3.0}}
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Fuel Share"
+description = "The ally Wingman flies with gets 12% move speed."
+bot_weight = 1.0
+ability_mods = {"E": {"ally_speed": 0.12}}
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Full Squadron"
+description = "Scramble reaches 15 m."
+bot_weight = 1.0
+ability_mods = {"R": {"radius": 5.0}}
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Ace Pilots"
+description = "Each of Scramble's fighters also blocks one enemy skillshot."
+bot_weight = 1.0
+ability_mods = {"R": {"blocks": 1.0}}
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Wingman"
+champion_class = "Warden"
+secondary_class = "Marksman"
+color_tint = Color(0.690, 0.329, 0.102, 1)
+color_mark = "teeth"
+title = "The Second Seat"
+faction = "Drifter"
+lore = "A pilot in a tiny fighter who locks onto one ally's wing and flies with them. He left a wing once, to win a race, and the racer he should have covered died at the last turn. He has flown 340 jobs since and has not left a wing on any of them."
+backstory = "Wingman flew second seat for the racer Ines Corrow for eleven seasons in Corsa, the free port inside a hollow comet where pilots race for prize money. The job of the second is to fly half a length behind the leader and block anyone who dives at them. At the Needle, on August 19, 3804, he saw a gap, left her wing and won by four tenths of a second. The pilot he should have blocked clipped her engine at the last turn. Corrow died before the rescue tug reached her.\n\nHe gave the prize to her daughter Tamsin and had her number, 2, painted over his own. He takes work from anyone who needs a second and asks for one thing in the contract: he does not lead. He has flown 340 jobs since the Needle and has not left a wing on any of them."
+description = "A pilot in a tiny fighter who locks onto one ally's wing and flies with them, shooting whoever shoots at them. Marker Burst marks an enemy for an ally's next attack, Foil Cloud makes long-range basic attacks miss, Form Up puts him on an ally's wing, and Scramble sends every ally a fighter of their own."
+max_hp = 585.0
+hp_per_level = 94.0
+hp_regen = 1.6
+max_mana = 360.0
+mana_per_level = 26.0
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 52.0
+ad_per_level = 2.8
+attack_speed = 0.65
+attack_range = 4.8
+windup_fraction = 0.2
+projectile_speed = 20.0
+armor = 26.0
+armor_per_level = 4.0
+energy_resist = 30.0
+energy_resist_per_level = 1.5
+move_speed = 3.85
+sight_radius = 10.0
+skill_priority = PackedStringArray("Q", "E", "W")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
