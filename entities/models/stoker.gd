@@ -176,15 +176,20 @@ func _remember_pose() -> void:
 func _blend_from(w: float) -> void:
 	hips.transform = _from_hips.interpolate_with(hips.transform, w)
 	torso.transform = _from_torso.interpolate_with(torso.transform, w)
-	head.basis = _from_head.slerp(head.basis, w)
+	head.basis = _turn(_from_head, head.basis, w)
 	_shovel.transform = _from_shovel.interpolate_with(_shovel.transform, w)
 	_scuttle.transform = _from_scuttle.interpolate_with(_scuttle.transform, w)
 	_door.rotation.y = lerpf(_from_door, _door.rotation.y, w)
 	_free_at = _from_hand.lerp(_free_at, w)
 	_free = lerpf(_from_free, _free, w)
 	_slide = lerpf(_from_slide, _slide, w)
-	leg_l.basis = _from_leg_l.slerp(leg_l.basis, w)
-	leg_r.basis = _from_leg_r.slerp(leg_r.basis, w)
+	leg_l.basis = _turn(_from_leg_l, leg_l.basis, w)
+	leg_r.basis = _turn(_from_leg_r, leg_r.basis, w)
+
+
+## Between two turns. Only plain turns blend, and a part may be stretched a hair.
+static func _turn(from: Basis, to: Basis, w: float) -> Basis:
+	return from.orthonormalized().slerp(to.orthonormalized(), w)
 
 
 func _pose(delta: float) -> void:
