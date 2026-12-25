@@ -197,6 +197,8 @@ func _recall_pose(w: float) -> void:
 	neck.material_override.set_shader_parameter("show", w * appear)
 	if w <= 0.0:
 		return
+	# The mine at her feet comes along.
+	_mine.scale *= maxf(1.0 - w, 0.01)
 	var call := ease01(t / 0.32) - ease01((t - 0.88) / 0.43)
 	var arrive := ease01((t - 0.55) / 1.54)
 	var dip := ease01((t - 1.46) / 0.55) - ease01((t - 2.67) / 0.67)
