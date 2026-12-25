@@ -83,10 +83,10 @@ void fragment() {
 	float rim = pow(1.0 - face, 2.0);
 	// Fur: long streaks of light running back along the body.
 	float fur = noise(vec2(at.z * 5.0 + TIME * 2.6, (at.y + at.x * 0.6) * 26.0));
-	float lit = clamp(0.26 + 1.05 * rim + 0.60 * (fur - 0.35) + lamp, 0.0, 1.0);
+	float lit = clamp(0.36 + 1.05 * rim + 0.60 * (fur - 0.35) + lamp, 0.0, 1.0);
 	vec3 col = mix(deep.rgb, mid.rgb, smoothstep(0.05, 0.55, lit));
 	col = mix(col, hot.rgb, smoothstep(0.55, 0.95, lit));
 	ALBEDO = col * mix(0.95, glow, smoothstep(0.4, 1.0, lit));
 	float here = smoothstep(0.0, 0.18, show * 1.2 - 0.2 * noise(vec2(at.z * 3.0, at.y * 18.0)) - (0.5 - at.z * 0.5) * 0.35 * (1.0 - show));
-	ALPHA = clamp(0.55 + 0.6 * rim + 0.25 * fur + lamp, 0.0, 1.0) * here;
+	ALPHA = clamp(0.68 + 0.6 * rim + 0.25 * fur + lamp, 0.0, 1.0) * here;
 }
