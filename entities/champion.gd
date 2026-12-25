@@ -1787,6 +1787,12 @@ func _tick_attack_move() -> void:
 			order_attack_move(o.value)
 	if attack_move_dest == null:
 		return
+	if StrafeKit.shoots_walking(self) and move_target != null and not is_winding_up() \
+			and (attack_target == null or attack_target == _attack_move_pick):
+		# Hot Mags: walk on and shoot on the way (_tick_combat). At the end of
+		# the walk she stands and attacks as usual.
+		attack_target = null
+		return
 	if attack_target != null and attack_target == _attack_move_pick:
 		if is_instance_valid(attack_target) and attack_target.alive and attack_target.targetable \
 				and in_attack_range(attack_target):
@@ -3446,7 +3452,7 @@ func _setup_projectile(shot) -> void:
 
 func _tick_combat(delta: float) -> void:
 	_tick_attack_move()
-	if timed_stats.has("hot_mags") and not strafe_camouflaged and move_target != null and attack_target == null and _attack_cooldown <= 0.0 and scatter_time <= 0.0:
+	if StrafeKit.shoots_walking(self) and (not strafe_camouflaged or attack_move_dest != null) and move_target != null and attack_target == null and _attack_cooldown <= 0.0 and scatter_time <= 0.0:
 		var t = StrafeKit.moving_target(self)
 		if t != null:
 			_attack_cooldown = 1.0 / current_attack_speed()
