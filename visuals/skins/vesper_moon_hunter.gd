@@ -15,7 +15,7 @@ func _init() -> void:
 	body_fx_forms = [_moonlight(5, 0.45), _moonlight(9, 0.6), _moonlight(14, 0.72)]
 
 
-## `n` motes that drift down from a moon `r` m wide.
+## `n` motes that drift up off a moon `r` m wide.
 func _moonlight(n: int, r: float) -> Dictionary:
 	return {"fx": [
 		{"kind": "mote", "on": "_moon", "n": n, "size": Vector3(0.045, 0.7, r), "up": -0.5, "col": MOONLIGHT,
