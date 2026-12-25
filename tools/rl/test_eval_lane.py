@@ -134,6 +134,23 @@ class EvaluationTests(unittest.TestCase):
         self.assertAlmostEqual((new[1] - new[0]).item(), (old[1] - old[0]).item(), places=5)
         self.assertAlmostEqual((new[2] - new[1]).item(), -2., places=5)
 
+    def test_falling_learning_rate(self):
+        import gymnasium as gym
+        import numpy as np
+        from stable_baselines3 import PPO
+        from train_lane import make_policy
+
+        env = gym.Env()
+        env.observation_space = gym.spaces.Box(-1., 1., (2,), np.float32)
+        env.action_space = gym.spaces.Discrete(2)
+        model = make_policy(env, 5, lr=3e-4, lr_end=1e-5, rollout=1000, batch=500)
+        with tempfile.TemporaryDirectory() as directory:
+            model.save(Path(directory) / "run.zip")
+            model = PPO.load(Path(directory) / "run.zip", device="cpu")
+        self.assertAlmostEqual(model.lr_schedule(1.), 3e-4)
+        self.assertAlmostEqual(model.lr_schedule(0.), 1e-5)
+        self.assertEqual((model.n_steps, model.batch_size), (1000, 500))
+
     def test_widen_actor_keeps_old_inputs(self):
         actor = {"obs_names": ["a", "b", "a"], "mean": [1, 2, 7], "std": [3, 4, 8],
                  "layers": [{"w": [[1, 2], [3, 4], [5, 6]], "b": [5, 6]}, {"w": [[1], [1]], "b": [0]}]}

@@ -14,14 +14,15 @@ from stable_baselines3.common.vec_env import SubprocVecEnv
 
 from eval_lane import PAIRS, ROSTER, load_actor
 from export_lane_policy import export
-from lane_env import LaneEnv, ROOT, exit_with, hold_port
+from lane_env import Falling, LaneEnv, ROOT, exit_with, hold_port
 
 
-def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95):
+def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95,
+                lr=1e-4, lr_end=None, rollout=500, batch=250):
     # Small batches with no limit on policy change killed every unit in the actor's
     # second layer during the 5M run of 2026-12-21, so it stopped reading the game.
-    return PPO("MlpPolicy", env, device="cpu", n_steps=500, batch_size=250, seed=seed,
-               learning_rate=1e-4, target_kl=0.03, gamma=gamma, gae_lambda=gae_lambda,
+    return PPO("MlpPolicy", env, device="cpu", n_steps=rollout, batch_size=batch, seed=seed,
+               learning_rate=lr if lr_end is None else Falling(lr, lr_end), target_kl=0.03, gamma=gamma, gae_lambda=gae_lambda,
                tensorboard_log=log_dir, verbose=1,
                policy_kwargs={"net_arch": [64, 32], "activation_fn": torch.nn.ReLU})
 
@@ -234,6 +235,10 @@ def main():
     parser.add_argument("--gamma", type=float, default=0.99,
                         help="How much a reward one decision (0.2 s) later counts. 0.99 looks about 20 s ahead")
     parser.add_argument("--gae-lambda", type=float, default=0.95)
+    parser.add_argument("--lr", type=float, default=1e-4, help="Learning rate")
+    parser.add_argument("--lr-end", type=float, help="Lower the learning rate evenly to this by the last step")
+    parser.add_argument("--rollout", type=int, default=500, help="Steps per worker between updates")
+    parser.add_argument("--batch", type=int, default=250, help="Steps per gradient step")
     parser.add_argument("--episode-minutes", type=float, default=10.)
     parser.add_argument("--steps", type=int, default=100_000)
     parser.add_argument("--warmup", type=int, default=10_000)
@@ -260,6 +265,8 @@ def main():
         parser.error("--rule-share must be between 0 and 1")
     if not 0 < args.gamma < 1 or not 0 <= args.gae_lambda <= 1:
         parser.error("--gamma must be between 0 and 1")
+    if min(args.lr, args.rollout) <= 0 or (args.lr_end or 0) < 0 or not 1 < args.batch <= args.rollout * args.envs:
+        parser.error("Invalid learning rate, rollout or batch size")
     if args.focus and (args.matchup or any(not any(pair.split(",")[side] in args.focus for pair in args.matchups)
                                            for side in (0, 1))):
         parser.error("--focus needs --matchups that hold its Voyagers on both sides")
@@ -285,7 +292,8 @@ def main():
         env.reset()
         schema = env.get_attr("schema")[0]
         if model is None:
-            model = make_policy(env, args.seed, str(directory), args.gamma, args.gae_lambda)
+            model = make_policy(env, args.seed, str(directory), args.gamma, args.gae_lambda,
+                                args.lr, args.lr_end, args.rollout, args.batch)
             model.lane_schema = schema
             if args.init:
                 initialize_policy(model, args.init)

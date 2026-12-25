@@ -106,6 +106,9 @@ var _snag_prediction_until := 0.0
 var _attack_echoes: Array = []
 ## Until when a Hot Mags we cast counts as on without the server's word (usec).
 var _hot_mags_expected_usec := 0
+## The server's swing came first, so the one we are winding up was already
+## heard and drawn: finish it in silence.
+var _swing_heard := false
 
 
 func _process(delta: float) -> void:
@@ -142,6 +145,9 @@ func _measure_server_period() -> void:
 		var gap := (now - _server_windup_usec) / 1000000.0
 		if _server_windup_usec > 0 and gap > 0.15 and gap < 3.0:
 			_server_period = gap if _server_period <= 0.0 else lerpf(_server_period, gap, 0.5)
+		elif gap >= 3.0:
+			# After a break the old cadence may be from a buff long gone.
+			_server_period = 0.0
 		_server_windup_usec = now
 	_server_winding = winding
 
@@ -167,7 +173,7 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
-			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self):
+			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self) and not _swing_heard:
 				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
@@ -183,6 +189,7 @@ func _predict_windup(delta: float) -> void:
 	if now - _pred_started_usec < int(period * 1000000.0):
 		return
 	_pred_started_usec = now
+	_swing_heard = false
 	_pred_windup = period * windup_fraction
 	face_point(attack_target.global_position)
 	_faced_usec = now
@@ -266,6 +273,13 @@ func consume_attack_echo() -> bool:
 	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
 		_attack_echoes.pop_front()
 	if _attack_echoes.is_empty():
+		# Not one of ours yet: the server is ahead of us (it picked the target
+		# itself, our dash ended later here, or the connection is very quick).
+		# A swing we are winding up is this one, and our next one waits as long
+		# as the server's.
+		if not StrafeKit.owns(self):
+			_swing_heard = _pred_windup >= 0.0
+			_pred_started_usec = now - int((_attack_period() * windup_fraction + net.round_trip_ms() / 2000.0) * 1000000.0)
 		return false
 	_attack_echoes.pop_front()
 	return true
