@@ -397,7 +397,7 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 				noise.damage = a.num("static") * (1.0 + a.num("more"))
 				noise.ap_ratio = a.num("static_nrg") * (1.0 + a.num("more"))
 				AbilityRunner.execute(c, noise, point)
-				moment("r_static", "R")
+				moment("r_static", "R", c)
 
 
 ## Fast Forward, for allies too while Cadence's Open Channel plays.
