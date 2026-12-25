@@ -9,7 +9,7 @@ Last checked against DEV 2026-12-21. Project files outside the repo follow the s
 | Doc | What it covers |
 | --- | --- |
 | [Running And Testing](guides/running-and-testing.md) | Opening the project, running it, every optional test and check |
-| [Draft Tool](guides/draft-tool.md) | Plan pick and ban order, share tier lists, practice a series and draft live against a friend |
+| [Draft Tool](guides/draft-tool.md) | Plan pick and ban order, share tier lists and practice a series |
 | [Controls](guides/controls.md) | Keys and mouse, chat, pings, minimap drawing, F3 playtest notes and feedback |
 
 ## Design (gameplay, maps, Voyagers, items)
