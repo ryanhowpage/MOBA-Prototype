@@ -95,7 +95,7 @@ var _tip_time := -1.0
 var _limb_cache := {}
 ## Bones whose share of the mesh is not drawn (stop_drawing).
 var _off := {}
-## Every pivot is hidden, and the mesh with them.
+## Every pivot is hidden or shrunk to a point, and the mesh with them.
 var _gone := false
 ## The nodes the bones follow and everything between them and the model, each
 ## after its parent, so one pass places them all (bones share most of the way
@@ -460,7 +460,7 @@ func _sync_bones() -> void:
 	for i in xf.size():
 		var t := xf[i]
 		var drawn := shown[_driver_at[i]] == 1 and not _off.has(i)
-		any = any or drawn
+		any = any or (drawn and t.basis.x.length_squared() > 0.0001)
 		if drawn and t.basis.determinant() != 0.0:
 			skeleton.set_bone_pose(i, t)
 			continue
@@ -470,8 +470,8 @@ func _sync_bones() -> void:
 		if s != Vector3.ZERO:
 			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
 		skeleton.set_bone_pose_scale(i, s if drawn else Vector3.ONE * 0.001)
-	# With every pivot hidden nothing may be left: the outline around a mesh
-	# shrunk to a point would still show as a black dot.
+	# With every pivot hidden, or shrunk to a point, nothing may be left: the
+	# outline doesn't shrink with the mesh and would show as a black dot.
 	if any == _gone:
 		_gone = not any
 		body.visible = any
