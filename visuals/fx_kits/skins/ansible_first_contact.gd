@@ -19,14 +19,14 @@ static func _hand(i: int) -> Array:
 	return ANSWER if i % 2 == 0 else CALL
 
 
-## Rings of letters around a body: one row, then two, then two that the lines
-## of the finished text run between. Never more, so the body still shows.
+## Rings of letters around a body: one low row, then a few above it, then a
+## line of the finished text under those. Never more, so the body still shows.
 func _say(root: Node3D, f: int, r: float, sc: float, life: float, count := 6, delay := 0.0) -> void:
 	for i in 1 + mini(f, 1):
-		var y: float = (1.05 if f == 0 else 0.5 + 1.15 * i) * sc
-		Sig.write(root, _hand(i), Sig.verse(count - i, r * (1.0 - 0.06 * i) * sc, y, (0.66 - 0.08 * i) * sc, 0.28, delay + 0.09 * i, 0.4 * i), life)
+		var y: float = (1.05 if f == 0 else 0.45 + 1.45 * i) * sc
+		Sig.write(root, _hand(i), Sig.verse(count - 3 * i, r * (1.0 - 0.06 * i) * sc, y, (0.66 - 0.08 * i) * sc, 0.28, delay + 0.09 * i, 0.4 * i), life * (1.0 - 0.35 * i), {"strength": 1.0 - 0.15 * f})
 	if f == 2:
-		Sig.hoops(root, CALL, [[Sig.flat(r * sc, 1.0 * sc), delay + 0.2, 0.1], [Sig.flat(r * sc, 1.16 * sc), delay + 0.24, 0.1]], life, {"beads": 9.0, "swell": Vector2(1.4, 1.0)})
+		Sig.hoops(root, CALL, [[Sig.flat(r * sc, 0.12 * sc), delay + 0.2, 0.12]], life, {"beads": 9.0, "swell": Vector2(1.4, 1.0)})
 
 
 func _bead(root: Node3D, at: Vector3, size: float, glow: Array, life: float) -> void:
@@ -61,17 +61,17 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			WaveFx.roll(root, CALL, [[1.5 * sc, 0.5 * sc, 0.0], [1.5 * sc, 0.36 * sc, 0.12]], 0.5, {"depth": 0.4, "swell": Vector2(0.15, 1.0), "foot": 0.6 * sc})
 			Sig.write(root, ANSWER, Sig.floor_verse(5 + f, 1.3 * sc, 0.8 * sc, 0.2), 0.6)
 		"split_shield":
-			_say(root, mini(f, 1), 0.95, sc, 0.7)
+			# Her own shell comes from help(); here she only speaks it.
+			Sig.write(root, CALL, Sig.floor_verse(5 + f, 1.35 * sc, 0.6 * sc, 0.2), 0.6)
 		"swap":
 			_read(root, f, sc, 0.1, 2.3, 0.7)
 			if f > 0:
 				_braid(root, 0.6 * sc, 2.6 * sc, 0.7)
 		"quantum_pair":
 			for i in 1 + mini(f, 1):
-				Sig.write(root, _hand(i), Sig.floor_verse(6 + 3 * i, (1.25 + 1.0 * i) * sc, 0.85 * sc, 0.35, 0.1 * i), 1.0)
+				Sig.write(root, _hand(i), Sig.floor_verse(5 + 2 * i, (1.45 + 1.0 * i) * sc, 0.8 * sc, 0.35, 0.1 * i), 1.0)
 			if f == 2:
-				Sig.hoops(root, ANSWER, [[Sig.flat(1.75 * sc), 0.1, 0.12], [Sig.flat(2.8 * sc), 0.2, 0.12]], 0.9, {"beads": 9.0, "swell": Vector2(0.4, 1.0)})
-			_read(root, f, sc, 2.6, 0.3, 0.9, 1.0, 0.1)
+				Sig.hoops(root, ANSWER, [[Sig.flat(2.9 * sc), 0.2, 0.12]], 0.9, {"beads": 9.0, "swell": Vector2(0.4, 1.0)})
 			WaveFx.roll(root, ANSWER, [[2.0 * sc, 0.7 * sc, 0.05]], 0.7, {"waves": 8.0, "swell": Vector2(0.2, 1.0)})
 		_:
 			Sig.write(root, ANSWER, Sig.verse(5 + f, 0.8 * sc, 1.5 * sc, 0.5 * sc, 0.15), 0.7)
@@ -83,7 +83,8 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 		"split_shield":
 			# The letters close around whoever it guards, and lock.
 			_say(root, f, 1.12, sc, 1.35, 6)
-			Sig.hoops(root, CALL, [[Sig.flat(1.12 * sc, 0.8 * sc), 0.22, 0.09], [Sig.flat(1.12 * sc, 1.32 * sc), 0.26, 0.09]], 1.0, {"swell": Vector2(1.25, 1.0)})
+			if f == 0:
+				Sig.hoops(root, CALL, [[Sig.flat(1.12 * sc, 0.8 * sc), 0.22, 0.09], [Sig.flat(1.12 * sc, 1.32 * sc), 0.26, 0.09]], 1.0, {"swell": Vector2(1.25, 1.0)})
 		"swap":
 			_read(root, f, sc, 2.3, 0.1, 0.75, 0.85, 0.05)
 		"quantum_pair":
@@ -141,7 +142,7 @@ func dress(thing, _root: Node3D, rec: Dictionary) -> bool:
 			var spin := AbilityFx.Spin.new()
 			spin.rate = 0.9 if i == 0 else -0.9
 			ride.add_child(spin)
-			Sig.write(spin, _hand(i), Sig.verse(4 + f, 1.0 * sc, (0.75 + 0.75 * i) * sc, 0.56 * sc, 0.4), life)
+			Sig.write(spin, _hand(i), Sig.verse(4 + f if i == 0 else 3, 1.0 * sc, (0.45 + 1.4 * i) * sc, 0.5 * sc, 0.4), life, {"strength": 0.8})
 		Sig.hoops(ride, CALL, [[Sig.flat(1.0 * sc, 0.12), 0.0, 0.1]], life, {"beads": 3.0, "bead_speed": 1.0, "bead_power": 1.6})
 	return true
 

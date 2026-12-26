@@ -54,7 +54,7 @@ func _train(root: Node3D, f: int, r: float, count: int, life: float, rate := 4.0
 	var size := minf(TAU * r / count * 1.02, r * 1.2)
 	for i in count:
 		var a := TAU * i / count
-		rows.append([Transform3D(Basis.from_scale(Vector3(size, size * 1.4, size)), Vector3(sin(a) * r, 0.1, cos(a) * r)), delay + 0.03 * i])
+		rows.append([Transform3D(Basis.from_scale(Vector3(size, size * 0.35, size)), Vector3(sin(a) * r, 0.01, cos(a) * r)), delay + 0.03 * i])
 	Sig.gears(root, _gear_of(f, 10), rows, life, rate)
 
 
@@ -120,16 +120,17 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 ## Grand Orrery: the sun comes up over her head, every world she has takes its
 ## place round it, and the train that drives them runs on the deck.
 func _grand(root: Node3D, f: int, sc: float) -> void:
-	var over := Vector3(0, 2.7, -0.3) * sc
-	_sun(root, over, (0.34 + 0.08 * f) * sc, 1.3, 0.05)
+	var over := Vector3(0, 3.3, -0.5) * sc
+	_sun(root, over, (0.28 + 0.05 * f) * sc, 1.3, 0.05)
 	_system(root, f, over, (1.75 + 0.3 * f) * sc, 4 + f, (0.36 + 0.04 * f) * sc, 1.35, 3.0, 0.08)
-	# One great wheel, and small ones driven round its edge.
+	# One great wheel, and small ones driven round its edge. All lie under
+	# the rings that show whose side each Voyager is on.
 	var big := (2.4 + 0.4 * f) * sc
-	Sig.gears(root, _gear_of(f, 24), [[Transform3D(Basis.from_scale(Vector3(big, 2.0 * sc, big)), Vector3(0, 0.07, 0)), 0.0]], 1.2, 1.2)
+	Sig.gears(root, _gear_of(f, 24), [[Transform3D(Basis.from_scale(Vector3(big, 0.3 * sc, big)), Vector3(0, 0.005, 0)), 0.0]], 1.2, 1.2)
 	var rim := []
 	for i in 4 + f:
 		var a := TAU * i / (4 + f) + 0.4
-		rim.append([Transform3D(Basis.from_scale(Vector3(0.85, 1.4, 0.85) * sc), Vector3(sin(a), 0, cos(a)) * (big * 0.5 + 0.36 * sc) + Vector3(0, 0.1, 0)), 0.05 * i])
+		rim.append([Transform3D(Basis.from_scale(Vector3(0.85, 0.35, 0.85) * sc), Vector3(sin(a), 0, cos(a)) * (big * 0.5 + 0.36 * sc) + Vector3(0, 0.01, 0)), 0.05 * i])
 	Sig.gears(root, _gear_of(f, 9), rim, 1.15, -4.0)
 	RayFx.light(root, SUN, [RayFx.column(Vector3(0, 0, -0.2), (0.7 + 0.2 * f) * sc, 9.0)], 0.7, {"flow": 3.0, "floor": 1.3 * sc})
 	_stars(root, 1.3 * sc, 16 + 10 * f)
