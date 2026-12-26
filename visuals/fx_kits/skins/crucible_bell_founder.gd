@@ -167,16 +167,27 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 ## One flat note, and two halves of a bell rock to rest where she stood.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	var body := FireRock.body_of(root)
+	var way := Basis.IDENTITY
+	if body != null and body.is_inside_tree():
+		way = Basis(Vector3.UP, body.get_parent_node_3d().global_rotation.y)
+		# The crack that runs down her chest while she looks at it.
+		var chest := FireRock.riding(root, body.torso, FireRock.SETTLED)
+		var front := Node3D.new()
+		chest.add_child(front)
+		front.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0 - 0.15), Vector3(0, 0.74, 0.44))
+		FireRock.crack(front, [[Vector3(0.05, 0, 0), Vector3(-0.07, 0, 0.38), 0.02], [Vector3(-0.07, 0, 0.34), Vector3(0.06, 0, 0.8), 0.12], [Vector3(-0.05, 0, 0.36), Vector3(-0.3, 0, 0.56), 0.2]], FireRock.SETTLED, 0.13)
 	FireRock.chime(root, 1.2 * sc, 1, 0.5, 1.0 * sc)
-	MoltenFx.drops(root, 8, Vector3(0, 1.0 * sc, 0.2), 0.15, 1.2, 1.6, 0.12, 0.9, 0.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		var life := 1.45
+	MomentKit.later(root, FireRock.SETTLED, func() -> void:
+		# She lies on her back: the bell opens along the crack, and the halves rock where she lay.
+		var life := 1.3
 		PropFx.play(root, FireRock.half_bell(), 2, life, 3.0, func(i: int, t: float) -> Transform3D:
 			var s := 1.0 if i == 0 else -1.0
-			var rock := 0.5 * sin(t * 11.0) * exp(-t * 3.0) * s
-			var lie := Basis(Vector3.UP, 0.5 * s + (0.0 if i == 0 else PI)) * Basis(Vector3.BACK, rock) * Basis(Vector3.RIGHT, -PI / 2.0 + 0.25)
-			var big := sc * clampf((life - t) / 0.2, 0.001, 1.0)
-			return Transform3D(lie * Basis.from_scale(Vector3.ONE * 1.15 * big), Vector3((0.35 + 0.25 * minf(t * 5.0, 1.0)) * s, 0.3, -0.45 * s) * sc), {"rough": 0.35, "metal": 0.7})
+			var open := 1.0 - exp(-t * 7.0)
+			var roll := lerpf(0.5, 2.3, open) + 0.45 * sin(t * 12.0) * exp(-t * 3.2)
+			var lie := way * Basis(Vector3.UP, 0.3 * s * open) * Basis(Vector3.BACK, -s * roll) * Basis(Vector3.RIGHT, -PI / 2.0)
+			var big := sc * 1.15 * clampf((life - t) / 0.2, 0.001, 1.0)
+			return Transform3D(lie * Basis.from_scale(Vector3.ONE * big), way * Vector3((0.05 + 0.42 * open) * s, 0.42, -0.45) * sc), {"rough": 0.35, "metal": 0.7})
 		FireRock.chime(root, 1.4 * sc, 1, 0.7, 0.12)
 		MoltenFx.drops(root, 12, Vector3(0, 0.4 * sc, 0), 0.25, 1.8, 2.0, 0.12, 0.9)
 		_steam(root, PuffFx.ring(9, 0.6 * sc, 0.7 * sc, 1.2, 0.6), 0.9, 0.45))

@@ -239,9 +239,9 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## He sits down into a heap of blocks. The heap and the crab are the model's.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	for i in 3:
-		_silt(root, PuffFx.ring(7, 0.6 * sc, 0.8 * sc, 1.4, 0.5, 0.25 + 0.3 * i), 0.8, 0.4)
-	Deep.toss(root, _block(), 5, Vector3(0, 1.5 * sc, 0), 1.6, 1.2, 0.2 * sc, 0.8, 0.2)
+	# The dome reaches the floor at 0.55, he sits down at 0.87.
+	_silt(root, PuffFx.ring(6, 0.6 * sc, 0.7 * sc, 1.2, 0.4, 0.52), 0.7, 0.35)
+	_silt(root, PuffFx.ring(10, 0.7 * sc, 0.9 * sc, 1.6, 0.5, 0.86), 0.9, 0.45)
 	Sea.pool(root, WATER, 1.7 * sc, VoyagerMoments.BODY_GONE + 1.2, {"thick": 0.4, "spread": 1.2})
 	Sea.bubbles(root, BUBBLE, 12, 0.9 * sc, 1.8 * sc, 1.2)
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:

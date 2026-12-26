@@ -15,6 +15,10 @@ const SOOT := [Color("1B181E"), Color("6C6670")]
 const DUST := [Color("5E5547"), Color("CDBFA4")]
 const STONES := ["8A8478", "A8A192", "C0B8A6"]
 
+## Seconds after death when these bodies have settled, just before they hide
+## (ChampionModel.DEATH_TIME is 1.6). What is left of them appears then.
+const SETTLED := 1.5
+
 static var _cracks := {}
 
 
@@ -189,12 +193,17 @@ static func stone(kind := 0) -> ArrayMesh:
 
 
 ## Stones thrown off a broken wall.
-static func masonry(root: Node3D, count: int, at: Vector3, out: float, up: float, size: float, life := 1.1) -> void:
+static func masonry(root: Node3D, count: int, at: Vector3, out: float, up: float, size: float, life := 1.1, ring := 0.0) -> void:
 	for k in 3:
 		var n := count / 3 + (1 if k < count % 3 else 0)
 		if n > 0:
 			PropFx.play(root, stone(k), n, life, out * life + 1.0, func(i: int, t: float) -> Transform3D:
-				return PropFx.thrown(i * 3 + k, count, t, at, out, up, size, life), {"rough": 0.9})
+				var pose := PropFx.thrown(i * 3 + k, count, t, at, out, up, size, life)
+				if ring > 0.0:
+					# Already spread out when they are first seen.
+					var way := PropFx.thrown(i * 3 + k, count, 0.05, Vector3.ZERO, 1.0, 0.0, 1.0, life).origin
+					pose.origin += Vector3(way.x, 0, way.z).normalized() * ring
+				return pose, {"rough": 0.9})
 
 
 ## Stones standing at `spots` ([Transform3D, delay]) for `life` seconds. Each
@@ -238,3 +247,23 @@ static func crags(root: Node3D, pieces: Array, life: float, hot := true) -> void
 			var t: Transform3D = p[0]
 			feet.append([Transform3D(t.basis * Basis.from_scale(Vector3(1.15, 0.2, 1.15)), t.origin), p[1]])
 		RiseFx.up(root, RiseFx.crag(), Color(LAVA[0]), Color(LAVA[1]), feet, life, 2.0)
+
+
+## The model of the Voyager dying under `root` (see VoyagerMoments.death), or
+## null when only the effect is played.
+static func body_of(root: Node3D) -> Node3D:
+	for n in root.get_children():
+		if n is VoyagerMoments.BodyWatch and is_instance_valid(n.c):
+			return n.c.model
+	return null
+
+
+## A node under `root` that stays on `part` of a model for `secs`.
+static func riding(root: Node3D, part: Node3D, secs: float) -> Node3D:
+	var hub := Node3D.new()
+	root.add_child(hub)
+	hub.global_transform = part.global_transform
+	hub.create_tween().tween_method(func(_t: float) -> void:
+		if is_instance_valid(part) and part.is_inside_tree():
+			hub.global_transform = part.global_transform, 0.0, 1.0, secs)
+	return hub

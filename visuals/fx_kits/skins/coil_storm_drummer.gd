@@ -332,18 +332,12 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## Where he lay, the fallen drums sound once more, each lower, and sink away.
+## The last drum has rolled to a stop: one soft ring goes out from the place,
+## and the storm that lived in his beard drifts off it.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	var gone: float = VoyagerMoments.BODY_GONE
-	MomentKit.later(root, gone, func() -> void:
+	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		SkinKit.painting = null
-		_clouds(root, 7, 0.3 * sc, 0.7 * sc, 0.8 * sc, 1.2)
-		PropFx.play(root, _drum(), 3, 1.35, 3.0 * sc, func(i: int, t: float) -> Transform3D:
-			var at: Vector3 = [Vector3(-0.8, 0, 0.25), Vector3(0.7, 0, 0.45), Vector3(0.1, 0, -0.55)][i]
-			var b := 0.12 + 0.28 * i
-			var jump := exp(-10.0 * (t - b)) if t > b else 0.0
-			return Transform3D(Basis(Vector3.UP, 1.3 * i) * Basis(Vector3.RIGHT, 0.18) * Basis.from_scale(Vector3(1.0 + 0.15 * jump, 1.0 - 0.3 * jump, 1.0 + 0.15 * jump) * 0.42 * sc * PropFx.pop(t, 1.33, 0.1, 0.35)), at * sc + Vector3(0, 0.13 * sc, 0)))
-		for i in 3:
-			_boom(root, ([Vector3(-0.8, 0.3, 0.25), Vector3(0.7, 0.3, 0.45), Vector3(0.1, 0.3, -0.55)][i] as Vector3) * sc, (0.75 - 0.12 * i) * sc, 1, 0.0, 0.12 + 0.28 * i))
+		_boom(root, Vector3(0, 0.1, 0), 1.5 * sc, 1, 0.0, 0.2)
+		_clouds(root, 8, 0.35 * sc, 0.8 * sc, 1.0 * sc, 1.3, 0.2))
 	return true

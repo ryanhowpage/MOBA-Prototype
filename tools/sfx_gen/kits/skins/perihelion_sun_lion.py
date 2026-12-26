@@ -67,7 +67,7 @@ def ultimate(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # One roar with nothing behind it; her knees at 0.6 s, down at 1.3 s, and the horns let go.
+    # One roar with nothing behind it; her knees at 0.75 s, down flat at 1.1 s, and the mane burns out.
     d = 0.85
     sigh = roar(r, d, 78, 1.1, [(0, 0), (0.08, 0.9), (0.35, 0.5), (d, 0)])
-    return room(r, mix(sigh, at(paw(r, 1.2), 0.6) * 0.8, at(mix(thud(0.4, 120, 54, 0.1), cloth(r, 0.35, 0.9), gold(r, 0.6, 1200) * 0.3), 1.3), at(brass(r, 1.3, [C, C * 1.1892, C * 1.4983], 900, [(0, 0), (0.3, 0.7), (1.3, 0)]), 0.35) * 0.45, at(gas(r, 0.6, 1200, 0.7, [(0, 0.6), (0.6, 0)]), 1.4) * 0.25), "cave", 0.16)
+    return room(r, mix(sigh, at(paw(r, 1.2), 0.75) * 0.8, at(mix(thud(0.4, 120, 54, 0.1), cloth(r, 0.35, 0.9), gold(r, 0.6, 1200) * 0.3), 1.1), at(brass(r, 1.3, [C, C * 1.1892, C * 1.4983], 900, [(0, 0), (0.3, 0.7), (1.3, 0)]), 0.35) * 0.45, at(gas(r, 0.6, 1200, 0.7, [(0, 0), (0.25, 0.6), (0.6, 0)]), 1.1) * 0.25), "cave", 0.16)

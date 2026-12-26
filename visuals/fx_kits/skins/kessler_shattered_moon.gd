@@ -213,11 +213,8 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_dust(root, 14, 0.7 * sc, 0.9 * sc, 1.8)
 	_hoop(root, 0.12, 1.8 * sc, 0.9, 0.24)
 	_belt(root, 10, 1.1 * sc, 1.4, {"speed": 1.4, "from": 0.8, "to": 1.4, "size": 0.2, "high_at": 0.6, "rough_y": 0.5})
-	# One whole moon hangs where she was, and sets.
-	PropFx.play(root, Snow.moon(), 1, 1.5, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
-		var k := clampf(t / 1.5, 0.0, 1.0)
-		var big := (1.25 + 0.35 * sin(minf(t / 0.3, 1.0) * PI * 0.5)) * sc
-		return Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.UP, 0.5 * t) * Basis.from_scale(Vector3.ONE * big), Vector3(0, (1.15 - 2.6 * k * k * k) * sc, 0)))
+	# The moon has set: the last thin line of it goes out where it stood.
+	RayFx.light(root, COLD, [RayFx.column(Vector3(0, 0.9, 0) * sc, 0.26 * sc, 2.2 * sc)], 0.5, {"taper": 0.5, "tip": 0.9})
 	return true
 
 
@@ -225,10 +222,12 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## cracks going out.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	_rocks(root, 8, Vector3(0, 1.4 * sc, -0.2), {"out": 2.2, "up": 2.4, "size": 0.2, "life": 0.9})
-	_dust(root, 9, 0.6 * sc, 0.8 * sc, 1.6, 0.6)
+	# The crescent snaps, and its halves and she land (1.06 to 1.2 s).
+	MomentKit.later(root, 0.14, func() -> void: _rocks(root, 8, Vector3(0, 1.6 * sc, -0.2), {"out": 1.8, "up": 1.6, "size": 0.15, "life": 0.8}))
+	_dust(root, 9, 0.6 * sc, 0.8 * sc, 1.6, 1.06)
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		_dust(root, 14, 0.6 * sc, 1.0 * sc, 1.8)
-		_belt(root, 12, 1.0 * sc, 1.35, {"speed": 0.7, "from": 0.6, "to": 2.0, "size": 0.24, "high_at": 0.7, "rough_y": 0.6})
+		# Her own stones stopped this far out. They drift on from there.
+		_belt(root, 7, 1.0 * sc, 1.5, {"speed": 0.25, "from": 1.6, "to": 2.1, "size": 0.24, "high_at": 0.5, "rough_y": 0.5})
 		_hoop(root, 0.12, 1.7 * sc, 0.8, 0.22))
 	return true

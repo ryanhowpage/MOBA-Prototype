@@ -65,9 +65,10 @@ def hunt_hit(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The growl runs out of breath as she cools, she drops at 1.0 s and settles with a clink.
-    last = growl(r, 0.95, 66, 30, [(0, 0.8), (0.35, 0.6), (0.95, 0)], 0.8)
-    set_ = mix(*[at(ice_crack(r, 0.25, 900 * r.uniform(0.8, 1.2), 1.0, 9), 0.15 + 0.24 * i) * (0.4 + 0.2 * i) for i in range(4)])
-    down = mix(thud(0.4, 140, 48, 0.1) * 1.2, glass(r, 380, 0.4), at(glass(r, 610, 0.3), 0.05) * 0.7, rubble(r, 0.4, 600) * 0.6)
-    clink = mix(glass(r, 1250, 0.35), at(glass(r, 1480, 0.3), 0.11) * 0.5)
-    return room(r, mix(last * 0.7, set_ * 0.4, at(down, 1.0) * 1.5, at(tick(r, 0.7, 24), 1.05) * 0.8, at(clink, 1.42) * 0.7), "deck")
+    # The growl runs out of breath as she cools; the last paw is set down at 1.03 s, she locks at 1.27 s, and one clink at 1.42 s.
+    last = growl(r, 1.0, 66, 30, [(0, 0.8), (0.35, 0.6), (1.0, 0)], 0.8)
+    set_ = mix(*[at(ice_crack(r, 0.25, 900 * r.uniform(0.8, 1.2), 1.0, 9), 0.18 + 0.2 * i) * (0.35 + 0.15 * i) for i in range(5)])
+    paw = mix(thud(0.18, 150, 62, 0.045), glass(r, 520, 0.2) * 0.6)
+    lock = mix(thud(0.3, 140, 50, 0.08), glass(r, 380, 0.4), at(glass(r, 610, 0.3), 0.04) * 0.7, ice_crack(r, 0.2, 700, 1.0, 8) * 0.5)
+    clink = mix(glass(r, 1250, 0.35), at(glass(r, 1480, 0.3), 0.1) * 0.5)
+    return room(r, mix(last * 0.7, set_ * 0.4, at(paw, 1.03) * 0.6, at(lock, 1.27) * 1.3, at(tick(r, 0.5, 24), 1.3) * 0.8, at(clink, 1.42) * 0.8), "deck")

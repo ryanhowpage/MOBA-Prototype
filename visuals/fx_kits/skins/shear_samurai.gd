@@ -256,6 +256,5 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		SkinKit.painting = null
-		_line(root, Vector3(-0.9, 0.3, 0.2) * sc, Vector3(0.9, 1.1, 0.2) * sc, 0.0, 0.5, 0.24)
 		_fall(root, 24, Vector3(0, 0.2, 0), 0.4 * sc, 1.4 * sc, 1.4 * sc, 1.5, 0.32, 2.2))
 	return true

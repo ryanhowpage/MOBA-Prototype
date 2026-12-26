@@ -245,30 +245,29 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 # ----------------------------------------------------- recall and death
 
-## The lights wrap around her and roll away north.
+## Her curtains have closed on her and lifted: they open out up there and roll
+## away north, the star going on ahead.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	_round(on, 0.75 * sc, 2.6 * sc, 0.8, 2, 5.0, {"power": 1.4, "opens": 0.06})
 	for i in 3:
 		var foot := []
 		for k in 9:
-			foot.append(Vector3((k - 4) * 0.42, 0.1, 0.18 * sin(k * 1.3 + i * 2.0) - 0.3 * i) * sc)
-		Heaven.veil(on, foot, (2.4 - 0.3 * i) * sc, LIGHTS if i % 2 == 0 else COLD, 1.5, {"drift": Vector3(0, 0.15, -2.6 - 0.5 * i), "opens": 0.35, "shuts": 0.8})
-	_snow(on, Vector3(0, 1.4, 0) * sc, 1.0 * sc, 22, 1.4)
+			foot.append(Vector3((k - 4) * (0.2 + 0.09 * i), 0.75 + 0.25 * i, 0.16 * sin(k * 1.3 + i * 2.0) - 0.15 * i) * sc)
+		Heaven.veil(on, foot, (2.3 - 0.2 * i) * sc, LIGHTS if i % 2 == 0 else COLD, 1.4 - 0.1 * i, {"drift": Vector3(0, 0.35, -2.4 - 0.6 * i), "opens": 0.12 + 0.12 * i, "shuts": 0.8, "power": 1.2})
+	Heaven.play(on, Heaven.star("F0EAFF", 1.5, 8, 0.09), 1, 1.0, 12.0 * sc, func(_i: int, t: float) -> Transform3D:
+		return Transform3D(Heaven.FACING * Basis(Vector3.BACK, t * 3.0) * Basis.from_scale(Vector3.ONE * 0.6 * sc * PropFx.pop(t, 1.0, 0.08, 0.6)), Vector3(0, 3.0 + 0.6 * t, -0.2 - 4.5 * t * t) * sc))
+	_snow(on, Vector3(0, 2.0, 0) * sc, 0.8 * sc, 22, 1.4)
 	return true
 
 
-## The colors fade to one star, and then that.
+## The model fades to its one star and puts that out at 1.58 s. Snow comes down
+## where she was, and a last breath of color goes along the ground.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	_round(on, 1.0 * sc, 1.5 * sc, 1.7, 2, 0.8, {"shuts": 1.0})
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_round(on, 0.6 * sc, 1.9 * sc, 0.9, 2, 1.5, {"shuts": 0.7})
-		var at := Vector3(0, 1.5, 0) * sc
-		Heaven.play(on, Heaven.star("F0EAFF", 1.6, 8, 0.09), 1, 1.55, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
-			var beat := 1.0 + 0.2 * sin(t * 9.0) * (1.0 - t / 1.55)
-			return Transform3D(Heaven.FACING * Basis.from_scale(Vector3.ONE * 0.85 * sc * beat * PropFx.pop(t, 1.55, 0.2, 0.7)), at))
-		_snow(on, at, 0.9 * sc, 16, 1.4))
+	MomentKit.later(root, 1.05, func() -> void:
+		_snow(on, Vector3(0, 1.1, 0) * sc, 0.7 * sc, 18, 1.6))
+	MomentKit.later(root, 1.55, func() -> void:
+		_round(on, 0.95 * sc, 0.6 * sc, 1.2, 2, 0.5, {"opens": 0.35, "shuts": 0.8, "power": 0.6}))
 	return true

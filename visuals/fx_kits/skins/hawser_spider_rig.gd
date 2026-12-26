@@ -272,24 +272,27 @@ class Wheel extends Node3D:
 
 # --------------------------------------------------------- leaving and dying
 
-## She has climbed out of sight. The thread hums, then is drawn up after her.
+## She has gone up her thread (the model's own recall): the end of it is drawn
+## up after her from where she hung, and the web below lets go.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	StrandFx.up(root, StrandFx.line(), SILK, [[Transform3D(Basis.from_scale(Vector3(1, 5.0, 1)), Vector3.ZERO), 0.0, 0.07]], 1.3, {"taper": 0.0, "wriggle": 0.05, "wriggle_size": 3.0, "climb": 1.5, "beads": 7.0, "bead_speed": 3.0})
+	StrandFx.up(root, StrandFx.line(), SILK, [[Transform3D(Basis.from_scale(Vector3(1, 2.6, 1)), Vector3(0, 3.0, 0) * sc), 0.0, 0.07]], 0.9, {"taper": 0.0, "wriggle": 0.05, "wriggle_size": 3.0, "climb": 3.0, "beads": 7.0, "bead_speed": 3.0})
 	_web(root, _flat(), 1.0 * sc, 1.0, {"swell": Vector2(1.1, 0.7)}, SILK, 0.05)
-	_dew(root, Vector3(0, 2.0, 0) * sc, 16, 1.5)
+	_dew(root, Vector3(0, 3.0, 0) * sc, 16, 1.5)
 	_dew(root, Vector3(0, 0.3, 0), 8, 1.5, true)
 	return true
 
 
-## Beads shake off as the legs curl. The thread she hung from stays, parts at
-## the top and falls, and the web it was tied to fades on the deck.
+## Beads shake off when her thread catches her at 0.55 s. It lets go as she
+## reaches the deck (the model's own death), and a web fades where she lay.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	_dew(root, Vector3(0, 1.4, 0) * sc, 10, 1.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		StrandFx.up(root, StrandFx.line(), SILK, [[Transform3D(Basis.from_scale(Vector3(1, 5.0, 1)), Vector3.ZERO), 0.0, 0.07]], 0.7, {"taper": 0.0, "wriggle": 0.09, "wriggle_size": 2.0, "climb": -2.5})
+	MomentKit.later(root, 0.55, func() -> void:
+		_own()
+		_dew(root, Vector3(0, 1.4, 0) * sc, 12, 1.5))
+	MomentKit.later(root, Wild.SETTLED, func() -> void:
+		_own()
 		_web(root, _flat(), 1.25 * sc, 1.3, {"swell": Vector2(0.6, 1.0)}, SILK, 0.06)
-		StrandFx.up(root, StrandFx.hoop(), GLINT, [[Transform3D(Basis.from_scale(Vector3.ONE * 0.3 * sc), Vector3(0, 0.12, 0)), 0.1, 0.12]], 1.1, {"taper": 0.0})
-		_dew(root, Vector3(0, 0.6, 0) * sc, 16, 2.0))
+		StrandFx.up(root, StrandFx.hoop(), GLINT, [[Transform3D(Basis.from_scale(Vector3.ONE * 0.3 * sc), Vector3(0, 0.12, 0)), 0.15, 0.12]], 1.1, {"taper": 0.0})
+		_dew(root, Vector3(0, 0.5, 0) * sc, 16, 2.0))
 	return true

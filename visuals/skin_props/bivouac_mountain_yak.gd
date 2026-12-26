@@ -6,7 +6,7 @@ extends RefCounted
 const PARTS := {"cup": [], "snow": []}
 
 
-static func build(id: String, r: Node3D, _m: ChampionModel) -> void:
+static func build(id: String, r: Node3D, m: ChampionModel) -> void:
 	if id == "cup":
 		var clay := SkinProps._paint("B8442E")
 		SkinProps._part(r, ChampionModel.cyl(0.075, 0.09, 0.03, 16), SkinProps._paint("5A3A28"), Vector3(0, 0.015, 0))
@@ -19,6 +19,8 @@ static func build(id: String, r: Node3D, _m: ChampionModel) -> void:
 		return
 	var white := SkinProps._paint("EAF3FA")
 	SkinProps._heap(r, white, 0.55, 1.0)
+	# Whose recall it is still shows once the snow has covered their own light.
+	SkinProps._part(r, ChampionModel.torus(0.43, 0.47, 32), m.mat_team, Vector3(0, 0.5, 0), Vector3.ZERO, Vector3(1, 1, 0.86))
 	for i in 7:
 		var a := TAU * (i + 0.4 * SkinProps._dice(i)) / 7.0
 		var lump := 0.2 + 0.1 * SkinProps._dice(i + 9)

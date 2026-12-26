@@ -265,29 +265,40 @@ class Stir extends Node3D:
 
 # --------------------------------------------------------- leaving and dying
 
-## It has just been drawn up out of sight: the vines let go, and what they
-## held rains down.
+## The vines have hauled the idol up and away (the model's own recall): leaves,
+## crumbs and dust come down from where it hung.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	Wild.stand(root, Wild.vine_mesh(0), Wild.ring(8, 0.75 * sc, Vector3(2.2, 1.5, 2.2) * sc, 0.5), 0.9)
-	Wild.fall(root, Wild.leaf_mesh(), 18, 1.0 * sc, 2.8 * sc, 1.4, 0.3 * sc, 0.5)
+	Wild.fall(root, Wild.leaf_mesh(), 22, 1.0 * sc, 2.8 * sc, 1.4, 0.3 * sc, 0.5)
 	_stones(root, 7, Vector3(0, 1.6, 0) * sc, 1.2, 1.0, 0.26 * sc, 1.0)
 	RayFx.light(root, JADE, [RayFx.column(Vector3.ZERO, 1.1 * sc, 6.0)], 0.6, {"floor": 1.4 * sc, "flow": 6.0, "tip": 0.8})
 	PuffFx.burst(root, DUST_LOW, DUST_HIGH, PuffFx.ring(12, 0.9 * sc, 0.9 * sc, 1.8, 0.5), 0.9, 0.5)
 	return true
 
 
-## Crumbs of stone as it cracks. The halves fall to rubble when the body goes,
-## and the tree that grew in the gap (the model's own) drops its first leaves.
+## Crumbs fly as it cracks, and dust when the halves come to rest at 0.8 s.
+## When they go to rubble, the tree that grew in the gap (the model's own)
+## drops to the deck, stays standing and sheds its first leaves.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
+	var body := Wild.body(root)
 	_stones(root, 8, Vector3(0, 1.4, 0) * sc, 1.6, 1.8, 0.2 * sc, 0.9)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	PuffFx.burst(root, DUST_LOW, DUST_HIGH, PuffFx.ring(10, 0.8 * sc, 0.6 * sc, 1.5, 0.35, 0.78), 0.8, 0.45)
+	MomentKit.later(root, Wild.SETTLED, func() -> void:
+		_own()
+		PuffFx.burst(root, DUST_LOW, DUST_HIGH, PuffFx.ring(12, 0.7 * sc, 1.2 * sc, 1.2, 1.1), 0.9, 0.6))
+	MomentKit.later(root, Wild.GONE, func() -> void:
+		_own()
+		var from := Wild.lies(root, body, func(m) -> Node3D: return m.props["tree"], Transform3D(Basis.from_scale(Vector3.ONE * 1.19 * sc), Vector3(0, 1.65, 0) * sc))
 		var tree := PropFx.made("wild_tree", preload("res://visuals/skin_props/monolith_jungle_idol.gd")._tree)
-		PropFx.play(root, tree, 1, 1.6, 2.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.BACK, 0.03 * sin(t * 4.0)) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * t) * minf(1.0, (1.6 - t) / 0.35)), Vector3.ZERO))
-		_stones(root, 14, Vector3(0, 0.6, 0) * sc, 1.8, 1.6, 0.42 * sc, 1.2)
-		Wild.fall(root, Wild.leaf_mesh(), 9, 0.5 * sc, 1.0 * sc, 1.4, 0.2 * sc, 0.4)
-		_hoops(root, 1.2 * sc, 0.1, 0.9, Vector2(0.2, 1.0), 0.18)
-		PuffFx.burst(root, DUST_LOW, DUST_HIGH, PuffFx.ring(12, 0.6 * sc, 0.8 * sc, 1.4, 0.4), 0.9, 0.5))
+		PropFx.play(root, tree, 1, 1.15, 3.0, func(_i: int, t: float) -> Transform3D:
+			var x := from
+			var down := clampf(t / 0.22, 0.0, 1.0)
+			x.origin.y = from.origin.y * (1.0 - down * down)
+			x.basis = Basis(Vector3.BACK, 0.10 * sin((t - 0.22) * 14.0) * exp(-(t - 0.22) * 5.0) if t > 0.22 else 0.0) * x.basis
+			return x.scaled_local(Vector3.ONE * clampf((1.15 - t) / 0.25, 0.001, 1.0)))
+		for side: float in [-1.0, 0.0, 1.0]:
+			_stones(root, 6, Vector3(0.55 * side, 0.9 - 0.3 * absf(side), 0) * sc, 1.3, 0.8, 0.5 * sc, 1.1)
+		Wild.fall(root, Wild.leaf_mesh(), 9, 0.5 * sc, 1.0 * sc, 1.0, 0.2 * sc, 0.4, 0.15)
+		_hoops(root, 1.2 * sc, 0.1, 0.8, Vector2(0.2, 1.0), 0.18, 0.3))
 	return true

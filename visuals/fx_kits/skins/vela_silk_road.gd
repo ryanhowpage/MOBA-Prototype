@@ -103,11 +103,11 @@ func _ride(u, turn: float, sc: float) -> void:
 ## Her sails have shut over her like a tent and the coins have rolled out: the
 ## silk is drawn up into the air and the last coin falls over.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.05, func() -> void:
+	# The model spills her coins and folds the sails over her first.
+	MomentKit.later(root, Desert.HIDES - 0.1, func() -> void:
 		_ribbons(root, 0.9 * sc, 2.4 * sc, 0.95, 0.9)
 		_mosaic(root, 1.3 * sc, 1.1)
 		_tiles(root, 9, sc, 1.8)
-		Desert.toss(root, Desert.coin(), 9, Vector3(0, 0.5, 0) * sc, 1.8, 2.8, 0.42 * sc, 1.1)
 		Desert.puff(root, 8, 0.8 * sc, 0.9 * sc, 1.4, 0.9))
 	return true
 

@@ -279,9 +279,9 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	Sea.pool(root, WATER, 1.8 * sc, VoyagerMoments.BODY_GONE + 1.3, {"thick": 0.55, "spread": 1.2})
-	for i in 3:
-		Sea.splash(root, WATER, Vector3(0.6 - 0.6 * i, 0.15, 0.2) * sc, 0.6 * sc, 10, 0.25 + 0.3 * i)
-	Deep.toss(root, Deep.coin(GOLD), 5, Vector3(0, 1.0 * sc, 0), 1.4, 1.6, 0.16 * sc, 0.8, 0.3)
+	# His back meets the floor at 1.2 and shakes the coins out of his coat.
+	Sea.splash(root, WATER, Vector3(0, 0.15, -0.4) * sc, 0.9 * sc, 16, 1.17)
+	Deep.toss(root, Deep.coin(GOLD), 5, Vector3(0, 0.3 * sc, 0), 1.4, 2.0, 0.16 * sc, 0.8, 1.19)
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		Sea.splash(root, WATER, Vector3(0, 0.2, 0), 1.2 * sc, 20)
 		Sea.bubbles(root, Color("BFEFFF"), 12, 0.8 * sc, 1.2 * sc, 1.0))

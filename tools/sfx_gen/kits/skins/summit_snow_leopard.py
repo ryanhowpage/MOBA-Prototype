@@ -105,9 +105,11 @@ def second_wind(r):
 @sound("skins/summit_snow_leopard_fall", "land")
 @lasts(2.00)
 def fall(r):
-    # The rope slips off (0.42 s), one knee (0.6 s), then they curl up in the snow at 1.3 s.
-    return room(r, mix(at(rope_run(r, 0.4), 0.15) * 0.6, at(strike(r, "steel", 784, 0.6, 0.5, 0.3), 0.42) * 0.25, at(snow_step(r, 1.4), 0.6) * 0.9,
-                       at(mix(thump(0.4, 105, 42, 0.12) * 1.2, snow_fall(r, 0.8, 1.2)), 1.3), at(rasp(r, 0.8, 52, [(0, 0), (0.3, 0.8), (0.8, 0)]), 1.45) * 0.45), "deck", 0.16)
+    # Round once on the spot, paws treading the snow, down in a curl at 0.95 s, and the snow settles over from 1.1 s.
+    tread = mix(*[at(snow_step(r, 0.8), 0.1 + 0.13 * i) * (0.4 + 0.05 * i) for i in range(5)])
+    down = mix(thump(0.4, 105, 42, 0.12) * 1.1, snow_step(r, 1.5), cloth(r, 0.25, 0.8) * 0.5)
+    cover = snow_fall(r, 0.75, 1.2, [(0, 0), (0.22, 1), (0.75, 0)])
+    return room(r, mix(tread, at(down, 0.95), at(cover, 1.08) * 0.8, at(rasp(r, 0.7, 52, [(0, 0), (0.25, 0.8), (0.7, 0)]), 1.1) * 0.45), "deck", 0.16)
 
 
 @sound("skins/summit_snow_leopard_death", "land")

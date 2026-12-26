@@ -202,27 +202,37 @@ func struck(_ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 
 # --------------------------------------------------------- leaving and dying
 
-## He has walked back between the trees: his last prints, and the leaves that
-## close the way behind him.
+## He has walked off between the birches (the model's own recall): the last
+## violet leaves lift after him and amber ones settle.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	_prints(root, Vector3.FORWARD, [Vector3(0.2, 0, 0.35), Vector3(-0.2, 0, 0.05), Vector3(0.2, 0, -0.25), Vector3(-0.2, 0, -0.55)].map(func(v: Vector3) -> Vector3: return v * sc), 1.5, 0.36 * sc)
-	Wild.swirl(root, Wild.leaf_mesh("violet"), 18, 1.0 * sc, 0.3 * sc, 0.2 * sc, 3.2 * sc, 0.28 * sc, 1.1, 5.0)
+	Wild.swirl(root, Wild.leaf_mesh("violet"), 18, 1.0 * sc, 0.3 * sc, 0.8 * sc, 3.2 * sc, 0.28 * sc, 1.1, 5.0)
 	Wild.fall(root, Wild.leaf_mesh("amber"), 14, 1.0 * sc, 2.4 * sc, 1.5, 0.28 * sc, 0.4)
 	RayFx.light(root, VIOLET, [RayFx.column(Vector3.ZERO, 0.9 * sc, 6.0)], 0.6, {"floor": 1.2 * sc, "flow": 6.0, "tip": 0.8, "power": 0.7})
 	return true
 
 
-## Splinters as the antlers crack. When the body goes the flowers (the
-## model's own) stay a little longer, and one ring of light runs out.
+## Splinters as the antlers crack off at 0.9 s. When the body goes they break up
+## where they dropped, and the flowers (the model's own) stay a little longer.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	Wild.scatter(root, _tine(), 10, Vector3(0, 2.0, 0) * sc, 1.8, 2.0, 0.34 * sc, 1.0, 0.45)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	var body := Wild.body(root)
+	MomentKit.later(root, 0.9, func() -> void:
+		_own()
+		var brow := Wild.lies(root, body, func(m) -> Node3D: return m.head, Transform3D(Basis.IDENTITY, Vector3(0, 0.6, 0.7) * sc)).origin
+		Wild.scatter(root, _tine(), 8, brow, 1.4, 1.6, 0.2 * sc, 0.6))
+	var horns := []
+	MomentKit.later(root, Wild.SETTLED, func() -> void:
+		for side in 2:
+			horns.append(Wild.lies(root, body, func(m) -> Node3D: return m._antler_l if side == 0 else m._antler_r, Transform3D(Basis.IDENTITY, Vector3(0.2 - 0.4 * side, 0.1, 0.6) * sc)).origin))
+	MomentKit.later(root, Wild.GONE, func() -> void:
+		_own()
+		var from := Wild.lies(root, body, func(m) -> Node3D: return m.props["flowers"], Transform3D(Basis.from_scale(Vector3.ONE * 1.36 * sc), Vector3(0, 0, 0.5) * sc))
 		var bed := PropFx.made("wild_flowers", preload("res://visuals/skin_props/spall_crystal_stag.gd")._flowers)
-		PropFx.play(root, bed, 1, 1.6, 2.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis.from_scale(Vector3.ONE * (1.0 + 0.10 * t) * minf(1.0, (1.6 - t) / 0.35)), Vector3.ZERO))
-		Wild.scatter(root, _tine(), 9, Vector3(0, 0.5, 0) * sc, 1.6, 2.4, 0.36 * sc, 1.0)
-		Wild.fall(root, Wild.leaf_mesh("violet"), 12, 0.7 * sc, 1.7 * sc, 1.4, 0.26 * sc, 0.4)
+		PropFx.play(root, bed, 1, 1.15, 2.5, func(_i: int, t: float) -> Transform3D:
+			return from.scaled_local(Vector3.ONE * clampf((1.15 - t) / 0.3, 0.001, 1.0)))
+		for horn: Vector3 in horns:
+			Wild.scatter(root, _tine(), 5, horn, 0.8, 1.6, 0.24 * sc, 0.9)
+		Wild.fall(root, Wild.leaf_mesh("violet"), 12, 0.7 * sc, 1.7 * sc, 1.1, 0.26 * sc, 0.4)
 		StrandFx.up(root, StrandFx.hoop(), VIOLET, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.2 * sc), Vector3(0, 0.1, 0)), 0.0, 0.18]], 0.9, {"swell": Vector2(0.2, 1.0), "taper": 0.0}))
 	return true

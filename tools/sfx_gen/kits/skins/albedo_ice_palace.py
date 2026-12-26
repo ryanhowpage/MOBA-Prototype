@@ -69,11 +69,14 @@ def reflect(r):
 @sound("skins/albedo_ice_palace_fall", "land")
 @lasts(2.60)
 def fall(r):
-    # The palace splits along one line, then comes down in plates: 0.86 s the first, 1.3 s the last and heaviest.
-    line_ = mix(creak(r, 0.8, 55, 120) * 0.7, scatter(r, 0.8, [(0, 4), (0.8, 44)], lambda q: ice_crack(q, 0.03, q.uniform(900, 2400), 1.0, 3), [(0, 0.3), (0.8, 1)], 0.4) * 0.6)
-    plates = mix(at(slab(r, 260, 1.1), 0.86) * 0.8, at(slab(r, 310, 0.9), 1.05) * 0.6, at(mix(slab(r, 180, 1.5), thump(0.4, 115, 42, 0.12)), 1.3))
-    toll = mix(at(glass_bell(r, A5, 0.9), 0.86) * 0.5, at(glass_bell(r, FS5, 0.9), 1.05) * 0.5, at(glass_bell(r, D5 / 2, 1.8), 1.3) * 0.9)
-    return room(r, mix(line_, plates, toll, at(shards(r, 1.0, [(0, 90), (1.0, 5)], 2600, None, 0.8, "glass"), 1.32) * 0.6), "cave", 0.2)
+    # A crack from the rose window down, loose snow off both shoulders (0.55 s), the body (0.76 s),
+    # four panels one after another (0.8 to 1.1 s), and last the great shield tips over flat (1.47 s).
+    split = mix(ice_crack(r, 0.12, 1100, 1.4, 10) * 0.9, creak(r, 0.6, 120, 60) * 0.5)
+    snow = mix(at(snow_fall(r, 0.3, 0.8), 0.55), at(snow_fall(r, 0.3, 0.8), 0.64)) * 0.35
+    body = mix(slab(r, 230, 1.2), at(glass_bell(r, FS5, 0.9), 0.0) * 0.4) * 0.7
+    panels = mix(*[at(mix(slab(r, 330 + 24 * i, 0.7), glass_bell(r, f, 0.6) * 0.6), 0.82 + 0.1 * i) * 0.45 for i, f in enumerate((CS6, A5, GS5, FS5))])
+    shield = mix(slab(r, 180, 1.5), thump(0.4, 115, 42, 0.12), glass_bell(r, D5 / 2, 1.8) * 0.9)
+    return room(r, mix(split, snow, at(body, 0.76), panels, at(shield, 1.47), at(shards(r, 0.8, [(0, 90), (0.8, 5)], 2600, None, 0.8, "glass"), 1.49) * 0.6), "cave", 0.2)
 
 
 @sound("skins/albedo_ice_palace_death", "land")

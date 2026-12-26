@@ -59,22 +59,17 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The tub is over (the model's own death): the bath runs out across the deck
-## with the fruit in it, and the last warmth goes.
+## The tub lands on its side at 0.6 s (the model's own death) and the bath runs
+## out across the deck. The monkey, the tub and the fruit are the model's.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Sea.pool(root, BATH, 2.1 * sc, VoyagerMoments.BODY_GONE + 1.2, {"thick": 0.5, "spread": 0.9})
-	Sea.splash(root, BATH, Vector3(0.5, 0.3, 0.2) * sc, 1.2 * sc, 20, 0.3)
-	PropFx.play(root, Finds.yuzu(), 5, VoyagerMoments.BODY_GONE + 1.0, 4.0, func(i: int, t: float) -> Transform3D:
-		var a := 0.5 + 0.42 * (i - 2)
-		var far := (0.7 + 1.3 * RiseFx.odd(i * 5)) * (1.0 - exp(-2.2 * maxf(t - 0.3, 0.0))) + 0.4
-		var way := Vector3(cos(a), 0, sin(a))
-		var s := 0.3 * sc * PropFx.pop(t - 0.25, VoyagerMoments.BODY_GONE + 0.75)
-		if s <= 0.0:
-			return PropFx.GONE
-		return Transform3D(Basis(way.cross(Vector3.UP), -far * 5.0) * Basis.from_scale(Vector3.ONE * s), way * far * sc + Vector3(0, 0.14, 0)))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 0.5, func() -> void:
 		SkinKit.painting = null
+		Sea.pool(root, BATH, 2.0 * sc, Finds.AFTER + 0.6, {"thick": 0.5, "spread": 0.7})
+		Sea.splash(root, BATH, Vector3(0.4, 0.3, 0) * sc, 1.2 * sc, 20, 0.05))
+	MomentKit.later(root, Finds.AFTER, func() -> void:
+		SkinKit.painting = null
+		# Frozen stiff: the last warmth goes, and the tub comes apart.
 		PuffFx.burst(root, Color("8FB4C8"), Color("F0FAFF"), PuffFx.ring(9, 0.5 * sc, 0.6 * sc, 1.4, 0.7), 1.1, 0.5, {"rise": 0.5})
-		plates(root, RiseFx.ring(6, 0.6 * sc, Vector3(0.3, 0.45, 0.4) * sc, 0.9), 0.8))
+		RiseFx.up(root, Finds.plank(), CEDAR, CEDAR_LIT, RiseFx.ring(6, 0.6 * sc, Vector3(0.3, 0.45, 0.4) * sc, 0.9, 0.15), 0.8, 0.12))
 	return true

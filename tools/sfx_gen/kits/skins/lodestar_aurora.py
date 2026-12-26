@@ -73,17 +73,18 @@ def sky(r):
 def sky_out(r):
     # It goes out: everyone stops at once, and the cold comes down.
     shout = choir(r, 0.55, [329.6, 493.9, 987.8], [(0, 0), (0.015, 1), (0.25, 0.7), (0.55, 0)], "ah", "oo")
-    return room(r, mix(boom(r, 0.9, 120, 40, 0.22) * 1.1, smack(r, 0.08, 400, 6000, 0.018), shout, ice_crack(r, 0.4, 1200, 1.0) * 0.5, ice(r, 1480.0, 0.9) * 0.8, at(drift(r, 0.8, [(0, 1), (0.8, 0)]), 0.05) * 0.8), "hangar", 0.2, longest=1.4)
+    return room(r, mix(boom(r, 0.9, 120, 40, 0.22) * 1.1, smack(r, 0.08, 400, 6000, 0.018), shout, ice_crack(r, 0.4, 1200, 1.0) * 0.5, ice(r, 1480.0, 0.9) * 0.8, at(drift(r, 0.8, [(0, 1), (0.8, 0)]), 0.05) * 0.8), "hangar", 0.2, longest=1.1)
 
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Two slow steps, she kneels in the snow at 0.6 s and lies down at 1.25 s while the choir thins to one voice.
-    voices = mix(choir(r, 0.9, [493.9, 740.0], [(0, 0), (0.08, 1), (0.9, 0)]), at(choir(r, 1.0, [329.6], [(0, 0), (0.2, 0.8), (1.0, 0)]), 0.6))
-    return room(r, mix(snow(r, 1.0) * 0.5, at(snow(r, 1.2), 0.28) * 0.5, at(mix(snow(r, 2.0), cloth(r, 0.3, 0.8) * 0.5), 0.58) * 0.8, voices * 0.45, at(mix(snow(r, 2.6) * 1.8, thump(0.38, 118, 46, 0.1) * 1.6, cloth(r, 0.3, 1.0) * 0.5), 1.23) * 1.1), "deck", 0.2, longest=1.75)
+    # The curtains fold away until 0.65 s and she is on her knees in the snow at 0.7. Nothing lands after that.
+    fold = whoosh(r, 0.6, 400, 2400, 0.35, 1.3, 0.3)
+    return room(r, mix(fold * 0.5, drift(r, 0.7) * 0.6, at(mix(snow(r, 2.4) * 1.6, thump(0.34, 122, 48, 0.09) * 1.6, cloth(r, 0.3, 0.9) * 0.6), 0.67), at(drift(r, 0.55, [(0, 0.2), (0.25, 1), (0.55, 0)]), 0.85) * 0.5), "deck", 0.2, longest=1.45)
 
 
 @sound(ID + "death")
 def last_star(r):
-    # The colors fade to one star, and then that.
-    return room(r, mix(choir(r, 0.9, [329.6, 493.9], [(0, 0), (0.1, 1), (0.9, 0)]) * 0.7, at(ice(r, 1975.5, 0.6), 0.15) * 0.8, at(ice(r, 1975.5, 0.7), 0.75) * 0.5, drift(r, 1.1, [(0, 0.5), (0.4, 1), (1.1, 0)]) * 0.4), "hangar", 0.26)
+    # The choir thins to nothing by 1.15 s; the star blinks at 1.2 and is out at 1.58.
+    thin_ = mix(choir(r, 0.75, [493.9, 740.0], [(0, 0), (0.08, 1), (0.75, 0)]), choir(r, 1.15, [329.6], [(0, 0), (0.2, 0.9), (1.15, 0)]))
+    return room(r, mix(thin_ * 0.8, at(ice(r, 1975.5, 0.5), 1.2), at(ice(r, 1480.0, 0.4), 1.56) * 0.45), "hangar", 0.22, longest=1.9)

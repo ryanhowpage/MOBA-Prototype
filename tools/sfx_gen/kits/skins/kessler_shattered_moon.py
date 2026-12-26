@@ -88,10 +88,10 @@ def spent(r):
 
 @sound("skins/kessler_shattered_moon_fall", "land")
 def fall(r):
-    # The crescent snaps at 0.3 s; she is down at 1.05 s; the stones do not fall, they drift, and tick against each other going.
-    drift = mix(*[at(slab(r, r.uniform(500, 1100), 0.15), 1.25 + 0.11 * i * (1 + 0.06 * i)) * 0.42 * 0.84 ** i for i in range(7)])
+    # The crescent snaps at 0.14 s; knees at 0.72 s; its halves land at 1.06 and 1.18 s with her under them; the stones do not fall, they drift, and tick against each other going.
+    drift = mix(*[at(slab(r, r.uniform(500, 1100), 0.15), 1.32 + 0.11 * i * (1 + 0.06 * i)) * 0.42 * 0.84 ** i for i in range(7)])
     down = mix(thump(0.45, 125, 44, 0.12) * 1.4, strike(r, "stone", 175, 0.6, 0.7, 1.8) * 1.0, stones_fall(r, 0.4, None, 420) * 0.6)
-    return cut(room(r, mix(rock_crack(r, 0.8, 0.2) * 0.35, at(rock_crack(r, 1.2, 0.5), 0.3) * 0.5, deep(r, 1.2, HUM * 2, [(0, 0.8), (1.2, 0)]) * 0.5, at(down, 1.05) * 1.5, drift), "cave", 0.18), 1.75, 0.4)
+    return cut(room(r, mix(at(rock_crack(r, 1.2, 0.5), 0.14) * 0.5, at(thump(0.25, 150, 60, 0.06), 0.72) * 0.6, deep(r, 1.2, HUM * 2, [(0, 0.8), (1.2, 0)]) * 0.5, at(down, 1.06) * 1.5, at(slab(r, 230, 0.4), 1.18) * 0.7, drift), "cave", 0.18), 1.75, 0.4)
 
 
 @sound("skins/kessler_shattered_moon_death")

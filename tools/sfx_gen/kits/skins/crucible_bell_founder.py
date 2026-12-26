@@ -63,8 +63,10 @@ def great_bell(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The crack runs through her bell at 0.3 s, she goes down at 1.0 s in two halves, and the last note is flat.
+    # The crack runs through her bell at once; her ring drops at 1.02 s, she lands on her back at 1.2 s with one
+    # flat note, and the bell opens in two halves that rock from 1.5 s.
     crack = mix(ice_crack(r, 0.3, 620, 1.2, 10), strike(r, "iron", 260, 0.3, 0.9, 0.3) * 0.7)
-    down = mix(bronze(r, 185.0, 1.0, 0.9, 0.9, 1.0) * 1.4, thud(0.4, 140, 48, 0.1), strike(r, "plate", 210, 0.5, 0.8, 0.5) * 0.6)
-    rock = mix(*[at(strike(r, "plate", 300 + 14 * i, 0.16, 0.6, 0.4), t) * (0.55 - 0.07 * i) for i, t in enumerate((1.28, 1.42, 1.53, 1.62, 1.69))])
-    return room(r, mix(at(crack, 0.3) * 0.5, at(pour(r, 0.6, [(0, 0), (0.3, 0.7), (0.6, 0)]), 0.35) * 0.4, at(down, 1.0) * 1.4, rock * 0.8), "deck")
+    ring = mix(strike(r, "iron", 340, 0.4, 0.8, 0.3), *[at(bronze(r, f, 0.3, 0.7, 0.5), 0.015 * i) * 0.35 for i, f in enumerate((Q, E, W))])
+    down = mix(bronze(r, 185.0, 0.95, 0.9, 0.9, 1.0) * 1.4, thud(0.4, 140, 48, 0.1), strike(r, "plate", 210, 0.5, 0.8, 0.5) * 0.6)
+    rock = mix(*[at(strike(r, "plate", 300 + 14 * i, 0.16, 0.6, 0.4), t) * (0.6 - 0.09 * i) for i, t in enumerate((1.52, 1.68, 1.81, 1.92))])
+    return room(r, mix(at(crack, 0.04) * 0.5, at(pour(r, 0.6, [(0, 0), (0.3, 0.7), (0.6, 0)]), 0.1) * 0.4, at(ring, 1.02) * 0.6, at(down, 1.2) * 1.4, rock * 0.8), "deck")

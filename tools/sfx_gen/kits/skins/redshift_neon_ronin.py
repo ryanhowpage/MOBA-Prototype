@@ -116,15 +116,12 @@ def lag_pop(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The sword drops, she falls forward at 1.1 s, the hat rolls on its brim, and the neon flickers.
-    steel = mix(strike(r, "steel", 1100, 0.7, 0.9, 0.35), strike(r, "plate", 620, 0.2, 0.8, 0.2) * 0.5)
+    # One last cut (0.13 s), knees at 0.9, the sword slides away at 1.05, flat at 1.24, and
+    # the hat rocks on its brim. Her neon dies at 1.0, catches twice (1.1, 1.3) and is out.
+    steel = mix(strike(r, "steel", 1100, 0.6, 0.9, 0.35), strike(r, "plate", 620, 0.2, 0.8, 0.2) * 0.5)
+    knees = mix(thud(0.25, 140, 58, 0.06), cloth(r, 0.2, 0.6) * 0.6)
     body = mix(thud(0.35, 125, 48, 0.09) * 1.3, cloth(r, 0.3, 0.7), smack(r, 0.04, 400, 4000, 0.008) * 0.5)
-    hat = mix(*[at(mix(strike(r, "wood", 480 + 30 * i, 0.08, 0.5, 0.5), bp(white(r, 0.06), 900, 3500) * decay(0.06, 0.012) * 0.8), 1.25 + 0.12 * i - 0.009 * i * i) * (0.4 - 0.05 * i) for i in range(6)])
-    return trim(room(r, mix(synth(r, 1.1, BASS, 0.5, 0.35) * 0.5, at(steel, 0.55) * 0.55, at(body, 1.08), hat, tube(r, 1.7, 120, [(0, 0.1), (1.0, 0.6), (1.7, 0)]) * 0.35), "deck"), 1.8, 0.25)
+    hat = mix(*[at(mix(strike(r, "wood", 480 + 30 * i, 0.08, 0.5, 0.5), bp(white(r, 0.06), 900, 3500) * decay(0.06, 0.012) * 0.8), 1.33 + 0.075 * i) * (0.42 - 0.08 * i) for i in range(4)])
+    neon = mix(tube(r, 0.75, 120, [(0, 0), (0.4, 0.8), (0.55, 1), (0.75, 0)]), at(tube(r, 0.12, 120, [(0, 1), (0.12, 0.6)]), 0.80), at(tube(r, 0.11, 120, [(0, 0.8), (0.11, 0)]), 1.00))
+    return trim(room(r, mix(at(cut(r, 1.4), 0.06) * 0.6, at(ring(r, 0.6), 0.16) * 0.25, at(knees, 0.9) * 0.8, at(steel, 1.05) * 0.4, at(body, 1.24), hat, at(neon, 0.3) * 0.4, at(synth(r, 0.9, BASS, 0.5, 0.3), 0.9) * 0.45), "deck"), 1.8, 0.25)
 
-
-@sound(ID + "death")
-def ends(r):
-    # On, off, on, off; and the click of a sword put away.
-    lit = mix(tube(r, 0.30, 120, [(0, 1), (0.3, 0.8)]), at(tube(r, 0.09, 120, [(0, 1), (0.09, 0.9)]), 0.42), at(tube(r, 0.20, 120, [(0, 0.8), (0.2, 0)]), 0.60))
-    return trim(room(r, mix(lit * 0.7, synth(r, 1.1, BASS * 0.75, 0.5, 0.3) * 0.8, at(click(r), 0.85) * 1.1), "hangar", 0.26), 1.4, 0.25)

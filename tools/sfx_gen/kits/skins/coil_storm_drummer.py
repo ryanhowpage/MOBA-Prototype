@@ -94,17 +94,12 @@ def shock(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # He sits down hard (0.5 s) and the drums drop one by one, each with its own note; the last rolls round him.
+    # He swings and misses, sits down hard at 0.68 s, and the drums come off the hoop
+    # one by one from 0.61 s, each with its own note; the last rolls round him to 1.55 s.
+    miss = whoosh(r, 0.3, 220, 1000, 0.6, 0.9, 0.5) * 0.5
     sits = mix(thud(0.4, 125, 46, 0.11) * 1.3, cloth(r, 0.3, 0.8), smack(r, 0.05, 300, 3000, 0.012) * 0.5)
-    drops, t = [], 0.55
-    for i, f in enumerate((174.6, 146.8, 130.8, 110.0, 98.0, 87.3)):
-        drops.append(at(mix(taiko(r, f, 0.55, 0.6), rim(r, 520 + 40 * i) * 0.4), t) * (0.75 - 0.03 * i))
-        t += 0.115 + r.uniform(-0.012, 0.012)
-    rolls = mix(*[at(taiko(r, 73.4, 0.4, 0.2) * (0.55 - 0.07 * i), t + 0.05 + 0.15 * i + 0.02 * i * i) for i in range(5)])
-    return trim(room(r, mix(at(sits, 0.5), *drops, rolls, thunder(r, 0.9) * 0.35), "deck", 0.2), 2.1, 0.25)
+    lands = (0.61, 0.74, 0.80, 0.87, 1.00, 1.06, 1.13)
+    drops = [at(mix(taiko(r, f, 0.55, 0.6), rim(r, 520 + 40 * i) * 0.4), t) * (0.75 - 0.03 * i) for i, (f, t) in enumerate(zip(reversed(DRUMS), lands))]
+    rolls = mix(*[at(taiko(r, 73.4, 0.35, 0.2) * (0.42 - 0.07 * i), 1.24 + 0.075 * i + 0.012 * i * i) for i in range(4)])
+    return trim(room(r, mix(at(miss, 0.1), at(sits, 0.68), *drops, rolls, thunder(r, 0.9) * 0.35), "deck", 0.2), 2.0, 0.25)
 
-
-@sound(ID + "death")
-def ends(r):
-    # One stroke with nobody holding the stick, and thunder walking away.
-    return trim(room(r, mix(taiko(r, 73.4, 1.0, 0.4), at(taiko(r, 73.4, 0.8, 0.2), 0.42) * 0.4, at(thunder(r, 1.5, 1.4), 0.1) * 0.7), "hangar", 0.28), 1.4, 0.25)

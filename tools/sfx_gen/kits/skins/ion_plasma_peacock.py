@@ -106,14 +106,9 @@ def static_charge(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # An offended squawk, he goes over at 1.05 s, and the feathers come down one eye at a time, lower and lower.
+    # An offended squawk as he reels, the feathers fall flat one eye at a time from
+    # 0.5 to 1.5 s, lower and lower, and his back meets the floor at 1.2 s among them.
     down = mix(thud(0.4, 125, 45, 0.11) * 1.6, cloth(r, 0.35, 0.6), quills(r, 0.3, 160, [(0, 1), (0.3, 0)]) * 0.8)
-    eyes = mix(*[at(eye(r, f, 0.5, 0.4) * (0.7 - 0.05 * i), 1.12 + 0.13 * i) for i, f in enumerate((1760.0, 1318.5, 1174.7, 880.0, 587.3))])
-    return trim(room(r, mix(cry(r, 0.5, 640, 1.4) * 0.45, at(quills(r, 0.7, 70), 0.35) * 0.4, at(down, 1.05), eyes), "deck"), 1.85, 0.25)
+    eyes = mix(*[at(mix(eye(r, f, 0.5, 0.4), strike(r, "wood", 1500, 0.04, 0.8, 0.4) * 0.3) * 0.6, 0.50 + 0.126 * i) for i, f in enumerate((1975.5, 1760.0, 1568.0, 1318.5, 1174.7, 987.8, 880.0, 659.3, 587.3))])
+    return trim(room(r, mix(cry(r, 0.45, 640, 1.4) * 0.45, at(down, 1.2), eyes), "deck"), 1.95, 0.25)
 
-
-@sound(ID + "death")
-def ends(r):
-    # The fan shuts like a book, and the last eye closes.
-    shut = mix(fan(r, EYES, 0.018, 0.4, True) * 0.8, at(mix(strike(r, "wood", 420, 0.2, 0.8, 1.0), smack(r, 0.05, 400, 4000, 0.01), thud(0.2, 160, 70, 0.05)), 0.17))
-    return trim(room(r, mix(shut, at(eye(r, 587.3, 1.0, 0.8), 0.45) * 0.6), "deck", 0.26), 1.0, 0.25)

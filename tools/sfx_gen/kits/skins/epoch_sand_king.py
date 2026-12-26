@@ -95,8 +95,8 @@ def tick_fast(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # The robe empties from the start, folds at 0.6 s, and the mask lands on the heap at 1.3 s.
+    # The robe empties from the start, lies flat at 0.95 s, and the mask lands on the heap at 1.15 s and again at 1.41 s.
     d = 1.5
     mask = mix(strike(r, "stone", 240, 0.3, 0.9, 3.0), strike(r, "plate", 392, 0.6, 0.7, 0.5) * 0.7, thud(0.3, 125, 52, 0.08))
-    return short(room(r, mix(pour(r, d, [(0, 0.3), (0.5, 1), (1.1, 0.8), (d, 0)], glide(d, 3400, 1500), 1.3), at(mix(thud(0.3, 118, 48, 0.08), cloth(r, 0.4, 0.8) * 1.2), 0.58), *[at(tock(r, 460 - 40 * i, 0.8 - 0.15 * i, i % 2 == 1), t) for i, t in enumerate((0.0, 0.3, 0.72, 1.24))], at(mask, 1.3) * 1.1,
-                       at(gong(r, 98, 1.0, 0.4) * 0.35, 1.32)), "deck", 0.2), 1.7)
+    return short(room(r, mix(pour(r, d, [(0, 0.3), (0.5, 1), (1.1, 0.8), (d, 0)], glide(d, 3400, 1500), 1.3), at(mix(thud(0.3, 118, 48, 0.08), cloth(r, 0.4, 0.8) * 1.2), 0.9) * 0.8, *[at(tock(r, 460 - 40 * i, 0.4 - 0.06 * i, i % 2 == 1), t) for i, t in enumerate((0.0, 0.3, 0.72))], at(mask, 1.15) * 1.1, at(mask, 1.41) * 0.4,
+                       at(gong(r, 98, 1.0, 0.4) * 0.35, 1.17)), "deck", 0.2), 1.7)

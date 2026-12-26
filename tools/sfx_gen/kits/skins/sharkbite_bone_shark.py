@@ -147,14 +147,23 @@ def pull(r):
     return cut(room(r, mix(links(r, 0.35, [(0, 0.6), (0.3, 1), (0.35, 0)]), whoosh(r, 0.4, 300, 1500, 0.5), rattle(r, 0.2, 40) * 0.5), "deck"), 0.5, 0.12)
 
 
+def row(r, f=980.0, hollow=1.6):
+    """The skull is down at 0.55 s, the rest lie in line by 0.9 s, the jaw claps
+    at 0.86 s and the chain drops last, at 1.4 s."""
+    skull = mix(bone(r, 330, 0.25, 2.6), thud(0.28, 125, 48, 0.08)) * 0.9
+    line_ = mix(*[at(mix(bone(r, f * 0.93 ** i, 0.14, hollow), thud(0.08, 180, 90, 0.02) * 0.4), 0.3 + 0.055 * i) * (0.6 + 0.03 * i) for i in range(11)])
+    last = mix(clack(r, 1.0), bone(r, 300, 0.25, 2.8), thud(0.3, 125, 46, 0.09)) * 1.3
+    spear = at(strike(r, "wood", 620, 0.12, 0.7, 1.8), 1.02) * 0.6
+    drop = mix(links(r, 0.3), thud(0.12, 170, 80, 0.03) * 0.5)
+    return mix(line_, at(skull, 0.53), at(last, 0.87), spear, at(drop, 1.38) * 1.1)
+
+
 @sound(NAME + "fall", "land")
 def fall(r):
-    # It comes apart from 0.35 s, and the bones land one, two, three in a row, done by 1.3 s; the jaw clacks once.
-    row = mix(*[at(mix(bone(r, 980 * 0.94 ** i, 0.14, 1.6), thud(0.08, 180, 90, 0.02) * 0.4), 0.42 + 0.075 * i) * (0.75 + 0.02 * i) for i in range(12)])
-    return cut(room(r, mix(creak(r, 0.5, 100, 44), rattle(r, 0.4, 30, 900) * 0.5, row, at(mix(bone(r, 330, 0.25, 2.6), thud(0.3, 125, 48, 0.08)), 1.3) * 1.2, at(clack(r, 1.0), 1.55) * 1.0), "deck"), 1.8, 0.3)
+    return cut(room(r, mix(creak(r, 0.4, 100, 44), rattle(r, 0.35, 30, 900) * 0.5, row(r)), "deck"), 1.8, 0.2)
 
 
 @sound(NAME + "fall_jarvis", "land")
 def fall_riding(r):
-    row = mix(*[at(bone(r, 760 * 0.94 ** i, 0.16, 1.9), 0.4 + 0.06 * i) * 0.8 for i in range(14)])
-    return cut(room(r, mix(heave(r, 0.6, 62, [(0, 1), (0.6, 0)]) * 0.4, silt(r, 0.5, 1.5) * 0.6, row, at(mix(clack(r, 1.5), thud(0.35, 118, 44, 0.1)), 1.3) * 1.1), "deck"), 1.6, 0.3)
+    # Jarvis goes nose down through the floor by 0.65 s and the rider drops into the same row.
+    return cut(room(r, mix(heave(r, 0.6, 62, [(0, 1), (0.6, 0)]) * 0.5, at(silt(r, 0.5, 1.5), 0.2) * 0.6, row(r, 860, 1.9)), "deck"), 1.8, 0.2)

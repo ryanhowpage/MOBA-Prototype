@@ -204,12 +204,9 @@ func dash(u, rec: Dictionary) -> bool:
 ## He is through the wall and gone (the model's own recall): what was left of
 ## it comes down.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	var spot := Node3D.new()
-	root.add_child(spot)
-	spot.position = Vector3(0, 0, 0.6)
-	FireRock.masonry(spot, 15, Vector3(0, 1.0 * sc, 0), 1.6, 2.6, 0.32 * sc, 1.2)
-	_dust(spot, PuffFx.ring(13, 0.6 * sc, 0.9 * sc, 1.5, 1.0), 1.1, 0.55)
-	_sparks(spot, Vector3(0, 0.8, 0.2) * sc, 14, Vector3(0, 0.5, 1), 5.0)
+	# The gate burst while he ran: its dust rolls out and the last stones drop.
+	_dust(root, PuffFx.ring(13, 0.7 * sc, 0.9 * sc, 1.5, 1.0), 1.1, 0.55)
+	FireRock.masonry(root, 8, Vector3(0, 1.2 * sc, 0), 0.6, 0.6, 0.24 * sc, 1.0, 0.8 * sc)
 	_boom(root, 1.6 * sc, 0.1)
 	return true
 
@@ -217,11 +214,14 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## He has gone over like a tower. The deck jumps, and then he is a heap of
 ## good stone.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, 0.95, func() -> void:
+	# One knee at 0.3 s, flat on his face at 1.18 s.
+	MomentKit.later(root, 0.3, func() -> void:
+		_dust(root, PuffFx.ring(6, 0.4 * sc, 0.45 * sc, 0.9, 0.3), 0.6, 0.4))
+	MomentKit.later(root, 1.18, func() -> void:
 		_dust(root, PuffFx.ring(14, 0.9 * sc, 0.9 * sc, 2.4, 0.5), 0.9, 0.55)
 		_boom(root, 1.7 * sc, 0.12)
 		_sparks(root, Vector3(0, 0.3, 0.5) * sc, 12))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, FireRock.SETTLED, func() -> void:
 		var heap := []
 		for i in 13:
 			var a := i * 2.39996

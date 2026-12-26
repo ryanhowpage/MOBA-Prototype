@@ -242,23 +242,25 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	Night.drift(root, pale(), 4, Vector3.ZERO, 0.8 * sc, 0.4, 0.36 * sc, 1.0)
 
 
-## He is up and gone: one push of air, and the feathers that come down after.
+## His own two beats have already taken him up the light. What is left is the
+## air he pushed down, with no sound in it, and the feathers he shook loose.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	PuffFx.burst(root, AIR[0], AIR[1], PuffFx.ring(14, 0.6 * sc, 0.8 * sc, 3.6, 0.3), 0.8, 0.35)
+	PuffFx.burst(root, AIR[0], AIR[1], PuffFx.ring(12, 0.6 * sc, 0.8 * sc, 3.0, 0.3), 0.8, 0.3)
 	_hush(root, 1.8 * sc, 0.2, 0.7, 2)
-	FlockFx.fly(root, Night.owl(), OWL, [[Vector3(0, 3.4, 0) * sc, Vector3(0.6, 7.0, -0.5) * sc, Vector3(3.5, 12.0, -3.0) * sc, 0.0, 0.9]], 2.4 * sc, {"flap": 0.7, "tail": 0.0, "strength": 0.0, "bob": 0.0})
-	Night.drift(root, pale(), 9, Vector3(0, 2.6 * sc, 0), 0.9 * sc, 0.3, 0.42 * sc, 2.4)
+	Night.drift(root, pale(), 7, Vector3(0, 2.3 * sc, 0), 0.8 * sc, 0.2, 0.42 * sc, 2.4)
+	Night.motes(root, MOON[1], 12, Vector3(0, 2.3 * sc, 0), 0.6 * sc, 1.4, 0.065, 1.2)
 	return true
 
 
-## He comes down like a stone. The one feather that lands late is his model's.
+## He comes down like a stone at 0.86 s, and the deck throws up dust and
+## feathers. The one feather that lands late is his model's.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	Night.drift(root, pale(), 7, Vector3(0, 1.5, 0) * sc, 0.9 * sc, 0.6, 0.42 * sc, 1.6)
-	MomentKit.later(root, 0.5, func() -> void:
-		PuffFx.burst(root, AIR[0], AIR[1], PuffFx.ring(10, 0.5 * sc, 0.7 * sc, 2.4, 0.3), 0.7, 0.45))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 0.86, func() -> void:
+		PuffFx.burst(root, AIR[0], AIR[1], PuffFx.ring(10, 0.5 * sc, 0.7 * sc, 2.4, 0.3), 0.7, 0.45)
+		Night.drift(root, pale(), 5, Vector3(0, 0.5, 0) * sc, 0.9 * sc, 0.7, 0.36 * sc, 1.5))
+	MomentKit.later(root, Night.REST, func() -> void:
 		_hush(root, 1.2 * sc, 0.15, 0.8, 2)
-		Night.motes(root, MOON[1], 9, Vector3(0, 0.25, 0), 0.7 * sc, 1.4, 0.055, 1.3))
+		Night.motes(root, MOON[1], 14, Vector3(0, 0.35, 0), 0.7 * sc, 1.4, 0.065, 1.3))
 	return true
 
 

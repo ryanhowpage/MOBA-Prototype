@@ -86,8 +86,8 @@ def spun_up(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The drill winds down, it lies down at 1.0 s and goes to stone, and one scale drops off.
-    down = mix(burst(r, 0.6, 120, 40, 0.14), stone(r, 135, 1.3), at(tumble(r, 0.5, 12, 260), 0.04) * 0.8)
-    close = mix(*[at(scale(r, 300 + 25 * i), 1.16 + 0.05 * i) * 0.4 for i in range(5)])
-    last = mix(scale(r, 640), at(scale(r, 700), 0.13) * 0.5, at(scale(r, 720), 0.21) * 0.3)
-    return room(r, mix(bore(r, 1.0, glide(1.0, 34, 5), [(0, 0.8), (0.6, 0.5), (1.0, 0)]) * 0.7, bellow(r, 0.95, 70, 34, [(0, 0.7), (0.4, 0.8), (0.95, 0)]) * 0.7, at(down, 1.0) * 1.4, close, at(last, 1.55) * 0.7), "deck")
+    # The drill winds down as it turns round; it lies down at 1.03 s and goes to stone, and one chip lands at 1.46 s.
+    down = mix(burst(r, 0.6, 120, 40, 0.14), stone(r, 135, 1.3), at(tumble(r, 0.35, 9, 260), 0.04) * 0.8)
+    close = mix(*[at(scale(r, 300 + 25 * i), 1.12 + 0.035 * i) * 0.4 for i in range(5)])
+    last = mix(scale(r, 640), at(scale(r, 700), 0.13) * 0.45)
+    return room(r, mix(bore(r, 1.05, glide(1.05, 34, 5), [(0, 0.8), (0.6, 0.5), (1.05, 0)]) * 0.7, bellow(r, 1.0, 70, 34, [(0, 0.7), (0.4, 0.8), (1.0, 0)]) * 0.7, at(down, 1.03) * 1.4, close, at(last, 1.46) * 0.8), "deck")

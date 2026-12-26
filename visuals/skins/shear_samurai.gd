@@ -4,7 +4,8 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFD27A"
-	tones = ["FFC85A", "FF9A6A"]
+	colors = {"Q": ["FFC84A", "FFF0BE"], "W": ["FFC84A", "FFF0BE"], "E": ["FFD67A", "FFF0BE"], "R": ["FFC84A", "FFF0BE"], "passive": ["FFC84A", "FFF0BE"]}
+	tones = ["FFC85A", "FFE0A0"]
 	moments = ["vortex", "fold", "scatter"]
 	stuff = ["air", "leaf"]
 	# A clean blade: the torch's sparks are gone.

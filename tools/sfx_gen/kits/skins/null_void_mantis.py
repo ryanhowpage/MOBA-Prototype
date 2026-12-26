@@ -98,8 +98,8 @@ def passive(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # It rears up clicking, the shell splits at 0.45 s, and both halves come down empty by 1 s.
+    # It rears up clicking, the shell splits at 0.6 s, and the halves land empty at 1.26 and 1.35 s.
     crack = mix(strike(r, "wood", 520, 0.2, 1.0, 1.2), ice_crack(r, 0.3, 900, 1.2, 9) * 0.5, smack(r, 0.05, 600, 6500, 0.010))
     half = lambda f: mix(strike(r, "plate", f, 0.3, 0.7, 0.35), strike(r, "wood", f * 1.9, 0.12, 0.8, 0.7) * 0.6, thud(0.26, 128, 56, 0.07) * 0.9)
     rock = mix(*[at(strike(r, "plate", 430 + 20 * i, 0.12, 0.5, 0.2), t) * a for i, (t, a) in enumerate(((0.0, 0.5), (0.13, 0.36), (0.22, 0.26), (0.28, 0.18)))])
-    return room(r, mix(clicks(r, [0.0, 0.07, 0.13, 0.18, 0.22, 0.25, 0.28], 1400, 1.06) * 0.7, at(crack, 0.45), at(slit(r, 0.4, 3200, 1200), 0.47) * 0.4, at(half(330), 0.86), at(half(280), 1.0) * 1.1, at(rock, 1.16) * 0.9, at(nothing(r, 0.9, 55, [(0, 0), (0.2, 1), (0.9, 0)]), 0.75) * 0.5), "cave", 0.16)
+    return room(r, mix(clicks(r, [0.0, 0.07, 0.13, 0.18, 0.22, 0.25, 0.28], 1400, 1.06) * 0.7, at(crack, 0.6), at(slit(r, 0.4, 3200, 1200), 0.62) * 0.4, at(half(330), 1.26), at(half(280), 1.35) * 1.1, at(rock, 1.46) * 0.9, at(nothing(r, 0.9, 55, [(0, 0), (0.2, 1), (0.9, 0)]), 0.75) * 0.5), "deck", 0.16)

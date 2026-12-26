@@ -98,9 +98,9 @@ def bounce(r):
 
 @sound("skins/photon_anglers_light_fall", "land")
 def fall(r):
-    # The rod bends down, the coat folds over it, and she is on the deck at 1.0 s.
+    # The rod bends down, the coat folds over it, and she is on the deck at 0.92 s; the lamp gives one slow pulse at 1.25 s.
     down = mix(thump(0.34, 125, 50, 0.1), strike(r, "wood", 190, 0.4, 0.6, 2.4) * 0.8, cloth(r, 0.35, 1.4), splash(r, 0.5, 0.9) * 0.6)
-    return cut(room(r, mix(boat(r, 0.95, 90, 30, [(0, 0.3), (0.5, 1), (0.95, 0.2)]) * 0.9, at(cloth(r, 0.4, 1.2), 0.45) * 0.9, at(down, 1.0) * 1.1, at(lantern(r, 587.3, 0.7), 1.18) * 0.5), "deck"), 1.7, 0.35)
+    return cut(room(r, mix(boat(r, 0.9, 90, 30, [(0, 0.3), (0.5, 1), (0.9, 0.2)]) * 0.9, at(cloth(r, 0.4, 1.2), 0.45) * 0.9, at(down, 0.92) * 1.1, at(lantern(r, 587.3, 0.7), 1.22) * 0.5), "deck"), 1.7, 0.35)
 
 
 @sound("skins/photon_anglers_light_death")

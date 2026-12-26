@@ -184,8 +184,7 @@ class Bite extends Grip:
 ## Under already (the model's own recall): the hole closes behind the tail and
 ## the stones it threw up fall back in.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_bored(root, 0.95 * sc, 0.9)
-	_drills(root, 1, 0.0, Vector2(0.5, 0.9) * sc, 0.4, 0.0)
+	# It is under already: the ring of stones it threw up comes down again.
 	_chips(root, 16, Vector3(0, 0.1, 0), {"ring": 0.7 * sc, "out": 0.8, "up": 5.0, "size": 0.24, "life": 1.0})
 	FireRock.dust(root, PuffFx.ring(12, 0.7 * sc, 0.8 * sc, 1.2, 0.7), 1.0, 0.5)
 	FireRock.embers(root, 14, 0.5 * sc)
@@ -196,11 +195,10 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_bored(root, 1.1 * sc, VoyagerMoments.BODY_GONE)
 	FireRock.dust(root, PuffFx.ring(9, 0.9 * sc, 0.7 * sc, 0.6, 0.3, 0.5), 0.9, 0.4)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, FireRock.SETTLED - 0.05, func() -> void:
 		var heap := RiseFx.ring(8, 0.62 * sc, Vector3(0.48, 0.44, 0.48) * sc, 0.2)
 		heap.append_array(RiseFx.ring(4, 0.22 * sc, Vector3(0.48, 0.6, 0.48) * sc, 0.1))
 		RiseFx.up(root, RiseFx.boulder(), Color("6E6254"), Color("B8AC98"), heap, 1.3, 0.0)
-		_scales(root, [[Transform3D(Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, 1.35) * Basis.from_scale(Vector3(0.6, 0.7, 0.6) * sc), Vector3(0.75, 0.1, 0.7) * sc), 0.1]], 1.2)
 		_chips(root, 12, Vector3(0, 0.4, 0) * sc, {"out": 2.4, "up": 3.0})
 		FireRock.dust(root, PuffFx.ring(11, 0.7 * sc, 0.9 * sc, 1.6, 0.5), 1.0, 0.55))
 	return true

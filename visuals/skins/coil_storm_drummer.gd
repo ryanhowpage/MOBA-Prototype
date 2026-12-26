@@ -4,7 +4,9 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "8AD8FF"
-	tones = ["6AB8FF", "F8D070"]
+	# Gold stays pale: a deeper one reads as the red team's color on the ground.
+	colors = {"Q": ["5AB4FF", "D6F2FF"], "W": ["5AB4FF", "FFE08A"], "E": ["7AC8FF", "D6F2FF"], "R": ["3C96FF", "D6F2FF"], "passive": ["6AB8FF", "D6F2FF"]}
+	tones = ["6AB8FF", "FFE08A"]
 	moments = ["pulse", "launch", "crater"]
 	stuff = ["volt", "note"]
 	# Lightning runs between his drumsticks.

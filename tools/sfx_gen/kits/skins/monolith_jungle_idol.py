@@ -104,5 +104,6 @@ for i in range(1, 5):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The jade light goes out, the idol grinds over and cracks at 0.92 s, and a tree pushes out of the gap.
-    return room(r, mix(jade(r, 0.6, 147.0, [(0, 1), (0.6, 0)]) * 0.5, at(door(r, 0.7, 1.2), 0.22) * 0.7, at(mix(slab(r, 1.5, 0.8), boom(r, 0.7, 96, 34, 0.2) * 0.8, rubble(r, 0.5, 380) * 0.8), 0.92), at(mix(creep(r, 0.4, 60, 170), leaves(r, 0.4) * 0.8), 1.3) * 0.5), "deck")
+    # It cracks at 0.05 s, the halves grind apart from 0.3 and come to rest at 0.83, and a tree pushes out of the gap from 0.9 to 1.5.
+    crack = mix(ice_crack(r, 0.24, 420, 1.6, 12), slab(r, 0.7, 0.3) * 0.6)
+    return room(r, mix(jade(r, 0.4, 147.0, [(0, 1), (0.4, 0)]) * 0.5, at(crack, 0.05) * 0.4, at(door(r, 0.55, 1.2), 0.3) * 0.7, at(mix(slab(r, 1.5, 0.8), boom(r, 0.7, 96, 34, 0.2) * 0.8, rubble(r, 0.5, 380) * 0.8), 0.83), at(mix(creep(r, 0.6, 60, 170), leaves(r, 0.6) * 0.8), 0.92) * 0.5), "deck")

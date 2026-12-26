@@ -105,8 +105,8 @@ def gurgle(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # The lamp stutters out, and it goes over on its back at 1.1 s in its own water; one horn rolls away.
-    fizz = mix(*[at(strike(r, "glass", 900 * r.uniform(0.9, 1.1), 0.12, 0.5, 0.15), t) * 0.3 for t in (0.2, 0.31, 0.5, 0.56)])
+    # The lamp stutters out, and it goes over on its back at 1.22 s in its own water; the loose horn hits just before and rolls to rest by 1.58.
+    fizz = mix(*[at(strike(r, "glass", 900 * r.uniform(0.9, 1.1), 0.12, 0.5, 0.15), t) * 0.3 for t in (0.12, 0.3, 0.46, 0.55)])
     down = mix(burst(r, 0.8, 112, 38, 0.2), strike(r, "iron", 138, 0.8, 0.7, 0.45) * 0.8, strike(r, "plate", 190, 0.4, 0.7, 0.35) * 0.5, splash(r, 0.7, 1.5) * 0.8)
-    roll = mix(*[at(strike(r, "plate", 520 * 0.97 ** i, 0.12, 0.5, 0.35), 1.42 + 0.07 * i + 0.01 * i * i) * (0.4 - 0.06 * i) for i in range(5)])
-    return cut(room(r, mix(groan(r, 0.8, glide(0.8, 60, 34), 0.7, None, (170, 390, 820)) * 0.4, pour(r, 1.0, [(0, 0), (0.5, 0.8), (1.0, 0.4)], 420) * 0.4, fizz, at(down, 1.1) * 1.2, roll), "deck", 0.2), 1.95, 0.3)
+    roll = mix(*[at(strike(r, "plate", 520 * 0.97 ** i, 0.12, 0.5, 0.35), 1.18 + (0.0, 0.2, 0.28, 0.34, 0.39)[i]) * (0.6 - 0.06 * i) for i in range(5)])
+    return cut(room(r, mix(at(groan(r, 0.6, glide(0.6, 60, 34), 0.7, None, (170, 390, 820)), 0.62) * 0.5, pour(r, 1.0, [(0, 0), (0.5, 0.8), (1.0, 0.4)], 420) * 0.4, fizz, at(down, 1.21) * 1.2, roll), "deck", 0.2), 1.95, 0.3)

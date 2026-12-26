@@ -97,7 +97,7 @@ def drill_anchor_land(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The wings cut out, it rolls onto its back at 0.8 s, and kicks twice.
+    # The wings cut out, it rolls onto its back at 0.74 s, and kicks at 1.0 and 1.3 s.
     kick = lambda f: mix(legs(r, 0.16, (30, 30), f), click(r, f * 0.8) * 0.5)
     back = mix(thud(0.5, 120, 40, 0.13) * 1.2, horn(r, 92, 0.8) * 0.7, strike(r, "plate", 140, 0.7, 0.7, 0.5) * 0.7)
-    return room(r, mix(buzz(r, 0.75, glide(0.75, 80, 20), [(0, 0.9), (0.5, 0.5), (0.75, 0)]) * 0.35, hiss(r, 0.6) * 0.25, at(back, 0.8) * 1.5, at(groan(r, 0.35, 60, 0.6, None, (260, 600, 1200)), 0.95) * 0.3, at(kick(600), 1.25) * 0.7, at(kick(520), 1.6) * 0.5), "deck", 0.17)
+    return room(r, mix(buzz(r, 0.7, glide(0.7, 80, 20), [(0, 0.9), (0.45, 0.5), (0.7, 0)]) * 0.35, hiss(r, 0.6) * 0.25, at(back, 0.74) * 1.5, at(groan(r, 0.35, 60, 0.6, None, (260, 600, 1200)), 0.82) * 0.3, at(kick(600), 0.99) * 0.7, at(kick(520), 1.3) * 0.5), "deck", 0.17)

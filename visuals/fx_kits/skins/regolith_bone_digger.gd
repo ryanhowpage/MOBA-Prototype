@@ -149,12 +149,11 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The pile has settled and its label has dropped (the model's own death).
+## He drops into a pile at 0.8 s, and the skull, then the label, land on it (the
+## model's own death). Dust goes up with the pile, and again as it goes.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_dust(root, PuffFx.ring(10, 0.7 * sc, 0.7 * sc, 1.6, 0.4, 0.45), 1.0, 0.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	_dust(root, PuffFx.ring(12, 0.8 * sc, 0.75 * sc, 1.8, 0.4, 0.8), 1.0, 0.5)
+	MomentKit.later(root, Finds.AFTER, func() -> void:
 		SkinKit.painting = null
-		_dust(root, PuffFx.ring(12, 0.6 * sc, 0.9 * sc, 1.2, 0.6), 1.3, 0.55)
-		Finds.stand(root, Finds.vertebra(), Finds.ring(5, 0.5 * sc, 0.4 * sc), 0.9)
-		_labels(root, 1, 0.6 * sc, 0.8 * sc, 1.2, 0.15))
+		_dust(root, PuffFx.ring(12, 0.6 * sc, 0.9 * sc, 1.2, 0.6), 1.3, 0.55))
 	return true

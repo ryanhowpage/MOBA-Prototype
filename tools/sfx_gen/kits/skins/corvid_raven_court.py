@@ -70,7 +70,7 @@ def reset(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # She comes apart in the air, is down at 1 s, and the crown rolls away and settles.
-    d = 1.0
-    crown = mix(*[at(strike(r, "steel", f, 0.35, 0.7, 0.35), t) * a for f, t, a in ((1480, 0.0, 1.0), (1390, 0.17, 0.7), (1520, 0.29, 0.55), (1440, 0.38, 0.45), (1500, 0.45, 0.36), (1460, 0.505, 0.3), (1490, 0.55, 0.22))])
-    return room(r, mix(flock(r, d, [(0, 34), (d, 14)], [(0, 1), (d, 0.4)]) * 1.1, croak(r, 0.42, 92, 0.85) * 0.55, at(mix(thud(0.35, 125, 48, 0.09) * 1.1, cloth(r, 0.35, 0.8) * 1.1, beat(r, 0.25, 1.5, 0.3)), 0.97), at(crown, 1.05) * 0.5, at(flock(r, 0.5, 12, [(0, 0.7), (0.5, 0)]), 1.35) * 0.6), "cave", 0.16)
+    # She bursts into feathers from 0.3 s. Her crown hits the deck at 0.98 s, rolls a full circle and tips flat at 1.5 s.
+    d = 0.95
+    crown = mix(*[at(strike(r, "steel", f, 0.35, 0.7, 0.35), t) * a for f, t, a in ((1480, 0.0, 1.0), (1390, 0.16, 0.5), (1520, 0.29, 0.42), (1440, 0.39, 0.4), (1500, 0.46, 0.42), (1460, 0.50, 0.36), (1490, 0.53, 0.3))])
+    return room(r, mix(flock(r, d, [(0, 34), (d, 14)], [(0, 1), (d, 0.4)]) * 1.1, croak(r, 0.42, 92, 0.85) * 0.55, at(mix(cloth(r, 0.35, 0.8) * 1.2, beat(r, 0.3, 1.8, 0.4) * 1.2), 0.3), at(thud(0.2, 150, 70, 0.05) * 0.7, 0.98), at(crown, 0.98) * 0.6, at(flock(r, 0.45, 12, [(0, 0.7), (0.45, 0)]), 1.6) * 0.6), "cave", 0.16)

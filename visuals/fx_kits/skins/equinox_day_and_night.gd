@@ -211,26 +211,35 @@ func swung(pivot: Node3D, _rec: Dictionary, gap: float) -> bool:
 
 # ----------------------------------------------------- recall and death
 
-## The sun half sets, the moon half rises, and both are gone.
+## The sun and moon that met over their head part again: one sets, the other
+## rises, and both are gone.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	_orb(on, true, Vector3.ZERO, 1.1 * sc, 1.3, func(t: float) -> Vector3: return Vector3(-0.45, 1.3 - 1.5 * smoothstep(0.1, 1.2, t), 0) * sc)
-	_orb(on, false, Vector3.ZERO, 1.1 * sc, 1.5, func(t: float) -> Vector3: return Vector3(0.45, 1.3 + 1.7 * smoothstep(0.1, 1.4, t), 0) * sc)
-	_pair(on, 0.9 * sc, 1.1 * sc, 0.5, Vector2(0.8, 1.2))
-	_twinkle(on, Vector3(0.4, 1.8, 0) * sc, 9, 1.0 * sc, 0.24 * sc, 1.4)
+	for s in [-1.0, 1.0]:
+		var day: bool = s < 0.0
+		var life := 1.25
+		Heaven.play(on, Heaven.sun() if day else Heaven.crescent(), 1, life, 6.0 * sc, func(_i: int, t: float) -> Transform3D:
+			var way := smoothstep(0.05, 1.1, t)
+			var at := Vector3(s * (0.22 + 0.6 * sin(way * PI * 0.5)), 3.2 - 3.3 * way * way if day else 3.2 + 0.5 * way, -0.05)
+			return Transform3D(Heaven.FACING * Basis(Vector3.BACK, -t * 0.9 if day else 0.35) * Basis.from_scale(Vector3.ONE * 0.62 * sc * minf(1.0, (life - t) / 0.35)), at * sc))
+	_rays(on, Vector3(0, 3.2, 0) * sc, 1.1 * sc, 0.35, 8)
+	_twinkle(on, Vector3(0.55, 3.0, 0) * sc, 9, 0.9 * sc, 0.22 * sc, 1.3)
+	StrandFx.up(on, StrandFx.hoop(), SUN, [[Transform3D(Basis.from_scale(Vector3(1.1, 1, 1.1) * sc), Vector3(0, 0.12, 0)), 0.75, 0.2]], 0.5, {"swell": Vector2(0.3, 1.0), "taper": 0.0})
 	return true
 
 
-## The mask splits, and the halves fall away from each other.
+## The two halves have fallen. The daylight goes out of one side low and warm,
+## and the other side's stars go up.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var on := Heaven.level(root)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_rays(on, Vector3(0, 1.0, 0) * sc, 1.4 * sc, 0.4, 10)
-		for s in [-1.0, 1.0]:
-			Heaven.play(on, Heaven.sun() if s < 0.0 else Heaven.crescent(), 1, 1.5, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
-				var y := maxf(1.0 + 1.2 * t - 3.2 * t * t, 0.12)
-				return Transform3D(Heaven.FACING * Basis(Vector3.BACK, -s * t * 2.2) * Basis.from_scale(Vector3.ONE * 0.9 * sc * PropFx.pop(t, 1.5, 0.1, 0.4)), Vector3(s * (0.1 + minf(t, 0.9) * 1.1), y, 0) * sc))
-		_twinkle(on, Vector3(0.6, 0.8, 0) * sc, 8, 0.8 * sc, 0.2 * sc, 1.4))
+	# The body lies in view until 1.75 s: what follows it starts just before.
+	MomentKit.later(root, 1.55, func() -> void:
+		SlashFx.cut(on, SUN, 2.6, [[Transform3D(Basis(Vector3.UP, -PI / 2.0) * Basis.from_scale(Vector3.ONE * 1.25 * sc), Vector3(0, 0.15, 0)), 0.0, 1.0]], 0.7, {"swell": Vector2(0.4, 1.0), "sweep": 0.25, "body": 0.6})
+		SlashFx.cut(on, MOON, 2.6, [[Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3.ONE * 1.25 * sc), Vector3(0, 0.15, 0)), 0.12, 1.0]], 0.8, {"swell": Vector2(0.4, 1.0), "sweep": 0.25, "body": 0.6})
+		Heaven.play(on, Heaven.star("DCE6FF", 1.4), 9, 1.3, 4.0 * sc, func(i: int, t: float) -> Transform3D:
+			var up := t - 0.05 * i
+			var a := TAU * RiseFx.odd(i * 3 + 1)
+			return Transform3D(Heaven.FACING * Basis.from_scale(Vector3.ONE * sc * (0.18 + 0.16 * RiseFx.odd(i * 7)) * PropFx.pop(up, 0.85, 0.12, 0.4)), Vector3(cos(a) * 0.7, 0.2 + 1.5 * maxf(up, 0.0), sin(a) * 0.5) * sc)))
 	return true

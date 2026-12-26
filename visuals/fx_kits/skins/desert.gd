@@ -51,6 +51,27 @@ static func heaps(root: Node3D, spots: Array, life: float, hold := 0.1) -> void:
 		return Transform3D(Basis(Vector3.UP, i * 1.7) * Basis.from_scale(Vector3(size.x * wide, tall, size.z * wide)), spots[i][0]))
 
 
+## A fallen body hides 1.75 s after death (ChampionModel.DEATH_TIME plus a
+## little). What takes its place starts here, so it is up by then.
+const HIDES := 1.64
+
+
+## The Voyager a death effect is for (null when the beats are played alone).
+static func fallen(root: Node3D) -> Node3D:
+	for n in root.get_children():
+		if n is VoyagerMoments.BodyWatch and is_instance_valid(n.c):
+			return n.c
+	return null
+
+
+## Where the point `at` of `who`'s model is, seen from `root`, on the ground.
+static func lies(root: Node3D, who, at := Vector3.ZERO) -> Vector3:
+	if not is_instance_valid(who) or who.get("model") == null:
+		return at
+	var spot: Vector3 = who.model.global_transform * at - root.global_position
+	return Vector3(spot.x, 0, spot.z)
+
+
 ## `count` heaps along a ring; the near ones are lower, so nobody is hidden.
 static func ring_of(count: int, r: float, size: Vector3, delay := 0.0) -> Array:
 	var out := []

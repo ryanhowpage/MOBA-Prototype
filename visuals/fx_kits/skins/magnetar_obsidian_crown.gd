@@ -243,42 +243,37 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	for kind in 2:
-		PropFx.play(root, DanceFx.glass(kind), 12, 1.35, 10.0, func(i: int, t: float) -> Transform3D:
+		PropFx.play(root, DanceFx.glass(kind), 6, 1.35, 14.0, func(i: int, t: float) -> Transform3D:
 			var n := i * 2 + kind
 			var at := t - 0.25 * RiseFx.odd(n * 3)
 			var s := clampf((1.1 - at) / 0.25, 0.0, 1.0)
 			if s <= 0.0:
 				return PropFx.GONE
 			at = maxf(at, 0.0)
-			var a := TAU * n / 24.0 * 5.0 + 1.6 * at
+			var a := TAU * n / 12.0 * 5.0 + 1.6 * at
 			var r := (0.14 + 0.34 * RiseFx.odd(n * 5) + 0.35 * at) * sc
 			return Transform3D(Basis(Vector3(RiseFx.odd(n), 0.4, RiseFx.odd(n * 9)).normalized(), n + 5.0 * at) * Basis.from_scale(Vector3.ONE * (0.3 + 0.35 * RiseFx.odd(n * 7)) * s * sc),
-				Vector3(sin(a) * r, (0.2 + 1.6 * RiseFx.odd(n * 11) + 5.5 * at * at) * sc, cos(a) * r)), LOOK)
-	crown(root, 0.55 * sc, 1.6, func(t: float) -> Transform3D:
-		var up := maxf(t - 0.35, 0.0)
-		return Transform3D(Basis(Vector3.UP, 0.8 * t + 5.0 * up * up), Vector3(0, (2.05 + 4.6 * up * up) * sc, 0)))
+				Vector3(sin(a) * r, (1.7 + 1.9 * RiseFx.odd(n * 11) + 1.5 * at + 4.0 * at * at) * sc, cos(a) * r)), LOOK)
+	crown(root, 0.4 * sc, 1.1, func(t: float) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, 3.0 * t + 4.0 * t * t), Vector3(0, (4.5 + 1.8 * t + 4.0 * t * t) * sc, 0)))
 	cracks(root, 1.2 * sc, 0.7, 7)
 	RayFx.light(root, SEAM, [RayFx.column(Vector3.ZERO, 0.6 * sc, 9.0)], 0.6, {"flow": 6.0, "floor": 0.9 * sc}).power = 0.5
 	return true
 
 
-## She lies in a heap of black glass with the crown in it. When she is gone the
-## heap sinks into its own seams, and the crown stays a moment longer.
+## She lies in a heap of black glass with the crown on it. Once it has stopped
+## ringing the seams open under the heap, and the crown stays a moment longer.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	cracks(root, 1.1 * sc, 1.0, 7, 0.1, 0.1)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, DanceFx.SETTLED, func() -> void:
 		SkinKit.painting = null
-		PropFx.play(root, DanceFx.glass(0), 13, 0.95, 2.5 * sc, func(i: int, t: float) -> Transform3D:
-			var s := clampf((0.55 + 0.03 * i - t) / 0.4, 0.0, 1.0)
-			if s <= 0.0:
-				return PropFx.GONE
-			var a := TAU * i / 13.0 * 5.0
-			var r := 0.4 * sqrt(RiseFx.odd(i * 3 + 1)) * sc
-			return Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.5 + 0.8 * RiseFx.odd(i * 7)) * Basis.from_scale(Vector3(1.3, s, 1.3) * 0.42 * sc), Vector3(sin(a) * r, 0.02, cos(a) * r)), LOOK)
-		crown(root, 0.5 * sc, 1.45, func(t: float) -> Transform3D:
-			var late := maxf(t - 0.8, 0.0)
-			return Transform3D(Basis(Vector3.UP, 0.3 * t) * Basis(Vector3.RIGHT, 0.22), Vector3(0, (0.12 - 0.9 * late * late) * sc, 0)))
 		cracks(root, 1.3 * sc, 1.2, 8)
 		smoke(root, PuffFx.ring(7, 0.4 * sc, 0.6 * sc, 0.8, 0.3), 0.9, 0.35))
+	# In the very place where the body's own crown goes out of view.
+	MomentKit.later(root, 1.72, func() -> void:
+		SkinKit.painting = null
+		crown(root, 0.32 * sc, 1.1, func(t: float) -> Transform3D:
+			var late := maxf(t - 0.4, 0.0)
+			return Transform3D(Basis(Vector3.UP, 2.46) * Basis(Vector3.BACK, -0.13), Vector3(0, (0.17 - 0.9 * late * late) * sc, 0))))
 	return true

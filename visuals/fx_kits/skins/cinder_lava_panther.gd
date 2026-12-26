@@ -156,18 +156,18 @@ func trail(zone, root: Node3D, _rec: Dictionary) -> bool:
 ## She has poured into the crack (the model's own recall): it seals, and one
 ## last line of light rises off it.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	FireRock.crack(root, [[Vector3(0, 0, 0), Vector3(0.6, 0, 0.04) * sc, 0.0], [Vector3(0, 0, 0), Vector3(-0.6, 0, -0.04) * sc, 0.0]], 0.7, 0.26)
-	FireRock.glass(root, RiseFx.ring(7, 0.42 * sc, Vector3(0.2, 0.5, 0.2) * sc, -0.6, 0.05), 0.8)
-	RayFx.light(root, LAVA, [RayFx.column(Vector3.ZERO, 0.22 * sc, 5.0, 0.3)], 0.7, {"floor": 0.7 * sc})
+	# Her crack is shut and its last glowing line hangs at her waist: it climbs on and goes out.
+	StrandFx.up(root, StrandFx.strip([Vector3(-0.5, 0, 0), Vector3(-0.2, 0, 0.04), Vector3(0.1, 0, -0.04), Vector3(0.5, 0, 0)]), LAVA, [[Transform3D(Basis.from_scale(Vector3(1.1, 1, 1) * sc), Vector3(0, 0.92 * sc, 0)), 0.0, 0.12]], 0.7, {"climb": 1.6 * sc, "draw_time": 0.02, "swell": Vector2(1.0, 0.1)})
+	RayFx.light(root, LAVA, [RayFx.column(Vector3.ZERO, 0.14 * sc, 5.0, 0.12)], 0.55, {"floor": 0.5 * sc})
 	FireRock.embers(root, 16, 0.4 * sc, Vector3(0, 0.1, 0), {"gravity": Vector3(0, 0.6, 0), "life": 1.3, "speed": 1.6})
-	FireRock.soot(root, PuffFx.ring(6, 0.35 * sc, 0.5 * sc, 0.8, 0.5, 0.35), 0.8, 0.4)
+	FireRock.soot(root, PuffFx.ring(6, 0.35 * sc, 0.45 * sc, 0.8, 0.5), 0.8, 0.35)
 	return true
 
 
 ## She has cooled where she stopped. The last cracks go dark, and she is glass.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	FireRock.crack(root, FireRock.star(7, 0.2 * sc, 1.2 * sc), VoyagerMoments.BODY_GONE + 0.2, 0.14)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	FireRock.crack(root, FireRock.star(7, 0.2 * sc, 1.2 * sc), FireRock.SETTLED, 0.14)
+	MomentKit.later(root, FireRock.SETTLED, func() -> void:
 		FireRock.glass(root, RiseFx.ring(8, 0.4 * sc, Vector3(0.3, 0.62, 0.3) * sc, 0.45), 1.0)
 		FireRock.glass_bits(root, 18, Vector3(0, 0.45, 0) * sc, {"size": 0.22, "out": 2.4, "up": 3.0, "life": 1.1})
 		FireRock.soot(root, PuffFx.ring(8, 0.5 * sc, 0.6 * sc, 1.0, 0.6), 0.9, 0.45)

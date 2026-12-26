@@ -87,11 +87,12 @@ def coma_ready(r):
 @sound("skins/comet_ice_serpent_fall", "land")
 @lasts(1.90)
 def fall(r):
-    # It freezes from the tail up, then breaks into snow when it lands at 0.7 s.
-    freeze = scatter(r, 0.7, [(0, 20), (0.7, 120)], lambda q: strike(q, "ice", q.uniform(900, 3400), 0.08, 0.95, 0.4), [(0, 0.3), (0.7, 1)], 0.4) * 0.45
-    land = mix(slab(r, 230, 1.5), boom(r, 0.7, 115, 42, 0.17) * 0.9, ice_crack(r, 0.2, 700, 1.5, 14), snow_fall(r, 1.0, 1.0) * 0.8)
-    rings = mix(*[at(slab(r, 480 * r.uniform(0.8, 1.3), 0.6), 0.86 + 0.1 * i) * (0.5 - 0.08 * i) for i in range(4)])
-    return room(r, mix(coil(r, 0.6, 500, 1300) * 0.5, freeze, at(land, 0.7), rings), "cave", 0.2)
+    # It freezes from the tail up (done by 0.58 s), hangs, drops at 1.17 s and comes apart: the pieces lie still by 1.55 s.
+    freeze = scatter(r, 0.6, [(0, 20), (0.58, 130), (0.6, 10)], lambda q: strike(q, "ice", q.uniform(900, 3400), 0.08, 0.95, 0.4), [(0, 0.3), (0.6, 1)], 0.4) * 0.45
+    hang = creak(r, 0.42, 70, 130) * 0.4
+    land = mix(slab(r, 230, 1.5), boom(r, 0.7, 115, 42, 0.17) * 0.9, ice_crack(r, 0.2, 700, 1.5, 14), snow_fall(r, 0.8, 1.0) * 0.6)
+    rings = mix(*[at(slab(r, 480 * r.uniform(0.8, 1.3), 0.6), 1.27 + 0.07 * i) * (0.5 - 0.08 * i) for i in range(4)])
+    return room(r, mix(coil(r, 0.5, 500, 1300) * 0.5, freeze, at(hang, 0.72), at(land, 1.17), rings), "cave", 0.2)
 
 
 @sound("skins/comet_ice_serpent_death", "land")

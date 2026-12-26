@@ -221,22 +221,23 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 		var s := PropFx.pop(at, 1.0, 0.1, 0.3)
 		if s <= 0.0:
 			return PropFx.GONE
-		var size := lerpf(1.1, 0.25, at) * sc * s
-		return Transform3D(Basis(Vector3.UP, at * 9.0 + i) * Basis(Vector3.RIGHT, 0.14) * Basis.from_scale(Vector3(size, 1.5, size)), Vector3(0, (1.4 + 5.0 * at * at) * sc, 0)), {"rough": 0.25, "glow": 1.1})
-	DanceFx.whirl(root, cream(), Vector3(0.8, 1.2, 0.8) * sc, Vector3(0.25, 2.6, 0.25) * sc, 0.95, {"spin": 14.0, "y": 1.3 * sc, "climb": 3.0 * sc, "look": LOOK})
+		# From where she wound herself up into nothing.
+		var size := (0.22 + 0.75 * sin(minf(at * 2.2, PI)) ) * sc * s
+		return Transform3D(Basis(Vector3.UP, at * 9.0 + i) * Basis(Vector3.RIGHT, 0.14) * Basis.from_scale(Vector3(size, 1.5, size)), Vector3(0, (1.6 + 4.0 * at * at) * sc, 0)), {"rough": 0.25, "glow": 1.1})
+	DanceFx.whirl(root, cream(), Vector3(0.12, 0.5, 0.12) * sc, Vector3(0.4, 1.8, 0.4) * sc, 0.95, {"spin": 14.0, "y": 1.5 * sc, "climb": 3.0 * sc, "look": LOOK})
 	threads(root, 1.2 * sc, 0.1, 0.8, 3)
 	DanceFx.drift(root, DanceFx.petal("cream", "FFF4DC", DanceFx.GOLD), 10, 0.3 * sc, 1.8 * sc, 0.17 * sc, 1.25, 1.0 * sc, 0.4)
 	return true
 
 
-## The skirt lies round her like a flower. When she is gone the cloth gives one
-## last slow turn, sinks flat and is taken by the air.
+## The skirt lies round her like a flower. Once her hat has bowed, the last turn
+## leaves the cloth as a slow ring of thread, and the air takes the petals.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	threads(root, 1.2 * sc, 0.15, 0.9, 2, -3.0)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, DanceFx.SETTLED, func() -> void:
 		SkinKit.painting = null
-		DanceFx.whirl(root, DanceFx.skirt("white", "FFF7E6", "2A8FC4"), Vector3(1.15, 0.9, 1.15) * sc, Vector3(1.55, 0.12, 1.55) * sc, 1.25, {"spin": 0.9, "y": 0.04, "sink": 0.45, "look": LOOK})
-		DanceFx.whirl(root, DanceFx.hoop(), Vector3(1.1, 1.4, 1.1) * sc, Vector3(1.7, 1.4, 1.7) * sc, 1.1, {"spin": 1.5, "y": 0.1, "sink": 0.4, "look": {"rough": 0.25, "glow": 1.0}})
-		DanceFx.drift(root, DanceFx.petal("cream", "FFF4DC", DanceFx.GOLD), 12, 0.5 * sc, 0.7 * sc, 0.18 * sc, 1.4, 0.8 * sc, 0.6))
+		threads(root, 1.25 * sc, 0.08, 1.2, 2, 1.2)
+		DanceFx.whirl(root, DanceFx.hoop(0.011), Vector3(0.95, 1.0, 0.95) * sc, Vector3(1.35, 1.0, 1.35) * sc, 1.2, {"spin": 1.2, "y": 0.1, "climb": 0.5 * sc, "sink": 0.5, "look": {"rough": 0.25, "glow": 1.0}})
+		DanceFx.drift(root, DanceFx.petal("cream", "FFF4DC", DanceFx.GOLD), 14, 0.5 * sc, 0.5 * sc, 0.18 * sc, 1.3, 0.8 * sc, 0.8))
 	return true

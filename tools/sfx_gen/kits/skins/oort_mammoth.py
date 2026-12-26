@@ -91,10 +91,10 @@ def slabs_lend(r):
 
 @sound("skins/oort_mammoth_fall", "land")
 def fall(r):
-    # She sits, 0.7 s, and then the snow comes down on her, a soft roof's worth at 1.05 s.
+    # Knees at 0.42 s, she sits at 0.78 s, the tusks touch the floor at 1.05 s, and the snow closes over her until 1.45 s.
     sit = mix(thump(0.55, 115, 40, 0.14) * 1.4, snow(r, 0.5, None, 280, 800) * 1.1, cloth(r, 0.35, 1.8) * 0.7)
     drift = mix(snow(r, 0.7, [(0, 0), (0.06, 1), (0.7, 0)], 320, 1000) * 1.2, thump(0.35, 125, 50, 0.1) * 0.8, bp(pink(r, 0.6), 140, 700) * decay(0.6, 0.12, 0.02) * 1.3)
-    return cut(room(r, mix(at(foot(r, 1.1), 0.24) * 0.5, at(groan(r, 0.5, glide(0.5, 60, 38), 0.6, None, (180, 420, 900)), 0.2) * 0.4, at(sit, 0.68), at(tusk(r, 240, 0.3), 0.8) * 0.5, at(drift, 1.03)), "cave", 0.15), 1.75, 0.4)
+    return cut(room(r, mix(at(foot(r, 1.1), 0.42) * 0.3, at(groan(r, 0.5, glide(0.5, 60, 38), 0.6, None, (180, 420, 900)), 0.2) * 0.4, at(sit, 0.78), at(tusk(r, 240, 0.3), 1.05) * 0.6, at(drift, 1.12)), "cave", 0.15), 1.75, 0.4)
 
 
 @sound("skins/oort_mammoth_death")

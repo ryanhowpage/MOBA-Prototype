@@ -231,22 +231,24 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 			return PropFx.GONE
 		var a := TAU * i / 8.0 + 6.0 * k
 		var far := lerpf(1.1, 0.3, k) * sc
-		return Transform3D(Basis(Vector3.UP, a + PI * 0.5) * Basis(Vector3.RIGHT, -0.7) * Basis.from_scale(Vector3.ONE * 0.42 * sc * PropFx.pop(k, 1.0, 0.15, 0.25)), Vector3(sin(a) * far, (0.5 + 2.8 * k) * sc, cos(a) * far)))
+		return Transform3D(Basis(Vector3.UP, a + PI * 0.5) * Basis(Vector3.RIGHT, -0.7) * Basis.from_scale(Vector3.ONE * 0.42 * sc * PropFx.pop(k, 1.0, 0.15, 0.25)), Vector3(sin(a) * far, (1.4 + 2.2 * k) * sc, cos(a) * far)))
 	Sea.pool(root, WATER, 1.6 * sc, 1.5, {"thick": 0.6, "spread": 0.3})
 	Sea.bubbles(root, PALE, 18, 0.9 * sc, 2.6 * sc, 1.2, 0.18)
 	StrandFx.up(root, StrandFx.hoop(), BLUE, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3(0, 0.15, 0)), 0.0, 0.3]], 0.9, {"taper": 0.0, "swell": Vector2(1.2, 0.1)})
 	return true
 
 
-## The ribs settle. The coral on them is the model's own: here are the sand,
-## the small fish that come, and one more ring of reef.
+## The ribs settle and the model's own coral grows on them: here are the sand
+## and the small fish that come. The reef he left stands a moment after him.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	_dust(root, PuffFx.ring(9, 0.6 * sc, 0.9 * sc, 1.3, 0.4, 0.35), 1.0, 0.5)
-	_dust(root, PuffFx.ring(7, 0.4 * sc, 0.8 * sc, 1.0, 0.4, 0.8), 1.0, 0.4)
+	# One cage lands at 0.7, the other at 0.87, the skull at 1.12.
+	_dust(root, [[Vector3(0.6, 0.1, -0.3) * sc, Vector3(1.0, 0.4, 0), 0.8 * sc, 0.68], [Vector3(-0.6, 0.1, -0.3) * sc, Vector3(-1.0, 0.4, 0), 0.8 * sc, 0.85]], 0.9, 0.5)
+	_dust(root, PuffFx.ring(9, 0.5 * sc, 0.9 * sc, 1.3, 0.4, 1.1), 1.0, 0.5)
 	Sea.pool(root, WATER, 1.7 * sc, VoyagerMoments.BODY_GONE + 1.3, {"thick": 0.4, "spread": 1.2})
 	Sea.bubbles(root, PALE, 14, 0.8 * sc, 2.0 * sc, 1.4)
 	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.5, func() -> void:
-		Deep.stand(root, _coral(), Deep.ring(7, 0.95 * sc, Vector3.ONE * 0.55 * sc, -0.2, 0.0, 0.3, 0.3), 1.5, 0.4, 0.4)
 		Deep.circle(root, _fish(), 5, 0.8 * sc, 0.8 * sc, Vector3.ONE * 0.3 * sc, 1.7, {"laps": 0.3, "nose": true, "spread": 0.5, "from": 3.0, "enter": 0.6, "leave": 0.5}))
+	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+		Deep.stand(root, _coral(), Deep.ring(5, 0.64 * sc, Vector3.ONE * 0.5 * sc, 0.0, 0.0, 0.35, 0.9), 1.0, 0.02, 0.5))
 	return true

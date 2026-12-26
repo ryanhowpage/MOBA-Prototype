@@ -73,6 +73,6 @@ def passive(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # The chord comes apart from the top down while the dust runs out of her. Her wings land last, at 1.35 s.
+    # The chord comes apart from the top down while the dust runs out of her. Her knees touch at 0.62 s and her wings lie flat last, at 1.55 s.
     notes = mix(*[at(harp(r, f, 0.75), t) * 0.7 for f, t in ((740.0, 0.02), (622.3, 0.28), (554.4, 0.56), (415.3, 0.86), (370.0, 1.18))])
-    return room(r, mix(notes, dust(r, 1.4, [(0, 0.4), (0.7, 1), (1.4, 0.2)], 2400) * 0.6, at(mix(thud(0.28, 130, 58, 0.08), cloth(r, 0.3, 0.8)), 0.55), at(mix(thud(0.32, 112, 48, 0.09) * 0.9, beat(r, 0.34, 2.2, 0.9) * 1.3), 1.33), at(glow(r, 0.5, 9), 1.4) * 0.5), "deck", 0.2)
+    return room(r, mix(notes, dust(r, 1.4, [(0, 0.4), (0.7, 1), (1.4, 0.2)], 2400) * 0.6, at(mix(thud(0.28, 130, 58, 0.08), cloth(r, 0.3, 0.8)), 0.62), at(mix(thud(0.32, 112, 48, 0.09) * 0.9, beat(r, 0.34, 2.2, 0.9) * 1.3), 1.52), at(glow(r, 0.5, 9), 1.58) * 0.5), "deck", 0.2)
