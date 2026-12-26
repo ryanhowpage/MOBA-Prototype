@@ -9,6 +9,16 @@ const STAR := ["E0A93E", "FFE49A", "FFFFFF"]
 func _init() -> void:
 	glow = "B067FF"
 	forms = 3
+	colors = {
+		"Q": ["B886FF", "F0E2FF"],
+		"W": ["D2A6FF", "FFE7A8"],
+		"E": ["A878F5", "E9D8FF"],
+		"R": ["C48CFF", "FFEDB8"],
+		"passive": ["BE96F5", "FFF0C8"],
+	}
+	moments = ["beam", "launch", "spiral"]
+	stuff = ["light", "star"]
+	kill = "cut_threads"
 	body_fx_forms = [
 		# Bits of cut thread fall from the scissors.
 		{"fx": [

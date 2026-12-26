@@ -10,6 +10,16 @@ const DOWN := ["CDBB98", "FFF6E0", "FFFFFF"]
 func _init() -> void:
 	glow = "FFB936"
 	forms = 3
+	colors = {
+		"Q": ["FFC258", "FFF2D0"],
+		"W": ["FFB83A", "FFE9A4"],
+		"E": ["FFDC9A", "FFFAEC"],
+		"R": ["FFCB4C", "FFFDF0"],
+		"passive": ["FFD88C", "FFF8E6"],
+	}
+	moments = ["pulse", "launch", "scatter"]
+	stuff = ["fire", "petal"]
+	kill = "burning_feathers"
 	body_fx_forms = [
 		# Wax and feathers: a little down comes loose.
 		{"fx": [
