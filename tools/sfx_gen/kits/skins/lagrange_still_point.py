@@ -111,6 +111,6 @@ def arrival(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # She sits down at 1.0 s. After her the planets start again: click, click, click.
-    again = mix(*[at(bead(r, 700 + 50 * i) * (0.5 - 0.03 * i), 0.62 * (1 - 0.8 ** i) / 0.8) for i in range(7)])
-    return room(r, mix(sung(r, NOTE, 0.95, [(0, 0.8), (0.4, 0.5), (0.95, 0)]) * 0.5, at(mix(thud(0.35, 125, 45, 0.09) * 1.2, cloth(r, 0.3, 1.0), bowl(r, NOTE * 0.5, 0.75, 0.5) * 0.6), 1.0), at(again, 1.22)), "cave", 0.16)
+    # Knees at 0.96 s, forehead at 1.35 s. Her planets click loose from 0.25 s, and drift off until 1.5 s.
+    loose = mix(*[at(bead(r, 1050 - 60 * i) * (0.5 - 0.035 * i), 0.25 + 0.14 * i) for i in range(9)])
+    return room(r, mix(sung(r, NOTE, 1.35, [(0, 0.8), (0.5, 0.5), (1.35, 0)]) * 0.5, loose, at(mix(thud(0.3, 125, 45, 0.08) * 1.1, cloth(r, 0.25, 1.0)), 0.94), at(mix(thud(0.2, 150, 60, 0.05) * 0.6, bowl(r, NOTE * 0.5, 0.75, 0.5) * 0.8), 1.35)), "cave", 0.16)

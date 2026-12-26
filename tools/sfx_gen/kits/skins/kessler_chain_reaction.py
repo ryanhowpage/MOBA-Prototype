@@ -122,6 +122,6 @@ def cascade(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The ring breaks up from 0.2 s, she is down at 1.05 s, and the bolt lands last and spins.
-    spin = mix(*[at(ping(r, 1850, 0.18, 0.1) * 0.55 * 0.84 ** i, 0.24 * (1 - 0.74 ** i) / 0.34) for i in range(7)])
-    return room(r, mix(at(pings(r, 9, 0.7, 1200) * 0.55, 0.2), at(mix(thud(0.35, 130, 46, 0.09) * 1.2, sheet(r, 105, 0.5), cloth(r, 0.3)), 1.05), at(spin, 1.42)), "cave", 0.14)
+    # Hit at 0.45 s; the scrap knocks on, one by one, until she is down at 1.0 s. Quiet. Then the bolt: 1.27, 1.41, 1.5.
+    bolt = mix(*[at(ping(r, 1850, 0.4, 0.26) * a, t) for t, a in ((1.27, 0.95), (1.41, 0.5), (1.5, 0.3))], at(cut(chain(r, 0.2, 22, 2600, 0.6, [(0, 0.6), (0.2, 0.1)], 0.3), 0.4, 0.15) * 0.25, 1.52))
+    return room(r, mix(at(mix(sheet(r, 170, 0.25) * 0.5, ping(r, 1500, 0.25, 0.12) * 0.5), 0.45), *[at(ping(r, 1150 * r.uniform(0.85, 1.35), 0.2, 0.1) * 0.4, 0.53 + 0.083 * i) for i in range(7)], at(mix(thud(0.3, 130, 46, 0.08) * 1.2, sheet(r, 105, 0.22) * 0.8, cloth(r, 0.2) * 0.7), 0.98), bolt), "cave", 0.12)

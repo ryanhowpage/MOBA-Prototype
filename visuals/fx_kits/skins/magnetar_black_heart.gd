@@ -205,23 +205,26 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 	HandShots.burst(root, STAR[f], 5, 0.42, 0.1, 0.24, -0.6)
 
 
-## The white point winks out upward, and one thin ring closes after it.
+## The star has pulled the whole cage in and winked out high up: one thin line
+## of its light goes on, and one ring shuts after it. Nothing is left.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	var at := Vector3(0, 1.35 * sc, 0)
-	Orbits.dragged(root, 7 + 2 * f, at, 0.9 * sc, 0.4 * sc, 0.4)
-	_bent(root, f, at.y, 1.0 * sc, 0.45, false, 1)
-	RayFx.light(root, STAR[f], [[at, Vector3(0, 5.0 * sc, 0), 0.16, 0.3]], 0.35, {"flow": 12.0, "tip": 0.9, "taper": 0.8})
+	var at := Vector3(0, 2.27 * sc, 0)
+	_bent(root, f, at.y, 0.8 * sc, 0.35, false, 1)
+	RayFx.light(root, STAR[f], [[at, Vector3(0, 6.0 * sc, 0), 0.14, 0.0]], 0.3, {"flow": 12.0, "tip": 0.9, "taper": 0.8})
 	return true
 
 
-## The star goes out; the cage (the model's own prop) rings as it lands, and
-## the ring runs out over the deck.
+## One last push at 0.4 s and the star goes out. The cage (the model's own prop)
+## lands at 1.06 s and rocks on its rim, and every knock sends a ring out.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
 	MomentKit.later(root, 0.4, func() -> void:
-		Orbits.dragged(root, 6 + 2 * f, Vector3(0, 1.1 * sc, 0), 1.2 * sc, 0.45 * sc, 0.6, true))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Orbits.hoops(root, STAR[f], [[1.5 * sc, 0.1, 0.0], [1.2 * sc, 0.1, 0.18], [0.9 * sc, 0.1, 0.36]], 0.6, Vector2(0.3, 1.0), 0.12)
-		PuffFx.burst(root, RUST[0], RUST[1], PuffFx.ring(7, 0.5 * sc, 0.6 * sc, 1.2, 0.3), 0.8, 0.3))
+		_bent(root, f, 1.4 * sc, 1.1 * sc, 0.35, true, 1)
+		Orbits.dragged(root, 5 + 2 * f, Vector3(0, 1.4 * sc, 0), 1.1 * sc, 0.35 * sc, 0.45, true))
+	MomentKit.later(root, 1.06, func() -> void:
+		Orbits.hoops(root, STAR[f], [[1.5 * sc, 0.1, 0.0], [1.1 * sc, 0.1, 0.19], [0.8 * sc, 0.1, 0.36]], 0.5, Vector2(0.3, 1.0), 0.12)
+		PuffFx.burst(root, RUST[0], RUST[1], PuffFx.ring(7, 0.5 * sc, 0.5 * sc, 1.2, 0.3), 0.7, 0.3))
+	MomentKit.later(root, 1.65, func() -> void:
+		PuffFx.burst(root, RUST[0], RUST[1], PuffFx.ring(6, 0.3 * sc, 0.55 * sc, 0.8, 0.4), 0.8, 0.3))
 	return true

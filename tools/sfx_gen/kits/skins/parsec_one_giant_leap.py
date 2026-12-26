@@ -117,6 +117,9 @@ def guard(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # He trips at 0.25 s and is flat at 1.0 s. His steps go on without him, getting farther away.
-    on = mix(*[at(mix(step(r, 1.0 + 0.05 * i), galaxy(r, 0.15, 784.0, [(0, 1), (0.15, 0.2)]) * 0.5) * 0.7 * 0.7 ** i, 0.19 * i) for i in range(4)])
-    return room(r, mix(at(mix(step(r, 1.1), strike(r, "wood", 300, 0.15, 0.8, 1.0)) * 0.3, 0.25), at(whoosh(r, 0.5, 250, 1100, 0.7, 1.1, 0.6) * 0.6, 0.45), at(mix(thud(0.35, 130, 46, 0.09) * 1.3, strike(r, "plate", 190, 0.4, 0.6, 0.5), cloth(r, 0.3, 1.0)), 1.0), at(breath(r, 0.3, False) * 0.4, 1.12), at(on, 1.4)), "cave", 0.14)
+    # Three steps to 0.42 s, chest down at 0.83 s, a slide to 1.2 s. His footprints go on: 0.95, 1.14, 1.33, and round once more, a long way off.
+    run = mix(*[at(step(r, 1.0 + 0.08 * i) * 0.4, 0.12 + 0.14 * i) for i in range(3)])
+    slide = bp(pink(r, 0.36), 300, 2600) * line(0.36, (0, 1), (0.36, 0)) * slow(r, 0.36, 40, 0.4, 1.0) * 0.8
+    on = [(0.95, 0.5), (1.14, 0.48), (1.33, 0.46)] + [(1.6 + 0.075 * i, 0.24 - 0.025 * i) for i in range(7)]
+    prints = mix(*[at(mix(step(r, 1.25 + 0.03 * i), galaxy(r, 0.12, 784.0, [(0, 1), (0.12, 0.2)]) * 0.7) * a, t) for i, (t, a) in enumerate(on)])
+    return room(r, mix(run, at(whoosh(r, 0.4, 250, 1100, 0.7, 1.1, 0.6) * 0.5, 0.42), at(mix(thud(0.35, 130, 46, 0.09) * 1.3, strike(r, "plate", 190, 0.3, 0.6, 0.4), cloth(r, 0.3, 1.0), slide), 0.83), prints), "cave", 0.14)
