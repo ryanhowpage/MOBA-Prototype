@@ -1960,8 +1960,9 @@ func _on_effects(effects: Array) -> void:
 					if ev.has("gun"):
 						BeamFx.gun_burst(player, str(ev["gun"]))
 					# So does a charged hit: the prediction doesn't know the swing is charged.
-					if ev.get("emp", false) and player.projectile_speed <= 0.0:
-						Audio.play_charged_hit(player, player.global_position)
+					if player.projectile_speed <= 0.0:
+						Audio.play_charged_hit(player, player.global_position, str(ev.get("ck", "")))
+						AttackFx.charged_hit(player, ev.get("tgt"), str(ev.get("ck", "")))
 					continue
 				if ev.get("e") == "belt_stop":
 					# Oort's belt stopped this attack: its drawn copy must not land.

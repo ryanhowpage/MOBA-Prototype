@@ -92,7 +92,7 @@ func _recall_pose(w: float) -> void:
 	var shoulder := hips.basis * torso.basis * arm_r.basis * hand_r.basis
 	var wheel := Basis(Vector3.BACK, high * PI * 0.5) * Basis(Vector3.RIGHT, -angle)
 	var shaft := wheel * Basis(Vector3.BACK, -high * PI * 0.5) * Basis(Vector3.RIGHT, -PI * (0.5 + 0.5 * pull))
-	_driver.basis = _driver.basis.slerp(shoulder.inverse() * shaft, w)
+	_driver.basis = _driver.basis.orthonormalized().slerp((shoulder.inverse() * shaft).orthonormalized(), w)
 	_driver.position = _driver.position.lerp(-_driver.basis.y * 0.08, w)
 	_cape.rotation.x = lerpf(_cape.rotation.x, 0.65 + 0.26 * sway - 0.48 * rise, w)
 	_cape.rotation.z += 0.41 * sway * w
@@ -129,7 +129,7 @@ func _death_extra(d: float) -> void:
 	arm_r.basis = arm_r.basis.slerp(Basis.from_euler(Vector3(-1.66, 0.0, -0.72)), release)
 	var wrist := chest * arm_r.transform * hand_r.transform
 	var carry := wrist.basis * Basis.from_euler(Vector3(-2.48, 0, 0.1))
-	var hammer := carry.slerp(Basis.IDENTITY, drop)
+	var hammer := carry.orthonormalized().slerp(Basis.IDENTITY, drop)
 	var origin := wrist.origin - hammer.y * 0.08
 	_driver.transform = wrist.affine_inverse() * Transform3D(hammer, origin.lerp(planted, ease01((drop - 0.73) / 0.27)))
 	_cape.rotation = Vector3(0.45 * drop - 0.52 * fall + 0.18 * land, 0, 0.15 * fall)

@@ -118,7 +118,7 @@ func _death_extra(d: float) -> void:
 	var helmet := basis * hips.basis * torso.basis * head.basis
 	var flutter := sin(PI * smoothstep(0.64, 0.99, d))
 	var upright := Basis.from_euler(Vector3(0.0, 0.72 * sin(42.0 * d) * flutter, -0.21 * flutter))
-	_flag.basis = _flag.basis.slerp(helmet.inverse() * upright, smoothstep(0.18, 0.88, d))
+	_flag.basis = _flag.basis.orthonormalized().slerp((helmet.inverse() * upright).orthonormalized(), smoothstep(0.18, 0.88, d))
 
 
 func on_revive() -> void:

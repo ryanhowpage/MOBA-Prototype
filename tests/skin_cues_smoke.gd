@@ -31,6 +31,16 @@ func _ready() -> void:
 	_check(SkinCues.weakest(me) == 1.0, "a hurt friend and a healthy foe make no heartbeat")
 	foe.hp = foe.max_hp * 0.2
 	_check(is_equal_approx(SkinCues.weakest(me), 0.2), "a badly hurt foe nearby is heard")
+	var copy := Decoy.new()
+	copy.setup(foe, Game.TEAM_RED, 5.0)
+	copy.hp = copy.max_hp * 0.1
+	add_child(copy)
+	copy.global_position = Vector3(3, 0, 0)
+	if not Game.units.has(copy):
+		Game.units.append(copy)
+	_check(is_equal_approx(SkinCues.weakest(me), 0.1), "so is its decoy, which looks the same")
+	Game.units.erase(copy)
+	copy.free()
 	foe.global_position.x = SkinCues.NEAR + 1.0
 	_check(SkinCues.weakest(me) == 1.0, "one too far away isn't")
 	foe.global_position.x = 4.0

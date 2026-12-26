@@ -747,7 +747,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			var burst := FxDirector.burst_info(unit, a, str(info.get("key", ""))) if a != null and a.burst_window > 0.0 else {}
 			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos, burst)
 		"attack":
-			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)), str(info.get("gun", "")))
+			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)), str(info.get("gun", "")), "", str(info.get("charged", "")))
 		"monster_spawn":
 			play_monster_spawn(unit, pos, bool(info.get("lead", false)))
 		"tower_splash":
@@ -1193,7 +1193,7 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 ## A basic attack by `unit` (towers, minions and monsters have their own).
 ## `ramp`: a tower's ramp stage on a Voyager (-1 otherwise): stage 1 and the
 ## cap each have a heavier shot sound (data/tower_rules.gd).
-func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, gun := "", form := "") -> void:
+func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, gun := "", form := "", charged := "") -> void:
 	if not _heard(unit):
 		return
 	if unit is Tower:
@@ -1234,24 +1234,18 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		if look != "":
 			own = look
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
-		if empowered and not ranged:
-			play_charged_hit(unit, pos)
+		if not ranged:
+			play_charged_hit(unit, pos, charged)
 
 
-## The hit of an attack charged by W (Null's Void Edge, Vigil's Breakwater):
-## it sends no ability hit of its own, so its impact sounds with the swing.
-## A Q like that (Rivet Slam) is heard when a skin has its own sound for it.
-func play_charged_hit(unit, pos: Vector3) -> void:
-	if not _heard(unit) or not unit.get("abilities") is Dictionary:
+## The hit of an attack that ability `key` charged (Null's Void Edge, Vigil's
+## Breakwater): it sends no ability hit of its own, so its impact sounds with the
+## swing. A Q like that (Rivet Slam) is heard when a skin has its own sound for it.
+func play_charged_hit(unit, pos: Vector3, key: String) -> void:
+	if not key in ["Q", "W"] or not _heard(unit):
 		return
-	if unit.abilities.has("Q") and unit.abilities["Q"].kind == "empower":
-		var own := champion_sound(unit, "q_impact")
-		if own.begins_with("skins/"):
-			play_at(own, pos, 0.0, "ability_impact")
-	if not unit.abilities.has("W") or unit.abilities["W"].kind != "empower":
-		return
-	var hit := champion_sound(unit, "w_impact")
-	if hit != "":
+	var hit := champion_sound(unit, key.to_lower() + "_impact")
+	if hit != "" and (key == "W" or hit.begins_with("skins/")):
 		play_at(hit, pos, 0.0, "ability_impact")
 
 
@@ -1408,7 +1402,7 @@ func play_net_event(ev: Dictionary) -> void:
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
 			var spd: float = d.projectile_speed if d is ChampionData else float(u.get("projectile_speed"))
-			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")), str(ev.get("form", "")))
+			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")), str(ev.get("form", "")), str(ev.get("ck", "")))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos, ev)
 		"monolith_cue":

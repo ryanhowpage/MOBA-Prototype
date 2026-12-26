@@ -61,11 +61,23 @@ func _charged(target: Champion) -> void:
 	var was: int = drawn.call()
 	AttackFx.swing(u, target)
 	_check(drawn.call() == was, "a plain blow in a skin draws no charged hit")
-	AttackFx.swing(u, target, true)
+	AttackFx.swing(u, target, "Q")
 	_check(drawn.call() == was + 1, "a charged blow draws the skin's hit on its target")
 	u.set_meta("skin", "")
-	AttackFx.swing(u, target, true)
+	AttackFx.swing(u, target, "Q")
 	_check(drawn.call() == was + 1, "a charged blow in no skin stays as it was")
+	# Rivet's passive makes every third attack stronger too; only his Q charges one.
+	var sent := []
+	var note := func(kind: String, unit, _pos, info: Dictionary) -> void:
+		if kind == "attack" and unit == u:
+			sent.append([info.empowered, info.get("charged", "")])
+	Game.fx.connect(note)
+	AbilityRunner._apply_empower(u, u.abilities.Q)
+	u._release_attack(target)
+	u.bonus_next_attack = 5.0
+	u._release_attack(target)
+	Game.fx.disconnect(note)
+	_check(sent == [[true, "Q"], [true, ""]], "a blow says which ability charged it %s" % [sent])
 	u.queue_free()
 
 

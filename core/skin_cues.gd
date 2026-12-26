@@ -61,11 +61,12 @@ func _process(delta: float) -> void:
 
 
 ## The smallest share of health among the enemy Voyagers near `me` that the
-## viewer sees, or 1.
+## viewer sees, or 1. A decoy or an afterimage counts like the Voyager it
+## copies, or the silence would give it away.
 static func weakest(me) -> float:
 	var out := 1.0
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.alive and u.team != me.team and u.hp / maxf(u.max_hp, 1.0) < minf(HURT, out) \
+		if is_instance_valid(u) and (u.is_champion or u is Decoy or u is Afterimage) and u.alive and u.team != me.team and u.hp / maxf(u.max_hp, 1.0) < minf(HURT, out) \
 				and Game.flat_dist(u.global_position, me.global_position) <= NEAR and Audio.hears(u):
 			out = u.hp / maxf(u.max_hp, 1.0)
 	return out
