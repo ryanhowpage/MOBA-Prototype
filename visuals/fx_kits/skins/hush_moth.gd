@@ -182,19 +182,23 @@ func struck(_ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> bool
 	return true
 
 
-## Her light has just gone out over the last of the dust: one wisp, one moth.
+## She is already dust around her lamp, and the lamp has just gone out over the
+## pad. The dust sinks from there, and two moths look for the light.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	Night.motes(root, FINE, 26, Vector3(0, 1.6 * sc, 0), 0.7 * sc, -0.9, 0.065, 1.8)
-	_dust(root, PuffFx.ring(5, 0.18 * sc, 0.5 * sc, 0.4, 1.3), 1.0, 0.35)
-	FlockFx.fly(root, Night.moth(), MOTH, [[Vector3(0, 2.2, 0) * sc, Vector3(0.7, 3.4, 0) * sc, Vector3(-0.3, 6.5, -0.6) * sc, 0.1, 1.3], [Vector3(0.1, 1.9, 0) * sc, Vector3(-0.8, 3.0, 0) * sc, Vector3(0.6, 6.0, -0.4) * sc, 0.25, 1.4]], 0.48 * sc, {"flap": 1.0, "tail": 0.0, "strength": 0.3})
+	var lamp := Vector3(0, 2.05, 0) * sc
+	Night.motes(root, FINE, 26, lamp, 0.7 * sc, -1.5, 0.095, 1.9)
+	Night.motes(root, LAMP[1], 6, lamp, 0.2 * sc, 0.5, 0.06, 0.6)
+	FlockFx.fly(root, Night.moth(), MOTH, [[lamp + Vector3(0.45, 0.1, 0.1) * sc, Vector3(-0.7, 3.0, 0.4) * sc, Vector3(-0.3, 6.5, -0.6) * sc, 0.0, 1.3], [lamp + Vector3(-0.4, -0.2, 0) * sc, Vector3(0.8, 2.6, 0.3) * sc, Vector3(0.6, 6.0, -0.4) * sc, 0.1, 1.4]], 0.48 * sc, {"flap": 1.0, "tail": 0.0, "strength": 0.3})
 	return true
 
 
-## Two soft drops, a puff of dust under each, and she is folded flat.
+## Two soft drops, at 0.46 and 0.99 s, with a puff of dust under each. Then she
+## is folded flat.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	Night.motes(root, FINE, 20, Vector3(0, 1.4 * sc, 0), 0.8 * sc, -0.7, 0.065, 1.7)
-	MomentKit.later(root, 0.55, func() -> void: _dust(root, PuffFx.ring(6, 0.3 * sc, 0.5 * sc, 0.9, 0.3), 0.7, 0.35))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 0.46, func() -> void: _dust(root, PuffFx.ring(6, 0.3 * sc, 0.45 * sc, 0.8, 0.3), 0.6, 0.3))
+	MomentKit.later(root, 0.99, func() -> void: _dust(root, PuffFx.ring(8, 0.35 * sc, 0.55 * sc, 1.1, 0.3), 0.7, 0.4))
+	MomentKit.later(root, Night.REST, func() -> void:
 		_dust(root, PuffFx.ring(9, 0.5 * sc, 0.65 * sc, 1.0, 0.25), 1.0, 0.45)
-		FlockFx.fly(root, Night.moth(), MOTH, Night.climb(5, 0.5 * sc, 0.15, 0.5, 5.0 * sc, 1.3), 0.45 * sc, {"flap": 1.0, "tail": 0.0, "strength": 0.25}))
+		FlockFx.fly(root, Night.moth(), MOTH, Night.climb(5, 0.5 * sc, 0.15, 0.5, 5.0 * sc, 1.05), 0.45 * sc, {"flap": 1.0, "tail": 0.0, "strength": 0.25}))
 	return true

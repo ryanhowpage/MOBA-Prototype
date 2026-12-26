@@ -175,20 +175,22 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 	HandShots.burst(root, MINT, 6, 0.5, 0.11, 0.26, -0.6)
 
 
-## She has landed on the far side. Dust falls out of the moonlight for a while.
+## Her moon has carried her up and set there. It comes apart where it hung, and
+## its light falls back to the pad as dust.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	RayFx.light(root, MINT, [RayFx.column(Vector3(0, 0, -0.1), 0.9 * sc, 5.5 * sc)], 0.8, {"flow": 5.0, "tip": 0.9, "taper": 0.3, "floor": 0.8 * sc}).power = 0.5
-	Night.motes(root, FINE, 34, Vector3(0, 3.0 * sc, 0), 1.0 * sc, -1.3, 0.08, 2.0)
-	FlockFx.fly(root, Night.moth(true), LUNA, Night.climb(4, 0.7 * sc, 1.0 * sc, 2.4 * sc, 7.0 * sc, 1.2), 0.5 * sc, {"flap": 0.9, "tail": 0.0, "strength": 0.3})
+	var moon := Vector3(0, 2.2, 0) * sc
+	Night.motes(root, MOON[1], 22, moon, 0.9 * sc, -0.6, 0.085, 1.1)
+	Night.motes(root, FINE, 30, moon, 1.0 * sc, -1.9, 0.08, 2.0)
+	FlockFx.fly(root, Night.moth(true), LUNA, Night.climb(4, 0.7 * sc, 1.7 * sc, 2.7 * sc, 7.0 * sc, 1.2), 0.5 * sc, {"flap": 0.9, "tail": 0.0, "strength": 0.3})
 	return true
 
 
-## Green dust pours out of her as she fades. Her wings are the last to go.
+## Her model fades into its own dust, then her wings settle on the deck at
+## 1.58 s. The rest of the light lets go of them there.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	for i in 3:
-		Night.motes(root, FINE, 14, Vector3(0, 0.6 + 0.5 * i, 0) * sc, 0.75 * sc, -0.5, 0.08, 1.4, 0.3 * i)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 0.62, func() -> void: _haze(root, PuffFx.ring(6, 0.3 * sc, 0.5 * sc, 0.8, 0.25), 0.7, 0.25))
+	MomentKit.later(root, Night.REST, func() -> void:
 		_haze(root, PuffFx.ring(9, 0.6 * sc, 0.7 * sc, 0.9, 0.3), 1.1, 0.35)
-		Night.motes(root, FINE, 26, Vector3(0, 0.3, 0), 1.0 * sc, 1.7, 0.085, 1.8)
-		FlockFx.fly(root, Night.moth(true), LUNA, Night.climb(3, 0.5 * sc, 0.2, 0.5, 5.5 * sc, 1.3), 0.5 * sc, {"flap": 0.9, "tail": 0.0, "strength": 0.3}))
+		Night.motes(root, FINE, 26, Vector3(0, 0.3, 0), 1.0 * sc, 1.7, 0.085, 1.3)
+		FlockFx.fly(root, Night.moth(true), LUNA, Night.climb(3, 0.5 * sc, 0.2, 0.5, 5.5 * sc, 1.05), 0.5 * sc, {"flap": 0.9, "tail": 0.0, "strength": 0.3}))
 	return true

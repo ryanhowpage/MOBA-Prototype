@@ -72,5 +72,5 @@ def passive_ready(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # He drops like a stone. One feather lands late, and it is quiet enough to hear.
-    return room(r, mix(screech(r, 0.24, 1250) * 0.5, whoosh(r, 0.5, 900, 260, 0.7, 1.0, 0.8) * 0.7, at(mix(thud(0.42, 118, 42, 0.12) * 1.4, smack(r, 0.06, 250, 2600, 0.014), beat(r, 0.3, 1.8, 0.7) * 1.1, cloth(r, 0.3, 0.9) * 0.7), 0.5), at(moon(r, 0.9, 587.3), 0.95) * 0.45, at(mix(bp(white(r, 0.05), 900, 4200) * bell(0.05, 0.3, 1.5), strike(r, "glass", 1760, 0.3, 0.2, 0.2) * 0.12), 1.55) * 0.5), "cave", 0.2)
+    # He tucks, drops like a stone and hits the deck at 0.86 s. One feather lands late, and it is quiet enough to hear.
+    return room(r, mix(screech(r, 0.24, 1250) * 0.5, at(whoosh(r, 0.52, 900, 260, 0.7, 1.0, 0.8), 0.34) * 0.7, at(mix(thud(0.42, 118, 42, 0.12) * 1.4, smack(r, 0.06, 250, 2600, 0.014), beat(r, 0.3, 1.8, 0.7) * 1.1, cloth(r, 0.3, 0.9) * 0.7), 0.86), at(moon(r, 0.9, 587.3), 1.15) * 0.45, at(mix(bp(white(r, 0.05), 900, 4200) * bell(0.05, 0.3, 1.5), strike(r, "glass", 1760, 0.3, 0.2, 0.2) * 0.12), 1.57) * 0.5), "cave", 0.2)

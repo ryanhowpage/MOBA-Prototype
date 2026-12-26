@@ -4,6 +4,11 @@ extends RefCounted
 ## Solid pieces are PropFx meshes in their own paint, flocks are FlockFx.
 
 
+## Seconds into a death when every body of this set lies still. The game takes the
+## body away 0.15 s later.
+const REST := 1.6
+
+
 # ----------------------------------------------------------------- moves
 
 ## `count` feathers of `mesh` thrown out from `at` that slow down and then rock

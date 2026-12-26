@@ -81,5 +81,5 @@ def passive(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # Two soft drops, the second later than it should be, and she folds flat.
-    return room(r, mix(flit(r, 1.35, [(0, 40), (1.35, 12)], [(0, 1), (0.6, 0.6), (1.35, 0.1)]) * 1.1, at(mix(thud(0.26, 135, 62, 0.07) * 0.9, beat(r, 0.2, 1.4, 0.8)), 0.55), at(mix(thud(0.35, 112, 46, 0.1) * 1.1, cloth(r, 0.35, 0.9), beat(r, 0.3, 1.9, 0.9) * 1.1), 1.2), at(dust(r, 0.6, [(0, 1), (0.6, 0)], 1500), 1.22) * 0.7, at(out_(r, 880), 1.62) * 0.35), "deck", 0.16)
+    # She drops at 0.46 s, catches herself, is on her knees at 0.99 s and folded flat by 1.46 s.
+    return room(r, mix(flit(r, 1.35, [(0, 40), (1.35, 12)], [(0, 1), (0.6, 0.6), (1.35, 0.1)]) * 1.1, at(mix(thud(0.26, 135, 62, 0.07) * 0.9, beat(r, 0.2, 1.4, 0.8)), 0.46), at(mix(thud(0.35, 112, 46, 0.1) * 1.1, cloth(r, 0.35, 0.9), beat(r, 0.3, 1.9, 0.9) * 1.1), 0.99), at(mix(cloth(r, 0.3, 0.7), thud(0.2, 105, 50, 0.07) * 0.5), 1.28), at(dust(r, 0.6, [(0, 1), (0.6, 0)], 1500), 1.3) * 0.7, at(out_(r, 880), 1.62) * 0.35), "deck", 0.16)
