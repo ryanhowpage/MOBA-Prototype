@@ -710,6 +710,7 @@ func activate_buff(champ, buff: TeamBuffData, point := Vector3.INF, lane_index :
 			event["lane"] = lane
 			Game.emit_fx("calldown_walker_drop", null, pos, {"duration": buff.warning, "team": t})
 	calldown_events.append(event)
+	Game.story.on_ordnance(Game.match_time, t, buff.id)
 	buff_started.emit(t, buff, champ, event.point)
 	return ""
 

@@ -24,6 +24,14 @@ var objectives := [0, 0, 0]
 ## kills are for fights only.
 var moments: Array = []
 
+## When each team was knocked out of The Delta, or -1.
+var out_at := [-1, -1, -1]
+## The last tower bought back: [match second, team, gold paid (0: a Power Cell),
+## strength in percent, what the next one there costs]. Empty before the first.
+var rebuilt: Array = []
+## Per team, the Ordnance it has used: {id: match second}.
+var ordnance: Array = [{}, {}, {}]
+
 var _fight: Array = []
 
 
@@ -62,6 +70,18 @@ func on_objective(now: float, team: int, what: String) -> void:
 func on_core(now: float, team: int) -> void:
 	if Game.is_team(team):
 		_note(now, team, "core")
+
+
+func on_out(now: float, team: int) -> void:
+	out_at[team] = roundi(now)
+
+
+func on_rebuilt(now: float, team: int, paid: int, strength: float, next_cost: int) -> void:
+	rebuilt = [roundi(now), team, paid, roundi(strength * 100.0), next_cost]
+
+
+func on_ordnance(now: float, team: int, id: String) -> void:
+	ordnance[team][id] = roundi(now)
 
 
 func _end_fight() -> void:

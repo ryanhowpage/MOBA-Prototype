@@ -6,7 +6,8 @@ extends BroadcastCanvas
 
 const SIZE := Vector2(1320, 256)
 const HEAD_H := 44.0
-const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage To Voyagers", "gold": "Gold Story"}
+const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage To Voyagers", "gold": "Gold Story",
+	"tower": "Tower Bought Back", "ordnance": "Team Ordnance"}
 const LEFT := HORIZONTAL_ALIGNMENT_LEFT
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
@@ -25,7 +26,11 @@ func _draw() -> void:
 		return
 	panel(Rect2(Vector2.ZERO, SIZE))
 	draw_line(Vector2(0, HEAD_H), Vector2(SIZE.x, HEAD_H), DarkRelay.HULL_EDGE, 1.0)
-	head(24, HEAD_H / 2.0, 500, TITLES[board], 24, DarkRelay.GOLD)
+	var title: String = TITLES[board]
+	var rebuilt: Array = hud.stats().get("rebuilt", [])
+	if board == "tower" and not rebuilt.is_empty():
+		title = "%s Bought Back A Tower" % hud.team_name(rebuilt[1])
+	head(24, HEAD_H / 2.0, 900, title, 24, DarkRelay.GOLD)
 	if board == "damage":
 		_key(SIZE.x - 24, HEAD_H / 2.0)
 	else:
@@ -42,6 +47,10 @@ func _draw() -> void:
 			_damage(rows)
 		"gold":
 			_gold()
+		"tower":
+			_tower(rebuilt)
+		"ordnance":
+			_ordnance()
 
 
 ## Two numbers with their bars growing out from a label between them.
@@ -208,7 +217,7 @@ func _gold() -> void:
 	if history.size() < 2:
 		small(plot.position.x, plot.get_center().y, plot.size.x, "The graph starts in a few seconds", 20, DarkRelay.TEXT_2, CENTER)
 		return
-	var lines := SpectatorHud.leads(history, teams)
+	var lines := SpectatorHud.leads(history, teams, hud.stats().get("out_at", []))
 	var peak := 500.0
 	for t in lines:
 		for v in lines[t]:
@@ -221,7 +230,7 @@ func _gold() -> void:
 	var pts := {}
 	for t in lines:
 		pts[t] = PackedVector2Array()
-		for i in history.size():
+		for i in lines[t].size():
 			pts[t].append(place.call(history[i][0], lines[t][i]))
 	if teams.size() == 2:
 		_area(pts[teams[0]], mid, Game.team_color(teams[0]), Game.team_color(teams[1]))
@@ -268,8 +277,10 @@ func _moments(plot: Rect2, mid: float, lines: Dictionary, history: Array, place:
 		if not lines.has(key):
 			continue
 		var i := 0
-		while i < history.size() - 2 and history[i + 1][0] <= m[0]:
+		while i < lines[key].size() - 2 and history[i + 1][0] <= m[0]:
 			i += 1
+		if lines[key].size() < 2:
+			continue
 		var share := clampf((m[0] - history[i][0]) / maxf(0.001, history[i + 1][0] - history[i][0]), 0.0, 1.0)
 		var at: Vector2 = place.call(m[0], lerpf(lines[key][i], lines[key][i + 1], share))
 		draw_circle(at, 8.5, team_text(m[1]))
@@ -292,13 +303,14 @@ func _gold_side(lines: Dictionary, history: Array, teams: Array) -> void:
 	var w := SIZE.x - x - 20.0
 	if teams.size() > 2:
 		var order := teams.duplicate()
-		order.sort_custom(func(a: int, b: int) -> bool: return lines[a][-1] > lines[b][-1])
+		var last := func(t: int) -> float: return lines[t][-1] if lines[t].size() == history.size() else -INF
+		order.sort_custom(func(a: int, b: int) -> bool: return last.call(a) > last.call(b))
 		small(x, 74, w, "Against The Average", 18, DarkRelay.TRUE_TEXT)
 		for i in order.size():
 			var t: int = order[i]
-			var v: float = lines[t][-1]
+			var v: float = last.call(t)
 			head(x, 116 + i * 42, w - 90, hud.team_name(t), 22, team_text(t))
-			head(x + w - 84, 116 + i * 42, 84, ("+" if v >= 0 else "") + Scoreboard.fmt_gold(int(v)), 24, DarkRelay.TRUE_TEXT, RIGHT)
+			head(x + w - 84, 116 + i * 42, 84, "Out" if v == -INF else ("+" if v >= 0 else "") + Scoreboard.fmt_gold(int(v)), 24, DarkRelay.TRUE_TEXT, RIGHT)
 		return
 	var line: Array = lines[teams[0]]
 	var now: float = line[-1]
@@ -321,6 +333,79 @@ func _gold_side(lines: Dictionary, history: Array, teams: Array) -> void:
 	var at := worst if behind >= Scoreboard.EVEN_GOLD else best
 	small(x, 180, w, ("Were %s behind" if at == worst else "Most so far: %s") % Scoreboard.fmt_gold(int(absf(line[at]))))
 	small(x, 206, w, "at %s" % BroadcastStats.clock(history[at][0]))
+
+
+# ------------------------------------------------- mechanics, as they happen
+
+## The tower that was just bought back: `r` is MatchStory.rebuilt.
+func _tower(r: Array) -> void:
+	if r.is_empty():
+		return
+	var mid := (HEAD_H + SIZE.y) / 2.0
+	var picture := func(what: String, box: Rect2) -> void:
+		draw_texture_rect(ModelPicture.of(self, what, Game.team_color(r[1])), box, false)
+	picture.call("ruin", Rect2(18, mid - 82, 164, 164))
+	head(192, mid - 18, 200, "A Tower Fell", 30)
+	small(192, mid + 18, 210, "Any team can buy it", 19)
+	_arrow(Vector2(432, mid))
+	if r[2] > 0:
+		head(470, mid - 14, 150, str(r[2]), 64, DarkRelay.GOLD, CENTER)
+		small(470, mid + 38, 150, "gold", 22, DarkRelay.GOLD, CENTER)
+	else:
+		head(470, mid - 14, 150, "Free", 50, DarkRelay.GOLD, CENTER)
+		small(470, mid + 38, 150, "with a Power Cell", 18, DarkRelay.GOLD, CENTER)
+	_arrow(Vector2(658, mid))
+	picture.call("tower", Rect2(680, mid - 98, 196, 196))
+	head(872, mid - 18, 200, "%d%% Strength" % r[3], 30, team_text(r[1]))
+	small(872, mid + 18, 196, "Now %s's tower" % hud.team_name(r[1]), 19)
+	draw_line(Vector2(1084, HEAD_H + 34), Vector2(1084, SIZE.y - 34), DarkRelay.HULL_EDGE, 1.0)
+	var teams: Array = Scoreboard.display_teams()
+	var step := 40.0 if teams.size() == 2 else 32.0
+	var y := mid - step * (teams.size() + 1) / 2.0
+	small(1108, y, 190, "Team gold left", 19)
+	for i in teams.size():
+		small(1108, y + step * (i + 1), 118, hud.team_name(teams[i]), 20, DarkRelay.TRUE_TEXT)
+		head(1230, y + step * (i + 1), 68, str(Game.pool.available(teams[i])) if Game.pool != null else "–", 28, team_text(teams[i]), RIGHT)
+	small(1108, y + step * (teams.size() + 1), 190, "Next price here: %d" % r[4], 19, DarkRelay.GOLD)
+
+
+func _arrow(at: Vector2) -> void:
+	draw_line(at + Vector2(-16, 0), at + Vector2(12, 0), DarkRelay.GOLD, 4.0)
+	draw_polyline(PackedVector2Array([at + Vector2(2, -11), at + Vector2(13, 0), at + Vector2(2, 11)]), DarkRelay.GOLD, 4.0, true)
+
+
+## Which calldowns each team has left. The newest one used stays lit a while.
+func _ordnance() -> void:
+	var used: Array = hud.stats().get("ordnance", [{}, {}, {}])
+	var buffs := TeamSystems.load_buffs()
+	var newest := ""
+	var at := Game.match_time - BroadcastGraphics.OFFER_SECONDS
+	for t in used.size():
+		for id in used[t]:
+			if used[t][id] > at:
+				at = used[t][id]
+				newest = "%d %s" % [t, id]
+	var w := (SIZE.x - 48.0 - 194.0) / buffs.size()
+	var said := ""
+	var teams: Array = Scoreboard.display_teams()
+	for i in teams.size():
+		var t: int = teams[i]
+		var y := HEAD_H + 46.0 + i * 70.0
+		draw_rect(Rect2(24, y - 25, 6, 50), Game.team_color(t))
+		head(42, y, 166, hud.team_name(t), 28, team_text(t))
+		for j in buffs.size():
+			var b: TeamBuffData = buffs[j]
+			var box := Rect2(218 + j * w, y - 25, w - 12, 50)
+			var gone: bool = used[t].has(b.id)
+			var now := newest == "%d %s" % [t, b.id]
+			if now:
+				said = HowItWorksBoard.ordnance_line(b)
+			draw_rect(box, Color(DarkRelay.GOLD, 0.25) if now else DarkRelay.INSET if gone else Color(Game.team_color(t), 0.22))
+			draw_rect(box, DarkRelay.GOLD if now else DarkRelay.HULL_EDGE if gone else Game.team_color(t), false, 1.0)
+			var words := b.display_name if not gone else "%s  %s" % [b.display_name, "Now" if now else BroadcastStats.clock(used[t][b.id])]
+			small(box.position.x + 8, y, box.size.x - 16, words, 20, DarkRelay.TRUE_TEXT if now or not gone else DarkRelay.TEXT_3, CENTER)
+	small(24, SIZE.y - 28, 560, "Each strike works once per match. Lit ones are still to come.", 20, DarkRelay.TRUE_TEXT)
+	small(600, SIZE.y - 28, SIZE.x - 624, said, 20, DarkRelay.TEXT_2, RIGHT)
 
 
 static func _count(n: int, thing: String) -> String:

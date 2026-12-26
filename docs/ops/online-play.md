@@ -139,7 +139,8 @@ The online loading card shows the spells and relics chosen in the current draft.
   It Stands (**N**). It takes the scoreboard's place, leaves after 12 s or when
   a fight starts (both can be switched off), and shows the player picked in the
   Control Window; a right-click on a second player picks who they are compared
-  with. The server counts the damage, objectives and gold since the start
+  with. When a team buys back a tower or uses Ordnance, a button lights up for
+  30 s: Tower Bought Back and Team Ordnance explain it over the match. The server counts the damage, objectives and gold since the start
   (`core/match_story.gd`) and sends them with the watch state, so a caster who
   joins late has them too. The full-screen Standings and Player Of The Match
   come up between games. Standings need the tournament's address, typed under
@@ -147,6 +148,13 @@ The online loading card shows the spells and relics chosen in the current draft.
   `/v1/event` from the event service every 10 s. Tests: `stats_graphics_smoke`,
   `broadcast_windows_smoke` (`--shots=FOLDER` saves pictures); the pages in
   `tests/fixtures/event_pages` come from the real event service (`make.py`).
+- **How It Works:** four full-screen graphics explain the game to viewers in
+  drafts and breaks (`ui/how_it_works.gd`, `ui/how_it_works_board.gd`): buying
+  back a tower (**F5**), Team Ordnance (**F6**), the team gold pool (**F7**) and
+  The Delta (**F8**). The How It Works list on the home screen and in the
+  Control Window has them too; the same key or Esc puts one away. Prices and
+  times come from the rules files under `data/`, so a balance change shows by
+  itself, and the pictures are the game's own models (`ui/model_picture.gd`).
 - **Stream Deck:** during a match the app listens on 127.0.0.1:47834
   (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
   Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:
@@ -164,7 +172,8 @@ The online loading card shows the spells and relics chosen in the current draft.
   another fight once the shot has run 4 s and the new fight is clearly
   bigger; picking a Voyager or panning takes the camera back. **I** shows the
   gold graph, Gold Story (the net worth lead over the match: one line in 5v5,
-  each team against the average in 3v3v3). **U** hides the whole HUD for a clean shot.
+  each team against the average in 3v3v3, where a knocked-out team's line stops
+  and the other two are then compared with each other). **U** hides the whole HUD for a clean shot.
   `--spectator-delay=SECONDS` (up to 600) makes spectators see the match that
   many seconds late, so a stream can't be used to cheat; the lobby and draft
   aren't delayed.

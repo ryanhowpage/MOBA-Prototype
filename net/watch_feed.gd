@@ -51,6 +51,7 @@ static func carry(before: Dictionary, now: Dictionary) -> Dictionary:
 ##   damage: [net id, kinetic, energy, true] per Voyager, to enemy Voyagers
 ##   towers, objectives, moments: see MatchStory
 ##   cores, reactors: The Delta's cores destroyed and Reactor captures per team
+##   out_at, rebuilt, ordnance: see MatchStory
 ##   gold_from, gold: the piece of the gold samples for `turn`, three per sample
 static func stats(ids: Dictionary, turn: int, cores: Array, reactors: Array) -> Dictionary:
 	var damage := PackedInt32Array()
@@ -67,6 +68,7 @@ static func stats(ids: Dictionary, turn: int, cores: Array, reactors: Array) -> 
 		gold.append_array(PackedInt32Array(row))
 	return {"damage": damage, "towers": story.towers.duplicate(), "objectives": story.objectives.duplicate(),
 		"moments": story.moments.duplicate(), "cores": cores.duplicate(), "reactors": reactors.duplicate(),
+		"out_at": story.out_at.duplicate(), "rebuilt": story.rebuilt.duplicate(), "ordnance": story.ordnance.duplicate(true),
 		"gold_from": from, "gold": gold}
 
 

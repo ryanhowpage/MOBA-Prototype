@@ -175,6 +175,9 @@ func _build() -> void:
 			_feed_address.grab_focus()))
 	_feed_row = _feed_address_row()
 	event.add_child(_feed_row)
+	var explain := HowItWorks.instance(get_tree()).menu()
+	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8 bring them up in the draft and the match too."
+	_feed_show.add_sibling(explain)
 	page.add_child(event.get_meta("panel"))
 	_feed.changed.connect(_show_feed)
 	_show_feed()

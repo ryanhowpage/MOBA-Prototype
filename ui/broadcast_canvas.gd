@@ -41,6 +41,12 @@ func text(font: Font, x: float, y: float, w: float, s: String, fs: int, col: Col
 	draw_string(font, Vector2(x, y + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0), s, align, w, fs, col)
 
 
+## Text over as many lines as it needs, its first line's top at `top`.
+func para(x: float, top: float, w: float, s: String, fs: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var font := DarkRelay.ui_font(400)
+	draw_multiline_string(font, Vector2(x, top + font.get_ascent(fs)), s, align, w, fs, -1, col)
+
+
 ## Titles, names and numbers.
 func head(x: float, y: float, w: float, s: String, fs: int, col := DarkRelay.TRUE_TEXT, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	text(DarkRelay.display_font(true), x, y, w, s, fs, col, align)

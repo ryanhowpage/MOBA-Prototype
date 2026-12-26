@@ -7,6 +7,8 @@ extends Window
 ## ui/spectator_hud.gd opens it and does the work; its keys work here too.
 
 const START_SIZE := Vector2i(1600, 900)
+## A graphic about something that just happened.
+const OFFERED := Color(1.5, 1.3, 0.75)
 const LOOK_EVERY := 0.25
 
 var hud: SpectatorHud
@@ -153,7 +155,10 @@ func _build() -> void:
 	_standings.text = "Standings"
 	_mvp = _button(side, func() -> void: hud.graphics.press_scene(BroadcastGraphics.PLAYER), true)
 	_mvp.text = "Player Of The Match"
-	_to_match = _button(side, func() -> void: hud.graphics.show_scene(""))
+	side.add_child(HowItWorks.instance(get_tree()).menu())
+	_to_match = _button(side, func() -> void:
+		hud.graphics.show_scene("")
+		HowItWorks.instance(get_tree()).press(""))
 	_to_match.text = "Back To Match"
 	if hud.replay != null:
 		_build_replay(all)
@@ -178,7 +183,7 @@ func _build_graphics(parent: Control) -> void:
 	head.add_child(_picked)
 	head.add_child(_up_note)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4
 	box.add_child(grid)
 	for what in BroadcastGraphics.TITLES:
 		var b := _button(grid, func() -> void: hud.graphics.press(what), true)
@@ -196,26 +201,28 @@ func _build_graphics(parent: Control) -> void:
 
 func _show_graphics() -> void:
 	var g := hud.graphics
+	var offer := g.offer()
 	for what in _graphics:
-		_label(_graphics[what], BroadcastGraphics.TITLES[what], BroadcastGraphics.ACTIONS[what], g.up == what)
+		_label(_graphics[what], BroadcastGraphics.TITLES[what], BroadcastGraphics.ACTIONS.get(what, ""), g.up == what)
+		_graphics[what].modulate = OFFERED if not offer.is_empty() and offer[0] == what else Color.WHITE
 		var why := g.problem(what)
 		_graphics[what].disabled = why != "" and g.up != what
 		_graphics[what].tooltip_text = why
 	var who = g.subject()
 	_picked.text = "" if who == null else "%s is picked. For Head To Head, right-click a second player" % SpectatorHud._name_of(who) if g.rival == null \
 			else "%s against %s" % [SpectatorHud._name_of(who), SpectatorHud._name_of(g.opponent())]
-	_up_note.text = "" if g.up == "" else "%s stays up" % BroadcastGraphics.TITLES[g.up] if g.keep \
+	_up_note.text = "" if g.up == "" and offer.is_empty() else "%s. Explain it?" % offer[1] if g.up == "" else "%s stays up" % BroadcastGraphics.TITLES[g.up] if g.keep \
 			else "%s goes away in %d s" % [BroadcastGraphics.TITLES[g.up], ceili(g.left)]
 	_take_down.disabled = g.up == ""
 	_keep.set_pressed_no_signal(g.keep)
-	_hide_in_fights.text = "Hide When A Fight Starts: %s" % ("On" if BroadcastGraphics.hide_in_fights else "Off")
+	_hide_in_fights.text = "Hide In Fights: %s" % ("On" if BroadcastGraphics.hide_in_fights else "Off")
 	_hide_in_fights.set_pressed_no_signal(BroadcastGraphics.hide_in_fights)
 	for pair in [[_standings, BroadcastGraphics.STANDINGS], [_mvp, BroadcastGraphics.PLAYER]]:
 		var why := g.scene_problem(pair[1])
 		pair[0].disabled = why != "" and g.scene != pair[1]
 		pair[0].tooltip_text = why if why != "" else "Comes up by itself %d seconds after a match ends." % int(BroadcastGraphics.STANDINGS_AFTER) if pair[1] == BroadcastGraphics.STANDINGS else ""
 		pair[0].set_pressed_no_signal(g.scene == pair[1])
-	_to_match.disabled = g.scene == ""
+	_to_match.disabled = g.scene == "" and HowItWorks.instance(get_tree()).topic == ""
 
 
 ## The row along the bottom: pick a moment, put it on the air, go back.
@@ -362,6 +369,7 @@ func _on_input(event: InputEvent) -> void:
 		return
 	if is_embedded():
 		# No second window here (tests): the main one would hand the key back.
+		HowItWorks.instance(get_tree())._unhandled_key_input(event)
 		hud._unhandled_input(event)
 	else:
 		get_tree().root.push_input(event)

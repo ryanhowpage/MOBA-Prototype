@@ -179,6 +179,8 @@ func _ready() -> void:
 		var deck := CasterDeck.new()
 		deck.hud = self
 		add_child(deck)
+		# Its keys work here too.
+		HowItWorks.instance(get_tree())
 		control = ControlWindow.new()
 		control.hud = self
 		add_child(control)
@@ -584,21 +586,26 @@ func _sample_gold(delta: float) -> void:
 ## first team's lead (negative when behind). More: each team against the
 ## average of all of them.
 func gold_lines() -> Dictionary:
-	return leads(gold_history, Scoreboard.display_teams())
+	return leads(gold_history, Scoreboard.display_teams(), stats().get("out_at", []))
 
 
-## The same for any `history` of [match second, {team: gold}].
-static func leads(history: Array, teams: Array) -> Dictionary:
+## The same for any `history` of [match second, {team: gold}]. With three teams,
+## one knocked out at `out_at` stops there, and the others are compared with
+## each other from then on.
+static func leads(history: Array, teams: Array, out_at: Array = []) -> Dictionary:
 	var out := {}
 	if teams.size() == 2:
 		out[teams[0]] = history.map(func(s): return float(s[1].get(teams[0], 0) - s[1].get(teams[1], 0)))
 		return out
 	for t in teams:
-		out[t] = history.map(func(s):
-			var sum := 0.0
-			for tt in teams:
-				sum += s[1].get(tt, 0)
-			return float(s[1].get(t, 0)) - sum / teams.size())
+		out[t] = []
+	for s in history:
+		var playing := teams.filter(func(t: int) -> bool: return t >= out_at.size() or out_at[t] < 0 or s[0] <= out_at[t])
+		var sum := 0.0
+		for t in playing:
+			sum += s[1].get(t, 0)
+		for t in playing:
+			out[t].append(float(s[1].get(t, 0)) - sum / playing.size())
 	return out
 
 
@@ -679,7 +686,8 @@ func _draw_graph() -> void:
 	for t in lines:
 		var pts := PackedVector2Array()
 		var vals: Array = lines[t]
-		for i in n:
+		# A team that is out has a shorter line.
+		for i in vals.size():
 			pts.append(Vector2(plot.position.x + plot.size.x * i / float(n - 1),
 				mid - (vals[i] / peak) * plot.size.y / 2.0))
 		var col := Game.team_color(t)
@@ -687,7 +695,8 @@ func _draw_graph() -> void:
 			# One line: the first team's color above the middle, the
 			# other's below.
 			col = Game.team_color(teams[0]) if vals[-1] >= 0.0 else Game.team_color(teams[1])
-		_graph.draw_polyline(pts, col, 2.0, true)
+		if pts.size() > 1:
+			_graph.draw_polyline(pts, col, 2.0, true)
 	var now: float = lines[lines.keys()[0]][-1]
 	var lead_text := ""
 	if teams.size() == 2:

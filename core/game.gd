@@ -1255,6 +1255,10 @@ func _setup_input() -> void:
 	_add_key("spectate_stats_duel", KEY_H)
 	_add_key("spectate_stats_damage", KEY_Y)
 	_add_key("spectate_stats_stands", KEY_N)
+	_add_key("spectate_explain_tower", KEY_F5)
+	_add_key("spectate_explain_ordnance", KEY_F6)
+	_add_key("spectate_explain_pool", KEY_F7)
+	_add_key("spectate_explain_delta", KEY_F8)
 	for i in Keybinds.SPECTATE_CAMERAS.size():
 		_add_key(Keybinds.SPECTATE_CAMERAS[i], [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
 	_add_key("spectate_replay_recent", KEY_Z)

@@ -2626,6 +2626,7 @@ func _pause_for_disconnect(player_name: String) -> void:
 func _on_team_eliminated(team: int, by_team: int) -> void:
 	_eliminated_at[team] = Game.match_time
 	Game.story.on_core(Game.match_time, by_team)
+	Game.story.on_out(Game.match_time, team)
 
 
 func _drafted_setup() -> Dictionary:

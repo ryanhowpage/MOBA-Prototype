@@ -9,7 +9,8 @@ extends Node
 ## A graphic leaves by itself after SECONDS, at once when a fight starts (the
 ## caster can switch either off), and when its button is pressed again.
 
-const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage", "gold": "Gold Story", "stands": "As It Stands"}
+const TITLES := {"team": "Team Stats", "player": "Player Card", "duel": "Head To Head", "damage": "Damage", "gold": "Gold Story", "stands": "As It Stands",
+	"tower": "Tower Bought Back", "ordnance": "Team Ordnance"}
 const ACTIONS := {"team": "spectate_stats_team", "player": "spectate_stats_player", "duel": "spectate_stats_duel",
 	"damage": "spectate_stats_damage", "gold": "spectate_gold_graph", "stands": "spectate_stats_stands"}
 const STANDINGS := "standings"
@@ -22,6 +23,8 @@ const STANDINGS_AFTER := 10.0
 const FIGHT := 7.0
 const LOOK_EVERY := 0.25
 const FADE := 0.2
+## A mechanic that just happened is offered to the caster for this long.
+const OFFER_SECONDS := 30.0
 const DESIGN := BroadcastCanvas.DESIGN
 
 static var hide_in_fights := true
@@ -116,7 +119,30 @@ func problem(what: String) -> String:
 		return "Only for a tournament's Stage 1 matches, with the Tournament Page set on the home screen"
 	if hud.voyagers().is_empty():
 		return "The match hasn't started"
+	if what == "tower" and hud.stats().get("rebuilt", []).is_empty():
+		return "Nobody has bought back a tower yet"
+	if what == "ordnance" and (Game.map_id != MatchSetup.MAP_PRIME or hud.voyagers().size() < 10 or not hud.stats().has("ordnance")):
+		return "Ordnance is only in 5v5 matches"
 	return ""
+
+
+## The mechanic that happened a moment ago, for the caster to explain: ["tower"
+## or "ordnance", what happened], or [].
+func offer() -> Array:
+	var best: Array = []
+	var newest := Game.match_time - OFFER_SECONDS
+	var stats := hud.stats()
+	var r: Array = stats.get("rebuilt", [])
+	if not r.is_empty() and r[0] > newest:
+		newest = r[0]
+		best = ["tower", "%s bought back a tower" % hud.team_name(r[1])]
+	var used: Array = stats.get("ordnance", [])
+	for t in used.size():
+		for id in used[t]:
+			if used[t][id] > newest:
+				newest = used[t][id]
+				best = ["ordnance", "%s used Ordnance" % hud.team_name(t)]
+	return best if best.is_empty() or best[0] != up else []
 
 
 ## Brings `what` up, or takes it down when it is up. False when it can't.

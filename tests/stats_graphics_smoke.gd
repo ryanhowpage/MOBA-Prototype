@@ -22,6 +22,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	_story()
+	_leads()
 	_wire()
 	_addresses()
 	_table()
@@ -29,6 +30,7 @@ func _run() -> void:
 	_bracket()
 	_following()
 	await _scenes()
+	await _mechanics()
 	print("ALL PASSED" if _failures == 0 else "%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -48,7 +50,51 @@ func _story() -> void:
 	_check(s.moments == [[100, 1, "tower", 0, 0], [300, 0, "Relay Leviathan", 0, 0], [406, 0, "fight", 3, 1]],
 		"the first tower, the Leviathan and a one-sided fight are worth naming; a trade isn't (%s)" % [s.moments])
 	_check(BroadcastStats.best_moments({"moments": s.moments}).map(BroadcastStats.moment_text) == ["First Tower", "Leviathan", "3 For 1 Fight"], "and read well on the graph")
+	s.on_rebuilt(300.4, 1, 450, 0.5, 675)
+	s.on_ordnance(310.0, 0, "supply_pod")
+	s.on_out(650.0, 2)
+	_check(s.rebuilt == [300, 1, 450, 50, 675] and s.ordnance == [{"supply_pod": 310}, {}, {}] and s.out_at == [-1, -1, 650], "a tower bought back, Ordnance and a team going out are kept")
 	Game.story = s
+
+
+## Three teams' gold, with one of them out from 20 seconds on.
+func _leads() -> void:
+	var history := [[0, {0: 300, 1: 300, 2: 300}], [10, {0: 600, 1: 300, 2: 0}], [20, {0: 600, 1: 300, 2: 0}], [30, {0: 1000, 1: 600, 2: 0}]]
+	var lines := SpectatorHud.leads(history, [0, 1, 2], [-1, -1, 20])
+	_check(lines[2] == [0.0, -300.0, -300.0], "a team that is out has no line from then on (%s)" % [lines])
+	_check(lines[0] == [0.0, 300.0, 300.0, 200.0] and lines[1] == [0.0, 0.0, 0.0, -200.0], "and the other two are compared with each other")
+	_check(SpectatorHud.leads(history, [0, 1, 2])[2].size() == 4 and SpectatorHud.leads(history, [0, 1])[0][-1] == 400.0, "nothing else changes")
+
+
+## The real things a team does reach the story, and the explainers show them.
+func _mechanics() -> void:
+	var how := HowItWorks.instance(get_tree())
+	for what in HowItWorks.TOPICS:
+		how.press(what)
+		_check(how.topic == what and how._board.is_visible_in_tree(), "%s comes up" % HowItWorks.TOPICS[what])
+		await _draw(how._board, "how_%s" % what)
+		_check(Keybinds.label(HowItWorks.action(what)) == ["F5", "F6", "F7", "F8"][HowItWorks.TOPICS.keys().find(what)], "with a key of its own")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F8
+	key.keycode = KEY_F8
+	key.pressed = true
+	get_viewport().push_input(key)
+	_check(how.topic == "" and not how._board.visible, "the same key puts it away")
+	how.press("nonsense")
+	_check(how.topic == "", "there is nothing else to show")
+	var menu := how.menu()
+	add_child(menu)
+	menu.get_popup().about_to_popup.emit()
+	menu.get_popup().index_pressed.emit(1)
+	_check(menu.get_popup().item_count == 4 and how.topic == "ordnance", "the list has all four")
+	key = key.duplicate()
+	key.physical_keycode = KEY_ESCAPE
+	key.keycode = KEY_ESCAPE
+	get_viewport().push_input(key)
+	_check(how.topic == "", "Esc puts it away too")
+	menu.free()
+	for b in TeamSystems.load_buffs():
+		_check(HowItWorksBoard.ordnance_line(b) != b.description and not HowItWorksBoard.ordnance_line(b).contains("%"), "%s has a line for viewers" % b.display_name)
 
 
 func _wire() -> void:
@@ -68,6 +114,7 @@ func _wire() -> void:
 	var own := [[705.0, {0: 9, 1: 8}]]
 	var history := BroadcastStats.gold_history(have, own)
 	_check(history.size() == story.gold.size() + 1 and history[1][0] == 10.0 and history.back() == own[0], "the graph goes on from the server's gold to this client's")
+	_check(have.rebuilt == story.rebuilt and have.ordnance == story.ordnance and have.out_at == story.out_at, "with the newest tower, the Ordnance and who is out")
 	_check(BroadcastStats.gold_history({}, own) == own and BroadcastStats.damage({}).is_empty(), "a server that sends none of it is fine")
 
 
