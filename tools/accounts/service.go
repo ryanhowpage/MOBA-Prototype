@@ -55,7 +55,6 @@ type service struct {
 	cup            *cup
 	prog           *progression
 	social         *social
-	drafts         *drafts
 	rules          *rankedRules
 	ranked         *rankedQueue
 	limits         map[string]bucket
@@ -94,7 +93,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema + draftsSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -112,7 +111,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), drafts: newDrafts(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
 		db.Close()
 		return nil, e
@@ -270,7 +269,6 @@ func (s *service) routes() http.Handler {
 	s.socialRoutes(mux)
 	s.reportsRoutes(mux)
 	s.rankedRoutes(mux)
-	s.draftsRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -285,10 +283,6 @@ func (s *service) routes() http.Handler {
 		} else if strings.HasPrefix(r.URL.Path, "/v1/ranked/") {
 			// Clients in the queue ask every few seconds, often two in one home.
 			allowed = s.allowAt("ranked:"+remote(r), 150)
-		} else if strings.HasPrefix(r.URL.Path, "/v1/drafts") {
-			// Everyone in a draft asks once a second, and both captains may
-			// sit in one home.
-			allowed = s.allowAt("drafts:"+remote(r), 300)
 		} else if strings.HasPrefix(r.URL.Path, "/v1/me/matches") {
 			// Clicking through Match History asks once per match.
 			allowed = s.allowAt("matches:"+remote(r), 90)
