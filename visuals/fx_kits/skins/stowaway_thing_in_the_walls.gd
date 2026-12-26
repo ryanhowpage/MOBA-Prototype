@@ -204,12 +204,12 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 ## The door has shut and gone. A crayon drawing of it stays on the air for a
 ## moment.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	# What is left of the door that carried her up: its outline in crayon.
 	var box := [Vector2(-0.28, -0.5), Vector2(-0.27, 0.48), Vector2(0.28, 0.5), Vector2(0.27, -0.49), Vector2(-0.3, -0.48)]
 	for i in 1 + mini(_form(rec), 2):
-		Midnight.crayon(root, "door", box, Transform3D(Midnight.UP * Basis(Vector3.BACK, 0.05 * i) * Basis.from_scale(Vector3.ONE * (1.7 + 0.08 * i) * sc), Vector3(0, 1.0 * sc, 0)), CRAYONS[i], 0.09 * sc, 0.9, 0.05 * i)
-	_tarp(root, 6, 0.4 * sc, 0.6 * sc, 1.0, 0.8, 0.3)
+		Midnight.crayon(root, "door", box, Transform3D(Midnight.UP * Basis(Vector3.BACK, 0.05 * i) * Basis.from_scale(Vector3.ONE * (1.7 + 0.08 * i) * sc), Vector3(0, 1.7, -0.54) * sc), CRAYONS[i], 0.09 * sc, 0.9, 0.05 * i)
 	if _form(rec) >= 3:
-		_grin(root, Vector3(0, 1.3 * sc, 0.1), 0.6 * sc, 0.9, 0.1)
+		_grin(root, Vector3(0, 1.9, -0.45) * sc, 0.6 * sc, 0.9, 0.1)
 	return true
 
 
@@ -218,7 +218,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _form(rec)
 	_tarp(root, 7, 0.4 * sc, 0.6 * sc, 0.9, 1.0, 0.3)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 1.57, func() -> void:
 		for i in f:
 			Midnight.crayon(root, "curl", Midnight.curl(), Transform3D(Basis(Vector3.UP, 1.9 * i) * Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3.ONE * (0.9 + 0.35 * i) * sc), Vector3(0, 0.08 + 0.01 * i, 0)), CRAYONS[i], 0.09 * sc, 1.0, 0.1 * i)
 		Midnight.doors(root, [[Vector3(0, 0, -0.65) * sc, 0.0, 1.1 * sc]], 0.9)

@@ -175,27 +175,27 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 ## The point of light has gone up. Its trail thins out, and eight rays close
 ## on the place where she stood.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	RayFx.light(root, PALE, [RayFx.column(Vector3.ZERO, 0.34 * sc, 11.0)], 0.9, {"flow": 9.0, "tip": 0.9, "taper": 0.6, "floor": 0.6 * sc})
+	# The model's rays have folded into one light, 2.9 m up. It goes on from there.
+	RayFx.light(root, PALE, [RayFx.column(Vector3(0, 2.7, 0) * sc, 0.2 * sc, 8.0)], 0.9, {"flow": 9.0, "tip": 0.9, "taper": 0.6})
 	var point := Node3D.new()
 	root.add_child(point)
-	point.position.y = 1.4 * sc
+	point.position.y = 2.9 * sc
 	_star(point, Vector3.ZERO, (0.5 + 0.12 * _form(rec)) * sc, 1.0)
-	point.create_tween().tween_property(point, "position:y", 9.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	StrandFx.up(root, StrandFx.hoop(), CANDLE, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.1 * sc), Vector3(0, 0.1, 0)), 0.0, 0.1]], 0.7, {"swell": Vector2(1.0, 0.1), "taper": 0.0})
+	point.create_tween().tween_property(point, "position:y", 10.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	return true
 
 
-## Eight candles stand round her and go out one after another. What is left is
-## a thread of light where the last one was.
+## Eight candles stand round her and go out one after another, each with the
+## same light on her own model (_death_extra). What is left is a thread of light.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	var gone: float = VoyagerMoments.BODY_GONE
-	Midnight.ring(root, Midnight.candle(), 8, 1.0 * sc, 0.0, (0.34 + 0.05 * _form(rec)) * sc, gone + 0.9, 0.02)
+	const LAST := 1.55
+	Midnight.ring(root, Midnight.candle(), 8, 1.0 * sc, 0.0, (0.34 + 0.05 * _form(rec)) * sc, LAST + 0.6, 0.02)
 	for i in 8:
 		var a := TAU * i / 8.0
 		var at := Vector3(sin(a), 0, cos(a)) * sc + Vector3.UP * 0.32 * sc
-		var until := 0.35 + (gone + 0.3) * i / 7.0
+		var until := 0.08 + (1.42 if i == 7 else 0.35 + 0.125 * i)
 		FlameFx.light(root, CANDLE, [[at, 0.18 * sc, 0.42 * sc, 0.05]], until, Vector2.ZERO, false)
 		MomentKit.later(root, until, func() -> void: PuffFx.burst(root, WAX[0], WAX[1], [[at, Vector3(0.05, 0.7, 0), 0.22 * sc, 0.0]], 0.7, 0.35))
-	MomentKit.later(root, gone + 0.35, func() -> void:
+	MomentKit.later(root, LAST, func() -> void:
 		RayFx.light(root, PALE, [RayFx.column(Vector3.ZERO, 0.2 * sc, 5.0)], 0.9, {"tip": 0.95, "taper": 0.7, "floor": 0.5 * sc}))
 	return true

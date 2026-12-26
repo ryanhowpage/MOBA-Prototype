@@ -72,5 +72,8 @@ def three_knocks(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Knees at 0.55 s; one long breath out, down at 1.35 s, and the bed creaks once with nobody in it.
-    return room(r, mix(breathe(r, 1.5, True, 1.4) * 0.6, at(mix(clop(r, 1.2), thud(0.24, 140, 60, 0.06), cloth(r, 0.3, 0.8)), 0.55) * 0.8, at(mix(thud(0.36, 118, 46, 0.1) * 1.5, clop(r, 1.5) * 0.8, cloth(r, 0.3, 1.1)), 1.34) * 1.1, at(bed(r, 0.45, 140, 1.25), 1.62) * 0.7), "deck", 0.2)
+    # The eyes start open at 0.18 s; she melts down from 0.46 to 1.12 s in one long breath;
+    # the eyes shut from 0.62 s, a soft tick for each, and the bed creaks once with nobody in it.
+    lids = mix(*[at(strike(r, "wood", 700 - 45 * i, 0.05, 0.5, 0.8), 0.72 + 0.123 * i) * (0.45 - 0.03 * i) for i in range(7)])
+    melt = mix(cloth(r, 0.45, 1.3), sweep_filter(pink(r, 0.6), glide(0.6, 900, 220), 1.0) * bell(0.6, 0.6, 1.2) * 1.2)
+    return room(r, mix(breathe(r, 0.18, False) * 0.8, at(breathe(r, 1.1, True, 1.4), 0.2) * 0.5, at(melt, 0.5) * 0.5, at(mix(thud(0.36, 118, 46, 0.1) * 1.5, clop(r, 1.5) * 0.6, cloth(r, 0.3, 1.1)), 1.1) * 1.4, lids, at(bed(r, 0.42, 140, 1.25), 1.6) * 0.6), "deck", 0.2)
