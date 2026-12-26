@@ -48,7 +48,6 @@ class Fire extends MultiMeshInstance3D:
 ## Without `embers` it is the tongues alone, for a shape that isn't round (a
 ## trail, a blade) and throws its own.
 static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed := Vector2.ZERO, embers := true) -> Fire:
-	colors = SkinKit.toned_all(colors)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	quad.center_offset = Vector3(0, 0.5, 0)

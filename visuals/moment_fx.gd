@@ -158,7 +158,7 @@ static func rank_learned(c, key: String) -> void:
 	var root := AbilityFx.attach_root(c, 1.2)
 	if root == null:
 		return
-	var rec := FxCatalog.recipe(FxCatalog.champion_id(c) + ":" + key, "", c)
+	var rec := FxCatalog.recipe(FxCatalog.champion_id(c) + ":" + key)
 	var p := MomentKit.of(MomentKit.paint(_recipe(c)).matter, "arrow", rec.color, rec.accent)
 	MomentKit.pool(root, p, 1.0 * sc, 0.6, 0.35)
 	MomentKit.burst(root, p, 0.7 * sc, 0.6 * sc, 0.55, 6)
@@ -281,4 +281,4 @@ static func _visible(c) -> bool:
 
 ## The recipe of the Voyager's passive: its own colors.
 static func _recipe(c) -> Dictionary:
-	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c), "", c)
+	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c))

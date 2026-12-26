@@ -130,9 +130,6 @@ static func style(id: String) -> Dictionary:
 
 ## The style of champion `c`.
 static func of(c) -> Dictionary:
-	var kit := SkinKit.of(VoyagerSkins.worn(c))
-	if kit != null and kit.moments.size() == 3:
-		return {"chan": kit.moments[0], "out": kit.moments[1], "death": kit.moments[2]}
 	return style(FxCatalog.champion_id(c))
 
 
@@ -553,7 +550,7 @@ static func death(c) -> void:
 		return
 	var st := of(c)
 	var id := FxCatalog.champion_id(c)
-	var rec := FxCatalog.recipe("passive:" + id, "", c)
+	var rec := FxCatalog.recipe("passive:" + id)
 	var sc := AbilityFx._scale(c)
 	var root := AbilityFx.spawn_root(c.global_position, BODY_GONE + 1.6)
 	if root == null:

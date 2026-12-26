@@ -15,9 +15,6 @@ extends Node3D
 ## Height: about 2 m tall for a person, so the health bar at 2.7 m clears it.
 
 const MODEL_DIR := "res://entities/models/"
-## Model scripts of higher tier skins, by skin id: each extends its Voyager's
-## and only adds pivots (last in _build()) or moves differently.
-const SKIN_DIR := MODEL_DIR + "skins/"
 
 ## Signature tint from the champion data, and the team color for edges.
 var tint := Color.WHITE
@@ -28,8 +25,6 @@ var voyager_id := ""
 ## The skin this model wears (data/voyager_skins.json), "" for the default
 ## look. Set by create(), before the model is built.
 var skin_id := ""
-## Which of its skin's forms it shows (SkinKit.forms), 1 for everyone else.
-var form := 1
 
 ## Animation inputs, set by update_state() every frame.
 var time := 0.0
@@ -50,20 +45,6 @@ var cast_kind := ""
 ## set just before on_cast, for models whose spells share a kind.
 var cast_key := ""
 var stunned := false
-
-## Recall, for a model that acts its own out (`acts_recall`, set in _build();
-## the higher tier skins do): Champion feeds it with set_recall(), so it plays
-## the same offline and online. `recall_t` counts the seconds since it began
-## and `recall_left` the seconds until it leaves: how long one takes varies.
-## `recall_w` eases to 1 as it starts and back to 0 when it is broken off.
-var acts_recall := false
-var recalling := false
-var recall_t := 0.0
-var recall_left := 0.0
-var recall_w := 0.0
-## What its skin brings out for its own recall and death (SkinProps), by name;
-## empty for everyone else. Hidden until _recall_pose() or _death_extra() shows it.
-var props := {}
 
 ## Per-ability animations: ability key -> move, played over the cast pulse
 ## on top of the model's own pose (see _ability_pose for the moves). A move
@@ -198,10 +179,6 @@ static func create(data: ChampionData, team_col: Color, skin_id := "") -> Champi
 	var path := MODEL_DIR + id + ".gd"
 	if not ResourceLoader.exists(path):
 		return null
-	if VoyagerSkins.entry(id, skin_id).is_empty():
-		skin_id = ""
-	elif ResourceLoader.exists(SKIN_DIR + skin_id + ".gd"):
-		path = SKIN_DIR + skin_id + ".gd"
 	var script: Script = load(path)
 	var m: ChampionModel = script.new()
 	m.voyager_id = id
@@ -226,10 +203,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	_build()
 	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
-	var kit := SkinKit.of(skin_id)
-	if kit != null:
-		kit.relight(self)
-	sculpted = SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id))
+	sculpted = SculptedBody.attach(self, voyager_id)
 	if skin_id != "":
 		VoyagerSkins.wear(self, skin_id)
 	if sculpted == null:
@@ -237,39 +211,6 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
-	props = SkinProps.add(self)
-
-
-## Shows form `f` of a skin that has several (SkinKit.forms): another body on
-## the same joints, so whatever it is doing carries on.
-func set_form(f: int) -> void:
-	var kit := SkinKit.of(skin_id)
-	if kit == null or sculpted == null:
-		return
-	f = clampi(f, 1, kit.forms)
-	if f == form or not SculptedBody.has_mesh(VoyagerSkins.mesh_of(voyager_id, skin_id, f)):
-		return
-	var old := sculpted
-	var now := SculptedBody.attach(self, VoyagerSkins.mesh_of(voyager_id, skin_id, f), old)
-	if now == null:
-		return
-	form = f
-	sculpted = now
-	old.skeleton.free()
-	if fx != null:
-		fx.free()
-	if gun_shots != null:
-		gun_shots.leave()
-	gun_shots = GunShots.attach(self, voyager_id)
-	gun_aim = GunAim.attach(self, voyager_id)
-	fx = ModelFx.attach(self, voyager_id)
-	VoyagerSkins.wear(self, skin_id, false)
-	_on_form()
-
-
-## For a skin's own model script: what else changes with `form`.
-func _on_form() -> void:
-	pass
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -382,9 +323,6 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		torso.rotation.x += 0.08
 	if not dying and cast_pulse > 0.0 and ability_anims.has(cast_key):
 		_ability_pose(str(ability_anims[cast_key]))
-	if acts_recall:
-		recall_w = 0.0 if dying else move_toward(recall_w, 1.0 if recalling else 0.0, delta * 4.0)
-		_recall_pose(ease01(recall_w))
 	if not dying:
 		_motion()
 	if gun_aim != null:
@@ -403,18 +341,6 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		gun_shots.update(delta, winding_up)
 	if fx != null:
 		fx.update(delta)
-
-
-## Whether it is recalling now, with `left` of `total` seconds to go. Called by
-## the champion every frame, before update_state().
-func set_recall(on: bool, left: float, total: float) -> void:
-	if on:
-		recall_left = maxf(left, 0.0)
-		recall_t = maxf(total - left, 0.0)
-	elif recalling and recall_left < 0.35:
-		# It left: whoever stands at the fountain now has nothing to put away.
-		recall_w = 0.0
-	recalling = on
 
 
 func reset_gait() -> void:
@@ -455,7 +381,7 @@ func on_death() -> void:
 	if gun_shots != null:
 		gun_shots.stop()
 	_death_glow.clear()
-	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team] + (sculpted.lights if sculpted != null else []):
+	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team]:
 		if m != null and not _death_glow.has(m):
 			_death_glow[m] = m.emission_energy_multiplier
 
@@ -478,8 +404,6 @@ func on_revive() -> void:
 	winding_up = false
 	windup_blend = 0.0
 	stunned = false
-	recalling = false
-	recall_w = 0.0
 	death_t = 0.0
 	_motion_undo()
 	_motion_nodes.clear()
@@ -505,12 +429,6 @@ func _build() -> void:
 
 ## Move the parts here from the animation inputs above.
 func _pose(_delta: float) -> void:
-	pass
-
-
-## Act out the recall here, over the pose of this frame, `w` strong (0 to 1).
-## Runs every frame with `acts_recall`, at 0 too, so props can be put away.
-func _recall_pose(_w: float) -> void:
 	pass
 
 
@@ -1006,7 +924,7 @@ func flourish() -> float:
 	if motion == null:
 		return 0.0
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w)
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## 0..1 progress through the current idle flourish (0 with no style).
