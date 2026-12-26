@@ -540,14 +540,11 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			elif ev.get("ml", false) and au != null and is_instance_valid(au) and au.puppet:
 				AttackFx.swing(au, ev.get("tgt"), str(ev.get("ck", "")))
 		"shelter_end":
-			var id := int(ev.get("sid", 0))
-			if id > 0 and Game.world != null:
-				for look in Game.world.get_tree().get_nodes_in_group("bivouac_dome_fx"):
-					if look.get_meta("shelter_id", 0) == id:
-						if ev.st == "r_pop":
-							look.pop()
-						else:
-							look.deflate()
+			for look in _shelter_looks(ev):
+				if ev.st == "r_pop":
+					look.pop()
+				else:
+					look.deflate()
 		"creep_died":
 			_creep_died(ev)
 		"monster_died":
@@ -706,6 +703,21 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				AbilityFx.latch(ev)
 			else:
 				AbilityFx.caught(ev)
+
+
+## The dome (or a dome just closing) a "shelter_end" event is about.
+static func _shelter_looks(ev: Dictionary) -> Array:
+	var id := int(ev.get("sid", 0))
+	if id <= 0 or Game.world == null:
+		return []
+	return Game.world.get_tree().get_nodes_in_group("bivouac_dome_fx").filter(func(look): return look.get_meta("shelter_id", 0) == id)
+
+
+## Whose dome a "shelter_end" event is about, or -1 if it was never seen here.
+static func shelter_team(ev: Dictionary) -> int:
+	for look in _shelter_looks(ev):
+		return int(look.get_meta("shelter_team", -1))
+	return -1
 
 
 ## Online, other players' Voyagers are puppets that never cast themselves:
