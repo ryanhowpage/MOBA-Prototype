@@ -258,6 +258,8 @@ func set_form(f: int) -> void:
 	old.skeleton.free()
 	if fx != null:
 		fx.free()
+	if gun_shots != null:
+		gun_shots.leave()
 	gun_shots = GunShots.attach(self, voyager_id)
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
