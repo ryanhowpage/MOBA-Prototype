@@ -52,6 +52,6 @@ static func _flowers(st: SurfaceTool) -> void:
 		var tall := 0.1 + 0.09 * RiseFx.odd(i * 3 + 1)
 		var foot := Vector3(cos(a) * d, 0, sin(a) * d)
 		var top := foot + Vector3(cos(a) * 0.03, tall, sin(a) * 0.03)
-		Wild.stem(st, [foot, foot.lerp(top, 0.5) + Vector3(0.01, 0, 0), top], 0.007, 0.005, Color("2E6A28", 0), Color("7CCB4C", 0), 4)
-		Wild.leaf(st, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.8), foot), 0.12, 0.05, Color("2E6A28", 0), Color("8CDA54", 0))
+		Wild.stem(st, [foot, foot.lerp(top, 0.5) + Vector3(0.01, 0, 0), top], 0.007, 0.005, Color("466A28", 0), Color("7CCB4C", 0), 4)
+		Wild.leaf(st, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.8), foot), 0.12, 0.05, Color("466A28", 0), Color("8CDA54", 0))
 		Wild.flower(st, Transform3D(Basis(Vector3.RIGHT, 0.25 * sin(a)), top), 0.055 + 0.02 * RiseFx.odd(i), Color("8A3AD8", 0.15), Color("E0B8FF", 0.4))
