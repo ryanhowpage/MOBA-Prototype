@@ -45,6 +45,9 @@ func _pose(delta: float) -> void:
 	if time <= 0.0:
 		return
 	_coma.visible = false
+	# Nor Comet's straight streamers: they stick out of a bent body.
+	for st in _streamers:
+		st.visible = false
 	var bite := maxf(maxf(windup_blend, attack_kick), cast_env() if cast_pulse > 0.0 else 0.0)
 	var free := 1.0 - ease01(bite * 3.0)
 	var swim := move_blend
