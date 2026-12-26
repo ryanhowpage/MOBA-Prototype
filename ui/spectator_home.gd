@@ -33,10 +33,6 @@ var _matches_note := DarkRelay.label("Looking for matches…", DarkRelay.FS_SMAL
 var _replays_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _status := DarkRelay.label("", DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 var _cancel: Button
-var _obs: ObsLink
-var _obs_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-var _obs_on: Button
-var _obs_set_up: Button
 var _by_address: Control
 var _address := LineEdit.new()
 var _password := LineEdit.new()
@@ -63,7 +59,6 @@ func _ready() -> void:
 	_shared_http.body_size_limit = 262144
 	_http.request_completed.connect(_on_matches)
 	_shared_http.request_completed.connect(_on_shared)
-	_obs = ObsLink.instance(get_tree())
 	_build()
 	_say(MainMenu.notice)
 	MainMenu.notice = ""
@@ -147,14 +142,6 @@ func _build() -> void:
 	var replay_panel: Control = replays.get_meta("panel")
 	replay_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(replay_panel)
-	_obs_on = _button("Link OBS", func() -> void: _obs.set_on(not _obs.on))
-	var obs := _panel("OBS Scenes", _obs_note, _obs_on)
-	_obs_set_up = _button("Set Up Scenes", func() -> void: _obs.set_up())
-	_obs_set_up.tooltip_text = "Makes the scenes Waiting, Draft, Match, Replay and Results in a collection of their own. Your other scenes are left alone."
-	_obs_on.add_sibling(_obs_set_up)
-	page.add_child(obs.get_meta("panel"))
-	_obs.changed.connect(_show_obs)
-	_show_obs()
 
 	var foot := HBoxContainer.new()
 	foot.custom_minimum_size.y = DarkRelay.H_MD
@@ -168,13 +155,6 @@ func _build() -> void:
 	foot.add_child(DarkRelay.label("Patch %s · Protocol %d" % [BuildInfo.patch(), DedicatedServer.PROTOCOL_VERSION],
 		DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
 	page.add_child(foot)
-
-
-func _show_obs() -> void:
-	_obs_note.text = _obs.note if _obs.on else "The app can switch your scenes by itself: draft, match, replay and results"
-	_obs_on.text = "Unlink OBS" if _obs.on else "Link OBS"
-	_obs_set_up.visible = _obs.on
-	_obs_set_up.disabled = not _obs.ready_to_switch or _obs.setting_up
 
 
 ## Keeps the lists a readable width, in the middle of a wide window.
