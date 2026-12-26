@@ -164,7 +164,7 @@ def moon(s):
             w = wide(a)
             q = Vector((math.sin(a) * r, math.cos(a) * r, 0)) + c
             u = (R - r) / w
-            up = (.105 * (w / .285) ** .7) * (max(1 - (2 * u - 1) ** 2, 0) ** .4) - .06 * size
+            up = (.105 * (w / .285) ** .7) * (max(1 - (2 * u - 1) ** 2, 0) ** .4) + .010
             tilt = Vector((math.sin(a), math.cos(a), 0)) * (.5 - u) * 1.2 + Vector((0, 0, 1))
             m = k.place(q + Vector((0, 0, up * z)), Vector((tilt.x, tilt.y, z)))
             half = s.b.mat(node).inverted() @ s.b.mat("_halo") @ m
