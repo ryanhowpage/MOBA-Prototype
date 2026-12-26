@@ -4,6 +4,9 @@ extends "res://visuals/fx_kits/glass.gd"
 ## color of a church window at level 12, with more petals and cuts each time.
 ## Reach, width and timing are Glass's own.
 
+## Seconds after death when the glass breaks, and when the slipper stops rocking.
+const BREAK := 0.3
+const AFTER := 1.55
 ## Glow, body and heart of a cut, by form.
 const CUT := [["3E7CD8", "BFE4FF", "FFFFFF"], ["8238C0", "EBB4FF", "FFFFFF"], ["3A62D8", "B8DCFF", "FFFFFF"]]
 ## Petal paints: how many a form has is how many colors fly.
@@ -211,13 +214,14 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## All of it has broken but the slipper. The last pieces settle round it.
+## All of it breaks at BREAK but the slipper. When that lies still the last pieces settle round it.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	_shed(root, f, 14 + 8 * f, Vector3(0, 1.0, 0) * sc, 2.2, 3.0, 0.34 * sc, 1.3)
-	_cuts(root, f, [[Vector3(0, 1.1, 0) * sc, Vector3(2.6, 0.9, 0) * sc, 0.0], [Vector3(0, 1.0, 0) * sc, Vector3(-2.2, 1.6, 0.3) * sc, 0.06]], 0.18 * sc, 0.4)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		StrandFx.up(root, StrandFx.hoop(), CUT[f], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.6 * sc), Vector3(-0.2, 0.06, 0.1) * sc), 0.0, 0.09]], 0.8, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
+	MomentKit.later(root, BREAK, func() -> void:
+		_shed(root, f, 14 + 8 * f, Vector3(0, 1.0, 0) * sc, 2.2, 3.0, 0.34 * sc, 1.2)
+		_cuts(root, f, [[Vector3(0, 1.1, 0) * sc, Vector3(2.6, 0.9, 0) * sc, 0.0], [Vector3(0, 1.0, 0) * sc, Vector3(-2.2, 1.6, 0.3) * sc, 0.06]], 0.18 * sc, 0.4))
+	MomentKit.later(root, AFTER, func() -> void:
+		StrandFx.up(root, StrandFx.hoop(), CUT[f], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.6 * sc), Vector3(0, 0.06, 0)), 0.0, 0.09]], 0.8, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
 		_flower(root, f, 5 + 2 * f, 0.35 * sc, 0.32 * sc, 1.4, 0.9))
 	return true
 

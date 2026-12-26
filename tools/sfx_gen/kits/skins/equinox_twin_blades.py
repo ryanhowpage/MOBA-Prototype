@@ -93,12 +93,14 @@ def even_scales(r, form):
     return room(r, mix(thud(0.5, 130, 44, 0.13), draw(r, 0.28, WHITE, 0.7), at(mix(pour, gong(r, 1.4, INK if form == 1 else INK / 1.5), thud(0.4, 110, 48, 0.1) * 0.7), 0.46), at(level, 0.3) * 0.7), "hangar", 0.2)
 
 
-@forms(ID + "_fall", "land", 1.8, 1, (1,))
+@forms(ID + "_fall", "land", 2.05, 1, (1,))
 def fall(r, form):
-    # The white sword is dropped at 0.5 s; they go down at 1.0 s and the ink runs out over the paper.
-    clatter = mix(*[at(steel(r, WHITE * (1 - 0.05 * i), 0.4, 0.2) * (0.8 - 0.22 * i), t) for i, t in enumerate((0, 0.13, 0.21))])
-    run = mix(brush(r, 0.9, 1.4, 260, 900) * 0.8, drops(r, 0.9, 12 + 5 * form))
-    return room(r, mix(at(clatter, 0.5) * 0.8, at(mix(thud(0.4, 125, 48, 0.1), cloth(r, 0.35, 1.2), gong(r, 1.1) * 0.6), 0.98), at(run, 1.1)), "cave", 0.18)
+    # A sword catches them at 0.53 s; they kneel at 1.1 s, cross the blades at 1.34 s, and go down as the ink runs out.
+    catch = mix(steel(r, WHITE * 0.89, 0.4, 0.2), thud(0.2, 160, 75, 0.05) * 0.7, strike(r, "stone", 420, 0.08, 0.9, 1.0) * 0.5)
+    kneel = mix(thud(0.35, 125, 50, 0.09), cloth(r, 0.35, 1.1))
+    crossed = mix(steel(r, WHITE, 0.5, 0.25), at(steel(r, WHITE * 0.749, 0.5, 0.25), 0.03) * 0.8)
+    run = mix(brush(r, 0.45, 1.2, 260, 900) * 0.8, drops(r, 0.4, 16))
+    return room(r, mix(cloth(r, 0.3, 0.7) * 0.6, at(catch, 0.5), at(drops(r, 0.35, 12), 0.6) * 0.6, at(kneel, 1.05), at(crossed, 1.32) * 0.8, at(mix(thud(0.3, 120, 48, 0.08) * 0.9, gong(r, 0.45) * 0.6, run), 1.43)), "cave", 0.16)
 
 
 @forms("skin_cues/equinox_twin_blades_kill", "soft", 1.3, 1, (1,))

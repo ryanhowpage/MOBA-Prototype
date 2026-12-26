@@ -95,14 +95,15 @@ def feedback(r, _form):
     return room(r, mix(sand(r, 0.2, [(0, 1), (0.2, 0)]), bloop(r, 700, 0.1) * 0.6, lamp(r, 1174.7, 0.2) * 0.4), "tight")
 
 
-@forms(ID + "_fall", "land", 1.75, 1, (1,))
+@forms(ID + "_fall", "land", 2.05, 1, (1,))
 def fall(r, form):
-    # The lamp hits at 0.59 s and rolls; the robe folds at 0.7 s; the place drains away into sand.
-    hit = mix(lamp(r, 554.4, 1.0), strike(r, "plate", 820, 0.3, 0.9, 0.3) * 0.6, thud(0.15, 170, 85, 0.04) * 0.8)
-    roll = mix(*[at(lamp(r, 570 + 12 * i, 0.3), 0.15 * i) * (0.4 - 0.1 * i) for i in range(3)])
-    end = at(sand(r, 1.0, [(0, 0), (0.3, 1), (1.0, 0)]), 0.95) * 0.8
-    lost = at(mix(*[at(pluck(r, SCALE[n], 0.5, 0.4, 0.2), 0.16 * i) for i, n in enumerate((6, 5, 3, 0))], wash(r, 0.9, None, 260, 1100, 0.2) * 0.4), 0.95) if form == 3 else at(gust(r, 1.0, 260, 700, 0.3), 0.85) * 0.6
-    return room(r, mix(cloth(r, 0.35, 0.4) * 0.5, at(hit, 0.59), at(roll, 0.8), at(mix(thud(0.35, 125, 56, 0.09), cloth(r, 0.4, 0.6)), 0.7), end, lost), "deck")
+    # The pool shrinks away from their hand (0.26 to 0.85 s), one sleeve falls and then the lamp with the other, the robe
+    # is empty by 1.26 s, and a leaf comes down to 1.58 s.
+    dries = mix(bubbles(r, 0.6, [(0, 34), (0.6, 5)], 900, [(0, 1), (0.6, 0.2)]) * 0.8, wash(r, 0.6, [(0, 0.8), (0.6, 0)], 260, 1300, 0.2) * 0.5, sweep_filter(white(r, 0.6), glide(0.6, 900, 4200), 1.4) * bell(0.6, 0.8) * 0.4)
+    set_down = mix(lamp(r, 554.4, 0.5), strike(r, "plate", 820, 0.2, 0.9, 0.2) * 0.5, cloth(r, 0.2, 0.6))
+    robe = mix(thud(0.35, 125, 54, 0.09), cloth(r, 0.35, 0.8), sand(r, 0.5, [(0, 0.6), (0.1, 1), (0.5, 0)]) * 0.8)
+    leaf = mix(*[at(bp(white(r, 0.1), 1400, 4200) * bell(0.1, 0.4), 0.14 * i) * 0.3 for i in range(3)])
+    return room(r, mix(cloth(r, 0.3, 0.4) * 0.4, at(dries, 0.26), at(cloth(r, 0.25, 0.6), 0.9) * 0.8, at(set_down, 1.13) * 0.8, at(robe, 1.22), at(leaf, 1.28), at(pluck(r, SCALE[0], 0.4, 0.4, 0.2), 1.3) * 0.4), "deck")
 
 
 @forms("skin_cues/mirage_oasis_kill", "soft", 1.2, 1, (1,))
