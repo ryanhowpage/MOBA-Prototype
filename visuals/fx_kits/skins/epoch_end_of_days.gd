@@ -292,7 +292,7 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 ## went up as.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Burning.form(rec)
-	Burning.hoops(root, LIGHT[f], [[0.10, 1.3 * sc, 0.0, 0.2], [0.10, 0.9 * sc, 0.08, 0.16]], 0.4, Vector2(1.0, 0.05))
+	Burning.hoops(root, LIGHT[f], [[1.2 * sc, 0.55 * sc, 0.0, 0.14]], 0.35, Vector2(0.15, 1.0))
 	RayFx.light(root, LIGHT[f], [[Vector3(0, 0.4, 0), Vector3(0, 11.0, 0), 0.26 + 0.08 * f, 0.05]], 0.5, {"flow": 18.0, "foot": 0.3, "tip": 0.2, "taper": 0.6})
 	var spots := []
 	for i in 1 + f:
@@ -305,11 +305,11 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## and fall where they like; the last one is late.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Burning.form(rec)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.15, func() -> void:
+	MomentKit.later(root, Burning.REST, func() -> void:
 		var spots := []
 		for i in 3 + 2 * f:
 			var a := TAU * (i + 0.5 * RiseFx.odd(i)) / (3.0 + 2.0 * f)
 			spots.append([[4, 7, 11, 2, 9, 5, 1][i], Vector3(cos(a), 0, sin(a) * 0.8) * (0.55 + 0.3 * RiseFx.odd(i * 3)) * sc, 0.38 * sc, 0.12 + 0.13 * i])
-		_hours(root, f, spots, 1.5, 2.2)
+		_hours(root, f, spots, 1.3, 2.2)
 		Burning.hoops(root, LIGHT[f], [[0.10, 1.2 * sc, 0.0, 0.16]], 1.2, Vector2(0.9, 1.0), {"beads": 12.0, "bead_speed": 0.0, "strength": 0.8}))
 	return true

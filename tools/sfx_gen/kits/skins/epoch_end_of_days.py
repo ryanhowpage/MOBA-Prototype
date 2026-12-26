@@ -129,8 +129,10 @@ def clock_set(r):
 
 @sound(ID + "_fall", "land")
 def fall(r):
-    # Every clock on her stops, each on its own time: she kneels at 0.6 s, falls at 1.3 s, and one tick is left.
-    a = mix(*[at(tick(r, 2700, 0.7), t) for t in (0, 0.16, 0.32, 0.48)])
-    b = mix(*[at(tick(r, 2050, 0.7), t) for t in (0.07, 0.3, 0.53, 0.76)])
-    c = mix(*[at(tick(r, 1500, 0.8), t) for t in (0.0, 0.36, 0.72, 1.08)])
-    return fit(room(r, mix(a, b, c, at(mix(thud(0.25, 125, 54, 0.07), strike(r, "plate", 360, 0.25, 0.6, 0.3) * 0.5), 0.58) * 0.8, at(mix(thud(0.4, 115, 44, 0.1) * 1.1, night(r, 87.3, 0.8, 0.5) * 0.8, strike(r, "plate", 300, 0.3, 0.8, 0.4) * 0.5), 1.28), at(tick(r, 2400, 0.8), 2.0)), "deck"), 2.2, 0.06)
+    # Three clocks stop at three times, she with them at 0.27 s. Half a second of nothing; she is
+    # on her face at 1.1 s, and at 1.48 s one tick comes late.
+    a = mix(*[at(tick(r, 2700, 0.8), t) for t in (0, 0.13, 0.26)])
+    b = mix(*[at(tick(r, 2050, 0.8), t) for t in (0.06, 0.24, 0.42)])
+    c = mix(*[at(tick(r, 1500, 0.9), t) for t in (0.0, 0.27)])
+    body = mix(thud(0.4, 115, 44, 0.1) * 1.2, night(r, 87.3, 0.36, 0.5) * 0.7, strike(r, "plate", 300, 0.3, 0.8, 0.4) * 0.6, cloth(r, 0.25, 0.8))
+    return fit(room(r, mix(a, b, c, at(cloth(r, 0.4, 0.6), 0.62) * 0.4, at(body, 1.08), at(tick(r, 2400, 1.1), 1.48)), "deck"), 1.8, 0.1)

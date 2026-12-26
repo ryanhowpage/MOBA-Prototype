@@ -3,6 +3,10 @@ extends RefCounted
 ## Breach, End Of Days, Total Eclipse, Faster Than Light), on top of PropFx,
 ## StrandFx and RayFx.
 
+## When these skins' after-body effects start: the figure has come to rest and is
+## about to go (it stays in view until 1.75 s).
+const REST := 1.55
+
 
 ## Which of a Flagship's three forms recipe `rec` is drawn in: 0, 1 or 2.
 static func form(rec: Dictionary) -> int:
