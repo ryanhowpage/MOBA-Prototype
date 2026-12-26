@@ -457,8 +457,18 @@ func _casters(three: bool) -> void:
 	var cams := ObsLink.cameras(get_tree(), ObsLink.DRAFT)
 	for cam: Dictionary in cams:
 		ObsLooks.draw_frame(self, cam.box, cam.name)
-	for box: Rect2 in ObsLooks.boxes(ObsLink.DRAFT, cams.size(), three).slice(cams.size()):
+	for box: Rect2 in free_boxes(cams, three):
 		ObsLooks.draw_empty(self, box)
+
+
+## The boxes that go with those of `cams` and have no camera, as when the caster
+## moved or hid the other one.
+static func free_boxes(cams: Array, three: bool) -> Array:
+	var used := cams.map(func(cam: Dictionary) -> Rect2: return cam.box)
+	var boxes := ObsLooks.boxes(ObsLink.DRAFT, 1, three)
+	if not used.all(func(b: Rect2) -> bool: return b in boxes):
+		boxes = ObsLooks.boxes(ObsLink.DRAFT, 2, three)
+	return boxes.filter(func(b: Rect2) -> bool: return not b in used)
 
 
 func _team_column(team: int, at: Vector2, n: int, row_h: float, right: bool) -> void:

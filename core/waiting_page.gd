@@ -65,9 +65,19 @@ static func state(net: DedicatedServer, page: Dictionary) -> Dictionary:
 	var event := str(page.get("name", ""))
 	var open := CupPage.matches(page).filter(func(m: Dictionary) -> bool: return m.status != "done")
 	var comp: Dictionary = net.lobby.get("comp", {}) if net != null and not net.replaying else {}
-	var sides: Array = comp.get("team_names", []).filter(func(n: Variant) -> bool: return str(n) != "")
-	if sides.size() > 1:
-		out.teams = range(sides.size()).map(func(t: int) -> Array: return [str(sides[t]), Game.team_color(t).lightened(0.35).to_html(false)])
+	var names: Array = comp.get("team_names", []).map(func(n: Variant) -> String: return str(n))
+	var sides := range(names.size()).filter(func(t: int) -> bool: return names[t] != "")
+	var here := names.filter(func(n: String) -> bool: return n != "")
+	here.sort()
+	var is_here := func(m: Dictionary) -> bool:
+		var teams: Array = m.teams.duplicate()
+		teams.sort()
+		return teams == here
+	if sides.size() > 1 and comp.get("series_over", false):
+		# The tournament's page can take a while to say this one is done.
+		open = open.filter(func(m: Dictionary) -> bool: return m.status != "live" or not is_here.call(m))
+	elif sides.size() > 1:
+		out.teams = sides.map(func(t: int) -> Array: return [names[t], Game.team_color(t).lightened(0.35).to_html(false)])
 		var parts := PackedStringArray()
 		if net.match_name != "":
 			parts.append(net.match_name)
@@ -76,11 +86,7 @@ static func state(net: DedicatedServer, page: Dictionary) -> Dictionary:
 			parts.append("Best Of %d" % int(comp.series))
 		out.line = " · ".join(parts)
 		for m in open:
-			var names: Array = m.teams.duplicate()
-			names.sort()
-			var here := sides.map(func(n: Variant) -> String: return str(n))
-			here.sort()
-			if names == here:
+			if is_here.call(m):
 				out.at = _unix(m.get("time"))
 		return out
 	if open.is_empty():

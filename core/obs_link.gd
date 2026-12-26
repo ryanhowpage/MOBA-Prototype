@@ -17,6 +17,7 @@ extends Node
 ## with the port and password OBS keeps in its own settings file.
 
 signal changed
+signal _cameras_read
 
 const NODE_NAME := "ObsLink"
 const SETTINGS := "user://obs_link.cfg"
@@ -78,6 +79,8 @@ var _waiting := {}
 var _moment := ""
 ## {scene: [{box, name}]}: the cameras standing where the app put them.
 var _shown := {}
+var _reading := false
+var _read_again := false
 var _three := false
 var _page_left := 0.0
 ## The caster opened another collection while the scenes were being made.
@@ -432,25 +435,53 @@ func set_webcam(i: int, value: String) -> void:
 
 
 ## Reads which webcams are picked, in OBS or here, and stands them in their boxes.
+## One reading at a time: a call during another has it read once more, and
+## waits for that. What shows on air only changes once a reading is complete.
 func _read_cameras() -> void:
-	_shown = {}
-	webcams = ["", ""]
-	webcam_list = []
-	has_cameras = false
-	if collection != COLLECTION:
+	_read_again = true
+	if _reading:
+		await _cameras_read
 		return
-	for i in CAMERAS.size():
-		var got := await _call("GetInputSettings", {"inputName": CAMERAS[i]})
-		if not got.ok:
-			continue
-		has_cameras = true
-		webcams[i] = str(got.data.get("inputSettings", {}).get(camera_field, ""))
-		if webcam_list.is_empty():
-			var list := await _call("GetInputPropertiesListPropertyItems", {"inputName": CAMERAS[i], "propertyName": camera_field})
-			for item: Dictionary in list.data.get("propertyItems", []):
-				if str(item.get("itemValue", "")) != "":
-					webcam_list.append([str(item.get("itemName", "")), str(item.itemValue)])
-	await _place_cameras()
+	_reading = true
+	while _read_again:
+		_read_again = false
+		await _read_once()
+	_reading = false
+	_cameras_read.emit()
+
+
+func _read_once() -> void:
+	var ws := _ws
+	var picked := ["", ""]
+	var list := []
+	var found := false
+	if collection == COLLECTION:
+		for i in CAMERAS.size():
+			var got := await _call("GetInputSettings", {"inputName": CAMERAS[i]})
+			if not got.ok:
+				continue
+			found = true
+			picked[i] = str(got.data.get("inputSettings", {}).get(camera_field, ""))
+			var listed := func(value: String) -> bool: return list.any(func(cam: Array) -> bool: return cam[1] == value)
+			# A webcam that is unplugged is only on the list of its own source.
+			if not list.is_empty() and (picked[i] == "" or listed.call(picked[i])):
+				continue
+			var items := await _call("GetInputPropertiesListPropertyItems", {"inputName": CAMERAS[i], "propertyName": camera_field})
+			for item: Dictionary in items.data.get("propertyItems", []):
+				var value := str(item.get("itemValue", ""))
+				if value != "" and not listed.call(value):
+					list.append([str(item.get("itemName", "")), value])
+			if picked[i] != "" and not listed.call(picked[i]):
+				list.append([picked[i], picked[i]])
+	if _ws != ws:
+		return
+	webcams = picked
+	webcam_list = list
+	has_cameras = found
+	if found:
+		await _place_cameras()
+	else:
+		_shown = {}
 
 
 static func _on_delta(net: DedicatedServer) -> bool:
@@ -464,7 +495,12 @@ func _three_teams() -> bool:
 ## Moves the cameras to the boxes for how many there are. One the caster moved
 ## or hid is left alone, and gets no frame.
 func _place_cameras() -> void:
+	var ws := _ws
 	_three = _three_teams()
+	var three := _three
+	var picked := webcams
+	# The map or a webcam may change while OBS answers; that call then places them.
+	var stale := func() -> bool: return _ws != ws or _three != three or webcams != picked
 	var used := range(CAMERAS.size()).filter(func(i: int) -> bool: return webcams[i] != "")
 	var video := await _call("GetVideoSettings")
 	if not video.ok:
@@ -476,7 +512,7 @@ func _place_cameras() -> void:
 		if not got.ok:
 			continue
 		shown[s] = []
-		var boxes := ObsLooks.boxes(s, used.size(), _three)
+		var boxes := ObsLooks.boxes(s, used.size(), three)
 		for item: Dictionary in got.data.get("sceneItems", []):
 			var i := CAMERAS.find(item.get("sourceName", ""))
 			var order := used.find(i)
@@ -486,9 +522,16 @@ func _place_cameras() -> void:
 			if not ObsLooks.every_box(s).any(func(b: Rect2) -> bool: return _same(now, _scaled(ObsLooks.picture(b), k))):
 				continue
 			var want := _scaled(ObsLooks.picture(boxes[order]), k)
+			if stale.call():
+				return
 			if not _same(now, want):
 				await _put({"sceneName": s}, int(item.sceneItemId), want, true)
 			shown[s].append({"box": boxes[order], "name": casters[i], "who": i})
+	if stale.call():
+		return
+	for list: Array in shown.values():
+		for cam: Dictionary in list:
+			cam.name = casters[cam.who]
 	_shown = shown
 
 

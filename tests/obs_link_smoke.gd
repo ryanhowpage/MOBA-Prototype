@@ -153,6 +153,27 @@ func _looks() -> void:
 	_net.lobby = {}
 	await _until(func() -> bool: return _obs.program == "Waiting", 3.0)
 
+	# OBS sends events in bursts, also while a scene with a camera is on.
+	_net.lobby = {"phase": "match"}
+	await _until(func() -> bool: return _link.scene == "Match", 3.0)
+	_obs._event("SceneNameChanged", {})
+	_obs._event("SceneNameChanged", {})
+	var gone := 0
+	for i in 40:
+		await get_tree().process_frame
+		gone += int(ObsLink.cameras(get_tree(), "Match").is_empty())
+	_check(gone == 0 and _link.webcam_list == [["Desk Cam", "desk"], ["Side Cam", "side"]], "a burst of events lists each webcam once and the frame stays (gone for %d frames)" % gone)
+	await _link.set_webcam(1, "gone")
+	_check(_link.webcam_list.size() == 3 and _link.webcam_list[2][1] == "gone", "an unplugged webcam stays on the list, so it can be taken off (%s)" % [_link.webcam_list])
+	await _link.set_webcam(1, "side")
+	_net.lobby = {}
+	await _until(func() -> bool: return _obs.program == "Waiting", 3.0)
+	for three in [false, true]:
+		var both := ObsLooks.boxes("Draft", 2, three)
+		_check(BroadcastDraft.free_boxes([{"box": both[1]}], three) == [both[0]] and BroadcastDraft.free_boxes([{"box": both[0]}, {"box": both[1]}], three).is_empty(),
+			"the logo only goes where no camera is")
+	_check(BroadcastDraft.free_boxes([{"box": ObsLooks.boxes("Draft", 1)[0]}], false).is_empty() and BroadcastDraft.free_boxes([], false) == ObsLooks.boxes("Draft", 1), "one camera fills the middle, and none leaves it to the logo")
+
 	# The caster moves one camera and hides another.
 	var mine := Rect2(100, 100, 300, 200)
 	_obs.move("Match", one, mine)
@@ -197,6 +218,12 @@ func _waiting_page() -> void:
 	state = WaitingPage.state(_net, event)
 	_check(state.line == "Upper Final · Game 2 · Best Of 3" and state.teams[0] == [next.teams[1], Game.team_color(0).lightened(0.35).to_html(false)] and state.at == 1804892400,
 		"in a lobby it is that match, in the teams' colors (%s)" % state)
+	_net.lobby.comp.series_over = true
+	next.status = "live"
+	state = WaitingPage.state(_net, event)
+	_check(not "Game" in state.line and state.teams.all(func(t: Array) -> bool: return not t[0] in next.teams), "once the series is over it is the tournament's next match (%s)" % state)
+	_net.lobby.comp = {"team_names": ["", "Helix", "Pulse"], "series": 1}
+	_check(WaitingPage.state(_net, {}).teams.map(func(t: Array) -> String: return t[1]) == [1, 2].map(func(t: int) -> String: return Game.team_color(t).lightened(0.35).to_html(false)), "teams keep their own colors next to one without a name")
 	_net.lobby = before
 	_net.match_name = ""
 
