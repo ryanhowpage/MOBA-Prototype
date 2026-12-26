@@ -8,6 +8,7 @@ const BUBBLE := ["4C9CC4", "B4E4F0", "FFFFFF"]
 func _init() -> void:
 	glow = "FFC24A"
 	forms = 3
+	tones = ["3E94D8", "FFC860"]
 	colors = {
 		"passive": ["3E94C8", "F0D28A"],
 		"Q": ["3288C4", "DCF2FA"],

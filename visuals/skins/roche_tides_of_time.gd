@@ -8,6 +8,7 @@ const SPRAY := ["3E8FD0", "A8E4F2", "FFFFFF"]
 func _init() -> void:
 	glow = "CFEFFF"
 	forms = 3
+	tones = ["4C9CE0", "C8DCFF"]
 	colors = {
 		"passive": ["5AA8E0", "E8ECF6"],
 		"Q": ["3C98D8", "D8F4FF"],
