@@ -16,7 +16,7 @@ from skins import _worlds as w
 from vm import Vector, lerp, rot, scl, smoothstep, tr
 from voyagers import o6kit as k
 
-DARK, LIGHT = "6C675C", "BDB7A2"
+DARK, LIGHT = "6E5D45", "D3C49C"
 MOSS = ("44702F", "A2C956")
 GRASS = ("4C8A34", "B7DB5C")
 BARK = "6A4A30"
@@ -24,7 +24,7 @@ RX, RZ = .47, .30
 
 
 def stone(p, seed, r, at=(0, 0, 0), turn=(0, 0, 0), moss=.4, cols=14, rows=7, band=None, tone=None):
-    bm, paint = st.river(seed, r, *(tone or (DARK, LIGHT)), band=band, moss=moss, cols=cols, rows=rows)
+    bm, paint = st.river(seed, r, *(tone or (DARK, LIGHT)), band=band, moss=moss, cols=cols, rows=rows, rough=.13)
     p.add(bm, paint, tr(*at) @ rot(*turn))
 
 
@@ -101,7 +101,7 @@ def head(s, form):
         ln = (.17 - .075 * abs(u)) * (1, 1.12, 1.3)[form - 1]
         x, z = .125 * u, .165 - .085 * u * u
         pts = [Vector((x, -.062 - .01 * abs(u), z)), Vector((x * 1.05, -.062 - ln * .5, z + .035)), Vector((x * .8 + rng.uniform(-.015, .015), -.062 - ln, z + .020))]
-        b.add(vm.tube(w.bend(pts), .03, 6, [.030, .036, .030, .020, .005]), w.rise(MOSS[0], MOSS[1], -.25, -.06))
+        w.vine(b, pts, .036, .006, w.rise(MOSS[0], MOSS[1], -.25, -.06), segs=6)
     if form > 1:
         for i in range(form * 3):
             a = i * 2.4
@@ -152,22 +152,23 @@ def team_ring(s, y, r=1.0, tilt=0):
 
 def boulder(s):
     p = s.on("_crate")
-    stone(p, 81, (.455, .615, .285), (0, 0, 0), moss=.50, cols=26, rows=14, band="E0D8BC")
-    stone(p, 82, (.20, .15, .17), (-.23, .50, .02), (0, 20, 14), moss=.85)
-    stone(p, 83, (.16, .13, .15), (.29, -.42, -.10), (0, 0, -10), moss=.2)
+    stone(p, 81, (.455, .400, .285), (0, -.210, 0), (0, 0, 4), moss=.42, cols=26, rows=12, band="EFE4C4")
+    stone(p, 82, (.345, .270, .245), (-.050, .285, -.005), (0, 0, -9), moss=.56, cols=20, rows=10)
+    stone(p, 84, (.165, .145, .185), (.285, .200, .020), (0, 20, -16), moss=.60)
+    stone(p, 83, (.17, .13, .17), (.27, -.47, -.09), (0, 0, -10), moss=.2)
     team_ring(s, -.16, 1.015, 4)
     # Old carved marks: one glows when he heaves.
     for z, r in ((-1, 180), (1, 0)):
-        m = tr(.02, .16, 0) @ rot(y=r) @ tr(0, 0, .282)
+        m = tr(-.04, .27, 0) @ rot(y=r) @ tr(0, 0, .245)
         pts = [Vector((math.cos(a) * (.028 + .017 * a), math.sin(a) * (.028 + .017 * a), 0)) for a in (i * .52 for i in range(17))]
         p.add(vm.tube(pts, .011, 5), "var:_load_mat", m)
     # Ferns, mushrooms and one hopeful sapling.
-    for i, (x, y, z, h) in enumerate(((.30, .40, .13, .11), (.36, .33, .10, .08), (.26, .36, .18, .07), (-.38, .20, -.12, .10), (-.33, .15, -.19, .07))):
+    for i, (x, y, z, h) in enumerate(((.30, .325, .08, .15), (.37, .30, .03, .10), (.23, .335, .12, .09), (-.37, .10, .10, .13), (-.40, .09, -.02, .09), (.32, .10, -.19, .11), (-.28, .10, -.20, .13))):
         mushroom(p, tr(x, y, z) @ rot(z=-14 if x > 0 else 14), h)
-    w.oak(p, tr(.09, .575, 0), .19, MOSS, 4, 2)
-    tufts(p, 9, [(-.10, .58, .05), (.20, .52, .06), (.02, .585, -.10), (-.30, .60, .05), (-.40, .42, 0), (.38, .30, -.08)], .10)
+    w.oak(s.on("_woods[0]", like="_crate"), tr(-.06, .525, 0), .27, GRASS, 4, 4)
+    tufts(p, 9, [(-.16, .52, .05), (.10, .50, .06), (.02, .52, -.10), (-.26, .45, .05), (-.38, .10, .02), (.40, .24, -.08), (.20, .32, -.05)], .11)
     trail(s, 1)
-    snail(p, tr(-.10, .30, .262) @ rot(x=-62, z=30))
+    snail(p, tr(-.16, .42, .200) @ rot(x=-50, z=30))
 
 
 def snail(p, at):
@@ -253,7 +254,7 @@ def forest(s):
     hill(p, 2, levels, GRASS, ("9A958A", "5E5A52"))
     team_ring(s, -.30, 1.01, 3)
     for x, y, z, h, c in ((0, .08, .03, .52, 0), (-.20, .02, .06, .44, 1), (.20, .02, -.02, .46, 0), (-.34, -.10, -.04, .36, 1), (.35, -.10, .06, .36, 1), (-.09, .02, -.15, .42, 1), (.12, .01, -.17, .36, 0), (.06, .01, .18, .34, 1), (-.24, -.09, -.17, .30, 0), (.30, -.11, -.15, .30, 0)):
-        w.pine(p, tr(x, y, z) @ rot(y=x * 400), h, (("1F5638", "4FA05A"), ("2E6A34", "7FBE52"))[c])
+        w.pine(s.on("_woods[%d]" % (x <= 0), like="_crate"), tr(x, y, z) @ rot(y=x * 400), h, (("1F5638", "4FA05A"), ("2E6A34", "7FBE52"))[c])
     for x, y, z in ((-.40, -.17, .12), (.41, -.17, -.05), (-.05, -.10, -.255), (.17, -.10, .255)):
         mushroom(p, tr(x, y, z), .09, glow="var:_load_mat")
     for i in range(9):
@@ -272,8 +273,7 @@ def forest(s):
 def roots(p):
     for a in range(0, 360, 45):
         r = math.radians(a + 10)
-        pts = [Vector((math.sin(r + .12 * i) * RX * q, y, math.cos(r + .12 * i) * RZ * q)) for i, (q, y) in enumerate(((.97, -.22), (1.03, -.36), (.96, -.50), (.80, -.62)))]
-        p.add(vm.tube(w.bend(pts), .02, 5, [.024, .022, .016, .006]), BARK)
+        w.vine(p, [Vector((math.sin(r + .12 * i) * RX * q, y, math.cos(r + .12 * i) * RZ * q)) for i, (q, y) in enumerate(((.97, -.22), (1.03, -.36), (.96, -.50), (.80, -.62)))], .024, .006, BARK)
 
 
 def village(s):
@@ -294,7 +294,8 @@ def village(s):
         w.bare(p, vm.tube(pts, .022, 6), "7FC8F2")
         w.bare(p, vm.ellipsoid(.05, .012, .04, 8, 4), "FFFFFF", tr(*pts[-1]))
     for lv, deg, q, h in ((0, 40, .84, .17), (0, -100, .86, .19), (0, 96, .92, .16), (0, 150, .86, .16), (0, -155, .88, .18), (0, -5, .93, .12), (1, 20, .55, .15), (1, 150, .55, .17), (2, 120, .20, .15)):
-        (w.oak if deg % 3 else w.pine)(p, ledge(lv, deg, q) @ tr(0, -.01, 0), h)
+        spot = ledge(lv, deg, q) @ tr(0, -.01, 0)
+        (w.oak if deg % 3 else w.pine)(s.on("_woods[%d]" % (spot.translation.x <= 0), like="_crate"), spot, h)
     flock = s.on("_flock", like="_crate")
     for i, (lv, deg, q) in enumerate(((1, -80, .56), (1, -100, .52), (1, -66, .60), (0, -50, .93), (0, 78, .97))):
         w.sheep(flock, ledge(lv, deg, q) @ rot(y=70 + 50 * i), .062)

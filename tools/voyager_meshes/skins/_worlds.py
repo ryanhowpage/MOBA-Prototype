@@ -266,3 +266,26 @@ def bend(pts, per=2):
     """A smooth line through a few points."""
     from skinkit import curve
     return curve([Vector(q) for q in pts], per)
+
+
+def vine(pen, pts, r0, r1, color, local=None, segs=5, per=2):
+    """A root, branch or rope through `pts`, `r0` thick at its start and `r1`
+    at its end."""
+    line = bend(pts, per)
+    n = len(line) - 1
+    pen.add(vm.tube(line, r0, segs, [lerp(r0, r1, i / n) for i in range(n + 1)]), color, local)
+
+
+def storeys(b, node, names, cuts):
+    """Weights that hang each point on the floor it belongs to: below cuts[0]
+    on `node`, then on names[0], names[1] ... Walls whose ends are on two floors
+    slide into each other when the upper one comes down."""
+    low, bones = b.bone(node), [b.bone(n) for n in names]
+
+    def rule(co):
+        got = low
+        for y, bone in zip(cuts, bones):
+            if co[1] >= y:
+                got = bone
+        return {got: 1.0}
+    return rule

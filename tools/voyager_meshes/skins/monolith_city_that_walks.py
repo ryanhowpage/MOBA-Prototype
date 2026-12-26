@@ -37,6 +37,11 @@ def feet(s, brick, tones, toe, lit=None):
         p.add(k.block(.42, .075, .50, .010), w.shade(toe, -.18), tr(0, -.405, .04), flat=True)
 
 
+def storeys(s):
+    """Which floor a point of the building moves with, in the slab's space."""
+    return w.storeys(s.b, "_slab", ["_floors[%d]" % i for i in range(3)], ((.350, .862, 1.400), (.300, .690, 1.350), (.262, .700, 1.300))[s.form - 1])
+
+
 def core_window(p, r, y, z, frame):
     """The round window he glows from."""
     p.add(vm.moved(vm.lathe([(r + .055, 0), (r + .055, .030), (r + .02, .045), (r, .030), (r, 0)], 24, False, False), rot(x=90)), frame, tr(0, y, z))
@@ -46,7 +51,7 @@ def core_window(p, r, y, z, frame):
 # ---------------------------------------------------------------- form 1: a brick house
 
 def house(s):
-    p = s.on("_slab")
+    p = s.on("_slab", storeys(s))
     wall, tones = "B4573A", ("C96B48", "A04A30", "8E4230", "D88258")
     p.add(k.block(.95, 1.26, .53, .006), wall, tr(0, .80, .01), flat=True)
     p.add(k.block(1.06, .26, .64, .012), STONE_DK, tr(0, .13, .01), flat=True)
@@ -63,7 +68,6 @@ def house(s):
     for x in (-.31, .31):
         w.window(p, w.side(0, .280, x, 1.14), .135, .235)
         w.window(p, w.side(0, .280, x, .60), .165, .225)
-        w.shutters(p, w.side(0, .280, x, .60), .165, .225, "2E6E78") if False else None
         # A box of flowers under each lower window.
         p.add(k.block(.235, .060, .080, .006), "2E6E78", tr(x, .445, .325), flat=True)
         for i in range(5):
@@ -149,7 +153,7 @@ ROW = ((.315, "3F6FA8", "F4EBD8", 1.44, "step"), (0.0, "E9C46A", "FFF4DC", 1.62,
 
 
 def street(s):
-    p = s.on("_slab")
+    p = s.on("_slab", storeys(s))
     p.add(k.block(1.08, .24, .66, .010), "6E6A78", tr(0, .12, .01), flat=True)
     p.add(k.block(1.04, .035, .62, .005), "B9B4BE", tr(0, .255, .01), flat=True)
     # Cobbles along the curb.
@@ -169,8 +173,6 @@ def street(s):
         for j in range(2):
             y = .84 + j * .30 if i != 1 else (.86, 1.52)[j]
             for q in (-1, 1):
-                if i == 1 and j == 1 and q:
-                    pass
                 glass = w.LAMP if (i + j + q) % 3 else "FFF0C4g"
                 w.window(p, tr(x + q * .070, y, z0 + .004), .078, .165 if i != 1 or j == 0 else .10, trim, glass, cross=j == 0)
                 w.window(p, w.side(2, z1 + .004, -(x + q * .070), y), .078, .165 if i != 1 or j == 0 else .10, trim, glass, cross=False)
@@ -297,7 +299,7 @@ TOWERS = ((0, .00, .36, .40, 1.72, 1, "clock"), (.29, .10, .25, .33, 1.50, 0, "s
 
 
 def skyline(s):
-    p = s.on("_slab")
+    p = s.on("_slab", storeys(s))
     # The ground: a dark block with a lit avenue round it.
     p.add(k.block(1.08, .24, .66, .010), "20243A", tr(0, .12, .01), flat=True)
     p.add(k.block(1.10, .030, .68, .004), "39406A", tr(0, .245, .01), flat=True)
@@ -413,6 +415,6 @@ def neon(p):
 
 def build(b, form):
     s = Skin(b, __file__, form)
-    s.body(keep=JOINTS + STRIPS + ([155, 156] if False else []))
+    s.body(keep=JOINTS + STRIPS, change=lambda q: q.update(weights=storeys(s)) if q["node"] == "_slab" else None)
     (house, street, skyline)[form - 1](s)
     w.slim(b, 24500)
