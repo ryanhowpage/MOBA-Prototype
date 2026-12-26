@@ -172,12 +172,7 @@ static func attach(m: ChampionModel, id: String) -> GunShots:
 func _make() -> void:
 	if not _guns.is_empty():
 		return
-	var skin := SkinKit.of(_model.skin_id)
-	for gun: Dictionary in ROWS[_model.voyager_id].guns:
-		if skin != null:
-			# A skin with effect colors of its own shoots in them too.
-			gun = gun.duplicate()
-			gun.color = skin.tone(gun.color)
+	for gun in ROWS[_model.voyager_id].guns:
 		var mount := Node3D.new()
 		mount.name = "GunMount%d" % _mounts.size()
 		_model.add_child(mount)
@@ -197,21 +192,6 @@ func _make() -> void:
 			ball.height *= k
 			f.mesh = ball
 	_follow()
-
-
-## Takes the light out of the guns for good: the model gets a new body, with its
-## own GunShots.
-func leave() -> void:
-	for g in _guns:
-		g.stop()
-	for mount in _mounts:
-		mount.free()
-	_guns.clear()
-	_mounts.clear()
-	for d in _dims:
-		if d[3] >= 0.0 and d[0].emission_energy_multiplier == d[3]:
-			d[0].emission_energy_multiplier = d[2]
-	_dims.clear()
 
 
 static func _bone_of(m: ChampionModel, node: Node3D) -> int:

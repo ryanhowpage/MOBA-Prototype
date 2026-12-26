@@ -18,7 +18,7 @@ func _ready() -> void:
 			ids = Array(arg.substr(4).split(","))
 		elif arg.begins_with("in="):
 			dir = arg.substr(3)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SculptedBody.DIR + "skins"))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SculptedBody.DIR))
 	BlendedBody.enabled = false
 	SculptedBody.enabled = false
 	for id in ids:

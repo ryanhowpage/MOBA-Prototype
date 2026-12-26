@@ -94,7 +94,7 @@ func offered(state: Dictionary) -> bool:
 
 ## {"kind", "text" for the card, "price" in Credits}. Kinds: "worn", "owned",
 ## "buy", "season" (a reward), "later" (a tier that isn't for sale yet), "none"
-## (not signed in), "with_skin" (comes with a skin) or "locked" (no way to get it right now).
+## (not signed in) or "locked" (no way to get it right now).
 func status(state: Dictionary) -> Dictionary:
 	if kind == "skin":
 		var now := SkinCard.status(state, voyager, id)
@@ -110,8 +110,6 @@ func status(state: Dictionary) -> Dictionary:
 		return {"kind": "worn", "text": "Wearing", "price": 0}
 	if id in mine.owned:
 		return {"kind": "owned", "text": "Owned", "price": 0}
-	if Cosmetics.with_skin(kind, id):
-		return {"kind": "with_skin", "text": "With A Skin", "price": 0}
 	var source := StylesPage.source_text(StylesPage.season_sources(state).get("%s/%s" % [kind, id], 0))
 	return {"kind": "season" if source != "" else "locked", "text": source if source != "" else "Not Available Now", "price": 0}
 
