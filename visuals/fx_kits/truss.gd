@@ -51,22 +51,6 @@ static func blueprint(root: Node3D, wide: float, tall: float, life: float) -> vo
 	StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(ARC), hoops, life - 0.1, {"draw_time": 0.18, "beads": 4.0, "bead_speed": 1.6})
 
 
-## Adds to an Arc Turret's bolt in flight (`packet` moves with it), and to where
-## it hits, flying `way`.
-func rivet(_packet: Node3D) -> void:
-	pass
-
-
-func stuck(_root: Node3D, _way: Vector3) -> void:
-	pass
-
-
-## What a construct does all at once (TrussFx.shock), `r` wide. True when this
-## is the whole picture.
-func shock(_root: Node3D, _r: float, _cue: String) -> bool:
-	return false
-
-
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	if rec.ground == "dug_in":
 		# Dug In: his position closes around him.
