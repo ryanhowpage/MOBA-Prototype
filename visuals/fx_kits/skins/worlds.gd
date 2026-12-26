@@ -276,7 +276,7 @@ static func building(kind: int) -> ArrayMesh:
 			PropFx.box(st, Vector3(0, 0.89, 0), Vector3(0.2, 0.09, 0.2), paint("7C88AC", 0.03), 0.6)
 			PropFx.box(st, Vector3(0, 1.0, 0), Vector3(0.03, 0.16, 0.03), paint("FFE2A0", 0.9))
 			for y: float in [0.6, 0.85]:
-				PropFx.box(st, Vector3(0, y, 0), Vector3(0.48 - 0.44 * (y - 0.6), 0.025, 0.48 - 0.44 * (y - 0.6)), paint("4AC8F0", 0.8)))
+				PropFx.box(st, Vector3(0, y, 0), Vector3(0.48 - 0.44 * (y - 0.6), 0.025, 0.48 - 0.44 * (y - 0.6)), paint("B48CFF", 0.8)))
 
 
 ## The front of a building as a shield: one unit tall, facing +Z and back.
@@ -284,7 +284,7 @@ static func front(kind: int) -> ArrayMesh:
 	return PropFx.made("w_front%d" % kind, func(st: SurfaceTool) -> void:
 		var wall: String = [BRICK, "C88A5C", "566284"][kind - 1]
 		PropFx.box(st, Vector3(0, 0.45, 0), Vector3(0.66, 0.9, 0.16), paint(wall, 0.02))
-		PropFx.box(st, Vector3(0, 0.93, 0), Vector3(0.74, 0.09, 0.24), paint("F0DCBC" if kind < 3 else "4AC8F0", 0.0 if kind < 3 else 0.7))
+		PropFx.box(st, Vector3(0, 0.93, 0), Vector3(0.74, 0.09, 0.24), paint("F0DCBC" if kind < 3 else "B48CFF", 0.0 if kind < 3 else 0.7))
 		PropFx.box(st, Vector3(0, 0.03, 0), Vector3(0.74, 0.07, 0.24), paint("B9B4BE"))
 		for turn: Basis in [Basis.IDENTITY, Basis(Vector3.UP, PI)]:
 			var cols: int = [2, 2, 4][kind - 1]

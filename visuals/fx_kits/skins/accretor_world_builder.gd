@@ -115,11 +115,11 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	# and the ground stands up round each of them.
 	var f := _f(rec)
 	var r: float = area.radius
-	var spots := [[Vector3(0, 0.42, -0.1), r * 0.40, 0.13]]
+	var spots := [[Vector3(0, 0.3, -r * 0.36), r * 0.32, 0.13]]
 	for i in 5:
 		var a := TAU * (i + 0.25) / 5.0
 		spots.append([Vector3(sin(a) * r * 0.62, 0.16, cos(a) * r * 0.62), r * (0.17 + 0.07 * RiseFx.odd(i * 3)), 0.16 + 0.05 * i])
-	W.drop(root, W.planet(f), spots, 6.0, 0.16, 1.15)
+	W.drop(root, W.planet(f), spots, 6.0, 0.16, 0.95)
 	Wild.stand(root, W.crust(f), Wild.ring(9, r * 0.36, Vector3(1.1, 1.0, 1.1), 0.5, 0.13), 1.0, {}, 0.0, 0.08)
 	Wild.stand(root, W.crust(f), Wild.ring(15, r * 0.80, Vector3(1.05, 0.7, 1.0), 0.75, 0.2), 0.95, {}, 0.0, 0.1)
 	W.hoops(root, DAWN, r * 0.95, 0.4, Vector2(1.0, 0.15), 0.4, [0.3, 1.1])
