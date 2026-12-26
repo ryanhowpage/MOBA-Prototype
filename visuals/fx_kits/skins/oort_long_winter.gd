@@ -196,26 +196,54 @@ func trail(zone, root: Node3D, rec: Dictionary) -> bool:
 	return true
 
 
-## Her belt: snow-capped ice, a bundle of icicles, or frozen comets.
+## A piece of her belt: snow, a bundle of icicles or a frozen comet. The belt is
+## built once a match, so each piece looks up which form she is in and changes
+## with her.
+class Piece extends Node3D:
+	var team := 0
+	var _form := -1
+	var _wait := 0.0
+
+	func _process(delta: float) -> void:
+		_wait -= delta
+		if _wait <= 0.0:
+			_wait = 0.3
+			show_form(SkinKit.form_of("oort", team) - 1)
+
+	func show_form(f: int) -> void:
+		f = clampi(f, 0, 2)
+		if f == _form:
+			return
+		_form = f
+		for i in 3:
+			get_child(i).visible = i == f
+
+
 func model(thing: String, team_col: Color, rec: Dictionary) -> Node3D:
 	if thing != "shard":
 		return null
-	var n := Node3D.new()
-	var f := Winter.form(rec)
+	var n := Piece.new()
+	for side in Game.teams():
+		if Game.team_color(side) == team_col:
+			n.team = side
 	var mat := ShaderMaterial.new()
 	mat.shader = PropFx.SHADER
 	mat.set_shader_parameter("glow", 0.8)
 	mat.set_shader_parameter("rough", 0.25)
-	var body := MeshInstance3D.new()
-	body.material_override = mat
-	body.mesh = [Ice.heap(), Winter.icicle(), Winter.comet()][f]
-	body.scale = [Vector3(0.62, 0.8, 0.62), Vector3(1.3, 0.62, 1.3), Vector3(1.0, 1.0, 0.75)][f]
-	body.position = [Vector3(0, -0.16, 0), Vector3(0, 0.3, 0), Vector3.ZERO][f]
-	n.add_child(body)
-	if f == 0:
-		var under := body.duplicate() as MeshInstance3D
-		under.rotation.x = PI
-		n.add_child(under)
+	for f in 3:
+		var body := MeshInstance3D.new()
+		body.material_override = mat
+		body.mesh = [Ice.heap(), Winter.icicle(), Winter.comet()][f]
+		body.scale = [Vector3(0.62, 0.8, 0.62), Vector3(1.3, 0.62, 1.3), Vector3(1.0, 1.0, 0.75)][f]
+		body.position = [Vector3(0, -0.16, 0), Vector3(0, 0.3, 0), Vector3.ZERO][f]
+		n.add_child(body)
+		if f == 0:
+			var under := MeshInstance3D.new()
+			under.material_override = mat
+			under.mesh = body.mesh
+			under.rotation.x = PI
+			body.add_child(under)
+	n.show_form(Winter.form(rec))
 	var ring := MeshInstance3D.new()
 	var t := TorusMesh.new()
 	t.inner_radius = 0.24
