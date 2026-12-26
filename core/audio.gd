@@ -1479,8 +1479,8 @@ func play_duel_event(kind: String, unit, pos: Vector3) -> void:
 	var id := ""
 	if unit != null and is_instance_valid(unit) and unit.get("data") != null:
 		id = unit.data.resource_path.get_file().get_basename()
-	var own := "champions/%s_land" % id
-	play_at(own if id != "" and _sfx(own) != null else "champions/parsec_land", pos)
+	var own := champion_sound(unit, "land") if id != "" else ""
+	play_at(own if own != "" else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own
