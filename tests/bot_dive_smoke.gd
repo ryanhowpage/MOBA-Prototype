@@ -134,6 +134,9 @@ func _run() -> void:
 	bot._outnumbered_until = Game.match_time - 1.0
 	_check(not bot._needs_retreat(1.0), "the bot resumes once numbers stabilize")
 	mono.hp = mono.max_hp * 0.25
+	mono.carried_cell = self
+	_check(not bot._try_disengage(0.25) and not bot._wants_to_shop(), "a clear cell carrier can continue delivery at low health")
+	mono.carried_cell = null
 	_check(bot._try_disengage(0.25) and mono.is_recalling(), "a low bot recalls once clear")
 	coil.hp = coil.max_hp
 	_put(coil, base + Vector3(6.0, 0, 0))

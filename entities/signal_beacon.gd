@@ -31,8 +31,8 @@ func configure(t: int, r: TeamRules) -> void:
 func _build_visual() -> void:
 	var model := SharedGear.signal_beacon(team_color)
 	add_child(model)
-	PropLook.motes(model.get_node("Lamp"), TeamCells.COL_SIGNAL, {"sphere": 0.25, "amount": 8, "speed": 0.5, "life": 1.6})
-	NpcCue.marker(self, 1.0, Color(TeamCells.COL_SIGNAL, 0.55), 4, 0.04, 0.12)
+	PropLook.motes(model.get_node("Lamp"), RelayCell.COL_SIGNAL, {"sphere": 0.25, "amount": 8, "speed": 0.5, "life": 1.6})
+	NpcCue.marker(self, 1.0, Color(RelayCell.COL_SIGNAL, 0.55), 4, 0.04, 0.12)
 
 
 func _simulate(delta: float) -> void:

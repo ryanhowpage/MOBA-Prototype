@@ -74,19 +74,20 @@ func _case_2() -> void:
 	var c := _hero("shear")
 	var systems := TeamSystems.new()
 	systems.rules = load("res://data/team_rules.tres")
-	Game.pool = TeamPool.new(systems.rules)
-	Game.pool.store_cell(c.team, "signal", c)
-	c.start_channel(1.0, "Planting", systems._finish_plant.bind(c))
+	var cell := RelayCell.new()
+	cell.rules = systems.rules
+	add_child(cell)
+	c.start_channel(1.0, "Picking up", systems._finish_cell_pickup.bind(c, cell))
 	_step(c, 4)
 	c.start_recall()
 	_step(c, 200)
-	_check(c.global_position == c.spawn_point and Game.pool.stored(c.team, "signal") == 1 and systems.beacons.is_empty() and not c.is_channeling(), "C2 Recall cancels planting and keeps the cell")
-	Game.pool = null
+	_check(c.global_position == c.spawn_point and c.carried_cell == null and not c.is_channeling(), "C2 Recall cancels pickup")
+	systems._finish_cell_pickup(c, cell)
 	var drop := SalvageDrop.new()
 	drop.rules = systems.rules
 	add_child(drop)
 	drop._finish(c)
-	_check(not drop._taken, "C2 No distant pickups")
+	_check(c.carried_cell == null and not drop._taken, "C2 No distant pickups")
 	systems.free()
 
 
