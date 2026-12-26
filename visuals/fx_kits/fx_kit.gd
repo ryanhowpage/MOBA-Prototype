@@ -192,6 +192,18 @@ func struck(_ev: Dictionary, _u, _target, _root: Node3D, _rec: Dictionary) -> bo
 	return false
 
 
+## Its recall is over and it is gone from `root`. True when this is the whole
+## picture, in place of the shared departures (VoyagerMoments.depart).
+func leaves(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
+	return false
+
+
+## It fell at `root`; its body vanishes VoyagerMoments.BODY_GONE seconds later.
+## True when this is the whole picture, in place of the shared deaths.
+func dies(_root: Node3D, _rec: Dictionary, _sc: float) -> bool:
+	return false
+
+
 ## A LightBeam firing from `a` to `b` (Photon's Laser and her bounces), drawn
 ## `w` thick. True when this is the whole picture instead of the plain beam.
 func lit(_beam, _a: Vector3, _b: Vector3, _w: float, _rec: Dictionary) -> bool:

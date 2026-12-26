@@ -149,6 +149,20 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 	return whole
 
 
+func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = skin
+	var whole := kit.leaves(root, rec, sc)
+	SkinKit.painting = null
+	return whole
+
+
+func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = skin
+	var whole := kit.dies(root, rec, sc)
+	SkinKit.painting = null
+	return whole
+
+
 func lit(beam, a: Vector3, b: Vector3, w: float, rec: Dictionary) -> bool:
 	SkinKit.painting = skin
 	var whole := kit.lit(beam, a, b, w, rec)
