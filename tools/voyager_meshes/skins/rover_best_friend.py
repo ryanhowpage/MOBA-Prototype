@@ -3,7 +3,7 @@
 Form 1, Patched Flag: a battered little rover with rubber ears, a wet nose, a
 collar, a spring for a tail and a flag sewn from everybody's old shirts.
 Form 2, Steel Wolf: the crate is gone; a wolf of new steel stands there, in a
-mane of blades, with a chest ram and a blue pennant.
+mane of blades, with a chest ram and the old flag for a saddle blanket.
 Form 3, Star Hound: a hound of night sky with a star at every joint, thin
 lines between them and a mane and tail of starlight.
 Forms 2 and 3 stand on the model script's own legs; the wheels are gone.
@@ -40,7 +40,7 @@ def tape(p, m, w, hgt, color):
 
 
 def bone(size):
-    parts = [vm.moved(vm.cylinder(size * .16, size * .16, size * .9, 8), rot(z=90))]
+    parts = [vm.moved(vm.cylinder(size * .16, size * .16, size * .9, 8), tr(size * .45, 0, 0) @ rot(z=90))]
     for x in (-1, 1):
         for y in (-1, 1):
             parts.append(vm.moved(vm.ellipsoid(size * .19, size * .19, size * .14, 8, 6), tr(size * .47 * x, size * .14 * y, 0)))
@@ -48,13 +48,13 @@ def bone(size):
 
 
 def scruffy(s, b):
-    paint = {205: BROWN, 210: BROWN, 173: BROWN, 199: TAN}      # 205 and 210: the patch round one eye
+    paint = {205: BROWN, 210: BROWN, 173: BROWN}      # 205 and 210: the patch round one eye
 
     def change(p):
         if p["i"] in paint:
             p["color"] = lambda co, c=rgb(paint[p["i"]]): c
         return True
-    s.body(drop=[202, 28, 29, 30, 31] + [231, 232, 233, 234, 235, 236, 237, 238, 223, 224] + WINCH[2:5], change=change)
+    s.body(drop=MAST + [28, 29, 30, 31, 1, 8] + [231, 232, 233, 234, 235, 236, 237, 238, 223, 224] + WINCH[2:5], change=change)
     q = s.on("_body")
     tape(q, tr(-.21, .205, .23) @ rot(x=-90, y=0) @ rot(z=20), .17, .12, TAN)
     tape(q, tr(.462, .02, .16) @ rot(y=90) @ rot(z=-14), .20, .11, "6FA9B8")
@@ -68,12 +68,18 @@ def scruffy(s, b):
     q.add(bone(.42), BONE, tr(0, .005, .222) @ rot(x=4) @ rot(z=-8) @ scl(1, 1, .32))
     for d in (-1, 1):
         q.add(h.star(4, .05, .02, .006, puff=.004), "6FA9B8", tr(.45 * d, .04, .235) @ rot(z=20 * d), flat=True)
-    # The collar: leather with studs, the team's light and a brass tag.
+    # A gooseneck that has been fixed before, in a collar: leather with studs,
+    # the team's light and a brass tag.
     q = s.on("_mast")
-    q.add(turned([(.050, .425), (.082, .430), (.086, .455), (.082, .480), (.050, .485)], 20), "B4472F")
-    q.add(vm.torus(.083, .011, 20, 6), "team", tr(0, .492, 0))
-    q.add(vm.cylinder(.040, .040, .010, 14), "F6C452m", tr(0, .395, .095) @ rot(x=78), flat=True)
-    q.add(h.star(5, .024, .011, .006, puff=.004), BROWN, tr(0, .396, .103) @ rot(x=-12), flat=True)
+    q.add(turned([(.095, -.03), (.100, .02), (.070, .055), (.045, .06)], 18), TAN)
+    q.add(h.limb([(0, .03, -.01), (0, .16, -.03), (0, .27, .02), (0, .36, .10)], [.050, .046, .044, .042], 14), CREAM)
+    for y, z, x in ((.10, -.022, 4), (.145, -.030, 0)):
+        q.add(vm.torus(.052, .012, 16, 6), "39435A", tr(0, y, z) @ rot(x=-x))
+    m = tr(0, .245, .002) @ rot(x=32)
+    q.add(turned([(.050, -.032), (.074, -.030), (.080, 0), (.074, .030), (.050, .032)], 20), "2F6FB0", m)
+    q.add(vm.torus(.078, .010, 20, 6), "team", m @ tr(0, .036, 0))
+    q.add(vm.cylinder(.042, .042, .010, 14), "F6C452m", tr(0, .180, .078) @ rot(x=78), flat=True)
+    q.add(h.star(5, .026, .012, .006, puff=.004), BROWN, tr(0, .182, .090) @ rot(x=-12), flat=True)
     # A dog's face: snout, nose, a jaw that drops open, one bent whisker wire.
     p = s.on("head")
     p.add(h.along([(.06, .075, .050, 0), (.14, .072, .050, 0), (.215, .058, .042, 0), (.240, .030, .022, 0)], 14, 2.6), CREAM, tr(0, -.105, 0))
@@ -114,13 +120,13 @@ def spring(s):
 def patched_flag(s):
     """A tall flag of nine scraps, on a pole that has been mended."""
     a = s.on("_antenna")
-    a.add(vm.cylinder(.013, .016, .80, 8), "A9744A", tr(0, .50, 0))
+    a.add(vm.cylinder(.013, .016, .62, 8), "A9744A", tr(0, .07, 0))
     a.add(vm.torus(.018, .008, 10, 5), CREAM, tr(0, .30, 0))
     a.add(vm.torus(.018, .008, 10, 5), CREAM, tr(0, .325, 0))
-    a.add(vm.ellipsoid(.028, .028, .028, 10, 7), "core", tr(0, .915, 0))
+    a.add(vm.ellipsoid(.028, .028, .028, 10, 7), "core", tr(0, .705, 0))
     f = s.on("_pennants")
     scraps = [["E8A33A", "6FA9B8", "F1E4CA"], ["F1E4CA", "D9694A", "E8A33A"], ["6FA9B8", "F1E4CA", "8A6BB0"]]
-    at = lambda u, t: (.035 * math.sin(u * 5.5) * u + .010 * math.sin(t * 6), .385 - .34 * t * (1 - .10 * u), -.012 - .46 * u)
+    at = lambda u, t: (.035 * math.sin(u * 5.5) * u + .010 * math.sin(t * 6), .165 - .34 * t * (1 - .10 * u), -.012 - .46 * u)
     for i in range(3):
         for j in range(3):
             us = [(i + q / 3) / 3 for q in range(4)]
@@ -156,14 +162,34 @@ def ring_at(z, a, lift=0.0, rings=BODY):
     return Vector((n.x * (w + lift), y + n.y * (t + lift), z)), n
 
 
+def big(s, node):
+    """A pen for the head and what hangs on it, drawn a fifth larger."""
+    at = {"_jaw": (0, -.085, .02), "_ear_l": (.095, .1, -.05), "_ear_r": (-.095, .1, -.05)}.get(node, (0, 0, 0))
+    p = s.on(node)
+    p.place = tr(*[.2 * c for c in at]) @ scl(1.2, 1.2, 1.2)
+    return p
+
+
+def drape(s, paint):
+    """A blanket over the back, hanging down both sides; the team's light on its hems."""
+    p = s.on("_panel", like="_body")
+    at = lambda u, t: ring_at(lerp(.12, -.34, t), lerp(-104, 104, u), .022 + .010 * math.sin(t * 9 + u * 7) * abs(u - .5))[0]
+    us, ts = [i / 20 for i in range(21)], [i / 9 for i in range(10)]
+    h.cloth(p, at, us, ts, paint, thick=.012)
+    for u in (0, 1):
+        p.add(vm.tube([Vector(at(u, t)) for t in ts], .012, 5), "team")
+    for t in (0, 1):
+        p.add(vm.tube([Vector(at(u, t)) for u in us], .010, 5), "F2C35Am")
+
+
 def flesh(s, coat, lit, slim=1.0):
     """Body, neck, head, legs: the shape both hounds share."""
     put = (lambda p, bm, c=coat, m=None: h.bright(p, bm, c, m)) if lit else (lambda p, bm, c=coat, m=None: p.add(bm, c, m))
     put(s.on("_body"), vm.moved(h.along(BODY, 24, 2.1), scl(slim, 1, 1)))
-    put(s.on("_mast"), h.limb([(0, -.20, -.10), (0, .10, -.05), (0, .34, -.02), (0, .52, -.02)], [.20, .185, .150, .115], 18, flat=.95))
-    p = s.on("head")
+    put(s.on("_mast"), h.limb([(0, -.20, -.12), (0, .06, -.05), (0, .25, .04), (0, .39, .10)], [.20, .195, .165, .125], 18, flat=.95))
+    p = big(s, "head")
     put(p, h.along(SKULL, 18, 2.2))
-    put(s.on("_jaw"), h.along(JAW, 12, 2.3), coat, tr(0, -.01, 0))
+    put(big(s, "_jaw"), h.along(JAW, 12, 2.3), coat, tr(0, -.01, 0))
     p.add(vm.ellipsoid(.032, .024, .026, 10, 7), BLACK, tr(0, -.005, .355))
     for leg, shin, d, front in LEGS:
         p, q = s.on(leg), s.on(shin)
@@ -191,7 +217,7 @@ def tail(s, spots_, low, high, lit):
 
 
 def eyes(s, color):
-    p = s.on("head")
+    p = big(s, "head")
     for d in (-1, 1):
         m = tr(.098 * d, .038, .085) @ rot(y=52 * d) @ rot(z=-22 * d)
         p.add(vm.ellipsoid(.040, .022, .012, 10, 6), BLACK + "n", m)
@@ -218,12 +244,12 @@ def gone(s):
 
 def wolf(s, b):
     gone(s)
-    steel, dark, pale, blue, gold = "9FAEC2m", "39435A", "E8EFF8", "2F62B8", "F2C35Am"
+    steel, dark, pale, blue, gold = "7C8CA6m", "39435A", "F3F7FC", "2F62B8", "F2C35Am"
     flesh(s, steel, False)
     q = s.on("_body")
     # Plates: a spine of blades, big shoulders and haunches with gold rims.
-    for i in range(6):
-        c, n = ring_at(.10 - .13 * i, 0, .012)
+    for i in range(2):
+        c, n = ring_at(-.42 - .11 * i, 0, .012)
         q.add(k.shard([(.045, 0, .05), (-.045, 0, .05), (.030, 0, -.05), (-.030, 0, -.05), (0, .085 - .008 * i, -.085)], .002), pale, tr(*c), flat=True)
     for d in (-1, 1):
         for z, y, r, t in ((.33, .04, .185, .075), (-.42, .06, .190, .075)):
@@ -237,12 +263,10 @@ def wolf(s, b):
             z = -.17 + .085 * j
             pts = [ring_at(z + .02 * i / 6, d * (38 + 95 * i / 6), .006)[0] for i in range(7)]
             q.add(vm.tube(pts, .013, 5), dark)
-    # The saddle: solar plates and a warm light on the back.
-    d = s.on("_panel")
-    d.add(k.block(.34, .030, .30, .010), dark, tr(0, .085, .02), flat=True)
-    for x in (-1, 1):
-        d.add(k.block(.15, .014, .26, .004), blue, tr(.080 * x, .106, .02), flat=True)
-        d.add(k.block(.020, .040, .28, .006), "team", tr(.180 * x, .088, .02), flat=True)
+    # The patched flag has become its saddle blanket.
+    scraps = ["E8A33A", "2F62B8", "F1E4CA", "D9694A", "6FA9E8", "F1E4CA", "2F62B8"]
+    quilt = lambda u, t: rgb(scraps[(int(min(u, .999) * 7) * 3 + int(min(t, .999) * 3) * 2) % 7])
+    drape(s, quilt)
     s.light("_body", (0, .165, -.655), .16, turn=(12, 0, 0))
     # The chest ram: a crescent plow with teeth.
     p = s.on("_blade")
@@ -253,14 +277,16 @@ def wolf(s, b):
             p.add(k.block(w, .020, .040, .006), "team", m @ tr(0, .160 - .028 * i, 0), flat=True)
             for t in (-.28, .28):
                 p.add(k.shard([(.030, 0, .012), (-.030, 0, .012), (.030, 0, -.014), (-.030, 0, -.014), (0, -.085 + .012 * i, .045)], .002), gold, m @ tr(w * t, -.145 + .027 * i, 0), flat=True)
+    for d in (-1, 1):
+        p.add(vm.tube([Vector((.09 * d, .02, -.16)), Vector((.12 * d, .0, 0)), Vector((.15 * d, -.02, .13))], .026, 7), dark)
     p.add(h.star(4, .115, .040, .020, puff=.022), gold, tr(0, .0, .185), flat=True)
     p.add(vm.ellipsoid(.030, .030, .016, 10, 6), "core", tr(0, 0, .205))
     # The mane.
-    blades(s, "_mast", ((.44, -.03, .105, .105, 11, .20, .105, 26, 32), (.32, -.05, .130, .130, 12, .23, .115, 28, 30), (.18, -.07, .165, .160, 13, .25, .12, 32, 30)), "5F6E88", "F4F8FD", "C9D4E4")
+    blades(s, "_mast", ((.33, .065, .120, .125, 12, .22, .110, 30, 34), (.23, .025, .150, .150, 13, .26, .120, 32, 30), (.10, -.03, .185, .175, 14, .29, .13, 36, 28)), "5F6E88", "F4F8FD", "C9D4E4")
     q = s.on("_mast")
-    q.add(vm.torus(.135, .016, 24, 6), "team", tr(0, .455, -.015) @ rot(x=8))
+    q.add(vm.torus(.142, .016, 24, 6), "team", tr(0, .345, .075) @ rot(x=28))
     # Head: brow, cheeks and muzzle plates; ears of folded steel.
-    p = s.on("head")
+    p = big(s, "head")
     p.add(k.shard([(.045, .130, -.04), (-.045, .130, -.04), (.030, .055, .16), (-.030, .055, .16), (.055, .095, .06), (-.055, .095, .06), (0, .165, -.05), (0, .065, .19), (0, .110, -.13)], .004), pale, flat=True)
     p.add(h.star(4, .040, .014, .010, puff=.010), gold, tr(0, .128, .040) @ rot(x=-62), flat=True)
     for d in (-1, 1):
@@ -269,7 +295,7 @@ def wolf(s, b):
         p.add(k.shard([(.045 * d, .050, .115), (.112 * d, .078, .045), (.112 * d, .058, .045), (.050 * d, .030, .125), (.075 * d, .085, .06)], .003), dark, flat=True)
         for z in (.215, .262, .300):
             p.add(k.shard([(.050 * d, -.058, z + .012), (.050 * d, -.058, z - .012), (.038 * d, -.058, z), (.046 * d, -.095, z)], .001), "FFFFFF", flat=True)
-        e = s.on("_ear_l" if d > 0 else "_ear_r")
+        e = big(s, "_ear_l" if d > 0 else "_ear_r")
         e.add(h.ear([(0, -.02, 0), (.012 * d, .07, -.006), (.022 * d, .13, -.012), (.030 * d, .195, -.03)], [.058, .056, .034, .003], .016), pale, rot(y=16 * d))
         e.add(h.ear([(0, .0, .010), (.012 * d, .06, .006), (.020 * d, .12, .0)], [.032, .030, .008], .008), blue + "n", rot(y=16 * d))
     eyes(s, "FFD98Ag")
@@ -284,13 +310,6 @@ def wolf(s, b):
         s.on(leg).add(vm.ellipsoid(.055, .050, .060, 10, 7), dark, tr(0, -.265, -.02 if front > 0 else .065))
     tail(s, ((0, .02, 7, .24, .042), (0, -.09, 7, .24, .048), (1, -.03, 7, .25, .050), (1, -.12, 7, .24, .046), (2, -.04, 7, .25, .040), (2, -.12, 5, .22, .032)), "4C5A74", "F2F6FC", False)
     s.on("_tails[1]").add(vm.torus(.060, .013, 16, 6), "team", tr(0, 0, -.02) @ rot(x=90))
-    # The old flag's colors live on in a pennant.
-    a = s.on("_antenna", like="_body")
-    a.add(vm.cylinder(.010, .012, .56, 8), gold, tr(.16, .33, .06))
-    f = s.on("_pennants", like="_antenna")
-    at = lambda u, t: (.16 + .040 * math.sin(u * 6) * u, .09 - (.17 * t + .085 * u * (1 - 2 * t)) * 1.0, .05 - .46 * u)
-    h.cloth(f, at, [q / 9 for q in range(10)], [q / 3 for q in range(4)], lambda u, t: h.mix(rgb("2F62B8"), rgb("9CC4FF"), u), thick=.010)
-    f.add(vm.tube([Vector(at(q / 9, .5)) + Vector((0, 0, 0)) for q in range(10)], .011, 5), "F2C35Am")
     s.on("_hook").add(h.star(4, .09, .035, .03, puff=.03), "core", flat=True)
 
 
@@ -298,11 +317,11 @@ def wolf(s, b):
 
 def stars(s, b):
     gone(s)
-    ink = h.night("0E1548", "24389E", "6A44C4", "2A7CCB", 3.2)
+    ink = h.night("090D34", "18277A", "5A38B4", "1F62B0", 3.6)
     line, star, silver = "BFE2FFg", "FFF4CFg", "E8F1FF"
 
     def coat(co):
-        return h.mix(ink(co), rgb("5E8BE8"), .35 * smoothstep(.10, .26, co[1]))
+        return h.mix(ink(co), rgb("5E8BE8"), .30 * smoothstep(.10, .26, co[1]))
     flesh(s, coat, True, .90)
     q = s.on("_body")
     r = h.rng(4)
@@ -321,16 +340,19 @@ def stars(s, b):
         for z in (.33, -.42):
             c, n = ring_at(z, 78 * d, .030)
             q.add(vm.torus(.115, .008, 24, 5), "team", k.place(Vector((c.x * .97, c.y, c.z)), n) @ rot(x=90))
-    q.add(h.dots([(lambda c, n: (Vector((c.x * .92, c.y, c.z)), n, r.uniform(.4, .9)))(*ring_at(r.uniform(-.5, .45), r.uniform(-150, 150), .004)) for _ in range(60)], .015), "EAF4FFg")
-    # A mantle over the back: long feathers of light, edged by the team's.
-    d = s.on("_panel")
-    from skins.kite_sky_whale import feather_paint
-    for x in (-1, 1):
-        for i in range(5):
-            at = tr(.035 * x, .125 - .004 * i, .25 - .085 * i) @ rot(z=(58 + 4 * i) * x) @ rot(y=-20 * x) @ rot(x=-6)
-            f = vm.moved(feather(.30 - .02 * i, .11, bend=.0, cup=.2), at)
-            h.bright(d, f, feather_paint(at, .30 - .02 * i, "4F7BE6", "F4F9FF", "FFFFFF"))
-    d.add(vm.tube(curve([Vector(p) for p in ((0, .150, .27), (0, .152, .10), (0, .148, -.08), (0, .120, -.20))]), .014, 6), "team")
+    q.add(h.dots([(lambda c, n: (Vector((c.x * .92, c.y, c.z)), n, r.uniform(.4, .9)))(*ring_at(r.uniform(-.5, .45), r.uniform(-150, 150), .004)) for _ in range(110)], .016), "EAF4FFg")
+    # The mane runs on down the spine, and streams off it like the northern lights.
+    p = s.on("_panel", like="_body")
+    rows = []
+    for i in range(10):
+        z = .20 - .080 * i
+        for d in (-1, 0, 1):
+            c, n = ring_at(z - (.03 if d else 0), 24 * d, -.02)
+            rows.append((c, n * (.75 if d else 1.0) + Vector((0, .10, -1.25)), (.34 if d == 0 else .27) - .010 * i, .034))
+    bm, look = h.locks(r, rows, "4F7BE6", "FFFFFF", droop=-.12)
+    h.bright(p, bm, look)
+    for d in (-1, 1):
+        q.add(vm.tube([ring_at(.12 - .52 * i / 9, 40 * d, .004)[0] for i in range(10)], .012, 5), "team")
     s.light("_body", (0, .165, -.640), .12, turn=(12, 0, 0))
     # A comet-crescent rides before the chest in place of the ram.
     p = s.on("_blade")
@@ -341,18 +363,18 @@ def stars(s, b):
     p.add(vm.tube(curve(low, 2), .010, 5), "team")
     p.add(h.lines(list(zip(arc[1:-1], low[1:-1])), .004), line)
     # Mane, tail, ears and brow of starlight.
-    blades(s, "_mast", ((.46, -.03, .100, .105, 11, .22, .090, 24, 34), (.33, -.05, .125, .130, 12, .27, .100, 26, 32), (.18, -.07, .160, .160, 13, .31, .11, 30, 32)), "3F68DC", "FFFFFF", "FFFFFF", True)
+    blades(s, "_mast", ((.35, .070, .118, .125, 12, .25, .095, 30, 34), (.24, .030, .148, .150, 13, .31, .105, 32, 30), (.10, -.03, .182, .175, 14, .36, .12, 36, 28)), "3F68DC", "FFFFFF", "FFFFFF", True)
     q = s.on("_mast")
-    q.add(vm.torus(.130, .014, 24, 6), "team", tr(0, .465, -.015) @ rot(x=8))
-    q.add(h.star(8, .060, .024, .016, puff=.016), star, tr(0, .40, .150) @ rot(x=-8), flat=True)
-    p = s.on("head")
+    q.add(vm.torus(.140, .014, 24, 6), "team", tr(0, .350, .078) @ rot(x=28))
+    q.add(h.star(8, .060, .024, .016, puff=.016), star, tr(0, .27, .235) @ rot(x=20), flat=True)
+    p = big(s, "head")
     p.add(h.star(4, .072, .022, .012, puff=.014), star, tr(0, .128, .052) @ rot(x=-58), flat=True)
     p.add(h.lines([((0, .118, .09), (0, .050, .20)), ((0, .050, .20), (0, .022, .30)), ((.0, .128, .03), (.085, .135, -.04)), ((.0, .128, .03), (-.085, .135, -.04))], .005), line)
     p.add(h.dots([(Vector((0, .050, .205)), Vector((0, 1, .3)), .8), (Vector((0, .024, .30)), Vector((0, 1, .2)), .7)], .036), star)
     for d in (-1, 1):
         bm, look = h.locks(r, [((.105 * d, y, -.02), (.55 * d, u, -1), ln, .026) for y, u, ln in ((.03, .10, .17), (-.02, -.12, .19), (-.07, -.35, .17), (-.09, -.6, .13))], "3F68DC", "FFFFFF", droop=.1)
         h.bright(p, bm, look)
-        e = s.on("_ear_l" if d > 0 else "_ear_r")
+        e = big(s, "_ear_l" if d > 0 else "_ear_r")
         h.bright(e, h.ear([(0, -.02, 0), (.014 * d, .07, -.010), (.030 * d, .15, -.030), (.048 * d, .235, -.075)], [.052, .052, .032, .003], .014), h.fade(("24389E", "6FA0F0", "FFFFFF"), 0, .23), rot(y=16 * d))
         e.add(h.dots([(Vector((.050 * d, .240, -.075)), Vector((0, .4, 1)), 1)], .034), star)
     eyes(s, "FFF6D8g")

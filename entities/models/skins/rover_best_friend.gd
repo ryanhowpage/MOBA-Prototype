@@ -10,14 +10,14 @@ extends "res://entities/models/rover.gd"
 ##   _tails[0..2]          the tail, joint after joint: rotation.y wags, rotation.x lifts
 ##   _jaw                  on the head: positive rotation.x opens the mouth
 ##   _ear_l, _ear_r        on the head: they hang in form 1 and stand in forms 2 and 3
-##   _antenna, _pennants   the patched flag (form 1) or a blue pennant (form 2)
-##   _panel                the solar deck (1), saddle (2) or mantle (3)
+##   _antenna, _pennants   the patched flag (form 1)
+##   _panel                the solar deck (1), saddle blanket (2) or the mane along the spine (3)
 ##   _blade                the blade (1), the chest ram (2) or an arc of stars (3)
 ##   _hook                 a bone on the winch (1); forms 2 and 3 only show it, as a
 ##                         star, while the E is out
 
 const NECK := Vector3(0, 0.2, 0.42)
-const HEAD_AT := Vector3(0, 0.56, 0)
+const HEAD_AT := Vector3(0, 0.43, 0.12)
 const HIPS: Array[Vector3] = [Vector3(0.2, 0, 0.36), Vector3(-0.2, 0, 0.36), Vector3(0.2, 0, -0.42), Vector3(-0.2, 0, -0.42)]
 const KNEES: Array[Vector3] = [Vector3(0, -0.27, -0.03), Vector3(0, -0.27, -0.03), Vector3(0, -0.24, 0.06), Vector3(0, -0.24, 0.06)]
 

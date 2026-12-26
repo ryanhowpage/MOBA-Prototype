@@ -79,7 +79,7 @@ def paper(s, b):
     straps(s, INKY, SUN)
     t = s.on("torso")
     # The raincoat: a flared skirt, a big collar and two toggles.
-    rain = "FFC81E"
+    rain = "FFDC4A"
     skirt = [(.158, .235), (.175, .17), (.205, .06), (.236, -.075), (.240, -.100), (.226, -.100), (.190, .06), (.150, .235)]
     hips, legs = b.bone("hips"), (b.bone("leg_l", "thigh"), b.bone("leg_r", "thigh"))
 
@@ -221,12 +221,12 @@ def back_wing(s, name, d, colors, n=8, long=.62, gold=GOLD):
     for i in range(n):
         t = i / (n - 1)
         ln = long * (1 - .42 * t)
-        at = tr((.060 + .150 * t) * d, .655 - .015 * t, -.215 + .030 * t) @ rot(y=180) @ rot(z=(6 + 48 * t) * d) @ rot(x=-10 - 6 * t)
+        at = tr((.060 + .150 * t) * d, .655 - .015 * t, -.215 + .030 * t) @ rot(y=180) @ rot(z=-(6 + 52 * t) * d) @ rot(x=-10 - 6 * t)
         low, high = colors[i % len(colors)]
         h.bright(p, vm.moved(feather(ln, .115, bend=.07), at), feather_paint(at, ln, low, high, gold))
     for i in range(5):
         t = i / 4
-        at = tr((.050 + .165 * t) * d, .675 - .02 * t, -.235 + .035 * t) @ rot(y=180) @ rot(z=(4 + 52 * t) * d) @ rot(x=-14)
+        at = tr((.050 + .165 * t) * d, .675 - .02 * t, -.235 + .035 * t) @ rot(y=180) @ rot(z=-(4 + 56 * t) * d) @ rot(x=-14)
         h.bright(p, vm.moved(feather(.24, .095, bend=.03), at), feather_paint(at, .24, colors[0][1], colors[0][0], gold))
     line = [(.03 * d, .69, -.205), (.12 * d, .71, -.215), (.215 * d, .695, -.185), (.255 * d, .655, -.13)]
     p.add(vm.tube(curve([Vector(q) for q in line]), .020, 7), gold + "m")

@@ -144,6 +144,16 @@ def dangling(s, how):
 
 # ------------------------------------------------------------------ the cape
 
+def folds(s):
+    """The cape's lower half bends on its second joint."""
+    a, c = s.b.bone("_cape"), s.b.bone("_cape_low")
+
+    def rule(co):
+        w = smoothstep(-.34, -.66, co[1])
+        return {a: 1 - w, c: w}
+    return rule
+
+
 def drape(top, long, w0, w1, blow, pack=1.0, z0=.12, wave=.026):
     """A cape over the life-support pack, in the torso's space."""
     def at(u, t):
@@ -189,7 +199,7 @@ def flight(s, b):
         helm.add(vm.merge(*k.shell(rows, .014)), WHITE)
         helm.add(vm.cylinder(.040, .036, .022, 12), "F0BE4Am", tr(.268 * d, .10, -.02) @ rot(z=-90 * d))
     # The pole and the flag.
-    c = s.on("_cape", like="torso")
+    c = s.on("_cape", folds(s), like="torso")
     c.add(vm.moved(vm.cylinder(.014, .014, .98, 8), tr(-.49, .765, -.20) @ rot(z=-90)), GOLD + "m")
     for d in (-1, 1):
         c.add(vm.ellipsoid(.030, .030, .030, 10, 6), GOLD + "m", tr(.50 * d, .765, -.20))
@@ -306,7 +316,7 @@ def crown(s):
 
 
 def cape3(s):
-    c = s.on("_cape", like="torso")
+    c = s.on("_cape", folds(s), like="torso")
     at = drape(.752, 1.44, .285, .600, .19)
     us, ts = [lerp(-1, 1, i / 28) for i in range(29)], [0, .02, .05] + [lerp(.10, 1, j / 16) for j in range(17)]
     stops = ("0E1540", "1B2A78", "3E5CC8", "A8C4FF", "FFFFFF")
