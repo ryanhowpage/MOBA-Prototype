@@ -227,6 +227,8 @@ func _process(delta: float) -> void:
 			if speed > 30.0:
 				speed = 0.0
 		_model_last_pos = pos
+		if SkinKit.match_form(self):
+			_show_as_copy()
 		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
 	if _label != null:
 		_label.text = "%s  Lv %d" % [_name, _level]
@@ -268,10 +270,7 @@ func _build_visual() -> void:
 		add_child(model)
 		# Same lit team ring as the real Voyager, so the ring never gives a copy away.
 		add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
-		# A faint shimmer only its own team can make out: allies see it is a
-		# copy, enemies see the Voyager.
-		if Game.player != null and is_instance_valid(Game.player) and Game.player.team == team:
-			_tint_ghostly(model)
+		_show_as_copy()
 	else:
 		super._build_visual()
 	_label = Label3D.new()
@@ -283,6 +282,13 @@ func _build_visual() -> void:
 	_label.position = Vector3(0, bar_height_offset + 0.35, 0)
 	_label.render_priority = bar_priority + 2
 	add_child(_label)
+
+
+## A faint shimmer only its own team can make out: allies see it is a copy,
+## enemies see the Voyager.
+func _show_as_copy() -> void:
+	if Game.player != null and is_instance_valid(Game.player) and Game.player.team == team:
+		_tint_ghostly(model)
 
 
 static func _ghostly(mat: BaseMaterial3D) -> BaseMaterial3D:

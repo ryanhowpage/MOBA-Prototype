@@ -779,6 +779,7 @@ func bonus_health() -> float:
 
 func _build_visual() -> void:
 	model = ChampionModel.create(data, team_color, VoyagerSkins.worn(self))
+	SkinKit.joined(self)
 	if model != null:
 		add_child(model)
 		# Lit Hull: the team reads from a lit ring on the ground (solid blue,
@@ -1231,6 +1232,10 @@ func _update_model(delta: float) -> void:
 			model.on_cast("dash")
 	_model_was_winding = winding
 	_model_was_dashing = dashing
+	if SkinKit.grow(self):
+		_xray_checked = false
+	if model.acts_recall:
+		model.set_recall(is_recalling(), recall_left, recall_duration())
 	model.update_state(delta, moving, current_move_speed(), winding, is_stunned())
 
 

@@ -30,6 +30,8 @@ class Cloud extends MultiMeshInstance3D:
 ## `low` underneath and `high` where the light falls. `thick` is how much they
 ## hide (0 to 1). `look` sets any of the shader's drag, grow, rise, dense, glow.
 static func burst(root: Node3D, low: Color, high: Color, puffs: Array, life: float, thick := 0.7, look := {}) -> Cloud:
+	low = SkinKit.toned(low)
+	high = SkinKit.toned(high)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	var mm := MultiMesh.new()
@@ -99,6 +101,8 @@ static func disc(count: int, r: float, size: float, drift := 0.0, delay := 0.0) 
 ## the low and high colors given. Set the rest on what it returns. The trail
 ## goes when `target` does, or with the dash if `dashing` is set.
 static func trail(target: Node3D, low: Color, high: Color, step: float) -> Trail:
+	low = SkinKit.toned(low)
+	high = SkinKit.toned(high)
 	var t := Trail.new()
 	t.target = target
 	t.low = low

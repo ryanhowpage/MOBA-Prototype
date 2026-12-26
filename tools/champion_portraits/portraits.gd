@@ -180,6 +180,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 	else:
 		_frame(m)
 	_light(d, id, aspect, splash)
+	_light_skin(skin)
 	for f in 4:
 		await RenderingServer.frame_post_draw
 	var img := _vp.get_texture().get_image()
@@ -232,6 +233,19 @@ func _light(d: ChampionData, id: String, aspect: float, splash: bool) -> void:
 	(_backdrop.mesh as QuadMesh).size = Vector2(h * aspect * 1.02, h * 1.02)
 	_backdrop.position = Vector3(0, 0, -dist)
 	_backdrop.rotation = Vector3.ZERO
+
+
+## A higher tier skin stands in front of its design's own color.
+func _light_skin(skin: String) -> void:
+	for end in ["", "_1"]:
+		var path := "res://tools/voyager_meshes/skins/designs/%s%s.json" % [skin, end]
+		if skin != "" and FileAccess.file_exists(path):
+			var bg := Color(str(JSON.parse_string(FileAccess.get_file_as_string(path)).bg))
+			for r in _rims:
+				r.light_color = bg.lerp(Color.WHITE, 0.35)
+			_back_mat.set_shader_parameter("tint", bg)
+			_back_mat.set_shader_parameter("accent", bg.lightened(0.25))
+			_back_mat.set_shader_parameter("glow", 0.8)
 
 
 ## Splash framing: the Voyager from about the knees up, centered, with head

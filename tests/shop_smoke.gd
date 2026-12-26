@@ -89,7 +89,7 @@ func _check_picks() -> void:
 	var state := AccountProgress.current()
 	var seen := {}
 	var ok := true
-	var pool := ShopOffer.all_skins().filter(func(o: ShopOffer) -> bool: return not ShopOffer.is_season_skin(o.id, state)).size()
+	var pool := ShopOffer.all_skins().filter(func(o: ShopOffer) -> bool: return o.tier() == 0 and not ShopOffer.is_season_skin(o.id, state)).size()
 	for week in range(2900, 2900 + ceili(ShopOffer.all_skins().size() / float(ShopOffer.FEATURED))):
 		var picks := ShopOffer.featured(week, state)
 		ok = ok and picks.size() == ShopOffer.FEATURED and picks.all(func(o: ShopOffer) -> bool: return o.status(state).kind != "season")
@@ -129,7 +129,7 @@ func _check_skins(shop: ShopScreen, p: ShopBrowsePage) -> void:
 	p.set_chip(0)
 	p._search.text = "epoch"
 	p._refilter()
-	_check(_shown(p).size() == 1, "search finds a Voyager's skin")
+	_check(_shown(p).size() == VoyagerSkins.of("epoch").size(), "search finds a Voyager's skin")
 	p._search.text = "zzz"
 	p._refilter()
 	_check(p._empty.visible, "an empty search says so")
@@ -185,6 +185,11 @@ func _check_styles(shop: ShopScreen) -> void:
 	p.open_offer("rose_gold")
 	_check(_action(p).text == "Wear", "an owned ward look can be worn")
 	_check(p._cards.all(func(c: ShopCard) -> bool: return c._price.text != ""), "every style says how to get it")
+	var brought: Array = Cosmetics.catalog().ward.keys().filter(func(id: String) -> bool: return Cosmetics.with_skin("ward", id))
+	for id: String in brought:
+		for kind: String in Cosmetics.WITH_SKIN:
+			p.open_offer(id, kind)
+			_check(p._preview.offer.kind == kind and _action(p).text == "Comes With A Skin" and _action(p).disabled and VoyagerSkins.skin_name(id) in p._preview._hint.text, "the %s of %s names its skin" % [kind, id])
 
 
 ## No such skin is in the game yet: two are lifted a tier for this check.

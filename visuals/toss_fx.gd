@@ -33,6 +33,8 @@ class Thrown extends MultiMeshInstance3D:
 ##   aim        a direction they are thrown toward instead of all around
 ##   size, life, heat, delay, and the shader's gravity, drag, spin, metal
 static func fling(root: Node3D, mesh: Mesh, low: Color, high: Color, count: int, at: Vector3, opts := {}) -> Thrown:
+	low = SkinKit.toned(low)
+	high = SkinKit.toned(high)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

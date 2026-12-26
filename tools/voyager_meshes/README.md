@@ -70,6 +70,33 @@ Cycles and writes the JSON the importer reads.
 A pet (the Pickler) builds the same way by its model id. List it with its owner in
 `any_model.gd`, since it has no data file of its own.
 
+## Higher tier skins
+
+Dock, Orbit, Deep Space and Flagship skins ($5 to $50) have a body of their own,
+built from the Voyager's default one. Each skin is a few files named by its id
+(`visuals/skin_kit.gd` lists them), so any number can be made side by side:
+
+- `skins/<skin id>.py`: the body. `Skin.body()` runs the Voyager's own build in the
+  skin's colors and `drop` leaves pieces out, `Skin.draft()` adds the parts of the
+  approved design (`skins/designs/<skin id>.json`), and `Skin.on(node).add(...)` adds
+  what you model. `skinkit.py` explains all three.
+- `visuals/skins/<skin id>.gd`: glow, effect colors, recall and death, forms, kill effect.
+- `visuals/fx_kits/skins/<skin id>.gd`: ability effects of its own, extending the Voyager's kit.
+- `entities/models/skins/<skin id>.gd`: poses of its own, extending the Voyager's model.
+- `audio/sfx/skins/<skin id>_<slot>.wav`: sounds in place of `champions/<voyager id>_<slot>.wav`. A Flagship can add `_2` and `_3` for its later forms. They are made in `tools/sfx_gen/kits/skins/<skin id>.py`; test with `tests/skin_sounds_smoke.tscn`.
+
+Build, then photograph next to the default look:
+
+    PYTHON=bpyenv/bin/python tools/voyager_meshes/skin.sh drydock_rubber_duck
+    xvfb-run -a godot --path . res://tools/voyager_meshes/skin_stage.tscn -- ids=drydock_rubber_duck out=/tmp/skins
+
+`pieces.py` lists the default body's pieces with the names `drop` takes. A Flagship's
+later forms are `<skin id>_2` and `<skin id>_3`, built by the same file as `build(b, form)`.
+
+A skin never changes size, hit area or ability edges, team light always shows, and
+animal heads are masks over the sealed helmet. Faces that nothing can ever see are
+taken out by themselves, and a body stays under 25,000 triangles.
+
 ## When to rebuild
 
 The mesh stores a fingerprint of the model (every node's path and class,

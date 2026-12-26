@@ -248,6 +248,13 @@ func _ready() -> void:
 	_gold_popups.button_pressed = Display.gold_popups
 	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
 	text_grid.add_child(_gold_popups)
+	var kills := CheckBox.new()
+	kills.text = "Skin Effects On Kills"
+	kills.tooltip_text = "Flagship skins draw an effect round the edge of your own screen for a second after you take down a Voyager.\nNobody else sees it, and it never plays in tournament matches."
+	kills.set_pressed_no_signal(Display.kill_effects)
+	kills.toggled.connect(Display.set_kill_effects)
+	text_grid.add_child(kills)
+	_refreshers.append(func() -> void: kills.set_pressed_no_signal(Display.kill_effects))
 
 	# Camera extras (core/camera_rig.gd), each switchable for testing.
 	gameplay.add_child(_heading("Camera"))

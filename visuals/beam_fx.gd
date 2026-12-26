@@ -18,7 +18,7 @@ static func dress_beam(beam) -> void:
 		return
 	var d := BeamDraw.new()
 	d.beam = beam
-	d.rec = FxCatalog.recipe(beam.fx_style, "beam")
+	d.rec = FxCatalog.recipe(beam.fx_style, "beam", beam)
 	d.hostile = AbilityFx.is_hostile(beam.team)
 	d.top_level = true
 	beam.add_child(d)
@@ -88,7 +88,7 @@ class BeamDraw extends Node3D:
 
 	func build() -> void:
 		var tc := Game.team_color(beam.team)
-		var kit := FxKit.of(rec.key)
+		var kit := FxKit.for_rec(rec)
 		_own = kit != null and kit.dress(beam, self, rec)
 		_aim_mat = DarkRelay.glow_mat(Color(rec.accent, 0.6), 1.4)
 		_aim_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -221,7 +221,7 @@ class BeamDraw extends Node3D:
 static func dress_lens(lens) -> void:
 	if not is_instance_valid(lens) or not lens.is_inside_tree():
 		return
-	var rec := FxCatalog.recipe(lens.fx_style, "lens")
+	var rec := FxCatalog.recipe(lens.fx_style, "lens", lens)
 	var d := LensDraw.new()
 	d.lens = lens
 	lens.add_child(d)
@@ -233,7 +233,7 @@ static func dress_lens(lens) -> void:
 	m.set_shader_parameter("spin", 1.5)
 	if hostile:
 		AbilityFx.shock_ring(d, Vector3.ZERO, tc, 1.0, 0.5, 0.14)
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	if kit != null and kit.dress(lens, d, rec):
 		return
 	var ring := MeshInstance3D.new()
@@ -296,7 +296,7 @@ class LensDraw extends Node3D:
 			_flared = true
 			var root := AbilityFx.spawn_root(lens.global_position, 0.8)
 			if root != null:
-				var rec := FxCatalog.recipe(lens.fx_style, "lens")
+				var rec := FxCatalog.recipe(lens.fx_style, "lens", lens)
 				AbilityFx.nova(root, Vector3(0, 1.2, 0), rec.accent, 1.4, 0.35)
 				AbilityFx.burst(root, Vector3(0, 1.2, 0), rec, 1.0)
 
@@ -308,13 +308,13 @@ class LensDraw extends Node3D:
 static func dress_delayed(strike) -> void:
 	if not is_instance_valid(strike) or not strike.is_inside_tree():
 		return
-	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot")
+	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot", strike)
 	var d := DelayDraw.new()
 	d.strike = strike
 	d.rec = rec
 	strike.add_child(d)
 	d._show()
-	var kit := FxKit.of(rec.key) if rec.form == "kit" else null
+	var kit := FxKit.for_rec(rec) if rec.form == "kit" else null
 	if strike.mode == "point":
 		var edge: Color = AbilityFx.rim_for(strike.ability)[0]
 		d.mat = AbilityFx.ground_decal(d, Vector3.ZERO, rec, strike.radius, edge, rec.ground if rec.ground != "" else "reticle")
@@ -346,9 +346,9 @@ static func dress_delayed(strike) -> void:
 ## A DelayedStrike landing: a tracer streaks in from where it was fired,
 ## then a flash and a burst where it hits.
 static func delayed_land(strike) -> void:
-	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot")
+	var rec := FxCatalog.recipe(strike.fx_style, "delayed_shot", strike)
 	var at: Vector3 = strike.global_position
-	var kit := FxKit.of(rec.key) if rec.form == "kit" else null
+	var kit := FxKit.for_rec(rec) if rec.form == "kit" else null
 	if kit != null:
 		# The Voyager's own strike (Payload's comes down from orbit).
 		var spot := AbilityFx.spawn_root(at, 1.4)

@@ -57,7 +57,7 @@ static func look(src) -> Dictionary:
 	var id := FxCatalog.champion_id(src)
 	if id == "":
 		return {}
-	var rec := FxCatalog.recipe("passive:" + id)
+	var rec := FxCatalog.recipe("passive:" + id, "", src)
 	var nrg := energy(src)
 	var pool: Array = NRG_SHAPES if nrg else KIN_SHAPES
 	rec["shape"] = pool[absi(hash(id)) % pool.size()]
@@ -90,7 +90,7 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 	head.name = "AttackHead"
 	shot.add_child(head)
 	if rec.hand:
-		FxKit.of(rec.key).bolt(head, rec, src)
+		FxKit.for_rec(rec).bolt(head, rec, src)
 	else:
 		AbilityFx._shape(head, rec, HEAD_W)
 	var tc := Game.team_color(team)
@@ -131,7 +131,7 @@ static func loosed(rec: Dictionary, src, way: Vector3) -> void:
 		return
 	root.name = "AttackLoosed"
 	root.basis = Basis(Vector3.UP, atan2(way.x, way.z))
-	FxKit.of(rec.key).loose(root, rec, src)
+	FxKit.for_rec(rec).loose(root, rec, src)
 
 
 ## Where an attack by `src` lands on `target`, having flown along `way`: its
@@ -148,7 +148,7 @@ static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> voi
 		var dir := Vector3(way.x, 0, way.z).normalized()
 		root.global_position -= dir * minf(float(target.get("radius")) * 0.6, 0.5)
 		root.basis = Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3.ONE * HIT_SIZE)
-		FxKit.of(rec.key).landed(root, rec, src)
+		FxKit.for_rec(rec).landed(root, rec, src)
 		return
 	for accent in [false, true]:
 		var s := AbilityFx.motif_spec(rec, "burst", 1.0, accent)

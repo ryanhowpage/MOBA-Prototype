@@ -20,7 +20,7 @@ func _ready() -> void:
 			ids = Array(arg.substr(4).split(","))
 		elif arg.begins_with("out="):
 			out = arg.substr(4)
-	DirAccess.make_dir_recursive_absolute(out)
+	DirAccess.make_dir_recursive_absolute(out.path_join("skins"))
 	BlendedBody.enabled = false
 	SculptedBody.enabled = false
 	for id in ids:
@@ -56,6 +56,8 @@ static func joints(m: ChampionModel) -> Dictionary:
 			for i in v.size():
 				if v[i] is Node3D:
 					out["%s[%d]" % [p.name, i]] = BlendedBody.index_path(m, v[i])
+	if m.motion_body != null:
+		out["motion_body"] = BlendedBody.index_path(m, m.motion_body)
 	return out
 
 

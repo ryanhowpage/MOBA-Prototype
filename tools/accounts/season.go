@@ -217,6 +217,10 @@ func (s *service) finishChapters(tx *sql.Tx, a account, channel string, left map
 	return out, nil
 }
 
+// styleSkinTier is the lowest skin tier that brings a style of each kind
+// (visuals/cosmetics.gd, WITH_SKIN). No map look comes with a skin.
+var styleSkinTier = map[string]int{"title": 3, "banner": 3, "ward": 4}
+
 type styleReply struct {
 	All   []string `json:"all"`
 	Owned []string `json:"owned"`
@@ -225,12 +229,25 @@ type styleReply struct {
 
 // stylesOf lists every title, banner, ward look and map look, the ones the
 // account has and the ones it wears. Voyager titles ("ace:rivet") are listed
-// only under what it has.
+// only under what it has. A skin of a high enough tier brings some along, named
+// after it: they are listed after the others, and come and go with the skin.
 func (s *service) stylesOf(q queryAll, a account, st progressState, channel string) (map[string]*styleReply, error) {
 	out := map[string]*styleReply{}
 	every := st.everyCosmetic(channel) || channel == "dev" && st.everything(channel)
+	skins, e := s.skinsOf(q, a, st, channel)
+	if e != nil {
+		return nil, e
+	}
 	for _, kind := range styleKinds {
 		out[kind] = &styleReply{All: append([]string{}, s.prog.Styles[kind]...), Owned: []string{}}
+		for _, k := range s.prog.Skins {
+			if from := styleSkinTier[kind]; from > 0 && k.Tier >= from {
+				out[kind].All = append(out[kind].All, k.ID)
+				if !every && slices.Contains(skins, k.ID) {
+					out[kind].Owned = append(out[kind].Owned, k.ID)
+				}
+			}
+		}
 		if every {
 			out[kind].Owned = slices.Clone(out[kind].All)
 		}
