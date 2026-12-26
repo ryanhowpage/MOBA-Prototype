@@ -3,6 +3,7 @@ extends "res://entities/models/ballast.gd"
 ## the container's pivot (_crate), so it shrugs, drops and flies as that does.
 ## The pivots hold parts of the skin's mesh (tools/voyager_meshes/skins).
 
+const LAMP := 2.6  ## How bright the lanterns burn.
 var _ear_l: Node3D  ## The elephant mask's ears, at their front edges.
 var _ear_r: Node3D
 var _trunk: Node3D  ## The trunk, at the brow.
@@ -26,4 +27,28 @@ func _build() -> void:
 	for z in [0.36, -0.36]:
 		for x in [0.5, -0.5]:
 			_lamps.append(pivot(Vector3(x, -0.02, z), _canopy))
-			_lamp_mats.append(DarkRelay.glow_mat(Color("FFC860"), 2.6))
+			_lamp_mats.append(DarkRelay.glow_mat(Color("FFC860"), LAMP))
+
+
+func _pose(delta: float) -> void:
+	super(delta)
+	if not dying:
+		# Candle flames, each with its own unsteady light.
+		for i in _lamp_mats.size():
+			_lamp_mats[i].emission_energy_multiplier = LAMP * (1.0 + 0.12 * sin(time * (7.0 + i) + i * 2.0))
+
+
+## The lanterns count as lights that fade, so a revive lights them again.
+func on_death() -> void:
+	var first := not dying
+	super()
+	if first:
+		for m in _lamp_mats:
+			_death_glow[m] = LAMP
+
+
+## The lanterns go out one after the other.
+func _death_extra(d: float) -> void:
+	super(d)
+	for i in _lamp_mats.size():
+		_lamp_mats[i].emission_energy_multiplier = LAMP * (1.0 - ease01((d - 0.25 - 0.17 * i) / 0.1))
