@@ -52,9 +52,6 @@ func _run() -> void:
 	for id in ["comet_run", "lighthouse", "deep_nebula"]:
 		styles.open_offer(id)
 		await _shot("shop_styles_" + id, 20)
-	for pick in [["banner", "corona_sun_king"], ["ward", "regolith_dragonworks"], ["title", "zerus_plague_doctor"]]:
-		styles.open_offer(pick[1], pick[0])
-		await _shot("shop_styles_skin_" + pick[0], 20)
 	shop.queue_free()
 	menu._shop = null
 	VoyagerSkins.catalog()["epoch_five_to_midnight"].tier = 4

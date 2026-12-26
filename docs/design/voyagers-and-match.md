@@ -206,23 +206,12 @@ A skin is another look for a Voyager's model. It never changes size, range, timi
 
 Every Voyager releases with a skin. Make it once the final sculpted mesh is in, because the colors are baked onto that mesh. `voyager_skins_smoke` fails if any Voyager in `data/` has none, so a Voyager can't merge without one.
 
-- The list is `data/voyager_skins.json`: name, line, tier and color swaps for each skin. `visuals/voyager_skins.gd` explains the fields and paints the model. The basic set is tier 0. Tiers 1 to 4 are the higher tier skins below. `features` is unused.
+- The list is `data/voyager_skins.json`: name, line, tier and color swaps for each skin. `visuals/voyager_skins.gd` explains the fields and paints the model. The basic set is tier 0. Tiers 1 to 4 and `features` are kept for richer skins later.
 - First Light (the eight starter Voyagers) is a matched set in pearl, deep indigo and dawn gold for the season. A Voyager can have any number of skins.
 - A unit wears the skin named in its `skin` meta, set before its model is built. Its decoys and afterimages wear it too. An empty or unknown id is the default look. Never rename an id once it is on DEV.
 - After changing a color swap or a Voyager's mesh, bake again: `godot --headless --path . res://tools/voyager_skins/bake.tscn` (add `-- only=id,id` for some). Then draw its splash art again (`art/splash/skins/<skin id>.jpg`, for the loading screen) with `res://tools/champion_portraits/portraits.tscn -- skins splash only=id,id`, which needs a display.
 - Goobler's skin does not recolor the Pickler.
 - Test: `godot --headless --path . res://tests/voyager_skins_smoke.tscn`.
-
-### Higher tier skins
-
-Dock, Orbit, Deep Space and Flagship skins have a model of their own instead of new colors. A Dock skin adds new gear to the Voyager's own body. An Orbit skin also changes the outfit, effect colors, recall and death. A Deep Space skin has its own effects, sounds and movement. A Flagship also changes form at levels 6 and 12, where the ultimate can be ranked up, and draws an effect round the edge of its owner's screen for a second after they take down an enemy Voyager.
-
-- Size, hit area, ability edges and team lights never change, and effect colors stay away from team colors.
-- Everyone in the match sees the same form, because it follows the Voyager's level.
-- Only the owner sees the kill effect. **Skin Effects On Kills** in Settings turns it off, and it never plays in tournament matches.
-- `data/voyager_skins.json` lists every higher tier skin. One appears in the game once its model is in `art/voyager_meshes/skins/`.
-- A Deep Space or Flagship skin brings a title and a banner, and a Flagship also brings a ward look. Each has the skin's id in `data/cosmetics.json` and stays hidden until the skin's model is in the game. The banner art is in `tools/banners/skins.py`, and the wards are `ward_<skin id>` in `tools/npc_meshes`. A ward keeps the team's lens and ring and the usual size.
-- `visuals/skin_kit.gd` lists the files a skin can have, and `tools/voyager_meshes/README.md` explains how to build one.
 
 ## Sharkbite in the Voyager browser
 

@@ -24,16 +24,12 @@ extends RefCounted
 ##   "roles":  each surface's material: "hull", "trim", "tint", "core",
 ##             "team", "paint2", "accent", "var:<name>" or "var:<name>[i]" (a
 ##             material the model keeps in a variable), "rgb:RRGGBB" (a matte
-##             color), "glow:RRGGBB" (a light of its own), "ghost:RRGGBB" (one
-##             you can see through), "glass:RRGGBB" (clear glass); "+ink" adds
-##             the ink outline, "+metal" a metal finish, "+bright" lifts a
-##             color that has to stay clear on a dark map (toy yellow).
+##             color); "+ink" adds the ink outline, "+metal" a metal finish.
 ##   "keep":   paths of the model's mesh parts that keep drawing (effects
 ##             such as Chorus's sound rings); every other part is hidden.
 ##   "signature": SculptedBody.signature() of the model it was built for.
 
 const DIR := "res://art/voyager_meshes/"
-## Bodies of higher tier skins are in DIR/skins, named by skin id.
 ## Off draws every Voyager from its parts again (comparisons, tests).
 static var enabled := true
 
@@ -78,10 +74,6 @@ var kept_below: PackedByteArray = []
 var kept_base: Array[Transform3D] = []
 var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
-## Every mesh part the model itself is made of, hidden or kept.
-var _own_parts: Array[MeshInstance3D] = []
-## The mesh's own lights ("glow:" and "ghost:"), which go out with the model.
-var lights: Array[StandardMaterial3D] = []
 ## How straight (0..1) an arm is held whatever its angle: node -> share. GunAim
 ## sets it for an arm that aims, so the gun doesn't dip with the elbow.
 var stiff: Dictionary = {}
@@ -158,10 +150,8 @@ static func followed_paths(bones: Array) -> PackedStringArray:
 
 
 ## Swaps the model's parts for its sculpted mesh. Returns null (and changes
-## nothing) when there is no mesh or the model no longer matches it. `was` is
-## the body it takes over from (a skin changing form): the model is in the
-## middle of a pose then, and has more on it than its own parts.
-static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> SculptedBody:
+## nothing) when there is no mesh or the model no longer matches it.
+static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	if not has_mesh(id):
 		return null
 	var mesh: ArrayMesh = load(DIR + id + ".res")
@@ -169,7 +159,7 @@ static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> Sc
 	var roles: PackedStringArray = mesh.get_meta("roles", PackedStringArray())
 	if bones.is_empty() or roles.size() != mesh.get_surface_count():
 		return null
-	if was == null and not matches(mesh.get_meta("signature", ""), m, followed_paths(bones)):
+	if not matches(mesh.get_meta("signature", ""), m, followed_paths(bones)):
 		push_warning("SculptedBody: %s model changed since its mesh was built; rebuild it" % id)
 		return null
 	var sb := SculptedBody.new()
@@ -217,21 +207,14 @@ static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> Sc
 	sb.body.skin = skin
 	for s in roles.size():
 		sb.body.set_surface_override_material(s, material(m, roles[s]))
-		if roles[s].begins_with("glow:") or roles[s].begins_with("ghost:"):
-			sb.lights.append(sb.body.get_surface_override_material(s))
 	sb.skeleton.add_child(sb.body)
 	sb.body.skeleton = NodePath("..")
 	var keep: PackedStringArray = mesh.get_meta("keep", PackedStringArray())
 	var kept: Array[Node] = []
-	if was != null:
-		was.unbend()
-		sb._own_parts = was._own_parts
-	else:
-		sb._own_parts.assign(m.find_children("*", "MeshInstance3D", true, false))
-		sb._own_parts.erase(sb.body)
-	for mi in sb._own_parts:
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		if mi == sb.body:
+			continue
 		if BlendedBody.index_path(m, mi) in keep:
-			(mi as MeshInstance3D).set_layer_mask(1)
 			kept.append(mi)
 			continue
 		# Keep the node (it may drive a bone) but stop drawing it.
@@ -301,18 +284,6 @@ static func material(m: ChampionModel, role: String) -> Material:
 		elif v is Array and idx < v.size():
 			mat = v[idx] as Material
 		shared = true
-	elif base.begins_with("glow:"):
-		mat = DarkRelay.glow_mat(Color(base.substr(5)), ArtDirection.CORE_ENERGY)
-	elif base.begins_with("ghost:"):
-		mat = DarkRelay.glow_mat(Color(Color(base.substr(6)), 0.4), 0.55)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	elif base.begins_with("glass:"):
-		mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(Color(base.substr(6)), 0.2)
-		mat.roughness = 0.15
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		return mat
 	elif base.begins_with("rgb:"):
 		mat = ArtDirection.trim_mat(Color(base.substr(4)))
 		(mat as StandardMaterial3D).metallic = 0.05
@@ -334,8 +305,6 @@ static func material(m: ChampionModel, role: String) -> Material:
 		if "metal" in bits:
 			sm.metallic = 0.3
 			sm.roughness = 0.38
-		if "bright" in bits:
-			sm.albedo_color = Color(sm.albedo_color * 1.25, 1.0)
 		if "ink" in bits and sm.next_pass == null:
 			ArtDirection.add_ink(sm)
 	return sm
