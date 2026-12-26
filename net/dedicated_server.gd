@@ -2625,7 +2625,8 @@ func _pause_for_disconnect(player_name: String) -> void:
 
 func _on_team_eliminated(team: int, by_team: int) -> void:
 	_eliminated_at[team] = Game.match_time
-	Game.story.on_core(Game.match_time, by_team)
+	var credit := _core_credit(team)
+	Game.story.on_core(Game.match_time, credit if credit >= 0 else by_team)
 	Game.story.on_out(Game.match_time, team)
 
 
@@ -4616,16 +4617,22 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 func _cores_credited() -> Array:
 	var cores := [0, 0, 0]
 	for defender in Game.eliminated:
-		var highest := 0.0
-		var credit := -1
-		for t in team_count():
-			var damage: float = _structure_damage[defender].get(t, 0.0)
-			if damage > highest:
-				highest = damage
-				credit = t
+		var credit := _core_credit(defender)
 		if credit >= 0:
 			cores[credit] += 1
 	return cores
+
+
+## The team that did the most damage to `defender`'s buildings, or -1.
+func _core_credit(defender: int) -> int:
+	var highest := 0.0
+	var credit := -1
+	for t in team_count():
+		var damage: float = _structure_damage[defender].get(t, 0.0)
+		if damage > highest:
+			highest = damage
+			credit = t
+	return credit
 
 
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and

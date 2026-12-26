@@ -19,14 +19,19 @@ static func size_for(n: int) -> Vector2:
 
 ## "UPPER FINAL · GAME 2 · BEST OF 3", or "" for a single unnamed game.
 func label_text() -> String:
+	return label().to_upper()
+
+
+## The same as it was typed: "Upper Final · Game 2 · Best Of 3".
+func label() -> String:
 	var parts := PackedStringArray()
 	if match_label != "" and match_label != "Match":
 		parts.append(match_label)
 	var series := int(comp.get("series", 1))
 	if series > 1:
 		parts.append("Game %d" % mini(int(comp.get("games", 0)) + 1, series))
-		parts.append("Best of %d" % series)
-	return " · ".join(parts).to_upper()
+		parts.append("Best Of %d" % series)
+	return " · ".join(parts)
 
 
 func _draw() -> void:

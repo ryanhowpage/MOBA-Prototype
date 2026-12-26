@@ -63,6 +63,12 @@ func _leads() -> void:
 	var lines := SpectatorHud.leads(history, [0, 1, 2], [-1, -1, 20])
 	_check(lines[2] == [0.0, -300.0, -300.0], "a team that is out has no line from then on (%s)" % [lines])
 	_check(lines[0] == [0.0, 300.0, 300.0, 200.0] and lines[1] == [0.0, 0.0, 0.0, -200.0], "and the other two are compared with each other")
+	_check(SpectatorHud.leads(history.slice(3), [0, 1, 2], [-1, -1, 20])[2].is_empty(), "nor any at all for whoever joins after that")
+	var bar := BroadcastBar.new()
+	bar.match_label = "Delta Cup US1"
+	bar.comp = {"series": 3, "games": 1}
+	_check(bar.label() == "Delta Cup US1 · Game 2 · Best Of 3" and bar.label_text() == "DELTA CUP US1 · GAME 2 · BEST OF 3", "a match's name stays as it was typed")
+	bar.free()
 	_check(SpectatorHud.leads(history, [0, 1, 2])[2].size() == 4 and SpectatorHud.leads(history, [0, 1])[0][-1] == 400.0, "nothing else changes")
 
 
@@ -181,6 +187,7 @@ func _following() -> void:
 	var voided: Dictionary = _pages.start
 	feed.take(voided)
 	_check(feed.last_done == "", "a voided result isn't kept")
+	_check(not EventFeed.usable({"standings": [1], "rounds": [], "bracket": {}}), "another kind of page isn't taken for one")
 	feed._on_page(HTTPRequest.RESULT_SUCCESS, 200, [], "[1]".to_utf8_buffer())
 	_check(feed.has_event() and "stopped answering" in feed.note, "a broken answer keeps the last results")
 

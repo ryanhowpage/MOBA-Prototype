@@ -236,7 +236,9 @@ func _gold() -> void:
 		_area(pts[teams[0]], mid, Game.team_color(teams[0]), Game.team_color(teams[1]))
 	draw_line(Vector2(plot.position.x, mid), Vector2(plot.end.x, mid), DarkRelay.TEXT_2, 1.0)
 	for t in lines:
-		draw_polyline(pts[t], DarkRelay.TRUE_TEXT if teams.size() == 2 else Game.team_color(t), 3.0, true)
+		# None yet for a team that went out before this client's first sample.
+		if pts[t].size() > 1:
+			draw_polyline(pts[t], DarkRelay.TRUE_TEXT if teams.size() == 2 else Game.team_color(t), 3.0, true)
 	_moments(plot, mid, lines, history, place, teams)
 	_gold_side(lines, history, teams)
 

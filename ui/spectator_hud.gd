@@ -339,7 +339,7 @@ func _place_stream() -> void:
 		_stream_on = _app or StreamBar.wanted(c)
 	if _stream is BroadcastBar and _post_game == null:
 		# The series moves on to its next game with the result.
-		_match_label = _stream.label_text().capitalize()
+		_match_label = _stream.label()
 	# The Tab scoreboard and the post-game screen go over the bar.
 	_stream.visible = _stream_on and not _scores.is_visible_in_tree() and _post_game == null
 	var drop := 0.0
@@ -697,11 +697,10 @@ func _draw_graph() -> void:
 			col = Game.team_color(teams[0]) if vals[-1] >= 0.0 else Game.team_color(teams[1])
 		if pts.size() > 1:
 			_graph.draw_polyline(pts, col, 2.0, true)
-	var now: float = lines[lines.keys()[0]][-1]
-	var lead_text := ""
 	if teams.size() == 2:
+		var now: float = lines[teams[0]][-1]
 		var ahead: int = teams[0] if now >= 0.0 else teams[1]
-		lead_text = "%s +%s" % [Game.team_name(ahead), Scoreboard.fmt_gold(int(absf(now)))]
+		var lead_text := "%s +%s" % [Game.team_name(ahead), Scoreboard.fmt_gold(int(absf(now)))]
 		_graph.draw_string(font, Vector2(GRAPH_SIZE.x - 232, 20), lead_text, HORIZONTAL_ALIGNMENT_RIGHT, 220, 13,
 			Game.team_color(ahead).lightened(0.25))
 	_graph.draw_string(font, Vector2(plot.end.x - 120, plot.end.y + 10), "±%s" % Scoreboard.fmt_gold(int(peak)),

@@ -148,7 +148,8 @@ func take(page: Dictionary) -> void:
 
 
 static func usable(page: Variant) -> bool:
-	return page is Dictionary and page.get("standings") is Array and page.get("rounds") is Array and page.get("bracket") is Dictionary
+	return page is Dictionary and page.get("standings") is Array and page.get("rounds") is Array and page.get("bracket") is Dictionary \
+			and page.standings.all(func(r: Variant) -> bool: return r is Dictionary and r.has("name") and r.has("points"))
 
 
 ## Whether there are results to show.
