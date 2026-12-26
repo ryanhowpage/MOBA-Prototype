@@ -187,7 +187,7 @@ func _make() -> void:
 		var held: Variant = _model.get(name)
 		for f: MeshInstance3D in (held if held is Array else [held]):
 			if _model.voyager_id == "strafe":
-				f.mesh = StrafeGuns.flash_mesh(name == "_flash_r", _guns[0].radius_at(1.0) / f.scale.x)
+				f.mesh = StrafeGuns.flash_mesh(name == "_flash_r", _guns[0].radius_at(1.0) / f.scale.x, _model.skin_id)
 				f.material_override = StrafeGuns.flash_mat()
 				continue
 			# The mesh, not the node: SculptedBody places the node itself.

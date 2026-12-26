@@ -79,7 +79,7 @@ func _ready() -> void:
 		_visual = EpochFx.attack_bolt(self)
 		if AbilityFx.enabled():
 			_rec = AttackFx.look(source)
-			FxKit.of(_rec.key).bolt(_visual, _rec, source)
+			FxKit.for_rec(_rec).bolt(_visual, _rec, source)
 			GunShots.from_muzzle(self, _visual, source)
 		return
 	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).

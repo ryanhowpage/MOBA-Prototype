@@ -22,6 +22,10 @@ func warm_extra(target: Node3D, rec: Dictionary) -> void:
 	SkinKit.painting = null
 
 
+func model(thing: String, team_col: Color, rec: Dictionary) -> Node3D:
+	return kit.model(thing, team_col, rec)
+
+
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	SkinKit.painting = skin
 	kit.cast(root, rec, sc)
@@ -145,6 +149,20 @@ func trail(zone, root: Node3D, rec: Dictionary) -> bool:
 func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 	SkinKit.painting = skin
 	var whole := kit.struck(ev, u, target, root, rec)
+	SkinKit.painting = null
+	return whole
+
+
+func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = skin
+	var whole := kit.leaves(root, rec, sc)
+	SkinKit.painting = null
+	return whole
+
+
+func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
+	SkinKit.painting = skin
+	var whole := kit.dies(root, rec, sc)
 	SkinKit.painting = null
 	return whole
 

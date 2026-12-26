@@ -7,9 +7,9 @@ extends Node3D
 ## Exits 1 on any failure.
 
 const DIR := "res://audio/sfx/skins/"
-## Sounds a skin can add to a Voyager that has none: most passives are quiet, and
-## only a Flagship hums on its own.
-const EXTRA := ["passive", "loop"]
+## Sounds a skin can add to a Voyager that has none (or keeps it elsewhere):
+## most passives are quiet, and Quasar's charges and most hums are a skin's own.
+const EXTRA := ["attack", "hit", "loop", "passive", "passive_feed_core"]
 
 var _failures := 0
 
@@ -36,7 +36,7 @@ func _ready() -> void:
 			parts.resize(parts.size() - 1)
 		var slot := "_".join(parts)
 		var id: String = VoyagerSkins.catalog()[skin].voyager
-		_check(slot == "attack" or slot in EXTRA or ResourceLoader.exists("res://audio/sfx/champions/%s_%s.wav" % [id, slot]), "%s stands in for one of %s's sounds" % [name, id])
+		_check(slot in EXTRA or ResourceLoader.exists("res://audio/sfx/champions/%s_%s.wav" % [id, slot]), "%s stands in for one of %s's sounds" % [name, id])
 		if not slots.has(skin):
 			slots[skin] = {}
 		slots[skin][slot] = true
@@ -63,6 +63,7 @@ func _plays(skin: String, slots: Array) -> void:
 			if want == "":
 				continue
 			_check(Audio.champion_sound(c, slot) == want, "form %d plays %s" % [form, want])
+			_check(Audio._ability_part("%s:%s" % [id, slot], "", c) == want, "form %d's builds and marks play %s" % [form, want])
 			_check(not Audio.champion_sound(foe, slot).begins_with("skins/"), "the foe in no skin keeps its own " + slot)
 			var part := slot.get_slice("_", 1)
 			if part in ["land", "impact", "stun", "heal", "trail"]:
