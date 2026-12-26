@@ -167,13 +167,14 @@ def trunk(s):
     # Anchor chain over the right shoulder to the left hip and back.
     w = s.on("_wrap", like="torso")
     loop = [(-.150, .735, .030), (-.090, .640, .205), (.030, .480, .240), (.140, .330, .200), (.205, .250, .040), (.150, .300, -.150), (.020, .440, -.235), (-.100, .600, -.215), (-.150, .735, -.060), (-.150, .735, .030)]
-    w.add(o.chain(loop, .058, .034, .0115, 5, 7, 3, lambda p: Vector((p.x, (p.y - .5) * .6, p.z))), o.rusty(2.0))
+    w.add(o.chain(loop, .058, .034, .0115, 5, 6, 3, lambda p: Vector((p.x, (p.y - .5) * .6, p.z))), o.rusty(2.0))
     s.light("torso", (0, .235, -.150), .15)
     # Hoops of team light seen from every side: round the hips, the neck and both arms.
-    s.band("torso", (0, .190, 0), .165, (1, .85), thick=.022)
-    s.band("torso", (0, .735, -.010), .175, (1, .85), thick=.022)
+    # (Drawn by hand, not with s.band: his bones leave few triangles over.)
+    for y, z, r in ((.190, 0, .165), (.735, -.010, .175)):
+        t.add(vm.torus(r, .022, 16, 4), "team", tr(0, y, z) @ vm.scl(1, 1, .85))
     for name in ("arm_l", "arm_r"):
-        s.band(name, (0, -.120, 0), .078, thick=.018)
+        s.on(name).add(vm.torus(.078, .018, 14, 4), "team", local=tr(0, -.120, 0))
 
 
 def tail(s):
