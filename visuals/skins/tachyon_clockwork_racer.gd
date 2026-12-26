@@ -8,3 +8,4 @@ func _init() -> void:
 	moments = ["arcs", "blink", "short"]
 	stuff = ["metal", "cog"]
 	body_fx = {}
+	colors = {"Q": ["FFCB4A", "FFF0D0"], "W": ["FFC63A", "FFF0B0"], "E": ["FFD86A", "FFFFFF"], "R": ["FFCB4A", "FFEFB0"], "passive": ["FFD870", "FFFFFF"]}
