@@ -260,10 +260,11 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## The heap, the hat and the two eyes are the model's own. This is the cloud
 ## she went down in, and the draft that takes the rest of her.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, 0.55, func() -> void:
+	# She is in the soot at 0.85 s, and her eyes go out under the hat by 1.55 s.
+	MomentKit.later(root, 0.82, func() -> void:
 		FireRock.soot(root, PuffFx.ring(12, 0.5 * sc, 0.9 * sc, 1.8, 0.4), 1.0, 0.6)
 		FireRock.embers(root, 12, 0.5 * sc))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, FireRock.SETTLED + 0.05, func() -> void:
 		_flue(root, Vector3(0, 0.3 * sc, 0), 0.8 * sc, 1.2, 8)
 		FireRock.soot(root, PuffFx.ring(9, 0.45 * sc, 0.7 * sc, 0.8, 0.3), 1.1, 0.55))
 	return true

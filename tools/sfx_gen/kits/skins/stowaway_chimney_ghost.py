@@ -137,7 +137,7 @@ def chimney_bursts(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Two coughs, a shrug, and she falls straight down into soot at 0.9 s; the hat lands on top, and the last ember goes out.
+    # A cough, a shrug, and she drops straight down into soot by 0.88 s; the hat lands on top at 1.15 s, and the last ember goes out at 1.45 s.
     heap = mix(puff(r, 0.6, 0.7) * 1.8, thud(0.35, 130, 48, 0.09), brush(r, 0.3, 1600, 500) * 0.6)
     hat = mix(strike(r, "wood", 210, 0.16, 0.35, 1.4), thud(0.12, 170, 80, 0.03))
-    return room(r, mix(at(cough(r, 1.0), 0.06) * 0.7, at(cough(r, 0.94), 0.24) * 0.6, at(flue(r, 0.6, glide(0.6, 300, 140)), 0.4) * 0.6, at(heap, 0.9) * 1.4, at(hat, 1.18) * 0.8, at(strike(r, "wood", 250, 0.1, 0.3, 1.2), 1.31) * 0.35, at(gas(r, 0.35, 3400, 0.9, [(0, 0.8), (0.35, 0)]), 1.45) * 0.3), "deck")
+    return room(r, mix(at(cough(r, 1.0), 0.06) * 0.7, at(cough(r, 0.94), 0.24) * 0.6, at(flue(r, 0.42, glide(0.42, 300, 140)), 0.5) * 0.6, at(heap, 0.88) * 1.4, at(hat, 1.15) * 0.8, at(strike(r, "wood", 250, 0.1, 0.3, 1.2), 1.24) * 0.3, at(gas(r, 0.3, 3400, 0.9, [(0, 0.8), (0.3, 0)]), 1.43) * 0.3), "deck")
