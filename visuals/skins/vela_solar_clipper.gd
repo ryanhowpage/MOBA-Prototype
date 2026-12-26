@@ -9,6 +9,7 @@ const DAWN := ["F08AC0", "FFC874", "FFFFFF"]
 func _init() -> void:
 	glow = "FFD98A"
 	forms = 3
+	tones = ["FFC24E", "FFE6A8"]
 	colors = {
 		"passive": ["FFC04A", "FFF2CC"],
 		"Q": ["FFC858", "FFFFFF"],

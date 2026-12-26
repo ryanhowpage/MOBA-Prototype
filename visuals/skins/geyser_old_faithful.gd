@@ -10,6 +10,7 @@ const PUFFS := ["_puffs[0]", "_puffs[1]", "_puffs[2]", "_puffs[3]", "_puffs[4]",
 func _init() -> void:
 	glow = "8CEBFF"
 	forms = 3
+	tones = ["48BEEA", "BFF2FA"]
 	colors = {
 		"passive": ["5CC8EC", "F2D48A"],
 		"Q": ["48BEEA", "E4FAFF"],
