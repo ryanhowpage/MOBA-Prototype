@@ -227,7 +227,7 @@ func _core_towers() -> void:
 	var defender = _champs(Game.TEAM_RED)[0]
 	_place(defender, ruin.global_position + Vector3(1, 0, 0))
 	defender.gold += 5000
-	ruin._finish_recapture(defender)
+	ruin._finish_recapture(defender, null)
 	await _frames(3)
 	_check(ruin.has_tower(), "red brings its core tower back")
 	_check(not core.targetable, "a core tower its own team recaptured guards the core again")

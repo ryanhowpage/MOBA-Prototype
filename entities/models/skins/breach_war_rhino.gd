@@ -161,7 +161,7 @@ func _topple(tower: Node3D, side: float, t: float) -> void:
 	var centre := Vector3(side * (0.51 + 0.58 * ease01(t)), 1.32 - 1.11 * drop + 0.12 * bounce, 0.32 + 0.46 * t)
 	centre = (start * pivot_at).lerp(centre, release)
 	var spin := Basis(Vector3.RIGHT, 4.8 * ease01(t)) * Basis(Vector3.BACK, -side * PI * 0.5)
-	var turn := start.basis.orthonormalized().slerp(spin, release)
+	var turn := start.basis.slerp(spin, release)
 	tower.transform = chest.affine_inverse() * Transform3D(turn, centre - turn * pivot_at)
 
 

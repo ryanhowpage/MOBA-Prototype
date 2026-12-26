@@ -96,7 +96,7 @@ func _recall_pose(w: float) -> void:
 	var shake := sin(t * 28.0) * bow * (1.0 - tip)
 	var depth := 0.72 - 0.13 * bow - 0.98 * dive - 1.04 * tip
 	hips.position = hips.position.lerp(Vector3(0.024 * shake, depth, -0.54 * bow * (1.0 - dive)).rotated(Vector3.UP, yaw), w)
-	hips.basis = hips.basis.orthonormalized().slerp(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, roll), w)
+	hips.basis = hips.basis.slerp(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, roll), w)
 	torso.rotation = torso.rotation.lerp(Vector3(0.55 * bow - 0.46 * dive, 0, 0.04 * shake), w)
 	head.rotation = head.rotation.lerp(Vector3(0.77 * bow - 0.41 * dive, 0, 0), w)
 	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.35 * bow, 0, 0.17 * (1.0 - dive)), w)
