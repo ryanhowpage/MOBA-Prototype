@@ -217,28 +217,35 @@ func dash(u, rec: Dictionary) -> bool:
 
 # --------------------------------------------------------- leaving and dying
 
-## He has gone straight up the way he came: the streak he left, and the
-## pebbles that didn't keep up falling back into the crater.
+## He has shot up the way he came, pebbles and all (the model's own recall):
+## crust stands where the deck cracked under him, and dust rolls out.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
 	RayFx.light(root, PINK, [RayFx.column(Vector3.ZERO, 0.9 * sc, 7.0)], 0.7, {"floor": 1.4 * sc, "flow": 9.0, "tip": 0.7})
-	Wild.scatter(root, _lump(1), 9, Vector3(0, 2.6, 0) * sc, 1.1, 1.0, 0.24 * sc, 1.2)
 	Wild.stand(root, _crust(), Wild.ring(9, 1.0 * sc, Vector3.ONE * 0.42 * sc, 0.8), 1.1, {}, 0.0, 0.1)
 	_ring_out(root, 1.5 * sc, 0.12, 0.7, 0.28)
 	_dust(root, 12, 0.7 * sc, 1.0 * sc, 2.4, 0.4, 0.9)
 	return true
 
 
-## Splinters as the crystal goes dark. The heap he fell into settles, and one
-## pebble, still lit, rolls out of it and stops.
+## Splinters as the crystal goes dark at 0.35 s, and dust when his weight comes
+## down at 1.1. The rocks lie where they dropped (the model's own death), and
+## the pebble that rolled out stays after them, still lit.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	Wild.scatter(root, _shard(), 8, Vector3(0, 1.3, 0) * sc, 1.6, 1.6, 0.34 * sc, 0.8)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Wild.scatter(root, _lump(2), 9, Vector3(0, 0.3, 0), 1.0, 1.0, 0.36 * sc, 1.3)
-		_dust(root, 11, 0.7 * sc, 0.9 * sc, 1.3, 0.3, 0.9)
-		PropFx.play(root, _lump(0), 1, 1.6, 3.0, func(_i: int, t: float) -> Transform3D:
-			var k := 1.0 - pow(1.0 - clampf(t / 0.9, 0.0, 1.0), 2.0)
-			return Transform3D(Basis(Vector3.RIGHT, 6.0 * k) * Basis.from_scale(Vector3.ONE * 0.26 * sc * minf(1.0, (1.6 - t) / 0.3)), Vector3(0.25, 0.12, 0.5 + 0.8 * k) * sc))
+	var body := Wild.body(root)
+	Wild.scatter(root, _shard(), 8, Vector3(0, 1.3, 0) * sc, 1.4, 1.4, 0.26 * sc, 0.7, 0.33)
+	MomentKit.later(root, 1.1, func() -> void:
+		_own()
+		_dust(root, 11, 0.7 * sc, 0.8 * sc, 1.5, 0.3, 0.8))
+	var at := [Vector3.ZERO]
+	MomentKit.later(root, Wild.SETTLED, func() -> void:
+		_own()
+		at[0] = Wild.lies(root, body, func(m) -> Node3D: return m._pebbles[2], Transform3D(Basis.IDENTITY, Vector3(1.1, 0.07, 0.8) * sc)).origin
+		_dust(root, 11, 0.6 * sc, 0.9 * sc, 1.0, 0.4, 0.9)
 		_ring_out(root, 1.1 * sc, 0.1, 0.9, 0.14))
+	MomentKit.later(root, Wild.GONE, func() -> void:
+		_own()
+		PropFx.play(root, _lump(0), 1, 1.15, 3.0, func(_i: int, t: float) -> Transform3D:
+			return Transform3D(Basis.from_scale(Vector3.ONE * 0.22 * sc * clampf((1.15 - t) / 0.3, 0.001, 1.0)), at[0])))
 	return true

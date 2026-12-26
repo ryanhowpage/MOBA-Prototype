@@ -56,7 +56,7 @@ def pollinate(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The leaves dry and curl, Bloom's knees go at 0.6 s, the big trap slaps down at 1.27 s, and one shoot pops up.
-    dry = scatter(r, 0.9, [(0, 20), (0.9, 45)], lambda q: strike(q, "wood", q.uniform(900, 2300), 0.04, 0.9, 0.5), [(0, 0.4), (0.9, 1)], 0.4) * 0.5
-    return room(r, mix(creep(r, 1.1, 130, 36) * 0.8, leaves(r, 0.9, [(0, 0.8), (0.9, 0.3)]) * 0.5, dry, at(thud(0.22, 135, 60, 0.06), 0.6) * 0.7,
-                       at(mix(jaws(r, 1.9) * 1.1, thud(0.4, 118, 44, 0.11), leaves(r, 0.3)), 1.27), at(mix(squelch(r, 0.06, 760), sap(r, 659.0, 0.22)), 1.74) * 0.3), "deck")
+    # The leaves dry and curl from 0.1 s, Bloom sinks from 0.4 and is folded on the deck at 1.0; the shoot is up at 1.35 and its jaws pop open at 1.5.
+    dry = scatter(r, 0.8, [(0, 25), (0.8, 45)], lambda q: strike(q, "wood", q.uniform(900, 2300), 0.04, 0.9, 0.5), [(0, 0.4), (0.7, 1), (0.8, 0.3)], 0.4) * 0.5
+    return room(r, mix(creep(r, 1.0, 130, 36) * 0.8, leaves(r, 0.9, [(0, 0.8), (0.9, 0.4)]) * 0.5, dry,
+                       at(mix(jaws(r, 1.9) * 0.9, thud(0.4, 118, 44, 0.11), leaves(r, 0.3)), 1.0), at(creep(r, 0.3, 90, 220), 1.08) * 0.25, at(mix(squelch(r, 0.06, 760), sap(r, 659.0, 0.22)), 1.5) * 0.35), "deck")

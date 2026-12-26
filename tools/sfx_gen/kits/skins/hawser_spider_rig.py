@@ -75,7 +75,8 @@ def tip_weight(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The feet scrabble and slow, the wire sags, the hook drops at 0.85 s, and she curls up at 1.3 s on one last note.
-    scr = feet(r, 0.75, 20, 1500, [(0, 1), (0.75, 0.25)])
-    down = mix(thud(0.36, 126, 46, 0.1) * 1.1, strike(r, "plate", 200, 0.3, 0.5, 0.35), cloth(r, 0.25, 0.8), feet(r, 0.1, 60, 1300) * 0.5)
-    return room(r, mix(scr * 0.6, wire(r, TOP, 0.8, 0.5, 0.6) * 0.8, at(fang(r, 480), 0.85), at(fang(r, 500), 0.97) * 0.35, at(down, 1.3), at(wire(r, LOW, 0.6, 0.94, 0.6), 1.38) * 0.5), "deck")
+    # She drops on her thread and it catches her at 0.55 s, creaks as she turns, lowers her to the deck at 1.4, and lets go at 1.5.
+    down = mix(thud(0.36, 126, 46, 0.1) * 1.0, strike(r, "plate", 200, 0.3, 0.5, 0.35), cloth(r, 0.25, 0.8), feet(r, 0.1, 60, 1300) * 0.5)
+    turn = groan(r, 0.7, glide(0.7, 95, 60), 0.6, [(0, 0.6), (0.3, 1), (0.7, 0.2)], (520, 1150, 2300))
+    return room(r, mix(feet(r, 0.4, 26, 1500, [(0, 1), (0.4, 0.3)]) * 0.6, at(fling(r, 0.28, 2600, 0.8), 0.22) * 0.7, at(mix(snap(r, MID, 1.5), wire(r, LOW, 0.8, 0.9, 0.7) * 0.7), 0.53) * 0.8, at(turn, 0.68) * 0.4,
+                       at(wire(r, MID, 0.45, 0.6, 0.4), 1.0) * 0.35, at(down, 1.4) * 1.2, at(wire(r, TOP, 0.5, 0.5, 0.7), 1.5) * 0.5), "deck")

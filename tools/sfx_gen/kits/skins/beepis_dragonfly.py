@@ -81,10 +81,10 @@ def second_shot(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The hum stutters and sinks, the wings fold, and he touches down like a leaf at 1.1 s.
-    d = 1.1
+    # The hum stutters and sinks, the wings fold, and he touches down like a leaf at 1.2 s; the last wing folds at 1.5.
+    d = 1.2
     f = line(d, (0, 140), (0.4, 105), (d, 44))
     limp = wings(r, d, f, [(0, 0.8), (0.3, 0.9), (0.36, 0.2), (0.5, 0.8), (0.58, 0.15), (0.72, 0.6), (d, 0)], 1.2)
     calls = mix(*[at(click(r, q), t) for q, t in ((2800, 0.2), (2100, 0.46), (1500, 0.78))])
     down = mix(thud(0.32, 128, 50, 0.085) * 1.1, strike(r, "plate", 300, 0.3, 0.6, 0.3) * 0.6, strike(r, "wood", 380, 0.1, 0.7, 0.8) * 0.5, leaves(r, 0.25) * 0.5)
-    return room(r, mix(limp, calls * 0.6, at(down, 1.08), at(ripple(r, 0.45, 494.0), 1.16) * 0.25), "deck")
+    return room(r, mix(limp * 0.75, calls * 0.6, at(down, 1.18) * 1.2, at(mix(leaves(r, 0.16), click(r, 1500) * 0.6), 1.42) * 0.5, at(ripple(r, 0.45, 494.0), 1.24) * 0.25), "deck")

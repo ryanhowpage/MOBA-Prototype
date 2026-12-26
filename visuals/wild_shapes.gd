@@ -195,6 +195,34 @@ static func flower_mesh() -> ArrayMesh:
 		flower(st, Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, 0.9, 0)), 0.36, Color("8A3AD8", 0.25), Color("E0B8FF", 0.6)))
 
 
+## Seconds after death when these bodies have settled, and when they hide
+## (Champion keeps them drawn for ChampionModel.DEATH_TIME + 0.15).
+const SETTLED := 1.55
+const GONE := 1.74
+
+
+## The model of the Voyager dying under `root` (VoyagerMoments.death), to ask
+## where its parts lie later: a weak one, since a respawn may free it first.
+## It holds nothing when only the effect is played.
+static func body(root: Node3D) -> WeakRef:
+	for n in root.get_children():
+		if n is VoyagerMoments.BodyWatch and is_instance_valid(n.c):
+			return weakref(n.c.model)
+	return weakref(null)
+
+
+## Where `part` (a function from the model to one of its nodes) of body `who`
+## is now, seen from `root`, so what is left of it goes on from there. Without
+## a body it is `other`. Ask for its own parts by SETTLED: at GONE the model
+## may stand in its idle pose again, and only its props are still in place.
+static func lies(root: Node3D, who: WeakRef, part: Callable, other: Transform3D) -> Transform3D:
+	var m = who.get_ref()
+	if m == null or not m.is_inside_tree() or not root.is_inside_tree():
+		return other
+	var node: Node3D = part.call(m)
+	return root.global_transform.affine_inverse() * node.global_transform if node != null else other
+
+
 ## Stands `pieces` ([Transform3D, delay]) of `mesh` up from their feet: each
 ## shoots up with a little spring, sways and draws back in before `life` is up.
 static func stand(root: Node3D, mesh: Mesh, pieces: Array, life: float, look := {}, sway := 0.05, rise := 0.16) -> PropFx.Props:

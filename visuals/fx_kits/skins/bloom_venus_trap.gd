@@ -173,32 +173,41 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 # --------------------------------------------------------- leaving and dying
 
-## The trap has just gone down into its hole: loose soil, leaves settling and
-## sap still glowing in the ring it left.
+## The great trap has shut over Bloom and lifted off (the model's own recall):
+## its leaves, pink petals and sap come down from where it was.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
 	_soil(root, 14, 0.7 * sc, 0.9)
-	Wild.scatter(root, Wild.leaf_mesh(), 12, Vector3(0, 0.2, 0), 2.0, 4.2, 0.34 * sc, 1.1)
+	Wild.scatter(root, Wild.leaf_mesh(), 12, Vector3(0, 1.2, 0) * sc, 1.8, 2.4, 0.34 * sc, 1.1)
 	Wild.fall(root, Wild.leaf_mesh("pink"), 8, 0.7 * sc, 2.0 * sc, 1.3, 0.26 * sc, 0.4)
-	_drops(root, Vector3(0, 0.2, 0), 18, 2.0, 4.5)
+	_drops(root, Vector3(0, 1.0, 0) * sc, 18, 2.0, 3.0)
 	StrandFx.up(root, StrandFx.hoop(), SAP, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.15 * sc), Vector3(0, 0.08, 0)), 0.0, 0.24]], 1.1, {"swell": Vector2(1.2, 0.5), "taper": 0.0, "wisp": 0.4})
 	return true
 
 
-## The wilted leaves let go. Where the body was, the new shoot (the model's
-## own) keeps standing a while with its two jaws open, tastes the air and shuts.
+## The wilted leaves let go. Once Bloom is gone the new shoot (the model's own)
+## stays, settles on the deck with its jaws open, tastes the air and shuts.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
+	var body := Wild.body(root)
 	Wild.fall(root, Wild.leaf_mesh("amber"), 9, 0.7 * sc, 1.7 * sc, 1.5, 0.28 * sc, 0.35)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, Wild.SETTLED, func() -> void:
+		_own()
+		_soil(root, 8, 0.4 * sc, 0.5))
+	MomentKit.later(root, Wild.GONE, func() -> void:
+		_own()
+		var from := Wild.lies(root, body, func(m) -> Node3D: return m.props["shoot"], Transform3D(Basis.from_scale(Vector3.ONE * 1.42 * sc), Vector3(0, 0.24, 0.2) * sc))
+		var life := 1.1
+		var at := func(t: float) -> Transform3D:
+			var x := from
+			x.origin.y = lerpf(from.origin.y, 0.02, smoothstep(0.0, 0.25, t))
+			return x.scaled_local(Vector3.ONE * clampf((life - t) / 0.25, 0.001, 1.0))
 		var stalk := PropFx.made("wild_shoot_foot", func(st: SurfaceTool) -> void: preload("res://visuals/skin_props/bloom_venus_trap.gd")._foot(st, false))
-		PropFx.play(root, stalk, 1, 1.5, 1.0, func(_i: int, t: float) -> Transform3D: return Transform3D(Basis.from_scale(Vector3.ONE * minf(1.0, (1.5 - t) / 0.3)), Vector3.ZERO))
+		PropFx.play(root, stalk, 1, life, 1.5, func(_i: int, t: float) -> Transform3D: return at.call(t))
 		for side: float in [1.0, -1.0]:
 			var jaw := PropFx.made("wild_shoot_%d" % side, func(st: SurfaceTool) -> void: Wild.trap_half(st, side, 0.13, 0.1625))
-			PropFx.play(root, jaw, 1, 1.5, 1.0, func(_i: int, t: float) -> Transform3D:
-				var k := minf(1.0, (1.5 - t) / 0.3)
-				return Transform3D(Basis(Vector3.BACK, -side * (1.0 - smoothstep(0.7, 0.78, t))) * Basis.from_scale(Vector3.ONE * k), Vector3(0, 0.17 * k, 0)))
-		_soil(root, 8, 0.4 * sc, 0.5)
+			PropFx.play(root, jaw, 1, life, 1.5, func(_i: int, t: float) -> Transform3D:
+				return at.call(t) * Transform3D(Basis(Vector3.BACK, -side * 0.97 * (1.0 - smoothstep(0.55, 0.63, t))), Vector3(0, 0.17, 0)))
 		_drops(root, Vector3(0, 0.2, 0), 10, 1.2, 2.0)
-		StrandFx.up(root, StrandFx.hoop(), SAP, [[Transform3D(Basis.from_scale(Vector3.ONE * 0.8 * sc), Vector3(0, 0.08, 0)), 0.0, 0.16]], 1.0, {"swell": Vector2(0.2, 1.0), "taper": 0.0}))
+		StrandFx.up(root, StrandFx.hoop(), SAP, [[Transform3D(Basis.from_scale(Vector3.ONE * 0.8 * sc), Vector3(0, 0.08, 0)), 0.0, 0.16]], 0.9, {"swell": Vector2(0.2, 1.0), "taper": 0.0}))
 	return true

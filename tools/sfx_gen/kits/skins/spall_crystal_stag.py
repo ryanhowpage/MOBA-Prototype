@@ -65,6 +65,8 @@ def mother_lode_land(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Two failing steps, he lies down at 1.0 s, and the antlers crack off and chime away one by one.
-    drop = mix(*[at(mix(strike(r, "glass", f, 0.5, 0.7, 0.2, 0.004), click(r, 1900) * 0.3), 1.12 + 0.13 * i + 0.02 * i * i) * (0.75 - 0.1 * i) for i, f in enumerate(ANTLERS[::-1])])
-    return room(r, mix(canter(r, [(0.08, 0.8), (0.34, 0.6)], 1.1), leaves(r, 0.8, [(0, 0.2), (0.8, 0.7)]) * 0.4, at(mix(thud(0.4, 125, 46, 0.1) * 1.2, ice_crack(r, 0.2, 900, 1.2, 8), cloth(r, 0.25, 1.0), leaves(r, 0.3)), 0.99), drop * 0.8), "deck")
+    # His front legs fold at 0.35 s, the rifle drops at 0.5, his head is down at 1.0; the antlers crack loose at 0.9, drop at 1.26 and 1.35, and flowers open by 1.5.
+    rifle = mix(strike(r, "iron", 280, 0.3, 0.9, 0.25), strike(r, "wood", 420, 0.1, 0.8, 0.8) * 0.5, thud(0.12, 170, 85, 0.03) * 0.6)
+    horn = lambda i: mix(strike(r, "glass", ANTLERS[4 - 2 * i], 0.6, 0.8, 0.22, 0.004), strike(r, "glass", ANTLERS[3 - 2 * i], 0.5, 0.7, 0.18, 0.004) * 0.6, thud(0.1, 210, 110, 0.025) * 0.5)
+    return room(r, mix(canter(r, [(0.2, 0.7), (0.38, 0.8)], 1.1), leaves(r, 0.8, [(0, 0.2), (0.8, 0.7)]) * 0.4, at(rifle, 0.5) * 0.6, at(ice_crack(r, 0.16, 1200, 1.1, 8), 0.88) * 0.6,
+                       at(mix(thud(0.4, 125, 46, 0.1) * 1.2, cloth(r, 0.25, 1.0), leaves(r, 0.3)), 1.0), at(horn(0), 1.26) * 0.7, at(horn(1), 1.35) * 0.6, at(chimes(r, ANTLERS[2:], 0.05, 0.4, 0.15), 1.5) * 0.2), "deck")
