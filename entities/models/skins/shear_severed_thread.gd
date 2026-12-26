@@ -155,16 +155,19 @@ func _death_extra(d: float) -> void:
 	var drop := ease01((d - 0.28) / 0.22)
 	var slack := ease01((d - 0.38) / 0.24)
 	var knees := ease01((d - 0.48) / 0.31)
-	var fade := ease01((d - 0.66) / 0.28)
-	hips.position = Vector3(0, hip_height - 0.59 * knees - 0.39 * fade, 0)
+	var fold := ease01((d - 0.66) / 0.28)
+	hips.position = Vector3(0, hip_height - 0.59 * knees - 0.13 * fold, -0.18 * fold)
 	hips.rotation = Vector3.ZERO
-	hips.scale = Vector3.ONE * (1.0 - 0.999 * fade)
-	torso.rotation = Vector3(0.17 * look + 0.89 * knees, 0, 0.14 * drop)
-	head.rotation = Vector3(-0.29 + 0.56 * look + 0.62 * drop, 0.44 * look, 0.14 * drop)
-	arm_l.rotation = Vector3(-2.24 + 0.87 * look + 1.34 * slack - 0.75 * knees, -0.21 * look, 0.18)
-	arm_r.rotation = Vector3(-0.94 + 0.89 * slack - 0.87 * knees, -0.52, -0.21)
-	leg_l.rotation = Vector3(1.19 * knees, 0, 0.24 * knees)
-	leg_r.rotation = Vector3(1.19 * knees, 0, -0.24 * knees)
+	hips.scale = Vector3.ONE
+	# The saw sparks live on the model root, outside the falling rig.
+	for spark in _sparks:
+		spark.scale *= 1.0 - slack
+	torso.rotation = Vector3(0.17 * look + 0.89 * knees + 0.59 * fold, -0.21 * fold, 0.14 * drop)
+	head.rotation = Vector3(-0.29 + 0.56 * look + 0.62 * drop - 0.58 * fold, 0.44 * look + 0.63 * fold, 0.14 * drop)
+	arm_l.rotation = Vector3(-2.24 + 0.87 * look + 1.34 * slack - 0.75 * knees - 0.63 * fold, -0.21 * look, 0.18 + 0.56 * fold)
+	arm_r.rotation = Vector3(-0.94 + 0.89 * slack - 0.87 * knees - 0.58 * fold, -0.52, -0.21 - 0.46 * fold)
+	leg_l.rotation = Vector3(1.19 * knees + 0.24 * fold, 0, 0.24 * knees)
+	leg_r.rotation = Vector3(1.19 * knees + 0.24 * fold, 0, -0.24 * knees)
 	_blade_a.rotation.x = 0.11 * (1.0 - snip)
 	_blade_b.rotation.x = -_blade_a.rotation.x
 	_shears.scale = Vector3.ONE * (1.0 - 0.999 * slack)
@@ -186,7 +189,7 @@ func _death_extra(d: float) -> void:
 	_tail_r.rotation = Vector3.ZERO
 	var fall := ease01((d - 0.29) / 0.42)
 	curl.visible = true
-	curl.position = (hips.transform * _thread_l.position).lerp(Vector3.ZERO, fall)
+	curl.position = (hips.transform * _thread_l.position).lerp(Vector3(0.54, 0, 0.66), fall)
 	curl.rotation = Vector3(1.37 * (1.0 - fall), TAU * fall, 0)
 	curl.scale = Vector3.ONE * (0.002 + 1.34 * fall)
 	if fx != null:

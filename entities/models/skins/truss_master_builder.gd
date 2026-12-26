@@ -185,6 +185,10 @@ func _death_extra(d: float) -> void:
 	var flat := smoothstep(0.61, 0.78, d)
 	var release := smoothstep(0.66, 0.76, d)
 	_pack_frame(stow)
+	if form <= 2:
+		# The original hoist and scaffold share a parent.
+		_hook.position = _scaffold.transform * Vector3(0, 0.665, -0.17)
+		_hook.scale = _scaffold.scale
 	_castle.rotation = Vector3.ZERO
 	_castle.position.y = 0.2
 	_tubes.rotation = Vector3(-0.25 - 0.43 * drop, 0, 0.4)
@@ -213,6 +217,8 @@ func _death_extra(d: float) -> void:
 
 
 func on_revive() -> void:
+	_hook.position = Vector3(0, 0.665, -0.17)
+	_hook.scale = Vector3.ONE
 	super()
 	_body.scale = Vector3.ONE
 	_driver.scale = Vector3.ONE

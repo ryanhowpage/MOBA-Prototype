@@ -132,6 +132,12 @@ func _recall_pose(w: float) -> void:
 	hips.scale = Vector3.ONE * (1.0 - 0.999 * gone * w)
 
 
+func on_death() -> void:
+	if not dying:
+		set_meta(&"_fall_from", hips.position)
+	super()
+
+
 func _death_extra(d: float) -> void:
 	super(d)
 	position.y = 0.0
@@ -151,6 +157,9 @@ func _death_extra(d: float) -> void:
 	_lens.rotation.y = TAU * smoothstep(0.0, 0.69, d)
 	_vane.rotation.y = 0.54 * lie
 	hips.position = Vector3(0.31 * lie, 1.0 - 0.59 * knee - 0.18 * lie - 0.038 * settle, 0)
+	if form == 3 and d * DEATH_TIME < 0.15:
+		var start: Vector3 = get_meta(&"_fall_from", hips.position)
+		hips.position = start.lerp(hips.position, ease01(d * DEATH_TIME / 0.15))
 	hips.rotation = Vector3(0, 0, 1.51 * lie)
 	torso.rotation = Vector3(0.41 * knee - 0.24 * lie, 0, 0.06 * lie)
 	head.rotation = Vector3(0.29 * knee, 0.37 * knee, 0.14 * lie)

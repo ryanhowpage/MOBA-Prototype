@@ -147,11 +147,20 @@ func _recall_pose(w: float) -> void:
 			line.visible = false
 
 
+func on_death() -> void:
+	if not dying:
+		set_meta(&"_fall_from", hips.position)
+	super()
+
+
 func _death_extra(d: float) -> void:
 	var drop := smoothstep(0.14, 0.43, d)
 	var back := smoothstep(0.4, 0.69, d)
 	var settle := smoothstep(0.62, 0.78, d)
 	hips.position = Vector3(0, 0.95 - 0.71 * drop, 0.09 * back)
+	if form == 2 and d * DEATH_TIME < 0.15:
+		var start: Vector3 = get_meta(&"_fall_from", hips.position)
+		hips.position = start.lerp(hips.position, ease01(d * DEATH_TIME / 0.15))
 	hips.rotation = Vector3.ZERO
 	torso.rotation = Vector3(-0.26 + 0.41 * drop - 1.71 * back, 0, 0)
 	head.rotation = Vector3(-0.53 + 0.71 * drop - 0.19 * settle, 0, 0)
