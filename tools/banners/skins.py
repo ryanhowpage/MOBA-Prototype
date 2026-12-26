@@ -774,7 +774,9 @@ BANNERS = (corona_sun_king, null_broken_idol, regolith_dragonworks, vesper_moon_
 
 def draw_all():
     import deep_desert, deep_sky, deep_water, deep_wild, deep_winter, deep_works  # the other Deep Space skins
-    for page in (deep_water, deep_winter, deep_desert, deep_works, deep_sky, deep_wild):
+    import flag_myths, flag_oaths, flag_stage, flag_stars, flag_tales, flag_tides  # the other Flagships
+    for page in (deep_water, deep_winter, deep_desert, deep_works, deep_sky, deep_wild,
+                 flag_tales, flag_tides, flag_stars, flag_myths, flag_stage, flag_oaths):
         for draw in page.BANNERS:
             draw()
     for draw in BANNERS:
