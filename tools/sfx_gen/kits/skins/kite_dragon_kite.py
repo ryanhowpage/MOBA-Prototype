@@ -81,7 +81,9 @@ def loop(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # The string goes, she is down at 1.05 s, and the paper comes down over her.
+    # The string goes, she is on her back at 0.78 s, three lanterns drop, the paper folds over her and its head lands at 1.45.
     snap = mix(strike(r, "wood", 1300, 0.08, 1.0, 0.8), tone(glide(0.25, 900, 300)) * decay(0.25, 0.05, 0.001) * 0.5)
     down = mix(thud(0.35, 125, 56, 0.09), cloth(r, 0.3, 0.7), big_drum(r, 66, 0.5) * 0.4)
-    return room(r, mix(snap, at(wing(r, 1.3, 30, 9), 0.05) * 0.9, at(down, 1.04), at(paper(r, 0.6, 15, [(0, 1), (0.6, 0)]), 1.15) * 0.8, at(gong(r, 147, 0.9, False), 0.10) * 0.45, at(jingles(r, 0.5, 12, 2300, [(0, 1), (0.5, 0.1)]), 1.1) * 0.5), "cave", 0.16)
+    drops = mix(*[at(strike(r, "wood", 620 - 60 * i, 0.08, 1.0, 0.6), t) for i, t in enumerate((0.74, 0.89, 1.03))])
+    nose = mix(thud(0.2, 170, 80, 0.05) * 0.6, strike(r, "wood", 380, 0.12, 1.0, 0.7) * 0.6)
+    return room(r, mix(snap, at(wing(r, 0.95, 30, 9), 0.05) * 0.9, at(down, 0.78), drops * 0.35, at(paper(r, 0.6, 15, [(0, 0.4), (0.3, 1), (0.6, 0)]), 0.95) * 0.8, at(nose, 1.45) * 0.8, at(gong(r, 147, 0.9, False), 0.10) * 0.45, at(jingles(r, 0.5, 12, 2300, [(0, 1), (0.5, 0.1)]), 1.45) * 0.5), "cave", 0.16)

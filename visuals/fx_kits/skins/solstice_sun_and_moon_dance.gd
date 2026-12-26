@@ -258,38 +258,28 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 		PropFx.play(root, fan_of(day), 1, life, 12.0, func(_i: int, t: float) -> Transform3D:
 			var k := t / life
 			var a := (PI if day else 0.0) + 8.0 * k
-			var r := (0.2 + 0.7 * k) * sc
+			var r := (0.1 + 0.6 * k) * sc
 			var s := clampf((1.0 - k) / 0.15, 0.02, 1.0) * 0.62 * sc
-			return Transform3D(Basis(Vector3.UP, a + PI / 2.0) * Basis(Vector3.RIGHT, -0.3) * Basis.from_scale(Vector3(clampf(k * 3.0, 0.08, 1.0), 1, 1) * s), Vector3(sin(a) * r, (1.35 + 6.0 * k * k) * sc, cos(a) * r)), LOOK)
+			return Transform3D(Basis(Vector3.UP, a + PI / 2.0) * Basis(Vector3.RIGHT, -0.3) * Basis.from_scale(Vector3(clampf(k * 3.0, 0.08, 1.0), 1, 1) * s), Vector3(sin(a) * r, (2.55 + 0.4 * k + 3.4 * k * k) * sc, cos(a) * r)), LOOK)
 		PropFx.play(root, gold_silk() if day else silver_silk(), 1, life, 12.0, func(_i: int, t: float) -> Transform3D:
 			var k := t / life
 			var s := clampf((1.0 - k) / 0.2, 0.02, 1.0)
-			return Transform3D(Basis(Vector3.UP, (PI if day else 0.0) + 8.0 * k) * Basis.from_scale(Vector3(0.75 * s, 1.0 + 1.6 * k, 0.75 * s) * sc), Vector3(0, (0.4 + 4.4 * k * k) * sc, 0)), LOOK)
+			return Transform3D(Basis(Vector3.UP, (PI if day else 0.0) + 8.0 * k) * Basis.from_scale(Vector3(0.12 + 0.4 * k, 0.6 + 1.2 * k, 0.12 + 0.4 * k) * s * sc), Vector3(0, (1.9 + 3.4 * k * k) * sc, 0)), LOOK)
 	StrandFx.up(root, StrandFx.helix(1.6, 1.2), DAWN, [[Transform3D(Basis.from_scale(Vector3(0.8, 4.0, 0.8) * sc), Vector3(0, 0.3, 0)), 0.1, 0.12]], 0.9, {"spin": 6.0})
 	StrandFx.up(root, StrandFx.helix(1.6, 1.2), DUSK, [[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.8, 4.0, 0.8) * sc), Vector3(0, 0.3, 0)), 0.1, 0.12]], 0.9, {"spin": 6.0})
 	return true
 
 
-## The fans lie open on the deck and one bell is still rolling. When she is
-## gone the light goes out of the fans, and the bell rolls away from the ribbons.
+## The fans lie open on the deck and one bell has rolled to a stop. As she fades
+## the sun's light and the moon's leave the fans and go up round each other.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, DanceFx.SETTLED, func() -> void:
 		SkinKit.painting = null
 		for day in [true, false]:
-			var side := -1.0 if day else 1.0
-			PropFx.play(root, fan_of(day), 1, 1.35, 3.0 * sc, func(_i: int, t: float) -> Transform3D:
-				var s := clampf((1.35 - t) / 0.5, 0.02, 1.0)
-				return Transform3D(Basis(Vector3.UP, 0.7 * side) * Basis(Vector3.RIGHT, PI / 2.0 - 0.08) * Basis.from_scale(Vector3(s, 1, 1) * 0.75 * sc), Vector3(0.55 * side, 0.06, 0.05) * sc), LOOK)
-			PropFx.play(root, gold_silk() if day else silver_silk(), 1, 1.2, 3.0 * sc, func(_i: int, t: float) -> Transform3D:
-				var s := clampf((1.2 - t) / 0.4, 0.02, 1.0)
-				return Transform3D(Basis(Vector3.UP, 1.4 * side) * Basis.from_scale(Vector3(0.75, 0.12 * s, 0.75) * sc), Vector3(0, 0.03, 0)), LOOK)
-		PropFx.play(root, DanceFx.bell(), 1, 1.5, 3.0 * sc, func(_i: int, t: float) -> Transform3D:
-			# Slower and slower, on a curve that opens outward.
-			var gone := 2.4 * (t - 0.28 * t * t)
-			var r := (0.45 + 0.22 * gone) * sc
-			var at := Vector3(sin(gone), 0, cos(gone)) * r + Vector3(0, 0.07 * sc, 0)
-			var way := Vector3(cos(gone), 0, -sin(gone))
-			var s := clampf((1.5 - t) / 0.15, 0.02, 1.0) * 0.14 * sc
-			return Transform3D(Basis(way.cross(Vector3.UP).normalized(), -gone * r / (0.07 * sc)) * Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(Vector3.ONE * s), at), {"rough": 0.2, "glow": 1.0}))
+			var turn := PI if day else 0.0
+			StrandFx.up(root, StrandFx.helix(1.1, 1.2), DAWN if day else DUSK, [[Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(0.7, 1.7, 0.7) * sc), Vector3(0, 0.05, 0)), 0.0, 0.3]], 1.2, {"spin": 2.0, "climb": 0.5 * sc})
+			StrandFx.up(root, StrandFx.arc(2.8), DAWN if day else DUSK, [[Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * 0.95 * sc), Vector3(0, 0.07, 0)), 0.0, 0.2]], 1.0, {"spin": 1.2, "swell": Vector2(0.7, 1.0)})
+		DanceFx.drift(root, DanceFx.petal("dawn", "FFC54A", "FFF3CC"), 8, 0.4 * sc, 0.4 * sc, 0.17 * sc, 1.3, 0.6 * sc, 0.9 * sc)
+		DanceFx.drift(root, DanceFx.petal("dusk", "AFC0F0", "FFFFFF"), 8, 0.5 * sc, 0.5 * sc, 0.17 * sc, 1.3, 0.6 * sc, 0.9 * sc))
 	return true

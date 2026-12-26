@@ -262,7 +262,7 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var life := 1.45
 	var way := func(t: float) -> Vector3:
-		return Vector3(0, 1.25 + 0.5 * t + 3.0 * t * t, -0.95) * sc
+		return Vector3(0, 1.75 + 0.6 * t + 2.8 * t * t, -0.95) * sc
 	var size := func(t: float) -> float:
 		return (1.1 - 0.3 * t / life) * sc * clampf((life - t) / 0.2, 0.02, 1.0)
 	PropFx.play(root, DanceFx.moon(), 1, life, 9.0, func(_i: int, t: float) -> Transform3D:
@@ -277,15 +277,13 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The moon has gone down behind him. When he is gone its light goes too, and
-## the petals settle.
+## The moon has gone down behind him. Once he sits still its light leaves the
+## deck, and the petals settle.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	petals(root, 8, 0.5 * sc, 2.0 * sc, 0.2 * sc, 1.5, 0.7 * sc, 0.1 * sc, 0.1)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, DanceFx.SETTLED, func() -> void:
 		SkinKit.painting = null
-		# The last of its rim sinks into the deck.
-		StrandFx.up(root, StrandFx.arc(3.0), LUNAR, [[Transform3D(Basis(Vector3.RIGHT, -PI / 2.0) * Basis(Vector3.UP, 0.0) * Basis.from_scale(Vector3.ONE * 1.0 * sc), Vector3(0, -0.45, -0.9) * sc), 0.0, 0.16]], 0.9, {"climb": -0.5 * sc})
 		StrandFx.up(root, StrandFx.hoop(), LUNAR, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.25 * sc), Vector3(0, 0.07, 0)), 0.0, 0.12]], 1.1, {"swell": Vector2(1.0, 0.1), "taper": 0.0})
-		petals(root, 20, 0.5 * sc, 1.1 * sc, 0.22 * sc, 1.5, 0.9 * sc, 0.4 * sc))
+		petals(root, 20, 0.5 * sc, 1.1 * sc, 0.22 * sc, 1.3, 0.9 * sc, 0.4 * sc))
 	return true

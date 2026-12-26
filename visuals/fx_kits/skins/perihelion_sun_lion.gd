@@ -254,9 +254,9 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var life := 1.45
 	var way := func(t: float) -> Vector3:
-		return Vector3(0, 1.3 + 0.4 * t + 3.0 * t * t, -0.9) * sc
+		return Vector3(0, 1.5 + 0.5 * t + 2.9 * t * t, -0.9) * sc
 	var size := func(t: float) -> float:
-		return (1.2 - 0.3 * t / life) * sc * clampf((life - t) / 0.2, 0.02, 1.0)
+		return (1.1 - 0.2 * t / life) * sc * clampf((life - t) / 0.2, 0.02, 1.0)
 	var lie := Basis(Vector3.RIGHT, -0.3)
 	PropFx.play(root, DanceFx.sun(), 1, life, 9.0, func(_i: int, t: float) -> Transform3D:
 		return Transform3D(lie * Basis(Vector3.BACK, 0.5 * t) * Basis.from_scale(Vector3.ONE * size.call(t)), way.call(t)), LOOK)
@@ -272,16 +272,16 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## embers and go out one after another; the last one glows a moment longer.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, DanceFx.SETTLED, func() -> void:
 		SkinKit.painting = null
-		PropFx.play(root, DanceFx.ray("deep"), 9, 1.55, 2.5 * sc, func(i: int, t: float) -> Transform3D:
-			var own := 0.45 + 0.09 * i + (0.35 if i == 8 else 0.0)
+		PropFx.play(root, DanceFx.ray("deep"), 9, 1.3, 2.5 * sc, func(i: int, t: float) -> Transform3D:
+			var own := 0.4 + 0.07 * i + (0.3 if i == 8 else 0.0)
 			var s := clampf((own - t) / 0.3, 0.0, 1.0)
 			if s <= 0.0:
 				return PropFx.GONE
 			var a := TAU * i / 9.0 * 4.0
 			var way := Vector3(sin(a), 0, cos(a))
-			return Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI / 2.0 - 0.1) * Basis.from_scale(Vector3(0.6, 0.42 * s, 0.6) * sc), way * 0.42 * sc + Vector3(0, 0.07, 0)), {"glow": 1.8, "rough": 0.4})
+			return Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI / 2.0 - 0.1) * Basis.from_scale(Vector3(0.6, 0.42 * s, 0.6) * sc), way * 0.6 * sc + Vector3(0, 0.07, 0)), {"glow": 1.8, "rough": 0.4})
 		AbilityFx.particles(root, {"tex": "dot", "col": Color(2.0, 1.2, 0.35), "ring": [0.2 * sc, 0.8 * sc], "amount": 16, "life": 1.1,
 			"speed": 0.7, "dir": Vector3.UP, "spread": 20.0, "size": 0.07 * sc, "once": true})
 		PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(6, 0.4 * sc, 0.6 * sc, 0.6, 0.5), 0.9, 0.3))
