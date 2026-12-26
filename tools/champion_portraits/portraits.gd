@@ -37,8 +37,8 @@ const RIM := Color(0.62, 0.66, 0.78)
 ## How far the model turns from facing the camera (degrees).
 const YAW := 24.0
 const SPLASH_YAW := 16.0
-## Voyagers whose weapon would cover them at SPLASH_YAW.
-const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0}
+## Voyagers and skins whose weapon would cover them at SPLASH_YAW.
+const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0, "equinox_day_and_night": 0.0}
 ## How much of the key and rim light a skin gets, when it is so dark and glossy
 ## that the full studio turns it silver.
 const SKIN_LIGHT := {"corvid_raven_court": 0.3}
