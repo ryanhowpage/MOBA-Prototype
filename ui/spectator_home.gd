@@ -41,6 +41,9 @@ var _obs: ObsLink
 var _obs_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _obs_on: Button
 var _obs_set_up: Button
+var _casters := HBoxContainer.new()
+var _webcams: Array[OptionButton] = []
+var _shown_webcams := []
 var _feed: EventFeed
 var _feed_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _feed_show: Button
@@ -169,6 +172,8 @@ func _build() -> void:
 	_obs_set_up = _button("Set Up Scenes", func() -> void: _obs.set_up())
 	_obs_set_up.tooltip_text = "Makes the scenes Waiting, Draft, Match, Replay, Results and Standings in a collection of their own. Your other scenes are left alone."
 	_obs_on.add_sibling(_obs_set_up)
+	_build_casters()
+	obs.add_child(_casters)
 	page.add_child(obs.get_meta("panel"))
 	_obs.changed.connect(_show_obs)
 	_show_obs()
@@ -245,6 +250,44 @@ func _show_obs() -> void:
 	_obs_on.text = "Unlink OBS" if _obs.on else "Link OBS"
 	_obs_set_up.visible = _obs.on
 	_obs_set_up.disabled = not _obs.ready_to_switch or _obs.setting_up
+	_casters.visible = _obs.on and _obs.has_cameras
+	var now := [_obs.webcam_list, _obs.webcams]
+	if now == _shown_webcams:
+		return
+	_shown_webcams = now.duplicate(true)
+	for i in _webcams.size():
+		var pick := _webcams[i]
+		pick.clear()
+		pick.add_item("No Webcam")
+		pick.set_item_metadata(0, "")
+		for cam: Array in _obs.webcam_list:
+			pick.add_item(cam[0])
+			pick.set_item_metadata(-1, cam[1])
+		for at in pick.item_count:
+			if pick.get_item_metadata(at) == _obs.webcams[i]:
+				pick.select(at)
+
+
+## Each caster's name and webcam, which the Draft, Match and Standings scenes
+## show.
+func _build_casters() -> void:
+	_casters.add_theme_constant_override("separation", DarkRelay.SP_2)
+	for i in ObsLink.CAMERAS.size():
+		var who := LineEdit.new()
+		who.placeholder_text = ["First Caster's Name", "Second Caster's Name"][i]
+		who.text = _obs.casters[i]
+		who.max_length = 40
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.text_changed.connect(func(text: String) -> void: _obs.set_caster(i, text))
+		_casters.add_child(who)
+		var pick := OptionButton.new()
+		pick.custom_minimum_size = Vector2(220.0, DarkRelay.H_MD)
+		pick.fit_to_longest_item = false
+		pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		pick.tooltip_text = "Stands in the Draft, Match and Standings scenes" if i == 0 else "Stands in the Draft and Standings scenes"
+		pick.item_selected.connect(func(at: int) -> void: _obs.set_webcam(i, pick.get_item_metadata(at)))
+		_casters.add_child(pick)
+		_webcams.append(pick)
 
 
 ## Keeps the lists a readable width, in the middle of a wide window.

@@ -45,6 +45,7 @@ var rival = null
 var feed: EventFeed
 var _band := StatsBand.new()
 var _stands := StandsPanel.new()
+var _caster := CasterFrame.new()
 var _standings := StandingsBoard.new()
 var _mvp := MatchPlayerBoard.new()
 var _over := CanvasLayer.new()
@@ -60,6 +61,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 2
 	add_child(layer)
+	layer.add_child(_caster)
 	_band.hud = hud
 	layer.add_child(_band)
 	layer.add_child(_stands)
@@ -68,7 +70,7 @@ func _ready() -> void:
 	_standings.feed = feed
 	_over.add_child(_standings)
 	_over.add_child(_mvp)
-	for board: Control in [_band, _stands, _standings, _mvp]:
+	for board: Control in [_caster, _band, _stands, _standings, _mvp]:
 		board.hide()
 	Game.match_ended.connect(_on_match_ended)
 
@@ -317,16 +319,20 @@ func _place(delta: float) -> void:
 	_fade(_stands, up == "stands" and not airing, delta)
 	_standings.visible = scene == STANDINGS
 	_mvp.visible = scene == PLAYER
-	# Clear of the minimap's corner on both sides, like the scoreboard.
-	var k := clampf(minf((view.x - hud.corner_width() * 2.0) / StatsBand.SIZE.x, 1.0), 0.5, 1.0)
+	_caster.visible = scene == "" and not airing and not hud.match_over() and not ObsLink.cameras(get_tree(), ObsLink.MATCH).is_empty()
+	# Clear of the minimap's corner on both sides, like the scoreboard, and of
+	# the caster's camera.
+	var s := minf(1.0, minf(view.x / DESIGN.x, view.y / DESIGN.y))
+	var box := ObsLooks.MATCH_BOX
+	var corner := maxf(hud.corner_width(), (box.end.x + 12.0) * view.x / DESIGN.x) if _caster.visible else hud.corner_width()
+	var k := clampf(minf((view.x - corner * 2.0) / StatsBand.SIZE.x, 1.0), 0.5, 1.0)
 	_band.size = StatsBand.SIZE
 	_band.scale = Vector2(k, k)
 	_band.position = Vector2((view.x - StatsBand.SIZE.x * k) / 2.0, view.y - StatsBand.SIZE.y * k - hud.bottom_margin())
-	var s := minf(1.0, minf(view.x / DESIGN.x, view.y / DESIGN.y))
 	_stands.size = StandsPanel.SIZE
-	_stands.scale = Vector2(s, s)
+	_stands.scale = Vector2(s, s) * (minf(1.0, (box.position.y - 212.0) / StandsPanel.SIZE.y) if _caster.visible else 1.0)
 	_stands.position = Vector2(24, 200) * s
-	for board: Control in [_standings, _mvp]:
+	for board: Control in [_caster, _standings, _mvp]:
 		fit(board, view)
 
 

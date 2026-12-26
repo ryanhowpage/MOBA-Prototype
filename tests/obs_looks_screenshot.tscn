@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/obs_looks_screenshot.gd" id="1"]
+
+[node name="ObsLooksScreenshot" type="Node"]
+script = ExtResource("1")
