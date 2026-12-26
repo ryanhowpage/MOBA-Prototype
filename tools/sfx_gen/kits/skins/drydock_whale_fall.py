@@ -72,8 +72,8 @@ def dry_dock(r):
 
 @sound("skins/drydock_whale_fall_fall", "land")
 def fall(r):
-    # The ribs open outward one by one and the skull comes down last, at 1.12 s, on its chin.
-    ribs = mix(*[at(bone(r, r.uniform(170, 330), 0.25), 0.3 + 0.1 * i) * 0.55 for i in range(7)])
+    # One rib cage lands at 0.7 s, the other at 0.87 s, the skull last, at 1.12 s, on its chin.
+    ribs = mix(*[at(bone(r, r.uniform(170, 330), 0.25), (0.7 if i < 4 else 0.87) + 0.035 * (i % 4)) * 0.6 for i in range(7)])
     down = mix(bone(r, 95, 0.6), boom(r, 0.8, 108, 38, 0.2), bp(pink(r, 0.6), 200, 1500) * decay(0.6, 0.18, 0.01) * 0.9)
     return cut(room(r, mix(press(r, 1.15, 58, 18, [(0, 0.4), (0.6, 1), (1.15, 0.2)]) * 1.0, ribs, at(down, 1.12) * 1.1, at(bubbles(r, 0.7, [(0, 26), (0.7, 5)], 420), 1.15) * 0.6), "cave", 0.2), 1.9, 0.35)
 
