@@ -9,9 +9,10 @@ uniform float power = 1.0;
 // 1 is the whole galaxy; toward 0 it winds up into its own middle.
 uniform float open : hint_range(0.0, 1.0) = 1.0;
 
-const vec3 GOLD = vec3(1.0, 0.74, 0.30);
-const vec3 ROSE = vec3(0.95, 0.30, 0.62);
-const vec3 TEAL = vec3(0.16, 0.62, 0.74);
+// Its colors from the middle out.
+uniform vec3 inner = vec3(1.0, 0.74, 0.30);
+uniform vec3 between = vec3(0.95, 0.30, 0.62);
+uniform vec3 outer = vec3(0.16, 0.62, 0.74);
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -37,10 +38,10 @@ void fragment() {
 	float body = smoothstep(0.30, 0.42, r) * smoothstep(1.0, 0.66, r + (wisps - 0.5) * 0.12);
 	float arm = pow(max(ridge, 0.0001), 3.2) * body;
 	float veil = pow(max(behind, 0.0001), 5.0) * body;
-	vec3 near = mix(GOLD, ROSE, smoothstep(0.42, 0.72, r));
-	vec3 col = mix(near, TEAL, smoothstep(0.70, 0.96, r)) * arm * (0.35 + 1.0 * wisps);
-	col += TEAL * veil * 0.35 * wisps;
-	col += GOLD * exp(-abs(r - 0.40) * 26.0) * body * 0.7;
+	vec3 near = mix(inner, between, smoothstep(0.42, 0.72, r));
+	vec3 col = mix(near, outer, smoothstep(0.70, 0.96, r)) * arm * (0.35 + 1.0 * wisps);
+	col += outer * veil * 0.35 * wisps;
+	col += inner * exp(-abs(r - 0.40) * 26.0) * body * 0.7;
 	float haze = body * (0.10 + 0.20 * wisps);
 	ALBEDO = col * power * 1.9;
 	ALPHA = clamp(arm * 0.55 + haze + veil * 0.12, 0.0, 0.8) * power * step(r, 1.0);
