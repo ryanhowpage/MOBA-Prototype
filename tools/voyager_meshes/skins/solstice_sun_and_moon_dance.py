@@ -150,7 +150,7 @@ def fan(s, name, side):
     the middle of the open fan."""
     day = side < 0
     metal, wire = (GOLD, THREAD) if day else (SILVER, WIRE)
-    lo, mid, hi = ("F0A03A", "FFD064", "FFF0B8") if day else ("5C72D8", "AEBEF6", "F2F6FF")
+    mid, hi = ("FFB732", "FFE28C") if day else ("8FA6F5", "E6EDFF")
     half = 15.5
     for i in range(5):
         p = s.on("%s[%d]" % (name, i))
@@ -160,11 +160,12 @@ def fan(s, name, side):
         for u in range(folds + 1):
             a = math.radians(lerp(-half, half, u / folds))
             zz = z + (.007 if u % 2 else -.007)
-            grid.append([(math.sin(a) * r, math.cos(a) * r, zz * (.3 + .7 * r / FAN)) for r in (.165, .32, FAN + (.012 if u % 2 else 0))])
-        out, back = k.shell(grid, .006)
-        paint = lambda co: si.ramp([lo, mid, hi, mid], (math.hypot(co[0], co[1]) - .16) / (FAN - .16))
-        p.add(out, paint, flat=True)
-        p.add(back, paint, flat=True)
+            grid.append([(math.sin(a) * r, math.cos(a) * r, zz * (.3 + .7 * r / FAN)) for r in (.165, .37, FAN + (.012 if u % 2 else 0))])
+        # Deep silk below, a pale border above.
+        for rows, paint in (([g[:2] for g in grid], mid), ([g[1:] for g in grid], hi)):
+            out, back = k.shell(rows, .006)
+            p.add(out, paint + "b", flat=True)
+            p.add(back, paint + "b", flat=True)
         p.add(vm.tube([(g[-1][0], g[-1][1], g[-1][2]) for g in grid], .0075, 5), wire)
         # Three ribs from the rivet, both sides.
         for a in (-half * .9, 0) if i < 4 else (-half * .9, 0, half * .9):
@@ -205,8 +206,6 @@ def skirts(s):
             pen.add(out, si.fade([cols[1], cols[0]], y1, lerp(y0, y1, .45)))
             pen.add(lining, "6E1E22n" if q < 0 else "161C50n")
             pen.add(c.cord(1.0, .010, 0, a0, a1), THREAD if q < 0 else WIRE)
-            if n == 2:
-                pen.add(c.cord(.84, .006, .006, a0, a1), THREAD if q < 0 else WIRE)
             for i in range(folds // 2):
                 # Little suns on the warm side, moons on the cool one.
                 g = lerp(a0, a1, (i + .5) / (folds // 2))

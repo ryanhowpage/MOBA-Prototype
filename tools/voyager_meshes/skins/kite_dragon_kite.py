@@ -102,7 +102,7 @@ def dragon(s):
         d = k.su(k.ell(q, (0, -.150, .165), (.098, .036, .135)), k.ell(q, (.085, -.130, .040), (.045, .045, .075)), .04)
         return k.ss(d, k.ell(q, (0, -.110, .165), (.076, .030, .110)), .012)
     j.add(k.sculpt(jaw_field, (0, -.158, .14), [i * 18 for i in range(20)], [-75, -45, -20, 0, 14, 26, 38, 52, 72], reach=.3),
-          lambda co: si.blend(red, cream, smoothstep(-.150, -.128, co[1])), m)
+          lambda co: si.blend(red, si.rgb("5A0E14"), smoothstep(-.150, -.138, co[1])), m)
     j.add(vm.ellipsoid(.045, .014, .100, 8, 5), "F2708An", tr(0, -.128, .185))
     for q in (-1, 1):
         for x, z in ((.074, .235), (.040, .278), (.084, .170)):
@@ -178,7 +178,7 @@ def clothes(s):
     for q in (-1, 1):
         for y0, y1, c in ((top, mid, AMBER), (low, mid, "FFD97A")):
             grid = [[cloth_point(q * wide * (i / 4) * (j / 4), lerp(y0, y1, j / 4), .040) for j in range(5)] for i in range(5)]
-            t.add(k.shell(grid, .010)[0], c, flat=True)
+            t.add(k.shell(grid if (q > 0) == (y0 < y1) else grid[::-1], .010)[0], c, flat=True)
         edge = [cloth_point(q * wide * f, lerp(top, mid, f), .044) for f in (0, .5, 1)] + [cloth_point(q * wide * (1 - f), lerp(mid, low, f), .044) for f in (.33, .66, 1)]
         t.add(vm.tube(edge, .0095, 5), RED)
         spar = [cloth_point(q * wide * f, mid, .047) for f in (0, .5, 1)]
@@ -209,7 +209,7 @@ def lantern(s, i):
     p = s.on(node)
     paper, deep = ((AMBER, "FF7A2A"), ("FF9C7A", "E23A30"), ("FFE9A8", "FFB02E"))[i]
     prof = [(.050, .105), (.086, .075), (.102, .030), (.102, -.030), (.086, -.075), (.050, -.105)]
-    p.add(vm.lathe(prof, 12, True, True), paper + "b")
+    p.add(vm.lathe(prof, 12, True, True), paper + "g")
     for y, r in ((.075, .087), (.030, .103), (-.030, .103), (-.075, .087)):
         p.add(vm.torus(r, .0050, 12, 3), deep + "n", tr(0, y, 0))
     for y, d in ((.105, 1), (-.105, -1)):
@@ -225,7 +225,9 @@ def build(b):
     red, cream, dark = si.rgb(RED), si.rgb(CREAM), si.rgb(DARK)
 
     def change(p):
-        if p["i"] in (0, 94, 108, 1, 121, 142):
+        if p["i"] in (0, 94, 108):
+            p["role"], p["color"] = "rgb:FFFFFF+ink", si.flat("15627A")
+        elif p["i"] in (1, 121, 142):
             p["role"], p["color"] = "rgb:FFFFFF+ink", lambda co: cream
         elif p["i"] in (122, 143, 99, 113, 101, 115):
             p["role"], p["color"] = "rgb:FFFFFF+ink", lambda co: red
