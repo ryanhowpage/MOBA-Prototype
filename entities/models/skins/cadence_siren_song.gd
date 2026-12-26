@@ -125,6 +125,7 @@ func _recall_pose(w: float) -> void:
 
 	# The lip advances over her before the wall collapses to the floor.
 	var size := w * (1.0 - sink)
+	wave.visible = size > 0.14
 	wave.scale = Vector3(0.95, 1.54 + 0.09 * swell, 1.0) * maxf(0.001, size * smoothstep(0.0, 1.2, t))
 	wave.rotation = Vector3(0.045 * swell + 0.19 * break_over, 0.0, 0.074 * cos(t * 3.1))
 	wave.position.z = 0.49 * break_over * w
