@@ -149,3 +149,13 @@ def hangs(b, node, low, like, lo, hi, share=.5, across=.12, soft=.16):
         out = {first: (1 - leg) * (1 - down), second: (1 - leg) * down, legs[0]: leg * left, legs[1]: leg * (1 - left)}
         return {q: w for q, w in out.items() if w > 0}
     return rule
+
+
+def spread(row, n):
+    """`row` stretched to n values: widths for a line of n points."""
+    out = []
+    for i in range(n):
+        t = i / max(n - 1, 1) * (len(row) - 1)
+        j = min(int(t), len(row) - 2)
+        out.append(lerp(row[j], row[j + 1], t - j))
+    return out

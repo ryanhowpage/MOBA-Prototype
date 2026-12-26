@@ -4,13 +4,13 @@ extends "res://entities/models/lodestar.gd"
 ## (tools/voyager_meshes/skins/lodestar_north_star.py). Her star (_star) is the
 ## light in the lantern, and in the third form the light inside her face.
 
-var _cape: Node3D  ## What hangs down her back: the keeper's coat cape, the saint's veil, the child's train. Swings about X.
+var _cape: Node3D  ## What hangs down her back: the keeper's coat cape, the saint's veil, the child's train (every form has something here). Swings about X.
 var _cape_low: Node3D  ## The lower half of the veil and the train (second and third form), a child of `_cape`. Swings about X.
 var _crown: Node3D  ## The ring of candles (second form). Turns about Y.
-var _wicks: Array[Node3D] = []  ## The eight candle tops, clockwise from the front. Shrink one to put its flame out.
+var _wicks: Array[Node3D] = []  ## The eight candle tops, from the front toward her left (second form). Scale one to nothing to put its flame out.
 var _rays: Node3D  ## The eight long rays behind her, facing +Z (third form). Turn about Z, scale to fold them in.
 var _ray: Array[Node3D] = []  ## Each ray, on the middle of `_rays`, growing along its own +Y: scale Y to draw it in.
-var _scarf_end: Node3D  ## The loose end of the keeper's knitted scarf.
+var _scarf_end: Node3D  ## The loose end of the keeper's knitted scarf (first form). Swings about X.
 
 
 func _build() -> void:

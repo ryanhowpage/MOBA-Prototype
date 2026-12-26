@@ -4,11 +4,11 @@ extends "res://entities/models/zerus.gd"
 ## hold parts of the skin's mesh
 ## (tools/voyager_meshes/skins/zerus_smoke_and_mirrors.py).
 
-var _hat: Node3D  ## The top hat. In the third form it floats above the head.
-var _cape: Node3D  ## The opera cape on his back, in both of his shapes. Swings about X.
-var _cane: Node3D  ## The cane, held in his left hand by its middle, along Y.
+var _hat: Node3D  ## The top hat, in every form, standing on its brim. In the third form it floats above the head.
+var _cape: Node3D  ## The opera cape on his back, in every form and in both of his shapes. Swings about X.
+var _cane: Node3D  ## The cane, in every form: the knob is at the pivot, in his left hand, and the stick hangs down 0.75 m along -Y.
 var _cards: Node3D  ## Playing cards that circle his waist (second and third form). Turns about Y.
-var _grin: Node3D  ## The smoke spirit's grin and eyes (third form).
+var _grin: Node3D  ## The smoke spirit's grin and eyes (third form). Scale it to grin wider.
 var _wisp: Node3D  ## The tail he has instead of legs (third form). Swings about X and Z.
 
 

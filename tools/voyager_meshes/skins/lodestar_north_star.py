@@ -116,7 +116,7 @@ def ladder(s, brass):
         for y in (-.47, .51):
             pen.add(k.block(.036, .045, .034, .006), brass, m @ tr(x, y, 0), flat=True)
     for i in range(6):
-        pen.add(vm.moved(vm.cylinder(.012, .012, .165, 7), rot(z=90)), "E0A462", m @ tr(0, -.36 + .15 * i, 0))
+        pen.add(vm.moved(vm.cylinder(.012, .012, .165, 7), rot(z=90)), "E0A462", m @ tr(.0825, -.36 + .15 * i, 0))
 
 
 # ------------------------------------------------------------------ 2: Lantern Saint
@@ -183,7 +183,8 @@ def saint(s):
         t.add(vm.ribbon(sky_curve([(.085 * side, .80, -.10), (.125 * side, .815, .0), (.120 * side, .74, .135), (.090 * side, .56, .175), (.066 * side, .36, .160), (.060 * side, .22, .150)]), [(0, .5, -1)] * 2 + [(0, 1, 0)] * 3 + [(0, .5, 1)] * 4 + [(0, 0, 1)] * 7, .072, .014), rose)
         arm = "arm_l" if side > 0 else "arm_r"
         night.cuff(s, arm, -.34, -.60, .068, .135, sky.fade("F0D9A8", "FFFAEC", -.60, -.42), rose, gold)
-    night.capelet(s, .800, .600, (.128, .120), (.325, .225), sky.fade("F3DDB0", "FFFDF5", .60, .74), "E3C88E", gold, folds=8, deep=.010, curve=.6)
+    night.capelet(s, .800, .600, (.128, .120), (.325, .225), sky.fade("F3DDB0", "FFFDF5", .60, .74), "E3C88E", gold, folds=8, deep=.010, curve=.6, team=.74)
+    s.band("hips", (0, .150, 0), .176, (1, .82), thick=.015)
     t.add(vm.moved(vm.torus(.128, .022, 28, 7), tr(0, .805, 0)), rose)
     t.add(night.dome(.040, .5, 16, 3), "FFE6A0g", tr(0, .690, .200) @ rot(x=-24), ao=False)
     t.add(vm.moved(vm.torus(.042, .009, 18, 5), rot(x=90)), gold, tr(0, .690, .198) @ rot(x=-24))

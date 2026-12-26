@@ -23,8 +23,8 @@ from voyagers import o6kit as k
 # Per form: robe, its hem, lining, trim, dark, blade.
 LOOKS = {
     1: dict(robe="4B3C86", low="2A2058", lining="A9B4EC", trim="C9D2F6", dark="1D1638", blade="B9C9F4m"),
-    2: dict(robe="2C1C48", low="0E0818", lining="5A2E86", trim="7A5AB4", dark="0A0612", blade="8E7FC4m"),
-    3: dict(robe="191226", low="06040A", lining="4A2C78", trim="8F7BD6", dark="08060E", blade="D9D2FFm"),
+    2: dict(robe="43286E", low="150C24", lining="5A2E86", trim="7A5AB4", dark="0A0612", blade="8E7FC4m"),
+    3: dict(robe="2C1E48", low="0A0712", lining="4A2C78", trim="8F7BD6", dark="08060E", blade="D9D2FFm"),
 }
 EYES = [1.0, .8, .62, 1.35, 1.8, 1.2, 1.0]
 
@@ -76,13 +76,13 @@ def robe(s, look, form):
         t.add(vm.ribbon([Vector((x, y, z)) for x, y, z in ((.105, .765, .085), (.050, .62, .156), (.012, .47, .170))], [(0, .3, 1)] * 3, .034, .012), look["lining"])
     else:  # smaller eyes look out between the folds, and stay open
         for i, (u, v, big) in enumerate(((.47, .34, .75), (.58, .62, .9), (.33, .50, .7), (.70, .40, .75), (.22, .70, .8), (.80, .68, .7))):
-            night.eye(pen, .105 * big, .058 * big, "F0B428bn", sky.pin(skirt, u, v, .012) @ rot(z=(14, -20, 24, -12, -26, 16)[i]), look_at=((i % 3 - 1) * .8, 0))
+            night.eye(pen, .150 * big, .084 * big, "F0B428bn", sky.pin(skirt, u, v, .012) @ rot(z=(14, -20, 24, -12, -26, 16)[i]), look_at=((i % 3 - 1) * .8, 0))
 
 
 def ruff(s, look, form):
     """What lies round the shoulders: a shawl, later ragged."""
     hem = None if form == 1 else lambda u: .34 * abs(math.sin(u * math.pi * 8)) + .12 * abs(math.sin(u * math.pi * 13))
-    night.capelet(s, .800, .510 if form == 1 else .440, (.125, .118), (.335, .245), sky.fade(look["low"], look["robe"], .50, .74), look["lining"], look["trim"] if form == 1 else None, folds=10, deep=.012, curve=.62,
+    night.capelet(s, .745 if form == 1 else .790, .490 if form == 1 else .440, (.125, .118), (.335, .245), sky.fade(look["low"], look["robe"], .50, .74), look["lining"], look["trim"] if form == 1 else None, folds=10, deep=.012, curve=.62,
                   nu=56, nv=6, team=.60 if form == 1 else .45, hem=hem)
 
 
@@ -90,17 +90,17 @@ def sleeper(s, look):
     """Form 1: nightcap, sleep mask and pillow."""
     h = s.on("head")
     # The cap: a fat rolled brim, a cone over the crown, and a tail that hangs.
-    h.add(vm.moved(vm.deform(vm.torus(.146, .036, 32, 8), lambda c: Vector((c.x, c.y, c.z * 1.04))), tr(0, .072, -.012) @ rot(x=-10)), "DDE4FF")
+    h.add(vm.moved(vm.deform(vm.torus(.146, .036, 32, 8), lambda c: Vector((c.x, c.y, c.z * 1.04))), tr(0, .128, -.022) @ rot(x=-16)), "DDE4FF")
     stripe = lambda co: sky.mix("5B4BA8", "AEBBF6", smoothstep(-.2, .2, math.sin(co[1] * 62 + co[2] * 22)))
-    pts = curve([Vector(p) for p in ((0, .060, -.012), (0, .145, -.020), (.004, .205, -.050), (.012, .235, -.095))], 3)
+    pts = curve([Vector(p) for p in ((0, .116, -.022), (0, .185, -.034), (.004, .238, -.062), (.012, .262, -.100))], 3)
     n = len(pts) - 1
-    h.add(vm.tube(pts, .1, 18, [lerp(.150, .070, (i / n) ** 1.5) for i in range(n + 1)]), stripe)
+    h.add(vm.tube(pts, .1, 18, [lerp(.146, .070, (i / n) ** 1.5) for i in range(n + 1)]), stripe)
     tail = s.on("_cap")
-    pts = curve([Vector(p) for p in ((.010, .036, -.005), (.040, .030, -.075), (.075, -.045, -.125), (.092, -.155, -.135), (.094, -.250, -.120))], 3)
+    pts = curve([Vector(p) for p in ((.010, .062, -.012), (.040, .030, -.075), (.075, -.045, -.125), (.092, -.155, -.135), (.094, -.250, -.120))], 3)
     n = len(pts) - 1
     tail.add(vm.tube(pts, .06, 12, [lerp(.074, .020, (i / n) ** .8) for i in range(n + 1)]), stripe)
     tail.add(vm.ellipsoid(.046, .046, .046, 12, 8), "F4F7FF", tr(.094, -.285, -.118))
-    s.band("head", (0, .118, -.016), .143, (1, 1.04), (-10, 0, 0), .012)
+    s.band("head", (0, .172, -.032), .140, (1, 1.04), (-16, 0, 0), .012)
     # The mask: satin, padded, two rows of closed lashes sewn on it.
     g = []
     for i in range(19):
@@ -109,21 +109,19 @@ def sleeper(s, look):
         tall = .062 * (1 - .22 * math.exp(-(u / .10) ** 2)) * (1 - .45 * abs(u) ** 3)
         g.append([(math.sin(a) * (.124 + .012 * math.sin(math.pi * j / 6)), .010 + tall * (1 - j / 3) - (.010 * math.exp(-(u / .12) ** 2) if j > 3 else 0), math.cos(a) * (.140 + .018 * math.sin(math.pi * j / 6)) + .004) for j in range(7)])
     out, _ = k.shell(g, .012)
-    h.add(out, "9FB0F2")
+    h.add(out, "3A2E8C")
     rim = [Vector(c[0]) for c in g] + [Vector(c[-1]) for c in reversed(g)]
     h.add(vm.tube(rim + rim[:1], .0075, 5), "EEF2FF")
     for side in (1, -1):
-        for j in range(9):
-            t = j / 8
         arc = []
         for j in range(9):
             t = j / 8
             a = math.radians(side * lerp(10, 50, t))
             arc.append(Vector((math.sin(a) * .138, .014 - .026 * math.sin(math.pi * t), math.cos(a) * .162 + .004)))
-        h.add(vm.tube(arc, .0055, 5), "231A4C")
+        h.add(vm.tube(arc, .0060, 5), "F0F3FFbn")
         for j in (1, 3, 5, 7):
             p = arc[j]
-            h.add(vm.tube([p, p + Vector((p.x * .06 + side * .004 * (j - 4), -.024, .006))], .0038, 4), "231A4C")
+            h.add(vm.tube([p, p + Vector((p.x * .06 + side * .004 * (j - 4), -.024, .006))], .0044, 4), "F0F3FFbn")
     h.add(vm.moved(vm.torus(.134, .010, 28, 5), tr(0, .012, -.006) @ scl(.95, 1, 1.02)), "7384D8")
     # The pillow, slung on her back by a ribbon.
     t = s.on("torso")
@@ -193,7 +191,7 @@ def eyes(s, form):
             continue
         pen = s.on("_eyes[%d]" % i)
         col = "F0B428bn" if form == 2 else "B79BFFbn"
-        night.eye(pen, .125 * big, .070 * big, col, look_at=((i % 3 - 1) * .7, 0), lid="4A2E78")
+        night.eye(pen, .165 * big ** .8, .092 * big ** .8, col, look_at=((i % 3 - 1) * .7, 0), lid="4A2E78")
 
 
 def horse(s, look):

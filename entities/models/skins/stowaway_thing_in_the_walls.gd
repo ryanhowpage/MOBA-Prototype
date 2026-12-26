@@ -6,8 +6,8 @@ extends "res://entities/models/stowaway.gd"
 
 var _face: Node3D  ## The whole monster head, in every form.
 var _jaw: Node3D  ## The lower jaw (second form: the open suitcase's bottom half). Opens about X.
-var _doors_l: Array[Node3D] = []  ## The left rib doors, top to bottom, hinged at the side. Open about Y (positive).
-var _doors_r: Array[Node3D] = []  ## The right ones. Open about Y (negative).
+var _doors_l: Array[Node3D] = []  ## Third form: the three left rib doors, top to bottom, hinged at the side. Open about Y (positive).
+var _doors_r: Array[Node3D] = []  ## Third form: the three right ones. Open about Y (negative).
 
 
 func _build() -> void:

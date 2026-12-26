@@ -12,10 +12,10 @@ const EYES := [
 ]
 
 var _mask: Node3D  ## The horse's head over the sealed helmet (third form).
-var _horse_jaw: Node3D  ## Its lower jaw, a child of `_mask`. Opens about X.
-var _mane: Node3D  ## The mane down its neck. Swings about X and Z.
+var _horse_jaw: Node3D  ## Its lower jaw, a child of `_mask`. Opens about X (third form).
+var _mane: Node3D  ## The mane down its neck (third form). Swings about X and Z.
 var _tail: Node3D  ## The horse's tail (third form). Swings about X.
-var _cap: Node3D  ## The end of the sleeper's nightcap (first form).
+var _cap: Node3D  ## The end of the sleeper's nightcap (first form). Swings about X and Z.
 var _eyes: Array[Node3D] = []  ## The robe's eyes (second and third form), facing their own +Z. Scale Y to shut one.
 
 
