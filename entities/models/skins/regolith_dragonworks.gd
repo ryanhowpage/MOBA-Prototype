@@ -65,55 +65,25 @@ func _pose(delta: float) -> void:
 	super(delta)
 	if time <= 0.0:
 		return
-	_leg_l.position.x = 0.36
-	_leg_r.position.x = -0.36
-	_leg_l.rotation.y = 0.0
-	_leg_r.rotation.y = 0.0
-	_embers.visible = not dying and form == 3 and _level() >= 18
+	_embers.visible = form >= 3 and _level() >= 18
 	var t := cast_t()
 	var env := cast_env() if cast_pulse > 0.0 else 0.0
 	var key := cast_key if cast_pulse > 0.0 else ""
 	var hit := ease01(attack_kick / 0.82)
 	var wind := windup_blend * (1.0 - ease01(attack_kick / 0.4))
 	var pace := minf(stride_scale, 1.0)
-	var free := (1.0 - env) * (1.0 - wind) * (1.0 - hit)
-	var awake := ease01(time / 0.32) * free * (1.0 - ease01(death_t / 0.22))
-	var rest := idle_weight() * awake
-	var step := pace * awake
-	var young := 1.0 if form == 1 else 0.0
-	var proud := 1.0 if form == 2 else 0.0
-	var heavy := 1.0 if form == 3 else 0.0
-	var breath := sin(time * 1.55) + 0.35 * young * sin(time * 3.1)
-	var look := sin(time * 1.24) + 0.35 * sin(time * 2.48)
-	var scan := (0.42 + 0.24 * young - 0.15 * heavy) * look
-	var sniff_t := fmod(time, 6.4)
-	var sniff := ease01((sniff_t - 0.65) / 0.55) * (1.0 - ease01((sniff_t - 1.82) / 0.58))
-	var yawn := awake * flourish() * (1.0 - ease01((flourish_t() - 0.65) / 0.32))
-	sniff *= rest * (1.0 - yawn)
-	var dip := sniff * (0.9 + 0.1 * cos(13.0 * sniff_t))
-	var sway := cos(gait_phase - 0.27) * step
-	var land := cos(2.0 * gait_phase - 0.6) * step
+	var breath := sin(time * 1.6)
+	var quiet := idle_weight()
 
-	# Track a scent twice, then stretch the throat up as the jaws part.
-	_body.position.y += (0.032 * breath - 0.032 * heavy) * rest - 0.055 * dip + 0.055 * yawn
-	_body.position.x += 0.065 * look * rest
-	_body.rotation.y += 0.21 * scan * rest + 0.105 * sway
-	_body.rotation.x += 0.19 * dip - 0.105 * yawn + (0.1 + 0.055 * heavy) * step
-	_body.rotation.z -= 0.06 * look * rest
-	_clamp_arm.rotation.y += (0.17 + 0.1 * breath) * rest - 0.12 * sway
-	_drill_arm.rotation.y -= (0.14 - 0.08 * breath) * rest + 0.12 * sway
-	_clamp_arm.rotation.x += 0.21 * rest + 0.18 * sway - 0.24 * yawn
-	_drill_arm.rotation.x += 0.16 * rest - 0.18 * sway - 0.2 * yawn
+	# The head rides against the hull's rock, so it seems to look ahead.
 	_snout.rotation = Vector3(
-		(0.08 - 0.23 * proud + 0.09 * heavy - 0.055 * breath) * rest + 0.64 * dip - 0.53 * yawn
-		- 0.08 * land - 0.7 * _body.rotation.x + 0.16 * hit - 0.1 * wind,
-		scan * rest * (1.0 - yawn) - (0.0 if key == "R" else 0.6 * _body.rotation.y) - 0.09 * sway,
-		-0.7 * _body.rotation.z + (0.11 + 0.18 * young) * sin(time * 2.48) * rest)
-	var bite := 0.055 + 0.045 * breath * rest + 0.32 * wind + 0.12 * hit + 0.54 * yawn
-	var shake := sin(24.0 * time) * flourish() * ease01((flourish_t() - 0.48) / 0.28)
-	var fold := (0.31 - 0.22 * proud + 0.12 * heavy) * rest + 0.54 * step + 0.25 * hit - 0.28 * yawn
-	var lift := 0.09 * breath * rest + 0.13 * cos(gait_phase * 2.0 - 1.15) * step
-	lift += 0.12 * wind + 0.23 * yawn + 0.14 * shake
+		0.03 * breath * quiet + 0.05 * absf(sin(gait_phase)) * pace - 0.7 * _body.rotation.x + 0.16 * hit - 0.1 * wind,
+		0.16 * sin(time * 0.47) * sin(time * 0.31) * quiet - 0.6 * _body.rotation.y,
+		-0.7 * _body.rotation.z)
+	var bite := 0.03 + 0.03 * breath * quiet + 0.32 * wind + 0.12 * hit
+	# How far the wings close (0 as built, 1 folded back), how high they are held and the tail's lift.
+	var fold := 0.35 * pace + 0.25 * hit
+	var lift := 0.05 * breath * quiet + 0.09 * sin(gait_phase * 2.0) * pace + 0.12 * wind
 	var tail := 0.0
 	match key:
 		"Q":
@@ -141,67 +111,42 @@ func _pose(delta: float) -> void:
 			_snout.rotation.x -= 0.15 * hop
 			tail = -0.3 * hop
 	_jaw.rotation.x = minf(bite, 0.6)
-	_wings(fold, lift, 1.0, 0.12 * step * sin(2.0 * gait_phase - 1.4) + 0.12 * shake)
-	# A travelling wave runs from the hips out through the three links.
-	_tail_way = time * 1.36
-	_tail.rotation = Vector3(tail + 0.07 * breath * rest + 0.1 * step,
-			0.24 * sin(_tail_way) * rest + 0.36 * cos(gait_phase - 0.6) * step, 0)
-	_tail_b.rotation = Vector3(tail * 0.6 + 0.08 * land,
-			0.23 * sin(_tail_way - 0.8) * rest + 0.29 * cos(gait_phase - 1.1) * step, 0)
-	_tail_c.rotation = Vector3(tail * 0.4, 0.35 * sin(_tail_way - 1.6) * rest
-			+ 0.35 * cos(gait_phase - 1.68) * step, 0.15 * breath * rest)
+	_wings(fold, lift)
+	# The tail swings after the body and never stops moving.
+	_tail_way = lerpf(_tail_way, -1.6 * _body.rotation.y - 1.4 * _body.rotation.z, 1.0 - exp(-delta * 6.0))
+	var sway := sin(time * 1.1) * (0.12 + 0.1 * pace)
+	_tail.rotation = Vector3(tail + 0.03 * breath, sway * 0.6 + _tail_way * 0.5, 0)
+	_tail_b.rotation = Vector3(tail * 0.6, sin(time * 1.1 - 0.7) * 0.14 + _tail_way * 0.6, 0)
+	_tail_c.rotation = Vector3(tail * 0.4, sin(time * 1.1 - 1.4) * 0.2 + _tail_way * 0.7, 0)
 
 
-func _wings(fold: float, lift: float, weight := 1.0, flutter := 0.0) -> void:
-	var arm := Vector3(0, 0.75 * fold, lift - 0.1 * fold)
-	var hand := Vector3(0, 0.5 * fold, 1.6 * lift - 0.75 * fold + flutter)
-	_wing_l.rotation = _wing_l.rotation.lerp(arm, weight)
-	_wing_r.rotation = _wing_r.rotation.lerp(-arm, weight)
-	_hand_l.rotation = _hand_l.rotation.lerp(hand, weight)
-	_hand_r.rotation = _hand_r.rotation.lerp(-hand, weight)
+func _wings(fold: float, lift: float) -> void:
+	for side: float in [1.0, -1.0]:
+		var arm := _wing_l if side > 0.0 else _wing_r
+		var hand := _hand_l if side > 0.0 else _hand_r
+		arm.rotation = Vector3(0, 0.75 * fold * side, (lift - 0.1 * fold) * side)
+		hand.rotation = Vector3(0, 0.5 * fold * side, (1.6 * lift - 0.75 * fold) * side)
 
 
-# Turn the chassis and both independent treads together. Use the shortest
-# way home on interruption so the sleeping dragon never spins backwards.
+## Recall: it walks a circle no wider than itself, sinks onto its ore, folds up
+## and sleeps, jaw shut, until the beam arrives.
 func _recall_pose(w: float) -> void:
-	_pile.visible = w > 0.0
-	_pile.scale = Vector3.ONE
-	if w <= 0.0:
+	_pile.visible = w > 0.01
+	if not _pile.visible:
 		return
-	var t := recall_t
-	var turn := TAU * ease01(t / 1.68)
-	var step := sin(3.0 * turn) * sin(0.5 * turn)
-	var down := ease01((t - 1.26) / 0.88)
-	var tuck := ease01((t - 1.68) / 0.84)
-	var sleep := ease01((t - 2.38) / 0.38)
-	var rise := ease01(1.0 - recall_left / 1.5)
-	var breath := sin((t - 2.6) * 2.1) * sleep
-	var twitch := sin(PI * ease01((t - 3.53) / 0.32))
-	var yaw := wrapf(turn, -PI, PI) * w
-	var lift := 0.82 * rise
-	_pile.scale.y = maxf(0.001, w * ease01(t / 0.55))
-	var orbit := Vector3(0.18, 0, 0).rotated(Vector3.UP, yaw) * (w * sin(turn * 0.5))
-	_body.position = _body.position.lerp(Vector3(0, 0.62 + 0.065 * absf(step)
-			- 0.24 * down + 0.05 * breath + lift, 0), w) + orbit
-	_body.rotation = _body.rotation.lerp(Vector3(0.08 + 0.24 * down - 0.045 * breath,
-			-0.82 * down, -0.14 * step - 0.09 * down), w)
-	_body.rotation.y += yaw
-	_leg_l.position = _leg_l.position.lerp(Vector3(0.36, 0.62 + lift + 0.13 * maxf(step, 0), 0), w).rotated(Vector3.UP, yaw) + orbit
-	_leg_r.position = _leg_r.position.lerp(Vector3(-0.36, 0.62 + lift + 0.13 * maxf(-step, 0), 0), w).rotated(Vector3.UP, yaw) + orbit
-	_leg_l.rotation.y = yaw
-	_leg_r.rotation.y = yaw
-	_clamp_arm.rotation = _clamp_arm.rotation.lerp(Vector3(0.33, -0.55, 0) * down, w)
-	_drill_arm.rotation = _drill_arm.rotation.lerp(Vector3(0.27, 0.55, 0) * down, w)
-	_snout.rotation = _snout.rotation.lerp(Vector3(0.15 + 0.66 * tuck - 0.04 * breath,
-			0.52 + 0.55 * tuck, 0.34 * tuck), w)
-	_jaw.rotation.x = lerpf(_jaw.rotation.x, 0.16 * (1.0 - tuck), w)
-	_wings(0.55 + 0.52 * down, -0.23 * down + 0.06 * breath + 0.09 * step, w)
-	_hand_l.rotation.z += 0.32 * twitch * w
-	# The sculpt already hooks toward +X. Negative yaw continues that arc.
-	_tail.rotation = _tail.rotation.lerp(Vector3(0.11, -0.52, 0.17), w * ease01((t - 1.05) / 0.89))
-	_tail_b.rotation = _tail_b.rotation.lerp(Vector3(0, -0.33, 0.2), w * ease01((t - 1.32) / 0.84))
-	_tail_c.rotation = _tail_c.rotation.lerp(Vector3(0, -0.57 + 0.05 * breath, 0.08), w * tuck)
-	_drill.rotation.z = lerp_angle(_drill.rotation.z, 3.0 * (time - t + 1.7), w * down)
+	_pile.scale = Vector3(1, w, 1)
+	var down := w * ease01(recall_t / 1.2)
+	var breath := sin(time * 1.3)
+	_body.position.y += (-0.2 + 0.015 * breath) * down
+	_body.rotation.x += 0.08 * down
+	_snout.rotation = _snout.rotation.lerp(Vector3(0.42 + 0.03 * breath, 0.38, 0.12), down)
+	_jaw.rotation.x = lerpf(_jaw.rotation.x, -0.1, down)
+	_wings(lerpf(0.0, 0.9, down), -0.3 * down)
+	_tail.rotation = _tail.rotation.lerp(Vector3(-0.1, 0.25, 0), down)
+	_tail_b.rotation = _tail_b.rotation.lerp(Vector3(0, 0.55, 0), down)
+	_tail_c.rotation = _tail_c.rotation.lerp(Vector3(0, 0.7, 0), down)
+	_clamp_arm.rotation.x += 0.35 * down
+	_drill_arm.rotation.x += 0.3 * down
 
 
 ## The level of whoever wears it (0 on a menu): the wing edges light with the
@@ -213,24 +158,14 @@ func _level() -> int:
 	return int(up.level) if up != null else 0
 
 
-# The shoulders give first. Hold the muzzle up for a last breath, then
-# leave it still for the smoke, including during the shared late sink.
+## Death: the fire goes out, the wings fold and the head goes down.
 func _death_extra(d: float) -> void:
 	super(d)
+	var sag := ease01(d / 0.6)
 	_embers.visible = false
-	var fold := ease01((d - 0.04) / 0.39)
-	var inhale := sin(PI * ease01(d / 0.54))
-	var drop := ease01((d - 0.39) / 0.29)
-	var fall := ease01((d - 0.22) / 0.44)
-	position.y = -0.28 * fall
-	rotation.x = 0.35 * fall
-	rotation.z = 0.25 * fall * death_side
-	_body.position.x *= 1.0 - fold
-	_body.rotation = _body.rotation.lerp(Vector3(-0.11 * inhale, 0, 0), fold)
-	_snout.rotation = _snout.rotation.lerp(Vector3(-0.31 * inhale + 0.74 * drop,
-			0.32 * drop * death_side, 0.18 * drop), ease01(d / 0.18))
-	_jaw.rotation.x = 0.06 + 0.4 * sin(PI * ease01((d - 0.16) / 0.52))
-	_wings(1.08, -0.32, fold)
-	_tail.rotation = _tail.rotation.lerp(Vector3(-0.42, -0.22, 0), fold)
-	_tail_b.rotation = _tail_b.rotation.lerp(Vector3(-0.18, -0.24, 0), drop)
-	_tail_c.rotation = _tail_c.rotation.lerp(Vector3(0, -0.35, 0), ease01((d - 0.45) / 0.32))
+	_snout.rotation = Vector3(0.55 * sag, 0.12 * sag, 0.1 * sag)
+	_jaw.rotation.x = 0.35 * sin(PI * clampf(d / 0.75, 0.0, 1.0)) + 0.08 * sag
+	_wings(sag, -0.45 * sag)
+	_tail.rotation = Vector3(-0.3 * sag, 0, 0)
+	_tail_b.rotation = Vector3(-0.1 * sag, 0.25 * sag, 0)
+	_tail_c.rotation = Vector3(0, 0.45 * sag, 0)

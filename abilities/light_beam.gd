@@ -50,12 +50,12 @@ func _ready() -> void:
 		fx_style = FxCatalog.key_for(caster, ability)
 	global_position = Vector3(start.x, 0.0, start.z)
 	if AbilityFx.enabled():
-		var rec := FxCatalog.recipe(fx_style, "laser", self)
+		var rec := FxCatalog.recipe(fx_style, "laser")
 		_col = rec.color
 		_accent = rec.accent
 		if delay > 0.0 and not flash_only:
 			_build_telegraph()
-			var kit := FxKit.for_rec(rec)
+			var kit := FxKit.of(rec.key)
 			if kit != null:
 				kit.dress(self, self, rec)
 
@@ -115,9 +115,8 @@ func _fire() -> void:
 			a = muzzle
 			b.y = a.y  # level, as the gun points
 			w = GunShots.bore(gun) * 1.5
-		var rec := FxCatalog.recipe(fx_style, "laser", self)
-		var kit := FxKit.for_rec(rec)
-		if kit != null and kit.lit(self, a, b, w, rec):
+		var kit := FxKit.of(fx_style)
+		if kit != null and kit.lit(self, a, b, w, FxCatalog.recipe(fx_style, "laser")):
 			return
 		AbilityFx.beam(a, b, _col, FADE, w)
 		if not flash_only:
