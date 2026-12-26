@@ -20,7 +20,6 @@ var enemy = null
 ## Set by net/client_world.gd in an online match: the server restarts the
 ## match itself, so the R and F1 hints change.
 var online := false
-var lesson_match := false  ## Stays true when the lesson opens up to normal play.
 
 var _top: TopBar
 ## Settings > Camera: ally portraits (above the minimap or on a screen edge), edge arrows.
@@ -1633,7 +1632,7 @@ func _on_slot_dropped(from: int, to: int) -> void:
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
 	_help_box.hide()
-	if champ != null and is_instance_valid(champ) and Game.practice == null and not lesson_match:
+	if champ != null and is_instance_valid(champ) and Game.practice == null:
 		FirstMatches.finish(champ.data.resource_path.get_file().get_basename())
 	_show_post_game(winner_team)
 
