@@ -199,9 +199,9 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	Ice.fall(root, 1.2 * sc, 2.8 * sc, 24, 1.7, 0.15)
+	Ice.left_lying(root)
 	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.1, func() -> void:
 		SkinKit.painting = null
-		Ice.heaps(root, [[Transform3D(Basis.from_scale(Vector3(1.15, 0.85, 1.05) * sc), Vector3.ZERO), 0.0], [Transform3D(Basis.from_scale(Vector3(0.7, 0.5, 0.7) * sc), Vector3(0.42, 0, 0.12) * sc), 0.04]], 1.0, 2.5)
 		Ice.puffs(root, PuffFx.ring(9, 0.45 * sc, 0.6 * sc, 0.8, 0.4), 1.0, 0.45)
 		Ice.fall(root, 1.0 * sc, 1.8 * sc, 10, 1.3, 0.14))
 	return true

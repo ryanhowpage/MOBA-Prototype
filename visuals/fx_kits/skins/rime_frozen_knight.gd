@@ -109,7 +109,8 @@ func hit(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> void:
 ## The block has slid away: chips of it are left, and the frost it stood on.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Ice.shatter(root, Vector3(0, 0.3, 0) * sc, 12, 1.8, 2.0, 0.2 * sc, 0.8)
+	# Crumbs off the foot of the block, which has just slid up and away.
+	Ice.shatter(root, Vector3(0, 0.8, 0) * sc, 7, 0.7, 0.4, 0.14 * sc, 0.8)
 	Ice.grow(root, RiseFx.ring(8, 0.82 * sc, Vector3(0.2, 0.35, 0.2) * sc, 0.5), 1.1)
 	Ice.puffs(root, PuffFx.ring(9, 0.6 * sc, 0.6 * sc, 1.0, 0.3), 0.9, 0.4)
 	return true

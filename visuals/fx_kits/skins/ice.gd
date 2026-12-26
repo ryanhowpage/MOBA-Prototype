@@ -329,3 +329,28 @@ static func heaps(root: Node3D, pieces: Array, life: float, reach: float) -> voi
 		var at: Transform3D = pieces[i][0]
 		var on := PropFx.pop(t - float(pieces[i][1]), life, 0.14, 0.35)
 		return Transform3D(at.basis * Basis.from_scale(Vector3.ONE * on), at.origin) if on > 0.0 else PropFx.GONE, {"glow": 0.4, "rough": 0.9})
+
+
+## The snow that covered the body stays where the model left it when the body
+## goes, then sinks into the deck: no second heap grows over the first.
+static func left_lying(root: Node3D, melt := 0.95) -> void:
+	var who = null
+	for n in root.get_children():
+		if n is VoyagerMoments.BodyWatch:
+			who = n.c
+	if who == null:
+		return
+	MomentKit.later(root, ChampionModel.DEATH_TIME + 0.12, func() -> void:
+		if not is_instance_valid(who) or who.alive or who.model == null:
+			return
+		var snow := who.model.props.get("snow") as Node3D
+		if snow == null or not snow.is_visible_in_tree():
+			return
+		var left := snow.duplicate() as Node3D
+		left.name = "SnowLeft"
+		root.add_child(left)
+		left.global_transform = snow.global_transform
+		var tw := left.create_tween().set_parallel()
+		tw.tween_property(left, "scale", left.scale * Vector3(1.12, 0.02, 1.12), melt).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(left, "position:y", left.position.y - 0.12, melt).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(left.queue_free))
