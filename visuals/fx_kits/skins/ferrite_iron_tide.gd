@@ -208,27 +208,29 @@ func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
 
 # ------------------------------------------------------- leaving and dying
 
-## The tide has drained: rings of filings lie down where he stood.
+## The tide has drawn up into one point over where he stood. It lets go: a
+## last handful of filings rains down and lies still.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Harbor.tide(root, 1.5 * sc, 0.2 * sc, 0.65 * sc, 0.7, 0.4, -0.5)
-	_sand(root, 9, 0.8 * sc, 0.8 * sc, -0.6, 1.1)
-	if Harbor.form(rec) == 3:
-		_iron(root, 1.0 * sc, 0.2 * sc, 1.2)
+	var f := Harbor.form(rec)
+	_grit(root, 10 + 5 * f, Vector3(0, 1.35, 0) * sc, 0.9, 0.6, 0.20)
+	MomentKit.later(root, 0.5, func() -> void:
+		Harbor.tide(root, 0.15 * sc, 0.6 * sc, (0.16 + 0.05 * f) * sc, 0.2, 0.25, 0.3)
+		_sand(root, 7, 0.3 * sc, 0.6 * sc, 0.8, 0.8))
 	return true
 
 
-## He melts flat. The filings shiver up round him once, then lie still.
+## He melts into his own pool while the filings run out from it. What he
+## carried stands in the middle, leans, and goes down in black sand.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Harbor.tide(root, 0.4 * sc, 1.4 * sc, 0.7 * sc, 0.5, 0.5, 0.4, 0.2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_iron(root, 1.5 * sc, 0.18 * sc, 1.4)
-		Harbor.tide(root, 1.3 * sc, 0.5 * sc, 0.4 * sc, 0.5, 0.35, -0.4, 0.1)
-		_sand(root, 9, 0.6 * sc, 0.9 * sc, 1.0, 1.0)
-		# What he carried stands up alone out of the pool: the harbor bronze, or the black iron.
-		var bare := Harbor.trident() if Harbor.form(rec) < 3 else Harbor.trident("39414E", "A8B8C4")
-		PropFx.play(root, bare, 1, 1.5, 3.0, func(_i: int, t: float) -> Transform3D:
-			var up := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(1.25, 1.5, t))
-			return Transform3D(Basis(Vector3.BACK, 0.10 * sin(t * 14.0) * exp(-t * 4.0)) * Basis.from_scale(Vector3.ONE * 0.8 * sc), Vector3(0, -1.65 * sc * (1.0 - up), 0)), {"rough": 0.35, "metal": 0.4}))
+	var f := Harbor.form(rec)
+	Harbor.tide(root, 0.9 * sc, 1.45 * sc, (0.35 + 0.08 * f) * sc, 0.6, 0.35, 0.4, 0.25)
+	_grit(root, 5 + 3 * f, Vector3(0, 0.9, 0) * sc, 1.4, 1.6)
+	MomentKit.later(root, 1.46, func() -> void:
+		_sand(root, 10, 0.35 * sc, 0.8 * sc, 1.2, 0.9)
+		_grit(root, 6 + 3 * f, Vector3(0, 0.3, 0) * sc, 1.6, 2.2))
+	MomentKit.later(root, 1.6, func() -> void:
+		Harbor.tide(root, 0.9 * sc, 0.2 * sc, 0.3 * sc, 0.6, 0.3, -0.4)
+		_sand(root, 9, 0.7 * sc, 0.7 * sc, -0.7, 1.0))
 	return true

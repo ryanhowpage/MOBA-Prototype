@@ -89,9 +89,13 @@ def repel(r, form):
 
 @each("fall", "land")
 def melts(r, form):
-    # He goes flat from 0.4 s, and the trident stands up alone at 1.0 s.
-    run = at(flow(r, form, 0.9, [(0, 0.2), (0.4, 1), (0.9, 0)]), 0.2)
-    lumps = mix(*[at(body(r, form, 0.35), 0.42 + 0.14 * i) * (0.8 - 0.12 * i) for i in range(4)])
-    fork = mix(strike(r, "steel", 294, 0.9, 0.6, 0.35), strike(r, "steel", 441, 0.8, 0.6, 0.3) * 0.5, strike(r, "iron", 180, 0.4, 0.8, 0.3) * 0.6)
-    horn = at(foghorn(r, 0.9, 82), 0.95) * 0.5 if form == 3 else np.zeros(10)
-    return cut(room(r, mix(rust(r, 0.45) * 0.6, run, lumps, at(fork, 1.0) * 0.8, horn), "deck"), 1.9, 0.45)
+    # He runs down into the pool from 0.21 to 1.09 s. What he carried rings as it stands clear at 0.85 s,
+    # leans with a creak, and knocks once at 1.49 s.
+    run = at(flow(r, form, 0.95, [(0, 0.3), (0.35, 1), (0.95, 0)]), 0.18)
+    lumps = mix(*[at(body(r, form, 0.35), 0.25 + 0.2 * i) * (0.8 - 0.13 * i) for i in range(4)])
+    fork = mix(strike(r, "steel", 294, 0.8, 0.6, 0.35), strike(r, "steel", 441, 0.7, 0.6, 0.3) * 0.5, strike(r, "iron", 180, 0.4, 0.8, 0.3) * 0.6)
+    if form == 1:  # The statue's own arm, not a trident.
+        fork = mix(body(r, 1, 0.5), strike(r, "bell", 392, 0.6, 0.6, 0.12, 0.01) * 0.6)
+    horn = at(foghorn(r, 0.9, 82), 0.85) * 0.5 if form == 3 else np.zeros(10)
+    knock = mix(body(r, form, 0.35), at(filings(r, 0.3, [(0, 1), (0.3, 0)]), 0.02) * 0.6)
+    return cut(room(r, mix(rust(r, 0.4) * (1.1 if form == 1 else 0.6), run * (1.5 if form == 1 else 1.0), lumps * (0.7 if form == 1 else 1.0), at(fork, 0.85) * 0.7, at(rust(r, 0.4), 1.09) * 0.4, at(knock, 1.49) * 0.8, horn), "deck"), 2.0, 0.4)

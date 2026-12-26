@@ -76,8 +76,11 @@ def dock_floods(r, form):
 
 @each("fall", "land")
 def settles(r, form):
-    # The water drains out of him and the hull settles on its blocks at 1.12 s; the big one sings once, going down.
-    drain = pour(r, 0.9, [(0, 1), (0.6, 0.7), (0.9, 0)], 420) * (0.25, 0.25, 0.7, 0.9)[form]
-    down = mix(clang(r, 95 / SIZE[form] ** 0.5, 0.9, 0.9), thump(0.6, 118, 38, 0.15), at(rubble(r, 0.5, 400, None, "plate"), 0.04) * 0.5)
-    last = at(ship_bell(r, 294, 0.9, 0.3), 1.2) * 0.3 if form == 1 else at(song(r, form, 1.0, [165, 123, 82]), 0.15) * 0.7
-    return cut(room(r, mix(hull(r, 1.1, 78, 38, [(0, 0), (0.3, 0.8), (1.0, 1), (1.1, 0)], SIZE[form]) * 0.8, drain, last, at(down, 1.12) * 1.2), "deck", 0.2), 2.0, 0.4)
+    # The dock drains until 0.94 s. One knee goes down at 0.46 s, the other at 0.86 s, and the hull rests at 1.25 s
+    # with the yard's bell swinging slower and slower. The big one sings once, going down.
+    drain = pour(r, 0.95, [(0, 1), (0.6, 0.7), (0.95, 0)], 420) * (0.3, 0.3, 0.7, 0.9)[form]
+    knee = lambda f: mix(clang(r, f / SIZE[form] ** 0.5, 0.35, 0.4), splash(r, 0.3, 0.9) * 0.5)
+    down = mix(clang(r, 95 / SIZE[form] ** 0.5, 0.8, 0.9), thump(0.6, 118, 38, 0.15), at(rubble(r, 0.45, 400, None, "plate"), 0.04) * 0.5)
+    swing = mix(*[at(ship_bell(r, 294, 0.5, 0.3), t) * g for t, g in ((0.5, 0.22), (0.78, 0.18), (1.12, 0.14), (1.54, 0.12))])
+    sing = song(r, form, 1.0, [165, 123, 82])
+    return cut(room(r, mix(hull(r, 1.25, 78, 38, [(0, 0), (0.3, 0.8), (1.15, 1), (1.25, 0)], SIZE[form]) * 0.7, drain, at(knee(170), 0.46) * 0.55, at(knee(140), 0.86) * 0.65, swing, at(sing, 0.25) * 0.7, at(down, 1.25) * 1.2), "deck", 0.2), 2.05, 0.4)
