@@ -208,7 +208,7 @@ func _film(id: String) -> void:
 			var clock := EpochClock.find(enemy, p)
 			while key == "P" and is_instance_valid(clock) and clock.left > 0.1:
 				await _frames(1)
-		var helps: bool = key != "P" and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind == "belt_lend")
+		var helps: bool = key != "P" and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind in ["belt_lend", "quantum_pair"])
 		if helps:
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
