@@ -69,6 +69,8 @@ func _pose(delta: float) -> void:
 	point = lerpf(lerpf(point, -2.1, wind), -0.1 - 0.5 * sin(PI * cut), cut)
 	_fist_r.rotation.x = clampf(lerpf(point - arm_r.rotation.x, 0.35, cast), -1.0, 1.35)
 	_shield.rotation.x = clampf(-arm_l.rotation.x * 0.85, -1.0, 1.6)
+	# A raised forearm turns the fist toward the shield: hold it farther out.
+	_shield.position += _shield.basis.z * 0.21 * clampf(-arm_l.rotation.x - 0.43, 0.0, 0.55) * guard
 	if cast_key == "E" and cast_pulse > 0.0 and cast_t() > AWAY[0] and cast_t() < AWAY[1]:
 		_shield.scale = Vector3.ONE * 0.001
 	var rush := cast + attack_kick - 0.3 * wind
