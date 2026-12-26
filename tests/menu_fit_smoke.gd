@@ -225,7 +225,7 @@ func _check_relic_order(first: RelicData) -> void:
 			hud._respawn.show()
 			await _settle()
 			during = picker.scale
-		_check(picker._row.get_child_count() == 3 and picker.size.is_equal_approx(settled) and picker.size.x == 720 and picker.size.y >= 150 and picker.size.y <= 320, "V62 relics settle at card height " + str(picker.size))
+		_check(picker._row.get_child_count() == 3 and picker.size.is_equal_approx(settled) and picker.size.x == 720 and picker.size.y >= 150 and picker.size.y <= 300, "V62 relics settle at card height " + str(picker.size))
 		_check(picker.scale.is_equal_approx(during) and picker.scale.x >= 0.75, "V62 relics readable in either opening order")
 		hud._respawn.hide()
 		await _settle()
