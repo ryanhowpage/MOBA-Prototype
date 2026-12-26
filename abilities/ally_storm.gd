@@ -29,8 +29,8 @@ var push_every := 0.0
 var damage := 0.0
 var fx_style := ""
 var visual_only := false
-## True when a skin's own effects draw the gusts too (FxKit.dress).
-var _own_gusts := false
+## Set by a skin's effects that draw the gusts too (FxKit.dress).
+var own_gusts := false
 var _time := 0.0
 var _next_tick := 0.0
 var _next_push := 0.0
@@ -144,7 +144,7 @@ func _animate() -> void:
 	if push_every <= 0.0 or _time < _next_gust:
 		return
 	_next_gust += push_every
-	if visible and _time < duration - 0.1 and not _own_gusts:
+	if visible and _time < duration - 0.1 and not own_gusts:
 		_gust()
 
 
@@ -162,15 +162,12 @@ func _build_visual() -> void:
 	_mat.set_shader_parameter("edge_color", AbilityFx.STUN_EDGE)
 	_mat.set_shader_parameter("rim_style", 1)
 	_mat.set_shader_parameter("edge_width", 0.12 / radius)
-	# A skin with effects of its own draws the storm itself, over the same floor.
-	var own := SkinKit.effects(rec.skin) if rec.has("skin") else null
-	if own != null and own.dress(self, _root, rec):
-		_mat.set_shader_parameter("color", rec.color)
-		_mat.set_shader_parameter("form", int(rec.get("skin_form", 1)))
-		_own_gusts = true
-		return
 	_tones = Gyre.AMBER if spot else Gyre.CREAM
 	_mat.set_shader_parameter("color", Color(_tones[1]))
+	# A skin may put something else round them (FxKit.dress).
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.dress(self, _root, rec):
+		return
 	if spot:
 		VeilFx.raise(_root, Gyre.AMBER, radius * 0.93, 2.5, duration, {"spin": 1.3, "climb": 0.9, "cover": 0.78, "thick": 0.95, "flare": 0.10})
 		VeilFx.raise(_root, Gyre.CREAM, radius * 0.84, 1.7, duration, {"spin": 2.0, "climb": 1.2, "cover": 0.30, "thick": 0.6, "flare": 0.06, "seed": 4.0})

@@ -6,5 +6,5 @@ func _init() -> void:
 	glow = "FFC85A"
 	tones = ["FFC45A", "F8E8B8"]
 	moments = ["rain", "sink", "dissolve"]
-	stuff = ["air", "cog"]
+	stuff = ["air", "star"]
 	body_fx = {}

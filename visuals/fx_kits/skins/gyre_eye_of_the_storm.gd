@@ -127,6 +127,10 @@ func dress(thing, root: Node3D, rec: Dictionary) -> bool:
 	if not thing is AllyStorm:
 		return false
 	var f := _f(rec)
+	# Her own floor and gusts, not Gyre's.
+	thing.own_gusts = true
+	thing._mat.set_shader_parameter("color", rec.color)
+	thing._mat.set_shader_parameter("form", f + 1)
 	var r: float = thing.radius
 	var last: float = thing.duration
 	var spot: bool = thing.push_every > 0.0
