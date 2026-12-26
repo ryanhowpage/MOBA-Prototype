@@ -186,6 +186,13 @@ func landed(_root: Node3D, _rec: Dictionary, _u) -> void:
 	pass
 
 
+## The same for an attack that no hand threw (a gun, a blade), in a skin's own
+## effects only: `root` is on the target's chest. True when this is the whole
+## picture, so the plain burst stays away.
+func shot_landed(_root: Node3D, _rec: Dictionary, _u) -> bool:
+	return false
+
+
 ## A cone's strike (abilities/cone_effect.gd): `root` faces +Z down its
 ## middle. True when this is the whole picture: only the edges that show the
 ## real reach are drawn with it, not the plain sparks.

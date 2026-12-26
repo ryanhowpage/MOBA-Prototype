@@ -150,6 +150,11 @@ static func hit(target, rec: Dictionary, src = null, way := Vector3.ZERO) -> voi
 		root.basis = Basis(Vector3.UP, atan2(way.x, way.z)) * Basis.from_scale(Vector3.ONE * HIT_SIZE)
 		FxKit.for_rec(rec).landed(root, rec, src)
 		return
+	# A skin's own effects may draw this hit for guns and blades too.
+	if rec.has("skin"):
+		var own := FxKit.for_rec(rec)
+		if own != null and own.shot_landed(root, rec, src):
+			return
 	for accent in [false, true]:
 		var s := AbilityFx.motif_spec(rec, "burst", 1.0, accent)
 		s["amount"] = 9 if accent else 20

@@ -10,11 +10,11 @@ func _init() -> void:
 	glow = "D2BEFF"
 	forms = 3
 	colors = {
-		"passive": ["CDBBFF", "FFFFFF"],
-		"Q": ["C0A6FF", "FFFFFF"],
-		"W": ["A99BEE", "EDE6FF"],
-		"E": ["D3C2FF", "FFFFFF"],
-		"R": ["B49CFF", "FFFFFF"],
+		"passive": ["CDBBFF", "FFFFFF", "charged_ring", "kit", ""],
+		"Q": ["C0A6FF", "FFFFFF", "key_strike", "kit", "key_bolt"],
+		"W": ["A99BEE", "EDE6FF", "rain_floor", "kit", ""],
+		"E": ["D3C2FF", "FFFFFF", "forked_fan", "kit", ""],
+		"R": ["B49CFF", "FFFFFF", "storm_front", "kit", "thunder_wall"],
 	}
 	moments = ["pulse", "blink", "sink"]
 	stuff = ["spark", "water"]

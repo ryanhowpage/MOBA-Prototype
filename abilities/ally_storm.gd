@@ -29,6 +29,8 @@ var push_every := 0.0
 var damage := 0.0
 var fx_style := ""
 var visual_only := false
+## True when a skin's own effects draw the gusts too (FxKit.dress).
+var _own_gusts := false
 var _time := 0.0
 var _next_tick := 0.0
 var _next_push := 0.0
@@ -142,7 +144,7 @@ func _animate() -> void:
 	if push_every <= 0.0 or _time < _next_gust:
 		return
 	_next_gust += push_every
-	if visible and _time < duration - 0.1:
+	if visible and _time < duration - 0.1 and not _own_gusts:
 		_gust()
 
 
@@ -160,6 +162,13 @@ func _build_visual() -> void:
 	_mat.set_shader_parameter("edge_color", AbilityFx.STUN_EDGE)
 	_mat.set_shader_parameter("rim_style", 1)
 	_mat.set_shader_parameter("edge_width", 0.12 / radius)
+	# A skin with effects of its own draws the storm itself, over the same floor.
+	var own := SkinKit.effects(rec.skin) if rec.has("skin") else null
+	if own != null and own.dress(self, _root, rec):
+		_mat.set_shader_parameter("color", rec.color)
+		_mat.set_shader_parameter("form", int(rec.get("skin_form", 1)))
+		_own_gusts = true
+		return
 	_tones = Gyre.AMBER if spot else Gyre.CREAM
 	_mat.set_shader_parameter("color", Color(_tones[1]))
 	if spot:
