@@ -22,8 +22,9 @@ BRONZE, GOLD = "B9803A", "F0BC4A"
 NIGHT, NIGHT_LT = "1B1230", "43305F"
 STEEL, STEEL_LT = "383A42", "8C8E9A"
 # Square runes, strokes on a grid of three by three.
-RUNES = [[[(0, 0), (0, 2), (2, 2), (2, 1), (1, 1)]], [[(0, 2), (2, 2), (2, 0)], [(0, 0), (0, 1), (1, 1)]], [[(2, 0), (0, 0), (0, 2), (2, 2)], [(1, 1), (2, 1)]],
-         [[(0, 0), (0, 2), (1, 2), (1, 0), (2, 0), (2, 2)]], [[(0, 2), (2, 2)], [(1, 2), (1, 1)], [(0, 1), (0, 0), (2, 0), (2, 1)]], [[(0, 1), (0, 2), (2, 2), (2, 0), (1, 0), (1, 1)]]]
+# Closed and even on both sides: no hooks, no bent arms, nothing that is a letter of a real script.
+RUNES = [[[(0, 0), (0, 2), (2, 2), (2, 0)], [(1, 0), (1, 1)]], [[(0, 0), (0, 2), (2, 2), (2, 0), (0, 0)], [(1, .8), (1, 1.2)]], [[(0, 1), (0, 2), (2, 2), (2, 1), (0, 1)], [(1, 1), (1, 0)]],
+         [[(0, 2), (0, 0), (2, 0), (2, 2)], [(1, 2), (1, 1)]], [[(0, 0), (0, 1), (2, 1), (2, 0), (0, 0)], [(1, 1), (1, 2)]]]
 
 
 def rune(i, size, thick=.010, deep=.010):
@@ -35,6 +36,13 @@ def rune(i, size, thick=.010, deep=.010):
             c, d = (x1 - 1) * u, (y1 - 1) * u
             parts.append(vm.moved(k.bar(abs(c - a) + w, abs(d - b) + w, deep), tr((a + c) / 2, (b + d) / 2, 0)))
     return vm.merge(*parts)
+
+
+def mallet(size, thick, deep):
+    """A square hammer facing +Z, head up, `size` tall."""
+    head = vm.moved(k.block(size * .78, size * .36, deep, thick * .25), tr(0, size * .30, 0))
+    caps = [vm.moved(k.block(size * .13, size * .46, deep * 1.15, thick * .2), tr(size * .42 * q, size * .30, 0)) for q in (-1, 1)]
+    return vm.merge(head, *caps, vm.moved(k.bar(thick, size * .66, deep), tr(0, -size * .17, 0)))
 
 
 def build(b, form):
@@ -149,7 +157,8 @@ def tabard(s, color, edge, sign, f):
     metal(pen, k.sweep(line, (0, 0, 1), k.chamfered(.018, .016, .004)), edge, flat=True, ink=False)
     if f == 2:
         for i, y in enumerate((-.02, -.15, -.28)):
-            pen.add(rune(i + 2, .085, .013, .012), sign, local=tr(0, y, .284 - abs(y + .24) * .04), flat=True)
+            r = (.040, .052, .036)[i]
+            pen.add(e.slab_star(4, r, r * .34, .012), sign, local=tr(0, y, .284 - abs(y + .24) * .04), flat=True)
     else:
         for y, r, n in ((-.05, .045, 4), (-.18, .062, 8), (-.33, .040, 4)):
             pen.add(e.slab_star(n, r, r * .36, .014), sign, local=tr(0, y, .286 - abs(y + .24) * .05), flat=True)
@@ -173,9 +182,9 @@ def visor(s, f):
         p, n = HELM.around(24 * q, -.018, .018)
         pen.add(k.block(.056, .020, .010, .003), EYE, local=k.place(p, n) @ rot(z=8 * q), flat=True)
     if f == 2:
-        # Two square horns of plate and a rune on the brow.
+        # Two square horns of plate and a star on the brow.
         p, n = dome.around(0, .112, .006)
-        pen.add(rune(0, .070, .012, .012), EYE, local=k.place(p, n), flat=True)
+        pen.add(e.slab_star(4, .046, .015, .012), EYE, local=k.place(p, n), flat=True)
         for q in (-1, 1):
             horn = [(.186 * q, .060, .0), (.236 * q, .085, -.005), (.252 * q, .160, -.010), (.226 * q, .235, -.010)]
             metal(pen, k.sweep(horn, (0, 0, 1), [k.chamfered(w, w, .008) for w in (.075, .066, .050, .022)]), BRONZE, flat=True)
@@ -200,12 +209,14 @@ def visor(s, f):
 def steel(s):
     pen = s.on("torso")
     panels(pen, STEEL, STEEL_LT, BRONZE, ((.670, .520), (.535, .385), (.400, .250), (.270, .205)))
-    # A square breastplate with the biggest rune of all.
+    # A square breastplate with a hammer between two stars.
     p, n = BODY.around(0, .470, .030)
     m = k.place(p, n)
     metal(pen, k.block(.270, .250, .040, .012), BRONZE, m, flat=True)
     metal(pen, k.block(.226, .206, .050, .010), "1D1E22", m, flat=True)
-    pen.add(rune(3, .130, .024, .018), EYE, local=m @ tr(0, 0, .030), flat=True)
+    pen.add(mallet(.128, .026, .018), EYE, local=m @ tr(0, -.004, .030), flat=True)
+    for x in (-.080, .080):
+        pen.add(e.slab_star(4, .026, .009, .014), EYE, local=m @ tr(x, -.048, .030), flat=True)
     for x in (-.118, .118):
         for y in (-.108, .108):
             metal(pen, vm.ellipsoid(.013, .013, .010, 7, 4), "E9C98A", m @ tr(x, y, .022), ink=False)
@@ -215,7 +226,7 @@ def steel(s):
     tools(s, "3A2A22", "B9803A")
     p = tr(0, .165, .240)
     metal(pen, k.block(.150, .100, .040, .010), BRONZE, p, flat=True)
-    pen.add(rune(5, .050, .010, .012), EYE, local=p @ tr(0, 0, .022), flat=True)
+    pen.add(e.slab_star(4, .034, .011, .012), EYE, local=p @ tr(0, 0, .022), flat=True)
     visor(s, 2)
     plates(s, 2)
 
