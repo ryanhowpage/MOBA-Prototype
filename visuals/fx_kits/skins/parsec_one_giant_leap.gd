@@ -185,20 +185,26 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 		Orbits.stars(root, Vector3.ZERO, Color(GLOW[2][1]), 7, 2.6, 0.15, 0.5)
 
 
-## He has jumped out of the picture: his last print, and a streak that goes up.
+## He has gone over the bar and out of the picture. His last print stays, and
+## dust and stars stand up where the bar was, so it never just blinks out. (They
+## go all the way round: an effect does not know which way he faced.)
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	Orbits.print_at(root, Vector3.ZERO, Vector3.BACK, f, 1.0 * sc, 1.3)
-	_kick(root, f, sc, 1.0)
-	RayFx.light(root, GLOW[f], [[Vector3(0, 0.2, 0), Vector3(0.6, 8.0, -1.2), 0.3 * sc, 0.0]], 0.5, {"flow": 13.0, "tip": 0.9, "taper": 0.7, "foot": 0.02})
+	Orbits.print_at(root, Vector3.ZERO, Vector3.BACK, f, 0.7 * sc, 1.2)
+	for y: float in [0.1, 0.7, 1.3]:
+		var up := Node3D.new()
+		up.position.y = y * sc
+		root.add_child(up)
+		_dust(up, f, 8, 0.75 * sc, 0.5 * sc, 0.5, 0.8)
+	Orbits.stars(root, Vector3(0, 1.4 * sc, 0), Color(GLOW[f][1]), 10 + 5 * f, 2.6, 0.13, 0.8)
+	RayFx.light(root, GLOW[f], [[Vector3(0, 2.6 * sc, 0), Vector3(0, 8.0, 0), 0.24 * sc, 0.0]], 0.4, {"flow": 13.0, "tip": 0.9, "taper": 0.7, "foot": 0.1})
 	return true
 
 
-## He trips, and the footprints go on without him.
+## He trips and is down at 0.83 s. The model's own three prints walk on ahead,
+## and when he is gone the rest of them jog a last lap round where he lay.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	_dust(root, f, 7, 0.5 * sc, 0.6 * sc, 1.6)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_dust(root, f, 8, 0.4 * sc, 0.6 * sc, 1.2)
-		Orbits.steps(root, Vector3(0, 0, 0.35 * sc), Vector3.BACK, 4, 0.42 * sc, f, 0.42 * sc, 0.8, 0.17))
+	MomentKit.later(root, 0.83, func() -> void: _dust(root, f, 8, 0.4 * sc, 0.6 * sc, 1.5))
+	MomentKit.later(root, 1.55, func() -> void: _lap(root, f, 7, 1.0 * sc, 0.36 * sc, 0.7, 0.55))
 	return true

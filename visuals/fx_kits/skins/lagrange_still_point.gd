@@ -179,15 +179,16 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The planets start to move again, without her: slowly out and away.
+## Her planets drifted off as she bowed. When she is gone they come back, and
+## move on without her: slowly out and away.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 1.55, func() -> void:
 		_settle(root, f, 1.4 * sc, 2, 1.2, 0.5)
 		for k in 5:
 			PropFx.play(root, Orbits.bead() if f == 0 else Orbits.world(k), 1, 1.6, 5.0 * sc, func(_i: int, t: float) -> Transform3D:
 				var u := t / 1.6
 				var a := 0.8 + 2.4 * k + 1.8 * u * u
-				var r := (0.5 + 0.16 * k + 1.1 * u * u) * sc
-				return Transform3D(Basis.from_scale(Vector3.ONE * 0.22 * sc * clampf((1.6 - t) / 0.5, 0.0, 1.0) * minf(t / 0.15, 1.0) + Vector3.ONE * 0.0001), Vector3(cos(a) * r, (0.5 + 0.7 * u) * sc, sin(a) * r))))
+				var r := (0.57 + 0.12 * k + 1.1 * u * u) * sc
+				return Transform3D(Basis.from_scale(Vector3.ONE * 0.22 * sc * clampf((1.6 - t) / 0.5, 0.0, 1.0) * minf(t / 0.15, 1.0) + Vector3.ONE * 0.0001), Vector3(cos(a) * r, (0.35 + 0.8 * u) * sc, sin(a) * r))))
 	return true

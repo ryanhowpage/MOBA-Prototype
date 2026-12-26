@@ -125,6 +125,8 @@ def core_full(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The hum loses its place, the arms fly off from 0.4 s, she lands at 1.1 s, and one spark is left.
-    d = 1.05
-    return room(r, mix(hum(r, d, 196, [(0, 0.8), (0.6, 0.6), (d, 0)], glide(d, 1.0, 0.4, 1.4)) * 0.8, at(whirl(r, 0.6, (12, 2), 1800, 300, [(0, 1), (0.6, 0)]) * 0.8, 0.35), at(mix(thud(0.4, 125, 42, 0.1) * 1.3, cloth(r, 0.35, 1.2), gulp(r, 1.2, 0.4) * 0.5), 1.1), at(crumbs(r, 0.25, 14) * 0.5, 1.3), at(strike(r, "glass", 1975.5, 0.35, 0.5, 0.3) * 0.5, 1.45)), "cave", 0.14)
+    # She swells at 0.19 s, and more at 0.58 s; at 0.66 s she bursts and the arms fly off until 1.15 s. One spark lands at 1.26 s and settles at 1.5 s.
+    full = mix(hum(r, 0.38, 130, [(0, 0.2), (0.19, 0.8), (0.38, 0.2)], glide(0.38, 0.9, 1.15)), at(hum(r, 0.36, 130, [(0, 0.2), (0.28, 1), (0.36, 0)], glide(0.36, 1.0, 1.7)), 0.32))
+    pop = mix(smack(r, 0.05, 500, 7000, 0.01), burst(r, 0.6, 145, 42, 0.14) * 1.2, whirl(r, 0.5, (14, 3), 2000, 320, [(0, 1), (0.5, 0)]) * 0.9, crumbs(r, 0.4, 60) * 0.8)
+    spark = mix(strike(r, "glass", 1975.5, 0.5, 0.7, 0.3), thud(0.1, 220, 110, 0.025) * 0.5)
+    return room(r, mix(full * 0.8, at(suck(r, 0.3, 200, 2400, 2.0) * 0.6, 0.36), at(pop, 0.66), at(spark * 0.6, 1.26), at(strike(r, "glass", 1975.5, 0.35, 0.5, 0.2) * 0.25, 1.5)), "cave", 0.14)

@@ -198,28 +198,29 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 		Orbits.rays(root, LIGHT[f], Vector3(0.22 * (i % 2) - 0.1 * i, 0.12 * i, 0), 5, 0.5, 0.12, 0.2, 0.07 * i)
 
 
-## The ring closes up, turns once and docks with the sky.
+## The ring that closed round her goes on up, turning, and docks with the sky.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	PropFx.play(root, Orbits.block(1) if f == 2 else (Orbits.scrap(1) if f == 1 else Orbits.scrap(4)), 12, 1.3, 12.0, func(i: int, t: float) -> Transform3D:
-		var go := maxf(t - 0.35, 0.0)
-		var a := TAU * i / 12.0 + TAU * smoothstep(0.0, 0.55, t)
-		var s := 0.42 * sc * minf(t / 0.12, 1.0) * clampf((1.25 - t) / 0.3, 0.0, 1.0)
+	PropFx.play(root, Orbits.block(1) if f == 2 else (Orbits.scrap(1) if f == 1 else Orbits.scrap(4)), 9, 1.0, 12.0, func(i: int, t: float) -> Transform3D:
+		var a := TAU * i / 9.0 + 2.6 * t
+		var s := 0.3 * sc * clampf((1.0 - t) / 0.35, 0.0, 1.0)
 		if s <= 0.0:
 			return PropFx.GONE
-		return Transform3D(Basis(Vector3.UP, PI / 2.0 - a) * Basis.from_scale(Vector3.ONE * s), Vector3(cos(a) * 0.78 * sc, (1.3 + 7.0 * go * go) * sc, sin(a) * 0.78 * sc)))
-	Orbits.hoops(root, LIGHT[f], [[0.8 * sc, 1.3 * sc, 0.0], [0.8 * sc, 1.3 * sc, 0.3]], 0.9, Vector2(1.0, 0.9), 0.16, {"climb": 5.0 * sc})
-	Orbits.rays(root, LIGHT[f], Vector3(0, 1.3 * sc, 0), 6, 0.9 * sc, 0.14, 0.3, 0.3)
+		return Transform3D(Basis(Vector3.UP, PI / 2.0 - a) * Basis.from_scale(Vector3.ONE * s), Vector3(cos(a) * 0.55 * sc, (1.95 + 1.2 * t + 6.0 * t * t) * sc, sin(a) * 0.55 * sc)))
+	Orbits.hoops(root, LIGHT[f], [[0.6 * sc, 1.95 * sc, 0.0]], 0.8, Vector2(1.0, 0.8), 0.16, {"climb": 5.0 * sc})
+	Orbits.rays(root, LIGHT[f], Vector3(0, 1.95 * sc, 0), 6, 0.8 * sc, 0.14, 0.3)
 	return true
 
 
-## The ring breaks up, scrap by scrap. The bolt itself is the model's own prop.
+## One hit at 0.45 s sets the scrap off. The model's own pieces and its bolt do
+## the rest, and when she is gone the scrap slides on over the deck.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	for i in 3:
-		Orbits.throw(root, 5 + 2 * f, Vector3(0.3 * (i - 1), 1.1 * sc, 0), 1.8, 2.4, 0.24 * sc, 0.9, 0.12 * i, f == 2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		_dust(root, 8, 0.5 * sc, 0.7 * sc, 1.4)
-		Orbits.ring(root, "scrap", 10 + 4 * f, 0.7 * sc, 0.35, 0.2 * sc, 1.3, 0.8, {"from": 0.7, "to": 2.2, "rough": 0.3})
-		Orbits.hoops(root, LIGHT[f], [[1.5 * sc, 0.12, 0.0]], 0.8, Vector2(0.2, 1.0), 0.16))
+	MomentKit.later(root, 0.45, func() -> void:
+		Orbits.rays(root, LIGHT[f], Vector3(0, 1.1 * sc, 0), 6, 0.8 * sc, 0.14, 0.24)
+		Orbits.throw(root, 4 + 3 * f, Vector3(0, 1.1 * sc, 0), 1.8, 2.0, 0.17 * sc, 0.7, 0.0, f == 2))
+	MomentKit.later(root, 0.98, func() -> void: _dust(root, 6, 0.4 * sc, 0.55 * sc, 1.2))
+	MomentKit.later(root, 1.62, func() -> void:
+		Orbits.ring(root, "scrap", 7 + 3 * f, 0.75 * sc, 0.12, 0.18 * sc, 1.1, 0.6, {"from": 0.95, "to": 1.9, "rough": 0.3})
+		Orbits.hoops(root, LIGHT[f], [[1.4 * sc, 0.12, 0.0]], 0.8, Vector2(0.4, 1.0), 0.14))
 	return true

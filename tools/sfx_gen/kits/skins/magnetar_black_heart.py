@@ -128,5 +128,7 @@ def flux_pop(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Two beats and the star goes out. The body is down at 1.05 s, and the cage rings as it lands at 1.4 s.
-    return room(r, mix(beat(r, 58, 0.35) * 0.45, at(beat(r, 50, 0.4) * 0.35, 0.45), cold(r, 0.6, 2093, [(0, 0.8), (0.55, 0.4), (0.6, 0)]) * 0.4, at(mix(thud(0.35, 125, 44, 0.09) * 1.2, cloth(r, 0.3, 1.2)), 1.05), at(mix(*[at(bar(r, 165 * q, 0.55, 0.45) * a, t) for q, a, t in ((1, 0.9, 0.0), (1.34, 0.5, 0.03), (1.12, 0.35, 0.22), (1.2, 0.2, 0.3))]), 1.4)), "cave", 0.14)
+    # The pulse stutters (0.05 s, 0.24 s), pushes once more at 0.37 s and is out. The body drops by 0.86 s; the cage lands at 1.06 s and knocks on its rim until 1.55 s.
+    knocks = mix(*[at(bar(r, 165 * q, 0.5, 0.4) * a, t) for t, q, a in ((1.06, 1.0, 1.0), (1.09, 1.34, 0.5), (1.17, 1.12, 0.45), (1.29, 1.2, 0.33), (1.41, 1.12, 0.24), (1.53, 1.2, 0.16))])
+    push = mix(beat(r, 46, 0.4, 1.2) * 0.8, bend(r, 0.22, 110, [(0, 0.5), (0.15, 1), (0.22, 0)]) * 0.7, cold(r, 0.2, 2093, [(0, 0.8), (0.17, 1), (0.2, 0)]) * 0.5)
+    return room(r, mix(at(beat(r, 62, 0.2) * 0.5, 0.04), at(beat(r, 62, 0.2) * 0.4, 0.22), at(push * 0.55, 0.37), at(mix(thud(0.25, 130, 48, 0.07) * 0.8, cloth(r, 0.2, 1.2) * 0.7), 0.82), at(thud(0.3, 125, 44, 0.09) * 1.1, 1.06), knocks), "cave", 0.14)

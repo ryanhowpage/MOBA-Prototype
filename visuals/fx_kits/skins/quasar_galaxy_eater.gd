@@ -170,31 +170,30 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 	Orbits.stars(root, Vector3.ZERO, Color(FOOD[f][1]), 4 + 3 * f, 2.2, 0.13, 0.4)
 
 
-## The bright dot she went down into, one small burp of light upward, and it
-## is gone.
+## The spark she went down into has floated up: it pops, a small burp of light.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	var at := CHEST * sc
-	_arms_in(root, f, at, 1.1 * sc, 0.35)
-	RayFx.light(root, FOOD[f], [[at, Vector3(0, 3.4 * sc, 0), 0.34 * sc, 0.25]], 0.5, {"flow": 8.0, "tip": 0.8, "taper": 0.7})
-	MomentKit.later(root, 0.28, func() -> void:
-		Orbits.stars(root, at + Vector3(0, 0.3, 0), Color(FOOD[f][1]), 8 + 4 * f, 2.4, 0.18, 0.8)
-		Orbits.hoops(root, FOOD[f], [[0.7 * sc, at.y + 0.4, 0.0], [0.5 * sc, at.y + 0.8, 0.08]], 0.6, Vector2(0.15, 1.0), 0.14))
+	var at := Vector3(0, 2.85 * sc, 0)
+	Orbits.stars(root, at, Color(FOOD[f][1]), 8 + 4 * f, 2.2, 0.16, 0.7)
+	RayFx.light(root, FOOD[f], [[at, at + Vector3(0, 2.6 * sc, 0), 0.26 * sc, 0.12]], 0.45, {"flow": 8.0, "tip": 0.8, "taper": 0.7})
+	Orbits.hoops(root, FOOD[f], [[0.45 * sc, at.y, 0.0], [0.32 * sc, at.y + 0.35, 0.08]], 0.5, Vector2(0.1, 1.0), 0.12)
 	return true
 
 
-## The arms fly apart. The small spark that is left is the model's own prop.
+## She swells and bursts at 0.66 s, and the arms fly apart. The small spark
+## that is left is the model's own: it lands at 1.26 s and goes out with her.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	MomentKit.later(root, 0.45, func() -> void:
+	MomentKit.later(root, 0.66, func() -> void:
 		var arms := []
 		for i in f + 3:
-			arms.append([Transform3D(Basis(Vector3.RIGHT, 0.15) * Basis(Vector3.UP, TAU * i / (f + 3)) * Basis.from_scale(Vector3.ONE * 1.9 * sc), Vector3(0, 0.9 * sc, 0)), 0.0, 0.3])
-		StrandFx.up(root, _spiral(), FOOD[f], arms, 0.7, {"spin": -5.0, "swell": Vector2(0.15, 1.0)})
-		Orbits.stars(root, Vector3(0, 1.0 * sc, 0), Color(FOOD[f][1]), 14 + 8 * f, 3.4, 0.2, 0.9))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Orbits.hoops(root, PINK, [[0.8 * sc, 0.12, 0.0]], 0.9, Vector2(0.2, 1.0), 0.12)
-		Orbits.stars(root, Vector3(0, 0.3, 0), Color(FOOD[f][1]), 6, 0.9, 0.16, 1.1))
+			arms.append([Transform3D(Basis(Vector3.RIGHT, 0.15) * Basis(Vector3.UP, TAU * i / (f + 3)) * Basis.from_scale(Vector3.ONE * 1.9 * sc), Vector3(0, 1.3 * sc, 0)), 0.0, 0.3])
+		StrandFx.up(root, _spiral(), FOOD[f], arms, 0.55, {"spin": -5.0, "swell": Vector2(0.15, 1.0)})
+		Orbits.stars(root, Vector3(0, 1.3 * sc, 0), Color(FOOD[f][1]), 14 + 8 * f, 3.4, 0.2, 0.8))
+	MomentKit.later(root, 1.26, func() -> void:
+		Orbits.hoops(root, PINK, [[0.7 * sc, 0.12, 0.0]], 0.7, Vector2(0.15, 1.0), 0.12))
+	MomentKit.later(root, 1.62, func() -> void:
+		Orbits.stars(root, Vector3(0, 0.15, 0), Color(FOOD[f][1]), 6, 0.9, 0.14, 1.0))
 	return true
 
 
