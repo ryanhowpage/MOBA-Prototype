@@ -8,6 +8,8 @@
 			"New: Stats graphics in The Relay Spectator. Casters can bring up Team Stats, a Player Card, Head To Head, Damage and Gold Story during a match from the Control Window, the keyboard or a Stream Deck. Each one leaves by itself after 12 seconds or when a fight starts.",
 			"New: Tournament standings in The Relay Spectator. Enter the tournament page on the home screen to show the Stage 1 table or the Stage 2 bracket full screen, and the table as it stands during a Stage 1 match. OBS gets a Standings scene; click Set Up Scenes again to add it.",
 			"New: How It Works graphics in The Relay Spectator. F5 to F8, or the How It Works list, show full-screen pages for viewers about buying back a tower, Team Ordnance, the team gold pool and The Delta. During a match, casters can also explain a tower that was just bought back or the Ordnance a team just used.",
+			"New: Pick And Ban graphics in The Relay Spectator. F shows viewers the order of picks and bans for the draft that is on, on The Delta or in 5v5, with the clock and the series rules.",
+			"New: Voyager Stats in The Relay Spectator. G shows how often each Voyager was picked and banned in the tournament so far, with win rates, average K/D/A and damage.",
 			"New: A Player Of The Match screen in The Relay Spectator after each match, and six more keys in the Relay Stream Deck plugin.",
 			"The team color is easier to see on 15 Dock and Orbit skins.",
 			"Higher tier skins with a death sound of their own now play it. Before, the usual death sound played instead.",

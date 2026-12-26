@@ -123,6 +123,8 @@ const ACTIONS := [
 	["spectate_explain_ordnance", "How It Works: Team Ordnance (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_explain_pool", "How It Works: Team Gold Pool (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_explain_delta", "How It Works: The Delta (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_draft", "How It Works: Pick And Ban (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_voyagers", "Voyager Stats (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_camera_1", "Saved Camera 1", "Spectator", "spectate"],
 	["spectate_camera_2", "Saved Camera 2", "Spectator", "spectate"],
 	["spectate_camera_3", "Saved Camera 3", "Spectator", "spectate"],

@@ -148,13 +148,23 @@ The online loading card shows the spells and relics chosen in the current draft.
   `/v1/event` from the event service every 10 s. Tests: `stats_graphics_smoke`,
   `broadcast_windows_smoke` (`--shots=FOLDER` saves pictures); the pages in
   `tests/fixtures/event_pages` come from the real event service (`make.py`).
-- **How It Works:** four full-screen graphics explain the game to viewers in
+- **How It Works:** full-screen graphics explain the game to viewers in
   drafts and breaks (`ui/how_it_works.gd`, `ui/how_it_works_board.gd`): buying
-  back a tower (**F5**), Team Ordnance (**F6**), the team gold pool (**F7**) and
-  The Delta (**F8**). The How It Works list on the home screen and in the
+  back a tower (**F5**), Team Ordnance (**F6**), the team gold pool (**F7**),
+  The Delta (**F8**) and the pick and ban order (**F** shows the one for the
+  match that is on, The Delta or 5v5; it is asked from `net/draft.gd`, so it
+  can't fall behind the real draft). The How It Works list on the home screen and in the
   Control Window has them too; the same key or Esc puts one away. Prices and
   times come from the rules files under `data/`, so a balance change shows by
   itself, and the pictures are the game's own models (`ui/model_picture.gd`).
+- **Voyager Stats:** **G**, or the button in the Control Window and under
+  Tournament Page on the home screen, shows what the tournament picked and
+  banned so far, with win rates, average K/D/A and damage
+  (`ui/voyager_stats_board.gd`). The event service adds it up from the match
+  servers' result files on `/v1/voyagers`, over scored games only (a voided game
+  or a result typed in by hand doesn't count); the app reads it every 30 s and
+  after each result. An event service from before this has no such page, and the
+  button then says so.
 - **Stream Deck:** during a match the app listens on 127.0.0.1:47834
   (`core/caster_deck.gd`) for the caster keys of `tools/stream_deck`. The Relay
   Stream app isn't needed for them. `cast_series_smoke` is the full rehearsal:

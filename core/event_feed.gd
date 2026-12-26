@@ -1,10 +1,10 @@
 class_name EventFeed
 extends Node
 ## Reads a tournament's results from the event service (deploy/events) for the
-## Relay Spectator's Standings scene and As It Stands (ui/standings_board.gd,
-## ui/stands_panel.gd). The caster types the tournament page's address once on
+## Relay Spectator's Standings scene, As It Stands and Voyager Stats
+## (ui/standings_board.gd, ui/stands_panel.gd, ui/voyager_stats_board.gd). The caster types the tournament page's address once on
 ## the home screen (ui/spectator_home.gd). It only ever asks for the public
-## /v1/event page and sends nothing about the caster or the match.
+## /v1/event and /v1/voyagers pages and sends nothing about the caster or the match.
 ## The static functions turn that page into what the graphics draw.
 
 signal changed
@@ -12,6 +12,8 @@ signal changed
 const NODE_NAME := "EventFeed"
 const SETTINGS := "user://event_feed.cfg"
 const EVERY := 10.0
+## The Voyager totals only change with a finished game.
+const VOYAGERS_EVERY := 30.0
 ## Right after a match ends its result is on the way: look more often.
 const SOON_EVERY := 3.0
 const SOON_SECONDS := 60.0
@@ -39,12 +41,17 @@ const SLOTS := {"US1": ["Seed 1", "Seed 1's pick"], "US2": ["Upper seed", "Upper
 var address := ""
 ## The newest /v1/event page, or {} before the first one.
 var data := {}
+## The newest /v1/voyagers page: {games, voyagers: [totals]}, or {} when the
+## event service has none (an older one doesn't).
+var voyagers := {}
 ## What to tell the caster.
 var note := ""
 ## The match that finished last, as far as this app saw.
 var last_done := ""
 
 var _http := HTTPRequest.new()
+var _voyager_http := HTTPRequest.new()
+var _voyagers_left := 0.0
 var _left := 0.0
 var _soon := 0.0
 
@@ -63,11 +70,13 @@ func _init() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
 	address = str(cfg.get_value("event", "address", ""))
-	_http.timeout = 8.0
-	_http.max_redirects = 0
-	_http.body_size_limit = LARGEST
 	_http.request_completed.connect(_on_page)
-	add_child(_http)
+	_voyager_http.request_completed.connect(_on_voyagers)
+	for http: HTTPRequest in [_http, _voyager_http]:
+		http.timeout = 8.0
+		http.max_redirects = 0
+		http.body_size_limit = LARGEST
+		add_child(http)
 
 
 func _process(delta: float) -> void:
@@ -81,6 +90,11 @@ func _process(delta: float) -> void:
 		_left = SOON_EVERY if _soon > 0.0 else EVERY
 		if _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 			_http.request(address + "/v1/event")
+	_voyagers_left -= real
+	if _voyagers_left <= 0.0 and has_event():
+		_voyagers_left = VOYAGERS_EVERY
+		if _voyager_http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+			_voyager_http.request(address + "/v1/voyagers")
 
 
 ## Uses the tournament page at `text`, or none when empty. False when it isn't
@@ -94,7 +108,10 @@ func set_address(text: String) -> bool:
 	cfg.set_value("event", "address", address)
 	cfg.save(SETTINGS)
 	_http.cancel_request()
+	_voyager_http.cancel_request()
 	data = {}
+	voyagers = {}
+	_voyagers_left = 0.0
 	last_done = ""
 	note = "" if address == "" else "Looking for the tournament…"
 	_left = 0.0
@@ -133,6 +150,40 @@ func _on_page(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	take(page)
 
 
+func _on_voyagers(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		return
+	var page = JSON.parse_string(body.get_string_from_utf8()) if code == 200 else null
+	voyagers = page if usable_voyagers(page) else {}
+	changed.emit()
+
+
+static func usable_voyagers(page: Variant) -> bool:
+	return page is Dictionary and page.get("games") is float and page.get("voyagers") is Array \
+			and page.voyagers.all(func(r: Variant) -> bool: return r is Dictionary and r.get("name") is String \
+			and ["picks", "wins", "bans", "kills", "deaths", "assists", "damage"].all(func(k: String) -> bool: return r.get(k) is float))
+
+
+## Every Voyager of a /v1/voyagers page, most picked or banned first: {name,
+## picks, wins, seen, picked, banned, won (shares of 1), kda, damage (per game)}.
+static func voyager_table(page: Dictionary) -> Array:
+	var games := maxf(1.0, float(page.get("games", 0)))
+	var out := []
+	for r in page.get("voyagers", []):
+		var played := maxf(1.0, r.picks)
+		out.append({"name": r.name, "picks": int(r.picks), "wins": int(r.wins), "seen": (r.picks + r.bans) / games,
+			"picked": r.picks / games, "banned": r.bans / games, "won": r.wins / played,
+			"kda": [r.kills / played, r.deaths / played, r.assists / played], "damage": int(r.damage / played)})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.name < b.name if a.seen == b.seen and a.picks == b.picks else a.picks > b.picks if a.seen == b.seen else a.seen > b.seen)
+	return out
+
+
+## How often a Voyager has to be picked to be called one of the best.
+static func enough_games(games: int) -> int:
+	return clampi(ceili(games * 0.15), 1, 5)
+
+
 ## Shows `page`, a /v1/event answer.
 func take(page: Dictionary) -> void:
 	var done := finished(page)
@@ -142,6 +193,8 @@ func take(page: Dictionary) -> void:
 		last_done = done.back() if not done.is_empty() else ""
 	elif not fresh.is_empty():
 		last_done = fresh.back()
+	if not fresh.is_empty():
+		_voyagers_left = 0.0
 	data = page
 	note = str(page.get("name", "")) if str(page.get("name", "")) != "" else "Linked. No tournament is set up yet"
 	changed.emit()

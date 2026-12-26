@@ -29,6 +29,7 @@ var _take_down: Button
 var _keep: Button
 var _hide_in_fights: Button
 var _standings: Button
+var _voyagers: Button
 var _mvp: Button
 var _to_match: Button
 var _obs: Button
@@ -155,6 +156,7 @@ func _build() -> void:
 	_standings.text = "Standings"
 	_mvp = _button(side, func() -> void: hud.graphics.press_scene(BroadcastGraphics.PLAYER), true)
 	_mvp.text = "Player Of The Match"
+	_voyagers = _button(side, func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS), true)
 	side.add_child(HowItWorks.instance(get_tree()).menu())
 	_to_match = _button(side, func() -> void:
 		hud.graphics.show_scene("")
@@ -222,7 +224,11 @@ func _show_graphics() -> void:
 		pair[0].disabled = why != "" and g.scene != pair[1]
 		pair[0].tooltip_text = why if why != "" else "Comes up by itself %d seconds after a match ends." % int(BroadcastGraphics.STANDINGS_AFTER) if pair[1] == BroadcastGraphics.STANDINGS else ""
 		pair[0].set_pressed_no_signal(g.scene == pair[1])
-	_to_match.disabled = g.scene == "" and HowItWorks.instance(get_tree()).topic == ""
+	var how := HowItWorks.instance(get_tree())
+	_label(_voyagers, "Voyager Stats", HowItWorks.action(HowItWorks.VOYAGERS), how.topic == HowItWorks.VOYAGERS)
+	_voyagers.tooltip_text = how.problem(HowItWorks.VOYAGERS)
+	_voyagers.disabled = _voyagers.tooltip_text != "" and how.topic != HowItWorks.VOYAGERS
+	_to_match.disabled = g.scene == "" and how.topic == ""
 
 
 ## The row along the bottom: pick a moment, put it on the air, go back.

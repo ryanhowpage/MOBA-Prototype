@@ -43,6 +43,7 @@ var _feed_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 var _feed_row: Control
 var _feed_address := LineEdit.new()
 var _feed_show: Button
+var _feed_voyagers: Button
 var _standings: StandingsBoard
 var _by_address: Control
 var _address := LineEdit.new()
@@ -176,8 +177,10 @@ func _build() -> void:
 	_feed_row = _feed_address_row()
 	event.add_child(_feed_row)
 	var explain := HowItWorks.instance(get_tree()).menu()
-	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8 bring them up in the draft and the match too."
-	_feed_show.add_sibling(explain)
+	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8, and F for the draft, bring them up in the draft and the match too."
+	_feed_voyagers = _button("Voyager Stats", func() -> void: HowItWorks.instance(get_tree()).press(HowItWorks.VOYAGERS))
+	_feed_show.add_sibling(_feed_voyagers)
+	_feed_voyagers.add_sibling(explain)
 	page.add_child(event.get_meta("panel"))
 	_feed.changed.connect(_show_feed)
 	_show_feed()
@@ -229,6 +232,9 @@ func _use_feed() -> void:
 func _show_feed() -> void:
 	_feed_note.text = _feed.note if _feed.address != "" else "Standings and bracket for your broadcast. Put in the tournament's bracket page"
 	_feed_show.disabled = not _feed.has_event()
+	if _feed_voyagers != null:
+		_feed_voyagers.tooltip_text = HowItWorks.instance(get_tree()).problem(HowItWorks.VOYAGERS)
+		_feed_voyagers.disabled = _feed_voyagers.tooltip_text != ""
 
 
 ## Fills the window with the standings. A click or Esc puts them away.
