@@ -76,10 +76,3 @@ def fall(r):
     ribs = mix(*[at(bone(r, r.uniform(170, 330), 0.25), (0.7 if i < 4 else 0.87) + 0.035 * (i % 4)) * 0.6 for i in range(7)])
     down = mix(bone(r, 95, 0.6), boom(r, 0.8, 108, 38, 0.2), bp(pink(r, 0.6), 200, 1500) * decay(0.6, 0.18, 0.01) * 0.9)
     return cut(room(r, mix(press(r, 1.15, 58, 18, [(0, 0.4), (0.6, 1), (1.15, 0.2)]) * 1.0, ribs, at(down, 1.12) * 1.1, at(bubbles(r, 0.7, [(0, 26), (0.7, 5)], 420), 1.15) * 0.6), "cave", 0.2), 1.9, 0.35)
-
-
-@sound("skins/drydock_whale_fall_death")
-def ends(r):
-    # The last song goes down and down.
-    d = 1.9
-    return cut(room(r, mix(whale(r, d, [(0, 392), (0.4, 440), (1.0, 262), (d, 98)], [(0, 0), (0.2, 1), (1.0, 0.8), (d, 0)]) * 1.1, bubbles(r, 1.6, [(0, 16), (1.6, 4)], 500) * 0.6, at(shimmer(r, 0.8, [784, 1046.5, 1174.7]), 1.0) * 0.4), "cave", 0.28), 2.2, 0.35)

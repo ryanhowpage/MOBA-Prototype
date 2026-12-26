@@ -86,13 +86,3 @@ def fall(r):
     rest = mix(*[at(clack(r, f, 0.3), t) * a for f, t, a in ((392, 0.62, 0.6), (330, 0.74, 0.7), (294, 0.86, 0.75), (247, 0.97, 0.85), (220, 1.04, 0.9), (330, 1.33, 0.5))])
     pebble = mix(*[at(tick(r, 1150 * r.uniform(0.96, 1.04), 0.07), 1.3 + 0.6 * (1 - 0.8 ** i)) * 0.8 ** i for i in range(9)]) * 0.5
     return cut(room(r, mix(at(slip, 0.12), rest, at(mix(great(r, 1.4), boom(r, 0.6, 115, 42, 0.14) * 0.7, stones_fall(r, 0.6, None, 360) * 0.7), 1.09) * 1.2, at(mix(chime(r, 440, 0.4), tick(r, 700)) * 0.5, 1.42), pebble), "deck"), 1.7, 0.4)
-
-
-@sound("skins/lagrange_balancing_stones_death")
-def out_of_balance(r):
-    # A stone wobbling, slower and wider, over the water running out.
-    x, t = [], 0.0
-    for i in range(9):
-        x.append(at(clack(r, 262 * (1.0 if i % 2 else 1.12), 0.16), t) * (0.6 + 0.04 * i))
-        t += 0.07 + 0.018 * i
-    return cut(room(r, mix(*x, stream(r, 1.3, [(0, 1), (1.3, 0)], 700) * 0.8, tone(glide(1.2, 294, 147)) * bell(1.2, 0.2, 0.9) * 0.25), "deck", 0.2), 1.2, 0.3)

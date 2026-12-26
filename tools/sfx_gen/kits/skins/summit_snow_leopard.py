@@ -110,11 +110,3 @@ def fall(r):
     down = mix(thump(0.4, 105, 42, 0.12) * 1.1, snow_step(r, 1.5), cloth(r, 0.25, 0.8) * 0.5)
     cover = snow_fall(r, 0.75, 1.2, [(0, 0), (0.22, 1), (0.75, 0)])
     return room(r, mix(tread, at(down, 0.95), at(cover, 1.08) * 0.8, at(rasp(r, 0.7, 52, [(0, 0), (0.25, 0.8), (0.7, 0)]), 1.1) * 0.45), "deck", 0.16)
-
-
-@sound("skins/summit_snow_leopard_death", "land")
-@lasts(1.20)
-def death(r):
-    # A growl that runs out of breath.
-    d = 1.3
-    return room(r, mix(rasp(r, d, 74, [(0, 0), (0.12, 1), (0.6, 0.6), (d, 0)]) * 1.2, at(air_out(r, 0.8, 1000), 0.5) * 0.5), "deck", 0.2)
