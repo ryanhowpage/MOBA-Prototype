@@ -61,9 +61,12 @@ static func _build(id: String, r: Node3D, m: ChampionModel) -> void:
 		"doorway":
 			_doorway(r)
 		"sunset":
-			var sun := _part(r, ChampionModel.cyl(1.35, 1.35, 0.03, 40), _glow("FF9A3A", 1.6), Vector3(0, 0.75, -1.1), Vector3(90, 0, 0))
-			sun.name = "sun"
-			_part(r, ChampionModel.cyl(1.1, 1.1, 0.03, 40), _glow("FFD27A", 2.0), Vector3(0, 0.75, -1.07), Vector3(90, 0, 0))
+			# Flat colors that take no shadow, so the figure reads dark against it.
+			var rim := _part(r, ChampionModel.cyl(1.35, 1.35, 0.03, 40), _flat("FF7A2A"), Vector3(0, 0.75, -1.1), Vector3(90, 0, 0))
+			rim.name = "sun"
+			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var disc := _part(r, ChampionModel.cyl(1.1, 1.1, 0.03, 40), _flat("FFB24A"), Vector3(0, 0.75, -1.07), Vector3(90, 0, 0))
+			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"watch":
 			_part(r, ChampionModel.cyl(0.085, 0.085, 0.03, 20), _paint("C9B98A", true), Vector3.ZERO, Vector3(90, 0, 0))
 			_part(r, ChampionModel.cyl(0.07, 0.07, 0.01, 20), _glow("B8FF7A", 1.2), Vector3(0, 0, 0.017), Vector3(90, 0, 0))
@@ -262,6 +265,13 @@ static func _paint(hex: String, metal := false) -> StandardMaterial3D:
 
 static func _glow(hex: String, energy: float) -> StandardMaterial3D:
 	return DarkRelay.glow_mat(Color(hex), energy)
+
+
+static func _flat(hex: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(hex)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
 
 
 static func _ghost(hex: String, alpha: float) -> StandardMaterial3D:
