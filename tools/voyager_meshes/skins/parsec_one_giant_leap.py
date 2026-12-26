@@ -146,8 +146,8 @@ def top(s, form):
         bm = k.plate(paper, .008, .002)
         p.add(bm, "FBF8F0" if form == 1 else c["skin"], local=tr(0, 0, .022) @ rot(x=-4), flat=True)
         p.add(k.bar(.240, .030, .010), c["second"], local=tr(0, -.018, .022) @ rot(x=-4))
-        digits(p, "01", tr(0, 0, .022) @ rot(x=-4) @ tr(0, -.096, .008), .050, c["dark"] if form == 1 else c["second"], .010)
-        p.add(vm.merge(*[vm.moved(vm.ellipsoid(.008, .008, .006, 6, 4), tr(x, y, .030)) for x in (-.108, .108) for y in (-.012, -.150)]), c["metal"] + "m")
+        digits(p, "01", tr(0, 0, .022) @ rot(x=-4) @ tr(0, -.096, .008), .050, (c["dark"] if form == 1 else c["second"]) + "n", .010)
+        p.add(vm.merge(*[vm.moved(vm.ellipsoid(.008, .008, .006, 6, 4), tr(x, y, .030)) for x in (-.108, .108) for y in (-.012, -.150)]), c["metal"] + "mn")
     else:
         pts = [((.085 if i % 2 == 0 else .026) * math.cos(math.pi * i / 4 + math.pi / 2) * (1 if i % 4 == 0 else .62 if i % 2 == 0 else 1), (.085 if i % 2 == 0 else .026) * math.sin(math.pi * i / 4 + math.pi / 2) * (1 if i % 4 == 0 else .62 if i % 2 == 0 else 1)) for i in range(8)]
         p.add(vm.slab(pts, .026, .004, 1), "FFF1D0g", local=tr(0, -.085, .030), flat=True)
