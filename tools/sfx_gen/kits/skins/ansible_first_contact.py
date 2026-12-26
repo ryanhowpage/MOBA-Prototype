@@ -72,8 +72,12 @@ def paired(r, form):
 
 @each("fall", "land", 1, (1,))
 def fall(r, form):
-    # The letters go dark one at a time, she lands at 1.05 s, and the last one blinks twice.
-    dark = mix(*[at(sign(r, form, NOTE[form] * 1.5 * 0.87 ** i, 0.3), 0.04 + 0.14 * i) * (0.75 - 0.05 * i) for i in range(6)])
-    going = answer(r, 0.9, NOTE[form] * 0.75, VOICES[form], [(0, 0.9), (0.5, 0.5), (0.9, 0)]) * line(0.9, (0, 1), (0.9, 0.6))
-    blink = mix(at(sign(r, 1, 988, 0.12), 1.36), at(sign(r, 1, 988, 0.14), 1.56)) * 0.6
-    return cut(room(r, mix(dark * 0.55, going * 0.5, hiss(r, 1.1, [(0, 0.1), (0.9, 0.5), (1.1, 0)]) * 0.35, at(mix(thump(0.4, 122, 46, 0.11) * 1.8, strike(r, "plate", 250, 0.4, 0.8, 0.5) * 0.8, smack(r, 0.04, 500, 4000, 0.008) * 0.5), 1.05) * 1.25, blink), "deck", 0.2), 1.85, 0.2)
+    # The ring of letters comes at 0.27 s and is read down with her; she is down at 0.95 s.
+    # The letters go dark behind it, two last ticks, and one blinks twice (1.62 and 2.02 s).
+    come = mix(*[at(sign(r, form, NOTE[form] * 1.5 * 0.89 ** i, 0.3), 0.2 + 0.1 * i) * (0.7 - 0.05 * i) for i in range(7)])
+    going = answer(r, 0.95, NOTE[form] * 0.75, 2, [(0, 0.2), (0.27, 1), (0.95, 0)])
+    dark = mix(*[at(sign(r, form, 330 * 0.9 ** i, 0.16), 1.1 + 0.075 * i) * 0.35 for i in range(5)])
+    ticks = mix(at(key(r, 900), 1.16), at(key(r, 800), 1.5)) * 0.5
+    blink = mix(at(sign(r, 1, 988, 0.12), 1.62), at(sign(r, 1, 988, 0.12), 2.0)) * 0.6
+    body = mix(thump(0.4, 122, 46, 0.11) * 1.8, strike(r, "plate", 250, 0.4, 0.8, 0.5) * 0.8, smack(r, 0.04, 500, 4000, 0.008) * 0.5)
+    return cut(room(r, mix(come * 0.6, going * 0.6, hiss(r, 1.0, [(0, 0.1), (0.9, 0.5), (1.0, 0)]) * 0.35, dark, ticks, at(body, 0.94) * 1.25, blink), "deck", 0.2), 2.12, 0.1)

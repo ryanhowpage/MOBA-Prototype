@@ -76,10 +76,14 @@ def model(r, form):
 
 @each("fall", "land", 1, (1,))
 def fall(r, form):
-    # The spring runs down, she folds at 0.55 s, and the planets coast to a stop, tick by slower tick.
-    d = 1.5
-    down = gears(r, d, line(d, (0, 30), (0.4, 14), (1.0, 5), (d, 2.0)), TEETH[form], [(0, 1), (d, 0.8)])
-    slack = fm(glide(0.6, 620, 90, 0.7), 2.76, line(0.6, (0, 1.8), (0.6, 0.3))) * line(0.6, (0, 0.7), (0.6, 0)) * 0.4
-    coast = wheel(r, 1.4, 84 - 12 * form, 1.5, [(0, 1), (0.7, 0.6), (1.4, 0)])
-    body = mix(thud(0.35, 128, 50, 0.09) * 1.3, strike(r, "plate", 280, 0.4, 0.7, 0.35), chain(r, 0.2, 40, 2000, 0.8) * 0.4)
-    return cut(room(r, mix(down * 0.3, slack * 0.6, coast * (0.4 + 0.15 * form), at(body, 0.55) * 2.0, at(toll(r, TOLL[form], 0.7, 0.3), 1.05) * 0.5), "cave", 0.15), 1.75, 0.25)
+    # The spring runs down in four steps, each weaker (0.27, 0.56, 0.82 and 1.04 s), and one last tick.
+    # Her sun drops at 1.33 s and rolls to a stop at 1.58 s.
+    ends, parts = (0.27, 0.56, 0.82, 1.04), []
+    for i, end in enumerate(ends):
+        d = (0.26, 0.2, 0.15, 0.12)[i]
+        run = gears(r, d, line(d, (0, 34 - 6 * i), (d, 12)), TEETH[form] * 0.93 ** i, [(0, 1), (d, 0.6)])
+        parts += [at(run, end - d) * (0.6 - 0.1 * i), at(mix(catch(r, form), thud(0.22, 140 - 8 * i, 58, 0.055) * 1.1, cloth(r, 0.12, 0.8) * 0.4), end) * (0.75 + 0.1 * i)]
+    sun = mix(strike(r, "bell", TOLL[form] * 1.5, 0.45, 0.6, 0.12, 0.003), thud(0.25, 150, 62, 0.06) * 1.2, strike(r, "stone", 420, 0.15, 0.8, 1.2) * 0.7)
+    roll = lp(pink(r, 0.25), 900) * slow(r, 0.25, 30, 0.3, 1.0) * line(0.25, (0, 1), (0.25, 0)) * 1.2
+    slack = fm(glide(1.05, 620, 90, 0.7), 2.76, line(1.05, (0, 1.8), (1.05, 0.3))) * line(1.05, (0, 0.6), (1.05, 0)) * 0.22
+    return cut(room(r, mix(*parts, slack, wheel(r, 1.1, 72, 2.0, [(0, 1), (0.7, 0.6), (1.1, 0)]) * 0.45, at(catch(r, form), 1.1) * 0.5, at(sun, 1.33) * 2.2, at(roll, 1.35)), "cave", 0.12), 1.75, 0.15)

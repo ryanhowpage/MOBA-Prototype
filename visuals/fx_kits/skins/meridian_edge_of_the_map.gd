@@ -301,7 +301,7 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Sig.form(rec)
 	PropFx.play(root, Sig.page(), 4 + f, 1.0, 5.0 * sc, func(i: int, t: float) -> Transform3D:
 		var a := TAU * i / (4 + f) + 5.0 * t
-		return Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.5 + t) * Basis.from_scale(Vector3.ONE * 0.6 * sc * PropFx.pop(t, 1.0, 0.1, 0.3)), Vector3(sin(a) * 0.7 * (1.0 - 0.7 * t), 0.5 + 3.4 * t * t + 0.12 * i, cos(a) * 0.7 * (1.0 - 0.7 * t)) * sc))
+		return Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.5 + t) * Basis.from_scale(Vector3.ONE * 0.6 * sc * PropFx.pop(t, 1.0, 0.1, 0.3)), Vector3(sin(a) * 0.7 * (1.0 - 0.7 * t), 1.3 + 2.8 * t * t + 0.12 * i, cos(a) * 0.7 * (1.0 - 0.7 * t)) * sc))
 	Sig.roses(root, Vector3(0, 0.1, 0), 1.0 * sc, 0.6, 5.0)
 	_rhumbs(root, 8, 0.2 * sc, 1.4 * sc, 0.45)
 	if f > 0:
@@ -309,20 +309,21 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The ink runs: it pools round them in uneven rings, and dries to nothing. The
-## blank page is what is left.
+## The pen snaps (0.22 s) and the ink runs down them, pools where they fall
+## (1.17 s) in uneven rings and dries to nothing. The blank page the model
+## drops on them settles at 1.5 s, and is what is left.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Sig.form(rec)
-	var pools := []
-	for i in 4:
-		pools.append([Transform3D(Basis(Vector3.UP, i * 1.3) * Basis.from_scale(Vector3(0.5 + 0.27 * i, 1, 0.5 + 0.27 * i) * sc), Vector3(0, 0.08, 0)), 0.12 * i, 0.2 - 0.02 * i])
-	StrandFx.up(root, contour(1), INK, pools, 1.7, {"swell": Vector2(0.35, 1.0), "taper": 0.0, "wriggle": 0.05})
+	_spill(root, Vector3(0, 1.0, 0) * sc, 5 + 2 * f, 0.12 * sc, 1.0, 1.2, 0.2)
 	var runs := []
 	for i in 9 + 2 * f:
 		var a := i * 2.4
 		var out := Vector3(sin(a) * 0.38, 0, cos(a) * 0.3) * sc
-		runs.append([Sig.span(out + Vector3(0, 1.5 - 0.4 * RiseFx.odd(i), 0) * sc, out * 1.3 + Vector3(0, 0.08, 0)), 0.07 * (i % 6), 0.13])
-	StrandFx.up(root, StrandFx.line(), INK, runs, 1.0, {"draw_time": 0.5, "taper": 0.4})
-	_spill(root, Vector3(0, 0.6, 0) * sc, 6 + 2 * f, 0.14 * sc, 1.0, 1.2, 0.2)
-	Sig.hoops(root, GOLD, [[Sig.flat(1.0 * sc), 1.45, 0.12]], 0.7, {"swell": Vector2(1.0, 0.1)})
+		runs.append([Sig.span(out + Vector3(0, 1.1 - 0.4 * RiseFx.odd(i), 0) * sc, out * 1.3 + Vector3(0, 0.05, 0)), 0.2 + 0.03 * (i % 6), 0.12])
+	StrandFx.up(root, StrandFx.line(), INK, runs, 0.5, {"draw_time": 0.3, "taper": 0.4})
+	var pools := []
+	for i in 4:
+		pools.append([Transform3D(Basis(Vector3.UP, i * 1.3) * Basis.from_scale(Vector3(0.5 + 0.27 * i, 1, 0.5 + 0.27 * i) * sc), Vector3(0, 0.05, 0)), 0.55 + 0.2 * i, 0.2 - 0.02 * i])
+	StrandFx.up(root, contour(1), INK, pools, 1.3, {"swell": Vector2(0.35, 1.0), "taper": 0.0, "wriggle": 0.05})
+	Sig.hoops(root, GOLD, [[Sig.flat(1.0 * sc), 1.6, 0.12]], 0.5, {"swell": Vector2(1.0, 0.1)})
 	return true

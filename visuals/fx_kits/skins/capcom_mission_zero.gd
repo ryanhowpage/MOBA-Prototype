@@ -177,14 +177,15 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## Every light on his boards turns amber, row after row, and then the room goes
+## Every light on his boards turns amber and they go dark one after another
+## while he folds over his desk. When his lamp is out (1.57 s) the room is
 ## quiet: one flat line, and out.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Sig.form(rec)
 	var warn_ := ["B8560A", "FF9E2E", "FFF0D0"]
 	for i in 3 + f:
 		var a := PI + (i - (2 + f) * 0.5) * 0.55
-		_screen(root, Vector3(sin(a) * 1.45, 1.5, cos(a) * 1.0) * sc, 0.8 * sc, 1.35 - 0.12 * i, 0.08 * i, warn_)
+		_screen(root, Vector3(sin(a) * 1.45, 1.5, cos(a) * 1.0) * sc, 0.8 * sc, 1.42 - 0.16 * i, 0.06 * i, warn_)
 	Sig.hoops(root, warn_, [[Sig.flat(1.0 * sc), 0.0, 0.14], [Sig.flat(1.0 * sc), 0.45, 0.12], [Sig.flat(1.0 * sc), 0.9, 0.1]], 0.42, {"swell": Vector2(0.6, 1.1)})
-	StrandFx.up(root, StrandFx.line(), GREEN, [[Sig.span(Vector3(-1.2, 0.9, 0.2) * sc, Vector3(1.2, 0.9, 0.2) * sc), 1.4, 0.12]], 0.75, {"taper": 0.0, "draw_time": 0.3})
+	StrandFx.up(root, StrandFx.line(), GREEN, [[Sig.span(Vector3(-1.0, 0.45, 0.2) * sc, Vector3(1.0, 0.45, 0.2) * sc), 1.58, 0.12]], 0.6, {"taper": 0.0, "draw_time": 0.25})
 	return true

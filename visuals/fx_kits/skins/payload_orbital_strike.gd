@@ -194,15 +194,18 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## The cannon powers down: a ring of lamps round her goes out one by one, and
-## the last line from above lets go.
+## She points up and the line from above answers, then lets go as her knees
+## do (0.98 s). A ring of lamps round her goes out one by one, the last as her
+## flag, or the cannon, comes down across her (1.5 s).
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	var count := 8 + 2 * Sig.form(rec)
+	var f := Sig.form(rec)
+	var count := 8 + 2 * f
 	for i in count:
 		var a := TAU * i / count
 		var at := Vector3(sin(a), 0, cos(a)) * 1.05 * sc
-		RayFx.light(root, AIM, [[at, Vector3(0, 0.55, 0) * sc, 0.22, 0.0]], 0.4 + 1.2 * i / count, {"tip": 0.6, "flow": 1.0, "boil": 0.3})
-	RayFx.light(root, AIM, [RayFx.column(Vector3.ZERO, 0.14)], 1.75, {"flow": -3.0, "boil": 0.2, "power": 0.6})
-	Sig.hoops(root, AIM, [[Sig.flat(1.05 * sc), 0.0, 0.1]], 1.6, {"strength": 0.6})
-	Sig.hoops(root, AIM, [[Sig.flat(0.7 * sc), 1.75, 0.12]], 0.4, {"swell": Vector2(1.0, 0.05)})
+		RayFx.light(root, AIM, [[at, Vector3(0, 0.55, 0) * sc, 0.22, 0.0]], 0.5 + 1.0 * i / count, {"tip": 0.6, "flow": 1.0, "boil": 0.3})
+	RayFx.light(root, AIM, [RayFx.column(Vector3.ZERO, 0.14)], 0.95, {"flow": -3.0, "boil": 0.2, "power": 0.6})
+	Sig.hoops(root, AIM, [[Sig.flat(1.05 * sc), 0.0, 0.1]], 1.5, {"strength": 0.6})
+	PuffFx.burst(root, Color("6E6A62"), Color("E8E2D2"), PuffFx.ring(6 + 3 * f, 0.35 * sc, 0.32 * sc, 1.2, 0.3, 1.5), 0.5, 0.35)
+	Sig.hoops(root, AIM, [[Sig.flat((0.8 + 0.1 * f) * sc), 1.62, 0.12]], 0.42, {"swell": Vector2(1.0, 0.05)})
 	return true

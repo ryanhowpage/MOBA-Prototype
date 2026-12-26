@@ -76,9 +76,12 @@ def prime_meridian(r, form):
 
 @each("fall", "land", 1, (1,))
 def fall(r, form):
-    # The staff topples (0.85 s), they land at 1.05 s, and the ink runs off the page drop by drop.
-    drops = mix(*[at(drip(r, r.uniform(380, 900)), t) * 0.5 for t in np.cumsum(0.08 * 1.09 ** np.arange(12))])
-    run = waves(r, 1.3, [(0, 0.2), (0.7, 1), (1.3, 0)]) * 0.35
-    call = monster(r, 0.9, DEEP[form], [(0, 0.8), (0.4, 0.6), (0.9, 0)]) * 0.5 * line(0.9, (0, 1), (0.9, 0.5))
+    # The pen snaps (0.2 s) and its ink runs; knees by 1.0 s, flat at 1.17 s, and one blank page
+    # flutters down and settles at 1.5 s.
+    snap = mix(strike(r, "wood", 420, 0.12, 1.0, 1.2), smack(r, 0.03, 900, 7000, 0.005), strike(r, "steel", 1500, 0.15, 0.8, 0.1) * 0.4)
+    drops = mix(*[at(drip(r, r.uniform(380, 900)), 0.26 + t) * 0.5 for t in np.cumsum(0.07 * 1.09 ** np.arange(12))])
+    call = monster(r, 0.9, DEEP[form], [(0, 0.6), (0.35, 0.8), (0.9, 0)]) * 0.45
+    knees = mix(thump(0.25, 135, 60, 0.06), cloth(r, 0.2, 1.0) * 0.6)
     body = mix(thump(0.42, 122, 46, 0.12) * 1.3, strike(r, "plate", 165, 0.5, 0.6, 0.5) * 0.8, cloth(r, 0.25, 1.0) * 0.5)
-    return cut(room(r, mix(drops, run, call, at(strike(r, "wood", 150, 0.35, 0.7, 2.4), 0.85) * 0.9, at(body, 1.05) * 1.2, at(page(r, 0.4, 1.3), 1.25) * 0.6), "deck"), 1.8, 0.2)
+    flutter = scatter(r, 0.6, 9, lambda q: page(q, 0.13, 0.9), [(0, 0.3), (0.6, 0.6)], 0.5)[:n_of(0.6)] * 0.45
+    return cut(room(r, mix(at(snap, 0.18) * 0.9, drops, at(waves(r, 1.1, [(0, 0.2), (0.7, 1), (1.1, 0)]), 0.25) * 0.35, at(call, 0.1), at(knees, 0.95) * 0.7, at(body, 1.16) * 1.3, at(flutter, 0.88), at(page(r, 0.26, 1.2), 1.27) * 0.8), "deck"), 1.8, 0.2)

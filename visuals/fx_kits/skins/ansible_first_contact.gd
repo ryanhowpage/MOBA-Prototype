@@ -203,21 +203,23 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Sig.form(rec)
 	for i in 3 + f:
-		Sig.write(root, _hand(i), Sig.verse(7, (0.7 - 0.07 * i) * sc, (0.3 + 0.45 * i) * sc, 0.5 * sc, 0.1, 0.05 * i), 0.9, {"climb": 2.6, "swell": Vector2(1.0, 0.5), "draw_time": 0.0})
+		Sig.write(root, _hand(i), Sig.verse(7, (0.7 - 0.07 * i) * sc, (1.9 + 0.42 * i) * sc, 0.5 * sc, 0.1, 0.05 * i), 0.8, {"climb": 2.2, "swell": Vector2(1.0, 0.5), "draw_time": 0.0})
 	RayFx.light(root, ANSWER, [RayFx.column(Vector3.ZERO, 0.5 * sc)], 0.6, {"flow": -9.0, "floor": 1.1 * sc})
 	Sig.hoops(root, CALL, [[Sig.flat(1.0 * sc, 0.1), 0.0, 0.12]], 0.5, {"swell": Vector2(0.9, 0.1)})
 	return true
 
 
-## Her letters stand around her and go dark one at a time. The last blinks twice.
+## Her ring of letters comes down with her (the model's own, on the deck at
+## 0.95 s). What it said is left lying round her and goes dark one letter at a
+## time, and the last one blinks twice when she is gone.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var count := 6 + Sig.form(rec)
-	var row := Sig.verse(count, 1.0 * sc, 0.5 * sc, 0.62 * sc, 0.0)
+	var row := Sig.floor_verse(count, 1.25 * sc, 0.55 * sc, 0.0, 0.0, 0.04)
+	Sig.hoops(root, CALL, [[Sig.flat(1.2 * sc, 0.05), 0.92, 0.12]], 0.55, {"swell": Vector2(0.55, 1.15), "strength": 0.8})
 	for i in count:
-		row[i][1] = 0.0
-		StrandFx.up(root, Sig.letter(i), ANSWER, [row[i]], 0.35 + 1.05 * i / count, {"taper": 0.0, "draw_time": 0.1})
-	var last: Array = row[count - 1]
+		row[i][1] = 0.92
+		StrandFx.up(root, Sig.letter(i), ANSWER, [row[i]], 0.2 + 0.5 * i / count, {"taper": 0.0, "draw_time": 0.08})
+	var last := Transform3D(StrandFx.facing(Vector3.ZERO, 0.7 * sc).basis, Vector3(0, 0.5, 0) * sc)
 	for i in 2:
-		StrandFx.up(root, Sig.letter(count - 1), ANSWER, [[last[0], 1.75 + 0.42 * i, last[2] * 1.2]], 0.26, {"taper": 0.0, "draw_time": 0.0})
-	Sig.hoops(root, CALL, [[Sig.flat(1.0 * sc, 0.1), 0.0, 0.1]], 1.5, {"swell": Vector2(1.0, 0.75), "strength": 0.6})
+		StrandFx.up(root, Sig.letter(count - 1), ANSWER, [[last, 1.62 + 0.4 * i, 0.2 * sc]], 0.24, {"taper": 0.0, "draw_time": 0.0})
 	return true

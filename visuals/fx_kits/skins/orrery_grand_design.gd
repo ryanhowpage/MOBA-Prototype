@@ -223,28 +223,28 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	for i in 4 + mini(f, 1):
 		PropFx.play(root, Sig.world(i), 1, 0.85, 6.0, func(_k: int, t: float) -> Transform3D:
 			var u := smoothstep(0.35, 0.8, t)
-			return Transform3D(Basis(Vector3.UP, 4.0 * t) * Basis.from_scale(Vector3.ONE * (0.42 - 0.04 * i) * sc * PropFx.pop(t, 0.85, 0.08, 0.06)), Vector3(0, lerpf(0.5 + 0.55 * i, 1.9, u), -0.05) * sc))
+			return Transform3D(Basis(Vector3.UP, 4.0 * t) * Basis.from_scale(Vector3.ONE * (0.42 - 0.04 * i) * sc * PropFx.pop(t, 0.85, 0.08, 0.06)), Vector3(0, lerpf(0.95 + 0.45 * i, 1.9, u), -0.05) * sc))
 	_sun(root, Vector3(0, 1.9, 0) * sc, (0.34 + 0.05 * f) * sc, 0.4, 0.62)
 	_train(root, f, 0.85 * sc, 6, 0.8, 10.0)
 	Sig.hoops(root, GILT, [[Sig.flat(1.2 * sc, 1.9 * sc), 0.1, 0.12], [Sig.flat(0.9 * sc, 1.9 * sc), 0.16, 0.1]], 0.6, {"swell": Vector2(1.0, 0.05)})
 	return true
 
 
-## The spring runs down: gears and planets coast, slower and slower, and stop.
+## The spring runs down with her: gears and planets turn on by the same four
+## steps she sinks in (ending 0.27, 0.56, 0.82 and 1.04 s), less each time, and
+## stand still from her last tick. Her own sun drops and rolls at 1.33 s.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Sig.form(rec)
-	# How far a thing has turned that starts fast and stops at 1.7 seconds.
 	var coast := func(t: float) -> float:
-		var u := clampf(t / 1.7, 0.0, 1.0)
-		return 5.5 * (1.0 - pow(1.0 - u, 2.6))
+		return 1.7 * smoothstep(0.0, 0.27, t) + 1.1 * smoothstep(0.35, 0.56, t) + 0.6 * smoothstep(0.66, 0.82, t) + 0.3 * smoothstep(0.91, 1.04, t)
 	var n := 5 + f
-	PropFx.play(root, _gear_of(f, 10), n, 2.2, 3.0 * sc, func(i: int, t: float) -> Transform3D:
+	PropFx.play(root, _gear_of(f, 10), n, 2.0, 3.0 * sc, func(i: int, t: float) -> Transform3D:
 		var a := TAU * i / n
-		return Transform3D(Basis(Vector3.UP, coast.call(t) * (1.0 if i % 2 == 0 else -1.0)) * Basis.from_scale(Vector3(0.95, 1.3, 0.95) * sc * PropFx.pop(t - 0.04 * i, 2.1, 0.2, 0.3)), Vector3(sin(a) * 0.95, 0.09, cos(a) * 0.95) * sc), {"metal": 0.6, "rough": 0.35})
+		return Transform3D(Basis(Vector3.UP, coast.call(t) * (1.0 if i % 2 == 0 else -1.0)) * Basis.from_scale(Vector3(0.95, 0.35, 0.95) * sc * PropFx.pop(t - 0.04 * i, 1.9, 0.2, 0.3)), Vector3(sin(a) * 0.95 * sc, 0.01, cos(a) * 0.95 * sc)), {"metal": 0.6, "rough": 0.35})
 	for i in 3 + mini(f, 1):
-		PropFx.play(root, Sig.world(i), 1, 2.2, 3.0 * sc, func(_k: int, t: float) -> Transform3D:
-			var a: float = TAU * i / (3 + mini(f, 1)) + 0.8 * coast.call(t)
-			var low := smoothstep(0.7, 1.7, t)
-			return Transform3D(Basis.from_scale(Vector3.ONE * 0.3 * sc * PropFx.pop(t, 2.2, 0.15, 0.3)), Vector3(sin(a) * 1.25, lerpf(1.3, 0.16, low * low), cos(a) * 1.25) * sc))
-	Sig.hoops(root, GILT, [[Sig.flat(1.25 * sc, 1.3 * sc), 0.0, 0.09]], 1.0, {"strength": 0.7})
+		PropFx.play(root, Sig.world(i), 1, 2.0, 3.0 * sc, func(_k: int, t: float) -> Transform3D:
+			var a: float = TAU * i / (3 + mini(f, 1)) + 0.9 * coast.call(t)
+			var low: float = coast.call(t) / 3.7
+			return Transform3D(Basis.from_scale(Vector3.ONE * 0.3 * sc * PropFx.pop(t, 2.0, 0.15, 0.3)), Vector3(sin(a) * 1.25, lerpf(1.3, 0.16, low), cos(a) * 1.25) * sc))
+	Sig.hoops(root, GILT, [[Sig.flat(1.25 * sc, 1.3 * sc), 0.0, 0.09]], 0.5, {"strength": 0.7})
 	return true
