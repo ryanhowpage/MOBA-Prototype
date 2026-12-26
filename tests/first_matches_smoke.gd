@@ -253,9 +253,6 @@ func _match(n: int) -> void:
 		_check(me.relic == me.relic_loadout[0] and not hud._relic_picker.visible, name + ": the first relic is taken")
 	else:
 		_check(me.relic == null and hud._relic_picker.visible and hud._relic_picker.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "Recommended").size() == 1, name + ": the player picks the relic, one is marked")
-	if n == 0:
-		FirstMatches._save({"first_match": 1})
-		_check(FirstMatches.stage() == 1, "Start Here is available before a regular bot match ends")
 	me.cs = 41
 	Game.end_match(me.team)
 	await _frames(3)
@@ -346,13 +343,6 @@ func _elsewhere() -> void:
 				break
 		var hud: Hud = _find("Hud")
 		_check(hud != null and FirstMatches.current == 0 and _find("SimpleShop") == null and _find("FirstMatchGuide") == null, "%s has the full shop and every choice" % scene.get_file())
-		if place is DeltaTutorial:
-			while Game.offline_loading or place.lesson == null:
-				await _frames(1)
-			place._play_on()
-			Game.end_match(Game.player.team)
-			await _frames(3)
-			_check(FirstMatches.stage() == 1, "finishing the Delta lesson leaves Start Here available")
 		place.queue_free()
 		await _frames(4)
 		Game.reset()

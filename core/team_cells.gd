@@ -53,10 +53,6 @@ static func action_at(champ) -> Dictionary:
 
 ## The HUD line for action_at(), "" for none.
 static func prompt(action: Dictionary) -> String:
-	if action.get("kind") == "power" and Game.team_systems != null:
-		var marked = Game.team_systems.lesson_ruin
-		if is_instance_valid(marked) and action.get("target") != marked:
-			return ""
 	match action.get("action", ""):
 		"rebuild":
 			return "Power Cell: rebuild this tower for free"
