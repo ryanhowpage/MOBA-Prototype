@@ -40,5 +40,5 @@ void fragment() {
 	vec2 q = abs(UV * 2.0 - 1.0);
 	float ease = smoothstep(0.0, 0.34, min(q.x, q.y));
 	col = mix(vec3(0.16, 0.06, 0.16), col, ease);
-	COLOR = vec4(col, frame(0.50 + 0.35 * min(shine + arm * 0.5 + rim, 1.0) + 0.3 * step(r, mouth), UV));
+	COLOR = vec4(col, frame(0.50 + 0.35 * ease * min(shine + arm * 0.5 + rim, 1.0) + 0.3 * step(r, mouth), UV));
 }
