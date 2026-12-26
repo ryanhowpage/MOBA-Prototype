@@ -186,6 +186,12 @@ func landed(_root: Node3D, _rec: Dictionary, _u) -> void:
 	pass
 
 
+## A basic attack swung in reach: `pivot` is at the height of the blow, +Z
+## toward the target `gap` meters away. True when the kit draws all of it.
+func swung(_pivot: Node3D, _rec: Dictionary, _gap: float) -> bool:
+	return false
+
+
 ## A cone's strike (abilities/cone_effect.gd): `root` faces +Z down its
 ## middle. True when this is the whole picture: only the edges that show the
 ## real reach are drawn with it, not the plain sparks.
