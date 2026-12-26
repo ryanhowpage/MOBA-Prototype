@@ -303,23 +303,19 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
 	RayFx.light(root, PLASMA, [[Vector3(0, 0.4, 0), Vector3(0, 9, 0), 0.55 * sc, 0.0]], 0.45, {"flow": 14.0, "tip": 0.7})
 	_eye(root, Transform3D(Basis(Vector3.RIGHT, -0.6) * Basis.from_scale(Vector3.ONE * 0.9 * sc), Vector3(0, 1.3, 0) * sc), 0.55)
-	_molt(root, 8, Vector3(0, 1.6, 0) * sc, 1.1 * sc, 0.6 * sc, 1.35, 0.7)
+	_molt(root, 3, Vector3(0, 1.6, 0) * sc, 0.7 * sc, 0.6 * sc, 1.35, 0.7)
 	return true
 
 
-## The dropped feathers lift off the deck once, and their eyes go out one by one.
+## Every eye has fallen by now. Their light lifts off the deck in small teal
+## sparks, and one last ring closes like a lid.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		SkinKit.painting = null
-		PropFx.play(root, _feather(1), 9, 1.4, 3.0 * sc, func(i: int, t: float) -> Transform3D:
-			var a := TAU * i / 9.0
-			var out := Vector3(cos(a), 0, sin(a))
-			var left := 0.45 + 0.1 * i
-			return Transform3D(Basis(Vector3.UP, PI / 2.0 - a) * Basis(Vector3.RIGHT, 1.35 + 0.12 * sin(5.0 * t + i)) * Basis.from_scale(Vector3.ONE * 0.95 * sc * PropFx.pop(t, left, 0.12, 0.25)), out * 0.2 * sc + Vector3(0, 0.1 + 0.35 * t, 0)))
-		var last := []
-		for i in 9:
-			var a := TAU * i / 9.0
-			last.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.2 * sc), Vector3(cos(a) * 0.95, 0.3, sin(a) * 0.95) * sc), 0.2 + 0.1 * i, 0.12])
-		StrandFx.up(root, StrandFx.hoop(), PLASMA, last, 0.35, {"taper": 0.0, "swell": Vector2(1.0, 0.1)}))
+		PuffFx.burst(root, HAZE[0], HAZE[1], PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 0.5, 0.2, 0.2), 1.2, 0.28, {"glow": 0.3, "rise": 0.3})
+		for c in 2:
+			AbilityFx.particles(root, {"tex": "dot", "col": Color([PLASMA, SILK][c][1]), "size": 0.10, "amount": 12, "life": 1.1, "ring": [0.2 * sc, 1.1 * sc], "pos": Vector3(0, 0.1, 0),
+				"dir": Vector3.UP, "spread": 12.0, "speed": 1.1, "gravity": Vector3.ZERO, "once": true, "delay": 0.2})
+		StrandFx.up(root, StrandFx.hoop(), PLASMA, [[Transform3D(Basis.from_scale(Vector3(1.2, 1, 1.2) * sc), Vector3(0, 0.12, 0)), 0.35, 0.16]], 0.7, {"taper": 0.0, "swell": Vector2(1.0, 0.05)}))
 	return true

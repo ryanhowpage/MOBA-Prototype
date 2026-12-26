@@ -113,14 +113,10 @@ def designator_strike(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # To one knee at 0.45 s; the bow breaks across it at 0.8 s; she lies down beside the halves.
+    # To one knee at 0.45 s; the bow breaks across it at 0.67 s; she lays the halves
+    # down at 1.05 s and lies down beside them at 1.45 s.
     knee = mix(thud(0.3, 135, 52, 0.08), cloth(r, 0.25, 0.8) * 0.7)
     snap = mix(strike(r, "wood", 210, 0.35, 1.0, 1.2), smack(r, 0.06, 500, 8000, 0.01) * 1.2, scatter(r, 0.2, [(0, 150), (0.2, 20)], lambda q: strike(q, "wood", q.uniform(700, 3000), 0.05, 0.95, 0.7), [(0, 1), (0.2, 0.2)], 0.5) * 0.6, string(r, 0.7, 73.4, 0.3) * 0.7)
-    lay = mix(*[at(strike(r, "wood", f, 0.2, 0.6, 0.9), t) for f, t in ((350, 1.18), (390, 1.29))])
-    return trim(room(r, mix(at(knee, 0.45), at(pull(r, 0.26), 0.54) * 0.8, at(snap, 0.8) * 1.1, lay * 0.4, at(mix(thud(0.35, 120, 48, 0.09), cloth(r, 0.35, 0.9)), 1.42) * 0.7), "deck", 0.2), 1.75, 0.25)
+    lay = mix(*[at(strike(r, "wood", f, 0.2, 0.6, 0.9), t) for f, t in ((350, 1.02), (390, 1.11))])
+    return trim(room(r, mix(at(knee, 0.45), at(pull(r, 0.26), 0.41) * 0.8, at(snap, 0.67) * 1.1, lay * 0.4, at(mix(thud(0.35, 120, 48, 0.09), cloth(r, 0.35, 0.9)), 1.45) * 0.7), "deck", 0.2), 1.75, 0.25)
 
-
-@sound(ID + "death")
-def ends(r):
-    # Three arrows stand up for her, and the hawk goes over once.
-    return trim(room(r, mix(*[at(mix(at(bite(r, 1.0, 0.35), 0.05), fly(r, 0.07, 2200) * 0.5), t) * 0.7 for t in (0.14, 0.30, 0.46)], at(hawk(r, 0.7, 2300), 0.6) * 0.45), "hangar", 0.28), 1.3, 0.25)

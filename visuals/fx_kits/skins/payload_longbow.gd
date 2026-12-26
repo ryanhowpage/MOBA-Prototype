@@ -308,7 +308,7 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		SkinKit.painting = null
 		PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(9, 0.7 * sc, 0.9 * sc, -0.8, 0.2), 1.3, 0.4)
-		_volley(root, [[Vector3(-0.45, 0, 0.1) * sc, 0.18, 1.1 * sc], [Vector3(0.1, 0, -0.35) * sc, 0.34, 1.2 * sc], [Vector3(0.5, 0, 0.2) * sc, 0.5, 1.05 * sc]], 1.45)
+		_volley(root, [[Vector3(-0.45, 0, 0.1) * sc, 0.40, 1.1 * sc], [Vector3(0.1, 0, -0.35) * sc, 0.54, 1.2 * sc], [Vector3(0.5, 0, 0.2) * sc, 0.68, 1.05 * sc]], 1.55)
 		_feathers(root, 4, Vector3(0, 0.6, 0) * sc, 1.3))
 	return true
 
