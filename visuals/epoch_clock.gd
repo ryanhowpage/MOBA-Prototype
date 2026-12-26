@@ -133,6 +133,12 @@ func set_state(secs: float, n: int) -> void:
 		_refresh()
 
 
+## A skin's own light on the face.
+func tint(light: Color) -> void:
+	if _mat != null:
+		_mat.set_shader_parameter("tick_color", light)
+
+
 ## Midnight: the hand swings up to twelve over `secs` (the delay). If no
 ## strike follows (the target got out of range), the clock goes on.
 func swing_to_midnight(secs: float) -> void:

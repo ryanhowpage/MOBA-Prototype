@@ -1,9 +1,9 @@
 """Faster Than Light (Flagship): Redshift, who gets ahead of her own picture.
 
 One After-Image: a white sprint suit with a race bib and one pale copy a step
-behind. Three Colors: a dark suit whose edges do not line up any more, with a
-pink, a gold and a blue copy (_ghosts, _copy). Two Lights: she is light, red on
-the left and blue on the right with a white-hot line between, in streamers
+behind. Three Colors: a dark suit whose edges do not line up any more, with an
+amber, a violet and a pearl copy (_ghosts, _copy). Two Lights: she is light, amber
+on the left (what she left behind) and violet on the right (what is ahead) with a white-hot line between, in streamers
 that hang from _stream_l and _stream_r and their outer halves.
 """
 
@@ -16,15 +16,15 @@ from skins import _court as court
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
 
-PINK, BLUE, AMBER = "FF3E8C", "3F86FF", "FFC23C"
-RED, ICE = "FF2E7A", "2F78FF"
+AMBER, VIOLET, PEARL = "FFC23C", "A052FF", "EDE6FF"
+GOLD, DEEP = "FFA81E", "9C3CF2"  # the light behind her and the light ahead
 
 
 def light(p):
     """The two lights she is made of, by the place on her."""
     x = p[0] + .010 * math.sin(p[1] * 9)
-    side = f.mix(ICE, RED, smoothstep(-.012, .012, x))
-    deep = f.mix(side, "2A0A4A", .34 * smoothstep(.10, .30, abs(x)) + .22 * smoothstep(.02, -.16, p[2]))
+    side = f.mix(DEEP, GOLD, smoothstep(-.012, .012, x))
+    deep = f.mix(side, "7A3206" if x > 0 else "2E0A52", .34 * smoothstep(.10, .30, abs(x)) + .22 * smoothstep(.02, -.16, p[2]))
     return f.mix("FFFFFF", deep, smoothstep(.004, .045, abs(x)))
 
 
@@ -35,12 +35,12 @@ def build(b, form):
         {"hull": "F2F4F8", "9E94A3": "F2F4F8", "6B6370": "2E3648", "3A343E": "39445A", "1D1A20": "232A38", "B0205E": "5E708E", "E07A3E": AMBER, "F3E3DA": "FFFFFF", "EFE0D7": "E3E9F2", "6C666F": "98A4B6",
          "635768": "C6CFDC", "A5989D": "C6CFDC", "2A252E": "F6F8FB", "B8306E": "5E708E", "201020": "141A26", "BA6533": "D89A28", "965F3F": "A87A2A", "6E3755": "4A5A74", "9C5A71": "7E8CA6", "8A5D42": "A87A2A",
          "tint": "DCE6F4", "var:_stripe_mat": "CFE2FFg", "var:_visor_mat": "BFD8FFg", "var:_blade_mat": "DCEAFFg", "ghost0": "D6E4FFc"},
-        {"hull": "20222F", "9E94A3": "20222F", "6B6370": "12131B", "3A343E": "0F1018", "1D1A20": "0C0D13", "B0205E": PINK, "E07A3E": AMBER, "F3E3DA": "F4F2F8", "EFE0D7": "3A3E54", "6C666F": "6A7088",
-         "635768": "3A3E54", "A5989D": "3A3E54", "2A252E": "191B26", "B8306E": "B02A6A", "201020": "07080C", "BA6533": "D89A28", "965F3F": "A87A2A", "6E3755": "A02A66", "9C5A71": "5A6AA8", "8A5D42": "A87A2A",
-         "tint": PINK, "var:_stripe_mat": "FFFFFFg", "var:_visor_mat": "FFFFFFg", "var:_blade_mat": "FFFFFFg", "ghost0": PINK + "c", "ghost1": BLUE + "c", "right": BLUE, "right_g": "5AA0FFg", "left_g": "FF5A9Eg"},
+        {"hull": "20222F", "9E94A3": "20222F", "6B6370": "12131B", "3A343E": "0F1018", "1D1A20": "0C0D13", "B0205E": AMBER, "E07A3E": AMBER, "F3E3DA": "F4F2F8", "EFE0D7": "3A3E54", "6C666F": "6A7088",
+         "635768": "3A3E54", "A5989D": "3A3E54", "2A252E": "191B26", "B8306E": "B0761A", "201020": "07080C", "BA6533": "D89A28", "965F3F": "A87A2A", "6E3755": "A06A18", "9C5A71": "6A4AB0", "8A5D42": "A87A2A",
+         "tint": AMBER, "var:_stripe_mat": "FFFFFFg", "var:_visor_mat": "FFFFFFg", "var:_blade_mat": "FFFFFFg", "ghost0": AMBER + "c", "ghost1": VIOLET + "c", "right": VIOLET, "right_g": "A878FFg", "left_g": "FFC65Ag"},
         {"hull": light, "9E94A3": light, "6B6370": light, "3A343E": light, "1D1A20": light, "B0205E": light, "E07A3E": light, "F3E3DA": light, "EFE0D7": light, "6C666F": light, "635768": light,
-         "A5989D": light, "2A252E": light, "201020": "0A0612", "tint": light, "var:_stripe_mat": "FFFFFFg", "var:_visor_mat": "FFFFFFg", "var:_blade_mat": "FFFFFFg", "ghost0": RED + "c", "ghost1": ICE + "c",
-         "left_g": "FF5A9Eg", "right_g": "5AA0FFg"}]
+         "A5989D": light, "2A252E": light, "201020": "0A0612", "tint": light, "var:_stripe_mat": "FFFFFFg", "var:_visor_mat": "FFFFFFg", "var:_blade_mat": "FFFFFFg", "ghost0": GOLD + "c", "ghost1": DEEP + "c",
+         "left_g": "FFC65Ag", "right_g": "A878FFg"}]
     bits = [*range(6, 9), *range(11, 17), *range(19, 25)]
     gone = {1: [177, *bits, *range(147, 151), *range(60, 72)],
             2: [*bits],
@@ -112,16 +112,16 @@ def off(s, node, bm_of, m, step=.022, flat=True):
     """The same shape three times, its colors not quite in line."""
     p = s.on(node)
     p.add(bm_of(), "F4F2F8", m, flat=flat)
-    p.add(bm_of(), PINK + "g", tr(step, .010, -step * .7) @ m, flat=flat)
-    p.add(bm_of(), BLUE + "g", tr(-step, -.010, -step * .7) @ m, flat=flat)
+    p.add(bm_of(), AMBER + "g", tr(step, .010, -step * .7) @ m, flat=flat)
+    p.add(bm_of(), VIOLET + "g", tr(-step, -.010, -step * .7) @ m, flat=flat)
 
 
 def split(s):
     b = s.b
     src = next(p for p in b.pieces if p.get("i") == 177)
-    b.add(src["bm"].copy(), "glass:" + AMBER, b.bone("_copy"), at="_copy", ao=False)
+    b.add(src["bm"].copy(), "glass:" + PEARL, b.bone("_copy"), at="_copy", ao=False)
     bib(s, tr(0, .475, .172) @ rot(x=-4), "III", "F4F2F8", "20222F")
-    for x, col in ((.016, PINK), (-.016, BLUE)):
+    for x, col in ((.016, AMBER), (-.016, VIOLET)):
         s.on("torso").add(k.block(.19, .15, .006, .002), col + "g", tr(x, .475 + .6 * x, .150) @ rot(x=-4), flat=True)
     # Blades of the crest and the calves, printed out of register.
     for i, (y, z, ln, up) in enumerate(((.125, -.02, .30, 24), (.105, -.12, .26, 6))):
@@ -131,8 +131,8 @@ def split(s):
         off(s, leg, lambda: f.blade(.21, .026, .009, .7), tr(.020 * d, -.55, -.045) @ rot(x=-128) @ rot(y=90), .018)
         off(s, arm, lambda: f.blade(.23, .036, .012, .6), tr(.035 * d, .035, -.01) @ rot(z=-52 * d) @ rot(x=-34) @ rot(y=60), .020)
         s.on(leg).add(vm.torus(.066, .008, 18, 5), "team", tr(0, -.82, 0))
-        # A pink edge down one side of her, a blue one down the other.
-        col = (PINK if d > 0 else BLUE) + "g"
+        # An amber edge down one side of her, a violet one down the other.
+        col = (AMBER if d > 0 else VIOLET) + "g"
         s.on(arm).add(vm.tube([(.068 * d, y, -.01) for y in (-.06, -.18, -.26)], .007, 5), col)
     s.light("torso", (0, .60, -.150), .11, high=.030)
 
@@ -143,7 +143,7 @@ def lights(s):
     # What her head leaves behind: a crest of both lights.
     h = s.on("head")
     for d in (-1, 1):
-        col, hot = (RED, "FF9AC2g") if d > 0 else (ICE, "9CC4FFg")
+        col, hot = (GOLD, "FFE2A0g") if d > 0 else (DEEP, "C6A8FFg")
         for i, (y, up, ln) in enumerate(((.120, 34, .40), (.085, 16, .35), (.035, 0, .28))):
             m = tr((.030 + .035 * i) * d, y, -.06) @ rot(x=-(90 - up)) @ rot(z=-(5 + 8 * i) * d) @ rot(y=80)
             f.lit(h, f.blade(ln, .030, .010, .8), f.ramp([(0, "FFFFFF"), (ln * .35, col), (ln, f_dark(col))]), m)
@@ -179,4 +179,4 @@ def lights(s):
 
 
 def f_dark(col):
-    return "%02X%02X%02X" % tuple(int(c * 255) for c in f.mix(col, "2A0A4A", .45))
+    return "%02X%02X%02X" % tuple(int(c * 255) for c in f.mix(col, "8A3A08" if col == GOLD else "2E0A52", .45))

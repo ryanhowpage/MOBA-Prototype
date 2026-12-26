@@ -30,6 +30,13 @@ static func _kit() -> FxKit:
 	return FxKit.of("epoch")
 
 
+## The kit of the skin recipe `rec` is drawn in, when that skin draws all of her
+## itself (End Of Days), or null. Skins with only `tones` use the drawing here.
+static func own(rec: Dictionary) -> FxKit:
+	var kit := SkinKit.effects(rec.get("skin", ""))
+	return null if kit is ToneKit else kit
+
+
 ## True for a unit built from data/epoch.tres.
 static func is_epoch(u) -> bool:
 	return u != null and is_instance_valid(u) and FxCatalog.champion_id(u) == "epoch"
@@ -43,6 +50,8 @@ static func attack_bolt(shot: Node3D) -> Node3D:
 	var v := Node3D.new()
 	v.name = "EpochBolt"
 	shot.add_child(v)
+	if own(FxCatalog.recipe("passive:epoch", "", shot.get("source"))) != null:
+		return v  # its bolt() draws the whole shot
 	_kit().get_script().solid_hand(v, 0.75, 0.9, 0.35)
 	v.add_child(AbilityFx.sprite(Color(CYAN, 0.4), 0.3, "dot", Vector3(0, 0, 0.1)))
 	return v
@@ -50,7 +59,9 @@ static func attack_bolt(shot: Node3D) -> Node3D:
 
 ## Where Epoch's basic attack lands: a tiny tick-mark flash (four short
 ## ticks snapping out like the marks on a dial).
-static func attack_hit(target) -> void:
+static func attack_hit(target, src = null) -> void:
+	if own(FxCatalog.recipe("passive:epoch", "", src)) != null:
+		return
 	if not AbilityFx.enabled() or target == null or not is_instance_valid(target):
 		return
 	var root := AbilityFx.spawn_root(target.global_position + Vector3(0, 1.0, 0), 0.5)
@@ -88,11 +99,15 @@ static func clock_set(src, t, secs: float, n: int, uid := 0) -> void:
 	var fresh := EpochClock.find(t, src, uid) == null
 	var c := EpochClock.on(t, src, uid)
 	c.set_state(secs, n)
+	var rec := FxCatalog.recipe("passive:epoch/clock", "", src)
+	var light := CYAN if own(rec) == null else Color(rec.color)
+	if light != CYAN:
+		c.tint(light)
 	if fresh and AbilityFx.enabled():
 		var root := AbilityFx.attach_root(t, 0.6)
 		if root != null:
 			var at := Vector3(0, EpochClock.HEIGHT, 0)
-			AbilityFx.flash(root, at, CYAN, 1.3, 0.2)
+			AbilityFx.flash(root, at, light, 1.3, 0.2)
 			AbilityFx.particles(root, {"pos": at, "col": IVORY, "amount": 12, "life": 0.3, "speed": 1.6,
 				"size": 0.14, "tex": "hand", "once": true, "spread": 180.0, "damping": 5.0, "add": true})
 
@@ -112,7 +127,12 @@ static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
 	var root := AbilityFx.spawn_root(Vector3(base.x, 0.0, base.z), 1.6)
 	if root == null:
 		return
-	var rec := FxCatalog.recipe("passive:epoch/strike")
+	var rec := FxCatalog.recipe("passive:epoch/strike", "", src)
+	var mine := own(rec)
+	if mine != null:
+		mine.call("strike", root, rec, n, mult, sc)
+		return
+	rec = FxCatalog.recipe("passive:epoch/strike")
 	bell(root, Vector3(0, EpochClock.HEIGHT, 0), sc)
 	AbilityFx.flash(root, Vector3(0, 1.3, 0), BELL_WHITE, 1.6 * sc, 0.25)
 	# Sound rolling off the bell down over the target, one ring per chime.
@@ -157,7 +177,7 @@ static func midnight_column(root: Node3D, n: int, mult: float) -> void:
 
 ## A brass bell at `pos` under `root` with light in its mouth: it drops into
 ## place, swings on its crown as it rings, and is gone.
-static func bell(root: Node3D, pos: Vector3, sc := 1.0) -> Node3D:
+static func bell(root: Node3D, pos: Vector3, sc := 1.0, lit := CYAN) -> Node3D:
 	var hang := Node3D.new()
 	hang.name = "Bell"
 	hang.position = pos + Vector3(0, 0.45, 0) * sc
@@ -169,7 +189,7 @@ static func bell(root: Node3D, pos: Vector3, sc := 1.0) -> Node3D:
 	var lip := TorusMesh.new()
 	lip.inner_radius = 0.49 * sc
 	lip.outer_radius = 0.61 * sc
-	AbilityFx._mesh(hang, lip, DarkRelay.glow_mat(CYAN, 2.2), Vector3(0, -0.98, 0) * sc, Vector3.ZERO)
+	AbilityFx._mesh(hang, lip, DarkRelay.glow_mat(lit, 2.2), Vector3(0, -0.98, 0) * sc, Vector3.ZERO)
 	var clapper := SphereMesh.new()
 	clapper.radius = 0.13 * sc
 	clapper.height = 0.26 * sc
@@ -219,6 +239,10 @@ static func bell_mesh() -> ArrayMesh:
 ## Second Hand's projectile head: a long ivory clock hand on a brass hub,
 ## spinning flat in the air as it flies (a pinwheel seen from the camera). Built under the shot's FxHead (local +Z forward).
 static func second_hand_head(head: Node3D, rec: Dictionary, w: float) -> void:
+	var mine := own(rec)
+	if mine != null:
+		mine.head(head, rec, w)
+		return
 	var spin := Node3D.new()
 	spin.name = "SecondHand"
 	head.add_child(spin)
@@ -239,6 +263,8 @@ static func second_hand_head(head: Node3D, rec: Dictionary, w: float) -> void:
 ## telegraph, its hand sweeping once around over the delay; when it lands
 ## the dial pulses (see wind_up_land()).
 static func wind_up_dial(tel: Node3D, area) -> void:
+	if own(FxCatalog.recipe("epoch:W", "area", area)) != null:
+		return
 	var r: float = area.radius
 	var dial := _clock_quad(tel, r * 2.0, false)
 	dial.name = "WindUpDial"
@@ -256,6 +282,8 @@ static func wind_up_dial(tel: Node3D, area) -> void:
 ## Wind Up landing: the dial pulses outward and every clock inside visibly
 ## winds a notch (the clock events that follow draw the new chime).
 static func wind_up_land(area) -> void:
+	if own(FxCatalog.recipe("epoch:W", "area", area)) != null:
+		return
 	var root := AbilityFx.spawn_root(area.global_position, 1.0)
 	if root == null:
 		return
@@ -279,6 +307,13 @@ static func wind_up_land(area) -> void:
 ## Epoch's casts with a look of their own: Leap Second and Midnight. True if
 ## handled (AbilityFx.cast then skips its generic flash).
 static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
+	var mine := own(rec)
+	if mine != null and ev.get("st", "") in ["epoch:E", "epoch:R"]:
+		var here := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.6)
+		if here != null:
+			mine.cast(here, rec, AbilityFx._scale(u))
+			mine.acted(ev, u, here, rec)
+		return true
 	match ev.get("st", ""):
 		"epoch:E":
 			var origin: Vector3 = u.global_position
@@ -390,7 +425,7 @@ static func midnight(u, reach: float, delay: float, rec: Dictionary) -> void:
 ## The reach ring Epoch's own player sees during Midnight's delay: a brass
 ## and cyan ring at `reach` that follows her, its ticks closing like a
 ## minute hand over the delay.
-static func reach_ring(u, reach: float, delay: float) -> void:
+static func reach_ring(u, reach: float, delay: float, light := CYAN) -> void:
 	var root := AbilityFx.attach_root(u, delay + 0.25)
 	if root == null:
 		return
@@ -401,7 +436,7 @@ static func reach_ring(u, reach: float, delay: float) -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = AbilityFx.RING_SHADER
-	m.set_shader_parameter("color", CYAN)
+	m.set_shader_parameter("color", light)
 	m.set_shader_parameter("width", 0.012)
 	m.set_shader_parameter("radius", 0.985)
 	m.set_shader_parameter("alpha", 0.9)
@@ -422,7 +457,7 @@ static func reach_ring(u, reach: float, delay: float) -> void:
 		root.add_child(tick)
 	var hand := MeshInstance3D.new()
 	hand.mesh = AbilityFx._box(Vector3(0.08, 0.02, reach * 0.8))
-	hand.material_override = DarkRelay.glow_mat(CYAN, 1.4)
+	hand.material_override = DarkRelay.glow_mat(light, 1.4)
 	hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hand.position = Vector3(0, 0, -reach * 0.4)
 	var pivot := Node3D.new()
