@@ -46,11 +46,11 @@ static func planet(kind: int) -> ArrayMesh:
 			if absf(d.y) > 0.9:
 				return [0.505, paint("FFFFFF", 0.15)]
 			var bands := sin(d.y * 11.0 + 0.8 * sin(a * 2.0))
-			if bands > (0.62 if kind == 2 else 0.9):
+			if bands > (0.78 if kind == 2 else 0.985):
 				return [0.515, paint("F4FAFF", 0.2)]
-			if land > (1.25 if kind == 2 else 0.25):
-				return [0.51, paint("F2DFA4" if kind == 2 or land < 0.5 else ("7CB83E" if land < 1.2 else "9CCB4E"), 0.12)]
-			return [0.495, paint("2A86D4" if land > -0.6 else "1C62B4", 0.22)], 1.0, Vector3.ZERO, 26, 15, true))
+			if land > (1.25 if kind == 2 else -0.35):
+				return [0.51, paint("F2DFA4" if kind == 2 or land < -0.15 else ("7CB83E" if land < 0.9 else "9CCB4E"), 0.12)]
+			return [0.495, paint("2E8FA0" if land > -0.9 else "1A6478", 0.2)], 1.0, Vector3.ZERO, 26, 15, true))
 
 
 ## A curved piece of a planet's crust, standing up and facing +Z: stone, stone
@@ -68,7 +68,7 @@ static func crust(kind: int) -> ArrayMesh:
 			if kind == 1:
 				PropFx.box(st, Vector3(x + 0.04, tall * 0.6, z + 0.12), Vector3(0.12, 0.12, 0.04), paint("565C6C"))
 			elif kind == 2:
-				PropFx.box(st, Vector3(x, tall + 0.0, z), Vector3(0.33, 0.12, 0.3), paint("2A86D4", 0.3))
+				PropFx.box(st, Vector3(x, tall + 0.0, z), Vector3(0.33, 0.12, 0.3), paint("2E8FA0", 0.25))
 				PropFx.box(st, Vector3(x, tall + 0.09, z + 0.03), Vector3(0.31, 0.08, 0.26), paint("F4FAFF", 0.3), 0.7)
 			else:
 				PropFx.box(st, Vector3(x, tall, z), Vector3(0.35, 0.14, 0.32), paint("7CB83E", 0.08), 0.86)
