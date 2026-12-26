@@ -24,12 +24,16 @@ extends RefCounted
 ##   "roles":  each surface's material: "hull", "trim", "tint", "core",
 ##             "team", "paint2", "accent", "var:<name>" or "var:<name>[i]" (a
 ##             material the model keeps in a variable), "rgb:RRGGBB" (a matte
-##             color); "+ink" adds the ink outline, "+metal" a metal finish.
+##             color), "glow:RRGGBB" (a light of its own), "ghost:RRGGBB" (one
+##             you can see through), "glass:RRGGBB" (clear glass); "+ink" adds
+##             the ink outline, "+metal" a metal finish, "+bright" lifts a
+##             color that has to stay clear on a dark map (toy yellow).
 ##   "keep":   paths of the model's mesh parts that keep drawing (effects
 ##             such as Chorus's sound rings); every other part is hidden.
 ##   "signature": SculptedBody.signature() of the model it was built for.
 
 const DIR := "res://art/voyager_meshes/"
+## Bodies of higher tier skins are in DIR/skins, named by skin id.
 ## Off draws every Voyager from its parts again (comparisons, tests).
 static var enabled := true
 
@@ -74,12 +78,32 @@ var kept_below: PackedByteArray = []
 var kept_base: Array[Transform3D] = []
 var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
+## Every mesh part the model itself is made of, hidden or kept.
+var _own_parts: Array[MeshInstance3D] = []
+## The mesh's own lights ("glow:" and "ghost:"), which go out with the model.
+var lights: Array[StandardMaterial3D] = []
+## How straight (0..1) an arm is held whatever its angle: node -> share. GunAim
+## sets it for an arm that aims, so the gun doesn't dip with the elbow.
+var stiff: Dictionary = {}
 ## Rest ankle height (model space) per shin bone: the floor the crouch fit
 ## keeps it above.
 var foot_rest_y: PackedFloat32Array = []
 ## The crouch fold each shin bone has now, and the model time it was set.
 var _tip: PackedFloat32Array = []
 var _tip_time := -1.0
+## Node -> its _limb_for(), for drawn_xform().
+var _limb_cache := {}
+## Bones whose share of the mesh is not drawn (stop_drawing).
+var _off := {}
+## Every pivot is hidden or shrunk to a point, and the mesh with them.
+var _gone := false
+## The nodes the bones follow and everything between them and the model, each
+## after its parent, so one pass places them all (bones share most of the way
+## up). `_chain_up` is each node's parent in the list (-1: the model itself),
+## `_driver_at` each bone's node.
+var _chain: Array[Node3D] = []
+var _chain_up: PackedInt32Array = []
+var _driver_at: PackedInt32Array = []
 
 
 ## A fingerprint of the model: every node's path and class, every mesh
@@ -87,13 +111,30 @@ var _tip_time := -1.0
 ## follows. A model script that adds, removes or moves parts changes it, and
 ## the stale mesh is skipped (the parts draw) until it is rebuilt.
 static func signature(m: Node3D, followed: PackedStringArray) -> String:
+	return _no_minus_zero(_described(m, followed)).md5_text()
+
+
+## True when `stored`, a mesh's own fingerprint, is this model's. Meshes built
+## before December 21, 2026 stored it with minus zeros left in.
+static func matches(stored: String, m: Node3D, followed: PackedStringArray) -> bool:
+	var text := _described(m, followed)
+	return stored == _no_minus_zero(text).md5_text() or stored == text.md5_text()
+
+
+## A turn that comes out as nothing can be 0 or minus 0, and Windows and Linux
+## don't agree on which, so a mesh built on one was refused on the other.
+static func _no_minus_zero(text: String) -> String:
+	return text.replace("-0.000", "0.000")
+
+
+static func _described(m: Node3D, followed: PackedStringArray) -> String:
 	var lines := PackedStringArray()
 	for n in m.find_children("*", "Node3D", true, false):
 		if n.name == "SculptedSkeleton" or n.name == "SculptedBody" or n.name.begins_with("Blended"):
 			continue
 		# Particle emitters come and go with the effects setting (none on a
 		# headless run), and are not part of the body.
-		if n is CPUParticles3D or n is GPUParticles3D:
+		if n is CPUParticles3D or n is GPUParticles3D or n is ModelFx or n.get_parent() is ModelFx:
 			continue
 		var path := BlendedBody.index_path(m, n)
 		var line := "%s %s" % [path, n.get_class()]
@@ -103,7 +144,7 @@ static func signature(m: Node3D, followed: PackedStringArray) -> String:
 			var t := BlendedBody.model_xform(m, n)
 			line += " %s %s %s %s" % [BlendedBody._r(t.basis.x), BlendedBody._r(t.basis.y), BlendedBody._r(t.basis.z), BlendedBody._r(t.origin)]
 		lines.append(line)
-	return "\n".join(lines).md5_text()
+	return "\n".join(lines)
 
 
 static func has_mesh(id: String) -> bool:
@@ -119,8 +160,10 @@ static func followed_paths(bones: Array) -> PackedStringArray:
 
 
 ## Swaps the model's parts for its sculpted mesh. Returns null (and changes
-## nothing) when there is no mesh or the model no longer matches it.
-static func attach(m: ChampionModel, id: String) -> SculptedBody:
+## nothing) when there is no mesh or the model no longer matches it. `was` is
+## the body it takes over from (a skin changing form): the model is in the
+## middle of a pose then, and has more on it than its own parts.
+static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> SculptedBody:
 	if not has_mesh(id):
 		return null
 	var mesh: ArrayMesh = load(DIR + id + ".res")
@@ -128,7 +171,7 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	var roles: PackedStringArray = mesh.get_meta("roles", PackedStringArray())
 	if bones.is_empty() or roles.size() != mesh.get_surface_count():
 		return null
-	if mesh.get_meta("signature", "") != signature(m, followed_paths(bones)):
+	if was == null and not matches(mesh.get_meta("signature", ""), m, followed_paths(bones)):
 		push_warning("SculptedBody: %s model changed since its mesh was built; rebuild it" % id)
 		return null
 	var sb := SculptedBody.new()
@@ -176,14 +219,21 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	sb.body.skin = skin
 	for s in roles.size():
 		sb.body.set_surface_override_material(s, material(m, roles[s]))
+		if roles[s].begins_with("glow:") or roles[s].begins_with("ghost:"):
+			sb.lights.append(sb.body.get_surface_override_material(s))
 	sb.skeleton.add_child(sb.body)
 	sb.body.skeleton = NodePath("..")
 	var keep: PackedStringArray = mesh.get_meta("keep", PackedStringArray())
 	var kept: Array[Node] = []
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		if mi == sb.body:
-			continue
+	if was != null:
+		was.unbend()
+		sb._own_parts = was._own_parts
+	else:
+		sb._own_parts.assign(m.find_children("*", "MeshInstance3D", true, false))
+		sb._own_parts.erase(sb.body)
+	for mi in sb._own_parts:
 		if BlendedBody.index_path(m, mi) in keep:
+			(mi as MeshInstance3D).set_layer_mask(1)
 			kept.append(mi)
 			continue
 		# Keep the node (it may drive a bone) but stop drawing it.
@@ -253,6 +303,18 @@ static func material(m: ChampionModel, role: String) -> Material:
 		elif v is Array and idx < v.size():
 			mat = v[idx] as Material
 		shared = true
+	elif base.begins_with("glow:"):
+		mat = DarkRelay.glow_mat(Color(base.substr(5)), ArtDirection.CORE_ENERGY)
+	elif base.begins_with("ghost:"):
+		mat = DarkRelay.glow_mat(Color(Color(base.substr(6)), 0.4), 0.55)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif base.begins_with("glass:"):
+		mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(Color(base.substr(6)), 0.2)
+		mat.roughness = 0.15
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		return mat
 	elif base.begins_with("rgb:"):
 		mat = ArtDirection.trim_mat(Color(base.substr(4)))
 		(mat as StandardMaterial3D).metallic = 0.05
@@ -274,6 +336,8 @@ static func material(m: ChampionModel, role: String) -> Material:
 		if "metal" in bits:
 			sm.metallic = 0.3
 			sm.roughness = 0.38
+		if "bright" in bits:
+			sm.albedo_color = Color(sm.albedo_color * 1.25, 1.0)
 		if "ink" in bits and sm.next_pass == null:
 			ArtDirection.add_ink(sm)
 	return sm
@@ -306,11 +370,53 @@ func unbend() -> void:
 			kept_written[k] = kept_base[k]
 
 
+## Where the mesh draws node `n` (a hand, or what it holds) for the pose set
+## right now, in model space: past a bent elbow that isn't the node's own place.
+func drawn(n: Node3D) -> Transform3D:
+	var at := BlendedBody.model_xform(model, n)
+	var lb := _limb_for(n)
+	if lb[0] < 0 or lb[1] == 0 or kinds[lb[0]] != "fore":
+		return at
+	var arm := BlendedBody.model_xform(model, drivers[lb[0]])
+	return arm * _bend_local(lb[0], _elbow(drivers[lb[0]])) * arm.affine_inverse() * at
+
+
+## Lists the nodes the bones hang from (_chain).
+func _build_chain() -> void:
+	var at := {}
+	for d in drivers:
+		var way: Array[Node3D] = []
+		var n: Node = d
+		while n != model and n is Node3D and not at.has(n):
+			way.push_front(n)
+			n = n.get_parent()
+		for w in way:
+			at[w] = _chain.size()
+			_chain.append(w)
+			_chain_up.append(at.get(w.get_parent(), -1))
+		_driver_at.append(at[d])
+
+
 func _sync_bones() -> void:
+	if _driver_at.size() != drivers.size():
+		_build_chain()
+	var placed: Array[Transform3D] = []
+	placed.resize(_chain.size())
+	var shown := PackedByteArray()
+	shown.resize(_chain.size())
+	for c in _chain.size():
+		var n := _chain[c]
+		var up := _chain_up[c]
+		if up < 0:
+			placed[c] = n.transform
+			shown[c] = 1 if n.visible else 0
+		else:
+			placed[c] = placed[up] * n.transform
+			shown[c] = 1 if shown[up] and n.visible else 0
 	var xf: Array[Transform3D] = []
 	xf.resize(drivers.size())
 	for i in drivers.size():
-		xf[i] = BlendedBody.model_xform(model, drivers[i])
+		xf[i] = placed[_driver_at[i]]
 	var straight := xf.duplicate()
 	# Joints: shins (with their thighs) first, then forearms off their arms.
 	for i in drivers.size():
@@ -325,14 +431,20 @@ func _sync_bones() -> void:
 		if kinds[i] == "fore":
 			var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
 			xf[i] = up * _bend_local(i, _elbow(drivers[i]))
+	# What hangs from a limb takes the limb's whole bend, worked out once for
+	# each side of its joint.
+	var bends := {}
 	for i in limb_of.size():
 		var j := limb_of[i]
 		if j < 0:
 			continue
-		var ride: Transform3D = xf[j]
-		if limb_below[i] == 0:
-			ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
-		xf[i] = ride * straight[j].affine_inverse() * xf[i]
+		var side := j * 2 + limb_below[i]
+		if not bends.has(side):
+			var ride: Transform3D = xf[j]
+			if limb_below[i] == 0:
+				ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
+			bends[side] = ride * straight[j].affine_inverse()
+		xf[i] = bends[side] * xf[i]
 	for k in kept_parts.size():
 		var part := kept_parts[k]
 		if not is_instance_valid(part):
@@ -344,14 +456,52 @@ func _sync_bones() -> void:
 		var up := BlendedBody.model_xform(model, part.get_parent())
 		part.transform = up.affine_inverse() * ride * straight[j].affine_inverse() * up * kept_base[k]
 		kept_written[k] = part.transform
+	var any := false
 	for i in xf.size():
 		var t := xf[i]
+		var drawn := shown[_driver_at[i]] == 1 and not _off.has(i)
+		any = any or (drawn and t.basis.x.length_squared() > 0.0001)
+		if drawn and t.basis.determinant() != 0.0:
+			skeleton.set_bone_pose(i, t)
+			continue
 		var s := t.basis.get_scale()
-		if not BlendedBody.shown_in_model(model, drivers[i]):
-			s = Vector3.ONE * 0.001
 		skeleton.set_bone_pose_position(i, t.origin)
-		skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
-		skeleton.set_bone_pose_scale(i, s)
+		# A part shrunk to nothing has no rotation left to read.
+		if s != Vector3.ZERO:
+			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
+		skeleton.set_bone_pose_scale(i, s if drawn else Vector3.ONE * 0.001)
+	# With every pivot hidden, or shrunk to a point, nothing may be left: the
+	# outline doesn't shrink with the mesh and would show as a black dot.
+	if any == _gone:
+		_gone = not any
+		body.visible = any
+
+
+## Hides the share of the mesh that follows node `n`, or a node under it, for
+## good: ModelFx draws something real in its place.
+func stop_drawing(n: Node3D) -> void:
+	for i in drivers.size():
+		if drivers[i] == n or n.is_ancestor_of(drivers[i]):
+			_off[i] = true
+
+
+## Where node `n` is drawn, in the model's space: its own transform, carried
+## along by the bend of the arm or leg it hangs from. sync() has already bent a
+## kept part, and so whatever hangs from one.
+func drawn_xform(n: Node3D) -> Transform3D:
+	var t := BlendedBody.model_xform(model, n)
+	if not _limb_cache.has(n):
+		var bent := kept_parts.any(func(p: Node3D) -> bool: return p == n or p.is_ancestor_of(n))
+		_limb_cache[n] = [-1, 0] if bent else _limb_for(n)
+	var j: int = _limb_cache[n][0]
+	if j < 0:
+		return t
+	if _limb_cache[n][1] == 0:
+		if parent_bone[j] < 0:
+			return t
+		j = parent_bone[j]
+	var ride := Transform3D(Basis(skeleton.get_bone_pose_rotation(j)), skeleton.get_bone_pose_position(j))
+	return ride * BlendedBody.model_xform(model, drivers[j]).orthonormalized().affine_inverse() * t
 
 
 ## A turn of `angle` about the joint of bone `i` (around the node's X axis),
@@ -378,6 +528,9 @@ func _knee(i: int, leg: Transform3D) -> Array:
 	var tip := 0.0
 	if not model.dying:
 		var floor_y := foot_rest_y[i]
+		# The ankle sits above the sole. As a planted boot rolls, that
+		# offset rotates with the leg instead of staying vertical.
+		floor_y *= lerpf(1.0, leg.basis.y.y, minf(1.0, model.stride_scale))
 		var sink := floor_y - (leg * _bend_local(i, knee) * foot_at[i]).y
 		if sink > SINK_FREE:
 			var target := floor_y - SINK_FREE - SINK_GIVE * tanh((sink - SINK_FREE) / SINK_GIVE)
@@ -391,6 +544,8 @@ func _knee(i: int, leg: Transform3D) -> Array:
 				else:
 					hi = mid
 			tip = (lo + hi) * 0.5
+			# On a rolling boot a tiny sink must not call for a full fold.
+			tip *= lerpf(1.0, smoothstep(SINK_FREE, 0.09, sink), minf(1.0, model.stride_scale))
 	# Ease toward the fold at TIP_RATE as model time runs; a re-sync in the
 	# same frame (or a jump in time) takes it at once.
 	if _tip.size() != drivers.size():
@@ -417,6 +572,8 @@ func foot_rest(i: int) -> Vector3:
 ## forward, straight once the arm is raised to aim, throw or lift.
 func _elbow(arm: Node3D) -> float:
 	var x := arm.rotation.x
-	var swing := clampf(-x / 0.45, 0.0, 1.0)
+	# Let the arm straighten a little on the backswing. Use the same slope
+	# through zero in both directions, with less room before full extension.
+	var swing := tanh(-x / 0.55) if x <= 0.0 else -0.6 * tanh(x / 0.33)
 	var raised := smoothstep(0.75, 1.35, absf(x))
-	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised)
+	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised) * (1.0 - float(stiff.get(arm, 0.0)))

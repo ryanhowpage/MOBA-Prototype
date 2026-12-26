@@ -93,6 +93,8 @@ var _squad_call := ""
 var _edge_call := -1
 var _edge_since := INF
 var _edge_held := 0.0
+## Since when every living squad member is near the objective.
+var _edge_all_since := INF
 var _playing_wave := false
 var _recovering := false
 var _outnumbered_until := -INF
@@ -328,8 +330,6 @@ func _think_common() -> bool:
 		if _try_team_buff(hp_ratio):
 			_buff_delay = 30.0
 
-	if champ.at_fountain() and is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power":
-		_use_carried_cell()
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or (champ.shark == null and champ.mana < champ.max_mana * 0.6)):
 		champ.stop()
@@ -342,7 +342,7 @@ func _think_common() -> bool:
 		return true
 
 	# The team's call on a neutral objective comes before its own lane or
-	# camps (but after a relay cell or salvage it is about to grab).
+	# camps (but after a relay cell it earned or salvage it is about to grab).
 	if _before_objective():
 		note = "pickup"
 		return true
@@ -355,7 +355,7 @@ func _think_common() -> bool:
 			note = "objective" if note == "" else "push_" + note
 		return true
 
-	if not is_instance_valid(champ.carried_cell) and hp_ratio > tune.retreat_hp + 0.1 and _rotate_jammer():
+	if hp_ratio > tune.retreat_hp + 0.1 and _rotate_jammer():
 		return true
 
 	# 5v5: base-teleport toward its lane when that beats the walk.
@@ -598,7 +598,7 @@ func _think_lane(hp_ratio: float) -> void:
 		else:
 			champ.order_move(_hold_position())
 		return
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and _tower_covers(t, champ.global_position, champ.radius) and (not is_instance_valid(t.attack_target) or t.ramp_stage() >= 1) and _minions_tanking(t) < 2:
 			if _siege_structure() != t or not _try_siege(hp_ratio):
 				champ.order_move(_hold_position())
@@ -1077,8 +1077,6 @@ func _try_consumables() -> bool:
 
 
 func _wants_to_shop() -> bool:
-	if champ.carried_cell != null:
-		return false
 	var target := Shop.next_build_target(champ)
 	if target == null:
 		return false
@@ -1476,7 +1474,7 @@ func _hold_position() -> Vector3:
 		s = _push_s - 6.0
 	else:
 		s = _own_front_tower_progress(l) - 2.0
-	for e in Game.enemies_of(t):
+	for e in Game.enemy_towers_of(t):
 		if e is Tower and l.distance_to(e.global_position) < 8.0:
 			var safe: float = e.attack_range + e.radius + champ.radius + 1.0
 			var ts: float = l.team_progress(t, e.global_position)
@@ -1525,7 +1523,7 @@ func _tower_dive_ok(e, hp_ratio: float) -> bool:
 		return false
 	var margin: float = champ.radius + 0.5
 	var spot := _attack_spot(e)
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if not t is Tower:
 			continue
 		if _tower_covers(t, e.global_position, 1.0) or _tower_covers(t, spot, margin) or _tower_covers(t, champ.global_position, margin):
@@ -1542,7 +1540,7 @@ func _tower_dive_ok(e, hp_ratio: float) -> bool:
 func _outside_tower_spot(e) -> Vector3:
 	var best = null
 	var best_d := INF
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and t.alive and (_tower_covers(t, e.global_position, 1.0) or _tower_covers(t, champ.global_position, champ.radius + 0.5)):
 			var d: float = Game.flat_dist(t.global_position, champ.global_position)
 			if d < best_d:
@@ -1563,7 +1561,7 @@ func _tower_attack_safe(e, hp_ratio: float) -> bool:
 
 
 func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
-	return _in_tower_range(Game.enemies_of(champ.team), p, margin)
+	return _in_tower_range(Game.enemy_towers_of(champ.team), p, margin)
 
 
 func _in_tower_range(candidates: Array, p: Vector3, margin: float) -> bool:
@@ -1586,7 +1584,7 @@ func defers_last_hits() -> bool:
 ## True if `p` is out of every enemy tower's reach, or the tower covering
 ## it is busy shooting its minions (not this bot).
 func _tower_safe(p: Vector3, margin: float) -> bool:
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and t.alive and Game.flat_dist(p, t.global_position) <= t.attack_range + t.radius + margin:
 			if t.attack_target == champ or _minions_tanking(t) < 2:
 				return false
@@ -1685,7 +1683,7 @@ func _dodge_beast() -> bool:
 ## (RelayBeast.in_gust, for a spot instead of a unit; champ.radius as size).
 func _in_beast_gust(beast: RelayBeast, p: Vector3) -> bool:
 	var w := beast.telegraph()
-	var to := Vector3(p.x - beast.global_position.x, 0.0, p.z - beast.global_position.z)
+	var to := Vector3(p.x - w.center.x, 0.0, p.z - w.center.z)
 	var d := to.length()
 	if d > float(w.radius) + champ.radius:
 		return false
@@ -1699,7 +1697,7 @@ func _in_beast_gust(beast: RelayBeast, p: Vector3) -> bool:
 ## from that teammate. Returns true if it moved.
 func _dodge_tower_splash() -> bool:
 	var r := TowerRules.get_rules()
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if not (t is Tower and t.alive and t.splash_ready()):
 			continue
 		var tgt = t.attack_target
@@ -1718,7 +1716,7 @@ func _dodge_tower_splash() -> bool:
 
 ## An enemy tower that is shooting at it, or null.
 func _tower_on_me():
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if t is Tower and t.alive and t.attack_target == champ:
 			return t
 	return null
@@ -1824,7 +1822,7 @@ func _shot_blocked(m: Minion, a: AbilityData, foes: Array) -> bool:
 	return false
 
 
-func _try_ability_last_hit() -> bool:
+func _try_ability_last_hit(only_key := "") -> bool:
 	if not tune.ability_last_hits or _ability_delay > 0.0 or Game.match_time < _next_ability_last_hit \
 			or champ.mana < champ.max_mana * tune.ability_last_hit_mana or defers_last_hits():
 		return false
@@ -1836,7 +1834,7 @@ func _try_ability_last_hit() -> bool:
 		if a.is_ultimate() or champ.ranks.get(key, 0) <= 0:
 			continue
 		reserve += a.mana_cost
-		if _farm_damage_spell(a) and champ.can_cast(key):
+		if (only_key.is_empty() or key == only_key) and _farm_damage_spell(a) and champ.can_cast(key):
 			options.append(a)
 	if options.is_empty() or champ.mana < reserve or _in_enemy_tower_range(champ.global_position, champ.radius):
 		return false
@@ -1884,6 +1882,7 @@ func _try_ability_last_hit() -> bool:
 
 ## One lane decision shares the forecast between securing, waiting and trading.
 class LastHitPlan:
+	var missed := false
 	var structure = null
 	var outnumbered := false
 	var push_wait: Minion
@@ -1986,6 +1985,7 @@ func _last_hit_target(plan := LastHitPlan.new()) -> Minion:
 	var chosen := best if best != null else prep
 	# Roll once after ranking, never while waiting or continuing an order.
 	if chosen != null and chosen != current and _rng.randf() < miss_last_hit_chance:
+		plan.missed = true
 		return null
 	return chosen
 
@@ -2164,8 +2164,6 @@ func _needs_retreat(hp_ratio: float) -> bool:
 func _try_disengage(hp_ratio: float) -> bool:
 	if not _needs_retreat(hp_ratio) or champ.at_fountain():
 		return false
-	if champ.carried_cell != null and not _recall_threatened():
-		return false
 	if _recovering:
 		_recall_when_clear()
 	else:
@@ -2176,7 +2174,7 @@ func _try_disengage(hp_ratio: float) -> bool:
 
 ## Use the same safety check for healing, shopping and objective recalls.
 func _recall_when_clear() -> void:
-	if champ.carried_cell != null or _recall_threatened():
+	if _recall_threatened():
 		note = "retreat"
 		_retreat()
 	else:
@@ -2215,7 +2213,7 @@ func _recall_threatened() -> bool:
 ## True when it should recall to heal: hurt, away from its fountain, and no
 ## enemy Voyager in sight near it (data/bot_tuning.tres, Lane pressure).
 func _wants_reset(hp_ratio: float) -> bool:
-	if tune.reset_hp <= 0.0 or hp_ratio >= tune.reset_hp or champ.at_fountain() or champ.carried_cell != null:
+	if tune.reset_hp <= 0.0 or hp_ratio >= tune.reset_hp or champ.at_fountain():
 		return false
 	# A jungle bot is hurt by its camps all the time and has its own rules
 	# for when to go home (core/jungle_ai.gd).
@@ -3185,6 +3183,24 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Under attack: leave a copy for them to hit.
 				if enemy.is_champion and enemy.attack_target == champ and hp_ratio < 0.7:
 					return champ.cast(k, champ.global_position)
+			"siren_pulse":
+				if dist <= a.cast_range:
+					return champ.cast(k, enemy.global_position)
+			"red_light":
+				if champ.last_hit_taken_at > Game.match_time - 1.0 or (enemy.is_champion and enemy.taunt_by == champ):
+					return champ.cast(k, champ.global_position)
+			"all_hands":
+				if _ally_champions_near(champ.global_position, 8.0) > 0:
+					var carry = null
+					for e in Game.visible_enemies_of(champ.team):
+						if e.is_champion and e.alive and e.targetable and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range:
+							if carry == null or e.attack_damage + e.ability_power > carry.attack_damage + carry.ability_power:
+								carry = e
+					if carry != null:
+						return champ.cast(k, carry.global_position)
+			"red_alert":
+				if _enemy_champion_count_near(champ.global_position, a.radius) >= 2 and _ally_champions_near(champ.global_position, 8.0) > 0:
+					return champ.cast(k, champ.global_position)
 			"paint":
 				# Paint lands 1.25 s late: lead the target (recasts fire the
 				# next spots the same way while the window is open).
@@ -3199,6 +3215,23 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if (hp_ratio < 0.4 and dist < 6.0) or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.0):
 					if _leap_away(enemy):
 						return true
+			"spanner_swing":
+				var aim = TorqueKit.swing_aim(champ, a)
+				if aim != null:
+					return champ.cast(k, aim)
+			"clutch":
+				if enemy.is_champion and (dist > 3.0 or champ.is_slowed() or Game.match_time - champ.torque_stunned_until < 1.0):
+					return champ.cast(k, champ.global_position)
+			"lug_wrench":
+				var lowest = null
+				for unit in TorqueKit.targets(champ, champ.global_position, a.cast_range, true):
+					if unit.is_champion and (lowest == null or unit.hp < lowest.hp):
+						lowest = unit
+				if lowest != null:
+					return champ.cast(k, lowest.global_position)
+			"redline":
+				if hp_ratio > 0.4 and _enemy_champion_count_near(champ.global_position, 6.0) >= 2:
+					return champ.cast(k, champ.global_position)
 			"pod_spike":
 				if dist <= _cast_reach(k, a) + enemy.radius - 0.2:
 					return champ.cast(k, enemy.global_position)
@@ -3231,6 +3264,30 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.cast(k, enemy.global_position)
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
+					return champ.cast(k, enemy.global_position)
+			"gut_hook":
+				if not StowawayKit.stowed(champ) and dist <= a.cast_range + enemy.radius - 0.1:
+					return champ.cast(k, enemy.global_position)
+			"stow":
+				# Ride the wave toward an enemy Voyager; hop to the minion closest
+				# to it. Leaving is Jump Ship's job (or the ride running out).
+				if enemy.is_champion and hp_ratio > 0.3:
+					var ride = StowawayKit.bot_carrier(champ, a, enemy)
+					if ride != null:
+						return champ.cast(k, ride.global_position)
+			"jump_ship":
+				# Pounce from a minion (or on foot when healthy) on an enemy Voyager.
+				if enemy.is_champion and dist <= StowawayKit.leap_range(champ, a) + enemy.radius - 0.2 \
+						and (StowawayKit.stowed(champ) or hp_ratio > 0.45) and not _in_enemy_tower_range(enemy.global_position, 0.0):
+					return champ.cast(k, enemy.global_position)
+			"breakout":
+				# Mark a hurt enemy Voyager near a wave, then burst when a minion is close to it.
+				if StowawayKit.mark_target(champ) != null:
+					var mt = StowawayKit.mark_target(champ)
+					if champ.stow_bursts_left > 0 and StowawayKit.burst_minion(champ, a, mt) != null and hp_ratio > 0.3:
+						return champ.cast(k, mt.global_position)
+				elif enemy.is_champion and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.6 and hp_ratio > 0.35 \
+						and StowawayKit.burst_minion(champ, a, enemy) != null:
 					return champ.cast(k, enemy.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.
@@ -3853,6 +3910,8 @@ const WARD_OVERLAP := 7.0
 ## When Salvage drones spawn within this many seconds (or are up), a bot
 ## near their pit wards it first.
 const OBJECTIVE_WARD_LEAD := 60.0
+## Seconds a squad at the edge of a fight waits after its last member arrives.
+const EDGE_ARRIVAL_SECONDS := 4.0
 
 
 ## Drops a ward where it adds sight: the Salvage pit when drones are about
@@ -4171,7 +4230,7 @@ func _try_support() -> bool:
 func _under_fire(u) -> bool:
 	var marks = u.get("assist_marks")
 	if marks is Dictionary:
-		for src in marks:
+		for src in marks.keys():
 			if is_instance_valid(src) and src.team != u.team and Game.match_time - float(marks[src]) <= tune.under_fire_window:
 				return true
 	for e in _visible_enemies():
@@ -5167,32 +5226,34 @@ func _enemy_unit_near(p: Vector3, r: float):
 # ---------------------------------------------------- neutral objectives
 
 ## Work that comes before the team's objective call. A laning bot has
-## none; JungleAI uses and picks up relay cells and salvage here.
-## Carrying a relay cell: plants a Signal Cell where it is (a base-teleport
-## beacon in its jungle), and takes a Power Cell to the nearest allied tower
-## to overload it, or to the fountain to cash in if no tower stands.
-func _use_carried_cell() -> bool:
-	var cell = champ.carried_cell
+## none; JungleAI also picks up salvage here.
+## Spends a stored relay cell it earned: plants a Signal Cell where it is (a
+## base-teleport beacon in its jungle), and takes a Power Cell to an empty ruin
+## nearby or the nearest allied tower to overload it, or to the fountain to
+## cash in if no tower stands. Cells a teammate earned are left to the team.
+func _use_own_cell() -> bool:
 	var ts = Game.team_systems
-	if cell == null or not is_instance_valid(cell) or ts == null:
+	if ts == null or Game.pool == null:
 		return false
-	if cell.kind == "signal" or champ.at_fountain():
-		ts.interact(champ)
-		return true
+	if Game.pool.earned_cell(champ, "signal") and not champ.at_fountain():
+		return ts.use_cell(champ, {"kind": "signal", "action": "plant", "target": null}, true) == ""
+	if not Game.pool.earned_cell(champ, "power"):
+		return false
 	var ruin = ts.nearest_ruin(champ.global_position, 18.0, true)
 	if is_instance_valid(ruin):
 		if Game.flat_dist(champ.global_position, ruin.global_position) <= ts.rules.cell_use_range + champ.radius:
-			ts.use_cell(champ)
-		else:
-			champ.order_move(ruin.global_position)
+			return ts.use_cell(champ, {"kind": "power", "action": "rebuild", "target": ruin}, true) == ""
+		champ.order_move(ruin.global_position)
 		return true
 	var tower = _nearest_allied_tower()
-	var dest: Vector3 = tower.global_position if tower != null else champ.spawn_point
-	var reach: float = (Game.rules.cell_use_range + tower.radius + champ.radius - 0.5) if tower != null else 1.0
-	if (tower != null and Game.flat_dist(champ.global_position, dest) <= reach) or (tower == null and champ.at_fountain()):
-		ts.interact(champ)
+	if tower != null:
+		if Game.flat_dist(champ.global_position, tower.global_position) <= ts.rules.cell_use_range + tower.radius + champ.radius - 0.5:
+			return ts.use_cell(champ, {"kind": "power", "action": "overload", "target": tower}, true) == ""
+		champ.order_move(tower.global_position)
+	elif champ.at_fountain():
+		return ts.use_cell(champ, {"kind": "power", "action": "cash", "target": null}, true) == ""
 	else:
-		champ.order_move(dest)
+		champ.order_move(champ.spawn_point)
 	return true
 
 
@@ -5211,12 +5272,9 @@ func _nearest_allied_tower():
 func _before_objective() -> bool:
 	if Game.team_systems == null or _objective_foe(champ.global_position) != null:
 		return false
-	if _use_carried_cell():
+	if _use_own_cell():
 		return true
 	var ts = Game.team_systems
-	var cell = ts.nearest_cell(champ.global_position, ts.rules.cell_pickup_range + champ.radius, champ.team)
-	if cell != null:
-		return ts.interact(champ) == ""
 	var ruin = ts.nearest_ruin(champ.global_position, ts.rules.recapture_range + champ.radius)
 	return is_instance_valid(ruin) and ruin.start_recapture(champ)
 
@@ -5294,9 +5352,18 @@ func _edge_timeout(plan: BotTeamPlan) -> bool:
 		_edge_call = plan.call_id
 		_edge_held = 0.0
 		_edge_since = INF
+		_edge_all_since = INF
 	_end_edge_hold()
 	_edge_since = Game.match_time
-	if _edge_held < tune.edge_hold_seconds or plan.members_near(20.0) < plan.alive_members():
+	if plan.members_near(20.0) < plan.alive_members():
+		_edge_all_since = INF
+		return false
+	if _edge_all_since == INF:
+		_edge_all_since = Game.match_time
+	# The odds reach less far than "near", so the last one to arrive gets a
+	# moment to count before the squad gives up. A limit in time, not range:
+	# holders can stand out of the odds' reach of a foe across the pit.
+	if _edge_held < tune.edge_hold_seconds or Game.match_time - _edge_all_since < EDGE_ARRIVAL_SECONDS:
 		return false
 	_edge_since = INF
 	_edge_held = 0.0
@@ -5312,7 +5379,7 @@ func _try_objective(hp_ratio: float) -> bool:
 	_playing_wave = false
 	# The Spire has no team systems but its bots still group (BotTeamPlan):
 	# for its Beacon, to defend and to push.
-	if (Game.team_systems == null and (Game.lanes.size() > 1 or Game.practice != null)) or champ.carried_cell != null:
+	if Game.team_systems == null and (Game.lanes.size() > 1 or Game.practice != null):
 		return false
 	var plan := BotTeamPlan.for_team(champ.team)
 	plan.update(_team_bots())
@@ -5419,7 +5486,7 @@ func _try_objective(hp_ratio: float) -> bool:
 ## around it allow (the structure's tower counts), clears the wave, hits the
 ## enemy minions at the structure, and otherwise holds just behind it.
 func _try_answer_split(hp_ratio: float) -> bool:
-	if not tune.split_answer or champ.carried_cell != null or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
+	if not tune.split_answer or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
 		return false
 	# 3v3v3's late group phase plays one lane together (_group_lane).
 	if _group_lane() != null:
@@ -5890,7 +5957,7 @@ func _tower_detour(dest: Vector3) -> Vector3:
 	var ahead: Vector3 = me.move_toward(dest, 6.0)
 	var block = null
 	var block_d := INF
-	for t in Game.enemies_of(champ.team):
+	for t in Game.enemy_towers_of(champ.team):
 		if not (is_instance_valid(t) and t is Tower and t.alive):
 			continue
 		var c: Vector3 = t.global_position

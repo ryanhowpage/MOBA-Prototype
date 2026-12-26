@@ -38,6 +38,16 @@ const RESIDUE_GLOW_AT := 2
 const SHELL_DELAY := 0.5
 
 
+## His dust and black glass (visuals/fx_kits/zerus.gd), or what his skin has
+## instead of them. Colors come out in the skin's until _done().
+static func _kit(rec: Dictionary) -> FxKit:
+	return FxKit.script_for(rec)
+
+
+static func _done() -> void:
+	SkinKit.painting = null
+
+
 # ------------------------------------------------------------- passive events
 
 ## Draws Zerus's passive effect `pe` from fx event `ev`. True when it was one
@@ -45,7 +55,7 @@ const SHELL_DELAY := 0.5
 ## One-shot cues at a fallen target's last visible position. Persistent marks
 ## and shells have no living target to follow.
 static func ground_passive(ev: Dictionary, pos: Vector3, sc: float) -> void:
-	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.st, ev.pe))
+	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.st, ev.pe), "", ev.get("unit"))
 	if ev.pe == "execute":
 		execute_at(pos, rec, sc)
 		return
@@ -167,7 +177,7 @@ static func show_lethal(t, on: bool) -> void:
 		return
 	if icon != null or not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe("passive:zerus/execute")
+	var rec := FxCatalog.recipe("passive:zerus/execute", "", Game.player)
 	var sc := _scale(t)
 	var n := Node3D.new()
 	n.name = "ZerusLethal"
@@ -183,54 +193,29 @@ static func show_lethal(t, on: bool) -> void:
 
 # --------------------------------------------------------------- Crystallize
 
-## Crystallize on enemy `t`: a faceted black-glass shell with violet light in
-## its cracks closes over it, then after `delay` shatters into dust and
-## shards. More Residue (`n`) means more and bigger shards.
+## Crystallize on enemy `t`: spears of black glass with violet light in their
+## edges close over it, then after `delay` shatter into dust and splinters.
+## More Residue (`n`) means more and bigger splinters.
 static func crystal_shell(t, rec: Dictionary, n: int, delay := SHELL_DELAY) -> void:
 	var sc := _scale(t)
 	var root := AbilityFx.attach_root(t, delay + 1.2)
 	if root == null:
 		return
 	set_residue(t, 0)
-	var shell := MeshInstance3D.new()
+	var shell := Node3D.new()
 	shell.name = "CrystalShell"
-	var sph := SphereMesh.new()
-	sph.radius = 1.0
-	sph.height = 2.2
-	sph.radial_segments = 6
-	sph.rings = 3
-	shell.mesh = sph
-	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(rec.accent, 0.55)
-	m.rim_enabled = false
-	shell.material_override = m
-	var glow := MeshInstance3D.new()
-	glow.mesh = sph
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var gm := StandardMaterial3D.new()
-	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	gm.cull_mode = BaseMaterial3D.CULL_FRONT
-	gm.albedo_color = Color(rec.color, 0.5)
-	glow.material_override = gm
-	glow.scale = Vector3.ONE * 1.08
-	shell.add_child(glow)
-	shell.position = Vector3(0, 1.0 * sc, 0)
-	shell.scale = Vector3.ONE * 0.2 * sc
 	root.add_child(shell)
-	var full := Vector3(0.75, 0.95, 0.75) * sc
-	var tw := shell.create_tween()
-	tw.tween_property(shell, "scale", full, minf(0.18, delay * 0.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	tw.tween_property(shell, "rotation:y", PI / 3.0, maxf(delay - 0.18, 0.05))
+	var kit := _kit(rec)
+	var k := clampf(float(n) / float(RESIDUE_MAX), 0.2, 1.0)
+	kit.glass(shell, RiseFx.ring(5 + n / 2, 0.72 * sc, Vector3(0.42, 1.7 + 0.5 * k, 0.42) * sc, -0.26), delay * 2.0 + 1.0)
+	kit.glass(shell, RiseFx.ring(6, 1.05 * sc, Vector3(0.28, 0.75, 0.28) * sc, -0.45, 0.06), delay * 2.0 + 1.0)
+	kit.wind(shell, 1.15 * sc, [0.3, 0.9, 1.5], delay + 0.1, {"swell": Vector2(1.3, 0.5), "spin": -8.0}, 0.26 * sc, 0.04)
 	# Light crawling up the cracks while it holds.
 	var crawl := AbilityFx.motif_spec(rec, "aura", 0.8 * sc, false)
 	crawl["pos"] = Vector3(0, 0.2 * sc, 0)
 	crawl["amount"] = 8 + 2 * n
 	var cp := AbilityFx.particles(root, crawl)
+	_done()
 	# Weak refs: a captured node freed before the timer fires logs an error.
 	var cp_ref: WeakRef = weakref(cp)
 	var shell_ref: WeakRef = weakref(shell)
@@ -243,7 +228,7 @@ static func crystal_shell(t, rec: Dictionary, n: int, delay := SHELL_DELAY) -> v
 		var root_now = root_ref.get_ref()
 		if shell_now != null:
 			if root_now != null:
-				shatter(root_now, shell_now.position, rec, n, sc)
+				shatter(root_now, Vector3(0, 1.0 * sc, 0), rec, n, sc)
 			shell_now.queue_free())
 
 
@@ -253,17 +238,21 @@ static func shatter(root: Node3D, pos: Vector3, rec: Dictionary, n: int, sc := 1
 	if root == null or not is_instance_valid(root):
 		return
 	var k := clampf(float(n) / float(RESIDUE_MAX), 0.2, 1.0)
+	var kit := _kit(rec)
 	AbilityFx.flash(root, pos, rec.color, (0.9 + 0.8 * k) * sc, 0.22)
-	AbilityFx.nova(root, pos, rec.color, (0.9 + 0.7 * k) * sc, 0.35, 1.0)
-	var shards := AbilityFx.motif_spec({"motif": "crystal", "color": rec.accent.lightened(0.15), "accent": rec.color}, "burst", (0.8 + 0.7 * k) * sc)
-	shards["pos"] = pos
-	shards["amount"] = 8 + 4 * n
-	shards["tex"] = "shard"
-	AbilityFx.particles(root, shards)
+	var foot := pos - Vector3(0, 1.0 * sc, 0)
+	kit.splinters(root, 8 + 3 * n, pos, (0.3 + 0.16 * k) * sc, 3.0 + 1.8 * k, 3.6, {"heat": 0.8, "ring": 0.35, "deck": foot.y + 0.05})
+	FlameFx.light(root, ["3A1270", "9A4DF0", "EEE0FF"], [[foot, 1.1 * sc, (1.3 + 0.9 * k) * sc, 0.0], [foot + Vector3(-0.4, 0, -0.1) * sc, 0.8 * sc, (0.8 + 0.6 * k) * sc, 0.03],
+		[foot + Vector3(0.42, 0, -0.1) * sc, 0.8 * sc, (0.9 + 0.6 * k) * sc, 0.05]], 0.5)
+	var puffs := PuffFx.ring(8, 0.4 * sc, (0.7 + 0.4 * k) * sc, 2.6, 0.9)
+	for p: Array in puffs:
+		p[0] += foot
+	kit.dust(root, puffs, 0.8, 0.45)
 	var dust := AbilityFx.motif_spec(rec, "burst", (0.8 + 0.5 * k) * sc, true)
 	dust["pos"] = pos
 	AbilityFx.particles(root, dust)
 	AbilityFx.shock_ring(root, Vector3(0, 0.05 - pos.y, 0), rec.color, (1.0 + 0.8 * k) * sc, 0.4, 0.08)
+	_done()
 
 
 ## Crystallize executed `t`: a bright violet flash, a column of light and a
@@ -272,10 +261,13 @@ static func execute_at(pos: Vector3, rec: Dictionary, sc: float) -> void:
 	var root := AbilityFx.spawn_root(Vector3(pos.x, 0.0, pos.z), 1.4)
 	if root == null:
 		return
-	AbilityFx.pillar(root, Vector3.ZERO, rec.color, 5.0 * sc, 0.55 * sc, 0.5)
+	var kit := _kit(rec)
+	RayFx.light(root, ["3A1270", "9A4DF0", "EEE0FF"], [[Vector3.ZERO, Vector3(0, 7.0, 0) * sc, 1.5 * sc, 0.0]], 0.6, {"flow": -9.0, "tip": 0.6, "floor": 1.0 * sc})
+	kit.glass(root, RiseFx.ring(9, 1.0 * sc, Vector3(0.36, 1.25, 0.36) * sc, 0.55), 0.95)
 	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), rec.color, 2.4 * sc, 0.3)
-	shatter(root, Vector3(0, 1.0 * sc, 0), rec, RESIDUE_MAX + 2, sc)
 	AbilityFx.shock_ring(root, Vector3(0, 0.05, 0), rec.accent, 2.6 * sc, 0.55, 0.14)
+	_done()
+	shatter(root, Vector3(0, 1.0 * sc, 0), rec, RESIDUE_MAX + 2, sc)
 
 
 # ------------------------------------------------------------------- Shroud
@@ -287,25 +279,24 @@ static func inversion(u, rec: Dictionary, reach := 15.0) -> void:
 		var r := float(f.get_meta("field_radius", 2.5))
 		if f.get("ability") != null and f.ability.radius > 0.0:
 			r = f.ability.radius
-		var g := AbilityFx.spawn_root(Vector3(f.global_position.x, 0.0, f.global_position.z), 0.9)
+		var g := AbilityFx.spawn_root(Vector3(f.global_position.x, 0.0, f.global_position.z), 1.4)
 		if g == null:
 			continue
-		AbilityFx.collapse_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.4, 0.14)
-		AbilityFx.collapse_ring(g, Vector3(0, 0.08, 0), rec.accent, r * 0.7, 0.32, 0.06)
-		var swirl := AbilityFx.motif_spec(rec, "burst", 1.0)
-		swirl["ring"] = [r * 0.6, r * 0.95]
-		swirl["radial"] = -6.0
-		swirl["speed"] = 0.4
-		swirl["pos"] = Vector3(0, 0.3, 0)
-		swirl.erase("sphere")
-		var p := AbilityFx.particles(g, swirl)
-		p.tangential_accel_min = 6.0
-		p.tangential_accel_max = 8.0
+		var kit := _kit(rec)
+		kit.wind(g, r * 0.95, [0.15, 0.55, 0.95, 1.3], 0.5, {"swell": Vector2(1.0, 0.06), "spin": -9.0}, 0.42, 0.03)
+		kit.dust(g, PuffFx.ring(12, r * 0.9, r * 0.36, -r * 2.6, 0.5), 0.6, 0.55)
+		# The glass sets leaning in: shackles around whoever was dragged there.
+		kit.glass(g, RiseFx.ring(11, r * 0.72, Vector3(0.34, 0.95, 0.34), -0.7), 0.85)
+		kit.glass(g, RiseFx.ring(6, r * 0.36, Vector3(0.36, 1.25, 0.36), -0.45, 0.14), 0.8)
+		kit.drained(g, r)
+		_done()
 		var g_ref: WeakRef = weakref(g)
 		g.get_tree().create_timer(0.36, false).timeout.connect(func() -> void:
 			var g_now = g_ref.get_ref()
 			if g_now != null:
-				AbilityFx.pillar(g_now, Vector3.ZERO, rec.accent, 2.2, 0.35, 0.3))
+				_kit(rec).splinters(g_now, 12, Vector3(0, 0.6, 0), 0.3, 3.0, 3.8)
+				FlameFx.light(g_now, ["3A1270", "9A4DF0", "EEE0FF"], FlameFx.ring(5, r * 0.16, 0.9, 1.6), 0.45)
+				_done())
 
 
 ## Zerus's live fields (FieldEffect / AreaEffect nodes he cast) within
@@ -337,7 +328,7 @@ static func wick(u, t) -> WickThread:
 	var th := WickThread.new()
 	th.caster = u
 	th.target = t
-	th.rec = FxCatalog.recipe("zerus:CQ")
+	th.rec = FxCatalog.recipe("zerus:CQ", "", u)
 	if not AbilityFx.spawn_into_world(th, u.global_position):
 		return null
 	th.build()
@@ -359,18 +350,17 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 	if root == null:
 		return
 	var dir := d / len
-	# The streak: a dark dust ribbon with a violet core.
-	AbilityFx.beam(from + Vector3(0, 0.9, 0), dest + Vector3(0, 0.9, 0), rec.color, 0.45, 0.16)
-	AbilityFx.beam(from + Vector3(0, 0.9, 0), dest + Vector3(0, 0.9, 0), rec.accent, 0.3, 0.05)
-	var steps := clampi(int(len / 0.8), 3, 18)
+	# The streak: rolling dust with violet light inside, laid down as he goes.
+	var start := from - root.global_position
+	var kit := _kit(rec)
+	RayFx.light(root, ["3A1270", "9A4DF0", "EEE0FF"], [[start + Vector3(0, 0.8, 0), d, 1.1, 0.0]], 0.5, {"flow": -8.0, "foot": 0.25, "tip": 0.15})
+	var puffs := []
+	var steps := clampi(int(len / 0.45), 4, 32)
 	for i in steps + 1:
-		var p := from.lerp(dest, float(i) / float(steps)) - root.global_position
-		var s := AbilityFx.motif_spec(rec, "burst", 0.55, i % 2 == 1)
-		s["pos"] = p + Vector3(0, 0.8, 0)
-		s["amount"] = 6
-		s["dir"] = -dir
-		s["spread"] = 35.0
-		AbilityFx.particles(root, s)
+		var way := float(i) / steps
+		var side := dir.cross(Vector3.UP) * (0.5 - RiseFx.odd(i))
+		puffs.append([start + d * way + side * 0.6 + Vector3(0, 0.35 + 0.5 * RiseFx.odd(i * 3), 0), -dir * 0.8 + side + Vector3(0, 0.4, 0), 0.95, 0.12 * way])
+	kit.dust(root, puffs, 0.85, 0.5)
 	if hop:
 		# Field to field: a dotted line between the two fields' centers.
 		var dots := clampi(int(len / 0.6), 4, 30)
@@ -380,11 +370,12 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 			root.add_child(dot)
 	var arrive := AbilityFx.spawn_root(dest, 1.0)
 	if arrive != null:
-		AbilityFx.nova(arrive, Vector3(0, 1.0, 0), rec.color, 1.1, 0.35)
-		AbilityFx.shock_ring(arrive, Vector3.ZERO, rec.accent, 1.4, 0.35, 0.07)
+		kit.glass(arrive, RiseFx.ring(8, 0.95, Vector3(0.3, 0.9, 0.3), 0.4), 0.6)
+		kit.dust(arrive, PuffFx.ring(9, 0.5, 0.9, 2.6, 0.7), 0.8)
 	var leave := AbilityFx.spawn_root(from, 1.0)
 	if leave != null:
 		AbilityFx.burst(leave, Vector3(0, 0.9, 0), rec, 0.8)
+	_done()
 
 
 # ------------------------------------------------------------- Phase Change
@@ -392,9 +383,14 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 ## To Condensed: the haze snaps inward into black plates (a ring collapsing
 ## onto him, dust drawn in, a dark crystal flash).
 static func form_condensed(u, rec: Dictionary, sc: float, root: Node3D) -> void:
-	var g := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
+	var kit := _kit(rec)
+	var g := AbilityFx.attach_root(u, 1.1)
 	if g != null:
-		AbilityFx.collapse_ring(g, Vector3(0, 0.05, 0), rec.accent, 2.4 * sc, 0.25, 0.14)
+		# The haze is sucked in and slams shut as plates of glass.
+		kit.wind(g, 1.9 * sc, [0.2, 0.7, 1.2, 1.7], 0.35, {"swell": Vector2(1.2, 0.3), "spin": -10.0}, 0.36 * sc, 0.02)
+		kit.dust(g, PuffFx.ring(10, 1.8 * sc, 0.9 * sc, -6.0, 0.4), 0.45, 0.55)
+		kit.glass(g, RiseFx.ring(8, 0.95 * sc, Vector3(0.52, 1.6, 0.42) * sc, -0.16, 0.12), 0.75)
+		kit.glass(g, RiseFx.ring(7, 1.3 * sc, Vector3(0.3, 0.7, 0.3) * sc, 0.5, 0.18), 0.6)
 	var s := AbilityFx.motif_spec(rec, "burst", 1.0 * sc, true)
 	s["sphere"] = 1.4 * sc
 	s["radial"] = -9.0
@@ -406,14 +402,20 @@ static func form_condensed(u, rec: Dictionary, sc: float, root: Node3D) -> void:
 	shards["amount"] = 10
 	AbilityFx.particles(root, shards)
 	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.2 * sc, 0.25)
+	kit.changed(u, root, sc, "condensed")
+	_done()
 
 
 ## To Shroud: the plates burst back out into haze (a ring rolling out, dust
 ## thrown wide, a soft lilac shield shell for the dust shield).
 static func form_shroud(u, rec: Dictionary, sc: float, root: Node3D) -> void:
-	var g := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.0)
+	var kit := _kit(rec)
+	var g := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.3)
 	if g != null:
-		AbilityFx.shock_ring(g, Vector3(0, 0.05, 0), rec.color, 2.6 * sc, 0.4, 0.16)
+		# The plates burst and the dust rolls out of them.
+		kit.splinters(g, 16, Vector3(0, 1.0, 0) * sc, 0.4 * sc, 4.0, 3.6, {"ring": 0.5, "heat": 0.7})
+		kit.dust(g, PuffFx.ring(16, 0.6 * sc, 1.2 * sc, 4.2, 1.0), 1.1, 0.55)
+		kit.wind(g, 1.7 * sc, [0.2, 0.7, 1.2], 0.6, {"swell": Vector2(0.3, 1.3), "spin": 6.0}, 0.4 * sc, 0.05)
 	var s := AbilityFx.motif_spec(rec, "burst", 1.3 * sc)
 	s["pos"] = Vector3(0, 1.0 * sc, 0)
 	s["amount"] = 30
@@ -422,6 +424,8 @@ static func form_shroud(u, rec: Dictionary, sc: float, root: Node3D) -> void:
 	s2["pos"] = Vector3(0, 0.6 * sc, 0)
 	AbilityFx.particles(root, s2)
 	AbilityFx.nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.2 * sc, 0.6, 1.0)
+	kit.changed(u, root, sc, "shroud")
+	_done()
 
 
 static func _ok(u) -> bool:
@@ -497,37 +501,34 @@ class ResidueMotes extends Node3D:
 			_motes[i].position = Vector3(cos(a) * r, sin(_spin * 1.7 + float(i)) * 0.08 * sc, sin(a) * r)
 
 
-## Wick's thread: a thin beam from Zerus's hand to the target, re-laid every
+## Wick's thread: a dark twist of dust from Zerus's hand to the target with
+## violet light burning along it and a flame at the far end, re-laid every
 ## frame; a bead runs down it every 0.5 s. Gone after `life` or past the break.
 class WickThread extends Node3D:
 	var caster
 	var target
 	var rec: Dictionary
 	var _t := 0.0
-	var _beam: MeshInstance3D
-	var _mat: ShaderMaterial
+	var _lines: Node3D
+	var _flame: Node3D
 	var _beads: Array = []
 	var _next_bead := 0.0
 
 	func build() -> void:
 		top_level = true
-		_beam = MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.035
-		cyl.bottom_radius = 0.035
-		cyl.height = 1.0
-		cyl.radial_segments = 6
-		cyl.cap_top = false
-		cyl.cap_bottom = false
-		_beam.mesh = cyl
-		_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_mat = ShaderMaterial.new()
-		_mat.shader = AbilityFx.BEAM_SHADER
-		_mat.set_shader_parameter("color", rec.color)
-		_mat.set_shader_parameter("scroll", -3.0)
-		_mat.set_shader_parameter("alpha", 1.0)
-		_beam.material_override = _mat
-		add_child(_beam)
+		ZerusFx._kit(rec)
+		_lines = Node3D.new()
+		add_child(_lines)
+		var one := [[Transform3D.IDENTITY, 0.0, 0.11]]
+		StrandFx.up(_lines, StrandFx.line(), ["120A1C", "4A2A70", "C9A6FF"], one, 600.0, {"braid": 18.0})
+		StrandFx.up(_lines, StrandFx.line(), ["3A1270", "9A4DF0", "EEE0FF"], [[Transform3D.IDENTITY, 0.0, 0.42]], 600.0,
+			{"taper": 0.0, "wriggle": 0.07, "beads": 4.0, "bead_speed": -1.6, "wisp": 0.4})
+		for l in _lines.get_children():
+			l.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 3, 4))
+		_flame = Node3D.new()
+		add_child(_flame)
+		FlameFx.light(_flame, ["3A1270", "9A4DF0", "EEE0FF"], [[Vector3.ZERO, 0.7, 1.1, 0.0], [Vector3(0.15, 0, -0.1), 0.5, 0.75, 0.0]], 60.0)
+		ZerusFx._done()
 		_lay()
 
 	func _ends() -> Array:
@@ -540,8 +541,9 @@ class WickThread extends Node3D:
 		var a: Vector3 = e[0]
 		var b: Vector3 = e[1]
 		var len := maxf(a.distance_to(b), 0.05)
-		global_position = (a + b) * 0.5
-		_beam.global_basis = AbilityFx._basis_along(b - a) * Basis.from_scale(Vector3(1.0, len, 1.0))
+		global_position = a
+		_lines.basis = (Basis(Quaternion(Vector3.UP, (b - a) / len)) if a.distance_to(b) > 0.05 else Basis.IDENTITY) * Basis.from_scale(Vector3(1.0, len, 1.0))
+		_flame.position = b - a + Vector3(0, -0.35, 0)
 
 	func _process(delta: float) -> void:
 		if not ZerusFx._ok(caster) or not ZerusFx._ok(target) or not caster.alive or not target.alive:
@@ -564,3 +566,31 @@ class WickThread extends Node3D:
 				_beads.erase(bd)
 				continue
 			bd[0].global_position = (e[1] as Vector3).lerp(e[0], bd[1])
+
+
+## One of his fields standing in the world: its floor with the team band and
+## the slow rim, and the dust and glass over it. The kit (abilities/
+## zerus_kit.gd present()) places it and frees it.
+class DustField extends Node3D:
+	var end := 0.0
+	var _mat: ShaderMaterial
+
+	func build(c, a: AbilityData, ends: float) -> void:
+		end = ends
+		set_meta("field_radius", a.radius)
+		if not AbilityFx.enabled():
+			return
+		var veil := a.kind == "veil_ring"
+		var rec := FxCatalog.recipe("zerus:W" if veil else "zerus:Q", "", c)
+		var left := maxf(end - Game.match_time, 0.2)
+		# Veil Ring hits on a band around its radius, so its floor ends there.
+		var edge: float = a.radius + (a.width * 0.5 if veil else 0.0)
+		_mat = AbilityFx.ground_decal(self, Vector3.ZERO, rec, edge, AbilityFx.SLOW_EDGE, rec.ground)
+		AbilityFx.mark_zone(_mat, c.team, a)
+		_mat.set_shader_parameter("intensity", 0.8)
+		ZerusFx._kit(rec).field(self, a, left, left > a.duration - 0.3)
+		ZerusFx._done()
+
+	func _process(_delta: float) -> void:
+		if _mat != null:
+			_mat.set_shader_parameter("fade", clampf((end - Game.match_time) / 0.4, 0.0, 1.0))

@@ -226,7 +226,25 @@ func _run() -> void:
 	var near: PackedVector4Array = FogOverlay._nearest_sources(pts, Vector2(-1000, 0))
 	_check(near.size() == FogOverlay.MAX_SOURCES and near[0].x == 0.0 and near[near.size() - 1].x == FogOverlay.MAX_SOURCES - 1,
 		"past %d sight sources the fog keeps the ones nearest the screen" % FogOverlay.MAX_SOURCES)
-	_check(FogOverlay.FOG_GLSL.contains("i < 96"), "fog walls shadow sources up to about 43 m away")
+	_check(FogOverlay.SIGHT_GLSL.contains("i < 96"), "fog walls shadow sources up to about 43 m away")
+	var overlay: FogOverlay = get_tree().root.find_children("*", "FogOverlay", true, false)[0]
+	var late := ShaderMaterial.new()
+	late.shader = Shader.new()
+	late.shader.code = "shader_type spatial;\n" + FogOverlay.FOG_GLSL + "\nvoid fragment() { ALBEDO = fog_shade(vec3(1.0), fog_amount(UV)); }"
+	FogOverlay.tinted.append(late)
+	await _frames(2)
+	_check(late.get_shader_parameter("fog_sight") == overlay._sight.get_texture() and late.get_shader_parameter("fog_alpha") == overlay.fog_alpha,
+		"a surface added mid-match reads the team's sight picture and darkens like the ground")
+	var shown: PackedVector4Array = overlay._sight_mat.get_shader_parameter("fog_sources")
+	_check(overlay._sight_mat.get_shader_parameter("fog_count") > 0 and shown.size() == FogOverlay.MAX_SOURCES,
+		"the sight picture is drawn from the team's sight sources")
+	var swapped := ShaderMaterial.new()
+	swapped.shader = late.shader
+	FogOverlay.tinted[FogOverlay.tinted.find(late)] = swapped
+	await _frames(2)
+	_check(swapped.get_shader_parameter("fog_sight") == overlay._sight.get_texture() and swapped.get_shader_parameter("fog_alpha") == overlay.fog_alpha,
+		"a surface that takes another's place mid-match gets the fog too")
+	FogOverlay.tinted.erase(swapped)
 
 	# 9. Minimap fog.
 	for u in Game.units:

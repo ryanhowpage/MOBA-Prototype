@@ -6,11 +6,10 @@ extends Node3D
 ## item slots (all of which online clients already get from snapshots), so
 ## it draws the same offline and online without new messages.
 ##
-## Style (core/art_direction.gd, visuals/npc_cue.gd): no bare circles. Each
-## moment is a short ground cue with ring motes, a few shaped sprites, and
-## at most one small flash (under 1 m, under 0.3 s). Team color is light
-## only (the death sparks and the respawn pad); level up is gold, a learned
-## rank takes its ability's recipe color, and purchases are gold coins.
+## Style: solid pieces, soft light and matter that stand up off the deck
+## (visuals/moment_kit.gd), with at most one small flash. Level up is gold for
+## everyone, a learned rank takes its ability's recipe color, a respawn is the
+## team's color and then the Voyager's own, and purchases are gold coins.
 ##
 ## FxDirector.dress_unit() gives every champion one. Level up, death and
 ## respawn show for every Voyager the viewer can see; rank, purchase, sale
@@ -127,8 +126,9 @@ func _item_counts() -> Dictionary:
 
 # --- The moments ---------------------------------------------------------
 
-## Level up: a gold ring sweeps out from the feet, chevrons rise around the
-## body and a ring of sparks circles over the head.
+## Level up: gold rank chevrons climb around the body one after another, in
+## step with the five notes of its sound, out of a crown of gold light; at the
+## top they ring, and a few of the Voyager's own things are thrown clear.
 static func level_up(c) -> void:
 	if not _visible(c):
 		return
@@ -136,38 +136,43 @@ static func level_up(c) -> void:
 	var root := AbilityFx.attach_root(c, 1.6)
 	if root == null:
 		return
-	AbilityFx.shock_ring(root, Vector3.ZERO, LEVEL, 1.5 * sc, 0.55, 0.12)
-	# A band of streaks rising from the feet past the head (reads as a ring
-	# of light climbing the body, without a column).
-	AbilityFx.particles(root, {"tex": "spark", "col": LEVEL, "once": true, "amount": 30, "life": 0.6,
-		"ring": [0.55 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0), "dir": Vector3.UP, "spread": 0.0,
-		"speed": 4.2 * sc, "damping": 3.0, "size": 0.1, "add": true})
-	AbilityFx.particles(root, {"tex": "chevron", "col": LEVEL, "once": true, "amount": 12, "life": 0.85,
-		"ring": [0.75 * sc, 0.85 * sc], "pos": Vector3(0, 0.15, 0), "dir": Vector3.UP, "spread": 4.0,
-		"speed": 2.6 * sc, "damping": 2.0, "size": 0.36 * sc, "add": true})
-	var halo := AbilityFx.particles(root, {"tex": "spark", "col": LEVEL.lightened(0.35), "once": true, "amount": 16,
-		"life": 0.9, "ring": [0.42 * sc, 0.5 * sc], "pos": Vector3(0, 2.25 * sc, 0), "dir": Vector3.UP, "spread": 8.0,
-		"speed": 0.2, "size": 0.12, "add": true})
-	halo.tangential_accel_min = 3.5
-	halo.tangential_accel_max = 3.5
-	AbilityFx.flash(root, Vector3(0, 1.1 * sc, 0), LEVEL, 0.7 * sc, 0.22)
+	var gold := MomentKit.of("light", "arrow", LEVEL, LEVEL.lightened(0.4))
+	MomentKit.pool(root, gold, 1.4 * sc, 0.9, 0.45)
+	MomentKit.burst(root, gold, 0.85 * sc, 1.5 * sc, 0.7, 9)
+	MomentKit.hoops(root, gold.glow, [[0.12, 1.6 * sc, 0.3, 0.0]], 0.5, {"swell": Vector2(0.25, 1.0)})
+	MomentKit.hoops(root, gold.glow, [[0.15, 0.8 * sc, 0.22, 0.05], [0.15, 0.8 * sc, 0.22, 0.19]], 0.6, {"climb": 3.4 * sc})
+	_chevrons(root, gold, 5, 0.07, 0.52 * sc, sc, 1.0)
+	MomentKit.later(root, 0.36, func() -> void:
+		var top := 2.0 * sc
+		MomentKit.hoops(root, gold.glow, [[top, 1.25 * sc, 0.24, 0.0]], 0.5, {"swell": Vector2(0.3, 1.0)})
+		MomentKit.sparks(root, gold, Vector3(0, top, 0), 14, 2.6 * sc, 2.2, 0.7, 0.0, 0.4 * sc)
+		MomentKit.fling(root, MomentKit.paint(_recipe(c)), 5, Vector3(0, 1.3 * sc, 0), {"out": 2.2 * sc, "up": 3.6, "size": 0.24 * sc, "life": 0.8, "ring": 0.35 * sc}))
 
 
-## A rank learned (your own Voyager): a small cue in the ability's own
-## colors at the chest, with a single chevron rising.
+## A rank learned (your own Voyager): a smaller climb of chevrons in the
+## ability's own colors, with a lick of what the Voyager is made of.
 static func rank_learned(c, key: String) -> void:
 	if not _visible(c):
 		return
 	var sc := AbilityFx._scale(c)
-	var root := AbilityFx.attach_root(c, 1.0)
+	var root := AbilityFx.attach_root(c, 1.2)
 	if root == null:
 		return
-	var rec := FxCatalog.recipe(FxCatalog.champion_id(c) + ":" + key)
-	AbilityFx.shock_ring(root, Vector3.ZERO, rec.color, 0.9 * sc, 0.4, 0.1)
-	AbilityFx.burst(root, Vector3(0, 1.1 * sc, 0), rec, 0.45 * sc)
-	AbilityFx.particles(root, {"tex": "chevron", "col": rec.accent, "once": true, "amount": 3, "life": 0.6,
-		"sphere": 0.1, "pos": Vector3(0, 1.5 * sc, 0), "dir": Vector3.UP, "spread": 6.0, "speed": 1.6, "damping": 2.0,
-		"size": 0.26, "add": true})
+	var rec := FxCatalog.recipe(FxCatalog.champion_id(c) + ":" + key, "", c)
+	var p := MomentKit.of(MomentKit.paint(_recipe(c)).matter, "arrow", rec.color, rec.accent)
+	MomentKit.pool(root, p, 1.0 * sc, 0.6, 0.35)
+	MomentKit.burst(root, p, 0.7 * sc, 0.6 * sc, 0.55, 6)
+	MomentKit.hoops(root, p.glow, [[0.15, 0.75 * sc, 0.2, 0.0]], 0.55, {"climb": 2.6 * sc})
+	_chevrons(root, p, 3, 0.05, 0.4 * sc, sc, 0.75)
+
+
+## `count` solid chevrons that climb around the body, one every `step` seconds.
+static func _chevrons(root: Node3D, p: MomentKit.Paint, count: int, step: float, size: float, sc: float, life: float) -> void:
+	var pieces := []
+	for i in count:
+		pieces.append([0.95 * sc, 1.45 * sc, TAU * i / count, Vector3.ONE * size, step * i])
+	OrbitFx.hang(root, MomentKit.mesh("arrow"), p.high, p.high.lightened(0.45), pieces, life,
+		{"enter": 0.35, "from_y": -1.35 * sc, "leave": 0.4, "to_y": 1.0 * sc, "to_r": 0.55, "spin": 2.2, "bob": 0.0, "glow": 1.6, "metal": 0.0, "near": 0.85})
 
 
 ## Death: the Voyager's own death effect (visuals/voyager_moments.gd), with
@@ -176,76 +181,104 @@ static func death(c) -> void:
 	VoyagerMoments.death(c)
 
 
-## Respawn: a lit team pad with a crawling dashed edge and inward ticks
-## under the Voyager, sparks spiraling up the body, and a small flash.
+## Respawn: the pod that carried it here opens around it. Its team-colored
+## walls stand up out of the deck and drop, gas rolls off, rings of team light
+## power the suit up from the feet, and as the bells ring (0.55 s) the
+## Voyager's own matter bursts out around it.
 static func respawn(c) -> void:
 	if not _visible(c):
 		return
 	var sc := AbilityFx._scale(c)
-	var root := AbilityFx.attach_root(c, 1.4)
+	var root := AbilityFx.attach_root(c, 1.9)
 	if root == null:
 		return
 	var tc := Game.team_color(c.team)
-	var pad := NpcCue.marker(root, 1.2 * sc, tc, 0, 0.04, 0.3)
-	var mat := pad.material_override as ShaderMaterial
-	var tw := pad.create_tween()
-	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("col", Color(tc, v)), 1.0, 0.0, 1.3).set_ease(Tween.EASE_IN)
-	var up := AbilityFx.particles(root, {"tex": "spark", "col": tc.lightened(0.35), "once": true, "amount": 26, "life": 0.8,
-		"ring": [0.55 * sc, 0.65 * sc], "pos": Vector3(0, 0.1, 0), "dir": Vector3.UP, "spread": 4.0,
-		"speed": 2.6 * sc, "damping": 1.5, "size": 0.12, "add": true})
-	up.tangential_accel_min = 6.0
-	up.tangential_accel_max = 6.0
-	AbilityFx.particles(root, {"tex": "chevron", "col": DarkRelay.SIGNAL, "once": true, "amount": 4, "life": 0.5,
-		"ring": [1.05 * sc, 1.15 * sc], "pos": Vector3(0, 0.12, 0), "radial": -4.0, "speed": 0.0, "size": 0.22, "add": true})
-	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), tc, 0.65 * sc, 0.22)
+	var team := StrandFx.tint(tc)
+	var p := MomentKit.paint(_recipe(c))
+	# The pod stays where it landed, also when the Voyager walks off at once.
+	var pod := AbilityFx.spawn_root(Vector3(c.global_position.x, 0.0, c.global_position.z), 1.7)
+	if pod != null:
+		pod.name = "RespawnPod"
+		RiseFx.up(pod, RiseFx.plate(), Color(0.30, 0.33, 0.40).lerp(tc, 0.2), tc.lightened(0.15), RiseFx.ring(8, 1.25 * sc, Vector3(0.8, 0.8, 0.8) * sc, 0.28, 0.0, 0.0), 0.75, 0.5, 0.82)
+		PuffFx.burst(pod, p.dust, p.haze, PuffFx.ring(12, 1.1 * sc, 0.8 * sc, 1.9, 0.5, 0.02), 1.0, 0.55, {"glow": 0.1})
+		PaneFx.pool(pod, tc, 1.7 * sc, 1.2, 0.45)
+		MomentKit.hoops(pod, team, [[0.1, 1.9 * sc, 0.32, 0.0]], 0.55, {"swell": Vector2(0.4, 1.0)})
+	MomentKit.hoops(root, team, [[0.1, 0.8 * sc, 0.24, 0.1], [0.1, 0.8 * sc, 0.24, 0.26], [0.1, 0.8 * sc, 0.24, 0.42]], 0.7, {"climb": 3.0 * sc})
+	MomentKit.circle(root, p, 6, 1.0 * sc, 1.0 * sc, 0.28 * sc, 0.55, {"enter": 0.45, "from_r": 1.9, "from_y": -0.7 * sc, "leave": 0.15, "to_r": 0.5, "to_y": 0.0, "spin": 3.4}, 0.05, 0.4)
+	MomentKit.later(root, 0.55, func() -> void:
+		MomentKit.burst(root, p, 0.9 * sc, 1.2 * sc, 0.8, 8)
+		MomentKit.flash(root, p, Vector3(0, 1.0 * sc, 0), 0.4 * sc, 0.24)
+		MomentKit.hoops(root, p.glow, [[1.0 * sc, 1.5 * sc, 0.26, 0.0]], 0.5, {"swell": Vector2(0.3, 1.0)})
+		MomentKit.sparks(root, p, Vector3(0, 1.0 * sc, 0), 14, 3.0 * sc, 3.2, 0.7)
+		MomentKit.fling(root, p, 7, Vector3(0, 0.9 * sc, 0), {"out": 2.6 * sc, "up": 3.8, "size": 0.26 * sc, "life": 0.9, "ring": 0.4 * sc}))
 
 
-## A purchase (your own Voyager): gold coins pop up and spin, with a small
-## ring sweep at the feet.
+## A purchase (your own Voyager): solid gold coins jump up and spin away.
 static func purchase(c) -> void:
+	_coins(c, 9, 1.0, 4.4)
+
+
+## A sale (your own Voyager): a few coins drop out at their feet.
+static func sale(c) -> void:
+	_coins(c, 5, 1.7, 2.0)
+
+
+static func _coins(c, count: int, out: float, up: float) -> void:
 	if not _visible(c):
 		return
 	var sc := AbilityFx._scale(c)
 	var root := AbilityFx.attach_root(c, 1.2)
 	if root == null:
 		return
-	AbilityFx.shock_ring(root, Vector3.ZERO, COIN, 0.9 * sc, 0.35, 0.1)
-	AbilityFx.particles(root, {"tex": "square", "col": COIN, "once": true, "amount": 8, "life": 0.7,
-		"sphere": 0.15, "pos": Vector3(0, 1.3 * sc, 0), "dir": Vector3.UP, "spread": 35.0, "speed": 2.4,
-		"gravity": Vector3(0, -5.0, 0), "size": 0.16, "spin": true, "add": true})
+	GearFx.tie(root)
+	TossFx.fling(root, _coin(), COIN.darkened(0.12), COIN, count, Vector3(0, 1.1 * sc, 0), {"out": out, "up": up, "size": 0.24 * sc, "heat": 0.35, "life": 0.95, "metal": 0.6, "rough": 0.3})
+	AbilityFx.particles(root, {"tex": "spark", "col": COIN * 1.6, "once": true, "amount": count, "life": 0.5, "sphere": 0.25 * sc,
+		"pos": Vector3(0, 1.3 * sc, 0), "dir": Vector3.UP, "spread": 60.0, "speed": 1.6, "gravity": Vector3(0, -3.0, 0), "size": 0.08})
+	PaneFx.pool(root, COIN, 0.9 * sc, 0.4, 0.3)
 
 
-## A sale (your own Voyager): a few coins drop out and fall.
-static func sale(c) -> void:
-	if not _visible(c):
-		return
-	var sc := AbilityFx._scale(c)
-	var root := AbilityFx.attach_root(c, 1.0)
-	if root == null:
-		return
-	AbilityFx.particles(root, {"tex": "square", "col": COIN.darkened(0.15), "once": true, "amount": 5, "life": 0.6,
-		"sphere": 0.15, "pos": Vector3(0, 1.0 * sc, 0), "dir": Vector3.DOWN, "spread": 50.0, "speed": 1.2,
-		"gravity": Vector3(0, -6.0, 0), "size": 0.14, "spin": true, "add": true})
+static var _coin_mesh: CylinderMesh
 
 
-## A consumable used (your own Voyager): its item recipe if it has one,
-## otherwise healing plus signs rising.
+static func _coin() -> CylinderMesh:
+	if _coin_mesh == null:
+		_coin_mesh = CylinderMesh.new()
+		_coin_mesh.top_radius = 0.5
+		_coin_mesh.bottom_radius = 0.5
+		_coin_mesh.height = 0.16
+		_coin_mesh.radial_segments = 14
+		_coin_mesh.rings = 1
+	return _coin_mesh
+
+
+## A consumable used (your own Voyager): its own light winds up the body, and
+## drops of what was in it fly off. Plasma for the ampoule, gel for the rest.
 static func consumable(c, item) -> void:
 	if not _visible(c):
 		return
 	var sc := AbilityFx._scale(c)
-	var root := AbilityFx.attach_root(c, 1.0)
+	var root := AbilityFx.attach_root(c, 1.2)
 	if root == null:
 		return
-	var key := "item:" + str(item.id) if item != null and item.get("id") != null else ""
-	if key != "" and FxCatalog.RECIPES.has(key):
-		var rec := FxCatalog.recipe(key)
-		AbilityFx.burst(root, Vector3(0, 1.0 * sc, 0), rec, 0.5 * sc)
-		return
-	AbilityFx.particles(root, {"tex": "plus", "col": DarkRelay.HEAL_TEXT, "once": true, "amount": 6, "life": 0.8,
-		"ring": [0.3 * sc, 0.45 * sc], "pos": Vector3(0, 0.6 * sc, 0), "dir": Vector3.UP, "spread": 6.0,
-		"speed": 1.4, "damping": 1.0, "size": 0.2, "add": true})
+	GearFx.tie(root)
+	var plasma: bool = item != null and str(item.get("id")) == "plasma_ampoule"
+	var col: Color = Color("5A9CFF") if plasma else DarkRelay.HEAL_TEXT
+	var turns := [[Transform3D(Basis.from_scale(Vector3(0.62, 1.8, 0.62) * sc), Vector3.ZERO), 0.0, 0.24 * sc],
+		[Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(0.62, 1.8, 0.62) * sc), Vector3.ZERO), 0.06, 0.24 * sc]]
+	StrandFx.up(root, StrandFx.helix(1.2, 0.8), StrandFx.tint(col), turns, 0.9, {"draw_time": 0.3, "spin": 2.4, "wisp": 0.3})
+	SprayFx.burst(root, MoltenFx.drop(), 12, Vector3(0, 1.0 * sc, 0), 0.15, 1.5, 2.6, 0.08 * sc, 0.7, {"cold": col.darkened(0.35), "hot": col.lightened(0.4), "glow": 1.2, "cool": 0.5})
+	if plasma:
+		ArcFx.strike(root, [col.darkened(0.4), col, "FFFFFF"], ArcFx.cage(4, 0.6 * sc, 1.4 * sc, 0.28 * sc), 0.4, 0.35)
+	else:
+		AbilityFx.particles(root, {"tex": "plus", "col": col, "once": true, "amount": 6, "life": 0.85, "ring": [0.35 * sc, 0.55 * sc],
+			"pos": Vector3(0, 0.6 * sc, 0), "dir": Vector3.UP, "spread": 6.0, "speed": 1.4, "damping": 1.0, "size": 0.22})
+	PaneFx.pool(root, col, 1.1 * sc, 0.7, 0.35)
 
 
 static func _visible(c) -> bool:
 	return c != null and is_instance_valid(c) and c.is_inside_tree() and AbilityFx.enabled() and AbilityFx.viewer_sees(c)
+
+
+## The recipe of the Voyager's passive: its own colors.
+static func _recipe(c) -> Dictionary:
+	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c), "", c)

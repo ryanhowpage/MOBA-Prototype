@@ -219,7 +219,7 @@ def build(repo, out, main_ref, fallback):
         else:
             trail[c] = old.get("git", {}).get(c, [])
             added = old.get("rel", {}).get(c, {}).get("date")
-        rel[c] = dict(date=added or "2026-11-28", live=c in roster_main)
+        rel[c] = dict(date=added or "2026-11-28", live=c in roster_main, id=v["file"])
 
     first = {}
     for r in rows:

@@ -1,10 +1,7 @@
 #!/bin/bash
 # First-boot setup for the Relay Keeper Discord bot server: its own small
 # Vultr instance (Ubuntu 24.04), separate from the LIVE and BETA game servers.
-# Paste these two lines as "Cloud-Init User-Data" when creating the server:
-#   #!/bin/bash
-#   curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/relay-bot/cloud-init.sh | bash
-# If the repository is private, paste this whole file as the User-Data instead.
+# Paste this whole file as "Cloud-Init User-Data" when creating the server.
 # It creates the relaybot user, lets the deploy workflow (relay-bot-deploy.yml)
 # log in with the relay-keeper key, turns off password logins and opens only SSH.
 # The bot code, its settings and the Discord token arrive with the first deploy.

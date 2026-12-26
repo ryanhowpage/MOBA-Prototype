@@ -27,6 +27,10 @@ var _dish: Node3D
 var _dish_arm: Node3D
 var _antenna: Node3D
 var _boom: Node3D
+## Loose pieces for the animators: the flight jacket tied round her waist
+## (hangs behind her) and the ID badge on its lanyard.
+var _jacket: Node3D
+var _badge: Node3D
 var _cast_age := 9.0
 
 const CRATE_REST := Vector3(-0.62, 1.55, -0.05)
@@ -46,8 +50,8 @@ func _build() -> void:
 		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.3, "sway": 0.8,
 		"fidget": "nod", "fidget_every": 6.5, "fidget_len": 1.4,
 		"bounce": 0.15, "hip_roll": 0.2, "swagger": 1.1, "nod": 0.35,
-		"atk_lean": 0.25, "atk_recoil": 0.2, "atk_follow": 5.0,
-		"cast_snap": 3.2, "cast_accent": "snap",
+		"atk_lean": 0.25, "atk_recoil": 0.2, "atk_follow": 3.4, "atk_twist": 0.0,
+		"cast_snap": 3.2, "cast_accent": "snap", "cast_amp": 0.35,
 	})
 	var vest := DarkRelay.hull_mat(tint.lerp(Color(0.85, 0.83, 0.76), 0.6))
 	DarkRelay.add_rim(vest, team_color, 0.04, 2.0)
@@ -107,6 +111,8 @@ func _build() -> void:
 		var a := TAU * (i + 0.5) / 4.0
 		part(cyl(0.012, 0.012, 0.18, 4), mat_trim, Vector3(sin(a) * 0.2, 0.12, cos(a) * 0.2), Vector3(0, 0, 90), Vector3.ONE, _crate_spin).rotation.y = a
 		part(cyl(0.08, 0.08, 0.01, 10), DarkRelay.glow_mat(team_color, 1.4), Vector3(sin(a) * 0.27, 0.15, cos(a) * 0.27), Vector3.ZERO, Vector3.ONE, _crate_spin)
+	_jacket = pivot(Vector3(0, 0.15, -0.15), hips)
+	_badge = pivot(Vector3(0, 0.5, 0.17), torso)
 
 
 func on_cast(kind: String) -> void:
@@ -114,8 +120,12 @@ func on_cast(kind: String) -> void:
 	_cast_age = 0.0
 
 
-func _pose(delta: float) -> void:
-	_cast_age += delta
+# Only the drone restarts its orbit on revival. The rest of the model
+# keeps the shared clock for gait, breathing and flourishes.
+var _drone_epoch := 0.0
+
+
+func _pose(_delta: float) -> void:
 	pose_humanoid()
 	var still := idle_weight()
 	# Idle: tablet held up in front, a glance at it now and then, the boom mic adjusted.
@@ -126,110 +136,129 @@ func _pose(delta: float) -> void:
 	_dish_arm.rotation = Vector3(0.0, sin(time * 0.6) * 0.6 * still, 0.0)
 	_boom.rotation.y = 0.0
 	_dish.rotation.x = 0.0
-	# Basic attack: a flick of the tablet and a point with the right hand.
-	arm_r.rotation.x -= windup_blend * 1.2 + attack_kick * 0.9
-	arm_l.rotation.x -= attack_kick * 0.35
-	torso.rotation.y += attack_kick * 0.2
-	# The crate drone bobs at the shoulder.
-	var crate_home := CRATE_REST + Vector3(0.0, sin(time * 2.4) * 0.06, 0.0)
-	_crate_spin.rotation.y += delta * (1.2 + cast_pulse * 9.0)
+	# Cock the screen beside her shoulder, then drive the left shoulder
+	# through the shot. Let the pointing hand open on the rebound.
+	var pull := windup_blend * (1.0 - ease01(attack_kick * 3.0))
+	var hit := ease01(attack_kick * 1.45)
+	var trail := sin(PI * attack_kick)
+	if time > 0.0:
+		var check := ease01(flourish())
+		var swing := sin(gait_phase - 0.65)
+		var pace := swing * stride_scale
+		var lift := swing * pace
+		var breath := sin(time * 2.4) * still
+		torso.rotation += Vector3(0.12 * check, 0.22 * check, -0.045 * pace)
+		head.rotation += Vector3(0.29 * check + 0.09 * move_blend, 0.24 * check, -0.1 * check)
+		arm_l.rotation += Vector3(-0.49 * check + 0.09 * pace, -0.25 * check, 0.14 * check)
+		arm_r.rotation += Vector3(-1.24 * check, 0.48 * check, 0.22 * check)
+		_boom.rotation.y = -0.3 * check
+		torso.rotation += Vector3(-0.13 * pull + 0.23 * hit, 0.5 * pull - 0.52 * hit, -0.1 * trail)
+		arm_l.rotation += Vector3(-0.78 * pull - 0.8 * hit, 0.36 * pull + 0.49 * hit, 0.74 * pull - 0.25 * hit + 0.4 * trail)
+		arm_r.rotation += Vector3(-1.1 * pull - 1.58 * hit, 0.35 * hit, -0.45 * trail)
+		head.rotation.y += 0.36 * hit - 0.36 * pull
+		_jacket.rotation = Vector3(0.32 * move_blend + 0.08 * lift + 0.24 * trail,
+				-0.18 * pull + 0.38 * trail - 0.2 * pace, 0.18 * pace + 0.05 * breath)
+		_badge.rotation = Vector3(-0.24 * hit - 0.1 * check - 0.13 * lift, 0,
+				0.42 * trail - 0.16 * pull + 0.31 * pace - 0.07 * breath)
 	_antenna.scale = Vector3.ONE
-	_crate_spin.rotation.x = 0.0
-	_crate_spin.rotation.z = 0.0
-	var snap := false
+	var flight := time - _drone_epoch
+	var drone := CRATE_REST + Vector3(0.05 * sin(flight * 1.3), sin(flight * 2.4) * 0.06, -0.22 * move_blend)
+	_crate_spin.rotation = Vector3(-0.15 * move_blend, flight * 1.2, 0.12 * trail)
 	if cast_pulse > 0.0:
 		var t := cast_t()
-		var w := cast_env()
+		var w := ease01(t / 0.16) * cast_env()
+		var sweep := sin(PI * t)
+		# Loose equipment peaks after the hands, then swings back through.
+		var lag := sin(TAU * (t - 0.12)) * ease01((t - 0.12) / 0.16) * cast_env()
+		_jacket.rotation += Vector3(0.29 * sweep, 0.32 * lag, -0.17 * lag)
+		_badge.rotation += Vector3(-0.23 * sweep, 0, 0.48 * lag)
 		match cast_key:
 			"Q":
-				# Drop Crate: the right finger taps the drop in on the tablet,
-				# head bowed over it; the crate drone dives out ahead and low
-				# to the drop point, then climbs home.
-				var tap := ease01(t / 0.06)
-				var press := sin(PI * clampf((t - 0.04) / 0.1, 0.0, 1.0))
-				_arm(arm_l, Vector3(-1.2, 0.0, -0.15), w)
-				_arm(arm_r, Vector3(-1.05 + 0.2 * press, 0.0, 0.62), tap * w)
-				head.rotation.x = lerpf(head.rotation.x, 0.55, w)
-				head.rotation.y *= 1.0 - w
-				torso.rotation.x += 0.18 * w
-				var dive := ease01(t / 0.18) * (1.0 - ease01((t - 0.55) / 0.4))
-				crate_home = crate_home.lerp(Vector3(-0.2, 0.55, 1.9), dive)
-				_crate_spin.rotation.x = 0.5 * dive
-				snap = true
+				# Tap the near edge, then lift the pointing hand to follow the drop.
+				var release := ease01((t - 0.19) / 0.4)
+				_arm(arm_l, Vector3(-1.32, -0.21, -0.15), w)
+				_arm(arm_r, Vector3(-1.42 - 0.38 * release, 0.32 - 0.48 * release, 0.28), w)
+				head.rotation = head.rotation.lerp(Vector3(0.48 - 0.31 * release, -0.14 * release, 0), w)
+				torso.rotation.x += (0.28 - 0.2 * release) * w
+				var dive := ease01(t / 0.19) * (1.0 - ease01((t - 0.48) / 0.52))
+				drone = drone.lerp(Vector3(-0.22, 0.47, 1.64), dive)
+				drone += Vector3(-0.58, 0.32, 0) * sin(PI * dive) * release
+				_crate_spin.rotation.x += (0.56 - 0.95 * release) * dive
 			"W":
-				# Comms Burst: chin into the mic, the dish swings over the
-				# shoulder to point ahead, the right arm points down the line;
-				# the burst kicks her back onto the rear foot.
-				var aim := ease01(t / 0.06)
-				var kick := ease01((t - 0.06) / 0.06) * (1.0 - ease01((t - 0.3) / 0.4))
-				_arm(arm_r, Vector3(-1.5 - 0.35 * kick, 0.15, 0.05), aim * w)
-				_arm(arm_l, Vector3(-0.35, 0.0, 0.55), aim * w)
-				torso.rotation.x += (0.28 * aim - 0.4 * kick) * w
-				torso.rotation.y += 0.25 * aim * w
-				head.rotation.x = lerpf(head.rotation.x, 0.2 - 0.3 * kick, w)
-				head.rotation.y *= 1.0 - w
+				# Call down the line, brace, then recoil behind the extended hand.
+				var kick := ease01((t - 0.16) / 0.18) * (1.0 - ease01((t - 0.34) / 0.48))
+				_arm(arm_r, Vector3(-1.92 + 0.22 * kick, -0.23, -0.12), w)
+				_arm(arm_l, Vector3(-0.44 - 0.47 * kick, 0.2, 1.04), w)
+				torso.rotation += Vector3(0.35 * w - 0.52 * kick, 0.38 * w, 0.1 * kick)
+				head.rotation = head.rotation.lerp(Vector3(0.19 - 0.26 * kick, -0.31, 0), w)
 				_boom.rotation.y = -0.35 * w
-				_dish_arm.rotation = Vector3(1.25 * aim * w, 0.0, 0.0)
-				_antenna.rotation.x -= 0.6 * kick * w
-				leg_l.rotation.x += 0.3 * kick * w
-				leg_r.rotation.x -= 0.15 * kick * w
+				_dish_arm.rotation = _dish_arm.rotation.lerp(Vector3(1.25, -0.36, 0), w)
+				_antenna.rotation.x -= 0.55 * kick
+				# Keep the gait intact in motion. At rest both boots reach
+				# the floor at the same height on opposite sides of the brace.
+				var brace := 0.28 * kick * still
+				hips.position.y -= hip_height * (1.0 - cos(brace))
+				leg_l.rotation.x += brace
+				leg_r.rotation.x -= brace
 			"E":
-				# Ground Track: the tablet held up at arm's length like a
-				# window, both hands on it, scanning the ground left to right;
-				# the whip antenna stretches tall and the dish spins.
-				var up := ease01(t / 0.08)
-				var scan := lerpf(0.55, -0.55, ease01((t - 0.05) / 0.6))
-				_arm(arm_l, Vector3(-1.75, 0.0, -0.3), up * w)
-				_arm(arm_r, Vector3(-1.7, 0.0, 0.45), up * w)
-				torso.rotation.y += scan * up * w
-				torso.rotation.x -= 0.08 * up * w
-				head.rotation = head.rotation.lerp(Vector3(0.15, 0.0, 0.0), w)
-				_antenna.scale = Vector3(1.0, 1.0 + 0.6 * up * w, 1.0)
-				_dish_arm.rotation.y = _cast_age * 9.0
+				# Sweep the beacon across the field and lock onto the recipient.
+				var scan := lerpf(0.74, -0.71, ease01((t - 0.16) / 0.49))
+				_arm(arm_l, Vector3(-1.74, -0.24, -0.18), w)
+				_arm(arm_r, Vector3(-1.73, 0.29, 0.2), w)
+				torso.rotation += Vector3(-0.07, scan, -0.12 * scan) * w
+				head.rotation = head.rotation.lerp(Vector3(0.14, -0.15 * sweep, 0), w)
+				_antenna.scale.y += 0.6 * w
+				_dish_arm.rotation.y += TAU * ease01(t)
+				drone += Vector3(-0.22, 0.19, -0.32 * scan) * w
 			"R":
-				# Resupply: a dip, then up on her toes with both arms flung up
-				# in a wide V; the crate drone rockets straight up overhead and
-				# spins hard, the dish locks skyward.
-				var dip := ease01(t / 0.06) * (1.0 - ease01((t - 0.06) / 0.08))
-				torso.rotation.x += 0.2 * dip * w
-				var fling := ease01((t - 0.06) / 0.1)
-				_arm(arm_l, Vector3(-2.75, 0.0, 0.75), fling * w)
-				_arm(arm_r, Vector3(-2.75, 0.0, -0.75), fling * w)
-				hips.position.y += 0.07 * fling * w
-				leg_l.rotation.x -= 0.06 * fling * w
-				leg_r.rotation.x += 0.06 * fling * w
-				torso.rotation.x -= 0.18 * fling * w
-				head.rotation = head.rotation.lerp(Vector3(-0.5, 0.0, 0.0), fling * w)
-				_dish.rotation.x = 0.9 * w
-				crate_home = crate_home.lerp(Vector3(0.0, 3.4, 0.0), fling * w)
-				snap = true
-	# Casts move the drone fast enough to read at the cast.
-	_crate.position = _crate.position.lerp(crate_home, clampf(delta * (24.0 if snap else 10.0), 0.0, 1.0))
+				# Compress, spring into a V, then open wider as the drone returns.
+				var dip := ease01(t / 0.07) * (1.0 - ease01((t - 0.07) / 0.1))
+				var launch := ease01((t - 0.06) / 0.13) * cast_env()
+				var spread := 0.64 + 0.51 * sweep
+				_arm(arm_l, Vector3(-2.85, 0, spread), launch)
+				_arm(arm_r, Vector3(-2.85, 0, -spread), launch)
+				var plant := 0.32 * dip * still
+				leg_l.rotation.z += plant
+				leg_r.rotation.z -= plant
+				hips.position.y += 0.025 * launch * still - hip_height * (1.0 - cos(plant))
+				torso.rotation.x += 0.24 * dip - 0.23 * launch
+				head.rotation = head.rotation.lerp(Vector3(-0.55, 0, 0), launch)
+				_dish.rotation.x = 0.98 * launch
+				drone = drone.lerp(Vector3(0, 3.15 + 0.25 * sweep, 0), launch)
+				_crate_spin.rotation.y += TAU * 2.0 * ease01(t)
+	_crate.position = drone
 	if stunned:
 		head.rotation.z = sin(time * 9.0) * 0.15
 
 
 func on_revive() -> void:
+	# The base calls _pose(0.0) before syncing the sculpted bones.
+	if dying:
+		_drone_epoch = time
 	super.on_revive()
-	_crate.position = CRATE_REST
-	_crate_spin.rotation = Vector3.ZERO
 
 
 ## Death: the crate drone loses power and tumbles to the floor beside her
 ## (placed in the space she falls in, so it lands on the ground rather than
 ## riding the body down), the dish folds flat and the antenna droops.
 func _death_extra(d: float) -> void:
-	var fall := ease01((d - 0.05) / 0.45)
-	var bounce := sin(PI * clampf((d - 0.5) / 0.2, 0.0, 1.0)) * 0.12
-	var start := CRATE_REST
-	var land := Vector3(-0.8, 0.17 + bounce, 0.35)
-	var p := start.lerp(land, fall)
-	p.y = lerpf(start.y, land.y, fall * fall)
-	# Undo the body's own fall so the crate drops straight to the floor.
+	var fall := ease01((d - 0.09) / 0.41)
+	var bounce := sin(PI * clampf((d - 0.5) / 0.18, 0.0, 1.0))
+	var p := CRATE_REST.lerp(Vector3(-0.98, 0.18, 0.38), fall)
+	p.y = lerpf(CRATE_REST.y, 0.18, fall * fall) + 0.15 * bounce
+	p.x -= 0.17 * ease01((d - 0.5) / 0.18)
 	_crate.position = transform.affine_inverse() * p
-	_crate_spin.rotation = Vector3(0.9 * fall, _crate_spin.rotation.y, 0.5 * fall)
+	# Anchor yaw to the start of the fall so a long match cannot unwind
+	# hundreds of revolutions. At touchdown the turn is over.
+	var yaw := (time - _drone_epoch - d * DEATH_TIME) * 1.2 if fall < 1.0 else 2.8
+	_crate_spin.rotation = Vector3(PI * 0.5 * fall + 0.35 * bounce,
+			lerp_angle(yaw, 2.8, fall) + d * DEATH_TIME * 1.2 * (1.0 - fall), 0.38 * bounce)
 	var fold := ease01((d - 0.2) / 0.4)
 	_dish.rotation.x = -1.2 * fold
 	_dish_arm.rotation = Vector3(0.0, 0.0, -0.9 * fold)
 	_antenna.rotation = Vector3(0.25 * fold, 0.0, 1.1 * fold)
-
+	var settle := ease01((d - 0.48) / 0.31)
+	_arm(arm_l, Vector3(-0.18, 0, 1.21), settle)
+	_arm(arm_r, Vector3(-0.12, 0, -0.78), settle)
+	_jacket.rotation = Vector3(0.36 * sin(PI * fold), 0, 0.22 * settle)
+	_badge.rotation = Vector3(-0.42 * sin(PI * fold), 0, -0.3 * settle)

@@ -10,7 +10,7 @@ import torch
 from stable_baselines3 import PPO
 
 from export_lane_policy import export
-from lane_env import ROOT, LaneEnv, probabilities
+from lane_env import ROOT, LaneEnv, exit_with, probabilities
 from train_lane import initialize_policy, make_policy
 
 
@@ -19,7 +19,10 @@ def main():
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--port", type=int, default=11008)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--parent-port", type=int, help="Stop when the job listening on this local port ends")
     args = parser.parse_args()
+    if args.parent_port:
+        exit_with(args.parent_port)
     torch.set_num_threads(1)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "snapshot-000000000001.json"
@@ -47,7 +50,7 @@ def main():
                     break
             assert len(assignments) == 4
             obs, info = env.reset(seed=17)
-            assert info["learner_side"] == 1 and env.opponent is None and obs.shape == (len(env.schema["obs_names"]),) and env.action_space.n == 10
+            assert info["learner_side"] == 1 and env.opponent is None and obs.shape == (len(env.schema["obs_names"]),) and env.action_space.n == len(env.schema["actions"])
             if args.checkpoint:
                 model = PPO.load(args.checkpoint, device="cpu")
                 assert model.lane_schema == env.schema
@@ -66,7 +69,7 @@ def main():
                 np.testing.assert_allclose(probs, probabilities(policy, obs), atol=1e-5)
             for episode in range(2):
                 for step in range(155):
-                    obs, reward, ended, truncated, info = env.step(step % 10)
+                    obs, reward, ended, truncated, info = env.step(step % env.action_space.n)
                     assert np.isfinite(obs).all() and np.isfinite(reward)
                     if ended or truncated:
                         assert info["reason"] == "time" and 149 <= step <= 150

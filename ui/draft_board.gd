@@ -10,6 +10,10 @@ extends VBoxContainer
 ## per step), `cursor` (the step being filled, -1 none) and `hover` (an id
 ## shown faintly in the cursor step), then calls refresh(). Clicks come back
 ## as step_clicked / voyager_clicked / voyager_activated (double-click).
+##
+## A live captain draft (ui/captain_draft_screen.gd) sets `live`: its columns
+## show extra time and the Voyagers a captain can't pick again instead of the
+## team shape, and the hovered Voyager waits in its row until it is locked in.
 
 signal step_clicked(step: int)
 signal voyager_clicked(id: String)
@@ -18,7 +22,6 @@ signal badge_list_changed(name: String)
 
 const CLASSES := ["Assassin", "Enchanter", "Engage", "Fighter", "Mage", "Marksman", "Tank", "Warden"]
 const TILE := 80
-const TEAM_NAMES := ["Blue", "Red", "Green"]
 
 var store: DraftToolStore
 var format := "t5"
@@ -27,7 +30,7 @@ var fill: Array = []
 var cursor := -1
 var hover := ""
 ## Team names and subtitles shown on each column.
-var team_titles: Array = ["Blue Team", "Red Team", "Green Team"]
+var team_titles: Array = Game.TEAMS.map(func(t: int) -> String: return Game.side_name(t) + " Team")
 var team_subs: Array = ["", "", ""]
 ## Extra panel under one team's picks (the Draft AI's shortlist), or null.
 var extra_team := -1
@@ -41,6 +44,12 @@ var badge_chosen := false
 ## team already played earlier in the series (team-only fearless, as in the
 ## Delta Cup rulebook). That team can't pick them again; bans are not limited.
 var locks: Array = [{}, {}, {}]
+var live := false
+## Live: whose locks the grid marks (their side, -1 for someone watching), how
+## many steps are finished, and the text beside each team's name.
+var viewer := -1
+var done := 0
+var asides: Array = ["", "", ""]
 
 var _strip: HBoxContainer
 var _step_nodes: Array = []
@@ -300,10 +309,11 @@ func refresh_badge_lists() -> void:
 	_badge_pick.select(sel)
 
 
-## Rebuilds the strip and team columns for `fmt`.
-func set_format(fmt: String) -> void:
+## Rebuilds the strip and team columns for `fmt`, with its own steps if given
+## (default: Blue drafts first).
+func set_format(fmt: String, order: Array = []) -> void:
 	format = fmt
-	steps = DraftToolStore.steps_for(format, store.champions)
+	steps = order if not order.is_empty() else DraftToolStore.steps_for(format, store.champions)
 	fill.resize(steps.size())
 	fill.fill("")
 	if _strip == null:
@@ -351,11 +361,11 @@ func _make_step(i: int) -> Control:
 	root.name = "Step%d" % i
 	root.add_theme_constant_override("separation", 2)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	root.mouse_default_cursor_shape = Control.CURSOR_ARROW if live else Control.CURSOR_POINTING_HAND
 	root.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			step_clicked.emit(i))
-	root.tooltip_text = "Step %d: %s %s" % [i + 1, TEAM_NAMES[s.team], "Ban" if s.ban else "Pick"]
+	root.tooltip_text = "Step %d: %s %s" % [i + 1, Game.side_name(s.team), "Ban" if s.ban else "Pick"]
 	var sq := PanelContainer.new()
 	sq.custom_minimum_size = Vector2(50, 50)
 	sq.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -388,7 +398,13 @@ func _make_team(t: int) -> Dictionary:
 	col.add_theme_constant_override("separation", DarkRelay.SP_2)
 	panel.add_child(col)
 	var title := DarkRelay.title_label(team_titles[t], DarkRelay.FS_TITLE, c)
-	col.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var head := HBoxContainer.new()
+	head.add_child(title)
+	var aside := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	head.add_child(aside)
+	col.add_child(head)
 	var sub := DarkRelay.label(team_subs[t], DarkRelay.FS_SMALL, DarkRelay.TEXT_3)
 	col.add_child(sub)
 	# The owner's extra panel (the Draft AI's shortlist) sits high up so it
@@ -467,7 +483,16 @@ func _make_team(t: int) -> Dictionary:
 	var bonds := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.GOOD)
 	bonds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shape.add_child(bonds)
-	return {"panel": panel, "title": title, "sub": sub, "bans": bans, "picks": picks,
+	var used := VBoxContainer.new()
+	used.add_theme_constant_override("separation", DarkRelay.SP_1 + 2)
+	used.visible = false
+	col.add_child(used)
+	used.add_child(DarkRelay.label("Can't Pick Again (Fearless)", DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
+	var used_row := HFlowContainer.new()
+	used_row.add_theme_constant_override("h_separation", DarkRelay.SP_1 + 2)
+	used_row.add_theme_constant_override("v_separation", DarkRelay.SP_1 + 2)
+	used.add_child(used_row)
+	return {"panel": panel, "title": title, "aside": aside, "used": used, "used_row": used_row, "sub": sub, "bans": bans, "picks": picks,
 		"shape": shape, "classes": classes, "bar": bar, "bonds": bonds, "extra": extra_slot}
 
 
@@ -498,7 +523,7 @@ func _apply_compact() -> void:
 			p.pic.custom_minimum_size = Vector2(36, 36) if tight else Vector2(52, 52)
 		for b in col.bans.get_children():
 			b.custom_minimum_size = Vector2(30, 30) if tight else Vector2(40, 40)
-		col.shape.visible = not (three or (_compact and size.y < 560))
+		col.shape.visible = not (live or three or (_compact and size.y < 560))
 	for s in _step_nodes:
 		s.sq.custom_minimum_size = Vector2(38, 38) if _compact else Vector2(50, 50)
 	var side := 64 if _compact else TILE
@@ -600,11 +625,13 @@ func allowed(i: int, id: String) -> bool:
 
 ## A short "Blue Used G1" style tag for a fearless-locked Voyager, or "".
 func lock_text(id: String) -> String:
+	if live and viewer >= 0:
+		return "Game %d" % locks[viewer][id] if locks[viewer].has(id) else ""
 	var who: Array = []
 	var game := 0
 	for t in DraftToolStore.format_teams(format):
 		if locks[t].has(id):
-			who.append(TEAM_NAMES[t])
+			who.append(Game.side_name(t))
 			game = int(locks[t][id])
 	if who.is_empty():
 		return ""
@@ -623,6 +650,9 @@ func refresh() -> void:
 		var use := used_as(id)
 		var locked := lock_text(id) if use == "" else ""
 		var blocked := locked != "" and cursor >= 0 and not allowed(cursor, id)
+		if live and viewer >= 0:
+			# Yours to pick or not, also while the other captain is choosing.
+			blocked = locked != "" and not (cursor >= 0 and steps[cursor].team == viewer and steps[cursor].ban)
 		t.pic.modulate = Color(0.32, 0.32, 0.36) if use != "" or blocked else (Color(0.62, 0.62, 0.66) if locked != "" else Color.WHITE)
 		t.over.text = "Banned" if use == "ban" else ("Picked" if use == "pick" else locked)
 		t.over.add_theme_color_override("font_color", DarkRelay.BAD if use == "ban" else (DarkRelay.WARN if locked != "" else DarkRelay.TEXT_2))
@@ -637,7 +667,7 @@ func refresh() -> void:
 		n.pic.texture = AbilityIcons.portrait(store.by_id.get(showing)) if showing != "" else null
 		var dim := 0.45 if s.ban and id != "" else (0.55 if id == "" else 1.0)
 		n.pic.modulate = Color(dim, dim, dim + 0.03)
-		n.slash.visible = s.ban and id != ""
+		n.slash.visible = s.ban and (id != "" or (live and i < done))
 		var tc := Game.team_color(s.team)
 		var st := _frame(DarkRelay.UI_LINE if i == cursor else Color(tc, 0.55), 2 if i == cursor else 1)
 		st.border_width_bottom = 3
@@ -656,6 +686,9 @@ func _refresh_team(t: int) -> void:
 	col.title.text = team_titles[t]
 	col.sub.text = team_subs[t]
 	col.sub.visible = team_subs[t] != ""
+	col.aside.text = asides[t]
+	if live:
+		_refresh_used(col, locks[t].keys())
 	var bans := bans_of(t)
 	var bs: Array = col.bans.get_children()
 	for b in bs.size():
@@ -666,8 +699,18 @@ func _refresh_team(t: int) -> void:
 	var cls := {}
 	var energy := 0.0
 	var champs: Array = []
+	var waiting: bool = live and cursor >= 0 and steps[cursor].team == t and not steps[cursor].ban and hover != "" and used_as(hover) == ""
 	for p in col.picks.size():
 		var row: Dictionary = col.picks[p]
+		row.pic.modulate = Color.WHITE
+		var here: bool = waiting and p == picks.size()
+		if live:
+			var box := DarkRelay.inset_style()
+			if here:
+				box.border_color = DarkRelay.UI_LINE
+				box.set_border_width_all(1)
+			row.row.add_theme_stylebox_override("panel", box)
+			row.cls.add_theme_color_override("font_color", DarkRelay.UI_LINE if here else DarkRelay.TEXT_2)
 		if p < picks.size():
 			var d: ChampionData = store.by_id[picks[p]]
 			champs.append(d)
@@ -677,6 +720,13 @@ func _refresh_team(t: int) -> void:
 			row.cls.text = d.champion_class
 			cls[d.champion_class] = cls.get(d.champion_class, 0) + 1
 			energy += d.energy_damage_share()
+		elif waiting and p == picks.size():
+			var d: ChampionData = store.by_id[hover]
+			row.pic.texture = AbilityIcons.portrait(d)
+			row.pic.modulate = Color(1, 1, 1, 0.6)
+			row.name.text = d.display_name
+			row.name.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+			row.cls.text = "Not Locked In Yet"
 		else:
 			row.pic.texture = null
 			row.name.text = "Pick %d" % (p + 1)
@@ -700,6 +750,37 @@ func _refresh_team(t: int) -> void:
 			slot.add_child(extra_panel)
 	elif extra_panel != null and extra_panel.get_parent() == slot:
 		slot.remove_child(extra_panel)
+
+
+func _refresh_used(col: Dictionary, ids: Array) -> void:
+	col.used.visible = not ids.is_empty()
+	if col.used_row.get_meta("ids", []) == ids:
+		return
+	col.used_row.set_meta("ids", ids)
+	for c in col.used_row.get_children():
+		c.queue_free()
+	for id: String in ids:
+		if store.by_id.has(id):
+			var pic := small_portrait(store.by_id[id], 30)
+			pic.modulate = Color(0.6, 0.6, 0.64)
+			col.used_row.add_child(pic)
+
+
+## A portrait `side` pixels wide, or an empty box for null.
+static func small_portrait(c: ChampionData, side: int) -> Control:
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(side, side)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_theme_stylebox_override("panel", _frame(DarkRelay.HULL_EDGE, 1))
+	if c != null:
+		var pic := TextureRect.new()
+		pic.texture = AbilityIcons.portrait(c)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(pic)
+		box.tooltip_text = c.display_name
+	return box
 
 
 ## The tile node for `id` (for tests).

@@ -1,0 +1,448 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+)
+
+// Everything lives in one scene collection of its own, so Ryan's other OBS
+// setups are never touched.
+const collection = "The Relay Stream"
+
+// Raise when the way sources are placed changes, and say in buildScenes what
+// an older layout needs. 2: the camera is cropped to its box.
+const layoutVersion = 2
+
+const (
+	sceneStarting = "Starting Soon"
+	sceneGame     = "Gameplay"
+	sceneClaude   = "Claude Big"
+	sceneBoth     = "Claude + Demo"
+	sceneDemo     = "Demo Big"
+	sceneTools    = "Design Tools"
+	sceneBreak    = "Break"
+	sceneEnding   = "Ending"
+	sceneHidden   = "Screen Hidden"
+
+	srcClaude    = "Claude Window"
+	srcDemo      = "Demo Window"
+	srcTools     = "Design Tools Window"
+	srcGame      = "The Relay"
+	srcCamera    = "Camera"
+	srcGameSound = "Game Sound"
+	srcMusic     = "Idle Music"
+	srcMic       = "Microphone"
+	srcPC        = "Everything on PC"
+	srcChat      = "Chat"
+	srcAlerts    = "Alerts"
+	srcStage     = "Backdrop"
+)
+
+// sceneOrder is the order of the buttons in the app. OBS lists new scenes in
+// the order they are made.
+var sceneOrder = []string{sceneStarting, sceneGame, sceneClaude, sceneBoth, sceneDemo, sceneTools, sceneBreak, sceneEnding, sceneHidden}
+
+var pages = map[string]string{
+	sceneStarting: "starting", sceneGame: "gameplay", sceneClaude: "dev-claude", sceneBoth: "dev-both", sceneDemo: "dev-demo", sceneTools: "dev-tools",
+	sceneBreak: "break", sceneEnding: "ending", sceneHidden: "hidden",
+}
+
+// place is one source in one scene, in 1920x1080 pixels. Sources go from the
+// bottom layer to the top one.
+type place struct {
+	source     string
+	x, y, w, h float64
+	fill       bool // cover the box and crop the rest, instead of fitting inside
+}
+
+func full(source string) place { return place{source, 0, 0, 1920, 1080, false} }
+
+func overlayName(scene string) string { return scene + " Overlay" }
+
+var layout = map[string][]place{
+	sceneStarting: {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneStarting)), {srcAlerts, 760, 40, 400, 300, false}},
+	sceneGame: {{srcGameSound, 0, 0, 0, 0, false}, full(srcGame), {srcCamera, 1564, 560, 340, 191, true},
+		full(overlayName(sceneGame)), {srcChat, 16, 318, 320, 240, false}, {srcAlerts, 1340, 70, 400, 300, false}},
+	sceneClaude: {{srcGameSound, 0, 0, 0, 0, false}, {srcClaude, 24, 132, 1456, 920, false}, {srcCamera, 1504, 132, 392, 294, true},
+		full(overlayName(sceneClaude)), {srcChat, 1504, 758, 392, 294, false}, {srcAlerts, 552, 180, 400, 300, false}},
+	sceneBoth: {{srcGameSound, 0, 0, 0, 0, false}, {srcClaude, 24, 132, 736, 920, false}, {srcDemo, 784, 132, 1112, 626, false},
+		{srcCamera, 1200, 812, 312, 240, true}, full(overlayName(sceneBoth)),
+		{srcChat, 1536, 812, 360, 240, false}, {srcAlerts, 1140, 180, 400, 300, false}},
+	sceneDemo: {{srcGameSound, 0, 0, 0, 0, false}, {srcDemo, 24, 132, 1456, 819, false}, {srcClaude, 1504, 132, 392, 490, false},
+		full(overlayName(sceneDemo)), {srcChat, 1504, 791, 392, 261, false}, {srcAlerts, 552, 180, 400, 300, false}},
+	sceneTools: {{srcGameSound, 0, 0, 0, 0, false}, {srcTools, 24, 132, 1456, 920, false}, {srcCamera, 1504, 132, 392, 294, true},
+		full(overlayName(sceneTools)), {srcChat, 1504, 758, 392, 294, false}, {srcAlerts, 552, 180, 400, 300, false}},
+	sceneBreak:  {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneBreak)), {srcAlerts, 760, 40, 400, 300, false}},
+	sceneEnding: {{srcMusic, 0, 0, 0, 0, false}, full(overlayName(sceneEnding)), {srcAlerts, 760, 40, 400, 300, false}},
+	sceneHidden: {full(overlayName(sceneHidden))},
+}
+
+// The browser pages behind chat and alerts are drawn at these sizes.
+var widgetSize = map[string][2]int{srcChat: {400, 300}, srcAlerts: {800, 600}}
+
+// everywhere is what every scene has under its layout. A new scene collection
+// comes without the mic and PC sound of OBS's own audio settings, so the app
+// brings its own.
+var everywhere = []place{full(srcStage), {srcMic, 0, 0, 0, 0, false}, {srcPC, 0, 0, 0, 0, false}}
+
+// kinds names the OBS source types. The tests swap in what a Linux OBS has.
+type kinds struct {
+	window, windowField                    string
+	sound, soundField, camera, cameraField string
+	media                                  string
+	mic, pc                                string // both pick a device_id
+	browser                                string
+	browserSettings                        func(url string, w, h int) obj
+	color                                  string
+}
+
+var kind = kinds{
+	window: "window_capture", windowField: "window",
+	sound: "wasapi_process_output_capture", soundField: "window",
+	camera: "dshow_input", cameraField: "video_device_id",
+	media: "ffmpeg_source",
+	mic:   "wasapi_input_capture", pc: "wasapi_output_capture",
+	browser: "browser_source",
+	browserSettings: func(url string, w, h int) obj {
+		return obj{"url": url, "width": w, "height": h, "css": "", "is_local_file": false, "shutdown": false,
+			"restart_when_active": false, "reroute_audio": false}
+	},
+	color: "color_source_v3",
+}
+
+var errLive = errors.New("OBS is live or recording with another scene collection. Stop that first, then press Connect.")
+
+// openCollection switches OBS to this app's scene collection, making it the
+// first time (made is true then). It says so instead of switching while OBS
+// is live or recording.
+func openCollection(c *obsClient) (made bool, err error) {
+	list, err := c.call("GetSceneCollectionList", nil)
+	if err != nil {
+		return false, err
+	}
+	if str(list, "currentSceneCollectionName") == collection {
+		return false, nil
+	}
+	for _, r := range []string{"GetStreamStatus", "GetRecordStatus"} {
+		if s, err := c.call(r, nil); err == nil && yes(s, "outputActive") {
+			return false, errLive
+		}
+	}
+	request := "CreateSceneCollection"
+	made = true
+	if slices.Contains(names(list, "sceneCollections", ""), collection) {
+		request, made = "SetCurrentSceneCollection", false
+	}
+	if _, err = c.call(request, obj{"sceneCollectionName": collection}); err != nil {
+		return false, err
+	}
+	for range 40 {
+		list, err = c.call("GetSceneCollectionList", nil)
+		if err != nil {
+			return made, err
+		}
+		if str(list, "currentSceneCollectionName") == collection {
+			return made, nil
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return made, errors.New("OBS did not switch to the Relay scenes")
+}
+
+// buildScenes makes whatever is missing. With reset it also puts every
+// source back in its place and order; recrop does that for the camera alone.
+// fresh says the collection was made just
+// now: only then does it pick the scene on show and clear OBS's empty one away.
+// muted says how a sound source starts out when it is made.
+func buildScenes(c *obsClient, set settings, base string, reset, recrop, fresh bool, muted map[string]bool) error {
+	got, err := c.call("GetInputKindList", obj{"unversioned": false})
+	if err != nil {
+		return err
+	}
+	have := names(got, "inputKinds", "")
+	for _, k := range []string{kind.window, kind.browser} {
+		if !slices.Contains(have, k) {
+			return fmt.Errorf("this OBS has no %s. Reinstall OBS Studio from obsproject.com", k)
+		}
+	}
+	video, err := c.call("GetVideoSettings", nil)
+	if err != nil {
+		return err
+	}
+	kx, ky := num(video, "baseWidth")/1920, num(video, "baseHeight")/1080
+	list, err := c.call("GetSceneList", nil)
+	if err != nil {
+		return err
+	}
+	scenes := names(list, "scenes", "sceneName")
+	list, err = c.call("GetInputList", nil)
+	if err != nil {
+		return err
+	}
+	inputs := names(list, "inputs", "inputName")
+	for _, scene := range sceneOrder {
+		if !slices.Contains(scenes, scene) {
+			if _, err = c.call("CreateScene", obj{"sceneName": scene}); err != nil {
+				return err
+			}
+		}
+		items, err := c.call("GetSceneItemList", obj{"sceneName": scene})
+		if err != nil {
+			return err
+		}
+		ids := map[string]float64{}
+		rows, _ := items["sceneItems"].([]any)
+		for _, r := range rows {
+			o, _ := r.(map[string]any)
+			ids[str(o, "sourceName")] = num(o, "sceneItemId")
+		}
+		// A solid layer at the bottom, so nothing behind can ever show black
+		// holes, and Screen Hidden covers even if its page fails to load.
+		for i, p := range slices.Concat(everywhere, layout[scene]) {
+			id, there := ids[p.source]
+			if !there {
+				var made obj
+				err = &obsError{Code: obsNotFound}
+				if slices.Contains(inputs, p.source) {
+					made, err = c.call("CreateSceneItem", obj{"sceneName": scene, "sourceName": p.source})
+				}
+				// OBS can still list a source it is just deleting.
+				if obsCode(err) == obsNotFound {
+					k, s, ok := sourceSettings(p.source, scene, set, base, have)
+					if !ok {
+						continue
+					}
+					made, err = c.call("CreateInput", obj{"sceneName": scene, "inputName": p.source, "inputKind": k, "inputSettings": s})
+					inputs = append(inputs, p.source)
+					if err == nil && muted[p.source] {
+						_, err = c.call("SetInputMute", obj{"inputName": p.source, "inputMuted": true})
+					}
+					if err == nil && p.source == srcMusic {
+						err = setMusicVolume(c, set) // it may start playing right here
+					}
+				}
+				if err != nil {
+					return err
+				}
+				id = num(made, "sceneItemId")
+			}
+			if there && !reset && !(recrop && p.fill) {
+				continue
+			}
+			ref := obj{"sceneName": scene, "sceneItemId": id}
+			if p.w > 0 {
+				bounds := "OBS_BOUNDS_SCALE_INNER"
+				if p.fill {
+					bounds = "OBS_BOUNDS_SCALE_OUTER"
+				}
+				ref["sceneItemTransform"] = obj{"positionX": p.x * kx, "positionY": p.y * ky, "alignment": 5,
+					"boundsType": bounds, "boundsAlignment": 0, "boundsWidth": p.w * kx, "boundsHeight": p.h * ky,
+					"cropToBounds": p.fill, // OBS 31 and newer; older ones ignore it
+					"rotation":     0, "scaleX": 1, "scaleY": 1}
+				if _, err = c.call("SetSceneItemTransform", ref); err != nil {
+					return err
+				}
+				delete(ref, "sceneItemTransform")
+			}
+			ref["sceneItemIndex"] = i
+			if _, err = c.call("SetSceneItemIndex", ref); err != nil {
+				return err
+			}
+			delete(ref, "sceneItemIndex")
+			ref["sceneItemLocked"] = true
+			if _, err = c.call("SetSceneItemLocked", ref); err != nil {
+				return err
+			}
+		}
+	}
+	if fresh {
+		if _, err = c.call("SetCurrentProgramScene", obj{"sceneName": sceneStarting}); err != nil {
+			return err
+		}
+		// OBS starts a new collection with one empty scene.
+		for _, s := range scenes {
+			if slices.Contains(sceneOrder, s) {
+				continue
+			}
+			c.call("RemoveScene", obj{"sceneName": s})
+		}
+	}
+	return applySources(c, set, nil, base)
+}
+
+// sourceSettings is what a source is made with. ok is false when this OBS
+// can't make it (an old OBS without per-program sound).
+func sourceSettings(source, scene string, set settings, base string, have []string) (string, obj, bool) {
+	switch source {
+	case srcStage:
+		return kind.color, obj{"color": 0xFF1A0F0B, "width": 1920, "height": 1080}, slices.Contains(have, kind.color)
+	case srcClaude, srcDemo, srcTools, srcGame:
+		return kind.window, windowSettings(source, set.windowFor(source)), true
+	case srcGameSound:
+		return kind.sound, obj{kind.soundField: set.windowFor(srcGame), "priority": 2}, slices.Contains(have, kind.sound)
+	case srcMusic:
+		return kind.media, musicSettings(set), set.musicFile != "" && slices.Contains(have, kind.media)
+	case srcMic:
+		return kind.mic, obj{"device_id": set.MicDevice}, slices.Contains(have, kind.mic)
+	case srcPC:
+		return kind.pc, obj{"device_id": "default"}, slices.Contains(have, kind.pc)
+	case srcCamera:
+		return kind.camera, obj{kind.cameraField: set.Camera}, slices.Contains(have, kind.camera)
+	case srcChat, srcAlerts:
+		size := widgetSize[source]
+		return kind.browser, kind.browserSettings(set.widgetURL(source), size[0], size[1]), true
+	}
+	return kind.browser, kind.browserSettings(base+"/overlay/"+pages[scene]+".html", 1920, 1080), true
+}
+
+func setMusicVolume(c *obsClient, set settings) error {
+	// The ear hears half the slider as about half as loud.
+	v := float64(set.MusicVolume) / 100
+	_, err := c.call("SetInputVolume", obj{"inputName": srcMusic, "inputVolumeMul": v * v})
+	return err
+}
+
+func musicSettings(set settings) obj {
+	return obj{"is_local_file": true, "local_file": set.musicFile, "looping": true, "restart_on_activate": true}
+}
+
+func windowSettings(source, window string) obj {
+	// Priority 2 follows the program even when its title changes. A browser
+	// has many windows, so there the title decides.
+	priority := 2
+	if isBrowser(window) {
+		priority = 1
+	}
+	return obj{kind.windowField: window, "method": 2, "priority": priority, "cursor": true, "client_area": true}
+}
+
+// applySources brings the sources in line with the settings: which windows,
+// camera, chat and alerts, and this app's own address. before is every state
+// OBS may be in: the last one that was applied, and any that failed halfway
+// since. With nil everything is set; otherwise it only touches what the change is about: setting a camera or window
+// again restarts it, and a source hidden in OBS itself has to stay hidden.
+func applySources(c *obsClient, set settings, before []settings, base string) error {
+	input := func(name string, s obj) error {
+		_, err := c.call("SetInputSettings", obj{"inputName": name, "inputSettings": s, "overlay": true})
+		if obsCode(err) == obsNotFound {
+			return nil
+		}
+		return err
+	}
+	changed := func(f func(settings) string) bool {
+		return before == nil || slices.ContainsFunc(before, func(b settings) bool { return f(b) != f(set) })
+	}
+	for scene, page := range pages {
+		if before != nil {
+			break // their address is the app's own
+		}
+		if err := input(overlayName(scene), kind.browserSettings(base+"/overlay/"+page+".html", 1920, 1080)); err != nil {
+			return err
+		}
+	}
+	for _, s := range []string{srcClaude, srcDemo, srcTools, srcGame} {
+		if w := set.windowFor(s); w != "" && changed(func(v settings) string { return v.windowFor(s) }) {
+			if err := input(s, windowSettings(s, w)); err != nil {
+				return err
+			}
+		}
+	}
+	if game := set.windowFor(srcGame); game != "" && changed(func(v settings) string { return v.windowFor(srcGame) }) {
+		if err := input(srcGameSound, obj{kind.soundField: game, "priority": 2}); err != nil {
+			return err
+		}
+	}
+	if set.Camera != "" && changed(func(v settings) string { return v.Camera }) {
+		if err := input(srcCamera, obj{kind.cameraField: set.Camera}); err != nil {
+			return err
+		}
+	}
+	if changed(func(v settings) string { return v.MicDevice }) {
+		if err := input(srcMic, obj{"device_id": set.MicDevice}); err != nil {
+			return err
+		}
+	}
+	if before == nil && set.musicFile != "" {
+		if err := input(srcMusic, musicSettings(set)); err != nil {
+			return err
+		}
+	}
+	if changed(func(v settings) string { return fmt.Sprint(v.MusicVolume) }) {
+		if err := setMusicVolume(c, set); err != nil && obsCode(err) != obsNotFound {
+			return err
+		}
+	}
+	for _, s := range []string{srcChat, srcAlerts} {
+		if !changed(func(v settings) string { return v.widgetURL(s) }) {
+			continue
+		}
+		size := widgetSize[s]
+		if err := input(s, kind.browserSettings(set.widgetURL(s), size[0], size[1])); err != nil {
+			return err
+		}
+	}
+	for scene, places := range layout {
+		for _, p := range places {
+			show, known := set.shows(p.source)
+			if !known {
+				continue
+			}
+			if !changed(func(v settings) string { on, _ := v.shows(p.source); return fmt.Sprint(on) }) {
+				continue
+			}
+			got, err := c.call("GetSceneItemId", obj{"sceneName": scene, "sourceName": p.source})
+			if obsCode(err) == obsNotFound {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if _, err = c.call("SetSceneItemEnabled", obj{"sceneName": scene, "sceneItemId": got["sceneItemId"], "sceneItemEnabled": show}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// shows says whether a source has something to show. known is false for the
+// app's own pages, which always do.
+func (s settings) shows(source string) (show, known bool) {
+	switch source {
+	case srcCamera:
+		return s.Camera != "" && s.CameraOn, true
+	case srcClaude, srcDemo, srcTools, srcGame:
+		return s.windowFor(source) != "", true
+	case srcMusic:
+		return s.Music, true
+	case srcGameSound:
+		return s.windowFor(srcGame) != "", true
+	case srcChat, srcAlerts:
+		return s.widgetURL(source) != "", true
+	}
+	return true, false
+}
+
+type choice struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// choices lists what OBS offers for a source's setting: open windows, cameras.
+func choices(c *obsClient, source, field string) ([]choice, error) {
+	got, err := c.call("GetInputPropertiesListPropertyItems", obj{"inputName": source, "propertyName": field})
+	if err != nil {
+		return nil, err
+	}
+	out := []choice{}
+	rows, _ := got["propertyItems"].([]any)
+	for _, r := range rows {
+		o, _ := r.(map[string]any)
+		v := str(o, "itemValue")
+		if v != "" && o["itemEnabled"] != false {
+			out = append(out, choice{str(o, "itemName"), v})
+		}
+	}
+	return out, nil
+}
