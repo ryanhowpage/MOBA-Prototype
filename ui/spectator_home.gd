@@ -4,7 +4,8 @@ extends Control
 ## played on this channel's server, with Watch Live, and every replay on this
 ## computer or shared by the server, with Play. Watching opens the normal
 ## spectator view (ui/spectator_hud.gd); leaving one comes back here. Between a
-## tournament's matches it can fill the screen with the standings.
+## tournament's matches it can fill the screen with the standings. The Delta Cup
+## button swaps the lists for the Cup's own page (ui/cup_page.gd).
 
 const DIRECTORY_PORT := 7780
 const REFRESH_SECONDS := 5.0
@@ -24,6 +25,8 @@ static var replay_host := MainMenu.BETA_SERVER if BuildChannel.is_dev() else ""
 static var replay_port := MainMenu.BETA_SERVER_PORT
 ## What each replay file says about itself, by path and size.
 static var _summaries := {}
+## Leaving a match comes back to the page it was opened from.
+static var _on_cup := false
 
 var _net: DedicatedServer
 var _http := HTTPRequest.new()
@@ -40,10 +43,12 @@ var _obs_on: Button
 var _obs_set_up: Button
 var _feed: EventFeed
 var _feed_note := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
-var _feed_row: Control
-var _feed_address := LineEdit.new()
 var _feed_show: Button
 var _standings: StandingsBoard
+var _cup: CupPage
+var _cup_button: Button
+## What the Delta Cup page stands in for.
+var _home_panels: Array[Control] = []
 var _by_address: Control
 var _address := LineEdit.new()
 var _password := LineEdit.new()
@@ -170,15 +175,19 @@ func _build() -> void:
 	_feed_show = _button("Show Standings", _show_standings.bind(true))
 	var event := _panel("Tournament Page", _feed_note, _feed_show)
 	_feed_show.add_sibling(_button("Change Address", func() -> void:
-		_feed_row.visible = not _feed_row.visible
-		if _feed_row.visible:
-			_feed_address.grab_focus()))
-	_feed_row = _feed_address_row()
-	event.add_child(_feed_row)
+		_show_cup(true)
+		_cup.set_up(true)))
 	var explain := HowItWorks.instance(get_tree()).menu()
 	explain.tooltip_text = "Full-screen graphics that explain the game. F5 to F8 bring them up in the draft and the match too."
 	_feed_show.add_sibling(explain)
 	page.add_child(event.get_meta("panel"))
+	_home_panels.assign([live, replays, obs, event].map(func(c: Control) -> Control: return c.get_meta("panel")))
+	_cup = CupPage.new(_feed)
+	_cup.watch.connect(func(to: Dictionary, title: String) -> void: _watch(to.host, int(to.port), title, str(to.password)))
+	_cup.standings.connect(_show_standings.bind(true))
+	_cup.said.connect(_say)
+	page.add_child(_cup)
+	_show_cup(_on_cup)
 	_feed.changed.connect(_show_feed)
 	_show_feed()
 	_standings = StandingsBoard.new()
@@ -197,6 +206,7 @@ func _build() -> void:
 	foot.add_child(_status)
 	_cancel = _button("Cancel", _stop_trying)
 	_cancel.hide()
+	_cup.redrawn.connect(_show_busy)
 	foot.add_child(_cancel)
 	foot.add_child(DarkRelay.label("Patch %s · Protocol %d" % [BuildInfo.patch(), DedicatedServer.PROTOCOL_VERSION],
 		DarkRelay.FS_SMALL, DarkRelay.TEXT_3))
@@ -204,26 +214,13 @@ func _build() -> void:
 	add_child(_standings)
 
 
-func _feed_address_row() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", DarkRelay.SP_2)
-	_feed_address.placeholder_text = "The Bracket Page's Address"
-	_feed_address.text = _feed.address
-	_feed_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_feed_address.text_submitted.connect(func(_text: String) -> void: _use_feed())
-	row.add_child(_feed_address)
-	row.add_child(_button("Use This Page", _use_feed))
-	row.hide()
-	return row
-
-
-func _use_feed() -> void:
-	if not _feed.set_address(_feed_address.text):
-		_say("That isn't a web address. It looks like bracket.example.org.", true)
-		return
-	_say("")
-	_feed_address.text = _feed.address
-	_feed_row.hide()
+## Swaps between the lists and the Delta Cup page.
+func _show_cup(on: bool) -> void:
+	_on_cup = on
+	_cup.visible = on
+	for panel in _home_panels:
+		panel.visible = not on
+	_cup_button.text = "Home" if on else "Delta Cup"
 
 
 func _show_feed() -> void:
@@ -271,7 +268,8 @@ func _header() -> Control:
 	var who := AccountSession.display_name()
 	if who != "":
 		row.add_child(DarkRelay.label(who, DarkRelay.FS_BODY))
-	for b in [_button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
+	_cup_button = _button("Delta Cup", func() -> void: _show_cup(not _on_cup))
+	for b in [_cup_button, _button("Settings", Audio.open_settings), _button("Quit", get_tree().quit)]:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	return row
@@ -448,7 +446,7 @@ func is_busy() -> bool:
 
 func _show_busy() -> void:
 	_cancel.visible = is_busy()
-	for list in [_matches, _replays]:
+	for list in [_matches, _replays, _cup.rows]:
 		for b in list.find_children("*", "Button", true, false):
 			b.disabled = is_busy() or not b.get_meta("ready", true)
 
