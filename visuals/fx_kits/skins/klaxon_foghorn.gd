@@ -160,9 +160,12 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## One wet gurgle. The body is still falling (the model's own death).
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Sea.pool(root, WATER, 1.7 * sc, VoyagerMoments.BODY_GONE + 1.4, {"thick": 0.45, "spread": 1.2})
+	Sea.pool(root, WATER, 1.7 * sc, Finds.AFTER + 1.2, {"thick": 0.45, "spread": 1.2})
 	Sea.bubbles(root, WATER[2], 10, 0.6 * sc, 1.6 * sc, 1.1)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 1.2, func() -> void:
+		SkinKit.painting = null
+		Sea.splash(root, WATER, Vector3(0, 0.1, 0), 1.2 * sc, 18))
+	MomentKit.later(root, Finds.AFTER, func() -> void:
 		SkinKit.painting = null
 		_kelp(root, 6, 0.55 * sc, 0.8 * sc, 1.1, 0.0, 0.5)
 		Sea.bubbles(root, WATER[2], 12, 0.8 * sc, 1.2 * sc, 1.0)

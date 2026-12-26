@@ -5,6 +5,9 @@ extends RefCounted
 ## on the deck and faces +Z. Presentation only.
 
 const Sea := preload("res://visuals/fx_kits/skins/sea.gd")
+## When what comes after a death may start: a skin's own death is still in view
+## until 1.75 s, longer than VoyagerMoments.BODY_GONE.
+const AFTER := 1.55
 const BONE_LOW := Color("A88A5C")
 const BONE_HIGH := Color("FFF6E0")
 

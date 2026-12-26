@@ -79,7 +79,7 @@ def far_roar(r):
 
 @sound(NAME + "fall", "land")
 def pile(r):
-    # A creak, and the lot comes down at 0.65 s; the skull lands on top at 1.15 s, and the label beside it.
+    # A creak, and the lot comes down at 0.82 s; the skull lands on top at 1.02 s, and the label beside it at 1.41 s.
     heap = mix(slab(r, 1.2, 0.6), rattle(r, 0.6, [(0, 120), (0.6, 10)], 760) * 1.1, dust(r, 0.7) * 0.6)
     skull = mix(bone(r, 300, 0.25, 2.8), thud(0.2, 135, 56, 0.06), at(clack(r, 1.1, 0.2), 0.09) * 0.5)
-    return cut(room(r, mix(creak(r, 0.65, 56, 120, [(0, 0.2), (0.6, 1), (0.65, 0)]), rattle(r, 0.6, 16, 1000) * 0.5, at(heap, 0.65) * 1.3, at(skull, 1.15) * 0.8, at(tag(r), 1.6) * 0.9), "deck"), 1.95, 0.2)
+    return cut(room(r, mix(creak(r, 0.65, 56, 120, [(0, 0.2), (0.6, 1), (0.65, 0)]), rattle(r, 0.6, 16, 1000) * 0.5, at(heap, 0.82) * 1.3, at(skull, 1.02) * 1.1, at(tag(r), 1.41) * 0.9), "deck"), 1.95, 0.2)
