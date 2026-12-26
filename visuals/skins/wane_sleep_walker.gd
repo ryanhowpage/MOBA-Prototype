@@ -7,4 +7,3 @@ func _init() -> void:
 	tones = ["C8C0FF", "FFC86A"]
 	moments = ["beam", "launch", "ascend"]
 	stuff = ["fire", "drop"]
-	body_fx = {}
