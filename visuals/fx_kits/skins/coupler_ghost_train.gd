@@ -242,9 +242,11 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	CouplerFx.steam(root, 8, 0.5 * sc, 0.7 * sc, 1.2, 0.5, 1.0)
 	Works.sparks(root, Vector3(0, 0.1, 0), Vector3.UP, 14, 3.0, RUSTY)
+	# The boiler comes down on the buffers. His windows and lamp go out by themselves.
+	Works.later(root, 0.86, SKIN, func() -> void:
+		CouplerFx.steam(root, 7, 0.6 * sc, 0.6 * sc, 1.0, 0.5, 1.0)
+		Works.sparks(root, Vector3(0, 0.1, 0), Vector3.UP, 10, 2.6, RUSTY))
 	Works.later(root, VoyagerMoments.BODY_GONE, SKIN, func() -> void:
 		CouplerFx.steam(root, 14, 0.7 * sc, 1.0 * sc, 2.0, 0.6, 1.0)
-		CouplerFx.smoke(root, Vector3(0, 0.6, 0), 7, 0.8 * sc)
-		OrbFx.hang(root, OrbFx.SUN, StrandFx.tint(Color(PALE_LIGHT)), [[Vector3(-0.35, 0.5, 0.1) * sc, 0.10, 0.0], [Vector3(0.05, 0.6, -0.1) * sc, 0.10, 0.16], [Vector3(0.4, 0.5, 0.05) * sc, 0.10, 0.32]], 1.2, {"reach": 3.0, "power": 0.7}) \
-				.create_tween().tween_property(root.get_child(-1), "position:y", 1.6, 1.2).set_ease(Tween.EASE_IN))
+		CouplerFx.smoke(root, Vector3(0, 0.6, 0), 7, 0.8 * sc))
 	return true

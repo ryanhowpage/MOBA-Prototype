@@ -247,7 +247,8 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 ## On its back: two kicks raise two puffs, then dust settles over the shell.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	for beat: float in [0.85, 1.1]:
+	# On its back at 0.74 s, and the first kick; the second goes with it.
+	for beat: float in [0.74, 1.03]:
 		Works.later(root, beat, SKIN, func() -> void:
 			_dust(root, PuffFx.ring(5, 0.7 * sc, 0.45 * sc, 1.0, 0.5), 0.6, 0.5))
 	Works.later(root, VoyagerMoments.BODY_GONE, SKIN, func() -> void:

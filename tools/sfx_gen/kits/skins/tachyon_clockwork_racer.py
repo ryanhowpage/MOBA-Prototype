@@ -75,7 +75,8 @@ def causality_loop(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # A spring pops out, the ticking drags, she tips over at 1.0 s, and one last tick comes late.
-    down = ticks(r, beats(0.05, 0.95, 0.07, 0.24), 2300, 0.8)
+    # A spring pops out, the ticking drags, stops on one leg at 0.9 s, she
+    # topples onto her side at 1.32 s, and the key gives one last tick.
+    down = ticks(r, beats(0.05, 0.9, 0.07, 0.24), 2300, 0.8)
     drop = mix(thud(0.4, 130, 48, 0.1), strike(r, "plate", 210, 0.4, 0.7, 0.35) * 0.7, cog(r, 700))
-    return room(r, mix(sproing(r, 230, 0.8) * 0.55, pop(r, 0.6) * 0.2, whirr(r, 0.9, glide(0.9, 110, 18), [(0, 0.8), (0.9, 0.1)]) * 0.5, down, at(drop, 1.0) * 1.7, at(spill(r, 0.6, 7), 1.04) * 0.55, at(tick(r, 1500), 1.72) * 0.5), "deck", 0.18)
+    return room(r, mix(sproing(r, 230, 0.8) * 0.55, pop(r, 0.6) * 0.2, whirr(r, 0.9, glide(0.9, 110, 18), [(0, 0.8), (0.9, 0.1)]) * 0.5, down, at(tick(r, 5200), 0.36) * 0.3, at(groan(r, 0.36, 62, 0.5, None, (420, 900, 1700)), 0.96) * 0.25, at(drop, 1.32) * 1.7, at(spill(r, 0.6, 7), 1.36) * 0.55, at(tick(r, 1500), 1.58) * 0.5), "deck", 0.18)

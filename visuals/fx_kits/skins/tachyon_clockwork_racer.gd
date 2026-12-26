@@ -146,7 +146,8 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	Works.sparks(root, Vector3(0, 1.0 * sc, -0.2), Vector3.BACK * -1.0 + Vector3.UP, 10, 3.0)
 	Works.later(root, VoyagerMoments.BODY_GONE, SKIN, func() -> void:
 		PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(10, 0.5 * sc, 0.7, 1.4, 0.6), 0.9, 0.5)
-		Works.toss(root, Works.spring(Works.STEEL, 5.0), 4, Vector3(0, 0.4, 0), 1.4, 4.6, 0.34 * sc, 1.0)
+		# Her one spring is already out on the floor: only her gears are left.
+		Works.toss(root, Works.cog(Works.STEEL, 8, 3), 4, Vector3(0, 0.4, 0), 1.4, 4.6, 0.24 * sc, 1.0)
 		PropFx.play(root, Works.cog(Works.GOLD, 10, 4), 5, 1.3, 5.0, func(i: int, t: float) -> Transform3D:
 			# Each rolls out on its rim, slows, and falls over.
 			var a := TAU * i / 5.0 + 0.4
