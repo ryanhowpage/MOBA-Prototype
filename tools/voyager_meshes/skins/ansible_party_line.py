@@ -8,3 +8,4 @@ def build(b):
     s.body()
     s.draft()
     s.bring("torso")
+    s.band("head", (0, .165, 0), .238, thick=.022)

@@ -41,4 +41,4 @@ static func _crown(st: SurfaceTool, at: Vector3, r: float, salt: int) -> void:
 		var a := i * 2.4 + salt
 		var way := Vector3(cos(a) * sqrt(maxf(0.0, 1.0 - h * h)), h, sin(a) * sqrt(maxf(0.0, 1.0 - h * h)))
 		var side := way.cross(Vector3(0.3, 0.9, 0.1)).normalized()
-		Wild.leaf(st, Transform3D(Basis(side, way, side.cross(way)), at), r * 1.05, r * 0.7, Color("3E8A30", 0), Color("B4EC62", 0), 0.3)
+		Wild.leaf(st, Transform3D(Basis(side, way, side.cross(way)), at), r * 1.05, r * 0.7, Color("5A8A30", 0), Color("B4EC62", 0), 0.3)
