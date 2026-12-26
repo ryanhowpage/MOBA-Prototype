@@ -256,7 +256,7 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 	minion_siege = best_n == 0
 	var keep := []
 	for c in split_answerers:
-		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6:
+		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6 and c.carried_cell == null:
 			keep.append(c)
 	var want := clampi(best_n, 1, 2)
 	if minion_siege and keep.size() > want:
@@ -269,7 +269,7 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 	var cands := []
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or not c.alive or split_answerers.has(c):
+		if c == null or not is_instance_valid(c) or not c.alive or split_answerers.has(c) or c.carried_cell != null:
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp:
 			continue
@@ -647,7 +647,7 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 		var c = b.champ
 		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c) or wave_covers.has(c):
 			continue
-		if c.hp < c.max_hp * tune.squad_min_hp:
+		if c.hp < c.max_hp * tune.squad_min_hp or c.carried_cell != null:
 			continue
 		if _jungler_stays(b, tune):
 			continue
@@ -683,7 +683,7 @@ func has_wave(c, radius: float) -> bool:
 
 
 func _can_farm(c) -> bool:
-	return is_instance_valid(c) and c.alive and c.hp >= c.max_hp * 0.5
+	return is_instance_valid(c) and c.alive and c.carried_cell == null and c.hp >= c.max_hp * 0.5
 
 
 func _cover_allowed(tune: BotTuning) -> bool:
@@ -812,7 +812,7 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 		var c = b.champ
 		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune) or answers_split(c):
 			continue
-		if c.hp >= c.max_hp * tune.squad_min_hp \
+		if c.hp >= c.max_hp * tune.squad_min_hp and c.carried_cell == null \
 				and Game.flat_dist(c.global_position, pos) <= tune.help_range:
 			squad.append(c)
 

@@ -47,9 +47,9 @@ static func build(id: String, team_color: Color) -> Node3D:
 		"supply_pod":
 			return supply_pod(team_color)
 		"power_cell":
-			return relay_cell("power", TeamCells.COL_POWER)
+			return relay_cell("power", RelayCell.COL_POWER)
 		"signal_cell":
-			return relay_cell("signal", TeamCells.COL_SIGNAL)
+			return relay_cell("signal", RelayCell.COL_SIGNAL)
 		"repair_node":
 			return repair_node(RepairNode.PAD_COL)
 		"salvage_crate":
@@ -157,7 +157,7 @@ static func signal_beacon(team_color: Color) -> Node3D:
 	_part(root, "Foot", PropLook.cyl(0.42, 0.5, 0.22, 6), trim, Vector3(0, 0.11, 0)).set_meta("sharp", true)
 	_part(root, "Mast", PropLook.cyl(0.08, 0.26, 2.2), _paint("signal_beacon"), Vector3(0, 1.3, 0))
 	_part(root, "Team", PropLook.cyl(0.3, 0.3, 0.16), PropLook.team_light(team_color), Vector3(0, 0.5, 0))
-	_part(root, "Lamp", PropLook.ball(0.2), PropLook.light(TeamCells.COL_SIGNAL, ArtDirection.CORE_ENERGY), Vector3(0, 2.52, 0))
+	_part(root, "Lamp", PropLook.ball(0.2), PropLook.light(RelayCell.COL_SIGNAL, ArtDirection.CORE_ENERGY), Vector3(0, 2.52, 0))
 	_part(root, "Cap", PropLook.cyl(0.26, 0.18, 0.1), trim, Vector3(0, 2.86, 0))
 	_detail(root)
 	for k in 4:
