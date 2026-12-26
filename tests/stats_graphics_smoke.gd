@@ -144,7 +144,11 @@ func _voyager_stats(how: HowItWorks) -> void:
 		{"name": "A", "picks": 2.0, "wins": 1.0, "bans": 1.0, "kills": 5.0, "deaths": 2.0, "assists": 8.0, "damage": 3000.0}]})[0]
 	_check([one.seen, one.picked, one.banned, one.won, one.kda, one.damage] == [0.75, 0.5, 0.25, 0.5, [2.5, 1.0, 4.0], 1500], "shares and averages add up")
 	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 200, [], '{"games": 1, "voyagers": [{"name": 5}]}'.to_utf8_buffer())
-	_check(feed.voyagers.is_empty(), "a broken page is dropped")
+	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 502, [], [])
+	feed._on_voyagers(HTTPRequest.RESULT_TIMEOUT, 0, [], [])
+	_check(feed.voyagers.get("games") == 48.0 and how.problem(HowItWorks.VOYAGERS) == "", "a hiccup or a broken page keeps the last numbers up")
+	feed._on_voyagers(HTTPRequest.RESULT_SUCCESS, 404, [], [])
+	_check(feed.voyagers.is_empty(), "a service without the page clears them")
 	await _draw(how._voyagers, "voyagers_none")
 	how.press("")
 	_check(not how._voyagers.visible, "and goes away")

@@ -389,7 +389,11 @@ class Bracket:
                 if key not in self.voyager_games:
                     try:
                         self.voyager_games[key] = self.voyager_game(read_json((self.results / key).read_bytes()))
-                    except (Error, OSError, ValueError, TypeError, KeyError, AttributeError):
+                    except OSError:
+                        # Only for now: the next request reads it again.
+                        LOG.warning("Can't read %s for Voyager stats", key)
+                        continue
+                    except (Error, ValueError, TypeError, KeyError, AttributeError):
                         LOG.warning("No Voyager stats in %s", key)
                         self.voyager_games[key] = {}
                 rows = self.voyager_games[key]
