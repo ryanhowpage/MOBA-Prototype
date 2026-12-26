@@ -29,8 +29,6 @@ var badge := ""
 var glyph := ""
 ## Input action that picks this card; its live key shows top right.
 var action := ""
-## Draws the green edge and Recommended tag (core/recommended.gd).
-var recommended := false
 ## Times it was taken already ("x2" by the key); 0 shows nothing.
 var count := 0
 
@@ -102,14 +100,6 @@ func _draw() -> void:
 		var w := name_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, BODY_SIZE).x
 		draw_string(name_font, Vector2(right - w, y + name_h / 2.0 + 5.0), n, HORIZONTAL_ALIGNMENT_LEFT, -1, BODY_SIZE, Color(DarkRelay.GOLD, alpha))
 		right -= w + 8.0
-	if recommended:
-		var tag_font := DarkRelay.ui_font(700)
-		var tag_w := tag_font.get_string_size("Recommended", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_MICRO).x + 12.0
-		var tag := Rect2(right - tag_w, y + name_h / 2.0 - 8.0, tag_w, 16)
-		draw_rect(tag, DarkRelay.GOOD)
-		draw_string(tag_font, tag.position + Vector2(6, 12), "Recommended", HORIZONTAL_ALIGNMENT_LEFT, -1, DarkRelay.FS_MICRO, DarkRelay.VOID)
-		right -= tag_w + 8.0
-		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), DarkRelay.GOOD, false, 2.0)
 	# Name, shrunk if the key leaves too little room, then what it does.
 	var fs := NAME_SIZE
 	while fs > DarkRelay.FS_MICRO and name_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > right - x:

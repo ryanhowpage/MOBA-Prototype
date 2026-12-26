@@ -220,8 +220,6 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 8)
 	add_child(root)
-	if FirstMatches.hides("shop"):
-		_show_simple(root)
 
 	# Header: title, fountain status, gold, close.
 	var header := HBoxContainer.new()
@@ -331,23 +329,6 @@ func _ready() -> void:
 
 func toggle() -> void:
 	visible = not visible
-
-
-## A new player's first match: the simple view in front of the full shop.
-func _show_simple(root: Control) -> void:
-	var simple := SimpleShop.new()
-	simple.shop = self
-	root.hide()
-	add_child.call_deferred(simple)
-	simple.full_shop_pressed.connect(func() -> void:
-		simple.queue_free()
-		root.show()
-		_refresh())
-
-
-## The recommended build on show, or {} when the Voyager has none.
-func shown_path() -> Dictionary:
-	return _rec_paths[_rec_index] if _rec_index < _rec_paths.size() else {}
 
 
 # ------------------------------------------------------------- resizing
