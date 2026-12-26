@@ -14,7 +14,7 @@ def export(model, path):
     if [type(layer) for layer in layers] != [torch.nn.Linear, torch.nn.ReLU] * 2 + [torch.nn.Linear]:
         raise ValueError("Expected a two-hidden-layer ReLU actor")
     width = len(model.lane_schema["obs_names"])
-    if [layer.out_features for layer in layers[::2]] != [64, 32, len(model.lane_schema["actions"])]:
+    if layers[-1].out_features != len(model.lane_schema["actions"]):
         raise ValueError("Unexpected actor dimensions")
     if layers[0].in_features != width or model.observation_space.shape != (width,):
         raise ValueError("Unexpected observation count")

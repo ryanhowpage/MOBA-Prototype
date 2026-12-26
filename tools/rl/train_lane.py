@@ -18,13 +18,13 @@ from lane_env import Falling, LaneEnv, ROOT, exit_with, hold_port
 
 
 def make_policy(env, seed, log_dir=None, gamma=0.99, gae_lambda=0.95,
-                lr=1e-4, lr_end=None, rollout=500, batch=250):
+                lr=1e-4, lr_end=None, rollout=500, batch=250, net=(64, 32)):
     # Small batches with no limit on policy change killed every unit in the actor's
     # second layer during the 5M run of 2026-12-21, so it stopped reading the game.
     return PPO("MlpPolicy", env, device="cpu", n_steps=rollout, batch_size=batch, seed=seed,
                learning_rate=lr if lr_end is None else Falling(lr, lr_end), target_kl=0.03, gamma=gamma, gae_lambda=gae_lambda,
                tensorboard_log=log_dir, verbose=1,
-               policy_kwargs={"net_arch": [64, 32], "activation_fn": torch.nn.ReLU})
+               policy_kwargs={"net_arch": list(net), "activation_fn": torch.nn.ReLU})
 
 
 NEW_ACTION_LIKE = "last_hit"
@@ -73,11 +73,15 @@ def initialize_policy(model, path):
             if index == 0:
                 weights = weights / actor["std"][:, None]
                 bias = bias - actor["mean"] @ weights
-                layer.weight.zero_()
-                layer.weight[:, columns] = torch.as_tensor(weights.T, dtype=layer.weight.dtype)
-            else:
-                layer.weight.copy_(torch.as_tensor(weights.T))
-            layer.bias.copy_(torch.as_tensor(bias))
+            units = len(bias)
+            if units > layer.out_features:
+                raise ValueError("--net can't be smaller than the initial policy")
+            # Units the initial policy lacks keep their random inputs, but nothing it had
+            # listens to them yet. The larger network starts out playing the same.
+            layer.weight[:units] = 0
+            layer.weight[:units, columns] = torch.as_tensor(weights.T, dtype=layer.weight.dtype)
+            layer.bias[:units] = torch.as_tensor(bias, dtype=layer.bias.dtype)
+            columns = list(range(units))
 
 
 def actor_layers(model):
@@ -239,6 +243,8 @@ def main():
     parser.add_argument("--lr-end", type=float, help="Lower the learning rate evenly to this by the last step")
     parser.add_argument("--rollout", type=int, default=500, help="Steps per worker between updates")
     parser.add_argument("--batch", type=int, default=250, help="Steps per gradient step")
+    parser.add_argument("--net", type=int, nargs=2, default=(64, 32), metavar="UNITS",
+                        help="Hidden units per layer. A JSON --init with fewer keeps its play and grows")
     parser.add_argument("--episode-minutes", type=float, default=10.)
     parser.add_argument("--steps", type=int, default=100_000)
     parser.add_argument("--warmup", type=int, default=10_000)
@@ -267,6 +273,8 @@ def main():
         parser.error("--gamma must be between 0 and 1")
     if min(args.lr, args.rollout) <= 0 or (args.lr_end or 0) < 0 or not 1 < args.batch <= args.rollout * args.envs:
         parser.error("Invalid learning rate, rollout or batch size")
+    if min(args.net) < 1:
+        parser.error("--net needs at least one unit per layer")
     if args.focus and (args.matchup or any(not any(pair.split(",")[side] in args.focus for pair in args.matchups)
                                            for side in (0, 1))):
         parser.error("--focus needs --matchups that hold its Voyagers on both sides")
@@ -293,7 +301,7 @@ def main():
         schema = env.get_attr("schema")[0]
         if model is None:
             model = make_policy(env, args.seed, str(directory), args.gamma, args.gae_lambda,
-                                args.lr, args.lr_end, args.rollout, args.batch)
+                                args.lr, args.lr_end, args.rollout, args.batch, args.net)
             model.lane_schema = schema
             if args.init:
                 initialize_policy(model, args.init)

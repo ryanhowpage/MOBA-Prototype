@@ -1,10 +1,5 @@
 [
-	{"name": "steady", "reward": {"own_tower": -0.002}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500}},
-	{"name": "steady-again", "reward": {"own_tower": -0.002}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500}},
-	{"name": "steady-safe", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500}},
-	{"name": "steady-safe-again", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500}},
-	{"name": "falling", "reward": {"own_tower": -0.002}, "args": {"lr-end": 1e-06}},
-	{"name": "rollout", "reward": {"own_tower": -0.002}, "args": {"rollout": 2000, "batch": 500}},
-	{"name": "steady-rule", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500, "rule-share": 0.9}},
-	{"name": "steady-long", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500, "steps": 6000000}}
+	{"name": "wide", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500, "steps": 6000000, "net": [128, 64]}},
+	{"name": "wide-again", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500, "steps": 6000000, "net": [128, 64]}},
+	{"name": "wider", "reward": {"own_tower": -0.002, "cs": 0.5, "death": -5.0}, "args": {"lr": 0.0003, "lr-end": 1e-05, "rollout": 2000, "batch": 500, "steps": 6000000, "net": [256, 128]}}
 ]

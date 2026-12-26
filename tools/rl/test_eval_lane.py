@@ -134,6 +134,45 @@ class EvaluationTests(unittest.TestCase):
         self.assertAlmostEqual((new[1] - new[0]).item(), (old[1] - old[0]).item(), places=5)
         self.assertAlmostEqual((new[2] - new[1]).item(), -2., places=5)
 
+    def test_initialize_larger_network(self):
+        import gymnasium as gym
+        import numpy as np
+        import torch
+        from export_lane_policy import export
+        from train_lane import initialize_policy, make_policy
+
+        def model_for(names, actions, net):
+            env = gym.Env()
+            env.observation_space = gym.spaces.Box(-1., 1., (len(names),), np.float32)
+            env.action_space = gym.spaces.Discrete(len(actions))
+            model = make_policy(env, 5, net=net)
+            model.lane_schema = dict(obs_names=names, actions=actions)
+            return model
+
+        names, actions = ["x", "y", "z"], ["hold", "last_hit"]
+        source = model_for(names, actions, (64, 32))
+        torch.nn.init.normal_(source.policy.action_net.weight)
+        target = model_for(["x", "new", "y", "z"], actions, (128, 48))
+        obs = torch.rand(200, 3) * 2 - 1
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "small.json"
+            export(source, path)
+            initialize_policy(target, path)
+            export(target, Path(directory) / "large.json")
+            large = ev.load_actor((Path(directory) / "large.json").read_bytes())
+            initialize_policy(model_for(["x", "new", "y", "z"], actions, (128, 48)), Path(directory) / "large.json")
+            with self.assertRaisesRegex(ValueError, "smaller"):
+                initialize_policy(model_for(["x", "new", "y", "z"], actions, (64, 32)), Path(directory) / "large.json")
+        self.assertEqual([len(layer["b"]) for layer in large["layers"]], [128, 48, 2])
+        wide = torch.cat([obs[:, :1], torch.rand(200, 1), obs[:, 1:]], 1)
+        probs = target.policy.get_distribution(wide).distribution.probs
+        torch.testing.assert_close(probs, source.policy.get_distribution(obs).distribution.probs)
+        # The new units of both layers can learn at once.
+        torch.log(probs[:, 0]).sum().backward()
+        first, second, last = [*target.policy.mlp_extractor.policy_net[::2], target.policy.action_net]
+        self.assertGreater(float(second.weight.grad[:32, 64:].abs().sum()), 0)
+        self.assertGreater(float(last.weight.grad[:, 32:].abs().sum()), 0)
+
     def test_falling_learning_rate(self):
         import gymnasium as gym
         import numpy as np
