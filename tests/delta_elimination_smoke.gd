@@ -185,4 +185,6 @@ func _run() -> void:
 	Game.eliminated = []
 	Game.refresh_lanes()
 	_check(Game.side_lane() == null and Game.lanes == Game.map_info["lanes"], "a replay that rewinds past the knockout gets the three lanes back")
+	Game.set_eliminated_from_server([Game.TEAM_RED])
+	_check(Game.side_lane() != null and Game.side_lane().has_team(Game.TEAM_BLUE) and not Game.side_lane().has_team(Game.TEAM_RED), "an online client joins the lanes from the server's list")
 	_check(Game.game_over and won[0] == Game.TEAM_GREEN, "green wins once blue's core falls too (winner %d)" % won[0])
