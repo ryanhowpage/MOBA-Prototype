@@ -70,8 +70,11 @@ def crate_open(r, form):
 
 @each("fall", "land", 1, (1,))
 def fall(r, form):
-    # Every light goes red, a console at a time; he lands at 0.97 s, one last beep, and the room is quiet.
-    alarm = mix(*[at(tone(np.full(n_of(0.1), 740.0 if i % 2 else 620.0)) * bell(0.1, 0.3, 0.5) * 0.4, 0.13 * i) for i in range(6)])
-    off = mix(*[at(key(r, 900 - 60 * i), 0.1 + 0.09 * i) * 0.6 for i in range(6 + form)])
-    body = mix(thump(0.35, 118, 48, 0.09) * 1.3, cloth(r, 0.3, 1.2), strike(r, "plate", 330, 0.2, 0.6, 0.3) * 0.6)
-    return cut(room(r, mix(alarm * 0.6, off * 0.7, crackle(r, 0.8, 200, [(0, 0.8), (0.5, 0.5), (0.8, 0)]) * 0.5, rocket(r, 0.9, 0.25 * form, [(0, 1), (0.9, 0)]), at(crate(r, 1.0, 0.35), 0.68) * 0.6, at(body, 0.96) * 2.0, at(quindar(r, True, 0.16), 1.35) * 0.45), "deck"), 1.65, 0.15)
+    # A hand to the headset (0.22 s) and no answer; his desk slides in (to 0.77 s), the headset is set
+    # down on it (0.86 s), knees at 1.09 s, folded over it at 1.34 s, the lamp off at 1.57 s. Quiet.
+    alarm = mix(*[at(tone(np.full(n_of(0.1), 740.0 if i % 2 else 620.0)) * bell(0.1, 0.3, 0.5) * 0.4, 0.16 * i) for i in range(8)])
+    off = mix(*[at(key(r, 900 - 60 * i), 0.78 + 0.14 * i) * 0.45 for i in range(5)])
+    slide = mix(whoosh(r, 0.35, 160, 700, 0.7, 1.0, 0.8) * 0.8, at(strike(r, "plate", 210, 0.3, 0.6, 0.35), 0.33) * 0.7)
+    knees = mix(thump(0.25, 130, 58, 0.06), cloth(r, 0.2, 1.0) * 0.7)
+    body = mix(thump(0.35, 118, 48, 0.09) * 1.3, cloth(r, 0.3, 1.2), strike(r, "plate", 300, 0.25, 0.7, 0.35) * 0.7)
+    return cut(room(r, mix(alarm * 0.5, off, at(key(r), 0.2) * 0.7, crackle(r, 0.62, 200, [(0, 0.3), (0.22, 1), (0.62, 0)]) * 0.6, at(slide, 0.42), at(keys(r, 2, 0.03, 1100), 0.85) * 0.45, at(knees, 1.08) * 0.9, at(body, 1.33) * 1.9, at(key(r, 700), 1.56) * 0.9, at(quindar(r, True, 0.14), 1.62) * 0.4), "deck"), 1.88, 0.12)

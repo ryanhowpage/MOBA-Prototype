@@ -102,10 +102,13 @@ def designator_strike(r, form):
 
 @each("fall", "land", 1, (1,))
 def fall(r, form):
-    # The gun powers down, she goes down at 1 s, and the lights go out one after another round the ring.
-    d = 1.5
-    f = line(d, (0, 210), (0.9, 85), (d, 42))
-    down = (lp(tone(f, shape="saw"), 1500) * 0.45 + tone(f * 3.02) * 0.3 + sweep_filter(pink(r, d), f * 5, 2.0) * 0.6) * line(d, (0, 1), (1.0, 0.7), (d, 0))
-    out = mix(*[at(key(r, 1300 * 0.93 ** i), 0.35 + 0.13 * i) * 0.45 for i in range(6 + form)])
+    # She points up (0.25 s) and the gun above powers down; knees at 0.98 s, on her back at 1.28 s,
+    # and the flag, or the cannon, comes down across her at 1.5 s. The lamps go out round the ring.
+    d = 1.4
+    f = line(d, (0, 210), (0.3, 200), (0.98, 85), (d, 42))
+    down = (lp(tone(f, shape="saw"), 1500) * 0.45 + tone(f * 3.02) * 0.3 + sweep_filter(pink(r, d), f * 5, 2.0) * 0.6) * line(d, (0, 0.5), (0.25, 1), (0.98, 0.5), (d, 0))
+    out = mix(*[at(key(r, 1300 * 0.94 ** i), 0.5 + 0.125 * i) * 0.4 for i in range(8)])
+    knees = mix(thud(0.25, 135, 60, 0.06), cloth(r, 0.2, 0.9) * 0.7)
     body = mix(thud(0.4, 126, 48, 0.1) * 1.4, cloth(r, 0.3, 0.9), strike(r, "plate", 240, 0.3, 0.6, 0.35) * 0.7)
-    return cut(room(r, mix(squelch(r, 0.1) * 0.6, down * (0.6 + 0.12 * form), out, at(strike(r, "iron", 340, 0.35, 0.8, 0.4), 0.75) * 0.7, at(body, 1.0) * 1.8), "deck", 0.2), 1.6, 0.2)
+    drop = mix(strike(r, "iron", 340, 0.3, 0.8, 0.4), thud(0.2, 150, 70, 0.05))
+    return cut(room(r, mix(squelch(r, 0.1) * 0.6, down * 0.6, out, at(knees, 0.96) * 0.9, at(body, 1.27) * 1.8, at(drop, 1.49)), "deck", 0.2), 1.78, 0.18)
