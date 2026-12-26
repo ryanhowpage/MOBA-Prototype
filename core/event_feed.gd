@@ -146,10 +146,16 @@ func expect_result() -> void:
 
 
 func _on_page(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if _with_code and result == HTTPRequest.RESULT_SUCCESS and code_no(status):
+	if _with_code and result == HTTPRequest.RESULT_SUCCESS and status == 401:
 		code_refused = true
 		_left = 0.0
 		changed.emit()
+		return
+	if _with_code and result == HTTPRequest.RESULT_SUCCESS and status == 404 and not casting():
+		# A page from before the caster code: show what is public. The code is
+		# kept and tried again next time.
+		_with_code = false
+		_http.request.call_deferred(address + "/v1/event")
 		return
 	var page = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and status == 200 else null
 	if not usable(page):
@@ -178,10 +184,9 @@ static func usable(page: Variant) -> bool:
 			and page.standings.all(func(r: Variant) -> bool: return r is Dictionary and r.has("name") and r.has("points"))
 
 
-## A wrong code (401), too many wrong ones (429), or a tournament page from
-## before the caster code (404).
-static func code_no(status: int) -> bool:
-	return status in [401, 404, 429]
+## Whether the page is read without encryption.
+func in_the_open() -> bool:
+	return address.begins_with("http://")
 
 
 ## Whether the addresses and passwords are coming in.

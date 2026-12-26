@@ -45,7 +45,7 @@ if not shared:
     shared = fresh["LOBBY_EVENT_KEY"] = secrets.token_urlsafe(32)
 if not admin:
     admin = fresh["BRACKET_ADMIN_KEY"] = secrets.token_urlsafe(32)
-if not b.get("CASTER_KEY"):
+if "CASTER_KEY" not in b:  # An empty one is switched off on purpose.
     fresh["CASTER_KEY"] = secrets.token_urlsafe(12)
 data = Path(b.get("BRACKET_DATA", "/var/lib/moba/bracket"))
 if not data.is_absolute():
@@ -57,7 +57,7 @@ if l.get("LOBBY_EVENT_KEY") != shared:
     write(lobby, lt, {"LOBBY_EVENT_KEY": shared})
 if fresh or b.get("LOBBY_EVENT_KEY") != shared:
     write(bracket, bt, {"LOBBY_EVENT_KEY": shared, "BRACKET_ADMIN_KEY": admin,
-                        "CASTER_KEY": b.get("CASTER_KEY") or fresh["CASTER_KEY"]})
+                        "CASTER_KEY": b.get("CASTER_KEY", fresh.get("CASTER_KEY", ""))})
 for name, value in fresh.items():
     print(f"{name}={value}")
 PY

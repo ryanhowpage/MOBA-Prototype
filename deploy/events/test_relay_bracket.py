@@ -326,6 +326,8 @@ class ServiceTest(unittest.TestCase):
         self.http.app = app.Bracket(dict(self.env, CASTER_KEY="cast"))
         self.post("import", dict(self.export, times={"S1R1A": "2027-03-12T18:00:00-05:00"}))
         self.post("times", {"round": 1, "time": "2027-03-12"}, status=400)
+        self.post("times", {"match": "S1R1B", "time": "0027-03-13T15:30:00.000Z"}, status=400)
+        self.post("import", self.export)  # Importing again keeps the planned starts.
         self.post("times", {"match": "S1R1B", "time": "2027-03-13T01:00:00Z"})
         self.post("start", {"match": "S1R1A"})
         page = self.req("/v1/caster/event", key="cast")
@@ -348,7 +350,8 @@ class ServiceTest(unittest.TestCase):
         self.req("/v1/admin/event", key="cast", status=401)
         for _ in range(10):
             self.req("/v1/caster/event", key="wrong", status=401)
-        self.req("/v1/caster/event", key="cast", status=429)
+        self.req("/v1/caster/event", key="wrong", status=429)
+        self.req("/v1/caster/event", key="cast")  # The right code still gets in.
         self.req("/v1/admin/event")
 
     def test_unreadable_retry_and_corrupt_state(self):

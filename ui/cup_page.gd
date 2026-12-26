@@ -87,6 +87,7 @@ func _build_form() -> void:
 	_address.placeholder_text = "The Cup Page's Address"
 	_address.text = _feed.address
 	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_address.text_changed.connect(_on_address_typed)
 	_code.placeholder_text = "Caster Code"
 	_code.text = _feed.code
 	_code.secret = true
@@ -109,6 +110,15 @@ func set_up(on: bool) -> void:
 		_address.text = _feed.address
 		_code.text = _feed.code
 		_address.grab_focus()
+
+
+## The code belongs to the page it was typed for: another page never gets it.
+func _on_address_typed(text: String) -> void:
+	var same := EventFeed.clean_address(text) == _feed.address
+	if not same and _code.text == _feed.code:
+		_code.text = ""
+	elif same and _code.text == "":
+		_code.text = _feed.code
 
 
 func _use() -> void:
@@ -167,7 +177,10 @@ func note() -> String:
 		return "The caster code wasn't accepted. Click Set Up and type it again"
 	if _feed.data.is_empty():
 		return _feed.note
-	var how := "Watch Live needs no password" if _feed.casting() else "Add your caster code in Set Up to watch matches"
+	var how := "Watch Live needs no password" if _feed.casting() \
+			else "Add your caster code in Set Up to watch matches" if _feed.code == "" else "This page isn't giving out matches to casters yet"
+	if _feed.code != "" and _feed.in_the_open():
+		how += " · This address isn't encrypted"
 	return how if _feed.note == TITLE else _feed.note + " · " + how
 
 

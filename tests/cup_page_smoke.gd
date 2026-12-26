@@ -66,6 +66,13 @@ func _run() -> void:
 	feed._on_page(HTTPRequest.RESULT_SUCCESS, 401, [], PackedByteArray())
 	_check(feed.code_refused and cup._note.text.contains("wasn't accepted"), "a wrong code says so and isn't sent again")
 	feed.take(_pages.upper_final_live)
+	cup.set_up(true)
+	cup._address.text = "other.example.org"
+	cup._address.text_changed.emit(cup._address.text)
+	_check(cup._code.text == "", "another page never gets this page's code")
+	cup._address.text = "127.0.0.1:9"
+	cup._address.text_changed.emit(cup._address.text)
+	_check(cup._code.text == "my-code", "going back to the page brings its code back")
 	_check(_picked(cup) == "Play-In And Upper" and cup.rows.find_children("*", "Button", true, false).size() == 4, "the page opens on the round being played")
 	_check(_ready_buttons(cup).is_empty() and not _text(cup.rows).contains("127.0.0.1"), "without a code nothing can be opened, and no address shows")
 
@@ -83,6 +90,11 @@ func _run() -> void:
 	var row := cup.rows.get_child(0)
 	feed.take(page.duplicate(true))
 	_check(cup.rows.get_child(0) == row, "an unchanged page isn't rebuilt")
+	for status in [429, 404, 500]:
+		feed._with_code = true
+		feed._on_page(HTTPRequest.RESULT_SUCCESS, status, [], PackedByteArray())
+	_check(feed.code == "right" and not feed.code_refused and _ready_buttons(cup).size() == 1, "a page that is busy or stumbles doesn't lose the code or Watch Live")
+	feed.take(page.duplicate(true))
 	await _shot("cup-upper.png")
 	cup._pick("Lower Bracket")
 	words = _text(cup.rows)

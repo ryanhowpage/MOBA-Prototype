@@ -54,11 +54,11 @@ def start_time(value):
     """A match's planned start as UTC, from an ISO time that names its zone."""
     try:
         at = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if at.tzinfo is None:
+        if at.tzinfo is None or not 2020 <= at.year <= 2100:  # A mistyped year.
             raise ValueError
         return at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     except (AttributeError, ValueError, OverflowError) as exc:
-        raise Error(400, "A start time needs a date, a time and a time zone") from exc
+        raise Error(400, "A start time needs a date from 2020 to 2100, a time and a time zone") from exc
 
 
 def read_json(raw):
@@ -144,6 +144,11 @@ class Bracket:
         key = self.caster_key if caster else self.key
         # Counted apart, so a caster's typing mistakes can't lock out a referee.
         ip = (ip, caster)
+        right = bool(key) and hmac.compare_digest(header.encode(), ("Bearer " + key).encode())
+        if caster and right:
+            # Behind a proxy everyone shares one address: a stranger's wrong
+            # codes mustn't shut the casters out.
+            return
         with self.auth_lock:
             for addr in list(self.failures):
                 if self.failures[addr][-1] <= moment - 600:
@@ -153,7 +158,7 @@ class Bracket:
                 attempts.popleft()
             if len(attempts) >= 10:
                 raise Error(429, "Too many authentication failures")
-            if not key or not hmac.compare_digest(header.encode(), ("Bearer " + key).encode()):
+            if not right:
                 attempts.append(moment)
                 self.failures[ip] = attempts
                 raise Error(401, "Caster code required" if caster else "Admin authorization required")
@@ -212,7 +217,7 @@ class Bracket:
             raise EventError("Teams export is not final")
         name = require(body, "name")
         teams = require(body, "teams", list)
-        times = require(body, "times", dict) if "times" in body else {}
+        times = require(body, "times", dict) if "times" in body else (self.state or {}).get("times", {})
         self.cup = DeltaCup(teams)
         ids = {m["id"] for m in self.cup.matches()}
         if not set(times) <= ids:
