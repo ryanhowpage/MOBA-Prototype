@@ -163,7 +163,7 @@ func _stand_in(at: Node3D, size: float) -> Node3D:
 	return f
 
 
-## A fairground scoop lifts it out of view.
+## The scoop that caught it (the model's own recall) whisks it out of view.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	Sea.pool(root, WATER, 1.5 * sc, 1.3, {"thick": 0.5, "spread": 0.2})
@@ -171,24 +171,22 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	var scoop := Node3D.new()
 	root.add_child(scoop)
 	var hoop := TorusMesh.new()
-	hoop.inner_radius = 0.72 * sc
-	hoop.outer_radius = 0.84 * sc
-	var pink := DarkRelay.hull_mat(Color("FF9EDB"))
+	hoop.inner_radius = 0.5 * sc
+	hoop.outer_radius = 0.58 * sc
+	var pink := DarkRelay.hull_mat(Color("E23B5A"))
 	AbilityFx._mesh(scoop, hoop, pink, Vector3.ZERO, Vector3.ZERO)
-	AbilityFx._mesh(scoop, Sea.plate(0.76 * sc, 0.015), DarkRelay.hull_mat(Color("F4F8FA")), Vector3.ZERO, Vector3.ZERO)
-	AbilityFx._mesh(scoop, AbilityFx._cyl(0.065 * sc, 1.5 * sc), pink, Vector3(1.5, 0.12, 0) * sc, Vector3(0, 0, 80))
+	AbilityFx._mesh(scoop, Sea.plate(0.53 * sc, 0.015), DarkRelay.hull_mat(Color("F4F8FA")), Vector3.ZERO, Vector3.ZERO)
+	AbilityFx._mesh(scoop, AbilityFx._cyl(0.045 * sc, 1.1 * sc), pink, Vector3(1.08, 0.1, 0) * sc, Vector3(0, 0, 80))
 	var fish := _stand_in(scoop, 1.15 * sc)
 	fish.position = Vector3(0, 0.28 * sc, 0)
 	fish.rotation_degrees = Vector3(0, 35, 78)
 	fish.create_tween().set_loops(6).tween_property(fish, "rotation_degrees:y", 55.0, 0.09).from(20.0)
-	scoop.position = Vector3(0.5, -0.5, 0) * sc
-	scoop.rotation_degrees = Vector3(12, 0, -28)
+	scoop.position = Vector3(0.2, 1.3, 0.2) * sc
+	scoop.rotation_degrees = Vector3(0, 115, 4)
 	var tw := scoop.create_tween()
-	tw.tween_property(scoop, "position", Vector3(0, 0.7, 0) * sc, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(scoop, "rotation_degrees", Vector3(12, 0, 6), 0.26)
 	tw.tween_property(scoop, "position", Vector3(0.6, 11.0, 0) * sc, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	SprayFx.burst(root, MoltenFx.drop(), 12, Vector3(0, 1.2, 0) * sc, 0.5 * sc, 0.4, 0.6, 0.10 * sc, 0.9,
-			{"cold": WATER[1], "hot": WATER[2], "gravity": 9.0, "splat": 1.0, "glow": 0.3, "cool": 0.8, "tumble": 0.0}, Vector3.ZERO, 0.42)
+			{"cold": WATER[1], "hot": WATER[2], "gravity": 9.0, "splat": 1.0, "glow": 0.3, "cool": 0.8, "tumble": 0.0}, Vector3.ZERO, 0.1)
 	return true
 
 

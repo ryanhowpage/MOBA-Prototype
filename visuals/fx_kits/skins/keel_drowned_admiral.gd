@@ -169,81 +169,18 @@ func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
 
 # --------------------------------------------------------- leaving and dying
 
-## His hat, for when it is all that is left: three turned-up sides and a crown.
-func _tricorn(at: Node3D, sc: float) -> Node3D:
-	var hat := Node3D.new()
-	at.add_child(hat)
-	var felt := StandardMaterial3D.new()
-	felt.vertex_color_use_as_albedo = true
-	felt.roughness = 0.7
-	# The turned-up brim is seen from inside too.
-	felt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	AbilityFx._mesh(hat, Sea.brim(), felt, Vector3.ZERO, Vector3.ZERO).scale = Vector3.ONE * 1.15 * sc
-	var ball := SphereMesh.new()
-	ball.radial_segments = 14
-	ball.rings = 6
-	var crown := AbilityFx._mesh(hat, ball, DarkRelay.hull_mat(Color("20405E")), Vector3(0, 0.04, 0) * sc, Vector3.ZERO)
-	crown.scale = Vector3(0.60, 0.50, 0.60) * sc
-	return hat
 
-
-## The water rises to his hat, and then the hat sinks.
+## His hat has just gone under (the model's own recall): the water closes.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	TideFx.wave(root, WATER, 1.5 * sc, 0.7 * sc, 1.9 * sc, 0.62, {"swirl": 1.6, "thick": 0.8})
 	Sea.pool(root, WATER, 1.7 * sc, 1.55, {"thick": 0.75, "spread": 0.3})
-	var hat := _tricorn(root, sc)
-	hat.position = Vector3(0, 1.75, 0) * sc
-	var tw := hat.create_tween()
-	tw.tween_property(hat, "position:y", 0.06 * sc, 0.42).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	hat.create_tween().tween_property(hat, "rotation:y", 1.4, 1.0)
-	tw.tween_property(hat, "position:y", 0.14 * sc, 0.16).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(hat, "rotation:z", 0.28, 0.2)
-	tw.tween_property(hat, "position:y", -0.6 * sc, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	MomentKit.later(root, 0.42, func() -> void:
-		Sea.splash(root, WATER, Vector3(0, 0.1, 0), 0.8 * sc, 14))
-	MomentKit.later(root, 0.95, func() -> void:
+	Sea.splash(root, WATER, Vector3(0, 0.1, 0), 0.8 * sc, 14)
+	MomentKit.later(root, 0.45, func() -> void:
 		Sea.bubbles(root, Color(GHOST[1]), 10, 0.4 * sc, 0.8 * sc, 0.6))
 	return true
 
 
-## A small crab that waits a moment and then walks off sideways.
-func _crab(root: Node3D, sc: float) -> void:
-	var crab := Node3D.new()
-	root.add_child(crab)
-	crab.position = Vector3(0, 0.02, 0.35) * sc
-	var shell := DarkRelay.hull_mat(Color("F0A030"))
-	var dark := DarkRelay.hull_mat(Color("B86A18"))
-	var ball := SphereMesh.new()
-	ball.radial_segments = 12
-	ball.rings = 6
-	var hull := AbilityFx._mesh(crab, ball, shell, Vector3(0, 0.17, 0) * sc, Vector3.ZERO)
-	hull.scale = Vector3(0.52, 0.24, 0.38) * sc
-	var legs := []
-	for s in [-1.0, 1.0]:
-		for i in 3:
-			var leg := Node3D.new()
-			crab.add_child(leg)
-			leg.position = Vector3(0.20 * s, 0.17, -0.10 + 0.10 * i) * sc
-			AbilityFx._mesh(leg, AbilityFx._box(Vector3(0.22, 0.045, 0.05) * sc), dark, Vector3(0.09 * s, 0.0, 0) * sc, Vector3(0, 0, 18.0 * s))
-			AbilityFx._mesh(leg, AbilityFx._box(Vector3(0.045, 0.18, 0.045) * sc), dark, Vector3(0.20 * s, -0.06, 0) * sc, Vector3(0, 0, 12.0 * s))
-			legs.append(leg)
-		var claw := AbilityFx._mesh(crab, ball, shell, Vector3(0.30 * s, 0.24, 0.20) * sc, Vector3(0, -25.0 * s, 0))
-		claw.scale = Vector3(0.17, 0.13, 0.24) * sc
-		AbilityFx._mesh(crab, AbilityFx._cyl(0.018 * sc, 0.12 * sc), dark, Vector3(0.07 * s, 0.31, 0.10) * sc, Vector3.ZERO)
-		var eye := AbilityFx._mesh(crab, ball, DarkRelay.hull_mat(Color("10202A")), Vector3(0.07 * s, 0.38, 0.10) * sc, Vector3.ZERO)
-		eye.scale = Vector3.ONE * 0.075 * sc
-	for i in legs.size():
-		legs[i].create_tween().set_loops(12).tween_property(legs[i], "rotation:y", 0.45, 0.10).from(-0.45).set_delay(0.03 * (i % 3))
-	crab.scale = Vector3.ONE * 0.01
-	var tw := crab.create_tween()
-	tw.tween_property(crab, "scale", Vector3.ONE, 0.14).set_delay(0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.12)
-	tw.tween_property(crab, "position:x", 2.1 * sc, 0.95)
-	tw.parallel().tween_property(crab, "scale", Vector3.ONE * 0.01, 0.2).set_delay(0.78)
-
-
-## The coat empties as seawater, and a small crab leaves.
+## The coat empties as seawater. The small crab that leaves is the model's own.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	for i in 4:
@@ -251,6 +188,5 @@ func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	Sea.pool(root, WATER, 1.75 * sc, VoyagerMoments.BODY_GONE + 1.45, {"thick": 0.5, "spread": 1.3})
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		Sea.splash(root, WATER, Vector3(0, 0.2, 0), 1.3 * sc, 22)
-		Sea.bubbles(root, Color(GHOST[1]), 12, 0.9 * sc, 1.0 * sc, 1.0)
-		_crab(root, sc))
+		Sea.bubbles(root, Color(GHOST[1]), 12, 0.9 * sc, 1.0 * sc, 1.0))
 	return true

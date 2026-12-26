@@ -206,25 +206,12 @@ func landed(root: Node3D, _rec: Dictionary, _u) -> void:
 
 # --------------------------------------------------------- leaving and dying
 
-## A wave rises behind her, curls and takes her with it.
+## The wave of her recall (the model's own) has just broken: what it leaves.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	# It runs across the view, where its curl shows.
-	var turn := Node3D.new()
-	root.add_child(turn)
-	turn.rotation.y = 1.25
-	var run := Node3D.new()
-	turn.add_child(run)
-	run.position = Vector3(0, 0, -1.4 * sc)
-	var wave := Sea.curl(run, WATER, 3.0 * sc, 2.7 * sc)
-	wave.life = 0.64
-	var tw := run.create_tween()
-	tw.tween_property(run, "position:z", 1.0 * sc, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.parallel().tween_property(run, "scale", Vector3(1.15, 0.05, 1.5), 0.26).set_delay(0.36)
-	Sea.pool(root, WATER, 1.9 * sc, 1.35, {"thick": 0.5, "spread": 0.5})
-	MomentKit.later(root, 0.5, func() -> void:
-		Sea.splash(root, WATER, Vector3(0.8, 0.3, 0.3) * sc, 1.6 * sc, 26)
-		Sea.bubbles(root, Color(TIDE[1]), 14, 1.2 * sc, 1.6 * sc, 0.9))
+	Sea.pool(root, WATER, 1.9 * sc, 1.35, {"thick": 0.5, "spread": 0.25})
+	Sea.splash(root, WATER, Vector3(0, 0.25, 0.2) * sc, 1.6 * sc, 26)
+	Sea.bubbles(root, Color(TIDE[1]), 14, 1.2 * sc, 1.6 * sc, 0.9)
 	return true
 
 
