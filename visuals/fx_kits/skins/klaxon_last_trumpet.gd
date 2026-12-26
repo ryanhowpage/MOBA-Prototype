@@ -238,13 +238,15 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## one before, then only breath.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_f = Loud.form(rec)
-	var gone: float = VoyagerMoments.BODY_GONE
+	var gone: float = Loud.AT_REST
 	for i in 3:
-		StrandFx.up(root, StrandFx.arc(2.4 - 0.5 * i), RING[_f], [[Transform3D(Basis(Vector3.UP, 1.9 * i) * Basis.from_scale(Vector3.ONE * (1.2 - 0.25 * i) * sc), Vector3(0, (1.5 - 0.35 * i) * sc, 0)), 0.12 + 0.36 * i, 0.22]],
+		StrandFx.up(root, StrandFx.arc(2.4 - 0.5 * i), RING[_f], [[Transform3D(Basis(Vector3.UP, 1.9 * i) * Basis.from_scale(Vector3.ONE * (1.2 - 0.25 * i) * sc), Vector3(0, (1.5 - 0.35 * i) * sc, 0)), 0.2 + 0.24 * i, 0.22]],
 				0.5, {"swell": Vector2(0.3, 1.0), "wriggle": 0.14 + 0.08 * i, "wriggle_size": 5.0})
+	# It sits down hard, then goes over on its side.
+	_shake(root, 0.9 * sc, 0.6, 1.02)
+	_shake(root, 1.4 * sc, 0.8, 1.36)
 	MomentKit.later(root, gone, func() -> void:
 		_steam(root, PuffFx.ring(9, 0.4 * sc, 0.8 * sc, 1.3, 0.7), 1.0, 0.5)
-		_shake(root, 1.4 * sc, 0.8)
 		Loud.throw(root, _horn(), 1, Vector3(0, 0.6, 0), 0.7, 1.6, 0.6 * sc, 1.1)
 		_blown(root, 4, Vector3(0, 0.4, 0), 1.0, 2.0, 0.28))
 	return true

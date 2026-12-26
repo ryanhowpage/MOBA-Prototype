@@ -208,10 +208,13 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 ## her goes out pane by pane.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := Loud.form(rec)
-	var gone: float = VoyagerMoments.BODY_GONE
-	for i in 4:
-		MomentKit.later(root, 0.1 + 0.3 * i, func() -> void:
-			PuffFx.burst(root, Color("9A94A8"), Color("F0ECF4"), [[Vector3(0.35 - 0.23 * i, 1.7 - 0.25 * i, -0.2) * sc, Vector3(0.2 - 0.13 * i, 1.6 - 0.3 * i, -0.2), (0.35 + 0.1 * i) * sc, 0.0]], 0.7, 0.35))
+	var gone: float = Loud.AT_REST
+	# On the beats of the model's five pipes; the biggest shudders, two breaths.
+	var beats := [0.06, 0.29, 0.52, 0.75, 1.02, 1.24]
+	for i in beats.size():
+		var low := mini(i, 4)
+		MomentKit.later(root, beats[i], func() -> void:
+			PuffFx.burst(root, Color("9A94A8"), Color("F0ECF4"), [[Vector3(0.0, 1.9 - 0.27 * low, 0.0) * sc, Vector3(0.2 - 0.1 * i, 1.6 - 0.2 * low, 0.0), (0.32 + 0.08 * low) * sc, 0.0]], 0.7, 0.35))
 	_window(root, 1.35 * sc, gone + 1.0, 0.12, 0.0, 0.5)
 	MomentKit.later(root, gone, func() -> void:
 		WaveFx.roll(root, BLUE, [[1.9 * sc, 0.55 * sc, 0.0]], 0.9, {"waves": 5.0, "swell": Vector2(0.3, 1.0)})

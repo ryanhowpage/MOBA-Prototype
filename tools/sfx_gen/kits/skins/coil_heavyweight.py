@@ -7,6 +7,8 @@ from studio import *
 
 own = staged("coil_heavyweight")
 BELL = 830.6
+# The bell of his death, after he has sat down (dies() in his effects rings with it).
+RINGS = (1.12, 1.44, 1.76)
 
 
 def bag(r, times, f=1.0):
@@ -116,17 +118,20 @@ def bell_shock(r, f):
     return room(r, x, "deck")
 
 
-@own("death")
-def down(r, f):
-    return room(r, mix(glove(r, 1.6, 0.85), at(rope(r, 82, 0.6), 0.1), at(shoes(r, (0.0, 0.17)), 0.2), at(house(r, f, 0.8, [(0, 0.2), (0.12, 1), (0.8, 0)]), 0.05)), "deck", 0.2)
+@own("death", DYING)
+def counted_out(r, f):
+    # The punch he never saw lands at 0.17 s. He is in his corner when the bell rings three times.
+    punch = mix(glove(r, 1.7, 0.85), smack(r, 0.05, 500, 5000, 0.008) * 0.6)
+    bells = mix(*[at(ring_bell(r, BELL, 0.9), t) for t in RINGS])
+    return cut(room(r, mix(at(punch, 0.14) * 1.1, at(rope(r, 82, 0.6), 0.22) * 0.6, bells * 0.8, at(house(r, f, 1.9, [(0, 1), (0.35, 0.5), (0.9, 0.35), (1.1, 0.8), (1.9, 0)]), 0.16)), "deck" if f == 1 else "hangar", 0.2), 2.7, 0.6)
 
 
-@own("fall", "land")
+@own("fall", "land", 1, (1,))
 def corner(r, f):
-    # He sits down in his corner at 0.6 s, and the bell rings three times.
-    sit = mix(strike(r, "wood", 125, 0.35, 0.7, 2.6), thump(0.4, 125, 46, 0.1) * 1.3, cloth(r, 0.25, 0.9) * 0.6)
-    bells = mix(*[at(ring_bell(r, BELL, 1.1), t) for t in (0.95, 1.27, 1.59)])
-    return cut(room(r, mix(at(rope(r, 73, 0.6), 0.45) * 0.6, at(sit, 0.6) * 1.2, bells * 0.8, shoes(r, (0.05, 0.3)) * 0.6, at(house(r, f, 1.6, [(0, 0), (0.3, 1), (1.6, 0)]), 0.6)), "deck" if f == 1 else "hangar", 0.18), 2.6, 0.6)
+    # Boots all over the canvas till 0.9 s, the stool shoved under him at 0.7 s, and down he sits at 1.04 s.
+    stool = mix(bp(pink(r, 0.2), 500, 2600) * bell(0.2, 0.6, 1.0), at(strike(r, "wood", 300, 0.15, 0.7, 1.8), 0.17) * 0.8)
+    sit = mix(strike(r, "wood", 125, 0.35, 0.75, 2.6), thump(0.4, 125, 46, 0.1) * 1.4, cloth(r, 0.25, 0.9) * 0.6)
+    return room(r, mix(shoes(r, (0.24, 0.45, 0.62, 0.84)) * 0.6, at(stool, 0.52) * 0.7, at(sit, 1.02) * 1.3, at(cloth(r, 0.35, 1.0), 1.25) * 0.6), "deck", 0.18)
 
 
 @sound("skins/coil_heavyweight_loop", "loop", 1, True)

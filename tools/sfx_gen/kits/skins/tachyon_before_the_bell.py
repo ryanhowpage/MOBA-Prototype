@@ -7,6 +7,8 @@ from kits.skins._loud import *
 from studio import *
 
 own = staged("tachyon_before_the_bell")
+# The clock over her when she dies (dies() in her effects moves its hands with it).
+TICKS = (0.1, 0.26, 0.46, 0.74, 1.08, 1.49)
 
 
 def spikes(r, times, a=1.0):
@@ -90,20 +92,21 @@ def run_it_again(r, f):
     return cut(room(r, x, "hangar", 0.18), 2.6, 0.6)
 
 
-@own("death")
-def false_start(r, f):
-    # The gun fires a second time: called back.
-    return room(r, mix(gun(r, 1.0), at(gun(r, 0.9), 0.16) * 0.8, at(spikes(r, tight_roll(0.0, 0.4, 0.06, 0.16)), 0.2), at(stands(r, f, 0.7, [(0, 0), (0.1, 1), (0.7, 0)]), 0.1)), "hangar", 0.16)
-
-
-@own("fall", "land")
+@own("death", DYING)
 def clock_stops(r, f):
-    # Across the line on her knees by 1.0 s. Three more ticks, each slower, and it stops.
-    slide = bp(pink(r, 0.35), 500, 3600) * line(0.35, (0, 1), (0.35, 0)) * 1.2
-    down = mix(thump(0.3, 135, 52, 0.08) * 1.3, slide, spikes(r, (0.0, 0.07)))
-    clock = mix(*[at(tick(r, 2100 - 160 * i) * 1.3, t) for i, t in enumerate((0.0, 0.17, 0.36, 0.58, 1.22, 1.5, 1.95))])
-    x = mix(spikes(r, tight_roll(0.1, 0.8, 0.08, 0.2)), at(tape(r, 0.5, 0.9), 0.85), at(down, 1.0) * 2.0, clock * 0.55)
-    return cut(room(r, mix(x, at(stands(r, f, 1.2, [(0, 0), (0.25, 1), (1.2, 0)]), 0.8)), "deck" if f == 1 else "hangar", 0.18), 2.4, 0.4)
+    # Through the tape at once. The clock ticks slower and slower while she slides, and stops when her fist comes down at 1.49 s.
+    clock = mix(*[at(tick(r, 2150 - 110 * i) * (1.0 + 0.12 * i), t) for i, t in enumerate(TICKS)])
+    x = mix(tape(r, 0.45, 0.9), clock, at(strike(r, "bell", 1318.5, 0.7, 0.6, 0.2, 0.003), TICKS[-1]) * 0.35, at(streak(r, f, 0.45, False), 0.02) * 0.5)
+    return cut(room(r, mix(x, at(stands(r, f, 1.9, [(0, 0), (0.15, 1), (0.7, 0.6), (1.3, 0.2), (1.9, 0)]), 0.05)), "deck" if f == 1 else "hangar", 0.18), 2.3, 0.4)
+
+
+@own("fall", "land", 1, (1,))
+def on_her_knees(r, f):
+    # A slide on her knees till 0.82 s, flat on her back by 1.2 s, then one fist on the track.
+    slide = mix(bp(pink(r, 0.7), 450, 3800) * line(0.7, (0, 0.2), (0.12, 1), (0.7, 0)) * 1.0, thump(0.2, 160, 62, 0.05), spikes(r, (0.05, 0.13)) * 0.7)
+    back = mix(thump(0.35, 130, 48, 0.09) * 1.4, strike(r, "plate", 210, 0.3, 0.7, 0.3) * 0.6, cloth(r, 0.25, 0.8) * 0.7)
+    fist = mix(thump(0.2, 170, 64, 0.05), strike(r, "stone", 300, 0.12, 0.7, 1.4) * 0.7)
+    return room(r, mix(at(slide, 0.14) * 0.8, at(back, 1.16) * 1.3, at(fist, 1.48) * 0.8), "deck", 0.18)
 
 
 @sound("skin_cues/tachyon_before_the_bell_kill", "soft")

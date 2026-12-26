@@ -277,11 +277,11 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## She crossed the line. The clock over her ticks three more times, slower
+## She crossed the line. The clock over her ticks slower
 ## and slower, and stops.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	_f = Loud.form(rec)
-	var gone: float = VoyagerMoments.BODY_GONE
+	var gone: float = Loud.AT_REST
 	var face := Node3D.new()
 	face.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0 - 0.7), Vector3(0, 2.2 * sc, -0.2))
 	root.add_child(face)
@@ -290,10 +290,12 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var hands := Node3D.new()
 	face.add_child(hands)
 	StrandFx.up(hands, _hours(), GHOST[_f], [[size, 0.05, 0.11]], gone + 0.7, {"taper": 0.0})
+	# TICKS in her sound kit: the last one falls with her fist.
+	var ticks := [0.1, 0.26, 0.46, 0.74, 1.08, 1.49]
 	var tw := hands.create_tween()
-	for i in 4:
-		tw.tween_property(hands, "rotation:y", -0.5 * (i + 1), 0.06)
-		tw.tween_interval(0.14 + 0.12 * i)
+	for i in ticks.size():
+		tw.tween_interval(ticks[i] - (ticks[i - 1] + 0.05 if i > 0 else 0.0))
+		tw.tween_property(hands, "rotation:y", -0.5 * (i + 1), 0.05)
 	Loud.floor_at(root, Loud.LAP, 1.3 * sc, gone + 0.8, {"main": TAPE[_f][0], "second": TAPE[_f][1], "open": 0.3, "shut": 0.6})
 	MomentKit.later(root, gone, func() -> void:
 		_f = Loud.form(rec)

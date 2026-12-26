@@ -91,19 +91,29 @@ def wrong(r, f):
     return room(r, mix(drive(x, 3.0), key(r) * 0.6, thump(0.16, 150, 60, 0.04) * 0.6), "deck", 0.18)
 
 
-@own("death")
-def cut_off(r, f):
-    return room(r, mix(play(r, f, (C, E * 0.97, G * 0.94), 0.35, [(0, 1), (0.25, 0.8), (0.35, 0)]), at(sigh(r, G, 0.6, 0.7), 0.15) * 0.8, key(r)), "hangar", 0.24)
-
-
-@own("fall", "land")
+@own("death", DYING)
 def out_of_air(r, f):
-    # The pipes let out their air one after another, the lowest last; the case hits the floor at 0.57 s.
-    notes = {1: (G2, C2), 2: (C3, G2, E2, C2), 3: (C3, G2, E2, C2, G, C)}[f]
-    step = 0.9 / len(notes)
-    air = mix(*[at(sigh(r, n, 0.75 if i < len(notes) - 1 else 1.1, 0.72), step * i) * (0.7 + 0.1 * i) for i, n in enumerate(notes)])
-    case = mix(strike(r, "wood", 105, 0.5, 0.8, 2.6), strike(r, "plate", 230, 0.6, 0.7, 0.5) * 0.5, thump(0.4, 125, 44, 0.1) * 1.3, glass(r, 1700, 0.4, 14) * 0.35)
-    return cut(room(r, mix(air * 0.7, at(case, 0.57) * 1.3, at(case, 0.92) * 0.25), "hangar", 0.24), 2.4, 0.5)
+    # Four pipes let their air out one after another, and the biggest shudders before it goes, from 1.02 to 1.42 s.
+    air = mix(*[at(sigh(r, n, 0.6, 0.74), t) * a for n, t, a in ((C3, 0.04, 0.7), (G2, 0.27, 0.75), (E2, 0.5, 0.8), (C2, 0.73, 0.9))])
+    d = 0.75
+    low = {1: C, 2: C, 3: C / 2}[f]
+    curve = low * line(d, (0, 1), (0.4, 0.95), (d, 0.66)) * (1 + 0.035 * np.sin(2 * math.pi * 11 * tt(d)))
+    bass = pipe(r, curve, d, [(0, 0), (0.06, 1), (0.42, 0.75), (d, 0)], 0.3) * (0.65 + 0.35 * (np.sin(2 * math.pi * 11 * tt(d)) > -0.2))
+    parts = [air * 0.75, at(bass, 0.98) * 1.2]
+    if f > 1:
+        parts += [at(sigh(r, n / 2, 0.6, 0.74), t) * 0.5 for n, t in ((C3, 0.04), (G2, 0.27), (E2, 0.5), (C2, 0.73))]
+    if f > 2:
+        parts += [at(pipe(r, curve * 2, d, [(0, 0), (0.06, 0.6), (d, 0)], 0.2), 0.98) * 0.6, at(strike(r, "bell", G / 2, 1.4, 0.5, 0.6, 0.003), 1.02) * 0.4]
+    return cut(room(r, mix(*parts), "hangar", 0.26), 2.4, 0.6)
+
+
+@own("fall", "land", 1, (1,))
+def bow(r, f):
+    # A pipe drops in its slot for each note, the case settles on the deck at 0.99 s and bows till its crown knocks at 1.42 s.
+    slots = mix(*[at(mix(strike(r, "wood", 250 - 25 * i, 0.14, 0.75, 2.0), strike(r, "plate", 620 - 70 * i, 0.2, 0.7, 0.25) * 0.4), t) for i, t in enumerate((0.13, 0.36, 0.6, 0.83))])
+    case = mix(strike(r, "wood", 105, 0.45, 0.8, 2.6), thump(0.35, 125, 46, 0.09) * 1.2)
+    crown = mix(strike(r, "plate", 230, 0.6, 0.8, 0.5), strike(r, "wood", 90, 0.4, 0.7, 2.6) * 0.8, thump(0.35, 120, 44, 0.09))
+    return room(r, mix(slots * 0.5, at(case, 0.97), at(crown, 1.41) * 0.8), "deck", 0.2)
 
 
 @sound("skins/chorus_cathedral_loop", "loop", 1, True)
