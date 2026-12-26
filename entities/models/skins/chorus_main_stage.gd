@@ -59,16 +59,6 @@ func _build() -> void:
 		_beams.append(part(cone, mat, Vector3(0, -0.70, 0), Vector3.ZERO, Vector3.ONE, lamp))
 
 
-## The stage's lights fade with the others. Only the sculpted mesh wears these
-## two, so the base class doesn't find them.
-func on_death() -> void:
-	var first := not dying
-	super()
-	if first:
-		for m in [_beat_mat, _gold_mat]:
-			_death_glow[m] = m.emission_energy_multiplier
-
-
 func _pose(delta: float) -> void:
 	super(delta)
 	if _stage == null:
