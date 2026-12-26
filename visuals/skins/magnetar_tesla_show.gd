@@ -7,4 +7,3 @@ func _init() -> void:
 	tones = ["A06AFF", "FFC08A"]
 	moments = ["arcs", "fold", "short"]
 	stuff = ["volt", "nut"]
-	body_fx = {}
