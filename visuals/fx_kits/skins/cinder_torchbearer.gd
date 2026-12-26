@@ -148,6 +148,18 @@ func trail(zone, root: Node3D, rec: Dictionary) -> bool:
 	return true
 
 
+## The torch swept across: a wide band of flame, with laurel leaves off its end
+## from the second form on.
+func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	var f := int(rec.get("skin_form", 1))
+	var reach := clampf(gap - 0.1, 1.0, 1.9)
+	SlashFx.cut(pivot, FLAME, 1.7, [[SlashFx.at(0.0, reach, 0.0, 0.3), 0.0, 1.0]], 0.26, {"swell": Vector2(0.85, 1.0), "body": 0.75})
+	FlameFx.light(pivot, FLAME, [[Vector3(0, -0.15, reach), 0.24 + 0.05 * f, 0.55 + 0.15 * f, 0.03, Vector3.UP]], 0.34, Vector2.ZERO, false)
+	if f > 1:
+		_laurel(pivot, 1 + f, Vector3(0, 0, reach), {"out": 1.6, "life": 0.6})
+	return true
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	RibbonFx.strands(root, PURE, [[Vector3(-0.8, -0.35, 0.2) * sc, Vector3(-0.2, 0.15, 0.4) * sc, Vector3(0.3, 0.2, 0.4) * sc, Vector3(0.85, 0.6, 0.1) * sc]], 0.42 * sc, 0.06, 0.05, 0.2)
 	if rec.ground in ["burnout", "flashover"]:

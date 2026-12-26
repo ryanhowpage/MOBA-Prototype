@@ -97,6 +97,17 @@ func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 		_stars(root, 10 * f, r * 0.8)
 
 
+## Both blades shut on a thread strung in front of the target.
+func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	var f := int(rec.get("skin_form", 1))
+	var reach := clampf(gap - 0.1, 1.0, 1.9)
+	var steel: Array = ["6C5C96", "CDBDF2", "FFFFFF"] if f < 3 else STAR
+	SlashFx.cut(pivot, steel, 1.2, [[SlashFx.at(0.0, reach, 0.0, 0.45), 0.0, 1.0], [SlashFx.at(0.0, reach, 0.0, -0.45), 0.0, -1.0]], 0.24, {"swell": Vector2(0.85, 1.0), "body": 0.55})
+	Myths.taut(pivot, THREAD, [[Vector3(-0.6, 0.35, reach), Vector3(0.6, -0.25, reach), 0.0]], 0.16, 0.09)
+	_ends(pivot, 1 + f, Vector3(0, 0, reach), {"delay": 0.08, "size": 0.28, "out": 1.6, "up": 1.6, "life": 0.5})
+	return true
+
+
 ## A stitch across the body, pulled tight and cut.
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, src) -> void:
 	var big: bool = rec.ground == "cut_line"

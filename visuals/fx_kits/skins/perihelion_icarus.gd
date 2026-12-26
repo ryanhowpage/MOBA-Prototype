@@ -148,6 +148,18 @@ func help(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> bool:
 	return true
 
 
+## A punch with a wing behind it: feathers fan forward past her fist, and from
+## the second form on a ring of sun fire bursts off it.
+func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	var f := int(rec.get("skin_form", 1))
+	var reach := clampf(gap - 0.1, 1.0, 1.9)
+	SlashFx.cut(pivot, CREAM if f < 2 else FIRE, 1.1, [[SlashFx.at(0.0, reach, 0.0, -0.5), 0.0, -1.0]], 0.24, {"swell": Vector2(0.7, 1.0), "body": 0.7})
+	_feathers(pivot, 2 + f, Vector3(0, 0, reach * 0.8), f, {"out": 1.8, "size": 0.26, "life": 0.6})
+	if f > 1:
+		StrandFx.up(pivot, StrandFx.hoop(), FIRE, [[Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * (0.2 + 0.1 * f)), Vector3(0, 0, reach)), 0.03, 0.16]], 0.26, {"swell": Vector2(0.3, 1.0)})
+	return true
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	_feathers(root, 4, Vector3.ZERO, 2, {"out": 2.6, "size": 0.32})
 	_wax(root, 5, Vector3.ZERO, 1.2 * sc)

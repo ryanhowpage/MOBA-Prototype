@@ -176,6 +176,20 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 	return true
 
 
+## The gate's edge comes round like a door thrown open, and a curl of the
+## dragons' breath rolls after it.
+func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	var f := int(rec.get("skin_form", 1))
+	var reach := clampf(gap - 0.1, 1.0, 1.9)
+	SlashFx.cut(pivot, GOLD, 1.3, [[SlashFx.at(0.0, reach, 0.0, 0.15), 0.0, 1.0]], 0.26, {"swell": Vector2(0.9, 1.0), "body": 0.8})
+	var curls := []
+	for i in f:
+		var side := 1.0 if i % 2 == 0 else -1.0
+		curls.append([Transform3D(Basis(Vector3.RIGHT, -0.45) * Basis.from_scale(Vector3(0.42 * side, 0.42, 0.42)), Vector3(0.38 * side, 0.1 + 0.12 * i, reach * 0.9)), 0.04 + 0.03 * i, 0.10])
+	StrandFx.up(pivot, Myths.curl(), GOLD, curls, 0.34, {"climb": 0.2})
+	return true
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground == "blast_door":
 		TossFx.fling(root, TossFx.shard(), LACQUER, BRIGHT, 6, Vector3.ZERO, {"size": 0.18, "out": 3.0, "up": 3.0, "heat": 0.3})

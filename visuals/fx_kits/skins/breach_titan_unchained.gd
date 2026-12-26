@@ -118,6 +118,18 @@ func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:
 	return false
 
 
+## His fist: a loose chain cracks after it like a whip and stone chips fly. The
+## last form's knuckles leave a bronze ring.
+func swung(pivot: Node3D, rec: Dictionary, gap: float) -> bool:
+	var f := int(rec.get("skin_form", 1))
+	var reach := clampf(gap - 0.1, 1.0, 1.9)
+	Myths.chain(pivot, Myths.hang(Vector3(0.55, 0.15, -0.5), Vector3(0.05, 0.0, reach), 0.17, 0.22), 0.24, IRON, HOT, 0.28, 0.0, 0.006)
+	_stones(pivot, 3 + f, Vector3(0, 0, reach), {"size": 0.14, "up": 2.4, "out": 2.4, "life": 0.5})
+	if f > 1:
+		StrandFx.up(pivot, StrandFx.hoop(), BRONZE, [[Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * (0.3 + 0.12 * f)), Vector3(0, 0, reach)), 0.04, 0.12]], 0.28, {"swell": Vector2(0.3, 1.0)})
+	return true
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	_stones(root, 5, Vector3.ZERO, {"size": 0.16, "up": 3.0})
 	if rec.ground in ["charge_ring", "torn_hull"]:
