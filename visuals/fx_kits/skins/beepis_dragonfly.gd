@@ -242,23 +242,26 @@ func struck(ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 
 # --------------------------------------------------------- leaving and dying
 
-## Gone in a blur: only the ripple is left, and it widens until it isn't there.
+## He is gone and his ripple hangs in the air (the model's own recall): it
+## opens from the size and height it had, ring after ring.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
 	for i in 4:
-		StrandFx.up(root, StrandFx.hoop(), EMERALD, [[Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * (0.6 + 0.4 * i) * sc), Vector3(0, 1.5, 0) * sc), 0.10 * i, 0.10 - 0.015 * i]], 0.9, {"swell": Vector2(0.5, 1.15), "taper": 0.0})
+		StrandFx.up(root, StrandFx.hoop(), EMERALD, [[Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * (0.75 + 0.35 * i) * sc), Vector3(0, 2.35, 0) * sc), 0.10 * i, 0.10 - 0.015 * i]], 0.9, {"swell": Vector2(0.6, 1.15), "taper": 0.0})
 	StrandFx.up(root, StrandFx.hoop(), EMERALD, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3(0, 0.1, 0)), 0.1, 0.12]], 0.9, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
-	Wild.fall(root, _pane(), 3, 0.5 * sc, 1.9 * sc, 1.4, 0.34 * sc, 0.3)
-	_motes(root, Vector3(0, 1.4, 0) * sc, 14, 3.0)
+	_motes(root, Vector3(0, 2.35, 0) * sc, 14, 3.0)
 	return true
 
 
-## One wing pane shakes loose on the way down; the rest let go with the body.
+## He settles with his wings folding one by one (the model's own death). The
+## light goes out of his eyes, and the four wings let go when the body does.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_own()
-	Wild.fall(root, _pane(), 2, 0.6 * sc, 1.9 * sc, 1.3, 0.5 * sc, 0.4, 0.2)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		Wild.fall(root, _pane(), 8, 0.7 * sc, 0.8 * sc, 1.4, 0.55 * sc, 0.5)
-		StrandFx.up(root, _lens(), EMERALD, _eye_cells(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0.12, 0)), 0.5 * sc, 1, 0.07), 1.0, {"taper": 0.0, "swell": Vector2(0.7, 1.1)})
+	MomentKit.later(root, Wild.SETTLED, func() -> void:
+		_own()
+		StrandFx.up(root, _lens(), EMERALD, _eye_cells(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0.12, 0)), 0.5 * sc, 1, 0.07), 1.1, {"taper": 0.0, "swell": Vector2(0.7, 1.1)}))
+	MomentKit.later(root, Wild.GONE, func() -> void:
+		_own()
+		Wild.fall(root, _pane(), 4, 0.5 * sc, 0.7 * sc, 1.1, 0.7 * sc, 0.5)
 		_motes(root, Vector3(0, 0.3, 0), 14, 2.0))
 	return true

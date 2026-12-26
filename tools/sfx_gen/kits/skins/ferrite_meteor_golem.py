@@ -70,8 +70,8 @@ def repel(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The note sags and goes out while he comes apart from 0.4 s; the heart stone lands last, at 1.0 s.
-    d = 0.95
-    dim = tone(line(d, (0, G), (0.35, G * 0.97), (d, G * 0.55))) * line(d, (0, 0.8), (0.4, 0.6), (d, 0)) * slow(r, d, 14, 0.4, 1.0) * 0.35
-    lumps = mix(*[at(boulder(r, r.uniform(0.75, 1.1), 0.3), 0.42 + 0.11 * i + r.uniform(0, 0.02)) * (0.6 + 0.06 * i) for i in range(5)])
-    return room(r, mix(dim, lumps, at(rubble(r, 0.7, 450), 0.5) * 0.6, at(mix(boulder(r, 1.45, 0.5), strike(r, "glass", LOW, 0.5, 0.6, 0.08) * 0.4), 1.0) * 1.1, at(pebbles(r, 0.5, [(0, 28), (0.5, 5)], [(0, 1), (0.5, 0.2)]), 1.08) * 0.7), "deck")
+    # The crystal flickers and is dark by 0.35 s. His head lands at 0.75, shoulders and slabs from 0.85 to 1.03, his weight at 1.12, and one pebble rolls out until 1.55.
+    dim = tone(line(0.4, (0, G), (0.2, G * 0.97), (0.4, G * 0.6))) * line(0.4, (0, 0.8), (0.1, 0.1), (0.25, 0.9), (0.36, 0), (0.4, 0)) * 0.35
+    lumps = mix(*[at(boulder(r, s, 0.3), t) * a for t, s, a in ((0.75, 0.8, 0.6), (0.87, 1.0, 0.65), (0.95, 1.05, 0.7), (1.03, 0.9, 0.55))])
+    roll = scatter(r, 0.45, [(0, 34), (0.45, 9)], lambda q: strike(q, "stone", q.uniform(1100, 1700), 0.05, 0.9, 1.0), [(0, 1), (0.45, 0.25)], 0.3)
+    return room(r, mix(dim, at(pebbles(r, 0.25, 34), 0.62) * 0.7, lumps * 0.7, at(mix(boulder(r, 1.5, 0.5), rubble(r, 0.4, 420) * 0.6, strike(r, "glass", LOW, 0.4, 0.6, 0.06) * 0.3), 1.12) * 1.2, at(roll, 1.15) * 0.45), "deck")
