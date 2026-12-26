@@ -89,51 +89,71 @@ static func bearer() -> ArrayMesh:
 
 # ------------------------------------------------------------------ writing
 
-## Strokes of an invented script in a box 1 tall and about 0.6 wide.
-const LETTERS := [
-	[[0.1, 0, 0.1, 1], [0.1, 1, 0.5, 0.7], [0.1, 0.45, 0.45, 0.45]],
-	[[0.3, 0, 0.3, 1], [0.05, 0.75, 0.55, 0.75], [0.3, 0.3, 0.55, 0.05]],
-	[[0.05, 0, 0.3, 1], [0.3, 1, 0.55, 0], [0.18, 0.38, 0.42, 0.38]],
-	[[0.1, 0, 0.1, 0.8], [0.1, 0.8, 0.5, 1], [0.5, 1, 0.5, 0.2]],
-	[[0.05, 1, 0.55, 1], [0.3, 1, 0.3, 0.35], [0.05, 0, 0.55, 0]],
-	[[0.1, 1, 0.1, 0.1], [0.1, 0.1, 0.5, 0.1], [0.5, 0.1, 0.5, 0.6], [0.3, 0.8, 0.5, 1]],
-	[[0.05, 0.5, 0.3, 1], [0.3, 1, 0.55, 0.5], [0.55, 0.5, 0.3, 0], [0.3, 0, 0.05, 0.5]],
-]
+## The oath, in plain English capitals.
+const OATH := "I WILL STAND HERE UNTIL THE LAST OF THEM IS HOME "
+## Their strokes, in a box 1 tall and 0.6 wide.
+const LETTERS := {
+	"A": [[0.1, 0, 0.3, 1], [0.3, 1, 0.5, 0], [0.19, 0.38, 0.41, 0.38]],
+	"D": [[0.12, 0, 0.12, 1], [0.12, 1, 0.5, 0.68], [0.5, 0.68, 0.5, 0.32], [0.5, 0.32, 0.12, 0]],
+	"E": [[0.12, 0, 0.12, 1], [0.12, 1, 0.5, 1], [0.12, 0.5, 0.42, 0.5], [0.12, 0, 0.5, 0]],
+	"F": [[0.12, 0, 0.12, 1], [0.12, 1, 0.5, 1], [0.12, 0.5, 0.42, 0.5]],
+	"H": [[0.1, 0, 0.1, 1], [0.5, 0, 0.5, 1], [0.1, 0.5, 0.5, 0.5]],
+	"I": [[0.3, 0, 0.3, 1]],
+	"K": [[0.12, 0, 0.12, 1], [0.12, 0.45, 0.5, 1], [0.24, 0.62, 0.5, 0]],
+	"L": [[0.12, 0, 0.12, 1], [0.12, 0, 0.5, 0]],
+	"M": [[0.07, 0, 0.07, 1], [0.07, 1, 0.3, 0.5], [0.3, 0.5, 0.53, 1], [0.53, 1, 0.53, 0]],
+	"N": [[0.1, 0, 0.1, 1], [0.1, 1, 0.5, 0], [0.5, 0, 0.5, 1]],
+	"O": [[0.1, 0, 0.1, 1], [0.1, 1, 0.5, 1], [0.5, 1, 0.5, 0], [0.5, 0, 0.1, 0]],
+	"P": [[0.12, 0, 0.12, 1], [0.12, 1, 0.5, 1], [0.5, 1, 0.5, 0.52], [0.5, 0.52, 0.12, 0.52]],
+	"R": [[0.12, 0, 0.12, 1], [0.12, 1, 0.5, 1], [0.5, 1, 0.5, 0.52], [0.5, 0.52, 0.12, 0.52], [0.26, 0.52, 0.5, 0]],
+	"S": [[0.1, 0, 0.5, 0], [0.5, 0, 0.5, 0.5], [0.5, 0.5, 0.1, 0.5], [0.1, 0.5, 0.1, 1], [0.1, 1, 0.5, 1]],
+	"T": [[0.3, 0, 0.3, 1], [0.07, 1, 0.53, 1]],
+	"U": [[0.1, 1, 0.1, 0], [0.1, 0, 0.5, 0], [0.5, 0, 0.5, 1]],
+	"V": [[0.08, 1, 0.3, 0], [0.3, 0, 0.52, 1]],
+	"W": [[0.05, 1, 0.17, 0], [0.17, 0, 0.3, 0.7], [0.3, 0.7, 0.43, 0], [0.43, 0, 0.55, 1]],
+}
 
 
-## `count` letters set by place(u, v) (u along the line in letter widths, v up
-## 0..1), as flat strokes.
-static func _written(st: SurfaceTool, count: int, seed_: int, place: Callable, col: Color, thick := 0.13) -> void:
+## As many whole words of the oath as fit in `count` letters, from its word
+## number `word` on, set by place(u, v) (u along the line 0..1, v up 0..1), as
+## flat strokes.
+static func _written(st: SurfaceTool, count: int, word: int, place: Callable, col: Color, thick := 0.13) -> void:
+	var said := OATH.strip_edges().split(" ")
+	var text := ""
 	for i in count:
-		if i % 6 == 5:
-			continue  # a gap between words
-		for s: Array in LETTERS[(i * 5 + seed_ + i / 3) % LETTERS.size()]:
+		var next := said[(word + i) % said.size()] + " "
+		if text.length() + next.length() > count and text != "":
+			break
+		text += next
+	count = text.length()
+	for i in count:
+		for s: Array in LETTERS.get(text[i], []):
 			var a := Vector2(s[0], s[1])
 			var b := Vector2(s[2], s[3])
 			var side := (b - a).normalized().orthogonal() * thick * 0.5
-			var way := (b - a).normalized() * thick * 0.3
-			var quad := [a - side - way, b - side + way, b + side + way, a + side - way].map(func(p: Vector2) -> Vector3: return place.call((i + p.x * 0.85) / float(count), p.y))
+			var way := (b - a).normalized() * thick * 0.35
+			var quad := [a - side - way, b - side + way, b + side + way, a + side - way].map(func(p: Vector2) -> Vector3: return place.call((i + 0.2 + p.x) / float(count), p.y))
 			PropFx.face(st, quad, col)
 			quad.reverse()
 			PropFx.face(st, quad, col)
 
 
 ## A standing ring of writing 1 m in radius, `high` tall, `count` letters.
-static func ring(count := 40, high := 0.16, seed_ := 0) -> ArrayMesh:
-	return PropFx.made("oc_ring%d_%d_%d" % [count, int(high * 1000), seed_], func(st: SurfaceTool) -> void:
-		_written(st, count, seed_, func(u: float, v: float) -> Vector3: return Vector3(sin(u * TAU), v * high, cos(u * TAU)), PropFx.paint("FFFFFF", 1.0)))
+static func ring(count := 40, high := 0.16, word := 0) -> ArrayMesh:
+	return PropFx.made("oc_ring%d_%d_%d" % [count, int(high * 1000), word], func(st: SurfaceTool) -> void:
+		_written(st, count, word, func(u: float, v: float) -> Vector3: return Vector3(sin(u * TAU), v * high, cos(u * TAU)), PropFx.paint("FFFFFF", 1.0)))
 
 
 ## Writing round a disc lying on the deck: its feet at radius 1 - `high`.
-static func wheel(count := 40, high := 0.16, seed_ := 0) -> ArrayMesh:
-	return PropFx.made("oc_wheel%d_%d_%d" % [count, int(high * 1000), seed_], func(st: SurfaceTool) -> void:
-		_written(st, count, seed_, func(u: float, v: float) -> Vector3: return Vector3(sin(u * TAU), 0, cos(u * TAU)) * (1.0 - high * (1.0 - v)), PropFx.paint("FFFFFF", 1.0)))
+static func wheel(count := 40, high := 0.16, word := 0) -> ArrayMesh:
+	return PropFx.made("oc_wheel%d_%d_%d" % [count, int(high * 1000), word], func(st: SurfaceTool) -> void:
+		_written(st, count, word, func(u: float, v: float) -> Vector3: return Vector3(sin(u * TAU), 0, cos(u * TAU)) * (1.0 - high * (1.0 - v)), PropFx.paint("FFFFFF", 1.0)))
 
 
 ## A line of writing 1 m long along +X, `high` tall, facing +Z.
-static func words(count := 11, high := 0.15, seed_ := 0) -> ArrayMesh:
-	return PropFx.made("oc_words%d_%d_%d" % [count, int(high * 1000), seed_], func(st: SurfaceTool) -> void:
-		_written(st, count, seed_, func(u: float, v: float) -> Vector3: return Vector3(u - 0.5, (v - 0.5) * high, 0), PropFx.paint("FFFFFF", 1.0)))
+static func words(count := 11, high := 0.15, word := 0) -> ArrayMesh:
+	return PropFx.made("oc_words%d_%d_%d" % [count, int(high * 1000), word], func(st: SurfaceTool) -> void:
+		_written(st, count, word, func(u: float, v: float) -> Vector3: return Vector3(u - 0.5, (v - 0.5) * high, 0), PropFx.paint("FFFFFF", 1.0)))
 
 
 # ------------------------------------------------------------------ feathers
