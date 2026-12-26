@@ -158,23 +158,25 @@ func swung(root: Node3D, rec: Dictionary, gap: float) -> bool:
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := E.form(rec)
 	RayFx.light(root, GOLD, [RayFx.column(Vector3.ZERO, 0.35 * sc, 7.0)], 0.6, {"floor": 0.9 * sc, "power": 0.6, "tip": 0.9})
-	_sun(root, Vector3(0, 4.0 * sc, -0.4), (0.12 + 0.05 * f) * sc, 1.0, {"reach": 3.4, "swell": Vector2(1.0, 0.3)})
+	_sun(root, Vector3(0, 4.0 * sc, 0), (0.12 + 0.05 * f) * sc, 1.0, {"reach": 3.4, "swell": Vector2(1.0, 0.3)})
 	E.runes(root, GOLD, E.rune_ring(2 + 2 * f, 1.1 * sc, 0.5 * sc, 0.0, 0.2), 1.0, 0.09)
 	_stars(root, 6 * f, Vector3(0, 0.8, 0), 0.7 * sc)
 	_steam(root, PuffFx.ring(7, 0.5 * sc, 0.7 * sc, 1.6, 0.4), 0.7, 0.3)
 	return true
 
 
-## The hammer stands where it fell and he has slid down along it. It stays
-## when he is gone, and its light goes out last.
+## The hammer lands on its head and rings the floor, the signs wake once more
+## while he pulls at it, and they go out after him.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := E.form(rec)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		PropFx.play(root, _hammer(f), 1, 1.4, 3.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.UP, 0.4) * Basis.from_scale(Vector3.ONE * 1.35 * sc * minf(1.0, clampf((1.4 - t) / 0.2, 0.001, 1.0))), Vector3(0, 0, 0.25) * sc), {"rough": 0.4, "metal": 0.4})
-		E.runes(root, GOLD, E.rune_ring(2 + 2 * f, 0.95 * sc, 0.42 * sc, 0.0, 0.3), 1.2, 0.08)
-		E.sparks(root, STAR, Vector3(0, 0.4, 0.2), 8 + 2 * f, 2.6)
+	MomentKit.later(root, 0.36, func() -> void:
+		E.ring_out(root, GOLD, (0.9 + 0.15 * f) * sc, 1, 0.4, 0.1)
+		E.sparks(root, STAR, Vector3(0, 0.15, 0), 7 + 2 * f, 2.6)
+		_steam(root, PuffFx.ring(6, 0.6 * sc, 0.45 * sc, 0.7, 0.3), 0.6, 0.3))
+	MomentKit.later(root, 0.9, func() -> void:
+		E.runes(root, GOLD, E.rune_ring(2 + 2 * f, 0.95 * sc, 0.42 * sc, 0.0, 0.3), 1.6, 0.08))
+	MomentKit.later(root, E.AFTER, func() -> void:
+		E.sparks(root, STAR, Vector3(0, 0.4, 0), 8 + 2 * f, 2.6)
 		_steam(root, PuffFx.ring(8, 0.6 * sc, 0.8 * sc, 1.3, 0.6), 0.9, 0.35)
-		if f > 2:
-			_sun(root, Vector3(0, 0.35, 0.3) * sc, 0.36 * sc, 1.3, {"swell": Vector2(1.1, 0.4)}))
+		_stars(root, 5 * f, Vector3(0, 0.5, 0), 0.6 * sc))
 	return true

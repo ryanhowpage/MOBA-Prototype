@@ -201,31 +201,27 @@ static func _car(f: int) -> ArrayMesh:
 
 # ---------------------------------------------------------- leaving, dying
 
-## He has pulled out along the track into the sky (the model's own recall): the
-## rails glow after him and go out from the bottom, and his steam is left.
+## He has pulled out along the track into the sky (the model's own recall): his
+## steam and the sparks of the wheels are left.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	var paths := []
-	for x: float in [-0.28, 0.28]:
-		var line := []
-		for i in 14:
-			var k := i / 13.0
-			line.append(Vector3(x * (1.0 - 0.5 * k), 0.05 + 4.2 * k * k, 0.6 - 2.4 * k) * sc)
-		paths.append(line)
-	RibbonFx.strands(root, GOLD, paths, 0.10, 0.2, 0.2, 0.6)
+	var f := E.form(rec)
 	CouplerFx.steam(root, 12, 0.5 * sc, 0.8 * sc, 2.2, 0.4, 0.9)
 	E.sparks(root, SPARK, Vector3(0, 0.1, 0), 14, 3.0)
-	_stars(root, 4 + 4 * E.form(rec), 0.7 * sc)
+	E.sparks(root, SPARK, Vector3(0, 1.1 * sc, 0), 6 + 2 * f, 4.0, Vector3.UP, 25.0)
+	_stars(root, 4 + 4 * f, 0.7 * sc)
 	return true
 
 
-## The boiler sighs out. Where he knelt the lamp's light burns down to a coal.
+## The locked wheels strike sparks while he slides, the boiler sighs out as he
+## sinks, and the last of the fire goes up when the lantern hangs still.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	CouplerFx.steam(root, 8, 0.5 * sc, 0.7 * sc, 1.2, 0.5, 1.0)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	for t: float in [0.04, 0.18, 0.32, 0.48]:
+		MomentKit.later(root, t, func() -> void: E.sparks(root, SPARK, Vector3(0, 0.08, 0), 7, 2.6))
+	MomentKit.later(root, 0.77, func() -> void: CouplerFx.steam(root, 9, 0.5 * sc, 0.7 * sc, 1.2, 0.5, 0.8))
+	MomentKit.later(root, E.AFTER, func() -> void:
 		CouplerFx.steam(root, 14, 0.7 * sc, 1.0 * sc, 2.0, 0.6, 1.0)
 		CouplerFx.smoke(root, Vector3(0, 0.5, 0), 6, 0.8 * sc)
 		E.sparks(root, SPARK, Vector3(0, 0.2, 0), 10, 2.4)
-		OrbFx.hang(root, OrbFx.SUN, GOLD, [[Vector3(0, 0.45, 0.35) * sc, 0.15, 0.0]], 1.3, {"reach": 3.2, "power": 0.8, "swell": Vector2(1.2, 0.3)})
 		if E.form(rec) == 3:
 			_stars(root, 14, 0.7 * sc))
 	return true

@@ -189,27 +189,28 @@ func swung(root: Node3D, rec: Dictionary, gap: float) -> bool:
 	return true
 
 
-## The plug of ground has gone up (the model's own recall): a ring of broken
-## crust is left, and the light under it goes down and out.
+## The plug of ground has gone up (the model's own recall): the
+## cracks round it glow and go out under the dust.
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := E.form(rec)
-	_crust(root, RiseFx.ring(6 + f, 0.95 * sc, Vector3(0.5, 0.35, 0.5) * sc, 0.6), 1.2)
 	_split(root, 5 + 2 * f, 0.5, 1.6 * sc, 1.1)
-	_grit(root, 12, Vector3(0, 1.4 * sc, 0), {"ring": 0.6 * sc, "out": 0.7, "up": 1.5, "life": 0.9})
+	_grit(root, 12, Vector3(0, 0.8 * sc, 0), {"ring": 0.6 * sc, "out": 0.7, "up": 1.5, "life": 0.9})
 	FireRock.dust(root, PuffFx.ring(11, 0.8 * sc, 0.8 * sc, 1.2, 0.6), 1.0, 0.5)
 	return true
 
 
-## The crust has shut round him. The round stone is left a moment with its last
-## light in the seams, then it falls apart.
+## The drill coughs up grit twice, every plate of the crust shuts with a knock
+## of dust, and the round stone they made falls apart.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := E.form(rec)
-	FireRock.dust(root, PuffFx.ring(8, 0.9 * sc, 0.7 * sc, 0.6, 0.3, 0.5), 0.9, 0.4)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		PropFx.play(root, E.boulder(0, "6A584C"), 1, 0.95, 2.0, func(_i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.BACK, 0.10 * sin(t * 9.0) * exp(-t * 3.0)) * Basis.from_scale(Vector3.ONE * 1.25 * sc * clampf((0.95 - t) / 0.12, 0.001, 1.0)), Vector3(0, 0.52 * sc, 0)), {"rough": 0.95})
+	for t: float in [0.07, 0.23]:
+		MomentKit.later(root, t, func() -> void: _grit(root, 5 + f, Vector3(0, 0.8 * sc, 0), {"size": 0.18, "out": 1.6, "up": 1.4, "life": 0.6, "ring": 0.5}))
+	for i in 5:
+		MomentKit.later(root, 0.93 + 0.122 * i, func() -> void: FireRock.dust(root, PuffFx.ring(4, 0.65 * sc, 0.32 * sc, 0.5, 0.2, 0.4 * i), 0.45, 0.25))
+	MomentKit.later(root, E.AFTER, func() -> void:
 		_split(root, 4 + 2 * f, 0.45 * sc, 1.4 * sc, 1.0, 0.16)
-		MomentKit.later(root, 0.85, func() -> void:
-			_grit(root, 10 + 2 * f, Vector3(0, 0.5 * sc, 0), {"size": 0.3, "out": 1.8, "up": 1.6, "life": 0.8, "ring": 0.4})
-			FireRock.dust(root, PuffFx.ring(9, 0.5 * sc, 0.8 * sc, 1.4, 0.5), 0.9, 0.5)))
+		FireRock.dust(root, PuffFx.ring(8, 0.7 * sc, 0.5 * sc, 0.7, 0.3), 0.8, 0.35))
+	MomentKit.later(root, 1.75, func() -> void:
+		_grit(root, 10 + 2 * f, Vector3(0, 0.4 * sc, 0), {"size": 0.3, "out": 1.8, "up": 1.6, "life": 0.8, "ring": 0.4})
+		FireRock.dust(root, PuffFx.ring(9, 0.5 * sc, 0.8 * sc, 1.4, 0.5), 0.9, 0.5))
 	return true

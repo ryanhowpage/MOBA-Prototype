@@ -98,12 +98,15 @@ def slack(r, form):
 
 @each("fall", "land", 1, (2,))
 def fall(r, form):
-    # The wheels lock, the beats come slower and stop, he settles at 1.0 s and the pressure sighs out.
-    s = SIZE[form]
-    beats = mix(*[at(chuff(r, s) * (0.95 - 0.12 * i), t) for i, t in enumerate((0.0, 0.16, 0.38, 0.68))])
-    sigh = gas(r, 0.75, line(0.75, (0, 2200), (0.75, 700)), 0.7, [(0, 0), (0.08, 0.8), (0.75, 0)])
-    note = whistle(r, 0.7, NOTES[:1], [(0, 0), (0.05, 0.6), (0.7, 0)]) * line(0.7, (0, 1), (0.7, 0.6))
-    return room(r, mix(beats, groan(r, 0.6, glide(0.6, 120, 60), 0.6, [(0, 0.6), (0.6, 0)]) * 0.5, at(note, 0.3) * 0.4, at(mix(knuckle(r, 1.05 * s, 0.6), strike(r, "plate", 260, 0.3, 0.7, 0.4) * 0.6, thud(0.4, 112, 46, 0.12) * 0.5), 0.95) * 1.1, at(sigh, 1.02) * 0.5), "deck")
+    # The wheels lock and shriek, he slides to 0.66 s and jerks to a stop by 0.77 s, sinks with a sigh
+    # until 1.36 s, and the lantern squeaks to a rest at 1.55 s.
+    b = 0.7
+    shriek = sum(tone(np.full(n_of(b), f) * slow(r, b, 9, 0.985, 1.015), shape="saw") for f in (920, 1390, 1840)) * slow(r, b, 40, 0.3, 1.0) * line(b, (0, 0), (0.05, 1), (0.5, 0.6), (b, 0)) * 0.08
+    slide = scatter(r, 0.66, 70, lambda q: strike(q, "plate", q.uniform(420, 1300), 0.05, 0.9, 0.25), [(0, 1), (0.66, 0.4)], 0.5) * 0.5
+    sigh = gas(r, 0.62, line(0.62, (0, 2300), (0.62, 800)), 0.7, [(0, 0.3), (0.06, 1), (0.62, 0)])
+    lamp = lambda f: tone(glide(0.09, f, f * 1.25)) * bell(0.09, 0.5) * 0.16
+    return room(r, mix(knuckle(r, 0.8, 0.4) * 0.5, shriek, slide, at(mix(knuckle(r, 1.0, 0.5), chuff(r, 1.2) * 0.7), 0.7) * 1.1, at(sigh, 0.78) * 0.6,
+                       at(mix(strike(r, "plate", 260, 0.3, 0.7, 0.4), thud(0.35, 115, 48, 0.09) * 0.6), 1.32) * 0.9, at(lamp(1450), 1.17), at(lamp(1380), 1.38) * 0.8, at(lamp(1320), 1.53) * 0.6), "deck")
 
 
 @sound("skin_cues/coupler_transcontinental_kill", "soft")

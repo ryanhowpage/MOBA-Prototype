@@ -57,9 +57,13 @@ def crucible(r, form):
 
 @each("fall", "land", 1, (1, 3))
 def fall(r, form):
-    # The bellows run out of breath, the hammer sinks to the floor at 0.95 s, and the crust ticks as it cools.
-    cool = scatter(r, 0.65, [(0, 22), (0.65, 5)], lambda q: strike(q, "stone", q.uniform(900, 2200), 0.05, 0.9, 0.6), [(0, 1), (0.65, 0.4)], 0.5) * 0.5
-    return room(r, mix(bellows(r, 0.8, 1.8) * 0.7, river(r, 0.95, [(0, 0.8), (0.95, 0.05)]) * 0.5, at(blow(r, form, 0.6) * 0.9, 0.93), at(rock(r, SIZE[form]), 0.97), at(gas(r, 0.6, 1500, 0.7, [(0, 0.6), (0.6, 0)]), 1.0) * 0.3, at(cool, 1.05)), "deck")
+    # The hammer sinks to the floor at 0.46 s, her knees follow at 0.86 s, the plates creak as she bows
+    # until 1.17 s, and the handle tips over and lies at 1.5 s.
+    knees = mix(strike(r, "plate", 230 / SIZE[form] ** 0.3, 0.3, 0.6, 0.45), rock(r, 0.6 * SIZE[form], 200) * 0.8)
+    creak = groan(r, 0.42, glide(0.42, 130, 80), 0.6, [(0, 0), (0.1, 1), (0.42, 0)], (240, 560, 1200))
+    tip = mix(strike(r, "wood", 330, 0.14, 0.85, 0.7), strike(r, "iron", 300, 0.25, 0.8, 0.2) * 0.6, thud(0.12, 180, 80, 0.03) * 0.6)
+    return room(r, mix(bellows(r, 0.5, 1.8) * 0.3, river(r, 1.2, [(0, 0.6), (0.46, 0.7), (1.2, 0)]) * 0.22, at(blow(r, form, 0.6), 0.44), at(knees, 0.84) * 0.9, at(creak, 0.78) * 0.5,
+                       at(tip, 1.5) * 0.8), "deck")
 
 
 @sound("skin_cues/crucible_forge_god_kill", "soft")

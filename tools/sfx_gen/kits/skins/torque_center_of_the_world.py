@@ -83,10 +83,13 @@ def wound_up(r, form):
 
 @each("fall", "land", 1, (1, 3))
 def fall(r, form):
-    # The drill stutters and stops, the crust shuts round him with a knock each, and one round stone lies there.
-    stut = drill(r, 0.75, glide(0.75, 26, 4), 0.9, [(0, 0.9), (0.2, 0.3), (0.28, 0.8), (0.42, 0.2), (0.5, 0.6), (0.75, 0)])
-    shut = mix(*[at(rock(r, 0.6 + 0.15 * i, 260 - 22 * i), 0.7 + 0.085 * i) * (0.5 + 0.12 * i) for i in range(5)])
-    return room(r, mix(stut, shut, at(deep(r, form, 0.7), 1.08) * 0.9, at(rubble(r, 0.4, 420), 1.12) * 0.4), "deck")
+    # The drill stutters at 0.07 and 0.23 s, runs backward from 0.29 to 0.59 s, he sags by 0.77 s, and six
+    # plates of the crust shut round him, a knock each from 0.93 to 1.54 s.
+    cough = lambda: mix(bit(r, form, 0.11, [(0, 0.3), (0.04, 1), (0.11, 0)], 1.3), rock(r, 0.4, 330) * 0.4)
+    back = bit(r, form, 0.34, [(0, 0), (0.05, 0.8), (0.34, 0)])[::-1] * line(0.34, (0, 1), (0.34, 0.3))
+    sag = groan(r, 0.3, glide(0.3, 110, 60), 0.7, [(0, 0), (0.08, 1), (0.3, 0)], (200, 470, 990))
+    shut = mix(*[at(rock(r, (0.55 + 0.09 * i) * SIZE[form] ** 0.5, 290 - 20 * i), t) * (0.6 + 0.08 * i) for i, t in enumerate((0.93, 1.05, 1.17, 1.30, 1.42, 1.54))])
+    return room(r, mix(at(cough(), 0.05) * 0.6, at(cough(), 0.21) * 0.5, at(back, 0.29) * 0.45, at(sag, 0.52) * 0.6, shut, at(deep(r, form, 0.5), 1.54) * 0.5), "deck")
 
 
 @sound("skin_cues/torque_center_of_the_world_kill", "soft")

@@ -11,7 +11,8 @@ static func build(_id: String, r: Node3D, m: ChampionModel) -> void:
 	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	SkinProps._part(r, ChampionModel.torus(0.5, 0.57, 32), SkinProps._glow("FFA632", 1.4), Vector3(0, 0.016, 0), Vector3.ZERO, Vector3(1, 0.4, 1))
 	var paints := [SkinProps._paint("5A3A2C"), SkinProps._paint("8E6A48"), SkinProps._paint("3A2E2E")]
-	var grass := SkinProps._paint("86C85C")
+	# Dry grass: a bright green would read as the green team.
+	var grass := SkinProps._paint("8C8448")
 	for i in 16:
 		var a := TAU * i / 16.0
 		var tall := 0.13 + 0.09 * SkinProps._dice(i)

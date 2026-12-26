@@ -86,10 +86,14 @@ def third_blow(r, form):
 
 @each("fall", "land", 1, (2,))
 def fall(r, form):
-    # The hammer lands on its head first, at 0.55 s; the hum runs down, and he slides down the handle to the floor at 1.05 s.
-    hum = rune(r, 1.2, 247, [(0, 0.6), (0.55, 1), (1.2, 0)]) * line(1.2, (0, 1), (1.2, 0.8))
-    body = mix(thud(0.35, 120, 46, 0.1), strike(r, "plate", 175, 0.35, 0.5, 0.4) * 0.6, cloth(r, 0.3, 1.0) * 0.6)
-    return room(r, mix(hum * (0.6 if form == 1 else 1.0), at(mix(blow(r, form, 0.7), rock(r, 0.7, 230) * 0.4), 0.55) * 1.1, at(groan(r, 0.3, glide(0.3, 130, 90), 0.5, [(0, 0), (0.1, 0.8), (0.3, 0)]), 0.8) * 0.4, at(body, 1.05)), "deck")
+    # The hammer lands on its head at 0.37 s, his knees at 0.82 s; he pulls at the handle at 0.97 s, it
+    # doesn't move, and he slides down along it from 1.12 to 1.54 s while the hum runs out.
+    hum = rune(r, 1.15, 247, [(0, 1), (0.5, 0.6), (1.15, 0)])
+    knees = mix(strike(r, "plate", 230, 0.25, 0.6, 0.4), thud(0.22, 140, 56, 0.055) * 0.8, cloth(r, 0.2, 1.0) * 0.5)
+    pull = groan(r, 0.26, glide(0.26, 120, 185), 0.5, [(0, 0), (0.12, 1), (0.26, 0)], (260, 620, 1300))
+    slide = sweep_filter(white(r, 0.42), glide(0.42, 2100, 900), 2.0) * bell(0.42, 0.4) * 0.5
+    return room(r, mix(whoosh(r, 0.36, 120, 520, 0.85) * 0.5, at(mix(blow(r, form, 0.7), rock(r, 0.7, 230) * 0.4), 0.36) * 1.1, at(hum, 0.37) * 0.9, at(knees, 0.8) * 0.8, at(pull, 0.88) * 0.6,
+                       at(slide, 1.12), at(mix(cloth(r, 0.2, 1.0), thud(0.2, 130, 60, 0.05) * 0.6, strike(r, "plate", 190, 0.2, 0.5, 0.3) * 0.4), 1.5) * 0.8), "deck")
 
 
 @sound("skin_cues/rivet_hammer_of_stars_kill", "soft")

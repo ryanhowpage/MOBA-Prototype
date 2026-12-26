@@ -13,6 +13,11 @@ const RUNES := [[[Vector2(0, 0), Vector2(0, 2), Vector2(2, 2), Vector2(2, 0)], [
 	[[Vector2(0, 0), Vector2(0, 1), Vector2(2, 1), Vector2(2, 0), Vector2(0, 0)], [Vector2(1, 1), Vector2(1, 2)]]]
 
 
+## When what a death leaves behind may start (seconds): the death moves end at
+## 1.6 and the body fades at 1.75, so nothing covers the last beat.
+const AFTER := 1.55
+
+
 ## The form a recipe is drawn for, 1 to 3.
 static func form(rec: Dictionary) -> int:
 	return clampi(int(rec.get("skin_form", 1)), 1, 3)

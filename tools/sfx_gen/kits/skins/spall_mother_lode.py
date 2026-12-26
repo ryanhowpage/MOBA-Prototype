@@ -69,10 +69,12 @@ def mother_lode_land(r, form):
 
 @each("fall", "land", 1, (1, 3))
 def fall(r, form):
-    # A crack runs from top to bottom, he holds, and at 0.95 s the two halves fall open and ring.
+    # A crack runs through him until 0.37 s, he holds on and lets go at 0.74 s, the rock shuts at 0.95 s,
+    # falls open in two halves by 1.39 s, and rocks once more at 1.57 s.
     last = VEIN[form][::-1]
-    halves = mix(rock(r, 1.1, 150), at(rock(r, 0.9, 175), 0.09) * 0.8)
-    return room(r, mix(split(r, 0.4, 560, 0.8) * 0.7, at(split(r, 0.3, 420, 1.3), 0.62) * 0.8, at(halves, 0.95) * 1.2, at(chime(r, [f * 0.75 for f in last] + [last[-1] * 0.5], 0.09, 0.55, ring=0.4), 1.0) * 0.7, at(rubble(r, 0.35, 420), 1.05) * 0.4), "deck")
+    halves = mix(rock(r, 1.1, 165), at(rock(r, 0.9, 190), 0.04) * 0.8)
+    return room(r, mix(at(split(r, 0.34, 560, 0.9), 0.03) * 0.55, at(mix(cloth(r, 0.18, 1.0), strike(r, "glass", last[0], 0.3, 0.6, 0.2) * 0.4), 0.7) * 0.7, at(rock(r, 0.7, 240), 0.93) * 0.7,
+                       at(split(r, 0.24, 430, 1.1), 1.0) * 0.7, at(halves, 1.36) * 1.1, at(chime(r, [f * 0.75 for f in last] + [last[-1] * 0.5], 0.06, 0.5, ring=0.4), 1.2) * 0.8, at(rock(r, 0.5, 260), 1.56) * 0.4), "deck")
 
 
 @sound("skin_cues/spall_mother_lode_kill", "soft")

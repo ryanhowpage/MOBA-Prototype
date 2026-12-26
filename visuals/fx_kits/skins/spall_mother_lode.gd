@@ -211,25 +211,21 @@ func struck(_ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> bool:
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := E.form(rec)
 	_gems(root, RiseFx.ring(3 + 2 * f, 0.7 * sc, Vector3(0.16, 0.4, 0.16) * sc, 0.5), 1.1)
-	_rock(root, RiseFx.ring(5, 0.85 * sc, Vector3(0.26, 0.2, 0.26) * sc, 0.3), 1.1)
 	_puff(root, PuffFx.ring(9, 0.6 * sc, 0.7 * sc, 1.2, 0.5), 0.9, 0.45)
 	_glints(root, 6 * f, Vector3(0, 0.6, 0), 0.7 * sc)
 	return true
 
 
-## The two halves have fallen open and he is gone between them: the crystals
-## chime out as splinters and dust.
+## Splinters jump from the crack, dust and light come out as the two halves
+## fall open, and the crystals chime away when they lie still.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		var f := E.form(rec)
-		for s: float in [-1.0, 1.0]:
-			var side := Vector3(0.85 * s, 0, 0) * sc
-			_rock(root, [[Transform3D(Basis(Vector3.UP, s) * Basis.from_scale(Vector3(0.62, 0.34, 0.6) * sc), side), 0.0]], 1.3)
-			var up := []
-			for i in 2 + f:
-				up.append([Transform3D(Basis(Vector3.BACK, 0.35 * s - 0.25 * (i - 1)) * Basis.from_scale(Vector3(0.15, 0.5 + 0.2 * RiseFx.odd(i * 3), 0.15) * sc), side + Vector3(0.14 * (i - 1.5), 0.1, 0.10 * (i % 2)) * sc), 0.04 * i])
-			_gems(root, up, 1.3)
-		_bits(root, 10 + 2 * f, Vector3(0, 0.6, 0) * sc, 3, {"size": 0.22, "out": 2.0, "up": 2.6})
+	var f := E.form(rec)
+	for t: float in [0.05, 0.2]:
+		MomentKit.later(root, t, func() -> void: _bits(root, 3 + f, Vector3(0, 1.0, 0) * sc, 3, {"size": 0.13, "out": 1.5, "up": 1.5}))
+	MomentKit.later(root, 1.0, func() -> void: _glints(root, 5 * f, Vector3(0, 0.5, 0), 0.5 * sc))
+	MomentKit.later(root, 1.36, func() -> void: _puff(root, PuffFx.ring(7, 0.9 * sc, 0.45 * sc, 0.6, 0.3), 0.7, 0.35))
+	MomentKit.later(root, E.AFTER, func() -> void:
+		_bits(root, 10 + 2 * f, Vector3(0, 0.4, 0) * sc, 3, {"size": 0.22, "out": 2.0, "up": 2.6})
 		_puff(root, PuffFx.ring(9, 0.6 * sc, 0.8 * sc, 1.3, 0.5), 0.9, 0.45)
 		_glints(root, 8 * f, Vector3(0, 0.6, 0), 0.8 * sc))
 	return true

@@ -218,20 +218,23 @@ static func _ingot() -> ArrayMesh:
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := E.form(rec)
 	FireRock.crack(root, E.star(4 + f, 0.2, 1.3 * sc), 1.3, 0.2, GOLD)
-	MoltenFx.drops(root, 12, Vector3(0, 2.6 * sc, 0), 0.4, 0.5, 0.2, 0.12, 1.0)
+	MoltenFx.drops(root, 12, Vector3(0, 1.8 * sc, 0), 0.4, 0.5, 0.2, 0.12, 1.0)
 	PuffFx.burst(root, Color("3A3634"), Color("9A8C78"), PuffFx.ring(9, 0.8 * sc, 0.6 * sc, 0.9, 0.4), 0.9, 0.4)
 	return true
 
 
-## The gold has stopped. Where she bowed over it one black block is left, its
-## cracks going out.
+## The floor cracks under the hammer she can't lift, dust goes up as she
+## kneels, and when the handle has tipped over the gold in the cracks goes out.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
-	MoltenFx.drops(root, 8, Vector3(0, 1.0 * sc, 0.2), 0.15, 1.0, 1.2, 0.12, 0.9, 0.5)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
-		var f := E.form(rec)
-		_blocks(root, [[Transform3D(Basis(Vector3.UP, 0.4) * Basis.from_scale(Vector3(1.5, 0.75, 1.3) * sc), Vector3.ZERO), 0.0]], 1.5)
-		_blocks(root, RiseFx.ring(3 + f, 0.85 * sc, Vector3(0.42, 0.32, 0.4) * sc, 0.35, 0.05), 1.3)
-		FireRock.crack(root, E.star(5 + 2 * f, 0.5 * sc, 1.5 * sc), 1.1, 0.17, GOLD)
+	var f := E.form(rec)
+	MomentKit.later(root, 0.44, func() -> void:
+		FireRock.crack(root, E.star(3 + f, 0.3 * sc, 1.0 * sc), 1.5, 0.14, GOLD)
+		E.sparks(root, SPARK, Vector3(0, 0.15, 0), 8 + 2 * f, 2.6))
+	MomentKit.later(root, 0.84, func() -> void:
+		PuffFx.burst(root, STEAM, STEAM_LIT, PuffFx.ring(7, 0.7 * sc, 0.45 * sc, 0.5, 0.3), 0.7, 0.3))
+	MomentKit.later(root, E.AFTER, func() -> void:
+		FireRock.crack(root, E.star(5 + 2 * f, 0.4 * sc, 1.5 * sc), 1.1, 0.17, GOLD)
+		MoltenFx.drops(root, 6 + 2 * f, Vector3(0, 0.4 * sc, 0), 0.4, 0.8, 0.8, 0.12, 0.9)
 		PuffFx.burst(root, STEAM, STEAM_LIT, PuffFx.ring(9, 0.6 * sc, 0.7 * sc, 1.1, 0.7), 0.9, 0.4)
 		E.ring_out(root, GOLD, 1.3 * sc, 1, 0.7, 0.12))
 	return true
