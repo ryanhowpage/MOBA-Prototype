@@ -57,6 +57,9 @@ def reinforced(r, k):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The hinges give, both leaves fall flat (1.0 s and 1.19 s), and the dragons breathe out and are still.
-    sigh = mix(growl(r, 0.7, glide(0.7, 62, 34), 0.6, [(0, 0), (0.1, 1), (0.7, 0)]), at(growl(r, 0.6, glide(0.6, 78, 44), 0.4, [(0, 0), (0.1, 1), (0.6, 0)]), 0.12))
-    return room(r, mix(hinge(r, 0.97, 36, 105, [(0, 0.2), (0.97, 1)]) * 0.7, sigh * 0.6, at(mix(wood(r, 1.3, 0.7), burst(r, 0.6, 100, 36, 0.18)), 1.01) * 1.3, at(wood(r, 1.0, 0.5), 1.19) * 0.7, at(gong(r, 98, 0.95, 0.35), 1.03) * 0.5), "hangar", 0.14)
+    # The bolts give at 0.26 s, the leaves fall flat at 0.91 s and 1.01 s, its knees go at 0.94 s,
+    # it comes down whole at 1.30 s, and the dragons' chins follow at 1.38 s and 1.57 s.
+    bolts = mix(strike(r, "iron", 420, 0.3, 0.9, 0.2), at(strike(r, "iron", 350, 0.3, 0.9, 0.2), 0.03), smack(r, 0.04, 900, 7000, 0.007))
+    sigh = mix(growl(r, 0.42, glide(0.42, 60, 34), 0.6, [(0, 0), (0.08, 1), (0.42, 0)]), at(growl(r, 0.4, glide(0.4, 76, 42), 0.45, [(0, 0), (0.08, 1), (0.4, 0)]), 0.1))
+    whole = mix(wood(r, 1.35, 0.7), burst(r, 0.6, 100, 36, 0.18), gong(r, 98, 0.9, 0.35) * 0.55)
+    return room(r, mix(at(bolts, 0.26) * 0.6, at(hinge(r, 0.62, 40, 110, [(0, 0.2), (0.62, 1)]), 0.28) * 0.5, at(wood(r, 0.85, 0.4), 0.91) * 0.75, at(wood(r, 0.78, 0.4), 1.01) * 0.75, at(thud(0.2, 130, 50, 0.06), 0.94) * 0.5, at(whole, 1.30) * 1.3, at(sigh, 1.34) * 0.5, at(strike(r, "wood", 260, 0.12, 0.8, 1.6), 1.38) * 0.4, at(strike(r, "wood", 230, 0.12, 0.8, 1.6), 1.57) * 0.45), "hangar", 0.12)

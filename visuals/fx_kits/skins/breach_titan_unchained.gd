@@ -164,8 +164,9 @@ func dash(u, rec: Dictionary) -> bool:
 
 ## The chains go up after him and what they were fixed to comes loose.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	# He has hauled himself up out of sight: the chains swing where he was.
 	for s: float in [-1.0, 1.0]:
-		Myths.chain(root, Myths.hang(Vector3(0.45 * s, 0.2, 0) * sc, Vector3(0.45 * s, 3.4, 0) * sc, 0.21 * sc), 0.28 * sc, IRON, HOT, 0.55, 0.0, 0.015)
+		Myths.chain(root, Myths.hang(Vector3(0.36 * s, 2.0, 0.2) * sc, Vector3(0.36 * s, 4.6, 0.2) * sc, 0.21 * sc), 0.28 * sc, IRON, HOT, 0.55, 0.0, 0.015)
 	_rock(root, RiseFx.ring(9, 0.85 * sc, Vector3(0.4, 0.6, 0.4) * sc, 0.6), 0.9)
 	_cracks(root, 8, 0.2 * sc, 1.5 * sc, 1.0)
 	_stones(root, 14, Vector3(0, 0.4, 0), {"up": 6.0})
@@ -175,9 +176,14 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 ## A statue again: stone closes over him, and the light goes out of the cracks.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_cracks(root, 7, 0.2 * sc, 1.3 * sc, 1.6)
-	_rock(root, RiseFx.ring(10, 0.9 * sc, Vector3(0.36, 0.42, 0.36) * sc, 0.3, 0.35), 1.5)
-	_dust(root, PuffFx.ring(12, 0.6 * sc, 1.1, 1.2, 0.6, 0.3), 1.3, 0.5)
-	_stones(root, 12, Vector3(0, 0.7, 0), {"delay": VoyagerMoments.BODY_GONE - 0.15, "up": 3.0, "out": 2.2, "heat": 0.1})
-	_links(root, 5, Vector3(0, 0.8, 0), {"delay": VoyagerMoments.BODY_GONE - 0.1, "up": 2.5, "out": 1.6, "heat": 0.1})
+	# His knee cracks the floor (0.70), the cuffs lock in sparks (1.07) and the
+	# chain ends drop as he comes apart (1.55).
+	_cracks(root, 7, 0.2 * sc, 1.3 * sc, 1.3, 0.68)
+	_rock(root, RiseFx.ring(8, 0.9 * sc, Vector3(0.32, 0.36, 0.32) * sc, 0.3, 0.70), 1.1)
+	_dust(root, PuffFx.ring(10, 0.6 * sc, 0.9, 1.3, 0.4, 0.70), 0.8, 0.35)
+	_stones(root, 6, Vector3(0, 0.2, 0), {"delay": 0.70, "up": 2.6, "out": 2.4, "heat": 0.2})
+	StrandFx.up(root, StrandFx.hoop(), BRONZE, [[Transform3D(Basis.from_scale(Vector3(0.75, 1, 0.75) * sc), Vector3(0, 0.45 * sc, 0)), 1.07, 0.12]], 0.35, {"swell": Vector2(0.3, 1.0)})
+	_links(root, 7, Vector3(0, 0.6, 0), {"delay": 1.55, "up": 1.8, "out": 1.6, "heat": 0.15})
+	_stones(root, 14, Vector3(0, 0.5, 0), {"delay": 1.60, "up": 2.2, "out": 1.8, "heat": 0.1, "life": 1.1})
+	_dust(root, PuffFx.ring(10, 0.4 * sc, 1.0, 1.0, 0.6, 1.58), 1.0, 0.45)
 	return true

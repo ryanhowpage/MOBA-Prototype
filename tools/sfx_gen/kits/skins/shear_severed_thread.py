@@ -94,8 +94,10 @@ def stitch(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The strings let go one by one, three snips, and Shear folds up at 0.97 s; the scissors drop last.
-    gone = mix(*[at(severed(r, f, 0.5), t) * 0.7 for f, t in ((440, 0.08), (329.6, 0.32), (220, 0.60))])
-    down = mix(thud(0.34, 125, 48, 0.09) * 1.1, cloth(r, 0.3, 1.2) * 1.1)
-    drop = mix(strike(r, "steel", 880, 0.4, 0.9, 0.25), strike(r, "steel", 1310, 0.3, 0.9, 0.15) * 0.6)
-    return room(r, mix(gone, wheel(r, 0.95, 14, 3, 330, [(0, 0.8), (0.95, 0.1)]) * 0.45, at(down, 0.97), at(drop, 1.12) * 0.7, at(drop, 1.24) * 0.3), "deck")
+    # One snip at 0.13 s and every string goes slack. The thread is on the floor by 1.14 s, Shear's
+    # knees by 1.26 s, and all of them is a folded heap by 1.50 s.
+    cut_ = mix(shears(r, 0.8, 1.4, 0.06) * 1.0, *[at(lyre(r, f, 0.8, 0.7, 0.5), 0.065 + 0.03 * i) * 0.5 for i, f in enumerate((440, 329.6, 220))])
+    thread = mix(*[at(bp(white(r, 0.07), 900, 3600) * bell(0.07, 0.3, 2.0), 0.05 * i) * (0.5 - 0.1 * i) for i in range(3)])
+    knees = mix(thud(0.3, 128, 50, 0.08) * 1.1, cloth(r, 0.25, 1.1) * 0.8)
+    heap = mix(cloth(r, 0.35, 1.3) * 1.2, thud(0.22, 120, 52, 0.06) * 0.6)
+    return room(r, mix(at(cut_, 0.07) * 0.75, at(wheel(r, 0.95, 14, 2, 330, [(0, 0.8), (0.95, 0.1)]), 0.13) * 0.4, at(thread, 1.05) * 0.6, at(knees, 1.26) * 1.2, at(heap, 1.42) * 0.9), "deck")

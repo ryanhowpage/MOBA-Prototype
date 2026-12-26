@@ -68,10 +68,10 @@ func _grind(root: Node3D, r: float, count: int) -> void:
 
 
 ## A temple gong: rings of sound rolling out along the deck.
-func _gong(root: Node3D, r: float, count := 3) -> void:
+func _gong(root: Node3D, r: float, count := 3, high := 0.25, delay := 0.0) -> void:
 	var rings := []
 	for i in count:
-		rings.append([Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.25 + 0.05 * i, 0)), 0.10 * i, 0.20 - 0.04 * i])
+		rings.append([Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, high + 0.05 * i, 0)), delay + 0.10 * i, 0.20 - 0.04 * i])
 	StrandFx.up(root, StrandFx.hoop(), GOLD, rings, 0.45, {"swell": Vector2(0.15, 1.0)})
 
 
@@ -198,16 +198,27 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## The gate goes up and leaves cloud where it stood.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_steam(root, PuffFx.ring(16, 0.9 * sc, 1.3, 1.6, 1.6), 1.1, 0.55)
-	_curls(root, 8, 1.2 * sc, 1.0 * sc, 0.6 * sc, 1.0)
-	_gong(root, 2.0 * sc)
+	# The shut gate shrank away overhead: the gong sounds up there, and cloud
+	# rolls out of the place it stood.
+	_gong(root, 1.3 * sc, 3, 1.9 * sc)
+	var up := Node3D.new()
+	root.add_child(up)
+	up.position.y = 1.7 * sc
+	_steam(up, PuffFx.ring(9, 0.3 * sc, 0.8, 1.8, 0.3), 0.9, 0.5)
+	_curls(up, 5, 0.7 * sc, 0.4 * sc, 0.5 * sc, 0.8)
+	_steam(root, PuffFx.ring(12, 0.8 * sc, 1.0, 1.5, 0.5), 0.9, 0.4)
 	return true
 
 
 ## Both leaves fall flat and one last cloud comes out from between them.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_gong(root, 1.7 * sc, 2)
-	_steam(root, PuffFx.ring(12, 0.6 * sc, 1.0, 1.4, 0.8, 0.2), 1.3, 0.5)
-	_curls(root, 5, 0.8 * sc, 0.9 * sc, 0.5 * sc, 1.0, VoyagerMoments.BODY_GONE - 0.5)
-	TossFx.fling(root, TossFx.shard(), LACQUER, BRIGHT, 14, Vector3(0, 0.5, 0), {"size": 0.24, "out": 2.2, "up": 3.0, "heat": 0.2, "delay": VoyagerMoments.BODY_GONE - 0.15})
+	# The bolts give (0.26), each leaf lands with a ring of its own (0.91, 1.01),
+	# the gate falls (1.30), the second chin goes down (1.57) and it is gone.
+	TossFx.fling(root, TossFx.shard(), Color("8A5A1E"), BRIGHT, 7, Vector3(0, 0.9 * sc, 0), {"size": 0.14, "out": 2.4, "up": 2.4, "heat": 0.5, "delay": 0.24})
+	_gong(root, 1.2 * sc, 1, 0.12, 0.91)
+	_gong(root, 1.6 * sc, 1, 0.12, 1.01)
+	_steam(root, PuffFx.ring(12, 0.9 * sc, 0.9, 1.8, 0.3, 1.28), 0.8, 0.4)
+	_curls(root, 4, 0.7 * sc, 0.8 * sc, 0.45 * sc, 0.8, 1.55)
+	_steam(root, PuffFx.ring(9, 0.3 * sc, 0.9, 0.9, 0.7, 1.58), 1.0, 0.45)
+	TossFx.fling(root, TossFx.shard(), LACQUER, BRIGHT, 14, Vector3(0, 0.3, 0), {"size": 0.24, "out": 2.0, "up": 2.4, "heat": 0.2, "delay": 1.60})
 	return true

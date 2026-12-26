@@ -58,8 +58,9 @@ def sun_ring(r, k):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The wings beat twice and miss, wax runs, she drops to her knees at 0.6 s and goes over at 1.3 s; feathers after.
-    knees = mix(thud(0.26, 135, 54, 0.075), cloth(r, 0.2, 0.6) * 0.5)
+    # The wings fold wrong at 0.26 s, she hits the floor at 0.79 s and bounces at 0.92 s; one wing
+    # sinks down by 1.22 s, and feathers land from 1.30 s to 1.56 s.
+    fold = mix(wing(r, 0.24, 1.3) * 0.8, strike(r, "wood", 520, 0.12, 0.95, 1.2), at(strike(r, "wood", 610, 0.1, 0.95, 1.0), 0.05) * 0.7)
     body = mix(thud(0.4, 115, 43, 0.12) * 1.4, wing(r, 0.24, 1.4) * 0.8, strike(r, "bell", 220, 0.45, 0.6, 0.1) * 0.35)
-    late = mix(*[at(bp(white(r, 0.1), 1400, 5200) * bell(0.1, 0.4, 2.0), 1.5 + 0.11 * i) * (0.4 - 0.1 * i) for i in range(3)])
-    return room(r, mix(beats(r, (0.04, 0.3), 1.1) * 0.5, hiss(r, 1.2, [(0, 1), (0.6, 0.5), (1.2, 0)]) * 0.25, sun(r, 0.9, 82, [(0, 0.8), (0.9, 0)]) * 0.3, at(knees, 0.6) * 0.6, at(body, 1.3) * 1.3, late), "deck")
+    late = mix(*[at(bp(white(r, 0.1), 1400, 5200) * bell(0.1, 0.4, 2.0), 1.26 + 0.087 * i) * (0.4 - 0.06 * i) for i in range(4)])
+    return room(r, mix(at(fold, 0.17) * 0.55, whoosh(r, 0.75, 200, 1100, 0.8, 1.0, 0.6) * 0.5, hiss(r, 1.2, [(0, 1), (0.6, 0.5), (1.2, 0)]) * 0.25, sun(r, 0.8, 82, [(0, 0.8), (0.8, 0)]) * 0.3, at(body, 0.79) * 1.3, at(thud(0.2, 135, 60, 0.05), 0.92) * 0.6, at(wing(r, 0.34, 1.5), 0.98) * 0.45, late), "deck")

@@ -74,6 +74,7 @@ def final_lap_hit(r, k):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # Three slower and slower steps, she goes down at 1.0 s; the torch lands on its foot and keeps burning.
-    down = mix(thud(0.3, 145, 58, 0.09) * 1.2, cloth(r, 0.2, 0.4) * 0.6, step(r) * 0.8)
-    return room(r, mix(steps(r, (0.08, 0.36, 0.70)) * 0.4, crowd(r, 1.3, [(0, 0.8), (0.4, 0.5), (1.3, 0)]) * 0.35, at(down, 1.02) * 1.3, at(bowl(r, 440, 0.6), 1.14) * 0.6, at(torch(r, 0.8, 0.4, [(0, 0.5), (0.3, 1), (0.8, 0)]), 1.1) * 0.6), "deck")
+    # She stumbles at 0.34 s, takes three steps to 0.98 s, falls at 1.31 s and rocks once at 1.47 s.
+    # The torch is held up to the end, and burns on.
+    down = mix(thud(0.3, 145, 58, 0.09) * 1.2, cloth(r, 0.2, 0.4) * 0.6, step(r) * 0.8, strike(r, "bell", 440, 0.5, 0.7, 0.12) * 0.35)
+    return room(r, mix(at(mix(step(r), bp(white(r, 0.12), 600, 2600) * bell(0.12, 0.4, 1.5)), 0.32) * 0.6, steps(r, (0.55, 0.77, 0.98)) * 0.5, crowd(r, 1.5, [(0, 0.8), (0.5, 0.5), (1.5, 0)]) * 0.35, at(down, 1.31) * 1.3, at(thud(0.16, 150, 70, 0.04), 1.47) * 0.45, at(torch(r, 0.8, 0.4, [(0, 0.5), (0.3, 1), (0.8, 0)]), 1.5) * 0.6), "deck")
