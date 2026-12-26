@@ -111,8 +111,8 @@ def glass_shape(s, name, side):
     g.add(vm.loft([(y, max(bulb(y), .016), max(bulb(y), .016), 2.0) for y in ys], 20, cap0=None, cap1=None), "DDF2FFc", turn)
     # Sand: a heap below with a peak, what is left above sinking in the middle.
     low = [(max(bulb(y) - .010, .010), y) for y in (-.194, -.17, -.135, -.105)]
-    g.add(vm.lathe(low + [(.060, -.080), (.004, -.050)], 18), "F2C062b", turn)
-    g.add(vm.lathe([(.010, .012), (.030, .035), (.074, .055), (.088, .072), (.040, .058), (.002, .044)], 16), "F2C062b", turn)
+    g.add(vm.lathe(low + [(.060, -.080), (.004, -.050)], 18), "BE7A1Cg", turn)
+    g.add(vm.lathe([(.010, .012), (.030, .035), (.074, .055), (.088, .072), (.040, .058), (.002, .044)], 16), "BE7A1Cg", turn)
     g.add(vm.lathe([(.0045, -.062), (.0045, .02)], 6), "FFDF9Ag", turn)
     for y in (-1, 1):
         g.add(vm.lathe([(.146, .0), (.152, .008), (.152, .026), (.140, .034), (.120, .046)] if y > 0 else [(.120, -.046), (.140, -.034), (.152, -.026), (.152, -.008), (.146, 0)], 22), GOLD + "m", turn @ tr(0, .196 * y, 0), flat=True)
@@ -184,7 +184,7 @@ def robe(s):
         dg = 18 * i + 9 * (i % 2)
         q = robe_pt(dg, 1.0, .010)
         r = .044 + .020 * ((i * 7) % 5) / 4
-        heaps.append(vm.moved(vm.ellipsoid(r * 1.3, r * .55, r, 9, 5), tr(q.x, -1.005, q.z) @ rot(y=dg)))
+        heaps.append(vm.moved(vm.ellipsoid(r * 2.6, r * .50, r * 1.5, 9, 4), tr(q.x, -1.012, q.z) @ rot(y=dg)))
     p.add(vm.merge(*heaps), "E2AC5A")
     # Two gold hoops with her team between them.
     for t, w in ((.795, .0085), (.865, .0085)):
@@ -238,3 +238,4 @@ def build(b):
         a.add(vm.band(-.150, -.080, .076, .080, 2.1, .014, 18), GOLD + "m")
         a.add(vm.band(-.126, -.104, .080, .084, 2.1, .012, 18), LAPIS + "n")
     s.on("head").add(vm.cylinder(.075, .085, .14, 14), "2A1E22", tr(0, -.23, -.005))
+    d.slim(b, 26500)

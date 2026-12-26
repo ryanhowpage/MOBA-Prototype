@@ -106,9 +106,9 @@ def collar(s):
     t = s.on("torso", rule)
     d.collar(t, collar_pt, [(0, .10, GOLD + "mn", .012), (.10, .14, d.GOLD_DK + "n", .005), (.14, .30, TEAL + "n", .008), (.30, .34, GOLD + "mn", .012), (.34, .50, CORAL + "n", .008),
                             (.50, .54, GOLD + "mn", .012), (.54, .70, LAPIS + "n", .008), (.70, .74, GOLD + "mn", .012), (.74, .82, "team", .010), (.82, 1.0, GOLD + "m", .014)], 34)
-    d.drops(t, collar_pt, 1.0, 1.12, [TEAL + "n", CORAL + "n", LAPIS + "n"], 30, .0165)
+    d.drops(t, collar_pt, 1.0, 1.12, [TEAL + "n", CORAL + "n", LAPIS + "n"], 24, .0180)
     # Rows of cut beads standing on the wide bands.
-    for at, n, col in ((.22, 26, d.PALE), (.42, 34, d.PALE), (.62, 40, TEAL)):
+    for at, n, col in ((.22, 22, d.PALE), (.42, 26, d.PALE), (.62, 30, TEAL)):
         parts = [vm.moved(vm.ellipsoid(.0075, .012, .006, 4, 3), k.place(collar_pt(360 * i / n, at, .010), Vector((math.sin(2 * math.pi * i / n), 1.0, math.cos(2 * math.pi * i / n))))) for i in range(n)]
         t.add(vm.merge(*parts), col + "n")
 
@@ -210,3 +210,4 @@ def build(b):
     collar(s)
     cape(s)
     apron(s)
+    d.slim(b, 25500)

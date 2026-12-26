@@ -203,3 +203,28 @@ def lantern(pen, flame, at=(0, 0, 0), s=1.0, sides=6):
         ribs.append(vm.tube([(math.cos(a) * r, y, math.sin(a) * r) for r, y in ((.055, -.268), (.066, -.210), (.062, -.154))], .0055, 4))
     pen.add(vm.merge(*ribs), GOLD_DK + "m", m)
     pen.add(vm.ellipsoid(.013, .020, .013, 6, 5), GOLD + "mn", m @ tr(0, -.312, 0))
+
+
+def slim(b, most, small=90, floor=.35):
+    """Brings the whole skin under `most` triangles: every piece over `small`
+    gives up the same share, the least noticeable corners first."""
+    import bpy
+    size = lambda p: sum(len(f.verts) - 2 for f in p["bm"].faces)
+    big = [p for p in b.pieces if size(p) > small and not p.get("keep")]
+    total, over = sum(size(p) for p in b.pieces), sum(size(p) for p in big)
+    ratio = max((most - (total - over)) / max(over, 1), floor)
+    if ratio >= 1:
+        return
+    for p in big:
+        me = bpy.data.meshes.new("slim")
+        bmesh.ops.triangulate(p["bm"], faces=p["bm"].faces)
+        p["bm"].to_mesh(me)
+        ob = bpy.data.objects.new("slim", me)
+        bpy.context.scene.collection.objects.link(ob)
+        mod = ob.modifiers.new("d", "DECIMATE")
+        mod.ratio = max(ratio, small / size(p))
+        done = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        p["bm"].clear()
+        p["bm"].from_mesh(done)
+        bpy.data.objects.remove(ob)
+        bpy.data.meshes.remove(me)
