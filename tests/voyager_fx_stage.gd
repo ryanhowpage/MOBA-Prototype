@@ -8,7 +8,7 @@ extends Node3D
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
 ## keys=R2 is R in Thrum's second brood; his minions stand by him.
-## CQ, CW and CE are Zerus's Condensed abilities.
+## CQ, CW and CE are Zerus's Condensed abilities; Sharkbite's (and CR) are on Jarvis.
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
 ## again= presses the key a second time after that many seconds.
@@ -191,6 +191,11 @@ func _film(id: String) -> void:
 			key = key.right(1)
 			p.zerus.change_form(p, "condensed")
 			p.zerus.add_mark(p, enemy, 6)
+		elif key.length() == 2 and p.shark != null:
+			# Sharkbite's abilities on Jarvis.
+			key = key.right(1)
+			p.shark.surface(p)
+			await _frames(30)
 		elif key == "E" and p.zerus != null:
 			# Inversion needs a field to pull into.
 			p.cast("Q", enemy.global_position)

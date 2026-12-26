@@ -278,7 +278,9 @@ func _frame_splash(m: ChampionModel, aspect: float) -> void:
 		focus.y = high - span * 0.5
 	var dist := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5))
 	# A touch below eye level, looking slightly up: a hero angle.
-	_cam.position = focus + Vector3(0, -dist * 0.04, dist + maxf(box.size.z, 0.5) * 0.5)
+	# (A long tail behind doesn't push the camera away.)
+	var deep := maxf(box.size.z, 0.5) if wide else clampf(box.size.z, 0.5, span * 0.8)
+	_cam.position = focus + Vector3(0, -dist * 0.04, dist + deep * 0.5)
 	_cam.look_at(focus)
 	_key.directional_shadow_max_distance = dist + 6.0
 
