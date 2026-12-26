@@ -128,6 +128,40 @@ func _death_extra(d: float) -> void:
 	var carrier := Transform3D(basis, Vector3(0, position.y, 0)) * hips.transform * torso.transform * head.transform
 	var coin := Transform3D(Basis.from_euler(Vector3(tilt, yaw, 0)), point)
 	_mask.transform = _mask.transform.interpolate_with(carrier.affine_inverse() * coin, release)
+	_drop_cards(d)
+	_lay_cape(ease01((d - 0.42) / 0.3))
+
+
+## The two hovering cards flutter down flat beside the body. The root tips over
+## with the body, so their way to the floor is worked out in the root's parent.
+func _drop_cards(d: float) -> void:
+	var root := Transform3D(basis, Vector3(0, position.y, 0))
+	for i in _hover.size():
+		var side := -1.0 if i == 0 else 1.0
+		var drop := clampf((d - 0.12 - 0.14 * i) / 0.42, 0.0, 1.0)
+		var swing := sin(drop * TAU * 1.5) * (1.0 - drop)
+		var from := Vector3(0.55 * side, 1.3, 0.1 * side)
+		var to := Vector3(0.66 * side, 0.03 + 0.01 * i, 0.5 - 0.95 * i)
+		var center := Vector3(lerpf(from.x, to.x, drop) + 0.16 * swing, lerpf(from.y, to.y, drop * drop),
+				lerpf(from.z, to.z, drop))
+		var turn := Basis.from_euler(Vector3(0.5 * swing, 2.6 * drop * side, 0.4 * swing))
+		var falling := Transform3D(turn, center - turn.x * 0.55)
+		_hover[i].transform = _hover[i].transform.interpolate_with(root.affine_inverse() * falling, ease01(d / 0.12))
+
+
+## The cape spreads on the floor behind the body, its red side up.
+func _lay_cape(down: float) -> void:
+	if down <= 0.0:
+		return
+	var carrier := Transform3D(basis, Vector3(0, position.y, 0)) * hips.transform * torso.transform
+	var along := -carrier.basis.y
+	var behind := -carrier.basis.z
+	along = (Vector3(along.x, 0, along.z).normalized() + 0.45 * Vector3(behind.x, 0, behind.z)).normalized()
+	var collar := carrier * _cape.position
+	var y_axis := -along
+	var z_axis := Vector3.DOWN
+	var floor_cape := Transform3D(Basis(y_axis.cross(z_axis), y_axis, z_axis), Vector3(collar.x, 0.09, collar.z))
+	_cape.transform = _cape.transform.interpolate_with(carrier.affine_inverse() * floor_cape, down)
 
 
 func on_revive() -> void:

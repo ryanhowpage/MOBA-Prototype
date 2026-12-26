@@ -92,8 +92,21 @@ static func _build(id: String, r: Node3D, m: ChampionModel) -> void:
 				for x in ([-0.05, 0.05] if wide > 0.15 else [0.0]):
 					_part(b, ChampionModel.cyl(0.028, 0.028, 0.025, 8), paint, Vector3(x, 0.1, 0))
 		"spotlight":
-			_part(r, ChampionModel.cyl(0.12, 0.95, 4.2, 28), _ghost("FFF2D0", 0.16), Vector3(0, 2.1, 0))
-			_part(r, ChampionModel.cyl(0.95, 0.95, 0.012, 32), _ghost("FFF2D0", 0.4), Vector3(0, 0.02, 0))
+			var cone := ChampionModel.cyl(0.12, 0.95, 4.2, 28)
+			cone.cap_top = false
+			cone.cap_bottom = false
+			var beam := ShaderMaterial.new()
+			beam.shader = load("res://entities/models/skins/chorus_main_stage.gdshader")
+			beam.set_shader_parameter("tint", Color("FFDC96"))
+			beam.set_shader_parameter("tall", 4.2)
+			beam.set_shader_parameter("power", 1.15)
+			_part(r, cone, beam, Vector3(0, 2.1, 0))
+			var pool := StandardMaterial3D.new()
+			pool.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pool.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pool.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			pool.albedo_color = Color(Color("FFDC96"), 0.16)
+			_part(r, ChampionModel.cyl(0.95, 0.95, 0.012, 32), pool, Vector3(0, 0.02, 0))
 		"wave":
 			_wave(r)
 		"scoop":
