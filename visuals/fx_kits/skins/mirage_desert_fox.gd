@@ -146,10 +146,10 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## Asleep under the sand: the heap sighs once and runs out, and the beads are
 ## left.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	Desert.puff(root, 7, 0.7 * sc, 0.7 * sc, 0.8, 0.9, 0.5, 0.4)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.08, func() -> void:
-		Desert.heaps(root, [[Vector3.ZERO, Vector3(1.05, 0.62, 1.05) * sc, 0.0]], 1.25)
-		Desert.puff(root, 9, 0.7 * sc, 0.9 * sc, 1.3, 1.0)
+	Desert.puff(root, 7, 0.7 * sc, 0.7 * sc, 0.8, 0.9, 1.0, 0.4)
+	var who := Desert.fallen(root)
+	MomentKit.later(root, Desert.HIDES, func() -> void:
+		Desert.heaps(root, [[Desert.lies(root, who), Vector3(1.1, 0.44, 1.0) * sc, 0.0]], 1.15)
 		Desert.toss(root, Desert.bead(1), 8, Vector3(0, 0.4, 0) * sc, 1.2, 2.2, 0.24 * sc, 1.2)
 		_veil(root, [[0.8 * sc, 2.4 * sc, 0.1, 0.6]], 1.1))
 	return true

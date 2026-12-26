@@ -83,6 +83,6 @@ def feedback(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # Turns round twice on quick paws, curls up at 0.6 s, one sigh, and the sand comes over; a last bell.
-    return room(r, mix(paws(r, 7, 0.075) * 1.1, jingle(r, 0.5, 20, 2100, [(0, 0.8), (0.5, 0.3)], 0.08) * 0.5, at(mix(thud(0.32, 128, 56, 0.08) * 1.1, cloth(r, 0.4, 0.5) * 1.1, beads(r, 0.3, [(0, 1), (0.3, 0)]) * 0.7), 0.6), at(gust(r, 0.6, 330, 700, 0.25, 1.4), 0.78) * 0.5,
-                       at(pour(r, 1.1, [(0, 0), (0.35, 1), (1.1, 0)], glide(1.1, 3400, 1700)), 0.85) * 0.9, at(ting(r, NOTES[0] * 0.75, 0.9, 0.4), 1.5) * 0.4), "deck")
+    # Turns round twice on quick paws, is down in a curl at 1.05 s, one sigh, and the sand comes over from 1.15 s; a last bell.
+    return room(r, mix(paws(r, 11, 0.085) * 1.1, jingle(r, 0.9, 32, 2100, [(0, 0.8), (0.9, 0.3)], 0.08) * 0.5, at(mix(thud(0.32, 128, 56, 0.08) * 1.1, cloth(r, 0.4, 0.5) * 1.1, beads(r, 0.3, [(0, 1), (0.3, 0)]) * 0.7), 1.05), at(gust(r, 0.6, 330, 700, 0.25, 1.4), 1.12) * 0.5,
+                       at(pour(r, 1.1, [(0, 0), (0.35, 1), (1.1, 0)], glide(1.1, 3400, 1700)), 1.15) * 0.9, at(ting(r, NOTES[0] * 0.75, 0.9, 0.4), 1.7) * 0.4), "deck")

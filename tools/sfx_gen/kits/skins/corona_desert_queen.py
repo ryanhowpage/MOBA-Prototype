@@ -79,7 +79,7 @@ def afterglow(r):
 
 @sound(NAME + "fall", "land")
 def fall(r):
-    # She sinks into the robe at 0.55 s, the headdress drops and rolls from 0.8 s, and the wind covers it.
+    # She sinks into the sand from the start, the headdress lands at 0.99 s and rolls to 1.36 s, and the dune closes over it from 1.17 s.
     crown = lambda f: mix(strike(r, "plate", f, 0.5, 0.8, 0.5), strike(r, "bell", f * 2.5, 0.5, 0.6, 0.16) * 0.4, thud(0.15, 160, 80, 0.04) * 0.7)
-    return short(room(r, mix(horn(r, A, 1.1, [(0, 0.7), (0.3, 0.6), (1.1, 0)], 0.7, 1.0) * np.linspace(1, 0.4, n_of(1.1)) * 0.6, at(mix(thud(0.35, 122, 48, 0.09), cloth(r, 0.4, 1.0) * 1.2), 0.55), *[at(crown(330 - 12 * i), 0.8 + 0.17 * i) * (0.9 - 0.25 * i) for i in range(3)],
-                       at(gust(r, 1.3, 260, 850, 0.45), 0.85) * 0.7, at(pour(r, 1.2, [(0, 0), (0.4, 1), (1.2, 0)], 2800), 0.95) * 0.8), "cave", 0.18), 2.3)
+    return short(room(r, mix(horn(r, A, 1.1, [(0, 0.7), (0.3, 0.6), (1.1, 0)], 0.7, 1.0) * np.linspace(1, 0.4, n_of(1.1)) * 0.6, at(mix(thud(0.35, 122, 48, 0.09) * 0.4, cloth(r, 0.4, 1.0) * 1.2), 0.4) * 0.5, at(pour(r, 1.1, [(0, 0), (0.4, 1), (1.1, 0)], 2200), 0.1) * 0.6, *[at(crown(330 - 12 * i), t) * (0.9 - 0.25 * i) for i, t in enumerate((0.99, 1.2, 1.34))],
+                       at(gust(r, 1.3, 260, 850, 0.45), 1.1) * 0.7, at(pour(r, 1.2, [(0, 0), (0.4, 1), (1.2, 0)], 2800), 1.15) * 0.8), "cave", 0.18), 2.3)
