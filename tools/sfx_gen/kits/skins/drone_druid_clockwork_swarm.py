@@ -54,13 +54,13 @@ def brood_shift(r):
 @both(["r1"])
 def sprout(r):
     # Staff planted at 0.2 s; the egg splits and its springs jump out.
-    return room(r, mix(whoosh(r, 0.2, 180, 900, 0.7) * 0.5, at(staff(r, 1.3), 0.19) * 1.1, at(egg(r, 460), 0.24) * 0.8, at(sproing(r, 200, 0.5, True), 0.25) * 0.55, at(sproing(r, 270, 0.4, True), 0.34) * 0.4, at(brood1(r, 0.75, [(0, 0), (0.2, 1), (0.75, 0)]), 0.3)), "tight", 0.2)
+    return room(r, mix(whoosh(r, 0.2, 180, 900, 0.7) * 0.5, at(staff(r, 1.3), 0.19) * 1.1, at(egg(r, 460), 0.24) * 0.8, at(sproing(r, 200, 0.5, True), 0.25) * 0.55, at(sproing(r, 270, 0.4, True), 0.34) * 0.4, at(brood1(r, 0.65, [(0, 0), (0.2, 1), (0.65, 0)]), 0.3)), "tight", 0.2)
 
 
 @both(["r2"])
 def hornet_nest(r):
     keys = mix(*[at(wind(r, 0.16, (40, 60), 2300 + 260 * i), 0.22 + 0.11 * i) for i in range(4)])
-    return room(r, mix(whoosh(r, 0.2, 250, 1300, 0.7) * 0.5, at(staff(r, 1.0), 0.19), at(egg(r, 690), 0.21) * 0.6, keys * 0.7, at(brood2(r, 0.78, [(0, 0), (0.2, 1), (0.78, 0)]), 0.27) * 1.1), "tight", 0.2)
+    return room(r, mix(whoosh(r, 0.2, 250, 1300, 0.7) * 0.5, at(staff(r, 1.0), 0.19), at(egg(r, 690), 0.21) * 0.6, keys * 0.7, at(brood2(r, 0.68, [(0, 0), (0.2, 1), (0.68, 0)]), 0.27) * 1.1), "tight", 0.2)
 
 
 @both(["r3"])
@@ -95,7 +95,7 @@ def order(names, voice, f):
     @both(names)
     def go(r):  # staff levelled at the target at 0.12 s, two bright notes off its gear, and the brood goes
         call = mix(strike(r, "bell", f, 0.5, 0.6, 0.14), at(strike(r, "bell", f * 1.5, 0.5, 0.6, 0.14), 0.13))
-        return room(r, mix(whoosh(r, 0.18, 260, 1500, 0.65, 1.3, 0.3) * 0.6, at(staff(r, 0.9), 0.11) * 0.7, at(call, 0.1) * 0.55, at(voice(r, 0.68, [(0, 0.4), (0.15, 1), (0.68, 0)]), 0.14) * 1.1), "tight", 0.2)
+        return room(r, mix(whoosh(r, 0.18, 260, 1500, 0.65, 1.3, 0.3) * 0.6, at(staff(r, 0.9), 0.11) * 0.7, at(call, 0.1) * 0.55, at(voice(r, 0.58, [(0, 0.4), (0.15, 1), (0.58, 0)]), 0.14) * 1.1), "tight", 0.2)
     return go
 
 
@@ -117,8 +117,12 @@ def tending(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # His key runs down; he sits at 0.7 s and folds at 1.25 s, and the beetles flutter off.
-    down = mix(ticks(r, beats(0.02, 1.2, 0.07, 0.33), 2100, 0.8), whirr(r, 1.2, glide(1.2, 80, 14), [(0, 0.8), (1.2, 0.1)]) * 0.5)
-    fold = mix(thud(0.4, 120, 46, 0.1) * 1.1, strike(r, "plate", 175, 0.5, 0.7, 0.4) * 0.8, cog(r, 610, 0.4) * 0.7)
-    away = wings(r, 0.7, 140, 6, [(0, 0), (0.25, 1), (0.7, 0)])
-    return room(r, mix(down * 0.6, at(mix(thud(0.25, 125, 56, 0.07), strike(r, "iron", 260, 0.25, 0.7, 0.25)), 0.7) * 0.7, at(fold, 1.25) * 1.5, at(spill(r, 0.45, 6), 1.3) * 0.5, at(away, 1.2) * 0.6), "tight", 0.2)
+    # His key runs down; his knees give at 0.48 s, he slides down the staff to 1.04 s, his brow meets it
+    # at 1.41 s, and the last beetle lands on him. At 1.55 s he comes apart and the rest fly off.
+    down = mix(ticks(r, beats(0.02, 1.36, 0.07, 0.36), 2100, 0.8), whirr(r, 1.0, glide(1.0, 80, 14), [(0, 0.8), (1.0, 0.1)]) * 0.5)
+    knees = mix(thud(0.25, 125, 56, 0.07), strike(r, "iron", 260, 0.25, 0.7, 0.25))
+    slide = groan(r, 0.5, glide(0.5, 95, 45), 0.6, [(0, 0.3), (0.5, 1)], (420, 930, 1800))
+    drop = mix(thud(0.4, 120, 46, 0.1) * 1.1, strike(r, "plate", 175, 0.5, 0.7, 0.4) * 0.8, cog(r, 610, 0.4) * 0.7)
+    brow = mix(strike(r, "bell", 523, 0.4, 0.6, 0.1), strike(r, "iron", 330, 0.2, 0.7, 0.2))
+    away = wings(r, 0.6, 140, 6, [(0, 0), (0.2, 1), (0.6, 0)])
+    return room(r, mix(down * 0.6, at(knees, 0.48) * 0.6, at(slide, 0.54) * 0.3, at(drop, 1.04) * 1.5, at(brow, 1.41) * 0.45, at(tick(r, 3200), 1.47) * 0.4, at(spill(r, 0.45, 6), 1.57) * 0.5, at(away, 1.53) * 0.6), "tight", 0.2)

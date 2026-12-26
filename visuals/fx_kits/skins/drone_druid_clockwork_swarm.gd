@@ -191,7 +191,10 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 ## finds nobody to wind it.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	_honey(root, 0.5 * sc, 8)
-	Works.later(root, VoyagerMoments.BODY_GONE, SKIN, func() -> void:
+	# He slides down his staff by 1.04 s. The last beetle settles on him at 1.47 s, and only then does he come apart.
+	Works.later(root, 1.04, SKIN, func() -> void:
+		PuffFx.burst(root, Color("6B5C40"), Color("E6D9B4"), PuffFx.ring(6, 0.45 * sc, 0.5, 0.8, 0.4), 0.7, 0.4))
+	Works.later(root, 1.55, SKIN, func() -> void:
 		PuffFx.burst(root, Color("6B5C40"), Color("E6D9B4"), PuffFx.ring(10, 0.5 * sc, 0.8, 1.5, 0.5), 0.9, 0.5)
 		Works.toss(root, Works.cog(Works.GOLD, 10, 5), 9, Vector3(0, 0.5, 0), 1.7, 4.2, 0.36 * sc, 1.15)
 		Works.toss(root, Works.spring(Works.STEEL, 5.0), 4, Vector3(0, 0.5, 0), 1.2, 4.8, 0.36 * sc, 1.1)
