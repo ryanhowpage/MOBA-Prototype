@@ -16,7 +16,7 @@ func _init() -> void:
 		"E": ["D3C2FF", "FFFFFF", "forked_fan", "kit", ""],
 		"R": ["B49CFF", "FFFFFF", "storm_front", "kit", "thunder_wall"],
 	}
-	moments = ["pulse", "blink", "sink"]
+	moments = ["pulse", "blink", "dissolve"]
 	stuff = ["spark", "water"]
 	kill = "storm_caller"
 	body_fx_forms = [

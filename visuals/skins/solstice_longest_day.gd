@@ -19,7 +19,7 @@ func _init() -> void:
 		"E": ["FFD98A", "D6CCFF", "horizon", "kit", ""],
 		"R": ["FFC85A", "B7A8FF", "longest_floor", "kit", ""],
 	}
-	moments = ["halo", "eclipse", "sink"]
+	moments = ["halo", "fold", "eclipse"]
 	stuff = ["light", "star"]
 	kill = "longest_day"
 	body_fx_forms = [_day(0, 1.0, 0.24), _day(1, 0.7, 0.34), _day(2, 1.0, 0.27)]
