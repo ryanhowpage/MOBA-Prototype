@@ -212,21 +212,25 @@ func trail(zone, root: Node3D, _rec: Dictionary) -> bool:
 
 ## The thread at the waist goes taut, takes them up, and is cut below.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	Myths.taut(root, THREAD, [[Vector3(0, 0.2, 0), Vector3(0, 4.6 * sc, 0), 0.0]], 0.9, 0.16)
-	_snip(root, Vector3(0, 0.7 * sc, 0.4 * sc), 0.9 * sc, PI * 0.5, 0.6, 3)
-	_ends(root, 12, Vector3(0, 0.8 * sc, 0), {"delay": 0.18})
-	_stars(root, 26, 0.9 * sc, Vector3(0, 1.4 * sc, 0))
+	# The thread has reeled Shear in: its end whips up after them, shedding stars.
+	Myths.taut(root, THREAD, [[Vector3(0, 1.7 * sc, 0), Vector3(0, 5.0 * sc, 0), 0.0]], 0.35, 0.16)
+	Myths.taut(root, THREAD, [[Vector3(0, 3.0 * sc, 0), Vector3(0, 6.0 * sc, 0), 0.18]], 0.35, 0.12)
+	_ends(root, 9, Vector3(0, 1.8 * sc, 0), {"delay": 0.05, "up": 2.0})
+	_stars(root, 26, 0.8 * sc, Vector3(0, 1.8 * sc, 0))
 	return true
 
 
 ## Every string that held them lets go at once.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
+	# The strings are cut (0.13) and drop slack on the floor (0.99 to 1.14); stars
+	# are left where the heap was.
 	var lines := []
 	for i in 5:
 		var x := (-0.6 + 0.3 * i) * sc
 		lines.append([Vector3(x * 0.8, 1.0 * sc, 0), Vector3(x * 1.4, 4.4 * sc, -0.4), 0.0])
-	Myths.taut(root, THREAD, lines, 0.55, 0.09)
-	_snip(root, Vector3(0, 2.7 * sc, 0.2), 1.1 * sc, PI * 0.5, 0.6, 3)
-	_ends(root, 14, Vector3(0, 2.4 * sc, 0), {"delay": 0.22, "up": 1.0, "life": 1.3})
-	_stars(root, 22, 0.8 * sc, Vector3(0, 0.3, 0), {"life": 1.8, "speed": 0.8, "gravity": Vector3(0, 0.5, 0)})
+	Myths.taut(root, THREAD, lines, 0.22, 0.09)
+	Myths.snip(root, Vector3(0, 2.7 * sc, 0.2), 1.0 * sc, PI * 0.5, 0.42, GILT, GILT_LIT, 0.09)
+	_ends(root, 14, Vector3(0, 2.4 * sc, 0), {"delay": 0.14, "up": 0.6, "life": 1.1})
+	_ends(root, 8, Vector3(0, 0.4 * sc, 0), {"delay": 1.58, "up": 1.6, "out": 1.6, "life": 0.9})
+	_stars(root, 22, 0.8 * sc, Vector3(0, 0.3, 0), {"delay": 1.55, "life": 1.2, "speed": 0.8, "gravity": Vector3(0, 0.5, 0)})
 	return true

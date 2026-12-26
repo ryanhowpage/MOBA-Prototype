@@ -169,12 +169,10 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 
 ## This time she makes it: straight up on beating wings.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	for i in 3:
-		var at := Node3D.new()
-		root.add_child(at)
-		at.position.y = (1.2 + 1.3 * i) * sc
-		Myths.wings(at, FIRE, (1.7 - 0.3 * i) * sc, 6, 0.10 + 0.08 * i)
-	FlameFx.light(root, FIRE, FlameFx.ring(5, 0.3 * sc, 0.9 * sc, 3.2 * sc), 0.8)
+	# She is already over their heads: a beat of air under her, fire behind her
+	# and feathers coming down.
+	FlameFx.light(root, FIRE, FlameFx.ring(5, 0.3 * sc, 0.7 * sc, 3.4 * sc), 0.7)
+	RibbonFx.strands(root, FIRE, [RibbonFx.coil(0.9 * sc, 0.6, 1.6 * sc, 5.2 * sc), RibbonFx.coil(0.9 * sc, 0.6, 1.6 * sc, 5.2 * sc, PI)], 0.5, 0.22, 0.08, 0.35)
 	_beat(root, sc, 3)
 	_feathers(root, 14, Vector3(0, 2.6 * sc, 0), 2, {"life": 2.4, "gravity": 1.5})
 	return true
@@ -182,8 +180,14 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 
 ## The feathers fall for a long time after she does.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
-	_wax(root, 12, Vector3(0, 1.0 * sc, 0), 1.0 * sc)
-	_pools(root, 8, 1.1 * sc, 2.4)
-	for i in 3:
-		_feathers(root, 9, Vector3(0, (2.0 + 0.5 * i) * sc, 0), 1 + i % 2, {"delay": 0.25 + 0.6 * i, "life": 2.6, "gravity": 1.0, "up": 0.5, "out": 1.2, "ring": 0.6})
+	# The wings fold wrong (0.26) and spray wax, she hits the floor (0.79) in a
+	# burst of down, and the last of it settles once she is gone.
+	_wax(root, 9, Vector3(0, 1.4 * sc, 0), 1.0 * sc, {"delay": 0.26})
+	_feathers(root, 6, Vector3(0, 1.6 * sc, 0), 2, {"delay": 0.26, "life": 1.3, "up": 1.0, "out": 1.4})
+	PuffFx.burst(root, Color("8E7A5C"), Color("FFF4DC"), PuffFx.ring(10, 0.5 * sc, 0.8, 2.0, 0.3, 0.79), 0.7, 0.35)
+	_feathers(root, 9, Vector3(0, 0.3 * sc, 0), 1, {"delay": 0.79, "life": 1.3, "up": 2.4, "out": 2.0})
+	var late := Node3D.new()
+	root.add_child(late)
+	MomentKit.later(root, 0.82, func() -> void: _pools(late, 7, 1.1 * sc, 1.9))
+	_feathers(root, 14, Vector3(0, 0.6 * sc, 0), 2, {"delay": 1.58, "life": 1.3, "up": 1.6, "out": 1.2, "ring": 0.6})
 	return true
