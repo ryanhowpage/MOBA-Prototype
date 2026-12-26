@@ -100,11 +100,13 @@ def door(pen, o, at, r):
         metal(pen, forward([(0, .360), (.268, .362), (.262, .382), (.200, .400), (.0, .410)], 28), "1D1D24", at)
         for q, w in ((.270, .014), (.175, .010)):
             metal(pen, vm.moved(vm.torus(q, w, 28, 6), rot(x=90)), o.trim, at @ tr(0, 0, .384 if q > .2 else .404), ink=False)
-        # A sunburst of gold bars and a round number plate.
+        # A sunburst of gold bars and a round plate.
         for i in range(12):
             metal(pen, k.bar(.012, .068, .010), o.trim, at @ rot(z=30 * i) @ tr(0, .222, .396) @ rot(x=-10), flat=True, ink=False)
-        metal(pen, forward([(0, .405), (.120, .405), (.112, .424), (0, .428)], 22), "7A1F2B", at)
-        metal(pen, e.slab_star(5, .092, .042, .018), o.trim, at @ tr(0, 0, .432), flat=True)
+        metal(pen, forward([(0, .405), (.120, .405), (.112, .424), (0, .428)], 22), "23304A", at)
+        # A compass rose in brass: four long points over four short ones.
+        metal(pen, e.slab_star(4, .062, .024, .012), o.trim2, at @ tr(0, 0, .428) @ rot(z=45), flat=True, ink=False)
+        metal(pen, e.slab_star(4, .108, .024, .018), o.trim, at @ tr(0, 0, .434), flat=True)
         pen.add(vm.moved(vm.ellipsoid(.022, .022, .012, 10, 5), tr(0, 0, .446)), GLOW, local=at)
     else:
         # A star burns behind the ring of the smokebox.
