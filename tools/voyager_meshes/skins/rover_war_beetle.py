@@ -54,14 +54,23 @@ def shells(s):
             if n.y < 0:
                 n = -n
             p.add(vm.moved(k.shard([q + n * h for q in (a, b, c, d) for h in (-.014, .008)], .004), side), LIGHT, flat=True)
-        # Folded flying wings, their tips past the tail.
-        w = s.on("_wings[%d]" % i, like="_body")
-        out, lining = k.shell([[over(lerp(.05, .55, u / 4), lerp(.20, .985, v / 6), -.055) + Vector((0, 0, -.17 * (v / 6) ** 3)) for v in range(7)] for u in range(5)], .006)
-        w.add(vm.moved(out, side), "FFF0C0c")
-        for u in (.05, .30, .55):
-            w.add(vm.moved(vm.tube([over(u, lerp(.20, .985, v / 5), -.050) + Vector((0, 0, -.17 * (v / 5) ** 3)) for v in range(6)], .006, 4), side), BARK)
+        # The flying wings, flat under them in two joints: far too small.
+        w, tip = s.on("_wings[%d]" % i), s.on("_wing_tips[%d]" % i)
+        blade = [(-.012, 0), (.030, .02), (.125, -.10), (.165, -.28), (.120, -.46), (.0, -.46)]
+        for pen, pts, veins in ((w, blade, ((.02, 0, .04, -.45), (.03, -.02, .15, -.27))),
+                                (tip, [(-.045, 0), (.070, 0), (.075, -.14), (.045, -.28), (.010, -.33), (-.040, -.20)], ((0, 0, .008, -.30), (.02, -.02, .062, -.16)))):
+            drop = lambda x, z: -.004 if pen is w else -.10 * (z / -.33) ** 2
+            for y0, color in ((0, "FFE9B4c"),):
+                bm = vm.slab([(x * e, z) for x, z in (pts if e > 0 else pts[::-1])], .006, 0)
+                bm = vm.moved(bm, rot(x=90))
+                for v in bm.verts:
+                    v.co.z = -v.co.z if v.co.z > .021 else v.co.z
+                    v.co.y += drop(v.co.x, v.co.z)
+                pen.add(bm, color)
+            for x0, z0, x1, z1 in veins:
+                pen.add(vm.tube([(lerp(x0, x1, q / 3) * e, drop(0, lerp(z0, z1, q / 3)) + .004, lerp(z0, z1, q / 3)) for q in range(4)], .006, 4), GOLD)
     p = s.on("_body")
-    p.add(vm.ellipsoid(.50, .30, .58, 22, 12), BLACK, tr(0, .185, -.20))
+    p.add(vm.ellipsoid(.50, .15, .58, 22, 10), BLACK, tr(0, .185, -.20))
 
 
 def shield(s):
@@ -84,7 +93,7 @@ def shield(s):
     p.add(vm.tube([Vector(c[-1]) for c in rows], .015, 6), RICH)
     p.add(vm.tube([Vector(c[4]) + (Vector(c[4]) - Vector((0, .185, .45))).normalized() * .006 for c in rows[2:-2]], .0125, 5), "team")
     p.add(vm.ellipsoid(.30, .24, .10, 18, 8), BLACK, tr(0, .185, .53))
-    p.add(vm.tube([Vector(q) for q in ((0, .52, .40), (0, .64, .45), (0, .725, .54), (0, .755, .640))], .06, 10, [.075, .054, .034, .006]), k.fade("4A3512", "E0B04A", .55, .75, 1))
+    p.add(vm.tube([Vector(q) for q in ((0, .50, .40), (0, .62, .43), (0, .715, .51), (0, .760, .62), (0, .765, .72))], .06, 10, [.080, .055, .038, .022, .002]), k.fade("4A3512", "E0B04A", .55, .75, 1))
 
 
 def horned(s):
@@ -111,7 +120,7 @@ def horned(s):
         pts = [Vector((x * e, y, z)) for x, y, z in ((0, 0, 0), (.090, .060, .040), (.170, .055, .120), (.215, .030, .200))]
         f.add(vm.tube(curve(pts, 3), .011, 6), BARK)
         for j in range(3):
-            f.add(vm.ellipsoid(.017, .040, .026, 8, 5), GOLD, tr(*pts[-1]) @ tr(.010 * e * j, -.004 * j, .026 * j) @ rot(x=30 - 22 * j))
+            f.add(vm.ellipsoid(.009, .058, .017, 8, 5), GOLD, tr(*pts[-1]) @ rot(x=78 - 34 * j, y=-10 * e) @ tr(0, .045, 0))
         j = s.on("_jaws[%d]" % i)
         jaw = curve([Vector((x * e, y, z)) for x, y, z in ((0, 0, -.03), (.085, -.010, .07), (.075, -.020, .180), (-.020, -.025, .245))], 3)
         j.add(vm.tube(jaw, .03, 8, [lerp(.044, .006, (q / (len(jaw) - 1)) ** 1.4) for q in range(len(jaw))]), k.fade("2A1E0A", "A87A2A", 0, .24))
@@ -129,7 +138,7 @@ def horned(s):
     p.add(vm.tube([Vector(c[0]) + Vector((0, .008, .006)) for c in grid], .0155, 6), "team")
     p.add(rivets([(Vector(c[2]) + Vector((0, 0, .003)), (0, .1, 1)) for c in grid[1:-1:2]], .016), RICH)
     for e in (-1, 1):
-        p.add(k.block(.065, .090, .34, .012), BARK, tr(.33 * e, -.045, .02), flat=True)
+        p.add(k.block(.065, .090, .26, .012), BARK, tr(.33 * e, -.045, .0), flat=True)
 
 
 def build(b):

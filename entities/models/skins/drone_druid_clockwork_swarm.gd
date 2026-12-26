@@ -17,4 +17,4 @@ func _build() -> void:
 	_perch_key = pivot(Vector3(0, 0.085, -0.03), _perch)
 	_gear_big = pivot(Vector3(0.05, 1.28, 0), _staff)
 	_gear_small = pivot(Vector3(-0.21, 1.115, 0), _staff)
-	_mantle = pivot(Vector3(0, 0.66, -0.01), torso)
+	_mantle = pivot(Vector3(0, 0.7, -0.01), torso)

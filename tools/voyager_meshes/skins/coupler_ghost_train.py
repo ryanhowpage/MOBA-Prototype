@@ -40,7 +40,7 @@ def boiler(s):
     for z in (-.12, .10, .33, .55):
         p.add(vm.band(z - .018, z + .018, R + .012, R + .012, 2.0, .02, 32), RUST if z < .5 else IRON, m)
     p.add(rivets([((x, MID + y, .592), (0, 0, 1)) for x, y in ring(18, .332)], .0125), IRON)
-    p.add(vm.torus(.352, .0095, 36, 5), "team", tr(0, MID, .592) @ FRONT)
+    p.add(vm.torus(.352, .0095, 32, 5), "team", tr(0, MID, .592) @ FRONT)
     for e in (-1, 1):
         # Handrails, and the running board they stand over.
         rail = [(.372 * e, .70, z) for z in (-.10, .15, .38, .53)]
@@ -73,25 +73,26 @@ def funnel(s):
     p.add(vm.lathe(prof, 24), lambda co: tuple(a + (c - a) * smoothstep(.27, .40, co[1]) * .55))
     p.add(vm.torus(.090, .013, 20, 5), BRASS, tr(0, .205, 0))
     p.add(vm.torus(.190, .010, 24, 5), RUST, tr(0, .392, 0))
-    p.add(vm.cylinder(.100, .100, .006, 16), PALE, tr(0, .262, 0))
+    p.add(vm.cylinder(.120, .120, .006, 16), "var:_stack_mat", tr(0, .300, 0))
 
 
 def face(s):
     p = s.on("_door", like="torso")
     z = .60
     p.add(vm.lathe([(.300, -.004), (.300, .014), (.284, .024), (.18, .050), (0, .064)], 32), "33353E", tr(0, MID, z) @ FRONT)
-    p.add(vm.torus(.292, .011, 32, 5), RUST, tr(0, MID, z + .014) @ FRONT)
+    p.add(vm.torus(.292, .011, 28, 4), RUST, tr(0, MID, z + .014) @ FRONT)
     for y in (-.13, .13):
         p.add(k.block(.30, .036, .020, .006), IRON, tr(.17, MID + y, z + .040) @ rot(y=10), flat=True)
     for x, y in ring(8, .272, .5):
         p.add(k.block(.030, .052, .018, .005), IRON, tr(x, MID + y, z + .026) @ rot(z=math.degrees(math.atan2(y, x)) + 90), flat=True)
     # The lamp, and the number nobody bought a ticket for.
     m = tr(0, MID + .085, z + .035) @ FRONT
-    p.add(vm.lathe([(.150, 0), (.150, .070), (.162, .078), (.162, .096), (.140, .100), (.130, .086), (.124, .040)], 26), BRASS, m)
-    p.add(vm.lathe([(.128, .050), (.124, .082), (.090, .104), (.045, .115), (0, .118)], 22), PALE, m)
+    lamp = s.on("_lamp", like="torso")
+    lamp.add(vm.lathe([(.150, 0), (.150, .070), (.162, .078), (.162, .096), (.140, .100), (.130, .086), (.124, .040)], 26), BRASS, m)
+    lamp.add(vm.lathe([(.128, .050), (.124, .082), (.090, .104), (.045, .115), (0, .118)], 22), "var:_lamp_mat", m)
     p.add(k.block(.20, .115, .018, .008), BRASS, tr(0, MID - .155, z + .058), flat=True)
-    p.add(k.bar(.176, .092, .006), SOOT, tr(0, MID - .155, z + .066))
-    digits(p, "13", tr(.006, MID - .155, z + .071), .032, BRASS)
+    p.add(k.bar(.176, .092, .006), SOOT, tr(0, MID - .155, z + .064))
+    digits(p, "13", tr(.006, MID - .155, z + .070), .034, "FFF0C8n", .008)
 
 
 def passenger(p, m, size, lean=0.0):
@@ -107,11 +108,16 @@ def passenger(p, m, size, lean=0.0):
 
 
 def cab(s):
-    p = s.on("torso")
+    p = s.on("_cab", like="torso")
     w, d, z, sill, top = .94, .46, -.45, .84, 1.19
     p.add(k.block(w, sill - .30, d, .016), k.fade("5B2C17", "25262D", .30 - .57, .02, 1), tr(0, (sill + .30) / 2, z), flat=True)
     p.add(k.block(w + .03, .036, d + .03, .008), RUST, tr(0, sill, z), flat=True)
-    p.add(k.block(w - .07, top - sill, d - .07, .004), PALE, tr(0, (top + sill) / 2, z), flat=True)
+    high = (top + sill) / 2
+    p.add(k.bar(w - .10, top - sill, d - .10), SHADE, tr(0, high, z))
+    front, left, right, rear = (s.on("_panes[%d]" % i, like="torso") for i in range(4))
+    for pane, wide, at in ((front, w - .08, tr(0, high, z + .195)), (rear, w - .08, tr(0, high, z - .195) @ rot(y=180)),
+                           (left, d - .08, tr(.435, high, z) @ rot(y=90)), (right, d - .08, tr(-.435, high, z) @ rot(y=-90))):
+        pane.add(k.bar(wide, top - sill, .010), "var:_glow_mat", at)
     for x in (-1, 1):
         for q in (-1, 1):
             p.add(k.block(.060, top - sill + .02, .060, .008), COAL, tr((w / 2 - .03) * x, (top + sill) / 2, z + (d / 2 - .03) * q), flat=True)
@@ -122,13 +128,14 @@ def cab(s):
             p.add(k.bar(.016, top - sill, .016), COAL, tr(.225 * x + .07 * x, (top + sill) / 2, z + (d / 2 - .028) * q))
         p.add(k.bar(w - .06, .016, .016), COAL, tr(0, top - .085, z + (d / 2 - .028) * q))
     mid = sill + .145
-    passenger(p, tr(-.20, mid, z + .202), 1.0, 4)
-    passenger(p, tr(.20, mid - .012, z + .202), .92, -5)
-    passenger(p, tr(.17, mid, z - .202) @ rot(y=180), 1.0, 3)
-    passenger(p, tr(-.19, mid - .03, z - .202) @ rot(y=180), .80, -4)
+    passenger(front, tr(-.20, mid, z + .206), 1.0, 4)
+    passenger(front, tr(.20, mid - .012, z + .206), .92, -5)
+    passenger(rear, tr(.17, mid, z - .206) @ rot(y=180), 1.0, 3)
+    passenger(rear, tr(-.19, mid - .03, z - .206) @ rot(y=180), .80, -4)
     for e in (-1, 1):
-        passenger(p, tr(.440 * e, mid - .01, z + .095) @ rot(y=90 * e), .86, 3 * e)
-        passenger(p, tr(.440 * e, mid - .02, z - .100) @ rot(y=90 * e), .80, -4 * e)
+        side = left if e > 0 else right
+        passenger(side, tr(.446 * e, mid - .01, z + .095) @ rot(y=90 * e), .86, 3 * e)
+        passenger(side, tr(.446 * e, mid - .02, z - .100) @ rot(y=90 * e), .80, -4 * e)
         # His team down each side, under the windows.
         p.add(k.block(.020, .040, d - .08, .006), "team", tr((w / 2 + .006) * e, .765, z), flat=True)
         p.add(rivets([((w / 2 * e, y, z + q), (e, 0, 0)) for y in (.40, .56, .69) for q in (-.17, 0, .17)], .011), IRON)

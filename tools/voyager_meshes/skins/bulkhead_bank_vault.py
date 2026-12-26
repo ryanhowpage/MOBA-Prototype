@@ -10,12 +10,12 @@ import math
 
 import vm
 from skinkit import Skin
-from skins._clockwork import FRONT, digits, framed, rivets
+from skins._clockwork import FRONT, framed, rivets
 from vm import rot, tr
 from voyagers import o6kit as k
 
-STEEL, PALE, IRON, INK = "AEB6C4m", "E2E7EFm", "4A5160m", "1A1D26"
-GOLD, RICH, BRASS = "E0AC45m", "FFC93Cm", "A97A2Am"
+STEEL, PALE, IRON, INK = "BCC5D3", "E6EBF3", "5A6274m", "1A1D26"
+GOLD, RICH = "E9B44C", "FFD456"
 CANVAS = "C9B48A"
 MID = .565  # the door's middle, up from the frame's foot
 
@@ -47,7 +47,7 @@ def door(s):
     m = tr(0, .285, 0)
     # The plug that fills the hole, its flange, and the steps of its face.
     spin(p, [(.300, -.115), (.330, -.100), (.350, .010), (.386, .012), (.386, .040), (.376, .050), (.345, .052), (.338, .044), (.250, .044), (.240, .062), (.120, .066), (.112, .056), (0, .056)], m,
-         lambda co: tuple(k.srgb("8D96A6") + (k.srgb("C6CDD9") - k.srgb("8D96A6")) * (.5 + .5 * math.cos(6 * math.atan2(co[0], co[2])))), 48)
+         lambda co: tuple(k.srgb("A9B3C4") + (k.srgb("E6EBF3") - k.srgb("A9B3C4")) * (.5 + .5 * math.cos(6 * math.atan2(co[0], co[2])))), 48)
     p.add(vm.torus(.362, .0085, 44, 5), "team", m @ tr(0, 0, .053) @ FRONT)
     p.add(vm.torus(.243, .010, 36, 5), GOLD, m @ tr(0, 0, .062) @ FRONT)
     for i in range(8):  # the bolts' ends, seen when it stands open
@@ -103,7 +103,7 @@ def gold(s):
     p.add(k.block(.70, .026, .20, .008), IRON, tr(0, .008, -.055), flat=True)
     p.add(k.block(.72, .016, .035, .005), GOLD, tr(0, .026, .042), flat=True)
     p.add(k.block(.50, .014, .012, .004), "team", tr(0, .010, .050), flat=True)
-    a, b = k.srgb("D8921F"), k.srgb("FFD45A")
+    a, b = k.srgb("EDA62C"), k.srgb("FFE07A")
     for i in range(6):
         g = s.on("_gold[%d]" % i)
         m = rot(y=(3, -4, 5, -3, 4, -7)[i])

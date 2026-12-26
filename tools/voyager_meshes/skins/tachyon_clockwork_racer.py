@@ -43,15 +43,17 @@ def helmet(s):
     stripe = [(0, .035 + .160 * math.sin(a), .190 * math.cos(a) - .012) for a in [math.radians(x) for x in range(14, 170, 13)]]
     p.add(vm.ribbon(stripe, [(0, y - .035, z + .012) for _, y, z in stripe], .046, .008), CREAM)
     # The strap and the goggles on it.
-    p.add(vm.band(.018, .058, .166, .193, 2.0, .010, 28, 0, -.012), DARK)
+    p.add(vm.band(.018, .058, .166, .193, 2.0, .010, 24, 0, -.012), DARK)
+    p = s.on("_goggles", like="head")
     for e, ahead in ((1, 0.0), (-1, .052)):
         m = tr(.066 * e, .030, .150) @ rot(y=11 * e) @ FRONT
         p.add(vm.lathe([(.066, -.030), (.066, .014 + ahead), (.072, .018 + ahead), (.072, .034 + ahead), (.060, .040 + ahead), (.052, .032 + ahead)], 20), BRASS, m)
         if ahead:
             for y in (.012, .034):
                 p.add(vm.torus(.068, .0055, 18, 4), RICH, m @ tr(0, y, 0))
-        p.add(vm.lathe([(.055, .024 + ahead), (.040, .036 + ahead), (.018, .042 + ahead), (0, .043 + ahead)], 18), "core", m)
+        p.add(vm.lathe([(.055, .024 + ahead), (.040, .036 + ahead), (.018, .042 + ahead), (0, .043 + ahead)], 14), "core", m)
     p.add(k.block(.030, .020, .026, .005), BRASS, tr(0, .032, .172), flat=True)
+    p = s.on("head")
     # A brass breather sealed over the mouth.
     p.add(vm.loft([(-.135, .062, .070, 2.6, 0, .062), (-.100, .088, .086, 2.6, 0, .066), (-.050, .102, .096, 2.6, 0, .066), (-.015, .098, .094, 2.4, 0, .062)], 20, cap0=.15, cap1=0.0), "B8843Am")
     for i in range(4):
@@ -72,7 +74,7 @@ def clock(s):
     p.add(vm.lathe([(.172, -.05), (.172, .020), (.160, .034), (.146, .034), (.140, .014), (0, .012)], 32), CREAM, m @ FRONT)
     p.add(vm.torus(.160, .016, 32, 6), BRASS, m @ tr(0, 0, .026) @ FRONT)
     p.add(vm.torus(.139, .0055, 30, 4), "team", m @ tr(0, 0, .020) @ FRONT)
-    p.add(vm.lathe([(.098, .010), (.098, .015), (0, .015)], 24), "2A1C14", m @ FRONT)
+    p.add(vm.lathe([(.098, .010), (.098, .015), (0, .015)], 24), "6A4426", m @ FRONT)
     for i in range(12):
         p.add(k.bar(.006 if i % 3 else .010, .014 if i % 3 else .022, .004), DARK + "n", m @ rot(z=30 * i) @ tr(0, .118, .016))
     p.add(vm.cylinder(.020, .016, .040, 10, .004), BRASS, m @ tr(0, .176, .0))
@@ -105,15 +107,15 @@ def engine(s):
         for j in range(3):
             a = .060 * j
             pts = curve([Vector((x * e, y, z)) for x, y, z in ((.115 + a * .3, .285 - .045 + .045 * j, -.205), (.245 + a, .300 + a * .8, -.285 + .012 * j), (.330 + a * 1.05, .560 + a * .8, -.385 + .014 * j),
-                                                              (.385 + a * 1.15, .880 + a * 1.1, -.440), (.440 + a * 1.25, 1.120 + a * 1.7, -.520))], 3)
-            p.add(vm.tube(pts, .036, 9), k.fade("8E5426", "E8B54E", .30, .80, 1))
+                                                              (.385 + a * 1.15, .880 + a * 1.1, -.440), (.440 + a * 1.25, 1.120 + a * 1.7, -.520))], 2)
+            p.add(vm.tube(pts, .036, 8), k.fade("B06E34", "F2C462", .30, .75, 1))
             d = (pts[-1] - pts[-2]).normalized()
             m = tr(*pts[-1]) @ d.to_track_quat("Y", "Z").to_matrix().to_4x4()
             p.add(vm.lathe([(.036, -.030), (.041, .010), (.064, .070), (.068, .078), (.060, .080), (.038, .022), (0, .018)], 14), COPPER, m)
             p.add(vm.cylinder(.036, .036, .004, 10), "FFB347g", m @ tr(0, .024, 0))
             c = pts[len(pts) // 2 - 1]
             u = (pts[len(pts) // 2] - pts[len(pts) // 2 - 2]).normalized()
-            p.add(vm.torus(.039, .008, 12, 4), COPPER, tr(*c) @ u.to_track_quat("Y", "Z").to_matrix().to_4x4())
+            p.add(vm.torus(.039, .008, 9, 4), COPPER, tr(*c) @ u.to_track_quat("Y", "Z").to_matrix().to_4x4())
         q = [Vector((x * e, y, z)) for x, y, z in ((.350, .650, -.405), (.425, .700, -.395), (.495, .750, -.385))]
         p.add(k.sweep(q, (0, 1, 0), k.chamfered(.05, .100, .012)), BRASS, flat=True)
 
@@ -138,14 +140,14 @@ def trim(s):
         p.add(vm.tube([Vector(c[-1]) for c in grid], .008, 5), BRASS)
         # The scarf's ends, checkered like the flag.
         p = s.on("_scarf[%d]" % i)
-        w, n = .042 + .006 * i, 8 + i
-        line = [Vector((.018 * e * j / n + .02 * math.sin(j * .9) * e, -.030 * j - .0016 * j * j, -.028 - .030 * j + .010 * math.sin(j * 1.2 + i))) for j in range(n + 1)]
+        w, n = .042 + .006 * i, 7
+        line = [Vector((.022 * e * j + .010 * math.sin(j * .9), -.004 * j - (.0022 + .0012 * i) * j * j, -.030 - .036 * j + .010 * math.sin(j * 1.2 + i))) for j in range(n + 1)]
         for j in range(n):
             for h in (-1, 1):
                 c = CREAM if j < n - 4 or (j + (h > 0)) % 2 else "1E1A1C"
                 p.add(vm.ribbon([line[j] + Vector((h * w / 2, 0, 0)), line[j + 1] + Vector((h * w / 2, 0, 0))], [(0, .7, -.7)] * 2, w, .010), c, flat=True)
     p = s.on("torso")
-    p.add(vm.torus(1.0, .30, 22, 8), CREAM, tr(0, .715, -.010) @ rot(x=8) @ vm.scl(.112, .115, .108))
+    p.add(vm.torus(1.0, .30, 20, 7), CREAM, tr(0, .715, -.010) @ rot(x=8) @ vm.scl(.112, .115, .108))
     p.add(vm.torus(1.0, .26, 20, 7), "E6DAC0", tr(0, .680, .004) @ rot(x=-6) @ vm.scl(.124, .11, .120))
 
 
