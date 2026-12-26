@@ -127,7 +127,7 @@ def slab(s, f, i):
     if f == 2:
         pen.add(bm, stone("262326", "5E5658", i, 12), flat=True)
     else:
-        bands = [e.rgb(c) for c in ("2B2426", "5A3A2C", "8E6A48", "6E5140", "A98A60", "5E8F48")]
+        bands = [e.rgb(c) for c in ("2B2426", "5A3A2C", "8E6A48", "6E5140", "A98A60", "86C85C")]
 
         def strata(co):
             y = co[1] + .014 * math.sin(co[0] * 22 + co[2] * 17)
@@ -137,9 +137,17 @@ def slab(s, f, i):
         pen.add(bm, strata, flat=True)
     mid = (a0 + a1) / 2
     for q in range(2):
-        x = mid + (q - .5) * (a1 - a0) * .42
-        rows = [(x, .700 - .1 * q), (x + 5, .610 - .08 * q), (x - 4, .520 - .08 * q), (x + 4, .430 - .06 * q), (x - 2, .340 - .03 * q)]
-        pen.add(e.f.crack([CHEST.around(d, y, lift + .006)[0] for d, y in rows], .012, .35), HEAT)
+        x = mid + (q - .5) * (a1 - a0) * .46
+        y, rows = dice.uniform(.62, .72), []
+        for _ in range(dice.choice((3, 4, 5))):
+            rows.append((x, y))
+            x += dice.uniform(-7, 7)
+            y -= dice.uniform(.05, .11)
+        rows = [r for r in rows if r[1] > .26]
+        pen.add(e.f.crack([CHEST.around(d, h, lift + .006)[0] for d, h in rows], dice.uniform(.010, .017), .3), HEAT)
+        if q == i % 2:
+            d, h = rows[1]
+            pen.add(e.f.crack([CHEST.around(d, h, lift + .006)[0], CHEST.around(d + 7, h + .03, lift + .006)[0], CHEST.around(d + 12, h + .09, lift + .006)[0]], .009, .3), HEAT)
     # The lower edge still drips light.
     pen.add(k.sweep([CHEST.around(lerp(lo[-1], hi[-1], t), .238, lift * .6)[0] for t in (0, .25, .5, .75, 1)], (0, 1, 0), k.chamfered(.018, .022, .004)), HEAT, flat=True)
     if f == 3:
@@ -149,12 +157,12 @@ def slab(s, f, i):
 def land(pen, i, dice, lo, hi):
     """Grass, pines and a house on top of a slab: how big he has become."""
     pts = [CHEST.around(lerp(lo[0], hi[0], t), .782, .040)[0] for t in (0, .33, .66, 1)]
-    pen.add(k.sweep(pts, (0, 1, 0), [k.chamfered(w, .034, .010) for w in (.050, .085, .080, .045)]), e.worn("4E8A3E", "8CC05A", 14, i), flat=True)
+    pen.add(k.sweep(pts, (0, 1, 0), [k.chamfered(w, .034, .010) for w in (.050, .085, .080, .045)]), e.worn("6CB04E", "A8DC6C", 14, i), flat=True)
     for t in ((.22, .50, .80) if i != 2 else (.3,)):
         p, _ = CHEST.around(lerp(lo[0], hi[0], t), .795, .040)
         h = dice.uniform(.085, .120)
         leaves, trunk = e.pine(h, h * .36)
-        pen.add(leaves, "2F6E3A", local=tr(*p), flat=True)
+        pen.add(leaves, "4F9E4A", local=tr(*p), flat=True)
     if i in (0, 1, 4):
         house(pen, CHEST.around(lerp(lo[0], hi[0], .36), .815, .050)[0], (lo[0] + hi[0]) / 2)
 
@@ -197,7 +205,7 @@ def head(s, f):
             peak(pen, tr(x, .165, z) @ rot(z=lean), h, r, 80 + i, .74, "5A4A40", "A08C74", "F4F6F8")
         for x, z in ((-.18, .24), (.18, .25), (-.09, .30)):
             leaves, _ = e.pine(.075, .028)
-            pen.add(leaves, "2F6E3A", local=tr(x, .160, z), flat=True)
+            pen.add(leaves, "4F9E4A", local=tr(x, .160, z), flat=True)
 
 
 def wheel(s, f):
@@ -222,7 +230,7 @@ def wheel(s, f):
         else:
             pts = [(x * a, y, z * c) for a in (-1, 1) for c in (-1, 1) for x, y, z in ((.040, .372, .070), (.058, .405, .118), (.050, .446, .112))]
             pen.add(k.shard(pts, .005), stone("4A3A34", "9A8068", i, 12), local=m, flat=True)
-            pen.add(k.shard([(x * a, y, z * c) for a in (-1, 1) for c in (-1, 1) for x, y, z in ((.053, .444, .114), (.040, .462, .088))], .003), "5E9A48" if i % 4 != 1 else "3E8FA8", local=m, flat=True)
+            pen.add(k.shard([(x * a, y, z * c) for a in (-1, 1) for c in (-1, 1) for x, y, z in ((.053, .444, .114), (.040, .462, .088))], .003), "7CC25A" if i % 4 != 1 else "F0E6CE", local=m, flat=True)
     for i in range(3):
         metal(pen, k.sweep([(0, .05, 0), (0, .20, 0), (0, .37, 0)], (1, 0, 0), [k.chamfered(.070, .060, .012), k.chamfered(.036, .040, .008), k.chamfered(.050, .070, .010)]), pick(f, 0, "4A4448", "6A6468"), rot(x=120 * i + 30), flat=True)
     metal(pen, vm.lathe([(.090, -.080), (.104, -.055), (.104, .055), (.090, .080)], 14), pick(f, 0, "4A4448", "6A6468"), side)
@@ -232,8 +240,8 @@ def wheel(s, f):
 
 def tool(s, f):
     shaft, bit = s.on("_spanner"), s.on("_drill")
-    lean = rot(x=15)
-    metal(shaft, vm.cylinder(.034, .034, .56, 10, .004), pick(f, "8A7F72", "4A4448", "6A6468"), lean @ tr(0, .230, 0))
+    lean = rot(x=195) @ tr(0, -.215, 0)     # the point goes out past his knuckles
+    metal(shaft, vm.cylinder(.034, .034, .60, 10, .004), pick(f, "8A7F72", "4A4448", "6A6468"), lean @ tr(0, .170, 0))
     # The motor's housing at the root of the bit, and a pommel.
     metal(shaft, vm.lathe([(.040, .400), (.086, .425), (.100, .460), (.100, .540), (.084, .565)], 14), pick(f, e.worn("8E5C34", "CC9258", 9), "2E2A2D", "5A5054"), lean)
     for y in (.475, .525):
@@ -241,19 +249,19 @@ def tool(s, f):
     metal(shaft, vm.lathe([(.020, -.330), (.052, -.310), (.056, -.270), (.034, -.235)], 12), pick(f, "6E655C", "4A4448", "8A8488"), lean)
     if f == 1:
         # An auger: a screw of bright steel round a thin rod.
-        metal(bit, e.f.drill(.640, .110, 4.0, .52, 14, 34), e.worn("8E9096", "DADDE2", 9))
+        metal(bit, e.f.drill(.520, .110, 4.0, .52, 14, 34), e.worn("8E9096", "DADDE2", 9))
         metal(bit, vm.lathe([(.060, -.010), (.118, .004), (.118, .034), (.090, .050)], 14), "6E655C")
         return
     color = HEAT
     n = pick(f, 0, .128, .138)
-    bit.add(e.f.drill(.650, n, 3.2, .46, 14, 32), color)
+    bit.add(e.f.drill(.530, n, 3.2, .46, 14, 32), color)
     # Dark steel still rides the thread.
     pts, secs = [], []
     for j in range(40):
         t = j / 39 * .90
         a = math.tau * t * 3.2
         r = lerp(n * 1.05, .010, t ** .85)
-        pts.append((math.cos(a) * r, t * .650, math.sin(a) * r))
+        pts.append((math.cos(a) * r, t * .530, math.sin(a) * r))
         secs.append(k.chamfered(lerp(.030, .008, t), lerp(.026, .008, t), .002))
     metal(bit, k.sweep(pts, (0, 1, 0), secs), pick(f, 0, "3A3638", "8A8488"), flat=True)
     if f == 3:
@@ -280,10 +288,10 @@ def shoulder(s, f, arm, q):
         pen.add(e.f.crack([(x * q, y, z) for x, y, z in pts], .014, .4), HEAT)
     if f == 3:
         top = k.shard([(x * q, y, z * c) for c in (-1, 1) for x, y, z in ((-.080, .150, .085), (.155, .125, .135), (.060, .205, .085), (-.040, .190, .050), (.195, .080, .070))], .005)
-        pen.add(top, e.worn("4E8A3E", "8CC05A", 12, q), flat=True)
+        pen.add(top, e.worn("6CB04E", "A8DC6C", 12, q), flat=True)
         for x, y, z, h in ((.09, .185, .075, .13), (.14, .150, .010, .11), (.02, .200, -.050, .14), (.11, .175, -.075, .12)):
             leaves, _ = e.pine(h, h * .38)
-            pen.add(leaves, "2F6E3A", local=tr(x * q, y, z), flat=True)
+            pen.add(leaves, "4F9E4A", local=tr(x * q, y, z), flat=True)
         house(pen, (.045 * q, .218, .030), 20 * q, .060)
 
 

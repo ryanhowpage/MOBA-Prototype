@@ -5,7 +5,7 @@ extends "res://entities/models/torque.gd"
 
 const PLATES: Array[Vector3] = [Vector3(0.26, 0.5, 0.3), Vector3(-0.26, 0.5, 0.3), Vector3(0.46, 0.5, 0), Vector3(-0.46, 0.5, 0), Vector3(0.26, 0.5, -0.3), Vector3(-0.26, 0.5, -0.3)]
 
-var _drill: Node3D  ## The bit in his right hand: turns round its own Y, the point is up. All forms.
+var _drill: Node3D  ## The bit in his right hand: turns round its own Y, the point is out past his knuckles. All forms.
 var _core: Node3D  ## The round lamp or core in the middle of his chest: moves along Z, out of him. All forms.
 ## The six slabs round his chest: the cart's boards, basalt, crust with grass on it.
 ## 1 and 2 front left and right, 3 and 4 the sides, 5 and 6 the back. Each opens
@@ -22,8 +22,8 @@ var _bite := 0.0
 func _build() -> void:
 	super()
 	var seat := pivot(Vector3.ZERO, _spanner)
-	seat.rotation.x = deg_to_rad(15.0)
-	_drill = pivot(Vector3(0, 0.56, 0), seat)
+	seat.rotation.x = deg_to_rad(195.0)
+	_drill = pivot(Vector3(0, 0.345, 0), seat)
 	_core = pivot(Vector3(0, 0.5, 0.285), torso)
 	_plate_1 = pivot(PLATES[0], torso)
 	_plate_2 = pivot(PLATES[1], torso)
