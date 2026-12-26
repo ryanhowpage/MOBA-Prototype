@@ -9,13 +9,7 @@ extends RefCounted
 ## listed in PARTS. Everything starts hidden, standing on the floor at the
 ## model's feet and facing +Z. Presentation only: nothing here blocks,
 ## hides or marks anything in the match.
-##
-## The first skins' props are in this file. Every later skin has a file of its
-## own, visuals/skin_props/<skin id>.gd: `const PARTS := {"tub": ["lid"]}` and
-## `static func build(id: String, r: Node3D, m: ChampionModel)`, which fills `r`
-## with the helpers below (SkinProps._part, _pivot, _paint, _glow ...).
 
-const DIR := "res://visuals/skin_props/"
 ## Skin id -> {prop: its own pivots}.
 const PARTS := {
 	"flashpoint_wood_fired": {"oven": ["door"]},
@@ -38,33 +32,16 @@ const BRICK_COLORS := ["FFD23A", "35A852", "2E6FD8", "E23B33"]
 ## Builds `m`'s props under it, hidden: {name: node, "name/pivot": node}.
 static func add(m: ChampionModel) -> Dictionary:
 	var out := {}
-	var own := _own(m.skin_id)
-	var parts := parts_of(m.skin_id)
-	for id: String in parts:
+	for id: String in PARTS.get(m.skin_id, {}):
 		var root := Node3D.new()
 		root.name = "Prop_" + id
 		out[id] = root
-		if own != null:
-			own.build(id, root, m)
-		else:
-			_build(id, root, m)
-		for p: String in parts[id]:
+		_build(id, root, m)
+		for p: String in PARTS[m.skin_id][id]:
 			out[id + "/" + p] = root.find_child(p, true, false)
 		root.visible = false
 		m.add_child(root)
 	return out
-
-
-## {prop: its own pivots} of a skin, {} when it brings nothing out.
-static func parts_of(skin_id: String) -> Dictionary:
-	var own := _own(skin_id)
-	return own.PARTS if own != null else PARTS.get(skin_id, {})
-
-
-## The script that builds a skin's props, null when this file does.
-static func _own(skin_id: String) -> GDScript:
-	var path := DIR + skin_id + ".gd"
-	return load(path) if skin_id != "" and ResourceLoader.exists(path) else null
 
 
 static func _build(id: String, r: Node3D, m: ChampionModel) -> void:

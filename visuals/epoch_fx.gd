@@ -25,15 +25,9 @@ const MIDNIGHT_RANGE := 13.0
 static var _bell_mesh: ArrayMesh
 
 
-## Her solid clockwork (visuals/fx_kits/epoch.gd), or what the skin `by` wears
-## has instead. `by` is her, or anything with her team. Colors come out in that
-## skin's until _done().
-static func _kit(by) -> FxKit:
-	return FxKit.script_for(FxCatalog.recipe("epoch:W", "", by))
-
-
-static func _done() -> void:
-	SkinKit.painting = null
+## Her solid clockwork (visuals/fx_kits/epoch.gd).
+static func _kit() -> FxKit:
+	return FxKit.of("epoch")
 
 
 ## True for a unit built from data/epoch.tres.
@@ -49,25 +43,22 @@ static func attack_bolt(shot: Node3D) -> Node3D:
 	var v := Node3D.new()
 	v.name = "EpochBolt"
 	shot.add_child(v)
-	_kit(shot.get("source")).get_script().solid_hand(v, 0.75, 0.9, 0.35)
-	v.add_child(AbilityFx.sprite(Color(SkinKit.toned(CYAN), 0.4), 0.3, "dot", Vector3(0, 0, 0.1)))
-	_done()
+	_kit().get_script().solid_hand(v, 0.75, 0.9, 0.35)
+	v.add_child(AbilityFx.sprite(Color(CYAN, 0.4), 0.3, "dot", Vector3(0, 0, 0.1)))
 	return v
 
 
 ## Where Epoch's basic attack lands: a tiny tick-mark flash (four short
 ## ticks snapping out like the marks on a dial).
-static func attack_hit(target, by = null) -> void:
+static func attack_hit(target) -> void:
 	if not AbilityFx.enabled() or target == null or not is_instance_valid(target):
 		return
 	var root := AbilityFx.spawn_root(target.global_position + Vector3(0, 1.0, 0), 0.5)
 	if root == null:
 		return
-	_kit(by)
-	AbilityFx.flash(root, Vector3.ZERO, SkinKit.toned(CYAN), 0.7, 0.15)
-	AbilityFx.particles(root, {"pos": Vector3.ZERO, "col": SkinKit.toned(IVORY), "amount": 4, "life": 0.2, "speed": 2.2,
+	AbilityFx.flash(root, Vector3.ZERO, CYAN, 0.7, 0.15)
+	AbilityFx.particles(root, {"pos": Vector3.ZERO, "col": IVORY, "amount": 4, "life": 0.2, "speed": 2.2,
 		"size": 0.16, "tex": "hand", "once": true, "spread": 180.0, "damping": 6.0, "add": true})
-	_done()
 
 
 # --------------------------------------------------------- passive events
@@ -100,12 +91,10 @@ static func clock_set(src, t, secs: float, n: int, uid := 0) -> void:
 	if fresh and AbilityFx.enabled():
 		var root := AbilityFx.attach_root(t, 0.6)
 		if root != null:
-			_kit(src)
 			var at := Vector3(0, EpochClock.HEIGHT, 0)
-			AbilityFx.flash(root, at, SkinKit.toned(CYAN), 1.3, 0.2)
-			AbilityFx.particles(root, {"pos": at, "col": SkinKit.toned(IVORY), "amount": 12, "life": 0.3, "speed": 1.6,
+			AbilityFx.flash(root, at, CYAN, 1.3, 0.2)
+			AbilityFx.particles(root, {"pos": at, "col": IVORY, "amount": 12, "life": 0.3, "speed": 1.6,
 				"size": 0.14, "tex": "hand", "once": true, "spread": 180.0, "damping": 5.0, "add": true})
-			_done()
 
 
 ## A clock striking: the face flares and goes, and a cyan-white bell rings
@@ -123,12 +112,11 @@ static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
 	var root := AbilityFx.spawn_root(Vector3(base.x, 0.0, base.z), 1.6)
 	if root == null:
 		return
-	var rec := FxCatalog.recipe("passive:epoch/strike", "", src)
-	var kit := _kit(src)
-	if not kit.hour_strikes(root, sc, n):
-		bell(root, Vector3(0, EpochClock.HEIGHT, 0), sc, kit)
-	AbilityFx.flash(root, Vector3(0, 1.3, 0), SkinKit.toned(BELL_WHITE), 1.6 * sc, 0.25)
+	var rec := FxCatalog.recipe("passive:epoch/strike")
+	bell(root, Vector3(0, EpochClock.HEIGHT, 0), sc)
+	AbilityFx.flash(root, Vector3(0, 1.3, 0), BELL_WHITE, 1.6 * sc, 0.25)
 	# Sound rolling off the bell down over the target, one ring per chime.
+	var kit := _kit()
 	var heights := []
 	for i in clampi(n, 1, 4) + 1:
 		heights.append(2.1 - 0.5 * i)
@@ -140,22 +128,21 @@ static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
 	s["pos"] = Vector3(0, 1.1, 0)
 	s["amount"] = 8 + 4 * n
 	AbilityFx.particles(root, s)
-	AbilityFx.particles(root, {"pos": Vector3(0, 1.1, 0), "col": SkinKit.toned(CYAN), "amount": 6 + 3 * n, "life": 0.6,
+	AbilityFx.particles(root, {"pos": Vector3(0, 1.1, 0), "col": CYAN, "amount": 6 + 3 * n, "life": 0.6,
 		"speed": 3.4 * sc, "size": 0.14, "tex": "shard", "once": true, "spread": 180.0,
 		"gravity": Vector3(0, -7, 0), "spin": true, "add": true})
 	if mult > 1.01:
-		midnight_column(root, n, mult, kit)
-	_done()
+		midnight_column(root, n, mult)
 
 
 ## Midnight's strike at one target: a tall cyan-white column and a ring of
 ## bell light on the ground.
-static func midnight_column(root: Node3D, n: int, mult: float, kit: FxKit) -> void:
+static func midnight_column(root: Node3D, n: int, mult: float) -> void:
 	var w := 0.55 + 0.08 * n + 0.2 * (mult - 2.0)
 	RayFx.light(root, ["0A6E84", "4DF3FF", "F2FFFF"], [RayFx.column(Vector3.ZERO, w * 2.6, 12.0)], 0.8, {"flow": 12.0, "floor": w * 1.5})
-	kit.hours(root, 1.5 + 0.12 * n, 0.95, 0.0, 0.9)
-	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), SkinKit.toned(BELL_WHITE), 1.5 + 0.15 * n, 0.6, 0.1)
-	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), SkinKit.toned(BRASS), 1.1 + 0.12 * n, 0.5, 0.06)
+	_kit().hours(root, 1.5 + 0.12 * n, 0.95, 0.0, 0.9)
+	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), BELL_WHITE, 1.5 + 0.15 * n, 0.6, 0.1)
+	AbilityFx.shock_ring(root, Vector3(0, 0.02, 0), BRASS, 1.1 + 0.12 * n, 0.5, 0.06)
 	# A face of light at the column's foot, both hands at twelve.
 	var dial := _clock_quad(root, 2.2 + 0.25 * n, false)
 	dial.position = Vector3(0, 0.08, 0)
@@ -170,23 +157,23 @@ static func midnight_column(root: Node3D, n: int, mult: float, kit: FxKit) -> vo
 
 ## A brass bell at `pos` under `root` with light in its mouth: it drops into
 ## place, swings on its crown as it rings, and is gone.
-static func bell(root: Node3D, pos: Vector3, sc := 1.0, kit: FxKit = null) -> Node3D:
+static func bell(root: Node3D, pos: Vector3, sc := 1.0) -> Node3D:
 	var hang := Node3D.new()
 	hang.name = "Bell"
 	hang.position = pos + Vector3(0, 0.45, 0) * sc
 	root.add_child(hang)
-	var brass := ((kit if kit != null else FxKit.of("epoch")).get_script() as GDScript).metal(SkinKit.toned(BRASS)) as StandardMaterial3D
+	var brass := (_kit().get_script() as GDScript).metal(BRASS) as StandardMaterial3D
 	brass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var shell := AbilityFx._mesh(hang, bell_mesh(), brass, Vector3(0, -0.5, 0) * sc, Vector3.ZERO)
 	shell.scale = Vector3.ONE * sc
 	var lip := TorusMesh.new()
 	lip.inner_radius = 0.49 * sc
 	lip.outer_radius = 0.61 * sc
-	AbilityFx._mesh(hang, lip, DarkRelay.glow_mat(SkinKit.toned(CYAN), 2.2), Vector3(0, -0.98, 0) * sc, Vector3.ZERO)
+	AbilityFx._mesh(hang, lip, DarkRelay.glow_mat(CYAN, 2.2), Vector3(0, -0.98, 0) * sc, Vector3.ZERO)
 	var clapper := SphereMesh.new()
 	clapper.radius = 0.13 * sc
 	clapper.height = 0.26 * sc
-	AbilityFx._mesh(hang, clapper, DarkRelay.glow_mat(SkinKit.toned(IVORY), 1.6), Vector3(0, -1.1, 0) * sc, Vector3.ZERO)
+	AbilityFx._mesh(hang, clapper, DarkRelay.glow_mat(IVORY, 1.6), Vector3(0, -1.1, 0) * sc, Vector3.ZERO)
 	hang.scale = Vector3.ONE * 0.3
 	hang.create_tween().tween_property(hang, "scale", Vector3.ONE, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	var sw := hang.create_tween()
@@ -236,7 +223,7 @@ static func second_hand_head(head: Node3D, rec: Dictionary, w: float) -> void:
 	spin.name = "SecondHand"
 	head.add_child(spin)
 	var len := maxf(w * 2.6, 1.6)
-	FxKit.script_for(rec).get_script().solid_hand(spin, len * 0.8, 1.5)
+	_kit().get_script().solid_hand(spin, len * 0.8, 1.5)
 	RayFx.light(head, ["0A6E84", rec.color, "F2FFFF"], [[Vector3(0, 0, 0.2), Vector3(0, 0, -3.4), w * 1.3, 0.0]], 60.0,
 		{"flow": 8.0, "foot": 0.1, "tip": 0.7, "taper": 0.6})
 	var tw := spin.create_tween().set_loops()
@@ -244,7 +231,6 @@ static func second_hand_head(head: Node3D, rec: Dictionary, w: float) -> void:
 	# Ticks shed from the tip as it turns.
 	AbilityFx.particles(spin, {"pos": Vector3(0, 0, -len * 0.55), "col": rec.accent, "amount": 16,
 		"life": 0.3, "speed": 0.1, "size": 0.14, "tex": "hand", "world": true, "add": true, "spin": true})
-	_done()
 
 
 # --------------------------------------------------------------------- W
@@ -254,7 +240,6 @@ static func second_hand_head(head: Node3D, rec: Dictionary, w: float) -> void:
 ## the dial pulses (see wind_up_land()).
 static func wind_up_dial(tel: Node3D, area) -> void:
 	var r: float = area.radius
-	_kit(area)
 	var dial := _clock_quad(tel, r * 2.0, false)
 	dial.name = "WindUpDial"
 	dial.position = Vector3(0, 0.09, 0)
@@ -266,7 +251,6 @@ static func wind_up_dial(tel: Node3D, area) -> void:
 	var tw := dial.create_tween().set_parallel()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 0.0, 0.95, minf(0.15, d * 0.3))
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("hand_angle", v), 0.0, TAU, d)
-	_done()
 
 
 ## Wind Up landing: the dial pulses outward and every clock inside visibly
@@ -276,7 +260,6 @@ static func wind_up_land(area) -> void:
 	if root == null:
 		return
 	var r: float = area.radius
-	_kit(area)
 	var dial := _clock_quad(root, r * 2.0, false)
 	dial.position = Vector3(0, 0.1, 0)
 	var m := dial.material_override as ShaderMaterial
@@ -288,8 +271,7 @@ static func wind_up_land(area) -> void:
 	tw.tween_property(dial, "scale", Vector3.ONE, 0.4).from(Vector3.ONE * 0.8).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("flash", v), 0.8, 0.0, 0.4)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.6).set_ease(Tween.EASE_IN)
-	AbilityFx.shock_ring(root, Vector3(0, 0.03, 0), SkinKit.toned(BRASS), r, 0.4, 0.06)
-	_done()
+	AbilityFx.shock_ring(root, Vector3(0, 0.03, 0), BRASS, r, 0.4, 0.06)
 
 
 # --------------------------------------------------------------------- E and R
@@ -337,15 +319,13 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 	var to := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
 	var dest := AbilityFx.cast_landing(ev, Vector3(from.x, 0.0, from.z) + to.limit_length(rng))
 	var sc := AbilityFx._scale(u)
-	var kit := FxKit.script_for(rec)
 	var a := AbilityFx.spawn_root(Vector3(from.x, 0.0, from.z), 1.1)
 	if a != null:
-		if not kit.moment_skipped(a, sc):
-			# The moment she skipped stays behind in glass, then breaks.
-			RiseFx.up(a, RiseFx.crystal(), Color("1C7F92"), Color("C9FBFF"),
-				RiseFx.ring(7, 0.5 * sc, Vector3(0.42, 1.75, 0.42) * sc, 0.12), 0.34, 0.7)
-			TossFx.fling(a, TossFx.shard(), Color("7FD8E4"), CYAN, 16, Vector3(0, 1.0, 0) * sc,
-				{"size": 0.32, "out": 2.6, "up": 2.8, "life": 0.75, "heat": 0.7, "delay": 0.2, "ring": 0.4})
+		# The moment she skipped stays behind in glass, then breaks.
+		RiseFx.up(a, RiseFx.crystal(), Color("1C7F92"), Color("C9FBFF"),
+			RiseFx.ring(7, 0.5 * sc, Vector3(0.42, 1.75, 0.42) * sc, 0.12), 0.34, 0.7)
+		TossFx.fling(a, TossFx.shard(), Color("7FD8E4"), CYAN, 16, Vector3(0, 1.0, 0) * sc,
+			{"size": 0.32, "out": 2.6, "up": 2.8, "life": 0.75, "heat": 0.7, "delay": 0.2, "ring": 0.4})
 		var label := Label3D.new()
 		label.text = ":60"
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -353,18 +333,19 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 		label.font_size = 64
 		label.pixel_size = 0.008
 		label.outline_size = 10
-		label.modulate = Color(SkinKit.toned(CYAN), 0.85)
+		label.modulate = Color(CYAN, 0.85)
 		label.outline_modulate = Color(0.04, 0.07, 0.11, 0.7)
 		label.position = Vector3(0, 2.3 * sc, 0)
 		a.add_child(label)
 		var lw := label.create_tween()
 		lw.tween_interval(0.18)
 		lw.tween_property(label, "modulate:a", 0.0, 0.25)
-		AbilityFx.particles(a, {"pos": Vector3(0, 1.0 * sc, 0), "col": SkinKit.toned(IVORY), "amount": 10, "life": 0.4,
+		AbilityFx.particles(a, {"pos": Vector3(0, 1.0 * sc, 0), "col": IVORY, "amount": 10, "life": 0.4,
 			"speed": 1.2, "size": 0.14, "tex": "square", "once": true, "spread": 180.0, "damping": 12.0, "add": true})
 	var b := AbilityFx.spawn_root(dest, 0.8)
 	if b != null:
 		RayFx.light(b, ["0A6E84", "4DF3FF", "F2FFFF"], [RayFx.column(Vector3.ZERO, 0.45, 5.0)], 0.25, {"flow": 12.0, "tip": 0.7})
+		var kit := _kit()
 		kit.cogs(b, 7, 1.0 * sc, 0.72 * sc, 0.6, 0.45)
 		kit.hoops(b, 1.25 * sc, [0.1, 0.5], 0.06, 0.4)
 		var dial := _clock_quad(b, 2.4, false)
@@ -378,7 +359,6 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 		tw.tween_property(dial, "scale", Vector3.ONE * 1.25, 0.35).from(Vector3.ONE * 0.7).set_ease(Tween.EASE_OUT)
 		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.45).set_ease(Tween.EASE_IN)
 		AbilityFx.flash(b, Vector3(0, 1.0, 0), rec.color, 1.1, 0.18)
-	_done()
 
 
 ## Midnight: the halo over Epoch grows large and both its hands swing up to
@@ -390,15 +370,12 @@ static func midnight(u, reach: float, delay: float, rec: Dictionary) -> void:
 	var sc := AbilityFx._scale(u)
 	var halo_root := AbilityFx.attach_root(u, delay + 0.6)
 	if halo_root != null:
-		var kit := FxKit.script_for(rec)
 		var halo := Halo.new()
-		halo.kit = kit
 		halo.delay = delay
 		halo.up = 3.0 * sc
 		halo.size = 0.8 * sc
 		halo_root.add_child(halo)
-		kit.hours(halo_root, 1.3 * sc, 0.8 * sc, delay * 0.9, delay + 0.3)
-		_done()
+		_kit().hours(halo_root, 1.3 * sc, 0.8 * sc, delay * 0.9, delay + 0.3)
 	if u == Game.player:
 		reach_ring(u, reach, delay)
 		var tree := Engine.get_main_loop() as SceneTree
@@ -417,7 +394,6 @@ static func reach_ring(u, reach: float, delay: float) -> void:
 	var root := AbilityFx.attach_root(u, delay + 0.25)
 	if root == null:
 		return
-	_kit(u)
 	var ring := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(2, 2)
@@ -425,7 +401,7 @@ static func reach_ring(u, reach: float, delay: float) -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = AbilityFx.RING_SHADER
-	m.set_shader_parameter("color", SkinKit.toned(CYAN))
+	m.set_shader_parameter("color", CYAN)
 	m.set_shader_parameter("width", 0.012)
 	m.set_shader_parameter("radius", 0.985)
 	m.set_shader_parameter("alpha", 0.9)
@@ -439,14 +415,14 @@ static func reach_ring(u, reach: float, delay: float) -> void:
 		var a := TAU * i / 12.0
 		var tick := MeshInstance3D.new()
 		tick.mesh = AbilityFx._box(Vector3(0.12 if i % 3 == 0 else 0.07, 0.02, 0.9 if i % 3 == 0 else 0.55))
-		tick.material_override = DarkRelay.glow_mat(SkinKit.toned(BRASS), 2.0)
+		tick.material_override = DarkRelay.glow_mat(BRASS, 2.0)
 		tick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tick.position = Vector3(sin(a), 0.0, -cos(a)) * (reach - 0.6) + Vector3(0, 0.08, 0)
 		tick.rotation.y = -a
 		root.add_child(tick)
 	var hand := MeshInstance3D.new()
 	hand.mesh = AbilityFx._box(Vector3(0.08, 0.02, reach * 0.8))
-	hand.material_override = DarkRelay.glow_mat(SkinKit.toned(CYAN), 1.4)
+	hand.material_override = DarkRelay.glow_mat(CYAN, 1.4)
 	hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hand.position = Vector3(0, 0, -reach * 0.4)
 	var pivot := Node3D.new()
@@ -455,7 +431,6 @@ static func reach_ring(u, reach: float, delay: float) -> void:
 	pivot.add_child(hand)
 	var tw := pivot.create_tween()
 	tw.tween_property(pivot, "rotation:y", 0.0, delay).from(TAU * 0.25).set_trans(Tween.TRANS_SINE)
-	_done()
 
 
 ## A light camera shake (Midnight's strike, for the caster only).
@@ -480,7 +455,6 @@ class Halo extends Node3D:
 	var delay := 1.0
 	var size := 1.0
 	var up := 3.0
-	var kit: FxKit
 	var _t := 0.0
 	var _long := Node3D.new()
 	var _short := Node3D.new()
@@ -488,8 +462,8 @@ class Halo extends Node3D:
 
 	func _ready() -> void:
 		name = "MidnightHalo"
-		var made: GDScript = kit.get_script()
-		var brass: StandardMaterial3D = made.metal(SkinKit.toned(BRASS))
+		var kit: GDScript = EpochFx._kit().get_script()
+		var brass: StandardMaterial3D = kit.metal(BRASS)
 		for band in [[0.94, 1.08], [0.66, 0.70]]:
 			var ring := TorusMesh.new()
 			ring.inner_radius = band[0] * size
@@ -500,9 +474,9 @@ class Halo extends Node3D:
 		for i in 12:
 			var a := TAU * i / 12.0
 			var mark := AbilityFx._box(Vector3(0.09 if i % 3 == 0 else 0.05, 0.24 if i % 3 == 0 else 0.15, 0.1) * size)
-			AbilityFx._mesh(self, mark, DarkRelay.glow_mat(SkinKit.toned(IVORY), 1.5), Vector3(sin(a), cos(a), 0) * 0.84 * size, Vector3(0, 0, -rad_to_deg(a)))
+			AbilityFx._mesh(self, mark, DarkRelay.glow_mat(IVORY, 1.5), Vector3(sin(a), cos(a), 0) * 0.84 * size, Vector3(0, 0, -rad_to_deg(a)))
 		for arm in [[_long, 0.8], [_short, 0.52]]:
-			var hand: MeshInstance3D = AbilityFx._mesh(arm[0], made.hand(), made.metal(SkinKit.toned(IVORY)), Vector3(0, 0, 0.06), Vector3.ZERO)
+			var hand: MeshInstance3D = AbilityFx._mesh(arm[0], kit.hand(), kit.metal(IVORY), Vector3(0, 0, 0.06), Vector3.ZERO)
 			hand.scale = Vector3(0.75, arm[1], 0.75) * size
 			add_child(arm[0])
 		AbilityFx._mesh(self, AbilityFx._cyl(0.09 * size, 0.16), brass, Vector3(0, 0, 0.06), Vector3(90, 0, 0))
@@ -543,25 +517,8 @@ static func _clock_quad(parent: Node3D, size: float, billboard: bool) -> MeshIns
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = CLOCK_SHADER
-	_tint(m)
 	m.set_shader_parameter("billboard", billboard)
 	m.render_priority = 8
 	mi.material_override = m
 	parent.add_child(mi)
 	return mi
-
-
-## A clock face in the colors of the skin being drawn.
-static func _tint(m: ShaderMaterial) -> void:
-	if SkinKit.painting == null:
-		return
-	m.set_shader_parameter("tick_color", SkinKit.toned(CYAN))
-	m.set_shader_parameter("rim_color", SkinKit.toned(BRASS))
-	m.set_shader_parameter("face_color", SkinKit.toned(Color(0.04, 0.07, 0.11)))
-
-
-## The same for the clock `by` set over an enemy.
-static func dress_clock(m: ShaderMaterial, by) -> void:
-	_kit(by)
-	_tint(m)
-	_done()

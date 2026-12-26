@@ -80,7 +80,6 @@ func _dress() -> void:
 		canvas = BivouacFx.dress_dome(self, shelter_radius)
 		if canvas != null:
 			canvas.set_meta("shelter_id", get_meta("net_id", 0))
-			canvas.set_meta("shelter_team", team)
 			canvas.visible = is_visible_in_tree()
 			visibility_changed.connect(_sync_visibility)
 

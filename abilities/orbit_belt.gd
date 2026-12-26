@@ -405,14 +405,10 @@ func _rebuild_big() -> void:
 
 ## The shards share their meshes and materials. Only the nodes animate.
 func _add_shards(shards: Array, amount: int, size: float) -> void:
-	var rec := FxCatalog.recipe(fx_style, "", self)
-	var kit := FxKit.for_rec(rec)
 	for i in amount:
 		var s := Node3D.new()
 		_root.add_child(s)
-		var ice := kit.model("shard", Game.team_color(team), rec) if kit != null else null
-		if ice == null:
-			ice = KitProps.build("oort_shard", _col, Game.team_color(team))
+		var ice := KitProps.build("oort_shard", _col, Game.team_color(team))
 		ice.scale = Vector3.ONE * size
 		s.add_child(ice)
 		shards.append(s)
