@@ -1479,8 +1479,8 @@ func play_duel_event(kind: String, unit, pos: Vector3) -> void:
 		var clash := champion_sound(unit, "parry")
 		play_at(clash if clash != "" else "champions/equinox_parry", pos)
 		return
-	# Each jumper's own landing ("champions/<id>_land" or its skin's), Parsec's otherwise.
-	var own := champion_sound(unit, "land")
+	# Each jumper's own landing ("champions/<id>_land", or its skin's), Parsec's otherwise.
+	var own := champion_sound(unit, "land") if unit != null and is_instance_valid(unit) and unit.get("data") != null else ""
 	play_at(own if own != "" else "champions/parsec_land", pos)
 
 
