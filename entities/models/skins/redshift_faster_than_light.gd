@@ -4,7 +4,7 @@ extends "res://entities/models/redshift.gd"
 
 ## The third color-split copy. The first two are Redshift's own _ghosts.
 var _copy: Node3D
-## Streamers of light from the shoulders: red on the left, blue on the right.
+## Streamers of light from the shoulders: amber on the left, violet on the right.
 ## rotation.x lifts one (positive), rotation.y swings it sideways.
 var _stream_l: Node3D
 var _stream_r: Node3D
