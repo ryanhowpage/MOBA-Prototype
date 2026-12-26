@@ -3,13 +3,13 @@ extends "res://entities/models/vela.gd"
 ## canvas, then a ship of light. The pivots hold parts of the skin's mesh
 ## (tools/voyager_meshes/skins). The sails themselves hang on _sails.
 
-var _sail_tips: Array[Node3D] = []  ## The outer half of each sail, on _sails: right, then left. Turn on z to fold it.
+var _sail_tips: Array[Node3D] = []  ## Every form: the outer half of each sail, on _sails: right, then left. Turn on z to fold it.
 var _boat: Node3D  ## Form 1: the rowboat on her back and its oars.
 var _coat_l: Node3D  ## Forms 2 and 3: the two front skirts of the coat, at the belt.
 var _coat_r: Node3D
-var _coat_back: Node3D  ## Its back skirt.
-var _pennants: Array[Node3D] = []  ## Long pennants from the mast: left, right.
-var _pennant_ends: Array[Node3D] = []  ## The outer half of each.
+var _coat_back: Node3D  ## Forms 2 and 3: its back skirt.
+var _pennants: Array[Node3D] = []  ## Forms 2 and 3: long pennants from the mast: left, right.
+var _pennant_ends: Array[Node3D] = []  ## Forms 2 and 3: the outer half of each.
 var _sunrise: Node3D  ## Form 3: the half sun behind her shoulders. Turns about Z.
 var _plume: Node3D  ## Form 2 and 3: what flies from the hat or helmet.
 

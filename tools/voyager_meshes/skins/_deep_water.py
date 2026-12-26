@@ -208,3 +208,19 @@ def bow(points, r, segs=6, per=4):
     """A rope or cable through points."""
     line = smooth([Vector(p) for p in points], per)
     return vm.tube(line, r, segs)
+
+
+class Lit:
+    """A pen that takes the same colors but paints them all bright on one
+    surface, for a sail or a coat in many shades of light. A color of "team"
+    or a glowing white stays what it is."""
+
+    def __init__(self, pen, ink=True):
+        self.pen, self.ink = pen, ink
+
+    def add(self, bm, color, local=None, flat=False):
+        if callable(color) or (color[:6] != "FFFFFF" and color.split(":")[0] not in ("team", "var")):
+            wet(self.pen, bm, color if callable(color) else color[:6], local, self.ink)
+        else:
+            self.pen.add(bm, color, local, flat)
+        return self

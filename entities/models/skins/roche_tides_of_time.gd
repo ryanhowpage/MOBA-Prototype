@@ -5,12 +5,12 @@ extends "res://entities/models/roche.gd"
 
 var _moon: Node3D  ## Form 1 and 2: the string and the stone moon that floats on it. Stands upright on the left wrist; rotate to sway it.
 var _tide_a: Node3D  ## Form 2 and 3: a long curl of water that circles the waist. Turns about Y.
-var _tide_b: Node3D  ## Another, chest high, the other way round.
-var _gown: Node3D  ## The skirt, belt to floor. Swings about X and Z.
-var _train: Node3D  ## The back of it, hanging from the shoulders. Swings about X and Z.
+var _tide_b: Node3D  ## Form 2 and 3: another, chest high, the other way round.
+var _gown: Node3D  ## Every form: the skirt, belt to floor. Swings about X and Z.
+var _train: Node3D  ## Form 3: the back of it, hanging from the shoulders. Swings about X and Z.
 var _train_end: Node3D  ## Its lower half, a child of _train.
-var _halo: Node3D  ## The broken moon ring behind the head. Turns about Z.
-var _halo_bits: Array[Node3D] = []  ## Five loose stones in the gap of that ring.
+var _halo: Node3D  ## Form 3: the broken moon ring behind the head. Turns about Z.
+var _halo_bits: Array[Node3D] = []  ## Form 3: five loose stones in the gap of that ring.
 var _crest_l: Node3D  ## Form 3: the wave that breaks over each shoulder.
 var _crest_r: Node3D
 

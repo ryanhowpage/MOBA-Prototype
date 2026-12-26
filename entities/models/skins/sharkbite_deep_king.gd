@@ -5,19 +5,25 @@ extends "res://entities/models/sharkbite.gd"
 ## on the default rig's pivots, so they move as they always did.
 
 const CREW_AT := [Vector3(0.62, 0.42, 0.1), Vector3(-0.6, 0.18, -0.16)]
+## Where the crown's four wrecks stand on its ring: front, left, right, back.
+const WRECK_AT := [Vector3(0, 0.03, 0.09), Vector3(0.095, 0.02, -0.03), Vector3(-0.095, 0.02, -0.03), Vector3(0, 0.03, -0.13)]
 
-var _chin: Node3D  ## Lower jaw on foot, hinged at the back: + on X opens it.
-var _crew_ring: Node3D  ## What the two crew sharks swim round him on. Turns about Y.
-var _crew: Array[Node3D] = []  ## The two small sharks, nose along +Z.
-var _crew_tails: Array[Node3D] = []  ## Their tails. Sway on Y.
-var _tail_a: Node3D  ## His own tail on foot, from the hips, and its outer half.
+var _chin: Node3D  ## Every form: lower jaw on foot, hinged at the back: + on X opens it.
+var _crew_ring: Node3D  ## Every form: what the two crew sharks swim round him on. Turns about Y.
+var _crew: Array[Node3D] = []  ## Every form: the two small sharks, nose along +Z.
+var _crew_tails: Array[Node3D] = []  ## Every form: their tails. Sway on Y.
+var _tail_a: Node3D  ## Every form: his own tail on foot, from the hips, and its outer half.
 var _tail_b: Node3D
 var _banner: Node3D  ## Form 2: the banner's cloth, hung from the crossbar on his back.
-var _crown: Node3D  ## Form 3: the crown of wrecks on his head.
+var _banner_end: Node3D  ## Form 2: that cloth's lower half.
+var _crown: Node3D  ## Form 3: the crown of wrecks on his head: the ring they stand in.
+var _crown_bits: Array[Node3D] = []  ## Form 3: its wrecks: prow in front, a mast left and right, stern behind. Tip them any way.
 var _cape: Node3D  ## Form 3: an old sail for a cloak, from the shoulders, and its lower half.
 var _cape_end: Node3D
 var _big_banner: Node3D  ## Form 2: the banner's cloth on Jarvis.
-var _big_crown: Node3D  ## Form 3: the crown of wrecks on Jarvis.
+var _big_banner_end: Node3D  ## Form 2: that cloth's lower half.
+var _big_crown: Node3D  ## Form 3: the crown of wrecks on Jarvis, and its four wrecks.
+var _big_bits: Array[Node3D] = []
 
 
 func _build() -> void:
@@ -32,11 +38,16 @@ func _build() -> void:
 	_tail_a = pivot(Vector3(0, 0.02, -0.1), hips)
 	_tail_b = pivot(Vector3(0, -0.12, -0.3), _tail_a)
 	_banner = pivot(Vector3(0, 1.02, -0.26), torso)
+	_banner_end = pivot(Vector3(0, -0.26, 0), _banner)
 	_crown = pivot(Vector3(0, 0.17, -0.02), head)
 	_cape = pivot(Vector3(0, 0.62, -0.17), torso)
 	_cape_end = pivot(Vector3(0, -0.5, -0.1), _cape)
 	_big_banner = pivot(Vector3(0, 1.3, -0.5), _body)
+	_big_banner_end = pivot(Vector3(0, -0.42, 0), _big_banner)
 	_big_crown = pivot(Vector3(0, 0.36, 0.75), _body)
+	for at: Vector3 in WRECK_AT:
+		_crown_bits.append(pivot(at, _crown))
+		_big_bits.append(pivot(at * 2.6, _big_crown))
 
 
 ## The skin's Jarvis and javelins are in the sculpted body, so the default ones
@@ -68,6 +79,8 @@ func _pose(delta: float) -> void:
 	_tail_b.rotation.y = 1.3 * wave.call(0.8)
 	_chin.rotation.x = 0.16 + 0.04 * sin(time * 1.7) + 0.34 * maxf(windup_blend, spell)
 	_banner.rotation = Vector3(0.08 + 0.4 * move_blend + 0.06 * sin(time * 2.2), 0, 0.04 * sin(time * 1.6))
+	_banner_end.rotation.x = 0.10 * sin(time * 2.2 - 0.9) + 0.25 * move_blend
+	_big_banner_end.rotation.x = 0.12 * sin(time * 2.2 - 0.9) + 0.3 * move_blend
 	_big_banner.rotation = Vector3(0.12 + 0.5 * move_blend + 0.07 * sin(time * 2.2), 0, 0.05 * sin(time * 1.6))
 	_cape.rotation = Vector3(0.06 + 0.4 * move_blend + 0.04 * sin(time * 1.2), 0, 0.05 * sin(gait_phase - 0.7) * move_blend)
 	_cape_end.rotation = Vector3(0.10 * sin(time * 1.2 - 0.8) + 0.22 * move_blend, 0, 0.04 * sin(time * 0.9))

@@ -10,7 +10,9 @@ var _coins: Node3D  ## Form 2 and 3: coins on a string that spill over the chest
 var _bow: Node3D  ## Form 3: the ship's bow that rides over him. Nods on X.
 var _lantern: Node3D  ## Form 3: the ship's lantern, hung from the bowsprit. Swings on X and Z.
 var _sail: Node3D  ## Form 3: what is left of the sail, behind him.
-var _hose: Node3D  ## Form 1: the loose air hose at his side.
+var _hose: Node3D  ## Forms 1 and 2: the loose air hose at his side, on three joints that follow each other (empty in form 3).
+var _hose_b: Node3D
+var _hose_c: Node3D
 
 
 func _build() -> void:
@@ -24,6 +26,8 @@ func _build() -> void:
 	_lantern = pivot(Vector3(0, 0.44, 0.62), _bow)
 	_sail = pivot(Vector3(0, 0.3, -0.2), _bow)
 	_hose = pivot(Vector3(0.24, 0.5, 0.1), torso)
+	_hose_b = pivot(Vector3(0.12, -0.2, 0.06), _hose)
+	_hose_c = pivot(Vector3(0.02, -0.22, 0.0), _hose_b)
 
 
 func _pose(delta: float) -> void:
@@ -44,3 +48,5 @@ func _pose(delta: float) -> void:
 	_lantern.rotation = Vector3(0.14 * sin(time * 1.6) - 0.3 * attack_kick, 0, 0.12 * sin(time * 1.2) + 0.2 * swing)
 	_sail.rotation = Vector3(0.06 * sin(time * 1.3) + 0.2 * move_blend, 0.05 * sin(time * 0.8), 0)
 	_hose.rotation = Vector3(0.08 * sin(time * 1.2), 0, 0.06 * sin(time * 1.7))
+	_hose_b.rotation = Vector3(0.10 * sin(time * 1.2 - 0.8) + 0.15 * move_blend, 0, 0.08 * sin(time * 1.7 - 0.8))
+	_hose_c.rotation = Vector3(0.14 * sin(time * 1.2 - 1.6) + 0.2 * move_blend, 0, 0.10 * sin(time * 1.7 - 1.6))

@@ -4,19 +4,19 @@ extends "res://entities/models/geyser.gd"
 ## the skin's mesh (tools/voyager_meshes/skins). Form 1 has the stand and bowl,
 ## form 2 adds the faces' water, form 3 the river god on `_god`.
 
-var _pool: Node3D  ## The water in the big bowl. Drops on Y when the fountain stops.
-var _stand: Node3D  ## The pillar and upper bowl standing in it (forms 1 and 2).
-var _top: Node3D  ## What crowns the stand: a stone bud, then a jet of water.
-var _faces: Array[Node3D] = []  ## The carved faces: left, right, back. Scale z a little to breathe.
-var _eyes: Array[Node3D] = []  ## The open eyes of each face, last his own. Scale y to 0 to shut them.
-var _spouts: Array[Node3D] = []  ## The water out of each mouth, same order. Scale y to 0 to stop it.
+var _pool: Node3D  ## Every form: the water in the big bowl. Drops on Y when the fountain stops.
+var _stand: Node3D  ## The pillar and upper bowl standing in it (forms 1 and 2, empty in form 3).
+var _top: Node3D  ## What crowns the stand: a stone bud (form 1), a jet of water (form 2).
+var _faces: Array[Node3D] = []  ## Every form: the carved faces: left, right, back. Scale z a little to breathe.
+var _eyes: Array[Node3D] = []  ## Forms 2 and 3: the open eyes of each face, last his own. Scale y to 0 to shut them.
+var _spouts: Array[Node3D] = []  ## Forms 2 and 3: the water out of each mouth, same order. Scale y to 0 to stop it.
 var _god: Node3D  ## Form 3: the river god from the waist up. Rises and sinks on Y.
-var _god_head: Node3D  ## The head, on the neck.
-var _crown: Node3D  ## The crown of spray, on the head. Turns about Y.
-var _hair: Node3D  ## Long falling water down the back, from the head.
-var _god_arm_l: Node3D  ## Arms from the shoulder. The left one holds the jar.
+var _god_head: Node3D  ## Form 3: the head, on the neck.
+var _crown: Node3D  ## Form 3: the crown of spray, on the head. Turns about Y.
+var _hair: Node3D  ## Form 3: long falling water down the back, from the head.
+var _god_arm_l: Node3D  ## Form 3: arms from the shoulder. The left one holds the jar.
 var _god_arm_r: Node3D
-var _jar: Node3D  ## The jar on the left arm, and what it pours.
+var _jar: Node3D  ## Form 3: the jar on the left arm, and what it pours.
 
 
 func _build() -> void:

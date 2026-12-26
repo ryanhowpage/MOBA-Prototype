@@ -55,7 +55,11 @@ class Paint:
         return v
 
     def __call__(self, co):
-        return self.at.get(self.key(co), (1.0, 1.0, 1.0))
+        c = self.at.get(self.key(co))
+        if c is None and self.at:
+            # A vertex that thinning the mesh has moved: the nearest one's color.
+            c = self.at[min(self.at, key=lambda q: (q[0] - co[0]) ** 2 + (q[1] - co[1]) ** 2 + (q[2] - co[2]) ** 2)]
+        return c or (1.0, 1.0, 1.0)
 
 
 # ---------------------------------------------------------------- fins
