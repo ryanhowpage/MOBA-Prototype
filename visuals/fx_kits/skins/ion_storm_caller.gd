@@ -273,18 +273,19 @@ func landed(root: Node3D, rec: Dictionary, _u) -> void:
 func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
 	Weather.herd(root, 5, 0.6 * sc, 3.0 * sc, 1.1 * sc, 1.2, CLOUDS[f], {"storm": 2.0, "come": 0.05, "go": 0.7, "out": 0.4})
-	StrandFx.up(root, StrandFx.line(), STRING, [PilotFx.span(Vector3(0, 0.1, 0), Vector3(0.2, 3.4, -0.3) * sc, 0.0, 0.07)], 0.7, {"wriggle": 0.06, "beads": 5.0, "bead_speed": 4.0})
+	StrandFx.up(root, StrandFx.line(), STRING, [PilotFx.span(Vector3(0, 2.3, 0) * sc, Vector3(0.1, 4.6, -0.2) * sc, 0.0, 0.07)], 0.7, {"wriggle": 0.06, "beads": 5.0, "bead_speed": 4.0})
 	_fork(root, [[Vector3(0.2, 3.3, -0.3) * sc, Vector3(0, 0.05, 0), 0.8 * sc, 0.12]] + _leap(4, Vector3(0, 0.1, 0), 0.8 * sc, 0.1, 0.35, 0.14), 0.35, 0.05)
 	Weather.rain(root, 0.0, 0.9 * sc, 40, 1.4, RAIN, {"tall": 2.8 * sc, "delay": 0.2})
 	return true
 
 
-## The cloud rains itself out over the key.
+## The charge leaves them stiff until 0.40 s, and the cloud rains itself out
+## over them and the key (the model drops that).
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	var last := VoyagerMoments.BODY_GONE + 1.1
+	var last := 2.7
 	for i in 3:
-		Weather.cloud(root, Vector3((i - 1) * 0.55, 2.35 + 0.1 * (i % 2), -0.35) * sc, 1.1 * sc, last * 0.85, CLOUDS[f], {"seed": float(i), "solid": 0.7, "storm": 0.8, "come": 0.4, "go": last * 0.5, "flip": 1.0 if i % 2 else -1.0})
-	Weather.rain(root, 0.0, 0.95 * sc, 70, last, RAIN, {"tall": 2.3 * sc, "delay": 0.25, "rate": 2.6})
-	_fork(root, _leap(3, Vector3(0, 0.3, 0), 0.7 * sc, 0.1, 0.3), 0.35, 0.3)
+		Weather.cloud(root, Vector3((i - 1) * 0.55, 2.35 + 0.1 * (i % 2), -0.35) * sc, 1.1 * sc, last, CLOUDS[f], {"seed": float(i), "solid": 0.7, "storm": 0.8, "come": 0.4, "go": 0.9, "flip": 1.0 if i % 2 else -1.0})
+	Weather.rain(root, 0.0, 0.95 * sc, 70, last - 0.75, RAIN, {"tall": 2.3 * sc, "delay": 0.4, "rate": 2.6})
+	_fork(root, _leap(3, Vector3(0, 0.3, 0), 0.7 * sc, 0.1, 0.12), 0.3, 0.1)
 	return true
