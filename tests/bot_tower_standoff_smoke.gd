@@ -9,6 +9,7 @@ extends Node
 ## 1. Both towers healthy, no minions: the six never all stand still for
 ##    STILL_LIMIT seconds with the other team FACE_OFF meters away.
 ## 2. Both towers on their last health, as in the Cup: one of them falls.
+## 3. Switch to an exposed Voyager, or return to lane after a bounded hold.
 ## Exits 1 on any failure.
 
 const STILL_LIMIT := 8.0
@@ -109,6 +110,46 @@ func _run() -> void:
 	while Game.match_time < until and _standing(_core_tower) and _standing(_taken_tower):
 		await _seconds(0.25)
 	_check(not (_standing(_core_tower) and _standing(_taken_tower)), "a team finishes one of the towers within %.0f s" % FINISH_SECONDS)
+
+	await _stage(2000.0, 2000.0)
+	for b in _brains.values():
+		b.set_physics_process(false)
+	var bot: BotAI = _brains.chorus
+	var covered: Champion = _who.ballast
+	var exposed: Champion = _who.salvor
+	var edge := _taken_tower.global_position + Vector3.RIGHT * (_taken_tower.attack_range + _taken_tower.radius + 2.0)
+	bot.champ.global_position = edge
+	exposed.global_position = edge + Vector3.BACK
+	await get_tree().physics_frame
+	bot._ability_delay = 1.0
+	bot._tower_since = Game.match_time - bot.tune.tower_hold_seconds
+	bot._fight(covered, 1.0, true)
+	_check(bot.enemy == exposed and bot.champ.attack_target == exposed and bot._tower_since == INF,
+			"a covered target gives way to a safe trade and resets the hold")
+
+	exposed.global_position = covered.global_position
+	bot.champ.stop()
+	# Keep the same defense call across the simulated support turn.
+	var plan := BotTeamPlan.for_team(bot.champ.team)
+	plan._next_update = INF
+	plan.objective = "defend_structure"
+	plan.target_structure = _core_tower
+	plan.pos = _core_tower.global_position
+	plan.squad = [bot.champ, _who.capcom]
+	plan.enemies_there = 3
+	_check(bot._try_objective(1.0) and bot.note == "tower_hold" and bot._tower_since == Game.match_time,
+			"holds outside a healthy tower")
+	var start: float = Game.match_time
+	bot.note = "support"
+	Game.match_time += bot.tune.tower_hold_seconds
+	_check(not bot._try_objective(1.0) and bot._tower_since == INF and plan.has(_who.capcom),
+			"support does not restart the hold and only this bot returns to lane")
+	Game.match_time += bot.tune.give_up_seconds * 0.5
+	_check(not bot._try_objective(1.0), "the same call cannot immediately pull the bot back")
+	Game.match_time += bot.tune.give_up_seconds * 0.5
+	_check(bot._try_objective(1.0) and bot._tower_since == Game.match_time,
+			"the bot answers again after give_up_seconds")
+	Game.match_time = start
 
 
 func _standing(tower) -> bool:

@@ -358,6 +358,8 @@ static var _by_team := {}
 @export var objective_stall_cooldown := 75.0
 ## Seconds a bot will hold at the edge of a fight before giving up with no help on the way.
 @export var edge_hold_seconds := 8.0
+## Seconds to wait for an opening under a tower before returning to lane.
+@export var tower_hold_seconds := 6.0
 ## Send available bots to unattended waves during quiet calls.
 @export var lane_cover := true
 ## Maximum simultaneous wave covers per team.
