@@ -373,12 +373,15 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## His crown has rolled away and the Pickler has gone after it (the model's own
-## death). His brine spreads where he fell, and the last bubbles come up.
+## His crown falls and he goes flat at 0.88 s (the model's own death): that is
+## the splash. His brine spreads, and the last bubbles come up when he is gone.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	Sea.pool(root, BRINE, 1.15 * sc, VoyagerMoments.BODY_GONE + 1.2, {"thick": 0.8, "spread": 0.6})
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 0.84, func() -> void:
+		_splash(root, 0.75 * sc, 16)
+		Deep.toss(root, slice(), 3, Vector3(0, 0.3, 0), 1.6 * sc, 2.0, 0.3, 0.8)
+		Sea.pool(root, BRINE, 1.2 * sc, 2.0, {"thick": 0.8, "spread": 0.3}))
+	MomentKit.later(root, 1.6, func() -> void:
 		_splash(root, 0.6 * sc, 10)
 		_dills(root, 5 + f, 0.75 * sc, 0.8 * sc, 1.1, 0.05)
 		Sea.bubbles(root, BRINE[2], 12, 0.8 * sc, 1.0 * sc, 1.1)

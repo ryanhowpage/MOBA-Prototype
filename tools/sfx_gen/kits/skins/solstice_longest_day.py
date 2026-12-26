@@ -144,10 +144,12 @@ def both(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The choirs run down, she folds at 0.55 s, and the two halves of the sky close at 1.0 s.
-    d = 1.0
-    sink = glide(d, 1.0, 0.8)
-    low = mix(*[tone(np.full(n_of(d), f) * sink * slow(r, d, 5, 0.99, 1.01), shape="saw") * 0.3 for f in (293.7, 440.0, 587.3)])
-    choir = mix(night(r, 0.9, [(0, 0.7), (0.9, 0)]), bp(low, 300, 1500) * line(d, (0, 0.8), (d, 0)))
-    shut = mix(drum(r, 0.7, 0.6) * 1.3, thud(0.4, 120, 46, 0.1), cloth(r, 0.3, 0.8) * 0.5)
-    return done(r, mix(choir * 0.6, at(mix(cloth(r, 0.4, 1.0), thud(0.3, 130, 56, 0.08)), 0.55), hush(r, 1.0, [(0.0, 0), (0.6, 0.1), (0.98, 0.9), (1.0, 0)]) * 0.6, at(shut, 1.0)), 1.6, "cave", 0.16)
+    # The day choir sinks with the bright hand (0.51 s), the night choir with the
+    # dark one (0.72); she kneels at 1.12, folds the robe, and bows at 1.54.
+    def sink(notes, d):
+        x = mix(*[tone(np.full(n_of(d), f) * glide(d, 1.0, 0.8) * slow(r, d, 5, 0.99, 1.01), shape="saw") * 0.3 for f in notes])
+        return bp(x, 300, 2200) * line(d, (0, 0), (0.04, 0.9), (d, 0))
+    choirs = mix(day(r, 0.51, [(0, 0), (0.03, 0.8), (0.51, 0)]) * 0.6, sink(DAY, 0.55) * 0.5, at(night(r, 0.55, [(0, 0), (0.05, 0.9), (0.55, 0)]), 0.2) * 0.8, at(sink(NIGHT, 0.6), 0.2) * 0.7)
+    kneel = mix(drum(r, 0.85, 0.5) * 1.2, thud(0.3, 130, 54, 0.09), cloth(r, 0.35, 1.0) * 0.8)
+    shut = mix(drum(r, 0.65, 0.5), cloth(r, 0.25, 0.7) * 0.4)
+    return done(r, mix(choirs * 0.8, at(kneel, 1.12) * 1.2, at(hush(r, 0.38), 1.16) * 0.7, at(shut, 1.54)), 2.0, "cave", 0.16)

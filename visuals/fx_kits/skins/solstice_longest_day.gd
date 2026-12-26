@@ -331,14 +331,15 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 
 
 ## Both halves of the sky go gray and close: ash gray tiles fall, half from
-## each side, and the last light goes out between them.
+## each side as she kneels (1.12 s), and once she has bowed (1.54 s) the last
+## light goes out between them.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	var f := _f(rec)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE * 0.6, func() -> void:
+	MomentKit.later(root, 1.05, func() -> void:
 		var gray := ["6E6E7C", "C4C4D0", "FFFFFF"]
-		StrandFx.up(root, StrandFx.arc(PI), gray, [[Transform3D(Basis(Vector3.UP, -PI / 2.0) * Basis.from_scale(Vector3.ONE * 1.2 * sc), Vector3(0, 0.12, 0)), 0.0, 0.16], [Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3.ONE * 1.2 * sc), Vector3(0, 0.12, 0)), 0.0, 0.16]], 1.1, {"swell": Vector2(1.0, 0.05), "taper": 0.0})
+		StrandFx.up(root, StrandFx.arc(PI), gray, [[Transform3D(Basis(Vector3.UP, -PI / 2.0) * Basis.from_scale(Vector3.ONE * 1.2 * sc), Vector3(0, 0.12, 0)), 0.0, 0.16], [Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3.ONE * 1.2 * sc), Vector3(0, 0.12, 0)), 0.0, 0.16]], 0.7, {"swell": Vector2(1.0, 0.05), "taper": 0.0})
 		PuffFx.burst(root, Color("4A4A58"), Color("B8B8C6"), PuffFx.ring(9, 0.9 * sc, 0.8 * sc, -0.9, 0.2), 1.0, 0.35))
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 1.6, func() -> void:
 		RayFx.light(root, DAY[f], [RayFx.column(Vector3(-0.06, 0, 0), 0.16, 4.0)], 0.5, {"flow": 1.0})
 		RayFx.light(root, NIGHT[f], [RayFx.column(Vector3(0.06, 0, 0), 0.16, 4.0)], 0.5, {"flow": 1.0}))
 	return true

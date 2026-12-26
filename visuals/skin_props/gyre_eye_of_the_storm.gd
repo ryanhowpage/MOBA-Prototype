@@ -31,8 +31,8 @@ static func build(id: String, r: Node3D, m: ChampionModel) -> void:
 			mat.set_shader_parameter("lit", Color("DCE4F0"))
 			mat.set_shader_parameter("shade", Color("6F7F9E"))
 			var card := QuadMesh.new()
-			card.size = Vector2(0.44, 0.44)
-			var mi := SkinProps._part(r, card, mat, Vector3(0, 0.06, 0))
+			card.size = Vector2(0.84, 0.84)
+			var mi := SkinProps._part(r, card, mat, Vector3(0, 0.24, 0))
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var bell := SkinProps._pivot(r, "bell", Vector3(0, -0.06, 0))
 			SkinProps._part(bell, ChampionModel.cyl(0.014, 0.034, 0.05, 10), SkinProps._paint("E8B850", true), Vector3(0, -0.03, 0))

@@ -126,9 +126,14 @@ def royal_bite(r):
 
 @sound(ID + "fall", "land")
 def fall(r):
-    # The fanfare falls down the stairs, he lands at 1.08 s, and the crown rolls away with something wet after it.
-    sad = mix(*[at(horn(r, 0.24 if i < 2 else 0.4, glide(0.24 if i < 2 else 0.4, f, f * 0.93), 1800, None, 0.35), 0.24 * i) for i, f in enumerate((523.3, 466.2, 392.0))])
-    body = mix(thud(0.4, 120, 48, 0.1) * 1.3, splash(r, 0.4, 0.9) * 0.7, crunch(r, 0.16, 0.8) * 0.6)
-    roll_ = mix(*[at(strike(r, "steel", 1500 + 30 * i, 0.18, 0.7, 0.2, 0.004), t) * (0.55 * 0.88 ** i) for i, t in enumerate(1.22 + 0.62 * (1 - np.linspace(1, 0, 8) ** 1.6))])
-    after = mix(*[at(squelch(r, 0.1, 480 + 40 * i), 1.4 + 0.13 * i) * 0.35 for i in range(4)])
-    return done(r, mix(sad * 0.55, at(body, 1.08), roll_, after), 2.0)
+    # The fanfare slides down with the crown (0.27 s), two grabs at it miss, it
+    # falls at 0.74 and he goes flat at 0.88. He jiggles, and the crown rolls
+    # until 1.49 and lies down at 1.60.
+    sad = mix(*[at(horn(r, k, glide(k, f, f * 0.93), 1800, None, 0.35), t) for t, k, f in ((0.0, 0.24, 523.3), (0.25, 0.22, 466.2), (0.48, 0.32, 392.0))])
+    grabs = mix(*[at(mix(cloth(r, 0.12, 0.3), whoosh(r, 0.1, 600, 1800, 0.5)), t) * 0.4 for t in (0.36, 0.56)])
+    ring = lambda i, f=1500: strike(r, "steel", f + 30 * i, 0.2, 0.7, 0.2, 0.004)
+    flat = mix(thud(0.4, 125, 46, 0.11) * 1.5, splash(r, 0.5, 1.1), crunch(r, 0.24, 0.75), smack(r, 0.08, 250, 3000, 0.018))
+    jiggle = mix(*[at(squelch(r, 0.1, 440 + 50 * (i % 2)), 1.02 + 0.095 * i) * (0.5 * 0.8 ** i) for i in range(5)])
+    rolls = mix(*[at(ring(i), t) * (0.45 * 0.93 ** i) for i, t in enumerate(0.9 + 0.59 * (np.arange(8) / 7.0) ** 0.8)])
+    lies = mix(*[at(ring(i, 1350), 1.52 + t) * (0.5 * 0.75 ** i) for i, t in enumerate((0.0, 0.035, 0.06, 0.08))])
+    return done(r, mix(sad * 0.5, grabs, at(ring(0, 1400), 0.74) * 0.5, at(flat, 0.88) * 1.2, jiggle, rolls, lies), 1.95)
