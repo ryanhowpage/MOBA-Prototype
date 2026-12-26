@@ -11,6 +11,7 @@ extends RefCounted
 ##   entities/models/skins/<skin id>.gd          its model script, if it adds pivots or moves differently
 ##   visuals/fx_kits/skins/<skin id>.gd          its ability effects, extending the Voyager's own kit
 ##   audio/sfx/skins/<skin id>_<slot>.wav        a sound in place of champions/<voyager id>_<slot>.wav
+##   audio/sfx/skins/<skin id>_<slot>_2.wav      that sound from its second form on, _3 from its third
 ##   art/splash/skins/<skin id>.jpg              its loading screen art
 ## A skin with its own model shows up in the game once that model is there
 ## (VoyagerSkins.catalog), so an unfinished one is never seen.
@@ -129,11 +130,22 @@ static func grow(unit) -> bool:
 	return m.form != was
 
 
-## Gives a decoy or an afterimage the form its Voyager shows.
-static func match_form(copy) -> void:
+## Gives a decoy or an afterimage the form its Voyager shows. True when that
+## changed it: it then has a new body.
+static func match_form(copy) -> bool:
 	var m: ChampionModel = copy.model
+	var was := m.form
 	if m.skin_id != "":
 		m.set_form(_forms.get([m.voyager_id, copy.team], 1))
+	return m.form != was
+
+
+## The form `team`'s Voyager `id` shows now, for effects and sounds that grow
+## with it. Without a team it is the only one on the field, if there is one.
+static func form_of(id: String, team: int) -> int:
+	if team < 0 and _in_match.get(id, {}).size() == 1:
+		team = _in_match[id].keys()[0]
+	return _forms.get([id, team], 1)
 
 
 ## A new match starts: nobody is on the field.
@@ -163,6 +175,22 @@ static func worn_as(id: String, by) -> String:
 	return teams.values()[0] if teams.size() == 1 else ""
 
 
+## The form Voyager `id` shows as far as `by` can tell (see worn_as). A kit
+## reads it from `rec.skin_form`, for effects that grow with a Flagship skin.
+static func form_shown(id: String, by) -> int:
+	if is_instance_valid(by) and by is Object and by.get("team") != null and _forms.has([id, by.team]):
+		return _forms[[id, by.team]]
+	for k: Array in _forms:
+		if k[0] == id:
+			return _forms[k]
+	return 1
+
+
+## The skin `team`'s Voyager `id` wears, or "".
+static func worn_by_team(id: String, team: int) -> String:
+	return _in_match.get(id, {}).get(team, "")
+
+
 ## Paints recipe `rec` in the skin its caster wears.
 static func dye(rec: Dictionary, by) -> Dictionary:
 	var key: String = rec.key
@@ -172,6 +200,7 @@ static func dye(rec: Dictionary, by) -> Dictionary:
 	if kit == null and effects(skin) == null:
 		return rec
 	rec["skin"] = skin
+	rec["skin_form"] = form_shown(bare.get_slice(":", 0).get_slice("/", 0), by)
 	if kit == null:
 		return rec
 	var slot := "passive" + bare.trim_prefix(bare.get_slice("/", 0)) if key.begins_with("passive:") else bare.get_slice(":", 1)
@@ -228,6 +257,12 @@ func tone(c: Color) -> Color:
 			if absf(off) < HUE_ROOM:
 				h = team + HUE_ROOM * (1.0 if off >= 0.0 else -1.0)
 	return Color.from_hsv(fposmod(h, 1.0), s, c.v, c.a)
+
+
+## Whose tones recipe `rec` is drawn in: these, or another palette's for some of
+## its abilities (Plague Doctor's Condensed Form).
+func painter(_rec: Dictionary) -> SkinKit:
+	return self
 
 
 static func _hue_gap(a: float, b: float) -> float:

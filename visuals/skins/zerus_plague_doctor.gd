@@ -5,10 +5,18 @@ const MIASMA := ["2F4A12", "9BC63C", "E9F7A060"]
 const LAMP := ["5E9E1E", "B6F05A", "F8FFE0"]
 const EMBER := ["C2560C", "FFA02E", "FFF0C8"]
 
+## His Condensed Form's effects burn; everything else is the cloud.
+static var _boiling: SkinKit
+
 
 func _init() -> void:
 	glow = "8CFF5A"
-	tones = ["B8D84A", "8A6AD8"]
+	tones = ["C2D84A", "EFE9C8"]
+	colors = {
+		"W": ["DDE3B4", "F6F3E2"],
+		"CQ": ["FFA02E", "FFF0C8"], "CW": ["E08A3A", "FFE2B0"], "CE": ["FFA02E", "FFE9BC"],
+		"passive/crystallize": ["FFA02E", "FFE9BC"], "passive/execute": ["FFB850", "FFF0C8"], "passive/form_condensed": ["FFA02E", "FFE2B0"],
+	}
 	moments = ["fountain", "sink", "dissolve"]
 	stuff = ["air", "drop"]
 	body_fx = {
@@ -28,3 +36,20 @@ func _init() -> void:
 				"power": [0.3, 0.0, 0.5, 0.6, 0.6]},
 		],
 	}
+
+
+func painter(rec: Dictionary) -> SkinKit:
+	var key: String = rec.get("key", "")
+	if not (key.contains(":C") or key.get_slice("/", 1) in ["crystallize", "execute", "form_condensed"]):
+		return self
+	if _boiling == null:
+		_boiling = Palette.new()
+	return _boiling
+
+
+class Palette extends SkinKit:
+	func _init() -> void:
+		tones = ["FFA02E", "FFD890"]
+
+	func voyager() -> String:
+		return "zerus"

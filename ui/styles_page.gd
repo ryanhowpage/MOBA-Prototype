@@ -114,7 +114,7 @@ func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int)
 	b.set_pressed_no_signal(worn)
 	b.disabled = _busy or not owned
 	if not owned:
-		b.tooltip_text = source_text(tier) if tier != 0 else "Not Yours Yet"
+		b.tooltip_text = source_text(tier) if tier != 0 else "Comes With The Skin: %s" % VoyagerSkins.skin_name(id) if Cosmetics.with_skin(kind, id) else "Not Yours Yet"
 		b.modulate = Color(0.72, 0.75, 0.84)
 	if kind == "title":
 		b.text = title
@@ -122,12 +122,13 @@ func _style_choice(kind: String, id: String, worn: bool, owned: bool, tier: int)
 	var art: Control = GearView.make(id) if kind == "ward" else ProfileScreen._banner_art(0)
 	if kind != "ward":
 		art.texture = ProfileScreen._reward_art(kind, id) if kind == "map" or id != "" else null
-	b.custom_minimum_size = Vector2(130, 130) if kind == "ward" else Vector2(190, 86)
+	b.custom_minimum_size = Vector2(130, 130) if kind == "ward" else Vector2(202, 86)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
 	art.offset_bottom = -26
 	b.add_child(art)
 	var caption := DarkRelay.label(title, DarkRelay.FS_SMALL, DarkRelay.SIGNAL)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	caption.offset_top = -24
 	caption.offset_bottom = -4

@@ -49,6 +49,11 @@ func _ready() -> void:
 		for id in mine:
 			_wearing(d, id, plain)
 		plain.free()
+	for id in skins:
+		var kit := SkinKit.of(id)
+		if kit != null and kit.forms > 1:
+			_copy_grows(id, kit.forms)
+	_old_guns()
 	_fallbacks()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -136,7 +141,64 @@ func _higher_tier(d: ChampionData, id: String) -> void:
 					"%s: %d triangles, %d surfaces" % [what, triangles, mesh.get_surface_count()])
 			_check(Array(mesh.get_meta("roles")).any(func(r: String) -> bool: return r.begins_with("team")), "%s: shows its team" % what)
 			_check(_glow_after_death(m), "%s: every glow fades on death" % what)
+		# A hum of its own (audio/sfx/skins/<skin>_loop, _loop_2, _loop_3) follows its form.
+		var hum := "skins/%s_loop%s" % [id, "" if f == 1 else "_%d" % f]
+		if Audio._sfx(hum) != null:
+			_check(BodySounds._hum_of_model(m) == hum and (Audio._sfx(hum) as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s: hums its own loop" % what)
 		m.free()
+
+
+## An ally's decoy stays see-through when its Voyager's new form gives it a new body.
+func _copy_grows(id: String, forms: int) -> void:
+	var c := Champion.new()
+	c.data = load("res://data/%s.tres" % VoyagerSkins.catalog()[id]["voyager"])
+	c.set_meta("skin", id)
+	c.team = Game.TEAM_BLUE
+	var was = Game.player
+	Game.player = c
+	var decoy := Decoy.new()
+	decoy.setup(c, c.team, 1.0)
+	decoy._build_visual()
+	var solid := _solid(decoy.model)
+	for f in range(2, forms + 1):
+		SkinKit._forms[[decoy.model.voyager_id, c.team]] = f
+		decoy._process(0.0)
+		_check(decoy.model.form == f and _solid(decoy.model) <= solid, "%s: an ally's decoy is see-through in form %d" % [id, f])
+	SkinKit.clear_match()
+	Game.player = was
+	decoy.free()
+	c.free()
+
+
+## How many surfaces of the drawn body aren't see-through.
+func _solid(m: ChampionModel) -> int:
+	var n := 0
+	for s in m.sculpted.body.mesh.get_surface_count():
+		var x := m.sculpted.body.get_surface_override_material(s) as BaseMaterial3D
+		n += int(x != null and x.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED)
+	return n
+
+
+## A shot charging in Vesper's gun goes out with the old body, and the parts it
+## hung from with it.
+func _old_guns() -> void:
+	var id := "vesper_moon_hunter"
+	if not VoyagerSkins.catalog().has(id):
+		return
+	var forced := GunCharge.force
+	GunCharge.force = true
+	var m := ChampionModel.create(load("res://data/vesper.tres"), TEAM, id)
+	add_child(m)
+	for f in [2, 3]:
+		for i in 10:
+			m.update_state(1.0 / 60.0, 0.0, 3.75, true, false)
+		m.on_attack()
+		m.update_state(1.0 / 60.0, 0.0, 3.75, false, false)
+		m.set_form(f)
+		var mounts := m.find_children("GunMount*", "", false, false).size()
+		_check(mounts == 0, "%s: form %d starts with a clean gun (%d old mounts)" % [id, f, mounts])
+	m.free()
+	GunCharge.force = forced
 
 
 ## Whether every glowing paint of the drawn body goes dark when it dies.

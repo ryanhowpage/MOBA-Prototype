@@ -22,6 +22,10 @@ func warm_extra(target: Node3D, rec: Dictionary) -> void:
 	SkinKit.painting = null
 
 
+func model(thing: String, team_col: Color, rec: Dictionary) -> Node3D:
+	return kit.model(thing, team_col, rec)
+
+
 func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 	SkinKit.painting = skin
 	kit.cast(root, rec, sc)

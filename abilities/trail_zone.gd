@@ -187,7 +187,7 @@ func _animate() -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style)
+	var rec := FxCatalog.recipe(fx_style, "", self)
 	_col = rec.color
 	_accent = rec.accent
 	var tc := Game.team_color(team)
@@ -196,7 +196,7 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_root.rotation.y = atan2(dir.x, dir.z)
-	var kit := FxKit.of(rec.key)
+	var kit := FxKit.for_rec(rec)
 	_own = kit != null and kit.trail(self, _root, rec)
 	if _own:
 		_build_edges(tc, length)

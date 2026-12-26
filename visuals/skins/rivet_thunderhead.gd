@@ -1,6 +1,9 @@
 extends SkinKit
 ## Thunderhead (Deep Space).
 
+## Rain on his plate, heard while he stands still (core/body_sounds.gd).
+var hum_at_rest := true
+
 
 func _init() -> void:
 	glow = "7FE4FF"
