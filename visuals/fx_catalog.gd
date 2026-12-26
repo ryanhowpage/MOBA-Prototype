@@ -779,15 +779,13 @@ static func passive_key(st: String, pe: String) -> String:
 
 
 ## The recipe for `key`, resolved: {key, color, accent, motif, ground, form,
-## shape}. Unknown keys get fallback(key, kind). `by` is who or what it comes
-## from (a unit, a shot, an area: anything with a team), so a Voyager in a
-## higher tier skin casts in that skin's look (SkinKit.dye).
-static func recipe(key: String, kind := "", by = null) -> Dictionary:
+## shape}. Unknown keys get fallback(key, kind).
+static func recipe(key: String, kind := "") -> Dictionary:
 	var r: Array = RECIPES.get(key, [])
 	if r.is_empty():
 		return fallback(key, kind)
-	return SkinKit.dye({"key": key, "color": Color(r[0]), "accent": Color(r[1]), "motif": r[2],
-		"ground": r[3], "form": r[4], "shape": r[5]}, by)
+	return {"key": key, "color": Color(r[0]), "accent": Color(r[1]), "motif": r[2],
+		"ground": r[3], "form": r[4], "shape": r[5]}
 
 
 ## A stable made-up recipe for something the table doesn't list yet, so a new
