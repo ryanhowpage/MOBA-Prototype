@@ -511,7 +511,7 @@ class ServiceTest(unittest.TestCase):
         self.fail("Stage 2 never became ready")
 
     def waits(self):
-        return {m["id"]: m["wait"] for m in self.req("/v1/admin/event")["matches"] if m["wait"]}
+        return {m["id"]: m["wait"] for m in self.req("/v1/admin/event")["matches"] if m["wait"] and m["status"] == "ready"}
 
     @unittest.skipUnless(hasattr(delta_cup, "BRACKET"), "needs the real engine")
     def test_play_in_never_overlaps_upper_semifinals(self):
@@ -547,6 +547,48 @@ class ServiceTest(unittest.TestCase):
         self.post("recreate", {"match": "US1"})
         self.post("start", {"match": "PI", "override": "Both casters are free"})
         self.assertEqual(self.req("/v1/admin/event")["audit"][-1]["match"], "PI")
+
+    def play(self, mid):
+        """Win a best of three for its first team; returns the last game's key."""
+        for _ in range(20):
+            state = self.req("/v1/admin/event")
+            m = next(m for m in state["matches"] if m["id"] == mid)
+            if m["status"] == "done":
+                return m["games"][-1]
+            step = next((s for s in state["pending_steps"] if s["match"] == mid), None)
+            if step:
+                self.post("step", {k: step[k] for k in ("kind", "match", "team")} | {"choice": step["options"][0]})
+                continue
+            teams = sorted(m["teams"])
+            self.post("result", {"match": mid, "game": dict(winner=teams[0], duration=120, decided_by=None,
+                reactor_captures=dict.fromkeys(teams, 0), cores_credited=dict.fromkeys(teams, 0),
+                eliminated_at=dict.fromkeys(teams, None))})
+        self.fail(mid + " never finished")
+
+    def status(self, mid):
+        return next(m["status"] for m in self.req("/v1/admin/event")["matches"] if m["id"] == mid)
+
+    @unittest.skipUnless(hasattr(delta_cup, "BRACKET"), "needs the real engine")
+    def test_void_cannot_reopen_an_overlap(self):
+        self.to_stage_two()
+        self.post("start", {"match": "PI"})
+        key = self.play("PI")
+        self.post("start", {"match": "US1"})
+        # Voiding the play-in's last game would put it back in play beside the semifinal.
+        self.post("void", {"match": "PI", "game": key}, status=409)
+        self.assertEqual(self.status("PI"), "done")
+        self.post("recreate", {"match": "PI"}, status=409)
+        self.post("void", {"match": "PI", "game": key, "override": "Wrong team list"})
+        self.assertEqual(self.req("/v1/admin/event")["audit"][-1]["override"], "Wrong team list")
+        self.assertEqual(self.status("PI"), "live")
+        # The other way round: a finished semifinal stays finished while the play-in is live.
+        key = self.play("US1")
+        self.post("void", {"match": "US1", "game": key}, status=409)
+        self.assertEqual(self.status("US1"), "done")
+        # With nothing in the way, a void needs no reason.
+        self.play("PI")
+        self.post("void", {"match": "US1", "game": key})
+        self.assertNotIn("override", self.req("/v1/admin/event")["audit"][-1])
 
 
 if __name__ == "__main__":
