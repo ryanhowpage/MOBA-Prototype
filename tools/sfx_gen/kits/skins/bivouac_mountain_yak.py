@@ -94,11 +94,11 @@ def cold(r):
 
 @sound("skins/bivouac_mountain_yak_fall", "land")
 def fall(r):
-    # Over sideways, jingling, and into deep snow at 0.8 s. The kettle rolls after them.
-    jingle = mix(*[at(brass(r, f, 0.3), t) for f, t in ((1174.7, 0.12), (1046.5, 0.33), (932.3, 0.55))]) * 0.3
+    # Over sideways, jingling, and into deep snow at 1.02 s, one leg kicking at 1.17 s. The kettle rolls after them.
+    jingle = mix(*[at(brass(r, f, 0.3), t) for f, t in ((1174.7, 0.12), (1046.5, 0.4), (932.3, 0.72))]) * 0.3
     down = mix(wool(r, 0.7, 1.5) * 1.5, snow(r, 0.7, None, 280, 850) * 1.2, boom(r, 0.5, 110, 44, 0.12) * 0.6)
-    roll = mix(*[at(strike(r, "iron", 560 * r.uniform(0.96, 1.04), 0.2, 0.6, 0.4), 1.0 + 0.4 * (1 - 0.72 ** i)) * 0.75 ** i for i in range(6)]) * 0.45
-    return cut(room(r, mix(at(flags(r, 0.7), 0.1) * 0.6, jingle, at(whoosh(r, 0.45, 130, 520, 0.8), 0.36) * 0.5, at(down, 0.8), roll), "deck"), 1.5, 0.38)
+    roll = mix(*[at(strike(r, "iron", 560 * r.uniform(0.96, 1.04), 0.2, 0.6, 0.4), 1.14 + 0.36 * (1 - 0.72 ** i)) * 0.75 ** i for i in range(6)]) * 0.45
+    return cut(room(r, mix(at(flags(r, 0.7), 0.1) * 0.6, jingle, at(whoosh(r, 0.5, 130, 520, 0.85), 0.52) * 0.5, at(down, 1.02), at(wool(r, 0.2) * 0.5, 1.2), roll), "deck"), 1.55, 0.33)
 
 
 @sound("skins/bivouac_mountain_yak_death")

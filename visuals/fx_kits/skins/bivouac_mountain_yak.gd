@@ -213,7 +213,13 @@ func dash(u, _rec: Dictionary) -> bool:
 ## The snow that covered them stays behind and settles, still warm.
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Snow.spray(root, 16, 0.6 * sc, 1.0 * sc, 1.5, 0.9, 0.0, 1.1)
+	Snow.spray(root, 16, 0.6 * sc, 1.0 * sc, 1.5, 0.9, 0.16, 1.1)
+	# The mound that covered them hangs where their recall left it, drops and
+	# bursts into lumps.
+	PropFx.play(root, Snow.snowball(), 1, 0.24, 3.0 * sc, func(_i: int, t: float) -> Transform3D:
+		var k := clampf(t / 0.2, 0.0, 1.0)
+		k *= k
+		return Transform3D(Basis.from_scale(Vector3(1.65 + 0.5 * k, 1.75 - 1.3 * k, 1.65 + 0.5 * k) * sc), Vector3(0, lerpf(1.45, 0.15, k) * sc, 0)))
 	Snow.flakes(root, 34, 1.0 * sc, 1.7 * sc, 1.6)
 	StrandFx.up(root, StrandFx.hoop(), WARM, [[Transform3D(Basis.from_scale(Vector3(1.5, 1, 1.5) * sc), Vector3(0, 0.12, 0)), 0.0, 0.22]], 0.8, {"swell": Vector2(0.4, 1.0), "taper": 0.0})
 	var lumps := []
@@ -221,18 +227,18 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 		var a := i * 2.39996
 		var far := 0.85 * sc * sqrt((i + 0.6) / 12.0)
 		var big := (0.4 + 0.3 * RiseFx.odd(i * 5)) * sc
-		lumps.append([Transform3D(Basis.from_scale(Vector3(big, big * 0.6, big)), Vector3(cos(a) * far, 0.03, sin(a) * far)), 0.0])
+		lumps.append([Transform3D(Basis.from_scale(Vector3(big, big * 0.6, big)), Vector3(cos(a) * far, 0.03, sin(a) * far)), 0.17])
 	Snow.solid(root, [Snow.snowball()], lumps, 1.4, 2.0 * sc, 0.05)
 	return true
 
 
-## Already asleep: slow warm breaths, and snow coming down on them.
+## Snow jumps as they land on their side (1.02 s). One warm breath, already
+## asleep, and more snow coming down on them.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Snow.spray(root, 12, 0.6 * sc, 0.8 * sc, 1.6, 0.5, 0.5, 0.9)
-	for i in 3:
-		MomentKit.later(root, 0.7 + 0.5 * i, func() -> void:
-			PuffFx.burst(root, STEAM[0], STEAM[1], [[Vector3(0.1, 0.5, 0.35) * sc, Vector3(0.1, 0.8, 0.3), 0.35 * sc, 0.0], [Vector3(0.1, 0.55, 0.35) * sc, Vector3(0.0, 0.7, 0.35), 0.28 * sc, 0.08]], 0.8, 0.4 - 0.1 * i, {"rise": 0.5}))
+	Snow.spray(root, 12, 0.6 * sc, 0.8 * sc, 1.6, 0.5, 1.0, 0.9)
+	MomentKit.later(root, 1.2, func() -> void:
+		PuffFx.burst(root, STEAM[0], STEAM[1], [[Vector3(0, 0.3, 0.35) * sc, Vector3(0.1, 0.8, 0.3), 0.35 * sc, 0.0], [Vector3(0, 0.35, 0.35) * sc, Vector3(0.0, 0.7, 0.35), 0.28 * sc, 0.08]], 0.8, 0.35, {"rise": 0.5}))
 	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.8, func() -> void: Snow.flakes(root, 30, 0.9 * sc, 1.8 * sc, 1.6))
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void: Snow.spray(root, 14, 0.5 * sc, 0.9 * sc, 1.4, 0.7, 0.0, 1.0))
 	return true

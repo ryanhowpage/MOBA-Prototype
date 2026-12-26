@@ -99,10 +99,10 @@ def on_duty(r):
 
 @sound("skins/vigil_grave_guard_fall", "land")
 def fall(r):
-    # She stiffens to stone from the feet up, goes over at 1.0 s in one piece, and the candles go out one by one.
-    stiff = mix(grind(r, 0.75, [(0, 0.2), (0.6, 1), (0.75, 0)], 140, 900) * 0.8, scatter(r, 0.75, [(0, 20), (0.75, 70)], lambda q: tick(q, q.uniform(700, 1900), 0.05)) * 0.4)
-    out = mix(*[at(bp(white(r, 0.12), 900, 4200) * decay(0.12, 0.03, 0.004), 1.3 + 0.12 * i) for i in range(5)]) * 0.35
-    return cut(room(r, mix(stiff, at(mix(slab(r, 1.4) * 1.2, boom(r, 0.6, 115, 40, 0.14), iron(r, 170, 0.6, 0.4) * 0.6, at(stones_fall(r, 0.5, None, 400), 0.03) * 0.7), 0.99), out), "cave", 0.18), 1.7, 0.4)
+    # She goes down on one knee, set at 0.81 s, and stiffens to stone there. The candles go out one by one, the last at 1.45 s.
+    stiff = mix(grind(r, 1.2, [(0, 0.15), (0.6, 0.8), (0.9, 0.7), (1.2, 0)], 140, 900) * 0.7, scatter(r, 0.75, [(0, 20), (0.75, 70)], lambda q: tick(q, q.uniform(700, 1900), 0.05)) * 0.4)
+    out = mix(*[at(bp(white(r, 0.12), 900, 4200) * decay(0.12, 0.03, 0.004), t) for t in (0.3, 0.48, 0.66, 0.84, 1.02, 1.45)]) * 0.4
+    return cut(room(r, mix(stiff, at(mix(slab(r, 1.2) * 0.9, iron(r, 190, 0.6, 0.45) * 1.0, at(stones_fall(r, 0.5, None, 400), 0.03) * 0.5), 0.81), out), "cave", 0.18), 1.7, 0.4)
 
 
 @sound("skins/vigil_grave_guard_death")
