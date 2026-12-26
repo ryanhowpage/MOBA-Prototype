@@ -261,6 +261,10 @@ func _film(id: String) -> void:
 				# Photon needs a mirror to step to and to split her beam.
 				Mirror.place(p, Vector3(1.0, 0, -1.7), 8.0, 2, id + ":Q")
 				await _frames(10)
+			if a.kind == "reform":
+				# Corvid needs somebody her flock has marked.
+				enemy.flock_by = p
+				enemy.flock_stacks = 1
 			var aim: Vector3 = ally.global_position if helps else enemy.global_position
 			if id == "drone_druid" and key == "R":
 				aim = Vector3(1.5, 0, 0.2)

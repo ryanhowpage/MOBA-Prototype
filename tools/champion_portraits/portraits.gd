@@ -38,7 +38,10 @@ const RIM := Color(0.62, 0.66, 0.78)
 const YAW := 24.0
 const SPLASH_YAW := 16.0
 ## Voyagers whose weapon would cover them at SPLASH_YAW.
-const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0}
+const SPLASH_YAWS := {"photon": -30.0, "sable": -30.0, "shear": -12.0, "corvid_raven_court": 30.0}
+## How much of the key and rim light a skin gets, when it is so dark and glossy
+## that the full studio turns it silver.
+const SKIN_LIGHT := {"corvid_raven_court": 0.3}
 
 var _vp: SubViewport
 var _cam: Camera3D
@@ -169,7 +172,7 @@ func _shoot(d: ChampionData, which: String, skin := "") -> bool:
 		print("skip ", d.display_name, " (no model)")
 		return false
 	_vp.add_child(m)
-	m.rotation_degrees.y = float(SPLASH_YAWS.get(id, SPLASH_YAW)) if splash else YAW
+	m.rotation_degrees.y = float(SPLASH_YAWS.get(skin, SPLASH_YAWS.get(id, SPLASH_YAW))) if splash else YAW
 	if not is_nan(_yaw_override):
 		m.rotation_degrees.y = _yaw_override
 	_settle(m, splash)
@@ -237,6 +240,10 @@ func _light(d: ChampionData, id: String, aspect: float, splash: bool) -> void:
 
 ## A higher tier skin stands in front of its design's own color.
 func _light_skin(skin: String) -> void:
+	var share := float(SKIN_LIGHT.get(skin, 1.0))
+	_key.light_energy = 1.35 * share
+	for r in _rims:
+		r.light_energy = 1.9 * share
 	for end in ["", "_1"]:
 		var path := "res://tools/voyager_meshes/skins/designs/%s%s.json" % [skin, end]
 		if skin != "" and FileAccess.file_exists(path):
