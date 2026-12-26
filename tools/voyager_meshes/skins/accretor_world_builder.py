@@ -322,11 +322,12 @@ def disk(s, form):
             rubble(s.on("_rocks[%d]" % i, like="_disk"), i, .055 + .022 * (i % 4), ROCK[1 + i % 3], tr(*spot(i)))
         return
     if form == 2:
-        # A river of sea water with white crests, and what floats in it.
-        hoop(d, .76, .94, 0, [(.12, "FFFFFF"), (.88, "3FB4E8"), (1, "FFFFFF")], thick=.012)
+        # A river of deep teal sea between two beaches, matte, so it can't be
+        # taken for a team ring, and what floats in it.
+        hoop(d, .75, .95, 0, [(.24, "E8CF92"), (.32, "2E7F7C"), (.68, "0E4A50"), (.76, "2E7F7C"), (1, "E8CF92")], thick=.012)
         for i in range(24):
             a = math.tau * i / 24
-            d.add(vm.moved(vm.ellipsoid(.050, .014, .012, 6, 3), tr(math.sin(a) * (.81 + .07 * (i % 2)), .010, math.cos(a) * (.81 + .07 * (i % 2))) @ rot(y=math.degrees(a))), "BFF2FFn")
+            d.add(vm.moved(vm.ellipsoid(.050, .014, .012, 6, 3), tr(math.sin(a) * (.83 + .04 * (i % 2)), .010, math.cos(a) * (.83 + .04 * (i % 2))) @ rot(y=math.degrees(a)) @ scl(.7, .7, .7)), "8FBDB2")
         for i in range(12):
             p = s.on("_rocks[%d]" % i, like="_disk")
             at = tr(*spot(i)) @ rot(y=30 * i)
