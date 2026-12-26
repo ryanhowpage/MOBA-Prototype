@@ -96,7 +96,7 @@ static func on(u) -> Array:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "quantum_pair", self)
-	var kit := FxKit.for_rec(rec)
+	var rec := FxCatalog.recipe(fx_style, "quantum_pair")
+	var kit := FxKit.of(rec.key)
 	if kit != null:
 		kit.dress(self, self, rec)

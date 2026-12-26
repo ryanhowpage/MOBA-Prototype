@@ -95,8 +95,6 @@ var _tip_time := -1.0
 var _limb_cache := {}
 ## Bones whose share of the mesh is not drawn (stop_drawing).
 var _off := {}
-## Every pivot is hidden or shrunk to a point, and the mesh with them.
-var _gone := false
 ## The nodes the bones follow and everything between them and the model, each
 ## after its parent, so one pass places them all (bones share most of the way
 ## up). `_chain_up` is each node's parent in the list (-1: the model itself),
@@ -456,11 +454,9 @@ func _sync_bones() -> void:
 		var up := BlendedBody.model_xform(model, part.get_parent())
 		part.transform = up.affine_inverse() * ride * straight[j].affine_inverse() * up * kept_base[k]
 		kept_written[k] = part.transform
-	var any := false
 	for i in xf.size():
 		var t := xf[i]
 		var drawn := shown[_driver_at[i]] == 1 and not _off.has(i)
-		any = any or (drawn and t.basis.x.length_squared() > 0.0001)
 		if drawn and t.basis.determinant() != 0.0:
 			skeleton.set_bone_pose(i, t)
 			continue
@@ -470,11 +466,6 @@ func _sync_bones() -> void:
 		if s != Vector3.ZERO:
 			skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
 		skeleton.set_bone_pose_scale(i, s if drawn else Vector3.ONE * 0.001)
-	# With every pivot hidden, or shrunk to a point, nothing may be left: the
-	# outline doesn't shrink with the mesh and would show as a black dot.
-	if any == _gone:
-		_gone = not any
-		body.visible = any
 
 
 ## Hides the share of the mesh that follows node `n`, or a node under it, for
