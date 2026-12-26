@@ -188,8 +188,20 @@ func _death_extra(d: float) -> void:
 	_coat_r.rotation = Vector3.ZERO
 	_fan.scale = Vector3.ONE * (1.0 - 0.98 * knees)
 	_cards.scale = _fan.scale
+	if knees >= 1.0:
+		# Hidden bones still draw an outline. Tuck both inside the torso
+		# until the model undoes this pose next frame or on revive.
+		_motion_nodes = [_fan, _cards]
+		_motion_base = [_fan.transform, _cards.transform]
+		_fan.position = Vector3(0, 0.32, 0)
+		_cards.position = _fan.position
+		_motion_written = [_fan.transform, _cards.transform]
 	_gun_l.visible = d < 0.19
 	_gun_r.visible = d < 0.19
+	# The inherited gun skid leaves outlined points even on hidden guns.
+	if not _gun_l.visible:
+		_gun_l.position = Vector3.ZERO
+		_gun_r.position = Vector3.ZERO
 	_hat.visible = d < 0.2
 	_hat.rotation.z = -0.39 * spin
 	leg_l.scale.y = 1.0 - 0.48 * sin(PI * swing)
@@ -198,12 +210,12 @@ func _death_extra(d: float) -> void:
 	var card: Node3D = props["hat/card"]
 	var drop := ease01((d - 0.31) / 0.65)
 	hat.visible = not _hat.visible
-	hat.position = Vector3(0.81 * ease01((d - 0.2) / 0.52), 1.81 * (1.0 - drop) + 0.28 * grab, -0.17 * drop)
+	hat.position = Vector3(1.06 * ease01((d - 0.2) / 0.52), 1.81 * (1.0 - drop) + 0.28 * grab, -0.17 * drop)
 	hat.rotation = Vector3(0.21 * sin(TAU * drop), -TAU * drop, 0.37 * sin(TAU * drop))
 	# Leave the ace on the floor before the brim reaches it.
 	var dealt := ease01((d - 0.35) / 0.31)
 	card.visible = dealt > 0.0
-	var place := Vector3(0.92, 0.012 + 0.91 * (1.0 - dealt), -0.02)
+	var place := Vector3(1.17, 0.012 + 0.91 * (1.0 - dealt), -0.02)
 	var face := Basis.from_euler(Vector3(-PI * 0.5 * dealt, 0, 0.35 + TAU * dealt))
 	card.transform = hat.transform.affine_inverse() * Transform3D(face.scaled(Vector3.ONE * maxf(0.01, dealt)), place)
 
