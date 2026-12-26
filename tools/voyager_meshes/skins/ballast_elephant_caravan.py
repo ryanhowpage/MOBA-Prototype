@@ -86,8 +86,8 @@ def ears(s):
         p = s.on(name, like="head")
 
         def at(u, t, side=side):
-            wide = .315 * math.sin(math.pi * (.13 + .80 * t)) ** .62 * (1 - .20 * t)
-            y = lerp(.245, -.235, t) + .035 * u * (1 - t) - .03 * u * t
+            wide = .315 * math.sin(math.pi * (.03 + .90 * t)) ** .55 * (1 - .20 * t)
+            y = lerp(.320, -.150, t) + .035 * u * (1 - t) - .03 * u * t
             wave = .016 * math.sin(t * 13) * u * u
             return Vector(((.150 + u * wide) * side, y, .000 - .125 * u ** 1.3 + wave))
         us, ts = [0, .14, .34, .56, .76, .90, 1], [0, .08, .18, .30, .42, .54, .66, .78, .90, 1]
@@ -259,13 +259,4 @@ def build(b):
         p = s.on(leg)
         for x in (-.066, 0, .066):
             p.add(vm.ellipsoid(.030, .032, .024, 8, 5), CREAM, tr(x, -.795, .196 - abs(x) * .35))
-    # A broad caparison collar over the chest straps, with a bell.
-    t = s.on("torso")
-
-    def bib(u, q):
-        a = math.radians(62 * u)
-        r = lerp(.235, .300, q)
-        return Vector((math.sin(a) * r * 1.15, .665 - .155 * q * (1 - .55 * u * u), math.cos(a) * lerp(.205, .262, q)))
-    d.sheet(t, bib, [-1, -.75, -.5, -.25, 0, .25, .5, .75, 1], [0, .16, .5, .84, 1], lambda u, q: GOLD + "m" if q > .84 or q < .16 else (RED if int((u + 1) * 4) % 2 else TEAL), thick=.014, out=(0, 0, 1))
-    d.bell(t, bib(0, 1) + Vector((0, -.006, .012)), .040)
     d.slim(b, 26500)

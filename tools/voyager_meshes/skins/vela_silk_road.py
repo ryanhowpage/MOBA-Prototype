@@ -25,7 +25,7 @@ def turban(s):
     h = s.on("head")
     c = Vector((0, .150, -.018))
     # The cap inside, then five swathes wound across each other.
-    h.add(vm.lathe([(.150, -.075), (.186, -.030), (.196, .020), (.172, .075), (.110, .112), (0, .124)], 20), PLUM, tr(*c))
+    h.add(vm.moved(vm.ellipsoid(.178, .172, .186, 20, 10), tr(*(c + Vector((0, .002, 0))))), PINK)
     for i, (y, tilt, turn, w, col) in enumerate(((-.052, .020, 0, .034, PINK), (-.008, .040, 40, .040, ORANGE), (.002, -.048, -30, .040, PINK), (.048, .046, 80, .036, PINK), (.066, -.040, 150, .034, ORANGE))):
         path = []
         for g in range(26):
