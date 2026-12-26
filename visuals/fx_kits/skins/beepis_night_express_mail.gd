@@ -205,15 +205,18 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## Every letter finds its own way.
+## His engine coughs twice, he lands on his belly and slides. The bag spills on
+## the model; once his body goes (1.6 s) the letters find their own way.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Winter.form(rec)
-	PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(7, 0.5 * sc, 0.6 * sc, 1.6, 0.4), 0.8, 0.4)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE - 0.25, func() -> void:
+	Winter.sparks(root, Color(_ink(f)[1]), Vector3(0, 1.0, 0) * sc, 8 + 4 * f, 1.8)
+	MomentKit.later(root, 0.69, func() -> void:
+		PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(9, 0.5 * sc, 0.6 * sc, 1.8, 0.3), 0.8, 0.4))
+	MomentKit.later(root, 1.6, func() -> void:
 		SkinKit.painting = null
 		for i in 3 + f:
 			var a := TAU * i / (3.0 + f) + 0.5
-			Winter.flock(root, Winter.letter(f == 2), 2, Vector3(0, 0.4, 0) * sc, Vector3(sin(a), 0, cos(a)), 3.0, 0.34 * sc, 1.1, 0.4, 1.8, 0.08 * i)
-		Winter.sparks(root, Color(_ink(f)[1]), Vector3(0, 0.5, 0), 16 + 8 * f, 2.6))
+			Winter.flock(root, Winter.letter(f == 2), 2, Vector3(0, 0.15, 0) * sc, Vector3(sin(a), 0, cos(a)), 2.6, 0.34 * sc, 1.0, 0.4, 1.8, 0.05 * i)
+		Winter.sparks(root, Color(_ink(f)[1]), Vector3(0, 0.3, 0), 16 + 8 * f, 2.6))
 	return true

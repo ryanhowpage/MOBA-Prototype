@@ -63,15 +63,19 @@ def reboot(r, form):
     return room(r, mix(wings_beat(r, 0.5, 1.5) * 1.1, at(mix(sung, toll, tops * 0.6), 0.08), at(burst(r, 0.7, 90, 38, 0.2) * 0.5, 0.1)), "hangar", 0.24)
 
 
-@each("fall", 1.70, "land", 1, (1,))
+@each("fall", 1.75, "land", 1, (1,))
 def fall(r, form):
-    # The wings fold one by one, it folds over them, and paper settles on the deck at 1.1 s.
-    folds = mix(*[at(mix(paper(r, 0.14), feather(r, 0.2) * 0.6), 0.2 * i) * (0.7 + 0.08 * i) for i in range(4)])
-    return room(r, mix(folds, music_box(r, (880.0, 740.0, 587.3), 0.28, 0.9) * 0.7, at(mix(thud(0.25, 120, 60, 0.06) * 0.7, paper(r, 0.25, 0.6)), 1.1)), "deck", 0.2)
+    # The wings fold one by one to 0.86 s, the body folds flat from 0.64 to 1.14 s, the paper angel is
+    # set down at 1.17 s, and one wing lifts and drops again (1.22 to 1.55 s).
+    folds = mix(*[at(mix(paper(r, 0.16), feather(r, 0.2) * 0.6), 0.02 + 0.2 * i) * (0.6 + 0.08 * i) for i in range(4)])
+    flat = mix(paper(r, 0.5, 0.8), cloth(r, 0.4, 0.6) * 0.5) * 0.8
+    down = mix(thud(0.22, 130, 62, 0.05) * 0.7, paper(r, 0.08, 1.3))
+    wing = mix(feather(r, 0.18) * 0.7, at(paper(r, 0.1, 0.7), 0.21) * 0.7, music_box(r, (587.3,), 0.1, 0.5) * 0.55)
+    return room(r, mix(folds, at(flat, 0.64), at(down, 1.17), at(wing, 1.26)), "deck", 0.2)
 
 
-@each("death", 1.10, "land", 1, (1,))
+@each("death", 1.20, "land", 1, (1,))
 def death(r, form):
-    # The drum of the music box runs down.
-    notes = mix(*[at(music_box(r, (f,), 0.1, 0.7), t) * (0.95 - 0.1 * i) for i, (f, t) in enumerate(((880.0, 0.0), (740.0, 0.12), (659.3, 0.28), (587.3, 0.5), (440.0, 0.8)))])
-    return room(r, mix(notes, choir(r, 1.0, (293.7, 440.0), [(0, 0), (0.15, 0.6), (1.0, 0)], 0.8) * 0.6, thud(0.3, 110, 48, 0.09) * 0.6), "hangar", 0.24)
+    # The drum of the music box runs down, and the last note falls as the paper angel is set down.
+    notes = mix(*[at(music_box(r, (f,), 0.1, 0.6), t) * (0.95 - 0.1 * i) for i, (f, t) in enumerate(((880.0, 0.0), (740.0, 0.14), (659.3, 0.33), (587.3, 0.58), (440.0, 0.88)))])
+    return room(r, mix(notes, choir(r, 1.1, (293.7, 440.0), [(0, 0), (0.15, 0.6), (1.1, 0)], 0.8) * 0.6), "hangar", 0.24)

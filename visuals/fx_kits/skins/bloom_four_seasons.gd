@@ -233,13 +233,14 @@ func leaves(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## All the leaves at once. The bud that stays is the model's own.
+## All the leaves at once. The bud that stays is the model's own; when it goes
+## with the body (1.6 s), green comes up in a wide ring.
 func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	var f := Winter.form(rec)
 	_shed(root, f, 14 + 5 * f, Vector3(0, 1.4, 0) * sc, 2.0, 1.2, 0.3 * sc, 1.3)
-	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
+	MomentKit.later(root, 1.6, func() -> void:
 		SkinKit.painting = null
-		GrowFx.up(root, GrowFx.leaf(), Color("5A7A1E"), Color("C4E45A"), GrowFx.ring(4, 0.10 * sc, Vector3.ONE * 0.3 * sc, 0.7), 1.0, {"soft": true, "glow": 0.5})
+		GrowFx.up(root, GrowFx.leaf(), Color("5A7A1E"), Color("C4E45A"), GrowFx.ring(6 + f, 0.95 * sc, Vector3.ONE * 0.26 * sc, 0.6), 1.0, {"soft": true, "glow": 0.5})
 		Winter.sparks(root, Color("FFF0A0"), Vector3(0, 0.25, 0), 8, 0.9))
 	return true

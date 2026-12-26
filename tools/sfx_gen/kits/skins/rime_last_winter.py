@@ -82,15 +82,18 @@ def frostbite(r, form):
     return room(r, mix(ice_crack(r, 0.08, 1700 - 250 * form, 0.8, 5), creak(r, 0.25, 110, 180) * 0.6, cold_breath(r, 0.28, 0.7 + 0.2 * form) * 0.5), "tight")
 
 
-@each("fall", 1.45, "land", 1, (1,))
+@each("fall", 1.60, "land", 1, (1,))
 def fall(r, form):
-    # The ice comes off him in plates (0.3 s on), he goes to his knees at 0.9 s, and the pod starts to call.
-    plates = mix(*[at(slab(r, 330 * 0.9 ** i, 0.8), 0.25 + 0.13 * i) * 0.8 for i in range(4)])
-    call = mix(*[at(tone(740.0, 0.12) * bell(0.12, 0.3, 1.0) * 0.22, t) for t in (1.05, 1.3)])
-    return room(r, mix(creak(r, 0.35, 60, 170) * 0.8, plates, at(mix(thud(0.4, 112, 40, 0.11), armor_plate(r, 140, 0.4) * 0.6), 0.9), call), "cave", 0.2)
+    # The ice bursts off him in plates (0 to 0.29 s), his knees hit at 0.77 s, his mask lands at 1.01 s
+    # and he is down at 1.18 s. The pod calls twice, at 1.24 and 1.46 s.
+    plates = mix(*[at(slab(r, 330 * 0.9 ** i, 0.8), t) * 0.8 for i, t in enumerate((0.0, 0.09, 0.18, 0.29))])
+    knees = mix(thud(0.3, 125, 48, 0.08) * 0.8, armor_plate(r, 170, 0.3) * 0.6)
+    down = mix(thud(0.36, 108, 38, 0.11), armor_plate(r, 130, 0.35) * 0.6)
+    call = mix(*[at(tone(740.0, 0.12) * bell(0.12, 0.3, 1.0) * 0.26, t) for t in (1.24, 1.46)])
+    return room(r, mix(plates, at(knees, 0.77), at(strike(r, "ice", 620, 0.15, 0.7, 0.5) * 0.5, 1.01), at(down, 1.18), call), "cave", 0.2)
 
 
-@each("death", 0.95, "land", 1, (1,))
+@each("death", 0.80, "land", 1, (1,))
 def death(r, form):
-    # Two beats, and the breath lets go.
-    return room(r, mix(heartbeat(r, 2, 0.45, 58) * 1.2, at(cold_breath(r, 0.95, 1.0, [(0, 0), (0.15, 1), (0.95, 0)]), 0.1)), "cave", 0.24)
+    # Two beats, and the breath lets go before his knees hit.
+    return room(r, mix(heartbeat(r, 2, 0.36, 58) * 1.2, at(cold_breath(r, 0.72, 1.0, [(0, 0), (0.15, 1), (0.72, 0)]), 0.06)), "cave", 0.24)

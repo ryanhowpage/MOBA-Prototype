@@ -71,13 +71,15 @@ def pollinate(r, form):
     return room(r, mix(grows(r, form, (784.0, 987.8), 0.06, 0.25), season(r, form, 0.28) * 0.5), "tight")
 
 
-@each("fall", 1.70, "land", 1, (1,))
+@each("fall", 1.75, "land", 1, (1,))
 def fall(r, form):
-    # All the leaves at once (0.35 s), the robe folds down at 0.8 s, and one bud pops at 1.4 s.
-    return room(r, mix(groan(r, 0.4, 80, 0.5) * 0.4, at(dry_leaves(r, 0.95, [(0, 1), (0.3, 0.8), (0.95, 0)], 1.6), 0.3) * 1.2, at(mix(thud(0.35, 115, 44, 0.1), cloth(r, 0.35, 0.9)), 0.8), at(petal(r, 987.8, 0.28), 1.38) * 0.9), "deck", 0.16)
+    # The leaves drop at once (to 0.37 s), it kneels at 0.85 s, the robe is folded down by 1.18 s, and
+    # one bud comes up from 1.09 and is open at 1.52 s.
+    leaves = dry_leaves(r, 0.75, [(0, 1), (0.37, 0.8), (0.75, 0)], 1.6) * 1.2
+    return room(r, mix(leaves, at(groan(r, 0.4, 80, 0.5) * 0.4, 0.42), at(mix(thud(0.32, 115, 44, 0.09), cloth(r, 0.3, 0.9)), 0.83), at(mix(cloth(r, 0.2, 0.7) * 0.7, thud(0.2, 105, 50, 0.05) * 0.5), 1.12), at(petal(r, 740.0, 0.2) * 0.5, 1.26), at(petal(r, 987.8, 0.24), 1.46) * 0.9), "deck", 0.16)
 
 
-@each("death", 1.10, "land", 1, (1,))
+@each("death", 1.20, "land", 1, (1,))
 def death(r, form):
-    # Bees, cicadas, leaves, the bell: a year in a second.
-    return room(r, mix(bees(r, 0.35), at(cicadas(r, 0.4), 0.2) * 0.8, at(dry_leaves(r, 0.5), 0.42), at(glass_bell(r, 880.0, 0.9, 0.4), 0.62) * 0.9, thud(0.35, 105, 42, 0.1) * 0.7), "hangar", 0.2)
+    # Bees, cicadas, leaves, the bell: a year by the time it kneels.
+    return room(r, mix(bees(r, 0.35), at(cicadas(r, 0.4), 0.2) * 0.8, at(dry_leaves(r, 0.45), 0.42), at(glass_bell(r, 880.0, 0.9, 0.4), 0.85) * 0.9), "hangar", 0.2)
