@@ -4,4 +4,4 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FFB0E0"
-	body_fx = {}
+	body_fx = {"hide": ["_jets", "_core"]}

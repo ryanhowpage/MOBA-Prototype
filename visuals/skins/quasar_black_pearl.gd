@@ -7,4 +7,4 @@ func _init() -> void:
 	tones = ["B09AFF", "E8E0FF"]
 	moments = ["shell", "sink", "implode"]
 	stuff = ["water", "drop"]
-	body_fx = {}
+	body_fx = {"hide": ["_jets", "_core"]}

@@ -7,4 +7,4 @@ func _init() -> void:
 	tones = ["FFE6B8", "FFA23A"]
 	moments = ["orbit", "launch", "spiral"]
 	stuff = ["air", "leaf"]
-	body_fx = {}
+	body_fx = {"hide": ["_flame_l", "_flame_r"]}

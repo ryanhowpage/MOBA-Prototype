@@ -7,8 +7,9 @@ extends Node3D
 ## Writes <id>.png: a row per ability (passive, Q, W, E, R) and a column per
 ## moment, from the cast to the effect's end. keys=Q,R limits the rows,
 ## frames=on also saves every frame as <id>_<key>_000.jpg, to make a video.
+## keys=A is a basic attack.
 ## keys=R2 is R in Thrum's second brood; his minions stand by him.
-## CQ, CW and CE are Zerus's Condensed abilities.
+## CQ, CW and CE are Zerus's Condensed abilities; Sharkbite's (and CR) are on Jarvis.
 ## view=enemy shows what the other team sees, cols= changes the moments and
 ## last= films that many seconds of each (for things that stand a while) and
 ## again= presses the key a second time after that many seconds.
@@ -191,6 +192,11 @@ func _film(id: String) -> void:
 			key = key.right(1)
 			p.zerus.change_form(p, "condensed")
 			p.zerus.add_mark(p, enemy, 6)
+		elif key.length() == 2 and p.shark != null:
+			# Sharkbite's abilities on Jarvis.
+			key = key.right(1)
+			p.shark.surface(p)
+			await _frames(30)
 		elif key == "E" and p.zerus != null:
 			# Inversion needs a field to pull into.
 			p.cast("Q", enemy.global_position)
@@ -203,34 +209,53 @@ func _film(id: String) -> void:
 			var clock := EpochClock.find(enemy, p)
 			while key == "P" and is_instance_valid(clock) and clock.left > 0.1:
 				await _frames(1)
-		var helps: bool = key != "P" and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind == "belt_lend")
+		var helps: bool = not key in ["P", "A"] and (p.abilities[key].kind.begins_with("ally_") or p.abilities[key].kind in ["belt_lend", "quantum_pair"])
 		if helps:
 			# An ally ability: stand the ally where there is room to see it.
 			ally.global_position = Vector3(2.4, 0, 0.8)
 			enemy.global_position = Vector3(1.4, 0, -4.0)
 			p.face_point(ally.global_position)
-		if key != "P" and p.abilities[key].kind == "cone":
+		if not key in ["P", "A"] and p.abilities[key].kind == "cone":
 			# A strike short enough to miss from here: bring the enemy into it.
 			enemy.global_position = p.global_position + Vector3(p.abilities[key].cast_range * 0.7, 0, 0)
+		var ride: Minion = null
+		if not key in ["P", "A"] and p.abilities[key].kind in ["gut_hook", "jump_ship"]:
+			# Stowaway's reach is an arm's length.
+			enemy.global_position = p.global_position + Vector3(1.6, 0, 0)
+		elif not key in ["P", "A"] and p.abilities[key].kind == "stow":
+			# She dives into one of her side's minions.
+			ride = Minion.new()
+			ride.configure("melee", p.team)
+			ride.acquire_range = 0.0
+			p.get_parent().add_child(ride)
+			ride.global_position = p.global_position + Vector3(1.8, 0, 0)
+			ride.set_process(false)
 		if id == "drone_druid" and row_key.length() > 1:
 			DroneDruidKit.shift(p, row_key.right(1).to_int() - 1)
 		if id == "drone_druid" and key == "R":
 			# Hatch on open deck, not on top of someone.
 			enemy.global_position = Vector3(4.2, 0, -2.6)
 		_set_up(p, key, enemy)
-		if stance == "night" and key != "P":
+		if stance == "night" and not key in ["P", "A"]:
 			p.night_stance = 1.0
 		elif stance == "dual":
 			p.dual_time = 3.0
 		if p.data.passive.effect == "planet_model" and key in ["W", "E"]:
 			# Orrery's planets: some to send and some to spin.
 			PlanetOrbiter.grant(p, p, 3, 8.0, p.abilities.R)
-		if key != "P" and p.data.passive != null and p.data.passive.trigger == "stack_marks":
+		if not key in ["P", "A"] and p.data.passive != null and p.data.passive.trigger == "stack_marks":
 			# Some abilities only go off on a marked enemy.
 			StackMarks.add(p, enemy, 3, 3, 6.0)
 		await _frames(12)
 		var life := 1.1
-		if key == "P" and p.belt != null:
+		if key == "A":
+			# A basic attack; a melee one from arm's length.
+			enemy.global_position = p.global_position + Vector3(minf(p.attack_range * 0.8, 4.4), 0, 0)
+			p.face_point(enemy.global_position)
+			await _frames(4)
+			p._release_attack(enemy)
+			life = 0.6
+		elif key == "P" and p.belt != null:
 			# Oort's passive: a shot breaks one of her shards.
 			p.belt.break_one()
 		elif key == "P" and p.geyser != null:
@@ -256,9 +281,15 @@ func _film(id: String) -> void:
 				# Photon needs a mirror to step to and to split her beam.
 				Mirror.place(p, Vector3(1.0, 0, -1.7), 8.0, 2, id + ":Q")
 				await _frames(10)
+			if a.kind == "reform":
+				# Corvid needs somebody her flock has marked.
+				enemy.flock_by = p
+				enemy.flock_stacks = 1
 			var aim: Vector3 = ally.global_position if helps else enemy.global_position
 			if id == "drone_druid" and key == "R":
 				aim = Vector3(1.5, 0, 0.2)
+			if ride != null:
+				aim = ride.global_position
 			if not p.cast(key, aim):
 				print("%s %s did not cast" % [id, row_key])
 			if p.is_charging():
@@ -277,7 +308,7 @@ func _film(id: String) -> void:
 			while at < want:
 				await _frames(1)
 				at += 1
-				if _again > 0.0 and at == roundi(_again * 30.0) and key != "P":
+				if _again > 0.0 and at == roundi(_again * 30.0) and not key in ["P", "A"]:
 					p.cast(key, enemy.global_position)
 				if _frames_too:
 					await RenderingServer.frame_post_draw
@@ -293,6 +324,8 @@ func _film(id: String) -> void:
 				n.queue_free()
 		for c in [p, ally, enemy] + extras:
 			c.queue_free()
+		if ride != null:
+			ride.queue_free()
 		await _frames(20)
 	var sheet := Image.create(_view.x * _cols, _view.y * rows.size(), false, Image.FORMAT_RGB8)
 	for y in rows.size():

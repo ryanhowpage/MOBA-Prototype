@@ -135,10 +135,10 @@ class Skin:
         """Where to add pieces: `node`'s own space, moving with it (and bending
         with its knee or elbow). `like` names another node to place them by:
         s.on("_cape", like="torso") takes torso coordinates and swings with the
-        cape's pivot."""
+        cape's pivot. like="root" takes the place on the standing Voyager."""
         pen = Pen(self.b, node, weights if weights is not None else self.moves(node))
         if like is not None:
-            pen.place = self.b.mat(node).inverted() @ self.b.mat(like)
+            pen.place = self.b.mat(node).inverted() @ (Matrix.Identity(4) if like == "root" else self.b.mat(like))
         return pen
 
     def moves(self, node):
@@ -161,6 +161,16 @@ class Skin:
                 continue
             self.part(p, self.hang.get(i, ()))
 
+    def bring(self, node, parts=None, shift=(0, 0, 0), held=None):
+        """Parts drawn beside the Voyager on "root" (by number, or all of them),
+        kept: they move with `node`. For a hand that is raised in the picture,
+        `held` is where it was there: its x, y and z axes and its place."""
+        was = Matrix([(*row, o) for row, o in zip(zip(*held[:3]), held[3])] + [(0, 0, 0, 1)]) if held else None
+        for i, p in enumerate(self.design["parts"]):
+            if p["on"] == "root" and (parts is None or i in parts):
+                p = dict(p, p=[a + d for a, d in zip(p["p"], shift)])
+                self.part(p, [node], was)
+
     def light(self, node, at, wide, turn=(0, 0, 0), high=.045):
         """A team light on a dark plate, facing back (-Z) before `turn`: for a
         skin whose gear covers the one on the Voyager's own back."""
@@ -168,12 +178,20 @@ class Skin:
         self.on(node).add(vm.moved(k.block(wide + .05, high + .04, .03, .008), m), "20242C", flat=True)
         self.on(node).add(vm.moved(k.block(wide, high, .03, .008), m @ tr(0, 0, -.012)), "team", flat=True)
 
-    def part(self, p, pivots=()):
+    def band(self, node, at, r, squash=(1, 1), turn=(0, 0, 0), thick=.02):
+        """A hoop of team light, `r` wide, round whatever hides the Voyager's own."""
+        m = tr(*at) @ rot(*turn) @ vm.scl(squash[0], 1, squash[1])
+        self.on(node).add(vm.moved(vm.torus(r, thick, 24, 6), m), "team")
+
+    def part(self, p, pivots=(), held=None):
         """One part as the designs write them: {on, s: shape, a: sizes, c: color,
-        p: place, r: turn, k: scale, mir, ring, at, axis, arc, from}."""
+        p: place, r: turn, k: scale, mir, ring, at, axis, arc, from, fine: under 1
+        for fewer triangles}."""
         at = named(p["on"])
-        pivots = [q for q in pivots if q in self.b.joints]
+        pivots = [q for q in pivots if q in self.b.joints or at == "root"]
         pens = [self.on(q, like=at) for q in pivots] or [self.on(at)]
+        if held is not None:
+            pens[0].place = held.inverted()
         scale = p.get("k", 1.0)
         scale = scale if isinstance(scale, list) else [scale] * 3
         r = [math.radians(x) for x in p["r"]]
@@ -189,7 +207,7 @@ class Skin:
                 m = tr(*p.get("at", (0, 0, 0))) @ Matrix.Rotation(a, 4, p.get("axis", "y").upper()) @ local
             for side in (1, -1) if p.get("mir") else (1,):
                 m1 = (vm.scl(-1, 1, 1) if side < 0 else Matrix.Identity(4)) @ m
-                bm, flat = shape(p["s"], p["a"], p["c"])
+                bm, flat = shape(p["s"], p["a"], p["c"], p.get("fine", 1.0))
                 pen = pens[-1 if side < 0 else 0]
                 pen.add(vm.moved(bm, m1), p["c"], flat=flat)
                 if p["s"] == "cape":
@@ -293,7 +311,7 @@ def shape(s, a, color="", fine=1.0):
         n = small(max(a[0], a[1]))
         return vm.moved(vm.lathe([(max(a[0] - e, .001), 0), (a[0], e), (a[1], a[2] - e), (max(a[1] - e, .001), a[2])], n), tr(0, -a[2] / 2, 0)), n <= 8
     if s == "tor":
-        return vm.torus((a[0] + a[1]) / 2, (a[1] - a[0]) / 2, small(a[1]), 8), False
+        return vm.torus((a[0] + a[1]) / 2, (a[1] - a[0]) / 2, small(a[1]), max(5, int(8 * fine))), False
     if s == "lathe":
         pts, n = [tuple(p) for p in a[0]], int(a[1]) if len(a) > 1 else small(max(p[0] for p in a[0]))
         return turned(pts, n), n <= 8

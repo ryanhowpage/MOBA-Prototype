@@ -4,7 +4,13 @@ extends SkinKit
 
 func _init() -> void:
 	glow = "FF8A2A"
-	tones = ["FF9A3A", "8A7A8A"]
+	colors = {
+		"Q": ["FFA436", "FFE6B0"],
+		"W": ["9A90A8", "FFB050"],
+		"E": ["FFAA48", "D8D0E0"],
+		"R": ["FF9C2A", "FFE0A0"],
+		"passive": ["E8A860", "CFC6D8"],
+	}
 	moments = ["beam", "launch", "burnout"]
 	stuff = ["fire", "tile"]
 	# The hat is a chimney: smoke and sparks out of the top. Embers fall off her coat.
