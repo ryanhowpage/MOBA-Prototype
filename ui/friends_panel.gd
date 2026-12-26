@@ -215,7 +215,7 @@ func _refresh() -> void:
 	# Redrawing under the mouse loses a press, so only when something changed.
 	var why: String = Social.invite_problem()
 	var now := var_to_str([Social.loaded, Social.unreachable, Social.friends, Social.incoming, Social.outgoing, Social.blocked,
-		Social.recent, Social.invites, Social.draft_invites, _open, why, Social.doing().get("server", ""), Social.friends.map(Social.can_party)])
+		Social.recent, Social.invites, _open, why, Social.doing().get("server", ""), Social.friends.map(Social.can_party)])
 	if now == _drawn:
 		return
 	_drawn = now
@@ -231,10 +231,6 @@ func _refresh() -> void:
 		for p in Social.invites:
 			_row(p, "%s · %d/%d" % [Social.game_name(p), int(p.players), int(p.seats)], DarkRelay.GOOD,
 				[_small("Join", _join.bind(p), true), _small("Dismiss", _do.bind("dismiss", {"id": p.id}, ""))])
-	if _section("Captain Draft Invites", Social.draft_invites):
-		for p in Social.draft_invites:
-			_row(p, "Wants To Draft Against You", DarkRelay.GOOD,
-				[_small("Join", _join_draft.bind(p), true), _small("Dismiss", Social.dismiss_draft.bind(p))])
 	if _section("Friend Requests", Social.incoming):
 		for p in Social.incoming:
 			_row(p, "Wants To Be Friends", DarkRelay.TEXT_2,
@@ -419,12 +415,6 @@ func _on_hide(on: bool) -> void:
 
 func _join(p: Dictionary) -> void:
 	var why: String = Social.join(p)
-	if why != "":
-		_say(why, true)
-
-
-func _join_draft(p: Dictionary) -> void:
-	var why: String = Social.join_draft(p)
 	if why != "":
 		_say(why, true)
 

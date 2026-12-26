@@ -45,10 +45,6 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | GET /v1/progression | Public: whether unlocks are on for `?channel=`, the starters, this week's free Voyagers, new ones and the locked list game servers enforce. |
 | POST /v1/social | Bearer session says what the player is doing (`{status, map, size, players, seats, protocol, server, open, full}`) and gets their friends, requests, lobby invites and blocked players back; `full` adds players from recent matches. The game calls it every 4 to 40 seconds. |
 | POST /v1/social/{action} | One change, answered with the same list: `request` (`{name}` or `{id}`), `accept`, `decline`, `cancel`, `remove`, `block`, `unblock`, `invite`, `dismiss` (all `{id}`), `hidden` (`{on}`), `discord` (the answer's `url` is Discord's permission page) and `discord-off`. |
-| GET /v1/drafts | Bearer session gets the player's captain drafts: open ones, and finished ones from the last 30 days. |
-| POST /v1/drafts | Starts a captain draft (`{format, best, fearless, timer}`) and answers with it, its six-character `code` included. |
-| POST /v1/drafts/{code} | Says the player is there and what they hover (`{hover}`), and gets the draft back. The game asks once a second. |
-| POST /v1/drafts/{code}/{action} | One change, answered with the draft: `join`, `ready` (`{ready}`), `choose` (`{choice}`), `lock` (`{game, step, id}`), `result` (`{game, winner}`), `invite` (`{id}`), and `leave` and `dismiss`, answered with `ok`. |
 | POST /v1/reports | Bearer session with `?channel=` reports a player: `{name or id, reason, note, match}`, with `match` the id the game server gave its players, or empty. |
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
@@ -64,7 +60,7 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | POST /cup/v1/teams | Register a team; returns a private edit token. GET, PUT and DELETE /cup/v1/teams/{id} with that token view, edit and withdraw; POST .../checkin checks in; PUT .../logo uploads a logo. |
 | GET /admin/cup | Discord-authenticated tournament signup list: every team, place, players and Discord names, check-in, CSV and teams.json download, open or close signups, remove a team, finalize the field. |
 
-Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30, except `/v1/social` and `/v1/ranked/` at 150 each because open games ask every few seconds, and `/v1/drafts` at 300 because everyone in a draft asks once a second. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
+Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30, except `/v1/social` and `/v1/ranked/` at 150 each because open games ask every few seconds. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
 
 ## Levels, unlocks and badges
 
@@ -95,15 +91,6 @@ Clients receive JSON error codes and player-readable messages. Authentication en
 - Friends don't depend on `?channel=`, but levels, badges and invites do.
 
 Discord friends: Find Discord Friends in the game sends the player through Discord's permission page for `identify relationships.read`, apart from the launcher's sign-in. The service then reads their Discord friends (`GET /users/@me/relationships`), adds the ones who have a Relay account and forgets the rest: ids of people without an account are never stored. It reads the list again every six hours while the player is online. Someone removed or blocked in the game isn't added again. The Discord refresh token is stored encrypted, and Turn Off deletes it. The scope needs the Social SDK switched on for the app in Discord's developer portal (done 2026-12-22). `DISCORD_FRIENDS=off` hides the button; a box's updater refuses new settings in `accounts.env`, so change `discordFriendsDefault` instead.
-
-## Captain drafts
-
-`drafts.go` runs live drafts between two players (Collection > Draft Tool > Captain Draft). The first two people with a code are the captains, anyone after them watches. The service keeps the turn order, the clocks and the Fearless locks, and never tells anyone what a captain hovers.
-
-- The order has to match the game's tournament draft: `testdata/draft_order.json` is checked by `drafts_test.go` and by `tests/captain_draft_smoke.gd`. Change bans or timers in `data/draft_rules.gd` and here together.
-- Drafts live in the `drafts` table and are saved on every change, so a restart only gives the current turn its time back. An open draft is kept for 24 hours after its last change, a finished one for 30 days.
-- A captain who is silent for ten seconds lost the connection: the clock waits up to two minutes a game for them. When both are gone it waits until both are back.
-- Both captains need the same `?channel=`; on `dev` they need the DEV Tester role, like the queues.
 
 ## Player reports
 
