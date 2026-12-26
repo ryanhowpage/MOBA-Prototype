@@ -73,7 +73,7 @@ func _windows(hud: SpectatorHud) -> void:
 	_check(await _until(func() -> bool: return world.watch_cooldowns.size() == hud.voyagers().size(), 10.0),
 		"every Voyager's cooldowns arrive (%d)" % world.watch_cooldowns.size())
 	var row: Dictionary = world.watch_cooldowns.get(hud.voyagers()[0].get_meta("net_id"), {})
-	_check(row.size() == 4 and (row.R != WatchFeed.UNLEARNED) == hud.voyagers()[0].data.free_ult_rank, "the ultimate matches its starting rank (%s)" % [row])
+	_check(row.size() == 4 and row.R == WatchFeed.UNLEARNED, "the ultimate has no rank yet (%s)" % [row])
 	_check(world.watch_objectives.size() >= 2, "the objectives arrive (%s)" % [world.watch_objectives])
 
 	var control := hud.control

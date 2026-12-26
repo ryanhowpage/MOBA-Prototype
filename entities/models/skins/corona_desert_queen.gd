@@ -156,7 +156,7 @@ func _death_extra(d: float) -> void:
 	var point := start.lerp(land, fall)
 	point.y = lerpf(start.y, lerpf(1.16, land.y, fall * fall), ease01(fall / 0.22))
 	_crown.position = neck.affine_inverse() * point
-	_crown.basis = neck.basis.inverse() * neck.basis.orthonormalized().slerp(Basis(Vector3.RIGHT, 1.55), fall) * Basis(Vector3.UP, PI * roll)
+	_crown.basis = neck.basis.inverse() * neck.basis.slerp(Basis(Vector3.RIGHT, 1.55), fall) * Basis(Vector3.UP, PI * roll)
 	var sand: Node3D = props["sand"]
 	sand.visible = bury > 0.0
 	sand.position = Vector3(0.64, 0, 0.44)
