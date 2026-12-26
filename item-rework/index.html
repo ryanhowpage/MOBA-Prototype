@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Item Rework Sheet</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<link rel="stylesheet" href="../theme/rework.css">
+</head>
+<body class="item">
+<header class="top">
+ <h1>Item Rework Sheet</h1>
+ <div class="ac"><input type="search" id="who" aria-label="Item being reworked" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg" placeholder="Find an item, relic, tier or stat"><ul id="sugg" role="listbox" hidden></ul></div>
+ <button type="button" class="quiet" id="all" hidden>All Items</button>
+ <div class="acts"><label class="in">Release Timing <select id="timing"><option value="">Not Set</option><option>Within The Week</option><option>Two Weeks</option><option>More Than Two Weeks</option></select></label></div>
+</header>
+<main class="pick">
+<div id="left"><p class="msg" id="msg" role="status">Loading…</p><div id="sheet"></div></div>
+<aside id="side">
+<section id="slip" hidden>
+ <h2>Rework Order <span class="counts" id="counts"></span></h2>
+ <p class="note">Every line set to Change, with its note. Everything else is sent as Keep. Your marks save in this browser as you type.</p>
+ <pre id="out"></pre>
+ <div class="row"><button type="button" class="go" id="copy">Copy Rework Order</button><button type="button" id="selall">Select Text</button><button type="button" class="bad" id="reset">Clear Marks</button></div>
+ <p class="status" id="status" role="status"></p>
+</section>
+<details class="upd fold">
+ <summary>Data And Newer Files</summary>
+ <p id="src"></p>
+ <p>Newer files on your PC? Pick everything in <code>data\items</code> or <code>data\relics</code> (Ctrl+A in the picker). This browser remembers them until you switch back.</p>
+ <input type="file" id="files" aria-label="Load game files from your PC" multiple accept=".tres">
+ <button type="button" class="sm" id="useSnap" hidden>Switch Back To The DEV Snapshot</button>
+ <p class="msg" id="fmsg" role="status"></p>
+</details>
+</aside>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+/* ---------- .tres parser ---------- */
+function balanced(v){let d=0,s=false;for(let i=0;i<v.length;i++){const c=v[i];if(s){if(c==='\\')i++;else if(c==='"')s=false}else if(c==='"')s=true;else if('([{'.includes(c))d++;else if(')]}'.includes(c))d--}return !s&&d<=0}
+function val(v){v=v.trim();let m;
+ if(v[0]==='"'){try{return JSON.parse(v.replace(/\n/g,'\\n').replace(/\t/g,'\\t'))}catch(e){return v.slice(1,-1)}}
+ if(/^-?\d+(\.\d+)?(e[-+]?\d+)?$/i.test(v))return Number(v);
+ if(v==='true'||v==='false')return v==='true';
+ if(m=v.match(/^SubResource\("([^"]+)"\)$/))return{sub:m[1]};
+ if(m=v.match(/^ExtResource\("([^"]+)"\)$/))return{ext:m[1]};
+ if(m=v.match(/^Color\(([^)]*)\)$/))return{color:m[1].split(',').map(Number)};
+ if(m=v.match(/^Packed\w+Array\(([\s\S]*)\)$/)){try{return JSON.parse('['+m[1]+']')}catch(e){return v}}
+ if(/^[\[{]/.test(v)){try{return JSON.parse(v.replace(/SubResource\("([^"]+)"\)/g,'{"sub":"$1"}').replace(/ExtResource\("([^"]+)"\)/g,'{"ext":"$1"}'))}catch(e){return v}}
+ return v}
+function parseTres(txt){const L=txt.split(/\r?\n/),ext={},subs={};let cur=null,res=null,cls='';
+ for(let i=0;i<L.length;){const line=L[i++];let m;
+  if(line[0]==='['){cur=null;
+   if(m=line.match(/^\[gd_resource[^\]]*script_class="(\w+)"/))cls=m[1];
+   else if(/^\[ext_resource/.test(line)){const p=line.match(/path="([^"]+)"/),id=line.match(/ id="([^"]+)"/);if(p&&id)ext[id[1]]=p[1]}
+   else if(m=line.match(/^\[sub_resource[^\]]*id="([^"]+)"/))cur=subs[m[1]]={};
+   else if(/^\[resource\]/.test(line))cur=res={};
+   continue}
+  if(!cur||!(m=line.match(/^([\w\/]+) = ([\s\S]*)$/)))continue;
+  let v=m[2];while(!balanced(v)&&i<L.length)v+='\n'+L[i++];
+  cur[m[1]]=val(v)}
+ return{cls,ext,subs,res}}
+
+/* ---------- formatting ---------- */
+// Adaptive tiers store NRG. Show the same alternative as RelicData.stats_text.
+const STAT={adaptive:['Adaptive',1,''],attack_damage:['KIN',1,''],ability_power:['NRG',1,''],attack_speed_pct:['Attack speed',100,'%'],crit_chance:['Crit chance',100,'%'],crit_damage:['Crit damage',100,'%'],lifesteal:['Lifesteal',100,'%'],flat_armor_pen:['Kinetic pen',1,''],armor_pen:['Kinetic pen %',100,'%'],flat_energy_pen:['Energy pen',1,''],energy_pen:['Energy pen %',100,'%'],spell_crit_chance:['Spell crit chance',100,'%'],spell_crit_damage:['Spell crit damage',100,'%'],spell_drain:['Spell drain',100,'%'],ability_haste:['Ability haste',1,''],max_hp:['Health',1,''],max_hp_pct:['Max health %',100,'%'],armor:['Kinetic Resist',1,''],energy_resist:['Energy Resist',1,''],tenacity:['Tenacity',100,'%'],max_mana:['Mana',1,''],hp_regen:['Health regen',1,' /s'],mana_regen:['Mana regen',1,' /s'],move_speed:['Move speed',1,' m/s'],heal_shield_power:['Heal and shield power',100,'%']};
+const OV=['tier','cost','recipe','identity','unique','unique_group','upgrades_to','ward_slot','max_stack','purchasable'];
+const SKIP=['script','id','display_name','icon','description','effect','effect_params','active',...OV,...Object.keys(STAT)];
+const num=n=>String(Math.round(n*1000)/1000);
+const nice=k=>k.replace(/_pct$/,' %').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+function unit(k){if(/_pct$|^pct_|_ratio$|_share$|crit_/.test(k))return'%';if(/duration|delay|cooldown|_time$|window|interval/.test(k))return' s';if(/range|radius|width|distance/.test(k))return' m';if(/(^|_)speed$/.test(k))return' m/s';return''}
+function fmt(k,v){if(typeof v==='number'){const u=unit(k);return u==='%'?num(v*100)+'%':num(v)+u}if(typeof v==='boolean')return v?'Yes':'No';if(Array.isArray(v))return v.map(x=>typeof x==='string'?nameOf(x):JSON.stringify(x)).join(', ');if(v&&typeof v==='object')return JSON.stringify(v);return String(v)}
+
+/* ---------- data ---------- */
+let SNAP=null,ITEMS={},BYID={},ICONS={},SRC='',cur=null,ALL=[];
+const nameOf=id=>BYID[id]?BYID[id].name:id;
+function face(src,alt=''){return src?`<img class="pic" src="${esc(src)}" alt="${alt}" loading="lazy">`:'<span class="pic"></span>'}
+function ingest(files){const ro={},by={};for(const[f,t]of Object.entries(files)){try{const p=parseTres(t);if(!p.res)continue;const r=p.res;
+ if(p.cls==='RelicData'){const fn=f.replace(/^relics\//,'');r.tier='Relic';const it={file:fn,relic:true,id:r.id||fn.replace('.tres',''),name:r.display_name||fn.replace('.tres',''),r,active:null};it.icon='relic:'+it.id;ro[it.name.toLowerCase()]=it;continue}
+ if(p.cls!=='ItemData')continue;const it={file:f,id:r.id||f.replace('.tres',''),name:r.display_name||f.replace('.tres',''),r,active:r.active&&r.active.sub?p.subs[r.active.sub]:null};it.icon=it.id;ro[it.name.toLowerCase()]=it;by[it.id]=it}catch(e){console.warn('skip',f,e)}}return{ro,by}}
+const TIERS=['I','II','III'];
+const relicText=(r,i)=>String(r.description||'').replace(/\{(a|b|c|cd)\}/g,(_,k)=>{const a={a:r.amount,b:r.amount_b,c:r.duration,cd:r.cooldown}[k];return Array.isArray(a)&&a[i]!=null?num(a[i]):'{'+k+'}'});
+const perTier=(arr,f)=>Array.isArray(arr)?arr.map((v,i)=>`${TIERS[i]||i+1}: ${f(v)}`).join(' · '):String(arr);
+function useData(){const up=store.get('itemrework:upload');let files=SNAP?{...SNAP.files}:{};if(up)Object.assign(files,up.files);
+ const{ro,by}=ingest(files);ITEMS=ro;BYID=by;ICONS=SNAP&&SNAP.icons||{};
+ SRC=(SNAP?`DEV snapshot from commit ${SNAP.commit}`+(SNAP.commit_date?` (${new Date(SNAP.commit_date).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})})`:''):'No snapshot')+(up?` + ${Object.keys(up.files).length} files loaded from your PC ${new Date(up.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`:'');
+ {const nr=Object.values(ro).filter(x=>x.relic).length;$('src').textContent=`${Object.keys(ro).length-nr} items · ${nr} relics · ${SRC}`}$('useSnap').hidden=!up;
+ ALL=Object.values(ro).sort((a,b)=>a.name.localeCompare(b.name));
+ $('msg').className='msg';$('msg').textContent='';if(!cur)drawRoster();
+ if(cur&&ITEMS[cur.name.toLowerCase()])open(cur.name)}
+const intoOf=id=>ALL.filter(x=>(x.r.recipe||[]).includes(id)).map(x=>x.name);
+
+/* ---------- sheet ---------- */
+function relicRows(it){const r=it.r,secs=[];
+ const ov={title:'Relic',key:'$',items:[{id:'ov:_',head:1,label:'Whole relic',val:'Won at the Relay gate; tiers I, II and III.',k:r.champion_class?'class: '+r.champion_class:''}]};
+ for(let i=0;i<3;i++)ov.items.push({id:'ov:text'+i,label:'Tier '+TIERS[i]+' text',val:relicText(r,i)});
+ ov.items.push({id:'ov:kind',k:'active',label:'Kind',val:r.active?'Active (key 8)':'Passive'});
+ if(r.champion_class)ov.items.push({id:'ov:class',k:'champion_class',label:'Class',val:r.champion_class});
+ secs.push(ov);
+ const st={title:'Stats While Held',key:'S',sub:'per tier',items:[]};const ss=r.stats&&typeof r.stats==='object'?r.stats:{};
+ for(const[k,v]of Object.entries(ss)){const d=STAT[k]||[nice(k),1,''];st.items.push({id:'stat:'+k,k:'stats.'+k,label:d[0],val:perTier(v,x=>k==='adaptive'?'+'+num(x)+' NRG or +'+Math.round(x*0.6)+' KIN':(x>0?'+':'')+num(x*d[1])+d[2])})}
+ st.items.push({id:'stat:_add',head:1,label:'Add a stat',val:'Ask for a stat this relic does not have yet.'});secs.push(st);
+ const e={title:'Effect Numbers',key:'P',sub:'per tier; {a} {b} {c} {cd} in the text',items:[{id:'eff:_',head:1,label:'Whole effect',val:'',k:'core/relics.gd: '+it.id}]};
+ const nz=a=>Array.isArray(a)&&a.some(x=>x);
+ for(const[k,lab,u]of[['amount','{a} amount',''],['amount_b','{b} amount',''],['duration','{c} duration',' s'],['cooldown','{cd} cooldown',' s']])if(nz(r[k]))e.items.push({id:'eff:'+k,k,label:lab,val:perTier(r[k],x=>num(x)+u)});
+ if(r.radius!=null&&/within|nearby|\bm\b/.test(r.description||''))e.items.push({id:'eff:radius',k:'radius',label:'Radius',val:num(r.radius)+' m'});
+ secs.push(e);
+ secs.push({title:'Overall Direction',key:'★',items:[{id:'general',head:1,label:'Anything else',val:'Role, who should pick it, feel, or a change that spans several lines.'}]});
+ return secs}
+function rowsFor(it){if(it.relic)return relicRows(it);const r=it.r,secs=[];
+ const ov={title:'Shop Entry',key:'$',items:[{id:'ov:_',head:1,label:'Whole item',val:r.description||'',k:r.identity?'identity: '+r.identity:''}]};
+ for(const k of OV)if(r[k]!=null&&r[k]!=='')ov.items.push({id:'ov:'+k,k,label:k==='recipe'?'Recipe':nice(k),val:k==='cost'?r[k]+' gold':fmt(k,r[k])});
+ const into=intoOf(it.id);if(into.length)ov.items.push({id:'ov:into',label:'Builds into',val:into.join(', ')});
+ secs.push(ov);
+ const st={title:'Stats',key:'S',items:[]};
+ for(const[k,[lab,m,u]]of Object.entries(STAT))if(r[k]!=null)st.items.push({id:'stat:'+k,k,label:lab,val:(r[k]>0?'+':'')+num(r[k]*m)+u});
+ st.items.push({id:'stat:_add',head:1,label:'Add a stat',val:'Ask for a stat this item does not have yet.'});
+ secs.push(st);
+ const other=Object.keys(r).filter(k=>!SKIP.includes(k));
+ if(r.effect||other.length){const e={title:r.effect?'Effect: '+nice(r.effect):'Other Fields',key:'P',sub:'passive',items:[]};
+  if(r.effect)e.items.push({id:'eff:_',head:1,label:'Whole effect',val:'',k:'effect '+r.effect});
+  const ep=r.effect_params&&typeof r.effect_params==='object'?r.effect_params:{};for(const[k,v]of Object.entries(ep))e.items.push({id:'eff:'+k,k,label:nice(k),val:fmt(k,v)});
+  for(const k of other)e.items.push({id:'oth:'+k,k,label:nice(k),val:fmt(k,r[k])});secs.push(e)}
+ if(it.active){const a=it.active,A={title:'Active: '+(a.display_name||'item active'),key:'A',sub:(a.kind||'').replace(/_/g,' '),items:[{id:'act:_',head:1,label:'Whole active',val:'',k:'kind '+(a.kind||'')}]};
+  for(const[k,v]of Object.entries(a))if(!['script','key','display_name','kind'].includes(k))A.items.push({id:'act:'+k,k,label:nice(k),val:fmt(k,v)});secs.push(A)}
+ else secs.push({title:'Active',key:'A',sub:'none today',items:[{id:'act:new',head:1,label:'Add an active',val:'This item has no active button today.'}]});
+ secs.push({title:'Overall Direction',key:'★',items:[{id:'general',head:1,label:'Anything else',val:'Role, who should buy it, feel, or a change that spans several lines.'}]});
+ return secs}
+/* One line of the sheet. The note box only shows while the line is set to Change. */
+function row(it){const on=marks[it.id]?.c==='Change',long=!it.head&&(/^T\d/.test(it.id)||String(it.val).length>60),code=it.k&&(it.head||long);
+ return`<div class="f${it.head?' head':''}${long?' long':''}${on?' chg':''}" data-id="${esc(it.id)}"><div class="l"${it.k&&!code?` title="${esc(it.k)}"`:''}><div class="n${/[{]/.test(it.label)?' raw':''}">${esc(it.label)}</div>${it.val===''?'':`<div class="${it.head?'d':'v'}">${esc(it.val)}</div>`}${code?`<code>${esc(it.k)}</code>`:''}</div><div class="call" role="group" aria-label="${esc(it.label)}: keep or change"><button type="button" data-call="Keep" aria-pressed="${!on}">Keep</button><button type="button" data-call="Change" aria-pressed="${on}">Change</button></div><div class="why"${on?'':' hidden'}><textarea rows="1" aria-label="${esc(it.label)}: notes" placeholder="What to change, or ask for suggestions">${esc(marks[it.id]?.n)}</textarea><button type="button" class="sm" data-ask>Ask For Suggestions</button></div></div>`}
+function drawJump(){$('jump').innerHTML=cur.secs.map((s,i)=>{const n=s.items.filter(x=>marks[x.id]?.c==='Change').length;return`<button type="button" data-sec="${i}" title="${esc(s.title)}">${secIcon(s)}${esc(jumpName(s))}<b>${n||''}</b></button>`}).join('')}
+const secIcon=()=>'';
+const jumpName=s=>({$:cur.relic?'Relic':'Shop Entry',S:'Stats',P:'Effect',A:'Active','★':'Overall'}[s.key]||s.title);
+const TIER=it=>it.relic?'Relics':nice(it.r.tier||'other');
+/* Nothing picked yet: every item by tier. A yellow edge means this browser has marks for it. */
+function drawRoster(near){const by={};for(const it of ALL)(by[TIER(it)]??=[]).push(it);const ord=['Starter','Component','Advanced','Completed','Consumable','Relics'];
+ const chip=x=>`<button type="button" data-go="${esc(x.name)}"${Object.values(store.get(mk(x.name))||{}).some(m=>m.c==='Change')?' class="has" title="Has marks"':''}>${face(ICONS[x.icon])}${esc(x.name)}</button>`;
+ $('slip').hidden=$('all').hidden=true;document.querySelector('main').className='pick';
+ $('sheet').innerHTML=near?.length?`<div class="chips near">${near.map(chip).join('')}</div>`:`<div class="roster">${Object.keys(by).sort((a,b)=>(ord.indexOf(a)+99)%99-(ord.indexOf(b)+99)%99).map(t=>`<h3>${esc(t)}</h3><div class="chips">${by[t].map(chip).join('')}</div>`).join('')}</div>`}
+const links=(cap,list)=>list.length?`<div><span class="cap">${cap}</span><div>${list.map(x=>`<button type="button" data-go="${esc(x.name)}">${face(ICONS[x.icon])}${esc(x.name)}</button>`).join('')}</div></div>`:'';
+let marks={};
+function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+const mk=n=>'itemrework:marks:'+n.toLowerCase();
+function open(name){const it=ITEMS[name.trim().toLowerCase()];
+ if(!it){const q=name.trim().toLowerCase(),near=ALL.map(x=>[lev(q,x.name.toLowerCase().slice(0,Math.max(q.length,3))),x]).filter(([d,x])=>d<=Math.max(2,q.length/3)||x.name.toLowerCase().includes(q)).sort((a,b)=>a[0]-b[0]).slice(0,8).map(a=>a[1]);
+  $('msg').className='msg bad';$('msg').textContent=name.trim()?`No item named “${name.trim()}” in this data.`+(near.length?' Did you mean one of these?':''):'Type an item name first.';
+  cur=null;drawRoster(near);return}
+ cur=it;$('who').value=it.name;$('timing').value=store.get('itemrework:timing:'+it.name.toLowerCase())||'';store.set('itemrework:last',it.name);marks=store.get(mk(it.name))||{};
+ const r=it.r,secs=rowsFor(it);cur.secs=secs;
+ $('sheet').innerHTML=`<div class="vhead">${face(ICONS[it.icon])}<div><h2>${esc(it.name)}</h2><div class="meta">${(it.relic?['Relic',r.champion_class]:[nice(r.tier||''),r.cost!=null?r.cost+' Gold':'',nice(r.identity||'')]).filter(Boolean).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="made">${links('Built From',(r.recipe||[]).map(id=>BYID[id]).filter(Boolean))}${links('Builds Into',it.relic?[]:ALL.filter(x=>(x.r.recipe||[]).includes(it.id)))}</div></div></div><nav class="jump" id="jump" aria-label="Parts of the sheet"></nav>`+
+  secs.map((s,i)=>`<section class="panel sec" id="s${i}"><h3>${secIcon(s)}${esc(s.title)}${s.sub?` <small>${esc(s.sub)}</small>`:''}</h3><div class="rows">${s.items.map(row).join('')}</div></section>`).join('');
+ $('msg').className='msg';$('msg').textContent='';
+ $('slip').hidden=$('all').hidden=false;document.querySelector('main').className='';drawJump();document.querySelectorAll('.why:not([hidden]) textarea').forEach(grow);render()}
+function grow(t){t.style.height='auto';t.style.height=Math.max(40,t.scrollHeight+3)+'px'}
+function render(){if(!cur)return;const chg=[];let general='';
+ for(const s of cur.secs)for(const x of s.items){const m=marks[x.id];if(!m||m.c!=='Change')continue;const n=(m.n||'').trim();
+  if(x.id==='general'){general=n||'(change requested, no note)';continue}
+  chg.push(`- ${s.title} · ${x.label}${x.head?'':` = ${x.val}`}${x.k&&!x.head?` [${x.k}]`:''}: ${n||'(no note)'}`)}
+ const r=cur.r,t=[`${cur.relic?'RELIC':'ITEM'} REWORK: ${cur.name} (${(cur.relic?['Relic',r.champion_class]:[r.tier,r.cost!=null?r.cost+' gold':'']).filter(Boolean).join(', ')})`,`Release timing: ${$('timing').value||'Not set'}`,`Data: ${SRC}`,''];
+ if(chg.length)t.push('CHANGE',...chg,'');if(general)t.push('OVERALL',general,'');
+ t.push(chg.length||general?'Everything else: Keep.':'No changes marked yet. Everything: Keep.');
+ t.push('',`Please turn this into ${cur.relic?'a relic':'an item'} rework proposal (PDF with tables) for my approval before anything is built.`);
+ $('out').textContent=t.join('\n');$('counts').textContent=(chg.length+(general?1:0))+' To Change'}
+function save(){if(!cur)return;const clean={};for(const[k,v]of Object.entries(marks))if(v.c==='Change'||(v.n||'').trim())clean[k]=v;marks=clean;store.set(mk(cur.name),clean);render();drawJump()}
+
+/* ---------- events ---------- */
+$('timing').addEventListener('change',()=>{if(cur)store.set('itemrework:timing:'+cur.name.toLowerCase(),$('timing').value);render()});
+let sugIdx=-1,sugItems=[];
+function sugShow(){const q=$('who').value.trim().toLowerCase(),L=$('sugg');
+ const rk=v=>{const n=v.name.toLowerCase(),t=String(v.r.tier||'').toLowerCase();if(!q)return 0;if(n.startsWith(q))return 0;if(n.includes(q))return 1;
+ // Keep adaptive aliases visible before the suggestion limit cuts off common stats.
+ if(v.relic&&v.r.stats?.adaptive&&(q==='kin'||q==='nrg'))return 2;
+ if(q.length>=3&&(t.startsWith(q)||(q.startsWith('boot')&&v.r.unique_group==='boots')))return 2;if(q.length>=3&&Object.keys(STAT).some(k=>(v.r[k]!=null||(v.relic&&v.r.stats&&v.r.stats[k]!=null))&&STAT[k][0].toLowerCase().startsWith(q)))return 3;if(v.relic&&q.length>=3&&String(v.r.champion_class||'').toLowerCase().startsWith(q))return 3;return 9};
+ sugItems=ALL.filter(v=>rk(v)<9).sort((a,b)=>rk(a)-rk(b)||a.name.localeCompare(b.name)).slice(0,40);
+ sugIdx=sugItems.length&&q?0:-1;
+ if(!sugItems.length||(sugItems.length===1&&sugItems[0].name.toLowerCase()===q&&cur&&cur.name===sugItems[0].name)){sugHide();return}
+ L.innerHTML=sugItems.map((v,i)=>`<li role="option" id="sg${i}" data-i="${i}"${i===sugIdx?' class="on" aria-selected="true"':''}>${face(ICONS[v.icon])}${esc(v.name)}<small>${esc((v.relic?['Relic',v.r.champion_class]:[v.r.tier,v.r.cost!=null?v.r.cost+'g':'']).filter(Boolean).join(' · '))}</small></li>`).join('');
+ L.hidden=false;$('who').setAttribute('aria-expanded','true')}
+function sugHide(){$('sugg').hidden=true;$('who').setAttribute('aria-expanded','false');sugIdx=-1}
+function sugMark(){[...$('sugg').children].forEach((li,i)=>{li.classList.toggle('on',i===sugIdx);li.setAttribute('aria-selected',i===sugIdx)});const li=$('sugg').children[sugIdx];if(li)li.scrollIntoView({block:'nearest'})}
+$('who').addEventListener('input',sugShow);$('who').addEventListener('focus',sugShow);$('who').addEventListener('blur',()=>setTimeout(sugHide,150));
+$('sugg').addEventListener('mousedown',e=>{const li=e.target.closest('li');if(!li)return;e.preventDefault();const v=sugItems[+li.dataset.i];sugHide();if(v)open(v.name)});
+$('who').addEventListener('keydown',e=>{const vis=!$('sugg').hidden;
+ if(e.key==='ArrowDown'){e.preventDefault();if(!vis)sugShow();else{sugIdx=Math.min(sugItems.length-1,sugIdx+1);sugMark()}return}
+ if(e.key==='ArrowUp'){if(vis){e.preventDefault();sugIdx=Math.max(0,sugIdx-1);sugMark()}return}
+ if(e.key==='Escape'){sugHide();return}
+ if(e.key==='Enter'){e.preventDefault();const v=vis&&sugIdx>=0?sugItems[sugIdx]:null;sugHide();open(v?v.name:$('who').value)}});
+$('sheet').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){open(g.dataset.go);return}
+ const j=e.target.closest('[data-sec]');if(j){$('s'+j.dataset.sec).scrollIntoView({block:'start',behavior:'smooth'});return}
+ const f=e.target.closest('.f'),c=e.target.closest('[data-call]');if(!f)return;const ta=f.querySelector('textarea');
+ if(c){(marks[f.dataset.id]??={}).c=c.dataset.call;const on=c.dataset.call==='Change';f.classList.toggle('chg',on);f.querySelector('.why').hidden=!on;for(const b of f.querySelectorAll('[data-call]'))b.setAttribute('aria-pressed',b===c);if(on){grow(ta);ta.focus()}save();return}
+ if(e.target.closest('[data-ask]')){if(!/suggest/i.test(ta.value))ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+'Suggestions please.';ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus()}});
+$('sheet').addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.style.visibility='hidden'},true);
+$('sugg').addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.style.visibility='hidden'},true);
+$('sheet').addEventListener('input',e=>{if(e.target.tagName!=='TEXTAREA')return;const id=e.target.closest('.f').dataset.id;(marks[id]??={c:'Change'}).n=e.target.value;grow(e.target);save()});
+$('all').onclick=()=>{cur=null;$('msg').textContent='';$('who').value='';$('timing').value='';store.del('itemrework:last');drawRoster();$('left').scrollTop=0};
+function selectOut(){const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r)}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('status').textContent='Copied. Paste it into the project chat.'}catch(e){selectOut();$('status').textContent='Your browser blocked copying. The text is selected: press Ctrl+C.'}};
+$('selall').onclick=selectOut;
+let armed=false;$('reset').onclick=()=>{if(!cur)return;if(!armed){armed=true;$('reset').textContent='Press Again To Clear';setTimeout(()=>{armed=false;$('reset').textContent='Clear Marks'},3000);return}armed=false;$('reset').textContent='Clear Marks';store.del(mk(cur.name));open(cur.name);$('status').textContent='Marks cleared.'};
+$('files').addEventListener('change',async e=>{const files={};let skipped=0;for(const f of e.target.files){const t=await f.text();const h=t.split('\n',1)[0];if(/script_class="ItemData"/.test(h))files[f.name]=t;else if(/script_class="RelicData"/.test(h))files['relics/'+f.name]=t;else skipped++}
+ const n=Object.keys(files).length;if(!n){$('fmsg').className='msg bad';$('fmsg').textContent='No item files in that selection. Pick the .tres files in data\\items.';return}
+ const ok=store.set('itemrework:upload',{at:Date.now(),files});$('fmsg').className='msg';$('fmsg').textContent=`Read ${n} item files${skipped?`, skipped ${skipped} other files`:''}.`+(ok?'':' This browser could not save them, so they last until you close the page.');
+ if(!ok)SNAP={...SNAP,files:{...(SNAP?SNAP.files:{}),...files}};useData();e.target.value=''});
+$('useSnap').onclick=()=>{store.del('itemrework:upload');$('fmsg').textContent='Back on the DEV snapshot.';useData()};
+fetch('items.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{SNAP=d}).catch(e=>{$('msg').className='msg bad';$('msg').textContent='The built-in item data did not load. You can still load your data\\items folder below.'}).finally(()=>{useData();const last=store.get('itemrework:last');if(last&&ITEMS[last.toLowerCase()])open(last)});
+}
+</script>
+<script src="../bridge.js"></script>
+</body>
+</html>

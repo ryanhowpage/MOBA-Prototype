@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Item Form</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<link rel="stylesheet" href="../theme/forms.css">
+</head>
+<body>
+<header class="top"><h1>New Item Form</h1></header>
+<div class="form">
+<form id="vf" novalidate></form>
+<div class="slip">
+<section class="panel" aria-live="polite" style="display:grid;gap:14px">
+ <h2 style="margin:0">Request</h2>
+ <dl id="live"></dl>
+ <p class="hint" id="empty">Answer all seven, then create the summary to copy or send.</p>
+ <pre id="out" hidden></pre>
+ <div class="row"><button type="submit" form="vf" class="go">Create Summary</button><button type="button" id="copy" disabled>Copy Summary</button></div>
+ <p class="status" id="status" role="status"></p>
+</section>
+<details class="panel next fold"><summary>What Happens Next</summary>
+ <ol>
+  <li>Send the summary to Claude, or paste it into the project chat.</li>
+  <li>A design thread turns it into a full item: name, recipe and cost, stats, passive or active with numbers, icon idea and shop text.</li>
+  <li>You get that proposal as a PDF with tables to approve.</li>
+  <li>Nothing is built until you approve it. Then Claude codes it, draws its icon and effects and has it reviewed, and it lands on DEV first with patch notes.</li>
+ </ol>
+</details>
+</div>
+</div>
+<script src="../theme/choices.js"></script>
+<script>
+{
+const F=[
+ ["cat","Category","Where it sits in the shop.",[
+  ["Offense","Raises damage output: KIN, NRG, crit, attack speed."],
+  ["Defense","Keeps the holder alive: health, Kinetic Resist, Energy Resist, shields."],
+  ["Support","Helps allies: heals, shields, auras, vision."],
+  ["Boots","Movement item with a secondary bonus; one per Voyager."],
+  ["Starter","Cheap opening buy with lane sustain or farming help."],
+  ["Consumable","Single-use or charge-based buy: potions, wards, elixirs."]]],
+ ["role","Built For","The class that should want this most.",[
+  ["Enchanter","Heals, shields and buffs allies."],["Warden","Protects one ally or the backline."],
+  ["Tank","Soaks damage and controls the front line."],["Mage","Ability damage and area control."],
+  ["Fighter","Durable melee damage."],["Assassin","Burst on isolated targets."],
+  ["Marksman","Sustained ranged auto-attack damage."],["Engage","Starts fights and locks down groups."],
+  ["Any Class","A generalist item many builds can use."]]],
+ ["stat","Primary Stat Focus","The headline stat on the item.",[
+  ["Kinetic (KIN)",""],["Energy (NRG)",""],["Attack Speed",""],["Crit Chance",""],
+  ["Health",""],["Kinetic Or Energy Resist",""],["Ability Haste",""],["Lifesteal Or Spell Drain",""],
+  ["Mana",""],["Move Speed",""],["Kinetic Or Energy Pen",""],["Heal And Shield Power",""]]],
+ ["fx","Effect Type","How the item's unique effect works.",[
+  ["Passive Proc","Triggers automatically on a condition: every Nth hit, on ability cast, below a health threshold."],
+  ["Active Button","A usable ability with its own cooldown: dash, shield, stasis, burst."],
+  ["Aura","Constant effect on nearby allies or enemies."],
+  ["On-hit","Adds damage or a debuff to every basic attack."],
+  ["Stacking","Grows stronger over time or per takedown, kill or minion."],
+  ["Counter","Answers a specific threat: anti-heal, anti-shield, anti-crit, cleanse."]]],
+ ["tier","Cost Tier","Rough place in the build path.",[
+  ["Component (300–450 Gold)",""],["Starter (400–450 Gold)",""],["Advanced Component (750–850 Gold)",""],
+  ["Completed Boots (800–900 Gold)",""],["Completed Item (950–1,350 Gold)",""],
+  ["Late Completed Item (1,400–1,800 Gold)",""]]],
+ ["timing","Release Timing","How soon it should ship.",[
+  ["Within The Week","Ship it in this week's update."],["Two Weeks","Ship it within two weeks."],["More Than Two Weeks","No rush: more than two weeks out."]]]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// One item icon per choice, where one says it at a glance.
+const ICON={Offense:"iron_edge",Defense:"cloth_vest",Support:"mending_prism",Boots:"swift_boots",Starter:"apprentice_tome",Consumable:"nanogel_injector",
+ "Kinetic (KIN)":"iron_edge","Energy (NRG)":"amplifying_shard","Attack Speed":"quick_gloves","Crit Chance":"targeting_lens",Health:"ruby_shard","Kinetic Or Energy Resist":"cloth_vest","Ability Haste":"focus_crystal","Lifesteal Or Spell Drain":"leech_fang",Mana:"sapphire_shard","Move Speed":"trim_fins","Kinetic Or Energy Pen":"tungsten_slug","Heal And Shield Power":"mending_prism"};
+const closed='<p class="closed"><b>The item pool is closed.</b> Since Dec 18, 2026 the plan is to strengthen existing items instead of adding new ones. To change an existing item, use the Item Rework Sheet.</p>';
+let h=closed;F.forEach((f,i)=>{h+=`<div class="q" id="f-${f[0]}"><div class="hd"><span class="num">${i+1}</span><label for="${f[0]}">${f[1]}</label><span class="hint">${f[2]}</span></div><select id="${f[0]}"><option value="">Choose…</option>${f[3].map(o=>`<option>${esc(o[0])}</option>`).join("")}</select><p class="err">Make a choice.</p></div>`});
+h+=`<div class="q" id="f-q"><div class="hd"><span class="num">7</span><label for="quirk">Design Quirk</label><span class="hint">One short sentence: the twist that makes this item unlike anything in the shop.</span></div><textarea id="quirk" maxlength="200" rows="3" placeholder="Example: Its active swaps your health and mana percentages."></textarea><p class="count" id="qc">0 / 200</p><p class="err">Write a short quirk (at least a few words).</p></div>
+<div class="row"><button type="button" class="bad" id="clear">Clear Form</button></div>`;
+$("vf").innerHTML=h;
+const KEY="item-form-draft",ids=[...F.map(f=>f[0]),"quirk"];
+function sync(){F.forEach(f=>drawChoices($(f[0]),v=>({text:f[3].find(o=>o[0]===v)[1],pic:ICON[v]&&`../art/items/${ICON[v]}.webp`}),f[3].length%3?"":"three"));
+ drawLive($("live"),[...F.map(f=>[f[1],$(f[0]).value]),["Design Quirk",$("quirk").value.trim()]]);
+ $("qc").textContent=`${$("quirk").value.length} / 200`;document.querySelectorAll(".q").forEach(e=>e.classList.remove("bad"));
+ try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ids.map(i=>[i,$(i).value]))))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d)ids.forEach(i=>{if(d[i])$(i).value=d[i]})}catch(e){}
+sync();ids.forEach(i=>$(i).addEventListener("input",sync));
+$("vf").addEventListener("submit",e=>{e.preventDefault();
+ const q=$("quirk").value.trim().replace(/\s+/g," "),bad=F.filter(f=>!$(f[0]).value).map(f=>"f-"+f[0]);
+ if(q.split(" ").filter(Boolean).length<3)bad.push("f-q");
+ bad.forEach(id=>$(id).classList.add("bad"));if(bad.length){$(bad[0]).querySelector(".choice,textarea").focus();return}
+ // The app's Send To Claude looks for "Release timing:" spelled exactly so.
+ const text=["NEW ITEM REQUEST",...F.map(f=>`${f[0]==="timing"?"Release timing":f[1]}: ${$(f[0]).value}`),`Design Quirk: ${q}`,"",
+  "Please start a design thread: turn this into a full item (name, recipe and cost, stats, passive/active with numbers, icon idea, shop text) and send it as a PDF with tables for my approval before anything is built."].join("\n");
+ $("out").textContent=text;$("out").hidden=false;$("empty").hidden=true;$("copy").disabled=false;$("status").textContent="";
+ $("out").scrollIntoView({behavior:"smooth",block:"nearest"})});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("out").textContent);$("status").textContent="Copied. Paste it into the project chat."}
+ catch(e){const r=document.createRange();r.selectNodeContents($("out"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("status").textContent="Copy was blocked here, so the text is selected. Press Ctrl+C to copy."}});
+$("clear").addEventListener("click",()=>{$("vf").reset();$("out").hidden=true;$("empty").hidden=false;$("copy").disabled=true;$("status").textContent="";try{localStorage.removeItem(KEY)}catch(e){}sync()});
+}
+</script>
+<script src="../bridge.js"></script>
+</body>
+</html>

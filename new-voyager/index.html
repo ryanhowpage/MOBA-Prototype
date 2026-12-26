@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Voyager Form</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<link rel="stylesheet" href="../theme/forms.css">
+</head>
+<body>
+<header class="top"><h1>New Voyager Form</h1></header>
+<div class="form">
+<form id="vf" novalidate>
+ <div class="q" id="f-p"><div class="hd"><span class="num">1</span><label for="primary">Primary Class</label><span class="hint"></span></div>
+  <select id="primary" required></select>
+  <p class="err">Choose a primary class.</p>
+ </div>
+ <div class="q" id="f-s"><div class="hd"><span class="num">2</span><label for="secondary">Secondary Class</label><span class="hint"></span></div>
+  <select id="secondary" required></select>
+  <p class="err">Choose a secondary class different from the primary.</p>
+ </div>
+ <div class="q" id="f-t"><div class="hd"><span class="num">3</span><label for="theme">Primary Theme</label><span class="hint">What drives the kit. One of six for the primary class.</span></div>
+  <select id="theme" required></select><p class="wait" id="w-theme">Choose the primary class first.</p>
+  <p class="err">Choose a primary theme.</p>
+ </div>
+ <div class="q" id="f-t2"><div class="hd"><span class="num">4</span><label for="theme2">Secondary Theme</label><span class="hint">What it borrows. One of six for the secondary class.</span></div>
+  <select id="theme2" required></select><p class="wait" id="w-theme2">Choose the secondary class first.</p>
+  <p class="err">Choose a secondary theme.</p>
+ </div>
+ <div class="q" id="f-q"><div class="hd"><span class="num">5</span><label for="quirk">Design Quirk</label><span class="hint">One short sentence: the twist that makes this Voyager unlike anyone else.</span></div>
+  <textarea id="quirk" maxlength="200" rows="3" placeholder="Example: Every ability costs health instead of mana, and healing refunds cooldowns."></textarea>
+  <p class="count" id="qc">0 / 200</p>
+  <p class="err">Write a short quirk (at least a few words).</p>
+ </div>
+ <div class="q" id="f-rt"><div class="hd"><span class="num">6</span><label for="timing">Release Timing</label><span class="hint">How soon this Voyager should ship.</span></div>
+  <select id="timing" required><option value="">Choose a release timing</option><option>Within The Week</option><option>Two Weeks</option><option>More Than Two Weeks</option></select>
+  <p class="err">Choose a release timing.</p>
+ </div>
+ <div class="row"><button type="button" class="bad" id="clear">Clear Form</button></div>
+</form>
+<div class="slip">
+<section class="panel" id="slip" aria-live="polite" style="display:grid;gap:14px">
+ <h2 style="margin:0">Request</h2>
+ <dl id="live"></dl>
+ <p class="hint" id="empty">Answer all six, then create the summary to copy, send or add to the Release Board.</p>
+ <pre id="out" hidden></pre>
+ <label><span class="cap">Board Name</span><input id="board-name" maxlength="24" disabled style="width:100%"></label>
+ <div class="row"><button type="submit" form="vf" class="go">Create Summary</button>
+  <button type="button" id="copy" disabled>Copy Summary</button>
+  <button type="button" id="send" hidden disabled>Send To Claude</button>
+  <button type="button" id="add-board" disabled>Add To Board</button></div>
+ <p class="status" id="status" role="status"></p>
+</section>
+<details class="panel next fold"><summary>What Happens Next</summary>
+ <ol>
+  <li>Send the summary to Claude, or paste it into the project chat.</li>
+  <li>A design thread turns it into a full kit: name, look, passive, Q/W/E/R with numbers, stats and lore.</li>
+  <li>You get that proposal as a PDF with tables, per the Voyager design rule.</li>
+  <li>Nothing is built until you approve the PDF. Then it follows the new Voyager standard (unique model, abilities, animations, SFX, icons, a skin, bot AI, balance pass, online sync) and lands on DEV first. Claude makes the kit, model, icons, effects and sounds and reviews it; Astra makes the animations.</li>
+ </ol>
+ <p class="hint" style="margin-top:10px">Class counts come from the 78 Voyagers on DEV and refresh with every DEV build; theme examples date from Dec 23, 2026. Each class offers six themes; examples name DEV Voyagers that already lean that way. New classes are for designing only: relics, filters and the shop treat such a Voyager as the class named on its card.</p>
+</details>
+</div>
+</div>
+<script src="../bridge.js"></script>
+<script src="../theme/choices.js"></script>
+<script>
+{
+const CLASSES=[
+ ["Enchanter",11,"Heals, shields and buffs allies from the back line."],
+ ["Warden",9,"Protects one ally or the backline; peels divers off carries."],
+ ["Tank",8,"Soaks damage, controls the front line, outlasts fights."],
+ ["Mage",11,"Ability damage and area control from range."],
+ ["Fighter",10,"Durable melee damage; wins extended duels."],
+ ["Assassin",9,"Picks off isolated targets with burst and escapes."],
+ ["Marksman",9,"Sustained ranged auto-attack damage that scales late."],
+ ["Engage",11,"Starts fights: dives in and locks down groups."],
+ // Design classes: only this form and the Release Board know them. In the game such a Voyager counts as the class at the end.
+ ["Skirmisher",null,"Wins quick melee duels by dashing and dodging, not by being tough.","Fighter"],
+ ["Juggernaut",null,"Slow and very hard to stop: huge health, heavy hits, no dash or blink.","Tank"],
+ ["Siegebreaker",null,"Takes towers and side lanes, and makes the enemy come to answer.","Fighter"],
+ ["Battlemage",null,"Walks into the fight and wears enemies down with close-range spells.","Mage"],
+ ["Artillery",null,"Hits from far beyond normal range, but is weak up close.","Mage"],
+ ["Summoner",null,"Fights through pets, drones and turrets.","Mage"],
+ ["Controller",null,"Decides where fights happen with slows, roots and stuns; damage comes second.","Mage"],
+ ["Catcher",null,"Grabs one enemy who strays too far, so the team can finish them.","Engage"]];
+const FACE={Enchanter:"lodestar",Warden:"keel",Tank:"monolith",Mage:"corona",Fighter:"perihelion",Assassin:"null",Marksman:"vesper",Engage:"ferrite",
+ Skirmisher:"equinox",Juggernaut:"torque",Siegebreaker:"spall",Battlemage:"magnetar",Artillery:"quasar",Summoner:"truss",Controller:"ion",Catcher:"salvor"};
+// The game class a design class counts as, or "" for a class the game already has.
+const counts=c=>c[3]||"";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+const clsOpts=ph=>opt("",ph)+CLASSES.map(c=>opt(c[0],c[0])).join("");
+$("primary").innerHTML=clsOpts("Choose a primary class");
+$("secondary").innerHTML=clsOpts("Choose a secondary class");
+// Themes: name, what it means, and who already plays that way on DEV.
+const CT={
+ Enchanter:[
+  ["Life link","Heals and buffs flow along a tether to one bonded ally; keeping the link alive is the skill test.","Ansible, Lodestar"],
+  ["Empowerment","Turns allies into bigger threats: attack speed, ability haste and damage amps instead of raw healing.",""],
+  ["Cleanse and ward","Answers crowd control: removes debuffs, grants short immunity windows and punishes the enemy's best combo.","Roche's Turn the Tide"],
+  ["Tempo","Speeds allies up and slows chasers, so the team picks every chase and escape.","Chorus, Cadence"],
+  ["Sanctuary","Marks out ground where allies are healed, hidden or harder to kill while they stay.","Mirage's Oasis"],
+  ["Siphon","Steals healing, shields or stats from enemies and hands them to allies.","Roche"]],
+ Warden:[
+  ["Bodyguard","Redirects or splits damage taken by a protected ally, standing in as a living shield.","Keel"],
+  ["Perimeter","Places barriers, fences and repel zones that divers must break through to reach the backline.","Meridian's fence"],
+  ["Retaliation","Punishes anyone who hits a protected ally with slows, stuns or reflected damage.","Klaxon's Red Light (Engage)"],
+  ["Dash denial","Stops or punishes dashes and blinks near the allies it guards.","Crucible, Gyre, Meridian's Fence"],
+  ["Shot blocker","Catches enemy skillshots before they reach the team.","Oort's ice shards"],
+  ["Rescue","Pulls caught allies out, or moves the whole team to safety.","Astronaut's Lifeline, Keel's Tow Cable"]],
+ Tank:[
+  ["Momentum","Builds speed and power while moving; becomes hard to stop once rolling.","Q.U.I.N.N."],
+  ["Damage storage","Banks a share of damage taken and releases it later as a shockwave, heal or shield.","Torque's Flywheel (Fighter)"],
+  ["Taunt and provoke","Forces enemies to attack or chase it, pulling focus away from fragile allies.","Klaxon (Engage / Tank)"],
+  ["Gravity well","Drags enemies close and makes it costly to walk away.","Monolith"],
+  ["Mirror plating","Sends damage or skillshots back at whoever fired them.","Albedo"],
+  ["Growing bulk","Gets tougher the longer the fight lasts or the more enemies crowd it.","Accretor, Ferrite's Ferrous Skin (Engage)"]],
+ Mage:[
+  ["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane"],
+  ["Delayed burst","Sets up damage that lands later, so enemies see it coming and have to react.","Epoch's clocks"],
+  ["Chain reaction","Spells jump between enemies or set each other off when they are close together.","Kessler"],
+  ["Two forms","Swaps between two sets of spells and has to pick the right one for the moment.","Solstice, Zerus"],
+  ["Sight denial","Shrinks or blinds enemy sight, so the team fights from the dark.","Wane's Nightfall"],
+  ["Spell weaving","The order of its spells changes what the next one does.",""]],
+ Fighter:[
+  ["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)"],
+  ["Drain sustain","Heals off every hit and ability; wins long trades by out-sustaining the opponent.",""],
+  ["Stance switching","Swaps between two modes (for example offense and defense) that change every ability.","Sharkbite; Solstice and Zerus as Mages"],
+  ["Comeback","Gets more dangerous as its own health drops below the enemy's.","Equinox"],
+  ["Battle partner","Fights beside a companion that attacks, guards or shares the hit.","Goobler's Pickler, Sharkbite's Jarvis"],
+  ["Long reach","Fights from a few steps back and is rewarded for hitting with the tip of the weapon.","Hawser"]],
+ Assassin:[
+  ["Stealth and ambush","Vanishes, repositions unseen and opens fights with a guaranteed first strike.","Null, Stowaway"],
+  ["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null, Sharkbite"],
+  ["Shield and resist breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)"],
+  ["Afterimages","Leaves copies or a way back, so enemies never know where it really is.","Redshift"],
+  ["Isolation","Hits hardest when its target has no ally close by.","Hush's Dead Signal"],
+  ["Takedown resets","Each takedown readies the next strike, so one kill can become three.","Hush's Signal Jump"]],
+ Marksman:[
+  ["Kiting","Moves while shooting; dashes and speed boosts reward perfect spacing.","Vela, Kite"],
+  ["Trick shots","Attacks bounce, split or bend around things it places first.","Photon's mirrors"],
+  ["Ammo rhythm","Fires from a limited magazine; reload timing and the last shot in the clip matter.","Strafe's Slide Step reload"],
+  ["Called strikes","Paints targets or ground for heavy shots that land a moment later.","Payload"],
+  ["Ramp-up","Starts slow and gets stronger with every hit on the same target.","Spall (resist shred)"],
+  ["Heavy shot","Fires single, heavy shots that hurt from far away.","Vesper's Longshot"]],
+ Engage:[
+  ["Pull and displace","Hooks, knockbacks and pulls that drag enemies out of position into the team.","Coupler, Geyser (knock-ups)"],
+  ["Global presence","Joins fights across the map: long-range ults, teleports, map-wide drops.","Parsec's jump, Astronaut's samples"],
+  ["Terrain shaping","Builds or breaks walls, ramps and cover to trap groups and change paths mid-fight.","Drydock's wall, Meridian's fence"],
+  ["Delayed eruptions","Marks the ground first, then knocks up whoever stayed on it.","Geyser"],
+  ["Charge-up","The longer or straighter it travels, the harder it lands.","Comet"],
+  ["Linked crowd control","Ties enemies together, so what hits one hits the others.","Coupler"]],
+ Skirmisher:[
+  ["Parry and riposte","Turns a well-timed block into a stronger strike back.","Equinox's Parry (Fighter)"],
+  ["Flanking","Hits harder and moves faster when striking from the side or behind.","Drogue's Pod Spike (Assassin)"],
+  ["Dash chains","Every hit readies the next dash, so good aim keeps it moving.",""],
+  ["Sworn duel","Names one Voyager as its rival and hits them harder until the duel is over.","Perihelion's Orbit Lock (Fighter)"],
+  ["Evasion","Dodges attacks for short moments instead of soaking them.",""],
+  ["Tempo theft","Steals speed or attack speed with each hit, so long duels tip its way.",""]],
+ Juggernaut:[
+  ["Unstoppable march","Walks through slows, stuns and knockbacks for a short time.","Torque's Clutch (Fighter)"],
+  ["Heavy swings","Big, slow strikes that hit hardest at full wind-up or at the edge.",""],
+  ["Outnumbered","Grows stronger for each enemy nearby, so ganging up on it is a risk.","Ferrite's Ferrous Skin (Engage)"],
+  ["Drag in","Makes up for having no dash by pulling targets into reach.","Torque's Lug Wrench (Fighter)"],
+  ["Breakable plates","Wears plates that shatter one by one; losing them changes how it fights.",""],
+  ["Last stand","Refuses to die for a few seconds, or turns missing health into damage.",""]],
+ Siegebreaker:[
+  ["Demolition","Plants charges on towers that blow up unless the enemy comes to stop it.",""],
+  ["Wave engine","Clears minion waves fast, or makes its own wave much stronger.","Thrum (Enchanter)"],
+  ["Battering ram","Soaks tower shots while its team and minions do the damage.",""],
+  ["Forward base","Sets up an outpost near enemy towers that heals, shields or resupplies.",""],
+  ["Long siege","Chips at towers from outside their range, slowly but safely.",""],
+  ["Bait","Draws several enemies to one lane and lives long enough to get away.",""]],
+ Battlemage:[
+  ["Burning aura","Damages everyone close by, all the time, for as long as it stays in the fight.",""],
+  ["Overheat","Casting builds heat: hot spells hit harder, but too much locks them out.",""],
+  ["Spell drain","Heals from ability damage, and heals more the more enemies it hits.",""],
+  ["Cast and strike","Each ability charges the next basic attack.","Vigil (Fighter)"],
+  ["Mana shield","Pays for damage with mana, so its spells and its safety share one pool.",""],
+  ["Quick casting","Very short cooldowns reward a steady rhythm over one big combo.",""]],
+ Artillery:[
+  ["Charged beam","Holding the shot longer makes it reach farther and hit harder.",""],
+  ["Bombardment","Marks an area, and the shells land after a warning everyone can see.","Payload's Danger Close (Marksman)"],
+  ["Siege mode","Plants itself to gain range, and can't move until it packs up.",""],
+  ["Spotter","Needs eyes on the target: probes, flares or allies mark who it can hit.",""],
+  ["Bent shots","Shots curve or bounce around walls to reach hidden enemies.","Quasar's Lensing (Mage)"],
+  ["Long flight","Shots do more the farther they travel and almost nothing up close.",""]],
+ Summoner:[
+  ["One companion","A single strong pet with its own health that follows orders.","Goobler's Pickler (Fighter)"],
+  ["Swarm","Many small helpers that die easily and are easy to replace.",""],
+  ["Turret nest","Builds a position and fights best inside it.","Truss (Mage)"],
+  ["Wave commander","Raises, strengthens and directs lane minions.","Thrum (Enchanter)"],
+  ["Sacrifice","Spends its own summons for healing, shields or an explosion.",""],
+  ["Shared body","Trades places or shares health with its summon.",""]],
+ Controller:[
+  ["Lockdown","Chains slows into roots and stuns on whoever gets hit first.","Ion (Mage)"],
+  ["Slow field","Turns ground into mud: enemies can cross it, but not in time.","Rime (Tank)"],
+  ["Silence","Stops enemies from casting at the moment they need it.","Capcom, Cadence (Enchanters)"],
+  ["Grouping","Drags scattered enemies together for its team to hit.","Magnetar's Attract (Mage)"],
+  ["Rule zones","Makes an area with its own rule, such as no dashes or no healing.","Crucible, Umbra (Wardens)"],
+  ["Hidden traps","Lays traps ahead of time and wins by guessing where enemies will walk.","Truss's mines (Mage)"]],
+ Catcher:[
+  ["Hook","Lands one long skillshot that drags an enemy to the team.","Salvor (Engage), Monolith (Tank)"],
+  ["Leash","Ties itself to a target; keeping them on the line earns the root or stun.","Astronaut's Safety Tether (Warden)"],
+  ["Swap","Trades places with an enemy, leaving them where it stood.",""],
+  ["Wall pin","Hits far harder when the target is thrown into a wall or another enemy.","Astronaut's Momentum Shot (Warden)"],
+  ["Hunter's mark","Reveals one enemy and gets faster while chasing them.",""],
+  ["Fake opening","Looks like an easy target, and punishes whoever steps up to hit it.",""]]};
+const cls=n=>CLASSES.find(c=>c[0]===n);const as=n=>counts(cls(n))&&` (new design class; counts as ${counts(cls(n))} in the game)`;
+const thm=(c,n)=>(CT[c]||[]).find(t=>t[0]===n);
+function fillTheme(sel,c,ph){const cur=sel.value,list=CT[c]||[];sel.innerHTML=opt("",c?ph:"Choose the class first")+list.map(t=>opt(t[0],t[0])).join("");sel.disabled=!c;if(list.some(t=>t[0]===cur))sel.value=cur}
+const big=s=>s.replace(/(^| )[a-z]/g,c=>c.toUpperCase());
+const clsInfo=n=>{const c=cls(n);return{text:c[2],more:counts(c)?`New: Counts As ${counts(c)}`:`${c[1]} On DEV`,pic:`../art/portraits/${FACE[n]}.webp`}};
+const thmInfo=c=>n=>{const t=thm(c,n);return{name:big(n),text:t[1],more:t[2]&&`Already on DEV: ${t[2]}`}};
+let proposal=null, sending=false;
+window.addEventListener("design-bridge-ready",()=>{$("send").hidden=false});
+$("send").hidden=!window.sendDesignRequest;
+function summaryActions(){
+ for(const id of ["board-name","copy","add-board"])$(id).disabled=!proposal;
+ $("send").disabled=!proposal||sending;
+}
+function boardEntry(){
+ const name=$("board-name").value.trim()||proposal.suggested;
+ return {name,cls:proposal.cls,cls2:proposal.cls2,timing:proposal.timing,
+  note:`From New Voyager form: ${proposal.timing} (${proposal.cls2})`,added:new Date().toISOString()};
+}
+function addToBoard(entry){
+ const key="voyager-board-inbox";
+ try{
+  const inbox=JSON.parse(localStorage.getItem(key)||"[]");
+  const existing=inbox.find(item=>item.name.toLowerCase()===entry.name.toLowerCase());
+  if(existing)Object.assign(existing,entry);
+  else{
+   const slug=entry.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"voyager";
+   inbox.push({...entry,id:`form-${slug}-${Date.now()}`});
+  }
+  localStorage.setItem(key,JSON.stringify(inbox));
+  return "Added to the Release Board.";
+ }catch(e){return "Couldn't add to the Release Board. Check this page's local storage and try again."}
+}
+$("add-board").onclick=()=>{$("status").textContent=addToBoard(boardEntry())};
+$("send").onclick=async()=>{
+ const entry=boardEntry();
+ sending=true;summaryActions();
+ try{
+  const message=await window.sendDesignRequest("new-voyager",document.title,$("out").textContent+"\nBoard Name: "+entry.name);
+  $("status").textContent=message+" "+addToBoard(entry);
+ }catch(e){$("status").textContent=e.message}
+ finally{sending=false;summaryActions()}
+};
+const KEY="voyager-form-draft";
+function save(){try{localStorage.setItem(KEY,JSON.stringify({p:$("primary").value,s:$("secondary").value,t:$("theme").value,t2:$("theme2").value,q:$("quirk").value,rt:$("timing").value}))}catch(e){}}
+function sync(){
+ const p=$("primary").value,s=$("secondary").value,t=$("theme").value;
+ for(const o of $("secondary").options)o.disabled=!!o.value&&o.value===p;
+ if(s&&s===p)$("secondary").value="";
+ const s2=$("secondary").value;
+ fillTheme($("theme"),p,"Choose a primary theme");fillTheme($("theme2"),s2,"Choose a secondary theme");
+ drawChoices($("primary"),clsInfo);drawChoices($("secondary"),clsInfo);
+ drawChoices($("theme"),thmInfo(p),"three");drawChoices($("theme2"),thmInfo(s2),"three");
+ $("w-theme").hidden=!!p;$("w-theme2").hidden=!!s2;
+ drawChoices($("timing"),()=>({}),"three");
+ drawLive($("live"),[["Primary Class",p],["Secondary Class",s2],["Primary Theme",big($("theme").value)],["Secondary Theme",big($("theme2").value)],["Design Quirk",$("quirk").value.trim()],["Release Timing",$("timing").value]]);
+ $("qc").textContent=`${$("quirk").value.length} / 200`;
+ for(const id of["f-p","f-s","f-t","f-t2","f-q","f-rt"])$(id).classList.remove("bad");
+ save();
+}
+try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d){$("primary").value=d.p||"";$("secondary").value=d.s||"";fillTheme($("theme"),$("primary").value,"");fillTheme($("theme2"),$("secondary").value,"");$("theme").value=d.t||"";$("theme2").value=d.t2||"";$("quirk").value=d.q||"";$("timing").value=d.rt||""}}catch(e){}
+sync();
+for(const id of["primary","secondary","theme","theme2","quirk","timing"])$(id).addEventListener("input",sync);
+$("vf").addEventListener("submit",e=>{
+ e.preventDefault();
+ const p=$("primary").value,s=$("secondary").value,t=$("theme").value,t2=$("theme2").value,q=$("quirk").value.trim().replace(/\s+/g," ");
+ const bad=[];if(!p)bad.push("f-p");if(!s||s===p)bad.push("f-s");if(!t)bad.push("f-t");if(!t2)bad.push("f-t2");if(q.split(" ").filter(Boolean).length<3)bad.push("f-q");const rt=$("timing").value;if(!rt)bad.push("f-rt");
+ bad.forEach(id=>$(id).classList.add("bad"));
+ if(bad.length){$(bad[0]).querySelector(".choice,textarea").focus();return}
+ const tc=thm(p,t),tc2=thm(s,t2);
+ const text=["NEW VOYAGER REQUEST",
+  `Primary Class: ${p}${as(p)}`,
+  `Secondary Class: ${s}${as(s)}`,
+  `Primary Theme (${p}): ${big(t)} (${tc[1]})`,
+  `Secondary Theme (${s}): ${big(t2)} (${tc2[1]})`,
+  `Design Quirk: ${q}`,
+  `Release timing: ${rt}`, // the app's Send To Claude looks for this exact label
+  "",
+  "Please start a design thread: turn this into a full kit (name, look, passive, Q/W/E/R with numbers, stats, lore) and send it as a PDF with tables for my approval before anything is built."].join("\n");
+ const suggested=(p+" "+big(t)).slice(0,24).trim();
+ if(!proposal||!$("board-name").value.trim()||$("board-name").value===proposal.suggested)$("board-name").value=suggested;
+ proposal={cls:p,cls2:s,timing:rt,suggested};summaryActions();
+ $("out").textContent=text;$("out").hidden=false;$("empty").hidden=true;$("copy").disabled=false;$("status").textContent="";
+ $("slip").scrollIntoView({behavior:"smooth",block:"nearest"});
+});
+$("copy").addEventListener("click",async()=>{
+ const text=$("out").textContent;
+ try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Paste it into the project chat."}
+ catch(e){const r=document.createRange();r.selectNodeContents($("out"));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);$("status").textContent="Copy was blocked here, so the text is selected. Press Ctrl+C to copy."}
+});
+$("clear").addEventListener("click",()=>{
+ proposal=null;$("board-name").value="";summaryActions();$("vf").reset();$("out").hidden=true;$("out").textContent="";$("empty").hidden=false;$("copy").disabled=true;$("status").textContent="";
+ try{localStorage.removeItem(KEY)}catch(e){}sync();$("f-p").querySelector(".choice").focus();
+});
+}
+</script>
+
+</body>
+</html>

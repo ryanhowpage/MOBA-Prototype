@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyager Changelist</title>
+<meta name="claude:search" content="A changelist of every Voyager in the game, built from the LIVE and DEV patch notes and git history. Sort the roster by buffs, nerfs, adjustments and reworks, search every change, and open one Voyager to read its full history. Works like a patch-notes archive or a character balance log.">
+<link rel="stylesheet" href="../theme/theme.css">
+<style>
+/* The balance log: every Voyager on the left, the open one's full history on the right. */
+:root{--t-buff:#4FD37A;--t-nerf:#FF7A72;--t-adj:#6EA8FF;--t-rew:#B98CFF;--t-fix:#E9A23B;--t-rel:#3CC9B4;--t-vis:#8796B5;--t-bot:#58BFE8;--t-bond:#F08BC0;--t-sys:#5F6E8E}
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top input{flex:0 1 320px;margin-left:auto}
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px)}
+.left{display:flex;flex-direction:column;min-height:0;padding:16px 16px 0 var(--pad);gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{display:block;min-height:0;padding:12px 16px;text-align:left;background:var(--panel);border-color:var(--line);border-radius:10px;color:var(--soft);font-weight:400;font-size:13px;line-height:1.4;white-space:normal}
+.tile b{display:flex;align-items:baseline;gap:9px;font:700 32px/1.1 var(--display);color:var(--c)}.tile b span{font:600 15px var(--body);color:var(--ink)}.tile[aria-pressed=true]{border-color:var(--cyan);background:var(--sel)}
+.tw{flex:1;min-height:0}
+#tbl th{position:sticky;top:0;z-index:2;cursor:pointer;-webkit-user-select:none;user-select:none;white-space:nowrap}#tbl th[aria-sort]{color:var(--cyan)}#tbl th[aria-sort]::after{content:" ▼";font-size:10px}#tbl th[aria-sort=ascending]::after{content:" ▲"}
+#tbl td{padding:6px 12px;white-space:nowrap}#tbl tbody tr{cursor:pointer}#tbl tr.sel td{background:var(--sel)}
+#tbl td.n{font:700 16px var(--display)}td.z{color:#4A5674}
+.nm{display:flex;align-items:center;gap:11px;font-weight:600;font-size:15px}.nm .pic{width:38px;height:38px}
+.mix{display:flex;height:10px;width:96px;background:var(--track)}.mix i{display:block}
+.st{font-size:12.5px;font-weight:600;white-space:nowrap}.st.LIVE{color:var(--green)}.st.DEV{color:var(--amber)}
+.legend{display:flex;flex-wrap:wrap;gap:5px 16px;font-size:13px;color:var(--soft);padding-bottom:12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+#log{overflow-y:auto;border-left:1px solid var(--line);background:var(--side);padding:0 0 24px}
+.cover{position:relative;height:168px;overflow:hidden;background:#141C30}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}.cover::after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(180deg,rgba(14,19,34,0),var(--side))}
+.cover h2{position:absolute;z-index:1;left:20px;bottom:8px;font-size:32px}
+.lb{padding:4px 20px 0}.counts{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 4px;font-size:13px}.counts b{font:700 16px var(--display);margin-right:5px}
+.day{margin:20px 0 4px;font:700 17px var(--display)}
+.ent{padding:10px 0 11px 14px;border-left:3px solid var(--c);margin-top:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 9%,transparent),transparent 70%)}
+.ent b{display:block;font-size:13px;color:var(--c)}.ent .meta{font-size:12.5px;color:var(--soft);margin-top:4px}
+#log details{margin-top:22px}.git{font-size:13px;margin-top:8px}.git div{padding:7px 0;border-top:1px solid var(--line)}
+mark{background:rgba(255,201,74,.3);color:inherit}
+#about{padding-bottom:14px}#about .note{margin-top:8px;max-height:200px;overflow:auto}#about summary{font-size:13px;color:var(--soft)}
+@media(max-width:1180px){.hide-s{display:none}.work{grid-template-columns:minmax(0,1fr) 340px}}
+@media(max-width:820px){body{height:auto;overflow:auto}.work{display:block}.left{padding:14px var(--pad)}.tiles{grid-template-columns:1fr 1fr}#log{border:0;overflow:visible}.top input{flex:1 1 100%}.tw{max-height:70dvh}#tbl td,#tbl th{padding-inline:8px}}
+</style></head><body>
+<header class="top"><h1 id="title">Voyager Changelist</h1>
+<div class="seg" role="group" aria-label="Show"><button type="button" class="f" data-s="all" aria-pressed="true">All</button><button type="button" class="f" data-s="LIVE" aria-pressed="false">On LIVE</button><button type="button" class="f" data-s="DEV" aria-pressed="false">DEV Only</button></div>
+<input type="search" id="q" placeholder="Search Voyagers Or Changes" aria-label="Search Voyagers or changes"></header>
+<div class="work"><div class="left">
+<div class="tiles" id="tiles"></div>
+<p class="note" id="lead" role="status">Loading…</p>
+<div class="tw"><table id="tbl"><thead><tr>
+<th data-k="v">Voyager</th><th data-k="live">Status</th><th data-k="rel" class="hide-s">Added</th>
+<th data-k="Buff" class="n">Buffs</th><th data-k="Nerf" class="n">Nerfs</th><th data-k="Adjustment" class="n">Adjusted</th><th data-k="Rework" class="n">Reworks</th><th data-k="Bug fix" class="n">Bug Fixes</th><th data-k="tot" class="n">Entries</th><th class="hide-s" style="cursor:default">Mix</th>
+</tr></thead><tbody id="rows"></tbody></table></div>
+<div class="legend" id="legend"></div>
+<details class="fold" id="about"><summary>How This Was Built</summary><p class="note" id="method"></p></details>
+</div>
+<aside id="log" aria-live="polite"></aside></div>
+<script>
+{
+const TYPES=[['Buff','var(--t-buff)'],['Nerf','var(--t-nerf)'],['Adjustment','var(--t-adj)'],['Rework','var(--t-rew)'],['Bug fix','var(--t-fix)'],['Release','var(--t-rel)'],['Visuals, audio & text','var(--t-vis)'],['Bot AI','var(--t-bot)'],['Bond','var(--t-bond)'],['Shared / system','var(--t-sys)']];
+const NAME={'Bug fix':'Bug Fix','Visuals, audio & text':'Visuals, Audio And Text','Shared / system':'Shared / System'},label=t=>NAME[t]||t;
+const COL=Object.fromEntries(TYPES);const MAIN=['Buff','Nerf','Adjustment','Rework'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-US',{month:'short',day:'numeric'})};
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+// Pictures sit beside the pages; a Voyager without one keeps an empty tile.
+const art=v=>D.rel[v].id||slug(v).replace(/-/g,'_');
+document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.style.visibility='hidden'},true);
+let D,V=[],sortK='tot',sortDir=-1,stat='all',q='',sel=null;
+fetch('changes.json').then(r=>r.json()).then(j=>{D=j;init()}).catch(e=>{document.getElementById('lead').textContent='Could not load the data file: '+e});
+function init(){
+  const by={};for(const r of D.rows)(by[r.v]=by[r.v]||[]).push(r);
+  V=D.roster.map(v=>{const rs=(by[v]||[]).sort((a,b)=>b.date.localeCompare(a.date));const o={v,rows:rs,live:D.rel[v].live?'LIVE':'DEV',rel:D.rel[v].notes_date||D.rel[v].date,tot:rs.length};
+    for(const [t] of TYPES){o[t]=new Set(rs.filter(r=>r.type===t).map(r=>r.date)).size;o['n_'+t]=rs.filter(r=>r.type===t).length}return o});
+  const nLive=V.filter(v=>v.live==='LIVE').length,nDev=V.length-nLive;
+  const who=t=>V.filter(v=>v[t]>0);
+  const nm=t=>who(t).length,pt=t=>who(t).reduce((a,v)=>a+v[t],0);
+  document.getElementById('lead').textContent=`${V.length} Voyagers: ${nLive} on LIVE, ${nDev} on DEV only. Pick one to read its log.`;
+  document.getElementById('tiles').innerHTML=[['Buff','buff','Buffed'],['Nerf','nerf','Nerfed'],['Adjustment','adj','Adjusted'],['Rework','rew','Reworked']].map(([t,c,w])=>`<button type="button" class="tile" data-sort="${t}" aria-pressed="false" style="--c:var(--t-${c})"><b>${nm(t)}<span>${w}</span></b>${pt(t)} patch day${pt(t)===1?'':'s'}, ${D.rows.filter(r=>r.type===t).length} entries</button>`).join('');
+  document.querySelectorAll('.tile').forEach(b=>b.addEventListener('click',()=>{sortK=sortK===b.dataset.sort?'tot':b.dataset.sort;sortDir=-1;render();document.querySelector('.tw').scrollTop=0}));
+  document.getElementById('legend').innerHTML=TYPES.map(([t,c])=>`<span><i style="background:${c}"></i>${esc(label(t))}</span>`).join('');
+  document.getElementById('method').innerHTML=`How this was built: every line of <code>data/patch_notes.json</code> (LIVE, ${D.rows.filter(r=>r.status==='LIVE').length} matched entries count as LIVE) and <code>data/patch_notes_beta.json</code> (DEV) that names a Voyager or one of its unique ability names, read from DEV <code>${esc(D.dev_head||'')}</code>. An entry is LIVE if it appears in the LIVE notes or was on DEV when main last matched it (Dec 6, PR 580); otherwise it is DEV-only. Counts in the table are patch days (one per date per type), so a five-line balance pass counts as one nerf; the open log shows every line. Buff, nerf and adjustment tags come from the numbers in each line (higher damage = buff, lower cooldown or cost = buff, mixed = adjustment) and were spot-checked by hand; a line that names four or more Voyagers is tagged shared / system. "Added" is the first patch note announcing the Voyager, or the day its data file was added in git for the launch roster. The git trail under each log lists every commit that touched that Voyager's data file.`;
+  document.querySelectorAll('th[data-k]').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=(k==='v'||k==='rel'||k==='live')?1:-1}render()}));
+  document.querySelectorAll('button.f').forEach(b=>b.addEventListener('click',()=>{stat=b.dataset.s;document.querySelectorAll('button.f').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
+  document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
+  window.addEventListener('hashchange',fromHash);fromHash();if(!sel)sel=V.slice().sort((a,b)=>b.tot-a.tot)[0].v;render();
+}
+function fromHash(){const h=location.hash.slice(1);const v=V.find(x=>slug(x.v)===h);if(v){sel=v.v;render();showLog(v)}}
+function match(r){return !q||r.note.toLowerCase().includes(q)||r.v.toLowerCase().includes(q)||r.title.toLowerCase().includes(q)}
+function render(){
+  let list=V.filter(v=>stat==='all'||v.live===stat);
+  if(q)list=list.filter(v=>v.v.toLowerCase().includes(q)||v.rows.some(match));
+  list.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x==='string'?x.localeCompare(y):x-y)*sortDir||a.v.localeCompare(b.v)});
+  document.querySelectorAll('th[data-k]').forEach(th=>{if(th.dataset.k===sortK)th.setAttribute('aria-sort',sortDir>0?'ascending':'descending');else th.removeAttribute('aria-sort')});
+  document.querySelectorAll('.tile').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sort===sortK));
+  const cell=(v,t)=>`<td class="n${v[t]?'':' z'}">${v[t]}</td>`;
+  document.getElementById('rows').innerHTML=list.map(v=>{const bar=TYPES.map(([t,c])=>v['n_'+t]?`<i style="width:${v['n_'+t]/Math.max(1,v.tot)*100}%;background:${c}" title="${esc(label(t))}: ${v['n_'+t]}"></i>`:'').join('');
+    return `<tr tabindex="0" data-v="${esc(v.v)}" class="${sel===v.v?'sel':''}"><td><div class="nm"><img class="pic" src="../art/portraits/${art(v.v)}.webp" alt="" loading="lazy">${esc(v.v)}</div></td><td><span class="st ${v.live}">${v.live==='LIVE'?'LIVE':'DEV Only'}</span></td><td class="hide-s">${fmt(v.rel)}</td>${cell(v,'Buff')}${cell(v,'Nerf')}${cell(v,'Adjustment')}${cell(v,'Rework')}${cell(v,'Bug fix')}<td class="n">${v.tot}</td><td class="hide-s"><div class="mix">${bar}</div></td></tr>`}).join('')||'<tr><td colspan="10" class="empty">No Voyager matches.</td></tr>';
+  document.querySelectorAll('#rows tr[data-v]').forEach(tr=>{const go=()=>{location.hash=slug(tr.dataset.v);};tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.key==='Enter')go()})});
+  if(sel){const v=V.find(x=>x.v===sel);if(v)showLog(v,true)}
+}
+function hl(s){const e=esc(s);if(!q)return e;const i=e.toLowerCase().indexOf(esc(q));return i<0?e:e.slice(0,i)+'<mark>'+e.slice(i,i+esc(q).length)+'</mark>'+e.slice(i+esc(q).length)}
+function showLog(v,quiet){
+  const el=document.getElementById('log');
+  const rs=v.rows.filter(match);const days={};for(const r of rs)(days[r.date]=days[r.date]||[]).push(r);
+  const g=D.git[v.v]||[];
+  el.innerHTML=`<div class="cover"><img src="../art/splash/${art(v.v)}.jpg" alt=""><h2>${esc(v.v)}</h2></div><div class="lb"><span class="st ${v.live}">${v.live==='LIVE'?'On LIVE':'DEV Only'}</span>
+  <span class="note">Added ${fmt(v.rel)}. ${rs.length} of ${v.rows.length} entries shown${q?' for this search':''}.</span>
+  <div class="counts">${TYPES.filter(([t])=>v['n_'+t]).map(([t,c])=>`<span title="${MAIN.includes(t)?`On ${v[t]} patch day${v[t]>1?'s':''}`:''}"><b style="color:${c}">${v['n_'+t]}</b>${esc(label(t))}</span>`).join('')}</div>
+  ${Object.keys(days).sort().reverse().map(d=>`<div class="day">${fmt(d)}</div>`+days[d].map(r=>`<div class="ent" style="--c:${COL[r.type]}"><b>${esc(label(r.type))}</b>${hl(r.note)}<div class="meta">${esc(r.title)} · <span class="st ${r.status}">${r.status==='LIVE'?'LIVE':'DEV Only'}</span>${r.shared>1?` · Names ${r.shared} Voyagers`:''}</div></div>`).join('')).join('')||'<p class="empty">No entries.</p>'}
+  <details class="fold"><summary>${g.length} Commits To ${esc(v.v)}'s Data File</summary><div class="git">${g.map(c=>`<div>${fmt(c.date)} · <code>${esc(c.commit)}</code> · ${esc(c.subject)} <span class="st ${c.live?'LIVE':'DEV'}">${c.live?'On Main':'DEV Only'}</span></div>`).join('')}</div></details></div>`;
+  if(!quiet)el.scrollTop=0;
+  if(!quiet&&getComputedStyle(el.parentNode).display==='block')el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+}
+</script></body></html>

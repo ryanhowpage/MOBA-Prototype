@@ -1,0 +1,1426 @@
+{
+  "commit": "ad9a9730eb0d1e2ab897e678d3f864cc4c605d57",
+  "built_at": "2026-12-26T12:22:36.874387+00:00",
+  "files": {
+    "app.webmanifest": {
+      "size": 594,
+      "sha256": "3c926e2eb32dcb3997aebaace55584c0a06bfd0ad52e6b09cfd0c87b88c1baeb"
+    },
+    "art/items/amplifier_array.webp": {
+      "size": 2262,
+      "sha256": "36c699ff03aa8726fcd1110e0773ff2a58cf7d8d0e13aed09f67b8f86ed284d7"
+    },
+    "art/items/amplifying_shard.webp": {
+      "size": 1838,
+      "sha256": "b3758a59f16e12224550c1c0f50b4d4a89ad07e60b47e17690a1935c83ba7a51"
+    },
+    "art/items/anchor_bond.webp": {
+      "size": 2316,
+      "sha256": "014b54e4f10db11cb9bf3b9e3f91565f291b1b04c670d417f033862648d4b1c1"
+    },
+    "art/items/apprentice_tome.webp": {
+      "size": 2658,
+      "sha256": "089f22c24662a3b8053c921aaeb068ac109df9a26c24844575e8b5f90c36328b"
+    },
+    "art/items/arc_cartridge.webp": {
+      "size": 2654,
+      "sha256": "c0a9a0a063756f84a4f2fe1aa24e8894abfa4dd1c13f8deb3f21123bb4fb9819"
+    },
+    "art/items/arc_driver.webp": {
+      "size": 2452,
+      "sha256": "0d7288fa4bc3e0a3092d714714d1466ab44f357f4f92a5bdd08b3202c5739c14"
+    },
+    "art/items/arcguard_blade.webp": {
+      "size": 2394,
+      "sha256": "dc8373a747b4a8c8aff2dac8a136089f2f77754ec5e03f479c30b1c45ea91eb9"
+    },
+    "art/items/armor_breaker.webp": {
+      "size": 2126,
+      "sha256": "f089ec81cdbed7dc3cdee7a65b23d6babf0a8a34cb315af8ee8100011090c1bb"
+    },
+    "art/items/autoloader.webp": {
+      "size": 2482,
+      "sha256": "44d0a101e59544a157e22f9a5f20ef406a674b5c3f97b2d8f558eeda5162594a"
+    },
+    "art/items/bailout_harness.webp": {
+      "size": 1822,
+      "sha256": "36b8aa951a194fa616fdbf71b3695b83c988f794aba4579c99de19ec061dca95"
+    },
+    "art/items/blazing_codex.webp": {
+      "size": 2672,
+      "sha256": "5fc27c113c1e16fbea5f22c6938da4adc4678f634069cded3430541af90250ad"
+    },
+    "art/items/bloodglass_edge.webp": {
+      "size": 2112,
+      "sha256": "f446fa5362dbd10cb3b4747acbeaec10d962a223093cec7ad76c551f83e972a1"
+    },
+    "art/items/breach_knife.webp": {
+      "size": 1898,
+      "sha256": "519619d9ff917c881336e2396cc846254c6db29f71dd75aa16b77efe3fd22370"
+    },
+    "art/items/bulwark_plate.webp": {
+      "size": 2480,
+      "sha256": "efb41855b1798d5f9999b92b9c790ca9ea14f24cbd533c4ef41b38714a9e9850"
+    },
+    "art/items/burst_capacitor.webp": {
+      "size": 2518,
+      "sha256": "3bd1194a9a9d2c12008955c0dca95865827c926548066bf67ce5d042045af567"
+    },
+    "art/items/care_matrix.webp": {
+      "size": 2178,
+      "sha256": "ae8b596c5ca88bac0582ca4fb0e452e10f44758becbf57cbbf1a365b2d14a825"
+    },
+    "art/items/charge_beacon.webp": {
+      "size": 2234,
+      "sha256": "9099dc5fac265f54dda3d0c4ee92adbff1a74915d474e7c6d51d378e27e3368a"
+    },
+    "art/items/charged_edge.webp": {
+      "size": 1926,
+      "sha256": "e5cb9eee47f835da349f2ab1a840eb1ae6ea0a722e3cbdb01b0f93ecbfbc86fb"
+    },
+    "art/items/charged_rounds.webp": {
+      "size": 2270,
+      "sha256": "411d0b3201994f3abbb9af4e7e54398eedeee8af6ffaeac103529c60c34706bb"
+    },
+    "art/items/chrono_charm.webp": {
+      "size": 2498,
+      "sha256": "f023ce9224b22504435baa1a8faead05f31fb164d4676f97458c6dfda780f1cb"
+    },
+    "art/items/clarity_relay.webp": {
+      "size": 2602,
+      "sha256": "71596d7f09ccffaffc9759ee75b732e0572c21f79805e306728b34eca3a11d00"
+    },
+    "art/items/cloth_vest.webp": {
+      "size": 1990,
+      "sha256": "c5caa1d9ddd3fffd05ba4f3a157e1ca291431a86c5d5aa41dcadaf4411b31e2a"
+    },
+    "art/items/codito_cloak.webp": {
+      "size": 2420,
+      "sha256": "92472ba0e981ba358dc1536b75ba9154a94444c3fa7cc0310ff1f8a6e031f362"
+    },
+    "art/items/colossus_frame.webp": {
+      "size": 2362,
+      "sha256": "390d9757c4f2b5e9ca13176e2a2d07f341406d4efef85157f9dbf33aca100c29"
+    },
+    "art/items/coolant_halo.webp": {
+      "size": 2570,
+      "sha256": "ef5a409c8ca28989ec1711feb512a52426802a317d91a4fe54d6fc30673e2be7"
+    },
+    "art/items/coolant_loop.webp": {
+      "size": 2242,
+      "sha256": "8406172347447241746d176bc1b6c773c390ee897be444c612b659ba4f0dbe4c"
+    },
+    "art/items/coup_blade.webp": {
+      "size": 2108,
+      "sha256": "a6d4199b4340bd14d00f464b9892e0971627d9f162b0d29cfb0adae9d8305adc"
+    },
+    "art/items/couriers_halo.webp": {
+      "size": 2352,
+      "sha256": "4dfb7a916bbe369fba6180b713cab12066aa6c7da3960ef9f129a6e3b24fbeee"
+    },
+    "art/items/crimson_reaver.webp": {
+      "size": 2236,
+      "sha256": "241ee06d2ccc204cbc2335bbd77356c6cced2495dc4299246e22a6f2bc4a8086"
+    },
+    "art/items/crimson_scope.webp": {
+      "size": 2318,
+      "sha256": "9a532b49366b771f1db5fe8a7839795e28a8cad6874fe81b17f1021492b33d25"
+    },
+    "art/items/cutthroat_edge.webp": {
+      "size": 2264,
+      "sha256": "3d17a7f5e570563781a867a69b6dd466d3b33248d801ccbd3a95c444b8eaffa1"
+    },
+    "art/items/cycle_edge.webp": {
+      "size": 2466,
+      "sha256": "961461188c188625c5f58e41d01dfcb32e6257427ddb27b696809588e6641122"
+    },
+    "art/items/deadeye_scope.webp": {
+      "size": 2870,
+      "sha256": "5165b9c51f79d2ee513ebf00d30f7bb45a3d2fc31c42257ecbcee43b008af2bc"
+    },
+    "art/items/dielectric_scope.webp": {
+      "size": 2360,
+      "sha256": "92d83399b3dc97c37cea4cf3f35fae999a4315598c6b754a36a66f223a8f5a25"
+    },
+    "art/items/drain_filament.webp": {
+      "size": 1862,
+      "sha256": "125f0433a5578dfcf8cb04112537924d1aa92364fa8b6be44f6c911b42354661"
+    },
+    "art/items/drain_prism.webp": {
+      "size": 2314,
+      "sha256": "1b1566e40d3836a07047da34b5eac534fc1a0e3df94e40b4259cde35ec4aa96c"
+    },
+    "art/items/duelists_blade.webp": {
+      "size": 2434,
+      "sha256": "c256a5f4d158af498975b298e804f48da0be78726be8d4037b105f060af28d66"
+    },
+    "art/items/faraday_shroud.webp": {
+      "size": 2740,
+      "sha256": "2f4b906b72061dd496ae365b11bcb763344a2b41e53655d9906071ab9c8f8b1a"
+    },
+    "art/items/faraday_weave.webp": {
+      "size": 2290,
+      "sha256": "95e681d4bb6c082ef8f7751c083873f2f2dfac0dd92009ab0f090783d3cb5679"
+    },
+    "art/items/fixation_brand.webp": {
+      "size": 2072,
+      "sha256": "10dee6cbd2d78973e327feafb7d29965f6588937e5fec73bbfa4fbbfc6053af5"
+    },
+    "art/items/fleet_greaves.webp": {
+      "size": 2268,
+      "sha256": "32c597e44e8d7589ff5e2bd75d7a291b449a2ce22a7f51a05b0b69aa80c12658"
+    },
+    "art/items/flux_battery.webp": {
+      "size": 2022,
+      "sha256": "be30a510707efdc2442332eb5e1322de456a79f4236bc8b28447667e293e636b"
+    },
+    "art/items/focus_crystal.webp": {
+      "size": 2476,
+      "sha256": "55a82b41dbe49b4b0fb42b1e9ca53c6b2ab69c2bba5a0cfdca5a82d38f346cd3"
+    },
+    "art/items/focus_greaves.webp": {
+      "size": 2200,
+      "sha256": "272a1cd746c49e0b80aa37b138976432d9d9a6048804e2956801dc3b286bd5b8"
+    },
+    "art/items/focus_matrix.webp": {
+      "size": 2390,
+      "sha256": "5a3fd60a1a03cae8259fca398a84057304570a43f8c6867a25fc3d9c986fa9e6"
+    },
+    "art/items/forge_core.webp": {
+      "size": 2486,
+      "sha256": "9140c78685b1fd2a63b5205e7b653ff92dce8701008811a523b18ccb280fc9bb"
+    },
+    "art/items/fracture_emitter.webp": {
+      "size": 1844,
+      "sha256": "d94839f603ebba712b6b2b7de3c8ec8ae03e5b55085ea67778f7d592da2912b5"
+    },
+    "art/items/frostbound_hull.webp": {
+      "size": 1880,
+      "sha256": "1bc0498509229116d4a61d4c534af1f7de319ab0a4bd2c3597ed7fe0324752b2"
+    },
+    "art/items/galvanic_shard.webp": {
+      "size": 2434,
+      "sha256": "f4ba1b4f51cc954d7b048bc1c0d210ebbf2efe95e936bafe1b16c5dc4aa3445b"
+    },
+    "art/items/ghost_vane.webp": {
+      "size": 2208,
+      "sha256": "1a89cfc3ff938126f96414d5e7ae867aa88a5a50c72f883c5e6ee279ff744052"
+    },
+    "art/items/grapnel_launcher.webp": {
+      "size": 2296,
+      "sha256": "5fbe106088c1232fc177f11c8194f81d707b755787bf65b1fc4b783e288bcb95"
+    },
+    "art/items/gravlock_bulwark.webp": {
+      "size": 2406,
+      "sha256": "0a6cd703220d54a9e25390de9e39b58d5ec58d105e151be82034881dbe4ca733"
+    },
+    "art/items/grinder_rounds.webp": {
+      "size": 2318,
+      "sha256": "f83ff048c785151f1e2fa147f1c40cb8c439dd03d53a57ad10887c6d2cc8f3a7"
+    },
+    "art/items/hairtrigger_carbine.webp": {
+      "size": 2492,
+      "sha256": "3a1a1f05cda0108876ee5e49ce1a5bd34de6baac08df8ecea170a1913dcfe324"
+    },
+    "art/items/hardlight_cocoon.webp": {
+      "size": 2480,
+      "sha256": "04e42b1810b2db21008ff3d20470790ae23e764255538676ddd7bc158143baf5"
+    },
+    "art/items/harmonic_conduit.webp": {
+      "size": 2134,
+      "sha256": "82c1b25d5128195524b4e9a20a85f1f5e2b61313f1d88e4fbf88af5fba673c44"
+    },
+    "art/items/hollow_signal.webp": {
+      "size": 2222,
+      "sha256": "f8bd8265bcbc189b7eb5c7871461277be74c9388fe841ff32aff8449566923b7"
+    },
+    "art/items/hull_mesh.webp": {
+      "size": 2196,
+      "sha256": "32737eb6222a15dbc07e1478f864bf8cd982a2f672d411a42838544cf293ef54"
+    },
+    "art/items/hullbreaker_lance.webp": {
+      "size": 2086,
+      "sha256": "daaf993acbdd0d908d9d7561710245e3d3c81c47c38f03b42e764da5da294369"
+    },
+    "art/items/igniter_cell.webp": {
+      "size": 1874,
+      "sha256": "5cb0d97778cf3fba10f18c85bc641fc41cb2eb362b945f5d5f9b28cbf19ce579"
+    },
+    "art/items/inertia_plating.webp": {
+      "size": 2488,
+      "sha256": "6ff595e426170c4acf9a3da9d0664e02c46e465aa5e2b9ce79338a4e89e16776"
+    },
+    "art/items/insulated_greaves.webp": {
+      "size": 2134,
+      "sha256": "fdf8b7bbb80fdcbd58832cf0511ac95e5d8003524c7ab5720e97da6fd9c30123"
+    },
+    "art/items/insulated_liner.webp": {
+      "size": 2640,
+      "sha256": "783377cb6d03c144f97c0c431165cadf99cbef7b48662428a5c0dfa7e78736b0"
+    },
+    "art/items/interceptor_harness.webp": {
+      "size": 2724,
+      "sha256": "75827446a97850f8d14ddbd51a57e498c638657cbf4f39c5d299b5df73a8c19a"
+    },
+    "art/items/ion_lance.webp": {
+      "size": 1926,
+      "sha256": "0bada100f48a24705942c1c4d85d3e60eb215a3aedc87ee127944eb5fcf26e5a"
+    },
+    "art/items/ion_mesh.webp": {
+      "size": 2288,
+      "sha256": "508a87a2dec264985969a6b4b3fe0e8b48df0574622e788ab596b4924e308df9"
+    },
+    "art/items/iron_buckler.webp": {
+      "size": 2734,
+      "sha256": "57ef595fa9a624930886fb18f8bed84392476f2e87d85173996a349fa323a080"
+    },
+    "art/items/iron_edge.webp": {
+      "size": 1966,
+      "sha256": "1a0b31823ed571d4d2aadfa0ec9abdeefcb3beb54e67f62fd5c8da0fea9c8868"
+    },
+    "art/items/last_stand_aegis.webp": {
+      "size": 1828,
+      "sha256": "b59cfb78cba19cb54aa4e2395b5ee112da2a447e9bd3cc44fea8b6ad95991e8f"
+    },
+    "art/items/lattice_bastion.webp": {
+      "size": 2068,
+      "sha256": "dbf2efc2250007b810b004b5da8159a8328ba9acd1f4afcfeab9e2e41894160f"
+    },
+    "art/items/leech_coil.webp": {
+      "size": 2688,
+      "sha256": "81fa7ba641fb6bee367f27d0f417e6afc132ea22377a8bff4e42ac1165042b37"
+    },
+    "art/items/leech_core.webp": {
+      "size": 2642,
+      "sha256": "e40346ac57725929c3b02a7c1b7b920d09b28027ae4204d120240d41872b268f"
+    },
+    "art/items/leech_fang.webp": {
+      "size": 1978,
+      "sha256": "a605b117681297d7dbead939f8b3467ee3918283bf0d6387e57f363de4ae8b65"
+    },
+    "art/items/leech_furnace.webp": {
+      "size": 2532,
+      "sha256": "5835c862f56e6cf6565843c69614a94d1f2554ddb7c1aa7d2cfc97b791636efd"
+    },
+    "art/items/lifeline_rig.webp": {
+      "size": 1918,
+      "sha256": "e093b3b27255c61f1d67a13158b5d829e9f71cc6a648e45c08d59ef2015176a4"
+    },
+    "art/items/lifeline_tracer.webp": {
+      "size": 2130,
+      "sha256": "a16cb86a71412e46ef76f15cc84176c85184410820b43cbd1f22070b0e3d9ca9"
+    },
+    "art/items/mask_of_marples.webp": {
+      "size": 2426,
+      "sha256": "4810bebaae2a613d2e7536748322595db9415f561faf80bf79906a3e77be0393"
+    },
+    "art/items/medic_satchel.webp": {
+      "size": 2508,
+      "sha256": "41c742c60d373a03444be3d9f37b5b0731510279238b00ddd101f9f62809c89d"
+    },
+    "art/items/mender_pylon.webp": {
+      "size": 2134,
+      "sha256": "62bf6f07d04994c7b1f8c9974eaf797f78893f8e79b7f05bbbc6ec891a0318b6"
+    },
+    "art/items/mending_prism.webp": {
+      "size": 2208,
+      "sha256": "a6b7c43126a3752b39c32f993dff39954595f3abf01e25028046c5113cdc3303"
+    },
+    "art/items/nanogel_injector.webp": {
+      "size": 2450,
+      "sha256": "2efbaf1c13d63ee496968ced31f774f8b2652c2b2110b73debf55cb2453a4e92"
+    },
+    "art/items/nebula_veil.webp": {
+      "size": 2420,
+      "sha256": "b384a1e18a508e919b775b6bd1fb5122209a3ae783834b4480e5111a37b9df98"
+    },
+    "art/items/nightfall_shard.webp": {
+      "size": 2236,
+      "sha256": "67be54f7646e07550062af6a133dfdc54fed2fd7a8bb3e0ff4190de1fb5dd021"
+    },
+    "art/items/nova_lattice.webp": {
+      "size": 2486,
+      "sha256": "8f581b0a1217b6f78cbc71efa374598a25d539f316ad0b0d544570da07864603"
+    },
+    "art/items/null_buoy.webp": {
+      "size": 2438,
+      "sha256": "450ee65c7ec88cefcb6a98cd5355982f8e114d2fe795ccb939beed1da3ebeb5b"
+    },
+    "art/items/overcharge_greaves.webp": {
+      "size": 2466,
+      "sha256": "112459f72aee497574b85651a9682e2ba2115ca6f3eb7af0c9d2a46cf2d54a48"
+    },
+    "art/items/overclock_rail.webp": {
+      "size": 2258,
+      "sha256": "d5f3cc4c6c9dd6b15af85ed3411ce59c90a70fdc25d396b0db8d2b7f6712cbb6"
+    },
+    "art/items/overflow_vessel.webp": {
+      "size": 1920,
+      "sha256": "7a188248788c5ee55c7a3b96bf0a91bc029e9ae66ad281933d1f1653d3ef5d88"
+    },
+    "art/items/overload_coil.webp": {
+      "size": 2326,
+      "sha256": "96c47a5d09f4584a37ad9cc673350ba5d82c8537b4b738f2e96dae3559cc5594"
+    },
+    "art/items/pathfinders_pouch.webp": {
+      "size": 2392,
+      "sha256": "a35b737185f6e44f788e44a0bbdcb1855a1f6095847d544fafc556916ab7af3b"
+    },
+    "art/items/phase_blinker.webp": {
+      "size": 2266,
+      "sha256": "6ca88ec9ab3f01b37b94e656fc031e6660431993692d9980b5118f67597939c1"
+    },
+    "art/items/phase_lens.webp": {
+      "size": 2090,
+      "sha256": "d1ab80a1374b0f3d3385590f0a5af925a1b9a09a86745cf16b6ff2432d73adbd"
+    },
+    "art/items/plasma_ampoule.webp": {
+      "size": 2292,
+      "sha256": "c9bcc5f9117e1eba70a9bb59c630e50a92760df2dcd1df92018a718bd8d0c436"
+    },
+    "art/items/plated_greaves.webp": {
+      "size": 2312,
+      "sha256": "e68261e30accd242187cc11c2eba05f4d00a1b1b6f65167a23ac57d40b5674e0"
+    },
+    "art/items/polarity_edge.webp": {
+      "size": 2244,
+      "sha256": "f45f2168c79de363f8978058e8b7a8a43435d7815ab998df4b2c17ad897a1197"
+    },
+    "art/items/primer_gauntlet.webp": {
+      "size": 2240,
+      "sha256": "ea6835e2730fdc9e64ebbf1a91060a4e1e72d97282cac49593aa4b1e997f0e44"
+    },
+    "art/items/pulsar_focus.webp": {
+      "size": 2452,
+      "sha256": "a265744b00ade92d2c7ffed2fbaa850c952e79e9f37b1234e914d7b6bc30583c"
+    },
+    "art/items/pursuit_servos.webp": {
+      "size": 1956,
+      "sha256": "9a8e80ef816e241825a8d657d2ed6b7fb5057c245ed804fa34fc5d914e97d2aa"
+    },
+    "art/items/pyre_matrix.webp": {
+      "size": 2194,
+      "sha256": "15020f482376418ef787a79dac2adda1df978bc811b3721ee2644eeccb77bb99"
+    },
+    "art/items/quantum_shiv.webp": {
+      "size": 2262,
+      "sha256": "2c13f81b9260d61f65eb5e488f33bf143f06f4c3165a186de155c2ec2db1825d"
+    },
+    "art/items/quarantine_field.webp": {
+      "size": 2060,
+      "sha256": "8129a210df96fb84d803cb87e52e36c2d7fd327a33e7f223c9d7cac5d46576fd"
+    },
+    "art/items/quench_anchor.webp": {
+      "size": 2468,
+      "sha256": "3dcbe033b1e8bbffe113f73dbbac28c0d7ebe0ab48e9041cee89336898455b8d"
+    },
+    "art/items/quick_gloves.webp": {
+      "size": 2068,
+      "sha256": "da114ad55d2deea1cd90e09bc1b306d643b9f2f3f5f412f8d3f8a1416fd24c70"
+    },
+    "art/items/ravager_gauntlet.webp": {
+      "size": 1852,
+      "sha256": "4b5c056fa1d5f800a02a8540658a922e6fef6efc1eb7b3391e1606a62fa14841"
+    },
+    "art/items/razorwire_plating.webp": {
+      "size": 1876,
+      "sha256": "9d6868abbc96a66b85c4976e1a0b1ca8cf5040f03c317a225df176c1569ed450"
+    },
+    "art/items/reactive_ablative.webp": {
+      "size": 2646,
+      "sha256": "374bf2f3cba782a6c2015be0c64d0bf73e7a56ca8b6f9444f8e2c1ba08a75c3a"
+    },
+    "art/items/reactor_loop.webp": {
+      "size": 2174,
+      "sha256": "5c866de51a45eb31e8534db41a9d92d85fe56229175d099c8cb7eca55a55d331"
+    },
+    "art/items/reaper_coil.webp": {
+      "size": 2320,
+      "sha256": "e2ed94ffba2707c469d1eab5e002358260b65522a3729b141b4952db466585a4"
+    },
+    "art/items/recon_sidearm.webp": {
+      "size": 2420,
+      "sha256": "19aac02e66b7c09981d537e7ab81aaa6fdee7d91fb950c75a4222085cb62e704"
+    },
+    "art/items/recovery_matrix.webp": {
+      "size": 2438,
+      "sha256": "1f8c457cf54005a1d6d518455fb9f873361eb18c0ae534fdfcd3906c37858850"
+    },
+    "art/items/rending_edge.webp": {
+      "size": 2154,
+      "sha256": "1b32a354b362a70f7fc60a3495fa8078d4def142df61acbe9b70ebcf14308557"
+    },
+    "art/items/reservoir_plating.webp": {
+      "size": 2264,
+      "sha256": "1d8dcdf1260fdfc59df28ccb56c4391a9fa7c653efd83029b18506bfa80daef8"
+    },
+    "art/items/resonant_chime.webp": {
+      "size": 2370,
+      "sha256": "21a970fba792c4abea688abe100f9cf98d50b1c4dcd2254f914d2c30e1bd5ce5"
+    },
+    "art/items/ricochet_coilgun.webp": {
+      "size": 2364,
+      "sha256": "ee2f0dd8ba9248fd39250072b216e5d8b3e7949b1cddfe645ef4d1ee6b567370"
+    },
+    "art/items/riot_gauntlet.webp": {
+      "size": 2044,
+      "sha256": "1207dc05232bd907d7a4e0b5b3ac8a5e21df64e2d9fea3441a4d3608ae1f8de2"
+    },
+    "art/items/roaming_greaves.webp": {
+      "size": 2370,
+      "sha256": "c50d73e7d3348afeafedd30872807888579ee0ecb93bb3385f93dd4447a73c09"
+    },
+    "art/items/ruby_shard.webp": {
+      "size": 1820,
+      "sha256": "efb15346d24aa8a649738df45c9b80cbd0e8533680d0aac8de0a4e344ea620b8"
+    },
+    "art/items/rustbloom_plating.webp": {
+      "size": 2236,
+      "sha256": "dd1910869f481518751de23a5160b17ca20243649f7b03024dc1faeb308b35a5"
+    },
+    "art/items/sabot_greaves.webp": {
+      "size": 2322,
+      "sha256": "fafd0d737853df67bf1f09e614a66ab6a2a93454d86e360fa59e5efec784f220"
+    },
+    "art/items/sanctum_lens.webp": {
+      "size": 2274,
+      "sha256": "9cc5e368081d2cb5fd7316b62c6c2c92162885224e5ad207cf30f034676ecae6"
+    },
+    "art/items/sapphire_shard.webp": {
+      "size": 1652,
+      "sha256": "5b64bcaacbe8e7f992d23e534684fd670760e9b98f3620e6664700a6d862c226"
+    },
+    "art/items/scorch_mantle.webp": {
+      "size": 2708,
+      "sha256": "e935b47ce02fca2578aae64013dc9ec07d13aae3f4fa1d5951264dbba3fd12d8"
+    },
+    "art/items/scout_fins.webp": {
+      "size": 2050,
+      "sha256": "cc19392f39b4d369d7cf47c7e3ace733e55566706f8eb33213139d7d09ad1561"
+    },
+    "art/items/scout_ward.webp": {
+      "size": 2508,
+      "sha256": "fa5e4c1d31575da2e9a4fbd17efdf2c6bb7050eec2b49e4466a2f0c526bda235"
+    },
+    "art/items/scouts_lantern.webp": {
+      "size": 2320,
+      "sha256": "d2826af90b38ab74e6fac5c9f0e72b1518ff123a07ec85041b0433735f025e9e"
+    },
+    "art/items/shardglass_repeater.webp": {
+      "size": 1916,
+      "sha256": "1cc5ae134a976adc1c5e0d553e31e6e237ad0b25b7bf6a013f3134ad93b85b36"
+    },
+    "art/items/sight_rail.webp": {
+      "size": 1594,
+      "sha256": "9e93a96bbaf0f32d66dd4160962677abb98eda15747362f677677e60f429025c"
+    },
+    "art/items/signal_jammer.webp": {
+      "size": 2408,
+      "sha256": "c4c25dfbbcfcfbc2b28657cd91ed171118d104a7690b3ac4c949ad06b9bbcc31"
+    },
+    "art/items/slipguard_blade.webp": {
+      "size": 1980,
+      "sha256": "77ef9a0fc1e71c31fae8fb189a1c47bd5737d3c202dac3c96d3dcff2c560f982"
+    },
+    "art/items/slipstream_mantle.webp": {
+      "size": 2250,
+      "sha256": "b0d51849e64f32692ec87366280d2ca59c7971e9f7a2e503943b19d5e728b6c3"
+    },
+    "art/items/snare_dynamo.webp": {
+      "size": 1846,
+      "sha256": "b729effc600c110e51eaf88057e6822901ee9135010732a23e6579636df27f30"
+    },
+    "art/items/spin_up_barrel.webp": {
+      "size": 3200,
+      "sha256": "7668d4ef267864a135008dc838273056fc14ab32a74d9a1ee41505a8aeeeed90"
+    },
+    "art/items/starlight_censer.webp": {
+      "size": 2338,
+      "sha256": "03b7e388131de57e298721c800761156b92f9d3e9b8002dcb74b009a9b1095cb"
+    },
+    "art/items/stasis_projector.webp": {
+      "size": 2278,
+      "sha256": "6b818f54fbf4bfecbabf556ab16b0eed4ac783ba691bf7f54d4f56c834c3e2f1"
+    },
+    "art/items/static_primer.webp": {
+      "size": 2426,
+      "sha256": "65fcb7eb00c525408e9eea5bee53418400e091f2eb50f1e76e3ef985222f0d24"
+    },
+    "art/items/staticbloom_mantle.webp": {
+      "size": 2564,
+      "sha256": "7eaf56886795a1d166347ca6be65d7c73949ae3d071718a08fa5f8e86b24a481"
+    },
+    "art/items/storm_bow.webp": {
+      "size": 2156,
+      "sha256": "b1feb15003e861bd789dc2004d64235cce769565dcb0b9b71b95b68ed0162135"
+    },
+    "art/items/strider_optics.webp": {
+      "size": 2532,
+      "sha256": "a0837a4394108c158067474ee8be3ddaa7f0c3889eab1f1ab0335a5234f8f317"
+    },
+    "art/items/surge_bracer.webp": {
+      "size": 2348,
+      "sha256": "dd42b476de488c78817a793e0bbebad29c0f0a18b97ab9f60818656cae96aab8"
+    },
+    "art/items/survey_drone.webp": {
+      "size": 2418,
+      "sha256": "f95a9ecd3b0a0aee73d9ff4823e1a55d542090edc3f6c8ae8bab86ac01ec7fbb"
+    },
+    "art/items/sweep_flare.webp": {
+      "size": 2424,
+      "sha256": "ed5dd47cbe1f2130eee32a5cb6bf76c3298538b3cc8367d41b0672dbc370b6ad"
+    },
+    "art/items/sweeper_lens.webp": {
+      "size": 2464,
+      "sha256": "118328fe85921c690bd59a467d91e8445504783b573b5400bb7c4abfdcdda8d0"
+    },
+    "art/items/swift_boots.webp": {
+      "size": 1980,
+      "sha256": "24fd1d6d148f85ca078e3a68a8f740a0fd6cbfc7ddc92a4cdbade94da131d2fe"
+    },
+    "art/items/sword_of_snow.webp": {
+      "size": 2390,
+      "sha256": "8d50f62ce168e47aa31170e92a347520efc9232e4b085affdbff065177e84e92"
+    },
+    "art/items/targeting_lens.webp": {
+      "size": 2374,
+      "sha256": "b65940dc470e34707409c1352105fc3e24aea68a33783e15ad098afd29681b52"
+    },
+    "art/items/tempo_knife.webp": {
+      "size": 2014,
+      "sha256": "79b774d1e9b5ed38195e31a52eeee8385f7b725f756e5d12d730597ddaf5ae43"
+    },
+    "art/items/thermal_cutter.webp": {
+      "size": 2442,
+      "sha256": "2c58a20c873def821a02b0fb366125830a6d61b0d28dbd39f1f19dbb0dfacf70"
+    },
+    "art/items/thermite_codex.webp": {
+      "size": 2582,
+      "sha256": "c891ac71a418a786321e084c40fa4d7e47c5c6bd26b69fb2b2384004e3c9a1fc"
+    },
+    "art/items/trigger_assembly.webp": {
+      "size": 1854,
+      "sha256": "f8e6f88fd1b0c1c8b52f86084469014ae4671d93c9f47e2663fca440860262bb"
+    },
+    "art/items/trim_fins.webp": {
+      "size": 2004,
+      "sha256": "c09eed95c9fa4b5e7258c16dec0ff8ce443c877335c786daa04f9e4508598c5c"
+    },
+    "art/items/tungsten_slug.webp": {
+      "size": 1994,
+      "sha256": "e3abc95bc4daf5c8da59ddda6520fb07e0735ab066a1cfd2f65a61b29d7bd433"
+    },
+    "art/items/ultralight_thrusters.webp": {
+      "size": 2334,
+      "sha256": "7649bcc8bf1d3afaf217193e791ed2210d89d8fa52284588a64231d938e3e451"
+    },
+    "art/items/umbral_lens.webp": {
+      "size": 2504,
+      "sha256": "33e4e2b785d13a5be4ee4425d97711efb3b5433d2ed0c79718a798560186910b"
+    },
+    "art/items/unyielding_core.webp": {
+      "size": 1948,
+      "sha256": "f9e3994670c401337d3d4929c3cfd307f9dd2807abf0aebd9ea0ade9ac29397b"
+    },
+    "art/items/void_siphon.webp": {
+      "size": 2316,
+      "sha256": "68cb6046ffa0bf0092081ec224d19412b9e4fbb3ca9d6113ac78214ea1fc4ee2"
+    },
+    "art/items/wake_coil.webp": {
+      "size": 2762,
+      "sha256": "988fa91567f35d614a5d2a324b99aaac54725d9260dd4f77f196f181129131e9"
+    },
+    "art/items/wellspring_orb.webp": {
+      "size": 2654,
+      "sha256": "bbfd4b320b00a26553818e0763b41304f26fbccd3f3023cca271a9ccb3226b95"
+    },
+    "art/items/zenith_orb.webp": {
+      "size": 2266,
+      "sha256": "50bbcdd0b801cf2d8396b857eb56f4cdd73e95b66aaffd376b3185cff36fde2a"
+    },
+    "art/items/zerus_blade.webp": {
+      "size": 2316,
+      "sha256": "9f30a86fd27a2775cf754f2b506247159eff18be7fd734df0048c39d2aa5bea7"
+    },
+    "art/portraits/accretor.webp": {
+      "size": 3438,
+      "sha256": "3afc9935e386727c4fabdfa2ab68cb1d3dd8ad062ff71a251b639f13c060a19e"
+    },
+    "art/portraits/albedo.webp": {
+      "size": 3892,
+      "sha256": "362b8bdf4a1574e56a119164af21225a29788a43f7911d5aef40cb004ad641f1"
+    },
+    "art/portraits/ansible.webp": {
+      "size": 2302,
+      "sha256": "7071ff2a192a7d5d01997e8c0a2b4b3fd2f5290f4bc58c5d2468bea0cb7aaed0"
+    },
+    "art/portraits/astronaut.webp": {
+      "size": 2374,
+      "sha256": "390e01f6ca51b40b4043850f8af02bf15201361a0ff1841ca130d58dc36f7d20"
+    },
+    "art/portraits/ballast.webp": {
+      "size": 3720,
+      "sha256": "9b79a219f98493f79b10fca1bd7f8031fb80ec1d11a4a14b27e494640ad08ec3"
+    },
+    "art/portraits/beepis.webp": {
+      "size": 2728,
+      "sha256": "ac4ef55d061950f7c9dd225d17e6ddf6d511ab301b60176e58872311defbcb4e"
+    },
+    "art/portraits/bivouac.webp": {
+      "size": 2766,
+      "sha256": "5b7602868537a52e0108d07d75d96a78e84e5ad3fedb13b23efce91ce7c096ad"
+    },
+    "art/portraits/bloom.webp": {
+      "size": 2454,
+      "sha256": "426adfe3b4c190254d85bba63aa0a259df158d9c0eaaf6d4b45b603be33a042f"
+    },
+    "art/portraits/breach.webp": {
+      "size": 3514,
+      "sha256": "e19c7835b3c9ad165f7e73a09c0c823ed805fa86d5283534e0964d9b15af7582"
+    },
+    "art/portraits/bulkhead.webp": {
+      "size": 3026,
+      "sha256": "e390d07a94e693b58fa8e250e229f544d3e6d330511ed282a0daeed0b5ba582d"
+    },
+    "art/portraits/cadence.webp": {
+      "size": 2256,
+      "sha256": "9b0f0587bdf9abe77047061ae159af86329fca71d76a16e4eac6f7e754a1e1ec"
+    },
+    "art/portraits/capcom.webp": {
+      "size": 2928,
+      "sha256": "fdfa401751a0da7c166f5a19290c58a4c77872f5d8f22206c0c5d6985a1372e7"
+    },
+    "art/portraits/chorus.webp": {
+      "size": 2216,
+      "sha256": "b610389090ee76d9cb974df07fec513b1aba6eb676cec31d95b78aa5286fcee4"
+    },
+    "art/portraits/cinder.webp": {
+      "size": 2204,
+      "sha256": "ba19b3f2bee384c25305a37decd22bf3b0014c42934735e773b2c0943ce300b9"
+    },
+    "art/portraits/coil.webp": {
+      "size": 3252,
+      "sha256": "790719264e7aefc63fba604ef6cc8814b67f0e4cfab6d82f39d5313537794d95"
+    },
+    "art/portraits/comet.webp": {
+      "size": 2018,
+      "sha256": "f5acdd4f31f5f3bb53fc142d3b29431de6f5b057d25e7f6210f862a24d7f3ad9"
+    },
+    "art/portraits/cordon.webp": {
+      "size": 2310,
+      "sha256": "002ad7229351039dea4122c1c0ef940eaf9ea37d1cf5c3026eaac26e5fc8f1fc"
+    },
+    "art/portraits/corona.webp": {
+      "size": 2306,
+      "sha256": "48796864eb80c566e1898e59edb4155f4653d112b4ac3e15263fbca7dc7e2aa1"
+    },
+    "art/portraits/corvid.webp": {
+      "size": 1944,
+      "sha256": "412d942f80fab899812fa22c5de49b2f92fce1f512ae2edc45e194b0265b80af"
+    },
+    "art/portraits/coupler.webp": {
+      "size": 2984,
+      "sha256": "4469aefc36bc6eb73c61994339d3555cc75cd7fbce2d92a0dc54d8384f8dbcad"
+    },
+    "art/portraits/crucible.webp": {
+      "size": 3538,
+      "sha256": "6097b0b300a40a6bf9a20be80ddcaddcbde7dc44030cc381c6bc82c686416ee3"
+    },
+    "art/portraits/drogue.webp": {
+      "size": 2046,
+      "sha256": "5855f2b658d2330334400b7ca923ea8e3ca3c2177dc193db4d71192d17547897"
+    },
+    "art/portraits/drone_druid.webp": {
+      "size": 2870,
+      "sha256": "2ee87e295cd11c7c5276e1bfe37e6fbecd9731d5c8db1f1913418c52aa9c86ee"
+    },
+    "art/portraits/drydock.webp": {
+      "size": 3170,
+      "sha256": "a4c06cf40b3e1d4cac9627d5c2ba2d9a537b93415ffb017206cb4d4433cc3dac"
+    },
+    "art/portraits/epoch.webp": {
+      "size": 2946,
+      "sha256": "05eb57123511391b348b413bba141e8adaf0feb96c2a010b4b55abb3d816ea41"
+    },
+    "art/portraits/equinox.webp": {
+      "size": 2724,
+      "sha256": "70b7b24731831b8b063d7a2e45dadea31eff2b9204d4cffc7b9a91403884544b"
+    },
+    "art/portraits/ferrite.webp": {
+      "size": 3312,
+      "sha256": "6a7b22e7af50e4d3d8ce82eadf4de22950092e322a3e213db5da15e28b736ebb"
+    },
+    "art/portraits/flashpoint.webp": {
+      "size": 3224,
+      "sha256": "edc8aac28180f6c591d5cab8d73fc133287f9e4077db208ac07e63df4b9f46dc"
+    },
+    "art/portraits/geyser.webp": {
+      "size": 2464,
+      "sha256": "57d77897dbe940ce6169c256a9db1f9c1b2c6c20fd51383076430c148b69ae6a"
+    },
+    "art/portraits/glass.webp": {
+      "size": 2556,
+      "sha256": "a2d7a9c346609e0fec033ddb2529139fa48d346dcc35b8e9d683d9d4f10dcfc4"
+    },
+    "art/portraits/goobler.webp": {
+      "size": 2886,
+      "sha256": "efe62117124758dc406e049fdffa5b982003695aa6e211917e2056d1bf1577d4"
+    },
+    "art/portraits/gyre.webp": {
+      "size": 2884,
+      "sha256": "2a8e287adfcff0cab536b7d78b0b209d31e7bba0720739a63215e7dd83e98e50"
+    },
+    "art/portraits/hawser.webp": {
+      "size": 2318,
+      "sha256": "a31b990ff7d7823aae54d72c41bf354582f368e286e87752e5af4a751ec1fef7"
+    },
+    "art/portraits/hush.webp": {
+      "size": 2396,
+      "sha256": "20136ebfbbdd730e1424d1f84df1bb25e60e8b2df1c61e0f25e4e4e289ed9b39"
+    },
+    "art/portraits/ion.webp": {
+      "size": 2818,
+      "sha256": "79b4cc6388262db76f3c531fee128b5aaf06cdfeaa71a0b2686b0c6e8546437c"
+    },
+    "art/portraits/keel.webp": {
+      "size": 2750,
+      "sha256": "e9ace78ac6e59aab8182634a71c7e2120ca163bc1fb0ec09794fb57481e8ce60"
+    },
+    "art/portraits/kessler.webp": {
+      "size": 2710,
+      "sha256": "97fe67469aa2cba330cdbcee2b453e2a8ce975e399d8583a4b66ab3cb56aff54"
+    },
+    "art/portraits/kite.webp": {
+      "size": 2838,
+      "sha256": "96b22621592725a812522146346f68a8e5ae48f914995d69f87d60b6ccca52a1"
+    },
+    "art/portraits/klaxon.webp": {
+      "size": 2828,
+      "sha256": "bc0c80cf4ba58c72ee94c6ba2d435cb832956fe7a5ba9e1c90f733f0f2e2eea0"
+    },
+    "art/portraits/lagrange.webp": {
+      "size": 2794,
+      "sha256": "3a335d764c87617acd0e0b9c99124982652b3ab35e8c64aabbf7de658e4c342e"
+    },
+    "art/portraits/lodestar.webp": {
+      "size": 2528,
+      "sha256": "bd7bb8511f5bded011fd789614263ab380aec2339d09f1af22fd3df934b3e03f"
+    },
+    "art/portraits/lumen.webp": {
+      "size": 2868,
+      "sha256": "eb71e2234aa220e0f89d37a379e5c9b04d9620a1879791e3431743af4c7a3bd0"
+    },
+    "art/portraits/magnetar.webp": {
+      "size": 2770,
+      "sha256": "33d4701d7f091e86a8d12ad74bd1100e427220f2257662b135e19ea720ed9660"
+    },
+    "art/portraits/meridian.webp": {
+      "size": 2990,
+      "sha256": "843f84f764e91287d0727a4845ce89711acd53bfbccde9ed9666f2a99b027d71"
+    },
+    "art/portraits/mirage.webp": {
+      "size": 2628,
+      "sha256": "517ecee5974169c567a2b91ee132b5f71d2a158a74ff8b705e4c22401d4c2fb0"
+    },
+    "art/portraits/monolith.webp": {
+      "size": 2976,
+      "sha256": "11a31503ddd04af782f485b0cad2db3dc653d3bcab47dab1ecf33d41dbc8e3c6"
+    },
+    "art/portraits/null.webp": {
+      "size": 1934,
+      "sha256": "9e328d7ca06300b2421fb79fda2c4cd837d7405eec311f4ce3a56396d11e6257"
+    },
+    "art/portraits/oort.webp": {
+      "size": 2992,
+      "sha256": "6f47afd86df6d378ad5e21f686ff1ff710987adf366319beb9e6c57da5be7200"
+    },
+    "art/portraits/orrery.webp": {
+      "size": 2604,
+      "sha256": "7a67a7510514e08d234592e195df62669b092270a8f2fe2ed8f0feac4fe88514"
+    },
+    "art/portraits/parsec.webp": {
+      "size": 2802,
+      "sha256": "8f194dbfe078831f51f0da7a28110464bd7c5f80952cf4776a58ad3ed860337f"
+    },
+    "art/portraits/payload.webp": {
+      "size": 2170,
+      "sha256": "762a361a0f243c1c0da59cf3955dbb3ad188f1548141b7a9766ac145107375b4"
+    },
+    "art/portraits/perihelion.webp": {
+      "size": 2930,
+      "sha256": "35316609314c78fe373491d4d85602db93b5b4e9f321c5b2bc262917e4da5c9d"
+    },
+    "art/portraits/photon.webp": {
+      "size": 3388,
+      "sha256": "e0b8914d4de146696544c33938449a74c29851b82fa8f4cd9260c3425bc5cc2a"
+    },
+    "art/portraits/quasar.webp": {
+      "size": 3176,
+      "sha256": "d107964cae916fba9e88eaa24766653c09f16b7649a9b301178ab0f3a72371b0"
+    },
+    "art/portraits/redshift.webp": {
+      "size": 1966,
+      "sha256": "48bb1c13315422ccac17632caf5ee222fe736bd08b8450548c23d189f4a74683"
+    },
+    "art/portraits/regolith.webp": {
+      "size": 3338,
+      "sha256": "9826486698df2922c28c53e4371eef0bd90eba642da49c1648e497445207654d"
+    },
+    "art/portraits/rime.webp": {
+      "size": 2844,
+      "sha256": "dadaac3358d532c51be24618d4079f56aa3075e8c777d110911738df0b097751"
+    },
+    "art/portraits/rivet.webp": {
+      "size": 2980,
+      "sha256": "729163764036a4704da758a4d6afff1b758b0b35f788f2274c0b956e2e4876bb"
+    },
+    "art/portraits/roche.webp": {
+      "size": 2360,
+      "sha256": "8c21e4eb6099da2ea43b81ce3122c78eabcc2576f0fed89c436eb548a7152a4e"
+    },
+    "art/portraits/rover.webp": {
+      "size": 1902,
+      "sha256": "fd2fced5f0605ccee67d2225dc54a48bb60a9a643c37616ad2435a1a1a2207b6"
+    },
+    "art/portraits/sable.webp": {
+      "size": 1856,
+      "sha256": "b67943971c17ddfffbd34db79deb9dea574eb8beeeb50ee6c9dfa994f133d1c6"
+    },
+    "art/portraits/salvor.webp": {
+      "size": 3100,
+      "sha256": "08551f81c8f0b2f6fd65a04c749a31de24dd2da759948740f5bfe90202a1f4f8"
+    },
+    "art/portraits/sharkbite.webp": {
+      "size": 2082,
+      "sha256": "f852ce821c21a267f0c1dcfb586aba6932edebc8cf45e4f296a757bc726788f9"
+    },
+    "art/portraits/shear.webp": {
+      "size": 2634,
+      "sha256": "65b3f8fcc24940d6b0ef35bd2ff6237cf5388ee043fbf85a6ac9be0972049a6b"
+    },
+    "art/portraits/solstice.webp": {
+      "size": 2512,
+      "sha256": "b056eb1b44c5087bb67d444d32b38ec6c01d6831963440d7d16d8e56a12730bb"
+    },
+    "art/portraits/spall.webp": {
+      "size": 2538,
+      "sha256": "a3a851264cdfc7651f03ff84b22729208c3709a762b2f1a92f07e0a636fce489"
+    },
+    "art/portraits/stowaway.webp": {
+      "size": 2114,
+      "sha256": "680a872f6dd8344e69c3a57a2f97dafd473992769cc4c5b6ff247aa8cd346bc3"
+    },
+    "art/portraits/strafe.webp": {
+      "size": 2198,
+      "sha256": "71d72ec1329578e325e3fd162390e7047f6a66042a970db9b846ab7a9d1a215b"
+    },
+    "art/portraits/summit.webp": {
+      "size": 2542,
+      "sha256": "abb2d5d78d1cdab71dfe102ab64f6d52de376b8b1492085c93bb52528e388875"
+    },
+    "art/portraits/tachyon.webp": {
+      "size": 2318,
+      "sha256": "2cdbc60b3a9e315b0dec8b451811b65cfb47afd5185300e1c0508f7ed10928d3"
+    },
+    "art/portraits/torque.webp": {
+      "size": 3606,
+      "sha256": "f41b25fbebeea3f860f07180debc0136b2efc2bce696e4e07d0ab3cb80ca32f7"
+    },
+    "art/portraits/truss.webp": {
+      "size": 2802,
+      "sha256": "52128ef719cb71ade00db234650406ea14f788c44fd75754cbc47a50a73213e0"
+    },
+    "art/portraits/umbra.webp": {
+      "size": 2756,
+      "sha256": "174d2f7bf6e3c6692969e7c96b0f9df245e452ddbb8bca9e5f09ef77003988ff"
+    },
+    "art/portraits/vela.webp": {
+      "size": 2990,
+      "sha256": "7573363328a3e8ade2510a884f4abb20bd8c9fe996ed6901dc1dd1d414a72a44"
+    },
+    "art/portraits/vesper.webp": {
+      "size": 2416,
+      "sha256": "2a6d6e5d0c49d63114a1a9a563c65e453e6e82397aac84b436dc9d50462c9eeb"
+    },
+    "art/portraits/vigil.webp": {
+      "size": 3248,
+      "sha256": "816108245759f5e4b5dd01bd1d9f4fb07b8de4f4022a634a5bd15e214c72ae30"
+    },
+    "art/portraits/wane.webp": {
+      "size": 1974,
+      "sha256": "06d66b310c2f95544b3bceea24b61621493498dd29bb401531733804980586e3"
+    },
+    "art/portraits/zerus.webp": {
+      "size": 1900,
+      "sha256": "94c2047ddf72bd43c9671f8be17d631cb488c1adb3b32220e0440ee0f420a2ff"
+    },
+    "art/splash/accretor.jpg": {
+      "size": 54220,
+      "sha256": "6a52faadf5e95bfe02e6342aa2c58521941860250e335fba08ce3ed9cc43b75a"
+    },
+    "art/splash/albedo.jpg": {
+      "size": 54904,
+      "sha256": "515659b10edc60bedfbbf856b9c9cae9175787e14e531a9b38a5fcdf9ca4d17a"
+    },
+    "art/splash/ansible.jpg": {
+      "size": 42699,
+      "sha256": "43114f7ca157d9e2a0d119099e2ea06a7b9f93826bf6edf43a6886ae06fdf101"
+    },
+    "art/splash/astronaut.jpg": {
+      "size": 43655,
+      "sha256": "a860c5f03e8be25a8b4e5f709298507ae36b10f54807cc000ea3e6dad1084efd"
+    },
+    "art/splash/ballast.jpg": {
+      "size": 53217,
+      "sha256": "d9b427e1137950e2b7950b31e4c4aa37b1dc40d825135d888fe3f0c7f3887f70"
+    },
+    "art/splash/beepis.jpg": {
+      "size": 40429,
+      "sha256": "5326d90e6016dbdc97b3057c9d1e0de9e9f15f09aa5f282f93a8a5409ddeaf8a"
+    },
+    "art/splash/bivouac.jpg": {
+      "size": 47224,
+      "sha256": "fd34517f819837be68ada55b972aae3fd26d246d26151c254c50199151fc42f1"
+    },
+    "art/splash/bloom.jpg": {
+      "size": 42227,
+      "sha256": "b650f7572e3f9ac673c4abb164a100af5be1b2f2f425a922d5d480a35fe71a37"
+    },
+    "art/splash/breach.jpg": {
+      "size": 53257,
+      "sha256": "673227124fc6570f000c05f73d92892d991557bb3b490d963b648e82a845ed59"
+    },
+    "art/splash/bulkhead.jpg": {
+      "size": 47454,
+      "sha256": "357f1e3e6dc89715e6c70bb7d78e4bb9f7699b3b7dc61bff1d38120347cd02c8"
+    },
+    "art/splash/cadence.jpg": {
+      "size": 45034,
+      "sha256": "15ffa8952286c0b3fecefa55422bfb5c2846466e57cdbdb6e009551b4ed6c52f"
+    },
+    "art/splash/capcom.jpg": {
+      "size": 45542,
+      "sha256": "dc151c4853b4330c7cf9cddbc7283bc602f3a64bd01cb22de51408f092269839"
+    },
+    "art/splash/chorus.jpg": {
+      "size": 40025,
+      "sha256": "7ca86b764dcf17631f135a4759613047119bd46a8025785895169b866894847f"
+    },
+    "art/splash/cinder.jpg": {
+      "size": 43560,
+      "sha256": "bb7fa51265dae700a523e7a2060fdff1e25329a394e738943c1200c1e3fb7934"
+    },
+    "art/splash/coil.jpg": {
+      "size": 57613,
+      "sha256": "ab13e05bc2fdc5a3c173d6607e498db3db1d93cede37416aa22556455c82beed"
+    },
+    "art/splash/comet.jpg": {
+      "size": 38746,
+      "sha256": "be81e8a8dcc8128493f266a3957799e454c7f03ea45c31742152b379978b3d78"
+    },
+    "art/splash/cordon.jpg": {
+      "size": 46831,
+      "sha256": "8418546ead646d6373ca45016c660d6db8b1a204af3740fb9d40672df80fec20"
+    },
+    "art/splash/corona.jpg": {
+      "size": 39558,
+      "sha256": "af3744bc5169d62264a79f850eb30ff0d4123e94a07d164f8174ec3dcd1ce527"
+    },
+    "art/splash/corvid.jpg": {
+      "size": 39508,
+      "sha256": "4544e4a4685df4c0716acb5c8cbc678478b17fab39515567144f0d45597dfa31"
+    },
+    "art/splash/coupler.jpg": {
+      "size": 47146,
+      "sha256": "d88aba3d59761d690b7b75cfa6425952e41e5e3e2b5a022df0c94f328ddce1d0"
+    },
+    "art/splash/crucible.jpg": {
+      "size": 53455,
+      "sha256": "0b32eb2757116572716c9add3294733474b0bd1a1cafd6731fe5768532bb7f94"
+    },
+    "art/splash/drogue.jpg": {
+      "size": 40451,
+      "sha256": "6768422218ec7cc9bba2f719e35b6f0098a25263f71acd5bd955e302bc881840"
+    },
+    "art/splash/drone_druid.jpg": {
+      "size": 38432,
+      "sha256": "1f9878b51da5334b3c58cc784933324b3348bd083559a3ba74677a7a038ee2e5"
+    },
+    "art/splash/drydock.jpg": {
+      "size": 60614,
+      "sha256": "b72f8509f39e8ef932741314b859ebe87404a9db1269aca9d48d37e72fb56e18"
+    },
+    "art/splash/epoch.jpg": {
+      "size": 43766,
+      "sha256": "07c9c15dbb0bcda1bb160825d77d01baadb45951ba5972631ec66c6012205176"
+    },
+    "art/splash/equinox.jpg": {
+      "size": 40004,
+      "sha256": "333a8e560b9acb330a68bc9c62619eec865c9cbc080b450c35b95e351eabca32"
+    },
+    "art/splash/ferrite.jpg": {
+      "size": 52329,
+      "sha256": "f4a6cdc720f216e2d8163a4ef095f8fc5a825c22395cc0b23e7d499a1613bcd7"
+    },
+    "art/splash/flashpoint.jpg": {
+      "size": 53382,
+      "sha256": "f951087faf05a6ae677187b4b64f473f0cafb69b66db6e5faf506eb841c4f841"
+    },
+    "art/splash/geyser.jpg": {
+      "size": 45096,
+      "sha256": "346009a0edc0bd3f9b0a5419345375860c3f3e7d1fa9808294e6272f2c1ff33a"
+    },
+    "art/splash/glass.jpg": {
+      "size": 43775,
+      "sha256": "74280b76ffc46569cb36bce257613dc49b3c617866abd62be80cea858482823d"
+    },
+    "art/splash/goobler.jpg": {
+      "size": 50694,
+      "sha256": "24df5b9e98d17d3a5e7fe442bdd586b87daf96c53a63f81fa64367061c482d0b"
+    },
+    "art/splash/gyre.jpg": {
+      "size": 48593,
+      "sha256": "4f3361244c1dc81d1aeea14c7ab62d986197700e101712502e90526c64c47b57"
+    },
+    "art/splash/hawser.jpg": {
+      "size": 42094,
+      "sha256": "0ff2c9b3688688a8270f81a6c346fb8a1e7d63309ba52efe98415024d7147706"
+    },
+    "art/splash/hush.jpg": {
+      "size": 44075,
+      "sha256": "419434c7e5f578112eb909a10ff0767713a3000a960413546bc9f336bc1482c2"
+    },
+    "art/splash/ion.jpg": {
+      "size": 42547,
+      "sha256": "685d43b885d83e5a7ee72272b42652419f06a3e9825033db9b23a31d536cb06f"
+    },
+    "art/splash/keel.jpg": {
+      "size": 43742,
+      "sha256": "7b4219a66d7dadd2d6ba4da02a4e3ab80d1969e26b3eac471bcaf25fde1f0ec7"
+    },
+    "art/splash/kessler.jpg": {
+      "size": 46677,
+      "sha256": "d601babdf762cd99af49c3b15306acfe914afccbb898c2996a1d65958c36a478"
+    },
+    "art/splash/kite.jpg": {
+      "size": 44140,
+      "sha256": "ff41e453393d85f44aa675b70e56372f6060c87847813aee0314d07960a77e6b"
+    },
+    "art/splash/klaxon.jpg": {
+      "size": 54125,
+      "sha256": "120a7c304cb8f220bcd6ab357660a0519ab3db0a7d48cccf51c744ae5ef327e6"
+    },
+    "art/splash/lagrange.jpg": {
+      "size": 50158,
+      "sha256": "de1bc62d89627d4952a0cce20b610bebef7b41a6940b074e0934ee650a22b32a"
+    },
+    "art/splash/lodestar.jpg": {
+      "size": 44227,
+      "sha256": "688d8c33b2cd9d75737e0f4573c9f3863f3640b165c986a62a659f3063f5492a"
+    },
+    "art/splash/lumen.jpg": {
+      "size": 38955,
+      "sha256": "5645dc753875aa0c010791b928537556bd7c542c85cfa0bed812fe15c23b6a6e"
+    },
+    "art/splash/magnetar.jpg": {
+      "size": 41271,
+      "sha256": "dd3e15e4145a9b5a5ea4c761f1a915d93b3e4cefff5e372a7a2a4e5e732a973a"
+    },
+    "art/splash/meridian.jpg": {
+      "size": 41015,
+      "sha256": "ff0a26affddc71ef10e5157ce69bb90b0212b427f6540a8568d02ab00f9e4bcc"
+    },
+    "art/splash/mirage.jpg": {
+      "size": 44995,
+      "sha256": "206a785cba3e4525a6195f1d6a0ecbaecdb3cfb441a98c3dd1db2f634684bf57"
+    },
+    "art/splash/monolith.jpg": {
+      "size": 44526,
+      "sha256": "ec4fdfa8ca8f3842c455a0125c77ed14e4dd52245931d924f630d9d634f16f3f"
+    },
+    "art/splash/null.jpg": {
+      "size": 40977,
+      "sha256": "32d14dece2a4a4dfddcec14c8907c975058e353b4beb095048f6e5b939695cd5"
+    },
+    "art/splash/oort.jpg": {
+      "size": 50405,
+      "sha256": "3b9970c408241202fc7afde539b8312916e1f2a490bd908f0785647a7b508c3b"
+    },
+    "art/splash/orrery.jpg": {
+      "size": 45824,
+      "sha256": "e1308eb02c98bf9edd0fc04d2512514833b0126f6b0e6f8420f8d0ad4d2f8a72"
+    },
+    "art/splash/parsec.jpg": {
+      "size": 50840,
+      "sha256": "8ab57be04fc897ebcb715de307837f117da120fb328adccef0e3b05fca3c23e0"
+    },
+    "art/splash/payload.jpg": {
+      "size": 35064,
+      "sha256": "afaa4772e74f297317828bcc137db971996b3b5b7d02d39f4e2a46b267a5f5f5"
+    },
+    "art/splash/perihelion.jpg": {
+      "size": 49866,
+      "sha256": "29c4a4590b61e04c80deaced0bad6ff3bd238db7bfdf01b28f472962863f339f"
+    },
+    "art/splash/photon.jpg": {
+      "size": 39228,
+      "sha256": "1b350aac51da3029910f9f71ee8d74c0310a325905c9578000214cb6a1dc2bcf"
+    },
+    "art/splash/quasar.jpg": {
+      "size": 43875,
+      "sha256": "924e2d29701fe71fd09d18ff00279cca9c66be32e28674a69fe263362043bf20"
+    },
+    "art/splash/redshift.jpg": {
+      "size": 37557,
+      "sha256": "6f29d8c3a07228b113f56492f3f4e3e9c2a49abd64bc62e6d3b7a0d73c3572e0"
+    },
+    "art/splash/regolith.jpg": {
+      "size": 53960,
+      "sha256": "fd21f83155fac8f0fb7d6897472df2f2403e69dfef1b027293d4b58441d0c22e"
+    },
+    "art/splash/rime.jpg": {
+      "size": 48459,
+      "sha256": "3ff0cff40e333ccb00be74c82458d347ea3ef912e41da08af2cc81eefd6084f5"
+    },
+    "art/splash/rivet.jpg": {
+      "size": 41236,
+      "sha256": "f719bc4311686bc54e935c28147a76aa56d7474ff777a18f35a04779a65ab425"
+    },
+    "art/splash/roche.jpg": {
+      "size": 43305,
+      "sha256": "03bed5761b84d4317228630f4d473e70db8d37377406fbad3f9719bccad1a326"
+    },
+    "art/splash/rover.jpg": {
+      "size": 47454,
+      "sha256": "4e11b9d6a1df190e0af35bd8d526b5ac65d6e93b083a9be11c52018e38a486dc"
+    },
+    "art/splash/sable.jpg": {
+      "size": 39437,
+      "sha256": "e9dea64db66e31baf79203307da03b5d8eb7f755956fc734b17307352bb2cf72"
+    },
+    "art/splash/salvor.jpg": {
+      "size": 50772,
+      "sha256": "a285bc6cad54a01e4a78f55b4f0acb428e1566aa1cac095de79c34672b9c58a8"
+    },
+    "art/splash/sharkbite.jpg": {
+      "size": 33369,
+      "sha256": "c8a3f14908be685f416914600a7902b864ac5535a543787cc1ff28e108810bf6"
+    },
+    "art/splash/shear.jpg": {
+      "size": 44262,
+      "sha256": "f21a07551c2cc37171fd66a4bfc55498dafe20f04a44c5908c6e35cec7966701"
+    },
+    "art/splash/solstice.jpg": {
+      "size": 44458,
+      "sha256": "69700b5445b51a181feed0066ff29dad30e5f28e115480a9e46a38fc262332bf"
+    },
+    "art/splash/spall.jpg": {
+      "size": 36143,
+      "sha256": "329b4d61ee73c8ffc30c01f791eb6b9250e3f4c625a914fc138fa8add9c96dee"
+    },
+    "art/splash/stowaway.jpg": {
+      "size": 49153,
+      "sha256": "a194c1fd167563a50df67fe0312f74196a73edba76db9a2b5185ce3a42b48c1a"
+    },
+    "art/splash/strafe.jpg": {
+      "size": 40321,
+      "sha256": "ae5eaa8319658ba4bca2f397ef6f788406593dbe4912c1a06a6f27557277e079"
+    },
+    "art/splash/summit.jpg": {
+      "size": 41412,
+      "sha256": "b1fe76855057d25499c7a4dc073c3cd0cbe388ddadebb202a9e1f599f641d17c"
+    },
+    "art/splash/tachyon.jpg": {
+      "size": 40659,
+      "sha256": "0099f69d37ea887875b9c8ef4cc997daac2d47f1f0777f88703577b32b1c3076"
+    },
+    "art/splash/torque.jpg": {
+      "size": 41815,
+      "sha256": "0f37362bddf09b907c55b25f7655d02d0ad78846b8760fa7353140a138410b0b"
+    },
+    "art/splash/truss.jpg": {
+      "size": 47520,
+      "sha256": "9fc2cbe18b6252091b04e6c09f1038d8e67981c52b3951d8cddd799c9b7a08e8"
+    },
+    "art/splash/umbra.jpg": {
+      "size": 48282,
+      "sha256": "6de6fcd5933ec63a4b07c09536876c4bbc49a1353fd561093f2d398578e68c7d"
+    },
+    "art/splash/vela.jpg": {
+      "size": 38124,
+      "sha256": "079a3bcc0719830e86be99c0914a75a1064ba2ef5ec2f1965764e362e262970d"
+    },
+    "art/splash/vesper.jpg": {
+      "size": 34695,
+      "sha256": "404e8490cc71ac3e3d80a825cdc6d36d80817200481cbe9d619158a30faa25c3"
+    },
+    "art/splash/vigil.jpg": {
+      "size": 47763,
+      "sha256": "7fbac73b02d23bd99a52d4fe8646cb3c0b8ab879787b56aa1647d3d267aaa3fd"
+    },
+    "art/splash/wane.jpg": {
+      "size": 39243,
+      "sha256": "dcccf07ae8303579951b5e8bfcaa4d05f718f2c32b431bcda1203f622627ab9a"
+    },
+    "art/splash/zerus.jpg": {
+      "size": 40422,
+      "sha256": "260ac3e78e3e2559b6012a5c04762a5b21527388d6ed8de26a22b41b492d4bd7"
+    },
+    "board/art/airlock.webp": {
+      "size": 18894,
+      "sha256": "8ea19a17c54ddd5e1977ca0e8327e9e78ac8e61145dd13ca0bcda21499616153"
+    },
+    "board/art/flyby.webp": {
+      "size": 18072,
+      "sha256": "8068b97ddc51229237db2372dddb8b8951236e6c6c19564677120b45b63c438c"
+    },
+    "board/art/gemini.webp": {
+      "size": 21496,
+      "sha256": "b015d0201bfe3799e8dde0bdd7903bed3af7525f8d29aee89d9377b9dc7eb4af"
+    },
+    "board/art/launchpad.webp": {
+      "size": 20646,
+      "sha256": "7aeb4890eb9dc0cf30defb34297f6ddea8f36afbd36040ca8a8fcfa0a6617bc9"
+    },
+    "board/art/sapper.webp": {
+      "size": 16250,
+      "sha256": "dc029b3110be86044f5701c0331c24907ed881a6bf65879c9f55e98031b6b71d"
+    },
+    "board/index.html": {
+      "size": 70718,
+      "sha256": "705695e3bb2f41448ee1a91f75e33dd2101baf1aec233ebb86c011d7fe16b7bf"
+    },
+    "bridge.js": {
+      "size": 1732,
+      "sha256": "55ec5fa3c3bdfe1cb91f384a8c6f448e3d3f6065300cf102a85a0baa1471722f"
+    },
+    "build-creator/index.html": {
+      "size": 2069032,
+      "sha256": "e4e14f95f61479129be1b5cfff5410ae247478db7a02ef4ebaf08eabcc9e09bf"
+    },
+    "changelist/changes.json": {
+      "size": 1043324,
+      "sha256": "a87cf77b3f87965bc0e0c0e330a0284c09a9bb92e56b7d2b1d00cbcc079dc7c6"
+    },
+    "changelist/index.html": {
+      "size": 13976,
+      "sha256": "308b3cc1ffd47bf91a6b7c3eb2361a5a1fab6a45bb9aec629c4b070c3929291d"
+    },
+    "codex-channel.js": {
+      "size": 1457,
+      "sha256": "9bd7bce2a6776366c3e39f5b29b7cee4530530c3727166925174af0cd5d02dea"
+    },
+    "icons/icon-180.png": {
+      "size": 22801,
+      "sha256": "bb03561a3ad9471c1d7f2946acceea06abbccf4ee2d2d92bcb77d1aad5f91559"
+    },
+    "icons/icon-192.png": {
+      "size": 25126,
+      "sha256": "d08d7489dd0e9c84499bb94f73ede14ebaf8d2c2e1a59840fd35e908a0a7894f"
+    },
+    "icons/icon-512.png": {
+      "size": 108336,
+      "sha256": "7ea97633276ea461364c54a8f962945d1eae913a0d74dbe5bc512d5596ccf016"
+    },
+    "icons/maskable-512.png": {
+      "size": 68948,
+      "sha256": "817462367a003f26441bdf38ee27e4a571831d46f667c01e806647e2a7629d7f"
+    },
+    "index.html": {
+      "size": 14016,
+      "sha256": "42cc094a0add9262258179b98deb5db2386c1f2fb6725defb8eec4bc78cf32a5"
+    },
+    "item-codex/index.html": {
+      "size": 616019,
+      "sha256": "e0f3908fb1f1d81ef4197e0fe1f20058b98e39283bf44c40ab14a73de7dfc46e"
+    },
+    "item-rework/index.html": {
+      "size": 24849,
+      "sha256": "0b55e0d3cbc329626da4cc8fd076fc6d0fe826199d79dbdf2fe18364b1baf050"
+    },
+    "item-rework/items.json": {
+      "size": 661229,
+      "sha256": "9bd74391840a50936dfe63a3f68be741c789103b2f841f6fe7f0c3d3429f1365"
+    },
+    "ledger/index.html": {
+      "size": 50351,
+      "sha256": "cec0e55a08f86dc918cae5d9ceaa02535e3ad5e6cafda7a45fcb880a994afa26"
+    },
+    "live/item-codex/index.html": {
+      "size": 562354,
+      "sha256": "2c0b6e0363f205f7e3b26f5796ce79de7a3ffaa786680070b12943ed3ce945f2"
+    },
+    "live/voyager-codex/index.html": {
+      "size": 1899173,
+      "sha256": "341ea74c7611cdfc2a870a1854a16375f884199b70a73a382bce841927274096"
+    },
+    "new-item/index.html": {
+      "size": 8261,
+      "sha256": "aa174a249ee3daa357d4eba5eaeb8603c721a4351e3be6ff5ce7049496aa7107"
+    },
+    "new-voyager/index.html": {
+      "size": 24054,
+      "sha256": "a15c463e9049baaabce50535c0accb00f9e972b158b9113adbf1b48858c76d6d"
+    },
+    "review/index.html": {
+      "size": 3249500,
+      "sha256": "461a7a49275ac53cdd4c599ca17492fe47acd2383a17447292772943e75c3d48"
+    },
+    "rework/icons.json": {
+      "size": 1052863,
+      "sha256": "e89917a7e1cb87370d8df7171ab90868279e4999914cc7714ef965cd014765cb"
+    },
+    "rework/index.html": {
+      "size": 25886,
+      "sha256": "dcc17510eca9119f679d01ae86e9b6c5cf618ba5bf8cb93c064b93e42e3623d7"
+    },
+    "rework/voyagers.json": {
+      "size": 605254,
+      "sha256": "688b0aca9c2761683faaa6972cea67f9a4d72b33fa79384a9dc9a629c23ed2b3"
+    },
+    "roadmap/index.html": {
+      "size": 30139,
+      "sha256": "474916449cf8c9a3b5beec6b676c2798b7fe8dad93be76f2b19fd466d4849bc1"
+    },
+    "sw.js": {
+      "size": 6359,
+      "sha256": "47bf294b1311cc87ea6d92c1bd82defac199ad3febccf92bd892fb9d03bfc3a6"
+    },
+    "theme/choices.js": {
+      "size": 3187,
+      "sha256": "0a13d2c1f011fcad25cb8b5c86d4984d4c82d48748f6ac95671e99e8e0144e85"
+    },
+    "theme/fonts/chakra-petch-600.woff2": {
+      "size": 9968,
+      "sha256": "a5888696e9eb1b4bbbecc8eb3922b8369f49d4bddb72263e033cbd17f399be76"
+    },
+    "theme/fonts/chakra-petch-700.woff2": {
+      "size": 9900,
+      "sha256": "ce5095dc1cb200aaa939e38067a0677018d10e9f26ec38cdcf1557ac524fc775"
+    },
+    "theme/fonts/inter.woff2": {
+      "size": 38036,
+      "sha256": "81988fd3d98447c4384b4e3c3e3bf281f2a040a035dd746fe2d802a3daadcc5c"
+    },
+    "theme/forms.css": {
+      "size": 2910,
+      "sha256": "82b14883efe83e6d9bc1532f4274c83ad5c83ec212d8d11858f48eff27725073"
+    },
+    "theme/logo.svg": {
+      "size": 14819,
+      "sha256": "c88f53c71fd2f192267c919b544b7ae8002c8b363684f8fd9c21727fb898545e"
+    },
+    "theme/rework.css": {
+      "size": 7044,
+      "sha256": "f8ef81ac7a337fe90556e7ccd6c95d0d9806fdbe845a786fc2af3a8fbc5379e7"
+    },
+    "theme/theme.css": {
+      "size": 8011,
+      "sha256": "f0d1cd6bae8b80f6ed876e4a41e509a6745e8ab1091ded2af53171f919adfa52"
+    },
+    "voyager-codex/index.html": {
+      "size": 2254541,
+      "sha256": "e27b0ad656078b43c83996ada0033dc50bafc86da899dab79a31d48a17f7bd39"
+    }
+  }
+}

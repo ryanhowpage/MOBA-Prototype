@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voyager Release Board</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<style>
+/* Voyagers pinned to a calendar: months across, how ready the design is up the side. */
+.wrap{padding-top:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.tl{display:grid;grid-template-columns:116px minmax(0,1fr)}
+#ylab{position:relative;font-size:13px;font-weight:600;color:var(--soft)}
+#ylab span{position:absolute;left:0;right:6px}#ylab .on{color:var(--ink)}#ylab .out{color:var(--red)}
+.scroll{overflow-x:auto;scrollbar-width:thin}
+#board{--tray:52px;position:relative;min-width:880px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lane{position:absolute;left:0;right:0;background:var(--panel)}
+.lane.over{background:#1A2645}
+.mcol{position:absolute;top:0;bottom:calc(var(--tray) + 4px);border-left:1px solid var(--track)}
+.mcol b{position:absolute;top:2px;left:7px;font-size:13px;font-weight:600;color:var(--soft);white-space:nowrap}
+.cup{position:absolute;background:rgba(118,80,232,.42)}
+.cup span{position:absolute;bottom:14px;left:calc(100% + 8px);font-weight:600;font-size:13px;color:var(--violet);white-space:nowrap}
+.now{position:absolute;width:2px;background:var(--ink)}
+.now span{position:absolute;bottom:14px;right:8px;font-size:13px;font-weight:600;white-space:nowrap}
+.tag{position:absolute;width:264px;height:52px;display:flex;align-items:center;gap:10px;padding:0 12px 0 6px;border:1px solid #34415F;border-left:3px solid var(--c);border-radius:0 8px 8px 0;background:#1C2538;cursor:grab;line-height:1.3;color:var(--ink);font-size:14px;z-index:2;white-space:nowrap;font-weight:400}
+.tag.flip{border-left-width:1px;border-right:3px solid var(--c);border-radius:8px 0 0 8px}
+.tag:hover{border-color:#50618C;border-left-color:var(--c)}
+.tag .pic{width:40px;height:40px;pointer-events:none}.tag .who{flex:1;overflow:hidden}
+.tag .who b,.tag .dt{display:block;font:700 16px/1.2 var(--display)}.tag .dt{font-size:15px}
+.tag small{display:block;font-size:13px;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+.tag.warn{--c:var(--amber)}.tag.warn small{color:var(--amber)}
+.tag[aria-current=true]{background:var(--sel);border-color:var(--cyan);border-left-color:var(--c)}
+.tag.prop{border-style:dashed}.tag.scrap{height:40px;width:150px;border-left-width:1px;border-color:#7A3A40;background:#2C1A22}.tag.scrap .pic{width:30px;height:30px}.tag.scrap :is(small,.dt){display:none}
+.tag.drag{cursor:grabbing;z-index:5;box-shadow:0 14px 26px -8px #000}
+.pic.none{display:grid;place-items:center;background:color-mix(in srgb,var(--k) 45%,#11131C);font:700 17px var(--display);color:#fff}
+.tray{position:absolute;left:0;right:0;bottom:0;height:var(--tray);border:1px dashed #7A3A40;background:#21141B;color:#FFB3AE;font-size:13px;display:flex;align-items:center;justify-content:flex-end;padding:0 14px}
+.tip{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:var(--void);font-weight:600;font-size:13px;padding:4px 10px;border-radius:5px;white-space:nowrap;transform:translate(0,-34px)}
+#pick{margin-top:16px;padding:0;display:grid;grid-template-columns:300px minmax(200px,1fr) auto;overflow:hidden;min-height:176px;background:#0E1630;border-color:var(--edge)}
+#pick .art{position:relative;height:100%;min-height:176px;overflow:hidden;background:color-mix(in srgb,var(--k) 30%,#11131C)}#pick .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+#pick .txt{padding:16px 22px;display:flex;flex-direction:column;gap:4px}#pick h2{font-size:30px}#pick .txt p{color:var(--soft)}
+#pick textarea{margin-top:auto;width:100%;min-height:58px;resize:none}
+#pick .do{padding:16px 22px 16px 0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;max-width:480px}
+#pick .set{display:flex;flex-wrap:wrap;gap:12px}#pick .set input,#pick .set select{font-weight:600;background-color:var(--void)}#pick .warn input{border-color:var(--amber)}
+#pick .bt{display:flex;flex-wrap:wrap;gap:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
+#list h2,#plan h2{margin-bottom:0}.hd{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}.hd .end{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+#rows td{white-space:nowrap}#rows td:nth-child(5){white-space:normal;width:40%}#rows input{width:100%;min-height:34px}#rows .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:9px}
+#rows tr.scrap td{color:var(--dim)}#rows tr.scrap b{text-decoration:line-through}
+.status{font-size:13px;color:var(--soft);min-height:1.5em;margin-top:8px}
+#addf{display:flex;flex-wrap:wrap;gap:8px}#addf[hidden]{display:none}#addbar{padding:12px var(--pad);border-bottom:1px solid var(--line);background:var(--side)}
+#plan-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;border:0;padding:0;margin:0 0 14px}
+#plan-fields label{display:grid;gap:5px;align-content:start;font-size:13px;color:var(--soft)}#plan-fields .long{grid-column:span 2}#plan-fields .txt{grid-column:span 3}#plan-fields .full{grid-column:1/-1}
+#plan-fields :is(input,select,textarea){width:100%}#plan-fields textarea{min-height:62px;field-sizing:content;max-height:300px}
+/* posters */
+.pscroll{overflow-x:auto;scrollbar-width:thin}#posters{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.poster{position:absolute;top:0;border:2px solid #34415F;border-radius:14px;corner-shape:bevel;overflow:hidden;background:var(--void);cursor:grab}
+.poster:hover{border-color:#50618C}.poster.warn{border-color:var(--amber)}.poster.prop{border-style:dashed}.poster.drag{z-index:4;cursor:grabbing;box-shadow:0 22px 40px -10px #000}.poster:focus-visible{outline-offset:-5px}
+.poster .art{position:absolute;inset:0 0 28% 0;background:color-mix(in srgb,var(--k) 38%,#11131C);display:grid;place-items:center;font:700 96px var(--display);color:rgba(255,255,255,.3)}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.poster .art::after{content:"";position:absolute;inset:60% 0 0;background:linear-gradient(180deg,rgba(11,15,26,0),var(--void))}
+.poster .flag{position:absolute;left:0;top:0;background:var(--amber);color:#1A1200;font-weight:700;font-size:13px;padding:6px 14px}
+.poster .in{position:absolute;left:18px;right:18px;bottom:16px}.poster h2{font-size:29px}.poster p{font-size:14px;color:#D5DBEA;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps{display:flex;gap:4px;margin:12px 0 8px}.steps i{flex:1;height:6px;background:var(--track)}.steps i.on{background:var(--even)}
+.poster .ft{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--soft)}.poster .ft b{font:700 20px var(--display);color:var(--ink)}.poster.warn .ft b{color:var(--amber)}
+#posters svg{position:absolute;left:0;overflow:visible}#paxis{position:absolute;left:0;right:0;height:74px}
+#paxis u{position:absolute;top:0;left:0;right:0;height:4px;background:#34415F}#paxis .c{position:absolute;top:-8px;height:20px;background:#7650E8}#paxis .t{position:absolute;top:-12px;width:3px;height:28px;background:#fff}
+#paxis b{position:absolute;top:20px;border-left:1px solid #34415F;padding-left:7px;font-weight:600;font-size:13px;color:var(--soft);white-space:nowrap}#paxis em{position:absolute;top:50px;transform:translateX(-50%);font:600 13px var(--body);white-space:nowrap}
+/* released */
+.rel{margin-bottom:30px}.rel .note{margin:6px 0 14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.rc{padding:0;overflow:hidden}.rc .im{position:relative;height:138px;background:linear-gradient(120deg,#1B2747,#11131C);overflow:hidden}.rc img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block}
+.rc .im .tag2{position:absolute;right:10px;top:10px;background:rgba(11,15,26,.86);font-weight:600;font-size:12.5px;padding:3px 10px;border-radius:5px}.tag2.live{color:var(--green)}.tag2.hold{color:var(--amber)}
+.rc .in{padding:12px 16px 14px}.rc h3{font-size:19px}.rc p{font-size:13px;color:var(--soft);margin-top:3px}.rc p.w{color:var(--ink)}
+@media(max-width:1080px){#pick{grid-template-columns:220px minmax(0,1fr)}#pick .do{grid-column:1/-1;padding:0 22px 16px;max-width:none}}
+@media(max-width:820px){.tl{grid-template-columns:84px minmax(0,1fr)}#ylab{font-size:12.5px}#plan-fields{grid-template-columns:1fr 1fr}#plan-fields :is(.long,.txt){grid-column:1/-1}
+#pick{grid-template-columns:minmax(0,1fr)}#pick .do{padding:0 16px 16px}}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>Release Board</h1>
+<div class="seg" id="views" role="group" aria-label="View"><button type="button" data-view="board" aria-pressed="true">Board</button><button type="button" data-view="posters" aria-pressed="false">Posters</button><button type="button" data-view="released" aria-pressed="false">Released</button></div>
+<div class="acts"><span class="say" id="sync">Loading saved positions…</span><button type="button" id="undo" disabled>Undo</button><button type="button" class="go" id="add" aria-expanded="false" aria-controls="addbar">Add A Voyager</button></div>
+</header>
+<div id="addbar" hidden><form id="addf">
+  <input id="aname" maxlength="24" placeholder="Voyager Name" aria-label="New Voyager name">
+  <select id="acls" aria-label="Class"></select>
+  <button type="submit" class="go">Add</button>
+</form></div>
+<main class="wrap">
+<div data-in="board">
+ <div class="tl"><div id="ylab"></div><div class="scroll"><div id="board" aria-label="Release board"></div></div></div>
+ <section class="panel" id="pick" aria-label="Selected Voyager"></section>
+ <div class="two">
+ <section class="panel" id="list"><div class="hd"><h2>Release Order</h2><div class="legend" id="legend"></div><div class="end"><button type="button" class="sm" id="copy">Copy Schedule</button><button type="button" class="sm" id="reset">Reset To Starting Layout</button></div></div>
+ <div class="tw"><table><thead><tr><th>Voyager</th><th>Class</th><th>Release</th><th>Readiness</th><th>Notes</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <p class="status" id="status" role="status"></p></section>
+ <section class="panel" id="plan"><div class="hd"><h2>Plan Sheet</h2><select id="plan-select" aria-label="Voyager"></select><button type="button" class="sm" id="prev">Previous</button><button type="button" class="sm" id="next">Next</button>
+ <div class="end"><button type="button" class="sm" id="plan-copy">Copy</button><button type="button" class="sm" id="plan-send" hidden>Send To Claude</button><button type="button" id="plan-save" class="sm go">Save</button></div></div>
+ <fieldset id="plan-fields" aria-label="Plan"></fieldset>
+ <p class="status" id="plan-status" role="status"></p></section>
+ </div>
+</div>
+<div data-in="posters" hidden><div class="pscroll"><div id="posters" aria-label="Upcoming Voyagers"></div></div></div>
+<div data-in="released" hidden>
+<section class="rel"><h2>Dec 15 To 17, 2026</h2><p class="note">All seven are on DEV. Sharkbite, Geyser, Coupler and Hawser reached LIVE with Patch 0.16 (Dec 21). Stowaway, Torque and Klaxon stay on DEV until after the Delta Cup ends on Mar 20.</p><div class="cards">
+<article class="panel rc"><div class="im"><img src="../art/splash/sharkbite.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Sharkbite</h3><p class=w>The Repo Shark</p><p>Fighter / Assassin · Drifter</p><p>PR 921</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/geyser.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Geyser</h3><p class=w>The Ice Moon</p><p>Engage / Warden · Drifter</p><p>PR 895, 896</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/coupler.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Coupler</h3><p class=w>The Freight Link</p><p>Engage / Tank · Halcyon</p><p>PR 895, 896</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/hawser.jpg" alt="" loading="lazy"><span class="tag2 live">Patch 0.16</span></div><div class="in"><h3>Hawser</h3><p class=w>The Mooring Rigger</p><p>Fighter / Warden · Halcyon</p><p>PR 895, 896</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/stowaway.jpg" alt="" loading="lazy"><span class="tag2 hold">After The Delta Cup</span></div><div class="in"><h3>Stowaway</h3><p class=w>The Hidden Passenger</p><p>Assassin · Drifter</p><p>PR 628</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/torque.jpg" alt="" loading="lazy"><span class="tag2 hold">After The Delta Cup</span></div><div class="in"><h3>Torque</h3><p class=w>The Drill Rig</p><p>Fighter / Tank · Kestrel</p><p>PR 628</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/klaxon.jpg" alt="" loading="lazy"><span class="tag2 hold">After The Delta Cup</span></div><div class="in"><h3>Klaxon</h3><p class=w>The Alarm</p><p>Engage / Tank · Kestrel</p><p>PR 628</p></div></article>
+</div></section>
+<section class="rel"><h2>Dec 6, 2026</h2><p class="note">These seven are on DEV and LIVE (promoted to main Dec 8, PR 706, protocol 106). Bonds were redone on Dec 14 to follow the lore (PR 879): 65 on DEV, 60 on LIVE. Healing and shield cuts never stack: only the strongest applies.</p><div class="cards">
+<article class="panel rc"><div class="im"><img src="../art/splash/umbra.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Umbra</h3><p class=w>The Eclipse</p><p>Warden · Drifter</p><p>PR 581</p><p>Rework approved Dec 5</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/kessler.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Kessler</h3><p class=w>The Cascade</p><p>Mage · Kestrel</p><p>PR 581, 592</p><p>Rework approved Dec 5; mana tuned</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/truss.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Truss</h3><p class=w>Field Engineer</p><p>Mage · Halcyon</p><p>PR 584, 597, 598</p><p>Turrets: no camp pulls, 6 m sight, head tracks its target</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/vela.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Vela</h3><p class=w>Solar-wind Gunner</p><p>Marksman · Halcyon</p><p>PR 583</p><p>Passive Trade Wind</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/roche.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Roche</h3><p class=w>The Tidal Limit</p><p>Enchanter · Halcyon</p><p>PR 586, 600</p><p>Buffed Dec 6: Tidal Tithe 25%, Fracture Line 80 base</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/payload.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Payload</h3><p class=w>The Orbital Spotter</p><p>Marksman · Kestrel</p><p>PR 582</p><p>Ult Danger Close</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/drogue.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Drogue</h3><p class=w>The Drop-Pod Jumper</p><p>Assassin · Drifter</p><p>PR 582, 599</p><p>Bots no longer dive to their deaths with Drop and Ripcord</p></div></article>
+</div></section>
+<section class="rel"><h2>Dec 1 To 2, 2026</h2><p class="note">These five are on DEV and LIVE. The bonds listed are the first set, replaced by the lore bonds on Dec 14. Win rates are the Dec 2 snapshot; current ones are on the Voyager And Item Review tab. PR 424 also added three bonds between existing Voyagers: Junk Mail (Goobler and Beepis), First Contact (Astronaut and Beepis) and Home Team (Astronaut and Goobler).</p><div class="cards">
+<article class="panel rc"><div class="im"><img src="../art/splash/strafe.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Strafe</h3><p class=w>Marksman</p><p>New (Kit A), PR 408</p><p>First bonds: Paid Escort (Keel), Pinned For The Kill (Monolith). PR 426</p><p>Bot games: 30% (135 games)</p><p>Weak in bot games. Ryan chose to leave her as is and watch real players.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/zerus.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Zerus</h3><p class=w>Mage</p><p>New, shapeshifting mage</p><p>First bonds: Dust Wranglers (Goobler), Sample Jar (Astronaut), Skimmer Run (Beepis). PR 424</p><p>Bot games: 47% (17 decided games)</p><p>Max mana 400.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/epoch.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Epoch</h3><p class=w>Mage</p><p>Redesign of T-Minus</p><p>First bonds: On The Count (Capcom), Calendar And Clock (Solstice). PR 428</p><p>Bot games: 57% (21 games)</p><p>The Master Clock.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/summit.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Summit</h3><p class=w>Engage</p><p>Redesign of Apogee, PR 401</p><p>First bonds: Beacon (Capcom), First Footprints (Astronaut)</p><p>Bot games: 58%</p><p>The Highpoint Surveyor.</p></div></article>
+<article class="panel rc"><div class="im"><img src="../art/splash/bivouac.jpg" alt="" loading="lazy"><span class="tag2 live">LIVE</span></div><div class="in"><h3>Bivouac</h3><p class=w>Tank</p><p>Redesign of Hab</p><p>First bonds: Base Camp (Capcom), Patch Kit (Drydock), First Night (Astronaut)</p><p>Bot games: Not run yet</p><p>The Shelter Specialist.</p></div></article>
+</div></section>
+</div>
+</main>
+<script src="../bridge.js"></script>
+<script>
+{
+const CLS={Marksman:"#e2452b",Fighter:"#d98a00",Mage:"#7b4fe0",Assassin:"#c2338a",Tank:"#2f7d4f",Engage:"#1f8fbf",Warden:"#5a6b8c",Enchanter:"#1aa39a",
+ // design classes of the New Voyager form
+ Skirmisher:"#e8b84a",Juggernaut:"#7f9f3a",Siegebreaker:"#b06a3b",Battlemage:"#a86be8",Artillery:"#4f6fe0",Summoner:"#3fa86f",Controller:"#5aa9d6",Catcher:"#d9688a"};
+const START=Date.UTC(2026,11,1),END=Date.UTC(2027,11,31),DAY=864e5,SPAN=(END-START)/DAY;
+const BANDS=["Idea","Kit Sketched","Design PDF","Approved","Ready To Build"];
+const d=(y,m,dd)=>(Date.UTC(y,m-1,dd)-START)/DAY;
+const SEED=[].map(r=>({id:r[0],name:r[1],cls:r[2],x:r[3],y:r[4],note:r[5]}));
+// Roster sketch 7 Dec (Ryan: 4 Fighters, 2 Assassins, 5 Engage). Dates are placeholders; drag to plan.
+const SKETCH_20261207=[{"id": "sapper", "name": "Sapper", "cls": "Fighter", "cls2": "Assassin", "x": 135, "y": 85, "note": "Built, on Voyager Test since 15 Dec: siege and split-push. Drifter. Needs bonds, sims and Ryan's go"}, {"id": "gemini", "name": "Gemini", "cls": "Fighter", "cls2": "Marksman", "x": 95, "y": 97, "note": "Built, on Voyager Test since 15 Dec: melee/ranged form swap. Home. Needs bonds, sims and Ryan's go"}, {"id": "airlock", "name": "Airlock", "cls": "Assassin", "cls2": "Engage", "x": 115, "y": 89, "note": "Built, on Voyager Test since 15 Dec: isolates one target. Kestrel. Needs bonds, sims and Ryan's go"}, {"id": "launchpad", "name": "Launchpad", "cls": "Engage", "cls2": "Enchanter", "x": 105, "y": 93, "note": "Built, on Voyager Test since 15 Dec: launches allies in with him. Home. Needs bonds, sims and Ryan's go"}, {"id": "flyby", "name": "Flyby", "cls": "Engage", "cls2": "Fighter", "x": 145, "y": 81, "note": "Built, on Voyager Test since 15 Dec: kicks a carry into your team. Halcyon. Needs bonds, sims and Ryan's go"}];
+SEED.push(...SKETCH_20261207.map(o=>({...o})));
+const KITS={"apogee": {"title": "Staging", "summary": "A rocket stage that launches out of sight and comes down hard.", "source": "Planned roster (Season 2, Home, April)", "abilities": [["Passive", "Stage Separation", "At 40% health, shed a stage: a shield of 150 (+8% max health) and 20% move speed (90 s cooldown)."], ["Q", "Exhaust Plume", "6 m cone, 60 / 90 / 120 / 150 (+40% NRG), slows 25%."], ["W", "Hot Fire", "A 3 m ring of fire for 3 s, 25 / 35 / 45 / 55 (+15% NRG) per second."], ["E", "Hop", "Leap 5 m, stunning enemies where you land for 0.5 s."], ["R", "Launch", "Rise out of sight, then land 1.5 s later on a circle up to 20 m away, 180 / 270 / 360 (+60% NRG), knocking up 1 s."]], "notes": "Overlap with Drogue: Apogee is the engage; Drogue keeps an escape."}, "payload": {"title": "Painter", "summary": "Calls orbital strikes on painted targets.", "source": "Planned roster (Season 2, Home, May)", "abilities": [["Passive", "Laser Designator", "Every 3rd attack paints the target. Painted targets take a 40 (+30% KIN) strike after 1 s."], ["Q", "Paint", "Mark up to 3 spots within 10 m. Each is struck after 1.25 s for 70 / 105 / 140 / 175 (+60% KIN)."], ["W", "Overwatch", "+30% attack speed for 4 s. Strikes land 0.25 s faster."], ["E", "Evac", "Dash 5 m and drop a 2 m slow zone behind you."], ["R", "Orbital Lance", "After 1.5 s, a 2 m beam from orbit hits one spot for 350 / 500 / 650 (+120% KIN)."]], "notes": "Draft A everywhere except R, which uses Draft B's single telegraphed lance."}, "tminus": {"title": "Countdown", "summary": "A countdown mage: everything goes off at once.", "source": "Planned roster (Season 2, Home, May)", "abilities": [["Passive", "Sync", "Each ability starts or extends a timer on the target. When a timer reaches zero, it detonates for 30 (+15% NRG) per stack."], ["Q", "Ten", "9 m bolt, 70 / 100 / 130 / 160 (+50% NRG), starts a 3 s timer."], ["W", "Five", "A 3 m zone after 0.6 s, 60 / 90 / 120 / 150 (+40% NRG). Adds 1 s and a stack to every timer inside."], ["E", "Scrub", "Blink 5 m."], ["R", "Liftoff", "After 1 s, every timer on every enemy within 15 m detonates at double strength."]], "notes": ""}, "drogue": {"title": "Orbital Drop", "summary": "A drop pod that lands on one target out of nowhere.", "source": "Planned roster (Season 2, Home, May)", "abilities": [["Passive", "High Orbit", "After 6 s out of combat, your next ability has double range."], ["Q", "Pod Spike", "3 m strike, 70 / 105 / 140 / 175 (+70% KIN). Hits twice from behind the target."], ["W", "Chaff", "Become unseen for 1.5 s. Your next attack slows 40%."], ["E", "Cut Away", "Remove slows and dash 4 m."], ["R", "Drop", "After 1.25 s out of sight, land on an enemy Voyager within 18 m (they see a warning ring) for 200 / 300 / 400 (+100% KIN)."]], "notes": "E from Draft B so Drogue has an escape while Apogee keeps the engage."}, "hab": {"title": "Dome", "summary": "An inflatable habitat that shelters the team.", "source": "Planned roster (Season 2, Home, June)", "abilities": [["Passive", "Pressurized", "Take 15% less damage while above 70% health."], ["Q", "Burst Seal", "6 m line, 60 / 90 / 120 / 150 (+40% NRG), slows 30%."], ["W", "Patch", "Shield 100 / 140 / 180 / 220 (+40% NRG)."], ["E", "Bounce", "Hop 5 m, knocking up enemies where you land for 0.5 s."], ["R", "Inflate", "A 5 m dome for 5 s. Allies inside take 30% less damage. The dome has 600 / 900 / 1200 health and pops with a 1 s knockback when broken."]], "notes": ""}, "vela": {"title": "Sails", "summary": "A sail-rigged long-range gunner who rides the solar wind.", "source": "Planned roster (Season 4, Halcyon, November)", "abilities": [["Passive", "Tailwind", "+1% move speed for each 10% bonus attack speed."], ["Q", "Sail Shot", "Piercing line, 70 / 110 / 150 / 190 (+80% KIN)."], ["W", "Unfurl", "+40% move speed, fading over 2 s."], ["E", "Tack", "Dash 3 m."], ["R", "Solar Sail", "For 6 s, attacks gain 2 m range and each hit grants 5% move speed (stacks)."]], "notes": ""}, "roche": {"title": "The Tidal Limit", "summary": "Moon and tide. The Roche limit is where a planet's gravity tears a moon apart into rings.", "source": "Anti-heal / shield-break design PDF v2 (shelved 30 Nov)", "abilities": [["Passive", "Tidal Tithe", "Enemy Voyagers within 6 m lose 20% of the healing (regen included) and shielding they receive. Stolen healing goes to the lowest-health ally near Roche as healing; stolen shielding becomes a shield on that ally (2.5 s). Everything stolen also fills a Tidal Mass bank (max 150, drains 10/s after 4 s out of combat)."], ["Q", "Fracture Line", "Line skillshot (11 m). 70 (+50% NRG) energy damage to the first enemy; double damage against shields. Wounds the target (40% less healing, 3 s). Range 11 m line. Cooldown 8 s. Mana 50."], ["W", "Turn the Tide", "Target ally or self. Removes stuns, roots, slows and silences, then shields for 60 (+40% NRG) plus the full Tidal Mass bank for 2.5 s. Empties the bank. Range 7 m. Cooldown 13 s. Mana 60."], ["E", "Tidal Lock", "Tether an enemy Voyager for 2.5 s (breaks past 8 m). Their shield drains 35% per second and the drained amount becomes a shield on Roche. If it lasts the full time, they are slowed 30% for 1.5 s. Range 6 m cast, 8 m leash. Cooldown 14 s. Mana 55."], ["R", "Roche Limit", "A 7 m zone around Roche for 5 s. On cast, enemy shields inside shatter, up to 250 (+80% NRG). While it lasts, Tidal Tithe steals 50% inside the zone, and each ally is cleansed the first time they enter. Range 7 m radius. Cooldown 100 s. Mana 120."]], "notes": "One of three kit options for the same slot (Roche, Umbra, Kessler)."}, "umbra": {"title": "The Eclipse", "summary": "Solar eclipse. The shadow that blocks the light and the corona that blazes around it.", "source": "Anti-heal / shield-break design PDF v2 (shelved 30 Nov)", "abilities": [["Passive", "Penumbra", "Enemy Voyagers within 5 m lose 15% of the healing (regen included) and shielding they receive; Umbra keeps it as a shield (max 200 + 10% bonus health, decays after 4 s). While that shield holds, allies within 4 m take 10% less damage."], ["Q", "Corona Snap", "Short cone (4 m). 60 (+6% bonus health) kinetic damage; double damage against shields. Wounds everyone hit (40% less healing, 3 s). Range 4 m cone. Cooldown 7 s. Mana 40."], ["W", "Totality", "Spends Umbra's stolen shield: cleanses every ally within 4 m (stuns, roots, slows, silences) and splits the spent shield evenly between them for 3 s. Minimum 50 (+5% bonus health) shared if the shield is empty. Range 4 m radius. Cooldown 15 s. Mana 60."], ["E", "Eclipse Step", "Dash to a unit. Enemy: 0.5 s knock-up and Umbra takes half their current shield. Ally: removes their slows and places Umbra between them and the nearest enemy. Range 7 m. Cooldown 13 s. Mana 50."], ["R", "Full Eclipse", "A 6 m dark dome for 4 s centered on Umbra. Enemies inside receive no healing (regen included) or shielding: Umbra takes 100% of it as Penumbra shield (cap still applies). Allies are cleansed the first time they enter. Range 6 m radius. Cooldown 110 s. Mana 100."]], "notes": "One of three kit options for the same slot (Roche, Umbra, Kessler)."}, "kessler": {"title": "The Cascade", "summary": "Kessler syndrome: one orbital collision sets off a debris chain reaction.", "source": "Anti-heal / shield-break design PDF v2 (shelved 30 Nov)", "abilities": [["Passive", "Cascade", "Kessler's abilities that hit a shielded enemy also shatter 30% of that shield and add a scrap shard (max 4, lasts 8 s). Each shard adds +10 damage to Kessler's next ability hit; E spends them for shields."], ["Q", "Shrapnel Burst", "Ground-targeted circle (2 m) after a 0.4 s delay. 80 (+60% NRG) energy damage; 150% against shields. Wounds everyone hit (40% less healing, 3 s). Range 9 m, 2 m radius. Cooldown 7 s. Mana 55."], ["W", "Debris Field", "A 2.5 m zone for 3 s. 20 (+15% NRG) energy damage per second. Enemies inside lose 40% of the healing (regen included) and shielding they receive; it splashes onto allies inside as healing or shield. Range 8 m, 2.5 m radius. Cooldown 14 s. Mana 70."], ["E", "Clear Orbit", "Send the scrap shards to an ally or self: cleanses stuns, roots, slows and silences, then shields for 40 + 20 per shard spent (+20% NRG) for 2.5 s. Range 7 m. Cooldown 12 s. Mana 60."], ["R", "Kessler Syndrome", "Fires a cascade at an enemy that bounces to up to 5 enemies within 5 m of each hit. 150 (+70% NRG) energy damage per hit, applied to shields first. Each shield it breaks adds one more bounce (max 8). Enemies hit can't gain shields for 3 s. Range 10 m, 5 m bounce. Cooldown 90 s. Mana 120."]], "notes": "One of three kit options for the same slot (Roche, Umbra, Kessler)."}, "strafe": {"title": "The Double Tap", "summary": "Dual burst-fire SMG kiting hyper carry; attacks alternate Right and Left guns.", "source": "Strafe design PDF v2, Kit A (approved 1 Dec)", "abilities": [["Passive", "Twin Rhythm + Tally", "Right shots: +15% AD bonus damage. Left shots: -6% Kinetic Resist for 4 s, up to 5 stacks. Tally (permanent): hit a Voyager within 1 s after Slide Step (once per 4 s), takedowns give 3. Per Tally +0.6 AD, +0.4% AS, cap 120. At 60 Tally, Right shots add 4% max HP true damage."], ["Q", "Slide Step", "Dash 2.8 m; next attack within 3 s fires both guns (+30% AD). CD 5 to 3 s. Mana 25."], ["W", "Hot Mags", "5 s: +30 to 70% AS, no slow while attacking on the move; each hit cuts Slide Step CD by 0.5 s. CD 14 to 10 s. Mana 40."], ["E", "Pin Down", "60 (+35/rank) +50% bonus AD kinetic, knockback 2.5 m; wall hit stuns 1.25 s and gives 1 Tally. CD 13 to 9 s. Mana 50."], ["R", "Overclock", "10/12/14 s: both guns every attack, +35/55/75 AD, +20% MS, Slide Step CD halved and grants 1 s camouflage. CD 90/80/70 s. Mana 100."]], "notes": "Base stats: 570 HP, 53 AD, 0.70 AS, 4.2 range. Build on hold."}};
+const SHEETS={truss:"https://claude.ai/artifact/5j5NMuWUhTGUDLgh8PYsYQ",payload:"https://claude.ai/artifact/K67XrrwFBUPD428FPoxbS9",drogue:"https://claude.ai/artifact/8Q7e3Cg5D5q5oAyRnubztg",roche:"https://claude.ai/artifact/GFF41WUKAQ1NyV5gjRfQTb",umbra:"https://claude.ai/artifact/WJCk3Pp8mBoXgaCDZngrrD",kessler:"https://claude.ai/artifact/SYWUa4o1uQJXk9ho9Hu8Xk",vela:"https://claude.ai/artifact/9Z6sXd5HbQS7rvNHXphyoh"};
+KITS.truss={title:"Field engineer",summary:"A small round worker drone that builds turrets, walls and mines, then fights stronger inside them.",source:"Design PDF v2 (5 Dec) with Ryan's answers",abilities:[["Passive","Dug In","Gains bonus max health and NRG for each own construct within 6 m, up to 4 stacks (mines don't count; Keystone counts as 2)."],["Q","Arc Turret","Build a turret that pulses on landing, then zaps an enemy every second for 12 s. Max 2. Minions deal half damage to it."],["W","Blast Wall","A 5 m wall for 4 s that damages and pushes on rise, then blocks walking, dashes and shots for everyone, allies included."],["E","Tripwire","A hidden mine (1 s arm, 2 charges, max 3) that blasts and slows enemy Voyagers."],["R","Keystone","A pylon that slams down, then powers a 7 m field for 8 s: enemies slowed, Truss's constructs can't be damaged, turrets fire twice as fast."]],notes:"All damage cut about 20% in v2 (level 18 combo about 1,630)."};
+Object.assign(KITS,{"torque": {"title": "The Drill Rig", "summary": "Juggernaut with no dash or blink; wins by walking through crowd control.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Kestrel", "abilities": [["Passive", "Flywheel", "Part of the damage he takes spins up a flywheel; his next ability releases it as bonus damage."], ["Q", "Spanner Swing", "Wide 150 degree swing that slows."], ["W", "Clutch", "2 s unstoppable with damage reduction; faster when walking at enemy Voyagers."], ["E", "Lug Wrench", "Grabs one adjacent enemy and drags them behind him (no dash)."], ["R", "Redline", "For several seconds he ignores slows and roots, the flywheel cap doubles and every attack releases a shockwave."]], "notes": "Look: Squat mining mech with a flywheel spinning on its back and a giant spanner. Built from the design PDF."}, "hawser": {"title": "The Mooring Rigger", "summary": "First mid-range (4 to 5 m) Fighter, with skill expression from landing tip hits.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Halcyon", "abilities": [["Passive", "Tip Weight", "Hits with the outer 1 m of the cable deal bonus damage and heal a little."], ["Q", "Whipcrack", "4.5 m arc lash; tip hits slow."], ["W", "Snag", "Cable skillshot; recast to yank the enemy in or pull yourself to them."], ["E", "Belay", "Anchors the cable for 3 s: can't be displaced, takes less damage, attacks become wide sweeps."], ["R", "Hard Over", "Swings up to two hooked enemies around and slings them in a chosen direction, stunning on landing."]], "notes": "Look: Tall dock rigger in a hard suit, thick braided cable with a weighted head coiled over one shoulder. Built from the design PDF."}, "sapper": {"title": "The Demolitionist", "summary": "First siege and split-push Fighter: pressures towers in side lanes and punishes stacked fights with delayed blasts.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Drifter", "abilities": [["Passive", "Sticky Charges", "Every 3rd hit sticks a charge that blows 2 s later; extra damage to structures."], ["Q", "Shaped Charge", "Plant a charge; recast to blow it in a forward cone."], ["W", "Blast Jump", "Blows a charge under himself to leap about 5 m (his only mobility)."], ["E", "Det Cord", "Lays a cord line that slows enemies crossing it; recast detonates the whole line."], ["R", "Controlled Demolition", "Big charge on a Voyager or structure that explodes after 3 s for heavy damage; ally hits shorten the timer."]], "notes": "Look: Lanky miner in a blast suit, bandolier of charges, breaching hammer with a plunger grip. Built from the design PDF."}, "gemini": {"title": "The Twin Capsule", "summary": "First form-swap Fighter (Solstice's stance is a Mage kit); adapts range to the matchup.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Home", "abilities": [["Passive", "Handoff", "Swapping forms empowers the next attack (Near: cleave and heal; Far: slow)."], ["Q", "Splitter", "Near lunges 3 m to stab; Far fires an 8 m bolt."], ["W", "Rendezvous", "Near gives a shield; Far hops back 3 m."], ["E", "Crossover", "Swaps between Near (melee, tankier) and Far (4.5 m range) on a short cooldown."], ["R", "Undock", "Splits into both halves for about 6 s, one firing from range while the other fights; recast to rejoin at either."]], "notes": "Look: Two-seat capsule suit with a split lance: one half a short blade, the other a launcher. Built from the design PDF."}, "stowaway": {"title": "The Hidden Passenger", "summary": "First ambush Assassin that hides in minion waves instead of brush; clearing the wave is the counterplay.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Drifter", "abilities": [["Passive", "Free Ride", "While riding a minion she slowly heals, and her first strike after leaving it crits."], ["Q", "Gut Hook", "Quick two-hit stab; the second hit deals more to slowed targets."], ["W", "Stow", "Dives into a nearby minion (either team) and rides hidden inside it for up to 6 s; if the minion dies she pops out briefly stunned."], ["E", "Jump Ship", "Leaps out of her minion up to 5 m onto a target and silences it briefly."], ["R", "Breakout", "Marks one visible enemy Voyager; for 8 s she can burst out of any minion near it straight onto it. Takedowns refresh it."]], "notes": "Look: Small hooded scavenger in a patchwork suit, mag-grip gloves, twin hook knives. Built from the design PDF."}, "airlock": {"title": "The Cold Door", "summary": "First isolation Assassin: separates one target from its team rather than diving past the front line.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Kestrel", "abilities": [["Passive", "Cut Off", "Bonus damage to enemies with no ally within 5 m."], ["Q", "Pressure Cut", "4 m line slash; cut-off targets are slowed."], ["W", "Overpressure", "A blast that shoves every enemy near its target away, leaving the target alone."], ["E", "Decompress", "Dashes through a target and drags it 2 m along."], ["R", "Outer Door", "Seals Airlock and one enemy in a small ring for about 4 s; nothing enters or leaves, including ally abilities."]], "notes": "Look: Stark white station security android, a pressure door ring on its back, hissing vacuum blades on the forearms. Built from the design PDF."}, "launchpad": {"title": "The Pad Crew", "summary": "First Engage that throws the team in with him instead of going alone.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Home", "abilities": [["Passive", "Clear the Pad", "Allies landing from his launches take less damage for 2 s."], ["Q", "Flame Trench", "Cone blast of exhaust that slows."], ["W", "Pad Down", "Drops a pad for 8 s; allies who step on it can launch about 8 m toward enemies."], ["E", "Ignition", "Blasts off about 7 m and knocks up where he lands."], ["R", "Go for Launch", "After a short channel he and every ally within 5 m launch together to a zone about 15 m away, knocking up on landing."]], "notes": "Look: Wide, low launch platform mech on hydraulic legs, a tower arm and flame vents. Built from the design PDF."}, "klaxon": {"title": "The Alarm", "summary": "First taunt-centered Engage (Parsec's Bulwark is the only taunt today); forces carries to swing at him.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Kestrel", "abilities": [["Passive", "Drawn Fire", "Enemy Voyagers he taunts take more damage from his allies."], ["Q", "Siren Pulse", "Line sound wave that slows."], ["W", "Red Light", "Braces for 2 s with heavy damage reduction."], ["E", "All Hands", "Short charge that taunts the first Voyager hit."], ["R", "Red Alert", "After a short windup, taunts every enemy Voyager nearby and gains Kinetic Resist per Voyager taunted."]], "notes": "Look: Hulking station alarm robot, rotating red beacon head and loudspeaker horns. Built from the design PDF."}, "geyser": {"title": "The Ice Moon", "summary": "First Engage built on delayed knock-up zones instead of a dash; steam pressure, not ice slows (no overlap with Rime or Comet).", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Drifter", "abilities": [["Passive", "Thin Crust", "His abilities crack the ground; cracks erupt shortly after to knock up."], ["Q", "Crackline", "8 m line crack that erupts a moment later."], ["W", "Steam Mantle", "Shield that scalds nearby enemies."], ["E", "Blowhole", "Rides a steam jet straight up (briefly untargetable) and lands up to 4 m away."], ["R", "Cryovolcano", "A large zone erupts in three expanding rings, each one knocking up."]], "notes": "Look: Ice moon crawler with a cracked frost plated shell and steam jets venting from fissures on its back. Built from the design PDF."}, "coupler": {"title": "The Freight Link", "summary": "First Engage whose crowd control spreads across a group through links.", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Halcyon", "abilities": [["Passive", "Slack", "Linked enemies share part of any crowd control that hits one of them."], ["Q", "Hitch Chain", "Skillshot that links the first Voyager hit to the nearest other enemy."], ["W", "Buffer", "Shield that grows for each linked enemy nearby."], ["E", "Drawbar", "Dashes to a linked enemy and yanks its links together."], ["R", "Runaway Train", "Links himself to up to 3 nearby enemies and drives forward dragging them, then stuns at the end."]], "notes": "Look: Armored freight tug mech with heavy coupling claws and chains looped across its frame. Built from the design PDF."}, "flyby": {"title": "The Gravity Assist", "summary": "First Engage that kicks a target back into its own team (Perihelion's swing only moves herself).", "source": "Roster sketch 7 Dec (one-line ideas, no numbers yet). Faction Halcyon", "abilities": [["Passive", "Gravity Assist", "Each dash past an enemy grants a burst of move speed."], ["Q", "Close Pass", "Dashes through a target, slowing it."], ["W", "Delta-V", "Short burst of move speed and attack speed."], ["E", "Retroburn", "Back-flips about 4 m with a small shield."], ["R", "Escape Velocity", "Loops around one enemy Voyager and kicks it the way Flyby came, into Flyby's team; enemies it hits are stunned."]], "notes": "Look: Sleek winged probe suit with orbital ring thrusters circling the waist. Built from the design PDF."}});
+for(const o of SKETCH_20261207)SHEETS[o.id]="https://claude.ai/artifact/8qMsHcZ6mj82271JCvG4vG";
+if(KITS.payload){KITS.payload.source="Design PDF v2 (4 Dec); approved for building 5 Dec. Faction Kestrel";KITS.payload.notes="v2: Paint is 3 recasts in 4 s, Evac slows 30% for 2 s, Lance range 25 m."}
+if(KITS.drogue){KITS.drogue.source="Design PDF v2 (4 Dec); approved for building 5 Dec. Faction Drifter; W Radar Blackout, E Ripcord";KITS.drogue.notes="v2: High Orbit excludes Drop, Pod Spike is a 3 m line, Chaff slow 1.5 s."}
+const NOTES_20261206={roche:"Anti-heal option, shelved 30 Nov. PDF v2. Sheet has 3 open questions",umbra:"Anti-heal option, shelved 30 Nov. PDF v2. Sheet has 3 open questions",kessler:"Anti-heal option, shelved 30 Nov. PDF v2. Sheet has 3 open questions",payload:"Design PDF v2 done 4 Dec, kit questions answered. Build waits for Ryan's go",drogue:"Design PDF v2 done 4 Dec, kit questions answered. Build waits for Ryan's go",vela:"Season 4 roster sketch only, no design PDF yet"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=x=>new Date(START+Math.round(x)*DAY).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+const band=y=>BANDS[Math.min(4,Math.floor(y/20))];
+let list=SEED.map(o=>({...o})),hist=[],db=null,ref=null,saveT=null,lastJson="";
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const RELEASED=new Set(["strafe","apogee","tminus","hab","summit","epoch","bivouac","zerus","payload","drogue","truss","umbra","kessler","vela","roche","sharkbite","geyser","coupler","hawser","stowaway","torque","klaxon"]);
+function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,64),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),...(o.plan&&typeof o.plan==="object"?{plan:Object.fromEntries([...fields.map(([key])=>key),"updated"].filter(key=>typeof o.plan[key]==="string").map(key=>[key,o.plan[key]]))}:{}),prop:!!o.prop,cls2:String(o.cls2||""),timing:String(o.timing||""),scrap:!!o.scrap,note:String(o.note||"").slice(0,120)})):null}
+$("acls").innerHTML=Object.keys(CLS).map(k=>`<option>${k}</option>`).join("");
+const B=$("board"),P=$("posters"),W=264,ROW=58,TOP=30;
+const CUP=[d(2027,3,12),d(2027,3,21)],AFTER_CUP=d(2027,3,22),early=o=>!o.scrap&&o.x<CUP[1];
+const ART=new Set(["gemini","launchpad","airlock","sapper","flyby"]),FOCUS={gemini:"53%",launchpad:"52%",airlock:"49%",sapper:"44%"};
+const NOW=clamp((Date.now()-START)/DAY,0,SPAN),day=x=>fmt(x).replace(/, 2026|, 2027/,""),both=o=>o.cls+(o.cls2?" / "+o.cls2:"");
+const MONTHS=Array.from({length:13},(_,m)=>[(Date.UTC(2026,11+m,1)-START)/DAY,new Date(Date.UTC(2026,11+m,1)).toLocaleDateString("en-US",{month:"short",...(m===1?{year:"numeric"}:{}),timeZone:"UTC"})]);
+const face=(o,cls="")=>ART.has(o.id)?`<img class="pic ${cls}" src="art/${o.id}.webp" alt="" draggable="false">`:`<span class="pic none ${cls}" style="--k:${CLS[o.cls]}">${esc(o.name.charAt(0))}</span>`;
+const lane=o=>Math.min(4,Math.floor(o.y/20));
+let selected="",view="board",lanes=[];
+// Cards start at their date. Ones that would overlap move down a row, and a lane is as tall as its rows.
+function layout(){
+ const wide=B.clientWidth||880,at=new Map();let y=TOP;lanes=[];
+ for(let i=4;i>=0;i--){const ends=[];
+  for(const o of list.filter(o=>!o.scrap&&lane(o)===i).sort((a,b)=>a.x-b.x)){const x=o.x/SPAN*wide,flip=x+W>wide,left=flip?x-W:x;let row=ends.findIndex(e=>e<=left);if(row<0)row=ends.length;ends[row]=left+W+8;at.set(o,{left,top:y+6+row*ROW,flip})}
+  const h=Math.max(44,ends.length*ROW+6);lanes.push({i,y,h,n:ends.length});y+=h+4}
+ list.filter(o=>o.scrap).forEach((o,i)=>at.set(o,{left:8+i*158,top:y+6}));
+ return{at,end:y-4,high:y+52}}
+// A drop keeps the readiness % unless it lands in another lane, then takes that lane's middle.
+function yAt(py,y){const l=lanes.find(l=>py<l.y+l.h+4)||lanes[4];return l.i===Math.min(4,Math.floor(y/20))?y:l.i*20+10}
+function renderBoard(){const L=layout();B.style.height=L.high+"px";
+ $("ylab").innerHTML=lanes.map(l=>`<span class="${l.n?"on":""}" style="top:${l.y+12}px">${BANDS[l.i]}</span>`).join("")+`<span class="out" style="top:${L.end+19}px">To Be Scrapped</span>`;
+ const X=v=>v/SPAN*100+"%",tall=`top:${TOP}px;height:${L.end-TOP}px`;
+ B.innerHTML=lanes.map(l=>`<div class="lane" data-lane="${l.i}" style="top:${l.y}px;height:${l.h}px"></div>`).join("")+MONTHS.map(([x,t])=>`<div class="mcol" style="left:${X(x)}"><b>${t}</b></div>`).join("")
+ +`<div class="cup" style="left:${X(CUP[0])};width:${X(CUP[1]-CUP[0])};${tall}"><span>Delta Cup, Mar 12 To 20</span></div><div class="now" style="left:${X(NOW)};${tall}"><span>Today</span></div>`
+ +`<div class="tray">${list.some(o=>o.scrap)?"Drag back up to restore":"Drop a Voyager here to scrap it"}</div>`
+ +list.map(o=>{const p=L.at.get(o);return`<div class="tag${o.prop?" prop":""}${o.scrap?" scrap":""}${p.flip?" flip":""}${early(o)?" warn":""}" tabindex="0" role="button" aria-current="${o.id===selected}" aria-label="${esc(o.name)}: ${o.scrap?"to be scrapped":esc(fmt(o.x))+", "+esc(band(o.y))+(early(o)?", before the Delta Cup ends":"")}" data-id="${esc(o.id)}" style="--c:${early(o)?"var(--amber)":CLS[o.cls]};left:${p.left}px;top:${p.top}px">${face(o)}<span class="who"><b>${esc(o.name)}</b><small>${early(o)?"Before The Cup Ends":esc(both(o))}</small></span><span class="dt">${esc(day(o.x))}</span></div>`}).join("")}
+function renderPick(){const o=list.find(v=>v.id===selected),box=$("pick");box.hidden=!o;if(!o)return;
+ const kit=Object.hasOwn(KITS,o.id)?KITS[o.id]:{},iso=x=>new Date(START+x*DAY).toISOString().slice(0,10),shown=[o.id,o.name,o.cls,o.cls2].join("|");
+ // Same Voyager as before: update the fields where they are, so typing, focus and a press in progress survive.
+ if(box.dataset.shown!==shown){box.dataset.shown=shown;box.dataset.id=o.id;box.style.setProperty("--k",CLS[o.cls]);
+ box.innerHTML=`<div class="art">${ART.has(o.id)?`<img src="art/${o.id}.webp" alt="">`:""}</div><div class="txt"><h2>${esc(o.name)}</h2><p>${esc(both(o))}${kit.title?" · "+esc(kit.title):""}</p>${kit.summary?`<p>${esc(kit.summary)}</p>`:""}<textarea data-note="${esc(o.id)}" maxlength="120" aria-label="Notes for ${esc(o.name)}" placeholder="Notes">${esc(o.note)}</textarea></div>
+ <div class="do"><div class="set"><label><span class="cap">Release Date</span><input type="date" id="pdate" min="${iso(0)}" max="${iso(SPAN)}"></label><label><span class="cap">Readiness</span><select id="pready">${BANDS.map((b,i)=>`<option value="${i}">${b}</option>`).join("")}</select></label></div>
+ <p class="hi" id="pearly" style="font-size:13px;font-weight:600">This date is before the Delta Cup ends on Mar 20.</p>
+ <div class="bt"><button type="button" class="go" data-cup="1">Move After The Cup</button><button type="button" data-kit="${esc(o.id)}">Open Kit</button>${SHEETS[o.id]?`<a class="btn" href="${SHEETS[o.id]}" target="_blank" rel="noopener">Sheet</a>`:""}<button type="button" class="bad" data-scrap="${esc(o.id)}"></button></div></div>`}
+ const date=$("pdate"),note=box.querySelector("textarea");
+ if(!typed)date.value=iso(o.x);if(note!==document.activeElement)note.value=o.note;
+ $("pready").value=lane(o);date.disabled=$("pready").disabled=!!o.scrap;
+ date.parentNode.classList.toggle("warn",early(o));$("pearly").hidden=box.querySelector("[data-cup]").hidden=!early(o);
+ box.querySelector("[data-scrap]").textContent=o.scrap?"Restore":"Scrap"}
+// A date typed by hand changes part by part, so it counts once the field is left or Enter is pressed.
+let typed=false,keyed=false;
+function commitDate(){if(!typed)return false;typed=keyed=false;const o=list.find(v=>v.id===$("pick").dataset.id),x=Math.round((Date.parse($("pdate").value)-START)/DAY);
+ if(o&&x>=0&&x<=SPAN&&x!==o.x){snap();o.x=x;o.prop=false;save()}return true}
+$("pick").addEventListener("keydown",e=>{if(e.target.id!=="pdate")return;if(e.key==="Enter"){if(commitDate())render()}else keyed=true});
+$("pick").addEventListener("focusout",e=>{if(e.target.id==="pdate"){keyed=false;if(commitDate())render()}});
+document.addEventListener("pointerdown",e=>{if(e.target.id!=="pdate"&&commitDate())addEventListener("pointerup",()=>setTimeout(()=>{if(!drag&&!slide)render()}),{once:true})},true);
+// Posters: art first, each one tied by a line to its day on the calendar below.
+let PX=null;
+function renderPosters(){const rows=list.filter(o=>!o.scrap).sort((a,b)=>a.x-b.x),room=P.parentNode.clientWidth;if(!room)return;
+ const w=clamp((room-16*(rows.length-1))/Math.max(1,rows.length),210,300),total=Math.max(room,rows.length*(w+16)-16),high=clamp(innerHeight-72-14-40-184,380,560);
+ PX={w,total,high,rows};P.style.width=total+"px";P.style.height=high+184+"px";
+ P.innerHTML=(rows.length?rows.map((o,i)=>{const kit=Object.hasOwn(KITS,o.id)?KITS[o.id]:{},fact=(o.note.match(/: ([^.]+)\. /)||[])[1]||kit.title||"";return`<div class="poster${early(o)?" warn":""}${o.prop?" prop":""}" tabindex="0" role="button" data-id="${esc(o.id)}" aria-label="${esc(o.name)}, ${esc(fmt(o.x))}, ${esc(band(o.y))}${early(o)?", before the Delta Cup ends":""}" style="left:${i*(w+16)}px;width:${w}px;height:${high}px;--k:${CLS[o.cls]}"><div class="art">${ART.has(o.id)?`<img src="art/${o.id}.webp" alt="" draggable="false" style="object-position:${FOCUS[o.id]||"50%"} 50%">`:esc(o.name.charAt(0))}</div>${early(o)?'<span class="flag">Before The Cup Ends</span>':""}<div class="in"><h2>${esc(o.name)}</h2><p>${esc(both(o))}</p><p>${esc(fact.charAt(0).toUpperCase()+fact.slice(1))}&nbsp;</p><div class="steps">${BANDS.map((_,k)=>`<i class="${k<=lane(o)?"on":""}"></i>`).join("")}</div><div class="ft"><span>${esc(band(o.y))}</span><b>${esc(day(o.x))}</b></div></div></div>`}).join(""):'<p class="empty">No upcoming Voyagers. Add one to start.</p>')
+ +`<svg aria-hidden="true" width="${total}" height="110" style="top:${high}px" fill="none"></svg><div id="paxis" style="top:${high+100}px"><u></u><i class="c" style="left:${CUP[0]/SPAN*100}%;width:${(CUP[1]-CUP[0])/SPAN*100}%"></i><i class="t" style="left:${NOW/SPAN*100}%"></i>${MONTHS.map(([x,t])=>`<b style="left:${x/SPAN*100}%">${t}</b>`).join("")}<em style="left:max(24px,${NOW/SPAN*100}%)">Today</em><em style="left:${(CUP[0]+CUP[1])/2/SPAN*100}%;color:var(--violet)">Delta Cup, Mar 12 To 20</em></div>`;
+ lines()}
+function lines(o,dx=0){P.querySelector("svg").innerHTML=PX.rows.map((v,i)=>{const a=i*(PX.w+16)+PX.w/2+(v===o?dx:0),b=v.x/SPAN*PX.total,c=early(v)?"var(--amber)":"var(--even)";return`<path d="M${a} 0V22L${b} 76V96" stroke="${c}" stroke-width="2"/><circle cx="${b}" cy="102" r="6" fill="${c}"/>`}).join("")}
+let slide=null;
+P.addEventListener("pointerdown",e=>{const t=e.target.closest(".poster");if(!t||slide||e.button)return;const o=list.find(v=>v.id===t.dataset.id);slide={o,t,id:e.pointerId,at:e.clientX,x:o.x,was:JSON.stringify(list),moved:false};t.setPointerCapture(e.pointerId)});
+P.addEventListener("pointermove",e=>{if(!slide||e.pointerId!==slide.id)return;const dx=e.clientX-slide.at;if(!slide.moved&&Math.abs(dx)<5)return;slide.moved=true;const{o,t}=slide;t.classList.add("drag");t.style.transform=`translateX(${dx}px)`;o.x=Math.round(clamp(slide.x+dx/PX.total*SPAN,0,SPAN));o.prop=false;t.querySelector(".ft b").textContent=day(o.x);t.classList.toggle("warn",early(o));lines(o,dx)});
+function drop(e){if(!slide||e.pointerId!==slide.id)return;const{o,moved,was}=slide;slide=null;if(e.type==="pointercancel"){/* the browser took the touch to scroll */if(moved){Object.assign(o,JSON.parse(was).find(v=>v.id===o.id));render()}}else if(!moved){setView("board");selectPlan(o.id);B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus({preventScroll:true})}else{if(JSON.stringify(list)!==was)snap(was);render();save()}drainInbox()}
+P.addEventListener("pointerup",drop);P.addEventListener("pointercancel",drop);
+P.addEventListener("keydown",e=>{const t=e.target.closest(".poster");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(e.key==="Enter"){setView("board");selectPlan(o.id);return}const k={ArrowLeft:-7,ArrowRight:7}[e.key];if(!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k*(e.shiftKey?4:1),0,SPAN);render();save();P.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
+function setView(v){view=v;document.querySelectorAll("#views button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===v));document.querySelectorAll("[data-in]").forEach(x=>x.hidden=x.dataset.in!==v);if(v!=="released")render()}
+$("views").addEventListener("click",e=>{if(e.target.dataset.view)setView(e.target.dataset.view)});
+let sized=0;addEventListener("resize",()=>{clearTimeout(sized);sized=setTimeout(()=>{if(!drag&&!slide&&view!=="released")render()},120)});
+document.addEventListener("error",e=>{if(e.target.matches&&e.target.matches(".rc img"))e.target.remove()},true);
+function render(){
+ $("legend").innerHTML=Object.entries(CLS).filter(([k])=>list.some(o=>o.cls===k)).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("");
+ const rows=list.slice().sort((a,b)=>(Number(!!a.scrap)-Number(!!b.scrap))||(a.x-b.x));
+ $("rows").innerHTML=rows.map(o=>`<tr class="${o.scrap?"scrap":""}"><td><span class="dot" style="background:${CLS[o.cls]}"></span><b>${esc(o.name)}</b></td><td>${esc(both(o))}</td><td class="${early(o)?"hi":""}">${o.scrap?"To Be Scrapped":esc(fmt(o.x))}</td><td>${o.scrap?"":esc(band(o.y))+" ("+Math.round(o.y)+"%)"}</td><td><input data-note="${esc(o.id)}" value="${esc(o.note)}" maxlength="120" aria-label="Notes for ${esc(o.name)}"></td><td><button type="button" class="sm" data-kit="${esc(o.id)}">Kit</button>${SHEETS[o.id]?` <a class="btn sm" href="${SHEETS[o.id]}" target="_blank" rel="noopener">Sheet</a>`:""} <button type="button" class="sm" data-scrap="${esc(o.id)}">${o.scrap?"Restore":"Scrap"}</button> <button type="button" class="sm bad" data-del="${esc(o.id)}">Remove</button></td></tr>`).join("");
+ renderPlan(rows);renderPick();
+ if(view==="posters")renderPosters();else renderBoard();
+ $("undo").disabled=!hist.length;
+}
+function snap(previous=JSON.stringify(list)){hist.push(previous);if(hist.length>50)hist.shift()}
+function save(requireLocal=false){
+ const json=JSON.stringify(list);if(json===lastJson)return;
+ try{localStorage.setItem("voyager-board",json)}catch(e){if(requireLocal)throw e}
+ lastJson=json;
+ if(ref){clearTimeout(saveT);saveT=setTimeout(()=>{ref.set({items:list,updated:new Date().toISOString()}).then(()=>{$("sync").textContent="Saved to your board. Claude can read it too."}).catch(()=>{$("sync").textContent="Couldn't save to the board just now; kept on this device."})},400)}
+}
+let drag=null;
+B.addEventListener("pointerdown",e=>{if(drag)return;const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;const r=B.getBoundingClientRect();snap();drag={o,t,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,dx:e.clientX-r.left-t.offsetLeft,dy:e.clientY-r.top-t.offsetTop,x:o.x,y:o.y,moved:false};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
+B.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;drag.o.prop=false;drag.t.classList.remove("prop","flip");const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||52,ph=r.height-T,py=e.clientY-r.top;
+ drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left-drag.dx)/r.width,0,1)*SPAN);drag.o.y=yAt(py,drag.y)}else{drag.o.x=drag.x;drag.o.y=drag.y}
+ drag.t.classList.toggle("scrap",drag.o.scrap);drag.t.style.left=clamp(e.clientX-r.left-drag.dx,0,r.width)+"px";drag.t.style.top=clamp(py-drag.dy,0,r.height)+"px";
+ let tip=B.querySelector(".tip");if(!tip){tip=document.createElement("div");tip.className="tip";B.appendChild(tip)}
+ tip.textContent=drag.o.scrap?"To Be Scrapped":`${fmt(drag.o.x)} · ${band(drag.o.y)}`;tip.style.left=drag.t.style.left;tip.style.top=drag.t.style.top});
+function end(e){if(!drag||e.pointerId!==drag.pointerId)return;const clicked=!drag.moved&&e.type==="pointerup";const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();if(clicked){selectPlan(id);const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox();return}selected=id;render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
+B.addEventListener("pointerup",end);B.addEventListener("pointercancel",end);B.addEventListener("lostpointercapture",end);
+// iPad Safari: pointer events alone can lose a drag to page scrolling or the long-press menu inside the
+// Design Tools frame, so block the native touch gesture on tags and while a tag is being dragged.
+B.addEventListener("touchstart",e=>{if(e.target.closest(".tag"))e.preventDefault()},{passive:false});
+B.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
+B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&e.key==="Enter"){e.preventDefault();selectPlan(o.id);return}if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);if(k[1])o.y=clamp((Math.min(4,Math.floor(o.y/20))+Math.sign(k[1]))*20+10,10,90);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
+const slots=["Passive","Q","W","E","R"];
+const fields=[
+ ["name","Name"],["cls","Primary Class"],["cls2","Secondary Class"],["timing","Release Timing"],
+ ["summary","Role Summary","long"],
+ ...slots.flatMap(slot=>[[slot+"Name",slot+" Name"],[slot+"Text",slot+" Text","long"]]),
+ ["stats","Base Stats Notes","long"],["lore","Lore Notes","long"],["questions","Open Questions","long"]
+];
+const picker=$("plan-select"), inputs={}, feedback=$("plan-status");
+let dirty=false, pending=false;
+for(const [key,title,kind] of fields){
+ const label=document.createElement("label");
+ label.textContent=title;
+ const input=document.createElement(key==="timing"?"select":kind==="long"?"textarea":"input");
+ if(key==="timing") for(const t of ["Not set","Within The Week","Two Weeks","More Than Two Weeks"])input.add(new Option(t==="Not set"?"Not Set":t,t));
+ if(key==="name")input.maxLength=80;
+ if(kind==="long")label.className=key.endsWith("Text")?"txt":/summary|questions/.test(key)?"full":"long";
+ label.appendChild(input);
+ $("plan-fields").appendChild(label);
+ inputs[key]=input;
+}
+$("plan-fields").oninput=()=>{dirty=true;feedback.textContent=""};
+window.addEventListener("design-bridge-ready",()=>{$("plan-send").hidden=false});
+function renderPlan(rows){
+ const card=rows.find(o=>o.id===selected)||rows[0];
+ const old=selected;
+ selected=card?.id||"";
+ picker.replaceChildren(...rows.map(o=>new Option(o.name+(o.scrap?" (Scrapped)":""),o.id)));
+ picker.value=selected;
+ $("prev").disabled=picker.selectedIndex<=0;
+ $("next").disabled=picker.selectedIndex<0||picker.selectedIndex>=rows.length-1;
+ $("plan-fields").disabled=$("plan-save").disabled=$("plan-copy").disabled=!card;
+ $("plan-send").hidden=!window.sendDesignRequest;
+ $("plan-send").disabled=!card||pending;
+ if(dirty&&card&&old===selected)return;
+ dirty=false;
+ const kit=card&&Object.hasOwn(KITS,card.id)?KITS[card.id]:{};
+ const defaults={name:card?.name,cls:card?.cls,cls2:card?.cls2,timing:card?.timing||"Not set",
+  summary:[kit.title,kit.summary].filter(Boolean).join(": "),questions:kit.notes};
+ for(const [slot,name,description] of kit.abilities||[]){
+  defaults[slot+"Name"]=name;
+  defaults[slot+"Text"]=description;
+ }
+ for(const [key] of fields)inputs[key].value=card?.plan?.[key]??defaults[key]??"";
+}
+function currentPlan(){
+ return Object.fromEntries(fields.map(([key])=>[key,inputs[key].value]));
+}
+function savePlan(){
+ const card=list.find(o=>o.id===selected);
+ if(!card||!dirty)return;
+ snap();
+ card.plan={...currentPlan(),updated:new Date().toISOString()};
+ dirty=false;
+ save();
+ render();
+}
+function selectPlan(id,scroll=false){
+ savePlan();
+ selected=id;
+ render();
+ feedback.textContent="";
+ if(scroll){$("plan").scrollIntoView({block:"start"});picker.focus({preventScroll:true})}
+}
+picker.onchange=()=>selectPlan(picker.value);
+$("prev").onclick=()=>selectPlan(picker.options[picker.selectedIndex-1].value);
+$("next").onclick=()=>selectPlan(picker.options[picker.selectedIndex+1].value);
+$("plan-save").onclick=()=>{savePlan();feedback.textContent="Plan saved."};
+function planText(p){
+ return ["PLANNED VOYAGER: "+p.name,"Release timing: "+p.timing,
+  ...fields.filter(([key])=>key!=="name"&&key!=="timing").map(([key,label])=>label+": "+p[key])].join("\n");
+}
+$("plan-copy").onclick=async()=>{
+ try{await navigator.clipboard.writeText(planText(currentPlan()));feedback.textContent="Plan copied."}
+ catch{feedback.textContent="Clipboard access was blocked."}
+};
+$("plan-send").onclick=async()=>{
+ const p=currentPlan();
+ savePlan();
+ pending=true;$("plan-send").disabled=true;
+ try{feedback.textContent=await window.sendDesignRequest("planned-voyager",p.name,planText(p))}
+ catch(error){feedback.textContent=error.message}
+ finally{pending=false;$("plan-send").disabled=!selected}
+};
+$("undo").addEventListener("click",()=>{const p=hist.pop();if(!p)return;dirty=false;list=JSON.parse(p);render();save()});
+for(const box of [$("rows"),$("pick")])box.addEventListener("change",e=>{const me=list.find(v=>v.id===box.dataset.id);if(e.target.id==="pdate"){typed=true;if(!keyed&&matchMedia("(pointer:fine)").matches&&commitDate())render();return}if(e.target.id==="pready"){snap();me.y=e.target.value*20+10;me.prop=false;render();save();return}
+ const id=e.target.dataset.note;if(!id)return;const o=list.find(v=>v.id===id);if(o){snap();o.note=e.target.value.slice(0,120);render();save()}});
+for(const box of [$("rows"),$("pick")])box.addEventListener("click",e=>{if(e.target.dataset.cup){const o=list.find(v=>v.id===box.dataset.id);snap();o.x=AFTER_CUP;o.prop=false;render();save();return}const kid=e.target.dataset.kit;if(kid){selectPlan(kid,true);return}const sid=e.target.dataset.scrap;if(sid){const o=list.find(v=>v.id===sid);if(o){snap();o.scrap=!o.scrap;render();save();$("status").textContent=o.scrap?`${o.name} moved to To Be Scrapped.`:`${o.name} restored to the board.`}return}const id=e.target.dataset.del;if(!id)return;snap();list=list.filter(v=>v.id!==id);render();save();$("status").textContent="Removed. Undo brings it back."});
+$("addf").addEventListener("submit",e=>{e.preventDefault();const n=$("aname").value.trim();if(!n)return;let id=n.toLowerCase().replace(/[^a-z0-9]+/g,"")||"v";while(list.some(v=>v.id===id))id+="x";snap();list.push({id,name:n.slice(0,24),cls:$("acls").value,x:Math.round(SPAN/2),y:10,note:""});$("aname").value="";selected=id;$("addbar").hidden=true;$("add").setAttribute("aria-expanded",false);if(view!=="board")setView("board");render();save();$("status").textContent=`Added ${n} in the middle of the board. Drag it into place.`});
+$("add").addEventListener("click",()=>{const open=$("addbar").hidden;$("addbar").hidden=!open;$("add").setAttribute("aria-expanded",open);if(open)$("aname").focus()});
+$("reset").addEventListener("click",()=>{snap();list=SEED.map(o=>({...o}));render();save();$("status").textContent="Reset to the starting layout. Undo reverses it."});
+$("copy").addEventListener("click",async()=>{const sc=list.filter(o=>o.scrap);const text=["VOYAGER RELEASE BOARD"].concat(list.filter(o=>!o.scrap).sort((a,b)=>a.x-b.x).map(o=>`${fmt(o.x)} | ${o.name} (${o.cls}) | ${band(o.y)} ${Math.round(o.y)}%${o.note?" | "+o.note:""}`)).concat(sc.length?["","TO BE SCRAPPED"].concat(sc.map(o=>`${o.name} (${o.cls})${o.note?" | "+o.note:""}`)):[]).join("\n");
+ try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Paste it into the project chat."}catch(e){$("status").textContent="Copy was blocked here; the schedule is below the board in the Release Order table."}});
+try{const s=sanitize(JSON.parse(localStorage.getItem("voyager-board")||"null"));if(s)list=s}catch(e){}
+try{if(!localStorage.getItem("voyager-board-mig-20261206")){for(const [id,n] of Object.entries(NOTES_20261206)){const o=list.find(v=>v.id===id);if(o&&(!o.note||/^(Anti-heal option, shelved 30 Nov|Season [24] plan)$/.test(o.note)))o.note=n}if(!list.some(v=>v.id==="truss")&&SEED.some(v=>v.id==="truss"))list.push({...SEED.find(v=>v.id==="truss")});localStorage.setItem("voyager-board",JSON.stringify(list));localStorage.setItem("voyager-board-mig-20261206","1")}}catch(e){}
+const NOTES_20261206B={"roche": "Holds the anti-heal slot. Ult Tidal Rupture, E Tidebind. Design PDF v3 next", "umbra": "Rework approved 5 Dec. Review change applied (W 18 s)", "kessler": "Rework approved 5 Dec. Review change applied (2 ult hits per enemy)", "payload": "Approved 5 Dec, building now. Kestrel; ult Danger Close", "drogue": "Approved 5 Dec, building now. Drifter; W Radar Blackout, E Ripcord", "vela": "Design in progress. Passive Trade Wind", "truss": "v2 5 Dec: drone, he/him. Dug In, lasting turrets, Hot Coils; wall stops first skillshot, blocks allies"};
+try{if(!localStorage.getItem("voyager-board-mig-20261206b")){const L=list;{const old=new Set([...Object.values(NOTES_20261206),"Anti-heal option, shelved 30 Nov","Season 2 plan","Season 4 plan","Construct mage from Ryan's form 5 Dec. v1 PDF reviewed, v2 in progress",""]);for(const [id,n] of Object.entries(NOTES_20261206B)){const o=L.find(v=>v.id===id);if(o&&old.has(o.note||""))o.note=n}const Y0={"payload": [32, 70], "drogue": [30, 70], "umbra": [44, 65], "kessler": [46, 65], "vela": [24, 35]};for(const [id,[a,b]] of Object.entries(Y0)){const o=L.find(v=>v.id===id);if(o&&!o.scrap&&Math.round(o.y)===a)o.y=b}localStorage.setItem("voyager-board",JSON.stringify(L))}localStorage.setItem("voyager-board-mig-20261206b","1")}}catch(e){}
+try{if(!localStorage.getItem("voyager-board-mig-20261207")){for(const o of SKETCH_20261207){if(!list.some(v=>v.id===o.id||v.name.toLowerCase()===o.name.toLowerCase()))list.push({...o,scrap:false,prop:false})}localStorage.setItem("voyager-board",JSON.stringify(list));localStorage.setItem("voyager-board-mig-20261207","1")}}catch(e){}
+try{if(!localStorage.getItem("voyager-board-mig-20261221")){for(const o of SKETCH_20261207){const v=list.find(x=>x.id===o.id);if(v&&/^Sketch 7 Dec/.test(v.note||"")){v.note=o.note;if(v.y<o.y)v.y=o.y}}localStorage.setItem("voyager-board",JSON.stringify(list));localStorage.setItem("voyager-board-mig-20261221","1")}}catch(e){}
+try{if(!localStorage.getItem("voyager-board-mig-20261212")){const gone=new Set(["gantry","sextant","zenith"]);for(let i=list.length-1;i>=0;i--)if(gone.has(list[i].id))list.splice(i,1);localStorage.setItem("voyager-board",JSON.stringify(list));localStorage.setItem("voyager-board-mig-20261212","1")}}catch(e){}
+render();lastJson=JSON.stringify(list);
+const inboxKey="voyager-board-inbox";
+let boardReady=false;
+function drainInbox(){
+ if(!boardReady||drag||slide)return;
+ try{
+  const inbox=JSON.parse(localStorage.getItem(inboxKey)||"[]");
+  if(!Array.isArray(inbox)||!inbox.length)return;
+  const before=JSON.stringify(list);
+  const offsets={"Within The Week":7,"Two Weeks":14,"More Than Two Weeks":30};
+  for(const entry of inbox){
+   if(!entry||typeof entry.name!=="string"||typeof entry.id!=="string"||!Object.hasOwn(offsets,entry.timing))continue;
+   const cls=Object.hasOwn(CLS,entry.cls)?entry.cls:"Warden";
+   const x=clamp(Math.floor((Date.now()-START)/DAY)+offsets[entry.timing],0,SPAN);
+   const existing=list.find(o=>o.name.toLowerCase()===entry.name.toLowerCase());
+   if(existing){
+    existing.cls=cls;
+    existing.cls2=entry.cls2||"";existing.timing=entry.timing;
+    if(!existing.note||existing.note.startsWith("From New Voyager form: "))existing.note=entry.note;
+    if(existing.prop)existing.x=x;
+   }else list.push({id:entry.id,name:entry.name,cls,cls2:entry.cls2||"",timing:entry.timing,note:entry.note,x,y:4,prop:true});
+  }
+  if(JSON.stringify(list)!==before){
+   try{save(true)}catch(e){list=JSON.parse(before);throw e}
+   snap(before);render();
+  }
+  localStorage.removeItem(inboxKey);
+ }catch(e){$("status").textContent="Couldn't import proposals from this device."}
+}
+function ready(){boardReady=true;drainInbox()}
+window.addEventListener("storage",e=>{if(e.key===inboxKey)drainInbox()});
+window.addEventListener("focus",drainInbox);
+const timer=setTimeout(()=>{$("sync").textContent="Saving on this device only."},10000);
+(async()=>{try{const w=window.claude;db=w&&w.use?await w.use("db"):null}catch(e){db=null}
+ if(!db){ready();clearTimeout(timer);$("sync").textContent="Saving on this device only.";return}
+ ref=db.doc("board/main");
+ ref.onSnapshot(snapD=>{clearTimeout(timer);const v=snapD&&(snapD.data?snapD.data():snapD);const s=v&&sanitize(v.items);
+  if(s){const j=JSON.stringify(s);if(!drag&&!slide&&j!==JSON.stringify(list)){list=s;lastJson=j;render()}$("sync").textContent="Synced with your saved board."}
+  else{$("sync").textContent="Starting layout. Your first move saves it.";}
+  ready();
+ },()=>{ready();clearTimeout(timer);$("sync").textContent="Couldn't reach the saved board; saving on this device."});
+})();
+}
+</script>
+</body>
+</html>
