@@ -199,6 +199,21 @@ func _make() -> void:
 	_follow()
 
 
+## Takes the light out of the guns for good: the model gets a new body, with its
+## own GunShots.
+func leave() -> void:
+	for g in _guns:
+		g.stop()
+	for mount in _mounts:
+		mount.free()
+	_guns.clear()
+	_mounts.clear()
+	for d in _dims:
+		if d[3] >= 0.0 and d[0].emission_energy_multiplier == d[3]:
+			d[0].emission_energy_multiplier = d[2]
+	_dims.clear()
+
+
 static func _bone_of(m: ChampionModel, node: Node3D) -> int:
 	if m.sculpted != null:
 		for i in m.sculpted.drivers.size():

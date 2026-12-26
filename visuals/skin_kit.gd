@@ -130,11 +130,14 @@ static func grow(unit) -> bool:
 	return m.form != was
 
 
-## Gives a decoy or an afterimage the form its Voyager shows.
-static func match_form(copy) -> void:
+## Gives a decoy or an afterimage the form its Voyager shows. True when that
+## changed it: it then has a new body.
+static func match_form(copy) -> bool:
 	var m: ChampionModel = copy.model
+	var was := m.form
 	if m.skin_id != "":
 		m.set_form(_forms.get([m.voyager_id, copy.team], 1))
+	return m.form != was
 
 
 ## The form `team`'s Voyager `id` shows now, for effects and sounds that grow
