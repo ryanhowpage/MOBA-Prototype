@@ -178,7 +178,7 @@ func _recall_pose(w: float) -> void:
 	_moon.scale *= 1.0 - 0.999 * w
 	_disc.scale = Vector3.ONE * (1.0 - 0.997 * w * shut)
 	hips.position.y = lerpf(hips.position.y, hip_height + 0.91 * draw, w)
-	hips.scale = Vector3.ONE.lerp(Vector3(0.008, 0.74, 0.008), draw * w)
+	hips.scale = Vector3.ONE.lerp(Vector3(0.06, 0.74, 0.06), draw * w)
 	torso.rotation = torso.rotation.lerp(Vector3(-0.11 * meet, 0, 0), w)
 	head.rotation = head.rotation.lerp(Vector3(-0.16 - 0.49 * meet + 0.79 * shut, (exchange - 0.5) * 1.63 * (1.0 - meet), 0), w)
 	arm_l.rotation = arm_l.rotation.lerp(Vector3(-0.64 - 0.14 * breathe, 0, PI - b - 0.2), w)
