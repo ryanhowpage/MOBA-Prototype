@@ -190,23 +190,23 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	_earth(root, 14, 0.8 * sc, 0.9 * sc, 1.4)
-	_crumbs(root, 12, Vector3(0, 2.0, 0) * sc, {"out": 1.2, "up": 0.6, "size": 0.16, "ring": 0.6})
+	_crumbs(root, 12, Vector3(0, 2.0, 0) * sc, {"out": 0.5, "up": 0.0, "size": 0.16, "ring": 0.6})
 	Snow.candles(root, Snow.candle_ring(6, 0.85 * sc, 0.4 * sc), 1.45)
 	_toll(root, 1.9 * sc, 0.9, 1)
 	return true
 
 
-## The candles going out are the model's own. A breath of smoke, one toll, and
-## when she is gone her headstone stands in the ivy.
+## The candles going out are the model's own, and they stay out. Dust as her
+## knee lands (0.83 s), one toll after the last light, and when she is gone her
+## headstone stands in the ivy.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	_earth(root, 8, 0.6 * sc, 0.7 * sc, 1.2, 0.5)
-	MomentKit.later(root, 1.2, func() -> void: _toll(root, 2.2 * sc, 1.0, 2))
+	_earth(root, 8, 0.6 * sc, 0.7 * sc, 1.2, 0.8)
+	MomentKit.later(root, 1.5, func() -> void: _toll(root, 2.2 * sc, 1.0, 2))
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		_earth(root, 12, 0.5 * sc, 0.9 * sc, 1.4)
-		Snow.solid(root, [Snow.headstone()], [[Transform3D(Basis.from_scale(Vector3.ONE * 1.25 * sc), Vector3.ZERO), 0.04]], 1.4, 2.0 * sc, 0.25)
-		Snow.ivy(root, 12, 0.45 * sc, 0.7 * sc, 1.35, 1.0, 0.2)
-		Snow.candles(root, [[Vector3(0.55, 0, 0.25) * sc, 0.4 * sc, 0.1], [Vector3(-0.55, 0, 0.3) * sc, 0.3 * sc, 0.15]], 1.35))
+		Snow.solid(root, [Snow.headstone()], [[Transform3D(Basis.from_scale(Vector3.ONE * 1.25 * sc), Vector3.ZERO), 0.27]], 1.6, 2.0 * sc, 0.25)
+		Snow.ivy(root, 12, 0.45 * sc, 0.7 * sc, 1.5, 1.0, 0.35))
 	return true
 
 

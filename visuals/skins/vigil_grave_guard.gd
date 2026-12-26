@@ -7,7 +7,7 @@ const WAX_FIRE := ["C8660E", "FFA838", "FFECB0"]
 func _init() -> void:
 	glow = "FFC86A"
 	tones = ["FFC46A", "A8B0A0"]
-	moments = ["cage", "fold", "crater"]
+	moments = ["halo", "fold", "crater"]
 	stuff = ["rock", "lamp"]
 	# One small flame on each candle; it shrinks with its candle.
 	body_fx = {"fx": [

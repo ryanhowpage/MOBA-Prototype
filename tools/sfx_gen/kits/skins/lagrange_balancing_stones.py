@@ -81,11 +81,11 @@ def balance_land(r):
 
 @sound("skins/lagrange_balancing_stones_fall", "land")
 def fall(r):
-    # One stone slips at 0.28 s. She holds. Then all of them, flat at 1.02 s, and a pebble rolls away.
+    # One stone slips at 0.28 s. She holds. Then all of them, flat at 1.09 s; they hop, roll apart, and the little tree lands at 1.42 s.
     slip = mix(grind(r, 0.18, None, 300, 1600) * 0.6, at(clack(r, 440, 0.2), 0.16) * 0.8)
-    rest = mix(*[at(clack(r, f, 0.3), t) * a for f, t, a in ((392, 0.62, 0.6), (330, 0.74, 0.7), (294, 0.83, 0.75), (247, 0.92, 0.85), (220, 0.97, 0.9))])
-    pebble = mix(*[at(tick(r, 1150 * r.uniform(0.96, 1.04), 0.07), 1.22 + 0.75 * (1 - 0.8 ** i)) * 0.8 ** i for i in range(9)]) * 0.5
-    return cut(room(r, mix(at(slip, 0.12), rest, at(mix(great(r, 1.4), boom(r, 0.6, 115, 42, 0.14) * 0.7, stones_fall(r, 0.6, None, 360) * 0.7), 1.02) * 1.2, pebble), "deck"), 1.7, 0.4)
+    rest = mix(*[at(clack(r, f, 0.3), t) * a for f, t, a in ((392, 0.62, 0.6), (330, 0.74, 0.7), (294, 0.86, 0.75), (247, 0.97, 0.85), (220, 1.04, 0.9), (330, 1.33, 0.5))])
+    pebble = mix(*[at(tick(r, 1150 * r.uniform(0.96, 1.04), 0.07), 1.3 + 0.6 * (1 - 0.8 ** i)) * 0.8 ** i for i in range(9)]) * 0.5
+    return cut(room(r, mix(at(slip, 0.12), rest, at(mix(great(r, 1.4), boom(r, 0.6, 115, 42, 0.14) * 0.7, stones_fall(r, 0.6, None, 360) * 0.7), 1.09) * 1.2, at(mix(chime(r, 440, 0.4), tick(r, 700)) * 0.5, 1.42), pebble), "deck"), 1.7, 0.4)
 
 
 @sound("skins/lagrange_balancing_stones_death")

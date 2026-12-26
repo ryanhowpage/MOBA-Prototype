@@ -192,19 +192,23 @@ func model(thing: String, team_col: Color, _rec: Dictionary) -> Node3D:
 func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	Snow.spray(root, 14, 0.7 * sc, 0.9 * sc, 1.6, 0.6, 0.0, 1.0)
-	Snow.herd(root, 6, 1.25 * sc, 0.6 * sc, 1.5, 2.0)
+	# The painted wall she walked into, back where her recall left it, sinks
+	# into the snow.
+	PropFx.play(root, Snow.painted(), 1, 1.1, 4.0 * sc, func(_i: int, t: float) -> Transform3D:
+		var k := clampf(t / 1.1, 0.0, 1.0)
+		return Transform3D(Basis.from_scale(Vector3(2.0, 1.9, 2.0) * sc), Vector3(0, 0.73 - 2.8 * k * k, -0.6) * sc))
 	StrandFx.up(root, StrandFx.hoop(), FIRELIGHT, [[Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7) * sc), Vector3(0, 0.12, 0)), 0.0, 0.26]], 1.0, {"swell": Vector2(0.4, 1.0), "taper": 0.0})
 	Snow.flakes(root, 30, 1.0 * sc, 1.9 * sc, 1.6)
 	return true
 
 
-## Snow keeps coming down on her, and where she lay one painted stone stands.
+## The model's own snow covers her; a little jumps as she sits (0.85 s), and where she lay one painted stone stands.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
-	Snow.spray(root, 10, 0.8 * sc, 0.8 * sc, 1.3, 0.4, 0.6, 1.0)
+	Snow.spray(root, 8, 0.8 * sc, 0.6 * sc, 1.2, 0.3, 0.82, 0.8)
 	for i in 3:
 		MomentKit.later(root, 0.5 + 0.6 * i, func() -> void: Snow.flakes(root, 20, 1.0 * sc, 2.2 * sc, 1.6))
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		Snow.spray(root, 14, 0.7 * sc, 1.0 * sc, 1.6, 0.6, 0.0, 1.1)
-		Snow.solid(root, [Snow.painted()], [[Transform3D(Basis.from_scale(Vector3.ONE * 1.15 * sc), Vector3.ZERO), 0.05]], 1.35, 2.0 * sc, 0.25))
+		Snow.solid(root, [Snow.painted()], [[Transform3D(Basis.from_scale(Vector3.ONE * 1.15 * sc), Vector3.ZERO), 0.2]], 1.5, 2.0 * sc, 0.25))
 	return true

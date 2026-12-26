@@ -230,13 +230,14 @@ func leaves(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	return true
 
 
-## Stone on stone: dust where they hit, and moss that grows over what is left.
+## Dust where the stones hit (1.09 s) and rings rolling out from it. When they
+## are gone a few are left, balanced again.
 func dies(root: Node3D, _rec: Dictionary, sc: float) -> bool:
 	SkinKit.painting = null
 	for i in 3:
-		PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(6, (0.4 + 0.25 * i) * sc, 0.7 * sc, 1.5, 0.4, 0.45 + 0.18 * i), 0.8, 0.4)
-	_ripples(root, 1.7 * sc, 3, 1.0, 0.22)
+		PuffFx.burst(root, MIST[0], MIST[1], PuffFx.ring(6, (0.4 + 0.25 * i) * sc, 0.7 * sc, 1.5, 0.4, 1.04 + 0.1 * i), 0.8, 0.4)
+	MomentKit.later(root, 1.09, func() -> void: _ripples(root, 1.7 * sc, 2, 1.0, 0.22))
 	MomentKit.later(root, VoyagerMoments.BODY_GONE, func() -> void:
 		_ripples(root, 1.6 * sc, 3, 1.0, 0.2)
-		Snow.stones(root, Snow.cairn(Vector3.ZERO, 4, 0.6 * sc, 0.0, 0.1), 1.4, 2.0))
+		Snow.stones(root, Snow.cairn(Vector3.ZERO, 4, 0.6 * sc, 0.25, 0.1), 1.6, 2.0))
 	return true
